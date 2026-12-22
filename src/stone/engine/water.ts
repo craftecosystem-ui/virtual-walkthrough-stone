@@ -60,9 +60,11 @@ export class Water {
   }
   size(w: number, h: number) { this.behind.setSize(Math.max(4, w), Math.max(4, h)) }
 
+  /** How much of the bed one sees: all of it close by, and nothing past thirty metres, where the surface is a mirror and the copy is saved. */
+  private near(p: THREE.Vector3) { let d = 1e9; for (const q of POOLS) d = Math.min(d, Math.hypot(Math.max(0, Math.abs(p.x - q.x) - q.half), Math.max(0, Math.abs(p.z - q.z) - q.half), Math.max(0, p.y - q.y) * 0.7)); return 1 - THREE.MathUtils.smoothstep(d, 12, 22) }
   /** Called by three.js right before a pool's surface is drawn, when everything solid is already in the picture. */
   look = (gl: THREE.WebGLRenderer, _: THREE.Scene, cam: THREE.Camera) => {
-    const src = this.e.post.scene, u = this.u, on = gl.getRenderTarget() === src; u.uBehindOn.value = on ? 1 : 0; if (!on) return
+    const src = this.e.post.scene, u = this.u, on = gl.getRenderTarget() === src, near = on ? this.near(cam.position) : 0; u.uBehindOn.value = near; if (!near) return
     const P = (cam as THREE.PerspectiveCamera).projectionMatrix.elements, dst = this.behind
     ;(u.uProj.value as THREE.Vector4).set(P[10], P[14], 1 / src.width, 1 / src.height); if (dst.width !== src.width || dst.height !== src.height) dst.setSize(src.width, src.height)
     const pr = gl.properties, fbo = (t: THREE.WebGLRenderTarget) => pr.get(t) as { __webglFramebuffer?: WebGLFramebuffer; __webglMultisampledFramebuffer?: WebGLFramebuffer }

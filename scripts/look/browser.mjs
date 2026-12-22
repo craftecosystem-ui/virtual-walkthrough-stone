@@ -36,7 +36,7 @@ export async function open(tier = 'medium') {
 }
 /** Stand somewhere, let everything in sight finish loading, and hand back a JPEG. */
 export const stand = (p, hour, pos, look) => p.evaluate(async (hour, pos, look) => {
-  const { e, set } = window.S; e.film.playing = pos[1] > 14; set({ hour }); e.mix = 0.999; e.frame(0.1); e.visitor.update = () => {}; e.film.update = () => {}
+  const { e, set } = window.S; e.film.playing = pos[1] > 14; e.setHour(hour); e.mix = 0.999; e.frame(0.1); e.visitor.update = () => {}; e.film.update = () => {}
   e.camera.position.set(...pos); e.camera.up.set(0, 1, 0); e.camera.lookAt(...look); e.camera.updateMatrixWorld()
   for (let k = 0; k < 200; k++) { e.stream(); e.frame(0); await new Promise((r) => setTimeout(r, 12)); if (k > 25 && !e.busy && !e.cubeJobs.length) break }
   e.frame(0); return e.canvas.toDataURL('image/jpeg', 0.9)

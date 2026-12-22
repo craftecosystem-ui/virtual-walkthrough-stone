@@ -552,6 +552,12 @@ export class Engine {
   }
   private redoCubes(z: P.ZoneId) { this.stale = 0; this.cubeW = [this.cur.w[0], this.cur.gold[0] / (HOURS.gold.gold[0] || 1), this.cur.w[2]]; this.cubeJobs.length = 0; for (const k of [z, ...(Object.keys(CUBES) as P.ZoneId[]).filter((q) => q !== z)]) if (CUBES[k]) this.queueCube(k) }
   /** The rooms to draw. The visitor's own room stays what it is: flying over the rim is not visiting it. */
+  private frustum = new THREE.Frustum()
+  private seenP = new THREE.Matrix4()
+  private vp2 = new THREE.Matrix4()
+  private box = new THREE.Box3()
+  private lo = new V()
+  private hi = new V()
   private seen(z: P.ZoneId) { return this.camera.position.y > ALOFT ? P.SEES.rim : P.SEES[z] }
   private expoAt(z: P.ZoneId) { const e = EXPO[z], w = this.cur.w; return Math.exp(Math.log(e[0]) * w[0] + Math.log(e[1]) * w[1] + Math.log(e[2]) * w[2]) } // an eye adapts by multiplying
 
@@ -571,8 +577,11 @@ export class Engine {
   private extras(v: boolean) { for (const o of this.scene.children) if (['shafts', 'flames', 'dust', 'mist', 'drops', 'prints'].includes(o.name)) o.visible = v; for (const w of this.water) if (!v) w.mesh.visible = false }
 
   /** Rooms the eye can reach from `zone`; everything else is not submitted at all. */
-  private show(zone: P.ZoneId, cam: THREE.Camera, all = false) {
-    const sees = this.seen(zone), indoor = INDOOR.includes(zone)
+  private show(zone: P.ZoneId, cam: THREE.Camera, all = false, doors = false) {
+    // from the floor of a room the others are seen only through their doorways; from high on a wall one may see over it
+    const through = doors && !all && cam.position.y < 12 ? P.OPENINGS[zone] : undefined
+    if (through) this.frustum.setFromProjectionMatrix(this.seenP.multiplyMatrices(cam.projectionMatrix, this.vp2.copy(cam.matrixWorld).invert()))
+    const sees = this.seen(zone).filter((z) => { const b = through?.[z]; return !b || this.frustum.intersectsBox(this.box.set(this.lo.set(b[0], b[1], b[2]), this.hi.set(b[3], b[4], b[5]))) }), indoor = INDOOR.includes(zone)
     for (const c of this.chunks) c.mesh.visible = all || (c.zone === 'terrain' ? !indoor : c.zone === 'land' ? zone === 'cleft' || zone === 'rim' : sees.includes(c.zone))
     const p = cam.position
     for (const q of this.placed.values()) q.root.visible = !!q.far && (all || sees.includes(q.slot.zone)) && Math.hypot(q.slot.x - p.x, q.slot.z - p.z) < 95
@@ -583,8 +592,14 @@ export class Engine {
   }
 
   /** The tower in the moat, the steps in the pool: one mirrored half-resolution pass, only while water is in view. */
+  private mirrored: unknown = null
+  /** 0: nothing given up. 1: the mirror is drawn every third frame. 2: pools show the room's stored reflection. */
+  strain = 0
+  private slow = 0
+  private turn = 0
+  private mirrorM = new THREE.Matrix4()
   private reflect(c: THREE.PerspectiveCamera = this.camera) {
-    if (!this.mirror) return
+    if (!this.mirror || (this.strain > 1 && c === this.camera)) { for (const w of this.water) w.u.uMirrorOn.value = 0; return }
     const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse))
     for (const w of this.water) {
       w.u.uMirrorOn.value = 0
@@ -597,8 +612,12 @@ export class Engine {
       // clip everything under the water with an oblique near plane
       const pl = new THREE.Plane(new V(0, 1, 0), -w.y - 0.02).applyMatrix4(m.matrixWorldInverse), cp = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = m.projectionMatrix.elements
       const q = new THREE.Vector4((Math.sign(cp.x) + e[8]) / e[0], (Math.sign(cp.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); cp.multiplyScalar(2 / cp.dot(q)); e[2] = cp.x; e[6] = cp.y; e[10] = cp.z + 1; e[14] = cp.w
-      this.extras(false); this.gl.setRenderTarget(this.mirror); this.gl.clear(); this.gl.render(this.scene, m); this.gl.setRenderTarget(null); this.extras(true)
-      this.show(get().zone, c, this.film.aerial); w.u.uMirrorOn.value = 1
+      // a mirror one frame old still fits, because the matrix it was drawn with goes with it, so every other frame is enough on a modest machine
+      if (this.tier === 'medium' && !this.eyes && this.mirrored === w && ++this.turn % (this.strain ? 3 : 2)) { (w.u.uMirrorM.value as THREE.Matrix4).copy(this.mirrorM); w.u.uMirrorOn.value = 1; break }
+      this.mirrored = w; this.mirrorM.copy(w.u.uMirrorM.value as THREE.Matrix4)
+      this.extras(false); for (const o of this.props) o.mesh.visible = false; if (this.tier !== 'high') for (const o of this.placed.values()) if (Math.hypot(o.slot.x - c.position.x, o.slot.z - c.position.z) > 28) o.root.visible = false
+      this.gl.setRenderTarget(this.mirror); this.gl.clear(); this.gl.render(this.scene, m); this.gl.setRenderTarget(null); this.extras(true)
+      this.show(get().zone, c, this.film.aerial, c === this.camera && !this.eyes); w.u.uMirrorOn.value = 1
       break
     }
   }
@@ -657,6 +676,8 @@ export class Engine {
     if (this.fixedScale || this.eyes) return
     this.times.push(ms); if (this.times.length < 50) return
     const s = [...this.times].sort((a, b) => a - b)[25]; this.times.length = 0; const next = s > 21 ? Math.max(0.55, this.scale * 0.88) : s < 12.5 ? Math.min(1, this.scale * 1.06) : this.scale
+    // already at the smallest picture and still slow: water gives way next, and for this visit it stays so, or it would flicker between the two
+    if (this.scale < 0.6 && s > 24 && ++this.slow >= 3 && this.strain < 2) { this.strain++; this.slow = 0 } else if (s <= 24) this.slow = 0
     if (Math.abs(next - this.scale) > 0.02) { this.scale = next; this.resize() }
   }
   fixedScale = false
@@ -694,7 +715,7 @@ export class Engine {
       }, pairs: [THREE.Mesh, THREE.Material, THREE.Material][] = []
       for (const c of this.chunks) if (c.zone !== 'land') c.mesh.children.forEach((x) => swap(x as THREE.Mesh, true)); if (this.stands) swap(this.stands, true)
       for (const q of this.placed.values()) for (const x of [q.far, q.near, q.full]) x?.traverse((n) => { if ((n as THREE.Mesh).isMesh) swap(n as THREE.Mesh, false) })
-      for (const [x, m] of swaps) x.material = m; this.show(zone, cam, this.film.aerial); this.reflect(); for (const [x, m] of pairs) x.material = m // the pools mirror the walking view: their picture is taken before the walls change over
+      for (const [x, m] of swaps) x.material = m; this.show(zone, cam, this.film.aerial); this.mirrored = null; this.reflect(); for (const [x, m] of pairs) x.material = m // the pools mirror the walking view: their picture is taken before the walls change over
       const solid = new Set<THREE.Object3D>(pairs.map((p) => p[0]))
       const done = async () => { const f = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0); ctx.flush(); if (f) { for (;;) { const st = ctx.clientWaitSync(f, 0, 0); if (st !== ctx.TIMEOUT_EXPIRED) break; await rest() } ctx.deleteSync(f) } alive(); if (ctx.isContextLost()) throw new Error('The graphics card ran out of time') }
       this.show(zone, cam, this.film.aerial); const gone = new Promise<never>((_, no) => o.signal?.addEventListener('abort', () => no(new Error('cancelled')), { once: true })); gone.catch(() => {}); compiling = Promise.all([this.gl.compileAsync(this.scene, cam), this.gl.compileAsync(R.scene, R.cam)]); await Promise.race([compiling, gone]); alive(); lap('compile')
@@ -745,7 +766,7 @@ export class Engine {
     if (step === undefined || this.eyes) this.stream()
     this.cubeStep()
     this.wet.update(dt)
-    this.show(zone, c, air)
+    this.show(zone, c, air, !this.eyes)
     const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.gl.render(this.scene, cam); this.post.lid = this.visitor.lid; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
     if (this.eyes) for (const e of this.eyes) draw(e.cam, e.to); else draw(c, null)
     this.stats = { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, programs: this.gl.info.programs?.length ?? 0, ms: performance.now() - t0, scale: this.scale }

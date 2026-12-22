@@ -168,6 +168,17 @@ export const SEES: Record<ZoneId, ZoneId[]> = {
   rim: ['rim', 'court', 'cleft', 'stepwell', 'sanctum', 'hall', 'nave', 'marble', 'workshop', 'bazaar'],
 }
 
+/** The openings between rooms, a little larger than they are: [x0, y0, z0, x1, y1, z1]. A room is drawn only while one is in view (engine.show). */
+type Box6 = readonly [number, number, number, number, number, number]
+const NORTH: Box6 = [-7.5, -1, HALL.z0 - 1, 7.5, 13, -COURT.z + 1.5], SOUTH: Box6 = [-9, -2, HALL.z1 - 8, 9, 13, HALL.z1 + 2], EAST: Box6 = [COURT.x - 1.5, -1, NAVE.zc - NAVE.windowR - 0.8, NAVE.x0 + 1.5, NAVE.windowY + NAVE.windowR + 0.8, NAVE.zc + NAVE.windowR + 0.8], WEST: Box6 = [MARBLE.x0 - 1.5, -1, MARBLE.zc - 4, -COURT.x + 1.5, 8, MARBLE.zc + 4]
+const SHOP: Box6 = [-SIDE.x0 - 1.5, -1, SIDE.zc - SIDE.door - 1, -COURT.x + 1.5, SIDE.doorH + 1.2, SIDE.zc + SIDE.door + 1], WORK: Box6 = [COURT.x - 1.5, -1, SIDE.zc - SIDE.door - 1, SIDE.x0 + 1.5, SIDE.doorH + 1.2, SIDE.zc + SIDE.door + 1]
+const only = (to: ZoneId[], b: Box6) => Object.fromEntries(to.map((z) => [z, b]))
+export const OPENINGS: Partial<Record<ZoneId, Partial<Record<ZoneId, Box6>>>> = {
+  court: { hall: NORTH, stepwell: NORTH, nave: EAST, marble: WEST, workshop: WORK, bazaar: SHOP },
+  hall: { court: NORTH, sanctum: NORTH, stepwell: SOUTH }, stepwell: { hall: SOUTH, court: SOUTH },
+  nave: only(['court', 'marble'], EAST), marble: only(['court', 'nave'], WEST), workshop: only(['court', 'bazaar'], WORK), bazaar: only(['court', 'workshop'], SHOP),
+}
+
 /* ------------------------------------------------------------------ light */
 
 export const sunDir = (azDeg: number, elDeg: number): Vec3 => {
