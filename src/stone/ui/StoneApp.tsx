@@ -16,7 +16,7 @@ import { detectTier, getPrefs, setPrefs, usePrefs } from './prefs'
 import { hourFor } from '../content/check'
 import { loadStoneContent } from '../content/load'
 import { applyFilm, connectStudio } from '../content/preview'
-import { attach, backdrop, closePiece, closeStation, covered, current, enter, getPage, leaveFilm, nearest, onCue, openPiece, openStation, photograph, playFrom, readLink, saveView, setHour, setPage, takeStairs, toast, visitPiece } from './session'
+import { attach, backdrop, closePiece, closeStation, covered, current, enter, getPage, leaveFilm, nearest, onCue, openPiece, openStation, photograph, playFrom, readLink, saveView, setHour, setPage, stairs, takeStairs, toast, visitPiece } from './session'
 import { Photo } from './Photo'
 import { Sheets } from './Sheets'
 import { HeadsetSection, useHeadset } from '../xr/Headset'
@@ -27,16 +27,16 @@ import { Threshold, Trouble } from './Threshold'
 /** What the visitor is looking for while playing The Mason's Eye. Drawn by the game; without it, nothing. */
 const HuntChip = lazy(() => import(/* turbopackOptional: true */ '../games/hunt/HuntChip').then((m) => ({ default: m.default as ComponentType })).catch(() => ({ default: (() => null) as ComponentType })))
 
-type Handle = { gl?: unknown; store: { getState: () => Record<string, unknown>; setState: typeof set; subscribe: typeof subscribe }; teleport: (x: number, z: number, yaw?: number, pitch?: number) => void; engine?: Engine }
+type Handle = { gl?: unknown; store: { getState: () => Record<string, unknown>; setState: typeof set; subscribe: typeof subscribe }; teleport: (x: number, z: number, yaw?: number, pitch?: number, y?: number) => void; engine?: Engine }
 /** The hook the performance and screenshot tools drive (walkthrough-performance, references/harness.md). */
 const handle = (e: Engine): Handle => ({
-  gl: e.gl, engine: e, teleport: (x, z, yaw = 0, pitch = 0) => e.teleport(x, z, yaw, pitch),
+  gl: e.gl, engine: e, teleport: (x, z, yaw = 0, pitch = 0, y) => e.teleport(x, z, yaw, pitch, y),
   store: { getState: () => { const s = get(); return { ...s, stage: s.phase, phase: s.phase === 'walk' || s.phase === 'inspect' ? 'entered' : s.phase, sceneCompiled: s.phase !== 'loading', setTimeOfDay: (h: string) => e.setHour(h === 'night' ? 'night' : h === 'evening' || h === 'gold' ? 'gold' : 'day') } }, setState: set, subscribe },
 })
 const hasGL = () => { try { const g = document.createElement('canvas').getContext('webgl2'); g?.getExtension('WEBGL_lose_context')?.loseContext(); return !!g } catch { return false } }
 const report = (e: unknown, stage: string) => void import('../../museum/utils/errorReporter').then((m) => m.reportError(e, { extra: { stage } })).catch(() => {})
 /** Where to stand again when the picture quality changes and the museum is loaded afresh. */
-let back: { x: number; z: number; yaw: number; pitch: number } | null = null
+let back: { x: number; y: number; z: number; yaw: number; pitch: number } | null = null
 
 export default function StoneApp({ exhibition }: { exhibition?: string }) {
   const host = useRef<HTMLDivElement>(null), phase = useStone((s) => s.phase), prefs = usePrefs(), page = usePage(), { t, lang } = useT()
@@ -70,7 +70,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         studio.send({ stone: 'ready' })
         if (!hush && !shots) void import('../visits').then((v) => { if (!dead) uncount = v.countVisit(e) }).catch((x) => report(x, 'visits'))
         if (!hush) void openSound(e).then((s) => { if (dead) s.dispose(); else { noise = s; onCue(s.cue); setSound(s) } }).catch((x) => report(x, 'sound'))
-        if (back) { const b = back; back = null; set({ phase: 'walk' }); e.teleport(b.x, b.z, b.yaw, b.pitch); e.start() }
+        if (back) { const b = back; back = null; set({ phase: 'walk' }); e.teleport(b.x, b.z, b.yaw, b.pitch, b.y); e.start() }
         else { backdrop(); e.start(); if (q.has('autostart')) enter({ arrival: !q.has('noarrival') && !shots }) }
       } catch (x) { if (!dead) { console.error(x); report(x, 'load'); setTrouble('load') } }
     })()
@@ -92,11 +92,14 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
   }, [company, prefs.company, here, tier, round])
   const headset = useHeadset()
   // choices that reach the engine
-  useEffect(() => { set({ still: prefs.still }) }, [prefs.still])
+  useEffect(() => { set({ still: prefs.still, mouse: prefs.mouse, sense: prefs.sense }) }, [prefs.still, prefs.mouse, prefs.sense])
+  // a panel needs the pointer; when it closes, the mouse turns the head again if it did before
+  const free = phase === 'walk' && !page.sheet && !page.photo && !page.card && !page.station, had = useRef(false)
+  useEffect(() => { const v = current()?.visitor; if (!v) return; if (!free) { had.current ||= get().locked; v.unlock() } else if (had.current) { had.current = false; void v.lock() } }, [free])
   useEffect(() => {
     if (forced) return
     const want = prefs.quality === 'auto' ? detectTier() : prefs.quality; if (want === tier) return
-    const v = current()?.visitor; if (v && get().phase !== 'ready' && get().phase !== 'loading') back = { x: v.pos.x, z: v.pos.z, yaw: (v.yaw * 180) / Math.PI, pitch: (v.pitch * 180) / Math.PI }
+    const v = current()?.visitor; if (v && get().phase !== 'ready' && get().phase !== 'loading') back = { x: v.pos.x, y: v.pos.y, z: v.pos.z, yaw: (v.yaw * 180) / Math.PI, pitch: (v.pitch * 180) / Math.PI }
     setPage({ sheet: null }); setTier(want)
   }, [prefs.quality, forced, tier])
   useEffect(() => { if (!sound || phase === 'loading' || phase === 'ready') return; if (prefs.sound) sound.start(); sound.quiet(!prefs.sound); set({ sound: prefs.sound }) }, [sound, prefs.sound, phase])
@@ -123,7 +126,8 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     if (s !== 'walk') return
     if (k === 'enter') { const n = nearest(); if (n) { if ('piece' in n) openPiece(n.piece); else openStation(n.station) } }
     else if (k === 'escape') closeStation()
-    else if (k === 'e') takeStairs()
+    else if (k === 'e') { if (stairs()) takeStairs(); else { const n = nearest(); if (n) { if ('piece' in n) openPiece(n.piece); else openStation(n.station) } } }
+    else if (k === 'q') { const v = current()?.visitor; if (get().locked) v?.unlock(); else void v?.lock() }
     else if (k === '1') setHour('day'); else if (k === '2') setHour('gold'); else if (k === '3') setHour('night')
     else if (k === 'm') setPage({ sheet: 'map' }); else if (k === 'l') setPage({ sheet: 'works' }); else if (k === 't') setPage({ sheet: 'todo' }); else if (k === 'k') setPage({ sheet: 'passport' }); else if (k === 'g') { if (getDesk().online) setPage({ sheet: 'book' }) } else if (k === 'p') void photograph(); else if (k === '?' || k === 'h') setPage({ sheet: 'options' })
   }, [])

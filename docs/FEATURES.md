@@ -5,10 +5,12 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Area | Feature | In | Here | How, or why not |
 |---|---|---|---|---|
 | Walking and looking | Walk with keys, mouse, touch; click to walk | T C | Yes | `src/stone/engine/visitor.ts` |
-| Walking and looking | Mouse-look with a crosshair | T C | No | Dragging does the same without taking the pointer away |
-| Walking and looking | Minimap always on screen | T C | No | The view is kept clear. The plan is one key away (`M`), with the same rooms, works and things to do |
+| Walking and looking | Mouse-look with a crosshair | T C | Yes | A click starts it, `Esc` or `Q` ends it; a panel gives the pointer back and takes it again when it closes |
+| Walking and looking | Minimap always on screen | T C | Yes | In the corner, with rooms, works, things to do, pools and the way one faces. Can be switched off |
 | Walking and looking | Travel from the map | T C | Yes | *Plan*, *Works*, *To do* |
 | Walking and looking | Guided tour with captions | T C | Yes | The film, a tour through the rooms that can be paused, moved along and read aloud |
+| Walking and looking | Weight: run, jump, climb, fall, wade, swim, dive | – | *New* | Anywhere a body can go, the mountain outside too. A robot walks it for hours to prove nobody gets stuck |
+| Light and picture | Water that answers the visitor | – | *New* | Ripples, splashes, bubbles, wet footprints, light gathered on the bed, and the view from under the surface |
 | Walking and looking | Arrival flight | T C | Yes | Left out with reduced motion |
 | Walking and looking | Rides to high and low places | C | Another way | The Rim is climbed by a stair (`E`) and the Descent is walked |
 | Walking and looking | Named moments to replay | C | No | The hours, the round window and the water are there all the time |
@@ -23,7 +25,7 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Light and picture | WebGPU | T C, experimental | No | The renderer is written for WebGL 2, which every visitor's browser has |
 | Light and picture | Quality chosen for the device | T C, four | Yes, three | Resolution also follows the frame rate |
 | Light and picture | A film on a theatre screen, projected kiln film | T C | No | There is no theatre. The five demonstrations show the craft in the room instead |
-| Works | Open, turn and zoom a work | T C | Yes | With a lamp in the visitor's hand |
+| Works | Open, turn and zoom a work | T C | Yes | In the full light of its own room, with more light or a lamp of one's own for those who want it |
 | Works | Deep zoom into flat images | T C | No, for visitors | Every work here is a scan in the round, and one goes nearer to the stone itself. The studio's tiler is still there |
 | Works | 3D scan import | T C | Yes | The studio, *Capture tools* and *Museum* |
 | Works | Automatic picture frames, hanging cloth, wall panels | T C | No | Nothing flat hangs here |

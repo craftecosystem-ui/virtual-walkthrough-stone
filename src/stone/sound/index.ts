@@ -3,9 +3,10 @@
  * Web Audio, every method does nothing. Sounds stand where their causes stand in plan.ts and reach the visitor through
  * the doorways; each room answers with an echo worked out from its own size and stone (rooms.ts).
  */
-import { COURT_FALLS, FALL, LAMPS, MONO, SIDE, WELL, groundY, zoneAt, type Vec3, type ZoneId } from '../world/plan'
+import type { Moment, Surface } from '../engine/events'
+import { COURT_FALLS, FALL, LAMPS, MONO, WELL, zoneAt, type Vec3, type ZoneId } from '../world/plan'
 import { AIR, hear, roomAt, rooms, trace, type Room, type RoomId } from './rooms'
-import { LOOPS, impulse, rest, singles, slices, tools, type Cue, type Ground, type LoopId, type Work } from './synth'
+import { LOOPS, impulse, rest, singles, slices, tools, type Cue, type LoopId, type Work } from './synth'
 
 export { WORK } from './synth'
 export { NARRATION, Narrator } from './narration'
@@ -46,8 +47,7 @@ export class Soundscape {
   private voices: Voice[]
   private last: Listener | null = null
   private wait = 0
-  private stride = 0
-  private foot = 0
+  private lastFoot = 0
   private nextBird = 0
   private gust = 0
   private clock = 0
@@ -136,7 +136,7 @@ export class Soundscape {
   /** Every frame. Costs next to nothing between the twenty times a second it sets levels. */
   update(l: Listener) {
     const fresh = !this.last; this.last = { ...l }; const c = this.ctx; if (!c || this.dead || this.quiet) return
-    this.clock += l.dt; this.steps(l)
+    this.clock += l.dt
     this.wait -= l.dt; if (this.wait > 0 && !fresh) return; this.wait = 0.05
     const room = roomAt(l.zone, l.x, l.y); if (this.want && this.want !== room) void this.enter(room)
     this.old = this.old.filter((e) => { if (c.currentTime < e.until) return true; this.sendBus.disconnect(e.input); e.input.disconnect(); for (const n of e.nodes) n.disconnect(); e.out.disconnect(); return false })
@@ -177,13 +177,17 @@ export class Soundscape {
     const spots: [Vec3, RoomId][] = [[[-30, 30, -20], 'court'], [[26, 33, 30], 'court'], [[5, 15, 88], 'cleft'], [[-4, 13, 116], 'cleft'], [[-30, 19, WELL.zc + 14], 'stepwell'], [[31, 19, WELL.zc - 8], 'stepwell']], [p, home] = spots[Math.floor(Math.random() * spots.length)], h = hear([l.x, l.y, l.z], room, p, home); if (!h) return
     const a = 1.5 * db(-h.low) * (0.5 + 0.5 * Math.random()); this.play(this.one!.birds[Math.floor(Math.random() * 6)], a / Math.hypot(h.dist, 2), a * h.send, 0.9 + 0.2 * Math.random(), h.at, l, Math.min(40, h.high - h.low))
   }
-  private steps(l: Listener) {
-    if (l.speed < 0.25 || l.y - groundY(l.x, l.z) > 4) { this.stride = Math.min(this.stride, 0.5); return }
-    this.stride += l.speed * l.dt; if (this.stride < 0.78) return; this.stride %= 0.78
-    if (!this.one) return
-    const g: Ground = l.zone === 'cleft' || l.zone === 'rim' ? 'grit' : l.zone === 'marble' || (l.zone === 'bazaar' && Math.abs(l.z - SIDE.zc) < 2.4) ? 'marble' : l.zone === 'stepwell' && (groundY(l.x, l.z) < -10 || Math.hypot(l.x, l.z - FALL.z) < 15) ? 'wet' : 'stone'
-    this.foot ^= 1; const set = this.one.steps[g], a = 0.22 * Math.min(1.5, 0.65 + l.speed * 0.13) * (0.85 + 0.3 * Math.random()), side = this.foot ? 0.16 : -0.16
-    this.play(set[Math.floor(Math.random() * set.length)], a, a * 1.4, 0.94 + 0.12 * Math.random(), [l.x + Math.cos(l.yaw) * side, l.y - 1.6, l.z + Math.sin(l.yaw) * side], l)
+  /** What the visitor's body does, as it happens: a step falls when the foot does. */
+  moment(m: Moment) {
+    const l = this.last, one = this.one; if (!l || !one || !this.ctx || this.quiet || this.dead) return
+    const foot = (g: Surface, a: number, side: number, rate = 1) => { const set = one.steps[g === 'earth' ? 'grit' : g]; let n = Math.floor(Math.random() * (set.length - 1)); if (n >= this.lastFoot) n++; this.lastFoot = n % set.length; this.play(set[this.lastFoot], a, a * 1.4, rate * (0.94 + 0.12 * Math.random()), [l.x + Math.cos(l.yaw) * side, l.y - 1.6, l.z + Math.sin(l.yaw) * side], l) }
+    const water = (size: number, a: number) => this.play(one.splash[Math.min(5, Math.floor(size * 3) * 2 + (Math.random() < 0.5 ? 0 : 1))], a, a, 0.92 + 0.16 * Math.random())
+    if (m.k === 'step') { if (m.depth > 0.12) water(0.1, 0.10 + 0.05 * Math.min(2, m.speed / 3)); else foot(m.surface, 0.22 * Math.min(1.5, 0.65 + m.speed * 0.13) * (0.85 + 0.3 * Math.random()), m.foot ? 0.16 : -0.16) }
+    else if (m.k === 'jump') foot(m.surface, 0.13, 0, 1.12)
+    else if (m.k === 'land') { const a = Math.min(0.75, 0.12 + m.speed * 0.035); if (m.depth > 0.12) water(0.4, a); else { foot(m.surface, a, -0.14, 0.84); foot(m.surface, a * 0.8, 0.14, 0.8) } }
+    else if (m.k === 'splash') water(m.out ? 0.3 : Math.min(0.99, 0.15 + m.speed / 14), m.out ? 0.16 : Math.min(0.8, 0.2 + m.speed * 0.05))
+    else if (m.k === 'stroke') water(0.05, m.under ? 0.05 : 0.13)
+    else if (m.k === 'climb') foot('grit', 0.16, 0.1, 0.8)
   }
 
   /** A sound for something the visitor did. */

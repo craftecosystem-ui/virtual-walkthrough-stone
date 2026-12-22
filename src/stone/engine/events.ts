@@ -1,0 +1,18 @@
+/** What the visitor's body does, told once to whoever listens: the soundscape, the splashes, the hints. */
+export type Surface = 'stone' | 'grit' | 'marble' | 'wet' | 'earth'
+/** How wet the visitor is: dry, wading, swimming at the surface, or with the eyes under it. */
+export type Wet = 'dry' | 'wade' | 'swim' | 'under'
+export type Moment =
+  /** `foot` is 0 or 1; `depth` is metres of water over the floor (0 when dry). */
+  | { k: 'step'; surface: Surface; speed: number; depth: number; foot: 0 | 1 }
+  | { k: 'jump'; surface: Surface; depth: number }
+  /** Speed at which the ground was met, metres a second. A hop is about 4, a storey about 9, the court's height about 27. */
+  | { k: 'land'; surface: Surface; speed: number; depth: number }
+  /** Through the water's surface: `speed` downwards when going in, 0 when coming out. */
+  | { k: 'splash'; speed: number; x: number; y: number; z: number; out: boolean }
+  | { k: 'stroke'; under: boolean; speed: number }
+  | { k: 'climb'; height: number }
+  | { k: 'under'; on: boolean }
+const subs = new Set<(m: Moment) => void>()
+export const onMoment = (f: (m: Moment) => void) => { subs.add(f); return () => { subs.delete(f) } }
+export const tell = (m: Moment) => { for (const f of subs) f(m) }

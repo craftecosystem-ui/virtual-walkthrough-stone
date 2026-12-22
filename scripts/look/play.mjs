@@ -1,0 +1,35 @@
+/**
+ * Plays the museum the way a visitor does, with a real mouse and real keys, against a running production build:
+ * mouse look, panels, running, a jump into the pool, a dive, the climb out, a sculpture opened and lit.
+ *   node scripts/look/play.mjs [http://localhost:3210] [folder for pictures]
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import pp from 'puppeteer-core'
+const [base = 'http://localhost:3210', out] = process.argv.slice(2), win = process.platform === 'win32'
+if (out) fs.mkdirSync(out, { recursive: true })
+const b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, args: [...(win ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1536,800'], defaultViewport: { width: 1536, height: 730 } })
+const p = await b.newPage(), wrong = [], S = () => p.evaluate(() => { const m = window.__museum, v = m.engine.visitor, s = m.store.getState(); return { x: v.pos.x, y: v.pos.y, z: v.pos.z, yaw: v.yaw, pitch: v.pitch, wet: s.wet, locked: s.locked, phase: s.stage, open: s.open, zone: s.zone, near: s.near, floor: v.body.onFloor, expo: m.engine.expo } })
+const say = (ok, what, more = '') => { console.log(ok ? 'ok   ' : 'WRONG', what, more); if (!ok) wrong.push(what) }, wait = (ms) => new Promise((k) => setTimeout(k, ms)), shot = async (n) => { if (out) await p.screenshot({ path: path.join(out, n + '.jpg'), type: 'jpeg', quality: 86 }) }
+const hold = async (keys, ms) => { for (const k of keys) await p.keyboard.down(k); await wait(ms); for (const k of keys) await p.keyboard.up(k) }, go = (...a) => p.evaluate((a) => window.__museum.teleport(...a), a)
+p.on('pageerror', (e) => { console.log('page error', e.message.slice(0, 300)); wrong.push('page error') }); p.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) { console.log('console', m.text().slice(0, 300)); wrong.push('console error') } })
+try {
+  await p.goto(base + '/gallery?autostart&noarrival', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered' && window.__museum.engine.visitor.body, { timeout: 90000, polling: 200 }); await wait(1500)
+  await p.mouse.move(760, 420); await p.mouse.click(760, 420); await wait(500); let a = await S(); say(a.locked, 'a click lets the mouse look')
+  await p.mouse.move(860, 400, { steps: 8 }); await wait(200); let c = await S(); say(Math.abs(c.yaw - a.yaw) > 0.05, 'moving the mouse turns the head', (c.yaw - a.yaw).toFixed(2)); await shot('1-look')
+  await p.keyboard.press('m'); await wait(500); c = await S(); say(!c.locked, 'a panel gives the pointer back'); await shot('2-plan')
+  await p.keyboard.press('Escape'); await wait(700); c = await S(); say(c.locked, 'closing it takes the mouse again')
+  await go(0, 30, 0, 0); await wait(700); a = await S(); await hold(['KeyW'], 1500); c = await S(); const w = Math.hypot(c.x - a.x, c.z - a.z); await hold(['KeyW', 'ShiftLeft'], 1200); a = await S(); say(w > 2.5, 'W walks', w.toFixed(1) + ' m'); say(Math.hypot(c.x - a.x, c.z - a.z) > w, 'Shift runs', Math.hypot(c.x - a.x, c.z - a.z).toFixed(1) + ' m')
+  a = await S(); await p.keyboard.down('Space'); await wait(330); c = await S(); await p.keyboard.up('Space'); say(c.y - a.y > 0.5, 'Space jumps', (c.y - a.y).toFixed(2) + ' m'); await wait(900); c = await S(); say(c.floor && Math.abs(c.y - a.y) < 0.6, 'and lands')
+  // the moat round the monolith: walk off the edge
+  await go(12, 13, 0, -10); await wait(500); const M = await p.evaluate(() => window.__museum.engine.visitor.pos.z); await hold(['KeyW', 'ShiftLeft'], 900); c = await S(); say(c.wet === 'swim' || c.wet === 'under', 'running off the edge ends in the moat', `${c.wet} at ${c.y.toFixed(1)}, from z ${M.toFixed(1)}`); await wait(2900); c = await S(); say(c.wet === 'swim', 'and one floats', c.wet); await shot('3-afloat')
+  await hold(['KeyC'], 1300); c = await S(); say(c.wet === 'under', 'C dives', c.y.toFixed(1)); await shot('4-under'); await hold(['Space'], 1800); c = await S(); say(c.wet === 'swim', 'Space rises')
+  await p.mouse.move(900, 400); await hold(['KeyS'], 3500); await hold(['KeyS', 'Space'], 1500); c = await S(); say(c.wet === 'dry' && c.floor, 'one climbs out again', `${c.wet} ${c.y.toFixed(1)}`)
+  // out of the water the feet are wet; and a dive from the lip into the stepwell
+  await hold(['KeyS'], 1600); await go(0, -108, 0, -35); await wait(300); await p.evaluate(() => { const m = window.__museum; m.teleport(5, -138, 0, -20, -4); m.engine.visitor.body.place(5, -10, -138); m.engine.visitor.body.p.y = -3; m.engine.visitor.body.onFloor = false }); await wait(1050); await shot('4b-plunge'); await wait(500); await shot('4c-plunge'); await wait(3500); await shot('4d-pool'); c = await S(); say(c.wet === 'swim', 'a dive from above ends afloat', c.wet)
+  // a sculpture
+  const id = await p.evaluate(() => { const m = window.__museum, q = m.store.getState().pieces.find((k) => !k.held); m.engine.openPiece(q.id); return q.id }); void id; await wait(2600); c = await S(); say(c.phase === 'inspect' && !c.locked, 'a work opens and the pointer is free'); await shot('5-work')
+  const lit = await p.evaluate(() => window.__museum.engine.scene.children.filter((o) => o.visible).length); say(lit > 3, 'its surroundings stay', lit + ' things in sight')
+  await p.keyboard.press('f'); await p.mouse.move(180, 420, { steps: 5 }); await wait(700); await shot('6-lamp'); await p.keyboard.press('Escape'); await wait(1100); c = await S(); say(c.phase === 'walk', 'Esc puts it down')
+} finally { await b.close() }
+console.log(wrong.length ? `${wrong.length} wrong` : 'all right'); process.exitCode = wrong.length ? 1 : 0

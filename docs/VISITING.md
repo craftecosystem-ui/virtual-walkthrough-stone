@@ -7,18 +7,32 @@ Code: `src/stone/ui`. The page is a thin layer of HTML over one canvas. Componen
 
 | To | Mouse and keyboard | Touch |
 |---|---|---|
-| Look | Drag, or `←` `→` | Drag |
-| Walk | Click the floor, or `W` `A` `S` `D`; `Shift` is faster | Ring at the lower left, or tap the floor |
-| Open the work, demonstration, game or desk in front | Click it, or `Enter` | Tap its name |
+| Look | Click the scene, then move the mouse; `Esc` or `Q` frees the pointer. Or drag, or `←` `→` | Drag |
+| Walk, run | `W` `A` `S` `D`, with `Shift` to run. With mouse look switched off, click the floor | Ring at the lower left, or tap the floor |
+| Jump, climb | `Space`; keep walking at a ledge up to about 2.4 m and the hands pull one up | *Jump* |
+| Swim | Walk or jump into the moat or the stepwell's pool. `Space` rises, `C` dives, or look down and swim | Ring and *Jump* |
+| Open the work, demonstration, game or desk in front | Click it, `Enter` or `E` | Tap its name |
 | Climb to the rim, go down | `E` by the stair in the court's south-east corner | Button |
 | Turn an open work | Drag, or arrow keys | Drag |
-| Move the lamp | Pointer, `Shift` + arrows, or the sliders | Sliders and buttons |
+| More light on an open work | Slider *More light* | Slider |
+| A lamp of one's own on an open work | `F`; then pointer, `Shift` + arrows, or the sliders | Buttons |
 | Nearer, further | Wheel, or `+` `−` | Buttons |
 | Next work, step back | `N`, `Esc` | Buttons |
 | Day, evening, night | `1` `2` `3` | Dial |
 | Plan, works, things to do, passport, guest book, more | `M` `L` `T` `K` `G` `H` | Bar at the top; the guest book is under *More* |
 | Leave any of them | `Esc`; the keys then belong to the museum again | *Close* |
 | Photograph: the view is held still and its light traced from where you stand (not on the Light picture setting, where the view is saved as it is) | `P` | *More* |
+
+## The body
+
+`src/stone/world/body.ts` is the visitor's weight, legs, hands and lungs; `src/stone/world/collide.ts` is what it can touch, read from
+`public/world/touch.bin`. Neither knows about the page, so `scripts/world/roam.mjs` plays with the same code: thousands of random
+walks that must never get stuck, fall out of the world or be unable to leave the water. Run it after any change to the building:
+
+    node scripts/world/collide.mjs && npx tsx scripts/world/roam.mjs 280
+
+`node scripts/look/play.mjs` plays a running build with a real mouse and keys. A fall of more than about fourteen metres ends in
+the dark and then on one's feet. Water is `src/stone/engine/water.ts`.
 
 ## Links
 

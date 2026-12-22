@@ -30,11 +30,11 @@ export const ZONES: Zone[] = [
 
 export const CLEFT = { z0: 134, z1: 40, y0: 6 }
 export const COURT = { x: 34, z: 40, wall: 36 }
-export const MONO = { z: -4, half: 9, h: 31, moatIn: 10.5, moatOut: 15, bridge: 2.2, cella: 3.6, cellaH: 6.5, doorW: 1.3, doorH: 4.4 }
+export const MONO = { z: -4, half: 9, h: 31, moatIn: 10.5, moatOut: 15, bridge: 2.2, /** top of the moat's water, and its bed */ water: -0.32, bed: -3.4, cella: 3.6, cellaH: 6.5, doorW: 1.3, doorH: 4.4 }
 export const HALL = { x: 27, z0: -46, z1: -100, h: 11, pitch: 6, wells: [[0, -60], [0, -78], [-18, -54], [18, -54], [-18, -72], [18, -72], [-12, -90], [12, -90]] as [number, number][], wellHalf: 1.5 }
 export const NAVE = { x0: 40, x1: 96, zc: -4, half: 7.4, spring: 10.2, col: 4.7, windowY: 11, windowR: 3.4 }
 export const MARBLE = { x0: -40, x1: -100, zc: -4, half: 7, h: 10, slot: 1.3, domeR: 10, domeX: -109 }
-export const WELL = { zc: -138, half: 32, pit: 24, tiers: 5, tierH: 3, inset: 3.2, stair: 2.6, wall: 17 }
+export const WELL = { zc: -138, half: 32, pit: 24, tiers: 5, tierH: 3, inset: 3.2, stair: 2.6, wall: 17, /** top of the pool's water, and its bed: deep enough to dive into from the lip of the fall */ water: -14.2, bed: -20 }
 /** Two later rooms, one either side of the court, each entered between two pillars of the cloister. Same size, mirrored. */
 export const SIDE = { x0: 40, x1: 76, zc: 18.9, half: 8, h: 8.6, door: 1.9, doorH: 4.6, /** the long skylight: centre, half-length, half-width, and half-width where it reaches the mountain's skin */ sky: [58, 11.5, 1.5, 5.4] as const }
 export const EYE = 1.66
@@ -332,6 +332,18 @@ export const JALI = { z: [-64, -82], half: 2.3, y0: 1.5, y1: 7.1, pitch: 0.62, b
 /** The great fall: from the lip of the crag, past a ledge, into the pool. */
 export const FALL = { x: 0, half: 6.5, top: 46, z: WELL.zc - WELL.half, ledgeY: 9.5, ledge: 3.2, foot: -14.2 }
 
+/** Water one can get into. `inside` is the outline seen from above. */
+export interface Pool { id: 'moat' | 'pool' | 'bowl-w' | 'bowl-e'; y: number; bed: number; x: number; z: number; /** half-width of the square it fits in */ half: number; inside: (x: number, z: number) => boolean }
+export const POOLS: Pool[] = [
+  { id: 'moat', y: MONO.water, bed: MONO.bed, x: 0, z: MONO.z, half: MONO.moatOut, inside: (x, z) => { const m = Math.max(Math.abs(x), Math.abs(z - MONO.z)); return m < MONO.moatOut && m > MONO.moatIn && !(Math.abs(x) < MONO.bridge && z > MONO.z) } },
+  { id: 'pool', y: WELL.water, bed: WELL.bed, x: 0, z: WELL.zc, half: WELL.pit - (WELL.tiers - 1) * WELL.inset, inside: (x, z) => Math.max(Math.abs(x), Math.abs(z - WELL.zc)) < WELL.pit - (WELL.tiers - 1) * WELL.inset },
+  ...COURT_FALLS.map((f, i) => ({ id: i ? 'bowl-e' : 'bowl-w', y: 0.6, bed: 0.22, x: f.x, z: f.z, half: f.r, inside: (x: number, z: number) => Math.hypot(x - f.x, z - f.z) < f.r - 0.12 }) as Pool),
+]
+export const poolAt = (x: number, z: number): Pool | null => { for (const p of POOLS) if (p.inside(x, z)) return p; return null }
+
+/** The country one can roam: the mountain's own skin, up to where the surveyed far country takes over. */
+export const COUNTRY = { x: 146, z0: -221, z1: 151 }
+
 const hash2 = (i: number, j: number) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s) }
 const noise2 = (x: number, z: number) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (hash2(i, j) * (1 - a) + hash2(i + 1, j) * a) * (1 - b) + (hash2(i, j + 1) * (1 - a) + hash2(i + 1, j + 1) * a) * b }
 /** Bare sandstone the way wind and water leave it: broad whalebacks, crested where two meet, with beds standing out as low ledges. About -1 to 1. */
@@ -361,4 +373,14 @@ export function mountainY(x: number, z: number): number {
   const t = Math.max(RIM.x0 - x, x - RIM.x1, RIM.z0 - z, z - RIM.z1), flat = 1 - smooth(1, 14, t)
   if (flat > 0) h = h * (1 - flat) + (RIM.y - 0.06) * flat
   return Math.max(roof, h + n * 5.5 * calm * (1 - flat) * (1 - 0.75 * smooth(110, 200, Math.max(Math.abs(x), Math.abs(z)))))
+}
+
+/** The room a body is in, by height as well as place: over the mountain's skin it is under the sky, whatever is cut below. */
+export function zoneIn(x: number, y: number, z: number): ZoneId {
+  const flat = zoneAt(x, z); if (y < 8 || flat === 'rim') return flat === 'rim' && y < RIM.y - 2 ? (z > CLEFT.z1 ? 'cleft' : 'court') : flat
+  if (flat === 'cleft' && Math.abs(x - cleftX(z)) < cleftHalf(z) + 1 && y < mountainY(x, z) - 1.5) return 'cleft'
+  if (z > CLEFT.z0 - 4 && flat === 'cleft') return 'cleft'
+  if (Math.abs(x) < COURT.x && Math.abs(z) < COURT.z) return y < COURT.wall - 1 ? flat : 'rim'
+  if (Math.abs(x) < WELL.half && Math.abs(z - WELL.zc) < WELL.half) return y < WELL.wall - 1 ? 'stepwell' : 'rim'
+  return y > mountainY(x, z) - 1.5 ? 'rim' : flat
 }

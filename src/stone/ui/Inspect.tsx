@@ -6,14 +6,17 @@ import { makeCard } from './Card'
 import { licenceUrl, scaleNote, sourceLink } from './content'
 import { keep, useDesk } from './desk'
 import { Thread } from './GuestBook'
-import { closePiece, current, detailComing, neighbours, visitPiece } from './session'
+import { closePiece, cue, current, detailComing, neighbours, visitPiece } from './session'
 
 const LAMPS: [Key, number, number][] = [['lamp.left', -0.95, 0.15], ['lamp.above', 0, 0.95], ['lamp.right', 0.95, 0.15], ['lamp.front', 0.05, 0.1]]
-/** A work, close to, under the visitor's own lamp. */
+/** A work, close to, in the light of its own room; a lamp of one's own is there for those who want it. */
 export function Inspect() {
   const w = useT(), { t } = w, { kept, online } = useDesk(), [notes, setNotes] = useState(false)
-  const id = useStone((s) => s.open), p = useStone((s) => s.pieces.find((x) => x.id === s.open)), head = useRef<HTMLHeadingElement>(null), [lamp, setLamp] = useState({ x: -0.62, y: 0.42 }), [shut, setShut] = useState(false)
-  useEffect(() => { if (id) { head.current?.focus({ preventScroll: true }); setLamp({ x: -0.62, y: 0.42 }); setNotes(false) } }, [id])
+  const id = useStone((s) => s.open), p = useStone((s) => s.pieces.find((x) => x.id === s.open)), head = useRef<HTMLHeadingElement>(null), [lamp, setLamp] = useState({ x: -0.62, y: 0.42 }), [shut, setShut] = useState(false), [lit, setLit] = useState(false), [more, setMore] = useState(0)
+  useEffect(() => { if (id) { head.current?.focus({ preventScroll: true }); setLamp({ x: -0.62, y: 0.42 }); setNotes(false); setLit(false); setMore(0) } }, [id])
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) setLit((v) => !v) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [])
+  const was = useRef(false)
+  useEffect(() => { current()?.light({ lamp: lit, more }); if (was.current !== lit) { was.current = lit; if (get().open) cue(lit ? 'lamp-on' : 'lamp-off') } }, [lit, more, id])
   const [coming, setComing] = useState(false)
   useEffect(() => { if (!id) return; const f = () => setComing(detailComing(id)), k = setInterval(f, 300); f(); return () => clearInterval(k) }, [id])
   // the panel covers part of the picture: move the picture's centre to the middle of what is left
@@ -39,9 +42,11 @@ export function Inspect() {
         {!p.confirmed && <p className="st-hint">{t('work.unconfirmed')}</p>}
         <section className="st-lamp" aria-labelledby="st-lamp-h"><h3 id="st-lamp-h">{t('lamp.title')}</h3>
           <p className="st-hint">{t('lamp.hint')}</p>
-          <p className="st-row">{LAMPS.map(([n, x, y]) => <button key={n} type="button" className="st-btn" onClick={() => move(x, y)}>{t(n)}</button>)}</p>
+          <label className="st-range">{t('lamp.more')}<input type="range" min="0" max="1" step="0.05" value={more} onChange={(e) => setMore(+e.target.value)} /></label>
+          <p className="st-row"><button type="button" className="st-btn" aria-pressed={lit} aria-keyshortcuts="F" onClick={() => setLit(!lit)}>{t('lamp.own')}</button></p>
+          {lit && <><p className="st-hint">{t('lamp.move')}</p><p className="st-row">{LAMPS.map(([n, x, y]) => <button key={n} type="button" className="st-btn" onClick={() => move(x, y)}>{t(n)}</button>)}</p>
           <label className="st-range">{t('lamp.x')}<input type="range" min="-0.95" max="0.95" step="0.05" value={lamp.x} onChange={(e) => move(+e.target.value, lamp.y)} /></label>
-          <label className="st-range">{t('lamp.y')}<input type="range" min="-0.95" max="0.95" step="0.05" value={lamp.y} onChange={(e) => move(lamp.x, +e.target.value)} /></label>
+          <label className="st-range">{t('lamp.y')}<input type="range" min="-0.95" max="0.95" step="0.05" value={lamp.y} onChange={(e) => move(lamp.x, +e.target.value)} /></label></>}
           <p className="st-row"><button type="button" className="st-btn" onClick={() => current()?.orbit(-0.35, 0)}>{t('lamp.turnLeft')}</button><button type="button" className="st-btn" onClick={() => current()?.orbit(0.35, 0)}>{t('lamp.turnRight')}</button><button type="button" className="st-btn" onClick={() => current()?.zoom(0.8)}>{t('lamp.nearer')}</button><button type="button" className="st-btn" onClick={() => current()?.zoom(1.25)}>{t('lamp.further')}</button></p>
         </section>
         <p className="st-credit">{p.credit}{p.license && p.license !== 'Workshop' && <>. {lic ? <a href={lic} target="_blank" rel="noopener noreferrer license">{p.license}</a> : p.license}</>}{src && <>. <a href={src} target="_blank" rel="noopener noreferrer">{t('work.source')}</a></>}</p>

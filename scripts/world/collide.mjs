@@ -1,0 +1,51 @@
+/**
+ * What the visitor can touch -> public/world/touch.bin: the palace, the mountain's skin and its boulders, simplified to
+ * a few centimetres, with the search tree already built so the browser only has to unpack it.
+ *   node scripts/world/collide.mjs            after bake.mjs and scatter.mjs
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import zlib from 'node:zlib'
+import * as THREE from 'three'
+import { MeshBVH } from 'three-mesh-bvh'
+import { MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer'
+import { NodeIO } from '@gltf-transform/core'
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
+import { build } from './geometry.mjs'
+const OUT = path.resolve(import.meta.dirname, '../../public/world'), t0 = Date.now(); await MeshoptSimplifier.ready; await MeshoptDecoder.ready
+const pos = [], idx = []
+/** Weld by place (light and texture seams mean nothing to a shoulder), then thin out within `err` metres. */
+function thin(p, i, err) {
+  const key = new Map(), map = new Uint32Array(p.length / 3), q = []
+  for (let k = 0; k < map.length; k++) { const s = Math.round(p[k * 3] * 500) + '_' + Math.round(p[k * 3 + 1] * 500) + '_' + Math.round(p[k * 3 + 2] * 500); let w = key.get(s); if (w === undefined) { key.set(s, (w = q.length / 3)); q.push(p[k * 3], p[k * 3 + 1], p[k * 3 + 2]) } map[k] = w }
+  const I = []; for (let t = 0; t < i.length; t += 3) { const a = map[i[t]], b = map[i[t + 1]], c = map[i[t + 2]]; if (a !== b && b !== c && a !== c) I.push(a, b, c) }
+  const P = new Float32Array(q), [J] = MeshoptSimplifier.simplify(new Uint32Array(I), P, 3, 0, err, ['ErrorAbsolute']), used = new Map(), op = [], oi = []
+  for (const v of J) { let w = used.get(v); if (w === undefined) { used.set(v, (w = op.length / 3)); op.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]) } oi.push(w) }
+  return [op, oi]
+}
+const add = ([p, i]) => { const b = pos.length / 3; for (const v of p) pos.push(v); for (const v of i) idx.push(v + b) }
+const Z = build(), log = []
+for (const [k, c] of Object.entries(Z)) { if (!Array.isArray(c?.p) || k === 'plinth' || k === 'land') continue; 
+  // ornament far over anyone's head is thinned harder than what is walked on and brushed against
+  const low = [], high = []; for (let t = 0; t < c.i.length; t += 3) { const y = Math.min(...[0, 1, 2].map((e) => c.p[c.i[t + e] * 3 + 1])); (k !== 'terrain' && y > 8.2 && Math.abs(y - 43) > 3 ? high : low).push(c.i[t], c.i[t + 1], c.i[t + 2]) }
+  let n = 0; for (const [part, err] of [[low, k === 'terrain' ? 0.08 : 0.03], [high, 0.12]]) if (part.length) { const r = thin(c.p, part, err); add(r); n += r[1].length } log.push(`${k} ${Math.round(c.i.length / 3000)}k>${Math.round(n / 3000)}k`) }
+// boulders and outcrops, each kind thinned once and set down where the scatter put it. Bushes and ferns give way.
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }), S = JSON.parse(fs.readFileSync(path.join(OUT, 'scatter.json'))); let rocks = 0
+for (const [name, d] of Object.entries(S)) {
+  if (d.plant) continue
+  const doc = await io.read(path.join(OUT, d.file)), node = doc.getRoot().listNodes().find((n) => n.getMesh()), pr = node.getMesh().listPrimitives()[0], A = pr.getAttribute('POSITION'), M = new THREE.Matrix4().fromArray(node.getWorldMatrix()), v = new THREE.Vector3(), p = []
+  for (let i = 0; i < A.getCount(); i++) { v.fromArray(A.getElement(i, [])).applyMatrix4(M); p.push(v.x, v.y, v.z) }
+  const [bp, bi] = thin(p, [...pr.getIndices().getArray()], name.includes('cliff') ? 0.22 : 0.06)
+  for (const at of Object.values(d.at)) for (let i = 0; i < at.length; i += 7) { const [x, y, z, s, turn, lean] = at.slice(i, i + 6); if (s < 0.3) continue; const c = Math.cos(turn), n = Math.sin(turn), a = Math.cos(lean), b = Math.sin(lean), o = []
+    for (let k = 0; k < bp.length; k += 3) { const X = bp[k], Y = a * bp[k + 1] - b * bp[k + 2], Zz = b * bp[k + 1] + a * bp[k + 2]; o.push((c * X + n * Zz) * s + x, Y * s + y, (-n * X + c * Zz) * s + z) } add([o, bi]); rocks++ }
+  log.push(`${name} ${bi.length / 3}`)
+}
+const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < pos.length; i++) { const a = i % 3; if (pos[i] < lo[a]) lo[a] = pos[i]; if (pos[i] > hi[a]) hi[a] = pos[i] }
+const ext = Math.max(...hi.map((v, a) => v - lo[a])), q = Uint16Array.from(pos, (v, i) => Math.round(((v - lo[i % 3]) / ext) * 65535)), P = Float32Array.from(q, (v, i) => lo[i % 3] + (v / 65535) * ext)
+const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1))
+const bvh = new MeshBVH(g, { maxLeafTris: 8 }), s = MeshBVH.serialize(bvh, { cloneBuffers: false }), I = new Uint32Array(s.index), root = Buffer.from(s.roots[0])
+if (s.roots.length !== 1) throw new Error('expected one tree')
+let head = JSON.stringify({ lo, ext, verts: q.length / 3, tris: I.length / 3, nodes: root.length, version: s.version }); while ((Buffer.byteLength(head) + 4) % 4) head += ' '
+const n = Buffer.alloc(4); n.writeUInt32LE(Buffer.byteLength(head)); const z = zlib.gzipSync(Buffer.concat([n, Buffer.from(head), Buffer.from(I.buffer, I.byteOffset, I.byteLength), root, Buffer.from(q.buffer)]), { level: 9 })
+fs.writeFileSync(path.join(OUT, 'touch.bin'), z)
+console.log(log.join('  ')); console.log(`${I.length / 3} triangles, ${rocks} rocks, ${(z.length / 1e6).toFixed(2)} MB, ${((Date.now() - t0) / 1000).toFixed(1)} s`)

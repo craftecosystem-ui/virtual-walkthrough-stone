@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { set, useStone, type Hour } from '../engine/state'
 import { useT, type Key } from '../i18n'
 import { STATION_BY_ID } from '../world/plan'
+import { MiniPlan } from './MiniPlan'
+import { Keys } from './Frame'
 import { onStamp, SEALS, stamp } from './passport'
 import { setPrefs, usePrefs } from './prefs'
 import { Seal } from './Seal'
@@ -61,6 +63,22 @@ function Stairs() {
   return <div role="status" className="st-stairs" data-ui>{way && <button type="button" className="st-btn st-btn--lit" aria-keyshortcuts="E" onClick={takeStairs}>{t(way === 'up' ? 'stairs.up' : 'stairs.down')}<kbd>E</kbd></button>}</div>
 }
 
+/** The mark in the middle of the view while the mouse turns the head, and how to get the pointer back. */
+function Aim() {
+  const on = useStone((s) => s.locked), hit = useStone((s) => !!s.near), { near } = usePage(), { t } = useT()
+  return on ? <><i className="st-aim" aria-hidden="true" data-hit={hit || near ? '' : undefined} /><p className="st-free"><Keys text={t('look.free')} /></p></> : null
+}
+/** Shown in the water: the keys that matter there. */
+function Swim() {
+  const wet = useStone((s) => s.wet === 'swim' || s.wet === 'under'), { t } = useT(), [touch] = useState(() => matchMedia('(pointer: coarse)').matches)
+  return wet && !touch ? <p className="st-first" role="status"><Keys text={t('swim.hint')} /></p> : null
+}
+/** Jump, and up in the water; for touch. */
+function Hop() {
+  const { t } = useT(), put = (on: boolean) => { const v = current()?.visitor; if (v) v.hop = on }
+  useEffect(() => () => { const v = current()?.visitor; if (v) v.hop = false }, [])
+  return <button type="button" className="st-hop" data-ui onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); put(true) }} onPointerUp={() => put(false)} onPointerCancel={() => put(false)} onContextMenu={(e) => e.preventDefault()}>{t('jump.button')}</button>
+}
 /** A thumb stick, for touch only. */
 function Stick() {
   const ref = useRef<HTMLDivElement>(null), [k, setK] = useState({ x: 0, y: 0 }), id = useRef(-1)
@@ -112,7 +130,7 @@ export function Hud({ touch, hush, headset }: { touch: boolean; hush: boolean; h
         <button type="button" className="st-btn" aria-keyshortcuts="H" onClick={() => setPage({ sheet: 'options' })}>{t('bar.more')}</button>
         {headset && <button type="button" className="st-btn st-btn--lit st-bar__wide" onClick={() => void enterHeadset()}>{t('vr.enter')}</button>}
       </nav>
-      {phase === 'walk' && <><div className="st-foot" hidden={!!station}><FirstSteps /><Stairs /><Label /></div><HourDial />{touch && <Stick />}</>}
+      {phase === 'walk' && <><div className="st-foot" hidden={!!station}><FirstSteps /><Swim /><Stairs /><Label /></div><HourDial />{touch ? <><Stick /><Hop /></> : <Aim />}{prefs.plan && !station && <MiniPlan />}</>}
       {!hush && <RoomSeals />}
     </>
   )

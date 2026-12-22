@@ -81,7 +81,7 @@ const Q: { v: Prefs['quality']; name: Key; note: Key }[] = [
   { v: 'medium', name: 'more.medium', note: 'more.medium.note' }, { v: 'high', name: 'more.high', note: 'more.high.note' },
 ]
 const TIER: Record<Tier, Key> = { low: 'more.low', medium: 'more.medium', high: 'more.high' }
-const KEYS: [Key, Key][] = [['keys.look', 'keys.look.how'], ['keys.walk', 'keys.walk.how'], ['keys.open', 'keys.open.how'], ['keys.stairs', 'keys.stairs.how'], ['keys.work', 'keys.work.how'], ['keys.hour', 'keys.hour.how'], ['keys.sheets', 'keys.sheets.how'], ['keys.sheets2', 'keys.sheets2.how']]
+const KEYS: [Key, Key][] = [['keys.look', 'keys.look.how'], ['keys.walk', 'keys.walk.how'], ['keys.jump', 'keys.jump.how'], ['keys.swim', 'keys.swim.how'], ['keys.open', 'keys.open.how'], ['keys.stairs', 'keys.stairs.how'], ['keys.work', 'keys.work.how'], ['keys.hour', 'keys.hour.how'], ['keys.sheets', 'keys.sheets.how'], ['keys.sheets2', 'keys.sheets2.how']]
 export function Switch({ on, set, children, note, disabled }: { on: boolean; set: (v: boolean) => void; children: ReactNode; note?: string; disabled?: boolean }) {
   return <label className="st-switch"><input type="checkbox" role="switch" checked={on} disabled={disabled} onChange={(e) => set(e.target.checked)} /><span aria-hidden="true" /><b>{children}{note && <small>{note}</small>}</b></label>
 }
@@ -104,6 +104,9 @@ function MoreSheet({ live }: { live?: ReactNode }) {
         <Switch on={p.still} set={(still) => setPrefs({ still })} note={t('more.still.note')}>{t('more.still')}</Switch>
         <Switch on={p.captions} set={(captions) => setPrefs({ captions })}>{t('more.captions')}</Switch>
         <Switch on={p.labels} set={(labels) => setPrefs({ labels })}>{t('more.labels')}</Switch>
+        <Switch on={p.plan} set={(plan) => setPrefs({ plan })}>{t('more.plan')}</Switch>
+        <Switch on={p.mouse} set={(mouse) => setPrefs({ mouse })} note={t('more.mouse.note')}>{t('more.mouse')}</Switch>
+        <label className="st-range">{t('more.sense')}<input type="range" min="0.3" max="2.5" step="0.1" value={p.sense} disabled={!p.mouse} onChange={(e) => setPrefs({ sense: +e.target.value })} /></label>
       </fieldset>
       <fieldset className="st-set"><legend>{t('more.picture')}</legend>
         <div className="st-quality">{Q.map((q) => <label key={q.v}><input type="radio" name="st-quality" checked={p.quality === q.v} onChange={() => setPrefs({ quality: q.v })} /><span><b>{t(q.name)}</b><small>{t(q.note, { tier: t(TIER[tier]) })}</small></span></label>)}</div>

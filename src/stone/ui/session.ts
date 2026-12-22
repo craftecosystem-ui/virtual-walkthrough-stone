@@ -41,7 +41,7 @@ export const cue = (c: Cue) => { if (getPrefs().sound) noise?.(c) }
 /* ---- lifecycle */
 let idle = 0
 export function attach(e: Engine) {
-  engine = e
+  engine = e; e.onAct = () => { const n = nearest(); if (n && 'station' in n) openStation(n.station) }
   void fetch('/pieces/full.json').then((r) => (r.ok ? r.json() : {})).then((j: Record<string, number>) => { sizes = j }).catch(() => {})
   // The film as the page needs it: it can be paused, and with motion reduced it is shown as a sequence of still views.
   const step = e.film.update.bind(e.film); let clock = 0
@@ -55,7 +55,7 @@ export function attach(e: Engine) {
     e.film.t = at; step(0)
   }
   let was = get()
-  const off = subscribe(() => { const s = get(); if (s.open !== was.open) { cue(s.open ? 'inspect-open' : 'inspect-close'); if (!s.open) for (const o of e.scene.children) o.visible = true } // the lamp view hides everything else and leaves the sky hidden; the engine culls the rest itself on the next frame
+  const off = subscribe(() => { const s = get(); if (s.open !== was.open) { cue(s.open ? 'inspect-open' : 'inspect-close'); }
      if (s.hour !== was.hour && s.phase !== 'loading') cue('hour'); was = s; if (page.film && get().phase !== 'film') setPage({ film: null, paused: false }) })
   return () => { off(); shutter?.abort(); closePhoto(); cancelAnimationFrame(fading); pending = null; if (engine === e) engine = null; setPage({ film: null, sheet: null, paused: false, station: null, near: null }) }
 }

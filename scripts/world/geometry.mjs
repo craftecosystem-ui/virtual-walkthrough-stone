@@ -153,14 +153,14 @@ export function build() {
     const mo = M.moatOut, mi = M.moatIn
     c.plane([-C.x, 0, C.z], [2 * C.x, 0, 0], [0, 0, -2 * C.z], paving, 1, { holes: [[C.x - mo, C.z - M.z - mo, C.x + mo, C.z - M.z + mo]] })
     c.plane([-mi, -0.012, M.z + mi], [2 * mi, 0, 0], [0, 0, -2 * mi], inlay, 0.7)
-    c.box(-M.bridge, -1.6, M.z + mi, M.bridge, 0, M.z + mo, paving, 0.8, 'x-x+y+')
+    c.box(-M.bridge, M.bed, M.z + mi, M.bridge, 0, M.z + mo, paving, 0.8, 'x-x+y+')
     for (const s of [-1, 1]) { // moat walls
-      c.plane([s * mo, -1.6, M.z - s * mo], [0, 0, s * 2 * mo], [0, 1.6, 0], sandstone, 1.2)
-      c.plane([s * mo, -1.6, M.z + s * mo], [-s * 2 * mo, 0, 0], [0, 1.6, 0], sandstone, 1.2)
-      c.plane([s * mi, -1.6, M.z + s * mi], [0, 0, -s * 2 * mi], [0, 1.6, 0], sandstone, 1.2)
-      c.plane([-s * mi, -1.6, M.z + s * mi], [s * 2 * mi, 0, 0], [0, 1.6, 0], sandstone, 1.2)
+      c.plane([s * mo, M.bed, M.z - s * mo], [0, 0, s * 2 * mo], [0, -M.bed, 0], sandstone, 1.2)
+      c.plane([s * mo, M.bed, M.z + s * mo], [-s * 2 * mo, 0, 0], [0, -M.bed, 0], sandstone, 1.2)
+      c.plane([s * mi, M.bed, M.z + s * mi], [0, 0, -s * 2 * mi], [0, -M.bed, 0], sandstone, 1.2)
+      c.plane([-s * mi, M.bed, M.z + s * mi], [s * 2 * mi, 0, 0], [0, -M.bed, 0], sandstone, 1.2)
     }
-    c.plane([-mo, -1.6, M.z + mo], [2 * mo, 0, 0], [0, 0, -2 * mo], basalt, 2)
+    c.plane([-mo, M.bed, M.z + mo], [2 * mo, 0, 0], [0, 0, -2 * mo], basalt, 2)
     // cloister along both sides
     for (const s of [-1, 1]) for (const [a, b] of [[-C.z, N.zc - 5.2], [N.zc + 5.2, C.z]]) {
       const x0 = s > 0 ? C.x - 6 : -C.x - 1.2, x1 = s > 0 ? C.x + 1.2 : -C.x + 6
@@ -417,9 +417,9 @@ export function build() {
     P.LAMPS.filter((l) => P.zoneAt(l.p[0], l.p[2]) === 'stepwell').forEach((l) => lamp(c, l))
     for (const d of P.DIYAS) if (d[2] < -100) c.lathe(d[0], d[2], [[0.03, d[1]], [0.05, d[1] + 0.02], [0.09, d[1] + 0.08], [0.02, d[1] + 0.05]], 6, limestone)
     for (let t = 0; t < w.tiers; t++) {
-      const r = w.pit - t * w.inset, y0 = -(t + 1) * w.tierH, y1 = -t * w.tierH, r2 = r - w.inset
-      c.plane([r, y0, zc + r], [-2 * r, 0, 0], [0, w.tierH, 0], limestone, 1.1, { holes: [[r - w.stair, 0, r + w.stair, w.tierH]] })
-      c.plane([-r, y0, zc - r], [2 * r, 0, 0], [0, w.tierH, 0], limestone, 1.1); c.plane([r, y0, zc - r], [0, 0, 2 * r], [0, w.tierH, 0], limestone, 1.1); c.plane([-r, y0, zc + r], [0, 0, -2 * r], [0, w.tierH, 0], limestone, 1.1)
+      const r = w.pit - t * w.inset, last = t === w.tiers - 1, y0 = last ? w.bed : -(t + 1) * w.tierH, y1 = -t * w.tierH, r2 = r - w.inset, up = y1 - y0
+      c.plane([r, y0, zc + r], [-2 * r, 0, 0], [0, up, 0], limestone, 1.1, { holes: [[r - w.stair, 0, r + w.stair, up]] })
+      c.plane([-r, y0, zc - r], [2 * r, 0, 0], [0, up, 0], limestone, 1.1); c.plane([r, y0, zc - r], [0, 0, 2 * r], [0, up, 0], limestone, 1.1); c.plane([-r, y0, zc + r], [0, 0, -2 * r], [0, up, 0], limestone, 1.1)
       if (t < w.tiers - 1) c.plane([-r, y0, zc + r], [2 * r, 0, 0], [0, 0, -2 * r], limestone, 0.9, { holes: [[r - r2, r - r2, r + r2, r + r2], [r - w.stair, 0, r + w.stair, r - r2]] })
       // the diamond of small flights that makes a stepwell a stepwell
       const unit = 7, n = Math.floor((2 * r2 + (t === w.tiers - 1 ? 2 : 0)) / unit), dep = 1.15
@@ -440,13 +440,17 @@ export function build() {
       }
     }
     const rb = w.pit - (w.tiers - 1) * w.inset
-    c.plane([-rb, -w.tiers * w.tierH, zc + rb], [2 * rb, 0, 0], [0, 0, -2 * rb], limestone, 1.4)
+    c.plane([-rb, w.bed, zc + rb], [2 * rb, 0, 0], [0, 0, -2 * rb], limestone, 1.1)
+    // what the water keeps: an inlaid floor with a lotus throne at its middle, seen only by those who dive
+    { const y = w.bed, zz = zc - 4; c.plane([-4.2, y + 0.03, zz + 4.2], [8.4, 0, 0], [0, 0, -8.4], inlay, 0.6); for (const q of [4.2]) c.lathe(0, zz, [[q * 1.42 + 0.12, y], [q * 1.42 + 0.1, y + 0.1], [q * 1.42 - 0.1, y + 0.1], [q * 1.42 - 0.12, y]], 4, gold, { flat: true, a0: Math.PI / 4, a1: Math.PI * 2.25 })
+      c.lathe(0, zz, [[1.7, y], [1.7, y + 0.2], [1.5, y + 0.3], [1.35, y + 0.55], [1.75, y + 0.95], [1.62, y + 1.1], [1.2, y + 1.06], [0.9, y + 1.02], [0.05, y + 1.02]], 64, granite, { rad: (a) => 1 + 0.05 * Math.cos(a * 16) })
+      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + Math.PI / 8, x = Math.sin(a) * 6.6, z = zz + Math.cos(a) * 6.6; if (Math.abs(x) < 3.4 && z > zc - 2) continue; pillar(c, x, z, y + 3.1, 0.3, limestone, 0.5, true, y) } }
     const st = 48, dz = (S.z0 - S.z1) / st, dy = S.drop / st
     for (let k = 0; k < st; k++) { const z = S.z0 - k * dz, y = -(k + 1) * dy
       c.patch((u, v) => [(-1 + 2 * u) * w.stair, y, z - dz * v], 6, 1, limestone); c.patch((u, v) => [(-1 + 2 * u) * w.stair, y + dy * (1 - v), z], 6, 1, limestone) }
-    c.box(-w.stair, -w.tiers * w.tierH, S.z1 - 2, w.stair, -S.drop, S.z1, limestone, 0.8, 'y+z-x-x+')
+    c.box(-w.stair, w.bed, S.z1 - 2, w.stair, -S.drop, S.z1, limestone, 0.8, 'y+z-x-x+')
     for (const s of [-1, 1]) { // the flight's flanks and low balustrades
-      const x = s * w.stair, bot = -w.tiers * w.tierH
+      const x = s * w.stair, bot = w.bed
       c.patch((u, v) => { const z = S.z0 - (S.z0 - S.z1) * u, top = -S.drop * u + 0.55; return [x + s * 0.4, bot + (top - bot) * v, z] }, 24, 8, limestone, { flip: s > 0 ? false : true })
       c.patch((u, v) => { const z = S.z0 - (S.z0 - S.z1) * u, top = -S.drop * u + 0.55; return [x + s * 0.4 * v, top, z] }, 24, 1, limestone, { flip: s > 0 })
       c.patch((u, v) => { const z = S.z0 - (S.z0 - S.z1) * u, top = -S.drop * u + 0.55; return [x, top - 0.95 + 0.95 * v, z] }, 24, 1, limestone, { flip: s > 0 ? true : false })
@@ -551,11 +555,12 @@ export function build() {
     for (let k = 0; k < 12; k++) { const a = (k * Math.PI) / 6, px = x + Math.sin(a) * R, pz = z + Math.cos(a) * R; c.lathe(px, pz, [[0.01, Y - 0.24], [0.05, Y - 0.14], [0.075, Y - 0.06], [0.06, Y - 0.06], [0.01, Y - 0.1]], 8, gold); if (k % 3 === 0) c.patch((u, v) => { const r = 0.2 + (R - 0.2) * u, b = v * Math.PI * 2, y = Y + 0.12 - 0.28 * Math.sin(u * Math.PI * 0.5) + 0.1 * Math.sin(u * Math.PI); return [x + Math.sin(a) * r + Math.cos(a) * 0.018 * Math.cos(b), y + 0.018 * Math.sin(b), z + Math.cos(a) * r - Math.sin(a) * 0.018 * Math.cos(b)] }, 10, 5, gold) }
   }
   /** Square to octagon to round and back: the classic mixed-order pillar. */
-  function pillar(c, x, z, h, r, mat, k, gilt = true) {
+  function pillar(c, x, z, top, r, mat, k, gilt = true, y0 = 0) {
+    const h = top - y0
     const sq = (a) => 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))), oc = (a) => { const q = ((a % (Math.PI / 4)) + Math.PI / 4) % (Math.PI / 4) - Math.PI / 8; return Math.cos(Math.PI / 8) / Math.cos(q) }
     const prof = [[1.28, 0, 0], [1.28, 0.5 * k, 0], [1.12, 0.62 * k, 0], [1.12, 0.3 * h, 0], [1.06, 0.315 * h, 1], [1.02, 0.52 * h, 1], [1.12, 0.53 * h, 2], [1.12, 0.56 * h, 2], [0.98, 0.57 * h, 2], [0.94, 0.78 * h, 2], [1.2, 0.81 * h, 2], [1.36, 0.85 * h, 2], [1.1, 0.885 * h, 2], [1.5, 0.9 * h, 0], [1.5, 0.94 * h, 0], [1.9, 0.955 * h, 0], [1.9, h, 0]]
-    c.lathe(x, z, prof.map(([a, y]) => [a * r, y]), 16, mat, { flat: true, step: h > 5 ? 0.8 : 0, rad: (a, j) => [sq, oc, () => 1][prof[j][2]](a) })
-    if (gilt) for (const [y, q] of [[0.545, 1.135], [0.83, 1.31]]) c.lathe(x, z, [[q * r, y * h - 0.05], [q * r + 0.03, y * h - 0.02], [q * r + 0.03, y * h + 0.03], [q * r, y * h + 0.06]], 20, gold)
+    c.lathe(x, z, prof.map(([a, y]) => [a * r, y0 + y]), 16, mat, { flat: true, step: h > 5 ? 0.8 : 0, rad: (a, j) => [sq, oc, () => 1][prof[j][2]](a) })
+    if (gilt) for (const [y, q] of [[0.545, 1.135], [0.83, 1.31]]) c.lathe(x, z, [[q * r, y0 + y * h - 0.05], [q * r + 0.03, y0 + y * h - 0.02], [q * r + 0.03, y0 + y * h + 0.03], [q * r, y0 + y * h + 0.06]], 20, gold)
   }
   function tunnel(c, a0, a1, y0, y1, b0, b1, ax, mat, step = 0.9) {
     const L = b1 - b0, W = a1 - a0, h = y1 - y0

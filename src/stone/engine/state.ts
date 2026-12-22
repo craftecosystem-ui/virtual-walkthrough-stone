@@ -1,5 +1,6 @@
 /** What the page and the renderer share. A tiny store: the renderer reads it every frame, React subscribes. */
 import { useSyncExternalStore } from 'react'
+import type { Wet } from './events'
 import type { ZoneId } from '../world/plan'
 import type { Piece } from '../world/collection'
 
@@ -14,6 +15,14 @@ export interface State {
   tier: Tier
   /** Piece under the crosshair or pointer, and the one opened. */
   near: string | null
+  /** The mouse turns the head (pointer lock), and whether a click on the scene asks for that. */
+  locked: boolean
+  mouse: boolean
+  /** How quickly the head follows the mouse, 1 as designed. */
+  sense: number
+  wet: Wet
+  /** Test tools only: the body stays where it is put. */
+  ghost: boolean
   open: string | null
   caption: string
   filmT: number
@@ -25,7 +34,7 @@ export interface State {
   studio: boolean
   error: string
 }
-let state: State = { phase: 'loading', progress: 0, hour: 'day', zone: 'cleft', tier: 'medium', near: null, open: null, caption: '', filmT: 0, sound: false, map: false, help: false, still: false, pieces: [], studio: false, error: '' }
+let state: State = { phase: 'loading', progress: 0, hour: 'day', zone: 'cleft', tier: 'medium', near: null, locked: false, mouse: true, sense: 1, wet: 'dry', ghost: false, open: null, caption: '', filmT: 0, sound: false, map: false, help: false, still: false, pieces: [], studio: false, error: '' }
 const subs = new Set<() => void>()
 export const get = () => state
 export function set(p: Partial<State>) {

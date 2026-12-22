@@ -2,6 +2,7 @@
 import type { Engine } from '../engine/engine'
 import { KEYS } from '../engine/film'
 import { get } from '../engine/state'
+import { onMoment } from '../engine/events'
 import type { Cue, Work } from '../sound'
 import { tr } from '../i18n'
 import { STATIONS } from '../world/plan'
@@ -12,6 +13,7 @@ export interface Sound { start(): void; quiet(on: boolean): void; volume(v: numb
 export async function openSound(e: Engine): Promise<Sound> {
   const { Soundscape, Narrator, WORK } = await import('../sound')
   const s = new Soundscape({ quality: e.tier === 'low' ? 'low' : 'high' }), n = new Narrator((on) => s.duck(on), KEYS), other = new Speaker(KEYS, (on) => s.duck(on))
+  const deaf = onMoment((m) => s.moment(m))
   let raf = 0, last = performance.now(), x = 0, z = 0, dead = false
   const tick = (t: number) => {
     if (dead) return
@@ -28,5 +30,5 @@ export async function openSound(e: Engine): Promise<Sound> {
   let speechOn = false, aloud = false
   raf = requestAnimationFrame(tick)
   const work = (c: string) => { let s0 = STATIONS[0], d = 1e9; for (const q of STATIONS) if (q.kind === 'making') { const k = Math.hypot(q.x - e.camera.position.x, q.z - e.camera.position.z); if (k < d) { d = k; s0 = q } } if ((WORK as readonly string[]).includes(c)) s.work(c as Work, [s0.x, 1.2, s0.z]) }
-  return { work, start: () => void s.start().catch(() => {}), quiet: (on) => s.mute(on), volume: (v) => s.setVolume(v), cue: (c) => s.cue(c), speak: (on) => { aloud = on; n.setEnabled(on && tr().lang === 'en') }, dispose: () => { dead = true; cancelAnimationFrame(raf); n.stop(); other.stop(); s.dispose() } }
+  return { work, start: () => void s.start().catch(() => {}), quiet: (on) => s.mute(on), volume: (v) => s.setVolume(v), cue: (c) => s.cue(c), speak: (on) => { aloud = on; n.setEnabled(on && tr().lang === 'en') }, dispose: () => { dead = true; deaf(); cancelAnimationFrame(raf); n.stop(); other.stop(); s.dispose() } }
 }

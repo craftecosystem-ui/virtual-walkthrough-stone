@@ -64,6 +64,15 @@
 .st-stick { position: absolute; z-index: 2; left: max(20px, env(safe-area-inset-left)); bottom: max(24px, env(safe-area-inset-bottom)); width: 116px; height: 116px; border-radius: 50%; background: rgb(24 20 17 / .4); box-shadow: 0 0 0 1px rgb(243 236 224 / .45); display: grid; place-items: center; touch-action: none; }
 .st-stick i { width: 48px; height: 48px; border-radius: 50%; background: rgb(243 236 224 / .85); }
 
+/* looking with the mouse, the plan in the corner, jumping by thumb */
+.st-aim { position: absolute; z-index: 2; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: rgb(255 246 230 / .85); box-shadow: 0 0 0 1px rgb(0 0 0 / .45); pointer-events: none; transition: .18s; } .st-aim[data-hit] { width: 22px; height: 22px; margin: -11px; background: transparent; box-shadow: inset 0 0 0 2px var(--lamp), 0 0 0 1px rgb(0 0 0 / .35); }
+.st-free { position: absolute; z-index: 2; left: 50%; top: max(18px, env(safe-area-inset-top)); transform: translateX(-50%); color: #ece2d2; text-shadow: 0 1px 8px #000; pointer-events: none; animation: st-gone 1s 5s both; }
+.st-mini { all: unset; position: absolute; z-index: 2; left: var(--pad); bottom: max(18px, env(safe-area-inset-bottom)); width: 176px; height: 176px; border-radius: 50%; background: rgb(24 20 17 / .72); box-shadow: 0 0 0 1px var(--line), inset 0 0 22px rgb(0 0 0 / .5); cursor: pointer; }
+.st-mini svg { width: 100%; height: 100%; border-radius: 50%; display: block; } .st-mini:hover { background: rgb(40 33 27 / .85); } .st-mini .st-map__room { fill: #6b5040; stroke-width: .5; pointer-events: none; } .st-mini .st-map__room[data-on] { fill: #96603f; } .st-mini .st-map__do { stroke-width: .7; } .st-mini__water { fill: #3f7480; }
+.st-mini b { position: absolute; left: 50%; top: -9px; transform: translateX(-50%); font: 400 1rem/1 var(--cut); padding: 1px 5px; background: var(--ink); border-radius: 3px; color: var(--soft); }
+.st-hop { all: unset; position: absolute; z-index: 2; right: max(22px, env(safe-area-inset-right)); bottom: calc(max(24px, env(safe-area-inset-bottom)) + 104px); width: 78px; height: 78px; border-radius: 50%; display: grid; place-items: center; background: rgb(24 20 17 / .5); box-shadow: 0 0 0 1px rgb(243 236 224 / .45); touch-action: none; } .st-hop:active { background: rgb(242 172 92 / .5); }
+@media (pointer: coarse) { .st-mini { width: 104px; height: 104px; bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 66px); } } @media (max-width: 760px) { .st-mini { width: 96px; height: 96px; bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 116px); } }
+
 /* the film */
 .st-film { position: absolute; z-index: 3; right: max(16px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; opacity: .92; }
 .st-film input { width: min(26vw, 260px); }
@@ -171,3 +180,4 @@
 @media (max-width: 760px) { .st-tour { top: calc(max(12px, env(safe-area-inset-top)) + 112px); padding: 10px 12px; } }
 /* the hunt's picture has the left side; a tour then moves to the right */
 @media (min-width: 761px) { .st:has(.hc) .st-tour { left: auto; right: var(--pad); } }
+.st-newseal { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 200px); }

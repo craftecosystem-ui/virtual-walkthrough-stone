@@ -3,10 +3,10 @@ import { useSyncExternalStore } from 'react'
 import type { Tier } from '../engine/state'
 import { isLang, type Lang } from '../i18n/core'
 
-export interface Prefs { quality: Tier | 'auto'; still: boolean; captions: boolean; labels: boolean; sound: boolean; voice: boolean; volume: number; seen: boolean; lang: Lang; /** See and be seen by other visitors, where a live service exists. */ company: boolean }
+export interface Prefs { quality: Tier | 'auto'; still: boolean; captions: boolean; labels: boolean; sound: boolean; voice: boolean; volume: number; seen: boolean; /** A click on the scene lets the mouse turn the head; `sense` is how quickly. */ mouse: boolean; sense: number; /** The small plan in the corner. */ plan: boolean; lang: Lang; /** See and be seen by other visitors, where a live service exists. */ company: boolean }
 const KEY = 'stone.prefs'
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-let prefs: Prefs = { quality: 'auto', still: false, captions: true, labels: true, sound: true, voice: false, volume: 0.7, seen: false, lang: 'en', company: true }
+let prefs: Prefs = { quality: 'auto', still: false, captions: true, labels: true, sound: true, voice: false, volume: 0.7, seen: false, mouse: true, sense: 1, plan: true, lang: 'en', company: true }
 let read = false
 const subs = new Set<() => void>()
 export function getPrefs(): Prefs {
@@ -16,6 +16,7 @@ export function getPrefs(): Prefs {
     try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs> } catch { /* storage blocked or spoiled */ }
     prefs = { ...prefs, still: calm(), ...saved }
     if (!['auto', 'low', 'medium', 'high'].includes(prefs.quality)) prefs.quality = 'auto'
+    if (!(prefs.sense >= 0.2 && prefs.sense <= 3)) prefs.sense = 1
     if (!isLang(prefs.lang)) prefs.lang = 'en'
   }
   return prefs
