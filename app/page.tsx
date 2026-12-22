@@ -18,7 +18,7 @@ const HOURS = [['day', 'Day'], ['gold', 'Evening'], ['night', 'Night']] as const
 const ROOMS: { id: ZoneId; text: string; alt: string }[] = [
   { id: 'cleft', text: 'You come in through a crack in the rock. It turns, and turns again, and keeps the court hidden until the last step.', alt: 'A narrow winding passage between high walls of red rock, open to the sky.' },
   { id: 'court', text: 'A tower thirty-one metres high stands in the middle of the mountain. It has no foundations. Everything round it was cut away.', alt: 'A red sandstone temple tower standing in a deep court cut into the mountain.' },
-  { id: 'hall', text: 'Sixty-four pillars, left standing when the rest was carried out. The workshop’s own sculpture lives here, in lamplight.', alt: 'A dark hall of carved pillars with shafts of daylight falling between them.' },
+  { id: 'hall', text: 'Sixty-four pillars, left standing when the rest was carried out. Sculpture from across India stands between them, in lamplight.', alt: 'A dark hall of carved pillars with shafts of daylight falling between them.' },
   { id: 'nave', text: 'In the evening light from one round window falls down the length of the polished floor.', alt: 'A long vaulted room with rows of columns and evening light along the floor.' },
   { id: 'marble', text: 'White marble set with coloured stone, for sculpture from the Nile to the Atlantic.', alt: 'A white marble gallery with sculpture on plinths along both sides.' },
   { id: 'workshop', text: 'Here the stone is worked. Watch a block split along a row of wedges, a figure come out of it, and a flower set into marble.', alt: 'A long rock-cut room with demonstrations of carving on low round platforms.' },

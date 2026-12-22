@@ -15,8 +15,8 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Walking and looking | Rides to high and low places | C | Another way | The Rim is climbed by a stair (`E`) and the Descent is walked |
 | Walking and looking | Named moments to replay | C | No | The hours, the round window and the water are there all the time |
 | Walking and looking | Seats | T C | No | Nothing depends on them |
-| Light and picture | Time of day | T C, five | Yes, three | Each hour's bounced light is traced beforehand and stored, so there are three finished ones |
-| Light and picture | Sun by the visitor's own clock | C | No | The same reason |
+| Light and picture | Time of day | T C, five | Yes, any minute | Drag the sun along today's curve. Bounced light is traced for three lights and blended between them |
+| Light and picture | Sun by the visitor's own clock | C, Kharagpur's sun | Yes, their own place | Real height above their own horizon; the direction is fixed. [VISITING.md](VISITING.md) |
 | Light and picture | Rain | C | No | The stored light is that of a dry day |
 | Light and picture | Lamps lit at dusk | C | Yes | Oil lamps round the tower and in the niches |
 | Light and picture | Path-traced photographs | T C | Yes | `P`; not on the lightest picture setting |

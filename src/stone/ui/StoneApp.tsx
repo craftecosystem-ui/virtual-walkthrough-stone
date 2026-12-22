@@ -13,10 +13,10 @@ import { getDesk, openDesk } from './desk'
 import { FilmBar, Hud, NewSeal, usePage } from './Hud'
 import { Inspect, nextPiece } from './Inspect'
 import { detectTier, getPrefs, setPrefs, usePrefs } from './prefs'
-import { hourFor } from '../content/check'
+import { openDaylight } from './daylight'
 import { loadStoneContent } from '../content/load'
 import { applyFilm, connectStudio } from '../content/preview'
-import { attach, backdrop, closePiece, closeStation, covered, current, enter, getPage, leaveFilm, nearest, onCue, openPiece, openStation, photograph, playFrom, readLink, saveView, setHour, setPage, stairs, takeStairs, toast, visitPiece } from './session'
+import { attach, backdrop, closePiece, closeStation, covered, current, enter, getPage, leaveFilm, nearest, onCue, openPiece, openStation, photograph, playFrom, readLink, saveView, setHour, skipFlight, setPage, stairs, takeStairs, toast, visitPiece } from './session'
 import { Photo } from './Photo'
 import { Sheets } from './Sheets'
 import { HeadsetSection, useHeadset } from '../xr/Headset'
@@ -64,7 +64,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         applyFilm(KEYS, content.film); const pieces = content.pieces, detach = attach(e)
         // the curator's studio shows this page in a frame and sends every edit
         const studio = connectStudio({ onContent: (c) => { applyFilm(KEYS, c.film); set({ pieces: c.pieces }); e.setPieces(c.pieces) }, onShow: (id) => { if (get().phase !== 'loading') visitPiece(id) }, onFilm: (t) => { if (get().phase !== 'loading') playFrom(t) } })
-        off = () => { detach(); studio.close() }; set({ pieces, hour: readLink().hour ?? hourFor(content.opening) }); window.__museum = handle(e) as never
+        const dusk = openDaylight(e, back ? 'keep' : readLink().hour ?? (content.opening === 'local' ? null : content.opening)); off = () => { detach(); studio.close(); dusk() }; set({ pieces }); window.__museum = handle(e) as never
         await e.load(pieces, (n) => { if (!dead) set({ progress: n }) })
         if (dead) return
         studio.send({ stone: 'ready' })
@@ -110,6 +110,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
   useEffect(() => { const f = () => { if (get().phase === 'walk' || get().phase === 'inspect') { const l = readLink(); if (l.piece || l.zone || l.station) enter({ arrival: false }) } }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
 
   const keys = useCallback((ev: KeyboardEvent) => {
+    if (skipFlight()) { ev.preventDefault(); ev.stopPropagation(); return }
     const el = ev.target as HTMLElement, ui = !!el.closest?.('[data-ui]'), s = get().phase
     // the engine listens on window and swallows arrows and space; controls need them for themselves
     if (ui && /^(Arrow|Space|Enter|Page|Home|End)/.test(ev.code)) { ev.stopPropagation(); if (ev.key !== 'Escape') return }
@@ -137,7 +138,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
   const inside = phase === 'walk' || phase === 'inspect'
   return (
     <main className="st" lang={lang} data-phase={phase}>
-      <div ref={host} className="st-canvas" />
+      <div ref={host} className="st-canvas" onPointerDownCapture={(e) => { if (skipFlight()) e.stopPropagation() }} />
       {!shots && <>
         {(phase === 'loading' || phase === 'ready') && <Threshold />}
         {inside && phase === 'walk' && !page.photo && <Hud touch={touch} hush={hush} headset={headset} />}

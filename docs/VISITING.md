@@ -18,7 +18,7 @@ Code: `src/stone/ui`. The page is a thin layer of HTML over one canvas. Componen
 | A lamp of one's own on an open work | `F`; then pointer, `Shift` + arrows, or the sliders | Buttons |
 | Nearer, further | Wheel, or `+` `−` | Buttons |
 | Next work, step back | `N`, `Esc` | Buttons |
-| Day, evening, night | `1` `2` `3` | Dial |
+| Time of day | Drag the sun on its curve, or `1` `2` `3` for day, evening and night. *Now* goes back to one's own clock | Buttons |
 | Plan, works, things to do, passport, guest book, more | `M` `L` `T` `K` `G` `H` | Bar at the top; the guest book is under *More* |
 | Leave any of them | `Esc`; the keys then belong to the museum again | *Close* |
 | Photograph: the view is held still and its light traced from where you stand (not on the Light picture setting, where the view is saved as it is) | `P` | *More* |
@@ -33,6 +33,14 @@ walks that must never get stuck, fall out of the world or be unable to leave the
 
 `node scripts/look/play.mjs` plays a running build with a real mouse and keys. A fall of more than about fourteen metres ends in
 the dark and then on one's feet. Water is `src/stone/engine/water.ts`.
+
+## The sun
+
+The museum opens at the visitor's own time (`opening: 'local'`; the studio can fix another). `src/stone/sky/sun.ts` works out how high the
+sun really stands from their clock and place, and blends the three traced lights to match. The place is their time zone's chief
+city (`place.ts`), or, if they press *Use my position*, their own position to a tenth of a degree, kept on the device. No address is looked up.
+The *height* is real. The *direction* is not: bounced light is traced for fixed suns, so shadows do not wheel round during the day,
+and the low sun comes from the west in the morning too.
 
 ## Links
 

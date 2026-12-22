@@ -41,6 +41,8 @@ export class Body {
   private from = new V()
   private to = new V()
   private air = 0
+  private hung = 0
+  private lastY = 0
   private ask = 0
   private held = false
   private foot: 0 | 1 = 0
@@ -106,6 +108,8 @@ export class Body {
       if (!was) { const deep = this.pool ? this.pool.y - f : 0; if (falling > 2.2) this.tell({ k: 'land', surface: this.surface(p.x, f, p.z), speed: falling, depth: Math.max(0, deep) }); if (falling > HARD && deep < 0.7) this.fell = falling; if (falling > 5) { v.x *= 0.45; v.z *= 0.45 } }
       p.y = swim ? Math.max(p.y, f) : f; if (!swim || f >= p.y - 0.01) v.y = Math.max(0, v.y); this.onFloor = true; this.air = 0
     } else { this.onFloor = false; this.air = swim ? 0 : this.air + h } // afloat is not falling
+    // wedged between slopes too steep to stand on: whoever is not falling has something under them, and can push off from it
+    this.hung = !swim && !this.onFloor && Math.abs(p.y - this.lastY) < 0.4 * h ? this.hung + h : 0; this.lastY = p.y; if (this.hung > 0.3) { this.onFloor = true; this.air = 0; v.y = Math.max(0, v.y) }
     this.water()
     // hands: a ledge in front, not far above the head, with room to stand on it
     if (wall && len > 0.2 && (swim || !this.onFloor || this.ask > 0)) this.reach(a.x / len, a.z / len, swim)

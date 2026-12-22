@@ -27,7 +27,7 @@ a vaulted nave → a white marble gallery → a stepwell under the great fall. A
 ## Sculpture
 
 Each scan has three files: far, near and full. Full keeps every triangle of the file
-that was downloaded. A piece opened under the lamp gets the full one, except on the Light setting, which stays with the near
+that was downloaded. A piece that is opened gets the full one, except on the Light setting, which stays with the near
 one. After changing models run
 `node src/stone/content/measure.mjs`.
 

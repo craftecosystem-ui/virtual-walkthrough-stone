@@ -1,5 +1,7 @@
 'use client'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { followClock, holdTime, useDaylight } from './daylight'
+import { atHour, riseSet, sunHeight } from '../sky/sun'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { set, useStone, type Hour } from '../engine/state'
 import { useT, type Key } from '../i18n'
 import { STATION_BY_ID } from '../world/plan'
@@ -14,15 +16,26 @@ import { enterHeadset } from '../xr/Headset'
 
 export const usePage = () => useSyncExternalStore(onPage, getPage, getPage)
 
-const HOURS: { v: Hour; name: Key; x: number; y: number }[] = [{ v: 'day', name: 'hour.day', x: 40, y: 13 }, { v: 'gold', name: 'hour.gold', x: 66, y: 31 }, { v: 'night', name: 'hour.night', x: 14, y: 31 }]
-/** The hour: a small arc of sky with the sun on it. Three radio buttons to everything but the eye. */
+const CHIPS: { v: Hour; name: Key }[] = [{ v: 'day', name: 'hour.day' }, { v: 'gold', name: 'hour.gold' }, { v: 'night', name: 'hour.night' }]
+const DX = (h: number) => 6 + (h / 24) * 188, DY = (el: number) => 52 - Math.max(-28, Math.min(90, el)) * 0.5
+const clockText = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`
+/** Today's real sun over the visitor's own place. It moves with their clock; take hold of it to choose another time. */
 export function HourDial() {
-  const h = useStone((s) => s.hour), at = HOURS.find((q) => q.v === h)!, { t } = useT()
+  const d = useDaylight(), name = useStone((s) => s.hour), svg = useRef<SVGSVGElement>(null), { t } = useT(), { lat, lon } = d.place, date = new Date(), day = date.toDateString()
+  const curve = useMemo(() => { const at = new Date(day), pts = Array.from({ length: 97 }, (_, i) => `${DX(i / 4).toFixed(1)} ${DY(sunHeight(atHour(at, i / 4), lat, lon)).toFixed(1)}`); return { path: 'M' + pts.join('L'), ...riseSet(at, lat, lon) } }, [day, lat, lon])
+  const el = sunHeight(atHour(date, d.hours), lat, lon), text = clockText(d.hours), held = useRef(false)
+  const drag = (e: ReactPointerEvent) => { const r = svg.current!.getBoundingClientRect(); holdTime(Math.round((((e.clientX - r.left) / r.width) * 200 - 6) / 188 * 288) / 12) }
+  const key = (e: ReactKeyboardEvent) => { const by = ({ ArrowRight: 0.25, ArrowUp: 0.25, ArrowLeft: -0.25, ArrowDown: -0.25, PageUp: 1, PageDown: -1 } as Record<string, number>)[e.key], to = by ? d.hours + by : e.key === 'Home' ? curve.rise : e.key === 'End' ? curve.set : null; if (to === null) return; e.preventDefault(); e.stopPropagation(); holdTime((to + 24) % 24) }
   return (
-    <fieldset className="st-hour" data-ui data-hour={h}><legend className="st-vh">{t('hour.label')}</legend>
-      <svg viewBox="0 0 80 40" aria-hidden="true"><path d="M8 38A32 32 0 0 1 72 38" /><circle r="4.5" style={{ transform: `translate(${at.x}px, ${at.y}px)` }} /></svg>
-      <div>{HOURS.map((q) => <label key={q.v}><input type="radio" name="st-hour" checked={h === q.v} onChange={() => setHour(q.v)} /><span>{t(q.name)}</span></label>)}</div>
-    </fieldset>
+    <div className="st-hour" data-ui data-hour={name} role="group" aria-label={t('hour.label')}>
+      <p className="st-hour__now"><b>{text}</b><span>{d.live ? (d.place.exact ? t('hour.here') : d.place.name ? t('hour.near', { place: d.place.name }) : t('hour.yours')) : t('hour.chosen')}</span></p>
+      <svg ref={svg} viewBox="0 0 200 74" role="slider" tabIndex={0} aria-label={t('hour.sun')} aria-valuemin={0} aria-valuemax={24} aria-valuenow={Math.round(d.hours * 100) / 100} aria-valuetext={text} onKeyDown={key}
+        onPointerDown={(e) => { held.current = true; e.currentTarget.setPointerCapture(e.pointerId); drag(e) }} onPointerMove={(e) => { if (held.current) drag(e) }} onPointerUp={() => { held.current = false }} onPointerCancel={() => { held.current = false }}>
+        <path d={curve.path} /><line x1="6" x2="194" y1="52" y2="52" />{[curve.rise, curve.set].map((h, i) => h !== null && <path key={i} className="st-hour__tick" d={`M${DX(h)} 49v6`} />)}
+        <circle cx={DX(d.hours)} cy={DY(el)} r="6" data-down={el < -0.8 || undefined} />
+      </svg>
+      <div><button type="button" aria-pressed={d.live} onClick={followClock}>{t('hour.now')}</button>{CHIPS.map((q) => <button key={q.v} type="button" aria-pressed={d.fixed === q.v} onClick={() => setHour(q.v)}>{t(q.name)}</button>)}</div>
+    </div>
   )
 }
 

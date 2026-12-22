@@ -6,6 +6,7 @@
 import type { Moment, Surface } from '../engine/events'
 import { COURT_FALLS, FALL, LAMPS, MONO, WELL, zoneAt, type Vec3, type ZoneId } from '../world/plan'
 import { AIR, hear, roomAt, rooms, trace, type Room, type RoomId } from './rooms'
+import { recorded, type Takes } from './recorded'
 import { LOOPS, impulse, rest, singles, slices, tools, type Cue, type LoopId, type Work } from './synth'
 
 export { WORK } from './synth'
@@ -34,6 +35,11 @@ export class Soundscape {
   private duckNode!: GainNode
   private dry!: GainNode
   private sendBus!: GainNode
+  /** Everything passes this; under water it closes to a murmur. */
+  private ears!: BiquadFilterNode
+  private takes: Promise<Takes> | null = null
+  private heard: Takes = {}
+  private deepG: GainNode | null = null
   private wind: { src: AudioBufferSourceNode; g: GainNode; f: BiquadFilterNode }[] = []
   private live: Live[] = []
   private loops = new Map<LoopId, Promise<AudioBuffer>>()
@@ -47,7 +53,7 @@ export class Soundscape {
   private voices: Voice[]
   private last: Listener | null = null
   private wait = 0
-  private lastFoot = 0
+  private lastTake: Record<string, number> = {}
   private nextBird = 0
   private gust = 0
   private clock = 0
@@ -89,16 +95,18 @@ export class Soundscape {
     this.master = c.createGain(); this.duckNode = c.createGain(); this.dry = c.createGain(); this.sendBus = c.createGain()
     this.master.gain.value = 0; this.master.gain.setTargetAtTime(this.quiet ? 0 : this.vol, c.currentTime, 0.8)
     const lim = c.createDynamicsCompressor(), trim = c.createGain(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.3; trim.gain.value = 0.6 // undo the limiter's own make-up
-    this.dry.connect(this.duckNode); this.duckNode.connect(this.master).connect(lim).connect(trim).connect(c.destination)
+    this.ears = c.createBiquadFilter(); this.ears.type = 'lowpass'; this.ears.frequency.value = 20000; this.ears.Q.value = 0.4; this.takes = recorded(c); this.dry.connect(this.duckNode); this.duckNode.connect(this.ears).connect(this.master).connect(lim).connect(trim).connect(c.destination)
     this.nextBird = c.currentTime + 5
   }
-  private loop(id: LoopId) { let p = this.loops.get(id); if (!p) this.loops.set(id, (p = LOOPS[id](this.ctx!.sampleRate))); return p }
+  private loop(id: LoopId) { let p = this.loops.get(id); if (!p) this.loops.set(id, (p = (this.takes ?? Promise.resolve({} as Takes)).then((t) => t[id]?.[0] ?? LOOPS[id](this.ctx!.sampleRate)))); return p }
   private impulse(id: RoomId) { let p = this.echoes.get(id); if (!p) this.echoes.set(id, (p = trace(this.specs[id], this.o.quality === 'low' ? 2.5 : 8, this.o.quality === 'low' ? 700 : 1400, rest).then((a) => impulse(a, this.ctx!.sampleRate)).then((b) => slices(b)))); return p }
 
   /** Nearest things first; the rest arrives while the visitor is already walking. */
   private async prepare(l: Listener) {
     const c = this.ctx!; await this.enter(roomAt(l.zone, l.x, l.y))
-    this.one = await singles(c.sampleRate)
+    this.one = await singles(c.sampleRate); this.heard = (await this.takes) ?? {}
+    for (const g of ['stone', 'marble', 'grit', 'wet'] as const) { const t = this.heard['step-' + g]; if (t && t.length > 2) this.one.steps[g] = t }
+    { const src = c.createBufferSource(), g = (this.deepG = c.createGain()), f = c.createBiquadFilter(); src.buffer = this.heard.under?.[0] ?? (await this.loop('deep')); src.loop = true; src.playbackRate.value = this.heard.under ? 1 : 0.6; f.type = 'lowpass'; f.frequency.value = this.heard.under ? 3000 : 260; g.gain.value = 0; src.connect(f).connect(g).connect(this.master); src.start() }
     for (let k = 0; k < 2; k++) { const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(); src.buffer = await this.loop('wind'); src.loop = true; src.playbackRate.value = k ? 0.93 : 1; f.type = 'lowpass'; f.frequency.value = 600; f.frequency.automationRate = 'k-rate'; g.gain.value = 0; p.pan.value = k ? 0.75 : -0.75; src.connect(f).connect(g).connect(p).connect(this.dry); src.start(0, k * 5); this.wind.push({ src, g, f }) }
     if (this.dead) return
     for (const v of [...this.voices].sort((a, b) => this.gap(a, l) - this.gap(b, l))) {
@@ -180,14 +188,18 @@ export class Soundscape {
   /** What the visitor's body does, as it happens: a step falls when the foot does. */
   moment(m: Moment) {
     const l = this.last, one = this.one; if (!l || !one || !this.ctx || this.quiet || this.dead) return
-    const foot = (g: Surface, a: number, side: number, rate = 1) => { const set = one.steps[g === 'earth' ? 'grit' : g]; let n = Math.floor(Math.random() * (set.length - 1)); if (n >= this.lastFoot) n++; this.lastFoot = n % set.length; this.play(set[this.lastFoot], a, a * 1.4, rate * (0.94 + 0.12 * Math.random()), [l.x + Math.cos(l.yaw) * side, l.y - 1.6, l.z + Math.sin(l.yaw) * side], l) }
-    const water = (size: number, a: number) => this.play(one.splash[Math.min(5, Math.floor(size * 3) * 2 + (Math.random() < 0.5 ? 0 : 1))], a, a, 0.92 + 0.16 * Math.random())
-    if (m.k === 'step') { if (m.depth > 0.12) water(0.1, 0.10 + 0.05 * Math.min(2, m.speed / 3)); else foot(m.surface, 0.22 * Math.min(1.5, 0.65 + m.speed * 0.13) * (0.85 + 0.3 * Math.random()), m.foot ? 0.16 : -0.16) }
+    /** Never the same take twice running. */
+    const pick = (name: string, set: AudioBuffer[]) => { let n = Math.floor(Math.random() * Math.max(1, set.length - 1)); if (n >= (this.lastTake[name] ?? -1)) n++; this.lastTake[name] = n % set.length; return set[n % set.length] }
+    const foot = (g: Surface, a: number, side: number, rate = 1) => { const set = (g === 'earth' && this.heard['step-earth']) || one.steps[g === 'earth' ? 'grit' : g]; this.play(pick('step-' + g, set), a, a * 1.4, rate * (0.94 + 0.12 * Math.random()), [l.x + Math.cos(l.yaw) * side, l.y - 1.6, l.z + Math.sin(l.yaw) * side], l) }
+    const say = (name: string, a: number) => { const t = this.heard[name]; if (t) this.play(pick(name, t), a, a, 0.94 + 0.12 * Math.random()); return !!t }
+    const water = (size: number, a: number) => { if (!say(size < 0.34 ? 'splash-small' : size < 0.67 ? 'splash-mid' : 'splash-big', a * 1.3)) this.play(one.splash[Math.min(5, Math.floor(size * 3) * 2 + (Math.random() < 0.5 ? 0 : 1))], a, a, 0.92 + 0.16 * Math.random()) }
+    if (m.k === 'under') { const t = this.ctx.currentTime; this.ears.frequency.cancelScheduledValues(t); this.ears.frequency.setTargetAtTime(m.on ? 420 : 20000, t, m.on ? 0.05 : 0.12); this.deepG?.gain.setTargetAtTime(m.on ? (this.heard.under ? 0.8 : 1.6) : 0, t, m.on ? 0.25 : 0.1); return }
+    if (m.k === 'step') { if (m.depth > 0.12) { if (!say('wade', 0.3)) water(0.1, 0.10 + 0.05 * Math.min(2, m.speed / 3)) } else foot(m.surface, 0.22 * Math.min(1.5, 0.65 + m.speed * 0.13) * (0.85 + 0.3 * Math.random()), m.foot ? 0.16 : -0.16) }
     else if (m.k === 'jump') foot(m.surface, 0.13, 0, 1.12)
-    else if (m.k === 'land') { const a = Math.min(0.75, 0.12 + m.speed * 0.035); if (m.depth > 0.12) water(0.4, a); else { foot(m.surface, a, -0.14, 0.84); foot(m.surface, a * 0.8, 0.14, 0.8) } }
+    else if (m.k === 'land') { const a = Math.min(0.75, 0.12 + m.speed * 0.035); if (m.depth > 0.12) water(0.4, a); else if (m.speed > 5 && say('land', a * 1.4)) { /* one heavy landing */ } else { foot(m.surface, a, -0.14, 0.84); foot(m.surface, a * 0.8, 0.14, 0.8) } }
     else if (m.k === 'splash') water(m.out ? 0.3 : Math.min(0.99, 0.15 + m.speed / 14), m.out ? 0.16 : Math.min(0.8, 0.2 + m.speed * 0.05))
-    else if (m.k === 'stroke') water(0.05, m.under ? 0.05 : 0.13)
-    else if (m.k === 'climb') foot('grit', 0.16, 0.1, 0.8)
+    else if (m.k === 'stroke') { if (m.under || !say('stroke', 0.3)) water(0.05, m.under ? 0.05 : 0.13) }
+    else if (m.k === 'climb') { if (!say('climb', 0.35)) foot('grit', 0.16, 0.1, 0.8) }
   }
 
   /** A sound for something the visitor did. */

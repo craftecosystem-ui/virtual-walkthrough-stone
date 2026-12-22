@@ -17,8 +17,10 @@ export class Film {
   end = 0
   private then: (() => void) | null = null
   private hour: Hour | null = null
+  /** The tour brings its own hours; the drift behind the door and the arrival keep the visitor's. */
+  hours = false
   constructor(private e: Engine) {}
-  get aerial() { return this.playing && this.e.camera.position.y > 14 }
+  get aerial() { return (this.playing || !!this.e.flight) && this.e.camera.position.y > 14 }
   play(from = 0, to = KEYS[KEYS.length - 1].t, then: (() => void) | null = null) { this.t = from; this.end = to; this.playing = true; this.then = then; this.hour = null; set({ phase: 'film', open: null }); this.update(0) }
   stop() { if (!this.playing) return; this.playing = false; set({ caption: '', phase: 'walk' }) }
   /** Leave the film and stand on the nearest floor. */
@@ -35,7 +37,7 @@ export class Film {
     if (c.position.y < 14) c.position.y = Math.max(c.position.y, groundY(c.position.x, c.position.z) + 0.9)
     c.up.set(0, 1, 0); c.lookAt(l); c.updateMatrixWorld()
     let hr: Hour = 'day'; for (let k = 0; k <= i; k++) if (KEYS[k].hour) hr = KEYS[k].hour!
-    if (hr !== this.hour) { this.hour = hr; if (get().hour !== hr) this.e.setHour(hr) }
+    if (this.hours && hr !== this.hour) { this.hour = hr; if (get().hour !== hr) this.e.setHour(hr) }
     set({ caption: captionAt(linesOf(KEYS), this.t), filmT: this.t / KEYS[KEYS.length - 1].t })
     if (this.t >= this.end) { const f = this.then; this.leave(); f?.() }
   }

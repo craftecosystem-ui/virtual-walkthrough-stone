@@ -12,11 +12,10 @@ import { PIECE_BY_ID, PIECES } from '../../src/stone/world/collection'
 import { SLOT_BY_ID } from '../../src/stone/world/plan'
 
 const dir = (d: string) => fs.readdirSync(`public/games/${d}`).map((f) => f.replace(/\.\w+$/, ''))
-const NEVER = ['elephant', 'owl', 'peacock', 'senenmut', 'amenhotep', 'amun-horemheb']
 
 test('no held piece is named or pictured in any game', () => {
   const all = new Set([...EYES, ...Object.keys(PLACES), ...['thumb', 'eye', 'relief', 'mend'].flatMap(dir)])
-  for (const id of all) { assert.ok(PIECE_BY_ID[id], `${id} is in the collection`); assert.ok(!PIECE_BY_ID[id].held, `${id} is not held`); assert.ok(!NEVER.includes(id), id) }
+  for (const id of all) { assert.ok(PIECE_BY_ID[id], `${id} is in the collection`); assert.ok(!PIECE_BY_ID[id].held, `${id} is not held`) }
 })
 test('every picture a game asks for exists', () => {
   const thumbs = new Set(dir('thumb')), eyes = new Set(dir('eye')); assert.deepEqual([...eyes].sort(), [...EYES].sort())

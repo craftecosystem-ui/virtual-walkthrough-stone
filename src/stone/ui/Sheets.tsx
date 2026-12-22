@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useStone, type Tier } from '../engine/state'
 import { LANGS, useT, type Key } from '../i18n'
+import { canLocate, forgetPlace, locate, useDaylight } from './daylight'
+import { GATHERINGS, gatheringOf, type Gathering } from '../world/collection'
 import { SLOT_BY_ID, STATIONS, ZONES, type ZoneId } from '../world/plan'
 import { AccountSheet } from './Account'
 import { makeCard } from './Card'
@@ -23,7 +25,7 @@ function MapSheet() {
     const tick = () => { const v = current()?.visitor; if (v && me.current) me.current.setAttribute('transform', `translate(${v.pos.x.toFixed(2)} ${v.pos.z.toFixed(2)}) rotate(${((v.yaw * 180) / Math.PI).toFixed(1)})`); raf = requestAnimationFrame(tick) }
     tick(); return () => cancelAnimationFrame(raf)
   }, [])
-  const dots = useMemo(() => onView(pieces).map((p) => ({ id: p.id, s: SLOT_BY_ID[p.slot] })), [pieces])
+  const dots = useMemo(() => onView(pieces).map((p) => ({ id: p.id, s: SLOT_BY_ID[p.slot], g: gatheringOf(p) })), [pieces])
   return (
     <SheetFrame title={t('plan.title')} wide>
       <div className="st-map">
@@ -31,7 +33,7 @@ function MapSheet() {
           <svg viewBox={VIEW} aria-hidden="true" focusable="false">
             {ROOMS.map((r) => <path key={r.id} d={r.d} className="st-map__room" data-on={zone === r.id || undefined} data-hot={hot === r.id || undefined} onClick={() => visitRoom(r.id)} onPointerEnter={() => setHot(r.id)} onPointerLeave={() => setHot(null)} />)}
             <path d={TERRACES} className="st-map__lines" />
-            {dots.map(({ id, s }) => <circle key={id} cx={s.x} cy={s.z} r="1.1" className="st-map__dot" />)}
+            {dots.map(({ id, s, g }) => <circle key={id} cx={s.x} cy={s.z} r="1.1" className="st-map__dot" data-g={g} />)}
             {STATIONS.map((s) => <path key={s.id} d={`M${s.x} ${s.z - 2.7}l2.7 2.7-2.7 2.7-2.7-2.7Z`} className="st-map__do" data-done={s.id in done || undefined} />)}
             <g ref={me} className="st-map__me"><path d="M0 -15L7 -4A9 9 0 0 0 -7 -4Z" opacity=".45" /><circle r="3.4" /></g>
           </svg>
@@ -58,14 +60,15 @@ function MapSheet() {
 
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 function WorksSheet() {
-  const pieces = useStone((s) => s.pieces), [q, setQ] = useState(''), [mine, setMine] = useState(false), { kept } = useDesk(), { t, room } = useT()
-  const rooms = useMemo(() => { const k = plain(q.trim()), list = onView(pieces).filter((p) => (!mine || kept.has(p.id)) && (!k || plain(`${p.title} ${p.place} ${p.date} ${p.material}`).includes(k))); return ZONES.map((z) => ({ z, list: list.filter((p) => SLOT_BY_ID[p.slot].zone === z.id) })).filter((r) => r.list.length) }, [pieces, q, mine, kept])
+  const pieces = useStone((s) => s.pieces), [q, setQ] = useState(''), [mine, setMine] = useState(false), [from, setFrom] = useState<Gathering | ''>(''), { kept } = useDesk(), { t, room } = useT()
+  const rooms = useMemo(() => { const k = plain(q.trim()), list = onView(pieces).filter((p) => (!mine || kept.has(p.id)) && (!from || gatheringOf(p) === from) && (!k || plain(`${p.title} ${p.place} ${p.date} ${p.material}`).includes(k))); return ZONES.map((z) => ({ z, list: list.filter((p) => SLOT_BY_ID[p.slot].zone === z.id) })).filter((r) => r.list.length) }, [pieces, q, mine, kept, from])
   const n = rooms.reduce((a, r) => a + r.list.length, 0)
   return (
     <SheetFrame title={t('works.title')} wide>
       <div className="st-find"><label htmlFor="st-q">{t('works.find')}</label><input id="st-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /><p role="status">{n === 1 ? t('count.work') : t('count.works', { n })}</p></div>
+      <div className="st-seg" role="group" aria-label={t('works.from')}>{(['', ...GATHERINGS] as const).map((g) => <button key={g} type="button" aria-pressed={from === g} onClick={() => setFrom(g)}>{t(g ? `works.${g}` : 'works.all')}</button>)}</div>
       <Switch on={mine} set={setMine}>{t('works.kept')}</Switch>
-      {n === 0 && <p className="st-none">{mine && !q ? t('works.nokept') : t('works.none', { q })}</p>}
+      {n === 0 && <p className="st-none">{mine && !q && !from ? t('works.nokept') : t('works.none', { q })}</p>}
       {rooms.map(({ z, list }) => (
         <section key={z.id} className="st-works" aria-labelledby={`st-w-${z.id}`}>
           <h3 id={`st-w-${z.id}`}>{room(z.id).name}</h3>
@@ -95,6 +98,7 @@ function MoreSheet({ live }: { live?: ReactNode }) {
       {online && <div className="st-set"><h3>{t('book.title')}</h3><p className="st-row"><button type="button" className="st-btn" onClick={() => setPage({ sheet: 'book' })}>{t('bar.book')}</button>{user ? <><span className="st-hint">{t('account.as', { name: user.displayName })}</span><button type="button" className="st-btn" onClick={() => void signOut()}>{t('account.out')}</button></> : <button type="button" className="st-btn" onClick={() => setPage({ sheet: 'account' })}>{t('account.in')}</button>}</p></div>}
       {live}
       <div className="st-set"><h3>{t('more.take')}</h3><p className="st-row">{canPhotograph() && <button type="button" className="st-btn" onClick={() => void photograph()}>{t('more.photo')}</button>}<button type="button" className="st-btn" onClick={() => void makeCard()}>{t('more.card')}</button><button type="button" className="st-btn" onClick={() => { shut(); saveView() }}>{t('more.view')}</button><button type="button" className="st-btn" onClick={() => { shut(); void copyLink() }}>{t('more.link')}</button><button type="button" className="st-btn" onClick={() => { shut(); playFilm() }}>{t('door.film', { time: clock(filmEnd()) })}</button></p></div>
+      <SunSet />
       <fieldset className="st-set"><legend>{t('more.sound')}</legend>
         <Switch on={p.sound} set={(sound) => setPrefs({ sound })} note={t('more.rooms.note')}>{t('more.rooms')}</Switch>
         <label className="st-range">{t('more.volume')}<input type="range" min="0" max="1" step="0.05" value={p.volume} disabled={!p.sound} onChange={(e) => setPrefs({ volume: +e.target.value })} /></label>
@@ -116,6 +120,10 @@ function MoreSheet({ live }: { live?: ReactNode }) {
       <p className="st-hint"><a href={lang === 'en' ? '/guide' : `/guide?lang=${lang}`}>{t('trouble.read')}</a> <a href="/credits">{t('more.credits')}</a></p>
     </SheetFrame>
   )
+}
+function SunSet() {
+  const { place } = useDaylight(), { t } = useT(), [no, setNo] = useState(false); if (!canLocate()) return null
+  return <div className="st-set"><h3>{t('sun.title')}</h3><p className="st-hint">{t('sun.note')}</p><p className="st-row"><button type="button" className="st-btn" onClick={() => { if (place.exact) forgetPlace(); else void locate().then((ok) => setNo(!ok)) }}>{t(place.exact ? 'sun.forget' : 'sun.use')}</button></p><p role="status">{no ? t('sun.none') : ''}</p></div>
 }
 export function Sheets({ sheet, live }: { sheet: Sheet; live?: ReactNode }) {
   switch (sheet) {

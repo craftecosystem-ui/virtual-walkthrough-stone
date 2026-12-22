@@ -14,4 +14,4 @@ export const bundledPieces = (): StonePiece[] => PIECES.map((p): StonePiece => (
 export const missingModels = (): string[] => PIECES.filter((p) => !dimsOf(p)).map((p) => p.id)
 
 /** A fresh copy each time: callers may keep and change it. */
-export const bundledContent = (): StoneContent => ({ release: 0, source: 'bundled', publishedAt: null, pieces: bundledPieces().filter(isShown), film: structuredClone(FILM_STOPS), opening: 'day', texts: null })
+export const bundledContent = (): StoneContent => ({ release: 0, source: 'bundled', publishedAt: null, pieces: bundledPieces().filter(isShown), film: structuredClone(FILM_STOPS), opening: 'local', texts: null })

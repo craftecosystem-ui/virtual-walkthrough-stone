@@ -1,4 +1,5 @@
 /** Everything the page asks of the renderer. React components call these; none of them touches three.js. */
+import { daylight, holdHour, shine } from './daylight'
 import { Vector2, Vector3 } from 'three'
 import type { Engine } from '../engine/engine'
 import { KEYS } from '../engine/film'
@@ -56,7 +57,7 @@ export function attach(e: Engine) {
   }
   let was = get()
   const off = subscribe(() => { const s = get(); if (s.open !== was.open) { cue(s.open ? 'inspect-open' : 'inspect-close'); }
-     if (s.hour !== was.hour && s.phase !== 'loading') cue('hour'); was = s; if (page.film && get().phase !== 'film') setPage({ film: null, paused: false }) })
+     if (s.hour !== was.hour && s.phase !== 'loading') cue('hour'); was = s; if (e.film.hours && !e.film.playing) { e.film.hours = false; shine() } if (page.film && get().phase !== 'film') setPage({ film: null, paused: false }) })
   return () => { off(); shutter?.abort(); closePhoto(); cancelAnimationFrame(fading); pending = null; if (engine === e) engine = null; setPage({ film: null, sheet: null, paused: false, station: null, near: null }) }
 }
 /** The view behind the entry screen. */
@@ -78,6 +79,28 @@ export function cut(change: () => void) {
   }
   run()
 }
+let landing: (() => void) | null = null
+/** Go somewhere by the plan. Near by it is a cut; farther off one is lifted out of the mountain and set down again, and so sees where the room lies. */
+function travel(change: () => void, then?: () => void) {
+  const e = engine; if (!e) return
+  const from = { x: e.visitor.pos.x, z: e.visitor.pos.z }, walking = get().phase === 'walk' && !e.eyes
+  cut(() => {
+    land(); walk(); change(); const to = { x: e.visitor.pos.x, z: e.visitor.pos.z }, far = Math.hypot(to.x - from.x, to.z - from.z)
+    if (!walking || get().still || far < 34 || document.hidden) { then?.(); return }
+    const T = Math.min(3.4, 1.9 + far / 110), up = 34 + far * 0.28, V = e.camera.position.clone(), L = V.clone(); let t = 0
+    const down = () => cut(() => { land(); then?.() })
+    e.flight = zoneAt(to.x, to.z); landing = down
+    e.rig = (dt) => {
+      t += dt; const k = Math.min(1, t / T), q = k * k * (3 - 2 * k), h = 54 + up * Math.sin(Math.PI * Math.min(1, 0.22 + q * 0.7)), x = from.x + (to.x - from.x) * q, z = from.z + (to.z - from.z) * q
+      e.camera.position.set(x + 10 * (1 - q), h, z + 44 - 16 * q); e.camera.up.set(0, 1, 0); e.camera.lookAt(L.set(x + (to.x - x) * 0.35, 0, z + (to.z - z) * 0.35)); e.camera.updateMatrixWorld()
+      if (t > T - 0.24 && landing === down) { landing = null; down() }
+    }
+  })
+}
+function land() { const e = engine; landing = null; if (e?.flight) { e.flight = null; e.rig = null; e.post.snap = true } }
+/** Any key or press sets the visitor down at once. */
+export function skipFlight() { if (!engine?.flight) return false; const f = landing; landing = null; f?.(); return true }
+
 function walk() { const e = engine!; if (page.station) setPage({ station: null }); if (e.film.playing) e.film.stop(); if (get().phase === 'inspect') e.closePiece(); set({ phase: 'walk', caption: '' }) }
 
 export interface Link { piece?: string; station?: string; zone?: ZoneId; at?: [number, number, number, number]; hour?: Hour }
@@ -95,19 +118,19 @@ export function readLink(): Link {
 }
 export function enter({ arrival = true }: { arrival?: boolean } = {}) {
   const e = engine; if (!e) return
-  const l = readLink(); if (l.hour) e.setHour(l.hour)
+  const l = readLink(); if (l.hour) holdHour(l.hour)
   if (l.at || l.piece || l.zone || l.station) return cut(() => { walk(); if (l.at) e.teleport(...l.at); else if (l.piece && get().pieces.some((p) => p.id === l.piece)) { standBefore(l.piece); e.openPiece(l.piece) } else if (l.station) standAt(l.station); else goRoom(l.zone ?? 'court') })
   if (!arrival || getPrefs().still) return cut(() => { walk(); goRoom('cleft') })
   setPage({ film: 'arrival', paused: false }); e.film.play(Math.min(e.film.t, 4), Math.min(ARRIVED, filmEnd()))
 }
-export function playFilm() { const e = engine; if (!e) return; cut(() => { walk(); setPage({ film: 'tour', paused: false, sheet: null }); e.film.play(0, filmEnd()) }) }
+export function playFilm() { const e = engine; if (!e) return; cut(() => { walk(); setPage({ film: 'tour', paused: false, sheet: null }); e.film.hours = true; e.film.play(0, filmEnd()) }) }
 /** The studio's "play from here". */
-export function playFrom(t: number) { const e = engine; if (!e) return; cut(() => { walk(); setPage({ film: 'tour', paused: false, sheet: null }); e.film.play(Math.max(0, Math.min(t, filmEnd() - 1)), filmEnd()) }) }
+export function playFrom(t: number) { const e = engine; if (!e) return; cut(() => { walk(); setPage({ film: 'tour', paused: false, sheet: null }); e.film.hours = true; e.film.play(Math.max(0, Math.min(t, filmEnd() - 1)), filmEnd()) }) }
 export function leaveFilm() { const e = engine; if (!e?.film.playing) return; const arrival = page.film === 'arrival'; cut(() => { if (arrival) { walk(); goRoom('court') } else e.film.leave() }) }
 export function seekFilm(k: number) { if (engine?.film.playing) engine.film.t = Math.max(0, Math.min(filmEnd() - 0.2, k * filmEnd())) }
 
 function goRoom(z: ZoneId) { engine!.visitor.goTo(z) }
-export function visitRoom(z: ZoneId) { cut(() => { walk(); goRoom(z) }); setPage({ sheet: null }) }
+export function visitRoom(z: ZoneId) { travel(() => goRoom(z)); setPage({ sheet: null }) }
 
 /** The stair in the court's south-east cloister leads to the terrace above it. */
 export function stairs(): 'up' | 'down' | null {
@@ -140,7 +163,7 @@ function face(s: { x: number; z: number; yaw: number; zone: ZoneId }, want: numb
   }
   e.visitor.goTo(s.zone)
 }
-export function visitPiece(id: string, open = false) { cut(() => { walk(); standBefore(id); if (open) engine?.openPiece(id) }); setPage({ sheet: null }) }
+export function visitPiece(id: string, open = false) { travel(() => standBefore(id), open ? () => engine?.openPiece(id) : undefined); setPage({ sheet: null }) }
 const FOLLOW = 1.8
 /** One step of walking along with somebody: on foot when they are near and in sight, by a cut when they are not. */
 let jumped = 0
@@ -153,7 +176,7 @@ export function walkWith(x: number, z: number) {
   for (const r of [FOLLOW, 2.6, 1.2]) for (let a = 0; a < 8; a++) { const px = x + Math.sin(a * 0.785) * r, pz = z + Math.cos(a * 0.785) * r; if (zoneAt(px, pz) === zoneAt(x, z) && walkable(px, pz, obs)) { jumped = now; return cut(() => { walk(); e.teleport(px, pz, (Math.atan2(x - px, -(z - pz)) * 180) / Math.PI) }) } }
 }
 /** "Take me there". */
-export function visitStation(id: string) { cut(() => { walk(); standAt(id) }); setPage({ sheet: null }) }
+export function visitStation(id: string) { travel(() => standAt(id)); setPage({ sheet: null }) }
 export function openPiece(id: string) { setPage({ station: null }); engine?.openPiece(id) }
 
 /* ---- things to do */
@@ -193,7 +216,7 @@ export function neighbours(id: string): [Piece, Piece] | null {
   const z = SLOT_BY_ID[p.slot].zone, room = all.filter((x) => SLOT_BY_ID[x.slot].zone === z), i = room.indexOf(p)
   return room.length < 2 ? null : [room[(i + room.length - 1) % room.length], room[(i + 1) % room.length]]
 }
-export function setHour(h: Hour) { engine?.setHour(h) }
+export function setHour(h: Hour) { holdHour(h) }
 
 /** Which works have a full-detail file (written by the export; the browser already has it from the renderer's own request). */
 let sizes: Record<string, number> = {}
@@ -248,7 +271,7 @@ export function downloadPhoto() { if (taken && page.photo) save(taken, page.phot
 export function hereLink(): string {
   const e = engine; if (!e) return location.href
   const s = get(), v = e.visitor, deg = (r: number) => Math.round((r * 180) / Math.PI), u = new URL('/gallery', location.origin)
-  if (s.hour !== 'day') u.searchParams.set('hour', s.hour)
+  if (!daylight().live) u.searchParams.set('hour', s.hour)
   if (s.open) u.hash = `object=${encodeURIComponent(s.open)}`; else u.searchParams.set('at', [v.pos.x.toFixed(1), v.pos.z.toFixed(1), ((deg(v.yaw) % 360) + 360) % 360, deg(v.pitch)].join(','))
   return u.href
 }

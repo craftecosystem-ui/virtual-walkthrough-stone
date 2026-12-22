@@ -3,7 +3,7 @@
 A museum of stone you walk through in the browser: a palace cut out of one mountain, with a tower standing in its
 court, a hall of sixty-four pillars, a vaulted nave, a white marble gallery and a stepwell with a waterfall. The
 sculpture is scanned from the workshop's collection and from museums that share their scans openly. Any piece can be
-opened, turned and lit with a lamp.
+opened and turned in the light of its own room.
 
 ## Run it
 
@@ -40,7 +40,8 @@ npm test
 | `scripts/world` | Carves the rooms from the plan and traces their light into `public/world` |
 | `scripts/pieces` | Prepares each scan at three levels of detail in `public/pieces` |
 | `src/stone/engine` | The renderer |
-| `src/stone/ui` | Everything drawn over the picture: entry, labels, lamp, plan, film, options |
+| `src/stone/ui` | Everything drawn over the picture: entry, labels, plan, time of day, film, options |
+| `src/stone/sky` | Where the sun stands for the visitor, and the light that gives |
 | `src/stone/sound` | The soundscape and the spoken captions |
 | `src/stone/making` | The Workshop’s animated demonstrations |
 | `src/stone/games` | The five games |
@@ -62,4 +63,5 @@ This repository started as a copy of the clay pavilion. It must never write to t
 ## Licences
 
 Scans marked CC BY 4.0 must stay credited wherever they are shown; `/credits` and each work's panel do that. Three
-pale pieces in the collection are held back from visitors until someone confirms what they are made of.
+Egyptian statues whose pages ask for study use only are shown with permission, as the museum's owner states
+(`cleared` in `src/stone/world/sources.json`).

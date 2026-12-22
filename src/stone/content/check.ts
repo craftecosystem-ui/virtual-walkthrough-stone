@@ -3,6 +3,8 @@
  * `checkContent` lists what stops a draft from being published. Both run in the browser while a curator types and again
  * on the server, which has the last word.
  */
+import { placeOf } from '../sky/place'
+import { hourAt, sunHeight } from '../sky/sun'
 import { PIECES } from '../world/collection'
 import { groundY, SLOT_BY_ID } from '../world/plan'
 import { checkFit, unreachable } from './fit'
@@ -22,8 +24,7 @@ export const isOpening = (v: unknown): v is OpeningHour => OPENINGS.includes(v a
 /** The hour a visitor arrives in. */
 export const hourFor = (o: OpeningHour, now = new Date()): Hour => {
   if (o !== 'local') return o
-  const h = now.getHours() + now.getMinutes() / 60
-  return h >= 7 && h < 16.5 ? 'day' : h >= 16.5 && h < 19 ? 'gold' : h >= 5.5 && h < 7 ? 'gold' : 'night'
+  const p = placeOf(undefined, now); return hourAt(sunHeight(now, p.lat, p.lon))
 }
 
 /** Text fields and their longest useful length. */
@@ -33,7 +34,8 @@ export const RANGE = { height: [0.1, 8], real: [0.005, 40], turn: [-180, 180], w
 const MODEL_RE = /^(\/pieces\/[a-z0-9][a-z0-9-]*|(\/media\/|https:\/\/)[^\s?#]+\.glb)$/i
 
 export const isBundledModel = (m: string) => m.startsWith('/pieces/')
-const heldModels = new Set(PIECES.filter((p) => p.held).map((p) => p.model))
+/** Models this build itself holds back: none at present. A copy of one arrives held, whatever it is called. */
+export const heldModels = new Set(PIECES.filter((p) => p.held).map((p) => p.model))
 
 function readDims(v: unknown): Dims | undefined {
   if (!isObj(v)) return undefined

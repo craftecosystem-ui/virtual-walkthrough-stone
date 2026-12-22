@@ -119,6 +119,7 @@ describe('a held piece', () => {
   })
   it('is released only by an admin, with the reason, by any route', async () => {
     const lift = { held: false, material: 'Alabaster', confirmed: true, releaseNote: 'Lab report 114, January 2027' }
+    await save('elephant', { held: true, material: '', confirmed: false })
     assert.equal((await save('elephant', { held: false }, { as: 'admin' })).status, 400)
     assert.equal((await save('elephant', lift)).status, 403)
     const generic = await call(content.putContentItem, { method: 'PUT', params: { collection: 'objects', id: 'elephant' }, body: { ...(await piece('elephant')), ...lift } })

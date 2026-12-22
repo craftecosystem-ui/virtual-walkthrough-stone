@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { PIECES } from '../../src/stone/world/collection'
+import { PIECES, gatheringOf } from '../../src/stone/world/collection'
 import { RIM, SLOT_BY_ID, SLOTS, walkable, zoneAt, ZONES } from '../../src/stone/world/plan'
 
 const root = path.resolve(import.meta.dirname, '../..')
-const SOURCES: Record<string, { url: string; author: string; license: string; licenseUrl: string; note?: string }> = JSON.parse(fs.readFileSync(path.join(root, 'src/stone/world/sources.json'), 'utf8'))
+const SOURCES: Record<string, { url: string; author: string; license: string; licenseUrl: string; note?: string; cleared?: string }> = JSON.parse(fs.readFileSync(path.join(root, 'src/stone/world/sources.json'), 'utf8'))
 const plain = (s: string) => s.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 const shown = PIECES.filter((p) => !p.held), world = PIECES.filter((p) => p.license !== 'Workshop'), workshop = PIECES.filter((p) => p.license === 'Workshop')
 
@@ -57,9 +57,15 @@ test('world pieces are CC0 or CC BY, link to their page and name its author', ()
   }
 })
 
-test('held pieces stay held: the three named ivory in their files, and any page whose text limits its use', () => {
-  for (const id of ['elephant', 'owl', 'peacock']) assert.equal(PIECES.find((p) => p.id === id)?.held, true, id)
-  for (const p of world) assert.equal(!!p.held, !!SOURCES[p.id].note, p.id)
+test('the three once named ivory are stated to be stone, and a page whose text limits its use is held until that is cleared in writing', () => {
+  for (const id of ['elephant', 'owl', 'peacock']) { const p = PIECES.find((x) => x.id === id)!; assert.deepEqual([p.material, p.confirmed, !!p.held], ['Stone', true, false], id) }
+  for (const p of world) { const s = SOURCES[p.id]; assert.equal(!!p.held, !!s.note && !s.cleared, p.id); if (s.cleared) assert.match(s.cleared, /20\d\d/) }
+})
+
+test('the three gatherings stand apart: the workshop’s in the Bazaar and the Sanctum, India and its neighbours east and north, the world west and down', () => {
+  const where = { workshop: ['bazaar', 'sanctum'], india: ['hall', 'nave', 'court'], world: ['marble', 'stepwell', 'court'] }, n = { workshop: 0, india: 0, world: 0 }
+  for (const p of PIECES) { const g = gatheringOf(p), s = SLOT_BY_ID[p.slot]; n[g]++; assert.ok(where[g].includes(s.zone), `${p.id} (${g}) stands in ${s.zone}`); if (s.id.startsWith('cloister-')) assert.equal(s.id[9], g === 'india' ? 'e' : 'w', p.id) }
+  assert.equal(n.workshop, 15); assert.ok(n.india > 45 && n.world > 60)
 })
 
 test('the workshop’s pieces claim nothing the workshop has not confirmed', () => {

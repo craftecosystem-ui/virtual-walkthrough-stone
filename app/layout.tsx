@@ -15,7 +15,7 @@ import './stone.css'
 import { ServiceWorkerRegistration } from '../src/museum/pwa/ServiceWorkerRegistration'
 import { SITE } from '../src/site'
 
-const DESCRIPTION = 'Walk through a palace carved out of one mountain, and take a lamp to sculpture in stone from the workshop and from museums across the world. In your browser, nothing to install.'
+const DESCRIPTION = 'Walk through a palace carved out of one mountain. Climb it, swim in it, and turn sculpture in stone from the workshop and from museums across the world. In your browser, nothing to install.'
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),

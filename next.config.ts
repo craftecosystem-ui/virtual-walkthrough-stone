@@ -28,7 +28,8 @@ const nextConfig: NextConfig = {
       { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
       { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
       // AR/VR need xr-spatial-tracking; camera stays self-only for WebXR AR passthrough.
-      { key: 'Permissions-Policy', value: 'xr-spatial-tracking=(self), camera=(self), microphone=(), geolocation=()' },
+      // Location is asked for only when a visitor presses the button for it, and never leaves their device (ui/daylight.ts).
+      { key: 'Permissions-Policy', value: 'xr-spatial-tracking=(self), camera=(self), microphone=(), geolocation=(self)' },
     ]
     const immutable = [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }]
     // Baked rooms carry a content hash in their name, so they never change; the manifest that names them always revalidates.

@@ -23,7 +23,7 @@ export const ZONES: Zone[] = [
   { id: 'nave', name: 'The Nave', line: 'Stone that remembers being timber', arrive: [43, -4, 90] },
   { id: 'marble', name: 'The White Gallery', line: 'From the Nile to the Atlantic', arrive: [-43, -4, 270] },
   { id: 'workshop', name: 'The Workshop', line: 'How a block becomes a figure', arrive: [41.5, 18.9, 90] },
-  { id: 'bazaar', name: 'The Bazaar', line: 'Stone to take home', arrive: [-41.5, 18.9, 270] },
+  { id: 'bazaar', name: 'The Bazaar', line: 'The workshop’s own collection', arrive: [-41.5, 18.9, 270] },
   { id: 'stepwell', name: 'The Descent', line: 'Down to the water, across the ocean', arrive: [0, -108, 0] },
   { id: 'rim', name: 'The Rim', line: 'The whole mountain, and the country it was cut from', arrive: [20, 45, 332] },
 ]
@@ -295,6 +295,12 @@ for (const s of [-1, 1]) {
   for (const [i, z] of [WELL.zc + 24.5, WELL.zc - 24.5].entries()) slot(`well-${d}${i + 8}`, 'stepwell', s * 28.6, z, yaw, 'plinth', 0.6)
 }
 slot('hall-e6', 'hall', 12, -79, 270, 'plinth', 0.6)
+// fourth: two in the middle of the Bazaar, which holds the workshop's own collection, and room for what stood there before
+slot('bazaar-c1', 'bazaar', -53.5, SIDE.zc, 90, 'plinth', 0.6)
+slot('bazaar-c2', 'bazaar', -63.5, SIDE.zc, 90, 'plinth', 0.6)
+slot('cloister-w8', 'court', -COURT.x + 1.5, 5.2, 90, 'low', 0.7)
+slot('well-s3', 'stepwell', -20, WELL.zc + 28.6, 0, 'plinth', 0.5)
+slot('well-s4', 'stepwell', 20, WELL.zc + 28.6, 0, 'plinth', 0.5)
 export const SLOT_BY_ID: Record<string, Slot> = Object.fromEntries(SLOTS.map((s) => [s.id, s]))
 
 /* ------------------------------------------------------------------ things to do */

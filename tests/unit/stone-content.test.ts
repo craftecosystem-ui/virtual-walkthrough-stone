@@ -1,8 +1,8 @@
 /** The stone museum's content rules: what may be saved, what may be published, and that the build's own museum passes. */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { describe, it } from 'node:test'
-import { checkContent, checkRecord, FieldError, guardPiece, hourFor, normalizeFilm, normalizePiece } from '../../src/stone/content/check'
+import { after, describe, it } from 'node:test'
+import { checkContent, checkRecord, FieldError, guardPiece, hourFor, normalizeFilm, normalizePiece, heldModels } from '../../src/stone/content/check'
 import { FILM_STOPS } from '../../src/stone/content/film'
 import { checkFit, dimsOf, freeSlots, unreachable } from '../../src/stone/content/fit'
 import { GlbError, inspectGlb } from '../../src/stone/content/glb'
@@ -25,9 +25,7 @@ export function glb(size = [1, 2, 0.5], edit: (g: Record<string, unknown>) => vo
 
 describe('the build’s own museum', () => {
   it('passes every rule it asks of curators', () => assert.deepEqual(checkContent(bundledContent()).filter((p) => p.level === 'block'), []))
-  it('never shows a held piece, though the studio has them', () => {
-    assert.ok(all.some((p) => p.held)); assert.ok(bundledContent().pieces.every((p) => !p.held))
-  })
+  it('holds nothing back now that the owner has cleared all six', () => { assert.ok(all.every((p) => !p.held)); assert.equal(bundledContent().pieces.length, all.length) })
   it('has a measured model for every work in the collection (export it, then run node src/stone/content/measure.mjs)', () => assert.deepEqual(missingModels(), []))
   it('measures the sculptures as they are on disk', () => {
     for (const id of ['durga', 'temple-wall', 'rune-stone']) { const r = inspectGlb(new Uint8Array(fs.readFileSync(`public/pieces/${id}.glb`))); assert.ok(Math.abs(r.h - dimsOf(byId(id))!.h) < 0.001, id) }
@@ -53,14 +51,14 @@ describe('a piece', () => {
 })
 
 describe('a hold', () => {
-  const held = byId('elephant'), ok = { ...held, held: false, material: 'Alabaster', confirmed: true, releaseNote: 'Tested by the workshop, letter of 3 January' }
+  const held = { ...byId('elephant'), held: true, material: '', confirmed: false }, ok = { ...held, held: false, material: 'Alabaster', confirmed: true, releaseNote: 'Tested by the workshop, letter of 3 January' }
   const rec = (p: StonePiece) => ({ ...p }) as Record<string, unknown>
   it('is lifted only with a material, a confirmation and a reason', () => {
     for (const [k, v] of [['material', ''], ['confirmed', false], ['releaseNote', 'ok']] as const) assert.throws(() => guardPiece(rec(held), rec({ ...ok, [k]: v }), false), field(k))
     assert.ok(!guardPiece(rec(held), rec(ok), false).held)
   })
   it('survives restoring an old version, a new piece with the same model, and a swap of models', () => {
-    assert.ok(guardPiece(rec(held), rec(ok), true).held)
+    assert.ok(guardPiece(rec(held), rec(ok), true).held); heldModels.add(held.model); after(() => heldModels.delete(held.model))
     assert.ok(guardPiece(null, rec({ ...ok, id: 'other' }), false).held)
     assert.ok(guardPiece(rec(byId('durga')), rec({ ...byId('durga'), model: held.model }), false).held)
   })
@@ -120,7 +118,7 @@ describe('loadStoneContent', () => {
     clearTimeout(keep)
   })
   it('drops a held or broken piece even if a server sends one', () => {
-    const c = readContent({ ...bundledContent(), release: 2, pieces: [byId('durga'), byId('elephant'), { id: 'x' }] })
+    const c = readContent({ ...bundledContent(), release: 2, pieces: [byId('durga'), { ...byId('elephant'), held: true }, { id: 'x' }] })
     assert.deepEqual(c?.pieces.map((p) => p.id), ['durga'])
   })
   it('opens at the visitor’s own hour when asked', () => { assert.equal(hourFor('local', new Date(2027, 0, 5, 12)), 'day'); assert.equal(hourFor('local', new Date(2027, 0, 5, 17)), 'gold'); assert.equal(hourFor('local', new Date(2027, 0, 5, 23)), 'night'); assert.equal(hourFor('gold'), 'gold') })

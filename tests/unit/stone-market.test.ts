@@ -49,23 +49,23 @@ after(async () => { await db.close(); fs.rmSync(dir, { recursive: true, force: t
 describe('the opening stock', () => {
   it('is the workshop’s own pieces and claims nothing', async () => {
     const list = await pub(), own = PIECES.filter((p) => p.license === 'Workshop' && !p.held).map((p) => p.id)
-    assert.deepEqual(list.map((l) => l.id), own); assert.ok(own.length >= 12)
+    assert.deepEqual(list.map((l) => l.id), own); assert.ok(own.length === 15)
     for (const l of list) { assert.equal(l.price, undefined); assert.equal(l.maker, undefined); assert.deepEqual([l.availability, l.material, l.size, l.leadTime], ['ask', '', '', '']); assert.ok(l.model.src) }
   })
   it('never offers a held piece or a museum’s scan', () => {
     const ids = new Set(seedListings().map((l) => l.id))
     for (const p of PIECES) if (p.held || p.license !== 'Workshop') { assert.ok(!ids.has(p.id), p.id); assert.ok(pieceRefusal(p.id, p as Any), p.id) }
-    for (const id of ['elephant', 'owl', 'peacock', 'senenmut', 'amenhotep', 'amun-horemheb']) assert.ok(!ids.has(id))
+    for (const id of ['elephant', 'owl', 'peacock']) assert.ok(ids.has(id)); for (const id of ['senenmut', 'amenhotep', 'amun-horemheb']) assert.ok(!ids.has(id))
   })
 })
 
 describe('what may be listed', () => {
-  it('refuses every held piece and every museum’s piece, whatever the draft says', async () => {
-    for (const piece of ['elephant', 'owl', 'peacock', 'amenhotep', 'nandi', 'gudea', 'no-such-piece']) {
+  it('refuses every museum’s piece, whatever the draft says', async () => {
+    for (const piece of ['amenhotep', 'senenmut', 'nandi', 'gudea', 'no-such-piece']) {
       const r = await save('try', { piece })
       assert.deepEqual([r.status, r.body.field], [400, 'piece'], piece)
     }
-    assert.equal((await call(m.studioMarket)).body.pieces.some((p: Any) => ['elephant', 'owl', 'peacock', 'nandi'].includes(p.id)), false)
+    assert.equal((await call(m.studioMarket)).body.pieces.some((p: Any) => ['amenhotep', 'nandi'].includes(p.id)), false)
   })
   it('is not fooled by relabelling a museum’s scan, or by a copy that uses its model', async () => {
     const pieces = (await call(stone.studio)).body.pieces, nandi = pieces.find((p: Any) => p.id === 'nandi')
@@ -74,7 +74,7 @@ describe('what may be listed', () => {
     await put('nandi', nandi)
     assert.equal((await put('bull-copy', { ...nandi, id: 'bull-copy', license: 'Workshop', visible: false })).status, 200); assert.equal((await save('try', { piece: 'bull-copy' })).status, 400)
   })
-  it('keeps an ivory-named piece out even when an admin lifts its hold', () => { const p = PIECES.find((x) => x.id === 'owl')!; assert.ok(pieceRefusal('owl', { ...p, held: false, material: 'Marble' } as Any)) })
+  it('keeps a held piece out, and one said to be ivory', () => { const p = PIECES.find((x) => x.id === 'owl')!; assert.equal(pieceRefusal('owl', p as Any), null); assert.ok(pieceRefusal('owl', { ...p, held: true } as Any)); assert.ok(pieceRefusal('owl', { ...p, material: 'Ivory' } as Any)); assert.ok(pieceRefusal('owl', { ...p, title: 'Ivory Owl' } as Any)) })
   it('takes a listing down the moment its piece is held', async () => {
     const durga = (await call(stone.studio)).body.pieces.find((p: Any) => p.id === 'durga')
     await call(stone.putPiece, { method: 'PUT', params: { id: 'durga' }, body: { ...durga, held: true } })

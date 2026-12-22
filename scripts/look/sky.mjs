@@ -1,0 +1,26 @@
+/**
+ * The time dial, travel by the plan and the three collections, played against a running production build with a real mouse.
+ *   node scripts/look/sky.mjs [http://localhost:3210] [folder for pictures]
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import pp from 'puppeteer-core'
+const [base = 'http://localhost:3210', out] = process.argv.slice(2), win = process.platform === 'win32'; if (out) fs.mkdirSync(out, { recursive: true })
+const b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, args: [...(win ? ['--use-angle=d3d11'] : []), '--window-size=1280,760'], defaultViewport: { width: 1280, height: 720 } })
+const p = await b.newPage(), wrong = [], say = (ok, what, more = '') => { console.log(ok ? 'ok   ' : 'WRONG', what, more); if (!ok) wrong.push(what) }, wait = (ms) => new Promise((k) => setTimeout(k, ms)), shot = async (n) => { if (out) await p.screenshot({ path: path.join(out, n + '.jpg'), type: 'jpeg', quality: 82 }) }
+const S = () => p.evaluate(() => { const m = window.__museum, e = m.engine, v = e.visitor, s = m.store.getState(); return { hour: s.hour, zone: s.zone, w: e.u.uW.value.toArray(), x: v.pos.x, z: v.pos.z, y: e.camera.position.y, flight: e.flight, open: s.open, text: document.querySelector('.st-hour b')?.textContent } })
+p.on('pageerror', (e) => { console.log('page error', e.message.slice(0, 300)); wrong.push('page error') })
+try {
+  await p.emulateTimezone('Asia/Kolkata'); await p.goto(base + '/gallery?autostart&noarrival', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered' && window.__museum.engine.visitor.body, { timeout: 60000 }); await wait(700)
+  let a = await S(); const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' })), hh = now.getHours() + now.getMinutes() / 60, t = a.text.split(':').map(Number)
+  say(Math.abs(t[0] + t[1] / 60 - hh) < 0.05, 'the museum keeps the visitor’s clock', `${a.text}, ${a.hour}`); await shot('0-now')
+  await p.evaluate(() => window.__museum.teleport(14, 24, -30, 8)); const box = await (await p.$('.st-hour svg')).boundingBox(), at = (h) => [box.x + ((6 + (h / 24) * 188) / 200) * box.width, box.y + box.height * 0.6]
+  let last = null; for (const h of [5.5, 6.25, 7, 9, 13, 16, 17, 17.6, 18.25, 20]) { await p.mouse.click(...at(h)); await wait(450); a = await S(); await shot('sky-' + String(h).replace('.', '_')); console.log('     ', a.text, a.hour, a.w.map((x) => x.toFixed(2)).join(' ')); last = a }
+  say(last.hour === 'night', 'the sun sets when it is dragged down'); await p.evaluate(() => [...document.querySelectorAll('.st-hour button')][1].click()); await wait(3500); a = await S(); say(a.hour === 'day' && a.w[0] === 1, 'Day is the finished daylight')
+  await p.keyboard.press('m'); await wait(500); await shot('plan'); await p.evaluate(() => [...document.querySelectorAll('.st-room')].find((q) => /Descent/.test(q.textContent)).click()); await wait(1300); a = await S(); say(a.flight === 'stepwell' && a.y > 50, 'the plan lifts one over the mountain', a.y.toFixed(0) + ' m'); await shot('fly-1'); await wait(900); await shot('fly-2')
+  await p.waitForFunction(() => !window.__museum.engine.flight, { timeout: 8000 }); await wait(500); a = await S(); say(a.zone === 'stepwell' && a.y < 6, 'and sets one down there'); await shot('landed')
+  await p.keyboard.press('l'); await wait(500); await p.evaluate(() => [...document.querySelectorAll('.st-seg button')][1].click()); await wait(200); const n = await p.evaluate(() => document.querySelectorAll('.st-work').length); say(n === 15, 'the workshop’s own collection has fifteen', String(n)); await shot('works')
+  await p.evaluate(() => [...document.querySelectorAll('.st-work')].find((q) => /Owl/.test(q.textContent)).click()); await wait(1000); await p.keyboard.press('x'); await wait(2600); a = await S(); say(a.zone === 'bazaar' && a.open === 'owl' && !a.flight, 'a key ends the flight and the work opens'); await shot('owl')
+  await p.keyboard.press('Escape'); await wait(900); await p.evaluate(() => window.__museum.teleport(-42.5, 19.6, 268, 2)); await wait(3500); await shot('bazaar')
+} finally { await b.close() }
+console.log(wrong.length ? `${wrong.length} wrong` : 'all right'); process.exitCode = wrong.length ? 1 : 0

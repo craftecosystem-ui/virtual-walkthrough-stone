@@ -18,7 +18,7 @@ import { openCollider } from '../world/collide'
 import { Body } from '../world/body'
 import { Water, waterUniforms } from './water'
 import type { Live, LiveKit, LiveMaker } from './live'
-import skies from '../world/skies.json'
+import { HOURS, type Light } from '../sky/sun'
 
 const V = THREE.Vector3
 type U = Record<string, THREE.IUniform>
@@ -33,12 +33,6 @@ const TIERS: Record<Tier, { dpr: number; sun: number; cube: number; mirror: numb
 }
 /** Exposure of an adapted eye in each room, per hour: stepping out of the dark into the court is meant to dazzle. */
 const EXPO: Record<P.ZoneId, [number, number, number]> = { rim: [1.35, 2.0, 26], cleft: [11, 15, 60], court: [2.3, 2.7, 26], sanctum: [11, 11, 12], hall: [8.5, 9, 11], nave: [14, 12, 14], marble: [4.4, 4.8, 6], workshop: [9.5, 10, 12], bazaar: [7, 7.5, 9], stepwell: [1.9, 2.5, 22] }
-const HOURS: Record<Hour, { w: [number, number, number]; sun: number[]; gold: number[]; sky: number[]; fog: number[] }> = {
-  // the sun's and sky's own measured light (skies.json); evening warmed a little, moonlight a hundredth of the photograph's long exposure
-  day: { w: [1, 0, 0], sun: skies.day.sun.map((v) => (v / Math.PI) * 1.25), gold: [0, 0, 0], sky: skies.day.sky, fog: [1, 0.75, 0.012, 0.00006] },
-  gold: { w: [0, 1, 0], sun: [0, 0, 0], gold: skies.gold.sun.map((v, i) => (v / Math.PI) * [1.12, 0.92, 0.72][i]), sky: skies.gold.sky.map((v) => v * 0.75), fog: [1, 0.75, 0.012, 0.0001] },
-  night: { w: [0, 0, 1], sun: skies.night.sun.map((v, i) => (v / Math.PI) * [0.010, 0.0125, 0.017][i]), gold: [0, 0, 0], sky: skies.night.sky.map((v) => v * 0.012), fog: [1, 0.75, 0.012, 0.00009] },
-}
 const CUBES: Partial<Record<P.ZoneId, { at: number[]; lo: number[]; hi: number[] }>> = {
   nave: { at: [66, 3.5, P.NAVE.zc], lo: [P.NAVE.x0, 0, P.NAVE.zc - P.NAVE.half], hi: [P.NAVE.x1, 12.5, P.NAVE.zc + P.NAVE.half] },
   marble: { at: [-72, 3, P.MARBLE.zc], lo: [-101, 0, P.MARBLE.zc - P.MARBLE.half], hi: [P.MARBLE.x0, P.MARBLE.h, P.MARBLE.zc + P.MARBLE.half] },
@@ -99,15 +93,18 @@ export class Engine {
   fov = 60
   /** The mouse was clicked with nothing but the scene ahead: the page opens the station in front, if any. */
   onAct: () => void = () => {}
-  private from = HOURS.day
+  private from: Light = HOURS.day
   private mix = 1
-  private cur = { w: [1, 0, 0], sun: [0, 0, 0], gold: [0, 0, 0], sky: [0, 0, 0], fog: [0, 0, 0, 0] }
+  private cur: Light = { w: [1, 0, 0], sun: [0, 0, 0], gold: [0, 0, 0], sky: [0, 0, 0], fog: [0, 0, 0, 0] }
   private cubeJobs: [P.ZoneId, number][] = []
   /** How far the eye has opened; things drawn at a fixed brightness divide by it. */
   expo = 1
   /** A headset's two eyes, and what moves its wearer. Set and cleared by src/stone/xr, which then steps the frames itself. */
   eyes: { cam: THREE.PerspectiveCamera; to: THREE.WebGLRenderTarget }[] | null = null
   rig: ((dt: number) => void) | null = null
+  /** Travelling over the mountain to this room: its works load and its name is shown while the camera is still in the air. */
+  flight: P.ZoneId | null = null
+  private flew = false
   private clock = new THREE.Timer()
   private raf = 0
   private scale = 1
@@ -155,7 +152,7 @@ export class Engine {
     if (this.dead) return
     this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.resize()
     this.setPieces(pieces)
-    this.applyHour(HOURS[get().hour], 1)
+    this.to = HOURS[get().hour]; this.applyHour(this.to, 1)
     this.gl.compile(this.scene, this.camera)
     for (const z of Object.keys(CUBES) as P.ZoneId[]) this.queueCube(z)
     onProgress(1)
@@ -537,15 +534,26 @@ export class Engine {
 
   /* -------------------------------------------------------------- light */
 
-  setHour(h: Hour) { if (h === get().hour && this.mix >= 1) return; this.from = { ...this.cur } as typeof HOURS.day; this.mix = 0; set({ hour: h }) }
-  private applyHour(to: (typeof HOURS)['day'], k: number) {
+  setHour(h: Hour) { this.shine(HOURS[h], h) }
+  /** Turn to this light: over three seconds, or at once when the clock (or a finger on the dial) moves it a little at a time. */
+  shine(to: Light, name: Hour, slow = true) {
+    this.to = to; if (get().hour !== name) set({ hour: name })
+    if (slow) { this.from = this.cur; this.mix = 0; return }
+    this.mix = 1; this.applyHour(to, 1); if (Math.abs(to.w[0] - this.cubeW[0]) + Math.abs(to.w[2] - this.cubeW[2]) + Math.abs(to.gold[0] - this.cubeW[1]) / (HOURS.gold.gold[0] || 1) > 0.06) this.stale = performance.now()
+  }
+  private to: Light = HOURS.day
+  /** The light the reflections were last drawn in, and since when they have been out of date. */
+  private cubeW = [1, 0, 0]
+  private stale = 0
+  private applyHour(to: Light, k: number) {
     const e = k * k * (3 - 2 * k), L = (a: number[], b: number[]) => b.map((y, i) => (a[i] ?? 0) + (y - (a[i] ?? 0)) * e), f = this.from
     const c = (this.cur = { w: L(f.w, to.w), sun: L(f.sun, to.sun), gold: L(f.gold, to.gold), sky: L(f.sky, to.sky), fog: L(f.fog, to.fog) })
-    ;(this.u.uW.value as THREE.Vector3).fromArray(c.w); (this.u.uSunCol.value as THREE.Vector3).fromArray(c.sun); (this.u.uGoldCol.value as THREE.Vector3).fromArray(c.gold); (this.u.uSky.value as THREE.Vector3).fromArray(c.sky); this.u.uHaze.value = c.fog[3]
+    ;(this.u.uW.value as THREE.Vector3).fromArray(c.w); (this.u.uSunCol.value as THREE.Vector3).fromArray(c.sun); (this.u.uGoldCol.value as THREE.Vector3).fromArray(c.gold); (this.u.uSky.value as THREE.Vector3).fromArray(c.sky); (this.u.uSkyK.value as THREE.Vector3).fromArray(c.fog); this.u.uHaze.value = c.fog[3]
   }
+  private redoCubes(z: P.ZoneId) { this.stale = 0; this.cubeW = [this.cur.w[0], this.cur.gold[0] / (HOURS.gold.gold[0] || 1), this.cur.w[2]]; this.cubeJobs.length = 0; for (const k of [z, ...(Object.keys(CUBES) as P.ZoneId[]).filter((q) => q !== z)]) if (CUBES[k]) this.queueCube(k) }
   /** The rooms to draw. The visitor's own room stays what it is: flying over the rim is not visiting it. */
   private seen(z: P.ZoneId) { return this.camera.position.y > ALOFT ? P.SEES.rim : P.SEES[z] }
-  private expoAt(z: P.ZoneId) { const e = EXPO[z], w = this.cur.w; return e[0] * w[0] + e[1] * w[1] + e[2] * w[2] }
+  private expoAt(z: P.ZoneId) { const e = EXPO[z], w = this.cur.w; return Math.exp(Math.log(e[0]) * w[0] + Math.log(e[1]) * w[1] + Math.log(e[2]) * w[2]) } // an eye adapts by multiplying
 
   private queueCube(z: P.ZoneId) { for (let f = 0; f < 6; f++) this.cubeJobs.push([z, f]) }
   /** Reflections for polished stone: one face of one room per frame, only when the hour has changed. */
@@ -720,14 +728,15 @@ export class Engine {
     if (this.held && step === undefined) { this.clock.update(); return }
     this.clock.update(); const real = this.clock.getDelta(), dt = step ?? Math.min(0.05, real), t0 = performance.now(), s = get()
     this.gl.info.reset(); this.u.uTime.value = (this.u.uTime.value as number) + (s.still ? dt * 0.25 : dt)
-    if (this.mix < 1) { this.mix = Math.min(1, this.mix + dt / 3.2); this.applyHour(HOURS[s.hour], this.mix); if (this.mix === 1) { this.cubeJobs.length = 0; for (const z of [s.zone, ...(Object.keys(CUBES) as P.ZoneId[]).filter((k) => k !== s.zone)]) if (CUBES[z]) this.queueCube(z) } }
+    if (this.mix < 1) { this.mix = Math.min(1, this.mix + dt / 3.2); this.applyHour(this.to, this.mix); if (this.mix === 1) this.redoCubes(s.zone) }
+    else if (this.stale && t0 - this.stale > 600) this.redoCubes(s.zone)
     if (this.inspect) this.inspectFrame(dt)
     else if (this.film.playing) this.film.update(dt)
     else if (this.rig) this.rig(dt)
     else this.visitor.update(dt)
-    const c = this.camera, zone = this.inspect ? this.inspect.piece.slot.zone : this.film.playing ? P.zoneAt(c.position.x, c.position.z) : P.zoneIn(c.position.x, c.position.y, c.position.z); set({ zone })
+    const c = this.camera, zone = this.inspect ? this.inspect.piece.slot.zone : this.flight ? this.flight : this.film.playing ? P.zoneAt(c.position.x, c.position.z) : P.zoneIn(c.position.x, c.position.y, c.position.z); set({ zone })
     for (const [q, k] of this.unwind) { const n = Math.abs(k) < 0.004 ? 0 : k * Math.exp(-dt * 5); this.turnWork(q, n); if (n) this.unwind.set(q, n); else this.unwind.delete(q) }
-    const air = this.film.aerial, out = zone === 'cleft' ? THREE.MathUtils.smoothstep(this.camera.position.z, 118, 134) : 0, target = air ? this.expoAt('rim') : THREE.MathUtils.lerp(this.expoAt(zone), this.expoAt('rim'), out); this.expo += (target - this.expo) * (1 - Math.exp(-dt * (target > this.expo ? 1.1 : 2.6))); if (step === 0) { this.expo = target; this.post.snap = true }
+    const air = this.film.aerial, out = zone === 'cleft' ? THREE.MathUtils.smoothstep(this.camera.position.z, 118, 134) : 0, target = air ? this.expoAt('rim') : THREE.MathUtils.lerp(this.expoAt(zone), this.expoAt('rim'), out); this.expo += (target - this.expo) * (1 - Math.exp(-dt * (target > this.expo ? 1.1 : 2.6))); if (step === 0 || this.flew !== !!this.flight) { this.expo = target; this.post.snap = true; this.flew = !!this.flight }
     { const w = air ? undefined : WHITE[zone], k = step === 0 ? 1 : 1 - Math.exp(-dt * 0.9), n = s.hour === 'night' ? 0.4 : 1; ['x', 'y', 'z'].forEach((a, i) => { const t = 1 + ((w?.[i] ?? 1) - 1) * n, v = this.post.wb as unknown as Record<string, number>; v[a] += (t - v[a]) * k }) }
     for (const q of this.placed.values()) { const out = q.slot.zone === 'court' || q.slot.zone === 'cleft' || q.slot.zone === 'stepwell', k = ((q.piece.light ?? 1) * (out ? 0.35 : q.slot.zone === 'marble' ? 0.9 : 2.6)) / this.expoAt(q.slot.zone), col = kelvin(q.piece.warmth ?? 3400), key = q.uniforms.uKey.value as THREE.Vector3, rim = q.uniforms.uRim.value as THREE.Vector3, f = this.inspect?.piece === q ? 1 + 2.4 * this.inspect.more : 1; key.set(col.r, col.g, col.b).multiplyScalar(k * f); rim.set(0.55, 0.72, 1).multiplyScalar(k * 0.2 * (f < 1 ? 0.8 : 1)) }
     if (this.live.size || step === undefined || this.eyes) this.liveStep(dt, zone)
