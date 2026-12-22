@@ -1,0 +1,58 @@
+import { captionAt, FILM_STOPS } from '../../src/stone/content/film'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { COURT_FALLS, RIM, mountainY, LAMPS, PILLARS, ZONES, FALL, COURT, HALL, zoneAt } from '../../src/stone/world/plan'
+import { BANDS, hear, images, roomAt, rooms, trace, way, decay, AIR, ABSORB, type RoomId } from '../../src/stone/sound/rooms'
+import { NARRATION, Narrator } from '../../src/stone/sound/narration'
+import { Soundscape } from '../../src/stone/sound'
+
+const all = await Promise.all(rooms().map(async (r) => ({ r, a: await trace(r) }))), mid = (id: RoomId) => all.find((q) => q.r.id === id)!.a.t60[2]
+
+test('every room of the plan has an answer, and all are finite', () => {
+  for (const z of ZONES) assert.ok(all.some((q) => q.r.id === z.id), z.id)
+  for (const { r, a } of all) { if (r.id === 'rim') { assert.equal(a.late.flatMap((b) => [...b]).reduce((s, v) => s + v, 0), 0); continue } assert.equal(a.t60.length, BANDS.length); for (const t of a.t60) assert.ok(t > 0.05 && t < 15, `${r.id} ${a.t60}`); for (const b of a.late) for (const v of b) assert.ok(Number.isFinite(v) && v >= 0) }
+})
+test('closed rooms ring longer than open ones, and high notes die first in the long rooms', () => {
+  for (const shut of ['nave', 'rotunda', 'marble', 'hall'] as const) for (const open of ['court', 'cleft', 'stepwell'] as const) assert.ok(mid(shut) > mid(open), `${shut} ${mid(shut)} / ${open} ${mid(open)}`)
+  const n = all.find((q) => q.r.id === 'nave')!.a.t60; assert.ok(n[5] < n[2])
+})
+test('the traced decay of a plain closed box agrees with Eyring', async () => {
+  const S: [number, number, number] = [12, 8, 10], V = 960, A = 2 * (96 + 120 + 80)
+  const f = { skin: 'rough' as const, open: 0 }, t = (await trace({ id: 'hall', size: S, faces: Array(6).fill(f), rough: 0.6, clutter: 0, carved: 1 })).t60
+  BANDS.forEach((_, b) => { const e = (0.161 * V) / (-A * Math.log(1 - ABSORB.rough[b]) + 4 * V * AIR[b]); assert.ok(Math.abs(t[b] / e - 1) < 0.15, `${BANDS[b]} Hz: ${t[b]} against ${e}`) })
+})
+test('decay reads a known slope', () => { const e = Float32Array.from({ length: 400 }, (_, i) => 10 ** (-6 * (i * 0.01) / 2)); assert.ok(Math.abs(decay(e) - 2) < 0.02) })
+test('first reflections arrive after the direct sound and get weaker', () => { for (const r of rooms()) { const e = images(r); assert.ok(e.length > 0); for (const q of e) assert.ok(q.t > 0 && q.gain[2] < 1) } })
+test('there is a way between any two rooms', () => { const ids = rooms().map((r) => r.id); for (const a of ids) for (const b of ids) assert.ok(way(a, b)) })
+test('the fall grows as the visitor walks north to it, and loses its high notes behind walls', () => {
+  const src: [number, number, number] = [0, 2, FALL.z + 8], at = (x: number, z: number) => { const h = hear([x, 1.66, z], roomAt(zoneAt(x, z), x), src, 'stepwell')!; return { dry: -20 * Math.log10(h.dist) - h.low, h } }
+  let last = -Infinity; for (const z of [120, 60, 35, 20, -30, -50, -70, -95, -110]) { const q = at(z > 0 ? 0.01 : 1, z).dry; assert.ok(q > last - 0.2, `z ${z}: ${q} after ${last}`); last = q }
+  const side = at(24, -60).h, axis = at(0, -95).h; assert.ok(side.high - side.low > axis.high - axis.low + 6)
+  assert.ok(at(90, -4).dry < at(0, -60).dry - 6)
+})
+test('from the rim the falls are heard over the edge, and the closed rooms are not', () => {
+  const x = (RIM.x0 + RIM.x1) / 2, y = RIM.y + 1.66, room = roomAt(zoneAt(x, 50), x, y); assert.equal(room, 'rim'); assert.ok(mountainY(x, 50) > 30)
+  const f = COURT_FALLS[0], thin = hear([x, y, 50], room, [f.x, 0.9, f.z], 'court')!, great = hear([x, y, 50], room, [0, 2, FALL.z + 8], 'stepwell')!, lip = hear([x, y, 43], room, [f.x, 0.9, f.z], 'court')!
+  assert.ok(thin && great && great.dist > thin.dist && thin.dist > 80); assert.ok(great.high > great.low); assert.ok(lip.high <= thin.high)
+  assert.equal(hear([x, y, 50], room, [60, 2, -4], 'nave'), null)
+})
+test('no jump in loudness across a doorway', () => {
+  const src: [number, number, number] = [0, 2, FALL.z + 8]; const L = (z: number) => { const h = hear([0, 1.66, z], roomAt(zoneAt(0, z), 0), src, 'stepwell')!; return -20 * Math.log10(h.dist) - h.low }
+  for (const z of [HALL.z1 - 1, -COURT.z - 1]) assert.ok(Math.abs(L(z + 0.05) - L(z - 0.05)) < 2.5, `z ${z}: ${L(z + 0.05)} ${L(z - 0.05)}`)
+})
+test('lamps burn in rooms that exist', () => { for (const l of LAMPS) assert.ok(all.some((q) => q.r.id === roomAt(zoneAt(l.p[0], l.p[2]), l.p[0]))) })
+
+const keys = FILM_STOPS
+test('captions do not overlap, fit the film, and leave time to read or speak them', () => {
+  const end = keys.at(-1)!.t; NARRATION.forEach((l, i) => { assert.ok(l.end <= (NARRATION[i + 1]?.t ?? end)); const words = l.say.split(/\s+/).length; assert.ok((l.end - l.t) * 2.8 >= words, `${l.say}: ${words} words in ${l.end - l.t}s`) })
+  assert.equal(captionAt(NARRATION, 24), ''); assert.equal(captionAt(NARRATION, NARRATION[3].t), NARRATION[3].say)
+})
+test('each line is spoken in the room it describes', () => {
+  const zone = (t: number) => { let i = 0; while (i < keys.length - 2 && keys[i + 1].t <= t) i++; const a = keys[i], b = keys[i + 1], u = (t - a.t) / (b.t - a.t); return zoneAt(a.p[0] + (b.p[0] - a.p[0]) * u, a.p[2] + (b.p[2] - a.p[2]) * u) }
+  for (const [word, z] of [['cleft', 'cleft'], ['Durga', 'sanctum'], ['ribs', 'court'], ['west window', 'nave'], ['Sixty-four', 'hall'], ['openwork', 'hall'], ['steps down', 'stepwell'], ['Workshop', 'workshop'], ['Nine rooms', 'stepwell']] as const) { const l = NARRATION.find((q) => q.say.includes(word))!; assert.ok(l, word); assert.ok([zone(l.t), zone(l.end - 0.1)].includes(z), `${word}: ${zone(l.t)}`) }
+  assert.equal(PILLARS.length, 64); assert.equal(ZONES.filter((z) => z.id !== 'rim').length, 9) // the rim is a terrace, not a room
+})
+test('without Web Audio or speech everything is a harmless no-op', async () => {
+  const s = new Soundscape(); s.update({ x: 0, y: 1.6, z: 30, yaw: 0, zone: 'court', hour: 'day', speed: 2, dt: 0.016 }); await s.start(); s.cue('lamp-on'); s.setVolume(NaN); s.duck(true); s.mute(); s.mute(false); s.dispose(); await s.start(); assert.equal(s.running, false)
+  const n = new Narrator(); assert.equal(n.enabled, false); n.setEnabled(true); assert.equal(n.enabled, false); assert.equal(n.update(NARRATION[0].t), NARRATION[0].say)
+})

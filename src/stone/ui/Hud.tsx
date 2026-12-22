@@ -1,0 +1,133 @@
+'use client'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { set, useStone, type Hour } from '../engine/state'
+import { useT, type Key } from '../i18n'
+import { STATION_BY_ID } from '../world/plan'
+import { onStamp, SEALS, stamp } from './passport'
+import { setPrefs, usePrefs } from './prefs'
+import { Seal } from './Seal'
+import { canPhotograph, clock, current, facing, filmEnd, getPage, leaveFilm, nearest, onPage, openPiece, openStation, photograph, playFilm, seekFilm, setHour, setPage, stairs, stationHere, takeStairs } from './session'
+import { useStamps } from './Todo'
+import { enterHeadset } from '../xr/Headset'
+
+export const usePage = () => useSyncExternalStore(onPage, getPage, getPage)
+
+const HOURS: { v: Hour; name: Key; x: number; y: number }[] = [{ v: 'day', name: 'hour.day', x: 40, y: 13 }, { v: 'gold', name: 'hour.gold', x: 66, y: 31 }, { v: 'night', name: 'hour.night', x: 14, y: 31 }]
+/** The hour: a small arc of sky with the sun on it. Three radio buttons to everything but the eye. */
+export function HourDial() {
+  const h = useStone((s) => s.hour), at = HOURS.find((q) => q.v === h)!, { t } = useT()
+  return (
+    <fieldset className="st-hour" data-ui data-hour={h}><legend className="st-vh">{t('hour.label')}</legend>
+      <svg viewBox="0 0 80 40" aria-hidden="true"><path d="M8 38A32 32 0 0 1 72 38" /><circle r="4.5" style={{ transform: `translate(${at.x}px, ${at.y}px)` }} /></svg>
+      <div>{HOURS.map((q) => <label key={q.v}><input type="radio" name="st-hour" checked={h === q.v} onChange={() => setHour(q.v)} /><span>{t(q.name)}</span></label>)}</div>
+    </fieldset>
+  )
+}
+
+/** The room's name as you come into it. */
+function RoomName() {
+  const id = useStone((s) => s.zone), z = useT().room(id)
+  return <div className="st-where" key={id} role="status"><p className="st-where__name">{z.name}</p><p className="st-where__line">{z.line}</p></div>
+}
+
+const VERB = { making: 'near.watch', game: 'near.play', market: 'near.browse' } as const
+/** What stands in front of you, a work or something to do, and the way to open it. */
+function Label() {
+  const id = useStone((s) => s.near), p = useStone((s) => s.pieces.find((x) => x.id === s.near)), { labels } = usePrefs(), { near } = usePage(), { t, station } = useT()
+  useEffect(() => { // for keys and touch there is no pointer to say what is meant: take what is faced
+    let keys = matchMedia('(pointer: coarse)').matches
+    const k = () => { keys = true }, m = (e: PointerEvent) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) keys = false }
+    addEventListener('keydown', k); addEventListener('pointermove', m)
+    const tick = setInterval(() => { if (keys) set({ near: facing() }); const at = stationHere()?.id ?? null; if (at !== getPage().near) setPage({ near: at }) }, 180)
+    return () => { removeEventListener('keydown', k); removeEventListener('pointermove', m); clearInterval(tick); setPage({ near: null }) }
+  }, [])
+  const what = nearest(), s = what && 'station' in what && near ? STATION_BY_ID[near] : null
+  if (s) { const w = station(s.id); return (
+    <div className="st-label st-label--do" data-ui role="status" key={s.id}>
+      <button type="button" aria-keyshortcuts="Enter" onClick={() => openStation(s.id)}><b>{w.name}</b><small>{w.line}</small><em>{t(VERB[s.kind])}<kbd>Enter</kbd></em></button>
+    </div>) }
+  if (!labels || !p || p.held) return <div role="status" className="st-vh" />
+  return (
+    <div className="st-label" data-ui role="status" key={id}>
+      <button type="button" aria-keyshortcuts="Enter" onClick={() => openPiece(p.id)}><b>{p.title}</b>{(p.place || p.date) && <small>{[p.place, p.date].filter(Boolean).join(', ')}</small>}<em>{t('near.look')}</em></button>
+    </div>
+  )
+}
+
+/** The way up to the rim and down again. */
+function Stairs() {
+  const [way, setWay] = useState<'up' | 'down' | null>(null), { t } = useT()
+  useEffect(() => { const k = setInterval(() => setWay(stairs()), 200); return () => clearInterval(k) }, [])
+  return <div role="status" className="st-stairs" data-ui>{way && <button type="button" className="st-btn st-btn--lit" aria-keyshortcuts="E" onClick={takeStairs}>{t(way === 'up' ? 'stairs.up' : 'stairs.down')}<kbd>E</kbd></button>}</div>
+}
+
+/** A thumb stick, for touch only. */
+function Stick() {
+  const ref = useRef<HTMLDivElement>(null), [k, setK] = useState({ x: 0, y: 0 }), id = useRef(-1)
+  const put = (x: number, y: number) => { setK({ x, y }); const v = current()?.visitor; if (v) { v.stick.x = x; v.stick.y = y } }
+  const at = (e: React.PointerEvent) => { const r = ref.current!.getBoundingClientRect(), R = r.width / 2, x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R, l = Math.max(1, Math.hypot(x, y)); put(x / l, y / l) }
+  useEffect(() => () => { const v = current()?.visitor; if (v) v.stick.x = v.stick.y = 0 }, [])
+  return (
+    <div ref={ref} className="st-stick" aria-hidden="true" onPointerDown={(e) => { id.current = e.pointerId; ref.current!.setPointerCapture(e.pointerId); at(e) }} onPointerMove={(e) => { if (e.pointerId === id.current) at(e) }} onPointerUp={() => { id.current = -1; put(0, 0) }} onPointerCancel={() => { id.current = -1; put(0, 0) }}>
+      <i style={{ transform: `translate(${k.x * 30}px, ${k.y * 30}px)` }} />
+    </div>
+  )
+}
+
+function FirstSteps() {
+  const { seen } = usePrefs(), [touch] = useState(() => matchMedia('(pointer: coarse)').matches), { t } = useT()
+  useEffect(() => { if (seen) return; const k = setTimeout(() => setPrefs({ seen: true }), 14000); return () => clearTimeout(k) }, [seen])
+  if (seen) return null
+  return <p className="st-first" role="status">{t(touch ? 'first.touch' : 'first.mouse')}</p>
+}
+
+/** A room's seal is cut once the visitor has stood in it for a few seconds, on foot. */
+function RoomSeals() {
+  const zone = useStone((s) => s.zone), on = useStone((s) => s.phase === 'walk' || s.phase === 'inspect')
+  useEffect(() => { if (!on) return; const k = setTimeout(() => stamp(zone), 4000); return () => clearTimeout(k) }, [zone, on])
+  return null
+}
+/** The seal just cut, for a moment, out of the way. One at a time. */
+export function NewSeal() {
+  const [ids, setIds] = useState<string[]>([]), { t, room, station } = useT(), id = ids[0]
+  useEffect(() => onStamp((n) => setIds((q) => [...q, n])), [])
+  useEffect(() => { if (!id) return; const k = setTimeout(() => setIds((q) => q.slice(1)), 4600); return () => clearTimeout(k) }, [id])
+  const s = id ? SEALS.find((q) => q.id === id) : null
+  return <div className="st-newseal" role="status">{s && <p key={id}><Seal id={s.id} /><span>{t('pass.new', { name: s.room ? room(s.room.id).name : station(s.id).name })}</span></p>}</div>
+}
+
+export function Hud({ touch, hush, headset }: { touch: boolean; hush: boolean; headset: boolean }) {
+  const phase = useStone((s) => s.phase), prefs = usePrefs(), { station } = usePage(), { t } = useT(), n = Object.keys(useStamps()).length
+  return (
+    <>
+      {phase === 'walk' && <RoomName />}
+      <nav className="st-bar" data-ui aria-label={t('bar.label')}>
+        <button type="button" className="st-btn" aria-keyshortcuts="M" onClick={() => setPage({ sheet: 'map' })}>{t('bar.plan')}</button>
+        <button type="button" className="st-btn" aria-keyshortcuts="L" onClick={() => setPage({ sheet: 'works' })}>{t('bar.works')}</button>
+        <button type="button" className="st-btn" aria-keyshortcuts="T" onClick={() => setPage({ sheet: 'todo' })}>{t('bar.todo')}</button>
+        <button type="button" className="st-btn" aria-keyshortcuts="K" aria-label={`${t('bar.passport')}. ${t('pass.count', { n, all: SEALS.length })}`} onClick={() => setPage({ sheet: 'passport' })}>{t('bar.passport')}</button>
+        <button type="button" className="st-btn st-bar__wide" onClick={playFilm}>{t('bar.film')}</button>
+        {canPhotograph() && <button type="button" className="st-btn st-bar__wide" aria-keyshortcuts="P" onClick={() => void photograph()}>{t('bar.photo')}</button>}
+        {!hush && <button type="button" className="st-btn st-bar__wide" aria-pressed={prefs.sound} onClick={() => setPrefs({ sound: !prefs.sound })}>{t('bar.sound')}</button>}
+        <button type="button" className="st-btn" aria-keyshortcuts="H" onClick={() => setPage({ sheet: 'options' })}>{t('bar.more')}</button>
+        {headset && <button type="button" className="st-btn st-btn--lit st-bar__wide" onClick={() => void enterHeadset()}>{t('vr.enter')}</button>}
+      </nav>
+      {phase === 'walk' && <><div className="st-foot" hidden={!!station}><FirstSteps /><Stairs /><Label /></div><HourDial />{touch && <Stick />}</>}
+      {!hush && <RoomSeals />}
+    </>
+  )
+}
+
+export function FilmBar() {
+  const line = useStone((s) => s.caption), at = useStone((s) => Math.round(s.filmT * filmEnd())), { captions } = usePrefs(), { film, paused } = usePage(), w = useT(), { t } = w, say = line && w.say(line)
+  return (
+    <>
+      <div className="st-film" data-ui>
+        {film === 'tour' && <><button type="button" className="st-btn" onClick={() => setPage({ paused: !paused })}>{t(paused ? 'film.play' : 'film.pause')}</button>
+          <input type="range" min={0} max={Math.round(filmEnd())} value={at} aria-label={t('film.place')} aria-valuetext={t('film.time', { at: clock(at), end: clock(filmEnd()) })} onChange={(e) => seekFilm(+e.target.value / filmEnd())} /><span aria-hidden="true">{clock(at)}</span></>}
+        <button type="button" className="st-btn" onClick={leaveFilm}>{t(film === 'arrival' ? 'film.skip' : 'film.walk')}</button>
+      </div>
+      <p className={captions ? 'st-caption' : 'st-vh'} aria-live="polite">{say && <span key={say}>{say}</span>}</p>
+    </>
+  )
+}

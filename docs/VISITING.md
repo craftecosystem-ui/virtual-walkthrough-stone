@@ -1,0 +1,96 @@
+# The visitor's side
+
+Code: `src/stone/ui`. The page is a thin layer of HTML over one canvas. Components never touch three.js; they call
+`session.ts`, and share state with the renderer through `src/stone/engine/state.ts`.
+
+## Controls
+
+| To | Mouse and keyboard | Touch |
+|---|---|---|
+| Look | Drag, or `←` `→` | Drag |
+| Walk | Click the floor, or `W` `A` `S` `D`; `Shift` is faster | Ring at the lower left, or tap the floor |
+| Open the work, demonstration, game or desk in front | Click it, or `Enter` | Tap its name |
+| Climb to the rim, go down | `E` by the stair in the court's south-east corner | Button |
+| Turn an open work | Drag, or arrow keys | Drag |
+| Move the lamp | Pointer, `Shift` + arrows, or the sliders | Sliders and buttons |
+| Nearer, further | Wheel, or `+` `−` | Buttons |
+| Next work, step back | `N`, `Esc` | Buttons |
+| Day, evening, night | `1` `2` `3` | Dial |
+| Plan, works, things to do, passport, guest book, more | `M` `L` `T` `K` `G` `H` | Bar at the top; the guest book is under *More* |
+| Leave any of them | `Esc`; the keys then belong to the museum again | *Close* |
+| Photograph: the view is held still and its light traced from where you stand (not on the Light picture setting, where the view is saved as it is) | `P` | *More* |
+
+## Links
+
+- `/gallery#object=<id>` opens a work, `/gallery#zone=<id>` stands in a room. QR labels use these.
+- `/gallery?at=x,z,yaw,pitch&hour=gold` stands on a spot. *More* writes one.
+- `/gallery#do=<station>` stands before a demonstration, a game or the market desk: `making-quarry`, `game-carve`, `market-desk` and so on (`STATIONS` in `src/stone/world/plan.ts`).
+- `?lang=hi` or `?lang=bn` opens the museum or `/guide` in that language.
+
+## Things to do
+
+Stations are listed in `plan.ts`. Near one, a label offers it. `StationPanel.tsx` loads `src/stone/making`, `games` or
+`market` only then, and a fault in one of them leaves the museum standing. A demonstration keeps playing beside its
+panel; a game or the market covers the view, and the museum rests until it is closed.
+
+Finishing calls `stamp(id)` in `ui/passport.ts`. The passport is kept in `localStorage`; a new seal is counted for the
+studio without saying whose it is.
+
+## Guest book, kept works, cards
+
+Writing needs an account; reading and keeping works do not. A line from a visitor stays hidden until someone in
+`/admin` has read it. Lines by staff appear at once.
+Kept works live on the device, join the account at sign-in and leave the device at sign-out. A card carries the credit
+its licence asks for.
+
+## Languages
+
+`src/stone/i18n`: `en.ts` is the list of words, `hi.ts` and `bn.ts` must have every one (checked by
+`tests/unit/stone-ui-i18n.test.ts`). **The Hindi and Bengali are drafts made by a machine. A native speaker should read
+both files before they are relied on.** Labels of works stay as their sources wrote them, in English. Demonstrations,
+games, the Bazaar and the curators' studio are in English. Lines a curator changes in the film are shown as written.
+The letters are served from here and fetched only when a page uses them. Reading aloud uses the device's own voice for
+the language; without one the lines are only shown.
+
+## Other visitors and led tours
+
+Off, and not mentioned anywhere, until the first two are set; led tours need the third as well:
+
+| Variable | What |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | The Realtime service that passes the messages on. Nothing is stored there |
+| `LIVE_TOKEN_SECRET` | At least 32 characters; lets curators sign as a docent. Without it there is company but no tour |
+
+Others appear as small lights: a position, and nothing about the person. Anyone can switch it off under *More*. A
+curator who is signed in finds *Lead a tour* there. This has been tried between tabs and with a stand-in for the
+service, not yet against the real one.
+
+## In a headset
+
+The button appears where the browser offers a headset. See [src/stone/xr/README.md](../src/stone/xr/README.md).
+
+## Switches for tests and measuring
+
+| Switch | Effect |
+|---|---|
+| `autostart` | Skips the entry screen |
+| `noarrival` | Skips the flight in; starts at the mouth of the cleft |
+| `quality=low\|medium\|high` | Fixes the tier and the resolution |
+| `nolive`, `noanalytics` | No other visitors; no visit counts |
+| `live=tabs` | Development only: visitors in two tabs of one browser meet, without a live service |
+| `shots` | Hides everything but the picture |
+
+`window.__museum` holds `gl`, `store`, `teleport(x, z, yaw, pitch)` and `engine`. `store.getState().phase` is `entered`
+once the visitor is inside, as the `walkthrough-performance` scripts expect; the page's own phase is `stage`.
+
+`node docs/tools/capture-landing.mjs http://localhost:3100` photographs the museum again for the landing page. Run it
+after any change to the look of the rooms.
+
+## Access
+
+- Every work and room can be reached and read from *Works*, *Plan* and *To do*, which are native dialogs.
+- `/guide` carries the same content without 3D, and is what the page offers when WebGL 2 is missing.
+- With reduced motion (the system's setting, or *More*) the arrival is skipped, the film is a series of still views,
+  and walking does not sway.
+- The film has captions, can be paused, and can be read aloud by the device.
+- Choices are kept in `localStorage` on the device and are not sent anywhere. Kept works are, once a visitor signs in.

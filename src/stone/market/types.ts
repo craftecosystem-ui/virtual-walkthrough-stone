@@ -1,0 +1,138 @@
+/** The Bazaar: what a listing and an enquiry are. Shared by the panel, the pages, the studio and the server; no imports with side effects. */
+
+export const CATEGORIES = [
+  { id: 'sculpture', label: 'Sculpture' },
+  { id: 'vessel', label: 'Vessels' },
+  { id: 'architecture', label: 'For buildings' },
+  { id: 'inlay', label: 'Inlay' },
+  { id: 'gift', label: 'Small gifts' },
+  { id: 'commission', label: 'Made for you' },
+] as const
+export type Category = (typeof CATEGORIES)[number]['id']
+
+/** 'ask' is the honest default: nobody has told the museum yet whether the piece can be bought. */
+export const AVAILABILITY = [
+  { id: 'ask', label: 'Ask the workshop' },
+  { id: 'available', label: 'Available' },
+  { id: 'order', label: 'Made to order' },
+  { id: 'sold', label: 'Sold' },
+  { id: 'none', label: 'Not for sale' },
+] as const
+export type Availability = (typeof AVAILABILITY)[number]['id']
+/** Sold and not for sale: a visitor can ask about these, not ask to buy them. */
+export const canBuy = (a: Availability) => a !== 'sold' && a !== 'none'
+
+export const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP'] as const
+export type Currency = (typeof CURRENCIES)[number]
+/** An integer in the currency's smallest unit (paise, cents), so no rounding ever happens. */
+export interface Price { minor: number; currency: Currency }
+
+export interface Photo { src: string; alt: string }
+
+/** What a curator writes. Order, draft or published, and archived belong to the row, not to this. */
+export interface Listing {
+  id: string
+  title: string
+  description: string
+  category: Category
+  /** A piece of the workshop's own collection: gives the 3D model and "See it in the museum". */
+  piece?: string
+  photos: Photo[]
+  /** Material and size are shown to visitors only once `confirmed`. */
+  material: string
+  size: string
+  confirmed: boolean
+  /** Absent = "Price on request". */
+  price?: Price
+  availability: Availability
+  leadTime: string
+  /** An existing maker profile. */
+  maker?: string
+}
+
+/** What a visitor gets: only published, only allowed, nothing unconfirmed. */
+export interface PublicListing extends Omit<Listing, 'confirmed' | 'maker'> {
+  /** The piece's model and how it is lit, when it is on show in the museum now. */
+  model?: { src: string; polish?: number; tint?: string }
+  maker?: { id: string; name: string }
+}
+
+export const PURPOSES = [
+  { id: 'buy', label: 'I would like to buy' },
+  { id: 'commission', label: 'I would like something made' },
+  { id: 'ask', label: 'I have a question' },
+] as const
+export type Purpose = (typeof PURPOSES)[number]['id']
+
+export const KINDS = [
+  { id: 'figure', label: 'A figure' },
+  { id: 'animal', label: 'An animal' },
+  { id: 'vessel', label: 'A bowl or vessel' },
+  { id: 'screen', label: 'A pierced screen' },
+  { id: 'panel', label: 'A carved panel' },
+  { id: 'tablet', label: 'A tablet with words' },
+  { id: 'other', label: 'Something else' },
+] as const
+export const STONES = [
+  { id: 'sandstone', label: 'Sandstone' },
+  { id: 'marble', label: 'Marble' },
+  { id: 'granite', label: 'Granite' },
+  { id: 'soapstone', label: 'Soapstone' },
+  { id: 'advise', label: 'Please advise me' },
+] as const
+export const FINISHES = [
+  { id: 'tooled', label: 'Tool marks left showing' },
+  { id: 'smooth', label: 'Rubbed smooth' },
+  { id: 'polished', label: 'Polished' },
+  { id: 'advise', label: 'Please advise me' },
+] as const
+/** Height of a commission in centimetres. */
+export const TALL = { min: 10, max: 300 } as const
+/** A visitor's wish. Nothing in it is a promise that the workshop has that stone or can make that size. */
+export interface Wish {
+  kind: (typeof KINDS)[number]['id']
+  stone: (typeof STONES)[number]['id']
+  height: number
+  finish: (typeof FINISHES)[number]['id']
+  inscription: string
+}
+
+/** What the visitor's browser sends. It never sends a price or a title: the server looks those up. */
+export interface EnquiryInput {
+  purpose: Purpose
+  name: string
+  email: string
+  phone: string
+  message: string
+  items: { id: string; qty: number }[]
+  wish?: Wish
+  consent: boolean
+}
+export const ENQUIRY_STATES = ['new', 'answered', 'closed'] as const
+export type EnquiryState = (typeof ENQUIRY_STATES)[number]
+/** An enquiry as the studio sees it. Titles and prices are as they were on the day. */
+export interface Enquiry extends Omit<EnquiryInput, 'items' | 'consent'> {
+  id: string
+  ref: string
+  items: { id: string; title: string; qty: number; price?: Price }[]
+  state: EnquiryState
+  note: string
+  createdAt: string
+  updatedAt: string
+  updatedBy: string | null
+}
+
+export const LIMITS = { title: 120, description: 2000, material: 120, size: 120, leadTime: 120, photos: 8, alt: 200, name: 80, email: 200, phone: 30, message: 2000, inscription: 120, items: 20, qty: 99, note: 2000 } as const
+
+export const labelOf = (list: readonly { id: string; label: string }[], id: string) => list.find((x) => x.id === id)?.label ?? id
+export const minorDigits = (c: Currency) => new Intl.NumberFormat('en', { style: 'currency', currency: c }).resolvedOptions().maximumFractionDigits ?? 2
+export function priceText(p?: Price): string {
+  if (!p) return 'Price on request'
+  const d = minorDigits(p.currency), v = p.minor / 10 ** d
+  return new Intl.NumberFormat(p.currency === 'INR' ? 'en-IN' : 'en-GB', { style: 'currency', currency: p.currency, minimumFractionDigits: Number.isInteger(v) ? 0 : d }).format(v)
+}
+export const tallText = (cm: number) => (cm < 100 ? `${cm} cm` : `${(cm / 100).toFixed(2).replace(/0$/, '').replace(/\.0$/, '')} m`)
+export const wishText = (w: Wish) => [labelOf(KINDS, w.kind), w.stone === 'advise' ? 'stone to be advised' : `in ${labelOf(STONES, w.stone).toLowerCase()}`, `about ${tallText(w.height)} tall`, w.finish === 'advise' ? 'finish to be advised' : labelOf(FINISHES, w.finish).toLowerCase()].join(', ') + (w.inscription ? `, with the words “${w.inscription}”` : '')
+
+/** Said wherever a visitor could think of paying. */
+export const PROMISE = 'Nothing is paid here. Send what you are interested in, and the workshop replies with price and delivery.'

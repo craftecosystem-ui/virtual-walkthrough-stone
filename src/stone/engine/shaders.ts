@@ -1,0 +1,323 @@
+/**
+ * Every shader in the museum. Everything renders in linear HDR; exposure and the film curve are applied once, in post.ts.
+ * There are no engine lights: two sun maps drawn once, bounced light traced offline into the vertices, the sky a photograph
+ * whose own sun and brightness light the stone. The number of compiled programs is fixed, so nothing stalls on a walk.
+ */
+import { JALI, HALL, NAVE, NAVE_BEAM, SUN_DAY, SUN_GOLD, COURT, FALL, MONO, WELL } from '../world/plan'
+import skies from '../world/skies.json'
+
+const f = (n: number) => (Number.isInteger(n) ? `${n}.` : n.toFixed(5))
+const v3 = (v: readonly number[]) => `vec3(${v.map(f).join(',')})`
+export const HEAD = `precision highp float;precision highp int;precision highp sampler2DArray;precision highp sampler2DShadow;\n#define LITE 1\n#define PHOTO 0\n`
+
+/** Light shared by stone, sculpture and water. uW = weights of day, evening, night (they sum to 1). */
+export const LIGHT = /* glsl */ `
+uniform vec3 uW;uniform vec3 uSunCol;uniform vec3 uGoldCol;uniform vec3 uSky;uniform vec3 uLampCol;uniform float uTime;uniform vec3 uSkyK;uniform float uHaze;
+uniform mat4 uShD;uniform mat4 uShG;uniform sampler2DShadow uMapD;uniform sampler2DShadow uMapG;uniform sampler2DArray uSkyT;
+const vec3 SUN_D=${v3(SUN_DAY)};const vec3 SUN_G=${v3(SUN_GOLD)};const vec3 BEAM=${v3(NAVE_BEAM)};const float PI=3.14159265;
+float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+/** The photographed sky, turned so its sun stands where the shadows say it does. */
+vec3 skyAt(vec3 d,float lod){float a=atan(d.x,-d.z)/6.2831853;float v=clamp(acos(clamp(d.y,-1.,1.))/1.5707963,0.,.985);vec3 c=vec3(0.);
+if(uW.x>.003){vec3 q=textureLod(uSkyT,vec3(a-(${f(Math.atan2(SUN_DAY[0], -SUN_DAY[2]) / (2 * Math.PI))})+${f(skies.day.u)},v,0.),lod).rgb;c+=pow(q,vec3(2.4))*${f(skies.day.range)}*uSkyK.x*uW.x;}
+if(uW.y>.003){vec3 q=textureLod(uSkyT,vec3(a-(${f(Math.atan2(SUN_GOLD[0], -SUN_GOLD[2]) / (2 * Math.PI))})+${f(skies.gold.u)},v,1.),lod).rgb;c+=pow(q,vec3(2.4))*${f(skies.gold.range)}*uSkyK.y*uW.y;}
+if(uW.z>.003){vec3 q=textureLod(uSkyT,vec3(a-(${f(Math.atan2(SUN_DAY[0], -SUN_DAY[2]) / (2 * Math.PI))})+${f(skies.night.u)},v,2.),lod).rgb;c+=pow(q,vec3(2.4))*${f(skies.night.range)}*uSkyK.z*uW.z;}
+return c;}
+float shadowOf(sampler2DShadow m,mat4 M,vec3 w,vec3 n,vec3 l){float c=dot(n,l);if(c<=0.)return 0.;vec4 q=M*vec4(w+n*(.07+.15*(1.-c)),1.);vec3 p=q.xyz*.5+.5;if(any(lessThan(p,vec3(0.)))||any(greaterThan(p,vec3(1.))))return 1.;
+float a=ign(gl_FragCoord.xy)*6.2831,s=0.;
+#if LITE
+const int NS=4;
+#else
+const int NS=10;
+#endif
+for(int i=0;i<NS;i++){float t=a+float(i)*2.39996,r=sqrt((float(i)+.5)/float(NS))*.00042;s+=textureLod(m,p+vec3(cos(t)*r,sin(t)*r,0.),0.);}return s/float(NS);}
+/** Evening light through the nave's horseshoe window, worked out exactly rather than from a map. */
+float naveBeam(vec3 w){float t=(${f(COURT.x)}-w.x)/BEAM.x;vec2 q=w.yz+BEAM.yz*t-vec2(${f(NAVE.windowY)},${f(NAVE.zc)});return w.x>${f(NAVE.x0 - 5)}?.12*smoothstep(${f(NAVE.windowR + 0.5)},${f(NAVE.windowR - 1.1)},length(q)):0.;}
+/** Daylight through the hall's carved screens: the lattice itself is the mask, softer the further it has fallen. */
+float jali(vec3 w,out vec3 l){float s=sign(w.x),run=${f(HALL.x)}-abs(w.x);l=normalize(vec3(s,${f(JALI.slope)},0.));if(w.z>${f(HALL.z0)}||w.z<${f(HALL.z1)}||run<-.1||run>14.)return 0.;
+float y=w.y+run*${f(JALI.slope)},z=min(abs(w.z-(${f(JALI.z[0])})),abs(w.z-(${f(JALI.z[1])})));float dz=abs(w.z-(${f(JALI.z[0])}))<abs(w.z-(${f(JALI.z[1])}))?w.z-(${f(JALI.z[0])}):w.z-(${f(JALI.z[1])});
+float k=.03+run*.012,win=smoothstep(${f(JALI.half)}+k,${f(JALI.half)}-k,z)*smoothstep(${f(JALI.y0)}-k,${f(JALI.y0)}+k,y)*smoothstep(${f(JALI.y1)}+k,${f(JALI.y1)}-k,y);if(win<=0.)return 0.;
+float c=${f(JALI.pitch * Math.SQRT2)},a=dz+${f(JALI.half)}-(y-${f(JALI.y0)}),b=-dz+${f(JALI.half)}-(y-${f(JALI.y0)});a=abs(fract(a/c+.5)-.5)*c;b=abs(fract(b/c+.5)-.5)*c;float h=${f((JALI.bar * Math.SQRT2) / 2)};
+return win*smoothstep(h-k,h+k,a)*smoothstep(h-k,h+k,b)*exp(-run*.07);}
+
+vec3 haze(vec3 c,vec3 w,vec3 eye){vec3 d=w-eye;float L=length(d);if(L<40.)return c;d/=L;float k=1.-exp(-(L-40.)*uHaze);vec3 h=skyAt(normalize(vec3(d.x,max(d.y,.03),d.z)),5.);float s=max(dot(d,SUN_G),0.);return mix(c,h*(1.+uW.y*pow(s,8.)*.8),k);}
+float ggx(vec3 n,vec3 v,vec3 l,float r){vec3 h=normalize(v+l);float a=r*r,a2=a*a,nh=max(dot(n,h),0.),nl=max(dot(n,l),0.),nv=max(dot(n,v),.05),d=nh*nh*(a2-1.)+1.;float k=(r+1.)*(r+1.)*.125;float vis=.25/((nl*(1.-k)+k)*(nv*(1.-k)+k));float fr=.04+.96*pow(1.-max(dot(v,h),0.),5.);return min(a2/(PI*d*d)*vis*fr*nl*PI,24.);}
+float wetness(vec3 w){float a=smoothstep(15.,5.,length(vec2(max(abs(w.x)-${f(FALL.half)},0.),max(abs(w.z-(${f(FALL.z + 11)}))-11.,0.))));float m=max(abs(w.x),abs(w.z-(${f(MONO.z)})));return clamp(a+step(abs(m-${f((MONO.moatIn + MONO.moatOut) / 2)}),3.1)*smoothstep(.1,-.15,w.y)+step(w.z,${f(WELL.zc + 24)})*smoothstep(-13.4,-14.,w.y),0.,1.);}
+`
+
+export const STONE_VS = /* glsl */ `${HEAD}
+in vec3 position;in vec3 normal;in vec4 _surface;in vec4 _light;in vec4 _tint;uniform vec3 uLo;uniform float uExt;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;
+out vec3 vW;out vec3 vN;out vec4 vL;out vec4 vT;out float vAO;flat out int vM;
+void main(){vW=uLo+position*uExt;vN=normal;vAO=_surface.y/255.;vL=_light;vT=vec4(_tint.rgb,_surface.z/255.);vM=int(_surface.x+.5);gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`
+
+export const STONE_FS = /* glsl */ `${HEAD}
+in vec3 vW;in vec3 vN;in vec4 vL;in vec4 vT;in float vAO;flat in int vM;out vec4 o;
+${LIGHT}
+#if PHOTO
+uniform sampler2D uRtE;uniform sampler2D uRtR;uniform sampler2D uRtS;
+#endif
+uniform sampler2DArray uRock;uniform sampler2DArray uRockN;uniform samplerCube uCube;uniform vec3 uCubeP;uniform vec3 uBoxLo;uniform vec3 uBoxHi;uniform float uCubeOn;uniform vec3 cameraPosition;
+// cliff, dressed red sandstone, basalt, marble, paving, black stone, limestone, screen, inlay, gold, ground, far country
+const int LAY[13]=int[13](0,2,8,3,4,5,6,2,3,1,7,0,2);
+const vec4 LOOK[13]=vec4[13](vec4(.546,1.15,1.,1.),vec4(.71,1.35,1.1,1.),vec4(.555,1.3,1.,1.),vec4(.40,2.0,.25,0.),vec4(.465,1.5,1.,0.),vec4(.5,1.,.2,0.),vec4(.5,1.,1.,1.),vec4(.9,1.35,.8,1.),vec4(.40,1.85,.15,0.),vec4(1.4,1.,.5,1.),vec4(.5,1.,1.,1.),vec4(.1,1.,1.,1.),vec4(.71,1.3,1.1,1.)); // 1/metres, gain, relief, may be shuffled
+vec3 toLin(vec3 c){return c*(c*(c*.305306+.682171)+.012523);}
+void tap(vec2 u,int L,bool mixIt,vec2 dx,vec2 dy,out vec4 c,out vec4 n){float l=float(L);
+if(!mixIt){c=textureGrad(uRock,vec3(u,l),dx,dy);n=textureGrad(uRockN,vec3(u,l),dx,dy);}
+else{float k=textureLod(uRock,vec3(u*.043+.17,6.),3.).a*9.,i=floor(k),t=smoothstep(LITE==1?.40:.25,LITE==1?.60:.75,k-i);vec2 a=sin(vec2(3.,7.)*i)*7.3,b=sin(vec2(3.,7.)*(i+1.))*7.3;
+if(t<.01||t>.99){vec2 e=t<.5?a:b;c=textureGrad(uRock,vec3(u+e,l),dx,dy);n=textureGrad(uRockN,vec3(u+e,l),dx,dy);}
+else{vec4 c0=textureGrad(uRock,vec3(u+a,l),dx,dy),c1=textureGrad(uRock,vec3(u+b,l),dx,dy);float w=clamp(t+(c1.a-c0.a)*1.6*t*(1.-t)*4.,0.,1.);c=mix(c0,c1,w);n=mix(textureGrad(uRockN,vec3(u+a,l),dx,dy),textureGrad(uRockN,vec3(u+b,l),dx,dy),w);}}
+c.rgb=toLin(c.rgb);}
+struct Rock{vec3 c;float h;vec3 nd;float r;float ao;};
+/** One scanned stone laid on from three sides at its true size. */
+vec3 gX,gY; // how far one pixel reaches, taken once, outside every branch
+Rock rock(vec3 w,vec3 N,int L,float sc,bool m){vec3 p=w*sc,dx=gX*sc,dy=gY*sc,b=pow(abs(N),vec3(LITE==1?14.:8.));b/=b.x+b.y+b.z;b=max(b-(LITE==1?.14:.06),0.);b/=b.x+b.y+b.z;Rock R=Rock(vec3(0.),0.,vec3(0.),0.,0.);vec4 c,n;
+if(b.x>0.){tap(vec2(p.z,-p.y),L,m,vec2(dx.z,-dx.y),vec2(dy.z,-dy.y),c,n);R.c+=c.rgb*b.x;R.h+=c.a*b.x;R.nd+=vec3(0.,n.g*2.-1.,n.r*2.-1.)*b.x;R.r+=n.b*b.x;R.ao+=n.a*b.x;}
+if(b.y>0.){tap(p.xz,L==0?1:L,m,dx.xz,dy.xz,c,n);R.c+=c.rgb*b.y;R.h+=c.a*b.y;R.nd+=vec3(n.r*2.-1.,0.,1.-n.g*2.)*b.y;R.r+=n.b*b.y;R.ao+=n.a*b.y;}
+if(b.z>0.){tap(vec2(p.x,-p.y),L,m,vec2(dx.x,-dx.y),vec2(dy.x,-dy.y),c,n);R.c+=c.rgb*b.z;R.h+=c.a*b.z;R.nd+=vec3(n.r*2.-1.,n.g*2.-1.,0.)*b.z;R.r+=n.b*b.z;R.ao+=n.a*b.z;}return R;}
+Rock lerp(Rock a,Rock b,float t){return Rock(mix(a.c,b.c,t),mix(a.h,b.h,t),mix(a.nd,b.nd,t),mix(a.r,b.r,t),mix(a.ao,b.ao,t));}
+/** Close to, true size; far off, the same stone read larger, so a cliff is never wallpaper. */
+Rock rockLod(vec3 w,vec3 N,int L,float sc,bool m,float dist){float k=log2(max(dist,1.)/14.)/2.2;float i=floor(max(k,0.)),t=smoothstep(LITE==1?.80:.55,1.,max(k,0.)-i);Rock a=rock(w,N,L,sc*pow(.31,i),m);if(t>0.)a=lerp(a,rock(w,N,L,sc*pow(.31,i+1.),m),t);return a;}
+float broad(vec2 u){return textureLod(uRock,vec3(u,6.),0.).a;}
+// stones set in marble: eight-pointed stars and lozenges of carnelian, lapis, jade and jet, edged in gold
+vec3 inlay(vec2 u,vec3 base,float fw){vec2 c=fract(u*.5)-.5,a=abs(c);float sq=max(a.x,a.y),di=(a.x+a.y)*.7071,star=min(max(sq,0.),di),r=length(c);vec2 k=.5-a;float cor=(k.x+k.y)*.7071;
+float w=fw*.5+.0012;vec3 o=base;float g=.75+.5*base.r;
+#define SET(d,e,col) o=mix(o,col,smoothstep(w,-w,(d)-(e)))
+const vec3 GD=vec3(.42,.25,.07);SET(star,.300,GD);SET(star,.291,vec3(.022,.024,.026)*g);SET(star,.262,GD);SET(star,.256,base);
+float an=atan(c.y,c.x),pet=.17+.045*cos(an*8.);SET(r,pet,vec3(.23,.040,.018)*g);SET(r,pet*.72,GD);SET(r,pet*.68,vec3(.018,.042,.16)*g);SET(r,.045,GD);
+SET(cor,.150,GD);SET(cor,.144,vec3(.030,.095,.062)*g);SET(cor,.085,base);SET(cor,.05,vec3(.23,.040,.018)*g);
+return mix(o,mix(base,vec3(.21,.15,.11),.40),smoothstep(.12,.5,fw));}
+vec3 boxed(vec3 w,vec3 r){r=mix(r,vec3(1e-4),lessThan(abs(r),vec3(1e-4)));vec3 a=(uBoxHi-w)/r,b=(uBoxLo-w)/r,m=max(a,b);float t=min(min(m.x,m.y),m.z);return w+r*t-uCubeP;}
+void main(){gX=dFdx(vW);gY=dFdy(vW);float fw=max(length(gX),length(gY));
+vec3 gN=normalize(vN),N=gN,V=cameraPosition-vW;float dist=length(V);V/=dist;vec4 K=LOOK[vM];vec3 T=vT.rgb*vT.rgb;T=mix(vec3(dot(T,vec3(.3,.55,.15))),T,.62);vec4 L=vL*vL;float open=L.x,bsky=vT.a*vT.a;
+Rock R;vec3 A;float relief=K.z,gloss=0.;
+vec2 wall=vec2(vW.x+vW.z,vW.y);float up=N.y;float m1=broad(vW.xz*.019+wall.yx*.011),m2=broad(vec2(wall.x*.0061,wall.y*.013)+.31);
+// Each pixel is one stone, with at most one other laid over it. Both are named first and looked up once here: written out in
+// every branch instead, the lookup is compiled a dozen times over, and Windows keeps the visitor waiting for each copy.
+bool land=vM==11||vM==10,on;int oL=1;float oS=.31,oD=dist,ow=0.;on=false;
+if(land){ow=(.90-N.y)*3.4+(m1-.47)*2.3+(broad(vW.zx*.0023+.7)-.5)*1.3;on=ow>-.9;oL=0;oS=.15;oD=dist*.65;}
+else if(vM==0){ow=smoothstep(LITE==1?.50:.42,LITE==1?.60:.66,m1*.7+m2*.35);on=ow>0.;}
+else if(vM==1||vM==7||vM==6||vM==12){ow=smoothstep(LITE==1?.57:.50,LITE==1?.67:.72,m1*.65+m2*.45+(1.-vAO)*.25);on=ow>0.;oL=vM==6?6:1;oS=.37;}
+R=rockLod(vW,N,land?7:LAY[vM],land?.5:K.x,land||K.w>.5,land||K.w>.5?dist:0.);Rock over=R;if(on)over=rockLod(vW,N,oL,oS,true,oD);
+if(land){ // country rock: scree and desert floor where it lies flat, banded cliff where it stands
+float st=on?smoothstep(-.12,.18,ow+(over.h-R.h)*.9):0.;R=lerp(R,over,st);
+float band=broad(vec2(vW.y*.0047,.5+vW.x*.00003)),b2=broad(vec2(vW.y*.021,.2+vW.z*.00005));vec3 rock1=mix(vec3(1.18,.92,.80),vec3(1.55,1.75,2.3),smoothstep(.45,.75,band)*.8)*(.72+.6*b2);
+A=R.c*mix(vec3(1.02,.92,.80)*(.75+.5*m1),rock1,st);
+float sh=broad(vW.xz*.11)*broad(vW.zx*.37+.4);float veg=smoothstep(.36,.44,sh)*(1.-st)*smoothstep(140.,320.,length(vW.xz));A=mix(A,vec3(.045,.055,.026),veg*.75);
+}else{A=R.c*K.y;
+if(vM==0){if(on){R=lerp(R,over,ow);A=mix(A,over.c*1.25,ow);}}
+else if(vM==1||vM==7||vM==6||vM==12){if(on){over.c*=vM==6?.8:1.15;R=lerp(R,over,ow*.45);A=mix(A,over.c,ow*.45);}A*=.80+.42*m2;}
+if(vM==0)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,.68)*mix(vec3(1.),mix(vec3(1.08,.95,.88),vec3(.86,.97,1.08),broad(vec2(vW.y*.045+m1*.09,.7))),.7)*(.72+.6*m2);
+if(vM==6)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,.6)*vec3(1.32,1.18,1.02);
+if((vM==12||vM==6)&&abs(N.y)<.6){ // squared blocks, each from its own bed, with worn open joints
+float cy=vW.y/.62,row=floor(cy),len=1.25+.5*fract(sin(row*17.3)*43.7),cx=(vW.x+vW.z)/len+fract(sin(row*91.7)*437.5)*7.;float id=fract(sin(row*12.9+floor(cx)*78.2)*437.58);vec2 e=vec2(min(fract(cx),1.-fract(cx))*len,min(fract(cy),1.-fract(cy))*.62);float d=min(e.x,e.y)+(R.h-.5)*.014,near=smoothstep(.10,.012,fw);
+float jn=1.-smoothstep(.004,.013+fw,d);A*=mix(1.,.74+.46*id,.8)*mix(vec3(1.),mix(vec3(1.07,.96,.90),vec3(.95,1.,1.04),fract(id*7.1)),.8);A*=1.-.72*jn*near;R.ao*=1.-.6*jn*near;float ed=(1.-smoothstep(.0,.035,d))*near;R.nd+=(e.y<e.x?vec3(0.,fract(cy)<.5?-1.:1.,0.):(fract(cx)<.5?-1.:1.)*vec3(abs(gN.z),0.,abs(gN.x)))*ed*.45;}
+if(vM==2||vM==4)A*=.75+.5*m1;
+if(vM<3||vM==6||vM==7||vM==12){ // rain has run down these walls for centuries
+float ex=smoothstep(.02,.22,open)*smoothstep(.55,.15,abs(N.y));if(ex>0.){float s=broad(vec2(wall.x*.21,wall.y*.012+.3)),s2=broad(vec2(wall.x*.63,wall.y*.02));A*=mix(vec3(1.),vec3(.42,.42,.44),ex*smoothstep(.52,.80,s*.7+s2*.35)*.75);}
+A=mix(A,A*.5+vec3(.115,.088,.062)*.6,smoothstep(.75,1.,N.y)*.35);A*=mix(.70,1.,smoothstep(.15,.75,vAO));}}
+if(vM==3||vM==8)A=min(mix(vec3(dot(A,vec3(.3,.55,.15))),A,.45)*vec3(1.02,1.,.965),vec3(.86));
+if(vM==8&&abs(N.y)>.7){vec2 iu=vW.xz*.55;A=inlay(iu,A,fw*.55);}
+float rough=clamp(R.r,.05,1.);
+if(vM==3)rough=mix(.34,.55,m1)*(.7+.6*R.r);else if(vM==8||vM==5)rough=.09+.16*m1+.10*R.r;else if(vM==4)rough=clamp(R.r*.8,.2,1.);else if(vM==9)rough=.20+.22*R.h+.1*m1;
+float wet=wetness(vW);if(vM==11)wet=0.;if(wet>0.){wet*=.55+.45*broad(vW.xz*.05);A*=mix(1.,.45,wet);rough=mix(rough,.14,wet*.9);relief*=1.-.5*wet;}
+N=normalize(N+R.nd*relief);
+// highlights that would sparkle are widened instead
+vec3 nx=dFdx(N),ny=dFdy(N);rough=min(1.,sqrt(rough*rough+min(.25,.35*(dot(nx,nx)+dot(ny,ny)))));
+float mao=mix(1.,R.ao,relief>.3?1.:0.),cav=mix(.35+.65*mao,1.,.35);
+vec3 hemi=mix(vec3(.80,.84,.92),vec3(1.06,1.03,1.),N.y*.5+.5);float tilt=1.+.45*dot(N-gN,vec3(0.,1.,0.));
+vec3 lampF=uLampCol*(.96+.04*sin(uTime*7.3+vW.x*.7+sin(uTime*3.1+vW.z)));
+vec3 E=vM==11?uSky*open*hemi:open*uSky*hemi*tilt+T*(bsky*uSky+L.y*.5*uSunCol+L.z*.5*uGoldCol)+mix(vec3(1.),T,.35)*0.;
+float rimK=vM==10?smoothstep(112.,148.,max(abs(vW.x),max(vW.z-10.,-vW.z-75.))):0.;E=mix(E,uSky*open*hemi,rimK); // near ground hands over to the far survey
+
+#if PHOTO
+ivec2 rtP=ivec2(gl_FragCoord.xy);vec3 rtR=texelFetch(uRtR,rtP,0).rgb;float rtS=texelFetch(uRtS,rtP,0).r;if(vM!=11)E=texelFetch(uRtE,rtP,0).rgb;
+#endif
+vec4 L2=L;float lamp=vM==11?0.:vL.w*vL.w*1.6;E+=lamp*lampF*mix(vec3(1.),T,.25);
+vec3 col=A*E*mao*(vM==11?1.:mix(mix(.82,1.,vAO),1.,rimK));vec3 sp=vec3(0.);
+if(vM==11){col+=A*(uSunCol*L2.y*0.+uSunCol*vL.y*max(dot(N,SUN_D),0.)+uGoldCol*vL.z*max(dot(N,SUN_G),0.))*mao;}
+else{
+if(uW.x+uW.z>.01){
+#if PHOTO
+float s=rtS;
+#else
+float s=shadowOf(uMapD,uShD,vW,gN,SUN_D);
+#endif
+if(s>0.){col+=A*uSunCol*s*max(dot(N,SUN_D),0.)*cav;sp+=uSunCol*s*ggx(N,V,SUN_D,rough);}}
+if(uW.y>.01){float s=vW.x>${f(COURT.x + 1.5)}&&vW.z>-14.&&vW.z<6.&&vW.y<14.5?0.:
+#if PHOTO
+rtS;
+#else
+shadowOf(uMapG,uShG,vW,gN,SUN_G);
+#endif
+if(s>0.){col+=A*uGoldCol*s*max(dot(N,SUN_G),0.)*cav;sp+=uGoldCol*s*ggx(N,V,SUN_G,rough);}
+float bm=naveBeam(vW)*max(dot(N,BEAM),0.);if(bm>0.&&dot(gN,BEAM)>0.){col+=A*uGoldCol*bm*1.5;sp+=uGoldCol*bm*ggx(N,V,BEAM,rough);}}
+vec3 jl;float j=jali(vW,jl);if(j>0.&&dot(gN,jl)>0.)col+=A*j*max(dot(N,jl),0.)*(uSunCol*.55+uGoldCol*.9+uSky*.4);}
+float fr=.04+.96*pow(1.-max(dot(N,V),0.),5.);bool shiny=vM==3||vM==5||vM==8||vM==9||wet>.05||vM==4;
+if(shiny&&uCubeOn>.5){vec3 n2=normalize(mix(gN,N,vM==5||vM==8?.5:.8)),Q=reflect(-V,n2);fr=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(n2,V),0.),5.);
+#if PHOTO
+vec3 e=rtR;
+#else
+vec3 e=textureLod(uCube,boxed(vW,Q),rough*6.).rgb;
+#endif
+sp+=(vM==9?e*mix(vec3(1.,.70,.30),vec3(1.),fr):e*fr)*mix(.45,1.,vAO);}
+else sp+=E*fr*(1.-rough)*.6;
+if(vM==9)col=sp+E*vec3(1.,.68,.28)*.35*vAO;else col+=sp*mao;
+o=vec4(clamp(haze(col,vW,cameraPosition),0.,60.),1.);}`
+
+/** The two sun maps are drawn with this. */
+export const DEPTH_VS = /* glsl */ `${HEAD}
+in vec3 position;uniform vec3 uLo;uniform float uExt;uniform mat4 uVP;void main(){gl_Position=uVP*vec4(uLo+position*uExt,1.);}`
+export const DEPTH_FS = `${HEAD}out vec4 o;void main(){o=vec4(1.);}`
+
+/** Sculpture: its own colour, carving shadows baked per vertex, key and rim light that never cost a shadow map. */
+export const PIECE_VS = /* glsl */ `${HEAD}
+in vec3 position;in vec3 normal;in vec4 color;
+#ifdef USE_UV
+in vec2 uv;
+#endif
+uniform mat4 modelMatrix;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;out vec3 vW;out vec3 vN;out vec3 vC;out vec2 vU;
+#ifdef USE_INSTANCING
+in mat4 instanceMatrix;
+#endif
+/*HEAD*/
+void main(){vec3 p=position,n=normal;vC=color.rgb;/*BEND*/
+#ifdef USE_INSTANCING
+p=(instanceMatrix*vec4(p,1.)).xyz;n=mat3(instanceMatrix)*n;
+#endif
+vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;vN=mat3(modelMatrix)*n;vU=vec2(0.);
+#ifdef USE_UV
+vU=uv;
+#endif
+gl_Position=projectionMatrix*viewMatrix*w;}`
+export const PIECE_FS = /* glsl */ `${HEAD}
+in vec3 vW;in vec3 vN;in vec3 vC;in vec2 vU;out vec4 o;
+${LIGHT}
+#if PHOTO
+uniform sampler2D uRtE;uniform sampler2D uRtR;uniform sampler2D uRtS;
+#endif
+uniform vec3 cameraPosition;uniform sampler2D uMap;uniform sampler2D uNrm;uniform sampler2D uMR;uniform vec4 uHas;uniform vec3 uTint;uniform vec4 uProbe[6];uniform vec4 uProbeT[6];uniform vec3 uKeyDir;uniform vec3 uRimDir;uniform vec3 uKey;uniform vec3 uRim;uniform float uPolish;uniform float uFade;uniform sampler2DArray uRock;uniform sampler2DArray uRockN;uniform samplerCube uCube;uniform float uCubeOn;
+uniform float uLampOn;uniform vec3 uLampP;uniform mat4 uLampM;uniform sampler2DShadow uLampS;
+void main(){
+if(uFade<1.&&ign(gl_FragCoord.xy)>uFade)discard;
+vec3 gN=normalize(vN),N=gN,V=cameraPosition-vW;float dist=length(V);V/=dist;vec3 A=uTint;
+if(uHas.x>.5)A=texture(uMap,vU).rgb*mix(vec3(1.),uTint,uHas.w);
+if(uHas.y>.5){vec3 m=texture(uNrm,vU).xyz*2.-1.;vec3 q0=dFdx(vW),q1=dFdy(vW);vec2 s0=dFdx(vU),s1=dFdy(vU);vec3 a=cross(q1,gN),c=cross(gN,q0),T=a*s0.x+c*s1.x,B=a*s0.y+c*s1.y;float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12));N=normalize(T*k*m.x+B*k*m.y+gN*m.z);}
+// stone grain below what the scanner resolved: surface only, no carving is invented
+float gk=uHas.x>.5?smoothstep(4.,1.2,dist)*.55:1.;if(gk>0.){vec3 b=pow(abs(gN),vec3(6.));b/=b.x+b.y+b.z;vec3 p=vW*2.6;vec4 c=vec4(0.);vec3 nd=vec3(0.);vec4 n;
+n=texture(uRockN,vec3(p.zy,6.));c+=texture(uRock,vec3(p.zy,6.))*b.x;nd+=vec3(0.,n.g*2.-1.,n.r*2.-1.)*b.x;n=texture(uRockN,vec3(p.xz,6.));c+=texture(uRock,vec3(p.xz,6.))*b.y;nd+=vec3(n.r*2.-1.,0.,1.-n.g*2.)*b.y;n=texture(uRockN,vec3(p.xy,6.));c+=texture(uRock,vec3(p.xy,6.))*b.z;nd+=vec3(n.r*2.-1.,n.g*2.-1.,0.)*b.z;
+N=normalize(N+nd*.45*gk*(1.-uPolish));A*=mix(1.,.62+.8*c.a,gk*(uHas.x>.5?.35:.8));}
+float ao=vC.r,rough=uHas.z>.5?clamp(texture(uMR,vU).g,.12,1.):mix(.74,.20,uPolish);rough=mix(rough,min(rough,.24),uPolish);float cav=mix(.35,1.,smoothstep(.05,.75,ao));
+vec3 nx=dFdx(N),ny=dFdy(N);rough=min(1.,sqrt(rough*rough+min(.2,.3*(dot(nx,nx)+dot(ny,ny)))));
+vec3 q=N*N;vec4 P=q.x*(N.x>0.?uProbe[0]:uProbe[1])+q.y*(N.y>0.?uProbe[2]:uProbe[3])+q.z*(N.z>0.?uProbe[4]:uProbe[5]);vec3 T=(q.x*(N.x>0.?uProbeT[0]:uProbeT[1])+q.y*(N.y>0.?uProbeT[2]:uProbeT[3])+q.z*(N.z>0.?uProbeT[4]:uProbeT[5])).rgb;T=mix(vec3(dot(T,vec3(.3,.55,.15))),T,.62);float bs=q.x*(N.x>0.?uProbeT[0].w:uProbeT[1].w)+q.y*(N.y>0.?uProbeT[2].w:uProbeT[3].w)+q.z*(N.z>0.?uProbeT[4].w:uProbeT[5].w);
+vec3 amb=P.x*uSky+T*(bs*uSky+P.y*uSunCol+P.z*uGoldCol)+P.w*uLampCol*mix(vec3(1.),T,.3);
+
+#if PHOTO
+if(uLampOn<.5){amb=texelFetch(uRtE,ivec2(gl_FragCoord.xy),0).rgb+P.w*uLampCol*mix(vec3(1.),T,.3);}
+#endif
+vec3 mb=ao/(1.-A*(1.-ao)*.9);vec3 col=A*amb*mb;vec3 sp=vec3(0.); // light finds its way back out of pale carving
+float kd=max(dot(N,uKeyDir),0.)*vC.g;col+=A*uKey*kd;sp+=uKey*vC.g*ggx(N,V,uKeyDir,rough)*cav;
+float rd=max(dot(N,uRimDir),0.)*vC.b;col+=A*uRim*rd;sp+=uRim*vC.b*ggx(N,V,uRimDir,max(rough,.3))*cav;
+if(uLampOn<.5){
+if(uW.x+uW.z>.01){float s=shadowOf(uMapD,uShD,vW,gN,SUN_D);if(s>0.){s*=mix(.25,1.,smoothstep(.1,.6,ao));col+=A*uSunCol*s*max(dot(N,SUN_D),0.);sp+=uSunCol*s*ggx(N,V,SUN_D,rough);}}
+if(uW.y>.01){float inN=step(${f(COURT.x + 1.5)},vW.x);float s=inN>.5?naveBeam(vW):shadowOf(uMapG,uShG,vW,gN,SUN_G);vec3 l=inN>.5?BEAM:SUN_G;if(s>0.){s*=mix(.25,1.,smoothstep(.1,.6,ao));col+=A*uGoldCol*s*max(dot(N,l),0.);sp+=uGoldCol*s*ggx(N,V,l,rough);}}
+vec3 jl;float j=jali(vW,jl);col+=A*j*max(dot(N,jl),0.)*(uSunCol*.5+uGoldCol*.8+uSky*.3);
+}else{ // the visitor's own lamp, held close and low: this one does cast real shadows
+vec3 l=uLampP-vW;float d2=dot(l,l);l/=sqrt(d2);vec4 q=uLampM*vec4(vW+gN*.008,1.);vec3 p=q.xyz/q.w*.5+.5;p.z-=.0005;float s=0.;for(int i=0;i<10;i++){float a=float(i)*2.39996+ign(gl_FragCoord.xy)*6.28,r=sqrt((float(i)+.5)/10.)*.0032;s+=textureLod(uLampS,p+vec3(cos(a)*r,sin(a)*r,0.),0.);}s*=.1;
+vec3 lc=vec3(1.,.66,.36)*7./(d2+.6);col+=A*lc*s*max(dot(N,l),0.);sp+=lc*s*ggx(N,V,l,rough)*cav;}
+float fr=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(N,V),0.),5.);if(uCubeOn>.5&&uLampOn<.5)sp+=textureLod(uCube,reflect(-V,N),rough*6.5).rgb*fr*cav;
+o=vec4(clamp(uLampOn>.5?col+sp:haze(col+sp,vW,cameraPosition),0.,60.),1.);}`
+export const PIECE_DEPTH_VS = /* glsl */ `${HEAD}in vec3 position;uniform mat4 modelMatrix;uniform mat4 uVP;void main(){gl_Position=uVP*modelMatrix*vec4(position,1.);}`
+
+/** Scanned boulders and plants, instanced. aA: place and size; aB: turn, lean, tint. */
+export const PROP_VS = /* glsl */ `${HEAD}in vec3 position;in vec3 normal;in vec2 uv;in vec4 aA;in vec3 aB;uniform mat4 uBase;uniform mat4 uVP;uniform float uTime;uniform float uPlant;out vec3 vW;out vec3 vN;out vec2 vU;out float vT;out float vH;
+void main(){vec3 p=(uBase*vec4(position,1.)).xyz,n=normalize(mat3(uBase)*normal);float c=cos(aB.x),s=sin(aB.x),a=cos(aB.y),b=sin(aB.y);mat3 R=mat3(c,0.,-s,0.,1.,0.,s,0.,c)*mat3(1.,0.,0.,0.,a,b,0.,-b,a);p=R*p*aA.w;vN=R*n;if(uPlant>.5){float w=max(p.y,0.);p.xz+=vec2(sin(uTime*1.7+aA.x+p.y*2.),cos(uTime*1.3+aA.z))*.018*w;}vH=p.y;vW=p+aA.xyz;vU=uv;vT=aB.z;gl_Position=uVP*vec4(vW,1.);}`
+export const PROP_FS = /* glsl */ `${HEAD}in vec3 vW;in vec3 vN;in vec2 vU;in float vT;in float vH;out vec4 o;
+${LIGHT}
+uniform vec3 cameraPosition;uniform sampler2D uMap;uniform sampler2D uNrm;uniform float uPlant;uniform float uOpen;uniform vec3 uTint;
+void main(){vec4 t=texture(uMap,vU);if(uPlant>.5){float w=max(fwidth(t.a),.001);if(t.a<.42+.0*w)discard;}
+vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;vec3 gN=normalize(vN)*(uPlant>.5&&!gl_FrontFacing?-1.:1.),N=gN;
+vec3 m=texture(uNrm,vU).xyz*2.-1.;vec3 q0=dFdx(vW),q1=dFdy(vW);vec2 s0=dFdx(vU),s1=dFdy(vU);vec3 a=cross(q1,gN),c=cross(gN,q0),T=a*s0.x+c*s1.x,B=a*s0.y+c*s1.y;float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12));N=normalize(T*k*m.x+B*k*m.y+gN*m.z);
+vec3 A=pow(t.rgb,vec3(2.2))*uTint*vT;if(uPlant>.5)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,.62)*.8;float wet=wetness(vW);if(uPlant<.5)A*=mix(1.,.5,wet);
+float gr=mix(.45,1.,smoothstep(-.1,.7,vH)),op=uOpen*gr*(.62+.38*N.y);vec3 E=uSky*op+(uSunCol*SUN_D.y+uGoldCol*SUN_G.y)*.16*uOpen*vec3(1.,.78,.6)*(1.-.4*N.y);
+float d=uW.x+uW.z>.01?shadowOf(uMapD,uShD,vW,gN,uPlant>.5?normalize(gN+SUN_D*1.5):SUN_D):0.,g=uW.y>.01?shadowOf(uMapG,uShG,vW,gN,uPlant>.5?normalize(gN+SUN_G*1.5):SUN_G):0.;
+float nd=max(dot(N,SUN_D),0.),ng=max(dot(N,SUN_G),0.);if(uPlant>.5){nd=mix(nd,.45,.5)+.25*pow(max(dot(-V,SUN_D),0.),3.);ng=mix(ng,.45,.5)+.4*pow(max(dot(-V,SUN_G),0.),3.);}
+vec3 col=A*(E+uSunCol*d*nd+uGoldCol*g*ng);float r=mix(.75,.3,wet);col+=uSunCol*d*ggx(N,V,SUN_D,r)+uGoldCol*g*ggx(N,V,SUN_G,r);o=vec4(haze(col,vW,cameraPosition),1.);}`
+export const PROP_DEPTH_FS = `${HEAD}in vec2 vU;uniform sampler2D uMap;uniform float uPlant;out vec4 o;void main(){if(uPlant>.5&&texture(uMap,vU).a<.42)discard;o=vec4(1.);}`
+
+export const SKY_VS = /* glsl */ `${HEAD}in vec3 position;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;out vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}`
+export const SKY_FS = /* glsl */ `${HEAD}in vec3 vD;out vec4 o;
+${LIGHT}
+void main(){vec3 d=normalize(vD);vec3 c=mix(skyAt(normalize(vec3(d.x,.03,d.z)),5.),skyAt(vec3(d.x,max(d.y,0.),d.z),0.),smoothstep(0.,.045,d.y));
+c+=uW.x*uSunCol*60.*smoothstep(.99996,.99999,dot(d,SUN_D))+uW.y*uGoldCol*40.*smoothstep(.99995,.99999,dot(d,SUN_G));
+o=vec4(c,1.);}`
+
+const NOISE = /* glsl */ `
+float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){return n2(p)*.5+n2(p*2.03+7.1)*.27+n2(p*4.1+3.3)*.15+n2(p*8.3+1.7)*.08;}`
+
+export const WATER_VS = /* glsl */ `${HEAD}in vec3 position;uniform mat4 modelMatrix;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;uniform mat4 uMirrorM;out vec3 vW;out vec4 vR;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vR=uMirrorM*w;gl_Position=projectionMatrix*viewMatrix*w;}`
+export const WATER_FS = /* glsl */ `${HEAD}in vec3 vW;in vec4 vR;out vec4 o;
+${LIGHT}${NOISE}
+uniform vec3 cameraPosition;uniform sampler2D uMirror;uniform samplerCube uCube;uniform float uMirrorOn;uniform vec3 uDeep;
+float hgt(vec2 p){float t=uTime;return fbm(p*.9+vec2(t*.13,t*.09))*.55+fbm(p*2.3-vec2(t*.21,-t*.17))*.30+n2(p*9.+t*.8)*.05;}
+void main(){vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;float e=.03+dist*.002;float hit=0.,ring=0.;
+if(vW.z<${f(WELL.zc + 24)}){float d=length(vec2(max(abs(vW.x)-${f(FALL.half - 1)},0.),vW.z-(${f(FALL.z + 21)})));hit=exp(-d*.30);ring=sin(d*3.2-uTime*5.)*exp(-d*.18)*.25;}
+float a=mix(.05,.55,hit),h0=hgt(vW.xz)+ring;vec2 g=vec2(hgt(vW.xz+vec2(e,0.))+ring-h0,hgt(vW.xz+vec2(0.,e))+ring-h0)/e;vec3 N=normalize(vec3(-g.x*a,1.,-g.y*a));
+float fr=.02+.98*pow(1.-max(dot(N,V),0.),5.);vec3 r;if(uMirrorOn>.5)r=texture(uMirror,vR.xy/vR.w+N.xz*vec2(.22,.30)).rgb;else r=textureLod(uCube,reflect(-V,N),1.).rgb;
+float sD=shadowOf(uMapD,uShD,vW,vec3(0.,1.,0.),SUN_D),sG=uW.y>.01?shadowOf(uMapG,uShG,vW,vec3(0.,1.,0.),SUN_G):0.;vec3 lit=uSky*.35+(uSunCol*sD*SUN_D.y+uGoldCol*sG*SUN_G.y);
+vec3 col=mix(uDeep*lit*.35,r,fr)+uSunCol*sD*ggx(N,V,SUN_D,.08)+uGoldCol*sG*ggx(N,V,SUN_G,.08);
+float foam=smoothstep(.52,.75,fbm(vW.xz*1.7+vec2(0.,-uTime*.35))+hit*.75-.18);col=mix(col,lit*.75+uLampCol*.01,foam*smoothstep(.02,.3,hit));
+o=vec4(haze(col,vW,cameraPosition),1.);}`
+
+/** Falling water. aT is the seconds since it left the lip, so the pattern speeds up and tears apart as real water does. */
+export const FALL_VS = /* glsl */ `${HEAD}in vec3 position;in vec3 normal;in vec4 aF;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;uniform float uTime;out vec3 vW;out vec3 vN;out vec4 vF;uniform float uHalf;void main(){vF=aF;vec3 p=position;p.z+=sin(aF.x*2.1+aF.y*3.-uTime*3.)*.10*aF.z;vW=p;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`
+export const FALL_FS = /* glsl */ `${HEAD}in vec3 vW;in vec3 vN;in vec4 vF;out vec4 o;
+${LIGHT}${NOISE}
+uniform vec3 cameraPosition;uniform float uHalf;
+void main(){float x=vF.x+vF.w*3.7,t=vF.y-uTime*.82,br=vF.z;float wob=n2(vec2(x*.7,t*1.6))*1.1;
+float a=fbm(vec2(x*1.25+wob,t*2.4)),b=fbm(vec2(x*4.6+wob*2.,t*5.2+3.)),c=n2(vec2(x*17.,t*9.));
+float body=a*.62+b*.34+c*.10;float edge=smoothstep(0.,min(.9,uHalf*.6),uHalf-abs(vF.x)+(a-.5)*min(2.2,uHalf*1.5));
+float k=smoothstep(mix(.20,.47,br),mix(.55,.70,br),body)*edge;if(k<.01)discard;
+float white=mix(.35,1.,smoothstep(.40,.68,body)*.6+br*.5);vec3 V=normalize(cameraPosition-vW);
+float sD=shadowOf(uMapD,uShD,vW+vec3(0.,0.,.5),vec3(0.,.6,.8),SUN_D),sG=uW.y>.01?shadowOf(uMapG,uShG,vW+vec3(0.,0.,.5),vec3(0.,.6,.8),SUN_G):0.;
+vec3 E=uSky*mix(.45,1.,smoothstep(-14.,20.,vW.y))+uSunCol*sD*(.55+.6*pow(max(dot(-V,SUN_D),0.),3.))+uGoldCol*sG*(.55+.9*pow(max(dot(-V,SUN_G),0.),3.))+uLampCol*.02*smoothstep(8.,-10.,vW.y);
+vec3 col=E*vec3(.86,.92,.95)*(.42+.62*body)*white;
+float al=k*mix(.62,.93,white);o=vec4(haze(col,vW,cameraPosition)*al,al);}`
+
+/** Mist: soft billows born where water strikes, rising and thinning. In them, at 42 degrees from the shadow of your own head, the bow. */
+export const MIST_VS = /* glsl */ `${HEAD}in vec3 position;in vec4 aB;in vec4 aR;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;uniform float uTime;out vec2 vU;out vec3 vW;out vec3 vK;
+void main(){float life=fract(uTime/aR.y+aR.x);float r=aB.w*(.45+1.35*life);vec3 p=aB.xyz+vec3(sin(aR.z*6.28+life*2.)*2.2*life+life*aR.w*2.,life*(5.+9.*aR.z),(1.5+5.*aR.x)*life);vec4 v=viewMatrix*vec4(p,1.);float an=aR.z*6.28+uTime*.05*(aR.x-.5);vec2 q=position.xy;v.xy+=vec2(cos(an)*q.x-sin(an)*q.y,sin(an)*q.x+cos(an)*q.y)*r;vU=q;vW=p+vec3(0.,position.y*r,0.);vK=vec3(smoothstep(0.,.18,life)*pow(1.-life,1.4)*smoothstep(1.,6.,-v.z),aR.z,life);gl_Position=projectionMatrix*v;}`
+export const MIST_FS = /* glsl */ `${HEAD}in vec2 vU;in vec3 vW;in vec3 vK;out vec4 o;
+${LIGHT}${NOISE}
+uniform vec3 cameraPosition;
+vec3 bow(float t){return clamp(vec3(smoothstep(.40,1.,t),1.-abs(t-.52)*3.,smoothstep(.58,.1,t)),0.,1.);}
+void main(){float r=length(vU);if(r>1.)discard;float n=fbm(vU*1.7+vK.y*31.+vec2(0.,-uTime*.10));float a=smoothstep(1.,.15,r)*smoothstep(.22,.75,n)*vK.x*.20;
+vec3 V=normalize(vW-cameraPosition);float sD=shadowOf(uMapD,uShD,vW,vec3(0.,1.,0.),SUN_D),sG=uW.y>.01?shadowOf(uMapG,uShG,vW,vec3(0.,1.,0.),SUN_G):0.;float pd=max(dot(V,SUN_D),0.),pg=max(dot(V,SUN_G),0.);
+vec3 c=uSky*.95+uSunCol*sD*(.38+1.6*pow(pd,5.))+uGoldCol*sG*(.38+2.2*pow(pg,5.))+uLampCol*.035*smoothstep(6.,-12.,vW.y);
+float ad=degrees(acos(clamp(dot(V,-SUN_D),-1.,1.))),ag=degrees(acos(clamp(dot(V,-SUN_G),-1.,1.)));float td=(ad-40.4)/2.2,tg=(ag-40.4)/2.2;
+if(td>0.&&td<1.)c+=bow(td)*uSunCol*sD*uW.x*1.6;if(tg>0.&&tg<1.)c+=bow(tg)*uGoldCol*sG*1.6;
+o=vec4(c*a,a);}`
+
+/** Shafts of light: hollow prisms, brightest face-on, with slow dust in them. */
+export const SHAFT_VS = /* glsl */ `${HEAD}in vec3 position;in vec3 normal;in vec2 uv;in vec2 aKind;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;out vec3 vW;out vec3 vN;out vec2 vU;flat out vec2 vK;void main(){vW=position;vN=normal;vU=uv;vK=aKind;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`
+export const SHAFT_FS = /* glsl */ `${HEAD}in vec3 vW;in vec3 vN;in vec2 vU;flat in vec2 vK;out vec4 o;
+${LIGHT}
+uniform vec3 cameraPosition;uniform float uShaft;
+void main(){vec3 V=cameraPosition-vW;float d=length(V);V/=d;float k=pow(max(abs(dot(normalize(vN),V)),1e-4),1.6);
+float n=.65+.35*sin(vW.x*1.7+uTime*.21+sin(vW.y*1.1-uTime*.17)*1.4)*sin(vW.z*1.3-uTime*.13+vW.y*.6);
+float e=smoothstep(0.,.35,vU.x)*smoothstep(1.,.65,vU.x)*smoothstep(0.,.10,vU.y)*pow(max(1.-vU.y,1e-4),1.35)*smoothstep(.4,3.,d);o=vec4((vK.x<.5?uSunCol:uGoldCol)*k*n*e*vK.y*uShaft,0.);}`
+
+/** Flames: camera-facing quads, one draw. Their glow is the lens's, added in post. */
+export const FLAME_VS = /* glsl */ `${HEAD}in vec3 position;in vec4 aAt;in float aSize;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;uniform float uTime;out vec2 vU;out float vS;void main(){vU=position.xy;vS=aAt.w;vec4 c=viewMatrix*vec4(aAt.xyz,1.);c.xy+=position.xy*1.1*aSize;gl_Position=projectionMatrix*c;}`
+export const FLAME_FS = /* glsl */ `${HEAD}in vec2 vU;in float vS;out vec4 o;uniform float uTime;
+void main(){float t=uTime*2.2+vS*17.;vec2 p=vU*1.1;float sway=(sin(t*1.3)+sin(t*2.9)*.5)*.018*smoothstep(-.05,.3,p.y);p.x-=sway;float y=(p.y+.055)/.30;float w=.052*sqrt(clamp(y,0.,1.))*pow(max(0.,1.-y),.8)*2.1;float core=smoothstep(w,w*.35,abs(p.x))*step(0.,y)*step(y,1.);
+float g=exp(-length(vU*vec2(1.,.9))*9.)*.045*(.92+.08*sin(t*3.7));g*=smoothstep(1.,.6,length(vU));
+o=vec4(mix(vec3(1.,.36,.07),vec3(1.,.72,.36),smoothstep(.75,.1,y))*core*3.2+vec3(1.,.42,.12)*g,0.);}`
+
+export const DUST_VS = /* glsl */ `${HEAD}in vec3 position;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;uniform vec3 uEye;uniform float uTime;uniform float uPx;out float vA;
+void main(){vec3 p=position*16.+vec3(sin(uTime*.05+position.z*40.)*.8,-uTime*.03*(.4+position.x),cos(uTime*.04+position.x*30.)*.8);p=uEye+mod(p-uEye,16.)-8.;vec4 v=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;float d=-v.z;vA=smoothstep(.4,1.4,d)*smoothstep(8.,4.,d)*(.4+.6*sin(uTime*.6+position.x*200.));gl_PointSize=clamp(uPx*.010/d,1.,4.);}`
+export const DUST_FS = /* glsl */ `${HEAD}in float vA;out vec4 o;uniform vec3 uCol;void main(){float r=length(gl_PointCoord-.5);o=vec4(uCol*max(vA,0.)*smoothstep(.5,.1,r),0.);}`
+
+/** A soft shadow where something stands. */
+export const CONTACT_FS = `${HEAD}in vec2 vU;out vec4 o;void main(){float d=length(vU*2.-1.);o=vec4(0.,0.,0.,.62*pow(max(0.,1.-d),1.4));}`
+export const CONTACT_VS = `${HEAD}in vec3 position;in vec2 uv;uniform mat4 modelMatrix;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;out vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}`

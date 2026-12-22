@@ -1,0 +1,133 @@
+/**
+ * The stone studio's routes (rules and storage: src/server/stone.ts, src/stone/content).
+ *
+ *   GET  /api/stone/content[?exhibition=&preview=1]   what visitors see; the draft for curators with preview=1
+ *   GET  /api/admin/stone                             the working copy, its stamps, problems and releases
+ *   PUT  /api/admin/stone/pieces/:id                  save a piece (X-Expected-Updated-At as for content)
+ *   POST /api/admin/stone/inspect      { model }      measure an uploaded GLB
+ *   PUT  /api/admin/stone/film         { stops }      null = the build's own film
+ *   PUT  /api/admin/stone/opening      { hour }
+ *   POST /api/admin/stone/sync                        add pieces a newer build brought
+ *   POST /api/admin/stone/publish      { digest, note? }          422 { problems } when something blocks it
+ *   POST /api/admin/stone/releases/:n/restore { target: 'live' | 'draft' }
+ */
+import 'server-only'
+import { checkContent, isBundledModel } from '../../stone/content/check'
+import { glbHeader, GlbError, inspectGlb } from '../../stone/content/glb'
+import type { Dims, StoneContent } from '../../stone/content/types'
+import { audit } from '../audit'
+import { hasRole } from '../auth'
+import { findExhibition, type Item, listStamps, putItem } from '../contentStore'
+import type { Db } from '../db'
+import { route } from '../http'
+import { siteId } from '../site'
+import { listReleases, newInBuild, publish, readDraft, readPublished, readRelease, restoreDraft, rollback, saveFilm, saveOpening } from '../stone'
+import type { StorageDriver } from '../storage'
+import { fail, ID_RE, isRecord } from '../util'
+import { adminExhibition } from './content'
+
+/** GET /api/stone/content */
+export const publicStone = route(async (c) => {
+  const slug = c.url.searchParams.get('exhibition'), wantsDraft = c.url.searchParams.get('preview') === '1'
+  const ex = await findExhibition(c.db, slug)
+  if (!ex) return fail(404, 'Exhibition not found')
+  const u = wantsDraft || ex.status !== 'published' ? await c.user() : null, curator = !!u && hasRole(u.role, 'curator')
+  if (ex.status !== 'published' && !curator) return fail(404, 'Exhibition not found')
+  if (wantsDraft && curator) {
+    const { pieces, film, opening, texts } = await readDraft(c.db, ex)
+    return { release: 0, source: 'draft', publishedAt: null, pieces, film, opening, texts } satisfies StoneContent
+  }
+  const content = await readPublished(c.db, ex)
+  if (ex.status === 'published') c.headers.set('cache-control', 'public, max-age=0, s-maxage=15, stale-while-revalidate=60')
+  return content
+})
+
+/** GET /api/admin/stone */
+export const studio = route(async (c) => {
+  await c.requireCurator()
+  const ex = await adminExhibition(c)
+  const [d, stamps, rel, fresh] = await Promise.all([readDraft(c.db, ex), listStamps(c.db, ex.id), listReleases(c.db, ex.id), newInBuild(c.db, ex.id)])
+  const live = rel.live ? ((await readRelease(c.db, ex.id, rel.live))?.content ?? null) : null
+  return {
+    pieces: d.all, broken: d.broken, film: d.film, opening: d.opening, texts: d.texts, digest: d.digest,
+    stamps: Object.fromEntries(d.all.map((p) => [p.id, stamps[`objects/${p.id}`]])),
+    problems: checkContent(d),
+    newInBuild: fresh.map((p) => ({ id: p.id, title: p.title })),
+    live: rel.live, unpublished: rel.liveDigest !== d.digest, livePieces: live ? live.pieces : null, releases: rel.releases,
+  }
+})
+
+/** The stored GLB behind an uploaded model's address, measured. 400 when it is not one of this site's own uploads. */
+async function measure(db: Db, storage: StorageDriver, model: string): Promise<Dims> {
+  const rows = await db.query<{ folder: string; stored_name: string }>("SELECT folder, stored_name FROM media WHERE site = $1 AND mime = 'model/gltf-binary'", [siteId()])
+  const key = rows.map((r) => `${r.folder}/${r.stored_name}`).find((k) => storage.urlFor(k) === model)
+  if (!key) return fail(400, 'Choose a model from this museum’s media library.', 'model')
+  const size = (await storage.stat(key))?.size
+  try {
+    const head = size ? await storage.readRange(key, 0, 19) : null
+    if (!head || !size) return fail(400, 'That model is no longer in storage. Upload it again.', 'model')
+    const { json } = glbHeader(head), { w, h, d, triangles, bytes } = inspectGlb((await storage.readRange(key, 0, 19 + json))!, size)
+    return { w, h, d, triangles, bytes }
+  } catch (e) {
+    if (e instanceof GlbError) return fail(400, e.message, 'model')
+    throw e
+  }
+}
+
+/** POST /api/admin/stone/inspect */
+export const inspectModel = route(async (c) => {
+  await c.requireCurator()
+  const b = await c.json()
+  if (!isRecord(b) || typeof b.model !== 'string') return fail(400, 'Body must be { model: string }')
+  return measure(c.db, c.storage, b.model)
+})
+
+/** PUT /api/admin/stone/pieces/:id */
+export const putPiece = route<{ id: string }>(async (c) => {
+  const user = await c.requireCurator()
+  const ex = await adminExhibition(c), id = decodeURIComponent(c.params.id)
+  if (!ID_RE.test(id)) return fail(400, 'The id may use letters, digits, “-” and “_”.', 'id')
+  const b = await c.json({ maxBytes: 64 * 1024 })
+  if (!isRecord(b)) return fail(400, 'Body must be a JSON object')
+  if (b.id !== undefined && b.id !== id) return fail(400, 'Body id does not match URL id', 'id')
+  const item: Item = { ...b, id, kind: 'stone-piece' }
+  delete item.dims // the browser's word is never taken
+  if (typeof item.model === 'string' && item.model && !isBundledModel(item.model)) item.dims = await measure(c.db, c.storage, item.model)
+  const r = await putItem(c.db, 'objects', item, ex.id, {
+    actor: user,
+    expectedUpdatedAt: c.req.headers.get('x-expected-updated-at')?.trim() || undefined,
+    onWrite: async (q, w) => {
+      const lifted = w.previous?.held === true && w.item?.held !== true
+      await audit(q, user, { action: lifted ? 'stone.releaseHold' : w.op === 'create' ? 'content.create' : 'content.update', targetKind: 'objects', targetId: id, exhibitionId: ex.id, summary: lifted ? `Lifted the hold on “${String(w.item?.title)}”: ${String(w.item?.releaseNote)}` : w.previous && !w.previous.held && w.item?.held ? `Put “${String(w.item?.title)}” on hold` : `${w.op === 'create' ? 'Added' : 'Saved'} piece “${String(w.item?.title)}”` })
+    },
+  })
+  return { piece: r.item, updatedAt: r.updatedAt, updatedBy: r.updatedBy }
+})
+
+export const putFilm = route(async (c) => {
+  const user = await c.requireCurator(), ex = await adminExhibition(c), b = await c.json({ maxBytes: 128 * 1024 })
+  if (!isRecord(b) || !('stops' in b)) return fail(400, 'Body must be { stops: FilmStop[] | null }')
+  return { film: await saveFilm(c.db, ex, user, b.stops) }
+})
+export const putOpening = route(async (c) => {
+  const user = await c.requireCurator(), ex = await adminExhibition(c), b = await c.json()
+  return { opening: await saveOpening(c.db, ex, user, isRecord(b) ? b.hour : undefined) }
+})
+export const syncBuild = route(async (c) => {
+  const user = await c.requireCurator(), ex = await adminExhibition(c), taken = new Set((await readDraft(c.db, ex)).all.filter((p) => p.visible && !p.held).map((p) => p.slot)), added = await newInBuild(c.db, ex.id)
+  // a new piece never pushes one a curator placed out of its spot: it arrives hidden instead
+  for (const p of added) await putItem(c.db, 'objects', { ...p, visible: !taken.has(p.slot) }, ex.id, { actor: user, expectedUpdatedAt: 'new' })
+  if (added.length) await audit(c.db, user, { action: 'stone.sync', targetKind: 'exhibition', targetId: ex.id, exhibitionId: ex.id, summary: `Added ${added.length} new pieces from this build to “${ex.title}”`, detail: { ids: added.map((p) => p.id) } })
+  return { added: added.length }
+})
+export const publishStone = route(async (c) => {
+  const user = await c.requireCurator(), ex = await adminExhibition(c), b = await c.json()
+  if (!isRecord(b) || typeof b.digest !== 'string') return fail(400, 'Body must be { digest: string, note?: string }')
+  return publish(c.db, ex, user, typeof b.note === 'string' ? b.note.trim().slice(0, 200) : '', b.digest)
+})
+export const restoreRelease = route<{ n: string }>(async (c) => {
+  const user = await c.requireCurator(), ex = await adminExhibition(c), b = await c.json(), n = Number(c.params.n)
+  if (!Number.isInteger(n) || n < 1) return fail(400, 'Unknown release')
+  if (!isRecord(b) || (b.target !== 'live' && b.target !== 'draft')) return fail(400, 'Body must be { target: "live" | "draft" }')
+  return b.target === 'live' ? rollback(c.db, ex, user, n) : { changed: await restoreDraft(c.db, ex, user, n) }
+})

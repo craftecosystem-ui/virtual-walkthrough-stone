@@ -1,0 +1,54 @@
+# What the three museums do
+
+Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the textile museum (**T**, `virtual-walkthrough`) and the clay pavilion (**C**, `virtual-walkthrough-clay`), and where this one stands. *New* means it came with the second phase, together with the Workshop and the Bazaar.
+
+| Area | Feature | In | Here | How, or why not |
+|---|---|---|---|---|
+| Walking and looking | Walk with keys, mouse, touch; click to walk | T C | Yes | `src/stone/engine/visitor.ts` |
+| Walking and looking | Mouse-look with a crosshair | T C | No | Dragging does the same without taking the pointer away |
+| Walking and looking | Minimap always on screen | T C | No | The view is kept clear. The plan is one key away (`M`), with the same rooms, works and things to do |
+| Walking and looking | Travel from the map | T C | Yes | *Plan*, *Works*, *To do* |
+| Walking and looking | Guided tour with captions | T C | Yes | The film, a tour through the rooms that can be paused, moved along and read aloud |
+| Walking and looking | Arrival flight | T C | Yes | Left out with reduced motion |
+| Walking and looking | Rides to high and low places | C | Another way | The Rim is climbed by a stair (`E`) and the Descent is walked |
+| Walking and looking | Named moments to replay | C | No | The hours, the round window and the water are there all the time |
+| Walking and looking | Seats | T C | No | Nothing depends on them |
+| Light and picture | Time of day | T C, five | Yes, three | Each hour's bounced light is traced beforehand and stored, so there are three finished ones |
+| Light and picture | Sun by the visitor's own clock | C | No | The same reason |
+| Light and picture | Rain | C | No | The stored light is that of a dry day |
+| Light and picture | Lamps lit at dusk | C | Yes | Oil lamps round the tower and in the niches |
+| Light and picture | Path-traced photographs | T C | Yes | `P`; not on the lightest picture setting |
+| Light and picture | Framed views and photo mode | C | Yes | Photograph, and a card of the view |
+| Light and picture | Room-by-room light probes | T C, experimental | Yes, always | Part of the stored light |
+| Light and picture | WebGPU | T C, experimental | No | The renderer is written for WebGL 2, which every visitor's browser has |
+| Light and picture | Quality chosen for the device | T C, four | Yes, three | Resolution also follows the frame rate |
+| Light and picture | A film on a theatre screen, projected kiln film | T C | No | There is no theatre. The five demonstrations show the craft in the room instead |
+| Works | Open, turn and zoom a work | T C | Yes | With a lamp in the visitor's hand |
+| Works | Deep zoom into flat images | T C | No, for visitors | Every work here is a scan in the round, and one goes nearer to the stone itself. The studio's tiler is still there |
+| Works | 3D scan import | T C | Yes | The studio, *Capture tools* and *Museum* |
+| Works | Automatic picture frames, hanging cloth, wall panels | T C | No | Nothing flat hangs here |
+| Works | The 21 clay traditions, silent until confirmed | C | The rule, yes | Works the workshop has not confirmed say so, and doubtful ones are held back |
+| Works | Maker pages | T C | Yes, empty | `/makers/<id>` shows a maker once the workshop has written one. None has been invented |
+| Works | Shop and reading room | T C | *New*, as the Bazaar | Listings, basket, enquiry and commission. Nothing is paid here |
+| Taking part | Print studio, Visitors' Wall | T | No | It belongs to cloth. Here one carves, mends and designs an inlay, and saves the picture |
+| Taking part | Potter's wheel | C, taken down | No | The turned vessel is shown on a lathe |
+| Taking part | Craft demonstrations | – | *New* | Five in the Workshop, with steps |
+| Taking part | Games | – | *New* | Carve, The Mason's Eye, Mend, The Inlay Table, Where in the World |
+| Taking part | Passport | C | *New* | 21 seals for rooms and things done, and a picture to keep. Stays on the device |
+| Taking part | Guest book, comments | T C | *New* | On works too. Every visitor's line waits until a curator has read it; only lines by staff appear at once |
+| Taking part | Favourites | T C | *New* | On the device; with an account, on every device |
+| Taking part | Sharing | T C | *New* | A card with the picture, the name and the scan's credit; links to a work, a room, a spot or a thing to do |
+| Taking part | English, Hindi, Bengali | T C | *New* | The museum and `/guide`. Labels, demonstrations, games and the Bazaar are still in English |
+| Together, and in a headset | Presence | T C | *New* | Other visitors are small lights, without names or faces. Hidden until a live service is set |
+| Together, and in a headset | Tours led by a docent | T C | *New* | Follow, chat, raise a hand. The docent's messages are signed |
+| Together, and in a headset | VR | T C | *New* | Tried in an emulator only. [xr/README.md](../src/stone/xr/README.md) |
+| Together, and in a headset | AR, a work in one's own room | T C | Not yet | Left for later: it does not change the walk. The clay pavilion's `src/museum/xr/ARView.tsx` can be the start |
+| Together, and in a headset | Staff tools inside the museum | T C | Another way | The studio shows the museum beside the form and moves works there |
+| Pages and running it | Landing page, `/credits` | T C | Yes | |
+| Pages and running it | Printable guide | T C | Yes | Now in three languages |
+| Pages and running it | QR labels | T C | Yes | `/qr/object/<id>`, `/qr/zone/<id>` |
+| Pages and running it | Several exhibitions, history, trash, activity log, users | T C | Yes | `/admin` |
+| Pages and running it | Attention maps, film funnel, CSV | T C | Yes | `/admin`; visit counts carry no name |
+| Pages and running it | Error reports, optional Sentry | T C | Yes | |
+| Pages and running it | Works without its server | T C, `?static` | Yes, by itself | The built-in collection is shown; guest book and accounts hide |
+| Pages and running it | Offline copy (service worker) | T C | Yes | `public/sw.js` |

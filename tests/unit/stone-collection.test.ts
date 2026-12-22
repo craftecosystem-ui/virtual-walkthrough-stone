@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { test } from 'node:test'
+import { PIECES } from '../../src/stone/world/collection'
+import { RIM, SLOT_BY_ID, SLOTS, walkable, zoneAt, ZONES } from '../../src/stone/world/plan'
+
+const root = path.resolve(import.meta.dirname, '../..')
+const SOURCES: Record<string, { url: string; author: string; license: string; licenseUrl: string; note?: string }> = JSON.parse(fs.readFileSync(path.join(root, 'src/stone/world/sources.json'), 'utf8'))
+const plain = (s: string) => s.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+const shown = PIECES.filter((p) => !p.held), world = PIECES.filter((p) => p.license !== 'Workshop'), workshop = PIECES.filter((p) => p.license === 'Workshop')
+
+test('every id, model and slot is used once', () => {
+  for (const k of ['id', 'model', 'slot'] as const) assert.equal(new Set(PIECES.map((p) => p[k])).size, PIECES.length, k)
+  assert.equal(new Set(SLOTS.map((s) => s.id)).size, SLOTS.length, 'slot ids')
+})
+
+test('every piece stands on a slot that exists', () => {
+  for (const p of PIECES) assert.ok(SLOT_BY_ID[p.slot], `${p.id}: ${p.slot}`)
+})
+
+test('stands are in their own room and do not touch', () => {
+  for (const s of SLOTS) if (s.zone !== 'sanctum') assert.equal(zoneAt(s.x, s.z), s.zone, s.id)
+  for (const [i, a] of SLOTS.entries()) for (const b of SLOTS.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > a.r + b.r + 0.6, `${a.id} and ${b.id}`)
+})
+
+test('every room can be reached with all the pieces standing, and each piece can be walked up to', () => {
+  const obstacles = SLOTS.map((s) => ({ x: s.x, z: s.z, r: s.r * 1.9 * 1.15 })) // the widest a piece may make its stand (engine.obstacles)
+ , step = 0.4, seen = new Set<string>(), rim = ZONES.find((z) => z.id === 'rim')!
+  // on foot from the cleft; the rim is a separate floor, entered by its door in the court
+  const q: [number, number][] = [[0, 80], [Math.round(rim.arrive[0] / step), Math.round(rim.arrive[1] / step)]]
+  const key = (i: number, j: number) => `${i},${j}`
+  for (const [i, j] of q) seen.add(key(i, j))
+  for (let n = 0; n < q.length; n++) {
+    const [i, j] = q[n]
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = key(i + a, j + b); if (!seen.has(k) && walkable((i + a) * step, (j + b) * step, obstacles)) { seen.add(k); q.push([i + a, j + b]) } }
+  }
+  const near = (x: number, z: number, d: number) => q.some(([i, j]) => Math.hypot(i * step - x, j * step - z) < d)
+  for (const z of ZONES) assert.ok(near(z.arrive[0], z.arrive[1], 0.8), `room ${z.id}`)
+  assert.ok(near(RIM.door[0], RIM.door[1], 1.2), 'the door to the rim')
+  for (const p of shown) { const s = SLOT_BY_ID[p.slot]; assert.ok(near(s.x, s.z, s.r * 2.2 + 1.6), `${p.id} at ${p.slot}`) }
+})
+
+test('labels are complete', () => {
+  for (const p of PIECES) { assert.ok(p.title && p.text && p.credit, p.id); assert.ok(p.height > 0.2 && p.height < 5, p.id); if (p.real) assert.ok(p.real > 0, p.id) }
+  for (const p of world) assert.ok(p.material, p.id)
+})
+
+test('world pieces are CC0 or CC BY, link to their page and name its author', () => {
+  assert.deepEqual(Object.keys(SOURCES).sort(), world.map((p) => p.id).sort())
+  for (const p of world) {
+    const s = SOURCES[p.id]
+    assert.match(p.source ?? '', /^https:\/\/sketchfab\.com\/3d-models\/[a-z0-9-]+-[0-9a-f]{32}$/, p.id)
+    assert.equal(p.source, s.url, p.id); assert.equal(p.license, s.license, p.id); assert.ok(['CC0', 'CC BY 4.0'].includes(s.license), p.id)
+    assert.match(s.licenseUrl, s.license === 'CC0' ? /publicdomain\/zero\/1\.0/ : /licenses\/by\/4\.0/, p.id)
+    if (s.license === 'CC BY 4.0') assert.ok(plain(p.credit).includes(plain(s.author)), `${p.id}: "${p.credit}" does not name ${s.author}`)
+  }
+})
+
+test('held pieces stay held: the three named ivory in their files, and any page whose text limits its use', () => {
+  for (const id of ['elephant', 'owl', 'peacock']) assert.equal(PIECES.find((p) => p.id === id)?.held, true, id)
+  for (const p of world) assert.equal(!!p.held, !!SOURCES[p.id].note, p.id)
+})
+
+test('the workshop’s pieces claim nothing the workshop has not confirmed', () => {
+  for (const p of workshop.filter((p) => !p.confirmed)) {
+    assert.equal(p.material + p.date + p.place, '', p.id); assert.equal(p.source, undefined, p.id)
+    assert.doesNotMatch(`${p.title} ${p.text}`, /ivory|granite|marble|soapstone|schist|sandstone|century|dynasty|antique/i, p.id)
+  }
+})
+
+test('every piece has its near and far models', () => {
+  for (const p of PIECES) for (const e of ['.glb', '.far.glb']) assert.ok(fs.existsSync(path.join(root, 'public', p.model + e)), p.model + e)
+})

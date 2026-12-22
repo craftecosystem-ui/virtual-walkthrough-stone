@@ -1,0 +1,44 @@
+import fs from 'node:fs'
+import http from 'node:http'
+import path from 'node:path'
+import { buildSync } from 'esbuild'
+import pp from 'puppeteer-core'
+
+/** The engine alone in headless Chrome, without the site around it: `window.S` is { e: Engine, get, set }. */
+export const ROOT = path.resolve(import.meta.dirname, '../..')
+const TYPE = { '.glb': 'model/gltf-binary', '.json': 'application/json', '.webp': 'image/webp' }
+const ENTRY = `import { Engine } from './src/stone/engine/engine.ts'
+import { PIECES } from './src/stone/world/collection.ts'
+import { set, get } from './src/stone/engine/state.ts'
+import * as SHADERS from './src/stone/engine/shaders.ts'
+const tier = new URLSearchParams(location.search).get('tier') ?? 'medium'
+window.SHADERS = SHADERS
+if (tier !== 'none') { const e = new Engine(document.querySelector('canvas'), tier); e.fixedScale = true; window.S = { e, set, get, ready: false }
+  e.load(PIECES, () => {}).then(() => { set({ phase: 'walk' }); window.S.ready = true }).catch((x) => { window.S.err = String(x.stack) }) }`
+
+export async function open(tier = 'medium') {
+  const js = buildSync({ stdin: { contents: ENTRY, resolveDir: ROOT, loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' }).outputFiles[0].text
+  const pub = path.join(ROOT, 'public') + path.sep
+  const srv = http.createServer((q, r) => {
+    const u = decodeURIComponent(q.url.split('?')[0])
+    if (u === '/') { r.setHeader('content-type', 'text/html'); return r.end('<body style="margin:0"><div style="width:100vw;height:100vh"><canvas style="width:100%;height:100%"></canvas></div><script type=module src=/main.js></script>') }
+    if (u === '/main.js') { r.setHeader('content-type', 'text/javascript'); return r.end(js) }
+    const f = path.join(pub, u); if (!f.startsWith(pub) || !fs.existsSync(f)) { r.statusCode = 404; return r.end() }
+    r.setHeader('content-type', TYPE[path.extname(f)] ?? 'application/octet-stream'); fs.createReadStream(f).pipe(r)
+  })
+  await new Promise((k) => srv.listen(0, '127.0.0.1', k))
+  const win = process.platform === 'win32', b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, protocolTimeout: 300000, args: [...(win ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-shader-disk-cache'], defaultViewport: { width: 1440, height: 810 } })
+  const p = await b.newPage(), close = async () => { await b.close(); srv.close() }
+  p.on('console', (m) => { if (/Shader Error|not compiled/.test(m.text())) console.log(m.text().slice(0, 900)) }); p.on('pageerror', (x) => console.log('page error', x.message.slice(0, 400)))
+  await p.goto(`http://127.0.0.1:${srv.address().port}/?tier=${tier}`)
+  if (tier !== 'none') { await p.waitForFunction('window.S&&(S.ready||S.err)', { timeout: 120000, polling: 100 }); const err = await p.evaluate('S.err'); if (err) { await close(); throw new Error(err) } }
+  return { page: p, close }
+}
+/** Stand somewhere, let everything in sight finish loading, and hand back a JPEG. */
+export const stand = (p, hour, pos, look) => p.evaluate(async (hour, pos, look) => {
+  const { e, set } = window.S; e.film.playing = pos[1] > 14; set({ hour }); e.mix = 0.999; e.frame(0.1); e.visitor.update = () => {}; e.film.update = () => {}
+  e.camera.position.set(...pos); e.camera.up.set(0, 1, 0); e.camera.lookAt(...look); e.camera.updateMatrixWorld()
+  for (let k = 0; k < 200; k++) { e.stream(); e.frame(0); await new Promise((r) => setTimeout(r, 12)); if (k > 25 && !e.busy && !e.cubeJobs.length) break }
+  e.frame(0); return e.canvas.toDataURL('image/jpeg', 0.9)
+}, hour, pos, look)
+export const jpeg = (url) => Buffer.from(url.split(',')[1], 'base64')

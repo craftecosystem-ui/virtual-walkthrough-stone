@@ -1,0 +1,313 @@
+/**
+ * The Bazaar's server: listings with a draft and a published copy, and visitors' enquiries.
+ * Rules: src/stone/market/rules.ts. Tables: supabase/migrations/20261223000000_stone_market.sql.
+ *
+ *   GET    /api/market                                 what visitors may see
+ *   POST   /api/market/enquiries                       public; one enquiry → { ref, next }
+ *   GET    /api/admin/market                           curator+; every listing with its state, and what it may refer to
+ *   PUT    /api/admin/market/listings/:id              curator+; save the draft (X-Expected-Updated-At; 'new' creates)
+ *   POST   /api/admin/market/listings/:id/state        curator+; { action: 'publish' | 'unpublish' | 'archive' | 'unarchive' }
+ *   GET    /api/admin/market/listings/:id/history      curator+
+ *   PUT    /api/admin/market/order                     curator+; { ids }
+ *   GET    /api/admin/market/enquiries                 curator+
+ *   GET    /api/admin/market/enquiries/export          curator+; CSV
+ *   PATCH  /api/admin/market/enquiries/:id             curator+; { state?, note? } (X-Expected-Updated-At)
+ *   DELETE /api/admin/market/enquiries/:id             curator+; gone for good
+ *
+ * A listing that names a piece is checked against that piece every time it is read, not only when it is saved: a hold
+ * takes the piece out of the bazaar at once. Personal data stays in market_enquiries: audit rows and logs carry the
+ * reference number only.
+ */
+import 'server-only'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { stable } from '../../stone/content/check'
+import type { StonePiece } from '../../stone/content/types'
+import { checkout, type Next } from '../../stone/market/checkout'
+import { clean, FieldError, LISTING_ID, normalizeEnquiry } from '../../stone/market/form'
+import { buyRefusal, normalizeListing, pieceRefusal, problems, saysIvory } from '../../stone/market/rules'
+import { seedListings } from '../../stone/market/seed'
+import { ENQUIRY_STATES, labelOf, LIMITS, minorDigits, PURPOSES, wishText, type Enquiry, type EnquiryState, type Listing, type PublicListing, type Purpose } from '../../stone/market/types'
+import { SITE } from '../../site'
+import { type Actor, audit } from '../audit'
+import { checkExpected, defaultExhibitionRow, getMeta, listArtisansPublic, setMeta } from '../contentStore'
+import { type Db, nowIso, parseJson, type Queryable } from '../db'
+import { route } from '../http'
+import { metaKey, siteId } from '../site'
+import { readDraft, readPublished } from '../stone'
+import type { StorageDriver } from '../storage'
+import { createRateLimiter, decodeParam, fail, HttpError, inList, isRecord } from '../util'
+
+interface Row { id: string; draft: unknown; live: unknown; archived: number; sort: number; updated_at: string; updated_by: string | null; published_at: string | null }
+
+/** A refused value becomes a 400 that names its field. */
+const asField = <T>(fn: () => T): T => { try { return fn() } catch (e) { if (e instanceof FieldError) throw new HttpError(400, e.message, { field: e.field }); throw e } }
+/** Strictly after `prev`, so two saves in one millisecond still differ. */
+const stampAfter = (prev?: string | null) => new Date(Math.max(Date.now(), prev ? Date.parse(prev) + 1 : 0)).toISOString()
+
+/* ---- the opening stock: once per site, so what a curator archives stays archived */
+const seeded = new WeakMap<Db, Map<string, Promise<void>>>()
+function ready(db: Db): Promise<void> {
+  const site = siteId(), mine = seeded.get(db) ?? new Map<string, Promise<void>>()
+  seeded.set(db, mine)
+  let p = mine.get(site)
+  if (!p) {
+    p = db.tx(async (q) => {
+      const key = metaKey('market_seeded_at')
+      if (await getMeta(q, key)) return
+      const at = nowIso()
+      for (const [i, l] of seedListings().entries()) await q.run('INSERT INTO market_listings (site, id, draft, live, sort, created_at, updated_at, published_at) VALUES ($1, $2, $3, $3, $4, $5, $5, $5) ON CONFLICT (site, id) DO NOTHING', [site, l.id, JSON.stringify(l), i, at])
+      await setMeta(q, key, at)
+    })
+    p.catch(() => mine.delete(site))
+    mine.set(site, p)
+  }
+  return p
+}
+
+/* ---- the collection, as far as the bazaar needs it */
+async function collection(q: Queryable) {
+  const ex = await defaultExhibitionRow(q)
+  if (!ex) return { now: new Map<string, StonePiece>(), shown: new Map<string, StonePiece>() }
+  const [draft, live] = await Promise.all([readDraft(q, ex), readPublished(q, ex)]), by = (l: StonePiece[]) => new Map(l.map((p) => [p.id, p]))
+  return { now: by(draft.all), shown: by(live.pieces) }
+}
+type Pieces = Awaited<ReturnType<typeof collection>>
+/** Both the studio's copy and the one on show must be the workshop's own, and free of a hold. */
+const refusal = (c: Pieces, piece: string) => pieceRefusal(piece, c.now.get(piece)) ?? (c.shown.has(piece) ? pieceRefusal(piece, c.shown.get(piece)) : null)
+
+/** Everything visitors may see, in the curators' order. */
+export async function publicListings(db: Db): Promise<PublicListing[]> {
+  await ready(db)
+  const [rows, pieces, makers] = await Promise.all([db.query<Row>('SELECT * FROM market_listings WHERE site = $1 AND live IS NOT NULL AND archived = 0 ORDER BY sort, id', [siteId()]), collection(db), listArtisansPublic(db)])
+  return rows.flatMap((r): PublicListing[] => {
+    const { confirmed, maker, ...l } = parseJson<Listing>(r.live), m = maker ? makers.find((x) => x.id === maker && !x.placeholder) : undefined
+    if (l.piece && refusal(pieces, l.piece)) return []
+    const p = l.piece ? pieces.shown.get(l.piece) : undefined
+    return [{ ...l, material: confirmed ? l.material : '', size: confirmed ? l.size : '', ...(p ? { model: { src: p.model, polish: p.polish, tint: p.tint } } : {}), ...(m ? { maker: { id: m.id, name: m.name } } : {}) }]
+  })
+}
+
+/** GET /api/market */
+export const publicMarket = route(async (c) => {
+  const listings = await publicListings(c.db)
+  c.headers.set('cache-control', 'public, max-age=0, s-maxage=15')
+  return { listings }
+})
+
+/* ------------------------------------------------------------------ the studio: listings */
+
+const find = (q: Queryable, id: string) => q.one<Row>('SELECT * FROM market_listings WHERE site = $1 AND id = $2', [siteId(), id])
+/** Read for a write that checks the stamp: on Postgres the row is locked; SQLite has one writer at a time. */
+const findLocked = (db: Db, q: Queryable, id: string) => q.one<Row>(`SELECT * FROM market_listings WHERE site = $1 AND id = $2${db.dialect === 'postgres' ? ' FOR UPDATE' : ''}`, [siteId(), id])
+const expected = (req: Request) => req.headers.get('x-expected-updated-at')?.trim() || undefined
+const stampRow = (r: Row | undefined) => (r ? { json: r.draft, sort: Number(r.sort), updated_at: r.updated_at, updated_by: r.updated_by } : undefined)
+
+const REVISIONS_KEPT = 50
+async function remember(q: Queryable, id: string, op: string, json: Listing, actor: Actor, at: string) {
+  await q.run('INSERT INTO market_revisions (site, listing_id, op, json, actor_email, created_at) VALUES ($1, $2, $3, $4, $5, $6)', [siteId(), id, op, JSON.stringify(json), actor.email, at])
+  await q.run(`DELETE FROM market_revisions WHERE site = $1 AND listing_id = $2 AND id <= (SELECT id FROM market_revisions WHERE site = $1 AND listing_id = $2 ORDER BY id DESC LIMIT 1 OFFSET ${REVISIONS_KEPT})`, [siteId(), id])
+}
+
+/** What a listing points at must exist here, and be allowed. Runs on every save and again on publishing. */
+async function checkRefs(q: Queryable, storage: StorageDriver, l: Listing) {
+  if (l.piece) { const why = refusal(await collection(q), l.piece); if (why) return fail(400, why, 'piece') }
+  if (l.maker && !(await listArtisansPublic(q)).some((m) => m.id === l.maker)) return fail(400, 'Choose a maker from the Makers page.', 'maker')
+  if (!l.photos.length) return
+  const media = new Map((await q.query<{ folder: string; stored_name: string; filename: string }>("SELECT folder, stored_name, filename FROM media WHERE site = $1 AND mime LIKE 'image/%'", [siteId()])).map((m) => [storage.urlFor(`${m.folder}/${m.stored_name}`), m.filename]))
+  l.photos.forEach((p, i) => {
+    const file = media.get(p.src)
+    if (file === undefined) fail(400, 'Choose photographs from this museum’s media library.', `photos[${i}]`)
+    else if (saysIvory(file)) fail(400, 'Nothing named ivory can be offered here.', `photos[${i}]`)
+  })
+}
+
+/** One listing for the studio. */
+function toStudio(r: Row, pieces: Pieces) {
+  const listing = parseJson<Listing>(r.draft), why = listing.piece ? refusal(pieces, listing.piece) : null
+  return { listing, live: r.live != null, changed: r.live != null && stable(parseJson(r.live)) !== stable(listing), archived: Number(r.archived) === 1, updatedAt: r.updated_at, updatedBy: r.updated_by, refused: why, problems: problems(listing) }
+}
+
+/** GET /api/admin/market */
+export const studioMarket = route(async (c) => {
+  await c.requireCurator()
+  await ready(c.db)
+  const [rows, pieces, makers, fresh] = await Promise.all([
+    c.db.query<Row>('SELECT * FROM market_listings WHERE site = $1 ORDER BY sort, id', [siteId()]), collection(c.db), listArtisansPublic(c.db),
+    c.db.one<{ n: number }>("SELECT COUNT(*) AS n FROM market_enquiries WHERE site = $1 AND state = 'new'", [siteId()]),
+  ])
+  return {
+    listings: rows.map((r) => toStudio(r, pieces)),
+    pieces: [...pieces.now.values()].filter((p) => !refusal(pieces, p.id)).map((p) => ({ id: p.id, title: p.title, text: p.text, shown: pieces.shown.has(p.id) })),
+    makers: makers.map((m) => ({ id: m.id, name: m.name, placeholder: m.placeholder })),
+    newEnquiries: Number(fresh?.n ?? 0),
+  }
+})
+
+/** PUT /api/admin/market/listings/:id */
+export const putListing = route<{ id: string }>(async (c) => {
+  const user = await c.requireCurator(), id = decodeParam(c.params.id), b = await c.json({ maxBytes: 32 * 1024 })
+  if (!isRecord(b)) return fail(400, 'Body must be a JSON object')
+  if (b.id !== undefined && b.id !== id) return fail(400, 'Body id does not match URL id', 'id')
+  const l = asField(() => normalizeListing({ ...b, id })), want = expected(c.req)
+  await ready(c.db)
+  await c.db.tx(async (q) => {
+    const row = await findLocked(c.db, q, id)
+    checkExpected(want, stampRow(row))
+    if (row && Number(row.archived) === 1) fail(409, 'This listing is archived. Take it out of the archive first.')
+    await checkRefs(q, c.storage, l)
+    const at = stampAfter(row?.updated_at)
+    if (row) await q.run('UPDATE market_listings SET draft = $3, updated_at = $4, updated_by = $5 WHERE site = $1 AND id = $2', [siteId(), id, JSON.stringify(l), at, user.email])
+    else {
+      const last = await q.one<{ m: number | null }>('SELECT MAX(sort) AS m FROM market_listings WHERE site = $1', [siteId()])
+      const n = await q.run('INSERT INTO market_listings (site, id, draft, sort, created_at, updated_at, updated_by) VALUES ($1, $2, $3, $4, $5, $5, $6) ON CONFLICT (site, id) DO NOTHING', [siteId(), id, JSON.stringify(l), Number(last?.m ?? -1) + 1, at, user.email])
+      if (!n) checkExpected('new', stampRow(await find(q, id)))
+    }
+    await remember(q, id, row ? 'update' : 'create', l, user, at)
+    await audit(q, user, { action: row ? 'market.update' : 'market.create', targetKind: 'listing', targetId: id, summary: `${row ? 'Saved' : 'Added'} the bazaar listing “${l.title}”` })
+  })
+  return toStudio((await find(c.db, id))!, await collection(c.db))
+})
+
+const ACTIONS = { publish: 'Published', unpublish: 'Took down', archive: 'Archived', unarchive: 'Took out of the archive' } as const
+/** POST /api/admin/market/listings/:id/state */
+export const setListingState = route<{ id: string }>(async (c) => {
+  const user = await c.requireCurator(), id = decodeParam(c.params.id), b = await c.json(), action = isRecord(b) ? b.action : undefined
+  if (typeof action !== 'string' || !Object.hasOwn(ACTIONS, action)) return fail(400, `"action" must be one of ${Object.keys(ACTIONS).join(', ')}`)
+  const act = action as keyof typeof ACTIONS
+  await ready(c.db)
+  await c.db.tx(async (q) => {
+    const row = await findLocked(c.db, q, id)
+    if (!row) return fail(404, 'That listing does not exist.')
+    checkExpected(expected(c.req), stampRow(row))
+    const l = parseJson<Listing>(row.draft), at = stampAfter(row.updated_at)
+    if (act === 'publish') {
+      if (Number(row.archived) === 1) fail(409, 'This listing is archived. Take it out of the archive first.')
+      const list = problems(asField(() => normalizeListing(l)))
+      if (list.length) throw new HttpError(422, list.length === 1 ? list[0].message : `${list.length} things need finishing before this can be published.`, { problems: list, field: list[0].field })
+      await checkRefs(q, c.storage, l)
+      await q.run('UPDATE market_listings SET live = draft, published_at = $3, updated_at = $3, updated_by = $4 WHERE site = $1 AND id = $2', [siteId(), id, at, user.email])
+    } else await q.run(`UPDATE market_listings SET ${act === 'unarchive' ? 'archived = 0' : act === 'archive' ? 'archived = 1, live = NULL' : 'live = NULL'}, updated_at = $3, updated_by = $4 WHERE site = $1 AND id = $2`, [siteId(), id, at, user.email])
+    await remember(q, id, act, l, user, at)
+    await audit(q, user, { action: `market.${act}`, targetKind: 'listing', targetId: id, summary: `${ACTIONS[act]} the bazaar listing “${l.title}”` })
+  })
+  return toStudio((await find(c.db, id))!, await collection(c.db))
+})
+
+/** GET /api/admin/market/listings/:id/history */
+export const listingHistory = route<{ id: string }>(async (c) => {
+  await c.requireCurator()
+  const rows = await c.db.query<{ id: number; op: string; json: unknown; actor_email: string | null; created_at: string }>('SELECT id, op, json, actor_email, created_at FROM market_revisions WHERE site = $1 AND listing_id = $2 ORDER BY id DESC', [siteId(), decodeParam(c.params.id)])
+  return { revisions: rows.map((r) => ({ rev: Number(r.id), op: r.op, listing: parseJson<Listing>(r.json), by: r.actor_email, at: r.created_at })) }
+})
+
+/** PUT /api/admin/market/order: the listings named come first, in this order; any others keep theirs, after them. */
+export const orderListings = route(async (c) => {
+  const user = await c.requireCurator(), b = await c.json()
+  if (!isRecord(b) || !Array.isArray(b.ids) || b.ids.length > 2000 || !b.ids.every((x): x is string => typeof x === 'string' && LISTING_ID.test(x))) return fail(400, 'Body must be { ids: string[] }')
+  const ids = [...new Set(b.ids)]
+  await c.db.tx(async (q) => {
+    const have = (await q.query<{ id: string }>('SELECT id FROM market_listings WHERE site = $1 ORDER BY sort, id', [siteId()])).map((r) => r.id)
+    const order = [...ids.filter((x) => have.includes(x)), ...have.filter((x) => !ids.includes(x))]
+    for (const [i, id] of order.entries()) await q.run('UPDATE market_listings SET sort = $3 WHERE site = $1 AND id = $2 AND sort <> $3', [siteId(), id, i])
+    await audit(q, user, { action: 'market.order', targetKind: 'listing', targetId: '', summary: 'Changed the order of the bazaar' })
+  })
+  return { ok: true }
+})
+
+/* ------------------------------------------------------------------ enquiries */
+
+interface EnquiryRow { id: string; ref: string; state: EnquiryState; purpose: Purpose; name: string; email: string; phone: string; message: string; items: unknown; wish: unknown; note: string; created_at: string; updated_at: string; updated_by: string | null }
+const toEnquiry = (r: EnquiryRow): Enquiry => ({ id: r.id, ref: r.ref, state: r.state, purpose: r.purpose, name: r.name, email: r.email, phone: r.phone, message: r.message, items: parseJson<Enquiry['items']>(r.items), ...(r.wish == null ? {} : { wish: parseJson<Enquiry['wish']>(r.wish) }), note: r.note, createdAt: r.created_at, updatedAt: r.updated_at, updatedBy: r.updated_by })
+
+export const ENQUIRY_MAX_BYTES = 16 * 1024
+const perIp = createRateLimiter(5, 10 * 60_000), triesPerIp = createRateLimiter(40, 10 * 60_000)
+/** Against flooding from many addresses: the desk closes until the workshop has caught up. */
+const MAX_NEW = 2000
+/** Easy to read out: no 0/O, 1/I/L, U. */
+const LETTERS = '23456789ABCDEFGHJKMNPQRSTVWXYZ'
+const newRef = () => { let s = ''; while (s.length < 6) for (const b of randomBytes(8)) if (b < 240 && s.length < 6) s += LETTERS[b % 30]; return `CM-${s}` }
+
+/** POST /api/market/enquiries */
+export const sendEnquiry = route(async (c) => {
+  if (!triesPerIp(c.ip)) return fail(429, 'That was a lot of tries. Please wait a few minutes.')
+  const b = await c.json({ maxBytes: ENQUIRY_MAX_BYTES })
+  const answer = (ref: string, next: Next) => { c.status = 201; return { ref, next } }
+  // `website` is a field no person sees. A robot that fills it in is thanked, and nothing is kept.
+  if (isRecord(b) && b.website) return answer(newRef(), { kind: 'reply' })
+  const e = asField(() => normalizeEnquiry(b))
+  const on = new Map((await publicListings(c.db)).map((l) => [l.id, l])), gone = e.items.filter((i) => !on.has(i.id)).map((i) => i.id)
+  if (gone.length) throw new HttpError(400, 'Something in your basket is no longer offered. It has been taken out; please look again before sending.', { field: 'items', gone })
+  const items = e.items.map(({ id, qty }): Enquiry['items'][number] => { const l = on.get(id)!; return { id, title: l.title, qty, ...(l.price ? { price: l.price } : {}) } })
+  if (e.purpose === 'buy') for (const i of e.items) { const l = on.get(i.id)!, why = buyRefusal(l.title, l.availability); if (why) return fail(400, why, 'purpose') }
+  if (!perIp(c.ip)) return fail(429, 'You have sent several enquiries already. Please wait a few minutes.')
+  const open = await c.db.one<{ n: number }>("SELECT COUNT(*) AS n FROM market_enquiries WHERE site = $1 AND state = 'new'", [siteId()])
+  if (Number(open?.n ?? 0) >= MAX_NEW) return fail(503, 'The workshop has more enquiries than it can answer at the moment. Please try again another day.')
+  const id = randomUUID(), at = nowIso()
+  for (let tries = 0; ; tries++) {
+    const ref = newRef()
+    let n: number
+    try {
+      n = await c.db.run('INSERT INTO market_enquiries (id, site, ref, purpose, name, email, phone, message, items, wish, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11) ON CONFLICT DO NOTHING', [id, siteId(), ref, e.purpose, e.name, e.email, e.phone, e.message, JSON.stringify(items), e.wish ? JSON.stringify(e.wish) : null, at])
+    } catch (err) {
+      // a database error may quote the row it refused, so only its code goes to the log
+      console.error('[museum] an enquiry could not be stored:', (err as { code?: string }).code ?? 'unknown')
+      return fail(500, 'Your enquiry could not be kept. Nothing was sent. Please try again.')
+    }
+    if (n) return answer(ref, await checkout.after({ id, ref, purpose: e.purpose, items }))
+    if (tries > 4) return fail(500, 'Your enquiry could not be kept. Nothing was sent. Please try again.')
+  }
+})
+
+/** GET /api/admin/market/enquiries */
+export const listEnquiries = route(async (c) => {
+  await c.requireCurator()
+  const rows = await c.db.query<EnquiryRow>('SELECT * FROM market_enquiries WHERE site = $1 ORDER BY created_at DESC, id LIMIT 2000', [siteId()])
+  return { enquiries: rows.map(toEnquiry) }
+})
+
+/** PATCH /api/admin/market/enquiries/:id */
+export const patchEnquiry = route<{ id: string }>(async (c) => {
+  const user = await c.requireCurator(), b = await c.json()
+  if (!isRecord(b) || (b.state === undefined && b.note === undefined)) return fail(400, 'Body must be { state?, note? }')
+  if (b.state !== undefined && !ENQUIRY_STATES.includes(b.state as EnquiryState)) return fail(400, `"state" must be one of ${ENQUIRY_STATES.join(', ')}`, 'state')
+  const note = b.note === undefined ? undefined : clean(b.note, true)
+  if (note !== undefined && note.length > LIMITS.note) return fail(400, `At most ${LIMITS.note} characters.`, 'note')
+  return c.db.tx(async (q) => {
+    const row = await q.one<EnquiryRow>(`SELECT * FROM market_enquiries WHERE site = $1 AND id = $2${c.db.dialect === 'postgres' ? ' FOR UPDATE' : ''}`, [siteId(), c.params.id])
+    if (!row) return fail(404, 'That enquiry does not exist. It may have been deleted.')
+    const want = expected(c.req)
+    if (want && Date.parse(want) !== Date.parse(row.updated_at)) return fail(409, `This enquiry was changed${row.updated_by ? ` by ${row.updated_by}` : ''} while you had it open. It has been loaded again.`)
+    const state = (b.state as EnquiryState | undefined) ?? row.state, at = stampAfter(row.updated_at)
+    await q.run('UPDATE market_enquiries SET state = $3, note = $4, updated_at = $5, updated_by = $6 WHERE site = $1 AND id = $2', [siteId(), row.id, state, note ?? row.note, at, user.email])
+    await audit(q, user, { action: 'market.enquiry', targetKind: 'enquiry', targetId: row.id, summary: state !== row.state ? `Marked enquiry ${row.ref} as ${state}` : `Changed the note on enquiry ${row.ref}` })
+    return toEnquiry({ ...row, state, note: note ?? row.note, updated_at: at, updated_by: user.email })
+  })
+})
+
+/** DELETE /api/admin/market/enquiries/:id */
+export const deleteEnquiry = route<{ id: string }>(async (c) => {
+  const user = await c.requireCurator()
+  await c.db.tx(async (q) => {
+    const row = await q.one<{ ref: string }>('SELECT ref FROM market_enquiries WHERE site = $1 AND id = $2', [siteId(), c.params.id])
+    if (!row) return fail(404, 'That enquiry does not exist. It may have been deleted already.')
+    await q.run('DELETE FROM market_enquiries WHERE site = $1 AND id = $2', [siteId(), c.params.id])
+    await audit(q, user, { action: 'market.enquiryDelete', targetKind: 'enquiry', targetId: c.params.id, summary: `Deleted enquiry ${row.ref} and the visitor’s details` })
+  })
+  return { ok: true }
+})
+
+/** A cell a spreadsheet will show as text: quoted, and never read as a formula. */
+export const csvCell = (v: string | number) => { const s = String(v); return `"${(/^[\s]*[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"` }
+
+/** GET /api/admin/market/enquiries/export[?state=new] */
+export const exportEnquiries = route(async (c) => {
+  const user = await c.requireCurator(), state = c.url.searchParams.get('state')
+  const states = ENQUIRY_STATES.filter((s) => !state || s === state)
+  if (!states.length) return fail(400, 'Unknown state')
+  const rows = (await c.db.query<EnquiryRow>(`SELECT * FROM market_enquiries WHERE site = $1 AND state IN (${inList([...states], 1)}) ORDER BY created_at DESC, id`, [siteId(), ...states])).map(toEnquiry)
+  const price = (i: Enquiry['items'][number]) => (i.price ? ` at ${(i.price.minor / 10 ** minorDigits(i.price.currency)).toFixed(minorDigits(i.price.currency))} ${i.price.currency}` : '')
+  const head = ['Reference', 'Received', 'State', 'Purpose', 'Name', 'Email', 'Phone', 'Things', 'Commission', 'Message', 'Note']
+  const lines = [head, ...rows.map((r) => [r.ref, r.createdAt, r.state, labelOf(PURPOSES, r.purpose), r.name, r.email, r.phone, r.items.map((i) => `${i.qty} × ${i.title}${price(i)}`).join('; '), r.wish ? wishText(r.wish) : '', r.message, r.note])]
+  await audit(c.db, user, { action: 'market.export', targetKind: 'enquiry', targetId: '', summary: `Exported ${rows.length} ${rows.length === 1 ? 'enquiry' : 'enquiries'}` })
+  return new Response(`\ufeff${lines.map((l) => l.map(csvCell).join(',')).join('\r\n')}\r\n`, { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${SITE.fileStem}-enquiries-${nowIso().slice(0, 10)}.csv"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } })
+})

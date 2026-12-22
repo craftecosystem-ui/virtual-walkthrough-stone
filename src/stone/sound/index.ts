@@ -1,0 +1,216 @@
+/**
+ * The museum's sound. Nothing is made until start() is called from a click; until then, and where a browser has no
+ * Web Audio, every method does nothing. Sounds stand where their causes stand in plan.ts and reach the visitor through
+ * the doorways; each room answers with an echo worked out from its own size and stone (rooms.ts).
+ */
+import { COURT_FALLS, FALL, LAMPS, MONO, SIDE, WELL, groundY, zoneAt, type Vec3, type ZoneId } from '../world/plan'
+import { AIR, hear, roomAt, rooms, trace, type Room, type RoomId } from './rooms'
+import { LOOPS, impulse, rest, singles, slices, tools, type Cue, type Ground, type LoopId, type Work } from './synth'
+
+export { WORK } from './synth'
+export { NARRATION, Narrator } from './narration'
+export type { Cue, Work } from './synth'
+type Hour = 'day' | 'gold' | 'night'
+export interface Listener { x: number; y: number; z: number; /** radians, 0 north, clockwise, as Visitor.yaw */ yaw: number; zone: ZoneId; hour: Hour; /** metres a second over the floor; 0 while the film plays */ speed: number; dt: number }
+export interface Options {
+  /** 'low' shortens the echoes and drops head-related panning, for phones. */
+  quality?: 'low' | 'high'
+  /** An OfflineAudioContext, to render a visit to a file for checking. */
+  context?: BaseAudioContext
+}
+interface Voice { id: string; loop: LoopId; at: Vec3; room: RoomId; /** loudness at one metre */ level: number; /** half-width of a broad source: no louder than this from close by */ wide: number; hours?: Partial<Record<Hour, number>>; reach: number }
+interface Live { v: Voice; src: AudioBufferSourceNode; dry: GainNode; send: GainNode; shelf: BiquadFilterNode; pan: PannerNode; on: boolean }
+interface Echo { room: RoomId; input: GainNode; nodes: AudioNode[]; out: GainNode; until: number }
+
+const db = (d: number) => 10 ** (d / 20)
+/** How much open air is overhead: wind and birds belong to these. */
+const SKY: Record<RoomId, number> = { cleft: 1, court: 0.62, stepwell: 0.7, hall: 0.10, nave: 0.07, marble: 0.05, workshop: 0.06, bazaar: 0.06, rotunda: 0.05, sanctum: 0.012, rim: 1 }
+const WIND: Record<Hour, number> = { day: 0.75, gold: 1, night: 0.4 }
+
+export class Soundscape {
+  private ctx: BaseAudioContext | null = null
+  private master!: GainNode
+  private duckNode!: GainNode
+  private dry!: GainNode
+  private sendBus!: GainNode
+  private wind: { src: AudioBufferSourceNode; g: GainNode; f: BiquadFilterNode }[] = []
+  private live: Live[] = []
+  private loops = new Map<LoopId, Promise<AudioBuffer>>()
+  private echoes = new Map<RoomId, Promise<AudioBuffer[]>>()
+  private want: RoomId | null = null
+  private echo: Echo | null = null
+  private old: Echo[] = []
+  private one: Awaited<ReturnType<typeof singles>> | null = null
+  private tools: ReturnType<typeof tools> | null = null
+  private specs = Object.fromEntries(rooms().map((r) => [r.id, r])) as Record<RoomId, Room>
+  private voices: Voice[]
+  private last: Listener | null = null
+  private wait = 0
+  private stride = 0
+  private foot = 0
+  private nextBird = 0
+  private gust = 0
+  private clock = 0
+  private vol = 0.8
+  private quiet = false
+  private dead = false
+  private stopTimer: ReturnType<typeof setTimeout> | 0 = 0
+  /** Resolves when the first room's sounds exist. */
+  ready: Promise<void> = Promise.resolve()
+
+  constructor(private o: Options = {}) {
+    const z = FALL.z, V = (id: string, loop: LoopId, at: Vec3, room: RoomId, level: number, wide: number, reach: number, hours?: Voice['hours']): Voice => ({ id, loop, at, room, level, wide, reach, hours })
+    this.voices = [
+      V('fall-deep', 'deep', [0, 2, z + 8], 'stepwell', 15, 7, 400),
+      V('fall-left', 'body', [-4.5, FALL.ledgeY, z + FALL.ledge], 'stepwell', 9, 5, 400), V('fall-right', 'body', [4.5, 4, z + 6], 'stepwell', 9, 5, 400),
+      V('fall-spray', 'spray', [0, 1.5, z + 7], 'stepwell', 4.2, 6, 160), V('fall-pool', 'plunge', [0, FALL.foot, z + 21], 'stepwell', 7, 5, 120),
+      ...COURT_FALLS.flatMap(({ x, z: q }, i) => [V(`court-${i}`, 'thread', [x, 0.9, q], 'court', 2.4, 1, 130), V(`court-spray-${i}`, 'spray', [x, 1.4, q], 'court', 0.9, 1.6, 90)]),
+      V('pool', 'lap', [0, FALL.foot, WELL.zc + 9], 'stepwell', 0.9, 4, 45), V('moat', 'lap', [0, -0.4, MONO.z + 12.7], 'court', 0.35, 1.5, 22),
+      V('cricket-w', 'crickets', [-31, 9, 20], 'court', 1.6, 2, 130, { day: 0, gold: 0.25, night: 1 }), V('cricket-e', 'crickets', [6, 9, 96], 'cleft', 1.2, 2, 130, { day: 0, gold: 0.2, night: 1 }), V('cricket-n', 'crickets', [29, 8, WELL.zc + 20], 'stepwell', 1.4, 2, 130, { day: 0, gold: 0.2, night: 1 }),
+      ...LAMPS.map((l, i) => V(`lamp-${i}`, 'flame', l.p, roomAt(zoneAt(l.p[0], l.p[2]), l.p[0]), l.hang ? 0.34 : Math.abs(l.p[0]) < 1 ? 0.06 : 0.24, 0.5, 11) /* the sanctum's one flame is small, and the room should be almost silent */),
+    ]
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.seen)
+  }
+  get running() { return this.ctx?.state === 'running' }
+
+  /** Call from a click or key press. Safe to call again. */
+  async start(): Promise<void> {
+    if (this.dead) return
+    if (!this.ctx) {
+      const AC = typeof AudioContext !== 'undefined' ? AudioContext : (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      try { this.ctx = this.o.context ?? (AC ? new AC({ latencyHint: 'playback' }) : null) } catch { this.ctx = null }
+      if (!this.ctx) return
+      this.build(this.ctx)
+      this.ready = this.prepare(this.last ?? { x: 0, y: 8, z: 122, yaw: 0, zone: 'cleft', hour: 'day', speed: 0, dt: 0 }).catch(() => {})
+    }
+    if (!this.o.context && !this.quiet) await (this.ctx as AudioContext).resume().catch(() => {})
+  }
+  private build(c: BaseAudioContext) {
+    this.master = c.createGain(); this.duckNode = c.createGain(); this.dry = c.createGain(); this.sendBus = c.createGain()
+    this.master.gain.value = 0; this.master.gain.setTargetAtTime(this.quiet ? 0 : this.vol, c.currentTime, 0.8)
+    const lim = c.createDynamicsCompressor(), trim = c.createGain(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.3; trim.gain.value = 0.6 // undo the limiter's own make-up
+    this.dry.connect(this.duckNode); this.duckNode.connect(this.master).connect(lim).connect(trim).connect(c.destination)
+    this.nextBird = c.currentTime + 5
+  }
+  private loop(id: LoopId) { let p = this.loops.get(id); if (!p) this.loops.set(id, (p = LOOPS[id](this.ctx!.sampleRate))); return p }
+  private impulse(id: RoomId) { let p = this.echoes.get(id); if (!p) this.echoes.set(id, (p = trace(this.specs[id], this.o.quality === 'low' ? 2.5 : 8, this.o.quality === 'low' ? 700 : 1400, rest).then((a) => impulse(a, this.ctx!.sampleRate)).then((b) => slices(b)))); return p }
+
+  /** Nearest things first; the rest arrives while the visitor is already walking. */
+  private async prepare(l: Listener) {
+    const c = this.ctx!; await this.enter(roomAt(l.zone, l.x, l.y))
+    this.one = await singles(c.sampleRate)
+    for (let k = 0; k < 2; k++) { const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(); src.buffer = await this.loop('wind'); src.loop = true; src.playbackRate.value = k ? 0.93 : 1; f.type = 'lowpass'; f.frequency.value = 600; f.frequency.automationRate = 'k-rate'; g.gain.value = 0; p.pan.value = k ? 0.75 : -0.75; src.connect(f).connect(g).connect(p).connect(this.dry); src.start(0, k * 5); this.wind.push({ src, g, f }) }
+    if (this.dead) return
+    for (const v of [...this.voices].sort((a, b) => this.gap(a, l) - this.gap(b, l))) {
+      const buffer = await this.loop(v.loop); if (this.dead) return
+      const src = c.createBufferSource(), dry = c.createGain(), send = c.createGain(), shelf = c.createBiquadFilter(), pan = c.createPanner()
+      src.buffer = buffer; src.loop = true; src.playbackRate.value = 0.96 + 0.08 * Math.random(); shelf.type = 'highshelf'; shelf.frequency.value = 1400; dry.gain.value = 0; send.gain.value = 0
+      pan.panningModel = this.o.quality === 'low' || v.wide >= 1.5 ? 'equalpower' : 'HRTF' // a broad source has no single point for the ear to place
+      pan.rolloffFactor = 0 // distance is worked out here, along the path the sound really takes
+      shelf.connect(dry).connect(pan); shelf.connect(send)
+      for (const q of [pan.positionX, pan.positionY, pan.positionZ, shelf.gain]) if (q) q.automationRate = 'k-rate' // a sound a room away needs no per-sample geometry
+      this.live.push({ v, src, dry, send, shelf, pan, on: false }); src.start(0, Math.random() * buffer.duration)
+      if (this.last) this.mix(this.last, 0.8)
+    }
+    for (const r of Object.keys(this.specs) as RoomId[]) { await this.impulse(r); if (this.dead) return }
+  }
+  private gap(v: Voice, l: Listener) { return Math.hypot(v.at[0] - l.x, v.at[2] - l.z) }
+
+  /** Change the room that answers. The one just left goes on ringing until it has died away. */
+  private async enter(room: RoomId) {
+    if (this.want === room) return
+    this.want = room; const c = this.ctx!, parts = await this.impulse(room), stale = () => this.dead || this.want !== room, nodes: AudioNode[] = [], input = c.createGain(), out = c.createGain()
+    const undo = () => { for (const n of [input, ...nodes, out]) n.disconnect() }
+    for (let k = 0; k < parts.length; k++) {
+      if (stale()) return undo()
+      const conv = c.createConvolver(); conv.normalize = false; conv.buffer = parts[k] // already in real units: against the same sound at one metre
+      if (k) { const d = c.createDelay(12); d.delayTime.value = (k * parts[0].length) / c.sampleRate; input.connect(d).connect(conv); nodes.push(d) } else input.connect(conv)
+      conv.connect(out); nodes.push(conv); await rest()
+    }
+    if (stale()) return undo()
+    const t = c.currentTime; input.gain.value = 0; input.gain.setTargetAtTime(1, t, 0.25); this.sendBus.connect(input); out.connect(this.duckNode)
+    if (this.echo) { const e = this.echo; e.input.gain.cancelScheduledValues(t); e.input.gain.setTargetAtTime(0, t, 0.25); e.out.gain.setTargetAtTime(0, t + 0.3, 0.9); e.until = t + 5; this.old.push(e) }
+    this.echo = { room, input, nodes, out, until: Infinity }
+  }
+
+  /** Every frame. Costs next to nothing between the twenty times a second it sets levels. */
+  update(l: Listener) {
+    const fresh = !this.last; this.last = { ...l }; const c = this.ctx; if (!c || this.dead || this.quiet) return
+    this.clock += l.dt; this.steps(l)
+    this.wait -= l.dt; if (this.wait > 0 && !fresh) return; this.wait = 0.05
+    const room = roomAt(l.zone, l.x, l.y); if (this.want && this.want !== room) void this.enter(room)
+    this.old = this.old.filter((e) => { if (c.currentTime < e.until) return true; this.sendBus.disconnect(e.input); e.input.disconnect(); for (const n of e.nodes) n.disconnect(); e.out.disconnect(); return false })
+    this.mix(l, 0.09)
+  }
+  private mix(l: Listener, tau: number) {
+    const c = this.ctx!, t = c.currentTime, room = roomAt(l.zone, l.x, l.y), me: Vec3 = [l.x, l.y, l.z]
+    for (const q of this.live) {
+      const { v } = q, h = hear(me, room, v.at, v.room), hr = v.hours?.[l.hour] ?? 1
+      if (!h || h.dist > v.reach || hr === 0) { if (q.on) { q.dry.gain.setTargetAtTime(0, t, 0.3); q.send.gain.setTargetAtTime(0, t, 0.3); if (q.dry.gain.value < 1e-4) this.wire(q, false) } continue }
+      if (!q.on) this.wire(q, true)
+      const amp = v.level * hr * db(-h.low), near = Math.hypot(h.dist, v.wide), edge = Math.min(1, (v.reach - h.dist) / (v.reach * 0.25))
+      q.dry.gain.setTargetAtTime((amp / near) * edge, t, tau); q.send.gain.setTargetAtTime(amp * h.send * edge, t, tau)
+      q.shelf.gain.setTargetAtTime(Math.max(-40, h.low - h.high - 4.34 * AIR[5] * h.dist), t, tau)
+      this.place(q.pan, h.at, l, tau)
+    }
+    // wind: wanders by itself, stronger under open sky, high up, and in the narrow of the cleft
+    this.gust += (0.5 + 0.5 * Math.sin(this.clock * 0.21 + 1.7 * Math.sin(this.clock * 0.083)) * Math.sin(this.clock * 0.047 + 1) - this.gust) * 0.05
+    const high = Math.min(1, Math.max(0, (l.y - 10) / 40)), w = (SKY[room] * (1 - high) + 1.25 * high) * WIND[l.hour] * (0.45 + 0.9 * this.gust)
+    this.wind.forEach((q, k) => { q.g.gain.setTargetAtTime(0.30 * w * (k ? 0.92 : 1), t, 0.5); q.f.frequency.setTargetAtTime(260 + 900 * w, t, 0.5) })
+    if (this.one && l.hour !== 'night' && t > this.nextBird) { this.nextBird = t + (l.hour === 'day' ? 9 : 16) + Math.random() * 24; if (SKY[room] > 0.03 && this.running !== false) this.bird(l, room) }
+  }
+  /** Silent voices are unplugged, so they cost nothing. */
+  private wire(q: Live, on: boolean) { q.on = on; if (on) { q.src.connect(q.shelf); q.pan.connect(this.dry); q.send.connect(this.sendBus) } else { q.src.disconnect(); q.pan.disconnect(); q.send.disconnect() } }
+  private place(p: PannerNode, at: Vec3, l: Listener, tau: number) {
+    const dx = at[0] - l.x, dy = at[1] - l.y, dz = at[2] - l.z, s = Math.sin(l.yaw), k = Math.cos(l.yaw), r = dx * k + dz * s, f = dx * s - dz * k, d = Math.hypot(r, f, dy) || 1, c = Math.min(1, d / 1.5), t = this.ctx!.currentTime
+    const x = (r / d) * c, y = (dy / d) * c, z = -(f / d) * c - (1 - c)
+    if (p.positionX) { p.positionX.setTargetAtTime(x, t, tau * 0.5); p.positionY.setTargetAtTime(y, t, tau * 0.5); p.positionZ.setTargetAtTime(z, t, tau * 0.5) } else (p as unknown as { setPosition(x: number, y: number, z: number): void }).setPosition(x, y, z)
+  }
+  private play(b: AudioBuffer, gain: number, send: number, rate = 1, at?: Vec3, l?: Listener, cut = 0) {
+    const c = this.ctx!, s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = gain
+    let from: AudioNode = s, f: BiquadFilterNode | null = null; if (cut) { f = c.createBiquadFilter(); f.type = 'highshelf'; f.frequency.value = 1400; f.gain.value = -cut; s.connect(f); from = f }
+    const e = c.createGain(); e.gain.value = send; from.connect(g); from.connect(e).connect(this.sendBus)
+    let p: PannerNode | null = null; if (at && l) { p = c.createPanner(); p.panningModel = this.o.quality === 'low' ? 'equalpower' : 'HRTF'; p.rolloffFactor = 0; this.place(p, at, l, 0.001); g.connect(p).connect(this.dry) } else g.connect(this.dry)
+    s.onended = () => { for (const n of [s, f, g, e, p]) n?.disconnect() }; s.start()
+  }
+  private bird(l: Listener, room: RoomId) {
+    const spots: [Vec3, RoomId][] = [[[-30, 30, -20], 'court'], [[26, 33, 30], 'court'], [[5, 15, 88], 'cleft'], [[-4, 13, 116], 'cleft'], [[-30, 19, WELL.zc + 14], 'stepwell'], [[31, 19, WELL.zc - 8], 'stepwell']], [p, home] = spots[Math.floor(Math.random() * spots.length)], h = hear([l.x, l.y, l.z], room, p, home); if (!h) return
+    const a = 1.5 * db(-h.low) * (0.5 + 0.5 * Math.random()); this.play(this.one!.birds[Math.floor(Math.random() * 6)], a / Math.hypot(h.dist, 2), a * h.send, 0.9 + 0.2 * Math.random(), h.at, l, Math.min(40, h.high - h.low))
+  }
+  private steps(l: Listener) {
+    if (l.speed < 0.25 || l.y - groundY(l.x, l.z) > 4) { this.stride = Math.min(this.stride, 0.5); return }
+    this.stride += l.speed * l.dt; if (this.stride < 0.78) return; this.stride %= 0.78
+    if (!this.one) return
+    const g: Ground = l.zone === 'cleft' || l.zone === 'rim' ? 'grit' : l.zone === 'marble' || (l.zone === 'bazaar' && Math.abs(l.z - SIDE.zc) < 2.4) ? 'marble' : l.zone === 'stepwell' && (groundY(l.x, l.z) < -10 || Math.hypot(l.x, l.z - FALL.z) < 15) ? 'wet' : 'stone'
+    this.foot ^= 1; const set = this.one.steps[g], a = 0.22 * Math.min(1.5, 0.65 + l.speed * 0.13) * (0.85 + 0.3 * Math.random()), side = this.foot ? 0.16 : -0.16
+    this.play(set[Math.floor(Math.random() * set.length)], a, a * 1.4, 0.94 + 0.12 * Math.random(), [l.x + Math.cos(l.yaw) * side, l.y - 1.6, l.z + Math.sin(l.yaw) * side], l)
+  }
+
+  /** A sound for something the visitor did. */
+  cue(name: Cue) { const l = this.last; if (!this.ctx || !this.one || this.quiet || this.dead) return; this.play(this.one.cues[name], name === 'hour' ? 0.3 : name === 'select' ? 0.1 : 0.2, name.startsWith('lamp') ? 0.2 : 0.45); if (name === 'hour' && l) this.nextBird = Math.max(this.nextBird, this.ctx.currentTime + 6) }
+  /** A tool at work at `at`. Made when the first demonstration needs them. */
+  work(name: Work, at: Vec3) {
+    const l = this.last, c = this.ctx; if (!l || !c || this.quiet || this.dead) return
+    const h = hear([l.x, l.y, l.z], roomAt(l.zone, l.x, l.y), at, roomAt(zoneAt(at[0], at[2]), at[0])); if (!h || h.dist > 45) return
+    void (this.tools ??= tools(c.sampleRate)).then((t) => {
+      const set = t[name]; if (!set || this.dead || this.quiet) return
+      const a = (name === 'split' ? 1.6 : name === 'chisel' ? 0.75 : 0.55) * db(-h.low) * (0.8 + 0.4 * Math.random()); this.play(set[Math.floor(Math.random() * set.length)], a / Math.hypot(h.dist, 1.5), a * h.send, 0.93 + 0.14 * Math.random(), h.at, l, Math.min(40, Math.max(0, h.high - h.low)))
+    })
+  }
+  /** 0 to 1. */
+  setVolume(v: number) { this.vol = Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0)); if (this.ctx && !this.quiet) this.master.gain.setTargetAtTime(this.vol, this.ctx.currentTime, 0.08) }
+  /** Lower everything under a speaking voice. */
+  duck(on: boolean) { if (this.ctx) this.duckNode.gain.setTargetAtTime(on ? 0.42 : 1, this.ctx.currentTime, on ? 0.15 : 0.6) }
+  mute(on = true) {
+    this.quiet = on; const c = this.ctx; if (!c) return; if (this.stopTimer) clearTimeout(this.stopTimer); this.stopTimer = 0
+    if (on) { this.master.gain.setTargetAtTime(0, c.currentTime, 0.12); this.stopTimer = setTimeout(() => this.sleep(), 900) } else { this.wake(); this.master.gain.setTargetAtTime(this.vol, c.currentTime, 0.25) }
+  }
+  private sleep() { const c = this.ctx as AudioContext | null; if (c && !this.o.context && c.state === 'running') void c.suspend().catch(() => {}) }
+  private wake() { const c = this.ctx as AudioContext | null; if (c && !this.o.context && !this.quiet && !this.dead && c.state !== 'closed' && !document.hidden) void c.resume().catch(() => {}) }
+  private seen = () => { if (document.hidden) this.sleep(); else this.wake() }
+  dispose() {
+    this.dead = true; if (this.stopTimer) clearTimeout(this.stopTimer); if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.seen)
+    for (const q of [...this.live, ...this.wind]) { try { q.src.stop() } catch { /* never started */ } q.src.disconnect() }
+    const c = this.ctx as AudioContext | null; if (c && !this.o.context && c.state !== 'closed') void c.close().catch(() => {}); this.ctx = null; this.live = []; this.wind = []; this.loops.clear(); this.echoes.clear(); this.one = null
+  }
+}

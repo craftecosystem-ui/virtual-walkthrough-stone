@@ -1,0 +1,41 @@
+/** What the visitor chose, kept on this device only. */
+import { useSyncExternalStore } from 'react'
+import type { Tier } from '../engine/state'
+import { isLang, type Lang } from '../i18n/core'
+
+export interface Prefs { quality: Tier | 'auto'; still: boolean; captions: boolean; labels: boolean; sound: boolean; voice: boolean; volume: number; seen: boolean; lang: Lang; /** See and be seen by other visitors, where a live service exists. */ company: boolean }
+const KEY = 'stone.prefs'
+const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+let prefs: Prefs = { quality: 'auto', still: false, captions: true, labels: true, sound: true, voice: false, volume: 0.7, seen: false, lang: 'en', company: true }
+let read = false
+const subs = new Set<() => void>()
+export function getPrefs(): Prefs {
+  if (!read && typeof window !== 'undefined') {
+    read = true
+    let saved: Partial<Prefs> = {}
+    try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs> } catch { /* storage blocked or spoiled */ }
+    prefs = { ...prefs, still: calm(), ...saved }
+    if (!['auto', 'low', 'medium', 'high'].includes(prefs.quality)) prefs.quality = 'auto'
+    if (!isLang(prefs.lang)) prefs.lang = 'en'
+  }
+  return prefs
+}
+export function setPrefs(p: Partial<Prefs>) {
+  prefs = { ...getPrefs(), ...p }
+  try { localStorage.setItem(KEY, JSON.stringify(prefs)) } catch { /* storage blocked */ }
+  subs.forEach((f) => f())
+}
+export const usePrefs = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f) } }, getPrefs, getPrefs)
+
+/** The machine's tier, judged once from its GPU's name and memory; resolution then follows the frame time. */
+export function detectTier(): Tier {
+  const gl = document.createElement('canvas').getContext('webgl2')
+  if (!gl) return 'low'
+  const x = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).toLowerCase(), big = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number
+  gl.getExtension('WEBGL_lose_context')?.loseContext()
+  const mem = (navigator as { deviceMemory?: number }).deviceMemory ?? 8, phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900
+  if (/swiftshader|llvmpipe|softpipe|basic render/.test(name) || big < 8192) return 'low'
+  if (phone) return mem <= 4 || /mali-g[1-6]\d\b|adreno \(tm\) [1-6]/.test(name) ? 'low' : 'medium'
+  if (/nvidia|geforce|rtx|radeon rx|radeon pro|apple m\d|arc\(tm\) [ab]\d/.test(name)) return /(gt |gtx? ?[4-9]\d\d\b|mx\d)/.test(name) ? 'medium' : 'high'
+  return 'medium'
+}

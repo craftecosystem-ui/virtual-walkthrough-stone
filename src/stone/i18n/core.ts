@@ -1,0 +1,62 @@
+/** Languages without React or the browser: used by the page, the printed guide and the tests. */
+import type { FilmStop } from '../content/types'
+import { STATIONS, ZONES, type ZoneId } from '../world/plan'
+import { en, type Dict, type Key } from './en'
+
+export type Lang = 'en' | 'hi' | 'bn'
+export type AltLang = Exclude<Lang, 'en'>
+export interface Words {
+  text: Dict
+  rooms: Record<ZoneId, { name: string; line: string; about: string }>
+  /** By station id. */
+  stations: Record<string, { name: string; line: string }>
+  /** The film's lines, by their English. A line a curator has changed has no translation and stays as written. */
+  film: Record<string, string>
+}
+export const LANGS: { id: Lang; native: string; name: string; bcp47: string }[] = [
+  { id: 'en', native: 'English', name: 'English', bcp47: 'en-IN' },
+  { id: 'hi', native: 'हिन्दी', name: 'Hindi', bcp47: 'hi-IN' },
+  { id: 'bn', native: 'বাংলা', name: 'Bengali', bcp47: 'bn-IN' },
+]
+export const isLang = (v: unknown): v is Lang => v === 'en' || v === 'hi' || v === 'bn'
+export const bcp47 = (l: Lang) => LANGS.find((k) => k.id === l)!.bcp47
+
+/** What each room is, for someone who will not see it. Everything here is true of plan.ts. */
+const ABOUT: Record<ZoneId, string> = {
+  cleft: 'The way in. A winding crack in the rock, ninety-four metres long and open to the sky, which narrows and turns so that the court stays hidden until the last bend.',
+  court: 'A court sixty-eight metres wide and eighty long, cut down into the mountain from the top. A tower thirty-one metres high stands in the middle, joined to the floor it was carved from. Doors lead north, east and west.',
+  sanctum: 'The one room inside the tower, a little over seven metres square, reached by a bridge over the moat. It is lit by a single flame.',
+  hall: 'Sixty-four pillars in eight rows under a flat ceiling eleven metres high. Eight shafts let daylight down between them, and pierced screens in the side walls throw their pattern on the floor.',
+  nave: 'A long vaulted room with two rows of columns and a stone stupa at the far end. In the evening the sun comes in through a round window over the door and runs the length of the floor.',
+  marble: 'A white gallery lit by a slot in its roof, with stones set in patterns in the floor. It ends in a domed rotunda.',
+  workshop: 'A room east of the court, thirty-six metres long, entered between two pillars of the cloister and lit from three openings in its roof. Five demonstrations stand along its walls, from splitting a block to setting one stone in another.',
+  bazaar: 'The workshop’s twin on the west side of the court, the same size and lit the same way. The market desk stands at its far end.',
+  stepwell: 'A square well with five terraces going down to water. A flight of steps leads from the south edge to the pool, and a waterfall comes over the cliff on the north side.',
+  rim: 'A terrace on the edge of the cliff above the court, forty-three metres up, reached by a stair in the court’s south-east corner. It looks down on the tower and out over the canyon country.',
+}
+export const ENGLISH: Words = {
+  text: en, film: {},
+  rooms: Object.fromEntries(ZONES.map((z) => [z.id, { name: z.name, line: z.line, about: ABOUT[z.id] }])) as Words['rooms'],
+  stations: Object.fromEntries(STATIONS.map((s) => [s.id, { name: s.name, line: s.line }])),
+}
+
+export type Vars = Record<string, string | number>
+/** Fills in `{n}`. Numbers are written the way the language writes them. */
+export const fill = (s: string, vars: Vars | undefined, lang: Lang) => (vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? (typeof vars[k] === 'number' ? vars[k].toLocaleString(bcp47(lang), { useGrouping: false }) : String(vars[k])) : m)) : s)
+export interface Tongue {
+  lang: Lang
+  t: (k: Key, vars?: Vars) => string
+  room: (id: ZoneId) => Words['rooms'][ZoneId]
+  station: (id: string) => { name: string; line: string }
+  /** A line of the film as the visitor should read and hear it. */
+  say: (english: string) => string
+}
+export const tongue = (lang: Lang, w: Words): Tongue => ({
+  lang, t: (k, vars) => fill(w.text[k] ?? en[k] ?? k, vars, lang), room: (id) => w.rooms[id] ?? ENGLISH.rooms[id],
+  station: (id) => w.stations[id] ?? ENGLISH.stations[id] ?? { name: id, line: '' }, say: (s) => w.film[s] ?? s,
+})
+/** The film's stops with their lines in another language; times do not change. */
+export const filmIn = (stops: readonly FilmStop[], w: Tongue): FilmStop[] => stops.map((k) => (k.say ? { ...k, say: w.say(k.say) } : k))
+export const WORDS: Record<AltLang, () => Promise<Words>> = { hi: () => import('./hi').then((m) => m.hi), bn: () => import('./bn').then((m) => m.bn) }
+export const load = async (l: Lang): Promise<Tongue> => tongue(l, l === 'en' ? ENGLISH : await WORDS[l]())
+export type { Dict, Key }

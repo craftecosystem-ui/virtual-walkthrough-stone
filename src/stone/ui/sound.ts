@@ -1,0 +1,32 @@
+/** Where the page meets the soundscape (src/stone/sound). Nothing is downloaded or played until the visitor has clicked. */
+import type { Engine } from '../engine/engine'
+import { KEYS } from '../engine/film'
+import { get } from '../engine/state'
+import type { Cue, Work } from '../sound'
+import { tr } from '../i18n'
+import { STATIONS } from '../world/plan'
+import { Speaker } from './voice'
+
+export interface Sound { start(): void; quiet(on: boolean): void; volume(v: number): void; cue(c: Cue): void; /** a demonstration's tool, heard from its own platform */ work(c: string): void; speak(on: boolean): void; dispose(): void }
+/** Connects a soundscape to the camera; the listener is the camera, so the film sounds as right as a walk. */
+export async function openSound(e: Engine): Promise<Sound> {
+  const { Soundscape, Narrator, WORK } = await import('../sound')
+  const s = new Soundscape({ quality: e.tier === 'low' ? 'low' : 'high' }), n = new Narrator((on) => s.duck(on), KEYS), other = new Speaker(KEYS, (on) => s.duck(on))
+  let raf = 0, last = performance.now(), x = 0, z = 0, dead = false
+  const tick = (t: number) => {
+    if (dead) return
+    raf = requestAnimationFrame(tick)
+    const dt = Math.min(0.1, (t - last) / 1000), c = e.camera, m = c.matrixWorld.elements, walking = get().phase === 'walk'; last = t
+    const speed = walking && dt > 0 ? Math.min(7, Math.hypot(c.position.x - x, c.position.z - z) / dt) : 0; x = c.position.x; z = c.position.z
+    s.update({ x, y: c.position.y, z, yaw: Math.atan2(-m[8], m[10]), zone: get().zone, hour: get().hour, speed, dt })
+    const w = tr(), film = get().phase === 'film', mine = film && aloud && w.lang !== 'en'
+    if (n.enabled !== (aloud && w.lang === 'en')) n.setEnabled(aloud && w.lang === 'en')
+    if (film) n.update(e.film.t); else if (speechOn && n.enabled) n.stop()
+    if (mine) other.update(e.film.t, w); else other.stop()
+    speechOn = film
+  }
+  let speechOn = false, aloud = false
+  raf = requestAnimationFrame(tick)
+  const work = (c: string) => { let s0 = STATIONS[0], d = 1e9; for (const q of STATIONS) if (q.kind === 'making') { const k = Math.hypot(q.x - e.camera.position.x, q.z - e.camera.position.z); if (k < d) { d = k; s0 = q } } if ((WORK as readonly string[]).includes(c)) s.work(c as Work, [s0.x, 1.2, s0.z]) }
+  return { work, start: () => void s.start().catch(() => {}), quiet: (on) => s.mute(on), volume: (v) => s.setVolume(v), cue: (c) => s.cue(c), speak: (on) => { aloud = on; n.setEnabled(on && tr().lang === 'en') }, dispose: () => { dead = true; cancelAnimationFrame(raf); n.stop(); other.stop(); s.dispose() } }
+}

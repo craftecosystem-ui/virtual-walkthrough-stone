@@ -1,0 +1,255 @@
+/** Everything the page asks of the renderer. React components call these; none of them touches three.js. */
+import { Vector2, Vector3 } from 'three'
+import type { Engine } from '../engine/engine'
+import { KEYS } from '../engine/film'
+import { get, set, subscribe, type Hour } from '../engine/state'
+import type { Piece } from '../world/collection'
+import { RIM, SLOT_BY_ID, STATION_BY_ID, STATIONS, walkable, ZONES, zoneAt, type Station, type ZoneId } from '../world/plan'
+import { SITE } from '../../site'
+import { getPrefs } from './prefs'
+import type { Cue } from '../sound'
+import { tr } from '../i18n'
+
+let engine: Engine | null = null
+export const current = () => engine
+/** Seconds; curators can change the film, so it is read when needed. */
+export const filmEnd = () => KEYS[KEYS.length - 1].t
+export const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
+/** The arrival is the film's first leg: from the air, through the cleft, into the court. */
+const ARRIVED = 58
+
+/* ---- the page's own state: which sheet is open, what the film is doing, the station in front and the one in use */
+export type Sheet = 'map' | 'works' | 'todo' | 'passport' | 'book' | 'account' | 'options' | null
+export interface Shot { stage: 'preparing' | 'tracing' | 'stopping' | 'done'; k: number; url: string; room: string; name: string }
+export interface Card { url: string; name: string; title: string; link: string; blob: Blob }
+export interface Page { sheet: Sheet; film: 'arrival' | 'tour' | null; paused: boolean; toast: string; photo: Shot | null; /** Station within reach, and the one whose panel is open. */ near: string | null; station: string | null; card: Card | null }
+let page: Page = { sheet: null, film: null, paused: false, toast: '', photo: null, near: null, station: null, card: null }
+/** Something lies over the rooms: the museum's own keys wait. */
+export const covered = () => !!(page.sheet || page.photo || page.card)
+const subs = new Set<() => void>()
+export const getPage = () => page
+export const onPage = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
+export function setPage(p: Partial<Page>) { page = { ...page, ...p }; subs.forEach((f) => f()) }
+let toastT = 0
+export function toast(t: string) { window.clearTimeout(toastT); setPage({ toast: t }); toastT = window.setTimeout(() => setPage({ toast: '' }), 3200) }
+
+/** Set by the page once the soundscape is connected. */
+let noise: ((c: Cue) => void) | null = null
+export const onCue = (f: ((c: Cue) => void) | null) => { noise = f }
+export const cue = (c: Cue) => { if (getPrefs().sound) noise?.(c) }
+
+/* ---- lifecycle */
+let idle = 0
+export function attach(e: Engine) {
+  engine = e
+  void fetch('/pieces/full.json').then((r) => (r.ok ? r.json() : {})).then((j: Record<string, number>) => { sizes = j }).catch(() => {})
+  // The film as the page needs it: it can be paused, and with motion reduced it is shown as a sequence of still views.
+  const step = e.film.update.bind(e.film); let clock = 0
+  e.film.update = (dt) => {
+    if (get().phase === 'ready') { idle += dt; e.film.t = 1.6 - 1.6 * Math.cos(idle * 0.09); return step(0) } // behind the entry screen: a slow drift over the mountain
+    if (page.paused) return step(0)
+    if (!get().still) { clock = e.film.t; return step(dt) }
+    if (Math.abs(clock - e.film.t) > 14) clock = e.film.t
+    clock += dt; if (clock >= e.film.end) { e.film.t = e.film.end; return step(0) }
+    let at = 0; for (const k of KEYS) if (k.say && k.t <= clock) at = k.t
+    e.film.t = at; step(0)
+  }
+  let was = get()
+  const off = subscribe(() => { const s = get(); if (s.open !== was.open) { cue(s.open ? 'inspect-open' : 'inspect-close'); if (!s.open) for (const o of e.scene.children) o.visible = true } // the lamp view hides everything else and leaves the sky hidden; the engine culls the rest itself on the next frame
+     if (s.hour !== was.hour && s.phase !== 'loading') cue('hour'); was = s; if (page.film && get().phase !== 'film') setPage({ film: null, paused: false }) })
+  return () => { off(); shutter?.abort(); closePhoto(); cancelAnimationFrame(fading); pending = null; if (engine === e) engine = null; setPage({ film: null, sheet: null, paused: false, station: null, near: null }) }
+}
+/** The view behind the entry screen. */
+export function backdrop() { engine?.film.play(0, filmEnd()); set({ phase: 'ready' }) }
+
+let fading = 0, began = 0, pending: (() => void) | null = null
+/** Dip to black, change, come back: the only way the view ever jumps. A second request before the dark replaces the first. */
+export function cut(change: () => void) {
+  const e = engine; if (!e) return
+  shutter?.abort()
+  if (document.hidden) { cancelAnimationFrame(fading); pending = null; e.post.fade = 1; change(); return }
+  if (pending) { pending = change; return }
+  cancelAnimationFrame(fading); pending = change; began = performance.now() - (1 - e.post.fade) * 240
+  const run = () => {
+    const t = (performance.now() - began) / 240
+    if (t >= 1 && pending) { const f = pending; pending = null; f() }
+    e.post.fade = t < 1 ? 1 - t : Math.min(1, t - 1)
+    if (t < 2) fading = requestAnimationFrame(run); else e.post.fade = 1
+  }
+  run()
+}
+function walk() { const e = engine!; if (page.station) setPage({ station: null }); if (e.film.playing) e.film.stop(); if (get().phase === 'inspect') e.closePiece(); set({ phase: 'walk', caption: '' }) }
+
+export interface Link { piece?: string; station?: string; zone?: ZoneId; at?: [number, number, number, number]; hour?: Hour }
+/** `#object=<id>`, `#zone=<id>`, `#do=<station>` (printed QR labels and curators' links) and `?at=x,z,yaw,pitch&hour=gold`. */
+export function readLink(): Link {
+  const out: Link = {}, q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.replace(/^#\/?/, ''))
+  const id = h.get('object') ?? h.get('piece') ?? q.get('piece'), z = h.get('zone') ?? q.get('room'), hr = q.get('hour')
+  if (id) out.piece = id
+  const act = h.get('do'); if (act && STATION_BY_ID[act]) out.station = act
+  if (z && ZONES.some((k) => k.id === z)) out.zone = z as ZoneId
+  if (hr === 'day' || hr === 'gold' || hr === 'night') out.hour = hr
+  const at = (q.get('at') ?? '').split(',').map(Number)
+  if (!out.piece && !out.zone && !out.station && at.length >= 3 && at.every(Number.isFinite) && walkable(at[0], at[1])) out.at = [at[0], at[1], at[2], at[3] ?? 0]
+  return out
+}
+export function enter({ arrival = true }: { arrival?: boolean } = {}) {
+  const e = engine; if (!e) return
+  const l = readLink(); if (l.hour) e.setHour(l.hour)
+  if (l.at || l.piece || l.zone || l.station) return cut(() => { walk(); if (l.at) e.teleport(...l.at); else if (l.piece && get().pieces.some((p) => p.id === l.piece)) { standBefore(l.piece); e.openPiece(l.piece) } else if (l.station) standAt(l.station); else goRoom(l.zone ?? 'court') })
+  if (!arrival || getPrefs().still) return cut(() => { walk(); goRoom('cleft') })
+  setPage({ film: 'arrival', paused: false }); e.film.play(Math.min(e.film.t, 4), Math.min(ARRIVED, filmEnd()))
+}
+export function playFilm() { const e = engine; if (!e) return; cut(() => { walk(); setPage({ film: 'tour', paused: false, sheet: null }); e.film.play(0, filmEnd()) }) }
+/** The studio's "play from here". */
+export function playFrom(t: number) { const e = engine; if (!e) return; cut(() => { walk(); setPage({ film: 'tour', paused: false, sheet: null }); e.film.play(Math.max(0, Math.min(t, filmEnd() - 1)), filmEnd()) }) }
+export function leaveFilm() { const e = engine; if (!e?.film.playing) return; const arrival = page.film === 'arrival'; cut(() => { if (arrival) { walk(); goRoom('court') } else e.film.leave() }) }
+export function seekFilm(k: number) { if (engine?.film.playing) engine.film.t = Math.max(0, Math.min(filmEnd() - 0.2, k * filmEnd())) }
+
+function goRoom(z: ZoneId) { engine!.visitor.goTo(z) }
+export function visitRoom(z: ZoneId) { cut(() => { walk(); goRoom(z) }); setPage({ sheet: null }) }
+
+/** The stair in the court's south-east cloister leads to the terrace above it. */
+export function stairs(): 'up' | 'down' | null {
+  const e = engine; if (!e || get().phase !== 'walk') return null
+  if (get().zone === 'rim') return 'down'
+  return Math.hypot(e.visitor.pos.x - RIM.door[0], e.visitor.pos.z - RIM.door[1]) < 1.2 ? 'up' : null
+}
+export function takeStairs() {
+  const way = stairs(); if (!way) return
+  cut(() => {
+    if (way === 'up') return goRoom('rim')
+    const [x, z] = RIM.door, obs = engine!.obstacles()
+    for (const [dx, dz] of [[0, 0], [-0.6, -0.4], [-1, -0.8], [-1.6, -1.2]]) if (walkable(x + dx, z + dz, obs)) return engine!.teleport(x + dx, z + dz, 300)
+    goRoom('court')
+  })
+}
+
+/** Stand in front of a work, as far back as its size asks for and the room allows. */
+export function standBefore(id: string) {
+  const p = get().pieces.find((x) => x.id === id), s = p && SLOT_BY_ID[p.slot]; if (p && s) face(s, Math.max(2, p.height * 1.25 + 0.6), s.y + p.height * 0.5)
+}
+/** Stand in front of a demonstration, a game or the market desk. */
+function standAt(id: string) { const s = STATION_BY_ID[id]; if (s) face(s, s.r + (s.kind === 'making' ? 2.1 : 1.2), s.kind === 'making' ? 1.2 : 1.1) }
+/** `want` metres from something, on the side it faces, looking at the height that matters. */
+function face(s: { x: number; z: number; yaw: number; zone: ZoneId }, want: number, height: number) {
+  const e = engine!, obs = e.obstacles()
+  for (let r = 0; r < 14; r++) for (const turn of [0, 20, -20, 45, -45, 80, -80]) {
+    const d = want + (r % 2 ? 1 : -1) * Math.ceil(r / 2) * 0.35, a = ((s.yaw + turn) * Math.PI) / 180, x = s.x + Math.sin(a) * d, z = s.z - Math.cos(a) * d
+    if (d > 0.9 && walkable(x, z, obs) && zoneAt(x, z) === s.zone) { const eye = 1.66, dy = height - eye; e.teleport(x, z, s.yaw + turn + 180, Math.max(-30, Math.min(40, (Math.atan2(dy, d) * 180) / Math.PI))); return }
+  }
+  e.visitor.goTo(s.zone)
+}
+export function visitPiece(id: string, open = false) { cut(() => { walk(); standBefore(id); if (open) engine?.openPiece(id) }); setPage({ sheet: null }) }
+const FOLLOW = 1.8
+/** One step of walking along with somebody: on foot when they are near and in sight, by a cut when they are not. */
+let jumped = 0
+export function walkWith(x: number, z: number) {
+  const e = engine, now = performance.now(); if (!e || get().phase !== 'walk' || covered() || page.station) return
+  const v = e.visitor.pos, obs = e.obstacles(), d = Math.hypot(x - v.x, z - v.z); if (d < 2.8) return
+  const n = Math.ceil(d / 0.4); let clear = d < 16; for (let i = 1; i < n && clear; i++) clear = walkable(v.x + ((x - v.x) * i) / n, v.z + ((z - v.z) * i) / n, obs) || i * 0.4 > d - 1
+  if (clear) { const k = (d - FOLLOW) / d, px = v.x + (x - v.x) * k, pz = v.z + (z - v.z) * k; if (walkable(px, pz, obs)) return e.visitor.walkTo(px, pz) }
+  if (now - jumped < 4000 || (d < 7 && zoneAt(x, z) === zoneAt(v.x, v.z))) return
+  for (const r of [FOLLOW, 2.6, 1.2]) for (let a = 0; a < 8; a++) { const px = x + Math.sin(a * 0.785) * r, pz = z + Math.cos(a * 0.785) * r; if (zoneAt(px, pz) === zoneAt(x, z) && walkable(px, pz, obs)) { jumped = now; return cut(() => { walk(); e.teleport(px, pz, (Math.atan2(x - px, -(z - pz)) * 180) / Math.PI) }) } }
+}
+/** "Take me there". */
+export function visitStation(id: string) { cut(() => { walk(); standAt(id) }); setPage({ sheet: null }) }
+export function openPiece(id: string) { setPage({ station: null }); engine?.openPiece(id) }
+
+/* ---- things to do */
+const REACH = 2.4
+/** The station the visitor stands at and is turned towards. */
+export function stationHere(): Station | null {
+  const e = engine; if (!e || get().phase !== 'walk') return null
+  const { pos, yaw } = e.visitor; let best: Station | null = null, d0 = 1e9
+  for (const s of STATIONS) { const dx = s.x - pos.x, dz = s.z - pos.z, d = Math.hypot(dx, dz); if (d < s.r + REACH && d < d0 && s.zone === get().zone && (dx * Math.sin(yaw) - dz * Math.cos(yaw)) / d > 0.35) { best = s; d0 = d } }
+  return best
+}
+/** Metres from the visitor to a station's edge. */
+export const stationAway = (s: Station) => { const p = engine?.visitor.pos; return p ? Math.hypot(s.x - p.x, s.z - p.z) - s.r : 1e9 }
+/** What Enter means here: the nearer of the station and the work in front. */
+export function nearest(): { station: string } | { piece: string } | null {
+  const w = get().near, st = page.near ? STATION_BY_ID[page.near] : null, p = w ? get().pieces.find((x) => x.id === w && !x.held) : null, v = engine?.visitor.pos
+  if (!st) return p ? { piece: p.id } : null
+  const s = p && SLOT_BY_ID[p.slot]; if (!p || !s || !v) return { station: st.id }
+  return Math.hypot(s.x - v.x, s.z - v.z) - s.r < stationAway(st) ? { piece: p.id } : { station: st.id }
+}
+export function openStation(id: string) { if (STATION_BY_ID[id] && get().phase === 'walk') { cue('inspect-open'); setPage({ station: id, sheet: null }) } }
+export function closeStation() { if (page.station) { cue('inspect-close'); setPage({ station: null }) } }
+let turning = 0
+/** Turn, without hurry, to look at a point on the floor plan. */
+export function turnTo(x: number, z: number, pitch = -0.12) {
+  const e = engine; if (!e) return
+  cancelAnimationFrame(turning); const v = e.visitor, y0 = v.yaw, p0 = v.pitch; let d = (Math.atan2(x - v.pos.x, -(z - v.pos.z)) - y0) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2
+  if (get().still) { v.yaw = y0 + d; v.pitch = pitch; return }
+  const t0 = performance.now(), run = () => { const k = Math.min(1, (performance.now() - t0) / 700), q = k * k * (3 - 2 * k); if (get().phase !== 'walk') return; v.yaw = y0 + d * q; v.pitch = p0 + (pitch - p0) * q; if (k < 1) turning = requestAnimationFrame(run) }
+  run()
+}
+export const stopTurning = () => cancelAnimationFrame(turning)
+export function closePiece() { engine?.closePiece() }
+/** The works of one room in the order they stand, for "next" and "previous". */
+export function neighbours(id: string): [Piece, Piece] | null {
+  const all = get().pieces.filter((p) => !p.held && SLOT_BY_ID[p.slot]), p = all.find((x) => x.id === id); if (!p) return null
+  const z = SLOT_BY_ID[p.slot].zone, room = all.filter((x) => SLOT_BY_ID[x.slot].zone === z), i = room.indexOf(p)
+  return room.length < 2 ? null : [room[(i + room.length - 1) % room.length], room[(i + 1) % room.length]]
+}
+export function setHour(h: Hour) { engine?.setHour(h) }
+
+/** Which works have a full-detail file (written by the export; the browser already has it from the renderer's own request). */
+let sizes: Record<string, number> = {}
+/** True while the scan's every triangle is still on its way; false once it is here, or where this device or work has none. */
+export const detailComing = (id: string) => { const e = engine, q = e?.placed.get(id); return !!q && !q.full && e!.tier !== 'low' && !!sizes[q.piece.model.split('/').pop() ?? ''] }
+
+/** What a keyboard or touch visitor is facing. */
+const mid = new Vector2(0, 0), to = new Vector3(), dir = new Vector3()
+export function facing(): string | null {
+  const e = engine; if (!e || get().phase !== 'walk') return null
+  const hit = e.pick(mid, 6); if (hit) return hit.piece.id
+  let best: string | null = null, score = 0.86; e.camera.getWorldDirection(dir)
+  for (const p of get().pieces) { const s = SLOT_BY_ID[p.slot]; if (!s || p.held || s.zone !== get().zone) continue; to.set(s.x, s.y + p.height / 2, s.z).sub(e.camera.position); const d = to.length(); if (d > 6) continue; const k = to.normalize().dot(dir) - d * 0.012; if (k > score) { score = k; best = p.id } }
+  return best
+}
+
+/* ---- taking something home */
+export const save = (b: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000) }
+/** The picture exactly as it is on the screen, at once. */
+export function saveView() {
+  const e = engine; if (!e || page.photo) return
+  e.frame(1e-4); const s = get()
+  e.canvas.toBlob((b) => { if (b) { save(b, `${SITE.fileStem}-${s.open ?? s.zone}.jpg`); toast(tr().t('photo.saved')) } else toast(tr().t('photo.unsaved')) }, 'image/jpeg', 0.94)
+}
+let shutter: AbortController | null = null, taken: Blob | null = null
+/** The light tier's graphics cards are too slow to trace a picture. */
+export const canPhotograph = () => !!engine && engine.tier !== 'low'
+/** Holds the view and traces its light. On the light tier, and with a work open under the lamp, it saves the view as it is. */
+export async function photograph() {
+  const e = engine; if (!e || page.photo || pending) return
+  if (!canPhotograph() || get().phase !== 'walk') return saveView()
+  const stop = (shutter = new AbortController()), zone = get().zone, room = tr().room(zone).name
+  setPage({ sheet: null, photo: { stage: 'preparing', k: 0, url: '', room, name: `${SITE.fileStem}-${zone}.png` } })
+  try {
+    const b = await e.photograph({ signal: stop.signal, type: 'image/png', onProgress: (k) => { const now = getPage().photo; if (k > 0 && now && !stop.signal.aborted) setPage({ photo: { ...now, stage: 'tracing', k } }) } })
+    const now = getPage().photo
+    if (stop.signal.aborted || engine !== e || !now) { if (engine === e) closePhoto(); return }
+    taken = b; setPage({ photo: { ...now, stage: 'done', k: 1, url: URL.createObjectURL(b) } })
+  } catch (x) {
+    if (engine !== e) return
+    closePhoto()
+    const why = x instanceof Error ? x.message : String(x)
+    if (stop.signal.aborted) return
+    if (why === 'cancelled') toast(tr().t('photo.resized')) // the engine stops by itself when its picture changes size
+    else { console.warn('photograph', x); toast(tr().t('photo.failed', { why })) }
+  } finally { if (shutter === stop) shutter = null }
+}
+export function stopPhoto() { if (!shutter || !page.photo) return; shutter.abort(); setPage({ photo: { ...page.photo, stage: 'stopping' } }) }
+export function closePhoto() { if (page.photo?.url) URL.revokeObjectURL(page.photo.url); taken = null; if (page.photo) setPage({ photo: null }) }
+export function downloadPhoto() { if (taken && page.photo) save(taken, page.photo.name) }
+/** The address of this spot, or of the work that is open. */
+export function hereLink(): string {
+  const e = engine; if (!e) return location.href
+  const s = get(), v = e.visitor, deg = (r: number) => Math.round((r * 180) / Math.PI), u = new URL('/gallery', location.origin)
+  if (s.hour !== 'day') u.searchParams.set('hour', s.hour)
+  if (s.open) u.hash = `object=${encodeURIComponent(s.open)}`; else u.searchParams.set('at', [v.pos.x.toFixed(1), v.pos.z.toFixed(1), ((deg(v.yaw) % 360) + 360) % 360, deg(v.pitch)].join(','))
+  return u.href
+}
+export async function copyLink(href = hereLink()) { try { await navigator.clipboard.writeText(href); toast(tr().t('link.copied')) } catch { toast(href) } }

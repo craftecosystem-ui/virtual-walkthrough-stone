@@ -1,0 +1,54 @@
+'use client'
+import { useEffect, useRef, useState } from 'react'
+import { get, useStone } from '../engine/state'
+import { useT, type Key } from '../i18n'
+import { makeCard } from './Card'
+import { licenceUrl, scaleNote, sourceLink } from './content'
+import { keep, useDesk } from './desk'
+import { Thread } from './GuestBook'
+import { closePiece, current, detailComing, neighbours, visitPiece } from './session'
+
+const LAMPS: [Key, number, number][] = [['lamp.left', -0.95, 0.15], ['lamp.above', 0, 0.95], ['lamp.right', 0.95, 0.15], ['lamp.front', 0.05, 0.1]]
+/** A work, close to, under the visitor's own lamp. */
+export function Inspect() {
+  const w = useT(), { t } = w, { kept, online } = useDesk(), [notes, setNotes] = useState(false)
+  const id = useStone((s) => s.open), p = useStone((s) => s.pieces.find((x) => x.id === s.open)), head = useRef<HTMLHeadingElement>(null), [lamp, setLamp] = useState({ x: -0.62, y: 0.42 }), [shut, setShut] = useState(false)
+  useEffect(() => { if (id) { head.current?.focus({ preventScroll: true }); setLamp({ x: -0.62, y: 0.42 }); setNotes(false) } }, [id])
+  const [coming, setComing] = useState(false)
+  useEffect(() => { if (!id) return; const f = () => setComing(detailComing(id)), k = setInterval(f, 300); f(); return () => clearInterval(k) }, [id])
+  // the panel covers part of the picture: move the picture's centre to the middle of what is left
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const c = current()?.camera, el = panel.current; if (!id || !c || !el) return
+    const fit = () => { const w = innerWidth, h = innerHeight, side = el.offsetWidth < w - 8; c.setViewOffset(w, h, side ? el.offsetWidth / 2 : 0, side ? 0 : el.offsetHeight / 2, w, h) }
+    const ro = new ResizeObserver(fit); ro.observe(el); fit()
+    return () => { ro.disconnect(); c.clearViewOffset() }
+  }, [id])
+  if (!p) return null
+  const near = neighbours(p.id), move = (x: number, y: number) => { setLamp({ x, y }); current()?.lamp(x, y) }, src = sourceLink(p), lic = licenceUrl(p.license)
+  const facts = ([['work.place', p.place], ['work.date', p.date], ['work.stone', p.material]] as const).filter((f) => f[1])
+  return (
+    <aside ref={panel} data-ui className="st-piece" data-shut={shut || undefined} aria-labelledby="st-piece-title">
+      <header><h2 id="st-piece-title" lang="en" ref={head} tabIndex={-1}>{p.title}</h2><p className="st-detail" role="status">{coming && t('work.loading')}</p>
+        <p className="st-row"><button type="button" className="st-btn st-only-small" aria-expanded={!shut} onClick={() => setShut(!shut)}>{t(shut ? 'work.read' : 'work.look')}</button><button type="button" className="st-btn st-btn--lit" onClick={closePiece}>{t('work.back')}</button></p></header>
+      <div className="st-piece__body">
+        {p.text && <p className="st-piece__text" lang="en">{p.text}</p>}
+        {facts.length > 0 && <dl className="st-facts">{facts.map(([k, v]) => <div key={k}><dt>{t(k)}</dt><dd>{v}</dd></div>)}</dl>}
+        <p className="st-hint">{scaleNote(p, w)}</p>
+        <p className="st-row"><button type="button" className="st-btn" aria-pressed={kept.has(p.id)} onClick={() => void keep(p.id)}>{t(kept.has(p.id) ? 'work.kept' : 'work.keep')}</button><button type="button" className="st-btn" onClick={() => void makeCard()}>{t('work.share')}</button></p>
+        {!p.confirmed && <p className="st-hint">{t('work.unconfirmed')}</p>}
+        <section className="st-lamp" aria-labelledby="st-lamp-h"><h3 id="st-lamp-h">{t('lamp.title')}</h3>
+          <p className="st-hint">{t('lamp.hint')}</p>
+          <p className="st-row">{LAMPS.map(([n, x, y]) => <button key={n} type="button" className="st-btn" onClick={() => move(x, y)}>{t(n)}</button>)}</p>
+          <label className="st-range">{t('lamp.x')}<input type="range" min="-0.95" max="0.95" step="0.05" value={lamp.x} onChange={(e) => move(+e.target.value, lamp.y)} /></label>
+          <label className="st-range">{t('lamp.y')}<input type="range" min="-0.95" max="0.95" step="0.05" value={lamp.y} onChange={(e) => move(lamp.x, +e.target.value)} /></label>
+          <p className="st-row"><button type="button" className="st-btn" onClick={() => current()?.orbit(-0.35, 0)}>{t('lamp.turnLeft')}</button><button type="button" className="st-btn" onClick={() => current()?.orbit(0.35, 0)}>{t('lamp.turnRight')}</button><button type="button" className="st-btn" onClick={() => current()?.zoom(0.8)}>{t('lamp.nearer')}</button><button type="button" className="st-btn" onClick={() => current()?.zoom(1.25)}>{t('lamp.further')}</button></p>
+        </section>
+        <p className="st-credit">{p.credit}{p.license && p.license !== 'Workshop' && <>. {lic ? <a href={lic} target="_blank" rel="noopener noreferrer license">{p.license}</a> : p.license}</>}{src && <>. <a href={src} target="_blank" rel="noopener noreferrer">{t('work.source')}</a></>}</p>
+        {online && <details className="st-notes" key={p.id} onToggle={(e) => setNotes(e.currentTarget.open)}><summary>{t('book.notes')}</summary>{notes && <Thread work={p.id} />}</details>}
+      </div>
+      {near && <nav aria-label={t('work.inroom')}><button type="button" className="st-btn" onClick={() => visitPiece(near[0].id, true)}><small>{t('work.previous')}</small>{near[0].title}</button><button type="button" className="st-btn" onClick={() => visitPiece(near[1].id, true)}><small>{t('work.next')}</small>{near[1].title}</button></nav>}
+    </aside>
+  )
+}
+export const nextPiece = (d: 0 | 1) => { const id = get().open, n = id && neighbours(id); if (n) visitPiece(n[d].id, true) }

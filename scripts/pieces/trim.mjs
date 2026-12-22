@@ -1,0 +1,99 @@
+/**
+ * Cuts away what the camera caught besides the sculpture: a scale board, a patch of ground, a wall, a loose rod.
+ * trim.json lists the cuts per piece; finish.mjs and full.mjs make the same ones, after turning and before sizing.
+ * All numbers are fractions of the turned scan's box (x left to right, y up, z back to front), so every level agrees.
+ *   planes:  [nx, ny, nz, d]      keep what has nx*x + ny*y + nz*z >= d; triangles are split, so the edge is clean
+ *   front:   [[x,y],…]            a convex outline seen from the front, anticlockwise; keep what is inside
+ *   cap:     [x,y,z]              close the holes the planes leave, in the colour of the stone nearest this point
+ *   boxes:   [x0,x1,y0,y1,z0,z1]  drop the triangles whose middle lies inside
+ *   foot:    { y, poly: [[x,z],…] } below y, keep only what stands on this outline (triangles are split along y)
+ *   islands: 0.02                 drop loose pieces with less than this share of the largest one's surface
+ */
+import { getBounds } from '@gltf-transform/core'
+import { ShapeUtils, Vector2 } from 'three'
+
+const SEM = ['POSITION', 'TEXCOORD_0', 'NORMAL']
+export function trim(doc, spec) {
+  if (!spec) return 0
+  const root = doc.getRoot(), b = getBounds(root.listScenes()[0]), size = b.max.map((v, i) => v - b.min[i] || 1), buf = root.listBuffers()[0]
+  const prims = root.listMeshes().flatMap((m) => m.listPrimitives().map((p) => [m, p]))
+  const planes = [...(spec.planes ?? []), ...(spec.front ?? []).map(([x, y], i, P) => { const [u, v] = P[(i + 1) % P.length]; return [y - v, u - x, 0, (y - v) * x + (u - x) * y] })]
+  let cut = 0
+  const soups = prims.map(([, p]) => {
+    const sem = SEM.filter((s) => p.getAttribute(s)), n = sem.map((s) => p.getAttribute(s).getElementSize()), w = n.reduce((a, c) => a + c, 0), N = p.getAttribute('POSITION').getCount()
+    const v = [], e = []
+    for (let i = 0; i < N; i++) sem.forEach((s) => { p.getAttribute(s).getElement(i, e); for (let k = 0; k < p.getAttribute(s).getElementSize(); k++) v.push(e[k]) })
+    const ix = p.getIndices(); return { sem, n, w, v, t: ix ? Array.from(ix.getArray()) : Array.from({ length: N }, (_, i) => i) }
+  })
+  const at = (s, i, k) => (s.v[i * s.w + k] - b.min[k]) / size[k]
+  /** Splits a soup by a signed distance; returns the triangles on either side. */
+  const split = (s, dist, rim) => {
+    const keep = [], drop = [], seam = new Map()
+    const mid = (i, j, di, dj) => { const a = Math.min(i, j), c = Math.max(i, j), key = a * 4294967296 + c; let r = seam.get(key); if (r === undefined) { const f = i < j ? di / (di - dj) : dj / (dj - di); r = s.v.length / s.w; for (let k = 0; k < s.w; k++) s.v.push(s.v[a * s.w + k] * (1 - f) + s.v[c * s.w + k] * f); seam.set(key, r) } return r }
+    for (let q = 0; q < s.t.length; q += 3) {
+      const T = [s.t[q], s.t[q + 1], s.t[q + 2]], D = T.map(dist)
+      if (D.every((d) => d >= 0)) { keep.push(...T); continue }
+      if (D.every((d) => d < 0)) { drop.push(...T); continue }
+      const A = [], B = [], M = []
+      for (let k = 0; k < 3; k++) { const j = (k + 1) % 3; (D[k] >= 0 ? A : B).push(T[k]); if (D[k] >= 0 !== D[j] >= 0) { const m = mid(T[k], T[j], D[k], D[j]); A.push(m); B.push(m); M.push(m) } }
+      if (rim && M.length === 2) rim.push(M.map((i) => [0, 1, 2].map((k) => s.v[i * s.w + k])))
+      for (const [P, out] of [[A, keep], [B, drop]]) for (let k = 2; k < P.length; k++) out.push(P[0], P[k - 1], P[k])
+    }
+    return [keep, drop]
+  }
+  /** Fills the outlines a cut left open: loops by position, inner ones as holes, all in one colour of the stone. */
+  const close = (rim, n) => {
+    const key = (p) => p.map((v, k) => Math.round(((v - b.min[k]) / size[k]) * 2e5)).join(), at3 = new Map(), next = new Map()
+    for (const [p, q] of rim) { const a = key(p), c = key(q); if (a === c) continue; at3.set(a, p).set(c, q); for (const [x, y] of [[a, c], [c, a]]) next.set(x, [...(next.get(x) ?? []), y]) }
+    const loops = [], done = new Set()
+    for (const from of next.keys()) { if (done.has(from)) continue; const loop = []; let k = from; while (k) { done.add(k); loop.push(at3.get(k)); k = next.get(k).find((x) => !done.has(x)) } if (loop.length > 3) loops.push(loop) }
+    // the plane's own axes, in metres of the scan
+    const N = n.map((v, k) => v / size[k]), len = Math.hypot(...N), z = N.map((v) => v / len), u0 = Math.abs(z[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]
+    const cross = (a, c) => [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]], x = cross(u0, z), xl = Math.hypot(...x), X = x.map((v) => v / xl), Y = cross(z, X), dot = (a, c) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2]
+    const flat = loops.map((l) => ({ l, p: l.map((q) => new Vector2(dot(q, X), dot(q, Y))) })).map((o) => ({ ...o, a: Math.abs(ShapeUtils.area(o.p)) })).sort((a, c) => c.a - a.a).filter((o, _, all) => o.a > all[0].a * 1e-4)
+    const within = (o, q) => inside(o.p.map((v) => [v.x, v.y]), q.x, q.y), outer = []
+    for (const o of flat) { const host = outer.find((h) => within(h, o.p[0])); if (host && !host.holes.some((h) => within(h, o.p[0]))) host.holes.push(o); else outer.push({ ...o, holes: [] }) }
+    let best = Infinity, home = soups[0], vi = 0
+    for (const s of soups) for (const i of s.t) { const e = Math.hypot(...spec.cap.map((c, k) => (at(s, i, k) - c))); if (e < best) { best = e; home = s; vi = i } }
+    for (const o of outer) {
+      const pts = [o.l, ...o.holes.map((h) => h.l)].flat(), flatP = [o.p, ...o.holes.map((h) => h.p)].flat(), base = home.v.length / home.w
+      for (const p of pts) for (let k = 0; k < home.w; k++) home.v.push(k < 3 ? p[k] : home.v[vi * home.w + k])
+      for (const [a, c, e] of ShapeUtils.triangulateShape(o.p, o.holes.map((h) => h.p))) { const A = flatP[a], C = flatP[c], E = flatP[e], up = (C.x - A.x) * (E.y - A.y) - (C.y - A.y) * (E.x - A.x) > 0; home.t.push(base + a, base + (up ? e : c), base + (up ? c : e)) }
+    }
+  }
+  const inside = (poly, x, z) => { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) r = !r } return r }
+  const middle = (s, t, q, k) => (at(s, t[q], k) + at(s, t[q + 1], k) + at(s, t[q + 2], k)) / 3
+  const filter = (s, t, ok) => { const o = []; for (let q = 0; q < t.length; q += 3) if (ok(q)) o.push(t[q], t[q + 1], t[q + 2]); return o }
+  for (const [x, y, z, d] of planes) {
+    const rim = []
+    for (const s of soups) { const [keep, drop] = split(s, (i) => x * at(s, i, 0) + y * at(s, i, 1) + z * at(s, i, 2) - d, rim); s.t = keep; cut += drop.length / 3 }
+    if (spec.cap && rim.length) close(rim, [x, y, z])
+  }
+  for (const s of soups) {
+    const before = s.t.length
+    for (const B of spec.boxes ?? []) s.t = filter(s, s.t, (q) => { for (let k = 0; k < 3; k++) { const m = middle(s, s.t, q, k); if (m < B[k * 2] || m > B[k * 2 + 1]) return true } return false })
+    for (const f of [spec.foot ?? []].flat()) { const [up, low] = split(s, (i) => at(s, i, 1) - f.y); s.t = up.concat(filter(s, low, (q) => inside(f.poly, middle(s, low, q, 0), middle(s, low, q, 2)))) }
+    cut += (before - s.t.length) / 3
+  }
+  if (spec.islands) {
+    // joined by position, across texture seams and materials
+    const id = new Map(), up = [], find = (a) => { while (up[a] !== a) a = up[a] = up[up[a]]; return a }, K = 20000
+    const node = (s, i) => { const k = `${Math.round(at(s, i, 0) * K)},${Math.round(at(s, i, 1) * K)},${Math.round(at(s, i, 2) * K)}`; let r = id.get(k); if (r === undefined) { r = up.length; up.push(r); id.set(k, r) } return r }
+    const area = new Map(), nodes = soups.map((s) => s.t.map((i) => node(s, i)))
+    for (const n of nodes) for (let q = 0; q < n.length; q += 3) { const a = find(n[q]); up[find(n[q + 1])] = a; up[find(n[q + 2])] = a }
+    const tri = (s, q) => { const P = [0, 1, 2].map((c) => [0, 1, 2].map((k) => s.v[s.t[q + c] * s.w + k])), u = P[1].map((v, k) => v - P[0][k]), w = P[2].map((v, k) => v - P[0][k]); return Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / 2 }
+    soups.forEach((s, k) => { for (let q = 0; q < s.t.length; q += 3) { const r = find(nodes[k][q]); area.set(r, (area.get(r) ?? 0) + tri(s, q)) } })
+    const least = Math.max(...area.values()) * spec.islands
+    soups.forEach((s, k) => { const n = s.t.length; s.t = filter(s, s.t, (q) => area.get(find(nodes[k][q])) >= least); cut += (n - s.t.length) / 3 })
+  }
+  prims.forEach(([m, p], k) => {
+    const s = soups[k]
+    if (!s.t.length) { m.removePrimitive(p); p.dispose(); return }
+    const seen = new Map(), ix = new Uint32Array(s.t.length), used = []
+    s.t.forEach((i, q) => { let r = seen.get(i); if (r === undefined) { r = used.length; used.push(i); seen.set(i, r) } ix[q] = r })
+    let o = 0
+    s.sem.forEach((name, a) => { const n = s.n[a], arr = new Float32Array(used.length * n); used.forEach((i, r) => { for (let e = 0; e < n; e++) arr[r * n + e] = s.v[i * s.w + o + e] }); p.setAttribute(name, doc.createAccessor().setType(n === 2 ? 'VEC2' : 'VEC3').setArray(arr).setBuffer(buf)); o += n })
+    p.setIndices(doc.createAccessor().setType('SCALAR').setArray(ix).setBuffer(buf))
+  })
+  return Math.round(cut)
+}

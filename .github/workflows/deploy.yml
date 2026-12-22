@@ -1,0 +1,39 @@
+# Checks only. This repository was started from the clay pavilion's, whose workflow migrated a shared production
+# database and deployed to Vercel. Those jobs are removed, not disabled: no secret set on this repository, by
+# mistake or by copy, can make a push here change another museum's site or database.
+#
+# To give this museum its own deployment, create its own Vercel project first, then add a deploy job that names
+# that project's id in the file and fails when VERCEL_PROJECT_ID is anything else.
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  verify:
+    name: typecheck + lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      # Unit tests (tests/unit): no database, a few seconds.
+      - run: npm test

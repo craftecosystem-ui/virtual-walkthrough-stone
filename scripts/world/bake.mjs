@@ -1,0 +1,158 @@
+/**
+ * Bakes the museum: geometry (geometry.mjs) + multi-bounce light -> public/world/*.glb + manifest.json
+ *   node scripts/world/bake.mjs [--rays 128] [--draft]
+ * Per vertex, four light transports are stored apart, so the hour can change at run time for free:
+ *   sky (all bounces) · day sun (indirect) · evening sun (indirect) · lamps (direct + indirect), plus near occlusion.
+ * Direct sun is not baked: the browser draws one shadow map once per hour. Rays are traced once and their hits kept,
+ * so every extra bounce is a table look-up, not another trace.
+ */
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { createHash } from 'node:crypto'
+import * as THREE from 'three'
+import { MeshBVH } from 'three-mesh-bvh'
+import { MeshoptEncoder } from 'meshoptimizer'
+import { ALBEDO, build } from './geometry.mjs'
+import * as P from '../../src/stone/world/plan.ts'
+
+const OUT = path.resolve(import.meta.dirname, '../../public/world')
+const argv = process.argv.slice(2), arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? Number(argv[i + 1]) : d }
+const DRAFT = argv.includes('--draft')
+
+function bvhOf(pos, idx) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1))
+  return new MeshBVH(g, { maxLeafTris: 6, indirect: true })
+}
+const G = (1 + Math.sqrt(5)) / 2
+function frame(n) { const s = Math.abs(n[1]) < 0.95 ? [0, 1, 0] : [1, 0, 0], t = [s[1] * n[2] - s[2] * n[1], s[2] * n[0] - s[0] * n[2], s[0] * n[1] - s[1] * n[0]], l = Math.hypot(...t); t[0] /= l; t[1] /= l; t[2] /= l; return [t, [n[1] * t[2] - n[2] * t[1], n[2] * t[0] - n[0] * t[2], n[0] * t[1] - n[1] * t[0]]] }
+/** A hanging ring is six flames, not one point inside its own stem. */
+const BULBS = P.LAMPS.flatMap((l) => (l.hang ? [0, 1, 2, 3, 4, 5].map((k) => ({ power: l.power / 6, p: [l.p[0] + Math.sin(((k + 0.5) * Math.PI) / 3) * P.CHANDELIER_R, l.p[1] + 0.1, l.p[2] + Math.cos(((k + 0.5) * Math.PI) / 3) * P.CHANDELIER_R] })) : [l]))
+const inWindow = (p, d) => { const t = (P.COURT.x - p[0]) / d[0]; return t < 0 && Math.hypot(p[1] + d[1] * t - P.NAVE.windowY, p[2] + d[2] * t - P.NAVE.zc) < P.NAVE.windowR }
+const jaliAt = (p, day) => { // daylight falling inwards through the carved screens, averaged over the lattice
+  if (p[2] > P.HALL.z0 || p[2] < P.HALL.z1 || Math.abs(p[0]) > P.HALL.x + 0.9) return 0
+  void day; const s = Math.sign(p[0]), run = P.HALL.x - Math.abs(p[0]), y = p[1] + run * P.JALI.slope
+  return P.JALI.z.some((z) => Math.abs(p[2] - z) < P.JALI.half) && y > P.JALI.y0 && y < P.JALI.y1 && s ? 0.5 : 0
+}
+
+if (!isMainThread) {
+  const { pos, nor, idx, rays, start, end, hit, dir, slots, lidx, land } = workerData
+  const bvh = bvhOf(new Float32Array(pos), new Uint32Array(idx)), p = new Float32Array(pos), n = new Float32Array(nor), H = new Int32Array(hit), D = new Float32Array(dir), I = new Uint32Array(idx)
+  const lb = bvhOf(new Float32Array(pos), new Uint32Array(lidx))
+  const ray = new THREE.Ray(), org = ray.origin, d = ray.direction
+  const nearest = (h) => { let b = 0, bd = 1e9; for (let k = 0; k < 3; k++) { const v = I[h.faceIndex * 3 + k] * 3, q = (p[v] - h.point.x) ** 2 + (p[v + 1] - h.point.y) ** 2 + (p[v + 2] - h.point.z) ** 2; if (q < bd) { bd = q; b = v / 3 } } return b }
+  const suns = [P.SUN_DAY, P.SUN_GOLD]
+  for (let v = start; v < end; v++) {
+    const N = [n[v * 3], n[v * 3 + 1], n[v * 3 + 2]], [T, B] = frame(N), O = [p[v * 3] + N[0] * 0.03, p[v * 3 + 1] + N[1] * 0.03, p[v * 3 + 2] + N[2] * 0.03]
+    if (v >= land[0] && v < land[1]) { let open = 0; O[1] += 1; for (let k = 0; k < 12; k++) { const u = (k + 0.5) / 12, a = 2 * Math.PI * k * G, r = Math.sqrt(u), z = Math.sqrt(1 - u), x = Math.cos(a) * r, y = Math.sin(a) * r; org.set(...O); d.set(T[0] * x + B[0] * y + N[0] * z, T[1] * x + B[1] * y + N[1] * z, T[2] * x + B[2] * y + N[2] * z); if (!lb.raycastFirst(ray, THREE.DoubleSide)) open++; H[v * rays + k] = -2 } for (let k = 12; k < rays; k++) H[v * rays + k] = -2
+      for (let q = 0; q < 2; q++) { let l = 0; for (let k = 0; k < 4; k++) { org.set(...O); d.set(suns[q][0] + (k & 1 ? 0.01 : -0.01), suns[q][1] + (k & 2 ? 0.01 : -0.01), suns[q][2]).normalize(); if (!lb.raycastFirst(ray, THREE.DoubleSide)) l += 0.25 } D[v * 6 + q] = l } D[v * 6 + 5] = open / 12; continue }
+    const rot = ((v * 0.7548776662) % 1) * Math.PI * 2; let ao = 0, bad = 0
+    for (let k = 0; k < rays; k++) {
+      const u = (k + 0.5) / rays, a = 2 * Math.PI * k * G + rot, r = Math.sqrt(u), z = Math.sqrt(1 - u), x = Math.cos(a) * r, y = Math.sin(a) * r
+      org.set(...O); d.set(T[0] * x + B[0] * y + N[0] * z, T[1] * x + B[1] * y + N[1] * z, T[2] * x + B[2] * y + N[2] * z)
+      const h = bvh.raycastFirst(ray, THREE.DoubleSide)
+      if (h) {
+        const w = nearest(h), back = n[w * 3] * d.x + n[w * 3 + 1] * d.y + n[w * 3 + 2] * d.z > 0.25
+        H[v * rays + k] = back ? -2 : w; if (back) bad++; if (h.distance < 1.4) ao += 1 - h.distance / 1.4
+      } else H[v * rays + k] = d.y > -0.02 ? -1 : -2
+    }
+    D[v * 6 + 5] = 1 - ao / rays; D[v * 6 + 3] = bad / rays > 0.22 ? 1 : 0 // stands inside other stone: borrows its light from neighbours that do not
+    for (let q = 0; q < 2; q++) { const S = suns[q], c = N[0] * S[0] + N[1] * S[1] + N[2] * S[2]; if (c > 0) { org.set(...O); d.set(...S); if (!bvh.raycastFirst(ray, THREE.DoubleSide)) D[v * 6 + q] = c } }
+    { const S = P.NAVE_BEAM, c = N[0] * S[0] + N[1] * S[1] + N[2] * S[2]; if (c > 0 && O[0] > P.NAVE.x0 && inWindow(O, S)) D[v * 6 + 1] += c }
+    { const s = Math.sign(O[0]), l = Math.hypot(1, P.JALI.slope), c = (N[0] * s + N[1] * P.JALI.slope) / l; if (c > 0) { const j = jaliAt(O) * c; D[v * 6] += j; D[v * 6 + 1] += j * 0.7 } }
+    let L = 0
+    for (const lp of BULBS) { const e = [lp.p[0] - O[0], lp.p[1] - O[1], lp.p[2] - O[2]], q = Math.hypot(...e); if (q > 26) continue; const c = (N[0] * e[0] + N[1] * e[1] + N[2] * e[2]) / q; if (c <= 0) continue; org.set(...O); d.set(e[0] / q, e[1] / q, e[2] / q); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h || h.distance > q - 0.25) L += (lp.power * c) / (4 * Math.PI * (q * q + 0.3)) }
+    for (const y of P.DIYAS) { const ez = y[2] - O[2]; if (ez > 3.5 || ez < -3.5) continue; const ex = y[0] - O[0], ey = y[1] + 0.2 - O[1], q2 = ex * ex + ey * ey + ez * ez; if (q2 > 12) continue; const c = (N[0] * ex + N[1] * ey + N[2] * ez) / Math.sqrt(q2); if (c > 0) L += (1.5 * c) / (4 * Math.PI * (q2 + 0.12)) * (1 - q2 / 12) }
+    D[v * 6 + 2] = L
+    if (v % 4000 === 0) parentPort.postMessage(4000)
+  }
+  if (slots) { // light probes where pieces stand: six directions each
+    const out = []
+    for (const s of slots) { const row = []; for (const N of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const [T, B] = frame(N), hs = []; for (let k = 0; k < 192; k++) { const u = (k + 0.5) / 192, a = 2 * Math.PI * k * G, r = Math.sqrt(u), z = Math.sqrt(1 - u), x = Math.cos(a) * r, y = Math.sin(a) * r; org.set(...s); d.set(T[0] * x + B[0] * y + N[0] * z, T[1] * x + B[1] * y + N[1] * z, T[2] * x + B[2] * y + N[2] * z); const h = bvh.raycastFirst(ray, THREE.DoubleSide); hs.push(h ? nearest(h) : d.y > -0.02 ? -1 : -2) }
+      let L = 0; for (const lp of BULBS) { const e = [lp.p[0] - s[0], lp.p[1] - s[1], lp.p[2] - s[2]], q = Math.hypot(...e); const c = (N[0] * e[0] + N[1] * e[1] + N[2] * e[2]) / q; if (q > 26 || c <= 0) continue; org.set(...s); d.set(e[0] / q, e[1] / q, e[2] / q); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h || h.distance > q - 0.25) L += (lp.power * c) / (4 * Math.PI * (q * q + 0.3)) }
+      row.push({ hs, L }) } out.push(row) }
+    parentPort.postMessage({ slots: out })
+  }
+  parentPort.postMessage('done')
+} else {
+  const t0 = Date.now(), rays = arg('--rays', DRAFT ? 32 : 128), Z = build(), names = ['terrain', 'land', 'cleft', 'court', 'sanctum', 'hall', 'nave', 'marble', 'workshop', 'bazaar', 'stepwell']
+  // the mountain's skin is lit but casts nothing: rooms are closed by their own rock
+  let nv = 0, ni = 0; for (const k of names) { nv += Z[k].verts; ni += Z[k].i.length }
+  const sab = (n) => new SharedArrayBuffer(n), pos = sab(nv * 12), nor = sab(nv * 12), P0 = new Float32Array(pos), N0 = new Float32Array(nor), mat = new Uint8Array(nv), all = [], cast = []; let o = 0; const range = {}
+  for (const k of names) { const c = Z[k]; P0.set(c.p, o * 3); N0.set(c.n, o * 3); mat.set(c.m, o); range[k] = [o, c.verts]; for (const i of c.i) { all.push(i + o); if (k !== 'terrain' && k !== 'land') cast.push(i + o) } o += c.verts }
+  const idx = sab(cast.length * 4); new Uint32Array(idx).set(cast)
+  const lc = [...Z.land.i.map((i) => i + range.land[0]), ...Z.terrain.i.map((i) => i + range.terrain[0])], lidx = sab(lc.length * 4), land = [range.land[0], range.land[0] + range.land[1]]; new Uint32Array(lidx).set(lc)
+  const hit = sab(nv * rays * 4), dir = sab(nv * 24), threads = Math.max(2, Math.min(8, os.availableParallelism() - 2)), step = Math.ceil(nv / threads); let done = 0, slotRows
+  const spots = [...P.SLOTS.map((s) => [s.id, s.x, s.y + 0.7, s.z]), ...P.STATIONS.map((s) => [s.id, s.x, P.STATION_TOP[s.kind] + (s.kind === 'making' ? 1.1 : 0.5), s.z])], probes = spots.map((s) => s.slice(1))
+  await Promise.all([...Array(threads)].map((_, t) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { pos, nor, idx, lidx, land, rays, hit, dir, start: t * step, end: Math.min(nv, (t + 1) * step), slots: t === 0 ? probes : null } }); w.on('message', (m) => { if (m === 'done') ok(); else if (m.slots) slotRows = m.slots; else done += m }); w.on('error', no) })))
+  const tTrace = Date.now() - t0, H = new Int32Array(hit), D = new Float32Array(dir)
+  // gather in colour: 0 open sky; 1-3 sky light bounced; 4-6 day sun; 7-9 evening sun; 10-12 lamps. radiosity B = albedo * (direct + gathered)
+  const CH = 13; let E = new Float32Array(nv * CH), prev = new Float32Array(nv * CH); const open = new Float32Array(nv)
+  for (let v = 0; v < nv; v++) { if (v >= land[0] && v < land[1]) { open[v] = D[v * 6 + 5]; continue } let s = 0; for (let k = 0; k < rays; k++) if (H[v * rays + k] === -1) s++; open[v] = s / rays }
+  const out = (w, a, B) => { const o = w * CH, d = w * 6; for (let c = 0; c < 3; c++) { const r = a[c]; B[o + 1 + c] = r * (open[w] + prev[o + 1 + c]); B[o + 4 + c] = r * (D[d] + prev[o + 4 + c]); B[o + 7 + c] = r * (D[d + 1] + prev[o + 7 + c]); B[o + 10 + c] = r * (D[d + 2] + prev[o + 10 + c]) } }, B = new Float32Array(nv * CH)
+  for (let b = 0; b < 6; b++) {
+    for (let v = 0; v < nv; v++) out(v, ALBEDO[mat[v]], B)
+    for (let v = 0; v < nv; v++) { if (v >= land[0] && v < land[1]) continue; const o = v * CH; let a1 = 0, a2 = 0, a3 = 0, a4 = 0, a5 = 0, a6 = 0, a7 = 0, a8 = 0, a9 = 0, a10 = 0, a11 = 0, a12 = 0; for (let k = v * rays, e = k + rays; k < e; k++) { let w = H[k]; if (w < 0) continue; w *= CH; a1 += B[w + 1]; a2 += B[w + 2]; a3 += B[w + 3]; a4 += B[w + 4]; a5 += B[w + 5]; a6 += B[w + 6]; a7 += B[w + 7]; a8 += B[w + 8]; a9 += B[w + 9]; a10 += B[w + 10]; a11 += B[w + 11]; a12 += B[w + 12] } const q = 1 / rays; E[o] = open[v]; E[o + 1] = a1 * q; E[o + 2] = a2 * q; E[o + 3] = a3 * q; E[o + 4] = a4 * q; E[o + 5] = a5 * q; E[o + 6] = a6 * q; E[o + 7] = a7 * q; E[o + 8] = a8 * q; E[o + 9] = a9 * q; E[o + 10] = a10 * q; E[o + 11] = a11 * q; E[o + 12] = a12 * q }
+    ;[E, prev] = [prev, E]
+  }
+  for (let v = 0; v < nv; v++) out(v, ALBEDO[mat[v]], B)
+  E = prev
+  { let n = 0
+    for (const k of names) { if (k === 'land') continue; const [b, c] = range[k], I = Z[k].i, ok = new Uint8Array(c); for (let v = 0; v < c; v++) { ok[v] = D[(b + v) * 6 + 3] ? 0 : 1; if (!ok[v]) n++ }
+      for (let it = 0; it < 10; it++) { const add = new Map(), give = (v, w) => { if (ok[v] || !ok[w]) return; let a = add.get(v); if (!a) add.set(v, (a = new Float64Array(CH + 4))); const o = (b + w) * CH; for (let q = 0; q < CH; q++) a[q] += E[o + q]; a[CH] += open[b + w]; a[CH + 1] += D[(b + w) * 6 + 5]; a[CH + 2] += D[(b + w) * 6 + 2]; a[CH + 3]++ }
+        for (let q = 0; q < I.length; q += 3) { const [x, y, z] = [I[q], I[q + 1], I[q + 2]]; give(x, y); give(x, z); give(y, x); give(y, z); give(z, x); give(z, y) }
+        if (!add.size) break; for (const [v, a] of add) { const o = (b + v) * CH; for (let q = 0; q < CH; q++) E[o + q] = a[q] / a[CH + 3]; open[b + v] = a[CH] / a[CH + 3]; D[(b + v) * 6 + 5] = a[CH + 1] / a[CH + 3]; D[(b + v) * 6 + 2] = a[CH + 2] / a[CH + 3]; ok[v] = 1 } } }
+    console.log(n, 'buried vertices relit') }
+  // a few rays a point leave a mottle; light on stone is smooth, so points share with neighbours facing the same way
+  const calm = Float32Array.from({ length: nv }, (_, v) => D[v * 6 + 5])
+  for (const k of names) { if (k === 'land') continue; const [b, c] = range[k], I = Z[k].i, N0 = new Float32Array(nor), W = CH + 2
+    const all2 = new Float64Array(I.length); for (let q = 0; q < I.length; q += 3) for (let e = 0; e < 3; e++) { const x = I[q + e], y = I[q + ((e + 1) % 3)]; all2[q + e] = x < y ? x * c + y : y * c + x }
+    all2.sort(); const ex = new Uint32Array(I.length), ey = new Uint32Array(I.length); let ne = 0
+    for (let q = 0; q < all2.length; q++) { if (q && all2[q] === all2[q - 1]) continue; const x = Math.floor(all2[q] / c), y = all2[q] % c, p = (b + x) * 3, r = (b + y) * 3; if (N0[p] * N0[r] + N0[p + 1] * N0[r + 1] + N0[p + 2] * N0[r + 2] > 0.8) { ex[ne] = x; ey[ne++] = y } }
+    // blocks that touch share one light, or every joint of a pillar shows as a hard edge
+    const keyOf = new Float64Array(c), order = new Uint32Array(c); for (let v = 0; v < c; v++) { const o = (b + v) * 3; keyOf[v] = (Math.round(P0[o] * 200) + 8e4) * 2 ** 34 + (Math.round(P0[o + 1] * 200) + 3e4) * 2 ** 17 + (Math.round(P0[o + 2] * 200) + 6e4); order[v] = v }
+    order.sort((x, y) => keyOf[x] - keyOf[y])
+    const row = new Float64Array(W), join = () => {
+      const E1 = new Float32Array(c * W); let moved = 0; const got = new Uint8Array(c)
+      for (let i = 0; i < c; ) { let j = i + 1; while (j < c && keyOf[order[j]] === keyOf[order[i]]) j++
+        if (j - i > 1) for (let x = i; x < j; x++) { const v = order[x], p = (b + v) * 3; let n = 0; row.fill(0)
+          for (let y = i; y < j; y++) { const w = order[y], r = (b + w) * 3; if (w !== v && N0[p] * N0[r] + N0[p + 1] * N0[r + 1] + N0[p + 2] * N0[r + 2] <= 0.86) continue; const o = (b + w) * CH; for (let q = 0; q < CH; q++) row[q] += E[o + q]; row[CH] += open[b + w]; row[CH + 1] += calm[b + w]; n++ }
+          if (n > 1) { got[v] = 1; moved++; for (let q = 0; q < W; q++) E1[v * W + q] = row[q] / n } }
+        i = j }
+      for (let v = 0; v < c; v++) if (got[v]) { const o = (b + v) * CH; for (let q = 0; q < CH; q++) E[o + q] = E1[v * W + q]; open[b + v] = E1[v * W + CH]; calm[b + v] = E1[v * W + CH + 1] }
+      return moved }
+    for (let it = 0; it < 4; it++) { join(); const S = new Float32Array(c * W), cnt = new Float32Array(c); for (let z = 0; z < ne * 2; z++) { const t = z & 1 ? ey[z >> 1] : ex[z >> 1], f = z & 1 ? ex[z >> 1] : ey[z >> 1]; const o = (b + f) * CH; for (let q = 0; q < CH; q++) S[t * W + q] += E[o + q]; S[t * W + CH] += open[b + f]; S[t * W + CH + 1] += calm[b + f]; cnt[t]++ }
+      for (let v = 0; v < c; v++) if (cnt[v]) { const o = (b + v) * CH, m = 0.62 / cnt[v]; for (let q = 0; q < CH; q++) E[o + q] = E[o + q] * 0.38 + S[v * W + q] * m; open[b + v] = open[b + v] * 0.38 + S[v * W + CH] * m; if (it < 1) calm[b + v] = calm[b + v] * 0.38 + S[v * W + CH + 1] * m } }
+    join() }
+  for (let v = 0; v < nv; v++) D[v * 6 + 5] = calm[v]
+  const LUM = [0.3, 0.55, 0.15], lum = (a, o) => a[o] * LUM[0] + a[o + 1] * LUM[1] + a[o + 2] * LUM[2]
+  /** 13 channels -> open sky, four strengths, one shared tint (they are lit by the same rock, so one colour is enough). */
+  const pack = (a, o, sky) => { const t = [0, 1, 2].map((c) => a[o + 1 + c] * 0.6 + a[o + 4 + c] * 4 + a[o + 7 + c] * 4 + a[o + 10 + c] * 2 + 1e-5), m = Math.max(...t), T = t.map((x) => x / m), l = lum(T, 0); return { v: [sky, lum(a, o + 1) / l, lum(a, o + 4) / l, lum(a, o + 7) / l, lum(a, o + 10) / l], T } }
+  const probeOut = slotRows.map((r) => r.map(({ hs, L }) => { const a = new Float32Array(CH); let sky = 0; for (const w of hs) { if (w === -1) sky += 1 / hs.length; else if (w >= 0) for (let c = 1; c < CH; c++) a[c] += B[w * CH + c] / hs.length } const q = pack(a, 0, sky); return [...q.v.slice(0, 4), q.v[4] + L, ...q.T].map((x) => +x.toFixed(4)) }))
+  // write one GLB per room: 16-bit positions, 8-bit normals, _SURFACE = stone and near occlusion, _LIGHT = the four transports (square-root coded)
+  await MeshoptEncoder.ready; fs.mkdirSync(OUT, { recursive: true })
+  const sqrt8 = (x) => Math.min(255, Math.max(0, Math.round(Math.sqrt(x) * 255))), man = { version: 3, albedo: ALBEDO.map((a) => a.map((x) => +x.toFixed(4))), tower: Z.towerTop, chunks: {}, probes: Object.fromEntries(spots.map((s, i) => [s[0], probeOut[i]])) }; let bytes = 0
+  const write = (k, n, px, nx, mt, ao, lt, index) => { // lt -> [bounced sky, open sky, day, gold, lamp, r, g, b] as bytes
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let v = 0; v < n; v++) for (let q = 0; q < 3; q++) { lo[q] = Math.min(lo[q], px(v, q)); hi[q] = Math.max(hi[q], px(v, q)) }
+    const ext = Math.max(...hi.map((x, q) => x - lo[q])), S = 24, raw = new Uint8Array(n * S), dv = new DataView(raw.buffer)
+    for (let v = 0; v < n; v++) { for (let q = 0; q < 3; q++) { dv.setUint16(v * S + q * 2, Math.round(((px(v, q) - lo[q]) / ext) * 65535), true); dv.setInt8(v * S + 8 + q, Math.round(nx(v, q) * 127)) } dv.setUint8(v * S + 12, mt(v)); dv.setUint8(v * S + 13, Math.round(ao(v) * 255)); const l = lt(v); dv.setUint8(v * S + 14, l[0]); for (let q = 0; q < 4; q++) dv.setUint8(v * S + 16 + q, l[1 + q]); for (let q = 0; q < 3; q++) dv.setUint8(v * S + 20 + q, l[5 + q]) }
+    const ix = new Uint32Array(index), [remap, uniq] = MeshoptEncoder.reorderMesh(ix, true, true), sorted = new Uint8Array(uniq * S)
+    for (let v = 0; v < n; v++) if (remap[v] !== 0xffffffff) sorted.set(raw.subarray(v * S, v * S + S), remap[v] * S)
+    const pad = (u) => { const o = Buffer.alloc((u.length + 3) & ~3); o.set(u); return o }
+    const vb = MeshoptEncoder.encodeGltfBuffer(sorted, uniq, S, 'ATTRIBUTES'), ib = MeshoptEncoder.encodeGltfBuffer(new Uint8Array(ix.buffer), ix.length, 4, 'TRIANGLES'), vp = pad(vb), bin = Buffer.concat([vp, pad(ib)]), M = 'EXT_meshopt_compression', rel = (q) => Math.round(((hi[q] - lo[q]) / ext) * 65535), acc = (byteOffset, componentType, type, normalized, extra = {}) => ({ bufferView: 0, byteOffset, componentType, count: uniq, type, ...(normalized ? { normalized } : {}), ...extra })
+    const json = { asset: { version: '2.0', generator: 'virtual-walkthrough-stone bake' }, extensionsUsed: ['KHR_mesh_quantization', M], extensionsRequired: ['KHR_mesh_quantization', M], scene: 0, scenes: [{ nodes: [0] }], nodes: [{ name: k, mesh: 0, translation: lo, scale: [ext, ext, ext] }], materials: [{ name: 'stone', pbrMetallicRoughness: { metallicFactor: 0 } }],
+      meshes: [{ name: k, primitives: [{ attributes: { POSITION: 0, NORMAL: 1, _SURFACE: 2, _LIGHT: 3, _TINT: 4 }, indices: 5, material: 0 }] }], accessors: [acc(0, 5123, 'VEC3', true, { min: [0, 0, 0], max: [rel(0), rel(1), rel(2)] }), acc(8, 5120, 'VEC3', true), acc(12, 5121, 'VEC4', false), acc(16, 5121, 'VEC4', true), acc(20, 5121, 'VEC4', true), { bufferView: 1, componentType: 5125, count: ix.length, type: 'SCALAR' }],
+      bufferViews: [{ buffer: 1, byteLength: uniq * S, byteStride: S, target: 34962, extensions: { [M]: { buffer: 0, byteOffset: 0, byteLength: vb.length, byteStride: S, mode: 'ATTRIBUTES', count: uniq } } }, { buffer: 1, byteOffset: uniq * S, byteLength: ix.length * 4, target: 34963, extensions: { [M]: { buffer: 0, byteOffset: vp.length, byteLength: ib.length, byteStride: 4, mode: 'TRIANGLES', count: ix.length } } }], buffers: [{ byteLength: bin.length }, { byteLength: uniq * S + ix.length * 4, extensions: { [M]: { fallback: true } } }] }
+    let js = Buffer.from(JSON.stringify(json)); js = Buffer.concat([js, Buffer.alloc((4 - (js.length % 4)) % 4, 32)])
+    const head = Buffer.alloc(20), bh = Buffer.alloc(8); head.writeUInt32LE(0x46546c67, 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(28 + js.length + bin.length, 8); head.writeUInt32LE(js.length, 12); head.writeUInt32LE(0x4e4f534a, 16); bh.writeUInt32LE(bin.length, 0); bh.writeUInt32LE(0x004e4942, 4)
+    const glb = Buffer.concat([head, js, bh, bin]), file = `${k}.${createHash('sha1').update(glb).digest('hex').slice(0, 8)}.glb`
+    for (const f of fs.readdirSync(OUT)) if (f.startsWith(k + '.') && f !== file) fs.unlinkSync(path.join(OUT, f))
+    fs.writeFileSync(path.join(OUT, file), glb); bytes += glb.length; man.chunks[k] = { file, verts: uniq, indices: ix.length, lo, ext, hi }
+  }
+  for (const k of names) { const [b, n] = range[k]; write(k, n, (v, q) => P0[(b + v) * 3 + q], (v, q) => N0[(b + v) * 3 + q], (v) => (k === 'land' ? 11 : mat[b + v]), (v) => D[(b + v) * 6 + 5], (v) => { const w = b + v; if (k === 'land') return [0, sqrt8(open[w]), Math.round(255 * D[w * 6]), Math.round(255 * D[w * 6 + 1]), 0, 255, 255, 255]; const q = pack(E, w * CH, open[w]); return [sqrt8(q.v[1]), sqrt8(q.v[0]), sqrt8(q.v[2] * 2), sqrt8(q.v[3] * 2), sqrt8((q.v[4] + D[w * 6 + 2]) / 1.6), ...q.T.map((x) => Math.round(Math.sqrt(x) * 255))] }, Z[k].i) }
+  { const c = Z.plinth; write('plinth', c.verts, (v, q) => c.p[v * 3 + q], (v, q) => c.n[v * 3 + q], (v) => c.m[v], () => 1, () => [0, 0, 0, 0, 0, 255, 255, 255], c.i) }
+  fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(man))
+  for (const k of names) { const [b, n] = range[k], a = new Float32Array(CH); for (let v = b; v < b + n; v++) for (let c = 0; c < CH; c++) a[c] += (c ? E[v * CH + c] : open[v]) / n; console.log(k.padEnd(9), 'open', a[0].toFixed(3), 'bounced', [...a.slice(1, 4)].map((x) => x.toFixed(3)).join(), 'day', lum(a, 4).toFixed(4), 'gold', lum(a, 7).toFixed(4), 'lamp', lum(a, 10).toFixed(4)) }
+  console.log(`${nv} vertices, ${rays} rays, ${threads} threads: trace ${(tTrace / 1000).toFixed(1)} s, total ${((Date.now() - t0) / 1000).toFixed(1)} s, ${(bytes / 1e6).toFixed(2)} MB`)
+}

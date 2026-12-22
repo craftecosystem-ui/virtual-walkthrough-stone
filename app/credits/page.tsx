@@ -1,0 +1,40 @@
+import type { Metadata } from 'next'
+import { licenceUrl, onView, sourceLink } from '../../src/stone/ui/content'
+import { publishedContent } from '../content'
+import { Foot, Head } from '../Frame'
+
+export const metadata: Metadata = { title: 'Credits and licences', description: 'Who scanned the sculpture, photographed the stone and the sky, and surveyed the land that this museum is made from.' }
+export const dynamic = 'force-dynamic'
+
+const PH = 'https://polyhaven.com/a/', ACG = 'https://ambientcg.com/view?id='
+/** Surfaces and skies, as packed by scripts/world/textures.mjs. All CC0. */
+const STONE: [string, string, string][] = [
+  ['Cliff Side', 'James Ray Cock, Jenelle van Heerden, Dario Barresi', PH + 'cliff_side'], ['Rock Face 03', 'Dario Barresi, Rico Cilliers', PH + 'rock_face_03'], ['Red Sand', 'Rohit Seervi', PH + 'red_sand'],
+  ['Marble 012', 'ambientCG', ACG + 'Marble012'], ['Marble 016', 'ambientCG', ACG + 'Marble016'], ['Red Sandstone Pavement', 'Amal Kumar', PH + 'red_sandstone_pavement'], ['Worn Rock Natural 01', 'Rob Tuytel, Dimitrios Savva', PH + 'worn_rock_natural_01'],
+  ['Rocky Trail', 'Amal Kumar', PH + 'rocky_trail'], ['Quarry Wall 02', 'Dimitrios Savva', PH + 'quarry_wall_02'],
+]
+const SKY: [string, string, string][] = [['Kloofendal 48d Partly Cloudy, pure sky', 'Greg Zaal, Jarod Guest', PH + 'kloofendal_48d_partly_cloudy_puresky'], ['Qwantani Late Afternoon, pure sky', 'Greg Zaal, Jarod Guest', PH + 'qwantani_late_afternoon_puresky'], ['Qwantani Moon Noon, pure sky', 'Greg Zaal, Jarod Guest', PH + 'qwantani_moon_noon_puresky']]
+const List = ({ rows }: { rows: [string, string, string][] }) => <ul className="pg-credits">{rows.map(([t, by, url]) => <li key={t}><a href={url}>{t}</a><span>{by}</span><span>CC0</span></li>)}</ul>
+
+export default async function CreditsPage() {
+  const pieces = onView((await publishedContent()).pieces), world = pieces.filter((p) => p.license !== 'Workshop'), own = pieces.filter((p) => p.license === 'Workshop')
+  return (
+    <div className="pg">
+      <Head />
+      <main id="main" className="pg-doc">
+        <header><h1>Credits and licences</h1><p className="pg-lead">The mountain was made for this museum. The sculpture in it, the surface of its stone, its skies and the land around it were scanned, photographed and surveyed by the people named here, who chose to share them.</p></header>
+        <section aria-labelledby="c1"><h2 id="c1">Sculpture</h2>
+          <p>Each scan was turned upright, set on a stand and lit. Lighter copies were made for lighter devices, with fewer triangles and smaller pictures. The carving itself was not altered. Works marked CC BY 4.0 ask to be credited, and these lines are their credit.</p>
+          <ul className="pg-credits">{world.map((p) => { const s = sourceLink(p), l = licenceUrl(p.license); return <li key={p.id}>{s ? <a href={s}>{p.title}</a> : <b>{p.title}</b>}<span>{p.credit}</span><span>{l ? <a href={l}>{p.license}</a> : p.license}</span></li> })}</ul></section>
+        {own.length > 0 && <section aria-labelledby="c2"><h2 id="c2">The workshop’s own pieces</h2><p>{own.length} scans supplied by the workshop: {own.map((p) => p.title).join(', ')}.</p></section>}
+        <section aria-labelledby="c3"><h2 id="c3">Stone</h2><List rows={STONE} /></section>
+        <section aria-labelledby="c4"><h2 id="c4">Skies</h2><List rows={SKY} /></section>
+        <section aria-labelledby="c5"><h2 id="c5">The land</h2><p>The canyon country around the palace is a real place: seventeen kilometres of the Zion area in Utah, from the 3D Elevation Program. 3DEP data courtesy of the U.S. Geological Survey, read through the <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> open data set.</p></section>
+        <section aria-labelledby="c7"><h2 id="c7">The games</h2><p>The world map is made with <a href="https://www.naturalearthdata.com">Natural Earth</a>, which is in the public domain. Most of its places come from <a href="https://www.wikidata.org">Wikidata</a>, CC0. The fragments in Mend were cut on a computer from scans released under CC0. The works themselves are not broken this way.</p></section>
+        <section aria-labelledby="c6"><h2 id="c6">Lettering and software</h2><p><a href="https://fonts.google.com/specimen/Marcellus">Marcellus</a> by Brian J. Bonislawsky and <a href="https://fonts.google.com/specimen/Alegreya+Sans">Alegreya Sans</a> by Juan Pablo del Peral, both under the SIL Open Font License. Hindi and Bengali are set in <a href="https://fonts.google.com/specimen/Tiro+Devanagari+Hindi">Tiro Devanagari Hindi</a> and <a href="https://fonts.google.com/specimen/Tiro+Bangla">Tiro Bangla</a> by Tiro Typeworks, <a href="https://fonts.google.com/specimen/Mukta">Mukta</a> by Ek Type and <a href="https://fonts.google.com/specimen/Hind+Siliguri">Hind Siliguri</a> by Indian Type Foundry, under the same licence. Drawn with <a href="https://threejs.org">three.js</a> and decoded with <a href="https://meshoptimizer.org">meshoptimizer</a>, both under the MIT licence.</p></section>
+        <section aria-labelledby="c7"><h2 id="c7">Sound</h2><p>Nothing here was recorded. Wind, water, footsteps and tools are made by the browser as you listen.</p></section>
+      </main>
+      <Foot />
+    </div>
+  )
+}

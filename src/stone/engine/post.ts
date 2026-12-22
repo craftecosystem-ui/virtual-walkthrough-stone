@@ -1,0 +1,78 @@
+/**
+ * The camera. The scene arrives in linear HDR; here it gets contact shading, the lens's bloom, exposure, an AgX film curve
+ * (bright colours go to white the way film does, instead of turning neon), a slight vignette and grain.
+ */
+import * as THREE from 'three'
+import type { Tier } from './state'
+
+const VS = `precision highp float;in vec3 position;out vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`
+const H = `precision highp float;in vec2 v;out vec4 o;`
+const AO = `${H}uniform sampler2D uD;uniform mat4 uP;uniform vec2 uPx;uniform float uNF;
+float z(vec2 u){float d=texture(uD,u).r*2.-1.;return uP[3][2]/(d+uP[2][2]);}
+vec3 at(vec2 u){float q=z(u);return vec3((u*2.-1.)*vec2(1./uP[0][0],1./uP[1][1])*q,-q);}
+void main(){vec3 p=at(v);if(-p.z>uNF){o=vec4(1.,-p.z,0.,1.);return;}
+vec3 l=p-at(v-vec2(uPx.x,0.)),r=at(v+vec2(uPx.x,0.))-p,b=p-at(v-vec2(0.,uPx.y)),t=at(v+vec2(0.,uPx.y))-p;vec3 n=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(b.z)<abs(t.z)?b:t));
+float R=.55,a=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))*6.2831,s=0.;float px=min(R*uP[1][1]*.5/-p.z,.18);
+for(int i=0;i<12;i++){float f=(float(i)+.5)/12.;float g=a+float(i)*2.39996;vec2 q=vec2(cos(g)*uPx.x/uPx.y,sin(g))*f*px;vec3 d=at(v+q)-p;float d2=dot(d,d);s+=max(0.,dot(d,n)-.012+p.z*.0012)/(d2+.02)*smoothstep(R*R*1.6,0.,d2);}
+o=vec4(pow(clamp(1.-s*.115,0.,1.),1.35),-p.z,0.,1.);}`
+const DOWN = `${H}uniform sampler2D uT;uniform vec2 uPx;uniform float uFirst;vec3 s(vec2 u){vec3 c=texture(uT,u).rgb;c=min(c,vec3(60.));return uFirst>.5?c/(1.+dot(c,vec3(.3,.5,.2))*.15):c;}void main(){o=vec4((s(v+uPx*vec2(-1.,-1.))+s(v+uPx*vec2(1.,-1.))+s(v+uPx*vec2(-1.,1.))+s(v+uPx*vec2(1.,1.)))*.125+s(v)*.25+(s(v+uPx*vec2(0.,2.))+s(v-uPx*vec2(0.,2.))+s(v+uPx*vec2(2.,0.))+s(v-uPx*vec2(2.,0.)))*.0625,1.);}`
+const UP = `${H}uniform sampler2D uT;uniform sampler2D uB;uniform vec2 uPx;void main(){vec3 c=texture(uT,v).rgb*4.;for(int i=0;i<4;i++){float s=i<2?1.:-1.;vec2 d=i%2==0?vec2(s,0.):vec2(0.,s);c+=texture(uT,v+d*uPx).rgb*2.;c+=texture(uT,v+vec2(d.x+d.y,d.y-d.x)*uPx).rgb;}o=vec4(mix(texture(uB,v).rgb,c/16.,.62),1.);}`
+/** The eye: one pixel that remembers how bright the view has been. */
+const EYE = `${H}uniform sampler2D uT;uniform sampler2D uP;uniform float uK;void main(){float s=0.,w=0.;for(int i=0;i<8;i++)for(int j=0;j<6;j++){vec2 u=(vec2(i,j)+.5)/vec2(8.,6.);float g=exp(-dot(u-vec2(.5,.42),u-vec2(.5,.42))*5.);s+=g*log2(max(dot(texture(uT,u).rgb,vec3(.3,.55,.15)),1e-5));w+=g;}o=vec4(mix(texture(uP,vec2(.5)).r,s/w,uK),0.,0.,1.);}`
+const FINAL = `${H}uniform sampler2D uE;uniform sampler2D uC;uniform sampler2D uB;uniform sampler2D uA;uniform float uAO;uniform float uExpo;uniform vec2 uPx;uniform float uTime;uniform float uBloom;uniform float uFade;uniform float uLens;uniform vec3 uWB;
+vec3 agx(vec3 c){c=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104)*c;c=clamp((log2(max(c,vec3(1e-10)))+12.47393)/(4.026069+12.47393),0.,1.);vec3 x2=c*c,x4=x2*x2;c=15.5*x4*x2-40.14*x4*c+31.96*x4-6.868*x2*c+.4298*x2+.1191*c-.00232;
+float l=dot(c,vec3(.2126,.7152,.0722));c=max(l+(c-l)*1.10,0.);c=pow(c,vec3(1.08));
+c=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116)*c;return pow(max(c,0.),vec3(2.2));}
+void main(){vec3 c=texture(uC,v).rgb;float adapt=clamp(pow(.17/max(exp2(texture(uE,vec2(.5)).r)*uExpo,1e-4),.55),.62,2.3);
+if(uAO>.5){vec2 c0=texture(uA,v).rg;float w=0.,s=0.;for(int i=-2;i<=1;i++)for(int j=-2;j<=1;j++){vec2 q=texture(uA,v+(vec2(i,j)+.5)*uPx*2.).rg;float k=exp(-abs(q.g-c0.g)*10./(1.+c0.g*.12));s+=q.r*k;w+=k;}float a=s/max(w,.001);float L=dot(c,vec3(.3,.5,.2))*uExpo*adapt;c*=mix(a,1.,smoothstep(.35,1.6,L)*.65);}
+c=mix(c,texture(uB,v).rgb,uBloom);c*=uExpo*adapt*uWB;vec2 q=v-.5;c*=1.-dot(q,q)*.55*uLens;c=agx(c);
+c=mix(c*12.92,1.055*pow(max(c,vec3(.0001)),vec3(1./2.4))-.055,step(.0031308,c));float n=fract(sin(dot(gl_FragCoord.xy+fract(uTime)*61.,vec2(12.9898,78.233)))*43758.5453)-.5;c+=uLens*n*mix(.022,.008,dot(c,vec3(.33)));
+o=vec4(c*uFade,1.);}`
+
+export class Post {
+  scene: THREE.WebGLRenderTarget
+  private ao: THREE.WebGLRenderTarget
+  private mips: THREE.WebGLRenderTarget[] = []
+  private ups: THREE.WebGLRenderTarget[] = []
+  private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  private quad: THREE.Mesh
+  private s = new THREE.Scene()
+  private m: Record<'ao' | 'down' | 'up' | 'final' | 'eye', THREE.RawShaderMaterial>
+  samples = 4
+  private eyes: THREE.WebGLRenderTarget[] = []
+  /** Jump straight to the right brightness: after a cut, or before a photograph. */
+  snap = true
+  private last = 0
+  fade = 1
+  /** Vignette and grain; a headset's off-centre eyes get neither. */
+  lens = 1
+  /** What the eye takes for white in this room. */
+  wb = new THREE.Vector3(1, 1, 1)
+  constructor(private gl: THREE.WebGLRenderer, private tier: Tier) {
+    const T = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false } as const
+    this.samples = tier === 'low' ? 0 : tier === 'medium' ? 2 : 4
+    this.scene = new THREE.WebGLRenderTarget(4, 4, { ...T, depthBuffer: true, samples: this.samples, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) })
+    this.ao = new THREE.WebGLRenderTarget(4, 4, { ...T, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })
+    for (let i = 0; i < 2; i++) this.eyes.push(new THREE.WebGLRenderTarget(1, 1, { ...T, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }))
+    for (let i = 0; i < 6; i++) { this.mips.push(new THREE.WebGLRenderTarget(4, 4, T)); if (i < 5) this.ups.push(new THREE.WebGLRenderTarget(4, 4, T)) }
+    const mk = (fs: string, u: Record<string, unknown>) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false, uniforms: Object.fromEntries(Object.entries(u).map(([k, value]) => [k, { value }])) }), px = () => new THREE.Vector2()
+    this.m = { ao: mk(AO, { uD: null, uP: new THREE.Matrix4(), uPx: px(), uNF: 45 }), down: mk(DOWN, { uT: null, uPx: px(), uFirst: 0 }), up: mk(UP, { uT: null, uB: null, uPx: px() }), eye: mk(EYE, { uT: null, uP: null, uK: 1 }), final: mk(FINAL, { uE: null, uC: null, uB: null, uA: null, uAO: 1, uExpo: 1, uPx: px(), uTime: 0, uBloom: 0.05, uFade: 1, uLens: 1, uWB: new THREE.Vector3(1, 1, 1) }) }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); this.quad = new THREE.Mesh(g, this.m.final); this.quad.frustumCulled = false; this.s.add(this.quad)
+  }
+  size(w: number, h: number) {
+    w = Math.max(4, Math.round(w)); h = Math.max(4, Math.round(h)); this.scene.setSize(w, h); this.ao.setSize(w >> 1, h >> 1)
+    this.mips.forEach((m, i) => m.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); this.ups.forEach((m, i) => m.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))))
+  }
+  private draw(m: THREE.RawShaderMaterial, to: THREE.WebGLRenderTarget | null) { this.quad.material = m; this.gl.setRenderTarget(to); this.gl.render(this.s, this.cam) }
+  run(cam: THREE.PerspectiveCamera, expo: number, time: number, still: THREE.Texture | null = null, to: THREE.WebGLRenderTarget | null = null) {
+    const { ao, down, up, final, eye } = this.m, on = this.tier !== 'low' && !still
+    if (on) { ao.uniforms.uD.value = this.scene.depthTexture; ao.uniforms.uP.value.copy(cam.projectionMatrix); ao.uniforms.uPx.value.set(1 / this.ao.width, 1 / this.ao.height); this.draw(ao, this.ao) }
+    const pic = still ?? this.scene.texture; let src: THREE.Texture = pic
+    this.mips.forEach((m, i) => { down.uniforms.uT.value = src; down.uniforms.uFirst.value = i === 0 ? 1 : 0; down.uniforms.uPx.value.set(0.5 / m.width, 0.5 / m.height); this.draw(down, m); src = m.texture })
+    { const dt = Math.min(0.2, Math.max(0, time - this.last)); this.last = time; eye.uniforms.uT.value = this.mips[5].texture; eye.uniforms.uP.value = this.eyes[0].texture; eye.uniforms.uK.value = still ? 0 : this.snap ? 1 : 1 - Math.exp(-dt * 1.4); this.snap = false; this.draw(eye, this.eyes[1]); this.eyes.reverse(); final.uniforms.uE.value = this.eyes[0].texture }
+    for (let i = 4; i >= 0; i--) { up.uniforms.uT.value = src; up.uniforms.uB.value = this.mips[i].texture; up.uniforms.uPx.value.set(0.5 / this.ups[i].width, 0.5 / this.ups[i].height); this.draw(up, this.ups[i]); src = this.ups[i].texture }
+    const f = final.uniforms; f.uC.value = pic; f.uB.value = src; f.uA.value = this.ao.texture; f.uAO.value = on ? 1 : 0; f.uExpo.value = expo; f.uTime.value = time; f.uFade.value = this.fade; f.uLens.value = this.lens; f.uWB.value = this.wb; f.uPx.value.set(1 / this.scene.width, 1 / this.scene.height)
+    this.draw(final, to)
+  }
+  dispose() { for (const t of [this.scene, this.ao, ...this.mips, ...this.ups, ...this.eyes]) t.dispose(); this.scene.depthTexture?.dispose(); for (const m of Object.values(this.m)) m.dispose(); this.quad.geometry.dispose() }
+}
