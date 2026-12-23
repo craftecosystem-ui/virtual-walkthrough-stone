@@ -240,8 +240,8 @@ bool old=!mapped&&M==3&&open>.02&&vW.y>20.;if(old){float s=broad(vec2(vW.x+vW.z,
 float rough=clamp(R.r,.05,1.);
 if(old)rough=.85;else if(M==3)rough=mix(.34,.55,m1)*(.7+.6*R.r);else if(M==8||M==5)rough=.09+.16*m1+.10*R.r;else if(M==4)rough=clamp(R.r*.8,.2,1.);else if(M==9)rough=.30+.25*R.h+.2*m1;
 float wet=wetness(vW);if(M==11)wet=uRain*.45;else if(uRain>.0)wet=max(wet,uRain*smoothstep(.22,.6,open)*(.3+.7*max(gN.y,0.)));if(wet>0.){wet*=.55+.45*broad(vW.xz*.05);A*=mix(1.,.45,wet);rough=mix(rough,.14,wet*.9);relief*=1.-.5*wet;}
-if(mapped)relief*=1.-.6*smoothstep(.003,.009,fw); // where a pixel is wider than the stone's grit, the grit would only crawl as the head turns: it lies lower there, the carving stays
-N=normalize(N+R.nd*relief+cutN);
+float grit=mapped?1.-.6*smoothstep(.003,.009,fw):1.; // where a pixel is wider than the stone's grit, the grit would only crawl as the head turns: it lies lower there, the carving stays
+N=normalize(N+R.nd*relief*grit+cutN);
 vec3 G=N; // the face the gloss sees
 #if MAPPED
 G=normalize(mix(N,gN,.7*smoothstep(.55,.9,1.-dot(gN,V)))); // edge on, the grit of floor and walls is finer than a pixel and would only glitter
