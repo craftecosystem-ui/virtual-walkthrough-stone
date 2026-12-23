@@ -1,10 +1,10 @@
 /**
  * What each part of a frame costs the graphics chip: the same view drawn with one part left out at a time. Reading one pixel back makes the
  * chip finish, so the times are its own and not the screen's.
- *   node scripts/look/cost.mjs <base> [tier] [seconds a row, default 0.6]
+ *   node scripts/look/cost.mjs <base> [tier] [seconds a row, default 0.25]
  */
 import pp from 'puppeteer-core'
-const base = process.argv[2] ?? 'http://localhost:3000', tier = process.argv[3] ?? 'medium', secs = +(process.argv[4] ?? 0.6), win = process.platform === 'win32'
+const base = process.argv[2] ?? 'http://localhost:3000', tier = process.argv[3] ?? 'medium', secs = +(process.argv[4] ?? 0.25), win = process.platform === 'win32'
 const b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, args: [...(win ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist'], defaultViewport: { width: 1536, height: 730, deviceScaleFactor: 1.25 } })
 try {
   const p = await b.newPage(); p.on('pageerror', (e) => console.log('page error', e.message))
