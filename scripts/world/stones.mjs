@@ -54,6 +54,7 @@ export async function stones() {
   }
   mountain(Z.terrain, hide)
   for (const z of PLACES) if (!Z[z]?.verts) throw new Error(`no stone for ${z}`) // a room must never be left out in silence
+  for (const [k, c] of Object.entries(Z)) if (Array.isArray(c?.p) && c.p.some((x) => !Number.isFinite(x))) throw new Error(`${k} has stone that is nowhere: a point that is not a number`)
   Z.towerTop ??= P.MONO.h
   return Z
 }
