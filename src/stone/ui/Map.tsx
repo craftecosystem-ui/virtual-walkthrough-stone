@@ -1,6 +1,6 @@
 'use client'
 /** The map at the bottom left, as in the museum of clay: the whole mountain or only what is round the visitor, and a full-screen plan. All three are one drawing. */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { get, useStone } from '../engine/state'
 import { useT, type Key } from '../i18n'
 import { en } from '../i18n/en'
@@ -11,7 +11,7 @@ import { gatheringOf } from '../world/collection'
 import { onView } from './content'
 import { SheetFrame } from './Frame'
 import { IconMap, IconMinus } from './icons'
-import { ROOMS, TERRACES, VIEW } from './plan2d'
+import { MIDDLE, ROOMS, TERRACES, VIEW } from './plan2d'
 import { setPrefs, usePrefs } from './prefs'
 import { current, setPage, visitPiece, visitRoom, visitStation } from './session'
 import { useStamps } from './Todo'
@@ -22,7 +22,7 @@ const [VX, VZ, VW, VH] = VIEW.split(' ').map(Number)
 const SPAN = 88
 /** Where a room's name is written, for rooms with something standing in the middle. Any other has it where one arrives. */
 const AT: Partial<Record<ZoneId, [number, number]>> = { cleft: [20, 98], court: [0, -27], sanctum: [0, -4], hall: [0, HALL.z0 - 27], nave: [67, -4], marble: [-74, -4], workshop: [58, 18.9], bazaar: [-58, 18.9], stepwell: [0, -138], rim: [21, 49.4] }
-const nameAt = (id: ZoneId) => AT[id] ?? (() => { const [x, z] = ZONES.find((q) => q.id === id)!.arrive; return [x, z] as const })()
+const nameAt = (id: ZoneId) => AT[id] ?? MIDDLE[id] ?? (() => { const [x, z] = ZONES.find((q) => q.id === id)!.arrive; return [x, z] as const })()
 const SHORT = (id: ZoneId) => `map.short.${id}` as Key, hasShort = (id: ZoneId) => SHORT(id) in en
 const CONE = 34, HALF = (32 * Math.PI) / 180, cone = (l: number) => `M0 0L${(-Math.sin(HALF) * l).toFixed(2)} ${(-Math.cos(HALF) * l).toFixed(2)}A${l} ${l} 0 0 1 ${(Math.sin(HALF) * l).toFixed(2)} ${(-Math.cos(HALF) * l).toFixed(2)}Z`
 
@@ -55,7 +55,7 @@ function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot
   }, [round])
   const works = useMemo(() => onView(pieces).flatMap((p) => placesOf(p, pieces).map((s) => ({ key: p.id + s.id, id: p.id, title: p.title, x: s.x, z: s.z, g: gatheringOf(p) }))), [pieces])
   const fixed = useMemo(() => <>
-    <rect x={VX - 60} y={VZ - 60} width={VW + 120} height={VH + 120} fill={`url(#st-rock-${kind})`} />
+    <rect x={VX - SPAN} y={VZ - SPAN} width={VW + SPAN * 2} height={VH + SPAN * 2} fill={`url(#st-rock-${kind})`} />
     {ROOMS.map((r) => <path key={r.id} d={r.d} className={`ui-map__floor st-floor--${r.id}`} />)}
     {POOLS.map((p, i) => p.id === 'moat' ? <path key={i} className="st-water" fillRule="evenodd" d={`M-15 -19H15V11H-15ZM-10.5 -14.5V6.5H10.5V-14.5Z`} /> : p.id === 'pool' ? <rect key={i} x={p.x - p.half} y={p.z - p.half} width={p.half * 2} height={p.half * 2} className="st-water" /> : <circle key={i} cx={p.x} cy={p.z} r={p.half} className="st-water" />)}
     <path d={TERRACES} className="st-terrace" />
@@ -93,7 +93,7 @@ export function MapCard({ yields }: { yields: boolean }) {
   return (
     <div className="ui-map" hidden={small && yields} data-open={open || undefined}>
       {open ? (
-        <div className="ui-map__card ui-panel ui-interactive">
+        <div className="ui-map__card ui-panel ui-interactive" style={{ '--map-aspect': (VW / VH).toFixed(3) } as CSSProperties}>
           <div className="ui-map__head">
             <span className="ui-kicker">{t('map.button')}</span>
             <span className="st-mapseg" role="group" aria-label={t('map.kind')}>{(['whole', 'round'] as const).map((k) => <button key={k} type="button" data-map={k} aria-pressed={map === k} onClick={() => setPrefs({ map: k })}>{t(`map.${k}`)}</button>)}</span>

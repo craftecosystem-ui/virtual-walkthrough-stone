@@ -17,18 +17,25 @@ export const metadata: Metadata = { title: { absolute: SITE.name } }
 const HAVE = new Set<string>(captured.files), img = (n: string) => (HAVE.has(`${n}.webp`) ? `/brand/landing/${n}.webp` : null)
 
 const NAV: NavLink[] = [{ href: '#about', label: 'The mountain' }, { href: '#spaces', label: 'Rooms' }, { href: '#experience', label: 'Experience' }, { href: '#visit', label: 'Visit' }, { href: '#access', label: 'Access' }, { href: '/bazaar', label: 'Bazaar' }]
-const ROOMS: { id: ZoneId; text: string; wide?: boolean }[] = [
-  { id: 'cleft', wide: true, text: 'You come in through a crack in the rock. It turns, and turns again, and keeps the court hidden until the last step.' },
-  { id: 'court', text: 'A tower thirty-one metres high, with no foundations: everything round it was cut away. A moat to swim in stands round its foot.' },
-  { id: 'hall', text: 'Sixty-four pillars left standing in the dark, with sculpture from India and its neighbours between them.' },
-  { id: 'nave', text: 'A long vaulted room cut to look like timber. In the evening the low sun comes down its whole length.' },
-  { id: 'marble', text: 'White marble set with coloured stone, for sculpture from the Nile to the Atlantic.' },
-  { id: 'stepwell', wide: true, text: 'Five terraces go down to a deep green pool, and a river falls over the cliff to meet it. Dive in.' },
-  { id: 'workshop', text: 'Where stone is worked: a block split along wedges, a figure coming out of it, a flower set into marble.' },
-  { id: 'bazaar', text: 'The workshop’s own carvings, to walk round, and to buy.' },
-  { id: 'sanctum', text: 'Inside the tower. One flame, one figure.' },
-  { id: 'rim', text: 'The top of the mountain, and seventeen kilometres of surveyed canyon country beyond it.' },
-]
+/** Words for the rooms, in the order they are shown. A room of the plan that is not here yet comes last, with its own line. */
+const TEXT: Record<string, { text: string; wide?: boolean }> = {
+  cleft: { wide: true, text: 'You come in through a crack in the rock. It turns, and turns again, and keeps the court hidden until the last step.' },
+  court: { text: 'A tower thirty-one metres high, with no foundations: everything round it was cut away. A moat to swim in stands round its foot.' },
+  hall: { text: 'Sixty-four pillars left standing in the dark, with sculpture from India and its neighbours between them.' },
+  nave: { text: 'A long vaulted room cut to look like timber. In the evening the low sun comes down its whole length.' },
+  marble: { text: 'White marble set with coloured stone, for sculpture from the Nile to the Atlantic.' },
+  stepwell: { wide: true, text: 'Five terraces go down to a deep green pool, and a river falls over the cliff to meet it. Dive in.' },
+  workshop: { text: 'Where stone is worked: a block split along wedges, a figure coming out of it, a flower set into marble.' },
+  bazaar: { text: 'The workshop’s own carvings, to walk round, and to buy.' },
+  sanctum: { text: 'Inside the tower. One flame, one figure.' },
+  rim: { text: 'The top of the mountain, and seventeen kilometres of surveyed canyon country beyond it.' },
+  frieze: { text: 'A long room whose two walls are carved with stories, in relief that the light brings out.' },
+  colossus: { wide: true, text: 'A court open to the sky, cut for one great figure.' },
+  star: { text: 'A round room under a dome of stone, ring within ring.' },
+}
+const ORDER = Object.keys(TEXT), place = (id: string) => (ORDER.indexOf(id) + 1 || 99)
+const ROOMS = [...ZONES].sort((a, b) => place(a.id) - place(b.id)).map((z) => ({ id: z.id, name: z.name, text: TEXT[z.id]?.text ?? `${z.line}.`, wide: TEXT[z.id]?.wide }))
+const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'][ZONES.length] ?? ZONES.length
 interface Feature { id: string; title: string; body: string; image: string; pair?: { image: string; labels: [string, string] }; large?: boolean; link?: { href: string; label: string } }
 const FEATURES: Feature[] = [
   { id: 'film', large: true, title: 'A film through the mountain', body: 'Sit back and be carried from the canyon to the falls, with captions that can be read aloud. Pause it, move along it, or step out and walk from wherever it has brought you.', image: 'f-film', link: { href: '/gallery?autostart&tour', label: 'Start the film' } },
@@ -96,13 +103,13 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
 
         <section className="lp-section lp-spaces" aria-labelledby="spaces">
           <div className="lp-wrap">
-            <Head id="spaces" num="02" eyebrow="Explore the rooms" title="One stone, ten places" lede="From the canyon to the falls. Choose a room and you will be standing in it." />
+            <Head id="spaces" num="02" eyebrow="Explore the rooms" title={`One stone, ${COUNT} places`} lede="From the canyon to the falls. Choose a room and you will be standing in it." />
             <ul className="lp-spaces__grid">
-              {ROOMS.map((r, i) => { const z = ZONES.find((q) => q.id === r.id)!, c = n(r.id); return (
+              {ROOMS.map((r, i) => { const c = n(r.id); return (
                 <li key={r.id} className={r.wide ? 'is-wide' : undefined} data-reveal>
                   <a className="lp-space" href={`/gallery#zone=${r.id}`}>
-                    <Shot src={img(r.id)} alt="" label={z.name} className="lp-space__img" />
-                    <span className="lp-space__meta"><span className="lp-space__num">{String(i + 1).padStart(2, '0')}</span><span className="lp-space__name">{z.name}</span></span>
+                    <Shot src={img(r.id)} alt="" label={r.name} className="lp-space__img" />
+                    <span className="lp-space__meta"><span className="lp-space__num">{String(i + 1).padStart(2, '0')}</span><span className="lp-space__name">{r.name}</span></span>
                     <span className="lp-space__line">{r.text}{c > 1 ? ` ${c} works.` : ''}</span>
                   </a>
                 </li>) })}

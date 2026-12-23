@@ -1,4 +1,6 @@
 /** Hindi. A machine-made draft, to be read by a native speaker (docs/VISITING.md). */
+import { LAST_SAID } from '../content/film'
+import { ZONES } from '../world/plan'
 import type { Words } from './core'
 
 export const hi: Words = {
@@ -126,6 +128,9 @@ export const hi: Words = {
     'map.short.bazaar': 'बाज़ार',
     'map.short.stepwell': 'उतराई',
     'map.short.rim': 'कगार',
+    'map.short.frieze': 'उत्कीर्ण चित्र',
+    'map.short.colossus': 'महाप्रतिमा',
+    'map.short.star': 'तारा कक्ष',
     'panel.title': 'संग्रहालय',
     'panel.tip': 'संग्रहालय में सब कुछ',
     'panel.kicker': 'आपकी यात्रा',
@@ -494,6 +499,6 @@ export const hi: Words = {
     'The Bazaar. Every piece in this room is the workshop’s own.': 'बाज़ार। इस कक्ष की हर कृति कार्यशाला की अपनी है।',
     'Look at the beads and the openwork. Each hollow was cut out by hand or tool.': 'मोतियों और जालीदार काम को देखिए। हर खोखली जगह हाथ या औज़ार से काटी गई है।',
     'Beyond the hall, the ground steps down to water.': 'मंडप के आगे धरती सीढ़ी-दर-सीढ़ी पानी तक उतरती है।',
-    'Nine rooms, and carving from many countries and centuries. Walk where you like.': 'नौ कक्ष, और अनेक देशों और सदियों की नक्काशी। जहाँ मन हो, घूमिए।',
+    [LAST_SAID]: `एक पर्वत, ${ZONES.length} स्थान, और अनेक देशों और सदियों की नक्काशी। जहाँ मन हो, घूमिए।`,
   },
 }
