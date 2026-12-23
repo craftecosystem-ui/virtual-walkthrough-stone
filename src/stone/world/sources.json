@@ -956,5 +956,101 @@
   "profile": "https://sketchfab.com/princetonuniversityartmuseum",
   "license": "CC BY 4.0",
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
+ },
+ "dionysos-base": {
+  "url": "https://sketchfab.com/3d-models/dionysus-marble-base-a1220d506fe244cd89bde03ea87d04e7",
+  "title": "Dionysus Marble Base",
+  "author": "artfletch",
+  "profile": "https://sketchfab.com/artfletch",
+  "license": "CC BY 4.0",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
+ },
+ "two-buddhas-stele": {
+  "url": "https://sketchfab.com/3d-models/1993108-stele-with-shakyamuni-and-maitreya-cb4bf4308714484185bd619116aae7c6",
+  "title": "1993.108 Stele with Shakyamuni and Maitreya",
+  "author": "Cleveland Museum of Art",
+  "profile": "https://sketchfab.com/clevelandart",
+  "license": "CC0",
+  "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "amazon-sarcophagus": {
+  "url": "https://sketchfab.com/3d-models/attic-sarcophagus-with-amazonomachy-fa04b9d64cbb4a608f855ca387edab3a",
+  "title": "Attic sarcophagus with Amazonomachy",
+  "author": "Alfobre",
+  "profile": "https://sketchfab.com/projeto.alfobre",
+  "license": "CC BY 4.0",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
+ },
+ "teocalli": {
+  "url": "https://sketchfab.com/3d-models/teocalli-de-la-guerra-sagrada-e91821183f6942338ab96b96163f75ef",
+  "title": "Teocalli de la Guerra Sagrada",
+  "author": "Arturo Montero",
+  "profile": "https://sketchfab.com/ismael4",
+  "license": "CC BY 4.0",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
+ },
+ "bull-sundial": {
+  "url": "https://sketchfab.com/3d-models/sun-dial-56cdb6ef750b467a83d0fee0373654c5",
+  "title": "Sun dial",
+  "author": "Global Digital Heritage and GDH-Afrika",
+  "profile": "https://sketchfab.com/GlobalDigitalHeritage",
+  "license": "CC BY 4.0",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
+ },
+ "thoth-baboon": {
+  "url": "https://sketchfab.com/3d-models/limestone-statue-of-god-thoth-as-a-baboon-ea511ed3b3b343da892b64656d0d5c21",
+  "title": "Limestone Statue of god Thoth as a Baboon",
+  "author": "The Hunt Museum",
+  "profile": "https://sketchfab.com/TheHuntMuseum",
+  "license": "CC0",
+  "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "wahibre-stela": {
+  "url": "https://sketchfab.com/3d-models/funerary-stela-of-wahibre-hargm3589-500f4f76f84f4436a921c3149cfe171e",
+  "title": "Funerary Stela Of Wahibre (HARGM3589)",
+  "author": "The Egypt Centre",
+  "profile": "https://sketchfab.com/TheEgyptCentre",
+  "license": "CC BY 4.0",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
+ },
+ "zodiac-cancer": {
+  "url": "https://sketchfab.com/3d-models/medieval-cancer-zodiac-stone-relief-8eecb76a6b9f4c9eb2bcf3cb4f220f3d",
+  "title": "Medieval Cancer Zodiac Stone Relief",
+  "author": "AJL",
+  "profile": "https://sketchfab.com/AJL",
+  "license": "CC BY 4.0",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
+ },
+ "khepri-scarab": {
+  "url": "https://sketchfab.com/3d-models/monumental-scarab-3684c0427d934653b53d7b38598d2423",
+  "title": "Monumental scarab",
+  "author": "danielpett",
+  "profile": "https://sketchfab.com/danielpett",
+  "license": "CC BY 4.0",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
+ },
+ "sun-stone": {
+  "url": "https://sketchfab.com/3d-models/aztec-calendar-stone-c5546bcb4b0447e3acf0031df9338ff5",
+  "title": "Aztec Calendar Stone",
+  "author": "rmark",
+  "profile": "https://sketchfab.com/rmark",
+  "license": "CC BY 4.0",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
+ },
+ "zodiac-aquarius": {
+  "url": "https://sketchfab.com/3d-models/medieval-aquarius-zodiac-stone-relief-6eae537196824e45910b85ed76505614",
+  "title": "Medieval Aquarius Zodiac Stone Relief",
+  "author": "AJL",
+  "profile": "https://sketchfab.com/AJL",
+  "license": "CC BY 4.0",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
+ },
+ "corbridge-sol": {
+  "url": "https://sketchfab.com/3d-models/relief-of-sol-from-corbridge-ccc6565d3b49425f90686d5779a3ba9a",
+  "title": "Relief of Sol from Corbridge",
+  "author": "debmayers24",
+  "profile": "https://sketchfab.com/debmayers24",
+  "license": "CC BY 4.0",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
  }
 }

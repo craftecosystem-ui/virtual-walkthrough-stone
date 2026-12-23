@@ -5,9 +5,12 @@
  *   planes:  [nx, ny, nz, d]      keep what has nx*x + ny*y + nz*z >= d; triangles are split, so the edge is clean
  *   front:   [[x,y],…]            a convex outline seen from the front, anticlockwise; keep what is inside
  *   cap:     [x,y,z]              close the holes the planes leave, in the colour of the stone nearest this point
+ *   hull:    true                 with cap: the cut outline has gaps, so close it with its convex outline instead
  *   boxes:   [x0,x1,y0,y1,z0,z1]  drop the triangles whose middle lies inside
  *   foot:    { y, poly: [[x,z],…] } below y, keep only what stands on this outline (triangles are split along y)
  *   islands: 0.02                 drop loose pieces with less than this share of the largest one's surface
+ *   back:    0                    a relief scanned from the front only is an open shell: carry its outer edge straight back to
+ *                                 this z and close it there, in the colour of the stone nearest cap; the carving is not touched
  */
 import { getBounds } from '@gltf-transform/core'
 import { ShapeUtils, Vector2 } from 'three'
@@ -50,6 +53,11 @@ export function trim(doc, spec) {
     // the plane's own axes, in metres of the scan
     const N = n.map((v, k) => v / size[k]), len = Math.hypot(...N), z = N.map((v) => v / len), u0 = Math.abs(z[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]
     const cross = (a, c) => [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]], x = cross(u0, z), xl = Math.hypot(...x), X = x.map((v) => v / xl), Y = cross(z, X), dot = (a, c) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2]
+    if (spec.hull) {
+      const P = [...at3.values()].map((q) => [dot(q, X), dot(q, Y), q]).sort((p, q) => p[0] - q[0] || p[1] - q[1]), turn = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0])
+      const half = (L) => { const h = []; for (const p of L) { while (h.length > 1 && turn(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p) } return h.slice(0, -1) }
+      loops.splice(0, loops.length, [...half(P), ...half([...P].reverse())].map((p) => p[2]))
+    }
     const flat = loops.map((l) => ({ l, p: l.map((q) => new Vector2(dot(q, X), dot(q, Y))) })).map((o) => ({ ...o, a: Math.abs(ShapeUtils.area(o.p)) })).sort((a, c) => c.a - a.a).filter((o, _, all) => o.a > all[0].a * 1e-4)
     const within = (o, q) => inside(o.p.map((v) => [v.x, v.y]), q.x, q.y), outer = []
     for (const o of flat) { const host = outer.find((h) => within(h, o.p[0])); if (host && !host.holes.some((h) => within(h, o.p[0]))) host.holes.push(o); else outer.push({ ...o, holes: [] }) }
@@ -85,6 +93,25 @@ export function trim(doc, spec) {
     soups.forEach((s, k) => { for (let q = 0; q < s.t.length; q += 3) { const r = find(nodes[k][q]); area.set(r, (area.get(r) ?? 0) + tri(s, q)) } })
     const least = Math.max(...area.values()) * spec.islands
     soups.forEach((s, k) => { const n = s.t.length; s.t = filter(s, s.t, (q) => area.get(find(nodes[k][q])) >= least); cut += (n - s.t.length) / 3 })
+  }
+  if (spec.back !== undefined) {
+    const key = (s, i) => [0, 1, 2].map((k) => Math.round(at(s, i, k) * 2e5)).join(), edges = new Map(), pos = new Map(), next = new Map(), loops = [], zb = b.min[2] + spec.back * size[2]
+    for (const s of soups) for (let q = 0; q < s.t.length; q += 3) { const K = [0, 1, 2].map((c) => { const i = s.t[q + c], r = key(s, i); pos.set(r, [0, 1, 2].map((k) => s.v[i * s.w + k])); return r }); for (let c = 0; c < 3; c++) { const x = K[c], y = K[(c + 1) % 3]; if (x === y) continue; const back = `${y}|${x}`; if (edges.get(back)) edges.set(back, edges.get(back) - 1); else edges.set(`${x}|${y}`, (edges.get(`${x}|${y}`) ?? 0) + 1) } }
+    for (const [e, n] of edges) if (n) { const [x, y] = e.split('|'); next.set(x, [...(next.get(x) ?? []), y]) }
+    for (const from of [...next.keys()]) for (;;) { const loop = []; let k = from; while (next.get(k)?.length) { loop.push(pos.get(k)); k = next.get(k).pop() } if (!loop.length) break; if (loop.length > 2) loops.push(loop) }
+    // the outline of the back: the cut itself where there is one, else the scan's own longest open edge
+    const flat = (l) => l.map((p) => new Vector2(p[0], p[1])), rim = spec.front?.map(([x, y]) => [b.min[0] + x * size[0], b.min[1] + y * size[1]]) ?? loops.sort((x, y) => Math.abs(ShapeUtils.area(flat(y))) - Math.abs(ShapeUtils.area(flat(x))))[0]
+    if (rim) {
+      let best = Infinity, home = soups[0], vi = 0
+      for (const s of soups) for (const i of s.t) { const e = Math.hypot(...spec.cap.map((c, k) => at(s, i, k) - c)); if (e < best) { best = e; home = s; vi = i } }
+      const put = (p) => { for (let k = 0; k < home.w; k++) home.v.push(k < 3 ? p[k] : home.v[vi * home.w + k]); return home.v.length / home.w - 1 }
+      // only the open edges along the outline are carried back; pinholes inside the carving are left as they are
+      const side = spec.front?.map(([x, y], i, F) => { const [u, v] = F[(i + 1) % F.length], l = Math.hypot(u - x, v - y); return [(y - v) / l, (u - x) / l, ((y - v) * x + (u - x) * y) / l] })
+      const outer = side ? (p) => side.some(([x, y, d]) => Math.abs(x * (p[0] - b.min[0]) / size[0] + y * (p[1] - b.min[1]) / size[1] - d) < 1e-4) : Set.prototype.has.bind(new Set(rim))
+      for (const [e, n] of edges) if (n) { const [p, q] = e.split('|').map((k) => pos.get(k)); if (!outer(p) || !outer(q)) continue; const [i, j, u, v] = [p, q, [p[0], p[1], zb], [q[0], q[1], zb]].map(put); home.t.push(j, i, u, j, u, v) }
+      const at0 = rim.map((p) => put([p[0], p[1], zb]))
+      for (const [x, y, z] of ShapeUtils.triangulateShape(flat(rim), [])) { const [A, B, C] = [rim[x], rim[y], rim[z]], up = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) > 0; home.t.push(at0[x], at0[up ? z : y], at0[up ? y : z]) }
+    }
   }
   prims.forEach(([m, p], k) => {
     const s = soups[k]
