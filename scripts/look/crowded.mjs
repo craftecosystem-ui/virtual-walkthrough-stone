@@ -9,6 +9,8 @@ import { jpeg, open, stand } from './browser.mjs'
 const [out = 'out', tier = 'high'] = process.argv.slice(2), { page, close } = await open(tier), rows = [], GOAL = { low: 0.7e6, medium: 1.1e6, high: 1.8e6 }[tier], zone = new Map(P.LAYOUT.rooms.map((r) => [r.id, r])); fs.mkdirSync(out, { recursive: true })
 const at = P.ZONES.map((z) => [z.id, z.arrive[0], (z.floor ?? 0) + P.EYE, z.arrive[1]])
 for (const d of P.LAYOUT.doors) for (const s of [d.a, d.b]) { const r = zone.get(s), [x, z] = d.p; if (!r) continue; for (let k = 0; k < 24; k++) { const a = (k * Math.PI) / 12, u = x + Math.sin(a) * 1.6, w = z - Math.cos(a) * 1.6, y = P.groundY(u, w, typeof r.y === 'number' ? r.y : (d.y ?? 0)); if (P.zoneIn(u, y + P.EYE, w) === r.zone && P.walkable(u, w, y)) { at.push([`${d.a}-${d.b} in ${r.zone}`, u, y + P.EYE, w]); break } } }
+// four long views that were the fullest of all before works were drawn by their size: here with the longest look, twelve ways round from the same place
+for (const [n, x, y, z] of [['White Gallery, long', -59.13, 1.65, 14.64], ['White Gallery, skylight', -61.89, 1.65, 4.7], ['Bazaar, from the side', -68.38, 1.65, 36.07], ['Nave, window', 82, 1.65, -21.07]]) at.push([n, x, y, z])
 try {
   await page.evaluate(() => { // who draws how much: every draw goes to the one it belongs to, the picture and the water's mirror apart
     const e = S.e, W = (window.W = { sum: {} }), draw = e.gl.renderBufferDirect, kind = new Map()
