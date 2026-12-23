@@ -9,6 +9,7 @@ import { floor } from '../kit/floors.mjs'
 import { arcWay, round, run, Way, worn } from '../kit/lines.mjs'
 import { post } from '../kit/posts.mjs'
 import { ashlar, land, marble, paving, sandstone } from '../kit/stone.mjs'
+import { skinAt } from '../kit/skin.mjs'
 import { hash } from '../kit/vec.mjs'
 
 const T = P.RIM, y = T.y, H = P.mountainY
@@ -35,7 +36,7 @@ export function carve(Z) {
       t += w + 0.15; const gap = 0.5 + 0.9 * hash(i * 4.3); if (t < l - 0.6) for (let q = 0; q < 2; q++) { const r = 0.24 + 0.2 * hash(i * 9 + q), [x, z] = at(t + gap * (0.25 + 0.5 * q), 0.42 + 0.1 * q); boulder(c, x, y + r * 0.35, z, [r * 1.25, r * 0.8, r], i * 5 + q) } t += gap
     }
     // further out the shoulder's own rock, lying where it broke
-    for (let q = 0; q < l / 1.3; q++) { const e = hash(k * 91 + q * 3.3), f = 0.95 + 5.5 * hash(k * 17 + q * 7.7) ** 1.8, [x, z] = at(l * e, f), r = 0.25 + 0.75 * hash(k * 5 + q * 11.3) ** 2; if (Math.hypot(x - P.C1[0], z - P.C1[1]) < P.COURT.r + 1.2 || holes.some(([p, s]) => Math.hypot(x - p, z - s) < 3.4) || Math.abs(x - P.cleftX(z)) < P.cleftHalf(z) + 1.4) continue; boulder(c, x, H(x, z) + r * 0.12, z, [r * 1.4, r * 0.75, r], k * 33 + q) }
+    for (let q = 0; q < l / 1.3; q++) { const e = hash(k * 91 + q * 3.3), f = 0.95 + 5.5 * hash(k * 17 + q * 7.7) ** 1.8, [x, z] = at(l * e, f), r = 0.25 + 0.75 * hash(k * 5 + q * 11.3) ** 2; if (Math.hypot(x - P.C1[0], z - P.C1[1]) < P.COURT.r + 1.2 || holes.some(([p, s]) => Math.hypot(x - p, z - s) < 3.4) || Math.abs(x - P.cleftX(z)) < P.cleftHalf(z) + 1.4) continue; boulder(c, x, skinAt(x, z) + r * 0.12, z, [r * 1.4, r * 0.75, r], k * 33 + q) }
   }
   // round the mouth of each stair a low curved wall, open where one steps out
   for (const s of P.STAIRS.filter((s) => s.b === 'rim')) { const from = s.head + 36, n = 18, arc = [...Array(n + 1)].map((_, k) => { const a = ((from + (288 * k) / n) * Math.PI) / 180; return [s.c[0] + (s.r + 0.24) * Math.sin(a), s.c[1] - (s.r + 0.24) * Math.cos(a)] }); run(c, arcWay(arc), worn([[0, y - 0.1], [0.05, y - 0.1], [0.05, y + 0.14], [0, y + 0.18], [0, y + 0.78], [0.05, y + 0.82], [0.05, y + 0.93], [-0.02, y + 0.99], [-0.22, y + 0.99], [-0.24, y + 0.9], [-0.24, y - 0.1]], 0.02, 1), { step: 0.7, rough: 0.012, band: { name: 'scroll-b', y0: y + 0.2, y1: y + 0.76, raise: 0 } }) }
