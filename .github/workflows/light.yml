@@ -68,7 +68,7 @@ jobs:
 
   look:
     needs: bake
-    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
     name: ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 90
@@ -146,12 +146,35 @@ jobs:
             (cd ../was && npx tsx scripts/look/turn.mjs "$GITHUB_WORKSPACE/out" was$k ${{ matrix.tier }} cost none)
             npx tsx scripts/look/turn.mjs out now$k ${{ matrix.tier }} cost none
           done
-      - if: ${{ matrix.tier != 'low' }}
-        env: { ONLY: 'side,foot,aisle' }
-        run: npx tsx scripts/look/turn.mjs out cures ${{ matrix.tier }} flicker,pictures calm5,calm7,dull,calmDull,capped,noSun,noSheen
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'pairs-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  # shaders that might calm the picture while turning, beside today's version
+  cures:
+    if: ${{ contains(github.ref_name, 'cures') }}
+    name: cures, ${{ matrix.tier }}
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { tier: [medium, high] } }
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          git worktree add ../was "$(cat .github/light-before)"
+          ln -s "$PWD/node_modules" ../was/node_modules && cp scripts/look/turn.mjs scripts/look/views-room.mjs scripts/look/browser.mjs ../was/scripts/look/
+          gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/ && node scripts/look/three.cjs
+          (cd ../was && ONLY=side,aisle,corner,close npx tsx scripts/look/turn.mjs "$GITHUB_WORKSPACE/out" was ${{ matrix.tier }} flicker,pictures none)
+      - env: { ONLY: 'side,aisle,corner,close' }
+        run: npx tsx scripts/look/turn.mjs out cures ${{ matrix.tier }} flicker,pictures far35,far6,soft25,far35soft,far6soft
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'cures-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
 
   whole:
     needs: bake
