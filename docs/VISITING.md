@@ -26,9 +26,9 @@ Code: `src/stone/ui`. The page is a thin layer of HTML over one canvas. Componen
 | Nearer, further | Wheel, or `+` `−` | Pinch, or buttons |
 | Next work, step back | `N`, `Esc` | Buttons |
 | Time of day | Drag the sun on its curve, or `1` `2` `3` for day, evening and night. *Now* goes back to one's own clock | Buttons |
-| Plan, works, things to do, passport, guest book, more | `M` `L` `T` `K` `G` `H` | Bar at the top; the guest book is under *More* |
+| Plan, works, things to do, passport, guest book, help | `M` `L` `T` `K` `G` `H` | *The museum*, the panel opened from the bar at the top; the map and help also have buttons there |
 | Leave any of them | `Esc`; the keys then belong to the museum again | *Close* |
-| Photograph: the view is held still and its light traced from where you stand (not on *Low* picture quality, where the view is saved as it is) | `P` | *More* |
+| Photograph: the view is held still and its light traced from where you stand (not on *Low* picture quality, where the view is saved as it is) | `P` | Bar at the top |
 
 A gamepad works too: left stick walks, right stick looks, A opens, B goes back, X jumps. What each of these was in the museums of
 cloth and clay, and what changed here, is in [ERGONOMICS.md](ERGONOMICS.md).
@@ -55,7 +55,7 @@ and the low sun comes from the west in the morning too.
 ## Links
 
 - `/gallery#object=<id>` opens a work, `/gallery#zone=<id>` stands in a room. QR labels use these.
-- `/gallery?at=x,z,yaw,pitch&hour=gold` stands on a spot. *More* writes one.
+- `/gallery?at=x,z,yaw,pitch&hour=gold` stands on a spot. *The museum* writes one.
 - `/gallery#do=<station>` stands before a demonstration, a game or the market desk: `making-quarry`, `game-carve`, `market-desk` and so on (`STATIONS` in `src/stone/world/plan.ts`).
 - `?lang=hi` or `?lang=bn` opens the museum or `/guide` in that language.
 
@@ -70,8 +70,8 @@ studio without saying whose it is.
 
 ## Guest book, kept works, cards
 
-Writing needs an account; reading and keeping works do not. A line from a visitor stays hidden until someone in
-`/admin` has read it. Lines by staff appear at once.
+Writing needs an account; reading and keeping works do not. A line from a visitor stays hidden until an admin
+has read it in `/admin`. Lines by staff appear at once.
 Kept works live on the device, join the account at sign-in and leave the device at sign-out. A card carries the credit
 its licence asks for.
 
@@ -93,7 +93,7 @@ Off, and not mentioned anywhere, until the first two are set; led tours need the
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | The Realtime service that passes the messages on. Nothing is stored there |
 | `LIVE_TOKEN_SECRET` | At least 32 characters; lets curators sign as a docent. Without it there is company but no tour |
 
-Others appear as small lights: a position, and nothing about the person. Anyone can switch it off under *More*. A
+Others appear as small lights: a position, and nothing about the person. Anyone can switch it off under *The museum*, *Other visitors*. A
 curator who is signed in finds *Lead a tour* there. This has been tried between tabs and with a stand-in for the
 service, not yet against the real one.
 
@@ -122,7 +122,7 @@ after any change to the look of the rooms.
 
 - Every work and room can be reached and read from *Works*, *Plan* and *To do*, which are native dialogs.
 - `/guide` carries the same content without 3D, and is what the page offers when WebGL 2 is missing.
-- With reduced motion (the system's setting, or *More*) the arrival is skipped, the film is a series of still views,
+- With reduced motion (the system's setting, or *Help and settings*) the arrival is skipped, the film is a series of still views,
   and walking does not sway.
 - The film has captions, can be paused, and can be read aloud by the device.
 - Choices are kept in `localStorage` on the device and are not sent anywhere. Kept works are, once a visitor signs in.

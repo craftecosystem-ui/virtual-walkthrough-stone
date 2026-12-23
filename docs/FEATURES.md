@@ -48,7 +48,7 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Light and picture | Moving cloth | – | *New* | Dyed cotton under the Bazaar's ceiling, lifting as people pass |
 | Light and picture | Birds and fish | – | *New* | Pigeons that go up when walked at, flocks by day, fish in the pool |
 | Taking part | Passport | C | *New* | 25 seals for rooms and things done, and a picture to keep. Stays on the device |
-| Taking part | Guest book, comments | T C | *New* | On works too. Every visitor's line waits until a curator has read it; only lines by staff appear at once |
+| Taking part | Guest book, comments | T C | *New* | On works too. Every visitor's line waits until an admin has read it; only lines by staff appear at once |
 | Taking part | Favourites | T C | *New* | On the device; with an account, on every device |
 | Taking part | Sharing | T C | *New* | A card with the picture, the name and the scan's credit; links to a work, a room, a spot or a thing to do |
 | Taking part | English, Hindi, Bengali | T C | *New* | The museum and `/guide`. Labels, demonstrations, games and the Bazaar are still in English |

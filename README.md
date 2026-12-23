@@ -163,7 +163,7 @@ of older frames. Bounced light is worked out beforehand and stored, so the walki
 photograph is a path tracer: it holds the view still and follows the light through 48 passes, or 96 on High.
 
 While the entry screen shows, the museum downloads every sculpture in its light and its close copy, about 124 MB. On Low only the
-light copies come first, and with the browser's data saver on, none. The whole scans, about 750 MB in all, arrive as one walks up
+light copies come first, and with the browser's data saver on, only those of the first rooms. The whole scans, about 750 MB in all, arrive as one walks up
 to a work or opens it.
 
 ## <img src="docs/readme-kit/assets/icons/layers.svg" width="32" align="top" alt="">&nbsp; Built with

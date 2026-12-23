@@ -197,8 +197,8 @@ The walking view reads stored light. It is not real-time ray tracing and must no
 
 - **Auto** judges the machine once (`detectTier()` in `src/stone/ui/prefs.ts`). Below about 48 frames a second the resolution steps down, never
   under one pixel to a page point; after that the water gives way. **A level the visitor picks is pinned**: nothing gives way.
-- **Ultra** is High that is held at full resolution. Changing the level loads the museum again and puts the visitor back where they stood.
-- **Every frame is whole.** Older frames are not blended in, so nothing smears. With a work open, the resolution does not step down.
+- **Ultra** draws the same picture as High: any level the visitor picks is held at full resolution, and only Auto steps down. Changing the level loads the museum again and puts the visitor back where they stood.
+- **Every frame is whole.** Older frames are not blended in, so nothing smears. Opening a work brings the picture back to the screen's full size, and it stays there while the work is open.
 
 What is downloaded, and when:
 
@@ -208,7 +208,7 @@ What is downloaded, and when:
 | `<id>.glb`, close copy | 104 MB | on the loading screen; on Low, as one walks |
 | `<id>.full.glb`, every triangle of the scan | 750 MB | as one comes near on Medium and High, and when a work is opened |
 
-With the browser's data saver on, nothing comes beforehand and everything arrives as one walks. A file that fails is asked for again when
+With the browser's data saver on, only the far copies of the first rooms come beforehand and the rest arrives as one walks. A file that fails is asked for again when
 its work is met.
 
 ## Demonstrations, games and the passport
