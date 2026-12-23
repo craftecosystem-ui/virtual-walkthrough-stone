@@ -20,7 +20,7 @@ CUT = {
     'vishnu': ('pala-vishnu', 250, 0, 778, 1020, 0, 512), 'half': ('ardhanarishvara', 344, 262, 690, 850, 0, 512), 'dancer-a': ('column-base', 418, 250, 690, 984, 0, 512), 'dancer-b': ('column-base', 196, 330, 446, 984, 0, 512),
     'yogini': ('yogini', 160, 0, 860, 1022, 0, 384), 'ganesha-h': ('hoysala-ganesha', 210, 0, 800, 1022, 0, 384), 'uma': ('uma-maheshvara', 226, 0, 796, 1022, 0, 384), 'teacher': ('sarnath-buddha', 256, 0, 776, 1022, 0, 384), 'ganesha-j': ('java-ganesha', 200, 0, 830, 1022, 0, 384), 'earth': ('pala-buddha', 196, 0, 820, 1022, 0, 384),
     'rahu': ('rahu', 196, 0, 840, 880, 0, 384), 'steles': ('two-buddhas-stele', 226, 0, 790, 1022, 0, 384), 'nandi': ('nandi', 180, 0, 850, 1022, 0, 384), 'stupa': ('amaravati', 196, 8, 750, 960, 0, 384), 'throne': ('empty-throne', 180, 60, 690, 1000, 0, 384), 'court-four': ('aihole-door', 346, 704, 628, 1016, 0, 384),
-    'departure': ('great-departure', 50, 60, 930, 830, 0, 512), 'birth': ('birth-of-buddha', 52, 208, 950, 736, 0, 512), 'rail': ('bharhut-rail', 26, 60, 990, 920, 0, 512), 'fight': ('baphuon-relief', 380, 280, 800, 700, 0, 512),
+    'departure': ('great-departure', 50, 60, 930, 830, 0, 512), 'birth': ('birth-of-buddha', 52, 208, 950, 736, 0, 512), 'rail': ('bharhut-rail', 26, 60, 990, 920, 0, 512), 'fight': ('baphuon-relief', 402, 306, 622, 492, 0, 512),
 }
 def take(src):
     os.makedirs(DATA, exist_ok=True)
