@@ -326,6 +326,8 @@ export class Engine {
   }
   /** Off, every block is drawn in full: for measuring. */
   coarse = true
+  /** Walls nearer than this are drawn first, for their distance alone. */
+  ahead = 30
   /** Each block with the coarsest faces that are nowhere half a point of the screen off. */
   private rows(cam: THREE.Camera) { return Math.max(this.canvas.height, this.post?.scene.height ?? 0) * Math.abs(cam.projectionMatrix.elements[5]) / 2 }
   /**
@@ -343,11 +345,13 @@ export class Engine {
   }
   private fineness(cam: THREE.Camera, part = 1) {
     const tall = this.rows(cam) * part
-    for (const c of this.chunks) { const far = this.man.chunks[c.zone].far; if (!far || !c.mesh.visible) continue
-      for (const o of c.mesh.children) { const m = o as THREE.Mesh, all = m.userData.all as THREE.BufferGeometry[] | undefined; if (!all) continue; const d = m.geometry.boundingBox!.distanceToPoint(this.lo.copy(cam.position).sub(m.position)); let k = 0
+    for (const c of this.chunks) { const far = this.man.chunks[c.zone].far; if (!c.mesh.visible) continue
+      for (const o of c.mesh.children) { const m = o as THREE.Mesh, all = m.userData.all as THREE.BufferGeometry[] | undefined; const f = m.userData.first as THREE.Mesh | undefined; if (!f && !(all && far)) continue; const d = m.geometry.boundingBox!.distanceToPoint(this.lo.copy(cam.position).sub(m.position)); let k = 0
+        if (f) f.visible = d < this.ahead // far walls hide little that is not hidden already
+        if (!all || !far) continue
         // a list already in use is kept a little longer, so that nobody standing on the line sees it go to and fro
         if (this.coarse) for (let q = 0; q < far.length; q++) if (far[q] * tall < 0.5 * d * (m.geometry === all[q + 1] ? 1.1 : 1)) k = q + 1
-        if (m.geometry !== all[k]) { m.geometry = all[k]; const f = m.userData.first as THREE.Mesh | undefined; if (f) f.geometry = all[k] } } }
+        if (m.geometry !== all[k]) { m.geometry = all[k]; if (f) f.geometry = all[k] } } }
   }
   private addChunk(zone: Chunk['zone'], g: THREE.BufferGeometry) {
     const m = this.man.chunks[zone]
