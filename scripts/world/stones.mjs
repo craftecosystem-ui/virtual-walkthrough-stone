@@ -13,7 +13,8 @@ import { pathToFileURL } from 'node:url'
 import { outline } from '../../src/stone/world/outline.ts'
 import * as P from '../../src/stone/world/plan.ts'
 import { build, Chunk } from './geometry.mjs'
-import { mountain } from './kit/land.mjs'
+import { REPEATS } from './pillar.mjs'
+import { landY, mountain, SEAM } from './kit/land.mjs'
 
 const NOTE = path.join(import.meta.dirname, 'carved.json'), r2 = (v) => Math.round(v * 100) / 100
 /** Every room but the terrace on the mountain's skin, and the skin itself. */
@@ -43,7 +44,7 @@ export async function stones() {
   for (let t = 0; t < V.idx.length / 3; t++) {
     const zone = V.own[t] === 'rim' ? 'terrain' : V.own[t]; if (!plain.has(zone) && !Z[zone]?.leave) continue
     if (V.kind[t] === KIND.water) continue
-    if (V.kind[t] === KIND.skin) { const q = [0, 1, 2].map((k) => { const i = a(t, k); return [V.pos[i], V.pos[i + 1], V.pos[i + 2]] }); if (!q.every((p) => Math.abs(p[0]) > 150 || p[2] > 160 || p[2] < -225)) hide.push(q); continue } // from there on the wide country takes over
+    if (V.kind[t] === KIND.skin) { const q = [0, 1, 2].map((k) => { const i = a(t, k); const [x, y, z] = V.pos.slice(i, i + 3); return [x, y + landY(x, z) - P.mountainY(x, z), z] }); if (!q.every((p) => Math.abs(p[0]) > SEAM.x || p[2] > SEAM.z1 || p[2] < SEAM.z0)) hide.push(q); continue } // from there on the wide country takes over
     const q = [0, 1, 2].map((k) => { const i = a(t, k); return [V.pos[i], V.pos[i + 1], V.pos[i + 2]] })
     if (!plain.has(zone) && !Z[zone].leave(...[0, 1, 2].map((k) => (q[0][k] + q[1][k] + q[2][k]) / 3), plain)) continue // a carved room may leave its stairs and the ways out of it to the plan
     const e = [0, 1, 2].map((k) => q[1][k] - q[0][k]), f = [0, 1, 2].map((k) => q[2][k] - q[0][k]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n); if (l < 1e-9) continue
@@ -56,6 +57,10 @@ export async function stones() {
   Z.towerTop ??= P.MONO.h
   return Z
 }
+/** The chunk that holds a room's repeated stones once each where they stand: for shadows, and until the room's own light is here. */
+export const standIn = (room) => (room === 'hall' ? 'pillars' : room + '+')
+/** The kinds of stone that stand many times in a room (pillar.mjs says what each must bring). None while the room is plain. */
+export const repeatsOf = (Z, room) => (Z[standIn(room)]?.verts ? (Z.repeats?.[room] ?? (room === 'hall' ? REPEATS : [])) : [])
 /** The names of what is to be lit and written, in the order of the plan. */
 export const chunksOf = (Z) => Object.keys(Z).filter((k) => k !== 'plinth' && Array.isArray(Z[k]?.p) && Z[k].verts > 0)
 

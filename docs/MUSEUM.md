@@ -112,7 +112,7 @@ After any change to the building, carve, light and check it again:
 
 ```bash
 node --max-old-space-size=9000 scripts/world/bake.mjs --rays 64
-npx tsx scripts/world/light.mjs hall --texel 7   # the hall again, light by the point; needs python (numpy, scipy, pillow) and Khronos' ktx
+npx tsx scripts/world/light.mjs hall court star --texel 7   # rooms again, light by the point; needs python (numpy, scipy, pillow) and Khronos' ktx
 npx tsx scripts/world/scatter.mjs <folder of downloaded glTFs>
 npx tsx scripts/world/collide.mjs
 npx tsx scripts/world/check.mjs
@@ -123,9 +123,26 @@ Every room of the plan is lit, and nothing need be named: `scripts/world/stones.
 otherwise a plain one from the plan's own outlines, floors, stairs and openings (run it to see which is which). `bake.mjs --only ring,upper` lights a
 few rooms for a trial, and `scripts/look/baked.mjs` draws them without a browser.
 
-The bake keeps every processor core busy for minutes. The hall's own light takes about 35 minutes on a GitHub machine: push to a branch named
-`look/light…`, or `look/light-whole` for the whole mountain, and fetch the result from the run (`.github/workflows/light.yml`). For one new stand, `scripts/world/bake.mjs --probes` traces only the light where things
-stand.
+The bake keeps every processor core busy, so it belongs on GitHub's machines: push to a branch named `look/light-whole…` for the whole mountain. One
+machine lights every room at the corners of its stone; then the rooms are shared out among eight, each lighting its own a point every 7 cm; a last job
+gathers them and prints what each room weighs beside the limit of 170 MB. `look/light-few…` lights only the rooms named in `.github/light-rooms`
+(one line to a machine) and pictures every room before and after. `look/light-sizes…` works out no light at all: it lays every room out, fills the map from
+the corners and weighs it, in a few minutes. Fetch the result from the run (`.github/workflows/light.yml`). For one new stand,
+`scripts/world/bake.mjs --probes` traces only the light where things stand.
+
+How a room comes by its light map: `geometry.mjs` lays its patches out flat as it makes them, and `scripts/world/charts.mjs` lays out everything else, so
+any stone will do. Points lie 7 cm apart up to 2.7 m above the room's own floor, 11 cm to 5.6 m, 17 cm above. Pieces that meet share their light along the cut. The browser
+shows a room in the light of its corners until its map is here (`src/stone/engine/carved.ts`); the cleft and the court have theirs before the doors
+open, and a jump waits for the room it lands in. The lightest setting takes maps half as fine, and so does a device that cannot read packed pictures.
+
+A stone that stands many times in a room (the hall's pillars) is one model, drawn finer the nearer it is: a room's file exports `REPEATS`
+(`scripts/world/pillar.mjs` says what each kind must bring). Sheets of carving are numbered in `TILE` there; each room packs only those its stone names.
+
+What is not drawn, because it would not be seen: rooms and pools behind walls (`SEES`) or whose doorway is not in the picture (`OPENINGS`), blocks of a room outside the picture, and stone hidden by other stone (the
+walls' distance is drawn first). Every block also has lists of fewer faces over the same
+corners, at most 1, 2 and 4 cm off, and takes the coarsest that is less than half a point of the screen away from the true one. A room's file may cut its
+own blocks: `Z.<room>.sector = (x, y, z) => number`, best above 30,000 faces each. `scripts/look/turn.mjs` (`same`, `cost`) and `scripts/look/places.mjs`
+show that the picture stays the same, and what each of these saves.
 
 ## The works
 

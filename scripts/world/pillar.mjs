@@ -5,11 +5,22 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { execFileSync } from 'node:child_process'
 import { MeshoptSimplifier } from 'meshoptimizer'
 import * as P from '../../src/stone/world/plan.ts'
 
-export const RELIEFS = path.resolve(import.meta.dirname, '../out/relief'), TILE = [[1.84, 2.6], [1.84, 2.6], [1.84, 2.6], [1.38, 2.3], [1.38, 2.3], [1.3, 2.25], [4.4, 4.6], [2.4, 0.8],
-  /* from the scans, scans.py */ [3.2, 3.2], [3.2, 3.2], [3.2, 3.2], [1.52, 5.65], [1.2, 3.7], [3.2, 3.2]]
+export const RELIEFS = path.resolve(import.meta.dirname, '../out/relief')
+/** Every sheet of carving there is: metres across and up, and the script that draws it where that is not relief.py. New ones go at the end; a room may use any 22. */
+export const TILE = [[1.84, 2.6], [1.84, 2.6], [1.84, 2.6], [1.38, 2.3], [1.38, 2.3], [1.3, 2.25], [4.4, 4.6], [2.4, 0.8],
+  // from the scans
+  ...[[3.2, 3.2], [3.2, 3.2], [3.2, 3.2], [1.52, 5.65], [1.2, 3.7], [3.2, 3.2], /* a dressed wall, broken rock, worn slabs */ [6.4, 6.4], [6.4, 6.4], [6.4, 6.4]].map((s) => [...s, 'scans.py'])]
+/** In place of a sheet: a slab laid by itself, and the marks of the tools (shaders.ts says what the place on it means then). */
+export const SLAB = 1000, MARKS = 1001
+/** Draws those of these sheets that are not there yet: python <script> <folder> 1024 <numbers>. For whoever needs their heights or their pictures. */
+export function drawn(list) {
+  const by = new Map(); for (const k of list) if (!['png', 'u16'].every((e) => fs.existsSync(path.join(RELIEFS, `relief-${k}.${e}`)))) { const f = TILE[k][2] ?? 'relief.py'; by.set(f, [...(by.get(f) ?? []), k]) }
+  fs.mkdirSync(RELIEFS, { recursive: true }); for (const [f, ks] of by) execFileSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(import.meta.dirname, f), RELIEFS, '1024', ks.join()], { stdio: 'inherit' })
+}
 const LOW = -0.12, HIGH = 0.06, N = 512, sheets = new Map()
 /** Metres the stone stands proud at a place of a sheet (u to the right, v up, 0..1), averaged over r metres either way, so that a mesh is only asked for what its points can follow. */
 export function proud(k, u, v, r = 0) {
@@ -81,3 +92,11 @@ export const STANDING = (() => { const h = P.HALL, s = 0.805 /* the wall cuts th
   for (const e of [-1, 1]) for (let j = 0; j < 8; j++) { const z = h.z0 - 6 - j * h.pitch; if (!P.JALI.z.some((q) => Math.abs(q - z) < 3.5)) out.push([e * (h.x + s), z, k++ % 4]) }
   for (const z of [h.z0 + s, h.z1 - s]) for (const e of [-1, 1]) for (const x of [9, 15, 21]) out.push([e * x, z, (k++ * 3) % 4]); return out })()
 export const turned = (x, z, q) => { const c = [1, 0, -1, 0][q], s = [0, 1, 0, -1][q]; return [c * x + s * z, -s * x + c * z] }
+/** The same turn by any angle, in radians. */
+export const swung = (x, z, a) => { const c = Math.cos(a), s = Math.sin(a); return [c * x + s * z, -s * x + c * z] }
+/**
+ * Stones that stand many times in one room, drawn from one model, finer the nearer they are (light.mjs, src/stone/engine/carved.ts). For every kind:
+ *   chart: metres of light map one takes; make({ col, row, error, carve }): the stone about its own axis, `carve` false without its sunk relief;
+ *   sheets: which of TILE it lays on; lo, hi: its box; standing: x, z and the turn in radians. A room's own file exports the like, and geometry.mjs hands them on as Z.repeats.
+ */
+export const REPEATS = [{ name: 'pillar', chart: CHART, make: pillar, sheets: [0, 1, 2, 3, 4, 5, 7], lo: [-1.7, 0, -1.7], hi: [1.7, 11, 1.7], standing: STANDING.map(([x, z, q]) => [x, z, (q * Math.PI) / 2]) }]

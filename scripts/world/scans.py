@@ -55,10 +55,47 @@ def panel(name, w, h, m1, deep, fill=False):
 # sheet: metres across and up, and what lies on it: [piece, left, top, width, height in shares of the sheet, metres deep]
 STAND = ['shiva', 'mother', 'dancer-a', 'harihara', 'vishnu', 'half', 'dancer-b', 'dancer-g']; SIT = ['yogini', 'ganesha-h', 'uma', 'teacher', 'ganesha-j', 'earth', 'rahu', 'steles', 'nandi', 'stupa', 'throne', 'court-four']; TELL = ['departure', 'birth', 'rail', 'fight']
 BANDS = [('scroll-a', 132, .030), ('scroll-b', 132, .030), ('scroll-c', 88, .024), ('ganas', 100, .055), ('cornice', 184, .070), ('blocks', 148, .040), ('creeper', 96, .022)]; GAP = 20       # points high, of 1024
-SHEETS = {8: (3.2, 3.2), 9: (3.2, 3.2), 10: (3.2, 3.2), 11: (1.52, 5.65), 12: (1.2, 3.7), 13: (3.2, 3.2)}
+# 14 a dressed wall, 15 broken rock, 16 worn slabs: not from scans but what tools, water and feet do to them; the fourth layer is darkened too where water ran or dirt lies
+SHEETS = {14: (6.4, 6.4), 15: (6.4, 6.4), 16: (6.4, 6.4), 8: (3.2, 3.2), 9: (3.2, 3.2), 10: (3.2, 3.2), 11: (1.52, 5.65), 12: (1.2, 3.7), 13: (3.2, 3.2)}
+def strokes(n, seed, ang, long, wide):
+    g = np.random.default_rng(seed).standard_normal((n, n)).astype('float32'); y, x = np.mgrid[-24:25, -24:25]; c, s = np.cos(ang), np.sin(ang); u, v = x * c + y * s, -x * s + y * c; K = np.exp(-(u / long) ** 2 - (v / wide) ** 2); K /= K.sum(); from_ = np.fft.rfft2(g); pad = np.zeros((n, n)); pad[:49, :49] = K; pad = np.roll(pad, (-24, -24), (0, 1)); r = np.fft.irfft2(from_ * np.fft.rfft2(pad), (n, n)); return (r / r.std()).astype('float32')
+def runs(n, seed, reach):
+    """Water stains from the upper edge down, each of its own length."""
+    r = np.random.default_rng(seed); f = lambda c: nd.zoom(np.pad(r.random(c), 3, mode='wrap'), n / c, order=3, mode='grid-wrap', grid_mode=True)[int(3 * n / c):][:n]; many = np.clip((.6 * f(40) + .4 * f(150)) * 1.9 - .75, 0, 1); far = reach * (.25 + 1.1 * f(60)); y = np.arange(n)[:, None] / n; return many[None, :] * np.exp(-(y / far[None, :]) ** 1.6)
+def made(k, n):
+    """Heights and stains of the three sheets that are tool marks, breaks and joints."""
+    m = 6.4 / n; y, x = np.mgrid[0:n, 0:n].astype('float32') * m; up = 6.4 - y; R = np.random.default_rng(700 + k); H = np.zeros((n, n), 'float32'); warp = noise(n, 3, 70 + k) - .5
+    if k == 14:
+        a, b = strokes(n, 1, .95, 7, 1.3), strokes(n, 2, 2.2, 7, 1.3); cuts = [0]
+        while cuts[-1] < 6.4: cuts.append(cuts[-1] + R.uniform(.34, .72))
+        lift = up + warp * .05; tone = np.ones((n, n), 'float32')
+        for i in range(len(cuts) - 1): q = (lift >= cuts[i]) & (lift < cuts[i + 1]); H[q] += (a if i % 2 else b)[q] * .0019 + R.uniform(-.004, .004); tone[q] *= R.uniform(.88, 1)
+        for c in cuts[1:-1]: H -= .007 * np.exp(-((lift - c) / .011) ** 2) * ss(.30, .55, noise(n, 9, int(c * 100)))
+        hand = np.exp(-((up - 1.25) / .42) ** 2) * ss(.35, .6, noise(n, 5, 12)); H = H * (1 - .8 * hand) + (noise(n, 6, 5) - .5) * .024; pit = noise(n, 70, 8, 2); H -= .006 * ss(.70, .85, pit)
+        return H + .05, tone * (1 - .50 * runs(n, 3, .34)) * (1 - .30 * np.exp(-up / .22)) * (.84 + .24 * noise(n, 5, 31)) + .06 * hand
+    if k == 15:
+        lift = up + warp * 1.1 + .10 * np.sin(x * 2 * np.pi / 6.4); cuts = [-1.]
+        while cuts[-1] < 7.6: cuts.append(cuts[-1] + R.choice([.12, .2, .34, .55, .8]) * R.uniform(.8, 1.2))
+        tone = np.ones((n, n), 'float32')
+        for i in range(len(cuts) - 1):
+            q = (lift >= cuts[i]) & (lift < cuts[i + 1]); t = (lift - cuts[i]) / (cuts[i + 1] - cuts[i]); js = np.sort(R.uniform(0, 6.4, max(3, int(5 / (cuts[i + 1] - cuts[i] + .3))))); w = (x + (warp * .8)) % 6.4; j = np.searchsorted(js, w); off = np.append(R.uniform(-.030, .034, len(js)), 0); off[-1] = off[0]; d = np.min(np.abs((w[..., None] - js + 3.2) % 6.4 - 3.2), -1)
+            H[q] += (off[j] + .030 * t ** 2 + R.uniform(-.02, .02) - .022 * np.exp(-(d / .02) ** 2) - .020 * np.exp(-(t / .10) ** 2))[q]; tone[q] *= R.uniform(.74, 1)
+        H += (noise(n, 10, 3, 5) - .5) * .075 + strokes(n, 9, .2, 3, 2) * .0014; return H + .05, tone * (1 - .55 * runs(n, 5, .8)) * (.66 + .5 * noise(n, 6, 33))
+    row = [0, 1.1, 2.5, 3.6, 5.1, 6.4]; H += .05; tone = np.ones((n, n), 'float32'); chip = noise(n, 40, 6, 3)
+    for i in range(5):
+        cut = [R.uniform(0, .6)]
+        while cut[-1] < cut[0] + 5.2: cut.append(cut[-1] + R.uniform(1.0, 2.2))
+        if cut[-1] > cut[0] + 5.6: cut[-1] = cut[0] + 6.4
+        else: cut.append(cut[0] + 6.4)
+        for a, b in zip(cut, cut[1:]):
+            u = (x - a) % 6.4; q = (y >= row[i]) & (y < row[i + 1]) & (u < b - a); d = np.minimum(np.minimum(u, b - a - u), np.minimum(y - row[i], row[i + 1] - y)); s, t = u / (b - a) - .5, (y - row[i]) / (row[i + 1] - row[i]) - .5
+            H[q] += (R.uniform(-.004, .004) + R.uniform(-.006, .006) * s + R.uniform(-.006, .006) * t - .010 * np.exp(-(s * s + t * t) / .09) * R.uniform(.2, 1) - .016 * (1 - ss(.004, .016 + .05 * np.maximum(0, chip - .6), d)))[q]; tone[q] *= R.uniform(.80, 1); tone[q] *= (.72 + .28 * ss(.006, .035, d))[q]
+    H += strokes(n, 4, .5, 5, 1.2) * .0007 * ss(.45, .6, noise(n, 5, 7)) + (noise(n, 14, 9) - .5) * .006; return H, tone * (.86 + .22 * noise(n, 5, 35))
 def sheet(k, n, out):
     W, T = SHEETS[k]; H = np.zeros((n, n), 'float32'); mx, my = W / n, T / n; s = n / 1024
-    if k == 8:
+    stain = 1
+    if k in (14, 15, 16): H, stain = made(k, n)
+    elif k == 8:
         y = GAP // 2
         for name, h, d in BANDS: a, b = int(y * s), int((y + h) * s); H[a:b] = band(name, n, b - a, d); y += h + GAP
     elif k in (9, 10, 13):
@@ -67,13 +104,13 @@ def sheet(k, n, out):
     else:
         z, m = load({11: 'jamb', 12: 'shaft'}[k]); z = fit(z, n, n); lo = np.percentile(z[z > 0], 3); z = np.maximum(z - lo, 0); H = .16 * np.tanh(z / np.percentile(z, 99) * 1.15) / np.tanh(1.15)
     H = H + LOW + .006; blur = lambda a, m: nd.gaussian_filter(a, (m / my, m / mx), mode='nearest')
-    wear = noise(n, 4, 40 + k); chip = noise(n, 26, 60 + k, 3); fine = noise(n, 60, 80 + k); old = blur(H, .009); w = ss(.52, .74, wear) * .6; H = H * (1 - w) + old * w; proud = np.clip(H - blur(H, .012), 0, 1); H = H - proud * (.15 + .7 * ss(.55, .8, chip)) - .006 * ss(.68, .9, chip) + (fine - .5) * .0032
+    wear = noise(n, 4, 40 + k); chip = noise(n, 26, 60 + k, 3); fine = noise(n, 60, 80 + k); old = blur(H, .009); w = ss(.52, .74, wear) * (.6 if k < 14 else .25); H = H * (1 - w) + old * w; proud = np.clip(H - blur(H, .012), 0, 1); H = H - proud * (.15 + .7 * ss(.55, .8, chip)) * (k < 14) - .006 * ss(.68, .9, chip) * (k < 14) + (fine - .5) * .0032
     a = np.zeros_like(H)
     for d in range(8):
         t = np.zeros_like(H)
         for m in (.005, .010, .020, .038, .070, .120): i = int(round(np.cos(d * np.pi / 4) * m / mx)); j = int(round(np.sin(d * np.pi / 4) * m / my)); t = np.maximum(t, (np.roll(H, (j, i), (0, 1)) - H) / m)
         a += 1 - np.sin(np.arctan(t))
-    ao = blur(a / 8, .003); gx = (np.roll(H, -1, 1) - np.roll(H, 1, 1)) / (2 * mx); gy = -(np.roll(H, -1, 0) - np.roll(H, 1, 0)) / (2 * my); gy[[0, -1]] = 0; l = np.sqrt(1 + gx * gx + gy * gy); v = np.clip((H - LOW) / (HIGH - LOW), 0, 1)
+    ao = blur(a / 8, .003) * stain; gx = (np.roll(H, -1, 1) - np.roll(H, 1, 1)) / (2 * mx); gy = -(np.roll(H, -1, 0) - np.roll(H, 1, 0)) / (2 * my); gy[[0, -1]] = 0; l = np.sqrt(1 + gx * gx + gy * gy); v = np.clip((H - LOW) / (HIGH - LOW), 0, 1)
     im = np.stack([-gx / l * .5 + .5, -gy / l * .5 + .5, v, np.clip(ao, 0, 1)], -1); Image.fromarray((im * 255 + .5).astype('uint8')).save(os.path.join(out, f'relief-{k}.png'), compress_level=3)
     q = v.reshape(512, n // 512, 512, n // 512).mean((1, 3)); (q * 65535 + .5).astype('<u2').tofile(os.path.join(out, f'relief-{k}.u16')); print(k, 'heights', H.min().round(3), H.max().round(3), 'sky', ao.min().round(2), ao.mean().round(2), flush=True)
 def where():
