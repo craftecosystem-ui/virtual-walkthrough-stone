@@ -38,6 +38,7 @@ interface Chunk { zone: P.ZoneId | 'terrain' | 'land' | 'pillars' | `${string}+`
 /** Stones that stand many times are kept apart from their room's shell (the hall's pillars, and `<room>+`), but are seen with it. */
 /** Rooms that stand in their own light before the doors open; the others follow, nearest first. */
 const FIRST = ['cleft', 'court']
+const OPEN: P.ZoneId[] = [...P.SEES.cleft, 'stepwell']
 const stoneOf = (scene: THREE.Object3D) => { const g = (scene.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry, far = scene.getObjectByName('far') as THREE.Mesh | undefined; if (far) g.userData.far = far.geometry.index; return g }
 const roomOf = (z: Chunk['zone']) => (z === 'pillars' ? 'hall' : z.replace('+', '')) as P.ZoneId
 interface Manifest { chunks: Record<string, { file: string; verts: number; indices: number; lo: number[]; hi: number[]; ext: number; /** how far off the coarser lists of faces are, in metres, and every block's place in the fine list and in each of those (none: 0, 0) */ far?: number[]; cells?: number[][] }>; /** rooms lit point by point */ rooms?: Record<string, Lit>; probes: Record<string, number[][]>; albedo: number[][] }
@@ -243,7 +244,7 @@ export class Engine {
   }
   /** Asks for the stone of what is seen from here, and for all that is on this device. True while something in sight is missing. */
   private lacking(zone: P.ZoneId) {
-    let lack = false; const sees = this.late.size ? this.seen(zone) : []
+    let lack = false; const sees = !this.late.size ? [] : this.camera.position.y > ALOFT ? OPEN : this.seen(zone) // from high above only what lies open to the sky
     for (const [id, l] of this.late) { const seen = sees.includes(id); if (!l.coming && performance.now() - l.failed > (l.tries < 3 ? 1500 : 20000) && (seen || this.rooms.here(l.files))) void this.raise(id); if (seen && l.tries < 3) lack = true }
     return lack
   }
