@@ -49,7 +49,7 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
   }
   for (const [a, b, l, r, h] of P.CUTS) roof('workshop', a, b, l, r, flat(h), P.LOWEST - 0.4)
   { const { half, niche, mid, cross } = P.STREET, S = P.SIDE, low = S.h - 0.5, top: High = (x, z) => P.marketTop(...P.ofWing('bazaar', x, z)), oct = outline({ k: 'poly', p: [...Array(8)].map((_, k): Pt => { const a = ((k + 0.5) * Math.PI) / 4, q = cross / Math.cos(Math.PI / 8); return P.inWing('bazaar', mid + q * Math.cos(a), q * Math.sin(a)) }) }), but = (x: number, z: number) => oct.holds(x, z)
-    for (const [a, b] of [[S.x0, mid], [mid, S.x1]]) { for (const [l, r] of [[-S.half, -half], [half, S.half]]) roof('bazaar', a, b, l, r, flat(S.h), low, but); roof('bazaar', a, b, -half, half, top, low, but, true) }
+    for (const [a, b] of [[S.x0, mid], [mid, S.x1]]) { for (const [l, r] of [[-S.half, -half], [half, S.half]]) roof('bazaar', a, b, l, r, flat(S.h), niche - 0.1, but); roof('bazaar', a, b, -half, half, top, low, but, true) }
     for (const [l, r] of [[-11, -S.half], [S.half, 11]]) roof('bazaar', S.x0, S.x1, l, r, flat(niche), niche - 0.5)
     cuts.push({ zone: 'bazaar', out: oct, lo: flat(low), hi: top, bent: true, under: outline(L.rooms.find((q) => q.id === 'bazaar')!.shape) }) }
   { const [x, a, b] = P.FRIEZE.sky; shaft('frieze', block(x, P.FRIEZE.zc, a, b), P.FRIEZE.h - 0.1) }
@@ -91,7 +91,7 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
   }
   for (const [x, z] of P.MARKET_POSTS) put('bazaar', disc(x, z, 0.24), 0, P.SIDE.h)
   for (const k of [-1, 1]) for (const [i, a] of [P.SIDE.x0, ...P.POSTS].entries()) { const b = P.POSTS[i] ?? P.SIDE.x1, at = (o: number) => P.inWing('bazaar', o, k * P.STREET.half); if (b - a < 8) put('bazaar', { k: 'strip', p: at(a), q: at(b), w: 0.44 }, (x, z) => { const t = (2 * (P.ofWing('bazaar', x, z)[0] - a)) / (b - a) - 1; return P.SIDE.h - 1.8 + 1.65 * Math.sqrt(Math.max(0, 1 - t * t)) }, P.SIDE.h + 0.05, KIND.pillar, true) } // arches from pillar to pillar
-  for (const k of [-1, 1]) for (const [i, [a, h]] of P.STEPS.entries()) { const b = P.STEPS[i + 1]?.[0] ?? 13; put('workshop', { k: 'poly', p: ([[P.SIDE.x0, a], [P.SIDE.x1 + 1, a], [P.SIDE.x1 + 1, b], [P.SIDE.x0, b]] as const).map(([x, z]) => P.inWing('workshop', x, k * z)) }, 0, h, KIND.pillar) }
+  for (const [k, steps] of [[-1, P.STEPS.right], [1, P.STEPS.left]] as const) for (const [i, [a, h]] of steps.entries()) { const b = steps[i + 1]?.[0] ?? 13; put('workshop', { k: 'poly', p: ([[P.SIDE.x0, a], [P.SIDE.x1 + 1, a], [P.SIDE.x1 + 1, b], [P.SIDE.x0, b]] as const).map(([x, z]) => P.inWing('workshop', x, k * z)) }, 0, h, KIND.pillar) }
   put('court', box(-M.bridge, M.z + M.half, M.bridge, M.z + M.moatOut * Math.SQRT2 + 1), -0.7, 0, KIND.floor)
   { const f = L.rooms.find((r) => r.id === 'flight')!; put('stepwell', f.shape, W.bed, f.y as High, KIND.floor, true) }
   for (const [x, z] of P.PILLARS) put('hall', block(x, z, 0.75), 0, P.HALL.h, KIND.pillar)

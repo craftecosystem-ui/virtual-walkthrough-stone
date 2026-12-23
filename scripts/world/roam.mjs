@@ -56,8 +56,8 @@ function ashore() {
   const bad = []; let n = 0
   for (const w of P.POOLS.slice(0, 2)) for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
     const x = w.x + (i / 6) * (w.half - 0.6), z = w.z + (j / 6) * (w.half - 0.6); if (!w.inside(x, z) || (w.id === 'pool' && Math.abs(x) < 3.1 && z > P.WELL_STAIR.z1 - 2.3)) continue; n++
-    const b = new Body(c); b.place(x, w.y - 1.5, z); let ok = false
-    for (let t = 0; t < 40 && !ok; t += 1 / 30) { const goal = w.id === 'pool' ? [0, P.WELL_STAIR.z1 + (Math.abs(b.p.x) < 1.8 ? 6 : -1.2)] : [Math.abs(x) > Math.abs(z - w.z) ? Math.sign(x || 1) * 24 : x, Math.abs(x) > Math.abs(z - w.z) ? z : w.z + Math.sign(z - w.z || 1) * 24], dx = goal[0] - b.p.x, dz = goal[1] - b.p.z, l = Math.hypot(dx, dz) || 1; b.step(1 / 30, { x: dx / l, z: dz / l, run: true, jump: b.wet === 'under', down: false, pitch: 0 }); ok = b.wet === 'dry' && b.onFloor }
+    const b = new Body(c); b.place(x, w.y - 1.5, z); let ok = false, held = 0, round = 0
+    for (let t = 0; t < 40 && !ok; t += 1 / 30) { const goal = w.id === 'pool' ? [0, P.WELL_STAIR.z1 + (Math.abs(b.p.x) < 1.8 ? 6 : -1.2)] : [Math.abs(x) > Math.abs(z - w.z) ? Math.sign(x || 1) * 24 : x, Math.abs(x) > Math.abs(z - w.z) ? z : w.z + Math.sign(z - w.z || 1) * 24], dx = goal[0] - b.p.x, dz = goal[1] - b.p.z, l = Math.hypot(dx, dz) || 1, was = b.p.clone(), aside = round > 0; b.step(1 / 30, { x: aside ? dz / l : dx / l, z: aside ? -dx / l : dz / l, run: true, jump: b.wet === 'under', down: false, pitch: 0 }); ok = b.wet === 'dry' && b.onFloor; held = b.p.distanceTo(was) < 0.01 ? held + 1 : 0; round--; if (held > 20) { round = 24; held = 0 } } // against a pier one swims round it
     if (!ok) bad.push([w.id + ': cannot get out from', [x, w.y, z].map((v) => v.toFixed(1)).join(',') + ' ends ' + at(b.p) + ' ' + b.wet])
   }
   return { bad, n }

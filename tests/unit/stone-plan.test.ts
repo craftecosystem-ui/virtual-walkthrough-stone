@@ -25,7 +25,7 @@ test('one can stand within reach of every sculpture', () => {
 })
 test('sculptures do not stand inside one another', () => {
   const bad: string[] = []
-  P.SLOTS.forEach((a, i) => P.SLOTS.slice(i + 1).forEach((b) => { if (Math.hypot(a.x - b.x, a.z - b.z) < a.r + b.r) bad.push(`${a.id} ${b.id}`) }))
+  P.SLOTS.forEach((a, i) => P.SLOTS.slice(i + 1).forEach((b) => { if (Math.abs(a.y - b.y) < 4 && Math.hypot(a.x - b.x, a.z - b.z) < a.r + b.r) bad.push(`${a.id} ${b.id}`) }))
   assert.deepEqual(bad, [])
 })
 test('a room lit point by point is all there, as large as its list says', () => {

@@ -51,8 +51,8 @@ export const SIDE = { x0: 53, x1: 89, zc: 0, half: 8, h: 8.6, door: 1.9, doorH: 
 export type Wing = 'workshop' | 'bazaar'
 /** The market street: from its middle to its pillars; the niches behind the stands, how far they go to the right and, towards the Lotus Court, to the left, how high, half their width and behind which stands; the rise of its vault; and the eight-sided crossing: its middle, half its width, and where its dome begins. */
 export const STREET = { half: 5.4, deep: 10, near: 9.4, niche: 6.2, shop: 1.5, behind: [[69.5, 86.5], [57.5, 63.5, 69.5, 75.5, 81.5, 86.5]] as const, rise: 3, mid: 71.5, cross: 7.5, drum: 10.6 }
-/** The quarry's benches: how far from the middle each step of the uncut rock begins, and how high it stands. */
-export const STEPS = [[8.15, 0.85], [9.3, 1.75], [10.4, 2.8]] as const
+/** The quarry's benches: how far from the middle each step of the uncut rock begins, and how high it stands: one to the left, where the room is less deep, three to the right. None is shallower than somebody standing on it. */
+export const STEPS = { left: [[8.15, 0.85]], right: [[8.15, 0.85], [9.2, 1.75], [10.2, 2.8]] } as const
 /** Where the light falls in, in a wing's own axes: [out, left, half along, half across]. Over the quarry's stations a shaft each; over the street two slots and the eye of the dome. */
 export const WING_SKY = {
   workshop: [[61, 4.6, 0.9, 0.9], [71, 4.6, 1.2, 0.8], [81, 4.6, 0.9, 1.1], [57.6, -4.6, 0.8, 0.8], [65, -4.6, 1.1, 0.9], [76, -4.6, 0.9, 0.9]],
@@ -584,7 +584,7 @@ export const LAYOUT: Layout<ZoneId> = {
     ...FOLDS.flatMap((az) => fold(az).pillars.map(([x, z]) => ({ in: ['upper', `fold-${az}`], shape: disc(x, z, 0.32), gap: PAD * 0.7 }))),
     ...MARKET_POSTS.map(([x, z]) => ({ in: 'bazaar', shape: disc(x, z, 0.3), gap: PAD * 0.7 })),
     // the lowest bench of the quarry is too high for a step
-    ...[-1, 1].map((k) => ({ in: 'workshop', shape: { k: 'poly', p: [[SIDE.x0 - 1, STEPS[0][0]], [SIDE.x1 + 1, STEPS[0][0]], [SIDE.x1 + 1, 13], [SIDE.x0 - 1, 13]].map(([out, left]) => inWing('workshop', out, k * left)) } as const, gap: 0.3 })),
+    ...[-1, 1].map((k) => ({ in: 'workshop', shape: { k: 'poly', p: [[SIDE.x0 - 1, STEPS.left[0][0]], [SIDE.x1 + 1, STEPS.left[0][0]], [SIDE.x1 + 1, 13], [SIDE.x0 - 1, 13]].map(([out, left]) => inWing('workshop', out, k * left)) } as const, gap: 0.3 })),
     ...CLOISTER.map(([x, z]) => ({ in: 'ring', shape: disc(x, z, 0.5), gap: PAD * 0.7 })),
     ...BLOCKS.map((b) => ({ shape: disc(b[0], b[1], Math.max(b[2], b[3])), gap: 0.45 })),
     ...STATIONS.map((s) => ({ shape: disc(s.x, s.z, s.r), gap: 0.3 })),
