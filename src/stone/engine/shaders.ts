@@ -3,11 +3,13 @@
  * There are no engine lights: two sun maps drawn once, bounced light traced offline into the vertices, the sky a photograph
  * whose own sun and brightness light the stone. The number of compiled programs is fixed, so nothing stalls on a walk.
  */
-import { COLOSSUS, COURT, FALL, FRIEZE, HALL, JALI, MARBLE, MONO, NAVE, NAVE_BEAM, STAR, SUN_DAY, SUN_GOLD, WELL, WINDOW } from '../world/plan'
+import { COLOSSUS, COURT, FALL, FRIEZE, HALL, JALI, MARBLE, MONO, NAVE, NAVE_BEAM, inWing, SIDE, STAR, SUN_DAY, SUN_GOLD, WELL, WINDOW } from '../world/plan'
 import skies from '../world/skies.json'
 
 const f = (n: number) => (Number.isInteger(n) ? `${n}.` : n.toFixed(5))
 const v3 = (v: readonly number[]) => `vec3(${v.map(f).join(',')})`
+/** The Bazaar's own axes: from the middle of the court out along the street, and across it. */
+const MARKET = (() => { const c = inWing('bazaar', 0), a = inWing('bazaar', 1), b = inWing('bazaar', 0, 1); return { c, out: [a[0] - c[0], a[1] - c[1]], side: [b[0] - c[0], b[1] - c[1]] } })()
 export const HEAD = `precision highp float;precision highp int;precision highp sampler2DArray;precision highp sampler2DShadow;\n#define LITE 1\n#define PHOTO 0\n#define MAPPED 0\n#define SHEETS 0\n`
 
 /** Light shared by stone, sculpture and water. uW = weights of day, evening, night (they sum to 1). */
@@ -254,6 +256,8 @@ if(gilt>0.){float g=smoothstep(.50,.66,broad(vW.xy*.31+vW.zy*.23)*.6+R.h*.45);A=
 bool old=!sheets&&M==3&&open>.02&&vW.y>20.;if(old){float s=broad(vec2(vW.x+vW.z,vW.y*.16)*.17),d=broad(vW.xz*.09+vW.y*.05);A*=mix(vec3(.80,.77,.71),vec3(.34,.33,.31),clamp(smoothstep(.42,.74,s*.7+d*.4)*(1.25-.5*N.y),0.,1.));} // old marble under open sky is never white
 float rough=clamp(R.r,.05,1.);
 if(old)rough=.85;else if(M==3)rough=mix(.34,.55,m1)*(.7+.6*R.r);else if(M==8||M==5)rough=.09+.16*m1+.10*R.r;else if(M==4)rough=clamp(R.r*.8,.2,1.);else if(M==9)rough=.30+.25*R.h+.2*m1;
+// the middle of the market street, rubbed smooth by those who walk it
+if(M==4&&gN.y>.7){vec2 q=vW.xz-vec2(${MARKET.c.map(f).join()});float out_=dot(q,vec2(${MARKET.out.map(f).join()})),off=abs(dot(q,vec2(${MARKET.side.map(f).join()}))),way=smoothstep(1.9,1.1,off+.5*broad(vW.xz*.7)-.25)*step(${f(SIDE.x0 - 1)},out_)*step(out_,${f(SIDE.x1)});rough=mix(rough,rough*.5+.03,way);R.nd*=1.-.5*way;}
 float wet=wetness(vW);if(M==11)wet=uRain*.45;else if(uRain>.0)wet=max(wet,uRain*smoothstep(.22,.6,open)*(.3+.7*max(gN.y,0.)));if(wet>0.){wet*=.55+.45*broad(vW.xz*.05);A*=mix(1.,.45,wet);rough=mix(rough,.14,wet*.9);relief*=1.-.5*wet;}
 float grit=mapped?1.-.6*smoothstep(.003,.009,fw):1.; // where a pixel is wider than the stone's grit, the grit would only crawl as the head turns: it lies lower there, the carving stays
 N=normalize(N+R.nd*relief*grit+cutN);
