@@ -43,13 +43,17 @@ try {
     if (name === 'hero-day') { await sharp(raw).resize(1200, 630, { fit: 'cover', position: 'top' }).jpeg({ quality: 86 }).toFile('app/opengraph-image.jpg'); fs.copyFileSync('app/opengraph-image.jpg', 'app/twitter-image.jpg') }
   }
   // with the museum's own panels over the picture
-  const UI = [['f-walk', '?at=9,33,-22,6&hour=gold&lang=en'], ['f-piece', '?hour=day&lang=en#object=marcus-aurelius', 'lit'], ['f-hindi', '?hour=day&lang=hi#object=durga'], ['f-making', '?hour=day&lang=en#do=making-figure', 'e'], ['f-game', '?hour=day&lang=en#do=game-inlay', 'inlay'], ['f-passport', '?hour=day&lang=en#zone=court', 'k'], ['f-swim', '?hour=day&lang=en#zone=stepwell', 'swim'], ['f-film', '?hour=day&lang=en&tour', 'film']]
+  const UI = [['f-walk', '?at=9,33,-22,6&hour=gold&lang=en'], ['f-piece', '?hour=day&lang=en#object=marcus-aurelius', 'lit'], ['f-hindi', '?hour=day&lang=hi#object=durga'], ['f-making', '?hour=day&lang=en#do=making-figure', 'e'], ['f-game', '?hour=day&lang=en#do=game-inlay', 'inlay'], ['f-passport', '?hour=day&lang=en#zone=court', 'k'], ['f-swim', '?hour=day&lang=en#zone=stepwell', 'swim'], ['f-film', '?hour=day&lang=en&tour', 'film'],
+    ['f-guide', '?hour=day&lang=en&guided=3', 'stop'], ['f-closer', '?hour=day&lang=en#object=cosmic-buddha', 'closer'], ['f-views', '?hour=day&lang=en#zone=court', 'views']]
   for (const [name, link, act] of UI) {
     if (only && !only.includes(name)) continue
     const q = await browser.newPage(); await q.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]); await q.setViewport({ width: 1440, height: 900 }); q.on('pageerror', (e) => console.log(name, 'page error', e.message))
     const [a, h = ''] = link.split('#'); await q.goto(`${base}/gallery${a}&autostart&noarrival&nolive&noanalytics&quality=${process.env.TIER ?? 'medium'}${h ? '#' + h : ''}`); await q.waitForFunction(() => window.__museum && ['entered', 'film'].includes(window.__museum.store.getState().phase), { timeout: 90000 })
     await new Promise((r) => setTimeout(r, 6000))
-    if (act === 'swim') { await q.evaluate(() => window.__museum.teleport(6, -128, 340, 8, -12.4)); await new Promise((r) => setTimeout(r, 1500)); await q.keyboard.down('KeyW'); await new Promise((r) => setTimeout(r, 1500)); await q.keyboard.up('KeyW') }
+    if (act === 'stop') await new Promise((r) => setTimeout(r, 5000))
+    else if (act === 'closer') { await q.keyboard.press('KeyC'); await new Promise((r) => setTimeout(r, 9000)); for (let k = 0; k < 2; k++) { await q.keyboard.press('+'); await new Promise((r) => setTimeout(r, 400)) } await new Promise((r) => setTimeout(r, 4000)) }
+    else if (act === 'views') { await q.keyboard.press('KeyP'); await new Promise((r) => setTimeout(r, 1500)); await q.evaluate(() => [...document.querySelectorAll('.st-frames button')].find((x) => x.textContent === 'The tower at evening')?.click()); await new Promise((r) => setTimeout(r, 8000)); await q.mouse.move(500, 300); await q.mouse.move(520, 320); await new Promise((r) => setTimeout(r, 700)) }
+    else if (act === 'swim') { await q.evaluate(() => window.__museum.teleport(6, -128, 340, 8, -12.4)); await new Promise((r) => setTimeout(r, 1500)); await q.keyboard.down('KeyW'); await new Promise((r) => setTimeout(r, 1500)); await q.keyboard.up('KeyW') }
     else if (act === 'inlay') {
       await q.keyboard.press('KeyE'); await new Promise((r) => setTimeout(r, 7000))
       const pick = (t) => q.evaluate((t) => { const b = [...document.querySelectorAll('.gm button')].find((x) => x.textContent.trim() === t); if (b) b.click(); else console.log('no button', t); return !!b }, t)

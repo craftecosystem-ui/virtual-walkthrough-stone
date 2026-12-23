@@ -65,6 +65,13 @@ const PARTS = {
     await p.keyboard.press('Enter'); say(await p.until(() => !!window.picture, 60000), 'the picture is saved', await p.evaluate(() => window.taken)); const d = await p.evaluate(() => window.picture ?? ''); if (d) fs.writeFileSync(path.join(out, 'more-photo-saved.jpg'), Buffer.from(d.split(',')[1], 'base64'))
     await p.keyboard.press(']'); await wait(3000); await p.keyboard.press('Escape'); await wait(4000); const now = (await hour()).split(',').slice(0, 3).join(); say(now === was, 'one’s own light comes back', `${was} / ${now}`); await p.end('photo')
   },
+  async words() {
+    for (const [l, title, find] of [['hi', 'नंदी', 'नंदी'], ['bn', 'নন্দী', 'নন্দী']]) {
+      const p = await visit(`lang=${l}#object=nandi`); say(await p.until(() => window.__museum.store.getState().open === 'nandi', 60000), `${l}: a work opens`); await wait(5000); say((await p.words('#st-piece-title')) === title, `${l}: its title`, await p.words('#st-piece-title')); say((await p.$eval('.ui-info__text', (n) => n.lang)) === l, `${l}: its text`, (await p.words('.ui-info__text')).slice(0, 60)); await p.shot(`words-${l}`)
+      await p.keyboard.press('Escape'); await wait(2500); await p.keyboard.press('KeyL'); await wait(1500); if (await p.$('#st-q')) { for (const [q, what] of [[find, 'by its own name'], ['Nandi', 'by its English name']]) { await p.$eval('#st-q', (n) => { n.focus(); n.select() }); await p.keyboard.type(q); await wait(700); say((await p.$$eval('.st-work .ui-favs__title', (n) => n.map((k) => k.textContent))).includes(title), `${l}: found ${what}`) } await p.shot(`words-list-${l}`) } else say(false, `${l}: the list of works`)
+      await p.end(`words, ${l}`)
+    }
+  },
 }
 for (const [name, run] of Object.entries(PARTS)) { if (only && !only.split(',').includes(name)) continue; try { await run() } catch (e) { say(false, `${name} stopped`, e.message.slice(0, 300)) } }
 await b.close(); if (wrong.length) { console.log(`WRONG: ${wrong.length}\n${wrong.join('\n')}`); process.exit(1) }
