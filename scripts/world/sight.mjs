@@ -2,8 +2,8 @@
  * Which other rooms can be seen at all from each square metre of floor -> public/world/sight.bin. A doorway may lie in the picture and yet behind a wall, a pillar or the
  * turn of a stair; the room behind it is then drawn for nobody. Asked of the graphics card, the answer comes one picture late, so it is worked out here once.
  *   npx tsx scripts/world/sight.mjs            after any change of the plan or the rooms
- * From five places over every metre, at the heights of a stooping, a standing and a jumping visitor, looks go out through every opening of plan.ts, more than two thousand
- * to each; the same from sixty places on every water, for what its mirror may show. A room is seen if a look ends on its stone or passes through it. What one metre sees, the metres round it see as well: the answer errs to the side of drawing.
+ * From five places over every metre, at the heights of a stooping, a standing and a jumping visitor, looks go out through every opening of plan.ts, eight hundred
+ * to each and nine times that with its neighbours'; the same from sixty places on every water, for what its mirror may show. A room is seen if a look ends on its stone or passes through it. What one metre sees, the metres round it see as well: the answer errs to the side of drawing.
  */
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
 import fs from 'node:fs'
@@ -13,17 +13,18 @@ import * as THREE from 'three'
 import * as P from '../../src/stone/world/plan.ts'
 import { bvhOf } from './rays.mjs'
 
-const ROOMS = P.ZONES.map((z) => z.id), bit = Object.fromEntries(ROOMS.map((z, i) => [z, 1 << i])), LOOKS = 400
+const ROOMS = P.ZONES.map((z) => z.id), bit = Object.fromEntries(ROOMS.map((z, i) => [z, 1 << i])), LOOKS = 160
 const SPOTS = [[0, 1.66, 0], [0.42, 1.2, 0.42], [-0.42, 1.66, 0.42], [0.42, 2.6, -0.42], [-0.42, 2, -0.42]]
 
 if (!isMainThread) {
   const { pos, idx, room, cells, pools, seed } = workerData, bvh = bvhOf(new Float32Array(pos), new Uint32Array(idx)), of = new Uint8Array(room), ray = new THREE.Ray(), out = []
   let s = seed; const rnd = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff)
+  const at = new THREE.Vector3(), known = new Map(), where = ({ x, y, z }) => { const k = (Math.floor(x) + 512) * 1048576 + (Math.floor(z) + 512) * 1024 + Math.floor(y / 1.5) + 64; let v = known.get(k); if (v === undefined) known.set(k, (v = bit[P.zoneIn(x, y, z)] ?? 0)); return v }
   const look = (o, zone, q, b, had) => { let seen = had; for (let k = 0; k < LOOKS && !(seen & bit[q]); k++) {
     ray.origin.set(...o); ray.direction.set(b[0] + rnd() * (b[3] - b[0]) - o[0], b[1] + rnd() * (b[4] - b[1]) - o[1], b[2] + rnd() * (b[5] - b[2]) - o[2]).normalize()
     const h = bvh.raycastFirst(ray, THREE.DoubleSide), far = h ? h.distance : 160, end = h ? of[h.faceIndex] : 255; if (h && ROOMS[end] === zone && far < 1.5) continue
-    if (end < 255) seen |= 1 << end
-    for (let d = 1; d < far; d += 1.5) { const p = ray.at(d, new THREE.Vector3()); if (p.y > 30 || p.y < -20) break; seen |= bit[P.zoneIn(p.x, p.y, p.z)] ?? 0 } } return seen }
+    if (end < 255) { seen |= 1 << end; if (ROOMS[end] === zone) continue } // it never left the room
+    for (let d = 1; d < far; d += 1.5) { ray.at(d, at); if (at.y > 30 || at.y < -20) break; seen |= where(at) } } return seen }
   // a water mirrors what is seen from its surface, through any opening and over any wall
   if (pools) { const all = pools.map(({ zone, spots }) => { let seen = bit[zone]; for (const o of spots) { for (const [q, b] of Object.entries(P.OPENINGS[zone] ?? {})) seen = look(o, zone, q, b, seen); for (let k = 0; k < 4000; k++) { const u = 1 - rnd() ** 2, a = rnd() * 2 * Math.PI, r = Math.sqrt(1 - u * u); ray.origin.set(...o); ray.direction.set(r * Math.cos(a), u, r * Math.sin(a)); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (h) seen |= 1 << of[h.faceIndex] } } return seen >>> 0 }); parentPort.postMessage(all) }
   else {
