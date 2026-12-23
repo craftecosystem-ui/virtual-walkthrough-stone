@@ -1,4 +1,8 @@
+import fs from 'node:fs'
 import type { NextConfig } from 'next'
+
+/** Where the sculptures are, when they are not in this deployment (scripts/deploy/pieces.mjs). */
+const cdn = fs.existsSync('assets.json') ? (JSON.parse(fs.readFileSync('assets.json', 'utf8')) as { base: string }).base : null
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -19,6 +23,9 @@ const nextConfig: NextConfig = {
   async rewrites() {
     const origin = process.env.DEEPZOOM_ORIGIN
     return { beforeFiles: [], afterFiles: [], fallback: origin ? [{ source: '/deepzoom/:path*', destination: `${origin}/deepzoom/:path*` }] : [] }
+  },
+  async redirects() {
+    return cdn ? [{ source: '/pieces/:path*', destination: `${cdn}/pieces/:path*`, permanent: false }] : []
   },
   async headers() {
     const security = [

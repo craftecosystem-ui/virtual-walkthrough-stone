@@ -1,0 +1,56 @@
+# Plays the live museum in Chrome on a Mac runner, which has a graphics chip: walking, water, the sculpture viewer, the
+# time dial, travel and the collections. The pictures are kept as an artifact. The walk robots need no browser.
+name: play
+
+on:
+  workflow_run:
+    workflows: [deploy]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      base: { description: address, default: 'https://carved-mountain.vercel.app' }
+
+permissions:
+  contents: read
+
+env:
+  BASE: ${{ inputs.base || 'https://carved-mountain.vercel.app' }}
+
+jobs:
+  browser:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    name: ${{ matrix.script }}
+    runs-on: macos-15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        script: [play, sky]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: node scripts/look/${{ matrix.script }}.mjs "$BASE" out
+        env:
+          CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'pictures-${{ matrix.script }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  robots:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    name: walk robots, seed ${{ matrix.seed }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [60000, 71000, 82000]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx tsx scripts/world/roam.mjs 130 --seed ${{ matrix.seed }}

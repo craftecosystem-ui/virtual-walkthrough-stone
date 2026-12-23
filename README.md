@@ -51,14 +51,17 @@ npm test
 
 [docs/DESIGN.md](docs/DESIGN.md) explains how the stone, the light and the photograph are made. [docs/VISITING.md](docs/VISITING.md) describes the controls, links, URL switches and accessibility.
 
-## Its own site, its own data
+## One database, three museums
 
-This repository started as a copy of the clay pavilion. It must never write to that museum's site, database or bucket:
+The live museum shares one Postgres database and one S3 bucket with the hand block museum and the clay pavilion. What keeps them apart:
 
-- `src/site.ts` gives it its own id (`stone`), exhibition, live room and key prefix.
-- `src/server/isolation.ts` refuses a remote database or bucket unless it is allowed here by name.
-- No workflow deploys or migrates anything. `.github/workflows/deploy.yml` only checks the code.
-- `vercel.json` keeps automatic deployments off, and there is no default media address in `next.config.ts`.
+- `src/site.ts` gives it its own id (`stone`), exhibition, live room and key prefix. Every row carries that id; people and roles are shared.
+- `src/server/isolation.ts` refuses a remote database or bucket unless it is allowed here by name, and files outside `stone/`. Local runs use SQLite and a folder.
+- Migrations are additive. The other two museums apply their own; an applied file is never edited.
+
+## Putting it online
+
+A push to `main` runs `.github/workflows/deploy.yml`: types, lint and tests, then the sculptures go to the CDN (`scripts/deploy/pieces.mjs`) and the database is migrated, then Vercel builds the site, then the live site is checked. `scripts/deploy/settings.mjs` keeps AWS Parameter Store (`/iit/virtual-walkthrough-stone/`), GitHub secrets and Vercel in step; `--check` says what is missing.
 
 ## Licences
 

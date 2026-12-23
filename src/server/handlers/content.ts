@@ -54,7 +54,7 @@ export async function adminExhibition<P>(c: Call<P>): Promise<ExhibitionRow> {
 }
 
 /** GET /api/health */
-export const health = route(async ({ db }) => ({ ok: true, version: API_VERSION, contentVersion: await getVersion(db), db: db.dialect }))
+export const health = route(async ({ db }) => ({ ok: true, version: API_VERSION, contentVersion: await getVersion(db), db: db.dialect, commit: process.env.VERCEL_GIT_COMMIT_SHA ?? null }))
 
 /**
  * GET /api/content[?exhibition=<slug>] — omitted = the default exhibition (backward compatible).

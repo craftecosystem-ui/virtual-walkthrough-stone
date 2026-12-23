@@ -1,10 +1,7 @@
-# Checks only. This repository was started from the clay pavilion's, whose workflow migrated a shared production
-# database and deployed to Vercel. Those jobs are removed, not disabled: no secret set on this repository, by
-# mistake or by copy, can make a push here change another museum's site or database.
-#
-# To give this museum its own deployment, create its own Vercel project first, then add a deploy job that names
-# that project's id in the file and fails when VERCEL_PROJECT_ID is anything else.
-name: verify
+# main → checks → sculptures to the CDN + database migration → Vercel builds the site → the live site is checked.
+# The database and the bucket are shared with two other live museums: migrations are additive, rows carry site='stone',
+# and files go under stone/. Settings come from scripts/deploy/settings.mjs. Pull requests are only checked.
+name: deploy
 
 on:
   push:
@@ -16,16 +13,21 @@ permissions:
   contents: read
 
 concurrency:
-  group: verify-${{ github.ref }}
-  cancel-in-progress: true
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   NEXT_TELEMETRY_DISABLED: 1
+  SITE: https://carved-mountain.vercel.app
 
 jobs:
   verify:
-    name: typecheck + lint
+    name: ${{ matrix.run }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [typecheck, lint, test, build]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -33,7 +35,67 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      # Unit tests (tests/unit): no database, a few seconds.
-      - run: npm test
+      - run: npm run ${{ matrix.run }}
+
+  sculptures:
+    name: sculptures to the CDN
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: node scripts/deploy/pieces.mjs send
+        env:
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
+          S3_PREFIX: ${{ secrets.S3_PREFIX }}
+          S3_PUBLIC_BASE_URL: ${{ secrets.S3_PUBLIC_BASE_URL }}
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+  migrate:
+    name: database migrations
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    concurrency: db-migrate-production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run db:migrate -- --schema-only
+        env:
+          DATABASE_URL: ${{ secrets.DIRECT_DATABASE_URL }}
+          STONE_REMOTE_DB: ${{ secrets.STONE_REMOTE_DB }}
+          NODE_ENV: production
+
+  production:
+    name: Vercel builds, then the live site is checked
+    needs: [migrate, sculptures]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: production
+      url: https://carved-mountain.vercel.app
+    steps:
+      - name: ask Vercel to build main
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "::error::VERCEL_DEPLOY_HOOK_URL is not set"; exit 1; fi
+          curl -fsS -o /dev/null -X POST "$HOOK"
+      - name: wait for this commit to be live, on the shared database
+        run: |
+          for i in $(seq 1 90); do
+            body="$(curl -fsS --max-time 20 "$SITE/api/health" || true)"
+            if echo "$body" | grep -q '"commit":"${{ github.sha }}"' && echo "$body" | grep -q '"db":"postgres"'; then echo "$body"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::the live site never reported commit ${{ github.sha }} on postgres. Last answer: $body"; exit 1
+      - name: every page answers, and the sculptures arrive
+        run: |
+          for p in / /gallery /bazaar /credits /guide /makers /admin /api/market /api/content; do curl -fsS --retry 3 -o /dev/null -w "%{http_code} %{time_total}s $p\n" "$SITE$p"; done
+          curl -fsSL -H "Origin: $SITE" -o /tmp/piece.glb -w "%{http_code} %{size_download} %{url_effective}\n" "$SITE/pieces/durga.far.glb"
+          head -c4 /tmp/piece.glb | grep -q glTF
