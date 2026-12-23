@@ -48,7 +48,9 @@ export function mountain(c, triangles, { error = 0.075, climb = 0.45, rounds = 3
     }
     tri = next; if (!did) break
   }
-  const [J] = MeshoptSimplifier.simplify(Uint32Array.from(tri.flat()), Float32Array.from(p), 3, 0, error, ['ErrorAbsolute', 'LockBorder']), pos = (v) => [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]]
+  // round the terrace, where one stands and looks down on it, the rock stays finer
+  const T = P.RIM, A = Float32Array.from(p), near = Uint8Array.from(src, ([x, , z]) => (Math.hypot(Math.max(T.x0 - x, x - T.x1, 0), Math.max(T.z0 - z, z - T.z1, 0)) < 13 ? 1 : 0)), rest = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(tri.flat()), A, 3, new Float32Array(A.length / 3), 1, [0], near, 0, error, ['ErrorAbsolute', 'LockBorder'])[0]
+  const [J] = MeshoptSimplifier.simplify(rest, A, 3, 0, error * 0.4, ['ErrorAbsolute', 'LockBorder']), pos = (v) => [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]]
   // each point takes the mean of the faces round it that look much the same way as the one it is asked for
   const faces = new Map(), face = [], CREASE = 0.74; for (let t = 0; t < J.length; t += 3) { const [a, b, d] = [pos(J[t]), pos(J[t + 1]), pos(J[t + 2])]; face.push(cross(add(b, a, -1), add(d, a, -1))); for (let k = 0; k < 3; k++) { const v = J[t + k]; if (!faces.has(v)) faces.set(v, []); faces.get(v).push(t / 3) } }
   const unit = face.map(norm), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], corner = new Map()

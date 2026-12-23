@@ -19,8 +19,8 @@ const on = (r, az) => [P.C1[0] + r * Math.sin((az * Math.PI) / 180), P.C1[1] - r
 export const VIEWS = {
   approach: { at: [P.cleftX(66), 66, 12, 9, 1], lens: 70, people: [[P.cleftX(57), 57, 0]] },
   door: { at: [0, 48.5, 0, 15, 0], lens: 72, light: 0.62, people: [[-2.4, 33, 0], [3, 24, 0], [-9, 16, 0]] },
-  'cleft-wall': { at: [P.cleftX(92) - 0.6, 92, 318, 4, 3], lens: 70, people: [[P.cleftX(87), 87, P.groundY(P.cleftX(87), 87)]] },
-  'cleft-floor': { at: [P.cleftX(76), 76, 350, -22, 2], lens: 74, people: [[P.cleftX(70), 70, P.groundY(P.cleftX(70), 70)]] },
+  'cleft-wall': { at: [P.cleftX(92) - 0.6, 92, 318, 4, 3], lens: 70, people: [[P.cleftX(87), 87, P.groundY(P.cleftX(87), 87, 3)]] },
+  'cleft-floor': { at: [P.cleftX(76), 76, 350, -22, 2], lens: 74, people: [[P.cleftX(70), 70, P.groundY(P.cleftX(70), 70, 2)]] },
   portal: { at: [P.cleftX(63), 63, 356, 9, 0], lens: 70, people: [[P.cleftX(54) - 0.6, 54, 0]] },
   rim: { at: [13.5, 44, 128, -7, P.RIM.y + 1.65], lens: 74, people: [[24, 50, P.RIM.y], [30, 56, P.RIM.y]] },
   'rim-back': { at: [38, 66, 322, -4, P.RIM.y + 1.3], lens: 70, people: [[24, 50, P.RIM.y]] },
@@ -69,6 +69,7 @@ export const VIEWS = {
   'well-rock': { at: [...on2(27.5, 157.5), 352, 16, 0], lens: 74 },
   cell: { at: [...on2(39.4, 300), 300, 0, 0], lens: 66, people: [[...on2(39, 304), 0]] },
   reliefs: { at: [...on2(51, 45), 132, 5, 0], lens: 72, people: [[...on2(49.5, 56), 0], [...on2(53, 66), 0]] },
+  'dark-walls': { at: [51.6, -110.6, 296, 6, 0], lens: 84, people: [[46.6, -114.6, 0]] },
   dark: { at: [45.6, -115, 62, 8, 0], lens: 84, people: [[50.4, -111.4, 0]] },
   colossus: { at: [59.4, -113, 90, 14, 0], lens: 74, sun: 'gold', people: [[70, -118, 0], [84, -109, 0]] },
   'colossus-side': { at: [64, -101.4, 122, 14, 0], lens: 74, sun: 'gold', people: [[82, -107, 0], [74, -103, 0]] },

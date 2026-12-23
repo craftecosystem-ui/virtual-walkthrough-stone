@@ -22,13 +22,11 @@ function clear(i, j) { const k = i * 4096 + j; let d = known.get(k); if (d === u
 function open(x, z) { const i = Math.floor(x), j = Math.floor(z), a = x - i, b = z - j; return mix(mix(clear(i, j), clear(i + 1, j), a), mix(clear(i, j + 1), clear(i + 1, j + 1), a), b) }
 
 const F = P.FALL, T = P.RIM, C = P.COUNTRY
-/** The strip beside the water that has crags of its own (rooms/brow.mjs). */
-const crags = (x, z) => Math.min(smooth(27, 19, Math.abs(x)), smooth(F.z + 9, F.z + 5, z), smooth(F.z - 64, F.z - 58, z))
-/** How much of it a place takes: none beside an opening, on the terrace and where the wide country begins. */
+/** How much of it a place takes: none beside an opening (and soon after it on the cliff beside the fall), on the terrace and where the wide country begins. */
 export function wild(x, z) {
   const edge = Math.min(148 - Math.abs(x), z - (C.z0 - 6), 158 - z); if (edge < 1) return 0
   const t = Math.hypot(Math.max(T.x0 - x, x - T.x1, 0), Math.max(T.z0 - z, z - T.z1, 0)); if (t < 1.6) return 0
-  const o = open(x, z); return o < 0.9 ? 0 : smooth(0.9, 5, o) * smooth(1.6, 5, t) * smooth(1, 14, edge) * (1 - crags(x, z))
+  const o = open(x, z); return o < 0.9 ? 0 : smooth(0.9, Math.abs(x) < 30 && Math.abs(z - F.z + 28) < 36 ? 2.2 : 5, o) * smooth(1.6, 3, t) * smooth(1, 14, edge)
 }
 /** Which block between the joints a place belongs to, and how near its edges are: two families of joints, neither quite straight. */
 function block(x, z, size, k) {
@@ -43,7 +41,7 @@ export function skin(x, z) {
   // on a steep side a block stands out or back by up to a metre and a half, which there is a matter of height too; and whole buttresses do
   const steep = smooth(0.8, 2, s) * Math.min(s, 6), rough = noise(x * 0.5, z * 0.5, 9) - 0.5, y = h + dip + steep * (2.2 * (b1 - 0.45) + 2.6 * (noise(x * 0.085, z * 0.085, 23) - 0.45)) + 1.3 * (b1 - 0.5) + 0.6 * split * (b2 - 0.5) + 0.3 * rough, k = bedOf(y), b = BEDS[k], t = BEDS[k + 1] - b, f = (y - b) / t
   // a tread, an upright face, the next tread; here a bed stands clean, there it has gone to rubble and only slopes
-  const crisp = smooth(0.3, 0.5, noise(x * 0.04 + 3, z * 0.04, 11) + 0.2 * (hash(k * 9.1) - 0.5)), w = clamp((0.3 * Math.max(s, 0.05)) / t, 0.02, 0.3), at = 0.28, up = f < at ? 0.07 * (f / at) : f > at + w ? 0.93 + (0.07 * (f - at - w)) / (1 - at - w) : 0.07 + 0.86 * ((f - at) / w)
+  const crisp = Math.max(0.75 * smooth(0.6, 1.1, s), smooth(0.3, 0.5, noise(x * 0.04 + 3, z * 0.04, 11) + 0.2 * (hash(k * 9.1) - 0.5))), w = clamp((0.3 * Math.max(s, 0.05)) / t, 0.02, 0.3), at = 0.28, up = f < at ? 0.07 * (f / at) : f > at + w ? 0.93 + (0.07 * (f - at - w)) / (1 - at - w) : 0.07 + 0.86 * ((f - at) / w)
   const deep = noise(x * 0.03 + 40, z * 0.03, 13), cleft = Math.exp(-((Math.min(e1, e2) / (0.22 + 0.5 * smooth(0.55, 0.8, deep))) ** 2)) * (0.3 * split + 1.7 * smooth(0.55, 0.8, deep)) + 0.14 * split * Math.exp(-((Math.min(e3, e4) / 0.16) ** 2))
   const bed = b - dip + up * t, rubble = y - dip + 0.25 + 0.7 * split * (b2 - 0.5) + 0.5 * rough
   // no needles: nothing rises much over the ground a few steps uphill
