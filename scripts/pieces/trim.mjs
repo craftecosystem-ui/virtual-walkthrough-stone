@@ -9,6 +9,7 @@
  *   boxes:   [x0,x1,y0,y1,z0,z1]  drop the triangles whose middle lies inside
  *   foot:    { y, poly: [[x,z],…] } below y, keep only what stands on this outline (triangles are split along y)
  *   islands: 0.02                 drop loose pieces with less than this share of the largest one's surface
+ *   loose:   true                 drop only the loose pieces that reach outside the largest one's box, which would shift the work on its stand; the rest stay
  *   back:    0                    a relief scanned from the front only is an open shell: carry its outer edge straight back to
  *                                 this z and close it there, in the colour of the stone nearest cap; the carving is not touched
  *   fill:    { under, from }      close the holes the scan left: every open outline shorter than `under` (in heights of the piece),
@@ -86,7 +87,7 @@ export function trim(doc, spec) {
     for (const f of [spec.foot ?? []].flat()) { const [up, low] = split(s, (i) => at(s, i, 1) - f.y); s.t = up.concat(filter(s, low, (q) => inside(f.poly, middle(s, low, q, 0), middle(s, low, q, 2)))) }
     cut += (before - s.t.length) / 3
   }
-  if (spec.islands) {
+  if (spec.islands || spec.loose) {
     // joined by position, across texture seams and materials
     const id = new Map(), up = [], find = (a) => { while (up[a] !== a) a = up[a] = up[up[a]]; return a }, K = 20000
     const node = (s, i) => { const k = `${Math.round(at(s, i, 0) * K)},${Math.round(at(s, i, 1) * K)},${Math.round(at(s, i, 2) * K)}`; let r = id.get(k); if (r === undefined) { r = up.length; up.push(r); id.set(k, r) } return r }
@@ -94,8 +95,13 @@ export function trim(doc, spec) {
     for (const n of nodes) for (let q = 0; q < n.length; q += 3) { const a = find(n[q]); up[find(n[q + 1])] = a; up[find(n[q + 2])] = a }
     const tri = (s, q) => { const P = [0, 1, 2].map((c) => [0, 1, 2].map((k) => s.v[s.t[q + c] * s.w + k])), u = P[1].map((v, k) => v - P[0][k]), w = P[2].map((v, k) => v - P[0][k]); return Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / 2 }
     soups.forEach((s, k) => { for (let q = 0; q < s.t.length; q += 3) { const r = find(nodes[k][q]); area.set(r, (area.get(r) ?? 0) + tri(s, q)) } })
-    const least = Math.max(...area.values()) * spec.islands
-    soups.forEach((s, k) => { const n = s.t.length; s.t = filter(s, s.t, (q) => area.get(find(nodes[k][q])) >= least); cut += (n - s.t.length) / 3 })
+    const most = Math.max(...area.values()), least = most * (spec.islands ?? 0), out = new Set()
+    if (spec.loose) {
+      const box = new Map(); soups.forEach((s, k) => { for (let q = 0; q < s.t.length; q++) { const r = find(nodes[k][q]); let x = box.get(r); if (!x) box.set(r, (x = [9, -9, 9, -9, 9, -9])); for (let e = 0; e < 3; e++) { const v = at(s, s.t[q], e); if (v < x[e * 2]) x[e * 2] = v; if (v > x[e * 2 + 1]) x[e * 2 + 1] = v } } })
+      const own = box.get([...area].find(([, a]) => a === most)[0]), hair = [0, 1, 2].map((e) => (size[1] / size[e]) * 1e-3)
+      for (const [r, x] of box) if ([0, 1, 2].some((e) => x[e * 2] < own[e * 2] - hair[e] || x[e * 2 + 1] > own[e * 2 + 1] + hair[e])) out.add(r)
+    }
+    soups.forEach((s, k) => { const n = s.t.length; s.t = filter(s, s.t, (q) => { const r = find(nodes[k][q]); return area.get(r) >= least && !out.has(r) }); cut += (n - s.t.length) / 3 })
   }
   /** Every edge with a triangle on one side only, by position, in the direction that triangle runs. */
   const openEdges = () => {
