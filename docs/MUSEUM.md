@@ -135,6 +135,12 @@ open, and a jump waits for the room it lands in. The lightest setting takes maps
 A stone that stands many times in a room (the hall's pillars) is one model, drawn finer the nearer it is: a room's file exports `REPEATS`
 (`scripts/world/pillar.mjs` says what each kind must bring). Sheets of carving are numbered in `TILE` there; each room packs only those its stone names.
 
+What is not drawn, because it would not be seen: rooms behind walls (`SEES`), blocks of a room outside the picture, stone hidden by other stone (the
+walls' distance is drawn first), and works that stand wholly behind stone (`src/stone/engine/hidden.ts`). Every block also has lists of fewer faces over the same
+corners, at most 1, 2 and 4 cm off, and takes the coarsest that is less than half a point of the screen away from the true one. A room's file may cut its
+own blocks: `Z.<room>.sector = (x, y, z) => number`, best above 30,000 faces each. `scripts/look/turn.mjs` (`same`, `cost`) and `scripts/look/places.mjs`
+show that the picture stays the same, and what each of these saves.
+
 ## The works
 
 `src/stone/world/collection.ts`, with `collection-2.ts` and `collection-3.ts`, holds the 146 works the museum opens with. Each says
