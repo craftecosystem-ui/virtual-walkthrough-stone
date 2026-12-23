@@ -735,23 +735,27 @@ export class Engine {
   private most = 1
   /** The size of what is drawn each frame; what is shown keeps the canvas's own. */
   private fit(scale = this.scale) {
-    const W = this.canvas.width, H = this.canvas.height, w = W * scale, h = H * scale; this.post.size(w, h, W, H)
+    const w = this.canvas.width * scale, h = this.canvas.height * scale; this.post.size(w, h)
     const m = TIERS[this.tier].mirror; this.mirror?.setSize(Math.max(4, Math.round(w * m)), Math.max(4, Math.round(h * m)))
     const d = this.scene.getObjectByName('dust') as THREE.Points | undefined; if (d) (d.material as THREE.RawShaderMaterial).uniforms.uPx.value = h
   }
-  /** Resolution follows the machine; nothing is ever recompiled to go faster. */
+  /** The smallest picture ever drawn: one pixel for every point of the page, as in the museum of clay. Below that a carving goes soft, and no speed is worth it. */
+  private get least() { return Math.min(1, Math.max(1, this.canvas.clientWidth) / Math.max(1, this.canvas.width)) }
+  /** Resolution follows the machine, between the screen's own and that floor; nothing is ever recompiled to go faster, and it never changes while a work is in the hand. */
   private pace(ms: number) {
-    if (this.fixedScale || this.eyes) return
+    if (this.fixedScale || this.eyes || this.inspect) return
     this.times.push(ms); if (this.times.length < 50) return
-    const s = [...this.times].sort((a, b) => a - b)[25]; this.times.length = 0; let next = this.scale
+    const s = [...this.times].sort((a, b) => a - b)[25]; this.times.length = 0; let next = this.scale; const least = this.least
     // a screen of sixty never shows a frame in under 16.7 ms, so that is what "fast enough" looks like; a size that proved too much is not tried again for a while
-    if (s > 21) { if (this.good < 0) this.most = Math.max(0.55, this.scale * 0.95); this.good = 0; next = Math.max(0.55, this.scale * 0.88) }
+    if (s > 21) { if (this.good < 0) this.most = Math.max(least, this.scale * 0.95); this.good = 0; next = Math.max(least, this.scale * 0.88) }
     else if (s < 17.8) { this.good = Math.abs(this.good) + 1; if (this.good % 60 === 0) this.most = 1; if (this.good % 3 === 0 && this.scale < this.most) { next = Math.min(this.most, this.scale * 1.08); this.good = -this.good } }
     // already at the smallest picture and still slow: water gives way next, and for this visit it stays so, or it would flicker between the two
-    if (this.scale < 0.6 && s > 24 && ++this.slow >= 3 && this.strain < 2) { this.strain++; this.slow = 0 } else if (s <= 24) this.slow = 0
-    if (Math.abs(next - this.scale) > 0.02) { this.scale = next; this.fit() }
+    if (this.scale < least + 0.02 && s > 24 && ++this.slow >= 3 && this.strain < 2) { this.strain++; this.slow = 0 } else if (s <= 24) this.slow = 0
+    if (Math.abs(next - this.scale) > 0.005) { this.scale = next; this.fit() }
   }
   fixedScale = false
+  /** Seconds a work has been in the hand. */
+  private inHand = 0
 
   start() { this.clock.connect(document); const loop = () => { if (this.dead) return; this.raf = requestAnimationFrame(loop); this.frame() }; loop() }
   private shot = false
@@ -822,7 +826,7 @@ export class Engine {
     this.gl.info.reset(); this.u.uTime.value = (this.u.uTime.value as number) + (s.still ? dt * 0.25 : dt)
     if (this.mix < 1) { this.mix = Math.min(1, this.mix + dt / 3.2); this.applyHour(this.to, this.mix); if (this.mix === 1) this.redoCubes(s.zone) }
     else if (this.stale && t0 - this.stale > 600) this.redoCubes(s.zone)
-    if (this.inspect) this.inspectFrame(dt)
+    this.inHand = this.inspect ? this.inHand + dt : 0; if (this.inspect) this.inspectFrame(dt)
     else if (this.film.playing) this.film.update(dt)
     else if (this.rig) this.rig(dt)
     else this.visitor.update(dt)
@@ -841,7 +845,7 @@ export class Engine {
     { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court'), free && sees.includes('stepwell'), s.still); this.cloth?.update(dt, sees.includes('bazaar'), this.visitor.pos, s.still); this.marks?.update(dt, c.position, this.expo, s.phase === 'walk' && !this.flight, !this.inspect && !this.film.playing) }
     if (this.seen(zone).includes('frieze')) void this.panelling()
     this.show(zone, c, air, !this.eyes); this.panels?.update(this.expo, 0.7 - 0.3 * (this.u.uW.value as THREE.Vector3).z - 0.12 * (this.u.uRain.value as number), this.post.wb, this.post.seen, this.seen(zone).includes('court'))
-    const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); if (!to) this.post.aside(cam); this.gl.render(this.scene, cam); if (!to) this.post.straight(cam); this.post.lid = this.visitor.lid; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
+    const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.gl.render(this.scene, cam); this.post.lid = this.visitor.lid; this.post.settled = !!this.inspect && this.inHand > 1.5; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
     if (this.eyes) for (const e of this.eyes) draw(e.cam, e.to); else draw(c, null)
     this.stats = { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, programs: this.gl.info.programs?.length ?? 0, ms: performance.now() - t0, scale: this.scale }
     this.seenOnce = true

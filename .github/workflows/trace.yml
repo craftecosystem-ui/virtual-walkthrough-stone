@@ -40,6 +40,16 @@ jobs:
       - run: node scripts/look/trace.mjs "${{ github.event_name == 'push' && 'http://localhost:3199' || inputs.base || 'https://carved-mountain.vercel.app' }}" out ${{ matrix.tier }}
         env:
           CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+      # a work in the hand is as sharp and steady while it turns as when it stands still
+      - if: always()
+        run: node scripts/look/hand.mjs "${{ github.event_name == 'push' && 'http://localhost:3199' || inputs.base || 'https://carved-mountain.vercel.app' }}" out ${{ matrix.tier }}
+        env:
+          CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+      # "cost" in the branch's name: the same on the live site, and what each part of a frame costs
+      - if: always() && contains(github.ref_name, 'cost')
+        run: node scripts/look/cost.mjs http://localhost:3199 ${{ matrix.tier }}; node scripts/look/hand.mjs https://carved-mountain.vercel.app out ${{ matrix.tier }} live || true
+        env:
+          CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'trace-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
