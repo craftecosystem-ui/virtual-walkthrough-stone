@@ -22,7 +22,7 @@ import { MeshBVH } from 'three-mesh-bvh'
 import { blocks, coarseness, SKIN, skinned } from './kit/blocks.mjs'
 import { rind } from './kit/skin.mjs'
 import { fine } from './pillar.mjs'
-import { BULBS, frame, G, inWindow, jaliAt } from './rays.mjs'
+import { beneath, BULBS, bvhOf, frame, G, inWindow, jaliAt } from './rays.mjs'
 import * as P from '../../src/stone/world/plan.ts'
 
 const CH = 13, OUTS = 20, FR = 128, AIR = 0.02 // 13: open sky, then sky, day, evening, lamps in three colours; and near stone, clear distance, two leanings of two
@@ -30,10 +30,10 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 
 if (!isMainThread) {
   const W = workerData, pos = new Float32Array(W.pos), fn = new Float32Array(W.fn), fc = new Float32Array(W.fc), D = new Float32Array(W.D), H = new Int32Array(W.H), B = new Float32Array(W.B), at = new Float32Array(W.at), near = new Float32Array(W.near), chart = new Int32Array(W.chart), buf = [new Float32Array(W.out), new Float32Array(W.tmp)], rays = W.rays
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const bvh = MeshBVH.deserialize(W.tree, g, { setIndex: true })
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const bvh = MeshBVH.deserialize(W.tree, g, { setIndex: true }), under = beneath(bvhOf(new Float32Array(W.skin.p), new Uint32Array(W.skin.i)))
   const ray = new THREE.Ray(), org = ray.origin, d = ray.direction, suns = [P.SUN_DAY, P.SUN_GOLD]
   /** The first stone in the way: its face, or -1 for none, -2 for the back of something. A skin just behind the point is passed through. */
-  let far = 0; const look = () => { let gone = 0; for (let k = 0; k < 3; k++) { const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h) { far = 1e3; return d.y > -0.02 ? -1 : -2 } const f = h.faceIndex; far = gone + h.distance; if (fn[f * 3] * d.x + fn[f * 3 + 1] * d.y + fn[f * 3 + 2] * d.z <= 0) return f; if (far > 0.1) return -2; gone = far + 1e-3; org.addScaledVector(d, h.distance + 1e-3) } return -2 }
+  let far = 0; const look = () => { let gone = 0; for (let k = 0; k < 3; k++) { const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h) { const u = d.y > -0.02 ? under(ray) : 0; far = u ? gone + Math.min(u, 800) : 1e3; return d.y > -0.02 && !u ? -1 : -2 } const f = h.faceIndex; far = gone + h.distance; if (fn[f * 3] * d.x + fn[f * 3 + 1] * d.y + fn[f * 3 + 2] * d.z <= 0) return f; if (far > 0.1) return -2; gone = far + 1e-3; org.addScaledVector(d, h.distance + 1e-3) } return -2 }
   const clear = (q) => { const h = bvh.raycastFirst(ray, THREE.DoubleSide); return !h || h.distance > q }
   /** Lamps and the rows of small flames, straight; `into` gathers from which side. */
   const lamps = (O, N, T, U, soft, into) => { let L = 0
@@ -43,7 +43,7 @@ if (!isMainThread) {
   const jobs = {
     faces(a, b) { for (let f = a; f < b; f++) {
       const N = [fn[f * 3], fn[f * 3 + 1], fn[f * 3 + 2]], O = [0, 1, 2].map((k) => fc[f * 3 + k] + N[k] * AIR)
-      for (let q = 0; q < 2; q++) { const S = suns[q], c = N[0] * S[0] + N[1] * S[1] + N[2] * S[2]; if (c > 0) { org.set(...O); d.set(...S); if (clear(1e9)) D[f * 3 + q] = c } }
+      for (let q = 0; q < 2; q++) { const S = suns[q], c = N[0] * S[0] + N[1] * S[1] + N[2] * S[2]; if (c > 0) { org.set(...O); d.set(...S); if (clear(1e9) && !under(ray)) D[f * 3 + q] = c } }
       { const S = P.NAVE_BEAM, c = N[0] * S[0] + N[1] * S[1] + N[2] * S[2]; if (c > 0 && O[0] > P.NAVE.x0 && inWindow(O, S)) D[f * 3 + 1] += c }
       for (const { way, k } of jaliAt(O)) { const c = N[0] * way[0] + N[1] * way[1] + N[2] * way[2]; if (c > 0) { D[f * 3] += k * c; D[f * 3 + 1] += k * c * 0.7 } }
       if (f >= W.own) continue
@@ -131,7 +131,8 @@ if (!isMainThread) {
     r.standing.forEach(([x, z, q], j) => { const k = first + j, o = where[M.charts.length + k]; for (const [key, a] of pts) { const p = swung(a[0], a[2], q), N = swung(a[3], a[5], q), T = swung(a[6], a[8], q); store((o.y + Math.floor(key / 4096)) * w + o.x + (key % 4096), M.charts.length + k, [p[0] + x, a[1], p[1] + z, N[0], a[4], N[1], T[0], a[7], T[1]]) } }); first += r.standing.length } }
   let used = 0; for (let v = 0; v < n; v++) if (CT[v] >= 0) used++; said(`map ${w} x ${h}, ${(used / 1e6).toFixed(2)} million points, ${((used / n) * 100).toFixed(0)} % in use`); if (twice) console.log(`      ${twice} points stand for two places at once: a piece folds over itself (charts.mjs)`)
   /* ------------------------------------------------ light */
-  const D = sab(nf * 12), H = sab(own * FR * 4), B = sab(nf * CH * 4), out = sab(n * OUTS * 4), tmp = sab(n * OUTS * 4), crew = [...Array(os.availableParallelism())].map(() => new Worker(new URL(import.meta.url), { workerData: { pos, fn, fc, D, H, B, at, chart, near, out, tmp, tree, own, w, rays } }))
+  const skin = { p: sab(cast.terrain.p.length * 4), i: sab(cast.terrain.i.length * 4) }; new Float32Array(skin.p).set(cast.terrain.p); new Uint32Array(skin.i).set(cast.terrain.i)
+  const D = sab(nf * 12), H = sab(own * FR * 4), B = sab(nf * CH * 4), out = sab(n * OUTS * 4), tmp = sab(n * OUTS * 4), crew = [...Array(os.availableParallelism())].map(() => new Worker(new URL(import.meta.url), { workerData: { skin, pos, fn, fc, D, H, B, at, chart, near, out, tmp, tree, own, w, rays } }))
   await Promise.all(crew.map((c) => new Promise((ok, no) => { c.once('message', ok); c.once('error', no) })))
   if (!rays) { crew.forEach((c) => c.postMessage({})); await corners() } else {
   const all = (job, count, step, pass) => { let next = 0; return Promise.all(crew.map((c) => new Promise((ok, no) => { const give = () => { if (next >= count) { c.off('message', give); return ok() } const a = next; next = Math.min(count, a + step); c.postMessage({ job, a, b: next, pass }) }; c.on('message', give); c.once('error', no); give() }))) }
