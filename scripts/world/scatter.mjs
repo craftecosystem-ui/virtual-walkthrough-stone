@@ -131,11 +131,14 @@ for (const { pts } of edges()) for (const [x0, z0, a, b] of pts) { const q = rnd
   }
   all.sort((p, q) => q.size / (1 + q.d / 30) - p.size / (1 + p.d / 30))
   for (const q of all) {
-    const s = q.size * (0.92 + 0.3 * r()), wide = 3.1 * s; if (set.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < (0.55 + 0.5 * smooth(8, 26, q.d)) * (wide + o.wide) + 0.15) || P.underSky(q.x, q.z, wide + 0.4)) continue; set.push({ ...q, wide })
-    put('namaqualand_cliff_01', 'out', q.x - q.n[0] * 0.15 * s, q.lo - 0.25 * s - 0.1, q.z - q.n[1] * 0.15 * s, s, Math.atan2(q.n[0], q.n[1]) + 0.5 * (r() - 0.5), 0.12 * (r() - 0.5))
+    const s = q.size * (0.92 + 0.3 * r()), wide = 3.1 * s; if (set.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < (0.55 + 0.5 * smooth(8, 26, q.d)) * (wide + o.wide) + 0.15) || P.underSky(q.x, q.z, wide + 0.4)) continue; // never the same rock as the nearest two, and what is the same kind near by is turned or sized otherwise: the cliff has one front, a boulder may lie any way round
+    const by = set.map((o) => [Math.hypot(o.x - q.x, o.z - q.z), o]).sort((a, b) => a[0] - b[0]), kinds = [0, 1, 2, 3].filter((k) => !by.slice(0, 2).some(([d, o]) => d < 9 && o.kind === k)), kind = q.size > 0.75 && kinds.includes(0) ? 0 : kinds[Math.floor(r() * kinds.length)], face = Math.atan2(q.n[0], q.n[1])
+    let turn = kind ? r() * 6.283 : face + 0.9 * (r() - 0.5); for (let k = 0; k < 12 && by.some(([d, o]) => d < 14 && o.kind === kind && Math.abs(Math.sin((o.turn - turn) / 2)) < 0.14 && Math.abs(o.s / s - 1) < 0.25); k++) turn = kind ? r() * 6.283 : face + 0.9 * (r() - 0.5)
+    set.push({ ...q, wide, kind, turn, s }); if (kind) { const t = (s * 4.4) / [0, 1.0, 1.55, 1.9][kind]; put(rocks[kind - 1], 'out', q.x - q.n[0] * 0.45 * t, q.lo - 0.14 * t, q.z - q.n[1] * 0.45 * t, Math.min(t, 2.3), turn, 0.5 * (r() - 0.5)) }
+    else put('namaqualand_cliff_01', 'out', q.x - q.n[0] * 0.15 * s, q.lo - 0.25 * s - 0.1, q.z - q.n[1] * 0.15 * s, s, turn, 0.24 * (r() - 0.5))
     for (let k = 0, m = 1 + Math.floor((q.d < 14 ? 5 : q.d < 26 ? 2.5 : 1) * r()); k < m; k++) { const o = 0.75 + 0.6 * s + 1.3 * r() ** 1.6, t = (r() - 0.5) * wide * 1.6, x = q.x + q.n[0] * o - q.n[1] * t, z = q.z + q.n[1] * o + q.n[0] * t, g = 0.09 + 0.34 * r() ** 2.6 * (0.5 + s); if (P.underSky(x, z, 0.6) || wild(x, z) < 0.3) continue; put(rocks[Math.floor(r() * 3)], 'out', x, Math.min(skinAt(x, z), skinAt(x + 0.2, z), skinAt(x, z + 0.2), skinAt(x - 0.2, z), skinAt(x, z - 0.2)) - 0.1 * g, z, g, r() * 6.283, (r() - 0.5) * 1.1) }
   }
-  console.log('faces of rock round the terrace', set.length) }
+  console.log('faces of rock round the terrace', set.length, [0, 1, 2, 3].map((k) => set.filter((o) => o.kind === k).length).join(' ')) }
 // the flanks of the crag either side of the fall, seen from all over the stepwell: so steep that the skin hangs there like a curtain, and beds of real cliff stand out of it, one over another
 { let own = 3307; const r = () => { own = (own * 16807) % 2147483647; return own / 2147483647 }, F = P.FALL, e = 0.8, all = [], set = []
   for (let x = -78; x <= 78; x += 0.6) for (let z = F.z - 34; z <= F.z + 26; z += 0.6) {
