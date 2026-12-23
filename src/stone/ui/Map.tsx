@@ -5,13 +5,14 @@ import { get, useStone } from '../engine/state'
 import { useT, type Key } from '../i18n'
 import { en } from '../i18n/en'
 import { live, useLive } from '../live-visitors/live'
-import { HALL, PILLARS, POOLS, STATIONS, ZONES, type ZoneId } from '../world/plan'
+import { PILLARS, POOLS, STATIONS, ZONES, type ZoneId } from '../world/plan'
 import { placesOf } from '../world/twins'
 import { gatheringOf } from '../world/collection'
 import { onView } from './content'
 import { SheetFrame } from './Frame'
 import { IconMap, IconMinus } from './icons'
-import { MIDDLE, ROOMS, TERRACES, VIEW } from './plan2d'
+import { namesOn, ROOMS, TERRACES, VIEW } from './plan2d'
+import { LEAD } from './planNames'
 import { setPrefs, usePrefs } from './prefs'
 import { current, setPage, visitPiece, visitRoom, visitStation } from './session'
 import { useStamps } from './Todo'
@@ -20,9 +21,8 @@ type Kind = 'whole' | 'round' | 'full'
 const [VX, VZ, VW, VH] = VIEW.split(' ').map(Number)
 /** Metres of the museum the round map shows from side to side. */
 const SPAN = 88
-/** Where a room's name is written, for rooms with something standing in the middle. Any other has it where one arrives. */
-const AT: Partial<Record<ZoneId, [number, number]>> = { cleft: [20, 98], court: [0, -27], sanctum: [0, -4], hall: [0, HALL.z0 - 27], nave: [67, -4], marble: [-74, -4], workshop: [58, 18.9], bazaar: [-58, 18.9], stepwell: [0, -138], rim: [21, 49.4] }
-const nameAt = (id: ZoneId) => AT[id] ?? MIDDLE[id] ?? (() => { const [x, z] = ZONES.find((q) => q.id === id)!.arrive; return [x, z] as const })()
+/** The size of the names on each map, in metres of the plan; planNames.ts finds their places by it. */
+const LETTERS = { whole: 8.6, round: 4.6, full: 5.4 }
 const SHORT = (id: ZoneId) => `map.short.${id}` as Key, hasShort = (id: ZoneId) => SHORT(id) in en
 const CONE = 34, HALF = (32 * Math.PI) / 180, cone = (l: number) => `M0 0L${(-Math.sin(HALF) * l).toFixed(2)} ${(-Math.cos(HALF) * l).toFixed(2)}A${l} ${l} 0 0 1 ${(Math.sin(HALF) * l).toFixed(2)} ${(-Math.cos(HALF) * l).toFixed(2)}Z`
 
@@ -54,6 +54,7 @@ function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot
     tick(); return () => cancelAnimationFrame(raf)
   }, [round])
   const works = useMemo(() => onView(pieces).flatMap((p) => placesOf(p, pieces).map((s) => ({ key: p.id + s.id, id: p.id, title: p.title, x: s.x, z: s.z, g: gatheringOf(p) }))), [pieces])
+  const names = useMemo(() => namesOn(LETTERS[kind], (id) => (full || !hasShort(id) ? room(id).name : t(SHORT(id)))), [kind, full, room, t])
   const fixed = useMemo(() => <>
     <rect x={VX - SPAN} y={VZ - SPAN} width={VW + SPAN * 2} height={VH + SPAN * 2} fill={`url(#st-rock-${kind})`} />
     {ROOMS.map((r) => <path key={r.id} d={r.d} className={`ui-map__floor st-floor--${r.id}`} />)}
@@ -74,7 +75,7 @@ function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot
           onClick={() => go(r.id)} onPointerEnter={() => onHot?.(r.id)} onPointerLeave={() => onHot?.(null)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); go(r.id) } }}><title>{t('map.goTo', { room: name })}</title></path>) })}
       {works.map((w) => <circle key={w.key} cx={w.x} cy={w.z} r={(full ? 1.7 : 1.9) * (round ? 0.55 : 1)} className="st-dot" data-g={w.g} {...(full ? { onClick: () => visitPiece(w.id, true) } : {})}>{full && <title>{w.title}</title>}</circle>)}
       {STATIONS.map((s) => { const r = (full ? 2.6 : 3.2) * (round ? 0.6 : 1); return <path key={s.id} d={`M${s.x} ${s.z - r}l${r} ${r}-${r} ${r}-${r}-${r}Z`} className="st-do" data-done={s.id in done || undefined} {...(full ? { onClick: () => visitStation(s.id) } : {})}>{full && <title>{station(s.id).name}</title>}</path> })}
-      {ROOMS.map((r) => <text key={r.id} x={nameAt(r.id)[0]} y={nameAt(r.id)[1]} dominantBaseline="middle" className={`ui-map__label st-name${zone === r.id ? ' is-current' : ''}`}>{full || !hasShort(r.id) ? room(r.id).name : t(SHORT(r.id))}</text>)}
+      {names.map((n) => <text key={n.id} x={n.x} y={n.z - ((n.lines.length - 1) * LEAD * LETTERS[kind]) / 2} dominantBaseline="middle" className={`ui-map__label st-name${zone === n.id ? ' is-current' : ''}`} style={{ fontSize: `${LETTERS[kind]}px` }}>{n.lines.map((l, i) => <tspan key={i} x={n.x} dy={i ? LEAD * LETTERS[kind] : 0}>{l}</tspan>)}</text>)}
       {others.map((o) => <circle key={o.id} cx={o.x} cy={o.z} r={2.6 * k} className="st-other" data-docent={o.docent || undefined}><title>{t(o.docent ? 'live.guide' : 'live.visitor')}</title></circle>)}
       {!round && <g transform={`translate(${VX + 13} ${VZ + 16})`} aria-hidden="true"><path d="M0 -9L4 3 0 .6 -4 3Z" fill="#6f665c" /><text className="ui-map__north" y="12">N</text></g>}
     </svg>
