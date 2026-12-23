@@ -8,6 +8,7 @@ import { useT } from '../i18n'
 import { LanguageSwitch } from './Menus'
 import { setPrefs, usePrefs } from './prefs'
 import { clock, enter, filmEnd, playFilm } from './session'
+import { startGuide } from '../tour/guide'
 
 /** A tower comes out of its block from the top down, which is how such temples are made. */
 const Motif = () => (
@@ -73,6 +74,7 @@ export function Threshold({ leaving }: { leaving: boolean }) {
     <Shell progress={ready ? 1 : Math.min(n, 0.99)} leaving={leaving}>
       {ready ? <div className="ui-entry__actions">
         <button ref={go} type="button" className="ui-btn ui-entry__enter" disabled={leaving} onClick={() => enter()}>{t('door.enter')}</button>
+        <button type="button" className="ui-btn ui-btn--ghost ui-entry__tour" disabled={leaving} onClick={() => startGuide()}>{t('walk.start')}</button>
         <button type="button" className="ui-btn ui-btn--ghost ui-entry__tour" disabled={leaving} onClick={playFilm}>{t('door.film', { time: clock(filmEnd()) })}</button>
         <p className="ui-entry__ready-note">{t(still ? 'door.still' : 'door.arrive')}</p>
         <label className="st-switch st-entry__sound"><input type="checkbox" role="switch" checked={sound} onChange={(e) => setPrefs({ sound: e.target.checked })} /><span aria-hidden="true" /><b>{t('door.sound')}</b></label>

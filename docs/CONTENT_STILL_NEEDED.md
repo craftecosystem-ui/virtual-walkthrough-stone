@@ -55,7 +55,8 @@ How to switch payment on is in [PAYMENTS.md](PAYMENTS.md).
 |---|---|---|
 | A native reader for Hindi | `src/stone/i18n/hi.ts` | a draft made by a machine |
 | A native reader for Bengali | `src/stone/i18n/bn.ts` | a draft made by a machine |
-| Labels, demonstrations, games and the Bazaar in Hindi and Bengali | no place for them yet in the code | English |
+| Demonstrations, games and the Bazaar in Hindi and Bengali | no place for them yet in the code | English |
+| A native reader for the Hindi and the Bengali, the labels of the works first | `src/stone/i18n/works.hi.ts`, `works.bn.ts`, `hi.ts`, `bn.ts` | machine drafts |
 
 ## Services and settings
 

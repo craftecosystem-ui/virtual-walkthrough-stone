@@ -30,7 +30,7 @@ export function LiveWatch() {
 }
 /** An invitation, or the tour one is on or leading: a part of the side panel. */
 export function LiveTour() {
-  const v = useLive(), { t } = useT(), title = useStone((s) => s.pieces.find((p) => p.id === v?.showing && !p.held)?.title), [talk, setTalk] = useState(false)
+  const v = useLive(), { t, work } = useT(), shown = useStone((s) => s.pieces.find((p) => p.id === v?.showing && !p.held)), title = shown && work(shown).title, [talk, setTalk] = useState(false)
   if (!v) return null
   const s = live(), invite = !v.joined && !v.leading ? v.tours.find((k) => !k.lost && !v.declined.includes(k.id)) : null, on = v.joined
   if (invite) return <div className="st-tour" role="status"><p>{t('live.invite', { name: invite.name })}</p><p className="st-row"><button type="button" className="st-btn st-btn--lit" onClick={() => s?.join(invite.id)}>{t('live.join')}</button><button type="button" className="st-btn" onClick={() => s?.decline(invite.id)}>{t('live.notnow')}</button></p></div>

@@ -12,7 +12,11 @@ export interface Words {
   stations: Record<string, { name: string; line: string }>
   /** The film's lines, by their English. A line a curator has changed has no translation and stays as written. */
   film: Record<string, string>
+  /** A work's title, text, place, date and stone, by their English; a label a curator has changed stays as written. */
+  works: Record<string, string>
 }
+/** The words of a work's label. */
+export interface Label { title: string; text: string; place: string; date: string; material: string }
 export const LANGS: { id: Lang; native: string; name: string; bcp47: string }[] = [
   { id: 'en', native: 'English', name: 'English', bcp47: 'en-IN' },
   { id: 'hi', native: 'हिन्दी', name: 'Hindi', bcp47: 'hi-IN' },
@@ -38,7 +42,7 @@ const ABOUT: Record<ZoneId, string> = {
   rim: 'A terrace on the edge of the cliff above the court, forty-three metres up, reached by a stair in the court’s south-east corner. It looks down on the tower and out over the canyon country.',
 }
 export const ENGLISH: Words = {
-  text: en, film: {},
+  text: en, film: {}, works: {},
   rooms: Object.fromEntries(ZONES.map((z) => [z.id, { name: z.name, line: z.line, about: ABOUT[z.id] }])) as Words['rooms'],
   stations: Object.fromEntries(STATIONS.map((s) => [s.id, { name: s.name, line: s.line }])),
 }
@@ -53,10 +57,15 @@ export interface Tongue {
   station: (id: string) => { name: string; line: string }
   /** A line of the film as the visitor should read and hear it. */
   say: (english: string) => string
+  /** A work with its label in the visitor's language, line by line as far as there is one. */
+  work: <P extends Label>(p: P) => P
+  /** The language a line of a label is shown in, for screen readers. */
+  reads: (english: string) => Lang
 }
 export const tongue = (lang: Lang, w: Words): Tongue => ({
   lang, t: (k, vars) => fill(w.text[k] ?? en[k] ?? k, vars, lang), room: (id) => w.rooms[id] ?? ENGLISH.rooms[id],
-  station: (id) => w.stations[id] ?? ENGLISH.stations[id] ?? { name: id, line: '' }, say: (s) => w.film[s] ?? s,
+  station: (id) => w.stations[id] ?? ENGLISH.stations[id] ?? { name: id, line: '' }, say: (s) => w.film[s] ?? s, reads: (s) => (w.works[s] ? lang : 'en'),
+  work: (p) => { const f = (s: string) => w.works[s] ?? s; return { ...p, title: f(p.title), text: f(p.text), place: f(p.place), date: f(p.date), material: f(p.material) } },
 })
 /** The film's stops with their lines in another language; times do not change. */
 export const filmIn = (stops: readonly FilmStop[], w: Tongue): FilmStop[] => stops.map((k) => (k.say ? { ...k, say: w.say(k.say) } : k))

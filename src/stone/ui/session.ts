@@ -13,6 +13,8 @@ import { SITE } from '../../site'
 import { getPrefs } from './prefs'
 import type { Cue } from '../sound'
 import { tr } from '../i18n'
+import type { Guide } from '../tour/guide'
+import type { PerchId } from '../aloft/perch'
 
 let engine: Engine | null = null
 export const current = () => engine
@@ -23,11 +25,11 @@ export const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t
 const ARRIVED = 58
 
 /* ---- the page's own state: which sheet is open, what the film is doing, the station in front and the one in use */
-export type Sheet = 'menu' | 'live' | 'hunt' | 'map' | 'works' | 'todo' | 'passport' | 'book' | 'account' | 'options' | null
+export type Sheet = 'menu' | 'live' | 'hunt' | 'trail' | 'staff' | 'map' | 'works' | 'todo' | 'passport' | 'book' | 'account' | 'options' | null
 export interface Shot { stage: 'preparing' | 'tracing' | 'stopping' | 'done'; k: number; url: string; room: string; name: string }
 export interface Card { url: string; name: string; title: string; link: string; blob: Blob }
-export interface Page { sheet: Sheet; film: 'arrival' | 'tour' | null; paused: boolean; toast: string; photo: Shot | null; /** Station within reach, and the one whose panel is open. */ near: string | null; station: string | null; card: Card | null; /** Photo mode: everything steps out of the picture. */ shoot: boolean; /** The list of works opens on the ones the visitor kept. */ kept: boolean }
-let page: Page = { shoot: false, kept: false, sheet: null, film: null, paused: false, toast: '', photo: null, near: null, station: null, card: null }
+export interface Page { sheet: Sheet; film: 'arrival' | 'tour' | null; paused: boolean; toast: string; photo: Shot | null; /** Station within reach, and the one whose panel is open. */ near: string | null; station: string | null; card: Card | null; /** Photo mode: everything steps out of the picture. */ shoot: boolean; /** The list of works opens on the ones the visitor kept. */ kept: boolean; /** The guided tour on foot (src/stone/tour). */ guide: Guide | null; /** The close look at the work that is open (src/stone/closer). */ closer: boolean; /** The framed view one stands in, in photo mode, and the light being traced live there: how far, 0 to 1. */ view: string | null; live: { k: number } | null; /** The place in the air one has been lifted to (src/stone/aloft). */ aloft: PerchId | null }
+let page: Page = { aloft: null, view: null, live: null, closer: false, guide: null, shoot: false, kept: false, sheet: null, film: null, paused: false, toast: '', photo: null, near: null, station: null, card: null }
 /** Something lies over the rooms: the museum's own keys wait. */
 /** These lie over the museum and hold the visitor. The others open in the side panel, and one can walk on beside it. */
 export const modal = (s: Sheet) => s === 'map' || s === 'options' || s === 'account'
@@ -62,8 +64,8 @@ export function attach(e: Engine) {
   }
   let was = get()
   const off = subscribe(() => { const s = get(); if (s.open !== was.open) { cue(s.open ? 'inspect-open' : 'inspect-close'); }
-     if (s.hour !== was.hour && s.phase !== 'loading') cue('hour'); was = s; if (e.film.hours && !e.film.playing) { e.film.hours = false; shine() } if (page.film && get().phase !== 'film') setPage({ film: null, paused: false }) })
-  return () => { off(); shutter?.abort(); closePhoto(); cancelAnimationFrame(fading); pending = null; if (engine === e) engine = null; setPage({ shoot: false, film: null, sheet: null, paused: false, station: null, near: null }) }
+     if (page.closer && s.phase !== 'inspect') setPage({ closer: false }); if (page.aloft && s.phase !== 'walk') land(); if (s.hour !== was.hour && s.phase !== 'loading') cue('hour'); was = s; if (e.film.hours && !e.film.playing) { e.film.hours = false; shine() } if (page.film && get().phase !== 'film') setPage({ film: null, paused: false }) })
+  return () => { off(); shutter?.abort(); closePhoto(); cancelAnimationFrame(fading); pending = null; if (engine === e) engine = null; setPage({ aloft: null, view: null, live: null, closer: false, guide: null, shoot: false, film: null, sheet: null, paused: false, station: null, near: null }) }
 }
 /** The view behind the entry screen. */
 export function backdrop() { engine?.film.play(0, filmEnd()); set({ phase: 'ready' }) }
@@ -107,9 +109,9 @@ function travel(change: () => void, then?: () => void) {
     }
   })
 }
-function land() { const e = engine; landing = null; if (e?.flight) { e.flight = null; e.rig = null; e.post.snap = true } }
+function land() { const e = engine; landing = null; if (page.aloft) setPage({ aloft: null }); if (e?.flight) { e.flight = null; e.rig = null; e.post.snap = true } }
 /** Any key or press sets the visitor down at once. */
-export function skipFlight() { if (!engine?.flight) return false; const f = landing; landing = null; f?.(); return true }
+export function skipFlight() { if (!engine?.flight || page.aloft) return false; const f = landing; landing = null; f?.(); return true }
 
 function walk() { const e = engine!; if (page.station) setPage({ station: null }); if (e.film.playing) e.film.stop(); if (get().phase === 'inspect') e.closePiece(); set({ phase: 'walk', caption: '' }) }
 
@@ -180,7 +182,7 @@ const FOLLOW = 1.8
 /** One step of walking along with somebody: on foot when they are near and in sight, by a cut when they are not. */
 let jumped = 0
 export function walkWith(x: number, z: number) {
-  const e = engine, now = performance.now(); if (!e || get().phase !== 'walk' || covered() || page.station) return
+  const e = engine, now = performance.now(); if (!e || get().phase !== 'walk' || covered() || page.station || page.guide) return // on a tour of one's own nobody else leads
   const v = e.visitor.pos, obs = e.obstacles(), d = Math.hypot(x - v.x, z - v.z); if (d < 2.8) return
   const n = Math.ceil(d / 0.4); let clear = d < 16; for (let i = 1; i < n && clear; i++) clear = walkable(v.x + ((x - v.x) * i) / n, v.z + ((z - v.z) * i) / n, obs) || i * 0.4 > d - 1
   if (clear) { const k = (d - FOLLOW) / d, px = v.x + (x - v.x) * k, pz = v.z + (z - v.z) * k; if (walkable(px, pz, obs)) return e.visitor.walkTo(px, pz) }
@@ -223,6 +225,8 @@ export function turnTo(x: number, z: number, pitch = -0.12) {
   run()
 }
 export const stopTurning = () => cancelAnimationFrame(turning)
+/** The work one stands before, close to at once. */
+export function lookClosely() { const id = get().near; if (!id || !engine) return; setPage({ sheet: null, station: null }); engine.openPiece(id); setPage({ closer: true }) }
 export function closePiece() { engine?.closePiece() }
 /** The works of one room in the order they stand, for "next" and "previous". */
 export function neighbours(id: string): [Piece, Piece] | null {
@@ -255,11 +259,12 @@ export function facing(): string | null {
 
 /* ---- taking something home */
 export const save = (b: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000) }
-/** The picture exactly as it is on the screen, at once. */
-export function saveView() {
+/** The picture exactly as it is on the screen, at once; `sign` writes the museum's name in its corner. */
+export function saveView(sign?: (c: HTMLCanvasElement) => Promise<HTMLCanvasElement>) {
   const e = engine; if (!e || page.photo) return
-  const m = e.visitor.marks; if (m) { m.veiled = true; m.update(0) } e.frame(1e-4); const s = get(); dispatchEvent(new Event('stone-shot'))
-  e.canvas.toBlob((b) => { if (b) { save(b, `${SITE.fileStem}-${s.open ?? s.zone}.jpg`); toast(tr().t('photo.saved')) } else toast(tr().t('photo.unsaved')) }, 'image/jpeg', 0.94); if (m) m.veiled = false
+  const m = e.visitor.marks; if (m) { m.veiled = true; m.update(0) } e.frame(1e-4); const s = get(), done = (b: Blob | null) => { if (b) { save(b, `${SITE.fileStem}-${s.open ?? s.zone}.jpg`); toast(tr().t('photo.saved')) } else toast(tr().t('photo.unsaved')) }, blob = (c: HTMLCanvasElement) => c.toBlob(done, 'image/jpeg', 0.94)
+  if (sign) void sign(e.canvas).then(blob, () => done(null)); else blob(e.canvas)
+  dispatchEvent(new Event('stone-shot')); if (m) m.veiled = false
 }
 let shutter: AbortController | null = null, taken: Blob | null = null
 /** The light tier's graphics cards are too slow to trace a picture. */

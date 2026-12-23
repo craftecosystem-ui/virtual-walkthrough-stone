@@ -11,7 +11,7 @@ import { copyLink, current, getPage, hereLink, save, setPage, toast } from './se
 const W = 1080, H = 1350, PIC = 1010
 export async function makeCard() {
   const e = current(); if (!e) return
-  const w = tr(), s = get(), p = s.open ? s.pieces.find((x) => x.id === s.open) : null, link = hereLink(), cam = e.camera, view = cam.view ? { ...cam.view } : null
+  const w = tr(), s = get(), q0 = s.open ? s.pieces.find((x) => x.id === s.open) : null, p = q0 && w.work(q0), link = hereLink(), cam = e.camera, view = cam.view ? { ...cam.view } : null
   try {
     const css = getComputedStyle(document.querySelector('.st')!), cut = css.getPropertyValue('--cut'), readFace = css.getPropertyValue('--read'), title = p?.title ?? w.room(s.zone).name
     await Promise.all([document.fonts.load(`60px ${cut}`, title), document.fonts.load(`30px ${readFace}`, title)]).catch(() => {})

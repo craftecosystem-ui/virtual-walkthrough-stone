@@ -6,11 +6,13 @@ import { useStone } from '../engine/state'
 import { Keys } from './Frame'
 import { coarse, usePage } from './Hud'
 import { IconCamera, IconClose } from './icons'
-import { canPhotograph, closePhoto, downloadPhoto, photograph, saveView, setPage, stopPhoto } from './session'
+import { canPhotograph, closePhoto, downloadPhoto, photograph, setPage, stopPhoto } from './session'
+import { capture, frame, frameName, framesHere, still, unframe } from './framed'
 
 /** Photo mode: the controls step aside, and what is left is a shutter that comes back when the pointer moves. */
 export function PhotoMode() {
-  const { t } = useT(), walking = useStone((s) => s.phase === 'walk'), [touch] = useState(coarse), [hint, setHint] = useState(true), [awake, setAwake] = useState(true), [flash, setFlash] = useState(0)
+  const { t } = useT(), walking = useStone((s) => s.phase === 'walk'), [touch] = useState(coarse), [hint, setHint] = useState(true), [awake, setAwake] = useState(true), [flash, setFlash] = useState(0), { view, live } = usePage(), [frames] = useState(framesHere), on = awake || touch
+  useEffect(() => unframe, [])
   useEffect(() => {
     let idle = 0; const h = window.setTimeout(() => setHint(false), 3200), wake = () => { setAwake(true); clearTimeout(idle); idle = window.setTimeout(() => setAwake(false), 2600) }, shot = () => setFlash((n) => n + 1)
     idle = window.setTimeout(() => setAwake(false), 2600); addEventListener('pointermove', wake); addEventListener('pointerdown', wake); addEventListener('stone-shot', shot)
@@ -19,9 +21,14 @@ export function PhotoMode() {
   return (
     <div className="ui-photo">
       <div className={`ui-photo__hint ui-panel${hint ? ' is-visible' : ''}`} role="status"><IconCamera /><span><Keys text={t(touch ? 'photo.hint.touch' : 'photo.hint.desk')} /></span></div>
-      <div className={`ui-photo__bar ui-panel ui-interactive${awake || touch ? ' is-awake' : ''}`}>
-        <button type="button" className="ui-photo__shutter" aria-keyshortcuts="Enter" onClick={saveView}><span aria-hidden="true" />{t('photo.capture')}</button>
-        {walking && canPhotograph() && <button type="button" className="ui-icon-btn st-trace" title={t('photo.trace.note')} onClick={() => void photograph()}>{t('photo.trace')}</button>}
+      {walking && <div className={`st-frames ui-panel ui-interactive${on ? ' is-awake' : ''}`} role="group" aria-label={t('frame.title')} onFocus={() => setAwake(true)}>
+        {frames.map((f) => <button key={f.id} type="button" aria-pressed={view === f.id} onClick={() => frame(f.id)}>{t(frameName(f.id))}</button>)}
+      </div>}
+      {live && <p className={`st-tracing ui-panel${live.k < 1 || on ? ' is-on' : ''}`} role="status">{live.k <= 0 ? t('live.trace.rest') : live.k < 1 ? <>{t('live.trace.busy')} <progress max={1} value={live.k} /></> : t('live.trace.done')}</p>}
+      <div className={`ui-photo__bar ui-panel ui-interactive${on ? ' is-awake' : ''}`} onFocus={() => setAwake(true)}>
+        <button type="button" className="ui-photo__shutter" aria-keyshortcuts="Enter" onClick={() => void capture()}><span aria-hidden="true" />{t('photo.capture')}</button>
+        {walking && canPhotograph() && <button type="button" className="ui-icon-btn st-trace" aria-pressed={!!live} aria-keyshortcuts="R" title={t('live.trace.note')} onClick={() => still(!live)}>{t('live.trace')}</button>}
+        {walking && canPhotograph() && !live && <button type="button" className="ui-icon-btn st-trace" title={t('photo.trace.note')} onClick={() => void photograph()}>{t('photo.trace')}</button>}
         <button type="button" className="ui-icon-btn" aria-label={t('photo.exit')} onClick={() => setPage({ shoot: false })}><IconClose /></button>
       </div>
       {flash > 0 && <div key={flash} className="ui-photo__flash" aria-hidden="true" />}

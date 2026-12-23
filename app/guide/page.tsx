@@ -28,10 +28,11 @@ export default async function GuidePage({ searchParams }: { searchParams: Promis
             <section key={z.id} id={z.id} aria-labelledby={`h-${z.id}`} className="pg-room">
               <h2 id={`h-${z.id}`}>{room.name}</h2><p className="pg-lead">{room.about}</p><p className="pg-noprint"><a href={`/gallery${to}#zone=${z.id}`}>{t('guide.stand')}</a></p>
               {todo.length > 0 && <><h3>{t('guide.todo')}</h3><ul>{todo.map((s) => { const k = w.station(s.id); return <li key={s.id}><b>{k.name}</b>: {k.line} <a className="pg-noprint" href={`/gallery${to}#do=${s.id}`} aria-label={`${t('guide.go')}: ${k.name}`}>{t('guide.go')}</a></li> })}</ul></>}
-              {list.length > 0 && <ul className="pg-items">{list.map((p) => {
+              {list.length > 0 && <ul className="pg-items">{list.map((q) => {
+                const p = w.work(q)
                 const src = sourceLink(p), lic = licenceUrl(p.license), facts = [p.place, p.date, p.material].filter(Boolean).join('. ')
                 return (
-                  <li key={p.id} id={p.id}><div lang="en"><h3>{p.title}</h3>{facts && <p className="pg-facts">{facts}</p>}{p.text && <p>{p.text}</p>}</div>
+                  <li key={p.id} id={p.id}><h3 lang={w.reads(q.title)}>{p.title}</h3>{facts && <p className="pg-facts">{facts}</p>}{p.text && <p lang={w.reads(q.text)}>{p.text}</p>}
                     <p className="pg-small">{scaleNote(p, w)} {!p.confirmed && t('guide.unconfirmed')}</p>
                     <p className="pg-small"><span lang="en">{p.credit}</span>{lic && <>, <a href={lic}>{p.license}</a></>}{src && <>, <a href={src}>{t('guide.scan')}</a></>}. <a className="pg-noprint" href={`/gallery${to}#object=${encodeURIComponent(p.id)}`} aria-label={t('guide.seeName', { title: p.title })}>{t('guide.see')}</a></p></li>
                 )

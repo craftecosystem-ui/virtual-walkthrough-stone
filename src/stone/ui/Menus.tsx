@@ -159,7 +159,7 @@ export function Toggle({ on, set, name, note, id, disabled }: { on: boolean; set
 export const Slide = ({ name, ...q }: { name: string; min: number; max: number; step: number; value: number; disabled?: boolean; onChange: (v: number) => void }) => <li className="ui-a11y__row"><label className="ui-a11y__text st-slide"><span>{name}</span><input type="range" {...q} onChange={(e) => q.onChange(+e.target.value)} /></label></li>
 export function SoundPart() {
   const p = usePrefs(), { t } = useT()
-  return <ul className="ui-a11y__list"><Toggle id="p-sound" on={p.sound} set={(sound) => setPrefs({ sound })} name={t('more.rooms')} /><Slide name={t('more.volume')} min={0} max={1} step={0.05} value={p.volume} disabled={!p.sound} onChange={(volume) => setPrefs({ volume })} /></ul>
+  return <ul className="ui-a11y__list"><Toggle id="p-sound" on={p.sound} set={(sound) => setPrefs({ sound })} name={t('more.rooms')} /><Toggle id="p-heard" on={p.heard} set={(heard) => setPrefs({ heard })} name={t('heard.title')} /><Slide name={t('more.volume')} min={0} max={1} step={0.05} value={p.volume} disabled={!p.sound} onChange={(volume) => setPrefs({ volume })} /></ul>
 }
 export function MomentsPart() {
   const { t } = useT()

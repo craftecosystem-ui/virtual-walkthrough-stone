@@ -104,7 +104,7 @@ never offered in the Bazaar.
 | **Real height** | measured; empty when unknown |
 | **Confirmed** | on only when the workshop has said so |
 
-Name a maker only with the maker's consent, as they write it. Labels are in English; there is no field for Hindi or Bengali yet.
+Name a maker only with the maker's consent, as they write it. Labels are written in English; their Hindi and Bengali stand in `src/stone/i18n/works.hi.ts` and `works.bn.ts`, under the English line. There is no field for them in the studio yet.
 
 ---
 

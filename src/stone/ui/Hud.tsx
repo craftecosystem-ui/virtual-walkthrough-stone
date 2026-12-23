@@ -17,8 +17,9 @@ import { MarkSign } from './PassportSheet'
 import { setPrefs, usePrefs } from './prefs'
 import { Seal } from './Seal'
 import { current, facing, getPage, leaveFilm, modal, nearest, onPage, openPiece, openStation, playFilm, setPage, stairs, stationHere, takeStairs, visitRoom } from './session'
-import { IconMouse, IconPanel, IconPassport, IconPeople, IconStairs, IconTodo, IconVR } from './stoneIcons'
+import { IconFilm, IconMouse, IconPanel, IconPassport, IconPeople, IconStairs, IconTodo, IconVR } from './stoneIcons'
 import { enterHeadset } from '../xr/Headset'
+import { startGuide, stopGuide } from '../tour/guide'
 
 export const usePage = () => useSyncExternalStore(onPage, getPage, getPage)
 export const coarse = () => matchMedia('(pointer: coarse)').matches
@@ -59,7 +60,7 @@ function useReach() {
 }
 
 export function Hud({ hush, company }: { hush: boolean; company: boolean }) {
-  const phase = useStone((s) => s.phase), prefs = usePrefs(), { sheet } = usePage(), { t } = useT(), fold = useFold(), fs = useFullscreen(), way = useReach()
+  const phase = useStone((s) => s.phase), prefs = usePrefs(), { sheet, guide } = usePage(), { t } = useT(), fold = useFold(), fs = useFullscreen(), way = useReach()
   const held = useStone((s) => s.held), [mouse] = useState(() => matchMedia('(pointer: fine)').matches && 'requestPointerLock' in Element.prototype)
   const filming = phase === 'film', map = planShown(prefs.plan)
   const sound = <>{prefs.sound ? <IconSoundOn /> : <IconSoundOff />}</>, soundName = t(prefs.sound ? 'hud.soundMute' : 'hud.soundPlay'), turnSound = () => setPrefs({ sound: !prefs.sound }), turnMap = () => setPrefs({ plan: !map })
@@ -69,12 +70,13 @@ export function Hud({ hush, company }: { hush: boolean; company: boolean }) {
       <div className="ui-hud__right">
         <AccountMenu />
         <nav className="ui-hud__actions ui-panel ui-interactive" aria-label={t('hud.controls')}>
-          <button type="button" className="ui-icon-btn ui-hud__primary" aria-label={t(filming ? 'hud.filmEnd' : 'hud.film')} data-tip={t(filming ? 'hud.filmEnd' : 'hud.film')} aria-pressed={filming} onClick={() => (filming ? leaveFilm() : playFilm())}><IconTour /></button>
+          <button type="button" className="ui-icon-btn ui-hud__primary" aria-label={t(guide ? 'walk.end' : 'walk.start')} data-tip={t(guide ? 'walk.end' : 'walk.start')} aria-pressed={!!guide} onClick={() => (guide ? stopGuide() : startGuide())}><IconTour /></button>
           <button type="button" className="ui-icon-btn ui-hud__primary" data-panel aria-label={t('panel.title')} data-tip={t('panel.tip')} aria-haspopup="dialog" aria-expanded={!!sheet && !modal(sheet)} onClick={() => setPage({ sheet: sheet && !modal(sheet) ? null : 'menu' })}><IconPanel /></button>
           <button type="button" className="ui-icon-btn ui-hud__primary ui-hud__phone-only" aria-label={t(map ? 'hud.mapHide' : 'hud.mapShow')} aria-pressed={map} onClick={turnMap}><IconMap /></button>
           {!hush && <button type="button" className="ui-icon-btn ui-hud__primary ui-hud__phone-only" aria-label={soundName} aria-pressed={prefs.sound} onClick={turnSound}>{sound}</button>}
           <button type="button" className="ui-icon-btn ui-hud__primary ui-hud__phone-only" aria-label={t(fold.open ? 'hud.less' : 'hud.more')} aria-expanded={fold.open} onClick={() => fold.setOpen(!fold.open)}><IconMore /></button>
           <div ref={fold.ref} className={`ui-hud__fold${fold.open ? ' is-open' : ''}`}>
+            <button type="button" className="ui-icon-btn" aria-label={t(filming ? 'hud.filmEnd' : 'hud.film')} data-tip={t(filming ? 'hud.filmEnd' : 'hud.film')} aria-pressed={filming} onClick={() => (filming ? leaveFilm() : playFilm())}><IconFilm /></button>
             {way && <button type="button" className="ui-icon-btn" aria-label={t(way === 'up' ? 'stairs.up' : 'stairs.down')} data-tip={`${t(way === 'up' ? 'stairs.up' : 'stairs.down')} · E`} onClick={takeStairs}><IconStairs down={way === 'down'} /></button>}
             {!hush && <button type="button" className="ui-icon-btn" aria-label={t('pass.title')} data-tip={`${t('pass.title')} · K`} aria-keyshortcuts="K" aria-haspopup="dialog" onClick={() => setPage({ sheet: 'passport' })}><IconPassport /></button>}
             {company && <button type="button" className="ui-icon-btn" aria-label={t('live.title')} data-tip={t('live.title')} aria-haspopup="dialog" onClick={() => setPage({ sheet: 'live' })}><IconPeople /></button>}
@@ -100,12 +102,12 @@ export function Hud({ hush, company }: { hush: boolean; company: boolean }) {
 const VERB = { making: 'near.watch', game: 'near.play', market: 'near.browse' } as const
 /** The pill at the bottom: what stands in front of one, and how to open it. */
 export function Prompt() {
-  const p = useStone((s) => s.pieces.find((x) => x.id === s.near)), { labels } = usePrefs(), { near } = usePage(), { t, station } = useT(), [touch] = useState(coarse), [way, setWay] = useState<'up' | 'down' | null>(null)
+  const p = useStone((s) => s.pieces.find((x) => x.id === s.near)), { labels } = usePrefs(), { near } = usePage(), { t, station, work } = useT(), [touch] = useState(coarse), [way, setWay] = useState<'up' | 'down' | null>(null)
   useEffect(() => { const k = setInterval(() => setWay(stairs()), 200); return () => clearInterval(k) }, [])
   const what = nearest(), s = what && 'station' in what && near ? STATION_BY_ID[near] : null
   const show = way ? { title: t(way === 'up' ? 'stairs.up' : 'stairs.down'), act: null, icon: <IconStairs down={way === 'down'} />, go: takeStairs }
     : s ? { title: station(s.id).name, act: t(VERB[s.kind]), icon: <IconTodo />, go: () => openStation(s.id) }
-      : labels && p && !p.held ? { title: p.title, act: touch ? t('prompt.tap') : null, icon: <IconInfo />, go: () => openPiece(p.id) } : null
+      : labels && p && !p.held ? { title: work(p).title, act: touch ? t('prompt.tap') : null, icon: <IconInfo />, go: () => openPiece(p.id) } : null
   return (
     <div role="status" className="st-prompt">{show && <button type="button" className="ui-prompt ui-panel is-visible" aria-keyshortcuts={way ? 'E' : 'E Enter'} onClick={show.go}>
       <span className="ui-prompt__mark" aria-hidden="true">{show.icon}</span><span className="ui-prompt__title">{show.title}</span>
@@ -154,7 +156,7 @@ export function Stick() {
 
 /** A room's seal is cut once the visitor has stood in it for a few seconds, on foot. */
 export function RoomSeals() {
-  const zone = useStone((s) => s.zone), on = useStone((s) => s.phase === 'walk' || s.phase === 'inspect')
+  const { aloft } = usePage(), zone = useStone((s) => s.zone), on = useStone((s) => s.phase === 'walk' || s.phase === 'inspect') && !aloft // seen from the air is not having been there
   useEffect(() => { if (!on) return; const k = setTimeout(() => stamp(zone), 4000); return () => clearTimeout(k) }, [zone, on])
   return null
 }
