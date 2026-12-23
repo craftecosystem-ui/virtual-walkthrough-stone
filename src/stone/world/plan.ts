@@ -105,7 +105,7 @@ export const SEES: Record<ZoneId, ZoneId[]> = {
   cleft: ['cleft', 'court', 'hall'],
   court: ['court', 'cleft', 'sanctum', 'hall', 'nave', 'marble', 'stepwell', 'workshop', 'bazaar'],
   sanctum: ['sanctum', 'court', 'cleft'],
-  hall: ['hall', 'court', 'stepwell', 'sanctum'],
+  hall: ['hall', 'court', 'stepwell', 'sanctum', 'frieze', 'colossus'], // aslant through the south door and the well's east one
   nave: ['nave', 'court', 'marble'],
   marble: ['marble', 'court', 'nave'],
   stepwell: ['stepwell', 'hall', 'court', 'frieze', 'star', 'colossus'],
@@ -125,7 +125,7 @@ const LEFT: Box6 = [WELL.half - 1.5, -1, FRIEZE.zc - FRIEZE.door - 1, FRIEZE.x0 
 const only = (to: ZoneId[], b: Box6) => Object.fromEntries(to.map((z) => [z, b]))
 export const OPENINGS: Partial<Record<ZoneId, Partial<Record<ZoneId, Box6>>>> = {
   court: { hall: NORTH, stepwell: NORTH, nave: EAST, marble: WEST, workshop: WORK, bazaar: SHOP },
-  hall: { court: NORTH, sanctum: NORTH, stepwell: SOUTH }, stepwell: { hall: SOUTH, court: SOUTH, frieze: LEFT, colossus: LEFT, star: RIGHT },
+  hall: { court: NORTH, sanctum: NORTH, stepwell: SOUTH, frieze: SOUTH, colossus: SOUTH }, stepwell: { hall: SOUTH, court: SOUTH, frieze: LEFT, colossus: LEFT, star: RIGHT },
   frieze: { stepwell: LEFT, star: LEFT, colossus: GATE }, colossus: { frieze: GATE, stepwell: GATE }, star: only(['stepwell', 'frieze'], RIGHT),
   nave: only(['court', 'marble'], EAST), marble: only(['court', 'nave'], WEST), workshop: only(['court', 'bazaar'], WORK), bazaar: only(['court', 'workshop'], SHOP),
 }
