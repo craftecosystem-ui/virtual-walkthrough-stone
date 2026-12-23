@@ -9,6 +9,8 @@ import { after, before, beforeEach, describe, it } from 'node:test'
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stone-pay-'))
 process.env.DB_PATH = path.join(dir, 'stone.sqlite'); process.env.MEDIA_DIR = path.join(dir, 'media')
 for (const k of ['DATABASE_URL', 'USE_REMOTE', 'S3_BUCKET', 'VERCEL', 'NEXT_PUBLIC_SITE_URL']) delete process.env[k]
+// on GitHub the same tests run again on a real Postgres, which is stricter than SQLite (deploy.yml, test-postgres)
+if (process.env.TEST_DATABASE_URL) Object.assign(process.env, { DATABASE_URL: process.env.TEST_DATABASE_URL, STONE_REMOTE_DB: 'postgres@localhost:5432/postgres' })
 const KEYS = { STRIPE_SECRET_KEY: 'sk_live_x', STRIPE_WEBHOOK_SECRET: 'whsec_x', RAZORPAY_KEY_ID: 'rzp_live_x', RAZORPAY_KEY_SECRET: 'x', RAZORPAY_WEBHOOK_SECRET: 'rz_x', PAYPAL_CLIENT_ID: 'x', PAYPAL_CLIENT_SECRET: 'x', PAYPAL_WEBHOOK_ID: 'WH-1', PAYPAL_ENV: 'live' }
 const keys = (on: Partial<typeof KEYS>) => { for (const k of Object.keys(KEYS)) delete process.env[k]; Object.assign(process.env, on) }
 
@@ -46,6 +48,10 @@ const call = async (h: unknown, a: { method?: string; params?: object; body?: un
 const see = (token: string) => call(o.getOrder, { as: 'none', params: { token } }), pay = (token: string, provider: string) => call(o.payOrder, { as: 'none', params: { token }, body: { provider } })
 const bill = async (currency = 'INR', lines: object[] = [{ title: 'A lion', qty: 1, minor: 1250050 }]) => (await call(o.makeOrder, { body: { currency, lines } })).body
 const studio = async (id: string) => (await call(o.listOrders)).body.orders.find((x: Any) => x.id === id)
+
+/** Changes a published listing behind the studio's back. */
+const alter = async (id: string | null, f: (l: Any) => void, by: string | null = null) => { for (const r of await db.query('SELECT id, draft, live FROM market_listings')) { if (id && r.id !== id) continue; const [d, l] = [r.draft, r.live].map((v) => { const x = typeof v === 'string' ? JSON.parse(v) : v; f(x); return JSON.stringify(x) }); await db.run('UPDATE market_listings SET draft = $1, live = $2, updated_by = $3 WHERE id = $4', [d, l, by, r.id]) } }
+const offer = (id: string) => alter(id, (l) => { l.availability = 'available'; delete l.guide })
 
 before(async () => { db = (await services()).db; const u = await createUser(db, 'c@example.org', null, 'curator', { manualRole: 'curator', emailVerified: true }), h = new Headers(); await startSession(db, h, u.id); cookie = h.get('set-cookie')!.split(';')[0] })
 after(async () => { globalThis.fetch = real; await db.close(); fs.rmSync(dir, { recursive: true, force: true }) })
@@ -117,19 +123,19 @@ describe('buying at once', () => {
   const buy = (id: string, qty = 1) => call(m.sendEnquiry, { as: 'none', body: { purpose: 'buy', name: 'T', email: 't@example.org', phone: '', message: '', items: [{ id, qty }], consent: true, price: 1 } })
   it('needs a firm price and something for sale; a guide price is never charged', async () => {
     assert.equal((await buy('durga')).body.next.kind, 'reply')
-    await db.run("UPDATE market_listings SET live = json_set(live, '$.availability', 'available', '$.guide', json('false')) WHERE id = 'owl'")
+    await offer('owl')
     const r = await buy('owl'); assert.equal(r.body.next.kind, 'pay'); assert.equal((await buy('owl', 2)).body.next.kind, 'reply', 'there is only one')
     const token = r.body.next.url.split('/').pop(), other = (await buy('owl')).body.next.url.split('/').pop(); assert.equal((await see(token)).body.amount, 750000)
     stripePaid((await pay(token, 'stripe')).body.url.split('/').pop()); assert.equal((await see(token)).body.state, 'paid')
     assert.equal((await pay(other, 'stripe')).status, 409, 'sold meanwhile'); assert.equal((await call(m.publicMarket, { as: 'none' })).body.listings.find((l: Any) => l.id === 'owl').availability, 'sold')
   })
   it('a trial sells nothing', async () => {
-    keys({ STRIPE_SECRET_KEY: 'sk_test_x' }); await db.run("UPDATE market_listings SET live = json_set(live, '$.availability', 'available', '$.guide', json('false')) WHERE id = 'elephant'")
+    keys({ STRIPE_SECRET_KEY: 'sk_test_x' }); await offer('elephant')
     const token = (await buy('elephant')).body.next.url.split('/').pop(); assert.equal((await see(token)).body.test, true); stripePaid((await pay(token, 'stripe')).body.url.split('/').pop()); assert.equal((await see(token)).body.state, 'paid')
     assert.equal((await call(m.publicMarket, { as: 'none' })).body.listings.find((l: Any) => l.id === 'elephant').availability, 'available')
   })
   it('a shop opened before there were guide prices gets them, except where a curator has been', async () => {
-    await db.run("DELETE FROM meta WHERE key LIKE '%market_guides_at'"); await db.run("UPDATE market_listings SET draft = json_remove(draft, '$.price', '$.guide'), live = json_remove(live, '$.price', '$.guide')"); await db.run("UPDATE market_listings SET updated_by = 'c@example.org' WHERE id = 'krishna'")
+    await db.run("DELETE FROM meta WHERE key LIKE '%market_guides_at'"); await alter(null, (l) => { delete l.price; delete l.guide }); await alter('krishna', () => {}, 'c@example.org')
     const fresh = Object.create(db) as Any; const l = await m.publicListings(fresh); assert.equal(l.find((x) => x.id === 'durga')!.price!.minor, 4800000); assert.equal(l.find((x) => x.id === 'krishna')!.price, undefined)
   })
 })

@@ -1,7 +1,8 @@
 /**
- * This museum keeps its data to itself. The older museums share a production Postgres database and an S3 bucket, and
- * their settings are easy to copy into this project by accident (.env.local, a shell variable). So remote storage is
- * refused, loudly, unless it was turned on here on purpose. The default is SQLite and a folder, both in .data/.
+ * Which database and bucket this museum may open. Online it shares one Postgres database and one bucket with the two older
+ * museums: its rows carry site='stone' and its files go under stone/. Their settings are easy to copy into this project by
+ * accident (.env.local, a shell variable), so remote storage is refused, loudly, unless it is named here on purpose.
+ * The default is SQLite and a folder, both in .data/.
  */
 import 'server-only'
 import { SITE } from '../site'

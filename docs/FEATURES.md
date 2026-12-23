@@ -24,7 +24,7 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Light and picture | Room-by-room light probes | T C, experimental | Yes, always | Part of the stored light |
 | Light and picture | WebGPU | T C, experimental | No | The renderer is written for WebGL 2, which every visitor's browser has |
 | Light and picture | Quality chosen for the device | T C, four | Yes, three | Resolution also follows the frame rate |
-| Light and picture | A film on a theatre screen, projected kiln film | T C | No | There is no theatre. The five demonstrations show the craft in the room instead |
+| Light and picture | A film on a theatre screen, projected kiln film | T C | No | There is no theatre. The six demonstrations show the craft in the room instead |
 | Works | Open, turn and zoom a work | T C | Yes | In the full light of its own room, with more light or a lamp of one's own for those who want it |
 | Works | Deep zoom into flat images | T C | No, for visitors | Every work here is a scan in the round, and one goes nearer to the stone itself. The studio's tiler is still there |
 | Works | 3D scan import | T C | Yes | The studio, *Capture tools* and *Museum* |

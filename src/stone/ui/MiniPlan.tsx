@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useStone } from '../engine/state'
 import { useT } from '../i18n'
-import { POOLS, SLOT_BY_ID, STATIONS } from '../world/plan'
+import { POOLS, STATIONS } from '../world/plan'
+import { placesOf } from '../world/twins'
 import { onView } from './content'
 import { ROOMS, TERRACES } from './plan2d'
 import { current, setPage } from './session'
@@ -21,7 +22,7 @@ export function MiniPlan() {
     }
     tick(); return () => cancelAnimationFrame(raf)
   }, [])
-  const dots = useMemo(() => onView(pieces).map((p) => ({ id: p.id, s: SLOT_BY_ID[p.slot] })), [pieces])
+  const dots = useMemo(() => onView(pieces).flatMap((p) => placesOf(p, pieces).map((s) => ({ id: p.id + s.id, s }))), [pieces])
   return (
     <button type="button" className="st-mini" data-ui aria-keyshortcuts="M" aria-label={`${t('bar.plan')}. ${room(zone).name}`} onClick={() => setPage({ sheet: 'map' })}>
       <svg ref={svg} viewBox="0 0 84 84" aria-hidden="true">

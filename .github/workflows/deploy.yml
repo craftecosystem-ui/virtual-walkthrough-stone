@@ -37,6 +37,32 @@ jobs:
       - run: npm ci
       - run: npm run ${{ matrix.run }}
 
+  test-postgres:
+    name: test on Postgres
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: test }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30
+    strategy:
+      fail-fast: false
+      matrix:
+        file: [stone-market, stone-payments]
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/postgres
+      STONE_REMOTE_DB: postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: DATABASE_URL="$TEST_DATABASE_URL" npm run db:migrate -- --schema-only
+      - run: npx tsx --conditions=react-server --test "tests/unit/${{ matrix.file }}.test.ts"
+
   sculptures:
     name: sculptures to the CDN
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -55,7 +81,7 @@ jobs:
   migrate:
     name: database migrations
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: verify
+    needs: [verify, test-postgres]
     runs-on: ubuntu-latest
     concurrency: db-migrate-production
     steps:
@@ -96,6 +122,7 @@ jobs:
           echo "::error::the live site never reported commit ${{ github.sha }} on postgres. Last answer: $body"; exit 1
       - name: every page answers, and the sculptures arrive
         run: |
+          curl -fsS "$SITE/api/market" | grep -q '"listings":\[{'
           for p in / /gallery /bazaar /credits /guide /admin /api/market /api/content; do curl -fsS --retry 3 -o /dev/null -w "%{http_code} %{time_total}s $p\n" "$SITE$p"; done
           curl -fsSL -H "Origin: $SITE" -o /tmp/piece.glb -w "%{http_code} %{size_download} %{url_effective}\n" "$SITE/pieces/durga.far.glb"
           head -c4 /tmp/piece.glb | grep -q glTF

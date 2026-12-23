@@ -1,6 +1,7 @@
 /**
  * Bakes the museum: geometry (geometry.mjs) + multi-bounce light -> public/world/*.glb + manifest.json
  *   node scripts/world/bake.mjs [--rays 128] [--draft]
+ *   node scripts/world/bake.mjs --probes      only the light where things stand, after a new place was added to plan.ts
  * Per vertex, four light transports are stored apart, so the hour can change at run time for free:
  *   sky (all bounces) · day sun (indirect) · evening sun (indirect) · lamps (direct + indirect), plus near occlusion.
  * Direct sun is not baked: the browser draws one shadow map once per hour. Rays are traced once and their hits kept,
@@ -130,6 +131,7 @@ if (!isMainThread) {
   /** 13 channels -> open sky, four strengths, one shared tint (they are lit by the same rock, so one colour is enough). */
   const pack = (a, o, sky) => { const t = [0, 1, 2].map((c) => a[o + 1 + c] * 0.6 + a[o + 4 + c] * 4 + a[o + 7 + c] * 4 + a[o + 10 + c] * 2 + 1e-5), m = Math.max(...t), T = t.map((x) => x / m), l = lum(T, 0); return { v: [sky, lum(a, o + 1) / l, lum(a, o + 4) / l, lum(a, o + 7) / l, lum(a, o + 10) / l], T } }
   const probeOut = slotRows.map((r) => r.map(({ hs, L }) => { const a = new Float32Array(CH); let sky = 0; for (const w of hs) { if (w === -1) sky += 1 / hs.length; else if (w >= 0) for (let c = 1; c < CH; c++) a[c] += B[w * CH + c] / hs.length } const q = pack(a, 0, sky); return [...q.v.slice(0, 4), q.v[4] + L, ...q.T].map((x) => +x.toFixed(4)) }))
+  if (argv.includes('--probes')) { const f = path.join(OUT, 'manifest.json'), m = JSON.parse(fs.readFileSync(f, 'utf8')), was = Object.keys(m.probes).length; m.probes = { ...Object.fromEntries(spots.map((s, i) => [s[0], probeOut[i]])), ...m.probes }; fs.writeFileSync(f, JSON.stringify(m)); console.log(`${was} places had light, ${Object.keys(m.probes).length} have it now, ${((Date.now() - t0) / 1000).toFixed(0)} s`); process.exit(0) }
   // write one GLB per room: 16-bit positions, 8-bit normals, _SURFACE = stone and near occlusion, _LIGHT = the four transports (square-root coded)
   await MeshoptEncoder.ready; fs.mkdirSync(OUT, { recursive: true })
   const sqrt8 = (x) => Math.min(255, Math.max(0, Math.round(Math.sqrt(x) * 255))), man = { version: 3, albedo: ALBEDO.map((a) => a.map((x) => +x.toFixed(4))), tower: Z.towerTop, chunks: {}, probes: Object.fromEntries(spots.map((s, i) => [s[0], probeOut[i]])) }; let bytes = 0

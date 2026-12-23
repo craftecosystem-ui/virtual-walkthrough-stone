@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { placesOf, plainId, twinId } from '../world/twins'
 import * as P from '../world/plan'
 import type { Piece } from '../world/collection'
 import { KEY_DIR, RIM_DIR } from '../world/lights'
@@ -330,7 +331,7 @@ export class Engine {
   /** Place (or re-place, live from the studio) the whole collection. Models already in memory are kept. */
   setPieces(list: Piece[]) {
     const keep = new Set<string>()
-    for (const pc of list) {
+    for (const pc of list.flatMap((p) => { const at = p.held ? [] : placesOf(p, list); return at.length < 2 ? [p] : [p, { ...p, id: twinId(p.id), slot: at.find((s) => s.id !== p.slot)!.id }] })) {
       const slot = P.SLOT_BY_ID[pc.slot]
       if (!slot || (pc.held && !get().studio)) continue
       keep.add(pc.id)
@@ -624,12 +625,15 @@ export class Engine {
 
   /* -------------------------------------------------------------- the visitor's lamp */
 
+  /** The piece as it stands nearest to the visitor. */
+  stood(id: string): Placed | undefined { const a = this.placed.get(plainId(id)), b = this.placed.get(twinId(plainId(id))), v = this.visitor.pos, d = (q: Placed) => Math.hypot(q.slot.x - v.x, q.slot.z - v.z) + Math.abs(q.slot.y - v.y); return a && b ? (d(b) < d(a) ? b : a) : a ?? b }
   openPiece(id: string) {
-    const q = this.placed.get(id); if (!q) return
+    // a piece that stands twice opens where the visitor is
+    const q = this.stood(id); if (!q) return
     const v = this.visitor, h = q.piece.height
     const rt = new THREE.WebGLRenderTarget(1024, 1024, { depthTexture: new THREE.DepthTexture(1024, 1024, THREE.UnsignedIntType), generateMipmaps: false }); rt.depthTexture!.compareFunction = THREE.LessEqualCompare; rt.depthTexture!.minFilter = rt.depthTexture!.magFilter = THREE.LinearFilter
     this.inspect = { piece: q, yaw: ((q.slot.yaw + (q.piece.turn ?? 0)) * Math.PI) / 180, pitch: 0.06, spin: 0, to: 0, on: 0, more: 0, dist: Math.max(h, q.radius * 1.5) * 1.32 + 0.3, lamp: new THREE.Vector2(-0.62, 0.42), rt, ortho: new THREE.PerspectiveCamera(50, 1, 0.1, 30), mat: raw(S.PIECE_DEPTH_VS, S.DEPTH_FS, { uVP: { value: new THREE.Matrix4() } }, { side: THREE.DoubleSide }), back: { p: v.pos.clone(), yaw: v.yaw, pitch: v.pitch } }
-    q.used = performance.now(); set({ open: id, phase: 'inspect' })
+    q.used = performance.now(); set({ open: plainId(id), phase: 'inspect' })
   }
   closePiece() {
     const i = this.inspect; if (!i) return

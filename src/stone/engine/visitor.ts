@@ -2,6 +2,7 @@
  * The visitor, first person. The mouse turns the head (pointer lock), the keys walk, run, jump and swim; a drag, a thumb or
  * a click on the floor do the same for those who would rather. The body itself, its weight and what it meets, is world/body.ts.
  */
+import { plainId } from '../world/twins'
 import * as THREE from 'three'
 import { EYE, FALL, groundY, poolAt, SIDE, ZONES, zoneAt, zoneIn, type ZoneId } from '../world/plan'
 import { Body, HARD, type Ask } from '../world/body'
@@ -60,7 +61,7 @@ export class Visitor {
       const s = get(); if (s.locked) return
       const r = c.getBoundingClientRect(), nx = ((ev.clientX - r.left) / r.width) * 2 - 1, ny = 1 - ((ev.clientY - r.top) / r.height) * 2
       if (s.phase === 'inspect' && (!this.drag || ev.pointerType !== 'mouse')) e.lamp(nx * 0.95, ny * 0.95)
-      if (!this.drag) { if (s.phase === 'walk') { const q = e.pick(new THREE.Vector2(nx, ny)); set({ near: q?.piece.id ?? null }); c.style.cursor = q ? 'pointer' : 'grab' } return }
+      if (!this.drag) { if (s.phase === 'walk') { const q = e.pick(new THREE.Vector2(nx, ny)); set({ near: q ? plainId(q.piece.id) : null }); c.style.cursor = q ? 'pointer' : 'grab' } return }
       if (ev.pointerId !== this.drag.id) return
       const dx = ev.clientX - this.drag.x, dy = ev.clientY - this.drag.y; this.drag.x = ev.clientX; this.drag.y = ev.clientY; this.drag.moved += Math.abs(dx) + Math.abs(dy); const k = 2.1 / r.height
       if (s.phase === 'inspect') e.orbit(-dx * 0.006, dy * 0.004)
@@ -83,7 +84,7 @@ export class Visitor {
     try { await c.requestPointerLock(); await new Promise((r) => setTimeout(r, 0)); return document.pointerLockElement === c } catch { return false }
   }
   unlock() { if (document.pointerLockElement === this.e.canvas) document.exitPointerLock() }
-  private gaze() { return this.e.pick(new THREE.Vector2(0, 0), 7)?.piece.id ?? null }
+  private gaze() { const q = this.e.pick(new THREE.Vector2(0, 0), 7); return q ? plainId(q.piece.id) : null }
   /** Walk to a point on the floor that was clicked or tapped. */
   private clicked(n: THREE.Vector2) {
     const b = this.body; if (!b) return; const r = new THREE.Raycaster(), f = new THREE.Vector3(); r.setFromCamera(n, this.e.camera); const d = b.c.cast(r.ray.origin, r.ray.direction, 45, f), o = r.ray.at(d, new THREE.Vector3()), w = poolAt(o.x, o.z)

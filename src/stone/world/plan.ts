@@ -312,6 +312,11 @@ slot('bazaar-c2', 'bazaar', -63.5, SIDE.zc, 90, 'plinth', 0.6)
 slot('cloister-w8', 'court', -COURT.x + 1.5, 5.2, 90, 'low', 0.7)
 slot('well-s3', 'stepwell', -20, WELL.zc + 28.6, 0, 'plinth', 0.5)
 slot('well-s4', 'stepwell', 20, WELL.zc + 28.6, 0, 'plinth', 0.5)
+// fifth: the workshop's own pieces stand in the galleries too, as well as on their stands in the Bazaar (twins.ts)
+for (const [i, x] of [43.9, 53, 63].entries()) slot(`workshop-n${i + 1}`, 'workshop', x, SIDE.zc - SIDE.half + 1.3, 180, 'plinth', 0.5)
+for (const [i, x] of [48.5, 57.5, 68.5].entries()) slot(`workshop-s${i + 1}`, 'workshop', x, SIDE.zc + SIDE.half - 1.3, 0, 'plinth', 0.5)
+for (const [i, x] of [12.5, 21, 29.5].entries()) slot(`rim-${i + 1}`, 'rim', x, RIM.z1 - 2, 0, 'plinth', 0.5, RIM.y + 1)
+slot('bazaar-c3', 'bazaar', -58.5, SIDE.zc, 90, 'plinth', 0.6)
 export const SLOT_BY_ID: Record<string, Slot> = Object.fromEntries(SLOTS.map((s) => [s.id, s]))
 
 /* ------------------------------------------------------------------ things to do */
@@ -325,6 +330,7 @@ export const STATIONS: Station[] = [
   at('making-jali', 'making', 'workshop', 68, SIDE.zc - 4.9, 180, 1.7, 'The pierced screen', 'A slab becomes lace'),
   at('making-lathe', 'making', 'workshop', 52, SIDE.zc + 4.9, 0, 1.7, 'The turned vessel', 'Stone on a lathe'),
   at('making-inlay', 'making', 'workshop', 63, SIDE.zc + 4.9, 0, 1.7, 'Stone set in stone', 'Flowers cut from carnelian and lapis'),
+  at('making-gold', 'making', 'workshop', 44.6, SIDE.zc + 4.9, 0, 1.7, 'Gold set in stone', 'A jade cup, rubies and pure gold'),
   at('game-carve', 'game', 'workshop', 73.2, SIDE.zc + 2.6, 270, 0.8, 'Carve', 'Take up the chisel yourself'),
   at('game-hunt', 'game', 'court', 7, 31, 180, 0.7, 'The Mason’s Eye', 'Find a sculpture from one small detail'),
   at('game-mend', 'game', 'nave', 82.6, -1.4, 0, 0.8, 'Mend', 'Put a broken sculpture back together'),

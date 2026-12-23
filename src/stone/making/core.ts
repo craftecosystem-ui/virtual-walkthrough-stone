@@ -1,4 +1,4 @@
-/** What the five demonstrations share: a clock that is a pure function of t, and the museum's stone with work marks painted on it. */
+/** What the demonstrations share: a clock that is a pure function of t, and the museum's stone with work marks painted on it. */
 import * as THREE from 'three'
 import type { Live, LiveKit, Surface } from '../engine/live'
 import { get } from '../engine/state'

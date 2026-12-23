@@ -46,6 +46,15 @@ export const SCRIPT: Record<string, Script> = {
     { at: 0.76, name: 'Grind it flush', text: 'A flat stone and water go over everything. The red wash disappears, and marble and flowers become one surface.', tools: ['Flat rubbing stone', 'Water'] },
     { at: 0.88, name: 'Polish', text: 'Finer and finer powder, then wax, until the stones hold the light of the room.', tools: ['Polishing powder', 'Wax'] },
   ] },
+  'making-gold': { seconds: 60, steps: [
+    { at: 0, name: 'A cup of jade', text: 'White jade, already ground and polished, shown here larger than life. Goldsmiths of the Mughal court set jade like this with gold and gems. A thumb ring of about 1650 in the Victoria and Albert Museum in London is one that survives.', tools: [] },
+    { at: 0.08, name: 'Draw the pattern', text: 'A running stem, leaves, and a ring of flowers. Whatever is to be gold or gem gets its own outline.', tools: ['Brush'] },
+    { at: 0.235, name: 'Cut the beds', text: 'Inside the lines the jade is cut away: a groove for every line, a shallow bed for every stone. The hand tool here stands in for the real ones, which are not shown.', tools: ['Cutting point'] },
+    { at: 0.455, name: 'Lay the wire', text: 'Fine gold wire is pressed into the grooves. The gold is so pure, and so soft, that it takes the shape of the stone.', tools: ['Gold wire', 'Tweezers'] },
+    { at: 0.635, name: 'Set the gems', text: 'Rubies for petals, emeralds for leaves. Thin strips of refined gold, called kundan, are packed round each gem until it sits fast in the jade.', tools: ['Rubies', 'Emeralds', 'Gold foil'] },
+    { at: 0.83, name: 'Burnish', text: 'The gold is rubbed smooth and bright with a polished stone.', tools: ['Burnisher'] },
+    { at: 0.95, name: 'Gold, gem and jade', text: 'The museum drew this cup after the technique. It is not a copy of any one object.', tools: [] },
+  ] },
 }
 /** Which step t falls in. */
 export const stepAt = (steps: { at: number }[], t: number) => { let k = 0; for (let i = 0; i < steps.length; i++) if (t >= steps[i].at - 1e-6) k = i; return k }

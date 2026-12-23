@@ -9,6 +9,8 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stone-market-'))
 process.env.DB_PATH = path.join(dir, 'stone.sqlite')
 process.env.MEDIA_DIR = path.join(dir, 'media')
 for (const k of ['DATABASE_URL', 'USE_REMOTE', 'S3_BUCKET', 'VERCEL']) delete process.env[k]
+// on GitHub the same tests run again on a real Postgres, which is stricter than SQLite (deploy.yml, test-postgres)
+if (process.env.TEST_DATABASE_URL) Object.assign(process.env, { DATABASE_URL: process.env.TEST_DATABASE_URL, STONE_REMOTE_DB: 'postgres@localhost:5432/postgres' })
 
 const { services } = await import('../../src/server/services')
 const { createUser, startSession } = await import('../../src/server/auth')

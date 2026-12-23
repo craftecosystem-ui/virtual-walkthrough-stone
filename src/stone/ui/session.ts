@@ -1,4 +1,5 @@
 /** Everything the page asks of the renderer. React components call these; none of them touches three.js. */
+import { placesOf, plainId } from '../world/twins'
 import { daylight, holdHour, shine } from './daylight'
 import { Vector2, Vector3 } from 'three'
 import type { Engine } from '../engine/engine'
@@ -150,7 +151,7 @@ export function takeStairs() {
 
 /** Stand in front of a work, as far back as its size asks for and the room allows. */
 export function standBefore(id: string) {
-  const p = get().pieces.find((x) => x.id === id), s = p && SLOT_BY_ID[p.slot]; if (p && s) face(s, Math.max(2, p.height * 1.25 + 0.6), s.y + p.height * 0.5)
+  const p = get().pieces.find((x) => x.id === id), s = p && placesOf(p, get().pieces)[0]; if (p && s) face(s, Math.max(2, p.height * 1.25 + 0.6), s.y + p.height * 0.5)
 }
 /** Stand in front of a demonstration, a game or the market desk. */
 function standAt(id: string) { const s = STATION_BY_ID[id]; if (s) face(s, s.r + (s.kind === 'making' ? 2.1 : 1.2), s.kind === 'making' ? 1.2 : 1.1) }
@@ -194,7 +195,7 @@ export const stationAway = (s: Station) => { const p = engine?.visitor.pos; retu
 export function nearest(): { station: string } | { piece: string } | null {
   const w = get().near, st = page.near ? STATION_BY_ID[page.near] : null, p = w ? get().pieces.find((x) => x.id === w && !x.held) : null, v = engine?.visitor.pos
   if (!st) return p ? { piece: p.id } : null
-  const s = p && SLOT_BY_ID[p.slot]; if (!p || !s || !v) return { station: st.id }
+  const s = p && engine?.stood(p.id)?.slot; if (!p || !s || !v) return { station: st.id }
   return Math.hypot(s.x - v.x, s.z - v.z) - s.r < stationAway(st) ? { piece: p.id } : { station: st.id }
 }
 export function openStation(id: string) { if (STATION_BY_ID[id] && get().phase === 'walk') { cue('inspect-open'); setPage({ station: id, sheet: null }) } }
@@ -213,7 +214,7 @@ export function closePiece() { engine?.closePiece() }
 /** The works of one room in the order they stand, for "next" and "previous". */
 export function neighbours(id: string): [Piece, Piece] | null {
   const all = get().pieces.filter((p) => !p.held && SLOT_BY_ID[p.slot]), p = all.find((x) => x.id === id); if (!p) return null
-  const z = SLOT_BY_ID[p.slot].zone, room = all.filter((x) => SLOT_BY_ID[x.slot].zone === z), i = room.indexOf(p)
+  const z = engine?.stood(id)?.slot.zone ?? SLOT_BY_ID[p.slot].zone, room = all.filter((x) => placesOf(x, all).some((s) => s.zone === z)), i = room.indexOf(p)
   return room.length < 2 ? null : [room[(i + room.length - 1) % room.length], room[(i + 1) % room.length]]
 }
 export function setHour(h: Hour) { holdHour(h) }
@@ -221,15 +222,15 @@ export function setHour(h: Hour) { holdHour(h) }
 /** Which works have a full-detail file (written by the export; the browser already has it from the renderer's own request). */
 let sizes: Record<string, number> = {}
 /** True while the scan's every triangle is still on its way; false once it is here, or where this device or work has none. */
-export const detailComing = (id: string) => { const e = engine, q = e?.placed.get(id); return !!q && !q.full && e!.tier !== 'low' && !!sizes[q.piece.model.split('/').pop() ?? ''] }
+export const detailComing = (id: string) => { const e = engine, q = e?.stood(id); return !!q && !q.full && e!.tier !== 'low' && !!sizes[q.piece.model.split('/').pop() ?? ''] }
 
 /** What a keyboard or touch visitor is facing. */
 const mid = new Vector2(0, 0), to = new Vector3(), dir = new Vector3()
 export function facing(): string | null {
   const e = engine; if (!e || get().phase !== 'walk') return null
-  const hit = e.pick(mid, 6); if (hit) return hit.piece.id
+  const hit = e.pick(mid, 6); if (hit) return plainId(hit.piece.id)
   let best: string | null = null, score = 0.86; e.camera.getWorldDirection(dir)
-  for (const p of get().pieces) { const s = SLOT_BY_ID[p.slot]; if (!s || p.held || s.zone !== get().zone) continue; to.set(s.x, s.y + p.height / 2, s.z).sub(e.camera.position); const d = to.length(); if (d > 6) continue; const k = to.normalize().dot(dir) - d * 0.012; if (k > score) { score = k; best = p.id } }
+  for (const p of get().pieces) for (const s of p.held ? [] : placesOf(p, get().pieces)) { if (s.zone !== get().zone) continue; to.set(s.x, s.y + p.height / 2, s.z).sub(e.camera.position); const d = to.length(); if (d > 6) continue; const k = to.normalize().dot(dir) - d * 0.012; if (k > score) { score = k; best = p.id } }
   return best
 }
 

@@ -2,7 +2,8 @@ import type { Metadata } from 'next'
 import { isLang, LANGS, load } from '../../src/stone/i18n/core'
 import '../../src/stone/i18n/fonts.css'
 import { licenceUrl, onView, scaleNote, sourceLink } from '../../src/stone/ui/content'
-import { SLOT_BY_ID, STATIONS, ZONES } from '../../src/stone/world/plan'
+import { STATIONS, ZONES } from '../../src/stone/world/plan'
+import { placesOf } from '../../src/stone/world/twins'
 import { publishedContent } from '../content'
 import { Foot, Head } from '../Frame'
 import { PrintButton } from './PrintButton'
@@ -22,7 +23,7 @@ export default async function GuidePage({ searchParams }: { searchParams: Promis
           {lang !== 'en' && <p className="pg-small">{t('guide.labels')}</p>}
           <nav aria-label={t('guide.rooms')} className="pg-noprint"><ul className="pg-jump">{ZONES.map((z) => <li key={z.id}><a href={`#${z.id}`}>{w.room(z.id).name}</a></li>)}</ul></nav></header>
         {ZONES.map((z) => {
-          const list = pieces.filter((p) => SLOT_BY_ID[p.slot]?.zone === z.id), todo = STATIONS.filter((s) => s.zone === z.id), room = w.room(z.id)
+          const list = pieces.filter((p) => placesOf(p, pieces)[0]?.zone === z.id), todo = STATIONS.filter((s) => s.zone === z.id), room = w.room(z.id)
           return (
             <section key={z.id} id={z.id} aria-labelledby={`h-${z.id}`} className="pg-room">
               <h2 id={`h-${z.id}`}>{room.name}</h2><p className="pg-lead">{room.about}</p><p className="pg-noprint"><a href={`/gallery${to}#zone=${z.id}`}>{t('guide.stand')}</a></p>

@@ -3,6 +3,7 @@
  * frames, the engine draws the scene once for each eye through its usual camera and lens, into that eye's half of the headset's
  * picture. See README.md for the hooks in the engine.
  */
+import { plainId } from '../world/twins'
 import * as THREE from 'three'
 import type { Engine } from '../engine/engine'
 import { get } from '../engine/state'
@@ -50,7 +51,7 @@ export async function runHeadset(e: Engine, session: XRSession, onEnd: () => voi
     const t = ev.frame.getPose(ev.inputSource.targetRaySpace, space)?.transform; if (!t) return
     const o = new THREE.Object3D(); place(o, t); const [from, dir] = pointing(o); ray.set(new THREE.Vector3(...from), new THREE.Vector3(...dir))
     if (slab.visible && ray.intersectObject(slab).length) return close()
-    const id = pointedAt(from, dir, [...e.placed.values()].filter((k) => k.far && !k.piece.held).map((k) => ({ id: k.piece.id, slot: k.slot.id, height: k.piece.height, radius: k.radius })))
+    const id = pointedAt(from, dir, [...e.placed.values()].filter((k) => k.far && !k.piece.held).map((k) => ({ id: plainId(k.piece.id), slot: k.slot.id, height: k.piece.height, radius: k.radius })))
     if (id) { if (id === story) close(); else void tell(id) } else { const a = arc(from, dir, e.obstacles(), 11); if (a.land) go(a.land[0], a.land[2]) } // hands and gaze have no stick to push
   }
   session.addEventListener('select', press)

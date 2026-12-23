@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { onView } from '../src/stone/ui/content'
-import { SLOT_BY_ID, ZONES, type ZoneId } from '../src/stone/world/plan'
+import { placesOf } from '../src/stone/world/twins'
+import { ZONES, type ZoneId } from '../src/stone/world/plan'
 import { SITE } from '../src/site'
 import { publishedContent } from './content'
 import captured from './landing/captured.json'
@@ -55,7 +56,7 @@ function Head({ num, eyebrow, title, lede, id }: { num: string; eyebrow: string;
 export default async function Landing({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams // the diagnostics open "/" with the museum's own switches
   if ('autostart' in sp) redirect(`/gallery?${new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => (Array.isArray(v) ? v : [v ?? '']).map((x) => [k, x]))).toString()}`)
-  const { pieces, texts } = await publishedContent(), works = onView(pieces), n = (z: ZoneId) => works.filter((p) => SLOT_BY_ID[p.slot].zone === z).length
+  const { pieces, texts } = await publishedContent(), works = onView(pieces), n = (z: ZoneId) => works.filter((p) => placesOf(p, works).some((s) => s.zone === z)).length
   const title = texts?.title || SITE.shortName, film = HAVE.has('hero.webm') ? '/brand/landing/hero' : null, closing = img('stepwell')
   return (
     <div className="lp" id="top">

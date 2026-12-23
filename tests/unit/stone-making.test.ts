@@ -18,7 +18,7 @@ const area = (p: P2[]) => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length
 const within = (p: P2[], x: number, y: number) => { let on = false; for (let i = 0, k = p.length - 1; i < p.length; k = i++) { const a = p[i], b = p[k]; if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) on = !on } return on }
 
 test('every making station has a maker and a script, and nothing else does', () => {
-  assert.equal(ids.length, 5); assert.deepEqual(Object.keys(MAKERS).sort(), ids); assert.deepEqual(Object.keys(SCRIPT).sort(), ids)
+  assert.equal(ids.length, 6); assert.deepEqual(Object.keys(MAKERS).sort(), ids); assert.deepEqual(Object.keys(SCRIPT).sort(), ids)
 })
 test('each script runs 45 to 75 seconds in 5 to 8 named steps', () => {
   for (const id of ids) { const { seconds, steps } = SCRIPT[id]

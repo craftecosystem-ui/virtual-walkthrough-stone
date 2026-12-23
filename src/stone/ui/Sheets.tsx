@@ -4,7 +4,8 @@ import { useStone, type Tier } from '../engine/state'
 import { LANGS, useT, type Key } from '../i18n'
 import { canLocate, forgetPlace, locate, useDaylight } from './daylight'
 import { GATHERINGS, gatheringOf, type Gathering } from '../world/collection'
-import { SLOT_BY_ID, STATIONS, ZONES, type ZoneId } from '../world/plan'
+import { STATIONS, ZONES, type ZoneId } from '../world/plan'
+import { placesOf } from '../world/twins'
 import { AccountSheet } from './Account'
 import { makeCard } from './Card'
 import { onView } from './content'
@@ -25,7 +26,7 @@ function MapSheet() {
     const tick = () => { const v = current()?.visitor; if (v && me.current) me.current.setAttribute('transform', `translate(${v.pos.x.toFixed(2)} ${v.pos.z.toFixed(2)}) rotate(${((v.yaw * 180) / Math.PI).toFixed(1)})`); raf = requestAnimationFrame(tick) }
     tick(); return () => cancelAnimationFrame(raf)
   }, [])
-  const dots = useMemo(() => onView(pieces).map((p) => ({ id: p.id, s: SLOT_BY_ID[p.slot], g: gatheringOf(p) })), [pieces])
+  const dots = useMemo(() => onView(pieces).flatMap((p) => placesOf(p, pieces).map((s) => ({ id: p.id + s.id, s, g: gatheringOf(p) }))), [pieces])
   return (
     <SheetFrame title={t('plan.title')} wide>
       <div className="st-map">
@@ -61,7 +62,7 @@ function MapSheet() {
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 function WorksSheet() {
   const pieces = useStone((s) => s.pieces), [q, setQ] = useState(''), [mine, setMine] = useState(false), [from, setFrom] = useState<Gathering | ''>(''), { kept } = useDesk(), { t, room } = useT()
-  const rooms = useMemo(() => { const k = plain(q.trim()), list = onView(pieces).filter((p) => (!mine || kept.has(p.id)) && (!from || gatheringOf(p) === from) && (!k || plain(`${p.title} ${p.place} ${p.date} ${p.material}`).includes(k))); return ZONES.map((z) => ({ z, list: list.filter((p) => SLOT_BY_ID[p.slot].zone === z.id) })).filter((r) => r.list.length) }, [pieces, q, mine, kept, from])
+  const rooms = useMemo(() => { const k = plain(q.trim()), list = onView(pieces).filter((p) => (!mine || kept.has(p.id)) && (!from || gatheringOf(p) === from) && (!k || plain(`${p.title} ${p.place} ${p.date} ${p.material}`).includes(k))); return ZONES.map((z) => ({ z, list: list.filter((p) => placesOf(p, pieces)[0].zone === z.id) })).filter((r) => r.list.length) }, [pieces, q, mine, kept, from])
   const n = rooms.reduce((a, r) => a + r.list.length, 0)
   return (
     <SheetFrame title={t('works.title')} wide>

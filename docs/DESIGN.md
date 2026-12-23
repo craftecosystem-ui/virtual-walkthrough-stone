@@ -33,7 +33,7 @@ one. After changing models run
 
 ## Things that move
 
-Everything that is not stored in the bake goes through `src/stone/engine/live.ts`: the five demonstrations
+Everything that is not stored in the bake goes through `src/stone/engine/live.ts`: the six demonstrations
 (`src/stone/making`), and what lies on the games' tables and the Bazaar's counter (`src/stone/games/props.ts`). Each is
 fetched when its room comes near and lit by the light traced at its own spot. Only the workshop's own pieces stand on the
 counter; a museum's scan never does.

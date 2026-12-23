@@ -1,0 +1,26 @@
+/**
+ * Pictures of things where they stand: the second stands of the workshop pieces, and a demonstration at moments of its run.
+ *   node scripts/look/stands.mjs <out folder> [making id] [day|gold|night]
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import { jpeg, open, stand } from './browser.mjs'
+import { PIECES } from '../../src/stone/world/collection.ts'
+import { TWIN, twinId } from '../../src/stone/world/twins.ts'
+import { EYE, groundY, SLOT_BY_ID, STATIONS, STATION_TOP } from '../../src/stone/world/plan.ts'
+const [out, making = 'making-gold', hour = 'day'] = process.argv.slice(2)
+fs.mkdirSync(out, { recursive: true }); const { page, close } = await open('high')
+try {
+  await page.setViewport({ width: 1100, height: 760 })
+  for (const [id, slot] of Object.entries(TWIN)) {
+    const p = PIECES.find((q) => q.id === id), s = SLOT_BY_ID[slot], a = (s.yaw * Math.PI) / 180, d = Math.max(1.6, p.height * 1.3 + s.r * 0.7), mid = s.y + p.height / 2, y = Math.max(groundY(s.x, s.z) + 1.2, Math.min(groundY(s.x, s.z) + EYE, mid + 0.3))
+    fs.writeFileSync(path.join(out, `${slot}-${id}.jpg`), jpeg(await stand(page, hour, [s.x + Math.sin(a + 0.25) * d, y, s.z - Math.cos(a + 0.25) * d], [s.x, mid, s.z])))
+    console.log(twinId(id), await page.evaluate((k) => !!S.e.man.probes[k], slot))
+  }
+  const s = STATIONS.find((q) => q.id === making), a = (s.yaw * Math.PI) / 180, top = STATION_TOP.making, eye = (d, h, o = 0) => [s.x + Math.sin(a + o) * d, groundY(s.x, s.z) + h, s.z - Math.cos(a + o) * d]
+  await stand(page, hour, eye(3, 1.7), [s.x, top + 0.8, s.z]); await page.waitForFunction((k) => S.e.live.has(k), { timeout: 60000 }, making)
+  for (const t of [0.04, 0.15, 0.24, 0.34, 0.455, 0.54, 0.63, 0.73, 0.83, 0.9, 1]) {
+    await page.evaluate((k, t) => { const l = S.e.live.get(k); l.playing = false; l.t = t; l.update(0) }, making, t)
+    for (const [n, d, h, o, look] of [['a', 2.7, 1.75, 0.1, 0.95], ['b', 1.15, 1.75, 0.12, 1.2]]) fs.writeFileSync(path.join(out, `${making}-${String(t).padEnd(5, '0')}${n}.jpg`), jpeg(await stand(page, hour, eye(d, h, o), [s.x, top + look, s.z])))
+  }
+} finally { await close() }
