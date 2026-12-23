@@ -5,7 +5,7 @@
  */
 import { proud, TILE } from '../pillar.mjs'
 import { sandstone } from './stone.mjs'
-import { cross, len, norm } from './vec.mjs'
+import { cross, hash, len, norm } from './vec.mjs'
 
 /** In place of a sheet’s number: a slab laid by itself; tool marks (light.mjs, shaders.ts). */
 export const SLAB = 1000, MARKS = 1001
@@ -78,6 +78,16 @@ export class Face {
   wall(a0, b0, a1, b1, holes = [], o = {}) {
     const cut = (lo, hi, l) => [...new Set([lo, hi, ...l.filter((v) => v > lo + 1e-6 && v < hi - 1e-6)])].sort((x, y) => x - y), A = cut(a0, a1, holes.flatMap((h) => [h[0], h[2]])), B = cut(b0, b1, holes.flatMap((h) => [h[1], h[3]]))
     for (let i = 1; i < A.length; i++) for (let j = 1; j < B.length; j++) { const x = (A[i] + A[i - 1]) / 2, y = (B[j] + B[j - 1]) / 2; if (!holes.some((h) => x > h[0] && x < h[2] && y > h[1] && y < h[3])) this.field(A[i - 1], B[j - 1], A[i], B[j], o) }
+  }
+  /** Slabs laid one by one, 1.5 mm apart: the veins stop where a slab ends, and each has its own colour. `bond`: every second row begins half a slab further on. */
+  slabs(a0, b0, a1, b1, { w = 1.15, h = 0.74, d = 0, seed = 0, mat = this.mat, holes = [], bond = false } = {}) {
+    const cut = (lo, hi, l) => [...new Set([lo, hi, ...l.filter((v) => v > lo + 1e-6 && v < hi - 1e-6)])].sort((x, y) => x - y), A = cut(a0, a1, holes.flatMap((q) => [q[0], q[2]])), B = cut(b0, b1, holes.flatMap((q) => [q[1], q[3]]))
+    for (let i = 1; i < A.length; i++) for (let j = 1; j < B.length; j++) {
+      const x = (A[i] + A[i - 1]) / 2, y = (B[j] + B[j - 1]) / 2; if (holes.some((q) => x > q[0] && x < q[2] && y > q[1] && y < q[3])) continue
+      const nx = Math.max(1, Math.round((A[i] - A[i - 1]) / w)), ny = Math.max(1, Math.round((B[j] - B[j - 1]) / h)), pa = (A[i] - A[i - 1]) / nx, pb = (B[j] - B[j - 1]) / ny
+      for (let q = 0; q < ny; q++) { const half = bond && q % 2 && nx > 1, at = half ? [0, ...Array.from({ length: nx }, (_, p) => p + 0.5), nx] : Array.from({ length: nx + 1 }, (_, p) => p)
+        for (let p = 1; p < at.length; p++) { const u = A[i - 1] + at[p - 1] * pa, W = (at[p] - at[p - 1]) * pa, v = B[j - 1] + q * pb, n = Math.floor(31 * hash(seed + i * 3.1 + j * 7.7 + p * 1.7 + q * 5.3)); this.c.patch((s, t) => this.S(u + W * s, v + pb * t, d), 1, 1, mat, { normal: (s, t) => this.faces([u + W * s, v + pb * t, d], [0, 0, 1]), orn: (s, t) => [n + 0.05 + 0.9 * s, t, SLAB, 1] }) } }
+    }
   }
   /** The stone between a line (an arch, from its left foot to its right) and the four sides round it: a0, a1, top. */
   spandrel(path, a0, a1, top, { d = 0, mat = this.mat, foot = null, rows = 2 } = {}) {

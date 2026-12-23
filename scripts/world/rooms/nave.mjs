@@ -9,6 +9,7 @@ import { lamp } from '../kit/pillars.mjs'
 import { lay, standing } from '../kit/post.mjs'
 import { paving, sandstone } from '../kit/stone.mjs'
 import { box, Face, foiled, round, settle, worn } from '../kit/surface.mjs'
+import { heightOf } from '../kit/scans.mjs'
 import { hash } from '../kit/vec.mjs'
 
 const N = P.NAVE, X0 = N.x0, X1 = N.x1, R = N.col, AISLE = 7.2, IN = N.col - 0.35, SIDES = [-1, 1], PITCH = 3.7, FIRST = 55.5, at = (x, z) => [x, z + N.zc], BAYS = Array.from({ length: 13 }, (_, k) => FIRST + (k + 0.5) * PITCH), COLS = Array.from({ length: 13 }, (_, k) => FIRST + k * PITCH)
@@ -25,6 +26,9 @@ const plainer = standing({ line: [[0, 0.42, 8], [0.1, 0.42, 8], [0.11, 0.4, 8], 
 const put = (xs) => xs.flatMap((x) => SIDES.map((s) => [x, s * N.col])).map(([x, z], k) => [...at(x, z), ((k * 7 + (k >> 2)) % 4) * (Math.PI / 2)])
 export const REPEATS = [{ name: 'pillar', ...pillar, standing: put(COLS.slice(0, 11)) }, { name: 'eight', ...plainer, standing: put(COLS.slice(11)) }]
 const STAND = await lay(new Chunk('nave+'), REPEATS, sandstone)
+
+/** Two stories cut from reliefs of Gandhara (kit/scans.mjs): the prince rides out of his palace; the prince is born. */
+const STORY = ['departure', 'birth'].map((n) => { const { k, u0, v0, u1, v1 } = heightOf(n); return { sheet: k, u0, v0, u1, v1 } })
 
 /* ------------------------------------------------------------------ mouldings */
 const FOOT = worn([[0, 0.16], [0.22, 0.16], [0.24, 0.12], [0.4, 0.12], [0.44, 0.07], [0.5, 0.07], [0.54, -0.02]], 0.018)
@@ -83,10 +87,10 @@ function bay(c, f, x, w, kind, k) {
     for (const q of [-1, 0, 1]) { const g = x + q * 0.98; if (Math.abs(q) * 0.98 + 0.4 > w / 2 - 0.3) continue; f.sweep(shoe(g, 5.86, 0.3, 14), worn([[-0.03, -0.02], [-0.02, 0.05], [0.02, 0.08], [0.07, 0.08], [0.1, -0.01]], 0.01), { step: 1 }); f.field(g - 0.21, 5.65, g + 0.21, 6.07, { d: 0.008, step: 0.1, cut: { sheet: 6, deep: 0.35 } }) }
   }
   const [h0, v0, h1, v1] = hole
-  if (kind === 0 || kind === 2) { // a horseshoe niche: the wheel in its house, or the company at a temple's door
+  if (kind === 0 || kind === 2) { // a horseshoe niche: the wheel in its house, or one of the two stories
     const arch = shoe(x, 2.95, r, 26, 0.5), path = [[arch[0][0], v0], ...arch, [arch.at(-1)[0], v0]]; f.spandrel(path, h0, h1, v1, { d: 0, rows: 2 }); f.sweep(path, worn([[0, -0.3], [0, 0.02], [0.03, 0.06], [0.08, 0.06], [0.1, 0.03]], 0.012), { step: 0.7 })
     f.sweep(arch, worn([[0.1, 0.02], [0.13, 0.03], [0.27, 0.03], [0.29, 0.09], [0.35, 0.09], [0.37, -0.02]], 0.012), { step: 0.7, cut: { band: 'leaves', from: 0.135, to: 0.265, shift: k } }); const B = new Face(c, f.S, { marks: 0 }); B.field(h0, v0 - 0.02, h1, v1 + 0.02, { d: -0.29 })
-    if (kind === 0) B.field(x - 0.93, v0 + 0.55, x + 0.93, v0 + 0.55 + 1.74, { d: -0.27, step: 0.075, cut: { sheet: 26, deep: 1.2 } }); else B.field(x - 0.98, v0 + 0.02, x + 0.98, v0 + 0.02 + 2.22, { d: -0.27, step: 0.075, cut: { sheet: 25, u0: k % 8 < 4 ? 0 : 1, u1: k % 8 < 4 ? 1 : 0, deep: 1.15 } })
+    if (kind === 0) B.field(x - 0.93, v0 + 0.55, x + 0.93, v0 + 0.55 + 1.74, { d: -0.27, step: 0.075, cut: { sheet: 26, deep: 1.2 } }); else B.field(x - 1, v0 + 0.3, x + 1, v0 + 2.3, { d: -0.27, step: 0.07, cut: { ...STORY[(k >> 2) % 2], deep: 1.3 } })
     f.sweep([[h0 - 0.12, v0], [h1 + 0.12, v0]], worn([[-0.24, -0.02], [-0.2, 0.05], [-0.08, 0.12], [-0.02, 0.12], [0, 0.1], [0, -0.3]], 0.014))
   } else if (kind === 1) { // two dancers between small shafts under a railing
     f.sweep(box(...hole).reverse(), worn([[0, -0.24], [0, 0.0], [0.03, 0.05], [0.1, 0.05], [0.12, 0.02], [0.2, 0.02], [0.22, -0.02]], 0.012), { closed: true }); f.field(h0 - 0.01, v0 - 0.01, h1 + 0.01, v1 + 0.01, { d: -0.23 }); for (const q of SIDES) f.field(x + q * 0.5 - 0.36, v0, x + q * 0.5 + 0.36, v0 + 2.36, { d: -0.215, step: 0.07, cut: { sheet: 21, u0: ((k + q + 4) % 4) / 4 + 0.004, u1: ((k + q + 4) % 4) / 4 + 0.246, deep: 1.3 } }); f.sweep([[x, v0], [x, v1]], worn([[-0.09, -0.24], [-0.09, -0.1], [-0.05, -0.05], [0.05, -0.05], [0.09, -0.1], [0.09, -0.24]], 0.014))
@@ -121,7 +125,7 @@ function vault(c) {
   for (const b of [-0.78, -0.52, -0.26, 0, 0.26, 0.52, 0.78]) f.sweep([[X0, b * end], [X1, b * end]], worn([[-0.05, -0.01], [-0.05, 0.1], [0.05, 0.1], [0.05, -0.01]], 0.01), { step: 60 }) // the laths that run along between them
 }
 
-/* ------------------------------------------------------------------ the wall one comes in by: the door, couples on either side, the great window */
+/* ------------------------------------------------------------------ the wall one comes in by: the door, a story in stone on either side, the great window */
 const lunette = (z) => (Math.abs(z) < R ? N.spring + Math.sqrt(R * R - z * z) : 0)
 /** An end of the hall above the beams: from the height where the aisles stop to the vault, with a round left open. */
 function gable(c, x, k, eye) {
@@ -129,9 +133,9 @@ function gable(c, x, k, eye) {
   const y0 = AISLE - 0.02 - N.windowY, zc = IN + 0.02, ts = [...Array.from({ length: 72 }, (_, i) => (i / 72) * 2 * Math.PI), ...[[zc, y0], [zc, lunette(IN) + 0.03 - N.windowY]].flatMap(([p, q]) => [Math.atan2(q, p), Math.atan2(q, -p)]).map((t) => (t + 2 * Math.PI) % (2 * Math.PI))].sort((p, q) => p - q); ts.push(2 * Math.PI) /* its corners too */; const m = ts.length - 1; c.patch((_, v, i) => { const t = ts[i], q = ring(t), p = [eye * Math.cos(t), N.windowY + eye * Math.sin(t)]; return S(p[0] + (q[0] - p[0]) * v, p[1] + (q[1] - p[1]) * v, 0) }, m, 3, sandstone, { normal: () => [k, 0, 0] }); return f
 }
 function front(c) {
-  const f = gable(c, X0, 1, N.windowR), w = 2, h = 5, couples = SIDES.flatMap((s) => [[s * 3.3 - 0.72, 3.35, s * 3.3 + 0.72, 5.1], [s * 6.45 - 0.72, 1.3, s * 6.45 + 0.72, 3.05], [s * 5.55 - 1.5, 4.0, s * 5.55 + 1.5, 6.3]].filter((b, k) => k !== 0))
-  f.wall(-N.half, 0, N.half, AISLE + 0.02, [[-w, 0, w, h], ...couples], { step: 1 })
-  for (const [k, b] of couples.entries()) { const tall = b[3] - b[1], wide = b[2] - b[0]; f.sweep(box(...b).reverse(), worn([[0, -0.24], [0, 0.0], [0.03, 0.05], [0.09, 0.05], [0.11, 0.02], [0.16, 0.02], [0.18, -0.02]], 0.012), { closed: true }); if (wide > 2) { f.field(b[0] - 0.01, b[1] - 0.01, b[2] + 0.01, b[3] + 0.01, { d: -0.23 }); f.field((b[0] + b[2]) / 2 - tall * 0.44, b[1], (b[0] + b[2]) / 2 + tall * 0.44, b[3], { d: -0.21, step: 0.075, cut: { sheet: 25, u0: k > 1 ? 1 : 0, u1: k > 1 ? 0 : 1, deep: 1.1 } }) } else f.field(b[0] - 0.01, b[1] - 0.01, b[2] + 0.01, b[3] + 0.01, { d: -0.22, step: 0.075, cut: { sheet: 26, deep: 1.1 } }) }
+  const f = gable(c, X0, 1, N.windowR), w = 2, h = 5, panels = SIDES.flatMap((s) => [[s * 3.3 - 0.72, 3.35, s * 3.3 + 0.72, 5.1], [s * 6.45 - 0.72, 1.3, s * 6.45 + 0.72, 3.05], [s * 5.55 - 1.5, 4.0, s * 5.55 + 1.5, 6.3]].filter((b, k) => k !== 0))
+  f.wall(-N.half, 0, N.half, AISLE + 0.02, [[-w, 0, w, h], ...panels], { step: 1 })
+  for (const [k, b] of panels.entries()) { const tall = b[3] - b[1], wide = b[2] - b[0]; f.sweep(box(...b).reverse(), worn([[0, -0.24], [0, 0.0], [0.03, 0.05], [0.09, 0.05], [0.11, 0.02], [0.16, 0.02], [0.18, -0.02]], 0.012), { closed: true }); if (wide > 2) { f.field(b[0] - 0.01, b[1] - 0.01, b[2] + 0.01, b[3] + 0.01, { d: -0.23 }); f.field((b[0] + b[2]) / 2 - tall * 0.5, b[1], (b[0] + b[2]) / 2 + tall * 0.5, b[3], { d: -0.21, step: 0.075, cut: { ...STORY[k > 1 ? 1 : 0], deep: 1.2 } }) } else f.field(b[0] - 0.01, b[1] - 0.01, b[2] + 0.01, b[3] + 0.01, { d: -0.22, step: 0.075, cut: { sheet: 26, deep: 1.1 } }) }
   f.sweep([[-w, 0], [-w, h], [w, h], [w, 0]], worn([[0, -0.6], [0, 0.03], [0.03, 0.06], [0.06, 0.03], [0.22, 0.03], [0.24, 0.09], [0.32, 0.09], [0.34, -0.02]], 0.014), { cut: { band: 'creeper', from: 0.065, to: 0.215 } })
   for (const s of SIDES) f.sweep(s < 0 ? [[-N.half, 0], [-w - 0.36, 0]] : [[w + 0.36, 0], [N.half, 0]], FOOT); f.sweep([[-N.half, 6.62], [N.half, 6.62]], RAIL, { cut: { band: 'rail', ...RAILED } })
   for (const z of [-1.4, 0, 1.4]) { f.sweep(shoe(z, 5.92, 0.36, 16), worn([[-0.04, -0.02], [-0.02, 0.06], [0.02, 0.1], [0.08, 0.1], [0.11, -0.01]], 0.011), { step: 1 }); f.field(z - 0.25, 5.67, z + 0.25, 6.17, { d: 0.01, step: 0.1, cut: { sheet: 6, deep: 0.5 } }) }
@@ -146,7 +150,7 @@ function apse(c) {
   const arch = shoe(0, y, r, 44, 0.42), path = [[arch[0][0], 0], ...arch, [arch.at(-1)[0], 0]]; f.sweep(path, worn([[-0.08, -0.02], [-0.06, 0.1], [0, 0.16], [0.08, 0.16], [0.11, 0.08], [0.36, 0.08], [0.39, 0.18], [0.5, 0.22], [0.58, 0.22], [0.62, -0.02]], 0.016), { step: 0.9, cut: { band: 'creeper', from: 0.115, to: 0.355 } })
   for (let k = 0; k <= 18; k++) { const t = -0.2 + ((Math.PI + 0.4) * k) / 18, a = [Math.cos(t), Math.sin(t)]; f.sweep([[a[0] * 1.7, y + a[1] * 1.7], [a[0] * (r - 0.06), y + a[1] * (r - 0.06) * (1 + 0.14 * Math.max(0, 1 - Math.abs(t - Math.PI / 2) * 3.2) ** 2)]], worn([[-0.06, -0.01], [-0.055, 0.09], [0.055, 0.09], [0.06, -0.01]], 0.01), { step: 9 }) }
   const rim = round(0, y, 1.7, 1.7, 0, Math.PI * 2, 48).reverse(); f.sweep([...rim, rim[0]], worn([[-0.2, -0.01], [-0.18, 0.08], [-0.02, 0.08], [0.02, 0.14], [0.1, 0.14], [0.13, -0.01]], 0.012), { step: 9 }); f.field(-1.45, y - 1.45, 1.45, y + 1.45, { d: 0.02, step: 0.14, cut: { sheet: 6, deep: 1 } })
-  for (const s of SIDES) { const F = s < 0 ? [-N.half, -r - 0.75] : [r + 0.75, N.half]; f.sweep([[F[0], 0], [F[1], 0]], FOOT); f.sweep([[F[0], 6.62], [F[1], 6.62]], RAIL, { cut: { band: 'rail', ...RAILED } }); const X = s * 5.75; f.field(X - 0.8, 1.6, X + 0.8, 1.6 + 1.81, { d: 0.0, step: 0.08, cut: { sheet: 25, u0: s > 0 ? 0 : 1, u1: s > 0 ? 1 : 0, deep: 1 } }); f.sweep(box(X - 0.8, 1.6, X + 0.8, 3.41).reverse(), worn([[0, -0.01], [0, 0.08], [0.06, 0.08], [0.08, 0.03], [0.16, 0.03], [0.18, -0.01]], 0.012), { closed: true }); f.sweep(shoe(X, 4.55, 0.55, 18), worn([[-0.05, -0.02], [-0.03, 0.08], [0.02, 0.12], [0.12, 0.12], [0.15, -0.01]], 0.012), { step: 1 }); f.field(X - 0.38, 4.17, X + 0.38, 4.93, { d: 0.01, step: 0.11, cut: { sheet: 6, deep: 0.7 } }) }
+  for (const s of SIDES) { const F = s < 0 ? [-N.half, -r - 0.75] : [r + 0.75, N.half]; f.sweep([[F[0], 0], [F[1], 0]], FOOT); f.sweep([[F[0], 6.62], [F[1], 6.62]], RAIL, { cut: { band: 'rail', ...RAILED } }); const X = s * 5.75; f.field(X - 0.85, 1.6, X + 0.85, 3.3, { d: 0.0, step: 0.08, cut: { ...STORY[s > 0 ? 0 : 1], deep: 1.1 } }); f.sweep(box(X - 0.85, 1.6, X + 0.85, 3.3).reverse(), worn([[0, -0.01], [0, 0.08], [0.06, 0.08], [0.08, 0.03], [0.16, 0.03], [0.18, -0.01]], 0.012), { closed: true }); f.sweep(shoe(X, 4.55, 0.55, 18), worn([[-0.05, -0.02], [-0.03, 0.08], [0.02, 0.12], [0.12, 0.12], [0.15, -0.01]], 0.012), { step: 1 }); f.field(X - 0.38, 4.17, X + 0.38, 4.93, { d: 0.01, step: 0.11, cut: { sheet: 6, deep: 0.7 } }) }
 }
 
 /* ------------------------------------------------------------------ the stupa: a drum with two railings, the dome, its box, and the parasol */
