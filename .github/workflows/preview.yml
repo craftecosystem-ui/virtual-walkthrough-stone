@@ -40,7 +40,7 @@ jobs:
       - if: needs.probes.result == 'success'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { name: manifest, path: public/world }
-      - run: npx tsx scripts/look/stands.mjs out
+      - run: npx tsx scripts/look/${{ contains(github.ref_name, 'views') && 'views' || 'stands' }}.mjs out
         env:
           CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

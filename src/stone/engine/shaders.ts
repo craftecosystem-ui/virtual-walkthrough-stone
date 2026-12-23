@@ -69,7 +69,7 @@ ${LIGHT}
 #if PHOTO
 uniform sampler2D uRtE;uniform sampler2D uRtR;uniform sampler2D uRtS;
 #endif
-uniform sampler2DArray uRock;uniform sampler2DArray uRockN;uniform samplerCube uCube;uniform vec3 uCubeP;uniform vec3 uBoxLo;uniform vec3 uBoxHi;uniform float uCubeOn;uniform vec3 cameraPosition;
+uniform sampler2DArray uRock;uniform sampler2DArray uRockN;uniform sampler2DArray uCarve;uniform samplerCube uCube;uniform vec3 uCubeP;uniform vec3 uBoxLo;uniform vec3 uBoxHi;uniform float uCubeOn;uniform vec3 cameraPosition;
 // cliff, dressed red sandstone, basalt, marble, paving, black stone, limestone, screen, inlay, gold, ground, far country
 const int LAY[13]=int[13](0,2,8,3,4,5,6,2,3,1,7,0,2);
 const vec4 LOOK[13]=vec4[13](vec4(.546,1.15,1.,1.),vec4(.71,1.35,1.1,1.),vec4(.555,1.3,1.,1.),vec4(.40,2.0,.25,0.),vec4(.465,1.5,1.,0.),vec4(.5,1.,.2,0.),vec4(.5,1.,1.,1.),vec4(.9,1.35,.8,1.),vec4(.40,1.85,.15,0.),vec4(1.4,1.,.5,1.),vec4(.5,1.,1.,1.),vec4(.1,1.,1.,1.),vec4(.71,1.3,1.1,1.)); // 1/metres, gain, relief, may be shuffled
@@ -99,55 +99,77 @@ const vec3 GD=vec3(.42,.25,.07);SET(star,.300,GD);SET(star,.291,vec3(.022,.024,.
 float an=atan(c.y,c.x),pet=.17+.045*cos(an*8.);SET(r,pet,vec3(.23,.040,.018)*g);SET(r,pet*.72,GD);SET(r,pet*.68,vec3(.018,.042,.16)*g);SET(r,.045,GD);
 SET(cor,.150,GD);SET(cor,.144,vec3(.030,.095,.062)*g);SET(cor,.085,base);SET(cor,.05,vec3(.23,.040,.018)*g);
 return mix(o,mix(base,vec3(.21,.15,.11),.40),smoothstep(.12,.5,fw));}
+// The mason's work, too fine for the mesh: which sheet of relief (scripts/world/carve.py) lies here, and where on it. x: sheet, or -1; yz: place; w: metres to a sheet's width
+vec4 course(vec3 w,vec3 n,float u){float y=w.y;vec2 t=abs(w.xz-vec2(0.,${f(MONO.z)}));float m=max(t.x,t.y);
+if(m<${f(MONO.half * 1.08)}){ // the tower: two storeys of niches between mouldings, then each tier a net of dormers under a moulding
+if(y<.9)return vec4(1.,u/2.1,y/.9,2.1);if(y>1.78&&y<3.42)return vec4(2.,u/1.64,(y-1.78)/1.64,1.64);if(y>3.42&&y<4.22)return vec4(1.,u/1.92,(y-3.42)/.8,1.92);if(y>4.22&&y<5.86)return vec4(2.,u/1.64+.25,(y-4.22)/1.64,1.64);
+if(y<7.3||y>30.)return vec4(-1.);float q=y-7.3,b=2.35+1.15/22.,k=floor((b-sqrt(max(b*b-4.*(1.15/22.)*q,0.)))/(2.*1.15/22.)+.0005);k=clamp(k,0.,11.);float h=2.35-1.15*k/11.,v=(q-(b*k-1.15/22.*k*k))/h;
+if(v<.42)return vec4(0.,u/(h*.42)+k*.5,v/.42,h*.42);if(v>.5&&v<.62)return vec4(1.,u/(h*.288),(v-.5)/.12,h*.288);if(v>.72)return vec4(1.,u/(h*.672),(v-.72)/.28,h*.672);return vec4(-1.);}
+vec2 e=vec2(${f(COURT.x)},${f(COURT.z)})-abs(w.xz);bool side=abs(n.x)>.5;float in_=side?e.x:e.y,run=side?w.z:w.x;if(in_<-.3||in_>1.1||y>35.)return vec4(-1.);
+if(side&&in_>.42&&y>8.2&&y<12.){float c=mod(run+4.,8.)-4.;return abs(c)<.56?vec4(3.,c/1.1+.5,(y-8.2)/3.8,1.1):vec4(-1.);}
+if(!side&&in_>.52&&y<12.&&y>.4){float c=mod(run+3.75,7.5)-3.75;return abs(c)<.56&&w.z<0.?vec4(3.,c/1.1+.5,y/3.8,1.1):vec4(-1.);}
+if(in_>.6)return vec4(-1.);
+float l=y>29.7?29.7:y>21.7?21.7:y>13.7?13.7:-9.;float v=y-l;if(v<1.1)return vec4(1.,u/2.64,v/1.1,2.64);if(y>19.1&&y<20.05)return vec4(1.,u/2.28,(y-19.1)/.95,2.28);if(y>27.1&&y<28.05)return vec4(1.,u/2.28,(y-27.1)/.95,2.28);if(y>30.85&&y<33.05)return vec4(2.,u/2.2,(y-30.85)/2.2,2.2);
+return vec4(-1.);}
 vec3 boxed(vec3 w,vec3 r){r=mix(r,vec3(1e-4),lessThan(abs(r),vec3(1e-4)));vec3 a=(uBoxHi-w)/r,b=(uBoxLo-w)/r,m=max(a,b);float t=min(min(m.x,m.y),m.z);return w+r*t-uCubeP;}
-void main(){gX=dFdx(vW);gY=dFdy(vW);float fw=max(length(gX),length(gY));
-vec3 gN=normalize(vN),N=gN,V=cameraPosition-vW;float dist=length(V);V/=dist;vec4 K=LOOK[vM];vec3 T=vT.rgb*vT.rgb;T=mix(vec3(dot(T,vec3(.3,.55,.15))),T,.62);vec4 L=vL*vL;float open=L.x,bsky=vT.a*vT.a;
+void main(){int M=vM;float gilt=0.;gX=dFdx(vW);gY=dFdy(vW);float fw=max(length(gX),length(gY));
+vec3 gN=normalize(vN),N=gN,V=cameraPosition-vW;float dist=length(V);V/=dist;
+// gold leaf laid on open-air arches four hundred monsoons ago: stone again, with a little left in the hollows
+if(vM==9&&abs(vW.x)<${f(COURT.x + 0.6)}&&abs(vW.z)<${f(COURT.z + 1)}&&vW.y>1.6&&vW.y<34.5&&max(abs(vW.x),abs(vW.z-${f(MONO.z)}))>1.2){M=1;gilt=1.;}
+vec4 K=LOOK[M];vec3 T=vT.rgb*vT.rgb;T=mix(vec3(dot(T,vec3(.3,.55,.15))),T,.62);vec4 L=vL*vL;float open=L.x,bsky=vT.a*vT.a;
 Rock R;vec3 A;float relief=K.z,gloss=0.;
 vec2 wall=vec2(vW.x+vW.z,vW.y);float up=N.y;float m1=broad(vW.xz*.019+wall.yx*.011),m2=broad(vec2(wall.x*.0061,wall.y*.013)+.31);
 // Each pixel is one stone, with at most one other laid over it. Both are named first and looked up once here: written out in
 // every branch instead, the lookup is compiled a dozen times over, and Windows keeps the visitor waiting for each copy.
-bool land=vM==11||vM==10,on;int oL=1;float oS=.31,oD=dist,ow=0.;on=false;
+bool land=M==11||M==10,on;int oL=1;float oS=.31,oD=dist,ow=0.;on=false;
 if(land){ow=(.90-N.y)*3.4+(m1-.47)*2.3+(broad(vW.zx*.0023+.7)-.5)*1.3;on=ow>-.9;oL=0;oS=.15;oD=dist*.65;}
-else if(vM==0){ow=smoothstep(LITE==1?.50:.42,LITE==1?.60:.66,m1*.7+m2*.35);on=ow>0.;}
-else if(vM==1||vM==7||vM==6||vM==12){ow=smoothstep(LITE==1?.57:.50,LITE==1?.67:.72,m1*.65+m2*.45+(1.-vAO)*.25);on=ow>0.;oL=vM==6?6:1;oS=.37;}
-R=rockLod(vW,N,land?7:LAY[vM],land?.5:K.x,land||K.w>.5,land||K.w>.5?dist:0.);Rock over=R;if(on)over=rockLod(vW,N,oL,oS,true,oD);
+else if(M==0){ow=smoothstep(LITE==1?.50:.42,LITE==1?.60:.66,m1*.7+m2*.35);on=ow>0.;}
+else if(M==1||M==7||M==6||M==12){ow=smoothstep(LITE==1?.57:.50,LITE==1?.67:.72,m1*.65+m2*.45+(1.-vAO)*.25);on=ow>0.;oL=M==6?6:1;oS=.37;}
+R=rockLod(vW,N,land?7:LAY[M],land?.5:K.x,land||K.w>.5,land||K.w>.5?dist:0.);Rock over=R;if(on)over=rockLod(vW,N,oL,oS,true,oD);
 if(land){ // country rock: scree and desert floor where it lies flat, banded cliff where it stands
 float st=on?smoothstep(-.12,.18,ow+(over.h-R.h)*.9):0.;R=lerp(R,over,st);
 float band=broad(vec2(vW.y*.0047,.5+vW.x*.00003)),b2=broad(vec2(vW.y*.021,.2+vW.z*.00005));vec3 rock1=mix(vec3(1.18,.92,.80),vec3(1.55,1.75,2.3),smoothstep(.45,.75,band)*.8)*(.72+.6*b2);
 A=R.c*mix(vec3(1.02,.92,.80)*(.75+.5*m1),rock1,st);
 float sh=broad(vW.xz*.11)*broad(vW.zx*.37+.4);float veg=smoothstep(.36,.44,sh)*(1.-st)*smoothstep(140.,320.,length(vW.xz));A=mix(A,vec3(.045,.055,.026),veg*.75);
 }else{A=R.c*K.y;
-if(vM==0){if(on){R=lerp(R,over,ow);A=mix(A,over.c*1.25,ow);}}
-else if(vM==1||vM==7||vM==6||vM==12){if(on){over.c*=vM==6?.8:1.15;R=lerp(R,over,ow*.45);A=mix(A,over.c,ow*.45);}A*=.80+.42*m2;}
-if(vM==0)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,.68)*mix(vec3(1.),mix(vec3(1.08,.95,.88),vec3(.86,.97,1.08),broad(vec2(vW.y*.045+m1*.09,.7))),.7)*(.72+.6*m2);
-if(vM==6)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,.6)*vec3(1.32,1.18,1.02);
-if((vM==12||vM==6)&&abs(N.y)<.6){ // squared blocks, each from its own bed, with worn open joints
+if(M==0){if(on){R=lerp(R,over,ow);A=mix(A,over.c*1.25,ow);}}
+else if(M==1||M==7||M==6||M==12){if(on){over.c*=M==6?.8:1.15;R=lerp(R,over,ow*.45);A=mix(A,over.c,ow*.45);}A*=.80+.42*m2;}
+if(M==0)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,.68)*mix(vec3(1.),mix(vec3(1.08,.95,.88),vec3(.86,.97,1.08),broad(vec2(vW.y*.045+m1*.09,.7))),.7)*(.72+.6*m2);
+if(M==6)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,.6)*vec3(1.32,1.18,1.02);
+if((M==12||M==6)&&abs(N.y)<.6){ // squared blocks, each from its own bed, with worn open joints
 float cy=vW.y/.62,row=floor(cy),len=1.25+.5*fract(sin(row*17.3)*43.7),cx=(vW.x+vW.z)/len+fract(sin(row*91.7)*437.5)*7.;float id=fract(sin(row*12.9+floor(cx)*78.2)*437.58);vec2 e=vec2(min(fract(cx),1.-fract(cx))*len,min(fract(cy),1.-fract(cy))*.62);float d=min(e.x,e.y)+(R.h-.5)*.014,near=smoothstep(.10,.012,fw);
 float jn=1.-smoothstep(.004,.013+fw,d);A*=mix(1.,.74+.46*id,.8)*mix(vec3(1.),mix(vec3(1.07,.96,.90),vec3(.95,1.,1.04),fract(id*7.1)),.8);A*=1.-.72*jn*near;R.ao*=1.-.6*jn*near;float ed=(1.-smoothstep(.0,.035,d))*near;R.nd+=(e.y<e.x?vec3(0.,fract(cy)<.5?-1.:1.,0.):(fract(cx)<.5?-1.:1.)*vec3(abs(gN.z),0.,abs(gN.x)))*ed*.45;}
-if(vM==2||vM==4)A*=.75+.5*m1;
-if(vM<3||vM==6||vM==7||vM==12){ // rain has run down these walls for centuries
-float ex=smoothstep(.02,.22,open)*smoothstep(.55,.15,abs(N.y));if(ex>0.){float s=broad(vec2(wall.x*.21,wall.y*.012+.3)),s2=broad(vec2(wall.x*.63,wall.y*.02));A*=mix(vec3(1.),vec3(.42,.42,.44),ex*smoothstep(.52,.80,s*.7+s2*.35)*.75);}
+if(M==2||M==4)A*=.75+.5*m1;
+if(M<3||M==6||M==7||M==12){ // rain has run down these walls for centuries
+float ex=smoothstep(.02,.22,open)*smoothstep(.55,.15,abs(N.y));if(ex>0.){float s=broad(vec2(wall.x*.21,wall.y*.012+.3)),s2=broad(vec2(wall.x*.63,wall.y*.02));A*=mix(vec3(1.),vec3(.42,.42,.44),ex*smoothstep(.46,.76,s*.7+s2*.35)*.85);}
 A=mix(A,A*.5+vec3(.115,.088,.062)*.6,smoothstep(.75,1.,N.y)*.35);A*=mix(.70,1.,smoothstep(.15,.75,vAO));}}
-if(vM==3||vM==8)A=min(mix(vec3(dot(A,vec3(.3,.55,.15))),A,.45)*vec3(1.02,1.,.965),vec3(.86));
-if(vM==8&&abs(N.y)>.7){vec2 iu=vW.xz*.55;A=inlay(iu,A,fw*.55);}
+if(M==3||M==8)A=min(mix(vec3(dot(A,vec3(.3,.55,.15))),A,.45)*vec3(1.02,1.,.965),vec3(.86));
+if(M==8&&abs(N.y)>.7){vec2 iu=vW.xz*.55;A=inlay(iu,A,fw*.55);}
+float cut=0.;vec3 cutN=vec3(0.);
+if((M==1||M==12||M==0)&&abs(N.y)<.3&&max(abs(N.x),abs(N.z))>.93&&abs(vW.x)<${f(COURT.x + 0.4)}&&abs(vW.z)<${f(COURT.z + 0.4)}){vec3 t=abs(N.x)>abs(N.z)?vec3(0.,0.,-sign(N.x)):vec3(sign(N.z),0.,0.);vec4 q=course(vW,N,dot(vW,t));
+if(q.x>-.5){float tall=q.x==1.?2.4:q.x==3.?1./3.45:1.;vec2 dx=vec2(dot(gX,t),-gX.y*tall)/q.w,dy=vec2(dot(gY,t),-gY.y*tall)/q.w;vec4 s=textureGrad(uCarve,vec3(q.y,1.-q.z,q.x),dx,dy);cut=smoothstep(.0,.05,q.z)*smoothstep(1.,.95,q.z);vec2 n=(s.rg*2.-1.)*cut;
+cutN=(t*n.x+vec3(0.,1.,0.)*n.y)*1.25;float h=mix(.5,s.b,cut),lost=smoothstep(.60,.74,broad(vec2(vW.x+vW.z,vW.y)*.047+.13)); // here and there the face has gone
+cutN*=1.-.8*lost;h=mix(h,.5,lost*.8);A*=mix(.50,1.16,smoothstep(.02,.72,h));A=mix(A,A*vec3(.80,.76,.74),(1.-smoothstep(.1,.45,h))*.6);R.ao*=mix(.42,1.,smoothstep(.0,.42,h));R.nd*=.6;}}
+if(gilt>0.){float g=smoothstep(.50,.66,broad(vW.xy*.31+vW.zy*.23)*.6+R.h*.45);A=mix(A,vec3(.30,.19,.075)*(.7+.5*R.h),g*.55);R.r=mix(R.r,.42,g*.6);}
+if(M==3&&open>.02&&vW.y>20.){float s=broad(vec2(vW.x+vW.z,vW.y*.16)*.17),d=broad(vW.xz*.09+vW.y*.05);A*=mix(vec3(.80,.77,.71),vec3(.34,.33,.31),clamp(smoothstep(.42,.74,s*.7+d*.4)*(1.25-.5*N.y),0.,1.));} // old marble under open sky is never white
 float rough=clamp(R.r,.05,1.);
-if(vM==3)rough=mix(.34,.55,m1)*(.7+.6*R.r);else if(vM==8||vM==5)rough=.09+.16*m1+.10*R.r;else if(vM==4)rough=clamp(R.r*.8,.2,1.);else if(vM==9)rough=.20+.22*R.h+.1*m1;
-float wet=wetness(vW);if(vM==11)wet=0.;if(wet>0.){wet*=.55+.45*broad(vW.xz*.05);A*=mix(1.,.45,wet);rough=mix(rough,.14,wet*.9);relief*=1.-.5*wet;}
-N=normalize(N+R.nd*relief);
+if(M==3)rough=mix(.34,.55,m1)*(.7+.6*R.r);else if(M==8||M==5)rough=.09+.16*m1+.10*R.r;else if(M==4)rough=clamp(R.r*.8,.2,1.);else if(M==9)rough=.20+.22*R.h+.1*m1;
+float wet=wetness(vW);if(M==11)wet=0.;if(wet>0.){wet*=.55+.45*broad(vW.xz*.05);A*=mix(1.,.45,wet);rough=mix(rough,.14,wet*.9);relief*=1.-.5*wet;}
+N=normalize(N+R.nd*relief+cutN);
 // highlights that would sparkle are widened instead
 vec3 nx=dFdx(N),ny=dFdy(N);rough=min(1.,sqrt(rough*rough+min(.25,.35*(dot(nx,nx)+dot(ny,ny)))));
 float mao=mix(1.,R.ao,relief>.3?1.:0.),cav=mix(.35+.65*mao,1.,.35);
 vec3 hemi=mix(vec3(.80,.84,.92),vec3(1.06,1.03,1.),N.y*.5+.5);float tilt=1.+.45*dot(N-gN,vec3(0.,1.,0.));
-vec3 lampF=uLampCol*(.96+.04*sin(uTime*7.3+vW.x*.7+sin(uTime*3.1+vW.z)));
-vec3 E=vM==11?uSky*open*hemi:open*uSky*hemi*tilt+T*(bsky*uSky+L.y*.5*uSunCol+L.z*.5*uGoldCol)+mix(vec3(1.),T,.35)*0.;
-float rimK=vM==10?smoothstep(112.,148.,max(abs(vW.x),max(vW.z-10.,-vW.z-75.))):0.;E=mix(E,uSky*open*hemi,rimK); // near ground hands over to the far survey
+vec3 lampF=mix(vec3(dot(uLampCol,vec3(.3,.55,.15))),uLampCol,.68)*(.96+.04*sin(uTime*7.3+vW.x*.7+sin(uTime*3.1+vW.z)));
+vec3 E=M==11?uSky*open*hemi:open*uSky*hemi*tilt+T*(bsky*uSky+L.y*.5*uSunCol+L.z*.5*uGoldCol)+mix(vec3(1.),T,.35)*0.;
+float rimK=M==10?smoothstep(112.,148.,max(abs(vW.x),max(vW.z-10.,-vW.z-75.))):0.;E=mix(E,uSky*open*hemi,rimK); // near ground hands over to the far survey
 
 #if PHOTO
-ivec2 rtP=ivec2(gl_FragCoord.xy);vec3 rtR=texelFetch(uRtR,rtP,0).rgb;float rtS=texelFetch(uRtS,rtP,0).r;if(vM!=11)E=texelFetch(uRtE,rtP,0).rgb;
+ivec2 rtP=ivec2(gl_FragCoord.xy);vec3 rtR=texelFetch(uRtR,rtP,0).rgb;float rtS=texelFetch(uRtS,rtP,0).r;if(M!=11)E=texelFetch(uRtE,rtP,0).rgb;
 #endif
-vec4 L2=L;float lamp=vM==11?0.:vL.w*vL.w*1.6;E+=lamp*lampF*mix(vec3(1.),T,.25);
-vec3 col=A*E*mao*(vM==11?1.:mix(mix(.82,1.,vAO),1.,rimK));vec3 sp=vec3(0.);
-if(vM==11){col+=A*(uSunCol*L2.y*0.+uSunCol*vL.y*max(dot(N,SUN_D),0.)+uGoldCol*vL.z*max(dot(N,SUN_G),0.))*mao;}
+vec4 L2=L;float lamp=M==11?0.:vL.w*vL.w*1.6;E+=lamp*lampF*mix(vec3(1.),T,.25);
+vec3 col=A*E*mao*(M==11?1.:mix(mix(.82,1.,vAO),1.,rimK));vec3 sp=vec3(0.);
+if(M==11){col+=A*(uSunCol*L2.y*0.+uSunCol*vL.y*max(dot(N,SUN_D),0.)+uGoldCol*vL.z*max(dot(N,SUN_G),0.))*mao;}
 else{
 if(uW.x+uW.z>.01){
 #if PHOTO
@@ -165,16 +187,16 @@ shadowOf(uMapG,uShG,vW,gN,SUN_G);
 if(s>0.){col+=A*uGoldCol*s*max(dot(N,SUN_G),0.)*cav;sp+=uGoldCol*s*ggx(N,V,SUN_G,rough);}
 float bm=naveBeam(vW)*max(dot(N,BEAM),0.);if(bm>0.&&dot(gN,BEAM)>0.){col+=A*uGoldCol*bm*1.5;sp+=uGoldCol*bm*ggx(N,V,BEAM,rough);}}
 vec3 jl;float j=jali(vW,jl);if(j>0.&&dot(gN,jl)>0.)col+=A*j*max(dot(N,jl),0.)*(uSunCol*.55+uGoldCol*.9+uSky*.4);}
-float fr=.04+.96*pow(1.-max(dot(N,V),0.),5.);bool shiny=vM==3||vM==5||vM==8||vM==9||wet>.05||vM==4;
-if(shiny&&uCubeOn>.5){vec3 n2=normalize(mix(gN,N,vM==5||vM==8?.5:.8)),Q=reflect(-V,n2);fr=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(n2,V),0.),5.);
+float fr=.04+.96*pow(1.-max(dot(N,V),0.),5.);bool shiny=M==3||M==5||M==8||M==9||wet>.05||M==4;
+if(shiny&&uCubeOn>.5){vec3 n2=normalize(mix(gN,N,M==5||M==8?.5:.8)),Q=reflect(-V,n2);fr=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(n2,V),0.),5.);
 #if PHOTO
 vec3 e=rtR;
 #else
 vec3 e=textureLod(uCube,boxed(vW,Q),rough*6.).rgb;
 #endif
-sp+=(vM==9?e*mix(vec3(1.,.70,.30),vec3(1.),fr):e*fr)*mix(.45,1.,vAO);}
+sp+=(M==9?e*mix(vec3(1.,.70,.30),vec3(1.),fr):e*fr)*mix(.45,1.,vAO);}
 else sp+=E*fr*(1.-rough)*.6;
-if(vM==9)col=sp+E*vec3(1.,.68,.28)*.35*vAO;else col+=sp*mao;
+if(M==9)col=sp+E*vec3(1.,.68,.28)*.35*vAO;else col+=sp*mao;
 o=vec4(clamp(haze(col,vW,cameraPosition),0.,60.),1.);}`
 
 /** The two sun maps are drawn with this. */
