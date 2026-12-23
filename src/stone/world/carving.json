@@ -8,13 +8,23 @@
    "jamb",
    "scroll-a",
    "scroll-b",
-   "scroll-c"
+   "scroll-c",
+   "sheet 20",
+   "sheet 21",
+   "sheet 27"
   ],
   "rooms": [
+   "bazaar",
+   "cells",
    "cleft",
    "court",
+   "hall",
+   "marble",
+   "nave",
    "ring",
-   "upper"
+   "stepwell",
+   "upper",
+   "workshop"
   ]
  },
  "ardhanarishvara": {
@@ -26,7 +36,9 @@
    "half"
   ],
   "rooms": [
-   "court"
+   "court",
+   "hall",
+   "stepwell"
   ]
  },
  "baphuon-relief": {
@@ -47,10 +59,14 @@
   "license": "CC0",
   "url": "https://sketchfab.com/3d-models/a-fence-rail-from-bharhut-3d4642b8f12d4b10a2bcd9717506a98c",
   "pieces": [
-   "rail"
+   "rail",
+   "sheet 24",
+   "sheet 26"
   ],
   "rooms": [
-   "court"
+   "bazaar",
+   "court",
+   "nave"
   ]
  },
  "birth-of-buddha": {
@@ -59,7 +75,8 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/the-birth-of-the-buddha-c5652dbf6e0a4989ab390c5b5e9a75b5",
   "pieces": [
-   "birth"
+   "birth",
+   "sheet 13"
   ],
   "rooms": [
    "court",
@@ -78,7 +95,9 @@
   "rooms": [
    "cleft",
    "court",
+   "hall",
    "ring",
+   "stepwell",
    "upper"
   ]
  },
@@ -92,7 +111,9 @@
   ],
   "rooms": [
    "cleft",
-   "court"
+   "court",
+   "hall",
+   "stepwell"
   ]
  },
  "empty-throne": {
@@ -113,7 +134,8 @@
   "license": "CC0",
   "url": "https://sketchfab.com/3d-models/great-departure-of-the-buddha-229b2f23987c4fe48643a622c5bea542",
   "pieces": [
-   "departure"
+   "departure",
+   "sheet 13"
   ],
   "rooms": [
    "court",
@@ -130,7 +152,9 @@
   ],
   "rooms": [
    "cleft",
-   "court"
+   "court",
+   "hall",
+   "stepwell"
   ]
  },
  "hoysala-ganesha": {
@@ -143,7 +167,9 @@
   ],
   "rooms": [
    "court",
+   "hall",
    "ring",
+   "stepwell",
    "upper"
   ]
  },
@@ -158,6 +184,8 @@
   "rooms": [
    "cleft",
    "court",
+   "hall",
+   "stepwell",
    "upper"
   ]
  },
@@ -171,7 +199,25 @@
   ],
   "rooms": [
    "cleft",
-   "court"
+   "court",
+   "hall",
+   "stepwell"
+  ]
+ },
+ "mughal-irises": {
+  "title": "Relief with Irises",
+  "author": "Minneapolis Institute of Art",
+  "license": "CC0",
+  "url": "https://sketchfab.com/3d-models/relief-with-a-floral-decoration-c-1700-f00af376b5214281b66b848fc4978d5f",
+  "pieces": [
+   "sheet 20",
+   "sheet 22"
+  ],
+  "rooms": [
+   "bazaar",
+   "marble",
+   "nave",
+   "workshop"
   ]
  },
  "nandi": {
@@ -183,7 +229,8 @@
    "nandi"
   ],
   "rooms": [
-   "court"
+   "court",
+   "stepwell"
   ]
  },
  "pala-buddha": {
@@ -196,7 +243,9 @@
   ],
   "rooms": [
    "court",
+   "hall",
    "ring",
+   "stepwell",
    "upper"
   ]
  },
@@ -210,7 +259,9 @@
   ],
   "rooms": [
    "court",
+   "hall",
    "ring",
+   "stepwell",
    "upper"
   ]
  },
@@ -224,6 +275,8 @@
   ],
   "rooms": [
    "court",
+   "hall",
+   "stepwell",
    "upper"
   ]
  },
@@ -237,7 +290,9 @@
   ],
   "rooms": [
    "court",
+   "hall",
    "ring",
+   "stepwell",
    "upper"
   ]
  },
@@ -252,8 +307,22 @@
   "rooms": [
    "cleft",
    "court",
+   "hall",
    "ring",
+   "stepwell",
    "upper"
+  ]
+ },
+ "temple-column": {
+  "title": "Pillar, perhaps from a Jain Temple",
+  "author": "Scan by artfletch; British Museum, 1994,1215.1",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/india-marble-temple-pillar-ff71713f803d4fa68d2aa6d0f5b6e4b9",
+  "pieces": [
+   "sheet 23"
+  ],
+  "rooms": [
+   "bazaar"
   ]
  },
  "temple-wall": {
@@ -265,15 +334,19 @@
    "blocks",
    "cornice",
    "creeper",
-   "ganas"
+   "ganas",
+   "sheet 20"
   ],
   "rooms": [
    "bazaar",
+   "cells",
    "cleft",
    "court",
+   "hall",
    "marble",
    "nave",
    "ring",
+   "stepwell",
    "upper",
    "workshop"
   ]
@@ -288,7 +361,9 @@
   ],
   "rooms": [
    "court",
+   "hall",
    "ring",
+   "stepwell",
    "upper"
   ]
  },
@@ -303,6 +378,8 @@
   "rooms": [
    "cleft",
    "court",
+   "hall",
+   "stepwell",
    "upper"
   ]
  },
@@ -316,6 +393,8 @@
   ],
   "rooms": [
    "court",
+   "hall",
+   "stepwell",
    "upper"
   ]
  }

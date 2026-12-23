@@ -30,7 +30,9 @@ const out = process.argv[2] ?? 'out', VIEWS = /sharp/.test(process.env.GITHUB_RE
 } : {
   tower: [[9, 1.7, 33], [2, 8.5, 8], 'day'], near: [[5, 1.7, 9], [3, 5, 4], 'day'], tiers: [[8, 3, 20], [0, 17, -4], 'day'], wall: [[-14, 1.7, 12], [-34, 14, -8], 'day'], cloister: [[-22, 1.7, 26], [-32, 3, 8], 'day'],
   shaft: [[1.2, 1.7, -65], [3, 3.6, -68], 'day'], door: [[0, 1.7, 14], [0, 4.6, 5], 'day'],
-  evening: [[9, 1.7, 33], [2, 8.5, 8], 'gold'], night: [[9, 1.7, 33], [2, 8.5, 8], 'night'], domes: [[0, 22, 10], [-34, 36, -30], 'day'], hall: [[0, 1.7, -50.5], [2, 4, -84.5], 'day'] }
+  evening: [[9, 1.7, 33], [2, 8.5, 8], 'gold'], night: [[9, 1.7, 33], [2, 8.5, 8], 'night'], domes: [[0, 22, 10], [-34, 36, -30], 'day'], hall: [[0, 1.7, -50.5], [2, 4, -84.5], 'day'],
+  ring: [[-13.6, 1.7, 40.47], [-23.16, 1.87, 37.54], 'day'], upper: [[-40.37, 9.9, 21.22], [-44.11, 9.9, 11.95], 'day'], upperbay: [[-43.85, 9.9, 15.52], [-36.42, 9.73, 8.83], 'day'], upperlord: [[-5.78, 9.9, 39.92], [-11.37, 10.95, 48.21], 'day'],
+  bridge: [[0, 9.9, -40], [0, 10.25, -30], 'day'], rimfloor: [[30.4, 44.7, 42.6], [23.71, 43.29, 50.03], 'day'] }
 fs.mkdirSync(out, { recursive: true })
 for (const [tier, scale] of [['medium', 1], ['high', 1]].filter(([t]) => !TIER || t === TIER)) {
   const { page, close } = await open(tier)

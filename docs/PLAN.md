@@ -96,6 +96,10 @@ of rock to every neighbour; and it prints what is still due, by stage. Where sta
 | Bazaar | a box 36 × 16, 8.6 high, one long skylight, twelve pillars along the walls | that floor and more: a street between two rows of six slender pillars, a dome 15.6 high over its crossing, niches behind the stands, two slots of light and the eye of the dome | a market street |
 | Rotunda | 16.6 high | 18.0 | the dome of today, carried over whole |
 | Bridge | piers 2.2 × 1.4 | the same line, width and places; piers 0.84 × 0.68 with brackets, a deck 0.42 thick, pierced parapets | one sees the court through it |
+| Upper Walk, its nine free places | plain wall | a procession: nine shrines with haloes, the fifth wider, 4.1 m high and from the floor up, for Vishnu with eight arms; sunk ceilings between the ribs, pale limestone underfoot | the eight gods of Phnom Da and the colossal head stand there |
+| Kiosk on the Rim | an octagon with a dome | the same, 3.5 m to the top of its posts, an eave on brackets, eight little houses, a drum of petals, a dome of white marble | a landmark from the court |
+| Four more places | none | `cloister-e8` and `cloister-w9` in the Ambulatory, `court-n` under the sky, `marble-c1` in the middle of the White Gallery | two Maitreya steles, Jizo and the marble bodhisattva |
+| Tower | 31 m | 34.7 to the tip of its gilded finial | the pot and its spire are more than was drawn; a height of 31 is kept in `MONO.h` |
 | Rim | an even slope | the same terrace; its shoulder goes down in broken beds | rock, not a cone |
 | Doors | the Cleft's 7 high | 6.4 | the ceiling of the Ambulatory, 6.4 in the drawing too |
 
@@ -107,11 +111,12 @@ sky: those are held back until one steps into the court. It is not a fault of th
 | **Plan**: zone, name, line, arrival | ✓ | ✓ |
 | Rooms, doors, stairs, solids, lands | ✓ 14 doors to the court, 5 to rooms, 4 stairs | ✓ balconies, bridge, terrace, 3 stairs |
 | `SEES`, `OPENINGS` | ✓ measured on the plain volumes | ✓ |
-| Works | ✓ the 15 of the old cloister | none yet: the nine places the design leaves free are not laid out |
+| Works | ✓ the 15 of the old cloister, and two places for steles | ✓ nine places |
 | Benches, signs | ✓ | ✓ |
 | Lamps | ✓ 13 | ✓ 8, hanging |
 | `AIRS`, `SKIES` | roofed | roofed |
-| **Stone and light**: `geometry.mjs`, `shaders.ts`, bake, probes, collider | open | open |
+| **Stone**: `scripts/world/rooms/ring.mjs`, `upper.mjs` | ✓ carved | ✓ carved |
+| **Light**: bake, probes, collider | open: with the one bake at the end | open |
 | `EXPO`, `WHITE`, `CUBES`, `INDOOR` | ✓ first values, to be judged on the carved room | ✓ the same |
 | `surfaceAt` | ✓ stone | ✓ stone |
 | **Sound**: size and faces, doorways, sky, words | ✓ | ✓ |
@@ -123,7 +128,7 @@ sky: those are held back until one steps into the court. It is not a fault of th
 | Film | ✓ passes through it | ✓ flies over the bridge |
 | Seen from above | ✓ | ✓ |
 | Studio's map | ✓ | the Upper Walk, with its nine new stands, is drawn by itself beside the building, for it lies right over the Ambulatory |
-| `scripts/look/*.mjs` views | open: their places are still those of the plan before | open |
+| `scripts/look/views.mjs` views | ✓ `ring` | ✓ `upper`, `upperbay`, `upperlord`, `bridge` |
 
 ## The northern half (stages 4, 5 and 6)
 

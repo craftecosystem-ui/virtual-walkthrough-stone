@@ -3,7 +3,8 @@
  * It is carved in its own axes, x out from the tower, z to the north side, as the plan measures it (STREET, MARKET), and then set in its place.
  */
 import * as P from '../../../src/stone/world/plan.ts'
-import { bayKind, RAIL, RAILS } from '../../../src/stone/world/rails.ts'
+import { beyondDoors } from '../kit/beyond.mjs'
+import { bayHalf, bayKind, RAIL, RAILS } from '../../../src/stone/world/rails.ts'
 import { box, Face, foiled, settle, worn } from '../kit/surface.mjs'
 import { kerb, shaft } from '../kit/light.mjs'
 import { lamp } from '../kit/pillars.mjs'
@@ -14,7 +15,7 @@ import { hash } from '../kit/vec.mjs'
 import { basalt, gold, inlay, limestone, marble, paving, sandstone } from '../kit/stone.mjs'
 
 const S = P.SIDE, T = P.STREET, W = S.half, X0 = S.x0, X1 = S.x1, MID = T.mid, at = (x, z) => P.inWing('bazaar', x, z), H = (x, z) => P.mountainY(...at(x, z)), YAW = Math.atan2(at(0, 1)[0] - P.C1[0], at(0, 1)[1] - P.C1[1])
-const POST = 0.26, WEB = 0.22, SPRING = 6.86, SIDES = [-1, 1], DOOR = [60.5, 1.5, S.doorH] // the way to the White Gallery: middle, half-width, height
+const POST = 0.26, WEB = 0.22, SPRING = 6.86, SIDES = [-1, 1], DOOR = [60.5, 1.5, S.doorH] /* the way to the White Gallery: middle, half-width, height */, WAYS = [DOOR, ...P.LAYOUT.doors.filter((d) => d.a === 'bazaar' && d.b === 'lotus').map((d) => [P.ofWing('bazaar', ...d.p)[0], d.w / 2, d.h])] // and the one to the court of the lotus
 /** The bays along a side: where a stand is, and whether a niche opens behind it. */
 const BAYS = T.behind[1], open = (s, x) => T.behind[s > 0 ? 0 : 1].includes(x), deep = (s) => (s > 0 ? T.near : T.deep)
 /** How far the crossing's eight sides reach towards the door, at a distance from the middle. */
@@ -31,7 +32,7 @@ const small = standing({
   line: [[0, 0.17, 4], [0.5, 0.17, 4], [0.52, 0.16, 4], [0.56, 0.158, 4], [0.58, 0.168, 4], [0.62, 0.17, 4], [0.65, 0.158, 4], [0.67, 0.12, 0], [0.7, 0.1, 0], [0.74, 0.13, 0], [0.8, 0.156, 0], [0.88, 0.168, 0], [0.97, 0.16, 0], [1.05, 0.13, 0], [1.09, 0.108, 0], [1.12, 0.122, 0], [1.15, 0.13, 0], [1.18, 0.12, 0], [1.2, 0.108, 8], [2.5, 0.103, 8], [2.52, 0.115, 0], [2.555, 0.13, 0], [2.59, 0.128, 0], [2.61, 0.108, 0], [2.64, 0.102, 0, 0.08], [4.1, 0.094, 0, 0.09], [4.12, 0.108, 0], [4.15, 0.118, 0], [4.18, 0.108, 0], [4.2, 0.094, 0], [4.25, 0.1, 0, 0.05], [4.31, 0.136, 0, 0.09], [4.38, 0.158, 0, 0.1], [4.45, 0.138, 0, 0.09], [4.5, 0.104, 0], [4.53, 0.11, 0], [4.58, 0.145, 0], [4.6, 0.17, 4], [4.72, 0.176, 4], [4.74, 0.16, 4], [4.78, 0.15, 4], [5.2, 0.15, 4]],
   carved: [[0, 0.5, 26, [0.36, 0.2, 0.66, 0.62], 0, 0], [1.2, 2.5, 23, [0, 0, 1, 0.98], 0, 0.3]], round: 0.008,
 })
-const jambs = (s, x) => [-1, 1].map((k) => [x + k * 1.74, s * (W - 0.07)])
+const jambs = (s, x) => [-1, 1].map((k) => [x + k * (bayHalf(x, s > 0) + (open(s, x) || s < 0 ? 0.24 : 0.2)), s * (W - 0.07)])
 const placed = (list) => list.map(([x, z], k) => [...at(x, z), YAW - Math.PI / 2 + ((k * 7 + (k >> 2)) % 4) * (Math.PI / 2)])
 export const REPEATS = [{ name: 'post', ...pillar, standing: placed(P.POSTS.flatMap((x) => SIDES.map((k) => [x, k * T.half]))) }, { name: 'jamb', ...small, standing: placed(SIDES.flatMap((s) => BAYS.flatMap((x) => jambs(s, x)))) }]
 
@@ -48,7 +49,7 @@ export function carve(Z) {
   const c = new Chunk('bazaar').mapped()
   floors(c); for (const s of SIDES) side(c, s); ends(c); street(c); crossing(c); passages(c); hung(c)
   settle(c, Z.bazaar.mapped(), at); seats(Z.bazaar, 'bazaar')
-  Z['bazaar+'] = STAND; (Z.repeats ??= {}).bazaar = REPEATS
+  Z.bazaar.leave = beyondDoors('bazaar'); Z['bazaar+'] = STAND; (Z.repeats ??= {}).bazaar = REPEATS
 }
 
 /* ------------------------------------------------------------------ the floor: slabs along the street, a band at the pillars' feet, the crossing laid in rings */
@@ -61,24 +62,24 @@ function floors(c) {
   // under the dome a star of eight points, stone let into stone, one star within the other: [half the side of its two squares, stone inside it]
   const STAR = [[0.62, marble], [0.7, basalt], [1.25, limestone], [1.36, marble], [2.3, sandstone], [2.42, basalt], [2.62, marble], [2.74, basalt], [3.9, limestone], [4.02, marble], [4.72, paving], [4.86, basalt]], n = 64, far = (p, t) => { const m = (((t + Math.PI / 8) % (Math.PI / 4)) + Math.PI / 4) % (Math.PI / 4) - Math.PI / 8; return p / Math.cos(Math.PI / 4 - Math.abs(m)) }, edge = (t) => { const m = (((t + Math.PI / 8) % (Math.PI / 4)) + Math.PI / 4) % (Math.PI / 4) - Math.PI / 8; return o / Math.cos(m) }, put = (t, r) => [MID + r * Math.cos(t), 0, r * Math.sin(t)], band = (a, b, m, rows = 1) => c.patch((_, v, i) => { const t = (i / n) * 2 * Math.PI, p = a(t), q = b(t); return put(t, p + (q - p) * v) }, n, rows, m, { normal: () => [0, 1, 0] })
   STAR.forEach(([p, m], k) => band((t) => (k ? far(STAR[k - 1][0], t) : 0.001), (t) => far(p, t), m)); band((t) => far(4.86, t), () => 7.0, paving, 2); band(() => 7.0, () => 7.12, marble); band(() => 7.12, edge, inlay)
-  for (const s of SIDES) for (const x of BAYS) f.field(x - T.shop + 0.06, s > 0 ? W + 0.001 : -W - 0.12, x + T.shop - 0.06, s > 0 ? W + 0.12 : -W - 0.001, { d: 0.012, mat: marble }) // a threshold to every bay
+  for (const s of SIDES) for (const x of BAYS) f.field(x - bayHalf(x, s > 0) + 0.06, s > 0 ? W + 0.001 : -W - 0.12, x + bayHalf(x, s > 0) - 0.06, s > 0 ? W + 0.12 : -W - 0.001, { d: 0.012, mat: marble }) // a threshold to every bay
   for (const sx of SIDES) for (const sz of SIDES) { const p = [MID + sx * o, sz * o], a = [MID + sx * o, sz * (o * (Math.SQRT2 - 1))], b = [MID + sx * o * (Math.SQRT2 - 1), sz * o]; c.patch((u, v) => { const e = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; return [e[0] + (p[0] - e[0]) * v * 0.999, 0, e[1] + (p[1] - e[1]) * v * 0.999] }, 3, 2, paving, { normal: () => [0, 1, 0] }) }
 }
 
 /* ------------------------------------------------------------------ one side: shops, the piers between them, the windows above */
 function side(c, s) {
-  const f = new Face(c, (a, b, d) => [a, b, s * (W - d)], { step: 0.9 }), D = s > 0 ? [[DOOR[0] - DOOR[1], 0, DOOR[0] + DOOR[1], DOOR[2]]] : [], windows = BAYS.map((x) => [x - 0.62, 7.02, x + 0.62, 8.02])
-  const panels = [], mouths = BAYS.map((x) => [x - T.shop, 0, x + T.shop, T.niche]), blind = 0.3
+  const f = new Face(c, (a, b, d) => [a, b, s * (W - d)], { step: 0.9 }), D = s > 0 ? WAYS.map(([m, w, h]) => [m - w, 0, m + w, h]) : [], windows = BAYS.map((x) => [x - 0.62, 7.02, x + 0.62, 8.02])
+  const panels = [], mouths = BAYS.map((x) => [x - bayHalf(x, s > 0), 0, x + bayHalf(x, s > 0), T.niche]), blind = 0.3
   // the piers between two shops: an upright panel of flowers or creeper, over it a dancer in her niche
   const edges = [X0, ...BAYS.flatMap((x) => [x - 1.95, x + 1.95]), X1], piers = []; for (let k = 0; k < edges.length; k += 2) if (edges[k + 1] - edges[k] > 1.2) piers.push([edges[k], edges[k + 1], k / 2])
-  const cut = []; for (const [a, b, k] of piers) { const x = (a + b) / 2, w = Math.min(1.24, b - a - 0.5), door = D.length && x > D[0][0] - 1 && x < D[0][2] + 1; if (door) { cut.push([x, 1.5, 5.0, 6.05, k, 'frieze']); continue } cut.push([x, w / 2, 0.78, 0.78 + Math.min(2.3, w * 2.3), k, 'flowers'], [x, 0.36, 4.12, 5.7, k, 'dancer']) }
+  const cut = []; for (const [a, b, k] of piers) { const x = (a + b) / 2, w = Math.min(1.24, b - a - 0.5), door = D.some((d) => x > d[0] - 1 && x < d[2] + 1); if (door) { cut.push([x, 0.96, 5.05, 5.77, k, 'frieze']); continue } cut.push([x, w / 2, 0.78, 0.78 + Math.min(2.3, w * 2.3), k, 'flowers'], [x, 0.36, 4.12, 5.7, k, 'dancer']) }
   for (const [x, w, y0, y1] of cut) panels.push([x - w, y0, x + w, y1])
   f.wall(X0, 0, X1, S.h + 0.24, [...mouths, ...D, ...windows, ...panels])
   for (const [x, w, y0, y1, k, kind] of cut) {
     if (kind === 'flowers') { const q = [x - w + 0.12, y0 + 0.12, x + w - 0.12, y1 - 0.12]; f.sweep(box(x - w, y0, x + w, y1).reverse(), worn([[-0.13, -0.05], [-0.11, -0.025], [-0.07, -0.045], [-0.05, 0.02], [0, 0.03], [0.045, 0.02], [0.05, -0.02]], 0.008), { closed: true, step: 1.2 }); f.field(...q, { d: -0.06, step: 0.06, cut: { sheet: 22, u0: (k + (s > 0 ? 1 : 0)) % 2 ? 0 : 1, u1: (k + (s > 0 ? 1 : 0)) % 2 ? 1 : 0, deep: 1 } }) }
     else if (kind === 'dancer') { const arch = foiled({ x, w: 2 * w - 0.14, y0: y0 + 0.08, spring: y1 - 0.46, rise: 0.34, foils: 5, deep: 0.1, fine: 4 }), n = (k * 3 + (s > 0 ? 1 : 0)) % 4; f.field(x - w, y0, x + w, y1, { d: -0.17, step: 0.065, cut: { sheet: 21, u0: n / 4 + 0.004, u1: (n + 1) / 4 - 0.004, deep: 1.1 } }); f.sweep(box(x - w, y0, x + w, y1).reverse(), worn([[0, -0.2], [0, 0.03], [0.05, 0.03], [0.06, 0.01], [0.1, 0.01], [0.12, -0.02]], 0.01), { closed: true }); f.spandrel(arch, x - w, x + w, y1, { d: -0.02, foot: y0 + 0.08 }); f.sweep(arch, worn([[0.0, -0.13], [0, -0.01], [0.012, 0.006], [0.03, 0.006], [0.04, -0.02]], 0.006))
       f.sweep([[x - w - 0.2, y1 + 0.13], [x + w + 0.2, y1 + 0.13]], worn([[0, -0.01], [0.0, 0.1], [0.05, 0.16], [0.09, 0.16], [0.16, 0.05], [0.2, -0.01]], 0.012)); f.sweep([[x - w - 0.14, y0 - 0.2], [x + w + 0.14, y0 - 0.2]], worn([[0, -0.01], [0.03, 0.05], [0.09, 0.1], [0.16, 0.14], [0.2, 0.14], [0.21, -0.17]], 0.012)) }
-    else { f.field(x - w, y0, x + w, y1, { d: -0.09, step: 0.06, cut: { sheet: 21, u0: 0.12, u1: 0.12 + 2.27, deep: 0.7 } }); f.sweep(box(x - w, y0, x + w, y1).reverse(), FRAME, { closed: true, cut: { band: 'iris', ...FRAMED } }) }
+    else { f.field(x - w, y0, x + w, y1, { d: -0.09, step: 0.06, cut: { sheet: 21, u0: 0.12, u1: 0.12 + 2.12, deep: 0.7 } }); f.sweep(box(x - w, y0, x + w, y1).reverse(), FRAME, { closed: true, cut: { band: 'iris', ...FRAMED } }) }
   }
   // the lines that run along: a foot between the openings, a string course of creeper, a cornice of leaves under the windows
   const gaps = (list) => { const g = [...list].sort((p, q) => p[0] - q[0]), out = []; let a = X0; for (const [p, q] of g) { if (p - a > 0.1) out.push([a, p]); a = Math.max(a, q) } if (X1 - a > 0.1) out.push([a, X1]); return out }
@@ -86,29 +87,30 @@ function side(c, s) {
   for (const [a, b] of gaps([...BAYS.map((x) => [x - 1.92, x + 1.92]), ...D.map((d) => [d[0] - 0.42, d[2] + 0.42])])) f.sweep([[a, 3.52], [b, 3.52]], STRING, { cut: { band: 'creeper', ...LEAF, shift: a * 1.37 } })
   f.sweep([[X0, 8.1], [X1, 8.1]], CORNICE, { cut: { band: 'dwarfs', from: 0.105, to: 0.275, shift: s * 0.9 } })
   for (const [k, x] of BAYS.entries()) shop(c, f, s, x, k, blind)
-  for (const d of D) { const p = [[d[0], 0], [d[0], d[3]], [d[2], d[3]], [d[2], 0]]; f.sweep(p, worn([[0, -0.4], [0, 0.03], [0.04, 0.05], [0.06, 0.03], [0.24, 0.03], [0.26, 0.09], [0.34, 0.09], [0.37, -0.02]], 0.014), { cut: { band: 'creeper', from: 0.065, to: 0.235 } }) }
+  for (const d of D) { const p = [[d[0], 0], [d[0], d[3]], [d[2], d[3]], [d[2], 0]]; f.sweep(p, worn([[0, -0.4], [0, 0.03], [0.04, 0.05], [0.06, 0.03], [0.17, 0.03], [0.185, 0.07], [0.22, 0.07], [0.24, -0.02]], 0.012), { cut: { band: 'creeper', from: 0.065, to: 0.165 } }) }
 }
 /** A shop: colonnettes, a cusped arch into the niche, a sloping eave on brackets, over it a window of pierced stone. */
 function shop(c, f, s, x, k, blind) {
-  const back = open(s, x) ? deep(s) - W : blind, foils = [9, 7, 11, 9, 7, 11][(k + (s > 0 ? 2 : 0)) % 6], arch = foiled({ x, w: 2 * T.shop - 0.12, y0: 0, spring: 4.42, rise: 1.5, foils, deep: 0.085, point: 0.12, fine: 4 })
-  f.spandrel(arch, x - T.shop, x + T.shop, T.niche, { d: 0, rows: 3 })
+  const HALF = bayHalf(x, s > 0)
+  const back = open(s, x) ? deep(s) - W : blind, foils = [9, 7, 11, 9, 7, 11][(k + (s > 0 ? 2 : 0)) % 6], arch = foiled({ x, w: 2 * HALF - 0.12, y0: 0, spring: 4.42, rise: 1.5, foils, deep: 0.085, point: 0.12, fine: 4 })
+  f.spandrel(arch, x - HALF, x + HALF, T.niche, { d: 0, rows: 3 })
   f.sweep(arch, worn([[0.12, -0.34], [0.1, -0.36], [0.02, -0.36], [0, -0.34], [0, -0.02], [0.02, 0.028], [0.045, 0.036], [0.07, 0.02], [0.15, 0.02], [0.165, 0.045], [0.195, 0.045], [0.21, -0.012]].slice(back > 0.4 ? 0 : 3), 0.008), { cut: { band: 'iris', from: 0.075, to: 0.145, shift: k * 0.7 }, step: 0.7 })
   f.sweep(arch.filter((p) => p[1] > 4.5), worn([[0.16, -0.012], [0.165, 0.1], [0.2, 0.17], [0.27, 0.2], [0.31, 0.17], [0.33, 0.08], [0.345, -0.012]], 0.014), { step: 0.7 }) // a hood that throws its shadow over the arch
   goods(c, s, x, k)
   if (back > 0.4) {
-    f.spandrel(arch, x - T.shop, x + T.shop, T.niche, { d: -0.36 }) // the back of the arch is seen by nobody but the light
-    for (const q of [-1, 1]) { const g = new Face(c, (a, b, d) => [x + q * (T.shop - d), b, s * (W + a)]); g.field(0, 0, back, T.niche, { step: 0.8 }); g.sweep([[0.36, 0], [back, 0]], FOOT); g.sweep([[0.36, 3.0], [back, 3.0]], STRING, { cut: { band: 'leaves', ...LEAF, shift: k } }); if (back > 1.2) { const m = (0.36 + back) / 2; g.sweep(box(m - 0.42, 0.8, m + 0.42, 2.66).reverse(), thin(0.1, 0.0), { closed: true }) } }
-    const top = new Face(c, (a, b, d) => [a, T.niche - d, s * (W + b)]); top.field(x - T.shop, 0, x + T.shop, back, { step: 0.7 }); { const m = (0.36 + back) / 2, r = Math.min(0.72, (back - 0.4) / 2); top.field(x - r, m - r, x + r, m + r, { d: 0.02, step: 0.12, cut: { sheet: 6, deep: 0.5 } }) }
+    f.spandrel(arch, x - HALF, x + HALF, T.niche, { d: -0.36 }) // the back of the arch is seen by nobody but the light
+    for (const q of [-1, 1]) { const g = new Face(c, (a, b, d) => [x + q * (HALF - d), b, s * (W + a)]); g.field(0, 0, back, T.niche, { step: 0.8 }); g.sweep([[0.36, 0], [back, 0]], FOOT); g.sweep([[0.36, 3.0], [back, 3.0]], STRING, { cut: { band: 'leaves', ...LEAF, shift: k } }); if (back > 1.2) { const m = (0.36 + back) / 2; g.sweep(box(m - 0.42, 0.8, m + 0.42, 2.66).reverse(), thin(0.1, 0.0), { closed: true }) } }
+    const top = new Face(c, (a, b, d) => [a, T.niche - d, s * (W + b)]); top.field(x - HALF, 0, x + HALF, back, { step: 0.7 }); { const m = (0.36 + back) / 2, r = Math.min(0.72, (back - 0.4) / 2); top.field(x - r, m - r, x + r, m + r, { d: 0.02, step: 0.12, cut: { sheet: 6, deep: 0.5 } }) }
   }
   { // the back wall: a tall arched field, quiet, for a work stands before it
-    const g = new Face(c, (a, b, d) => [a, b, s * (W + back - d)]), w = 2 * T.shop - 0.62, in_ = foiled({ x, w, y0: 0.62, spring: 3.9, rise: 1.25, foils: 5, deep: 0.05, fine: 4 })
-    g.field(x - T.shop, 0, x + T.shop, T.niche, { d: -0.07, step: 0.9 }); g.spandrel(in_, x - T.shop, x + T.shop, T.niche, { d: 0, foot: 0.62 }); g.wall(x - T.shop, 0, x + T.shop, 0.62, [], {}); g.sweep([...in_], worn([[0, -0.08], [0, 0.0], [0.02, 0.025], [0.05, 0.025], [0.07, 0.008], [0.11, 0.008], [0.13, -0.01]], 0.007)); g.sweep([[x - T.shop, 0], [x + T.shop, 0]], FOOT); if (back > 0.4) g.sweep([[x - T.shop, 5.62], [x + T.shop, 5.62]], STRING, { cut: { band: 'leaves', ...LEAF, shift: k * 0.4 } })
+    const g = new Face(c, (a, b, d) => [a, b, s * (W + back - d)]), w = 2 * HALF - 0.62, in_ = foiled({ x, w, y0: 0.62, spring: 3.9, rise: 1.25, foils: 5, deep: 0.05, fine: 4 })
+    g.field(x - HALF, 0, x + HALF, T.niche, { d: -0.07, step: 0.9 }); g.spandrel(in_, x - HALF, x + HALF, T.niche, { d: 0, foot: 0.62 }); g.wall(x - HALF, 0, x + HALF, 0.62, [], {}); g.sweep([...in_], worn([[0, -0.08], [0, 0.0], [0.02, 0.025], [0.05, 0.025], [0.07, 0.008], [0.11, 0.008], [0.13, -0.01]], 0.007)); g.sweep([[x - HALF, 0], [x + HALF, 0]], FOOT); if (back > 0.4) g.sweep([[x - HALF, 5.62], [x + HALF, 5.62]], STRING, { cut: { band: 'leaves', ...LEAF, shift: k * 0.4 } })
   }
   // the eave: a sloping stone, its underside cut in laths, held by three brackets
-  { const e = new Face(c, (a, b, d) => [a, b, s * (W - d)]), y = 6.24, w = 2.02, line = worn([[-0.02, -0.02], [-0.02, 0.1], [-0.22, 0.8], [-0.22, 0.87], [-0.12, 0.89], [-0.03, 0.8], [0.26, 0.12], [0.3, 0.12], [0.34, 0.06], [0.42, 0.06], [0.44, -0.02]], 0.014); e.sweep([[x - w, y], [x + w, y]], line, { step: 0.7 })
+  { const e = new Face(c, (a, b, d) => [a, b, s * (W - d)]), y = 6.24, SIDE_ = HALF + (HALF < T.shop ? 0.2 : 0.24), w = SIDE_ + 0.28, line = worn([[-0.02, -0.02], [-0.02, 0.1], [-0.22, 0.8], [-0.22, 0.87], [-0.12, 0.89], [-0.03, 0.8], [0.26, 0.12], [0.3, 0.12], [0.34, 0.06], [0.42, 0.06], [0.44, -0.02]], 0.014); e.sweep([[x - w, y], [x + w, y]], line, { step: 0.7 })
     for (const q of [-1, 1]) c.patch((u, v) => { const j = Math.min(line.length - 1, Math.round(u * (line.length - 1))), p = line[j]; return [x + q * w, y + p[0] * (1 - v) + 0.05 * v, s * (W - Math.max(0, p[1]) * (1 - v))] }, line.length - 1, 1, sandstone, { normal: () => [q, 0, 0] })
     const ribs = 13; for (let i = 0; i < ribs; i++) { const p = x - w + ((i + 0.5) * 2 * w) / ribs, under = new Face(c, (a, b, d) => [a, y - 0.02 - b * 0.288 - d * 0.96, s * (W - 0.1 - b * 0.96 + d * 0.288)]); under.sweep([[p, 0.02], [p, 0.68]], worn([[-0.05, -0.01], [-0.04, 0.03], [0.04, 0.03], [0.05, -0.01]], 0.008), { step: 0.6 }) }
-    for (const q of [-1.74, 0, 1.74]) bracket(c, [x + q, q ? 5.2 : 5.96, s * (W - (q ? 0.2 : 0.04))], [0, -s], q ? 1.0 : 0.26, q ? 0.52 : 0.46, 0.18) }
+    for (const q of [-SIDE_, 0, SIDE_]) bracket(c, [x + q, q ? 5.2 : 5.96, s * (W - (q ? 0.2 : 0.04))], [0, -s], q ? 1.0 : 0.26, q ? 0.52 : 0.46, 0.18) }
   // the window over it, and its sill
   { const a = x - 0.62, b = x + 0.62, y0 = 7.02, y1 = 8.02, arch = foiled({ x, w: 1.24, y0, spring: 7.5, rise: 0.48, foils: 5, deep: 0.07, fine: 3 }), d = new Face(c, (p, q, r) => [p, q, s * (W + 0.42 - r)])
     f.spandrel(arch, a, b, y1); f.sweep(arch, worn([[0, -0.42], [0, 0.0], [0.02, 0.03], [0.05, 0.03], [0.065, 0.01], [0.1, 0.01], [0.12, -0.012]], 0.007)); f.jali(a, y0, b, y1, { d: -0.14, thick: 0.08, pitch: k % 2 ? 0.2 : 0.17, bar: 0.042, points: 8 }); d.field(a, y0 - 0.02, b, y1 + 0.02); f.sweep([[a, y0], [b, y0]], worn([[0.0, 0.01], [0.0, -0.43]], 0.01))
@@ -119,10 +121,10 @@ function shop(c, f, s, x, k, blind) {
 /** What a bay is kept for: a shelf with turned vessels, or a brass rail with hooks. Above the works, never before them. */
 const VESSEL = [[[0.05, 0], [0.09, 0.01], [0.075, 0.03], [0.13, 0.1], [0.15, 0.17], [0.12, 0.25], [0.065, 0.29], [0.06, 0.32], [0.085, 0.35], [0.075, 0.352], [0.045, 0.3]], [[0.06, 0], [0.065, 0.015], [0.045, 0.035], [0.12, 0.08], [0.17, 0.15], [0.18, 0.17], [0.165, 0.168], [0.1, 0.09], [0.01, 0.06]], [[0.07, 0], [0.09, 0.02], [0.1, 0.2], [0.085, 0.38], [0.05, 0.42], [0.05, 0.46], [0.07, 0.48], [0.06, 0.481], [0.035, 0.44]], [[0.09, 0], [0.1, 0.02], [0.04, 0.05], [0.03, 0.16], [0.05, 0.18], [0.03, 0.2], [0.1, 0.24], [0.12, 0.27], [0.105, 0.268], [0.01, 0.245]]]
 function goods(c, s, x, k) {
-  const kind = bayKind(k, s > 0)
-  if (kind === 0) { const y = 3.32, f = new Face(c, (a, b, d) => [a, b, s * (W + (open(s, x) ? deep(s) - W : 0.3) - d)]), d0 = 0.3; f.sweep([[x - 1.16, y], [x + 1.16, y]], worn([[-0.1, -0.02], [-0.09, 0.1], [-0.05, d0 - 0.03], [-0.02, d0], [0, d0 - 0.01], [0, -0.02]], 0.012), { step: 0.8 }); for (const q of SIDES) f.c.patch((u, v) => f.S(x + q * 1.16, y - 0.1 * v, d0 * u * (1 - 0.4 * v)), 1, 1, sandstone, { normal: () => [q, 0, 0] })
-    for (let i = 0; i < 6; i++) { const g = Math.floor(hash(k * 7 + i * 3 + s) * 4), w = 0.75 + 0.4 * hash(i * 5 + k), p = f.S(x - 0.92 + i * 0.37 + 0.05 * hash(i + k), y, 0.15); c.lathe(p[0], p[2], VESSEL[g].map(([r, h]) => [r * w, y - 0.002 + h * w]), 20, [marble, basalt, limestone, sandstone][(i + k + g) % 4], { flip: false }) } return }
-  const y = RAIL.y, Z = RAILS.find((q) => q.out === x && Math.sign(q.left) === s).left; rod(c, [x - RAIL.half, y, Z], [x + RAIL.half, y, Z], 0.016); for (let i = 0; i < 7; i++) { if (kind === 1 && i % 2) continue; const a = x - 1.08 + i * 0.36; rod(c, [a, y + 0.02, Z], [a, y - 0.09, Z], 0.006); if (kind === 2) { rod(c, [a, y - 0.09, Z], [a, y - 0.2 - 0.12 * hash(i + k), Z], 0.004); const b = y - 0.2 - 0.12 * hash(i + k), q = 0.8 + 0.5 * hash(i * 3 + k); c.lathe(a, Z, [[0.068 * q, b - 0.12 * q], [0.055 * q, b - 0.1 * q], [0.045 * q, b - 0.04 * q], [0.025 * q, b - 0.01 * q], [0.008, b + 0.01]], 14, gold, { flip: false }); c.lathe(a, Z, [[0.06 * q, b - 0.119 * q], [0.03 * q, b - 0.05 * q], [0.002, b - 0.02 * q]], 12, gold, { flip: true }) } }
+  const kind = bayKind(k, s > 0), G = bayHalf(x, s > 0) - 0.34
+  if (kind === 0) { const y = 3.32, f = new Face(c, (a, b, d) => [a, b, s * (W + (open(s, x) ? deep(s) - W : 0.3) - d)]), d0 = 0.3; f.sweep([[x - G, y], [x + G, y]], worn([[-0.1, -0.02], [-0.09, 0.1], [-0.05, d0 - 0.03], [-0.02, d0], [0, d0 - 0.01], [0, -0.02]], 0.012), { step: 0.8 }); for (const q of SIDES) f.c.patch((u, v) => f.S(x + q * G, y - 0.1 * v, d0 * u * (1 - 0.4 * v)), 1, 1, sandstone, { normal: () => [q, 0, 0] })
+    for (let i = 0; i < 6; i++) { const g = Math.floor(hash(k * 7 + i * 3 + s) * 4), w = 0.75 + 0.4 * hash(i * 5 + k), p = f.S(x + (i - 2.5) * G * 0.32 + 0.05 * hash(i + k), y, 0.15); c.lathe(p[0], p[2], VESSEL[g].map(([r, h]) => [r * w, y - 0.002 + h * w]), 20, [marble, basalt, limestone, sandstone][(i + k + g) % 4], { flip: false }) } return }
+  const y = RAIL.y, Z = RAILS.find((q) => q.out === x && Math.sign(q.left) === s).left; const h_ = bayHalf(x, s > 0) - 0.08; rod(c, [x - h_, y, Z], [x + h_, y, Z], 0.016); for (let i = 0; i < 7; i++) { if (kind === 1 && i % 2) continue; const a = x + (i - 3) * h_ * 0.25; rod(c, [a, y + 0.02, Z], [a, y - 0.09, Z], 0.006); if (kind === 2) { rod(c, [a, y - 0.09, Z], [a, y - 0.2 - 0.12 * hash(i + k), Z], 0.004); const b = y - 0.2 - 0.12 * hash(i + k), q = 0.8 + 0.5 * hash(i * 3 + k); c.lathe(a, Z, [[0.068 * q, b - 0.12 * q], [0.055 * q, b - 0.1 * q], [0.045 * q, b - 0.04 * q], [0.025 * q, b - 0.01 * q], [0.008, b + 0.01]], 14, gold, { flip: false }); c.lathe(a, Z, [[0.06 * q, b - 0.119 * q], [0.03 * q, b - 0.05 * q], [0.002, b - 0.02 * q]], 12, gold, { flip: true }) } }
 }
 function bracket(c, o, F, tall, out, wide, mat = sandstone) {
   const R = [-F[1], F[0]], pts = []; for (let k = 0; k <= 14; k++) { const t = k / 14, wave = 0.1 * out * Math.sin(t * Math.PI * 3) * (1 - t * 0.4); pts.push([out * (0.1 + 0.9 * t ** 1.8) + wave, tall * (0.02 + 0.9 * t ** 0.85)]) } pts.push([out, tall])

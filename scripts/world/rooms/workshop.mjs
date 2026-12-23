@@ -4,6 +4,7 @@
  * station a piece of wall has been dressed and carved as far as that craft goes. Carved in its own axes, x out from the tower, z to the right of who walks in.
  */
 import * as P from '../../../src/stone/world/plan.ts'
+import { beyondDoors } from '../kit/beyond.mjs'
 import { benches as seats } from '../kit/benches.mjs'
 import { Chunk } from '../kit/chunk.mjs'
 import { kerb, shaft } from '../kit/light.mjs'
@@ -23,12 +24,14 @@ const beyond = (z) => { const cut = []; for (const e of EDGES) if ((e.p[1] - z) 
 
 /** The dressed places behind the stations: middle, foot, half-width, height, whose they are. z: which side. */
 const FRONTS = P.STATIONS.filter((s) => s.zone === 'workshop' && s.kind === 'making').map((s) => { const [x, l] = P.ofWing('workshop', s.x, s.z); return { id: s.id.replace('making-', ''), x, z: -Math.sign(l) } })
+/** The way out to the quarry in the open. */
+const WAY = P.LAYOUT.doors.filter((d) => d.a === 'quarry' && d.b === 'workshop').map((d) => { const [x, l] = P.ofWing('workshop', ...d.q); return { x, z: -l, w: d.w / 2, h: d.h } })[0]
 
 export function carve(Z) {
   const c = new Chunk('workshop').mapped()
   floor(c); walls(c); benches(c); roof(c); way(c)
   for (const l of P.lampsIn('workshop')) { const [x, o] = P.ofWing('workshop', l.p[0], l.p[2]); lamp(c, { ...l, p: [x, l.p[1], -o] }) }
-  settle(c, Z.workshop.mapped(), at); seats(Z.workshop, 'workshop', basalt)
+  settle(c, Z.workshop.mapped(), at); Z.workshop.leave = beyondDoors('workshop'); seats(Z.workshop, 'workshop', basalt)
   P.BLOCKS.forEach(([x, z, w, d, h, a], k) => { block(Z.workshop, x, 0, z, w, h, d, a, [basalt, rock, marble, rock, basalt][k % 5], k + 1); chips(Z.workshop, 46, (u, v) => { const t = u * 6.283, r = Math.max(w, d) * (0.95 + 0.4 * v * v), f = Math.abs(Math.cos(t)) * w + Math.abs(Math.sin(t)) * d; void f; return [x + r * Math.cos(t), 0, z + r * Math.sin(t)] }, [basalt, rock, marble, rock, basalt][k % 5], k * 17, 0.06) })
 }
 
@@ -47,6 +50,7 @@ function walls(c) {
     if (along) for (const F of FRONTS) { const a = (F.x - e.p[0]) / e.t[0]; if (Math.sign(e.p[1]) === F.z && a > 0 && a < e.l) { const z = e.p[1] + e.t[1] * a, y0 = Math.max(bench(z), 0) + 0.55, w = Math.min(1.75, a - 0.35, e.l - a - 0.35), h = Math.min(3.7, 7.6 - y0); if (w > 0.8) own.push([a - w, y0, a + w, y0 + h, F.id]) } }
     if (!along && e.p[0] < 54) { const m = e.l / 2; own.push([m - S.door, 0, m + S.door, S.doorH, 'door'], [m - 3.5, 0.95, m - 2.05, 2.55, 'smooth'], [m + 2.05, 0.95, m + 3.5, 2.55, 'smooth']) }
     if (!along && e.p[0] > 89 && e.l > 10) { const m = e.l / 2; own.push([m - 1.9, 0.9, m + 1.9, 5.2, 'last']) }
+    if (along && Math.sign(e.p[1]) === Math.sign(WAY.z)) { const a = (WAY.x - e.p[0]) / e.t[0]; if (a > 0 && a < e.l) { own.push([a - WAY.w, 0, a + WAY.w, WAY.h, 'door']); new Face(c, f.S, { mat: rock, marks: 0 }).sweep([[a - WAY.w, 0], [a - WAY.w, WAY.h], [a + WAY.w, WAY.h], [a + WAY.w, 0]], worn([[0.004, -0.42], [0, 0.03], [0.03, 0.05], [0.15, 0.05], [0.17, 0.02], [0.18, -0.42]], 0.014)) } }
     for (let i = 1; i < cuts.length; i++) {
       const a0 = cuts[i - 1] - (i === 1 ? ext[0] : 0), a1 = cuts[i] + (i === cuts.length - 1 ? ext[1] : 0), h = top(...place((cuts[i - 1] + cuts[i]) / 2)), b0 = Math.max(0, Math.min(bench(e.p[1]), bench(e.q[1])) - 0.05); quarried(f, a0, b0, a1, h + 0.36, { mat: rock, deep: 0.44, rough: 0.13, most: DEEP, lift: 1.15, long: 2.5, seed: k * 13 + i, holes: own.filter((o) => o[0] >= a0 - 0.01 && o[2] <= a1 + 0.01 || o[4] === 'door'), still: [i > 1 || jut[0], i < cuts.length - 1 || jut[1]] })
     }
@@ -81,8 +85,9 @@ function front(c, f, [a0, b0, a1, b1, id]) {
 function benches(c) {
   for (const s of SIDES) steps(s).forEach(([from, h], i) => {
     const low = i ? steps(s)[i - 1][1] : 0, next = steps(s)[i + 1]?.[0] ?? 13
-    for (const [a0, a1] of beyond(s * from)) {
-      const A = a0 - 0.3, B = a1 + 0.3, f = new Face(c, (a, b, d) => [a, b, s * (from - d)], { mat: rock, marks: 1 }), t = new Face(c, (a, b, d) => [a, h + d, s * (from + b)], { mat: rock, marks: 1 }), deep = Math.min(next + 0.02, 12.8) - from
+    for (const [a0, a1] of beyond(s * from).flatMap(([p, q]) => (s === Math.sign(WAY.z) && WAY.x > p && WAY.x < q ? [[p, WAY.x - WAY.w - 0.5, 1], [WAY.x + WAY.w + 0.5, q, -1]].filter(([u, v]) => v - u > 0.6) : [[p, q]]))) {
+      const A = a0 - 0.3, B = a1 + 0.3; if (Math.abs(B - WAY.x + WAY.w + 0.2) < 0.01) c.patch((u, v) => [B, low + (h - 0.014 - low) * v, s * (from + 0.014 + u * 0.9)], 4, 4, rock, { normal: () => [1, 0, 0] }) // cut off square beside the door
+      const f = new Face(c, (a, b, d) => [a, b, s * (from - d)], { mat: rock, marks: 1 }), t = new Face(c, (a, b, d) => [a, h + d, s * (from + b)], { mat: rock, marks: 1 }), deep = Math.min(next + 0.02, 12.8) - from
       quarried(f, A, low - 0.02, B, h - 0.2, { mat: rock, lift: 2, long: 2.2, deep: 0.05, border: true, seed: i * 5 + s + a0, rough: 0.1, step: 0.13 }); wedged(c, f.S, A, B, h, { mat: rock, seed: a0 + i, back: 0.2 })
       t.field(A, 0.2, B, deep, { step: 0.5, lift: (a, b) => -0.04 * Math.min(1, (b - 0.2) * 5, (deep - b) * 5) * (1 + Math.sin(a * 3.1) * Math.sin(b * 4.7 + a)) / 2 })
       // blocks that were being freed: a trench round each, wedges set along it
@@ -95,7 +100,7 @@ function benches(c) {
 function shaftLying(c, x, y, z) {
   const L = [[0, 0.36], [0.02, 0.38], [0.14, 0.38], [0.16, 0.33], [0.24, 0.29], [0.34, 0.33], [0.46, 0.35], [0.56, 0.31], [0.62, 0.27], [0.66, 0.285], [0.72, 0.285], [0.76, 0.265], [1.3, 0.262], [1.9, 0.26], [2.3, 0.262], [2.34, 0.34], [2.7, 0.35], [3.1, 0.34], [3.5, 0.355], [3.9, 0.34], [4.1, 0.35], [4.12, 0.33]], n = 32, r = (j, t) => { const [u, q] = L[j]; return j > 10 && j < 15 ? q * (1 - 0.06 * Math.abs(Math.cos(t * 8)) * Math.min(1, (2.3 - u) / 0.6)) : j > 14 ? q * (1 + 0.05 * Math.sin(t * 5 + u * 3) + 0.03 * Math.sin(t * 11 - u * 7)) : q }
   c.patch((v, _, i, j) => { const t = v * 2 * Math.PI, q = r(j, t); return [x + L[j][0], y + 0.375 + q * Math.sin(t), z + q * Math.cos(t)] }, n, L.length - 1, sandstone, { flip: true })
-  for (const [j, k] of [[0, -1], [L.length - 1, 1]]) c.patch((v, w) => { const t = v * 2 * Math.PI, q = r(j, t) * w; return [x + L[j][0], y + 0.375 + q * Math.sin(t), z + q * Math.cos(t)] }, n, 1, sandstone, { normal: () => [k, 0, 0] })
+  for (const [j, k] of [[0, -1], [L.length - 1, 1]]) c.patch((v, w) => { const t = v * 2 * Math.PI, q = r(j, t) * w; return [x + L[j][0], y + 0.375 + q * Math.sin(t), z + q * Math.cos(t)] }, n, 2, sandstone, { normal: () => [k, 0, 0] })
   for (const u of [0.95, 3.3]) block(c, x + u, y - 0.012, z, 0.12, 0.17, 0.34, 0.05, basalt, u) // the sleepers it lies on
 }
 
