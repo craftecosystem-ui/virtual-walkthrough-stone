@@ -150,7 +150,7 @@ export class Engine {
     this.scene.matrixWorldAutoUpdate = true
     this.u = {
       uW: { value: new V(1, 0, 0) }, uSunCol: { value: new V() }, uGoldCol: { value: new V() }, uSky: { value: new V() }, uLampCol: { value: new V(1.38, 0.88, 0.47) }, uTime: { value: 0 }, uSkyK: { value: new V(1, 0.75, 0.012) }, uSkyT: { value: null }, uHaze: { value: 0.0001 },
-      uShD: { value: new THREE.Matrix4() }, uShG: { value: new THREE.Matrix4() }, uMapD: { value: null }, uMapG: { value: null }, uRock: { value: null }, uRockN: { value: null }, uCarve: { value: null }, uPanel: { value: null }, ...waterUniforms(), ...rainUniforms(),
+      uShD: { value: new THREE.Matrix4() }, uShG: { value: new THREE.Matrix4() }, uMapD: { value: null }, uMapG: { value: null }, uRock: { value: null }, uRockN: { value: null }, uPanel: { value: null }, ...waterUniforms(), ...rainUniforms(),
     }
     LITE = tier !== 'high'
     this.post = new Post(this.gl, tier, TIERS[tier].samples)
@@ -169,9 +169,9 @@ export class Engine {
     const man = (this.man = await fetch('/world/manifest.json').then((r) => r.json()) as Manifest)
     await MeshoptDecoder.ready; unpackAside()
     const touch = fetch('/world/touch.bin').then((r) => { if (!r.ok) throw new Error('touch.bin ' + r.status); return r.arrayBuffer() }).then(openCollider)
-    const [cut, col, nrm, sky, ...bins] = await Promise.all([this.carving(), tick(this.stones('c', 'h')), tick(this.stones('n', 'h')), tick(this.skies()), ...Object.entries(man.chunks).map(([k, c]) => tick(this.loader.loadAsync('/world/' + c.file).then((g) => { const at = (g.scene.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry, far = g.scene.getObjectByName('far') as THREE.Mesh | undefined; if (far) at.userData.far = far.geometry.index; return [k, at] as const })))])
+    const [col, nrm, sky, ...bins] = await Promise.all([tick(this.stones('c', 'h')), tick(this.stones('n', 'h')), tick(this.skies()), ...Object.entries(man.chunks).map(([k, c]) => tick(this.loader.loadAsync('/world/' + c.file).then((g) => { const at = (g.scene.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry, far = g.scene.getObjectByName('far') as THREE.Mesh | undefined; if (far) at.userData.far = far.geometry.index; return [k, at] as const })))])
     performance.mark('stone:building here'); if (this.dead) return
-    this.u.uPanel.value = this.array(new Uint8Array(4 * 4 * 4 * 4).map((_, i) => (i % 4 === 3 ? 255 : 128)), 4, 4, 4, 1); this.u.uCarve.value = cut; this.u.uRock.value = col; this.u.uRockN.value = nrm; this.u.uSkyT.value = sky
+    this.u.uPanel.value = this.array(new Uint8Array(4 * 4 * 4 * 4).map((_, i) => (i % 4 === 3 ? 255 : 128)), 4, 4, 4, 1); this.u.uRock.value = col; this.u.uRockN.value = nrm; this.u.uSkyT.value = sky
     for (const [k, b] of bins) { if (k === 'plinth') this.plinth = b; else this.addChunk(k as Chunk['zone'], b) }
     this.fullSize = await fetch('/pieces/full.json', { signal: AbortSignal.timeout?.(8000) }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
     { // without the packed kinds of picture a light map would lie there four times as large, so such a machine has the lighter ones
@@ -200,7 +200,7 @@ export class Engine {
   private async warm() {
     const breath = () => new Promise((r) => setTimeout(r, 0))
     try {
-      for (const k of ['uRock', 'uRockN', 'uCarve', 'uSkyT']) { this.gl.initTexture(this.u[k].value as THREE.Texture); await breath(); if (this.dead) return }
+      for (const k of ['uRock', 'uRockN', 'uSkyT']) { this.gl.initTexture(this.u[k].value as THREE.Texture); await breath(); if (this.dead) return }
       await this.gl.compileAsync(this.scene, this.camera); if (this.dead) return
       const seen = this.scene.children.map((o) => o.visible), cam = new THREE.PerspectiveCamera(120, 1, 0.1, 9000); cam.position.set(0, 60, 60); cam.lookAt(0, 0, -20); cam.updateMatrixWorld()
       for (const c of this.chunks) { for (const o of this.scene.children) o.visible = o === c.mesh; this.gl.setRenderTarget(this.post.scene); this.gl.render(this.scene, cam); this.gl.setRenderTarget(null); this.scene.children.forEach((o, i) => (o.visible = seen[i] ?? true)); await breath(); if (this.dead) return }
@@ -220,12 +220,6 @@ export class Engine {
     const s = this.tier === 'high' ? 2048 : this.tier === 'low' ? 512 : 1024, t = this.tier === 'high' ? '2k' : '1k', n = 9, out = new Uint8Array(s * s * 4 * n)
     await Promise.all([...Array(n)].map(async (_, k) => { const [p, q] = await Promise.all([this.pixels(`/world/s${k}${a}.${t}.webp`, s, s), this.pixels(`/world/s${k}${b}.${t}.webp`, s, s)]), ch = a === 'c' ? 0 : 1; for (let i = 0, o = k * s * s * 4; i < s * s * 4; i += 4, o += 4) { out[o] = p[i]; out[o + 1] = p[i + 1]; out[o + 2] = p[i + 2]; out[o + 3] = q[i + ch] } }))
     return this.array(out, s, s, n, this.tier === 'low' ? 2 : 8)
-  }
-  /** Four sheets of carved relief: which way the stone leans, and how proud it stands (scripts/world/carve.py). */
-  private async carving() {
-    const s = this.tier === 'low' ? 512 : 1024, out = new Uint8Array(s * s * 4 * 4)
-    await Promise.all([0, 1, 2, 3].map(async (k) => out.set(await this.pixels(`/world/carve${k}.webp`, s, s), k * s * s * 4)))
-    return this.array(out, s, s, 4, this.tier === 'low' ? 4 : 8)
   }
   /** The light of rooms lit point by point, with their carving and finer pillars: put up as soon as their files are here, one room after another, or asked for at once if a jump waits for them. No name: every room. */
   private row: Promise<void> = Promise.resolve()

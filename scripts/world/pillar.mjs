@@ -1,6 +1,6 @@
 /**
  * The hall's pillar: square foot, eight-sided and round shaft, ribbed cushion, spreading bracket. It is modelled once, with every edge worn round,
- * and stands 88 times (24 of them half sunk in the walls), turned so that neighbours show different faces. The carving comes from relief.py: its
+ * and stands 64 times, turned so that neighbours show different faces. The carving comes from relief.py: its
  * heights move the stone where one may come near, and its picture shades it at every distance, so that nothing changes when a coarser copy takes over.
  */
 import fs from 'node:fs'
@@ -87,16 +87,14 @@ export async function pillar({ col, row, error, carve = true, soft = Math.max(0.
   const map = new Map(), o = { p: [], n: [], tan: [], uv: [], orn: [], i: [] }; for (const v of I) { let w = map.get(v); if (w === undefined) { map.set(v, (w = map.size)); for (const [k, src, z] of [['p', p, 3], ['n', n, 3], ['tan', tan, 3], ['uv', uv, 2], ['orn', orn, 3]]) for (let c = 0; c < z; c++) o[k].push(src[v * z + c]) } o.i.push(w) }
   return o
 }
-/** Every pillar and half pillar: x, z, quarter turns. The last 24 stand in the walls, under the ends of the beams and between the doors. */
-export const STANDING = (() => { const h = P.HALL, s = 0.805 /* the wall cuts them just outside the small columns of their side faces */, out = P.PILLARS.map(([x, z], k) => [x, z, (k * 7 + Math.floor(k / 8) * 3) % 4]); let k = 0
-  for (const e of [-1, 1]) for (let j = 0; j < 8; j++) { const z = h.z0 - 6 - j * h.pitch; if (!P.JALI.z.some((q) => Math.abs(q - z) < 3.5)) out.push([e * (h.x + s), z, k++ % 4]) }
-  for (const z of [h.z0 + s, h.z1 - s]) for (const e of [-1, 1]) for (const x of [9, 15, 21]) out.push([e * x, z, (k++ * 3) % 4]); return out })()
-export const turned = (x, z, q) => { const c = [1, 0, -1, 0][q], s = [0, 1, 0, -1][q]; return [c * x + s * z, -s * x + c * z] }
-/** The same turn by any angle, in radians. */
+/** The same stone turned by an angle, in radians: against the sun as one looks down on it. */
 export const swung = (x, z, a) => { const c = Math.cos(a), s = Math.sin(a); return [c * x + s * z, -s * x + c * z] }
+/** Every pillar: x, z and its turn. One side looks to the middle of the hall; which of the four differs from one to the next, so that neighbours show different faces. */
+export const STANDING = P.PILLARS.map(([x, z], k) => [x, z, ((k * 7 + Math.floor(k / 8) * 3) % 4) * (Math.PI / 2) - P.PILLAR_TURN[k]])
+export const turned = swung
 /**
  * Stones that stand many times in one room, drawn from one model, finer the nearer they are (light.mjs, src/stone/engine/carved.ts). For every kind:
  *   chart: metres of light map one takes; make({ col, row, error, carve }): the stone about its own axis, `carve` false without its sunk relief;
  *   sheets: which of TILE it lays on; lo, hi: its box; standing: x, z and the turn in radians. A room's own file exports the like, and geometry.mjs hands them on as Z.repeats.
  */
-export const REPEATS = [{ name: 'pillar', chart: CHART, make: pillar, sheets: [0, 1, 2, 3, 4, 5, 7], lo: [-1.7, 0, -1.7], hi: [1.7, 11, 1.7], standing: STANDING.map(([x, z, q]) => [x, z, (q * Math.PI) / 2]) }]
+export const REPEATS = [{ name: 'pillar', chart: CHART, make: pillar, sheets: [0, 1, 2, 3, 4, 5, 7], lo: [-1.7, 0, -1.7], hi: [1.7, 11, 1.7], standing: STANDING }]
