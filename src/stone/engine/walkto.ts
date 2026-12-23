@@ -1,0 +1,103 @@
+/**
+ * Pointing at the museum. What the pointer is over (a work, something to do, or the floor), the ring that lies on the floor under it, and
+ * the mark a click leaves: the ring stays where one is going and two ripples run out from it.
+ */
+import * as THREE from 'three'
+import { groundY, poolAt, POOLS, STATIONS } from '../world/plan'
+import { plainId } from '../world/twins'
+import type { Engine } from './engine'
+import { HEAD } from './shaders'
+
+const V = THREE.Vector3
+export type Aim =
+  | { k: 'work'; id: string; /** a relief or the colossus: what it was carved after stands elsewhere, so there is nothing to walk to */ far: boolean }
+  | { k: 'station'; id: string }
+  | { k: 'floor'; p: THREE.Vector3; n: THREE.Vector3; wet: boolean }
+const ray = new THREE.Raycaster(), face = new V(), DEEP = 90
+
+/** How far along the ray an upright cylinder is met, or Infinity. */
+function cylinder(o: THREE.Vector3, d: THREE.Vector3, x: number, z: number, r: number, y0: number, y1: number): number {
+  const px = o.x - x, pz = o.z - z, a = d.x * d.x + d.z * d.z, b = px * d.x + pz * d.z, c = px * px + pz * pz - r * r
+  const top = d.y < 0 && o.y > y1 ? (y1 - o.y) / d.y : Infinity; if (top < Infinity && Math.hypot(px + d.x * top, pz + d.z * top) <= r) return top
+  const q = b * b - a * c; if (a < 1e-9 || q < 0) return Infinity; const t = (-b - Math.sqrt(q)) / a, y = o.y + d.y * t; return t > 0 && y >= y0 && y <= y1 ? t : Infinity
+}
+/** What lies under a point of the picture. Stone hides what is behind it. */
+export function aimAt(e: Engine, ndc: THREE.Vector2): Aim | null {
+  const c = e.visitor.body?.c; if (!c) return null
+  ray.setFromCamera(ndc, e.camera); const { origin: o, direction: d } = ray.ray, wall = c.cast(o, d, DEEP, face), up = face.y > 0.6
+  const q = e.pick(ndc, 40)
+  if (q) {
+    const dx = q.slot.x - o.x, dz = q.slot.z - o.z, l = Math.hypot(d.x, d.z) || 1, off = Math.abs(dx * d.z - dz * d.x) / l, along = (dx * d.x + dz * d.z) / l, far = off > q.radius * 1.5 + 0.3 || along < 0
+    if (far ? true : Math.hypot(dx, dz) - q.radius * 1.3 < wall * l + 0.3) return { k: 'work', id: plainId(q.piece.id), far }
+  }
+  let best = Math.min(wall + 0.05, DEEP), hit: Aim | null = null
+  // the stand under a work means the work, as its table did in the museum of clay
+  const stands = e.obstacles(); let i = 0
+  for (const s of e.placed.values()) { const y = groundY(s.slot.x, s.slot.z), t = cylinder(o, d, s.slot.x, s.slot.z, stands[i++].r / 1.15, y, s.slot.y); if (t < best) { best = t; hit = { k: 'work', id: plainId(s.piece.id), far: false } } }
+  for (const s of STATIONS) { const t = cylinder(o, d, s.x, s.z, s.r, 0, s.kind === 'making' ? 1.7 : 1.25); if (t < best && Math.abs(s.x - o.x) + Math.abs(s.z - o.z) < 60) { best = t; hit = { k: 'station', id: s.id } } }
+  if (hit) return hit
+  if (d.y < 0) for (const w of POOLS) { const t = (w.y - o.y) / d.y; if (o.y > w.y && t < wall && t < DEEP) { const p = o.clone().addScaledVector(d, t); if (poolAt(p.x, p.z) === w) return { k: 'floor', p, n: new V(0, 1, 0), wet: true } } }
+  if (wall === Infinity || !up) return null
+  const p = o.clone().addScaledVector(d, wall), w = poolAt(p.x, p.z); return { k: 'floor', p, n: face.clone(), wet: !!w && p.y < w.y }
+}
+
+const VS = /* glsl */ `${HEAD}in vec3 position;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;uniform vec3 cameraPosition;uniform vec3 uAt;uniform vec3 uN;uniform vec4 uK;out vec2 vP;
+void main(){if(uK.x+uK.y+uK.z<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
+vec3 t=normalize(cross(uN,vec3(0.,0.,1.)+uN.zxy*.01)),b=cross(t,uN);float far=distance(cameraPosition,uAt),s=clamp(far/9.,1.,2.4);vP=position.xy*1.15;
+vec4 v=viewMatrix*vec4(uAt+(t*vP.x+b*vP.y)*s,1.);float l=length(v.xyz);v.xyz*=1.-min(.25,.08+.02*l)/max(l,.3); // a little nearer the eye, along the line of sight: it stays where it is in the picture and never sinks into uneven stone
+gl_Position=projectionMatrix*v;}`
+/** uK: the ring; the ripples; the cross of a place one cannot go to; and how far the ripples have run, 0 to 1. The ring has the size and colour of the one in the museum of clay. */
+const FS = /* glsl */ `${HEAD}in vec2 vP;out vec4 o;uniform vec4 uK;uniform float uExpo;
+float band(float r,float at,float half_,float w){float h=max(half_,w*.75);return smoothstep(h+w,h-w*.2,abs(r-at))*min(1.,.35+half_/h);}
+void main(){float r=length(vP),w=max(fwidth(r),1e-4);if(r>1.15)discard;
+float a=band(r,.2175,.0175,w)*uK.x,dark=smoothstep(.075,.0,abs(r-.2175))*uK.x;
+float k1=uK.w,k2=clamp(uK.w*1.35-.35,0.,1.);vec2 e=1.-(1.-vec2(k1,k2))*(1.-vec2(k1,k2));
+a+=band(r,mix(.2,1.05,e.x),mix(.022,.006,k1),w)*(1.-k1)*(1.-k1)*uK.y;if(k2>0.)a+=band(r,mix(.2,.72,e.y),mix(.018,.005,k2),w)*(1.-k2)*(1.-k2)*.7*uK.y;
+a+=smoothstep(.2,.0,r)*.22*(1.-k1)*uK.y;
+vec2 q=abs(vec2(vP.x+vP.y,vP.x-vP.y))*.7071;float x=min(max(q.x,q.y-.12),max(q.y,q.x-.12));a+=smoothstep(.016+w,.016-w*.3,x)*uK.z;
+a=min(a,1.);vec3 c=mix(vec3(1.,.955,.87),vec3(1.,.42,.24),clamp(uK.z,0.,1.));
+o=vec4(c*a*1.05/uExpo,min(.92,a*.85+dark*.22));}`
+
+/** One ring lying on the floor. */
+class Ring {
+  readonly at = new V()
+  readonly n = new V(0, 1, 0)
+  readonly k = new THREE.Vector4()
+  constructor(e: Engine, expo: THREE.IUniform) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3])
+    const m = new THREE.Mesh(g, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: FS, uniforms: { uAt: { value: this.at }, uN: { value: this.n }, uK: { value: this.k }, uExpo: expo }, transparent: true, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, depthWrite: false, side: THREE.DoubleSide }))
+    m.frustumCulled = false; m.renderOrder = 19; m.name = 'marks' /* left out of mirrors and reflections, as the masons' marks are */; e.scene.add(m)
+  }
+}
+const RIPPLE = 1.1
+/** The ring under the pointer, and the mark of a click. */
+export class FloorMarks {
+  private expo = { value: 1 }
+  private over: Ring
+  private goal: Ring
+  private nay: Ring
+  private want = 0
+  private since = 9
+  private refused = 9
+  private going = false
+  /** Nothing of this belongs in a photograph. */
+  veiled = false
+  constructor(private e: Engine) { this.over = new Ring(e, this.expo); this.goal = new Ring(e, this.expo); this.nay = new Ring(e, this.expo) }
+  hover(p: THREE.Vector3 | null, n?: THREE.Vector3) { this.want = p ? 0.55 : 0; if (p && n) { this.over.at.copy(p); this.over.n.copy(n) } }
+  /** Somebody is going there. */
+  go(p: { x: number; y: number; z: number }, n?: THREE.Vector3) { this.goal.at.set(p.x, p.y, p.z); if (n) this.goal.n.copy(n); else this.goal.n.set(0, 1, 0); this.since = 0; this.going = true }
+  /** The goal has moved to the nearest place there is; the ripple goes on. */
+  shift(p: { x: number; y: number; z: number }) { this.goal.at.set(p.x, p.y, p.z); this.goal.n.set(0, 1, 0) }
+  no(p: THREE.Vector3, n: THREE.Vector3) { this.nay.at.copy(p); this.nay.n.copy(n); this.refused = 0 }
+  /** Arrived, or changed one's mind. */
+  end() { this.going = false }
+  clear() { this.end(); this.want = 0; this.since = this.refused = 9; for (const r of [this.over, this.goal, this.nay]) r.k.set(0, 0, 0, 1) }
+  get showing() { return { over: this.over.k.x, goal: this.goal.k.x, ripple: this.since / RIPPLE, no: this.nay.k.z, at: this.goal.at.toArray() } }
+  update(dt: number) {
+    this.expo.value = Math.max(0.05, this.e.expo); this.since += dt; this.refused += dt; if (this.veiled) { for (const r of [this.over, this.goal, this.nay]) r.k.set(0, 0, 0, 1); return }
+    const soft = (v: number, to: number, s: number) => { const q = v + (to - v) * (1 - Math.exp(-dt * s)); return to === 0 && q < 0.01 ? 0 : q }
+    this.over.k.x = soft(this.over.k.x, this.want, 13) // clay: a fifth of the way each frame
+    const run = Math.min(1, this.since / RIPPLE); this.goal.k.set(this.going ? Math.max(soft(this.goal.k.x, 0.7, 10), 0.9 * (1 - run)) : soft(this.goal.k.x, 0, 7), run < 1 ? 0.95 : 0, 0, run)
+    const q = this.refused / 0.9; this.nay.k.set(q < 1 ? 0.6 * (1 - q) : 0, 0, q < 1 ? 0.95 * Math.min(1, (1 - q) * 2) : 0, 1)
+  }
+}

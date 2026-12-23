@@ -2,12 +2,13 @@
 import { MOMENTS, type MomentId } from '../world/moments'
 import { placesOf, plainId } from '../world/twins'
 import { daylight, holdHour, shine } from './daylight'
-import { Vector2, Vector3 } from 'three'
+import { Vector3 } from 'three'
 import type { Engine } from '../engine/engine'
 import { KEYS } from '../engine/film'
 import { get, set, subscribe, type Hour } from '../engine/state'
 import type { Piece } from '../world/collection'
 import { RIM, SLOT_BY_ID, STATION_BY_ID, STATIONS, walkable, ZONES, zoneAt, type Station, type ZoneId } from '../world/plan'
+import { beforeStation, beforeWork } from '../world/before'
 import { SITE } from '../../site'
 import { getPrefs } from './prefs'
 import type { Cue } from '../sound'
@@ -46,7 +47,7 @@ export const cue = (c: Cue) => { if (getPrefs().sound) noise?.(c) }
 /* ---- lifecycle */
 let idle = 0
 export function attach(e: Engine) {
-  engine = e; e.onAct = () => { const n = nearest(); if (n && 'station' in n) openStation(n.station) }
+  engine = e; e.visitor.onStation = openStation
   void fetch('/pieces/full.json').then((r) => (r.ok ? r.json() : {})).then((j: Record<string, number>) => { sizes = j }).catch(() => {})
   // The film as the page needs it: it can be paused, and with motion reduced it is shown as a sequence of still views.
   const step = e.film.update.bind(e.film); let clock = 0
@@ -163,19 +164,12 @@ export function takeStairs() {
 
 /** Stand in front of a work, as far back as its size asks for and the room allows. */
 export function standBefore(id: string) {
-  const p = get().pieces.find((x) => x.id === id), s = p && placesOf(p, get().pieces)[0]; if (p && s) face(s, Math.max(2, p.height * 1.25 + 0.6), s.y + p.height * 0.5)
+  const p = get().pieces.find((x) => x.id === id), s = p && placesOf(p, get().pieces)[0]; if (p && s) face(beforeWork(engine!.obstacles(), s, p.height), s.zone)
 }
 /** Stand in front of a demonstration, a game or the market desk. */
-function standAt(id: string) { const s = STATION_BY_ID[id]; if (s) face(s, s.r + (s.kind === 'making' ? 2.1 : 1.2), s.kind === 'making' ? 1.2 : 1.1) }
-/** `want` metres from something, on the side it faces, looking at the height that matters. */
-function face(s: { x: number; z: number; yaw: number; zone: ZoneId }, want: number, height: number) {
-  const e = engine!, obs = e.obstacles()
-  for (let r = 0; r < 14; r++) for (const turn of [0, 20, -20, 45, -45, 80, -80]) {
-    const d = want + (r % 2 ? 1 : -1) * Math.ceil(r / 2) * 0.35, a = ((s.yaw + turn) * Math.PI) / 180, x = s.x + Math.sin(a) * d, z = s.z - Math.cos(a) * d
-    if (d > 0.9 && walkable(x, z, obs) && zoneAt(x, z) === s.zone) { const eye = 1.66, dy = height - eye; e.teleport(x, z, s.yaw + turn + 180, Math.max(-30, Math.min(40, (Math.atan2(dy, d) * 180) / Math.PI))); return }
-  }
-  e.visitor.goTo(s.zone)
-}
+function standAt(id: string) { const s = STATION_BY_ID[id]; if (s) face(beforeStation(engine!.obstacles(), id), s.zone) }
+/** Stand there, or in the middle of the room if there is nowhere to stand before it. */
+function face(at: [number, number, number, number] | null, zone: ZoneId) { if (at) engine!.teleport(...at); else goRoom(zone) }
 export function visitPiece(id: string, open = false) { travel(() => standBefore(id), open ? () => engine?.openPiece(id) : undefined); setPage({ sheet: null }) }
 const FOLLOW = 1.8
 /** One step of walking along with somebody: on foot when they are near and in sight, by a cut when they are not. */
@@ -190,7 +184,8 @@ export function walkWith(x: number, z: number) {
 }
 /** "Take me there". */
 export function visitStation(id: string) { travel(() => standAt(id)); setPage({ sheet: null }) }
-export function openPiece(id: string) { setPage({ station: null }); engine?.openPiece(id) }
+/** Opens the work in front, or walks up to one that is farther off and opens it there. */
+export function openPiece(id: string) { setPage({ station: null }); engine?.visitor.approach(id) }
 
 /* ---- things to do */
 const REACH = 2.4
@@ -205,8 +200,9 @@ export function stationHere(): Station | null {
 export const stationAway = (s: Station) => { const p = engine?.visitor.pos; return p ? Math.hypot(s.x - p.x, s.z - p.z) - s.r : 1e9 }
 /** What Enter means here: the nearer of the station and the work in front. */
 export function nearest(): { station: string } | { piece: string } | null {
-  const w = get().near, st = page.near ? STATION_BY_ID[page.near] : null, p = w ? get().pieces.find((x) => x.id === w && !x.held) : null, v = engine?.visitor.pos
-  if (!st) return p ? { piece: p.id } : null
+  const w = get().near, over = engine?.visitor.aim, st = page.near ? STATION_BY_ID[page.near] : null, p = w ? get().pieces.find((x) => x.id === w && !x.held) : null, v = engine?.visitor.pos
+  if (over?.k === 'station' && over.id === page.near) return { station: over.id }
+  if (!st || (p && over?.k === 'work' && over.id === p.id)) return p ? { piece: p.id } : null // what the pointer is on comes before what merely stands near
   const s = p && engine?.stood(p.id)?.slot; if (!p || !s || !v) return { station: st.id }
   return Math.hypot(s.x - v.x, s.z - v.z) - s.r < stationAway(st) ? { piece: p.id } : { station: st.id }
 }
@@ -236,13 +232,19 @@ let sizes: Record<string, number> = {}
 /** True while the scan's every triangle is still on its way; false once it is here, or where this device or work has none. */
 export const detailComing = (id: string) => { const e = engine, q = e?.stood(id); return !!q && !q.full && e!.tier !== 'low' && !!sizes[q.piece.model.split('/').pop() ?? ''] }
 
-/** What a keyboard or touch visitor is facing. */
-const mid = new Vector2(0, 0), to = new Vector3(), dir = new Vector3()
+/** The work one stands before: near, on the side one looks to, with no wall between. The nearer and the straighter ahead wins, as in the museum of clay. */
+const eye = new Vector3(), dir = new Vector3()
 export function facing(): string | null {
-  const e = engine; if (!e || get().phase !== 'walk') return null
-  const hit = e.pick(mid, 6); if (hit) return plainId(hit.piece.id)
-  let best: string | null = null, score = 0.86; e.camera.getWorldDirection(dir)
-  for (const p of get().pieces) for (const s of p.held ? [] : placesOf(p, get().pieces)) { if (s.zone !== get().zone) continue; to.set(s.x, s.y + p.height / 2, s.z).sub(e.camera.position); const d = to.length(); if (d > 6) continue; const k = to.normalize().dot(dir) - d * 0.012; if (k > score) { score = k; best = p.id } }
+  const e = engine, c = e?.visitor.body?.c; if (!e || !c || get().phase !== 'walk') return null
+  const v = e.visitor, fx = Math.sin(v.yaw), fz = -Math.cos(v.yaw); let best: string | null = null, score = Infinity
+  for (const q of e.placed.values()) {
+    if (q.slot.zone !== get().zone) continue
+    const dx = q.slot.x - v.pos.x, dz = q.slot.z - v.pos.z, d = Math.hypot(dx, dz), gap = d - q.radius; if (gap > 3.4 || d < 0.2) continue
+    const ahead = (dx * fx + dz * fz) / d; if (ahead < 0.55) continue
+    const k = Math.max(0.2, gap) * (2 - ahead); if (k >= score) continue
+    eye.set(v.pos.x, v.pos.y + 1.66, v.pos.z); dir.set(q.slot.x, q.slot.y + q.piece.height / 2, q.slot.z).sub(eye); const l = dir.length(); if (c.cast(eye, dir.divideScalar(l), Math.max(0.1, l - q.radius - 0.2)) !== Infinity) continue
+    score = k; best = plainId(q.piece.id)
+  }
   return best
 }
 
@@ -251,8 +253,8 @@ export const save = (b: Blob, name: string) => { const a = document.createElemen
 /** The picture exactly as it is on the screen, at once. */
 export function saveView() {
   const e = engine; if (!e || page.photo) return
-  e.frame(1e-4); const s = get(); dispatchEvent(new Event('stone-shot'))
-  e.canvas.toBlob((b) => { if (b) { save(b, `${SITE.fileStem}-${s.open ?? s.zone}.jpg`); toast(tr().t('photo.saved')) } else toast(tr().t('photo.unsaved')) }, 'image/jpeg', 0.94)
+  const m = e.visitor.marks; if (m) { m.veiled = true; m.update(0) } e.frame(1e-4); const s = get(); dispatchEvent(new Event('stone-shot'))
+  e.canvas.toBlob((b) => { if (b) { save(b, `${SITE.fileStem}-${s.open ?? s.zone}.jpg`); toast(tr().t('photo.saved')) } else toast(tr().t('photo.unsaved')) }, 'image/jpeg', 0.94); if (m) m.veiled = false
 }
 let shutter: AbortController | null = null, taken: Blob | null = null
 /** The light tier's graphics cards are too slow to trace a picture. */
@@ -263,6 +265,7 @@ export async function photograph() {
   if (!canPhotograph() || get().phase !== 'walk') return saveView()
   const stop = (shutter = new AbortController()), zone = get().zone, room = tr().room(zone).name
   setPage({ sheet: null, photo: { stage: 'preparing', k: 0, url: '', room, name: `${SITE.fileStem}-${zone}.png` } })
+  const m = e.visitor.marks; e.visitor.halt(); m?.clear()
   try {
     const b = await e.photograph({ signal: stop.signal, type: 'image/png', onProgress: (k) => { const now = getPage().photo; if (k > 0 && now && !stop.signal.aborted) setPage({ photo: { ...now, stage: 'tracing', k } }) } })
     const now = getPage().photo

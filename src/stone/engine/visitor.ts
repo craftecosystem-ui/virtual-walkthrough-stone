@@ -1,17 +1,33 @@
 /**
- * The visitor, first person. The mouse turns the head (pointer lock), the keys walk, run, jump and swim; a drag, a thumb or
- * a click on the floor do the same for those who would rather. The body itself, its weight and what it meets, is world/body.ts.
+ * The visitor, first person. The pointer is always the visitor's own: a drag looks round, a click on the floor walks there by itself, a
+ * click on a work walks up to it and opens it. The keys walk, run, jump and swim; a thumb stick or a gamepad does the same. The body
+ * itself, its weight and what it meets, is world/body.ts; finding the way is world/way.ts.
  */
-import { plainId } from '../world/twins'
 import * as THREE from 'three'
-import { EYE, FALL, groundY, poolAt, SIDE, ZONES, zoneAt, zoneIn, type ZoneId } from '../world/plan'
+import { EYE, FALL, groundY, SIDE, STATION_BY_ID, ZONES, zoneAt, zoneIn, type ZoneId } from '../world/plan'
+import { Stroll, Way, type Route, type Spot } from '../world/way'
 import { Body, HARD, type Ask } from '../world/body'
 import type { Engine } from './engine'
 import { tell, type Surface } from './events'
-import { get, set } from './state'
+import { buzz } from './buzz'
+import { openPad } from './pad'
+import { beforeStation, beforeWork } from '../world/before'
+import { aimAt, FloorMarks, type Aim } from './walkto'
+import { get, set, subscribe } from './state'
 
 const typing = () => { const a = document.activeElement; return !!a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) }
-const UP = 1.45, clampPitch = (p: number) => Math.max(-UP, Math.min(UP, p)), ease = (k: number) => k * k * (3 - 2 * k)
+const UP = 1.45, clampPitch = (p: number) => Math.max(-UP, Math.min(UP, p)), ease = (k: number) => k * k * (3 - 2 * k), around = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+/** From the museum of clay: how far the view turns for a pixel of dragging (half as much again for a finger), how soon it follows, how fast the arrow keys turn it, and the least width a narrow screen shows, in degrees. */
+const LOOK = 0.0032, FINGER = 1.5, FOLLOW = 14, TURN = 1.6, WIDTH = 62
+/** A press that moves less than this many pixels is a click; a fingertip is less exact than a mouse. */
+const STEADY = 6, FINGERTIP = 12
+/** How near one stands to a work, from its side, for a click to open it without a walk. */
+const REACH = 2.6
+/** Milliseconds of a frame that finding the way may take. */
+const THINK = 4
+const upright = (aspect: number, own: number) => Math.min(aspect < 0.7 ? 96 : 80, Math.max(own, (2 * Math.atan(Math.tan((WIDTH * Math.PI) / 360) / aspect) * 180) / Math.PI))
+/** On the way somewhere by oneself. */
+interface Trip { to: Spot; /** as clicked */ hit: THREE.Vector3 | null; n: THREE.Vector3 | null; search: Generator<void, Route | null> | null; walk: Stroll | null; /** off every plan: straight on, and stop at an edge */ blind: boolean; face: { yaw: number; pitch: number } | null; then: (() => void) | null; id: string; tries: number; quiet: boolean }
 /** What is underfoot, for the ear. */
 export function surfaceAt(x: number, y: number, z: number): Surface {
   const zone = zoneIn(x, y + EYE, z)
@@ -34,7 +50,22 @@ export class Visitor {
   /** Eyelids: 1 open, 0 shut, over whatever else dims the picture. */
   lid = 1
   private keys = new Set<string>()
-  private goal: { x: number; z: number; wet: boolean } | null = null
+  private trip: Trip | null = null
+  private way: Way | null = null
+  marks: FloorMarks | null = null
+  /** Where the head is turning to; the view follows a moment later. */
+  private to = { yaw: 0, pitch: 0 }
+  private was = { yaw: 0, pitch: 0 }
+  /** The mouse over the picture, -1 to 1, or null when it is elsewhere or being dragged; and what it is over. */
+  private mouse: THREE.Vector2 | null = null
+  aim: Aim | null = null
+  /** The work under the mouse. */
+  get over() { return this.aim?.k === 'work' ? this.aim.id : null }
+  /** Leaning in, by the wheel or two fingers: 1 as one stands, up to 2.5 times nearer. */
+  private lean2 = 1
+  private near = 1
+  /** Set by the page: open the demonstration, game or desk one has walked up to. */
+  onStation: (id: string) => void = () => {}
   private eye = EYE
   private dip = 0
   private dipV = 0
@@ -43,62 +74,128 @@ export class Visitor {
   private bob = 0
   private wetFeet = 0
   private down = 0
-  private peek = 0
-  private drag: { id: number; x: number; y: number; moved: number } | null = null
+  private drag: { id: number; x: number; y: number; x0: number; y0: number; far: boolean; look: number } | null = null
+  private fingers = new Map<number, { x: number; y: number }>()
+  private pinch = 0
   private off: (() => void)[] = []
-  private lookV = new THREE.Vector2()
   /** Easing from where the camera was (a sculpture just put down) to the visitor's own eyes. */
   private glide: { p: THREE.Vector3; q: THREE.Quaternion; k: number } | null = null
   onStep: ((zone: ZoneId) => void) | null = null
   constructor(private e: Engine) {
-    const c = e.canvas, on = <K extends keyof WindowEventMap>(t: EventTarget, k: K | 'pointerlockchange' | 'pointerlockerror', f: (ev: WindowEventMap[K]) => void, o?: AddEventListenerOptions) => { t.addEventListener(k, f as EventListener, o); this.off.push(() => t.removeEventListener(k, f as EventListener)) }
-    on(window, 'keydown', (ev) => { if (typing() || ev.ctrlKey || ev.metaKey) return; this.keys.add(ev.code); if (/Arrow|Space/.test(ev.code)) ev.preventDefault(); if (/Key[WASD]|Arrow|Space/.test(ev.code)) this.goal = null })
-    on(window, 'keyup', (ev) => this.keys.delete(ev.code)); on(window, 'blur', () => this.keys.clear())
-    on(document, 'pointerlockchange', () => { const now = document.pointerLockElement === c; set({ locked: now }); this.drag = null; if (!now) c.style.cursor = 'grab' })
-    on(document, 'mousemove', (ev) => { if (!get().locked || get().phase !== 'walk' || Math.abs(ev.movementX) > 500 || Math.abs(ev.movementY) > 500) return; const k = 0.0021 * get().sense; this.yaw += ev.movementX * k; this.pitch = clampPitch(this.pitch - ev.movementY * k) })
-    on(c, 'pointerdown', (ev) => { if (get().locked) return; c.setPointerCapture(ev.pointerId); this.drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, moved: 0 } })
+    const c = e.canvas, on = <K extends keyof WindowEventMap>(t: EventTarget, k: K, f: (ev: WindowEventMap[K]) => void, o?: AddEventListenerOptions) => { t.addEventListener(k, f as EventListener, o); this.off.push(() => t.removeEventListener(k, f as EventListener)) }
+    on(window, 'keydown', (ev) => { if (ev.code === 'Escape') this.halt(); if (typing() || ev.ctrlKey || ev.metaKey) return; this.keys.add(ev.code); if (/Arrow|Space/.test(ev.code)) ev.preventDefault(); if (/Key[WASD]|Arrow|Space/.test(ev.code)) this.halt() })
+    on(window, 'keyup', (ev) => this.keys.delete(ev.code)); on(window, 'blur', () => { this.keys.clear(); this.fingers.clear(); this.drag = null; this.pinch = 0 })
+    const at = (ev: { clientX: number; clientY: number }) => { const r = c.getBoundingClientRect(); return new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, 1 - ((ev.clientY - r.top) / r.height) * 2) }
+    const span = () => { const [a, b] = [...this.fingers.values()]; return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) }
+    const grip = (ev: PointerEvent, far = false) => { this.drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY, far, look: LOOK * (ev.pointerType === 'touch' ? FINGER : 1) } }
+    on(c, 'pointerdown', (ev) => {
+      try { c.setPointerCapture(ev.pointerId) } catch { /* it has gone already */ }
+      if (ev.pointerType === 'touch') this.fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY })
+      if (this.fingers.size === 2) { this.pinch = span(); this.drag = null } else if (!this.drag && this.fingers.size < 2) grip(ev)
+    })
     on(c, 'pointermove', (ev) => {
-      const s = get(); if (s.locked) return
-      const r = c.getBoundingClientRect(), nx = ((ev.clientX - r.left) / r.width) * 2 - 1, ny = 1 - ((ev.clientY - r.top) / r.height) * 2
-      if (s.phase === 'inspect' && (!this.drag || ev.pointerType !== 'mouse')) e.lamp(nx * 0.95, ny * 0.95)
-      if (!this.drag) { if (s.phase === 'walk') { const q = e.pick(new THREE.Vector2(nx, ny)); set({ near: q ? plainId(q.piece.id) : null }); c.style.cursor = q ? 'pointer' : 'grab' } return }
-      if (ev.pointerId !== this.drag.id) return
-      const dx = ev.clientX - this.drag.x, dy = ev.clientY - this.drag.y; this.drag.x = ev.clientX; this.drag.y = ev.clientY; this.drag.moved += Math.abs(dx) + Math.abs(dy); const k = 2.1 / r.height
+      const s = get(), n = at(ev), f = this.fingers.get(ev.pointerId); if (f) { f.x = ev.clientX; f.y = ev.clientY }
+      if (this.pinch && this.fingers.size === 2) { const d = span(), k = this.pinch / d; this.pinch = d; if (s.phase === 'inspect') e.zoom(k); else if (s.phase === 'walk') this.closer(k); return }
+      if (s.phase === 'inspect' && (!this.drag || ev.pointerType !== 'mouse')) e.lamp(n.x * 0.95, n.y * 0.95)
+      if (!this.drag) { if (ev.pointerType === 'mouse') this.mouse = n; return }
+      const g = this.drag; if (ev.pointerId !== g.id) return
+      const dx = ev.clientX - g.x, dy = ev.clientY - g.y; g.x = ev.clientX; g.y = ev.clientY
+      if (!g.far && Math.hypot(g.x - g.x0, g.y - g.y0) > (ev.pointerType === 'mouse' ? STEADY : FINGERTIP)) { g.far = true; if (s.phase === 'walk') { this.halt(); this.point(null); c.style.cursor = 'grabbing' } }
       if (s.phase === 'inspect') e.orbit(-dx * 0.006, dy * 0.004)
-      else if (s.phase === 'walk') { this.yaw -= dx * k; this.pitch = clampPitch(this.pitch + dy * k); this.lookV.set(-dx * k, dy * k) }
+      else if (s.phase === 'walk') this.look(-dx * g.look * s.sense, dy * g.look * s.sense)
     })
-    on(c, 'click', (ev) => { if (get().locked && get().phase === 'walk' && (ev as MouseEvent).button === 0) { const q = this.gaze(); if (q) e.openPiece(q); else e.onAct() } })
     on(c, 'pointerup', (ev) => {
-      const d = this.drag; this.drag = null; if (!d || d.moved > 8 || get().phase !== 'walk') return
-      const r = c.getBoundingClientRect(), n = new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, 1 - ((ev.clientY - r.top) / r.height) * 2), q = e.pick(n)
-      if (q) return e.openPiece(q.piece.id)
-      if (ev.pointerType === 'mouse' && get().mouse) return void this.lock().then((ok) => { if (!ok) this.clicked(n) })
-      this.clicked(n)
+      this.fingers.delete(ev.pointerId); if (this.pinch) { this.pinch = 0; const left = [...this.fingers][0]; if (left) this.drag = { id: left[0], x: left[1].x, y: left[1].y, x0: left[1].x, y0: left[1].y, far: true, look: LOOK * FINGER }; return }
+      const g = this.drag; if (!g || g.id !== ev.pointerId) return; this.drag = null; if (ev.pointerType === 'mouse') { this.mouse = at(ev); c.style.cursor = 'grab' }
+      if (!g.far && ev.button === 0 && get().phase === 'walk') this.click(at(ev))
     })
-    on(c, 'pointercancel', () => { this.drag = null })
-    on(c, 'wheel', (ev) => { if (get().phase === 'inspect') { ev.preventDefault(); e.zoom(Math.exp(ev.deltaY * 0.001)) } }, { passive: false })
+    on(c, 'pointercancel', (ev) => { this.fingers.delete(ev.pointerId); this.pinch = 0; if (this.drag?.id === ev.pointerId) this.drag = null })
+    on(c, 'pointerleave', () => { this.mouse = null })
+    // the wheel, or two fingers on a trackpad, bring a work in the hand nearer; on foot one leans in, and stepping off ends it
+    on(c, 'wheel', (ev) => { const p = get().phase; if (p !== 'inspect' && p !== 'walk') return; ev.preventDefault(); const k = Math.exp(Math.max(-120, Math.min(120, ev.deltaMode ? ev.deltaY * 30 : ev.deltaY)) * (ev.ctrlKey ? 0.01 : 0.001)); if (p === 'inspect') e.zoom(k); else this.closer(k) }, { passive: false })
+    this.off.push(openPad(e), subscribe(() => { const p = get().phase; if (p === this.phase) return; this.phase = p; if (p !== 'walk') { this.halt(); this.point(null); this.marks?.clear(); this.lean2 = this.near = 1 } if (p === 'inspect') this.level() }))
   }
-  /** Let the mouse turn the head. The browser may say no; then dragging and clicking still work. */
-  async lock(): Promise<boolean> {
-    const c = this.e.canvas; if (document.pointerLockElement === c) return true; if (!c.requestPointerLock) return false
-    try { await c.requestPointerLock(); await new Promise((r) => setTimeout(r, 0)); return document.pointerLockElement === c } catch { return false }
+  private phase = get().phase
+  /** A work in the hand is seen through the engine's own lens; a tall screen's wider one for walking closes gently to it. */
+  private level() { const c = this.e.camera, a = c.fov, t0 = performance.now(), run = () => { if (get().phase !== 'inspect') return; const k = Math.min(1, (performance.now() - t0) / 450); c.fov = a + (this.e.fov - a) * ease(k); c.updateProjectionMatrix(); if (k < 1) requestAnimationFrame(run) }; if (Math.abs(a - this.e.fov) > 0.1) run() }
+  /** Turn the head by so much. */
+  look(dyaw: number, dpitch: number) { this.to.yaw += dyaw / this.near; this.to.pitch = clampPitch(this.to.pitch + dpitch / this.near) }
+  private closer(k: number) { this.lean2 = Math.max(1, Math.min(2.5, this.lean2 / k)) }
+  private point(a: Aim | null) {
+    const was = this.over; this.aim = a; if (this.over && this.over !== was) set({ near: this.over }) // its name shows at once; the page looks for what is near by itself
+    const swims = !!this.body && this.body.wet !== 'dry', floor = a?.k === 'floor' && (!a.wet || swims) ? a : null
+    this.marks?.hover(floor && floor.p, floor?.n); if (this.mouse && !this.drag) this.e.canvas.style.cursor = a?.k === 'work' || a?.k === 'station' ? 'pointer' : floor ? 'default' : 'grab'
   }
-  unlock() { if (document.pointerLockElement === this.e.canvas) document.exitPointerLock() }
-  private gaze() { const q = this.e.pick(new THREE.Vector2(0, 0), 7); return q ? plainId(q.piece.id) : null }
-  /** Walk to a point on the floor that was clicked or tapped. */
-  private clicked(n: THREE.Vector2) {
-    const b = this.body; if (!b) return; const r = new THREE.Raycaster(), f = new THREE.Vector3(); r.setFromCamera(n, this.e.camera); const d = b.c.cast(r.ray.origin, r.ray.direction, 45, f), o = r.ray.at(d, new THREE.Vector3()), w = poolAt(o.x, o.z)
-    if (d < Infinity && f.y > 0.6) this.goal = { x: o.x, z: o.z, wet: !!w && o.y < w.y }
+
+  /* ---- going somewhere by oneself */
+
+  /** A click or a tap, wherever it lands. */
+  private click(n: THREE.Vector2) {
+    const a = aimAt(this.e, n); if (!a) return
+    if (a.k === 'work') { if (a.far) this.e.openPiece(a.id); else this.approach(a.id) } else if (a.k === 'station') this.approachStation(a.id)
+    else { buzz('floor'); this.set({ to: { x: a.p.x, y: a.p.y, z: a.p.z }, hit: a.p, n: a.n }) }
+  }
+  private set(t: Pick<Trip, 'to'> & Partial<Trip>) {
+    const b = this.body; if (!b) return; const u: Trip = { hit: null, n: null, search: null, walk: null, blind: false, face: null, then: null, id: '', tries: 0, quiet: false, ...t }
+    this.trip = u; if (!u.quiet) this.marks?.go(u.to, u.n ?? undefined); if (b.wet === 'dry') this.think(u)
+  }
+  private think(t: Trip) { const p = this.body!.p; t.walk = null; t.search = this.way!.search({ x: p.x, y: p.y, z: p.z }, t.to) }
+  /** Stay where one is after all. */
+  halt() { if (this.trip) { this.trip = null; this.marks?.end() } }
+  /** Whether one is on the way somewhere, and where to. */
+  get going(): Spot | null { return this.trip?.to ?? null }
+  /** Walk up to a work, turn to it and open it. Near enough already, or asked a second time on the way, it opens at once. */
+  approach(id: string) {
+    const e = this.e, q = e.stood(id); if (!q) return; const open = () => { buzz('work'); e.openPiece(id) }
+    if (this.trip?.id === id || (Math.hypot(q.slot.x - this.pos.x, q.slot.z - this.pos.z) - q.radius < REACH && Math.abs(groundY(q.slot.x, q.slot.z) - this.pos.y) < 2)) return open()
+    this.stand(beforeWork(e.obstacles(), q.slot, q.piece.height), id, () => { if (Math.hypot(q.slot.x - this.pos.x, q.slot.z - this.pos.z) - q.radius < 7) open() }, open)
+  }
+  approachStation(id: string) {
+    const s = STATION_BY_ID[id]; if (!s) return; const open = () => { buzz('work'); this.onStation(id) }
+    if (this.trip?.id === id || Math.hypot(s.x - this.pos.x, s.z - this.pos.z) - s.r < REACH) return open()
+    this.stand(beforeStation(this.e.obstacles(), id), id, () => { if (Math.hypot(s.x - this.pos.x, s.z - this.pos.z) - s.r < 5) open() }, open)
+  }
+  private stand(at: [number, number, number, number] | null, id: string, then: () => void, now: () => void) {
+    if (!at) return now(); const [x, z, yaw, pitch] = at
+    if (get().still) { this.place(x, z, yaw, pitch); return now() } // no gliding: one is simply there, as in the museum of clay
+    this.set({ to: { x, y: groundY(x, z), z }, face: { yaw: (yaw * Math.PI) / 180, pitch: (pitch * Math.PI) / 180 }, then, id })
+  }
+  /** Walk along with somebody: called again and again as they move, so the pace is kept and no mark is made. */
+  walkTo(x: number, z: number) { const p = this.body?.p; if (!p) return; const on = this.trip?.quiet ? this.trip.walk?.time ?? 0 : 0, to = { x, y: groundY(x, z), z }; this.trip = { to, hit: null, n: null, search: null, walk: new Stroll([to], p, on), blind: false, face: null, then: null, id: '', tries: 1, quiet: true } }
+  /** One frame of a trip: think, walk, turn. */
+  private travel(t: Trip, dt: number, ask: Ask) {
+    const b = this.body!, p = b.p
+    if (b.wet !== 'dry') { // in the water there is nothing to walk round: make for it, and the hands find the edge
+      const dx = t.to.x - p.x, dz = t.to.z - p.z, d = Math.hypot(dx, dz); t.search = t.walk = null; if (d < 0.5 || b.jammed > 1.5) return this.halt()
+      const s = Math.min(1, d / 0.8 + 0.2); ask.x = (dx / d) * s; ask.z = (dz / d) * s; ask.pitch = 0; return
+    }
+    if (!t.search && !t.walk) { if (b.onFloor) this.think(t); return }
+    if (t.search) {
+      const t0 = performance.now(); let r = t.search.next(); while (!r.done && performance.now() - t0 < THINK) r = t.search.next()
+      if (!r.done) return; t.search = null; const way = r.value
+      if (!way) { t.walk = new Stroll([t.to], p); t.blind = true }
+      else {
+        const end = way.path[way.path.length - 1], off = (q: Spot) => Math.hypot(q.x - t.to.x, q.z - t.to.z) + Math.abs(q.y - t.to.y)
+        if (!way.whole && !t.tries && !t.quiet) { if (t.hit && t.n) this.marks?.no(t.hit, t.n); buzz('no'); if (off(p) - off(end) < 0.6) return this.halt() }
+        if (!t.quiet && (!way.whole || Math.hypot(end.x - t.to.x, end.z - t.to.z) > 0.05)) this.marks?.shift(end); t.walk = new Stroll(way.path, p)
+      }
+    }
+    const w = t.walk!; if (t.blind && b.onFloor && w.left(b) > 0.9) { const q = w.end, d = Math.hypot(q.x - p.x, q.z - p.z); if (b.c.floor(p.x + ((q.x - p.x) / d) * 0.8, p.y + 0.9, p.z + ((q.z - p.z) / d) * 0.8, 2.1) === -Infinity) return this.halt() }
+    const is = w.step(b, dt, ask)
+    if (is === 'stuck') { if (t.tries++ || t.blind) this.halt(); else this.think(t); return }
+    // straight across a floor the head stays where it is; round a corner it turns to see where one goes; before a work it turns to the work
+    const turn = (yaw: number, k: number) => { this.to.yaw += around(yaw - this.to.yaw) * (1 - Math.exp(-dt * k)) }
+    if (t.face && w.last) { turn(t.face.yaw, 4); this.to.pitch += (t.face.pitch - this.to.pitch) * (1 - Math.exp(-dt * 4)) }
+    else if (!get().still && (w.path.length > 1 || t.face) && w.left(b) > 1.2) { const q = w.ahead(b), yaw = Math.atan2(q.x - p.x, -(q.z - p.z)); if (Math.abs(around(yaw - this.to.yaw)) > 0.12) turn(yaw, 2.6) }
+    if (is === 'there' && (!t.face || Math.abs(around(t.face.yaw - this.yaw)) < 0.03)) { const then = t.then; this.halt(); then?.() }
   }
   /** Stand somewhere: on the plan's own floor there, or at a height of one's own choosing. */
   place(x: number, z: number, yaw: number, pitch = 0, y = groundY(x, z)) {
-    this.yaw = (yaw * Math.PI) / 180; this.pitch = (pitch * Math.PI) / 180; this.goal = null; this.lookV.set(0, 0); this.dip = this.dipV = this.lean = this.down = 0; this.lid = 1; this.glide = null; this.eye = EYE
+    this.yaw = (yaw * Math.PI) / 180; this.pitch = (pitch * Math.PI) / 180; this.halt(); this.lean2 = this.near = 1; this.dip = this.dipV = this.lean = this.down = 0; this.lid = 1; this.glide = null; this.eye = EYE
     if (this.body) { this.body.place(x, y, z); this.pos.copy(this.body.p) } else this.pos.set(x, y, z)
     this.update(0)
   }
   goTo(z: ZoneId) { const q = ZONES.find((k) => k.id === z)!.arrive; this.place(...q) }
-  /** Walk there on foot, as if the floor had been clicked. */
-  walkTo(x: number, z: number) { this.goal = { x, z, wet: false } }
   /** Come back to one's own eyes from wherever the camera is. */
   from(c: THREE.Camera) { if (!get().still) this.glide = { p: c.position.clone(), q: c.quaternion.clone(), k: 0 } }
 
@@ -106,30 +203,27 @@ export class Visitor {
   private want(dt: number, act: boolean): Ask {
     const k = this.keys, ask: Ask = { x: 0, z: 0, run: false, jump: false, down: false, pitch: this.pitch }; if (!act || typing()) return ask
     const has = (...a: string[]) => a.some((q) => k.has(q)), fz = +has('KeyW', 'ArrowUp') - +has('KeyS', 'ArrowDown') - this.stick.y, fx = +has('KeyD') - +has('KeyA') + this.stick.x, len = Math.hypot(fx, fz)
-    this.yaw += (+has('ArrowRight') - +has('ArrowLeft')) * dt * 1.7; ask.run = has('ShiftLeft', 'ShiftRight') || Math.hypot(this.stick.x, this.stick.y) > 0.97; ask.jump = has('Space') || this.hop; ask.down = has('KeyC')
-    if (len > 0.05) { const a = Math.min(1, len) / len; this.goal = null; ask.x = (Math.cos(this.yaw) * fx + Math.sin(this.yaw) * fz) * a; ask.z = (Math.sin(this.yaw) * fx - Math.cos(this.yaw) * fz) * a; if (fz < 0) ask.pitch = -ask.pitch }
-    else if (this.goal) {
-      const b = this.body!, g = this.goal, dx = g.x - b.p.x, dz = g.z - b.p.z, d = Math.hypot(dx, dz), ux = dx / (d || 1), uz = dz / (d || 1)
-      // a clicked floor is not a wish to fall into the moat on the way there
-      const edge = !g.wet && b.onFloor && d > 0.9 && b.c.floor(b.p.x + ux * 0.8, b.p.y + 0.9, b.p.z + uz * 0.8, 2.1) === -Infinity
-      if (d < 0.3 || b.jammed > 0.5 || edge) this.goal = null; else { const s = Math.min(1, (d * 1.7 + 0.5) / 3.1); ask.x = ux * s; ask.z = uz * s; ask.run = d > 9; ask.pitch = 0 }
-    }
+    const turn = +has('ArrowRight') - +has('ArrowLeft'); if (turn) { this.halt(); this.look(turn * dt * TURN, 0) }
+    ask.run = has('ShiftLeft', 'ShiftRight') || Math.hypot(this.stick.x, this.stick.y) > 0.97; ask.jump = has('Space') || this.hop; ask.down = has('KeyC')
+    if (len > 0.05) { const a = Math.min(1, len) / len; this.halt(); this.lean2 = 1; ask.x = (Math.cos(this.yaw) * fx + Math.sin(this.yaw) * fz) * a; ask.z = (Math.sin(this.yaw) * fx - Math.cos(this.yaw) * fz) * a; if (fz < 0) ask.pitch = -ask.pitch }
+    else if (ask.jump) this.halt()
+    else if (this.trip) { this.lean2 = 1; this.travel(this.trip, dt, ask) }
     return ask
   }
 
   update(dt: number) {
     const s = get(), c = this.e.camera, act = s.phase === 'walk' && this.down <= 0, b = this.body
-    if (!this.drag) { this.yaw += this.lookV.x; this.pitch = clampPitch(this.pitch + this.lookV.y); this.lookV.multiplyScalar(Math.exp(-dt * 9)) }
+    if (this.yaw !== this.was.yaw || this.pitch !== this.was.pitch) { this.to.yaw = this.yaw; this.to.pitch = this.pitch } // somebody else has turned the head
     if (b && dt > 0) {
       const y0 = b.p.y, was = b.onFloor, ask = this.want(dt, act)
       // under the great fall the water leans on one
       const sheet = Math.abs(b.p.x) < FALL.half - 0.4 && b.p.z < FALL.z + FALL.ledge + 2.6 && b.p.z > FALL.z + 1.2 && b.p.y < FALL.ledgeY; b.wind.set(0, 0, sheet ? 5 : 0)
       if (!s.ghost) b.step(dt, ask)
-      if (this.goal && b.climb >= 0) this.goal = null
       if (was && b.onFloor) this.eye -= b.p.y - y0 // the legs take up a step; the eyes follow
       if (b.fell) { this.down = 1.5; b.fell = 0 }
       this.pos.copy(b.p); if (s.wet !== b.wet) set({ wet: b.wet })
     }
+    { const k = 1 - Math.exp(-dt * FOLLOW); this.yaw += (this.to.yaw - this.yaw) * k; this.pitch += (this.to.pitch - this.pitch) * k; this.was.yaw = this.yaw; this.was.pitch = this.pitch }
     // a long fall ends in the dark, and then on one's feet
     if (this.down > 0) { this.down -= dt; this.lid = this.down > 0.75 ? Math.max(0, this.lid - dt * 14) : Math.min(1, 1 - this.down / 0.75); if (this.down <= 0) this.lid = 1 }
     const speed = b ? Math.hypot(b.v.x, b.v.z) : 0, floor = !!b?.onFloor && b.wet !== 'swim' && b.wet !== 'under', calm = s.still
@@ -142,16 +236,19 @@ export class Visitor {
     c.rotation.set(this.pitch + (calm ? 0 : this.dip * 0.22), -this.yaw, this.lean, 'YXZ')
     if (this.glide) { const g = this.glide; g.k = Math.min(1, g.k + dt / 0.7); const q = ease(g.k); c.position.lerpVectors(g.p, c.position, q); c.quaternion.slerpQuaternions(g.q, c.quaternion, q); if (g.k >= 1) this.glide = null }
     // running opens the view a little, and so does falling
-    const open = calm || !b ? 0 : Math.min(1, Math.max(0, (speed - 3.4) / 2.5)) * 5 + Math.min(9, Math.max(0, -b.v.y - 9) * 0.5); this.wide += (open - this.wide) * (1 - Math.exp(-dt * 4)); const fov = this.e.fov + this.wide; if (Math.abs(c.fov - fov) > 0.02) { c.fov = fov; c.updateProjectionMatrix() }
+    const open = calm || !b ? 0 : Math.min(1, Math.max(0, (speed - 3.4) / 2.5)) * 5 + Math.min(9, Math.max(0, -b.v.y - 9) * 0.5); this.wide += (open - this.wide) * (1 - Math.exp(-dt * 4)); 
+    this.near += (this.lean2 - this.near) * (calm ? 1 : 1 - Math.exp(-dt * 8)); const own = upright(c.aspect, this.e.fov) + this.wide, fov = this.near > 1.001 ? (Math.atan(Math.tan((own * Math.PI) / 360) / this.near) * 360) / Math.PI : own; if (Math.abs(c.fov - fov) > 0.02) { c.fov = dt && !calm ? c.fov + (fov - c.fov) * (1 - Math.exp(-dt * 14)) : fov; c.updateProjectionMatrix() }
     c.updateMatrixWorld()
-    if (act && (this.peek -= dt) <= 0) { this.peek = 0.12; if (s.locked || this.e.touch) set({ near: this.gaze() }) }
+    if (act && this.mouse && !this.drag) this.point(aimAt(this.e, this.mouse)); else if (this.aim) this.point(null)
+    this.marks?.update(dt)
   }
   /** The body's news, on its way to the ears, the water and the page. */
   attach(b: Body) {
-    this.body = b; b.surface = (x, y, z) => { const s = surfaceAt(x, y, z); return this.wetFeet > 0 && s !== 'earth' && s !== 'grit' ? 'wet' : s }
+    this.body = b; this.way = new Way(b.c); this.marks ??= new FloorMarks(this.e); b.surface = (x, y, z) => { const s = surfaceAt(x, y, z); return this.wetFeet > 0 && s !== 'earth' && s !== 'grit' ? 'wet' : s }
     b.tell = (m) => {
-      if (m.k === 'land') { this.dipV -= Math.min(3.4, m.speed * 0.17); if (m.speed > HARD && m.depth < 0.7) this.lookV.set(0, 0) }
-      if (m.k === 'splash' && !m.out) this.dipV -= Math.min(1.6, m.speed * 0.06)
+      if (m.k === 'land') { this.dipV -= Math.min(3.4, m.speed * 0.17); if (m.speed > 6) buzz('land', Math.min(3, m.speed / 8)); if (m.speed > HARD && m.depth < 0.7) { this.to.yaw = this.yaw; this.to.pitch = this.pitch } }
+      if (m.k === 'splash' && !m.out) { this.dipV -= Math.min(1.6, m.speed * 0.06); buzz('splash', 1 + Math.min(1.5, m.speed / 10)) }
+      if (m.k === 'climb') buzz('climb'); if (m.k === 'mark') buzz('mark')
       if (m.k === 'step') { this.wetFeet = m.depth > 0.02 ? 24 : Math.max(0, this.wetFeet - 1); this.onStep?.(get().zone) }
       if (m.k === 'stroke' || m.k === 'under') this.wetFeet = 30
       tell(m)
@@ -159,5 +256,5 @@ export class Visitor {
   }
   /** How wet the soles still are, 0 to 1, for the prints they leave. */
   get drip() { return Math.min(1, this.wetFeet / 24) }
-  dispose() { this.unlock(); this.off.forEach((f) => f()) }
+  dispose() { this.off.forEach((f) => f()) }
 }
