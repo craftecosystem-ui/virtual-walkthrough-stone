@@ -34,7 +34,7 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Light and picture | Quality chosen for the device | T C, four | Yes | Auto, Low, Medium, High and Ultra at the top right. In Auto the resolution also follows the frame rate |
 | Light and picture | A film on a theatre screen, projected kiln film | T C | No | There is no theatre. The six demonstrations show the craft in the room instead |
 | Works | Open, turn and zoom a work | T C | Yes | In the full light of its own room, with more light or a lamp of one's own for those who want it |
-| Works | Deep zoom into flat images | T C | No, for visitors | Every work here is a scan in the round, and one goes nearer to the stone itself. The studio's tiler is still there |
+| Works | Deep zoom | T C | Yes, into the stone itself | *Look closely* on an opened work, or `C`: up to sixteen times nearer, with a measure in the work's own centimetres where its true size is known. It draws the whole scan, not a photograph. `src/stone/closer` |
 | Works | 3D scan import | T C | Yes | The studio, *Capture tools* and *Museum* |
 | Works | Automatic picture frames, hanging cloth, wall panels | T C | Cloth only | Dyed cotton under the Bazaar's ceiling. No picture frames or panels: the works are sculpture |
 | Works | The 21 clay traditions, silent until confirmed | C | The rule, yes | Works the workshop has not confirmed say so, and doubtful ones are held back |

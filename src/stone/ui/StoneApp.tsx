@@ -11,6 +11,7 @@ import { HuntWatch } from '../games/hunt/HuntSection'
 import { LiveSection, LiveWatch } from '../live-visitors/Panels'
 import { CardSheet } from './Card'
 import { getDesk, openDesk } from './desk'
+import { Closer } from '../closer/Closer'
 import { Film } from './Film'
 import { GuideCard } from '../tour/GuideCard'
 import { holdGuide, lastStop, nextStop, startGuide, stopGuide } from '../tour/guide'
@@ -133,7 +134,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     if (s === 'film') { if (k === 'escape') leaveFilm(); else if (k === ' ') { ev.preventDefault(); setPage({ paused: !getPage().paused }) } return }
     if (s === 'inspect') {
       const d = ({ arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, 1], arrowdown: [0, -1] } as Record<string, [number, number]>)[k]
-      if (k === 'escape') closePiece(); else if (k === '+' || k === '=') e?.zoom(0.88); else if (k === '-') e?.zoom(1.14); else if (k === 'n') nextPiece(1); else if (k === 'p') setPage({ shoot: true })
+      if (k === 'escape') closePiece(); else if (k === '+' || k === '=') e?.zoom(0.88); else if (k === '-') e?.zoom(1.14); else if (k === 'n') nextPiece(1); else if (k === 'c') setPage({ closer: true }); else if (k === 'p') setPage({ shoot: true })
       else if (d) { ev.preventDefault(); if (ev.shiftKey) { lampAt.x = Math.max(-0.95, Math.min(0.95, lampAt.x + d[0] * 0.1)); lampAt.y = Math.max(-0.95, Math.min(0.95, lampAt.y + d[1] * 0.1)); e?.lamp(lampAt.x, lampAt.y) } else e?.orbit(d[0] * 0.12, d[1] * 0.08) }
       return
     }
@@ -159,13 +160,14 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     <main className="st" lang={lang} data-phase={phase} data-shoot={page.shoot || undefined}>
       <div ref={host} className="st-canvas" onPointerDownCapture={(e) => { if (skipFlight()) e.stopPropagation() }} />
       {!shots && <>
-        <div className={`ui-root${page.shoot ? ' is-photo' : ''}`} data-ui onClick={(e) => { if (e.detail && (e.target as Element).closest('.ui-hud__actions > .ui-icon-btn, .ui-hud__fold > .ui-icon-btn, .ui-map')) host.current?.querySelector('canvas')?.focus({ preventScroll: true }) }}>
+        <div className={`ui-root${page.shoot ? ' is-photo' : page.closer ? ' is-closer' : ''}`} data-ui onClick={(e) => { if (e.detail && (e.target as Element).closest('.ui-hud__actions > .ui-icon-btn, .ui-hud__fold > .ui-icon-btn, .ui-map')) host.current?.querySelector('canvas')?.focus({ preventScroll: true }) }}>
           {(inside || (phase === 'film' && page.film === 'tour')) && <Hud hush={hush} company={company} />}
           {inside && <MapCard yields={phase === 'inspect' || !!page.station || !!page.sheet} />}
           {phase === 'walk' && !page.station && page.guide && <GuideCard />}
           {phase === 'walk' && !page.station && <>{!page.guide && <Prompt />}{!page.photo && !page.guide && <Hint />}{touch && <><Stick /><Hop /></>}</>}
           {phase === 'walk' && page.station && <StationPanel id={page.station} />}
           {phase === 'inspect' && <Inspect />}
+          {phase === 'inspect' && page.closer && <Closer />}
           {phase === 'walk' && !page.station && <Drawers sheet={page.sheet} company={company} />}
           {phase === 'film' && <Film />}
           <Bringing />

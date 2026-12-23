@@ -19,12 +19,12 @@ import { Drawer } from './Drawer'
 import { IconBook, IconCamera, IconCube, IconHeart, IconHelp, IconMap, IconTour, IconUser } from './icons'
 import { AtmospherePart, LampPart, MapPart, MomentsPart, QualityPart, SoundPart } from './Menus'
 import { SEALS } from './passport'
-import { copyLink, playFilm, saveView, setPage, visitRoom, visitSpot, visitStation, type Sheet } from './session'
-import { IconEye, IconFilm, IconLink, IconPassport, IconPeople, IconPicture, IconPin, IconTodo, IconVR, IconWorks } from './stoneIcons'
+import { copyLink, lookClosely, playFilm, saveView, setPage, visitRoom, visitSpot, visitStation, type Sheet } from './session'
+import { IconEye, IconFilm, IconLens, IconLink, IconPassport, IconPeople, IconPicture, IconPin, IconTodo, IconVR, IconWorks } from './stoneIcons'
 import { useStamps } from './Todo'
 
 /** What an entry may ask about before it shows itself. */
-interface Now { online: boolean; user: boolean; company: boolean; hunting: boolean; touring: boolean; kept: number; seals: number }
+interface Now { online: boolean; user: boolean; company: boolean; hunting: boolean; touring: boolean; kept: number; seals: number; near: boolean }
 interface Entry { id: string; in: Key; name: Key; icon?: ComponentType; key?: string; note?: (n: Now) => ReactNode; go?: () => void; body?: ComponentType; when?: (n: Now) => boolean }
 const open = (sheet: Sheet) => () => setPage({ sheet, kept: false }), away = (f: () => void) => () => { setPage({ sheet: null }); f() }
 /** The order here is the order in the panel; a new `in` makes a new section. */
@@ -33,6 +33,7 @@ export const ENTRIES: Entry[] = [
   { id: 'tour', in: 'panel.now', name: 'live.title', body: LiveTour, when: (n) => n.touring },
   { id: 'works', in: 'panel.see', name: 'bar.works', icon: IconWorks, key: 'L', go: open('works') },
   { id: 'kept', in: 'panel.see', name: 'account.kept', icon: IconHeart, note: (n) => n.kept, go: () => setPage({ sheet: 'works', kept: true }), when: (n) => n.kept > 0 },
+  { id: 'closer', in: 'panel.see', name: 'closer.title', icon: IconLens, go: lookClosely, when: (n) => n.near },
   { id: 'todo', in: 'panel.see', name: 'todo.title', icon: IconTodo, key: 'T', go: open('todo') },
   { id: 'eye', in: 'panel.see', name: 'panel.eye', icon: IconEye, go: () => visitStation('game-hunt'), when: (n) => !n.hunting },
   { id: 'passport', in: 'panel.see', name: 'pass.title', icon: IconPassport, key: 'K', note: (n) => `${n.seals}/${SEALS.length}`, go: open('passport') },
@@ -67,8 +68,8 @@ export function Row({ icon: Icon, mark, label, title, note, onClick, current, id
   )
 }
 export function MenuDrawer({ company }: { company: boolean }) {
-  const { t, room } = useT(), zone = useStone((s) => s.zone), { online, user, kept } = useDesk(), v = useLive(), hunt = useHunt()
-  const now: Now = { online: !!online, user: !!user, company, hunting: hunt.on, touring: touring(v), kept: kept.size, seals: Object.keys(useStamps()).length }
+  const { t, room } = useT(), zone = useStone((s) => s.zone), { online, user, kept } = useDesk(), v = useLive(), hunt = useHunt(), near = useStone((s) => !!s.near && s.phase === 'walk')
+  const now: Now = { online: !!online, user: !!user, company, hunting: hunt.on, touring: touring(v), kept: kept.size, seals: Object.keys(useStamps()).length, near }
   const parts = new Map<Key, Entry[]>(); for (const e of ENTRIES) if (!e.when || e.when(now)) parts.set(e.in, [...(parts.get(e.in) ?? []), e])
   const rooms = <section key="rooms" className="st-part" aria-labelledby="st-p-rooms"><h3 id="st-p-rooms" className="ui-kicker">{t('pass.rooms')}</h3><ul className="ui-favs">{ZONES.map((z, i) => <Row key={z.id} id={`room-${z.id}`} mark={String(i + 1).padStart(2, '0')} title={room(z.id).name} current={zone === z.id} label={zone === z.id ? t('plan.here') : undefined} onClick={() => visitRoom(z.id)} />)}</ul></section>
   return (

@@ -9,12 +9,14 @@ import { makeCard } from './Card'
 import { licenceUrl, scaleNote, sourceLink } from './content'
 import { keep, useDesk } from './desk'
 import { Thread } from './GuestBook'
-import { closePiece, cue, current, detailComing, neighbours, visitPiece } from './session'
+import { usePage } from './Hud'
+import { closePiece, cue, current, detailComing, neighbours, setPage, visitPiece } from './session'
+import { IconLens } from './stoneIcons'
 
 const LAMPS: [Key, number, number][] = [['lamp.left', -0.95, 0.15], ['lamp.above', 0, 0.95], ['lamp.right', 0.95, 0.15], ['lamp.front', 0.05, 0.1]]
 /** A work, close to, in the light of its own room; a lamp of one's own is there for those who want it. */
 export function Inspect() {
-  const w = useT(), { t, room } = w, zone = useStone((s) => s.zone), { kept, online } = useDesk(), [notes, setNotes] = useState(false)
+  const w = useT(), { t, room } = w, { closer } = usePage(), zone = useStone((s) => s.zone), { kept, online } = useDesk(), [notes, setNotes] = useState(false)
   const id = useStone((s) => s.open), p = useStone((s) => s.pieces.find((x) => x.id === s.open)), head = useRef<HTMLHeadingElement>(null), [lamp, setLamp] = useState({ x: -0.62, y: 0.42 }), [shut, setShut] = useState(false), [lit, setLit] = useState(false), [more, setMore] = useState(0)
   useEffect(() => { if (id) { head.current?.focus({ preventScroll: true }); setLamp({ x: -0.62, y: 0.42 }); setNotes(false); setLit(false); setMore(0) } }, [id])
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) setLit((v) => !v) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [])
@@ -25,11 +27,13 @@ export function Inspect() {
   // the panel covers part of the picture: move the picture's centre to the middle of what is left
   const panel = useRef<HTMLElement>(null)
   useEffect(() => {
-    const c = current()?.camera, el = panel.current; if (!id || !c || !el) return
+    const c = current()?.camera, el = panel.current; if (!id || !c || !el || closer) return // the close look has the whole window
     const fit = () => { aside(c, el) }
     const ro = new ResizeObserver(fit); ro.observe(el); fit()
     return () => { ro.disconnect(); c.clearViewOffset() }
-  }, [id])
+  }, [id, closer])
+  const lens = useRef<HTMLButtonElement>(null), near2 = useRef(false)
+  useEffect(() => { if (near2.current && !closer) lens.current?.focus({ preventScroll: true }); near2.current = closer }, [closer])
   if (!p) return null
   const near = neighbours(p.id), move = (x: number, y: number) => { setLamp({ x, y }); current()?.lamp(x, y) }, src = sourceLink(p), lic = licenceUrl(p.license)
   const facts = ([['work.place', p.place], ['work.date', p.date], ['work.stone', p.material]] as const).filter((f) => f[1])
@@ -45,7 +49,7 @@ export function Inspect() {
         {p.text && <p className="ui-info__text" lang="en">{p.text}</p>}
         {facts.length > 0 && <dl className="ui-info__facts">{facts.map(([k, v]) => <Fragment key={k}><dt>{t(k)}</dt><dd>{v}</dd></Fragment>)}</dl>}
         <p className="st-hint">{scaleNote(p, w)}</p>
-        <p className="st-row"><button type="button" className="st-btn" onClick={() => void makeCard()}>{t('work.share')}</button></p>
+        <p className="st-row"><button ref={lens} type="button" className="st-btn st-btn--icon" aria-keyshortcuts="C" onClick={() => setPage({ closer: true })}><IconLens />{t('closer.open')}</button><button type="button" className="st-btn" onClick={() => void makeCard()}>{t('work.share')}</button></p>
         <InRoom key={p.id} piece={p} />
         {!p.confirmed && <p className="st-hint">{t('work.unconfirmed')}</p>}
         <section className="st-lamp" aria-labelledby="st-lamp-h"><h3 id="st-lamp-h">{t('lamp.title')}</h3>

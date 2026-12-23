@@ -27,8 +27,8 @@ const ARRIVED = 58
 export type Sheet = 'menu' | 'live' | 'hunt' | 'map' | 'works' | 'todo' | 'passport' | 'book' | 'account' | 'options' | null
 export interface Shot { stage: 'preparing' | 'tracing' | 'stopping' | 'done'; k: number; url: string; room: string; name: string }
 export interface Card { url: string; name: string; title: string; link: string; blob: Blob }
-export interface Page { sheet: Sheet; film: 'arrival' | 'tour' | null; paused: boolean; toast: string; photo: Shot | null; /** Station within reach, and the one whose panel is open. */ near: string | null; station: string | null; card: Card | null; /** Photo mode: everything steps out of the picture. */ shoot: boolean; /** The list of works opens on the ones the visitor kept. */ kept: boolean; /** The guided tour on foot (src/stone/tour). */ guide: Guide | null }
-let page: Page = { guide: null, shoot: false, kept: false, sheet: null, film: null, paused: false, toast: '', photo: null, near: null, station: null, card: null }
+export interface Page { sheet: Sheet; film: 'arrival' | 'tour' | null; paused: boolean; toast: string; photo: Shot | null; /** Station within reach, and the one whose panel is open. */ near: string | null; station: string | null; card: Card | null; /** Photo mode: everything steps out of the picture. */ shoot: boolean; /** The list of works opens on the ones the visitor kept. */ kept: boolean; /** The guided tour on foot (src/stone/tour). */ guide: Guide | null; /** The close look at the work that is open (src/stone/closer). */ closer: boolean }
+let page: Page = { closer: false, guide: null, shoot: false, kept: false, sheet: null, film: null, paused: false, toast: '', photo: null, near: null, station: null, card: null }
 /** Something lies over the rooms: the museum's own keys wait. */
 /** These lie over the museum and hold the visitor. The others open in the side panel, and one can walk on beside it. */
 export const modal = (s: Sheet) => s === 'map' || s === 'options' || s === 'account'
@@ -63,8 +63,8 @@ export function attach(e: Engine) {
   }
   let was = get()
   const off = subscribe(() => { const s = get(); if (s.open !== was.open) { cue(s.open ? 'inspect-open' : 'inspect-close'); }
-     if (s.hour !== was.hour && s.phase !== 'loading') cue('hour'); was = s; if (e.film.hours && !e.film.playing) { e.film.hours = false; shine() } if (page.film && get().phase !== 'film') setPage({ film: null, paused: false }) })
-  return () => { off(); shutter?.abort(); closePhoto(); cancelAnimationFrame(fading); pending = null; if (engine === e) engine = null; setPage({ guide: null, shoot: false, film: null, sheet: null, paused: false, station: null, near: null }) }
+     if (page.closer && s.phase !== 'inspect') setPage({ closer: false }); if (s.hour !== was.hour && s.phase !== 'loading') cue('hour'); was = s; if (e.film.hours && !e.film.playing) { e.film.hours = false; shine() } if (page.film && get().phase !== 'film') setPage({ film: null, paused: false }) })
+  return () => { off(); shutter?.abort(); closePhoto(); cancelAnimationFrame(fading); pending = null; if (engine === e) engine = null; setPage({ closer: false, guide: null, shoot: false, film: null, sheet: null, paused: false, station: null, near: null }) }
 }
 /** The view behind the entry screen. */
 export function backdrop() { engine?.film.play(0, filmEnd()); set({ phase: 'ready' }) }
@@ -224,6 +224,8 @@ export function turnTo(x: number, z: number, pitch = -0.12) {
   run()
 }
 export const stopTurning = () => cancelAnimationFrame(turning)
+/** The work one stands before, close to at once. */
+export function lookClosely() { const id = get().near; if (!id || !engine) return; setPage({ sheet: null, station: null }); engine.openPiece(id); setPage({ closer: true }) }
 export function closePiece() { engine?.closePiece() }
 /** The works of one room in the order they stand, for "next" and "previous". */
 export function neighbours(id: string): [Piece, Piece] | null {

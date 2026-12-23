@@ -499,6 +499,18 @@ export const en = {
   'walk.free': 'Walk on by yourself',
   'walk.keys': 'Guided tour: pause, back, next',
   'help.filmButton': 'More controls, then the film',
+  // the close look
+  'closer.title': 'A close look',
+  'closer.of': 'A close look at {title}',
+  'closer.open': 'Look closely',
+  'closer.key': 'A close look at the open work',
+  'closer.close': 'Back to the work',
+  'closer.reset': 'As at the start',
+  'closer.tools': 'Tools for looking',
+  'closer.measure': 'Measure: this length on the real work',
+  'closer.unknown': 'The true size of this work is not recorded here, so no measure is shown.',
+  'closer.hint.desk': 'Scroll to go nearer, drag to move, double-click to go to a spot. [F] lights your lamp.',
+  'closer.hint.touch': 'Pinch to go nearer, drag to move, tap twice to go to a spot.',
 } as const
 
 export type Key = keyof typeof en

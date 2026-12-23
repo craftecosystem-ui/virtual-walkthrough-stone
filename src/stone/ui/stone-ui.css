@@ -167,6 +167,17 @@ html:is(:lang(hi), :lang(bn)) .st-where p { line-height: 1.4; }
 :is(.ui-entry.is-ready, .ui-entry.is-still) .st-cutting__rock { animation: none; transform: scaleY(0); } @media (prefers-reduced-motion: reduce) { .st-cutting__rock { animation: none; transform: scaleY(0); } }
 .ui-entry { pointer-events: auto; } .st-trouble.st-trouble { font-size: clamp(30px, 5vw, 50px); } .st-trouble__text { max-width: 52ch; margin: 14px auto 0; line-height: 1.55; } .st-applying p { position: absolute; left: 0; right: 0; top: calc(50% + 18px); text-align: center; font-size: 13px; color: var(--muted); }
 
+/* the close look: the work over the whole window, a measure and a few tools */
+.ui-root.is-closer > :not(.st-closer) { visibility: hidden !important; pointer-events: none !important; } .st:has(.is-closer) > :not(.st-canvas, .ui-root, .st-toast, dialog) { display: none; }
+.st-closer { position: fixed; inset: 0; z-index: 6; pointer-events: none; } .st-closer > :not(.st-closer__stage), .st-closer__tools { pointer-events: auto; } .st-closer__stage { position: absolute; inset: 0; pointer-events: auto; touch-action: none; cursor: grab; } .st-closer__stage:active { cursor: grabbing; }
+.st-closer__head { position: absolute; top: calc(var(--edge) + var(--safe-t)); left: calc(var(--edge) + var(--safe-l)); display: flex; align-items: flex-start; gap: 14px; max-width: min(420px, calc(100vw - 2 * var(--edge))); padding: 12px 10px 12px 18px; } .st-closer__head h2 { margin: 2px 0 0; font: 500 22px/1.2 var(--font-display); color: var(--ink); } .st-closer__head p { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); } .st-closer__head p:empty { display: none; }
+.st-closer__foot.st-closer__foot { position: absolute; inset: auto calc(var(--edge) + var(--safe-r)) calc(var(--edge) + var(--safe-b)) calc(var(--edge) + var(--safe-l)); display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; pointer-events: none; }
+.st-closer__rule { flex: 1 1 0; min-width: 0; color: #fbf6ec; text-shadow: 0 0 3px rgb(0 0 0 / .9), 0 1px 10px rgb(0 0 0 / .7); } .st-closer__rule p { margin: 0; max-width: 34ch; font-size: 13px; line-height: 1.4; }
+.st-closer__rule > div { box-sizing: border-box; height: 12px; border: 2px solid #fbf6ec; border-top: 0; filter: drop-shadow(0 0 1.5px rgb(0 0 0 / .95)); position: relative; } .st-closer__rule span { position: absolute; left: 0; bottom: 13px; white-space: nowrap; font: 500 14px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.st-closer__tools { display: flex; align-items: center; gap: 2px; padding: 4px 6px; } .st-closer__times { min-width: 5ch; text-align: center; font: 500 13px/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink); }
+.st-closer__hint { margin: 0; padding: 9px 16px; font-size: 13px; color: var(--ink); opacity: 0; transition: opacity .5s; pointer-events: none; } .st-closer__hint.is-on { opacity: 1; } .st-btn--icon { display: inline-flex; align-items: center; gap: 8px; } .st-btn--icon svg { width: 16px; height: 16px; }
+@media (max-width: 720px) { .st-closer__foot.st-closer__foot { flex-wrap: wrap; } .st-closer__hint { order: -1; flex-basis: 100%; box-sizing: border-box; text-align: center; } .st-closer__rule { flex-basis: 100%; } .st-closer__tools { margin-left: auto; } }
+
 /* photo mode: nothing in the picture */
 .st[data-shoot] > :not(.st-canvas, .ui-root, .st-toast, dialog) { display: none; }
 
