@@ -32,7 +32,7 @@ interface Trip { to: Spot; /** as clicked */ hit: THREE.Vector3 | null; n: THREE
 export function surfaceAt(x: number, y: number, z: number): Surface {
   const zone = zoneIn(x, y + EYE, z)
   if (zone === 'rim') return y > 42.5 && zoneAt(x, z, y) === 'rim' ? 'stone' : 'earth'
-  if (zone === 'cleft') return 'grit'
+  if (zone === 'cleft' || zone === 'quarry') return 'grit'
   if (zone === 'marble' || (zone === 'bazaar' && Math.abs(ofWing('bazaar', x, z)[1]) < 2.4)) return 'marble'
   if (zone === 'stepwell' && (y < -10 || Math.hypot(x, z - FALL.z) < 15)) return 'wet'
   return 'stone'

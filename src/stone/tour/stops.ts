@@ -16,13 +16,16 @@ export const STOPS: Stop[] = [
   { room: 'sanctum' }, { work: 'durga', in: 'sanctum' },
   { room: 'ring' }, { work: 'dancing-ganesha' },
   { room: 'workshop' }, { station: 'making-figure' }, { station: 'making-inlay' },
+  { room: 'quarry' },
   { room: 'nave' }, { work: 'gandhara-buddha' }, { work: 'cosmic-buddha' },
   { room: 'marble' }, { work: 'protective-spirit' }, { work: 'opus-sectile' },
+  { room: 'lotus' },
   { room: 'bazaar' }, { work: 'elephant', in: 'bazaar' },
   { room: 'hall' }, { work: 'temple-wall' }, { work: 'amaravati' },
-  { room: 'stepwell' }, { work: 'high-cross' },
+  { room: 'moon' },
   { room: 'star' }, { work: 'sun-stone' },
-  { room: 'frieze' }, { room: 'colossus' },
+  { room: 'stepwell' }, { work: 'high-cross' }, { room: 'cells' },
+  { room: 'frieze' }, { room: 'ante' }, { room: 'colossus' }, { room: 'dawn' },
   { room: 'upper' }, { room: 'rim' },
 ]
 /** One stop as it is today: where to stand, and in which room. */

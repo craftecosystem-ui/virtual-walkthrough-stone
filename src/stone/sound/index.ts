@@ -4,7 +4,7 @@
  * the doorways; each room answers with an echo worked out from its own size and stone (rooms.ts).
  */
 import type { Moment, Surface } from '../engine/events'
-import { COURT_FALLS, FALL, LAMPS, MONO, WELL, parted, zoneUnder, type Vec3, type ZoneId } from '../world/plan'
+import { CH, COURT_FALLS, FALL, HALL, LAMPS, MONO, POOLS, WATERS, WELL, parted, zoneUnder, type Vec3, type ZoneId } from '../world/plan'
 import { AIR, hear, roomAt, rooms, trace, type Room, type RoomId } from './rooms'
 import { recorded, type Takes } from './recorded'
 import { LOOPS, impulse, rest, singles, slices, tools, type Cue, type LoopId, type Work } from './synth'
@@ -26,14 +26,14 @@ interface Echo { room: RoomId; input: GainNode; nodes: AudioNode[]; out: GainNod
 
 const db = (d: number) => 10 ** (d / 20)
 /** How much open air is overhead: wind and birds belong to these. */
-const SKY: Record<RoomId, number> = { cleft: 1, court: 0.62, ring: 0.16, upper: 0.3, stepwell: 0.7, hall: 0.10, nave: 0.07, marble: 0.05, workshop: 0.06, bazaar: 0.06, rotunda: 0.05, sanctum: 0.012, rim: 1, frieze: 0.06, colossus: 0.7, star: 0.04 }
+const SKY: Record<RoomId, number> = { cleft: 1, court: 0.62, ring: 0.16, upper: 0.3, stepwell: 0.7, hall: 0.10, nave: 0.07, marble: 0.05, workshop: 0.06, bazaar: 0.06, rotunda: 0.05, sanctum: 0.012, rim: 1, frieze: 0.06, colossus: 0.7, star: 0.04, dawn: 0.7, moon: 0.7, quarry: 0.75, lotus: 0.72, cells: 0.05, ante: 0.015 }
 const WIND: Record<Hour, number> = { day: 0.75, gold: 1, night: 0.4 }
 
 /** How far a room's own steady sounds are raised, measured on the finished mix: a quiet room should still be heard on a laptop. The well has
  *  its river and the sanctum is meant to be almost silent, so those two stay. Steps, splashes and tools are not touched. */
-const LIFT: Record<RoomId, number> = { cleft: 1.6, court: 1.6, ring: 1.8, upper: 1.7, stepwell: 1, hall: 1.8, nave: 1.8, marble: 1.8, workshop: 1.8, bazaar: 2, rotunda: 1.8, sanctum: 1, rim: 1.4, frieze: 1.8, colossus: 1.6, star: 1.8 }
+const LIFT: Record<RoomId, number> = { cleft: 1.6, court: 1.6, ring: 1.8, upper: 1.7, stepwell: 1, hall: 1.8, nave: 1.8, marble: 1.8, workshop: 1.8, bazaar: 2, rotunda: 1.8, sanctum: 1, rim: 1.4, frieze: 1.8, colossus: 1.6, star: 1.8, dawn: 1.6, moon: 1.6, quarry: 1.6, lotus: 1.6, cells: 1.6, ante: 1 }
 /** The air of a room under a roof, on top of the wind that finds its way in. */
-const AIR_IN: Record<RoomId, number> = { cleft: 1.4, court: 1.5, ring: 3, upper: 2, stepwell: 1, hall: 3, nave: 3.5, marble: 4, workshop: 4, bazaar: 8, rotunda: 3, sanctum: 1, rim: 1.2, frieze: 4, colossus: 1.4, star: 3 }
+const AIR_IN: Record<RoomId, number> = { cleft: 1.4, court: 1.5, ring: 3, upper: 2, stepwell: 1, hall: 3, nave: 3.5, marble: 4, workshop: 4, bazaar: 8, rotunda: 3, sanctum: 1, rim: 1.2, frieze: 4, colossus: 1.4, star: 3, dawn: 1.5, moon: 1.5, quarry: 1.5, lotus: 1.5, cells: 2, ante: 1 }
 
 export class Soundscape {
   private ctx: BaseAudioContext | null = null
@@ -79,7 +79,8 @@ export class Soundscape {
       V('fall-spray', 'spray', [0, 1.5, z + 7], 'stepwell', 4.2, 6, 160), V('fall-pool', 'plunge', [0, FALL.foot, z + 21], 'stepwell', 7, 5, 120),
       ...COURT_FALLS.flatMap(({ x, z: q }, i) => [V(`court-${i}`, 'thread', [x, 0.9, q], 'court', 2.4, 1, 130), V(`court-spray-${i}`, 'spray', [x, 1.4, q], 'court', 0.9, 1.6, 90)]),
       V('pool', 'lap', [0, FALL.foot, WELL.zc + 9], 'stepwell', 0.9, 4, 45), V('moat', 'lap', [0, -0.4, MONO.z + MONO.moatOut + 3], 'court', 0.35, 1.5, 22),
-      V('cricket-w', 'crickets', [-26, 9, 18], 'court', 1.6, 2, 130, { day: 0, gold: 0.25, night: 1 }), V('cricket-e', 'crickets', [6, 9, 96], 'cleft', 1.2, 2, 130, { day: 0, gold: 0.2, night: 1 }), V('cricket-n', 'crickets', [29, 8, WELL.zc + 20], 'stepwell', 1.4, 2, 130, { day: 0, gold: 0.2, night: 1 }),
+      V('cricket-w', 'crickets', [-26, 9, 18], 'court', 1.6, 2, 130, { day: 0, gold: 0.25, night: 1 }), V('cricket-e', 'crickets', [6, 9, 96], 'cleft', 1.2, 2, 130, { day: 0, gold: 0.2, night: 1 }), V('cricket-n', 'crickets', [25, 4, WELL.zc + 20], 'stepwell', 1.4, 2, 130, { day: 0, gold: 0.2, night: 1 }),
+      ...WATERS.map((w): Voice => { const p = POOLS.find((q) => q.id === w.id)!, m: Vec3 = w.id === 'dawn' || w.id === 'moon' ? [Math.sign(p.x) * (HALL.r + 14), 0.1, CH[1]] : [p.x, 0.1, p.z]; return V(`lap-${w.id}`, 'lap', m, w.zone, 0.4, 3, 26) }),
       ...LAMPS.map((l, i) => V(`lamp-${i}`, 'flame', l.p, roomAt(zoneUnder(l.p[0], l.p[2], l.p[1]), l.p[0], l.p[2]), l.hang ? 0.34 : Math.abs(l.p[0]) < 1 ? 0.06 : 0.24, 0.5, 11) /* the sanctum's one flame is small, and the room should be almost silent */),
     ]
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.seen)

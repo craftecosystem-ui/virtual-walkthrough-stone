@@ -1,17 +1,18 @@
 {
- "terrain": "7d08e126548c",
+ "terrain": "7fe7f6b6f0c6",
  "cleft": "da6b0d6a99e3",
  "court": "aac236374750",
  "sanctum": "4bfa94480ed1",
- "hall": "c5e98c195d57",
+ "hall": "36f1fc328561",
  "nave": "d686457be6da",
  "marble": "b9171bb68b10",
  "workshop": "1be0d09f3fc8",
  "bazaar": "8a859e028ac6",
- "stepwell": "8a38ea16413d",
+ "stepwell": "39d8bd1a7c30",
  "frieze": "4cfda3c66674",
  "colossus": "7aba248d5c88",
  "star": "87a9ce265120",
- "ring": "fe7822af4f2c",
- "upper": "350add6210ab"
+ "ring": "63ee85ec0041",
+ "upper": "350add6210ab",
+ "cells": "87fdebc02347"
 }

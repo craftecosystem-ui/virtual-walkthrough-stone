@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { placesOf, plainId, twinId } from '../world/twins'
 import { rounds, standOf } from '../world/stand'
-import { polar } from '../world/outline'
+import { outline, polar, type Shape } from '../world/outline'
 import * as P from '../world/plan'
 import type { Piece } from '../world/collection'
 import { KEY_DIR, RIM_DIR } from '../world/lights'
@@ -26,6 +26,7 @@ import { Water, waterUniforms } from './water'
 import { Life } from './life'
 import { Cloth } from './cloth'
 import { Marks } from './marks'
+import { Signs } from './signs'
 import { Panels } from './panels'
 import { Rain, rainUniforms } from './rain'
 import type { Live, LiveKit, LiveMaker } from './live'
@@ -57,7 +58,7 @@ const TIERS: Record<Tier, { dpr: number; sun: number; cube: number; mirror: numb
   high: { dpr: 2, sun: 4096, cube: 256, mirror: 0.75, near: 40, full: 14, keep: 9, samples: 4 },
 }
 /** Exposure of an adapted eye in each room, per hour: stepping out of the dark into the court is meant to dazzle. */
-const EXPO: Record<P.ZoneId, [number, number, number]> = { rim: [1.35, 2.0, 26], cleft: [11, 15, 60], court: [2.3, 2.7, 26], ring: [5.5, 6, 20], upper: [4.5, 5, 22], sanctum: [11, 11, 12], hall: [8.5, 9, 11], nave: [14, 12, 14], marble: [7.2, 7.2, 8], workshop: [9.5, 10, 12], bazaar: [7, 7.5, 9], stepwell: [1.9, 2.5, 22], frieze: [7, 7.5, 10], colossus: [2.1, 2.7, 24], star: [8.5, 8.5, 10] }
+const EXPO: Record<P.ZoneId, [number, number, number]> = { rim: [1.35, 2.0, 26], cleft: [11, 15, 60], court: [2.3, 2.7, 26], ring: [5.5, 6, 20], upper: [4.5, 5, 22], sanctum: [11, 11, 12], hall: [8.5, 9, 11], nave: [14, 12, 14], marble: [7.2, 7.2, 8], workshop: [9.5, 10, 12], bazaar: [7, 7.5, 9], stepwell: [1.9, 2.5, 22], frieze: [7, 7.5, 10], colossus: [2.1, 2.7, 24], star: [8.5, 8.5, 10], dawn: [2.2, 2.9, 24], moon: [2.2, 2.6, 24], quarry: [2.1, 2.7, 24], lotus: [2.1, 2.5, 24], cells: [6, 6.5, 10], ante: [13, 13, 13] }
 /** The upright box round a wing: a little too large at its corners. */
 function turned(w: P.Wing) { const D = P.SIDE, q = [[D.x0, -D.half], [D.x0, D.half], [D.x1, -D.half], [D.x1, D.half]].map(([a, b]) => P.inWing(w, a, b)), [x, z] = P.inWing(w, (D.x0 + D.x1) / 2), of = (f: (...n: number[]) => number, k: 0 | 1) => f(...q.map((c) => c[k])); return { at: [x, 2.8, z], lo: [of(Math.min, 0), 0, of(Math.min, 1)], hi: [of(Math.max, 0), D.top[w], of(Math.max, 1)] } }
 const CUBES: Partial<Record<P.ZoneId, { at: number[]; lo: number[]; hi: number[] }>> = {
@@ -67,7 +68,7 @@ const CUBES: Partial<Record<P.ZoneId, { at: number[]; lo: number[]; hi: number[]
   hall: { at: [0, 3, (P.HALL.z0 + P.HALL.z1) / 2], lo: [-P.HALL.x, 0, P.HALL.z1], hi: [P.HALL.x, P.HALL.h, P.HALL.z0] },
   court: { at: [0, 6, 24], lo: [-P.COURT.x, 0, P.COURT.zc - P.COURT.z], hi: [P.COURT.x, 60, P.COURT.zc + P.COURT.z] },
   star: { at: [P.STAR.x, 3, P.STAR.zc], lo: [P.STAR.x - P.STAR.r, 0, P.STAR.zc - P.STAR.r], hi: [P.STAR.x + P.STAR.r, P.STAR.h + 4, P.STAR.zc + P.STAR.r] },
-  frieze: { at: [62, 3, P.FRIEZE.zc], lo: [P.FRIEZE.x0, 0, P.FRIEZE.zc - P.FRIEZE.half], hi: [P.FRIEZE.x1, P.FRIEZE.h, P.FRIEZE.zc + P.FRIEZE.half] },
+  frieze: { at: [...polar(P.C2, 51, 70), 3].map((_, i, [x, z, y]) => [x, y, z][i]), lo: [P.FRIEZE.x0, 0, P.FRIEZE.zc - P.FRIEZE.half], hi: [P.FRIEZE.x1, P.FRIEZE.h, P.FRIEZE.zc + P.FRIEZE.half] },
   stepwell: { at: [0, 3, P.WELL.zc], lo: [-P.WELL.half, P.WELL.bed, P.WELL.zc - P.WELL.half], hi: [P.WELL.half, 40, P.WELL.zc + P.WELL.half] },
   sanctum: { at: [0, 2.6, P.MONO.z], lo: [-3.6, 0, P.MONO.z - 3.6], hi: [3.6, 6.5, P.MONO.z + 3.6] },
 }
@@ -89,10 +90,10 @@ const ZERO = new THREE.Vector2()
 const ALOFT = 48
 
 /** Rooms under the rock: no mountain, no open country, dust in the light. */
-const INDOOR: P.ZoneId[] = ['nave', 'marble', 'sanctum', 'hall', 'workshop', 'bazaar', 'frieze', 'star']
+const INDOOR: P.ZoneId[] = ['nave', 'marble', 'sanctum', 'hall', 'workshop', 'bazaar', 'frieze', 'star', 'cells', 'ante']
 
 /** How far the eye has adapted to each room's light: sky-lit marble reads white, lamp-lit rock keeps its warmth. */
-const WHITE: Partial<Record<P.ZoneId, number[]>> = { ring: [0.93, 1, 1.18], hall: [0.87, 1, 1.30], nave: [0.90, 1, 1.24], workshop: [0.92, 1, 1.24], bazaar: [0.95, 1, 1.12], frieze: [0.95, 1, 1.12], star: [0.96, 1, 1.12], colossus: [1.03, 1, 0.96], marble: [1.06, 1.0, 0.92], cleft: [1.06, 1, 0.93], court: [1.03, 1, 0.96] }
+const WHITE: Partial<Record<P.ZoneId, number[]>> = { ring: [0.93, 1, 1.18], hall: [0.87, 1, 1.30], nave: [0.90, 1, 1.24], workshop: [0.92, 1, 1.24], bazaar: [0.95, 1, 1.12], frieze: [0.95, 1, 1.12], star: [0.96, 1, 1.12], ante: [0.93, 1, 1.18], cells: [0.95, 1, 1.12], colossus: [1.03, 1, 0.96], marble: [1.06, 1.0, 0.92], cleft: [1.06, 1, 0.93], court: [1.03, 1, 0.96] }
 
 export class Engine {
   gl: THREE.WebGLRenderer
@@ -180,7 +181,7 @@ export class Engine {
     performance.mark('stone:building up'); await this.scatter()
     this.visitor.attach(new Body(await touch)); performance.mark('stone:plants up')
     if (this.dead) return
-    this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.rain = new Rain(this.scene, this.u, raw, this.tier); this.panels = new Panels(this.scene, raw, this.tier === 'low', Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
+    this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.signs = new Signs(this.scene, raw, Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.rain = new Rain(this.scene, this.u, raw, this.tier); this.panels = new Panels(this.scene, raw, this.tier === 'low', Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
     performance.mark('stone:sky, water and maps made'); this.setPieces(pieces)
     this.to = HOURS[get().hour]; this.applyHour(this.to, 1)
     this.gl.compile(this.scene, this.camera); performance.mark('stone:programs asked for')
@@ -327,7 +328,7 @@ export class Engine {
   }
 
   private sunMaps() {
-    const size = Math.min(TIERS[this.tier].sun, this.gl.capabilities.maxTextureSize), sc = new THREE.Scene(), box = [new V(-122, P.WELL.bed - 1, -201), new V(120, 58, 136)]
+    const size = Math.min(TIERS[this.tier].sun, this.gl.capabilities.maxTextureSize), sc = new THREE.Scene(), box = [new V(-122, P.WELL.bed - 1, P.FALL.z - 12), new V(120, 58, 136)]
     for (const c of this.chunks) if (c.depth) { c.depth.frustumCulled = false; sc.add(c.depth) }
     for (const q of this.props) sc.add(q.depth)
     for (const [dir, map, mat] of [[P.SUN_DAY, 'uMapD', 'uShD'], [P.SUN_GOLD, 'uMapG', 'uShG']] as const) {
@@ -361,7 +362,7 @@ export class Engine {
   private pools() {
     const T = TIERS[this.tier]
     if (T.mirror) this.mirror = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: false })
-    const M = P.MONO, w = P.WELL.pit - (P.WELL.tiers - 1) * P.WELL.inset
+    const M = P.MONO
     const add = (g: THREE.BufferGeometry, x: number, y: number, z: number, home: P.ZoneId, zones: P.ZoneId[], deep: number[], small = false) => {
       g.rotateX(-Math.PI / 2)
       const u: U = { ...this.u, uMirror: { value: this.mirror?.texture ?? null }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uCube: { value: this.black }, uDeep: { value: new V(...deep) } }
@@ -370,7 +371,9 @@ export class Engine {
     const edge = (half: number) => P.moat(half).map(([x, z]) => new THREE.Vector2(x, M.z - z)), ring = new THREE.Shape(edge(M.moatOut)); ring.holes.push(new THREE.Path(edge(M.moatIn)))
     add(new THREE.ShapeGeometry(ring), 0, M.water, M.z, 'court', ['cleft', 'court', 'sanctum', 'ring', 'upper', 'hall', 'rim'], [0.10, 0.16, 0.14])
     for (const f of P.COURT_FALLS) add(new THREE.CircleGeometry(f.r - 0.12, 32), f.x, 0.6, f.z, 'court', ['court', 'ring', 'upper', 'rim'], [0.05, 0.09, 0.08], true)
-    add(new THREE.PlaneGeometry(2 * w, 2 * w), 0, P.WELL.water, P.WELL.zc, 'stepwell', ['stepwell', 'rim'], [0.06, 0.17, 0.15])
+    const sheet = (s: Shape, z: number) => { const r = outline(s).rings()[0]; return new THREE.ShapeGeometry(new THREE.Shape(r.map(([x, q]) => new THREE.Vector2(x, z - q)))) }
+    add(sheet(P.TIERS[P.WELL.tiers - 1], P.WELL.zc), 0, P.WELL.water, P.WELL.zc, 'stepwell', ['stepwell', 'cells', 'rim'], [0.06, 0.17, 0.15])
+    for (const v of P.WATERS) { const s = v.shape(0), b = outline(s).box, z = (b.z0 + b.z1) / 2; add(sheet(s, z), 0, v.y, z, v.zone, P.ZONES.map((q) => q.id).filter((q) => P.SEES[q].includes(v.zone)), [0.05, 0.1, 0.09], v.id !== 'dawn' && v.id !== 'moon') }
   }
 
   /** The great fall: two torn sheets from the lip to the ledge, on to the terrace and down it into the pool, and the mist they raise. */
@@ -402,7 +405,7 @@ export class Engine {
         for (const [p, q, v, u] of [[a, na, 0, 0], [b, nb, 0, 1], [c, nb, 1, 1], [a, na, 0, 0], [c, nb, 1, 1], [e, na, 1, 0]] as [THREE.Vector3, THREE.Vector3, number, number][]) { pos.push(p.x, p.y, p.z); nor.push(q.x, q.y, q.z); uv.push(u, v); kind.push(k, s) } }
     }
     const h = P.HALL.wellHalf, y = P.HALL.h
-    for (const [x, z] of P.HALL.wells) prism([[-h, -h], [h, -h], [h, h], [-h, h]].map(([a, b]) => new V(x + a, y + 1.5, z + b)), P.SUN_DAY, 15, 0, 0.034)
+    for (const [x, z] of P.HALL.wells) { const t = Math.atan2(x - P.CH[0], P.CH[1] - z), c = Math.cos(t), s = Math.sin(t); prism([[-h, -h], [h, -h], [h, h], [-h, h]].map(([a, b]) => new V(x + a * c - b * s, y + 1.5, z + a * s + b * c)), P.SUN_DAY, 15, 0, 0.034) }
     const g = P.MARBLE
     for (let az = g.a0 + 6; az < g.a1 - 3; az += 7.4) prism([[0, -g.slot], [2.2, -g.slot], [2.2, g.slot], [0, g.slot]].map(([a, b]) => { const [x, z] = polar(P.C1, (g.r0 + g.r1) / 2 + b, az + a / 1.08); return new V(x, g.h + 2, z) }), P.SUN_DAY, 14, 0, 0.014)
     for (const [out, left, a, b] of P.WING_SKY.bazaar) prism([[-a, -b], [a, -b], [a, b], [-a, b]].map(([l, m]) => { const [x, z] = P.inWing('bazaar', out + l, left + m); return new V(x, P.marketTop(out, left) + 0.6, z) }), P.SUN_DAY, 12.5, 0, 0.022)
@@ -410,7 +413,7 @@ export class Engine {
     prism(circle(2.5, (a, b) => new V(g.domeX + a, 16.6, g.domeZ + b)), P.SUN_DAY, 20, 0, 0.034)
     prism(circle(P.STAR.eye - 0.16, (a, b) => new V(P.STAR.x + a, P.STAR.h + P.STAR.rise + 0.1, P.STAR.zc + b)), P.SUN_DAY, 16.5, 0, 0.034)
     prism(circle(P.NAVE.windowR, (a, b) => new V(P.NAVE.x0, P.NAVE.windowY + a, P.NAVE.zc + b)), P.NAVE_BEAM, 58, 1, 0.026)
-    for (const s of [-1, 1]) for (const z of P.JALI.z) for (const k of [0, 1]) prism([[P.JALI.y0, -P.JALI.half], [P.JALI.y1, -P.JALI.half], [P.JALI.y1, P.JALI.half], [P.JALI.y0, P.JALI.half]].map(([a, b]) => new V(s * P.HALL.x, a, z + b)), [s / Math.hypot(1, P.JALI.slope), P.JALI.slope / Math.hypot(1, P.JALI.slope), 0], 9, k, 0.012)
+    for (const { at: [x,, z], out: [u, v], half: w, y1 } of P.JALIS) for (const k of [0, 1]) { const l = Math.hypot(1, P.JALI.slope); prism([[P.JALI.y0, -w], [y1, -w], [y1, w], [P.JALI.y0, w]].map(([a, b]) => new V(x - v * b, a, z + u * b)), [u / l, P.JALI.slope / l, v / l], 9, k, 0.012) }
     const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); G.setAttribute('aKind', new THREE.Float32BufferAttribute(kind, 2))
     const m = new THREE.Mesh(G, raw(S.SHAFT_VS, S.SHAFT_FS, { ...this.u, uShaft: { value: 0.22 } }, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthWrite: false, side: THREE.DoubleSide }))
     m.frustumCulled = false; m.renderOrder = 20; m.name = 'shafts'; this.scene.add(m)
@@ -425,6 +428,8 @@ export class Engine {
 
   life: Life | null = null
   marks: Marks | null = null
+  /** The rooms' names beside the doors: the page writes them, in its language. */
+  signs: Signs | null = null
   private panels: Panels | null = null
   private rain: Rain | null = null
   private held2 = 0
@@ -632,7 +637,7 @@ export class Engine {
     const vis = this.seen(get().zone)
     for (const q of this.placed.values()) { if (!vis.includes(q.slot.zone)) continue; const rr = q.radius * 0.9 + 0.05; b.min.set(q.slot.x - rr, q.slot.y - 0.1, q.slot.z - rr); b.max.set(q.slot.x + rr, q.slot.y + q.piece.height, q.slot.z + rr); if (r.ray.intersectBox(b, h)) { const d = h.distanceTo(r.ray.origin); if (d < bd) { bd = d; best = q } } }
     // a great wall panel, or the colossus, answers with the work it was carved after
-    if (vis.includes('frieze') && get().zone === 'frieze') { const F = P.FRIEZE, [w, y0, y1] = F.panel; for (let i = 0; i < P.RELIEFS.length; i++) { const x = F.x0 + F.bay * ((i % F.bays) + 0.5), z = F.zc + (i < F.bays ? -F.half : F.half); b.min.set(x - w, y0, z - 0.4); b.max.set(x + w, y1, z + 0.4); if (r.ray.intersectBox(b, h)) { const d = h.distanceTo(r.ray.origin); if (d < bd) { bd = d; best = this.stood(P.RELIEFS[i]) ?? best } } } }
+    if (vis.includes('frieze') && get().zone === 'frieze') { const [w, y0, y1] = P.FRIEZE.panel, ray = new THREE.Ray(), up = new V(0, 1, 0); b.min.set(-w, y0, -0.4); b.max.set(w, y1, 0.4); for (const [i, { at: [x, z], yaw }] of P.PANELS.entries()) { const t = (yaw * Math.PI) / 180; ray.origin.copy(r.ray.origin).sub(h.set(x, 0, z)).applyAxisAngle(up, t); ray.direction.copy(r.ray.direction).applyAxisAngle(up, t); if (ray.intersectBox(b, h)) { const d = h.distanceTo(ray.origin); if (d < bd) { bd = d; best = this.stood(P.RELIEFS[i]) ?? best } } } }
     if (get().zone === 'colossus') { const C = P.COLOSSUS; b.min.set(C.base + 1, C.baseH, C.zc - 5); b.max.set(C.back, C.baseH + C.tall, C.zc + 5); if (r.ray.intersectBox(b, h) && h.distanceTo(r.ray.origin) < Math.min(bd, 14)) best = this.stood(C.of) ?? best }
     return best
   }
@@ -972,7 +977,7 @@ export class Engine {
     this.cubeStep()
     this.wet.update(dt); this.torch(dt, s.torch && !this.inspect && !this.film.playing && !this.flight)
     if (this.rain?.update(dt, s.rain, c.position, !INDOOR.includes(zone), !!(this.u.uWater.value as THREE.Vector4).x)) { this.applyHour(this.to, this.mix); this.stale = performance.now() }
-    { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court'), free && sees.includes('stepwell'), s.still); this.cloth?.update(dt, sees.includes('bazaar'), this.visitor.pos, s.still); this.marks?.update(dt, c.position, this.expo, s.phase === 'walk' && !this.flight, !this.inspect && !this.film.playing) }
+    { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court'), free && sees.includes('stepwell'), s.still); this.cloth?.update(dt, sees.includes('bazaar'), this.visitor.pos, s.still); this.signs?.show(sees); this.marks?.update(dt, c.position, this.expo, s.phase === 'walk' && !this.flight, !this.inspect && !this.film.playing) }
     if (this.stocked) { const near = this.dim(zone, this.seen(zone)); for (const l of this.lits.values()) if (l.waiting && !l.coming && (near.includes(l) || this.rooms.here(l.files))) void this.kindle(l.id) }
     if (this.seen(zone).includes('frieze')) void this.panelling()
     this.show(zone, c, air, !this.eyes); this.panels?.update(this.expo, 0.7 - 0.3 * (this.u.uW.value as THREE.Vector3).z - 0.12 * (this.u.uRain.value as number), this.post.wb, this.post.seen, this.seen(zone).includes('court'))
@@ -987,5 +992,5 @@ export class Engine {
     for (let k = 0; k < 400; k++) { const e = this.camera.position, z = get().zone; const todo = [...this.placed.values()].filter((q) => this.seen(z).includes(q.slot.zone) && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < 60 && q.state !== 3 && (!q.far || (near && !q.near && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < TIERS[this.tier].near))); if (!todo.length && !this.busy && !this.cubeJobs.length) break; await new Promise((r) => setTimeout(r, 30)) }
   }
   teleport(x: number, z: number, yaw: number, pitch: number, y: number) { this.film.stop(); this.visitor.place(x, z, yaw, pitch, y) }
-  dispose() { this.dead = true; this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
+  dispose() { this.dead = true; this.signs?.dispose(); this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
 }

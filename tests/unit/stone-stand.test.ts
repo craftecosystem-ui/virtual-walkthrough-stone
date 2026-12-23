@@ -27,9 +27,9 @@ test('nobody can walk through any part of a stand', () => {
 })
 
 test('no slit behind a long stand holds a body fast', () => {
-  const s = SLOT_BY_ID['hall-ww2'], wall = wallBehind(s); assert.ok(Math.abs(wall - 1.3) < 0.03, String(wall))
-  const all = rounds(s, { along: 2.38, across: 0.734 }); for (let z = -1.6; z <= 1.6; z += 0.1) assert.ok(all.some((o) => Math.hypot(-26.8 - o.x, s.z + z - o.z) < o.r), `open at ${z.toFixed(1)}`)
-  assert.ok(all.every((o) => Math.hypot(s.x + 1.4 - o.x, s.z - o.z) > o.r), 'nothing is lost in front')
+  const s = SLOT_BY_ID['hall-ww2'], wall = wallBehind(s), a = (s.yaw * Math.PI) / 180, at = (front: number, side: number) => [s.x + Math.sin(a) * front + Math.cos(a) * side, s.z - Math.cos(a) * front + Math.sin(a) * side]; assert.ok(Math.abs(wall - 1.5) < 0.03, String(wall))
+  const all = rounds(s, { along: 2.38, across: 0.734 }); for (let z = -1.6; z <= 1.6; z += 0.1) { const [x, y] = at(0.2 - wall, z); assert.ok(all.some((o) => Math.hypot(x - o.x, y - o.z) < o.r), `open at ${z.toFixed(1)}`) }
+  { const [x, y] = at(1.4, 0); assert.ok(all.every((o) => Math.hypot(x - o.x, y - o.z) > o.r), 'nothing is lost in front') }
   assert.equal(wallBehind({ x: 0, z: 60, yaw: 0, r: 1 }), Infinity)
 })
 

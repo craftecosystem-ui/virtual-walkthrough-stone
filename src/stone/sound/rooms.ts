@@ -3,8 +3,8 @@
  * Rays are followed through a box the size of the room; rock, water and openings each take their share per octave,
  * so an open court comes out dry and a sealed nave rings, without anyone deciding it. No DOM, no Web Audio.
  */
-import { azimuth, polar, starPoints } from '../world/outline'
-import { C1, CLEFT, COLOSSUS, COURT, fold, FOLDS, FRIEZE, HALL, inWing, MARBLE, MONO, NAVE, OPEN_POINTS, PILLARS, portal, RIM, RING, SIDE, STAIRS, STAR, STREET, WELL, WING_SKY, cleftHalf, cleftX, MEANT, mountainY, type ZoneId } from '../world/plan'
+import { azimuth, outline, polar, rad, starPoints } from '../world/outline'
+import { ANTE, C1, CELL, CLEFT, COLOSSUS, COURT, fold, FOLDS, FRIEZE, HALL, inWing, MARBLE, MONO, NAVE, NORTH_DOORS, NORTH_ROOMS, OPEN_POINTS, PILLARS, portal, RIM, RING, SIDE, STAIRS, STAR, STREET, WELL, WING_SKY, cleftHalf, cleftX, MEANT, mountainY, type ZoneId } from '../world/plan'
 
 export type RoomId = ZoneId | 'rotunda'
 export const BANDS = [125, 250, 500, 1000, 2000, 4000] as const
@@ -44,10 +44,13 @@ export function rooms(): Room[] {
   for (let z = CLEFT.end + 2; z < CLEFT.z0 - 14; z += 2, n++) { w += 2 * cleftHalf(z); h += mountainY(cleftX(z) + cleftHalf(z) + 2, z) - MEANT.groundY(0, z) }
   w /= n; h /= n
   const star = starPoints(C1, COURT.r, COURT.turns), cx = Math.sqrt(Math.abs(star.reduce((a, [x, z], i) => { const [u, v] = star[(i + 1) % star.length]; return a + x * v - u * z }, 0)) / 2), side = cx * COURT.wall
-  const L = CLEFT.z0 - CLEFT.end, below = OPEN_POINTS.reduce((a, az) => a + portal(az).w * portal(az).h, 0), above = OPEN_POINTS.reduce((a, az) => a + portal(az).w * portal(az).up, 0) + FOLDS.reduce((a, az) => a + wideOf(az) * 4.6, 0), round = Math.PI * (RING.r0 + RING.r1), rw = RING.r1 - RING.r0, hx = 2 * HALL.x, hz = HALL.z0 - HALL.z1
+  const L = CLEFT.z0 - CLEFT.end, below = OPEN_POINTS.reduce((a, az) => a + portal(az).w * portal(az).h, 0), above = OPEN_POINTS.reduce((a, az) => a + portal(az).w * portal(az).up, 0) + FOLDS.reduce((a, az) => a + wideOf(az) * 4.6, 0), round = Math.PI * (RING.r0 + RING.r1), rw = RING.r1 - RING.r0, hd = Math.sqrt(Math.PI) * HALL.r, hh = HALL.h + (2 * Math.PI * HALL.dome.r ** 2 * (HALL.dome.top - HALL.h)) / 3 / (hd * hd) // a square of the drum's floor, the dome's air spread over it
   const nl = NAVE.x1 - NAVE.x0, nw = 2 * NAVE.half, nh = NAVE.spring + (NAVE.col * Math.PI) / 4 // the barrel's mean height
   const ml = (((MARBLE.a1 - MARBLE.a0) * Math.PI) / 180) * ((MARBLE.r0 + MARBLE.r1) / 2), mw = MARBLE.r1 - MARBLE.r0, rs = Math.sqrt(Math.PI) * MARBLE.domeR, rh = MARBLE.h + MARBLE.domeR * (2 / 3)
-  const ww = 2 * WELL.half, wh = WELL.wall + (WELL.tiers * WELL.tierH) / 3
+  const ww = Math.sqrt(Math.PI) * WELL.r1, wh = WELL.wall + (WELL.tiers * WELL.tierH) / 3
+  const fl = rad(FRIEZE.a1 - FRIEZE.a0) * ((FRIEZE.r0 + FRIEZE.r1) / 2), fw = FRIEZE.r1 - FRIEZE.r0, cl = COLOSSUS.x1 - COLOSSUS.x0, cw = 2 * COLOSSUS.half
+  /** A court open to the sky: as long and wide as a box of the same floor, with walls as high as the rock that stands round it, as far as that answers. */
+  const court = (id: 'dawn' | 'moon' | 'quarry' | 'lotus', l: number, wall: number): Room => { const p = outline(NORTH_ROOMS.find((r) => r.id === id)!.shape).rings()[0], area = Math.abs(p.reduce((a, [x, z], i) => { const [u, v] = p[(i + 1) % p.length]; return a + x * v - u * z }, 0)) / 2, w = area / l, holes = NORTH_DOORS.filter((d) => d.a === id || d.b === id).reduce((a, d) => a + d.w * d.h!, 0) / 2, wet = id === 'dawn' || id === 'moon' ? 'water' : 'rough'; return { id, size: [l, wall, w], faces: [F('rough', holes, w * wall), F('rough', holes, w * wall), F(wet), F('open', 1), F('rough'), F('rough')], rough: 0.8, clutter: id === 'quarry' ? 30 : 0, carved: 1.3 } }
   return [
     { id: 'cleft', size: [w, h, L], faces: [F('rough'), F('rough'), F('rough'), F('open', 1), F('rough', 1), F('rough', 1)], rough: 0.8, clutter: 0, carved: 1.3 },
     // a star's folds send every sound somewhere else: a square of the same floor, its walls rough and pierced all round, below and above
@@ -56,21 +59,24 @@ export function rooms(): Room[] {
     { id: 'ring', size: [rw, RING.h, round], faces: [F('rough', below, round * RING.h), F('rough', 70, round * RING.h), F('polished'), F('rough'), F('rough'), F('rough')], rough: 0.6, clutter: 0, carved: 1.3 },
     { id: 'upper', size: [rw, RING.uh, round], faces: [F('rough', above, round * RING.uh), F('rough', Math.PI * NAVE.windowR ** 2, round * RING.uh), F('polished'), F('rough'), F('rough'), F('rough')], rough: 0.6, clutter: 0, carved: 1.3 },
     { id: 'sanctum', size: [2 * MONO.cella, MONO.cellaH, 2 * MONO.cella], faces: [F('rough'), F('rough'), F('polished'), F('rough'), F('rough'), F('rough', 2 * MONO.doorW * MONO.doorH, 2 * MONO.cella * MONO.cellaH)], rough: 0.3, clutter: 0, carved: 1.3 },
-    { id: 'hall', size: [hx, HALL.h, hz], faces: [F('rough', 20, hz * HALL.h), F('rough', 20, hz * HALL.h), F('polished'), F('rough', HALL.wells.length * (2 * HALL.wellHalf) ** 2, hx * hz), F('rough', 42, hx * HALL.h), F('rough', 70, hx * HALL.h)], rough: 0.4, clutter: (hx * hz) / (PILLARS.length * 2.1 * 1.27), carved: 1.35 },
+    { id: 'hall', size: [hd, hh, hd], faces: [F('rough', 66, hd * hh), F('rough', 66, hd * hh), F('polished'), F('rough', HALL.wells.length * (2 * HALL.wellHalf) ** 2, hd * hd), F('rough', 38, hd * hh), F('rough', 45, hd * hh)], rough: 0.5, clutter: (hd * hd) / (PILLARS.length * 2.1 * 1.27), carved: 1.35 },
     { id: 'nave', size: [nl, nh, nw], faces: [F('rough', 20 + Math.PI * NAVE.windowR ** 2, nw * nh), F('rough'), F('polished'), F('rough'), F('rough'), F('rough')], rough: 0.35, clutter: (nl * nw) / (28 * 1.24), carved: 1.35 },
     { id: 'marble', size: [ml, MARBLE.h, mw], faces: [F('polished', 1), F('polished', 30, mw * MARBLE.h), F('polished'), F('polished', MARBLE.slot * ml, ml * mw), F('polished'), F('polished')], rough: 0.2, clutter: 60, carved: 1.1 },
     ...(['workshop', 'bazaar'] as const).map((id): Room => { const l = SIDE.x1 - SIDE.x0, w = 2 * SIDE.half, h = id === 'bazaar' ? SIDE.h + STREET.rise : 10.5, sky = WING_SKY[id].reduce((a, [, , p, q]) => a + 4 * p * q, 0), d = 2 * SIDE.door * SIDE.doorH, skin = id === 'bazaar' ? 'polished' : 'rough'; return { id, size: [l, h, w], faces: [F(skin, d, w * h), F(skin), F('rough'), F('rough', sky, l * w), F(skin), F(skin)], rough: id === 'bazaar' ? 0.3 : 0.7, clutter: 45, carved: 1.2 } }),
     { id: 'rotunda', size: [rs, rh, rs], faces: [F('polished'), F('polished', mw * MARBLE.h, rs * rh), F('polished'), F('polished', 7, rs * rs), F('polished'), F('polished')], rough: 0.25, clutter: 80, carved: 1.15 },
     { id: 'stepwell', size: [ww, wh, ww], faces: [F('rough'), F('rough'), F('water'), F('open', 1), F('rough'), F('rough', 42, ww * wh)], rough: 0.8, clutter: 0, carved: 1.3 },
-    { id: 'frieze', size: [FRIEZE.x1 - FRIEZE.x0, FRIEZE.h, 2 * FRIEZE.half], faces: [F('rough', 2 * FRIEZE.door * FRIEZE.doorH, 2 * FRIEZE.half * FRIEZE.h), F('rough', 2 * FRIEZE.gate * FRIEZE.gateH, 2 * FRIEZE.half * FRIEZE.h), F('polished'), F('rough', 4 * FRIEZE.sky[1] * FRIEZE.sky[2], (FRIEZE.x1 - FRIEZE.x0) * 2 * FRIEZE.half), F('rough'), F('rough')], rough: 0.55, clutter: 90, carved: 1.5 },
-    { id: 'colossus', size: [COLOSSUS.x1 - COLOSSUS.x0, 13, 2 * COLOSSUS.half], faces: [F('rough', 2 * FRIEZE.gate * FRIEZE.gateH, 26 * 13), F('rough'), F('rough'), F('open', 1), F('rough'), F('rough')], rough: 0.7, clutter: 60, carved: 1.3 },
+    { id: 'frieze', size: [fl, FRIEZE.h, fw], faces: [F('rough'), F('rough', 20, fw * FRIEZE.h), F('polished'), F('rough', 2 * FRIEZE.sky.half * (fl - FRIEZE.bays * FRIEZE.sky.rib), fl * fw), F('rough', 31, fl * FRIEZE.h), F('rough')], rough: 0.55, clutter: 90, carved: 1.5 },
+    { id: 'colossus', size: [cl, 13, cw], faces: [F('rough', 39, cw * 13), F('rough'), F('rough'), F('open', 1), F('rough'), F('rough')], rough: 0.7, clutter: 60, carved: 1.3 },
     { id: 'star', size: [Math.sqrt(Math.PI) * STAR.r, STAR.h + STAR.rise * (2 / 3), Math.sqrt(Math.PI) * STAR.r], faces: [F('rough'), F('rough', 2 * STAR.door * STAR.doorH, 21 * 10), F('polished'), F('polished', 5, Math.PI * STAR.r ** 2), F('polished'), F('polished')], rough: 0.35, clutter: 70, carved: 1.5 },
+    court('dawn', 78, 12), court('moon', 78, 12), court('quarry', 40, 11), court('lotus', 24, 11),
+    { id: 'cells', size: [CELL.w, CELL.h, CELL.r1 - CELL.r0], faces: [F('rough'), F('rough'), F('rough'), F('rough'), F('rough'), F('rough', CELL.door * CELL.doorH, CELL.w * CELL.h)], rough: 0.5, clutter: 0, carved: 1.2 },
+    { id: 'ante', size: [Math.sqrt(2.83) * ANTE.r, 5.7, Math.sqrt(2.83) * ANTE.r], faces: [F('rough', 20, 48), F('rough', 25, 48), F('polished'), F('rough'), F('rough', 14, 48), F('rough')], rough: 0.4, clutter: 0, carved: 1.3 },
     // open air: a floor underfoot and nothing else to answer
     { id: 'rim', size: [160, 60, 160], faces: [F('open', 1), F('open', 1), F('rough'), F('open', 1), F('open', 1), F('open', 1)], rough: 0.5, clutter: 0, carved: 1 },
   ]
 }
 
-const OPEN: RoomId[] = ['cleft', 'court', 'stepwell', 'rim', 'colossus']
+const OPEN: RoomId[] = ['cleft', 'court', 'stepwell', 'rim', 'colossus', 'dawn', 'moon', 'quarry', 'lotus']
 /** Which room's answer is heard at a point: the rotunda is its own room, the terrace on the tower stands in the court's air, and high above an open room is open air. */
 export const roomAt = (zone: ZoneId, x: number, z: number, y = 0): RoomId => (zone === 'marble' && Math.hypot(x - MARBLE.domeX, z - MARBLE.domeZ) < MARBLE.domeR + 0.5 ? 'rotunda' : zone === 'upper' && Math.hypot(x - C1[0], z - C1[1]) < RING.r0 - 1 ? (y > 14 ? 'rim' : 'court') : y > 14 && OPEN.includes(zone) ? 'rim' : zone)
 
@@ -142,6 +148,7 @@ export function images(r: Room): Early[] {
 type V3 = [number, number, number]
 export interface Portal { a: RoomId; b: RoomId; /** its middle */ p: V3; area: number; /** which way one goes through it, on the plan, one metre long */ n: readonly [number, number]; /** the floor under it */ y: number }
 const EAST = [1, 0] as const, NORTH = [0, -1] as const, out = (az: number) => polar([0, 0], 1, az)
+const roomOf = (id: string): RoomId => (id === 'dome' ? 'rotunda' : id.startsWith('cell') ? 'cells' : (id as ZoneId))
 const gate = (a: RoomId, b: RoomId, [x, z]: readonly [number, number], n: readonly [number, number], up: number, area: number, y = 0): Portal => ({ a, b, p: [x, y + up, z], area, n, y })
 export const PORTALS: Portal[] = [
   gate('cleft', 'ring', [0, CLEFT.end], NORTH, 2.6, 26),
@@ -149,14 +156,11 @@ export const PORTALS: Portal[] = [
   ...OPEN_POINTS.flatMap((az) => { const q = portal(az); return [gate('court', 'ring', polar(C1, 42, az), out(az), q.h / 2, q.w * q.h), gate('court', 'upper', polar(C1, 42, az), out(az), q.up / 2, q.w * q.up, RING.up)] }),
   ...FOLDS.map((az) => gate('court', 'upper', polar(C1, 37.2, az), out(az), 2, wideOf(az) * 4.6, RING.up)),
   ...STAIRS.filter((s) => s.a === 'ring').map((s) => gate('ring', 'upper', s.c, out(azimuth(C1, s.c)), RING.up / 2, 2.5)),
-  gate('ring', 'hall', [0, (HALL.z0 + C1[1] - RING.r1) / 2], NORTH, 2.6, 42),
-  gate('hall', 'stepwell', [0, (HALL.z1 + WELL.zc + WELL.half) / 2], NORTH, 3, 42),
+  // every door of the northern half, and of the courts beside the wings
+  ...NORTH_DOORS.map((d) => { const l = Math.hypot(d.q[0] - d.p[0], d.q[1] - d.p[1]); return gate(roomOf(d.a), roomOf(d.b), [(d.p[0] + d.q[0]) / 2, (d.p[1] + d.q[1]) / 2], [(d.q[0] - d.p[0]) / l, (d.q[1] - d.p[1]) / l], d.h! / 2, d.w * d.h!) }),
   gate('ring', 'nave', [(47 + NAVE.x0) / 2, NAVE.zc], EAST, 2.4, 20), gate('upper', 'nave', [NAVE.x0 - 1, NAVE.zc], EAST, NAVE.windowY - RING.up, Math.PI * NAVE.windowR ** 2, RING.up),
   gate('ring', 'marble', polar(C1, 52.5, 270), EAST, 2.6, 30), gate('bazaar', 'marble', inWing('bazaar', 60.5, 12), out(SIDE.bazaar + 90), 2.3, 13.8),
   gate('ring', 'workshop', inWing('workshop', 51.3), out(SIDE.workshop), 2.4, 17), gate('ring', 'bazaar', inWing('bazaar', 51.3), out(SIDE.bazaar), 2.4, 17),
-  gate('stepwell', 'frieze', [(WELL.half + FRIEZE.x0) / 2, FRIEZE.zc], EAST, 2.3, 2 * FRIEZE.door * FRIEZE.doorH),
-  gate('frieze', 'colossus', [(FRIEZE.x1 + COLOSSUS.x0) / 2, FRIEZE.zc], EAST, 3.5, 2 * FRIEZE.gate * FRIEZE.gateH),
-  gate('stepwell', 'star', [(STAR.x + STAR.r - WELL.half) / 2, STAR.zc], EAST, 2.3, 2 * STAR.door * STAR.doorH),
   gate('marble', 'rotunda', [MARBLE.domeX - 1.6, MARBLE.domeZ + MARBLE.domeR - 1], NORTH, 4, 66),
   gate('court', 'rim', [(RIM.x0 + RIM.x1) / 2, C1[1] + 38], NORTH, 1, 400, RIM.y),
 ]
