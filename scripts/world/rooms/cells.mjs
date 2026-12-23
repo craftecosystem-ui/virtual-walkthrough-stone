@@ -30,7 +30,7 @@ export function carve(Z) {
     /* where the lamp stands: a small hollow in the side wall it is nearest to */
     const L = P.LAMPS.filter((l) => Math.hypot(l.p[0] - mid[0], l.p[2] - mid[1]) < 2.2); for (const l of L) { const f = [left, right].reduce((m, g) => (Math.abs((l.p[0] - g.left[0]) * g.F[0] + (l.p[2] - g.left[1]) * g.F[1]) < Math.abs((l.p[0] - m.left[0]) * m.F[0] + (l.p[2] - m.left[1]) * m.F[1]) ? g : m)), s = (l.p[0] - f.left[0]) * f.R[0] + (l.p[2] - f.left[1]) * f.R[1]; f.block(c, s - 0.24, 1.5, s + 0.24, 1.62, 0.2, sandstone); kudu(c, f, s, 1.62, 0.34, { seed: i }) }
     // the threshold one steps over
-    { const f = new Face(on(41.4, az - 1.4), on(41.4, az + 1.4)), m = f.l / 2; f.block(c, m - D.door / 2, -0.02, m + D.door / 2, 0.07, 0.3, limestone, { r: 0.03, back: 0, foot: false }) }
+    { const f = new Face(on(41.4, az - 1.4), on(41.4, az + 1.4)), m = f.l / 2; f.block(c, m - D.door / 2, -0.02, m + D.door / 2, 0.07, 0.3, limestone, { r: 0.03, back: -0.02, foot: false }) }
     for (const [k, f] of all.entries()) f.wall(c, 0, h, ashlar, { step: 2, foot: 0, head: 5 + k * 0.01 })
   }
   P.lampsIn('cells').forEach((l) => lamp(c, l))
