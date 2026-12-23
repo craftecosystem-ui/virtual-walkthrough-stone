@@ -150,7 +150,7 @@ export class Engine {
     if (this.dead) return
     this.u.uRock.value = col; this.u.uRockN.value = nrm; this.u.uSkyT.value = sky
     for (const [k, b] of bins) { if (k === 'plinth') this.plinth = b; else this.addChunk(k as Chunk['zone'], b) }
-    this.fullSize = await fetch('/pieces/full.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
+    this.fullSize = await fetch('/pieces/full.json', { signal: AbortSignal.timeout?.(8000) }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
     await this.scatter()
     this.visitor.attach(new Body(await touch))
     if (this.dead) return

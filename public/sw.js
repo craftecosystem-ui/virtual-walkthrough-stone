@@ -7,6 +7,7 @@
  *   revalidate      so a replaced file is picked up on the next visit (revalidated at most every 6 h)
  *   network-first   GET /api/* (public content: falls back to the last good copy offline)
  *   network-first   page navigations (falls back to the cached page, then /gallery)
+ *   never touched   /pieces: the sculptures, which are served from elsewhere
  *   never cached    /api/admin, /api/auth, /api/me, /api/live, /api/errors, /api/analytics,
  *                   non-GET requests, Range (partial) requests, opaque / non-200 responses,
  *                   and anything marked Cache-Control: no-store / private
@@ -28,12 +29,13 @@ const MAX_STATIC = 400
 const REVALIDATE_MS = 6 * 60 * 60 * 1000
 
 const IMMUTABLE_PREFIXES = ['/_next/static/', '/fonts/', '/videos/']
-const SWR_PREFIXES = ['/artworks/', '/models/', '/textures/', '/decor/', '/brand/', '/audio/', '/pieces/']
+const SWR_PREFIXES = ['/artworks/', '/models/', '/textures/', '/decor/', '/brand/', '/audio/']
+/** Sculptures are sent on to another address. Firefox never finishes such a request once a worker has touched it, and the museum
+    would not open; so they are left to the browser and its own cache. */
+const SENT_ON = '/pieces/'
 /** Rooms carry a content hash in their name; the manifest that names them must always be fresh. */
 const ROOM = /^\/world\/[\w-]+\.[0-9a-f]{8}\.glb$/
 const WORLD_IMAGE = /^\/world\/[\w.-]+\.webp$/
-/** Full-detail sculptures run to tens of megabytes each: leave those to the browser's own cache. */
-const TOO_BIG = /\.full\.glb$/
 const NEVER_API = ['/api/admin', '/api/auth', '/api/me', '/api/live', '/api/errors', '/api/analytics']
 
 self.addEventListener('install', (event) => {
@@ -131,7 +133,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(cacheFirst(req, TILES, MAX_TILES))
     return
   }
-  if (sameOrigin && TOO_BIG.test(url.pathname)) return
+  if (sameOrigin && url.pathname.startsWith(SENT_ON)) return
   if ((sameOrigin && (ROOM.test(url.pathname) || IMMUTABLE_PREFIXES.some((p) => url.pathname.startsWith(p)))) || isFont) {
     event.respondWith(cacheFirst(req, STATIC, MAX_STATIC))
     return

@@ -16,6 +16,7 @@ Written on 23 December 2026, looking at the live museum and at the two older one
 | The home page did not match the other two museums, and used its display font everywhere | Mended |
 | The credits said no sound was generated or recorded, which had stopped being true | Mended |
 | A shop without a word about personal data | Partly. There is a page that says what is kept. Delivery, returns and tax are for the owner to decide |
+| In Firefox the museum stopped at 94% and never opened: the helper that keeps pages for offline use broke one request | Mended, and Firefox is now part of the checks |
 | Loading showed a bar and nothing to read | Mended. Tips in three languages |
 
 ## What is still weak
@@ -25,7 +26,7 @@ Written on 23 December 2026, looking at the live museum and at the two older one
 3. **The workshop's pieces say little.** Stone, size, maker and place are unknown, so the labels leave them out. A buyer will ask.
 4. **Prices are estimates.** They came from asking prices of comparable work and are marked "about". Nothing can be charged until somebody confirms a price.
 5. **No real payment has been made.** The payment code was tested against stand-ins for Stripe, PayPal and Razorpay.
-6. **Tested on few machines.** Checks run in Chrome on a Mac in the cloud. Real phones, and Safari and Firefox, have not been tried by hand.
+6. **Tested on few machines.** After each release the museum is opened and walked in the engines of Chrome, Safari and Firefox on a Mac in the cloud, the first two also at a phone's size. No real phone has been tried by hand.
 7. **Placing a work in one's own room is new.** The button shows on phones that can do it. The file made for iPhones is checked; the version for Android has no check at all, and neither has been tried by hand.
 8. **Smoothness is only measured on a hosted Mac.** The robots time a frame in three rooms, which shows when a change makes things slower. It says little about an older phone.
 
