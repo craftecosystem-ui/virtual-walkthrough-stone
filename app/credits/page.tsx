@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 import { licenceUrl, onView, sourceLink } from '../../src/stone/ui/content'
+import CARVING from '../../src/stone/world/carving.json'
+import { ZONES } from '../../src/stone/world/plan'
 import { publishedContent } from '../content'
 import { Foot, Head } from '../Frame'
 
@@ -16,6 +18,9 @@ const STONE: [string, string, string][] = [
 const SKY: [string, string, string][] = [['Kloofendal 48d Partly Cloudy, pure sky', 'Greg Zaal, Jarod Guest', PH + 'kloofendal_48d_partly_cloudy_puresky'], ['Qwantani Late Afternoon, pure sky', 'Greg Zaal, Jarod Guest', PH + 'qwantani_late_afternoon_puresky'], ['Qwantani Moon Noon, pure sky', 'Greg Zaal, Jarod Guest', PH + 'qwantani_moon_noon_puresky']]
 const List = ({ rows }: { rows: [string, string, string][] }) => <ul className="pg-credits">{rows.map(([t, by, url]) => <li key={t}><a href={url}>{t}</a><span>{by}</span><span>CC0</span></li>)}</ul>
 
+/** Whose scans the walls, pillars and ceilings are carved from (scripts/world/carving.mjs), and where. */
+const CARVED = Object.values(CARVING).map((q) => ({ ...q, license: q.license as 'CC0' | 'CC BY 4.0', rooms: ZONES.filter((z) => (q.rooms as string[]).includes(z.id)).map((z) => z.name.replace(/^The /, '')) }))
+
 export default async function CreditsPage() {
   const pieces = onView((await publishedContent()).pieces), world = pieces.filter((p) => p.license !== 'Workshop'), own = pieces.filter((p) => p.license === 'Workshop')
   return (
@@ -27,6 +32,8 @@ export default async function CreditsPage() {
           <p>Each scan was turned upright, set on a stand and lit. Lighter copies were made for lighter devices, with fewer triangles and smaller pictures. Where a scan also held things that are not part of the work, such as a scale bar, a backdrop, a display wall or open sky, they were cut away, and the gaps this left at the back or underneath were closed in plain colour. The carving itself was not altered. Works marked CC BY 4.0 ask to be credited, and these lines are their credit.</p>
           <ul className="pg-credits">{world.map((p) => { const s = sourceLink(p), l = licenceUrl(p.license); return <li key={p.id}>{s ? <a href={s}>{p.title}</a> : <b>{p.title}</b>}<span>{p.credit}</span><span>{l ? <a href={l}>{p.license}</a> : p.license}</span></li> })}</ul></section>
         {own.length > 0 && <section aria-labelledby="c2"><h2 id="c2">The workshop’s own pieces</h2><p>{own.length} scans supplied by the workshop: {own.map((p) => p.title).join(', ')}.</p></section>}
+        <section aria-labelledby="c10"><h2 id="c10">The carving of the rooms</h2><p>The figures, stories and creepers on the walls, pillars and ceilings are taken from scans of real carving. They were flattened, joined end to end and worn, and cut anew into the stone of this museum.</p>
+          <ul className="pg-credits">{CARVED.map((q) => <li key={q.url}><a href={q.url}>{q.title}</a><span>{q.author}. {q.rooms.length > 4 ? `${q.rooms.slice(0, 3).join(', ')} and ${q.rooms.length - 3} more rooms` : q.rooms.join(', ')}</span><span>{licenceUrl(q.license) ? <a href={licenceUrl(q.license)!}>{q.license}</a> : q.license}</span></li>)}</ul></section>
         <section aria-labelledby="c3"><h2 id="c3">Stone</h2><List rows={STONE} /></section>
         <section aria-labelledby="c4"><h2 id="c4">Skies</h2><List rows={SKY} /></section>
         <section aria-labelledby="c5"><h2 id="c5">The land</h2><p>The canyon country around the palace is a real place: seventeen kilometres of the Zion area in Utah, from the 3D Elevation Program. 3DEP data courtesy of the U.S. Geological Survey, read through the <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> open data set.</p></section>
