@@ -33,8 +33,8 @@ function walk(seed) {
     const px = at(b.p); if (process.env.TRACE && Math.round(t * 30) % 15 === 0) console.log(t.toFixed(1), px, b.onFloor ? 'floor' : 'air', b.climb >= 0 ? 'climb' : '', b.wet); b.step(1 / 30, ask); b.fell = 0; if (b.lost) { bad.push(['fell out of the world', at(b.lostAt) + ' from ' + px]); break } zones.add(P.zoneIn(b.p.x, b.p.y + P.EYE, b.p.z))
     const { p } = b
     if (p.y < -21 || !Number.isFinite(p.y)) { bad.push(['fell through', at(b.safePlace)]); break }
-    // under the mountain's skin but in no room
-    if (b.onFloor && Math.abs(p.x) < 145 && p.z < 130 && p.y < P.mountainY(p.x, p.z) - 3 && P.MUSEUM.spaces.every((s) => !s.out.holds(p.x, p.z, -HEWN))) { bad.push(['inside the rock', at(p)]); break }
+    // under the mountain's skin, with stone overhead, but in no room
+    if (b.onFloor && Math.abs(p.x) < 145 && p.z < 130 && p.y < P.mountainY(p.x, p.z) - 3 && P.MUSEUM.spaces.every((s) => !s.out.holds(p.x, p.z, -HEWN)) && c.floor(p.x, 150, p.z, 200) > p.y + 1) { bad.push(['inside the rock', at(p)]); break }
     wetFor = b.wet === 'swim' || b.wet === 'under' ? wetFor + 1 / 30 : 0
     if (Math.hypot(p.x - hx, p.y - hy, p.z - hz) > 0.8) { hx = p.x; hy = p.y; hz = p.z; tried = 0 } else if ((tried += 1 / 30) > 14) { // no way out in any direction?
       const keep = p.clone(); let out = 0
