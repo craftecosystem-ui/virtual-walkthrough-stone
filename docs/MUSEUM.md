@@ -137,7 +137,7 @@ gathers them and prints what each room weighs beside the limit of 170 MB. `look/
 (one line to a machine) and pictures every room before and after. A new room needs the others' light as well: `look/light-few-corners…` lights all rooms by their corners first.
 `look/light-sizes…` works out no light at all: it lays every room out, fills the map from
 the corners and weighs it, in a few minutes. `look/light-again-weigh…` only counts: `light.mjs --weigh [rooms]` says from the layout what each room will weigh
-and how full its map is (1.74 bytes a point, 0.66 for its coarser copies, 19 a corner of stone, as measured, of which the host sends some 6), and the unit tests run beside it. Fetch the result from the run (`.github/workflows/light.yml`). For one new stand,
+and how full its map is (1.74 bytes a point, 0.66 for its coarser copies, 19 a corner of stone, as measured, of which the host sends about half), and the unit tests run beside it. Fetch the result from the run (`.github/workflows/light.yml`). For one new stand,
 `scripts/world/bake.mjs --probes` traces only the light where things stand.
 
 How a room comes by its light map: `geometry.mjs` lays its patches out flat as it makes them, and `scripts/world/charts.mjs` lays out everything else, so

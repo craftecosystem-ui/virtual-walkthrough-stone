@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as P from '../../src/stone/world/plan'
 // @ts-expect-error a script without types
-import { PLACES, plainOnes, shapeOf } from '../../scripts/world/stones.mjs'
+import { placed, PLACES, plainOnes, shapeOf } from '../../scripts/world/stones.mjs'
 
 test('every room of the plan has its place in the bake', () => {
   for (const r of P.LAYOUT.rooms) assert.ok(PLACES.includes(r.zone) || r.zone === 'rim', `${r.id} in ${r.zone}`)
@@ -24,4 +24,8 @@ test('no pillar of the hall has a neighbour of its own kind, in its ring or acro
   STANDING.forEach((a, i) => { const near = STANDING.map((b, j) => ({ j, d: Math.hypot(a[0] - b[0], a[1] - b[1]) })).filter((q) => q.j !== i), of = (r: number) => near.filter((q) => ring[q.j] === r).sort((x, y) => x.d - y.d).slice(0, 2); for (const { j } of [...of(ring[i]), ...of(ring[i] + 1), ...of(ring[i] - 1)]) if (STANDING[j][3] === a[3]) bad.push(`${i} and ${j}`) })
   assert.deepEqual(bad, [])
   for (const k of PILLAR) assert.ok(k.line.every((q, i) => i === 0 || q[0] > k.line[i - 1][0]) && k.line.every((q) => q[1] <= 1.56), 'an outline that folds back or stands out further than its bracket')
+})
+test('stone that is nowhere stops the bake, and names its room', () => {
+  assert.throws(() => placed({ cells: { p: [0, 1, 2, NaN, 1, 2] } }), /cells/)
+  assert.ok(placed({ cells: { p: [0, 1, 2] }, repeats: {} }))
 })
