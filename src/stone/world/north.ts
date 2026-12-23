@@ -274,12 +274,12 @@ export const NORTH_SLOTS: Placed[] = (() => {
   of(/^star-\d/).forEach((s, i) => { const a = [28, 138, 354, 186, 306, 234, 282, 258][i]; out.push(put(s, 'star', polar(sky, STAR.r - (i ? 1.7 : 2), a), a + 180)) }) // the first, the sun god, stands where the midday sun comes down
   // new, and empty: one in each cell, five blocks of the Quarry, three under the open sky in either moon court
   const more = (id: string, zone: ZoneId, p: Pt, yaw: number, r: number, stand: Placed['stand'] = 'plinth', y?: number) => out.push({ ...put({ id, stand: stand === 'wall' ? 'low' : stand, r }, zone, p, yaw), stand, ...(y === undefined ? {} : { y }) })
-  CELLS.forEach((a, k) => more(`cell-${k + 1}`, 'cells', on2(44.4, a), a + 180, 0.45)); [54, 58, 62, 66, 74].forEach((t, i) => more(`quarry-${i + 1}`, 'quarry', inWing('workshop', t + 6, 13.4), 35, i < 3 ? 1 : 0.8, 'low'))
+  CELLS.forEach((a, k) => more(`cell-${k + 1}`, 'cells', on2(44.4, a), a + 180, 0.45)); [54, 58, 62, 66, 74].forEach((t, i) => more(`quarry-${i + 1}`, 'quarry', inWing('workshop', t + 6, 13.4), 35, i < 3 ? 1 : 0.8, i === 3 ? 'floor' : 'low'))
   for (const s of [1, -1] as const) [52, 76, 104].forEach((a, i) => more(`${s > 0 ? 'dawn' : 'moon'}-${i + 1}`, s > 0 ? 'dawn' : 'moon', onH(32, s * a), s * a, 0.7, 'low'))
-  // three friezes on one sill in the wall of shrines of the morning; a drum's slab and its frieze back to back; one before the deep niche of the Lotus Court; two old stones under the sky
+  // three friezes on one sill in the wall of shrines of the morning; a drum's slab and its frieze back to back; one before the deep niche of the Lotus Court; an old stone under the sky
   FRIEZE_ROW.forEach((d, i) => more(`dawn-${i + 4}`, 'dawn', onH(FRIEZE_SILL.r, 90 + (d / FRIEZE_SILL.r) * (180 / Math.PI)), 270, 0.55, 'wall', FRIEZE_SILL.y))
   more('frieze-c4', 'frieze', on2(51, 93.7), 94 + 270, 0.6, 'low'); more('frieze-c5', 'frieze', on2(51, 94.3), 94 + 90, 1.05, 'low', 1.12)
-  more('lotus-1', 'lotus', HONOUR.at, HONOUR.yaw, 0.55, 'plinth', 0.7); more('moon-4', 'moon', onH(41, -48), 132, 0.75, 'low'); more('quarry-6', 'quarry', [92.4, 9.6], 40, 0.45, 'floor')
+  more('lotus-1', 'lotus', HONOUR.at, HONOUR.yaw, 0.55, 'plinth', 0.7); more('moon-4', 'moon', onH(41, -48), 132, 0.75, 'low')
   return out
 })()
 /** Works that share one bed: a row on a sill in the wall, two back to back against one slab. The floor each bed takes, as circles. */

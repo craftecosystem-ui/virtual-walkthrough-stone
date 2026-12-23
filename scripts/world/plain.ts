@@ -19,7 +19,7 @@ interface Cut { zone: P.ZoneId; out: Outline; lo: High; /** Infinity: open to th
 interface Mass { zone: P.ZoneId; out: Outline; lo: High; hi: High; kind: number; bent?: boolean }
 
 const flat = (v: number): High => () => v, SKY = 400, { C1 } = P
-export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: number } = {}): Plain {
+export function plain({ leaf = 0.05, only }: { /** the finest tile, metres */ leaf?: number; /** lay the tiles of these rooms alone; the air is that of the whole plan */ only?: ReadonlySet<string> } = {}): Plain {
   const cuts: Cut[] = [], mass: Mass[] = [], L = P.LAYOUT
   const cut = (zone: P.ZoneId, shape: Shape, lo: number | High, hi: number | High, o: Partial<Cut> = {}) => cuts.push({ zone, out: outline(shape), lo: typeof lo === 'number' ? flat(lo) : lo, hi: typeof hi === 'number' ? flat(hi) : hi, ...o })
   const put = (zone: P.ZoneId, shape: Shape, lo: number | High, hi: number | High, kind: number = KIND.pillar, bent = false) => mass.push({ zone, out: outline(shape), lo: typeof lo === 'number' ? flat(lo) : lo, hi: typeof hi === 'number' ? flat(hi) : hi, kind, bent })
@@ -146,18 +146,20 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
   const known = new Map<number, number>(), corner = (i: number, j: number) => { const k = (i + 5000) * 10000 + j + 5000; let y = known.get(k); if (y === undefined) known.set(k, (y = P.mountainY(i, j))); return y }
   const skin: High = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = corner(i, j), b = corner(i + 1, j + 1); return u >= v ? a + u * (corner(i + 1, j) - a) + v * (b - corner(i + 1, j)) : a + v * (corner(i, j + 1) - a) + u * (b - corner(i, j + 1)) }
   for (const c of cuts) {
+    if (only && !only.has(c.zone)) continue
     const mine = (x: number, y: number, z: number) => c.inner || !inMass(x, y, z)
     sheet(c.out, c.lo, !!c.bent, ([x, y, z]) => mine(x, y + E, z) && !air(x, y - E, z), UP, c.zone, KIND.floor)
     if (!c.bare) sheet(c.out, c.hi, !!c.bent, ([x, y, z]) => y < SKY && mine(x, y - E, z) && !air(x, y + E, z), DOWN, c.zone, KIND.rock)
     wall(c.out, c.lo, (x, z, u, v) => { if (c.bare) return c.bare; const top = c.hi(x - u * E, z - v * E); return top >= SKY ? skin(x + u * 0.05, z + v * 0.05) : top }, !!c.bent, 1, ([x, y, z], o) => (!c.bare || y < c.hi(2 * x - o[0], 2 * z - o[2])) && (!c.under || c.under.holds(o[0], o[2], -0.02)) && mine(2 * x - o[0], y, 2 * z - o[2]) && !air(o[0], y, o[2]), c.zone, KIND.rock)
   }
   for (const m of mass) {
+    if (only && !only.has(m.zone)) continue
     const free = (x: number, y: number, z: number) => air(x, y, z) && !inMass(x, y, z, m), hollow = (x: number, y: number, z: number) => air(x, y, z) // inside the tower are rooms of its own
     sheet(m.out, m.hi, !!m.bent, ([x, y, z]) => free(x, y + E, z), UP, m.zone, m.kind); sheet(m.out, m.lo, !!m.bent, ([x, y, z]) => free(x, y - E, z), DOWN, m.zone, m.kind)
     wall(m.out, m.lo, m.hi, !!m.bent, -1, ([x, y, z], o) => free(...o) && !hollow(2 * x - o[0], y, 2 * z - o[2]), m.zone, m.kind)
   }
   for (const { s, t, h } of stairs) {
-    const zone = L.rooms.find((r) => r.id === s.a)!.zone, steps = Math.ceil((s.y1 - s.y0) / 0.18), tread = (t.sweep - 60) / steps, at = (u: number, r: number, y: number): V3 => { const p = polar(s.c, r, s.foot + t.dir * u); return [p[0], y, p[1]] }
+    const zone = L.rooms.find((r) => r.id === s.a)!.zone; if (only && !only.has(zone)) continue; const steps = Math.ceil((s.y1 - s.y0) / 0.18), tread = (t.sweep - 60) / steps, at = (u: number, r: number, y: number): V3 => { const p = polar(s.c, r, s.foot + t.dir * u); return [p[0], y, p[1]] }
     const quad = (a: V3, b: V3, c: V3, d: V3, n: V3, kind: number = KIND.floor) => lay(1, 1, leaf, leaf, (u, v) => [0, 1, 2].map((k) => (a[k] * (1 - u) + b[k] * u) * (1 - v) + (d[k] * (1 - u) + c[k] * u) * v) as V3, () => true, () => n, zone, kind)
     const slab = (u0: number, u1: number, y: number) => { const n = Math.ceil((u1 - u0) / 10); for (let k = 0; k < n; k++) { const a = u0 + ((u1 - u0) * k) / n, b = u0 + ((u1 - u0) * (k + 1)) / n; quad(at(a, t.core, y), at(b, t.core, y), at(b, s.r, y), at(a, s.r, y), UP); if (!(y + h > s.y1 + 0.1 && s.b === 'rim')) quad(at(a, t.core, y + h), at(b, t.core, y + h), at(b, s.r, y + h), at(a, s.r, y + h), DOWN, KIND.rock) } }
     slab(-30, 30, s.y0); slab(t.sweep - 30, t.sweep + 30, s.y1)
@@ -169,7 +171,7 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
   }
 
   /* ----------------------------------------------------------- the mountain */
-  { const open = cuts.filter((c) => { const b = c.out.box; return c.hi((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) >= SKY }), x0 = -190, x1 = 210, z0 = P.COUNTRY.z0 - 8, z1 = 190; lay(x1 - x0, z1 - z0, x1 - x0, z1 - z0, (u, v) => { const x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * v; return [x, skin(x, z), z] }, ([x, y, z]) => !open.some((c) => c.out.holds(x, z)) && !inStair(x, y - 0.2, z), () => UP, 'terrain', KIND.skin, ([x,, z], r) => open.some((c) => c.out.depth(x, z) > r + 0.05)) }
+  if (!only || only.has('rim')) { const open = cuts.filter((c) => { const b = c.out.box; return c.hi((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) >= SKY }), x0 = -190, x1 = 210, z0 = P.COUNTRY.z0 - 8, z1 = 190; lay(x1 - x0, z1 - z0, x1 - x0, z1 - z0, (u, v) => { const x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * v; return [x, skin(x, z), z] }, ([x, y, z]) => !open.some((c) => c.out.holds(x, z)) && !inStair(x, y - 0.2, z), () => UP, 'terrain', KIND.skin, ([x,, z], r) => open.some((c) => c.out.depth(x, z) > r + 0.05)) }
   return { air, pos: new Float32Array(pos), idx: new Uint32Array(pos.length / 3).map((_, i) => i), own, kind: Uint8Array.from(kinds) }
 }
 const near = (p: readonly Pt[], x: number, z: number) => p.length === 4 && Math.hypot((p[0][0] + p[2][0]) / 2 - x, (p[0][1] + p[2][1]) / 2 - z) < 0.05

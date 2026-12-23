@@ -7,14 +7,14 @@ import * as P from '../../../src/stone/world/plan.ts'
 import { chhatri } from '../kit/balconies.mjs'
 import { benches } from '../kit/benches.mjs'
 import { doorFrame, kudu } from '../kit/doors.mjs'
-import { bracket, Face, finer, pilaster, shrineNiche } from '../kit/face.mjs'
+import { bracket, Face, finer, pilaster, shrineNiche, shut } from '../kit/face.mjs'
 import { floor } from '../kit/floors.mjs'
 import { arcWay, round, run, Way, worn } from '../kit/lines.mjs'
 import { lamp, lotus } from '../kit/pillars.mjs'
 import { post } from '../kit/posts.mjs'
 import { about, rib } from '../kit/ringed.mjs'
 import { crag } from '../kit/rock.mjs'
-import { SEATED, STANDING_ONES, vine } from '../kit/scans.mjs'
+import { figure, heightOf, SEATED, STANDING_ONES, vine } from '../kit/scans.mjs'
 import { ashlar, basalt, cliff, gold, granite, inlay, limestone, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
 import { boulder } from './rim.mjs'
@@ -30,7 +30,7 @@ export function carve(Z) {
   cloister(c); front(c); tiers(c); steps(c); water(c); above(c)
   benches(c, 'stepwell', limestone); P.lampsIn('stepwell').forEach((l) => lamp(c, l)); for (const d of P.TIER_DIYAS) c.lathe(d[0], d[2], [[0.03, d[1]], [0.05, d[1] + 0.02], [0.09, d[1] + 0.08], [0.02, d[1] + 0.05]], 6, limestone)
   const basin = outline(P.WATERS.find((q) => q.zone === 'stepwell').shape(-0.02))
-  c.leave = (x, y, z) => { const r = Math.hypot(x - C[0], z - C[1]); return y < W.shelf + 0.04 || (basin.holds(x, z) && y < 0.02) || (r > W.r1 + 0.03 && y < W.h + 0.05) || (z < C[1] - 27 && Math.abs(x) < 9.4 && y > 7.2 && y < F.ledgeY + F.h + 0.05) || inLedgeStair(x, z) }
+  c.leave = (x, y, z) => { const r = Math.hypot(x - C[0], z - C[1]); return y < W.shelf + 0.04 || (basin.holds(x, z) && y < 0.02) || (r > W.r1 + 0.03 && y < W.h + 0.05) || (z < C[1] - (Math.abs(x) < 1.7 ? 23.6 : 27) && Math.abs(x) < 9.4 && y > 7.2 && y < F.ledgeY + F.h + 0.05) || inLedgeStair(x, z) }
   c.sector = (x, y, z) => (Math.hypot(x - C[0], z - C[1]) > 34 ? Math.floor(azOf([x, z]) / 45) : 8 + Math.floor(azOf([x, z]) / 90))
 }
 const LS = P.STAIRS.find((s) => s.id === 'ledge'), inLedgeStair = (x, z) => Math.hypot(x - LS.c[0], z - LS.c[1]) < LS.r + 0.35
@@ -38,7 +38,7 @@ const LS = P.STAIRS.find((s) => s.id === 'ledge'), inLedgeStair = (x, z) => Math
 /* ------------------------------------------------------------------ the cloister */
 function cloister(c) {
   const gaps = P.LAYOUT.doors.filter((d) => d.a === 'stepwell' || d.b === 'stepwell').map((d) => ({ span: A.strip(d, W.r1), y1: d.h, whole: true, door: d, cell: /^cell/.test(d.b) ? +d.b.slice(4) : 0 }))
-  gaps.push({ span: A.strip({ p: on(40, LS.foot), q: on(43, LS.foot), w: 1.5 }, W.r1), y1: 2.6, whole: true, stair: true })
+  gaps.push({ span: A.strip({ p: on(40, azOf(LS.c)), q: on(43, azOf(LS.c)), w: 1.5 }, W.r1), y1: 2.6, whole: true, stair: true })
   const wall = new A.RoundWall({ r: W.r1, y0: 0, y1: W.h, out: true, piece: 3.2, gaps }), n = wall.pieces.length, basin = outline(P.WATERS.find((q) => q.zone === 'stepwell').shape(0)).rings()[0]
   floor(c, wall.corners(), [[...edges[0], [-w, S.z0], [w, S.z0]], basin], 0, limestone, 1, true); floor(c, wall.corners(), [[...Array(96)].map((_, k) => on(W.half - 0.02, k * 3.75))], W.h, ashlar, -1)
   const near = (f, m) => [...P.SLOTS, ...P.STATIONS].some((s) => { const r = Math.hypot(s.x - C[0], s.z - C[1]); return r > 38 && r < 41 && Math.abs(((azOf([s.x, s.z]) - f.mid + 540) % 360) - 180) * DEG * W.r1 < m })
@@ -90,12 +90,12 @@ function tiers(c) {
     if (!wet) floor(c, [...edges[t], ...[...q].reverse()], [], y0, limestone, 1, true)
     run(c, way, finer(worn([[0, y0 - 0.02], [0.09, y0 - 0.02], [0.09, y0 + 0.2], [0.03, y0 + 0.27], [0, y0 + 0.3], [0, y1 - 0.98], [0.05, y1 - 0.95], [0.05, y1 - 0.88], [0.015, y1 - 0.86], [0.015, y1 - 0.46], [0.05, y1 - 0.43], [0.05, y1 - 0.36], [0, y1 - 0.33], [0, y1 - 0.24], [0.07, y1 - 0.18], [0.07, y1 - 0.035], [0, y1 - 0.004]], 0.022, 2), y1 - 0.85, y1 - 0.47, 0.1), { step: 0.4, rough: 0.016, mat: wet ? basalt : limestone, thin: 0.01, seed: t, band: { name: ['scroll-a', 'blocks', 'scroll-c', 'creeper', 'blocks'][t], y0: y1 - 0.855, y1: y1 - 0.465, raise: 0.6 } })
     // in the hollow between two flights somebody sits and looks at the water
-    for (const [i, g] of way.legs.entries()) { const f = new Face(g.b, g.a), m = f.l / 2, wide = 0.7; if (f.l < 5) continue; const p = f.at(m, 0, 0.3); if (Math.abs(p[0]) < 4.4 && p[2] < C[1]) continue; shrineNiche(c, f, m, y0 + 0.62, wide, SEATED[(i * 3 + t * 5) % 8], { near: false, deep: 0.34, gable: false, head: 'flat', seed: i + t * 9, mat: wet ? basalt : limestone, fine: 0.045, error: 0.012 }) }
+    for (const [i, g] of way.legs.entries()) { const f = new Face(g.b, g.a), m = f.l / 2, wide = 0.7; if (f.l < 5) continue; const p = f.at(m, 0, 0.3); if (Math.abs(p[0]) < 4.4 && p[2] < C[1]) continue; nook(c, f, m, y0 + 0.62, wide, SEATED[(i * 3 + t * 5) % 8], wet ? basalt : limestone, i + t * 9) }
   }
 }
 /* ------------------------------------------------------------------ every stair */
 /** One worn step: a tread hollowed where people walk, a round nose, a riser under it. at(u, d): across -1 to 1, d metres on from its front edge. */
-function step(c, at, y, rise, tread, seed, n = 6, mat = limestone) { const dip = (u) => 0.018 * Math.exp(-((u * 1.6 + 0.3 * (hash(seed) - 0.5)) ** 2)) + 0.006 * hash(seed * 7 + Math.round(u * 9)), L = [[-tread, 0], [-0.035, 0], [-0.008, -0.009], [0, -0.032], [-0.012, -rise - 0.012]]; c.patch((u, _, i, j) => { const x = u * 2 - 1, [d, h] = L[j], e = i === 0 || i === n ? 0 : 1; return at(x, d - (j === 2 || j === 3 ? 0.008 * hash(seed * 3 + i) : 0), y + h - (j < 4 ? dip(x) * e : 0)) }, n, 4, mat, { flip: true }) }
+function step(c, at, y, rise, tread, seed, n = 6, mat = limestone) { const dip = (u) => 0.018 * Math.exp(-((u * 1.6 + 0.3 * (hash(seed) - 0.5)) ** 2)) + 0.006 * hash(seed * 7 + Math.round(u * 9)), L = [[-tread - 0.03, 0], [-0.035, 0], [-0.008, -0.009], [0, -0.032], [-0.012, -rise - 0.012]]; c.patch((u, _, i, j) => { const x = u * 2 - 1, [d, h] = L[j], e = i === 0 || i === n ? 0 : 1; return at(x, d - (j === 2 || j === 3 ? 0.008 * hash(seed * 3 + i) : 0), y + h - (j < 4 ? dip(x) * e : 0)) }, n, 4, mat, { flip: true }) }
 function steps(c) {
   /* the main flight: seventy-two steps */
   { const n = 72, d = (S.z0 - S.z1) / n, h = S.drop / n; for (let k = 0; k < n; k++) { const z = S.z0 - (k + 1) * d, y = -(k + 0.5) * h; step(c, (u, e, v) => [u * w, v, z - e], y, h, d, k, 10)
@@ -125,4 +125,11 @@ function above(c) {
   crag(c, (s, d, y) => { const a = az(s), r = R - d; return [C[0] + r * Math.sin(a), y, C[1] - r * Math.cos(a)] }, 0, per, { y0: 7.5, step: 0.5, seed: 3, closed: true, top: (s) => H(...on(R, az(s) / DEG)), from: (s) => (north(s) && X(s) < F.wide + 0.1 ? F.ledgeY + F.h - 0.05 : north(s) && X(s) < 11.3 ? 7.5 : RISE.last + 0.22), wild: (s) => (north(s) && X(s) < 16 ? 1 : 0.62) })
   // kiosks on the brow, where nobody stands
   for (let k = 0; k < 24; k++) { const a = k * 15; if (a < 26 || a > 334 || (k % 2 && k % 3)) continue; const [x, z] = on(38.4, a); if (H(x, z) > 24) continue; chhatri(c, x, H(x, z) - 0.35, z, k % 3 ? 1.1 : 1.5, sandstone, sandstone, k % 3 ? 4 : 8) }
+}
+/** Somebody sitting in a shallow hollow whose frame hardly stands out: one walks close by. */
+function nook(c, f, q, foot, w, name, mat, seed) {
+  const { w: a, h: b } = heightOf(name), h = (w * b) / a, d = 0.32, x0 = q - w / 2, x1 = q + w / 2, y1 = foot + h + 0.04; f.hole(x0, foot, x1, y1); shut(c, f, x0, foot, x1, y1, d); figure(c, name, f.at(q, foot, -d), f.R, f.F, w, mat, { fine: 0.045, error: 0.012 })
+  c.quad(f.at(x0, y1 - 0.04, -d), f.at(x1, y1 - 0.04, -d), f.at(x1, y1, -d), f.at(x0, y1, -d), mat); c.quad(f.at(x0, foot, 0), f.at(x0, foot, -d), f.at(x0, y1, -d), f.at(x0, y1, 0), mat); c.quad(f.at(x1, foot, -d), f.at(x1, foot, 0), f.at(x1, y1, 0), f.at(x1, y1, -d), mat); c.quad(f.at(x0, foot, 0), f.at(x1, foot, 0), f.at(x1, foot, -d), f.at(x0, foot, -d), mat); c.quad(f.at(x0, y1, -d), f.at(x1, y1, -d), f.at(x1, y1, 0), f.at(x0, y1, 0), mat)
+  for (const s of [-1, 1]) for (const [o, t, p] of [[0.05, 0.1, 0.05], [0.14, 0.08, 0.025]]) f.block(c, q + s * (w / 2 + o) - t / 2, foot - 0.02, q + s * (w / 2 + o) + t / 2, y1, p, mat, { r: 0.012, step: 9, seed })
+  f.block(c, x0 - 0.2, foot - 0.13, x1 + 0.2, foot - 0.02, 0.07, mat, { r: 0.02, step: 9 }); f.block(c, x0 - 0.2, y1, x1 + 0.2, y1 + 0.1, 0.06, mat, { r: 0.015, step: 9 }); f.block(c, x0 - 0.08, y1 + 0.1, x1 + 0.08, y1 + 0.19, 0.045, mat, { r: 0.015, step: 9 })
 }
