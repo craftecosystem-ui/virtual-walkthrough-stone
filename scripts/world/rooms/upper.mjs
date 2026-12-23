@@ -32,7 +32,7 @@ export function carve(Z) {
   dress(c, outer, { y0: Y, y1: TOP, small: SEATED, tall: STANDING_ONES, frieze: 'scroll-c' })
   ribs(c, inner, R.r1, TOP, 0.42)
   for (const az of P.POINTS) if (az % 45 === 0) { const [x, z] = on((R.r0 + R.r1) / 2, az); lotus(c, x, TOP, z, 0.8, sandstone) }
-  bays.forEach((b, i) => bay(c, b, i)); benches(c, 'upper'); bridge(c)
+  bays.forEach((b, i) => bay(c, b, i, inner)); benches(c, 'upper'); bridge(c)
   c.leave = (x, y, z) => { const r = Math.hypot(x - C1[0], z - C1[1]), a = azOf([x, z]); return r > R.r1 + 0.03 || (r < 9.6 && r > 6.4 && Math.abs(x) < 0.8 && z < C1[1]) || (r < R.r0 - 0.03 && r > 30 && P.STAIRS.some((s) => s.b === 'upper' && s.a === 'ring' && Math.abs(((a - s.head + 540) % 360) - 180) < 4 && r < R.r0 - 0.03)) }
   c.sector = (x, y, z) => (Math.hypot(x - C1[0], z - C1[1]) < 36 && Math.abs(x) < 3 && z < C1[1] ? 8 : Math.floor(azOf([x, z]) / 45))
 }
@@ -40,17 +40,19 @@ export function carve(Z) {
 function alcove(c, f) {
   const w = 2.3, m = f.l / 2, y0 = Y + 0.8, y1 = Y + 3.7, d = 0.5, a = m - w / 2, b = m + w / 2, seg = 10; f.hole(a, y0, b, y1)
   // the back is hollowed like a shell, so that the work stands before shadow
-  c.patch((u, v) => { const q = u * 2 - 1; return f.at(m + (q * w) / 2, y0 + (y1 - y0) * v, -d * Math.sqrt(Math.max(0, 1 - q * q * 0.94))) }, seg, 1, sandstone); for (const [y, up] of [[y0, 1], [y1, -1]]) floor(c, [...Array(seg + 1)].map((_, k) => { const q = (k / seg) * 2 - 1; return f.xz(m + (q * w) / 2, -d * Math.sqrt(Math.max(0, 1 - q * q * 0.94))) }).concat([f.xz(b), f.xz(a)]), [], y, sandstone, up)
+  c.patch((u, v) => { const q = -Math.cos(u * Math.PI); return f.at(m + (q * w) / 2, y0 + (y1 - y0) * v, -d * Math.sqrt(Math.max(0, 1 - q * q))) }, seg, 1, sandstone); for (const [y, up] of [[y0, 1], [y1, -1]]) floor(c, [...Array(seg + 1)].map((_, k) => { const q = -Math.cos((k / seg) * Math.PI); return f.xz(m + (q * w) / 2, -d * Math.sqrt(Math.max(0, 1 - q * q))) }), [], y, sandstone, up)
   for (const s of [-1, 1]) { pilaster(c, f, m + s * (w / 2 + 0.15), y0 - 0.02, y1 + 0.05, 0.24, 0.13, { kind: f.i % 3, seed: f.i + s }) }
   run(c, f.round(a - 0.32, b + 0.32, 0), worn([[0, y0 - 0.02], [0.17, y0 - 0.02], [0.17, y0 - 0.12], [0.1, y0 - 0.2], [0.1, y0 - 0.5], [0, y0 - 0.55]].reverse(), 0.014, 1), { step: 1.2, rough: 0.006, ends: false, band: { name: 'creeper', y0: y0 - 0.49, y1: y0 - 0.21, raise: 0 } })
   eave(c, f, a - 0.34, b + 0.34, y1 + 0.34, 0.42, { near: true, seed: f.i })
   for (let k = 0; k < 2; k++) { const u = w * [0.42, 0.24][k], y = y1 + 0.46 + k * 0.17; if (y + 0.17 < TOP - 0.88) run(c, f.round(m - u, m + u, 0), worn([[0, y - 0.02], [0.15, y], [0.15, y + 0.07], [0.09, y + 0.15], [0, y + 0.17]], 0.012, 1), { step: 9, ends: false }) }
 }
 /** A way out to the court: cheeks through the rock with figures, its floor and ceiling, pillars, and what keeps one from falling. */
-function bay(c, b, i) {
+function bay(c, b, i, W) {
   const { edge, hits: [h0, h1], h, az, kind, pillars } = b, great = kind === 'balcony' && az % 90 === 0, top = Y + h, last = edge.length - 1
   const wallLine = kind === 'balcony' ? [edge[0], on(P.COURT.r, az), edge[last]] : kind === 'fold' ? [edge[0], P.PROWS.includes(az) ? on(prow, az) : null, ...(P.PROWS.includes(az) ? [] : edge.slice(1, -1)), edge[last]].filter(Boolean) : [edge[0], edge[last]]
-  floor(c, [...edge, h1, h0], [], Y, paving); floor(c, [...wallLine, h1, h0], [], top, ashlar, -1)
+  // the bay's floor ends where the gallery's begins, piece for piece of its wall
+  const seam = W.pieces.filter((f) => f.bay === b && !f.first).map((f) => on(W.r, f.a)), back = Math.hypot(seam.length ? seam[0][0] - h1[0] : 0, seam.length ? seam[0][1] - h1[1] : 0) > Math.hypot(seam.length ? seam.at(-1)[0] - h1[0] : 0, seam.length ? seam.at(-1)[1] - h1[1] : 0) ? [...seam].reverse() : seam
+  floor(c, [...edge, h1, ...back, h0], [], Y, paving); floor(c, [...wallLine, h1, ...back, h0], [], top, ashlar, -1)
   // the cheeks: at the reader's left the one at the greater azimuth, for the reader stands in the gallery and looks out
   for (const [p, q, s] of [[h0, edge[0], 0], [edge[last], h1, 1]]) {
     const f = new Face(...(facing(p, q, b) ? [p, q] : [q, p])), k = i * 2 + s; if (f.l < 1) { f.wall(c, Y, top, ashlar); continue }
@@ -97,7 +99,11 @@ function balcony(c, b, i, great, top) {
   const roof = new Way(L.map((p) => inward(p, -0.02))), drop = 0.16 + 0.05 * kind, reach = 0.4 + 0.08 * ((i * 7) % 3)
   run(c, roof, worn([[-0.24, y1 - 0.0], [0.04, y1 - 0.01], [reach - 0.04, y1 - drop, 0.01], [reach, y1 - drop + 0.05, 0.01], [0.16, y1 + 0.16], [0.02, y1 + 0.2], [0.02, y1 + 0.26], [-0.08, y1 + 0.3], [-0.08, y1 + 0.4], [-0.3, y1 + 0.46]], 0.012, 1), { step: 0.6, rough: 0.008, seed: i, ends: false })
   const cover = corners(roof, -0.23), lid = corners(roof, -0.29), tip = on(P.COURT.r, az); floor(c, [...cover, tip], [], y1, sandstone, -1); floor(c, [...lid, tip], [], y1 + 0.46, sandstone)
-  const m = on(P.COURT.r - (great ? 2.9 : 2.0), az); lotus(c, m[0], y1, m[1], great ? 0.8 : 0.45, sandstone)
+  lintel(c, edge[0], edge.at(-1), y1 - 0.06, top + 0.02, 0.3, az); const m = on(P.COURT.r - (great ? 2.9 : 2.0), az); lotus(c, m[0], y1, m[1], great ? 0.8 : 0.45, sandstone)
+}
+/** The beam from wall to wall over a balcony's mouth: it closes what the roof leaves open. */
+function lintel(c, a, b, y0, y1, deep, az) {
+  const p = [inward(a, deep / 2), inward(a, -deep / 2), inward(b, -deep / 2), inward(b, deep / 2)]; floor(c, p, [], y0, sandstone, -1); for (const [u, v, s] of [[p[1], p[2], -1], [p[0], p[3], 1]]) { const D = on(1, az), F = [-(v[1] - u[1]), v[0] - u[0]], out = F[0] * (D[0] - C1[0]) + F[1] * (D[1] - C1[1]), [m, n] = out * s > 0 ? [u, v] : [v, u]; c.quad([m[0], y0, m[1]], [n[0], y0, n[1]], [n[0], y1, n[1]], [m[0], y1, m[1]], sandstone) }
 }
 /** The corners of a line moved out by d (in, if below nothing), in order. */
 const corners = (way, d) => way.legs.map((g) => way.at(g, -d * g.k0, d, 0)).concat([way.at(way.legs.at(-1), way.legs.at(-1).l + d * way.legs.at(-1).k1, d, 0)]).map(([x, , z]) => [x, z])
@@ -106,6 +112,7 @@ function nose(c, q, az, i, top) {
   const way = new Way([...q].reverse()), y = Y, y1 = top - 0.5, back = on(prow + 0.02, az)
   run(c, way, worn([[-0.5, y - 1.2], ...round(-0.4, y - 0.98, 0.16, -80, 80, 4), [-0.2, y - 0.66], ...round(-0.18, y - 0.5, 0.13, -70, 80, 3), [0.02, y - 0.34], [0.02, y - 0.1], [0.07, y - 0.07], [0.07, y], [-0.1, y]], 0.014, 1), { step: 0.8, rough: 0.008, seed: i, ends: false, band: { name: 'scroll-a', y0: y - 0.335, y1: y - 0.105, raise: 0 } }); floor(c, [...corners(way, -0.49), back], [], y - 1.2, sandstone, -1)
   const roof = new Way(way.pts.map((p) => inward(p, -0.1))); run(c, roof, worn([[-0.2, y1], [0.05, y1 - 0.01], [0.44, y1 - 0.24, 0.01], [0.48, y1 - 0.18, 0.01], [0.18, y1 + 0.14], [0.02, y1 + 0.2], [-0.08, y1 + 0.3], [-0.08, y1 + 0.4], [-0.26, y1 + 0.46]], 0.012, 1), { step: 0.6, rough: 0.008, seed: i, ends: false })
+  lintel(c, q[0], q.at(-1), y1 - 0.06, top + 0.02, 0.3, az)
   floor(c, [...corners(roof, -0.19), back], [], y1, sandstone, -1); floor(c, [...corners(roof, -0.25), back], [], y1 + 0.46, sandstone); for (const p of [q[1], q[4]]) post(c, inward(p, 0.2), y, y1 + 0.06, 0.11, i, az)
 }
 /** A pillar for one hand's round: square foot, a shaft with eight, sixteen or no sides, a cushion, a cross of brackets. No two neighbours alike. */
@@ -114,7 +121,7 @@ function post(c, [x, z], y0, y1, r, seed, az) {
   const L = [[1.42, 0, sq], [1.42, 0.05, sq], [1.24, 0.065, sq], [1.24, k === 3 ? 0.3 : 0.16, sq], [1.0, k === 3 ? 0.33 : 0.19, sh], [0.94, 0.5, sh], [1.1, 0.51, one], [1.1, 0.535, one], [0.92, 0.545, sh], [0.86, 0.72, sh], [1.05, 0.735, one], [0.8, 0.76, one], [1.28, 0.81, one], [1.32, 0.835, one], [0.92, 0.87, one], [1.45, 0.89, sq], [1.45, 0.93, sq]]
   for (let j = 1; j < L.length; j++) { const [r0, t0, f0] = L[j - 1], [r1, t1, f1] = L[j]; if (Math.abs(t1 - t0) < 1e-4) continue; c.lathe(x, z, [[r0 * r, y0 + t0 * h], [r1 * r, y0 + t1 * h]], n, sandstone, { flat: (f0 === f1 && f0 !== one) || f0 === sq, a0: -a + Math.PI / n, a1: -a + Math.PI / n + Math.PI * 2, rad: (b, i) => (i ? f1 : f0)(b + a) }) }
   // the cross of brackets that takes the beam
-  const D = [Math.sin(a), -Math.cos(a)], T = [Math.cos(a), Math.sin(a)]; for (const V of [D, [-D[0], -D[1]], T, [-T[0], -T[1]]]) bracket(c, { at: (q, y, d) => [x + V[0] * d - V[1] * q, y, z + V[1] * d + V[0] * q] }, 0, y1, r * 0.55, r * 3.4, h * 0.075, { near: r > 0.2 })
+  const D = [Math.sin(a), -Math.cos(a)], T = [Math.cos(a), Math.sin(a)]; for (const V of [D, [-D[0], -D[1]], T, [-T[0], -T[1]]]) bracket(c, { at: (q, y, d) => [x + V[0] * d + V[1] * q, y, z + V[1] * d - V[0] * q] }, 0, y1, r * 0.55, r * 3.4, h * 0.075, { near: r > 0.2 })
 }
 /** The bridge: a thin slab with a band of leaves, on two slender piers whose brackets reach out under it like hands; pierced sides. */
 function bridge(c) {
