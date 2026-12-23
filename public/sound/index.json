@@ -1,1 +1,110 @@
-{}
+{
+ "step-stone": {
+  "kind": "cut",
+  "v": "mxze2qpt"
+ },
+ "wade": {
+  "kind": "cut",
+  "v": "mxze2quk"
+ },
+ "step-earth": {
+  "kind": "cut",
+  "v": "mxze36i5"
+ },
+ "step-grit": {
+  "kind": "cut",
+  "v": "mxze460k"
+ },
+ "step-marble": {
+  "kind": "cut",
+  "v": "mxze36w3"
+ },
+ "step-wet": {
+  "kind": "cut",
+  "v": "mxze382d"
+ },
+ "splash-small": {
+  "kind": "cut",
+  "v": "mxze38ip"
+ },
+ "stroke": {
+  "kind": "cut",
+  "v": "mxze464b"
+ },
+ "splash-mid": {
+  "kind": "cut",
+  "v": "mxze39tw"
+ },
+ "splash-big": {
+  "kind": "cut",
+  "v": "mxze39yi"
+ },
+ "land": {
+  "kind": "cut",
+  "v": "mxze3bi6"
+ },
+ "under": {
+  "kind": "loop",
+  "v": "mxze3cug"
+ },
+ "deep": {
+  "kind": "loop",
+  "v": "mxze49al"
+ },
+ "body": {
+  "kind": "loop",
+  "v": "mxze3f55"
+ },
+ "spray": {
+  "kind": "loop",
+  "v": "mxze3f7a"
+ },
+ "plunge": {
+  "kind": "loop",
+  "v": "mxze3gxm"
+ },
+ "thread": {
+  "kind": "loop",
+  "v": "mxze3hl5"
+ },
+ "lap": {
+  "kind": "loop",
+  "v": "mxze492v"
+ },
+ "crickets": {
+  "kind": "loop",
+  "v": "mxze3khj"
+ },
+ "flame": {
+  "kind": "loop",
+  "v": "mxze4930"
+ },
+ "wind": {
+  "kind": "loop",
+  "v": "mxze3l22"
+ },
+ "chisel": {
+  "kind": "cut",
+  "v": "mxze3mcc"
+ },
+ "wings": {
+  "kind": "cut",
+  "v": "mxze3mvj"
+ },
+ "bell": {
+  "kind": "one",
+  "v": "mxze3np9"
+ },
+ "birds": {
+  "kind": "loop",
+  "v": "mxze3nxs"
+ },
+ "find": {
+  "kind": "one",
+  "v": "mxze3o1d"
+ },
+ "stone-door": {
+  "kind": "one",
+  "v": "mxze3pbz"
+ }
+}
