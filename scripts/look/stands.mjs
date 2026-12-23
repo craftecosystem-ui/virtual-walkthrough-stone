@@ -13,12 +13,12 @@ fs.mkdirSync(out, { recursive: true }); const { page, close } = await open('high
 try {
   await page.setViewport({ width: 1100, height: 760 })
   for (const [id, slot] of Object.entries(TWIN)) {
-    const p = PIECES.find((q) => q.id === id), s = SLOT_BY_ID[slot], a = (s.yaw * Math.PI) / 180, d = Math.max(1.6, p.height * 1.3 + s.r * 0.7), mid = s.y + p.height / 2, y = Math.max(groundY(s.x, s.z) + 1.2, Math.min(groundY(s.x, s.z) + EYE, mid + 0.3))
+    const p = PIECES.find((q) => q.id === id), s = SLOT_BY_ID[slot], a = (s.yaw * Math.PI) / 180, d = Math.max(1.6, p.height * 1.3 + s.r * 0.7), mid = s.y + p.height / 2, y = Math.max(groundY(s.x, s.z, s.y) + 1.2, Math.min(groundY(s.x, s.z, s.y) + EYE, mid + 0.3))
     fs.writeFileSync(path.join(out, `${slot}-${id}.jpg`), jpeg(await stand(page, hour, [s.x + Math.sin(a + 0.25) * d, y, s.z - Math.cos(a + 0.25) * d], [s.x, mid, s.z])))
     console.log(twinId(id), await page.evaluate((k) => !!S.e.man.probes[k], slot))
   }
   for (const id of ['owl', 'durga', 'moai', 'high-cross']) { const f = await page.evaluate((i) => window.quickLook(i), id); console.log(id, 'for Quick Look:', JSON.stringify(f)); if (!f.zip || f.size < 1e5) throw new Error('the file for Quick Look is not right') }
-  const s = STATIONS.find((q) => q.id === making), a = (s.yaw * Math.PI) / 180, top = STATION_TOP.making, eye = (d, h, o = 0) => [s.x + Math.sin(a + o) * d, groundY(s.x, s.z) + h, s.z - Math.cos(a + o) * d]
+  const s = STATIONS.find((q) => q.id === making), a = (s.yaw * Math.PI) / 180, top = STATION_TOP.making, eye = (d, h, o = 0) => [s.x + Math.sin(a + o) * d, groundY(s.x, s.z, s.y) + h, s.z - Math.cos(a + o) * d]
   await stand(page, hour, eye(3, 1.7), [s.x, top + 0.8, s.z]); await page.waitForFunction((k) => { S.e.liveStep(0, 'workshop'); return S.e.live.has(k) }, { timeout: 60000, polling: 200 }, making)
   for (const t of [0.04, 0.15, 0.24, 0.34, 0.455, 0.54, 0.63, 0.73, 0.83, 0.9, 1]) {
     await page.evaluate((k, t) => { const l = S.e.live.get(k); l.playing = false; l.t = t; l.update(0) }, making, t)

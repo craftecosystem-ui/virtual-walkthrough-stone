@@ -3,9 +3,9 @@
  * for it is worked out when the tour gets there, so the rooms can be planned anew without a change here. What is said at a stop is what
  * the museum already says of it: the room's description, the work's label.
  */
-import { beforeStation, beforeWork, type Pose } from '../world/before'
+import { arrival, beforeStation, beforeWork, type Pose, type Round } from '../world/before'
 import type { Piece } from '../world/collection'
-import { STATION_BY_ID, ZONES, type ZoneId } from '../world/plan'
+import { STATION_BY_ID, type ZoneId } from '../world/plan'
 import { placesOf } from '../world/twins'
 import type { Tongue } from '../i18n/core'
 
@@ -26,10 +26,9 @@ export const STOPS: Stop[] = [
 ]
 /** One stop as it is today: where to stand, and in which room. */
 export interface Place { stop: Stop; zone: ZoneId; pose: Pose; /** what "More about this" opens */ piece?: string; station?: string }
-type Round = { x: number; z: number; r: number }[]
 /** Null for a work that a curator has put away, or a stop with nowhere to stand. */
 export function placeOf(s: Stop, pieces: readonly Piece[], obs: Round): Place | null {
-  if ('room' in s) { const z = ZONES.find((q) => q.id === s.room); return z ? { stop: s, zone: z.id, pose: [...z.arrive, 0] } : null }
+  if ('room' in s) return { stop: s, zone: s.room, pose: arrival(s.room) }
   if ('station' in s) { const q = STATION_BY_ID[s.station], pose = q && beforeStation(obs, s.station); return pose ? { stop: s, zone: q.zone, pose, station: q.id } : null }
   const p = pieces.find((q) => q.id === s.work); if (!p || p.held) return null
   const all = placesOf(p, pieces), slot = all.find((q) => q.zone === s.in) ?? all[0], pose = slot && beforeWork(obs, slot, p.height)

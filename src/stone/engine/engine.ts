@@ -413,8 +413,8 @@ export class Engine {
   }
   /** Sculptures and working platforms, as the visitor's body meets them. */
   private settlePosts() {
-    const c = this.visitor.body?.c; if (!c) return; const all = [...this.placed.values()]
-    c.posts = [...all.flatMap((q) => this.floorOf(q).map((o) => ({ ...o, y0: P.groundY(q.slot.x, q.slot.z) - 0.2, y1: q.slot.y + q.piece.height }))), ...P.STATIONS.filter((s) => s.kind === 'making').map((s) => ({ x: s.x, z: s.z, r: s.r, y0: -0.2, y1: 2.6 }))]
+    const c = this.visitor.body?.c; if (!c) return
+    c.posts = [...this.obstacles(), ...P.STATIONS.filter((s) => s.kind === 'making').map((s) => ({ x: s.x, z: s.z, r: s.r, y0: s.y - 0.2, y1: s.y + 2.6 }))]
   }
 
   private style(q: Placed) {
@@ -462,7 +462,7 @@ export class Engine {
   private fitStand(g: THREE.BufferGeometry, q: Placed, k: number) {
     const T = this.plinth, tp = T.getAttribute('position'), tn = T.getAttribute('normal'), ts = T.getAttribute('_surface'), m = this.man.chunks.plinth, nv = tp.count, sq = (x: number) => Math.min(255, Math.sqrt(Math.max(0, x)) * 255)
     const [pos, nor, sur, lig, tin] = ['position', 'normal', '_surface', '_light', '_tint'].map((n) => (g.getAttribute(n) as THREE.BufferAttribute).array as Float32Array)
-    const s = q.slot, pr = this.man.probes[s.id] ?? [], th = Math.PI - (s.yaw * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th), { along, across: r } = standOf(s, q.radius, q.foot ?? null), more = along - r, stone = s.zone === 'marble' ? 3 : s.zone === 'stepwell' ? 6 : s.zone === 'court' || s.zone === 'cleft' ? 1 : 5, y0 = P.groundY(s.x, s.z)
+    const s = q.slot, pr = this.man.probes[s.id] ?? [], th = Math.PI - (s.yaw * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th), { along, across: r } = standOf(s, q.radius, q.foot ?? null), more = along - r, stone = s.zone === 'marble' ? 3 : s.zone === 'stepwell' ? 6 : s.zone === 'court' || s.zone === 'cleft' ? 1 : 5, y0 = P.groundY(s.x, s.z, s.y)
     for (let i = 0; i < nv; i++) {
       const j = k * nv + i, x0 = m.lo[0] + tp.getX(i) * m.ext, x = x0 * r + Math.max(-1, Math.min(1, x0 / 0.6)) * more, y = m.lo[1] + tp.getY(i) * m.ext, z = (m.lo[2] + tp.getZ(i) * m.ext) * r, nx = tn.getX(i), ny = tn.getY(i), nz = tn.getZ(i), N = [nx * c + nz * sn, ny, -nx * sn + nz * c], o = [0, 0, 0, 0, 0, 0, 0, 0], mt = ts.getX(i)
       pos[j * 3] = s.x + x * c + z * sn; pos[j * 3 + 1] = y0 + y * (s.y - y0); pos[j * 3 + 2] = s.z - x * sn + z * c; nor.set(N, j * 3)
@@ -556,7 +556,7 @@ export class Engine {
         const std = m.material as THREE.MeshStandardMaterial, uv = !!m.geometry.getAttribute('uv')
         if (!m.geometry.getAttribute('color')) { const n = m.geometry.getAttribute('position').count; m.geometry.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(n * 4).fill(255), 4, true)) }
         if (!m.geometry.getAttribute('normal')) m.geometry.computeVertexNormals()
-        const u: U = { ...q.uniforms, uMap: { value: std.map }, uNrm: { value: std.normalMap }, uMR: { value: std.roughnessMap }, uHas: { value: new THREE.Vector4(std.map && uv ? 1 : 0, std.normalMap && uv ? 1 : 0, std.roughnessMap && uv ? 1 : 0, 0) } }
+        const u: U = { ...q.uniforms, uMap: { value: std.map }, uNrm: { value: std.normalMap }, uMR: { value: std.roughnessMap }, uHas: { value: new THREE.Vector4(std.map && uv ? 1 : 0, std.normalMap && uv ? 1 : 0, std.roughnessMap && uv ? 1 : 0, q.piece.grey ? 1 : 0) } }
         for (const t of [std.map, std.normalMap, std.roughnessMap]) if (t) { t.anisotropy = lod === 'full' ? 8 : 4; this.gl.initTexture(t) } // upload now, not in the middle of a frame
         std.dispose(); m.material = raw(S.PIECE_VS, S.PIECE_FS, u, { defines: uv ? { USE_UV: '' } : {} }); m.frustumCulled = true
         bb.expandByObject(m)
@@ -573,7 +573,7 @@ export class Engine {
   }
 
 /** The floor a work's stand takes. */
-  floorOf(q: Placed) { return rounds(q.slot, standOf(q.slot, q.radius, q.foot ?? null)) }
+  floorOf(q: Placed) { const s = q.slot, y0 = P.groundY(s.x, s.z, s.y) - 0.2, y1 = s.y + q.piece.height; return rounds(s, standOf(s, q.radius, q.foot ?? null)).map((o) => ({ ...o, y0, y1 })) }
   obstacles() { return [...this.placed.values()].flatMap((q) => this.floorOf(q)) }
 
   /** The piece a ray (or the visitor's gaze) lands on. */
@@ -683,7 +683,7 @@ export class Engine {
   /** The film knows where it is going: its exposure opens on the way to a door, not after it, or every doorway would be a blackout. */
   private filmExpo() {
     const [p, l] = this.way; let s = 0; const n = 9
-    for (let i = 0; i < n; i++) { this.film.at(this.film.t - 0.5 + i * 0.35, p, l); const up = THREE.MathUtils.smoothstep(p.y, 9, 19); s += Math.log(this.expoFor(P.zoneAt(p.x, p.z), p.z)) * (1 - up) + Math.log(this.expoAt('rim')) * up }
+    for (let i = 0; i < n; i++) { this.film.at(this.film.t - 0.5 + i * 0.35, p, l); const up = THREE.MathUtils.smoothstep(p.y, 9, 19); s += Math.log(this.expoFor(P.zoneUnder(p.x, p.z, p.y), p.z)) * (1 - up) + Math.log(this.expoAt('rim')) * up }
     return Math.exp(s / n)
   }
   private expoAt(z: P.ZoneId) { const e = EXPO[z], w = this.cur.w; return Math.exp(Math.log(e[0]) * w[0] + Math.log(e[1]) * w[1] + Math.log(e[2]) * w[2]) } // an eye adapts by multiplying
@@ -906,7 +906,7 @@ export class Engine {
     else if (this.film.playing) this.film.update(dt)
     else if (this.rig) this.rig(dt)
     else this.visitor.update(dt)
-    const c = this.camera, zone = this.inspect ? this.inspect.piece.slot.zone : this.flight ? this.flight : this.film.playing ? P.zoneAt(c.position.x, c.position.z) : P.zoneIn(c.position.x, c.position.y, c.position.z); set({ zone })
+    const c = this.camera, zone = this.inspect ? this.inspect.piece.slot.zone : this.flight ? this.flight : this.film.playing ? P.zoneUnder(c.position.x, c.position.z, c.position.y) : P.zoneIn(c.position.x, c.position.y, c.position.z); set({ zone })
     for (const [q, k] of this.unwind) { const n = Math.abs(k) < 0.004 ? 0 : k * Math.exp(-dt * 5); this.turnWork(q, n); if (n) this.unwind.set(q, n); else this.unwind.delete(q) }
     const air = this.film.aerial, filming = this.film.playing && !this.inspect, target = filming ? this.filmExpo() : air ? this.expoAt('rim') : this.expoFor(zone, c.position.z); this.expo *= Math.pow(target / this.expo, 1 - Math.exp(-dt * (filming ? 5 : target > this.expo ? 1.8 : 2.6))); if (step === 0 || this.flew !== !!this.flight) { this.expo = target; this.post.snap = true; this.flew = !!this.flight }
     { const w = air ? undefined : WHITE[zone], k = step === 0 ? 1 : 1 - Math.exp(-dt * 0.9), n = s.hour === 'night' ? 0.4 : 1; ['x', 'y', 'z'].forEach((a, i) => { const t = 1 + ((w?.[i] ?? 1) - 1) * n, v = this.post.wb as unknown as Record<string, number>; v[a] += (t - v[a]) * k }) }
@@ -932,6 +932,6 @@ export class Engine {
   async settle(near = true) {
     for (let k = 0; k < 400; k++) { const e = this.camera.position, z = get().zone; const todo = [...this.placed.values()].filter((q) => this.seen(z).includes(q.slot.zone) && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < 60 && q.state !== 3 && (!q.far || (near && !q.near && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < TIERS[this.tier].near))); if (!todo.length && !this.busy && !this.cubeJobs.length) break; await new Promise((r) => setTimeout(r, 30)) }
   }
-  teleport(x: number, z: number, yaw = 0, pitch = 0, y?: number) { this.film.stop(); this.visitor.place(x, z, yaw, pitch, y) }
+  teleport(x: number, z: number, yaw: number, pitch: number, y: number) { this.film.stop(); this.visitor.place(x, z, yaw, pitch, y) }
   dispose() { this.dead = true; this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
 }

@@ -1,12 +1,12 @@
 /** The plan as drawings, from the same outlines the visitor walks in (LAYOUT in world/plan.ts). Units are metres; north is up. */
 import { arcOf, placeNames, type Box } from './planNames'
-import type { Door, Layout, Room } from '../world/layout'
+import type { Door, Ground, Layout, Room } from '../world/layout'
 import { longer } from '../world/layout'
 import { outline } from '../world/outline'
-import { LAYOUT, TIERS, ZONES, type ZoneId } from '../world/plan'
+import { LAYOUT, MUSEUM, TIERS, ZONES, type ZoneId } from '../world/plan'
 
 export interface Drawn<Z extends string = ZoneId> { id: Z; /** its rooms, and the doors that are drawn with it */ d: string; /** the drawing it is on: 'ground', or a level that lies over other rooms */ sheet: string; /** what its first room takes up */ box: Box; room: Room<Z> }
-const GROUND = 'ground'
+export const GROUND = 'ground'
 /** A level gets a drawing of its own only when it lies over something: the terrace of today does not. */
 function sheets<Z extends string>(l: Layout<Z>): Map<string, string> {
   const low = l.rooms.filter((r) => !r.level || r.level === GROUND).map((r) => outline(r.shape)), of = new Map([[GROUND, GROUND]])
@@ -29,12 +29,16 @@ export function drawPlan<Z extends string>(l: Layout<Z>): Drawn<Z>[] {
   for (const d of l.doors) if (d.seen !== false) { const r = l.rooms.find((q) => q.id === (d.seen && d.seen.by === 'a' ? d.a : d.b))!, z = at(r.zone, of.get(r.level ?? GROUND)!); if (z) z.d += doorway(d) }
   return out
 }
+/** Which drawing a place is on, by the floor it is on: what stands downstairs is not shown among the rooms upstairs, nor the other way round. */
+export function sheetFinder(g: Ground): (x: number, z: number, y: number) => string {
+  const of = sheets(g.layout), up = g.spaces.filter((s) => s.kind !== 'stair' && s.raised && (of.get(s.level) ?? GROUND) !== GROUND)
+  return (x, z, y) => { let sheet = GROUND, at = -Infinity; for (const s of up) if (s.out.holds(x, z)) for (const f of s.floors(x, z)) if (y > f - 1 && y < f + s.h && f > at) { at = f; sheet = of.get(s.level)! } return sheet }
+}
 const ALL = drawPlan(LAYOUT)
 /** The rooms of the drawing everybody sees, and of the one for a level above it. */
 export const ROOMS = ALL.filter((r) => r.sheet === GROUND)
 export const roomsOver = (sheet: string) => (sheet === GROUND ? [] : ALL.filter((r) => r.sheet === sheet))
-/** The drawing a room is on. */
-export const sheetOf = (id: ZoneId) => ALL.find((r) => r.id === id)?.sheet ?? GROUND
+export const sheetAt = sheetFinder(MUSEUM)
 /** The stepwell's terraces, drawn inside its room. */
 export const TERRACES = TIERS.map((t) => outline(t).d()).join('')
 /** What the drawing covers: x, z, width, height. It grows with the rooms. */

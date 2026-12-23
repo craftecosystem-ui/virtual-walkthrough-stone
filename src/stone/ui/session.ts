@@ -7,8 +7,9 @@ import type { Engine } from '../engine/engine'
 import { KEYS } from '../engine/film'
 import { get, set, subscribe, type Hour } from '../engine/state'
 import type { Piece } from '../world/collection'
-import { RIM, SLOT_BY_ID, STATION_BY_ID, STATIONS, walkable, ZONES, zoneAt, type Station, type ZoneId } from '../world/plan'
-import { beforeStation, beforeWork } from '../world/before'
+import { groundY, MUSEUM, parted, RIM, SLOT_BY_ID, STATION_BY_ID, STATIONS, walkable, ZONES, zoneAt, type Station, type ZoneId } from '../world/plan'
+import { alongside, beside } from '../world/along'
+import { beforeStation, beforeWork, readPose, written, type Pose } from '../world/before'
 import { SITE } from '../../site'
 import { getPrefs } from './prefs'
 import type { Cue } from '../sound'
@@ -101,7 +102,7 @@ function travel(change: () => void, then?: () => void) {
     if (!walking || get().still || far < 34 || document.hidden) { then?.(); return }
     const T = Math.min(3.4, 1.9 + far / 110), up = 34 + far * 0.28, V = e.camera.position.clone(), L = V.clone(); let t = 0
     const down = () => cut(() => { land(); then?.() })
-    e.flight = zoneAt(to.x, to.z); landing = down
+    e.flight = zoneAt(to.x, to.z, e.visitor.pos.y); landing = down
     e.rig = (dt) => {
       t += dt; const k = Math.min(1, t / T), q = k * k * (3 - 2 * k), h = 54 + up * Math.sin(Math.PI * Math.min(1, 0.22 + q * 0.7)), x = from.x + (to.x - from.x) * q, z = from.z + (to.z - from.z) * q
       e.camera.position.set(x + 10 * (1 - q), h, z + 44 - 16 * q); e.camera.up.set(0, 1, 0); e.camera.lookAt(L.set(x + (to.x - x) * 0.35, 0, z + (to.z - z) * 0.35)); e.camera.updateMatrixWorld()
@@ -115,8 +116,8 @@ export function skipFlight() { if (!engine?.flight || page.aloft) return false; 
 
 function walk() { const e = engine!; if (page.station) setPage({ station: null }); if (e.film.playing) e.film.stop(); if (get().phase === 'inspect') e.closePiece(); set({ phase: 'walk', caption: '' }) }
 
-export interface Link { piece?: string; station?: string; zone?: ZoneId; at?: [number, number, number, number]; hour?: Hour }
-/** `#object=<id>`, `#zone=<id>`, `#do=<station>` (printed QR labels and curators' links) and `?at=x,z,yaw,pitch&hour=gold`. */
+export interface Link { piece?: string; station?: string; zone?: ZoneId; at?: Pose; hour?: Hour }
+/** `#object=<id>`, `#zone=<id>`, `#do=<station>` (printed QR labels and curators' links) and `?at=x,z,yaw,pitch&hour=gold`; a fifth number is the height of the floor, where it is not the one the plan means for the spot. */
 export function readLink(): Link {
   const out: Link = {}, q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.replace(/^#\/?/, ''))
   const id = h.get('object') ?? h.get('piece') ?? q.get('piece'), z = h.get('zone') ?? q.get('room'), hr = q.get('hour')
@@ -125,7 +126,7 @@ export function readLink(): Link {
   if (z && ZONES.some((k) => k.id === z)) out.zone = z as ZoneId
   if (hr === 'day' || hr === 'gold' || hr === 'night') out.hour = hr
   const at = (q.get('at') ?? '').split(',').map(Number)
-  if (!out.piece && !out.zone && !out.station && at.length >= 3 && at.every(Number.isFinite) && walkable(at[0], at[1])) out.at = [at[0], at[1], at[2], at[3] ?? 0]
+  if (!out.piece && !out.zone && !out.station) out.at = readPose(at) ?? undefined
   return out
 }
 export function enter({ arrival = true }: { arrival?: boolean } = {}) {
@@ -150,21 +151,21 @@ export function seekFilm(k: number) { if (engine?.film.playing) engine.film.t = 
 
 function goRoom(z: ZoneId) { engine!.visitor.goTo(z) }
 export function visitRoom(z: ZoneId) { travel(() => goRoom(z)); setPage({ sheet: null }) }
-/** A place with no room or work of its own: x, z, which way one faces, and how far up one looks. */
-export function visitSpot(...at: [number, number, number, number]) { travel(() => engine?.teleport(...at)); setPage({ sheet: null }) }
+/** A place with no room or work of its own. */
+export function visitSpot(...at: Pose) { travel(() => engine?.teleport(...at)); setPage({ sheet: null }) }
 
 /** The stair in the court's south-east cloister leads to the terrace above it. */
 export function stairs(): 'up' | 'down' | null {
   const e = engine; if (!e || get().phase !== 'walk') return null
   if (get().zone === 'rim') return 'down'
-  return Math.hypot(e.visitor.pos.x - RIM.door[0], e.visitor.pos.z - RIM.door[1]) < 1.2 ? 'up' : null
+  return Math.hypot(e.visitor.pos.x - RIM.door[0], e.visitor.pos.z - RIM.door[1]) < 1.2 && !parted(e.visitor.pos, { x: RIM.door[0], y: 0, z: RIM.door[1] }) ? 'up' : null
 }
 export function takeStairs() {
   const way = stairs(); if (!way) return
   cut(() => {
     if (way === 'up') return goRoom('rim')
     const [x, z] = RIM.door, obs = engine!.obstacles()
-    for (const [dx, dz] of [[0, 0], [-0.6, -0.4], [-1, -0.8], [-1.6, -1.2]]) if (walkable(x + dx, z + dz, obs)) return engine!.teleport(x + dx, z + dz, 300)
+    for (const [dx, dz] of [[0, 0], [-0.6, -0.4], [-1, -0.8], [-1.6, -1.2]]) if (walkable(x + dx, z + dz, 0, obs)) return engine!.teleport(x + dx, z + dz, 300, 0, groundY(x + dx, z + dz, 0))
     goRoom('court')
   })
 }
@@ -176,18 +177,16 @@ export function standBefore(id: string) {
 /** Stand in front of a demonstration, a game or the market desk. */
 function standAt(id: string) { const s = STATION_BY_ID[id]; if (s) face(beforeStation(engine!.obstacles(), id), s.zone) }
 /** Stand there, or in the middle of the room if there is nowhere to stand before it. */
-function face(at: [number, number, number, number] | null, zone: ZoneId) { if (at) engine!.teleport(...at); else goRoom(zone) }
+function face(at: Pose | null, zone: ZoneId) { if (at) engine!.teleport(...at); else goRoom(zone) }
 export function visitPiece(id: string, open = false) { travel(() => standBefore(id), open ? () => engine?.openPiece(id) : undefined); setPage({ sheet: null }) }
-const FOLLOW = 1.8
-/** One step of walking along with somebody: on foot when they are near and in sight, by a cut when they are not. */
+/** One step of walking along with somebody: on foot when they are near and in sight, by a cut when they are not, or are on another floor. */
 let jumped = 0
-export function walkWith(x: number, z: number) {
+export function walkWith(to: { x: number; y: number; z: number }) {
   const e = engine, now = performance.now(); if (!e || get().phase !== 'walk' || covered() || page.station || page.guide) return // on a tour of one's own nobody else leads
-  const v = e.visitor.pos, obs = e.obstacles(), d = Math.hypot(x - v.x, z - v.z); if (d < 2.8) return
-  const n = Math.ceil(d / 0.4); let clear = d < 16; for (let i = 1; i < n && clear; i++) clear = walkable(v.x + ((x - v.x) * i) / n, v.z + ((z - v.z) * i) / n, obs) || i * 0.4 > d - 1
-  if (clear) { const k = (d - FOLLOW) / d, px = v.x + (x - v.x) * k, pz = v.z + (z - v.z) * k; if (walkable(px, pz, obs)) return e.visitor.walkTo(px, pz) }
-  if (now - jumped < 4000 || (d < 7 && zoneAt(x, z) === zoneAt(v.x, v.z))) return
-  for (const r of [FOLLOW, 2.6, 1.2]) for (let a = 0; a < 8; a++) { const px = x + Math.sin(a * 0.785) * r, pz = z + Math.cos(a * 0.785) * r; if (zoneAt(px, pz) === zoneAt(x, z) && walkable(px, pz, obs)) { jumped = now; return cut(() => { walk(); e.teleport(px, pz, (Math.atan2(x - px, -(z - pz)) * 180) / Math.PI) }) } }
+  const v = e.visitor.pos, obs = e.obstacles(), step = alongside(v, to, obs, MUSEUM); if (step === 'here') return
+  if (step) return e.visitor.walkTo(step)
+  if (now - jumped < 4000) return
+  const at = beside(to, obs, MUSEUM); if (at) { jumped = now; return cut(() => { walk(); e.teleport(...at) }) }
 }
 /** "Take me there". */
 export function visitStation(id: string) { travel(() => standAt(id)); setPage({ sheet: null }) }
@@ -200,7 +199,7 @@ const REACH = 2.4
 export function stationHere(): Station | null {
   const e = engine; if (!e || get().phase !== 'walk') return null
   const { pos, yaw } = e.visitor; let best: Station | null = null, d0 = 1e9
-  for (const s of STATIONS) { const dx = s.x - pos.x, dz = s.z - pos.z, d = Math.hypot(dx, dz); if (d < s.r + REACH && d < d0 && s.zone === get().zone && (dx * Math.sin(yaw) - dz * Math.cos(yaw)) / d > 0.35) { best = s; d0 = d } }
+  for (const s of STATIONS) { const dx = s.x - pos.x, dz = s.z - pos.z, d = Math.hypot(dx, dz); if (d < s.r + REACH && d < d0 && s.zone === get().zone && !parted(pos, s) && (dx * Math.sin(yaw) - dz * Math.cos(yaw)) / d > 0.35) { best = s; d0 = d } }
   return best
 }
 /** Metres from the visitor to a station's edge. */
@@ -298,7 +297,7 @@ export function hereLink(): string {
   const e = engine; if (!e) return location.href
   const s = get(), v = e.visitor, deg = (r: number) => Math.round((r * 180) / Math.PI), u = new URL('/gallery', location.origin)
   if (!daylight().live) u.searchParams.set('hour', s.hour)
-  if (s.open) u.hash = `object=${encodeURIComponent(s.open)}`; else u.searchParams.set('at', [v.pos.x.toFixed(1), v.pos.z.toFixed(1), ((deg(v.yaw) % 360) + 360) % 360, deg(v.pitch)].join(','))
+  if (s.open) u.hash = `object=${encodeURIComponent(s.open)}`; else u.searchParams.set('at', written([v.pos.x, v.pos.z, ((deg(v.yaw) % 360) + 360) % 360, deg(v.pitch), v.pos.y]).map((n, i) => (i === 2 || i === 3 ? n : n.toFixed(1))).join(','))
   return u.href
 }
 export async function copyLink(href = hereLink()) { try { await navigator.clipboard.writeText(href); toast(tr().t('link.copied')) } catch { toast(href) } }

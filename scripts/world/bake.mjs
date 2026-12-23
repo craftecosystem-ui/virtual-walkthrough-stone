@@ -71,7 +71,7 @@ if (!isMainThread) {
   const idx = sab(cast.length * 4); new Uint32Array(idx).set(cast)
   const lc = [...Z.land.i.map((i) => i + range.land[0]), ...Z.terrain.i.map((i) => i + range.terrain[0])], lidx = sab(lc.length * 4), land = [range.land[0], range.land[0] + range.land[1]]; new Uint32Array(lidx).set(lc)
   const hit = sab(nv * rays * 4), dir = sab(nv * 24), threads = os.availableParallelism() > 6 ? Math.min(8, os.availableParallelism() - 2) : os.availableParallelism(), step = Math.ceil(nv / threads); let done = 0, slotRows
-  const spots = [...P.SLOTS.map((s) => [s.id, s.x, s.y + 0.7, s.z]), ...P.STATIONS.map((s) => [s.id, s.x, P.STATION_TOP[s.kind] + (s.kind === 'making' ? 1.1 : 0.5), s.z])], probes = spots.map((s) => s.slice(1))
+  const spots = [...P.SLOTS.map((s) => [s.id, s.x, s.y + 0.7, s.z]), ...P.STATIONS.map((s) => [s.id, s.x, s.y + P.STATION_TOP[s.kind] + (s.kind === 'making' ? 1.1 : 0.5), s.z])], probes = spots.map((s) => s.slice(1))
   await Promise.all([...Array(threads)].map((_, t) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { pos, nor, idx, lidx, land, rays, hit, dir, start: t * step, end: Math.min(nv, (t + 1) * step), slots: t === 0 ? probes : null } }); w.on('message', (m) => { if (m === 'done') ok(); else if (m.slots) slotRows = m.slots; else done += m }); w.on('error', no) })))
   const tTrace = Date.now() - t0, H = new Int32Array(hit), D = new Float32Array(dir)
   // gather in colour: 0 open sky; 1-3 sky light bounced; 4-6 day sun; 7-9 evening sun; 10-12 lamps. radiosity B = albedo * (direct + gathered)

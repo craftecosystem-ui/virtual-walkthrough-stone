@@ -4,7 +4,7 @@
  * the doorways; each room answers with an echo worked out from its own size and stone (rooms.ts).
  */
 import type { Moment, Surface } from '../engine/events'
-import { COURT_FALLS, FALL, LAMPS, MONO, WELL, zoneAt, type Vec3, type ZoneId } from '../world/plan'
+import { COURT_FALLS, FALL, LAMPS, MONO, WELL, zoneUnder, type Vec3, type ZoneId } from '../world/plan'
 import { AIR, hear, roomAt, rooms, trace, type Room, type RoomId } from './rooms'
 import { recorded, type Takes } from './recorded'
 import { LOOPS, impulse, rest, singles, slices, tools, type Cue, type LoopId, type Work } from './synth'
@@ -80,7 +80,7 @@ export class Soundscape {
       ...COURT_FALLS.flatMap(({ x, z: q }, i) => [V(`court-${i}`, 'thread', [x, 0.9, q], 'court', 2.4, 1, 130), V(`court-spray-${i}`, 'spray', [x, 1.4, q], 'court', 0.9, 1.6, 90)]),
       V('pool', 'lap', [0, FALL.foot, WELL.zc + 9], 'stepwell', 0.9, 4, 45), V('moat', 'lap', [0, -0.4, MONO.z + 12.7], 'court', 0.35, 1.5, 22),
       V('cricket-w', 'crickets', [-31, 9, 20], 'court', 1.6, 2, 130, { day: 0, gold: 0.25, night: 1 }), V('cricket-e', 'crickets', [6, 9, 96], 'cleft', 1.2, 2, 130, { day: 0, gold: 0.2, night: 1 }), V('cricket-n', 'crickets', [29, 8, WELL.zc + 20], 'stepwell', 1.4, 2, 130, { day: 0, gold: 0.2, night: 1 }),
-      ...LAMPS.map((l, i) => V(`lamp-${i}`, 'flame', l.p, roomAt(zoneAt(l.p[0], l.p[2]), l.p[0]), l.hang ? 0.34 : Math.abs(l.p[0]) < 1 ? 0.06 : 0.24, 0.5, 11) /* the sanctum's one flame is small, and the room should be almost silent */),
+      ...LAMPS.map((l, i) => V(`lamp-${i}`, 'flame', l.p, roomAt(zoneUnder(l.p[0], l.p[2], l.p[1]), l.p[0]), l.hang ? 0.34 : Math.abs(l.p[0]) < 1 ? 0.06 : 0.24, 0.5, 11) /* the sanctum's one flame is small, and the room should be almost silent */),
     ]
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.seen)
   }
@@ -221,7 +221,7 @@ export class Soundscape {
   /** A tool at work at `at`. Made when the first demonstration needs them. */
   work(name: Work, at: Vec3) {
     const l = this.last, c = this.ctx; if (!l || !c || this.quiet || this.dead) return
-    const h = hear([l.x, l.y, l.z], roomAt(l.zone, l.x, l.y), at, roomAt(zoneAt(at[0], at[2]), at[0])); if (!h || h.dist > 45) return
+    const h = hear([l.x, l.y, l.z], roomAt(l.zone, l.x, l.y), at, roomAt(zoneUnder(at[0], at[2], at[1]), at[0])); if (!h || h.dist > 45) return
     void (this.tools ??= tools(c.sampleRate)).then((t) => {
       const set = t[name]; if (!set || this.dead || this.quiet) return
       const a = (name === 'split' ? 1.6 : name === 'chisel' ? 0.75 : 0.55) * db(-h.low) * (0.8 + 0.4 * Math.random()); this.play(set[Math.floor(Math.random() * set.length)], a / Math.hypot(h.dist, 1.5), a * h.send, 0.93 + 0.14 * Math.random(), h.at, l, Math.min(40, Math.max(0, h.high - h.low)))

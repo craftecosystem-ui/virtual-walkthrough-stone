@@ -32,11 +32,11 @@ export async function runHeadset(e: Engine, session: XRSession, onEnd: () => voi
   all.add(...dots, ring, slab); all.traverse((o) => { o.layers.set(OWN_LAYER); o.frustumCulled = false; o.visible = o === all }); e.camera.layers.enable(OWN_LAYER); e.scene.add(all)
   const hands = new Map<XRInputSource, Hand>(), handOf = (src: XRInputSource) => { let h = hands.get(src); if (!h) { const ray = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.003, 1.2, 6).rotateX(-Math.PI / 2).translate(0, 0, -0.62), rayMat); ray.layers.set(OWN_LAYER); ray.frustumCulled = false; all.add(ray); hands.set(src, (h = { src, ray, aiming: false, turned: false })) } return h }
 
-  let floor: Floor = { x: v.pos.x, y: groundY(v.pos.x, v.pos.z), z: v.pos.z, turn: -v.yaw }, head = { x: 0, y: 1.6, z: 0 }, first = true, last = 0, shade = 0, goal: { x: number; z: number; turn: number } | null = null, story = '', gone = false, size = 0
+  let floor: Floor = { x: v.pos.x, y: groundY(v.pos.x, v.pos.z, v.pos.y), z: v.pos.z, turn: -v.yaw }, head = { x: 0, y: 1.6, z: 0 }, first = true, last = 0, shade = 0, goal: { to: V3 } | { turn: number } | null = null, story = '', gone = false, size = 0
   const pos = new THREE.Vector3(), q = new THREE.Quaternion(), turnQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0)
   const place = (o: THREE.Object3D, t: XRRigidTransform) => { o.position.set(...toMuseum(floor, t.position)); o.quaternion.copy(turnQ.setFromAxisAngle(UP, floor.turn)).multiply(q.set(t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w)); o.updateMatrixWorld() }
   const pointing = (o: THREE.Object3D): [V3, V3] => { pos.set(0, 0, -1).applyQuaternion(o.quaternion); return [o.position.toArray(), pos.toArray()] }
-  const go = (x: number, z: number, turn = 0) => { goal ??= { x, z, turn } }
+  const go = (to: V3) => { goal ??= { to } }
   const close = () => { story = ''; slab.visible = false }
   const tell = async (id: string) => {
     const p = get().pieces.find((k) => k.id === id && !k.held); if (!p) return
@@ -52,7 +52,7 @@ export async function runHeadset(e: Engine, session: XRSession, onEnd: () => voi
     const o = new THREE.Object3D(); place(o, t); const [from, dir] = pointing(o); ray.set(new THREE.Vector3(...from), new THREE.Vector3(...dir))
     if (slab.visible && ray.intersectObject(slab).length) return close()
     const id = pointedAt(from, dir, [...e.placed.values()].filter((k) => k.far && !k.piece.held).map((k) => ({ id: plainId(k.piece.id), slot: k.slot.id, height: k.piece.height, radius: k.radius })))
-    if (id) { if (id === story) close(); else void tell(id) } else { const a = arc(from, dir, e.obstacles(), 11); if (a.land) go(a.land[0], a.land[2]) } // hands and gaze have no stick to push
+    if (id) { if (id === story) close(); else void tell(id) } else { const a = arc(from, dir, e.obstacles(), 11); if (a.land) go(a.land) } // hands and gaze have no stick to push
   }
   session.addEventListener('select', press)
 
@@ -62,25 +62,25 @@ export async function runHeadset(e: Engine, session: XRSession, onEnd: () => voi
     for (const src of session.inputSources) {
       const t = frame.getPose(src.targetRaySpace, space)?.transform, h = handOf(src); h.ray.visible = !!t && src.targetRayMode === 'tracked-pointer'; if (!t) continue
       place(h.ray, t); const a = src.gamepad?.axes ?? [], x = a[2] ?? 0, y = a[3] ?? 0
-      if (Math.abs(x) > 0.6 && Math.abs(y) < 0.6 && !h.turned) { h.turned = true; go(NaN, NaN, x > 0 ? -SNAP : SNAP) } else if (Math.abs(x) < 0.3) h.turned = false
+      if (Math.abs(x) > 0.6 && Math.abs(y) < 0.6 && !h.turned) { h.turned = true; goal ??= { turn: x > 0 ? -SNAP : SNAP } } else if (Math.abs(x) < 0.3) h.turned = false
       if (y < -0.6) h.aiming = true
       if (!h.aiming) continue
       const [from, dir] = pointing(h.ray), way = arc(from, dir, e.obstacles())
-      if (y > -0.3) { h.aiming = false; if (way.land) go(way.land[0], way.land[2]); continue }
+      if (y > -0.3) { h.aiming = false; if (way.land) go(way.land); continue }
       way.path.slice(0, dots.length).forEach((p, i) => { dots[i].visible = i > 0; dots[i].position.set(...p); dots[i].updateMatrixWorld() }); arcMat.uniforms.uCol.value.set(...(way.land ? [1, 0.72, 0.4] : [0.5, 0.12, 0.08])); if (way.land) { ring.visible = true; ring.position.set(way.land[0], way.land[1] + 0.03, way.land[2]); ring.updateMatrixWorld() }
     }
     // a move is made in the dark: a tenth of a second down, a tenth up
-    if (goal) { shade = Math.min(1, shade + dt / 0.1); if (shade === 1) { floor = Number.isFinite(goal.x) ? standOn(floor, head, goal.x, goal.z) : turnBy(floor, head, goal.turn); goal = null; if (slab.visible && slab.position.distanceTo(e.camera.position) > 3) close(); e.post.snap = true } } else shade = Math.max(0, shade - dt / 0.1)
+    if (goal) { shade = Math.min(1, shade + dt / 0.1); if (shade === 1) { floor = 'to' in goal ? standOn(floor, head, goal.to) : turnBy(floor, head, goal.turn); goal = null; if (slab.visible && slab.position.distanceTo(e.camera.position) > 3) close(); e.post.snap = true } } else shade = Math.max(0, shade - dt / 0.1)
   }
   function draw(now: number, frame: XRFrame) {
     if (gone) return
     session.requestAnimationFrame(draw); const view = frame.getViewerPose(space); if (!view) return
     const dt = last ? Math.min(0.05, Math.max(0.001, (now - last) / 1000)) : 0.011; last = now; head = view.transform.position
-    if (first) { first = false; floor = standOn(floor, head, v.pos.x, v.pos.z); const o = view.transform.orientation; floor = turnBy(floor, head, -Math.atan2(2 * (o.w * o.y + o.x * o.z), 1 - 2 * (o.y * o.y + o.x * o.x))); e.post.snap = true } // begin facing the way one faced
+    if (first) { first = false; floor = standOn(floor, head, [v.pos.x, floor.y, v.pos.z]); const o = view.transform.orientation; floor = turnBy(floor, head, -Math.atan2(2 * (o.w * o.y + o.x * o.z), 1 - 2 * (o.y * o.y + o.x * o.x))); e.post.snap = true } // begin facing the way one faced
     sticks(dt, frame)
-    place(e.camera, view.transform); const c = e.camera.position, inside = walkable(c.x, c.z)
-    v.pos.set(c.x, 0, c.z); pos.set(0, 0, -1).applyQuaternion(e.camera.quaternion); v.yaw = Math.atan2(pos.x, -pos.z)
-    if (inside) floor.y += (groundY(c.x, c.z) - floor.y) * (1 - Math.exp(-dt * 10)) // walking up a step at home
+    place(e.camera, view.transform); const c = e.camera.position, under = groundY(c.x, c.z, floor.y), inside = walkable(c.x, c.z, under)
+    v.pos.set(c.x, floor.y, c.z); pos.set(0, 0, -1).applyQuaternion(e.camera.quaternion); v.yaw = Math.atan2(pos.x, -pos.z)
+    if (inside) floor.y += (under - floor.y) * (1 - Math.exp(-dt * 10)) // walking up a step at home
     e.post.fade = (1 - shade) * (inside ? 1 : 0.12) // a head put through the wall sees almost nothing
     const k = 1 / Math.max(0.2, e.expo); rayMat.uniforms.uK.value = 0.35 * k; arcMat.uniforms.uK.value = 0.7 * k; slabMat.uniforms.uK.value = 0.75 * k
     e.eyes = view.views.slice(0, 2).map((w, i) => {
@@ -91,7 +91,7 @@ export async function runHeadset(e: Engine, session: XRSession, onEnd: () => voi
   }
   session.addEventListener('end', () => {
     gone = true; e.eyes = null; e.rig = null; e.post.lens = 1; e.post.fade = 1; e.post.snap = true; e.scene.remove(all); all.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose() }); for (const m of [rayMat, arcMat, slabMat]) m.dispose(); slabMat.uniforms.uMap.value?.dispose(); e.gl.setRenderTarget(null); for (const x of eyes) { lend(e.gl, x.to, undefined); x.to.dispose() } // the headset's framebuffer is not ours to delete
-    const { x, z } = v.pos, ok = walkable(x, z, e.obstacles()); e.hold(false); e.post.scene.samples = e.post.samples; e.post.scene.dispose(); e.resize(); if (get().phase === 'walk') { if (ok) v.place(x, z, (v.yaw * 180) / Math.PI, 0); else v.goTo(get().zone) } onEnd()
+    const { x, z } = v.pos, y = groundY(x, z, floor.y), ok = walkable(x, z, y, e.obstacles()); e.hold(false); e.post.scene.samples = e.post.samples; e.post.scene.dispose(); e.resize(); if (get().phase === 'walk') { if (ok) v.place(x, z, (v.yaw * 180) / Math.PI, 0, y); else v.goTo(get().zone) } onEnd()
   }, { once: true })
   e.hold(true); e.post.lens = 0; e.rig = () => {}; session.requestAnimationFrame(draw)
 }

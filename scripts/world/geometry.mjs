@@ -155,12 +155,12 @@ export function build() {
   {
     const c = Z.cleft, { z0, z1 } = P.CLEFT, L = z0 - z1, nz = 84, ny = 26
     for (const s of [-1, 1]) c.patch((u, v) => {
-      const z = z1 + L * u, edge = P.cleftX(z) + s * P.cleftHalf(z), top = H(P.cleftX(z) + s * P.cleftHalf(z), z), y0 = P.groundY(edge, z) - 0.1, y = y0 + (top - y0) * v
+      const z = z1 + L * u, edge = P.cleftX(z) + s * P.cleftHalf(z), top = H(P.cleftX(z) + s * P.cleftHalf(z), z), y0 = P.MEANT.groundY(edge, z) - 0.1, y = y0 + (top - y0) * v
       const env = Math.sin(Math.PI * Math.min(1, v * 1.02)) * Math.min(1, u * 14)
       const bulge = env * (0.9 * Math.sin(y * 0.36 + z * 0.13 + s) + 0.45 * Math.sin(y * 0.95 - z * 0.21) + 0.5 * strata(y + z * 0.06))
       return [edge + s * Math.max(-0.35, bulge + env * 0.5), y, z]
     }, nz, ny, cliff, { flip: s < 0 })
-    c.patch((u, v) => { const z = z0 + 14 - (L + 14) * v, zz = Math.min(z, z0), x = P.cleftX(zz) + (u * 2 - 1) * (P.cleftHalf(zz) + 1.5 + (z > z0 ? 8 : 0)); return [x, P.groundY(0, Math.min(z, z0)), z] }, 8, 100, cliff)
+    c.patch((u, v) => { const z = z0 + 14 - (L + 14) * v, zz = Math.min(z, z0), x = P.cleftX(zz) + (u * 2 - 1) * (P.cleftHalf(zz) + 1.5 + (z > z0 ? 8 : 0)); return [x, P.MEANT.groundY(0, Math.min(z, z0)), z] }, 8, 100, cliff)
   }
   /* ---------------------------------------------------------------- the court and its tower */
   {
@@ -235,7 +235,7 @@ export function build() {
       for (let q = -half + 4; q <= half - 4 + 0.01; q += 4) { const zq = T[0] ? q * T[0] : q * T[1]; if (gap(zq, 14) || gap(zq, 21.5)) continue; if (T[1] ? Math.abs((((zq % 8) + 8) % 8) - 4) < 0.5 : false) { cusp(c, at(q, 13.9, 0.22), T, F, 2.2, 5.8, 1.5, 3.7, 0.5, sandstone, { foils: 7 }); } if (T[1] && Math.abs(((zq % 8) + 8) % 8) < 0.5) cusp(c, at(q, 22, 0.2), T, F, 2.6, 6.2, 1.8, 4, 0.5, sandstone, { foils: 7 }) }
     }
     cusp(c, [0, 10.8, -C.z + 1.0], [1, 0], [0, 1], 9.5, 8.6, 6.6, 3.4, 2.2, sandstone, { foils: 11 }); jharokha(c, [0, 20.6, -C.z + 0.1], [1, 0], [0, 1], 2.2, sandstone)
-    P.LAMPS.filter((l) => P.zoneAt(l.p[0], l.p[2]) === 'court').forEach((l) => lamp(c, l))
+    P.lampsIn('court').forEach((l) => lamp(c, l))
     // inlaid border round the water, and a carpet of it from the cleft to the bridge
     // the great north portal: two giant pillars and a stepped lintel
     for (const s of [-1, 1]) pillar(c, s * 3.1, -C.z + 1.2, 8, 0.75, sandstone, 0.9)
@@ -327,7 +327,7 @@ export function build() {
     // the ceiling between them: a lotus in every bay that no light well opens
     for (let i = -4; i <= 4; i++) for (let j = 0; j < 9; j++) { const x = i * h.pitch, z = h.z0 - 3 - j * h.pitch; if (h.wells.some(([a, b]) => Math.hypot(a - x, b - z) < 3.6) || z < h.z1 + 1) continue; const n = 26, w = Math.min(4.4, i === 0 ? 4.4 : 4.4, Math.abs(i) === 4 ? 4.4 : 9), d = 4.6; c.patch((u, v, a, b) => { const e = a === 0 || b === 0 || a === n || b === n; return [x + (u - 0.5) * w, e ? h.h + 0.01 : h.h - 0.07 - proud(6, u, v, 0.16) * 1.25, z + (v - 0.5) * d] }, n, n, sandstone, { normal: () => [0, -1, 0], orn: (a, b) => (a === 0 || b === 0 || a === n || b === n ? [a / n, b / n, 6] : [a / n, b / n, 6]) }) }
     for (const s of [-1, 1]) for (let j = 0; j < 7; j++) { const z0 = h.z0 - 6 - j * h.pitch; cusp(c, [s * 3, 0, z0 - h.pitch / 2], [0, s], [-s, 0], h.pitch - 1.9, h.h - 0.8, h.pitch - 2.3, 6.4, 0.45, sandstone, { foils: 9, y0: 6.3, rim: sandstone }); cusp(c, [s * 3 + s * 0.45, 0, z0 - h.pitch / 2], [0, -s], [s, 0], h.pitch - 1.9, h.h - 0.8, h.pitch - 2.3, 6.4, 0.45, sandstone, { foils: 9, y0: 6.3, rim: sandstone }) }
-    P.LAMPS.filter((l) => P.zoneAt(l.p[0], l.p[2]) === 'hall').forEach((l) => lamp(c, l))
+    P.lampsIn('hall').forEach((l) => lamp(c, l))
     tunnel(c, -3, 3, 0, 7, P.WELL.zc + P.WELL.half, h.z1, 'z', limestone)
     // the pillars, plain: what walking, shadows and the photograph need of them (the ones that are seen are drawn from pillar.mjs)
     const q = Z.pillars.mapped(), one = plainPillar; for (const [x, z, t] of STANDING) { const b = q.verts, id = q.map.charts.push(null) - 1; for (let v = 0; v < one.p.length; v += 3) { const [a, d] = turned(one.p[v], one.p[v + 2], t), [e, f] = turned(one.n[v], one.n[v + 2], t), [g, k] = turned(one.tan[v], one.tan[v + 2], t); q.p.push(a + x, one.p[v + 1], d + z); q.n.push(e, one.n[v + 1], f); q.m.push(sandstone); q.map.of.push(id); q.map.uv.push(one.uv[(v / 3) * 2], one.uv[(v / 3) * 2 + 1]); q.map.tan.push(g, 0, k); q.map.orn.push(0, 0, -1, 1) } for (const i of one.i) q.i.push(i + b) }
@@ -347,7 +347,7 @@ export function build() {
     c.patch((u, v) => vault(n.col, n.x0 + (ax - n.x0) * v, u), 26, 70, basalt, { flip: true })
     for (let x = n.x0 + 0.9; x < ax; x += 1.85) { const r1 = n.col - 0.32, w = 0.13
       c.patch((u, v) => vault(r1, x - w + 2 * w * v, u), 22, 1, basalt, { flip: true }); c.patch((u, v) => vault(r1 + 0.4 * v, x - w, u), 22, 1, basalt); c.patch((u, v) => vault(r1 + 0.4 * v, x + w, u), 22, 1, basalt, { flip: true }) }
-    P.LAMPS.filter((l) => P.zoneAt(l.p[0], l.p[2]) === 'nave').forEach((l) => lamp(c, l))
+    P.lampsIn('nave').forEach((l) => lamp(c, l))
     for (const s of [-1, 1]) c.box(n.x0, n.spring - 0.02, s > 0 ? n.zc + n.col - 0.3 : n.zc - n.col, ax, n.spring + 0.05, s > 0 ? n.zc + n.col : n.zc - n.col + 0.3, gold, 1.2, (s > 0 ? 'z-' : 'z+') + 'y-y+')
     // apse: half dome on a half drum
     const ap = (u, yy, r) => [ax + Math.sin(u * Math.PI) * r, yy, n.zc - Math.cos(u * Math.PI) * r]
@@ -385,7 +385,7 @@ export function build() {
     // a cusped niche with a gilt edge behind every piece
     for (let i = 0; i < 7; i++) { const x = g.x0 - 5 - i * 8; for (const s of [-1, 1]) cusp(c, [x, 0.45, s > 0 ? zS - 0.32 : zN + 0.32], [-s, 0], [0, -s], 7.1, g.h - 1.5, 4.3, 3.7, 0.32, marble, { foils: 9 }) }
     for (const s of [-1, 1]) c.box(xe, g.h - 0.3, s > 0 ? zS - 0.7 : zN, g.x0, g.h - 0.22, s > 0 ? zS : zN + 0.7, gold, 1, (s > 0 ? 'z-' : 'z+') + 'y-')
-    P.LAMPS.filter((l) => P.zoneAt(l.p[0], l.p[2]) === 'marble').forEach((l) => lamp(c, l))
+    P.lampsIn('marble').forEach((l) => lamp(c, l))
     // the rotunda
     const gap = Math.asin(g.half / R), D = g.domeX
     for (let k = 0; k < 7; k++) { const a = Math.PI / 2 + gap + ((k + 0.5) / 7) * (2 * Math.PI - 2 * gap), F = [-Math.sin(a), -Math.cos(a)], T = [-F[1], F[0]].map((v) => -v), q = R * Math.cos(Math.PI / 7 * 0.76) - 0.12; cusp(c, [D + Math.sin(a) * q, 0, g.zc + Math.cos(a) * q], T, F, 4.9, 8.6, 3.5, 4.2, 0.5, marble, { foils: 9 }) }
@@ -423,7 +423,7 @@ export function build() {
       for (const x of [-49, -53.5, -58, -62.5, -67]) for (const f of [-1, 1]) lotus(c, x, g.h, g.zc + f * 4.3, 1.25, sandstone)
       cusp(c, [X0 + 0.3, 0, g.zc], [0, -1], [1, 0], 8, g.h - 1, 5.4, 3.4, 0.3, marble, { foils: 11 })
     }
-    P.LAMPS.filter((l) => P.zoneAt(l.p[0], l.p[2]) === (work ? 'workshop' : 'bazaar')).forEach((l) => lamp(c, l))
+    P.lampsIn(work ? 'workshop' : 'bazaar').forEach((l) => lamp(c, l))
   }
   /* ---------------------------------------------------------------- the third cutting: the gallery of reliefs, the colossus, the star chamber */
   {
@@ -444,7 +444,7 @@ export function build() {
       c.box(g.x0, 0, s > 0 ? z - 0.3 : z - 0.1, g.x1, 0.42, s > 0 ? z + 0.1 : z + 0.3, granite, 0.6, (s > 0 ? 'z-' : 'z+') + 'y+'); c.box(g.x0, 7.3, s > 0 ? z - 0.62 : z - 0.1, g.x1, 7.7, s > 0 ? z + 0.1 : z + 0.62, sandstone, 0.6, (s > 0 ? 'z-' : 'z+') + 'y-y+') }
     for (let i = 1; i < g.bays; i++) { const x = g.x0 + i * g.bay; for (const s of [-1, 1]) c.box(x - 0.4, g.h - 0.75, s > 0 ? g.zc + g.sky[2] : zN, x + 0.4, g.h + 0.02, s > 0 ? zS : g.zc - g.sky[2], sandstone, 0.6, 'x-x+y-z-z+') }
     for (let i = 0; i < g.bays; i++) for (const s of [-1, 1]) lotus(c, g.x0 + (i + 0.5) * g.bay, g.h, g.zc + s * 4.1, 1.5, sandstone)
-    P.LAMPS.filter((l) => P.zoneAt(l.p[0], l.p[2]) === 'frieze').forEach((l) => lamp(c, l))
+    P.lampsIn('frieze').forEach((l) => lamp(c, l))
   }
   {
     const c = Z.colossus, g = P.COLOSSUS, f = P.FRIEZE, zN = g.zc - g.half, zS = g.zc + g.half, L = g.x1 - g.x0, top = 40, up = (p) => H(p[0], p[2]), deep = g.back - g.x1
@@ -470,7 +470,7 @@ export function build() {
       for (let k = 0; k < 4; k++) cusp(c, [g.x0 + 3 + k * 5.6, 0, z - s * 0.42], [-s, 0], [0, -s], 5, 7.6, 3.5, 3.7, 0.7, sandstone, { foils: 9 }); for (let k = 0; k < 4; k++) chhatri(c, g.x0 + 3 + k * 5.6, H(g.x0 + 3 + k * 5.6, z + s * 2.4) - 0.4, z + s * 2.4, 1.5, sandstone) }
     for (const s of [-1, 1]) { const z = s > 0 ? zS : zN; for (let k = 0; k < 3; k++) jharokha(c, [g.x0 + 5.8 + k * 5.6, 9.9, z - s * 0.12], [-s, 0], [0, -s], 0.92, sandstone) }
     { const x = g.x0; c.box(x - 0.6, 8.6, zN, x + 0.55, 9.2, zS, sandstone, 1.2, 'x+y+y-'); for (let z = zN + 0.7; z < zS; z += 1.3) corbel(c, [x + 0.05, 8.6, z], [0, -1], [1, 0], 0.2, 0.95, 0.5, sandstone); for (const s of [-1, 1]) { cusp(c, [x + 0.42, 0, g.zc + s * 8], [0, -1], [1, 0], 6.4, 7.6, 4.4, 3.7, 0.7, sandstone, { foils: 9 }); jharokha(c, [x + 0.12, 9.9, g.zc + s * 8], [0, -1], [1, 0], 0.92, sandstone) } cusp(c, [x + 0.3, 0, g.zc], [0, -1], [1, 0], f.gate * 2 + 1.6, f.gateH + 1.2, f.gate * 2, f.gateH - 2.6, 0.4, sandstone, { foils: 9 }) }
-    P.LAMPS.filter((l) => P.zoneAt(l.p[0], l.p[2]) === 'colossus').forEach((l) => lamp(c, l))
+    P.lampsIn('colossus').forEach((l) => lamp(c, l))
   }
   {
     const c = Z.star, g = P.STAR, w = P.WELL, gap = Math.asin(g.door / g.r), X = g.x, zc = g.zc, eye = g.eye
@@ -491,7 +491,7 @@ export function build() {
       if (k && k % 3 === 0) c.lathe(X, zc, [[r0 + 0.02, y0 - 0.02], [r0 - 0.24, y0], [r0 - 0.24, y0 + 0.06], [r0 - 0.02, y0 + 0.1]], 96, gold, { flip: true })
       if (r0 - r1 > 0.35) for (let q = 0; q < n; q++) { const a = ((q + 0.5) / n) * Math.PI * 2, r = (r0 + r1) / 2 - 0.05, s = Math.min(0.2, (r0 - r1) * 0.24), px = X + Math.sin(a) * r, pz = zc + Math.cos(a) * r; for (let t = 0; t < 16; t++) { const pt = (i) => { const b = (i / 16) * Math.PI * 2, z = i % 2 ? s * 0.45 : s; return [px + Math.sin(b) * z, y1 - 0.02, pz + Math.cos(b) * z] }, m = [px, y1 - 0.09, pz], A = pt(t), B = pt(t + 1); c.quad(m, B, A, m, gold) } } }
     { const y = yy(rings), hw = eye; c.lathe(X, zc, [[hw + 0.02, y - 0.05], [hw - 0.14, y + 0.02], [hw - 0.14, y + 0.2], [hw, y + 0.26]], 64, gold, { flip: true }); c.patch((u, v) => { const a = u * Math.PI * 2, [W, E, N, S] = g.sky, sq = Math.min((Math.sin(a) < 0 ? W : E) / Math.abs(Math.sin(a) || 1e-6), (Math.cos(a) < 0 ? N : S) / Math.abs(Math.cos(a) || 1e-6)), r = hw + (sq - hw) * v, x = X + Math.sin(a) * r, z = zc + Math.cos(a) * r; return [x, y + 0.2 + (H(x, z) + 0.15 - y - 0.2) * v, z] }, 48, 6, sandstone, { flip: true }) }
-    P.LAMPS.filter((l) => P.zoneAt(l.p[0], l.p[2]) === 'star').forEach((l) => lamp(c, l))
+    P.lampsIn('star').forEach((l) => lamp(c, l))
   }
   /* ---------------------------------------------------------------- where things are done: platforms, games' tables, the counter */
   for (const s of P.STATIONS) {
@@ -537,7 +537,7 @@ export function build() {
     for (let k = -3; k < 3; k++) for (const s of [-1, 1]) { const q = (k + 0.5) * 9; cusp(c, [s * (h - 0.35), 0, zc + q], [0, s], [-s, 0], 7.8, 9, 5.4, 4.3, 1.6, limestone, { foils: 9 }); if (Math.abs(q) > 6) cusp(c, [q, 0, zc + s * (h - 0.35)], [-s, 0], [0, -s], 7.8, 9, 5.4, 4.3, 1.6, limestone, { foils: 9 }) }
     for (const a of [-1, 1]) for (const b of [-1, 1]) { chhatri(c, a * (w.pit + 3.4), 0, zc + b * (w.pit + 3.4), 1.9, limestone, marble, 8); chhatri(c, a * (h + 3), H(a * (h + 3), zc + b * (h + 3)) - 0.5, zc + b * (h + 3), 2.4, sandstone, marble, 8) }
     for (let q = -18; q <= 18; q += 12) for (const s of [-1, 1]) { chhatri(c, s * (h + 2.6), H(s * (h + 2.6), zc + q) - 0.4, zc + q, 1.5, sandstone); if (s > 0 || Math.abs(q) > 8) chhatri(c, q, H(q, zc + s * (h + 2.6)) - 0.4, zc + s * (h + 2.6), 1.5, sandstone) }
-    P.LAMPS.filter((l) => P.zoneAt(l.p[0], l.p[2]) === 'stepwell').forEach((l) => lamp(c, l))
+    P.lampsIn('stepwell').forEach((l) => lamp(c, l))
     for (const d of P.DIYAS) if (d[2] < -100) c.lathe(d[0], d[2], [[0.03, d[1]], [0.05, d[1] + 0.02], [0.09, d[1] + 0.08], [0.02, d[1] + 0.05]], 6, limestone)
     for (let t = 0; t < w.tiers; t++) {
       const r = w.pit - t * w.inset, last = t === w.tiers - 1, y0 = last ? w.bed : -(t + 1) * w.tierH, y1 = -t * w.tierH, r2 = r - w.inset, up = y1 - y0

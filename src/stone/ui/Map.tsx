@@ -12,7 +12,7 @@ import { onView } from './content'
 import { SheetFrame } from './Frame'
 import { IconMap, IconMinus } from './icons'
 import { outline } from '../world/outline'
-import { namesOn, ROOMS, roomsOver, sheetOf, TERRACES, VIEW } from './plan2d'
+import { GROUND, namesOn, ROOMS, roomsOver, sheetAt, TERRACES, VIEW } from './plan2d'
 import { LEAD } from './planNames'
 import { setPrefs, usePrefs } from './prefs'
 import { current, setPage, visitPiece, visitRoom, visitStation } from './session'
@@ -27,13 +27,13 @@ const LETTERS = { whole: 8.6, round: 4.6, full: 5.4 }
 const SHORT = (id: ZoneId) => `map.short.${id}` as Key, hasShort = (id: ZoneId) => SHORT(id) in en
 const CONE = 34, HALF = (32 * Math.PI) / 180, cone = (l: number) => `M0 0L${(-Math.sin(HALF) * l).toFixed(2)} ${(-Math.cos(HALF) * l).toFixed(2)}A${l} ${l} 0 0 1 ${(Math.sin(HALF) * l).toFixed(2)} ${(-Math.cos(HALF) * l).toFixed(2)}Z`
 
-interface Other { id: string; x: number; z: number; docent: boolean }
+interface Other { id: string; x: number; y: number; z: number; docent: boolean }
 const NOBODY: Other[] = []
 function useOthers(): Other[] {
   const on = !!useLive(), [list, setList] = useState(NOBODY)
   useEffect(() => {
     if (!on) return
-    const k = setInterval(() => { const s = live(), next = s ? [...s.peers.values()].filter((p) => p.placed).map(({ id, x, z, docent }) => ({ id, x, z, docent })) : NOBODY; setList((was) => (was.length || next.length ? next : was)) }, 700)
+    const k = setInterval(() => { const s = live(), next = s ? [...s.peers.values()].filter((p) => p.placed).map(({ id, x, y, z, docent }) => ({ id, x, y, z, docent })) : NOBODY; setList((was) => (was.length || next.length ? next : was)) }, 700)
     return () => clearInterval(k)
   }, [on])
   return on ? list : NOBODY
@@ -41,12 +41,13 @@ function useOthers(): Other[] {
 
 function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot?: (z: ZoneId | null) => void; go: (z: ZoneId) => void }) {
   const zone = useStone((s) => s.zone), pieces = useStone((s) => s.pieces), done = useStamps(), { t, room, station, work } = useT(), others = useOthers()
+  const [sheet, setSheet] = useState(() => { const p = current()?.visitor.pos; return p ? sheetAt(p.x, p.z, p.y) : GROUND })
   const base = useRef<SVGSVGElement>(null), me = useRef<SVGSVGElement>(null), full = kind === 'full', round = kind === 'round', k = round ? 0.45 : full ? 0.7 : 1
   useEffect(() => {
-    let raf = 0, x = NaN, z = 0, yaw = 0
+    let raf = 0, x = NaN, y = 0, z = 0, yaw = 0
     const tick = () => {
-      raf = requestAnimationFrame(tick); const v = current()?.visitor; if (!v || !me.current || (v.pos.x === x && v.pos.z === z && v.yaw === yaw)) return
-      x = v.pos.x; z = v.pos.z; yaw = v.yaw
+      raf = requestAnimationFrame(tick); const v = current()?.visitor; if (!v || !me.current || (v.pos.x === x && v.pos.y === y && v.pos.z === z && v.yaw === yaw)) return
+      x = v.pos.x; y = v.pos.y; z = v.pos.z; yaw = v.yaw; setSheet(sheetAt(x, z, y))
       // the drawing itself never changes while one walks: only layers move, which costs the page nothing
       const turn = `rotate(${(-yaw * 180 / Math.PI).toFixed(1)}deg)`
       if (round) { me.current.style.transform = turn; if (base.current) base.current.style.transform = `translate(${((-(x - SPAN / 2 - VX) / VW) * 100).toFixed(3)}%, ${((-(z - SPAN / 2 - VZ) / VH) * 100).toFixed(3)}%)` }
@@ -54,9 +55,9 @@ function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot
     }
     tick(); return () => cancelAnimationFrame(raf)
   }, [round])
-  const works = useMemo(() => onView(pieces).flatMap((p) => placesOf(p, pieces).map((s) => ({ key: p.id + s.id, id: p.id, title: work(p).title, x: s.x, z: s.z, g: gatheringOf(p) }))), [pieces, work])
+  const works = useMemo(() => onView(pieces).flatMap((p) => placesOf(p, pieces).map((s) => ({ key: p.id + s.id, id: p.id, title: work(p).title, x: s.x, z: s.z, g: gatheringOf(p), sheet: sheetAt(s.x, s.z, s.y) }))), [pieces, work])
   // on a level that lies over other rooms, its own drawing is laid over theirs
-  const sheet = sheetOf(zone), over = roomsOver(sheet), rooms = over.length ? over : ROOMS
+  const over = roomsOver(sheet), rooms = over.length ? over : ROOMS
   const names = useMemo(() => namesOn(LETTERS[kind], (id) => (full || !hasShort(id) ? room(id).name : t(SHORT(id))), sheet), [kind, full, room, t, sheet])
   const fixed = useMemo(() => <>
     <rect x={VX - SPAN} y={VZ - SPAN} width={VW + SPAN * 2} height={VH + SPAN * 2} fill={`url(#st-rock-${kind})`} />
@@ -77,10 +78,10 @@ function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot
       {rooms.map((r) => { const name = room(r.id).name, on = zone === r.id; return (
         <path key={r.id} data-room={r.id} className={`ui-map__zone${on ? ' is-current' : ''}`} data-hot={hot === r.id || undefined} d={r.d} role="button" tabIndex={full ? -1 : 0} aria-label={t('map.goTo', { room: name })} aria-current={on ? 'location' : undefined}
           onClick={() => go(r.id)} onPointerEnter={() => onHot?.(r.id)} onPointerLeave={() => onHot?.(null)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); go(r.id) } }}><title>{t('map.goTo', { room: name })}</title></path>) })}
-      {works.map((w) => <circle key={w.key} cx={w.x} cy={w.z} r={(full ? 1.7 : 1.9) * (round ? 0.55 : 1)} className="st-dot" data-g={w.g} {...(full ? { onClick: () => visitPiece(w.id, true) } : {})}>{full && <title>{w.title}</title>}</circle>)}
-      {STATIONS.map((s) => { const r = (full ? 2.6 : 3.2) * (round ? 0.6 : 1); return <path key={s.id} d={`M${s.x} ${s.z - r}l${r} ${r}-${r} ${r}-${r}-${r}Z`} className="st-do" data-done={s.id in done || undefined} {...(full ? { onClick: () => visitStation(s.id) } : {})}>{full && <title>{station(s.id).name}</title>}</path> })}
+      {works.filter((w) => w.sheet === sheet).map((w) => <circle key={w.key} cx={w.x} cy={w.z} r={(full ? 1.7 : 1.9) * (round ? 0.55 : 1)} className="st-dot" data-g={w.g} {...(full ? { onClick: () => visitPiece(w.id, true) } : {})}>{full && <title>{w.title}</title>}</circle>)}
+      {STATIONS.filter((s) => sheetAt(s.x, s.z, s.y) === sheet).map((s) => { const r = (full ? 2.6 : 3.2) * (round ? 0.6 : 1); return <path key={s.id} d={`M${s.x} ${s.z - r}l${r} ${r}-${r} ${r}-${r}-${r}Z`} className="st-do" data-done={s.id in done || undefined} {...(full ? { onClick: () => visitStation(s.id) } : {})}>{full && <title>{station(s.id).name}</title>}</path> })}
       {names.map((n) => n.curve ? <g key={n.id}><path id={`st-arc-${kind}-${n.id}`} d={n.curve} fill="none" /><text dominantBaseline="middle" className={`ui-map__label st-name${zone === n.id ? ' is-current' : ''}`} style={{ fontSize: `${LETTERS[kind]}px` }}><textPath href={`#st-arc-${kind}-${n.id}`} startOffset="50%">{n.lines[0]}</textPath></text></g> : <text key={n.id} x={n.x} y={n.z - ((n.lines.length - 1) * LEAD * LETTERS[kind]) / 2} dominantBaseline="middle" className={`ui-map__label st-name${zone === n.id ? ' is-current' : ''}`} style={{ fontSize: `${LETTERS[kind]}px` }}>{n.lines.map((l, i) => <tspan key={i} x={n.x} dy={i ? LEAD * LETTERS[kind] : 0}>{l}</tspan>)}</text>)}
-      {others.map((o) => <circle key={o.id} cx={o.x} cy={o.z} r={2.6 * k} className="st-other" data-docent={o.docent || undefined}><title>{t(o.docent ? 'live.guide' : 'live.visitor')}</title></circle>)}
+      {others.filter((o) => sheetAt(o.x, o.z, o.y) === sheet).map((o) => <circle key={o.id} cx={o.x} cy={o.z} r={2.6 * k} className="st-other" data-docent={o.docent || undefined}><title>{t(o.docent ? 'live.guide' : 'live.visitor')}</title></circle>)}
       {!round && <g transform={`translate(${VX + 13} ${VZ + 16})`} aria-hidden="true"><path d="M0 -9L4 3 0 .6 -4 3Z" fill="#6f665c" /><text className="ui-map__north" y="12">N</text></g>}
     </svg>
     <svg ref={me} className={round ? 'st-me st-me--round' : 'st-me'} viewBox={round ? `${-SPAN / 2} ${-SPAN / 2} ${SPAN} ${SPAN}` : `0 0 ${VW} ${VH}`} aria-hidden="true"><path d={cone(CONE * k)} fill={`url(#st-cone-${kind})`} /><circle className="ui-map__dot" r={3.6 * k} /></svg>

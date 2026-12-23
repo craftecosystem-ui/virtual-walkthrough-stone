@@ -8,40 +8,9 @@ import { outline, polar, roomLeft, type Pt, type Shape } from '../../src/stone/w
 import { drawPlan } from '../../src/stone/ui/plan2d'
 import { arcOf, meet, placeNames } from '../../src/stone/ui/planNames'
 import * as P from '../../src/stone/world/plan'
-import { Stroll, Way } from '../../src/stone/world/way'
 import { D, DESIGN, ENTRANCE, STANDS } from './design-plan'
-import { stoneOf } from './stone-of'
+import { C, off, on, SMALL, spot, T, walker } from './small-plan'
 
-/* A small museum away from the water of the real one: a ring round a court, a hall behind a door turned 33 degrees, the ring again 4.6 m up, and a bridge over the court. */
-const C: Pt = [90, 90], T = 33, on = (r: number, az: number) => polar(C, r, az), ring: Shape = { k: 'ring', c: C, r0: 14, r1: 19 }
-const SMALL: Layout = {
-  rooms: [
-    { id: 'court', zone: 'court', shape: { k: 'star', c: C, r: 12, turns: 2 } }, { id: 'ring', zone: 'ring', shape: ring, h: 3.6 }, { id: 'hall', zone: 'hall', shape: { k: 'poly', p: [[-6, 22], [6, 22], [6, 34], [-6, 34]].map(([q, t]): Pt => { const a = on(t, T), b = polar([0, 0], q, T + 90); return [a[0] + b[0], a[1] + b[1]] }) }, h: 4 },
-    { id: 'upper', zone: 'upper', level: 'upper', shape: ring, y: 4.6, h: 3 },
-  ],
-  doors: [
-    { a: 'court', b: 'ring', p: on(11.2, 180), q: on(14.2, 180), w: 2.4, h: 3, pad: 0.35 }, { a: 'ring', b: 'hall', p: on(19, T), q: on(22, T), w: 2.4, h: 3, pad: 0.35 },
-    { a: 'upper', b: 'upper', p: on(14, 90), q: on(14, 270), w: 2.6, y: [4.6, 4.6], pad: 0.35 },
-  ],
-  stairs: [{ id: 'up', a: 'ring', b: 'upper', c: on(21.6, 250), r: 1.8, y0: 0, y1: 4.6, foot: 70, head: 70 }],
-}
-interface Walked { bad: string; path: Place[]; whole: boolean; end: Place; low: number; high: number; /** how near the middle of the small court it came */ mid: number }
-/** From one place to another as a click has it: the way is found, and the body walks it, never off the plan's floor and never through it. */
-function walker(l: Layout) {
-  const g = lay(l), c = stoneOf(g), way = new Way(c, g)
-  return { g, c, way, walk(from: Place, to: Place, dt = 1 / 30): Walked {
-    const b = new Body(c); b.place(from.x, from.y, from.z); const r = way.find({ x: b.p.x, y: b.p.y, z: b.p.z }, to), out: Walked = { bad: '', path: r?.path ?? [], whole: !!r?.whole, end: from, low: b.p.y, high: b.p.y, mid: Infinity }; if (!r) return { ...out, bad: 'no way' }
-    const s = new Stroll(r.path, b.p), say = () => [b.p.x, b.p.y, b.p.z].map((v) => v.toFixed(1)).join(', ')
-    for (let t = 0; t < 400; t += dt) {
-      const ask = { ...REST }, is = s.step(b, dt, ask); out.mid = Math.min(out.mid, Math.hypot(b.p.x - C[0], b.p.z - C[1])); if (is !== 'go') { out.bad = is === 'there' ? '' : 'stuck at ' + say(); break }
-      b.step(dt, ask); out.low = Math.min(out.low, b.p.y); out.high = Math.max(out.high, b.p.y)
-      const f = g.groundY(b.p.x, b.p.z, b.p.y); if (b.fell || b.lost || Math.abs(f - b.p.y) > 0.45) { out.bad = `off the floor at ${say()}, where the plan has ${f.toFixed(1)}`; break }
-      out.bad = 'too long'
-    }
-    return { ...out, end: { x: b.p.x, y: b.p.y, z: b.p.z } }
-  } }
-}
-const spot = ([x, z]: Pt, y = 0): Place => ({ x, y, z }), off = (w: Walked, to: Place) => Math.hypot(w.end.x - to.x, w.end.y - to.y, w.end.z - to.z)
 const small = walker(SMALL)
 const go = (from: Place, to: Place, dt?: number) => { const w = small.walk(from, to, dt); assert.equal(w.bad, ''); assert.ok(w.whole, 'the whole way'); assert.ok(off(w, to) < 0.5, JSON.stringify([w.end, to])); return w }
 
@@ -90,7 +59,7 @@ test('across a bridge above a floor, and under it', () => {
   const under = go(spot(on(8, 0)), spot(on(8, 180))); assert.ok(under.high < 0.1)
   // one place, two floors
   assert.equal(small.g.groundY(...C, 0), 0); assert.equal(small.g.groundY(...C, 5), 4.6); assert.equal(small.g.zoneAt(...C, 1), 'court'); assert.equal(small.g.zoneAt(...C, 6), 'upper'); assert.deepEqual(small.g.floorsAt(...C), [0, 4.6])
-  assert.ok(small.g.between(...C, -1, 5) && !small.g.between(...C, 0.5, 2)); assert.ok(small.g.walkable(...C, [{ x: C[0], z: C[1], r: 1, y0: 0, y1: 2 }], 4.6) && !small.g.walkable(...C, [{ x: C[0], z: C[1], r: 1, y0: 0, y1: 2 }], 0))
+  assert.ok(small.g.between(...C, -1, 5) && !small.g.between(...C, 0.5, 2)); assert.ok(small.g.walkable(...C, 4.6, [{ x: C[0], z: C[1], r: 1, y0: 0, y1: 2 }]) && !small.g.walkable(...C, 0, [{ x: C[0], z: C[1], r: 1, y0: 0, y1: 2 }]))
 })
 test('nobody falls through, wherever they push', () => {
   let s = 20261; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, all = flood(small.g, [spot(on(5, 180))], 0.5).places, bad: string[] = []; assert.ok(all.some((p) => p.y > 4.5))

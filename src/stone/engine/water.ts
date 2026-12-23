@@ -83,7 +83,7 @@ export class Water {
   private hear(m: Moment) {
     const v = this.e.visitor, b = v.body; if (!b) return; const { p } = b, R = Math.random, few = this.e.tier === 'low' ? 0.4 : 1
     if (m.k === 'splash' && !m.out) {
-      const s = Math.min(1, 0.12 + m.speed / 13); this.follow(m.x, m.z); this.drop(m.x, m.z, 0.35 + 0.35 * s, -0.14 - 0.4 * s)
+      const s = Math.min(1, 0.12 + m.speed / 13); this.follow(m.x, m.y, m.z); this.drop(m.x, m.z, 0.35 + 0.35 * s, -0.14 - 0.4 * s)
       for (let k = 0; k < 190 * s * few; k++) { const a = R() * 6.283, up = (1.2 + 4.6 * R() * R()) * (0.35 + s), o = (0.5 + 2.1 * R()) * (0.4 + s); this.bit(m.x + Math.cos(a) * 0.25, m.y + 0.02, m.z + Math.sin(a) * 0.25, Math.cos(a) * o + b.v.x * 0.25, up, Math.sin(a) * o + b.v.z * 0.25, 2.2, 0.006 + 0.016 * R() * R() * (0.5 + s)) }
       for (let k = 0; k < 130 * s * few; k++) this.bit(p.x + (R() - 0.5) * 0.7, m.y - 0.1 - R() * 1.2 * s, p.z + (R() - 0.5) * 0.7, (R() - 0.5) * 0.7, -2 * s * R(), (R() - 0.5) * 0.7, 3, 0.006 + 0.02 * R() * R(), true)
     } else if (m.k === 'splash') { for (let k = 0; k < 26 * few; k++) this.bit(p.x + (R() - 0.5) * 0.4, p.y + 0.4 + R() * 1.1, p.z + (R() - 0.5) * 0.4, (R() - 0.5) * 0.5, 0, (R() - 0.5) * 0.5, 1, 0.004 + 0.006 * R()) }
@@ -95,15 +95,15 @@ export class Water {
     }
   }
   /** Keep the moving sheet on the pool at hand; a new pool starts calm. */
-  private follow(x: number, z: number) {
-    let q = poolAt(x, z); if (!q) { let d = 26; for (const p of POOLS.slice(0, 2)) { const k = Math.max(Math.abs(x - p.x), Math.abs(z - p.z)) - p.half; if (k < d) { d = k; q = p } } }
+  private follow(x: number, y: number, z: number) {
+    let q = poolAt(x, z, y); if (!q) { let d = 26; for (const p of POOLS.slice(0, 2)) { const k = Math.max(Math.abs(x - p.x), Math.abs(z - p.z)) - p.half; if (k < d) { d = k; q = p } } }
     if (q === this.pool || (q && q !== POOLS[0] && q !== POOLS[1])) return; this.pool = q; this.queue.length = 0
     const gl = this.e.gl, was = gl.getRenderTarget(); for (const t of [this.a, this.b]) { gl.setRenderTarget(t); gl.setClearColor(0, 0); gl.clear() } gl.setRenderTarget(was)
     if (q) { (this.u.uSimBox.value as THREE.Vector4).set(q.x, q.z, q.half, q.y); this.mat.uniforms.uHalf.value = q.half; this.mat.uniforms.uRing.value = q === POOLS[0] ? 10.5 : 0 } else (this.u.uSimBox.value as THREE.Vector4).set(0, 0, 0, -999)
   }
 
   update(dt: number) {
-    const c = this.e.camera.position, b = this.e.visitor.body, w = poolAt(c.x, c.z), R = Math.random; this.follow(c.x, c.z); this.out += dt
+    const c = this.e.camera.position, b = this.e.visitor.body, w = poolAt(c.x, c.z, c.y), R = Math.random; this.follow(c.x, c.y, c.z); this.out += dt
     ;(this.u.uWater.value as THREE.Vector4).set(w && c.y < w.y ? 1 : 0, w?.y ?? 0, 0, 0)
     if (dt <= 0) return
     const p = this.pool
@@ -118,7 +118,7 @@ export class Water {
       this.bits = this.bits.filter((q) => {
         q.age += dt; const y0 = q.p.y
         if (q.bubble) { q.v.y += (0.55 + q.size * 14 - q.v.y) * Math.min(1, dt * 5); q.v.x += (R() - 0.5) * dt * 9; q.v.z += (R() - 0.5) * dt * 9; q.v.x *= 1 - dt * 2; q.v.z *= 1 - dt * 2 } else { q.v.y -= 9.8 * dt; q.v.multiplyScalar(1 - dt * 0.35) }
-        q.p.addScaledVector(q.v, dt); const w = poolAt(q.p.x, q.p.z)
+        q.p.addScaledVector(q.v, dt); const w = poolAt(q.p.x, q.p.z, q.p.y)
         if (q.bubble ? !w || q.p.y > w.y : w && y0 >= w.y && q.p.y < w.y) { if (w === p && R() < 0.5) this.drop(q.p.x, q.p.z, 0.07 + q.size * 3, q.bubble ? 0.01 : -0.012 - q.size); return false }
         return q.age < q.life })
       for (const q of this.bits) { A.setXYZW(n, q.p.x, q.p.y, q.p.z, q.size); B.setXYZW(n, q.v.x, q.v.y, q.v.z, q.bubble ? 1 : 0); n++ }

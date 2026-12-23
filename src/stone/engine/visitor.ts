@@ -4,14 +4,14 @@
  * itself, its weight and what it meets, is world/body.ts; finding the way is world/way.ts.
  */
 import * as THREE from 'three'
-import { EYE, FALL, groundY, SIDE, STATION_BY_ID, ZONES, zoneAt, zoneIn, type ZoneId } from '../world/plan'
+import { EYE, FALL, groundY, parted, SIDE, STATION_BY_ID, zoneAt, zoneIn, type ZoneId } from '../world/plan'
 import { Stroll, Way, type Route, type Spot } from '../world/way'
 import { Body, HARD, type Ask } from '../world/body'
 import type { Engine } from './engine'
 import { tell, type Surface } from './events'
 import { buzz } from './buzz'
 import { openPad } from './pad'
-import { beforeStation, beforeWork } from '../world/before'
+import { arrival, beforeStation, beforeWork, type Pose } from '../world/before'
 import { aimAt, FloorMarks, type Aim } from './walkto'
 import { get, set, subscribe } from './state'
 
@@ -31,7 +31,7 @@ interface Trip { to: Spot; /** as clicked */ hit: THREE.Vector3 | null; n: THREE
 /** What is underfoot, for the ear. */
 export function surfaceAt(x: number, y: number, z: number): Surface {
   const zone = zoneIn(x, y + EYE, z)
-  if (zone === 'rim') return y > 42.5 && zoneAt(x, z) === 'rim' ? 'stone' : 'earth'
+  if (zone === 'rim') return y > 42.5 && zoneAt(x, z, y) === 'rim' ? 'stone' : 'earth'
   if (zone === 'cleft') return 'grit'
   if (zone === 'marble' || (zone === 'bazaar' && Math.abs(z - SIDE.zc) < 2.4)) return 'marble'
   if (zone === 'stepwell' && (y < -10 || Math.hypot(x, z - FALL.z) < 15)) return 'wet'
@@ -155,21 +155,22 @@ export class Visitor {
   /** Walk up to a work, turn to it and open it. Near enough already, or asked a second time on the way, it opens at once. */
   approach(id: string) {
     const e = this.e, q = e.stood(id); if (!q) return; const open = () => { buzz('work'); e.openPiece(id) }
-    if (this.trip?.id === id || (Math.hypot(q.slot.x - this.pos.x, q.slot.z - this.pos.z) - q.radius < REACH && Math.abs(groundY(q.slot.x, q.slot.z) - this.pos.y) < 2)) return open()
-    this.stand(beforeWork(e.obstacles(), q.slot, q.piece.height), id, () => { if (Math.hypot(q.slot.x - this.pos.x, q.slot.z - this.pos.z) - q.radius < 7) open() }, open)
+    const foot = { x: q.slot.x, y: groundY(q.slot.x, q.slot.z, q.slot.y), z: q.slot.z }, near = (r: number) => Math.hypot(foot.x - this.pos.x, foot.z - this.pos.z) - q.radius < r && !parted(this.pos, foot)
+    if (this.trip?.id === id || (near(REACH) && Math.abs(foot.y - this.pos.y) < 2)) return open()
+    this.stand(beforeWork(e.obstacles(), q.slot, q.piece.height), id, () => { if (near(7)) open() }, open)
   }
   approachStation(id: string) {
-    const s = STATION_BY_ID[id]; if (!s) return; const open = () => { buzz('work'); this.onStation(id) }
-    if (this.trip?.id === id || Math.hypot(s.x - this.pos.x, s.z - this.pos.z) - s.r < REACH) return open()
-    this.stand(beforeStation(this.e.obstacles(), id), id, () => { if (Math.hypot(s.x - this.pos.x, s.z - this.pos.z) - s.r < 5) open() }, open)
+    const s = STATION_BY_ID[id]; if (!s) return; const open = () => { buzz('work'); this.onStation(id) }, near = (r: number) => Math.hypot(s.x - this.pos.x, s.z - this.pos.z) - s.r < r && !parted(this.pos, s)
+    if (this.trip?.id === id || near(REACH)) return open()
+    this.stand(beforeStation(this.e.obstacles(), id), id, () => { if (near(5)) open() }, open)
   }
-  private stand(at: [number, number, number, number] | null, id: string, then: () => void, now: () => void) {
-    if (!at) return now(); const [x, z, yaw, pitch] = at
-    if (get().still) { this.place(x, z, yaw, pitch); return now() } // no gliding: one is simply there, as in the museum of clay
-    this.set({ to: { x, y: groundY(x, z), z }, face: { yaw: (yaw * Math.PI) / 180, pitch: (pitch * Math.PI) / 180 }, then, id })
+  private stand(at: Pose | null, id: string, then: () => void, now: () => void) {
+    if (!at) return now(); const [x, z, yaw, pitch, y] = at
+    if (get().still) { this.place(...at); return now() } // no gliding: one is simply there, as in the museum of clay
+    this.set({ to: { x, y, z }, face: { yaw: (yaw * Math.PI) / 180, pitch: (pitch * Math.PI) / 180 }, then, id })
   }
   /** Walk along with somebody: called again and again as they move, so the pace is kept and no mark is made. */
-  walkTo(x: number, z: number) { const p = this.body?.p; if (!p) return; const on = this.trip?.quiet ? this.trip.walk?.time ?? 0 : 0, to = { x, y: groundY(x, z), z }; this.trip = { to, hit: null, n: null, search: null, walk: new Stroll([to], p, on), blind: false, face: null, then: null, id: '', tries: 1, quiet: true } }
+  walkTo(to: Spot) { const p = this.body?.p; if (!p) return; const on = this.trip?.quiet ? this.trip.walk?.time ?? 0 : 0; this.trip = { to, hit: null, n: null, search: null, walk: new Stroll([to], p, on), blind: false, face: null, then: null, id: '', tries: 1, quiet: true } }
   /** One frame of a trip: think, walk, turn. */
   private travel(t: Trip, dt: number, ask: Ask) {
     const b = this.body!, p = b.p
@@ -197,13 +198,13 @@ export class Visitor {
     else if (!get().still && (w.path.length > 1 || t.face) && w.left(b) > 1.2) { const q = w.ahead(b), yaw = Math.atan2(q.x - p.x, -(q.z - p.z)); if (Math.abs(around(yaw - this.to.yaw)) > 0.12) turn(yaw, 2.6) }
     if (is === 'there' && (!t.face || Math.abs(around(t.face.yaw - this.yaw)) < 0.03)) { const then = t.then; this.halt(); then?.() }
   }
-  /** Stand somewhere: on the plan's own floor there, or at a height of one's own choosing. */
-  place(x: number, z: number, yaw: number, pitch = 0, y = groundY(x, z)) {
+  /** Stand somewhere, with one's feet at `y`. */
+  place(x: number, z: number, yaw: number, pitch: number, y: number) {
     this.yaw = (yaw * Math.PI) / 180; this.pitch = (pitch * Math.PI) / 180; this.halt(); this.lean2 = this.near = 1; this.dip = this.dipV = this.lean = this.down = 0; this.lid = 1; this.glide = null; this.eye = EYE
     if (this.body) { this.body.place(x, y, z); this.pos.copy(this.body.p) } else this.pos.set(x, y, z)
     this.update(0)
   }
-  goTo(z: ZoneId) { const q = ZONES.find((k) => k.id === z)!.arrive; this.place(...q) }
+  goTo(z: ZoneId) { this.place(...arrival(z)) }
   /** Come back to one's own eyes from wherever the camera is. */
   from(c: THREE.Camera) { if (!get().still) this.glide = { p: c.position.clone(), q: c.quaternion.clone(), k: 0 } }
 

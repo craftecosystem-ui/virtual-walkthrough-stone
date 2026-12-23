@@ -43,11 +43,11 @@ export async function openLive(e: Engine): Promise<() => void> {
   let s: LiveSession | null = null, wire: import('./protocol').Wire | null = null
   s = new S({ open: (on) => queueMicrotask(() => { wire = stub ? betweenTabs(ROOM, s!.id) : realtime(URL_, KEY, ROOM, s!.id); wire.open(on) }), track: (m) => wire?.track(m), send: (k, p) => wire?.send(k, p), close: () => wire?.close() }, {
     room: ROOM, now: () => Date.now(), name: nameOf, open: () => get().open, ...(stub ? pretend : { mint, verify }),
-    here: () => ((get().phase === 'walk' || get().phase === 'inspect') && document.visibilityState === 'visible' ? { x: e.visitor.pos.x, z: e.visitor.pos.z, yaw: ((((e.visitor.yaw + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI } : null),
+    here: () => ((get().phase === 'walk' || get().phase === 'inspect') && document.visibilityState === 'visible' ? { x: e.visitor.pos.x, y: e.visitor.pos.y, z: e.visitor.pos.z, yaw: ((((e.visitor.yaw + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI } : null),
   })
   const me = s, lights = new Lights(e, () => me.peers.values()), off = me.subscribe(told); session = me; told()
   let walked = 0
-  const beat = setInterval(() => { me.tick(); const p = me.leader(), now = performance.now(); if (p && now - walked > 450) { walked = now; walkWith(p.x, p.z) } }, 100)
+  const beat = setInterval(() => { me.tick(); const p = me.leader(), now = performance.now(); if (p && now - walked > 450) { walked = now; walkWith(p) } }, 100)
   // walking on one's own leaves the group for the moment
   const free = () => me.follow(false), keys = (k: KeyboardEvent) => { if (/^(Key[WASD]|Arrow(Up|Down))$/.test(k.code) && !k.ctrlKey && !k.metaKey && !/INPUT|TEXTAREA|SELECT/.test((k.target as HTMLElement).tagName) && !getPage().sheet && get().phase === 'walk') free() }
   let x = 0, y = 0; const down = (k: PointerEvent) => { x = k.clientX; y = k.clientY }, up = (k: PointerEvent) => { if (get().phase === 'walk' && Math.hypot(k.clientX - x, k.clientY - y) < 8) free() }, stick = setInterval(() => { if (Math.hypot(e.visitor.stick.x, e.visitor.stick.y) > 0.2) free() }, 200), bye = () => me.close()

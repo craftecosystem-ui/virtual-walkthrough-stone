@@ -5,7 +5,9 @@
 import * as THREE from 'three'
 import { captionAt, FILM_STOPS, filmAt, linesOf } from '../content/film'
 import type { FilmStop } from '../content/types'
-import { groundY, walkable } from '../world/plan'
+import { arrival } from '../world/before'
+import { NEAR } from '../world/layout'
+import { EYE, groundY, walkable } from '../world/plan'
 import type { Engine } from './engine'
 import { get, set, type Hour } from './state'
 
@@ -25,16 +27,16 @@ export class Film {
   stop() { if (!this.playing) return; this.playing = false; set({ caption: '', phase: 'walk' }) }
   /** Leave the film and stand on the nearest floor. */
   leave() {
-    const c = this.e.camera, d = new THREE.Vector3(); c.getWorldDirection(d); let { x, z } = c.position
-    if (c.position.y > 14 || !walkable(x, z)) { x = 0; z = c.position.z > 60 ? 122 : 33 }
-    this.stop(); this.e.visitor.place(x, z, (Math.atan2(d.x, -d.z) * 180) / Math.PI, Math.max(-25, Math.min(25, (Math.asin(d.y) * 180) / Math.PI)))
+    const c = this.e.camera, d = new THREE.Vector3(); c.getWorldDirection(d); let { x, z } = c.position, y = groundY(x, z, c.position.y - EYE)
+    if (c.position.y > 14 || !walkable(x, z, y)) [x, z, , , y] = arrival(c.position.z > 60 ? 'cleft' : 'court')
+    this.stop(); this.e.visitor.place(x, z, (Math.atan2(d.x, -d.z) * 180) / Math.PI, Math.max(-25, Math.min(25, (Math.asin(d.y) * 180) / Math.PI)), y)
   }
   at(t: number, p: THREE.Vector3, l: THREE.Vector3) {
     const v = filmAt(KEYS, t); p.fromArray(v.p); l.fromArray(v.l); return v.i
   }
   update(dt: number) {
     this.t = Math.min(this.end, this.t + dt); const c = this.e.camera, l = new THREE.Vector3(), i = this.at(this.t, c.position, l)
-    if (c.position.y < 14) c.position.y = Math.max(c.position.y, groundY(c.position.x, c.position.z) + 0.9)
+    if (c.position.y < 14) c.position.y = Math.max(c.position.y, groundY(c.position.x, c.position.z, c.position.y - NEAR) + 0.9)
     c.up.set(0, 1, 0); c.lookAt(l); c.updateMatrixWorld()
     let hr: Hour = 'day'; for (let k = 0; k <= i; k++) if (KEYS[k].hour) hr = KEYS[k].hour!
     if (this.hours && hr !== this.hour) { this.hour = hr; if (get().hour !== hr) this.e.setHour(hr) }

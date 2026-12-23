@@ -321,9 +321,9 @@ uniform vec3 cameraPosition;uniform sampler2D uMap;uniform sampler2D uNrm;unifor
 uniform float uLampOn;uniform vec3 uLampP;uniform mat4 uLampM;uniform sampler2DShadow uLampS;
 void main(){
 if(uFade<1.&&ign(gl_FragCoord.xy)>uFade)discard;
-vec3 gN=normalize(vN),N=gN,V=cameraPosition-vW;float dist=length(V);V/=dist;vec3 A=uTint;
+vec3 gN=normalize(vN),N=gN,V=cameraPosition-vW;float dist=length(V);V/=dist;vec3 A=uTint;float lost=0.;
 if(uHas.x>.5)A=texture(uMap,vU).rgb*mix(vec3(1.),uTint,uHas.w);
-if(uHas.y>.5){vec3 m=texture(uNrm,vU).xyz*2.-1.;vec3 q0=dFdx(vW),q1=dFdy(vW);vec2 s0=dFdx(vU),s1=dFdy(vU);vec3 a=cross(q1,gN),c=cross(gN,q0),T=a*s0.x+c*s1.x,B=a*s0.y+c*s1.y;float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12));N=normalize(T*k*m.x+B*k*m.y+gN*m.z);}
+if(uHas.y>.5){vec3 m=texture(uNrm,vU).xyz*2.-1.;float ml=clamp(length(m),.3,1.);lost=(1.-ml)/ml;vec3 q0=dFdx(vW),q1=dFdy(vW);vec2 s0=dFdx(vU),s1=dFdy(vU);vec3 a=cross(q1,gN),c=cross(gN,q0),T=a*s0.x+c*s1.x,B=a*s0.y+c*s1.y;float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12));N=normalize(T*k*m.x+B*k*m.y+gN*m.z);}
 // stone grain below what the scanner resolved: surface only, no carving is invented
 float gk=uHas.x>.5?smoothstep(4.,1.2,dist)*.55:1.;if(gk>0.){vec3 b=pow(abs(gN),vec3(6.));b/=b.x+b.y+b.z;vec3 p=vW*2.6;vec4 c=vec4(0.);vec3 nd=vec3(0.);vec4 n;
 n=texture(uRockN,vec3(p.zy,6.));c+=texture(uRock,vec3(p.zy,6.))*b.x;nd+=vec3(0.,n.g*2.-1.,n.r*2.-1.)*b.x;n=texture(uRockN,vec3(p.xz,6.));c+=texture(uRock,vec3(p.xz,6.))*b.y;nd+=vec3(n.r*2.-1.,0.,1.-n.g*2.)*b.y;n=texture(uRockN,vec3(p.xy,6.));c+=texture(uRock,vec3(p.xy,6.))*b.z;nd+=vec3(n.r*2.-1.,n.g*2.-1.,0.)*b.z;
@@ -331,7 +331,8 @@ N=normalize(N+nd*.45*gk*(1.-uPolish));A*=mix(1.,.62+.8*c.a,gk*(uHas.x>.5?.35:.8)
 // a hand's breadth away, the grains themselves: finer than any scan here holds
 float g2=smoothstep(2.2,.5,dist)*(1.-uPolish);if(g2>0.){p=vW*11.;nd=vec3(0.);float ca=0.;n=texture(uRockN,vec3(p.zy,6.));ca+=texture(uRock,vec3(p.zy,6.)).a*b.x;nd+=vec3(0.,n.g*2.-1.,n.r*2.-1.)*b.x;n=texture(uRockN,vec3(p.xz,6.));ca+=texture(uRock,vec3(p.xz,6.)).a*b.y;nd+=vec3(n.r*2.-1.,0.,1.-n.g*2.)*b.y;n=texture(uRockN,vec3(p.xy,6.));ca+=texture(uRock,vec3(p.xy,6.)).a*b.z;nd+=vec3(n.r*2.-1.,n.g*2.-1.,0.)*b.z;N=normalize(N+nd*.38*g2);A*=mix(1.,.8+.42*ca,g2*.7);}}
 float ao=vC.r,rough=uHas.z>.5?clamp(texture(uMR,vU).g,.12,1.):mix(.74,.20,uPolish);rough=mix(rough,min(rough,.24),uPolish);float cav=mix(.35,1.,smoothstep(.05,.75,ao));
-vec3 nx=dFdx(N),ny=dFdy(N);rough=min(1.,sqrt(rough*rough+min(.2,.3*(dot(nx,nx)+dot(ny,ny)))));
+// what turns away inside one pixel, in the mesh and in the averaged normal map, widens the gloss; and no pixel at an outline looks away from the eye
+vec3 nx=dFdx(N),ny=dFdy(N);rough=min(1.,sqrt(rough*rough+min(.45,.5*(dot(nx,nx)+dot(ny,ny)))+min(.3,lost)));{float nv=dot(N,V);if(nv<.12)N=normalize(N+V*(.12-nv));}
 vec3 q=N*N;vec4 P=q.x*(N.x>0.?uProbe[0]:uProbe[1])+q.y*(N.y>0.?uProbe[2]:uProbe[3])+q.z*(N.z>0.?uProbe[4]:uProbe[5]);vec3 T=(q.x*(N.x>0.?uProbeT[0]:uProbeT[1])+q.y*(N.y>0.?uProbeT[2]:uProbeT[3])+q.z*(N.z>0.?uProbeT[4]:uProbeT[5])).rgb;T=mix(vec3(dot(T,vec3(.3,.55,.15))),T,.62);float bs=q.x*(N.x>0.?uProbeT[0].w:uProbeT[1].w)+q.y*(N.y>0.?uProbeT[2].w:uProbeT[3].w)+q.z*(N.z>0.?uProbeT[4].w:uProbeT[5].w);
 if(uRain>.0){float w=uRain*smoothstep(.2,.55,P.x)*(.35+.65*max(gN.y,0.));A*=1.-.42*w;rough=mix(rough,.24,w*.8);}
 vec3 amb=P.x*uSky+T*(bs*uSky+P.y*uSunCol+P.z*uGoldCol)+P.w*uLampCol*mix(vec3(1.),T,.3);
