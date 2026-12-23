@@ -29,9 +29,9 @@ const TEXT: Record<string, { text: string; wide?: boolean }> = {
   bazaar: { text: 'The workshop’s own carvings, to walk round, and to buy.' },
   sanctum: { text: 'Inside the tower. One flame, one figure.' },
   rim: { text: 'The top of the mountain, and seventeen kilometres of surveyed canyon country beyond it.' },
-  frieze: { text: 'A long room whose two walls are carved with stories, in relief that the light brings out.' },
-  colossus: { wide: true, text: 'A court open to the sky, cut for one great figure.' },
-  star: { text: 'A round room under a dome of stone, ring within ring.' },
+  frieze: { text: 'Sixteen great panels run down two long walls, carved again from works in this museum, in relief that the light brings out.' },
+  colossus: { wide: true, text: 'A court open to the sky, cut for one figure as tall as a house, turned to the evening sun.' },
+  star: { text: 'A round room under a dome of gold stars. At midday the sun comes through its eye and rests on the sun god.' },
 }
 const ORDER = Object.keys(TEXT), place = (id: string) => (ORDER.indexOf(id) + 1 || 99)
 const ROOMS = [...ZONES].sort((a, b) => place(a.id) - place(b.id)).map((z) => ({ id: z.id, name: z.name, text: TEXT[z.id]?.text ?? `${z.line}.`, wide: TEXT[z.id]?.wide }))
@@ -39,12 +39,15 @@ const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eig
 interface Feature { id: string; title: string; body: string; image: string; pair?: { image: string; labels: [string, string] }; large?: boolean; link?: { href: string; label: string } }
 const FEATURES: Feature[] = [
   { id: 'film', large: true, title: 'A film through the mountain', body: 'Sit back and be carried from the canyon to the falls, with captions that can be read aloud. Pause it, move along it, or step out and walk from wherever it has brought you.', image: 'f-film', link: { href: '/gallery?autostart&tour', label: 'Start the film' } },
+  { id: 'rain', large: true, title: 'Let it rain', body: 'Call up the clouds at any hour. The stone darkens and shines, rings spread over the moat, and it is dry again the moment you step under a roof.', image: 'f-rain' },
   { id: 'body', title: 'A world with weight', body: 'Run, jump, climb a ledge, dive from the lip of the falls and swim out again. The water gives way round you, and you leave wet footprints on the stone.', image: 'f-swim' },
   { id: 'piece', title: 'Every work in your hands', body: 'Open a sculpture, turn it, come close enough to see the chisel, and read what is known of it.', image: 'f-piece' },
   { id: 'making', title: 'See it done, then try it', body: 'Splitting, carving, piercing, turning and inlay are shown step by step. Then carve a block, design a flower in marble, or mend a broken figure yourself.', image: 'f-game' },
   { id: 'light', title: 'Your own hour of the day', body: 'The mountain opens in the light outside your window. Take hold of the sun and draw it along its curve to see evening come down the Nave.', image: 'hero-gold', pair: { image: 'hero-night', labels: ['Evening', 'Night'] } },
-  { id: 'passport', title: 'Seals cut in stone', body: 'Everything you finish leaves a seal in your passport. Save the page as a picture.', image: 'f-passport' },
-  { id: 'photo', title: 'Photographs worth keeping', body: 'Hold still and the light is traced again from exactly where you stand, bounce by bounce.', image: 'f-photo' },
+  { id: 'lamp', title: 'A lamp in the dark', body: 'Carry a lamp through the halls at night, and hold it close to a carving to bring out its depth.', image: 'f-lamp' },
+  { id: 'india', title: 'Where the stone comes from', body: 'A map of India stands in relief on the wall of the court, with a stud for each place whose carving is shown here.', image: 'f-india' },
+  { id: 'passport', large: true, title: 'Seals cut in stone', body: 'Everything you finish leaves a seal in your passport. Save the page as a picture.', image: 'f-passport' },
+  { id: 'photo', large: true, title: 'Photographs worth keeping', body: 'Hold still and the light is traced again from exactly where you stand, bounce by bounce.', image: 'f-photo' },
 ]
 const STEPS = [
   { title: 'Open it', body: 'It runs in any modern browser, on a laptop, tablet or phone. Nothing to install.' },

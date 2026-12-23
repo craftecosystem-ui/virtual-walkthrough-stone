@@ -21,6 +21,7 @@ const SHOTS = [
   ['marble', 'day', { eye: [-46, 1.9, -4], look: [-100, 4.6, -4] }, 1600, 900], ['stepwell', 'day', { eye: [7, 2.2, -109], look: [-1, 10, -170] }, 1600, 900],
   ['sanctum', 'day', { eye: [0, 1.75, 1.9], look: [0, 1.7, -3] }, 1600, 900], ['rim', 'gold', { eye: [14, 47.2, 41.5], look: [-4, 12, -34] }, 1600, 900],
   ['frieze', 'day', { eye: [41, 1.9, -125.6], look: [60, 3.4, -123] }, 1600, 900], ['colossus', 'gold', { eye: [92, 2, -128], look: [113, 8.6, -124] }, 1600, 900], ['star', 'day', { eye: [-60, 1.7, -119], look: [-50, 5, -131] }, 1600, 900],
+  ['f-rain', 'day', { eye: [9, 1.7, 33], look: [2, 8.5, 8], air: 'rain' }, 1600, 1000], ['f-lamp', 'night', { eye: [5, 1.7, -62], look: [12, 2.4, -66], air: 'torch' }, 1600, 1000], ['f-india', 'day', { eye: [-14.5, 1.7, 29], look: [-15.6, 3.6, 40] }, 1600, 1000],
   ['f-photo', 'gold', { eye: [-7, 0.6, 24.5], look: [6, 9, -10] }, 1600, 1000],
   ['workshop', 'day', { eye: [42.5, 2, 21.5], look: [66, 2.2, 15.5] }, 1600, 900], ['bazaar', 'day', { eye: [-42.5, 2, 21], look: [-70, 2.6, 17.5] }, 1600, 900],
 ]
@@ -34,7 +35,7 @@ try {
     if (only && !only.includes(name)) continue
     await page.setViewport({ width: w, height: h }); const t = Date.now()
     const data = await page.evaluate(async (hour, cam) => {
-      const { engine: e, store } = window.__museum; store.getState().setTimeOfDay(hour); await new Promise((r) => setTimeout(r, 600)); e.visitor.update = () => { e.camera.position.set(...cam.eye); e.camera.up.set(0, 1, 0); e.camera.lookAt(...cam.look); e.camera.updateMatrixWorld() }
+      const { engine: e, store } = window.__museum; store.getState().setTimeOfDay(hour); store.setState({ rain: cam.air === 'rain', torch: cam.air === 'torch' }); await new Promise((r) => setTimeout(r, 600)); e.visitor.update = () => { e.camera.position.set(...cam.eye); e.camera.up.set(0, 1, 0); e.camera.lookAt(...cam.look); e.camera.updateMatrixWorld() }
       e.resize(); for (let k = 0; k < 40; k++) e.frame(0.1)
       await e.settle(); for (let k = 0; k < 4; k++) e.frame(0.02); e.frame(0); return e.canvas.toDataURL('image/png')
     }, hour, cam)
