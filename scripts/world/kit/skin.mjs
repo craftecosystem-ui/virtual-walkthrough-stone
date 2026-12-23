@@ -4,11 +4,9 @@
  * mountain lies and stays as it is wherever a wall ends on it; away from every opening its points are pushed from there (land.mjs, mountain()).
  */
 import * as P from '../../../src/stone/world/plan.ts'
-import { hash, smooth } from './vec.mjs'
+import { h2, hash, noise, smooth } from './vec.mjs'
 
 const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v))
-const h2 = (i, j, k = 0) => { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s) }
-const noise = (x, z, k = 0) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return mix(mix(h2(i, j, k), h2(i + 1, j, k), a), mix(h2(i, j + 1, k), h2(i + 1, j + 1, k), a), b) }
 
 /** The plan's skin, straight between its corners a metre apart, as plain.ts lays it. */
 const tops = new Map(), top = (i, j) => { const k = i * 4096 + j; let y = tops.get(k); if (y === undefined) tops.set(k, (y = P.mountainY(i, j))); return y }

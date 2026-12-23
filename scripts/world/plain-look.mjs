@@ -19,6 +19,8 @@ const on = (r, az) => [P.C1[0] + r * Math.sin((az * Math.PI) / 180), P.C1[1] - r
 export const VIEWS = {
   approach: { at: [P.cleftX(66), 66, 12, 9, 1], lens: 70, people: [[P.cleftX(57), 57, 0]] },
   door: { at: [0, 48.5, 0, 15, 0], lens: 72, light: 0.62, people: [[-2.4, 33, 0], [3, 24, 0], [-9, 16, 0]] },
+  'cleft-wall': { at: [P.cleftX(92) - 0.6, 92, 318, 4, 3], lens: 70, people: [[P.cleftX(87), 87, P.groundY(P.cleftX(87), 87)]] },
+  'cleft-floor': { at: [P.cleftX(76), 76, 350, -22, 2], lens: 74, people: [[P.cleftX(70), 70, P.groundY(P.cleftX(70), 70)]] },
   portal: { at: [P.cleftX(63), 63, 356, 9, 0], lens: 70, people: [[P.cleftX(54) - 0.6, 54, 0]] },
   rim: { at: [13.5, 44, 128, -7, P.RIM.y + 1.65], lens: 74, people: [[24, 50, P.RIM.y], [30, 56, P.RIM.y]] },
   'rim-back': { at: [38, 66, 322, -4, P.RIM.y + 1.3], lens: 70, people: [[24, 50, P.RIM.y]] },
@@ -34,6 +36,7 @@ export const VIEWS = {
   'upper-over': { at: [...on(46.4, 262), 352, 38, P.RING.up], lens: 78, people: [] },
   'rim-floor': { at: [30.4, 42.6, 222, -14, P.RIM.y + P.EYE], lens: 72, people: [[27.6, 48.5, P.RIM.y]] },
   'upper-prow': { at: [...on(47, 238), 40, 12, P.RING.up], lens: 76, people: [[...on(38.6, 236.25), P.RING.up]] },
+  'bay-over': { at: [...on(45, 236.25), 56, 42, P.RING.up], lens: 80, people: [] },
   'upper-court': { at: [12, 24, 326, 16, 0], lens: 68, people: [[...on(37, 303.75), P.RING.up], [...on(35.6, 303.75), P.RING.up], [2, 8, 0]] },
   'upper-out': { at: [...on(45.5, 202.5), 22.5, 4, P.RING.up], lens: 76, sun: 'gold', people: [[...on(41, 199), P.RING.up], [0, -36, P.RING.up], [-10, 17, 0]] },
   bridge: { at: [0, -45.5, 180, 6, P.RING.up], lens: 70, people: [[0.4, -27, 7.8], [-0.4, -36, P.RING.up]] },

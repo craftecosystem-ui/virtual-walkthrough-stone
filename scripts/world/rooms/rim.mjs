@@ -5,12 +5,12 @@ import { onion } from '../kit/balconies.mjs'
 import { benches } from '../kit/benches.mjs'
 import { bracket, Face, finer, house } from '../kit/face.mjs'
 import { flower } from '../kit/ceilings.mjs'
-import { floor } from '../kit/floors.mjs'
+import { flag, floor } from '../kit/floors.mjs'
 import { arcWay, round, run, Way, worn } from '../kit/lines.mjs'
 import { post } from '../kit/posts.mjs'
 import { ashlar, land, marble, paving, sandstone } from '../kit/stone.mjs'
 import { skinAt } from '../kit/skin.mjs'
-import { hash } from '../kit/vec.mjs'
+import { hash, noise } from '../kit/vec.mjs'
 
 const T = P.RIM, y = T.y, H = P.mountainY
 /** A stone as it lies: what is left of a block when a dozen faces have broken off it, their edges worn round and their surfaces rough. */
@@ -44,18 +44,20 @@ export function carve(Z) {
   // the mountain's skin itself, and the heads of the stairs, are the plan's; its flat floor is not needed under the pavement
   c.leave = (x, yy, z) => !(x > T.x0 && x < T.x1 && z > T.z0 && z < T.z1 && Math.abs(yy - y) < 0.12)
 }
-/** The ground of the terrace: the shoulder's own rock, picked roughly level, and on it slabs that were laid where people walk: thick along the edges and between the stairs and the kiosk, thin elsewhere, many sunk or gone. */
+/**
+ * The ground of the terrace: the shoulder's own rock, picked roughly level, and on it flagstones, close together where people walk and along the edges, elsewhere here and there sunk or gone
+ * in whole patches, with the broken corners of others lying between them.
+ */
 function rock(c, rag, mouths, holes) {
   floor(c, rag, mouths, y - 0.03, ashlar) // felt as level: nothing on it is higher than a finger
   const K = [(T.x0 + T.x1) / 2, T.z1 - 5], far = ([x, z], [a, b], [p, q]) => { const l = (p - a) ** 2 + (q - b) ** 2, t = Math.max(0, Math.min(1, ((x - a) * (p - a) + (z - b) * (q - b)) / l)); return Math.hypot(x - a - (p - a) * t, z - b - (q - b) * t) }, ways = holes.map((h) => [h, K])
-  for (let z = T.z0 + 0.05, row = 0; z < T.z1 - 0.3; row++) {
-    const d = Math.min(T.z1 - z, 0.75 + 0.55 * hash(row * 3.3)); for (let x = T.x0 + 0.05, k = 0; x < T.x1 - 0.3; k++) {
-      const n = row * 41 + k, w = Math.min(T.x1 - x, 0.8 + 0.9 * hash(n * 1.7)), m = [x + w / 2, z + d / 2], side = Math.min(m[0] - T.x0, T.x1 - m[0], m[1] - T.z0, T.z1 - m[1]), path = Math.min(...ways.map(([a, b]) => far(m, a, b))), want = Math.max(1 - side / 3.4, 1 - path / 2.4, 0.16); x += w
-      if (hash(n * 5.9) > want * 1.15 || holes.some(([a, b]) => Math.hypot(m[0] - a, m[1] - b) < 2.5 + Math.max(w, d) / 2) || Math.hypot(m[0] - K[0], m[1] - K[1]) < 4.5) continue
-      // five to seven corners, one or two of them broken off
-      const g = 0.02, X0 = m[0] - w / 2 + g, X1 = m[0] + w / 2 - g, Z0 = m[1] - d / 2 + g, Z1 = m[1] + d / 2 - g, o = []; for (const [i, [a, b, u, v]] of [[X0, Z0, 1, 1], [X0, Z1, 1, -1], [X1, Z1, -1, -1], [X1, Z0, -1, 1]].entries()) { const e = hash(n * 3.1 + i) > 0.62 ? 0.08 + 0.25 * hash(n * 7 + i) : 0.025, f = e * (0.6 + 0.8 * hash(n + i * 5)); o.push([a, b + v * f], [a + u * e, b]) }
-      const ring = o.sort((p, q) => Math.atan2(p[1] - m[1], p[0] - m[0]) - Math.atan2(q[1] - m[1], q[0] - m[0])), tilt = [0.016 * (hash(n * 2.2) - 0.5), 0.016 * (hash(n * 4.4) - 0.5)], up = y + 0.002 + 0.012 * hash(n * 9.1), at = ([a, b], t, e) => { const l = Math.hypot(a - m[0], b - m[1]), q = 1 - t / l; return [m[0] + (a - m[0]) * q, up - e + tilt[0] * (a - m[0]) + tilt[1] * (b - m[1]), m[1] + (b - m[1]) * q] }, N = ring.length
-      c.patch((_, __, i, j) => at(ring[(N - i) % N], [0, 0.004, 0.022][j], [0.05, 0.012, 0][j]), N, 2, paving); const p = ring.map((q) => at(q, 0.022, 0)); for (let i = 1; i < N - 1; i++) c.quad(p[0], p[i + 1], p[i], p[i], paving)
+  const free = ([x, z], r) => holes.every(([a, b]) => Math.hypot(x - a, z - b) > 2.5 + r) && Math.hypot(x - K[0], z - K[1]) > 3.75 + r && x - r > T.x0 && x + r < T.x1 && z - r > T.z0 && z + r < T.z1, level = () => y
+  for (let z = T.z0 + 0.03, row = 0; z < T.z1 - 0.3; row++) {
+    const d = Math.min(T.z1 - z, 0.62 + 0.6 * hash(row * 3.3)); for (let x = T.x0 + 0.03 - 0.6 * hash(row * 7.7), k = 0; x < T.x1 - 0.3; k++) {
+      const n = row * 41 + k, w = 0.62 + 1.0 * hash(n * 1.7), m = [x + w / 2, z + d / 2], side = Math.min(m[0] - T.x0, T.x1 - m[0], m[1] - T.z0, T.z1 - m[1]), path = Math.min(...ways.map(([a, b]) => far(m, a, b))), worn = noise(m[0] * 0.19 + 9, m[1] * 0.19, 41) + 0.25 * (noise(m[0] * 0.8, m[1] * 0.8, 43) - 0.5), keep = Math.max(1 - side / 2.4, 1 - path / 3) * 0.35; x += w
+      if (x - w < T.x0 || x > T.x1 || !free(m, Math.min(w, d) / 2)) continue
+      if (worn > 0.52 + keep) { for (let q = 0; q < 3; q++) if (hash(n * 5.9 + q) > 0.45) { const e = 0.09 + 0.2 * hash(n * 8.3 + q) ** 2, p = [m[0] + (hash(n + q * 3.7) - 0.5) * w, m[1] + (hash(n * 2.1 + q) - 0.5) * d]; if (free(p, e)) flag(c, p, e * 1.5, e, n * 3 + q, level, paving, { sunk: -0.012 + 0.012 * hash(q + n), turn: hash(n + q) * 6, gap: 0, lean: 0.05, deep: 0.03 }) } continue }
+      flag(c, m, w, d, n, level, hash(n * 13.7) < 0.12 ? sandstone : paving, { sunk: 0.004 + 0.016 * hash(n * 9.1), turn: 0.03 * (hash(n * 3.9) - 0.5), gap: 0.012 + 0.012 * hash(n * 2.9) })
     }
     z += d
   }
