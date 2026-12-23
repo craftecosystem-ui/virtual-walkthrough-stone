@@ -31,6 +31,9 @@ try {
   await hold(['KeyW'], 1500); c = await S()
   const { profile } = await cpu.send('Profiler.stop'); { const own = new Map(), by = new Map(profile.nodes.map((n) => [n.id, n])); profile.samples.forEach((id, i) => { const q = by.get(id).callFrame, k = `${q.functionName || '?'} ${q.url.split('/').pop()}:${q.lineNumber}:${q.columnNumber}`; own.set(k, (own.get(k) ?? 0) + profile.timeDeltas[i] / 1000) }); console.log('first walk, busiest:', [...own].sort((x, y) => y[1] - x[1]).slice(0, 14).map(([k, v]) => `${v.toFixed(0)} ms ${k}`).join(' | ')) }
   console.log('first walk, frame ms and z:', JSON.stringify(await p.evaluate(() => { window.__stepsEnd = true; return window.__steps })).slice(0, 1800));
+  console.log('first walk, while the court still loads:', Math.hypot(c.x - a.x, c.z - a.z).toFixed(1), 'm in 1.5 s (told, not judged: it depends on the machine)')
+  // whether W walks is judged in a room that has loaded
+  await p.waitForFunction(() => !window.__museum.engine.busy, { timeout: 60000, polling: 200 }); await go(8, 34, 0, 0); await wait(700); a = await S(); await hold(['KeyW'], 1500); c = await S()
   const w = Math.hypot(c.x - a.x, c.z - a.z); await hold(['KeyW', 'ShiftLeft'], 1200); a = await S(); say(w > 1.8, 'W walks', w.toFixed(1) + ' m'); say(Math.hypot(c.x - a.x, c.z - a.z) > w, 'Shift runs', Math.hypot(c.x - a.x, c.z - a.z).toFixed(1) + ' m')
   a = await S(); await p.keyboard.down('Space'); await wait(330); c = await S(); await p.keyboard.up('Space'); say(c.y - a.y > 0.5, 'Space jumps', (c.y - a.y).toFixed(2) + ' m'); c = await till((q) => q.floor && Math.abs(q.y - a.y) < 0.6, 4000); say(c.floor && Math.abs(c.y - a.y) < 0.6, 'and lands')
   // the moat round the monolith: walk off the edge
