@@ -131,6 +131,10 @@ Every room of the plan is lit, and nothing need be named: `scripts/world/stones.
 otherwise a plain one from the plan's own outlines, floors, stairs and openings (run it to see which is which). `bake.mjs --only ring,upper` lights a
 few rooms for a trial, and `scripts/look/baked.mjs` draws them without a browser.
 
+The mountain's outside is one skin: `mountainY` in `plan.ts` says how high it lies and is never changed for looks, because every wall that reaches the sky
+ends on it; `scripts/world/kit/skin.mjs` weathers it away from the openings. Whatever stands on the mountain takes its height from `skinAt` there. After a
+change to either, run `scatter.mjs` without a folder: it places stones, shrubs and grass anew, and makes the two far copies of each that the engine draws at a distance.
+
 The bake keeps every processor core busy, so it belongs on GitHub's machines: push to a branch named `look/light-whole…` for the whole mountain. One
 machine lights every room at the corners of its stone; then the rooms are shared out among eight, each lighting its own a point every 7 cm; a last job
 gathers them and prints what each room weighs beside the limit of 170 MB. `look/light-few…` lights only the rooms named in `.github/light-rooms`

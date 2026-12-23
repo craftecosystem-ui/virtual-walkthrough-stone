@@ -6,7 +6,7 @@ import { round, run, Way, worn } from '../kit/lines.mjs'
 import { flag, floor } from '../kit/floors.mjs'
 import { meets } from '../kit/ringed.mjs'
 import { figure, heightOf, STANDING_ONES, vine } from '../kit/scans.mjs'
-import { cliff, land, paving, sandstone } from '../kit/stone.mjs'
+import { cliff, paving, sandstone } from '../kit/stone.mjs'
 import { hash, noise, smooth, strata } from '../kit/vec.mjs'
 
 const H = P.mountainY, { z0, end } = P.CLEFT, DRESSED = 54.5, HIGH = 9.4, ground = (x, z) => P.MEANT.groundY(x, z)
@@ -37,13 +37,13 @@ export function carve(Z) {
     c.patch((_, __, i, j) => at(i, j), n, rows, cliff, { flip: s < 0, thin: near ? 0.02 : 0.009, orn: (i, j) => [(za + ((zb - za) * i) / n) / 6.4 + (s > 0 ? 0.43 : 0) + j0 * 0.137, 0.003 + 0.994 * (t[j] / t[rows]), 17, s] })
   }
   // ---- the ground: sand the wind carried in, banked against the walls, and in it the old flagstones, trodden and half covered
-  const far = z0 + 14, bed = (x, z) => { const q = Math.min(z, z0), g = ground(0, q), d = P.cleftHalf(q) - Math.abs(x - P.cleftX(q)), calm = smooth(end + 0.4, end + 3, z) * smooth(z0 + 4, z0 - 4, z); return g + calm * (0.17 * smooth(0.75, -0.1, d) * (0.4 + noise(z * 0.5, Math.sign(x - P.cleftX(q)) * 3, 51)) + 0.022 * (noise(x * 0.9, z * 0.7, 53) - 0.6) + 0.006 * Math.sin(z * 34 + x * 9 + 7 * noise(x * 0.8, z * 0.8, 55)) * smooth(0.45, 0.65, noise(x * 0.35, z * 0.35, 57))) }
-  for (const [a, b, step] of [[far, z0, 1.4], [z0, DRESSED, 0.09], [DRESSED, end, 0.12]]) c.patch((u, v) => { const z = a - (a - b) * v, q = Math.min(z, z0), x = P.cleftX(q) + (u * 2 - 1) * (P.cleftHalf(q) + 1.5 + (z > z0 ? 8 * ((z - z0) / 14) : 0)); return [x, bed(x, z), z] }, step > 1 ? 8 : 34, Math.round((a - b) / step), land, { thin: 0.004 })
+  const far = z0 + 14, bed = (x, z) => { const q = Math.min(z, z0), g = ground(0, q), d = P.cleftHalf(q) - Math.abs(x - P.cleftX(q)), calm = smooth(end + 0.4, end + 3, z) * smooth(z0 + 4, z0 - 4, z); return g + calm * (0.17 * smooth(0.75, -0.1, d) * (0.4 + noise(z * 0.5, Math.sign(x - P.cleftX(q)) * 3, 51)) + 0.034 * (noise(x * 0.9, z * 0.7, 53) - 0.78) + 0.006 * Math.sin(z * 34 + x * 9 + 7 * noise(x * 0.8, z * 0.8, 55)) * smooth(0.45, 0.65, noise(x * 0.35, z * 0.35, 57))) }
+  for (const [a, b, step] of [[far, z0, 1.4], [z0, DRESSED, 0.09], [DRESSED, end, 0.12]]) c.patch((u, v) => { const z = a - (a - b) * v, q = Math.min(z, z0), x = P.cleftX(q) + (u * 2 - 1) * (P.cleftHalf(q) + 1.5 + (z > z0 ? 8 * ((z - z0) / 14) : 0)); return [x, bed(x, z), z] }, step > 1 ? 8 : 34, Math.round((a - b) / step), sandstone, { thin: 0.004 })
   for (let z = end + 0.5, row = 0; z < z0 - 1; row++) {
     const d = 0.55 + 0.55 * hash(row * 3.3 + 1), m = z + d / 2, half = P.cleftHalf(m) - 0.25, lost = noise(m * 0.16, 2, 61); for (let x = P.cleftX(m) - half - 0.4 * hash(row * 5.1), k = 0; x < P.cleftX(m) + half; k++) {
       const n = row * 23 + k, w = 0.6 + 0.95 * hash(n * 1.7 + 3), p = x + w / 2; x += w; if (p - w / 2 < P.cleftX(m) - half || p + w / 2 > P.cleftX(m) + half) continue
       if (hash(n * 5.9) < 0.12 + 0.75 * smooth(0.45, 0.7, lost)) continue
-      flag(c, [p, m], w, d, n + 900, (a, b) => ground(0, Math.min(b, z0)) - 0.004, paving, { sunk: 0.012 * hash(n * 9.1), turn: 0.09 * (hash(n * 3.9) - 0.5), lean: 0.02, deep: 0.04 })
+      flag(c, [p, m], w, d, n + 900, (a, b) => ground(0, Math.min(b, z0)) + 0.002, paving, { sunk: 0.014 * hash(n * 9.1), turn: 0.09 * (hash(n * 3.9) - 0.5), lean: 0.02, deep: 0.04 })
     }
     z += d
   }
