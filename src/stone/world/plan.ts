@@ -46,7 +46,9 @@ export const FRIEZE = { x0: 38, x1: 86, zc: WELL.zc + 13.5, half: 7, h: 8.6, doo
 export const RELIEFS = ['harihara', 'durga', 'uma-maheshvara', 'shiva', 'pala-vishnu', 'ganesha-arch', 'ravana-kailasa', 'harihara-slab', 'amaravati', 'pala-buddha', 'great-departure', 'buddha-earth', 'birth-of-buddha', 'tang-stele', 'yaxchilan-lintel', 'rahu'] as const
 /** The court is open to the sky; the figure sits in a niche beyond x1 and faces west, to the evening sun. */
 export const COLOSSUS = { x0: 90, x1: 113, zc: FRIEZE.zc, half: 13, /** the niche: half-width, height, back wall */ niche: 8.2, nicheH: 19, back: 119, /** the base's front edge, its height, half-width; then the figure */ base: 109.5, baseH: 1.6, baseHalf: 6.6, tall: 15, of: 'gandhara-buddha' }
-export const STAR = { x: -54, zc: FRIEZE.zc, r: 12, h: 6, rise: 6.6, door: 1.9, doorH: 4.6 }
+export const STAR = { x: -54, zc: FRIEZE.zc, r: 12, h: 6, rise: 6.6, door: 1.9, doorH: 4.6,
+  /** The eye of its dome, and the shaft above it: how far it opens at the top to the west, east, north and south. It leans to the midday sun, so that the beam reaches the sun god. */
+  eye: 1.5, sky: [4.4, 2.4, 2.4, 6] }
 export const EYE = 1.66
 
 /** Winding centre line and half-width of the cleft. */
@@ -349,7 +351,8 @@ slot('bazaar-c3', 'bazaar', -58.5, SIDE.zc, 90, 'plinth', 0.6)
 // sixth: the third cutting
 for (const [i, x] of [50, 62, 74].entries()) slot(`frieze-c${i + 1}`, 'frieze', x, FRIEZE.zc, 270, 'plinth', 0.6)
 slot('star-c', 'star', STAR.x, STAR.zc, 90, 'plinth', 0.8)
-for (const [i, a] of [42, 138, 354, 186, 306, 234, 282, 258].entries()) { const t = (a * Math.PI) / 180, r = STAR.r - 1.7; slot(`star-${i + 1}`, 'star', STAR.x + Math.sin(t) * r, STAR.zc - Math.cos(t) * r, (a + 180) % 360, 'plinth', 0.55) }
+for (const [i, a] of [28, 138, 354, 186, 306, 234, 282, 258].entries()) { const t = (a * Math.PI) / 180, r = STAR.r - (i ? 1.7 : 2); // the first, the sun god, stands where the midday sun comes down
+  slot(`star-${i + 1}`, 'star', STAR.x + Math.sin(t) * r, STAR.zc - Math.cos(t) * r, (a + 180) % 360, 'plinth', 0.55) }
 export const SLOT_BY_ID: Record<string, Slot> = Object.fromEntries(SLOTS.map((s) => [s.id, s]))
 
 /* ------------------------------------------------------------------ things to do */

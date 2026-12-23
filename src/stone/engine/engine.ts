@@ -329,6 +329,7 @@ export class Engine {
     { const D = P.SIDE; for (const x of [-49, -53.5, -58, -62.5].map((a) => a - 4.1)) prism([[0, -D.sky[2]], [3.7, -D.sky[2]], [3.7, D.sky[2]], [0, D.sky[2]]].map(([a, b]) => new V(x + a, D.h + 1, D.zc + b)), P.SUN_DAY, 12.5, 0, 0.022) }
     const circle = (r: number, f: (a: number, b: number) => THREE.Vector3) => [...Array(28)].map((_, i) => { const a = (i / 28) * Math.PI * 2; return f(Math.cos(a) * r, Math.sin(a) * r) })
     prism(circle(2.5, (a, b) => new V(g.domeX + a, 16.6, g.zc + b)), P.SUN_DAY, 20, 0, 0.034)
+    prism(circle(P.STAR.eye - 0.16, (a, b) => new V(P.STAR.x + a, P.STAR.h + P.STAR.rise + 0.1, P.STAR.zc + b)), P.SUN_DAY, 16.5, 0, 0.034)
     prism(circle(P.NAVE.windowR, (a, b) => new V(P.NAVE.x0, P.NAVE.windowY + a, P.NAVE.zc + b)), P.NAVE_BEAM, 58, 1, 0.026)
     for (const s of [-1, 1]) for (const z of P.JALI.z) for (const k of [0, 1]) prism([[P.JALI.y0, -P.JALI.half], [P.JALI.y1, -P.JALI.half], [P.JALI.y1, P.JALI.half], [P.JALI.y0, P.JALI.half]].map(([a, b]) => new V(s * P.HALL.x, a, z + b)), [s / Math.hypot(1, P.JALI.slope), P.JALI.slope / Math.hypot(1, P.JALI.slope), 0], 9, k, 0.012)
     const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); G.setAttribute('aKind', new THREE.Float32BufferAttribute(kind, 2))
