@@ -44,7 +44,7 @@ const ROOMS = [
   ['star', star],
   [null, stations],
   ['terrain', rim],
-  ['terrain', gate],
+  ['cleft', gate],
   ['stepwell', stepwell],
 ]
 
@@ -52,7 +52,6 @@ const ROOMS = [
 export function build(plain = new Set()) {
   const Z = Object.fromEntries(['terrain', 'land', ...P.ZONES.flatMap((z) => (z.id === 'rim' ? [] : z.id === 'hall' ? ['hall', 'pillars'] : [z.id]))].map((n) => [n, new Chunk(n)]))
   for (const [zone, carve] of ROOMS) if (!plain.has(zone)) carve(Z)
-  if (!plain.has('terrain')) terrain(Z.terrain, P.mountainY, false)
   terrain(Z.land, P.mountainY, true)
   if (!plain.has('terrain')) kerbs(Z)
   plinth(Z)
