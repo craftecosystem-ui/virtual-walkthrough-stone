@@ -148,7 +148,7 @@ drawing, and `stone-least.test.ts` has nothing left that is still due. Where it 
 | Lotus Court | an open wedge | blind arches, small windows above, two trees, benches in the rock | the same |
 | Moon courts, Colossus | walls | blind arches and small upper arches | the same |
 
-Empty stands, for the coordinator to fill: `EMPTY_NORTH` (`cell-1` to `cell-9`, `quarry-1` to `-5`, `dawn-1` to `-3`, `moon-1` to `-3`).
+Empty stands, for the coordinator to fill: `EMPTY_NORTH` (`cell-1` to `cell-9`, `quarry-1` to `-5`, `dawn-1` to `-3`, `moon-1` to `-3`), and since then `dawn-4` to `-6` on one sill, `moon-4`, `lotus-1`, `frieze-c4` and `-c5` either side of one slab.
 The Hindi and Bengali names and lines of the six new places are drafts. Pictures for the home page need the carved rooms.
 
 ## What still takes the ground floor for granted
