@@ -16,10 +16,10 @@ import { makeCard } from './Card'
 import { useDesk } from './desk'
 import { Drawer } from './Drawer'
 import { IconBook, IconCamera, IconCube, IconHeart, IconHelp, IconMap, IconTour, IconUser } from './icons'
-import { AtmospherePart, MapPart, MomentsPart, QualityPart, SoundPart } from './Menus'
+import { AtmospherePart, LampPart, MapPart, MomentsPart, QualityPart, SoundPart } from './Menus'
 import { SEALS } from './passport'
-import { copyLink, playFilm, saveView, setPage, visitRoom, visitStation, type Sheet } from './session'
-import { IconEye, IconLink, IconPassport, IconPeople, IconPicture, IconTodo, IconVR, IconWorks } from './stoneIcons'
+import { copyLink, playFilm, saveView, setPage, visitRoom, visitSpot, visitStation, type Sheet } from './session'
+import { IconEye, IconLink, IconPassport, IconPeople, IconPicture, IconPin, IconTodo, IconVR, IconWorks } from './stoneIcons'
 import { useStamps } from './Todo'
 
 /** What an entry may ask about before it shows itself. */
@@ -36,8 +36,10 @@ export const ENTRIES: Entry[] = [
   { id: 'eye', in: 'panel.see', name: 'panel.eye', icon: IconEye, go: () => visitStation('game-hunt'), when: (n) => !n.hunting },
   { id: 'passport', in: 'panel.see', name: 'pass.title', icon: IconPassport, key: 'K', note: (n) => `${n.seals}/${SEALS.length}`, go: open('passport') },
   { id: 'film', in: 'panel.see', name: 'hud.film', icon: IconTour, go: away(playFilm) },
+  { id: 'india', in: 'panel.see', name: 'panel.india', icon: IconPin, go: () => visitSpot(-15.5, 31.5, 180, 6) },
   { id: 'plan', in: 'panel.see', name: 'map.full', icon: IconMap, key: 'Shift M', go: open('map') },
   { id: 'light', in: 'hour.label', name: 'hour.label', body: AtmospherePart },
+  { id: 'lamp', in: 'hour.label', name: 'torch.carry', body: LampPart },
   { id: 'quality', in: 'hud.qualityTitle', name: 'hud.qualityTitle', body: QualityPart },
   { id: 'map', in: 'map.button', name: 'map.button', body: MapPart },
   { id: 'sound', in: 'more.sound', name: 'more.sound', body: SoundPart },

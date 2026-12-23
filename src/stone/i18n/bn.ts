@@ -1,6 +1,4 @@
 /** Bengali. A machine-made draft, to be read by a native speaker (docs/VISITING.md). */
-import { LAST_SAID } from '../content/film'
-import { ZONES } from '../world/plan'
 import type { Words } from './core'
 
 export const bn: Words = {
@@ -130,7 +128,7 @@ export const bn: Words = {
     'map.short.rim': 'কিনারা',
     'map.short.frieze': 'খোদাই চিত্র',
     'map.short.colossus': 'মহামূর্তি',
-    'map.short.star': 'তারা কক্ষ',
+    'map.short.star': 'তারা',
     'panel.title': 'সংগ্রহশালা',
     'panel.tip': 'সংগ্রহশালার সব কিছু',
     'panel.kicker': 'আপনার দর্শন',
@@ -138,6 +136,12 @@ export const bn: Words = {
     'panel.see': 'দেখার ও করার',
     'panel.people': 'মানুষজন ও সাহায্য',
     'panel.help': 'সাহায্য ও সেটিং',
+    'panel.india': 'ভারতের মানচিত্র',
+    'sky.weather': 'আবহাওয়া',
+    'sky.clear': 'পরিষ্কার আকাশ',
+    'sky.rain': 'বৃষ্টি',
+    'torch.carry': 'প্রদীপ সঙ্গে নিন',
+    'torch.note': 'হাঁটার সময় এটি পথ দেখায়।',
     'panel.eye': 'ভাস্করের চোখ',
     'panel.eye.none': 'এখন কোনো পর্ব চলছে না। এটি প্রাঙ্গণে নিজের টেবিল থেকে শুরু হয়।',
     'map.none': 'লুকানো',
@@ -499,6 +503,6 @@ export const bn: Words = {
     'The Bazaar. Every piece in this room is the workshop’s own.': 'বাজার। এই ঘরের প্রতিটি কাজ কর্মশালার নিজের।',
     'Look at the beads and the openwork. Each hollow was cut out by hand or tool.': 'পুঁতি আর জালির কাজ দেখুন। প্রতিটি ফাঁক হাতে বা যন্ত্রে কেটে বের করা।',
     'Beyond the hall, the ground steps down to water.': 'মণ্ডপ পেরিয়ে মাটি ধাপে ধাপে জলে নামে।',
-    [LAST_SAID]: `একটি পাহাড়, ${ZONES.length.toLocaleString('bn')}টি জায়গা, আর বহু দেশ ও বহু শতাব্দীর খোদাই। যেখানে খুশি হাঁটুন।`,
+    'Nine rooms, and carving from many countries and centuries. Walk where you like.': 'নয়টি ঘর, আর বহু দেশ ও বহু শতাব্দীর খোদাই। যেখানে খুশি হাঁটুন।',
   },
 }

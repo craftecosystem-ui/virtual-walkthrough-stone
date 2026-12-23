@@ -1,9 +1,5 @@
 /** The film's stops as the build ships them. Pure data (no three.js, no React): the renderer plays it, the server seeds and checks it. */
-import { ZONES } from '../world/plan'
 import type { FilmStop } from './types'
-
-/** The last line counts the rooms of the plan; the translations are filed under it. */
-export const LAST_SAID = `One mountain, ${ZONES.length} places, and carving from many countries and centuries. Walk where you like.`
 
 export const FILM_STOPS: FilmStop[] = [
   { t: 0, p: [150, 118, 190], l: [0, 6, -20], hour: 'day', say: 'This palace is imagined. The stone carving inside it is real.' },
@@ -59,7 +55,7 @@ export const FILM_STOPS: FilmStop[] = [
   { t: 269.5, p: [0, 1.9, -96], l: [0, 1.6, -115], hour: 'night' },
   { t: 276.5, p: [0, 1.9, -107.5], l: [0, -4, -138], say: 'Beyond the hall, the ground steps down to water.' },
   { t: 286.5, p: [-1.0, 5.5, -112], l: [0, -9, -140] },
-  { t: 297.5, p: [0, -9.5, -132], l: [0, -13.4, -146], say: LAST_SAID },
+  { t: 297.5, p: [0, -9.5, -132], l: [0, -13.4, -146], say: 'Nine rooms, and carving from many countries and centuries. Walk where you like.' },
   { t: 307.5, p: [0, -11.3, -133.5], l: [0, 6, -166] },
 ]
 

@@ -139,6 +139,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     if (k === 'enter') { const n = nearest(); if (n) { if ('piece' in n) openPiece(n.piece); else openStation(n.station) } }
     else if (k === 'escape') closeStation()
     else if (k === 'e') { if (stairs()) takeStairs(); else { const n = nearest(); if (n) { if ('piece' in n) openPiece(n.piece); else openStation(n.station) } } }
+    else if (k === 'f') { if (!ev.repeat) set({ torch: !get().torch }) }
     else if (k === 'q') { const v = current()?.visitor; if (get().locked) v?.unlock(); else void v?.lock() }
     else if (k === '1') setHour('day'); else if (k === '2') setHour('gold'); else if (k === '3') setHour('night')
     else if (k === 'm') { if (ev.shiftKey) setPage({ sheet: 'map' }); else setPrefs({ plan: !planShown(getPrefs().plan) }) } else if (k === 'l') setPage({ sheet: 'works', kept: false }); else if (k === 't') setPage({ sheet: 'todo' }); else if (k === 'k') setPage({ sheet: 'passport' }); else if (k === 'g') { if (getDesk().online) setPage({ sheet: 'book' }) } else if (k === 'p') setPage({ shoot: true }); else if (k === '?' || k === 'h') setPage({ sheet: 'options' })

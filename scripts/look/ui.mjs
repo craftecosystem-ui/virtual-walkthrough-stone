@@ -54,6 +54,8 @@ for (const [size, view] of Object.entries(SIZES)) {
     await step('panel', async () => {
       await tap('[data-panel]'); await wait(700); say(await has('.ui-drawer'), `the side panel opens on a ${size}`); await shot(p, 'panel'); const parts = await p.evaluate(() => [document.querySelectorAll('.st-part').length, document.querySelectorAll('[data-entry^=room-]').length]); say(parts[0] >= 7 && parts[1] >= 10, 'it lists the rooms and the parts', parts.join(', '))
       for (let k = 1; k < 4; k++) { await p.evaluate((k) => { const b = document.querySelector('.ui-drawer__body'); b.scrollTo({ top: k * b.clientHeight * 0.92, behavior: 'instant' }) }, k); await wait(350); await shot(p, 'panel-' + k) }
+      await p.evaluate(() => document.querySelector('.ui-drawer [data-rain=true]').click()); await wait(300); say(await p.evaluate(() => document.querySelector('.ui-drawer [data-rain=true]').getAttribute('aria-checked') === 'true'), 'rain can be chosen'); await p.evaluate(() => document.querySelector('.ui-drawer [data-rain=false]').click())
+      await p.evaluate(() => document.querySelector('.st-lamp').scrollIntoView({ block: 'center' })); await p.keyboard.press('f'); await wait(300); say(await p.$eval('.st-lamp [role=switch]', (e) => e.getAttribute('aria-checked') === 'true'), 'F takes the lamp in hand'); await shot(p, 'panel-lamp'); await p.keyboard.press('f')
       if (desk) { const z = () => p.evaluate(() => { const v = window.__museum.engine.visitor.pos; return [v.x, v.z] }), a = await z(); await p.keyboard.down('KeyS'); await wait(1500); await p.keyboard.up('KeyS'); const b = await z(); say(Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.3, 'one walks on beside it') }
       await esc(); say(!(await has('.ui-drawer')), 'Escape closes it')
     })

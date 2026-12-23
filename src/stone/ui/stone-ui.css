@@ -242,3 +242,4 @@ html.a11y-large .st-sheet__in { zoom: 1.2; max-height: calc(min(860px, 100dvh - 
 .st-newseal { width: max-content; max-width: calc(100vw - 2 * var(--edge)); }
 /* the visitor's menu lies over the toolbar beside it */
 .ui-account { z-index: 2; }
+.st-part .ui-atmos__panel + .st-lamp { margin-top: 12px; padding-top: 6px; border-top: 1px solid var(--hairline); }

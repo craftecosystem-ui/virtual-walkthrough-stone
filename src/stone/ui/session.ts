@@ -142,6 +142,8 @@ export function seekFilm(k: number) { if (engine?.film.playing) engine.film.t = 
 
 function goRoom(z: ZoneId) { engine!.visitor.goTo(z) }
 export function visitRoom(z: ZoneId) { travel(() => goRoom(z)); setPage({ sheet: null }) }
+/** A place with no room or work of its own: x, z, which way one faces, and how far up one looks. */
+export function visitSpot(...at: [number, number, number, number]) { travel(() => engine?.teleport(...at)); setPage({ sheet: null }) }
 
 /** The stair in the court's south-east cloister leads to the terrace above it. */
 export function stairs(): 'up' | 'down' | null {

@@ -1,6 +1,4 @@
 /** Hindi. A machine-made draft, to be read by a native speaker (docs/VISITING.md). */
-import { LAST_SAID } from '../content/film'
-import { ZONES } from '../world/plan'
 import type { Words } from './core'
 
 export const hi: Words = {
@@ -130,7 +128,7 @@ export const hi: Words = {
     'map.short.rim': 'कगार',
     'map.short.frieze': 'उत्कीर्ण चित्र',
     'map.short.colossus': 'महाप्रतिमा',
-    'map.short.star': 'तारा कक्ष',
+    'map.short.star': 'तारा',
     'panel.title': 'संग्रहालय',
     'panel.tip': 'संग्रहालय में सब कुछ',
     'panel.kicker': 'आपकी यात्रा',
@@ -138,6 +136,12 @@ export const hi: Words = {
     'panel.see': 'देखने और करने को',
     'panel.people': 'लोग और सहायता',
     'panel.help': 'सहायता और सेटिंग',
+    'panel.india': 'भारत का मानचित्र',
+    'sky.weather': 'मौसम',
+    'sky.clear': 'साफ़ आसमान',
+    'sky.rain': 'बारिश',
+    'torch.carry': 'दीपक साथ रखें',
+    'torch.note': 'चलते समय यह रास्ता दिखाता है।',
     'panel.eye': 'शिल्पी की नज़र',
     'panel.eye.none': 'अभी कोई दौर नहीं चल रहा। यह आँगन में अपनी मेज़ से शुरू होता है।',
     'map.none': 'छिपा',
@@ -499,6 +503,6 @@ export const hi: Words = {
     'The Bazaar. Every piece in this room is the workshop’s own.': 'बाज़ार। इस कक्ष की हर कृति कार्यशाला की अपनी है।',
     'Look at the beads and the openwork. Each hollow was cut out by hand or tool.': 'मोतियों और जालीदार काम को देखिए। हर खोखली जगह हाथ या औज़ार से काटी गई है।',
     'Beyond the hall, the ground steps down to water.': 'मंडप के आगे धरती सीढ़ी-दर-सीढ़ी पानी तक उतरती है।',
-    [LAST_SAID]: `एक पर्वत, ${ZONES.length} स्थान, और अनेक देशों और सदियों की नक्काशी। जहाँ मन हो, घूमिए।`,
+    'Nine rooms, and carving from many countries and centuries. Walk where you like.': 'नौ कक्ष, और अनेक देशों और सदियों की नक्काशी। जहाँ मन हो, घूमिए।',
   },
 }

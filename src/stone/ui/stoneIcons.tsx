@@ -11,3 +11,4 @@ export const IconVR = () => <Line><path d="M3.5 8.5a2 2 0 0 1 2-2h13a2 2 0 0 1 2
 export const IconPicture = () => <Line><rect x="3.5" y="5" width="17" height="14" rx="1.5" /><path d="M4 16l4.5-4.5 3.5 3.5 2.5-2.5L20 17" /><circle cx="15.5" cy="9" r="1.2" /></Line>
 export const IconLink = () => <Line><path d="M10 14a3.5 3.5 0 0 0 5 0l3.5-3.5a3.5 3.5 0 0 0-5-5L12 7M14 10a3.5 3.5 0 0 0-5 0l-3.5 3.5a3.5 3.5 0 0 0 5 5L12 17" /></Line>
 export const IconStairs = ({ down }: { down: boolean }) => <Line><path d="M5 20h4v-4h4v-4h4V8h3" /><path d={down ? 'M8 4v6M5.5 7.5L8 10l2.5-2.5' : 'M8 10V4M5.5 6.5L8 4l2.5 2.5'} /></Line>
+export const IconPin = () => <Line><path d="M12 21c4.2-4.6 6.3-8.1 6.3-11a6.3 6.3 0 0 0-12.6 0c0 2.9 2.1 6.4 6.3 11z" /><circle cx="12" cy="10" r="2.3" /></Line>
