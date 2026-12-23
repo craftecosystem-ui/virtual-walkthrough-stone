@@ -580,6 +580,12 @@ export function build() {
     }
   }
   terrain(Z.terrain, H, false); terrain(Z.land, H, true)
+  // seen from the air every light opening has a kerb of rough blocks that keeps the rain out, laid along the slope
+  { const g = P.MARBLE, xe = g.domeX + Math.sqrt(g.domeR ** 2 - g.half ** 2), F = P.FRIEZE, S = P.SIDE.sky, c = Z.terrain, line = [[0, -0.6], [0, 0.34], [0.05, 0.44], [0.16, 0.5], [0.72, 0.47], [0.86, 0.4], [0.94, 0.24], [1.05, -0.7]], cs = [[-1, 1], [1, 1], [1, -1], [-1, -1]]
+    for (const [x, z, Hx, Hz] of [...P.HALL.wells.map(([x, z]) => [x, z, 3.2, 3.2]), [(xe + 2.5 + g.x0 - 3) / 2, g.zc, (g.x0 - 3 - xe - 2.5) / 2, 3.4], ...[-1, 1].map((s) => [s * S[0], P.SIDE.zc, S[1] + 0.5, S[3]]), [F.sky[0], F.zc, F.sky[1] + 0.6, F.sky[3]]]) for (let k = 0; k < 4; k++) {
+      const a = cs[k], b = cs[(k + 1) % 4], n = Math.max(6, Math.round(Math.hypot((b[0] - a[0]) * Hx, (b[1] - a[1]) * Hz) / 0.55))
+      c.patch((u, _, i, j) => { const [o, up] = line[j], s = a[0] + (b[0] - a[0]) * u, t = a[1] + (b[1] - a[1]) * u, X = x + s * (Hx + o), Q = z + t * (Hz + o), end = i === 0 || i === n, w = end ? 0 : 0.07 * Math.sin(X * 3.1 + Q * 2.3 + j) + 0.05 * Math.sin((X - Q) * 7.7); return [X, H(X, Q) + up + (j > 0 && j < 7 ? w : 0), Q] }, n, line.length - 1, cliff, { flip: true })
+    } }
   /* a plinth, unit square and one metre high: lotus foot, panelled die, moulded cap. Scaled to each piece at run time. */
   { const c = (Z.plinth = new Chunk('plinth')), sq = (a) => Math.min(1.04, 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)))); void sq
     const pts = [[1, 1], [1, -1], [-1, -1], [-1, 1]], m = granite
@@ -694,7 +700,9 @@ export function build() {
   function funnel(c, x, z, hx, hz, Hx, Hz, y0, H, mat) {
     const cs = [[-1, 1], [1, 1], [1, -1], [-1, -1]]
     for (let k = 0; k < 4; k++) { const a = cs[k], b = cs[(k + 1) % 4], L = Math.hypot((b[0] - a[0]) * hx, (b[1] - a[1]) * hz)
-      c.patch((u, v) => { const s = a[0] + (b[0] - a[0]) * u, t = a[1] + (b[1] - a[1]) * u, X = x + s * (hx + (Hx - hx) * v), Q = z + t * (hz + (Hz - hz) * v); return [X, y0 + (H(x + s * Hx, z + t * Hz) - y0) * v, Q] }, Math.max(4, Math.round(L / 1.2)), 6, mat, { flip: true }) }
+      // dressed as far as the masons cared; the last reach under the sky is the mountain's own rock, for from above that is all one should see
+      const side = (v0, v1, n, m) => c.patch((u, w) => { const v = v0 + (v1 - v0) * w, s = a[0] + (b[0] - a[0]) * u, t = a[1] + (b[1] - a[1]) * u, X = x + s * (hx + (Hx - hx) * v), Q = z + t * (hz + (Hz - hz) * v); return [X, y0 + (H(x + s * Hx, z + t * Hz) - y0) * v, Q] }, Math.max(4, Math.round(L / 1.2)), n, m, { flip: true })
+      const cut = Math.max(0.4, 1 - 3.5 / Math.max(3.6, H(x, z) - y0)); side(0, cut, 4, mat); side(cut, 1, 3, cliff) }
   }
   function lattice(c, x, z0, J, s) {
     const bar = (ya, za, yb, zb) => { const L = Math.hypot(yb - ya, zb - za); if (L < 0.05) return; const dy = (yb - ya) / L, dz = (zb - za) / L, w = J.bar / 2, d = 0.09, p = (k, side, dep) => [x + dep, ya + dy * L * k + dz * w * side, z0 + za + dz * L * k - dy * w * side]
