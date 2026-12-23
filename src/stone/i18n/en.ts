@@ -461,7 +461,7 @@ export const en = {
   'guide.see': 'See it in the museum',
   'guide.seeName': 'See {title} in the museum',
   'guide.go': 'Go there',
-  'guide.labels': 'The labels are given in English, as their sources wrote them.',
+  'guide.labels': 'The labels were translated from English by machine. No native speaker has checked them yet. Sources are named as they were written.',
   'guide.how': 'Taking part without 3D',
   'guide.how.text': 'The demonstrations, the games and the market open from the museum itself. Everything in them can be reached with the keyboard: press T for the list, choose one, then Enter.',
   // words shared by the demonstrations, the games and the market

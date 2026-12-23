@@ -39,7 +39,7 @@ function useOthers(): Other[] {
 }
 
 function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot?: (z: ZoneId | null) => void; go: (z: ZoneId) => void }) {
-  const zone = useStone((s) => s.zone), pieces = useStone((s) => s.pieces), done = useStamps(), { t, room, station } = useT(), others = useOthers()
+  const zone = useStone((s) => s.zone), pieces = useStone((s) => s.pieces), done = useStamps(), { t, room, station, work } = useT(), others = useOthers()
   const base = useRef<SVGSVGElement>(null), me = useRef<SVGSVGElement>(null), full = kind === 'full', round = kind === 'round', k = round ? 0.45 : full ? 0.7 : 1
   useEffect(() => {
     let raf = 0, x = NaN, z = 0, yaw = 0
@@ -53,7 +53,7 @@ function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot
     }
     tick(); return () => cancelAnimationFrame(raf)
   }, [round])
-  const works = useMemo(() => onView(pieces).flatMap((p) => placesOf(p, pieces).map((s) => ({ key: p.id + s.id, id: p.id, title: p.title, x: s.x, z: s.z, g: gatheringOf(p) }))), [pieces])
+  const works = useMemo(() => onView(pieces).flatMap((p) => placesOf(p, pieces).map((s) => ({ key: p.id + s.id, id: p.id, title: work(p).title, x: s.x, z: s.z, g: gatheringOf(p) }))), [pieces, work])
   const names = useMemo(() => namesOn(LETTERS[kind], (id) => (full || !hasShort(id) ? room(id).name : t(SHORT(id)))), [kind, full, room, t])
   const fixed = useMemo(() => <>
     <rect x={VX - SPAN} y={VZ - SPAN} width={VW + SPAN * 2} height={VH + SPAN * 2} fill={`url(#st-rock-${kind})`} />

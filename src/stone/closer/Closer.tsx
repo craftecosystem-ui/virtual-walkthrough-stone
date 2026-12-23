@@ -75,9 +75,9 @@ export function Closer() {
   const up = (ev: ReactPointerEvent) => { fingers.current.delete(ev.pointerId) }
   if (!p) return null
   return (
-    <div className="st-closer" role="dialog" aria-modal="true" aria-label={t('closer.of', { title: p.title })}>
+    <div className="st-closer" role="dialog" aria-modal="true" aria-label={t('closer.of', { title: w.work(p).title })}>
       <div ref={stage} className="st-closer__stage" onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={up} onDoubleClick={(ev) => move((q) => about(q, 2, ev.clientX / innerWidth, ev.clientY / innerHeight))} />
-      <header className="st-closer__head ui-panel"><div><div className="ui-kicker">{t('closer.title')}</div><h2>{p.title}</h2><p role="status">{coming && t('work.loading')}</p></div>
+      <header className="st-closer__head ui-panel"><div><div className="ui-kicker">{t('closer.title')}</div><h2 lang={w.reads(p.title)}>{w.work(p).title}</h2><p role="status">{coming && t('work.loading')}</p></div>
         <button ref={shut} type="button" className="ui-icon-btn" aria-label={t('closer.close')} data-tip={`${t('closer.close')} · Esc`} onClick={close}><IconClose /></button></header>
       <div className="st-closer__foot">
         <div className="st-closer__rule">{p.real ? <div ref={ruler} role="img" aria-label={t('closer.measure')}><span ref={label} /></div> : <p>{t('closer.unknown')}</p>}</div>

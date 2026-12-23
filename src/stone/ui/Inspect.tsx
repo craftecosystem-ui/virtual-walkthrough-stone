@@ -36,17 +36,17 @@ export function Inspect() {
   useEffect(() => { if (near2.current && !closer) lens.current?.focus({ preventScroll: true }); near2.current = closer }, [closer])
   if (!p) return null
   const near = neighbours(p.id), move = (x: number, y: number) => { setLamp({ x, y }); current()?.lamp(x, y) }, src = sourceLink(p), lic = licenceUrl(p.license)
-  const facts = ([['work.place', p.place], ['work.date', p.date], ['work.stone', p.material]] as const).filter((f) => f[1])
+  const own = w.work(p), facts = ([['work.place', own.place], ['work.date', own.date], ['work.stone', own.material]] as const).filter((f) => f[1])
   return (
     <aside ref={panel} className="ui-info is-open st-piece" data-shut={shut || undefined} aria-labelledby="st-piece-title"><div className="ui-info__sheet ui-panel">
       <div className="ui-info__grip" aria-hidden="true" />
-      <header className="ui-info__head"><div className="ui-kicker">{room(zone).name}</div><h2 id="st-piece-title" className="ui-info__title" lang="en" ref={head} tabIndex={-1}>{p.title}</h2>
+      <header className="ui-info__head"><div className="ui-kicker">{room(zone).name}</div><h2 id="st-piece-title" className="ui-info__title" lang={w.reads(p.title)} ref={head} tabIndex={-1}>{own.title}</h2>
         <button type="button" className={`ui-icon-btn ui-info__fav${kept.has(p.id) ? ' is-on' : ''}`} aria-pressed={kept.has(p.id)} aria-label={t(kept.has(p.id) ? 'work.kept' : 'work.keep')} data-tip={t(kept.has(p.id) ? 'work.kept' : 'work.keep')} onClick={() => void keep(p.id)}><IconHeart filled={kept.has(p.id)} /></button>
         <button type="button" className="ui-icon-btn ui-info__close" aria-label={t('work.back')} onClick={closePiece}><IconClose /></button>
         <p className="st-detail" role="status">{coming && t('work.loading')}</p>
         <button type="button" className="ui-info__link st-only-small" aria-expanded={!shut} onClick={() => setShut(!shut)}>{t(shut ? 'work.read' : 'work.look')}</button></header>
       <div className="ui-info__body st-piece__body">
-        {p.text && <p className="ui-info__text" lang="en">{p.text}</p>}
+        {p.text && <p className="ui-info__text" lang={w.reads(p.text)}>{own.text}</p>}
         {facts.length > 0 && <dl className="ui-info__facts">{facts.map(([k, v]) => <Fragment key={k}><dt>{t(k)}</dt><dd>{v}</dd></Fragment>)}</dl>}
         <p className="st-hint">{scaleNote(p, w)}</p>
         <p className="st-row"><button ref={lens} type="button" className="st-btn st-btn--icon" aria-keyshortcuts="C" onClick={() => setPage({ closer: true })}><IconLens />{t('closer.open')}</button><button type="button" className="st-btn" onClick={() => void makeCard()}>{t('work.share')}</button></p>
@@ -64,7 +64,7 @@ export function Inspect() {
         <p className="ui-info__credit">{p.credit}{p.license && p.license !== 'Workshop' && <>. {lic ? <a href={lic} target="_blank" rel="noopener noreferrer license">{p.license}</a> : p.license}</>}{src && <>. <a href={src} target="_blank" rel="noopener noreferrer">{t('work.source')}</a></>}</p>
         {online && <details className="st-notes" key={p.id} onToggle={(e) => setNotes(e.currentTarget.open)}><summary>{t('book.notes')}</summary>{notes && <Thread work={p.id} />}</details>}
       </div>
-      {near && <nav className="ui-info__foot st-next" aria-label={t('work.inroom')}><button type="button" className="st-btn" onClick={() => visitPiece(near[0].id, true)}><small>{t('work.previous')}</small>{near[0].title}</button><button type="button" className="st-btn" onClick={() => visitPiece(near[1].id, true)}><small>{t('work.next')}</small>{near[1].title}</button></nav>}
+      {near && <nav className="ui-info__foot st-next" aria-label={t('work.inroom')}><button type="button" className="st-btn" onClick={() => visitPiece(near[0].id, true)}><small>{t('work.previous')}</small>{w.work(near[0]).title}</button><button type="button" className="st-btn" onClick={() => visitPiece(near[1].id, true)}><small>{t('work.next')}</small>{w.work(near[1]).title}</button></nav>}
     </div></aside>
   )
 }

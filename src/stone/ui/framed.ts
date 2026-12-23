@@ -22,7 +22,7 @@ export function unframe() { still(false); const e = current(), h = had; had = nu
 
 /** The museum's name, and what the picture shows, in the corner of it. */
 export async function named(from: HTMLCanvasElement | ImageBitmap): Promise<HTMLCanvasElement> {
-  const w = tr(), p = getPage().view, s = get(), what = p ? w.t(frameName(p)) : s.open ? s.pieces.find((q) => q.id === s.open)?.title ?? '' : w.room(s.zone).name, text = what && what !== SITE.shortName ? `${SITE.shortName} · ${what}` : SITE.shortName
+  const w = tr(), p = getPage().view, s = get(), what = p ? w.t(frameName(p)) : s.open ? s.pieces.filter((q) => q.id === s.open).map((q) => w.work(q).title).join() : w.room(s.zone).name, text = what && what !== SITE.shortName ? `${SITE.shortName} · ${what}` : SITE.shortName
   const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = from.width; c.height = from.height; g.drawImage(from, 0, 0) // at once: the picture is gone after this frame
   const k = Math.max(0.5, Math.min(c.width, c.height * 1.6) / 1600), face = getComputedStyle(document.querySelector('.st')!).getPropertyValue('--read') || 'serif', font = `500 ${Math.round(24 * k)}px ${face}`
   await document.fonts.load(font, text).catch(() => {}); g.font = font; const pad = 20 * k, wide = g.measureText(text).width + 34 * k + 2 * pad, x = 26 * k, y = c.height - 72 * k

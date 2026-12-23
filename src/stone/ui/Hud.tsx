@@ -102,12 +102,12 @@ export function Hud({ hush, company }: { hush: boolean; company: boolean }) {
 const VERB = { making: 'near.watch', game: 'near.play', market: 'near.browse' } as const
 /** The pill at the bottom: what stands in front of one, and how to open it. */
 export function Prompt() {
-  const p = useStone((s) => s.pieces.find((x) => x.id === s.near)), { labels } = usePrefs(), { near } = usePage(), { t, station } = useT(), [touch] = useState(coarse), [way, setWay] = useState<'up' | 'down' | null>(null)
+  const p = useStone((s) => s.pieces.find((x) => x.id === s.near)), { labels } = usePrefs(), { near } = usePage(), { t, station, work } = useT(), [touch] = useState(coarse), [way, setWay] = useState<'up' | 'down' | null>(null)
   useEffect(() => { const k = setInterval(() => setWay(stairs()), 200); return () => clearInterval(k) }, [])
   const what = nearest(), s = what && 'station' in what && near ? STATION_BY_ID[near] : null
   const show = way ? { title: t(way === 'up' ? 'stairs.up' : 'stairs.down'), act: null, icon: <IconStairs down={way === 'down'} />, go: takeStairs }
     : s ? { title: station(s.id).name, act: t(VERB[s.kind]), icon: <IconTodo />, go: () => openStation(s.id) }
-      : labels && p && !p.held ? { title: p.title, act: touch ? t('prompt.tap') : null, icon: <IconInfo />, go: () => openPiece(p.id) } : null
+      : labels && p && !p.held ? { title: work(p).title, act: touch ? t('prompt.tap') : null, icon: <IconInfo />, go: () => openPiece(p.id) } : null
   return (
     <div role="status" className="st-prompt">{show && <button type="button" className="ui-prompt ui-panel is-visible" aria-keyshortcuts={way ? 'E' : 'E Enter'} onClick={show.go}>
       <span className="ui-prompt__mark" aria-hidden="true">{show.icon}</span><span className="ui-prompt__title">{show.title}</span>

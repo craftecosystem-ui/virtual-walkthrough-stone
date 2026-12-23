@@ -69,7 +69,7 @@ A gamepad walks and looks with its sticks; A opens, B goes back, X jumps. The fu
 | Page | What |
 |---|---|
 | `/` | landing page, with real pictures of the rooms from `public/brand/landing` |
-| `/guide` | every room and work as a page to read, search or print, in three languages; labels stay in English |
+| `/guide` | every room and work as a page to read, search or print, in three languages |
 | `/gallery/<slug>`, `/e/<slug>` | another published exhibition in the same building |
 | `/qr/object/<id>`, `/qr/zone/<id>` | printable labels that open a work or a room |
 | `/credits` | every scan, texture, sky, sound and survey with its author and licence |
@@ -238,7 +238,7 @@ museum rests until it is closed. Each is downloaded only when someone comes to i
 - **The guided tour.** On foot through every room, in `src/stone/tour`. Its stops are ids of rooms, works and demonstrations; where one stands is worked out from the plan, and what is said is the room's description or the work's own label, so it follows the studio and the plan by itself. A work that is put away is passed over. The way is found as for a click on the floor. A test walks the whole tour.
 - **Photo mode.** `P`. Twelve framed views, *Live light*, and *Ray-trace* for one picture. A view is an id of a room, a work or a moment, an angle and a lens; test: `tests/unit/stone-frames.test.ts`.
 - **The film.** 67 stops in 6 minutes 22 seconds, from day to night; the first 58 seconds are the arrival. It can be paused, moved along and read aloud. Curators can replace it in the studio.
-- **Demonstrations, games and the Bazaar are in English only.** The Hindi and Bengali of everything else are machine drafts.
+- **Demonstrations, games and the Bazaar are in English only.** The Hindi and Bengali of everything else, the works' labels included, are machine drafts that a native reader must check.
 
 ## The Bazaar
 

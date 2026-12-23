@@ -39,7 +39,7 @@ export const placesFor = (pieces: readonly Piece[], obs: Round) => STOPS.map((s)
 
 /** What is written and read aloud at a stop. */
 export function wordsAt(p: Place, pieces: readonly Piece[], w: Tongue): { title: string; text: string } {
-  if (p.piece) { const q = pieces.find((k) => k.id === p.piece); return q ? { title: q.title, text: q.text } : { title: '', text: '' } }
+  if (p.piece) { const q = pieces.find((k) => k.id === p.piece); if (q) { const k = w.work(q); return { title: k.title, text: k.text } } return { title: '', text: '' } }
   if (p.station) { const s = w.station(p.station); return { title: s.name, text: s.line } }
   const r = w.room(p.zone); return { title: r.name, text: r.about }
 }

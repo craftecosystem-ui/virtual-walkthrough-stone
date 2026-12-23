@@ -17,11 +17,12 @@ import { HuntDrawer, LiveDrawer, MenuDrawer } from './Panel'
 import { PassportSheet } from './PassportSheet'
 import { getPage, visitPiece, type Sheet } from './session'
 import { TodoSheet } from './Todo'
+import type { Label } from '../i18n/core'
 
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 function WorksSheet() {
-  const pieces = useStone((s) => s.pieces), [q, setQ] = useState(''), [mine, setMine] = useState(() => getPage().kept), [from, setFrom] = useState<Gathering | ''>(''), { kept } = useDesk(), { t, room } = useT()
-  const rooms = useMemo(() => { const k = plain(q.trim()), list = onView(pieces).filter((p) => (!mine || kept.has(p.id)) && (!from || gatheringOf(p) === from) && (!k || plain(`${p.title} ${p.place} ${p.date} ${p.material}`).includes(k))); return ZONES.map((z) => ({ z, list: list.filter((p) => placesOf(p, pieces)[0].zone === z.id) })).filter((r) => r.list.length) }, [pieces, q, mine, kept, from])
+  const pieces = useStone((s) => s.pieces), [q, setQ] = useState(''), [mine, setMine] = useState(() => getPage().kept), [from, setFrom] = useState<Gathering | ''>(''), { kept } = useDesk(), { t, room, work } = useT(), line = (p: Label) => `${p.title} ${p.place} ${p.date} ${p.material}`
+  const rooms = useMemo(() => { const k = plain(q.trim()), list = onView(pieces).filter((p) => (!mine || kept.has(p.id)) && (!from || gatheringOf(p) === from) && (!k || plain(`${line(p)} ${line(work(p))}`).includes(k))); return ZONES.map((z) => ({ z, list: list.filter((p) => placesOf(p, pieces)[0].zone === z.id) })).filter((r) => r.list.length) }, [pieces, q, mine, kept, from, work])
   const n = rooms.reduce((a, r) => a + r.list.length, 0)
   return (
     <Drawer title={t('works.title')}>
@@ -32,7 +33,7 @@ function WorksSheet() {
       {rooms.map(({ z, list }) => (
         <section key={z.id} className="st-works" aria-labelledby={`st-w-${z.id}`}>
           <h3 className="ui-kicker" id={`st-w-${z.id}`}>{room(z.id).name}</h3>
-          <ul className="ui-favs">{list.map((p) => <li key={p.id} className="ui-favs__item"><button type="button" className="ui-favs__main st-work" onClick={() => visitPiece(p.id, true)}><span className="ui-favs__text"><span className="ui-favs__label">{[p.place, p.date].filter(Boolean).join(', ') || p.credit}</span><span className="ui-favs__title">{p.title}</span></span>{kept.has(p.id) && <span className="st-rownote" title={t('work.kept')}><IconHeart filled /></span>}</button></li>)}</ul>
+          <ul className="ui-favs">{list.map(work).map((p) => <li key={p.id} className="ui-favs__item"><button type="button" className="ui-favs__main st-work" onClick={() => visitPiece(p.id, true)}><span className="ui-favs__text"><span className="ui-favs__label">{[p.place, p.date].filter(Boolean).join(', ') || p.credit}</span><span className="ui-favs__title">{p.title}</span></span>{kept.has(p.id) && <span className="st-rownote" title={t('work.kept')}><IconHeart filled /></span>}</button></li>)}</ul>
         </section>
       ))}
     </Drawer>
