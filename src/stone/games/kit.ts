@@ -82,7 +82,7 @@ export function drop(o: THREE.Object3D) {
 export const keepFile = (b: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000) }
 
 let loader: GLTFLoader | null = null
-export async function model(url: string) { await MeshoptDecoder.ready; loader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); return (await loader.loadAsync(url)).scene }
+export async function model(url: string) { await MeshoptDecoder.ready; loader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); const s = (await loader.loadAsync(url)).scene; if (url.includes('/pieces/')) { const seen = new Set<THREE.MeshStandardMaterial>(); s.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m?.normalMap && !seen.has(m)) { seen.add(m); m.normalScale.y *= -1 } }) } /* the sculptures' files read green as down (scripts/pieces) */; return s }
 /** One of the museum's scanned stones (public/world/s<k>c|n|h), tiling. */
 export async function stone(k: number, map: 'c' | 'n' | 'h') { const t = await new THREE.TextureLoader().loadAsync(`/world/s${k}${map}.1k.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (map === 'c') t.colorSpace = THREE.SRGBColorSpace; return t }
 
