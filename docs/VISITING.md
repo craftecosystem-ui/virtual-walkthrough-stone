@@ -7,21 +7,26 @@ Code: `src/stone/ui`. The page is a thin layer of HTML over one canvas. Componen
 
 | To | Mouse and keyboard | Touch |
 |---|---|---|
-| Look | Click the scene, then move the mouse; `Esc` or `Q` frees the pointer. Or drag, or `←` `→` | Drag |
-| Walk, run | `W` `A` `S` `D`, with `Shift` to run. With mouse look switched off, click the floor | Ring at the lower left, or tap the floor |
+| Look | Drag, or `←` `→`. The pointer is always free | Drag |
+| Walk there by oneself | Click the floor: a ripple marks the place and one walks round whatever is in the way. A movement key, a drag or `Esc` stops it | Tap the floor |
+| Walk, run | `W` `A` `S` `D`, with `Shift` to run | Ring at the lower left; at its edge one runs |
+| Look closer without moving | Wheel, or pinch on a trackpad; a step ends it | Pinch |
 | Jump, climb | `Space`; keep walking at a ledge up to about 2.4 m and the hands pull one up | *Jump* |
 | Swim | Walk or jump into the moat or the stepwell's pool. `Space` rises, `C` dives, or look down and swim | Ring and *Jump* |
-| Open the work, demonstration, game or desk in front | Click it, `Enter` or `E` | Tap its name |
+| Open a work, demonstration, game or desk | Click it: one walks up and it opens; a second click opens it at once. `Enter` or `E` for what the pointer is on, or else what is in front | Tap it, or its name |
 | Climb to the rim, go down | `E` by the stair in the court's south-east corner | Button |
 | Turn an open work | Drag, or arrow keys | Drag |
 | More light on an open work | Slider *More light* | Slider |
 | A lamp of one's own on an open work | `F`; then pointer, `Shift` + arrows, or the sliders | Buttons |
-| Nearer, further | Wheel, or `+` `−` | Buttons |
+| Nearer, further | Wheel, or `+` `−` | Pinch, or buttons |
 | Next work, step back | `N`, `Esc` | Buttons |
 | Time of day | Drag the sun on its curve, or `1` `2` `3` for day, evening and night. *Now* goes back to one's own clock | Buttons |
 | Plan, works, things to do, passport, guest book, more | `M` `L` `T` `K` `G` `H` | Bar at the top; the guest book is under *More* |
 | Leave any of them | `Esc`; the keys then belong to the museum again | *Close* |
 | Photograph: the view is held still and its light traced from where you stand (not on the Light picture setting, where the view is saved as it is) | `P` | *More* |
+
+A gamepad works too: left stick walks, right stick looks, A opens, B goes back, X jumps. What each of these was in the museums of
+cloth and clay, and what changed here, is in `docs/ERGONOMICS.md`.
 
 ## The body
 
