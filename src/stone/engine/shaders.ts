@@ -158,6 +158,12 @@ float l=y>29.7?29.7:y>21.7?21.7:y>13.7?13.7:-9.;float v=y-l;if(v<1.1)return vec4
 return vec4(-1.);}
 #endif
 vec3 boxed(vec3 w,vec3 r){r=mix(r,vec3(1e-4),lessThan(abs(r),vec3(1e-4)));vec3 a=(uBoxHi-w)/r,b=(uBoxLo-w)/r,m=max(a,b);float t=min(min(m.x,m.y),m.z);return w+r*t-uCubeP;}
+/** A face the sun only just grazes: its carving would stand in its own shadow, not flash point by point. */
+#if MAPPED
+float raked(vec3 n,vec3 l){return smoothstep(0.,.14,dot(n,l));}
+#else
+#define raked(n,l) 1.
+#endif
 void main(){int M=vM;float gilt=0.;gX=dFdx(vW);gY=dFdy(vW);float fw=max(length(gX),length(gY));
 // in a room lit point by point the light comes from its map, with the side it leans from; everywhere else from the stone's corners
 const bool mapped=MAPPED==1;float pAO=vAO;vec4 pL=vL,pT=vT,lean=vec4(0.);vec3 gT=vec3(1.,0.,0.),gB=vec3(0.,1.,0.);
@@ -209,9 +215,12 @@ float cut=0.;vec3 cutN=vec3(0.);
 if(M==1){A*=1.02+.18*vCut.z;A=mix(A,A*mix(vec3(1.10,.94,.84),vec3(.93,1.02,1.08),fract(vCut.z*7.3)),.6); // every pillar is its own block from the quarry
 if(vCut.x<-.5&&vCut.z<.001&&abs(gN.y)<.35&&max(${f(HALL.x)}-abs(vW.x),max(vW.z-(${f(HALL.z0 - 0.3)}),${f(HALL.z1 + 0.3)}-vW.z))>-.3){ // the walls are laid in courses, each block a little its own colour, the joints fine and rubbed
 float al=abs(gN.x)>abs(gN.z)?vW.z:vW.x,cy=vW.y/.94,row=floor(cy),len=1.9+.7*fract(sin(row*17.3)*43.7),cx=al/len+fract(sin(row*91.7)*437.5)*7.;float id=fract(sin(row*12.9+floor(cx)*78.2)*437.58);vec2 e=vec2(min(fract(cx),1.-fract(cx))*len,min(fract(cy),1.-fract(cy))*.94);float d=min(e.x,e.y)+(R.h-.5)*.006,near=smoothstep(.06,.008,fw),jn=1.-smoothstep(.0015,.005+fw,d);
-A*=.86+.26*id;A*=1.-.62*jn*near;float ed=(1.-smoothstep(0.,.014,d))*near;R.nd+=(e.y<e.x?vec3(0.,fract(cy)<.5?-1.:1.,0.):(fract(cx)<.5?-1.:1.)*vec3(abs(gN.z),0.,abs(gN.x)))*ed*.55;}
+A*=.86+.26*id;A*=1.-.62*jn*near;float ed=(1.-smoothstep(0.,.014,d))*smoothstep(0.,.002+fw,min(e.x,e.y))*near; // the two rounded edges meet softly in the joint
+R.nd+=(e.y<e.x?vec3(0.,fract(cy)<.5?-1.:1.,0.):(fract(cx)<.5?-1.:1.)*vec3(abs(gN.z),0.,abs(gN.x)))*ed*.55;}
 if(dist<5.){Rock g=rock(vW+3.7,gN,LAY[1],K.x*4.6,false);float k=smoothstep(5.,2.,dist);R.nd+=g.nd*.55*k;A*=mix(1.,.72+.56*g.h,k*.7);} // the grain itself, for a face within reach
-if(vCut.x>-.5&&vMap.w>-.02&&vMap.w<1.02){vec4 s=textureGrad(uCut,vec3(vMap.z,1.-vMap.w,vCut.x),vec2(du.x,-du.y),vec2(du.z,-du.w));vec2 n=s.rg*2.-1.;float in_=smoothstep(-.02,.0,vMap.w)*smoothstep(1.02,1.,vMap.w);cutN=(gT*n.x+gB*vCut.y*n.y)/max(.45,sqrt(max(0.,1.-dot(n,n))))*in_;R.ao*=mix(1.,.30+.70*s.a,in_);
+if(vCut.x>-.5&&vMap.w>-.02&&vMap.w<1.02){vec4 s=textureGrad(uCut,vec3(vMap.z,1.-vMap.w,vCut.x),vec2(du.x,-du.y),vec2(du.z,-du.w));
+// which way the carving leans is read an octave coarser than how deep it lies: a chisel's edge a pixel wide would flash as the head turns
+vec2 n=textureGrad(uCut,vec3(vMap.z,1.-vMap.w,vCut.x),vec2(du.x,-du.y)*2.,vec2(du.z,-du.w)*2.).rg*2.-1.;float in_=smoothstep(-.02,.0,vMap.w)*smoothstep(1.02,1.,vMap.w);cutN=(gT*n.x+gB*vCut.y*n.y)/max(.45,sqrt(max(0.,1.-dot(n,n))))*in_;R.ao*=mix(1.,.30+.70*s.a,in_);
 A*=mix(1.,mix(.90,1.06,smoothstep(.15,.8,s.a)),in_);A=mix(A,A*1.10+.008,smoothstep(.70,.86,s.b)*in_*.6);}} // dust lies in the hollows, hands have paled what stands proud
 #else
 vec4 q=vec4(-1.);vec3 t=vec3(1.,0.,0.);bool panel=false;vec2 pq=vec2(vW.x-${f(FRIEZE.x0)},vW.z-(${f(FRIEZE.zc)}));float pc=mod(pq.x,${f(FRIEZE.bay)})-${f(FRIEZE.bay / 2)};
@@ -254,16 +263,16 @@ float s=rtS;
 #else
 float s=shadowOf(uMapD,uShD,vW,gN,SUN_D);
 #endif
-if(s>0.){col+=A*uSunCol*s*max(dot(N,SUN_D),0.)*cav;sp+=uSunCol*s*ggx(N,V,SUN_D,rough);}}
+s*=raked(gN,SUN_D);if(s>0.){col+=A*uSunCol*s*max(dot(N,SUN_D),0.)*cav;sp+=uSunCol*s*ggx(N,V,SUN_D,rough);}}
 if(uW.y>.01){float s=vW.x>${f(COURT.x + 1.5)}&&vW.z>-14.&&vW.z<6.&&vW.y<14.5?0.:
 #if PHOTO
 rtS;
 #else
 shadowOf(uMapG,uShG,vW,gN,SUN_G);
 #endif
-if(s>0.){col+=A*uGoldCol*s*max(dot(N,SUN_G),0.)*cav;sp+=uGoldCol*s*ggx(N,V,SUN_G,rough);}
+s*=raked(gN,SUN_G);if(s>0.){col+=A*uGoldCol*s*max(dot(N,SUN_G),0.)*cav;sp+=uGoldCol*s*ggx(N,V,SUN_G,rough);}
 float bm=mapped?0.:naveBeam(vW)*max(dot(N,BEAM),0.);if(bm>0.&&dot(gN,BEAM)>0.){col+=A*uGoldCol*bm*1.5;sp+=uGoldCol*bm*ggx(N,V,BEAM,rough);}}
-vec3 jl;float j=jali(vW,jl);if(j>0.&&dot(gN,jl)>0.)col+=A*j*max(dot(N,jl),0.)*(uSunCol*.55+uGoldCol*.9+uSky*.4);}
+vec3 jl;float j=jali(vW,jl);j*=raked(gN,jl);if(j>0.&&dot(gN,jl)>0.)col+=A*j*max(dot(N,jl),0.)*(uSunCol*.55+uGoldCol*.9+uSky*.4);}
 if(uTorch.w>0.&&M!=11){vec3 tl,tc=torch(vW,tl);col+=A*tc*max(dot(N,tl),0.)*cav;sp+=tc*ggx(N,V,tl,rough);}
 float fr=.04+.96*pow(1.-max(dot(N,V),0.),5.);bool shiny=M==3&&!old||M==5||M==8||M==9||wet>.05||M==4;
 if(shiny&&uCubeOn>.5){vec3 n2=normalize(mix(gN,N,M==5||M==8?.5:.8)),Q=reflect(-V,n2);fr=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(n2,V),0.),5.);

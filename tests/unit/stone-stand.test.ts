@@ -40,7 +40,7 @@ test('no work and no stand stands in a wall, a pillar or a doorway, and none tou
   for (const { p, s, st, on } of all) {
     const m = new THREE.Matrix4().makeRotationY(Math.PI - (s.yaw * Math.PI) / 180).setPosition(s.x, 0, s.z), d = dimsOf(p)!, k = p.height / d.h / 2, t = ((p.turn ?? 0) * Math.PI) / 180, C = Math.abs(Math.cos(t)) * k, S = Math.abs(Math.sin(t)) * k
     const inStone = (x: number, z: number, y0: number, y1: number) => c.bvh.intersectsBox(new THREE.Box3(new THREE.Vector3(-x, y0, -z), new THREE.Vector3(x, y1, z)), m)
-    if (inStone(st.along, st.across, groundY(s.x, s.z) + 0.55, s.y - 0.02)) bad.push(`the stand of ${p.id} in ${s.id}`)
+    if (inStone(st.along, st.across, groundY(s.x, s.z) + Math.min(0.55, (s.y - groundY(s.x, s.z)) / 2), s.y - 0.02)) bad.push(`the stand of ${p.id} in ${s.id}`)
     if (inStone(d.w * C + d.d * S - 0.02, d.w * S + d.d * C - 0.02, s.y + 0.05, s.y + p.height)) bad.push(`${p.id} in ${s.id}`)
     for (const q of doors) if (on.some((o) => q.out.holds(o.x, o.z, -o.r / 1.15))) bad.push(`${p.id} in the door ${q.id}`)
     for (const o of all) if (o.s.id > s.id && on.some((a) => o.on.some((b) => Math.abs(o.s.y - s.y) < 3 && Math.hypot(a.x - b.x, a.z - b.z) < (a.r + b.r) / 1.15))) bad.push(`${p.id} touches ${o.p.id}`)

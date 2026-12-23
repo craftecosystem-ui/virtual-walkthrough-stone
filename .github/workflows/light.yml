@@ -23,7 +23,7 @@ jobs:
     name: hall at ${{ matrix.cm }} cm
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { cm: [5, 7] } }
+    strategy: { fail-fast: false, matrix: { cm: [7] } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -45,7 +45,7 @@ jobs:
     if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') }}
     name: ${{ matrix.tier }}
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy: { fail-fast: false, matrix: { tier: [low, medium, high] } }
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
     steps:
@@ -73,11 +73,12 @@ jobs:
         with: { name: 'room-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
 
   parts:
-    if: ${{ contains(github.ref_name, 'parts') }}
+    needs: bake
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && contains(github.ref_name, 'parts') }}
     name: parts, ${{ matrix.tier }}
     runs-on: macos-15
-    timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { tier: [medium, high] } }
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { tier: [low, medium, high] } }
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -89,15 +90,16 @@ jobs:
           git worktree add ../was "$(cat .github/light-before)"
           ln -s "$PWD/node_modules" ../was/node_modules && cp scripts/look/turn.mjs scripts/look/views-room.mjs scripts/look/browser.mjs ../was/scripts/look/
           (cd ../was && npx tsx scripts/look/turn.mjs "$GITHUB_WORKSPACE/out" was ${{ matrix.tier }} plain)
-      - env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/
-      - run: npx tsx scripts/look/turn.mjs out now ${{ matrix.tier }} flicker,pictures,cost lean15,lean175,lean2,four,rock15,wide,cure,outline,depthFirst,depthPillars,sooner,thin
+      - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
+        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/
+      - run: npx tsx scripts/look/turn.mjs out now ${{ matrix.tier }} flicker,pictures,same,cost sharp,flash,hardJoint,raked,soft3,sun0,cure,noRock,noLean,noShine,noJoints,bare,depthFirst,depthShell,oldCopies
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'parts-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
 
   rooms:
-    if: ${{ contains(github.ref_name, 'rooms') }}
+    needs: bake
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && contains(github.ref_name, 'rooms') }}
     name: files, room by room
     runs-on: macos-15
     timeout-minutes: 40
@@ -107,8 +109,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/ && npx tsx scripts/world/collide.mjs # what can be touched goes by this branch's walls, not by the run's
+      - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
+        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/ && npx tsx scripts/world/collide.mjs # what can be touched goes by this branch's walls, not by the run's
       - run: npm run build
       - run: |
           nohup npm run start -- -p 3000 > next-start.log 2>&1 &
@@ -131,7 +133,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - env: { GH_TOKEN: '${{ github.token }}' }
+      - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
         run: gh run download "$(cat .github/light-run)" -n world-5 -D ../baked && cp -R ../baked/. public/world/
       - run: SOFT=1 LOAD_MS=1500000 npx tsx scripts/look/peek.mjs out medium
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
