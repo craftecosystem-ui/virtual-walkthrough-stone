@@ -55,7 +55,7 @@ test('no room is hidden while it can be seen (SEES, against the real walls)', as
   for (const [zone, m] of Object.entries<{ file: string; lo: number[]; ext: number }>(man.chunks)) {
     if (zone === 'land' || zone === 'plinth' || !fs.existsSync(`public/world/${m.file}`)) continue
     const doc = await io.read(`public/world/${m.file}`)
-    for (const p of doc.getRoot().listMeshes().flatMap((x) => x.listPrimitives())) {
+    for (const p of doc.getRoot().listMeshes().slice(0, 1).flatMap((x) => x.listPrimitives())) {
       const a = p.getAttribute('POSITION')!, I = p.getIndices()!, base = pos.length / 3, v = [0, 0, 0]
       for (let i = 0; i < a.getCount(); i++) { a.getElement(i, v); pos.push(m.lo[0] + v[0] * m.ext, m.lo[1] + v[1] * m.ext, m.lo[2] + v[2] * m.ext) }
       for (let i = 0; i < I.getCount(); i++) idx.push(base + I.getScalar(i)); for (let i = 0; i < I.getCount() / 3; i++) own.push(zone === 'pillars' ? 'hall' : zone.replace('+', '')) // kept in a file of their own, seen with the hall
