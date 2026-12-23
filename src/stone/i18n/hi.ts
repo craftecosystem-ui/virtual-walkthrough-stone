@@ -508,6 +508,6 @@ export const hi: Words = {
     'Beyond the hall, the ground steps down to water.': 'मंडप के आगे धरती सीढ़ी-दर-सीढ़ी पानी तक उतरती है।',
     'The Gallery of Reliefs. Sixteen works from this museum, carved again across two walls.': 'उभरी नक़्क़ाशी की दीर्घा। इसी संग्रहालय की सोलह कृतियाँ, दो दीवारों पर फिर से तराशी हुई।',
     'And at its end, a Buddha from Gandhara, grown to fifteen metres.': 'और इसके अंत में गांधार के बुद्ध, पंद्रह मीटर ऊँचे।',
-    'Twelve rooms, and carving from many countries and centuries. Walk where you like.': 'बारह कक्ष, और अनेक देशों और सदियों की नक्काशी। जहाँ मन हो, घूमिए।',
+    'Thirteen places, and carving from many countries and centuries. Walk where you like.': 'तेरह स्थान, और अनेक देशों और सदियों की नक्काशी। जहाँ मन हो, घूमिए।',
   },
 }

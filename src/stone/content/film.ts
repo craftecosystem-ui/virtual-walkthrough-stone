@@ -67,7 +67,7 @@ export const FILM_STOPS: FilmStop[] = [
   { t: 350, p: [66, 40, -122], l: [10, 4, -138] },
   { t: 357, p: [24, 24, -118], l: [0, -4, -142] },
   { t: 364, p: [3, 7, -113], l: [0, -9, -142] },
-  { t: 372, p: [0, -9.5, -132], l: [0, -13.4, -146], say: 'Twelve rooms, and carving from many countries and centuries. Walk where you like.' },
+  { t: 372, p: [0, -9.5, -132], l: [0, -13.4, -146], say: 'Thirteen places, and carving from many countries and centuries. Walk where you like.' },
   { t: 382, p: [0, -11.3, -133.5], l: [0, 6, -166] },
 ]
 

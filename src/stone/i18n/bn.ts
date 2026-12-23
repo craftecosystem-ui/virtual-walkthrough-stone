@@ -508,6 +508,6 @@ export const bn: Words = {
     'Beyond the hall, the ground steps down to water.': 'মণ্ডপ পেরিয়ে মাটি ধাপে ধাপে জলে নামে।',
     'The Gallery of Reliefs. Sixteen works from this museum, carved again across two walls.': 'উৎকীর্ণ ফলকের দালান। এই জাদুঘরেরই ষোলোটি কাজ, দুই দেয়ালে আবার খোদাই করা।',
     'And at its end, a Buddha from Gandhara, grown to fifteen metres.': 'আর তার শেষে গান্ধারের বুদ্ধ, পনেরো মিটার উঁচু।',
-    'Twelve rooms, and carving from many countries and centuries. Walk where you like.': 'বারোটি ঘর, আর বহু দেশ ও বহু শতাব্দীর খোদাই। যেখানে খুশি হাঁটুন।',
+    'Thirteen places, and carving from many countries and centuries. Walk where you like.': 'তেরোটি স্থান, আর বহু দেশ ও বহু শতাব্দীর খোদাই। যেখানে খুশি হাঁটুন।',
   },
 }
