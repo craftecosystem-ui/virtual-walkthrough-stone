@@ -55,7 +55,7 @@ test('only those with no height to give ask for the floor the plan means', () =>
     'src/stone/live-visitors/protocol.ts': 'visitors whose page is from before heights were sent',
     'src/stone/ui/StoneApp.tsx': 'the hook of the picture scripts, which give x and z',
     'src/stone/sound/rooms.ts': 'the country between two open rooms, crossed in the air: its ground is what lies under the sky',
-    'scripts/world/geometry.mjs': 'the slope of the cleft', 'scripts/world/scatter.mjs': 'the slope of the cleft',
+    'scripts/world/rooms/cleft.mjs': 'the slope of the cleft', 'scripts/world/scatter.mjs': 'the slope of the cleft',
   }
   const ask = [...filesIn('scripts', /\.m?[jt]s$/), ...filesIn('src', /\.tsx?$/)].filter((f) => /\bMEANT\b|\.meant\b/.test(fs.readFileSync(f, 'utf8')))
   assert.deepEqual(ask.filter((f) => !may[f]), [], 'a new one needs a reason here'); assert.deepEqual(Object.keys(may).filter((f) => !ask.includes(f)), [], 'no longer asks')

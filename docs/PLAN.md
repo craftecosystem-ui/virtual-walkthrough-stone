@@ -53,7 +53,7 @@ For each new room, in this order. **T**: TypeScript stops you if it is missing. 
 - [ ] Water: a pool in the plan, and its surface in `engine.ts` **–**
 
 **Stone and light**
-- [ ] nothing for the bake: `scripts/world/stones.mjs` takes every room from the plan, plain at first (outline, floors, stairs, openings). To carve it: its walls, floor, ceiling and lamps in `scripts/world/geometry.mjs`, then `npx tsx scripts/world/stones.mjs --carved <room>`, which remembers the outline the carving was made for. A room whose outline or doors change later goes back to plain until it is carved again and that is said **–**
+- [ ] nothing for the bake: `scripts/world/stones.mjs` takes every room from the plan, plain at first (outline, floors, stairs, openings). To carve it: its walls, floor, ceiling and lamps in `scripts/world/rooms/<room>.mjs`, named in `geometry.mjs`, then `npx tsx scripts/world/stones.mjs --carved <room>`, which remembers the outline the carving was made for. A room whose outline or doors change later goes back to plain until it is carved again and that is said **–**
 - [ ] `engine.ts`: `EXPO`, the exposure at three hours **T**; `INDOOR` (dust, no sky), `CUBES` (what polished stone mirrors), `WHITE` (colour of the light) **–**
 - [ ] `shaders.ts`: courses, wetness and colours that are tied to a place in the world **–**
 - [ ] `visitor.ts` `surfaceAt`: what is underfoot, else stone **–**

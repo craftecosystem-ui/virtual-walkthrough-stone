@@ -18,7 +18,7 @@ turning stairs climb from the Upper Walk to the rim, over the whole palace. The 
 
 ## Stone
 
-- `scripts/world/geometry.mjs` carves the rooms and the mountain. The great panels and the colossus take their forms from scans in the collection (`reliefs.mjs`, `reliefs.py`, `colossus.mjs`). The land beyond is a real survey of canyon country.
+- `scripts/world/geometry.mjs` carves the rooms and the mountain: a file for each room in `rooms/`, over the mouldings, arches, pillars and stones all rooms share in `kit/`. The great panels and the colossus take their forms from scans in the collection (`reliefs.mjs`, `reliefs.py`, `colossus.mjs`). The land beyond is a real survey of canyon country.
 - The surfaces are nine scanned stones, laid on at true size from three sides. Scale grows with distance, so a cliff never
   shows a repeating pattern. The shader names one stone, and at most one more over it, for each pixel.
 - `npx tsx scripts/world/check.mjs` finds surfaces seen from behind and names the line that made them.

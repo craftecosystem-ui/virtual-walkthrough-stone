@@ -1,6 +1,6 @@
 /**
  * Follows both suns indoors: from places people can walk it looks at the walls, and names every patch that sees the sun and the way the light came in.
- * A sunbeam through a door or an oculus belongs there; one through solid rock is a gap in geometry.mjs.
+ * A sunbeam through a door or an oculus belongs there; one through solid rock is a gap in the carving (rooms/).
  *   npx tsx scripts/world/sun.mjs [zone,zone] [rays per room, default 40000]
  */
 import * as THREE from 'three'

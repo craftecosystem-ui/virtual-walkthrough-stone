@@ -1,6 +1,6 @@
 /**
  * Finds holes in the palace. The renderer draws front faces only, so a surface a visitor would meet from behind is a gap
- * to the sky. Looks from everywhere one can walk, and names the line of geometry.mjs that built each offender.
+ * to the sky. Looks from everywhere one can walk, and names the lines of rooms/ and kit/ that built each offender.
  *   npx tsx scripts/world/check.mjs [rays per room, default 60000]
  */
 import * as THREE from 'three'

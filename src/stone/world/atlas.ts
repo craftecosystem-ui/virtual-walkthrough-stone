@@ -1,7 +1,7 @@
 /**
  * The map wall in the first court, and the partners on its twin across the entrance, as in the two earlier museums. The outline is the official
  * Government of India depiction (see indiaGeometry.ts): never redraw, clip or replace it.
- * The land is cut in relief by geometry.mjs; what is printed round it is drawn by engine/panels.ts. Both read this layout.
+ * The land is cut in relief by scripts/world/rooms/court.mjs; what is printed round it is drawn by engine/panels.ts. Both read this layout.
  */
 import { INDIA_BOUNDS as B } from './indiaGeometry'
 import { C1, COURT } from './plan'
