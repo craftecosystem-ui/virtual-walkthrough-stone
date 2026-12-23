@@ -39,7 +39,7 @@ jobs:
       - if: matrix.what == 'desk' || matrix.what == 'phone'
         run: node scripts/look/ui.mjs http://localhost:3000 out stone ${{ matrix.what }}
       - if: matrix.what == 'rooms'
-        run: node scripts/look/rooms.mjs http://localhost:3000 out
+        run: node scripts/look/start.mjs http://localhost:3000 && node scripts/look/rooms.mjs http://localhost:3000 out
       - if: matrix.what == 'play'
         run: node scripts/look/play.mjs http://localhost:3000 out
       - if: matrix.what == 'engines'
