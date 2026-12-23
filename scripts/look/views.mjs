@@ -32,12 +32,13 @@ const out = process.argv[2] ?? 'out', VIEWS = /sharp/.test(process.env.GITHUB_RE
   shaft: [[1.2, 1.7, -65], [3, 3.6, -68], 'day'], door: [[0, 1.7, 14], [0, 4.6, 5], 'day'],
   evening: [[9, 1.7, 33], [2, 8.5, 8], 'gold'], night: [[9, 1.7, 33], [2, 8.5, 8], 'night'], domes: [[0, 22, 10], [-34, 36, -30], 'day'], hall: [[0, 1.7, -50.5], [2, 4, -84.5], 'day'],
   ring: [[-13.6, 1.7, 40.47], [-23.16, 1.87, 37.54], 'day'], upper: [[-40.37, 9.9, 21.22], [-44.11, 9.9, 11.95], 'day'], upperbay: [[-43.85, 9.9, 15.52], [-36.42, 9.73, 8.83], 'day'], upperlord: [[-5.78, 9.9, 39.92], [-11.37, 10.95, 48.21], 'day'],
-  bridge: [[0, 9.9, -40], [0, 10.25, -30], 'day'], rimfloor: [[30.4, 44.7, 42.6], [23.71, 43.29, 50.03], 'day'] }
+  bridge: [[0, 9.9, -40], [0, 10.25, -30], 'day'], rimfloor: [[30.4, 44.7, 42.6], [23.71, 43.29, 50.03], 'day'],
+  rimnorth: [[24, 44.7, 41.5], [8, 40, -120], 'day'], rimeast: [[33, 44.7, 50], [75, 24, 40], 'day'], rimhill: [[60, 20, 118], [22, 34, 60], 'day'], air: [[78, 72, 92], [0, 14, -30], 'day'], airgold: [[-70, 60, 70], [10, 14, -40], 'gold'], airnorth: [[70, 62, -70], [0, 20, -170], 'day'], cliff: [[8, 1.7, -118], [2, 27, -185], 'day'], cleftwall: [[-7.3, 5.3, 92], [-3.2, 4.9, 87], 'day'], cleftfloor: [[-2.9, 3.8, 76], [-0.6, 1.6, 70], 'day'] }
 fs.mkdirSync(out, { recursive: true })
 for (const [tier, scale] of [['medium', 1], ['high', 1]].filter(([t]) => !TIER || t === TIER)) {
   const { page, close } = await open(tier)
   try {
     await page.setViewport({ width: 1536, height: 864, deviceScaleFactor: 1.25 })
-    for (const [name, [eye, look, hour, air]] of Object.entries(VIEWS)) { await page.evaluate((s) => { S.e.scale = s; S.e.resize() }, scale); fs.writeFileSync(path.join(out, `${name}-${tier}.jpg`), jpeg(await stand(page, hour, eye, look, air))); console.log(name, tier) }
+    for (const [name, [eye, look, hour, air]] of Object.entries(VIEWS).filter(([k]) => !process.env.ONLY || process.env.ONLY.split(',').includes(k))) { await page.evaluate((s) => { S.e.scale = s; S.e.resize() }, scale); fs.writeFileSync(path.join(out, `${name}-${tier}.jpg`), jpeg(await stand(page, hour, eye, look, air))); console.log(name, tier) }
   } finally { await close() }
 }
