@@ -21,15 +21,18 @@ import sharp from 'sharp'
 import { ALL } from './all.mjs'
 import { light, lit } from './light.mjs'
 import { carving, cover, fill, green, nearest, normalMap, notBlack, pixels, raster, unwrap, webp } from './paint.mjs'
+import { LIMIT, narrow } from './patches.mjs'
 import { KEY, openSource } from './source.mjs'
 import { trim } from './trim.mjs'
 
 const raw = process.argv[2], opt = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d }
 const only = opt('--only', '').split(',').filter(Boolean), here = import.meta.dirname, OUT = path.resolve(opt('--out', path.resolve(here, '../../public/pieces'))), read = (f) => JSON.parse(fs.readFileSync(path.join(here, f)))
 const ORIENT = read('orient.json'), TRIM = read('trim.json'), TEAM = read('team.json'), D = Math.PI / 180
-/** Scans whose picture is cut into a patch for every triangle or two: no lighter mesh can keep it, so near and far are laid out anew and the photograph carried over.
- *  The full model keeps the scanner's own layout: carried over it came out softer. */
+/** Scans whose picture is cut into a patch for every triangle or two: no lighter mesh can keep it, so it is laid out anew and the photograph carried over. */
 const RELAY = new Set(['amenhotep', 'amun-horemheb', 'senenmut', 'false-door', 'stone-bowl', 'parthenon-cavalcade'])
+/** Of those, the one whose patches are wide enough for the full model to keep the scanner's own layout, which is a little sharper. In the others they are
+ *  only a pixel or two wide: neighbours mix, and specks of ruler, wall or shadow come out on the stone (see patches.mjs). */
+const OWN = new Set(['parthenon-cavalcade'])
 /** Pictures whose patches stand on black. */
 const PAD = new Set(['teocalli'])
 const FULL = { map: 4096, nrm: 2048, rough: 1024, q: 90, qn: 92 }, NEAR = { tris: 12e4, map: 2048, nrm: 1024, rough: 512, q: 88, qn: 90 }, FAR = { tris: 1e4, map: 512, q: 84 }, FAR_OF = { teocalli: { tris: 24e3, map: 1024 } }
@@ -153,13 +156,17 @@ async function build(pc, alone = '') {
       const mat = p.getMaterial(); put(d, mat, 'BaseColor', await paint(c, L.map, L.map, mask, L.q)); T.map = [`${L.map}x${L.map}`]
       if (name === 'near') { put(d, mat, 'Normal', await normalMap(m, L.nrm, L.nrm, (i, a, b2, c2, t, o) => { const [f, wa, wb, wc] = dense.near(...where(m, t, a, b2, c2)); for (let e = 0; e < 3; e++) o[e] = dense.N[dense.idx[f * 3] * 3 + e] * wa + dense.N[dense.idx[f * 3 + 1] * 3 + e] * wb + dense.N[dense.idx[f * 3 + 2] * 3 + e] * wc; return true }, L.qn)); T.nrm = [`${L.nrm}x${L.nrm}`] }
     }
+    { // patches too narrow for the picture's size come out as specks, which a measure of sharpness would even praise
+      let bad = 0, all = 0; for (const p of prims(d)) { const t = p.getMaterial()?.getBaseColorTexture(); if (!t || !p.getAttribute('TEXCOORD_0')) continue; const m = arr(p), a = area3(m); bad += narrow(m, ...t.getSize())[1] * a; all += a }
+      T.narrow = +(bad / (all || 1)).toFixed(3); if (name !== 'far' && T.narrow > LIMIT) throw new Error(`${name}: ${Math.round(T.narrow * 100)} percent of the surface lies on patches under 3 px of the picture and would be speckled; put the work in RELAY`)
+    }
     for (const m of d.getRoot().listMaterials()) if (!d.getRoot().listMeshes().some((me) => me.listPrimitives().some((p) => p.getMaterial() === m))) m.dispose()
     const q = name === 'full' ? { quantizePosition: 16, quantizeNormal: 12, quantizeTexcoord: 16 } : { quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 14 }
     const file = path.join(OUT, `${pc.id}${name === 'near' ? '' : '.' + name}.glb`), tris = count(d), mem = d.getRoot().listTextures().reduce((n, t) => { const z = t.getSize(); return n + (z[0] * z[1] * 16) / 3 }, 0) / 1048576
     await d.transform(prune({ keepAttributes: true }), unpartition(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizeColor: 8, ...q })); await io.write(file + '.part.glb', d); fs.renameSync(file + '.part.glb', file)
     say.levels[name] = { tris, movedMm: +(moved[name] * 1000).toFixed(2), gpu: +mem.toFixed(1), mb: +(fs.statSync(file).size / 1e6).toFixed(2), ...T }
   }
-  if (relay && !alone) say.levels.full = (await build(pc, 'own')).levels.full
+  if (relay && !alone && OWN.has(pc.id)) say.levels.full = (await build(pc, 'own')).levels.full
   // a photograph in thousands of shreds keeps a mesh from getting light: the far one then gets a layout of its own
   if (!relay && !alone && say.levels.far.tris > F.tris * 1.2) say.levels.far = (await build(pc, 'far')).levels.far
   say.kept = kept; return say
