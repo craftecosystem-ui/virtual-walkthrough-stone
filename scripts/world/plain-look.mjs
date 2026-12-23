@@ -32,7 +32,7 @@ export const VIEWS = {
   'upper-bay': { at: [...on(48, 246), 48, -1, P.RING.up], lens: 74, people: [[...on(38.6, 258.75), P.RING.up], [...on(46, 262), P.RING.up]] },
   'upper-lord': { at: [...on(44.3, 187.5), 214, 6, P.RING.up], lens: 78, people: [[...on(47, 183), P.RING.up]] },
   'upper-over': { at: [...on(46.4, 262), 352, 38, P.RING.up], lens: 78, people: [] },
-  'rim-floor': { at: [30.4, 42.6, 222, -8, P.RIM.y], lens: 72, people: [[27.6, 48.5, P.RIM.y]] },
+  'rim-floor': { at: [30.4, 42.6, 222, -14, P.RIM.y + P.EYE], lens: 72, people: [[27.6, 48.5, P.RIM.y]] },
   'upper-prow': { at: [...on(47, 238), 40, 12, P.RING.up], lens: 76, people: [[...on(38.6, 236.25), P.RING.up]] },
   'upper-court': { at: [12, 24, 326, 16, 0], lens: 68, people: [[...on(37, 303.75), P.RING.up], [...on(35.6, 303.75), P.RING.up], [2, 8, 0]] },
   'upper-out': { at: [...on(45.5, 202.5), 22.5, 4, P.RING.up], lens: 76, sun: 'gold', people: [[...on(41, 199), P.RING.up], [0, -36, P.RING.up], [-10, 17, 0]] },
