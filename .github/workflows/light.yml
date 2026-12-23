@@ -43,9 +43,32 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: 'world-${{ matrix.cm }}', path: "public/world/hall*\npublic/world/relief*\npublic/world/manifest.json\npublic/world/touch.bin\npublic/world/*.glb", retention-days: 7 }
 
+  # "trial", with "again": a few rooms (.github/light-trial) baked as the plan has them, the hall's light point by point, and pictures of both
+  trial:
+    if: ${{ contains(github.ref_name, 'trial') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: |
+          curl -fsSL -o /tmp/ktx.deb https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.deb
+          echo "$(curl -fsSL https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.deb.sha1 | cut -c1-40)  /tmp/ktx.deb" | sha1sum -c
+          sudo dpkg -i /tmp/ktx.deb && pip install --quiet numpy scipy pillow
+      - run: npx tsx scripts/world/stones.mjs && npx tsx scripts/world/check.mjs 20000
+      - run: npx tsx scripts/world/bake.mjs --only "$(cat .github/light-trial)"
+      - run: npx tsx scripts/look/baked.mjs out
+      - run: npx tsx scripts/world/collide.mjs
+      - run: npx tsx scripts/world/light.mjs hall --texel 14 --rays 96
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: trial, path: "out\npublic/world/manifest.json\npublic/world/hall*", if-no-files-found: ignore, retention-days: 14 }
+
   look:
     needs: bake
-    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
     name: ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 90
