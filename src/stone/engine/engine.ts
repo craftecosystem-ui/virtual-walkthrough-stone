@@ -99,7 +99,7 @@ export class Engine {
   u: U
   private man!: Manifest
   private chunks: Chunk[] = []
-  private carved: Carved | null = null
+  private lit: Carved | null = null
   private stoneU = new Map<string, U>()
   private stands: THREE.Mesh | null = null
   private cubes = new Map<P.ZoneId, THREE.WebGLCubeRenderTarget>()
@@ -168,8 +168,8 @@ export class Engine {
     this.u.uPanel.value = this.array(new Uint8Array(4 * 4 * 4 * 4).map((_, i) => (i % 4 === 3 ? 255 : 128)), 4, 4, 4, 1); this.u.uCarve.value = cut; this.u.uRock.value = col; this.u.uRockN.value = nrm; this.u.uSkyT.value = sky
     for (const [k, b] of bins) { if (k === 'plinth') this.plinth = b; else this.addChunk(k as Chunk['zone'], b) }
     this.fullSize = await fetch('/pieces/full.json', { signal: AbortSignal.timeout?.(8000) }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
-    if (man.rooms?.hall) { this.carved = new Carved(man.rooms.hall, this.tier); this.scene.add(this.carved.group) }
-    await Promise.all([this.scatter(), this.carved?.load(this.gl, this.loader, this.stoneU.get('hall')!, (u) => raw(S.STONE_VS, S.STONE_FS, u))])
+    if (man.rooms?.hall) { this.lit = new Carved(man.rooms.hall, this.tier); this.scene.add(this.lit.group) }
+    await Promise.all([this.scatter(), this.lit?.load(this.gl, this.loader, this.stoneU.get('hall')!, (u) => raw(S.STONE_VS, S.STONE_FS, u))])
     this.visitor.attach(new Body(await touch))
     if (this.dead) return
     this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.rain = new Rain(this.scene, this.u, raw, this.tier); this.panels = new Panels(this.scene, raw, this.tier === 'low', Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
@@ -693,7 +693,7 @@ export class Engine {
     if (through) this.frustum.setFromProjectionMatrix(this.seenP.multiplyMatrices(cam.projectionMatrix, this.vp2.copy(cam.matrixWorld).invert()))
     const sees = this.seen(zone).filter((z) => { const b = through?.[z]; return !b || this.frustum.intersectsBox(this.box.set(this.lo.set(b[0], b[1], b[2]), this.hi.set(b[3], b[4], b[5]))) }), indoor = INDOOR.includes(zone)
     for (const c of this.chunks) c.mesh.visible = all || (c.zone === 'terrain' ? !indoor : c.zone === 'land' ? zone === 'cleft' || zone === 'rim' : sees.includes(roomOf(c.zone)))
-    this.carved?.show(all || sees.includes('hall'), cam)
+    this.lit?.show(all || sees.includes('hall'), cam)
     const p = cam.position
     for (const q of this.placed.values()) q.root.visible = !!q.far && (all || sees.includes(q.slot.zone)) && Math.hypot(q.slot.x - p.x, q.slot.z - p.z) < 95
     for (const [id, v] of this.live) { const s = P.STATION_BY_ID[id]; v.root.visible = !all && sees.includes(s.zone) && Math.hypot(s.x - p.x, s.z - p.z) < 42 }
@@ -846,7 +846,7 @@ export class Engine {
         if (!m) { const base = { glslVersion: THREE.GLSL3, vertexShader: old.vertexShader, defines: old.defines, side: old.side }; m = [new THREE.RawShaderMaterial({ ...base, fragmentShader: old.fragmentShader.replace('#define PHOTO 0', '#define PHOTO 1'), uniforms: { ...old.uniforms, ...lit } }), new THREE.RawShaderMaterial({ ...base, fragmentShader: stone ? STONE_FACTS : PIECE_FACTS, uniforms: old.uniforms })]; made.set(old, m); free.push(...m) }
         swaps.push([x, old]); pairs.push([x, m[0], m[1]]); x.material = m[0]
       }, pairs: [THREE.Mesh, THREE.Material, THREE.Material][] = []
-      for (const c of this.chunks) if (c.zone !== 'land') c.mesh.children.forEach((x) => swap(x as THREE.Mesh, true)); this.carved?.group.children.forEach((x) => swap(x as THREE.Mesh, true)); if (this.stands) swap(this.stands, true)
+      for (const c of this.chunks) if (c.zone !== 'land') c.mesh.children.forEach((x) => swap(x as THREE.Mesh, true)); this.lit?.group.children.forEach((x) => swap(x as THREE.Mesh, true)); if (this.stands) swap(this.stands, true)
       for (const q of this.placed.values()) for (const x of [q.far, q.near, q.full]) x?.traverse((n) => { if ((n as THREE.Mesh).isMesh) swap(n as THREE.Mesh, false) })
       for (const [x, m] of swaps) x.material = m; this.show(zone, cam, this.film.aerial); this.mirrored = null; this.reflect(); for (const [x, m] of pairs) x.material = m // the pools mirror the walking view: their picture is taken before the walls change over
       const solid = new Set<THREE.Object3D>(pairs.map((p) => p[0]))
