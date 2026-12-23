@@ -15,7 +15,7 @@ try {
       const { e, set } = window.S; e.scale = 1; e.resize(); set({ rain: air === 'rain', torch: air === 'torch' }); e.setHour(hour); e.mix = 0.999; e.visitor.update = () => {}; e.film.update = () => {}
       e.camera.position.set(...pos); e.camera.up.set(0, 1, 0); e.camera.lookAt(...look); e.camera.updateMatrixWorld(); e.frame(0.1)
       for (let k = 0; k < 400; k++) { e.stream(); await new Promise((r) => setTimeout(r, 40)); if (k > 25 && !e.busy) break }
-      for (let k = 0; k < 3; k++) { e.frame(1 / 60); await new Promise((r) => setTimeout(r)) } return e.canvas.toDataURL('image/jpeg', 0.92)
+      for (let k = 0; k < 3; k++) { await new Promise((r) => setTimeout(r)); e.frame(1 / 60) } return e.canvas.toDataURL('image/jpeg', 0.92)
     }, hour, VIEWS[v], air)
     fs.writeFileSync(path.join(out, `${v}-${hour}${air}.jpg`), jpeg(url)); console.log(w, ((Date.now() - t0) / 1000).toFixed(0), 's')
   }
