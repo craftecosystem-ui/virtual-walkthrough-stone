@@ -254,7 +254,11 @@ export const NORTH_BENCHES: Seat[] = [
 /** What stood in the hall, round the well, among the reliefs and under the stars, each on the stand it had: its name, its kind, half its width. */
 const STOOD = `hall-axis-1:p:.7 hall-axis-2:p:.7 hall-axis-3:l:.8 hall-w1:p:.55 hall-e1:p:.55 hall-w2:p:.55 hall-e2:p:.55 hall-w3:p:.55 hall-e3:p:.55 hall-w4:p:.55 hall-e4:p:.55 hall-ww1:l:.8 hall-ee1:l:.8 hall-ww2:l:.8 hall-ee2:l:.8 hall-ww3:l:.8 hall-ee3:l:.8 hall-well-1:p:.55 hall-well-2:p:.55 well-north:f:1.5 well-w1:l:.9 well-e1:l:.9 well-w2:l:.9 well-e2:l:.9 well-w3:l:.9 well-e3:l:.9 well-w4:l:.9 well-e4:l:.9 hall-w5:p:.6 hall-e5:p:.6 hall-w6:p:.6 well-w5:p:.6 well-e5:p:.6 well-w6:p:.6 well-e6:p:.6 well-w7:p:.6 well-e7:p:.6 well-s1:p:.5 well-s2:p:.5 well-n2:p:.6 hall-w7:p:.55 hall-w8:p:.55 hall-w9:p:.55 hall-w10:p:.55 well-w8:p:.6 well-w9:p:.6 hall-e7:p:.55 hall-e8:p:.55 hall-e9:p:.55 hall-e10:p:.55 well-e8:p:.6 well-e9:p:.6 hall-e6:p:.6 well-s3:p:.5 well-s4:p:.5 frieze-c1:p:.6 frieze-c2:p:.6 frieze-c3:p:.6 star-c:p:.8 star-1:p:.55 star-2:p:.55 star-3:p:.55 star-4:p:.55 star-5:p:.55 star-6:p:.55 star-7:p:.55 star-8:p:.55`
   .split(' ').map((s) => { const [id, k, r] = s.split(':'); return { id, stand: ({ p: 'plinth', l: 'low', f: 'floor' } as const)[k as 'p' | 'l' | 'f'], r: +r } })
-export interface Placed { id: string; zone: ZoneId; x: number; z: number; yaw: number; stand: 'plinth' | 'low' | 'floor'; r: number }
+export interface Placed { id: string; zone: ZoneId; x: number; z: number; yaw: number; stand: 'plinth' | 'low' | 'floor' | 'wall'; r: number; /** top of the stand, where it is not the usual one */ y?: number }
+/** The sill for three friezes in the Court of the Morning: how far out from the hall's middle, how high, and where on it each of them has its middle, from north to south. */
+export const FRIEZE_SILL = { r: 49.86, y: 1.31, half: 1.8 }, FRIEZE_ROW = [-1.19, 0, 1.175]
+/** The place of honour in the Lotus Court, before the middle of its western wall. */
+export const HONOUR: { at: Pt; yaw: number } = (() => { const a = WEDGE_W.at(-1)!, b = on1(94, 264), l = Math.hypot(a[0] - b[0], a[1] - b[1]), n: Pt = [(a[1] - b[1]) / l, -(a[0] - b[0]) / l]; return { at: [(a[0] + b[0]) / 2 + n[0] * 0.95, (a[1] + b[1]) / 2 + n[1] * 0.95], yaw: azimuth([0, 0], n) } })()
 export const NORTH_SLOTS: Placed[] = (() => {
   const put = (s: (typeof STOOD)[number], zone: ZoneId, [x, z]: Pt, yaw: number): Placed => ({ ...s, zone, x, z, yaw: ((yaw % 360) + 360) % 360 }), of = (re: RegExp) => STOOD.filter((s) => re.test(s.id)), out: Placed[] = []
   // the hall: three on its axis, the large ones against the wall, the others under the light wells, all turned to the middle
@@ -269,13 +273,22 @@ export const NORTH_SLOTS: Placed[] = (() => {
   const sky: Pt = [STAR.x, STAR.zc]; for (const s of of(/^star-c/)) out.push(put(s, 'star', sky, 90))
   of(/^star-\d/).forEach((s, i) => { const a = [28, 138, 354, 186, 306, 234, 282, 258][i]; out.push(put(s, 'star', polar(sky, STAR.r - (i ? 1.7 : 2), a), a + 180)) }) // the first, the sun god, stands where the midday sun comes down
   // new, and empty: one in each cell, five blocks of the Quarry, three under the open sky in either moon court
-  const more = (id: string, zone: ZoneId, p: Pt, yaw: number, r: number, stand: Placed['stand'] = 'plinth') => out.push(put({ id, stand, r }, zone, p, yaw))
-  CELLS.forEach((a, k) => more(`cell-${k + 1}`, 'cells', on2(44.4, a), a + 180, 0.45)); [54, 58, 62, 66, 74].forEach((t, i) => more(`quarry-${i + 1}`, 'quarry', inWing('workshop', t + 6, 13.4), 35, 0.8, 'low'))
+  const more = (id: string, zone: ZoneId, p: Pt, yaw: number, r: number, stand: Placed['stand'] = 'plinth', y?: number) => out.push({ ...put({ id, stand: stand === 'wall' ? 'low' : stand, r }, zone, p, yaw), stand, ...(y === undefined ? {} : { y }) })
+  CELLS.forEach((a, k) => more(`cell-${k + 1}`, 'cells', on2(44.4, a), a + 180, 0.45)); [54, 58, 62, 66, 74].forEach((t, i) => more(`quarry-${i + 1}`, 'quarry', inWing('workshop', t + 6, 13.4), 35, i < 3 ? 1 : 0.8, 'low'))
   for (const s of [1, -1] as const) [52, 76, 104].forEach((a, i) => more(`${s > 0 ? 'dawn' : 'moon'}-${i + 1}`, s > 0 ? 'dawn' : 'moon', onH(32, s * a), s * a, 0.7, 'low'))
+  // three friezes on one sill in the wall of shrines of the morning; a drum's slab and its frieze back to back; one before the deep niche of the Lotus Court; two old stones under the sky
+  FRIEZE_ROW.forEach((d, i) => more(`dawn-${i + 4}`, 'dawn', onH(FRIEZE_SILL.r, 90 + (d / FRIEZE_SILL.r) * (180 / Math.PI)), 270, 0.55, 'wall', FRIEZE_SILL.y))
+  more('frieze-c4', 'frieze', on2(51, 93.7), 94 + 270, 0.6, 'low'); more('frieze-c5', 'frieze', on2(51, 94.3), 94 + 90, 1.05, 'low', 1.12)
+  more('lotus-1', 'lotus', HONOUR.at, HONOUR.yaw, 0.55, 'plinth', 0.7); more('moon-4', 'moon', onH(41, -48), 132, 0.75, 'low'); more('quarry-6', 'quarry', [92.4, 9.6], 40, 0.45, 'floor')
   return out
 })()
+/** Works that share one bed: a row on a sill in the wall, two back to back against one slab. The floor each bed takes, as circles. */
+export const SHARED: { ids: string[]; rounds: { x: number; z: number; r: number }[] }[] = [
+  { ids: ['dawn-4', 'dawn-5', 'dawn-6'], rounds: [...Array(13)].map((_, i) => { const [x, z] = onH(FRIEZE_SILL.r - 0.01, 90 + (((i / 6 - 1) * (FRIEZE_SILL.half - 0.13)) / FRIEZE_SILL.r) * (180 / Math.PI)); return { x, z, r: 0.13 * 1.15 } }) },
+  { ids: ['frieze-c4', 'frieze-c5'], rounds: [-0.85, 0, 0.85].map((d) => { const [x, z] = on2(51 + d, 94); return { x, z, r: 0.42 * 1.15 } }) },
+]
 /** Stands of the plan that wait for a work. */
-export const EMPTY_NORTH = NORTH_SLOTS.filter((s) => ['cells', 'quarry', 'dawn', 'moon'].includes(s.zone)).map((s) => s.id)
+export const EMPTY_NORTH = NORTH_SLOTS.filter((s) => ['cells', 'quarry', 'dawn', 'moon', 'lotus'].includes(s.zone) || s.id === 'frieze-c4' || s.id === 'frieze-c5').map((s) => s.id)
 
 /* ------------------------------------------------------------------ the mountain over it */
 
