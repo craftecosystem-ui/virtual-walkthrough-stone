@@ -19,7 +19,7 @@ const SHOTS = [
   ['cleft', 'day', { eye: [4.72, 2.72, 66], look: [0.72, 7.01, 46] }, 1600, 900], ['court', 'gold', { eye: [22, 2.2, 30], look: [-3, 11, -8] }, 1600, 900],
   ['hall', 'day', { eye: [0, 1.9, -49], look: [0, 4.2, -78] }, 1600, 900], ['nave', 'gold', { eye: [44, 2, -4], look: [90, 5.4, -4] }, 1600, 900],
   ['marble', 'day', { eye: [-46, 1.9, -4], look: [-100, 4.6, -4] }, 1600, 900], ['stepwell', 'day', { eye: [7, 2.2, -109], look: [-1, 10, -170] }, 1600, 900],
-  ['sanctum', 'day', { eye: [0, 1.75, 1.9], look: [0, 1.7, -3] }, 1600, 900], ['rim', 'gold', { eye: [22, 45.2, 52], look: [2, 24, -12] }, 1600, 900],
+  ['sanctum', 'day', { eye: [0, 1.75, 1.9], look: [0, 1.7, -3] }, 1600, 900], ['rim', 'gold', { eye: [21, 44.7, 42.4], look: [0, 6, -30] }, 1600, 900],
   ['f-photo', 'gold', { eye: [-7, 0.6, 24.5], look: [6, 9, -10] }, 1600, 1000],
   ['workshop', 'day', { eye: [42.5, 2, 21.5], look: [66, 2.2, 15.5] }, 1600, 900], ['bazaar', 'day', { eye: [-42.5, 2, 21], look: [-70, 2.6, 17.5] }, 1600, 900],
 ]
@@ -33,7 +33,7 @@ try {
     if (only && !only.includes(name)) continue
     await page.setViewport({ width: w, height: h }); const t = Date.now()
     const data = await page.evaluate(async (hour, cam) => {
-      const { engine: e, store } = window.__museum; store.getState().setTimeOfDay(hour); e.visitor.update = () => { e.camera.position.set(...cam.eye); e.camera.up.set(0, 1, 0); e.camera.lookAt(...cam.look); e.camera.updateMatrixWorld() }
+      const { engine: e, store } = window.__museum; store.getState().setTimeOfDay(hour); await new Promise((r) => setTimeout(r, 600)); e.visitor.update = () => { e.camera.position.set(...cam.eye); e.camera.up.set(0, 1, 0); e.camera.lookAt(...cam.look); e.camera.updateMatrixWorld() }
       e.resize(); for (let k = 0; k < 40; k++) e.frame(0.1)
       await e.settle(); for (let k = 0; k < 4; k++) e.frame(0.02); e.frame(0); return e.canvas.toDataURL('image/png')
     }, hour, cam)
@@ -41,14 +41,24 @@ try {
     if (name === 'hero-day') { await sharp(raw).resize(1200, 630, { fit: 'cover', position: 'top' }).jpeg({ quality: 86 }).toFile('app/opengraph-image.jpg'); fs.copyFileSync('app/opengraph-image.jpg', 'app/twitter-image.jpg') }
   }
   // with the museum's own panels over the picture
-  const UI = [['f-walk', '?at=9,33,-22,6&hour=gold'], ['f-piece', '?hour=day#object=pala-vishnu'], ['f-hindi', '?hour=day&lang=hi#object=durga'], ['f-making', '?hour=day#do=making-figure', 'e'], ['f-game', '?hour=day#do=game-inlay', 'e'], ['f-passport', '?hour=day#zone=court', 'k'], ['f-swim', '?hour=day', 'swim'], ['f-film', '?hour=day&tour', 'film']]
+  const UI = [['f-walk', '?at=9,33,-22,6&hour=gold&lang=en'], ['f-piece', '?hour=day&lang=en#object=marcus-aurelius', 'lit'], ['f-hindi', '?hour=day&lang=hi#object=durga'], ['f-making', '?hour=day&lang=en#do=making-figure', 'e'], ['f-game', '?hour=day&lang=en#do=game-inlay', 'inlay'], ['f-passport', '?hour=day&lang=en#zone=court', 'k'], ['f-swim', '?hour=day&lang=en#zone=stepwell', 'swim'], ['f-film', '?hour=day&lang=en&tour', 'film']]
   for (const [name, link, act] of UI) {
     if (only && !only.includes(name)) continue
     const q = await browser.newPage(); await q.setViewport({ width: 1440, height: 900 }); q.on('pageerror', (e) => console.log(name, 'page error', e.message))
     const [a, h = ''] = link.split('#'); await q.goto(`${base}/gallery${a}&autostart&noarrival&nolive&noanalytics&quality=${process.env.TIER ?? 'medium'}${h ? '#' + h : ''}`); await q.waitForFunction(() => window.__museum && ['entered', 'film'].includes(window.__museum.store.getState().phase), { timeout: 90000 })
     await new Promise((r) => setTimeout(r, 6000))
-    if (act === 'swim') { await q.evaluate(() => { const m = window.__museum; m.teleport(12, 15, 300, 4, -1.2) }); await q.keyboard.down('KeyW'); await new Promise((r) => setTimeout(r, 1200)); await q.keyboard.up('KeyW') }
+    if (act === 'swim') { await q.evaluate(() => window.__museum.teleport(6, -128, 340, 8, -12.4)); await new Promise((r) => setTimeout(r, 1500)); await q.keyboard.down('KeyW'); await new Promise((r) => setTimeout(r, 1500)); await q.keyboard.up('KeyW') }
+    else if (act === 'inlay') {
+      await q.keyboard.press('KeyE'); await new Promise((r) => setTimeout(r, 7000))
+      const pick = (t) => q.evaluate((t) => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === t); if (b) b.click(); else console.log('no button', t); return !!b }, t)
+      // a flower: three rings of pieces, each set eight times round by the table itself
+      for (const [cut, stone, turn, from, to] of [['Petal', 'Carnelian', 0, 45, 170], ['Leaf', 'Jade', 22.5, 90, 215], ['Tulip', 'Lapis', 0, 185, 285], ['Drop', 'Turquoise', 22.5, 225, 290], ['Round', 'Yellow marble', 0, 14, 40]]) {
+        const ok = (await pick(cut)) && (await pick(stone)); if (!ok) console.log('inlay:', cut, stone, 'not found')
+        const a = (turn * Math.PI) / 180, at = (d) => [554 + Math.sin(a) * d, 500 - Math.cos(a) * d]; await q.mouse.move(...at(from)); await q.mouse.down(); await q.mouse.move(...at((from + to) / 2), { steps: 4 }); await q.mouse.move(...at(to), { steps: 4 }); await q.mouse.up(); await new Promise((r) => setTimeout(r, 1200))
+      }
+    }
     else if (act === 'film') await new Promise((r) => setTimeout(r, 9000))
+    else if (act === 'lit') await new Promise((r) => setTimeout(r, 6000))
     else if (act) { await q.keyboard.press(`Key${act.toUpperCase()}`); await new Promise((r) => setTimeout(r, 7000)) }
     await sharp(await q.screenshot({ type: 'png' })).resize({ width: 1440 }).webp({ quality: 84 }).toFile(`${out}/${name}.webp`); console.log(name); await q.close()
   }
@@ -62,13 +72,14 @@ try {
       fs.writeFileSync(`${dir}/${String(i).padStart(4, '0')}.jpg`, Buffer.from(data.split(',')[1], 'base64')); if (i % 48 === 0) console.log('film', i, 'of', N)
     }
     const ff = (...a) => { const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', `${dir}/%04d.jpg`, ...a], { stdio: 'inherit' }); if (r.status !== 0) throw new Error('ffmpeg failed') }
-    ff('-c:v', 'libvpx-vp9', '-crf', '37', '-b:v', '0', '-row-mt', '1', '-pix_fmt', 'yuv420p', `${out}/hero.webm`); ff('-c:v', 'libx264', '-crf', '27', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${out}/hero.mp4`)
+    ff('-c:v', 'libvpx-vp9', '-crf', '45', '-b:v', '0', '-row-mt', '1', '-pix_fmt', 'yuv420p', `${out}/hero.webm`); ff('-c:v', 'libx264', '-crf', '27', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${out}/hero.mp4`)
+    spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', `${out}/hero.mp4`, '-vf', 'fps=0.5,scale=640:-1,tile=2x4', '-frames:v', '1', 'app/film-image.jpg'], { stdio: 'inherit' }) // a sheet to look at, not used by the site
     fs.rmSync(dir, { recursive: true }); console.log('film', (fs.statSync(`${out}/hero.webm`).size / 1e6).toFixed(1), (fs.statSync(`${out}/hero.mp4`).size / 1e6).toFixed(1), 'MB')
   }
   if (!only || only.includes('lamp')) {
     await page.setViewport({ width: 1100, height: 1100 })
     for (let i = 0; i < 9; i++) {
-      const data = await page.evaluate(async (i) => { const { engine: e } = window.__museum; e.resize(); if (!i) { e.openPiece('durga'); e.zoom(0.92); await new Promise((r) => setTimeout(r, 2500)) } e.lamp(-0.95 + (1.9 * i) / 8, 0.12); for (let k = 0; k < 30; k++) e.frame(0.1); e.frame(0); return e.canvas.toDataURL('image/png') }, i)
+      const data = await page.evaluate(async (i) => { const { engine: e } = window.__museum; e.resize(); if (!i) { window.__museum.store.getState().setTimeOfDay('night'); e.openPiece('durga'); e.light({ lamp: true }); e.zoom(0.92); await new Promise((r) => setTimeout(r, 2500)) } e.lamp(-0.95 + (1.9 * i) / 8, 0.12); for (let k = 0; k < 30; k++) e.frame(0.1); e.frame(0); return e.canvas.toDataURL('image/png') }, i)
       await save(`lamp-${i}`, data, 1100, 80)
     }
     console.log('lamp')
