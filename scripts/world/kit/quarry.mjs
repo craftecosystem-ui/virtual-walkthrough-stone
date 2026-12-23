@@ -1,4 +1,5 @@
 /** Rock as quarrymen leave it: faces in lifts and lengths, each block gone a little deeper than the next, rows of wedge holes along the edges, chips on the floor. */
+import { TILE } from '../pillar.mjs'
 import { basalt } from './stone.mjs'
 import { hash } from './vec.mjs'
 
@@ -25,7 +26,12 @@ export function quarried(f, a0, b0, a1, b1, { lift = 1.5, long = 3.4, deep = 0.2
     let d = c.d[k]; for (const q of [k, k + 1]) if (q > 0 && q < c.d.length && c.d[q - 1] !== c.d[q]) { const l = Math.abs(a - c.as[q]); if (c.d[k] === Math.min(c.d[q - 1], c.d[q]) && l < 0.12) d -= 0.07 }
     const m = away(a, b); return Math.max(-most, -0.7 * m, d - rough * c.raw[k] * split(a, b, seed + r * 3 + k)) * Math.min(1, m / 0.05) // near an edge never deeper than it is far, or two faces would cut through one another
   }
-  f.c.patch((_, __, i, j) => f.S(us[i], vs[j], D(us[i], vs[j])), us.length - 1, vs.length - 1, mat, { flip: turned(f.S, a0, b0), orn: f.bare, skip: (i, j) => { const u = (us[i] + us[i + 1]) / 2, v = (vs[j] + vs[j + 1]) / 2; return holes.some((h) => u > h[0] && u < h[2] && v > h[1] && v < h[3]) } })
+  // lift by lift: some split off, broken as rock breaks, some hewn with the pick; each shows another part of the sheet
+  const flip = turned(f.S, a0, b0), open = (i, j) => { const u = (us[i] + us[i + 1]) / 2, v = (vs[j] + vs[j + 1]) / 2; return holes.some((h) => u > h[0] && u < h[2] && v > h[1] && v < h[3]) }
+  for (let r = 0; r < bs.length - 1; r++) {
+    const j0 = vs.findIndex((v) => v >= bs[r] - 1e-6), j1 = vs.findIndex((v) => v >= bs[r + 1] - 1e-6), t = hash(seed * 2.3 + r * 7.9), broken = hash(seed * 5.7 + r * 3.3) < 0.62, tall = bs[r + 1] - bs[r], v0 = t * Math.max(0, 1 - tall / TILE[15][1])
+    f.c.patch((_, __, i, j) => f.S(us[i], vs[j0 + j], D(us[i], vs[j0 + j])), us.length - 1, j1 - j0, mat, { flip, orn: (i, j) => [us[i] / TILE[15][0] + t * 3, Math.min(0.998, Math.max(0.002, v0 + (vs[j0 + j] - bs[r]) / TILE[15][1])), broken ? 15 : 14, flip ? -1 : 1], skip: (i, j) => open(i, j0 + j) })
+  }
 }
 /** The edge of a bench with the halves of the wedge holes along it. path along the edge on the surface of its face (front: d proud, b up), top at b; the bench goes `back` metres in. */
 export function wedged(c, S, a0, a1, b, { mat = basalt, every = 0.21, tall = 0.17, bite = 0.05, wide = 0.085, seed = 0, band = 0.2, back = 0.2 } = {}) {

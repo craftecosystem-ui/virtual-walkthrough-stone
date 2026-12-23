@@ -249,6 +249,8 @@ slot('nave-apse', 'nave', NAVE.x1 - 7.6, NAVE.zc, 270, 'altar', 0.7)
 const CRESCENT = [...[252, 260.6, 264.2, 267.8, 271.4, 275, 278.6, 282.2, 285.8, 289.4, 293, 296.6].map((az) => [67.4, az, az - 180]), ...[257.5, 261.5, 278.5, 282, 285.5, 289, 292.5, 296].map((az) => [56.6, az, az]), ...[259, 264, 276, 282, 287.5, 293].map((az) => [62, az, az])]
 const crescent = (id: string, k: number, r: number) => { const [d, az, yaw] = CRESCENT[k]; slot(id, 'marble', ...on1(d, az), yaw, 'plinth', r) }
 for (let i = 0; i < 7; i++) { crescent(`marble-n${i + 1}`, i * 2, 0.55); crescent(`marble-s${i + 1}`, i * 2 + 1, 0.55) }
+/** Facing whoever comes in from the Ambulatory, in the light of the long opening; one walks all round it. */
+slot('marble-c1', 'marble', ...on1(62, 270), 90, 'plinth', 0.5)
 slot('marble-dome', 'marble', ...DOME, 90, 'plinth', 0.8)
 for (const [i, a] of [215, 325, 270].entries()) { const [x, z] = polar(DOME, 8, a); slot(`marble-d${i + 1}`, 'marble', x, i ? z : z - 3.4 /* clear of the way in */, (a + 180) % 360, 'low', 0.9) }
 // second gathering: in the bays the first left open, always clear of the middle of a room and of its doors
