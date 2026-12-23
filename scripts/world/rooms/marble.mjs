@@ -50,13 +50,13 @@ const bent = (c, r, way) => new Face(c, (a, b, d) => { const [x, z] = pol(r - wa
 
 /* ------------------------------------------------------------------ one bay: a niche of its own kind behind each work, and what stands above it */
 const TOP = 7.15
-function bay(f, x, w, k, { tall = 5.75 } = {}) {
+function bay(f, x, w, k, { tall = 5.75, slab = 1.15 } = {}) {
   const kind = k % 3, deep = 0.3, hw = Math.min(1.42, w / 2 - 0.5), y0 = 0.34, q = [x - hw, y0, x + hw, y0 + tall], a = x - w / 2, b = x + w / 2, high = [x - hw - 0.1, TOP + 0.42, x + hw + 0.1, 9.0]
-  f.slabs(a, 0, b, 9.3, { holes: [q, high], seed: k * 7 }); f.sweep([[a, 0], [b, 0]], PLINTH)
+  f.slabs(a, 0, b, 9.3, { holes: [q, high], seed: k * 7, w: slab }); f.sweep([[a, 0], [b, 0]], PLINTH)
   const B = q[3] - (kind === 1 ? 0.16 : 0.1), arch = foiled({ x, w: 2 * hw - 0.02, y0, spring: B - hw * (kind === 1 ? 0.95 : 1.12), rise: hw * (kind === 1 ? 0.92 : 1.08), foils: [9, 5, 7][kind], deep: [0.075, 0.1, 0.09][kind], fine: 5 })
   if (kind === 2) { f.sweep(box(...q).reverse(), worn([[0, -deep - 0.02], [0, -0.0]], 0.01), { closed: true }) } else { f.spandrel(arch, q[0], q[2], q[3], { d: 0 }); f.sweep(arch, worn([[0, -deep - 0.02], [0, -0.03], [0.018, 0.015], [0.045, 0.028], [0.07, 0.028], [0.09, 0.0]], 0.01)); for (const s of SIDES) { const m = 0.2, X = x + s * (hw - m - 0.1), Y = q[3] - m - 0.1; f.field(X - m, Y - m, X + m, Y + m, { d: 0.001, step: 0.1, cut: { sheet: 6, deep: 0.5 } }) } }
   sill(f, q[0], q[2], y0, deep + 0.02); sill(f, high[0], high[2], high[1], 0.21)
-  f.slabs(q[0] - 0.01, q[1] - 0.01, q[2] + 0.01, q[3] + 0.01, { d: -deep, w: 0.95, h: 1.0, seed: k * 11 + 3 })
+  f.slabs(q[0] - 0.01, q[1] - 0.01, q[2] + 0.01, q[3] + 0.01, { d: -deep, w: Math.min(slab, 0.95), h: 1.0, seed: k * 11 + 3 })
   // the frame round it, flowers running up one side and down the other
   f.sweep([[q[0] - 0.02, y0], [q[0] - 0.02, q[3] + 0.02], [q[2] + 0.02, q[3] + 0.02], [q[2] + 0.02, y0]], FRAME, { cut: { band: ['creeper', 'leaves', 'creeper'][kind], ...FRAMED, shift: k * 0.7 }, step: 0.9 })
   const g = new Face(f.c, (p, r, d) => f.S(p, r, d - deep), { mat: marble, step: 1.1 })
@@ -65,7 +65,7 @@ function bay(f, x, w, k, { tall = 5.75 } = {}) {
   } else for (const s of SIDES) iris(g, x + s * (hw - 0.46), y0 + 0.14, 0.62, k + (s > 0 ? 1 : 0))
   // over it a ledge, and a row of small arches with screens or flowers in them
   f.sweep([[a, TOP], [b, TOP]], LEDGE); const n = 3, W = (high[2] - high[0]) / n
-  f.slabs(high[0] - 0.01, high[1] - 0.01, high[2] + 0.01, high[3] + 0.01, { d: -0.2, seed: k * 5 + 1 })
+  f.slabs(high[0] - 0.01, high[1] - 0.01, high[2] + 0.01, high[3] + 0.01, { d: -0.2, seed: k * 5 + 1, w: slab })
   f.sweep(box(...high).reverse(), worn([[-0.03, -0.01], [-0.02, 0.03], [0.05, 0.03], [0.07, -0.012]], 0.008), { closed: true }) // over the joint
   // a line of dark stone let in round the bay, as the inlayers of Agra draw it
   { const m = 0.3; f.sweep([[q[0] - m, y0 + 0.02], [q[0] - m, q[3] + m], [q[2] + m, q[3] + m], [q[2] + m, y0 + 0.02]], worn([[-0.011, -0.004], [-0.01, 0.002], [0.01, 0.002], [0.011, -0.004]], 0.001), { mat: basalt }) }
@@ -140,11 +140,11 @@ function passage(c) {
 function rotunda(c) {
   const f = new Face(c, (a, b, d) => { const t = a / R; return [D[0] + (R - d) * Math.sin(t), b, D[1] + (R - d) * Math.cos(t)] }, { mat: marble, step: 0.6 }), t = GATE.hit.map(turnOf), g0 = t[0], g1 = t[0] + wrap(t[1] - t[0]), [lo, hi] = g0 < g1 ? [g0, g1] : [g1, g0], from = hi * R, to = (lo + 2 * Math.PI) * R, n = 14, w = (to - from) / n
   for (let k = 0; k < n; k++) roundBay(f, from + (k + 0.5) * w, w, k); for (let k = 1; k < n; k++) column(f, from + k * w, 0.02, TOP + 0.03, 0.2)
-  f.slabs(lo * R, gate.h, hi * R, 9.3, { seed: 40, w: 0.9 }); f.sweep(arcs(from - (hi - lo) * R, from, gate, 14), worn([[0, -0.012], [0, 0.03], [0.02, 0.06], [0.05, 0.06], [0.065, 0.02], [0.24, 0.02], [0.255, 0.05], [0.28, -0.012]], 0.01), { cut: { band: 'creeper', from: 0.07, to: 0.235 }, step: 0.6 })
+  f.slabs(lo * R, gate.h, hi * R, 9.3, { seed: 40, w: 0.6 }); f.sweep(arcs(from - (hi - lo) * R, from, gate, 14), worn([[0, -0.012], [0, 0.03], [0.02, 0.06], [0.05, 0.06], [0.065, 0.02], [0.24, 0.02], [0.255, 0.05], [0.28, -0.012]], 0.01), { cut: { band: 'creeper', from: 0.07, to: 0.235 }, step: 0.6 })
   crown(f, from, from + 2 * Math.PI * R)
 }
 const arcs = (a, b, g) => [[a, 0], [a, g.h], [b, g.h], [b, 0]]
-function roundBay(f, x, w, k) { if (k % 2) return bay(f, x, w, k % 4 === 1 ? 2 : 0); bay(f, x, w, 1) }
+function roundBay(f, x, w, k) { bay(f, x, w, k % 2 ? (k % 4 === 1 ? 2 : 0) : 1, { slab: 0.6 }) }
 
 /** The dome stands clear of the line the plan asks for; six rows of leaves hang in from it, their points free, each row over the next one down. */
 function dome(c) {
