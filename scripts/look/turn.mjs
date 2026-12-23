@@ -18,6 +18,7 @@ const FLICKER = {
   noRelief: [['if(vCut.x>-.5&&', 'if(false&&']], noReliefNormal: [[RELIEF, '0.*' + RELIEF.slice(5), 'cutN=']], noReliefShade: [[new RegExp(SHADE), '}}']], reliefSofter: [[DU, 'vec2(du.x,-du.y)*1.5,vec2(du.z,-du.w)*1.5']], reliefSoft: [[DU, 'vec2(du.x,-du.y)*2.,vec2(du.z,-du.w)*2.']],
   noJoints: [['if(vCut.x<-.5&&', 'if(false&&']], noGrain: [['if(dist<5.)', 'if(false)']], noRock: [['N=normalize(N+R.nd*relief+cutN)', 'N=normalize(N+cutN)']], noLean: [['if(mapped){vec3 q=vec3(dot(N,gT)', 'if(false){vec3 q=vec3(dot(N,gT)']], noShine: [['else col+=sp*mao;', '']],
   // cures: the relief's leaning read a little coarser than its shading, or from four places in the pixel; the stone's own grain likewise; highlights widened more
+  calm5: [[GLOSS, 'G=normalize(mix(N,gN,max(gN.y>.7?.5:0.,.7*smoothstep(.55,.9,1.-dot(gN,V)))));']], calm7: [[GLOSS, 'G=normalize(mix(N,gN,max(gN.y>.7?.75:0.,.7*smoothstep(.55,.9,1.-dot(gN,V)))));']], dull: [[GLOSS, GLOSS + 'if(gN.y>.7)rough=max(rough,.55);']], calmDull: [[GLOSS, 'G=normalize(mix(N,gN,max(gN.y>.7?.6:0.,.7*smoothstep(.55,.9,1.-dot(gN,V)))));if(gN.y>.7)rough=max(rough,.5);']], capped: [[/return min\(a2(.*?),24\.\);/, 'return min(a2/(PI*d*d)*vis*fr*nl*PI,1.5);']], noSun: [['rough);}}\nif(uW.y', 'rough)*0.;}}\nif(uW.y']], noSheen: [['else sp+=E*fr*(1.-rough)*.6;', 'else sp+=vec3(0.);']],
   gritty: [[GLOSS, 'G=N;']], matte: [[GLOSS, 'G=normalize(mix(N,gN,smoothstep(.45,.85,1.-dot(gN,V))));']],
   sharp: [[NORMAL, soft(1)]], hardJoint: [[JOINT, '*near']], flash: [[RAKED, 'return 1.;']], raked: [[RAKED, 'return smoothstep(0.,.25,dot(n,l));']], sun0: [[RAKED, 'return 0.;']], soft3: [[NORMAL, soft(3)]],
   lean15: [[NORMAL, soft(1.5)]], lean175: [[NORMAL, soft(1.75)]], four: [[NORMAL, FOUR]], rock15: [[ROCKN, 'n=textureGrad(uRockN,vec3(u+e,l),dx*1.6,dy*1.6);']], wide: [[WIDE, 'min(.5,1.1*(']], cure: [[ROCKN, 'n=textureGrad(uRockN,vec3(u+e,l),dx*1.6,dy*1.6);'], [WIDE, 'min(.5,1.1*(']],
@@ -52,11 +53,13 @@ try {
   const words = {}, make = async (o) => { for (const [n, v] of Object.entries(o)) { if (typeof v === 'string') words[n] = v; else if (!words[n]) { await page.evaluate((n, v) => T.make(n, v), n, v.map(([a, ...r]) => [a instanceof RegExp ? { re: a.source } : a, ...r])); words[n] = '' } } }
   const save = async (url, f) => url && fs.writeFileSync(path.join(out, f), jpeg(url))
   const cases = what === 'plain' ? {} : what.includes('flicker') ? pick(FLICKER) : {}; await make(cases)
-  for (const hour of ['night', 'day']) for (const [v, [eye, look]] of Object.entries(VIEWS)) {
+  const only = process.env.ONLY?.split(',') // some views of the day alone, while a cure is looked for
+  if (what === 'plain' || what.includes('flicker')) for (const hour of only ? ['day'] : ['night', 'day']) for (const [v, [eye, look]] of Object.entries(VIEWS)) {
+    if (only && !only.includes(v)) continue
     await stand(page, hour, eye, look); const key = `${v} ${hour}`, R = (report.flicker[key] = {})
     const heat = ['corner night', 'side night', 'aisle night', 'corner day', 'side day', 'screen day', 'wall day'].includes(key), r = await page.evaluate((h) => T.turn(h), heat); await save(r.url, `turn-${v}-${hour}-${tier}-${name}.jpg`); R.base = [r.still, r.turn]
     for (const n of Object.keys(cases)) R[n] = await page.evaluate((n, w) => { T.use(n, w); const r = T.turn(false); T.use('base'); return r.turn }, n, words[n])
-    if (what.includes('pictures') && /corner|side|aisle|close|wall/.test(v)) for (const n of ['base', ...Object.keys(cases)]) await save(await page.evaluate((n, w) => { T.use(n, w); for (let k = 0; k < 4; k++) S.e.frame(1 / 60); const u = S.e.canvas.toDataURL('image/jpeg', 0.93); T.use('base'); return u }, n, words[n]), `look-${v}-${hour}-${tier}-${n}.jpg`)
+    if (what.includes('pictures') && /corner|side|aisle|close|wall|foot/.test(v)) for (const n of ['base', ...Object.keys(cases)]) await save(await page.evaluate((n, w) => { T.use(n, w); for (let k = 0; k < 4; k++) S.e.frame(1 / 60); const u = S.e.canvas.toDataURL('image/jpeg', 0.93); T.use('base'); return u }, n, words[n]), `look-${v}-${hour}-${tier}-${n}.jpg`)
     console.log(name, tier, key, JSON.stringify(R))
   }
   // does a saving leave the picture as it was? The same instant twice, point by point; 'base' against itself shows what the clock alone does
