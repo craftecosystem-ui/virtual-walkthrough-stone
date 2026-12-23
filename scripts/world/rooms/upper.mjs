@@ -54,8 +54,8 @@ function alcove(c, f) {
 }
 /** A square of a bay's ceiling to open upwards, as large as its walls leave room for; none in a small one. */
 function opened(q, az) {
-  const m = q.reduce((s, p) => [s[0] + p[0] / q.length, s[1] + p[1] / q.length], [0, 0]); let inside = false, room = 9; for (const [i, a] of q.entries()) { const b = q[(i + 1) % q.length], l = [b[0] - a[0], b[1] - a[1]], t = Math.max(0, Math.min(1, ((m[0] - a[0]) * l[0] + (m[1] - a[1]) * l[1]) / (l[0] ** 2 + l[1] ** 2))); room = Math.min(room, Math.hypot(a[0] + l[0] * t - m[0], a[1] + l[1] * t - m[1])); if (a[1] > m[1] !== b[1] > m[1] && m[0] < a[0] + (l[0] * (m[1] - a[1])) / l[1]) inside = !inside }
-  const r = Math.min(1.5, room - 0.3); return inside && r > 0.6 ? [45, 135, 225, 315].map((t) => { const g = ((az + t) * Math.PI) / 180; return [m[0] + r * Math.sin(g), m[1] - r * Math.cos(g)] }) : null
+  let A = 0, m = [0, 0]; for (const [i, a] of q.entries()) { const b = q[(i + 1) % q.length], w = (a[0] - q[0][0]) * (b[1] - q[0][1]) - (b[0] - q[0][0]) * (a[1] - q[0][1]); A += w; m = [m[0] + w * (a[0] + b[0] + q[0][0]) / 3, m[1] + w * (a[1] + b[1] + q[0][1]) / 3] } m = [m[0] / A, m[1] / A]; let inside = false, room = 9; for (const [i, a] of q.entries()) { const b = q[(i + 1) % q.length], l = [b[0] - a[0], b[1] - a[1]], t = Math.max(0, Math.min(1, ((m[0] - a[0]) * l[0] + (m[1] - a[1]) * l[1]) / (l[0] ** 2 + l[1] ** 2))); room = Math.min(room, Math.hypot(a[0] + l[0] * t - m[0], a[1] + l[1] * t - m[1])); if (a[1] > m[1] !== b[1] > m[1] && m[0] < a[0] + (l[0] * (m[1] - a[1])) / l[1]) inside = !inside }
+  const r = Math.min(1.9, room - 0.3); return inside && r > 0.6 ? [45, 135, 225, 315].map((t) => { const g = ((az + t) * Math.PI) / 180; return [m[0] + r * Math.sin(g), m[1] - r * Math.cos(g)] }) : null
 }
 /** A way out to the court: cheeks through the rock with figures, its floor and ceiling, pillars, and what keeps one from falling. */
 function bay(c, b, i, W) {
@@ -64,7 +64,7 @@ function bay(c, b, i, W) {
   // the bay's floor ends where the gallery's begins, piece for piece of its wall
   const seam = W.pieces.filter((f) => f.bay === b && !f.first).map((f) => on(W.r, f.a)), back = Math.hypot(seam.length ? seam[0][0] - h1[0] : 0, seam.length ? seam[0][1] - h1[1] : 0) > Math.hypot(seam.length ? seam.at(-1)[0] - h1[0] : 0, seam.length ? seam.at(-1)[1] - h1[1] : 0) ? [...seam].reverse() : seam
   floor(c, [...edge, h1, ...back, h0], [], Y, limestone, 1, true)
-  const over = [...wallLine, h1, ...back, h0], sky = kind === 'window' ? null : opened(over, az); if (sky) coffer(c, sky, top, { kind: i % 2, seed: i }); floor(c, over, sky ? [sky] : [], top, ashlar, -1)
+  const tail = [h1, ...back, h0], over = [...(kind === 'balcony' ? [edge[0], edge[last]] : wallLine), ...tail], sky = kind === 'window' ? null : opened([edge[0], ...(kind === 'fold' && P.PROWS.includes(az) ? [edge[1], edge[last - 1]] : []), edge[last], ...tail], az); if (sky) coffer(c, sky, top, { kind: i % 2, seed: i }); floor(c, over, sky ? [sky] : [], top, ashlar, -1)
   // the cheeks: at the reader's left the one at the greater azimuth, for the reader stands in the gallery and looks out
   for (const [p, q, s] of [[h0, edge[0], 0], [edge[last], h1, 1]]) {
     const f = new Face(...(facing(p, q, b) ? [p, q] : [q, p])), k = i * 2 + s; if (f.l < 1) { f.wall(c, Y, top, ashlar); continue }
@@ -110,8 +110,8 @@ function balcony(c, b, i, great, top) {
   // the roof: a flat stone, its eave drawn out thin and low, a crest on it
   const roof = new Way(L.map((p) => inward(p, -0.02))), drop = 0.16 + 0.05 * kind, reach = 0.4 + 0.08 * ((i * 7) % 3)
   run(c, roof, worn([[-0.24, y1 - 0.0], [0.04, y1 - 0.01], [reach - 0.04, y1 - drop, 0.01], [reach, y1 - drop + 0.05, 0.01], [0.16, y1 + 0.16], [0.02, y1 + 0.2], [0.02, y1 + 0.26], [-0.08, y1 + 0.3], [-0.08, y1 + 0.4], [-0.3, y1 + 0.46]], 0.012, 1), { step: 0.6, rough: 0.008, seed: i, ends: false })
-  const cover = corners(roof, -0.23), lid = corners(roof, -0.29), tip = on(P.COURT.r, az); floor(c, [...cover, tip], [], y1, sandstone, -1); floor(c, [...lid, tip], [], y1 + 0.46, sandstone)
-  lintel(c, edge[0], edge.at(-1), y1 - 0.06, top + 0.02, 0.3, az); floor(c, [edge[0], tip, edge.at(-1)], [], top, sandstone, -1); floor(c, [edge[0], tip, edge.at(-1)], [], top + 0.02, sandstone); const m = on(P.COURT.r - (great ? 2.9 : 2.0), az); lotus(c, m[0], y1, m[1], great ? 0.8 : 0.45, sandstone)
+  const cover = corners(roof, -0.23), lid = corners(roof, -0.29), tip = on(P.COURT.r, az); floor(c, cover, [], y1, sandstone, -1); floor(c, lid, [], y1 + 0.46, sandstone) 
+  lintel(c, edge[0], edge.at(-1), y1 - 0.06, top + 0.02, 0.3, az); floor(c, [edge[0], tip, edge.at(-1)], [], top + 0.02, sandstone); const m = on(P.COURT.r - (great ? 2.9 : 2.0), az); lotus(c, m[0], y1, m[1], great ? 0.8 : 0.45, sandstone)
 }
 /** The beam from wall to wall over a balcony's mouth: it closes what the roof leaves open. */
 function lintel(c, a, b, y0, y1, deep, az) {
@@ -125,7 +125,7 @@ function nose(c, q, az, i, top) {
   run(c, way, worn([[-0.5, y - 1.2], ...round(-0.4, y - 0.98, 0.16, -80, 80, 4), [-0.2, y - 0.66], ...round(-0.18, y - 0.5, 0.13, -70, 80, 3), [0.02, y - 0.34], [0.02, y - 0.1], [0.07, y - 0.07], [0.07, y], [-0.1, y]], 0.014, 1), { step: 0.8, rough: 0.008, seed: i, ends: false, band: { name: 'scroll-a', y0: y - 0.335, y1: y - 0.105, raise: 0 } }); floor(c, [...corners(way, -0.49), back], [], y - 1.2, sandstone, -1)
   const roof = new Way(way.pts.map((p) => inward(p, -0.1))); run(c, roof, worn([[-0.2, y1], [0.05, y1 - 0.01], [0.44, y1 - 0.24, 0.01], [0.48, y1 - 0.18, 0.01], [0.18, y1 + 0.14], [0.02, y1 + 0.2], [-0.08, y1 + 0.3], [-0.08, y1 + 0.4], [-0.26, y1 + 0.46]], 0.012, 1), { step: 0.6, rough: 0.008, seed: i, ends: false })
   lintel(c, q[0], q.at(-1), y1 - 0.06, top + 0.02, 0.3, az)
-  floor(c, [...corners(roof, -0.19), back], [], y1, sandstone, -1); floor(c, [...corners(roof, -0.25), back], [], y1 + 0.46, sandstone); for (const p of [q[1], q[4]]) post(c, inward(p, 0.2), y, y1 + 0.06, 0.11, i, az)
+  floor(c, corners(roof, -0.19), [], y1, sandstone, -1); floor(c, corners(roof, -0.25), [], y1 + 0.46, sandstone); for (const p of [q[1], q[4]]) post(c, inward(p, 0.2), y, y1 + 0.06, 0.11, i, az)
 }
 /** A pillar for one hand's round: square foot, a shaft with eight, sixteen or no sides, a cushion, a cross of brackets. No two neighbours alike. */
 function post(c, [x, z], y0, y1, r, seed, az) {
