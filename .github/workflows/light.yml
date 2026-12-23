@@ -143,10 +143,10 @@ jobs:
       - run: npx tsx scripts/world/bake.mjs --only "$(cat .github/light-trial)"
       - run: npx tsx scripts/look/baked.mjs out
       - run: npx tsx scripts/world/collide.mjs
-      - run: npx tsx scripts/world/light.mjs hall --texel 14 --rays 96
+      - run: npx tsx scripts/world/light.mjs $(tr ',' ' ' < .github/light-trial) --texel 7 --rays 96
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: trial, path: "out\npublic/world/manifest.json\npublic/world/hall*", if-no-files-found: ignore, retention-days: 14 }
+        with: { name: trial, path: "out\npublic/world", if-no-files-found: ignore, retention-days: 14 }
 
   look:
     needs: bake
