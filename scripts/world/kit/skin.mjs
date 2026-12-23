@@ -59,8 +59,8 @@ export function rind(m, x, y, z) {
 }
 /** The colour of rock with so much crust as the engine draws it (shaders.ts, `crusted`), for pictures without it. ny: how level it lies. */
 export function dye(c, r, ny, x, y, z, land) {
-  const st = smooth(0.9, 0.62, ny), w = x + z, band = noise(y * 0.9, 3, 75), run = smooth(0.5, 0.8, noise(w * 0.55, y * 0.05, 77) * 0.65 + noise(w * 1.7, y * 0.08, 79) * 0.35) * st, sand = (1 - st) * smooth(0.45, 0.65, noise(x * 0.16, z * 0.16, 81)), o = [[0.27, 0.37, 0.33, 0.37, 0.08], [0.118, 0.178, 0.19, 0.198, 0.05], [0.064, 0.1, 0.125, 0.11, 0.042]]
-  return c.map((v, k) => { const [a, b, bleach, dust, dark] = o[k]; let q = mix(mix(bleach, dust, sand), mix(a, b, band), st); q = mix(q, dark, run * 0.72); return mix(land ? a : v, q, r) })
+  const st = smooth(0.9, 0.62, ny), w = x + z, band = noise(y * 0.9, 3, 75), run = smooth(0.46, 0.74, noise(w * 0.55, y * 0.05, 77) * 0.65 + noise(w * 1.7, y * 0.08, 79) * 0.35) * st, sand = (1 - st) * smooth(0.45, 0.65, noise(x * 0.16, z * 0.16, 81)), o = [[0.26, 0.35, 0.255, 0.31, 0.07], [0.116, 0.176, 0.168, 0.186, 0.047], [0.066, 0.104, 0.122, 0.116, 0.042]]
+  return c.map((v, k) => { const [a, b, bleach, dust, dark] = o[k]; let q = mix(mix(bleach, dust, sand), mix(a, b, band), st); q = mix(q, dark, run * 0.82); return mix(land ? a : v, q, r) })
 }
 /** How high the weathered skin lies over a place, for what stands on it. */
 export const skinAt = (x, z) => H(x, z) + skin(x, z)

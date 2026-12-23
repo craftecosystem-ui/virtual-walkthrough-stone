@@ -54,7 +54,7 @@ function rock(c, rag, mouths, holes) {
   const free = ([x, z], r) => holes.every(([a, b]) => Math.hypot(x - a, z - b) > 2.45 + r) && Math.hypot(x - K[0], z - K[1]) > 3.72 + r, edge = ([x, z]) => Math.min(x - T.x0, T.x1 - x, z - T.z0, T.z1 - z), level = () => y, W0 = 1.18, D0 = 0.82
   // sand and grit between the stones, blown into low ridges; it ends under the outer row
   const nx = Math.round((T.x1 - T.x0 - 0.3) / 0.24), nz = Math.round((T.z1 - T.z0 - 0.3) / 0.24), X = (i) => T.x0 + 0.15 + ((T.x1 - T.x0 - 0.3) * i) / nx, Z = (j) => T.z0 + 0.15 + ((T.z1 - T.z0 - 0.3) * j) / nz
-  c.patch((_, __, i, j) => [X(i), y - 0.03 + 0.026 * noise(X(i) * 0.9, Z(j) * 0.9, 45) + 0.008 * noise(X(i) * 3.7, Z(j) * 3.7, 46), Z(j)], nx, nz, land, { flip: true, skip: (i, j) => holes.some(([a, b]) => Math.hypot(X(i + 0.5) - a, Z(j + 0.5) - b) < 2.4) })
+  c.patch((_, __, i, j) => [X(i), y - 0.036 + 0.026 * noise(X(i) * 0.9, Z(j) * 0.9, 45) + 0.008 * noise(X(i) * 3.7, Z(j) * 3.7, 46), Z(j)], nx, nz, land, { flip: true, skip: (i, j) => holes.some(([a, b]) => Math.hypot(X(i + 0.5) - a, Z(j + 0.5) - b) < 2.4) })
   for (let z = T.z0 + 0.02, row = 0; z < T.z1 - 0.25; row++) {
     const d = Math.min(T.z1 - z - 0.02, D0 * (0.86 + 0.28 * hash(row * 3.3))); let x = T.x0 + 0.02, k = 0; while (x < T.x1 - 0.2) {
       const n = row * 41 + k, w = Math.min(T.x1 - 0.02 - x, k === 0 && row % 2 ? W0 / 2 : W0 * (0.84 + 0.32 * hash(n * 1.7))), m = [x + w / 2, z + d / 2]; x += w; k++; if (w < 0.25 || !free(m, Math.min(w, d) / 2)) continue
@@ -62,7 +62,7 @@ function rock(c, rag, mouths, holes) {
       const o = { turn: (0.012 + 0.09 * Math.max(0, hurt - 0.35)) * (hash(n * 3.9) - 0.5), gap: 0.007 + 0.012 * hash(n * 2.9), lean: 0.006 + 0.03 * Math.max(0, hurt - 0.3), whole: hurt < 0.5 }
       if (one < (hurt - 0.52) * 1.25) continue // gone
       if (one < (hurt - 0.18) * 0.9 && w > 0.8) { // cracked across, its halves apart
-        const t = 0.36 + 0.28 * hash(n * 4.7), g = 0.02 + 0.03 * hash(n * 6.3); flag(c, [x - w + (w * t) / 2, m[1]], w * t - g, d, n + 7000, level, mat, { ...o, sunk: 0.003 + 0.009 * hash(n * 9.1), whole: false }); flag(c, [x - (w * (1 - t)) / 2, m[1] + 0.03 * (hash(n) - 0.5)], w * (1 - t) - g, d, n + 9000, level, mat, { ...o, sunk: -0.004 + 0.012 * hash(n * 2.3), whole: false }); continue
+        const t = 0.36 + 0.28 * hash(n * 4.7), g = 0.02 + 0.03 * hash(n * 6.3); flag(c, [x - w + (w * t) / 2, m[1]], w * t - g, d, n + 7000, level, mat, { ...o, lean: Math.max(0.018, o.lean), sunk: 0.003 + 0.009 * hash(n * 9.1), whole: false }); flag(c, [x - (w * (1 - t)) / 2, m[1] + 0.03 * (hash(n) - 0.5)], w * (1 - t) - g, d, n + 9000, level, mat, { ...o, lean: Math.max(0.018, o.lean), sunk: -0.002 + 0.012 * hash(n * 2.3), whole: false }); continue
       }
       flag(c, m, w, d, n, level, mat, { ...o, sunk: 0.006 + 0.008 * hash(n * 9.1) })
     }

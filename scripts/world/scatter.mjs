@@ -122,6 +122,20 @@ for (let k = 0, stones = 0, green = 0, straw = 0; k < 90000 && (stones < 620 || 
 // along the great cuts: what fell from their lips, shrubs in the cracks and grass
 for (const { pts } of edges()) for (const [x0, z0, a, b] of pts) { const q = rnd(), d = 0.35 + 2.6 * rnd() ** 1.4, x = x0 + a * d, z = z0 + b * d; if (P.underSky(x, z, 0.15) || q > 0.62) continue; const y = Math.min(skinAt(x, z), skinAt(x + 0.3, z), skinAt(x, z + 0.3), skinAt(x - 0.3, z)); if (Math.abs(skinAt(x + 0.5, z) - skinAt(x - 0.5, z)) + Math.abs(skinAt(x, z + 0.5) - skinAt(x, z - 0.5)) > 1.6) continue
   if (q < 0.2) { const s = 0.14 + 0.5 * rnd() ** 2.2; if (d > s * 1.1) put(rocks[Math.floor(q * 15)], 'out', x, y - 0.1 * s, z, s, undefined, (rnd() - 0.5) * 1.1) } else if (q < 0.3) put(q < 0.285 ? 'wild_rooibos_bush' : 'searsia_lucida', 'out', x, y - 0.04, z, 0.45 + 0.9 * rnd()); else put('tussock', 'out', x, y - 0.02, z, 0.6 + 0.8 * rnd()) }
+// what one looks down on from the terrace's low wall: every upright break of the mountain's skin within 42 m gets a face of real rock as high as it is, and at its foot lies what fell from it
+{ let own = 9241; const r = () => { own = (own * 16807) % 2147483647; return own / 2147483647 }, T = P.RIM, FAR = 42, e = 0.45, all = [], set = []
+  for (let x = T.x0 - FAR; x <= T.x1 + FAR; x += 0.5) for (let z = T.z0 - FAR; z <= T.z1 + FAR; z += 0.5) {
+    const d = Math.hypot(Math.max(T.x0 - x, x - T.x1, 0), Math.max(T.z0 - z, z - T.z1, 0)); if (d > FAR || d < 2.4 || wild(x, z) < 0.5) continue
+    const a = (skinAt(x + e, z) - skinAt(x - e, z)) / (2 * e), b = (skinAt(x, z + e) - skinAt(x, z - e)) / (2 * e), s = Math.hypot(a, b); if (s < 0.9) continue
+    const n = [-a / s, -b / s], lo = skinAt(x + n[0], z + n[1]), hi = skinAt(x - n[0] * 0.9, z - n[1] * 0.9); if (hi - lo > 0.75 + 0.75 * smooth(10, 30, d)) all.push({ x, z, n, lo, hi, d, size: Math.min(1.15, (hi - lo + 0.3) / 4.4) })
+  }
+  all.sort((p, q) => q.size / (1 + q.d / 30) - p.size / (1 + p.d / 30))
+  for (const q of all) {
+    const s = q.size * (0.92 + 0.3 * r()), wide = 3.1 * s; if (set.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < (0.55 + 0.5 * smooth(8, 26, q.d)) * (wide + o.wide) + 0.15) || P.underSky(q.x, q.z, wide + 0.4)) continue; set.push({ ...q, wide })
+    put('namaqualand_cliff_01', 'out', q.x - q.n[0] * 0.15 * s, q.lo - 0.25 * s - 0.1, q.z - q.n[1] * 0.15 * s, s, Math.atan2(q.n[0], q.n[1]) + 0.5 * (r() - 0.5), 0.12 * (r() - 0.5))
+    for (let k = 0, m = 1 + Math.floor((q.d < 14 ? 5 : q.d < 26 ? 2.5 : 1) * r()); k < m; k++) { const o = 0.75 + 0.6 * s + 1.3 * r() ** 1.6, t = (r() - 0.5) * wide * 1.6, x = q.x + q.n[0] * o - q.n[1] * t, z = q.z + q.n[1] * o + q.n[0] * t, g = 0.09 + 0.34 * r() ** 2.6 * (0.5 + s); if (P.underSky(x, z, 0.6) || wild(x, z) < 0.3) continue; put(rocks[Math.floor(r() * 3)], 'out', x, Math.min(skinAt(x, z), skinAt(x + 0.2, z), skinAt(x, z + 0.2), skinAt(x - 0.2, z), skinAt(x, z - 0.2)) - 0.1 * g, z, g, r() * 6.283, (r() - 0.5) * 1.1) }
+  }
+  console.log('faces of rock round the terrace', set.length) }
 // outcrops: the shoulders of the crag, and either side of the way in
 for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { const x = s * (41 + k * 13 + 4 * rnd()), z = W.zc - W.half - 3 - 48 * Math.min(1, k / 4.2) ** 1.3 - 3 * rnd(); put('namaqualand_cliff_02', 'out', x, landY(x, z + 6) - 2.5, z, 1.5 + 0.8 * rnd(), s * (-0.5 - 0.25 * rnd())) ; put('namaqualand_cliff_01', 'out', x + s * 7, landY(x + s * 7, z + 9) - 1, z + 5, 1.3 + 0.8 * rnd(), s * -0.6) }
 for (const s of [-1, 1]) for (let k = 0; k < 9; k++) { const x = s * (35 + (k % 3) * 10 + 3 * rnd()), z = W.zc - W.half - 1 - (k % 3) * 3.2 - Math.floor(k / 3) * 3.5; put(k & 1 ? 'namaqualand_cliff_02' : 'namaqualand_cliff_01', 'out', x, 15 + Math.floor(k / 3) * 9.5 - (k % 3) * 2.5, z, (k & 1 ? 1.5 : 2.6) + 0.5 * rnd(), s * (-0.25 - 0.5 * rnd())) }
