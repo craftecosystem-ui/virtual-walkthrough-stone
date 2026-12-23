@@ -35,6 +35,8 @@ for (const [size, view] of Object.entries(SIZES)) {
   await step('inside', async () => {
     p = await page(`/gallery?${stone ? 'hour=day&noarrival&' : ''}lang=en&noanalytics&autostart`); await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 180000, polling: 300 }); await wait(stone ? 3500 : 16000); await shot(p, 'inside')
   })
+  // the names on the plan, by the letters as the browser draws them
+  const names = async (q, what) => { const bad = await q.evaluate(() => { const out = []; for (const svg of [...document.querySelectorAll('.ui-map__svg, .st-plan')].filter((e) => e.getClientRects().length)) { const f = svg.getBoundingClientRect(), t = [...svg.querySelectorAll('.st-name')].map((e) => [e.textContent, e.getBoundingClientRect()]); t.forEach(([n, a], i) => { if (a.left < f.left || a.right > f.right || a.top < f.top || a.bottom > f.bottom) out.push(n + ' leaves the plan'); for (const [m, b] of t.slice(i + 1)) { const x = Math.min(a.right, b.right) - Math.max(a.left, b.left), y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (x > 0 && y > Math.min(a.height, b.height) * 0.3) out.push(n + ' on ' + m) } }) } return out }); say(!bad.length, `the names on the plan stand clear (${what})`, bad.join('; ')) }
   const has = (sel) => p.$eval(sel, (e) => !!(e.offsetWidth || e.getClientRects().length)).catch(() => false), tap = async (sel) => { if (!(await has(sel))) return false; await p.$eval(sel, (e) => e.click()); return true }
   const fold = async () => { if (!desk && !(await has('.ui-hud__fold.is-open'))) await tap('.ui-hud__phone-only[aria-expanded]') }
   const esc = async () => { await p.keyboard.press('Escape'); await wait(500) }
@@ -52,7 +54,7 @@ for (const [size, view] of Object.entries(SIZES)) {
   if (stone && p && !p.isClosed()) {
     await step('map', async () => {
       if (!(await has('.ui-map__card'))) await p.keyboard.press('m'); await wait(700); say(await has('.ui-map__card'), `the map opens on a ${size}`); await tap('[data-map=whole]'); await wait(500); await shot(p, 'map-whole'); await tap('[data-map=round]'); await wait(500); say(await has('.st-disc'), `the round map on a ${size}`); await shot(p, 'map-round')
-      await tap('[data-map=full]'); await wait(900); await shot(p, 'map-full'); await esc(); await tap('[data-map=whole]'); await wait(300)
+      await tap('[data-map=full]'); await wait(900); await names(p, 'en, full plan'); await shot(p, 'map-full'); await esc(); await tap('[data-map=whole]'); await wait(300)
       const was = await p.evaluate(() => window.__museum.engine.visitor.pos.x); await p.evaluate(() => document.querySelector('.ui-map__zone[data-room=nave]').dispatchEvent(new MouseEvent('click', { bubbles: true }))); await wait(6000); const now = await p.evaluate(() => window.__museum.engine.visitor.pos.x); say(now > 38 && was < 38, `a room on the map takes one there on a ${size}`, `${was.toFixed(0)} to ${now.toFixed(0)}`); await shot(p, 'nave')
     })
     // the side panel: everything in one place, and one walks on beside it
@@ -73,7 +75,7 @@ for (const [size, view] of Object.entries(SIZES)) {
       if (id === 'game-hunt') { await q.$eval('.he-text .st-go', (e) => e.click()); await wait(2500); const open = await q.$('.ui-drawer .hc'); say(!!open, 'the hunt goes on in the side panel'); await shot(q, 'hunt') }
       await q.close() } })
     await step('film', async () => { const q = await page('/gallery?hour=day&lang=en&noanalytics&autostart&tour'); await q.waitForFunction(() => window.__museum?.store.getState().stage === 'film', { timeout: 120000, polling: 300 }); await wait(13000); await shot(q, 'film'); await q.close() })
-    for (const l of ['hi', 'bn']) await step(l, async () => { const q = await page(`/gallery?hour=day&lang=${l}&noanalytics&autostart&noarrival`); await q.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 120000, polling: 300 }); await wait(4000); await shot(q, 'inside-' + l); await q.keyboard.press('h'); await wait(900); await shot(q, 'help-' + l); await q.evaluate(() => localStorage.clear()); await q.close() })
+    for (const l of ['hi', 'bn']) await step(l, async () => { const q = await page(`/gallery?hour=day&lang=${l}&noanalytics&autostart&noarrival`); await q.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 120000, polling: 300 }); await wait(4000); await shot(q, 'inside-' + l); await names(q, l); await q.keyboard.down('Shift'); await q.keyboard.press('m'); await q.keyboard.up('Shift'); await wait(900); await names(q, l + ', full plan'); await shot(q, 'map-full-' + l); await q.keyboard.press('Escape'); await wait(500); await q.keyboard.press('h'); await wait(900); await shot(q, 'help-' + l); await q.evaluate(() => localStorage.clear()); await q.close() })
     // another picture quality: the museum is loaded again and one stands where one stood
     await step('switching', async () => {
       const q = await page('/gallery?hour=day&lang=en&noanalytics&autostart&noarrival'); await q.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 120000, polling: 300 }); await wait(2500); await q.evaluate(() => window.__museum.teleport(12, 24, 40)); await wait(500)
