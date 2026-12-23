@@ -40,12 +40,17 @@ interface Feature { id: string; title: string; body: string; image: string; pair
 const FEATURES: Feature[] = [
   { id: 'film', large: true, title: 'A film through the mountain', body: 'Sit back and be carried from the canyon to the falls, with captions that can be read aloud. Pause it, move along it, or step out and walk from wherever it has brought you.', image: 'f-film', link: { href: '/gallery?autostart&tour', label: 'Start the film' } },
   { id: 'rain', large: true, title: 'Let it rain', body: 'Call up the clouds at any hour. The stone darkens and shines, rings spread over the moat, and it is dry again the moment you step under a roof.', image: 'f-rain' },
+  { id: 'guide', large: true, title: 'Be shown round', body: 'Take the guided tour and you are walked from room to room, told what to look at, and waited for. Pause it, skip a stop, or wander off and be led back.', image: 'f-guide', link: { href: '/gallery?autostart&guided', label: 'Take the tour' } },
+  { id: 'aloft', large: true, title: 'Rise above it', body: 'Be lifted over the tower, over the pool or over the whole mountain, turn it under you, and be set down where you stood.', image: 'f-aloft' },
   { id: 'body', title: 'A world with weight', body: 'Run, jump, climb a ledge, dive from the lip of the falls and swim out again. The water gives way round you, and you leave wet footprints on the stone.', image: 'f-swim' },
   { id: 'piece', title: 'Every work in your hands', body: 'Open a sculpture, turn it, come close enough to see the chisel, and read what is known of it.', image: 'f-piece' },
+  { id: 'closer', title: 'A closer look', body: 'Bring the surface of any work up to sixteen times nearer, with a lamp to bring out the relief and a measure in centimetres where its true size is known.', image: 'f-closer' },
+  { id: 'trail', title: 'Find the animals', body: 'A trail for families: eight animals hidden among the works, each with a clue. Find them all and keep the page as a picture.', image: 'f-trail' },
   { id: 'making', title: 'See it done, then try it', body: 'Splitting, carving, piercing, turning and inlay are shown step by step. Then carve a block, design a flower in marble, or mend a broken figure yourself.', image: 'f-game' },
   { id: 'light', title: 'Your own hour of the day', body: 'The mountain opens in the light outside your window. Take hold of the sun and draw it along its curve to see evening come down the Nave.', image: 'hero-gold', pair: { image: 'hero-night', labels: ['Evening', 'Night'] } },
   { id: 'lamp', title: 'A lamp in the dark', body: 'Carry a lamp through the halls at night, and hold it close to a carving to bring out its depth.', image: 'f-lamp' },
   { id: 'india', title: 'Where the stone comes from', body: 'A map of India stands in relief on the wall of the court, with a stud for each place whose carving is shown here.', image: 'f-india' },
+  { id: 'views', title: 'Twelve views to stand in', body: 'Photo mode takes you to the best places in the best light, from rain in the court to the ringed dome, and puts yours back when you leave.', image: 'f-views' },
   { id: 'passport', large: true, title: 'Seals cut in stone', body: 'Everything you finish leaves a seal in your passport. Save the page as a picture.', image: 'f-passport' },
   { id: 'photo', large: true, title: 'Photographs worth keeping', body: 'Hold still and the light is traced again from exactly where you stand, bounce by bounce.', image: 'f-photo' },
 ]
