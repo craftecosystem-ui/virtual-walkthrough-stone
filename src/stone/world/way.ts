@@ -60,13 +60,19 @@ export class Way {
   *search(from: Spot, asked: Spot): Generator<void, Route | null> {
     // to another storey, or far round: from door to door and stair to stair as the plan has them, finding the way across each floor between
     const legs = this.plan.ways(from, asked), path: Spot[] = []; let a = from
-    if (!legs.length || away(from, asked) < 25) { const r = yield* this.across(from, asked); if (!legs.length || r?.whole) return r }
+    if (!legs.length || away(from, asked) < 25) { const r = yield* this.either(from, asked); if (!legs.length || r?.whole) return r }
     for (const { path: steps } of legs) {
-      if (away(a, steps[0]) > 0.8) { const leg = yield* this.across(a, steps[0]); if (!leg?.whole) return leg ? { path: [...path, ...leg.path], whole: false } : path.length ? { path, whole: false } : null; path.push(...leg.path, ...steps.slice(1)) } else path.push(...steps)
+      if (away(a, steps[0]) > 0.8) { const leg = yield* this.either(a, steps[0]); if (!leg?.whole) return leg ? { path: [...path, ...leg.path], whole: false } : path.length ? { path, whole: false } : null; path.push(...leg.path, ...steps.slice(1)) } else path.push(...steps)
       a = path[path.length - 1]
     }
     if (away(a, asked) < 0.05) return { path, whole: true }
-    const last = yield* this.across(a, asked); return last ? { path: [...path, ...last.path], whole: last.whole } : { path, whole: false }
+    const last = yield* this.either(a, asked); return last ? { path: [...path, ...last.path], whole: last.whole } : { path, whole: false }
+  }
+  /** From here to there; and if that finds no way, from there to here: out of a small room with its door on the far side the way is short, into it long. */
+  private *either(from: Spot, asked: Spot): Generator<void, Route | null> {
+    const r = yield* this.across(from, asked), goal = r && !r.whole ? this.beside(asked) : null; if (!goal) return r
+    const back = yield* this.across(goal, from); if (!back?.whole) return r
+    const last = back.path[back.path.length - 1]; return Math.hypot(last.x - from.x, last.z - from.z) > 0.7 ? r : { path: [...back.path.slice(0, -1).reverse(), goal], whole: true }
   }
   private *across(from: Spot, asked: Spot): Generator<void, Route | null> {
     this.around(from.x, from.z); const goal = this.beside(asked) ?? asked, whole = goal !== asked || !Number.isNaN(this.stand(asked.x, asked.z, asked.y))

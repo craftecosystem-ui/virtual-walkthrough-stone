@@ -49,3 +49,6 @@ test('a search never holds a frame up for long', () => {
   const worst = [[at(20, 6), at(-20, -4)], [at(0, 34), { x: 20, y: 43, z: 50 }], [at(0, 120), at(0, 60)], [at(0, -108), at(-29, -160)]].map(([a, b]) => { const s = new Way(c).search(a, b); let most = 0, all = 0; for (;;) { const t = performance.now(), r = s.next(), d = performance.now() - t; most = Math.max(most, d); all += d; if (r.done) return [most, all] } })
   console.log(worst.map(([m, a]) => `${m.toFixed(1)} of ${a.toFixed(0)} ms`).join(', ')); assert.ok(worst.every(([m]) => m < 60))
 })
+test('from the hall into the tower, whose door is on its far side beyond the moat', () => {
+  for (const [a, b] of [[at(11, -51), at(-2.8, -3.4)], [at(-14, -50), at(2.4, -6.3)], [at(0, -47), at(0, -2)]]) { const w = walk(a, b); assert.equal(w.bad, ''); assert.ok(w.r!.whole && Math.hypot(w.b.p.x - b.x, w.b.p.z - b.z) < 0.5, say(w.b.p)) }
+})

@@ -5,9 +5,9 @@ import * as THREE from 'three'
 import { checkFit, dimsOf, footOf, obstacles, standUnder } from '../../src/stone/content/fit'
 import { bundledContent } from '../../src/stone/content/seed'
 import { openCollider } from '../../src/stone/world/collide'
-import { groundY, MUSEUM } from '../../src/stone/world/plan'
+import { groundY, MUSEUM, SLOT_BY_ID } from '../../src/stone/world/plan'
 import { placesOf } from '../../src/stone/world/twins'
-import { rounds, standOf, type Foot } from '../../src/stone/world/stand'
+import { rounds, standOf, wallBehind, type Foot } from '../../src/stone/world/stand'
 
 const slot = { x: 10, z: -4, yaw: 90, r: 0.9 }
 
@@ -25,6 +25,13 @@ test('nobody can walk through any part of a stand', () => {
     const x = (i / 20) * (s.along - s.across), wx = slot.x + x * Math.cos(th) + z * Math.sin(th), wz = slot.z - x * Math.sin(th) + z * Math.cos(th)
     assert.ok(all.some((o) => Math.hypot(wx - o.x, wz - o.z) <= o.r + 0.02), `open at ${x.toFixed(2)}, ${z.toFixed(2)}`)
   }
+})
+
+test('no slit behind a long stand holds a body fast', () => {
+  const s = SLOT_BY_ID['hall-ww2'], wall = wallBehind(s); assert.ok(Math.abs(wall - 1.3) < 0.03, String(wall))
+  const all = rounds(s, { along: 2.38, across: 0.734 }); for (let z = -1.6; z <= 1.6; z += 0.1) assert.ok(all.some((o) => Math.hypot(-26.8 - o.x, s.z + z - o.z) < o.r), `open at ${z.toFixed(1)}`)
+  assert.ok(all.every((o) => Math.hypot(s.x + 1.4 - o.x, s.z - o.z) > o.r), 'nothing is lost in front')
+  assert.equal(wallBehind({ x: 0, z: 60, yaw: 0, r: 1 }), Infinity)
 })
 
 const shown = bundledContent().pieces, all = shown.flatMap((p) => placesOf(p, shown).map((s) => ({ p, s, st: standUnder(p, s), on: obstacles(p, s) })))
