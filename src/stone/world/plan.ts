@@ -258,7 +258,7 @@ for (const s of [-1, 1]) {
   for (const [i, z] of [-67, -85].entries()) slot(`hall-${d}${i + 7}`, 'hall', s * 12, z, yaw, 'plinth', 0.55)
   for (const [i, z] of [-61, -85].entries()) slot(`hall-${d}${i + 9}`, 'hall', s * 18, z, yaw, 'plinth', 0.55)
   for (const [i, z] of [-25.9, -13.1, 31.7].entries()) slot(`cloister-${d}${i + 5}`, 'court', s * (COURT.x - 1.5), z, yaw, 'low', 0.7)
-  for (const [i, z] of [WELL.zc + 24.5, WELL.zc - 24.5].entries()) slot(`well-${d}${i + 8}`, 'stepwell', s * 28.6, z, yaw, 'plinth', 0.6)
+  for (const [i, z] of [WELL.zc + 24.3, WELL.zc - 24.3].entries()) /* clear of the pavilions' steps */ slot(`well-${d}${i + 8}`, 'stepwell', s * 28.6, z, yaw, 'plinth', 0.6)
 }
 slot('hall-e6', 'hall', 12, -79, 270, 'plinth', 0.6)
 // fourth: two in the middle of the Bazaar, which holds the workshop's own collection, and room for what stood there before
