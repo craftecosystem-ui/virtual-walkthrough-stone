@@ -1,0 +1,306 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-kit/assets/divider-dark.svg">
+  <img src="readme-kit/assets/divider-light.svg" width="100%" alt="">
+</picture>
+
+# <img src="readme-kit/assets/icons/map.svg" width="32" align="top" alt="">&nbsp; Museum guide
+
+How the carved mountain is laid out and how to change it: the rooms, the works, the light, the demonstrations and
+games, the Bazaar, sound, live visitors and headsets. Curators change works, labels, the film and the opening hour in the
+studio (`/admin`); this guide is for the code and for what the app is built with. How the stone and the light are made
+is in [DESIGN.md](DESIGN.md), and the visitor's side in full in [VISITING.md](VISITING.md).
+
+| Section | What it covers |
+|---|---|
+| [Controls and URL parameters](#controls-and-url-parameters) | mouse, keys, touch, gamepad, links and switches |
+| [Pages outside the 3D view](#pages-outside-the-3d-view) | landing, guide, credits, QR labels, the Bazaar's pages |
+| [The building](#the-building) | the thirteen places, coordinates and dimensions |
+| [The works](#the-works) | the collection, its three gatherings, licences, adding one |
+| [Project structure](#project-structure) | where each part lives |
+| [Light and graphics](#light-and-graphics) | the hours, rain, picture quality, what is downloaded when |
+| [Demonstrations, games and the passport](#demonstrations-games-and-the-passport) | the twelve things to do, masons' marks, moments, the film |
+| [The Bazaar](#the-bazaar) | listings, enquiries, commissions |
+| [Map and side panel](#map-and-side-panel) | the plan, and everything the museum offers |
+| [Sound](#sound) | where the sounds come from, the size of each room |
+| [Other visitors, led tours, VR and AR](#other-visitors-led-tours-vr-and-ar) | the social and immersive layer |
+| [Validation scripts](#validation-scripts) | robots, pictures and measurements |
+| [Design assumptions](#design-assumptions) | what was decided, and what is not claimed |
+
+## Controls and URL parameters
+
+| Input | Action |
+|---|---|
+| Drag, **← →** | look round; the pointer is always free |
+| Click or tap the floor | walk there, round whatever stands in the way; a ring shows under the pointer and a ripple marks the goal |
+| **W A S D** | walk; with **Shift** run |
+| Wheel or pinch | look closer without moving, up to 2.5 times |
+| **Space** | jump, climb, rise in water |
+| **C** | dive |
+| Click a work, a demonstration, a game or a desk | walk up and open it; a second click opens it at once |
+| **E**, **Enter** | open what the pointer is on, or what is near and in front; `E` also takes the stair to the Rim |
+| **F** | the lamp |
+| **1 2 3** | day, evening, night |
+| **M**, **Shift M** | the map in the corner; the full plan |
+| **L T K G H** | works, things to do, passport, guest book, help |
+| **P** | photograph |
+| **+ −**, arrows, **N**, **Esc** | with a work open: nearer or further, turn, next work, step back |
+
+A gamepad walks and looks with its sticks; A opens, B goes back, X jumps. The full table, with touch, is in
+[VISITING.md](VISITING.md#controls), and the reasons in [ERGONOMICS.md](ERGONOMICS.md).
+
+| Link or switch | Effect |
+|---|---|
+| `/gallery#object=<id>` | opens a work; `#piece=<id>` and `?piece=<id>` do the same |
+| `/gallery#zone=<id>` | stands in a room; `?room=<id>` does the same |
+| `/gallery#do=<station>` | stands before a demonstration, a game or the Bazaar's desk |
+| `?at=x,z,yaw,pitch` | stands on a spot; *Copy a link to this spot* in the side panel writes one |
+| `?hour=day`, `gold` or `night` | fixes the light |
+| `?lang=hi` or `bn` | opens the museum or `/guide` in Hindi or Bengali |
+| `?autostart` | skips the entry screen; with `&tour` the film plays |
+| `?noarrival` | with `autostart`, skips the flight in |
+| `?quality=low`, `medium` or `high` | fixes the picture quality and the resolution |
+| `?nolive`, `?noanalytics` | no other visitors; no visit counts |
+| `?shots` | hides everything but the picture |
+
+`readLink()` in `src/stone/ui/session.ts` reads the links, `src/stone/ui/StoneApp.tsx` the switches.
+
+## Pages outside the 3D view
+
+| Page | What |
+|---|---|
+| `/` | landing page, with real pictures of the rooms from `public/brand/landing` |
+| `/guide` | every room and work as a page to read, search or print, in three languages; labels stay in English |
+| `/gallery/<slug>`, `/e/<slug>` | another published exhibition in the same building |
+| `/qr/object/<id>`, `/qr/zone/<id>` | printable labels that open a work or a room |
+| `/credits` | every scan, texture, sky, sound and survey with its author and licence |
+| `/makers/<id>` | a maker's page, once the workshop has written one; none has been invented |
+| `/bazaar`, `/bazaar/<id>`, `/bazaar/basket`, `/bazaar/commission` | the Bazaar without 3D |
+| `/bazaar/pay/<token>` | a bill, for whoever holds its link |
+| `/privacy` | what is kept about a visit, an account and an enquiry |
+| `/admin` | the curators' studio |
+
+## The building
+
+Everything comes from `src/stone/world/plan.ts`: one unit is one metre, north is −z, and visitors come in from the south. The
+names are in `ZONES`, the stands in `SLOTS`, the things to do in `STATIONS`.
+
+| Id | Place | Size and character | Works |
+|---|---|---|---:|
+| `cleft` | The Cleft | a winding canyon, from z 134 to 40 | · |
+| `court` | Court of the Monolith | 68 × 80 m, walls 36 m; a tower 31 m high in a moat, cloisters along the sides | 22 |
+| `sanctum` | The Sanctum | a cell inside the tower, with one flame and one figure | 1 |
+| `hall` | Hall of Pillars | 54 × 54 m, 11 m high, sixty-four pillars and eight light wells | 31 |
+| `nave` | The Nave | 56 m long, ribbed vault, west window | 17 |
+| `marble` | The White Gallery | 60 m of white marble that ends in a rotunda under a dome | 30 |
+| `workshop` | The Workshop | 36 × 16 m; six demonstrations at the benches | 6 |
+| `bazaar` | The Bazaar | 36 × 16 m, dyed cloth under the ceiling, the workshop's own pieces | 15 again |
+| `stepwell` | The Descent | 64 m across, five tiers of 3 m down to a pool, the great fall behind it | 24 |
+| `frieze` | The Gallery of Reliefs | 48 × 14 m, sixteen great panels carved after works of the collection | 3 |
+| `colossus` | Court of the Colossus | a Buddha 15 m high, after a Gandharan figure in the collection, in a niche of 19 m | · |
+| `star` | The Star Chamber | 24 m across, gold stars on a blue dome, a midday beam on the sun god | 9 |
+| `rim` | The Rim | a terrace 43 m up, over the whole palace | 3 |
+
+The numbers count each work once, in the room of its own stand. The workshop's fifteen pieces stand twice: in the
+Bazaar, where they are offered, and in a gallery (`src/stone/world/twins.ts`). There are 161 stands in all. The court opens to the hall, the
+Nave and the Workshop on the east, the White Gallery and the Bazaar on the west; the hall opens to the Descent, and the Descent to
+the Star Chamber and the Gallery of Reliefs, which ends at the Colossus. The stair to the Rim is in the court's south-east corner.
+
+After any change to the building, carve, light and check it again:
+
+```bash
+node --max-old-space-size=9000 scripts/world/bake.mjs --rays 64
+npx tsx scripts/world/scatter.mjs <folder of downloaded glTFs>
+npx tsx scripts/world/collide.mjs
+npx tsx scripts/world/check.mjs
+npx tsx scripts/world/roam.mjs 280
+```
+
+The bake keeps every processor core busy for minutes. For one new stand, `scripts/world/bake.mjs --probes` traces only the light where things
+stand.
+
+## The works
+
+`src/stone/world/collection.ts`, with `collection-2.ts` and `collection-3.ts`, holds the 146 works the museum opens with. Each says
+where it stands, how tall it is shown, who scanned it and under which licence. Curators' published edits win over these files.
+
+| Gathering | Works | Rule |
+|---|---|---|
+| The workshop | 15 | described only by what can be seen. Twelve are `confirmed: false` and say so; the elephant, the owl and the peacock are confirmed as stone |
+| India and its neighbours, the world | 131 | title, place, date and material as their own museum or scanner states them |
+
+| Licence | Works | What it asks |
+|---|---:|---|
+| CC BY 4.0 | 89 | credit wherever the work is shown; three of them are shown by permission |
+| CC0 | 42 | nothing; credited all the same |
+| Workshop | 15 | the workshop's own |
+
+Three Egyptian statues have pages that say CC BY and a text that asks for study use only. The museum's owner states that they have
+permission to show them (`cleared` in `src/stone/world/sources.json`). They are looked at here and never handed over as files: their panels offer
+no view in one's own room (`BY_PERMISSION` in `collection.ts`). Links, authors and licences are read from each source page by
+`scripts/pieces/sources.mjs` and checked by `tests/unit/stone-collection.test.ts`.
+
+To add a work, follow [CONTENT_CAPTURE.md](CONTENT_CAPTURE.md).
+
+| Field | Meaning |
+|---|---|
+| `id`, `title`, `place`, `date`, `material`, `text` | the label; empty when nobody has said |
+| `slot` | a stand in `SLOTS`; one work each |
+| `height`, `real` | height as shown, and the true height when it is known, in metres |
+| `model` | `/pieces/<id>` for a built-in work, or a file from the media library |
+| `credit`, `license`, `source` | shown on the work's panel, on `/credits` and on its card |
+| `confirmed` | `false` shows the note that the workshop has not confirmed it |
+| `held` | keeps it out of the public museum |
+| `mount` | a bronze cup for a work that ends in a point or an uneven break |
+
+## Project structure
+
+| Path | What it holds |
+|---|---|
+| `src/stone/world` | the plan and the collection, touch, the body, the way a click walks; pure data and sums |
+| `src/stone/engine` | the renderer, walking, water, rain, cloth, birds and fish, the photograph |
+| `src/stone/ui` | everything drawn over the picture: entry, toolbar, side panel, work panel, map, film, options |
+| `src/stone/sky` | where the sun stands for the visitor, and the light that gives |
+| `src/stone/sound` | the soundscape and the spoken captions |
+| `src/stone/making`, `src/stone/games` | the demonstrations, the games and the masons' marks |
+| `src/stone/market`, `app/bazaar` | the Bazaar |
+| `src/stone/live-visitors`, `src/stone/xr` | other visitors and led tours; headsets and one's own room |
+| `src/stone/content` | what is on show: rules, loading, the studio's preview |
+| `src/stone/i18n` | English, Hindi and Bengali |
+| `src/admin`, `src/server`, `app/api` | the studio and its server |
+| `src/museum` | parts kept from the older museums: the API client, analytics, error reports, the deep zoom viewer |
+| `scripts/world`, `scripts/pieces` | carve and light the rooms; prepare the scans |
+| `scripts/look`, `scripts/games`, `scripts/making`, `scripts/sound` | look at, play and measure the result; make pictures and sounds |
+
+## Light and graphics
+
+| Part | How |
+|---|---|
+| Hours | bounced light is traced beforehand for day, evening and night, and blended to the height of the real sun at the visitor's clock and place. The height is real, the direction is not |
+| Direct sun | one shadow map for each sun, drawn when the hour changes |
+| Rain | grey sky, streaks, wet stone and rings on the water, only where no roof is above; the stored light is a dry day's, dimmed |
+| Lamp | `F` lights the way and brings out the carving; on an open work it can be moved |
+| Water | ripples, splashes and bubbles answer the visitor (`src/stone/engine/water.ts`) |
+| Photograph | the view is held still and path-traced, 48 passes, 96 on High; on Low the view is saved as it is |
+
+The walking view reads stored light. It is not real-time ray tracing and must not be described as such.
+
+| | Low | Medium | High, Ultra |
+|---|---|---|---|
+| Canvas pixels to a page point, at most | 1 | 1.25 | 2 |
+| Stone textures | 512 | 1024 | 2048 |
+| Edge smoothing | 2 samples | 4 | 4 |
+| Sun's shadow map | 2048 | 4096 | 4096 |
+| Mirror in the water | none | half size | three quarters |
+| Contact shade in corners | off | on | on |
+| Close copy of a work within | 9 m | 26 m | 40 m |
+| Whole scan of a work within | · | 7 m | 14 m |
+
+- **Auto** judges the machine once (`detectTier()` in `src/stone/ui/prefs.ts`). Below about 48 frames a second the resolution steps down, never
+  under one pixel to a page point; after that the water gives way. **A level the visitor picks is pinned**: nothing gives way.
+- **Ultra** draws the same picture as High: any level the visitor picks is held at full resolution, and only Auto steps down. Changing the level loads the museum again and puts the visitor back where they stood.
+- **Every frame is whole.** Older frames are not blended in, so nothing smears. Opening a work brings the picture back to the screen's full size, and it stays there while the work is open.
+
+What is downloaded, and when:
+
+| File | All works | When |
+|---|---:|---|
+| `<id>.far.glb`, light copy | 20 MB | on the loading screen |
+| `<id>.glb`, close copy | 104 MB | the first rooms on the loading screen, the others in the background, nearest room first; on Low, as one walks |
+| `<id>.full.glb`, every triangle of the scan | 750 MB | as one comes near on Medium and High, and when a work is opened |
+
+The order is kept by `engine/rooms.ts`: it is asked again before every file, so it turns with the visitor. Only the order differs; no file is made smaller. A jump to
+another room stays dark until all that is seen from there stands in it (`whole` in `engine.ts`, `cut()` in `ui/session.ts`), for 25 seconds at most. With the browser's data
+saver on, close copies arrive as one walks. A file that fails is asked for again when its work is met. `scripts/look/rooms.mjs` checks all this in a browser.
+
+## Demonstrations, games and the passport
+
+| Station | Where | What |
+|---|---|---|
+| `making-quarry` | Workshop | Splitting the rock |
+| `making-figure` | Workshop | Block to figure |
+| `making-jali` | Workshop | The pierced screen |
+| `making-lathe` | Workshop | The turned vessel |
+| `making-inlay` | Workshop | Stone set in stone |
+| `making-gold` | Workshop | Gold set in stone |
+| `game-carve` | Workshop | Carve: take up the chisel |
+| `game-hunt` | Court | The Mason's Eye: find a sculpture from one small detail |
+| `game-mend` | Nave | Mend: put a broken sculpture back together |
+| `game-inlay` | White Gallery | The Inlay Table: design a flower in coloured stone |
+| `game-atlas` | Descent | Where in the World: send each sculpture home |
+| `market-desk` | Bazaar | the Bazaar's counter |
+
+A demonstration runs in the room for about a minute, with its steps and sources beside it (`src/stone/making/words.ts`). A game covers the view and the
+museum rests until it is closed. Each is downloaded only when someone comes to it.
+
+- **Passport.** 25 seals: thirteen places and twelve things done. It stays on the device (`src/stone/ui/passport.ts`).
+- **Masons' marks.** Twelve are cut into corners of the mountain; the passport gives clues, and two have to be swum to (`src/stone/world/marks.ts`).
+- **Moments.** Five that can be had again, each in its best light: the arrival, the pigeons, the Nave, the fall, the Rim (`src/stone/world/moments.ts`).
+- **The film.** 67 stops in 6 minutes 22 seconds, from day to night; the first 58 seconds are the arrival. It can be paused, moved along and read aloud. Curators can replace it in the studio.
+- **Demonstrations, games and the Bazaar are in English only.** The Hindi and Bengali of everything else are machine drafts.
+
+## The Bazaar
+
+| Part | How |
+|---|---|
+| What is offered | the workshop's own pieces only. A museum's scan, a piece on hold and anything named ivory are refused on save, on publishing, on reading and on enquiry (`src/stone/market/rules.ts`) |
+| Prices | the fifteen opening prices are the museum's estimates, in rupees, shown as "About ₹…". Nobody can pay one |
+| Enquiry | a basket, a message and a way to reply; the visitor gets a short number, the workshop answers from **/admin → Bazaar** |
+| Commission | a figure, vessel, screen, panel or tablet, 10 cm to 3 m high, with stone and finish. A wish, not a promise |
+| Payment | built and off, because no payment company's keys are set: [PAYMENTS.md](PAYMENTS.md) |
+
+## Map and side panel
+
+The map stands at the lower left, as the whole plan or as a round map that turns with the visitor; `Shift M` opens it over the screen, and a room
+tapped there is a room travelled to. It draws itself from `plan.ts` (`src/stone/ui/plan2d.ts`), so a new room appears by itself; its name needs
+a place in `src/stone/ui/planNames.ts`. The side panel lists everything the museum offers from one array, `ENTRIES` in `src/stone/ui/Panel.tsx`:
+works, things to do, passport, film, a map of India, light and rain, lamp, picture quality, sound, moments, photograph, cards, links, live visitors,
+guest book, account, headset and help.
+
+## Sound
+
+`src/stone/sound` plays the footsteps, water, wind, birds, wings and tools in `public/sound`, which were generated with ElevenLabs, and makes the
+rest in the browser.
+How long a room rings is worked out from its size and stone in `rooms.ts`, not picked by ear. The film's captions can be read
+aloud by the device's own voice. Sound credits are on `/credits`. The loudness has been measured by a robot; nobody has judged the mix with headphones.
+
+## Other visitors, led tours, VR and AR
+
+| Feature | State |
+|---|---|
+| Other visitors | small lights without names. Hidden until `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set |
+| Led tours | a signed-in curator leads; others follow, chat and raise a hand. The docent's messages are signed. Also needs `LIVE_TOKEN_SECRET` |
+| VR | the button appears where the browser offers a headset. Tried in Meta's emulator only; nobody has worn it. [src/stone/xr/README.md](../src/stone/xr/README.md) |
+| A work in one's own room | from a work's panel, on phones that can (`src/stone/xr/ar.ts`). Not tried by hand on a phone |
+
+How a tour proves who leads it is in [API.md](API.md#live-guided-tours--presence).
+
+## Validation scripts
+
+| Command | What it does |
+|---|---|
+| `npm test` | the unit tests in `tests/unit` |
+| `npx tsx scripts/world/roam.mjs 280` | robots walk, climb and swim at random; nobody may get stuck or fall out |
+| `npx tsx scripts/world/check.mjs` | finds holes in the palace |
+| `npx tsx scripts/world/sun.mjs` | finds sunlight that comes through rock |
+| `node scripts/pieces/winding.mjs` | finds models that face the wrong way |
+| `node scripts/look/play.mjs <base> <folder>` | plays a running production build with a real mouse and keys |
+| `node scripts/look/sky.mjs <base> <folder>` | the same for the time dial, travel and the collections |
+| `node scripts/look/shoot.mjs <folder>` | pictures from fixed places, with the graphics time of each |
+| `node scripts/look/trace.mjs <base> <folder>` | how bright every frame is, to find blinks |
+| `node scripts/look/cost.mjs <base>` | what each part of a frame costs |
+| `node docs/tools/capture-landing.mjs <base>` | takes the landing page's pictures again |
+
+The scripts in `scripts/look` need Chrome (`CHROME_PATH`) and a graphics chip. Frame times on an ordinary laptop have not been measured.
+
+## Design assumptions
+
+- The palace is imagined. It borrows ideas from rock-cut architecture, and copies no real place.
+- The land beyond the rim is a real survey of canyon country; the credits name it.
+- The great panels and the colossus are carved from the forms of scans in the collection; nothing is drawn in. Each opens the work it was carved after.
+- Nothing about the workshop's pieces is claimed until the workshop says it.
+- Holes in two scans were closed with plain stone, and this is recorded as the museum's own repair ([AUDIT.md](AUDIT.md)).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-kit/assets/footer-dark.svg">
+  <img src="readme-kit/assets/footer-light.svg" width="100%" alt="Made for the people who make things by hand. DC Handicrafts, IIT Kharagpur, The Carved Mountain.">
+</picture>

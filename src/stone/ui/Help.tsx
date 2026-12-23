@@ -13,7 +13,7 @@ import { hasVoice, onVoices, Speaker } from './voice'
 
 const DESK: [Key, Key | null, string[]][] = [
   ['keys.look', 'help.drag', []], ['keys.walk', null, ['W', 'A', 'S', 'D', '↑', '↓']], ['help.turn', null, ['←', '→']], ['help.run', null, ['Shift']], ['keys.jump', null, ['Space']], ['help.swim', null, ['Space', 'C']],
-  ['help.walkTo', 'help.clickFloor', []], ['help.details', 'help.clickWork', []], ['help.lean', 'help.wheel', []], ['help.nearby', null, ['E', 'Enter']], ['keys.stairs', null, ['E']], ['help.workKeys', null, ['←', '→', '+', '−', 'N']], ['torch.carry', null, ['F']], ['help.lamp', null, ['F']],
+  ['help.mouseLook', null, ['V']], ['help.walkTo', 'help.clickFloor', []], ['help.details', 'help.clickWork', []], ['help.lean', 'help.wheel', []], ['help.nearby', null, ['E', 'Enter']], ['keys.stairs', null, ['E']], ['help.workKeys', null, ['←', '→', '+', '−', 'N']], ['torch.carry', null, ['F']], ['help.lamp', null, ['F']],
   ['keys.hour', null, ['1', '2', '3']], ['help.map', null, ['M']], ['map.full', null, ['Shift', 'M']], ['help.worksTodo', null, ['L', 'T']], ['help.passBook', null, ['K', 'G']], ['help.photo', null, ['P']], ['help.tab', null, ['Tab']], ['sheet.close', null, ['Esc']],
 ]
 const TOUCH: [Key, Key][] = [['keys.look', 'help.dragFinger'], ['keys.walk', 'help.joystick'], ['help.walkTo', 'help.tapFloor'], ['keys.jump', 'help.jumpButton'], ['help.details', 'help.tapWork'], ['help.lean', 'help.pinch'], ['help.travel', 'help.tapRoom'], ['bar.film', 'help.routeButton']]

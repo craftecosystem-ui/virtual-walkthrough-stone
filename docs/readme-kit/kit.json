@@ -1,0 +1,205 @@
+{
+  "hero": {
+    "eyebrow": "DC Handicrafts · IIT Kharagpur",
+    "name": "The Carved Mountain",
+    "titleWrap": 17,
+    "tagline": "Walk through a palace cut out of one mountain, in the browser: sixty-four pillars, a pool to swim in, and 146 scanned works of stone.",
+    "chips": [
+      "Next.js 16",
+      "Three.js r188",
+      "WebXR",
+      "Postgres + S3",
+      "Vercel"
+    ],
+    "motifCaption": "quarry · chisel · polish · light",
+    "label": "The Carved Mountain: walk through a palace cut out of one mountain, in the browser, among 146 scanned works of stone"
+  },
+  "cards": {
+    "label": "What the museum does: walk, works, light, workshop, bazaar and curation",
+    "columns": 3,
+    "items": [
+      {
+        "icon": "map",
+        "tag": "Walk",
+        "title": "Thirteen places, one rock",
+        "body": "A canyon, a court with a tower, halls and galleries, a stepwell and the rim. Run, climb, swim and dive."
+      },
+      {
+        "icon": "landmark",
+        "tag": "Works",
+        "title": "146 scans to open and turn",
+        "body": "The workshop's fifteen pieces and 131 works from India and the world, each with its credit and licence."
+      },
+      {
+        "icon": "sparkles",
+        "tag": "Light",
+        "title": "The sun of your own hour",
+        "body": "Traced light for day, evening and night, rain, a lamp to carry, and a path-traced photograph."
+      },
+      {
+        "icon": "wrench",
+        "tag": "Workshop",
+        "title": "See it made, then try",
+        "body": "Six animated demonstrations, five games, twelve masons' marks to find and a passport of 25 seals."
+      },
+      {
+        "icon": "send",
+        "tag": "Bazaar",
+        "title": "Ask the workshop",
+        "body": "The workshop's own pieces, a basket, enquiries and commissions. Prices are estimates until confirmed."
+      },
+      {
+        "icon": "notebook-pen",
+        "tag": "Curate",
+        "title": "A studio for curators",
+        "body": "Move works, write labels, see the draft in the museum, publish it as a release, or go back to an old one."
+      }
+    ]
+  },
+  "pipeline": {
+    "label": "How a sculpture reaches a visitor: scan, prepare, place, publish, visit",
+    "stages": [
+      {
+        "icon": "camera",
+        "title": "Scan",
+        "sub": "The workshop's pieces, open museum scans"
+      },
+      {
+        "icon": "cpu",
+        "title": "Prepare",
+        "sub": "Three levels of detail, light on the stone"
+      },
+      {
+        "icon": "landmark",
+        "title": "Place",
+        "sub": "A stand in one of the rooms"
+      },
+      {
+        "icon": "notebook-pen",
+        "title": "Publish",
+        "sub": "A release from the curators' studio"
+      },
+      {
+        "icon": "globe",
+        "title": "Visit",
+        "sub": "The mountain in a browser"
+      }
+    ]
+  },
+  "pipeline:film": {
+    "label": "The guided film, from day to night: the Cleft and the court, the Workshop and the Bazaar, the Nave in evening sun, the Hall of Pillars, the reliefs and the colossus, and the Descent",
+    "hop": 1.2,
+    "stages": [
+      {
+        "icon": "map",
+        "title": "Arrive",
+        "sub": "The Cleft, the court, the tower"
+      },
+      {
+        "icon": "wrench",
+        "title": "Make",
+        "sub": "The Workshop, the Bazaar"
+      },
+      {
+        "icon": "sparkles",
+        "title": "Evening",
+        "sub": "The Nave, in a low sun"
+      },
+      {
+        "icon": "building-2",
+        "title": "Pillars",
+        "sub": "North, into the dark hall"
+      },
+      {
+        "icon": "landmark",
+        "title": "Giants",
+        "sub": "The reliefs, the colossus"
+      },
+      {
+        "icon": "cloud",
+        "title": "Water",
+        "sub": "The stepwell, at night"
+      }
+    ]
+  },
+  "stats": {
+    "label": "At a glance: thirteen places, sixty-four pillars, a tower 31 metres high, three languages",
+    "tiles": [
+      {
+        "icon": "building-2",
+        "kicker": "Places",
+        "value": "13",
+        "label": "From the Cleft to the Rim"
+      },
+      {
+        "icon": "landmark",
+        "kicker": "Pillars",
+        "value": "64",
+        "label": "In one hall, cut from the rock"
+      },
+      {
+        "icon": "layers",
+        "kicker": "Tower",
+        "value": "31",
+        "unit": "m",
+        "label": "Standing in the court's moat"
+      },
+      {
+        "icon": "languages",
+        "kicker": "Languages",
+        "value": "3",
+        "label": "English, Hindi and Bengali"
+      }
+    ]
+  },
+  "timeline": {
+    "label": "The museum so far, all on 23 December: the first rooms, a body that runs and swims, the museum online, the Bazaar's payments built, three new rooms and downloads finished before entry; the workshop's answers next",
+    "items": [
+      {
+        "date": "23 Dec",
+        "title": "First rooms",
+        "sub": "A palace from one plan"
+      },
+      {
+        "date": "23 Dec",
+        "title": "A body",
+        "sub": "Run, climb, swim, dive"
+      },
+      {
+        "date": "23 Dec",
+        "title": "Online",
+        "sub": "The shared database, a CDN"
+      },
+      {
+        "date": "23 Dec",
+        "title": "The Bazaar",
+        "sub": "Payment built, still off"
+      },
+      {
+        "date": "23 Dec",
+        "title": "Third cutting",
+        "sub": "Reliefs, colossus, stars"
+      },
+      {
+        "date": "23 Dec",
+        "title": "Steady picture",
+        "sub": "Every frame whole",
+        "now": true
+      },
+      {
+        "date": "Next",
+        "title": "Confirmed",
+        "sub": "Stone, sizes, real prices"
+      }
+    ]
+  },
+  "divider": {
+    "label": "Section divider"
+  },
+  "footer": {
+    "title": "Made for the people who make things by hand.",
+    "sub": "DC Handicrafts · IIT Kharagpur · The Carved Mountain",
+    "label": "Made for the people who make things by hand. DC Handicrafts, IIT Kharagpur, The Carved Mountain."
+  },
+  "icons": "all"
+}

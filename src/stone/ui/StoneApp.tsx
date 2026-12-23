@@ -28,6 +28,8 @@ import { StationPanel } from './StationPanel'
 import { openSound, type Sound } from './sound'
 import { Applying, Threshold, Trouble } from './Threshold'
 
+/** Said over the dark when a jump has to wait for its room to arrive. */
+function Bringing() { const on = useStone((s) => s.bringing), { t } = useT(); return <p className="st-bringing" role="status">{on && <span>{t('room.coming')}</span>}</p> }
 type Handle = { gl?: unknown; store: { getState: () => Record<string, unknown>; setState: typeof set; subscribe: typeof subscribe }; teleport: (x: number, z: number, yaw?: number, pitch?: number, y?: number) => void; engine?: Engine; /** the light with the sun this many degrees up */ sky?: (el: number) => void }
 /** The hook the performance and screenshot tools drive (walkthrough-performance, references/harness.md). */
 const handle = (e: Engine): Handle => ({
@@ -37,6 +39,7 @@ const handle = (e: Engine): Handle => ({
 })
 const hasGL = () => { try { const g = document.createElement('canvas').getContext('webgl2'); g?.getExtension('WEBGL_lose_context')?.loseContext(); return !!g } catch { return false } }
 const report = (e: unknown, stage: string) => void import('../../museum/utils/errorReporter').then((m) => m.reportError(e, { extra: { stage } })).catch(() => {})
+if (typeof window !== 'undefined') void import('../../museum/utils/errorReporter').then((m) => m.installErrorReporting()).catch(() => {})
 /** Where to stand again when the picture quality changes and the museum is loaded afresh. */
 let back: { x: number; y: number; z: number; yaw: number; pitch: number } | null = null
 
@@ -54,7 +57,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     box.append(canvas)
     const lost = (ev: Event) => { ev.preventDefault(); if (dead) return; report(new Error('WebGL context lost'), 'context'); setTrouble('lost') }
     canvas.addEventListener('webglcontextlost', lost)
-    set({ phase: 'loading', progress: 0, tier, still: getPrefs().still, error: '', open: null, near: null })
+    set({ phase: 'loading', bringing: false, progress: 0, tier, still: getPrefs().still, error: '', open: null, near: null })
     void (async () => {
       try {
         const [{ Engine: E }, { KEYS }, content] = await Promise.all([import('../engine/engine'), import('../engine/film'), loadStoneContent({ exhibition, preview: q.has('preview') })])
@@ -136,6 +139,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     if (k === 'enter') { const n = nearest(); if (n) { if ('piece' in n) openPiece(n.piece); else openStation(n.station) } }
     else if (k === 'escape') closeStation()
     else if (k === 'e') { if (stairs()) takeStairs(); else { const n = nearest(); if (n) { if ('piece' in n) openPiece(n.piece); else openStation(n.station) } } }
+    else if (k === 'v') { if (!ev.repeat && matchMedia('(pointer: fine)').matches) e?.visitor.hold(!get().held) }
     else if (k === 'f') { if (!ev.repeat) set({ torch: !get().torch }) }
     else if (k === '1') setHour('day'); else if (k === '2') setHour('gold'); else if (k === '3') setHour('night')
     else if (k === 'm') { if (ev.shiftKey) setPage({ sheet: 'map' }); else setPrefs({ plan: !planShown(getPrefs().plan) }) } else if (k === 'l') setPage({ sheet: 'works', kept: false }); else if (k === 't') setPage({ sheet: 'todo' }); else if (k === 'k') setPage({ sheet: 'passport' }); else if (k === 'g') { if (getDesk().online) setPage({ sheet: 'book' }) } else if (k === 'p') setPage({ shoot: true }); else if (k === '?' || k === 'h') setPage({ sheet: 'options' })
@@ -149,13 +153,14 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
       <div ref={host} className="st-canvas" onPointerDownCapture={(e) => { if (skipFlight()) e.stopPropagation() }} />
       {!shots && <>
         <div className={`ui-root${page.shoot ? ' is-photo' : ''}`} data-ui onClick={(e) => { if (e.detail && (e.target as Element).closest('.ui-hud__actions > .ui-icon-btn, .ui-hud__fold > .ui-icon-btn, .ui-map')) host.current?.querySelector('canvas')?.focus({ preventScroll: true }) }}>
-          {(inside || (phase === 'film' && page.film === 'tour')) && <Hud hush={hush} />}
+          {(inside || (phase === 'film' && page.film === 'tour')) && <Hud hush={hush} company={company} />}
           {inside && <MapCard yields={phase === 'inspect' || !!page.station || !!page.sheet} />}
           {phase === 'walk' && !page.station && <><Prompt />{!page.photo && <Hint />}{touch && <><Stick /><Hop /></>}</>}
           {phase === 'walk' && page.station && <StationPanel id={page.station} />}
           {phase === 'inspect' && <Inspect />}
           {phase === 'walk' && !page.station && <Drawers sheet={page.sheet} company={company} />}
           {phase === 'film' && <Film />}
+          <Bringing />
           {page.shoot && <PhotoMode />}
           {again ? <Applying /> : (door || outside) && <Threshold leaving={!outside} />}
         </div>

@@ -15,6 +15,7 @@ export const en = {
   'entry.footer': 'The stone traditions of India',
   'entry.presentedBy': 'Presented by',
   'entry.logoIit': 'Indian Institute of Technology Kharagpur',
+  'room.coming': 'Bringing in this room, whole',
   'entry.works': 'Bringing in every sculpture, whole',
   'entry.light': 'Preparing the light',
   'entry.step.rooms': 'Works',
@@ -442,6 +443,9 @@ export const en = {
   'ar.failed': 'That did not work on this device.',
   'vr.enter': 'Enter with a headset',
   'vr.note': 'Push the stick forward to choose a place to stand, sideways to turn, and pull the trigger on a work to read about it.',
+  'hud.mouseLook': 'Look with the mouse',
+  'help.mouseLook': 'Look with the mouse (Esc lets go)',
+  'vr.none': 'No headset was found. Open this page in the headset’s own browser, or connect one to this computer, and this button takes you inside.',
   'vr.failed': 'The headset did not start',
   'vr.close': 'Pull the trigger here to close',
   // the guide, as a page

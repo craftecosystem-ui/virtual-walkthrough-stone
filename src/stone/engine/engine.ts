@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { placesOf, plainId, twinId } from '../world/twins'
+import { rounds, standOf } from '../world/stand'
 import * as P from '../world/plan'
 import type { Piece } from '../world/collection'
 import { KEY_DIR, RIM_DIR } from '../world/lights'
@@ -14,6 +15,8 @@ import { get, set, type Hour, type Tier } from './state'
 import { Visitor } from './visitor'
 import { Film } from './film'
 import { Post } from './post'
+import { Rooms } from './rooms'
+import { Pixels } from './pixels'
 import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, type Traceable } from './photo'
 import { openCollider } from '../world/collide'
 import { Body } from '../world/body'
@@ -30,8 +33,16 @@ const V = THREE.Vector3
 type U = Record<string, THREE.IUniform>
 interface Chunk { zone: P.ZoneId | 'terrain' | 'land'; mesh: THREE.Object3D; depth: THREE.Mesh | null; source: THREE.BufferGeometry }
 interface Manifest { chunks: Record<string, { file: string; verts: number; indices: number; lo: number[]; hi: number[]; ext: number }>; probes: Record<string, number[][]>; albedo: number[][] }
-export interface Placed { piece: Piece; slot: P.Slot; root: THREE.Group; far: THREE.Object3D | null; near: THREE.Object3D | null; full: THREE.Object3D | null; uniforms: U; state: 0 | 1 | 2 | 3; radius: number; /** what touches the stand, as shown: centre x and z, half-width, half-depth */ foot: [number, number, number, number] | null; height: number; fade: number; used: number }
+export interface Placed { piece: Piece; slot: P.Slot; root: THREE.Group; far: THREE.Object3D | null; near: THREE.Object3D | null; full: THREE.Object3D | null; uniforms: U; state: 0 | 1 | 2 | 3; radius: number; /** what touches the stand, as shown: centre x and z, half-width, half-depth */ foot: [number, number, number, number] | null; height: number; fade: number; used: number; /** when its files last could not be had */ lost: number }
 
+/** Meshes are unpacked by two helpers off the main thread, called once for the whole visit. */
+let aside = false
+const unpackAside = () => { if (aside) return; aside = true; try { MeshoptDecoder['useWorkers'](2) } catch { /* unpacked here instead */ } }
+/** A work whose files could not be had is asked for again after this long, in milliseconds. */
+const LOST = 15000
+/** How many pixels tall a work may stand on the screen before its next finer copy takes over. The light copy's picture is 512 pixels round the whole work and the
+ * close one's 2048, of which about a third is seen from one side; both change well before the coarser one could be told from the finer. */
+const TALL = { near: 110, full: 340 }
 const TIERS: Record<Tier, { dpr: number; sun: number; cube: number; mirror: number; near: number; full: number; keep: number; /** looks to a pixel at the edge of things */ samples: number }> = {
   low: { dpr: 1, sun: 2048, cube: 64, mirror: 0, near: 9, full: 0, keep: 0, samples: 2 },
   medium: { dpr: 1.25, sun: 4096, cube: 128, mirror: 0.5, near: 26, full: 7, keep: 5, samples: 4 },
@@ -133,7 +144,7 @@ export class Engine {
     }
     LITE = tier !== 'high'
     this.post = new Post(this.gl, tier, TIERS[tier].samples)
-    this.visitor = new Visitor(this)
+    this.visitor = new Visitor(this); this.rooms = this.byRoom()
     this.wet = new Water(this, this.u); this.u.uBehind.value = this.wet.behind.texture; this.u.uBehindZ.value = this.wet.behind.depthTexture
     this.film = new Film(this)
     this.ro = new ResizeObserver(() => { this.resize(); if (this.blank && this.seenOnce && !this.shot && !this.held) this.frame(0.0001); this.blank = false })
@@ -146,7 +157,7 @@ export class Engine {
   async load(pieces: Piece[], onProgress: (n: number) => void) {
     let done = 0; const total = 3 + Object.keys(P.SEES).length + 3, tick = <T,>(p: Promise<T>) => p.then((x) => { onProgress((++done / total) * 0.3); return x })
     const man = (this.man = await fetch('/world/manifest.json').then((r) => r.json()) as Manifest)
-    await MeshoptDecoder.ready
+    await MeshoptDecoder.ready; unpackAside()
     const touch = fetch('/world/touch.bin').then((r) => { if (!r.ok) throw new Error('touch.bin ' + r.status); return r.arrayBuffer() }).then(openCollider)
     const [cut, col, nrm, sky, ...bins] = await Promise.all([this.carving(), tick(this.stones('c', 'h')), tick(this.stones('n', 'h')), tick(this.skies()), ...Object.entries(man.chunks).map(([k, c]) => tick(this.loader.loadAsync('/world/' + c.file).then((g) => [k, (g.scene.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry] as const)))])
     if (this.dead) return
@@ -161,15 +172,13 @@ export class Engine {
     this.to = HOURS[get().hour]; this.applyHour(this.to, 1)
     this.gl.compile(this.scene, this.camera)
     for (const z of Object.keys(CUBES) as P.ZoneId[]) this.queueCube(z)
-    // every sculpture is brought to this device before the doors open, so that none is met half made
+    // before the doors open: every work's distant copy, so that none is ever missing, and the first rooms whole. The other rooms follow, nearest first
     await this.download((k) => onProgress(0.3 + 0.6 * k)); if (this.dead) return
     await this.furnish((k) => onProgress(0.9 + 0.1 * k)); onProgress(1)
   }
 
-  private async pixels(url: string, w: number, h: number) {
-    const b = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none' }), c = new OffscreenCanvas(w, h), x = c.getContext('2d', { willReadFrequently: true })!
-    x.drawImage(b, 0, 0, w, h); b.close(); return x.getImageData(0, 0, w, h).data
-  }
+  private reader = new Pixels()
+  private pixels(url: string, w: number, h: number) { return this.reader.read(url, w, h) }
   private array(data: Uint8Array, w: number, h: number, n: number, aniso: number) {
     const t = new THREE.DataArrayTexture(data, w, h, n); t.wrapS = THREE.RepeatWrapping; t.wrapT = w === h ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true
     t.onUpdate = () => { t.image.data = null as never } // the GPU has it; give the memory back
@@ -187,11 +196,12 @@ export class Engine {
     await Promise.all([0, 1, 2, 3].map(async (k) => out.set(await this.pixels(`/world/carve${k}.webp`, s, s), k * s * s * 4)))
     return this.array(out, s, s, 4, this.tier === 'low' ? 4 : 8)
   }
-  /** The great panels' own carving, fetched when their gallery first comes into sight. */
+  /** The great panels' own carving: fetched once the first rooms stand, or at once if their gallery comes into sight before that. */
   private panelled = false
+  private carved = false
   private async panelling() {
     if (this.panelled) return; this.panelled = true; const s = { low: 1024, medium: 1536, high: 2048 }[this.tier], out = new Uint8Array(s * s * 4 * 4)
-    try { for (const k of [0, 1, 2, 3]) out.set(await this.pixels(`/world/carve${k + 4}.webp`, s, s), k * s * s * 4); if (this.dead) return; const old = this.u.uPanel.value as THREE.Texture; this.u.uPanel.value = this.array(out, s, s, 4, this.tier === 'low' ? 4 : 8); old.dispose() } catch { this.panelled = false }
+    try { for (const k of [0, 1, 2, 3]) out.set(await this.pixels(`/world/carve${k + 4}.webp`, s, s), k * s * s * 4); if (this.dead) return; const old = this.u.uPanel.value as THREE.Texture; this.u.uPanel.value = this.array(out, s, s, 4, this.tier === 'low' ? 4 : 8); old.dispose(); this.carved = true } catch { setTimeout(() => (this.panelled = false), LOST) }
   }
   private async skies() {
     const w = this.tier === 'high' ? 4096 : 2048, h = w / 4, out = new Uint8Array(w * h * 4 * 3)
@@ -372,7 +382,7 @@ export class Engine {
       if (!q) {
         const root = new THREE.Group(); root.name = pc.id; this.scene.add(root)
         const u: U = { ...this.u, uMap: { value: null }, uNrm: { value: null }, uHas: { value: new THREE.Vector4() }, uTint: { value: new V(1, 1, 1) }, uProbe: { value: [...Array(6)].map(() => new THREE.Vector4()) }, uProbeT: { value: [...Array(6)].map(() => new THREE.Vector4()) }, uMR: { value: null }, uKeyDir: { value: new V() }, uRimDir: { value: new V() }, uKey: { value: new V() }, uRim: { value: new V() }, uPolish: { value: 0 }, uFade: { value: 1 }, uCube: { value: this.black }, uCubeOn: { value: 0 }, uLampOn: { value: 0 }, uLampP: { value: new V() }, uLampM: { value: new THREE.Matrix4() }, uLampS: { value: this.u.uMapD.value } }
-        q = { piece: pc, slot, root, far: null, near: null, full: null, uniforms: u, state: 0, radius: 0.6, foot: null, height: pc.height, fade: 1, used: 0 }
+        q = { piece: pc, slot, root, far: null, near: null, full: null, uniforms: u, state: 0, radius: 0.6, foot: null, height: pc.height, fade: 1, used: 0, lost: -1e9 }
         this.placed.set(pc.id, q)
       }
       q.piece = pc; q.slot = slot
@@ -380,11 +390,12 @@ export class Engine {
     }
     for (const [id, q] of this.placed) if (!keep.has(id)) { this.drop(q); this.placed.delete(id) }
     this.buildStands(); this.settlePosts()
+    if (this.stocked) { this.listRooms(); this.rooms.follow() }
   }
   /** Sculptures and working platforms, as the visitor's body meets them. */
   private settlePosts() {
-    const c = this.visitor.body?.c; if (!c) return; const o = this.obstacles(), all = [...this.placed.values()]
-    c.posts = [...all.map((q, i) => ({ x: q.slot.x, z: q.slot.z, r: o[i].r, y0: P.groundY(q.slot.x, q.slot.z) - 0.2, y1: q.slot.y + q.piece.height })), ...P.STATIONS.filter((s) => s.kind === 'making').map((s) => ({ x: s.x, z: s.z, r: s.r, y0: -0.2, y1: 2.6 }))]
+    const c = this.visitor.body?.c; if (!c) return; const all = [...this.placed.values()]
+    c.posts = [...all.flatMap((q) => this.floorOf(q).map((o) => ({ ...o, y0: P.groundY(q.slot.x, q.slot.z) - 0.2, y1: q.slot.y + q.piece.height }))), ...P.STATIONS.filter((s) => s.kind === 'making').map((s) => ({ x: s.x, z: s.z, r: s.r, y0: -0.2, y1: 2.6 }))]
   }
 
   private style(q: Placed) {
@@ -432,9 +443,9 @@ export class Engine {
   private fitStand(g: THREE.BufferGeometry, q: Placed, k: number) {
     const T = this.plinth, tp = T.getAttribute('position'), tn = T.getAttribute('normal'), ts = T.getAttribute('_surface'), m = this.man.chunks.plinth, nv = tp.count, sq = (x: number) => Math.min(255, Math.sqrt(Math.max(0, x)) * 255)
     const [pos, nor, sur, lig, tin] = ['position', 'normal', '_surface', '_light', '_tint'].map((n) => (g.getAttribute(n) as THREE.BufferAttribute).array as Float32Array)
-    const s = q.slot, pr = this.man.probes[s.id] ?? [], th = Math.PI - (s.yaw * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th), r = Math.max(s.r, Math.min(q.radius * 1.12, s.r * 1.9)) / 1.09, stone = s.zone === 'marble' ? 3 : s.zone === 'stepwell' ? 6 : s.zone === 'court' || s.zone === 'cleft' ? 1 : 5, y0 = P.groundY(s.x, s.z)
+    const s = q.slot, pr = this.man.probes[s.id] ?? [], th = Math.PI - (s.yaw * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th), { along, across: r } = standOf(s, q.radius, q.foot ?? null), more = along - r, stone = s.zone === 'marble' ? 3 : s.zone === 'stepwell' ? 6 : s.zone === 'court' || s.zone === 'cleft' ? 1 : 5, y0 = P.groundY(s.x, s.z)
     for (let i = 0; i < nv; i++) {
-      const j = k * nv + i, x = (m.lo[0] + tp.getX(i) * m.ext) * r, y = m.lo[1] + tp.getY(i) * m.ext, z = (m.lo[2] + tp.getZ(i) * m.ext) * r, nx = tn.getX(i), ny = tn.getY(i), nz = tn.getZ(i), N = [nx * c + nz * sn, ny, -nx * sn + nz * c], o = [0, 0, 0, 0, 0, 0, 0, 0], mt = ts.getX(i)
+      const j = k * nv + i, x0 = m.lo[0] + tp.getX(i) * m.ext, x = x0 * r + Math.max(-1, Math.min(1, x0 / 0.6)) * more, y = m.lo[1] + tp.getY(i) * m.ext, z = (m.lo[2] + tp.getZ(i) * m.ext) * r, nx = tn.getX(i), ny = tn.getY(i), nz = tn.getZ(i), N = [nx * c + nz * sn, ny, -nx * sn + nz * c], o = [0, 0, 0, 0, 0, 0, 0, 0], mt = ts.getX(i)
       pos[j * 3] = s.x + x * c + z * sn; pos[j * 3 + 1] = y0 + y * (s.y - y0); pos[j * 3 + 2] = s.z - x * sn + z * c; nor.set(N, j * 3)
       N.forEach((v, a) => { const f = pr[a * 2 + (v < 0 ? 1 : 0)]; if (f) for (let e = 0; e < 8; e++) o[e] += f[e] * v * v })
       const F = q.foot, d = F ? Math.max(Math.abs(x - F[0]) / (F[2] + 0.03), Math.abs(z - F[1]) / (F[3] + 0.03)) - 0.25 : Math.hypot(x, z) / Math.max(0.1, q.radius), top = ny > 0.9 && y > 0.98
@@ -445,44 +456,65 @@ export class Engine {
 
   /** Nearest first, two at a time; far versions of everything in the rooms around, near versions only close by, old ones let go. */
   private stream() {
-    if (this.busy >= 2 || !this.placed.size) return
-    this.streamFull()
-    if (this.busy >= 2) return
+    const most = this.post.fade <= 0 ? 6 : 2 // behind closed eyes there is nothing to disturb
+    if (this.busy >= most || !this.placed.size) return
+    if (most === 2) this.streamFull()
+    if (this.busy >= most) return
     const e = this.camera.position, zone = get().zone, sees = this.seen(zone), T = TIERS[this.tier], now = performance.now()
     let best: Placed | null = null, bs = 1e9, want: 'far' | 'near' = 'far', nearCount = 0, oldest: Placed | null = null
     for (const q of this.placed.values()) {
       const d = Math.hypot(q.slot.x - e.x, q.slot.z - e.z), room = sees.includes(q.slot.zone)
-      if (q.near) { nearCount++; if (d < T.near * 1.5) q.used = now; else if (!oldest || q.used < oldest.used) oldest = q }
-      if (q.state === 3) continue
+      if (q.near) { nearCount++; if (d < T.near * 1.5 && this.tall(q, d) > TALL.near * 0.7) q.used = now; else if (!oldest || q.used < oldest.used) oldest = q }
+      if (q.state === 3 || now - q.lost < LOST) continue
       if (!q.far) { const s = d + (room ? 0 : 200) + 60; if (s < bs) { bs = s; best = q; want = 'far' } }
-      else if (!q.near && (d < T.near || this.inspect?.piece === q)) { if (d < bs) { bs = d; best = q; want = 'near' } }
+      else if (!q.near && ((d < T.near && this.tall(q, d) > TALL.near) || this.inspect?.piece === q)) { if (d < bs) { bs = d; best = q; want = 'near' } }
     }
-    if (oldest && nearCount > (this.tier === 'high' ? 40 : 26)) { if (oldest.full) { this.free(oldest.full); oldest.full = null } this.free(oldest.near!); oldest.near = null; if (oldest.far) oldest.far.visible = true; oldest.state = 1 }
+    if (oldest && nearCount > (this.tier === 'high' ? 30 : 18)) { if (oldest.full) { this.free(oldest.full); oldest.full = null } this.free(oldest.near!); oldest.near = null; if (oldest.far) oldest.far.visible = true; oldest.state = 1 }
     if (best) void this.fetchPiece(best, want)
   }
 
+  /** How tall a work stands on the screen, in the picture's own pixels. */
+  private tall(q: Placed, d: number) { return (q.piece.height / Math.max(0.3, d - q.radius)) * (this.canvas.height / (2 * Math.tan((this.camera.fov * Math.PI) / 360))) }
   /** Which pieces have every triangle and the scanner's own pictures on file, and what each weighs. */
   private fullSize: Record<string, number> = {}
   /** Anywhere near the visitor a work is the whole scan, every triangle of it; the lighter copies only stand where they cannot be told from it. */
   private streamFull() {
     const T = TIERS[this.tier], e = this.camera.position, held = [...this.placed.values()].filter((q) => q.full); if (!T.full) return
     let best: Placed | null = null, bd = 1e9
-    for (const q of this.placed.values()) { const d = Math.hypot(q.slot.x - e.x, q.slot.z - e.z), size = this.fullSize[q.piece.model.split('/').pop()!], open = this.inspect?.piece === q; if (q.full) { if (d < T.full * 1.6 || open) q.used = performance.now(); continue } if (!size || q.state !== 2) continue; if ((open || (d < T.full)) && d < bd) { bd = open ? 0 : d; best = q } }
+    for (const q of this.placed.values()) { const d = Math.hypot(q.slot.x - e.x, q.slot.z - e.z), size = this.fullSize[q.piece.model.split('/').pop()!], open = this.inspect?.piece === q; if (q.full) { if ((d < T.full * 1.6 && this.tall(q, d) > TALL.full * 0.7) || open) q.used = performance.now(); continue } if (!size || q.state !== 2 || performance.now() - q.lost < LOST) continue; if ((open || (d < T.full && this.tall(q, d) > TALL.full)) && d < bd) { bd = open ? 0 : d; best = q } }
     const spare = held.filter((q) => this.inspect?.piece !== q && performance.now() - q.used > 1500).sort((a, b) => a.used - b.used)
     for (const q of spare.slice(0, Math.max(0, held.length + (best ? 1 : 0) - T.keep))) { this.free(q.full!); q.full = null; if (q.near) q.near.visible = true }
     if (best && held.length - spare.length < T.keep + (this.inspect ? 1 : 0)) void this.fetchPiece(best, 'full')
   }
   private urlOf(q: Placed, lod: 'far' | 'near' | 'full') { const m = q.piece.model; return m.endsWith('.glb') ? m : `${m}${lod === 'near' ? '' : '.' + lod}.glb` }
-  /** The files of the sculptures, still packed, held for the whole visit: about a hundred megabytes that then never have to be waited for. */
-  private packed = new Map<string, ArrayBuffer>()
-  /** Fetch every sculpture's files, small ones first. A visitor saving data gets them as they walk instead, and so does a small device beyond the distant copies. One that fails is tried again when it is met. */
+  /** The sculptures' files by room, fetched ahead of the visitor. */
+  private rooms!: Rooms
+  private byRoom() { return new Rooms({ low: 60e6, medium: 220e6, high: 380e6 }[this.tier], (id) => this.hops(id as P.ZoneId), async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.arrayBuffer() }) }
+  /** How near a room is: 0 the visitor's own, 1 those in sight of it, then by distance to its nearest work. */
+  private hops(id: P.ZoneId) {
+    const here = this.flight || get().zone; if (id === here) return 0
+    const e = this.visitor.pos; let d = 1e4; for (const q of this.placed.values()) if (q.slot.zone === id) d = Math.min(d, Math.hypot(q.slot.x - e.x, q.slot.z - e.z))
+    return (P.SEES[here].includes(id) ? 1 : 2) + d / 1e4
+  }
+  /** Someone saving data, or a small device, is given the near copies as they walk. */
+  private get frugal() { return this.tier === 'low' || !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData }
+  private listRooms() {
+    const by = new Map<string, string[]>(); for (const q of this.placed.values()) by.set(q.slot.zone, [...(by.get(q.slot.zone) ?? []), this.urlOf(q, 'far'), ...(this.frugal ? [] : [this.urlOf(q, 'near')])])
+    this.rooms.set([...by].map(([id, files]) => ({ id, files: [...new Set(files)].sort((a, b) => +b.includes('.far.') - +a.includes('.far.')) })))
+  }
   private async download(onProgress: (k: number) => void) {
-    if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return
-    const all = [...this.placed.values()], urls = [...new Set([...all.map((q) => this.urlOf(q, 'far')), ...(this.tier === 'low' ? [] : all.map((q) => this.urlOf(q, 'near')))])].filter((u) => !this.packed.has(u)); let i = 0, done = 0
-    // the distant copies weigh a fifth of the near ones; the bar moves by weight, not by number
-    const heavy = (u: string) => (u.includes('.far.') ? 1 : 5), sum = urls.reduce((n, u) => n + heavy(u), 0)
-    const one = async (): Promise<void> => { while (i < urls.length && !this.dead) { const u = urls[i++]; try { const r = await fetch(u); if (r.ok) this.packed.set(u, await r.arrayBuffer()) } catch { /* met again on the way */ } onProgress((done += heavy(u)) / sum) } }
-    await Promise.all(Array.from({ length: 8 }, one))
+    this.listRooms(); const first = P.SEES.cleft, all = [...this.placed.values()]
+    await this.rooms.bring([...all.map((q) => this.urlOf(q, 'far')), ...(this.frugal ? [] : all.filter((q) => first.includes(q.slot.zone)).map((q) => this.urlOf(q, 'near')))], onProgress, (u) => (u.includes('.far.') ? 1 : 5))
+    this.stocked = true; this.rooms.follow(); if (!this.frugal) setTimeout(() => { if (!this.dead) void this.panelling() }, 4000)
+  }
+  private stocked = false
+  /** Whether all that can be seen from here stands at its best for where it is seen from. A jump stays dark until it does. */
+  get whole() {
+    if (this.film.playing || this.flight || this.shot) return true
+    const e = this.visitor.pos, zone = P.zoneIn(e.x, e.y, e.z), sees = P.SEES[zone], near = Math.min(TIERS[this.tier].near, 14)
+    if (!this.carved && zone === 'frieze') { void this.panelling(); return false }
+    for (const q of this.placed.values()) { if (!sees.includes(q.slot.zone) || performance.now() - q.lost < LOST) continue; if (!q.far || (!q.near && q.slot.zone === zone && ((d) => d < near && this.tall(q, d) > TALL.near)(Math.hypot(q.slot.x - e.x, q.slot.z - e.z)))) return false }
+    return true
   }
   /** Put up everything that stands in the first rooms, at its best for where it is seen from, before the curtain rises. */
   private async furnish(onProgress: (k: number) => void) {
@@ -493,7 +525,7 @@ export class Engine {
   private async fetchPiece(q: Placed, lod: 'far' | 'near' | 'full') {
     this.busy++; const prev = q.state; q.state = 3
     try {
-      const url = this.urlOf(q, lod), kept = this.packed.get(url), { scene } = kept ? await this.loader.parseAsync(kept, url.slice(0, url.lastIndexOf('/') + 1)) : await this.loader.loadAsync(url)
+      const url = this.urlOf(q, lod), { scene } = lod === 'full' ? await this.loader.loadAsync(url) : await this.loader.parseAsync(await this.rooms.take(url), url.slice(0, url.lastIndexOf('/') + 1))
       if (this.dead || this.placed.get(q.piece.id) !== q) return
       const bb = new THREE.Box3()
       scene.updateMatrixWorld(true)
@@ -514,11 +546,13 @@ export class Engine {
       else { q.near = scene; q.root.add(scene); scene.updateMatrixWorld(true); if (q.far) q.far.visible = false; q.used = performance.now() }
       q.root.updateMatrixWorld(true)
       q.state = q.near ? 2 : 1
-    } catch (e) { console.warn('[stone] piece failed', q.piece.id, e); q.state = prev; q.used = 0; if (lod === 'far') { q.state = 3 } }
+    } catch (e) { console.warn('[stone] piece failed', q.piece.id, e); q.state = prev; q.used = 0; q.lost = performance.now() }
     finally { this.busy-- }
   }
 
-  obstacles() { return [...this.placed.values()].filter((q) => q.slot.zone !== 'sanctum' || true).map((q) => ({ x: q.slot.x, z: q.slot.z, r: Math.max(q.slot.r, Math.min(q.radius, q.slot.r * 1.9)) * 1.15 })) }
+/** The floor a work's stand takes. */
+  floorOf(q: Placed) { return rounds(q.slot, standOf(q.slot, q.radius, q.foot ?? null)) }
+  obstacles() { return [...this.placed.values()].flatMap((q) => this.floorOf(q)) }
 
   /** The piece a ray (or the visitor's gaze) lands on. */
   pick(ndc: THREE.Vector2, max = 16): Placed | null {
@@ -874,5 +908,5 @@ export class Engine {
     for (let k = 0; k < 400; k++) { const e = this.camera.position, z = get().zone; const todo = [...this.placed.values()].filter((q) => this.seen(z).includes(q.slot.zone) && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < 60 && q.state !== 3 && (!q.far || (near && !q.near && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < TIERS[this.tier].near))); if (!todo.length && !this.busy && !this.cubeJobs.length) break; await new Promise((r) => setTimeout(r, 30)) }
   }
   teleport(x: number, z: number, yaw = 0, pitch = 0, y?: number) { this.film.stop(); this.visitor.place(x, z, yaw, pitch, y) }
-  dispose() { this.dead = true; cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
+  dispose() { this.dead = true; this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
 }

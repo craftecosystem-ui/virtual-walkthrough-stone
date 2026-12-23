@@ -17,7 +17,8 @@ import { MarkSign } from './PassportSheet'
 import { setPrefs, usePrefs } from './prefs'
 import { Seal } from './Seal'
 import { current, facing, getPage, leaveFilm, modal, nearest, onPage, openPiece, openStation, playFilm, setPage, stairs, stationHere, takeStairs, visitRoom } from './session'
-import { IconPanel, IconStairs, IconTodo } from './stoneIcons'
+import { IconMouse, IconPanel, IconPassport, IconPeople, IconStairs, IconTodo, IconVR } from './stoneIcons'
+import { enterHeadset } from '../xr/Headset'
 
 export const usePage = () => useSyncExternalStore(onPage, getPage, getPage)
 export const coarse = () => matchMedia('(pointer: coarse)').matches
@@ -57,8 +58,9 @@ function useReach() {
   return way
 }
 
-export function Hud({ hush }: { hush: boolean }) {
+export function Hud({ hush, company }: { hush: boolean; company: boolean }) {
   const phase = useStone((s) => s.phase), prefs = usePrefs(), { sheet } = usePage(), { t } = useT(), fold = useFold(), fs = useFullscreen(), way = useReach()
+  const held = useStone((s) => s.held), [mouse] = useState(() => matchMedia('(pointer: fine)').matches && 'requestPointerLock' in Element.prototype)
   const filming = phase === 'film', map = planShown(prefs.plan)
   const sound = <>{prefs.sound ? <IconSoundOn /> : <IconSoundOff />}</>, soundName = t(prefs.sound ? 'hud.soundMute' : 'hud.soundPlay'), turnSound = () => setPrefs({ sound: !prefs.sound }), turnMap = () => setPrefs({ plan: !map })
   return (
@@ -74,6 +76,10 @@ export function Hud({ hush }: { hush: boolean }) {
           <button type="button" className="ui-icon-btn ui-hud__primary ui-hud__phone-only" aria-label={t(fold.open ? 'hud.less' : 'hud.more')} aria-expanded={fold.open} onClick={() => fold.setOpen(!fold.open)}><IconMore /></button>
           <div ref={fold.ref} className={`ui-hud__fold${fold.open ? ' is-open' : ''}`}>
             {way && <button type="button" className="ui-icon-btn" aria-label={t(way === 'up' ? 'stairs.up' : 'stairs.down')} data-tip={`${t(way === 'up' ? 'stairs.up' : 'stairs.down')} · E`} onClick={takeStairs}><IconStairs down={way === 'down'} /></button>}
+            {!hush && <button type="button" className="ui-icon-btn" aria-label={t('pass.title')} data-tip={`${t('pass.title')} · K`} aria-keyshortcuts="K" aria-haspopup="dialog" onClick={() => setPage({ sheet: 'passport' })}><IconPassport /></button>}
+            {company && <button type="button" className="ui-icon-btn" aria-label={t('live.title')} data-tip={t('live.title')} aria-haspopup="dialog" onClick={() => setPage({ sheet: 'live' })}><IconPeople /></button>}
+            <button type="button" className="ui-icon-btn" aria-label={t('vr.enter')} data-tip={t('vr.enter')} onClick={() => void enterHeadset()}><IconVR /></button>
+            {mouse && <button type="button" className="ui-icon-btn" aria-label={t('hud.mouseLook')} data-tip={`${t('hud.mouseLook')} · V`} aria-keyshortcuts="V" aria-pressed={held} onClick={() => current()?.visitor.hold(!held)}><IconMouse /></button>}
             <AtmosphereMenu />
             <button type="button" className="ui-icon-btn" aria-label={t('hud.photo')} data-tip={t('hud.photo')} aria-keyshortcuts="P" onClick={() => setPage({ shoot: true, sheet: null })}><IconCamera /></button>
             <button type="button" className="ui-icon-btn" aria-label={t('hud.help')} data-tip={t('hud.help')} aria-keyshortcuts="H" aria-pressed={sheet === 'options'} onClick={() => setPage({ sheet: 'options' })}><IconHelp /></button>

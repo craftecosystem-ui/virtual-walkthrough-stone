@@ -1,4 +1,9 @@
-# How it feels in the hand
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-kit/assets/divider-dark.svg">
+  <img src="readme-kit/assets/divider-light.svg" width="100%" alt="">
+</picture>
+
+# <img src="readme-kit/assets/icons/compass.svg" width="32" align="top" alt="">&nbsp; How it feels in the hand
 
 Every input and every answer to it, in the museum of cloth, the museum of clay and here. *Before* is this museum until the pointer was set
 free; *now* is what the code does. Constants of the older two are kept unless a reason is given. **Bold** marks what had gone wrong here.
@@ -66,3 +71,8 @@ Code: `src/stone/engine/visitor.ts` (hands and head), `walkto.ts` (ring and ripp
 - The floor's ring is drawn for a mouse only: a finger has nothing to hover with. The older two do the same.
 - A click walks only on what can be seen. For another room, the map is quicker.
 - In water a click swims straight, without looking for a way.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-kit/assets/footer-dark.svg">
+  <img src="readme-kit/assets/footer-light.svg" width="100%" alt="Made for the people who make things by hand. DC Handicrafts, IIT Kharagpur, The Carved Mountain.">
+</picture>

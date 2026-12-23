@@ -1,16 +1,24 @@
-# Backend API
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-kit/assets/divider-dark.svg">
+  <img src="readme-kit/assets/divider-light.svg" width="100%" alt="">
+</picture>
+
+# <img src="readme-kit/assets/icons/terminal.svg" width="32" align="top" alt="">&nbsp; Backend API
 
 Every endpoint the site and the studio call, grouped by area. The server code began as a copy of the clay pavilion's and
-still serves some routes this museum does not use (visitor pieces, the live room). This build answers for `site = 'stone'`
-and keeps its own database and files: see [Its own site, its own data](../README.md#its-own-site-its-own-data).
+still serves some routes this museum does not use (visitor pieces, the tour of stops). This build answers for `site = 'stone'`
+only, in a database it shares with the two older museums: see [Three museums, one database](BACKEND.md#three-museums-one-database).
+Where this page says *the other site*, it means either of them.
 
 | Area | Who | Endpoints |
 |---|---|---|
 | [Roles](#roles-rbac) | everyone | how `visitor`, `curator`, `admin` and `master` are decided |
 | [Content](#content-public) | public | `/api/content`, `/api/exhibitions`, `/api/artisans`, `/api/health` |
+| [The museum's content](#the-museums-content-works-film-and-releases) | public, curator+ | works, film, opening hour, publishing, releases |
 | [Content admin](#content-admin-role--curator) | curator+ | items, stamps, history, restore, trash, texts, tour, reset |
 | [Exhibitions](#exhibitions-multi-exhibition-platform) | curator+, admin for changes | create, duplicate, publish, default, delete |
 | [Makers](#makers-meet-the-maker-role--curator) | curator+ | profiles and their usage |
+| [The Bazaar](#the-bazaar) | public, curator+ | listings, enquiries, bills, payment notices |
 | [Media](#media-role--curator) and [deep zoom](#deep-zoom-pyramids-role--curator--srcserverhandlersdeepzoomts) | curator+ | uploads, presign, complete, usage, DZI pyramids |
 | [Dashboard and activity](#dashboard--activity-log-role--curator) | curator+ | overview counts and the activity log |
 | [Auth](#auth) | everyone | register, login, Google, session |
@@ -44,11 +52,11 @@ sequenceDiagram
 Base: same origin. Implemented as Next.js Route Handlers (`app/api/**/route.ts`, logic in `src/server/**`); `next dev` serves the API and the app on one port.
 All bodies are JSON unless noted. Errors: `{ "error": string }` with a 4xx/5xx status; a few add fields — a stale content
 save answers **409** `{ error: 'conflict', message, current, updatedAt, updatedBy }`, an invalid tour **400** `{ error, field }`.
-Auth: HTTP-only cookie `museum_session` (set by login/register/Google; SameSite=Lax, Secure in production, 30 days). `role` is `'visitor' | 'curator' | 'admin' | 'master'` (see **Roles**).
+Auth: HTTP-only cookie `stone_session` (set by login/register/Google; SameSite=Lax, Secure in production, 30 days). `role` is `'visitor' | 'curator' | 'admin' | 'master'` (see **Roles**).
 Admin routes answer **401** when signed out and **403** `{ error: "<Role> role required" }` when the role is too low.
-CSRF: state-changing requests (POST/PUT/PATCH/DELETE) carrying an `Origin` header that is not the API's own host (or listed in `ALLOWED_ORIGINS`) are rejected with 403 (except `/api/analytics/events`). Unknown `/api/*` paths return a JSON 404.
+CSRF: state-changing requests (POST/PUT/PATCH/DELETE) carrying an `Origin` header that is not the API's own host (or listed in `ALLOWED_ORIGINS`) are rejected with 403 (except `/api/analytics/events`, `/api/errors` and the payment companies' notices, `/api/market/hooks/:provider`). Unknown `/api/*` paths return a JSON 404.
 
-**Sites.** Every row carries a site id. This build reads and writes `site = 'stone'` only, in a database of its own.
+**Sites.** Every row carries a site id. This build reads and writes `site = 'stone'` only. Users, sessions and the access list are shared with the other two museums.
 
 ## Roles (RBAC)
 
@@ -72,7 +80,24 @@ env-seeded admin — because password self-registration has no email check. When
 | GET | `/api/exhibitions` | published exhibitions, default first: `{ id, slug, title, subtitle, isDefault, theme: { accent? }, path }[]` (`path` = `/gallery` or `/gallery/<slug>`) |
 | GET | `/api/artisans` | `Artisan[]` ("Meet the maker" profiles, shared by all exhibitions) |
 | GET | `/api/artisans/:id` | `Artisan` or 404 |
-| GET | `/api/health` | `{ ok: true, version: string, contentVersion: number, db: 'postgres' | 'sqlite' }` |
+| GET | `/api/health` | `{ ok: true, version: string, contentVersion: number, db: 'postgres' | 'sqlite', commit: string \| null }`; `commit` is the release Vercel built, null elsewhere |
+
+## The museum's content: works, film and releases
+
+What stands in the mountain. A curator edits a draft; visitors get the last published release. Rules and storage: `src/stone/content`,
+`src/server/stone.ts`; how it works: [BACKEND.md](BACKEND.md#the-museums-content-drafts-and-releases).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/stone/content[?exhibition=&preview=1]` | public: `{ release, source, publishedAt, pieces, film, opening, texts }`, without held or hidden works; cached for 15 s at the edge. `preview=1` gives a signed-in curator the draft |
+| GET | `/api/admin/stone` | curator; the draft with its stamps, `digest`, `problems`, works that are new in this build, and the releases |
+| PUT | `/api/admin/stone/pieces/:id` | curator; a whole piece → `{ piece, updatedAt, updatedBy }`. `X-Expected-Updated-At` as for content. Sizes are measured from the file, never taken from the browser. Lifting a hold needs an **admin** (403 otherwise) |
+| POST | `/api/admin/stone/inspect` | curator; `{ model }` → the size, triangles and weight of an uploaded GLB |
+| PUT | `/api/admin/stone/film` | curator; `{ stops }`; `null` = the film the app was built with |
+| PUT | `/api/admin/stone/opening` | curator; `{ hour }`: `day`, `gold`, `night` or `local` |
+| POST | `/api/admin/stone/sync` | curator; adds the works a newer build brought → `{ added }`. One whose stand is taken arrives hidden |
+| POST | `/api/admin/stone/publish` | curator; `{ digest, note? }`. **409** when the draft has changed since the digest, **422** `{ problems }` when a rule stands in the way |
+| POST | `/api/admin/stone/releases/:n/restore` | curator; `{ target: 'live' \| 'draft' }`: put an earlier release back on show, as a new one, or take it back as the draft |
 
 ## Content admin (role ≥ curator)
 | Method | Path | Body / Response |
@@ -91,7 +116,7 @@ env-seeded admin — because password self-registration has no email check. When
 
 All routes above take `?exhibition=<id|slug>` (omitted = the site's default exhibition). Curators may edit the content of **any** of the site's exhibitions, drafts included.
 
-Every content write increments `MuseumContent.version` (one counter for both sites; it only goes up), and every write
+Every content write increments `MuseumContent.version` (one counter for all three sites; it only goes up), and every write
 above is recorded in the activity log.
 
 **Concurrency.** An editor loads `GET /api/admin/content/stamps` and sends the item's `updatedAt` back as
@@ -105,7 +130,7 @@ the other (on Postgres each write of an item takes a transaction lock on it), so
 create-only (`new`) save never replaces an item, even one created a moment earlier.
 
 ## Exhibitions (multi-exhibition platform)
-The building is shared; each exhibition has its own content set (artworks, exhibits, infographics, videos, objects), description-wall text, welcome, tour stops and theme. The default exhibition is served at `/gallery`, the others at `/gallery/<slug>` (legacy `/e/<slug>` redirects). This site's default is `stone-mountain` ("Clay Traditions", *Earth, water, hand and fire*); rows from before sites existed belong to the hand block museum's `hand-block-printing`.
+The building is shared; each exhibition has its own content set (artworks, exhibits, infographics, videos, objects), description-wall text, welcome, tour stops and theme. The default exhibition is served at `/gallery`, the others at `/gallery/<slug>` (legacy `/e/<slug>` redirects). This site's default is `stone-mountain` ("The Carved Mountain", *A palace cut from one stone*); rows from before sites existed belong to the hand block museum's `hand-block-printing`.
 
 Exhibitions belong to a site: each site lists, edits and deletes only its own, and has its own default (making one the
 default never touches the other site's). On first start each app creates its own default exhibition
@@ -151,12 +176,15 @@ refuses to start (it does not create `stone-mountain`) while hand-block has serv
 
 ## The Bazaar
 
-What the workshop offers, and the enquiries visitors send. Bills are paid on Razorpay's, Stripe's or PayPal's own page, once their keys are set: [PAYMENTS.md](PAYMENTS.md); the routes are listed at the top of `src/server/handlers/orders.ts`. Museum scans, pieces on hold and anything named ivory are refused on save, on publishing, on reading and on enquiry.
+What the workshop offers, and the enquiries visitors send. Bills are paid on Razorpay's, Stripe's or PayPal's own page, once their keys are set: [PAYMENTS.md](PAYMENTS.md). Museum scans, pieces on hold and anything named ivory are refused on save, on publishing, on reading and on enquiry.
 
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/api/market` | `{ listings }`: published, not archived. Material and size appear only when marked as confirmed. |
 | POST | `/api/market/enquiries` | public; 16 KB, 5 per 10 minutes per address and server process → `{ ref, next }` |
+| GET | `/api/market/orders/:token` | whoever holds the link: the bill, its state and the ways to pay. Asks the companies about open attempts first; 60 per 10 minutes per address |
+| POST | `/api/market/orders/:token/pay` | `{ provider: 'razorpay' \| 'stripe' \| 'paypal' }` → `{ url }`, the company's own page; 12 per 10 minutes per address; 409 when it can no longer be paid |
+| POST | `/api/market/hooks/:provider` | a company's signed notice (≤ 256 KB). It only makes the server ask the company; 404 while that company's keys are not set |
 | GET | `/api/admin/market` | curator; every listing with its state, the pieces it may show, the makers, the number of new enquiries |
 | PUT | `/api/admin/market/listings/:id` | curator; saves the draft. `X-Expected-Updated-At` (`new` to create) → 409 when someone else saved first |
 | POST | `/api/admin/market/listings/:id/state` | curator; `{ action: publish, unpublish, archive or unarchive }` |
@@ -164,6 +192,9 @@ What the workshop offers, and the enquiries visitors send. Bills are paid on Raz
 | PUT | `/api/admin/market/order` | curator; `{ ids }` |
 | GET | `/api/admin/market/enquiries`, `…/export?state=` | curator; list, or CSV |
 | PATCH, DELETE | `/api/admin/market/enquiries/:id` | curator; `{ state?, note? }`, or remove it and the visitor's details for good |
+| GET | `/api/admin/market/orders[?enquiry=]` | curator; `{ orders, ways }`: the last 50 bills, or those of one enquiry, and which companies are ready |
+| POST | `/api/admin/market/orders` | curator; `{ enquiry?, currency, lines: [{ id?, title, qty, minor }] }` (≤ 20 lines, `minor` in the smallest unit) → **201** the bill with its link |
+| POST | `/api/admin/market/orders/:id/cancel` | curator; an open bill only |
 
 Enquiries hold personal data. It is never logged; the activity log names only the reference number.
 
@@ -181,7 +212,7 @@ Enquiries hold personal data. It is never logged; the activity log names only th
 
 Uploads and deletes are recorded in the activity log.
 
-`MediaRecord = { id, url, filename, folder, mime, size, createdAt }`. `url` is `/media/<folder>/<file>` for local disk and an **absolute** S3/CloudFront URL (`S3_PUBLIC_BASE_URL`) for S3 — store it as-is in content (`image`, `src`, `model`, …). The bucket CORS config (`infra/s3-cors.json`) allows GET/HEAD from any origin so WebGL textures/video load with `crossOrigin`.
+`MediaRecord = { id, url, filename, folder, mime, size, createdAt }`. `url` is `/media/<folder>/<file>` for local disk and an **absolute** S3/CloudFront URL (`S3_PUBLIC_BASE_URL`) for S3 — store it as-is in content (`image`, `src`, `model`, …). The bucket's CORS rules, kept outside this repository, must let this site's address `GET` files and `PUT` uploads.
 
 Allowed types: images (jpg, png, webp), models (glb, gltf), video (mp4, webm), audio (mp3, ogg, wav, m4a). Max 500 MB.
 
@@ -201,17 +232,18 @@ Keys: `deepzoom/<set>/image.dzi` + `deepzoom/<set>/image_files/<level>/<col>_<ro
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/api/admin/overview[?exhibition=]` | `{ role, site, counts: { pendingPrints, comments7d, hiddenComments, openErrors, errors24h, users, placeholders, items }, exhibition: { id, title, status }, recent: AuditEntry[] }`. `openErrors`, `errors24h` and `users` are **null below admin**; `placeholders` / `items` count the items of the exhibition (`?exhibition=`, default the site's default) and how many are still `placeholder: true`; `recent` = the latest 12 activity entries the caller may read (below). |
-| GET | `/api/admin/activity?limit=50&before=&target=&exhibition=` | `{ entries: AuditEntry[], nextBefore: number \| null }`, newest first. `limit` 1–200; `before` = the previous page's `nextBefore`; `target` = `<kind>:<id>` (one thing's history, e.g. `artworks:clay-c-01`, `exhibition:stone-mountain`, `print:<uuid>`) or `<kind>` alone; `exhibition` = id or slug. |
+| GET | `/api/admin/activity?limit=50&before=&target=&exhibition=` | `{ entries: AuditEntry[], nextBefore: number \| null }`, newest first. `limit` 1–200; `before` = the previous page's `nextBefore`; `target` = `<kind>:<id>` (one thing's history, e.g. `objects:durga`, `exhibition:stone-mountain`, `print:<uuid>`) or `<kind>` alone; `exhibition` = id or slug. |
 
 `AuditEntry = { id, at, actorEmail: string | null, actorRole: string | null, action, targetKind, targetId, exhibitionId: string | null, summary }`.
 Every admin change writes one, inside the change's own transaction where it has one: `content.create | update | delete |
 restore | reset | exhibitionText | welcome | tour`, `exhibition.create | duplicate | update | default | delete`,
-`artisan.create | update | delete`, `media.upload | delete`, `prints.status | delete | bulk`, `comments.hide | unhide |
+`stone.publish | rollback | restoreDraft | releaseHold | settings | sync`,
+`market.create | update | order | enquiry | enquiryDelete | export | cancel | paid | refunded`, `artisan.create | update | delete`, `media.upload | delete`, `prints.status | delete | bulk`, `comments.hide | unhide |
 delete | bulk`, `errors.resolve | reopen | delete | bulk`, `users.role`, `access.put | update | delete`,
 `analytics.retention | cleanup` (a scheduled cleanup has no actor). Content items use the collection as `targetKind`
-and the item id as `targetId`. `summary` is one plain sentence (“Saved artwork “Kettle — Study””). Entries are per site,
-except changes to what both sites share (`users.role`, `access.*`): those are kept once, under site `'shared'`, and
-listed by both sites.
+and the item id as `targetId`. `summary` is one plain sentence (“Saved artwork “…””). Entries are per site,
+except changes to what all three sites share (`users.role`, `access.*`): those are kept once, under site `'shared'`, and
+listed by all three.
 
 Each reader sees only the entries about areas their role can open: **curators** the changes to content, exhibitions,
 makers, media and prints (`targetKind` one of the collections, `exhibition`, `artisan`, `media`, `print`);
@@ -239,28 +271,28 @@ words are gone from the database once the comment is deleted.
 | PUT | `/api/me/favorites/:itemKind/:itemId` | `{ ok: true }` |
 | DELETE | `/api/me/favorites/:itemKind/:itemId` | `{ ok: true }` |
 
-`itemKind` ∈ artwork, exhibit, infographic, video, object. Favourites are kept per site (item ids of the two museums may coincide).
+`itemKind` ∈ artwork, exhibit, infographic, video, object. Favourites are kept per site (item ids of the museums may coincide).
 
 ## Guestbook & comments
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/api/comments?itemKind=&itemId=` | approved comments for an item; omit both for the museum guestbook (guestbook entries have `itemKind: null, itemId: null`). `{ id, itemKind, itemId, body, displayName, createdAt }[]` newest first (max 200) |
-| POST | `/api/comments` | logged in; `{ itemKind?, itemId?, body }` (1–1000 chars) → **201** comment. Rate-limited (5/min/user → 429). |
+| POST | `/api/comments` | logged in; `{ itemKind?, itemId?, body }` (1–1000 chars) → **201** comment with `pending`: a visitor's line is hidden until an admin has read it, a line by staff appears at once. Rate-limited (5/min/user → 429). |
 | GET | `/api/admin/comments` | admin; all incl. hidden: comment + `{ hidden, userId, userEmail }` (curators: 403) |
 | PATCH | `/api/admin/comments/:id` | admin; `{ hidden: boolean }` |
 | DELETE | `/api/admin/comments/:id` | admin |
 | POST | `/api/admin/comments/bulk` | admin; `{ ids: string[] (1–200), action: 'hide' \| 'unhide' \| 'delete' }` → `{ updated }` (ids of the other site are ignored) |
 
 ## Visitor pieces (the Visitors' Shelf)
-The potter's wheel posts here (`src/museum/studio/printsApi.ts`): *Place it on the Visitors' Shelf* sends a turntable
-shot with `motif` and a `meta` summary of the pot. The studio is taken down for the time being
-(`GRAND_FLAGS.clayStudio` is `false`), so nothing in this museum calls these routes until it is restored.
+Kept from the older museums, where visitors print cloth or shape a pot and place the picture on a wall. **Nothing in this museum
+calls the public routes**, so the review queue stays empty.
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/api/prints` | public (anonymous allowed); JSON `{ image: 'data:image/png;base64,…', sessionId, displayName?, motif?, meta?: object }`. PNG only (signature + IHDR checked), ≤ **2 MB**, 64–2400 px a side; `sessionId` = the museum's random analytics session id (required). Stored via the storage driver as `prints/<uuid>.png`; signed-in visitors are linked by `userId`. → **201** `{ id, status: 'pending', createdAt }`. Rate-limited 3 / 10 min / session and 10 / 10 min / IP (429); 429 with ≥ 6 of the session's prints pending; 503 while ≥ 400 prints await review. |
+| POST | `/api/prints` | public (anonymous allowed); JSON `{ image: 'data:image/png;base64,…', sessionId, displayName?, motif?, meta?: object }`. PNG only (signature + IHDR checked), ≤ **2 MB**, 64–2400 px a side; `sessionId` = the museum's random analytics session id (required). Stored under `prints-pending/`, which is never served publicly; approving copies it to `prints/` under a new name; signed-in visitors are linked by `userId`. → **201** `{ id, status: 'pending', createdAt }`. Rate-limited 3 / 10 min / session and 10 / 10 min / IP (429); 429 with ≥ 6 of the session's prints pending; 503 while ≥ 400 prints await review. |
 | GET | `/api/prints?status=approved&limit=24` | public; the latest approved prints (max 24) → `PublicPrint[]` (`{ id, url, displayName, motif, meta, width, height, createdAt }`). Any other `status` → 403. Cached 30 s. |
 | GET | `/api/admin/prints?status=pending|approved|rejected|all` | curator+; moderation queue (max 1000, newest first): `PublicPrint` + `{ status, size, sessionId, userId, reviewedAt, reviewedBy }` |
+| GET | `/api/admin/prints/:id/image` | curator+; the picture of a print that is not on the wall |
 | PATCH | `/api/admin/prints/:id` | curator+; `{ status: 'approved' | 'rejected' | 'pending' }` → the admin print |
 | DELETE | `/api/admin/prints/:id` | curator+; removes the stored image and the row |
 | POST | `/api/admin/prints/bulk` | curator+; `{ ids: string[] (1–200), action: 'approve' \| 'reject' \| 'pending' \| 'delete' }` → `{ updated }` (ids of the other site are ignored; delete also removes the images) |
@@ -274,7 +306,8 @@ Every moderation change (single or bulk) is recorded in the activity log.
 | GET | `/api/admin/analytics/summary?days=7` | admin → `{ days, sessions, avgSessionSec, zoneDwell: {zone, seconds}[], topItems: {itemKind, itemId, views, dwellSec}[], quality: {tier, count}[], daily: {date, sessions}[] }` (`days` 1–365; `daily` has one entry per UTC day, zero-filled) |
 
 `AnalyticsEvent = { t: number (epoch ms), type: 'session_start' | 'zone_enter' | 'zone_dwell' | 'item_view' | 'item_dwell' | 'panel_open' | 'inspect_open' | 'video_play' | 'tour_start' | 'tour_complete' | 'tour_step' | 'stamp' | 'perch' | 'cue' | 'film_end' | 'moment' | 'pos', zone?, itemKind?, itemId?, seconds?, tier?, meta?, x?, z? }`. The batch body may carry `exhibition` (slug; default when absent/unknown).
-Events kept from the clay pavilion, which this museum does not send: `stamp` (a clay passport stamp, `itemId` = the stamp), `perch` (a ride, `zone` = where it leads), `cue` (a theatre or show cue, `itemId` = the cue), `film_end` (a film watched to its end) and `moment` (a timed moment seen).
+This museum sends `session_start`, `zone_enter`, `zone_dwell`, `item_view`, `item_dwell`, `inspect_open`, `tour_start`, `tour_complete` (the film), `stamp` (a passport seal, `itemId` = the seal) and `pos` (`src/stone/visits.ts`).
+Events kept from the older museums, which it does not send: `panel_open`, `video_play`, `tour_step`, `perch` (a ride, `zone` = where it leads), `cue` (a theatre or show cue, `itemId` = the cue), `film_end` (a film watched to its end) and `moment` (a timed moment seen).
 `tour_step`: `itemId` = stop id, `meta.index` = stop index. `pos` (sampled every 2 s by the tracker, `x`/`z` in metres): **never stored raw** — aggregated on insert into `analytics_heat` (0.5 m cells per exhibition / UTC day / zone).
 No personal data is stored for anonymous visitors (random session id only).
 
@@ -302,11 +335,12 @@ Curator analytics (role ≥ admin; all take `exhibition` (id|slug, default when 
 | GET | `/api/admin/analytics/curator?kind=` | `{ funnel: { starts, completes, steps: { stopId, index, sessions }[] }, attention: { itemKind, itemId, views, viewers, dwellSec, avgDwellSec }[] }` |
 | GET | `/api/admin/analytics/export?dataset=heatmap\|zones\|attention\|funnel` | `text/csv` download (UTF-8 BOM; formula-injection safe) |
 | GET / PUT | `/api/admin/analytics/retention` | `{ days, defaultDays: 180, lastCleanup }` / PUT `{ days: 7–1825 }` — per site |
-| POST | `/api/admin/analytics/cleanup` | deletes **this site's** events / heatmap rows older than its retention (the other site follows its own), and batch markers (`analytics_batches`) older than 31 days → `{ retentionDays, cutoff, deletedEvents, deletedHeatRows, deletedBatchMarkers, ranAt }`. Admin session, **or** `Authorization: Bearer $CRON_SECRET` (GET accepted too, for a Vercel Cron Job). Also runs automatically at most once a day from event ingestion. |
+| POST | `/api/admin/analytics/cleanup` | deletes **this site's** events / heatmap rows older than its retention (each other site follows its own), and batch markers (`analytics_batches`) older than 31 days → `{ retentionDays, cutoff, deletedEvents, deletedHeatRows, deletedBatchMarkers, ranAt }`. Admin session, **or** `Authorization: Bearer $CRON_SECRET` (GET accepted too, for a Vercel Cron Job). Also runs automatically at most once a day from event ingestion. |
 
 ## Errors / monitoring
-Built-in client error reporting (no SDK). The browser side (`src/museum/utils/errorReporter.ts`, installed by `app/MuseumClient.tsx`)
-reports `window` errors, unhandled promise rejections, errors contained by `ErrorBoundary` and unrecovered WebGL context loss.
+Built-in client error reporting (no SDK). The browser side is `reportError()` in `src/museum/utils/errorReporter.ts`. The museum
+page calls it when the graphics context is lost, when loading fails and when a panel breaks (`src/stone/ui`, `app/gallery/error.tsx`). Its catch-all for
+`window` errors and unhandled rejections (`installErrorReporting`) exists but is not switched on in this museum.
 It samples (`NEXT_PUBLIC_ERROR_SAMPLE_RATE`, 0–1, default 1), dedupes (same kind+message at most once per 30 s), sends at most
 20 reports per page load, and scrubs PII (query strings/hashes, emails, UUIDs, JWTs and ≥ 32-char tokens) before sending.
 
@@ -322,7 +356,7 @@ It samples (`NEXT_PUBLIC_ERROR_SAMPLE_RATE`, 0–1, default 1), dedupes (same ki
 `ErrorGroup = { fingerprint, kind, message, count, last24h, firstSeen, lastSeen, resolvedAt: string | null, lastStack, lastUrl, lastUa, lastTier, lastGpu, lastRelease }`.
 The fingerprint is `sha1(kind + message with digits normalised + first stack frame without query/line)`, with the site
 in front for every site but hand-block (whose fingerprints stay as they were before sites existed) — so the same error in
-both museums is two groups, each listed only by its own app. A resolved group that
+two museums is two groups, each listed only by its own app. A resolved group that
 receives a new report is **reopened** (regression). Tables: `client_error_groups` (one row per fingerprint) and `client_errors`
 (raw occurrences, kept 30 days / last 50 per group) — `supabase/migrations/20260923040000_client_errors.sql`, SQLite migration #4.
 Admin UI: **/admin#/errors** (admin+).
@@ -342,8 +376,8 @@ Sentry's own inbound filters / rate limits apply; add the site origin to the pro
 
 `AdminUser = { id, email, displayName, role, manualRole: ManualRole | null, accessRole: 'curator' | 'admin' | null, emailVerified, google: boolean, hasPassword: boolean, isMaster, createdAt, lastLoginAt: string | null }`
 
-Users and the access list are shared by both sites; role and access-list changes are recorded once in the activity log,
-as shared entries that both sites' admins see (access-list entries: master admins only).
+Users and the access list are shared by all three sites; role and access-list changes are recorded once in the activity log,
+as shared entries that every site's admins see (access-list entries: master admins only).
 
 ## Access list (role = master)
 Allowlist of emails / whole domains that receive an elevated role on sign-in; everyone else is a visitor.
@@ -362,8 +396,8 @@ Every change immediately re-evaluates the role of the matching accounts.
 ## Live guided tours & presence
 Realtime transport is **Supabase Realtime** (public broadcast + presence channel `live:<room>`, room = `NEXT_PUBLIC_LIVE_ROOM`,
 default the site's own `SITE.liveRoom` — this museum's own; no tables, no service key). Without `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
-with `?static` / `?nolive`, or when the channel can't subscribe within ~15 s, every live feature hides itself.
-Client: `src/museum/live/*`.
+or with `?nolive`, every live feature hides itself.
+Client: `src/stone/live-visitors`.
 
 | Method | Path | Notes |
 |---|---|---|
@@ -384,3 +418,7 @@ Channel protocol: presence meta `{ name, hand, joined, docent }` (key = per-tab 
 moving (keep-alive every 4 s); `chat` `{ tour, mid, from, name, text, t }`; `d` = signed docent envelope `{ tour, from, seq, t, k, d, s }`
 (`s` = ECDSA-SHA256 over `tour|seq|t|k|d`).
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-kit/assets/footer-dark.svg">
+  <img src="readme-kit/assets/footer-light.svg" width="100%" alt="Made for the people who make things by hand. DC Handicrafts, IIT Kharagpur, The Carved Mountain.">
+</picture>

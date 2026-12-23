@@ -1,4 +1,9 @@
-# What the three museums do
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-kit/assets/divider-dark.svg">
+  <img src="readme-kit/assets/divider-light.svg" width="100%" alt="">
+</picture>
+
+# <img src="readme-kit/assets/icons/layers.svg" width="32" align="top" alt="">&nbsp; What the three museums do
 
 Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the textile museum (**T**, `virtual-walkthrough`) and the clay pavilion (**C**, `virtual-walkthrough-clay`), and where this one stands. *New* means it came with the second phase, together with the Workshop and the Bazaar.
 
@@ -34,16 +39,16 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Works | Automatic picture frames, hanging cloth, wall panels | T C | Cloth only | Dyed cotton under the Bazaar's ceiling. No picture frames or panels: the works are sculpture |
 | Works | The 21 clay traditions, silent until confirmed | C | The rule, yes | Works the workshop has not confirmed say so, and doubtful ones are held back |
 | Works | Maker pages | T C | Yes, empty | `/makers/<id>` shows a maker once the workshop has written one. None has been invented |
-| Works | Shop and reading room | T C | *New*, as the Bazaar | Listings, basket, enquiry and commission. Nothing is paid here |
+| Works | Shop and reading room | T C | *New*, as the Bazaar | Listings, basket, enquiry and commission. Payment is built and off: [PAYMENTS.md](PAYMENTS.md) |
 | Taking part | Print studio, Visitors' Wall | T | No | It belongs to cloth. Here one carves, mends and designs an inlay, and saves the picture |
 | Taking part | Potter's wheel | C, taken down | No | The turned vessel is shown on a lathe |
-| Taking part | Craft demonstrations | – | *New* | Five in the Workshop, with steps |
+| Taking part | Craft demonstrations | – | *New* | Six in the Workshop, with steps |
 | Taking part | Games | – | *New* | Carve, The Mason's Eye, Mend, The Inlay Table, Where in the World |
 | Walking and looking | Masons' marks to find | – | *New* | Twelve, with clues in the passport; two have to be swum to |
 | Light and picture | Moving cloth | – | *New* | Dyed cotton under the Bazaar's ceiling, lifting as people pass |
 | Light and picture | Birds and fish | – | *New* | Pigeons that go up when walked at, flocks by day, fish in the pool |
 | Taking part | Passport | C | *New* | 25 seals for rooms and things done, and a picture to keep. Stays on the device |
-| Taking part | Guest book, comments | T C | *New* | On works too. Every visitor's line waits until a curator has read it; only lines by staff appear at once |
+| Taking part | Guest book, comments | T C | *New* | On works too. Every visitor's line waits until an admin has read it; only lines by staff appear at once |
 | Taking part | Favourites | T C | *New* | On the device; with an account, on every device |
 | Taking part | Sharing | T C | *New* | A card with the picture, the name and the scan's credit; links to a work, a room, a spot or a thing to do |
 | Taking part | English, Hindi, Bengali | T C | *New* | The museum and `/guide`. Labels, demonstrations, games and the Bazaar are still in English |
@@ -57,6 +62,11 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Pages and running it | QR labels | T C | Yes | `/qr/object/<id>`, `/qr/zone/<id>` |
 | Pages and running it | Several exhibitions, history, trash, activity log, users | T C | Yes | `/admin` |
 | Pages and running it | Attention maps, film funnel, CSV | T C | Yes | `/admin`; visit counts carry no name |
-| Pages and running it | Error reports, optional Sentry | T C | Yes | |
+| Pages and running it | Error reports, optional Sentry | T C | Yes | Lost graphics, failed loading and broken panels; not every script error |
 | Pages and running it | Works without its server | T C, `?static` | Yes, by itself | The built-in collection is shown; guest book and accounts hide |
 | Pages and running it | Offline copy (service worker) | T C | In part | `public/sw.js` keeps pages, rooms and sounds. The sculptures are not kept, so without a connection the museum is not complete. Opening it offline has not been tested |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-kit/assets/footer-dark.svg">
+  <img src="readme-kit/assets/footer-light.svg" width="100%" alt="Made for the people who make things by hand. DC Handicrafts, IIT Kharagpur, The Carved Mountain.">
+</picture>

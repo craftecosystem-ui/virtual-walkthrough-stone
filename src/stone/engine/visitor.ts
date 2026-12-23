@@ -89,12 +89,16 @@ export class Visitor {
     const span = () => { const [a, b] = [...this.fingers.values()]; return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) }
     const grip = (ev: PointerEvent, far = false) => { this.drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY, far, look: LOOK * (ev.pointerType === 'touch' ? FINGER : 1) } }
     on(c, 'pointerdown', (ev) => {
+      if (get().held) return
       try { c.setPointerCapture(ev.pointerId) } catch { /* it has gone already */ }
       if (ev.pointerType === 'touch') this.fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY })
       if (this.fingers.size === 2) { this.pinch = span(); this.drag = null } else if (!this.drag && this.fingers.size < 2) grip(ev)
     })
     on(c, 'pointermove', (ev) => {
-      const s = get(), n = at(ev), f = this.fingers.get(ev.pointerId); if (f) { f.x = ev.clientX; f.y = ev.clientY }
+      const s = get()
+      // held: the view turns with every movement, and what one looks at is what lies in the middle of it
+      if (s.held && ev.pointerType === 'mouse') { if (s.phase === 'walk') { this.look(ev.movementX * LOOK * s.sense, -ev.movementY * LOOK * s.sense); if (Math.hypot(ev.movementX, ev.movementY) > 3) this.halt(); this.mouse = new THREE.Vector2(0, 0) } return }
+      const n = at(ev), f = this.fingers.get(ev.pointerId); if (f) { f.x = ev.clientX; f.y = ev.clientY }
       if (this.pinch && this.fingers.size === 2) { const d = span(), k = this.pinch / d; this.pinch = d; if (s.phase === 'inspect') e.zoom(k); else if (s.phase === 'walk') this.closer(k); return }
       if (s.phase === 'inspect' && (!this.drag || ev.pointerType !== 'mouse')) e.lamp(n.x * 0.95, n.y * 0.95)
       if (!this.drag) { if (ev.pointerType === 'mouse') this.mouse = n; return }
@@ -105,19 +109,23 @@ export class Visitor {
       else if (s.phase === 'walk') this.look(-dx * g.look * s.sense, dy * g.look * s.sense)
     })
     on(c, 'pointerup', (ev) => {
+      if (get().held && ev.pointerType === 'mouse') { if (ev.button === 0 && get().phase === 'walk') this.click(new THREE.Vector2(0, 0)); return }
       this.fingers.delete(ev.pointerId); if (this.pinch) { this.pinch = 0; const left = [...this.fingers][0]; if (left) this.drag = { id: left[0], x: left[1].x, y: left[1].y, x0: left[1].x, y0: left[1].y, far: true, look: LOOK * FINGER }; return }
       const g = this.drag; if (!g || g.id !== ev.pointerId) return; this.drag = null; if (ev.pointerType === 'mouse') { this.mouse = at(ev); c.style.cursor = 'grab' }
       if (!g.far && ev.button === 0 && get().phase === 'walk') this.click(at(ev))
     })
+    on(document, 'pointerlockchange' as keyof WindowEventMap, () => { set({ held: document.pointerLockElement === c }); if (document.pointerLockElement !== c) this.mouse = null })
     on(c, 'pointercancel', (ev) => { this.fingers.delete(ev.pointerId); this.pinch = 0; if (this.drag?.id === ev.pointerId) this.drag = null })
     on(c, 'pointerleave', () => { this.mouse = null })
     // the wheel, or two fingers on a trackpad, bring a work in the hand nearer; on foot one leans in, and stepping off ends it
     on(c, 'wheel', (ev) => { const p = get().phase; if (p !== 'inspect' && p !== 'walk') return; ev.preventDefault(); const k = Math.exp(Math.max(-120, Math.min(120, ev.deltaMode ? ev.deltaY * 30 : ev.deltaY)) * (ev.ctrlKey ? 0.01 : 0.001)); if (p === 'inspect') e.zoom(k); else this.closer(k) }, { passive: false })
-    this.off.push(openPad(e), subscribe(() => { const p = get().phase; if (p === this.phase) return; this.phase = p; if (p !== 'walk') { this.halt(); this.point(null); this.marks?.clear(); this.lean2 = this.near = 1 } if (p === 'inspect') this.level() }))
+    this.off.push(openPad(e), subscribe(() => { const p = get().phase; if (p === this.phase) return; this.phase = p; if (p !== 'walk') { this.hold(false); this.halt(); this.point(null); this.marks?.clear(); this.lean2 = this.near = 1 } if (p === 'inspect') this.level() }))
   }
   private phase = get().phase
   /** A work in the hand is seen through the engine's own lens; a tall screen's wider one for walking closes gently to it. */
   private level() { const c = this.e.camera, a = c.fov, t0 = performance.now(), run = () => { if (get().phase !== 'inspect') return; const k = Math.min(1, (performance.now() - t0) / 450); c.fov = a + (this.e.fov - a) * ease(k); c.updateProjectionMatrix(); if (k < 1) requestAnimationFrame(run) }; if (Math.abs(a - this.e.fov) > 0.1) run() }
+  /** Let the mouse turn the view without a button pressed, until Esc or the button on the toolbar. */
+  hold(on: boolean) { const c = this.e.canvas; if (on) { this.drag = null; try { void Promise.resolve(c.requestPointerLock()).catch(() => {}) } catch { /* refused: nothing changes */ } } else if (document.pointerLockElement === c) document.exitPointerLock() }
   /** Turn the head by so much. */
   look(dyaw: number, dpitch: number) { this.to.yaw += dyaw / this.near; this.to.pitch = clampPitch(this.to.pitch + dpitch / this.near) }
   private closer(k: number) { this.lean2 = Math.max(1, Math.min(2.5, this.lean2 / k)) }
