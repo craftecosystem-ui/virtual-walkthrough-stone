@@ -291,3 +291,5 @@ html.a11y-large .st-sheet__in { zoom: 1.2; max-height: calc(min(860px, 100dvh - 
 @media (min-width: 960px) and (max-width: 1560px) { .st:has(.ui-map:not([hidden]) .ui-map__card):not(:has(.st-aloft__bar)) { --from: calc(var(--edge) + var(--safe-l) + min(350px, max(27vw, min(250px, 34vw))) + 24px); } }
 @media (min-width: 721px) and (max-width: 1240px) { .st:has(.ui-drawer, .ui-info.is-open) .st-toast { top: calc(var(--edge) + var(--safe-t) + 146px); } .st:has(.ui-drawer, .ui-info.is-open) .st-newseal { top: calc(var(--edge) + var(--safe-t) + 206px); } }
 @media (min-width: 721px) and (max-width: 980px) { .st:has(.ui-drawer, .ui-info.is-open) .st-toast { top: calc(var(--edge) + var(--safe-t) + 190px); } .st:has(.ui-drawer, .ui-info.is-open) .st-newseal { top: calc(var(--edge) + var(--safe-t) + 250px); } .st:has(.ui-hint.is-visible) .st-heard { bottom: calc(var(--edge) + var(--safe-b) + 190px); } }
+/* and it waits while something is open beside it: there is no walking then, and no room */
+@media (max-width: 1560px) { .st:has(.ui-info, .ui-drawer) .ui-hint { visibility: hidden; } }
