@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
+import { MeshoptSimplifier } from 'meshoptimizer'
 import * as P from '../../../src/stone/world/plan.ts'
 import { land } from './stone.mjs'
 import { smooth } from './vec.mjs'
@@ -22,4 +23,15 @@ export function terrain(c, H, far) {
     if (z > C.z && z <= P.CLEFT.z0 + 1e-6 && Math.abs(s) >= ch - 1e-6) { const sg = Math.sign(s), edge = P.cleftX(z) + sg * P.cleftHalf(z), f = Math.max(0, 1 - (Math.abs(s) - ch) / 30); x = s + (edge - sg * ch) * f * f * (3 - 2 * f) }
     return [x, landY(x, z), z]
   }, xs.length - 1, zs.length - 1, land, { skip: (i, j) => { if (near(i, j) === far) return true; const x = (xs[i] + xs[i + 1]) / 2, z = (zs[zs.length - 1 - j] + zs[zs.length - 2 - j]) / 2; return holes.some((q) => x > q[0] && x < q[2] && z > q[1] && z < q[3]) } })
+}
+/**
+ * The mountain's skin over the rooms, from the plan's own triangles (plain.ts), a metre apart and finer along every opening: points that only repeat what their neighbours say are
+ * left out, none that lies on an edge, and each faces the way the mountain faces there and not the way its triangle does.
+ */
+export function mountain(c, triangles, error = 0.03) {
+  const at = new Map(), p = [], ix = [], n = [], e = 0.6
+  for (const t of triangles) { const k = t.map((q) => { const key = q.map((v) => Math.round(v * 500)).join(); let v = at.get(key); if (v === undefined) { at.set(key, (v = p.length / 3)); p.push(...q) } return v }); if (k[0] !== k[1] && k[1] !== k[2] && k[2] !== k[0]) ix.push(...k) }
+  const [J] = MeshoptSimplifier.simplify(Uint32Array.from(ix), Float32Array.from(p), 3, 0, error, ['ErrorAbsolute', 'LockBorder']), to = new Map(), base = c.verts
+  for (const v of J) { let k = to.get(v); if (k === undefined) { to.set(v, (k = base + to.size)); const [x, y, z] = p.slice(v * 3, v * 3 + 3), a = P.mountainY(x - e, z) - P.mountainY(x + e, z), b = P.mountainY(x, z - e) - P.mountainY(x, z + e), l = Math.hypot(a, 2 * e, b); n.push(a / l, (2 * e) / l, b / l); c.p.push(x, y, z); c.m.push(land) } c.i.push(k) }
+  for (const v of n) c.n.push(v)
 }

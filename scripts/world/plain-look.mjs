@@ -2,6 +2,7 @@
  * Pictures of the plan in plain volumes (plain.ts): what the proportions are judged by before anything is carved. Rays on the processor, no
  * browser: sun, sky and the light the stone throws back, one colour for each kind of thing, people of 1.7 m for scale, every work as a block.
  *   npx tsx scripts/world/plain-look.mjs [view …] [--w 1600] [--spp 16] [--out dir] [--list]
+ *   … --only a,b  with --stone: these rooms alone, which is quicker
  *   … --stone    the stone as it is carved (stones.mjs), with its sheets of relief: a first look long before the light is baked
  */
 import fs from 'node:fs'
@@ -18,6 +19,9 @@ const on = (r, az) => [P.C1[0] + r * Math.sin((az * Math.PI) / 180), P.C1[1] - r
 export const VIEWS = {
   approach: { at: [P.cleftX(66), 66, 12, 9, 1], lens: 70, people: [[P.cleftX(57), 57, 0]] },
   door: { at: [0, 48.5, 0, 15, 0], lens: 72, light: 0.62, people: [[-2.4, 33, 0], [3, 24, 0], [-9, 16, 0]] },
+  portal: { at: [P.cleftX(63), 63, 356, 9, 0], lens: 70, people: [[P.cleftX(54) - 0.6, 54, 0]] },
+  rim: { at: [13.5, 44, 128, -7, P.RIM.y], lens: 74, people: [[24, 50, P.RIM.y], [30, 56, P.RIM.y]] },
+  'rim-back': { at: [38, 66, 322, -4, P.RIM.y], lens: 70, people: [[24, 50, P.RIM.y]] },
   court: { at: [-27, 21, 47, 13, 0], lens: 74, people: [[-14, 14, 0], [-13.2, 13.4, 0], [14, 14, 0], [0, 17, 0]] },
   'court-wall': { at: [-16, 8, 300, 20, 0], lens: 74, people: [[...on(33, 285), 0], [...on(32, 296), 0]] },
   'court-near': { at: [...on(31.5, 290), 283, 7, 0], lens: 66, people: [[...on(36, 288), 0]] },
@@ -76,17 +80,17 @@ const WHITE = 20, MAN = 21, LEAF = 22, CUT = [0.13, 0.11, 0.1], SKYLIGHT = (y) =
 COLOUR[WHITE] = [0.86, 0.85, 0.82]; COLOUR[MAN] = [0.1, 0.09, 0.11]; COLOUR[LEAF] = [0.2, 0.27, 0.11]
 
 /** The carved stone, laid out triangle by triangle: which way each corner faces, what it is cut from, and its place on a sheet of relief. */
-async function stone() {
-  const { stones, chunksOf } = await import('./stones.mjs'), { ALBEDO } = await import('./geometry.mjs'), { RELIEFS, TILE } = await import('./pillar.mjs'), sharp = (await import('sharp')).default, Z = await stones(), ks = [...chunksOf(Z).filter((k) => k !== 'land')], n = ks.reduce((s, k) => s + Z[k].i.length, 0)
+async function stone(only) {
+  const { stones, chunksOf, PLACES } = await import('./stones.mjs'), { ALBEDO } = await import('./geometry.mjs'), { RELIEFS, TILE } = await import('./pillar.mjs'), sharp = (await import('sharp')).default, Z = only ? (await import('./geometry.mjs')).build(new Set(PLACES.filter((z) => !only.includes(z)))) : await stones(), ks = [...chunksOf(Z).filter((k) => k !== 'land')], n = ks.reduce((s, k) => s + Z[k].i.length, 0)
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), mat = new Uint8Array(n / 3), tan = new Float32Array(n * 3), orn = new Float32Array(n * 4).fill(-1); let a = 0
   for (const k of ks) { const c = Z[k], M = c.map; console.log(k.padEnd(10), c.i.length / 3); c.i.forEach((v, j) => { const q = a + j; for (let e = 0; e < 3; e++) { pos[q * 3 + e] = c.p[v * 3 + e]; nor[q * 3 + e] = c.n[v * 3 + e]; if (M && v < M.of.length) tan[q * 3 + e] = M.tan[v * 3 + e] } if (M && v < M.of.length) for (let e = 0; e < 4; e++) orn[q * 4 + e] = M.orn[v * 4 + e]; else orn[q * 4 + 2] = -1; if (j % 3 === 0) mat[q / 3] = c.m[v] }); a += c.i.length }
   const S = 1024, sheets = new Uint8Array(TILE.length * S * S * 4); for (let k = 0; k < TILE.length; k++) { const f = path.join(RELIEFS, `relief-${k}.png`); if (fs.existsSync(f)) sheets.set(await sharp(f).ensureAlpha().raw().toBuffer(), k * S * S * 4) }
   return { pos, nor, mat, tan, orn, sheets, tint: ALBEDO }
 }
-async function body(carved) {
+async function body(carved, only) {
   const { bundledContent } = await import('../../src/stone/content/seed.ts'), { dimsOf, standUnder } = await import('../../src/stone/content/fit.ts'), { placesOf } = await import('../../src/stone/world/twins.ts')
   const all = bundledContent().pieces, stands = all.flatMap((p) => placesOf(p, all).map((s) => { const d = dimsOf(p), k = d ? p.height / d.h / 2 : 0, a = ((p.turn ?? 0) * Math.PI) / 180, c = Math.abs(Math.cos(a)) * k, n = Math.abs(Math.sin(a)) * k; return { x: s.x, z: s.z, yaw: s.yaw, y: s.y, zone: s.zone, ...standUnder(p, s), tall: p.height, wide: d ? d.w * c + d.d * n : s.r, deep: d ? d.w * n + d.d * c : s.r } })).concat(P.SLOTS.filter((s) => P.EMPTY_NORTH.includes(s.id)).map((s) => ({ ...s, along: s.r, across: s.r, tall: 0, wide: 0, deep: 0 }))), blocks = [], what = []
-  const cut = carved ? await stone() : null, m = cut ? { pos: cut.pos, own: [], kind: new Uint8Array(cut.pos.length / 9) } : plain({ leaf: 0.1 }), people = Object.values(VIEWS).flatMap((v) => v.people ?? []), man = []
+  const cut = carved ? await stone(only) : null, m = cut ? { pos: cut.pos, own: [], kind: new Uint8Array(cut.pos.length / 9) } : plain({ leaf: 0.1 }), people = Object.values(VIEWS).flatMap((v) => v.people ?? []), man = []
   for (const [x, z, y] of people) for (const [g, at] of [[new THREE.CylinderGeometry(0.2, 0.13, 1.42, 10), 0.71], [new THREE.SphereGeometry(0.115, 10, 8), 1.585]]) { const f = P.groundY(x, z, y + 0.4), q = (g.toNonIndexed()).translate(x, f + at, z).attributes.position.array; for (const v of q) man.push(v) }
   for (const s of stands) { const f = P.groundY(s.x, s.z, s.y), a = (s.yaw * Math.PI) / 180, put = (w, d, y0, y1, k) => { if (y1 > y0 + 0.02) for (const v of new THREE.BoxGeometry(2 * w, y1 - y0, 2 * d).toNonIndexed().rotateY(-a).translate(s.x, (y0 + y1) / 2, s.z).attributes.position.array) { if (blocks.length % 9 === 0) what.push(k); blocks.push(v) } }; put(s.along, s.across, f, s.y, KIND.stand); put(s.wide, s.deep, s.y, s.y + s.tall, KIND.work) }
   // the trees of the open courts, as three rounds of leaves each
@@ -174,8 +178,8 @@ if (!isMainThread) parentPort.postMessage(trace(workerData))
 else {
   const args = process.argv.slice(2), take = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args.splice(i, 2)[1] }
   if (args.includes('--list')) { console.log(Object.keys(VIEWS).join('\n')); process.exit() }
-  const carved = args.includes('--stone') && args.splice(args.indexOf('--stone'), 1).length > 0, width = +take('--w', 1600), spp = +take('--spp', 16), dir = take('--out', 'plain-look'), want = args.length ? args : Object.keys(VIEWS), sharp = (await import('sharp')).default; fs.mkdirSync(dir, { recursive: true })
-  let t = Date.now(); const b = await body(carved); console.log(`${b.kind.length} triangles in ${((Date.now() - t) / 1000).toFixed(0)} s`)
+  const only = take('--only', '')?.split(',').filter(Boolean), carved = args.includes('--stone') && args.splice(args.indexOf('--stone'), 1).length > 0, width = +take('--w', 1600), spp = +take('--spp', 16), dir = take('--out', 'plain-look'), want = args.length ? args : Object.keys(VIEWS), sharp = (await import('sharp')).default; fs.mkdirSync(dir, { recursive: true })
+  let t = Date.now(); const b = await body(carved, only.length ? only : null); console.log(`${b.kind.length} triangles in ${((Date.now() - t) / 1000).toFixed(0)} s`)
   for (const name of want) {
     const v = VIEWS[name]; if (!v) throw new Error(`no view ${name}`); t = Date.now()
     const W = v.size ? Math.round((v.size[0] * width) / 1600) : width, H = v.size ? Math.round((v.size[1] * width) / 1600) : Math.round((width * 9) / 16), n = Math.max(1, Math.min(4, os.availableParallelism() - (process.env.CI ? 0 : 2))), img = Buffer.alloc(W * H * 3), raw = new Float32Array(W * H * 3)

@@ -3,7 +3,7 @@
  */
 import { cusp } from './arches.mjs'
 import { round, run, Way, worn } from './lines.mjs'
-import { figure, heightOf } from './scans.mjs'
+import { figure, heightOf, vine } from './scans.mjs'
 import { sandstone } from './stone.mjs'
 import { hash } from './vec.mjs'
 
@@ -25,20 +25,21 @@ export class Face {
 /** More rows on a line between two heights, for carving to rise from. */
 export const finer = (line, y0, y1, step) => { const o = [line[0]]; for (let k = 1; k < line.length; k++) { const a = line[k - 1], b = line[k], cuts = []; for (let y = y0; y <= y1 + 1e-6; y += (y1 - y0) / Math.ceil((y1 - y0) / step)) { const t = (y - a[1]) / (b[1] - a[1] || 1e9); if (t > 0.02 && t < 0.98) cuts.push(t) } for (const t of cuts.sort((p, q) => p - q)) { const x = a[2] + (b[2] - a[2]) * t, z = a[3] + (b[3] - a[3]) * t, l = Math.hypot(x, z) || 1; o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, x / l, z / l]) } o.push(b) } return o }
 
-/** A pilaster's line from foot to head, `t` tall, for one `w` wide. Three kinds. */
-function postLine(t, w, kind, n) {
-  const k = Math.min(1, t / 4.2), a = 0.16 * k + w * 0.06, foot = [[0, 0], [a, 0], [a, 0.26 * k], [a * 0.55, 0.3 * k], [a * 0.55, 0.36 * k], ...round(a * 0.55, 0.43 * k, 0.07 * k, -80, 80, 3), [a * 0.3, 0.52 * k], [0, 0.6 * k]]
-  const head = [[0, t - 0.92 * k], [0.035, t - 0.9 * k], [0.035, t - 0.82 * k], [0, t - 0.8 * k], ...(kind === 1 ? [[0.02, t - 0.72 * k], ...round(0.0, t - 0.56 * k, 0.13 * k, -70, 70, 5), [0.02, t - 0.4 * k]] : [[0, t - 0.66 * k], [0.06 * k, t - 0.52 * k], [0.13 * k, t - 0.42 * k]]), [0.05 * k, t - 0.38 * k], [0.05 * k, t - 0.33 * k], [0.2 * k, t - 0.27 * k], [0.2 * k, t - 0.17 * k], [0.12 * k, t - 0.15 * k], [0.25 * k, t], [0.05, t]]
-  const waist = kind === 2 ? [[0, t * 0.42], [0.03, t * 0.42 + 0.02], [0.03, t * 0.42 + 0.2 * k], [0, t * 0.42 + 0.22 * k]] : []
-  return worn([...foot, ...waist, ...head], 0.018, n)
+/** A pilaster's line from foot to head, `t` tall, for one `w` wide. Three kinds; `fineness` 2 for one that people stand before, 1 for a small one, 0 for one seen from afar. */
+function postLine(t, w, kind, fineness) {
+  const k = Math.min(1, t / 4.2), a = 0.16 * k + w * 0.06; if (!fineness) return worn([[0, 0], [a, 0], [a, 0.32 * k], [0, 0.6 * k], [0, t - 0.8 * k], [kind === 1 ? 0.16 * k : 0.05, t - 0.6 * k], [kind === 1 ? 0.04 : 0.13 * k, t - 0.4 * k], [0.2 * k, t - 0.27 * k], [0.25 * k, t], [0.05, t]], 0.018, 1)
+  const full = fineness > 1, foot = [[0, 0], [a, 0], [a, 0.26 * k], [a * 0.55, 0.3 * k], ...(full ? [[a * 0.55, 0.36 * k], ...round(a * 0.55, 0.43 * k, 0.07 * k, -80, 80, 3)] : []), [a * 0.3, 0.52 * k], [0, 0.6 * k]]
+  const head = [...(full ? [[0, t - 0.92 * k], [0.035, t - 0.9 * k], [0.035, t - 0.82 * k], [0, t - 0.8 * k]] : []), ...(kind === 1 ? [[0.02, t - 0.72 * k], ...round(0.0, t - 0.56 * k, 0.13 * k, -70, 70, full ? 5 : 3), [0.02, t - 0.4 * k]] : [[0, t - 0.66 * k], [0.13 * k, t - 0.42 * k]]), [0.05 * k, t - 0.38 * k], ...(full ? [[0.05 * k, t - 0.33 * k]] : []), [0.2 * k, t - 0.27 * k], [0.2 * k, t - 0.17 * k], [0.12 * k, t - 0.15 * k], [0.25 * k, t], [0.05, t]]
+  return worn([...foot, ...(kind === 2 && full ? [[0, t * 0.42], [0.03, t * 0.42 + 0.02], [0.03, t * 0.42 + 0.2 * k], [0, t * 0.42 + 0.22 * k]] : []), ...head], 0.018, 1)
 }
 export function pilaster(c, f, q, y0, y1, w, d, { kind = 0, near = true, seed = 1, mat = sandstone } = {}) {
-  const line = postLine(y1 - y0, w, kind, near ? 2 : 1).map(([a, y, ...n]) => [a, y0 + y, ...n]); run(c, f.round(q - w / 2, q + w / 2, d, -0.05, near ? Math.min(0.05, w * 0.12) : 0), line, { mat, rough: near ? 0.008 : 0, seed, step: near ? 0.5 : 9, ends: false })
+  const fineness = !near ? 0 : w > 0.3 ? 2 : 1, line = postLine(y1 - y0, w, kind, fineness).map(([a, y, ...n]) => [a, y0 + y, ...n]); run(c, f.round(q - w / 2, q + w / 2, d, -0.05, fineness > 1 ? Math.min(0.05, w * 0.12) : 0), line, { mat, rough: near ? 0.008 : 0, seed, step: 9, ends: false })
+  if (fineness > 1 || (fineness && w > 0.25 && y1 - y0 > 2.4)) { const t = y1 - y0, k = Math.min(1, t / 4.2), span = kind === 2 && fineness > 1 ? [0.66 * k, t * 0.42 - 0.04, t * 0.42 + 0.27 * k, t - 0.98 * k] : [0.66 * k, t - 0.98 * k]; for (let i = 0; i < span.length; i += 2) if (span[i + 1] - span[i] > 0.4) vine(c, f, q, y0 + span[i], y0 + span[i + 1], w - Math.min(0.14, w * 0.3), d, ['vine-a', 'dancers', 'vine-b'][kind], mat, hash(seed * 3 + i)) }
 }
 /** A sloping eave over an opening: thin at its edge, drawn along three sides, with a row of small brackets under it. */
 export function eave(c, f, q0, q1, y, d, { near = true, seed = 1, mat = sandstone, brackets = true, tall = 0.42 } = {}) {
-  run(c, f.round(q0, q1, 0.02), worn([[0, y - tall * 0.55], [d * 0.35, y - tall * 0.5], [d * 0.92, y - tall * 0.86], [d, y - tall * 0.92, 0.012], [d * 1.02, y - tall * 0.72, 0.012], [d * 0.62, y - tall * 0.22], [d * 0.3, y], [d * 0.3, y + 0.05], [d * 0.18, y + 0.07], [d * 0.18, y + 0.14], [0, y + 0.14]], 0.015, near ? 2 : 1), { mat, step: near ? 0.4 : 9, rough: near ? 0.007 : 0, seed, ends: false })
-  if (brackets) { const n = Math.max(2, Math.round((q1 - q0) / (near ? 0.42 : 0.7))); for (let i = 0; i <= n; i++) bracket(c, f, q0 + 0.08 + ((q1 - q0 - 0.16) * i) / n, y - tall * 0.5, 0.05, d * 0.62, tall * 0.62, { mat, near }) }
+  run(c, f.round(q0, q1, 0.02), worn([[0, y - tall * 0.55], [d * 0.35, y - tall * 0.5], [d * 0.92, y - tall * 0.86], [d, y - tall * 0.92, 0.012], [d * 1.02, y - tall * 0.72, 0.012], [d * 0.62, y - tall * 0.22], [d * 0.3, y], [d * 0.3, y + 0.05], [d * 0.18, y + 0.07], [d * 0.18, y + 0.14], [0, y + 0.14]], 0.015, 1), { mat, step: near ? 0.8 : 9, rough: near ? 0.007 : 0, seed, ends: false })
+  if (brackets) { const n = Math.max(2, Math.round((q1 - q0) / (near ? 0.55 : 0.8))); for (let i = 0; i <= n; i++) bracket(c, f, q0 + 0.08 + ((q1 - q0 - 0.16) * i) / n, y - tall * 0.5, 0.05, d * 0.62, tall * 0.62, { mat, near }) }
 }
 /** A bracket whose side is a double roll, `hw` half its width, reaching `d` out at its top y, `h` high. */
 export function bracket(c, f, q, y, hw, d, h, { mat = sandstone, near = true } = {}) {
@@ -57,9 +58,9 @@ export function shrineNiche(c, f, q, foot, w, name, { deep = 0.5, near = true, g
   c.quad(f.at(a, foot, 0), f.at(a, foot, -deep), f.at(a, y1, -deep), f.at(a, y1, 0), mat); c.quad(f.at(b, foot, -deep), f.at(b, foot, 0), f.at(b, y1, 0), f.at(b, y1, -deep), mat); c.quad(f.at(a, foot, 0), f.at(b, foot, 0), f.at(b, foot, -deep), f.at(a, foot, -deep), mat); c.quad(f.at(a, y1, -deep), f.at(b, y1, -deep), f.at(b, y1, 0), f.at(a, y1, 0), mat)
   if (head === 'cusp') cusp(c, f.at(q, foot, o), f.R, f.F, w + 0.02, h + 0.01, w * 0.86, h - w * 0.52, 0.14, mat, { foils: near ? 7 : 5, rim: mat, both: near })
   const pw = Math.max(0.1, w * 0.13), pd = near ? 0.13 : 0.12; for (const s of [-1, 1]) pilaster(c, f, q + s * (w / 2 + pw * 0.55), foot - 0.02, y1 + 0.04, pw, pd, { kind: Math.floor(hash(seed) * 3), near, seed: seed + s, mat })
-  const e = w / 2 + pw * 1.6; run(c, f.round(q - e, q + e, 0.0), worn([[0, foot - 0.34], [0.09, foot - 0.3], [0.12, foot - 0.22], [0.2, foot - 0.14], [0.2, foot - 0.02], [0, foot - 0.02]], 0.014, near ? 2 : 1), { mat, step: near ? 0.35 : 9, rough: near ? 0.006 : 0, seed, ends: false })
+  const e = w / 2 + pw * 1.6; run(c, f.round(q - e, q + e, 0.0), worn([[0, foot - 0.34], [0.09, foot - 0.3], [0.12, foot - 0.22], [0.2, foot - 0.14], [0.2, foot - 0.02], [0, foot - 0.02]], 0.014, 1), { mat, step: near ? 0.8 : 9, rough: near ? 0.006 : 0, seed, ends: false })
   eave(c, f, q - e, q + e, y1 + 0.3, near ? 0.36 : 0.42, { near, seed, mat, brackets: near })
-  if (gable) for (let k = 0; k < 3; k++) { const u = e * [0.86, 0.6, 0.34][k], y = y1 + 0.42 + k * w * 0.2, t = w * 0.2; run(c, f.round(q - u, q + u, 0.0), worn([[0, y - 0.03], [0.2 - k * 0.03, y], [0.2 - k * 0.03, y + t * 0.3], ...round(0.12 - k * 0.03, y + t * 0.52, t * 0.24, -60, 80, near ? 4 : 2), [0.1 - k * 0.02, y + t * 0.8], [0.1 - k * 0.02, y + t], [0, y + t]], 0.012, 1), { mat, step: near ? 0.35 : 9, rough: near ? 0.005 : 0, seed: seed + k, ends: false }) }
+  if (gable) for (let k = 0; k < 3; k++) { const u = e * [0.86, 0.6, 0.34][k], y = y1 + 0.42 + k * w * 0.2, t = w * 0.2; run(c, f.round(q - u, q + u, 0.0), worn([[0, y - 0.03], [0.2 - k * 0.03, y], [0.2 - k * 0.03, y + t * 0.3], ...round(0.12 - k * 0.03, y + t * 0.52, t * 0.24, -60, 80, near ? 3 : 2), [0.1 - k * 0.02, y + t * 0.8], [0.1 - k * 0.02, y + t], [0, y + t]], 0.012, 1), { mat, step: near ? 0.8 : 9, rough: near ? 0.005 : 0, seed: seed + k, ends: false }) }
   return y1 + (gable ? 0.42 + w * 0.6 : 0.45)
 }
 

@@ -13,6 +13,7 @@ import { pathToFileURL } from 'node:url'
 import { outline } from '../../src/stone/world/outline.ts'
 import * as P from '../../src/stone/world/plan.ts'
 import { build, Chunk } from './geometry.mjs'
+import { mountain } from './kit/land.mjs'
 
 const NOTE = path.join(import.meta.dirname, 'carved.json'), r2 = (v) => Math.round(v * 100) / 100
 /** Every room but the terrace on the mountain's skin, and the skin itself. */
@@ -36,19 +37,21 @@ export const plainOnes = () => { const k = known(), said = process.env.PLAIN?.sp
 /** Which stone a plain room is cut from: walls, floor. Sandstone and paving if not said. */
 const OF = { marble: [3, 8], workshop: [2, 4], stepwell: [6, 6], court: [12, 4], cleft: [0, 4], star: [2, 4], sanctum: [5, 5], terrain: [10, 10] }
 export async function stones() {
-  const plain = plainOnes(), Z = build(plain); if (!plain.size) return Z
+  const plain = plainOnes(), Z = build(plain); if (!plain.size && !Object.values(Z).some((c) => c?.leave)) return Z
   const file = path.join(import.meta.dirname, 'plain.ts'); if (!fs.existsSync(file)) throw new Error(`the plan gives a new shape to ${[...plain].join(', ')}, and there is no plain.ts to build it from`)
-  const { plain: volumes, KIND } = await import(pathToFileURL(file).href), V = volumes(), a = (t, k) => V.idx[t * 3 + k] * 3, by = new Map()
+  const { plain: volumes, KIND } = await import(pathToFileURL(file).href), V = volumes(), hide = [], a = (t, k) => V.idx[t * 3 + k] * 3, by = new Map()
   for (let t = 0; t < V.idx.length / 3; t++) {
-    const zone = V.own[t] === 'rim' ? 'terrain' : V.own[t]; if (!plain.has(zone)) continue
+    const zone = V.own[t] === 'rim' ? 'terrain' : V.own[t]; if (!plain.has(zone) && !Z[zone]?.leave) continue
     if (V.kind[t] === KIND.water) continue
+    if (V.kind[t] === KIND.skin) { const q = [0, 1, 2].map((k) => { const i = a(t, k); return [V.pos[i], V.pos[i + 1], V.pos[i + 2]] }); if (!q.every((p) => Math.abs(p[0]) > 150 || p[2] > 160 || p[2] < -225)) hide.push(q); continue } // from there on the wide country takes over
     const q = [0, 1, 2].map((k) => { const i = a(t, k); return [V.pos[i], V.pos[i + 1], V.pos[i + 2]] })
-    if (V.kind[t] === KIND.skin && q.every((p) => Math.abs(p[0]) > 150 || p[2] > 160 || p[2] < -225)) continue // from here on the wide country takes over
+    if (!plain.has(zone) && !Z[zone].leave(...[0, 1, 2].map((k) => (q[0][k] + q[1][k] + q[2][k]) / 3), plain)) continue // a carved room may leave its stairs and the ways out of it to the plan
     const e = [0, 1, 2].map((k) => q[1][k] - q[0][k]), f = [0, 1, 2].map((k) => q[2][k] - q[0][k]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n); if (l < 1e-9) continue
     const c = Z[zone] ?? (Z[zone] = new Chunk(zone)), m = (OF[zone] ?? [1, 4])[V.kind[t] === KIND.floor ? 1 : 0]; let seen = by.get(zone); if (!seen) by.set(zone, (seen = new Map()))
     // points that lie together and face one way are one point: they share one light, and no tile shows
     for (const p of q) { const key = [...p.map((v) => Math.round(v * 200)), ...n.map((v) => Math.round((v / l) * 20)), m].join(); let v = seen.get(key); if (v === undefined) { v = c.verts; seen.set(key, v); c.p.push(...p); c.n.push(...n.map((x) => x / l)); c.m.push(m) } c.i.push(v) }
   }
+  mountain(Z.terrain, hide)
   for (const z of PLACES) if (!Z[z]?.verts) throw new Error(`no stone for ${z}`) // a room must never be left out in silence
   Z.towerTop ??= P.MONO.h
   return Z
