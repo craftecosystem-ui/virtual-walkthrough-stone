@@ -9,15 +9,16 @@ import { hash, mesh, stone } from './core'
 const V = THREE.Vector3
 export const WOOD = 1, METAL = 2, CORD = 3
 export interface Look { color: string; kind?: 0 | 1 | 2 | 3; polish?: number }
-export const TEAK: Look = { color: '#8a5a34', kind: WOOD, polish: 0.25 }, DARKWOOD: Look = { color: '#5d3b24', kind: WOOD, polish: 0.3 }, PALEWOOD: Look = { color: '#b98d5c', kind: WOOD, polish: 0.15 }, IRON: Look = { color: '#5c5a58', kind: METAL, polish: 0.62 }, STEEL: Look = { color: '#a3a19c', kind: METAL, polish: 0.8 }, ROPE: Look = { color: '#b59a6c', kind: CORD, polish: 0 }, BRASS: Look = { color: '#b98a3e', kind: METAL, polish: 0.7 }
+export const TEAK: Look = { color: '#7c5a3b', kind: WOOD, polish: 0.25 }, DARKWOOD: Look = { color: '#553a28', kind: WOOD, polish: 0.3 }, PALEWOOD: Look = { color: '#b98d5c', kind: WOOD, polish: 0.15 }, IRON: Look = { color: '#5c5a58', kind: METAL, polish: 0.62 }, STEEL: Look = { color: '#a3a19c', kind: METAL, polish: 0.8 }, ROPE: Look = { color: '#b59a6c', kind: CORD, polish: 0 }, BRASS: Look = { color: '#b98a3e', kind: METAL, polish: 0.7 }
 
 /** Gathers shapes into one geometry. */
 export class Bag {
-  private p: number[] = []; private n: number[] = []; private c: number[] = []; private k: number[] = []; private i: number[] = []; private m = new THREE.Matrix4(); private col = new THREE.Color(); private v = new V(); private nm = new THREE.Matrix3()
+  private p: number[] = []; private n: number[] = []; private c: number[] = []; private k: number[] = []; /** which way the grain of this piece runs, and a number of its own */ private g: number[] = []; private i: number[] = []; private m = new THREE.Matrix4(); private col = new THREE.Color(); private v = new V(); private nm = new THREE.Matrix3()
   add(g: THREE.BufferGeometry, look: Look, part: number, at?: THREE.Matrix4 | [number, number, number], turn?: [number, number, number]) {
     const M = at instanceof THREE.Matrix4 ? at : this.m.compose(new V(...(at ?? [0, 0, 0])), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(turn ?? [0, 0, 0]))), new V(1, 1, 1)), P = g.getAttribute('position'), N = g.getAttribute('normal'), o = this.p.length / 3, ix = g.index
     this.nm.getNormalMatrix(M); this.col.set(look.color); const w = (look.kind ?? 0) + (look.polish ?? 0) * 0.9
-    for (let i = 0; i < P.count; i++) { this.v.fromBufferAttribute(P, i).applyMatrix4(M); this.p.push(this.v.x, this.v.y, this.v.z); this.v.fromBufferAttribute(N, i).applyMatrix3(this.nm).normalize(); this.n.push(this.v.x, this.v.y, this.v.z); this.c.push(this.col.r, this.col.g, this.col.b, w); this.k.push(part) }
+    g.computeBoundingBox(); const size = g.boundingBox!.getSize(new V()), along = new V(size.x > size.y && size.x >= size.z ? 1 : 0, size.y >= size.x && size.y >= size.z ? 1 : 0, size.z > size.x && size.z > size.y ? 1 : 0).transformDirection(M), own = hash(o * 0.37 + 0.11)
+    for (let i = 0; i < P.count; i++) { this.v.fromBufferAttribute(P, i).applyMatrix4(M); this.p.push(this.v.x, this.v.y, this.v.z); this.v.fromBufferAttribute(N, i).applyMatrix3(this.nm).normalize(); this.n.push(this.v.x, this.v.y, this.v.z); this.c.push(this.col.r, this.col.g, this.col.b, w); this.k.push(part); this.g.push(along.x, along.y, along.z, own) }
     if (ix) for (let i = 0; i < ix.count; i++) this.i.push(o + ix.getX(i)); else for (let i = 0; i < P.count; i++) this.i.push(o + i)
     g.dispose(); return this
   }
@@ -25,9 +26,10 @@ export class Bag {
   join(b: Bag, M: THREE.Matrix4) {
     const o = this.p.length / 3; this.nm.getNormalMatrix(M)
     for (let i = 0; i < b.p.length; i += 3) { this.v.fromArray(b.p, i).applyMatrix4(M); this.p.push(this.v.x, this.v.y, this.v.z); this.v.fromArray(b.n, i).applyMatrix3(this.nm).normalize(); this.n.push(this.v.x, this.v.y, this.v.z) }
+    for (let i = 0; i < b.g.length; i += 4) { this.v.fromArray(b.g, i).transformDirection(M); this.g.push(this.v.x, this.v.y, this.v.z, b.g[i + 3]) }
     for (const x of b.c) this.c.push(x); for (const x of b.k) this.k.push(x); for (const x of b.i) this.i.push(o + x); return this
   }
-  build() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('aLook', new THREE.Float32BufferAttribute(this.c, 4)); g.setAttribute('aPart', new THREE.Float32BufferAttribute(this.k, 1)); g.setIndex(this.i); return g }
+  build() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('aLook', new THREE.Float32BufferAttribute(this.c, 4)); g.setAttribute('aGrain', new THREE.Float32BufferAttribute(this.g, 4)); g.setAttribute('aPart', new THREE.Float32BufferAttribute(this.k, 1)); g.setIndex(this.i); return g }
 }
 /** A box with its edges taken off. */
 export function box(w: number, h: number, d: number, b = 0.004) {
@@ -89,10 +91,15 @@ const E = new THREE.Euler(), QU = new THREE.Quaternion(), TR = new THREE.Matrix4
 
 /** The one material for everything rigid: wood with its grain, iron with its wear, cord, and plain stone. */
 export function rigid(kit: LiveKit, bag: Bag, rig: Rig, extra = '') {
-  const m = stone(kit, { color: '#ffffff', head: `in vec4 aLook;in float aPart;uniform mat4 uPart[${rig.m.length}];`, uniforms: { uPart: { value: rig.m } },
-    bend: 'mat4 M=uPart[int(aPart+.5)];p=(M*vec4(p,1.)).xyz;n=mat3(M)*n;kV=aLook;',
+  const m = stone(kit, { color: '#ffffff', head: `in vec4 aLook;in vec4 aGrain;flat out vec4 vG;in float aPart;uniform mat4 uPart[${rig.m.length}];`, uniforms: { uPart: { value: rig.m } },
+    bend: 'mat4 M=uPart[int(aPart+.5)];p=(M*vec4(p,1.)).xyz;n=mat3(M)*n;kV=aLook;vG=aGrain;',
+    paintHead: `flat in vec4 vG;
+/** Sawn wood: the board is cut from a trunk whose heart lies beside it, so the rings show as long arches on the face and as arcs on the end. x how late in the year, y pores, z slow change along the board. */
+vec3 wood(vec3 p,vec4 g){vec3 u=normalize(cross(g.xyz,abs(g.y)>.7?vec3(0.,0.,1.):vec3(0.,1.,0.))),w=cross(g.xyz,u);float l=dot(p,g.xyz)+g.w*7.;vec2 q=vec2(dot(p,u),dot(p,w))+(vec2(g.w,fract(g.w*7.3))-.5)*.3+vec2(.05,.16);
+q+=.016*(vec2(n3(vec3(l*2.6,g.w*40.,1.)),n3(vec3(l*2.1,g.w*40.,8.)))-.5);float r=length(q)*105.+1.3*n3(vec3(q*26.,l*2.4)),f=fract(r),fw=min(1.,fwidth(r)*1.4);float late=mix(smoothstep(.15,.86,f)*smoothstep(1.,.93,f),.42,fw);
+float pore=n3(vec3(q*1500.,l*22.)),fine=length(fwidth(q))*1500.;return vec3(late*(.6+.7*n3(vec3(floor(r),3.,g.w*9.))),mix(smoothstep(.66,.86,pore),.13,smoothstep(.4,1.6,fine)),n3(vec3(q*9.,l*1.3)));}`,
     paint: `float kd=floor(vK.w+.02);kP=clamp((vK.w-kd)/.9,0.,1.);A=vK.rgb;
-if(kd>.5&&kd<1.5){float g=n3(vec3(vP.x*60.,vP.y*60.,vP.z*60.)*vec3(1.,.09,1.)),g2=n3(vP.zyx*vec3(170.,9.,170.));A*=.62+.55*g+.25*g2;N=normalize(N*1.0+.06*(vec3(g2,g,g2)-.5));}
+if(kd>.5&&kd<1.5){vec3 w=wood(vP,vG);float hand=n3(vP*7.+vG.w*20.);A=mix(A,vec3(dot(A,vec3(.3,.55,.15))),.16)*(.86+.3*w.z)*mix(1.,.58,w.x)*mix(1.,.42,w.y);A*=mix(vec3(1.),vec3(.62,.56,.52),smoothstep(.55,.9,hand)*.55);kP=clamp(kP*(1.-.5*w.x)+.22*smoothstep(.35,.7,hand)-.12*w.y,0.,.6);N=bump(N,-.00035*w.y-.00016*w.x);}
 else if(kd>1.5&&kd<2.5){float g=n3(vP*90.),s=n3(vP*vec3(700.,60.,700.));A*=.55+.5*g+.3*s;kP=clamp(kP-.35*smoothstep(.55,.8,g),0.,1.);A=mix(A,vec3(.16,.075,.035),smoothstep(.62,.86,n3(vP*34.+7.))*.5);}
 else if(kd>2.5){A*=.6+.7*n3(vP*vec3(300.,300.,300.));}
 else{vec4 c=rk(vP*2.2,vO,6.);A*=.55+1.0*c.a;}kC.b*=.3;${extra}` })

@@ -24,14 +24,15 @@ float el(vec2 p,vec2 c,float t,vec2 r){p-=c;float s=sin(t),k=cos(t);p=vec2(k*p.x
 float seg(vec2 p,vec2 a,vec2 b){p-=a;b-=a;return length(p-b*clamp(dot(p,b)/dot(b,b),0.,1.));}
 /** The drawing, in metres on the skin of the cup: x ruby, y emerald, z gold line. Below 0 is inside. */
 vec3 plan(float a,float y){float P=6.2831853/${N}.,k=(fract(a/P)-.5)*P,x=k*.15;vec2 p=vec2(x,y);vec3 d=vec3(1.);
-vec2 q=p-vec2(0.,.166);float w=1.0471976,t=atan(q.x,q.y),h=(fract(t/w+.5)-.5)*w,l=length(q);d.x=el(vec2(sin(h)*l,cos(h)*l),vec2(0.,.0215),0.,vec2(.0095,.0135));d.y=l-.0072;
+vec2 q=p-vec2(0.,.166);float w=1.0471976,t=atan(q.x,q.y),h=(fract(t/w+.5)-.5)*w,l=length(q);vec2 pt=vec2(sin(h)*l,cos(h)*l);float up=clamp((pt.y-.008)/.028,0.,1.);d.x=max(abs(pt.x)-.0098*sin(3.1416*pow(up,.8))*(1.-.25*up),max(.0092-pt.y,pt.y-.0345))*.86; // petals pointed at the tip and narrow where they meet, as the court's flowers are
+d.y=l-.0072;
 d.y=min(d.y,min(el(p,vec2(.0335,.122),-.75,vec2(.0145,.0062)),el(p,vec2(-.0335,.122),.75,vec2(.0145,.0062))));
-float v=.098+.011*cos(k*${N}.);d.z=abs(y-v)*.93-.0021;d.z=min(d.z,seg(p,vec2(0.,.109),vec2(0.,.132))-.0021);d.z=min(d.z,min(seg(p,vec2(.0,.112),vec2(.024,.113)),seg(p,vec2(.0,.112),vec2(-.024,.113)))-.0018);
+float v=.098+.011*cos(k*${N}.);d.z=abs(y-v)*.93-.0021;d.z=min(d.z,seg(p,vec2(0.,.109),vec2(0.,.132))-.0021);d.z=min(d.z,max(abs(p.y-.1085-11.*p.x*p.x)*.9,abs(p.x)-.0255)-.0016);
 d.z=min(d.z,min(abs(y-.243),abs(y-.219))-.0021);d.z=min(d.z,abs(y-.031)-.0024);
 float P2=P/4.,x2=(fract(a/P2)-.5)*P2*.155;d.x=min(d.x,length(vec2(x2,y-.231))-.0046);
 float P3=P/2.,x3=(fract(a/P3+.5)-.5)*P3*.12;d.y=min(d.y,el(vec2(x3,y),vec2(0.,.074),0.,vec2(.0036,.0085)));return d;}`,
     paint: /* glsl */ `float a=atan(vP.x,vP.z),o=a/6.2831853+.5,cl=n3(vP*22.+3.*n3(vP*11.)),e=max(length(fwidth(vP)),1e-5);
-A=mix(vec3(.235,.325,.215),vec3(.35,.44,.30),cl);A=mix(A,vec3(.45,.51,.39),smoothstep(.62,.9,n3(vP*vec3(9.,26.,9.)+4.))*.6);kP=.86;
+float fib=n3(vP*vec3(60.,24.,60.)+5.*cl),fl=smoothstep(.7,.92,n3(vP*vec3(9.,30.,9.)+4.));A=mix(vec3(.125,.19,.115),vec3(.215,.29,.175),cl)*(.86+.28*fib);A=mix(A,vec3(.33,.37,.27),fl*.5);A=mix(A,vec3(.17,.12,.05),smoothstep(.71,.8,n3(vP*vec3(17.,6.,17.)+13.))*.35);A*=mix(.82,1.35,smoothstep(.12,.256,vP.y)*(1.-.5*vK.x));kP=.8+.1*fib;
 if(vK.x<.5){vec3 d=plan(a,vP.y);vec4 k=smoothstep(vec4(o)-.004,vec4(o)+.004,uGo*1.008);float set=min(d.x,d.y),bed=min(set-.0027,d.z),in1=smoothstep(e,-e,bed);
 float edge=smoothstep(e*1.2+.0004,.0,abs(bed))*k.x*(1.-k.y);A=mix(A,vec3(.30,.075,.035),edge*.85);
 float open=in1*k.y,isSet=smoothstep(e,-e,set-.0027),bare=open*(1.-mix(k.z,k.w,isSet));A=mix(A,A*.30+vec3(.02,.022,.016),bare);kP=mix(kP,.05,bare);
@@ -39,7 +40,7 @@ float hgt=-.0011*smoothstep(.0009,-.0009,bed)*k.y;
 float gold=open*k.z*smoothstep(e,-e,d.z)*(1.-isSet);float round2=isSet*k.y*k.w;gold=max(gold,round2);
 hgt+=(.0011+.0016*sqrt(clamp(-d.z/.0021,0.,1.)))*smoothstep(.0004,-.0003,d.z)*k.z*k.y*(1.-isSet);float rim=clamp((.0027-set)/.0027,0.,1.);hgt+=(.0011+.0016*sqrt(4.*rim*(1.-rim)))*smoothstep(.0004,-.0003,set-.0027)*k.w*k.y;
 float mtl=n3(vP*260.);A=mix(A,mix(vec3(.92,.56,.16)*(.8+.3*mtl),vec3(1.,.67,.22),uShine),gold);kP=mix(kP,mix(.45,.9,uShine),gold);kM=gold;
-float gr=smoothstep(e,-e,d.x)*k.w*k.y,ge=smoothstep(e,-e,d.y)*k.w*k.y;vec3 rc=vec3(.20,.003,.012)*(.45+1.2*n3(vP*210.)),ec=vec3(.003,.095,.036)*(.45+1.2*n3(vP*190.+9.));A=mix(A,rc,gr);A=mix(A,ec,ge);kP=mix(kP,1.,max(gr,ge));kM*=1.-max(gr,ge);
+float gr=smoothstep(e,-e,d.x)*k.w*k.y,ge=smoothstep(e,-e,d.y)*k.w*k.y;vec3 rc=vec3(.20,.003,.012)*(.35+1.1*n3(vP*210.)+.5*pow(n3(vP*620.),3.))*(.7+.6*h1(floor(atan(vP.x,vP.z)*7.6394)+floor(vP.y*70.)*17.)),ec=vec3(.003,.095,.036)*(.45+1.2*n3(vP*190.+9.));A=mix(A,rc,gr);A=mix(A,ec,ge);kP=mix(kP,1.,max(gr,ge));kM*=1.-max(gr,ge);
 hgt+=.0021*sqrt(clamp(-set/.006,0.,1.))*max(gr,ge);
 N=bump(N,hgt*1.75*smoothstep(.004,.0008,e));kC.r*=1.-.35*open*(1.-max(k.z,k.w));}` })
   const g = new THREE.LatheGeometry(line, 160); g.deleteAttribute('uv'); root.add(mesh(g, mat)); polish(mat, 0.86)

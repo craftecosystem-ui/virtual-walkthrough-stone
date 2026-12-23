@@ -578,7 +578,7 @@ export class Engine {
       if (!this.makers[s.id]) continue
       const d = Math.hypot(s.x - e.x, s.z - e.z), v = this.live.get(s.id)
       if (!v) { if (!this.asked.has(s.id) && this.busy < 2 && d < 48 && sees.includes(s.zone) && !this.film.aerial) void this.bring(s); continue }
-      const u = this.liveU.get(s.id)!, k = 3.3 / this.expoAt(s.zone), col = kelvin(4000); (u.uKey.value as THREE.Vector3).set(col.r, col.g, col.b).multiplyScalar(k); (u.uRim.value as THREE.Vector3).set(0.55, 0.72, 1).multiplyScalar(k * 0.2)
+      const u = this.liveU.get(s.id)!, k = 2.3 / this.expoAt(s.zone), col = kelvin(4000); (u.uKey.value as THREE.Vector3).set(col.r, col.g, col.b).multiplyScalar(k); (u.uRim.value as THREE.Vector3).set(0.55, 0.72, 1).multiplyScalar(k * 0.2)
       if (v.root.visible) v.update(d < 30 ? dt : 0)
     }
   }
