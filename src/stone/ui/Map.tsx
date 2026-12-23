@@ -2,7 +2,8 @@
 /** The map at the bottom left, as in the museum of clay: the whole mountain or only what is round the visitor, and a full-screen plan. All three are one drawing. */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { get, useStone } from '../engine/state'
-import { useT } from '../i18n'
+import { useT, type Key } from '../i18n'
+import { en } from '../i18n/en'
 import { live, useLive } from '../live-visitors/live'
 import { HALL, PILLARS, POOLS, STATIONS, ZONES, type ZoneId } from '../world/plan'
 import { placesOf } from '../world/twins'
@@ -16,11 +17,13 @@ import { current, setPage, visitPiece, visitRoom, visitStation } from './session
 import { useStamps } from './Todo'
 
 type Kind = 'whole' | 'round' | 'full'
-const [VX, VZ, VW, VH] = VIEW.split(' ').map(Number), ASPECT = VW / VH
+const [VX, VZ, VW, VH] = VIEW.split(' ').map(Number)
 /** Metres of the museum the round map shows from side to side. */
 const SPAN = 88
-/** Where each room's name is written, clear of what stands in it. */
-const AT: Record<ZoneId, [number, number]> = { cleft: [20, 98], court: [0, -27], sanctum: [0, -4], hall: [0, HALL.z0 - 27], nave: [67, -4], marble: [-74, -4], workshop: [58, 18.9], bazaar: [-58, 18.9], stepwell: [0, -138], rim: [21, 49.4] }
+/** Where a room's name is written, for rooms with something standing in the middle. Any other has it where one arrives. */
+const AT: Partial<Record<ZoneId, [number, number]>> = { cleft: [20, 98], court: [0, -27], sanctum: [0, -4], hall: [0, HALL.z0 - 27], nave: [67, -4], marble: [-74, -4], workshop: [58, 18.9], bazaar: [-58, 18.9], stepwell: [0, -138], rim: [21, 49.4] }
+const nameAt = (id: ZoneId) => AT[id] ?? (() => { const [x, z] = ZONES.find((q) => q.id === id)!.arrive; return [x, z] as const })()
+const SHORT = (id: ZoneId) => `map.short.${id}` as Key, hasShort = (id: ZoneId) => SHORT(id) in en
 const CONE = 34, HALF = (32 * Math.PI) / 180, cone = (l: number) => `M0 0L${(-Math.sin(HALF) * l).toFixed(2)} ${(-Math.cos(HALF) * l).toFixed(2)}A${l} ${l} 0 0 1 ${(Math.sin(HALF) * l).toFixed(2)} ${(-Math.cos(HALF) * l).toFixed(2)}Z`
 
 interface Other { id: string; x: number; z: number; docent: boolean }
@@ -37,13 +40,16 @@ function useOthers(): Other[] {
 
 function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot?: (z: ZoneId | null) => void; go: (z: ZoneId) => void }) {
   const zone = useStone((s) => s.zone), pieces = useStone((s) => s.pieces), done = useStamps(), { t, room, station } = useT(), others = useOthers()
-  const svg = useRef<SVGSVGElement>(null), me = useRef<SVGGElement>(null), full = kind === 'full', round = kind === 'round', k = round ? 0.45 : full ? 0.7 : 1
+  const base = useRef<SVGSVGElement>(null), me = useRef<SVGSVGElement>(null), full = kind === 'full', round = kind === 'round', k = round ? 0.45 : full ? 0.7 : 1
   useEffect(() => {
     let raf = 0, x = NaN, z = 0, yaw = 0
     const tick = () => {
       raf = requestAnimationFrame(tick); const v = current()?.visitor; if (!v || !me.current || (v.pos.x === x && v.pos.z === z && v.yaw === yaw)) return
-      x = v.pos.x; z = v.pos.z; yaw = v.yaw; me.current.setAttribute('transform', `translate(${x.toFixed(2)} ${z.toFixed(2)}) rotate(${((yaw * 180) / Math.PI).toFixed(1)})`)
-      if (round) svg.current?.setAttribute('viewBox', `${(x - SPAN / 2).toFixed(2)} ${(z - SPAN / 2).toFixed(2)} ${SPAN} ${SPAN}`)
+      x = v.pos.x; z = v.pos.z; yaw = v.yaw
+      // the drawing itself never changes while one walks: only layers move, which costs the page nothing
+      const turn = `rotate(${(-yaw * 180 / Math.PI).toFixed(1)}deg)`
+      if (round) { me.current.style.transform = turn; if (base.current) base.current.style.transform = `translate(${((-(x - SPAN / 2 - VX) / VW) * 100).toFixed(3)}%, ${((-(z - SPAN / 2 - VZ) / VH) * 100).toFixed(3)}%)` }
+      else me.current.style.transform = `translate(${(((x - VX) / VW) * 100).toFixed(3)}%, ${(((z - VZ) / VH) * 100).toFixed(3)}%) ${turn}`
     }
     tick(); return () => cancelAnimationFrame(raf)
   }, [round])
@@ -56,7 +62,8 @@ function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot
     {PILLARS.map(([x, z]) => <circle key={`${x},${z}`} cx={x} cy={z} r={1.05} className="st-pillar" />)}
   </>, [kind])
   return (
-    <svg ref={svg} className={round ? 'st-disc' : full ? 'st-plan' : 'ui-map__svg'} viewBox={round ? `0 0 ${SPAN} ${SPAN}` : VIEW} style={round ? undefined : { aspectRatio: String(ASPECT), ['--map-aspect' as string]: String(ASPECT) }} role="group" aria-label={t('map.group')} data-kind={kind}>
+    <div className={round ? 'st-disc' : `st-planbox${full ? ' st-planbox--full' : ''}`} data-kind={kind}>
+    <svg ref={base} className={round ? 'st-disc__plan' : full ? 'st-plan' : 'ui-map__svg'} viewBox={VIEW} style={round ? { width: `${(VW / SPAN) * 100}%` } : undefined} role="group" aria-label={t('map.group')}>
       <defs>
         <radialGradient id={`st-cone-${kind}`} cx="0" cy="0" r={CONE * k} gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#8f3520" stopOpacity=".55" /><stop offset="1" stopColor="#8f3520" stopOpacity="0" /></radialGradient>
         <pattern id={`st-rock-${kind}`} width={5 * k} height={5 * k} patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><rect width={5 * k} height={5 * k} fill="#d9cbb6" /><path d={`M0 0H${5 * k}`} stroke="#a8917a" strokeWidth={0.7 * k} /></pattern>
@@ -67,11 +74,12 @@ function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot
           onClick={() => go(r.id)} onPointerEnter={() => onHot?.(r.id)} onPointerLeave={() => onHot?.(null)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); go(r.id) } }}><title>{t('map.goTo', { room: name })}</title></path>) })}
       {works.map((w) => <circle key={w.key} cx={w.x} cy={w.z} r={(full ? 1.7 : 1.9) * (round ? 0.55 : 1)} className="st-dot" data-g={w.g} {...(full ? { onClick: () => visitPiece(w.id, true) } : {})}>{full && <title>{w.title}</title>}</circle>)}
       {STATIONS.map((s) => { const r = (full ? 2.6 : 3.2) * (round ? 0.6 : 1); return <path key={s.id} d={`M${s.x} ${s.z - r}l${r} ${r}-${r} ${r}-${r}-${r}Z`} className="st-do" data-done={s.id in done || undefined} {...(full ? { onClick: () => visitStation(s.id) } : {})}>{full && <title>{station(s.id).name}</title>}</path> })}
-      {ROOMS.map((r) => <text key={r.id} x={AT[r.id][0]} y={AT[r.id][1]} dominantBaseline="middle" className={`ui-map__label st-name${zone === r.id ? ' is-current' : ''}`}>{full ? room(r.id).name : t(`map.short.${r.id}`)}</text>)}
+      {ROOMS.map((r) => <text key={r.id} x={nameAt(r.id)[0]} y={nameAt(r.id)[1]} dominantBaseline="middle" className={`ui-map__label st-name${zone === r.id ? ' is-current' : ''}`}>{full || !hasShort(r.id) ? room(r.id).name : t(SHORT(r.id))}</text>)}
       {others.map((o) => <circle key={o.id} cx={o.x} cy={o.z} r={2.6 * k} className="st-other" data-docent={o.docent || undefined}><title>{t(o.docent ? 'live.guide' : 'live.visitor')}</title></circle>)}
-      <g ref={me} className="st-me"><path d={cone(CONE * k)} fill={`url(#st-cone-${kind})`} /><circle className="ui-map__dot" r={3.6 * k} /></g>
       {!round && <g transform={`translate(${VX + 13} ${VZ + 16})`} aria-hidden="true"><path d="M0 -9L4 3 0 .6 -4 3Z" fill="#6f665c" /><text className="ui-map__north" y="12">N</text></g>}
     </svg>
+    <svg ref={me} className={round ? 'st-me st-me--round' : 'st-me'} viewBox={round ? `${-SPAN / 2} ${-SPAN / 2} ${SPAN} ${SPAN}` : `0 0 ${VW} ${VH}`} aria-hidden="true"><path d={cone(CONE * k)} fill={`url(#st-cone-${kind})`} /><circle className="ui-map__dot" r={3.6 * k} /></svg>
+    </div>
   )
 }
 

@@ -11,9 +11,9 @@ export function AccountSheet() {
   const { t, lang } = useT(), [fresh, setFresh] = useState(false), [wait, setWait] = useState(false), [bad, setBad] = useState<Key | null>(null), done = (e: Key | null) => { setWait(false); setBad(e); if (!e) setPage({ sheet: 'book' }) }
   const send = async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); if (wait) return; const f = new FormData(e.currentTarget), v = (k: string) => String(f.get(k) ?? ''); setWait(true); setBad(null); done(await (fresh ? join(v('email'), v('password'), v('name')) : signIn(v('email'), v('password')))) }
   return (
-    <SheetFrame title={t(fresh ? 'account.join' : 'account.title')}>
+    <SheetFrame narrow title={t(fresh ? 'account.join' : 'account.title')}>
       <p>{t('account.why')}</p>
-      <GoogleSignInButton className="st-google" options={{ shape: 'rectangular', theme: 'filled_black', locale: lang }} onCredential={(c) => { setWait(true); void signInWithGoogle(c).then(done) }} />
+      <GoogleSignInButton className="st-google" options={{ shape: 'rectangular', theme: 'outline', locale: lang }} onCredential={(c) => { setWait(true); void signInWithGoogle(c).then(done) }} />
       <form className="st-form" onSubmit={(e) => void send(e)}>
         <label>{t('account.email')}<input name="email" type="email" autoComplete="email" required maxLength={200} /></label>
         {fresh && <label>{t('account.name')}<input name="name" type="text" autoComplete="nickname" required maxLength={60} aria-describedby="st-a-n" /><small id="st-a-n">{t('account.name.note')}</small></label>}

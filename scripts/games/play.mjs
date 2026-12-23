@@ -14,7 +14,8 @@ import '@fontsource/marcellus/latin-400.css'; import '@fontsource/inter/latin-40
 import './src/stone/ui/stone-ui.css'
 import { StationPanel } from './src/stone/ui/StationPanel.tsx'
 import { Hud } from './src/stone/ui/Hud.tsx'
-import HuntChip from './src/stone/games/hunt/HuntChip.tsx'
+import { HuntWatch } from './src/stone/games/hunt/HuntSection.tsx'
+import { HuntDrawer } from './src/stone/ui/Panel.tsx'
 import * as hunt from './src/stone/games/hunt/store.ts'
 import * as passport from './src/stone/ui/passport.ts'
 import * as session from './src/stone/ui/session.ts'
@@ -23,7 +24,7 @@ import { PIECES } from './src/stone/world/collection.ts'
 import * as kit from './src/stone/games/kit.ts'
 const world = new URLSearchParams(location.search).get('world')
 set({ pieces: PIECES, phase: world ? 'loading' : 'walk', tier: new URLSearchParams(location.search).get('tier') ?? 'medium' }); window.K = kit; window.S = { get, set, hunt, passport, session }
-function App() { const phase = useSyncExternalStore(subscribe, () => get().phase), p = useSyncExternalStore(session.onPage, session.getPage, session.getPage); return h('main', { className: 'st', 'data-phase': 'walk' }, world && phase === 'walk' ? h(Hud, { touch: matchMedia('(pointer: coarse)').matches, hush: false, headset: false }) : null, h(HuntChip), p.station ? h(StationPanel, { id: p.station }) : null) }
+function App() { const phase = useSyncExternalStore(subscribe, () => get().phase), p = useSyncExternalStore(session.onPage, session.getPage, session.getPage); return h('main', { className: 'st', 'data-phase': 'walk' }, world && phase === 'walk' ? h(Hud, { hush: false }) : null, h(HuntWatch), p.sheet === 'hunt' ? h('div', { className: 'ui-root' }, h(HuntDrawer)) : null, p.station ? h(StationPanel, { id: p.station }) : null) }
 if (world) { const c = document.createElement('canvas'); const box = document.createElement('div'); c.id = 'world'; box.style.cssText = 'position:fixed;inset:0'; c.style.cssText = 'width:100%;height:100%'; box.append(c); document.body.prepend(box); import('./src/stone/engine/engine.ts').then(async ({ Engine }) => { const e = new Engine(c, 'medium'); session.attach(e); await e.load(PIECES, () => {}); set({ phase: 'walk' }); e.start(); window.S.e = e; const st = document.createElement('style'); st.textContent = '.st { background: none !important }'; document.head.append(st) }).catch((x) => { window.S.err = String(x.stack) }) }
 createRoot(document.getElementById('app')).render(h(StrictMode, null, h(App))); const id = new URLSearchParams(location.search).get('game'); if (id) setTimeout(() => session.setPage({ station: id }), 0)`
 /** Panels that belong to other parts of the museum are left out. */

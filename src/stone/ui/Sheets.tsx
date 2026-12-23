@@ -8,10 +8,12 @@ import { placesOf } from '../world/twins'
 import { AccountSheet } from './Account'
 import { onView } from './content'
 import { useDesk } from './desk'
-import { SheetFrame } from './Frame'
+import { Drawer } from './Drawer'
 import { BookSheet } from './GuestBook'
 import { Help } from './Help'
+import { IconHeart } from './icons'
 import { MapSheet } from './Map'
+import { HuntDrawer, LiveDrawer, MenuDrawer } from './Panel'
 import { PassportSheet } from './PassportSheet'
 import { getPage, visitPiece, type Sheet } from './session'
 import { TodoSheet } from './Todo'
@@ -22,33 +24,38 @@ function WorksSheet() {
   const rooms = useMemo(() => { const k = plain(q.trim()), list = onView(pieces).filter((p) => (!mine || kept.has(p.id)) && (!from || gatheringOf(p) === from) && (!k || plain(`${p.title} ${p.place} ${p.date} ${p.material}`).includes(k))); return ZONES.map((z) => ({ z, list: list.filter((p) => placesOf(p, pieces)[0].zone === z.id) })).filter((r) => r.list.length) }, [pieces, q, mine, kept, from])
   const n = rooms.reduce((a, r) => a + r.list.length, 0)
   return (
-    <SheetFrame title={t('works.title')} wide>
+    <Drawer title={t('works.title')}>
       <div className="st-find"><label htmlFor="st-q">{t('works.find')}</label><input id="st-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /><p role="status">{n === 1 ? t('count.work') : t('count.works', { n })}</p></div>
       <div className="st-seg" role="group" aria-label={t('works.from')}>{(['', ...GATHERINGS] as const).map((g) => <button key={g} type="button" aria-pressed={from === g} onClick={() => setFrom(g)}>{t(g ? `works.${g}` : 'works.all')}</button>)}</div>
       <Switch on={mine} set={setMine}>{t('works.kept')}</Switch>
       {n === 0 && <p className="st-none">{mine && !q && !from ? t('works.nokept') : t('works.none', { q })}</p>}
       {rooms.map(({ z, list }) => (
         <section key={z.id} className="st-works" aria-labelledby={`st-w-${z.id}`}>
-          <h3 id={`st-w-${z.id}`}>{room(z.id).name}</h3>
-          <ul>{list.map((p) => <li key={p.id}><button type="button" className="st-work" onClick={() => visitPiece(p.id, true)}><span>{p.title}</span><small>{[p.place, p.date].filter(Boolean).join(', ') || p.credit}{kept.has(p.id) && `. ${t('work.kept')}`}</small></button></li>)}</ul>
+          <h3 className="ui-kicker" id={`st-w-${z.id}`}>{room(z.id).name}</h3>
+          <ul className="ui-favs">{list.map((p) => <li key={p.id} className="ui-favs__item"><button type="button" className="ui-favs__main st-work" onClick={() => visitPiece(p.id, true)}><span className="ui-favs__text"><span className="ui-favs__label">{[p.place, p.date].filter(Boolean).join(', ') || p.credit}</span><span className="ui-favs__title">{p.title}</span></span>{kept.has(p.id) && <span className="st-rownote" title={t('work.kept')}><IconHeart filled /></span>}</button></li>)}</ul>
         </section>
       ))}
-    </SheetFrame>
+    </Drawer>
   )
 }
 
 export function Switch({ on, set, children, note, disabled }: { on: boolean; set: (v: boolean) => void; children: ReactNode; note?: string; disabled?: boolean }) {
   return <label className="st-switch"><input type="checkbox" role="switch" checked={on} disabled={disabled} onChange={(e) => set(e.target.checked)} /><span aria-hidden="true" /><b>{children}{note && <small>{note}</small>}</b></label>
 }
-export function Sheets({ sheet, live }: { sheet: Sheet; live?: ReactNode }) {
+/** What opens in the side panel. */
+export function Drawers({ sheet, company }: { sheet: Sheet; company: boolean }) {
   switch (sheet) {
-    case 'map': return <MapSheet />
-    case 'works': return <WorksSheet />
+    case 'menu': return <MenuDrawer company={company} />
+    case 'works': return <WorksSheet key={String(getPage().kept)} />
     case 'todo': return <TodoSheet />
     case 'passport': return <PassportSheet />
     case 'book': return <BookSheet />
-    case 'account': return <AccountSheet />
-    case 'options': return <Help live={live} />
+    case 'live': return <LiveDrawer />
+    case 'hunt': return <HuntDrawer />
     default: return null
   }
+}
+/** What lies over the museum. */
+export function Modals({ sheet, live }: { sheet: Sheet; live?: ReactNode }) {
+  return sheet === 'map' ? <MapSheet /> : sheet === 'options' ? <Help live={live} /> : sheet === 'account' ? <AccountSheet /> : null
 }

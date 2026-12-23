@@ -7,7 +7,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { api, ApiError, type Comment } from '../../museum/api/client'
 import { bcp47, useT, type Key } from '../i18n'
 import { signOut, useDesk } from './desk'
-import { SheetFrame } from './Frame'
+import { Drawer } from './Drawer'
 import { setPage } from './session'
 
 const MAX = 1000
@@ -43,5 +43,5 @@ export function Thread({ work }: { work?: string }) {
 }
 export function BookSheet() {
   const { t } = useT(), { user } = useDesk()
-  return <SheetFrame title={t('book.title')}><p>{t('book.lead')}</p><Thread />{user && <p className="st-row st-book__out"><button type="button" className="st-btn" onClick={() => void signOut()}>{t('account.out')}</button></p>}</SheetFrame>
+  return <Drawer title={t('book.title')}><p>{t('book.lead')}</p><Thread />{user && <p className="st-row st-book__out"><button type="button" className="st-btn" onClick={() => void signOut()}>{t('account.out')}</button></p>}</Drawer>
 }

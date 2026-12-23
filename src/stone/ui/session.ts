@@ -22,13 +22,15 @@ export const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t
 const ARRIVED = 58
 
 /* ---- the page's own state: which sheet is open, what the film is doing, the station in front and the one in use */
-export type Sheet = 'map' | 'works' | 'todo' | 'passport' | 'book' | 'account' | 'options' | null
+export type Sheet = 'menu' | 'live' | 'hunt' | 'map' | 'works' | 'todo' | 'passport' | 'book' | 'account' | 'options' | null
 export interface Shot { stage: 'preparing' | 'tracing' | 'stopping' | 'done'; k: number; url: string; room: string; name: string }
 export interface Card { url: string; name: string; title: string; link: string; blob: Blob }
 export interface Page { sheet: Sheet; film: 'arrival' | 'tour' | null; paused: boolean; toast: string; photo: Shot | null; /** Station within reach, and the one whose panel is open. */ near: string | null; station: string | null; card: Card | null; /** Photo mode: everything steps out of the picture. */ shoot: boolean; /** The list of works opens on the ones the visitor kept. */ kept: boolean }
 let page: Page = { shoot: false, kept: false, sheet: null, film: null, paused: false, toast: '', photo: null, near: null, station: null, card: null }
 /** Something lies over the rooms: the museum's own keys wait. */
-export const covered = () => !!(page.sheet || page.photo || page.card)
+/** These lie over the museum and hold the visitor. The others open in the side panel, and one can walk on beside it. */
+export const modal = (s: Sheet) => s === 'map' || s === 'options' || s === 'account'
+export const covered = () => modal(page.sheet) || !!(page.photo || page.card)
 const subs = new Set<() => void>()
 export const getPage = () => page
 export const onPage = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }

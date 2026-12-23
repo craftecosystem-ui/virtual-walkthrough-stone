@@ -1,13 +1,14 @@
 'use client'
 /** The museum page: one canvas made by the engine, and a thin layer of HTML over it. */
 import { PROP_MAKERS } from './props'
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Engine } from '../engine/engine'
 import { get, set, subscribe, useStone, type Tier } from '../engine/state'
 import { speakIn, langInLink, tr, useT } from '../i18n'
 import { STATION_BY_ID } from '../world/plan'
 import { liveExists, openLive } from '../live-visitors/live'
-import { LiveBar, LiveSection } from '../live-visitors/Panels'
+import { HuntWatch } from '../games/hunt/HuntSection'
+import { LiveSection, LiveWatch } from '../live-visitors/Panels'
 import { CardSheet } from './Card'
 import { getDesk, openDesk } from './desk'
 import { Film } from './Film'
@@ -21,14 +22,11 @@ import { applyFilm, connectStudio } from '../content/preview'
 import { hourAt, lightAt } from '../sky/sun'
 import { attach, backdrop, closePiece, closeStation, covered, current, enter, getPage, leaveFilm, nearest, onCue, openPiece, openStation, playFilm, playFrom, readLink, saveView, setHour, skipFlight, setPage, stairs, takeStairs, toast, visitPiece } from './session'
 import { Photo, PhotoMode } from './Photo'
-import { Sheets } from './Sheets'
+import { Drawers, Modals } from './Sheets'
 import { HeadsetSection, useHeadset } from '../xr/Headset'
 import { StationPanel } from './StationPanel'
 import { openSound, type Sound } from './sound'
 import { Applying, Threshold, Trouble } from './Threshold'
-
-/** What the visitor is looking for while playing The Mason's Eye. Drawn by the game; without it, nothing. */
-const HuntChip = lazy(() => import(/* turbopackOptional: true */ '../games/hunt/HuntChip').then((m) => ({ default: m.default as ComponentType })).catch(() => ({ default: (() => null) as ComponentType })))
 
 type Handle = { gl?: unknown; store: { getState: () => Record<string, unknown>; setState: typeof set; subscribe: typeof subscribe }; teleport: (x: number, z: number, yaw?: number, pitch?: number, y?: number) => void; engine?: Engine; /** the light with the sun this many degrees up */ sky?: (el: number) => void }
 /** The hook the performance and screenshot tools drive (walkthrough-performance, references/harness.md). */
@@ -153,20 +151,21 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     <main className="st" lang={lang} data-phase={phase} data-shoot={page.shoot || undefined}>
       <div ref={host} className="st-canvas" onPointerDownCapture={(e) => { if (skipFlight()) e.stopPropagation() }} />
       {!shots && <>
-        <div className={`ui-root${page.shoot ? ' is-photo' : ''}`} data-ui>
-          {(inside || (phase === 'film' && page.film === 'tour')) && <Hud hush={hush} headset={headset} company={company} />}
-          {inside && <MapCard yields={phase === 'inspect' || !!page.station} />}
+        <div className={`ui-root${page.shoot ? ' is-photo' : ''}`} data-ui onClick={(e) => { if (e.detail && (e.target as Element).closest('.ui-hud__actions > .ui-icon-btn, .ui-hud__fold > .ui-icon-btn, .ui-map')) host.current?.querySelector('canvas')?.focus({ preventScroll: true }) }}>
+          {(inside || (phase === 'film' && page.film === 'tour')) && <Hud hush={hush} />}
+          {inside && <MapCard yields={phase === 'inspect' || !!page.station || !!page.sheet} />}
           {phase === 'walk' && !page.station && <><Prompt />{!page.photo && <Hint />}{touch ? <><Stick /><Hop /></> : <Aim />}</>}
           {phase === 'walk' && page.station && <StationPanel id={page.station} />}
           {phase === 'inspect' && <Inspect />}
+          {phase === 'walk' && !page.station && <Drawers sheet={page.sheet} company={company} />}
           {phase === 'film' && <Film />}
           {page.shoot && <PhotoMode />}
           {again ? <Applying /> : (door || outside) && <Threshold leaving={!outside} />}
         </div>
         {!hush && inside && <><RoomSeals /><MarkFinds /></>}
-        {inside && !page.photo && !page.station && <Suspense fallback={null}><HuntChip /></Suspense>}
-        <Sheets sheet={page.sheet} live={<>{headset && <HeadsetSection />}{company && <LiveSection />}</>} />
-        {company && phase === 'walk' && !page.photo && !page.station && <LiveBar />}
+        {inside && !hush && <HuntWatch />}
+        <Modals sheet={page.sheet} live={<>{headset && <HeadsetSection />}{company && <LiveSection />}</>} />
+        {company && inside && <LiveWatch />}
         <Photo />
         {page.card && <CardSheet />}
         {inside && !hush && <NewSeal />}

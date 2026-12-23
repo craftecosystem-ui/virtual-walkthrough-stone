@@ -40,4 +40,4 @@
 /* The Inlay Table */
 .gi-form svg { height: 34px; width: 100%; } .gi-form .gm-choice button, .gi-stone .gm-choice button { padding: 5px 2px; font-size: .756rem; min-width: 0; } .gi-stone .gm-choice { gap: 5px; } .gi-stone .gm-choice img, .gi-stone .gm-choice i { display: block; width: 44px; height: 44px; border-radius: 50%; margin: 0 auto; } .gi-stone .gm-choice span { line-height: 1.1; } .gi-stone .gm-choice button { font-size: .714rem; }
 /* the visitor's own setting, as well as the system's */
-.gm[data-still] *, .hc[data-still], .hc[data-still] * { animation: none !important; transition: none !important; }
+.gm[data-still] * { animation: none !important; transition: none !important; }

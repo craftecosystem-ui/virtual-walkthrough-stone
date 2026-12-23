@@ -2,15 +2,14 @@
 import { useState, useSyncExternalStore } from 'react'
 import { SITE } from '../../site'
 import { bcp47, tr, useT } from '../i18n'
-import { SheetFrame } from './Frame'
+import { Drawer } from './Drawer'
 import { clearPassport, SEALS, stamps } from './passport'
 import { Seal } from './Seal'
 import { MARKS } from '../world/marks'
 import { clearMarks, foundMarks, noMarks, onMarks } from '../games/marks'
 import type { Key } from '../i18n/en'
 import { edge, MOTIF } from './seals'
-import { relive, save, toast } from './session'
-import { MOMENTS } from '../world/moments'
+import { save, toast } from './session'
 import { useStamps } from './Todo'
 
 export function PassportSheet() {
@@ -21,23 +20,21 @@ export function PassportSheet() {
       <li key={s.id} data-on={at ? '' : undefined}><Seal id={s.id} on={!!at} /><b>{s.room ? w.room(s.room.id).name : w.station(s.id).name}</b><small>{at ? day(at) : t('pass.empty')}</small></li>) })}</ul>
   )
   return (
-    <SheetFrame title={t('pass.title')} wide>
+    <Drawer title={t('pass.title')}>
       <p>{n === all ? t('pass.full') : t('pass.lead')}</p>
       <p className="st-pass__n">{t('pass.count', { n, all })}</p>
-      <section className="st-pass" aria-labelledby="st-p-r"><h3 id="st-p-r">{t('pass.rooms')}</h3>{list(true)}</section>
-      <section className="st-pass" aria-labelledby="st-p-d"><h3 id="st-p-d">{t('pass.done')}</h3>{list(false)}</section>
-      <section className="st-pass" aria-labelledby="st-p-m"><h3 id="st-p-m">{t('mark.title')}</h3>
+      <section className="st-pass" aria-labelledby="st-p-r"><h3 className="ui-kicker" id="st-p-r">{t('pass.rooms')}</h3>{list(true)}</section>
+      <section className="st-pass" aria-labelledby="st-p-d"><h3 className="ui-kicker" id="st-p-d">{t('pass.done')}</h3>{list(false)}</section>
+      <section className="st-pass" aria-labelledby="st-p-m"><h3 className="ui-kicker" id="st-p-m">{t('mark.title')}</h3>
         <p>{marks.length === MARKS.length ? t('mark.all') : t('mark.lead')}</p><p className="st-pass__n">{t('mark.count', { n: marks.length, all: MARKS.length })}</p>
         <ul className="st-marks">{MARKS.map((m) => { const on = marks.includes(m.id); return (
           <li key={m.id} data-on={on || undefined}><MarkSign lines={m.lines} /><span>{t(`mark.${m.id}` as Key)}{on && <em> ✓</em>}</span></li>) })}</ul></section>
-      <section className="st-pass" aria-labelledby="st-p-a"><h3 id="st-p-a">{t('again.title')}</h3><p>{t('again.lead')}</p>
-        <div className="st-row st-again">{MOMENTS.map((m) => <button key={m.id} type="button" className="st-btn" onClick={() => relive(m.id)}>{t(`again.${m.id}` as Key)}</button>)}</div></section>
       {(n > 0 || marks.length > 0) && <div className="st-row st-pass__end">
         <button type="button" className={`st-btn${n === all ? ' st-btn--lit' : ''}`} onClick={() => void savePassport()}>{t('pass.save')}</button>
         {sure ? <span className="st-row" role="group" aria-label={t('pass.sure')}><span>{t('pass.sure')}</span><button type="button" className="st-btn" autoFocus onClick={() => setSure(false)}>{t('pass.no')}</button><button type="button" className="st-btn" onClick={() => { clearPassport(); clearMarks(); setSure(false) }}>{t('pass.yes')}</button></span>
           : <button type="button" className="st-btn" onClick={() => setSure(true)}>{t('pass.clear')}</button>}
       </div>}
-    </SheetFrame>
+    </Drawer>
   )
 }
 

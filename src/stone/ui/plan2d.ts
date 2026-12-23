@@ -1,5 +1,5 @@
 /** The plan as drawings, from the same numbers the mountain is carved from. Units are metres; north is up. */
-import { CLEFT, cleftHalf, cleftX, COURT, HALL, MARBLE, MONO, NAVE, RIM, SIDE, WELL, type ZoneId } from '../world/plan'
+import { ZONES, CLEFT, cleftHalf, cleftX, COURT, HALL, MARBLE, MONO, NAVE, RIM, SIDE, WELL, type ZoneId } from '../world/plan'
 
 const rect = (x0: number, z0: number, x1: number, z1: number) => `M${x0} ${z0}H${x1}V${z1}H${x0}Z`
 const cleft = () => {
@@ -19,6 +19,8 @@ export const ROOMS: { id: ZoneId; d: string }[] = [
   { id: 'rim', d: rect(RIM.x0, RIM.z0, RIM.x1, RIM.z1) },
   { id: 'sanctum', d: rect(-S, MONO.z - S, S, MONO.z + S) },
 ]
+// a room without a drawing yet is a circle where one arrives, so that a new line in ZONES is enough to put it on the map
+for (const z of ZONES) if (!ROOMS.some((r) => r.id === z.id)) ROOMS.push({ id: z.id, d: `M${z.arrive[0] - 9} ${z.arrive[1]}a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z` })
 /** The stepwell's terraces, drawn inside its room. */
 export const TERRACES = [...Array(WELL.tiers)].map((_, t) => { const r = WELL.pit - t * WELL.inset; return rect(-r, WELL.zc - r, r, WELL.zc + r) }).join('')
 export const VIEW = '-126 -178 230 316'

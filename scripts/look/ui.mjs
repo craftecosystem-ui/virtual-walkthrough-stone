@@ -50,6 +50,13 @@ for (const [size, view] of Object.entries(SIZES)) {
       await tap('[data-map=full]'); await wait(900); await shot(p, 'map-full'); await esc(); await tap('[data-map=whole]'); await wait(300)
       const was = await p.evaluate(() => window.__museum.engine.visitor.pos.x); await p.evaluate(() => document.querySelector('.ui-map__zone[data-room=nave]').dispatchEvent(new MouseEvent('click', { bubbles: true }))); await wait(6000); const now = await p.evaluate(() => window.__museum.engine.visitor.pos.x); say(now > 38 && was < 38, `a room on the map takes one there on a ${size}`, `${was.toFixed(0)} to ${now.toFixed(0)}`); await shot(p, 'nave')
     })
+    // the side panel: everything in one place, and one walks on beside it
+    await step('panel', async () => {
+      await tap('[data-panel]'); await wait(700); say(await has('.ui-drawer'), `the side panel opens on a ${size}`); await shot(p, 'panel'); const parts = await p.evaluate(() => [document.querySelectorAll('.st-part').length, document.querySelectorAll('[data-entry^=room-]').length]); say(parts[0] >= 7 && parts[1] >= 10, 'it lists the rooms and the parts', parts.join(', '))
+      for (let k = 1; k < 4; k++) { await p.evaluate((k) => { const b = document.querySelector('.ui-drawer__body'); b.scrollTo({ top: k * b.clientHeight * 0.92, behavior: 'instant' }) }, k); await wait(350); await shot(p, 'panel-' + k) }
+      if (desk) { const z = () => p.evaluate(() => { const v = window.__museum.engine.visitor.pos; return [v.x, v.z] }), a = await z(); await p.keyboard.down('KeyS'); await wait(1500); await p.keyboard.up('KeyS'); const b = await z(); say(Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.3, 'one walks on beside it') }
+      await esc(); say(!(await has('.ui-drawer')), 'Escape closes it')
+    })
     for (const [n, k] of [['works', 'l'], ['todo', 't'], ['passport', 'k']]) await step(n, async () => { await p.keyboard.press(k); await wait(900); await shot(p, 'sheet-' + n); await esc() })
     await step('photo', async () => { await p.keyboard.press('p'); await wait(900); say(await has('.ui-photo__bar'), `photo mode on a ${size}`); await shot(p, 'photo'); await esc() })
     await step('work', async () => { await p.evaluate(() => window.__museum.engine.openPiece('durga')); await wait(4000); await shot(p, 'work'); await esc(); await wait(900) })
