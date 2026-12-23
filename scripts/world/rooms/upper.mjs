@@ -24,8 +24,8 @@ const hits = (shape) => { const q = shape.p, n = q.length; return [meets(q[0], q
 export function carve(Z) {
   const c = Z.upper.mapped(); c.floor = Y
   const bays = [...P.FOLDS.map((az) => ({ ...P.fold(az), az, h: 5, kind: 'fold' })), ...P.WINDOWS.map((w) => ({ ...w, az: +w.id.split('-')[1], h: 4, kind: 'window', pillars: [] })), ...P.OPEN_POINTS.map((az) => ({ ...P.balcony(az), az, h: P.portal(az).up, kind: 'balcony', pillars: [] }))].map((b) => ({ ...b, hits: hits(b.shape) }))
-  const heads = P.STAIRS.filter((s) => s.b === 'upper').map((s) => ({ span: strip({ p: on(41, s.head), q: on(45, s.head), w: 1.5 }, R.r0), y1: STAIR, whole: true }))
-  const inner = new RoundWall({ r: R.r0, y0: Y, y1: TOP, out: false, piece: 2.6, gaps: [...bays.map((b) => ({ span: pair(...b.hits), y1: b.h, bay: b })), ...heads] })
+  const heads = P.STAIRS.filter((s) => s.b === 'upper').map((s) => ({ span: strip({ p: on(41, s.head), q: on(45, s.head), w: 1.5 }, R.r0), y1: STAIR, whole: true, theirs: true }))
+  const inner = new RoundWall({ r: R.r0, y0: Y, y1: TOP, out: false, piece: 2.6, gaps: [...bays.map((b) => ({ span: pair(...b.hits), y1: b.h, bay: b, theirs: true })), ...heads] })
   const feet = P.STAIRS.filter((s) => s.a === 'upper'), outs = feet.map((s) => ({ span: strip({ p: s.c, q: [s.c[0] + 5 * Math.sin((s.foot * Math.PI) / 180), s.c[1] - 5 * Math.cos((s.foot * Math.PI) / 180)], w: 1.5 }, R.r1), y1: STAIR, whole: true }))
   const stands = P.SLOTS.filter((s) => s.zone === 'upper').map((s) => { const lord = s.id === 'upper-5'; return { az: azOf([s.x, s.z]), half: lord ? 2.2 : 1.75, lord } }), outer = new RoundWall({ r: R.r1, y0: Y, y1: TOP, out: true, piece: 3.2, gaps: outs, marks: stands.map(({ az, half, lord }) => ({ lord, span: [az - (half / R.r1) * 57.296, az + (half / R.r1) * 57.296], stand: true, whole: true })) })
   floor(c, outer.corners(), [inner.corners()], Y, limestone, 1, true); floor(c, outer.corners(), [inner.corners(), ...coffers(c, inner, R.r1, TOP)], TOP, ashlar, -1)
@@ -35,7 +35,7 @@ export function carve(Z) {
   ribs(c, inner, R.r1, TOP, 0.42)
   for (const az of P.POINTS) if (az % 45 === 0) { const [x, z] = on((R.r0 + R.r1) / 2, az); lotus(c, x, TOP, z, 0.8, sandstone) }
   bays.forEach((b, i) => bay(c, b, i, inner)); benches(c, 'upper'); bridge(c)
-  c.leave = (x, y, z) => { const r = Math.hypot(x - C1[0], z - C1[1]), a = azOf([x, z]); return (r > R.r1 + 0.03 && y < P.RIM.y + 0.02) || (r < 9.6 && r > 6.4 && Math.abs(x) < 0.8 && z < C1[1]) || (r < R.r0 - 0.03 && r > 30 && P.STAIRS.some((s) => s.b === 'upper' && s.a === 'ring' && Math.abs(((a - s.head + 540) % 360) - 180) < 4 && r < R.r0 - 0.03)) }
+  c.leave = (x, y, z) => { const r = Math.hypot(x - C1[0], z - C1[1]), a = azOf([x, z]); return (r > R.r1 + 0.03 && y < P.RIM.y + 0.02) || (r < 9.6 && r > 6.4 && Math.abs(x) < 0.8 && z < C1[1] && !(Math.abs(y - P.BRIDGE.y1) < 0.01 && z < P.MONO.z - 8)) /* there the tower's own floor lies */ || (r < R.r0 - 0.03 && r > 30 && P.STAIRS.some((s) => s.b === 'upper' && s.a === 'ring' && Math.abs(((a - s.head + 540) % 360) - 180) < 4 && r < R.r0 - 0.03)) }
   c.sector = (x, y, z) => (Math.hypot(x - C1[0], z - C1[1]) < 36 && Math.abs(x) < 3 && z < C1[1] ? 8 : Math.floor(azOf([x, z]) / 45))
 }
 /**
@@ -113,7 +113,7 @@ function sloped(c, way, q, ya, yb, under, g) {
 /** What hangs over the court in a point of the star: a floor on a rolled corbel, two posts or three, a sloping eave of thin stone. */
 function balcony(c, b, i, great, top) {
   const { edge, posts, az } = b, L = [...edge].reverse(), way = new Way(L), y = Y, kind = i % 3, deep = great ? 1.5 : 1.15, inset = great ? 0.9 : 0.42
-  const under = worn([[-inset, y - deep], [-inset * 0.82, y - deep + 0.05], ...round(-inset * 0.72, y - deep * 0.8, 0.12, -70, 80, 3), [-inset * 0.5, y - deep * 0.62], ...round(-inset * 0.42, y - deep * 0.5, 0.14, -70, 80, 3), [-0.12, y - 0.36], [0.02, y - 0.34], [0.02, y - 0.1], [0.06, y - 0.08], [0.06, y], [-0.1, y]], 0.014, 1)
+  const under = worn([[-inset, y - deep], [-inset * 0.82, y - deep + 0.05], ...round(-inset * 0.72, y - deep * 0.8, 0.12, -70, 80, 3), [-inset * 0.5, y - deep * 0.62], ...round(-inset * 0.42, y - deep * 0.5, 0.14, -70, 80, 3), [-0.12, y - 0.36], [0.02, y - 0.34], [0.02, y - 0.1], [0.06, y - 0.08], [0.06, y], [-0.1, y - 0.006]], 0.014, 1)
   run(c, way, under, { step: 0.8, rough: 0.008, seed: i, ends: false, band: { name: ['creeper', 'scroll-c', 'scroll-a'][kind], y0: y - 0.335, y1: y - 0.105, raise: 0 } })
   floor(c, corners(way, -inset + 0.001), [], y - deep, sandstone, -1)
   const line = new Way(L.map((p) => inward(p, 0.05))); if (az === 0) { const g = P.BRIDGE.w / 2 + 0.1, z = line.legs[2].a[1], q = line.pts; balusters(c, new Way([...q.slice(0, 3), [q[2][0] > 0 ? g : -g, z]]), i); balusters(c, new Way([[q[2][0] > 0 ? -g : g, z], ...q.slice(3)]), i) } else if (kind === 1) seat(c, line, i); else balusters(c, line, i)
@@ -149,7 +149,7 @@ function post(c, [x, z], y0, y1, r, seed, az) {
 /** The bridge: a thin slab with a band of leaves, on two slender piers whose brackets reach out under it like hands; pierced sides. */
 function bridge(c) {
   const B = P.BRIDGE, z0 = C1[1] - B.from - 0.3, z1 = C1[1] - B.ledge, w = B.w / 2 + 0.14, deck = (z) => B.y0 + (B.y1 - B.y0) * Math.max(0, Math.min(1, (z - (z0 + 0.3)) / (z1 - z0 - 0.3))), n = 14, at = (x, z, d) => [x, deck(z) + d, z], T = (u) => z0 + (z1 - z0) * u
-  c.patch((u, v) => at(-w + 2 * w * u, T(1 - v), 0), 1, n, paving); c.patch((u, v) => at(-w + 0.25 + 2 * (w - 0.25) * u, T(v), -B.deck), 1, n, sandstone)
+  c.patch((u, v) => at(-w + 2 * w * u, T(1 - v), -0.005), 1, n, paving); c.patch((u, v) => at(-w + 0.25 + 2 * (w - 0.25) * u, T(v), -B.deck), 1, n, sandstone)
   const L = worn([[-0.25, -B.deck], [-0.04, -B.deck + 0.03], [-0.04, -0.1], [0.03, -0.07], [0.03, -0.01], [0, 0]], 0.014, 2)
   for (const s of [-1, 1]) c.patch((u, v, i, j) => { const [d, y] = L[j]; return at(s * (w + d), T(s > 0 ? 1 - u : u), y) }, 60, L.length - 1, sandstone, { normal: (i, j) => [s * L[j][2], L[j][3], 0], orn: (i, j) => { const y = Math.max(0.001, Math.min(0.999, (L[j][1] + B.deck - 0.05) / (B.deck - 0.17))); return [((i / 60) * (z1 - z0)) / 2.5, 0.861 + 0.129 * y, 8, 1] } })
   for (const s of [-1, 1]) { const x = s * (w - 0.005), a = [x, z0 + 0.3], b = [x, z1]; balusters(c, new Way(s > 0 ? [b, a] : [a, b]), 0, (_, z) => deck(z)) }

@@ -49,7 +49,7 @@ export function sunk(c, f, q0, y0, q1, y1, d, mat = sandstone, { w = 0.026, out 
 export function field(c, f, q, y0, w, h, sheet, { deep = 0.07, part = [0, 0, 1, 1], mat = sandstone } = {}) {
   const a = q - w / 2, b = q + w / 2, y1 = y0 + h, [u0, v0, u1, v1] = part; f.hole(a, y0, b, y1); c.patch((u, v) => f.at(a + w * u, y0 + h * v, -deep), 1, 1, mat, { orn: (i, j) => [u0 + (u1 - u0) * (i ? 0.996 : 0.004), v0 + (v1 - v0) * (j ? 0.998 : 0.002), sheet, 1] })
   c.quad(f.at(a, y0, 0), f.at(a, y0, -deep), f.at(a, y1, -deep), f.at(a, y1, 0), mat); c.quad(f.at(b, y0, -deep), f.at(b, y0, 0), f.at(b, y1, 0), f.at(b, y1, -deep), mat); c.quad(f.at(a, y0, 0), f.at(b, y0, 0), f.at(b, y0, -deep), f.at(a, y0, -deep), mat); c.quad(f.at(a, y1, -deep), f.at(b, y1, -deep), f.at(b, y1, 0), f.at(a, y1, 0), mat)
-  sunk(c, f, a - 0.03, y0 - 0.03, b + 0.03, y1 + 0.03, 0, mat, { w: 0.06, out: 0.045 })
+  sunk(c, f, a - 0.035, y0 - 0.035, b + 0.035, y1 + 0.035, 0, mat, { w: 0.06, out: 0.045 })
 }
 /** A sloping eave over an opening: thin at its edge, drawn along three sides, with a row of small brackets under it. */
 export function eave(c, f, q0, q1, y, d, { near = true, seed = 1, mat = sandstone, brackets = true, tall = 0.42 } = {}) {

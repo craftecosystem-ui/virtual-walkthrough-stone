@@ -12,10 +12,12 @@ import { ashlar, paving, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
 
 const R = P.RING, doors = P.LAYOUT.doors.filter((d) => d.a === 'ring' || d.b === 'ring'), STAIR = 2.41176
+/** The rooms that line their own way out to the Ambulatory's wall. The court does so at its portals, and the plan at the turning stairs. */
+const LINED = new Set(['cleft', 'nave', 'marble', 'workshop', 'bazaar'])
 export function carve(Z) {
-  const c = Z.ring.mapped(), stair = P.STAIRS.filter((s) => s.a === 'ring').map((s) => ({ span: strip({ p: on(41, s.foot), q: on(45, s.foot), w: 1.5 }, R.r0), y1: STAIR, stair: true, whole: true }))
-  const inner = new RoundWall({ r: R.r0, y0: 0, y1: R.h, out: false, piece: 3.1, gaps: [...P.OPEN_POINTS.map((az) => ({ span: strip({ p: on(41, az), q: on(45, az), w: P.portal(az).w }, R.r0), y1: P.portal(az).h, whole: true, court: az })), ...stair] })
-  const stands = P.SLOTS.filter((s) => s.zone === 'ring').map((s) => azOf([s.x, s.z])), outs = doors.filter((d) => d.a !== 'court' && d.b !== 'court').map((d) => ({ span: strip(d, R.r1), y1: d.h, whole: true, door: d })), far = (az, g) => Math.min(...[g.span[0], g.span[1]].map((q) => Math.abs(((az - q + 540) % 360) - 180))) * (Math.PI / 180) * R.r1
+  const c = Z.ring.mapped(), stair = P.STAIRS.filter((s) => s.a === 'ring').map((s) => ({ span: strip({ p: on(41, s.foot), q: on(45, s.foot), w: 1.5 }, R.r0), y1: STAIR, stair: true, whole: true, theirs: true }))
+  const inner = new RoundWall({ r: R.r0, y0: 0, y1: R.h, out: false, piece: 3.1, gaps: [...P.OPEN_POINTS.map((az) => ({ span: strip({ p: on(41, az), q: on(45, az), w: P.portal(az).w }, R.r0), y1: P.portal(az).h, whole: true, court: az, theirs: true })), ...stair] })
+  const stands = P.SLOTS.filter((s) => s.zone === 'ring').map((s) => azOf([s.x, s.z])), outs = doors.filter((d) => d.a !== 'court' && d.b !== 'court').map((d) => ({ span: strip(d, R.r1), y1: d.h, whole: true, door: d, theirs: [d.a, d.b].some((z) => LINED.has(z)) })), far = (az, g) => Math.min(...[g.span[0], g.span[1]].map((q) => Math.abs(((az - q + 540) % 360) - 180))) * (Math.PI / 180) * R.r1
   const outer = new RoundWall({ r: R.r1, y0: 0, y1: R.h, out: true, piece: 3.3, gaps: outs, marks: stands.filter((az) => outs.every((g) => far(az, g) > 1.65)).map((az) => ({ span: [az - 1.7, az + 1.7], stand: true, whole: true })) })
   floor(c, outer.corners(), [inner.corners()], 0, paving, 1, true); const fields = coffers(c, inner, R.r1, R.h); floor(c, outer.corners(), [inner.corners(), ...fields], R.h, ashlar, -1)
   dress(c, inner, { y0: 0, y1: R.h, small: SEATED, tall: STANDING_ONES }); dress(c, outer, { y0: 0, y1: R.h, small: SEATED, tall: STANDING_ONES })
