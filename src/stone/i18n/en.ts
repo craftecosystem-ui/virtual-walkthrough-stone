@@ -223,6 +223,7 @@ export const en = {
   'work.unconfirmed': 'From the workshop’s own collection. Its stone, maker and date are not stated here because the workshop has not confirmed them yet.',
   'work.size.unknown': 'Shown {shown} tall. Its real size is not stated by the source.',
   'work.size.real': 'Shown at its real size, {real} tall.',
+  'work.size.larger': 'Shown {k} times larger; true height {real}.',
   'work.size.scaled': '{real} tall in life. Shown at {k} times that size.',
   'work.source': 'Original scan',
   'work.inroom': 'Works in this room',

@@ -6,6 +6,7 @@ import type { PerspectiveCamera } from 'three'
 import { get, useStone } from '../engine/state'
 import { useT, type Key } from '../i18n'
 import { makeCard } from './Card'
+import { larger } from '../world/copy'
 import { licenceUrl, scaleNote, sourceLink } from './content'
 import { keep, useDesk } from './desk'
 import { Thread } from './GuestBook'
@@ -46,9 +47,10 @@ export function Inspect() {
         <p className="st-detail" role="status">{coming && t('work.loading')}</p>
         <button type="button" className="ui-info__link st-only-small" aria-expanded={!shut} onClick={() => setShut(!shut)}>{t(shut ? 'work.read' : 'work.look')}</button></header>
       <div className="ui-info__body st-piece__body">
+        {larger(p) && <p className="st-hint">{scaleNote(p, w)}</p>}
         {p.text && <p className="ui-info__text" lang={w.reads(p.text)}>{own.text}</p>}
         {facts.length > 0 && <dl className="ui-info__facts">{facts.map(([k, v]) => <Fragment key={k}><dt>{t(k)}</dt><dd>{v}</dd></Fragment>)}</dl>}
-        <p className="st-hint">{scaleNote(p, w)}</p>
+        {!larger(p) && <p className="st-hint">{scaleNote(p, w)}</p>}
         <p className="st-row"><button ref={lens} type="button" className="st-btn st-btn--icon" aria-keyshortcuts="C" onClick={() => setPage({ closer: true })}><IconLens />{t('closer.open')}</button><button type="button" className="st-btn" onClick={() => void makeCard()}>{t('work.share')}</button></p>
         <InRoom key={p.id} piece={p} />
         {!p.confirmed && <p className="st-hint">{t('work.unconfirmed')}</p>}
