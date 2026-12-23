@@ -30,7 +30,7 @@ if (!isMainThread) {
   for (const [x, z, y, zone] of cells) {
     const boxes = P.OPENINGS[zone] ?? {}, ask = P.SEES[zone].filter((q) => boxes[q]), goal = ask.reduce((m, q) => m | bit[q], 0); let seen = 0
     for (const [dx, dy, dz] of SPOTS) { if ((seen & goal) === goal) break
-      const o = [x + dx, y + dy, z + dz]; if (P.zoneIn(...o) !== zone && dx) continue // beyond the wall
+      const o = [x + dx, y + dy, z + dz]; if (P.zoneIn(o[0], o[1], o[2]) !== zone && dx) continue // beyond the wall
       for (const q of ask) seen = look(o, zone, q, boxes[q], seen) }
     out.push(seen | bit[zone])
   }
