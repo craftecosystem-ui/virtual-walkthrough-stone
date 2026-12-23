@@ -63,6 +63,8 @@ The live museum shares one Postgres database and one S3 bucket with the hand blo
 
 A push to `main` runs `.github/workflows/deploy.yml`: types, lint and tests, then the sculptures go to the CDN (`scripts/deploy/pieces.mjs`) and the database is migrated, then Vercel builds the site, then the live site is checked. `scripts/deploy/settings.mjs` keeps AWS Parameter Store (`/iit/virtual-walkthrough-stone/`), GitHub secrets and Vercel in step; `--check` says what is missing.
 
+After each release `play.yml` opens the live museum in the engines of Chrome, Safari and Firefox, walks, swims and opens a work with a real mouse, measures how long a frame takes and how loud each room is, and sends robots through the whole mountain. `pictures.yml`, started by hand, takes the home page's pictures again. A branch named `look/…` runs `preview.yml`, which photographs the stands, a demonstration and the living things before anything is released.
+
 ## Licences
 
 Scans marked CC BY 4.0 must stay credited wherever they are shown; `/credits` and each work's panel do that. Three

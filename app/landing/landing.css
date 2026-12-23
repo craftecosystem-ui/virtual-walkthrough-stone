@@ -1534,3 +1534,6 @@
 .lp .ld-study__text input { accent-color: #f2ac5c; height: 32px; width: 100%; cursor: pointer; }
 .lp-lamp :focus-visible { outline-color: #f2ac5c; }
 @media (max-width: 820px) { .lp .ld-study { grid-template-columns: 1fr; } .lp .ld-study__text { padding: 8px var(--lp-gutter) 56px; } }
+.ld-study__text input[type='range'] { -webkit-appearance: none; appearance: none; background: transparent; height: 30px; cursor: pointer; }
+.ld-study__text input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: rgb(243 236 224 / .4); } .ld-study__text input[type='range']::-moz-range-track { height: 4px; border-radius: 2px; background: rgb(243 236 224 / .4); }
+.ld-study__text input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9px; border-radius: 50%; background: #f2ac5c; } .ld-study__text input[type='range']::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #f2ac5c; }
