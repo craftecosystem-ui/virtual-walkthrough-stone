@@ -40,6 +40,11 @@ for (const [size, view] of Object.entries(SIZES)) {
   const esc = async () => { await p.keyboard.press('Escape'); await wait(500) }
   if (p && !p.isClosed()) {
     for (const [n, sel] of [['quality', '.ui-quality__btn'], ['time', '.ui-atmos > .ui-icon-btn'], ['language', '.ui-lang > .ui-icon-btn'], ['account', '.ui-account__chip']]) await step(n, async () => { if (n !== 'account') await fold(); const ok = await tap(sel); await wait(600); if (ok) await shot(p, 'menu-' + n); else console.log('      no', n); if (stone && n !== 'account') say(ok, `the ${n} button is there on a ${size}`); await esc() })
+    if (!stone) await step('panel', async () => {
+      // clay's own side panel, for comparison: its guest book needs no account
+      if (!(await p.$('.ui-account [role=menu], .ui-account .ui-quality__menu, .ui-account__menu'))) { await tap('.ui-account__chip'); await wait(500) }
+      await p.evaluate(() => [...document.querySelectorAll('.ui-account button')].find((b) => /Guestbook/.test(b.textContent))?.click()); await wait(1500); say(await has('.ui-drawer'), `the side panel opens on a ${size}`); await shot(p, 'panel'); await tap('.ui-drawer__close'); await wait(500)
+    })
     if (!desk) await step('fold', async () => { await fold(); await wait(400); await shot(p, 'menu-more'); await esc() })
     await step('help', async () => { await p.keyboard.press('h'); await wait(900); await shot(p, 'help'); await esc() })
     if (!stone) await step('map', async () => { if (!(await has('.ui-map__card'))) await p.keyboard.press('m'); await wait(700); await shot(p, 'map'); if (desk) await p.keyboard.press('p'); await wait(900); if (desk) await shot(p, 'photo'); await esc() })
