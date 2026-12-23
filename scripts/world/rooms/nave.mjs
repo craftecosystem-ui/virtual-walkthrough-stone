@@ -3,7 +3,7 @@
  * bells under their caps, aisles whose walls are left from the flat chisel, no two bays alike, and over the door the horseshoe window the evening comes through.
  */
 import * as P from '../../../src/stone/world/plan.ts'
-import { beyondDoors } from '../kit/beyond.mjs'
+import { beds, beyondDoors } from '../kit/beyond.mjs'
 import { benches as seats } from '../kit/benches.mjs'
 import { Chunk } from '../kit/chunk.mjs'
 import { lamp } from '../kit/pillars.mjs'
@@ -41,7 +41,7 @@ export function carve(Z) {
   const c = new Chunk('nave').mapped()
   way(c); floor(c); aisles(c); gallery(c); vault(c); front(c); apse(c); stupa(c)
   for (const l of P.lampsIn('nave')) lamp(c, { ...l, p: [l.p[0], l.p[1], l.p[2] - N.zc] })
-  settle(c, Z.nave.mapped(), at); seats(Z.nave, 'nave'); Z['nave+'] = STAND; Z.nave.leave = beyondDoors('nave'); (Z.repeats ??= {}).nave = REPEATS
+  settle(c, Z.nave.mapped(), at); seats(Z.nave, 'nave'); Z['nave+'] = STAND; Z.nave.leave = beyondDoors('nave'); beds(Z.nave, 'nave', paving); (Z.repeats ??= {}).nave = REPEATS
 }
 
 /** In from the Ambulatory: cut square through the rock, a couple of dancers in a sunk panel on either hand. */

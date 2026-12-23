@@ -5,11 +5,12 @@ import { onion } from '../kit/balconies.mjs'
 import { benches } from '../kit/benches.mjs'
 import { bracket, Face, finer, house } from '../kit/face.mjs'
 import { flower } from '../kit/ceilings.mjs'
-import { floor } from '../kit/floors.mjs'
+import { flag, floor } from '../kit/floors.mjs'
 import { arcWay, round, run, Way, worn } from '../kit/lines.mjs'
 import { post } from '../kit/posts.mjs'
-import { ashlar, land, marble, paving, sandstone } from '../kit/stone.mjs'
-import { hash } from '../kit/vec.mjs'
+import { land, marble, paving, sandstone } from '../kit/stone.mjs'
+import { skinAt } from '../kit/skin.mjs'
+import { hash, noise } from '../kit/vec.mjs'
 
 const T = P.RIM, y = T.y, H = P.mountainY
 /** A stone as it lies: what is left of a block when a dozen faces have broken off it, their edges worn round and their surfaces rough. */
@@ -31,30 +32,39 @@ export function carve(Z) {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], o = [-u[1], u[0]], at = (t, d) => [a[0] + u[0] * t + o[0] * d, a[1] + u[1] * t + o[1] * d]; let t = 0.5, i = k * 20
     while (t < l - 0.6) {
       const w = Math.min(l - 0.4 - t, 2.2 + 2.6 * hash(++i * 2.9)), tall = 0.52 + 0.2 * hash(i * 7.1), d = 0.18
-      if (hash(i * 6.7) < 0.3) { const [x, z] = at(t + w / 2, 0.75 + 0.3 * hash(i)); boulder(c, x, y - 0.25, z, [w * 0.62, 0.95 + 0.4 * hash(i * 3), 1.0 + 0.5 * hash(i * 8)], i * 5 + 3, land, -Math.atan2(u[1], u[0])) } else if (w > 1.2) run(c, new Way([at(t, d + 0.42), at(t, d), at(t + w, d), at(t + w, d + 0.42)], true), finer(worn([[0, y - 0.35], [0.05, y - 0.35], [0.05, y + 0.1], [0, y + 0.14], [0, y + tall - 0.16], [0.05, y + tall - 0.12], [0.04, y + tall - 0.02], [-0.21, y + tall + 0.03]], 0.03, 2), y + 0.15, y + tall - 0.17, 0.07), { step: 0.16, rough: 0.035, seed: i, thin: 0.008, band: { name: i % 2 ? 'creeper' : 'scroll-c', y0: y + 0.145, y1: y + tall - 0.165 } })
+      if (hash(i * 6.7) < 0.3) { const [x, z] = at(t + w / 2, 0.75 + 0.3 * hash(i)); boulder(c, x, y - 0.25, z, [w * 0.62, 0.95 + 0.4 * hash(i * 3), 1.0 + 0.5 * hash(i * 8)], i * 5 + 3, land, -Math.atan2(u[1], u[0])) } else if (w > 1.2) run(c, new Way([at(t, d + 0.42), at(t, d), at(t + w, d), at(t + w, d + 0.42)], true), finer(worn([[0, y - 0.35], [0.05, y - 0.35], [0.05, y + 0.1], [0, y + 0.14], [0, y + tall - 0.16], [0.05, y + tall - 0.12], [0.04, y + tall - 0.02], [-0.21, y + tall + 0.03]], 0.03, 2), y + 0.15, y + tall - 0.17, 0.07), { step: 0.16, rough: 0.02, seed: i, thin: 0.008, band: { name: i % 2 ? 'creeper' : 'scroll-c', y0: y + 0.145, y1: y + tall - 0.165 } })
       t += w + 0.15; const gap = 0.5 + 0.9 * hash(i * 4.3); if (t < l - 0.6) for (let q = 0; q < 2; q++) { const r = 0.24 + 0.2 * hash(i * 9 + q), [x, z] = at(t + gap * (0.25 + 0.5 * q), 0.42 + 0.1 * q); boulder(c, x, y + r * 0.35, z, [r * 1.25, r * 0.8, r], i * 5 + q) } t += gap
     }
     // further out the shoulder's own rock, lying where it broke
-    for (let q = 0; q < l / 1.3; q++) { const e = hash(k * 91 + q * 3.3), f = 0.95 + 5.5 * hash(k * 17 + q * 7.7) ** 1.8, [x, z] = at(l * e, f), r = 0.25 + 0.75 * hash(k * 5 + q * 11.3) ** 2; if (Math.hypot(x - P.C1[0], z - P.C1[1]) < P.COURT.r + 1.2 || holes.some(([p, s]) => Math.hypot(x - p, z - s) < 3.4) || Math.abs(x - P.cleftX(z)) < P.cleftHalf(z) + 1.4) continue; boulder(c, x, H(x, z) + r * 0.12, z, [r * 1.4, r * 0.75, r], k * 33 + q) }
+    for (let q = 0; q < l / 1.3; q++) { const e = hash(k * 91 + q * 3.3), f = 0.95 + 5.5 * hash(k * 17 + q * 7.7) ** 1.8, [x, z] = at(l * e, f), r = 0.25 + 0.75 * hash(k * 5 + q * 11.3) ** 2; if (Math.hypot(x - P.C1[0], z - P.C1[1]) < P.COURT.r + 1.2 || holes.some(([p, s]) => Math.hypot(x - p, z - s) < 3.4) || Math.abs(x - P.cleftX(z)) < P.cleftHalf(z) + 1.4) continue; boulder(c, x, skinAt(x, z) + r * 0.12, z, [r * 1.4, r * 0.75, r], k * 33 + q) }
   }
   // round the mouth of each stair a low curved wall, open where one steps out
   for (const s of P.STAIRS.filter((s) => s.b === 'rim')) { const from = s.head + 36, n = 18, arc = [...Array(n + 1)].map((_, k) => { const a = ((from + (288 * k) / n) * Math.PI) / 180; return [s.c[0] + (s.r + 0.24) * Math.sin(a), s.c[1] - (s.r + 0.24) * Math.cos(a)] }); run(c, arcWay(arc), worn([[0, y - 0.1], [0.05, y - 0.1], [0.05, y + 0.14], [0, y + 0.18], [0, y + 0.78], [0.05, y + 0.82], [0.05, y + 0.93], [-0.02, y + 0.99], [-0.22, y + 0.99], [-0.24, y + 0.9], [-0.24, y - 0.1]], 0.02, 1), { step: 0.7, rough: 0.012, band: { name: 'scroll-b', y0: y + 0.2, y1: y + 0.76, raise: 0 } }) }
   kiosk(c, cx, y, T.z1 - 5, 2.7); benches(c, 'rim')
   // the mountain's skin itself, and the heads of the stairs, are the plan's; its flat floor is not needed under the pavement
-  c.leave = (x, yy, z) => !(x > T.x0 && x < T.x1 && z > T.z0 && z < T.z1 && Math.abs(yy - y) < 0.12)
+  c.leave = (x, yy, z) => !P.BENCHES.some((b) => b.zone === 'rim' && Math.hypot(x - b.x, z - b.z) < b.along + 0.3 && yy < y + P.BENCH.h + 0.05 && yy > y - 0.3) && !(x > T.x0 && x < T.x1 && z > T.z0 && z < T.z1 && Math.abs(yy - y) < 0.12)
 }
-/** The ground of the terrace: the shoulder's own rock, picked roughly level, and on it slabs that were laid where people walk: thick along the edges and between the stairs and the kiosk, thin elsewhere, many sunk or gone. */
+/**
+ * The ground of the terrace: flagstones laid in rows, every joint over the middle of a stone in the row before. In the middle and on the ways the bond is whole; towards the edges stones have
+ * sunk, cracked across or gone, and there and in the joints lie sand and grit on the shoulder's own rock.
+ */
 function rock(c, rag, mouths, holes) {
-  floor(c, rag, mouths, y - 0.03, ashlar) // felt as level: nothing on it is higher than a finger
+  floor(c, rag, mouths, y - 0.045, land) // felt as level: nothing on it is higher than a finger
   const K = [(T.x0 + T.x1) / 2, T.z1 - 5], far = ([x, z], [a, b], [p, q]) => { const l = (p - a) ** 2 + (q - b) ** 2, t = Math.max(0, Math.min(1, ((x - a) * (p - a) + (z - b) * (q - b)) / l)); return Math.hypot(x - a - (p - a) * t, z - b - (q - b) * t) }, ways = holes.map((h) => [h, K])
-  for (let z = T.z0 + 0.05, row = 0; z < T.z1 - 0.3; row++) {
-    const d = Math.min(T.z1 - z, 0.75 + 0.55 * hash(row * 3.3)); for (let x = T.x0 + 0.05, k = 0; x < T.x1 - 0.3; k++) {
-      const n = row * 41 + k, w = Math.min(T.x1 - x, 0.8 + 0.9 * hash(n * 1.7)), m = [x + w / 2, z + d / 2], side = Math.min(m[0] - T.x0, T.x1 - m[0], m[1] - T.z0, T.z1 - m[1]), path = Math.min(...ways.map(([a, b]) => far(m, a, b))), want = Math.max(1 - side / 3.4, 1 - path / 2.4, 0.16); x += w
-      if (hash(n * 5.9) > want * 1.15 || holes.some(([a, b]) => Math.hypot(m[0] - a, m[1] - b) < 2.5 + Math.max(w, d) / 2) || Math.hypot(m[0] - K[0], m[1] - K[1]) < 4.5) continue
-      // five to seven corners, one or two of them broken off
-      const g = 0.02, X0 = m[0] - w / 2 + g, X1 = m[0] + w / 2 - g, Z0 = m[1] - d / 2 + g, Z1 = m[1] + d / 2 - g, o = []; for (const [i, [a, b, u, v]] of [[X0, Z0, 1, 1], [X0, Z1, 1, -1], [X1, Z1, -1, -1], [X1, Z0, -1, 1]].entries()) { const e = hash(n * 3.1 + i) > 0.62 ? 0.08 + 0.25 * hash(n * 7 + i) : 0.025, f = e * (0.6 + 0.8 * hash(n + i * 5)); o.push([a, b + v * f], [a + u * e, b]) }
-      const ring = o.sort((p, q) => Math.atan2(p[1] - m[1], p[0] - m[0]) - Math.atan2(q[1] - m[1], q[0] - m[0])), tilt = [0.016 * (hash(n * 2.2) - 0.5), 0.016 * (hash(n * 4.4) - 0.5)], up = y + 0.002 + 0.012 * hash(n * 9.1), at = ([a, b], t, e) => { const l = Math.hypot(a - m[0], b - m[1]), q = 1 - t / l; return [m[0] + (a - m[0]) * q, up - e + tilt[0] * (a - m[0]) + tilt[1] * (b - m[1]), m[1] + (b - m[1]) * q] }, N = ring.length
-      c.patch((_, __, i, j) => at(ring[(N - i) % N], [0, 0.004, 0.022][j], [0.05, 0.012, 0][j]), N, 2, paving); const p = ring.map((q) => at(q, 0.022, 0)); for (let i = 1; i < N - 1; i++) c.quad(p[0], p[i + 1], p[i], p[i], paving)
+  const free = ([x, z], r) => holes.every(([a, b]) => Math.hypot(x - a, z - b) > 2.45 + r) && Math.hypot(x - K[0], z - K[1]) > 3.72 + r, edge = ([x, z]) => Math.min(x - T.x0, T.x1 - x, z - T.z0, T.z1 - z), level = () => y, W0 = 1.18, D0 = 0.82
+  // sand and grit between the stones, blown into low ridges; it ends under the outer row
+  const nx = Math.round((T.x1 - T.x0 - 0.3) / 0.24), nz = Math.round((T.z1 - T.z0 - 0.3) / 0.24), X = (i) => T.x0 + 0.15 + ((T.x1 - T.x0 - 0.3) * i) / nx, Z = (j) => T.z0 + 0.15 + ((T.z1 - T.z0 - 0.3) * j) / nz
+  c.patch((_, __, i, j) => [X(i), y - 0.03 + 0.026 * noise(X(i) * 0.9, Z(j) * 0.9, 45) + 0.008 * noise(X(i) * 3.7, Z(j) * 3.7, 46), Z(j)], nx, nz, land, { flip: true, skip: (i, j) => holes.some(([a, b]) => Math.hypot(X(i + 0.5) - a, Z(j + 0.5) - b) < 2.4) })
+  for (let z = T.z0 + 0.02, row = 0; z < T.z1 - 0.25; row++) {
+    const d = Math.min(T.z1 - z - 0.02, D0 * (0.86 + 0.28 * hash(row * 3.3))); let x = T.x0 + 0.02, k = 0; while (x < T.x1 - 0.2) {
+      const n = row * 41 + k, w = Math.min(T.x1 - 0.02 - x, k === 0 && row % 2 ? W0 / 2 : W0 * (0.84 + 0.32 * hash(n * 1.7))), m = [x + w / 2, z + d / 2]; x += w; k++; if (w < 0.25 || !free(m, Math.min(w, d) / 2)) continue
+      const path = Math.min(...ways.map(([a, b]) => far(m, a, b))), hurt = 1.05 - edge(m) / 4.6 - 0.5 * Math.max(0, 1 - path / 2.6) + 0.75 * (noise(m[0] * 0.27 + 9, m[1] * 0.27, 41) - 0.5), one = hash(n * 5.9), mat = hash(n * 13.7) < 0.1 ? sandstone : paving
+      const o = { turn: (0.012 + 0.09 * Math.max(0, hurt - 0.35)) * (hash(n * 3.9) - 0.5), gap: 0.007 + 0.012 * hash(n * 2.9), lean: 0.006 + 0.03 * Math.max(0, hurt - 0.3), whole: hurt < 0.5 }
+      if (one < (hurt - 0.52) * 1.25) continue // gone
+      if (one < (hurt - 0.18) * 0.9 && w > 0.8) { // cracked across, its halves apart
+        const t = 0.36 + 0.28 * hash(n * 4.7), g = 0.02 + 0.03 * hash(n * 6.3); flag(c, [x - w + (w * t) / 2, m[1]], w * t - g, d, n + 7000, level, mat, { ...o, sunk: 0.003 + 0.009 * hash(n * 9.1), whole: false }); flag(c, [x - (w * (1 - t)) / 2, m[1] + 0.03 * (hash(n) - 0.5)], w * (1 - t) - g, d, n + 9000, level, mat, { ...o, sunk: -0.004 + 0.012 * hash(n * 2.3), whole: false }); continue
+      }
+      flag(c, m, w, d, n, level, mat, { ...o, sunk: 0.006 + 0.008 * hash(n * 9.1) })
     }
     z += d
   }

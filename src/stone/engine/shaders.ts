@@ -74,7 +74,9 @@ vec3 haze(vec3 c,vec3 w,vec3 eye){vec3 d=w-eye;float L=length(d);
 if(uWater.x>.5&&eye.y<uWater.y){vec3 n=d/max(L,1e-4);float q=n.y>1e-3?min(L,(uWater.y-eye.y)/n.y):L;vec3 m=eye+n*min(q,3.5)*.5;float ray=net((m.xz+SUN_D.xz/SUN_D.y*(uWater.y-m.y))*.7,uTime*.6);return c*exp(-q*SOAK)+murk(n)*(1.-exp(-q*.16))*(1.+(uW.x+uW.y)*.55*min(ray,1.5));}
 if(L<40.)return c;d/=L;float k=1.-exp(-(L-40.)*uHaze);vec3 h=skyAt(normalize(vec3(d.x,max(d.y,.03),d.z)),5.);float s=max(dot(d,SUN_G),0.);return mix(c,h*(1.+uW.y*pow(s,8.)*.8),k);}
 float ggx(vec3 n,vec3 v,vec3 l,float r){vec3 h=normalize(v+l);float a=r*r,a2=a*a,nh=max(dot(n,h),0.),nl=max(dot(n,l),0.),nv=max(dot(n,v),.05),d=nh*nh*(a2-1.)+1.;float k=(r+1.)*(r+1.)*.125;float vis=.25/((nl*(1.-k)+k)*(nv*(1.-k)+k));float fr=.04+.96*pow(1.-max(dot(v,h),0.),5.);return min(a2/(PI*d*d)*vis*fr*nl*PI,24.);}
-float wetness(vec3 w){float a=smoothstep(15.,5.,length(vec2(max(abs(w.x)-${f(FALL.half)},0.),max(abs(w.z-(${f(FALL.z + 11)}))-11.,0.))));float m=max(abs(w.x),abs(w.z-(${f(MONO.z)})));return clamp(a+step(abs(m-${f((MONO.moatIn + MONO.moatOut) / 2)}),3.1)*smoothstep(.1,-.15,w.y)+step(w.z,${f(WELL.zc + 24)})*smoothstep(-13.4,-14.,w.y),0.,1.);}
+/** How high over the well's water this stands, along a ragged line; far from the well, very high. */
+float tide(vec3 w){return length(w.xz-vec2(0.,${f(WELL.zc)}))<${f(WELL.half + 0.9)}?w.y-(${f(WELL.water)})+.13*sin(w.x*.8+1.7*sin(w.z*.31))+.07*sin(w.z*2.3+w.x*1.9):99.;}
+float wetness(vec3 w){float wl=tide(w);wl=max(smoothstep(1.05,.55,wl),.38*smoothstep(4.,1.3,wl));float a=smoothstep(15.,5.,length(vec2(max(abs(w.x)-${f(FALL.half)},0.),max(abs(w.z-(${f(FALL.z + 11)}))-11.,0.))));float m=max(abs(w.x),abs(w.z-(${f(MONO.z)})));return clamp(a+step(abs(m-${f((MONO.moatIn + MONO.moatOut) / 2)}),3.1)*smoothstep(.1,-.15,w.y)+wl,0.,1.);}
 `
 
 export const STONE_VS = /* glsl */ `${HEAD}
@@ -85,15 +87,15 @@ invariant gl_Position;out vec4 vMap;out vec3 vTan;flat out vec3 vCut;vec3 turn(v
 #else
 vec3 turn(vec3 p){return p;}
 #endif
-out vec3 vW;out vec3 vN;out vec4 vL;out vec4 vT;out float vAO;flat out int vM;
-void main(){vW=turn(uLo+position*uExt);vN=turn(normal);vAO=_surface.y/255.;vL=_light;vT=vec4(_tint.rgb,_surface.z/255.);vM=int(_surface.x+.5);
+out vec3 vW;out vec3 vN;out vec4 vL;out vec4 vT;out float vAO;out float vRind;flat out int vM;
+void main(){vRind=_surface.w/255.;vW=turn(uLo+position*uExt);vN=turn(normal);vAO=_surface.y/255.;vL=_light;vT=vec4(_tint.rgb,_surface.z/255.);vM=int(_surface.x+.5);
 #if MAPPED
 vW+=vec3(aAt.x,0.,aAt.y);vTan=turn(_tan.xyz);vMap=vec4(_map.xy*uSpan+aOff,_map.z*32.,_map.w*3.-1.);vCut=vec3(floor(abs(_tan.w)*127./5.+.5)-1.,sign(_tan.w),fract(sin(dot(aAt.xy,vec2(12.98,78.2)))*437.5));
 #endif
 gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`
 
 export const STONE_FS = /* glsl */ `${HEAD}
-in vec3 vW;in vec3 vN;in vec4 vL;in vec4 vT;in float vAO;flat in int vM;out vec4 o;
+in vec3 vW;in vec3 vN;in vec4 vL;in vec4 vT;in float vAO;in float vRind;flat in int vM;out vec4 o;
 // MAPPED: a room lit point by point. SHEETS: its carving is laid on by the stone's own points
 #if MAPPED
 in vec4 vMap;in vec3 vTan;flat in vec3 vCut;uniform sampler2DArray uLit;uniform vec4 uMost;
@@ -128,6 +130,17 @@ Rock lerp(Rock a,Rock b,float t){return Rock(mix(a.c,b.c,t),mix(a.h,b.h,t),mix(a
 /** Close to, true size; far off, the same stone read larger, so a cliff is never wallpaper. */
 Rock rockLod(vec3 w,vec3 N,int L,float sc,bool m,float dist){float k=log2(max(dist,1.)/14.)/2.2;float i=floor(max(k,0.)),t=smoothstep(LITE==1?.80:.55,1.,max(k,0.)-i);Rock a=rock(w,N,L,sc*pow(.31,i),m);if(t>0.)a=lerp(a,rock(w,N,L,sc*pow(.31,i+1.),m),t);return a;}
 float broad(vec2 u){return textureLod(uRock,vec3(u,6.),0.).a;}
+/** One mountain, one stone: red-brown beds inside; outside what sun and rain made of them, paler and greyer on top, varnish running dark down the faces, sand where it is hollow. d: the grain of the scan about 1; st: how upright; r: how much of the old crust is left (scripts/world/kit/skin.mjs, rind). */
+vec3 crusted(vec3 inner,float d,float st,float r,float ao,vec2 wall){
+float band=broad(vec2(vW.y*.031,.5+vW.x*.00003)),b2=broad(vec2(vW.y*.0071,.2+vW.z*.00005));vec3 bed=mix(vec3(.265,.112,.060),vec3(.43,.215,.125),smoothstep(.35,.72,band))*(.74+.5*b2);
+float s=broad(vec2(wall.x*.047,wall.y*.004+.3)),s2=broad(vec2(wall.x*.19,wall.y*.009));bed=mix(bed,vec3(.082,.053,.046),smoothstep(.47,.76,s*.62+s2*.42)*.74);
+float big=broad(vW.xz*.013+.13),sand=smoothstep(.46,.66,broad(vW.xz*.052)*.55+big*.3+(1.-ao)*.45);vec3 top=mix(mix(vec3(.355,.212,.142),vec3(.30,.158,.098),smoothstep(.40,.70,big)),vec3(.40,.215,.120),sand*.8);
+return mix(inner,mix(top,bed,st)*d,r);}
+/** White marble's veins, long, grey and mostly one way, coming and going: the line, and the shade it lies in. gap: metres between two, wide: how thick one is. */
+vec2 veins(vec2 u,float gap,float wide,float k,float fw){float l=log2(float(textureSize(uRock,0).x))-6.,n=textureLod(uRock,vec3(u*vec2(.21,.33)+vec2(k,.3),6.),l).a-.64,m=textureLod(uRock,vec3(u*vec2(.9,1.1)+vec2(k,0.),6.),l-1.).a-.64;
+float s=(u.y+.23*sin(u.x*1.13+k*9.+1.7*sin(u.y*.61+k))+.09*sin(u.x*3.1+2.2*sin(u.y*1.9+k*5.))+.16*n+.035*m)/gap,i=floor(s),one=fract(sin(i*12.9898+k*4.1)*437.585),d=abs(s-i-.22-.56*one)*gap;
+float on=smoothstep(.52,.80,textureLod(uRock,vec3(u.x*.071+one*3.7,i*.37+k,6.),l+1.).a+.10*sin(u.x*2.3+one*40.)),w=wide*(.35+1.3*on)*max(.2,1.+2.2*m);return on*vec2((1.-smoothstep(w*.35,w+fw*1.1,d))*w/(w+fw*.35),1.-smoothstep(0.,.05,d));}
+vec3 veined(vec3 A,vec2 u,float k,float fw){vec2 a=veins(mat2(.814,.581,-.581,.814)*u,.62,.0045,k,fw),b=veins(mat2(.390,.921,-.921,.390)*u,.41,.0017,k+.44,fw);return A*(1.-.40*a.x*vec3(1.,.97,.92))*(1.-.10*a.y)*(1.-.30*b.x)*(1.-.05*b.y);}
 // the floor as Agra's masons laid it: slabs of two whites, a star and cross drawn in slips of black stone two fingers wide, and small lozenges
 // of red and green stone at the crossings. Every slip is its own piece, a little lighter or darker than the next, and no line is quite true.
 vec3 inlay(vec2 u,vec3 base,float fw){vec2 wob=(vec2(broad(u*.9),broad(u.yx*.9+.4))-.5)*.0022,c=fract(u*.5)-.5+wob,a=abs(c);vec2 id=floor(u*.5);float sq=max(a.x,a.y),di=(a.x+a.y)*.7071,star=min(sq,di),r=length(c);vec2 k=.5-a;float cor=(k.x+k.y)*.7071;
@@ -175,24 +188,31 @@ else if(!sheets&&M==0){ow=smoothstep(LITE==1?.50:.42,LITE==1?.60:.66,m1*.7+m2*.3
 else if(M==1||M==7||M==6||M==12||M==2&&vW.z>${f(HALL.z0)}){ow=smoothstep(LITE==1?.57:.50,LITE==1?.67:.72,m1*.65+m2*.45+(1.-pAO)*.25);on=ow>0.;oL=M==6?6:1;oS=.37;}
 R=rockLod(vW,N,land?7:LAY[M],land?.5:K.x,land||K.w>.5,land||K.w>.5?dist:0.);Rock over=R;if(on)over=rockLod(vW,N,oL,oS,true,oD);
 if(land){ // country rock: scree and desert floor where it lies flat, banded cliff where it stands
-float st=on?smoothstep(-.12,.18,ow+(over.h-R.h)*.9):0.;R=lerp(R,over,st);
-float band=broad(vec2(vW.y*.0047,.5+vW.x*.00003)),b2=broad(vec2(vW.y*.021,.2+vW.z*.00005));vec3 rock1=mix(vec3(1.18,.92,.80),vec3(1.55,1.75,2.3),smoothstep(.45,.75,band)*.8)*(.72+.6*b2);
-A=R.c*mix(vec3(1.02,.92,.80)*(.75+.5*m1),rock1,st);
+float st=on?smoothstep(-.12,.18,ow+(over.h-R.h)*.9):0.,grain=mix(pow(dot(R.c,vec3(.3,.55,.15))/.222,.85),pow(dot(over.c,vec3(.3,.55,.15))/.118,.8),st);R=lerp(R,over,st);
+grain=clamp(grain,.35,1.9);A=crusted(vec3(.300,.136,.080)*grain*(.80+.42*m2),grain,st,smoothstep(.12,.88,vRind+(R.h-.5)*.45),pAO,wall);
 float sh=broad(vW.xz*.11)*broad(vW.zx*.37+.4);float veg=smoothstep(.36,.44,sh)*(1.-st)*smoothstep(140.,320.,length(vW.xz));A=mix(A,vec3(.045,.055,.026),veg*.75);
 }else{A=R.c*K.y;
 if(!sheets&&M==0){if(on){R=lerp(R,over,ow);A=mix(A,over.c*1.25,ow);}}
 else if(M==1||M==7||M==6||M==12||M==2&&vW.z>${f(HALL.z0)}){if(on){over.c*=M==6?.8:M==2?.7:1.15;R=lerp(R,over,ow*.45);A=mix(A,over.c,ow*.45);}A*=.80+.42*m2;}
 if(!sheets&&M==0)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,.68)*mix(vec3(1.),mix(vec3(1.08,.95,.88),vec3(.86,.97,1.08),broad(vec2(vW.y*.045+m1*.09,.7))),.7)*(.72+.6*m2);
-if(M==6)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,.6)*vec3(1.32,1.18,1.02);
+bool old6=M==6&&length(vW.xz-vec2(0.,${f(WELL.zc)}))<${f(WELL.r1 + 6)}; // the well's stone has stood there longest: quieter, and greyer where people walk
+if(M==6)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,old6?mix(.4,.16,smoothstep(.75,.95,N.y)*smoothstep(.30,.62,m1*.5+pAO*.35)):.6)*vec3(1.32,1.18,1.02)*(old6?.8:1.);
 if((M==12||M==6)&&abs(N.y)<.6){ // squared blocks, each from its own bed, with worn open joints
 float cy=vW.y/.62,row=floor(cy),len=1.25+.5*fract(sin(row*17.3)*43.7),cx=(vW.x+vW.z)/len+fract(sin(row*91.7)*437.5)*7.;float id=fract(sin(row*12.9+floor(cx)*78.2)*437.58);vec2 e=vec2(min(fract(cx),1.-fract(cx))*len,min(fract(cy),1.-fract(cy))*.62);float d=min(e.x,e.y)+(R.h-.5)*.014,near=smoothstep(.10,.012,fw);
-float jn=1.-smoothstep(.004,.013+fw,d);A*=mix(1.,.74+.46*id,.8)*mix(vec3(1.),mix(vec3(1.07,.96,.90),vec3(.95,1.,1.04),fract(id*7.1)),.8);A*=1.-.72*jn*near;R.ao*=1.-.6*jn*near;float ed=(1.-smoothstep(.0,.035,d))*near;R.nd+=(e.y<e.x?vec3(0.,fract(cy)<.5?-1.:1.,0.):(fract(cx)<.5?-1.:1.)*vec3(abs(gN.z),0.,abs(gN.x)))*ed*.45;}
+float jn=1.-smoothstep(.004,.013+fw,d);A*=(old6?.70+.56*id:mix(1.,.74+.46*id,.8))*mix(vec3(1.),mix(vec3(1.07,.96,.90),vec3(.95,1.,1.04),fract(id*7.1)),.8);A*=1.-.72*jn*near;R.ao*=1.-.6*jn*near;float ed=(1.-smoothstep(.0,.035,d))*near;R.nd+=(e.y<e.x?vec3(0.,fract(cy)<.5?-1.:1.,0.):(fract(cx)<.5?-1.:1.)*vec3(abs(gN.z),0.,abs(gN.x)))*ed*.45;}
 if(M==2||M==4)A*=.75+.5*m1;
 if(!sheets&&M==2&&star<${f(STAR.r + 0.3)}&&vW.y>5.)A=vec3(.030,.062,.20)*(.55+.9*R.h)*(.7+.6*m2); // the Star Chamber's sky, in lapis
 if(M<3||M==6||M==7||M==12){ // rain has run down these walls for centuries
 float ex=star<${f(STAR.r + 0.3)}||reliefs?0.:smoothstep(.02,.22,open)*smoothstep(.55,.15,abs(N.y));if(ex>0.){float s=broad(vec2(wall.x*.21,wall.y*.012+.3)),s2=broad(vec2(wall.x*.63,wall.y*.02));A*=mix(vec3(1.),vec3(.42,.42,.44),ex*smoothstep(.46,.76,s*.7+s2*.35)*.85);}
 A=mix(A,A*.5+vec3(.115,.088,.062)*.6,smoothstep(.75,1.,N.y)*.35);A*=mix(mapped?.92:.70,1.,smoothstep(.15,.75,pAO));}}
-if(M==3||M==8)A=min(mix(vec3(dot(A,vec3(.3,.55,.15))),A,.45)*vec3(1.02,1.,.965),vec3(.86));
+if(vRind>.004&&(M==0||M==12)){float d=clamp(pow(dot(R.c,vec3(.3,.55,.15))/.12,.85),.35,1.9);A=crusted(A,d*mix(.8,1.,pAO),smoothstep(.86,.62,N.y),smoothstep(.12,.88,vRind+(R.h-.5)*.45),pAO,wall);} // a wall under the open sky, near its upper edge
+if(M==3||M==8){float l=dot(A,vec3(.3,.55,.15));A*=pow(.84/max(l,.12),.72);A=min(mix(vec3(dot(A,vec3(.3,.55,.15))),A,.38)*vec3(1.02,1.,.965),vec3(.86)); // the scan's dark blots would look like mould on a wall: they stay as a breath, and the veins are drawn
+#if SHEETS
+bool slab=vCut.x>21.5&&vCut.x<22.5;
+#else
+const bool slab=false;
+#endif
+if(M==3&&!slab)A=veined(A,vW.xz+vec2(vW.y,-vW.y)*.7,.37,fw);}
 if(M==8&&abs(N.y)>.7){vec2 iu=vW.xz*.55;A=inlay(iu,A,fw*.55);}
 float cut=0.;vec3 cutN=vec3(0.);
 #if SHEETS
@@ -211,7 +231,7 @@ else if(vCut.x>21.5&&vCut.x<22.5){ // a slab laid by itself: _map.zw is its numb
 float id=floor(vMap.z);vec2 s=clamp(vec2((fract(vMap.z)-.05)/.9,vMap.w),0.,1.),size=vec2(abs(du.x)>abs(du.z)?dot(gX,gT)/du.x:dot(gY,gT)/du.z,abs(du.y)>abs(du.w)?dot(gX,gB)/du.y:dot(gY,gB)/du.w)*vec2(.9,1.);
 vec2 e=min(s,1.-s)*abs(size);float d=min(e.x,e.y),one=fract(sin(id*12.9898+.37)*437.585),near=smoothstep(.03,.004,fw),jn=1.-smoothstep(.0007,.0012+fw,d);
 A*=.93+.13*one;A=mix(A,A*mix(vec3(1.03,.99,.95),vec3(.97,1.,1.03),fract(one*7.1)),.7);A*=1.-.55*jn*near;
-float v=broad((vW.xz+vec2(vW.y,-vW.y)*.7)*mat2(cos(one*6.),-sin(one*6.),sin(one*6.),cos(one*6.))*.21+one*17.),line=1.-smoothstep(0.,.018+fw*.2,abs(v-.5));A*=1.-.16*line;} // its veins are its own and end at the joint
+A=veined(A,(vW.xz+vec2(vW.y,-vW.y)*.7)*mat2(cos(one),-sin(one),sin(one),cos(one))+one*17.,one,fw);} // its veins are its own and end at the joint
 else if(vCut.x>22.5){ // tool marks, along the way the stone's tangent points: below .5 the flat chisel's strokes, above it the pick's pits and the bright faces where a wedge split the bed
 vec2 q=vec2(dot(vW,gT),dot(vW,gB));float k=smoothstep(.012,.002,fw);if(k>0.){if(vMap.w<.5){float row=floor(q.y/.085),l=q.x/.014+broad(q*.6)*3.+fract(sin(row*17.3)*43.7)*9.,w=abs(fract(l)-.5)*2.,end=smoothstep(0.,.12,abs(fract(q.y/.085)-.5)*2.);cutN=gT*(fract(l)<.5?-1.:1.)*.20*k*smoothstep(.05,.5,w)*(1.-.5*end);A*=1.-.10*k*(1.-w);}
 else{vec2 c=q/vec2(.055,.042),i=floor(c),j=vec2(fract(sin(dot(i,vec2(12.98,78.2)))*437.5),fract(sin(dot(i,vec2(39.3,11.1)))*917.3)),p=fract(c)-.5-(j-.5)*.5;float r=length(p*vec2(1.,.7)),deep=smoothstep(.34,.08,r)*step(.25,j.x);cutN=-(gT*p.x+gB*p.y)*deep*1.1*k;A*=1.+k*(.22*deep-.05);R.ao*=1.-.25*deep*k;}}}
@@ -231,6 +251,8 @@ if(old)rough=.85;else if(M==3)rough=mix(.34,.55,m1)*(.7+.6*R.r);else if(M==8||M=
 // the middle of the market street, rubbed smooth by those who walk it
 if(M==4&&gN.y>.7){vec2 q=vW.xz-vec2(${MARKET.c.map(f).join()});float out_=dot(q,vec2(${MARKET.out.map(f).join()})),off=abs(dot(q,vec2(${MARKET.side.map(f).join()}))),way=smoothstep(1.9,1.1,off+.5*broad(vW.xz*.7)-.25)*step(${f(SIDE.x0 - 1)},out_)*step(out_,${f(SIDE.x1)});rough=mix(rough,rough*.5+.03,way);R.nd*=1.-.5*way;}
 float wet=wetness(vW);if(M==11)wet=uRain*.45;else if(uRain>.0)wet=max(wet,uRain*smoothstep(.22,.6,open)*(.3+.7*max(gN.y,0.)));if(wet>0.){wet*=.55+.45*broad(vW.xz*.05);A*=mix(1.,.45,wet);rough=mix(rough,.14,wet*.9);relief*=1.-.5*wet;}
+float th=tide(vW);if(th<2.){float ra=(R.h-.5)*.12,line=smoothstep(1.02,1.12,th+ra)*smoothstep(1.44,1.30,th-ra)*(.45+.55*broad(wall*.13)); // what the water leaves behind: a pale line, and moss under it
+A=mix(A,vec3(.42,.39,.33),line*.5);float moss=smoothstep(.47,.60,broad(wall*.09+.4)*.65+(1.-R.h)*.35)*smoothstep(1.0,.7,th+ra)*smoothstep(-3.,-.4,th);A=mix(A,vec3(.030,.044,.014)*(.6+.9*R.h),moss*.7);rough=mix(rough,.7,moss*.7);}
 float grit=mapped?1.-.6*smoothstep(.003,.009,fw):1.; // where a pixel is wider than the stone's grit, the grit would only crawl as the head turns: it lies lower there, the carving stays
 N=normalize(N+R.nd*relief*grit+cutN);
 vec3 G=N; // the face the gloss sees

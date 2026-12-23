@@ -3,28 +3,50 @@ import * as P from '../../../src/stone/world/plan.ts'
 import { cusp } from '../kit/arches.mjs'
 import { eave, Face, finer, pilaster, shrineNiche } from '../kit/face.mjs'
 import { round, run, Way, worn } from '../kit/lines.mjs'
-import { floor } from '../kit/floors.mjs'
+import { flag, floor } from '../kit/floors.mjs'
 import { meets } from '../kit/ringed.mjs'
 import { figure, heightOf, STANDING_ONES, vine } from '../kit/scans.mjs'
 import { cliff, paving, sandstone } from '../kit/stone.mjs'
-import { hash, smooth, strata } from '../kit/vec.mjs'
+import { hash, noise, smooth, strata } from '../kit/vec.mjs'
 
 const H = P.mountainY, { z0, end } = P.CLEFT, DRESSED = 54.5, HIGH = 9.4, ground = (x, z) => P.MEANT.groundY(x, z)
+/**
+ * How far the water has eaten into the rock at a place, in metres: broad flutes slanting down with the stream, sharp crests left between them, beds of sand of which each is a little harder
+ * or softer than the next, and small scoops as a fingertip leaves in clay. Smooth everywhere, for water leaves no corner.
+ */
+function hollow(z, y, s) {
+  const k = s > 0 ? 31 : 0, slow = 0.5 + 0.8 * Math.sin(y * 0.36 + z * 0.13 + s) + 0.4 * Math.sin(y * 0.95 - z * 0.21 + k), tilt = 0.12 * Math.sin(z * 0.07 + y * 0.2 + k), L = y + z * tilt * 0.5 + 0.7 * noise(z * 0.11 + k, y * 0.1, 31)
+  const crest = (a, b, q) => { const r = Math.abs(2 * noise(a, b, q) - 1); return Math.sqrt(r * r + 0.004) }, wide = crest(z * 0.3 + y * 0.22 + k, y * 0.13 - z * 0.03, 32), small = crest(z * 1.25 + y * 0.8 + k, y * 0.55, 33) * smooth(0.4, 0.65, noise(z * 0.2 + k, y * 0.25, 34))
+  const beds = 0.34 * noise(L * 1.15, k, 35) + 0.13 * noise(L * 3.1, k + z * 0.05, 36) + 0.05 * noise(L * 7.5, k + z * 0.08, 37) * smooth(0.35, 0.6, noise(z * 0.17, y * 0.3 + k, 38))
+  return slow + 0.55 * wide + 0.12 * small + beds - 0.45 + 0.02 * noise(z * 4, y * 4 + k, 39)
+}
 export function carve(Z) {
   const c = Z.cleft.mapped(), edge = (z, s) => P.cleftX(z) + s * P.cleftHalf(z)
-  // ---- the rock: heights close together where one passes, wider apart above
-  const heights = (top) => { const o = [0]; let st = 0.3; while (o.at(-1) + st < top) { o.push(o.at(-1) + st); st = o.at(-1) > 4 ? Math.min(1.9, st * 1.12) : 0.34 } return o.map((y) => y / o.at(-1)) }, V = heights(38)
+  // ---- the rock: points a hand apart where one passes, wider apart above
+  const tall = 38, V = (() => { const o = [0]; let st = 0.11; while (o.at(-1) + st < tall) { o.push(o.at(-1) + st); if (o.at(-1) > 4.6) st = Math.min(1.1, st * 1.14) } return o.map((y) => y / o.at(-1)) })()
   /** The rows shared out among as many heights of sheet 17, rock that water wore, as the wall is high. */
-  const parts = (tall) => { const n = Math.max(1, Math.round(tall / 7)), at = [...Array(n + 1)].map((_, k) => V.findIndex((v) => v >= k / n - 1e-9)); return at.slice(1).map((b, k) => [at[k], b]) }
-  for (const s of [-1, 1]) for (const [za, zb, near] of [[end, DRESSED, true], [DRESSED, 88, false], [88, z0, false]]) for (const [j0, j1] of parts(H(edge((za + zb) / 2, s), (za + zb) / 2) - (near ? HIGH : ground(edge((za + zb) / 2, s), (za + zb) / 2)))) c.patch((u, _, __, jj) => {
-    const j = j0 + jj
-    const z = za + (zb - za) * u, e = edge(z, s), top = H(e, z), y0 = near ? HIGH - 0.1 : ground(e, z) - 0.1, v = V[j], y = y0 + (top - y0) * v
-    const env = Math.sin(Math.PI * Math.min(1, v * 1.02)) ** 0.7 * Math.min(1, (z - end) / 3) * smooth(0, 3, Math.abs(z - DRESSED) + (y > HIGH ? (y - HIGH) * 0.8 : 0)), beds = strata(y * 1.35 + z * 0.08 + 0.6 * Math.sin(z * 0.21))
-    // broad flutes the water made, thin beds that stood out against it, and small scars
-    const bulge = 0.9 * Math.sin(y * 0.36 + z * 0.13 + s) + 0.45 * Math.sin(y * 0.95 - z * 0.21) + 0.42 * beds + 0.2 * Math.sin(y * 2.7 + z * 0.9 + 2 * Math.sin(z * 0.37)) + 0.1 * Math.sin(y * 6.1 - z * 1.7 + 3 * Math.sin(z * 0.6)) + 0.17 * hash(Math.floor(z / 0.9 + beds) * 7 + Math.floor(y / 0.7) * 13 + s)
-    return [e + s * env * Math.max(-0.35, bulge + 0.5), y, z]
-  }, Math.max(8, Math.round((zb - za) / 0.62)), j1 - j0, cliff, { flip: s < 0, orn: (i, j) => [(za + ((zb - za) * i) / Math.max(8, Math.round((zb - za) / 0.62))) / 6.4, 0.003 + 0.994 * ((V[j0 + j] - V[j0]) / (V[j1] - V[j0])), 17, s] })
-  c.patch((u, v) => { const z = z0 + 14 - (z0 + 14 - end) * v, zz = Math.min(z, z0), x = P.cleftX(zz) + (u * 2 - 1) * (P.cleftHalf(zz) + 1.5 + (z > z0 ? 8 : 0)); return [x, ground(0, Math.min(z, z0)), z] }, 8, 100, cliff)
+  const parts = (h) => { const n = Math.max(1, Math.round(h / 7)), at = [...Array(n + 1)].map((_, k) => V.findIndex((v) => v >= k / n - 1e-9)); return at.slice(1).map((b, k) => [at[k], b]) }
+  for (const s of [-1, 1]) for (const [za, zb, near] of [[end, DRESSED, true], [DRESSED, 88, false], [88, z0, false]]) for (const [j0, j1] of parts(H(edge((za + zb) / 2, s), (za + zb) / 2) - (near ? HIGH : ground(edge((za + zb) / 2, s), (za + zb) / 2)))) {
+    const n = Math.max(8, Math.round((zb - za) / (near ? 0.4 : 0.17))), rows = j1 - j0, pts = [], at = (i, j) => pts[j * (n + 1) + i]
+    for (let j = 0; j <= rows; j++) for (let i = 0; i <= n; i++) {
+      const z = za + ((zb - za) * i) / n, e = edge(z, s), top = H(e, z), foot = near ? HIGH - 0.1 : ground(e, z) - 0.1, y = foot + (top - foot) * V[j0 + j], full = Math.min(1, (z - end) / 3) * smooth(0, 5, top - y) * smooth(0, 3, Math.abs(z - DRESSED) + (y > HIGH ? (y - HIGH) * 0.8 : 0)), low = smooth(3, 6, y - foot)
+      pts.push([e + s * full * Math.max(-0.05 - 0.3 * low, Math.min(2.2, hollow(z, y, s) * (0.62 + 0.38 * low))), y, z])
+    }
+    // the sheet lies along the surface as it runs, not along its height, so that nothing on it is drawn out
+    const t = [0]; for (let j = 1; j <= rows; j++) { let l = 0; for (let i = 0; i <= n; i++) l += Math.hypot(...at(i, j).map((v, q) => v - at(i, j - 1)[q])) / (n + 1); t.push(t[j - 1] + l) }
+    c.patch((_, __, i, j) => at(i, j), n, rows, cliff, { flip: s < 0, thin: near ? 0.02 : 0.009, orn: (i, j) => [(za + ((zb - za) * i) / n) / 6.4 + (s > 0 ? 0.43 : 0) + j0 * 0.137, 0.003 + 0.994 * (t[j] / t[rows]), 17, s] })
+  }
+  // ---- the ground: sand the wind carried in, banked against the walls, and in it the old flagstones, trodden and half covered
+  const far = z0 + 14, bed = (x, z) => { const q = Math.min(z, z0), g = ground(0, q), d = P.cleftHalf(q) - Math.abs(x - P.cleftX(q)), calm = smooth(end + 0.4, end + 3, z) * smooth(z0 + 4, z0 - 4, z); return g + calm * (0.15 * smooth(0.42, -0.1, d) * (0.4 + noise(z * 0.5, Math.sign(x - P.cleftX(q)) * 3, 51)) + 0.044 * (noise(x * 0.9, z * 0.7, 53) - 0.86) + 0.006 * Math.sin(z * 34 + x * 9 + 7 * noise(x * 0.8, z * 0.8, 55)) * smooth(0.45, 0.65, noise(x * 0.35, z * 0.35, 57))) }
+  for (const [a, b, step] of [[far, z0, 1.4], [z0, DRESSED, 0.09], [DRESSED, end, 0.12]]) c.patch((u, v) => { const z = a - (a - b) * v, q = Math.min(z, z0), x = P.cleftX(q) + (u * 2 - 1) * (P.cleftHalf(q) + 1.5 + (z > z0 ? 8 * ((z - z0) / 14) : 0)); return [x, bed(x, z), z] }, step > 1 ? 8 : 34, Math.round((a - b) / step), sandstone, { thin: 0.004 })
+  for (let z = end + 0.5, row = 0; z < z0 - 1; row++) {
+    const d = 0.55 + 0.55 * hash(row * 3.3 + 1), m = z + d / 2, half = P.cleftHalf(m) - 0.25, lost = noise(m * 0.16, 2, 61); for (let x = P.cleftX(m) - half - 0.4 * hash(row * 5.1), k = 0; x < P.cleftX(m) + half; k++) {
+      const n = row * 23 + k, w = 0.6 + 0.95 * hash(n * 1.7 + 3), p = x + w / 2; x += w; if (p - w / 2 < P.cleftX(m) - half || p + w / 2 > P.cleftX(m) + half) continue
+      if (hash(n * 5.9) < 0.05 + 0.7 * smooth(0.56, 0.78, lost)) continue
+      flag(c, [p, m], w, d, n + 900, (a, b) => ground(0, Math.min(b, z0)) + 0.002, hash(n * 13.7) < 0.35 ? sandstone : paving, { sunk: 0.014 * hash(n * 9.1), turn: 0.09 * (hash(n * 3.9) - 0.5), lean: 0.02, deep: 0.04 })
+    }
+    z += d
+  }
   // ---- the two walls the masons made of it before the door
   for (const s of [-1, 1]) {
     const A = [edge(DRESSED, s), DRESSED], B = [edge(end, s), end], f = s < 0 ? new Face(A, B) : new Face(B, A), at = (q) => (s < 0 ? f.l - q : q), way = new Way([f.xz(f.l), f.xz(0)]), y0 = ground(0, DRESSED) - 0.3

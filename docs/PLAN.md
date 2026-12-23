@@ -96,7 +96,17 @@ of rock to every neighbour; and it prints what is still due, by stage. Where sta
 | Bazaar | a box 36 × 16, 8.6 high, one long skylight, twelve pillars along the walls | that floor and more: a street between two rows of six slender pillars, a dome 15.6 high over its crossing, niches behind the stands, two slots of light and the eye of the dome | a market street |
 | Rotunda | 16.6 high | 18.0 | the dome of today, carried over whole |
 | Bridge | piers 2.2 × 1.4 | the same line, width and places; piers 0.84 × 0.68 with brackets, a deck 0.42 thick, pierced parapets | one sees the court through it |
-| Rim | an even slope | the same terrace; its shoulder goes down in broken beds | rock, not a cone |
+| Upper Walk, its nine free places | plain wall | a procession: nine shrines with haloes, the fifth wider, 4.1 m high and from the floor up, for Vishnu with eight arms; sunk ceilings between the ribs, pale limestone underfoot | the eight gods of Phnom Da and the colossal head stand there |
+| Kiosk on the Rim | an octagon with a dome | the same, 3.5 m to the top of its posts, an eave on brackets, eight little houses, a drum of petals, a dome of white marble | a landmark from the court |
+| Four more places | none | `cloister-e8` and `cloister-w9` in the Ambulatory, `court-n` under the sky, `marble-c1` in the middle of the White Gallery | two Maitreya steles, Jizo and the marble bodhisattva |
+| Tower | 31 m | 34.7 to the tip of its gilded finial | the pot and its spire are more than was drawn; a height of 31 is kept in `MONO.h` |
+| Rim | an even slope | the same terrace, its flagstones laid in rows, whole in the middle and on the ways, cracked, sunk and gone towards the edges, sand and grit between them; its shoulder goes down in broken beds | rock, not a cone |
+| The upper edges of the great cuts | straight | broken lips: blocks that stand over the edge or have fallen out of it, stones and shrubs beside them (`kit/lip.mjs`) | the masons' work ends where the wild rock begins |
+| Light shafts on the slope | an opening | a low carved collar with piers round each, stepping down with the hill | they are seen from the Rim |
+| The mountain's colour | the sand's | the rooms' own red stone, bleached on top, dark with varnish down its faces, sand in the hollows; at every cut the crust gives way to the red (`rind` in `kit/skin.mjs`) | the palace is cut out of it, not set into it |
+| The whole mountain from outside | the plan's smooth height field | the same heights wherever a wall ends on it; elsewhere weathered: beds with broken faces and worn treads, joints, clefts, buttresses beside the fall (`kit/skin.mjs`), with scree, dry shrubs and grass on it | it is the museum's face from the air |
+| The Cleft's walls and floor | a smooth crack | walls the water has hollowed, in true relief where the shoulder passes; sand banked against them and old flagstones half under it | one passes them a hand away |
+| Bays of the Upper Walk | a flat ceiling | ribs across and along each bay, a sunk field in every square of them | the largest bare stone up there |
 | Doors | the Cleft's 7 high | 6.4 | the ceiling of the Ambulatory, 6.4 in the drawing too |
 
 **The door of the Ambulatory keeps its secret on purpose.** Coming out of the Cleft one sees the tower fill the opening, but neither its top nor the
@@ -107,11 +117,12 @@ sky: those are held back until one steps into the court. It is not a fault of th
 | **Plan**: zone, name, line, arrival | ✓ | ✓ |
 | Rooms, doors, stairs, solids, lands | ✓ 14 doors to the court, 5 to rooms, 4 stairs | ✓ balconies, bridge, terrace, 3 stairs |
 | `SEES`, `OPENINGS` | ✓ measured on the plain volumes | ✓ |
-| Works | ✓ the 15 of the old cloister | none yet: the nine places the design leaves free are not laid out |
+| Works | ✓ the 15 of the old cloister, and two places for steles | ✓ nine places |
 | Benches, signs | ✓ | ✓ |
 | Lamps | ✓ 13 | ✓ 8, hanging |
 | `AIRS`, `SKIES` | roofed | roofed |
-| **Stone and light**: `geometry.mjs`, `shaders.ts`, bake, probes, collider | open | open |
+| **Stone**: `scripts/world/rooms/ring.mjs`, `upper.mjs` | ✓ carved | ✓ carved |
+| **Light**: bake, probes, collider | open: with the one bake at the end | open |
 | `EXPO`, `WHITE`, `CUBES`, `INDOOR` | ✓ first values, to be judged on the carved room | ✓ the same |
 | `surfaceAt` | ✓ stone | ✓ stone |
 | **Sound**: size and faces, doorways, sky, words | ✓ | ✓ |
@@ -123,7 +134,7 @@ sky: those are held back until one steps into the court. It is not a fault of th
 | Film | ✓ passes through it | ✓ flies over the bridge |
 | Seen from above | ✓ | ✓ |
 | Studio's map | ✓ | the Upper Walk, with its nine new stands, is drawn by itself beside the building, for it lies right over the Ambulatory |
-| `scripts/look/*.mjs` views | open: their places are still those of the plan before | open |
+| `scripts/look/views.mjs` views | ✓ `ring` | ✓ `upper`, `upperbay`, `upperlord`, `bridge` |
 
 ## The northern half (stages 4, 5 and 6)
 
@@ -143,7 +154,7 @@ drawing, and `stone-least.test.ts` has nothing left that is still due. Where it 
 | Lotus Court | an open wedge | blind arches, small windows above, two trees, benches in the rock | the same |
 | Moon courts, Colossus | walls | blind arches and small upper arches | the same |
 
-Empty stands, for the coordinator to fill: `EMPTY_NORTH` (`cell-1` to `cell-9`, `quarry-1` to `-5`, `dawn-1` to `-3`, `moon-1` to `-3`).
+Empty stands, for the coordinator to fill: `EMPTY_NORTH` (`cell-1` to `cell-9`, `quarry-1` to `-5`, `dawn-1` to `-3`, `moon-1` to `-3`), and since then `dawn-4` to `-6` on one sill, `moon-4`, `lotus-1`, `frieze-c4` and `-c5` either side of one slab.
 The Hindi and Bengali names and lines of the six new places are drafts. Pictures for the home page need the carved rooms.
 
 ## What still takes the ground floor for granted

@@ -21,6 +21,8 @@ import { Body, STEP, TALL, WIDE } from '../../src/stone/world/body.ts'
 import * as P from '../../src/stone/world/plan.ts'
 import { standing } from '../../src/stone/content/fit.ts'
 import { bundledContent } from '../../src/stone/content/seed.ts'
+import { BENCHED } from '../../src/stone/world/north.ts'
+import { outline } from '../../src/stone/world/outline.ts'
 import { Stroll, Way } from '../../src/stone/world/way.ts'
 const PLAIN = process.argv.includes('--plain') || workerData?.plain, cut = () => { const p = plain({ leaf: 0.1 }).pos, s = new Float32Array(new SharedArrayBuffer(p.byteLength)); s.set(p); return s }, rough = PLAIN ? (workerData?.plain ?? cut()) : null
 const c = rough ? new Collider(new MeshBVH(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(rough), 3)))) : await openCollider(fs.readFileSync(path.resolve(import.meta.dirname, '../../public/world/touch.bin')).buffer)
@@ -30,6 +32,8 @@ const STARTS = [...P.ZONES.map((z) => [z.arrive[0], P.groundY(z.arrive[0], z.arr
 
 /** Niches, bays and alcoves are cut into the rock round a room, the deepest (behind the Colossus) six metres. */
 const HEWN = 6.2
+/** The benches high in the open courts' walls, whose rough backs go up to a metre further in. */
+const BENCHES = BENCHED.map((b) => outline({ k: 'poly', p: b.p }))
 
 function walk(seed) {
   let s = seed * 48271 % 2147483647 || 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, b = new Body(c), S = STARTS[seed % STARTS.length], sky = S[1] > 14 && !P.LEVELS.includes(S[1])
@@ -42,7 +46,7 @@ function walk(seed) {
     const { p } = b
     if (p.y < -21 || !Number.isFinite(p.y)) { bad.push(['fell through', at(b.safePlace) + ' from ' + px]); break }
     // under the mountain's skin, with stone overhead, but in no room
-    if (b.onFloor && Math.abs(p.x) < 145 && p.z < 130 && p.y < P.mountainY(p.x, p.z) - 3 && P.MUSEUM.spaces.every((s) => !s.out.holds(p.x, p.z, -HEWN)) && c.floor(p.x, 150, p.z, 200) > p.y + 1) { bad.push(['inside the rock', at(p)]); break }
+    if (b.onFloor && Math.abs(p.x) < 145 && p.z < 130 && p.y < P.mountainY(p.x, p.z) - 3 && P.MUSEUM.spaces.every((s) => !s.out.holds(p.x, p.z, -HEWN)) && !BENCHES.some((o) => o.holds(p.x, p.z, -1)) && c.floor(p.x, 150, p.z, 200) > p.y + 1) { bad.push(['inside the rock', at(p)]); break }
     wetFor = b.wet === 'swim' || b.wet === 'under' ? wetFor + 1 / 30 : 0
     if (Math.hypot(p.x - hx, p.y - hy, p.z - hz) > 0.8) { hx = p.x; hy = p.y; hz = p.z; tried = 0 } else if ((tried += 1 / 30) > 14) { // no way out in any direction?
       const keep = p.clone(); let out = 0

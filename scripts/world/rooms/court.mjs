@@ -35,12 +35,12 @@ export function carve(Z) {
   s.plane([-a, 0, M.z + a], [2 * a, 0, 0], [0, 0, -2 * a], granite, 0.35)
   s.plane([-a, M.cellaH, M.z - a], [2 * a, 0, 0], [0, 0, 2 * a], basalt, 0.5)
   s.plane([a, 0, M.z + a], [-2 * a, 0, 0], [0, M.cellaH, 0], basalt, 0.4, { holes: [[a - M.doorW, 0, a + M.doorW, M.doorH]] })
-  s.plane([-a, 0, M.z - a], [2 * a, 0, 0], [0, M.cellaH, 0], basalt, 0.35, { holes: [[a - 0.75, 0, a + 0.75, 2.60714]] }); s.leave = (x, y, z) => z < M.z - a - 0.01 // the stair behind it is the plan's
+  s.plane([-a, 0, M.z - a], [2 * a, 0, 0], [0, M.cellaH, 0], basalt, 0.35, { holes: [[a - 0.75, 0, a + 0.75, 2.60714]] }); s.leave = (x, y, z) => z < M.z - a - 0.01 && y > 0.02 && Math.abs(y - P.BRIDGE.y1) > 0.01 // the stair behind it is the plan's
   s.plane([a, 0, M.z - a], [0, 0, 2 * a], [0, M.cellaH, 0], basalt, 0.4)
   s.plane([-a, 0, M.z + a], [0, 0, -2 * a], [0, M.cellaH, 0], basalt, 0.4)
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) pillar(s, x * (a - 0.45), M.z + z * (a - 0.45), M.cellaH, 0.3, basalt, 0.5)
   lotus(s, 0, M.cellaH, M.z, 2.2, basalt); lamp(s, P.LAMPS[0]); for (const k of []) s.box(-a + 0.0 + k * 0.5, M.cellaH - 0.35 - 0.0, M.z - a, -a + 0.35 + k * 0.5, M.cellaH, M.z + a, basalt, 0.8, 'x+y-')
-  tunnel(s, -M.doorW, M.doorW, 0, M.doorH, M.z + a, M.z + M.half, 'z', basalt, 0.4)
+  tunnel(s, -M.doorW - 0.004, M.doorW + 0.004, 0, M.doorH + 0.004, M.z + a, M.z + M.half, 'z', basalt, 0.4)
 }
 /** The floor, the moat cut into it, its bed, and the way over it on the south. */
 function water(c) {
@@ -48,13 +48,13 @@ function water(c) {
   // round the water a carved border let into the floor: a broad band of scrolls between two narrow ones of creepers
   const brim = new Way(turn(out, true), true), border = brim.legs.map((g) => { const p = brim.at(g, 1.02 * g.k0, -1.02, 0); return [p[0], p[2]] })
   for (const [a, b, name] of [[0, -0.2, 'creeper'], [-0.2, -0.82, 'scroll-b'], [-0.82, -1.02, 'creeper']]) flat(c, brim, 0, a, b, name, { mat: paving })
-  floor(c, star, [border], 0, paving, 1, true); floor(c, inn, [], 0, inlay); floor(c, out, [inn], M.bed, basalt)
+  floor(c, star, [border], 0, paving, 1, true); { const a = M.cella, z = M.z + a, d = M.doorW; floor(c, inn, [[[-a, M.z - a], [a, M.z - a], [a, z], [d, z], [d, M.z + M.half], [-d, M.z + M.half], [-d, z], [-a, z]]], 0, inlay) /* the cella and its door have floors of their own */ } floor(c, out, [inn], M.bed, basalt)
   const shore = new Way(turn(out, true), true), isle = new Way(turn(inn, false), true) // the air is over the water
   const line = (y) => finer(worn([[0, M.bed], [0, -2.3], [-0.07, -2.24], [-0.07, -1.2], [-0.14, -1.14], [-0.14, y - 0.5], [-0.02, y - 0.46], [-0.02, y - 0.1], [0, y - 0.06], [0, y]], 0.02, 2), y - 0.45, y - 0.12, 0.05)
   run(c, shore, line(0), { step: 0.16, rough: 0.01, thin: 0.005, band: { name: 'scroll-c', y0: -0.45, y1: -0.11 } }); run(c, isle, line(0), { step: 0.16, rough: 0.01, thin: 0.005, band: { name: 'blocks', y0: -0.45, y1: -0.11 } })
   // the causeway: one slab of the same rock, hollowed under
   const deck = [[-w, z1 - w], [0, z1], [w, z1 - w], [w, z0 - w], [0, z0], [-w, z0 - w]]; floor(c, deck, [], 0, paving, 1, true); floor(c, deck, [], -0.7, sandstone, -1)
-  for (const s of [-1, 1]) { const f = new Face(s > 0 ? [w, z1 - w] : [-w, z0 - w], s > 0 ? [w, z0 - w] : [-w, z1 - w]); run(c, new Way([f.xz(f.l), f.xz(0)]), finer(worn([[-0.12, -0.7], [0, -0.62], [0, -0.2], [0.06, -0.16], [0.06, -0.02], [0.03, 0], [-0.05, 0]], 0.015, 2), -0.6, -0.22, 0.05), { step: 0.12, rough: 0.008, thin: 0.004, ends: false, band: { name: 'scroll-a', y0: -0.61, y1: -0.21 } }) }
+  for (const s of [-1, 1]) { const f = new Face(s > 0 ? [w, z1 - w] : [-w, z0 - w], s > 0 ? [w, z0 - w] : [-w, z1 - w]); run(c, new Way([f.xz(f.l), f.xz(0)]), finer(worn([[-0.12, -0.7], [0, -0.62], [0, -0.2], [0.06, -0.16], [0.06, -0.02], [0.03, 0], [-0.05, -0.006]], 0.015, 2), -0.6, -0.22, 0.05), { step: 0.12, rough: 0.008, thin: 0.004, ends: false, band: { name: 'scroll-a', y0: -0.61, y1: -0.21 } }) }
 }
 /** The corners of a ring so that the air, within it or without, lies to the left hand of somebody who walks along them. */
 const turn = (q, within) => { let s = 0; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length]; s += a[0] * b[1] - b[0] * a[1] } return (s > 0) === within ? [...q].reverse() : [...q] }

@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { PIECES, gatheringOf } from '../../src/stone/world/collection'
-import { MEANT, RIM, SLOT_BY_ID, SLOTS, zoneAt, ZONES } from '../../src/stone/world/plan'
+import { MEANT, RIM, SHARED, SLOT_BY_ID, SLOTS, zoneAt, ZONES } from '../../src/stone/world/plan'
 
 const root = path.resolve(import.meta.dirname, '../..')
 const SOURCES: Record<string, { url: string; author: string; license: string; licenseUrl: string; note?: string; cleared?: string }> = JSON.parse(fs.readFileSync(path.join(root, 'src/stone/world/sources.json'), 'utf8'))
@@ -21,7 +21,7 @@ test('every piece stands on a slot that exists', () => {
 
 test('stands are in their own room and do not touch', () => {
   for (const s of SLOTS) if (s.zone !== 'sanctum') assert.equal(zoneAt(s.x, s.z, s.y), s.zone, s.id)
-  for (const [i, a] of SLOTS.entries()) for (const b of SLOTS.slice(i + 1)) assert.ok(Math.abs(a.y - b.y) > 4 || Math.hypot(a.x - b.x, a.z - b.z) > a.r + b.r + 0.6, `${a.id} and ${b.id}`)
+  for (const [i, a] of SLOTS.entries()) for (const b of SLOTS.slice(i + 1)) assert.ok(Math.abs(a.y - b.y) > 4 || SHARED.some((q) => q.ids.includes(a.id) && q.ids.includes(b.id)) || Math.hypot(a.x - b.x, a.z - b.z) > a.r + b.r + 0.6, `${a.id} and ${b.id}`)
 })
 
 test('every room can be reached with all the pieces standing, and each piece can be walked up to', () => {

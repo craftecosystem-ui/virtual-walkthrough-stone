@@ -38,8 +38,8 @@ export const STREET = { half: 5.4, deep: 10, near: 9.4, niche: 6.2, shop: 1.5, b
 export const STEPS = { left: [[8.15, 0.85]], right: [[8.15, 0.85], [9.2, 1.75], [10.2, 2.8]] } as const
 /** Where the light falls in, in a wing's own axes: [out, left, half along, half across]. Over the quarry's stations a shaft each; over the street two slots and the eye of the dome. */
 export const WING_SKY = {
-  workshop: [[61, 4.6, 0.9, 0.9], [71, 4.6, 1.2, 0.8], [81, 4.6, 0.9, 1.1], [57.6, -4.6, 0.8, 0.8], [65, -4.6, 1.1, 0.9], [76, -4.6, 0.9, 0.9]],
-  bazaar: [[59.6, 0, 4.4, 0.7], [STREET.mid, 0, 1.5, 1.5], [83.6, 0, 3.6, 0.7]],
+  workshop: [[61, 4.6, 1.4, 1.3], [71, 4.6, 1.8, 1], [81, 4.6, 1.4, 1.5], [57.55, -4.6, 0.8, 1.4], [65, -4.6, 1.4, 1.2], [76.2, -4.6, 1.3, 1.4]],
+  bazaar: [[59.6, 0, 4.4, 1], [STREET.mid, 0, 1.5, 1.5], [83.6, 0, 3.6, 1]],
 } as const satisfies Record<string, readonly (readonly [number, number, number, number])[]>
 /** What the rooms of the plan before (both lay due east or west) call a direction, turned with the wing. */
 const turned = (w: Wing, yaw: number) => (yaw + SIDE[w] - (w === 'workshop' ? 90 : 270) + 360) % 360
@@ -146,7 +146,7 @@ export const SEES: Record<ZoneId, ZoneId[]> = {
   ring: ['ring', 'court', 'upper', 'cleft', 'hall', 'nave', 'marble', 'workshop', 'bazaar', 'stepwell', 'sanctum', 'dawn', 'moon'],
   upper: ['upper', 'court', 'ring', 'cleft', 'nave', 'sanctum', 'hall', 'marble', 'workshop', 'bazaar', 'stepwell', 'rim', 'colossus', 'dawn', 'moon'],
   hall: ['hall', 'ring', 'court', 'stepwell', 'sanctum', 'cleft', 'dawn', 'moon', 'upper'],
-  dawn: ['dawn', 'hall', 'ring', 'court', 'ante', 'colossus', 'moon', 'frieze'],
+  dawn: ['dawn', 'hall', 'ring', 'court', 'ante', 'colossus', 'moon', 'frieze', 'stepwell'], // the brow over the fall, above its wall
   moon: ['moon', 'hall', 'ring', 'court', 'marble', 'star', 'dawn'],
   nave: ['nave', 'ring', 'court', 'upper', 'quarry'],
   quarry: ['quarry', 'nave', 'workshop'],
@@ -172,9 +172,11 @@ const WORK = gap(beam('workshop', 49, SIDE.x0, SIDE.door), SIDE.doorH), SHOP = g
 const through = (a: string, b: string, k = 0): Box6 => { const d = NORTH_DOORS.filter((q) => q.a === a && q.b === b)[k]; return gap(outline({ k: 'strip', p: d.p, q: d.q, w: d.w }).rings()[0], d.h!) }
 const both = (a: Box6, b: Box6): Box6 => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.min(a[2], b[2]), Math.max(a[3], b[3]), Math.max(a[4], b[4]), Math.max(a[5], b[5])]
 const only = (to: ZoneId[], b: Box6) => Object.fromEntries(to.map((z) => [z, b]))
+/** A court of the north is reached from the Ambulatory by its own door and, across the Hall of Pillars, by the hall's. */
+const DAWN = both(through('ring', 'dawn'), through('hall', 'dawn')), MOON = both(through('ring', 'moon'), through('hall', 'moon'))
 export const OPENINGS: Partial<Record<ZoneId, Partial<Record<ZoneId, Box6>>>> = {
-  cleft: { hall: through('ring', 'hall') }, court: { nave: EAST, workshop: WORK, stepwell: through('ring', 'hall') }, ring: { nave: EAST, workshop: WORK, stepwell: through('ring', 'hall') }, upper: { nave: EAST, workshop: WORK },
-  hall: { ...only(['court', 'sanctum', 'cleft'], through('ring', 'hall')), stepwell: through('hall', 'stepwell') },
+  cleft: { hall: through('ring', 'hall') }, court: { nave: EAST, workshop: WORK, bazaar: SHOP, marble: both(WEST, SHOP), stepwell: through('ring', 'hall'), dawn: DAWN, moon: MOON }, ring: { nave: EAST, workshop: WORK, bazaar: SHOP, marble: both(WEST, SHOP), stepwell: through('ring', 'hall'), dawn: DAWN, moon: MOON }, upper: { nave: EAST, workshop: WORK, bazaar: SHOP, marble: both(WEST, SHOP), dawn: DAWN, moon: MOON },
+  hall: { ...only(['court', 'sanctum', 'cleft'], through('ring', 'hall')), stepwell: through('hall', 'stepwell'), dawn: through('hall', 'dawn'), moon: through('hall', 'moon') },
   stepwell: { ...only(['hall', 'ring', 'court'], through('hall', 'stepwell')), star: through('star', 'stepwell') }, star: { stepwell: through('star', 'stepwell'), moon: through('moon', 'star') },
   ante: { colossus: through('ante', 'colossus'), frieze: through('frieze', 'ante'), dawn: through('ante', 'dawn') }, frieze: { ante: through('frieze', 'ante') }, quarry: { nave: through('nave', 'quarry'), workshop: through('quarry', 'workshop') }, lotus: { bazaar: through('bazaar', 'lotus'), marble: through('lotus', 'marble') },
   nave: { ...only(['ring', 'court', 'upper'], EAST), quarry: through('nave', 'quarry') }, workshop: { ...only(['ring', 'court'], WORK), quarry: through('quarry', 'workshop') }, bazaar: { ...only(['ring', 'court'], SHOP), marble: INNER, lotus: both(through('bazaar', 'lotus'), through('lotus', 'marble')) /* its own door, and the White Gallery's through the inner one */ }, marble: { ...only(['ring', 'court', 'upper'], WEST), bazaar: INNER, lotus: through('lotus', 'marble'), moon: through('dome', 'moon') },
@@ -194,7 +196,13 @@ export const SUN_GOLD = sunDir(270, 19.1)
 const high = ([x, z]: Pt, y: number): Vec3 => [x, y, z]
 /** Between the works and the doors of the Ambulatory. */
 const RING_LAMPS = [20.5, 46, 73, 97, 118, 163, 197, 222.5, 247.5, 260, 292, 312, 339]
-export interface Lamp { p: Vec3; power: number; /** standing lamp, or a hanging ring of flames */ hang?: number }
+export interface Lamp { p: Vec3; power: number; /** standing lamp, or a hanging ring of flames */ hang?: number; /** a bowl on an arm: where the arm goes into the wall */ wall?: Pt }
+/** Lamps on the walls of the two side rooms, a hand's breadth beside what is carved there, so that the light grazes it: [out, to the left, height, the wall's direction from there]. */
+type Bracket = [number, number, number, 'end'?]
+const BRACKETS: Record<'workshop' | 'bazaar', Bracket[]> = {
+  workshop: [[63.15, 9.25, 3.1], [68.95, 8.2, 3.1], [78.85, 9.25, 3.1], [59.75, -7.75, 2.9], [70.4, -11.55, 5], [67.15, -11.25, 5], [78.15, -8.2, 3.05], [88.95, -2.5, 3.1, 'end']],
+  bazaar: [66.5, 72.5, 84].flatMap((x): Bracket[] => [[x + (x < 71 ? -0.84 : 0.84), 7.68, 2.9], [x + (x < 71 ? 0.84 : -0.84), -7.68, 2.9]]).concat([[60.5 + 0.84, -7.68, 2.9], [78.5 - 0.84, -7.68, 2.9]]),
+}
 export const LAMPS: Lamp[] = [
   { p: [1.95, 2.6, M.z - 1.5], power: 9 },
   ...[-29.1, -20.4, 22.7, 26.9].map((x) => ({ p: [x, 2.6, 24.1] as Vec3, power: 12 })), // before the map wall and the partners' slab
@@ -206,6 +214,7 @@ export const LAMPS: Lamp[] = [
   ...RING_LAMPS.map((az) => ({ p: high(on1(RING.r1 - 0.8, az), 3.2), power: 16 })),
   ...[0, 45, 90, 135, 180, 225, 270, 315].map((az) => ({ p: high(on1(47, az + 11.25), RING.up + 3.4), power: 16, hang: RING.up + RING.uh })),
   ...(['workshop', 'bazaar'] as const).flatMap((w) => ([[66.5, 10.7, 14.4], [75.5, 11.7, 14.8]] as const).map(([out, quarry, dome]) => ({ p: high(inWing(w, out), 5), power: 24, hang: w === 'workshop' ? quarry : dome }))),
+  ...(['workshop', 'bazaar'] as const).flatMap((w) => BRACKETS[w].map(([out, left, y, end]) => ({ p: high(inWing(w, out, left), y), power: 15, wall: end ? inWing(w, out + 0.8, left) : inWing(w, out, left + Math.sign(left) * 0.8) }))),
   ...NORTH_LAMPS,
 ]
 
@@ -543,6 +552,8 @@ const SKIES: { shape: Shape; grow: number }[] = [
   { shape: COURTYARD, grow: 1 }, { shape: cleft(CLEFT.end - 3, CLEFT.z0 + 4), grow: 0.6 },
   ...(['workshop', 'bazaar'] as const).flatMap((w) => WING_SKY[w].map(([out, left, a, b]) => ({ shape: { k: 'strip', p: inWing(w, out - a - 1, left), q: inWing(w, out + a + 1, left), w: b * 2 + 2 } as const, grow: 1 }))), ...NORTH_SKIES, { shape: { k: 'sector', c: C1, r0: 57, r1: 67, a0: MARBLE.a0, a1: MARBLE.a1 }, grow: 1 }, { shape: disc(MARBLE.domeX, MARBLE.domeZ, 4.8), grow: 1 },
 ]
+/** The openings so large that one sees their upper edge as rock: their lips are broken (scripts/world/kit/lip.mjs). */
+export const GREAT_CUTS: Shape[] = [COURTYARD, cleft(CLEFT.end, CLEFT.z0), ...NORTH_SKIES.slice(0, 6 + BENCHED.filter((b) => b.from > 12).length).map((s) => s.shape)]
 const skies = SKIES.map(({ shape, grow }) => ({ out: outline(shape), grow }))
 export const underSky = (x: number, z: number, margin = 0) => skies.some((s) => s.out.holds(x, z, -margin * s.grow))
 

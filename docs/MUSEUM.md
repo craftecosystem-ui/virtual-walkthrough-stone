@@ -109,7 +109,7 @@ names are in `ZONES`, the stands in `SLOTS`, the things to do in `STATIONS`.
 | `rim` | The Rim | a terrace 43 m up, over the whole palace | 3 |
 
 The numbers count each work once, in the room of its own stand. The workshop's fifteen pieces stand twice: in the
-Bazaar, where they are offered, and in a gallery (`src/stone/world/twins.ts`). There are 190 stands in all, 29 of them new and still free: nine on the Upper Walk, nine in the cells, five in the Quarry and three in each moon court (`EMPTY_NORTH` in `plan.ts` names the twenty of the north). The Cleft ends in the Ambulatory, and so does every room round the court: the hall to the
+Bazaar, where they are offered, and in a gallery (`src/stone/world/twins.ts`). There are 201 stands in all. New are the nine on the Upper Walk and twenty-seven in the north: nine in the cells, six in the Court of the Morning, five in the Quarry, four in the Court of the Moon, two in the Gallery of Reliefs and one in the Lotus Court (`EMPTY_NORTH` in `plan.ts` names them until their works come). The Cleft ends in the Ambulatory, and so does every room round the court: the hall to the
 north, the Nave and the Workshop on the east, the White Gallery and the Bazaar on the west, with a door between those two; the hall opens to the Descent and to a moon court on either side, and the Descent to
 the Star Chamber, the nine cells and the Gallery of Reliefs, which leads through the Dark Room to the Colossus. The courts and the wedges join these again
 (the Court of the Morning with the Ambulatory, the Dark Room and the Colossus; the Court of the Moon with the Ambulatory, the White Gallery and the Star Chamber;
@@ -123,6 +123,7 @@ node --max-old-space-size=9000 scripts/world/bake.mjs --rays 64
 npx tsx scripts/world/light.mjs hall court star --texel 7   # rooms again, light by the point; needs python (numpy, scipy, pillow) and Khronos' ktx
 npx tsx scripts/world/scatter.mjs <folder of downloaded glTFs>
 npx tsx scripts/world/collide.mjs
+npx tsx scripts/world/sight.mjs          # which rooms can be seen at all from each square metre of floor; after any change of the plan or the rooms
 npx tsx scripts/world/check.mjs
 npx tsx scripts/world/roam.mjs 280
 ```
@@ -131,23 +132,35 @@ Every room of the plan is lit, and nothing need be named: `scripts/world/stones.
 otherwise a plain one from the plan's own outlines, floors, stairs and openings (run it to see which is which). `bake.mjs --only ring,upper` lights a
 few rooms for a trial, and `scripts/look/baked.mjs` draws them without a browser.
 
+The mountain's outside is one skin: `mountainY` in `plan.ts` says how high it lies and is never changed for looks, because every wall that reaches the sky
+ends on it; `scripts/world/kit/skin.mjs` weathers it away from the openings. Whatever stands on the mountain takes its height from `skinAt` there. After a
+change to either, run `scatter.mjs` without a folder: it places stones, shrubs and grass anew, and makes the two far copies of each that the engine draws at a distance.
+
 The bake keeps every processor core busy, so it belongs on GitHub's machines: push to a branch named `look/light-whole…` for the whole mountain. One
 machine lights every room at the corners of its stone; then the rooms are shared out among eight, each lighting its own a point every 7 cm; a last job
 gathers them and prints what each room weighs beside the limit of 170 MB. `look/light-few…` lights only the rooms named in `.github/light-rooms`
 (one line to a machine) and pictures every room before and after. A new room needs the others' light as well: `look/light-few-corners…` lights all rooms by their corners first.
 `look/light-sizes…` works out no light at all: it lays every room out, fills the map from
 the corners and weighs it, in a few minutes. `look/light-again-weigh…` only counts: `light.mjs --weigh [rooms]` says from the layout what each room will weigh
-and how full its map is (1.74 bytes a point, 0.66 for its coarser copies, 19 a corner of stone, as measured, of which the host sends some 6), and the unit tests run beside it. Fetch the result from the run (`.github/workflows/light.yml`). For one new stand,
+and how full its map is (1.74 bytes a point, 0.66 for its coarser copies, 19 a corner of stone, as measured, of which the host sends about half), and the unit tests run beside it. Fetch the result from the run (`.github/workflows/light.yml`). For one new stand,
 `scripts/world/bake.mjs --probes` traces only the light where things stand.
 
 How a room comes by its light map: `geometry.mjs` lays its patches out flat as it makes them, and `scripts/world/charts.mjs` lays out everything else, so
 any stone will do. Points lie 7 cm apart up to 2.7 m above the room's own floor, 11 cm to 5.6 m, 17 cm above. Pieces that meet share their light along the cut. The browser
-shows a room in the light of its corners until its map is here (`src/stone/engine/carved.ts`); the cleft and the court have theirs before the doors
-open, and a jump waits for the room it lands in. The lightest setting takes maps half as fine, and so does a device that cannot read packed pictures.
+shows a room in the light of its corners until its map is here (`src/stone/engine/carved.ts`); a jump waits for the room it lands in. A room comes in two steps (`src/stone/engine/ahead.ts`): first all it needs to stand
+complete, its stone, its light at every second point and its works as they look from afar, then what only shows from near by, the finest points and the works' near copies. What is seen from
+the cleft stands before the doors open; then come the first steps of all other rooms, what is seen from here before what will be seen from there, then the second steps. A room is put up in one
+frame and drawn into the maps of the suns and the rain that are there already. Should somebody on a very slow line look into a room that does not stand yet, the picture stays dark and time
+waits (`engine.lacking`, `scripts/look/arrive.mjs`). `scripts/look/lead.mjs` walks the fastest runner through the plan against a line of so many megabits.
+
+The lamps on the works have a strength for every room (`src/stone/engine/lamps.ts`; a room without one fails the build) and are neutral to the eye, so that grey stone looks grey. The lightest setting takes maps half as fine, and so does a device that cannot read packed pictures.
 Every picture lies there in two files: its finest points, and all the coarser copies, which are the lighter setting's whole picture. The others fetch both and put them together.
 
 A stone that stands many times in a room (the hall's pillars) is one model, drawn finer the nearer it is: a room's file exports `REPEATS`
 (`scripts/world/pillar.mjs` says what each kind must bring). The hall has eight kinds, dealt so that no two neighbours are alike (`KINDS`, `STANDING`). Sheets of carving are numbered in `TILE` there; each room packs only those its stone names.
+Sheets 0 to 7 are worked out (`relief.py`), 8 to 17 come from scans or stand for bare stone (`scans.py`: 14 a dressed wall, 15 broken rock, 16 worn slabs, 17 rock worn by water),
+20 to 27 are cut from scans whole (`cuts.py`; 27 has the four creepers of the pilasters). They are drawn when first asked for, which needs python. After using a scan anywhere new, run
+`npx tsx scripts/world/carving.mjs`: it writes `src/stone/world/carving.json`, the list of scans, makers and rooms that the credits page names.
 
 What is not drawn, because it would not be seen: rooms and pools behind walls (`SEES`) or whose doorway is not in the picture (`OPENINGS`), blocks of a
 room outside the picture, and stone hidden by other stone (the walls' distance is drawn first). Works behind stone are drawn: asking the graphics chip
@@ -321,7 +334,8 @@ How a tour proves who leads it is in [API.md](API.md#live-guided-tours--presence
 |---|---|
 | `npm test` | the unit tests in `tests/unit` |
 | `npx tsx scripts/world/roam.mjs 280` | robots walk, climb and swim at random; nobody may get stuck or fall out |
-| `npx tsx scripts/world/check.mjs` | finds holes in the palace |
+| `npx tsx scripts/world/check.mjs` | finds holes in the palace, and boards that are hidden or hang in the air |
+| `npx tsx scripts/look/heavy.mjs out` | the most triangles each room asks for, and from where |
 | `npx tsx scripts/world/sun.mjs` | finds sunlight that comes through rock |
 | `node scripts/pieces/winding.mjs` | finds models that face the wrong way |
 | `node scripts/look/play.mjs <base> <folder>` | plays a running production build with a real mouse and keys |

@@ -22,10 +22,10 @@ export function kudu(c, f, q, y, r, { mat = sandstone, name = null, near = true,
  */
 export function doorFrame(c, f, q, w, h, k, { lord = 'ganesha-h', mat = sandstone, big = 1, crown = k % 4, near = true } = {}) {
   const n = 2 + (k % 2), W = 0.17 * big, o = { mat, step: 0.8, rough: 0.006, seed: k, ends: false }, strips = [['vine-a', 'vine-b', 'dancers'], ['vine-b', 'dancers', 'vine-a'], ['dancers', 'vine-a', 'vine-b']][k % 3]
-  for (let i = 0; i < n; i++) { const a = w / 2 + i * W, d = 0.05 + 0.055 * i * big, foot = 0.34 * big
-    for (const s of [-1, 1]) { const m = q + s * (a + W / 2); run(c, f.round(m - W / 2, m + W / 2, d, -0.2, 0.012), [[0, 0], [0.03, 0], [0.03, foot * 0.8], [0, foot], [0, h + i * W]].map(([x, y]) => [x, y, 1, 0]), { ...o, step: 9 }); vine(c, f, m, foot + 0.03, h - 0.02, W * 0.8, d, strips[i], mat, hash(k * 7 + i * 3 + s)) }
-    const e = a + W; run(c, f.round(q - e, q + e, d, -0.2), worn([[0, h + i * W], [0, h + (i + 1) * W - 0.02], [-0.02, h + (i + 1) * W]], 0.01, 1), { ...o, band: { name: ['scroll-a', 'creeper', 'scroll-c'][(k + i) % 3], y0: h + i * W + 0.015, y1: h + (i + 1) * W - 0.02, raise: 0 } })
-    c.quad(f.at(q - a, h + i * W, d), f.at(q - a, h + i * W, -0.2), f.at(q + a, h + i * W, -0.2), f.at(q + a, h + i * W, d), mat)
+  for (let i = 0; i < n; i++) { const lap = i ? 0 : 0.006, a = w / 2 + i * W - lap, lo = h + i * W - lap, d = 0.05 + 0.055 * i * big, foot = 0.34 * big // the innermost stands a hair into the opening: its side and the wall's do not lie in one plane
+    for (const s of [-1, 1]) { const T = W + lap, m = q + s * (a + T / 2); run(c, f.round(m - T / 2, m + T / 2, d, -0.2, 0.012), [[0, 0], [0.03, 0], [0.03, foot * 0.8], [0, foot], [0, lo]].map(([x, y]) => [x, y, 1, 0]), { ...o, step: 9 }); vine(c, f, m, foot + 0.03, h - 0.02, W * 0.8, d, strips[i], mat, hash(k * 7 + i * 3 + s)) }
+    const e = a + W + lap; run(c, f.round(q - e, q + e, d, -0.2), worn([[0, lo], [0, h + (i + 1) * W - 0.02], [-0.02, h + (i + 1) * W]], 0.01, 1), { ...o, band: { name: ['scroll-a', 'creeper', 'scroll-c'][(k + i) % 3], y0: h + i * W + 0.015, y1: h + (i + 1) * W - 0.02, raise: 0 } })
+    c.quad(f.at(q - a, lo, d), f.at(q - a, lo, -0.2), f.at(q + a, lo, -0.2), f.at(q + a, lo, d), mat)
   }
   // posts at the outside, and what they carry
   const e = w / 2 + n * W, pw = 0.26 * big, top = h + n * W; for (const s of [-1, 1]) pilaster(c, f, q + s * (e + pw / 2), 0, top + 0.04, pw, 0.24 * big, { kind: (k + 1) % 3, seed: k * 2 + s, mat, near })

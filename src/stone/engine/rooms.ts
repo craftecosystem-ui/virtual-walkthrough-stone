@@ -46,8 +46,8 @@ export class Rooms {
   /** Over the limit, the packed files of the farthest rooms go first; never those of the visitor's own room, nor the one just come. */
   private trim(just: string) {
     if (this.held <= this.limit) return
-    const far = new Map<string, number>(); for (const r of this.rooms) { const k = this.rank(r.id); for (const u of r.files) far.set(u, Math.min(far.get(u) ?? 1e9, k)) }
-    for (const u of [...this.kept.keys()].sort((a, b) => (far.get(b) ?? 1e9) - (far.get(a) ?? 1e9))) { if (this.held <= this.limit) return; if (u === just || far.get(u) === 0) continue; this.held -= this.kept.get(u)!.byteLength; this.kept.delete(u) }
+    const far = new Map<string, number>(); for (const r of this.rooms) { const k = this.rank(r.id); for (const u of r.files) if (!(far.get(u)! <= k)) far.set(u, k) }
+    for (const u of [...this.kept.keys()].sort((a, b) => (far.get(b) ?? 1e9) - (far.get(a) ?? 1e9))) { if (this.held <= this.limit) return; if (u === just || far.get(u)! <= 0) continue; this.held -= this.kept.get(u)!.byteLength; this.kept.delete(u) }
   }
 
   /** Bring these files now, eight at a time; those that fail are tried again. */

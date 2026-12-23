@@ -3,7 +3,7 @@
  * It is carved in its own axes, x out from the tower, z to the north side, as the plan measures it (STREET, MARKET), and then set in its place.
  */
 import * as P from '../../../src/stone/world/plan.ts'
-import { beyondDoors } from '../kit/beyond.mjs'
+import { beds, beyondDoors } from '../kit/beyond.mjs'
 import { bayHalf, bayKind, RAIL, RAILS } from '../../../src/stone/world/rails.ts'
 import { box, Face, foiled, settle, worn } from '../kit/surface.mjs'
 import { kerb, shaft } from '../kit/light.mjs'
@@ -49,7 +49,7 @@ export function carve(Z) {
   const c = new Chunk('bazaar').mapped()
   floors(c); for (const s of SIDES) side(c, s); ends(c); street(c); crossing(c); passages(c); hung(c)
   settle(c, Z.bazaar.mapped(), at); seats(Z.bazaar, 'bazaar')
-  Z.bazaar.leave = beyondDoors('bazaar'); Z['bazaar+'] = STAND; (Z.repeats ??= {}).bazaar = REPEATS
+  Z.bazaar.leave = beyondDoors('bazaar'); beds(Z.bazaar, 'bazaar', paving); Z['bazaar+'] = STAND; (Z.repeats ??= {}).bazaar = REPEATS
 }
 
 /* ------------------------------------------------------------------ the floor: slabs along the street, a band at the pillars' feet, the crossing laid in rings */
@@ -182,7 +182,7 @@ function street(c) {
     for (const q of [-1, 1]) c.patch((u, v) => { const b = q * (inner + (LONG + 0.05 - inner) * v), e = edge(b); return vault(x0 + (e - x0) * u, b, -CUT) }, 26, 16, sandstone, { normal: (i, j) => { const b = q * (inner + ((LONG + 0.05 - inner) * j) / 16); return f.faces([x0, Math.max(-LONG + 0.01, Math.min(LONG - 0.01, b)), -CUT], [0, 0, 1]) } })
     const far = dir < 0 ? slot[0] : slot[1]; f.field(Math.min(x0, far), -inner, Math.max(x0, far), inner, { d: -CUT }); if (Math.abs(flat - (MID + dir * T.cross)) > 0.02) f.field(Math.min(flat, MID + dir * T.cross), -inner, Math.max(flat, MID + dir * T.cross), inner, { d: -CUT })
     f.sweep(box(slot[0] - 0.0, -inner, slot[1], inner).reverse(), worn([[0, -CUT - 0.3], [0, 0.0], [0.05, 0.02], [0.2, 0.02], [0.22, -0.02], [0.3, -0.05], [0.3, -CUT - 0.02]], 0.012), { closed: true, step: 0.8 })
-    const last = [0, 1.25, 2.6, 3.95, 5.3].map((v) => v + 1.12), wallRib = x0 - dir * 0.26
+    const last = [0, 1.25, 2.6, 3.95, 5.3].map((v) => v * 0.95 + slot[2] + 0.42), wallRib = x0 - dir * 0.26
     for (const q of [-1, 1]) {
       for (const x of [wallRib, ...ribs]) f.sweep(q > 0 ? [[x, inner + 0.28], [x, LONG - 0.02]] : [[x, -LONG + 0.02], [x, -inner - 0.28]], RIB, { step: 0.45, cut: { band: 'creeper', from: -0.115, to: 0.115, shift: x * 0.77 + q } })
       const rim = [...Array(19)].map((_, i) => { const b = q * (inner + 0.1 + (LONG - 0.12 - inner) * (i / 18)); return [edge(b), b] }); f.sweep(dir * q > 0 ? rim.reverse() : rim, LIP, { step: 0.6 })
@@ -270,6 +270,6 @@ function reveal(f, b, s) {
 /** A rod of brass between two places. */
 function rod(c, p, q, r) { const d = [0, 1, 2].map((k) => q[k] - p[k]), l = Math.hypot(...d), t = d.map((v) => v / l), a = Math.abs(t[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], u = [t[1] * a[2] - t[2] * a[1], t[2] * a[0] - t[0] * a[2], t[0] * a[1] - t[1] * a[0]], w = [t[1] * u[2] - t[2] * u[1], t[2] * u[0] - t[0] * u[2], t[0] * u[1] - t[1] * u[0]]; c.patch((m, v) => { const e = m * Math.PI * 2; return [0, 1, 2].map((k) => p[k] + d[k] * v + r * (Math.cos(e) * u[k] + Math.sin(e) * w[k])) }, 8, Math.max(1, Math.round(l / 1.5)), gold, { normal: (i) => { const e = (i / 8) * Math.PI * 2; return [0, 1, 2].map((k) => Math.cos(e) * u[k] + Math.sin(e) * w[k]) } }) }
 function hung(c) {
-  for (const l of P.lampsIn('bazaar')) { const [x, z] = P.ofWing('bazaar', l.p[0], l.p[2]); lamp(c, { ...l, p: [x, l.p[1], z] }) }
+  for (const l of P.lampsIn('bazaar')) { const [x, z] = P.ofWing('bazaar', l.p[0], l.p[2]); lamp(c, { ...l, p: [x, l.p[1], z], wall: l.wall && P.ofWing('bazaar', ...l.wall) }) }
   for (const s of SIDES) for (const [a, b] of [[X0, P.POSTS[2]], [P.POSTS[3], X1]]) rod(c, [a, 5.01, s * T.half], [b, 5.01, s * T.half], 0.022)
 }

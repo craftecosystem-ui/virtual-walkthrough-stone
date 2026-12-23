@@ -4,7 +4,7 @@
  * station a piece of wall has been dressed and carved as far as that craft goes. Carved in its own axes, x out from the tower, z to the right of who walks in.
  */
 import * as P from '../../../src/stone/world/plan.ts'
-import { beyondDoors } from '../kit/beyond.mjs'
+import { beds, beyondDoors } from '../kit/beyond.mjs'
 import { benches as seats } from '../kit/benches.mjs'
 import { Chunk } from '../kit/chunk.mjs'
 import { kerb, shaft } from '../kit/light.mjs'
@@ -30,8 +30,8 @@ const WAY = P.LAYOUT.doors.filter((d) => d.a === 'quarry' && d.b === 'workshop')
 export function carve(Z) {
   const c = new Chunk('workshop').mapped()
   floor(c); walls(c); benches(c); roof(c); way(c)
-  for (const l of P.lampsIn('workshop')) { const [x, o] = P.ofWing('workshop', l.p[0], l.p[2]); lamp(c, { ...l, p: [x, l.p[1], -o] }) }
-  settle(c, Z.workshop.mapped(), at); Z.workshop.leave = beyondDoors('workshop'); seats(Z.workshop, 'workshop', basalt)
+  for (const l of P.lampsIn('workshop')) { const [x, o] = P.ofWing('workshop', l.p[0], l.p[2]); const w = l.wall && P.ofWing('workshop', ...l.wall); lamp(c, { ...l, p: [x, l.p[1], -o], wall: w && [w[0], -w[1]] }) }
+  settle(c, Z.workshop.mapped(), at); Z.workshop.leave = beyondDoors('workshop'); beds(Z.workshop, 'workshop', paving); seats(Z.workshop, 'workshop', basalt)
   P.BLOCKS.forEach(([x, z, w, d, h, a], k) => { block(Z.workshop, x, 0, z, w, h, d, a, [basalt, rock, marble, rock, basalt][k % 5], k + 1); chips(Z.workshop, 46, (u, v) => { const t = u * 6.283, r = Math.max(w, d) * (0.95 + 0.4 * v * v), f = Math.abs(Math.cos(t)) * w + Math.abs(Math.sin(t)) * d; void f; return [x + r * Math.cos(t), 0, z + r * Math.sin(t)] }, [basalt, rock, marble, rock, basalt][k % 5], k * 17, 0.06) })
 }
 
@@ -87,7 +87,7 @@ function benches(c) {
     const low = i ? steps(s)[i - 1][1] : 0, next = steps(s)[i + 1]?.[0] ?? 13
     for (const [a0, a1] of beyond(s * from).flatMap(([p, q]) => (s === Math.sign(WAY.z) && WAY.x > p && WAY.x < q ? [[p, WAY.x - WAY.w - 0.5, 1], [WAY.x + WAY.w + 0.5, q, -1]].filter(([u, v]) => v - u > 0.6) : [[p, q]]))) {
       const A = a0 - 0.3, B = a1 + 0.3; if (Math.abs(B - WAY.x + WAY.w + 0.2) < 0.01) c.patch((u, v) => [B, low + (h - 0.014 - low) * v, s * (from + 0.014 + u * 0.9)], 4, 4, rock, { normal: () => [1, 0, 0] }) // cut off square beside the door
-      const f = new Face(c, (a, b, d) => [a, b, s * (from - d)], { mat: rock, marks: 1 }), t = new Face(c, (a, b, d) => [a, h + d, s * (from + b)], { mat: rock, marks: 1 }), deep = Math.min(next + 0.02, 12.8) - from
+      const f = new Face(c, (a, b, d) => [a, b, s * (from - d)], { mat: rock, marks: 1 }), t = new Face(c, (a, b, d) => [a, h + d, s * (from + b)], { mat: rock, marks: 1 }), deep = Math.min(next + 0.02, s > 0 ? 12.8 : 10.4 /* behind it lies the Quarry */) - from
       quarried(f, A, low - 0.02, B, h - 0.2, { mat: rock, lift: 2, long: 2.2, deep: 0.05, border: true, seed: i * 5 + s + a0, rough: 0.1, step: 0.13 }); wedged(c, f.S, A, B, h, { mat: rock, seed: a0 + i, back: 0.2 })
       t.field(A, 0.2, B, deep, { step: 0.5, lift: (a, b) => -0.04 * Math.min(1, (b - 0.2) * 5, (deep - b) * 5) * (1 + Math.sin(a * 3.1) * Math.sin(b * 4.7 + a)) / 2 })
       // blocks that were being freed: a trench round each, wedges set along it
