@@ -27,10 +27,9 @@ import { trim } from './trim.mjs'
 const raw = process.argv[2], opt = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d }
 const only = opt('--only', '').split(',').filter(Boolean), here = import.meta.dirname, OUT = path.resolve(opt('--out', path.resolve(here, '../../public/pieces'))), read = (f) => JSON.parse(fs.readFileSync(path.join(here, f)))
 const ORIENT = read('orient.json'), TRIM = read('trim.json'), TEAM = read('team.json'), D = Math.PI / 180
-/** Scans whose picture is cut into a patch for every triangle or two: no lighter mesh can keep it, so it is laid out anew and the photograph carried over. */
+/** Scans whose picture is cut into a patch for every triangle or two: no lighter mesh can keep it, so near and far are laid out anew and the photograph carried over.
+ *  The full model keeps the scanner's own layout: carried over it came out softer. */
 const RELAY = new Set(['amenhotep', 'amun-horemheb', 'senenmut', 'false-door', 'stone-bowl', 'parthenon-cavalcade'])
-/** Of those, the works whose full model keeps the scanner's own layout: many small pictures, softer when carried over. */
-const OWN = new Set(['stone-bowl', 'parthenon-cavalcade'])
 /** Pictures whose patches stand on black. */
 const PAD = new Set(['teocalli'])
 const FULL = { map: 4096, nrm: 2048, rough: 1024, q: 90, qn: 92 }, NEAR = { tris: 12e4, map: 2048, nrm: 1024, rough: 512, q: 88, qn: 90 }, FAR = { tris: 1e4, map: 512, q: 84 }, FAR_OF = { teocalli: { tris: 24e3, map: 1024 } }
@@ -62,7 +61,9 @@ function lighten(doc, tris, error) {
   }
   return worst
 }
-const put = (doc, m, slot, image) => { const t = image && doc.createTexture().setImage(image).setMimeType('image/webp'); if (t) doc.createExtension(EXTTextureWebP).setRequired(true); m[`set${slot}Texture`](t || null) }
+/** A small picture the full model can carry byte for byte: packing it a second time would only lose. */
+const whole = (pic, w) => pic.size[0] <= 1024 && w === pic.size[0] && pic.image[0] === 0xff && pic.image[1] === 0xd8
+const put = (doc, m, slot, image) => { const jpeg = image?.[0] === 0xff, t = image && doc.createTexture().setImage(image).setMimeType(jpeg ? 'image/jpeg' : 'image/webp'); if (t && !jpeg) doc.createExtension(EXTTextureWebP).setRequired(true); m[`set${slot}Texture`](t || null) }
 
 /** `alone`: 'own' makes the full model alone in the scanner's layout; 'far' makes the far one alone with the photograph carried over. */
 async function build(pc, alone = '') {
@@ -118,12 +119,12 @@ async function build(pc, alone = '') {
       for (const [i, p] of P.entries()) {
         const x = set[i], m = p.getMaterial(), g = arr(p); if (!x?.pic?.map) continue
         const [w, h] = size[i], c = await pixels(x.pic.map.image, w, h); let mask = cover(g.uv, g.idx, w, h); if (PAD.has(pc.id)) mask = notBlack(c, w, h, mask)
-        put(d, m, 'BaseColor', await paint(c, w, h, mask, L.q)); T.map = [...(T.map ?? []), `${w}x${h}`]
-        if (name === 'full' && x.map) { const [nw, nh] = nsize[i], n = await pixels(x.pic.nrm.image, nw, nh); if (x.green > 0.08) for (let k = 1; k < n.length; k += 3) n[k] = 255 - n[k]; for (let k = 0; k < n.length; k += 3) { const a = n[k] / 127.5 - 1, b2 = n[k + 1] / 127.5 - 1, c2 = n[k + 2] / 127.5 - 1, l = Math.hypot(a, b2, c2) || 1; n[k] = Math.round((a / l) * 127.5 + 127.5); n[k + 1] = Math.round((b2 / l) * 127.5 + 127.5); n[k + 2] = Math.round((c2 / l) * 127.5 + 127.5) } put(d, m, 'Normal', await paint(n, nw, nh, cover(g.uv, g.idx, nw, nh), L.qn)); T.nrm = [...(T.nrm ?? []), `${nw}x${nh}`] }
+        put(d, m, 'BaseColor', name === 'full' && whole(x.pic.map, w) ? x.pic.map.image : await paint(c, w, h, mask, L.q)); T.map = [...(T.map ?? []), `${w}x${h}`]
+        if (name === 'full' && x.map) { const [nw, nh] = nsize[i], n = await pixels(x.pic.nrm.image, nw, nh); if (x.green > 0.08) for (let k = 1; k < n.length; k += 3) n[k] = 255 - n[k]; for (let k = 0; k < n.length; k += 3) { const a = n[k] / 127.5 - 1, b2 = n[k + 1] / 127.5 - 1, c2 = n[k + 2] / 127.5 - 1, l = Math.hypot(a, b2, c2) || 1; n[k] = Math.round((a / l) * 127.5 + 127.5); n[k + 1] = Math.round((b2 / l) * 127.5 + 127.5); n[k + 2] = Math.round((c2 / l) * 127.5 + 127.5) } put(d, m, 'Normal', whole(x.pic.nrm, nw) && !(x.green > 0.08) ? x.pic.nrm.image : await paint(n, nw, nh, cover(g.uv, g.idx, nw, nh), L.qn)); T.nrm = [...(T.nrm ?? []), `${nw}x${nh}`] }
         if (L.rough && x.pic.rough) { // kept only where the shine changes over the stone, or is clearly more than the 0.74 the museum gives a work without one
           const [rw, rh] = share(set, L.rough, (y) => y.pic?.rough?.size)[i], r = await sharp(Buffer.from(x.pic.rough.image), { limitInputPixels: false }).resize(rw, rh, { fit: 'fill' }).ensureAlpha().raw().toBuffer(), mk = cover(g.uv, g.idx, rw, rh), o = new Uint8Array(rw * rh * 3); let a = 0, q = 0, n = 0
           for (let k = 0; k < mk.length; k++) { const v = x.pic.gloss ? 255 - r[k * 4 + 3] * x.pic.gloss : r[k * 4 + 1] * x.pic.rf; o[k * 3 + 1] = v; if (mk[k]) { a += v; q += v * v; n++ } }
-          const sd = Math.sqrt(Math.max(0, q / n - (a / n) ** 2)) / 255; T.roughSd = +sd.toFixed(3); T.roughMean = +(a / n / 255).toFixed(3); if (sd > 0.05 || a / n / 255 < 0.66) { put(d, m, 'MetallicRoughness', await paint(o, rw, rh, mk, 88)); T.rough = [...(T.rough ?? []), `${rw}x${rh}`] }
+          const sd = Math.sqrt(Math.max(0, q / n - (a / n) ** 2)) / 255; T.roughSd = +sd.toFixed(3); T.roughMean = +(a / n / 255).toFixed(3); if (sd > 0.05 || a / n / 255 < 0.66) { put(d, m, 'MetallicRoughness', name === 'full' && whole(x.pic.rough, rw) && !x.pic.gloss && x.pic.rf === 1 ? x.pic.rough.image : await paint(o, rw, rh, mk, 88)); T.rough = [...(T.rough ?? []), `${rw}x${rh}`] }
         }
         if (name === 'near' && (x.map || count(d) < count(doc) * 0.8)) {
           const [nw, nh] = nsize[i], W = nw * 2, H = nh * 2, own = x.map && (x.map.w === W && x.map.h === H ? x.map.d : await pixels(x.pic.nrm.image, W, H)); if (own && own !== x.map.d && x.green > 0.08) for (let k = 1; k < own.length; k += 3) own[k] = 255 - own[k]
@@ -158,7 +159,7 @@ async function build(pc, alone = '') {
     await d.transform(prune({ keepAttributes: true }), unpartition(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizeColor: 8, ...q })); await io.write(file + '.part.glb', d); fs.renameSync(file + '.part.glb', file)
     say.levels[name] = { tris, movedMm: +(moved[name] * 1000).toFixed(2), gpu: +mem.toFixed(1), mb: +(fs.statSync(file).size / 1e6).toFixed(2), ...T }
   }
-  if (relay && OWN.has(pc.id)) say.levels.full = (await build(pc, 'own')).levels.full
+  if (relay && !alone) say.levels.full = (await build(pc, 'own')).levels.full
   // a photograph in thousands of shreds keeps a mesh from getting light: the far one then gets a layout of its own
   if (!relay && !alone && say.levels.far.tris > F.tris * 1.2) say.levels.far = (await build(pc, 'far')).levels.far
   say.kept = kept; return say
@@ -166,5 +167,5 @@ async function build(pc, alone = '') {
 fs.mkdirSync(OUT, { recursive: true })
 for (const pc of ALL.filter((p) => fileOf(p) && (only.length ? only.includes(p.id) : fs.existsSync(fileOf(p))))) {
   const t = Date.now()
-  try { const s = await build(pc, process.argv.includes('--far') ? 'far' : ''); s.s = Math.round((Date.now() - t) / 1000); console.log(JSON.stringify(s)); if (opt('--log')) fs.appendFileSync(opt('--log'), JSON.stringify(s) + '\n') } catch (e) { console.log(pc.id, 'FAILED', e.stack); process.exitCode = 1 }
+  try { const s = await build(pc, process.argv.includes('--far') ? 'far' : process.argv.includes('--full') ? 'own' : ''); s.s = Math.round((Date.now() - t) / 1000); console.log(JSON.stringify(s)); if (opt('--log')) fs.appendFileSync(opt('--log'), JSON.stringify(s) + '\n') } catch (e) { console.log(pc.id, 'FAILED', e.stack); process.exitCode = 1 }
 }

@@ -101,7 +101,7 @@ function travel(change: () => void, then?: () => void) {
     land(); walk(); change(); const to = { x: e.visitor.pos.x, z: e.visitor.pos.z }, far = Math.hypot(to.x - from.x, to.z - from.z)
     if (!walking || get().still || far < 34 || document.hidden) { then?.(); return }
     const T = Math.min(3.4, 1.9 + far / 110), up = 34 + far * 0.28, V = e.camera.position.clone(), L = V.clone(); let t = 0
-    const down = () => cut(() => { land(); then?.() })
+    const down = () => { if (!pending) cut(() => { land(); then?.() }) } // somewhere else chosen on the way: that is where one goes
     e.flight = zoneAt(to.x, to.z, e.visitor.pos.y); landing = down
     e.rig = (dt) => {
       t += dt; const k = Math.min(1, t / T), q = k * k * (3 - 2 * k), h = 54 + up * Math.sin(Math.PI * Math.min(1, 0.22 + q * 0.7)), x = from.x + (to.x - from.x) * q, z = from.z + (to.z - from.z) * q
