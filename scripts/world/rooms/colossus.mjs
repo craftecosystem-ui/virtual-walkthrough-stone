@@ -1,36 +1,92 @@
-/** The Court of the Colossus. */
+/**
+ * The Court of the Colossus. Nothing here speaks but the figure: high walls of bare rock, five very deep niches in each, a channel of still water, and at its end a niche as tall as a house
+ * under the arch of the old cave temples, ribbed like a roof of timber, in which the teacher sits beneath a stone parasol and faces the evening.
+ */
 import * as P from '../../../src/stone/world/plan.ts'
-import { cusp } from '../kit/arches.mjs'
-import { chhatri, corbel, jharokha, merlon } from '../kit/balconies.mjs'
-import { lamp } from '../kit/pillars.mjs'
+import { flower } from '../kit/ceilings.mjs'
+import { bent, brick, petals } from '../kit/curved.mjs'
+import { kudu } from '../kit/doors.mjs'
+import { bracket, eave, Face, finer, pilaster, shut } from '../kit/face.mjs'
+import { floor } from '../kit/floors.mjs'
+import { arcWay, round, run, worn } from '../kit/lines.mjs'
+import { court, frames, rock } from '../kit/open.mjs'
 import { COLOSSUS_MESH } from '../kit/reliefs.mjs'
-import { ashlar, granite, paving, sandstone } from '../kit/stone.mjs'
-import { quarry } from '../kit/vec.mjs'
+import { figure, heightOf, vine } from '../kit/scans.mjs'
+import { ashlar, granite, inlay, limestone, paving, sandstone } from '../kit/stone.mjs'
+import { hash } from '../kit/vec.mjs'
+import { medal } from './moon.mjs'
 
-const H = P.mountainY
+const g = P.COLOSSUS, TOP = 9.2, YS = 15.9, RISE = 5.6, POW = 3.2, DEEP = g.back - g.x1, zN = g.zc - g.half, zS = g.zc + g.half
+/** The vault over the niche: t from 1 at the wall to 0 in the middle. */
+const arch = (e) => [Math.max(0, Math.cos(e)) ** (2 / POW), YS + RISE * Math.max(0, Math.sin(e)) ** (2 / POW)], over = (t) => YS + RISE * Math.max(0, 1 - Math.abs(t) ** POW) ** (1 / POW)
+const tri = (v) => { const q = ((v % 2) + 2) % 2; return 0.003 + 0.994 * (q > 1 ? 2 - q : q) }
 export function carve(Z) {
-  const c = Z.colossus, g = P.COLOSSUS, f = P.FRIEZE, zN = g.zc - g.half, zS = g.zc + g.half, L = g.x1 - g.x0, top = 40, up = (p) => H(p[0], p[2]), deep = g.back - g.x1
-  c.plane([g.x0, 0, zS], [g.back - g.x0, 0, 0], [0, 0, -2 * g.half], paving, 0.9)
-  const wall = (o, U, holes = []) => c.plane(o, U, [0, top, 0], ashlar, 1.2, { holes, disp: holes.length ? null : quarry(0.3), top: up })
-  wall([g.x1, 0, zS], [-L, 0, 0]); wall([g.x0, 0, zN], [L, 0, 0])
-  // the two walls with openings are cut in strips, so that an opening keeps its height however the mountain runs above
-  const strip = (x, za, zb, y0) => c.patch((u, v) => { const z = za + (zb - za) * u; return [x, y0 + (H(x, z) - y0) * v, z] }, Math.max(1, Math.round(Math.abs(zb - za) / 1.1)), 14, ashlar)
-  strip(g.x0, zS, g.zc + f.gate, 0); strip(g.x0, g.zc + f.gate, g.zc - f.gate, f.gateH); strip(g.x0, g.zc - f.gate, zN, 0)
-  strip(g.x1, zN, g.zc - g.niche, 0); strip(g.x1, g.zc - g.niche, g.zc + g.niche, g.nicheH); strip(g.x1, g.zc + g.niche, zS, 0)
-  // the niche: a half drum under a half dome, faced with a great cusped arch
-  const at = (a, r) => [g.x1 + Math.sin(a) * deep * r, g.zc - Math.cos(a) * g.niche * r], ys = g.nicheH - g.niche
-  c.patch((u, v) => { const [x, z] = at(u * Math.PI, 1); return [x, ys * v, z] }, 40, 16, ashlar); c.patch((u, v) => { const e = (v * Math.PI) / 2, [x, z] = at(u * Math.PI, Math.cos(e)); return [x, ys + Math.sin(e) * g.niche, z] }, 40, 16, ashlar)
-  c.patch((u, v) => { const a = u * Math.PI, rim = ys + Math.sin(a) * g.niche; return [g.x1, rim + (g.nicheH + 0.02 - rim) * v, g.zc - Math.cos(a) * g.niche] }, 40, 3, ashlar) // between the half dome's round rim and the straight wall above it
-  cusp(c, [g.x1 - 0.5, 0, g.zc], [0, 1], [-1, 0], g.niche * 2 + 3.4, g.nicheH + 1.2, g.niche * 2, ys, 0.6, sandstone, { foils: 11 })
-  c.box(g.x1 - 0.85, g.nicheH + 0.75, g.zc - g.niche - 2.1, g.x1 + 1, g.nicheH + 1.32, g.zc + g.niche + 2.1, sandstone, 0.8, 'x-y+y-z-z+'); for (let k = -7; k <= 7; k++) corbel(c, [g.x1 - 0.5, g.nicheH + 0.75, g.zc + k * 1.3], [0, 1], [-1, 0], 0.18, 0.8, 0.34, sandstone)
-  for (let k = -6; k <= 6; k++) merlon(c, [g.x1 - 0.55, g.nicheH + 1.2, g.zc + k * 1.5], [0, 1], [-1, 0], 1.15, 1.5, 0.4, sandstone)
-  // the base, a lotus rim, and the figure
-  const [bx, bh, bw] = [g.base, g.baseH, g.baseHalf]; c.box(bx, 0, g.zc - bw, g.x1 + 3.4, bh, g.zc + bw, sandstone, 0.5, 'x-z-z+y+'); c.box(bx - 0.22, 0, g.zc - bw - 0.22, g.x1 + 3, 0.3, g.zc + bw + 0.22, granite, 0.6, 'x-z-z+y+'); c.box(bx - 0.18, bh - 0.26, g.zc - bw - 0.18, g.x1 + 3, bh + 0.02, g.zc + bw + 0.18, sandstone, 0.6, 'x-z-z+y+y-')
-  { const F = COLOSSUS_MESH, x = g.back - 1.0, b = c.verts, n = F.n; for (let i = 0; i < F.p.length; i += 3) { c.p.push(x - F.p[i + 2] * g.tall, bh + F.p[i + 1] * g.tall - 0.05, g.zc + F.p[i] * g.tall); c.n.push(-n[i + 2], n[i + 1], n[i]); c.m.push(sandstone) } c.trace(); for (const i of F.i) c.i.push(b + i) }
-  // ledges and brackets, small kiosks on the skyline
-  for (const y of [8.6]) for (const s of [-1, 1]) { const z = s > 0 ? zS : zN; c.box(g.x0, y, s > 0 ? z - 0.55 : z - 0.6, g.x1, y + 0.6, s > 0 ? z + 0.6 : z + 0.55, sandstone, 1.2, (s > 0 ? 'z-' : 'z+') + 'y+y-'); for (let x = g.x0 + 0.9; x < g.x1; x += 1.3) corbel(c, [x, y, z - s * -0.05], [-s, 0], [0, -s], 0.2, 0.95, 0.5, sandstone)
-    for (let k = 0; k < 4; k++) cusp(c, [g.x0 + 3 + k * 5.6, 0, z - s * 0.42], [-s, 0], [0, -s], 5, 7.6, 3.5, 3.7, 0.7, sandstone, { foils: 9 }); for (let k = 0; k < 4; k++) chhatri(c, g.x0 + 3 + k * 5.6, H(g.x0 + 3 + k * 5.6, z + s * 2.4) - 0.4, z + s * 2.4, 1.5, sandstone) }
-  for (const s of [-1, 1]) { const z = s > 0 ? zS : zN; for (let k = 0; k < 3; k++) jharokha(c, [g.x0 + 5.8 + k * 5.6, 9.9, z - s * 0.12], [-s, 0], [0, -s], 0.92, sandstone) }
-  { const x = g.x0; c.box(x - 0.6, 8.6, zN, x + 0.55, 9.2, zS, sandstone, 1.2, 'x+y+y-'); for (let z = zN + 0.7; z < zS; z += 1.3) corbel(c, [x + 0.05, 8.6, z], [0, -1], [1, 0], 0.2, 0.95, 0.5, sandstone); for (const s of [-1, 1]) { cusp(c, [x + 0.42, 0, g.zc + s * 8], [0, -1], [1, 0], 6.4, 7.6, 4.4, 3.7, 0.7, sandstone, { foils: 9 }); jharokha(c, [x + 0.12, 9.9, g.zc + s * 8], [0, -1], [1, 0], 0.92, sandstone) } cusp(c, [x + 0.3, 0, g.zc], [0, -1], [1, 0], f.gate * 2 + 1.6, f.gateH + 1.2, f.gate * 2, f.gateH - 2.6, 0.4, sandstone, { foils: 9 }) }
-  P.lampsIn('colossus').forEach((l) => lamp(c, l))
+  const c = Z.colossus.mapped(), { W } = court(c, 'colossus', { y1: TOP, piece: 6.6, ring: [[g.x0, zN], [g.x1, zN], [g.x1, zS], [g.x0, zS]], marks: [{ at: [g.x1, g.zc], w: 2 * g.niche, apse: true }] }), n = W.pieces.length, plain = (f) => !f.apse
+  /* one foot and one cornice round the whole court */
+  W.around(c, worn([[0, -0.03], [0.42, -0.03], [0.42, 0.3], [0.34, 0.36], ...round(0.2, 0.52, 0.13, -70, 80, 4), [0.14, 0.7], [0.14, 0.98], [0.2, 1.02], [0.2, 1.1], [0, 1.16]], 0.025, 1), { only: plain, step: 0.9, rough: 0.016 })
+  W.around(c, finer(worn([[0, 8.0], [0.16, 8.04], [0.16, 8.14], [0.1, 8.18], [0.1, 8.62], [0.3, 8.7], [0.55, 8.72], [0.62, 8.86], [0.55, 9.0], [0.3, 9.04], [0.2, TOP], [0, TOP]], 0.022, 1), 8.19, 8.61, 0.12), { only: plain, step: 0.5, rough: 0.014, thin: 0.012, band: { name: 'ganas', y0: 8.185, y1: 8.615, raise: 0.9 } })
+  for (const f of W.pieces) {
+    const m = f.l / 2, north = Math.abs(f.mid[1] - zN) < 0.1, south = Math.abs(f.mid[1] - zS) < 0.1, i = Math.round((f.mid[0] - g.x0) / 6.8 - 0.5)
+    if (north || south) deepNiche(c, f, m, (north ? ['teacher', 'departure', 'stupa', 'birth', 'earth'] : ['earth', 'throne', 'teacher', 'departure', 'stupa'])[i], i)
+    else if (!f.gap && !f.apse && f.mid[0] < g.x0 + 1 && f.l > 3) { medal(c, f, m, 4.6, 1.15, i, sandstone); for (const s of [-1, 1]) if (m > 2) vine(c, f, m + s * 1.75, 1.7, 7.4, 0.4, 0, s > 0 ? 'vine-c' : 'vine-d', sandstone, hash(i + s)) }
+    if (f.corner1 && f.l > 2) pilaster(c, f, f.l - 0.5, 1.16, 8.02, 0.8, 0.22, { kind: 2, seed: f.i }); if (f.corner0 && f.l > 2) pilaster(c, f, 0.5, 1.16, 8.02, 0.8, 0.22, { kind: 2, seed: f.i + n })
+  }
+  frames(c, W, (d) => (d.a === 'ante' || d.b === 'ante' ? { k: 2, crown: 1, big: 1.2, lord: 'teacher' } : { k: 5, crown: 9, lord: 'rahu' }))
+  W.pieces.find((f) => f.apse).hole(-1, -1, 2 * g.niche + 1, TOP + 1); W.walls(c, sandstone, { step: 2, foot: 0, head: TOP })
+  /* the rock over it, higher over the great niche */
+  const mid = (s) => { const [x, z] = W.place(s); return x > g.x1 - 0.05 ? Math.abs(z - g.zc) : 99 }
+  rock(c, W, { from: (s) => (mid(s) < 9.3 ? over(Math.min(1, mid(s) / g.niche)) + 0.75 : TOP - 0.03), seed: 61, wild: (s) => (mid(s) < 11 ? 0.45 : 0.62), thick: [0.8, 2.6], step: 0.6 })
+  niche(c); throne(c); statue(c)
+  c.sector = (x, y, z) => (x > 86 ? 20 + (y > 9 ? 1 : 0) : Math.floor((x - g.x0) / 9) + (z > g.zc ? 5 : 0) + (y > TOP ? 10 : 0))
+}
+/** A niche as deep as an arm-span, plain inside, somebody of the old stories on a high seat at its back; before it two posts carry a stone beam and an eave. */
+function deepNiche(c, f, m, name, i) {
+  const w = 1.36, deep = 1.45, y0 = 1.16, y1 = 6.15, a = m - w, b = m + w, back = new Face(f.xz(a, -deep), f.xz(b, -deep)), l = back.l / 2; f.hole(a, y0, b, y1); shut(c, f, a, y0, b, y1, deep)
+  const { w: sw, h: sh } = heightOf(name), fw = sw > 1 ? 2.1 : 1.95, fh = (sh * fw) / sw, seat = sw > 1 ? 1.75 : 1.95, p = back.at(l, seat, 0)
+  back.hole(l - fw / 2, seat, l + fw / 2, seat + fh); figure(c, name, p, back.R, back.F, fw, sandstone, { fine: 0.032, error: 0.007, deep: 1.5 }); back.wall(c, y0, y1, sandstone, { step: 2, foot: 0, head: 9.2 })
+  for (const [p0, p1] of [[f.xz(a, 0), f.xz(a, -deep)], [f.xz(b, -deep), f.xz(b, 0)]]) new Face(p0, p1).wall(c, y0, y1, sandstone, { step: 2, foot: 0, head: 9.2 })
+  c.quad(f.at(a, y0, 0), f.at(b, y0, 0), f.at(b, y0, -deep), f.at(a, y0, -deep), granite); c.quad(f.at(a, y1, -deep), f.at(b, y1, -deep), f.at(b, y1, 0), f.at(a, y1, 0), sandstone); flower(c, f.xz(m, -deep / 2), y1, 0.55)
+  // the seat: a lotus on a block
+  back.block(c, l - 1.12, y0, l + 1.12, seat - 0.34, 0.5, sandstone, { step: 0.8, rough: 0.006 }); back.block(c, l - 1.02, seat - 0.34, l + 1.02, seat, 0.36, sandstone, { step: 0.8 }); petals(c, back, l - 1.02, l + 1.02, seat - 0.33, seat - 0.02, 0.26, { d: 0.09, at: 0.36, fine: 3 })
+  for (const s of [-1, 1]) { pilaster(c, back, l + s * (fw / 2 + 0.17), seat, seat + fh + 0.06, 0.2, 0.16, { kind: i % 3, seed: i + s }); pilaster(c, f, m + s * (w + 0.26), 1.1, y1 + 0.1, 0.46, 0.34, { kind: (i + 1) % 3, seed: i * 3 + s }); bracket(c, f, m + s * (w + 0.26), y1 + 0.12, 0.16, 0.72, 0.5) }
+  run(c, back.round(l - fw / 2 - 0.36, l + fw / 2 + 0.36, 0), worn([[0, seat + fh + 0.04], [0.2, seat + fh + 0.06], [0.2, seat + fh + 0.24], [0.28, seat + fh + 0.29], [0, seat + fh + 0.4]], 0.012, 1), { step: 0.8, rough: 0.005, ends: false, band: { name: 'creeper', y0: seat + fh + 0.07, y1: seat + fh + 0.235, raise: 0 } }); if (seat + fh + 1.0 < y1) kudu(c, back, l, seat + fh + 0.38, 0.4, { seed: i })
+  run(c, f.round(m - w - 0.66, m + w + 0.66, 0), worn([[0, y1 + 0.08], [0.4, y1 + 0.1], [0.4, y1 + 0.5], [0, y1 + 0.52]], 0.018, 1), { step: 0.8, rough: 0.01, ends: false, band: { name: i % 2 ? 'scroll-a' : 'scroll-b', y0: y1 + 0.11, y1: y1 + 0.49, raise: 0 } }); eave(c, f, m - w - 0.9, m + w + 0.9, y1 + 0.98, 1.05, { seed: i, tall: 0.6 }); if (i % 2 === 0) kudu(c, f, m, y1 + 1.0, 0.52, { seed: i + 3 })
+}
+/** The great niche: its wall, its vault of ribs and purlins, the arch before it on two giant pilasters. */
+function niche(c) {
+  const S = (u, r = 1) => [g.x1 + Math.sin(Math.PI * u) * DEEP * r, g.zc - Math.cos(Math.PI * u) * g.niche * r], eye = [g.x1, 9, g.zc], pts = [...Array(41)].map((_, k) => S(1 - k / 40)), way = arcWay(pts), A = [...Array(41)].map((_, k) => S(k / 40))
+  floor(c, A, [], 0, paving, 1, true)
+  bent(c, (u, v) => { const [x, z] = S(u); return [x, YS * v, z] }, 48, 10, sandstone, eye, { orn: (i, j) => [(i / 48) * 3.4, tri((YS * j) / 64), 14, 1] })
+  run(c, way, worn([[0, -0.03], [0.4, -0.03], [0.4, 0.3], [0.32, 0.36], ...round(0.18, 0.52, 0.13, -70, 80, 4), [0.12, 0.7], [0.12, 1.02], [0, 1.1]], 0.025, 1), { rough: 0.012 }); run(c, way, worn([[0, 8.5], [0.14, 8.54], [0.14, 8.92], [0.26, 8.98], [0.26, 9.1], [0, 9.2]], 0.02, 1), { rough: 0.01, band: { name: 'scroll-c', y0: 8.56, y1: 8.9, raise: 0 } })
+  run(c, way, worn([[0, YS - 0.9], [0.16, YS - 0.86], [0.16, YS - 0.42], [0.34, YS - 0.3], [0.5, YS - 0.26], [0.5, YS - 0.08], [0.2, YS + 0.02], [0, YS + 0.04]], 0.024, 1), { rough: 0.012, band: { name: 'scroll-a', y0: YS - 0.85, y1: YS - 0.43, raise: 0 } })
+  // twelve ribs come together over the figure, nine purlins cross them
+  const N = 12, M = 9, rib = (v) => { const e = Math.abs((v % 1) - 0.5); return e < 0.13 ? 1 : e < 0.17 ? (0.17 - e) / 0.04 : 0 }, cols = [...Array(N)].flatMap((_, k) => [0, 0.325, 0.37, 0.5, 0.63, 0.675].map((e) => (k + e) / N)).concat(1), rows = [...Array(M)].flatMap((_, k) => [0, 0.32, 0.38, 0.62, 0.68].map((e) => (k + e) / M)).concat(1)
+  bent(c, (_, __, i, j) => { const u = cols[i], v = rows[j], [t, y] = arch((v * Math.PI) / 2), k = Math.max(rib(u * N) * (j < rows.length - 4 ? 1 : 0), 0.55 * rib(v * M)) * (i % (cols.length - 1) ? 1 : 0), [x, z] = S(u, Math.max(0, t - k * 0.036)); return [x, y - k * 0.24, z] }, cols.length - 1, rows.length - 1, sandstone, [94, 14, g.zc])
+  // the arch: a band of stone set out from the rock, beam ends under it, a leaf on its crown
+  const T = 72, e = (i) => (Math.PI * i) / T, at = (i, o, d) => { const [t, y] = arch(i <= T / 2 ? e(i) : Math.PI - e(i)), s = i <= T / 2 ? 1 : -1, q = arch(Math.min(Math.PI / 2, (i <= T / 2 ? e(i) : Math.PI - e(i)) + 0.02)), p = arch(Math.max(0, (i <= T / 2 ? e(i) : Math.PI - e(i)) - 0.02)), z0 = (p[0] - q[0]) * g.niche, y0 = q[1] - p[1], l = Math.hypot(z0, y0) || 1; return [g.x1 - d, y + (z0 / l) * o, g.zc + s * (t * g.niche + (y0 / l) * o)] }
+  const line = [[-0.02, -0.4], [-0.02, 0.86], [0.06, 0.96], [0.4, 0.96], [0.46, 0.8], [0.94, 0.8], [1.0, 1.1], [1.2, 1.1], [1.34, 0.9], [1.34, -1.7]]
+  for (let j = 0; j < line.length - 1; j++) { const [a, b] = [line[j], line[j + 1]]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-3) continue; const B = j === 4 ? heightOf('scroll-a') : j === 2 ? heightOf('creeper') : null, wide = Math.hypot(a[0] - b[0], a[1] - b[1]), long = B ? (B.w * wide) / B.h : 1, len = [0]; if (B) for (let i = 1; i <= T; i++) { const p = at(i, a[0], 0), q = at(i - 1, a[0], 0); len.push(len[i - 1] + Math.hypot(p[1] - q[1], p[2] - q[2])) }
+    c.patch((_, v, i) => at(i, a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v), T, 1, sandstone, { flip: true, orn: B ? (i, v) => [B.u0 + (len[i] / long) * (B.u1 - B.u0), v ? B.v1 : B.v0, B.k, 1] : null }) }
+  for (let k = 1; k < 34; k++) { const i = (k / 34) * T, o = at(i, -0.16, 0.3), p = at(i, 0.2, 0.3), l = Math.hypot(p[1] - o[1], p[2] - o[2]), r = [0, (p[1] - o[1]) / l, (p[2] - o[2]) / l]; brick(c, o, [0.62, 0, 0], r.map((v) => v * 0.15), [0, -r[2] * 0.13, r[1] * 0.13]) }
+  const crown = at(T / 2, 1.2, 0); bent(c, (u, v) => { const s = u * 2 - 1, w = 1.7 * (1 - v) ** 1.5 * (1 + 0.35 * Math.sin(v * 7)) + 0.02; return [g.x1 - 1.02 - 0.16 * (1 - s * s) * (1 - v), crown[1] + 1.75 * v, g.zc + s * w] }, 10, 14, sandstone, [60, 20, g.zc]); bent(c, (u, v) => { const s = u * 2 - 1, w = 1.7 * (1 - v) ** 1.5 * (1 + 0.35 * Math.sin(v * 7)) + 0.02; return [g.x1 - 0.7, crown[1] + 1.75 * v, g.zc + s * w] }, 10, 14, sandstone, [99, 20, g.zc])
+  // the giant pilasters
+  const E = new Face([g.x1, zN], [g.x1, zS]), PW = 1.62, D = 1.02; for (const s of [-1, 1]) {
+    const q = g.half + s * (g.niche + 0.84), R = E.round(q - PW / 2, q + PW / 2, D, -0.6, 0.12)
+    run(c, R, worn([[0, -0.03], [0.34, -0.03], [0.34, 0.7], [0.26, 0.78], ...round(0.12, 1.1, 0.24, -75, 80, 5), [0.08, 1.4], [0.08, 1.56], [0.16, 1.62], [0.16, 1.76], [0, 1.9], [0, 7.7], [0.1, 7.76], [0.1, 8.5], [0, 8.56], [0, 13.1], [0.07, 13.14], [0.07, 13.4], [0, 13.44], [0, 13.7], ...round(-0.02, 14.25, 0.42, -62, 66, 7), [0.06, 14.72], [0.42, 14.95], [0.42, 15.2], [0.24, 15.26], [0.5, YS - 0.06], [-0.2, YS]], 0.03, 1), { step: 9, rough: 0.012, ends: false, band: [{ name: 'ganas', y0: 7.8, y1: 8.47, raise: 0 }, { name: 'creeper', y0: 13.15, y1: 13.39, raise: 0 }] })
+    vine(c, E, q, 2.0, 7.6, 1.05, D, s > 0 ? 'vine-a' : 'vine-c', sandstone, 0.1); vine(c, E, q, 8.66, 13.0, 1.05, D, s > 0 ? 'vine-d' : 'vine-b', sandstone, 0.5); c.quad(E.at(q - PW / 2 - 0.3, YS, D + 0.3), E.at(q + PW / 2 + 0.3, YS, D + 0.3), E.at(q + PW / 2 + 0.3, YS, -0.5), E.at(q - PW / 2 - 0.3, YS, -0.5), sandstone)
+  }
+}
+/** The seat: two rows of lotus petals over a band of creepers, a dark step before it. */
+function throne(c) {
+  const f = new Face([g.base, g.zc - g.baseHalf], [g.base, g.zc + g.baseHalf]), H = g.baseH, back = -6.9; run(c, f.round(0, f.l, 0, back), worn([[0, -0.02], [0.24, -0.02], [0.24, 0.2], [0.18, 0.25], [0.18, 0.5], [0.24, 0.54], [0.24, 0.6], [0.04, 0.66], [0.04, 1.42], [0.2, 1.45], [0.2, H], [0, H + 0.002]], 0.022, 1), { step: 1.2, rough: 0.012, ends: false, band: { name: 'scroll-c', y0: 0.255, y1: 0.495, raise: 0 } })
+  for (const w of [f, new Face([g.base - back, g.zc - g.baseHalf], [g.base, g.zc - g.baseHalf]), new Face([g.base, g.zc + g.baseHalf], [g.base - back, g.zc + g.baseHalf])]) { const side = w !== f, q0 = side && w.left[0] > g.base + 1 ? 3.4 : 0, q1 = side && !q0 ? w.l - 3.4 : w.l; petals(c, w, q0, q1, 1.04, 0.66, 0.5, { d: 0.15, at: 0.04 }); petals(c, w, q0, q1, 1.04, 1.42, 0.5, { d: 0.15, at: 0.04 }) }
+  floor(c, [[g.base, g.zc - g.baseHalf], [g.base - back, g.zc - g.baseHalf], [g.base - back, g.zc + g.baseHalf], [g.base, g.zc + g.baseHalf]].reverse(), [], H, limestone); void inlay
+}
+/** The figure, an open lotus behind its head, a parasol of stone over it. */
+function statue(c) {
+  const F = COLOSSUS_MESH, x = g.back - 1.0, b = c.verts, N = F.n; c.pad(); for (let i = 0; i < F.p.length; i += 3) { c.p.push(x - F.p[i + 2] * g.tall, g.baseH + F.p[i + 1] * g.tall - 0.05, g.zc + F.p[i] * g.tall); c.n.push(-N[i + 2], N[i + 1], N[i]); c.m.push(sandstone) } c.trace(); for (const i of F.i) c.i.push(b + i); c.pad()
+  medal(c, new Face([97.32, g.zc - 4], [97.32, g.zc + 4]), 4, 14.3, 2.7, 1, sandstone)
+  const X = 95.1, y = 17.75, r = 2.15; bent(c, (u, v) => { const a = u * 2 * Math.PI, q = r * v, k = Math.abs(Math.cos(a * 8)) ** 0.5; return [X + Math.sin(a) * q, y + 0.62 * (1 - v * v) - 0.09 * k * v, g.zc - Math.cos(a) * q] }, 96, 8, sandstone, [X, 10, g.zc]); c.lathe(X, g.zc, [[r, y - 0.09], [r + 0.03, y - 0.42], [r + 0.13, y - 0.44], [r + 0.15, y + 0.05], [r + 0.02, y + 0.16], [r * 0.7, y + 0.62], [0.5, y + 0.95], [0.2, y + 1.0], [0.2, y + 2.0], [0.42, y + 2.2], [0.3, y + 3.7]], 48, sandstone)
+  flower(c, [X, g.zc], y + 0.62, 0.9)
+  void ashlar
 }

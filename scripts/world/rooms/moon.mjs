@@ -28,7 +28,7 @@ export function carve(Z) {
     if (drum(f)) {
       if (!f.gap && !next.gap && !(f.last && f.corner1)) pilaster(c, f, q, 1.26, 6.04, 0.3, 0.2, { kind: k % 3, seed: k, mat })
       if (f.gap || l < 1.4) continue
-      if (f.jali) { const a = m - J.half, b = m + J.half; f.hole(a, J.y0, b, J.y1); frame(c, f, a, b, J.y0, J.y1, { seed: k, mat, w: 0.3 }); continue }
+      if (f.jali) { const a = m - J.half, b = m + J.half; f.hole(a, J.y0, b, J.y1); frame(c, f, a, b, J.y0, J.y1, { seed: k, mat, w: 0.3 }); reveal(c, f, a, b, J.y0, J.y1, 2.96, mat); continue }
       const h = Math.min(J.half, m - 0.42), a = m - h, b = m + h, deep = 0.42; f.hole(a, ROW.y0, b, ROW.y1); shut(c, f, a, ROW.y0, b, ROW.y1, deep); reveal(c, f, a, b, ROW.y0, ROW.y1, deep, mat); c.quad(f.at(a, ROW.y0, -deep), f.at(b, ROW.y0, -deep), f.at(b, ROW.y1, -deep), f.at(a, ROW.y1, -deep), mat)
       // three screens in one frame at every second place, one great one at the others
       if (k % 2) screen(c, f, a, b, ROW.y0, ROW.y1, -0.2, { pitch: 0.62, bar: 0.15, deep: 0.13, mat }); else { const y = ROW.y0 + 1.5; f.block(c, a, y, b, y + 0.2, -0.04, mat, { r: 0.012, step: 0.8 }); screen(c, f, a, b, ROW.y0, y, -0.2, { pitch: 0.42, bar: 0.11, deep: 0.13, mat }); screen(c, f, a, b, y + 0.2, ROW.y1, -0.2, { pitch: 0.7, bar: 0.17, deep: 0.13, mat }) }

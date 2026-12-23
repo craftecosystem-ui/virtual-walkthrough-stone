@@ -101,7 +101,7 @@ const BAY = (FRIEZE.a1 - FRIEZE.a0) / FRIEZE.bays
 /** The flat faces that carry the sixteen panels, in the order of RELIEFS: seven of the inner wall, all nine of the outer. `at` is the middle of the wall's foot, `yaw` the way the slab faces. */
 export const PANELS = [...[0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5].map((b) => [FRIEZE.r0, b] as const).filter(([, b]) => b !== 0.5 && b !== 7.5), ...[...Array(9)].map((_, b) => [FRIEZE.r1, b + 0.5] as const)].map(([r, b]) => { const az = FRIEZE.a0 + b * BAY, inner = r === FRIEZE.r0; return { az, at: on2(r * Math.cos(rad(BAY / 2)), az), yaw: inner ? az : az + 180, inner } })
 /** The Dark Room: eight sides, no lamp but one, so that the eye opens before the Colossus. Its ceiling steps in twice. */
-export const ANTE = { c: [49, -113] as Pt, r: 5, h: 5, steps: [[3.5, 5.9], [2, 6.7]] as const }
+export const ANTE = { c: [49, -113] as Pt, r: 5, h: 5, steps: [[3.5, 5.9], [2, 6.7]] as const, /** one hole through the rock over its middle, so wide, and so wide where it comes out */ eye: 0.62, mouth: 1.5 }
 /** The court is open to the sky; the figure sits in a rounded niche beyond x1 and faces west, to the evening sun. arches: blind arcades along both walls, their half-width, height and depth. */
 export const COLOSSUS = { x0: 58, x1: 92, zc: -113, half: 14, /** the niche: half-width, height, back wall */ niche: 8.2, nicheH: 19, back: 98, /** the base's front edge, its height, half-width; then the figure */ base: 88.5, baseH: 1.6, baseHalf: 6.6, tall: 15, of: 'gandhara-buddha', arches: { x: [62.4, 68.8, 75.2, 81.6, 88], half: 2.1, h: 7.2, deep: 1.1 }, channel: [61, 80, 3.4] as const }
 const APSE: Pt[] = [...Array(17)].map((_, k) => { const a = (k / 16) * Math.PI; return [COLOSSUS.x1 + Math.sin(a) * (COLOSSUS.back - COLOSSUS.x1), COLOSSUS.zc - Math.cos(a) * COLOSSUS.niche] })
@@ -312,5 +312,5 @@ export function eveningGate(x: number, z: number, h: number) {
 /** Holes in the skin: no boulder lies and no bush grows there. */
 export const NORTH_SKIES: { shape: Shape; grow: number }[] = [
   { shape: disc(...C2, WELL.half), grow: 1 }, ...(['dawn', 'moon', 'quarry', 'lotus', 'colossus'] as const).map((id) => ({ shape: NORTH_ROOMS.find((r) => r.id === id)!.shape, grow: 1 })), ...BENCHED.filter((b) => b.from > 12).map((b) => ({ shape: { k: 'poly', p: b.p } as Shape, grow: 1 })),
-  ...HALL.wells.map(([x, z]) => ({ shape: disc(x, z, 3), grow: 1 })), { shape: { k: 'sector', c: C2, r0: 49, r1: 53, a0: FRIEZE.a0, a1: FRIEZE.a1 }, grow: 1 }, { shape: disc(STAR.x, STAR.zc, 5), grow: 1 },
+  ...HALL.wells.map(([x, z]) => ({ shape: disc(x, z, 3), grow: 1 })), { shape: { k: 'sector', c: C2, r0: 49, r1: 53, a0: FRIEZE.a0, a1: FRIEZE.a1 }, grow: 1 }, { shape: disc(STAR.x, STAR.zc, 5), grow: 1 }, { shape: disc(ANTE.c[0], ANTE.c[1], ANTE.mouth), grow: 1 },
 ]

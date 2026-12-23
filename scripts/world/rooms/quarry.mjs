@@ -3,7 +3,6 @@
  * along their edges; on the floor stand the blocks that were cut and never fetched, and in the western wall a dancer waits, half out of the rock.
  */
 import * as P from '../../../src/stone/world/plan.ts'
-import { floor } from '../kit/floors.mjs'
 import { court, rock } from '../kit/open.mjs'
 import { block, chips, quarried, wedged } from '../kit/quarry.mjs'
 import { figure, heightOf } from '../kit/scans.mjs'
@@ -16,7 +15,7 @@ const RING = P.LAYOUT.rooms.find((r) => r.id === 'quarry').shape.p, RAD = Math.P
 /** The four sides, the air to the left hand of each one's way: the bow towards the Nave, the north, the far end, and the long side towards the Workshop. */
 const line = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), t = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], n = [t[1], -t[0]]; return { l, at: (a, d) => [p[0] + t[0] * a + n[0] * d, p[1] + t[1] * a + n[1] * d], p, t, n } }
 export function carve(Z) {
-  const c = Z.quarry.mapped(), { W, doors } = court(c, 'quarry', { y1: 5.4, piece: 3.4 }), turn = RING.reduce((s, a, i) => { const b = RING[(i + 1) % RING.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0) > 0, ring = turn ? [...RING].reverse() : RING
+  const c = Z.quarry.mapped(), { W, doors } = court(c, 'quarry', { y1: 5.4, piece: 3.4, stone: sandstone, slabs: false, under: 1.6 }), turn = RING.reduce((s, a, i) => { const b = RING[(i + 1) % RING.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0) > 0, ring = turn ? [...RING].reverse() : RING
   // the straight sides are those longer than a chord of the bow
   const long = ring.map((a, i) => [a, ring[(i + 1) % ring.length]]).filter(([a, b]) => Math.hypot(a[0] - b[0], a[1] - b[1]) > 4).map(([a, b]) => line(a, b)), sweep = (A0 - A1) * RAD * R, polar = (r, a) => [cx + r * Math.sin(a), cz - r * Math.cos(a)]
   // the bow, seen from the court, whose air lies outside the circle
@@ -37,7 +36,7 @@ export function carve(Z) {
   /* over it the benches: the ledges of the plan with their wedge holes, blocks still lying on them, and the faces between as the mountain broke */
   rock(c, W, { zone: 'quarry', from: 5.4, seed: 47, wild: () => 0.6, thick: [0.7, 2.2], mat: ashlar })
   for (const b of P.BENCHED.filter((q) => q.zone === 'quarry')) { const [a, a1, k1, c1, c0, k] = b.p, below = P.BENCHED.filter((q) => q.zone === 'quarry' && q.from < b.from).at(-1), front = below ? [below.p[1], below.p[2], below.p[3]] : [a, k, c0], behind = [a1, k1, c1]
-    for (const i of [0, 1]) { const p = [front[i], front[i + 1], behind[i + 1], behind[i]]; const area = p.reduce((s, u, j) => { const v = p[(j + 1) % 4]; return s + u[0] * v[1] - v[0] * u[1] }, 0); floor(c, area > 0 ? [...p].reverse() : p, [], b.from + 0.004, sandstone)
+    for (const i of [0, 1]) { const p = [front[i], front[i + 1], behind[i + 1], behind[i]];
       const l = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]), w = Math.hypot(p[2][0] - p[1][0], p[2][1] - p[1][1]), n = Math.floor(l / 3.4); for (let j = 0; j < n; j++) { const e = (j + 0.3 + 0.4 * hash(j * 3 + b.from)) / n, m = [0, 1].map((q) => (p[0][q] + (p[1][q] - p[0][q]) * e) * 0.52 + (p[3][q] + (p[2][q] - p[3][q]) * e) * 0.48), r = Math.min(0.42, w * 0.26); if (hash(j * 7.7 + b.from + i) < 0.45) continue; block(c, m[0], b.from, m[1], 0.5 + 0.5 * hash(j * 5 + i), 0.45 + 0.5 * hash(j * 9 + i), r, -Math.atan2(p[1][1] - p[0][1], p[1][0] - p[0][0]) + 0.1 * (hash(j) - 0.5), sandstone, j * 3 + i + 1) } } }
   /* the blocks on the floor, one line of wedge holes along each; between them the trenches are swept, and full of chips further back */
   for (const [k, b] of P.BEDS.entries()) { block(c, b.c[0], 0, b.c[1], b.hx, b.h, b.hz, (90 - 125) * RAD, k % 4 === 2 ? limestone : sandstone, k * 2 + 1) }
@@ -51,7 +50,7 @@ function dancer(c, s, [a0, b0, a1, b1]) {
   for (const [x, k] of [[a0, 1], [a1, -1]]) quarried(new Face(c, (a, b, d) => S(x + k * d, b, -a), { mat: sandstone, marks: 1 }), 0, b0, deep, b1, { ...o, deep: 0.05, border: true, seed: 7 + k })
   for (const [y, k] of [[b0, 1], [b1, -1]]) quarried(new Face(c, (a, b, d) => S(a, y + k * d, -b), { mat: sandstone, marks: 1 }), a0, 0, a1, deep, { ...o, deep: 0.05, border: true, seed: 17 + k })
   // the block in the pit, and the figure on its front
-  const w = 1.72, { w: W, h: H } = heightOf('dancer-b'), h = (H * w) / W, front = -0.36, e = w / 2 + 0.16, y1 = Math.min(b1 - 0.22, b0 + h + 0.12), mid = s.at(m, 0), far = s.at(m, 1), F = [far[0] - mid[0], far[1] - mid[1]], T = [-F[1], F[0]]
+  const w = 1.72, { w: W, h: H } = heightOf('dancer-b'), h = (H * w) / W, front = -0.36, e = w / 2 + 0.16, y1 = Math.min(b1 - 0.22, b0 + h + 0.12), mid = s.at(m, 0), far = s.at(m, 1), F = [far[0] - mid[0], far[1] - mid[1]], T = [F[1], -F[0]]
   for (const k of [-1, 1]) quarried(new Face(c, (a, b, d) => S(m + k * (e + d), b, front - a), { mat: sandstone, marks: 1 }), 0, b0, deep + front, y1, { ...o, deep: 0.06, border: true, seed: 27 + k }); c.quad(S(m - e, y1, front), S(m + e, y1, front), S(m + e, y1, -deep), S(m - e, y1, -deep), sandstone, true)
   const p = S(m, b0, front); quarried(new Face(c, (a, b, d) => S(a, b, front + d), { mat: sandstone, marks: 1 }), m - e, b0, m + e, y1, { ...o, deep: 0.04, border: true, seed: 33, holes: [[m - w / 2, b0, m + w / 2, Math.min(y1, b0 + h)]] })
   figure(c, 'dancer-b', [p[0], b0, p[2]], T, F, w, sandstone, { fine: 0.05, error: 0.02, deep: 0.62 })
