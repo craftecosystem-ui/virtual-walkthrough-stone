@@ -39,7 +39,7 @@ export const arcWay = (pts) => Object.assign(new Way(pts), { bent: true })
  */
 export function run(c, way, line, { from = 0, to = way.long, step = 1.2, mat = sandstone, rough = 0, band = null, seed = 1, thin = 0, ends = true } = {}) {
   for (const g of way.legs) {
-    const a = Math.max(0, from - g.s), b = Math.min(g.l, to - g.s); if (b - a < 0.02) continue
+    const a = Math.max(0, from - g.s), b = Math.min(g.l, to - g.s); if (b - a < 0.002) continue
     const k0 = a < 1e-6 ? g.k0 : 0, k1 = b > g.l - 1e-6 ? g.k1 : 0, n = Math.max(1, Math.round((b - a) / step)), Bs = band ? [band].flat().map(where) : null, on = (y) => Bs?.find((b) => y > b.y0 && y < b.y1), many = line.length
     const knock = rough ? (t, j) => { const q = (g.s + t) * 1.7 + seed * 13, e = Math.sin(q) * 0.5 + Math.sin(q * 2.63 + 1) * 0.3 + Math.sin(q * 5.1 + j) * 0.2, chip = hash(Math.floor((g.s + t) / 0.21) + seed * 31 + Math.floor(j / 4) * 7) > 0.9 ? 1.4 : 0; return -rough * (0.35 + 0.35 * e + chip) } : () => 0
     const put = (i, j) => { const [d, y, nd] = line[j], u = i / n, t = (a - d * k0) * (1 - u) + (b + d * k1) * u, edge = j === 0 || j === many - 1 || i === 0 || i === n; let e = edge ? 0 : knock(a + (b - a) * u, j) * Math.max(0, nd); const B = !edge && on(y); if (B && B.raise) e += B.lift(g.s + t, y); return way.at(g, t, d + e, y) }

@@ -76,11 +76,12 @@ export function north({ cut, put, SKY, KIND }: Tools) {
   for (let b = 1; b < R.bays; b++) { const a = R.a0 + b * bay; put('frieze', { k: 'strip', p: on2(R.r0 - 0.1, a), q: on2(R.r1 + 0.1, a), w: 0.7 }, R.h - 0.85, R.h); for (const [p, q] of [[R.r0 - 0.1, R.r0 + 0.4], [R.r1 - 0.4, R.r1 + 0.1]]) if (!doors.some((d) => d.out.holds(...on2((p + q) / 2, a), -0.4))) put('frieze', { k: 'strip', p: on2(p, a), q: on2(q, a), w: 0.62 }, 0, R.h) }
   void flat
   for (const [r, top] of P.ANTE.steps) cut('ante', { k: 'poly', p: [...Array(8)].map((_, k) => polar(P.ANTE.c, r, k * 45)) }, P.ANTE.h - 0.1, top)
+  cut('ante', { k: 'circle', c: P.ANTE.c, r: P.ANTE.eye }, 6.6, SKY); cut('ante', { k: 'circle', c: P.ANTE.c, r: P.ANTE.mouth }, P.mountainY(...P.ANTE.c) - 1.5, SKY)
   const C = P.COLOSSUS, z = C.zc, tall = C.tall / 15
   cut('colossus', box(C.x0, z - C.half, C.x1, z + C.half), 0, SKY); cut('colossus', box(C.x1 - 0.2, z - C.niche, C.x1 + 0.1, z + C.niche), 0, C.nicheH); cut('colossus', P.NICHE, 0, (_, q) => C.nicheH + 2.5 * Math.sqrt(Math.max(0, 1 - ((q - z) / C.niche) ** 2)), { bent: true })
   for (const x of C.arches.x) for (const s of [-1, 1]) niche('colossus', 'colossus', [x, z + s * C.half], s < 0 ? 0 : 180, C.arches.half, C.arches.h, C.arches.deep); for (let i = 0; i < 12; i++) for (const s of [-1, 1]) high('colossus', [C.x0 + 2 + i * 2.7, z + s * C.half], s < 0 ? 0 : 180, 0.85, 9, 12.4)
   put('colossus', box(C.base, z - C.baseHalf, C.back + 0.5, z + C.baseHalf), 0, C.baseH); put('colossus', box(C.base + 0.6, z - 5.6 * tall, C.base + 6, z + 5.6 * tall), C.baseH, C.baseH + 3.2 * tall, KIND.work); put('colossus', box(C.base + 2.6, z - 3 * tall, C.base + 6, z + 3 * tall), C.baseH + 3.2 * tall, C.baseH + 11 * tall, KIND.work); put('colossus', disc(C.base + 4.2, z, 1.6 * tall), C.baseH + 11 * tall, C.baseH + 15 * tall, KIND.work)
-  const S = P.STAR; cut('star', disc(S.x, S.zc, S.r), 0, S.h); for (const [r, up] of P.STAR_COURSES) cut('star', disc(S.x, S.zc, r), S.h - 0.1, up); cut('star', disc(S.x, S.zc, S.eye), S.h + S.rise - 0.3, SKY); for (let a = 0; a < 360; a += 20) niche('star', 'star', polar([S.x, S.zc], S.r, a), a, 1.05, 4.2, 0.55, 0.5)
+  const S = P.STAR; cut('star', disc(S.x, S.zc, S.r), 0, S.h); for (const [r, up] of P.STAR_COURSES) cut('star', disc(S.x, S.zc, r), S.h - 0.1, up); cut('star', disc(S.x, S.zc, S.eye), S.h + S.rise - 0.3, SKY); cut('star', box(S.x - S.sky[0], S.zc - S.sky[2], S.x + S.sky[1], S.zc + S.sky[3]), P.mountainY(S.x, S.zc) - 0.7, SKY); for (let a = 0; a < 360; a += 20) niche('star', 'star', polar([S.x, S.zc], S.r, a), a, 1.05, 4.2, 0.55, 0.5)
 
   /* ---- the open courts */
   for (const w of P.WATERS) for (const [m, bed] of w.steps) cut(w.zone, w.shape(m), bed, 0.01, fine)

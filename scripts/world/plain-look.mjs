@@ -69,6 +69,7 @@ export const VIEWS = {
   'well-rock': { at: [...on2(27.5, 157.5), 352, 16, 0], lens: 74 },
   cell: { at: [...on2(39.4, 300), 300, 0, 0], lens: 66, people: [[...on2(39, 304), 0]] },
   reliefs: { at: [...on2(51, 45), 132, 5, 0], lens: 72, people: [[...on2(49.5, 56), 0], [...on2(53, 66), 0]] },
+  'dark-walls': { at: [51.6, -110.6, 296, 6, 0], lens: 84, people: [[46.6, -114.6, 0]] },
   dark: { at: [45.6, -115, 62, 8, 0], lens: 84, people: [[50.4, -111.4, 0]] },
   colossus: { at: [59.4, -113, 90, 14, 0], lens: 74, sun: 'gold', people: [[70, -118, 0], [84, -109, 0]] },
   'colossus-side': { at: [64, -101.4, 122, 14, 0], lens: 74, sun: 'gold', people: [[82, -107, 0], [74, -103, 0]] },

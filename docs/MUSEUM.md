@@ -109,7 +109,7 @@ names are in `ZONES`, the stands in `SLOTS`, the things to do in `STATIONS`.
 | `rim` | The Rim | a terrace 43 m up, over the whole palace | 3 |
 
 The numbers count each work once, in the room of its own stand. The workshop's fifteen pieces stand twice: in the
-Bazaar, where they are offered, and in a gallery (`src/stone/world/twins.ts`). There are 190 stands in all, 29 of them new and still free: nine on the Upper Walk, nine in the cells, five in the Quarry and three in each moon court (`EMPTY_NORTH` in `plan.ts` names the twenty of the north). The Cleft ends in the Ambulatory, and so does every room round the court: the hall to the
+Bazaar, where they are offered, and in a gallery (`src/stone/world/twins.ts`). There are 201 stands in all. New are the nine on the Upper Walk and twenty-seven in the north: nine in the cells, six in the Court of the Morning, five in the Quarry, four in the Court of the Moon, two in the Gallery of Reliefs and one in the Lotus Court (`EMPTY_NORTH` in `plan.ts` names them until their works come). The Cleft ends in the Ambulatory, and so does every room round the court: the hall to the
 north, the Nave and the Workshop on the east, the White Gallery and the Bazaar on the west, with a door between those two; the hall opens to the Descent and to a moon court on either side, and the Descent to
 the Star Chamber, the nine cells and the Gallery of Reliefs, which leads through the Dark Room to the Colossus. The courts and the wedges join these again
 (the Court of the Morning with the Ambulatory, the Dark Room and the Colossus; the Court of the Moon with the Ambulatory, the White Gallery and the Star Chamber;
