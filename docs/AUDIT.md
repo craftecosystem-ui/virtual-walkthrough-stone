@@ -30,11 +30,11 @@ Written on 23 December 2026, looking at the live museum and at the two older one
 
 ## Strategies
 
-**Realism.** The light is computed beforehand, so the cheapest gains are in surfaces and in life. Keep adding what moves by itself: cloth at the Bazaar, leaves on the terrace, lamps that lean when somebody runs past. Give each stone its own shine; metal in the demonstrations already has it.
+**Realism.** The light is computed beforehand, so the cheapest gains are in surfaces and in life. Cloth now hangs in the Bazaar and lifts as people pass. Keep adding what moves by itself: leaves on the terrace, lamps that lean when somebody runs past. Give each stone its own shine; metal in the demonstrations already has it.
 
 **Statues.** Replace the softest scans first, not the least famous. Ask the workshop for larger originals of its own fifteen pieces: they are the only works here for which better files can simply be requested.
 
-**The game.** The marks give a reason to explore. The next step is a reason to come back: one work a day to find by a detail, using the Mason's Eye game that exists.
+**The game.** The marks give a reason to explore, and the Mason's Eye already sets five new works to find each day. The loading screen now says so.
 
 **Selling.** In this order: confirm facts and prices, enter the payment keys, then send one test bill through each provider.
 

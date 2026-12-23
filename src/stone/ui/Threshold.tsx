@@ -20,7 +20,7 @@ export function Shell({ progress, children }: { progress: number; children?: Rea
     </div>
   )
 }
-const TIPS = [1, 2, 3, 4, 5, 6, 7].map((n) => `tip.${n}` as Key)
+const TIPS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `tip.${n}` as Key)
 /** Something worth knowing while the mountain loads; another every few seconds. */
 function Tip() {
   const [i, setI] = useState(() => Math.floor(Math.random() * TIPS.length)), { t } = useT()

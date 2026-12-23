@@ -192,6 +192,7 @@ export const en = {
   'tip.5': 'Walk at the pigeons in the court and see what they do.',
   'tip.6': 'Twelve masons’ marks are hidden here. Your passport holds the clues.',
   'tip.7': 'Any work opens when you stand near it and press Enter.',
+  'tip.8': 'The Mason’s Eye, a table in the court, sets five new works to find every day.',
   // more
   'more.title': 'More',
   'more.language': 'Language',
