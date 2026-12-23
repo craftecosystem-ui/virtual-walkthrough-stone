@@ -32,11 +32,11 @@ import { HOURS, type Light } from '../sky/sun'
 
 const V = THREE.Vector3
 type U = Record<string, THREE.IUniform>
-interface Chunk { zone: P.ZoneId | 'terrain' | 'land' | 'pillars'; mesh: THREE.Object3D; depth: THREE.Mesh | null; source: THREE.BufferGeometry }
-/** The hall's pillars are kept apart from its shell, but are seen with it. */
+interface Chunk { zone: P.ZoneId | 'terrain' | 'land' | 'pillars' | `${string}+`; mesh: THREE.Object3D; depth: THREE.Mesh | null; source: THREE.BufferGeometry }
+/** Stones that stand many times are kept apart from their room's shell (the hall's pillars, and `<room>+`), but are seen with it. */
 /** Rooms that stand in their own light before the doors open; the others follow, nearest first. */
 const FIRST = ['cleft', 'court']
-const roomOf = (z: Chunk['zone']) => (z === 'pillars' ? 'hall' : z) as P.ZoneId
+const roomOf = (z: Chunk['zone']) => (z === 'pillars' ? 'hall' : z.replace('+', '')) as P.ZoneId
 interface Manifest { chunks: Record<string, { file: string; verts: number; indices: number; lo: number[]; hi: number[]; ext: number }>; /** rooms lit point by point */ rooms?: Record<string, Lit>; probes: Record<string, number[][]>; albedo: number[][] }
 export interface Placed { piece: Piece; slot: P.Slot; root: THREE.Group; far: THREE.Object3D | null; near: THREE.Object3D | null; full: THREE.Object3D | null; uniforms: U; state: 0 | 1 | 2 | 3; radius: number; /** what touches the stand, as shown: centre x and z, half-width, half-depth */ foot: [number, number, number, number] | null; height: number; fade: number; used: number; /** when its files last could not be had */ lost: number }
 
@@ -216,15 +216,15 @@ export class Engine {
     return (l.coming ??= (this.row = this.row.then(() => (this.dead ? undefined : this.brighten(l)))).catch((e) => { console.warn(`[stone] ${l.id} stays in plain light for now`, e); l.failed = performance.now(); l.coming = null }))
   }
   private async brighten(l: Carved) {
-    const u = this.stoneU.get(l.id)!, own = (s: string) => s.replace('#define MAPPED 0', '#define MAPPED 1').replace('#define SHEETS 0', `#define SHEETS ${l.sheeted ? 1 : 0}`), mat = (u: U) => raw(own(S.STONE_VS), own(S.STONE_FS), u), walls = this.chunks.filter((c) => c.zone === l.id), pillars = this.chunks.find((c) => c.zone === 'pillars')
+    const u = this.stoneU.get(l.id)!, own = (s: string) => s.replace('#define MAPPED 0', '#define MAPPED 1').replace('#define SHEETS 0', `#define SHEETS ${l.sheeted ? 1 : 0}`), mat = (u: U) => raw(own(S.STONE_VS), own(S.STONE_FS), u), walls = this.chunks.filter((c) => c.zone === l.id), plain = this.chunks.find((c) => c.zone !== l.id && roomOf(c.zone) === l.id)
     const more = await l.load(this.gl, this.loader, (f) => this.rooms.take(f), u, mat); if (this.dead) return
     const far = raw(own(S.STONE_VS), S.FIRST_FS, { ...u, ...more }, { colorWrite: false }), lit = mat({ ...u, ...more })
     for (const c of walls) for (const m of c.mesh.children) { const x = new THREE.Mesh((m as THREE.Mesh).geometry, far); x.matrixAutoUpdate = false; x.matrix.copy(m.matrixWorld); x.renderOrder = -5; x.frustumCulled = m.frustumCulled; l.first.add(x) }
     // the walls' own program is ready before they change over: a room with no pillars would else have the page wait for it
     const trial = new THREE.Group(); if (walls[0]?.mesh.children[0]) trial.add(new THREE.Mesh((walls[0].mesh.children[0] as THREE.Mesh).geometry, lit))
     await Promise.all([l.group, l.first, trial].map((g) => this.gl.compileAsync(g, this.camera))).catch(() => {}); if (this.dead) return
-    // from here on in one go: the plain pillars go on casting shadows and bouncing the photograph's rays, but are not looked at any more
-    for (const c of walls) for (const m of c.mesh.children) (m as THREE.Mesh).material = lit; if (l.group.children.length && pillars) this.scene.remove(pillars.mesh)
+    // from here on in one go: the plain pillars, one of each where it stands, go on casting shadows and bouncing the photograph's rays, but are not looked at any more
+    for (const c of walls) for (const m of c.mesh.children) (m as THREE.Mesh).material = lit; if (l.group.children.length && plain) this.scene.remove(plain.mesh)
     this.scene.add(l.group, l.first); l.ready = true; this.rooms.spent(l.files); this.redoCubes(get().zone)
   }
   /** Rooms still in plain light that a jump to here waits for: this one, the court from the cleft and the sanctum, and the hall wherever it is near. What else shows through a doorway may change over later. */
