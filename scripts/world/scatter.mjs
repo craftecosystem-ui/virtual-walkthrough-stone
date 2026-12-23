@@ -1,6 +1,6 @@
 /**
  * Scanned boulders, cliffs, shrubs and ferns (Poly Haven, CC0): one light GLB each, and where every one of them stands.
- *   node scripts/world/scatter.mjs <folder of downloaded glTFs>
+ *   npx tsx scripts/world/scatter.mjs <folder of downloaded glTFs>
  */
 import fs from 'node:fs'
 import path from 'node:path'

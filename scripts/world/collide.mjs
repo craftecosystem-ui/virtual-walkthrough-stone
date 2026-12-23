@@ -1,7 +1,7 @@
 /**
  * What the visitor can touch -> public/world/touch.bin: the palace, the mountain's skin and its boulders, simplified to
  * a few centimetres, with the search tree already built so the browser only has to unpack it.
- *   node scripts/world/collide.mjs            after bake.mjs and scatter.mjs
+ *   npx tsx scripts/world/collide.mjs            after bake.mjs and scatter.mjs
  */
 import fs from 'node:fs'
 import path from 'node:path'
