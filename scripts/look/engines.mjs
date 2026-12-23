@@ -1,0 +1,37 @@
+/**
+ * The live pages and the museum in the engines of Chrome, Safari and Firefox, on a desk and on a phone. Playwright brings the engines; it is
+ * installed for the run only and is no part of the project.
+ *   npm i --no-save playwright && npx playwright install webkit && node scripts/look/engines.mjs webkit https://… out
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import * as pw from 'playwright'
+const [engine = 'webkit', base = 'https://carved-mountain.vercel.app', out = 'out'] = process.argv.slice(2), wrong = []
+fs.mkdirSync(out, { recursive: true })
+const say = (ok, what, more = '') => { console.log(ok ? 'ok   ' : 'WRONG', engine, what, more); if (!ok) wrong.push(what) }
+const b = await pw[engine].launch(engine === 'firefox' ? { firefoxUserPrefs: { 'webgl.force-enabled': true } } : engine === 'chromium' ? { channel: 'chrome' } : {})
+const phone = engine === 'firefox' ? null : pw.devices[engine === 'webkit' ? 'iPhone 15' : 'Pixel 7']
+for (const [size, options] of [['desk', { viewport: { width: 1360, height: 850 } }], ...(phone ? [['phone', phone]] : [])]) {
+  const c = await b.newContext({ ...options, reducedMotion: 'no-preference', locale: 'en-GB' })
+  for (const [n, url] of [['home', '/'], ['bazaar', '/bazaar'], ['credits', '/credits'], ['privacy', '/privacy']]) {
+    const p = await c.newPage(), errors = []; p.on('pageerror', (e) => errors.push(e.message.slice(0, 200)))
+    try {
+      await p.goto(base + url, { waitUntil: 'load', timeout: 60000 }); const h = await p.evaluate(() => document.documentElement.scrollHeight)
+      for (let y = 0; y < h; y += 700) { await p.evaluate((y) => scrollTo(0, y), y); await p.waitForTimeout(120) } await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(500)
+      const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), dead = await p.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth && i.getAttribute('src')).map((i) => i.src).slice(0, 4))
+      say(!errors.length && wide <= 1 && !dead.length, `${n} on a ${size}`, [...errors, wide > 1 ? `${wide} px too wide` : '', ...dead].filter(Boolean).join('; ')); await p.screenshot({ path: path.join(out, `${engine}-${size}-${n}.jpg`), type: 'jpeg', quality: 78, fullPage: n === 'home' })
+    } catch (e) { say(false, `${n} on a ${size}`, e.message.slice(0, 200)) }
+    await p.close()
+  }
+  const p = await c.newPage(), errors = []; p.on('pageerror', (e) => errors.push(e.message.slice(0, 300))); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)) })
+  try {
+    await p.goto(base + '/gallery?hour=day&lang=en&nolive&noanalytics', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(1200); await p.screenshot({ path: path.join(out, `${engine}-${size}-loading.jpg`), type: 'jpeg', quality: 80 })
+    await p.waitForFunction(() => window.__museum?.store.getState().stage === 'ready', null, { timeout: 120000, polling: 300 }); await p.waitForTimeout(1500); await p.screenshot({ path: path.join(out, `${engine}-${size}-door.jpg`), type: 'jpeg', quality: 80 })
+    await p.goto(base + '/gallery?hour=day&lang=en&nolive&noanalytics&autostart&noarrival', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', null, { timeout: 120000, polling: 300 }); await p.waitForTimeout(4000)
+    const z = await p.evaluate(() => window.__museum.engine.visitor.pos.z); await p.keyboard.down('KeyW'); await p.waitForTimeout(1500); await p.keyboard.up('KeyW'); const far = await p.evaluate((z) => Math.abs(window.__museum.engine.visitor.pos.z - z), z)
+    say(far > 0.8, `the museum opens and one can walk, on a ${size}`, far.toFixed(1) + ' m'); await p.screenshot({ path: path.join(out, `${engine}-${size}-inside.jpg`), type: 'jpeg', quality: 82 })
+    await p.evaluate(() => window.__museum.engine.openPiece('durga')); await p.waitForTimeout(4000); await p.screenshot({ path: path.join(out, `${engine}-${size}-work.jpg`), type: 'jpeg', quality: 82 })
+  } catch (e) { say(false, `the museum on a ${size}`, e.message.slice(0, 300)); await p.screenshot({ path: path.join(out, `${engine}-${size}-stuck.jpg`), type: 'jpeg', quality: 80 }).catch(() => {}) }
+  if (errors.length) console.log('      errors:', [...new Set(errors)].slice(0, 6).join(' | ')); await c.close()
+}
+await b.close(); console.log(wrong.length, 'wrong'); process.exit(wrong.length ? 1 : 0)
