@@ -59,7 +59,7 @@ try {
     }
     else if (act === 'film') await new Promise((r) => setTimeout(r, 9000))
     else if (act === 'lit') await new Promise((r) => setTimeout(r, 6000))
-    else if (act) { await q.keyboard.press(`Key${act.toUpperCase()}`); await new Promise((r) => setTimeout(r, 7000)) }
+    else if (act) { await q.keyboard.press(`Key${act.toUpperCase()}`); await new Promise((r) => setTimeout(r, 7000)); if (name === 'f-making') { const ok = await q.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /Model with the claw/.test(x.textContent)); b?.click(); return !!b }); if (!ok) console.log('making: no such step'); await new Promise((r) => setTimeout(r, 4500)) } }
     await sharp(await q.screenshot({ type: 'png' })).resize({ width: 1440 }).webp({ quality: 84 }).toFile(`${out}/${name}.webp`); console.log(name); await q.close()
   }
   if (!only || only.includes('film')) {
