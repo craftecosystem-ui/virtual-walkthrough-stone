@@ -24,7 +24,7 @@ try {
   await p.keyboard.press('m'); await wait(500); c = await S(); say(!c.locked, 'a panel gives the pointer back'); await shot('2-plan')
   await p.keyboard.press('Escape'); await wait(700); c = await S(); say(c.locked, 'closing it takes the mouse again')
   await go(8, 34, 0, 0); await wait(700); a = await S(); await hold(['KeyW'], 1500); c = await S(); const w = Math.hypot(c.x - a.x, c.z - a.z); await hold(['KeyW', 'ShiftLeft'], 1200); a = await S(); say(w > 1.8, 'W walks', w.toFixed(1) + ' m'); say(Math.hypot(c.x - a.x, c.z - a.z) > w, 'Shift runs', Math.hypot(c.x - a.x, c.z - a.z).toFixed(1) + ' m')
-  a = await S(); await p.keyboard.down('Space'); await wait(330); c = await S(); await p.keyboard.up('Space'); say(c.y - a.y > 0.5, 'Space jumps', (c.y - a.y).toFixed(2) + ' m'); await wait(900); c = await S(); say(c.floor && Math.abs(c.y - a.y) < 0.6, 'and lands')
+  a = await S(); await p.keyboard.down('Space'); await wait(330); c = await S(); await p.keyboard.up('Space'); say(c.y - a.y > 0.5, 'Space jumps', (c.y - a.y).toFixed(2) + ' m'); c = await till((q) => q.floor && Math.abs(q.y - a.y) < 0.6, 4000); say(c.floor && Math.abs(c.y - a.y) < 0.6, 'and lands')
   // the moat round the monolith: walk off the edge
   await go(12, 13, 0, -10); await wait(500); const M = await p.evaluate(() => window.__museum.engine.visitor.pos.z); await hold(['KeyW', 'ShiftLeft'], 900); for (let k = 0; k < 15; k++) { c = await S(); if (c.wet === 'swim' || c.wet === 'under') break; await wait(100) } say(c.wet === 'swim' || c.wet === 'under', 'running off the edge ends in the moat', `${c.wet} at ${c.y.toFixed(1)}, from z ${M.toFixed(1)}`); await wait(2900); c = await S(); say(c.wet === 'swim', 'and one floats', c.wet); await shot('3-afloat')
   await hold(['KeyC'], 1300); c = await S(); say(c.wet === 'under', 'C dives', c.y.toFixed(1)); await shot('4-under'); await hold(['Space'], 1800); c = await S(); say(c.wet === 'swim', 'Space rises')
@@ -44,9 +44,9 @@ try {
   const lit = await p.evaluate(() => window.__museum.engine.scene.children.filter((o) => o.visible).length); say(lit > 3, 'its surroundings stay', lit + ' things in sight')
   await p.keyboard.press('f'); await p.mouse.move(180, 420, { steps: 5 }); await wait(700); await shot('6-lamp'); await p.keyboard.press('Escape'); await wait(1100); c = await S(); say(c.phase === 'walk', 'Esc puts it down')
   // moments to have again, asked for as a visitor does: the passport, then a button
-  for (const [name, hour, there] of [['Pigeons in the court', 'day', (q) => q.z > 30 && q.z < 40], ['Evening in the Nave', 'gold', (q) => q.x > 40 && q.x < 52], ['Behind the great fall', 'day', (q) => q.z < -166], ['The Rim at sunset', 'gold', (q) => q.y > 8], ['The flight in', 'day', null]]) {
+  for (const [name, hour, there] of [['Pigeons in the court', 'day', (q) => q.z > 30 && q.z < 40 && q.up === 0 && q.flock[1] === 30], ['Evening in the Nave', 'gold', (q) => q.x > 40 && q.x < 52], ['Behind the great fall', 'day', (q) => q.z < -166], ['The Rim at sunset', 'gold', (q) => q.y > 8], ['The flight in', 'day', null]]) {
     await p.keyboard.press('k'); await wait(900); const hit = await p.evaluate((n) => { const q = [...document.querySelectorAll('.st-again button')].find((k) => k.textContent === n); q?.click(); return !!q }, name)
-    await wait(there ? 7500 : 2500); const at = await p.evaluate(() => { const m = window.__museum, s = m.store.getState(), v = m.engine.visitor.pos; return { x: v.x, y: v.y, z: v.z, hour: s.hour, playing: m.engine.film.playing } })
+    await wait(there ? 7500 : 2500); const at = await p.evaluate(() => { const m = window.__museum, s = m.store.getState(), v = m.engine.visitor.pos; return { x: v.x, y: v.y, z: v.z, up: m.engine.life.aloft, flock: m.engine.life.where, hour: s.hour, playing: m.engine.film.playing } })
     say(hit && at.hour === hour && (there ? there(at) && !at.playing : at.playing), `again: ${name}`, JSON.stringify(at)); await shot('7-' + name.toLowerCase().replaceAll(' ', '-'))
   }
 } finally { await b.close() }

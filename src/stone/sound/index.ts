@@ -33,7 +33,7 @@ const WIND: Record<Hour, number> = { day: 0.75, gold: 1, night: 0.4 }
  *  its river and the sanctum is meant to be almost silent, so those two stay. Steps, splashes and tools are not touched. */
 const LIFT: Record<RoomId, number> = { cleft: 1.6, court: 1.6, stepwell: 1, hall: 1.8, nave: 1.8, marble: 1.8, workshop: 1.8, bazaar: 2, rotunda: 1.8, sanctum: 1, rim: 1.4 }
 /** The air of a room under a roof, on top of the wind that finds its way in. */
-const AIR_IN: Record<RoomId, number> = { cleft: 1.4, court: 1.5, stepwell: 1, hall: 3, nave: 3.5, marble: 4, workshop: 4, bazaar: 5, rotunda: 3, sanctum: 1, rim: 1.2 }
+const AIR_IN: Record<RoomId, number> = { cleft: 1.4, court: 1.5, stepwell: 1, hall: 3, nave: 3.5, marble: 4, workshop: 4, bazaar: 8, rotunda: 3, sanctum: 1, rim: 1.2 }
 
 export class Soundscape {
   private ctx: BaseAudioContext | null = null

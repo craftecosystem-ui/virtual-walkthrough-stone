@@ -131,7 +131,7 @@ export function relive(id: MomentId) {
   const e = engine, m = MOMENTS.find((q) => q.id === id); if (!e || !m) return
   setPage({ sheet: null })
   if (id === 'arrival' && !getPrefs().still) return cut(() => { walk(); holdHour(m.hour); setPage({ film: 'arrival', paused: false }); e.film.hours = false; e.film.play(0, Math.min(ARRIVED, filmEnd())) })
-  travel(() => { holdHour(m.hour); if (m.at) e.teleport(...m.at); else goRoom(id === 'rim' ? 'rim' : 'cleft') })
+  travel(() => { holdHour(m.hour); if (id === 'pigeons') e.life?.settle(0); if (m.at) e.teleport(...m.at); else goRoom(id === 'rim' ? 'rim' : 'cleft') })
 }
 /** The studio's "play from here". */
 export function playFrom(t: number) { const e = engine; if (!e) return; cut(() => { walk(); setPage({ film: 'tour', paused: false, sheet: null }); e.film.hours = true; e.film.play(Math.max(0, Math.min(t, filmEnd() - 1)), filmEnd()) }) }

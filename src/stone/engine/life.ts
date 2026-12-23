@@ -97,6 +97,11 @@ export class Life {
   /** How many are in the air. */
   get aloft() { return this.birds.filter((b) => b.off >= 0).length }
 
+  /** Put the whole flock down on one patch at once; only while nobody sees it (the view is dark, or elsewhere). */
+  settle(p: number) { this.patch = p; this.birds.forEach((b, i) => { const [x, z] = this.spot(p, i); Object.assign(b, { x, z, tx: x, tz: z, off: -1, wait: 1 + 4 * hash(i + 0.5), peck: 0 }) }) }
+  /** The middle of the flock's patch. */
+  get where(): readonly [number, number] { return PATCHES[this.patch] }
+
   /** `day` is 1 in daylight and 0 at night; `walker` is the visitor's body, or null while nobody walks. */
   update(dt: number, day: number, walker: THREE.Vector3 | null, court: boolean, well: boolean, still: boolean) {
     this.ground.mesh.visible = court; this.sky.mesh.visible = (court || well) && day > 0.3 && !still; if (this.pool) this.pool.mesh.visible = well
