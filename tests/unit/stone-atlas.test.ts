@@ -14,6 +14,6 @@ test('the outline is the official one: what it holds, and what it does not', () 
 })
 test('every place on the map is in India, on a label, and drawn on the panel', () => {
   for (const p of PLACES) { assert.ok(inside(...p.at), p.name); for (const id of p.pieces) assert.ok(PIECES.find((q) => q.id === id)?.place.includes(p.name), `${p.name}: ${id}`); const [x, y] = project(...p.at); assert.ok(Math.abs(x) < MAP.w / 2 && Math.abs(y) < MAP.h / 2) }
-  assert.ok(LAND.left > -MAP.w / 2 + 2.4, 'room for the words'); assert.ok(walkable(MAP.x, MAP.z - 3))
+  assert.ok(LAND.left > -MAP.w / 2 + 2.4, 'room for the words'); assert.ok(walkable(MAP.x, MAP.z - 3, 0))
 })
 test('the film curve is undone without a fold', () => { for (let i = 1; i < BACK.length; i++) assert.ok(BACK[i] > BACK[i - 1]) })

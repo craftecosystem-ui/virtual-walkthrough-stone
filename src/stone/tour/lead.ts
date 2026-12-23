@@ -2,10 +2,13 @@
  * Leading somebody along a way. The visitor's legs are asked to walk to a point a few steps ahead of them, always one they can walk to in a
  * straight line; as they go the point runs on along the way, so that corners are rounded and nobody stops at each.
  */
+import type { Ground } from '../world/layout'
 import type { Route, Spot, Way } from '../world/way'
 
 const AHEAD = 3.2
 const flat = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z)
+/** Within so many metres of a place, and with no floor between: right under a stop upstairs one has not arrived. */
+export const by = (at: Spot, to: Spot, far: number, plan: Pick<Ground, 'parted'>) => flat(at, to) < far && !plan.parted(at, to)
 export const lengthOf = (from: Spot, path: readonly Spot[]) => path.reduce((n, p, i) => n + flat(p, i ? path[i - 1] : from), 0)
 
 export class Lead {

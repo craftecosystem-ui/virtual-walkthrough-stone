@@ -21,8 +21,8 @@ test('floor, height, room and water are what they were, at some four hundred tho
   for (const [x, z] of places()) {
     n++; const w = Old.walkable(x, z), g = Old.groundY(x, z), room = Old.zoneAt(x, z), pool = Old.poolAt(x, z)?.id
     // the one place put right: the plan had open floor where the portal's pillars stand
-    if (w && portal(x, z)) { shut++; if (New.walkable(x, z)) no('a pillar is open', x, z) } else if (New.walkable(x, z) !== w) no(w ? 'floor lost' : 'floor gained', x, z)
-    if (New.groundY(x, z) !== g) no('height', x, z); if (New.zoneAt(x, z) !== room) no('room', x, z); if (New.poolAt(x, z)?.id !== pool) no('water', x, z)
+    if (w && portal(x, z)) { shut++; if (New.MEANT.walkable(x, z)) no('a pillar is open', x, z) } else if (New.MEANT.walkable(x, z) !== w) no(w ? 'floor lost' : 'floor gained', x, z)
+    if (New.MEANT.groundY(x, z) !== g) no('height', x, z); if (New.MEANT.zoneAt(x, z) !== room) no('room', x, z); if (New.poolAt(x, z, g)?.id !== pool) no('water', x, z)
     for (const y of HEIGHTS) {
       if (n % 2 && New.zoneIn(x, y, z) !== Old.zoneIn(x, y, z)) no('room of a body', x, z, y)
       // told a height, the answer is the same but under the terrace, which is now a floor above others: below it one is in the cleft or the court, not on it
@@ -31,13 +31,13 @@ test('floor, height, room and water are what they were, at some four hundred tho
       if (!under && New.groundY(x, z, y) !== g) no('height at a height', x, z, y); if (under && New.groundY(x, z, y) > 6) no('the terrace from below', x, z, y)
       if (New.poolAt(x, z, y)?.id !== pool) no('water at a height', x, z, y)
     }
-    if (New.walkable(x, z, [], g) !== New.walkable(x, z)) no('floor at its own height', x, z, g)
-    if (New.walkable(x, z, [], g + 5) || New.walkable(x, z, [], g - 5)) no('floor five metres off', x, z)
+    if (New.walkable(x, z, g) !== New.MEANT.walkable(x, z)) no('floor at its own height', x, z, g)
+    if (New.walkable(x, z, g + 5) || New.walkable(x, z, g - 5)) no('floor five metres off', x, z)
   }
   assert.deepEqual(wrong, []); assert.ok(n > 400000, String(n)); assert.ok(shut > 0); console.log(`${n} places, ${HEIGHTS.length} heights; ${shut} of them in the two pillars`)
 })
 test('things in the way count as they did', () => {
   const round = New.SLOTS.map((s) => ({ x: s.x, z: s.z, r: s.r * 1.15 })), wrong: string[] = []
-  for (let x = -120.013; x < 118; x += 1.1) for (let z = -172.017; z < 132; z += 1.1) if (!portal(x, z) && New.walkable(x, z, round) !== Old.walkable(x, z, round)) wrong.push(`${x}, ${z}`)
+  for (let x = -120.013; x < 118; x += 1.1) for (let z = -172.017; z < 132; z += 1.1) if (!portal(x, z) && New.MEANT.walkable(x, z, round) !== Old.walkable(x, z, round)) wrong.push(`${x}, ${z}`)
   assert.deepEqual(wrong, [])
 })

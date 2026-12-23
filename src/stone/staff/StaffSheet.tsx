@@ -6,10 +6,11 @@ import { useT, type Key } from '../i18n'
 import { useDesk } from '../ui/desk'
 import { Drawer } from '../ui/Drawer'
 import { current, toast, visitPiece } from '../ui/session'
+import type { Pose } from '../world/before'
 import { placesOf } from '../world/twins'
 import { isStaff, lacking, studioLink, viewLink } from './needs'
 
-const here = (): [number, number, number, number] => { const v = current()?.visitor, d = 180 / Math.PI; return v ? [v.pos.x, v.pos.z, ((((v.yaw * d) % 360) + 360) % 360), v.pitch * d] : [0, 0, 0, 0] }
+const here = (): Pose => { const v = current()?.visitor, d = 180 / Math.PI; return v ? [v.pos.x, v.pos.z, ((((v.yaw * d) % 360) + 360) % 360), v.pitch * d, v.pos.y] : [0, 0, 0, 0, 0] }
 export function StaffSheet() {
   const { user } = useDesk(), { t, room, work } = useT(), pieces = useStone((s) => s.pieces), near = useStone((s) => s.near), zone = useStone((s) => s.zone), [at, setAt] = useState(here)
   useEffect(() => { const k = setInterval(() => setAt(here()), 300); return () => clearInterval(k) }, [])

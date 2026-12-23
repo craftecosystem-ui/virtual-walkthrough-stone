@@ -16,7 +16,7 @@ function reach(x: number, z: number) {
   const seen = new Map<number, [number, number]>(), todo: [number, number][] = [[Math.round(x / STEP), Math.round(z / STEP)]]
   while (todo.length) {
     const [i, j] = todo.pop()!, k = key(i, j)
-    if (seen.has(k) || !P.walkable(i * STEP, j * STEP, obstacles)) continue
+    if (seen.has(k) || !P.MEANT.walkable(i * STEP, j * STEP, obstacles)) continue
     seen.set(k, [i * STEP, j * STEP]); todo.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1])
   }
   return [...seen.values()]
@@ -24,12 +24,12 @@ function reach(x: number, z: number) {
 const cleft = P.ZONES.find((z) => z.id === 'cleft')!, palace = reach(cleft.arrive[0], cleft.arrive[1]), rimZone = P.ZONES.find((z) => z.id === 'rim')!, rim = reach(rimZone.arrive[0], rimZone.arrive[1])
 
 test('one can walk from the canyon to every room, and the terrace holds together above', () => {
-  const got = new Set(palace.map(([x, z]) => P.zoneAt(x, z)))
+  const got = new Set(palace.map(([x, z]) => P.MEANT.zoneAt(x, z)))
   assert.deepEqual(P.ZONES.map((z) => z.id).filter((z) => z !== 'rim' && !got.has(z)), [])
   assert.ok(rim.length > 500, `terrace ${rim.length} cells`)
 })
 test('every place to arrive is on walkable floor', () => {
-  for (const z of P.ZONES) assert.ok(P.walkable(z.arrive[0], z.arrive[1], obstacles), z.id)
+  for (const z of P.ZONES) assert.ok(P.walkable(z.arrive[0], z.arrive[1], z.floor, obstacles), z.id)
 })
 test('one can stand within reach of every sculpture', () => {
   const far = P.SLOTS.map((s) => [s.id, (s.zone === 'rim' ? rim : palace).reduce((m, [x, z]) => Math.min(m, Math.hypot(x - s.x, z - s.z)), 1e9) - s.r] as const).filter(([, d]) => d > 1.6)
@@ -56,11 +56,11 @@ test('no room is hidden while it can be seen (SEES, against the real walls)', as
   assert.ok(idx.length > 1e6, 'the palace was read')
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1))
   const bvh = new MeshBVH(g, { indirect: true } as never), miss = new Map<string, number>(); let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647)
-  const byZone = new Map<string, [number, number][]>(); for (const c of [...palace, ...rim]) { const z = P.zoneAt(c[0], c[1]), l = byZone.get(z); if (l) l.push(c); else byZone.set(z, [c]) }
+  const byZone = new Map<string, [number, number][]>(); for (const c of [...palace, ...rim]) { const z = P.MEANT.zoneAt(c[0], c[1]), l = byZone.get(z); if (l) l.push(c); else byZone.set(z, [c]) }
   const ray = new THREE.Ray(), behind = new Map<string, number>(), n0 = new THREE.Vector3(), at = new THREE.Vector3()
   for (const [zone, cells] of byZone) for (let n = 0; n < 12000; n++) {
     const [x, z] = cells[Math.floor(rnd() * cells.length)], y = rnd() * 1.3 - 0.45, a = rnd() * Math.PI * 2, c = Math.sqrt(Math.max(0, 1 - y * y))
-    ray.origin.set(x, P.groundY(x, z) + P.EYE, z); ray.direction.set(Math.cos(a) * c, y, Math.sin(a) * c).normalize()
+    ray.origin.set(x, P.MEANT.groundY(x, z) + P.EYE, z); ray.direction.set(Math.cos(a) * c, y, Math.sin(a) * c).normalize()
     const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h) continue
     const to = own[h.faceIndex!]
     // the renderer draws front faces only, so a surface met from behind is a hole in the palace
@@ -71,7 +71,7 @@ test('no room is hidden while it can be seen (SEES, against the real walls)', as
   }
   assert.deepEqual([...miss].filter(([, n]) => n > 1), [])
   // the film's camera keeps its distance from every wall, pillar and roof
-  const p = new THREE.Vector3(), film = (t: number, v: THREE.Vector3) => { v.fromArray(filmAt(KEYS, t).p); if (v.y < 14) v.y = Math.max(v.y, P.groundY(v.x, v.z) + 0.9) }, near: string[] = []
+  const p = new THREE.Vector3(), film = (t: number, v: THREE.Vector3) => { v.fromArray(filmAt(KEYS, t).p); if (v.y < 14) v.y = Math.max(v.y, P.groundY(v.x, v.z, v.y - 0.9) + 0.9) }, near: string[] = []
   for (let t = 0; t <= KEYS[KEYS.length - 1].t; t += 0.25) { film(t, p); const h = bvh.closestPointToPoint(p); if (h && h.distance < 0.5) near.push(`${t}s: ${h.distance.toFixed(2)} m at ${p.toArray().map((v) => v.toFixed(1))}, ${own[h.faceIndex]}`) }
   // and never crosses one
   const a = new THREE.Vector3(), cross: string[] = []; film(0, a)
@@ -85,5 +85,5 @@ test('no room is hidden while it can be seen (SEES, against the real walls)', as
 test('every moment to have again starts on a floor, in the room it is named for', async () => {
   const { MOMENTS } = await import('../../src/stone/world/moments'), plan = await import('../../src/stone/world/plan')
   const room = { pigeons: 'court', nave: 'nave', fall: 'stepwell' } as Record<string, string>
-  for (const m of MOMENTS) if (m.at) { assert.ok(plan.walkable(m.at[0], m.at[1]), m.id); assert.equal(plan.zoneAt(m.at[0], m.at[1]), room[m.id]) }
+  for (const m of MOMENTS) if (m.at) { assert.ok(plan.walkable(m.at[0], m.at[1], m.at[4]), m.id); assert.equal(plan.zoneAt(m.at[0], m.at[1], m.at[4]), room[m.id]) }
 })

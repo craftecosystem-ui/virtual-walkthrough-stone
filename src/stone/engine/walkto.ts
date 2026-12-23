@@ -32,12 +32,12 @@ export function aimAt(e: Engine, ndc: THREE.Vector2): Aim | null {
   }
   let best = Math.min(wall + 0.05, DEEP), hit: Aim | null = null
   // the stand under a work means the work, as its table did in the museum of clay
-  for (const s of e.placed.values()) { const y = groundY(s.slot.x, s.slot.z); for (const f of e.floorOf(s)) { const t = cylinder(o, d, f.x, f.z, f.r / 1.15, y, s.slot.y); if (t < best) { best = t; hit = { k: 'work', id: plainId(s.piece.id), far: false } } } }
-  for (const s of STATIONS) { const t = cylinder(o, d, s.x, s.z, s.r, 0, s.kind === 'making' ? 1.7 : 1.25); if (t < best && Math.abs(s.x - o.x) + Math.abs(s.z - o.z) < 60) { best = t; hit = { k: 'station', id: s.id } } }
+  for (const s of e.placed.values()) { const y = groundY(s.slot.x, s.slot.z, s.slot.y); for (const f of e.floorOf(s)) { const t = cylinder(o, d, f.x, f.z, f.r / 1.15, y, s.slot.y); if (t < best) { best = t; hit = { k: 'work', id: plainId(s.piece.id), far: false } } } }
+  for (const s of STATIONS) { const t = cylinder(o, d, s.x, s.z, s.r, s.y, s.y + (s.kind === 'making' ? 1.7 : 1.25)); if (t < best && Math.abs(s.x - o.x) + Math.abs(s.z - o.z) < 60) { best = t; hit = { k: 'station', id: s.id } } }
   if (hit) return hit
-  if (d.y < 0) for (const w of POOLS) { const t = (w.y - o.y) / d.y; if (o.y > w.y && t < wall && t < DEEP) { const p = o.clone().addScaledVector(d, t); if (poolAt(p.x, p.z) === w) return { k: 'floor', p, n: new V(0, 1, 0), wet: true } } }
+  if (d.y < 0) for (const w of POOLS) { const t = (w.y - o.y) / d.y; if (o.y > w.y && t < wall && t < DEEP) { const p = o.clone().addScaledVector(d, t); if (poolAt(p.x, p.z, p.y) === w) return { k: 'floor', p, n: new V(0, 1, 0), wet: true } } }
   if (wall === Infinity || !up) return null
-  const p = o.clone().addScaledVector(d, wall), w = poolAt(p.x, p.z); return { k: 'floor', p, n: face.clone(), wet: !!w && p.y < w.y }
+  const p = o.clone().addScaledVector(d, wall), w = poolAt(p.x, p.z, p.y); return { k: 'floor', p, n: face.clone(), wet: !!w && p.y < w.y }
 }
 
 const VS = /* glsl */ `${HEAD}in vec3 position;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;uniform vec3 cameraPosition;uniform vec3 uAt;uniform vec3 uN;uniform vec4 uK;out vec2 vP;

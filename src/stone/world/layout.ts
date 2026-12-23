@@ -59,15 +59,29 @@ export interface Climb { id: string; path: Place[] }
 /** Anywhere one can be on foot: a room, a door, a stair. */
 export interface Space<Z extends string = string> { id: string; kind: 'room' | 'door' | 'stair'; zone: Z; other?: Z; level: string; raised: boolean; /** a room in another's open air */ inner?: boolean; out: Outline; pad: number; h: number; /** all floors at a spot, lowest first */ floors: (x: number, z: number) => readonly number[] }
 
+/** The plan seen from straight above: the one floor it means for a spot, where no height is known. Only for what has none to give. */
+export interface Meant<Z extends string = string> {
+  groundY(x: number, z: number): number
+  walkable(x: number, z: number, obstacles?: readonly Disc[]): boolean
+  zoneAt(x: number, z: number): Z
+}
+/** Floors may lie over one another, so every question comes with a height: a caller without one does not compile. */
 export interface Ground<Z extends string = string> {
   readonly layout: Layout<Z>
   readonly spaces: readonly Space<Z>[]
-  /** Floor height. With a height, the floor one would stand on there; without, the one the plan gives the spot. */
-  groundY(x: number, z: number, y?: number): number
-  /** Whether one can stand there. With a height (of the feet), on a floor near it; without, on any. */
-  walkable(x: number, z: number, obstacles?: readonly Disc[], y?: number): boolean
-  /** The room a spot belongs to, walls and rock counted. With a height (of the feet or the eyes), on that level. */
-  zoneAt(x: number, z: number, y?: number): Z
+  /** The floor one would stand on there with one's feet at `y`: the highest that is no more than a big step above them. */
+  groundY(x: number, z: number, y: number): number
+  /** Whether one can stand there on a floor near `y`, the height of the feet. */
+  walkable(x: number, z: number, y: number, obstacles?: readonly Disc[]): boolean
+  /** The room a spot belongs to at a height (of the feet or the eyes), walls and rock counted. */
+  zoneAt(x: number, z: number, y: number): Z
+  /** The room something hangs or flies in: the one whose floor is under it. For lamps, sounds and cameras. */
+  zoneUnder(x: number, z: number, y: number): Z
+  /** Whether a floor lies between two places, so that they are far apart however near they look on the plan. */
+  parted(a: Place, b: Place): boolean
+  /** Whether a height lies in a room that is over the ground, and not in the open air above one. */
+  raisedAt(x: number, z: number, y: number): boolean
+  readonly meant: Meant<Z>
   /** Every floor one can stand on at a spot, lowest first. */
   floorsAt(x: number, z: number, obstacles?: readonly Disc[]): number[]
   /** A floor that lies between a height and what is below it. */
@@ -140,7 +154,7 @@ export function lay<Z extends string>(layout: Layout<Z>): Ground<Z> {
   const under = (l: readonly number[], y: number) => { let f = -Infinity; for (const v of l) if (v <= y + NEAR && v > f) f = v; return f }
 
   const free = (x: number, z: number, obstacles: readonly Disc[], f: number | undefined) => { for (const o of obstacles) if (Math.hypot(x - o.x, z - o.z) < o.r + 0.3 && (f === undefined || o.y0 === undefined || o.y1 === undefined || (f + TALL > o.y0 && f < o.y1))) return false; return true }
-  function walkable(x: number, z: number, obstacles: readonly Disc[] = [], y?: number): boolean {
+  function walkable(x: number, z: number, y?: number, obstacles: readonly Disc[] = []): boolean {
     const c = cell(x, z)
     for (const s of c.s) {
       if (!s.out.holds(x, z, s.pad)) continue
@@ -180,7 +194,11 @@ export function lay<Z extends string>(layout: Layout<Z>): Ground<Z> {
     let most = -Infinity, zone = layout.rooms[0].zone; for (const s of spaces) if (s.kind === 'room' && !s.raised) { const d = s.out.depth(x, z); if (d > most) { most = d; zone = s.zone } }
     return zone
   }
+  const zoneUnder = (x: number, z: number, y: number) => zoneAt(x, z, groundY(x, z, y - NEAR))
+  const raisedAt = (x: number, z: number, y: number) => cell(x, z).s.some((s) => s.raised && s.out.holds(x, z) && !holed(s, x, z) && s.floors(x, z).some((f) => y > f - 1 && y < f + s.h))
   const between = (x: number, z: number, low: number, y: number) => cell(x, z).s.some((s) => s.raised && s.out.holds(x, z) && s.floors(x, z).some((f) => f > low && f <= y + 0.1))
+
+  const parted = (a: Place, b: Place) => { const [low, top] = a.y < b.y ? [a, b] : [b, a]; return top.y - low.y >= NEAR && (between(top.x, top.z, low.y + 0.3, top.y) || between(low.x, low.z, low.y + 0.3, top.y)) }
 
   /* ---- the way from room to room. Rooms that run into one another are one; every door and stair is a link between two of them. */
   const own = new Map<string, string>(spaces.map((s) => [s.id, s.id])), root = (id: string): string => { const p = own.get(id)!; return p === id ? id : root(p) }
@@ -219,7 +237,8 @@ export function lay<Z extends string>(layout: Layout<Z>): Ground<Z> {
       for (const [m, c] of n.links) go(m, length([n.at, ...c.path]), [c])
     }
   }
-  return { layout, spaces, groundY, walkable, zoneAt, floorsAt, between, ways, stairs: climbs.map(({ id, path }) => ({ id, path })) }
+  const meant: Meant<Z> = { groundY: (x, z) => groundY(x, z), walkable: (x, z, obstacles) => walkable(x, z, undefined, obstacles), zoneAt: (x, z) => zoneAt(x, z) }
+  return { layout, spaces, groundY, walkable, zoneAt, zoneUnder, parted, raisedAt, meant, floorsAt, between, ways, stairs: climbs.map(({ id, path }) => ({ id, path })) }
 }
 
 /**
@@ -231,7 +250,7 @@ export function flood(g: Pick<Ground, 'walkable' | 'groundY' | 'stairs'>, from: 
   for (const o of obstacles) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = at(o.x + a * B, o.z + b * B), l = discs.get(k); if (l) l.push(o); else discs.set(k, [o]) }
   const seen = new Set<number>(), all: Place[] = [], ends = g.stairs.flatMap((c) => [[c.path[0], c.path[c.path.length - 1]], [c.path[c.path.length - 1], c.path[0]]] as const), columns = new Map<number, number[]>()
   const visit = (i: number, j: number, y: number) => {
-    const x = i * step, z = j * step, f = g.groundY(x, z, y); if (Math.abs(f - y) > 0.55 || !g.walkable(x, z, discs.get(at(x, z)) ?? [], f)) return
+    const x = i * step, z = j * step, f = g.groundY(x, z, y); if (Math.abs(f - y) > 0.55 || !g.walkable(x, z, f, discs.get(at(x, z)))) return
     const k = key(i, j, f), c = (i + 1024) * 2048 + j + 1024, l = columns.get(c); if (seen.has(k) || l?.some((v) => Math.abs(v - f) < NEAR)) return
     seen.add(k); if (l) l.push(f); else columns.set(c, [f]); all.push({ x, y: f, z })
   }

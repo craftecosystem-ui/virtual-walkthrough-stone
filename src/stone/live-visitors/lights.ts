@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import type { Engine } from '../engine/engine'
 import { get } from '../engine/state'
-import { groundY, SEES, zoneAt } from '../world/plan'
+import { groundY, parted, SEES, zoneAt } from '../world/plan'
 import { LIVE } from './protocol'
 import type { Peer } from './session'
 
@@ -18,7 +18,7 @@ export class Lights {
   private g = new THREE.InstancedBufferGeometry()
   private at = new THREE.InstancedBufferAttribute(new Float32Array(LIVE.most * 4), 4)
   private look = new THREE.InstancedBufferAttribute(new Float32Array(LIVE.most * 4), 4)
-  private seen = new Map<string, { x: number; z: number; k: number }>()
+  private seen = new Map<string, { x: number; y: number; z: number; k: number }>()
   private last = 0
   constructor(private e: Engine, private peers: () => Iterable<Peer>) {
     const quad = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]
@@ -33,10 +33,10 @@ export class Lights {
     this.last = now; const eye = this.e.camera.position, zone = get().zone, sees = SEES[zone], still = get().still, here = new Set<string>(); let n = 0
     for (const p of [...this.peers()].filter((q) => q.placed).sort((a, b) => Number(b.docent) - Number(a.docent) || Math.hypot(a.x - eye.x, a.z - eye.z) - Math.hypot(b.x - eye.x, b.z - eye.z))) {
       if (n >= LIVE.most) break
-      here.add(p.id); let s = this.seen.get(p.id); if (!s) this.seen.set(p.id, (s = { x: p.x, z: p.z, k: 0 }))
-      const far = Math.hypot(p.x - s.x, p.z - s.z) > 9; if (far) { s.x = p.x; s.z = p.z; s.k = 0 } // went by the plan, not on foot
+      here.add(p.id); let s = this.seen.get(p.id); if (!s) this.seen.set(p.id, (s = { x: p.x, y: p.y, z: p.z, k: 0 }))
+      const far = Math.hypot(p.x - s.x, p.z - s.z) > 9 || parted(p, s); s.y = p.y; if (far) { s.x = p.x; s.z = p.z; s.k = 0 } // went by the plan, not on foot
       const g = 1 - Math.exp(-dt * 5); s.x += (p.x - s.x) * g; s.z += (p.z - s.z) * g
-      const z = zoneAt(s.x, s.z), d = Math.hypot(s.x - eye.x, s.z - eye.z), y = groundY(s.x, s.z); s.k = Math.min(1, s.k + dt * 1.2)
+      const y = groundY(s.x, s.z, s.y), z = zoneAt(s.x, s.z, y), d = Math.hypot(s.x - eye.x, s.z - eye.z); s.k = Math.min(1, s.k + dt * 1.2)
       if (!Number.isFinite(y) || !sees.includes(z) || d > 90) continue
       let a = 0; for (const c of p.id) a = (a * 31 + c.charCodeAt(0)) % 997
       const breath = still ? 1 : 1 + 0.08 * Math.sin(now * 0.0016 + a), close = THREE.MathUtils.smoothstep(d, 1.1, 3), k = (s.k * breath * close * (p.docent ? 1.5 : 1)) / Math.max(0.2, this.e.expo), col = p.docent ? [1, 0.55, 0.18] : [[1, 0.74, 0.44], [0.95, 0.8, 0.62], [1, 0.66, 0.4]][a % 3]

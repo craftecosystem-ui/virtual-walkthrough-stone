@@ -1,7 +1,7 @@
 /** Who else is here, and the tours: follows the protocol, keeps the state the page shows, and touches neither the network nor the 3D itself. */
 import { docentKeys, isObj, limiter, LIVE, publicKey, readPlace, readSigned, rid, sign, signedBy, tidy, tidyName, type Claims, type Kind, type Meta, type Status, type Wire } from './protocol'
 
-export interface Peer { id: string; x: number; z: number; yaw: number; /** has said where it stands */ placed: boolean; at: number; name: string; hand: boolean; joined: string | null; docent: boolean }
+export interface Peer { id: string; x: number; /** height of the feet */ y: number; z: number; yaw: number; /** has said where it stands */ placed: boolean; at: number; name: string; hand: boolean; joined: string | null; docent: boolean }
 export interface Line { mid: string; from: string; name: string; text: string; docent: boolean }
 export interface Tour { id: string; name: string; lost: boolean }
 export interface View {
@@ -16,7 +16,7 @@ export interface View {
 export interface World {
   room: string
   /** where the visitor stands, or null while they are not walking */
-  here(): { x: number; z: number; yaw: number } | null
+  here(): { x: number; y: number; z: number; yaw: number } | null
   /** the work they have open */
   open(): string | null
   name(): string
@@ -34,7 +34,7 @@ export class LiveSession {
   private known = new Map<string, Known>()
   private asked = new Map<string, Promise<Claims | null>>()
   private subs = new Set<() => void>()
-  private sent = { x: NaN, z: NaN, yaw: NaN, at: -1e9 }
+  private sent = { x: NaN, y: NaN, z: NaN, yaw: NaN, at: -1e9 }
   private host: { tour: string; key: CryptoKey; token: string; exp: number; seq: number; at: number; focus: string | null; renewing: boolean } | null = null
   private mine: number[] = []
   private floods = limiter(8, LIVE.chatWindowMs)
@@ -61,7 +61,7 @@ export class LiveSession {
     for (const id of this.peers.keys()) if (!all.has(id)) this.peers.delete(id)
     for (const [id, m] of all) {
       if (id === this.id || id.length > 32) continue
-      const p = this.peers.get(id) ?? { id, x: 0, z: 0, yaw: 0, placed: false, at: this.w.now(), name: '', hand: false, joined: null, docent: false }
+      const p = this.peers.get(id) ?? { id, x: 0, y: 0, z: 0, yaw: 0, placed: false, at: this.w.now(), name: '', hand: false, joined: null, docent: false }
       p.name = tidyName(m.name); p.hand = !!m.hand; p.joined = typeof m.joined === 'string' ? m.joined : null; p.at = this.w.now(); this.peers.set(id, p)
     }
     for (const t of this.known.values()) { const p = this.peers.get(t.from); if (p) { p.docent = true; p.name = t.name } }
@@ -171,8 +171,8 @@ export class LiveSession {
     if (this.closed || this.view.status !== 'online') return
     const now = this.w.now(), at = this.w.here(), h = this.host
     if (at) {
-      const s = this.sent, moved = !(Math.hypot(at.x - s.x, at.z - s.z) < 0.05 && Math.abs(at.yaw - s.yaw) < 0.04)
-      if (now - s.at >= (moved ? LIVE.posMs : LIVE.idleMs)) { this.sent = { ...at, at: now }; const q = { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100, y: Math.round(at.yaw * 100) / 100 }; if (h) void this.say('at', h.focus ? { ...q, id: h.focus } : q); else this.wire.send('p', { id: this.id, ...q }) }
+      const s = this.sent, moved = !(Math.hypot(at.x - s.x, at.z - s.z) < 0.05 && Math.abs(at.y - s.y) < 0.5 && Math.abs(at.yaw - s.yaw) < 0.04)
+      if (now - s.at >= (moved ? LIVE.posMs : LIVE.idleMs)) { this.sent = { ...at, at: now }; const q = { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100, y: Math.round(at.yaw * 100) / 100, h: Math.round(at.y * 100) / 100 }; if (h) void this.say('at', h.focus ? { ...q, id: h.focus } : q); else this.wire.send('p', { id: this.id, ...q }) }
     }
     if (h) { if (now - h.at >= LIVE.announceMs) { void this.announce(); if (h.exp * 1000 - now < 600_000) void this.renew() } const o = this.w.open(); if (o !== h.focus) { h.focus = o; void this.say('focus', o ? { id: o } : {}) } }
     for (const p of this.peers.values()) if (p.placed && now - p.at > LIVE.staleMs) p.placed = false

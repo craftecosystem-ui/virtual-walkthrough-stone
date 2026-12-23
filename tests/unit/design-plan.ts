@@ -56,5 +56,5 @@ export const DESIGN: Layout = { rooms, doors, stairs, solids, meets: [['bridge',
 /** What stands in each place today, on the stand it has today, turned as the new plan turns it. */
 const shown = bundledContent().pieces, on = new Map(shown.flatMap((p) => placesOf(p, shown).map((s) => [s.id, standUnder(p, s)] as const)))
 export const STANDS: Stood[] = [...D.PLACES, ...D.STATIONS, ...D.MORE].map((s) => ({ id: s.id, x: s.x, z: s.z, r: s.r, rounds: on.has(s.id) ? rounds({ ...s, yaw: s.yaw ?? 0 }, on.get(s.id)!, Infinity) : undefined, zone: s.id.startsWith('cloister') ? 'ring' : s.zone, y: s.zone === 'upper' ? D.RING.up : s.zone === 'rim' ? P.RIM.y : 0 }))
-export const ENTRANCE = { x: 0, y: P.groundY(0, 122), z: 122 }
+export const ENTRANCE = { x: 0, y: P.MEANT.groundY(0, 122), z: 122 }
 export const onC1 = (r: number, az: number) => polar(C1, r, az)

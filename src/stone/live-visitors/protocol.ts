@@ -2,7 +2,7 @@
  * What visitors' browsers say to each other, without network or page, so the tests can hold both ends.
  *
  *  presence        by a random id for the tab: { name, hand, joined, docent }. A name is sent only by someone on a tour.
- *  broadcast 'p'   { id, x, z, y }  where a visitor stands: five times a second while walking, every four seconds otherwise
+ *  broadcast 'p'   { id, x, z, y, h }  where a visitor stands, which way they look (y) and the height of their feet (h; an older page sends none): five times a second while walking, every four seconds otherwise
  *  broadcast 'chat' { tour, mid, from, text }
  *  broadcast 'd'   { tour, from, seq, t, k, d, s }  a docent's message, signed. k: announce, at, focus, mute, lower, chat, end
  *
@@ -10,6 +10,8 @@
  * pair; the server binds the public half to a signed-in curator (src/server/handlers/live.ts); followers ask the server about
  * that token once and then check every message against the key. Numbers only go up, so an old message cannot be played again.
  */
+import { MEANT } from '../world/plan'
+
 export const LIVE = { posMs: 200, idleMs: 4000, staleMs: 20_000, announceMs: 8000, lostMs: 24_000, goneMs: 90_000, chatEveryMs: 1500, chatBurst: 5, chatWindowMs: 20_000, chatLength: 240, chatKept: 60, most: 40 }
 
 export interface Meta { name?: string; hand?: boolean; joined?: string | null; docent?: string | null }
@@ -33,9 +35,9 @@ export function readSigned(m: unknown): Signed | null {
   if (tour.length > 32 || from.length > 32 || d.length > 4096 || s.length > 200 || !['announce', 'at', 'focus', 'mute', 'lower', 'chat', 'end'].includes(k as string)) return null
   return { tour, from, seq: seq as number, t: t as number, k: k as Kind, d, s }
 }
-/** A place inside the mountain, or null. */
-export function readPlace(m: Record<string, unknown>): { x: number; z: number; yaw: number } | null {
-  const x = Number(m.x), z = Number(m.z), yaw = Number(m.y); return Number.isFinite(x) && Number.isFinite(z) && Number.isFinite(yaw) && Math.abs(x) < 200 && Math.abs(z) < 250 ? { x, z, yaw } : null
+/** A place inside the mountain, or null. Without a height worth believing it is on the floor the plan means there. */
+export function readPlace(m: Record<string, unknown>): { x: number; y: number; z: number; yaw: number } | null {
+  const x = Number(m.x), z = Number(m.z), yaw = Number(m.y), y = typeof m.h === 'number' && Math.abs(m.h) < 100 ? m.h : MEANT.groundY(x, z); return Number.isFinite(x) && Number.isFinite(z) && Number.isFinite(yaw) && Math.abs(x) < 200 && Math.abs(z) < 250 ? { x, y, z, yaw } : null
 }
 
 /* ---- keys */

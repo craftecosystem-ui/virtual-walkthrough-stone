@@ -14,7 +14,7 @@ import { Stroll, Way, type Spot } from '../../src/stone/world/way'
 const obs = P.SLOTS.map((s) => ({ x: s.x, z: s.z, r: s.r * 1.15 })), places = placesFor(PIECES, obs)
 test('every stop has a place to stand, in the room it speaks of, and every room is on the tour', () => {
   assert.equal(places.length, STOPS.length)
-  for (const p of places) { assert.ok(P.walkable(p.pose[0], p.pose[1], obs), JSON.stringify(p.stop)); assert.equal(P.zoneAt(p.pose[0], p.pose[1]), p.zone, JSON.stringify(p.stop)) }
+  for (const p of places) { assert.ok(P.walkable(p.pose[0], p.pose[1], p.pose[4], obs), JSON.stringify(p.stop)); assert.equal(P.zoneAt(p.pose[0], p.pose[1], p.pose[4]), p.zone, JSON.stringify(p.stop)) }
   assert.deepEqual(new Set(places.map((p) => p.zone)), new Set(P.ZONES.map((z) => z.id)))
 })
 test('a work put away is passed over; the words are the museum’s own', () => {
@@ -24,8 +24,8 @@ test('a work put away is passed over; the words are the museum’s own', () => {
 })
 test('on foot from stop to stop, dry, without a corner cut into the stone', async () => {
   const c = await openCollider(new Uint8Array(fs.readFileSync('public/world/touch.bin')).buffer)
-  c.posts = [...P.SLOTS.map((s) => ({ x: s.x, z: s.z, r: s.r * 1.15, y0: P.groundY(s.x, s.z) - 0.2, y1: s.y + 2 })), ...P.STATIONS.filter((s) => s.kind === 'making').map((s) => ({ x: s.x, z: s.z, r: s.r, y0: -0.2, y1: 2.6 }))]
-  const way = new Way(c), at = (p: (typeof places)[number]): Spot => ({ x: p.pose[0], y: P.groundY(p.pose[0], p.pose[1]), z: p.pose[1] }), bad: string[] = [], log: string[] = []; let foot = 0
+  c.posts = [...P.SLOTS.map((s) => ({ x: s.x, z: s.z, r: s.r * 1.15, y0: P.groundY(s.x, s.z, s.y) - 0.2, y1: s.y + 2 })), ...P.STATIONS.filter((s) => s.kind === 'making').map((s) => ({ x: s.x, z: s.z, r: s.r, y0: -0.2, y1: 2.6 }))]
+  const way = new Way(c), at = (p: (typeof places)[number]): Spot => ({ x: p.pose[0], y: p.pose[4], z: p.pose[1] }), bad: string[] = [], log: string[] = []; let foot = 0
   for (let k = 1; k < places.length; k++) {
     const a = places[k - 1], b = places[k], name = `${JSON.stringify(a.stop)} to ${JSON.stringify(b.stop)}`; if (b.zone === 'rim') continue // up a stair no foot can climb: the tour cuts
     const body = new Body(c); body.place(at(a).x, at(a).y, at(a).z); const r = way.find(body.p, at(b)); if (!r?.whole) { log.push(`${name}: no way`); continue }

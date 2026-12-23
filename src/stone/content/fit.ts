@@ -37,7 +37,7 @@ export const obstacles = (p: Sized, s: Slot): Disc[] => rounds(s, standUnder(p, 
 
 /** The stands of a whole collection, second places too, as a body meets them; an empty slot keeps the room of a plain stand. For robots and tests. */
 export function standing(pieces: readonly (Sized & { id: string; slot: string })[]): (Disc & { y0: number; y1: number })[] {
-  const used = pieces.flatMap((p) => placesOf(p, pieces).map((s) => ({ s, on: obstacles(p, s), top: s.y + p.height }))), taken = new Set(used.map((u) => u.s.id)), foot = (s: Slot) => groundY(s.x, s.z) - 0.2
+  const used = pieces.flatMap((p) => placesOf(p, pieces).map((s) => ({ s, on: obstacles(p, s), top: s.y + p.height }))), taken = new Set(used.map((u) => u.s.id)), foot = (s: Slot) => groundY(s.x, s.z, s.y) - 0.2
   return [...used.flatMap((u) => u.on.map(({ x, z, r }) => ({ x, z, r, y0: foot(u.s), y1: u.top }))), ...SLOTS.filter((s) => !taken.has(s.id)).map((s) => ({ x: s.x, z: s.z, r: s.r * 1.15, y0: foot(s), y1: s.y + 2 }))]
 }
 
@@ -89,14 +89,14 @@ export function unreachable(pieces: readonly Placed[], also: Disc[] = []): { roo
   const near = walkFrom([...also, ...pieces.flatMap((p) => (SLOT_BY_ID[p.slot] ? obstacles(p, SLOT_BY_ID[p.slot]) : []))])
   // against the empty building: a place entered through a door that moves the visitor (the rim) is judged by that door
   empty ??= walkFrom([])
-  const shut = (x: number, z: number) => empty!(x, z, 1) && !near(x, z, 1)
+  const shut = (x: number, z: number, y: number) => empty!(x, z, 1, y) && !near(x, z, 1, y)
   return {
-    rooms: ZONES.filter((z) => shut(z.arrive[0], z.arrive[1]) || (z.id === 'rim' && shut(...RIM.door))).map((z) => z.name),
-    pieces: pieces.filter((p) => { const s = SLOT_BY_ID[p.slot]; return s && !obstacles(p, s).some((o) => near(o.x, o.z, o.r + 3)) }).map((p) => p.id),
+    rooms: ZONES.filter((z) => shut(z.arrive[0], z.arrive[1], z.floor) || (z.id === 'rim' && shut(...RIM.door, 0))).map((z) => z.name),
+    pieces: pieces.filter((p) => { const s = SLOT_BY_ID[p.slot]; return s && !obstacles(p, s).some((o) => near(o.x, o.z, o.r + 3, groundY(s.x, s.z, s.y))) }).map((p) => p.id),
   }
 }
 
-type Near = (x: number, z: number, r: number) => boolean
+type Near = (x: number, z: number, r: number, y: number) => boolean
 let empty: Near | undefined
 /** Walks everywhere the entrance leads to; the answer tells whether any of it lies within r of a point. */
-const walkFrom = (obs: Disc[]): Near => { const [x, z] = ZONES[0].arrive; return flood(MUSEUM, [{ x, y: groundY(x, z), z }], 0.5, obs).near }
+const walkFrom = (obs: Disc[]): Near => { const { arrive: [x, z], floor } = ZONES[0]; return flood(MUSEUM, [{ x, y: groundY(x, z, floor), z }], 0.5, obs).near }
