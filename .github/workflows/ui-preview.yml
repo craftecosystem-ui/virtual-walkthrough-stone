@@ -1,0 +1,64 @@
+# For a branch named ui/…: builds the site as it stands on the branch, starts it on a Mac runner, which has a graphics chip, and
+# photographs the interface in every state. The same pictures of the museum of clay are taken beside them. No secrets, no shared database.
+name: ui-preview
+
+on:
+  push:
+    branches: ['ui/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+  CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+
+jobs:
+  stone:
+    name: ${{ matrix.what }}
+    runs-on: macos-15
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [desk, phone, engines, play]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: |
+          nohup npm run start -- -p 3000 > next-start.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:3000/ >/dev/null && exit 0; sleep 2; done
+          cat next-start.log; exit 1
+      - if: matrix.what == 'desk' || matrix.what == 'phone'
+        run: node scripts/look/ui.mjs http://localhost:3000 out stone ${{ matrix.what }}
+      - if: matrix.what == 'play'
+        run: node scripts/look/play.mjs http://localhost:3000 out
+      - if: matrix.what == 'engines'
+        run: |
+          mkdir -p ../engines && npm i --no-save --ignore-scripts --prefix ../engines playwright@1.66.1
+          cp scripts/look/engines.mjs ../engines/ && cd ../engines && npx playwright install webkit
+          node engines.mjs chromium http://localhost:3000 "$GITHUB_WORKSPACE/out"; one=$?
+          node engines.mjs webkit http://localhost:3000 "$GITHUB_WORKSPACE/out"; exit $((one + $?))
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'ui-${{ matrix.what }}', path: out, if-no-files-found: ignore, retention-days: 7 }
+
+  clay:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: node scripts/look/ui.mjs https://clay-traditions.vercel.app out clay
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: ui-clay, path: out, if-no-files-found: ignore, retention-days: 7 }
