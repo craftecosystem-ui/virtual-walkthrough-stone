@@ -16,11 +16,11 @@ for (const [k, c] of Object.entries(chunks)) {
 }
 const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1))
 const spots = [], bvh = new MeshBVH(g, { indirect: true }), cells = {}, ray = new THREE.Ray(), found = new Map(), front = new Map(), seen = {}
-for (let x = -100; x <= 118; x += 0.4) for (let z = -175; z <= 135; z += 0.4) if (P.walkable(x, z)) (cells[P.zoneAt(x, z)] ??= []).push([x, z])
+for (let x = Math.floor(P.REACH.x0); x <= P.REACH.x1; x += 0.4) for (let z = Math.floor(P.REACH.z0); z <= P.REACH.z1; z += 0.4) for (const y of P.floorsAt(x, z)) (cells[P.zoneAt(x, z, y + 1)] ??= []).push([x, y, z])
 let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
 for (const [zone, cs] of Object.entries(cells)) for (let n = 0; n < rays; n++) {
-  const [x, z] = cs[Math.floor(rnd() * cs.length)], y = rnd() * 1.4 - 0.45, a = rnd() * Math.PI * 2, c = Math.sqrt(Math.max(0, 1 - y * y))
-  ray.origin.set(x, P.groundY(x, z) + P.EYE, z); ray.direction.set(Math.cos(a) * c, y, Math.sin(a) * c).normalize()
+  const [x, f, z] = cs[Math.floor(rnd() * cs.length)], y = rnd() * 1.4 - 0.45, a = rnd() * Math.PI * 2, c = Math.sqrt(Math.max(0, 1 - y * y))
+  ray.origin.set(x, f + P.EYE, z); ray.direction.set(Math.cos(a) * c, y, Math.sin(a) * c).normalize()
   const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h) continue
   const [k, lines] = own[h.faceIndex], key = `${k} line ${lines.join(' < ')}`; if (h.face.normal.dot(ray.direction) <= 0.02) { front.set(key, (front.get(key) ?? 0) + 1); continue }
   const e = found.get(key) ?? { n: 0, from: {}, at: h.point.toArray().map((v) => +v.toFixed(1)) }

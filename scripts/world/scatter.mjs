@@ -43,12 +43,12 @@ await Promise.all(Object.entries(PROPS).map(async ([name, [tris, px, pick, plant
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
 // x, y, z, scale, turn, lean, tint
 const put = (n, set, x, y, z, s, turn = rnd() * 6.283, lean = 0) => out[n].at[set].push(...[x, y, z, s, turn, lean, 0.82 + rnd() * 0.36].map((v) => +v.toFixed(3)))
-const W = P.WELL, C = P.COURT, G = P.MARBLE, hole = (x, z, m) => (Math.abs(x) < C.x + m && Math.abs(z) < C.z + m) || (Math.abs(x) < W.half + m && Math.abs(z - W.zc) < W.half + m) || (z > C.z && z < P.CLEFT.z0 + 4 && Math.abs(x - P.cleftX(z)) < P.cleftHalf(z) + m * 0.6) || (Math.abs(Math.abs(x) - P.SIDE.sky[0]) < P.SIDE.sky[1] + 1 + m && Math.abs(z - P.SIDE.zc) < P.SIDE.sky[3] + m) || P.HALL.wells.some(([a, b]) => Math.hypot(x - a, z - b) < 5 + m) || (x < G.x0 + m && x > G.domeX - 8 && Math.abs(z - G.zc) < 5 + m)
+const W = P.WELL
 const slope = (x, z) => Math.hypot(landY(x + 1, z) - landY(x - 1, z), landY(x, z + 1) - landY(x, z - 1)) / 2
 const clump = (x, z) => 0.5 + 0.5 * Math.sin(x * 0.061 + 2 * Math.sin(z * 0.037)) * Math.cos(z * 0.071 + 1.6 * Math.sin(x * 0.043))
 const rocks = ['namaqualand_boulder_02', 'namaqualand_boulder_03', 'namaqualand_boulder_04']
 for (let k = 0; k < 5200; k++) {
-  const r = 30 + 250 * rnd() ** 0.8, a = rnd() * 6.283, x = Math.sin(a) * r, z = Math.cos(a) * r * 1.1 - 40, q = rnd(), s = slope(x, z); if (hole(x, z, 3.2)) continue
+  const r = 30 + 250 * rnd() ** 0.8, a = rnd() * 6.283, x = Math.sin(a) * r, z = Math.cos(a) * r * 1.1 - 40, q = rnd(), s = slope(x, z); if (P.underSky(x, z, 3.2)) continue
   const y = Math.min(landY(x, z), landY(x + 1.2, z), landY(x - 1.2, z), landY(x, z + 1.2), landY(x, z - 1.2)), c = clump(x, z)
   if (q < 0.10 && c < 0.55) { const big = rnd() ** 4; put(rocks[k % 3], 'out', x, y - 0.25 - big, z, 0.5 + 0.8 * rnd() + 3.2 * big, undefined, (rnd() - 0.5) * 0.5) }
   else if (q >= 0.1 && q < 0.38 && s < 0.9 && rnd() < c * c * 1.3) put('wild_rooibos_bush', 'out', x, y - 0.05, z, 1.3 + 1.5 * rnd())

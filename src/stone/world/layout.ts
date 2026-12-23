@@ -53,11 +53,11 @@ export interface Layout<Z extends string = string> {
 }
 export interface Disc { x: number; z: number; r: number; /** foot and head, when it does not reach through every floor */ y0?: number; y1?: number }
 export interface Place { x: number; y: number; z: number }
-/** One stair of a way: from the floor at one end, along its steps, to the floor at the other. */
+/** One stair or door of a way: from the floor at one end, along its steps, to the floor at the other. */
 export interface Climb { id: string; path: Place[] }
 
 /** Anywhere one can be on foot: a room, a door, a stair. */
-export interface Space<Z extends string = string> { id: string; kind: 'room' | 'door' | 'stair'; zone: Z; other?: Z; level: string; raised: boolean; out: Outline; pad: number; h: number; /** all floors at a spot, lowest first */ floors: (x: number, z: number) => readonly number[] }
+export interface Space<Z extends string = string> { id: string; kind: 'room' | 'door' | 'stair'; zone: Z; other?: Z; level: string; raised: boolean; /** a room in another's open air */ inner?: boolean; out: Outline; pad: number; h: number; /** all floors at a spot, lowest first */ floors: (x: number, z: number) => readonly number[] }
 
 export interface Ground<Z extends string = string> {
   readonly layout: Layout<Z>
@@ -72,8 +72,8 @@ export interface Ground<Z extends string = string> {
   floorsAt(x: number, z: number, obstacles?: readonly Disc[]): number[]
   /** A floor that lies between a height and what is below it. */
   between(x: number, z: number, low: number, y: number): boolean
-  /** The stairs to take from one place to another; none on one storey, null if no stair leads there. */
-  climbs(from: Place, to: Place): Climb[] | null
+  /** What to pass on the way from one place to another: doors, stairs, and the bends of a round gallery. Nothing within one plain room, nor in a plan without stairs, where the way is short enough to be felt out. */
+  ways(from: Place, to: Place): Climb[]
   readonly stairs: readonly Climb[]
 }
 
@@ -91,7 +91,7 @@ export function turning(s: Stair) {
   const core = s.core ?? 0.35, dir = s.anti ? -1 : 1, part = ((((s.head - s.foot) * dir) % 360) + 360) % 360, rise = s.y1 - s.y0
   // a turn may not be lower than a head: between the flat landing at its foot and the steps that come round over it lies the least room
   const all = (n: number) => part + 360 * n, headroom = (n: number) => (all(n) <= 360 ? Infinity : (rise * (360 - 2 * REST)) / (all(n) - 2 * REST))
-  let n = s.turns ?? 0; if (s.turns === undefined) while (headroom(n + 1) >= HEADROOM && all(n) < 720) n++
+  let n = s.turns ?? 0; if (s.turns === undefined) while (all(n + 1) < 20 * 360 && headroom(n + 1) >= HEADROOM) n++
   if (all(n) < 4 * REST) n = Math.max(1, n)
   const sweep = all(n), y = (u: number) => s.y0 + rise * Math.max(0, Math.min(1, (u - REST) / (sweep - 2 * REST)))
   const floors = (x: number, z: number) => { const t = (((azimuth(s.c, [x, z]) - s.foot) * dir) % 360 + 360) % 360, l: number[] = []; for (let u = t - 360; u <= sweep + REST; u += 360) if (u >= -REST) l.push(y(u)); return l }
@@ -102,18 +102,20 @@ export function turning(s: Stair) {
 export function lay<Z extends string>(layout: Layout<Z>): Ground<Z> {
   const rooms = new Map(layout.rooms.map((r) => [r.id, r])), spaces: Space<Z>[] = [], room = (id: string) => { const r = rooms.get(id); if (!r) throw new Error(`The plan has no room “${id}”`); return r }
   const raised = (level: string | undefined) => (level ?? 'ground') !== 'ground'
-  for (const r of layout.rooms) spaces.push({ id: r.id, kind: 'room', zone: r.zone, level: r.level ?? 'ground', raised: raised(r.level), out: outline(r.shape), pad: r.pad ?? PAD, h: r.h ?? Infinity, floors: typeof r.y === 'function' ? (x, z) => [high(r.y, x, z)] : (() => { const l = [r.y ?? 0]; return () => l })() })
-  const joined: [string, string][] = (layout.meets ?? []).map(([a, b]) => [a, b])
+  for (const r of layout.rooms) spaces.push({ id: r.id, kind: 'room', zone: r.zone, level: r.level ?? 'ground', raised: raised(r.level), inner: !!r.within, out: outline(r.shape), pad: r.pad ?? PAD, h: r.h ?? Infinity, floors: typeof r.y === 'function' ? (x, z) => [high(r.y, x, z)] : (() => { const l = [r.y ?? 0]; return () => l })() })
+  const doors = new Map(layout.doors.map((d) => [doorId(d), d]))
   for (const d of layout.doors) {
     const A = room(d.a), B = room(d.b), [y0, y1] = d.y ?? [high(A.y, ...d.p), high(B.y, ...d.q)], dx = d.q[0] - d.p[0], dz = d.q[1] - d.p[1], L2 = dx * dx + dz * dz, flat = [y0], level = d.level ?? A.level ?? B.level, id = doorId(d)
     spaces.push({ id, kind: 'door', zone: A.zone, other: B.zone, level: level ?? 'ground', raised: raised(level), out: outline(longer(d.p, d.q, d.w, reachOf(d.over))), pad: d.pad ?? 0, h: d.h ?? Infinity, floors: y0 === y1 ? () => flat : (x, z) => [y0 + (y1 - y0) * Math.max(0, Math.min(1, ((x - d.p[0]) * dx + (z - d.p[1]) * dz) / L2))] })
-    joined.push([d.a, id], [id, d.b])
   }
   const solids: { out: Outline; gap: number; in: ReadonlySet<string> | null; but: readonly (readonly [Outline, number])[] }[] = (layout.solids ?? []).map((s) => ({ out: outline(s.shape), gap: s.gap ?? 0, in: s.in === undefined ? null : new Set(typeof s.in === 'string' ? [s.in] : s.in), but: (s.but ?? []).map(([q, p]) => [outline(q), p] as const) }))
-  const climbs: (Climb & { a: string; b: string })[] = []
+  const climbs: (Climb & { a: string; b: string })[] = [], wells = new Map<string, Outline[]>()
+  /** Whether a stair goes through this floor here: then its steps are what one stands on. */
+  const holed = (s: Space<Z>, x: number, z: number) => s.kind === 'room' && !!wells.get(s.id)?.some((w) => w.holds(x, z))
   for (const s of layout.stairs ?? []) {
     const t = turning(s), level = `stair ${s.id}`, w = s.w ?? 1.5, ends: Place[] = []
-    spaces.push({ id: s.id, kind: 'stair', zone: room(s.a).zone, other: room(s.b).zone, level, raised: true, out: outline({ k: 'ring', c: s.c, r0: t.core, r1: s.r }), pad: 0.3, h: t.headroom, floors: t.floors })
+    const well = outline({ k: 'ring', c: s.c, r0: t.core, r1: s.r }); for (const id of [s.a, s.b]) wells.set(id, [...(wells.get(id) ?? []), well])
+    spaces.push({ id: s.id, kind: 'stair', zone: room(s.a).zone, other: room(s.b).zone, level, raised: true, out: well, pad: 0.3, h: t.headroom, floors: t.floors })
     for (const [id, az, y, end] of [[s.a, s.foot, s.y0, 'foot'], [s.b, s.head, s.y1, 'head']] as const) {
       // its door runs from the steps to the first open floor on that side
       const R = room(id), o = outline(R.shape); let far = s.r + 0.2; while (far < 14 && !o.holds(...polar(s.c, far, az), 0.7)) far += 0.1
@@ -153,7 +155,7 @@ export function lay<Z extends string>(layout: Layout<Z>): Ground<Z> {
     return l.sort((a, b) => a - b)
   }
   /** Raised floors, and all where the plan does not say whose ground is whose. */
-  const floorOf = (x: number, z: number, y: number) => { let f = -Infinity; for (const s of cell(x, z).s) if ((s.raised || !lands.length) && s.out.holds(x, z)) f = Math.max(f, under(s.floors(x, z), y)); return f }
+  const floorOf = (x: number, z: number, y: number) => { let f = -Infinity; for (const s of cell(x, z).s) if ((s.raised || !lands.length) && s.out.holds(x, z) && !holed(s, x, z)) f = Math.max(f, under(s.floors(x, z), y)); return f }
   function groundY(x: number, z: number, y?: number): number {
     if (y !== undefined) { const f = floorOf(x, z, y), l = land(x, z, y), g = l ? high(l.y, x, z) : -Infinity; if (f > -Infinity || l) return g <= y + NEAR ? Math.max(f, g) : f > -Infinity ? f : g }
     const l = land(x, z); if (l) return high(l.y, x, z)
@@ -169,9 +171,9 @@ export function lay<Z extends string>(layout: Layout<Z>): Ground<Z> {
   function zoneAt(x: number, z: number, y?: number): Z {
     let best: Space<Z> | null = null, at = y === undefined ? Infinity : -Infinity
     if (y !== undefined || !lands.length) for (const s of cell(x, z).s) {
-      if ((lands.length && !s.raised) || !s.out.holds(x, z)) continue
-      if (y === undefined) { const f = s.floors(x, z)[0] ?? 0; if (f < at) { at = f; best = s } continue }
-      for (const f of s.floors(x, z)) if (y > f - 1 && y < f + s.h && f > at) { at = f; best = s }
+      if ((lands.length && !s.raised) || !s.out.holds(x, z) || holed(s, x, z)) continue
+      if (y === undefined) { const f = s.floors(x, z)[0] ?? 0; if (f < at || (f === at && s.inner)) { at = f; best = s } continue }
+      for (const f of s.floors(x, z)) if (y > f - 1 && y < f + s.h && (f > at || (f === at && s.inner))) { at = f; best = s }
     }
     if (best) return zoneOf(best, x, z, at)
     const l = land(x, z, y); if (l) return l.zone
@@ -180,35 +182,44 @@ export function lay<Z extends string>(layout: Layout<Z>): Ground<Z> {
   }
   const between = (x: number, z: number, low: number, y: number) => cell(x, z).s.some((s) => s.raised && s.out.holds(x, z) && s.floors(x, z).some((f) => f > low && f <= y + 0.1))
 
-  // storeys: what one can reach without a turning stair
+  /* ---- the way from room to room. Rooms that run into one another are one; every door and stair is a link between two of them. */
   const own = new Map<string, string>(spaces.map((s) => [s.id, s.id])), root = (id: string): string => { const p = own.get(id)!; return p === id ? id : root(p) }
-  for (const [a, b] of joined) own.set(root(a), root(b)); for (const s of layout.stairs ?? []) { own.set(root(`${s.id}.foot`), root(s.a)); own.set(root(`${s.id}.head`), root(s.b)) }
-  const storey = (p: Place): string | null => { let id: string | null = null, d = NEAR; for (const s of cell(p.x, p.z).s) if (s.out.holds(p.x, p.z)) for (const f of s.floors(p.x, p.z)) if (Math.abs(f - p.y) < d) { d = Math.abs(f - p.y); id = s.id } return id && root(id) }
+  for (const [a, b] of layout.meets ?? []) own.set(root(a), root(b))
+  const links = [...climbs, ...spaces.flatMap((s) => { const d = doors.get(s.id), q = s.out.shape; if (!d || q.k !== 'strip') return []; return [{ id: s.id, a: d.a, b: d.b, path: [q.p, q.q].map(([x, z]) => ({ x, y: s.floors(x, z)[0], z })) }] })].map((l) => ({ ...l, a: root(l.a), b: root(l.b) }))
   const flat = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.z - b.z), length = (p: readonly Place[]) => p.reduce((l, q, i) => (i ? l + Math.hypot(flat(q, p[i - 1]), q.y - p[i - 1].y) : 0), 0)
-  function ways(from: Place, to: Place): Climb[] | null {
+  /** The room, or else the stair or the door, somebody is in. */
+  const whereIs = (p: Place): string | null => { let id: string | null = null, best = NEAR; for (const s of cell(p.x, p.z).s) if (s.out.holds(p.x, p.z)) for (const f of s.floors(p.x, p.z)) { const d = Math.abs(f - p.y) + (s.kind === 'room' ? 0 : s.kind === 'stair' ? 0.1 : 0.2); if (Math.abs(f - p.y) < NEAR && d < best) { best = d; id = s.id } } if (id && own.has(id)) return root(id); return id && (layout.stairs?.some((s) => id!.startsWith(`${s.id}.`)) ? root(id.endsWith('.foot') ? layout.stairs.find((s) => id === `${s.id}.foot`)!.a : layout.stairs.find((s) => id === `${s.id}.head`)!.b) : id) }
+  /** Round a gallery one goes by its middle line: a point every thirty degrees, on the shorter side. */
+  const bends = new Map(layout.rooms.flatMap((r) => (r.shape.k === 'ring' || r.shape.k === 'sector' ? [[root(r.id), r.shape] as const] : [])))
+  const round = (on: string, a: Place, b: Place): Place[] => {
+    const s = bends.get(on); if (!s) return []
+    const p = azimuth(s.c, [a.x, a.z]), turn = s.k === 'ring' ? ((azimuth(s.c, [b.x, b.z]) - p + 540) % 360) - 180 : ((azimuth(s.c, [b.x, b.z]) - s.a0 + 360) % 360) - ((p - s.a0 + 360) % 360), n = Math.floor(Math.abs(turn) / 30)
+    return [...Array(n > 1 ? n - 1 : 0)].map((_, k) => { const [x, z] = polar(s.c, (s.r0 + s.r1) / 2, p + (turn * (k + 1)) / n); return { x, y: a.y, z } })
+  }
+  function ways(from: Place, to: Place): Climb[] {
     if (!climbs.length) return []
-    const a = storey(from) ?? root(layout.rooms[0].id), b = storey(to); if (a === b || !b) return [] // no floor of the plan at the far end: straight on, and the stone decides
-    // one walks between places on one storey, and climbs between the two ends of a stair, or from where one is on it to either end
-    interface Node { at: Place; on: string; cost: number; back: Node | null; by: Climb | null; done: boolean; climbs: [Node, Climb][] }
-    const node = (at: Place, on: string): Node => ({ at, on, cost: Infinity, back: null, by: null, done: false, climbs: [] }), start = node(from, a), goal = node(to, b), nodes = [start, goal]
-    for (const c of climbs) {
-      const n = c.path.length, foot = node(c.path[0], root(c.a)), head = node(c.path[n - 1], root(c.b)), me = root(c.id), part = (path: Place[]): Climb => ({ id: c.id, path }), down = [...c.path].reverse(); nodes.push(foot, head)
+    const a = whereIs(from) ?? root(layout.rooms[0].id), b = whereIs(to); if (!b) return [] // no floor of the plan at the far end: straight on, and the stone decides
+    // one walks between places in one room, and passes from one end of a link to the other, or from where one is on it to either end
+    interface Node { at: Place; on: string; cost: number; back: Node | null; by: Climb[]; done: boolean; links: [Node, Climb][] }
+    const node = (at: Place, on: string): Node => ({ at, on, cost: Infinity, back: null, by: [], done: false, links: [] }), start = node(from, a), goal = node(to, b), nodes = [start, goal]
+    for (const c of links) {
+      const n = c.path.length, foot = node(c.path[0], c.a), head = node(c.path[n - 1], c.b), part = (path: Place[]): Climb => ({ id: c.id, path }), down = [...c.path].reverse(); nodes.push(foot, head)
       const step = (p: Place) => { let m = 0, d = Infinity; c.path.forEach((q, i) => { const e = Math.hypot(flat(q, p), 3 * (q.y - p.y)); if (e < d) { d = e; m = i } }); return m }
-      foot.climbs.push([head, part(c.path)]); head.climbs.push([foot, part(down)])
-      if (me === a) { const i = step(from); start.climbs.push([head, part(c.path.slice(Math.min(n - 1, i + 1)))], [foot, part(c.path.slice(0, Math.max(1, i)).reverse())]) }
-      if (me === b) { const i = step(to); foot.climbs.push([goal, part([...c.path.slice(0, i), to])]); head.climbs.push([goal, part([...down.slice(0, n - 1 - i), to])]) }
+      foot.links.push([head, part(c.path)]); head.links.push([foot, part(down)])
+      if (c.id === a) { const i = step(from); start.links.push([head, part(c.path.slice(Math.min(n - 1, i + 1)))], [foot, part(c.path.slice(0, Math.max(1, i)).reverse())]) }
+      if (c.id === b) { const i = step(to); foot.links.push([goal, part([...c.path.slice(0, i), to])]); head.links.push([goal, part([...down.slice(0, n - 1 - i), to])]) }
     }
     start.cost = 0
     for (;;) {
       let n: Node | null = null; for (const q of nodes) if (!q.done && q.cost < Infinity && (!n || q.cost < n.cost)) n = q
-      if (!n) return null; n.done = true
-      if (n === goal) { const out: Climb[] = []; for (let q: Node | null = n; q; q = q.back) if (q.by) out.unshift(q.by); return out }
-      const go = (m: Node, d: number, by: Climb | null) => { if (!m.done && n.cost + d < m.cost) { m.cost = n.cost + d; m.back = n; m.by = by } }
-      for (const m of nodes) if (m !== n && m.on === n.on) go(m, flat(n.at, m.at), null)
-      for (const [m, c] of n.climbs) go(m, length([n.at, ...c.path]), c)
+      if (!n) return []; n.done = true
+      if (n === goal) { const out: Climb[] = []; for (let q: Node | null = n; q; q = q.back) out.unshift(...q.by); return out }
+      const go = (m: Node, d: number, by: Climb[]) => { if (!m.done && n.cost + d < m.cost) { m.cost = n.cost + d; m.back = n; m.by = by } }
+      for (const m of nodes) if (m !== n && !m.done && m.on === n.on) { const via = round(n.on, n.at, m.at); go(m, length([n.at, ...via, m.at]), via.map((p) => ({ id: n.on, path: [p] }))) }
+      for (const [m, c] of n.links) go(m, length([n.at, ...c.path]), [c])
     }
   }
-  return { layout, spaces, groundY, walkable, zoneAt, floorsAt, between, climbs: ways, stairs: climbs.map(({ id, path }) => ({ id, path })) }
+  return { layout, spaces, groundY, walkable, zoneAt, floorsAt, between, ways, stairs: climbs.map(({ id, path }) => ({ id, path })) }
 }
 
 /**

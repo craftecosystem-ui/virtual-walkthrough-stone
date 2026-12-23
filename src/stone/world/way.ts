@@ -25,7 +25,7 @@ export class Way {
   private posts: unknown = null
   /** The stands by the four metres square they reach into, so that a step asks two or three of them and not all. */
   private near = new Map<number, Post[]>()
-  constructor(private c: Collider, private plan: Pick<Ground, 'groundY' | 'walkable' | 'climbs'> = MUSEUM) {}
+  constructor(private c: Collider, private plan: Pick<Ground, 'groundY' | 'walkable' | 'ways'> = MUSEUM) {}
   private around(x: number, z: number): Post[] {
     if (this.posts !== this.c.posts) { this.posts = this.c.posts; this.known.clear(); this.near.clear(); for (const p of this.c.posts) for (let i = Math.floor((p.x - p.r - 0.7) / 4); i <= Math.floor((p.x + p.r + 0.7) / 4); i++) for (let j = Math.floor((p.z - p.r - 0.7) / 4); j <= Math.floor((p.z + p.r + 0.7) / 4); j++) { const k = i * 1000 + j, l = this.near.get(k); if (l) l.push(p); else this.near.set(k, [p]) } }
     return this.near.get(Math.floor(x / 4) * 1000 + Math.floor(z / 4)) ?? NONE
@@ -58,14 +58,15 @@ export class Way {
 
   /** Looks for a way a little at a time: run it for as many milliseconds as the frame can spare, until it is done. */
   *search(from: Spot, asked: Spot): Generator<void, Route | null> {
-    // to another storey: from stair to stair as the plan has them, finding the way across each floor between
-    const climbs = this.plan.climbs(from, asked) ?? [], path: Spot[] = []; let a = from
-    for (const { path: steps } of climbs) {
-      if (away(a, steps[0]) > 0.8) { const leg = yield* this.across(a, steps[0]); if (!leg?.whole) return leg && { path: [...path, ...leg.path], whole: false }; path.push(...leg.path) }
-      path.push(...steps); a = path[path.length - 1]
+    // to another storey, or far round: from door to door and stair to stair as the plan has them, finding the way across each floor between
+    const legs = this.plan.ways(from, asked), path: Spot[] = []; let a = from
+    if (!legs.length || away(from, asked) < 25) { const r = yield* this.across(from, asked); if (!legs.length || r?.whole) return r }
+    for (const { path: steps } of legs) {
+      if (away(a, steps[0]) > 0.8) { const leg = yield* this.across(a, steps[0]); if (!leg?.whole) return leg ? { path: [...path, ...leg.path], whole: false } : path.length ? { path, whole: false } : null; path.push(...leg.path, ...steps.slice(1)) } else path.push(...steps)
+      a = path[path.length - 1]
     }
-    if (climbs.length && away(a, asked) < 0.05) return { path, whole: true }
-    const last = yield* this.across(a, asked); return last ? { path: [...path, ...last.path], whole: last.whole } : path.length ? { path, whole: false } : null
+    if (away(a, asked) < 0.05) return { path, whole: true }
+    const last = yield* this.across(a, asked); return last ? { path: [...path, ...last.path], whole: last.whole } : { path, whole: false }
   }
   private *across(from: Spot, asked: Spot): Generator<void, Route | null> {
     this.around(from.x, from.z); const goal = this.beside(asked) ?? asked, whole = goal !== asked || !Number.isNaN(this.stand(asked.x, asked.z, asked.y))

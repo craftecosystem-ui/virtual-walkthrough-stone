@@ -12,6 +12,7 @@ import { MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { build } from './geometry.mjs'
+import { LEVELS } from '../../src/stone/world/plan.ts'
 const OUT = path.resolve(import.meta.dirname, '../../public/world'), t0 = Date.now(); await MeshoptSimplifier.ready; await MeshoptDecoder.ready
 const pos = [], idx = []
 /** Weld by place (light and texture seams mean nothing to a shoulder), then thin out within `err` metres. */
@@ -26,8 +27,8 @@ function thin(p, i, err) {
 const add = ([p, i]) => { const b = pos.length / 3; for (const v of p) pos.push(v); for (const v of i) idx.push(v + b) }
 const Z = build(), log = []
 for (const [k, c] of Object.entries(Z)) { if (!Array.isArray(c?.p) || k === 'plinth' || k === 'land') continue; 
-  // ornament far over anyone's head is thinned harder than what is walked on and brushed against
-  const low = [], high = []; for (let t = 0; t < c.i.length; t += 3) { const y = Math.min(...[0, 1, 2].map((e) => c.p[c.i[t + e] * 3 + 1])); (k !== 'terrain' && y > 8.2 && Math.abs(y - 43) > 3 ? high : low).push(c.i[t], c.i[t + 1], c.i[t + 2]) }
+  // ornament far over anyone's head, and not near an upper floor, is thinned harder than what is walked on and brushed against
+  const low = [], high = []; for (let t = 0; t < c.i.length; t += 3) { const y = Math.min(...[0, 1, 2].map((e) => c.p[c.i[t + e] * 3 + 1])); (k !== 'terrain' && y > 8.2 && LEVELS.every((l) => Math.abs(y - l) > 3) ? high : low).push(c.i[t], c.i[t + 1], c.i[t + 2]) }
   let n = 0; for (const [part, err] of [[low, k === 'terrain' ? 0.08 : 0.03], [high, 0.12]]) if (part.length) { const r = thin(c.p, part, err); add(r); n += r[1].length } log.push(`${k} ${Math.round(c.i.length / 3000)}k>${Math.round(n / 3000)}k`) }
 // boulders and outcrops, each kind thinned once and set down where the scatter put it. Bushes and ferns give way.
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }), S = JSON.parse(fs.readFileSync(path.join(OUT, 'scatter.json'))); let rocks = 0

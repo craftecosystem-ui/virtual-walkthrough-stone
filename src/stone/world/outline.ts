@@ -100,14 +100,6 @@ export function outline(shape: Shape): Outline {
   }
 }
 
-/** The spot with the most room round it, for a name or a lamp: the middle of a plain shape, somewhere in the floor of a ring. */
-export function heart(o: Outline): Pt {
-  const { box: b } = o, n = 24, all: [number, number, number][] = []
-  for (let i = 1; i < n; i++) for (let j = 1; j < n; j++) { const x = b.x0 + ((b.x1 - b.x0) * i) / n, z = b.z0 + ((b.z1 - b.z0) * j) / n; if (o.holds(x, z)) all.push([x, z, o.depth(x, z)]) }
-  const most = Math.max(...all.map((q) => q[2])), mx = (b.x0 + b.x1) / 2, mz = (b.z0 + b.z1) / 2
-  const best = all.filter((q) => q[2] > most - 0.25).sort((p, q) => Math.hypot(p[0] - mx, p[1] - mz) - Math.hypot(q[0] - mx, q[1] - mz))[0]
-  return best ? [best[0], best[1]] : [mx, mz]
-}
 /** Metres left between a thing's box (half extents ex, ez) and the wall round it; below nought it is in the stone. */
 export function roomLeft(o: Outline, x: number, z: number, ex: number, ez: number): number {
   const s = o.shape
