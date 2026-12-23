@@ -170,7 +170,7 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
   }
 
   /* ----------------------------------------------------------- the mountain */
-  { const open = cuts.filter((c) => { const b = c.out.box; return c.hi((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) >= SKY }), x0 = -190, x1 = 210, z0 = P.COUNTRY.z0, z1 = 190; lay(x1 - x0, z1 - z0, x1 - x0, z1 - z0, (u, v) => { const x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * v; return [x, skin(x, z), z] }, ([x, y, z]) => !open.some((c) => c.out.holds(x, z)) && !inStair(x, y - 0.2, z), () => UP, 'terrain', KIND.skin) }
+  { const open = cuts.filter((c) => { const b = c.out.box; return c.hi((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) >= SKY }), x0 = -190, x1 = 210, z0 = P.COUNTRY.z0 - 8, z1 = 190; lay(x1 - x0, z1 - z0, x1 - x0, z1 - z0, (u, v) => { const x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * v; return [x, skin(x, z), z] }, ([x, y, z]) => !open.some((c) => c.out.holds(x, z)) && !inStair(x, y - 0.2, z), () => UP, 'terrain', KIND.skin) }
   return { air, pos: new Float32Array(pos), idx: new Uint32Array(pos.length / 3).map((_, i) => i), own, kind: Uint8Array.from(kinds) }
 }
 const near = (p: readonly Pt[], x: number, z: number) => p.length === 4 && Math.hypot((p[0][0] + p[2][0]) / 2 - x, (p[0][1] + p[2][1]) / 2 - z) < 0.05

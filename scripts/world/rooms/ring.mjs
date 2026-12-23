@@ -16,7 +16,7 @@ export function carve(Z) {
   const inner = new RoundWall({ r: R.r0, y0: 0, y1: R.h, out: false, piece: 3.1, gaps: [...P.OPEN_POINTS.map((az) => ({ span: strip({ p: on(41, az), q: on(45, az), w: P.portal(az).w }, R.r0), y1: P.portal(az).h, whole: true, court: az })), ...stair] })
   const stands = P.SLOTS.filter((s) => s.zone === 'ring').map((s) => azOf([s.x, s.z])), outs = doors.filter((d) => d.a !== 'court' && d.b !== 'court').map((d) => ({ span: strip(d, R.r1), y1: d.h, whole: true, door: d })), far = (az, g) => Math.min(...[g.span[0], g.span[1]].map((q) => Math.abs(((az - q + 540) % 360) - 180))) * (Math.PI / 180) * R.r1
   const outer = new RoundWall({ r: R.r1, y0: 0, y1: R.h, out: true, piece: 3.3, gaps: outs, marks: stands.filter((az) => outs.every((g) => far(az, g) > 1.65)).map((az) => ({ span: [az - 1.7, az + 1.7], stand: true, whole: true })) })
-  floor(c, outer.corners(), [inner.corners()], 0, paving); floor(c, outer.corners(), [inner.corners()], R.h, ashlar, -1)
+  floor(c, outer.corners(), [inner.corners()], 0, paving, 1, true); floor(c, outer.corners(), [inner.corners()], R.h, ashlar, -1)
   dress(c, inner, { y0: 0, y1: R.h, small: SEATED, tall: STANDING_ONES }); dress(c, outer, { y0: 0, y1: R.h, small: SEATED, tall: STANDING_ONES })
   ribs(c, inner, R.r1, R.h, 0.5); benches(c, 'ring')
   for (const az of P.OPEN_POINTS) if (az % 45 === 0) { const [x, z] = on((R.r0 + R.r1) / 2, az); lotus(c, x, R.h, z, 0.95, sandstone) }

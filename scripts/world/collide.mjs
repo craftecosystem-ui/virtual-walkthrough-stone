@@ -25,11 +25,17 @@ function thin(p, i, err) {
   return [op, oi]
 }
 const add = ([p, i]) => { const b = pos.length / 3; for (const v of p) pos.push(v); for (const v of i) idx.push(v + b) }
+/** Whether a triangle lies in one of the openings that are closed for the body, looked up by the square metre. */
+function hollow(shut) {
+  const cells = new Map(); for (const s of shut) { const X = [0, s.w], D = [0, -s.deep - 0.05], xs = [], zs = []; for (const q of X) for (const d of D) { xs.push(s.at[0] + s.R[0] * q + s.F[0] * d); zs.push(s.at[2] + s.R[1] * q + s.F[1] * d) } for (let i = Math.floor(Math.min(...xs)); i <= Math.max(...xs); i++) for (let j = Math.floor(Math.min(...zs)); j <= Math.max(...zs); j++) { const k = i * 10000 + j; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(s) } }
+  return (c, t) => { const m = [0, 1, 2].map((e) => (c.p[c.i[t] * 3 + e] + c.p[c.i[t + 1] * 3 + e] + c.p[c.i[t + 2] * 3 + e]) / 3), near = cells.get(Math.floor(m[0]) * 10000 + Math.floor(m[2])); return !!near?.some((s) => { const x = m[0] - s.at[0], y = m[1] - s.at[1], z = m[2] - s.at[2], q = x * s.R[0] + z * s.R[1], d = x * s.F[0] + z * s.F[1]; return y > -0.001 && y < s.h + 0.001 && q > -0.001 && q < s.w + 0.001 && d < -0.004 && d > -s.deep - 0.05 }) }
+}
 const Z = await stones(), log = []
 for (const [k, c] of Object.entries(Z)) { if (!Array.isArray(c?.p) || k === 'plinth' || k === 'land') continue; 
   // ornament far over anyone's head, and not near an upper floor, is thinned harder than what is walked on and brushed against
-  const low = [], high = []; for (let t = 0; t < c.i.length; t += 3) { const y = Math.min(...[0, 1, 2].map((e) => c.p[c.i[t + e] * 3 + 1])); (k !== 'terrain' && y > 8.2 && LEVELS.every((l) => Math.abs(y - l) > 3) ? high : low).push(c.i[t], c.i[t + 1], c.i[t + 2]) }
-  let n = 0; for (const [part, err] of [[low, k === 'terrain' ? 0.08 : 0.03], [high, 0.12]]) if (part.length) { const r = thin(c.p, part, err); add(r); n += r[1].length } log.push(`${k} ${Math.round(c.i.length / 3000)}k>${Math.round(n / 3000)}k`) }
+  const low = [], high = [], hid = hollow(c.shut ?? []); for (let t = 0; t < c.i.length; t += 3) { if (hid(c, t)) continue; const y = Math.min(...[0, 1, 2].map((e) => c.p[c.i[t + e] * 3 + 1])); (k !== 'terrain' && y > 8.2 && LEVELS.every((l) => Math.abs(y - l) > 3) ? high : low).push(c.i[t], c.i[t + 1], c.i[t + 2]) }
+  for (const s of c.shut ?? []) { const [x, y, z] = s.at, X = x + s.R[0] * s.w, Q = z + s.R[1] * s.w; add([[x, y, z, X, y, Q, X, y + s.h, Q, x, y + s.h, z], [0, 1, 2, 0, 2, 3]]) }
+  let n = 0; for (const [part, err] of [[low, k === 'terrain' ? 0.08 : 0.045], [high, 0.2]]) if (part.length) { const r = thin(c.p, part, err); add(r); n += r[1].length } log.push(`${k} ${Math.round(c.i.length / 3000)}k>${Math.round(n / 3000)}k`) }
 // slots in the picture that are narrower than a body, closed for the body alone: who squeezed in did not get out. In the corners of the
 // Colossus's court half a metre is left between the wall and the first blind arch
 const plug = (x0, y0, z0, x1, y1, z1) => { const p = []; for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) p.push(x, y, z); add([p, [0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3]]) }

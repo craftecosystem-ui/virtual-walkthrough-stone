@@ -26,14 +26,14 @@ export function carve(Z) {
   const inner = new RoundWall({ r: R.r0, y0: Y, y1: TOP, out: false, piece: 2.6, gaps: [...bays.map((b) => ({ span: pair(...b.hits), y1: b.h, bay: b })), ...heads] })
   const feet = P.STAIRS.filter((s) => s.a === 'upper'), outs = feet.map((s) => ({ span: strip({ p: s.c, q: [s.c[0] + 5 * Math.sin((s.foot * Math.PI) / 180), s.c[1] - 5 * Math.cos((s.foot * Math.PI) / 180)], w: 1.5 }, R.r1), y1: STAIR, whole: true }))
   const stands = P.SLOTS.filter((s) => s.zone === 'upper').map((s) => ({ az: azOf([s.x, s.z]), half: 1.75 })), outer = new RoundWall({ r: R.r1, y0: Y, y1: TOP, out: true, piece: 3.2, gaps: outs, marks: stands.map(({ az, half }) => ({ span: [az - (half / R.r1) * 57.296, az + (half / R.r1) * 57.296], stand: true, whole: true })) })
-  floor(c, outer.corners(), [inner.corners()], Y, paving); floor(c, outer.corners(), [inner.corners()], TOP, ashlar, -1)
+  floor(c, outer.corners(), [inner.corners()], Y, paving, 1, true); floor(c, outer.corners(), [inner.corners()], TOP, ashlar, -1)
   dress(c, inner, { y0: Y, y1: TOP, small: SEATED, tall: STANDING_ONES, frieze: 'scroll-b' })
   for (const f of outer.pieces) if (f.stand) alcove(c, f)
   dress(c, outer, { y0: Y, y1: TOP, small: SEATED, tall: STANDING_ONES, frieze: 'scroll-c' })
   ribs(c, inner, R.r1, TOP, 0.42)
   for (const az of P.POINTS) if (az % 45 === 0) { const [x, z] = on((R.r0 + R.r1) / 2, az); lotus(c, x, TOP, z, 0.8, sandstone) }
   bays.forEach((b, i) => bay(c, b, i, inner)); benches(c, 'upper'); bridge(c)
-  c.leave = (x, y, z) => { const r = Math.hypot(x - C1[0], z - C1[1]), a = azOf([x, z]); return r > R.r1 + 0.03 || (r < 9.6 && r > 6.4 && Math.abs(x) < 0.8 && z < C1[1]) || (r < R.r0 - 0.03 && r > 30 && P.STAIRS.some((s) => s.b === 'upper' && s.a === 'ring' && Math.abs(((a - s.head + 540) % 360) - 180) < 4 && r < R.r0 - 0.03)) }
+  c.leave = (x, y, z) => { const r = Math.hypot(x - C1[0], z - C1[1]), a = azOf([x, z]); return (r > R.r1 + 0.03 && y < P.RIM.y + 0.02) || (r < 9.6 && r > 6.4 && Math.abs(x) < 0.8 && z < C1[1]) || (r < R.r0 - 0.03 && r > 30 && P.STAIRS.some((s) => s.b === 'upper' && s.a === 'ring' && Math.abs(((a - s.head + 540) % 360) - 180) < 4 && r < R.r0 - 0.03)) }
   c.sector = (x, y, z) => (Math.hypot(x - C1[0], z - C1[1]) < 36 && Math.abs(x) < 3 && z < C1[1] ? 8 : Math.floor(azOf([x, z]) / 45))
 }
 /** A hollow in the outer wall for a work to stand before: as tall as a door, with a sill of leaves, a shrine's eave, two slender posts. */
@@ -52,7 +52,7 @@ function bay(c, b, i, W) {
   const wallLine = kind === 'balcony' ? [edge[0], on(P.COURT.r, az), edge[last]] : kind === 'fold' ? [edge[0], P.PROWS.includes(az) ? on(prow, az) : null, ...(P.PROWS.includes(az) ? [] : edge.slice(1, -1)), edge[last]].filter(Boolean) : [edge[0], edge[last]]
   // the bay's floor ends where the gallery's begins, piece for piece of its wall
   const seam = W.pieces.filter((f) => f.bay === b && !f.first).map((f) => on(W.r, f.a)), back = Math.hypot(seam.length ? seam[0][0] - h1[0] : 0, seam.length ? seam[0][1] - h1[1] : 0) > Math.hypot(seam.length ? seam.at(-1)[0] - h1[0] : 0, seam.length ? seam.at(-1)[1] - h1[1] : 0) ? [...seam].reverse() : seam
-  floor(c, [...edge, h1, ...back, h0], [], Y, paving); floor(c, [...wallLine, h1, ...back, h0], [], top, ashlar, -1)
+  floor(c, [...edge, h1, ...back, h0], [], Y, paving, 1, true); floor(c, [...wallLine, h1, ...back, h0], [], top, ashlar, -1)
   // the cheeks: at the reader's left the one at the greater azimuth, for the reader stands in the gallery and looks out
   for (const [p, q, s] of [[h0, edge[0], 0], [edge[last], h1, 1]]) {
     const f = new Face(...(facing(p, q, b) ? [p, q] : [q, p])), k = i * 2 + s; if (f.l < 1) { f.wall(c, Y, top, ashlar); continue }
@@ -99,7 +99,7 @@ function balcony(c, b, i, great, top) {
   const roof = new Way(L.map((p) => inward(p, -0.02))), drop = 0.16 + 0.05 * kind, reach = 0.4 + 0.08 * ((i * 7) % 3)
   run(c, roof, worn([[-0.24, y1 - 0.0], [0.04, y1 - 0.01], [reach - 0.04, y1 - drop, 0.01], [reach, y1 - drop + 0.05, 0.01], [0.16, y1 + 0.16], [0.02, y1 + 0.2], [0.02, y1 + 0.26], [-0.08, y1 + 0.3], [-0.08, y1 + 0.4], [-0.3, y1 + 0.46]], 0.012, 1), { step: 0.6, rough: 0.008, seed: i, ends: false })
   const cover = corners(roof, -0.23), lid = corners(roof, -0.29), tip = on(P.COURT.r, az); floor(c, [...cover, tip], [], y1, sandstone, -1); floor(c, [...lid, tip], [], y1 + 0.46, sandstone)
-  lintel(c, edge[0], edge.at(-1), y1 - 0.06, top + 0.02, 0.3, az); const m = on(P.COURT.r - (great ? 2.9 : 2.0), az); lotus(c, m[0], y1, m[1], great ? 0.8 : 0.45, sandstone)
+  lintel(c, edge[0], edge.at(-1), y1 - 0.06, top + 0.02, 0.3, az); floor(c, [edge[0], tip, edge.at(-1)], [], top, sandstone, -1); floor(c, [edge[0], tip, edge.at(-1)], [], top + 0.02, sandstone); const m = on(P.COURT.r - (great ? 2.9 : 2.0), az); lotus(c, m[0], y1, m[1], great ? 0.8 : 0.45, sandstone)
 }
 /** The beam from wall to wall over a balcony's mouth: it closes what the roof leaves open. */
 function lintel(c, a, b, y0, y1, deep, az) {
