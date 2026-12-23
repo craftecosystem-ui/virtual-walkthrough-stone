@@ -72,6 +72,9 @@ const smooth = (a: number, b: number, x: number) => {
 /** The main flight of the stepwell runs north from the south rim to the water. */
 export const WELL_STAIR = { z0: WELL.zc + WELL.pit, z1: WELL.zc + WELL.pit - 21, drop: WELL.tiers * WELL.tierH - 0.6 }
 
+/** The edges of its terraces, from the top one down. */
+export const TIERS: Shape[] = [...Array(WELL.tiers)].map((_, t) => block(0, WELL.zc, WELL.pit - t * WELL.inset))
+
 /** A paved terrace on the mountain's skin, above the court's south-east corner. Reached by the stair door in the cloister below it. */
 export const RIM = { x0: 9, x1: 33, z0: 40.4, z1: 58, y: 43, door: [COURT.x - 1.6, 36.6] as [number, number] }
 

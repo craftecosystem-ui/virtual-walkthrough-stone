@@ -8,7 +8,7 @@ import { fieldOf, stoneApi } from './api'
 
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`
 const HOUR: Record<Hour, string> = { day: 'Day', gold: 'Evening', night: 'Night' }
-const roomOf = (s: FilmStop) => (s.p[1] > 14 ? 'In the air' : (ZONES.find((z) => z.id === zoneAt(s.p[0], s.p[2]))?.name ?? ''))
+const roomOf = (s: FilmStop) => (s.p[1] > 14 ? 'In the air' : (ZONES.find((z) => z.id === zoneAt(s.p[0], s.p[2], s.p[1]))?.name ?? ''))
 const problemOf = (f: FilmStop[]) => { try { normalizeFilm(f); return null } catch (e) { return e instanceof FieldError ? { field: e.field, message: e.message } : { field: '', message: errMsg(e) } } }
 
 export function FilmEditor({ film, onDraft, onSaved, onPlay }: { film: FilmStop[]; onDraft: (f: FilmStop[] | null) => void; onSaved: () => Promise<void>; onPlay: (t: number) => void }) {

@@ -11,7 +11,8 @@ import { gatheringOf } from '../world/collection'
 import { onView } from './content'
 import { SheetFrame } from './Frame'
 import { IconMap, IconMinus } from './icons'
-import { namesOn, ROOMS, TERRACES, VIEW } from './plan2d'
+import { outline } from '../world/outline'
+import { namesOn, ROOMS, roomsOver, sheetOf, TERRACES, VIEW } from './plan2d'
 import { LEAD } from './planNames'
 import { setPrefs, usePrefs } from './prefs'
 import { current, setPage, visitPiece, visitRoom, visitStation } from './session'
@@ -54,11 +55,13 @@ function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot
     tick(); return () => cancelAnimationFrame(raf)
   }, [round])
   const works = useMemo(() => onView(pieces).flatMap((p) => placesOf(p, pieces).map((s) => ({ key: p.id + s.id, id: p.id, title: p.title, x: s.x, z: s.z, g: gatheringOf(p) }))), [pieces])
-  const names = useMemo(() => namesOn(LETTERS[kind], (id) => (full || !hasShort(id) ? room(id).name : t(SHORT(id)))), [kind, full, room, t])
+  // on a level that lies over other rooms, its own drawing is laid over theirs
+  const sheet = sheetOf(zone), over = roomsOver(sheet), rooms = over.length ? over : ROOMS
+  const names = useMemo(() => namesOn(LETTERS[kind], (id) => (full || !hasShort(id) ? room(id).name : t(SHORT(id))), sheet), [kind, full, room, t, sheet])
   const fixed = useMemo(() => <>
     <rect x={VX - SPAN} y={VZ - SPAN} width={VW + SPAN * 2} height={VH + SPAN * 2} fill={`url(#st-rock-${kind})`} />
     {ROOMS.map((r) => <path key={r.id} d={r.d} className={`ui-map__floor st-floor--${r.id}`} />)}
-    {POOLS.map((p, i) => p.id === 'moat' ? <path key={i} className="st-water" fillRule="evenodd" d={`M-15 -19H15V11H-15ZM-10.5 -14.5V6.5H10.5V-14.5Z`} /> : p.id === 'pool' ? <rect key={i} x={p.x - p.half} y={p.z - p.half} width={p.half * 2} height={p.half * 2} className="st-water" /> : <circle key={i} cx={p.x} cy={p.z} r={p.half} className="st-water" />)}
+    {POOLS.map((p, i) => p.shape.k === 'circle' ? <circle key={i} cx={p.x} cy={p.z} r={p.half} className="st-water" /> : <path key={i} className="st-water" fillRule="evenodd" d={outline(p.shape).d()} />)}
     <path d={TERRACES} className="st-terrace" />
     {PILLARS.map(([x, z]) => <circle key={`${x},${z}`} cx={x} cy={z} r={1.05} className="st-pillar" />)}
   </>, [kind])
@@ -69,13 +72,14 @@ function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot
         <radialGradient id={`st-cone-${kind}`} cx="0" cy="0" r={CONE * k} gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#8f3520" stopOpacity=".55" /><stop offset="1" stopColor="#8f3520" stopOpacity="0" /></radialGradient>
         <pattern id={`st-rock-${kind}`} width={5 * k} height={5 * k} patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><rect width={5 * k} height={5 * k} fill="#d9cbb6" /><path d={`M0 0H${5 * k}`} stroke="#a8917a" strokeWidth={0.7 * k} /></pattern>
       </defs>
-      {fixed}
-      {ROOMS.map((r) => { const name = room(r.id).name, on = zone === r.id; return (
+      {over.length ? <g opacity={0.35}>{fixed}</g> : fixed}
+      {over.map((r) => <path key={`over-${r.id}`} d={r.d} className={`ui-map__floor st-floor--${r.id}`} />)}
+      {rooms.map((r) => { const name = room(r.id).name, on = zone === r.id; return (
         <path key={r.id} data-room={r.id} className={`ui-map__zone${on ? ' is-current' : ''}`} data-hot={hot === r.id || undefined} d={r.d} role="button" tabIndex={full ? -1 : 0} aria-label={t('map.goTo', { room: name })} aria-current={on ? 'location' : undefined}
           onClick={() => go(r.id)} onPointerEnter={() => onHot?.(r.id)} onPointerLeave={() => onHot?.(null)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); go(r.id) } }}><title>{t('map.goTo', { room: name })}</title></path>) })}
       {works.map((w) => <circle key={w.key} cx={w.x} cy={w.z} r={(full ? 1.7 : 1.9) * (round ? 0.55 : 1)} className="st-dot" data-g={w.g} {...(full ? { onClick: () => visitPiece(w.id, true) } : {})}>{full && <title>{w.title}</title>}</circle>)}
       {STATIONS.map((s) => { const r = (full ? 2.6 : 3.2) * (round ? 0.6 : 1); return <path key={s.id} d={`M${s.x} ${s.z - r}l${r} ${r}-${r} ${r}-${r}-${r}Z`} className="st-do" data-done={s.id in done || undefined} {...(full ? { onClick: () => visitStation(s.id) } : {})}>{full && <title>{station(s.id).name}</title>}</path> })}
-      {names.map((n) => <text key={n.id} x={n.x} y={n.z - ((n.lines.length - 1) * LEAD * LETTERS[kind]) / 2} dominantBaseline="middle" className={`ui-map__label st-name${zone === n.id ? ' is-current' : ''}`} style={{ fontSize: `${LETTERS[kind]}px` }}>{n.lines.map((l, i) => <tspan key={i} x={n.x} dy={i ? LEAD * LETTERS[kind] : 0}>{l}</tspan>)}</text>)}
+      {names.map((n) => n.curve ? <g key={n.id}><path id={`st-arc-${kind}-${n.id}`} d={n.curve} fill="none" /><text dominantBaseline="middle" className={`ui-map__label st-name${zone === n.id ? ' is-current' : ''}`} style={{ fontSize: `${LETTERS[kind]}px` }}><textPath href={`#st-arc-${kind}-${n.id}`} startOffset="50%">{n.lines[0]}</textPath></text></g> : <text key={n.id} x={n.x} y={n.z - ((n.lines.length - 1) * LEAD * LETTERS[kind]) / 2} dominantBaseline="middle" className={`ui-map__label st-name${zone === n.id ? ' is-current' : ''}`} style={{ fontSize: `${LETTERS[kind]}px` }}>{n.lines.map((l, i) => <tspan key={i} x={n.x} dy={i ? LEAD * LETTERS[kind] : 0}>{l}</tspan>)}</text>)}
       {others.map((o) => <circle key={o.id} cx={o.x} cy={o.z} r={2.6 * k} className="st-other" data-docent={o.docent || undefined}><title>{t(o.docent ? 'live.guide' : 'live.visitor')}</title></circle>)}
       {!round && <g transform={`translate(${VX + 13} ${VZ + 16})`} aria-hidden="true"><path d="M0 -9L4 3 0 .6 -4 3Z" fill="#6f665c" /><text className="ui-map__north" y="12">N</text></g>}
     </svg>
