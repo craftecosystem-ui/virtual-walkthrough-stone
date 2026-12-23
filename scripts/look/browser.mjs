@@ -18,7 +18,8 @@ window.SHADERS = SHADERS; window.quickLook = async (id) => { const f = await qui
 if (tier !== 'none') { const e = new Engine(document.querySelector('canvas'), tier); e.fixedScale = true; e.makers = MAKERS; window.S = { e, set, get, ready: false }
   e.load(PIECES, () => {}).then(() => { set({ phase: 'walk' }); window.S.ready = true }).catch((x) => { window.S.err = String(x.stack) }) }`
 
-export async function open(tier = 'medium') {
+/** `before` runs in the page before anything else; `got` is filled with what was fetched. */
+export async function open(tier = 'medium', { before = null, got = null } = {}) {
   const js = buildSync({ stdin: { contents: ENTRY, resolveDir: ROOT, loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' }).outputFiles[0].text
   const pub = path.join(ROOT, 'public') + path.sep
   const srv = http.createServer((q, r) => {
@@ -26,19 +27,21 @@ export async function open(tier = 'medium') {
     if (u === '/') { r.setHeader('content-type', 'text/html'); return r.end('<body style="margin:0"><div style="width:100vw;height:100vh"><canvas style="width:100%;height:100%"></canvas></div><script type=module src=/main.js></script>') }
     if (u === '/main.js') { r.setHeader('content-type', 'text/javascript'); return r.end(js) }
     const f = path.join(pub, u); if (!f.startsWith(pub) || !fs.existsSync(f)) { r.statusCode = 404; return r.end() }
+    if (got) { const n = fs.statSync(f).size; got.bytes = (got.bytes ?? 0) + n; (got.files ??= {})[u] = n }
     r.setHeader('content-type', TYPE[path.extname(f)] ?? 'application/octet-stream'); fs.createReadStream(f).pipe(r)
   })
   await new Promise((k) => srv.listen(0, '127.0.0.1', k))
-  const win = process.platform === 'win32', b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, protocolTimeout: 300000, args: [...(win ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-shader-disk-cache'], defaultViewport: { width: 1440, height: 810 } })
+  const win = process.platform === 'win32', b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, protocolTimeout: Number(process.env.LOAD_MS ?? 300000), args: [...(win ? ['--use-angle=d3d11'] : []), ...(process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-shader-disk-cache'], defaultViewport: { width: 1440, height: 810 } })
   const p = await b.newPage(), close = async () => { await b.close(); srv.close() }
   p.on('console', (m) => { if (/Shader Error|not compiled/.test(m.text())) { console.log(m.text().slice(0, 900)); process.exitCode = 1 } }); p.on('pageerror', (x) => console.log('page error', x.message.slice(0, 400)))
+  if (before) await p.evaluateOnNewDocument(before)
   await p.goto(`http://127.0.0.1:${srv.address().port}/?tier=${tier}`)
-  if (tier !== 'none') { await p.waitForFunction('window.S&&(S.ready||S.err)', { timeout: 120000, polling: 100 }); const err = await p.evaluate('S.err'); if (err) { await close(); throw new Error(err) } }
+  if (tier !== 'none') { await p.waitForFunction('window.S&&(S.ready||S.err)', { timeout: Number(process.env.LOAD_MS ?? 120000), polling: 100 }); const err = await p.evaluate('S.err'); if (err) { await close(); throw new Error(err) } }
   return { page: p, close }
 }
 /** Stand somewhere, let everything in sight finish loading, and hand back a JPEG. */
 export const stand = (p, hour, pos, look, air = '') => p.evaluate(async (hour, pos, look, air) => {
-  const { e, set } = window.S; e.film.playing = pos[1] > 14; set({ rain: air === 'rain', torch: air === 'torch' }); e.rain.now = air === 'rain' ? 1 : 0; e.u.uRain.value = e.rain.now; e.setHour(hour); e.mix = 0.999; e.frame(0.1); e.visitor.update = () => {}; e.film.update = () => {}
+  const { e, set } = window.S; await e.kindle?.(); e.film.playing = pos[1] > 14; set({ rain: air === 'rain', torch: air === 'torch' }); e.rain.now = air === 'rain' ? 1 : 0; e.u.uRain.value = e.rain.now; e.setHour(hour); e.mix = 0.999; e.frame(0.1); e.visitor.update = () => {}; e.film.update = () => {}
   e.camera.position.set(...pos); e.camera.up.set(0, 1, 0); e.camera.lookAt(...look); e.camera.updateMatrixWorld()
   for (let k = 0; k < 200; k++) { e.stream(); e.frame(0); await new Promise((r) => setTimeout(r, 12)); if (k > 25 && !e.busy && !e.cubeJobs.length) break }
   e.frame(0); for (let k = 0; k < 40; k++) { if (k % 8 === 7) await new Promise((r) => setTimeout(r)); e.frame(1 / 60) } // the picture is gathered over many frames

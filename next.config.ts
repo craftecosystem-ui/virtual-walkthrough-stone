@@ -44,6 +44,8 @@ const nextConfig: NextConfig = {
     return [
       { source: '/:path*', headers: security },
       { source: '/world/:room.:hash([0-9a-f]{8}).glb', headers: forever },
+      { source: '/world/:room.:hash([0-9a-f]{8}).ktx2', headers: forever },
+      { source: '/basis/:path*', headers: immutable },
       { source: '/world/:file.webp', headers: immutable },
       { source: '/world/manifest.json', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },
       { source: '/pieces/:path*', headers: immutable },

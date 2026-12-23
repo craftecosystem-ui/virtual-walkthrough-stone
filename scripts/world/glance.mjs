@@ -5,8 +5,8 @@
 import * as THREE from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 import sharp from 'sharp'
-import { build } from './geometry.mjs'
-const [out, ...views] = process.argv.slice(2), Z = build(), pos = [], idx = [], mat = [], C = [[178, 98, 72], [190, 128, 88], [80, 82, 90], [225, 222, 214], [120, 96, 96], [214, 205, 180], [150, 120, 90], [180, 150, 120], [215, 212, 200], [230, 180, 60], [170, 110, 80], [170, 110, 80], [186, 130, 96]]
+import { stones } from './stones.mjs'
+const [out, ...views] = process.argv.slice(2), Z = await stones(), pos = [], idx = [], mat = [], C = [[178, 98, 72], [190, 128, 88], [80, 82, 90], [225, 222, 214], [120, 96, 96], [214, 205, 180], [150, 120, 90], [180, 150, 120], [215, 212, 200], [230, 180, 60], [170, 110, 80], [170, 110, 80], [186, 130, 96]]
 for (const [k, c] of Object.entries(Z)) { if (!Array.isArray(c?.p) || k === 'land' || k === 'plinth') continue; const b = pos.length / 3; for (const v of c.p) pos.push(v); for (const v of c.i) idx.push(v + b); for (const m of c.m) mat.push(m) }
 const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1))
 const bvh = new MeshBVH(g, { indirect: true }), W = 640, H = 360, cols = Math.min(3, views.length), img = Buffer.alloc(W * cols * H * Math.ceil(views.length / cols) * 3), ray = new THREE.Ray(), ix = g.index.array

@@ -11,7 +11,7 @@ import { MeshBVH } from 'three-mesh-bvh'
 import { MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
-import { build } from './geometry.mjs'
+import { stones } from './stones.mjs'
 import { COLOSSUS, LEVELS } from '../../src/stone/world/plan.ts'
 const OUT = path.resolve(import.meta.dirname, '../../public/world'), t0 = Date.now(); await MeshoptSimplifier.ready; await MeshoptDecoder.ready
 const pos = [], idx = []
@@ -25,7 +25,7 @@ function thin(p, i, err) {
   return [op, oi]
 }
 const add = ([p, i]) => { const b = pos.length / 3; for (const v of p) pos.push(v); for (const v of i) idx.push(v + b) }
-const Z = build(), log = []
+const Z = await stones(), log = []
 for (const [k, c] of Object.entries(Z)) { if (!Array.isArray(c?.p) || k === 'plinth' || k === 'land') continue; 
   // ornament far over anyone's head, and not near an upper floor, is thinned harder than what is walked on and brushed against
   const low = [], high = []; for (let t = 0; t < c.i.length; t += 3) { const y = Math.min(...[0, 1, 2].map((e) => c.p[c.i[t + e] * 3 + 1])); (k !== 'terrain' && y > 8.2 && LEVELS.every((l) => Math.abs(y - l) > 3) ? high : low).push(c.i[t], c.i[t + 1], c.i[t + 2]) }

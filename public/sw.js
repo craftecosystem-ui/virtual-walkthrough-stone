@@ -35,7 +35,7 @@ const SWR_PREFIXES = ['/artworks/', '/models/', '/textures/', '/decor/', '/brand
     connection the pages open, the sculptures do not. */
 const SENT_ON = '/pieces/'
 /** Rooms carry a content hash in their name; the manifest that names them must always be fresh. */
-const ROOM = /^\/world\/[\w-]+\.[0-9a-f]{8}\.glb$/
+const ROOM = /^\/world\/[\w-]+\.[0-9a-f]{8}\.(glb|ktx2)$/
 const WORLD_IMAGE = /^\/world\/[\w.-]+\.webp$/
 const NEVER_API = ['/api/admin', '/api/auth', '/api/me', '/api/live', '/api/errors', '/api/analytics']
 

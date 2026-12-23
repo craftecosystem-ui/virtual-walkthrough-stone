@@ -37,7 +37,7 @@ export async function palace(): Promise<Palace> {
     for (const p of doc.getRoot().listMeshes().flatMap((x) => x.listPrimitives())) {
       const a = p.getAttribute('POSITION')!, I = p.getIndices()!, base = pos.length / 3, v = [0, 0, 0]
       for (let i = 0; i < a.getCount(); i++) { a.getElement(i, v); pos.push(m.lo[0] + v[0] * m.ext, m.lo[1] + v[1] * m.ext, m.lo[2] + v[2] * m.ext) }
-      for (let i = 0; i < I.getCount(); i++) idx.push(base + I.getScalar(i)); for (let i = 0; i < I.getCount() / 3; i++) own.push(zone)
+      for (let i = 0; i < I.getCount(); i++) idx.push(base + I.getScalar(i)); for (let i = 0; i < I.getCount() / 3; i++) own.push(zone === 'pillars' ? 'hall' : zone) // kept in a file of their own, seen with the hall
     }
   }
   return { pos: new Float32Array(pos), idx: new Uint32Array(idx), own }

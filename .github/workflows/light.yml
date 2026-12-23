@@ -1,0 +1,280 @@
+# For a branch named look/light…: bakes one room's light point by point on runners, then photographs and measures the room beside the
+# museum as it was (the commit in .github/light-before). Nothing here deploys, and no secret is used.
+# Words in the name: "only" leaves the bake out and measures what is committed; "draft" bakes with few rays;
+# "again" bakes nothing and takes the light of the run named in .github/light-run, to look at a change of the shader alone;
+# "again-parts" takes the hall's stone and its frame apart, to see what crawls and what costs; "again-rooms" watches the files come.
+name: light
+
+on:
+  push:
+    branches: ['look/light**']
+
+permissions:
+  contents: read
+  actions: read # to fetch what an earlier run of this workflow baked
+
+concurrency:
+  group: light-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bake:
+    if: ${{ !contains(github.ref_name, 'only') && !contains(github.ref_name, 'again') }}
+    name: hall at ${{ matrix.cm }} cm
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy: { fail-fast: false, matrix: { cm: [7] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      # the packer of textures for the graphics chip, kept outside the repository
+      - run: |
+          curl -fsSL -o /tmp/ktx.deb https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.deb
+          echo "$(curl -fsSL https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.deb.sha1 | cut -c1-40)  /tmp/ktx.deb" | sha1sum -c
+          sudo dpkg -i /tmp/ktx.deb && ktx --version
+      - run: pip install --quiet numpy scipy pillow
+      # "whole" in the name: every other room, the land and the light where things stand as well
+      - if: ${{ contains(github.ref_name, 'whole') }}
+        run: npx tsx scripts/world/bake.mjs
+      - run: npx tsx scripts/world/light.mjs hall --texel ${{ matrix.cm }} ${{ contains(github.ref_name, 'draft') && '--rays 48' || '' }}
+      - run: npx tsx scripts/world/collide.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'world-${{ matrix.cm }}', path: "public/world/hall*\npublic/world/relief*\npublic/world/manifest.json\npublic/world/touch.bin\npublic/world/*.glb", retention-days: 7 }
+
+  # "trial", with "again": a few rooms (.github/light-trial) baked as the plan has them, the hall's light point by point, and pictures of both
+  trial:
+    if: ${{ contains(github.ref_name, 'trial') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: |
+          curl -fsSL -o /tmp/ktx.deb https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.deb
+          echo "$(curl -fsSL https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.deb.sha1 | cut -c1-40)  /tmp/ktx.deb" | sha1sum -c
+          sudo dpkg -i /tmp/ktx.deb && pip install --quiet numpy scipy pillow
+      - run: npx tsx scripts/world/stones.mjs && npx tsx scripts/world/check.mjs 20000
+      - run: npx tsx scripts/world/bake.mjs --only "$(cat .github/light-trial)"
+      - run: npx tsx scripts/look/baked.mjs out
+      - run: npx tsx scripts/world/collide.mjs
+      - run: npx tsx scripts/world/light.mjs hall --texel 14 --rays 96
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: trial, path: "out\npublic/world/manifest.json\npublic/world/hall*", if-no-files-found: ignore, retention-days: 14 }
+
+  look:
+    needs: bake
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
+    name: ${{ matrix.tier }}
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { tier: [low, medium, high] } }
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      # the museum as it was, on the same machine, with today's measuring scripts
+      - run: |
+          git worktree add ../was "$(cat .github/light-before)"
+          ln -s "$PWD/node_modules" ../was/node_modules && cp scripts/look/room.mjs scripts/look/views-room.mjs scripts/look/browser.mjs ../was/scripts/look/
+          (cd ../was && npx tsx scripts/look/room.mjs "$GITHUB_WORKSPACE/out" was ${{ matrix.tier }})
+      # then with its light a point every 5 cm, and every 7
+      - if: ${{ !contains(github.ref_name, 'before') }}
+        env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
+        run: |
+          for cm in 5 7; do
+            rm -rf ../baked; gh run download "${BAKED:-$(cat .github/light-run)}" -n world-$cm -D ../baked || continue # one of the two may still be baking
+            rm -f public/world/hall*; cp -R ../baked/. public/world/
+            npx tsx scripts/look/room.mjs out now$cm ${{ matrix.tier }}
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'room-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  parts:
+    needs: bake
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && contains(github.ref_name, 'parts') }}
+    name: parts, ${{ matrix.tier }}
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { tier: [low, medium, high] } }
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: |
+          git worktree add ../was "$(cat .github/light-before)"
+          ln -s "$PWD/node_modules" ../was/node_modules && cp scripts/look/turn.mjs scripts/look/views-room.mjs scripts/look/browser.mjs ../was/scripts/look/
+          (cd ../was && npx tsx scripts/look/turn.mjs "$GITHUB_WORKSPACE/out" was ${{ matrix.tier }} plain)
+      - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
+        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/ && node scripts/look/three.cjs
+      - run: npx tsx scripts/look/turn.mjs out now ${{ matrix.tier }} flicker,pictures,same,cost grit,noFirst,noShadow,oneBed,noGrain,noRelief,noLightMap,noPillars,noWorks,noMirror,noPost
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'parts-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  # today's version and this one by turns on one machine, so that a slow quarter of an hour falls on both
+  pairs:
+    if: ${{ contains(github.ref_name, 'pairs') }}
+    name: by turns, ${{ matrix.tier }}
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { tier: [low, medium, high] } }
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          git worktree add ../was "$(cat .github/light-before)"
+          ln -s "$PWD/node_modules" ../was/node_modules && cp scripts/look/turn.mjs scripts/look/views-room.mjs scripts/look/browser.mjs ../was/scripts/look/
+          gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/ && node scripts/look/three.cjs
+          for k in 1 2 3 4 5; do
+            (cd ../was && npx tsx scripts/look/turn.mjs "$GITHUB_WORKSPACE/out" was$k ${{ matrix.tier }} cost none)
+            npx tsx scripts/look/turn.mjs out now$k ${{ matrix.tier }} cost none
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'pairs-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  # shaders that might calm the picture while turning, beside today's version
+  cures:
+    if: ${{ contains(github.ref_name, 'cures') }}
+    name: cures, ${{ matrix.tier }}
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { tier: [medium, high] } }
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          git worktree add ../was "$(cat .github/light-before)"
+          ln -s "$PWD/node_modules" ../was/node_modules && cp scripts/look/turn.mjs scripts/look/views-room.mjs scripts/look/browser.mjs ../was/scripts/look/
+          gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/ && node scripts/look/three.cjs
+          (cd ../was && ONLY=side,aisle,corner,close npx tsx scripts/look/turn.mjs "$GITHUB_WORKSPACE/out" was ${{ matrix.tier }} flicker,pictures none)
+      - env: { ONLY: 'side,aisle,corner,close' }
+        run: npx tsx scripts/look/turn.mjs out cures ${{ matrix.tier }} flicker,pictures grit
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'cures-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  whole:
+    needs: bake
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && contains(github.ref_name, 'whole') }}
+    name: the whole mountain
+    runs-on: macos-15
+    timeout-minutes: 60
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
+        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && rm -f public/world/*.glb public/world/hall* && git checkout -- $(git ls-files 'public/world/prop-*.glb') && cp -R ../baked/. public/world/
+      - run: npx tsx scripts/look/whole.mjs out high
+      - if: always()
+        run: npm test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: whole, path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  glint:
+    if: ${{ contains(github.ref_name, 'glint') }}
+    name: white points on polished works, ${{ matrix.tier }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { tier: [medium, high] } }
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx tsx scripts/look/glint.mjs out ${{ matrix.tier }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'glint-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  rooms:
+    needs: bake
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && contains(github.ref_name, 'rooms') }}
+    name: files, room by room
+    runs-on: macos-15
+    timeout-minutes: 40
+    env: { NEXT_TELEMETRY_DISABLED: 1, CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
+        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/ && node scripts/look/three.cjs && npx tsx scripts/world/collide.mjs # what can be touched goes by this branch's walls, not by the run's
+      - run: npm run build
+      - run: |
+          nohup npm run start -- -p 3000 > next-start.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:3000/ >/dev/null && exit 0; sleep 2; done
+          cat next-start.log; exit 1
+      - run: node scripts/look/rooms.mjs http://localhost:3000 out
+      - run: npm test
+        if: always()
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: rooms, path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  # "peek", with "again": a few pictures drawn without a graphics card, on a runner that is free at once
+  peek:
+    if: ${{ contains(github.ref_name, 'peek') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
+        run: gh run download "$(cat .github/light-run)" -n world-5 -D ../baked && cp -R ../baked/. public/world/
+      - run: SOFT=1 LOAD_MS=1500000 npx tsx scripts/look/peek.mjs out medium
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: peek, path: out, if-no-files-found: ignore, retention-days: 7 }
+
+  walk:
+    needs: bake
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'before') && !contains(github.ref_name, 'again') }}
+    name: tests and walking robots
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - if: needs.bake.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: world-5, path: public/world }
+      - run: npx tsx scripts/world/roam.mjs 130 --seed 60000
+      - if: ${{ !cancelled() }}
+        run: npm run typecheck
+      - if: ${{ !cancelled() }}
+        run: npm run lint
+      - if: ${{ !cancelled() }}
+        run: npm test

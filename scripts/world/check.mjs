@@ -6,8 +6,8 @@
 import * as THREE from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 globalThis.TRACE_STONE = true
-const { build } = await import('./geometry.mjs'), P = await import('../../src/stone/world/plan.ts')
-const rays = +(process.argv[2] ?? 60000), Z = build(), chunks = Z.Z ?? Z, pos = [], idx = [], own = []
+const { stones } = await import('./stones.mjs'), P = await import('../../src/stone/world/plan.ts')
+const rays = +(process.argv[2] ?? 60000), Z = await stones(), chunks = Z.Z ?? Z, pos = [], idx = [], own = []
 for (const [k, c] of Object.entries(chunks)) {
   if (!Array.isArray(c?.p)) continue
   if (k === 'land' || k === 'plinth') continue
