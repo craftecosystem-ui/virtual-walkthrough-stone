@@ -72,7 +72,6 @@
   "male-figure": {"w":1.245,"h":2.1,"d":1.275,"triangles":48000,"bytes":483908},
   "marcus-aurelius": {"w":0.85,"h":1.05,"d":0.921,"triangles":47990,"bytes":599608},
   "metate": {"w":1.893,"h":1.1,"d":2.289,"triangles":48000,"bytes":825680},
-  "mithras-mules": {"w":1.67,"h":1.6,"d":0.312,"triangles":28210,"bytes":840296},
   "moai": {"w":1.512,"h":2.6,"d":1.173,"triangles":47997,"bytes":544820},
   "mother-goddess": {"w":0.593,"h":1.7,"d":0.322,"triangles":48000,"bytes":619164},
   "mourner": {"w":0.513,"h":1.45,"d":0.425,"triangles":48000,"bytes":688524},
