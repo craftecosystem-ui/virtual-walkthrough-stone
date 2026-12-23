@@ -330,24 +330,45 @@ export class Engine {
   }
 
   /** Both suns, once. Nothing in the building moves, so these are never drawn again. */
-  private props: { mesh: THREE.Mesh; depth: THREE.Mesh; set: string; plant: boolean }[] = []
+  private props: { meshes: THREE.Mesh[]; depth: THREE.Mesh; set: string; plant: boolean; r: number; a: Float32Array; b: Float32Array; was: Uint8Array; on?: boolean; drawn?: number[] }[] = []
+  private ball = new THREE.Sphere()
   private vp = { value: new THREE.Matrix4() }
   private suns: { rt: THREE.WebGLRenderTarget; cam: THREE.Camera; vp: THREE.Matrix4 }[] = []
-  /** Scanned boulders, outcrops, shrubs and ferns: one draw for every kind in every place. */
+  /** Scanned boulders, outcrops, shrubs and ferns: one draw for every kind in every place and each of its three finenesses. */
   private async scatter() {
-    const S0 = (await fetch('/world/scatter.json').then((r) => r.json())) as Record<string, { file: string; plant: boolean; at: Record<string, number[]> }>
+    const S0 = (await fetch('/world/scatter.json').then((r) => r.json())) as Record<string, { file: string; plant: boolean; r: number; at: Record<string, number[]> }>
     await Promise.all(Object.entries(S0).map(async ([name, d]) => {
-      const g = await this.loader.loadAsync('/world/' + d.file); g.scene.updateMatrixWorld(true); const m = g.scene.getObjectByProperty('isMesh', true) as THREE.Mesh, std = m.material as THREE.MeshStandardMaterial
+      const g = await this.loader.loadAsync('/world/' + d.file); g.scene.updateMatrixWorld(true); const called: Record<string, THREE.Mesh> = {}; g.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) called[o.userData.name as string] = o as THREE.Mesh }); const all = ['near', 'far1', 'far2'].map((k) => called[k]), std = all[0].material as THREE.MeshStandardMaterial
       for (const t of [std.map, std.normalMap]) if (t) { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true }
-      for (const [set, v] of Object.entries(d.at)) { const n = Math.floor(v.length / 7); if (!n) continue
-        const G = new THREE.InstancedBufferGeometry(); G.index = m.geometry.index; for (const k of ['position', 'normal', 'uv']) G.setAttribute(k, m.geometry.getAttribute(k)); const A = new Float32Array(n * 4), B = new Float32Array(n * 3)
-        for (let i = 0; i < n; i++) { A.set(v.slice(i * 7, i * 7 + 4), i * 4); B.set(v.slice(i * 7 + 4, i * 7 + 7), i * 3) }
-        G.setAttribute('aA', new THREE.InstancedBufferAttribute(A, 4)); G.setAttribute('aB', new THREE.InstancedBufferAttribute(B, 3)); G.instanceCount = set === 'out' && this.tier !== 'high' && name !== 'namaqualand_cliff_01' && name !== 'namaqualand_cliff_02' ? Math.ceil(n * (this.tier === 'low' ? 0.3 : 0.6)) : n
-        const own: U = { uMap: { value: std.map }, uNrm: { value: std.normalMap }, uPlant: { value: d.plant ? 1 : 0 }, uBase: { value: m.matrixWorld.clone() }, uOpen: { value: set === 'out' ? 0.95 : set === 'well' ? 0.42 : 0.2 }, uTint: { value: d.plant ? new V(1, 1, 1) : new V(1.12, 0.86, 0.70) } }, side = { side: d.plant ? THREE.DoubleSide : THREE.FrontSide }
-        const mesh = new THREE.Mesh(G, raw(S.PROP_VS, S.PROP_FS, { ...this.u, ...own, uVP: this.vp }, side)), depth = new THREE.Mesh(G, raw(S.PROP_VS, S.PROP_DEPTH_FS, { ...own, uTime: { value: 0 }, uVP: { value: null } }, { side: THREE.DoubleSide }))
-        mesh.onBeforeRender = (_, __, cam) => { this.vp.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); (mesh.material as THREE.RawShaderMaterial).uniformsNeedUpdate = true }
-        mesh.name = 'prop-' + name; mesh.frustumCulled = depth.frustumCulled = false; this.scene.add(mesh); this.props.push({ mesh, depth, set, plant: d.plant || name === 'quiver_tree_02' }) }
+      for (const [set, v] of Object.entries(d.at)) { const many = Math.floor(v.length / 7); if (!many) continue
+        const n = set === 'out' && this.tier !== 'high' && !name.startsWith('namaqualand_cliff') ? Math.ceil(many * (this.tier === 'low' ? 0.3 : 0.6)) : many, A = new Float32Array(n * 4), B = new Float32Array(n * 3); for (let i = 0; i < n; i++) { A.set(v.slice(i * 7, i * 7 + 4), i * 4); B.set(v.slice(i * 7 + 4, i * 7 + 7), i * 3) }
+        const make = (m: THREE.Mesh, a: Float32Array, b: Float32Array, use: THREE.Usage) => { const G = new THREE.InstancedBufferGeometry(); G.index = m.geometry.index; for (const k of ['position', 'normal', 'uv']) G.setAttribute(k, m.geometry.getAttribute(k)); G.setAttribute('aA', new THREE.InstancedBufferAttribute(a, 4).setUsage(use)); G.setAttribute('aB', new THREE.InstancedBufferAttribute(b, 3).setUsage(use)); return G }
+        const own = (m: THREE.Mesh): U => ({ uMap: { value: std.map }, uNrm: { value: std.normalMap }, uPlant: { value: d.plant ? 1 : 0 }, uBase: { value: m.matrixWorld.clone() }, uOpen: { value: set === 'out' ? 0.95 : set === 'well' ? 0.42 : 0.2 }, uTint: { value: d.plant ? new V(1, 1, 1) : new V(1.12, 0.86, 0.70) } }), side = { side: d.plant ? THREE.DoubleSide : THREE.FrontSide }
+        const meshes = all.map((m) => { const G = make(m, new Float32Array(n * 4), new Float32Array(n * 3), THREE.DynamicDrawUsage), mesh = new THREE.Mesh(G, raw(S.PROP_VS, S.PROP_FS, { ...this.u, ...own(m), uVP: this.vp }, side)); G.instanceCount = 0
+          mesh.onBeforeRender = (_, __, cam) => { this.vp.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); (mesh.material as THREE.RawShaderMaterial).uniformsNeedUpdate = true }
+          mesh.name = 'prop-' + name; mesh.frustumCulled = false; this.scene.add(mesh); return mesh })
+        const G = make(all[0], A, B, THREE.StaticDrawUsage), depth = new THREE.Mesh(G, raw(S.PROP_VS, S.PROP_DEPTH_FS, { ...own(all[0]), uTime: { value: 0 }, uVP: { value: null } }, { side: THREE.DoubleSide })); G.instanceCount = n; depth.frustumCulled = false
+        this.props.push({ meshes, depth, set, plant: d.plant || name === 'quiver_tree_02', r: d.r, a: A, b: B, was: new Uint8Array(n).fill(9) }) }
     }))
+  }
+  private propsAt = new THREE.Matrix4()
+  /** Of what lies about, only what is in the picture, each in the coarsest copy that looks the same at its distance. */
+  private strew(cam: THREE.Camera, all: boolean) {
+    const m = this.seenP.multiplyMatrices(cam.projectionMatrix, this.vp2.copy(cam.matrixWorld).invert()), moved = !m.equals(this.propsAt); this.propsAt.copy(m); this.frustum.setFromProjectionMatrix(m)
+    // how far off, in its own radii, a thing covers so little of the picture that a coarser copy will do
+    const p = cam.position, tall = (Math.max(this.canvas.height, this.post?.scene.height ?? 0) * Math.abs(cam.projectionMatrix.elements[5])) / 2, D1 = tall / 55, D2 = tall / 17, ball = this.ball
+    for (const q of this.props) {
+      if (!q.on) { q.drawn = undefined; for (const o of q.meshes) o.visible = false; continue }
+      if (!moved && q.drawn) { q.meshes.forEach((o, k) => (o.visible = q.drawn![k] > 0)); continue }
+      const n = (q.drawn = [0, 0, 0]), G = q.meshes.map((o) => o.geometry as THREE.InstancedBufferGeometry), a = G.map((g) => g.getAttribute('aA') as THREE.InstancedBufferAttribute), b = G.map((g) => g.getAttribute('aB') as THREE.InstancedBufferAttribute)
+      for (let i = 0; i < q.was.length; i++) {
+        const s = q.a[i * 4 + 3] * q.r; ball.center.set(q.a[i * 4], q.a[i * 4 + 1] + s * 0.5, q.a[i * 4 + 2]); ball.radius = s * 1.6; if (!all && !this.frustum.intersectsSphere(ball)) continue
+        // a copy in use is kept a little longer, so that nobody standing on the line sees it go to and fro
+        const d = ball.center.distanceTo(p) / s, was = q.was[i], k = d > D2 * (was === 2 ? 0.92 : 1) ? 2 : d > D1 * (was === 1 || was === 2 ? 0.92 : 1) ? 1 : 0, j = n[k]++; q.was[i] = k
+        for (let c = 0; c < 4; c++) a[k].array[j * 4 + c] = q.a[i * 4 + c]; for (let c = 0; c < 3; c++) b[k].array[j * 3 + c] = q.b[i * 3 + c]
+      }
+      for (let k = 0; k < 3; k++) { G[k].instanceCount = n[k]; q.meshes[k].visible = n[k] > 0; if (n[k]) for (const t of [a[k], b[k]]) { t.clearUpdateRanges(); t.addUpdateRange(0, n[k] * t.itemSize); t.needsUpdate = true } }
+    }
   }
 
   /** With `more`, only those rooms are drawn, into what is there already: the nearest stone wins in whatever order it comes. */
@@ -802,7 +823,8 @@ export class Engine {
     const p = cam.position
     for (const q of this.placed.values()) q.root.visible = !!q.far && (all || sees.includes(q.slot.zone)) && Math.hypot(q.slot.x - p.x, q.slot.z - p.z) < 95
     for (const [id, v] of this.live) { const s = P.STATION_BY_ID[id]; v.root.visible = !all && sees.includes(s.zone) && Math.hypot(s.x - p.x, s.z - p.z) < 42 }
-    for (const q of this.props) q.mesh.visible = all || (q.set === 'out' ? zone === 'rim' || (zone === 'stepwell' && !q.plant) || (zone === 'cleft' && p.z > 118) : q.set === 'well' ? zone === 'stepwell' : zone === 'cleft' || zone === 'court')
+    for (const q of this.props) q.on = all || (q.set === 'out' ? zone === 'rim' || (zone === 'stepwell' && !q.plant) || (zone === 'cleft' && p.z > 118) : q.set === 'well' ? zone === 'stepwell' : zone === 'cleft' || zone === 'court')
+    this.strew(cam, all)
     // a pool in the next room is seen only through the doorway, as that room is; what it mirrors is the whole scene once more
     for (const w of this.water) w.mesh.visible = all || (w.zones.includes(zone) && (!through?.[w.home] || sees.includes(w.home)))
     const wet = all || zone === 'stepwell' || zone === 'hall' || zone === 'court' || zone === 'ring' || zone === 'upper'; for (const o of this.scene.children) if (o.name === 'fall' || o.name === 'mist') o.visible = wet || zone === 'rim'
@@ -833,7 +855,7 @@ export class Engine {
       // a mirror one frame old still fits, because the matrix it was drawn with goes with it, so every other frame is enough on a modest machine
       if (this.tier === 'medium' && !this.eyes && last === w && ++this.turn % (this.strain ? 3 : 2)) { (w.u.uMirrorM.value as THREE.Matrix4).copy(this.mirrorM); w.u.uMirrorOn.value = 1; this.mirrored = w; break }
       this.mirrored = w; this.mirrorM.copy(w.u.uMirrorM.value as THREE.Matrix4)
-      this.extras(false); for (const o of this.props) o.mesh.visible = false; if (this.tier !== 'high') for (const o of this.placed.values()) if (Math.hypot(o.slot.x - c.position.x, o.slot.z - c.position.z) > 28) o.root.visible = false
+      this.extras(false); for (const o of this.props) for (const q of o.meshes) q.visible = false; if (this.tier !== 'high') for (const o of this.placed.values()) if (Math.hypot(o.slot.x - c.position.x, o.slot.z - c.position.z) > 28) o.root.visible = false
       for (const l of this.lits.values()) if (l.group.visible) l.show(true, m, c.projectionMatrix) // the pillars the water sees, not those the visitor sees
       this.gl.setRenderTarget(this.mirror); this.gl.clear(); this.gl.render(this.scene, m); this.gl.setRenderTarget(null); this.extras(true)
       this.show(get().zone, c, this.film.aerial, c === this.camera && !this.eyes); w.u.uMirrorOn.value = 1
