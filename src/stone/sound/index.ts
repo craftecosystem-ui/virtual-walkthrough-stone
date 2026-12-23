@@ -26,14 +26,14 @@ interface Echo { room: RoomId; input: GainNode; nodes: AudioNode[]; out: GainNod
 
 const db = (d: number) => 10 ** (d / 20)
 /** How much open air is overhead: wind and birds belong to these. */
-const SKY: Record<RoomId, number> = { cleft: 1, court: 0.62, stepwell: 0.7, hall: 0.10, nave: 0.07, marble: 0.05, workshop: 0.06, bazaar: 0.06, rotunda: 0.05, sanctum: 0.012, rim: 1 }
+const SKY: Record<RoomId, number> = { cleft: 1, court: 0.62, stepwell: 0.7, hall: 0.10, nave: 0.07, marble: 0.05, workshop: 0.06, bazaar: 0.06, rotunda: 0.05, sanctum: 0.012, rim: 1, frieze: 0.06, colossus: 0.7, star: 0.04 }
 const WIND: Record<Hour, number> = { day: 0.75, gold: 1, night: 0.4 }
 
 /** How far a room's own steady sounds are raised, measured on the finished mix: a quiet room should still be heard on a laptop. The well has
  *  its river and the sanctum is meant to be almost silent, so those two stay. Steps, splashes and tools are not touched. */
-const LIFT: Record<RoomId, number> = { cleft: 1.6, court: 1.6, stepwell: 1, hall: 1.8, nave: 1.8, marble: 1.8, workshop: 1.8, bazaar: 2, rotunda: 1.8, sanctum: 1, rim: 1.4 }
+const LIFT: Record<RoomId, number> = { cleft: 1.6, court: 1.6, stepwell: 1, hall: 1.8, nave: 1.8, marble: 1.8, workshop: 1.8, bazaar: 2, rotunda: 1.8, sanctum: 1, rim: 1.4, frieze: 1.8, colossus: 1.6, star: 1.8 }
 /** The air of a room under a roof, on top of the wind that finds its way in. */
-const AIR_IN: Record<RoomId, number> = { cleft: 1.4, court: 1.5, stepwell: 1, hall: 3, nave: 3.5, marble: 4, workshop: 4, bazaar: 8, rotunda: 3, sanctum: 1, rim: 1.2 }
+const AIR_IN: Record<RoomId, number> = { cleft: 1.4, court: 1.5, stepwell: 1, hall: 3, nave: 3.5, marble: 4, workshop: 4, bazaar: 8, rotunda: 3, sanctum: 1, rim: 1.2, frieze: 4, colossus: 1.4, star: 3 }
 
 export class Soundscape {
   private ctx: BaseAudioContext | null = null

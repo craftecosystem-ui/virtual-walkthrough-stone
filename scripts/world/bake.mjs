@@ -77,7 +77,7 @@ if (!isMainThread) {
   }
   parentPort.postMessage('done')
 } else {
-  const t0 = Date.now(), rays = arg('--rays', DRAFT ? 32 : 128), Z = build(), names = ['terrain', 'land', 'cleft', 'court', 'sanctum', 'hall', 'nave', 'marble', 'workshop', 'bazaar', 'stepwell']
+  const t0 = Date.now(), rays = arg('--rays', DRAFT ? 32 : 128), Z = build(), names = ['terrain', 'land', 'cleft', 'court', 'sanctum', 'hall', 'nave', 'marble', 'workshop', 'bazaar', 'stepwell', 'frieze', 'colossus', 'star']
   // the mountain's skin is lit but casts nothing: rooms are closed by their own rock
   let nv = 0, ni = 0; for (const k of names) { nv += Z[k].verts; ni += Z[k].i.length }
   const sab = (n) => new SharedArrayBuffer(n), pos = sab(nv * 12), nor = sab(nv * 12), P0 = new Float32Array(pos), N0 = new Float32Array(nor), mat = new Uint8Array(nv), all = [], cast = []; let o = 0; const range = {}

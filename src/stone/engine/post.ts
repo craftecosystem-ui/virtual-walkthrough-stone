@@ -80,6 +80,8 @@ export class Post {
   wet = new THREE.Vector2(0, 99)
   /** What the eye takes for white in this room. */
   wb = new THREE.Vector3(1, 1, 1)
+  /** The brightness the eye has settled on, one texel, for anything that must undo it. */
+  get seen() { return this.eyes[0].texture }
   constructor(private gl: THREE.WebGLRenderer, private tier: Tier) {
     const T = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false } as const
     this.samples = 0 // edges are smoothed by gathering frames; a headset asks for its own

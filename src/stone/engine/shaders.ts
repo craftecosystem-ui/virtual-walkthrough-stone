@@ -3,7 +3,7 @@
  * There are no engine lights: two sun maps drawn once, bounced light traced offline into the vertices, the sky a photograph
  * whose own sun and brightness light the stone. The number of compiled programs is fixed, so nothing stalls on a walk.
  */
-import { JALI, HALL, NAVE, NAVE_BEAM, SUN_DAY, SUN_GOLD, COURT, FALL, MONO, WELL } from '../world/plan'
+import { COLOSSUS, COURT, FALL, FRIEZE, HALL, JALI, MONO, NAVE, NAVE_BEAM, STAR, SUN_DAY, SUN_GOLD, WELL } from '../world/plan'
 import skies from '../world/skies.json'
 
 const f = (n: number) => (Number.isInteger(n) ? `${n}.` : n.toFixed(5))
@@ -101,6 +101,13 @@ SET(cor,.150,GD);SET(cor,.144,vec3(.030,.095,.062)*g);SET(cor,.085,base);SET(cor
 return mix(o,mix(base,vec3(.21,.15,.11),.40),smoothstep(.12,.5,fw));}
 // The mason's work, too fine for the mesh: which sheet of relief (scripts/world/carve.py) lies here, and where on it. x: sheet, or -1; yz: place; w: metres to a sheet's width
 vec4 course(vec3 w,vec3 n,float u){float y=w.y;
+if(w.z<${f(WELL.zc + WELL.half)}){ // the third cutting, and the ledge over the arcade of the Descent
+if(abs(w.x)<${f(WELL.half + 0.2)})return y>9.05&&y<10.15&&max(abs(w.x),abs(w.z-(${f(WELL.zc)})))>30.4?vec4(1.,u/2.64,(y-9.05)/1.1,2.64):vec4(-1.);
+if(w.x<0.){float a=atan(w.z-(${f(STAR.zc)}),w.x-(${f(STAR.x)}))*${f(STAR.r)};return y<.88?vec4(1.,a/2.094,y/.88,2.094):y>5.05&&y<5.72?vec4(1.,a/1.571,(y-5.05)/.67,1.571):vec4(-1.);}
+if(w.x<${f(FRIEZE.x1 + 0.5)}){float c=mod(w.x-${f(FRIEZE.x0 - FRIEZE.bay / 2)},${f(FRIEZE.bay)})-${f(FRIEZE.bay / 2)};if(abs(n.z)<.9)return vec4(-1.);
+if(abs(c)<.54&&y<7.3)return y>.45?vec4(3.,c/1.08+.5,(y-.45)/3.425,1.08):vec4(-1.);return y>6.55&&y<7.28?vec4(1.,u/1.75,(y-6.55)/.73,1.75):y>7.72&&y<8.5?vec4(1.,u/1.87,(y-7.72)/.78,1.87):vec4(-1.);}
+if(w.x>${f(COLOSSUS.base - 0.3)}&&abs(w.z-(${f(COLOSSUS.zc)}))<${f(COLOSSUS.baseHalf + 0.1)})return y>.31&&y<1.33?vec4(1.,u/2.45,(y-.31)/1.02,2.45):vec4(-1.);
+return y>9.22&&y<9.98?vec4(1.,u/1.82,(y-9.22)/.76,1.82):y>12.4&&y<14.4?vec4(2.,u/2.,(y-12.4)/2.,2.):vec4(-1.);}
 if(w.z<${f(HALL.z0)}){ // the hall's pillars: a pair of niches on each face of the foot, creeper round the shaft
 vec2 p=mod(w.xz-vec2(3.,${f(HALL.z0)})+3.,6.)-3.;float r=length(p);if(max(abs(p.x),abs(p.y))>1.0||w.z>${f(HALL.z0 - 4)})return vec4(-1.);
 if(y<3.3){float c=abs(n.x)>abs(n.z)?-sign(n.x)*p.y:sign(n.z)*p.x;return y>.72&&y<2.5?vec4(2.,c/1.84,(y-.72)/1.78,1.84):y>2.5&&y<3.27?vec4(1.,c/1.84,(y-2.5)/.77,1.84):vec4(-1.);}
@@ -110,7 +117,10 @@ if(abs(w.x)<${f(MONO.half * 0.36 + 0.02)}&&w.z>${f(MONO.z + MONO.half - 0.1)}){i
 if(y<.9)return vec4(1.,u/2.1,y/.9,2.1);if(y>1.78&&y<3.42)return vec4(2.,u/1.64,(y-1.78)/1.64,1.64);if(y>3.42&&y<4.22)return vec4(1.,u/1.92,(y-3.42)/.8,1.92);if(y>4.22&&y<5.86)return vec4(2.,u/1.64+.25,(y-4.22)/1.64,1.64);
 if(y<7.3||y>30.)return vec4(-1.);float q=y-7.3,b=2.35+1.15/22.,k=floor((b-sqrt(max(b*b-4.*(1.15/22.)*q,0.)))/(2.*1.15/22.)+.0005);k=clamp(k,0.,11.);float h=2.35-1.15*k/11.,v=(q-(b*k-1.15/22.*k*k))/h;
 if(v<.42)return vec4(0.,u/(h*.42)+k*.5,v/.42,h*.42);if(v>.5&&v<.62)return vec4(1.,u/(h*.288),(v-.5)/.12,h*.288);if(v>.72)return vec4(1.,u/(h*.672),(v-.72)/.28,h*.672);return vec4(-1.);}
-vec2 e=vec2(${f(COURT.x)},${f(COURT.z)})-abs(w.xz);bool side=abs(n.x)>.5;float in_=side?e.x:e.y,run=side?w.z:w.x;if(in_<-.3||in_>1.1||y>35.)return vec4(-1.);
+vec2 e=vec2(${f(COURT.x)},${f(COURT.z)})-abs(w.xz);bool side=abs(n.x)>.5;float in_=side?e.x:e.y,run=side?w.z:w.x;
+if(e.x>3.&&e.x<7.&&y<7.4){ // the cloister: its lintel, and the feet and shafts of its pillars
+if(y>6.25)return side&&in_>5.9&&in_<6.4?vec4(1.,u/2.64,(y-6.25)/1.1,2.64):vec4(-1.);vec2 p=vec2(abs(w.x)-29.,mod(w.z+35.5+3.2,6.4)-3.2);if(max(abs(p.x),abs(p.y))>.95)return vec4(-1.);
+if(y>.5&&y<1.8){float c=side?-sign(n.x)*p.y:sign(n.z)*sign(w.x)*p.x;return vec4(2.,c/1.38,(y-.5)/1.3,1.38);}float q=atan(p.y,p.x)/6.2831853;return y>2.05&&y<2.7?vec4(1.,-q*3.,(y-2.05)/.65,1.32):y>2.75&&y<3.2?vec4(0.,-q*8.,(y-2.75)/.45,.5):vec4(-1.);}if(in_<-.3||in_>1.1||y>35.)return vec4(-1.);
 if(side&&in_>.42&&y>8.2&&y<12.){float c=mod(run+4.,8.)-4.;return abs(c)<.56?vec4(3.,c/1.1+.5,(y-8.2)/3.8,1.1):vec4(-1.);}
 if(!side&&in_>.52&&y<12.&&y>.4){float c=mod(run+3.75,7.5)-3.75;return abs(c)<.56&&w.z<0.?vec4(3.,c/1.1+.5,y/3.8,1.1):vec4(-1.);}
 if(in_>.6)return vec4(-1.);
@@ -151,8 +161,13 @@ A=mix(A,A*.5+vec3(.115,.088,.062)*.6,smoothstep(.75,1.,N.y)*.35);A*=mix(.70,1.,s
 if(M==3||M==8)A=min(mix(vec3(dot(A,vec3(.3,.55,.15))),A,.45)*vec3(1.02,1.,.965),vec3(.86));
 if(M==8&&abs(N.y)>.7){vec2 iu=vW.xz*.55;A=inlay(iu,A,fw*.55);}
 float cut=0.;vec3 cutN=vec3(0.);
-if((M==1||M==12||M==0)&&abs(N.y)<.3&&(max(abs(N.x),abs(N.z))>.93&&abs(vW.x)<${f(COURT.x + 0.4)}&&abs(vW.z)<${f(COURT.z + 0.4)}||abs(vW.x)<${f(HALL.x - 0.5)}&&vW.z<${f(HALL.z0)}&&vW.z>${f(HALL.z1)}&&vW.y<9.)){vec3 t=normalize(vec3(N.z,0.,-N.x));if(vW.z>${f(HALL.z0)})t=abs(N.x)>abs(N.z)?vec3(0.,0.,-sign(N.x)):vec3(sign(N.z),0.,0.);vec4 q=course(vW,N,dot(vW,t));
-if(q.x>-.5){float tall=q.x==1.?2.4:q.x==3.?1./3.45:1.;vec2 dx=vec2(dot(gX,t),-gX.y*tall)/q.w,dy=vec2(dot(gY,t),-gY.y*tall)/q.w;vec4 s=textureGrad(uCarve,vec3(q.y,1.-q.z,q.x),dx,dy);cut=smoothstep(.0,.05,q.z)*smoothstep(1.,.95,q.z);vec2 n=(s.rg*2.-1.)*cut;
+vec4 q=vec4(-1.);vec3 t=vec3(1.,0.,0.);bool panel=false;vec2 pq=vec2(vW.x-${f(FRIEZE.x0)},vW.z-(${f(FRIEZE.zc)}));float pc=mod(pq.x,${f(FRIEZE.bay)})-${f(FRIEZE.bay / 2)};
+if(M==1&&pq.x>0.&&pq.x<${f(FRIEZE.x1 - FRIEZE.x0)}&&abs(pc)<${f(FRIEZE.panel[0] - 0.004)}&&vW.y>${f(FRIEZE.panel[1] + 0.004)}&&vW.y<${f(FRIEZE.panel[2] - 0.004)}&&abs(abs(pq.y)-${f(FRIEZE.half)})<.6&&vW.z<${f(WELL.zc + WELL.half)}){ // the great panels, each after one sculpture (scripts/world/reliefs.py): the mesh gives the masses, the sheet the chisel's last inch
+float s=sign(pq.y),k=floor(pq.x/${f(FRIEZE.bay)})+(s>0.?${f(FRIEZE.bays)}:0.),e=mod(k,4.);panel=true;N=vec3(0.,0.,-s);t=vec3(-s,0.,0.);q=vec4(4.+floor(k*.25),(mod(e,2.)+pc*-s/${f(FRIEZE.panel[0] * 2)}+.5)*.5,1.-(floor(e*.5)+1.-(vW.y-${f(FRIEZE.panel[1])})/${f(FRIEZE.panel[2] - FRIEZE.panel[1])})*.5,${f(FRIEZE.panel[0] * 4)});}
+else if((M==1||M==12||M==0||M==6)&&abs(N.y)<.3&&(max(abs(N.x),abs(N.z))>.93&&abs(vW.x)<${f(COURT.x + 0.4)}&&abs(vW.z)<${f(COURT.z + 0.4)}||abs(vW.x)<${f(HALL.x - 0.5)}&&vW.z<${f(HALL.z0)}&&vW.z>${f(HALL.z1)}&&vW.y<9.||vW.z<${f(WELL.zc + WELL.half)}&&vW.y<14.5&&vW.y>0.||abs(abs(vW.x)-29.)<.95&&vW.y<3.3&&abs(vW.z)<${f(COURT.z)})){t=normalize(vec3(N.z,0.,-N.x));if(vW.z>${f(HALL.z0)})t=abs(N.x)>abs(N.z)?vec3(0.,0.,-sign(N.x)):vec3(sign(N.z),0.,0.);q=course(vW,N,dot(vW,t));}
+if(q.x>-.5){float tall=panel?${f((FRIEZE.panel[0] * 2) / (FRIEZE.panel[2] - FRIEZE.panel[1]))}:q.x==1.?2.4:q.x==3.?1./3.45:1.;vec2 dx=vec2(dot(gX,t),-gX.y*tall)/q.w,dy=vec2(dot(gY,t),-gY.y*tall)/q.w;vec4 s=textureGrad(uCarve,vec3(q.y,1.-q.z,q.x),dx,dy);vec2 n=s.rg*2.-1.;
+if(panel){cut=1.;cutN=(t*n.x+vec3(0.,1.,0.)*n.y)/max(.3,sqrt(max(0.,1.-dot(n,n))));A*=mix(.66,1.14,smoothstep(.0,.55,s.b));A=mix(A,A*vec3(.84,.80,.78),(1.-smoothstep(.0,.3,s.b))*.5);R.nd*=.45;}
+else{float v=fract(q.z);cut=smoothstep(.0,.05,v)*smoothstep(1.,.95,v);n*=cut;
 cutN=(t*n.x+vec3(0.,1.,0.)*n.y)*1.25;float h=mix(.5,s.b,cut),lost=smoothstep(.60,.74,broad(vec2(vW.x+vW.z,vW.y)*.047+.13)); // here and there the face has gone
 cutN*=1.-.8*lost;h=mix(h,.5,lost*.8);A*=mix(.50,1.16,smoothstep(.02,.72,h));A=mix(A,A*vec3(.80,.76,.74),(1.-smoothstep(.1,.45,h))*.6);R.ao*=mix(.42,1.,smoothstep(.0,.42,h));R.nd*=.6;}}
 if(gilt>0.){float g=smoothstep(.50,.66,broad(vW.xy*.31+vW.zy*.23)*.6+R.h*.45);A=mix(A,vec3(.30,.19,.075)*(.7+.5*R.h),g*.55);R.r=mix(R.r,.42,g*.6);}

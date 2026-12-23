@@ -32,6 +32,9 @@ const ABOUT: Record<ZoneId, string> = {
   workshop: 'A room east of the court, thirty-six metres long, entered between two pillars of the cloister and lit from three openings in its roof. Six demonstrations stand along its walls, from splitting a block to setting one stone in another.',
   bazaar: 'The workshop’s twin on the west side of the court, the same size and lit the same way. The workshop’s own collection stands here, all but the Durga in the Sanctum. The market desk stands at its far end.',
   stepwell: 'A square well with five terraces going down to water. A flight of steps leads from the south edge to the pool, and a waterfall comes over the cliff on the north side.',
+  frieze: 'A gallery east of the Descent, forty-eight metres long, lit by a slot in its roof. Both walls are carved from the floor to the ceiling, with a great panel in every bay. The figures are taken from the scans of works in this museum, and each panel names its source.',
+  colossus: 'A court open to the sky at the end of the Gallery of Reliefs, twenty-three metres by twenty-six. A seated Buddha fifteen metres high fills a niche in its east wall and faces the evening sun. It is a scan of a Gandharan sculpture enlarged; the original scan sits in the Chaitya hall.',
+  star: 'A round room west of the Descent, twenty-four metres across, under a dome carved in rings that close towards an opening at the top.',
   rim: 'A terrace on the edge of the cliff above the court, forty-three metres up, reached by a stair in the court’s south-east corner. It looks down on the tower and out over the canyon country.',
 }
 export const ENGLISH: Words = {

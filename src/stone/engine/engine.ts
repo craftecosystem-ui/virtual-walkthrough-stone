@@ -21,6 +21,7 @@ import { Water, waterUniforms } from './water'
 import { Life } from './life'
 import { Cloth } from './cloth'
 import { Marks } from './marks'
+import { Panels } from './panels'
 import type { Live, LiveKit, LiveMaker } from './live'
 import { HOURS, type Light } from '../sky/sun'
 
@@ -36,7 +37,7 @@ const TIERS: Record<Tier, { dpr: number; sun: number; cube: number; mirror: numb
   high: { dpr: 2, sun: 4096, cube: 256, mirror: 0.75, near: 24, full: 8, keep: 5, samples: true },
 }
 /** Exposure of an adapted eye in each room, per hour: stepping out of the dark into the court is meant to dazzle. */
-const EXPO: Record<P.ZoneId, [number, number, number]> = { rim: [1.35, 2.0, 26], cleft: [11, 15, 60], court: [2.3, 2.7, 26], sanctum: [11, 11, 12], hall: [8.5, 9, 11], nave: [14, 12, 14], marble: [4.4, 4.8, 6], workshop: [9.5, 10, 12], bazaar: [7, 7.5, 9], stepwell: [1.9, 2.5, 22] }
+const EXPO: Record<P.ZoneId, [number, number, number]> = { rim: [1.35, 2.0, 26], cleft: [11, 15, 60], court: [2.3, 2.7, 26], sanctum: [11, 11, 12], hall: [8.5, 9, 11], nave: [14, 12, 14], marble: [4.4, 4.8, 6], workshop: [9.5, 10, 12], bazaar: [7, 7.5, 9], stepwell: [1.9, 2.5, 22], frieze: [7, 7.5, 10], colossus: [2.1, 2.7, 24], star: [8.5, 8.5, 10] }
 const CUBES: Partial<Record<P.ZoneId, { at: number[]; lo: number[]; hi: number[] }>> = {
   nave: { at: [66, 3.5, P.NAVE.zc], lo: [P.NAVE.x0, 0, P.NAVE.zc - P.NAVE.half], hi: [P.NAVE.x1, 12.5, P.NAVE.zc + P.NAVE.half] },
   marble: { at: [-72, 3, P.MARBLE.zc], lo: [-101, 0, P.MARBLE.zc - P.MARBLE.half], hi: [P.MARBLE.x0, P.MARBLE.h, P.MARBLE.zc + P.MARBLE.half] },
@@ -44,6 +45,8 @@ const CUBES: Partial<Record<P.ZoneId, { at: number[]; lo: number[]; hi: number[]
   bazaar: { at: [-(P.SIDE.x0 + P.SIDE.x1) / 2, 2.8, P.SIDE.zc], lo: [-P.SIDE.x1, 0, P.SIDE.zc - P.SIDE.half], hi: [-P.SIDE.x0, P.SIDE.h, P.SIDE.zc + P.SIDE.half] },
   hall: { at: [0, 3, -72], lo: [-P.HALL.x, 0, P.HALL.z1], hi: [P.HALL.x, P.HALL.h, P.HALL.z0] },
   court: { at: [0, 6, 24], lo: [-P.COURT.x, 0, -P.COURT.z], hi: [P.COURT.x, 60, P.COURT.z] },
+  star: { at: [P.STAR.x, 3, P.STAR.zc], lo: [P.STAR.x - P.STAR.r, 0, P.STAR.zc - P.STAR.r], hi: [P.STAR.x + P.STAR.r, P.STAR.h + 4, P.STAR.zc + P.STAR.r] },
+  frieze: { at: [62, 3, P.FRIEZE.zc], lo: [P.FRIEZE.x0, 0, P.FRIEZE.zc - P.FRIEZE.half], hi: [P.FRIEZE.x1, P.FRIEZE.h, P.FRIEZE.zc + P.FRIEZE.half] },
   stepwell: { at: [0, 3, P.WELL.zc], lo: [-P.WELL.half, P.WELL.bed, P.WELL.zc - P.WELL.half], hi: [P.WELL.half, 40, P.WELL.zc + P.WELL.half] },
   sanctum: { at: [0, 2.6, P.MONO.z], lo: [-3.6, 0, P.MONO.z - 3.6], hi: [3.6, 6.5, P.MONO.z + 3.6] },
 }
@@ -65,10 +68,10 @@ const ZERO = new THREE.Vector2()
 const ALOFT = 48
 
 /** Rooms under the rock: no mountain, no open country, dust in the light. */
-const INDOOR: P.ZoneId[] = ['nave', 'marble', 'sanctum', 'hall', 'workshop', 'bazaar']
+const INDOOR: P.ZoneId[] = ['nave', 'marble', 'sanctum', 'hall', 'workshop', 'bazaar', 'frieze', 'star']
 
 /** How far the eye has adapted to each room's light: sky-lit marble reads white, lamp-lit rock keeps its warmth. */
-const WHITE: Partial<Record<P.ZoneId, number[]>> = { hall: [0.93, 1, 1.18], nave: [0.94, 1, 1.15], workshop: [0.92, 1, 1.24], bazaar: [0.95, 1, 1.12], marble: [1.10, 1.0, 0.86], cleft: [1.06, 1, 0.93], court: [1.03, 1, 0.96] }
+const WHITE: Partial<Record<P.ZoneId, number[]>> = { hall: [0.93, 1, 1.18], nave: [0.94, 1, 1.15], workshop: [0.92, 1, 1.24], bazaar: [0.95, 1, 1.12], frieze: [0.95, 1, 1.12], star: [0.96, 1, 1.12], colossus: [1.03, 1, 0.96], marble: [1.10, 1.0, 0.86], cleft: [1.06, 1, 0.93], court: [1.03, 1, 0.96] }
 
 export class Engine {
   gl: THREE.WebGLRenderer
@@ -154,7 +157,7 @@ export class Engine {
     await this.scatter()
     this.visitor.attach(new Body(await touch))
     if (this.dead) return
-    this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
+    this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.panels = new Panels(this.scene, raw, this.tier === 'low', Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
     this.setPieces(pieces)
     this.to = HOURS[get().hour]; this.applyHour(this.to, 1)
     this.gl.compile(this.scene, this.camera)
@@ -179,9 +182,9 @@ export class Engine {
   }
   /** Four sheets of carved relief: which way the stone leans, and how proud it stands (scripts/world/carve.py). */
   private async carving() {
-    const s = this.tier === 'low' ? 512 : 1024, out = new Uint8Array(s * s * 4 * 4)
-    await Promise.all([0, 1, 2, 3].map(async (k) => out.set(await this.pixels(`/world/carve${k}.webp`, s, s), k * s * s * 4)))
-    return this.array(out, s, s, 4, this.tier === 'low' ? 4 : 8)
+    const s = this.tier === 'low' ? 512 : 1024, out = new Uint8Array(s * s * 4 * 8)
+    await Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map(async (k) => out.set(await this.pixels(`/world/carve${k}.webp`, s, s), k * s * s * 4)))
+    return this.array(out, s, s, 8, this.tier === 'low' ? 4 : 8)
   }
   private async skies() {
     const w = this.tier === 'high' ? 4096 : 2048, h = w / 4, out = new Uint8Array(w * h * 4 * 3)
@@ -237,7 +240,7 @@ export class Engine {
   }
 
   private sunMaps() {
-    const size = Math.min(TIERS[this.tier].sun, this.gl.capabilities.maxTextureSize), sc = new THREE.Scene(), box = [new V(-122, P.WELL.bed - 1, -185), new V(100, 58, 136)]
+    const size = Math.min(TIERS[this.tier].sun, this.gl.capabilities.maxTextureSize), sc = new THREE.Scene(), box = [new V(-122, P.WELL.bed - 1, -185), new V(120, 58, 136)]
     for (const c of this.chunks) if (c.depth) { c.depth.frustumCulled = false; sc.add(c.depth) }
     for (const q of this.props) sc.add(q.depth)
     for (const [dir, map, mat] of [[P.SUN_DAY, 'uMapD', 'uShD'], [P.SUN_GOLD, 'uMapG', 'uShG']] as const) {
@@ -329,6 +332,7 @@ export class Engine {
 
   life: Life | null = null
   marks: Marks | null = null
+  private panels: Panels | null = null
   cloth: Cloth | null = null
   private dust() {
     if (this.tier === 'low') return
@@ -805,7 +809,7 @@ export class Engine {
     this.cubeStep()
     this.wet.update(dt)
     { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court'), free && sees.includes('stepwell'), s.still); this.cloth?.update(dt, sees.includes('bazaar'), this.visitor.pos, s.still); this.marks?.update(dt, c.position, this.expo, s.phase === 'walk' && !this.flight, !this.inspect && !this.film.playing) }
-    this.show(zone, c, air, !this.eyes)
+    this.show(zone, c, air, !this.eyes); this.panels?.update(this.expo, this.post.wb, this.post.seen, this.seen(zone).includes('court'))
     const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); if (!to) this.post.aside(cam); this.gl.render(this.scene, cam); if (!to) this.post.straight(cam); this.post.lid = this.visitor.lid; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
     if (this.eyes) for (const e of this.eyes) draw(e.cam, e.to); else draw(c, null)
     this.stats = { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, programs: this.gl.info.programs?.length ?? 0, ms: performance.now() - t0, scale: this.scale }

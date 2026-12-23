@@ -1,11 +1,11 @@
 /**
- * THE PLAN: one mountain, nine rooms, nothing built, only removed.
+ * THE PLAN: one mountain, thirteen places, nothing built, only removed.
  * Pure data and maths (no three.js, no DOM): the geometry generator, the light bake, walking, the
  * minimap, the plan drawing in docs/ and the curator's studio all read this file, so they cannot disagree.
  * 1 unit = 1 metre; +x east, +y up, -z north. The visitor enters from the south, facing north.
  */
 export type Vec3 = [number, number, number]
-export type ZoneId = 'cleft' | 'court' | 'sanctum' | 'hall' | 'nave' | 'marble' | 'stepwell' | 'rim' | 'workshop' | 'bazaar'
+export type ZoneId = 'cleft' | 'court' | 'sanctum' | 'hall' | 'nave' | 'marble' | 'stepwell' | 'rim' | 'workshop' | 'bazaar' | 'frieze' | 'colossus' | 'star'
 
 export interface Zone {
   id: ZoneId
@@ -25,6 +25,9 @@ export const ZONES: Zone[] = [
   { id: 'workshop', name: 'The Workshop', line: 'How a block becomes a figure', arrive: [41.5, 18.9, 90] },
   { id: 'bazaar', name: 'The Bazaar', line: 'The workshop’s own collection', arrive: [-41.5, 18.9, 270] },
   { id: 'stepwell', name: 'The Descent', line: 'Down to the water, across the ocean', arrive: [0, -108, 0] },
+  { id: 'frieze', name: 'The Gallery of Reliefs', line: 'Two walls that tell their stories in shadow', arrive: [40, -124.5, 90] },
+  { id: 'colossus', name: 'Court of the Colossus', line: 'A figure as tall as a house, turned to the evening sun', arrive: [92, -124.5, 90] },
+  { id: 'star', name: 'The Star Chamber', line: 'A sky of stone, ring within ring', arrive: [-43.5, -124.5, 270] },
   { id: 'rim', name: 'The Rim', line: 'The whole mountain, and the country it was cut from', arrive: [20, 45, 332] },
 ]
 
@@ -37,6 +40,13 @@ export const MARBLE = { x0: -40, x1: -100, zc: -4, half: 7, h: 10, slot: 1.3, do
 export const WELL = { zc: -138, half: 32, pit: 24, tiers: 5, tierH: 3, inset: 3.2, stair: 2.6, wall: 17, /** top of the pool's water, and its bed: deep enough to dive into from the lip of the fall */ water: -14.2, bed: -20 }
 /** Two later rooms, one either side of the court, each entered between two pillars of the cloister. Same size, mirrored. */
 export const SIDE = { x0: 40, x1: 76, zc: 18.9, half: 8, h: 8.6, door: 1.9, doorH: 4.6, /** the long skylight: centre, half-length, half-width, and half-width where it reaches the mountain's skin */ sky: [58, 11.5, 1.5, 5.4] as const }
+/** The third cutting, either side of the Descent and entered through its arcade: a hall of relief, a court open to the sky for one great figure, and a domed chamber. */
+export const FRIEZE = { x0: 38, x1: 86, zc: WELL.zc + 13.5, half: 7, h: 8.6, door: 1.9, doorH: 4.6, /** to the colossus */ gate: 3, gateH: 7, bays: 8, bay: 6, /** half-size of a carved panel, and its foot and head */ panel: [2.2, 1.0, 6.4] as const, /** skylight: centre, half-length, half-width, half-width at the mountain's skin */ sky: [62, 19, 1.1, 4] as const }
+/** The great wall panels, north wall from the west and then south wall from the west: which sculpture of the collection each one is carved after. */
+export const RELIEFS = ['harihara', 'durga', 'uma-maheshvara', 'shiva', 'pala-vishnu', 'ganesha-arch', 'ravana-kailasa', 'harihara-slab', 'amaravati', 'pala-buddha', 'great-departure', 'buddha-earth', 'birth-of-buddha', 'tang-stele', 'yaxchilan-lintel', 'rahu'] as const
+/** The court is open to the sky; the figure sits in a niche beyond x1 and faces west, to the evening sun. */
+export const COLOSSUS = { x0: 90, x1: 113, zc: FRIEZE.zc, half: 13, /** the niche: half-width, height, back wall */ niche: 8.2, nicheH: 19, back: 119, /** the base's front edge, its height, half-width; then the figure */ base: 109.5, baseH: 1.6, baseHalf: 6.6, tall: 15, of: 'gandhara-buddha' }
+export const STAR = { x: -54, zc: FRIEZE.zc, r: 12, h: 6, rise: 6.6, door: 1.9, doorH: 4.6 }
 export const EYE = 1.66
 
 /** Winding centre line and half-width of the cleft. */
@@ -90,7 +100,15 @@ const FLOORS: Rect[] = [
   ...[-1, 1].flatMap((s) => [R(s * (COURT.x - 1), SIDE.zc - SIDE.door, s * (SIDE.x0 + 1), SIDE.zc + SIDE.door), R(s * SIDE.x0, SIDE.zc - SIDE.half, s * SIDE.x1, SIDE.zc + SIDE.half)]),
   R(-WELL.half, WELL.zc - WELL.half, WELL.half, WELL.zc + WELL.half),
   R(RIM.x0, RIM.z0, RIM.x1, RIM.z1),
+  R(FRIEZE.x0, FRIEZE.zc - FRIEZE.half, FRIEZE.x1, FRIEZE.zc + FRIEZE.half),
+  R(COLOSSUS.x0, COLOSSUS.zc - COLOSSUS.half, COLOSSUS.x1, COLOSSUS.zc + COLOSSUS.half),
 ]
+const LATER: Rect[] = [
+  R(WELL.half - 1, FRIEZE.zc - FRIEZE.door, FRIEZE.x0 + 1, FRIEZE.zc + FRIEZE.door),
+  R(FRIEZE.x1 - 1, FRIEZE.zc - FRIEZE.gate, COLOSSUS.x0 + 1, FRIEZE.zc + FRIEZE.gate),
+  R(-WELL.half + 1, STAR.zc - STAR.door, STAR.x + STAR.r - 1.2, STAR.zc + STAR.door),
+]
+FLOORS.push(...LATER)
 const rectIn = (r: Rect, x: number, z: number, p: number) => x > r[0] + p && x < r[2] - p && z > r[1] + p && z < r[3] - p
 
 export const PILLARS: [number, number][] = []
@@ -105,14 +123,16 @@ for (const s of [-1, 1]) for (let i = 0; i < 12; i++) {
 export const STUPA = { x: NAVE.x1 - 3.2, z: NAVE.zc, r: 2.5 }
 
 const inOpenPassage = (r: Rect) => (x: number, z: number) => rectIn(r, x, z, 0)
-const passages = [FLOORS[2], FLOORS[3], FLOORS[4], FLOORS[6], FLOORS[8], FLOORS[10]].map(inOpenPassage)
+const passages = [FLOORS[2], FLOORS[3], FLOORS[4], FLOORS[6], FLOORS[8], FLOORS[10], ...LATER].map(inOpenPassage)
 
 export function walkable(x: number, z: number, obstacles: { x: number; z: number; r: number }[] = []): boolean {
   let ok = false
   if (z > CLEFT.z1 - 1.5 && z < CLEFT.z0 - 3) ok = Math.abs(x - cleftX(z)) < cleftHalf(z) - PAD
   if (!ok) ok = FLOORS.some((r) => rectIn(r, x, z, PAD)) || passages.some((f) => f(x, z) && FLOORS.some((r) => rectIn(r, x, z, 0)))
   if (!ok) ok = Math.hypot(x - MARBLE.domeX, z - MARBLE.zc) < MARBLE.domeR - PAD
+  if (!ok) ok = Math.hypot(x - STAR.x, z - STAR.zc) < STAR.r - PAD
   if (!ok) return false
+  if (x > COLOSSUS.base - PAD && Math.abs(z - COLOSSUS.zc) < COLOSSUS.baseHalf + PAD) return false
   for (const f of COURT_FALLS) if (Math.hypot(x - f.x, z - f.z) < f.r + 0.25 + PAD) return false
   if (onRim(x, z) && Math.hypot(x - (RIM.x1 - 4), z - (RIM.z1 - 4)) < 0.4) return false
   const dx = Math.abs(x), dz = Math.abs(z - M.z)
@@ -146,7 +166,7 @@ export function walkable(x: number, z: number, obstacles: { x: number; z: number
 export function zoneAt(x: number, z: number): ZoneId {
   if (onRim(x, z)) return 'rim'
   if (z > CLEFT.z1) return 'cleft'
-  if (z < HALL.z1 - 1) return 'stepwell'
+  if (z < HALL.z1 - 1) return x > WELL.half + 1 ? (x > COLOSSUS.x0 - 1.5 ? 'colossus' : 'frieze') : x < -WELL.half - 1 ? 'star' : 'stepwell'
   if (z < -COURT.z - 1 && Math.abs(x) < HALL.x + 1) return 'hall'
   if (x > COURT.x + 1) return z > 7 ? 'workshop' : 'nave'
   if (x < -COURT.x - 1) return z > 7 ? 'bazaar' : 'marble'
@@ -162,20 +182,25 @@ export const SEES: Record<ZoneId, ZoneId[]> = {
   hall: ['hall', 'court', 'stepwell', 'sanctum'],
   nave: ['nave', 'court', 'marble'],
   marble: ['marble', 'court', 'nave'],
-  stepwell: ['stepwell', 'hall', 'court'],
+  stepwell: ['stepwell', 'hall', 'court', 'frieze', 'star', 'colossus'],
+  frieze: ['frieze', 'colossus', 'stepwell', 'star'],
+  colossus: ['colossus', 'frieze', 'stepwell'],
+  star: ['star', 'stepwell', 'frieze'],
   workshop: ['workshop', 'court', 'bazaar'],
   bazaar: ['bazaar', 'court', 'workshop'],
-  rim: ['rim', 'court', 'cleft', 'stepwell', 'sanctum', 'hall', 'nave', 'marble', 'workshop', 'bazaar'],
+  rim: ['rim', 'court', 'cleft', 'stepwell', 'sanctum', 'hall', 'nave', 'marble', 'workshop', 'bazaar', 'colossus', 'frieze', 'star'],
 }
 
 /** The openings between rooms, a little larger than they are: [x0, y0, z0, x1, y1, z1]. A room is drawn only while one is in view (engine.show). */
 type Box6 = readonly [number, number, number, number, number, number]
 const NORTH: Box6 = [-7.5, -1, HALL.z0 - 1, 7.5, 13, -COURT.z + 1.5], SOUTH: Box6 = [-9, -2, HALL.z1 - 8, 9, 13, HALL.z1 + 2], EAST: Box6 = [COURT.x - 1.5, -1, NAVE.zc - NAVE.windowR - 0.8, NAVE.x0 + 1.5, NAVE.windowY + NAVE.windowR + 0.8, NAVE.zc + NAVE.windowR + 0.8], WEST: Box6 = [MARBLE.x0 - 1.5, -1, MARBLE.zc - 4, -COURT.x + 1.5, 8, MARBLE.zc + 4]
 const SHOP: Box6 = [-SIDE.x0 - 1.5, -1, SIDE.zc - SIDE.door - 1, -COURT.x + 1.5, SIDE.doorH + 1.2, SIDE.zc + SIDE.door + 1], WORK: Box6 = [COURT.x - 1.5, -1, SIDE.zc - SIDE.door - 1, SIDE.x0 + 1.5, SIDE.doorH + 1.2, SIDE.zc + SIDE.door + 1]
+const LEFT: Box6 = [WELL.half - 1.5, -1, FRIEZE.zc - FRIEZE.door - 1, FRIEZE.x0 + 1.5, FRIEZE.doorH + 1.2, FRIEZE.zc + FRIEZE.door + 1], GATE: Box6 = [FRIEZE.x1 - 1.5, -1, FRIEZE.zc - FRIEZE.gate - 1, COLOSSUS.x0 + 1.5, FRIEZE.gateH + 1.2, FRIEZE.zc + FRIEZE.gate + 1], RIGHT: Box6 = [STAR.x + STAR.r - 2, -1, STAR.zc - STAR.door - 1, -WELL.half + 1.5, STAR.doorH + 1.2, STAR.zc + STAR.door + 1]
 const only = (to: ZoneId[], b: Box6) => Object.fromEntries(to.map((z) => [z, b]))
 export const OPENINGS: Partial<Record<ZoneId, Partial<Record<ZoneId, Box6>>>> = {
   court: { hall: NORTH, stepwell: NORTH, nave: EAST, marble: WEST, workshop: WORK, bazaar: SHOP },
-  hall: { court: NORTH, sanctum: NORTH, stepwell: SOUTH }, stepwell: { hall: SOUTH, court: SOUTH },
+  hall: { court: NORTH, sanctum: NORTH, stepwell: SOUTH }, stepwell: { hall: SOUTH, court: SOUTH, frieze: LEFT, colossus: LEFT, star: RIGHT },
+  frieze: { stepwell: LEFT, star: LEFT, colossus: GATE }, colossus: { frieze: GATE, stepwell: GATE }, star: only(['stepwell', 'frieze'], RIGHT),
   nave: only(['court', 'marble'], EAST), marble: only(['court', 'nave'], WEST), workshop: only(['court', 'bazaar'], WORK), bazaar: only(['court', 'workshop'], SHOP),
 }
 
@@ -202,6 +227,9 @@ export const LAMPS: Lamp[] = [
   ...[-1, 1].flatMap((s) => [-22, 14].map((z) => ({ p: [s * (COURT.x - 2.2), 3.2, z] as Vec3, power: 16 }))),
   ...[-1, 1].flatMap((s) => [53.5, 62.5].map((x) => ({ p: [s * x, 5.0, SIDE.zc] as Vec3, power: 24, hang: SIDE.h - 0.7 }))),
   ...[-1, 1].flatMap((s) => [-1, 1].map((t) => ({ p: [s * 28.5, 3.2, WELL.zc + t * 20] as Vec3, power: 16 }))),
+  ...[-1, 1].flatMap((s) => [44, 56, 68, 80].map((x) => ({ p: [x, 3.0, FRIEZE.zc + s * (FRIEZE.half - 1.3)] as Vec3, power: 13 }))),
+  ...[-1, 1].map((s) => ({ p: [COLOSSUS.base - 1, 3.2, COLOSSUS.zc + s * 7.6] as Vec3, power: 24 })),
+  ...[6, 54, 126, 174, 222, 270, 318].map((a) => ({ p: [STAR.x + Math.sin((a * Math.PI) / 180) * (STAR.r - 1.2), 3.0, STAR.zc - Math.cos((a * Math.PI) / 180) * (STAR.r - 1.2)] as Vec3, power: 15 })),
 ]
 
 /** Every flame: the lamps, the rings of the chandeliers, and the oil lamps set along the stepwell's terraces. [x, y, z, size] */
@@ -286,7 +314,7 @@ for (let i = 0; i < 6; i++) {
   slot(`marble-n${i + 8}`, 'marble', MARBLE.x0 - 9 - i * 8, MARBLE.zc - MARBLE.half + 1.1, 180, 'plinth', 0.5)
   slot(`marble-s${i + 8}`, 'marble', MARBLE.x0 - 9 - i * 8, MARBLE.zc + MARBLE.half - 1.1, 0, 'plinth', 0.5)
 }
-for (const [i, z] of [WELL.zc + 12, WELL.zc, WELL.zc - 12].entries()) {
+for (const [i, z] of [WELL.zc + 9, WELL.zc, WELL.zc - 12].entries()) { // the first stood where the doors of the third cutting are now
   slot(`well-w${i + 5}`, 'stepwell', -28.6, z, 90, 'plinth', 0.6)
   slot(`well-e${i + 5}`, 'stepwell', 28.6, z, 270, 'plinth', 0.6)
 }
@@ -317,6 +345,10 @@ for (const [i, x] of [43.9, 53, 63].entries()) slot(`workshop-n${i + 1}`, 'works
 for (const [i, x] of [48.5, 57.5, 68.5].entries()) slot(`workshop-s${i + 1}`, 'workshop', x, SIDE.zc + SIDE.half - 1.3, 0, 'plinth', 0.5)
 for (const [i, x] of [12.5, 21, 29.5].entries()) slot(`rim-${i + 1}`, 'rim', x, RIM.z1 - 2, i < 2 ? 90 : 0, 'plinth', 0.5, RIM.y + 1) // the elephant and the peacock show their long side
 slot('bazaar-c3', 'bazaar', -58.5, SIDE.zc, 90, 'plinth', 0.6)
+// sixth: the third cutting
+for (const [i, x] of [50, 62, 74].entries()) slot(`frieze-c${i + 1}`, 'frieze', x, FRIEZE.zc, 270, 'plinth', 0.6)
+slot('star-c', 'star', STAR.x, STAR.zc, 90, 'plinth', 0.8)
+for (const [i, a] of [42, 138, 354, 186, 306, 234, 282, 258].entries()) { const t = (a * Math.PI) / 180, r = STAR.r - 1.7; slot(`star-${i + 1}`, 'star', STAR.x + Math.sin(t) * r, STAR.zc - Math.cos(t) * r, (a + 180) % 360, 'plinth', 0.55) }
 export const SLOT_BY_ID: Record<string, Slot> = Object.fromEntries(SLOTS.map((s) => [s.id, s]))
 
 /* ------------------------------------------------------------------ things to do */
@@ -388,10 +420,10 @@ export function mountainY(x: number, z: number): number {
   h += (FALL.top - 17 + (5 * Math.sin(x * 0.083 + 1.1) + 2.6 * Math.sin(x * 0.23 + z * 0.05)) * smooth(9, 26, ax) + 1.9 * smooth(FALL.half - 0.8, FALL.half + 2.2, ax)) * smooth(front + 2.45 + 22 * away, front, z) * (1 - smooth(44, 125, ax))
   // relief away from the openings
   const n = slickrock(x, z)
-  const calm = Math.min(smooth(3, 22, Math.max(Math.abs(x) - COURT.x, Math.abs(z) - COURT.z)), smooth(3, 16, Math.max(Math.abs(x) - WELL.half, Math.abs(z - WELL.zc) - WELL.half)), smooth(3, 12, Math.max(Math.abs(x) - HALL.x, z - HALL.z0, HALL.z1 - z)), smooth(3, 12, Math.max(Math.abs(z - MARBLE.zc) - 12, x - MARBLE.x0, -122 - x)), z > CLEFT.z1 ? smooth(4, 20, Math.abs(x - cleftX(z))) : 1)
+  const calm = Math.min(smooth(3, 22, Math.max(Math.abs(x) - COURT.x, Math.abs(z) - COURT.z)), smooth(3, 16, Math.max(Math.abs(x) - WELL.half, Math.abs(z - WELL.zc) - WELL.half)), smooth(3, 12, Math.max(Math.abs(x) - HALL.x, z - HALL.z0, HALL.z1 - z)), smooth(2, 12, Math.max(COLOSSUS.x0 - x, x - COLOSSUS.back, Math.abs(z - COLOSSUS.zc) - COLOSSUS.half)), smooth(2, 10, Math.max(Math.abs(x - FRIEZE.sky[0]) - FRIEZE.sky[1], Math.abs(z - FRIEZE.zc) - FRIEZE.sky[3])), smooth(2, 10, Math.hypot(x - STAR.x, z - STAR.zc) - 3), smooth(3, 12, Math.max(Math.abs(z - MARBLE.zc) - 12, x - MARBLE.x0, -122 - x)), z > CLEFT.z1 ? smooth(4, 20, Math.abs(x - cleftX(z))) : 1)
   // never thinner than the rock the rooms need above them
   const over = (x0: number, x1: number, z0: number, z1: number, top: number) => { const d = Math.max(x0 - x, x - x1, z0 - z, z - z1, 0); return top - 4 * smooth(0, 14, d) - 30 * smooth(10, 30, d) }
-  const roof = Math.max(over(NAVE.x0, NAVE.x1 + 2, NAVE.zc - NAVE.half, NAVE.zc + NAVE.half, NAVE.spring + NAVE.col + 2.6), over(-HALL.x, HALL.x, HALL.z1, HALL.z0, HALL.h + 3.4), over(MARBLE.x1, MARBLE.x0, MARBLE.zc - MARBLE.half, MARBLE.zc + MARBLE.half, MARBLE.h + 3.4))
+  const roof = Math.max(over(NAVE.x0, NAVE.x1 + 2, NAVE.zc - NAVE.half, NAVE.zc + NAVE.half, NAVE.spring + NAVE.col + 2.6), over(-HALL.x, HALL.x, HALL.z1, HALL.z0, HALL.h + 3.4), over(MARBLE.x1, MARBLE.x0, MARBLE.zc - MARBLE.half, MARBLE.zc + MARBLE.half, MARBLE.h + 3.4), over(FRIEZE.x0, FRIEZE.x1, FRIEZE.zc - FRIEZE.half, FRIEZE.zc + FRIEZE.half, FRIEZE.h + 3), over(STAR.x - 7, STAR.x + 7, STAR.zc - 7, STAR.zc + 7, STAR.h + STAR.rise + 2.4), over(COLOSSUS.x1 - 1, COLOSSUS.back + 1.5, COLOSSUS.zc - 10, COLOSSUS.zc + 10, COLOSSUS.nicheH + 3))
   // level ground for the rim terrace
   const t = Math.max(RIM.x0 - x, x - RIM.x1, RIM.z0 - z, z - RIM.z1), flat = 1 - smooth(1, 14, t)
   if (flat > 0) h = h * (1 - flat) + (RIM.y - 0.06) * flat
@@ -405,5 +437,6 @@ export function zoneIn(x: number, y: number, z: number): ZoneId {
   if (z > CLEFT.z0 - 4 && flat === 'cleft') return 'cleft'
   if (Math.abs(x) < COURT.x && Math.abs(z) < COURT.z) return y < COURT.wall - 1 ? flat : 'rim'
   if (Math.abs(x) < WELL.half && Math.abs(z - WELL.zc) < WELL.half) return y < WELL.wall - 1 ? 'stepwell' : 'rim'
+  if (flat === 'colossus' && x > COLOSSUS.x0 && x < COLOSSUS.x1 && Math.abs(z - COLOSSUS.zc) < COLOSSUS.half) return y < mountainY(x, z) - 1 ? 'colossus' : 'rim'
   return y > mountainY(x, z) - 1.5 ? 'rim' : flat
 }

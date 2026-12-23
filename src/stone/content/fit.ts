@@ -2,7 +2,7 @@
  * Does a sculpture fit where the curator wants it? Measured against the same plan that carves the rooms (world/plan.ts):
  * ceiling, walls, pillars, its neighbours, and whether a visitor can still walk to every room afterwards.
  */
-import { COURT, HALL, MARBLE, MONO, NAVE, NAVE_COLS, PILLARS, RIM, SIDE, SLOT_BY_ID, SLOTS, STUPA, WELL, ZONES, walkable, type Slot } from '../world/plan'
+import { COLOSSUS, COURT, FRIEZE, HALL, MARBLE, MONO, NAVE, NAVE_COLS, PILLARS, RIM, SIDE, SLOTS, SLOT_BY_ID, STAR, STUPA, WELL, ZONES, walkable, type Slot } from '../world/plan'
 import dimsJson from './dims.json'
 import type { Dims, Problem, StonePiece } from './types'
 
@@ -30,6 +30,8 @@ export function ceilingAt(s: Slot): number {
   if (s.zone === 'nave') return Math.abs(s.z - NAVE.zc) < NAVE.col ? NAVE.spring + Math.sqrt(Math.max(0, NAVE.col ** 2 - (s.z - NAVE.zc) ** 2)) - 0.4 : 7.2
   if (s.zone === 'marble') { const q = Math.hypot(s.x - MARBLE.domeX, s.z - MARBLE.zc); return q < MARBLE.domeR ? MARBLE.h + Math.sqrt(MARBLE.domeR ** 2 - q * q) * 0.8 : MARBLE.h }
   if (s.zone === 'workshop' || s.zone === 'bazaar') return SIDE.h - 1
+  if (s.zone === 'frieze') return FRIEZE.h - 1
+  if (s.zone === 'star') return STAR.h + STAR.rise * Math.sqrt(Math.max(0, 1 - (Math.hypot(s.x - STAR.x, s.z - STAR.zc) / STAR.r) ** 2)) * 0.7
   if (s.zone === 'court' && Math.abs(s.x) > COURT.x - 5) return 6.2 // the cloister
   return Infinity
 }
@@ -44,6 +46,9 @@ export function wallRoom(s: Slot, f: Footprint): number {
     case 'marble': return Math.hypot(s.x - MARBLE.domeX, s.z - MARBLE.zc) < MARBLE.domeR ? MARBLE.domeR - Math.hypot(Math.abs(s.x - MARBLE.domeX) + f.ex, Math.abs(s.z - MARBLE.zc) + f.ez) : rect(MARBLE.x1, MARBLE.x0, MARBLE.zc - MARBLE.half, MARBLE.zc + MARBLE.half)
     case 'workshop': return rect(SIDE.x0, SIDE.x1, SIDE.zc - SIDE.half, SIDE.zc + SIDE.half)
     case 'bazaar': return rect(-SIDE.x1, -SIDE.x0, SIDE.zc - SIDE.half, SIDE.zc + SIDE.half)
+    case 'frieze': return rect(FRIEZE.x0, FRIEZE.x1, FRIEZE.zc - FRIEZE.half, FRIEZE.zc + FRIEZE.half)
+    case 'colossus': return rect(COLOSSUS.x0, COLOSSUS.x1, COLOSSUS.zc - COLOSSUS.half, COLOSSUS.zc + COLOSSUS.half)
+    case 'star': return STAR.r - Math.hypot(Math.abs(s.x - STAR.x) + f.ex, Math.abs(s.z - STAR.zc) + f.ez)
     case 'stepwell': return rect(-WELL.half, WELL.half, WELL.zc - WELL.half, WELL.zc + WELL.half)
     default: return rect(-COURT.x, COURT.x, -COURT.z, COURT.z)
   }

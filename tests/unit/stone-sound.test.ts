@@ -49,8 +49,8 @@ test('captions do not overlap, fit the film, and leave time to read or speak the
 })
 test('each line is spoken in the room it describes', () => {
   const zone = (t: number) => { let i = 0; while (i < keys.length - 2 && keys[i + 1].t <= t) i++; const a = keys[i], b = keys[i + 1], u = (t - a.t) / (b.t - a.t); return zoneAt(a.p[0] + (b.p[0] - a.p[0]) * u, a.p[2] + (b.p[2] - a.p[2]) * u) }
-  for (const [word, z] of [['cleft', 'cleft'], ['Durga', 'sanctum'], ['ribs', 'court'], ['west window', 'nave'], ['Sixty-four', 'hall'], ['openwork', 'hall'], ['steps down', 'stepwell'], ['Workshop', 'workshop'], ['Nine rooms', 'stepwell']] as const) { const l = NARRATION.find((q) => q.say.includes(word))!; assert.ok(l, word); assert.ok([zone(l.t), zone(l.end - 0.1)].includes(z), `${word}: ${zone(l.t)}`) }
-  assert.equal(PILLARS.length, 64); assert.equal(ZONES.filter((z) => z.id !== 'rim').length, 9) // the rim is a terrace, not a room
+  for (const [word, z] of [['cleft', 'cleft'], ['Durga', 'sanctum'], ['ribs', 'court'], ['west window', 'nave'], ['Sixty-four', 'hall'], ['openwork', 'hall'], ['steps down', 'stepwell'], ['Workshop', 'workshop'], ['Gallery of Reliefs', 'frieze'], ['fifteen metres', 'colossus'], ['Twelve rooms', 'stepwell']] as const) { const l = NARRATION.find((q) => q.say.includes(word))!; assert.ok(l, word); assert.ok([zone(l.t), zone(l.end - 0.1)].includes(z), `${word}: ${zone(l.t)}`) }
+  assert.equal(PILLARS.length, 64); assert.equal(ZONES.filter((z) => z.id !== 'rim').length, 12) // the rim is a terrace, not a room
 })
 test('without Web Audio or speech everything is a harmless no-op', async () => {
   const s = new Soundscape(); s.update({ x: 0, y: 1.6, z: 30, yaw: 0, zone: 'court', hour: 'day', speed: 2, dt: 0.016 }); await s.start(); s.cue('lamp-on'); s.setVolume(NaN); s.duck(true); s.mute(); s.mute(false); s.dispose(); await s.start(); assert.equal(s.running, false)

@@ -17,15 +17,19 @@ jobs:
   probes:
     if: contains(github.ref_name, 'bake')
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npx tsx scripts/world/bake.mjs --probes
+        if: ${{ !contains(github.ref_name, 'rebuild') }}
+      # "rebuild" in the name as well: the whole palace again, its light and what can be touched
+      - if: contains(github.ref_name, 'rebuild')
+        run: npx tsx scripts/world/bake.mjs ${{ contains(github.ref_name, 'draft') && '--draft' || '' }} && node scripts/world/collide.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: manifest, path: public/world/manifest.json, retention-days: 7 }
+        with: { name: manifest, path: "public/world/*.glb\npublic/world/manifest.json\npublic/world/touch.bin", retention-days: 7 }
 
   pictures:
     needs: probes
@@ -40,7 +44,7 @@ jobs:
       - if: needs.probes.result == 'success'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { name: manifest, path: public/world }
-      - run: npx tsx scripts/look/${{ contains(github.ref_name, 'motion') && 'motion' || contains(github.ref_name, 'views') && 'views' || 'stands' }}.mjs out
+      - run: npx tsx scripts/look/${{ contains(github.ref_name, 'motion') && 'motion' || contains(github.ref_name, 'wing') && 'views' || contains(github.ref_name, 'views') && 'views' || 'stands' }}.mjs out
         env:
           CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

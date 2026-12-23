@@ -3,7 +3,7 @@
  * Rays are followed through a box the size of the room; rock, water and openings each take their share per octave,
  * so an open court comes out dry and a sealed nave rings, without anyone deciding it. No DOM, no Web Audio.
  */
-import { CLEFT, COURT, HALL, MARBLE, MONO, NAVE, PILLARS, RIM, SIDE, WELL, cleftHalf, cleftX, groundY, mountainY, zoneAt, type ZoneId } from '../world/plan'
+import { CLEFT, COLOSSUS, COURT, FRIEZE, HALL, MARBLE, MONO, NAVE, PILLARS, RIM, SIDE, STAR, WELL, cleftHalf, cleftX, groundY, mountainY, zoneAt, type ZoneId } from '../world/plan'
 
 export type RoomId = ZoneId | 'rotunda'
 export const BANDS = [125, 250, 500, 1000, 2000, 4000] as const
@@ -54,12 +54,15 @@ export function rooms(): Room[] {
     ...(['workshop', 'bazaar'] as const).map((id): Room => { const l = SIDE.x1 - SIDE.x0, w = 2 * SIDE.half, d = 2 * SIDE.door * SIDE.doorH, skin = id === 'bazaar' ? 'polished' : 'rough'; return { id, size: [l, SIDE.h, w], faces: [F(skin, d, w * SIDE.h), F(skin), F('rough'), F('rough', 4 * SIDE.sky[1] * SIDE.sky[2], l * w), F(skin), F(skin)], rough: id === 'bazaar' ? 0.3 : 0.7, clutter: 45, carved: 1.2 } }),
     { id: 'rotunda', size: [rs, rh, rs], faces: [F('polished'), F('polished', mw * MARBLE.h, rs * rh), F('polished'), F('polished', 7, rs * rs), F('polished'), F('polished')], rough: 0.25, clutter: 80, carved: 1.15 },
     { id: 'stepwell', size: [ww, wh, ww], faces: [F('rough'), F('rough'), F('water'), F('open', 1), F('rough'), F('rough', 42, ww * wh)], rough: 0.8, clutter: 0, carved: 1.3 },
+    { id: 'frieze', size: [FRIEZE.x1 - FRIEZE.x0, FRIEZE.h, 2 * FRIEZE.half], faces: [F('rough', 2 * FRIEZE.door * FRIEZE.doorH, 2 * FRIEZE.half * FRIEZE.h), F('rough', 2 * FRIEZE.gate * FRIEZE.gateH, 2 * FRIEZE.half * FRIEZE.h), F('polished'), F('rough', 4 * FRIEZE.sky[1] * FRIEZE.sky[2], (FRIEZE.x1 - FRIEZE.x0) * 2 * FRIEZE.half), F('rough'), F('rough')], rough: 0.55, clutter: 90, carved: 1.5 },
+    { id: 'colossus', size: [COLOSSUS.x1 - COLOSSUS.x0, 13, 2 * COLOSSUS.half], faces: [F('rough', 2 * FRIEZE.gate * FRIEZE.gateH, 26 * 13), F('rough'), F('rough'), F('open', 1), F('rough'), F('rough')], rough: 0.7, clutter: 60, carved: 1.3 },
+    { id: 'star', size: [Math.sqrt(Math.PI) * STAR.r, STAR.h + STAR.rise * (2 / 3), Math.sqrt(Math.PI) * STAR.r], faces: [F('rough'), F('rough', 2 * STAR.door * STAR.doorH, 21 * 10), F('polished'), F('polished', 5, Math.PI * STAR.r ** 2), F('polished'), F('polished')], rough: 0.35, clutter: 70, carved: 1.5 },
     // open air: a floor underfoot and nothing else to answer
     { id: 'rim', size: [160, 60, 160], faces: [F('open', 1), F('open', 1), F('rough'), F('open', 1), F('open', 1), F('open', 1)], rough: 0.5, clutter: 0, carved: 1 },
   ]
 }
 
-const OPEN: RoomId[] = ['cleft', 'court', 'stepwell', 'rim']
+const OPEN: RoomId[] = ['cleft', 'court', 'stepwell', 'rim', 'colossus']
 /** Which room's answer is heard at a point: the rotunda is its own room, and high above an open room is open air. */
 export const roomAt = (zone: ZoneId, x: number, y = 0): RoomId => (zone === 'marble' && x < MARBLE.x1 ? 'rotunda' : y > 14 && OPEN.includes(zone) ? 'rim' : zone)
 
@@ -138,6 +141,9 @@ export const PORTALS: Portal[] = [
   { a: 'court', b: 'marble', p: [-(COURT.x - MARBLE.x0) / 2, 2.6, MARBLE.zc], area: 30 },
   { a: 'court', b: 'workshop', p: [(COURT.x + SIDE.x0) / 2, 2.4, SIDE.zc], area: 17 },
   { a: 'court', b: 'bazaar', p: [-(COURT.x + SIDE.x0) / 2, 2.4, SIDE.zc], area: 17 },
+  { a: 'stepwell', b: 'frieze', p: [(WELL.half + FRIEZE.x0) / 2, 2.3, FRIEZE.zc], area: 2 * FRIEZE.door * FRIEZE.doorH },
+  { a: 'frieze', b: 'colossus', p: [(FRIEZE.x1 + COLOSSUS.x0) / 2, 3.5, FRIEZE.zc], area: 2 * FRIEZE.gate * FRIEZE.gateH },
+  { a: 'stepwell', b: 'star', p: [(STAR.x + STAR.r - WELL.half) / 2, 2.3, STAR.zc], area: 2 * STAR.door * STAR.doorH },
   { a: 'marble', b: 'rotunda', p: [MARBLE.x1, 4, MARBLE.zc], area: 2 * MARBLE.half * MARBLE.h },
   { a: 'court', b: 'rim', p: [(RIM.x0 + RIM.x1) / 2, RIM.y + 1, COURT.z], area: 400 },
 ]
@@ -164,7 +170,7 @@ export function hear(me: [number, number, number], room: RoomId, src: [number, n
   const w = way(room, home); if (!w) return null
   // pass each doorway where the straight line would cross it, or at its nearest edge
   let L = 0, from: number[] = me; const pts = w.map((q, i) => {
-    const n = q.b === 'nave' || q.b === 'marble' || q.b === 'rotunda' ? 0 : 2, side = 2 - n, half = Math.sqrt(q.area) * 0.45, to = w[i + 1]?.p ?? src, u = Math.min(1, Math.max(0, (q.p[n] - from[n]) / (to[n] - from[n] || 1))), p = [...q.p] as [number, number, number]
+    const n = q.b === 'nave' || q.b === 'marble' || q.b === 'rotunda' || q.b === 'frieze' || q.b === 'colossus' || q.b === 'star' ? 0 : 2, side = 2 - n, half = Math.sqrt(q.area) * 0.45, to = w[i + 1]?.p ?? src, u = Math.min(1, Math.max(0, (q.p[n] - from[n]) / (to[n] - from[n] || 1))), p = [...q.p] as [number, number, number]
     p[side] += Math.max(-half, Math.min(half, from[side] + (to[side] - from[side]) * u - p[side])); p[1] = Math.max(0.5, Math.min(2 * half, from[1] + (to[1] - from[1]) * u)); from = p; return p
   }); from = me
   for (const p of pts) { L += D(from, p); from = p }

@@ -16,7 +16,7 @@ for (const [k, c] of Object.entries(chunks)) {
 }
 const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1))
 const spots = [], bvh = new MeshBVH(g, { indirect: true }), cells = {}, ray = new THREE.Ray(), found = new Map(), front = new Map(), seen = {}
-for (let x = -100; x <= 100; x += 0.4) for (let z = -175; z <= 135; z += 0.4) if (P.walkable(x, z)) (cells[P.zoneAt(x, z)] ??= []).push([x, z])
+for (let x = -100; x <= 118; x += 0.4) for (let z = -175; z <= 135; z += 0.4) if (P.walkable(x, z)) (cells[P.zoneAt(x, z)] ??= []).push([x, z])
 let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
 for (const [zone, cs] of Object.entries(cells)) for (let n = 0; n < rays; n++) {
   const [x, z] = cs[Math.floor(rnd() * cs.length)], y = rnd() * 1.4 - 0.45, a = rnd() * Math.PI * 2, c = Math.sqrt(Math.max(0, 1 - y * y))
