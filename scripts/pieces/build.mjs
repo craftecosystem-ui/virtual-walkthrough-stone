@@ -28,9 +28,9 @@ const raw = process.argv[2], opt = (k, d) => { const i = process.argv.indexOf(k)
 const only = opt('--only', '').split(',').filter(Boolean), here = import.meta.dirname, OUT = path.resolve(opt('--out', path.resolve(here, '../../public/pieces'))), read = (f) => JSON.parse(fs.readFileSync(path.join(here, f)))
 const ORIENT = read('orient.json'), TRIM = read('trim.json'), TEAM = read('team.json'), D = Math.PI / 180
 /** Scans whose picture is cut into a patch for every triangle or two: no lighter mesh can keep it, so it is laid out anew and the photograph carried over. */
-const RELAY = new Set(['amenhotep', 'amun-horemheb', 'senenmut', 'false-door', 'stone-bowl'])
+const RELAY = new Set(['amenhotep', 'amun-horemheb', 'senenmut', 'false-door', 'stone-bowl', 'parthenon-cavalcade'])
 /** Of those, the works whose full model keeps the scanner's own layout: many small pictures, softer when carried over. */
-const OWN = new Set(['stone-bowl'])
+const OWN = new Set(['stone-bowl', 'parthenon-cavalcade'])
 /** Pictures whose patches stand on black. */
 const PAD = new Set(['teocalli'])
 const FULL = { map: 4096, nrm: 2048, rough: 1024, q: 90, qn: 92 }, NEAR = { tris: 12e4, map: 2048, nrm: 1024, rough: 512, q: 88, qn: 90 }, FAR = { tris: 1e4, map: 512, q: 84 }, FAR_OF = { teocalli: { tris: 24e3, map: 1024 } }
@@ -62,7 +62,8 @@ function lighten(doc, tris, error) {
 }
 const put = (doc, m, slot, image) => { const t = image && doc.createTexture().setImage(image).setMimeType('image/webp'); if (t) doc.createExtension(EXTTextureWebP).setRequired(true); m[`set${slot}Texture`](t || null) }
 
-async function build(pc, own = false) {
+/** `alone`: 'own' makes the full model alone in the scanner's layout; 'far' makes the far one alone with the photograph carried over. */
+async function build(pc, alone = '') {
   const doc = await openSource(io, fileOf(pc)), root = doc.getRoot(); doc.setLogger(new Logger(Logger.Verbosity.ERROR))
   // the pictures are taken out first: the mesh is worked on without them
   const pics = new Map(), same = new Map()
@@ -84,13 +85,15 @@ async function build(pc, own = false) {
   for (const m of root.listMeshes()) transformMesh(m, rot.elements)
   const source = count(doc), cut = trim(doc, TRIM[pc.id]), b = getBounds(root.listScenes()[0]), s = pc.height / (b.max[1] - b.min[1]), fit = new THREE.Matrix4().makeScale(s, s, s).multiply(new THREE.Matrix4().makeTranslation(-(b.min[0] + b.max[0]) / 2, -b.min[1], -(b.min[2] + b.max[2]) / 2))
   for (const m of root.listMeshes()) transformMesh(m, fit.elements)
-  const kept = count(doc), relay = RELAY.has(pc.id) && !own, say = { id: pc.id, source, cut, levels: {} }
+  const kept = count(doc), relay = alone ? alone === 'far' : RELAY.has(pc.id), say = { id: pc.id, source, cut, levels: {} }
 
   const src = prims(doc).filter((p) => p.getAttribute('TEXCOORD_0')).map((p) => { const m = arr(p); return { ...m, name: p.getMaterial()?.getName(), pic: pics.get(p.getMaterial()?.getName()), a3: area3(m), a2: area2(m) } })
   say.px = src.map((x) => x.pic?.map?.size?.join('x')).join(); const sizes = (k) => (x) => x.pic?.[k]?.size
   if (relay) { for (const m of root.listMeshes()) for (const p of m.listPrimitives()) p.setAttribute('TEXCOORD_0', null).setMaterial(root.listMaterials()[0]); await doc.transform(join({ keepNamed: false }), weld()) }
-  const lv = [['full', doc, FULL]], moved = { full: 0 }
-  if (!own) { const n = cloneDocument(doc), f = cloneDocument(doc), F = { ...FAR, ...FAR_OF[pc.id] }; n.setLogger(doc.getLogger()); f.setLogger(doc.getLogger()); moved.near = lighten(n, NEAR.tris, 0.02); moved.far = lighten(f, F.tris, 0.05); lv.push(['near', n, NEAR], ['far', f, F]) }
+  const lv = alone === 'far' ? [] : [['full', doc, FULL]], moved = { full: 0 }
+  const F = { ...FAR, ...FAR_OF[pc.id] }
+  if (!alone) { const n = cloneDocument(doc); n.setLogger(doc.getLogger()); moved.near = lighten(n, NEAR.tris, 0.02); lv.push(['near', n, NEAR]) }
+  if (alone !== 'own') { const f = cloneDocument(doc); f.setLogger(doc.getLogger()); moved.far = lighten(f, F.tris, 0.05); lv.push(['far', f, F]) }
 
   const old = opt('--was') && path.join(opt('--was'), `${pc.id}.full.glb`), box = getBounds(root.listScenes()[0]); let before = old && fs.existsSync(old) ? lit(await io.read(old)) : null
   if (before && [...box.min, ...box.max].some((v, i) => Math.abs(v - before.box[i]) > pc.height * 1e-3)) before = null // cut or placed otherwise since
@@ -153,11 +156,13 @@ async function build(pc, own = false) {
     await d.transform(prune({ keepAttributes: true }), unpartition(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizeColor: 8, ...q })); await io.write(file + '.part.glb', d); fs.renameSync(file + '.part.glb', file)
     say.levels[name] = { tris, movedMm: +(moved[name] * 1000).toFixed(2), gpu: +mem.toFixed(1), mb: +(fs.statSync(file).size / 1e6).toFixed(2), ...T }
   }
-  if (relay && OWN.has(pc.id)) say.levels.full = (await build(pc, true)).levels.full
+  if (relay && OWN.has(pc.id)) say.levels.full = (await build(pc, 'own')).levels.full
+  // a photograph in thousands of shreds keeps a mesh from getting light: the far one then gets a layout of its own
+  if (!relay && !alone && say.levels.far.tris > F.tris * 1.2) say.levels.far = (await build(pc, 'far')).levels.far
   say.kept = kept; return say
 }
 fs.mkdirSync(OUT, { recursive: true })
 for (const pc of ALL.filter((p) => fileOf(p) && (only.length ? only.includes(p.id) : fs.existsSync(fileOf(p))))) {
   const t = Date.now()
-  try { const s = await build(pc); s.s = Math.round((Date.now() - t) / 1000); console.log(JSON.stringify(s)); if (opt('--log')) fs.appendFileSync(opt('--log'), JSON.stringify(s) + '\n') } catch (e) { console.log(pc.id, 'FAILED', e.stack); process.exitCode = 1 }
+  try { const s = await build(pc, process.argv.includes('--far') ? 'far' : ''); s.s = Math.round((Date.now() - t) / 1000); console.log(JSON.stringify(s)); if (opt('--log')) fs.appendFileSync(opt('--log'), JSON.stringify(s) + '\n') } catch (e) { console.log(pc.id, 'FAILED', e.stack); process.exitCode = 1 }
 }
