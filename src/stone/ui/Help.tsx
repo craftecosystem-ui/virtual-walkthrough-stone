@@ -9,6 +9,9 @@ import { coarse } from './Hud'
 import { LanguageSwitch, MomentsPart, Slide, Toggle } from './Menus'
 import { setPrefs, usePrefs, type Prefs } from './prefs'
 import { lift } from '../aloft/lift'
+import { isStaff } from '../staff/needs'
+import { useDesk } from './desk'
+import { useExhibitions } from './exhibitions'
 import { clock, copyLink, filmEnd, playFilm, saveView, setPage } from './session'
 import { hasVoice, onVoices, Speaker } from './voice'
 import { startGuide } from '../tour/guide'
@@ -18,13 +21,15 @@ const DESK: [Key, Key | null, string[]][] = [
   ['help.mouseLook', null, ['V']], ['help.walkTo', 'help.clickFloor', []], ['help.details', 'help.clickWork', []], ['help.lean', 'help.wheel', []], ['help.nearby', null, ['E', 'Enter']], ['walk.keys', null, ['Space', '[', ']']], ['keys.stairs', null, ['E']], ['help.workKeys', null, ['←', '→', '+', '−', 'N']], ['closer.key', null, ['C']], ['torch.carry', null, ['F']], ['help.lamp', null, ['F']],
   ['keys.hour', null, ['1', '2', '3']], ['help.map', null, ['M']], ['map.full', null, ['Shift', 'M']], ['help.worksTodo', null, ['L', 'T']], ['help.passBook', null, ['K', 'G']], ['help.photo', null, ['P']], ['frame.key', null, ['[', ']']], ['aloft.key', null, ['U']], ['live.trace.key', null, ['R']], ['help.tab', null, ['Tab']], ['sheet.close', null, ['Esc']],
 ]
+/** Only for those who have them: the curators' sheet, and the choice where there is more than one exhibition. */
+const STAFF: (typeof DESK)[number] = ['staff.title', null, ['Shift', 'S']], EXPOS: (typeof DESK)[number] = ['expo.title', 'panel.title', []]
 const TOUCH: [Key, Key][] = [['keys.look', 'help.dragFinger'], ['keys.walk', 'help.joystick'], ['help.walkTo', 'help.tapFloor'], ['keys.jump', 'help.jumpButton'], ['help.details', 'help.tapWork'], ['help.lean', 'help.pinch'], ['help.travel', 'help.tapRoom'], ['walk.title', 'help.routeButton'], ['bar.film', 'help.filmButton']]
 type Flag = 'still' | 'contrast' | 'large' | 'captions' | 'heard' | 'labels' | 'buzz' | 'sound'
 
 export function Help({ live }: { live?: ReactNode }) {
-  const p = usePrefs(), { t, lang } = useT(), voice = useSyncExternalStore(onVoices, () => hasVoice(lang), () => false), [touch] = useState(coarse), shut = () => setPage({ sheet: null })
+  const p = usePrefs(), { t, lang } = useT(), voice = useSyncExternalStore(onVoices, () => hasVoice(lang), () => false), [touch] = useState(coarse), shut = () => setPage({ sheet: null }), staff = isStaff(useDesk().user?.role), expos = useExhibitions().length > 1
   const flag = (f: Flag, name: Key, note?: Key) => <Toggle id={f} on={p[f]} set={(v) => setPrefs({ [f]: v } as Partial<Prefs>)} name={t(name)} note={note && t(note)} />
-  const desk = <section key="d" className={`ui-help__col${touch ? ' ui-help__col--secondary' : ''}`}><h3 className="ui-kicker">{t('help.desk')}</h3><ul className="ui-help__list">{DESK.map(([a, g, k]) => <li key={a}><span>{t(a)}</span><span className="ui-help__keys">{g && <span className="ui-help__gesture">{t(g)}</span>}{k.map((x) => <kbd className="ui-kbd" key={x}>{x}</kbd>)}</span></li>)}</ul></section>
+  const desk = <section key="d" className={`ui-help__col${touch ? ' ui-help__col--secondary' : ''}`}><h3 className="ui-kicker">{t('help.desk')}</h3><ul className="ui-help__list">{[...DESK, ...(expos ? [EXPOS] : []), ...(staff ? [STAFF] : [])].map(([a, g, k]) => <li key={a}><span>{t(a)}</span><span className="ui-help__keys">{g && <span className="ui-help__gesture">{t(g)}</span>}{k.map((x) => <kbd className="ui-kbd" key={x}>{x}</kbd>)}</span></li>)}</ul></section>
   const thumbs = <section key="t" className={`ui-help__col${touch ? '' : ' ui-help__col--secondary'}`}><h3 className="ui-kicker">{t('help.touch')}</h3><ul className="ui-help__list">{TOUCH.map(([a, g]) => <li key={a}><span>{t(a)}</span><span className="ui-help__keys"><span className="ui-help__gesture">{t(g)}</span></span></li>)}</ul></section>
   return (
     <SheetFrame title={t('help.title')} kicker={t('help.kicker')}>
