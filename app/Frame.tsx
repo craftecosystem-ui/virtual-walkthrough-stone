@@ -10,5 +10,5 @@ export function Head() {
   )
 }
 export function Foot() {
-  return <footer className="pg-foot"><p>{SITE.shortName}</p><nav aria-label="Footer"><a href="/gallery">Enter</a><a href="/guide">Read it as a page</a><a href="/bazaar">The Bazaar</a><a href="/credits">Credits and licences</a><a href="/admin">For curators</a></nav></footer>
+  return <footer className="pg-foot"><p>{SITE.shortName}</p><nav aria-label="Footer"><a href="/gallery">Enter</a><a href="/guide">Read it as a page</a><a href="/bazaar">The Bazaar</a><a href="/credits">Credits and licences</a><a href="/privacy">What we keep</a><a href="/admin">For curators</a></nav></footer>
 }

@@ -168,7 +168,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
         <div className="lp-wrap lp-foot__grid">
           <div className="lp-foot__brand"><p className="lp-foot__title">{title}</p><p>A virtual museum of stone, presented by DC Handicrafts and IIT Kharagpur.</p></div>
           <nav className="lp-foot__col" aria-label="Visit"><p className="lp-foot__label">Visit</p><a href="/gallery">The museum</a><a href="/gallery?autostart&tour">The film</a><a href="/guide">Read it as a page</a><a href="/bazaar">The Bazaar</a></nav>
-          <nav className="lp-foot__col" aria-label="About"><p className="lp-foot__label">About</p><a href="#about">The mountain</a><a href="/credits">Credits and licences</a><a href="/admin">Curators</a></nav>
+          <nav className="lp-foot__col" aria-label="About"><p className="lp-foot__label">About</p><a href="#about">The mountain</a><a href="/credits">Credits and licences</a><a href="/privacy">What we keep</a><a href="/admin">Curators</a></nav>
         </div>
         <div className="lp-wrap lp-foot__base"><span>© {new Date().getFullYear()} {SITE.shortName}</span><a href="#top">Back to top ↑</a></div>
       </footer>

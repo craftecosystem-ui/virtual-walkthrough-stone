@@ -42,7 +42,7 @@ export function live(id: string, kit: LiveKit, d: Demo): Live {
 /* ---- stone */
 /**
  * The kit's material changes shape through `bend`. Work marks, washes and drawn lines are finer than any mesh, so they are painted:
- * `paint` may change A (colour), N (normal), kC (occlusion, key, rim), kP (polish) and sees vP (`p` before the object was moved, or
+ * `paint` may change A (colour), N (normal), kC (occlusion, key, rim), kP (polish), kM (1 for bare metal, whose reflections take its colour) and sees vP (`p` before the object was moved, or
  * whatever `bend` leaves in kO), vO (its normal) and vK (a vec4 `bend` can fill as kV). It is spliced into the museum's own shader; if that shader ever
  * loses the two seams used here the stone simply shows without its paint (tests/unit/stone-making.test.ts watches the seams).
  */
@@ -68,8 +68,8 @@ export function stone(kit: LiveKit, s: Painted): THREE.RawShaderMaterial {
   const m = kit.surface({ ...o, head: `${OUT}vec3 kO;vec3 kN;vec4 kV;${o.head ?? ''}`, bend: `kO=p;kN=n;kV=vec4(0.);${o.bend ?? ''};vP=kO;vO=kN;vK=kV;` }) as THREE.RawShaderMaterial
   const fs = m.fragmentShader, at = fs?.indexOf(SEAM[0]) ?? -1
   if (paint && at > 0 && fs.includes(SEAM[1])) {
-    const body = fs.slice(at + SEAM[0].length).replace(SEAM[1], () => `{${paint}}\n${SEAM[1]}`).replace(SEAM[2], 'vec3 p=vP*2.6;').replace(/\bvC\b/g, 'kC').replace(/\buPolish\b/g, 'kP')
-    m.fragmentShader = `${fs.slice(0, at)}in vec3 vP;in vec3 vO;in vec4 vK;uniform mat4 modelMatrix;float kP;\n${ROCK}\n${paintHead ?? ''}\n${SEAM[0]}vec3 kC=vC;kP=uPolish;${body}`
+    const body = fs.slice(at + SEAM[0].length).replace(SEAM[1], () => `{${paint}}\n${SEAM[1]}`).replace(SEAM[2], 'vec3 p=vP*2.6;').replace('if(uCubeOn>.5)sp+=', 'sp*=mix(1.,14.,kM);fr=mix(fr,.95,kM);if(uCubeOn>.5)sp+=').replace('haze(col+sp,', 'haze(col*(1.-.82*kM)+sp*mix(vec3(1.),A,kM),').replace(/\bvC\b/g, 'kC').replace(/\buPolish\b/g, 'kP')
+    m.fragmentShader = `${fs.slice(0, at)}in vec3 vP;in vec3 vO;in vec4 vK;uniform mat4 modelMatrix;float kP;float kM=0.;\n${ROCK}\n${paintHead ?? ''}\n${SEAM[0]}vec3 kC=vC;kP=uPolish;${body}`
     Object.assign(m.uniforms, o.uniforms)
   }
   return m

@@ -218,7 +218,9 @@ if(uHas.y>.5){vec3 m=texture(uNrm,vU).xyz*2.-1.;vec3 q0=dFdx(vW),q1=dFdy(vW);vec
 // stone grain below what the scanner resolved: surface only, no carving is invented
 float gk=uHas.x>.5?smoothstep(4.,1.2,dist)*.55:1.;if(gk>0.){vec3 b=pow(abs(gN),vec3(6.));b/=b.x+b.y+b.z;vec3 p=vW*2.6;vec4 c=vec4(0.);vec3 nd=vec3(0.);vec4 n;
 n=texture(uRockN,vec3(p.zy,6.));c+=texture(uRock,vec3(p.zy,6.))*b.x;nd+=vec3(0.,n.g*2.-1.,n.r*2.-1.)*b.x;n=texture(uRockN,vec3(p.xz,6.));c+=texture(uRock,vec3(p.xz,6.))*b.y;nd+=vec3(n.r*2.-1.,0.,1.-n.g*2.)*b.y;n=texture(uRockN,vec3(p.xy,6.));c+=texture(uRock,vec3(p.xy,6.))*b.z;nd+=vec3(n.r*2.-1.,n.g*2.-1.,0.)*b.z;
-N=normalize(N+nd*.45*gk*(1.-uPolish));A*=mix(1.,.62+.8*c.a,gk*(uHas.x>.5?.35:.8));}
+N=normalize(N+nd*.45*gk*(1.-uPolish));A*=mix(1.,.62+.8*c.a,gk*(uHas.x>.5?.35:.8));
+// a hand's breadth away, the grains themselves: finer than any scan here holds
+float g2=smoothstep(2.2,.5,dist)*(1.-uPolish);if(g2>0.){p=vW*11.;nd=vec3(0.);float ca=0.;n=texture(uRockN,vec3(p.zy,6.));ca+=texture(uRock,vec3(p.zy,6.)).a*b.x;nd+=vec3(0.,n.g*2.-1.,n.r*2.-1.)*b.x;n=texture(uRockN,vec3(p.xz,6.));ca+=texture(uRock,vec3(p.xz,6.)).a*b.y;nd+=vec3(n.r*2.-1.,0.,1.-n.g*2.)*b.y;n=texture(uRockN,vec3(p.xy,6.));ca+=texture(uRock,vec3(p.xy,6.)).a*b.z;nd+=vec3(n.r*2.-1.,n.g*2.-1.,0.)*b.z;N=normalize(N+nd*.38*g2);A*=mix(1.,.8+.42*ca,g2*.7);}}
 float ao=vC.r,rough=uHas.z>.5?clamp(texture(uMR,vU).g,.12,1.):mix(.74,.20,uPolish);rough=mix(rough,min(rough,.24),uPolish);float cav=mix(.35,1.,smoothstep(.05,.75,ao));
 vec3 nx=dFdx(N),ny=dFdy(N);rough=min(1.,sqrt(rough*rough+min(.2,.3*(dot(nx,nx)+dot(ny,ny)))));
 vec3 q=N*N;vec4 P=q.x*(N.x>0.?uProbe[0]:uProbe[1])+q.y*(N.y>0.?uProbe[2]:uProbe[3])+q.z*(N.z>0.?uProbe[4]:uProbe[5]);vec3 T=(q.x*(N.x>0.?uProbeT[0]:uProbeT[1])+q.y*(N.y>0.?uProbeT[2]:uProbeT[3])+q.z*(N.z>0.?uProbeT[4]:uProbeT[5])).rgb;T=mix(vec3(dot(T,vec3(.3,.55,.15))),T,.62);float bs=q.x*(N.x>0.?uProbeT[0].w:uProbeT[1].w)+q.y*(N.y>0.?uProbeT[2].w:uProbeT[3].w)+q.z*(N.z>0.?uProbeT[4].w:uProbeT[5].w);

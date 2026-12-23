@@ -45,7 +45,7 @@ function finish(o: { p: number[]; c: number[]; w: number[]; i: number[] }) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(o.c, 3)); g.setAttribute('aW', new THREE.Float32BufferAttribute(o.w, 1)); g.setIndex(o.i); g.computeVertexNormals(); return g
 }
 function bird(dark: boolean) {
-  const o = { p: [] as number[], c: [] as number[], w: [] as number[], i: [] as number[] }, [body, neck, head, tail, wing, bar] = dark ? ['#4a4139', '#4a4139', '#3a332d', '#332d28', '#3d362f', '#2f2a25'] : ['#8b919a', '#4d6a63', '#525c69', '#4a4e56', '#a9aeb5', '#33363c']
+  const o = { p: [] as number[], c: [] as number[], w: [] as number[], i: [] as number[] }, [body, neck, head, tail, wing, bar] = dark ? ['#4a4139', '#4a4139', '#3a332d', '#332d28', '#3d362f', '#2f2a25'] : ['#8f8c88', '#4f6257', '#5a5a5c', '#4d4b49', '#a8a5a0', '#35332f']
   hull([[-0.195, 0.03, 0.002, 0, tail], [-0.1, 0.022, 0.011, 0, tail], [-0.06, 0.034, 0.03, 0, body], [0, 0.045, 0.046, 0, body], [0.055, 0.04, 0.042, 0.008, body], [0.092, 0.024, 0.028, 0.026, neck], [0.115, 0.022, 0.024, 0.04, neck], [0.135, 0.02, 0.021, 0.046, head], [0.152, 0.012, 0.012, 0.044, head], [0.156, 0.005, 0.005, 0.041, '#2b2725'], [0.176, 0.001, 0.001, 0.036, '#2b2725']], 9, o)
   const col = new THREE.Color()
   for (const s of [1, -1]) {
@@ -113,7 +113,7 @@ export class Life {
       this.sky.sent()
     }
     if (well && this.pool) {
-      for (let i = 0; i < this.pool.n; i++) { const h = hash(i + 0.21), s = Math.floor(i / 6), w = t * (0.13 + 0.03 * s) * (s % 2 ? 1 : -1) - (i % 6) * 0.09, r = 3.4 + s * 0.9 + 0.8 * Math.sin(t * 0.17 + h * 9); this.pool.fly(i, Math.sin(w + s * 1.9) * r + Math.sin(t * 0.4 + h * 30) * 0.3, WELL.water - 1.1 - s * 0.8 - 0.7 * h + 0.2 * Math.sin(t * 0.3 + h * 20), WELL.zc + Math.cos(w + s * 1.9) * r, 1.1 + h * 0.9, 0, 0, dt) }
+      for (let i = 0; i < this.pool.n; i++) { const h = hash(i + 0.21), s = Math.floor(i / 6), w = t * (0.13 + 0.03 * s) * (s % 2 ? 1 : -1) - (i % 6) * 0.09, r = 3.4 + s * 0.9 + 0.8 * Math.sin(t * 0.17 + h * 9); this.pool.fly(i, Math.sin(w + s * 1.9) * r + Math.sin(t * 0.4 + h * 30) * 0.3, WELL.water - 1.1 - s * 0.8 - 0.7 * h + 0.2 * Math.sin(t * 0.3 + h * 20), WELL.zc + Math.cos(w + s * 1.9) * r, 0.8 + h * 0.6, 0, 0, dt) }
       this.pool.sent()
     }
   }

@@ -21,7 +21,7 @@ try {
   await stand(page, hour, eye(3, 1.7), [s.x, top + 0.8, s.z]); await page.waitForFunction((k) => { S.e.liveStep(0, 'workshop'); return S.e.live.has(k) }, { timeout: 60000, polling: 200 }, making)
   for (const t of [0.04, 0.15, 0.24, 0.34, 0.455, 0.54, 0.63, 0.73, 0.83, 0.9, 1]) {
     await page.evaluate((k, t) => { const l = S.e.live.get(k); l.playing = false; l.t = t; l.update(0) }, making, t)
-    for (const [n, d, h, o, look] of [['a', 2.7, 1.75, 0.1, 0.95], ['b', 1.15, 1.75, 0.12, 1.2]]) fs.writeFileSync(path.join(out, `${making}-${String(t).padEnd(5, '0')}${n}.jpg`), jpeg(await stand(page, hour, eye(d, h, o), [s.x, top + look, s.z])))
+    for (const [n, d, h, o, look] of [['a', 2.7, 1.75, 0.1, 0.95], ['b', 1.25, 1.65, 0.42, 1.08], ['c', 0.62, 1.32, 0.42, 1.1]]) fs.writeFileSync(path.join(out, `${making}-${String(t).padEnd(5, '0')}${n}.jpg`), jpeg(await stand(page, hour, eye(d, h, o), [s.x, top + look, s.z])))
   }
   // the living things: pigeons on the floor, then going up, the flock over the tower, and the fish
   const life = async (name, eye, look, secs, walk) => { const f = await page.evaluate(async (eye, look, secs, walk) => { const { e } = window.S; e.camera.position.set(...eye); e.camera.lookAt(...look); e.camera.updateMatrixWorld(); const T = e.visitor.pos.constructor; for (let k = 0; k < secs * 30; k++) { e.life.update(1 / 30, 1, walk ? new T(walk[0], 0.1, walk[1] - k * 0.05) : null, eye[2] > -90, eye[2] < -90, false); e.u.uTime.value += 1 / 30 } const up = e.life.update; e.life.update = () => {}; e.frame(0); const u = e.canvas.toDataURL('image/jpeg', 0.9); e.life.update = up; return u }, eye, look, secs, walk); fs.writeFileSync(path.join(out, `life-${name}.jpg`), jpeg(f)) }
