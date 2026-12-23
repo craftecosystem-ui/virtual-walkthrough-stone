@@ -7,7 +7,10 @@ import path from 'node:path'
 import { jpeg, open, stand } from './browser.mjs'
 const WEATHER = /weather/.test(process.env.GITHUB_REF_NAME ?? ''), TIER = process.env.TIER
 const WING = process.argv.includes('--wing') || /wing/.test(process.env.GITHUB_REF_NAME ?? '')
-const out = process.argv[2] ?? 'out', VIEWS = /real/.test(process.env.GITHUB_REF_NAME ?? '') ? {
+const out = process.argv[2] ?? 'out', VIEWS = /sharp/.test(process.env.GITHUB_REF_NAME ?? '') ? { // works of the White Gallery from where one stops before them, and from farther off
+  senenmut: [[-59.8, 1.7, -5.9], [-61, 1.75, -9.9], 'day'], senenmutfar: [[-54, 1.7, -4], [-61, 1.75, -9.9], 'day'], amenhotep: [[-59.8, 1.7, -2.5], [-61, 2.4, 1.9], 'day'], falsedoor: [[-43.8, 1.7, -2.7], [-45, 2.6, 1.9], 'day'],
+  riders: [[-113, 1.7, -3], [-117, 1.1, -4], 'day'], octavia: [[-91.8, 1.7, -1.1], [-93, 1.55, 1.9], 'day'], tribute: [[-75.8, 1.7, -2.1], [-77, 1.9, 1.9], 'day'], marble: [[-43, 1.7, -4], [-70, 2.6, -4], 'day'],
+} : VIEWS = /real/.test(process.env.GITHUB_REF_NAME ?? '') ? {
   hall: [[0, 1.7, -47], [0, 3, -80], 'day'], marble: [[-43, 1.7, -4], [-70, 2.6, -4], 'day'], marblefloor: [[-50, 1.7, -4], [-53, 0, -5.5], 'day'], marblework: [[-52, 1.7, -7.5], [-52.5, 1.6, -11], 'day'], nave: [[43, 1.7, -4], [70, 4, -4], 'day'], navewall: [[52, 1.7, -8], [56, 2.4, -11.4], 'day'], court: [[14, 1.7, 30], [0, 9, -4], 'day'], cloister: [[-22, 1.7, 26], [-32, 3, 8], 'day'], star: [[-44, 1.7, -124.5], [-58, 4.5, -124.5], 'day'], gallery: [[40, 1.7, -124.5], [60, 3, -124.5], 'day'], hallnight: [[6, 1.7, -58], [0, 3, -70], 'night'],
 } : /pieces/.test(process.env.GITHUB_REF_NAME ?? '') ? {
   sol: [[-53, 1.7, -127.5], [-49, 2.2, -133.6], 'day'], beam: [[-60, 1.7, -119], [-50, 5, -131], 'day'], chamber: [[-43.6, 1.7, -124.5], [-56, 2.4, -124.5], 'day'], chamber2: [[-54, 1.7, -116], [-54, 2, -130], 'day'], chamber3: [[-60, 1.7, -121], [-46, 1.9, -130], 'night'], centre: [[-51, 1.7, -122], [-54, 1.6, -124.5], 'day'], hallof: [[41, 1.7, -122.5], [56, 1.8, -124.8], 'day'], base: [[47, 1.7, -122.4], [50, 1.4, -124.5], 'day'], mapclose: [[-18.6, 2.2, 36.2], [-19.2, 3.6, 40], 'day'],
