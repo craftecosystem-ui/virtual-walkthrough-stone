@@ -22,7 +22,7 @@ import { MeshBVH } from 'three-mesh-bvh'
 import { blocks, coarseness, SKIN, skinned } from './kit/blocks.mjs'
 import { rind } from './kit/skin.mjs'
 import { fine } from './pillar.mjs'
-import { beneath, BULBS, bvhOf, frame, G, inWindow, jaliAt } from './rays.mjs'
+import { beneath, BULBS, bvhOf, frame, G, inWindow, jaliAt, skinOf } from './rays.mjs'
 import * as P from '../../src/stone/world/plan.ts'
 
 const CH = 13, OUTS = 20, FR = 128, AIR = 0.02 // 13: open sky, then sky, day, evening, lamps in three colours; and near stone, clear distance, two leanings of two
@@ -30,7 +30,7 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 
 if (!isMainThread) {
   const W = workerData, pos = new Float32Array(W.pos), fn = new Float32Array(W.fn), fc = new Float32Array(W.fc), D = new Float32Array(W.D), H = new Int32Array(W.H), B = new Float32Array(W.B), at = new Float32Array(W.at), near = new Float32Array(W.near), chart = new Int32Array(W.chart), buf = [new Float32Array(W.out), new Float32Array(W.tmp)], rays = W.rays
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const bvh = MeshBVH.deserialize(W.tree, g, { setIndex: true }), under = beneath(bvhOf(new Float32Array(W.skin.p), new Uint32Array(W.skin.i)))
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const bvh = MeshBVH.deserialize(W.tree, g, { setIndex: true }), under = beneath(skinOf(new Float32Array(W.skin.p), new Uint32Array(W.skin.i)))
   const ray = new THREE.Ray(), org = ray.origin, d = ray.direction, suns = [P.SUN_DAY, P.SUN_GOLD]
   /** The first stone in the way: its face, or -1 for none, -2 for the back of something. A skin just behind the point is passed through. */
   let far = 0; const look = () => { let gone = 0; for (let k = 0; k < 3; k++) { const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h) { const u = d.y > -0.02 ? under(ray) : 0; far = u ? gone + Math.min(u, 800) : 1e3; return d.y > -0.02 && !u ? -1 : -2 } const f = h.faceIndex; far = gone + h.distance; if (fn[f * 3] * d.x + fn[f * 3 + 1] * d.y + fn[f * 3 + 2] * d.z <= 0) return f; if (far > 0.1) return -2; gone = far + 1e-3; org.addScaledVector(d, h.distance + 1e-3) } return -2 }
