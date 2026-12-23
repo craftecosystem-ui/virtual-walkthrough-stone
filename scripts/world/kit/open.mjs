@@ -1,0 +1,34 @@
+/** What the courts under the open sky have in common: a floor laid round its water, beds for the trees, doors into the rock, and the rock as it was found over what the masons dressed. */
+import { outline } from '../../../src/stone/world/outline.ts'
+import * as P from '../../../src/stone/world/plan.ts'
+import { Bays, before } from './bays.mjs'
+import { benches } from './benches.mjs'
+import { doorFrame } from './doors.mjs'
+import { floor } from './floors.mjs'
+import { run, Way, worn } from './lines.mjs'
+import { lamp } from './pillars.mjs'
+import { crag } from './rock.mjs'
+import { ashlar, inlay, land, limestone, paving } from './stone.mjs'
+
+const wide = (ring) => ring.reduce((s, a, i) => { const b = ring[(i + 1) % ring.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0)
+export function court(c, zone, { y1 = 10, piece = 3.2, marks = [], bend = 14, stone = paving, rim = limestone, line = inlay, bench = undefined } = {}) {
+  const room = P.LAYOUT.rooms.find((r) => r.id === zone), out = outline(room.shape), ring = out.rings()[0], doors = P.LAYOUT.doors.filter((d) => d.a === zone || d.b === zone)
+  const gaps = doors.map((d) => ({ p: d.p, q: d.q, w: d.w, y1: d.h, door: d })), W = new Bays({ ring, y0: 0, y1, gaps, marks, piece, bend })
+  const water = P.WATERS.find((w) => w.zone === zone), trees = P.TREES.filter((t) => t.zone === zone), disc = (t, r) => [...Array(16)].map((_, k) => [t.x + r * Math.cos((k * Math.PI) / 8), t.z + r * Math.sin((k * Math.PI) / 8)])
+  const holes = trees.map((t) => disc(t, 0.7)); if (water) {
+    // round the water a border of pale stone with a worn lip, and a dark line in it
+    const [e0, e1, e2, e3] = [0, -0.55, -0.63, -0.95].map((m) => outline(water.shape(m)).rings()[0]); floor(c, e1, [e0], 0, rim, 1, true); floor(c, e2, [e1], 0, line); floor(c, e3, [e2], 0, rim); holes.push(e3)
+    const way = new Way(wide(e0) > 0 ? e0 : [...e0].reverse(), true); run(c, way, worn([[-0.02, -0.4], [-0.02, -0.12], [0.03, -0.1], [0.03, -0.02], [-0.01, 0.002]], 0.02, 1), { step: 0.8, rough: 0.008, mat: rim })
+  }
+  floor(c, W.corners(), holes, 0, stone, 1, true)
+  for (const t of trees) { c.lathe(t.x, t.z, [[0.86, -0.02], [0.86, 0.2], [0.82, 0.27], [0.7, 0.27], [0.67, 0.2], [0.67, 0.05]], 16, rim, { flat: true }); floor(c, disc(t, 0.7), [], 0.14, land) }
+  benches(c, zone, ...(bench === undefined ? [] : [bench])); P.lampsIn(zone).forEach((l) => lamp(c, l))
+  const basin = water && outline(water.shape(-0.02)), reach = Math.max(...doors.map((d) => d.h ?? 3)) + 0.1
+  c.leave = (x, y, z) => (basin && y < 0.02 && basin.holds(x, z)) || (y < reach && out.depth(x, z) < -0.05 && gaps.some((g) => strip(g, x, z)))
+  return { W, out, gaps, doors, water, trees }
+}
+const strip = ({ p, q, w }, x, z) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), u = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], a = (x - p[0]) * u[0] + (z - p[1]) * u[1], b = Math.abs((x - p[0]) * u[1] - (z - p[1]) * u[0]); return a > -0.6 && a < l + 0.6 && b < w / 2 + 0.06 }
+/** A carved frame before each door; `of(door)`: what doorFrame() is to be told, and which one of its kinds. */
+export function frames(c, W, of) { for (const f of W.pieces) if (f.door) { const { k = 0, ...o } = of(f.door), g = before(f); doorFrame(c, g, g.l / 2, f.l, f.door.h, k, o) } }
+/** The mountain from the last string of the masons up to the open air. */
+export function rock(c, W, { from, ...o } = {}) { const lo = typeof from === 'number' ? () => from : from; crag(c, (s, d, y) => W.at(s, d, y), 0, W.long, { y0: Math.min(...[...Array(200)].map((_, i) => lo((W.long * i) / 200))), from: lo, top: (s) => { const p = W.place(s); return P.mountainY(p[0], p[1]) }, closed: true, step: 0.6, mat: ashlar, ...o }) }
