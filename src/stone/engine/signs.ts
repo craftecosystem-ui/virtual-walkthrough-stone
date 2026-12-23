@@ -25,11 +25,10 @@ export class Signs {
     this.mesh = new THREE.Mesh(g, raw(VS, FS, { uText: { value: this.map } }, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; this.mesh.name = 'signs'; scene.add(this.mesh)
   }
-  /** Writes them all; `name` in the language of the moment. */
-  write(name: (z: ZoneId) => string) {
+  /** Writes them all; `name` in the language of the moment, `font` one that is loaded and has its letters. */
+  write(name: (z: ZoneId) => string, font: string) {
     const g = this.canvas.getContext('2d'); if (!g) return
     g.fillStyle = '#000'; g.fillRect(0, 0, this.canvas.width, this.canvas.height); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'
-    const font = getComputedStyle(document.body).fontFamily || 'serif'
     for (const [i, s] of SIGNS.entries()) {
       const x = ((i % COLS) + 0.5) * WIDE, y = (Math.floor(i / COLS) + 0.5) * HIGH, up = s.id.endsWith('.foot') ? '↑ ' : s.id.endsWith('.head') ? '↓ ' : '', said = up + name(s.to); let size = 66
       do g.font = `600 ${size}px ${font}`; while (g.measureText(said).width > WIDE - 36 && (size -= 3) > 24)
