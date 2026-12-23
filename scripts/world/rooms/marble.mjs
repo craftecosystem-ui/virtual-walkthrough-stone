@@ -4,7 +4,7 @@
  * The rotunda beyond is round, sixteen bays wide, under a dome of lotus leaves that hang free of it, one row over the other, up to a bud at the top.
  */
 import * as P from '../../../src/stone/world/plan.ts'
-import { beyondDoors } from '../kit/beyond.mjs'
+import { beds, beyondDoors } from '../kit/beyond.mjs'
 import { benches } from '../kit/benches.mjs'
 import { kerb, shaft } from '../kit/light.mjs'
 import { lamp } from '../kit/pillars.mjs'
@@ -36,7 +36,7 @@ function column(f, x, y0, y1, r = 0.17) {
 const hand = (f, a, b) => { const [A, B, N] = f.ways(a, b, 0); return (A[1] * B[2] - A[2] * B[1]) * N[0] + (A[2] * B[0] - A[0] * B[2]) * N[1] + (A[0] * B[1] - A[1] * B[0]) * N[2] < 0 }
 
 export function carve(Z) {
-  const c = Z.marble.mapped(); c.leave = beyondDoors('marble')
+  const c = Z.marble.mapped(); c.leave = beyondDoors('marble'); beds(c, 'marble', inlay)
   floors(c); outer(c); inner(c); ends(c); vault(c); passage(c); rotunda(c); dome(c)
   for (const l of P.lampsIn('marble')) lamp(c, l); benches(c, 'marble', marble)
 }
