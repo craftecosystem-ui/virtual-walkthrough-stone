@@ -39,7 +39,7 @@ for (const [size, options] of [['desk', { viewport: { width: 1360, height: 850 }
     // the strip that says how to move is there for its first seconds only: measured then, in every width the map is open in
     const strip = await p.waitForSelector('.ui-hint.is-visible', { timeout: 12000 }).catch(() => null), under = []; const was = p.viewportSize()
     for (const width of size === 'desk' ? [700, 1024, 1280, 1500, 1800] : [was.width]) {
-      if (size === 'desk') { await p.setViewportSize({ width, height: 720 }); await p.waitForTimeout(250) }
+      if (size === 'desk') { await p.setViewportSize({ width, height: 720 }); await p.waitForTimeout(250); if (width > 900) await p.waitForSelector('.ui-map__card', { timeout: 3000 }).catch(() => null) } // the map opens again when it next draws itself
       under.push(await p.evaluate(() => { const box = (q) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r?.width ? r : null }, a = box('.ui-hint.is-visible'), b = box('.ui-map__card'); return `${innerWidth}: ` + (!a ? 'no strip' : a.left < 0 || a.right > innerWidth ? 'out of the window' : !b ? 'no map' : a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom ? 'under the map' : 'free') }))
       if (width === 1024) await p.screenshot({ path: path.join(out, `${engine}-${size}-strip.jpg`), type: 'jpeg', quality: 82 })
     }
