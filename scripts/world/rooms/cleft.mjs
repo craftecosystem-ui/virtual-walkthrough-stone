@@ -43,7 +43,7 @@ export function carve(Z) {
     const d = 0.55 + 0.55 * hash(row * 3.3 + 1), m = z + d / 2, half = Math.min(P.cleftHalf(m) - 0.25, 1.35 + 0.8 * (noise(m * 0.3, 2, 61) - 0.3)); for (let x = P.cleftX(m) - half - 0.4 * hash(row * 5.1), k = 0; x < P.cleftX(m) + half; k++) {
       const n = row * 23 + k, w = 0.6 + 0.95 * hash(n * 1.7 + 3), p = x + w / 2; x += w; if (p - w / 2 < P.cleftX(m) - half || p + w / 2 > P.cleftX(m) + half) continue
       if (hash(n * 5.9) < 0.03 + 0.3 * smooth(half - 0.7, half, Math.abs(p - P.cleftX(m)))) continue // the path frays at its sides
-      flag(c, [p, m], w, d, n + 900, (a, b) => ground(0, Math.min(b, z0)) + 0.002, hash(n * 13.7) < 0.35 ? sandstone : paving, { sunk: 0.014 * hash(n * 9.1), turn: 0.09 * (hash(n * 3.9) - 0.5), lean: 0.02, deep: 0.04 })
+      flag(c, [p, m], w, d, n + 900, (a, b) => ground(0, Math.min(b, z0)) + 0.002, hash(n * 13.7) < 0.35 ? sandstone : paving, { sunk: 0.014 * hash(n * 9.1), turn: 0.09 * (hash(n * 3.9) - 0.5), lean: 0.026, deep: 0.05 })
     }
     z += d
   }
