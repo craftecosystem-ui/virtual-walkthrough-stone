@@ -16,4 +16,4 @@ export async function enterHeadset() {
   running = true; let s: XRSession | null = null
   try { s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking'] }); setPage({ sheet: null, station: null }); const { runHeadset } = await import('./rig'); await runHeadset(e, s, () => { running = false }) } catch (x) { console.warn('[stone] headset', x); running = false; void s?.end().catch(() => {}); toast(tr().t('vr.failed')) }
 }
-export function HeadsetSection() { const { t } = useT(); return <div className="st-set"><h3>{t('vr.enter')}</h3><p className="st-hint">{t('vr.note')}</p><p><button type="button" className="st-btn st-btn--lit" onClick={() => void enterHeadset()}>{t('vr.enter')}</button></p></div> }
+export function HeadsetSection() { const { t } = useT(); return <div className="ui-a11y st-set"><h3 className="ui-kicker">{t('vr.enter')}</h3><p className="st-hint">{t('vr.note')}</p><p><button type="button" className="st-btn st-btn--lit" onClick={() => void enterHeadset()}>{t('vr.enter')}</button></p></div> }

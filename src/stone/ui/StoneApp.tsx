@@ -10,20 +10,22 @@ import { liveExists, openLive } from '../live-visitors/live'
 import { LiveBar, LiveSection } from '../live-visitors/Panels'
 import { CardSheet } from './Card'
 import { getDesk, openDesk } from './desk'
-import { FilmBar, Hud, NewSeal, usePage } from './Hud'
+import { Film } from './Film'
+import { Aim, Hint, Hop, Hud, MarkFinds, NewSeal, Prompt, RoomSeals, Stick, usePage } from './Hud'
 import { Inspect, nextPiece } from './Inspect'
-import { detectTier, getPrefs, setPrefs, usePrefs } from './prefs'
+import { MapCard, planShown } from './Map'
+import { getPrefs, gradeOf, setPrefs, usePrefs } from './prefs'
 import { openDaylight } from './daylight'
 import { loadStoneContent } from '../content/load'
 import { applyFilm, connectStudio } from '../content/preview'
 import { hourAt, lightAt } from '../sky/sun'
-import { attach, backdrop, closePiece, closeStation, covered, current, enter, getPage, leaveFilm, nearest, onCue, openPiece, openStation, photograph, playFilm, playFrom, readLink, saveView, setHour, skipFlight, setPage, stairs, takeStairs, toast, visitPiece } from './session'
-import { Photo } from './Photo'
+import { attach, backdrop, closePiece, closeStation, covered, current, enter, getPage, leaveFilm, nearest, onCue, openPiece, openStation, playFilm, playFrom, readLink, saveView, setHour, skipFlight, setPage, stairs, takeStairs, toast, visitPiece } from './session'
+import { Photo, PhotoMode } from './Photo'
 import { Sheets } from './Sheets'
 import { HeadsetSection, useHeadset } from '../xr/Headset'
 import { StationPanel } from './StationPanel'
 import { openSound, type Sound } from './sound'
-import { Threshold, Trouble } from './Threshold'
+import { Applying, Threshold, Trouble } from './Threshold'
 
 /** What the visitor is looking for while playing The Mason's Eye. Drawn by the game; without it, nothing. */
 const HuntChip = lazy(() => import(/* turbopackOptional: true */ '../games/hunt/HuntChip').then((m) => ({ default: m.default as ComponentType })).catch(() => ({ default: (() => null) as ComponentType })))
@@ -43,7 +45,7 @@ let back: { x: number; y: number; z: number; yaw: number; pitch: number } | null
 export default function StoneApp({ exhibition }: { exhibition?: string }) {
   const host = useRef<HTMLDivElement>(null), phase = useStone((s) => s.phase), prefs = usePrefs(), page = usePage(), { t, lang } = useT()
   const [q] = useState(() => new URLSearchParams(location.search)), forced = q.get('quality') as Tier | null
-  const [tier, setTier] = useState<Tier>(() => (forced && ['low', 'medium', 'high'].includes(forced) ? forced : prefs.quality === 'auto' ? detectTier() : prefs.quality))
+  const [tier, setTier] = useState<Tier>(() => (forced && ['low', 'medium', 'high'].includes(forced) ? forced : gradeOf(prefs.quality))), pinned = !!forced || prefs.quality === 'ultra', [again, setAgain] = useState(false), was = useRef(pinned), hold = useRef(pinned)
   const [trouble, setTrouble] = useState<'none' | 'nogl' | 'lost' | 'load'>(() => (hasGL() ? 'none' : 'nogl')), [round, setRound] = useState(0), [sound, setSound] = useState<Sound | null>(null), [touch] = useState(() => matchMedia('(pointer: coarse)').matches)
   const shots = q.has('shots'), hush = q.has('preview') // the curator's studio frames this page beside the form: it stays silent
 
@@ -59,7 +61,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
       try {
         const [{ Engine: E }, { KEYS }, content] = await Promise.all([import('../engine/engine'), import('../engine/film'), loadStoneContent({ exhibition, preview: q.has('preview') })])
         if (dead) return
-        const e = (engine = new E(canvas, tier)); if (forced) e.fixedScale = true
+        const e = (engine = new E(canvas, tier)); e.fixedScale = hold.current
         e.onSound = (c) => noise?.work(c)
         // the demonstrations load their makers when their room comes near
         void import(/* turbopackOptional: true */ '../making').then((m) => { if (!dead) e.makers = { ...m.MAKERS, ...PROP_MAKERS } }).catch(() => {})
@@ -72,7 +74,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         studio.send({ stone: 'ready' })
         if (!hush && !shots) void import('../visits').then((v) => { if (!dead) uncount = v.countVisit(e) }).catch((x) => report(x, 'visits'))
         if (!hush) void openSound(e).then((s) => { if (dead) s.dispose(); else { noise = s; onCue(s.cue); setSound(s) } }).catch((x) => report(x, 'sound'))
-        if (back) { const b = back; back = null; set({ phase: 'walk' }); e.teleport(b.x, b.z, b.yaw, b.pitch, b.y); e.start() }
+        if (back) { const b = back; back = null; set({ phase: 'walk' }); e.teleport(b.x, b.z, b.yaw, b.pitch, b.y); e.start(); setAgain(false) }
         else { backdrop(); e.start(); if (q.has('autostart')) { enter({ arrival: !q.has('noarrival') && !shots && !q.has('tour') }); if (q.has('tour')) playFilm() } }
       } catch (x) { if (!dead) { console.error(x); report(x, 'load'); setTrouble('load') } }
     })()
@@ -100,10 +102,18 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
   useEffect(() => { const v = current()?.visitor; if (!v) return; if (!free) { had.current ||= get().locked; v.unlock() } else if (had.current) { had.current = false; void v.lock() } }, [free])
   useEffect(() => {
     if (forced) return
-    const want = prefs.quality === 'auto' ? detectTier() : prefs.quality; if (want === tier) return
-    const v = current()?.visitor; if (v && get().phase !== 'ready' && get().phase !== 'loading') back = { x: v.pos.x, y: v.pos.y, z: v.pos.z, yaw: (v.yaw * 180) / Math.PI, pitch: (v.pitch * 180) / Math.PI }
-    setPage({ sheet: null }); setTier(want)
-  }, [prefs.quality, forced, tier])
+    const want = gradeOf(prefs.quality); if (want === tier && was.current === pinned) return
+    // one grade held at full resolution differs from the same grade that gives way to a slow machine, so both ways the museum is loaded again
+    was.current = hold.current = pinned
+    const v = current()?.visitor, p = get().phase; if (v && p !== 'ready' && p !== 'loading') { back = { x: v.pos.x, y: v.pos.y, z: v.pos.z, yaw: (v.yaw * 180) / Math.PI, pitch: (v.pitch * 180) / Math.PI }; setAgain(true) }
+    setPage({ sheet: null }); setTier(want); if (want === tier) setRound((n) => n + 1)
+  }, [prefs.quality, forced, tier, pinned])
+  // choices that belong to the whole document: clay's stylesheet reads them there
+  useEffect(() => { const h = document.documentElement, was = h.lang; h.lang = lang; return () => { h.lang = was } }, [lang])
+  useEffect(() => { const c = document.documentElement.classList; c.toggle('a11y-contrast', prefs.contrast); c.toggle('a11y-large', prefs.large); c.toggle('a11y-reduce-motion', prefs.still); return () => c.remove('a11y-contrast', 'a11y-large', 'a11y-reduce-motion') }, [prefs.contrast, prefs.large, prefs.still])
+  // the door stays a moment longer than the wait for it, to fade
+  const outside = phase === 'loading' || phase === 'ready', [door, setDoor] = useState(true)
+  useEffect(() => { const k = setTimeout(() => setDoor(outside), outside ? 0 : 1150); return () => clearTimeout(k) }, [outside])
   useEffect(() => { if (!sound || phase === 'loading' || phase === 'ready') return; if (prefs.sound) sound.start(); sound.quiet(!prefs.sound); set({ sound: prefs.sound }) }, [sound, prefs.sound, phase])
   useEffect(() => { sound?.volume(prefs.volume); sound?.speak(prefs.voice && prefs.sound) }, [sound, prefs.volume, prefs.voice, prefs.sound])
   // after a panel, a room change or a click on a control, the keys belong to the museum again
@@ -117,12 +127,13 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     // the engine listens on window and swallows arrows and space; controls need them for themselves
     if (ui && /^(Arrow|Space|Enter|Page|Home|End)/.test(ev.code)) { ev.stopPropagation(); if (ev.key !== 'Escape') return }
     if (ev.ctrlKey || ev.metaKey || ev.altKey || /INPUT|TEXTAREA|SELECT/.test(el.tagName) || covered()) return
+    if (getPage().shoot) { if (k0(ev) === 'enter') { ev.preventDefault(); saveView() } else if (k0(ev) === 'escape' || k0(ev) === 'p') setPage({ shoot: false }); return }
     const at = getPage().station; if (at && STATION_BY_ID[at].kind !== 'making') return // a game or the market has the keys
-    const e = current(), k = ev.key.toLowerCase()
+    const e = current(), k = k0(ev)
     if (s === 'film') { if (k === 'escape') leaveFilm(); else if (k === ' ') { ev.preventDefault(); setPage({ paused: !getPage().paused }) } return }
     if (s === 'inspect') {
       const d = ({ arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, 1], arrowdown: [0, -1] } as Record<string, [number, number]>)[k]
-      if (k === 'escape') closePiece(); else if (k === '+' || k === '=') e?.zoom(0.88); else if (k === '-') e?.zoom(1.14); else if (k === 'n') nextPiece(1); else if (k === 'p') saveView()
+      if (k === 'escape') closePiece(); else if (k === '+' || k === '=') e?.zoom(0.88); else if (k === '-') e?.zoom(1.14); else if (k === 'n') nextPiece(1); else if (k === 'p') setPage({ shoot: true })
       else if (d) { ev.preventDefault(); if (ev.shiftKey) { lampAt.x = Math.max(-0.95, Math.min(0.95, lampAt.x + d[0] * 0.1)); lampAt.y = Math.max(-0.95, Math.min(0.95, lampAt.y + d[1] * 0.1)); e?.lamp(lampAt.x, lampAt.y) } else e?.orbit(d[0] * 0.12, d[1] * 0.08) }
       return
     }
@@ -132,22 +143,28 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     else if (k === 'e') { if (stairs()) takeStairs(); else { const n = nearest(); if (n) { if ('piece' in n) openPiece(n.piece); else openStation(n.station) } } }
     else if (k === 'q') { const v = current()?.visitor; if (get().locked) v?.unlock(); else void v?.lock() }
     else if (k === '1') setHour('day'); else if (k === '2') setHour('gold'); else if (k === '3') setHour('night')
-    else if (k === 'm') setPage({ sheet: 'map' }); else if (k === 'l') setPage({ sheet: 'works' }); else if (k === 't') setPage({ sheet: 'todo' }); else if (k === 'k') setPage({ sheet: 'passport' }); else if (k === 'g') { if (getDesk().online) setPage({ sheet: 'book' }) } else if (k === 'p') void photograph(); else if (k === '?' || k === 'h') setPage({ sheet: 'options' })
+    else if (k === 'm') { if (ev.shiftKey) setPage({ sheet: 'map' }); else setPrefs({ plan: !planShown(getPrefs().plan) }) } else if (k === 'l') setPage({ sheet: 'works', kept: false }); else if (k === 't') setPage({ sheet: 'todo' }); else if (k === 'k') setPage({ sheet: 'passport' }); else if (k === 'g') { if (getDesk().online) setPage({ sheet: 'book' }) } else if (k === 'p') setPage({ shoot: true }); else if (k === '?' || k === 'h') setPage({ sheet: 'options' })
   }, [])
   useEffect(() => { document.addEventListener('keydown', keys); return () => document.removeEventListener('keydown', keys) }, [keys])
 
   if (trouble !== 'none') return <Trouble kind={trouble} retry={() => { if (trouble === 'load' || trouble === 'lost') { if (trouble === 'lost' && tier !== 'low') { setPrefs({ quality: 'low' }); setTier('low'); toast(t('trouble.lighter')) } setTrouble('none'); setRound(round + 1) } else location.reload() }} />
   const inside = phase === 'walk' || phase === 'inspect'
   return (
-    <main className="st" lang={lang} data-phase={phase}>
+    <main className="st" lang={lang} data-phase={phase} data-shoot={page.shoot || undefined}>
       <div ref={host} className="st-canvas" onPointerDownCapture={(e) => { if (skipFlight()) e.stopPropagation() }} />
       {!shots && <>
-        {(phase === 'loading' || phase === 'ready') && <Threshold />}
-        {inside && phase === 'walk' && !page.photo && <Hud touch={touch} hush={hush} headset={headset} />}
+        <div className={`ui-root${page.shoot ? ' is-photo' : ''}`} data-ui>
+          {(inside || (phase === 'film' && page.film === 'tour')) && <Hud hush={hush} headset={headset} company={company} />}
+          {inside && <MapCard yields={phase === 'inspect' || !!page.station} />}
+          {phase === 'walk' && !page.station && <><Prompt />{!page.photo && <Hint />}{touch ? <><Stick /><Hop /></> : <Aim />}</>}
+          {phase === 'walk' && page.station && <StationPanel id={page.station} />}
+          {phase === 'inspect' && <Inspect />}
+          {phase === 'film' && <Film />}
+          {page.shoot && <PhotoMode />}
+          {again ? <Applying /> : (door || outside) && <Threshold leaving={!outside} />}
+        </div>
+        {!hush && inside && <><RoomSeals /><MarkFinds /></>}
         {inside && !page.photo && !page.station && <Suspense fallback={null}><HuntChip /></Suspense>}
-        {phase === 'walk' && page.station && <StationPanel id={page.station} />}
-        {phase === 'inspect' && <Inspect />}
-        {phase === 'film' && <FilmBar />}
         <Sheets sheet={page.sheet} live={<>{headset && <HeadsetSection />}{company && <LiveSection />}</>} />
         {company && phase === 'walk' && !page.photo && !page.station && <LiveBar />}
         <Photo />
@@ -158,4 +175,5 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     </main>
   )
 }
+const k0 = (ev: KeyboardEvent) => ev.key.toLowerCase()
 const lampAt = { x: -0.62, y: 0.42 }

@@ -25,8 +25,8 @@ const ARRIVED = 58
 export type Sheet = 'map' | 'works' | 'todo' | 'passport' | 'book' | 'account' | 'options' | null
 export interface Shot { stage: 'preparing' | 'tracing' | 'stopping' | 'done'; k: number; url: string; room: string; name: string }
 export interface Card { url: string; name: string; title: string; link: string; blob: Blob }
-export interface Page { sheet: Sheet; film: 'arrival' | 'tour' | null; paused: boolean; toast: string; photo: Shot | null; /** Station within reach, and the one whose panel is open. */ near: string | null; station: string | null; card: Card | null }
-let page: Page = { sheet: null, film: null, paused: false, toast: '', photo: null, near: null, station: null, card: null }
+export interface Page { sheet: Sheet; film: 'arrival' | 'tour' | null; paused: boolean; toast: string; photo: Shot | null; /** Station within reach, and the one whose panel is open. */ near: string | null; station: string | null; card: Card | null; /** Photo mode: everything steps out of the picture. */ shoot: boolean; /** The list of works opens on the ones the visitor kept. */ kept: boolean }
+let page: Page = { shoot: false, kept: false, sheet: null, film: null, paused: false, toast: '', photo: null, near: null, station: null, card: null }
 /** Something lies over the rooms: the museum's own keys wait. */
 export const covered = () => !!(page.sheet || page.photo || page.card)
 const subs = new Set<() => void>()
@@ -60,7 +60,7 @@ export function attach(e: Engine) {
   let was = get()
   const off = subscribe(() => { const s = get(); if (s.open !== was.open) { cue(s.open ? 'inspect-open' : 'inspect-close'); }
      if (s.hour !== was.hour && s.phase !== 'loading') cue('hour'); was = s; if (e.film.hours && !e.film.playing) { e.film.hours = false; shine() } if (page.film && get().phase !== 'film') setPage({ film: null, paused: false }) })
-  return () => { off(); shutter?.abort(); closePhoto(); cancelAnimationFrame(fading); pending = null; if (engine === e) engine = null; setPage({ film: null, sheet: null, paused: false, station: null, near: null }) }
+  return () => { off(); shutter?.abort(); closePhoto(); cancelAnimationFrame(fading); pending = null; if (engine === e) engine = null; setPage({ shoot: false, film: null, sheet: null, paused: false, station: null, near: null }) }
 }
 /** The view behind the entry screen. */
 export function backdrop() { engine?.film.play(0, filmEnd()); set({ phase: 'ready' }) }
@@ -247,7 +247,7 @@ export const save = (b: Blob, name: string) => { const a = document.createElemen
 /** The picture exactly as it is on the screen, at once. */
 export function saveView() {
   const e = engine; if (!e || page.photo) return
-  e.frame(1e-4); const s = get()
+  e.frame(1e-4); const s = get(); dispatchEvent(new Event('stone-shot'))
   e.canvas.toBlob((b) => { if (b) { save(b, `${SITE.fileStem}-${s.open ?? s.zone}.jpg`); toast(tr().t('photo.saved')) } else toast(tr().t('photo.unsaved')) }, 'image/jpeg', 0.94)
 }
 let shutter: AbortController | null = null, taken: Blob | null = null

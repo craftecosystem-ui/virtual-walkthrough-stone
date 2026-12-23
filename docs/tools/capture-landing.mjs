@@ -76,13 +76,5 @@ try {
     spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', `${out}/hero.mp4`, '-vf', 'fps=0.5,scale=640:-1,tile=2x4', '-frames:v', '1', 'app/film-image.jpg'], { stdio: 'inherit' }) // a sheet to look at, not used by the site
     fs.rmSync(dir, { recursive: true }); console.log('film', (fs.statSync(`${out}/hero.webm`).size / 1e6).toFixed(1), (fs.statSync(`${out}/hero.mp4`).size / 1e6).toFixed(1), 'MB')
   }
-  if (!only || only.includes('lamp')) {
-    await page.setViewport({ width: 1100, height: 1100 })
-    for (let i = 0; i < 9; i++) {
-      const data = await page.evaluate(async (i) => { const { engine: e } = window.__museum; e.resize(); if (!i) { window.__museum.store.getState().setTimeOfDay('night'); e.openPiece('durga'); e.light({ lamp: true }); e.zoom(0.92); await new Promise((r) => setTimeout(r, 2500)) } e.lamp(-0.95 + (1.9 * i) / 8, 0.12); for (let k = 0; k < 30; k++) e.frame(0.1); e.frame(0); return e.canvas.toDataURL('image/png') }, i)
-      await save(`lamp-${i}`, data, 1100, 80)
-    }
-    console.log('lamp')
-  }
 } finally { await browser.close() }
 fs.writeFileSync('app/landing/captured.json', JSON.stringify({ note: 'Written by docs/tools/capture-landing.mjs: the pictures in public/brand/landing/.', files: fs.readdirSync(out).sort() }, null, 1) + '\n')

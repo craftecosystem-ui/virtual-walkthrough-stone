@@ -3,10 +3,12 @@ import { useSyncExternalStore } from 'react'
 import type { Tier } from '../engine/state'
 import { isLang, type Lang } from '../i18n/core'
 
-export interface Prefs { quality: Tier | 'auto'; still: boolean; captions: boolean; labels: boolean; sound: boolean; voice: boolean; volume: number; seen: boolean; /** A click on the scene lets the mouse turn the head; `sense` is how quickly. */ mouse: boolean; sense: number; /** The small plan in the corner. */ plan: boolean; lang: Lang; /** See and be seen by other visitors, where a live service exists. */ company: boolean }
+/** The museum's three grades, the device's own choice between them, and the highest of them held at full resolution. */
+export type Quality = Tier | 'auto' | 'ultra'
+export interface Prefs { quality: Quality; still: boolean; captions: boolean; labels: boolean; sound: boolean; voice: boolean; volume: number; seen: boolean; /** A click on the scene lets the mouse turn the head; `sense` is how quickly. */ mouse: boolean; sense: number; /** The map in the corner, and whether it shows the whole mountain. Null until the visitor chooses. */ plan: boolean | null; map: 'whole' | 'round'; /** For eyes that ask for more. */ contrast: boolean; large: boolean; lang: Lang; /** See and be seen by other visitors, where a live service exists. */ company: boolean }
 const KEY = 'stone.prefs'
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-let prefs: Prefs = { quality: 'auto', still: false, captions: true, labels: true, sound: true, voice: false, volume: 0.7, seen: false, mouse: true, sense: 1, plan: true, lang: 'en', company: true }
+let prefs: Prefs = { quality: 'auto', still: false, captions: true, labels: true, sound: true, voice: false, volume: 0.7, seen: false, mouse: true, sense: 1, plan: null, map: 'whole', contrast: false, large: false, lang: 'en', company: true }
 let read = false
 const subs = new Set<() => void>()
 export function getPrefs(): Prefs {
@@ -15,8 +17,9 @@ export function getPrefs(): Prefs {
     let saved: Partial<Prefs> = {}
     try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs> } catch { /* storage blocked or spoiled */ }
     prefs = { ...prefs, still: calm(), ...saved }
-    if (!['auto', 'low', 'medium', 'high'].includes(prefs.quality)) prefs.quality = 'auto'
+    if (!['auto', 'low', 'medium', 'high', 'ultra'].includes(prefs.quality)) prefs.quality = 'auto'
     if (!(prefs.sense >= 0.2 && prefs.sense <= 3)) prefs.sense = 1
+    if (prefs.map !== 'round') prefs.map = 'whole'
     if (!isLang(prefs.lang)) prefs.lang = 'en'
   }
   return prefs
@@ -27,6 +30,8 @@ export function setPrefs(p: Partial<Prefs>) {
   subs.forEach((f) => f())
 }
 export const usePrefs = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f) } }, getPrefs, getPrefs)
+
+export const gradeOf = (q: Quality): Tier => (q === 'auto' ? detectTier() : q === 'ultra' ? 'high' : q)
 
 /** The machine's tier, judged once from its GPU's name and memory; resolution then follows the frame time. */
 export function detectTier(): Tier {

@@ -13,7 +13,7 @@ export function LiveSection() {
   const v = useLive(), { t } = useT(), { company } = usePrefs(), { user } = useDesk(), may = !!user && user.role !== 'visitor'
   const lead = async () => { if (await live()?.lead()) setPage({ sheet: null }); else toast(t('live.refused')) }
   return (
-    <fieldset className="st-set"><legend>{t('live.title')}</legend>
+    <fieldset className="ui-a11y st-set"><legend className="ui-kicker">{t('live.title')}</legend>
       <Switch on={company} set={(c) => setPrefs({ company: c })} note={t('live.see.note')}>{t('live.see')}</Switch>
       {v && <p className="st-hint" role="status">{v.status === 'connecting' ? t('live.connecting') : v.status === 'lost' ? t('live.lost') : v.others === 0 ? t('live.alone') : v.others === 1 ? t('live.one') : t('live.many', { n: v.others })}</p>}
       {v && may && !v.leading && <p className="st-row"><button type="button" className="st-btn" disabled={v.starting || v.status !== 'online'} onClick={() => void lead()}>{t('live.host')}</button><span className="st-hint">{t('live.host.note')}</span></p>}

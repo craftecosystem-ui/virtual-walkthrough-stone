@@ -6,6 +6,8 @@
 import { Component, lazy, Suspense, useEffect, useRef, type ComponentType, type ReactNode } from 'react'
 import { useT } from '../i18n'
 import { STATION_BY_ID, type Station } from '../world/plan'
+import { IconClose } from './icons'
+import { aside } from './Inspect'
 import { closeStation, current, stationAway, stopTurning, turnTo } from './session'
 
 export interface PanelProps { station: Station; onClose: () => void }
@@ -33,21 +35,21 @@ function Inside({ s }: { s: Station }) {
   return <Guard><Suspense fallback={<p className="st-station__wait" role="status">{t('station.loading')}</p>}><Panel station={s} onClose={closeStation} /></Suspense></Guard>
 }
 function Head({ s, focus }: { s: Station; focus?: boolean }) {
-  const { t, station } = useT(), at = useRef<HTMLHeadingElement>(null), w = station(s.id)
+  const { t, station, room } = useT(), at = useRef<HTMLHeadingElement>(null), w = station(s.id)
   useEffect(() => { if (focus) at.current?.focus({ preventScroll: true }) }, [focus])
-  return <header className="st-station__head"><div><h2 id="st-station-h" ref={at} tabIndex={-1}>{w.name}</h2><p>{w.line}</p></div><button type="button" className="st-btn" onClick={closeStation}>{t('sheet.close')}</button></header>
+  return <header className="ui-info__head st-station__head"><div className="ui-kicker">{room(s.zone).name}</div><h2 id="st-station-h" className="ui-info__title" ref={at} tabIndex={-1}>{w.name}</h2><p>{w.line}</p><button type="button" className="ui-icon-btn ui-info__close" aria-label={t('sheet.close')} onClick={closeStation}><IconClose /></button></header>
 }
 function Beside({ s }: { s: Station }) {
   const panel = useRef<HTMLElement>(null)
   useEffect(() => {
     // the panel covers part of the picture: move the picture's centre to the middle of what is left
     const c = current()?.camera, el = panel.current; if (!c || !el) return
-    const fit = () => { const w = innerWidth, h = innerHeight, side = el.offsetWidth < w - 8; c.setViewOffset(w, h, side ? el.offsetWidth / 2 : 0, side ? 0 : el.offsetHeight / 2, w, h) }
+    const fit = () => { aside(c, el) }
     const ro = new ResizeObserver(fit); ro.observe(el); addEventListener('resize', fit); fit(); turnTo(s.x, s.z)
     const t = setInterval(() => { if (stationAway(s) > 5) closeStation() }, 300) // walking away puts it down
     return () => { clearInterval(t); stopTurning(); ro.disconnect(); removeEventListener('resize', fit); c.clearViewOffset() }
   }, [s])
-  return <aside ref={panel} data-ui data-station className="st-station st-station--beside" aria-labelledby="st-station-h"><Head s={s} focus /><div className="st-station__in"><Inside s={s} /></div></aside>
+  return <aside ref={panel} data-station className="ui-info is-open st-beside" aria-labelledby="st-station-h"><div className="ui-info__sheet ui-panel"><div className="ui-info__grip" aria-hidden="true" /><Head s={s} focus /><div className="ui-info__body st-station__in"><Inside s={s} /></div></div></aside>
 }
 /** The market brings its own sheet. */
 function Resting({ children }: { children: ReactNode }) { useEffect(() => { const e = current(); e?.hold(true); return () => e?.hold(false) }, []); return <>{children}</> }
