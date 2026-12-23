@@ -26,7 +26,7 @@ const F = P.FALL, T = P.RIM, C = P.COUNTRY
 export function wild(x, z) {
   const edge = Math.min(148 - Math.abs(x), z - (C.z0 - 6), 158 - z); if (edge < 1) return 0
   const t = Math.hypot(Math.max(T.x0 - x, x - T.x1, 0), Math.max(T.z0 - z, z - T.z1, 0)); if (t < 1.6) return 0
-  const o = open(x, z); return o < 0.9 ? 0 : smooth(0.9, Math.abs(x) < 30 && Math.abs(z - F.z + 28) < 36 ? 2.2 : 5, o) * smooth(1.6, 3, t) * smooth(1, 14, edge)
+  const o = open(x, z); return o < 0.9 ? 0 : smooth(0.9, Math.abs(x) < 30 && Math.abs(z - F.z + 28) < 36 ? 2.2 : 3, o) * smooth(1.6, 3, t) * smooth(1, 14, edge)
 }
 /** Which block between the joints a place belongs to, and how near its edges are: two families of joints, neither quite straight. */
 function block(x, z, size, k) {
@@ -47,6 +47,20 @@ export function skin(x, z) {
   // no needles: nothing rises much over the ground a few steps uphill
   const crest = steep ? Math.max(h, H(x + 2.6, z), H(x - 2.6, z), H(x, z + 2.6), H(x, z - 2.6)) + 1.6 + 1.2 * b1 : 1e9
   return Math.max(-0.75 - 0.8 * steep, Math.min(crest, mix(rubble, bed, crisp)) + 0.14 * (noise(x * 1.7, z * 1.7, 15) - 0.5) - cleft - h) * m
+}
+/**
+ * How much of the old crust a point of stone has, 0 to 1: bleached above, dark with varnish on its faces, where weather has always been at it; none in the red rock the masons cut into.
+ * The mountain loses it towards every opening, a wall under the open sky gains it in the last metres below the edge.
+ */
+export function rind(m, x, y, z) {
+  if (m === 11) return 1
+  if (m === 10) return smooth(0.25, 3.4, open(x, z) + 0.9 * (noise(x * 0.7, z * 0.7, 71) - 0.5))
+  return (m === 0 || m === 12) && Math.abs(x) < 190 && open(x, z) < 1.2 ? 0.92 * smooth(3.6, 0.3, H(x, z) - y + 1.6 * (noise(x * 0.6 + z * 0.4, y * 0.5, 73) - 0.5)) : 0
+}
+/** The colour of rock with so much crust as the engine draws it (shaders.ts, `crusted`), for pictures without it. ny: how level it lies. */
+export function dye(c, r, ny, x, y, z, land) {
+  const st = smooth(0.9, 0.62, ny), w = x + z, band = noise(y * 0.9, 3, 75), run = smooth(0.5, 0.8, noise(w * 0.55, y * 0.05, 77) * 0.65 + noise(w * 1.7, y * 0.08, 79) * 0.35) * st, sand = (1 - st) * smooth(0.45, 0.65, noise(x * 0.16, z * 0.16, 81)), o = [[0.3, 0.42, 0.45, 0.5, 0.085], [0.135, 0.21, 0.325, 0.29, 0.055], [0.075, 0.12, 0.24, 0.165, 0.048]]
+  return c.map((v, k) => { const [a, b, bleach, dust, dark] = o[k]; let q = mix(mix(bleach, dust, sand), mix(a, b, band), st); q = mix(q, dark, run * 0.72); return mix(land ? a : v, q, r) })
 }
 /** How high the weathered skin lies over a place, for what stands on it. */
 export const skinAt = (x, z) => H(x, z) + skin(x, z)

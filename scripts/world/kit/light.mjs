@@ -1,5 +1,7 @@
-/** Openings for daylight: a shaft cut up to the mountain's skin, and the kerb of rough blocks that keeps the rain out of it. */
-import { cliff } from './stone.mjs'
+/** Openings for daylight: a shaft cut up to the mountain's skin, and the collar that keeps the rain out of it. */
+import { finer } from './face.mjs'
+import { run, Way, worn } from './lines.mjs'
+import { cliff, sandstone } from './stone.mjs'
 
 /** Which way round a ring goes, 1 or -1; it may be bent, like the long opening of the White Gallery. */
 const area = (ring) => Math.sign(ring.reduce((s, p, k) => { const q = ring[(k + 1) % ring.length]; return s + p[0] * q[1] - q[0] * p[1] }, 0))
@@ -13,12 +15,20 @@ export function shaft(c, ring, y0, H, mat, { far = 0, step = 0.6, top = 3.2 } = 
     c.patch((u, v) => at(u, v * cut), nu, Math.max(2, Math.round((tall * cut) / 1.2)), mat, { normal: () => face }); c.patch((u, v) => { const p = at(u, cut + (1 - cut) * v), k = v > 0 && v < 1 ? 0.09 * Math.sin(p[0] * 5.1 + p[1] * 3.7 + p[2] * 4.3) : 0; return [p[0] - face[0] * Math.abs(k), p[1], p[2] - face[2] * Math.abs(k)] }, Math.max(2, nu), 4, cliff, { normal: () => face })
   }
 }
-/** Rough blocks round a mouth, their feet under the skin. ring as above, already as wide as the mouth is. */
-export function kerb(c, ring, H, { mat = cliff, wide = 0.85 } = {}) {
-  const line = [[0, -0.7], [0, 0.32], [0.05, 0.43], [0.16, 0.49], [0.66, 0.46], [0.8, 0.38], [0.9, 0.2], [1.0, -0.8]].map(([o, y]) => [o * wide, y]), n = ring.length
-  const out = (e) => { const p = ring[e % n], q = ring[(e + 1) % n], r = ring[(e + n - 1) % n], w = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); let v = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; if (area(ring) < 0) v = [-v[0], -v[1]]; return v }, u = w(p, q), v = w(r, p), k = Math.max(0.35, 1 + u[0] * v[0] + u[1] * v[1]); return [(u[0] + v[0]) / k, (u[1] + v[1]) / k] }
-  for (let e = 0; e < n; e++) {
-    const a = ring[e], b = ring[(e + 1) % n], A = out(e), B = out(e + 1), m = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.55)), turned = (() => { const x = b[0] - a[0], z = b[1] - a[1], o = [A[0] + B[0], A[1] + B[1]]; return x * o[1] - z * o[0] > 0 })()
-    c.patch((u, _, i, j) => { const [o, y] = line[j], X = a[0] + (b[0] - a[0]) * u + (A[0] + (B[0] - A[0]) * u) * o, Z = a[1] + (b[1] - a[1]) * u + (A[1] + (B[1] - A[1]) * u) * o, end = i === 0 || i === m, w = end || j === 0 || j === 7 ? 0 : 0.07 * Math.sin(X * 3.1 + Z * 2.3 + j) + 0.05 * Math.sin((X - Z) * 7.7); return [X, H(X, Z) + y + w, Z] }, m, line.length - 1, mat, { flip: turned })
-  }
+/**
+ * A carved collar round a mouth, as round the shafts of temples cut into a hill: low walls with a band of leaves and a coping, level each by itself and stepping down with the slope, between
+ * square piers with little roofs. A round mouth has one wall all round. ring as above, already as wide as the mouth is.
+ */
+export function kerb(c, ring, H, { mat = sandstone, wide = 0.6 } = {}) {
+  const n = ring.length, D = Math.min(0.5, wide * 0.8), mx = ring.reduce((s, p) => s + p[0] / n, 0), mz = ring.reduce((s, p) => s + p[1] / n, 0), round = n > 6
+  const outward = (pts, closed) => { const w = new Way(pts, closed), g = w.legs[0], m = [(g.a[0] + g.b[0]) / 2, (g.a[1] + g.b[1]) / 2]; return g.F[0] * (m[0] - mx) + g.F[1] * (m[1] - mz) > 0 ? w : new Way([...pts].reverse(), closed) }
+  const ground = (pts) => { const h = pts.flatMap(([x, z]) => { const l = Math.hypot(x - mx, z - mz) || 1; return [0, D + 0.15].map((d) => H(x + ((x - mx) / l) * d, z + ((z - mz) / l) * d)) }); return [Math.min(...h), Math.max(...h)] }
+  const wall = (pts, closed, seed) => { const [lo, hi] = ground(pts), g = lo - 0.55, t = hi + 0.56; run(c, outward(pts, closed), finer(worn([[D, g], [D, hi + 0.06], [D - 0.07, hi + 0.11], [D - 0.07, t - 0.17], [D, t - 0.12], [D + 0.03, t - 0.03], [D - 0.03, t], [0.03, t], [0, t - 0.04], [0, g]], 0.018, 1), hi + 0.12, t - 0.18, 0.08), { mat, step: 0.24, rough: 0.012, seed, thin: 0.008, band: { name: seed % 2 ? 'scroll-c' : 'creeper', y0: hi + 0.115, y1: t - 0.175 } }); return t }
+  if (round) return void wall(ring, true, Math.round(mx * 7))
+  const tops = ring.map(() => -1e9); ring.forEach((a, e) => { const f = (e + 1) % n, b = ring[f], l = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(l / 1.9)), at = (k) => [a[0] + ((b[0] - a[0]) * k) / m, a[1] + ((b[1] - a[1]) * k) / m]; for (let k = 0; k < m; k++) { const t = wall([at(k), at(k + 1)], false, e * 5 + k + Math.round(mx)); if (k === 0) tops[e] = Math.max(tops[e], t); if (k === m - 1) tops[f] = Math.max(tops[f], t) } })
+  ring.forEach((p, e) => {
+    const a = ring[(e + n - 1) % n], b = ring[(e + 1) % n], u = [p[0] - a[0], p[1] - a[1]], v = [p[0] - b[0], p[1] - b[1]], U = u.map((q) => q / Math.hypot(...u)), V = v.map((q) => q / Math.hypot(...v)), R = D + 0.09, at = (i, j) => [p[0] + U[0] * i + V[0] * j, p[1] + U[1] * i + V[1] * j], sq = [at(-0.05, -0.05), at(R, -0.05), at(R, R), at(-0.05, R)], m = at((R - 0.05) / 2, (R - 0.05) / 2), half = (R + 0.05) / 2, [lo] = ground([p]), t = tops[e]
+    let w = new Way(sq, true); const g = w.legs[0]; if (g.F[0] * ((g.a[0] + g.b[0]) / 2 - m[0]) + g.F[1] * ((g.a[1] + g.b[1]) / 2 - m[1]) < 0) w = new Way([...sq].reverse(), true)
+    run(c, w, worn([[0, lo - 0.6], [0, t + 0.06], [0.05, t + 0.1], [0.05, t + 0.17], [-half * 0.45, t + 0.27], [-half * 0.45, t + 0.32], [-half + 0.01, t + 0.46]], 0.012, 1), { mat, step: 1, rough: 0.008, seed: e })
+  })
 }

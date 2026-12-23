@@ -1,4 +1,4 @@
-/** Kerbs of rough blocks round the openings the light falls through, laid along the slope: they keep the rain out, and from the air one sees where the rooms are. */
+/** Carved collars round the openings the light falls through: they keep the rain out, and from the air one sees where the rooms are. */
 import * as P from '../../../src/stone/world/plan.ts'
 import { kerb } from '../kit/light.mjs'
 

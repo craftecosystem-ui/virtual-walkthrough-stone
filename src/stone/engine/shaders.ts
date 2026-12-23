@@ -87,15 +87,15 @@ invariant gl_Position;out vec4 vMap;out vec3 vTan;flat out vec3 vCut;vec3 turn(v
 #else
 vec3 turn(vec3 p){return p;}
 #endif
-out vec3 vW;out vec3 vN;out vec4 vL;out vec4 vT;out float vAO;flat out int vM;
-void main(){vW=turn(uLo+position*uExt);vN=turn(normal);vAO=_surface.y/255.;vL=_light;vT=vec4(_tint.rgb,_surface.z/255.);vM=int(_surface.x+.5);
+out vec3 vW;out vec3 vN;out vec4 vL;out vec4 vT;out float vAO;out float vRind;flat out int vM;
+void main(){vRind=_surface.w/255.;vW=turn(uLo+position*uExt);vN=turn(normal);vAO=_surface.y/255.;vL=_light;vT=vec4(_tint.rgb,_surface.z/255.);vM=int(_surface.x+.5);
 #if MAPPED
 vW+=vec3(aAt.x,0.,aAt.y);vTan=turn(_tan.xyz);vMap=vec4(_map.xy*uSpan+aOff,_map.z*32.,_map.w*3.-1.);vCut=vec3(floor(abs(_tan.w)*127./5.+.5)-1.,sign(_tan.w),fract(sin(dot(aAt.xy,vec2(12.98,78.2)))*437.5));
 #endif
 gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`
 
 export const STONE_FS = /* glsl */ `${HEAD}
-in vec3 vW;in vec3 vN;in vec4 vL;in vec4 vT;in float vAO;flat in int vM;out vec4 o;
+in vec3 vW;in vec3 vN;in vec4 vL;in vec4 vT;in float vAO;in float vRind;flat in int vM;out vec4 o;
 // MAPPED: a room lit point by point. SHEETS: its carving is laid on by the stone's own points
 #if MAPPED
 in vec4 vMap;in vec3 vTan;flat in vec3 vCut;uniform sampler2DArray uLit;uniform vec4 uMost;
@@ -130,6 +130,12 @@ Rock lerp(Rock a,Rock b,float t){return Rock(mix(a.c,b.c,t),mix(a.h,b.h,t),mix(a
 /** Close to, true size; far off, the same stone read larger, so a cliff is never wallpaper. */
 Rock rockLod(vec3 w,vec3 N,int L,float sc,bool m,float dist){float k=log2(max(dist,1.)/14.)/2.2;float i=floor(max(k,0.)),t=smoothstep(LITE==1?.80:.55,1.,max(k,0.)-i);Rock a=rock(w,N,L,sc*pow(.31,i),m);if(t>0.)a=lerp(a,rock(w,N,L,sc*pow(.31,i+1.),m),t);return a;}
 float broad(vec2 u){return textureLod(uRock,vec3(u,6.),0.).a;}
+/** One mountain, one stone: red-brown beds inside; outside what sun and rain made of them, paler and greyer on top, varnish running dark down the faces, sand where it is hollow. d: the grain of the scan about 1; st: how upright; r: how much of the old crust is left (scripts/world/kit/skin.mjs, rind). */
+vec3 crusted(vec3 inner,float d,float st,float r,float ao,vec2 wall){
+float band=broad(vec2(vW.y*.031,.5+vW.x*.00003)),b2=broad(vec2(vW.y*.0071,.2+vW.z*.00005));vec3 bed=mix(vec3(.265,.112,.060),vec3(.43,.215,.125),smoothstep(.35,.72,band))*(.74+.5*b2);
+float s=broad(vec2(wall.x*.047,wall.y*.004+.3)),s2=broad(vec2(wall.x*.19,wall.y*.009));bed=mix(bed,vec3(.082,.053,.046),smoothstep(.47,.76,s*.62+s2*.42)*.74);
+float big=broad(vW.xz*.013+.13),sand=smoothstep(.46,.66,broad(vW.xz*.052)*.55+big*.3+(1.-ao)*.45);vec3 top=mix(mix(vec3(.45,.315,.23),vec3(.36,.215,.145),smoothstep(.40,.70,big)),vec3(.50,.285,.158),sand*.8);
+return mix(inner,mix(top,bed,st)*d,r);}
 /** White marble's veins, long, grey and mostly one way, coming and going: the line, and the shade it lies in. gap: metres between two, wide: how thick one is. */
 vec2 veins(vec2 u,float gap,float wide,float k,float fw){float l=log2(float(textureSize(uRock,0).x))-6.,n=textureLod(uRock,vec3(u*vec2(.21,.33)+vec2(k,.3),6.),l).a-.64,m=textureLod(uRock,vec3(u*vec2(.9,1.1)+vec2(k,0.),6.),l-1.).a-.64;
 float s=(u.y+.23*sin(u.x*1.13+k*9.+1.7*sin(u.y*.61+k))+.09*sin(u.x*3.1+2.2*sin(u.y*1.9+k*5.))+.16*n+.035*m)/gap,i=floor(s),one=fract(sin(i*12.9898+k*4.1)*437.585),d=abs(s-i-.22-.56*one)*gap;
@@ -182,9 +188,8 @@ else if(!sheets&&M==0){ow=smoothstep(LITE==1?.50:.42,LITE==1?.60:.66,m1*.7+m2*.3
 else if(M==1||M==7||M==6||M==12||M==2&&vW.z>${f(HALL.z0)}){ow=smoothstep(LITE==1?.57:.50,LITE==1?.67:.72,m1*.65+m2*.45+(1.-pAO)*.25);on=ow>0.;oL=M==6?6:1;oS=.37;}
 R=rockLod(vW,N,land?7:LAY[M],land?.5:K.x,land||K.w>.5,land||K.w>.5?dist:0.);Rock over=R;if(on)over=rockLod(vW,N,oL,oS,true,oD);
 if(land){ // country rock: scree and desert floor where it lies flat, banded cliff where it stands
-float st=on?smoothstep(-.12,.18,ow+(over.h-R.h)*.9):0.;R=lerp(R,over,st);
-float band=broad(vec2(vW.y*.0047,.5+vW.x*.00003)),b2=broad(vec2(vW.y*.021,.2+vW.z*.00005));vec3 rock1=mix(vec3(1.18,.92,.80),vec3(1.55,1.75,2.3),smoothstep(.45,.75,band)*.8)*(.72+.6*b2);
-A=R.c*mix(vec3(1.02,.92,.80)*(.75+.5*m1),rock1,st);
+float st=on?smoothstep(-.12,.18,ow+(over.h-R.h)*.9):0.,grain=mix(pow(dot(R.c,vec3(.3,.55,.15))/.222,.85),pow(dot(over.c,vec3(.3,.55,.15))/.118,.8),st);R=lerp(R,over,st);
+grain=clamp(grain,.35,1.9);A=crusted(vec3(.300,.136,.080)*grain*(.80+.42*m2),grain,st,smoothstep(.12,.88,vRind+(R.h-.5)*.45),pAO,wall);
 float sh=broad(vW.xz*.11)*broad(vW.zx*.37+.4);float veg=smoothstep(.36,.44,sh)*(1.-st)*smoothstep(140.,320.,length(vW.xz));A=mix(A,vec3(.045,.055,.026),veg*.75);
 }else{A=R.c*K.y;
 if(!sheets&&M==0){if(on){R=lerp(R,over,ow);A=mix(A,over.c*1.25,ow);}}
@@ -200,6 +205,7 @@ if(!sheets&&M==2&&star<${f(STAR.r + 0.3)}&&vW.y>5.)A=vec3(.030,.062,.20)*(.55+.9
 if(M<3||M==6||M==7||M==12){ // rain has run down these walls for centuries
 float ex=star<${f(STAR.r + 0.3)}||reliefs?0.:smoothstep(.02,.22,open)*smoothstep(.55,.15,abs(N.y));if(ex>0.){float s=broad(vec2(wall.x*.21,wall.y*.012+.3)),s2=broad(vec2(wall.x*.63,wall.y*.02));A*=mix(vec3(1.),vec3(.42,.42,.44),ex*smoothstep(.46,.76,s*.7+s2*.35)*.85);}
 A=mix(A,A*.5+vec3(.115,.088,.062)*.6,smoothstep(.75,1.,N.y)*.35);A*=mix(mapped?.92:.70,1.,smoothstep(.15,.75,pAO));}}
+if(vRind>.004&&(M==0||M==12)){float d=clamp(pow(dot(R.c,vec3(.3,.55,.15))/.12,.85),.35,1.9);A=crusted(A,d*mix(.8,1.,pAO),smoothstep(.86,.62,N.y),smoothstep(.12,.88,vRind+(R.h-.5)*.45),pAO,wall);} // a wall under the open sky, near its upper edge
 if(M==3||M==8){float l=dot(A,vec3(.3,.55,.15));A*=pow(.84/max(l,.12),.72);A=min(mix(vec3(dot(A,vec3(.3,.55,.15))),A,.38)*vec3(1.02,1.,.965),vec3(.86)); // the scan's dark blots would look like mould on a wall: they stay as a breath, and the veins are drawn
 #if SHEETS
 bool slab=vCut.x>21.5&&vCut.x<22.5;

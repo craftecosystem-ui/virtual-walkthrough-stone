@@ -8,7 +8,7 @@ import { flower } from '../kit/ceilings.mjs'
 import { flag, floor } from '../kit/floors.mjs'
 import { arcWay, round, run, Way, worn } from '../kit/lines.mjs'
 import { post } from '../kit/posts.mjs'
-import { ashlar, land, marble, paving, sandstone } from '../kit/stone.mjs'
+import { land, marble, paving, sandstone } from '../kit/stone.mjs'
 import { skinAt } from '../kit/skin.mjs'
 import { hash, noise } from '../kit/vec.mjs'
 
@@ -45,19 +45,26 @@ export function carve(Z) {
   c.leave = (x, yy, z) => !(x > T.x0 && x < T.x1 && z > T.z0 && z < T.z1 && Math.abs(yy - y) < 0.12)
 }
 /**
- * The ground of the terrace: the shoulder's own rock, picked roughly level, and on it flagstones, close together where people walk and along the edges, elsewhere here and there sunk or gone
- * in whole patches, with the broken corners of others lying between them.
+ * The ground of the terrace: flagstones laid in rows, every joint over the middle of a stone in the row before. In the middle and on the ways the bond is whole; towards the edges stones have
+ * sunk, cracked across or gone, and there and in the joints lie sand and grit on the shoulder's own rock.
  */
 function rock(c, rag, mouths, holes) {
-  floor(c, rag, mouths, y - 0.03, ashlar) // felt as level: nothing on it is higher than a finger
+  floor(c, rag, mouths, y - 0.045, land) // felt as level: nothing on it is higher than a finger
   const K = [(T.x0 + T.x1) / 2, T.z1 - 5], far = ([x, z], [a, b], [p, q]) => { const l = (p - a) ** 2 + (q - b) ** 2, t = Math.max(0, Math.min(1, ((x - a) * (p - a) + (z - b) * (q - b)) / l)); return Math.hypot(x - a - (p - a) * t, z - b - (q - b) * t) }, ways = holes.map((h) => [h, K])
-  const free = ([x, z], r) => holes.every(([a, b]) => Math.hypot(x - a, z - b) > 2.5 + r) && Math.hypot(x - K[0], z - K[1]) > 3.75 + r && x - r > T.x0 && x + r < T.x1 && z - r > T.z0 && z + r < T.z1, level = () => y
-  for (let z = T.z0 + 0.03, row = 0; z < T.z1 - 0.3; row++) {
-    const d = Math.min(T.z1 - z, 0.62 + 0.6 * hash(row * 3.3)); for (let x = T.x0 + 0.03 - 0.6 * hash(row * 7.7), k = 0; x < T.x1 - 0.3; k++) {
-      const n = row * 41 + k, w = 0.62 + 1.0 * hash(n * 1.7), m = [x + w / 2, z + d / 2], side = Math.min(m[0] - T.x0, T.x1 - m[0], m[1] - T.z0, T.z1 - m[1]), path = Math.min(...ways.map(([a, b]) => far(m, a, b))), worn = noise(m[0] * 0.19 + 9, m[1] * 0.19, 41) + 0.25 * (noise(m[0] * 0.8, m[1] * 0.8, 43) - 0.5), keep = Math.max(1 - side / 2.4, 1 - path / 3) * 0.35; x += w
-      if (x - w < T.x0 || x > T.x1 || !free(m, Math.min(w, d) / 2)) continue
-      if (worn > 0.52 + keep) { for (let q = 0; q < 3; q++) if (hash(n * 5.9 + q) > 0.45) { const e = 0.09 + 0.2 * hash(n * 8.3 + q) ** 2, p = [m[0] + (hash(n + q * 3.7) - 0.5) * w, m[1] + (hash(n * 2.1 + q) - 0.5) * d]; if (free(p, e)) flag(c, p, e * 1.5, e, n * 3 + q, level, paving, { sunk: -0.012 + 0.012 * hash(q + n), turn: hash(n + q) * 6, gap: 0, lean: 0.05, deep: 0.03 }) } continue }
-      flag(c, m, w, d, n, level, hash(n * 13.7) < 0.12 ? sandstone : paving, { sunk: 0.004 + 0.016 * hash(n * 9.1), turn: 0.03 * (hash(n * 3.9) - 0.5), gap: 0.012 + 0.012 * hash(n * 2.9) })
+  const free = ([x, z], r) => holes.every(([a, b]) => Math.hypot(x - a, z - b) > 2.45 + r) && Math.hypot(x - K[0], z - K[1]) > 3.72 + r, edge = ([x, z]) => Math.min(x - T.x0, T.x1 - x, z - T.z0, T.z1 - z), level = () => y, W0 = 1.18, D0 = 0.82
+  // sand and grit between the stones, blown into low ridges; it ends under the outer row
+  const nx = Math.round((T.x1 - T.x0 - 0.3) / 0.24), nz = Math.round((T.z1 - T.z0 - 0.3) / 0.24), X = (i) => T.x0 + 0.15 + ((T.x1 - T.x0 - 0.3) * i) / nx, Z = (j) => T.z0 + 0.15 + ((T.z1 - T.z0 - 0.3) * j) / nz
+  c.patch((_, __, i, j) => [X(i), y - 0.03 + 0.026 * noise(X(i) * 0.9, Z(j) * 0.9, 45) + 0.008 * noise(X(i) * 3.7, Z(j) * 3.7, 46), Z(j)], nx, nz, land, { flip: true, skip: (i, j) => holes.some(([a, b]) => Math.hypot(X(i + 0.5) - a, Z(j + 0.5) - b) < 2.4) })
+  for (let z = T.z0 + 0.02, row = 0; z < T.z1 - 0.25; row++) {
+    const d = Math.min(T.z1 - z - 0.02, D0 * (0.86 + 0.28 * hash(row * 3.3))); let x = T.x0 + 0.02, k = 0; while (x < T.x1 - 0.2) {
+      const n = row * 41 + k, w = Math.min(T.x1 - 0.02 - x, k === 0 && row % 2 ? W0 / 2 : W0 * (0.84 + 0.32 * hash(n * 1.7))), m = [x + w / 2, z + d / 2]; x += w; k++; if (w < 0.25 || !free(m, Math.min(w, d) / 2)) continue
+      const path = Math.min(...ways.map(([a, b]) => far(m, a, b))), hurt = 1.05 - edge(m) / 4.6 - 0.5 * Math.max(0, 1 - path / 2.6) + 0.75 * (noise(m[0] * 0.27 + 9, m[1] * 0.27, 41) - 0.5), one = hash(n * 5.9), mat = hash(n * 13.7) < 0.1 ? sandstone : paving
+      const o = { turn: (0.012 + 0.09 * Math.max(0, hurt - 0.35)) * (hash(n * 3.9) - 0.5), gap: 0.007 + 0.012 * hash(n * 2.9), lean: 0.006 + 0.03 * Math.max(0, hurt - 0.3), whole: hurt < 0.5 }
+      if (one < (hurt - 0.52) * 1.25) continue // gone
+      if (one < (hurt - 0.18) * 0.9 && w > 0.8) { // cracked across, its halves apart
+        const t = 0.36 + 0.28 * hash(n * 4.7), g = 0.02 + 0.03 * hash(n * 6.3); flag(c, [x - w + (w * t) / 2, m[1]], w * t - g, d, n + 7000, level, mat, { ...o, sunk: 0.003 + 0.009 * hash(n * 9.1), whole: false }); flag(c, [x - (w * (1 - t)) / 2, m[1] + 0.03 * (hash(n) - 0.5)], w * (1 - t) - g, d, n + 9000, level, mat, { ...o, sunk: -0.004 + 0.012 * hash(n * 2.3), whole: false }); continue
+      }
+      flag(c, m, w, d, n, level, mat, { ...o, sunk: 0.006 + 0.008 * hash(n * 9.1) })
     }
     z += d
   }

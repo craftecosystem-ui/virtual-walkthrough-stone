@@ -4,7 +4,7 @@
  * station a piece of wall has been dressed and carved as far as that craft goes. Carved in its own axes, x out from the tower, z to the right of who walks in.
  */
 import * as P from '../../../src/stone/world/plan.ts'
-import { beyondDoors } from '../kit/beyond.mjs'
+import { beds, beyondDoors } from '../kit/beyond.mjs'
 import { benches as seats } from '../kit/benches.mjs'
 import { Chunk } from '../kit/chunk.mjs'
 import { kerb, shaft } from '../kit/light.mjs'
@@ -31,7 +31,7 @@ export function carve(Z) {
   const c = new Chunk('workshop').mapped()
   floor(c); walls(c); benches(c); roof(c); way(c)
   for (const l of P.lampsIn('workshop')) { const [x, o] = P.ofWing('workshop', l.p[0], l.p[2]); lamp(c, { ...l, p: [x, l.p[1], -o] }) }
-  settle(c, Z.workshop.mapped(), at); Z.workshop.leave = beyondDoors('workshop'); seats(Z.workshop, 'workshop', basalt)
+  settle(c, Z.workshop.mapped(), at); Z.workshop.leave = beyondDoors('workshop'); beds(Z.workshop, 'workshop', paving); seats(Z.workshop, 'workshop', basalt)
   P.BLOCKS.forEach(([x, z, w, d, h, a], k) => { block(Z.workshop, x, 0, z, w, h, d, a, [basalt, rock, marble, rock, basalt][k % 5], k + 1); chips(Z.workshop, 46, (u, v) => { const t = u * 6.283, r = Math.max(w, d) * (0.95 + 0.4 * v * v), f = Math.abs(Math.cos(t)) * w + Math.abs(Math.sin(t)) * d; void f; return [x + r * Math.cos(t), 0, z + r * Math.sin(t)] }, [basalt, rock, marble, rock, basalt][k % 5], k * 17, 0.06) })
 }
 

@@ -16,6 +16,8 @@ import { get, set, type Hour, type Tier } from './state'
 import { Visitor } from './visitor'
 import { Film } from './film'
 import { Post } from './post'
+import { ahead, stands } from './ahead'
+import { LAMP, lampColour } from './lamps'
 import { Rooms } from './rooms'
 import { Pixels } from './pixels'
 import { Carved, type Lit } from './carved'
@@ -37,8 +39,9 @@ type U = Record<string, THREE.IUniform>
 interface Chunk { zone: P.ZoneId | 'terrain' | 'land' | 'pillars' | `${string}+`; mesh: THREE.Object3D; depth: THREE.Mesh | null; source: THREE.BufferGeometry }
 /** Stones that stand many times are kept apart from their room's shell (the hall's pillars, and `<room>+`), but are seen with it. */
 /** Rooms that stand in their own light before the doors open; the others follow, nearest first. */
-const FIRST = ['cleft', 'court']
-const OPEN: P.ZoneId[] = [...P.SEES.cleft, 'stepwell']
+/** What is seen on the way in, and so stands before the doors open. */
+const FIRST = P.SEES.cleft
+const OPEN: P.ZoneId[] = [...FIRST, 'stepwell']
 const stoneOf = (scene: THREE.Object3D) => { const g = (scene.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry, far = scene.getObjectByName('far') as THREE.Mesh | undefined; if (far) g.userData.far = far.geometry.index; return g }
 const roomOf = (z: Chunk['zone']) => (z === 'pillars' ? 'hall' : z.replace('+', '')) as P.ZoneId
 interface Manifest { chunks: Record<string, { file: string; verts: number; indices: number; lo: number[]; hi: number[]; ext: number; /** how far off the coarser lists of faces are, in metres, and every block's place in the fine list and in each of those (none: 0, 0) */ far?: number[]; cells?: number[][] }>; /** rooms lit point by point */ rooms?: Record<string, Lit>; probes: Record<string, number[][]>; albedo: number[][] }
@@ -172,7 +175,7 @@ export class Engine {
     const man = (this.man = await fetch('/world/manifest.json').then((r) => r.json()) as Manifest)
     await MeshoptDecoder.ready; unpackAside()
     // the stone that is seen on the way in comes now, the other rooms' as the works' do: by room, the nearest first
-    const now = Object.entries(man.chunks).filter(([k]) => { const id = roomOf(k as Chunk['zone']); return !(id in P.SEES) || P.SEES.cleft.includes(id) }); total = 3 + now.length
+    const now = Object.entries(man.chunks).filter(([k]) => { const id = roomOf(k as Chunk['zone']); return !(id in P.SEES) || FIRST.includes(id) }); total = 3 + now.length
     for (const [k, c] of Object.entries(man.chunks)) if (!now.some(([n]) => n === k)) { const id = roomOf(k as Chunk['zone']), l = this.late.get(id) ?? { names: [], files: [], coming: null, tries: 0, failed: -1e9 }; l.names.push(k as Chunk['zone']); l.files.push('/world/' + c.file); this.late.set(id, l) }
     const touch = fetch('/world/touch.bin').then((r) => { if (!r.ok) throw new Error('touch.bin ' + r.status); return r.arrayBuffer() }).then(openCollider)
     const [col, nrm, sky, ...bins] = await Promise.all([tick(this.stones('c', 'h')), tick(this.stones('n', 'h')), tick(this.skies()), ...now.map(([k, c]) => tick(this.loader.loadAsync('/world/' + c.file).then((g) => [k, stoneOf(g.scene)] as const)))])
@@ -181,7 +184,7 @@ export class Engine {
     for (const [k, b] of bins) { if (k === 'plinth') this.plinth = b; else this.addChunk(k as Chunk['zone'], b) }
     this.fullSize = await fetch('/pieces/full.json', { signal: AbortSignal.timeout?.(8000) }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
     { // without the packed kinds of picture a light map would lie there four times as large, so such a machine has the lighter ones
-      const x = this.gl.extensions, small = this.tier === 'low' || !(x.has('EXT_texture_compression_bptc') || x.has('WEBGL_compressed_texture_astc')), sheets = new Map<string, THREE.Texture>()
+      const x = this.gl.extensions, small = this.tier === 'low' || !(x.has('EXT_texture_compression_bptc') || x.has('WEBGL_compressed_texture_astc')), sheets = new Map<string, THREE.IUniform<THREE.Texture>>()
       for (const [id, r] of Object.entries(man.rooms ?? {})) if (man.chunks[id]) this.lits.set(id, new Carved(id, r, this.tier, small, sheets)) }
     performance.mark('stone:building up'); await this.scatter()
     this.visitor.attach(new Body(await touch)); performance.mark('stone:plants up')
@@ -191,10 +194,10 @@ export class Engine {
     this.to = HOURS[get().hour]; this.applyHour(this.to, 1)
     this.gl.compile(this.scene, this.camera); performance.mark('stone:programs asked for')
     for (const z of Object.keys(CUBES) as P.ZoneId[]) this.queueCube(z)
-    // before the doors open: every work's distant copy, so that none is ever missing, and the first rooms whole. The other rooms follow, nearest first
+    // before the doors open: the works that are seen on the way in, and the first rooms whole. The other rooms follow, nearest first, and none is seen without its works
     const ready = this.warm()
     await this.download((k) => onProgress(0.3 + 0.6 * k)); performance.mark('stone:sculptures here'); if (this.dead) return
-    const lit = Promise.all(FIRST.map((id) => this.kindle(id)))
+    const lit = Promise.all(FIRST.map((id) => this.kindle(id))).then(() => this.refine('cleft'))
     await this.furnish((k) => onProgress(0.9 + 0.1 * k)); await ready; await lit; if (this.dead) return; performance.mark('stone:sculptures up'); this.stocked = true; this.listRooms(); this.rooms.follow() // the far rooms' files wait until the first rooms stand: unpacking both at once held the doors
     onProgress(1)
   }
@@ -229,6 +232,8 @@ export class Engine {
   }
   /** The stone of rooms that cannot be seen from the way in. It is put up in one frame, sun and rain and all, as soon as it is here. */
   private late = new Map<P.ZoneId, { names: Chunk['zone'][]; files: string[]; coming: Promise<void> | null; tries: number; failed: number }>()
+  /** What has to stand for this picture: what shows in it, from the top only what lies open to the sky; behind closed eyes all that can be seen from here. */
+  private needed(zone: P.ZoneId) { return zone === 'rim' || this.camera.position.y > ALOFT ? OPEN : this.sighted(zone, this.camera, !this.eyes && this.post.fade > 0) }
   private raising: Promise<void> = Promise.resolve()
   raise(id: P.ZoneId): Promise<void> {
     const l = this.late.get(id); if (!l) return Promise.resolve()
@@ -242,20 +247,32 @@ export class Engine {
     }
     return (l.coming ??= build().catch((e) => { console.warn(`[stone] ${id} is not here yet`, e); l.tries++; l.failed = performance.now(); l.coming = null }))
   }
-  /** Asks for the stone of what is seen from here, and for all that is on this device. True while something in sight is missing. */
+  /** Asks for the stone and the light of what is seen from here, and for all that is on this device. True while something in sight is missing. */
   private lacking(zone: P.ZoneId) {
-    let lack = false; const sees = !this.late.size ? [] : zone === 'rim' || this.camera.position.y > ALOFT ? OPEN : this.seen(zone) // from the top only what lies open to the sky
+    let lack = false; const sees = this.needed(zone)
     for (const [id, l] of this.late) { const seen = sees.includes(id); if (!l.coming && performance.now() - l.failed > (l.tries < 3 ? 1500 : 20000) && (seen || this.rooms.here(l.files))) void this.raise(id); if (seen && l.tries < 3) lack = true }
+    for (const l of this.lits.values()) { const seen = sees.includes(l.id as P.ZoneId); if (l.waiting && !l.coming && (seen || this.rooms.here(l.files))) void this.kindle(l.id); if (seen && !l.ready && l.tries < 3) lack = true; if (l.ready && !l.refined && !l.refining && this.rooms.here(l.fine)) void this.refine(l.id) }
     return lack
+  }
+  /** Once every work has stood, one that is hung anew (the studio) comes as it comes. */
+  private hung = false
+  /** A work in sight that is not up yet; not one that could not be had. */
+  private bare(zone: P.ZoneId) {
+    if (this.hung) return false
+    const sees = this.needed(zone), p = this.camera.position, now = performance.now(); let lack = false, more = false
+    for (const q of this.placed.values()) if (!q.far && now - q.lost >= LOST) { more = true; if (sees.includes(q.slot.zone) && Math.hypot(q.slot.x - p.x, q.slot.z - p.z) < 95) lack = true }
+    this.hung = !more; return lack
   }
   private dark = 0
   /** The light of rooms lit point by point, with their carving and finer pillars: put up as soon as their files are here, one room after another, or asked for at once if a jump waits for them. No name: every room. */
   private row: Promise<void> = Promise.resolve()
   kindle(id?: string): Promise<void> {
-    if (!id) return Promise.all([...[...this.late.keys()].map((k) => this.raise(k)), ...[...this.lits.keys()].map((k) => this.kindle(k))]).then(() => {})
+    if (!id) return Promise.all([...[...this.late.keys()].map((k) => this.raise(k)), ...[...this.lits.keys()].map((k) => this.kindle(k).then(() => this.refine(k)))]).then(() => {})
     const l = this.lits.get(id); if (!l || l.ready) return Promise.resolve()
-    return (l.coming ??= (this.row = this.row.then(() => (this.dead ? undefined : this.brighten(l)))).catch((e) => { console.warn(`[stone] ${l.id} stays in plain light for now`, e); l.failed = performance.now(); l.coming = null }))
+    return (l.coming ??= (this.row = this.row.then(() => (this.dead ? undefined : this.brighten(l)))).catch((e) => { console.warn(`[stone] ${l.id} stays in plain light for now`, e); l.tries++; l.failed = performance.now(); l.coming = null }))
   }
+  /** The finest points of a room's light and carving. */
+  private async refine(id: string) { const l = this.lits.get(id); if (!l?.ready || l.refined) return; await l.refine(this.gl, (f) => this.rooms.take(f)); if (l.refined) this.rooms.spent(l.fine) }
   private async brighten(l: Carved) {
     await this.raise(l.id as P.ZoneId); if (this.late.has(l.id as P.ZoneId)) throw new Error('its stone is not here')
     const u = this.stoneU.get(l.id)!, own = (s: string) => s.replace('#define MAPPED 0', '#define MAPPED 1').replace('#define SHEETS 0', `#define SHEETS ${l.sheeted ? 1 : 0}`), mat = (u: U) => raw(own(S.STONE_VS), own(S.STONE_FS), u), walls = this.chunks.filter((c) => c.zone === l.id), plain = this.chunks.find((c) => c.zone !== l.id && roomOf(c.zone) === l.id)
@@ -269,8 +286,6 @@ export class Engine {
     for (const c of walls) for (const m of c.mesh.children) (m as THREE.Mesh).material = lit; if (l.group.children.length && plain) this.scene.remove(plain.mesh)
     this.scene.add(l.group, l.first); l.ready = true; this.rooms.spent(l.files); this.redoCubes(get().zone)
   }
-  /** Rooms still in plain light that a jump to here waits for: this one, the court from the cleft and the sanctum, and the hall wherever it is near. What else shows through a doorway may change over later. */
-  private dim(zone: P.ZoneId, sees: P.ZoneId[]) { const far = zone === 'cleft' || zone === 'rim'; return [...this.lits.values()].filter((l) => l.waiting && (l.id === zone || (l.id === 'court' && (far || zone === 'sanctum')) || (l.id === 'hall' && !far && sees.includes('hall')))) }
   /** The great panels' own carving: fetched once the first rooms stand, or at once if their gallery comes into sight before that. */
   private panelled = false
   private carved = false
@@ -343,7 +358,7 @@ export class Engine {
       for (const [set, v] of Object.entries(d.at)) { const many = Math.floor(v.length / 7); if (!many) continue
         const n = set === 'out' && this.tier !== 'high' && !name.startsWith('namaqualand_cliff') ? Math.ceil(many * (this.tier === 'low' ? 0.3 : 0.6)) : many, A = new Float32Array(n * 4), B = new Float32Array(n * 3); for (let i = 0; i < n; i++) { A.set(v.slice(i * 7, i * 7 + 4), i * 4); B.set(v.slice(i * 7 + 4, i * 7 + 7), i * 3) }
         const make = (m: THREE.Mesh, a: Float32Array, b: Float32Array, use: THREE.Usage) => { const G = new THREE.InstancedBufferGeometry(); G.index = m.geometry.index; for (const k of ['position', 'normal', 'uv']) G.setAttribute(k, m.geometry.getAttribute(k)); G.setAttribute('aA', new THREE.InstancedBufferAttribute(a, 4).setUsage(use)); G.setAttribute('aB', new THREE.InstancedBufferAttribute(b, 3).setUsage(use)); return G }
-        const own = (m: THREE.Mesh): U => ({ uMap: { value: std.map }, uNrm: { value: std.normalMap }, uPlant: { value: d.plant ? 1 : 0 }, uBase: { value: m.matrixWorld.clone() }, uOpen: { value: set === 'out' ? 0.95 : set === 'well' ? 0.42 : 0.2 }, uTint: { value: d.plant ? new V(1, 1, 1) : new V(1.12, 0.86, 0.70) } }), side = { side: d.plant ? THREE.DoubleSide : THREE.FrontSide }
+        const own = (m: THREE.Mesh): U => ({ uMap: { value: std.map }, uNrm: { value: std.normalMap }, uPlant: { value: d.plant ? 1 : 0 }, uBase: { value: m.matrixWorld.clone() }, uOpen: { value: set === 'out' ? 0.95 : set === 'well' ? 0.42 : 0.2 }, uTint: { value: d.plant ? new V(1, 1, 1) : new V(1.16, 0.80, 0.60) } }), side = { side: d.plant ? THREE.DoubleSide : THREE.FrontSide }
         const meshes = all.map((m) => { const G = make(m, new Float32Array(n * 4), new Float32Array(n * 3), THREE.DynamicDrawUsage), mesh = new THREE.Mesh(G, raw(S.PROP_VS, S.PROP_FS, { ...this.u, ...own(m), uVP: this.vp }, side)); G.instanceCount = 0
           mesh.onBeforeRender = (_, __, cam) => { this.vp.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); (mesh.material as THREE.RawShaderMaterial).uniformsNeedUpdate = true }
           mesh.name = 'prop-' + name; mesh.frustumCulled = false; this.scene.add(mesh); return mesh })
@@ -613,25 +628,23 @@ export class Engine {
   private urlOf(q: Placed, lod: 'far' | 'near' | 'full') { const m = q.piece.model; return m.endsWith('.glb') ? m : `${m}${lod === 'near' ? '' : '.' + lod}.glb` }
   /** The sculptures' files by room, fetched ahead of the visitor. */
   private rooms!: Rooms
-  private byRoom() { return new Rooms({ low: 60e6, medium: 220e6, high: 380e6 }[this.tier], (id) => this.hops(id as P.ZoneId), async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.arrayBuffer() }) }
+  private byRoom() { return new Rooms({ low: 60e6, medium: 220e6, high: 380e6 }[this.tier], (id) => this.hops(id), async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.arrayBuffer() }) }
   /** How near a room is: 0 the visitor's own, 1 those in sight of it, then by distance to its nearest work. */
-  private hops(id: P.ZoneId): number {
-    if ((id as string).endsWith(':')) return 0.5 + this.hops(id.slice(0, -1) as P.ZoneId) / 1e5 // a room's stone, before any room's light and works
-    const here = this.flight || get().zone; if (id === here) return 0
-    const e = this.visitor.pos; let d = 1e4; for (const q of this.placed.values()) if (q.slot.zone === id) d = Math.min(d, Math.hypot(q.slot.x - e.x, q.slot.z - e.z))
-    return (P.SEES[here].includes(id) ? 1 : 2) + d / 1e4
+  private hops(id: string) {
+    const e = this.visitor.pos; return ahead(id, this.flight || get().zone, P.SEES, (z) => { const [x, y] = P.ZONES.find((q) => q.id === z)!.arrive; let d = Math.hypot(x - e.x, y - e.z); for (const q of this.placed.values()) if (q.slot.zone === z) d = Math.min(d, Math.hypot(q.slot.x - e.x, q.slot.z - e.z)); return d })
   }
   /** Someone saving data, or a small device, is given the near copies as they walk. */
   private get frugal() { return this.tier === 'low' || !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData }
   private listRooms() {
-    const by = new Map<string, string[]>(); for (const q of this.placed.values()) by.set(q.slot.zone, [...(by.get(q.slot.zone) ?? []), this.urlOf(q, 'far'), ...(this.frugal ? [] : [this.urlOf(q, 'near')])])
-    for (const l of this.lits.values()) by.set(l.id, [...l.files, ...(by.get(l.id) ?? [])])
-    this.rooms.set([...[...this.late].map(([id, l]) => ({ id: id + ':', files: l.files })), ...[...by].map(([id, files]) => ({ id, files: [...new Set(files)].sort((a, b) => +b.includes('.far.') - +a.includes('.far.')) }))])
+    const first = new Map<P.ZoneId, string[]>(), then = new Map<P.ZoneId, string[]>(), add = (m: typeof first, id: P.ZoneId, f: string[]) => m.set(id, [...(m.get(id) ?? []), ...f])
+    for (const [id, l] of this.late) add(first, id, l.files)
+    for (const l of this.lits.values()) { add(first, l.id as P.ZoneId, l.files); add(then, l.id as P.ZoneId, l.fine) }
+    for (const q of this.placed.values()) { add(first, q.slot.zone, [this.urlOf(q, 'far')]); if (!this.frugal) add(then, q.slot.zone, [this.urlOf(q, 'near')]) }
+    this.rooms.set([...[...first].map(([id, f]) => ({ id: stands(id), files: [...new Set(f)] })), ...[...then].map(([id, f]) => ({ id, files: [...new Set(f)] }))])
   }
   private async download(onProgress: (k: number) => void) {
-    this.listRooms(); const first = P.SEES.cleft, all = [...this.placed.values()]
-    const light = FIRST.flatMap((id) => this.lits.get(id)?.files ?? [])
-    await this.rooms.bring([...light, ...all.map((q) => this.urlOf(q, 'far')), ...(this.frugal ? [] : all.filter((q) => first.includes(q.slot.zone)).map((q) => this.urlOf(q, 'near')))], onProgress, (u) => (light.includes(u) ? 20 : u.includes('.far.') ? 1 : 5))
+    this.listRooms(); const light = FIRST.flatMap((id) => this.lits.get(id)?.files ?? []).concat(this.lits.get('cleft')?.fine ?? [])
+    await this.rooms.bring([...light, ...[...this.placed.values()].filter((q) => FIRST.includes(q.slot.zone)).map((q) => this.urlOf(q, 'far'))], onProgress, (u) => (light.includes(u) ? 10 : 1))
     if (!this.frugal) setTimeout(() => { if (!this.dead) void this.panelling() }, 4000)
   }
   private stocked = false
@@ -640,14 +653,14 @@ export class Engine {
     if (this.film.playing || this.flight || this.shot) return true
     const e = this.visitor.pos, zone = P.zoneIn(e.x, e.y, e.z), sees = P.SEES[zone], near = Math.min(TIERS[this.tier].near, 14)
     if (this.lacking(zone)) return false
-    { const l = this.dim(zone, sees); for (const x of l) void this.kindle(x.id); if (l.length) return false }
+    { const l = this.lits.get(zone); if (l && !l.refined) { void this.refine(zone); return false } }
     if (!this.carved && zone === 'frieze') { void this.panelling(); return false }
     for (const q of this.placed.values()) { if (!sees.includes(q.slot.zone) || performance.now() - q.lost < LOST) continue; if (!q.far || (!q.near && q.slot.zone === zone && ((d) => d < near && this.tall(q, d) > TALL.near)(Math.hypot(q.slot.x - e.x, q.slot.z - e.z)))) return false }
     return true
   }
   /** Put up everything that stands in the first rooms, at its best for where it is seen from, before the curtain rises. */
   private async furnish(onProgress: (k: number) => void) {
-    const sees = this.seen('court'), list = [...this.placed.values()].filter((q) => sees.includes(q.slot.zone)); let i = 0, done = 0
+    const sees = FIRST, list = [...this.placed.values()].filter((q) => sees.includes(q.slot.zone)); let i = 0, done = 0
     const one = async (): Promise<void> => { while (i < list.length && !this.dead) { const q = list[i++]; if (!q.far && q.state !== 3) await this.fetchPiece(q, 'far'); onProgress(++done / list.length) } }
     await Promise.all([one(), one(), one()])
   }
@@ -811,12 +824,17 @@ export class Engine {
   }
   private extras(v: boolean) { for (const o of this.scene.children) if (['shafts', 'flames', 'dust', 'mist', 'drops', 'prints', 'life', 'marks', 'cloth'].includes(o.name)) o.visible = v; for (const w of this.water) if (!v) w.mesh.visible = false }
 
+  /** From the floor of a room the others are seen only through their doorways; from high on a wall one may see over it. */
+  private doorways(zone: P.ZoneId, cam: THREE.Camera, doors: boolean) { return doors && cam.position.y < 12 ? P.OPENINGS[zone] : undefined }
+  /** The rooms that show in this picture. */
+  private sighted(zone: P.ZoneId, cam: THREE.Camera, doors: boolean) {
+    const through = this.doorways(zone, cam, doors); if (!through) return this.seen(zone)
+    this.frustum.setFromProjectionMatrix(this.seenP.multiplyMatrices(cam.projectionMatrix, this.vp2.copy(cam.matrixWorld).invert()))
+    return this.seen(zone).filter((z) => { const b = through[z]; return !b || this.frustum.intersectsBox(this.box.set(this.lo.set(b[0], b[1], b[2]), this.hi.set(b[3], b[4], b[5]))) })
+  }
   /** Rooms the eye can reach from `zone`; everything else is not submitted at all. */
   private show(zone: P.ZoneId, cam: THREE.Camera, all = false, doors = false) {
-    // from the floor of a room the others are seen only through their doorways; from high on a wall one may see over it
-    const through = doors && !all && cam.position.y < 12 ? P.OPENINGS[zone] : undefined
-    if (through) this.frustum.setFromProjectionMatrix(this.seenP.multiplyMatrices(cam.projectionMatrix, this.vp2.copy(cam.matrixWorld).invert()))
-    const sees = this.seen(zone).filter((z) => { const b = through?.[z]; return !b || this.frustum.intersectsBox(this.box.set(this.lo.set(b[0], b[1], b[2]), this.hi.set(b[3], b[4], b[5]))) }), indoor = INDOOR.includes(zone)
+    const through = this.doorways(zone, cam, doors && !all), sees = this.sighted(zone, cam, doors && !all), indoor = INDOOR.includes(zone)
     for (const c of this.chunks) c.mesh.visible = all || (c.zone === 'terrain' ? !indoor : c.zone === 'land' ? zone === 'cleft' || zone === 'rim' : sees.includes(roomOf(c.zone)))
     for (const l of this.lits.values()) l.show(all || sees.includes(l.id as P.ZoneId), cam)
     this.fineness(cam)
@@ -1012,7 +1030,7 @@ export class Engine {
     if (this.held && step === undefined) { this.clock.update(); return }
     this.clock.update(); const real = this.clock.getDelta(), t0 = performance.now(), s = get()
     // on a very slow line somebody may come to a room before its stone: until it stands the picture is dark and time waits
-    const lack = this.stocked && step === undefined && this.lacking(this.flight || s.zone), dt = step ?? (lack ? 0 : Math.min(0.05, real))
+    const at = this.flight || s.zone, lack = this.stocked && step === undefined && [this.lacking(at), this.bare(at)].includes(true), dt = step ?? (lack ? 0 : Math.min(0.05, real))
     if (lack) { this.post.shut = 0; this.dark ||= t0; if (t0 - this.dark > 600 && !s.bringing) set({ bringing: true }) } else { if (this.dark) { this.dark = 0; if (s.bringing) set({ bringing: false }) } this.post.shut = step === undefined ? Math.min(1, this.post.shut + dt * 3) : 1 }
     this.gl.info.reset(); this.u.uTime.value = (this.u.uTime.value as number) + (s.still ? dt * 0.25 : dt)
     if (this.mix < 1) { this.mix = Math.min(1, this.mix + dt / 3.2); this.applyHour(this.to, this.mix); if (this.mix === 1) this.redoCubes(s.zone) }
@@ -1025,7 +1043,8 @@ export class Engine {
     for (const [q, k] of this.unwind) { const n = Math.abs(k) < 0.004 ? 0 : k * Math.exp(-dt * 5); this.turnWork(q, n); if (n) this.unwind.set(q, n); else this.unwind.delete(q) }
     const air = this.film.aerial, filming = this.film.playing && !this.inspect, target = filming ? this.filmExpo() : air ? this.expoAt('rim') : this.expoFor(zone, c.position.z); this.expo *= Math.pow(target / this.expo, 1 - Math.exp(-dt * (filming ? 5 : target > this.expo ? 1.8 : 2.6))); if (step === 0 || this.flew !== !!this.flight) { this.expo = target; this.post.snap = true; this.flew = !!this.flight }
     { const w = air ? undefined : WHITE[zone], k = step === 0 ? 1 : 1 - Math.exp(-dt * 0.9), n = s.hour === 'night' ? 0.4 : 1; ['x', 'y', 'z'].forEach((a, i) => { const t = 1 + ((w?.[i] ?? 1) - 1) * n, v = this.post.wb as unknown as Record<string, number>; v[a] += (t - v[a]) * k }) }
-    for (const q of this.placed.values()) { const out = q.slot.zone === 'court' || q.slot.zone === 'cleft' || q.slot.zone === 'stepwell', k = ((q.piece.light ?? 1) * (q.slot.id.startsWith('cloister') ? 1.5 : /^well-[we]/.test(q.slot.id) ? 0.45 : out ? 0.35 : q.slot.zone === 'marble' ? 0.9 : 2.6)) / this.expoAt(q.slot.zone), col = kelvin(q.piece.warmth ?? 3400), key = q.uniforms.uKey.value as THREE.Vector3, rim = q.uniforms.uRim.value as THREE.Vector3, f = this.inspect?.piece === q ? 1 + 2.4 * this.inspect.more : 1; key.set(col.r, col.g, col.b).multiplyScalar(k * f); rim.set(0.55, 0.72, 1).multiplyScalar(k * 0.2 * (f < 1 ? 0.8 : 1)) }
+    for (const q of this.placed.values()) { const z = q.slot.zone, n = s.hour === 'night' ? 0.4 : 1, own = q.piece.warmth ? kelvin(q.piece.warmth) : null, k = ((q.piece.light ?? 1) * LAMP[z] * (this.inspect?.piece === q ? 1 + 2.4 * this.inspect.more : 1)) / this.expoAt(z), c = lampColour([0, 1, 2].map((i) => 1 + ((WHITE[z]?.[i] ?? 1) - 1) * n), own ? [own.r, own.g, own.b] : undefined)
+      ;(q.uniforms.uKey.value as THREE.Vector3).set(...c).multiplyScalar(k); (q.uniforms.uRim.value as THREE.Vector3).set(0.86 * c[0], 0.95 * c[1], 1.1 * c[2]).multiplyScalar(k * 0.15) }
     if (this.live.size || step === undefined || this.eyes) this.liveStep(dt, zone)
     const dust = this.scene.getObjectByName('dust') as THREE.Points | undefined
     if (dust) { const inside = INDOOR.includes(zone); const k = inside ? 0.16 : zone === 'cleft' ? 0.05 : 0.0; ((dust.material as THREE.RawShaderMaterial).uniforms.uCol.value as THREE.Vector3).set(1, 0.85, 0.65).multiplyScalar(k * 0.12) }
@@ -1034,8 +1053,8 @@ export class Engine {
     this.wet.update(dt); this.torch(dt, s.torch && !this.inspect && !this.film.playing && !this.flight)
     if (this.rain?.update(dt, s.rain, c.position, !INDOOR.includes(zone), !!(this.u.uWater.value as THREE.Vector4).x)) { this.applyHour(this.to, this.mix); this.stale = performance.now() }
     { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court'), free && sees.includes('stepwell'), s.still); this.cloth?.update(dt, sees.includes('bazaar'), this.visitor.pos, s.still); this.signs?.show(sees); this.marks?.update(dt, c.position, this.expo, s.phase === 'walk' && !this.flight, !this.inspect && !this.film.playing) }
-    if (this.stocked) { const near = this.dim(zone, this.seen(zone)); for (const l of this.lits.values()) if (l.waiting && !l.coming && (near.includes(l) || this.rooms.here(l.files))) void this.kindle(l.id) }
     if (this.seen(zone).includes('frieze')) void this.panelling()
+    if (this.stocked && step === undefined && (this.late.size || !this.hung || [...this.lits.values()].some((l) => !l.ready)) && [this.lacking(zone), this.bare(zone)].includes(true)) this.post.shut = 0 // the head has turned to it in this very picture
     this.show(zone, c, air, !this.eyes); this.panels?.update(this.expo, 0.7 - 0.3 * (this.u.uW.value as THREE.Vector3).z - 0.12 * (this.u.uRain.value as number), this.post.wb, this.post.seen, this.seen(zone).includes('court'))
     const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.gl.render(this.scene, cam); this.post.lid = this.visitor.lid; this.post.settled = !!this.inspect && this.inHand > 1.5; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
     if (this.eyes) for (const e of this.eyes) draw(e.cam, e.to); else draw(c, null)

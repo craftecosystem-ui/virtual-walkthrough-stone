@@ -100,7 +100,13 @@ of rock to every neighbour; and it prints what is still due, by stage. Where sta
 | Kiosk on the Rim | an octagon with a dome | the same, 3.5 m to the top of its posts, an eave on brackets, eight little houses, a drum of petals, a dome of white marble | a landmark from the court |
 | Four more places | none | `cloister-e8` and `cloister-w9` in the Ambulatory, `court-n` under the sky, `marble-c1` in the middle of the White Gallery | two Maitreya steles, Jizo and the marble bodhisattva |
 | Tower | 31 m | 34.7 to the tip of its gilded finial | the pot and its spire are more than was drawn; a height of 31 is kept in `MONO.h` |
-| Rim | an even slope | the same terrace; its shoulder goes down in broken beds | rock, not a cone |
+| Rim | an even slope | the same terrace, its flagstones laid in rows, whole in the middle and on the ways, cracked, sunk and gone towards the edges, sand and grit between them; its shoulder goes down in broken beds | rock, not a cone |
+| The upper edges of the great cuts | straight | broken lips: blocks that stand over the edge or have fallen out of it, stones and shrubs beside them (`kit/lip.mjs`) | the masons' work ends where the wild rock begins |
+| Light shafts on the slope | an opening | a low carved collar with piers round each, stepping down with the hill | they are seen from the Rim |
+| The mountain's colour | the sand's | the rooms' own red stone, bleached on top, dark with varnish down its faces, sand in the hollows; at every cut the crust gives way to the red (`rind` in `kit/skin.mjs`) | the palace is cut out of it, not set into it |
+| The whole mountain from outside | the plan's smooth height field | the same heights wherever a wall ends on it; elsewhere weathered: beds with broken faces and worn treads, joints, clefts, buttresses beside the fall (`kit/skin.mjs`), with scree, dry shrubs and grass on it | it is the museum's face from the air |
+| The Cleft's walls and floor | a smooth crack | walls the water has hollowed, in true relief where the shoulder passes; sand banked against them and old flagstones half under it | one passes them a hand away |
+| Bays of the Upper Walk | a flat ceiling | ribs across and along each bay, a sunk field in every square of them | the largest bare stone up there |
 | Doors | the Cleft's 7 high | 6.4 | the ceiling of the Ambulatory, 6.4 in the drawing too |
 
 **The door of the Ambulatory keeps its secret on purpose.** Coming out of the Cleft one sees the tower fill the opening, but neither its top nor the

@@ -13,6 +13,7 @@ import * as THREE from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 import { KIND, plain } from './plain.ts'
 import * as P from '../../src/stone/world/plan.ts'
+import { dye, rind } from './kit/skin.mjs'
 
 const on = (r, az) => [P.C1[0] + r * Math.sin((az * Math.PI) / 180), P.C1[1] - r * Math.cos((az * Math.PI) / 180)], onH = (r, az) => [P.CH[0] + r * Math.sin((az * Math.PI) / 180), P.CH[1] - r * Math.cos((az * Math.PI) / 180)], on2 = (r, az) => [P.C2[0] + r * Math.sin((az * Math.PI) / 180), P.C2[1] - r * Math.cos((az * Math.PI) / 180)], [WX, WZ] = P.inWing('workshop', 54.5), [BX, BZ] = P.inWing('bazaar', 54.5)
 /** at: x, z, compass yaw, pitch and floor, as everywhere; seen from the eye of a visitor. light: the eye settled on what is brighter. people: x, z, floor. cut: the stone beyond a plane taken away, [axis, place]; flat: drawn to scale, `flat` metres wide. */
@@ -23,6 +24,8 @@ export const VIEWS = {
   'cleft-floor': { at: [P.cleftX(76), 76, 350, -22, 2], lens: 74, people: [[P.cleftX(70), 70, P.groundY(P.cleftX(70), 70, 2)]] },
   portal: { at: [P.cleftX(63), 63, 356, 9, 0], lens: 70, people: [[P.cleftX(54) - 0.6, 54, 0]] },
   rim: { at: [13.5, 44, 128, -7, P.RIM.y + 1.65], lens: 74, people: [[24, 50, P.RIM.y], [30, 56, P.RIM.y]] },
+  collars: { at: [32.4, 46.4, 62, -15, P.RIM.y + P.EYE], lens: 60 },
+  collar: { at: [45.6, 41.6, 48, -16, 41.2], lens: 66 },
   'rim-back': { at: [38, 66, 322, -4, P.RIM.y + 1.3], lens: 70, people: [[24, 50, P.RIM.y]] },
   court: { at: [-27, 21, 47, 13, 0], lens: 74, people: [[-14, 14, 0], [-13.2, 13.4, 0], [14, 14, 0], [0, 17, 0]] },
   'court-wall': { at: [-16, 8, 300, 20, 0], lens: 74, people: [[...on(33, 285), 0], [...on(32, 296), 0]] },
@@ -138,7 +141,7 @@ function trace({ pos, kind, skin, name, W, H, spp, from, step }) {
       const u = mix(skin.orn, 4, 0), v = mix(skin.orn, 4, 1), T = new THREE.Vector3(mix(skin.tan, 3, 0), mix(skin.tan, 3, 1), mix(skin.tan, 3, 2)).normalize(), side = skin.orn[t * 12 + 3], B2 = new THREE.Vector3().crossVectors(n, T)
       if (v > 0 && v < 1 && T.lengthSq() > 0.5) { const px = Math.floor((((u % 1) + 1) % 1) * 1024), py = Math.min(1023, Math.floor((1 - v) * 1024)), q = (k * 1024 * 1024 + py * 1024 + px) * 4, x = skin.sheets[q] / 127.5 - 1, y = skin.sheets[q + 1] / 127.5 - 1; dark = 0.35 + 0.65 * (skin.sheets[q + 3] / 255); n.multiplyScalar(Math.sqrt(Math.max(0.05, 1 - x * x - y * y))).addScaledVector(T, x).addScaledVector(B2, y * side).normalize() }
     }
-    const p3 = hit.point, m = skin.tint[skin.mat[t]], s = (0.93 + 0.12 * wave(p3.x * 0.6, p3.y * 1.4, p3.z * 0.6) + 0.1 * rough(p3.x, p3.y, p3.z)) * dark; return { n, c: m.map((x) => Math.min(0.9, x * s)) }
+    const p3 = hit.point, m = skin.tint[skin.mat[t]], s = (0.93 + 0.12 * wave(p3.x * 0.6, p3.y * 1.4, p3.z * 0.6) + 0.1 * rough(p3.x, p3.y, p3.z)) * dark; const r = rind(skin.mat[t], p3.x, p3.y, p3.z); return { n, c: (r > 0 || skin.mat[t] === 10 ? dye(m, r, n.y, p3.x, p3.y, p3.z, skin.mat[t] === 10) : m).map((x) => Math.min(0.9, x * s)) }
   }
   /** What comes back from a point: [r, g, b]. */
   const shade = (at, n, c, rays) => {
