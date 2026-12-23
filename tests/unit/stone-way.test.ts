@@ -1,0 +1,50 @@
+/** The way a click leads: found by the planner, then walked by the visitor's own body against the real stone. */
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import test from 'node:test'
+import { Body, REST, STEP, TALL, WIDE } from '../../src/stone/world/body'
+import { openCollider } from '../../src/stone/world/collide'
+import * as P from '../../src/stone/world/plan'
+import { Stroll, Way, type Spot } from '../../src/stone/world/way'
+
+const c = await openCollider(new Uint8Array(fs.readFileSync('public/world/touch.bin')).buffer)
+// the widest a stand can be made for a broad sculpture is 1.9 times its own (engine.obstacles); most are nowhere near it
+c.posts = [...P.SLOTS.map((s) => ({ x: s.x, z: s.z, r: s.r * 1.15, y0: P.groundY(s.x, s.z) - 0.2, y1: s.y + 2 })), ...P.STATIONS.filter((s) => s.kind === 'making').map((s) => ({ x: s.x, z: s.z, r: s.r, y0: -0.2, y1: 2.6 }))]
+const way = new Way(c), at = (x: number, z: number, y = P.groundY(x, z)): Spot => ({ x, y, z }), say = (p: Spot) => [p.x, p.y, p.z].map((v) => v.toFixed(1)).join(',')
+/** Walks it, and gives back what went wrong, if anything. */
+function walk(from: Spot, to: Spot, dt = 1 / 30) {
+  const b = new Body(c); b.place(from.x, from.y, from.z); const r = way.find({ x: b.p.x, y: b.p.y, z: b.p.z }, to); if (!r) return { b, r, bad: 'no way' }
+  const s = new Stroll(r.path, b.p); let wet = false
+  for (let t = 0; t < 180; t += dt) { const ask = { ...REST }, is = s.step(b, dt, ask); if (is === 'there') return { b, r, bad: wet ? 'got wet' : '' }; if (is === 'stuck') return { b, r, bad: 'stuck at ' + say(b.p) }; b.step(dt, ask); wet ||= b.wet !== 'dry'; if (b.fell || b.lost) return { b, r, bad: 'fell' } }
+  return { b, r, bad: 'too long' }
+}
+const rnd = ((s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647)(20261)
+const room: Partial<Record<P.ZoneId, Spot[]>> = {}
+for (let k = 0; k < 400000 && Object.values(room).reduce((n, l) => n + l.length, 0) < 13 * 24; k++) { const x = -120 + rnd() * 236, z = -172 + rnd() * 302; if (!P.walkable(x, z, c.posts) || !c.free(x, P.groundY(x, z), z, STEP, TALL, WIDE)) continue; /* behind the sanctum's corner pillars the plan has floor but a body has no room */ const id = P.zoneAt(x, z), l = (room[id] ??= []); if (l.length < 24) l.push(at(x, z)) }
+
+test('within a room, any two places are joined and the body gets there', () => {
+  const bad: string[] = []; let n = 0
+  for (const [id, l] of Object.entries(room)) for (let k = 0; k + 1 < l.length; k += 2) { const q = walk(l[k], l[k + 1]); n++; if (q.bad || !q.r?.whole || Math.hypot(q.b.p.x - l[k + 1].x, q.b.p.z - l[k + 1].z) > 0.5) bad.push(`${id} ${say(l[k])} to ${say(l[k + 1])}: ${q.bad || 'elsewhere, ' + say(q.b.p)}`) }
+  assert.ok(n > 120, String(n)); assert.deepEqual(bad, [])
+})
+test('from room to room through the doorways, and down the stairs', () => {
+  const ids = (Object.keys(room) as P.ZoneId[]).filter((z) => z !== 'rim'), bad: string[] = []
+  for (let k = 0; k < 40; k++) { const a = room[ids[k % ids.length]]!, b = room[ids[(k * 5 + 1 + (k / ids.length | 0)) % ids.length]]!, p = a[k % a.length], q = b[(k * 7) % b.length]; if (Math.hypot(p.x - q.x, p.z - q.z) > 75) continue; const w = walk(p, q); if (w.bad || !w.r?.whole) bad.push(`${say(p)} to ${say(q)}: ${w.bad || 'only as far as ' + say(w.b.p)}`) }
+  assert.deepEqual(bad, [])
+  const down = walk(at(0, P.WELL_STAIR.z0 + 3), at(0, P.WELL_STAIR.z1 + 2)); assert.equal(down.bad, ''); assert.ok(down.b.p.y < -11, say(down.b.p))
+})
+test('round the moat, dry', () => { const w = walk(at(20, 6), at(-20, -4)); assert.equal(w.bad, ''); assert.ok(w.r!.whole && w.r!.path.length > 1); assert.ok(Math.hypot(w.b.p.x + 20, w.b.p.z + 4) < 0.5) })
+test('slow frames change nothing', () => { for (const dt of [1 / 144, 1 / 20]) assert.equal(walk(at(20, 6), at(-20, -4), dt).bad, '') })
+test('where no foot can go, one ends as near as one can', () => {
+  const w = walk(at(20, 6), { x: 12.5, y: P.MONO.bed, z: P.MONO.z }); assert.equal(w.bad, ''); assert.equal(w.r!.whole, false); assert.ok(Math.hypot(w.b.p.x - 12.5, w.b.p.z - P.MONO.z) < 4, say(w.b.p))
+  const s = P.SLOT_BY_ID['court-e'], q = walk(at(0, 34), at(s.x, s.z)); assert.equal(q.bad, ''); assert.ok(Math.hypot(q.b.p.x - s.x, q.b.p.z - s.z) < 2.4, 'beside the plinth, not in it')
+})
+test('every sculpture can be walked up to from the middle of its room', () => {
+  const bad: string[] = []
+  for (const s of P.SLOTS) { const z = P.ZONES.find((q) => q.id === s.zone)!.arrive, from = at(z[0], z[1]), a = (s.yaw * Math.PI) / 180, y = P.groundY(s.x, s.z), r = way.find(from, { x: s.x + Math.sin(a) * (s.r * 1.15 + 1), y, z: s.z - Math.cos(a) * (s.r * 1.15 + 1) }); if (!r?.whole) bad.push(s.id) }
+  assert.deepEqual(bad, [])
+})
+test('a search never holds a frame up for long', () => {
+  const worst = [[at(20, 6), at(-20, -4)], [at(0, 34), { x: 20, y: 43, z: 50 }], [at(0, 120), at(0, 60)], [at(0, -108), at(-29, -160)]].map(([a, b]) => { const s = new Way(c).search(a, b); let most = 0, all = 0; for (;;) { const t = performance.now(), r = s.next(), d = performance.now() - t; most = Math.max(most, d); all += d; if (r.done) return [most, all] } })
+  console.log(worst.map(([m, a]) => `${m.toFixed(1)} of ${a.toFixed(0)} ms`).join(', ')); assert.ok(worst.every(([m]) => m < 60))
+})

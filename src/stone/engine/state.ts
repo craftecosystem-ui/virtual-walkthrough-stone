@@ -13,13 +13,11 @@ export interface State {
   hour: Hour
   zone: ZoneId
   tier: Tier
-  /** Piece under the crosshair or pointer, and the one opened. */
+  /** Piece under the pointer, or in front of whoever walks by keys, and the one opened. */
   near: string | null
-  /** The mouse turns the head (pointer lock), and whether a click on the scene asks for that. */
-  locked: boolean
-  mouse: boolean
-  /** How quickly the head follows the mouse, 1 as designed. */
+  /** How quickly the head follows a drag, 1 as designed; and whether the device may tremble. */
   sense: number
+  buzz: boolean
   wet: Wet
   /** Test tools only: the body stays where it is put. */
   ghost: boolean
@@ -37,7 +35,7 @@ export interface State {
   studio: boolean
   error: string
 }
-let state: State = { phase: 'loading', progress: 0, hour: 'day', zone: 'cleft', tier: 'medium', near: null, locked: false, mouse: true, sense: 1, wet: 'dry', ghost: false, open: null, caption: '', filmT: 0, sound: false, rain: false, torch: false, map: false, help: false, still: false, pieces: [], studio: false, error: '' }
+let state: State = { phase: 'loading', progress: 0, hour: 'day', zone: 'cleft', tier: 'medium', near: null, sense: 1, buzz: true, wet: 'dry', ghost: false, open: null, caption: '', filmT: 0, sound: false, rain: false, torch: false, map: false, help: false, still: false, pieces: [], studio: false, error: '' }
 const subs = new Set<() => void>()
 export const get = () => state
 export function set(p: Partial<State>) {

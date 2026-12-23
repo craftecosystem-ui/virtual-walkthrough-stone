@@ -1,13 +1,14 @@
 'use client'
 /** What lies over the rooms: the name of the room, the toolbar, the invitation to look closer, the hints and the controls for thumbs. The layout is that of the museum of clay. */
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react'
+import { buzz } from '../engine/buzz'
 import { set, useStone } from '../engine/state'
 import { useT } from '../i18n'
 import { STATION_BY_ID } from '../world/plan'
 import { MARKS } from '../world/marks'
 import { onMoment } from '../engine/events'
 import { findMark, foundMarks, onMarks } from '../games/marks'
-import { IconCamera, IconClose, IconFullscreen, IconFullscreenExit, IconHelp, IconInfo, IconMap, IconMore, IconMouseLook, IconReset, IconSoundOff, IconSoundOn, IconTour } from './icons'
+import { IconCamera, IconClose, IconFullscreen, IconFullscreenExit, IconHelp, IconInfo, IconMap, IconMore, IconReset, IconSoundOff, IconSoundOn, IconTour } from './icons'
 import { Keys } from './Frame'
 import { planShown } from './Map'
 import { AccountMenu, AtmosphereMenu, LanguageMenu, QualityMenu } from './Menus'
@@ -46,18 +47,18 @@ function useFold() {
 /** What stands within reach, looked for a few times a second. */
 function useReach() {
   const [way, setWay] = useState<'up' | 'down' | null>(null)
-  useEffect(() => { // for keys and touch there is no pointer to say what is meant: take what is faced
+  useEffect(() => { // what the mouse is on, or else what one stands before; walking by keys or by thumb, always the latter
     let keys = coarse()
     const k = () => { keys = true }, m = (e: PointerEvent) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) keys = false }
     addEventListener('keydown', k); addEventListener('pointermove', m)
-    const tick = setInterval(() => { if (keys) set({ near: facing() }); const at = stationHere()?.id ?? null; if (at !== getPage().near) setPage({ near: at }); setWay(stairs()) }, 180)
+    const tick = setInterval(() => { set({ near: (keys ? null : current()?.visitor.over) ?? facing() }); const at = stationHere()?.id ?? null; if (at !== getPage().near) setPage({ near: at }); setWay(stairs()) }, 180)
     return () => { removeEventListener('keydown', k); removeEventListener('pointermove', m); clearInterval(tick); setPage({ near: null }) }
   }, [])
   return way
 }
 
 export function Hud({ hush }: { hush: boolean }) {
-  const phase = useStone((s) => s.phase), locked = useStone((s) => s.locked), prefs = usePrefs(), { sheet } = usePage(), { t } = useT(), fold = useFold(), fs = useFullscreen(), [touch] = useState(coarse), way = useReach()
+  const phase = useStone((s) => s.phase), prefs = usePrefs(), { sheet } = usePage(), { t } = useT(), fold = useFold(), fs = useFullscreen(), way = useReach()
   const filming = phase === 'film', map = planShown(prefs.plan)
   const sound = <>{prefs.sound ? <IconSoundOn /> : <IconSoundOff />}</>, soundName = t(prefs.sound ? 'hud.soundMute' : 'hud.soundPlay'), turnSound = () => setPrefs({ sound: !prefs.sound }), turnMap = () => setPrefs({ plan: !map })
   return (
@@ -73,7 +74,6 @@ export function Hud({ hush }: { hush: boolean }) {
           <button type="button" className="ui-icon-btn ui-hud__primary ui-hud__phone-only" aria-label={t(fold.open ? 'hud.less' : 'hud.more')} aria-expanded={fold.open} onClick={() => fold.setOpen(!fold.open)}><IconMore /></button>
           <div ref={fold.ref} className={`ui-hud__fold${fold.open ? ' is-open' : ''}`}>
             {way && <button type="button" className="ui-icon-btn" aria-label={t(way === 'up' ? 'stairs.up' : 'stairs.down')} data-tip={`${t(way === 'up' ? 'stairs.up' : 'stairs.down')} · E`} onClick={takeStairs}><IconStairs down={way === 'down'} /></button>}
-            {!touch && <button type="button" className="ui-icon-btn" aria-label={t('hud.mouse')} data-tip={t('hud.mouse')} aria-pressed={locked} onClick={() => { const v = current()?.visitor; if (locked) v?.unlock(); else { setPrefs({ mouse: true }); void v?.lock() } }}><IconMouseLook /></button>}
             <AtmosphereMenu />
             <button type="button" className="ui-icon-btn" aria-label={t('hud.photo')} data-tip={t('hud.photo')} aria-keyshortcuts="P" onClick={() => setPage({ shoot: true, sheet: null })}><IconCamera /></button>
             <button type="button" className="ui-icon-btn" aria-label={t('hud.help')} data-tip={t('hud.help')} aria-keyshortcuts="H" aria-pressed={sheet === 'options'} onClick={() => setPage({ sheet: 'options' })}><IconHelp /></button>
@@ -108,19 +108,12 @@ export function Prompt() {
   )
 }
 
-/** The ring in the middle of the view while the mouse turns the head. */
-export function Aim() {
-  const on = useStone((s) => s.locked), hit = useStone((s) => !!s.near), { near } = usePage()
-  return <i className={`ui-crosshair${on ? ' is-on' : ''}`} data-hit={hit || near ? '' : undefined} aria-hidden="true" />
-}
-
-/** A strip that says how to move, once; then only what a moment calls for: in the water, or when the pointer has gone. */
+/** A strip that says how to move, once; then only what a moment calls for, in the water. */
 export function Hint() {
-  const { seen } = usePrefs(), wet = useStone((s) => s.wet === 'swim' || s.wet === 'under'), locked = useStone((s) => s.locked), { t } = useT(), [touch] = useState(coarse), [told, setTold] = useState(false), [first, setFirst] = useState(false)
+  const { seen } = usePrefs(), wet = useStone((s) => s.wet === 'swim' || s.wet === 'under'), { t } = useT(), [touch] = useState(coarse), [first, setFirst] = useState(false)
   useEffect(() => { if (seen) return; const a = setTimeout(() => setFirst(true), 1300), b = setTimeout(() => setPrefs({ seen: true }), 14000); return () => { clearTimeout(a); clearTimeout(b) } }, [seen])
-  useEffect(() => { if (!locked) return; const a = setTimeout(() => setTold(true), 5000); return () => { clearTimeout(a); setTold(false) } }, [locked])
-  const line = touch ? null : wet ? t('swim.hint') : locked && !told ? t('look.free') : null, start = !seen && first && !line
-  const items: [string, string, boolean][] = touch ? [[t('help.drag'), t('hint.look'), false], [t('help.joystick'), t('hint.walk'), false], [t('help.tap'), t('hint.work'), false]] : [[t('hint.click'), t('hint.look'), false], ['W A S D', t('hint.walk'), true], ['E', t('hint.work'), true], ['H', t('hint.help'), true]]
+  const line = touch ? null : wet ? t('swim.hint') : null, start = !seen && first && !line
+  const items: [string, string, boolean][] = touch ? [[t('help.drag'), t('hint.look'), false], [t('hint.tapFloor'), t('hint.there'), false], [t('help.joystick'), t('hint.walk'), false], [t('hint.tapWork'), t('hint.work'), false]] : [[t('help.drag'), t('hint.look'), false], [t('hint.clickFloor'), t('hint.there'), false], ['W A S D', t('hint.walk'), true], [t('hint.clickWork'), t('hint.work'), false], ['H', t('hint.help'), true]]
   return (
     <div className={`ui-hint ui-panel${line || start ? ' is-visible' : ''}`} role="status" aria-hidden={!(line || start) || undefined}>
       <div className="ui-hint__items">{line ? <span><Keys text={line} /></span> : start && items.map(([k, v, key]) => <span key={k}>{key ? <kbd className="ui-kbd">{k}</kbd> : <strong>{k}</strong>}{v}</span>)}</div>
@@ -137,14 +130,14 @@ export function Hop() {
 }
 /** A thumb stick, for touch only. */
 export function Stick() {
-  const ref = useRef<HTMLDivElement>(null), knob = useRef<HTMLDivElement>(null), id = useRef(-1), [active, setActive] = useState(false)
+  const ref = useRef<HTMLDivElement>(null), knob = useRef<HTMLDivElement>(null), id = useRef(-1), fast = useRef(false), [active, setActive] = useState(false)
   const put = (x: number, y: number) => { const v = current()?.visitor; if (v) { v.stick.x = x; v.stick.y = y } }
   const at = (e: ReactPointerEvent) => {
     const r = ref.current!.getBoundingClientRect(), R = (r.width / 2) * 0.62; let x = (e.clientX - r.left - r.width / 2) / R, y = (e.clientY - r.top - r.height / 2) / R; const l = Math.max(1, Math.hypot(x, y)); x /= l; y /= l
     if (knob.current) knob.current.style.transform = `translate(${x * R}px, ${y * R}px)`
-    const m = Math.hypot(x, y), k = m < 0.08 ? 0 : (m - 0.08) / 0.92 / m; put(x * k, y * k)
+    const m = Math.hypot(x, y), k = m < 0.08 ? 0 : (m - 0.08) / 0.92 / m; put(x * k, y * k); if (m > 0.97 !== fast.current) { fast.current = m > 0.97; if (fast.current) buzz('run') } // the edge of the ring is where one starts to run
   }
-  const stop = () => { id.current = -1; put(0, 0); if (knob.current) knob.current.style.transform = ''; setActive(false) }
+  const stop = () => { id.current = -1; fast.current = false; put(0, 0); if (knob.current) knob.current.style.transform = ''; setActive(false) }
   useEffect(() => () => { const v = current()?.visitor; if (v) v.stick.x = v.stick.y = 0 }, [])
   return (
     <div ref={ref} className={`ui-joy ui-interactive${active ? ' is-active' : ''}`} aria-hidden="true" onContextMenu={(e) => e.preventDefault()} onPointerDown={(e) => { if (id.current !== -1) return; id.current = e.pointerId; ref.current!.setPointerCapture(e.pointerId); setActive(true); at(e) }} onPointerMove={(e) => { if (e.pointerId === id.current) at(e) }} onPointerUp={stop} onPointerCancel={stop}>
@@ -172,7 +165,7 @@ export function MarkFinds() {
 /** The seal just cut, for a moment, out of the way. One at a time. */
 export function NewSeal() {
   const [ids, setIds] = useState<string[]>([]), { t, room, station } = useT(), id = ids[0]
-  useEffect(() => onStamp((n) => setIds((q) => [...q, n])), [])
+  useEffect(() => onStamp((n) => { buzz('seal'); setIds((q) => [...q, n]) }), [])
   useEffect(() => { if (!id) return; const k = setTimeout(() => setIds((q) => q.slice(1)), 4600); return () => clearTimeout(k) }, [id])
   const s = id ? SEALS.find((q) => q.id === id) : null
   return <div className="st-newseal" role="status">{s && <p key={id}><Seal id={s.id} /><span>{t('pass.new', { name: s.room ? room(s.room.id).name : station(s.id).name })}</span></p>}</div>

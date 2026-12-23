@@ -5,10 +5,10 @@ import { isLang, type Lang } from '../i18n/core'
 
 /** The museum's three grades, the device's own choice between them, and the highest of them held at full resolution. */
 export type Quality = Tier | 'auto' | 'ultra'
-export interface Prefs { quality: Quality; still: boolean; captions: boolean; labels: boolean; sound: boolean; voice: boolean; volume: number; seen: boolean; /** A click on the scene lets the mouse turn the head; `sense` is how quickly. */ mouse: boolean; sense: number; /** The map in the corner, and whether it shows the whole mountain. Null until the visitor chooses. */ plan: boolean | null; map: 'whole' | 'round'; /** For eyes that ask for more. */ contrast: boolean; large: boolean; lang: Lang; /** See and be seen by other visitors, where a live service exists. */ company: boolean }
+export interface Prefs { quality: Quality; still: boolean; captions: boolean; labels: boolean; sound: boolean; voice: boolean; volume: number; seen: boolean; /** How quickly the head follows a drag. */ sense: number; /** Small tremors on devices that have them. */ buzz: boolean; /** The map in the corner, and whether it shows the whole mountain. Null until the visitor chooses. */ plan: boolean | null; map: 'whole' | 'round'; /** For eyes that ask for more. */ contrast: boolean; large: boolean; lang: Lang; /** See and be seen by other visitors, where a live service exists. */ company: boolean }
 const KEY = 'stone.prefs'
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-let prefs: Prefs = { quality: 'auto', still: false, captions: true, labels: true, sound: true, voice: false, volume: 0.7, seen: false, mouse: true, sense: 1, plan: null, map: 'whole', contrast: false, large: false, lang: 'en', company: true }
+let prefs: Prefs = { quality: 'auto', still: false, captions: true, labels: true, sound: true, voice: false, volume: 0.7, seen: false, sense: 1, buzz: true, plan: null, map: 'whole', contrast: false, large: false, lang: 'en', company: true }
 let read = false
 const subs = new Set<() => void>()
 export function getPrefs(): Prefs {
@@ -16,6 +16,7 @@ export function getPrefs(): Prefs {
     read = true
     let saved: Partial<Prefs> = {}
     try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs> } catch { /* storage blocked or spoiled */ }
+    const old = saved as { mouse?: boolean }; if ('mouse' in old) { delete old.mouse; delete saved.seen; delete saved.sense } // from when a click took the mouse prisoner: the first hint is worth reading again
     prefs = { ...prefs, still: calm(), ...saved }
     if (!['auto', 'low', 'medium', 'high', 'ultra'].includes(prefs.quality)) prefs.quality = 'auto'
     if (!(prefs.sense >= 0.2 && prefs.sense <= 3)) prefs.sense = 1

@@ -99,8 +99,6 @@ export class Engine {
   readonly touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
   /** The view's height in degrees when standing still. */
   fov = 60
-  /** The mouse was clicked with nothing but the scene ahead: the page opens the station in front, if any. */
-  onAct: () => void = () => {}
   private from: Light = HOURS.day
   private mix = 1
   private cur: Light = { w: [1, 0, 0], sun: [0, 0, 0], gold: [0, 0, 0], sky: [0, 0, 0], fog: [0, 0, 0, 0] }

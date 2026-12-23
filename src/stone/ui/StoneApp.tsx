@@ -12,7 +12,7 @@ import { LiveSection, LiveWatch } from '../live-visitors/Panels'
 import { CardSheet } from './Card'
 import { getDesk, openDesk } from './desk'
 import { Film } from './Film'
-import { Aim, Hint, Hop, Hud, MarkFinds, NewSeal, Prompt, RoomSeals, Stick, usePage } from './Hud'
+import { Hint, Hop, Hud, MarkFinds, NewSeal, Prompt, RoomSeals, Stick, usePage } from './Hud'
 import { Inspect, nextPiece } from './Inspect'
 import { MapCard, planShown } from './Map'
 import { getPrefs, gradeOf, setPrefs, usePrefs } from './prefs'
@@ -94,10 +94,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
   }, [company, prefs.company, here, tier, round])
   const headset = useHeadset()
   // choices that reach the engine
-  useEffect(() => { set({ still: prefs.still, mouse: prefs.mouse, sense: prefs.sense }) }, [prefs.still, prefs.mouse, prefs.sense])
-  // a panel needs the pointer; when it closes, the mouse turns the head again if it did before
-  const free = phase === 'walk' && !page.sheet && !page.photo && !page.card && !page.station, had = useRef(false)
-  useEffect(() => { const v = current()?.visitor; if (!v) return; if (!free) { had.current ||= get().locked; v.unlock() } else if (had.current) { had.current = false; void v.lock() } }, [free])
+  useEffect(() => { set({ still: prefs.still, sense: prefs.sense, buzz: prefs.buzz }) }, [prefs.still, prefs.sense, prefs.buzz])
   useEffect(() => {
     if (forced) return
     const want = gradeOf(prefs.quality); if (want === tier && was.current === pinned) return
@@ -135,12 +132,11 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
       else if (d) { ev.preventDefault(); if (ev.shiftKey) { lampAt.x = Math.max(-0.95, Math.min(0.95, lampAt.x + d[0] * 0.1)); lampAt.y = Math.max(-0.95, Math.min(0.95, lampAt.y + d[1] * 0.1)); e?.lamp(lampAt.x, lampAt.y) } else e?.orbit(d[0] * 0.12, d[1] * 0.08) }
       return
     }
-    if (s !== 'walk') return
+    if (s !== 'walk' || (ev.repeat && k !== 'escape')) return // a key held down asks once
     if (k === 'enter') { const n = nearest(); if (n) { if ('piece' in n) openPiece(n.piece); else openStation(n.station) } }
     else if (k === 'escape') closeStation()
     else if (k === 'e') { if (stairs()) takeStairs(); else { const n = nearest(); if (n) { if ('piece' in n) openPiece(n.piece); else openStation(n.station) } } }
     else if (k === 'f') { if (!ev.repeat) set({ torch: !get().torch }) }
-    else if (k === 'q') { const v = current()?.visitor; if (get().locked) v?.unlock(); else void v?.lock() }
     else if (k === '1') setHour('day'); else if (k === '2') setHour('gold'); else if (k === '3') setHour('night')
     else if (k === 'm') { if (ev.shiftKey) setPage({ sheet: 'map' }); else setPrefs({ plan: !planShown(getPrefs().plan) }) } else if (k === 'l') setPage({ sheet: 'works', kept: false }); else if (k === 't') setPage({ sheet: 'todo' }); else if (k === 'k') setPage({ sheet: 'passport' }); else if (k === 'g') { if (getDesk().online) setPage({ sheet: 'book' }) } else if (k === 'p') setPage({ shoot: true }); else if (k === '?' || k === 'h') setPage({ sheet: 'options' })
   }, [])
@@ -155,7 +151,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         <div className={`ui-root${page.shoot ? ' is-photo' : ''}`} data-ui onClick={(e) => { if (e.detail && (e.target as Element).closest('.ui-hud__actions > .ui-icon-btn, .ui-hud__fold > .ui-icon-btn, .ui-map')) host.current?.querySelector('canvas')?.focus({ preventScroll: true }) }}>
           {(inside || (phase === 'film' && page.film === 'tour')) && <Hud hush={hush} />}
           {inside && <MapCard yields={phase === 'inspect' || !!page.station || !!page.sheet} />}
-          {phase === 'walk' && !page.station && <><Prompt />{!page.photo && <Hint />}{touch ? <><Stick /><Hop /></> : <Aim />}</>}
+          {phase === 'walk' && !page.station && <><Prompt />{!page.photo && <Hint />}{touch && <><Stick /><Hop /></>}</>}
           {phase === 'walk' && page.station && <StationPanel id={page.station} />}
           {phase === 'inspect' && <Inspect />}
           {phase === 'walk' && !page.station && <Drawers sheet={page.sheet} company={company} />}

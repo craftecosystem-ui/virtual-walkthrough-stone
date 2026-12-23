@@ -1,6 +1,7 @@
 'use client'
 /** Help, opened with H: how to get about, moments to have again, and everything that can be set. Laid out as in the museum of clay. */
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
+import { canBuzz } from '../engine/buzz'
 import { useT, type Key } from '../i18n'
 import { makeCard } from './Card'
 import { SheetFrame } from './Frame'
@@ -11,12 +12,12 @@ import { clock, copyLink, filmEnd, playFilm, saveView, setPage } from './session
 import { hasVoice, onVoices, Speaker } from './voice'
 
 const DESK: [Key, Key | null, string[]][] = [
-  ['keys.look', 'help.drag', []], ['keys.mouse', 'help.clickView', ['Q']], ['keys.walk', null, ['W', 'A', 'S', 'D', '↑', '↓']], ['help.turn', null, ['←', '→']], ['help.run', null, ['Shift']], ['keys.jump', null, ['Space']], ['help.swim', null, ['Space', 'C']],
-  ['help.walkTo', 'help.clickFloor', []], ['help.details', 'help.clickWork', []], ['help.nearby', null, ['E', 'Enter']], ['keys.stairs', null, ['E']], ['help.workKeys', null, ['←', '→', '+', '−', 'N']], ['torch.carry', null, ['F']], ['help.lamp', null, ['F']],
+  ['keys.look', 'help.drag', []], ['keys.walk', null, ['W', 'A', 'S', 'D', '↑', '↓']], ['help.turn', null, ['←', '→']], ['help.run', null, ['Shift']], ['keys.jump', null, ['Space']], ['help.swim', null, ['Space', 'C']],
+  ['help.walkTo', 'help.clickFloor', []], ['help.details', 'help.clickWork', []], ['help.lean', 'help.wheel', []], ['help.nearby', null, ['E', 'Enter']], ['keys.stairs', null, ['E']], ['help.workKeys', null, ['←', '→', '+', '−', 'N']], ['torch.carry', null, ['F']], ['help.lamp', null, ['F']],
   ['keys.hour', null, ['1', '2', '3']], ['help.map', null, ['M']], ['map.full', null, ['Shift', 'M']], ['help.worksTodo', null, ['L', 'T']], ['help.passBook', null, ['K', 'G']], ['help.photo', null, ['P']], ['help.tab', null, ['Tab']], ['sheet.close', null, ['Esc']],
 ]
-const TOUCH: [Key, Key][] = [['keys.look', 'help.dragFinger'], ['keys.walk', 'help.joystick'], ['help.walkTo', 'help.tapFloor'], ['keys.jump', 'help.jumpButton'], ['help.details', 'help.tapWork'], ['help.travel', 'help.tapRoom'], ['bar.film', 'help.routeButton']]
-type Flag = 'still' | 'contrast' | 'large' | 'captions' | 'labels' | 'mouse' | 'sound'
+const TOUCH: [Key, Key][] = [['keys.look', 'help.dragFinger'], ['keys.walk', 'help.joystick'], ['help.walkTo', 'help.tapFloor'], ['keys.jump', 'help.jumpButton'], ['help.details', 'help.tapWork'], ['help.lean', 'help.pinch'], ['help.travel', 'help.tapRoom'], ['bar.film', 'help.routeButton']]
+type Flag = 'still' | 'contrast' | 'large' | 'captions' | 'labels' | 'buzz' | 'sound'
 
 export function Help({ live }: { live?: ReactNode }) {
   const p = usePrefs(), { t, lang } = useT(), voice = useSyncExternalStore(onVoices, () => hasVoice(lang), () => false), [touch] = useState(coarse), shut = () => setPage({ sheet: null })
@@ -31,7 +32,7 @@ export function Help({ live }: { live?: ReactNode }) {
       <section className="ui-a11y" aria-labelledby="st-h-a"><h3 id="st-h-a" className="ui-kicker">{t('help.settings')}</h3>
         <ul className="ui-a11y__list">
           {flag('still', 'more.still', 'more.still.note')}{flag('contrast', 'help.contrast', 'help.contrast.note')}{flag('large', 'help.large', 'help.large.note')}{flag('captions', 'more.captions')}{flag('labels', 'more.labels')}
-          {!touch && <>{flag('mouse', 'more.mouse', 'more.mouse.note')}<Slide name={t('more.sense')} min={0.3} max={2.5} step={0.1} value={p.sense} disabled={!p.mouse} onChange={(sense) => setPrefs({ sense })} /></>}
+          <Slide name={t('more.sense')} min={0.3} max={2.5} step={0.1} value={p.sense} onChange={(sense) => setPrefs({ sense })} />{canBuzz() && flag('buzz', 'more.buzz', 'more.buzz.note')}
           <li className="ui-a11y__row"><span className="ui-a11y__text"><span>{t('more.language')}</span></span><LanguageSwitch /></li>
         </ul>
         <p className="ui-a11y__guide"><a href={lang === 'en' ? '/guide' : `/guide?lang=${lang}`}>{t('trouble.read')} →</a></p></section>

@@ -133,15 +133,6 @@ export const IconTour = (p: P) => (
   </Svg>
 )
 
-/** Mouse look: a mouse with a crosshair dot. */
-export const IconMouseLook = (p: P) => (
-  <Svg {...p}>
-    <rect x="7" y="3.5" width="10" height="17" rx="5" />
-    <path d="M12 3.5v5" />
-    <circle cx="12" cy="13.5" r="0.9" fill="currentColor" stroke="none" />
-  </Svg>
-)
-
 export const IconPlay = (p: P) => (
   <Svg {...p}>
     <path d="M8 5.5v13l10.5-6.5z" />

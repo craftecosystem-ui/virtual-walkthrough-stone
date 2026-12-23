@@ -1,6 +1,7 @@
 /**
  * Plays the museum the way a visitor does, with a real mouse and real keys, against a running production build:
- * mouse look, panels, running, a jump into the pool, a dive, the climb out, a sculpture opened and lit.
+ * a click on the floor and the walk there, looking by dragging, panels, running, a jump into the pool, a dive, the climb out, a sculpture
+ * opened and lit; then the same on a phone, with fingers.
  *   node scripts/look/play.mjs [http://localhost:3210] [folder for pictures]
  */
 import fs from 'node:fs'
@@ -9,7 +10,7 @@ import pp from 'puppeteer-core'
 const [base = 'http://localhost:3210', out] = process.argv.slice(2), win = process.platform === 'win32'
 if (out) fs.mkdirSync(out, { recursive: true })
 const b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, args: [...(win ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1536,800'], defaultViewport: { width: 1536, height: 730 } })
-const p = await b.newPage(), wrong = [], S = () => p.evaluate(() => { const m = window.__museum, v = m.engine.visitor, s = m.store.getState(); return { x: v.pos.x, y: v.pos.y, z: v.pos.z, yaw: v.yaw, pitch: v.pitch, wet: s.wet, locked: s.locked, phase: s.stage, open: s.open, zone: s.zone, near: s.near, floor: v.body.onFloor, expo: m.engine.expo } })
+const p = await b.newPage(), wrong = [], S = () => p.evaluate(() => { const m = window.__museum, v = m.engine.visitor, s = m.store.getState(); return { x: v.pos.x, y: v.pos.y, z: v.pos.z, yaw: v.yaw, pitch: v.pitch, wet: s.wet, locked: !!document.pointerLockElement, phase: s.stage, open: s.open, zone: s.zone, near: s.near, floor: v.body.onFloor, going: v.going, marks: v.marks.showing, cursor: m.engine.canvas.style.cursor, fov: m.engine.camera.fov, expo: m.engine.expo } })
 /** Slow machines take longer: wait for the thing itself, holding keys meanwhile, and give back what is seen last. */
 const till = async (ok, ms, keys = []) => { const end = Date.now() + ms; for (const k of keys) await p.keyboard.down(k); let q = await S(); while (!ok(q) && Date.now() < end) { await new Promise((r) => setTimeout(r, 80)); q = await S() } for (const k of keys) await p.keyboard.up(k); return q }
 const say = (ok, what, more = '') => { console.log(ok ? 'ok   ' : 'WRONG', what, more); if (!ok) wrong.push(what) }, wait = (ms) => new Promise((k) => setTimeout(k, ms)), shot = async (n) => { if (out) await p.screenshot({ path: path.join(out, n + '.jpg'), type: 'jpeg', quality: 86 }) }
@@ -19,10 +20,37 @@ try {
   // hosted Macs ask for reduced motion, and the museum obeys
   await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]); await p.evaluateOnNewDocument(() => { const was = AudioNode.prototype.connect; AudioNode.prototype.connect = function (to, ...r) { if (to instanceof AudioDestinationNode && !(this instanceof AnalyserNode)) { const e = this.context.createAnalyser(); e.fftSize = 32768; was.call(this, e); (window.__ears ??= []).push(e) } return was.call(this, to, ...r) } }) // an ear at the way out of the sound
   await p.goto(base + '/gallery?autostart&noarrival', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered' && window.__museum.engine.visitor.body, { timeout: 90000, polling: 200 }); await wait(1500)
-  await p.mouse.move(760, 420); await p.mouse.click(760, 420); let a = await till((q) => q.locked, 4000); say(a.locked, 'a click lets the mouse look')
-  await p.mouse.move(860, 400, { steps: 8 }); await wait(200); let c = await S(); say(Math.abs(c.yaw - a.yaw) > 0.05, 'moving the mouse turns the head', (c.yaw - a.yaw).toFixed(2)); await shot('1-look')
-  await p.keyboard.press('l'); await wait(500); c = await S(); say(!c.locked, 'a panel gives the pointer back'); await shot('2-works')
-  await p.keyboard.press('Escape'); await wait(700); c = await S(); say(c.locked, 'closing it takes the mouse again')
+  /** Where a point of the museum is on the screen. */
+  const seen = (q, x, y, z) => q.evaluate((x, y, z) => { const c = window.__museum.engine.camera, v = c.position.clone().set(x, y, z).project(c), r = window.__museum.engine.canvas.getBoundingClientRect(); return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height] }, x, y, z)
+  const far = (q, x, z) => Math.hypot(q.x - x, q.z - z), f1 = (v) => v.toFixed(1), where = (q) => `${f1(q.x)}, ${f1(q.z)}`
+  // the pointer is the visitor's own, always: over the floor a ring, a click leads there with a ripple
+  await p.waitForFunction(() => !window.__museum.engine.busy, { timeout: 60000, polling: 200 }).catch(() => {}); await shot('0-hint'); await go(12, 35, 0, -12); await wait(900); let a, c
+  await p.mouse.move(...await seen(p, 13, 0, 27)); c = await till((q) => q.marks.over > 0.4, 4000); say(c.marks.over > 0.4 && c.cursor === 'default', 'a ring lies on the floor under the pointer', `${c.marks.over.toFixed(2)}, ${c.cursor}`); await shot('1-ring')
+  await p.mouse.down(); await p.mouse.up(); await wait(120); await shot('1-ripple-a'); await wait(120); await shot('1-ripple-b'); await wait(200); await shot('1-ripple-c'); a = await S(); say(!!a.going && !a.locked, 'a click on the floor sets one walking, and the pointer stays free')
+  c = await till((q) => !q.going, 12000); say(!c.going && far(c, 13, 27) < 0.6, 'and leads there', where(c)); say(Math.abs(c.yaw - a.yaw) < 0.02, 'without turning the head')
+  // round the moat to its other side, dry
+  await go(18, 8.5, 270, -4); await wait(700); await p.mouse.click(...await seen(p, -18, 0, 8.5)); let wet = false, mid = null; const end = Date.now() + 45000; do { c = await S(); wet ||= c.wet !== 'dry'; if (!mid && Math.abs(c.x) < 4) { mid = c; await shot('1-round') } await wait(80) } while (c.going && Date.now() < end)
+  say(far(c, -18, 8.5) < 0.8 && !wet, 'a click across the moat leads round it', `${where(c)}, by ${mid ? where(mid) : 'nowhere'}`)
+  // the water itself: no, and to the edge
+  await go(20, 3, 270, -12); await wait(700); await p.mouse.click(...await seen(p, 12.8, -0.32, 3)); c = await till((q) => q.marks.no > 0.2, 3000); await shot('1-no'); say(c.marks.no > 0.2, 'a click on the water says no'); c = await till((q) => !q.going, 9000); say(c.wet === 'dry' && far(c, 12.8, 3) < 4.2, 'and one stops at its edge', where(c))
+  // the mark on the brightest floor there is
+  await go(20, 3, 270, -14); await wait(700); await p.mouse.click(...await seen(p, 16.2, 0, 2.4)); await wait(330); await shot('1-bright'); await till((q) => !q.going, 6000)
+  // what stops one
+  for (const [n, stop] of [['a key', () => p.keyboard.press('KeyS')], ['Esc', () => p.keyboard.press('Escape')], ['a drag', async () => { await p.mouse.down(); await p.mouse.move(700, 300, { steps: 6 }); await p.mouse.up() }]]) { await go(12, 35, 0, -12); await wait(400); await p.mouse.click(...await seen(p, 13, 0, 22)); await wait(700); a = await S(); await stop(); await wait(250); c = await S(); say(!!a.going && !c.going && far(c, 13, 22) > 5, `${n} stops the walk`, where(c)) }
+  // a drag turns the head and nothing else; the wheel leans in
+  await go(12, 35, 0, 0); await wait(400); a = await S(); await p.mouse.move(700, 400); await p.mouse.down(); await p.mouse.move(860, 380, { steps: 8 }); c = await S(); say(c.cursor === 'grabbing' && !c.locked, 'the hand closes while dragging', c.cursor); await p.mouse.up(); await wait(400); c = await S(); say(Math.abs(c.yaw - a.yaw) > 0.3 && !c.going, 'a drag turns the head', (c.yaw - a.yaw).toFixed(2))
+  for (let k = 0; k < 6; k++) { await p.mouse.wheel({ deltaY: -100 }); await wait(40) } await wait(900); a = await S(); say(a.fov < c.fov - 10, 'the wheel leans in', `${f1(c.fov)} to ${f1(a.fov)} degrees`); await shot('1-lean'); await hold(['KeyW'], 700); await wait(900); c = await S(); say(c.fov > a.fov + 10, 'and a step ends it', f1(c.fov))
+  // the same mark in the dark
+  await go(0, -48.5, 0, -14); await p.waitForFunction(() => !window.__museum.engine.busy, { timeout: 60000, polling: 200 }).catch(() => {}); await wait(1500); await p.mouse.click(...await seen(p, 1.5, 0, -55)); await wait(330); await shot('1-dark'); a = await S(); c = await till((q) => !q.going, 9000); say(!!a.going && far(c, 1.5, -55) < 0.6, 'a click leads on in the dark hall', where(c))
+  // to a work: up to it, face to face, and it opens; asked twice, it opens at once
+  const W = await p.evaluate(() => { const q = [...window.__museum.engine.placed.values()].find((k) => k.slot.id === 'court-axis'); return { x: q.slot.x, y: q.slot.y + q.piece.height / 2, z: q.slot.z, id: q.piece.id } })
+  await go(3, 34, 350, 0); await wait(900); await p.mouse.move(...await seen(p, W.x, W.y, W.z)); c = await till((q) => q.near === W.id, 3000); say(c.near === W.id && c.cursor === 'pointer', 'the pointer names the work it is on', `${c.near}, ${c.cursor}`); await shot('1-over'); await p.mouse.down(); await p.mouse.up(); await wait(500); a = await S(); say(!!a.going && a.phase === 'walk', 'a click on it sets one walking')
+  c = await till((q) => q.phase === 'inspect', 25000); say(c.open === W.id && far(c, W.x, W.z) < 7, 'up to the work, which opens', `${where(c)}, ${c.open}`); await wait(1500); await shot('1-arrived'); await p.keyboard.press('Escape'); await wait(1000); c = await S(); say(c.phase === 'walk' && !c.locked, 'Esc puts it down and the pointer was never gone'); await shot('1-before')
+  await go(3, 34, 350, 0); await wait(700); const at = await seen(p, W.x, W.y, W.z); await p.mouse.click(...at); await wait(120); await p.mouse.click(...at); c = await till((q) => q.phase === 'inspect', 2500); say(c.phase === 'inspect' && far(c, 3, 34) < 4, 'a second click opens it from where one is', where(c)); await p.keyboard.press('Escape'); await wait(900)
+  // the works' own panel comes and goes beside a free pointer
+  await p.keyboard.press('l'); await wait(500); await shot('2-works'); await p.keyboard.press('Escape'); await wait(700); c = await S(); say(!c.locked && !(await p.$('.ui-crosshair')), 'nothing takes the pointer, and no dot stands in the picture')
+  // a gamepad, as the browser would report it
+  await go(12, 35, 0, 0); await wait(400); a = await S(); await p.evaluate(() => { const g = (window.__pad = { connected: true, mapping: 'standard', axes: [0, -0.8, 0.6, 0], buttons: [...Array(17)].map(() => ({ pressed: false })) }); navigator.getGamepads = () => [g]; dispatchEvent(new Event('gamepadconnected')) }); await wait(1200); c = await S(); say(far(c, a.x, a.z) > 0.8 && c.yaw - a.yaw > 0.3, 'the sticks of a gamepad walk and look', `${f1(far(c, a.x, a.z))} m, ${(c.yaw - a.yaw).toFixed(2)}`); await p.evaluate(() => { window.__pad.connected = false }); await wait(300)
   if (process.env.HIDE) await p.addStyleTag({ content: `${process.env.HIDE} { display: none !important }` }) // the walk without a part of the interface, to tell what it costs
   await go(8, 34, 0, 0); await wait(700); a = await S()
   // how the first steps in a room go, frame by frame, and what the page was busy with
@@ -60,5 +88,16 @@ try {
     await wait(there ? 7500 : 2500); const at = await p.evaluate(() => { const m = window.__museum, s = m.store.getState(), v = m.engine.visitor.pos; return { x: v.x, y: v.y, z: v.z, up: m.engine.life.aloft, flock: m.engine.life.where, hour: s.hour, playing: m.engine.film.playing } })
     say(hit && at.hour === hour && (there ? there(at) && !at.playing : at.playing), `again: ${name}`, JSON.stringify(at)); await shot('7-' + name.toLowerCase().replaceAll(' ', '-'))
   }
+  await p.close()
+  // a phone: fingers
+  const m = await b.newPage(); m.on('pageerror', (e) => { console.log('page error', e.message.slice(0, 300)); wrong.push('page error on a phone') }); await m.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await m.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]); await m.evaluateOnNewDocument(() => { localStorage.removeItem('stone.prefs') /* somebody new */; window.__buzz = []; navigator.vibrate = (t) => (window.__buzz.push(t), true) })
+  await m.goto(base + '/gallery?hour=day&autostart&noarrival', { waitUntil: 'domcontentloaded' }); await m.waitForFunction(() => window.__museum?.store.getState().phase === 'entered' && window.__museum.engine.visitor.body, { timeout: 120000, polling: 200 }); await wait(3500); const snap = async (n) => { if (out) await m.screenshot({ path: path.join(out, n + '.jpg'), type: 'jpeg', quality: 86 }) }; await snap('8-phone-hint')
+  const T = () => m.evaluate(() => { const e = window.__museum.engine, v = e.visitor, s = window.__museum.store.getState(); return { x: v.pos.x, z: v.pos.z, yaw: v.yaw, going: v.going, phase: s.stage, open: s.open, fov: e.camera.fov, dist: e.inspect?.dist, buzz: window.__buzz.length } }), until = async (ok, ms) => { const end = Date.now() + ms; let q = await T(); while (!ok(q) && Date.now() < end) { await wait(80); q = await T() } return q }
+  await m.evaluate(() => window.__museum.teleport(12, 35, 0, -12)); await wait(1200); await m.touchscreen.tap(...await seen(m, 12.4, 0, 28)); await wait(260); await snap('8-phone-ripple'); a = await T(); c = await until((q) => !q.going, 12000); say(!!a.going && far(c, 12.4, 28) < 0.6, 'a tap on the floor leads there on a phone', where(c)); say(c.buzz > 0, 'with a tremor', String(c.buzz))
+  const hand = await m.createCDPSession(), touch = (type, ...pts) => hand.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) })
+  a = await T(); await touch('touchStart', [200, 400]); for (let k = 1; k <= 8; k++) { await touch('touchMove', [200 + k * 14, 400]); await wait(16) } await touch('touchEnd'); await wait(400); c = await T(); say(Math.abs(c.yaw - a.yaw) > 0.3 && !c.going, 'a finger dragged turns the head', (c.yaw - a.yaw).toFixed(2))
+  const pinch = async (y) => { await touch('touchStart', [180, y], [210, y]); for (let k = 1; k <= 8; k++) { await touch('touchMove', [180 - k * 9, y], [210 + k * 9, y]); await wait(16) } await touch('touchEnd'); await wait(700) }
+  a = await T(); await pinch(400); c = await T(); say(c.fov < a.fov - 8 && !c.going, 'two fingers lean in', `${f1(a.fov)} to ${f1(c.fov)}`)
+  await m.evaluate(() => window.__museum.engine.openPiece('durga')); await wait(2500); a = await T(); await snap('8-phone-work'); await pinch(220); c = await T(); say(c.dist < a.dist * 0.8, 'and bring a work in the hand nearer', `${a.dist?.toFixed(2)} to ${c.dist?.toFixed(2)}`); await snap('8-phone-near')
 } finally { await b.close() }
 console.log(wrong.length ? `${wrong.length} wrong` : 'all right'); process.exitCode = wrong.length ? 1 : 0
