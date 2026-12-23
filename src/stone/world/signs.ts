@@ -1,6 +1,6 @@
 /** Where a room's name is cut into the wall beside the way to it, at the height of the eyes: one on either side of every door between two rooms, and at the foot and the head of every stair. Found from the plan, so that they move with it. No three.js in here. */
 import { outline, polar, type Pt } from './outline'
-import { cleftHalf, cleftX, LAYOUT, MONO, MUSEUM, type ZoneId } from './plan'
+import { cleftHalf, cleftX, LAYOUT, MONO, MUSEUM, SLOTS, type ZoneId } from './plan'
 import { C2, CELL, CELLS } from './north'
 
 export interface Sign { id: string; /** the room it hangs in */ zone: ZoneId; /** the room it names */ to: ZoneId; /** a storey of the same room, named by the stair that leads there: the ledge over the Descent */ place?: string; /** the middle of the plate, on the wall */ x: number; y: number; z: number; /** which way it faces, degrees */ yaw: number }
@@ -15,7 +15,8 @@ function beside(room: string, [x, z]: Pt, [u, v]: Pt, w: number, floor: number):
     const d = side * (w / 2 + BESIDE + PLATE + more), a: Pt = [x - v * d, z + u * d]; let t = -3.2; while (t < 4 && !r.out.holds(a[0] + u * t, a[1] + v * t, 0.02)) t += 0.1
     if (t >= 4) continue; while (t < 6 && r.out.holds(a[0] + u * t, a[1] + v * t, 0.02)) t += 0.02
     const X = a[0] + u * t, Z = a[1] + v * t
-    // not over another opening
+    // not behind a stand, nor over another opening
+    if (SLOTS.some((s) => Math.abs(s.y - floor) < 2.5 && Math.hypot(s.x - X, s.z - Z) < s.r + 0.45)) continue
     if (t < 6 && ![-1, 0, 1].some((k) => doors.some((s) => s.out.holds(X - v * k * PLATE + u * 0.05, Z + u * k * PLATE + v * 0.05) && Math.abs(s.floors(X, Z)[0] - floor) < 2))) return { zone: r.zone, x: X, y: floor + RAISE, z: Z, yaw: (Math.atan2(-u, v) * 180) / Math.PI }
   }
   return null
