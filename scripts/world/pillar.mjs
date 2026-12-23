@@ -10,8 +10,13 @@ import * as P from '../../src/stone/world/plan.ts'
 
 export const RELIEFS = path.resolve(import.meta.dirname, '../out/relief'), TILE = [[1.84, 2.6], [1.84, 2.6], [1.84, 2.6], [1.38, 2.3], [1.38, 2.3], [1.3, 2.25], [4.4, 4.6], [2.4, 0.8]]
 const LOW = -0.12, HIGH = 0.06, N = 512, sheets = new Map()
-/** Metres the stone stands proud at a place of a sheet (u to the right, v up, 0..1); nought when the sheets have not been drawn. */
-export function proud(k, u, v) {
+/** Metres the stone stands proud at a place of a sheet (u to the right, v up, 0..1), averaged over r metres either way, so that a mesh is only asked for what its points can follow. */
+export function proud(k, u, v, r = 0) {
+  if (!r) return spot(k, u, v)
+  const n = 3, [w, h] = TILE[k]; let s = 0, t = 0; for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const g = Math.exp(-(i * i + j * j) / (n * n) * 2); s += g * spot(k, u + (i / n) * (r / w), Math.min(1, Math.max(0, v + (j / n) * (r / h)))); t += g } return s / t
+}
+/** The same at one point; nought when the sheets have not been drawn. */
+function spot(k, u, v) {
   if (!sheets.has(k)) { const f = path.join(RELIEFS, `relief-${k}.u16`); sheets.set(k, fs.existsSync(f) ? new Uint16Array(new Uint8Array(fs.readFileSync(f)).buffer) : null) }
   const d = sheets.get(k); if (!d) return 0
   const x = (((u % 1) + 1) % 1) * N - 0.5, y = Math.min(N - 1.001, Math.max(0, (1 - v) * N - 0.5)), i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, g = (p, q) => d[(j + q) * N + ((i + p + N) % N)]
@@ -49,7 +54,7 @@ const along = (y) => { const { y: Y, t } = LENGTH; let lo = 0, hi = Y.length - 1
 export const CHART = { w: 7.2, h: LENGTH.t.at(-1) }
 
 /** One pillar. `col`, `row`: metres between points; `error`: how far the thinned stone may stray; nothing thinned when it is 0. */
-export async function pillar({ col, row, error, carve = true }) {
+export async function pillar({ col, row, error, carve = true, soft = Math.max(0.016, col * 0.8) }) {
   const R = rows(row), at = [], near = (list, a) => list.some((b) => Math.abs(a - b) < 0.004); { const fixed = [0, 0.006, 0.013, 0.022, 0.035].flatMap((d) => [-Q + d, Q - d]).concat([-1, 1].flatMap((s) => [-0.024, -0.011, 0, 0.011, 0.024].map((d) => s * (Q / 2) + d))), n = Math.max(8, Math.round(1.7 / col)); for (let i = 0; i <= n; i++) { const a = Math.atan(lerp(-1, 1, i / n)); if (!near(fixed, a)) fixed.push(a) } at.push(...(col > 0.2 ? fixed.filter((a) => Math.abs(Math.abs(a) - Q) < 1e-9 || Math.abs(Math.abs(a) - Q + 0.022) < 1e-9 || Math.abs(Math.abs(a) - Q / 2) < 1e-9 || Math.abs(a) < 1e-9) : fixed).sort((a, b) => a - b)) }
   const p = [], n = [], tan = [], uv = [], orn = [], idx = []
   const zones = []; { const cuts = [0, ...CARVED.flatMap((c) => [c[0], c[1]]), 11]; for (let k = 0; k < cuts.length - 1; k++) if (cuts[k + 1] > cuts[k]) zones.push([cuts[k], cuts[k + 1], CARVED.find((c) => c[0] === cuts[k]) ?? null]) }
@@ -59,7 +64,7 @@ export async function pillar({ col, row, error, carve = true }) {
       const A = a + f * 2 * Q, e = 1e-3, q = bare(j, t, A), l = bare(j, t, A - e), r = bare(j, t, A + e), dn = t > 0 ? bare(j, t - 0.02, A) : j > 0 ? bare(j - 1, 0.8, A) : q, up = t < 0.98 ? bare(j, t + 0.02, A) : q
       const s = [r[0] - l[0], 0, r[2] - l[2]], v = [up[0] - dn[0], up[1] - dn[1], up[2] - dn[2]]; let m = [s[1] * v[2] - s[2] * v[1], s[2] * v[0] - s[0] * v[2], s[0] * v[1] - s[1] * v[0]]; const ml = Math.hypot(...m) || 1; m = m.map((x) => x / ml); const sl = Math.hypot(...s) || 1
       let u = 0, w = 0, d = 0
-      if (cut) { w = (y - y0) / (y1 - y0); u = k < 3 ? 0.5 + Math.tan(a) * q[3] / 1.84 : k === 7 ? 0.5 + Math.tan(a) / 2 : (a + Q) / (2 * Q) + cut[3]; if (carve) { const edge = Math.min(1, (Q - Math.abs(a)) / 0.05), first = k < 3 ? 0 : k < 5 ? 3 : k; d = lerp(proud(first, u, w), proud(k, u, w), edge) * Math.min(1, Math.min(y - y0, y1 - y) / 0.012 + 1e-9) } } // one stone round the corner and at each end
+      if (cut) { w = (y - y0) / (y1 - y0); u = k < 3 ? 0.5 + Math.tan(a) * q[3] / 1.84 : k === 7 ? 0.5 + Math.tan(a) / 2 : (a + Q) / (2 * Q) + cut[3]; if (carve) { const edge = Math.min(1, (Q - Math.abs(a)) / 0.05), first = k < 3 ? 0 : k < 5 ? 3 : k; d = lerp(proud(first, u, w, soft), proud(k, u, w, soft), edge) * Math.min(1, Math.min(y - y0, y1 - y) / 0.012 + 1e-9) } } // one stone round the corner and at each end
       p.push(q[0] + m[0] * d, q[1] + m[1] * d, q[2] + m[2] * d); n.push(...m); tan.push(s[0] / sl, 0, s[2] / sl); uv.push(((across(a) + 0.5 + f) / 4) * CHART.w, along(y)); orn.push(u, w, k)
     }
     const c = at.length; for (let j = 0; j < rs.length - 1; j++) for (let i = 0; i < c - 1; i++) { const a = base + j * c + i; idx.push(a, a + 1, a + c + 1, a, a + c + 1, a + c) }

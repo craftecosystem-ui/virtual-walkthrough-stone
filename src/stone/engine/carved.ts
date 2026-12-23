@@ -36,7 +36,8 @@ export class Carved {
       const [light, cut, ...stones] = await Promise.all([ktx.loadAsync('/world/' + (small ? r.lightSmall : r.light)), ktx.loadAsync('/world/' + (small ? r.reliefSmall : r.relief)), ...r.copies.map((c) => glb.loadAsync('/world/' + c.file))])
       for (const t of [light, cut]) { t.colorSpace = THREE.NoColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true }
       light.anisotropy = 2; cut.wrapS = THREE.RepeatWrapping; cut.anisotropy = small ? 4 : 8
-      u.uLit.value = light; u.uCut.value = cut; (u.uMost.value as THREE.Vector4).fromArray(r.most); u.uMapped.value = 1
+      // new holders, for the old ones are shared with every other room
+      u.uLit = { value: light }; u.uCut = { value: cut }; u.uMost = { value: new THREE.Vector4().fromArray(r.most) }; u.uMapped = { value: 1 }
       stones.forEach((s, k) => {
         const from = (s.scene.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry, g = new THREE.InstancedBufferGeometry(), n = r.standing.length, at = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage), off = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage)
         g.index = from.index; for (const [name, a] of Object.entries(from.attributes)) g.setAttribute(name, a); g.setAttribute('aAt', at); g.setAttribute('aOff', off); g.instanceCount = 0
