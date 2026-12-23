@@ -12,10 +12,12 @@ import { ashlar, land, marble, paving, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
 
 const T = P.RIM, y = T.y, H = P.mountainY
-/** A stone as it lies: what is left of a block when a dozen faces have broken off it, each flat. */
-export function boulder(c, x, yy, z, [a, b, d], seed, mat = land, turn = hash(seed) * 6.28, fineness = 16) {
-  const C = Math.cos(turn), S = Math.sin(turn), planes = [...Array(13)].map((_, k) => { const t = hash(seed * 1.7 + k * 3.1) * 6.283, y = hash(seed * 2.3 + k * 5.7) * 2 - 1, r = Math.sqrt(1 - y * y); return [r * Math.sin(t), y, r * Math.cos(t), 0.72 + 0.28 * hash(seed * 4.1 + k * 2.9)] })
-  c.patch((u, v) => { const p = u * Math.PI * 2, t = (v - 0.5) * Math.PI, D = [Math.cos(t) * Math.sin(p), Math.sin(t), Math.cos(t) * Math.cos(p)]; let r = 1.12; for (const [i, j, k, e] of planes) { const q = i * D[0] + j * D[1] + k * D[2]; if (q > 0.05) r = Math.min(r, e / q) } const X = D[0] * a * r, Q = D[2] * d * r; return [x + X * C - Q * S, yy + D[1] * b * r, z + X * S + Q * C] }, fineness, Math.round(fineness * 0.56), mat, { flat: true })
+/** A stone as it lies: what is left of a block when a dozen faces have broken off it, their edges worn round and their surfaces rough. */
+export function boulder(c, x, yy, z, [a, b, d], seed, mat = land, turn = hash(seed) * 6.28, fineness = Math.max(18, Math.min(44, Math.round(Math.max(a, d) * 30)))) {
+  const C = Math.cos(turn), S = Math.sin(turn), big = Math.max(a, d), planes = [...Array(15)].map((_, k) => { const t = hash(seed * 1.7 + k * 3.1) * 6.283, y = hash(seed * 2.3 + k * 5.7) * 2 - 1, r = Math.sqrt(1 - y * y); return [r * Math.sin(t), y, r * Math.cos(t), 0.70 + 0.28 * hash(seed * 4.1 + k * 2.9)] })
+  const rough = (p) => (Math.sin(p[0] * 5.1 + seed) * Math.sin(p[1] * 6.3 + seed * 1.3) * Math.sin(p[2] * 5.7 + seed * 2.1) * 0.05 + Math.sin(p[0] * 13 + p[1] * 9 + seed) * Math.sin(p[2] * 14 - p[1] * 11) * 0.02)
+  // the nearest face wins, but not sharply: where two meet the edge is rubbed off
+  c.patch((u, v) => { const p = u * Math.PI * 2, t = (v - 0.5) * Math.PI, D = [Math.cos(t) * Math.sin(p), Math.sin(t), Math.cos(t) * Math.cos(p)]; let sum = 1.12 ** -26; for (const [i, j, k, e] of planes) { const q = i * D[0] + j * D[1] + k * D[2]; if (q > 0.05) sum += (e / q) ** -26 } const r = sum ** (-1 / 26) * (1 + rough(D)), X = D[0] * a * r, Q = D[2] * d * r; return [x + X * C - Q * S, yy + D[1] * b * r, z + X * S + Q * C] }, fineness, Math.round(fineness * 0.6), mat, { thin: 0.006 + 0.006 * big })
 }
 export function carve(Z) {
   const c = Z.terrain, sides = [[[T.x0, T.z0], [T.x0, T.z1]], [[T.x0, T.z1], [T.x1, T.z1]], [[T.x1, T.z1], [T.x1, T.z0]], [[T.x1, T.z0], [T.x0, T.z0]]] // the open air to the right hand

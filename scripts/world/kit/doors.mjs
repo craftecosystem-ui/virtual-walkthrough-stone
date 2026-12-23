@@ -8,9 +8,9 @@ import { hash } from './vec.mjs'
 /** A horseshoe window of a cave front, standing on height y: a ribbed hood, somebody or an open lotus in it, a leaf on its crown. Returns how high it reaches. */
 export function kudu(c, f, q, y, r, { mat = sandstone, name = null, near = true, seed = 1 } = {}) {
   const m = y + r * 0.74, n = near ? 26 : 12, A = (u) => -0.76 + (Math.PI + 1.52) * u, p = (d, a, e) => f.at(q + Math.cos(a) * d, m + Math.sin(a) * d, e), S = [[1.04, -0.03], [1.03, 0.16], [0.97, 0.2], [0.9, 0.17], [0.88, 0.13], [0.8, 0.13], [0.78, 0.17], [0.72, 0.15], [0.7, -0.03]]
-  c.patch((u, _, __, k) => p(r * S[k][0], A(u), S[k][1] * Math.min(1, r * 1.6)), n, S.length - 1, mat, { flip: true })
+  c.patch((u, _, __, k) => p(r * S[k][0], A(u), S[k][1] * Math.min(1, r * 1.6)), n, S.length - 1, mat)
   for (const s of [-1, 1]) c.patch((u, v) => { const a = A(s > 0 ? 0 : 1), x = Math.cos(a) * r, w = r * 0.42 * u; return f.at(q + x * 0.86 + s * w * (1 - 0.3 * v), m + Math.sin(a) * r * 0.86 - r * 0.02 + r * 0.26 * v * (1 - u * u * 0.6), 0.13 - 0.05 * u) }, 4, 3, mat, { flip: s < 0 }) // its feet curl outward
-  c.patch((u, v) => { const a = 2 * Math.PI * u; return f.at(q + Math.cos(a) * r * 0.76 * v, m + Math.sin(a) * r * 0.76 * v, 0.004) }, n, 1, mat)
+  c.patch((u, v) => { const a = 2 * Math.PI * u; return f.at(q + Math.cos(a) * r * 0.76 * v, m + Math.sin(a) * r * 0.76 * v, 0.004) }, n, 1, mat, { flip: true })
   if (name) { const { w: W, h: H } = heightOf(name), h = r * 1.12, w = Math.min(r * 1.06, (h * W) / H); figure(c, name, f.at(q, m - r * 0.56, 0.01), f.R, f.F, w, mat, { fine: near ? 0.026 : 0.05, error: near ? 0.006 : 0.014 }) }
   else for (const [k, [R, d]] of [[0.62, 0.03], [0.4, 0.06], [0.18, 0.09]].entries()) c.patch((u, v) => { const a = Math.PI * 2 * u, t = r * R * v * (0.82 + 0.18 * Math.abs(Math.cos(a * (4 - k)))); return f.at(q + Math.sin(a) * t, m + Math.cos(a) * t, d + [0.02, 0.012, 0.03, 0.018, -0.03][Math.round(v * 4)]) }, near ? 40 : 16, 4, mat)
   c.patch((u, v) => p(r * (1 + (0.42 + 0.06 * hash(seed)) * v * Math.sin(Math.PI * u) ** 0.8), Math.PI / 2 - 0.3 + 0.6 * u, (0.14 - 0.06 * v) * Math.min(1, r * 1.6)), 8, 3, mat, { flip: true })
