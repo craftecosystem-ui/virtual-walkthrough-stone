@@ -100,6 +100,7 @@ export class Post {
   }
   /** Set the camera a fraction of a pixel aside for this frame, and put it back. Everything drawn between the two is one look. */
   aside(cam: THREE.PerspectiveCamera) {
+    cam.updateMatrixWorld() // where it is now, not where it was drawn last
     const halton = (i: number, b: number) => { let f = 1, q = 0; while (i > 0) { f /= b; q += f * (i % b); i = Math.floor(i / b) } return q }, e = cam.projectionMatrix.elements, n = (this.backs.n = (this.backs.n % 32) + 1)
     this.jitter.set(halton(n, 2) - 0.5, halton(n, 3) - 0.5); this.backs.now.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
     e[8] -= (2 * this.jitter.x) / this.scene.width; e[9] -= (2 * this.jitter.y) / this.scene.height; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
