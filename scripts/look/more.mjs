@@ -28,6 +28,12 @@ async function visit(link, { still = false, phone = false, quality = 'low' } = {
 }
 const look = (p, stage, ms) => p.until((s) => document.querySelector('.st-guide')?.dataset.stage === s, ms, stage)
 const PARTS = {
+  async home() {
+    const p = await b.newPage(); for (const [w, h, n] of [[1280, 900, 'home'], [390, 844, 'home-phone']]) {
+      await p.setViewport({ width: w, height: h }); await p.goto(`${base}/`, { waitUntil: 'load' }); const el = await p.waitForSelector('.lp-exp__grid'); await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 120)) } }); await wait(2500)
+      const bad = await p.evaluate(() => [...document.querySelectorAll('.lp-feature')].filter((f) => !f.querySelector('img')?.naturalWidth).map((f) => f.querySelector('h3')?.textContent)); say(!bad.length, `${n}: every card has its picture`, bad.join(', ')); await el.screenshot({ path: `${out}/more-${n}.jpg`, type: 'jpeg', quality: 80 })
+    } await p.close()
+  },
   async tour() {
     const p = await visit('guided=2&lang=en'); say(await look(p, 'look', 60000), 'the tour starts', await p.words('.ui-tour__title')); await wait(1500); await p.shot('tour-stop')
     const a = await p.at(); say(await p.press('Next stop'), 'next is there'); await wait(600); say((await p.$eval('.st-guide', (n) => n.dataset.stage)) === 'walk', 'it walks on'); await p.shot('tour-walk')
