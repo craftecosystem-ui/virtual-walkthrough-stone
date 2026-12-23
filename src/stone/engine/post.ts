@@ -44,7 +44,7 @@ export class Post {
   private s = new THREE.Scene()
   private m: Record<'ao' | 'down' | 'up' | 'final' | 'eye', THREE.RawShaderMaterial>
   /** Every frame is whole in itself: edges are smoothed by the graphics chip, four looks to a pixel, and nothing is carried over from the frame before, so nothing can trail or flicker behind a thing that turns. */
-  readonly samples = 4
+  samples: number
   private eyes: THREE.WebGLRenderTarget[] = []
   /** Jump straight to the right brightness: after a cut, or before a photograph. */
   snap = true
@@ -62,7 +62,8 @@ export class Post {
   wb = new THREE.Vector3(1, 1, 1)
   /** The brightness the eye has settled on, one texel, for anything that must undo it. */
   get seen() { return this.eyes[0].texture }
-  constructor(private gl: THREE.WebGLRenderer, private tier: Tier) {
+  constructor(private gl: THREE.WebGLRenderer, private tier: Tier, samples = 4) {
+    this.samples = samples
     const T = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false } as const
     this.scene = new THREE.WebGLRenderTarget(4, 4, { ...T, depthBuffer: true, samples: this.samples, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) })
     this.ao = new THREE.WebGLRenderTarget(4, 4, { ...T, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })

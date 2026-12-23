@@ -17,6 +17,7 @@ export const hi: Words = {
     'entry.footer': 'भारत की पत्थर की परंपराएँ',
     'entry.presentedBy': 'प्रस्तुतकर्ता',
     'entry.logoIit': 'भारतीय प्रौद्योगिकी संस्थान खड़गपुर',
+    'entry.works': 'हर मूर्ति पूरी की पूरी लाई जा रही है',
     'entry.light': 'रोशनी तैयार हो रही है',
     'entry.step.rooms': 'कृतियाँ',
     'entry.step.light': 'रोशनी',

@@ -43,7 +43,7 @@ let back: { x: number; y: number; z: number; yaw: number; pitch: number } | null
 export default function StoneApp({ exhibition }: { exhibition?: string }) {
   const host = useRef<HTMLDivElement>(null), phase = useStone((s) => s.phase), prefs = usePrefs(), page = usePage(), { t, lang } = useT()
   const [q] = useState(() => new URLSearchParams(location.search)), forced = q.get('quality') as Tier | null
-  const [tier, setTier] = useState<Tier>(() => (forced && ['low', 'medium', 'high'].includes(forced) ? forced : gradeOf(prefs.quality))), pinned = !!forced || prefs.quality === 'ultra', [again, setAgain] = useState(false), was = useRef(pinned), hold = useRef(pinned)
+  const [tier, setTier] = useState<Tier>(() => (forced && ['low', 'medium', 'high'].includes(forced) ? forced : gradeOf(prefs.quality))), /* a setting the visitor picked is drawn as picked; only the museum's own choice may give way to a slow machine */ pinned = !!forced || prefs.quality !== 'auto', [again, setAgain] = useState(false), was = useRef(pinned), hold = useRef(pinned)
   const [trouble, setTrouble] = useState<'none' | 'nogl' | 'lost' | 'load'>(() => (hasGL() ? 'none' : 'nogl')), [round, setRound] = useState(0), [sound, setSound] = useState<Sound | null>(null), [touch] = useState(() => matchMedia('(pointer: coarse)').matches)
   const shots = q.has('shots'), hush = q.has('preview') // the curator's studio frames this page beside the form: it stays silent
 

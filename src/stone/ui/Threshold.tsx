@@ -31,7 +31,7 @@ function Frame({ state = '', children, label = 'ui-entry-title' }: { state?: str
 const STEPS: Key[] = ['entry.step.rooms', 'entry.step.light', 'entry.step.ready']
 /** The door. Server-rendered first, so there is something to read while the mountain loads. */
 export function Shell({ progress, children, leaving }: { progress: number; children?: ReactNode; leaving?: boolean }) {
-  const { t, lang } = useT(), pct = Math.round(progress * 100), step = progress >= 1 ? 2 : progress > 0.8 ? 1 : 0, label = t(progress >= 1 ? 'entry.step.ready' : step ? 'entry.light' : 'door.opening'), { still } = usePrefs(), [touch, setTouch] = useState(false), [slow, setSlow] = useState(0), open = progress >= 1
+  const { t, lang } = useT(), pct = Math.round(progress * 100), step = progress >= 1 ? 2 : progress > 0.9 ? 1 : 0, label = t(progress >= 1 ? 'entry.step.ready' : step ? 'entry.light' : progress > 0.3 ? 'entry.works' : 'door.opening'), { still } = usePrefs(), [touch, setTouch] = useState(false), [slow, setSlow] = useState(0), open = progress >= 1
   useEffect(() => { const a = setTimeout(() => setTouch(matchMedia('(pointer: coarse)').matches), 0), b = setTimeout(() => setSlow(1), 9000), c = setTimeout(() => setSlow(2), 22000); return () => { clearTimeout(a); clearTimeout(b); clearTimeout(c) } }, [])
   return (
     <Frame state={`${leaving ? ' is-leaving' : ''}${open ? ' is-ready' : ''}${still ? ' is-still' : ''}`}>

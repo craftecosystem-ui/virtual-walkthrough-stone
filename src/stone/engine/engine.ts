@@ -32,10 +32,10 @@ interface Chunk { zone: P.ZoneId | 'terrain' | 'land'; mesh: THREE.Object3D; dep
 interface Manifest { chunks: Record<string, { file: string; verts: number; indices: number; lo: number[]; hi: number[]; ext: number }>; probes: Record<string, number[][]>; albedo: number[][] }
 export interface Placed { piece: Piece; slot: P.Slot; root: THREE.Group; far: THREE.Object3D | null; near: THREE.Object3D | null; full: THREE.Object3D | null; uniforms: U; state: 0 | 1 | 2 | 3; radius: number; /** what touches the stand, as shown: centre x and z, half-width, half-depth */ foot: [number, number, number, number] | null; height: number; fade: number; used: number }
 
-const TIERS: Record<Tier, { dpr: number; sun: number; cube: number; mirror: number; near: number; full: number; keep: number; samples: boolean }> = {
-  low: { dpr: 1, sun: 2048, cube: 64, mirror: 0, near: 9, full: 0, keep: 0, samples: false },
-  medium: { dpr: 1.25, sun: 4096, cube: 128, mirror: 0.5, near: 15, full: 3.5, keep: 2, samples: true },
-  high: { dpr: 2, sun: 4096, cube: 256, mirror: 0.75, near: 24, full: 8, keep: 5, samples: true },
+const TIERS: Record<Tier, { dpr: number; sun: number; cube: number; mirror: number; near: number; full: number; keep: number; /** looks to a pixel at the edge of things */ samples: number }> = {
+  low: { dpr: 1, sun: 2048, cube: 64, mirror: 0, near: 9, full: 0, keep: 0, samples: 2 },
+  medium: { dpr: 1.25, sun: 4096, cube: 128, mirror: 0.5, near: 15, full: 3.5, keep: 2, samples: 4 },
+  high: { dpr: 2, sun: 4096, cube: 256, mirror: 0.75, near: 24, full: 8, keep: 5, samples: 4 },
 }
 /** Exposure of an adapted eye in each room, per hour: stepping out of the dark into the court is meant to dazzle. */
 const EXPO: Record<P.ZoneId, [number, number, number]> = { rim: [1.35, 2.0, 26], cleft: [11, 15, 60], court: [2.3, 2.7, 26], sanctum: [11, 11, 12], hall: [8.5, 9, 11], nave: [14, 12, 14], marble: [4.4, 4.8, 6], workshop: [9.5, 10, 12], bazaar: [7, 7.5, 9], stepwell: [1.9, 2.5, 22], frieze: [7, 7.5, 10], colossus: [2.1, 2.7, 24], star: [8.5, 8.5, 10] }
@@ -134,7 +134,7 @@ export class Engine {
       uShD: { value: new THREE.Matrix4() }, uShG: { value: new THREE.Matrix4() }, uMapD: { value: null }, uMapG: { value: null }, uRock: { value: null }, uRockN: { value: null }, uCarve: { value: null }, uPanel: { value: null }, ...waterUniforms(), ...rainUniforms(),
     }
     LITE = tier !== 'high'
-    this.post = new Post(this.gl, tier)
+    this.post = new Post(this.gl, tier, TIERS[tier].samples)
     this.visitor = new Visitor(this)
     this.wet = new Water(this, this.u); this.u.uBehind.value = this.wet.behind.texture; this.u.uBehindZ.value = this.wet.behind.depthTexture
     this.film = new Film(this)
@@ -146,7 +146,7 @@ export class Engine {
   /* -------------------------------------------------------------- loading */
 
   async load(pieces: Piece[], onProgress: (n: number) => void) {
-    let done = 0; const total = 3 + Object.keys(P.SEES).length + 3, tick = <T,>(p: Promise<T>) => p.then((x) => { onProgress(++done / total); return x })
+    let done = 0; const total = 3 + Object.keys(P.SEES).length + 3, tick = <T,>(p: Promise<T>) => p.then((x) => { onProgress((++done / total) * 0.3); return x })
     const man = (this.man = await fetch('/world/manifest.json').then((r) => r.json()) as Manifest)
     await MeshoptDecoder.ready
     const touch = fetch('/world/touch.bin').then((r) => { if (!r.ok) throw new Error('touch.bin ' + r.status); return r.arrayBuffer() }).then(openCollider)
@@ -163,7 +163,9 @@ export class Engine {
     this.to = HOURS[get().hour]; this.applyHour(this.to, 1)
     this.gl.compile(this.scene, this.camera)
     for (const z of Object.keys(CUBES) as P.ZoneId[]) this.queueCube(z)
-    onProgress(1)
+    // every sculpture is brought to this device before the doors open, so that none is met half made
+    await this.download((k) => onProgress(0.3 + 0.6 * k)); if (this.dead) return
+    await this.furnish((k) => onProgress(0.9 + 0.1 * k)); onProgress(1)
   }
 
   private async pixels(url: string, w: number, h: number) {
@@ -472,11 +474,28 @@ export class Engine {
     for (const q of spare.slice(0, Math.max(0, held.length + (best ? 1 : 0) - T.keep))) { this.free(q.full!); q.full = null; if (q.near) q.near.visible = true }
     if (best && held.length - spare.length < T.keep + (this.inspect ? 1 : 0)) void this.fetchPiece(best, 'full')
   }
+  private urlOf(q: Placed, lod: 'far' | 'near' | 'full') { const m = q.piece.model; return m.endsWith('.glb') ? m : `${m}${lod === 'near' ? '' : '.' + lod}.glb` }
+  /** The files of the sculptures, still packed, held for the whole visit: about a hundred megabytes that then never have to be waited for. */
+  private packed = new Map<string, ArrayBuffer>()
+  /** Fetch every sculpture's files, small ones first. A visitor saving data gets them as they walk instead, and so does a small device beyond the distant copies. One that fails is tried again when it is met. */
+  private async download(onProgress: (k: number) => void) {
+    if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return
+    const all = [...this.placed.values()], urls = [...new Set([...all.map((q) => this.urlOf(q, 'far')), ...(this.tier === 'low' ? [] : all.map((q) => this.urlOf(q, 'near')))])].filter((u) => !this.packed.has(u)); let i = 0, done = 0
+    // the distant copies weigh a fifth of the near ones; the bar moves by weight, not by number
+    const heavy = (u: string) => (u.includes('.far.') ? 1 : 5), sum = urls.reduce((n, u) => n + heavy(u), 0)
+    const one = async (): Promise<void> => { while (i < urls.length && !this.dead) { const u = urls[i++]; try { const r = await fetch(u); if (r.ok) this.packed.set(u, await r.arrayBuffer()) } catch { /* met again on the way */ } onProgress((done += heavy(u)) / sum) } }
+    await Promise.all(Array.from({ length: 8 }, one))
+  }
+  /** Put up everything that stands in the first rooms, at its best for where it is seen from, before the curtain rises. */
+  private async furnish(onProgress: (k: number) => void) {
+    const sees = this.seen('court'), list = [...this.placed.values()].filter((q) => sees.includes(q.slot.zone)); let i = 0, done = 0
+    const one = async (): Promise<void> => { while (i < list.length && !this.dead) { const q = list[i++]; if (!q.far && q.state !== 3) await this.fetchPiece(q, 'far'); onProgress(++done / list.length) } }
+    await Promise.all([one(), one(), one()])
+  }
   private async fetchPiece(q: Placed, lod: 'far' | 'near' | 'full') {
     this.busy++; const prev = q.state; q.state = 3
     try {
-      const url = q.piece.model.endsWith('.glb') ? q.piece.model : `${q.piece.model}${lod === 'near' ? '' : '.' + lod}.glb`
-      const { scene } = await this.loader.loadAsync(url)
+      const url = this.urlOf(q, lod), kept = this.packed.get(url), { scene } = kept ? await this.loader.parseAsync(kept, url.slice(0, url.lastIndexOf('/') + 1)) : await this.loader.loadAsync(url)
       if (this.dead || this.placed.get(q.piece.id) !== q) return
       const bb = new THREE.Box3()
       scene.updateMatrixWorld(true)
@@ -683,6 +702,7 @@ export class Engine {
   openPiece(id: string) {
     // a piece that stands twice opens where the visitor is
     const q = this.stood(id); if (!q) return
+    if (this.scale < 1 && !this.eyes) { this.scale = 1; this.times.length = 0; this.fit() } // a work in the hand is drawn at the screen's own size, always
     const v = this.visitor, h = q.piece.height
     const rt = new THREE.WebGLRenderTarget(1024, 1024, { depthTexture: new THREE.DepthTexture(1024, 1024, THREE.UnsignedIntType), generateMipmaps: false }); rt.depthTexture!.compareFunction = THREE.LessEqualCompare; rt.depthTexture!.minFilter = rt.depthTexture!.magFilter = THREE.LinearFilter
     this.inspect = { piece: q, yaw: ((q.slot.yaw + (q.piece.turn ?? 0)) * Math.PI) / 180, pitch: 0.06, spin: 0, to: 0, on: 0, more: 0, dist: Math.max(h, q.radius * 1.5) * 1.32 + 0.3, lamp: new THREE.Vector2(-0.62, 0.42), rt, ortho: new THREE.PerspectiveCamera(50, 1, 0.1, 30), mat: raw(S.PIECE_DEPTH_VS, S.DEPTH_FS, { uVP: { value: new THREE.Matrix4() } }, { side: THREE.DoubleSide }), back: { p: v.pos.clone(), yaw: v.yaw, pitch: v.pitch } }
