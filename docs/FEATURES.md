@@ -13,7 +13,7 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Light and picture | Water that answers the visitor | – | *New* | Ripples, splashes, bubbles, wet footprints, light gathered on the bed, and the view from under the surface |
 | Walking and looking | Arrival flight | T C | Yes | Left out with reduced motion |
 | Walking and looking | Rides to high and low places | C | Another way | The Rim is climbed by a stair (`E`) and the Descent is walked |
-| Walking and looking | Named moments to replay | C | No | The hours, the round window and the water are there all the time |
+| Walking and looking | Named moments to replay | C | Yes | Five, in the passport: `src/stone/world/moments.ts` |
 | Walking and looking | Seats | T C | No | Nothing depends on them |
 | Light and picture | Time of day | T C, five | Yes, any minute | Drag the sun along today's curve. Bounced light is traced for three lights and blended between them |
 | Light and picture | Sun by the visitor's own clock | C, Kharagpur's sun | Yes, their own place | Real height above their own horizon; the direction is fixed. [VISITING.md](VISITING.md) |

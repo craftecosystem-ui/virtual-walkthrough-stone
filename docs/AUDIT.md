@@ -16,6 +16,7 @@ Written on 23 December 2026, looking at the live museum and at the two older one
 | The home page did not match the other two museums, and used its display font everywhere | Mended |
 | The credits said no sound was generated or recorded, which had stopped being true | Mended |
 | A shop without a word about personal data | Partly. There is a page that says what is kept. Delivery, returns and tax are for the owner to decide |
+| There was no way to have a fine moment again | The passport takes one back to five of them, each in its best light |
 | In Firefox the museum stopped at 94% and never opened: the helper that keeps pages for offline use broke one request | Mended, and Firefox is now part of the checks |
 | Loading showed a bar and nothing to read | Mended. Tips in three languages |
 
@@ -28,13 +29,14 @@ Written on 23 December 2026, looking at the live museum and at the two older one
 5. **No real payment has been made.** The payment code was tested against stand-ins for Stripe, PayPal and Razorpay.
 6. **Tested on few machines.** After each release the museum is opened and walked in the engines of Chrome, Safari and Firefox on a Mac in the cloud, the first two also at a phone's size. No real phone has been tried by hand.
 7. **Placing a work in one's own room is new.** The button shows on phones that can do it. The file made for iPhones is checked; the version for Android has no check at all, and neither has been tried by hand.
-8. **Smoothness is only measured on a hosted Mac.** The robots time a frame in three rooms, which shows when a change makes things slower. It says little about an older phone.
+8. **Smoothness is only measured on a hosted Mac.** The robots time a frame in five rooms, which shows when a change makes things slower. It says little about an older phone.
+9. **The sound has been measured, not judged.** Every room is loud enough to hear and none clips. Whether the rooms sit well beside each other needs a person with headphones.
+10. **Two small flaws in the picture.** The relief of Ravana shaking Kailasa has an orange backing from its scan, and at night the opening above the Cleft is darker than the sky should make it.
 
 ## What the other two museums have and this one does not
 
 | Missing here | Why, and whether it is worth adding |
 |---|---|
-| Moments to replay (clay) | Worth adding: the arrival, the pigeons, the light through the round window in the evening |
 | Places to sit (both) | Small, and pleasant in the Descent and the Nave |
 | Rain (clay) | Large. The light was computed for a dry day, so wet stone and a grey sky mean computing it again |
 | A film on a theatre screen (both) | Not advised. The demonstrations stand in the room, which is better than a screen |

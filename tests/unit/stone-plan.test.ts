@@ -81,3 +81,9 @@ test('no room is hidden while it can be seen (SEES, against the real walls)', as
   const n = [...behind.values()].reduce((a, b) => a + b, 0), looks = byZone.size * 12000
   assert.ok(n / looks < 0.006, `${n} of ${looks} looks meet the back of a surface`)
 })
+
+test('every moment to have again starts on a floor, in the room it is named for', async () => {
+  const { MOMENTS } = await import('../../src/stone/world/moments'), plan = await import('../../src/stone/world/plan')
+  const room = { pigeons: 'court', nave: 'nave', fall: 'stepwell' } as Record<string, string>
+  for (const m of MOMENTS) if (m.at) { assert.ok(plan.walkable(m.at[0], m.at[1]), m.id); assert.equal(plan.zoneAt(m.at[0], m.at[1]), room[m.id]) }
+})

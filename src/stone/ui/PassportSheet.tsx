@@ -9,7 +9,8 @@ import { MARKS } from '../world/marks'
 import { clearMarks, foundMarks, noMarks, onMarks } from '../games/marks'
 import type { Key } from '../i18n/en'
 import { edge, MOTIF } from './seals'
-import { save, toast } from './session'
+import { relive, save, toast } from './session'
+import { MOMENTS } from '../world/moments'
 import { useStamps } from './Todo'
 
 export function PassportSheet() {
@@ -29,6 +30,8 @@ export function PassportSheet() {
         <p>{marks.length === MARKS.length ? t('mark.all') : t('mark.lead')}</p><p className="st-pass__n">{t('mark.count', { n: marks.length, all: MARKS.length })}</p>
         <ul className="st-marks">{MARKS.map((m) => { const on = marks.includes(m.id); return (
           <li key={m.id} data-on={on || undefined}><MarkSign lines={m.lines} /><span>{t(`mark.${m.id}` as Key)}{on && <em> ✓</em>}</span></li>) })}</ul></section>
+      <section className="st-pass" aria-labelledby="st-p-a"><h3 id="st-p-a">{t('again.title')}</h3><p>{t('again.lead')}</p>
+        <div className="st-row st-again">{MOMENTS.map((m) => <button key={m.id} type="button" className="st-btn" onClick={() => relive(m.id)}>{t(`again.${m.id}` as Key)}</button>)}</div></section>
       {(n > 0 || marks.length > 0) && <div className="st-row st-pass__end">
         <button type="button" className={`st-btn${n === all ? ' st-btn--lit' : ''}`} onClick={() => void savePassport()}>{t('pass.save')}</button>
         {sure ? <span className="st-row" role="group" aria-label={t('pass.sure')}><span>{t('pass.sure')}</span><button type="button" className="st-btn" autoFocus onClick={() => setSure(false)}>{t('pass.no')}</button><button type="button" className="st-btn" onClick={() => { clearPassport(); clearMarks(); setSure(false) }}>{t('pass.yes')}</button></span>

@@ -1,4 +1,5 @@
 /** Everything the page asks of the renderer. React components call these; none of them touches three.js. */
+import { MOMENTS, type MomentId } from '../world/moments'
 import { placesOf, plainId } from '../world/twins'
 import { daylight, holdHour, shine } from './daylight'
 import { Vector2, Vector3 } from 'three'
@@ -125,6 +126,13 @@ export function enter({ arrival = true }: { arrival?: boolean } = {}) {
   setPage({ film: 'arrival', paused: false }); e.film.play(Math.min(e.film.t, 4), Math.min(ARRIVED, filmEnd()))
 }
 export function playFilm() { const e = engine; if (!e) return; cut(() => { walk(); setPage({ film: 'tour', paused: false, sheet: null }); e.film.hours = true; e.film.play(0, filmEnd()) }) }
+/** Have a moment again, in its own light. The clock stays where the moment put it until the visitor chooses "Now". */
+export function relive(id: MomentId) {
+  const e = engine, m = MOMENTS.find((q) => q.id === id); if (!e || !m) return
+  setPage({ sheet: null })
+  if (id === 'arrival' && !getPrefs().still) return cut(() => { walk(); holdHour(m.hour); setPage({ film: 'arrival', paused: false }); e.film.hours = false; e.film.play(0, Math.min(ARRIVED, filmEnd())) })
+  travel(() => { holdHour(m.hour); if (m.at) e.teleport(...m.at); else goRoom(id === 'rim' ? 'rim' : 'cleft') })
+}
 /** The studio's "play from here". */
 export function playFrom(t: number) { const e = engine; if (!e) return; cut(() => { walk(); setPage({ film: 'tour', paused: false, sheet: null }); e.film.hours = true; e.film.play(Math.max(0, Math.min(t, filmEnd() - 1)), filmEnd()) }) }
 export function leaveFilm() { const e = engine; if (!e?.film.playing) return; const arrival = page.film === 'arrival'; cut(() => { if (arrival) { walk(); goRoom('court') } else e.film.leave() }) }

@@ -43,5 +43,11 @@ try {
   const id = await p.evaluate(() => { const m = window.__museum, q = m.store.getState().pieces.find((k) => !k.held); m.engine.openPiece(q.id); return q.id }); void id; await wait(2600); c = await S(); say(c.phase === 'inspect' && !c.locked, 'a work opens and the pointer is free'); await shot('5-work')
   const lit = await p.evaluate(() => window.__museum.engine.scene.children.filter((o) => o.visible).length); say(lit > 3, 'its surroundings stay', lit + ' things in sight')
   await p.keyboard.press('f'); await p.mouse.move(180, 420, { steps: 5 }); await wait(700); await shot('6-lamp'); await p.keyboard.press('Escape'); await wait(1100); c = await S(); say(c.phase === 'walk', 'Esc puts it down')
+  // moments to have again, asked for as a visitor does: the passport, then a button
+  for (const [name, hour, there] of [['Pigeons in the court', 'day', (q) => q.z > 30 && q.z < 40], ['Evening in the Nave', 'gold', (q) => q.x > 40 && q.x < 52], ['Behind the great fall', 'day', (q) => q.z < -166], ['The Rim at sunset', 'gold', (q) => q.y > 8], ['The flight in', 'day', null]]) {
+    await p.keyboard.press('k'); await wait(900); const hit = await p.evaluate((n) => { const q = [...document.querySelectorAll('.st-again button')].find((k) => k.textContent === n); q?.click(); return !!q }, name)
+    await wait(there ? 7500 : 2500); const at = await p.evaluate(() => { const m = window.__museum, s = m.store.getState(), v = m.engine.visitor.pos; return { x: v.x, y: v.y, z: v.z, hour: s.hour, playing: m.engine.film.playing } })
+    say(hit && at.hour === hour && (there ? there(at) && !at.playing : at.playing), `again: ${name}`, JSON.stringify(at)); await shot('7-' + name.toLowerCase().replaceAll(' ', '-'))
+  }
 } finally { await b.close() }
 console.log(wrong.length ? `${wrong.length} wrong` : 'all right'); process.exitCode = wrong.length ? 1 : 0

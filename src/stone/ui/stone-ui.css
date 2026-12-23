@@ -202,3 +202,5 @@
 @media (pointer: coarse) { .st-newseal { bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 186px); } }
 @media (max-width: 760px) { .st-newseal { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 226px); } .st:has(.st-hop) .st-foot { bottom: calc(max(24px, env(safe-area-inset-bottom)) + 194px); } }
 .st-door__tip { max-width: min(34rem, 100%); text-wrap: balance; }
+
+.st-again { margin-top: 10px; flex-wrap: wrap; }
