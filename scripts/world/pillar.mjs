@@ -8,7 +8,8 @@ import path from 'node:path'
 import { MeshoptSimplifier } from 'meshoptimizer'
 import * as P from '../../src/stone/world/plan.ts'
 
-export const RELIEFS = path.resolve(import.meta.dirname, '../out/relief'), TILE = [[1.84, 2.6], [1.84, 2.6], [1.84, 2.6], [1.38, 2.3], [1.38, 2.3], [1.3, 2.25], [4.4, 4.6], [2.4, 0.8]]
+export const RELIEFS = path.resolve(import.meta.dirname, '../out/relief'), TILE = [[1.84, 2.6], [1.84, 2.6], [1.84, 2.6], [1.38, 2.3], [1.38, 2.3], [1.3, 2.25], [4.4, 4.6], [2.4, 0.8],
+  /* from the scans, scans.py */ [3.2, 3.2], [3.2, 3.2], [3.2, 3.2], [1.52, 5.65], [1.2, 3.7], [3.2, 3.2]]
 const LOW = -0.12, HIGH = 0.06, N = 512, sheets = new Map()
 /** Metres the stone stands proud at a place of a sheet (u to the right, v up, 0..1), averaged over r metres either way, so that a mesh is only asked for what its points can follow. */
 export function proud(k, u, v, r = 0) {

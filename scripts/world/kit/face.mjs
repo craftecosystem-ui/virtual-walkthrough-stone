@@ -1,0 +1,66 @@
+/**
+ * A wall as somebody sees it who stands before it: q metres from its left end, y up, d out of the wall. On it: pilasters, niches with figures, eaves, brackets.
+ */
+import { cusp } from './arches.mjs'
+import { round, run, Way, worn } from './lines.mjs'
+import { figure, heightOf, vine } from './scans.mjs'
+import { sandstone } from './stone.mjs'
+import { hash } from './vec.mjs'
+
+export class Face {
+  /** From the reader's left to the right. */
+  constructor(left, right) { const l = Math.hypot(right[0] - left[0], right[1] - left[1]); this.left = left; this.l = l; this.R = [(right[0] - left[0]) / l, (right[1] - left[1]) / l]; this.F = [-this.R[1], this.R[0]]; this.holes = [] }
+  at(q, y, d = 0) { return [this.left[0] + this.R[0] * q + this.F[0] * d, y, this.left[1] + this.R[1] * q + this.F[1] * d] }
+  xz(q, d = 0) { const p = this.at(q, 0, d); return [p[0], p[2]] }
+  hole(q0, y0, q1, y1) { this.holes.push([q0, y0, q1, y1]) }
+  /** The wall itself, cut round its holes. `disp(q, y)` pushes the stone back. */
+  wall(c, y0, y1, mat, { step = 1.2, disp = null, top = null, from = 0, to = this.l } = {}) {
+    c.plane(this.at(from, y0), [this.R[0] * (to - from), 0, this.R[1] * (to - from)], [0, y1 - y0, 0], mat, step, { holes: this.holes.map(([a, b, e, f]) => [a - from, b - y0, e - from, f - y0]).filter((h) => h[2] > 0 && h[0] < to - from && h[3] > 0 && h[1] < y1 - y0), disp, top })
+  }
+  /** A line of stone going out from the wall, along the front and back: what a pilaster, an eave or a sill is drawn along. */
+  round(q0, q1, d, back = -0.06, cut = 0) { return new Way(cut ? [this.xz(q1, back), this.xz(q1, d - cut), this.xz(q1 - cut, d), this.xz(q0 + cut, d), this.xz(q0, d - cut), this.xz(q0, back)] : [this.xz(q1, back), this.xz(q1, d), this.xz(q0, d), this.xz(q0, back)]) }
+  /** A block with its edges off. */
+  block(c, q0, y0, q1, y1, d, mat = sandstone, { r = 0.02, back = -0.06, step = 1.5, rough = 0, seed = 1, foot = true } = {}) { run(c, this.round(q0, q1, 0, back), worn([[0, y0], [d, y0], [d, y1], [0, y1]].filter((_, i) => foot || i), r, 2), { mat, step, rough, seed, ends: false }); for (const [y, s] of [[y1, 1], [y0, -1]]) if (s > 0 || foot) { const a = this.at(q0, y, back), b = this.at(q1, y, back), e = this.at(q1, y, 0.001), f = this.at(q0, y, 0.001); s > 0 ? c.quad(f, e, b, a, mat) : c.quad(a, b, e, f, mat) } }
+}
+/** More rows on a line between two heights, for carving to rise from. */
+export const finer = (line, y0, y1, step) => { const o = [line[0]]; for (let k = 1; k < line.length; k++) { const a = line[k - 1], b = line[k], cuts = []; for (let y = y0; y <= y1 + 1e-6; y += (y1 - y0) / Math.ceil((y1 - y0) / step)) { const t = (y - a[1]) / (b[1] - a[1] || 1e9); if (t > 0.02 && t < 0.98) cuts.push(t) } for (const t of cuts.sort((p, q) => p - q)) { const x = a[2] + (b[2] - a[2]) * t, z = a[3] + (b[3] - a[3]) * t, l = Math.hypot(x, z) || 1; o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, x / l, z / l]) } o.push(b) } return o }
+
+/** A pilaster's line from foot to head, `t` tall, for one `w` wide. Three kinds; `fineness` 2 for one that people stand before, 1 for a small one, 0 for one seen from afar. */
+function postLine(t, w, kind, fineness) {
+  const k = Math.min(1, t / 4.2), a = 0.16 * k + w * 0.06; if (!fineness) return worn([[0, 0], [a, 0], [a, 0.32 * k], [0, 0.6 * k], [0, t - 0.8 * k], [kind === 1 ? 0.16 * k : 0.05, t - 0.6 * k], [kind === 1 ? 0.04 : 0.13 * k, t - 0.4 * k], [0.2 * k, t - 0.27 * k], [0.25 * k, t], [0.05, t]], 0.018, 1)
+  const full = fineness > 1, foot = [[0, 0], [a, 0], [a, 0.26 * k], [a * 0.55, 0.3 * k], ...(full ? [[a * 0.55, 0.36 * k], ...round(a * 0.55, 0.43 * k, 0.07 * k, -80, 80, 3)] : []), [a * 0.3, 0.52 * k], [0, 0.6 * k]]
+  const head = [...(full ? [[0, t - 0.92 * k], [0.035, t - 0.9 * k], [0.035, t - 0.82 * k], [0, t - 0.8 * k]] : []), ...(kind === 1 ? [[0.02, t - 0.72 * k], ...round(0.0, t - 0.56 * k, 0.13 * k, -70, 70, full ? 5 : 3), [0.02, t - 0.4 * k]] : [[0, t - 0.66 * k], [0.13 * k, t - 0.42 * k]]), [0.05 * k, t - 0.38 * k], ...(full ? [[0.05 * k, t - 0.33 * k]] : []), [0.2 * k, t - 0.27 * k], [0.2 * k, t - 0.17 * k], [0.12 * k, t - 0.15 * k], [0.25 * k, t], [0.05, t]]
+  return worn([...foot, ...(kind === 2 && full ? [[0, t * 0.42], [0.03, t * 0.42 + 0.02], [0.03, t * 0.42 + 0.2 * k], [0, t * 0.42 + 0.22 * k]] : []), ...head], 0.018, 1)
+}
+export function pilaster(c, f, q, y0, y1, w, d, { kind = 0, near = true, seed = 1, mat = sandstone } = {}) {
+  const fineness = !near ? 0 : w > 0.3 ? 2 : 1, line = postLine(y1 - y0, w, kind, fineness).map(([a, y, ...n]) => [a, y0 + y, ...n]); run(c, f.round(q - w / 2, q + w / 2, d, -0.05, fineness > 1 ? Math.min(0.05, w * 0.12) : 0), line, { mat, rough: near ? 0.008 : 0, seed, step: 9, ends: false })
+  if (fineness > 1) { const t = y1 - y0, k = Math.min(1, t / 4.2), span = kind === 2 ? [0.66 * k, t * 0.42 - 0.04, t * 0.42 + 0.27 * k, t - 0.98 * k] : [0.66 * k, t - 0.98 * k]; for (let i = 0; i < span.length; i += 2) if (span[i + 1] - span[i] > 0.4) vine(c, f, q, y0 + span[i], y0 + span[i + 1], w - Math.min(0.14, w * 0.3), d, ['vine-a', 'dancers', 'vine-b'][kind], mat, hash(seed * 3 + i)) }
+}
+/** A sloping eave over an opening: thin at its edge, drawn along three sides, with a row of small brackets under it. */
+export function eave(c, f, q0, q1, y, d, { near = true, seed = 1, mat = sandstone, brackets = true, tall = 0.42 } = {}) {
+  run(c, f.round(q0, q1, 0.02), worn([[0, y - tall * 0.55], [d * 0.35, y - tall * 0.5], [d * 0.92, y - tall * 0.86], [d, y - tall * 0.92, 0.012], [d * 1.02, y - tall * 0.72, 0.012], [d * 0.62, y - tall * 0.22], [d * 0.3, y], [d * 0.3, y + 0.05], [d * 0.18, y + 0.07], [d * 0.18, y + 0.14], [0, y + 0.14]], 0.015, 1), { mat, step: near ? 0.8 : 9, rough: near ? 0.007 : 0, seed, ends: false })
+  if (brackets) { const n = Math.max(2, Math.round((q1 - q0) / (near ? 0.55 : 0.8))); for (let i = 0; i <= n; i++) bracket(c, f, q0 + 0.08 + ((q1 - q0 - 0.16) * i) / n, y - tall * 0.5, 0.05, d * 0.62, tall * 0.62, { mat, near }) }
+}
+/** A bracket whose side is a double roll, `hw` half its width, reaching `d` out at its top y, `h` high. */
+export function bracket(c, f, q, y, hw, d, h, { mat = sandstone, near = true } = {}) {
+  const S = near ? [[0.1, -1], [0.22, -0.97], [0.3, -0.86], [0.27, -0.72], [0.33, -0.58], [0.5, -0.52], [0.62, -0.42], [0.62, -0.3], [0.7, -0.2], [0.88, -0.17], [0.98, -0.09], [1, 0]] : [[0.1, -1], [0.3, -0.85], [0.35, -0.55], [0.62, -0.4], [0.72, -0.18], [1, -0.06], [1, 0]], m = S.length - 1, p = (j, x) => f.at(q + x, y + S[j][1] * h, S[j][0] * d)
+  c.patch((_, __, i, j) => p(j, i ? hw : -hw), 1, m, mat); for (const s of [-1, 1]) c.patch((_, __, i, j) => (i === (s > 0 ? 0 : 1) ? p(j, s * hw) : f.at(q + s * hw, y + S[j][1] * h, -0.04)), 1, m, mat)
+}
+/**
+ * A niche cut `deep` into the wall, with a figure of the scans in it, framed as a small shrine: posts, sill, eave and a stepped gable of three beds. The wall must be drawn after it.
+ * w: width of the opening; foot: where the figure's feet are.
+ */
+export function shrineNiche(c, f, q, foot, w, name, { deep = 0.5, near = true, gable = true, head = 'cusp', seed = 1, mat = sandstone, fine = near ? 0.026 : 0.05, error = near ? 0.006 : 0.016, tall = 0 } = {}) {
+  const { w: W, h: H } = heightOf(name), h = Math.max(tall, (H * w) / W + (head === 'cusp' ? w * 0.16 : 0.04)), a = q - w / 2, b = q + w / 2, y1 = foot + h, o = 0.035
+  f.hole(a, foot, b, y1); const fh = figure(c, name, f.at(q, foot, -deep), f.R, f.F, w, mat, { fine, error })
+  if (h - fh > 0.02) c.quad(f.at(a, foot + fh, -deep), f.at(b, foot + fh, -deep), f.at(b, y1, -deep), f.at(a, y1, -deep), mat)
+  // the cut into the rock: cheeks a little splayed, sill, head
+  c.quad(f.at(a, foot, 0), f.at(a, foot, -deep), f.at(a, y1, -deep), f.at(a, y1, 0), mat); c.quad(f.at(b, foot, -deep), f.at(b, foot, 0), f.at(b, y1, 0), f.at(b, y1, -deep), mat); c.quad(f.at(a, foot, 0), f.at(b, foot, 0), f.at(b, foot, -deep), f.at(a, foot, -deep), mat); c.quad(f.at(a, y1, -deep), f.at(b, y1, -deep), f.at(b, y1, 0), f.at(a, y1, 0), mat)
+  if (head === 'cusp') cusp(c, f.at(q, foot, o), f.R, f.F, w + 0.02, h + 0.01, w * 0.86, h - w * 0.52, 0.14, mat, { foils: near ? 7 : 5, rim: mat, both: near })
+  const pw = Math.max(0.1, w * 0.13), pd = near ? 0.13 : 0.12; for (const s of [-1, 1]) pilaster(c, f, q + s * (w / 2 + pw * 0.55), foot - 0.02, y1 + 0.04, pw, pd, { kind: Math.floor(hash(seed) * 3), near, seed: seed + s, mat })
+  const e = w / 2 + pw * 1.6; run(c, f.round(q - e, q + e, 0.0), worn([[0, foot - 0.34], [0.09, foot - 0.3], [0.12, foot - 0.22], [0.2, foot - 0.14], [0.2, foot - 0.02], [0, foot - 0.02]], 0.014, 1), { mat, step: near ? 0.8 : 9, rough: near ? 0.006 : 0, seed, ends: false })
+  eave(c, f, q - e, q + e, y1 + 0.3, near ? 0.36 : 0.42, { near, seed, mat, brackets: near })
+  if (gable) for (let k = 0; k < 3; k++) { const u = e * [0.86, 0.6, 0.34][k], y = y1 + 0.42 + k * w * 0.2, t = w * 0.2; run(c, f.round(q - u, q + u, 0.0), worn([[0, y - 0.03], [0.2 - k * 0.03, y], [0.2 - k * 0.03, y + t * 0.3], ...round(0.12 - k * 0.03, y + t * 0.52, t * 0.24, -60, 80, near ? 3 : 2), [0.1 - k * 0.02, y + t * 0.8], [0.1 - k * 0.02, y + t], [0, y + t]], 0.012, 1), { mat, step: near ? 0.8 : 9, rough: near ? 0.005 : 0, seed: seed + k, ends: false }) }
+  return y1 + (gable ? 0.42 + w * 0.6 : 0.45)
+}
+

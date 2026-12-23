@@ -2,6 +2,8 @@
  * Pictures of the plan in plain volumes (plain.ts): what the proportions are judged by before anything is carved. Rays on the processor, no
  * browser: sun, sky and the light the stone throws back, one colour for each kind of thing, people of 1.7 m for scale, every work as a block.
  *   npx tsx scripts/world/plain-look.mjs [view …] [--w 1600] [--spp 16] [--out dir] [--list]
+ *   … --only a,b  with --stone: these rooms alone, which is quicker
+ *   … --stone    the stone as it is carved (stones.mjs), with its sheets of relief: a first look long before the light is baked
  */
 import fs from 'node:fs'
 import os from 'node:os'
@@ -17,7 +19,14 @@ const on = (r, az) => [P.C1[0] + r * Math.sin((az * Math.PI) / 180), P.C1[1] - r
 export const VIEWS = {
   approach: { at: [P.cleftX(66), 66, 12, 9, 1], lens: 70, people: [[P.cleftX(57), 57, 0]] },
   door: { at: [0, 48.5, 0, 15, 0], lens: 72, light: 0.62, people: [[-2.4, 33, 0], [3, 24, 0], [-9, 16, 0]] },
+  portal: { at: [P.cleftX(63), 63, 356, 9, 0], lens: 70, people: [[P.cleftX(54) - 0.6, 54, 0]] },
+  rim: { at: [13.5, 44, 128, -7, P.RIM.y], lens: 74, people: [[24, 50, P.RIM.y], [30, 56, P.RIM.y]] },
+  'rim-back': { at: [38, 66, 322, -4, P.RIM.y], lens: 70, people: [[24, 50, P.RIM.y]] },
   court: { at: [-27, 21, 47, 13, 0], lens: 74, people: [[-14, 14, 0], [-13.2, 13.4, 0], [14, 14, 0], [0, 17, 0]] },
+  'court-wall': { at: [-16, 8, 300, 20, 0], lens: 74, people: [[...on(33, 285), 0], [...on(32, 296), 0]] },
+  'court-near': { at: [...on(31.5, 290), 283, 7, 0], lens: 66, people: [[...on(36, 288), 0]] },
+  tower: { at: [17, 24, 328, 21, 0], lens: 62, people: [[1.2, 13, 0], [-1, 9, 0], [9.6, -4, 7.3]] },
+  terrace: { at: [-9.9, 5.6, 18, 8, 7.3], lens: 72, people: [[-9.8, -3, 7.3]] },
   ring: { at: [...on(46.5, 197), 287, 1, 0], lens: 68, people: [[...on(47, 212), 0], [...on(46, 222), 0]] },
   'upper-walk': { at: [...on(47.6, 238), 338, 0, P.RING.up], lens: 74, people: [[...on(47.2, 251), P.RING.up], [...on(44.5, 258), P.RING.up]] },
   'upper-bay': { at: [...on(48, 246), 48, -1, P.RING.up], lens: 74, people: [[...on(38.6, 258.75), P.RING.up], [...on(46, 262), P.RING.up]] },
@@ -45,19 +54,28 @@ const COLOUR = { [KIND.rock]: [0.72, 0.58, 0.43], [KIND.floor]: [0.76, 0.67, 0.5
 const WHITE = 20, MAN = 21, CUT = [0.13, 0.11, 0.1], SKYLIGHT = (y) => [0.42 + 0.22 * (1 - y), 0.58 + 0.16 * (1 - y), 0.86]
 COLOUR[WHITE] = [0.86, 0.85, 0.82]; COLOUR[MAN] = [0.1, 0.09, 0.11]
 
-async function body() {
+/** The carved stone, laid out triangle by triangle: which way each corner faces, what it is cut from, and its place on a sheet of relief. */
+async function stone(only) {
+  const { stones, chunksOf, PLACES } = await import('./stones.mjs'), { ALBEDO } = await import('./geometry.mjs'), { RELIEFS, TILE } = await import('./pillar.mjs'), sharp = (await import('sharp')).default, Z = only ? (await import('./geometry.mjs')).build(new Set(PLACES.filter((z) => !only.includes(z)))) : await stones(), ks = [...chunksOf(Z).filter((k) => k !== 'land')], n = ks.reduce((s, k) => s + Z[k].i.length, 0)
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), mat = new Uint8Array(n / 3), tan = new Float32Array(n * 3), orn = new Float32Array(n * 4).fill(-1); let a = 0
+  for (const k of ks) { const c = Z[k], M = c.map; console.log(k.padEnd(10), c.i.length / 3); c.i.forEach((v, j) => { const q = a + j; for (let e = 0; e < 3; e++) { pos[q * 3 + e] = c.p[v * 3 + e]; nor[q * 3 + e] = c.n[v * 3 + e]; if (M && v < M.of.length) tan[q * 3 + e] = M.tan[v * 3 + e] } if (M && v < M.of.length) for (let e = 0; e < 4; e++) orn[q * 4 + e] = M.orn[v * 4 + e]; else orn[q * 4 + 2] = -1; if (j % 3 === 0) mat[q / 3] = c.m[v] }); a += c.i.length }
+  const S = 1024, sheets = new Uint8Array(TILE.length * S * S * 4); for (let k = 0; k < TILE.length; k++) { const f = path.join(RELIEFS, `relief-${k}.png`); if (fs.existsSync(f)) sheets.set(await sharp(f).ensureAlpha().raw().toBuffer(), k * S * S * 4) }
+  return { pos, nor, mat, tan, orn, sheets, tint: ALBEDO }
+}
+async function body(carved, only) {
   const { bundledContent } = await import('../../src/stone/content/seed.ts'), { dimsOf, standUnder } = await import('../../src/stone/content/fit.ts'), { placesOf } = await import('../../src/stone/world/twins.ts')
   const all = bundledContent().pieces, stands = all.flatMap((p) => placesOf(p, all).map((s) => { const d = dimsOf(p), k = d ? p.height / d.h / 2 : 0, a = ((p.turn ?? 0) * Math.PI) / 180, c = Math.abs(Math.cos(a)) * k, n = Math.abs(Math.sin(a)) * k; return { x: s.x, z: s.z, yaw: s.yaw, y: s.y, zone: s.zone, ...standUnder(p, s), tall: p.height, wide: d ? d.w * c + d.d * n : s.r, deep: d ? d.w * n + d.d * c : s.r } })), blocks = [], what = []
-  const m = plain({ leaf: 0.1 }), people = Object.values(VIEWS).flatMap((v) => v.people ?? []), man = []
+  const cut = carved ? await stone(only) : null, m = cut ? { pos: cut.pos, own: [], kind: new Uint8Array(cut.pos.length / 9) } : plain({ leaf: 0.1 }), people = Object.values(VIEWS).flatMap((v) => v.people ?? []), man = []
   for (const [x, z, y] of people) for (const [g, at] of [[new THREE.CylinderGeometry(0.2, 0.13, 1.42, 10), 0.71], [new THREE.SphereGeometry(0.115, 10, 8), 1.585]]) { const f = P.groundY(x, z, y + 0.4), q = (g.toNonIndexed()).translate(x, f + at, z).attributes.position.array; for (const v of q) man.push(v) }
   for (const s of stands) { const f = P.groundY(s.x, s.z, s.y), a = (s.yaw * Math.PI) / 180, put = (w, d, y0, y1, k) => { if (y1 > y0 + 0.02) for (const v of new THREE.BoxGeometry(2 * w, y1 - y0, 2 * d).toNonIndexed().rotateY(-a).translate(s.x, (y0 + y1) / 2, s.z).attributes.position.array) { if (blocks.length % 9 === 0) what.push(k); blocks.push(v) } }; put(s.along, s.across, f, s.y, KIND.stand); put(s.wide, s.deep, s.y, s.y + s.tall, KIND.work) }
   const share = (A, a) => { const s = new A(new SharedArrayBuffer(a.length * A.BYTES_PER_ELEMENT)); s.set(a); return s }, n0 = m.idx ? m.idx.length / 3 : m.pos.length / 9, pos = new Float32Array(n0 * 9 + blocks.length + man.length)
   for (let i = 0; i < n0 * 3; i++) { const j = m.idx ? m.idx[i] : i; for (let c = 0; c < 3; c++) pos[i * 3 + c] = m.pos[j * 3 + c] }
   pos.set(blocks, n0 * 9); pos.set(man, n0 * 9 + blocks.length); const kind = new Uint8Array(pos.length / 9).fill(MAN); for (let t = 0; t < n0; t++) kind[t] = m.own[t] === 'marble' && m.kind[t] < KIND.skin ? WHITE : m.kind[t]
-  kind.set(what, n0); return { pos: share(Float32Array, pos), kind: share(Uint8Array, kind) }
+  kind.set(what, n0); const skin = cut && { nor: share(Float32Array, cut.nor), mat: share(Uint8Array, cut.mat), tan: share(Float32Array, cut.tan), orn: share(Float32Array, cut.orn), sheets: share(Uint8Array, cut.sheets), tint: cut.tint, n0 }
+  return { pos: share(Float32Array, pos), kind: share(Uint8Array, kind), skin }
 }
 
-function trace({ pos, kind, name, W, H, spp, from, step }) {
+function trace({ pos, kind, skin, name, W, H, spp, from, step }) {
   const v = VIEWS[name], geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const bvh = new MeshBVH(geo, { maxLeafTris: 6 }), ix = geo.index?.array
   const ray = new THREE.Ray(), S = v.sun === 'gold' ? P.SUN_GOLD : P.SUN_DAY, SUN = v.sun === 'gold' ? [3.1, 2.1, 1.25] : v.flat ? [0.75, 0.68, 0.56] : [2.7, 2.45, 2.05], DIM = v.sun === 'gold' ? 0.72 : 1, up = new THREE.Vector3(), N = new THREE.Vector3(), T = new THREE.Vector3(), B = new THREE.Vector3(), q = new THREE.Vector3()
   let seed = 7919 * (from + 1); const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
@@ -67,13 +85,26 @@ function trace({ pos, kind, name, W, H, spp, from, step }) {
   if (v.at) { const [x, z, yaw, pitch, y] = v.at, a = (yaw * Math.PI) / 180, e = (pitch * Math.PI) / 180; eye.set(x, y > 40 ? y : P.groundY(x, z, y + 1) + P.EYE, z); f.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); r.set(Math.cos(a), 0, Math.sin(a)); up.crossVectors(r, f) }
   else { const k = v.cut[0]; if (k === 'y') { f.set(0, -1, 0); r.set(1, 0, 0); up.set(0, 0, -1) } else if (k === 'x') { f.set(1, 0, 0); r.set(0, 0, 1); up.set(0, 1, 0) } else { f.set(0, 0, -1); r.set(1, 0, 0); up.set(0, 1, 0) } }
   const o = new THREE.Vector3(), d = new THREE.Vector3(), p = new THREE.Vector3(), nn = new THREE.Vector3(), h2 = new THREE.Vector3(), out = []
+  /** The way a carved stone faces at a point, its relief among it, and its colour, a little different from bed to bed. */
+  const wave = (x, y, z) => Math.sin(x * 1.3 + 2.1 * Math.sin(y * 0.7)) * Math.sin(z * 1.1 + 1.7 * Math.sin(x * 0.6)) * Math.sin(y * 2.9 + Math.sin(x * 0.5 + z * 0.4)), rough = (x, y, z) => wave(x * 7, y * 7, z * 7) * 0.5 + wave(x * 23, y * 23, z * 23) * 0.5
+  const V = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], bary = new THREE.Vector3()
+  const dress = (hit, dir) => {
+    const t = ix ? Math.floor(ix[hit.faceIndex * 3] / 3) : hit.faceIndex, n = hit.face.normal.clone(); if (n.dot(dir) > 0) n.negate(); if (!skin || t >= skin.n0) return { n, c: COLOUR[kind[t]] }
+    V.forEach((v, k) => v.fromArray(pos, t * 9 + k * 3)); THREE.Triangle.getBarycoord(hit.point, ...V, bary); const b = [bary.x, bary.y, bary.z], mix = (A, w, e) => b[0] * A[(t * 3) * w + e] + b[1] * A[(t * 3 + 1) * w + e] + b[2] * A[(t * 3 + 2) * w + e], g = n.clone()
+    n.set(mix(skin.nor, 3, 0), mix(skin.nor, 3, 1), mix(skin.nor, 3, 2)).normalize(); if (n.dot(g) < 0) n.negate(); let dark = 1; const k = skin.orn[t * 12 + 2]
+    if (k >= 0 && k < 100) {
+      const u = mix(skin.orn, 4, 0), v = mix(skin.orn, 4, 1), T = new THREE.Vector3(mix(skin.tan, 3, 0), mix(skin.tan, 3, 1), mix(skin.tan, 3, 2)).normalize(), side = skin.orn[t * 12 + 3], B2 = new THREE.Vector3().crossVectors(n, T)
+      if (v > 0 && v < 1 && T.lengthSq() > 0.5) { const px = Math.floor((((u % 1) + 1) % 1) * 1024), py = Math.min(1023, Math.floor((1 - v) * 1024)), q = (k * 1024 * 1024 + py * 1024 + px) * 4, x = skin.sheets[q] / 127.5 - 1, y = skin.sheets[q + 1] / 127.5 - 1; dark = 0.35 + 0.65 * (skin.sheets[q + 3] / 255); n.multiplyScalar(Math.sqrt(Math.max(0.05, 1 - x * x - y * y))).addScaledVector(T, x).addScaledVector(B2, y * side).normalize() }
+    }
+    const p3 = hit.point, m = skin.tint[skin.mat[t]], s = (0.93 + 0.12 * wave(p3.x * 0.6, p3.y * 1.4, p3.z * 0.6) + 0.1 * rough(p3.x, p3.y, p3.z)) * dark; return { n, c: m.map((x) => Math.min(0.9, x * s)) }
+  }
   /** What comes back from a point: [r, g, b]. */
   const shade = (at, n, c, rays) => {
     const s = lit(at, n), L = [s * SUN[0], s * SUN[1], s * SUN[2]]; T.set(Math.abs(n.y) < 0.9 ? 0 : 1, Math.abs(n.y) < 0.9 ? 1 : 0, 0).cross(n).normalize(); B.crossVectors(n, T); const bx = B.clone(), tx = T.clone(), nx = n.clone(), a0 = at.clone()
     for (let i = 0; i < rays; i++) {
       const u = rnd(), w = rnd() * Math.PI * 2, m = Math.sqrt(u); h2.copy(nx).multiplyScalar(Math.sqrt(1 - u)).addScaledVector(tx, m * Math.cos(w)).addScaledVector(bx, m * Math.sin(w)); const dir = h2.clone(), hit = first(q.copy(a0).addScaledVector(nx, 0.004), dir)
       if (!hit) { const k = SKYLIGHT(Math.max(0, dir.y)); for (let j = 0; j < 3; j++) L[j] += (k[j] * 1.15 * DIM) / rays; continue }
-      const t = hit.distance, hp = hit.point.clone(), hn = hit.face.normal.clone(); if (hn.dot(dir) > 0) hn.negate(); const b = lit(hp, hn), a = COLOUR[whose(hit)], g = v.flat ? 0.15 + 0.75 * (t / (t + 2)) : 0.03 + 0.3 * (t / (t + 2.6)) // the lamps of the rooms and what the stone hands on, less of it in corners
+      const t = hit.distance, hp = hit.point.clone(), hn = hit.face.normal.clone(); if (hn.dot(dir) > 0) hn.negate(); const b = lit(hp, hn), a = skin && !v.flat ? dress(hit, dir).c : COLOUR[whose(hit)], g = v.flat ? 0.15 + 0.75 * (t / (t + 2)) : 0.03 + 0.3 * (t / (t + 2.6)) // the lamps of the rooms and what the stone hands on, less of it in corners
       for (let j = 0; j < 3; j++) L[j] += (a[j] * (b * SUN[j] * 0.9) + g * [1, 0.93, 0.82][j]) / rays
     }
     return [c[0] * L[0], c[1] * L[1], c[2] * L[2]]
@@ -86,7 +117,7 @@ function trace({ pos, kind, name, W, H, spp, from, step }) {
     if (!hit) { if (v.flat) return [0.93, 0.93, 0.91]; const k = SKYLIGHT(Math.max(0, dir.y)); return k.map((x) => x * 1.05 * DIM) }
     let t = hit.distance, wet = null; for (const w of P.POOLS) { const s = (w.y - start.y) / dir.y; if (s > 0 && s < t && w.inside(start.x + dir.x * s, start.z + dir.z * s)) { t = s; wet = w } }
     if (wet) { p.copy(start).addScaledVector(dir, t); nn.set(0, 1, 0); const base = shade(p.clone(), nn.clone(), [0.16, 0.3, 0.32], 2), m = dir.clone(); m.y = -m.y; const F = 0.06 + 0.7 * Math.pow(1 - Math.abs(dir.y), 4), g = first(p.clone().addScaledVector(nn, 0.01), m); let c = SKYLIGHT(Math.max(0, m.y)); if (g) { const gn = g.face.normal.clone(); if (gn.dot(m) > 0) gn.negate(); c = shade(g.point.clone(), gn, COLOUR[whose(g)], 1) } return base.map((x, j) => x * (1 - F) + c[j] * F) }
-    N.copy(hit.face.normal); if (N.dot(dir) > 0) N.negate(); const c = shade(hit.point.clone(), N.clone(), COLOUR[whose(hit)], 3)
+    const D = dress(hit, dir), c = shade(hit.point.clone(), D.n, D.c, 3)
     if (!v.flat) { const k = 1 - Math.exp(-Math.max(0, t - 60) / 900), s = SKYLIGHT(0.1); return c.map((x, j) => x * (1 - k) + s[j] * k) } return c
   }
   for (let y = from; y < H; y += step) {
@@ -119,8 +150,8 @@ if (!isMainThread) parentPort.postMessage(trace(workerData))
 else {
   const args = process.argv.slice(2), take = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args.splice(i, 2)[1] }
   if (args.includes('--list')) { console.log(Object.keys(VIEWS).join('\n')); process.exit() }
-  const width = +take('--w', 1600), spp = +take('--spp', 16), dir = take('--out', 'plain-look'), want = args.length ? args : Object.keys(VIEWS), sharp = (await import('sharp')).default; fs.mkdirSync(dir, { recursive: true })
-  let t = Date.now(); const b = await body(); console.log(`${b.kind.length} triangles in ${((Date.now() - t) / 1000).toFixed(0)} s`)
+  const only = take('--only', '')?.split(',').filter(Boolean), carved = args.includes('--stone') && args.splice(args.indexOf('--stone'), 1).length > 0, width = +take('--w', 1600), spp = +take('--spp', 16), dir = take('--out', 'plain-look'), want = args.length ? args : Object.keys(VIEWS), sharp = (await import('sharp')).default; fs.mkdirSync(dir, { recursive: true })
+  let t = Date.now(); const b = await body(carved, only.length ? only : null); console.log(`${b.kind.length} triangles in ${((Date.now() - t) / 1000).toFixed(0)} s`)
   for (const name of want) {
     const v = VIEWS[name]; if (!v) throw new Error(`no view ${name}`); t = Date.now()
     const W = v.size ? Math.round((v.size[0] * width) / 1600) : width, H = v.size ? Math.round((v.size[1] * width) / 1600) : Math.round((width * 9) / 16), n = Math.max(1, Math.min(4, os.availableParallelism() - (process.env.CI ? 0 : 2))), img = Buffer.alloc(W * H * 3), raw = new Float32Array(W * H * 3)
