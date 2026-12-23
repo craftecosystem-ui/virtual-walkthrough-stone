@@ -1,6 +1,12 @@
-# Taking payment in the Bazaar
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-kit/assets/divider-dark.svg">
+  <img src="readme-kit/assets/divider-light.svg" width="100%" alt="">
+</picture>
 
-Everything is built and off. A payment company is offered to visitors once its keys are in the site's settings, and not before.
+# <img src="readme-kit/assets/icons/lock.svg" width="32" align="top" alt="">&nbsp; Taking payment in the Bazaar
+
+Everything is built and off. What is still missing is keys, one test bill with each company, confirmed prices, and the owner's rules on tax, delivery
+and refunds ([CONTENT_STILL_NEEDED.md](CONTENT_STILL_NEEDED.md#the-bazaar)). A payment company is offered to visitors once its keys are in the site's settings, and not before.
 
 ## What happens
 
@@ -33,7 +39,7 @@ Before real keys: the workshop decides on tax, delivery and refunds, and publish
 ## How it is kept honest
 
 - Sums come from the stored bill, never from the browser.
-- A webhook must be signed, and even then it only makes the server ask the company (`settle` in
+- A webhook (the routes are in [API.md](API.md#the-bazaar)) must be signed, and even then it only makes the server ask the company (`settle` in
   `src/server/handlers/orders.ts`). Coming back from the payment page does the same, so a lost webhook does no harm.
 - A wrong sum, a second payment, or one after cancelling is never swallowed: the bill says so in red in the studio.
 - Refunds are made in the company's own dashboard. The bill follows.
@@ -41,3 +47,8 @@ Before real keys: the workshop decides on tax, delivery and refunds, and publish
 
 Tested against stand-ins for all three companies (`tests/unit/stone-payments.test.ts`). **Not yet tried against the real
 ones, because there are no keys.** Pay one test bill with each before going live.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-kit/assets/footer-dark.svg">
+  <img src="readme-kit/assets/footer-light.svg" width="100%" alt="Made for the people who make things by hand. DC Handicrafts, IIT Kharagpur, The Carved Mountain.">
+</picture>

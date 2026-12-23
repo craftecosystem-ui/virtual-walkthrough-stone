@@ -1,72 +1,373 @@
-# The Carved Mountain
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme-kit/assets/hero-dark.svg">
+  <img src="docs/readme-kit/assets/hero-light.svg" width="100%" alt="The Carved Mountain: walk through a palace cut out of one mountain, in the browser, among 146 scanned works of stone">
+</picture>
 
-A museum of stone you walk through in the browser: a palace cut out of one mountain, with a tower standing in its
-court, a hall of sixty-four pillars, a vaulted nave, a white marble gallery and a stepwell with a waterfall. The
-sculpture is scanned from the workshop's collection and from museums that share their scans openly. Any piece can be
-opened and turned in the light of its own room.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://readme-typing-svg.demolab.com?font=Plus+Jakarta+Sans&weight=600&size=20&duration=2800&pause=900&color=C090F5&center=true&vCenter=true&width=760&lines=Walk+through+a+palace+cut+from+one+rock;Turn+a+work+in+the+light+of+its+own+room;Swim+in+the+moat%2C+climb+to+the+rim;Watch+a+block+become+a+figure">
+    <img src="https://readme-typing-svg.demolab.com?font=Plus+Jakarta+Sans&weight=600&size=20&duration=2800&pause=900&color=762CB1&center=true&vCenter=true&width=760&lines=Walk+through+a+palace+cut+from+one+rock;Turn+a+work+in+the+light+of+its+own+room;Swim+in+the+moat%2C+climb+to+the+rim;Watch+a+block+become+a+figure" alt="Walk through a palace cut from one rock. Turn a work in the light of its own room. Swim in the moat, climb to the rim. Watch a block become a figure.">
+  </picture>
+</p>
 
-## Run it
+<p align="center">
+  <img src="https://img.shields.io/badge/Web-Next.js_16-1E1B2E?style=for-the-badge&labelColor=762CB1" alt="Web: Next.js 16">
+  <img src="https://img.shields.io/badge/3D-Three.js_r188-1E1B2E?style=for-the-badge&labelColor=762CB1" alt="3D: Three.js r188">
+  <img src="https://img.shields.io/badge/Data-Postgres_17_+_S3-1E1B2E?style=for-the-badge&labelColor=762CB1" alt="Data: Postgres 17 and S3">
+  <img src="https://img.shields.io/badge/Host-Vercel_bom1-1E1B2E?style=for-the-badge&labelColor=762CB1" alt="Host: Vercel, Mumbai">
+  <a href="https://carved-mountain.vercel.app"><img src="https://img.shields.io/badge/Visit-carved--mountain-1E1B2E?style=for-the-badge&labelColor=CD9200" alt="Visit the museum"></a>
+  <a href="https://github.com/craftecosystem-ui/virtual-walkthrough-stone/actions/workflows/deploy.yml"><img src="https://github.com/craftecosystem-ui/virtual-walkthrough-stone/actions/workflows/deploy.yml/badge.svg?branch=main" alt="deploy workflow status"></a>
+</p>
 
-```bash
-npm install
-npm run dev            # http://localhost:3000, with SQLite and local files in .data/
-npm run build && npm start -- -p 3100
+A museum of stone that you walk through in the browser, with no install and no plug-in: a palace cut out of one
+mountain, with a tower standing in its court, a hall of sixty-four pillars, a vaulted nave, a white marble gallery
+and a stepwell under a waterfall. It shows 146 scanned works: the workshop's own fifteen pieces, and 131 from India and
+the world whose scans are shared openly or shown by permission. Any of them can be opened and turned in the light of its
+own room. Visitors can also watch six ways of working stone, play five games, swim, and ask the workshop
+about a piece in the Bazaar. The museum shares one database and one set of accounts with the hand block printing
+museum and the clay pavilion.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme-kit/assets/stats-dark.svg">
+  <img src="docs/readme-kit/assets/stats-light.svg" width="100%" alt="At a glance: thirteen places, sixty-four pillars, a tower 31 metres high, three languages">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme-kit/assets/divider-dark.svg">
+  <img src="docs/readme-kit/assets/divider-light.svg" width="100%" alt="">
+</picture>
+
+## <img src="docs/readme-kit/assets/icons/sparkles.svg" width="32" align="top" alt="">&nbsp; What it does
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme-kit/assets/cards-dark.svg">
+  <img src="docs/readme-kit/assets/cards-light.svg" width="100%" alt="What the museum does: walk, works, light, workshop, bazaar and curation">
+</picture>
+
+| Feature | For | Where it lives | Read more |
+|---|---|---|---|
+| Walk by click, keys, touch or gamepad; run, climb, swim, dive | visitors | `src/stone/engine/visitor.ts`, `src/stone/world/body.ts` | [Museum guide](docs/MUSEUM.md#controls-and-url-parameters) |
+| 146 works to open, turn and light with a lamp | visitors | `src/stone/world/collection.ts`, `src/stone/ui/Inspect.tsx` | [The works](docs/MUSEUM.md#the-works) |
+| The sun of the visitor's own clock, rain, a lamp to carry | visitors | `src/stone/sky`, `src/stone/engine/rain.ts` | [Light and graphics](docs/MUSEUM.md#light-and-graphics) |
+| A path-traced photograph of the view | visitors | `src/stone/engine/photo.ts` | [Design](docs/DESIGN.md#light) |
+| Six demonstrations, five games, masons' marks, passport | visitors | `src/stone/making`, `src/stone/games`, `src/stone/ui/passport.ts` | [Things to do](docs/MUSEUM.md#demonstrations-games-and-the-passport) |
+| The Bazaar: listings, basket, enquiry, commission | visitors, workshop | `src/stone/market`, `app/bazaar` | [The Bazaar](docs/MUSEUM.md#the-bazaar), [Payments](docs/PAYMENTS.md) |
+| Other visitors, led tours, VR and AR | visitors, staff | `src/stone/live-visitors`, `src/stone/xr` | [Live and XR](docs/MUSEUM.md#other-visitors-led-tours-vr-and-ar) |
+| Works, labels, film and opening hour as releases | curators | `src/stone/content`, `src/server/stone.ts` | [Backend](docs/BACKEND.md#the-museums-content-drafts-and-releases) |
+| 3D scan import and deep zoom tiling | curators | `src/admin/pipeline` | [Capture guide](docs/CONTENT_CAPTURE.md) |
+| Heat maps, film funnel, errors, CSV | admins | `src/server/handlers/curatorAnalytics.ts` | [Analytics](docs/API.md#analytics) |
+| Printable guide, QR labels, maker pages, credits | visitors | `app/guide`, `app/qr`, `app/makers`, `app/credits` | [Museum guide](docs/MUSEUM.md#pages-outside-the-3d-view) |
+
+## <img src="docs/readme-kit/assets/icons/workflow.svg" width="32" align="top" alt="">&nbsp; How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme-kit/assets/pipeline-dark.svg">
+  <img src="docs/readme-kit/assets/pipeline-light.svg" width="100%" alt="How a sculpture reaches a visitor: scan, prepare, place, publish, visit">
+</picture>
+
+One Next.js 16 app serves the landing page, the museum, the curators' studio and the API. The museum is drawn by a
+renderer written for it on plain Three.js r188 and WebGL 2 (`src/stone/engine`). One plan, `src/stone/world/plan.ts`, says where
+every wall, stair, lamp and stand is; the carver, the light, walking, the map and the studio all read it. What is on
+show comes from `/api/stone/content`, and from the collection built into the app when no server answers. `src/site.ts`
+makes this build the stone museum, and every per-site row it reads or writes carries `site = 'stone'`.
+
+```mermaid
+%%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","secondaryColor":"#FAEECD","secondaryTextColor":"#1E1B2E","secondaryBorderColor":"#CD9200","tertiaryColor":"#F3F1FA","tertiaryTextColor":"#1E1B2E","tertiaryBorderColor":"#A7A3BC","mainBkg":"#F2E9FE","nodeBorder":"#9148D2","nodeTextColor":"#1E1B2E","lineColor":"#AA69E9","textColor":"#857F9E","edgeLabelBackground":"#F9F5FF","clusterBkg":"#F9F5FF","clusterBorder":"#D6B6FB","titleColor":"#762CB1","noteBkgColor":"#FAEECD","noteTextColor":"#1E1B2E","noteBorderColor":"#CD9200","actorBkg":"#F2E9FE","actorBorder":"#9148D2","actorTextColor":"#1E1B2E","actorLineColor":"#AA69E9","signalColor":"#AA69E9","signalTextColor":"#857F9E","labelBoxBkgColor":"#F2E9FE","labelBoxBorderColor":"#9148D2","labelTextColor":"#1E1B2E","loopTextColor":"#857F9E","activationBkgColor":"#E7D5FE","activationBorderColor":"#9148D2","sequenceNumberColor":"#FFFFFF","transitionColor":"#AA69E9","transitionLabelColor":"#857F9E","stateLabelColor":"#1E1B2E","stateBkg":"#F2E9FE","compositeBackground":"#F9F5FF","compositeTitleBackground":"#F2E9FE","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F9F5FF","relationColor":"#AA69E9","relationLabelBackground":"#F9F5FF","relationLabelColor":"#1E1B2E"}}}%%
+flowchart LR
+  subgraph Visitors
+    B["Browser<br/>3D museum"]
+    H["Headset<br/>WebXR"]
+    C["Curator<br/>/admin"]
+  end
+  subgraph Vercel["Vercel bom1"]
+    N["Next.js 16<br/>pages and Route Handlers"]
+  end
+  PG[("Supabase<br/>Postgres 17")]
+  S3[("S3 and CDN<br/>files under stone/")]
+  RT["Supabase Realtime<br/>when set up"]
+  PAY["Payment companies<br/>when keys are set"]
+  OT["Hand block and clay<br/>sister museums"]
+  B --> N
+  H --> N
+  C --> N
+  N -->|site = stone| PG
+  N -->|presigned URLs| S3
+  C -->|direct upload| S3
+  B -->|sculptures| S3
+  B <-->|lights, tours| RT
+  N <-->|bills| PAY
+  OT -->|own rows| PG
+  OT --> S3
+  classDef accent fill:#762CB1,stroke:#5F1C93,color:#FFFFFF
+  classDef gold fill:#FAEECD,stroke:#CD9200,color:#1E1B2E
+  class N accent
+  class PG,S3,RT,PAY,OT gold
 ```
 
-Node 24. No environment variables are needed. `.env.example` lists the optional ones.
+### Inside the mountain
 
-| Address | What it is |
-|---|---|
-| `/` | Landing page |
-| `/gallery` | The museum in 3D |
-| `/guide` | The whole museum as a readable, printable page, without 3D |
-| `/credits` | Every scan, texture, sky and survey, with authors and licences |
-| `/admin` | The curators' studio |
-| `/qr/object/<id>`, `/qr/zone/<id>` | Printable labels that open a work or a room |
+Visitors come in from the south through the Cleft, a canyon 94 m long, into a court 80 m deep with walls 36 m high. The
+tower in its middle was never raised: it is what was left when the court was cut away. Halls open on every side, and
+the ground steps down in the north to a pool under the great fall.
 
-## Check it
-
-```bash
-npm run typecheck
-npm run lint
-npm test
+```mermaid
+%%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","secondaryColor":"#FAEECD","secondaryTextColor":"#1E1B2E","secondaryBorderColor":"#CD9200","tertiaryColor":"#F3F1FA","tertiaryTextColor":"#1E1B2E","tertiaryBorderColor":"#A7A3BC","mainBkg":"#F2E9FE","nodeBorder":"#9148D2","nodeTextColor":"#1E1B2E","lineColor":"#AA69E9","textColor":"#857F9E","edgeLabelBackground":"#F9F5FF","clusterBkg":"#F9F5FF","clusterBorder":"#D6B6FB","titleColor":"#762CB1","noteBkgColor":"#FAEECD","noteTextColor":"#1E1B2E","noteBorderColor":"#CD9200","actorBkg":"#F2E9FE","actorBorder":"#9148D2","actorTextColor":"#1E1B2E","actorLineColor":"#AA69E9","signalColor":"#AA69E9","signalTextColor":"#857F9E","labelBoxBkgColor":"#F2E9FE","labelBoxBorderColor":"#9148D2","labelTextColor":"#1E1B2E","loopTextColor":"#857F9E","activationBkgColor":"#E7D5FE","activationBorderColor":"#9148D2","sequenceNumberColor":"#FFFFFF","transitionColor":"#AA69E9","transitionLabelColor":"#857F9E","stateLabelColor":"#1E1B2E","stateBkg":"#F2E9FE","compositeBackground":"#F9F5FF","compositeTitleBackground":"#F2E9FE","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F9F5FF","relationColor":"#AA69E9","relationLabelBackground":"#F9F5FF","relationLabelColor":"#1E1B2E"}}}%%
+flowchart TD
+  CL(["The Cleft<br/>the way in"]) --> CO["Court of the Monolith<br/>tower and moat"]
+  CO --- SA["The Sanctum<br/>inside the tower"]
+  subgraph West["West of the court"]
+    MA["The White Gallery"]
+    BZ["The Bazaar"]
+  end
+  subgraph East["East of the court"]
+    NA["The Nave"]
+    WS["The Workshop"]
+  end
+  CO --- MA
+  CO --- BZ
+  CO --- NA
+  CO --- WS
+  CO --> HA["Hall of Pillars"]
+  subgraph North["Round the water"]
+    DE["The Descent<br/>stepwell and pool"]
+    ST["The Star Chamber"]
+    GR["The Gallery of Reliefs"]
+    CC["Court of the Colossus"]
+  end
+  HA --> DE
+  DE --- ST
+  DE --- GR
+  GR --- CC
+  CO -.->|stair in the south-east| RI["The Rim<br/>43 m up"]
+  classDef accent fill:#762CB1,stroke:#5F1C93,color:#FFFFFF
+  classDef gold fill:#FAEECD,stroke:#CD9200,color:#1E1B2E
+  class CO accent
+  class RI,SA gold
 ```
 
-## Where things are
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme-kit/assets/pipeline-film-dark.svg">
+  <img src="docs/readme-kit/assets/pipeline-film-light.svg" width="100%" alt="The guided film, from day to night: the Cleft and the court, the Workshop and the Bazaar, the Nave in evening sun, the Hall of Pillars, the reliefs and the colossus, and the Descent">
+</picture>
 
-| Path | What it holds |
+| Picture quality | Chosen by Auto for | Stone textures | Edge smoothing | Mirror in the water | Sculpture close by |
+|---|---|---|---|---|---|
+| Low | phones with little memory or a weak chip, software renderers | 512 px | 2 samples | no | close copy within 9 m |
+| Medium | other phones, integrated graphics | 1024 px | 4 samples | half size | whole scan within 7 m |
+| High | discrete graphics, Apple chips | 2048 px | 4 samples | three quarters | whole scan within 14 m |
+| Ultra | never, only by choice | as High | as High | as High | as High |
+
+In *Auto* the machine's level is judged once, from the name and memory of its graphics chip (`detectTier()`), and the resolution
+then follows the frame time. A level the visitor picks stays as picked: nothing gives way. Every frame is drawn whole, with no blending
+of older frames. Bounced light is worked out beforehand and stored, so the walking view is not real-time ray tracing. The
+photograph is a path tracer: it holds the view still and follows the light through 48 passes, or 96 on High.
+
+While the entry screen shows, the museum downloads every sculpture in its light and its close copy, about 124 MB. On Low only the
+light copies come first, and with the browser's data saver on, only those of the first rooms. The whole scans, about 750 MB in all, arrive as one walks up
+to a work or opens it.
+
+## <img src="docs/readme-kit/assets/icons/layers.svg" width="32" align="top" alt="">&nbsp; Built with
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://skillicons.dev/icons?i=nextjs,react,ts,threejs,nodejs,postgres,supabase,sqlite,aws,vercel,githubactions&theme=dark&perline=11">
+    <img src="https://skillicons.dev/icons?i=nextjs,react,ts,threejs,nodejs,postgres,supabase,sqlite,aws,vercel,githubactions&theme=light&perline=11" alt="Next.js, React, TypeScript, Three.js, Node.js, Postgres, Supabase, SQLite, AWS, Vercel, GitHub Actions">
+  </picture>
+</p>
+
+| Layer | Stack |
 |---|---|
-| `src/stone/world` | The plan of the mountain and the collection. Pure data: the carver, the light, walking, the map and the studio all read it |
-| `scripts/world` | Carves the rooms from the plan and traces their light into `public/world` |
-| `scripts/pieces` | Prepares each scan at three levels of detail in `public/pieces` |
-| `src/stone/engine` | The renderer |
-| `src/stone/ui` | Everything drawn over the picture: entry, labels, plan, time of day, film, options |
-| `src/stone/sky` | Where the sun stands for the visitor, and the light that gives |
-| `src/stone/sound` | The soundscape and the spoken captions |
-| `src/stone/making` | The Workshop’s animated demonstrations |
-| `src/stone/games` | The five games and the masons’ marks |
-| `src/stone/market`, `app/bazaar` | The Bazaar: listings, basket, enquiries. No payment is taken |
-| `src/stone/content` | What is on show: rules, loading and the studio's live preview |
-| `src/admin`, `src/server`, `app/api` | The studio and its server |
+| Scene | Three.js r188 on WebGL 2, with the museum's own shaders; three-mesh-bvh for touch and for the path-traced photograph; WebXR |
+| App | Next.js 16 (App Router, Route Handlers), React 19.3, zustand 5 |
+| Data | `pg` against Supabase Postgres 17, or `node:sqlite` locally; AWS SDK v3 for S3 |
+| Sculpture | glTF Transform 4, meshoptimizer and sharp in `scripts/pieces`; three files for each work |
+| Building | carved and lit by `scripts/world` into `public/world`; scanned stone, plants and skies from Poly Haven and ambientCG |
+| Tooling | Node.js 24, TypeScript 7 for `typecheck` and TypeScript 6 for ESLint and `next build`, ESLint 10, `node:test` via `tsx` |
 
-[docs/DESIGN.md](docs/DESIGN.md) explains how the stone, the light and the photograph are made. [docs/VISITING.md](docs/VISITING.md) describes the controls, links, URL switches and accessibility.
+Every scan, texture, sky and survey is credited on [`/credits`](https://carved-mountain.vercel.app/credits), with its author and licence.
 
-## One database, three museums
+## <img src="docs/readme-kit/assets/icons/rocket.svg" width="32" align="top" alt="">&nbsp; Quick start
 
-The live museum shares one Postgres database and one S3 bucket with the hand block museum and the clay pavilion. What keeps them apart:
+1. Install Node.js 24 and the dependencies. The sculptures are in the repository, so a clone is large: they are about 875 MB.
 
-- `src/site.ts` gives it its own id (`stone`), exhibition, live room and key prefix. Every row carries that id; people and roles are shared.
-- `src/server/isolation.ts` refuses a remote database or bucket unless it is allowed here by name, and files outside `stone/`. Local runs use SQLite and a folder.
-- Migrations are additive. The other two museums apply their own; an applied file is never edited.
+   ```bash
+   npm install
+   ```
 
-## Putting it online
+2. Start the dev server. Nothing needs configuring: SQLite (`.data/museum.sqlite`) and disk media
+   (`.data/media`) are created on the first request. `.env.example` lists the optional settings.
 
-A push to `main` runs `.github/workflows/deploy.yml`: types, lint and tests, then the sculptures go to the CDN (`scripts/deploy/pieces.mjs`) and the database is migrated, then Vercel builds the site, then the live site is checked. `scripts/deploy/settings.mjs` keeps AWS Parameter Store (`/iit/virtual-walkthrough-stone/`), GitHub secrets and Vercel in step; `--check` says what is missing.
+   ```bash
+   npm run dev
+   ```
 
-After each release `play.yml` opens the live museum in the engines of Chrome, Safari and Firefox, walks, swims and opens a work with a real mouse, measures how long a frame takes and how loud each room is, and sends robots through the whole mountain. `pictures.yml`, started by hand, takes the home page's pictures again. A branch named `look/…` runs `preview.yml`, which photographs the stands, a demonstration and the living things before anything is released.
+3. Open the pages.
 
-## Licences
+   | Address | What |
+   |---|---|
+   | `http://localhost:3000/` | landing page |
+   | `http://localhost:3000/gallery` | the museum in 3D |
+   | `http://localhost:3000/guide` | the whole museum as a page to read or print, without 3D |
+   | `http://localhost:3000/bazaar` | the Bazaar as pages |
+   | `http://localhost:3000/credits` | every scan, texture, sky and survey |
+   | `http://localhost:3000/admin` | the curators' studio; dev login `admin@museum.local` / `admin12345` |
 
-Scans marked CC BY 4.0 must stay credited wherever they are shown; `/credits` and each work's panel do that. Three
-Egyptian statues whose pages ask for study use only are shown with permission, as the museum's owner states
-(`cleared` in `src/stone/world/sources.json`).
+4. Check a change the way CI will.
+
+   ```bash
+   npm run typecheck
+   npm run lint
+   npm test
+   npm run build
+   ```
+
+Controls: drag to look, click the floor to walk there, or use **WASD** with **Shift** to run; **Space** jumps and climbs, **C**
+dives; click a work to walk up and open it, **E** for what is near; **M** map, **L** works, **T** things to do, **K** passport,
+**P** photo, **H** help. The pointer is always free.
+
+> [!CAUTION]
+> `USE_REMOTE=1`, which the two older museums know, is refused here. A remote database or bucket opens only when it is
+> named on purpose (`STONE_REMOTE_DB`, `STONE_REMOTE_MEDIA`): the live ones are shared with two other museums.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme-kit/assets/divider-dark.svg">
+  <img src="docs/readme-kit/assets/divider-light.svg" width="100%" alt="">
+</picture>
+
+## <img src="docs/readme-kit/assets/icons/building-2.svg" width="32" align="top" alt="">&nbsp; Three museums, one database
+
+This app, the hand block printing museum
+([`virtual-walkthrough`](https://github.com/craftecosystem-ui/virtual-walkthrough)) and the clay pavilion
+([`virtual-walkthrough-clay`](https://github.com/craftecosystem-ui/virtual-walkthrough-clay)) are three Vercel projects on one
+Postgres database and one S3 bucket. `src/site.ts` says which museum a build is.
+
+```mermaid
+%%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","secondaryColor":"#FAEECD","secondaryTextColor":"#1E1B2E","secondaryBorderColor":"#CD9200","tertiaryColor":"#F3F1FA","tertiaryTextColor":"#1E1B2E","tertiaryBorderColor":"#A7A3BC","mainBkg":"#F2E9FE","nodeBorder":"#9148D2","nodeTextColor":"#1E1B2E","lineColor":"#AA69E9","textColor":"#857F9E","edgeLabelBackground":"#F9F5FF","clusterBkg":"#F9F5FF","clusterBorder":"#D6B6FB","titleColor":"#762CB1","noteBkgColor":"#FAEECD","noteTextColor":"#1E1B2E","noteBorderColor":"#CD9200","actorBkg":"#F2E9FE","actorBorder":"#9148D2","actorTextColor":"#1E1B2E","actorLineColor":"#AA69E9","signalColor":"#AA69E9","signalTextColor":"#857F9E","labelBoxBkgColor":"#F2E9FE","labelBoxBorderColor":"#9148D2","labelTextColor":"#1E1B2E","loopTextColor":"#857F9E","activationBkgColor":"#E7D5FE","activationBorderColor":"#9148D2","sequenceNumberColor":"#FFFFFF","transitionColor":"#AA69E9","transitionLabelColor":"#857F9E","stateLabelColor":"#1E1B2E","stateBkg":"#F2E9FE","compositeBackground":"#F9F5FF","compositeTitleBackground":"#F2E9FE","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F9F5FF","relationColor":"#AA69E9","relationLabelBackground":"#F9F5FF","relationLabelColor":"#1E1B2E"}}}%%
+flowchart LR
+  ST["The Carved Mountain<br/>SITE.id = stone"]
+  CL["Clay pavilion<br/>SITE.id = clay"]
+  HB["Hand block museum<br/>SITE.id = hand-block"]
+  subgraph PG["One Postgres database"]
+    direction TB
+    PS["Per site<br/>exhibitions, content, media,<br/>comments, analytics, activity"]
+    MK["Stone only<br/>listings, enquiries, orders"]
+    SH["Shared<br/>users, sessions,<br/>access list, migrations"]
+  end
+  ST -->|own rows only| PS
+  CL -->|own rows only| PS
+  HB -->|own rows only| PS
+  ST --> MK
+  ST --> SH
+  CL --> SH
+  HB --> SH
+  classDef accent fill:#762CB1,stroke:#5F1C93,color:#FFFFFF
+  classDef gold fill:#FAEECD,stroke:#CD9200,color:#1E1B2E
+  class ST accent
+  class CL,HB,MK gold
+```
+
+| Rule | Why |
+|---|---|
+| A remote database or bucket must be named in `STONE_REMOTE_DB` or `STONE_REMOTE_MEDIA` | settings are easy to copy from a sister project by accident (`src/server/isolation.ts`) |
+| Files are kept under `stone/` (`S3_PREFIX`) | they never land among another museum's |
+| Every migration is additive, and an applied file is never edited | the other apps' deployed code keeps running, and the runner refuses a changed file |
+| `MASTER_ADMIN_EMAILS` matches in all three deployments | each start re-syncs the shared list of masters |
+| `LIVE_TOKEN_SECRET` and the live room are this museum's own | a docent's token counts here only |
+| Meta keys this app owns start with `stone:` | seeding one site never counts as seeding another |
+
+The full contract is in [docs/BACKEND.md](docs/BACKEND.md#three-museums-one-database).
+
+## <img src="docs/readme-kit/assets/icons/shield-check.svg" width="32" align="top" alt="">&nbsp; Roles and security
+
+| Role | Admin pages | Can |
+|---|---|---|
+| visitor | none | write in the guest book, keep works on every device |
+| curator | Home, Checklist, Activity, Museum, Bazaar, Texts & other content, Exhibitions, Makers, Media library, Capture tools, Visitor prints | edit and publish the museum, run the Bazaar, upload media |
+| admin | + Comments, Analytics, Errors, Users | + lift a hold on a work, moderate comments, manual roles, analytics retention |
+| master | Users & access | + the access list; set by `MASTER_ADMIN_EMAILS` |
+
+| Control | How |
+|---|---|
+| Passwords and sessions | scrypt; 32-byte tokens stored as SHA-256 hashes; 30-day `HttpOnly`, `SameSite=Lax` cookie |
+| Google sign-in | ID token checked against Google's keys with `jose`, `aud` pinned to `GOOGLE_CLIENT_ID` |
+| Access list | raises verified (Google) addresses only; worked out again on every sign-in and change |
+| Requests | every admin route checks its role on the server; a foreign `Origin` is refused on writes |
+| Database | TLS verified against the bundled Supabase root; row-level security on with no policies |
+| Uploads | list of allowed types, 500 MB cap, random names, `nosniff`, no HTML or SVG |
+| Payments | sums come from the stored bill; a bill is paid only when the payment company itself says so |
+| Museum scans | never offered for sale; the three Egyptian works shown by permission are never handed over as files |
+| Analytics | a random id for the tab; no IP, user agent or account; browsers that ask not to be tracked are not counted |
+
+## <img src="docs/readme-kit/assets/icons/git-branch.svg" width="32" align="top" alt="">&nbsp; CI and deploy
+
+```mermaid
+%%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","secondaryColor":"#FAEECD","secondaryTextColor":"#1E1B2E","secondaryBorderColor":"#CD9200","tertiaryColor":"#F3F1FA","tertiaryTextColor":"#1E1B2E","tertiaryBorderColor":"#A7A3BC","mainBkg":"#F2E9FE","nodeBorder":"#9148D2","nodeTextColor":"#1E1B2E","lineColor":"#AA69E9","textColor":"#857F9E","edgeLabelBackground":"#F9F5FF","clusterBkg":"#F9F5FF","clusterBorder":"#D6B6FB","titleColor":"#762CB1","noteBkgColor":"#FAEECD","noteTextColor":"#1E1B2E","noteBorderColor":"#CD9200","actorBkg":"#F2E9FE","actorBorder":"#9148D2","actorTextColor":"#1E1B2E","actorLineColor":"#AA69E9","signalColor":"#AA69E9","signalTextColor":"#857F9E","labelBoxBkgColor":"#F2E9FE","labelBoxBorderColor":"#9148D2","labelTextColor":"#1E1B2E","loopTextColor":"#857F9E","activationBkgColor":"#E7D5FE","activationBorderColor":"#9148D2","sequenceNumberColor":"#FFFFFF","transitionColor":"#AA69E9","transitionLabelColor":"#857F9E","stateLabelColor":"#1E1B2E","stateBkg":"#F2E9FE","compositeBackground":"#F9F5FF","compositeTitleBackground":"#F2E9FE","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F9F5FF","relationColor":"#AA69E9","relationLabelBackground":"#F9F5FF","relationLabelColor":"#1E1B2E"}}}%%
+flowchart LR
+  P([Push to main]) --> V["Verify<br/>types, lint, tests, build"]
+  P --> T["Bazaar tests<br/>on Postgres 17"]
+  P --> S["Sculptures<br/>to the CDN"]
+  V --> M["Migrate<br/>schema only"]
+  T --> M
+  M --> D["Vercel<br/>builds main"]
+  S --> D
+  D --> H{"This commit live,<br/>db = postgres?"}
+  H -->|yes| L([Live])
+  H -->|no| F["Fail the run"]
+  L --> R["Play and trace<br/>the live museum"]
+  PR([Pull request]) --> V
+  PR --> T
+  classDef accent fill:#762CB1,stroke:#5F1C93,color:#FFFFFF
+  class D accent
+```
+
+| Workflow | Runs on | Does |
+|---|---|---|
+| `deploy.yml` | push to `main`, pull requests, by hand | typecheck, lint, tests and build, and the Bazaar's tests on Postgres 17; on `main` also the sculptures to the CDN, the migrations, Vercel's build through a deploy hook, and a check that the live site reports this commit. Every push to `main` is a full release, documentation too |
+| `play.yml` | after a release, by hand | walks, swims and opens works on the live site with a real mouse, in the engines of Chrome, Safari and Firefox, and sends robots through the mountain |
+| `trace.yml` | after a release, branches `check/…`, by hand | reads the brightness of every frame, to find blinks |
+| `ci.yml` | pull requests, by hand | the query-count tests against Postgres 17 |
+| `pictures.yml` | by hand | takes the landing page's pictures again |
+| `preview.yml`, `ui-preview.yml`, `start.yml` | branches `look/…`, `ui/…`, `start/…` | photographs new things or the interface before a release; times a first visit on Windows |
+| `readme-check.yml` | README, `docs/`, `.claude/skills` or kit changes | kit assets match `kit.json`, SVG safety rules, xmllint, image budgets, every mermaid block renders on github.com, preview PNGs |
+
+`node scripts/deploy/settings.mjs --check` says which settings are missing in AWS Parameter Store, GitHub or Vercel; it prints names,
+never values.
+
+## <img src="docs/readme-kit/assets/icons/book-open.svg" width="32" align="top" alt="">&nbsp; Documentation
+
+| Question | Read |
+|---|---|
+| What is in the museum, and how do I place a work or change a room? | [docs/MUSEUM.md](docs/MUSEUM.md) |
+| How are the stone, the light and the photograph made? | [docs/DESIGN.md](docs/DESIGN.md) |
+| What can a visitor do, with which keys, links and switches? | [docs/VISITING.md](docs/VISITING.md) |
+| Why do the controls feel as they do? | [docs/ERGONOMICS.md](docs/ERGONOMICS.md) |
+| How do the backend, the studio, sign-in and deploy work? | [docs/BACKEND.md](docs/BACKEND.md) |
+| What does each endpoint take and return? | [docs/API.md](docs/API.md) |
+| How does the Bazaar take payment, once it may? | [docs/PAYMENTS.md](docs/PAYMENTS.md) |
+| How do we scan a sculpture and bring it in? | [docs/CONTENT_CAPTURE.md](docs/CONTENT_CAPTURE.md) |
+| What are the workshop and the owner still to send or decide? | [docs/CONTENT_STILL_NEEDED.md](docs/CONTENT_STILL_NEEDED.md) |
+| What do the three museums do, side by side? | [docs/FEATURES.md](docs/FEATURES.md) |
+| What was found wrong, and what is still weak? | [docs/AUDIT.md](docs/AUDIT.md) |
+| How do headsets and phones place the museum in a room? | [src/stone/xr/README.md](src/stone/xr/README.md) |
+| How would I build the next walkthrough, for another craft? | [.claude/skills/walkthrough-build](.claude/skills/walkthrough-build/SKILL.md) |
+| How do I measure and mend a slow or flickering walkthrough? | [.claude/skills/walkthrough-performance](.claude/skills/walkthrough-performance/SKILL.md) |
+| How is this README built? | [docs/readme-kit/README_STYLE.md](docs/readme-kit/README_STYLE.md) |
+
+## <img src="docs/readme-kit/assets/icons/activity.svg" width="32" align="top" alt="">&nbsp; Status
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme-kit/assets/timeline-dark.svg">
+  <img src="docs/readme-kit/assets/timeline-light.svg" width="100%" alt="The museum so far, all on 23 December: the first rooms, a body that runs and swims, the museum online, the Bazaar's payments built, three new rooms and downloads finished before entry; the workshop's answers next">
+</picture>
+
+Production is [carved-mountain.vercel.app](https://carved-mountain.vercel.app), deployed from `main` by `deploy.yml`. All
+146 works are on show. Of the workshop's fifteen pieces, twelve still say that the workshop has not confirmed them, and none has a
+known size, maker or place. The Bazaar takes enquiries; its fifteen prices are the museum's own estimates and nobody can
+pay one. Payment is built for Razorpay, Stripe and PayPal and is off until their keys are set. The Hindi and Bengali
+are drafts by a machine that no native speaker has read, and no real phone or headset has been tried by hand. The list
+of what is still to come is in [docs/CONTENT_STILL_NEEDED.md](docs/CONTENT_STILL_NEEDED.md).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme-kit/assets/footer-dark.svg">
+  <img src="docs/readme-kit/assets/footer-light.svg" width="100%" alt="Made for the people who make things by hand. DC Handicrafts, IIT Kharagpur, The Carved Mountain.">
+</picture>

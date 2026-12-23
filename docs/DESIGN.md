@@ -1,16 +1,23 @@
-# How the palace is made
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-kit/assets/divider-dark.svg">
+  <img src="readme-kit/assets/divider-light.svg" width="100%" alt="">
+</picture>
+
+# <img src="readme-kit/assets/icons/pen-tool.svg" width="32" align="top" alt="">&nbsp; How the palace is made
 
 One plan, `src/stone/world/plan.ts`, says where every wall, pillar, stair, lamp and stand is. The carver, the light, walking,
 the map, the film and the studio all read it, so they cannot disagree.
 
 ## The route
 
-Canyon → Court of the Monolith (tower, moat, two thin falls) → the sanctum inside the tower → a hall of sixty-four pillars →
-a vaulted nave → a white marble gallery → a stepwell under the great fall. A stair climbs to the rim, over the whole palace.
+Canyon → Court of the Monolith (tower, moat, two thin falls), with the sanctum inside the tower. From the court: the vaulted nave and the
+Workshop to the east, the white marble gallery and the Bazaar to the west, and a hall of sixty-four pillars to the north. Beyond the hall a stepwell lies
+under the great fall, with the Star Chamber on its west side and the Gallery of Reliefs on its east, which ends at the Colossus. A
+stair climbs to the rim, over the whole palace. The thirteen places with their sizes are in [MUSEUM.md](MUSEUM.md#the-building).
 
 ## Stone
 
-- `scripts/world/geometry.mjs` carves the rooms and the mountain. The land beyond is a real survey of canyon country.
+- `scripts/world/geometry.mjs` carves the rooms and the mountain. The great panels and the colossus take their forms from scans in the collection (`reliefs.mjs`, `reliefs.py`, `colossus.mjs`). The land beyond is a real survey of canyon country.
 - The surfaces are nine scanned stones, laid on at true size from three sides. Scale grows with distance, so a cliff never
   shows a repeating pattern. The shader names one stone, and at most one more over it, for each pixel.
 - `npx tsx scripts/world/check.mjs` finds surfaces seen from behind and names the line that made them.
@@ -19,17 +26,17 @@ a vaulted nave → a white marble gallery → a stepwell under the great fall. A
 
 - **While walking**, bounced light is read from a trace made beforehand (`scripts/world/bake.mjs`, 64 rays from every
   point). Sky, day sun, evening sun and lamps are kept apart, so the hour can change at once. Direct sun has one shadow
-  map per hour. The mountain casts into it too, or sun leaks in above thin ceilings.
+  map for each sun. The mountain casts into it too, or sun leaks in above thin ceilings.
 - **The photograph** (`src/stone/engine/photo.ts`) is ray traced live: light, reflections and the sun's true width, from
   where the visitor stands. The light alone is smoothed, within one plane at a time, so carving stays sharp.
 - Walking is not real-time ray tracing, and should not be described as such.
 
 ## Sculpture
 
-Each scan has three files: far, near and full. Full keeps every triangle of the file
-that was downloaded. A piece that is opened gets the full one, except on the Light setting, which stays with the near
-one. After changing models run
-`node src/stone/content/measure.mjs`.
+Each scan has three files: far, near and full. Full keeps every triangle of the file that was downloaded, and its own textures. The far and near
+files of every sculpture are fetched while the entry screen shows (`download()` in `engine.ts`); on Low only the far ones, and with the browser's data saver
+only the far ones of the first rooms. The full file comes when one walks near or opens the piece, except on Low, which stays with the near one. After changing models run
+`node src/stone/content/measure.mjs`. How a scan becomes these files: [CONTENT_CAPTURE.md](CONTENT_CAPTURE.md#5-through-the-scripts).
 
 ## Things that move
 
@@ -42,12 +49,15 @@ A piece that ends in a point or an uneven break stands in a bronze cup (`mount` 
 
 ## Picture settings
 
-| | Light | Fine | Full |
+| | Low | Medium | High and Ultra |
 |---|---|---|---|
 | Stone textures | 512 | 1024 | 2048 |
-| Edge smoothing | off | 2 samples | 4 samples |
+| Edge smoothing | 2 samples | 4 samples | 4 samples |
 | Full-detail sculpture | no | yes | yes |
 | Photograph | saves the view | 48 passes | 96 passes |
+
+*Auto* picks one of the three and lets the resolution follow the frame time; a level the visitor picks is drawn as picked. Every frame is drawn
+whole: earlier frames are never blended in. The rest of the settings are in [MUSEUM.md](MUSEUM.md#light-and-graphics).
 
 ## Rebuilding
 
@@ -57,3 +67,8 @@ node scripts/world/scatter.mjs <folder of downloaded glTFs>       # boulders and
 node scripts/look/shoot.mjs <folder> [court,nave]                 # pictures from fixed places, with frame times
 node scripts/look/compile.mjs                                     # shader compile times: most of the wait on Windows
 ```
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-kit/assets/footer-dark.svg">
+  <img src="readme-kit/assets/footer-light.svg" width="100%" alt="Made for the people who make things by hand. DC Handicrafts, IIT Kharagpur, The Carved Mountain.">
+</picture>

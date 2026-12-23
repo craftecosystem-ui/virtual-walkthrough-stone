@@ -1,4 +1,9 @@
-# An honest audit, and what was done about it
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-kit/assets/divider-dark.svg">
+  <img src="readme-kit/assets/divider-light.svg" width="100%" alt="">
+</picture>
+
+# <img src="readme-kit/assets/icons/badge-check.svg" width="32" align="top" alt="">&nbsp; An honest audit, and what was done about it
 
 Written on 23 December 2026, looking at the live museum and at the two older ones. Each finding says what was wrong, and whether it is mended, partly mended or still open. The feature-by-feature comparison is in [FEATURES.md](FEATURES.md).
 
@@ -55,3 +60,8 @@ Written on 23 December 2026, looking at the live museum and at the two older one
 **Selling.** In this order: confirm facts and prices, enter the payment keys, then send one test bill through each provider.
 
 **What nobody else has.** A palace one can swim in, climb over and get lost behind the waterfall of, and in it the making of stone from quarry to gold inlay. New work should lean on that, and not on more pieces on more plinths.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-kit/assets/footer-dark.svg">
+  <img src="readme-kit/assets/footer-light.svg" width="100%" alt="Made for the people who make things by hand. DC Handicrafts, IIT Kharagpur, The Carved Mountain.">
+</picture>
