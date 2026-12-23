@@ -27,10 +27,10 @@ const edges = [...P.TIERS, P.DEEP].map((t) => { const q = outline(t).rings()[0].
 
 export function carve(Z) {
   const c = Z.stepwell.mapped(); c.floor = 0
-  cloister(c); front(c); tiers(c); steps(c); water(c); above(c)
+  cloister(c); front(c); tiers(c); steps(c); water(c); ledge(c); above(c)
   benches(c, 'stepwell', limestone); P.lampsIn('stepwell').forEach((l) => lamp(c, l)); for (const d of P.TIER_DIYAS) c.lathe(d[0], d[2], [[0.03, d[1]], [0.05, d[1] + 0.02], [0.09, d[1] + 0.08], [0.02, d[1] + 0.05]], 6, limestone)
   const basin = outline(P.WATERS.find((q) => q.zone === 'stepwell').shape(-0.02))
-  c.leave = (x, y, z) => { const r = Math.hypot(x - C[0], z - C[1]); return y < W.shelf + 0.04 || (basin.holds(x, z) && y < 0.02) || (r > W.r1 + 0.03 && y < W.h + 0.05) || (z < C[1] - (Math.abs(x) < 1.7 ? 23.6 : 27) && Math.abs(x) < 9.4 && y > 7.2 && y < F.ledgeY + F.h + 0.05) || inLedgeStair(x, z) }
+  c.leave = (x, y, z) => { const r = Math.hypot(x - C[0], z - C[1]); return y < W.shelf + 0.04 || (basin.holds(x, z) && y < 0.02) || (r > W.r1 + 0.03 && y < W.h + 0.05) || (z < F.z - F.back - 0.03 && z > F.z - 8 && x > 6 && y > F.ledgeY - 0.1 && y < 12.2) || inLedgeStair(x, z) }
   c.sector = (x, y, z) => (Math.hypot(x - C[0], z - C[1]) > 34 ? Math.floor(azOf([x, z]) / 45) : 8 + Math.floor(azOf([x, z]) / 90))
 }
 const LS = P.STAIRS.find((s) => s.id === 'ledge'), inLedgeStair = (x, z) => Math.hypot(x - LS.c[0], z - LS.c[1]) < LS.r + 0.35
@@ -120,9 +120,29 @@ function water(c) {
   for (const s of [-1, 1]) { const x = s * 7.6; crag(c, (q, d, y) => { const a = q / 1.25, r = 1.25 + d * 0.7 + 0.12; return [x + Math.sin(a) * r, y, F.z + 1.1 + Math.cos(a) * r] }, 0, 2 * Math.PI * 1.25, { y0: -0.1, top: () => F.ledgeY - 0.5, seed: 5 + s, step: 0.4, wild: () => 0.45, brow: 0, closed: true }) }
 }
 /* ------------------------------------------------------------------ the mountain over it */
+/* ------------------------------------------------------------------ the ledge from which one dives */
+function ledge(c) {
+  const y = F.ledgeY, z0 = F.z - F.back, z1 = F.z + F.ledge, z2 = z1 + F.tongue, w = F.wide, y1 = y + F.h, arc = [...Array(13)].map((_, k) => { const x = w - (k * w) / 6; return [x, C[1] - Math.sqrt(W.half ** 2 - x * x)] })
+  // the hollow in the rock: a foot, a string under its roof, a shrine to the water in the middle, a lotus on either side
+  const walls = [new Face([-w, arc[12][1]], [-w, z0]), new Face([-w, z0], [w, z0]), new Face([w, z0], [w, arc[0][1]])], back = walls[1]; back.hole(w + 7.72, y - 1, 2 * w + 1, y + 2.36)
+  const foot = (line, o, to = 2 * w) => { for (const f of walls) run(c, new Way([f.xz(f === back ? to : f.l), f.xz(0)]), line, { mat: sandstone, step: 0.9, rough: 0.012, ...o }) }
+  foot(worn([[0, y - 0.02], [0.14, y - 0.02], [0.14, y + 0.24], [0.06, y + 0.34], [0.06, y + 0.68], [0.12, y + 0.72], [0.12, y + 0.8], [0, y + 0.84]], 0.018, 1), { band: { name: 'blocks', y0: y + 0.36, y1: y + 0.67, raise: 0 } }, w + 7.6)
+  foot(worn([[0, y1 - 0.9], [0.12, y1 - 0.86], [0.12, y1 - 0.5], [0.24, y1 - 0.44], [0.24, y1 - 0.3], [0.1, y1 - 0.24], [0.1, y1 + 0.01]], 0.018, 1), { band: { name: 'scroll-a', y0: y1 - 0.85, y1: y1 - 0.51, raise: 0 } })
+  shrineNiche(c, back, w, y + 1.0, 1.05, 'mother', { deep: 0.55, seed: 5, frame: 0, gable: false, head: 'cusp' }); for (const [i, q] of [2.1, 5.2, 12.8, 15.4].entries()) { kudu(c, back, q, y + 1.3, 0.62, { seed: i, name: i % 3 ? null : SEATED[i + 1] }) }
+  for (const q of [0.3, 3.65, 6.9, 11.1, 14.1, 16.45]) pilaster(c, back, q, y + 0.82, y1 - 0.88, 0.42, 0.16, { kind: 1, seed: q }); for (const f of [walls[0], walls[2]]) { shrineNiche(c, f, f.l / 2, y + 1.15, 0.95, SEATED[f.left[0] > 0 ? 2 : 5], { deep: 0.4, seed: 3, gable: false, head: 'flat' }); for (const q of [0.45, f.l - 0.45]) pilaster(c, f, q, y + 0.82, y1 - 0.88, 0.42, 0.16, { kind: 1, seed: q }) }
+  for (const f of walls) f.wall(c, y, y1, ashlar, { step: 1.4, foot: y, head: y + 6.4 })
+  floor(c, [[-w, z0], [w, z0], ...arc], [], y1, ashlar, -1); for (const x of [-4.5, 0, 4.5]) lotus(c, x, y1, z0 + 1.9, x ? 0.75 : 1.05, sandstone)
+  // the ledge itself and its tongue, with a worn lip all round; under it ribs from the piers to its edge
+  const rim = [[w, arc[0][1]], [w, z1], [1.5, z1], [1.1, z2], [-1.1, z2], [-1.5, z1], [-w, z1], [-w, arc[12][1]]], under = y - 1.1, e = 0.42
+  floor(c, [[-w, z0], [w, z0], ...rim], [], y, limestone, 1, true)
+  run(c, new Way(rim), finer(worn([[-e, under], [-0.14, under + 0.05], [-0.06, under + 0.18], [0, under + 0.24], [0, y - 0.38], [0.1, y - 0.33], [0.17, y - 0.27], [0.17, y - 0.09], [0.1, y - 0.004], [-0.1, y + 0.001]], 0.022, 1), under + 0.25, y - 0.39, 0.12), { step: 0.4, rough: 0.02, thin: 0.012, mat: sandstone, band: { name: 'ganas', y0: under + 0.25, y1: y - 0.39, raise: 0.8 } })
+  floor(c, [...arc.map(([x, z]) => [Math.max(-w + e, Math.min(w - e, x)), z]).reverse(), [w - e, z1 - e], [1.5 - e, z1 - e], [1.1 - e, z2 - e], [e - 1.1, z2 - e], [e - 1.5, z1 - e], [e - w, z1 - e]], [], under, ashlar, -1)
+  for (let k = 1; k < arc.length; k++) { const [a, b] = [arc[k - 1], arc[k]]; c.quad([a[0], under, a[1]], [b[0], under, b[1]], [b[0], W.h + 0.02, b[1]], [a[0], W.h + 0.02, a[1]], ashlar) }
+  for (const x of [-5.1, -2.4, 0, 2.4, 5.1]) rib(c, [x, arc[6][1] + 0.1 + Math.abs(x) * 0.06], [x, x ? z1 - e : z2 - 1.2], [[0.24, under + 0.01], [0.24, under - 0.26], [0.18, under - 0.33]], sandstone, { seed: x + 6, rough: 0.012, step: 0.8 })
+}
 function above(c) {
   const R = W.half, per = 2 * Math.PI * R, az = (s) => -s / R, X = (s) => Math.abs(R * Math.sin(az(s))), north = (s) => Math.cos(az(s)) > 0
-  crag(c, (s, d, y) => { const a = az(s), r = R - d; return [C[0] + r * Math.sin(a), y, C[1] - r * Math.cos(a)] }, 0, per, { y0: 7.5, step: 0.5, seed: 3, closed: true, top: (s) => H(...on(R, az(s) / DEG)), from: (s) => (north(s) && X(s) < F.wide + 0.1 ? F.ledgeY + F.h - 0.05 : north(s) && X(s) < 11.3 ? 7.5 : RISE.last + 0.22), wild: (s) => (north(s) && X(s) < 16 ? 1 : 0.62) })
+  crag(c, (s, d, y) => { const a = az(s), r = R - d; return [C[0] + r * Math.sin(a), y, C[1] - r * Math.cos(a)] }, 0, per, { y0: 7.5, step: 0.5, seed: 3, closed: true, top: (s) => H(...on(R, az(s) / DEG)), from: (s) => (north(s) && X(s) < F.wide + 0.1 ? F.ledgeY + F.h - 0.05 : north(s) && X(s) < 11.3 ? 7.5 : RISE.last + 0.22), wild: (s) => (north(s) && X(s) < 16 ? 1.25 : 0.62), thick: [0.6, 2.9] })
   // kiosks on the brow, where nobody stands
   for (let k = 0; k < 24; k++) { const a = k * 15; if (a < 26 || a > 334 || (k % 2 && k % 3)) continue; const [x, z] = on(38.4, a); if (H(x, z) > 24) continue; chhatri(c, x, H(x, z) - 0.35, z, k % 3 ? 1.1 : 1.5, sandstone, sandstone, k % 3 ? 4 : 8) }
 }

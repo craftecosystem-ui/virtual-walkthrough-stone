@@ -36,7 +36,7 @@ const known = () => (fs.existsSync(NOTE) ? JSON.parse(fs.readFileSync(NOTE, 'utf
 export const plainOnes = () => { const k = known(), said = process.env.PLAIN?.split(','); const off = new Set(PLACES.filter((z) => said?.includes('all') || said?.includes(z) || k[z] !== shapeOf(z))); for (const [z, by] of Object.entries(CARVED_WITH)) if (off.has(by) && PLACES.includes(z)) off.add(z); return off }
 
 /** Which stone a plain room is cut from: walls, floor. Sandstone and paving if not said. */
-const OF = { marble: [3, 8], workshop: [2, 4], stepwell: [6, 6], court: [12, 4], cleft: [0, 4], star: [2, 4], sanctum: [5, 5], terrain: [10, 10] }
+const OF = { marble: [3, 8], workshop: [2, 4], stepwell: [12, 6], cells: [12, 6], moon: [6, 3], quarry: [12, 4], lotus: [12, 4], court: [12, 4], cleft: [0, 4], star: [2, 4], sanctum: [5, 5], terrain: [10, 10] }
 export async function stones() {
   const plain = plainOnes(), Z = build(plain); if (!plain.size && !Object.values(Z).some((c) => c?.leave)) return Z
   const file = path.join(import.meta.dirname, 'plain.ts'); if (!fs.existsSync(file)) throw new Error(`the plan gives a new shape to ${[...plain].join(', ')}, and there is no plain.ts to build it from`)
