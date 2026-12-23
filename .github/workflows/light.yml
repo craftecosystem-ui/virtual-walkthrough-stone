@@ -177,7 +177,7 @@ jobs:
           (cd ../was && npx tsx scripts/look/turn.mjs "$GITHUB_WORKSPACE/out" was ${{ matrix.tier }} plain)
       - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
         run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/ && node scripts/look/three.cjs
-      - run: npx tsx scripts/look/turn.mjs out now ${{ matrix.tier }} flicker,pictures,same,cost grit,noFirst,noShadow,oneBed,noGrain,noRelief,noLightMap,noPillars,noWorks,noMirror,noPost
+      - run: npx tsx scripts/look/turn.mjs out now ${{ matrix.tier }} flicker,pictures,same,cost grit,noFirst,noShadow,oneBed,noGrain,noRelief,noLightMap,noPillars,noWorks,noMirror,noPost,allWorks
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'parts-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
