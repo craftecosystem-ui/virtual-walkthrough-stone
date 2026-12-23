@@ -25,6 +25,7 @@ Numbers were counted in the code in December 2026. Count again when you start: t
 | Quality settings | 4 | 4 | 3, plus Auto and Ultra | 4 real ones, plus Auto | |
 | Least canvas pixels a page point | 0.75 | 0.75 | 1 | 1 | |
 | Most | 2 | 2 | 2 | 2 | |
+| Metal, gloss, glaze shown truly | by material settings | by material settings: `clay:src/museum/materials/sourcedFinish.ts` | **no metal in scanned works** | true for the craft at hand | |
 | Largest shadow map | 4096 | 4096 | 4096 | 4096, no noise | |
 | Edge smoothing | SMAA filter, 0 samples; none on Low: `cloth:src/museum/effects/PostFX.tsx` | same: `clay:src/museum/effects/PostFX.tsx` | 4 samples; 2 on Low | 4 samples | |
 | Old frames blended | no | no | tried and removed | never | |

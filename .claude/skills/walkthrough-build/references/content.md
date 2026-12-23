@@ -24,7 +24,7 @@ The museum must be true. An empty place with an honest note is better than a fal
 1. Write the list you want first: which regions, periods, techniques and forms tell the story of the craft. Then search.
 2. Search the public scan library with `stone:scripts/pieces/fetch/search.mjs`, one query a line. Search for the technique, the place, the alloy or
    material, and the museum's name, in several languages.
-3. Then the open collections of museums. Many publish CC0 photographs, and some publish scans.
+3. Then the open collections of museums. Many publish CC0 photographs, and some publish scans. Stone's scripts and test know one library only: see part C of `start.md`.
 4. For each candidate write down: link, author, licence, triangles, **size of the pictures**, what the holder states about it.
 5. Look at it from all sides. Refuse scans with holes in the face, melted detail or painted-on shine.
 6. Leave out ivory, tusk, bone, horn, antler and coral. `stone:src/stone/content/check.ts` blocks them by word. Keep the block for every craft.
@@ -94,6 +94,8 @@ Every room and every feature gets a card with a **real picture from the finished
 A picture that is missing shows a quiet empty card and gives no error. So check for it: every image named in the page must be in `captured.json`.
 
 ## For each new work
+
+The scripts, in order, are in part C of `start.md`.
 
 - [ ] licence read, page text read, link kept
 - [ ] largest pictures taken, their size written down

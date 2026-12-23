@@ -15,13 +15,14 @@ Three museums exist. Each new one starts from the best of them, loses nothing, a
 
 This skill lives in the stone repository. Get read access to all three and put them side by side in one folder.
 Paths here begin with the short name: `clay:src/museum/tour/engine.ts` is that file in the clay repository. `feel:` is work on stone's controls that may still
-be on its own branch. If the file is missing in stone, use the clay file named with it. Never change an older museum while you build a new one.
+be on its own branch. If `src/stone/engine/walkto.ts` is missing in stone, that work is not merged: see part A of `references/start.md`. Never change an older museum while you build a new one.
 
 ## Read this first, by task
 
 | Your task | Read |
 |---|---|
-| A new museum | this page to the end, then `references/lessons.md`, then each file at its step |
+| A new museum | this page to the end, then `references/lessons.md`, then `references/start.md`, then each file at its step |
+| Copying stone, adding a work, a new building, the first release | `references/start.md` |
 | A new feature | its row in `references/features.md`, then steps 6 and 8 below |
 | A new work or scan | `references/content.md` and "Scans" in `references/rendering.md` |
 | It feels wrong in the hand | `references/interaction.md` |
@@ -82,7 +83,8 @@ Do not build rooms before step 3 is agreed. Do not polish before step 5 walks we
 
 ### Step 1. Play the older museums
 
-Run each one and walk for ten minutes. `npm ci`, then `npm run dev`. No settings are needed.
+Open each live site and walk for ten minutes. Or run it from a **fresh clone without a local settings file**: `npm ci`, then `npm run dev`. Cloth and clay have no guard: with a
+settings file they may open the live database.
 Go through the hand test at the end of `references/interaction.md`. Copy `references/checklist.md` into the new project's notes. Check its numbers and
 write down what you will beat. Choose **at least five areas** to be clearly ahead in. Two of them must be from Picture, Works or Feel.
 
@@ -90,21 +92,14 @@ write down what you will beat. Choose **at least five areas** to be clearly ahea
 
 Start from a copy of **stone's `main`**, with a fresh history. Copy tracked files only (`git archive main`), so that no local settings, data or keys come along. Node 24.
 
-**Rename at once, before the first run:**
+**Follow `references/start.md`, parts A and B, line by line.** Four mistakes there do real harm:
 
-| What | Where in `stone:` |
-|---|---|
-| id, exhibition, live room, prefix, names, file stem | `src/site.ts`. Add the new id to `SiteId`, and later in the other museums too |
-| the id written into the guard, and the names `STONE_REMOTE_DB`, `STONE_REMOTE_MEDIA`, prefix `stone/` | `src/server/isolation.ts`, `.env.example`, `scripts/deploy`, `.github/workflows` |
-| places that ask `siteId() === 'stone'` | `src/server/artisanSeed.ts`, `src/server/contentStore.ts` |
-| keys kept in the browser and other names that begin `stone.`, `stone-` or `stone:` | search `src`, `app` and `public/sw.js` |
-| **the live address** | every workflow, and `scripts/look/engines.mjs`, `scripts/look/trace.mjs`. If you forget this, your checks test the stone museum and stay green |
-| name, title, icon, sharing pictures | `package.json`, `public/manifest.webmanifest`, `app/layout.tsx`, `app/opengraph-image.jpg`, `README.md` |
+- running stone's settings script from the copy, which overwrites the live stone museum's settings
+- renaming or editing a migration, which stops releases of every museum
+- publishing stone's works, some of which are shown by permission only
+- leaving stone's web address in the workflows, so that your checks test the stone museum and stay green
 
-Then search the whole project for `stone`, `carved` and `mountain`, and judge each hit. Folder `src/stone` may be renamed in one commit of its own.
-Update `tests/unit/sites.test.ts`. Run typecheck, lint, tests and build. It should still be the old museum under a new name. Commit.
-
-**Do not deploy yet.** Switch off the release workflow until step 9. Never run a migration on the shared database from a copy.
+Do not deploy yet, and never run a migration on the shared database from a copy.
 
 What belongs to stone and will be replaced:
 
@@ -136,15 +131,16 @@ The engine names stone's rooms in many places. Move those into the plan or one s
 
 Build one stand with one work, in final quality: scan, material, light, label, lamp, turning. Put a picture of it beside stone's best.
 If it is not better, find out why now. Everything later repeats this corner.
-**If the craft is not stone, change the scan pipeline first.** It removes metal, gloss and roughness. See "Metal, glass, glaze and cloth" in `references/rendering.md`.
+**If the craft is not stone, change the scan pipeline and the shader for works first.** Neither knows metal. The steps for one work are in part C of
+`references/start.md`. For the material see "Metal, glass, glaze and cloth" in `references/rendering.md`.
 
 ### Step 5. The whole building in grey, walked
 
 Rough rooms, true sizes, stands as boxes. Walk it with mouse, phone and keys. Run the walking robot. Time the way between works.
 Change the plan now, while it is cheap. The hand test must pass here.
 
-In stone's pipeline: edit the plan → `scripts/world/glance.mjs` for a quick look → `scripts/world/bake.mjs --draft` → `scripts/world/collide.mjs` → `npm run dev`. The bake needs
-plenty of memory; the command is in `stone:docs/DESIGN.md`. Then `scripts/world/check.mjs` and `scripts/world/roam.mjs`.
+The scripts and their order are in part D of `references/start.md`. A new plan is not a new building: each room's shape is code that must be written.
+The bake needs plenty of memory; the command is in `stone:docs/DESIGN.md`.
 
 ### Step 6. Rooms and features
 
@@ -152,7 +148,8 @@ Room by room, not layer by layer. Finish each room: works, light at every hour, 
 For each feature:
 
 1. Read its row in `references/features.md`. Open the file to copy. Use it in the old museum once.
-2. Copy its behaviour first. Then improve it.
+2. Copy its behaviour first. Then improve it. From clay or cloth you **port** it: they use React Three Fiber and another store, stone does not. The guided tour, deep zoom, staff tools and
+   translated content are real work, so plan them early.
 3. Add it to the side panel, help, guide, home page, credits if needed, and the scorecard.
 4. Write a test that fails without it.
 
@@ -171,7 +168,7 @@ Let somebody who has never seen it walk for ten minutes. Say nothing. Write down
 
 ### Step 9. Release
 
-Follow `references/release.md`. Settings first, then a backup, then the additive migration, then the site. Watch the robots on the live address. Open it on a phone.
+First time: part E of `references/start.md`. Then `references/release.md`. Watch the robots on the live address. Open it on a phone.
 
 ### Step 10. Leave it better
 

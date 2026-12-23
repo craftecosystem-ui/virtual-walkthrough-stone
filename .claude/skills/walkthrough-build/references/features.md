@@ -4,6 +4,7 @@ One row a feature: what it does, who has it, which version to copy, and how to d
 
 **C** is `cloth:` (hand block printing), **Y** is `clay:`, **S** is `stone:`. A small mark such as (Y) means partly or switched off.
 `stone:src/museum/` holds only shared parts. For the whole older code look in `clay:`.
+"Copy" from clay or cloth means: port the behaviour. Their files lean on React Three Fiber, their store and their plan, which stone does not have.
 Plan and map *design* belong to the skill **walkthrough-architecture**.
 
 ## Before the doors
@@ -14,7 +15,7 @@ Plan and map *design* belong to the skill **walkthrough-architecture**.
 | Room cards | One card and one real picture for every room | C Y S | `stone:app/page.tsx`, list `ROOMS` | A test that fails when a room has no card |
 | Feature cards | One card and one real picture for every feature | C Y S | `stone:app/page.tsx`, list `FEATURES` | Short moving pictures |
 | Automatic pictures | A script walks the museum and takes the pictures | C Y S | `stone:docs/tools/capture-landing.mjs`, `clay:scripts/capture-landing.mjs` | Run it at every release |
-| Hero that follows the hour | Day, gold and night heroes, wide and tall | S | `stone:app/landing/HeroMedia.tsx` | Follow the weather too |
+| Hero picture | A still first, wide or tall; a short silent film over it on wide screens, not with reduced motion or saved data | film C Y S, tall still S | `stone:app/landing/HeroMedia.tsx` | Follow the hour: evening and night stills exist but the hero shows only day |
 | List of exhibitions | Several exhibitions in one site | C Y | `clay:app/landing/ExhibitionList.tsx` | |
 | Loading screen | Real progress by weight, tips in three languages | C Y S | `stone:src/stone/ui/Threshold.tsx` | Something to look at while waiting: the first work, turning |
 | Shaders built first | No freeze after Enter | C Y S | `clay:src/museum/effects/Precompile.tsx` | Under 20 seconds on a weak laptop |

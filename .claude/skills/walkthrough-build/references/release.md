@@ -63,6 +63,8 @@ Ubuntu runners have no graphics chip. Their pictures are drawn by the processor:
 
 ## The release, step by step
 
+The first release of a new museum needs more: part E of `start.md`.
+
 1. Work on a branch. Open a pull request. All checks green.
 2. Look at the pictures. Fill in `checklist.md`.
 3. Get the owner's yes. Merge to `main`.
@@ -79,8 +81,8 @@ If the live site is wrong, put the last good release back first. Look for the ca
 
 - **Names only, never values.** Not in code, logs, pictures, commit messages, issues or chat.
 - Values live in the local settings file, which git ignores, and in the stores of the build services.
-- `stone:.env.example` lists every name with an empty value. Add new names there.
-- `stone:scripts/deploy/settings.mjs` copies values between the stores and prints names only. `--check` tells what is missing.
+- `stone:.env.example` lists names with empty values. It misses some used by scripts, such as `SKETCHFAB_API_TOKEN` and `VERCEL_DEPLOY_HOOK_URL`. Add every name you meet.
+- `stone:scripts/deploy/settings.mjs` copies values to the stores and prints names only. **It overwrites, in the museum named inside it. Check that name first.** `--check` tells what is missing.
 - Never open or print a client secret file. Never give a script a value on the command line, where it lands in the history.
 - If a value was shown anywhere, treat it as lost. Change it, then clean up.
 - The repository is public. No private addresses, account names, bucket names or paths of somebody's own computer.
@@ -89,11 +91,11 @@ If the live site is wrong, put the last good release back first. Look for the ca
 
 The live museums share one Postgres database and one file bucket. A mistake in one museum can break the others.
 
-- Every row carries the museum's id: `site`, from `stone:src/site.ts`. **Every query filters on it.**
+- Every row carries the museum's id: `site`, from `stone:src/site.ts`. **Every query for a museum's own rows filters on it.**
 - Every file lies under the museum's own prefix.
 - People, sessions and roles are shared.
 - `stone:src/server/isolation.ts` refuses a remote database or bucket that is not named on purpose. Keep it, and change its names for the new museum.
-- Migrations only add. Never rename or drop. Never edit a file that was applied. All museums must keep working with the new shape: `stone:supabase/migrations`.
+- Migrations only add. Never rename or drop. Never edit or rename a file that was applied: the runner compares fingerprints. All museums must keep working with the new shape: `stone:supabase/migrations`.
 - Test on Postgres, not only on SQLite. Stone's Bazaar failed live because of that difference.
 - Take a backup before the first migration of a new museum. Never run a delete by hand on the live database.
 

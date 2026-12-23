@@ -58,6 +58,7 @@ A scan is a mesh and its pictures. The pictures carry most of what the eye sees 
 - The `gltf` archive holds the pictures as uploaded. In the archives opened so far they were 4096 to 8192 pixels.
 - **Always take the `gltf` archive.** Print the size of every picture before you go on.
 - Beware: `stone:scripts/pieces/fetch/download.mjs` asked for the `glb` when this was written. Check it and change it to `gltf`, which is a zip.
+- The scripts after it read `.glb`. How to repack: part C of `start.md`.
 - Because of that, 145 of stone's 146 whole models had 1024 pixel pictures. Beating this is the easiest way to be better than stone.
 
 Some scans are uploaded with small pictures. Then no download helps. Choose another scan, or show the work smaller and further away.
@@ -84,19 +85,30 @@ Some scans are uploaded with small pictures. Then no download helps. Choose anot
 - Winding: `stone:scripts/pieces/winding.mjs` fails a model that is inside out. One was invisible from the front.
 - Rubbish: scale boards, floor patches and rods are cut away with `stone:scripts/pieces/trim.mjs`.
 
-## Metal, glass, glaze and cloth: change the pipeline first
+## Metal, glass, glaze and cloth: change the pipeline and the shader first
 
-**Stone's pipeline removes metal.** `stone:scripts/pieces/finish.mjs` sets every metallic value to 0. `stone:scripts/pieces/reduce.mjs` throws away the
-metal and roughness picture and the shine extensions. That is right for stone and wrong for bronze, brass, silver, glass and glaze.
+**Stone cannot show metal in a scanned work.** Right for stone, wrong for bronze, brass, silver, glass and glaze. These must change together:
+
+| Where | What it does now |
+|---|---|
+| `stone:scripts/pieces/reduce.mjs` | throws away the metal and roughness picture and the shine extensions |
+| `stone:scripts/pieces/finish.mjs` | sets every metallic value to 0 |
+| `stone:scripts/pieces/full.mjs` | keeps roughness, which the lighter copies lost. The shine would jump when copies swap |
+| `PIECE_FS` in `stone:src/stone/engine/shaders.ts` | no metal input. Reflection fixed at 4 %. Lays the grain of stone over works |
+| work materials in `stone:src/stone/engine/engine.ts` | passes on colour, normal and roughness only |
+| `stone:src/stone/xr/ar.ts`, `stone:src/stone/market/stage.ts` | metal off in AR and in the shop |
+
+A working start exists: `kM` in `stone:src/stone/making/core.ts` is bare metal in the demonstrations, whose reflection takes the metal's colour.
 
 For a museum of metal:
 
-1. Keep `metallicFactor`, `metallicRoughnessTexture`, and the clearcoat, specular and anisotropy extensions in both scripts.
+1. Keep `metallicFactor` and `metallicRoughnessTexture` in all three scripts. Give `PIECE_FS` a metal value and picture. Metal has no diffuse colour, and
+   its reflection has the metal's colour. Switch the stone grain off.
 2. Most scans of metal have no metal data. The scanner paints reflections into the colour picture instead. Make a small table by hand: work,
    alloy, metallic, roughness, patina. Mark it as our own estimate.
-3. Raw metal has metallic 1 and a coloured reflection. Patina, verdigris, soot and lacquer have metallic 0. Mix them with a mask: hollows hold patina, edges are rubbed bright. Stone's
-   worn gilding in `stone:src/stone/engine/shaders.ts` is a start.
-4. Metal shows only what it reflects. It needs a good probe **at each stand**, not one a room. Stone's High probe is 256 a side. Try 512 for polished work.
+3. Raw metal has metallic 1 and a coloured reflection. Patina, verdigris, soot and lacquer have metallic 0. Mix them with a mask: hollows hold patina, edges are rubbed bright.
+4. Metal shows only what it reflects. Stone has one reflection cube a room, in some rooms none: `CUBES` in `engine.ts`, 256 a side on High. For metal, cubes near the stands
+   **must be written**. Try 512 for polished work, and measure memory first. The "probes" in the bake are soft light, not reflections.
 5. Put large soft light shapes in the room for metal to mirror: a skylight, a pale wall, a window. A small lamp gives only a white dot.
 6. Fine bright edges sparkle when the view moves. Widen roughness where the normal changes fast within a pixel. Then run `hand.mjs`.
 7. Hammer marks, chasing and engraving live in the normal picture. Do not shrink it. Take the archive.
