@@ -14,7 +14,7 @@ export interface Route { path: Spot[]; whole: boolean }
 /** Side of a square of the grid, and of a storey: two floors one above the other are two places. */
 const NONE: Post[] = [], G = 0.4, STOREY = 1.2
 /** Squares looked at before giving up, and how many may bring one no nearer. */
-const MOST = 16000, VAIN = 6000
+const MOST = 30000, VAIN = 14000
 const CLEAR = 0.34, ROUND: [number, number][] = [[0.28, 0], [-0.28, 0], [0, 0.28], [0, -0.28]]
 const EIGHT: [number, number, number][] = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]]
 const away = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z) + 1.5 * Math.abs(a.y - b.y)

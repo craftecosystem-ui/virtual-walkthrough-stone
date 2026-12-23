@@ -27,7 +27,22 @@ export { landY } from './kit/land.mjs'
 export { ratha } from './kit/plans.mjs'
 
 /** The rooms in the order they are carved; what a later one adds to an earlier one's stone comes after it. `terrain`: the mountain itself and what stands on it. */
-const ROOMS = [['cleft', cleft], ['court', court], ['hall', hall], ['nave', nave], ['marble', marble], ['workshop', workshop], ['bazaar', bazaar], ['frieze', frieze], ['colossus', colossus], ['star', star], [null, stations], ['terrain', rim], ['terrain', gate], ['stepwell', stepwell]]
+const ROOMS = [
+  ['cleft', cleft],
+  ['court', court],
+  ['hall', hall],
+  ['nave', nave],
+  ['marble', marble],
+  ['workshop', workshop],
+  ['bazaar', bazaar],
+  ['frieze', frieze],
+  ['colossus', colossus],
+  ['star', star],
+  [null, stations],
+  ['terrain', rim],
+  ['terrain', gate],
+  ['stepwell', stepwell],
+]
 
 /** Every room's stone. `plain`: rooms whose carving no longer fits the plan, left out here (stones.mjs builds those from the plan itself). */
 export function build(plain = new Set()) {

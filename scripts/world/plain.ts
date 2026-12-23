@@ -42,7 +42,7 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
   /* ---------------------------------------------------------- light from above */
   const shaft = (zone: P.ZoneId, shape: Shape, from: number) => cut(zone, shape, from, SKY)
   { const m = (P.MARBLE.r0 + P.MARBLE.r1) / 2; shaft('marble', { k: 'sector', c: C1, r0: m - P.MARBLE.slot, r1: m + P.MARBLE.slot, a0: P.MARBLE.a0 + 3, a1: P.MARBLE.a1 - 12 }, P.MARBLE.h - 0.1) }
-  for (const w of ['workshop', 'bazaar'] as const) for (const [out, left, a, b] of P.WING_SKY[w]) shaft(w, { k: 'strip', p: P.inWing(w, out - a, left), q: P.inWing(w, out + a, left), w: 2 * b }, w === 'workshop' ? P.quarryTop(out, left) - 0.1 : P.marketTop(out, left) - 0.4)
+  for (const w of ['workshop', 'bazaar'] as const) for (const [out, left, a, b] of P.WING_SKY[w]) shaft(w, { k: 'poly', p: ([[-a, -b], [a, -b], [a, b], [-a, b]] as const).map(([x, z]) => P.inWing(w, out + x, left + z)) }, /* not a strip: its ends would count as open */ w === 'workshop' ? P.quarryTop(out, left) - 0.1 : P.marketTop(out, left) - 1.5)
   // the ceilings of the wings, each by itself, so that the rock between two of them is cut upright: the quarry's bed by bed; the market's bays, its street and the dome of its crossing
   const roof = (w: 'workshop' | 'bazaar', a: number, b: number, l: number, r: number, hi: High, lo: number, but: (x: number, z: number) => boolean = () => false, bent = false) => {
     const o = outline(L.rooms.find((q) => q.id === w)!.shape), q = outline({ k: 'poly', p: ([[a, l], [b, l], [b, r], [a, r]] as const).map(([x, z]) => P.inWing(w, x, z)) }); cuts.push({ zone: w, out: { ...q, holds: (x, z, m) => q.holds(x, z, m) && o.holds(x, z) && !but(x, z) }, lo: flat(lo), hi, bent, under: o })
@@ -162,7 +162,7 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
     slab(-30, 30, s.y0); slab(t.sweep - 30, t.sweep + 30, s.y1)
     const along = (u: number): V3 => { const p = polar([0, 0], 1, s.foot + t.dir * (u + 90)); return [p[0], 0, p[1]] }
     for (const [u, y, k] of [[-30, s.y0, 1], [t.sweep + 30, s.y1, -1]]) quad(at(u, t.core, y), at(u, s.r, y), at(u, s.r, y + h), at(u, t.core, y + h), along(u).map((v) => v * k) as V3, KIND.rock)
-    for (let k = 0; k < steps; k++) { const u = 30 + k * tread, y = s.y0 + ((k + 1) / steps) * (s.y1 - s.y0), d = y - (s.y1 - s.y0) / steps; slab(u, u + tread, y); quad(at(u, t.core, d), at(u, s.r, d), at(u, s.r, y), at(u, t.core, y), along(u).map((v) => -v) as V3) }
+    for (let k = 0; k < steps; k++) { const u = 30 + k * tread, y = s.y0 + ((k + 1) / steps) * (s.y1 - s.y0), d = y - (s.y1 - s.y0) / steps; slab(u, u + tread, y); quad(at(u, t.core, d), at(u, s.r, d), at(u, s.r, y), at(u, t.core, y), along(u).map((v) => -v) as V3); if (!(y + h > s.y1 + 0.1 && s.b === 'rim')) quad(at(u, t.core, d + h), at(u, s.r, d + h), at(u, s.r, y + h), at(u, t.core, y + h), along(u), KIND.rock) }
     const tube = (r: number, k: 1 | -1) => { const n = 48, y0 = s.y0, y1 = s.y1 + h, m = Math.ceil((y1 - y0) / 1.2); lay(n, m, 2 * Math.PI * r, y1 - y0, (u, v) => { const p = polar(s.c, r, u * 360); return [p[0], y0 + (y1 - y0) * v, p[1]] }, ([x, y, z]) => { const l = Math.hypot(x - s.c[0], z - s.c[1]), u = (x - s.c[0]) / l, v = (z - s.c[1]) / l; return inStair(x - k * u * E, y, z - k * v * E) && (k < 0 || !air(x + u * E * 2, y, z + v * E * 2)) }, ([x, , z]) => [-k * (x - s.c[0]), 0, -k * (z - s.c[1])], zone, KIND.rock) }
     tube(s.r, 1); tube(t.core, -1)
   }

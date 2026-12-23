@@ -3,9 +3,15 @@
  * trim.json lists the cuts per piece; finish.mjs and full.mjs make the same ones, after turning and before sizing.
  * All numbers are fractions of the turned scan's box (x left to right, y up, z back to front), so every level agrees.
  *   planes:  [nx, ny, nz, d]      keep what has nx*x + ny*y + nz*z >= d; triangles are split, so the edge is clean
+ *   cut:     [[plane,…],…]        before all else, take away what lies inside every plane of a group: a ruler, a backdrop, a rod. The triangles are
+ *                                 split, so nothing outside the group is touched
  *   front:   [[x,y],…]            a convex outline seen from the front, anticlockwise; keep what is inside
+ *   outline: [[x,y],…]            the same for an outline that is not convex, anticlockwise: a wall that ends right behind the stone, cut round it
  *   cap:     [x,y,z]              close the holes the planes leave, in the colour of the stone nearest this point
  *   hull:    true                 with cap: the cut outline has gaps, so close it with its convex outline instead
+ *   knit:    true                 with cap: the cut outline has gaps and is not convex, so its parts are joined end to nearest end
+ *   edge:    [[x,z],…]            with cap: the outline of a level cut is broken where something stood before the stone; its parts are taken
+ *                                 in order round the middle and the gaps between them follow these corners
  *   boxes:   [x0,x1,y0,y1,z0,z1]  drop the triangles whose middle lies inside
  *   foot:    { y, poly: [[x,z],…] } below y, keep only what stands on this outline (triangles are split along y)
  *   islands: 0.02                 drop loose pieces with less than this share of the largest one's surface
@@ -13,7 +19,8 @@
  *   back:    0                    a relief scanned from the front only is an open shell: carry its outer edge straight back to
  *                                 this z and close it there, in the colour of the stone nearest cap; the carving is not touched
  *   fill:    { under, from }      close the holes the scan left: every open outline shorter than `under` (in heights of the piece),
- *                                 with the smallest surface that spans it, plain, in the colour of the nearest of the `from` points
+ *                                 with the smallest surface that spans it, plain, in the colour of the nearest of the `from` points;
+ *                                 with `box` [x0,x1,y0,y1,z0,z1] only the outlines whose middle lies inside it
  *   note:    '…'                  for the reader; not used
  */
 import { getBounds } from '@gltf-transform/core'
@@ -55,12 +62,44 @@ export function trim(doc, spec) {
     const loops = [], done = new Set()
     for (const from of next.keys()) { if (done.has(from)) continue; const loop = []; let k = from; while (k) { done.add(k); loop.push(at3.get(k)); k = next.get(k).find((x) => !done.has(x)) } if (loop.length > 3) loops.push(loop) }
     // the plane's own axes, in metres of the scan
-    const N = n.map((v, k) => v / size[k]), len = Math.hypot(...N), z = N.map((v) => v / len), u0 = Math.abs(z[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]
+    const N = n.slice(0, 3).map((v, k) => v / size[k]), len = Math.hypot(...N), z = N.map((v) => v / len), u0 = Math.abs(z[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]
     const cross = (a, c) => [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]], x = cross(u0, z), xl = Math.hypot(...x), X = x.map((v) => v / xl), Y = cross(z, X), dot = (a, c) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2]
     if (spec.hull) {
       const P = [...at3.values()].map((q) => [dot(q, X), dot(q, Y), q]).sort((p, q) => p[0] - q[0] || p[1] - q[1]), turn = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0])
       const half = (L) => { const h = []; for (const p of L) { while (h.length > 1 && turn(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p) } return h.slice(0, -1) }
       loops.splice(0, loops.length, [...half(P), ...half([...P].reverse())].map((p) => p[2]))
+    }
+    if (spec.knit) {
+      const used = new Set(), far = (p, q) => Math.hypot(...p.map((v, k) => v - q[k])), parts = []
+      for (const from of [...next.keys()].sort((p, q) => next.get(p).length - next.get(q).length)) {
+        if (used.has(from)) continue
+        const way = []; let k = from; while (k) { used.add(k); way.push(at3.get(k)); k = next.get(k).find((q) => !used.has(q)) }
+        const long = way.reduce((a, p, i) => (i ? a + far(p, way[i - 1]) : 0), 0); if (long > size[1] * 0.01) parts.push({ way, long })
+      }
+      parts.sort((p, q) => q.long - p.long); loops.length = 0
+      while (parts.length) {
+        const { way } = parts.shift()
+        for (;;) {
+          let best = far(way.at(-1), way[0]), at = -1, turn = false
+          parts.forEach((p, i) => { for (const back of [false, true]) { const d = far(way.at(-1), back ? p.way.at(-1) : p.way[0]); if (d < best) { best = d; at = i; turn = back } } })
+          if (at < 0) break
+          const [p] = parts.splice(at, 1); way.push(...(turn ? p.way.reverse() : p.way))
+        }
+        if (way.length > 3) loops.push(way)
+      }
+    }
+    if (spec.edge) {
+      const c = [0, 2].map((k) => spec.edge.reduce((a, p) => a + p[k / 2], 0) / spec.edge.length), turn = (p) => Math.atan2((p[2] - b.min[2]) / size[2] - c[1], (p[0] - b.min[0]) / size[0] - c[0]), wrap = (v) => v - 2 * Math.PI * Math.round(v / (2 * Math.PI)), used = new Set(), parts = []
+      for (const from of [...next.keys()].sort((p, q) => next.get(p).length - next.get(q).length)) {
+        if (used.has(from)) continue
+        const way = []; let k = from; while (k) { used.add(k); way.push(at3.get(k)); k = next.get(k).find((q) => !used.has(q)) }
+        const go = way.reduce((a, p, i) => (i ? a + wrap(turn(p) - turn(way[i - 1])) : 0), 0); if (Math.abs(go) < 0.02) continue
+        if (go < 0) way.reverse(); parts.push({ way, a: turn(way[0]), go: Math.abs(go) })
+      }
+      parts.sort((p, q) => p.a - q.a); const whole = [], from = parts[0].a
+      const corners = spec.edge.map(([ex, ez]) => { const q = [b.min[0] + ex * size[0], b.min[1] + ((n[3] - n[0] * ex - n[2] * ez) / n[1]) * size[1], b.min[2] + ez * size[2]]; return { q, a: (turn(q) - from + 4 * Math.PI) % (2 * Math.PI) } }).sort((p, q) => p.a - q.a)
+      let far = 0; for (const [i, p] of parts.entries()) { const end = p.a - from + p.go; if (end <= far) continue; if (i) whole.push(...corners.filter((e) => e.a > far && e.a < p.a - from).map((e) => e.q)); whole.push(...p.way); far = end }
+      whole.push(...corners.filter((e) => e.a > far).map((e) => e.q)); loops.splice(0, loops.length, whole)
     }
     const flat = loops.map((l) => ({ l, p: l.map((q) => new Vector2(dot(q, X), dot(q, Y))) })).map((o) => ({ ...o, a: Math.abs(ShapeUtils.area(o.p)) })).sort((a, c) => c.a - a.a).filter((o, _, all) => o.a > all[0].a * 1e-4)
     const within = (o, q) => inside(o.p.map((v) => [v.x, v.y]), q.x, q.y), outer = []
@@ -76,10 +115,33 @@ export function trim(doc, spec) {
   const inside = (poly, x, z) => { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) r = !r } return r }
   const middle = (s, t, q, k) => (at(s, t[q], k) + at(s, t[q + 1], k) + at(s, t[q + 2], k)) / 3
   const filter = (s, t, ok) => { const o = []; for (let q = 0; q < t.length; q += 3) if (ok(q)) o.push(t[q], t[q + 1], t[q + 2]); return o }
+  for (const body of spec.cut ?? []) for (const s of soups) {
+    const D = body.map(([x, y, z, d]) => (i) => x * at(s, i, 0) + y * at(s, i, 1) + z * at(s, i, 2) - d), stay = [], near = []
+    for (let q = 0; q < s.t.length; q += 3) { const T = [s.t[q], s.t[q + 1], s.t[q + 2]]; (D.every((f) => T.some((i) => f(i) >= 0)) ? near : stay).push(...T) }
+    let rest = near
+    for (const f of D) { const [within, beyond] = split({ ...s, t: rest }, f); for (const i of beyond) stay.push(i); rest = within }
+    s.t = stay; cut += rest.length / 3
+  }
+  if (spec.outline) for (const s of soups) {
+    // a triangle is split along those sides of the outline that run through it, and only those
+    const O = spec.outline, side = (a, c, p) => (c[0] - a[0]) * (p[1] - a[1]) - (c[1] - a[1]) * (p[0] - a[0])
+    for (const [k, a] of O.entries()) {
+      const c = O[(k + 1) % O.length], X = [Math.min(a[0], c[0]), Math.max(a[0], c[0])], Y = [Math.min(a[1], c[1]), Math.max(a[1], c[1])], stay = [], near = []
+      const through = (T) => {
+        const P = T.map((i) => [at(s, i, 0), at(s, i, 1)]); if (P.every((p) => p[0] < X[0]) || P.every((p) => p[0] > X[1]) || P.every((p) => p[1] < Y[0]) || P.every((p) => p[1] > Y[1])) return false
+        const d = P.map((p) => side(a, c, p)); if (d.every((v) => v >= 0) || d.every((v) => v <= 0)) return false
+        const turn = Math.sign(side(P[0], P[1], P[2])) || 1; return [0, 1, 2].every((e) => [a, c].some((p) => side(P[e], P[(e + 1) % 3], p) * turn > 0))
+      }
+      for (let q = 0; q < s.t.length; q += 3) { const T = [s.t[q], s.t[q + 1], s.t[q + 2]]; (through(T) ? near : stay).push(...T) }
+      if (near.length) for (const half of split({ ...s, t: near }, (i) => side(a, c, [at(s, i, 0), at(s, i, 1)]))) for (const i of half) stay.push(i)
+      s.t = stay
+    }
+    const n = s.t.length; s.t = filter(s, s.t, (q) => inside(O, middle(s, s.t, q, 0), middle(s, s.t, q, 1))); cut += (n - s.t.length) / 3
+  }
   for (const [x, y, z, d] of planes) {
     const rim = []
     for (const s of soups) { const [keep, drop] = split(s, (i) => x * at(s, i, 0) + y * at(s, i, 1) + z * at(s, i, 2) - d, rim); s.t = keep; cut += drop.length / 3 }
-    if (spec.cap && rim.length) close(rim, [x, y, z])
+    if (spec.cap && rim.length) close(rim, [x, y, z, d])
   }
   for (const s of soups) {
     const before = s.t.length
@@ -118,12 +180,14 @@ export function trim(doc, spec) {
       while (next.get(k)?.length) { k = next.get(k).pop(); const i = seen.get(k); if (i !== undefined) { const l = way.splice(i); for (const q of l) seen.delete(q); if (l.length > 2) loops.push(l.map((q) => pos.get(q))) } seen.set(k, way.length); way.push(k) }
     }
     const tint = spec.fill.from.map((c) => { let best = Infinity, r; for (const s of soups) for (const i of s.t) { const e = Math.hypot(...c.map((v, k) => (at(s, i, k) - v) * size[k])); if (e < best) { best = e; r = [s, i] } } return { p: c.map((v, k) => b.min[k] + v * size[k]), s: r[0], i: r[1] } })
+    const middles = (l) => [0, 1, 2].map((k) => l.reduce((a, p) => a + p[k], 0) / l.length), B = spec.fill.box
     for (const l of loops) {
+      if (B && middles(l).some((v, k) => (v - b.min[k]) / size[k] < B[k * 2] || (v - b.min[k]) / size[k] > B[k * 2 + 1])) continue
       const n = l.length; if (l.reduce((a, p, i) => a + far(p, l[(i + 1) % n]), 0) > spec.fill.under * size[1]) continue
       const area = (i, k, j) => { const u = sub(l[k], l[i]), v = sub(l[j], l[i]); return Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) }
       const W = new Float64Array(n * n), K = new Int32Array(n * n)
       for (let g = 2; g < n; g++) for (let i = 0; i + g < n; i++) { const j = i + g; let best = Infinity; for (let k = i + 1; k < j; k++) { const a = W[i * n + k] + W[k * n + j]; if (a < best) { const t = a + area(i, k, j); if (t < best) { best = t; K[i * n + j] = k } } } W[i * n + j] = best }
-      const mid = [0, 1, 2].map((k) => l.reduce((a, p) => a + p[k], 0) / n), { s, i: vi } = tint.reduce((a, c) => (far(c.p, mid) < far(a.p, mid) ? c : a)), base = s.v.length / s.w, todo = [[0, n - 1]]
+      const mid = middles(l), { s, i: vi } = tint.reduce((a, c) => (far(c.p, mid) < far(a.p, mid) ? c : a)), base = s.v.length / s.w, todo = [[0, n - 1]]
       for (const p of l) for (let k = 0; k < s.w; k++) s.v.push(k < 3 ? p[k] : s.v[vi * s.w + k])
       while (todo.length) { const [i, j] = todo.pop(); if (j - i < 2) continue; const k = K[i * n + j]; s.t.push(base + i, base + j, base + k); todo.push([i, k], [k, j]) }
     }
