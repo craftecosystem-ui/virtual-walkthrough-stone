@@ -142,10 +142,13 @@ and how full its map is (1.74 bytes a point, 0.66 for its coarser copies, 19 a c
 
 How a room comes by its light map: `geometry.mjs` lays its patches out flat as it makes them, and `scripts/world/charts.mjs` lays out everything else, so
 any stone will do. Points lie 7 cm apart up to 2.7 m above the room's own floor, 11 cm to 5.6 m, 17 cm above. Pieces that meet share their light along the cut. The browser
-shows a room in the light of its corners until its map is here (`src/stone/engine/carved.ts`); the cleft and the court have theirs before the doors
-open, and a jump waits for the room it lands in. The stone itself comes by room as well: what is seen from the cleft before the doors open, then every other
-room's, the nearest first and before any light or work. A room is put up in one frame and drawn into the maps of the suns and the rain that are there already.
-Should somebody on a very slow line come to a room before its stone, the picture stays dark and time waits (`engine.raise`, `scripts/look/arrive.mjs`). The lightest setting takes maps half as fine, and so does a device that cannot read packed pictures.
+shows a room in the light of its corners until its map is here (`src/stone/engine/carved.ts`); a jump waits for the room it lands in. A room comes in two steps (`src/stone/engine/ahead.ts`): first all it needs to stand
+complete, its stone, its light at every second point and its works as they look from afar, then what only shows from near by, the finest points and the works' near copies. What is seen from
+the cleft stands before the doors open; then come the first steps of all other rooms, what is seen from here before what will be seen from there, then the second steps. A room is put up in one
+frame and drawn into the maps of the suns and the rain that are there already. Should somebody on a very slow line look into a room that does not stand yet, the picture stays dark and time
+waits (`engine.lacking`, `scripts/look/arrive.mjs`). `scripts/look/lead.mjs` walks the fastest runner through the plan against a line of so many megabits.
+
+The lamps on the works have a strength for every room (`src/stone/engine/lamps.ts`; a room without one fails the build) and are neutral to the eye, so that grey stone looks grey. The lightest setting takes maps half as fine, and so does a device that cannot read packed pictures.
 Every picture lies there in two files: its finest points, and all the coarser copies, which are the lighter setting's whole picture. The others fetch both and put them together.
 
 A stone that stands many times in a room (the hall's pillars) is one model, drawn finer the nearer it is: a room's file exports `REPEATS`

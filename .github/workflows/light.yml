@@ -5,7 +5,7 @@
 # "again-weigh" says what every room will weigh, from its layout alone;
 # "only" leaves the bake out and measures what is committed; "draft" bakes with few rays;
 # "again" bakes nothing and takes the light of the run named in .github/light-run, to look at a change of the shader alone;
-# "again-parts" takes the hall's stone and its frame apart, to see what crawls and what costs; "again-rooms" watches the files come, "arrive" the stone of one room after another.
+# "again-parts" takes the hall's stone and its frame apart, to see what crawls and what costs; "again-rooms" watches the files come, "arrive" the stone of one room after another, counts the triangles at every stand and door and looks at the lamps on the works.
 name: light
 
 on:
@@ -348,8 +348,8 @@ jobs:
     if: ${{ !cancelled() && needs.bake.result != 'failure' && contains(github.ref_name, 'arrive') }}
     name: stone room by room, ${{ matrix.tier }}
     runs-on: macos-15
-    timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { tier: [low, high] } }
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { tier: [low, medium, high] } }
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -359,6 +359,10 @@ jobs:
       - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
         run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && rm -f public/world/*.glb public/world/hall* && git checkout -- $(git ls-files 'public/world/prop-*.glb') && cp -R ../baked/. public/world/
       - run: npx tsx scripts/look/arrive.mjs out ${{ matrix.tier }}
+      - if: always()
+        run: npx tsx scripts/look/heavy.mjs out ${{ matrix.tier }}
+      - if: ${{ always() && matrix.tier == 'high' }}
+        run: npx tsx scripts/look/lamps.mjs out high
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'arrive-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }

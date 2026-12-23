@@ -25,6 +25,9 @@ const STEP: Record<Tier, [number, number]> = { low: [3.5, 9], medium: [6, 13], h
 /** Milliseconds before what went wrong is tried again. */
 const AGAIN = 20000
 
+/** The unpacker keeps what it is given, so it gets a copy. */
+const unpack = async (ktx: KTX2Loader, take: (url: string) => Promise<ArrayBuffer>, f: string) => { const d = (await take(f)).slice(0); return new Promise<THREE.CompressedArrayTexture>((yes, no) => ktx.parse(d, (t) => yes(t as THREE.CompressedArrayTexture), no)) }
+
 export class Carved {
   readonly group = new THREE.Group()
   /** The room's walls once more, for their distance alone, drawn before everything: no pixel of stone is then worked out that another wall hides. */
@@ -35,31 +38,33 @@ export class Carved {
   private box = new THREE.Box3()
   private step: [number, number]
   /** `small`: the lighter sheets, half as fine; `sheets`: those of carving, which several rooms share and which are unpacked once. */
-  constructor(readonly id: string, private room: Lit, private tier: Tier, private small: boolean, private sheets: Map<string, THREE.Texture>) { this.step = STEP[tier] }
+  constructor(readonly id: string, private room: Lit, private tier: Tier, private small: boolean, private sheets: Map<string, THREE.IUniform<THREE.Texture>>) { this.step = STEP[tier] }
   get sheeted() { return this.room.cut }
 
-  /** What this machine needs of the room. */
-  get files() { const r = this.room, both = (top: string, rest: string) => (this.small ? [rest] : [rest, top]); return [...both(r.light, r.lightSmall), ...(r.relief ? both(r.relief, r.reliefSmall!) : []), ...r.repeats.flatMap((k) => k.copies.map((c) => c.file))].map((f) => '/world/' + f) }
+  /** What the room needs to stand complete. */
+  get files() { const r = this.room; return [r.lightSmall, ...(r.relief ? [r.reliefSmall!] : []), ...r.repeats.flatMap((k) => k.copies.map((c) => c.file))].map((f) => '/world/' + f) }
+  /** The finest points of its light and carving, which only show from near by: they follow, and a small machine does without. */
+  get fine() { const r = this.room; return this.small ? [] : [r.light, ...(r.relief ? [r.relief] : [])].map((f) => '/world/' + f) }
   /** All of it is here and may be shown. */
   ready = false
   /** Being unpacked now; and when that last went wrong. */
   coming: Promise<void> | null = null
   failed = -1e9
-  get waiting() { return !this.ready && performance.now() - this.failed > AGAIN }
+  tries = 0
+  get waiting() { return !this.ready && performance.now() - this.failed > (this.tries < 3 ? 1500 : AGAIN) }
+  /** The finest points are there too; and their coming. */
+  refined = false
+  refining: Promise<void> | null = null
+  private own: U = {}
 
   /** Unpacks the files and hands them to the graphics chip one at a time, between frames. Gives back what the room's own walls need besides. */
   async load(gl: THREE.WebGLRenderer, glb: GLTFLoader, take: (url: string) => Promise<ArrayBuffer>, u: U, material: (u: U) => THREE.Material): Promise<U> {
-    const ktx = new KTX2Loader().setTranscoderPath('/basis/').detectSupport(gl), r = this.room, n = this.small ? 1 : 2, a = this.files.slice(0, n), cuts = r.relief ? this.files.slice(n, 2 * n) : [], b = cuts.length ? cuts.join() : null, more = this.files.slice(n + cuts.length)
-    // the unpacker keeps what it is given, so it gets a copy
-    const sheet = async (f: string) => { const d = (await take(f)).slice(0); return new Promise<THREE.CompressedArrayTexture>((yes, no) => ktx.parse(d, (t) => yes(t as THREE.CompressedArrayTexture), no)) }
-    // a file of the finest points goes in front of the coarser copies
-    const sheets = async (f: string[]) => { const [rest, top] = await Promise.all(f.map(sheet)); if (top) rest.mipmaps = [...top.mipmaps!, ...rest.mipmaps!] as typeof rest.mipmaps; if (top) { rest.image = top.image; top.dispose() } return rest }
+    const ktx = new KTX2Loader().setTranscoderPath('/basis/').detectSupport(gl), r = this.room, b = r.relief ? this.files[1] : null, more = this.files.slice(b ? 2 : 1)
     try {
-      const [light, cut, ...stones] = await Promise.all([sheets(a), b ? this.sheets.get(b) ?? sheets(cuts) : null, ...more.map(async (f) => glb.parseAsync(await take(f), '/world/'))])
-      const fresh = b && !this.sheets.has(b) ? [light, cut!] : [light]; for (const t of fresh) { t.colorSpace = THREE.NoColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true }
-      light.anisotropy = 2; if (fresh.length > 1) { cut!.wrapS = THREE.RepeatWrapping; cut!.anisotropy = this.tier === 'low' ? 4 : 8; this.sheets.set(b!, cut!) }
+      const [light, cut, ...stones] = await Promise.all([unpack(ktx, take, this.files[0]), b ? this.sheets.get(b) ?? unpack(ktx, take, b).then((value) => ({ value })) : null, ...more.map(async (f) => glb.parseAsync(await take(f), '/world/'))])
+      const fresh = b && !this.sheets.has(b) ? [light, cut!.value] : [light]; this.dress(light, false); if (fresh.length > 1) { this.dress(cut!.value, true); this.sheets.set(b!, cut!) }
       for (const t of fresh) { await new Promise((k) => setTimeout(k, 30)); gl.initTexture(t) }
-      const own: U = { uLit: { value: light }, ...(cut ? { uCut: { value: cut } } : {}), uMost: { value: new THREE.Vector4().fromArray(r.most) } }
+      const own: U = { uLit: { value: light }, ...(cut ? { uCut: cut } : {}), uMost: { value: new THREE.Vector4().fromArray(r.most) } }; this.own = own
       this.kinds = r.repeats.map((kind) => ({ kind, copies: [] })); const each = r.repeats.flatMap((kind, i) => kind.copies.map((c) => ({ kind, c, to: this.kinds[i].copies })))
       stones.forEach((s, k) => {
         const { kind, c, to } = each[k]
@@ -70,6 +75,23 @@ export class Carved {
       })
       return { ...own, uSpan: { value: new THREE.Vector2(1, 1) } }
     } catch (e) { for (const k of this.kinds) for (const m of k.copies) m.g.dispose(); this.kinds = []; this.group.clear(); throw e } finally { ktx.dispose() }
+  }
+
+  private dress(t: THREE.Texture, cut: boolean) { t.colorSpace = THREE.NoColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = cut ? (this.tier === 'low' ? 4 : 8) : 2; if (cut) t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true }
+  /** Puts the finest points in front of the coarser copies that are there: everywhere at once, for carving that several rooms share. */
+  refine(gl: THREE.WebGLRenderer, take: (url: string) => Promise<ArrayBuffer>): Promise<void> {
+    const go = async () => {
+      const ktx = new KTX2Loader().setTranscoderPath('/basis/').detectSupport(gl)
+      try {
+        for (const [f, k] of this.fine.map((f, i) => [f, i ? 'uCut' : 'uLit'] as const)) {
+          const at = this.own[k] as THREE.IUniform<THREE.CompressedArrayTexture>; if (at.value.userData.fine) continue
+          const top = await unpack(ktx, take, f), was = at.value; if (was.userData.fine) { top.dispose(); continue }
+          top.mipmaps = [...top.mipmaps!, ...was.mipmaps!] as typeof top.mipmaps; top.userData.fine = true; this.dress(top, k === 'uCut'); await new Promise((r) => setTimeout(r, 30)); gl.initTexture(top); at.value = top; was.dispose()
+        }
+        this.refined = true
+      } finally { ktx.dispose() }
+    }
+    return (this.refining ??= go().catch((e) => { console.warn(`[stone] ${this.id} keeps its coarser light for now`, e); setTimeout(() => (this.refining = null), AGAIN) }))
   }
 
   /** Chooses for this eye which pillars are drawn and how fine, nearest first. A mirror gives the lens it had before the water cut it. */
