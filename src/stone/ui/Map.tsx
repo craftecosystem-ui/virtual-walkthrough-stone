@@ -62,7 +62,7 @@ function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot
     {PILLARS.map(([x, z]) => <circle key={`${x},${z}`} cx={x} cy={z} r={1.05} className="st-pillar" />)}
   </>, [kind])
   return (
-    <div className={round ? 'st-disc' : `st-planbox${full ? ' st-planbox--full' : ''}`} data-kind={kind}>
+    <div className={round ? 'st-disc' : `st-planbox${full ? ' st-planbox--full' : ''}`} data-kind={kind} style={{ '--map-aspect': (VW / VH).toFixed(3) } as CSSProperties}>
     <svg ref={base} className={round ? 'st-disc__plan' : full ? 'st-plan' : 'ui-map__svg'} viewBox={VIEW} style={round ? { width: `${(VW / SPAN) * 100}%` } : undefined} role="group" aria-label={t('map.group')}>
       <defs>
         <radialGradient id={`st-cone-${kind}`} cx="0" cy="0" r={CONE * k} gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#8f3520" stopOpacity=".55" /><stop offset="1" stopColor="#8f3520" stopOpacity="0" /></radialGradient>

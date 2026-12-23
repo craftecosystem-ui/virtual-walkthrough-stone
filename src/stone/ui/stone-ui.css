@@ -126,7 +126,7 @@ html:is(:lang(hi), :lang(bn)) .st-where p { line-height: 1.4; }
 .st-mapseg { display: inline-flex; padding: 1px; margin-right: 2px; border: 1px solid var(--hairline-strong); border-radius: 999px; } .st-mapseg button { appearance: none; border: 0; background: none; color: var(--ink); font: 500 11px/1.2 var(--font-ui); padding: 4px 9px; border-radius: 999px; cursor: pointer; } .st-mapseg button:hover { background: var(--hover); } .st-mapseg button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
 .st-round { position: relative; width: min(280px, 27vw, 42vh); aspect-ratio: 1; margin-top: 12px; } .st-round b { position: absolute; left: 50%; top: -9px; translate: -50% 0; padding: 1px 6px; border-radius: 999px; background: var(--solid); border: 1px solid var(--hairline-strong); font: 600 10px/1.3 var(--font-ui); color: var(--muted); }
 .st-disc { position: relative; width: 100%; height: 100%; border-radius: 50%; border: 1px solid var(--hairline-strong); overflow: hidden; background: #cdbda5; } .st-disc__plan { overflow: visible; position: absolute; left: 0; top: 0; height: auto; will-change: transform; } .st-planbox { position: relative; overflow: hidden; border-radius: 3px; width: fit-content; margin: 0 auto; } .st-me { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; transform-origin: 0 0; will-change: transform; } .st-me--round { transform-origin: 50% 50%; }
-.st-plan { display: block; width: 100%; height: auto; max-height: calc(100dvh - 150px); border-radius: var(--radius-sm); }
+.st-plan { display: block; width: 100%; height: auto; border-radius: var(--radius-sm); } .st-planbox--full { --tall: calc(100dvh - 150px); width: min(100%, var(--tall) * var(--map-aspect, .73)); }
 :is(.ui-map, .st-map) .ui-map__floor { fill: #fdf9f1; stroke: #4d443b; stroke-width: 1.3; } .st-floor--rim { fill: #e6ddc6 !important; stroke-width: .8 !important; } .st-floor--court { fill: #fff4e2 !important; }
 .st-water { fill: #a9cdd4; stroke: #6d9aa5; stroke-width: .5; } .st-terrace { fill: none; stroke: #a99b88; stroke-width: .6; } .st-pillar { fill: #93836f; }
 :is(.ui-map, .st-map) .ui-map__zone:is(:hover, :focus-visible, [data-hot]) { fill: rgba(143, 53, 32, .16); outline: none; } .ui-map__zone:focus-visible { stroke: var(--accent); stroke-width: 1.6; } :is(.ui-map, .st-map) .ui-map__zone.is-current { fill: rgba(143, 53, 32, .1); }
@@ -137,7 +137,7 @@ html:is(:lang(hi), :lang(bn)) .st-where p { line-height: 1.4; }
 .st-disc .st-me .ui-map__dot { stroke-width: .6; }
 @media (max-width: 640px) { .ui-map .ui-map__svg { --map-w: min(230px, calc(100vw - 2 * var(--edge) - 172px), calc((44vh - 40px) * .73)); } .st-round { width: min(210px, calc(100vw - 2 * var(--edge) - 172px)); } .ui-map .st-name { font-size: 10.5px; } .st-disc .st-name { font-size: 5.6px; } .ui-map__head { flex-wrap: wrap; justify-content: flex-end; } }
 @media (min-width: 641px) and (max-width: 900px) { .ui-map .ui-map__svg { --map-w: min(250px, 34vw, calc((60vh - 40px) * .73)); } .st-round { width: min(220px, 34vw, 50vh); } }
-.st-map { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 30px; align-items: start; } .st-map .st-plan { width: auto; max-width: 100%; margin: 0 auto; }
+.st-map { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 30px; align-items: start; }
 .st-legend { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; } .st-legend li { display: flex; align-items: center; gap: 7px; } .st-legend i { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); } .st-legend .st-key-work { width: 7px; height: 7px; background: #b9622f; } .st-legend .st-key-do { width: 8px; height: 8px; border-radius: 0; rotate: 45deg; background: none; box-shadow: inset 0 0 0 1.5px var(--accent); } .st-legend .st-key-other { background: #2f7d5b; }
 .st-map .st-rooms { margin-top: 10px; }
 
@@ -189,7 +189,7 @@ html:is(:lang(hi), :lang(bn)) .st-where p { line-height: 1.4; }
 
 /* a tour with others */
 .st-tour { display: grid; gap: 10px; margin-bottom: 18px; }
-@media (max-width: 760px) { .st-map { grid-template-columns: 1fr; } .st-map .st-plan { max-height: 56dvh; } .st-sheet__in { padding: 0 18px 18px; } .st-sheet__head { padding-top: 20px; } .st-room { grid-template-columns: 1fr; } .st-room > :last-child { grid-area: auto; justify-self: start; } .st-todo li { grid-template-columns: auto 1fr; } .st-todo .st-btn { grid-column: 2; justify-self: start; } .st-seals { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 760px) { .st-map { grid-template-columns: 1fr; } .st-planbox--full { --tall: 56dvh; } .st-sheet__in { padding: 0 18px 18px; } .st-sheet__head { padding-top: 20px; } .st-room { grid-template-columns: 1fr; } .st-room > :last-child { grid-area: auto; justify-self: start; } .st-todo li { grid-template-columns: auto 1fr; } .st-todo .st-btn { grid-column: 2; justify-self: start; } .st-seals { grid-template-columns: repeat(3, 1fr); } }
 
 /* moments to have again (HelpOverlay of the museum of clay) */
 .ui-moments { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--hairline); }
@@ -240,3 +240,5 @@ html.a11y-large .st-sheet__in { zoom: 1.2; max-height: calc(min(860px, 100dvh - 
 
 @media (pointer: coarse) { .st-rownote kbd { display: none; } }
 .st-newseal { width: max-content; max-width: calc(100vw - 2 * var(--edge)); }
+/* the visitor's menu lies over the toolbar beside it */
+.ui-account { z-index: 2; }
