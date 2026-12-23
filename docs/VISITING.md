@@ -1,4 +1,9 @@
-# The visitor's side
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-kit/assets/divider-dark.svg">
+  <img src="readme-kit/assets/divider-light.svg" width="100%" alt="">
+</picture>
+
+# <img src="readme-kit/assets/icons/users.svg" width="32" align="top" alt="">&nbsp; The visitor's side
 
 Code: `src/stone/ui`. The page is a thin layer of HTML over one canvas. Components never touch three.js; they call
 `session.ts`, and share state with the renderer through `src/stone/engine/state.ts`.
@@ -23,10 +28,10 @@ Code: `src/stone/ui`. The page is a thin layer of HTML over one canvas. Componen
 | Time of day | Drag the sun on its curve, or `1` `2` `3` for day, evening and night. *Now* goes back to one's own clock | Buttons |
 | Plan, works, things to do, passport, guest book, more | `M` `L` `T` `K` `G` `H` | Bar at the top; the guest book is under *More* |
 | Leave any of them | `Esc`; the keys then belong to the museum again | *Close* |
-| Photograph: the view is held still and its light traced from where you stand (not on the Light picture setting, where the view is saved as it is) | `P` | *More* |
+| Photograph: the view is held still and its light traced from where you stand (not on *Low* picture quality, where the view is saved as it is) | `P` | *More* |
 
 A gamepad works too: left stick walks, right stick looks, A opens, B goes back, X jumps. What each of these was in the museums of
-cloth and clay, and what changed here, is in `docs/ERGONOMICS.md`.
+cloth and clay, and what changed here, is in [ERGONOMICS.md](ERGONOMICS.md).
 
 ## The body
 
@@ -34,7 +39,7 @@ cloth and clay, and what changed here, is in `docs/ERGONOMICS.md`.
 `public/world/touch.bin`. Neither knows about the page, so `scripts/world/roam.mjs` plays with the same code: thousands of random
 walks that must never get stuck, fall out of the world or be unable to leave the water. Run it after any change to the building:
 
-    node scripts/world/collide.mjs && npx tsx scripts/world/roam.mjs 280
+    npx tsx scripts/world/collide.mjs && npx tsx scripts/world/roam.mjs 280
 
 `node scripts/look/play.mjs` plays a running build with a real mouse and keys. A fall of more than about fourteen metres ends in
 the dark and then on one's feet. Water is `src/stone/engine/water.ts`.
@@ -121,3 +126,8 @@ after any change to the look of the rooms.
   and walking does not sway.
 - The film has captions, can be paused, and can be read aloud by the device.
 - Choices are kept in `localStorage` on the device and are not sent anywhere. Kept works are, once a visitor signs in.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-kit/assets/footer-dark.svg">
+  <img src="readme-kit/assets/footer-light.svg" width="100%" alt="Made for the people who make things by hand. DC Handicrafts, IIT Kharagpur, The Carved Mountain.">
+</picture>
