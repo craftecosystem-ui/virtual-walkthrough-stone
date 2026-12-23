@@ -58,3 +58,8 @@ export function where({ name, y0, y1, at = 0, raise = 1 }) {
   const { k, u0, v0, u1, v1, w, h, lift } = heightOf(name), tall = y1 - y0, long = (w * tall) / h, u = (s) => u0 + ((s + at) / long) * (u1 - u0), v = (y) => v0 + ((y - y0) / tall) * (v1 - v0)
   return { y0, y1, raise, lift: (s, y) => lift(u(s), v(y), 0.02) * (tall / h) * raise, orn: (s, y, side = 1) => [u(s), Math.max(v0 - 0.004, Math.min(v1 + 0.004, v(y))), k, side] }
 }
+/** A band of a scan laid flat along a way, `d0` to `d1` from its line (outward counted plus), on a floor (up 1) or under a ledge (up -1): mitred at the corners. */
+export function flat(c, way, y, d0, d1, name, { up = 1, mat = sandstone } = {}) {
+  const { k, u0, v0, u1, v1, w, h } = heightOf(name), long = (w * Math.abs(d1 - d0)) / h, V = (e) => v0 + (v1 - v0) * (0.01 + 0.98 * e)
+  for (const g of way.legs) { const p = (t, d) => way.at(g, t ? g.l + d * g.k1 : -d * g.k0, d, y), n = Math.max(1, Math.ceil(g.l / 4)); c.patch((u, v) => { const d = d0 + (d1 - d0) * v, a = p(0, d), b = p(1, d); return [a[0] + (b[0] - a[0]) * u, y, a[2] + (b[2] - a[2]) * u] }, n, 1, mat, { normal: () => [0, up, 0], orn: (i, j) => [u0 + ((g.s + (g.l * i) / n) / long) * (u1 - u0), V(j), k, 1] }) }
+}
