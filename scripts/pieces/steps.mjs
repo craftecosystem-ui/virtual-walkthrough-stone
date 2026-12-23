@@ -20,13 +20,14 @@ export async function stepsOf(file, reach) {
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }), root = (await io.read(file)).getRoot(), prims = root.listNodes().filter((o) => o.getMesh()).flatMap((o) => o.getMesh().listPrimitives().map((p) => [p, o.getWorldTranslation(), o.getWorldScale()])) // two where part of the work has no picture
   // the work stands along y in its file; a turned node would make its height another side
   for (const o of root.listNodes()) if (o.getMesh() && Math.abs(o.getWorldRotation()[3]) < 0.9999) throw new Error(`${path.basename(file)} is turned in its file`)
-  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], e = [], read = prims.map(([p, T, S]) => { const at = (k) => p.getAttribute(k), n = at('POSITION').getCount(), P = new Float32Array(n * 3), A = new Float32Array(n * 6)
-    for (let v = 0; v < n; v++) { at('POSITION').getElement(v, e); for (let k = 0; k < 3; k++) { e[k] = e[k] * S[k] + T[k]; P[v * 3 + k] = e[k]; lo[k] = Math.min(lo[k], e[k]); hi[k] = Math.max(hi[k], e[k]) } if (at('NORMAL')) { at('NORMAL').getElement(v, e); A.set(e.slice(0, 3), v * 6) } if (at('TEXCOORD_0')) { at('TEXCOORD_0').getElement(v, e); A.set(e.slice(0, 2), v * 6 + 3) } if (at('COLOR_0')) { at('COLOR_0').getElement(v, e); A[v * 6 + 5] = (e[0] + e[1] + e[2]) / 3 } }
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], e = [], read = prims.map(([p, T, S]) => { const at = (k) => p.getAttribute(k), n = at('POSITION').getCount(), P = new Float32Array(n * 3), A = new Float32Array(n * 8)
+    for (let v = 0; v < n; v++) { at('POSITION').getElement(v, e); for (let k = 0; k < 3; k++) { e[k] = e[k] * S[k] + T[k]; P[v * 3 + k] = e[k]; lo[k] = Math.min(lo[k], e[k]); hi[k] = Math.max(hi[k], e[k]) } if (at('NORMAL')) { at('NORMAL').getElement(v, e); A.set(e.slice(0, 3), v * 8) } if (at('TEXCOORD_0')) { at('TEXCOORD_0').getElement(v, e); A.set(e.slice(0, 2), v * 8 + 3) } if (at('COLOR_0')) { at('COLOR_0').getElement(v, e); A.set(e.slice(0, 3), v * 8 + 5) } }
     return { n, P, A, I: Uint32Array.from(p.getIndices().getArray()) } })
   const long = Math.max(...hi.map((x, k) => x - lo[k])), tall = hi[1] - lo[1]
-  // a facing off by a degree or two, the picture shifted by half a point, the colour by a twentieth: each counts like half a point of shape
+  // the facing, the place in the picture, and the light baked into the corners (light.mjs: hollows, key light, rim light) count as much as the shape: with a fifth of these
+  // weights an inlaid panel, flat to the eye, came out blotched with shadow
   return read.map(({ n, P, A, I }) => { const lists = []; let last = I.length
-    for (const px of reach) { const err = (0.5 / px) * long, [j] = MeshoptSimplifier.simplifyWithAttributes(I, P, 3, A, 6, [0.02, 0.02, 0.02, 1, 1, 0.01].map((x) => x * long), null, 0, err, ['ErrorAbsolute', 'Permissive', ...(read.length > 1 ? ['LockBorder'] : [])]); if (!j.length || j.length > last * 0.85) continue; last = j.length; lists.push([+(err / tall).toPrecision(4), j]) }
+    for (const px of reach) { const err = (0.5 / px) * long, [j] = MeshoptSimplifier.simplifyWithAttributes(I, P, 3, A, 8, [0.1, 0.1, 0.1, 2, 2, 0.06, 0.08, 0.03].map((x) => x * long), null, 0, err, ['ErrorAbsolute', 'Permissive', ...(read.length > 1 ? ['LockBorder'] : [])]); if (!j.length || j.length > last * 0.85) continue; last = j.length; lists.push([+(err / tall).toPrecision(4), j]) }
     return { corners: n, faces: I.length / 3, lists } })
 }
 
