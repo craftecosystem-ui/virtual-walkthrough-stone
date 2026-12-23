@@ -34,8 +34,8 @@ export interface Placed { piece: Piece; slot: P.Slot; root: THREE.Group; far: TH
 
 const TIERS: Record<Tier, { dpr: number; sun: number; cube: number; mirror: number; near: number; full: number; keep: number; /** looks to a pixel at the edge of things */ samples: number }> = {
   low: { dpr: 1, sun: 2048, cube: 64, mirror: 0, near: 9, full: 0, keep: 0, samples: 2 },
-  medium: { dpr: 1.25, sun: 4096, cube: 128, mirror: 0.5, near: 15, full: 3.5, keep: 2, samples: 4 },
-  high: { dpr: 2, sun: 4096, cube: 256, mirror: 0.75, near: 24, full: 8, keep: 5, samples: 4 },
+  medium: { dpr: 1.25, sun: 4096, cube: 128, mirror: 0.5, near: 26, full: 7, keep: 5, samples: 4 },
+  high: { dpr: 2, sun: 4096, cube: 256, mirror: 0.75, near: 40, full: 14, keep: 9, samples: 4 },
 }
 /** Exposure of an adapted eye in each room, per hour: stepping out of the dark into the court is meant to dazzle. */
 const EXPO: Record<P.ZoneId, [number, number, number]> = { rim: [1.35, 2.0, 26], cleft: [11, 15, 60], court: [2.3, 2.7, 26], sanctum: [11, 11, 12], hall: [8.5, 9, 11], nave: [14, 12, 14], marble: [4.4, 4.8, 6], workshop: [9.5, 10, 12], bazaar: [7, 7.5, 9], stepwell: [1.9, 2.5, 22], frieze: [7, 7.5, 10], colossus: [2.1, 2.7, 24], star: [8.5, 8.5, 10] }
@@ -72,7 +72,7 @@ const ALOFT = 48
 const INDOOR: P.ZoneId[] = ['nave', 'marble', 'sanctum', 'hall', 'workshop', 'bazaar', 'frieze', 'star']
 
 /** How far the eye has adapted to each room's light: sky-lit marble reads white, lamp-lit rock keeps its warmth. */
-const WHITE: Partial<Record<P.ZoneId, number[]>> = { hall: [0.93, 1, 1.18], nave: [0.94, 1, 1.15], workshop: [0.92, 1, 1.24], bazaar: [0.95, 1, 1.12], frieze: [0.95, 1, 1.12], star: [0.96, 1, 1.12], colossus: [1.03, 1, 0.96], marble: [1.10, 1.0, 0.86], cleft: [1.06, 1, 0.93], court: [1.03, 1, 0.96] }
+const WHITE: Partial<Record<P.ZoneId, number[]>> = { hall: [0.87, 1, 1.30], nave: [0.90, 1, 1.24], workshop: [0.92, 1, 1.24], bazaar: [0.95, 1, 1.12], frieze: [0.95, 1, 1.12], star: [0.96, 1, 1.12], colossus: [1.03, 1, 0.96], marble: [1.10, 1.0, 0.86], cleft: [1.06, 1, 0.93], court: [1.03, 1, 0.96] }
 
 export class Engine {
   gl: THREE.WebGLRenderer
@@ -459,17 +459,17 @@ export class Engine {
       if (!q.far) { const s = d + (room ? 0 : 200) + 60; if (s < bs) { bs = s; best = q; want = 'far' } }
       else if (!q.near && (d < T.near || this.inspect?.piece === q)) { if (d < bs) { bs = d; best = q; want = 'near' } }
     }
-    if (oldest && nearCount > (this.tier === 'high' ? 26 : 14)) { if (oldest.full) { this.free(oldest.full); oldest.full = null } this.free(oldest.near!); oldest.near = null; if (oldest.far) oldest.far.visible = true; oldest.state = 1 }
+    if (oldest && nearCount > (this.tier === 'high' ? 40 : 26)) { if (oldest.full) { this.free(oldest.full); oldest.full = null } this.free(oldest.near!); oldest.near = null; if (oldest.far) oldest.far.visible = true; oldest.state = 1 }
     if (best) void this.fetchPiece(best, want)
   }
 
   /** Which pieces have every triangle and the scanner's own pictures on file, and what each weighs. */
   private fullSize: Record<string, number> = {}
-  /** Within arm's reach the reduced copy gives way to the whole scan. Heavy ones only when the visitor picks up the lamp. */
+  /** Anywhere near the visitor a work is the whole scan, every triangle of it; the lighter copies only stand where they cannot be told from it. */
   private streamFull() {
     const T = TIERS[this.tier], e = this.camera.position, held = [...this.placed.values()].filter((q) => q.full); if (!T.full) return
     let best: Placed | null = null, bd = 1e9
-    for (const q of this.placed.values()) { const d = Math.hypot(q.slot.x - e.x, q.slot.z - e.z), size = this.fullSize[q.piece.model.split('/').pop()!], open = this.inspect?.piece === q; if (q.full) { if (d < T.full * 1.6 || open) q.used = performance.now(); continue } if (!size || q.state !== 2) continue; if ((open || (d < T.full && size < (this.tier === 'high' ? 24e6 : 9e6))) && d < bd) { bd = open ? 0 : d; best = q } }
+    for (const q of this.placed.values()) { const d = Math.hypot(q.slot.x - e.x, q.slot.z - e.z), size = this.fullSize[q.piece.model.split('/').pop()!], open = this.inspect?.piece === q; if (q.full) { if (d < T.full * 1.6 || open) q.used = performance.now(); continue } if (!size || q.state !== 2) continue; if ((open || (d < T.full)) && d < bd) { bd = open ? 0 : d; best = q } }
     const spare = held.filter((q) => this.inspect?.piece !== q && performance.now() - q.used > 1500).sort((a, b) => a.used - b.used)
     for (const q of spare.slice(0, Math.max(0, held.length + (best ? 1 : 0) - T.keep))) { this.free(q.full!); q.full = null; if (q.near) q.near.visible = true }
     if (best && held.length - spare.length < T.keep + (this.inspect ? 1 : 0)) void this.fetchPiece(best, 'full')

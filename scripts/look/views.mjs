@@ -7,7 +7,9 @@ import path from 'node:path'
 import { jpeg, open, stand } from './browser.mjs'
 const WEATHER = /weather/.test(process.env.GITHUB_REF_NAME ?? ''), TIER = process.env.TIER
 const WING = process.argv.includes('--wing') || /wing/.test(process.env.GITHUB_REF_NAME ?? '')
-const out = process.argv[2] ?? 'out', VIEWS = /pieces/.test(process.env.GITHUB_REF_NAME ?? '') ? {
+const out = process.argv[2] ?? 'out', VIEWS = /real/.test(process.env.GITHUB_REF_NAME ?? '') ? {
+  hall: [[0, 1.7, -47], [0, 3, -80], 'day'], marble: [[-43, 1.7, -4], [-70, 2.6, -4], 'day'], marblefloor: [[-50, 1.7, -4], [-53, 0, -5.5], 'day'], marblework: [[-52, 1.7, -7.5], [-52.5, 1.6, -11], 'day'], nave: [[43, 1.7, -4], [70, 4, -4], 'day'], navewall: [[52, 1.7, -8], [56, 2.4, -11.4], 'day'], court: [[14, 1.7, 30], [0, 9, -4], 'day'], cloister: [[-22, 1.7, 26], [-32, 3, 8], 'day'], star: [[-44, 1.7, -124.5], [-58, 4.5, -124.5], 'day'], gallery: [[40, 1.7, -124.5], [60, 3, -124.5], 'day'], hallnight: [[6, 1.7, -58], [0, 3, -70], 'night'],
+} : /pieces/.test(process.env.GITHUB_REF_NAME ?? '') ? {
   sol: [[-53, 1.7, -127.5], [-49, 2.2, -133.6], 'day'], beam: [[-60, 1.7, -119], [-50, 5, -131], 'day'], chamber: [[-43.6, 1.7, -124.5], [-56, 2.4, -124.5], 'day'], chamber2: [[-54, 1.7, -116], [-54, 2, -130], 'day'], chamber3: [[-60, 1.7, -121], [-46, 1.9, -130], 'night'], centre: [[-51, 1.7, -122], [-54, 1.6, -124.5], 'day'], hallof: [[41, 1.7, -122.5], [56, 1.8, -124.8], 'day'], base: [[47, 1.7, -122.4], [50, 1.4, -124.5], 'day'], mapclose: [[-18.6, 2.2, 36.2], [-19.2, 3.6, 40], 'day'],
 } : WEATHER ? {
   rainbeam: [[-60, 1.7, -119], [-50, 5, -131], 'day', 'rain'], raincourt: [[9, 1.7, 33], [2, 8.5, 8], 'day', 'rain'], rainfloor: [[-14, 1.7, 14], [-10, 0, 6], 'day', 'rain'], rainwell: [[0, 3, -128], [0, 6, -168], 'day', 'rain'], rainnight: [[9, 1.7, 33], [2, 8.5, 8], 'night', 'rain'], rainunder: [[-30, 1.7, 20], [-10, 4, 4], 'day', 'rain'], raindry: [[0, 1.7, -46], [2, 4, -80], 'day', 'rain'], rainhigh: [[0, 22, 10], [-34, 36, -30], 'day', 'rain'],
@@ -21,7 +23,7 @@ const out = process.argv[2] ?? 'out', VIEWS = /pieces/.test(process.env.GITHUB_R
   shaft: [[1.2, 1.7, -55], [3, 3.6, -58], 'day'], door: [[0, 1.7, 14], [0, 4.6, 5], 'day'],
   evening: [[9, 1.7, 33], [2, 8.5, 8], 'gold'], night: [[9, 1.7, 33], [2, 8.5, 8], 'night'], domes: [[0, 22, 10], [-34, 36, -30], 'day'], hall: [[0, 1.7, -46], [2, 4, -80], 'day'] }
 fs.mkdirSync(out, { recursive: true })
-for (const [tier, scale] of [['medium', 0.6], ['high', 1]].filter(([t]) => !TIER || t === TIER)) {
+for (const [tier, scale] of [['medium', 1], ['high', 1]].filter(([t]) => !TIER || t === TIER)) {
   const { page, close } = await open(tier)
   try {
     await page.setViewport({ width: 1536, height: 864, deviceScaleFactor: 1.25 })
