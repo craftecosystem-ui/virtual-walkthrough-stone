@@ -176,9 +176,13 @@ html:is(:lang(hi), :lang(bn)) .st-where p { line-height: 1.4; }
 .st-aloft__stage { position: fixed; inset: 0; z-index: 3; cursor: grab; touch-action: none; pointer-events: auto; } .st-aloft__stage:active { cursor: grabbing; }
 .st-aloft__bar { position: fixed; z-index: 6; left: 50%; translate: -50% 0; bottom: calc(var(--edge) + var(--safe-b)); display: flex; gap: 2px; padding: 4px; max-width: calc(100vw - 2 * var(--edge)); box-sizing: border-box; overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
 .st-aloft__bar button { flex: none; appearance: none; border: 0; background: none; border-radius: var(--radius-sm); height: 38px; padding: 0 14px; font: 500 13px/1 var(--font-ui); color: var(--ink); cursor: pointer; white-space: nowrap; } .st-aloft__bar button:hover { background: rgba(43, 38, 33, .07); } .st-aloft__bar button[aria-pressed='true'] { box-shadow: inset 0 -2px 0 var(--accent); } .st-aloft__bar .st-aloft__down { background: var(--accent); color: var(--accent-ink); margin-left: 6px; } @media (pointer: coarse) { .st-aloft__bar button { height: 44px; } }
+.st:has(.st-aloft__bar) .ui-map { visibility: hidden; } /* the ground itself is the map from up here */
 /* sounds in words */
 .st-heard { position: absolute; z-index: 5; left: 50%; translate: -50% 0; bottom: calc(var(--edge) + var(--safe-b) + 76px); display: grid; justify-items: center; gap: 4px; pointer-events: none; width: max-content; max-width: calc(100vw - 32px); } .st-heard p { margin: 0; padding: 4px 12px; font-size: 14px; color: var(--text); background: var(--slab); border-radius: var(--radius-sm); }
 .st:has(.st-guide) .st-heard { bottom: calc(var(--edge) + var(--safe-b) + 250px); }
+@media (min-width: 641px) { .st:has(.ui-hint.is-visible) .st-heard { bottom: calc(var(--edge) + var(--safe-b) + 140px); } }
+@media (min-width: 721px) { .st:has(.ui-drawer) .st-heard { left: 30%; } }
+@media (max-width: 720px) { .st:has(.ui-drawer) .st-heard { visibility: hidden; } .st-heard { max-width: 46vw; left: var(--edge); translate: none; justify-items: start; } }
 .st-trail { list-style: none; margin: 14px 0; padding: 0; display: grid; gap: 12px; } .st-trail li { padding: 10px 0 12px; border-bottom: 1px solid var(--line); } .st-trail li p { margin: 0 0 6px; } .st-trail li[data-on] p { opacity: .7; }
 
 /* the close look: the work over the whole window, a measure and a few tools */
