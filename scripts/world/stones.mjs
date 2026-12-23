@@ -27,9 +27,11 @@ export function shapeOf(zone, L = P.LAYOUT) {
 }
 /** Rooms whose carving takes the size of its doors from the plan. */
 const OWN_DOORS = new Set(['hall'])
+/** Carved in the same breath as another room, and gone with it. */
+const CARVED_WITH = { sanctum: 'court' }
 const known = () => (fs.existsSync(NOTE) ? JSON.parse(fs.readFileSync(NOTE, 'utf8')) : {})
 /** Rooms whose carving does not fit the plan, or that have none. */
-export const plainOnes = () => { const k = known(), said = process.env.PLAIN?.split(','); return new Set(PLACES.filter((z) => said?.includes('all') || said?.includes(z) || k[z] !== shapeOf(z))) }
+export const plainOnes = () => { const k = known(), said = process.env.PLAIN?.split(','); const off = new Set(PLACES.filter((z) => said?.includes('all') || said?.includes(z) || k[z] !== shapeOf(z))); for (const [z, by] of Object.entries(CARVED_WITH)) if (off.has(by) && PLACES.includes(z)) off.add(z); return off }
 
 /** Which stone a plain room is cut from: walls, floor. Sandstone and paving if not said. */
 const OF = { marble: [3, 8], workshop: [2, 4], stepwell: [6, 6], court: [12, 4], cleft: [0, 4], star: [2, 4], sanctum: [5, 5], terrain: [10, 10] }
@@ -47,7 +49,7 @@ export async function stones() {
     // points that lie together and face one way are one point: they share one light, and no tile shows
     for (const p of q) { const key = [...p.map((v) => Math.round(v * 200)), ...n.map((v) => Math.round((v / l) * 20)), m].join(); let v = seen.get(key); if (v === undefined) { v = c.verts; seen.set(key, v); c.p.push(...p); c.n.push(...n.map((x) => x / l)); c.m.push(m) } c.i.push(v) }
   }
-  for (const z of plain) if (!Z[z]?.verts) throw new Error(`no stone for ${z}`)
+  for (const z of PLACES) if (!Z[z]?.verts) throw new Error(`no stone for ${z}`) // a room must never be left out in silence
   Z.towerTop ??= P.MONO.h
   return Z
 }
