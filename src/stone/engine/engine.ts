@@ -164,23 +164,40 @@ export class Engine {
     await MeshoptDecoder.ready; unpackAside()
     const touch = fetch('/world/touch.bin').then((r) => { if (!r.ok) throw new Error('touch.bin ' + r.status); return r.arrayBuffer() }).then(openCollider)
     const [cut, col, nrm, sky, ...bins] = await Promise.all([this.carving(), tick(this.stones('c', 'h')), tick(this.stones('n', 'h')), tick(this.skies()), ...Object.entries(man.chunks).map(([k, c]) => tick(this.loader.loadAsync('/world/' + c.file).then((g) => [k, (g.scene.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry] as const)))])
-    if (this.dead) return
+    performance.mark('stone:building here'); if (this.dead) return
     this.u.uPanel.value = this.array(new Uint8Array(4 * 4 * 4 * 4).map((_, i) => (i % 4 === 3 ? 255 : 128)), 4, 4, 4, 1); this.u.uCarve.value = cut; this.u.uRock.value = col; this.u.uRockN.value = nrm; this.u.uSkyT.value = sky
     for (const [k, b] of bins) { if (k === 'plinth') this.plinth = b; else this.addChunk(k as Chunk['zone'], b) }
     this.fullSize = await fetch('/pieces/full.json', { signal: AbortSignal.timeout?.(8000) }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
-    await this.scatter()
-    this.visitor.attach(new Body(await touch))
+    performance.mark('stone:building up'); await this.scatter()
+    this.visitor.attach(new Body(await touch)); performance.mark('stone:plants up')
     if (this.dead) return
     this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.rain = new Rain(this.scene, this.u, raw, this.tier); this.panels = new Panels(this.scene, raw, this.tier === 'low', Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
-    this.setPieces(pieces)
+    performance.mark('stone:sky, water and maps made'); this.setPieces(pieces)
     this.to = HOURS[get().hour]; this.applyHour(this.to, 1)
-    this.gl.compile(this.scene, this.camera)
+    this.gl.compile(this.scene, this.camera); performance.mark('stone:programs asked for')
     for (const z of Object.keys(CUBES) as P.ZoneId[]) this.queueCube(z)
     // before the doors open: every work's distant copy, so that none is ever missing, and the first rooms whole. The other rooms follow, nearest first
-    await this.download((k) => onProgress(0.3 + 0.6 * k)); if (this.dead) return
-    await this.furnish((k) => onProgress(0.9 + 0.1 * k)); onProgress(1)
+    const ready = this.warm()
+    await this.download((k) => onProgress(0.3 + 0.6 * k)); performance.mark('stone:sculptures here'); if (this.dead) return
+    await this.furnish((k) => onProgress(0.9 + 0.1 * k)); await ready; if (this.dead) return; performance.mark('stone:sculptures up'); this.stocked = true; this.listRooms(); this.rooms.follow() // the far rooms' files wait until the first rooms stand: unpacking both at once held the doors
+    onProgress(1)
   }
 
+  /**
+   * Hands the building to the graphics chip while the sculptures are still on their way, a piece at a time: its pictures, its programs, then one
+   * drawing nobody sees. Left to the first frame, all of it holds the page still for seconds after everything has come.
+   */
+  private async warm() {
+    const breath = () => new Promise((r) => setTimeout(r, 0))
+    try {
+      for (const k of ['uRock', 'uRockN', 'uCarve', 'uSkyT']) { this.gl.initTexture(this.u[k].value as THREE.Texture); await breath(); if (this.dead) return }
+      await this.gl.compileAsync(this.scene, this.camera); if (this.dead) return
+      const seen = this.scene.children.map((o) => o.visible), cam = new THREE.PerspectiveCamera(120, 1, 0.1, 9000); cam.position.set(0, 60, 60); cam.lookAt(0, 0, -20); cam.updateMatrixWorld()
+      for (const c of this.chunks) { for (const o of this.scene.children) o.visible = o === c.mesh; this.gl.setRenderTarget(this.post.scene); this.gl.render(this.scene, cam); this.gl.setRenderTarget(null); this.scene.children.forEach((o, i) => (o.visible = seen[i] ?? true)); await breath(); if (this.dead) return }
+      this.gl.setRenderTarget(this.post.scene); this.gl.render(this.scene, cam); this.gl.setRenderTarget(null); await breath(); if (this.dead) return
+      this.post.run(cam, this.expo, 0); this.post.snap = true
+    } catch (e) { this.gl.setRenderTarget(null); console.warn('[stone] not warmed', e) } // the first frame then does it all, as before
+  }
   private reader = new Pixels()
   private pixels(url: string, w: number, h: number) { return this.reader.read(url, w, h) }
   private array(data: Uint8Array, w: number, h: number, n: number, aniso: number) {
@@ -508,7 +525,7 @@ export class Engine {
   private async download(onProgress: (k: number) => void) {
     this.listRooms(); const first = P.SEES.cleft, all = [...this.placed.values()]
     await this.rooms.bring([...all.map((q) => this.urlOf(q, 'far')), ...(this.frugal ? [] : all.filter((q) => first.includes(q.slot.zone)).map((q) => this.urlOf(q, 'near')))], onProgress, (u) => (u.includes('.far.') ? 1 : 5))
-    this.stocked = true; this.rooms.follow(); if (!this.frugal) setTimeout(() => { if (!this.dead) void this.panelling() }, 4000)
+    if (!this.frugal) setTimeout(() => { if (!this.dead) void this.panelling() }, 4000)
   }
   private stocked = false
   /** Whether all that can be seen from here stands at its best for where it is seen from. A jump stays dark until it does. */

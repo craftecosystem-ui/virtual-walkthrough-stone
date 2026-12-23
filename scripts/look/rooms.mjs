@@ -19,6 +19,7 @@ for (const slow of [false, true]) {
   await p.waitForFunction(() => window.__museum?.store.getState().progress >= 1, { timeout: 170000, polling: 100 })
   const name = slow ? 'slow line:' : 'fast line:', first = mb()
   console.log('     ', name, 'doors open after', ((Date.now() - t0) / 1000).toFixed(1), 's;', first, 'MB in all,', mb(works), 'MB of works')
+  console.log('      steps, s:', await p.evaluate(() => performance.getEntriesByType('mark').filter((m) => m.name.startsWith('stone:')).map((m) => m.name.slice(6) + ' ' + (m.startTime / 1000).toFixed(1)).join(' | ')))
   const left = await p.evaluate(() => window.__museum.engine.rooms.left); say(!slow || left > 0, `${name} the doors open before every room is here`, left + ' files to come')
   await p.evaluate(() => { const e = window.__museum.engine, r = (window.__dark = []); let was = 1, shut = 0; const f = () => { const s = window.__museum.store.getState(); const now = performance.now(); if (e.post.fade <= 0 && was > 0) shut = now; if (!e.flight && e.post.fade > 0 && was <= 0) r.push([s.zone, e.whole, Math.round(now - shut)]); was = e.post.fade; requestAnimationFrame(f) }; f() })
   // the last room of the walk, straight from the door
