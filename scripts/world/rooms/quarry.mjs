@@ -18,7 +18,7 @@ const line = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), t = [(q
 export function carve(Z) {
   const c = Z.quarry.mapped(), room = court(c, 'quarry', { y1: 5.4, piece: 3.4, stone: sandstone, slabs: 15, under: 1.6 }), { W, doors } = room, turn = RING.reduce((s, a, i) => { const b = RING[(i + 1) % RING.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0) > 0, ring = turn ? [...RING].reverse() : RING
   // the straight sides are those longer than a chord of the bow
-  const long = ring.map((a, i) => [a, ring[(i + 1) % ring.length]]).filter(([a, b]) => Math.hypot(a[0] - b[0], a[1] - b[1]) > 4).map(([a, b]) => line(a, b)), sweep = (A0 - A1) * RAD * R, polar = (r, a) => [cx + r * Math.sin(a), cz - r * Math.cos(a)]
+  const long = ring.map((a, i) => [a, ring[(i + 1) % ring.length]]).filter(([a, b]) => Math.hypot(a[0] - b[0], a[1] - b[1]) > 3).map(([a, b]) => line(a, b)), sweep = (A0 - A1) * RAD * R, polar = (r, a) => [cx + r * Math.sin(a), cz - r * Math.cos(a)]
   // the bow, seen from the court, whose air lies outside the circle
   const bow = { l: sweep, at: (a, d) => polar(R + d, A0 * RAD - (a / sweep) * (A0 - A1) * RAD), bow: true }, probe = bow.at(1, 0.5); if (!P.walkable(probe[0], probe[1], 0) && P.zoneAt(probe[0], probe[1], 1) !== 'quarry') throw new Error('the bow of the Quarry faces the wrong way')
   const S = (s) => (a, b, d) => { const [x, z] = s.at(a, d); return [x, b, z] }, rough = { mat: sandstone, lift: 1.35, long: 2.9, rough: 0.13, step: 0.17, far: 0.3 }

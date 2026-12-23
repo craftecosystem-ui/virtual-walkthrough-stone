@@ -29,11 +29,13 @@ export function carve(Z) {
     if (i % 2) eave(c, back, q - w - 0.3, q + w + 0.3, top + 0.28, 0.4, { seed: i }); else { run(c, back.round(q - w - 0.28, q + w + 0.28, 0), worn([[0, top - 0.02], [0.18, top], [0.18, top + 0.16], [0.24, top + 0.2], [0, top + 0.24]], 0.012, 1), { step: 0.8, rough: 0.006, ends: false, band: { name: 'creeper', y0: top + 0.01, y1: top + 0.15, raise: 0 } }); kudu(c, back, q, top + 0.2, 0.3, { seed: i }) }
     /* where the lamp stands: a small hollow in the side wall it is nearest to */
     const L = P.LAMPS.filter((l) => Math.hypot(l.p[0] - mid[0], l.p[2] - mid[1]) < 2.2); for (const l of L) { const f = [left, right].reduce((m, g) => (Math.abs((l.p[0] - g.left[0]) * g.F[0] + (l.p[2] - g.left[1]) * g.F[1]) < Math.abs((l.p[0] - m.left[0]) * m.F[0] + (l.p[2] - m.left[1]) * m.F[1]) ? g : m)), s = (l.p[0] - f.left[0]) * f.R[0] + (l.p[2] - f.left[1]) * f.R[1]; f.block(c, s - 0.24, 1.5, s + 0.24, 1.62, 0.2, sandstone); kudu(c, f, s, 1.62, 0.34, { seed: i }) }
+    // the short way in, cut through the rock from the cloister
+    { const g = D.door / 2, w = Math.sqrt((P.WELL.r1 + 0.16) ** 2 - g * g), out = (s) => [P.C2[0] + F[0] * w + R[0] * g * s, P.C2[1] + F[1] * w + R[1] * g * s], [a0, a1, b1, b0] = [out(-1), out(1), at(g, -v), at(-g, -v)]
+      floor(c, [a0, a1, b1, b0], [], 0, limestone, 1, true); floor(c, [a0, a1, b1, b0], [], D.doorH, ashlar, -1); new Face(a0, b0).wall(c, 0, D.doorH, ashlar, { step: 1, foot: 0, head: 6 }); new Face(b1, a1).wall(c, 0, D.doorH, ashlar, { step: 1, foot: 0, head: 6.2 }) }
     // the threshold one steps over
     { const f = new Face(on(41.4, az - 1.4), on(41.4, az + 1.4)), m = f.l / 2; f.block(c, m - D.door / 2, -0.02, m + D.door / 2, 0.07, 0.3, limestone, { r: 0.03, back: -0.02, foot: false }) }
     for (const [k, f] of all.entries()) f.wall(c, 0, h, ashlar, { step: 2, foot: 0, head: 5 + k * 0.01 })
   }
   P.lampsIn('cells').forEach((l) => lamp(c, l))
-  c.leave = (x, y, z) => Math.hypot(x - P.C2[0], z - P.C2[1]) < D.r0 - 0.05 // the way in
   c.sector = (x, y, z) => Math.min(2, Math.floor((((Math.atan2(x - P.C2[0], P.C2[1] - z) * 180) / Math.PI + 360) % 360 - 271) / 19))
 }

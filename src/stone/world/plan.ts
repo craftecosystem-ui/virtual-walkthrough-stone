@@ -38,8 +38,8 @@ export const STREET = { half: 5.4, deep: 10, near: 9.4, niche: 6.2, shop: 1.5, b
 export const STEPS = { left: [[8.15, 0.85]], right: [[8.15, 0.85], [9.2, 1.75], [10.2, 2.8]] } as const
 /** Where the light falls in, in a wing's own axes: [out, left, half along, half across]. Over the quarry's stations a shaft each; over the street two slots and the eye of the dome. */
 export const WING_SKY = {
-  workshop: [[61, 4.6, 0.9, 0.9], [71, 4.6, 1.2, 0.8], [81, 4.6, 0.9, 1.1], [57.6, -4.6, 0.8, 0.8], [65, -4.6, 1.1, 0.9], [76, -4.6, 0.9, 0.9]],
-  bazaar: [[59.6, 0, 4.4, 0.7], [STREET.mid, 0, 1.5, 1.5], [83.6, 0, 3.6, 0.7]],
+  workshop: [[61, 4.6, 1.4, 1.3], [71, 4.6, 1.8, 1], [81, 4.6, 1.4, 1.5], [57.55, -4.6, 0.8, 1.4], [65, -4.6, 1.4, 1.2], [76.2, -4.6, 1.3, 1.4]],
+  bazaar: [[59.6, 0, 4.4, 1], [STREET.mid, 0, 1.5, 1.5], [83.6, 0, 3.6, 1]],
 } as const satisfies Record<string, readonly (readonly [number, number, number, number])[]>
 /** What the rooms of the plan before (both lay due east or west) call a direction, turned with the wing. */
 const turned = (w: Wing, yaw: number) => (yaw + SIDE[w] - (w === 'workshop' ? 90 : 270) + 360) % 360
@@ -196,7 +196,13 @@ export const SUN_GOLD = sunDir(270, 19.1)
 const high = ([x, z]: Pt, y: number): Vec3 => [x, y, z]
 /** Between the works and the doors of the Ambulatory. */
 const RING_LAMPS = [20.5, 46, 73, 97, 118, 163, 197, 222.5, 247.5, 260, 292, 312, 339]
-export interface Lamp { p: Vec3; power: number; /** standing lamp, or a hanging ring of flames */ hang?: number }
+export interface Lamp { p: Vec3; power: number; /** standing lamp, or a hanging ring of flames */ hang?: number; /** a bowl on an arm: where the arm goes into the wall */ wall?: Pt }
+/** Lamps on the walls of the two side rooms, a hand's breadth beside what is carved there, so that the light grazes it: [out, to the left, height, the wall's direction from there]. */
+type Bracket = [number, number, number, 'end'?]
+const BRACKETS: Record<'workshop' | 'bazaar', Bracket[]> = {
+  workshop: [[63.15, 9.25, 3.1], [68.95, 8.2, 3.1], [78.85, 9.25, 3.1], [59.75, -7.75, 2.9], [70.4, -11.55, 5], [67.15, -11.25, 5], [78.15, -8.2, 3.05], [88.95, -2.5, 3.1, 'end']],
+  bazaar: [66.5, 72.5, 84].flatMap((x): Bracket[] => [[x + (x < 71 ? -0.84 : 0.84), 7.68, 2.9], [x + (x < 71 ? 0.84 : -0.84), -7.68, 2.9]]).concat([[60.5 + 0.84, -7.68, 2.9], [78.5 - 0.84, -7.68, 2.9]]),
+}
 export const LAMPS: Lamp[] = [
   { p: [1.95, 2.6, M.z - 1.5], power: 9 },
   ...[-29.1, -20.4, 22.7, 26.9].map((x) => ({ p: [x, 2.6, 24.1] as Vec3, power: 12 })), // before the map wall and the partners' slab
@@ -208,6 +214,7 @@ export const LAMPS: Lamp[] = [
   ...RING_LAMPS.map((az) => ({ p: high(on1(RING.r1 - 0.8, az), 3.2), power: 16 })),
   ...[0, 45, 90, 135, 180, 225, 270, 315].map((az) => ({ p: high(on1(47, az + 11.25), RING.up + 3.4), power: 16, hang: RING.up + RING.uh })),
   ...(['workshop', 'bazaar'] as const).flatMap((w) => ([[66.5, 10.7, 14.4], [75.5, 11.7, 14.8]] as const).map(([out, quarry, dome]) => ({ p: high(inWing(w, out), 5), power: 24, hang: w === 'workshop' ? quarry : dome }))),
+  ...(['workshop', 'bazaar'] as const).flatMap((w) => BRACKETS[w].map(([out, left, y, end]) => ({ p: high(inWing(w, out, left), y), power: 15, wall: end ? inWing(w, out + 0.8, left) : inWing(w, out, left + Math.sign(left) * 0.8) }))),
   ...NORTH_LAMPS,
 ]
 

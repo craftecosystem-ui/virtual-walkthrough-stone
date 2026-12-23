@@ -43,10 +43,11 @@ export function placed(Z) {
 
 /** Which stone a plain room is cut from: walls, floor. Sandstone and paving if not said. */
 const OF = { marble: [3, 8], workshop: [2, 4], stepwell: [12, 6], cells: [12, 6], moon: [6, 3], quarry: [12, 4], lotus: [12, 4], court: [12, 4], cleft: [0, 4], star: [2, 4], sanctum: [5, 5], terrain: [10, 10] }
-export async function stones() {
+/** skin: false leaves the mountain's outside away, for checks that only look at the rooms. */
+export async function stones({ skin = true } = {}) {
   const plain = plainOnes(), Z = build(plain); if (!plain.size && !Object.values(Z).some((c) => c?.leave)) return placed(Z)
   const file = path.join(import.meta.dirname, 'plain.ts'); if (!fs.existsSync(file)) throw new Error(`the plan gives a new shape to ${[...plain].join(', ')}, and there is no plain.ts to build it from`)
-  const { plain: volumes, KIND } = await import(pathToFileURL(file).href), V = volumes(), hide = [], a = (t, k) => V.idx[t * 3 + k] * 3, by = new Map()
+  const { plain: volumes, KIND } = await import(pathToFileURL(file).href), V = volumes(), hide = [], laid = new Map(), a = (t, k) => V.idx[t * 3 + k] * 3, by = new Map()
   for (let t = 0; t < V.idx.length / 3; t++) {
     const zone = V.own[t] === 'rim' ? 'terrain' : V.own[t]; if (!plain.has(zone) && !Z[zone]?.leave) continue
     if (V.kind[t] === KIND.water) continue
@@ -54,11 +55,18 @@ export async function stones() {
     const q = [0, 1, 2].map((k) => { const i = a(t, k); return [V.pos[i], V.pos[i + 1], V.pos[i + 2]] })
     if (!plain.has(zone) && !Z[zone].leave(...[0, 1, 2].map((k) => (q[0][k] + q[1][k] + q[2][k]) / 3), plain)) continue // a carved room may leave its stairs and the ways out of it to the plan
     const e = [0, 1, 2].map((k) => q[1][k] - q[0][k]), f = [0, 1, 2].map((k) => q[2][k] - q[0][k]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n); if (l < 1e-9) continue
-    const c = Z[zone] ?? (Z[zone] = new Chunk(zone)), m = (OF[zone] ?? [1, 4])[V.kind[t] === KIND.floor ? 1 : 0]; let seen = by.get(zone); if (!seen) by.set(zone, (seen = new Map()))
+    // where the plan lays a floor twice, under a stair's head and foot, the second goes a hair under the first, or the two would flicker
+    if (n[1] / l > 0.9999) {
+      const m = [0, 2].map((k) => (q[0][k] + q[1][k] + q[2][k]) / 3), y = q[0][1], cell = (x, z) => `${Math.floor(x)},${Math.floor(z)},${Math.round(y * 50)}`, tests = [m, ...q.map((p) => [p[0] * 0.8 + m[0] * 0.2, p[2] * 0.8 + m[1] * 0.2])]
+      const under = Math.max(...tests.map(([x, z]) => (laid.get(cell(x, z)) ?? []).filter((r) => { const s = [0, 1, 2].map((k) => { const u = r[k], v = r[(k + 1) % 3]; return (v[0] - u[0]) * (z - u[2]) - (v[2] - u[2]) * (x - u[0]) }); return s.every((v) => v > 1e-6) || s.every((v) => v < -1e-6) }).length))
+      const own = q.map((p) => [...p]); for (let x = Math.floor(Math.min(...q.map((p) => p[0]))); x <= Math.max(...q.map((p) => p[0])); x++) for (let z = Math.floor(Math.min(...q.map((p) => p[2]))); z <= Math.max(...q.map((p) => p[2])); z++) { const k = cell(x, z); laid.set(k, [...(laid.get(k) ?? []), own]) }
+      if (under) for (const p of q) p[1] -= 0.003 * under
+    }
+    const c = Z[zone] ?? (Z[zone] = new Chunk(zone)); if (globalThis.TRACE_STONE && !by.has(zone)) (c.from ??= []).push([c.i.length, ['the plan']]); const m = (OF[zone] ?? [1, 4])[V.kind[t] === KIND.floor ? 1 : 0]; let seen = by.get(zone); if (!seen) by.set(zone, (seen = new Map()))
     // points that lie together and face one way are one point: they share one light, and no tile shows
     for (const p of q) { const key = [...p.map((v) => Math.round(v * 200)), ...n.map((v) => Math.round((v / l) * 20)), m].join(); let v = seen.get(key); if (v === undefined) { v = c.verts; seen.set(key, v); c.p.push(...p); c.n.push(...n.map((x) => x / l)); c.m.push(m) } c.i.push(v) }
   }
-  mountain(Z.terrain, hide)
+  if (skin) mountain(Z.terrain, hide)
   for (const z of PLACES) if (!Z[z]?.verts) throw new Error(`no stone for ${z}`) // a room must never be left out in silence
   Z.towerTop ??= P.MONO.h
   return placed(Z)

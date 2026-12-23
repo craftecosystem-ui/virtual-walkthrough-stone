@@ -11,6 +11,8 @@ import { EXTMeshoptCompression, EXTTextureWebP, KHRMeshQuantization } from '@glt
 import { flatten, join, meshopt, simplify, weld, prune, dedup } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 import sharp from 'sharp'
+import { BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from 'three'
+import { MeshBVH } from 'three-mesh-bvh'
 import * as P from '../../src/stone/world/plan.ts'
 import { landY } from './geometry.mjs'
 import { edges } from './kit/lip.mjs'
@@ -123,11 +125,24 @@ for (const { pts } of edges()) for (const [x0, z0, a, b] of pts) { const q = rnd
 // outcrops: the shoulders of the crag, and either side of the way in
 for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { const x = s * (41 + k * 13 + 4 * rnd()), z = W.zc - W.half - 3 - 48 * Math.min(1, k / 4.2) ** 1.3 - 3 * rnd(); put('namaqualand_cliff_02', 'out', x, landY(x, z + 6) - 2.5, z, 1.5 + 0.8 * rnd(), s * (-0.5 - 0.25 * rnd())) ; put('namaqualand_cliff_01', 'out', x + s * 7, landY(x + s * 7, z + 9) - 1, z + 5, 1.3 + 0.8 * rnd(), s * -0.6) }
 for (const s of [-1, 1]) for (let k = 0; k < 9; k++) { const x = s * (35 + (k % 3) * 10 + 3 * rnd()), z = W.zc - W.half - 1 - (k % 3) * 3.2 - Math.floor(k / 3) * 3.5; put(k & 1 ? 'namaqualand_cliff_02' : 'namaqualand_cliff_01', 'out', x, 15 + Math.floor(k / 3) * 9.5 - (k % 3) * 2.5, z, (k & 1 ? 1.5 : 2.6) + 0.5 * rnd(), s * (-0.25 - 0.5 * rnd())) }
-// ferns and wet boulders where the spray reaches; a green line along the foot of the canyon
+// ferns and wet boulders where the spray reaches: at the foot of walls on every level, never in anybody's way, and on the beds of the cliff either side of the fall
 const F = P.FALL
-for (let k = 0; k < 90; k++) { const s = k & 1 ? 1 : -1, t = rnd(), x = s * (F.half + 1.2 + 9 * t * t), z = F.z + 1 + rnd() * 7; if (Math.abs(Math.abs(x) - 7.6) < 1.1) continue; if (z > F.z + 8) continue; put('fern_02', 'well', x, 0, z, 0.9 + 0.9 * rnd()) }
-for (let k = 0; k < 60; k++) { const s = k & 1 ? 1 : -1, x = s * (F.half * 0.2 + rnd() * 9.5), z = F.z + 0.5 + rnd() * 3; put('fern_02', 'well', x, F.ledgeY + 0.1, z, 0.8 + 0.9 * rnd()) }
-for (let t = 0; t < W.tiers - 1; t++) for (const s of [-1, 1]) for (let k = 0; k < 5; k++) { const z = W.zc - W.pit + t * W.inset + 0.5 + rnd() * 2.2; if (k < 3) put('fern_02', 'well', s * (F.half + 0.8 + rnd() * 3), -(t + 1) * W.tierH, z, 0.6 + 0.7 * rnd()); else put(rocks[k % 3], 'well', s * (F.half - 0.6 + rnd() * 2.2), -(t + 1) * W.tierH - 0.15, z, 0.35 + 0.4 * rnd()) }
+{ const { Chunk } = await import('./kit/chunk.mjs'), { carve } = await import('./rooms/stepwell.mjs'), Z = Object.fromEntries([...P.ZONES.map((q) => q.id), 'pillars', 'terrain'].map((q) => [q, new Chunk(q)])); carve(Z)
+  const mesh = new BufferGeometry().setAttribute('position', new BufferAttribute(Float32Array.from(Z.stepwell.p), 3)).setIndex(Array.from(Z.stepwell.i)), stone = new MeshBVH(mesh), look = (x, y, z, dx, dy, dz, far) => stone.raycastFirst(new Ray(new Vector3(x, y, z), new Vector3(dx, dy, dz)), DoubleSide, 0, far)
+  let own = 4711; const r = () => { own = (own * 16807) % 2147483647; return own / 2147483647 }, near = (x, z) => Math.exp(-Math.max(0, Math.abs(x) - F.half) / 4.5 - Math.max(0, z - F.z) / 13)
+  const clear = [...P.SLOTS, ...P.BENCHES].filter((q) => q.zone === 'stepwell').map((q) => [q.x, q.z, 1.1])
+  const levels = [F.ledgeY, ...[...Array(W.tiers + 1)].map((_, k) => -k * W.tierH)], foot = (x, z, y) => { let n = 0; for (let k = 0; k < 8; k++) if (look(x, y + 0.35, z, Math.sin(k * 0.7854), 0, Math.cos(k * 0.7854), 0.5)) n++; return n >= 2 && n < 7 }
+  for (let k = 0, n = 0; k < 60000 && n < 210; k++) {
+    const x = (r() * 2 - 1) * 22, z = F.z - 4 + r() * 34, fern = r(), size = r(); if (r() > near(x, z) || clear.some(([a, b, d]) => Math.hypot(x - a, z - b) < d)) continue
+    for (const y of P.floorsAt(x, z)) { if (y < W.water + 0.2 || !levels.some((l) => Math.abs(l - y) < 0.05) || P.zoneAt(x, z, y + 0.9) !== 'stepwell' || Math.abs((look(x, y + 0.6, z, 0, -1, 0, 1)?.point.y ?? 99) - y) > 0.12 || !foot(x, z, y) || P.STAIRS.some((q) => Math.hypot(q.c[0] - x, q.c[1] - z) < 2.6)) continue
+      if (fern < 0.86) put('fern_02', 'well', x, y - 0.02, z, 0.4 + 0.7 * size, r() * 6.283); else put(rocks[k % 3], 'well', x, y - 0.04, z, 0.12 + 0.16 * size, r() * 6.283); n++ } }
+  // the cliff as it is carved: whatever lies level enough there and has room for a root
+  const c = Z.stepwell, flat = []; let sum = 0
+  for (let t = 0; t < c.i.length; t += 3) { const [a, b, d] = [0, 1, 2].map((q) => { const v = c.i[t + q] * 3; return [c.p[v], c.p[v + 1], c.p[v + 2]] }), m = [0, 1, 2].map((q) => (a[q] + b[q] + d[q]) / 3); if (m[1] < F.ledgeY + F.h + 0.6 || Math.abs(m[0]) > 24 || m[2] > W.zc - 20 || Math.hypot(m[0], m[2] - W.zc) > W.r1 + 6) continue
+    const u = b.map((v, q) => v - a[q]), w = d.map((v, q) => v - a[q]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n); if (l < 0.03 || n[1] < 0.72 * l) continue; sum += l; flat.push([sum, a, u, w]) }
+  for (let k = 0, n = 0; flat.length && k < 6000 && n < 170; k++) { const q = r() * sum, [, a, u, w] = flat.find((f) => f[0] >= q); let s = r(), t = r(); if (s + t > 1) { s = 1 - s; t = 1 - t } const [x, y, z] = a.map((v, i) => v + u[i] * s + w[i] * t), wet = Math.exp(-Math.max(0, Math.abs(x) - F.half) / 5), size = r(); if (Math.abs(x) < F.half - 0.5) continue
+    if (r() < wet) put('fern_02', 'well', x, y - 0.04, z, 0.45 + 0.75 * size, r() * 6.283); else if (r() < 0.35) put('wild_rooibos_bush', 'well', x, y - 0.05, z, 0.4 + 0.6 * size, r() * 6.283); else continue; n++ }
+}
 for (let z = P.CLEFT.z1 + 6; z < P.CLEFT.z0 - 3; z += 0.75) { const s = rnd() < 0.5 ? 1 : -1, x = P.cleftX(z) + s * (P.cleftHalf(z) - 0.35 - 0.25 * rnd()); const q = rnd(); if (q < 0.42) put('fern_02', 'cleft', x, P.MEANT.groundY(x, z), z, 0.6 + 0.8 * rnd()); else if (q < 0.55) put(rocks[Math.floor(z * 4) % 3], 'cleft', x + s * 0.25, P.MEANT.groundY(x, z) - 0.1, z, 0.22 + 0.25 * rnd()); else if (q < 0.62) put('wild_rooibos_bush', 'cleft', x, P.MEANT.groundY(x, z), z, 0.9 + 0.5 * rnd()) }
 // the terrace on the shoulder: low plants in the joints, thicker towards its edge and clear of the ways, of the kiosk and of what stands there
 { const T = P.RIM, K = [(T.x0 + T.x1) / 2, T.z1 - 5], keep = [[...K, 4.6], ...P.STAIRS.filter((s) => s.b === 'rim').map((s) => [...s.c, 3.1]), ...P.SLOTS.filter((s) => s.zone === 'rim').map((s) => [s.x, s.z, 1.2]), ...P.BENCHES.filter((b) => b.zone === 'rim').map((b) => [b.x, b.z, 1.5])]

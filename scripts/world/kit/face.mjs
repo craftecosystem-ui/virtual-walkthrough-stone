@@ -38,7 +38,7 @@ function postLine(t, w, kind, fineness) {
 }
 export function pilaster(c, f, q, y0, y1, w, d, { kind = 0, near = true, seed = 1, mat = sandstone } = {}) {
   const fineness = !near ? 0 : w > 0.3 ? 2 : 1, line = postLine(y1 - y0, w, kind, fineness).map(([a, y, ...n]) => [a, y0 + y, ...n]), path = f.round(q - w / 2, q + w / 2, d, -0.05, fineness > 1 ? Math.min(0.05, w * 0.12) : 0), past = Math.max(...line.map((l) => l[0])); run(c, q - w / 2 < past || q + w / 2 > f.l - past ? new Way(path.pts, true) : path /* its foot and head reach round the end of the wall: they have a back */, line, { mat, rough: near ? 0.008 : 0, seed, step: 9, ends: false })
-  if (fineness > 1 || (fineness && w > 0.25 && y1 - y0 > 2.4)) { const t = y1 - y0, k = Math.min(1, t / 4.2), span = kind === 2 && fineness > 1 ? [0.66 * k, t * 0.42 - 0.04, t * 0.42 + 0.27 * k, t - 0.98 * k] : [0.66 * k, t - 0.98 * k]; for (let i = 0; i < span.length; i += 2) if (span[i + 1] - span[i] > 0.4) { const a = y0 + span[i], b = y0 + span[i + 1], v = w - Math.min(0.14, w * 0.3); vine(c, f, q, a, b, v, d, `vine-${'abcd'[(kind + 2 * Math.floor(hash(seed) * 2)) % 4]}`, mat, hash(seed * 3 + i)); if (fineness > 1) sunk(c, f, q - v / 2, a, q + v / 2, b, d, mat) } }
+  if (fineness > 1 || (fineness && w > 0.25 && y1 - y0 > 2.4)) { const t = y1 - y0, k = Math.min(1, t / 4.2), span = kind === 2 && fineness > 1 ? [0.66 * k, t * 0.42 - 0.04, t * 0.42 + 0.27 * k, t - 0.98 * k] : [0.66 * k, t - 0.98 * k]; for (let i = 0; i < span.length; i += 2) if (span[i + 1] - span[i] > 0.4) { const a = y0 + span[i], b = y0 + span[i + 1], v = w - Math.min(0.14, w * 0.3); vine(c, f, q, a, b, v, d + 0.005, `vine-${'abcd'[(kind + 2 * Math.floor(hash(seed) * 2)) % 4]}`, mat, hash(seed * 3 + i)); if (fineness > 1) sunk(c, f, q - v / 2, a, q + v / 2, b, d, mat) } }
 }
 /** A raised edge round carving that lies on a wall or a pilaster, so that it is seen to lie deep. */
 export function sunk(c, f, q0, y0, q1, y1, d, mat = sandstone, { w = 0.026, out = 0.032 } = {}) {
@@ -49,7 +49,7 @@ export function sunk(c, f, q0, y0, q1, y1, d, mat = sandstone, { w = 0.026, out 
 export function field(c, f, q, y0, w, h, sheet, { deep = 0.07, part = [0, 0, 1, 1], mat = sandstone } = {}) {
   const a = q - w / 2, b = q + w / 2, y1 = y0 + h, [u0, v0, u1, v1] = part; f.hole(a, y0, b, y1); c.patch((u, v) => f.at(a + w * u, y0 + h * v, -deep), 1, 1, mat, { orn: (i, j) => [u0 + (u1 - u0) * (i ? 0.996 : 0.004), v0 + (v1 - v0) * (j ? 0.998 : 0.002), sheet, 1] })
   c.quad(f.at(a, y0, 0), f.at(a, y0, -deep), f.at(a, y1, -deep), f.at(a, y1, 0), mat); c.quad(f.at(b, y0, -deep), f.at(b, y0, 0), f.at(b, y1, 0), f.at(b, y1, -deep), mat); c.quad(f.at(a, y0, 0), f.at(b, y0, 0), f.at(b, y0, -deep), f.at(a, y0, -deep), mat); c.quad(f.at(a, y1, -deep), f.at(b, y1, -deep), f.at(b, y1, 0), f.at(a, y1, 0), mat)
-  sunk(c, f, a - 0.03, y0 - 0.03, b + 0.03, y1 + 0.03, 0, mat, { w: 0.06, out: 0.045 })
+  sunk(c, f, a - 0.035, y0 - 0.035, b + 0.035, y1 + 0.035, 0, mat, { w: 0.06, out: 0.045 })
 }
 /** A sloping eave over an opening: thin at its edge, drawn along three sides, with a row of small brackets under it. */
 export function eave(c, f, q0, q1, y, d, { near = true, seed = 1, mat = sandstone, brackets = true, tall = 0.42 } = {}) {

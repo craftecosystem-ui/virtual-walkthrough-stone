@@ -38,3 +38,6 @@ for (const s of SIGNS) {
   if (hid || behind > 0.45) { bad++; console.log(`board ${s.id} in ${s.zone}: ${hid} of 15 places hidden, the wall ${behind.toFixed(2)} m behind it, at ${[s.x, s.y, s.z].map((v) => v.toFixed(1)).join(',')}`) }
 }
 console.log(`${bad} of ${SIGNS.length} boards hidden or hanging in the air`)
+// two surfaces in one plane
+const { twins, walked } = await import('./twins.mjs'), pairs = twins(chunks, walked()); for (const t of pairs.slice(0, 80)) console.log(String(t.n).padStart(5), 'twins:', t.a, '|', t.b, 'e.g.', t.at.join(','))
+console.log(`${pairs.length} pairs of surfaces in one plane`)
