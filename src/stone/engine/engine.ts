@@ -134,7 +134,7 @@ export class Engine {
     this.visitor = new Visitor(this)
     this.wet = new Water(this, this.u); this.u.uBehind.value = this.wet.behind.texture; this.u.uBehindZ.value = this.wet.behind.depthTexture
     this.film = new Film(this)
-    this.ro = new ResizeObserver(() => this.resize())
+    this.ro = new ResizeObserver(() => { this.resize(); if (this.blank && this.seenOnce && !this.shot && !this.held) this.frame(0.0001); this.blank = false })
     this.ro.observe(canvas.parentElement ?? canvas)
     this.resize()
   }
@@ -677,19 +677,32 @@ export class Engine {
 
   resize() {
     if (this.eyes) return
-    const el = this.canvas.parentElement ?? this.canvas, w = Math.max(1, el.clientWidth), h = Math.max(1, el.clientHeight), dpr = Math.min(window.devicePixelRatio || 1, TIERS[this.tier].dpr) * this.scale
-    this.gl.setPixelRatio(dpr); this.gl.setSize(w, h, false); this.post.size(w * dpr, h * dpr); this.camera.aspect = w / h; this.camera.fov = this.fov = w / h < 0.8 ? 74 : 60; this.camera.updateProjectionMatrix()
-    const m = TIERS[this.tier].mirror; this.mirror?.setSize(Math.max(4, Math.round(w * dpr * m)), Math.max(4, Math.round(h * dpr * m)))
-    const d = this.scene.getObjectByName('dust') as THREE.Points | undefined; if (d) (d.material as THREE.RawShaderMaterial).uniforms.uPx.value = h * dpr
+    const el = this.canvas.parentElement ?? this.canvas, w = Math.max(1, el.clientWidth), h = Math.max(1, el.clientHeight), dpr = Math.min(window.devicePixelRatio || 1, TIERS[this.tier].dpr)
+    const W = Math.floor(w * dpr), H = Math.floor(h * dpr); if (this.canvas.width !== W || this.canvas.height !== H) { this.gl.setPixelRatio(dpr); this.gl.setSize(w, h, false); this.blank = true } // giving a canvas a size empties it, so it is drawn again before anybody sees it
+    this.camera.aspect = w / h; this.camera.fov = this.fov = w / h < 0.8 ? 74 : 60; this.camera.updateProjectionMatrix(); this.fit()
+  }
+  private blank = false
+  private seenOnce = false
+  /** Quick stretches in a row, below nought just after a step up; and the largest picture worth trying. */
+  private good = 0
+  private most = 1
+  /** The size of what is drawn each frame; what is shown keeps the canvas's own. */
+  private fit(scale = this.scale) {
+    const W = this.canvas.width, H = this.canvas.height, w = W * scale, h = H * scale; this.post.size(w, h, W, H)
+    const m = TIERS[this.tier].mirror; this.mirror?.setSize(Math.max(4, Math.round(w * m)), Math.max(4, Math.round(h * m)))
+    const d = this.scene.getObjectByName('dust') as THREE.Points | undefined; if (d) (d.material as THREE.RawShaderMaterial).uniforms.uPx.value = h
   }
   /** Resolution follows the machine; nothing is ever recompiled to go faster. */
   private pace(ms: number) {
     if (this.fixedScale || this.eyes) return
     this.times.push(ms); if (this.times.length < 50) return
-    const s = [...this.times].sort((a, b) => a - b)[25]; this.times.length = 0; const next = s > 21 ? Math.max(0.55, this.scale * 0.88) : s < 12.5 ? Math.min(1, this.scale * 1.06) : this.scale
+    const s = [...this.times].sort((a, b) => a - b)[25]; this.times.length = 0; let next = this.scale
+    // a screen of sixty never shows a frame in under 16.7 ms, so that is what "fast enough" looks like; a size that proved too much is not tried again for a while
+    if (s > 21) { if (this.good < 0) this.most = Math.max(0.55, this.scale * 0.95); this.good = 0; next = Math.max(0.55, this.scale * 0.88) }
+    else if (s < 17.8) { this.good = Math.abs(this.good) + 1; if (this.good % 60 === 0) this.most = 1; if (this.good % 3 === 0 && this.scale < this.most) { next = Math.min(this.most, this.scale * 1.08); this.good = -this.good } }
     // already at the smallest picture and still slow: water gives way next, and for this visit it stays so, or it would flicker between the two
     if (this.scale < 0.6 && s > 24 && ++this.slow >= 3 && this.strain < 2) { this.strain++; this.slow = 0 } else if (s <= 24) this.slow = 0
-    if (Math.abs(next - this.scale) > 0.02) { this.scale = next; this.resize() }
+    if (Math.abs(next - this.scale) > 0.02) { this.scale = next; this.fit() }
   }
   fixedScale = false
 
@@ -716,7 +729,7 @@ export class Engine {
       for (const q of this.placed.values()) if (q.far && sees.includes(q.slot.zone) && Math.hypot(q.slot.x - cam.position.x, q.slot.z - cam.position.z) < 45) { const pr = q.uniforms.uProbe.value as THREE.Vector4[], e = pr.reduce((a, p) => a + p.x / 6, 0); q.far.updateMatrixWorld(true); q.far.traverse((n) => { const x = n as THREE.Mesh; if (x.isMesh) parts.push({ geometry: x.geometry, matrix: x.matrixWorld, radiance: (_, out) => { for (let k = 0; k < 3; k++) out[k] = 0.35 * (e * sky.getComponent(k)); out[3] = 13 } }) }) }
       let mark = performance.now(); const lap = (n: string) => { this.laps[n] = Math.round(performance.now() - mark); mark = performance.now() }
       tree = await buildTree(parts, alb); alive(); lap('tree')
-      const rt = this.post.scene, w = rt.width, h = rt.height, ctx = this.gl.getContext() as WebGL2RenderingContext, time = this.u.uTime.value as number
+      this.fit(1); const rt = this.post.scene, w = rt.width, h = rt.height, ctx = this.gl.getContext() as WebGL2RenderingContext, time = this.u.uTime.value as number
       avg = new Average(this.gl, w, h); rays = new Rays(w, h, { ...this.u, ...tree.uniforms }); const R = rays
       const lit = { uRtE: { value: R.out[0].texture }, uRtR: { value: R.out[1].texture }, uRtS: { value: R.out[2].texture } }, made = new Map<THREE.Material, [THREE.RawShaderMaterial, THREE.RawShaderMaterial]>()
       const swap = (x: THREE.Mesh, stone: boolean) => {
@@ -752,7 +765,7 @@ export class Engine {
       }
       this.post.run(cam, this.expo, time, pic)
       return await new Promise<Blob>((ok, no) => this.canvas.toBlob((b) => (b ? ok(b) : no(new Error('The browser could not save the picture'))), o.type ?? 'image/png'))
-    } finally { cam.clearViewOffset(); { const r = this.post.scene; r.samples = this.post.samples; r.dispose() } for (const [x, m] of swaps) x.material = m; const clear = () => { free.forEach((m) => m.dispose()); tree?.dispose(); avg?.dispose(); rays?.dispose() }; void compiling.then(clear, clear); /* three.js would poll deleted programs for ever if they went while still compiling */ this.shot = false }
+    } finally { cam.clearViewOffset(); { const r = this.post.scene; r.samples = this.post.samples; r.dispose(); this.fit() } for (const [x, m] of swaps) x.material = m; const clear = () => { free.forEach((m) => m.dispose()); tree?.dispose(); avg?.dispose(); rays?.dispose() }; void compiling.then(clear, clear); /* three.js would poll deleted programs for ever if they went while still compiling */ this.shot = false }
   }
 
   frame(step?: number) {
@@ -779,9 +792,10 @@ export class Engine {
     this.wet.update(dt)
     { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court'), free && sees.includes('stepwell'), s.still); this.cloth?.update(dt, sees.includes('bazaar'), this.visitor.pos, s.still); this.marks?.update(dt, c.position, this.expo, s.phase === 'walk' && !this.flight, !this.inspect && !this.film.playing) }
     this.show(zone, c, air, !this.eyes)
-    const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.gl.render(this.scene, cam); this.post.lid = this.visitor.lid; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
+    const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); if (!to) this.post.aside(cam); this.gl.render(this.scene, cam); if (!to) this.post.straight(cam); this.post.lid = this.visitor.lid; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
     if (this.eyes) for (const e of this.eyes) draw(e.cam, e.to); else draw(c, null)
     this.stats = { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, programs: this.gl.info.programs?.length ?? 0, ms: performance.now() - t0, scale: this.scale }
+    this.seenOnce = true
     if (step === undefined && real > 0) this.pace(real * 1000)
   }
   /** Tests and screenshots: load everything that can be seen from here, settle, draw. */

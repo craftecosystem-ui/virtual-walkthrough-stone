@@ -16,7 +16,7 @@ uniform vec3 uW;uniform vec3 uSunCol;uniform vec3 uGoldCol;uniform vec3 uSky;uni
 uniform vec4 uWater;uniform vec4 uSimBox;uniform sampler2D uSim;
 uniform mat4 uShD;uniform mat4 uShG;uniform sampler2DShadow uMapD;uniform sampler2DShadow uMapG;uniform sampler2DArray uSkyT;
 const vec3 SUN_D=${v3(SUN_DAY)};const vec3 SUN_G=${v3(SUN_GOLD)};const vec3 BEAM=${v3(NAVE_BEAM)};const float PI=3.14159265;
-float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+float ign(vec2 p){p+=5.588238*floor(mod(uTime*60.,64.));return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 /** The photographed sky, turned so its sun stands where the shadows say it does. */
 vec3 skyAt(vec3 d,float lod){float a=atan(d.x,-d.z)/6.2831853;float v=clamp(acos(clamp(d.y,-1.,1.))/1.5707963,0.,.985);vec3 c=vec3(0.);
 if(uW.x>.003){vec3 q=textureLod(uSkyT,vec3(a-(${f(Math.atan2(SUN_DAY[0], -SUN_DAY[2]) / (2 * Math.PI))})+${f(skies.day.u)},v,0.),lod).rgb;c+=pow(q,vec3(2.4))*${f(skies.day.range)}*uSkyK.x*uW.x;}

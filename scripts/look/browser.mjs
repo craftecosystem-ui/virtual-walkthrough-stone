@@ -41,6 +41,7 @@ export const stand = (p, hour, pos, look) => p.evaluate(async (hour, pos, look) 
   const { e, set } = window.S; e.film.playing = pos[1] > 14; e.setHour(hour); e.mix = 0.999; e.frame(0.1); e.visitor.update = () => {}; e.film.update = () => {}
   e.camera.position.set(...pos); e.camera.up.set(0, 1, 0); e.camera.lookAt(...look); e.camera.updateMatrixWorld()
   for (let k = 0; k < 200; k++) { e.stream(); e.frame(0); await new Promise((r) => setTimeout(r, 12)); if (k > 25 && !e.busy && !e.cubeJobs.length) break }
-  e.frame(0); return e.canvas.toDataURL('image/jpeg', 0.9)
+  e.frame(0); for (let k = 0; k < 40; k++) { e.frame(1 / 60); if (k % 8 === 7) await new Promise((r) => setTimeout(r)) } // the picture is gathered over many frames
+  return e.canvas.toDataURL('image/jpeg', 0.9)
 }, hour, pos, look)
 export const jpeg = (url) => Buffer.from(url.split(',')[1], 'base64')

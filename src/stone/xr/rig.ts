@@ -84,14 +84,14 @@ export async function runHeadset(e: Engine, session: XRSession, onEnd: () => voi
     e.post.fade = (1 - shade) * (inside ? 1 : 0.12) // a head put through the wall sees almost nothing
     const k = 1 / Math.max(0.2, e.expo); rayMat.uniforms.uK.value = 0.35 * k; arcMat.uniforms.uK.value = 0.7 * k; slabMat.uniforms.uK.value = 0.75 * k
     e.eyes = view.views.slice(0, 2).map((w, i) => {
-      const p = layer.getViewport(w)!, { cam, to } = eyes[i]; if (p.width * 10000 + p.height !== size) { size = p.width * 10000 + p.height; e.post.size(p.width, p.height) }
+      const p = layer.getViewport(w)!, { cam, to } = eyes[i]; if (p.width * 10000 + p.height !== size) { size = p.width * 10000 + p.height; e.post.scene.samples = 4; e.post.scene.dispose(); e.post.size(p.width, p.height) }
       place(cam, w.transform); cam.projectionMatrix.fromArray(w.projectionMatrix); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); to.viewport.set(p.x, p.y, p.width, p.height); to.scissor.copy(to.viewport); return { cam, to }
     })
     e.frame(dt)
   }
   session.addEventListener('end', () => {
     gone = true; e.eyes = null; e.rig = null; e.post.lens = 1; e.post.fade = 1; e.post.snap = true; e.scene.remove(all); all.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose() }); for (const m of [rayMat, arcMat, slabMat]) m.dispose(); slabMat.uniforms.uMap.value?.dispose(); e.gl.setRenderTarget(null); for (const x of eyes) { lend(e.gl, x.to, undefined); x.to.dispose() } // the headset's framebuffer is not ours to delete
-    const { x, z } = v.pos, ok = walkable(x, z, e.obstacles()); e.hold(false); e.resize(); if (get().phase === 'walk') { if (ok) v.place(x, z, (v.yaw * 180) / Math.PI, 0); else v.goTo(get().zone) } onEnd()
+    const { x, z } = v.pos, ok = walkable(x, z, e.obstacles()); e.hold(false); e.post.scene.samples = e.post.samples; e.post.scene.dispose(); e.resize(); if (get().phase === 'walk') { if (ok) v.place(x, z, (v.yaw * 180) / Math.PI, 0); else v.goTo(get().zone) } onEnd()
   }, { once: true })
   e.hold(true); e.post.lens = 0; e.rig = () => {}; session.requestAnimationFrame(draw)
 }
