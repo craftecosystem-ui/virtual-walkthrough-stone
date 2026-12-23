@@ -39,7 +39,7 @@ float hgt=-.0011*smoothstep(.0009,-.0009,bed)*k.y;
 float gold=open*k.z*smoothstep(e,-e,d.z)*(1.-isSet);float round2=isSet*k.y*k.w;gold=max(gold,round2);
 hgt+=.0012*smoothstep(.0009,-.0009,d.z)*k.z*k.y+.0017*smoothstep(.0009,-.0009,set-.0027)*k.w*k.y;
 float mtl=n3(vP*260.);A=mix(A,mix(vec3(.80,.50,.15)*(.75+.4*mtl),vec3(1.,.68,.24),uShine),gold);kP=mix(kP,mix(.45,.9,uShine),gold);kM=gold;
-float gr=smoothstep(e,-e,d.x)*k.w*k.y,ge=smoothstep(e,-e,d.y)*k.w*k.y;vec3 rc=vec3(.36,.008,.022)*(.7+.7*n3(vP*180.)),ec=vec3(.006,.20,.075)*(.7+.7*n3(vP*150.+9.));A=mix(A,rc,gr);A=mix(A,ec,ge);kP=mix(kP,1.,max(gr,ge));kM*=1.-max(gr,ge);
+float gr=smoothstep(e,-e,d.x)*k.w*k.y,ge=smoothstep(e,-e,d.y)*k.w*k.y;vec3 rc=vec3(.20,.003,.012)*(.45+1.2*n3(vP*210.)),ec=vec3(.003,.095,.036)*(.45+1.2*n3(vP*190.+9.));A=mix(A,rc,gr);A=mix(A,ec,ge);kP=mix(kP,1.,max(gr,ge));kM*=1.-max(gr,ge);
 hgt+=.0021*sqrt(clamp(-set/.006,0.,1.))*max(gr,ge);
 N=bump(N,hgt*1.75*smoothstep(.004,.0008,e));kC.r*=1.-.35*open*(1.-max(k.z,k.w));}` })
   const g = new THREE.LatheGeometry(line, 160); g.deleteAttribute('uv'); root.add(mesh(g, mat)); polish(mat, 0.86)
@@ -47,7 +47,7 @@ N=bump(N,hgt*1.75*smoothstep(.004,.0008,e));kC.r*=1.-.35*open*(1.-max(k.z,k.w));
   // 0 bench, 1 turntable, 2 brush, 3 graver, 4 tweezers, 5 burnisher, 6 the gem on its way
   const bag = new Bag(), rig = new Rig(7)
   bag.add(box(1.24, 0.055, 0.66, 0.01), TEAK, 0, [0, TOP - 0.075, 0]).add(box(1.12, 0.08, 0.54, 0.008), DARKWOOD, 0, [0, TOP - 0.14, 0])
-  for (const x of [-0.52, 0.52]) for (const z of [-0.24, 0.24]) bag.add(turned([[0, 0], [0.026, 0], [0.034, 0.02], [0.022, 0.08], [0.034, 0.3], [0.026, 0.46], [0.036, 0.62], [0.036, TOP - 0.16]], 16), DARKWOOD, 0, [x, 0, z])
+  for (const x of [-0.52, 0.52]) for (const z of [-0.24, 0.24]) bag.add(turned([[0, 0], [0.026, 0], [0.034, 0.02], [0.022, 0.07], [0.034, 0.22], [0.026, 0.34], [0.036, 0.45], [0.036, TOP - 0.16]], 16), DARKWOOD, 0, [x, 0, z])
   bag.add(turned([[0, 0], [0.12, 0], [0.12, 0.012], [0.03, 0.016], [0.03, 0.028], [0.15, 0.03], [0.156, 0.036], [0.156, 0.044], [0.15, 0.047], [0, 0.047]], 40), BRASS, 1)
   // a tray of what is to be set, and a coil of wire
   bag.add(box(0.26, 0.012, 0.18, 0.004), PALEWOOD, 0, [0.42, TOP - 0.041, 0.16]); for (const [w, d, x, z] of [[0.26, 0.008, 0, 0.086], [0.26, 0.008, 0, -0.086], [0.008, 0.18, 0.126, 0], [0.008, 0.18, -0.126, 0], [0.006, 0.17, 0, 0]] as const) bag.add(box(w, 0.018, d, 0.002), PALEWOOD, 0, [0.42 + x, TOP - 0.028, 0.16 + z])

@@ -36,7 +36,9 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Taking part | Potter's wheel | C, taken down | No | The turned vessel is shown on a lathe |
 | Taking part | Craft demonstrations | – | *New* | Five in the Workshop, with steps |
 | Taking part | Games | – | *New* | Carve, The Mason's Eye, Mend, The Inlay Table, Where in the World |
-| Taking part | Passport | C | *New* | 21 seals for rooms and things done, and a picture to keep. Stays on the device |
+| Walking and looking | Masons' marks to find | – | *New* | Twelve, with clues in the passport; two have to be swum to |
+| Light and picture | Birds and fish | – | *New* | Pigeons that go up when walked at, flocks by day, fish in the pool |
+| Taking part | Passport | C | *New* | 22 seals for rooms and things done, and a picture to keep. Stays on the device |
 | Taking part | Guest book, comments | T C | *New* | On works too. Every visitor's line waits until a curator has read it; only lines by staff appear at once |
 | Taking part | Favourites | T C | *New* | On the device; with an account, on every device |
 | Taking part | Sharing | T C | *New* | A card with the picture, the name and the scan's credit; links to a work, a room, a spot or a thing to do |
@@ -44,7 +46,7 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Together, and in a headset | Presence | T C | *New* | Other visitors are small lights, without names or faces. Hidden until a live service is set |
 | Together, and in a headset | Tours led by a docent | T C | *New* | Follow, chat, raise a hand. The docent's messages are signed |
 | Together, and in a headset | VR | T C | *New* | Tried in an emulator only. [xr/README.md](../src/stone/xr/README.md) |
-| Together, and in a headset | AR, a work in one's own room | T C | Not yet | Left for later: it does not change the walk. The clay pavilion's `src/museum/xr/ARView.tsx` can be the start |
+| Together, and in a headset | AR, a work in one's own room | T C | Yes | From the panel of an opened work, on phones that can: `src/stone/xr/ar.ts`. Not yet tried by hand on a phone |
 | Together, and in a headset | Staff tools inside the museum | T C | Another way | The studio shows the museum beside the form and moves works there |
 | Pages and running it | Landing page, `/credits` | T C | Yes | |
 | Pages and running it | Printable guide | T C | Yes | Now in three languages |

@@ -44,7 +44,7 @@ npm test
 | `src/stone/sky` | Where the sun stands for the visitor, and the light that gives |
 | `src/stone/sound` | The soundscape and the spoken captions |
 | `src/stone/making` | The Workshop’s animated demonstrations |
-| `src/stone/games` | The five games |
+| `src/stone/games` | The five games and the masons’ marks |
 | `src/stone/market`, `app/bazaar` | The Bazaar: listings, basket, enquiries. No payment is taken |
 | `src/stone/content` | What is on show: rules, loading and the studio's live preview |
 | `src/admin`, `src/server`, `app/api` | The studio and its server |

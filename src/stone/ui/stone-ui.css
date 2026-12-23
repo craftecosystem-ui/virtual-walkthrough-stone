@@ -187,3 +187,8 @@
 /* the hunt's picture has the left side; a tour then moves to the right */
 @media (min-width: 761px) { .st:has(.hc) .st-tour { left: auto; right: var(--pad); } }
 .st-newseal { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 200px); }
+
+/* a work in the visitor's own room */
+.st-ar { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: max(24px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom)); color: #f6ecdc; font: 400 1.125rem/1.4 'Alegreya Sans', sans-serif; } .st-ar[hidden] { display: none; }
+.st-ar p, .st-ar label { margin: 0; padding: 10px 18px; background: rgb(24 20 17 / .86); border-radius: 3px; } .st-ar > div { display: grid; gap: 14px; justify-items: center; } .st-ar label { display: grid; gap: 6px; } .st-ar input { width: min(280px, 70vw); accent-color: #f2ac5c; }
+.st-ar .st-go { font: 500 1.125rem/1 'Alegreya Sans', sans-serif; min-height: 48px; padding: 0 28px; color: #1a130d; background: #f2ac5c; border: 0; border-radius: 3px; } .st-ar__look img { width: 1px; height: 1px; opacity: 0; }

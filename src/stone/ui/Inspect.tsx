@@ -1,4 +1,5 @@
 'use client'
+import { InRoom } from './InRoom'
 import { useEffect, useRef, useState } from 'react'
 import { get, useStone } from '../engine/state'
 import { useT, type Key } from '../i18n'
@@ -39,6 +40,7 @@ export function Inspect() {
         {facts.length > 0 && <dl className="st-facts">{facts.map(([k, v]) => <div key={k}><dt>{t(k)}</dt><dd>{v}</dd></div>)}</dl>}
         <p className="st-hint">{scaleNote(p, w)}</p>
         <p className="st-row"><button type="button" className="st-btn" aria-pressed={kept.has(p.id)} onClick={() => void keep(p.id)}>{t(kept.has(p.id) ? 'work.kept' : 'work.keep')}</button><button type="button" className="st-btn" onClick={() => void makeCard()}>{t('work.share')}</button></p>
+        <InRoom key={p.id} piece={p} />
         {!p.confirmed && <p className="st-hint">{t('work.unconfirmed')}</p>}
         <section className="st-lamp" aria-labelledby="st-lamp-h"><h3 id="st-lamp-h">{t('lamp.title')}</h3>
           <p className="st-hint">{t('lamp.hint')}</p>

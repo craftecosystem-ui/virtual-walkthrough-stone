@@ -1,0 +1,41 @@
+# An honest audit, and what was done about it
+
+Written on 23 December 2026, looking at the live museum and at the two older ones. Each finding says what was wrong, and whether it is mended, partly mended or still open. The feature-by-feature comparison is in [FEATURES.md](FEATURES.md).
+
+## What was wrong
+
+| Finding | State |
+|---|---|
+| The visitor's own lamp did nothing in any room: a comment on one line had swallowed the code that places it | Mended |
+| The Bazaar answered with an error on the live site after payments were added. The tests ran on SQLite, the site on Postgres | Mended. The Bazaar and payment tests now also run on a real Postgres before every release |
+| Works under the cloister arches and round the stepwell had the weak light meant for works in open sun, so dark stone could not be read | Mended |
+| The workshop's fifteen pieces stood only in the Bazaar | Mended. Each also stands in a gallery |
+| The museum was beautiful and empty: nothing in it moved but water and dust | Mended in the court, the stepwell and the pool, with pigeons, flocks and fish. The rooms are still quiet |
+| There was no reason to go and look in corners | Mended. Twelve masons' marks, with clues in the passport |
+| Nothing showed precious metal in stone | Partly. Gold and gems set in jade are shown. No readable source for silver set in stone was found, so nothing is claimed about it |
+| The home page did not match the other two museums, and used its display font everywhere | Mended |
+| The credits said no sound was generated or recorded, which had stopped being true | Mended |
+| A shop without a word about personal data | Partly. There is a page that says what is kept. Delivery, returns and tax are for the owner to decide |
+| Loading showed a bar and nothing to read | Mended. Tips in three languages |
+
+## What is still weak
+
+1. **Labels are in English.** The interface speaks Hindi and Bengali; the texts about the works, the demonstrations and the guide do not. The Hindi and Bengali that exist have not been read by a native speaker.
+2. **Some scans are soft.** A few source files hold no more detail than they show. The grain added close up belongs to the stone, not to the carving, and cannot replace a better scan.
+3. **The workshop's pieces say little.** Stone, size, maker and place are unknown, so the labels leave them out. A buyer will ask.
+4. **Prices are estimates.** They came from asking prices of comparable work and are marked "about". Nothing can be charged until somebody confirms a price.
+5. **No real payment has been made.** The payment code was tested against stand-ins for Stripe, PayPal and Razorpay.
+6. **Tested on few machines.** Checks run in Chrome on a Mac in the cloud. Real phones, and Safari and Firefox, have not been tried by hand.
+7. **Placing a work in one's own room is new.** The button shows on phones that can do it. It has not been tried by hand on a phone.
+
+## Strategies
+
+**Realism.** The light is computed beforehand, so the cheapest gains are in surfaces and in life. Keep adding what moves by itself: cloth at the Bazaar, leaves on the terrace, lamps that lean when somebody runs past. Give each stone its own shine; metal in the demonstrations already has it.
+
+**Statues.** Replace the softest scans first, not the least famous. Ask the workshop for larger originals of its own fifteen pieces: they are the only works here for which better files can simply be requested.
+
+**The game.** The marks give a reason to explore. The next step is a reason to come back: one work a day to find by a detail, using the Mason's Eye game that exists.
+
+**Selling.** In this order: confirm facts and prices, enter the payment keys, then send one test bill through each provider.
+
+**What nobody else has.** A palace one can swim in, climb over and get lost behind the waterfall of, and in it the making of stone from quarry to gold inlay. New work should lean on that, and not on more pieces on more plinths.
