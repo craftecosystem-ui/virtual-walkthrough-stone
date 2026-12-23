@@ -13,9 +13,9 @@ const lines = (from, to, fixed, steps, gap) => { const e = 0.014, on = [...new S
 /**
  * A face of a surface (surface.mjs) as blocks came off it, one skin without a joint: b0 to b1 in lifts of about `lift`, lengths of about `long`, some gone
  * deeper into the rock than their neighbours by up to `deep`, some not at all; half a cutter's trench left standing beside a step. Nothing stands proud of the
- * surface, so no room is lost. holes: [a0, b0, a1, b1] left open. still: ends where the rock must keep its place [at a0, at a1]; border: all round.
+ * surface, so no room is lost. holes: [a0, b0, a1, b1] left open. still: ends where the rock must keep its place [at a0, at a1]; border: all round; most: as deep as it may ever go.
  */
-export function quarried(f, a0, b0, a1, b1, { lift = 1.5, long = 3.4, deep = 0.2, holes = [], seed = 1, mat = basalt, still = [false, false], border = false, step = 0.14, far = 0.28, high = 4.5, rough = 0.09 } = {}) {
+export function quarried(f, a0, b0, a1, b1, { lift = 1.5, long = 3.4, deep = 0.2, holes = [], seed = 1, mat = basalt, still = [false, false], border = false, step = 0.14, far = 0.28, high = 4.5, rough = 0.09, most = 0.29 } = {}) {
   const run = (from, to, w, k) => { const out = [from]; let v = from, i = 0; while (to - v > w * 1.35) { v += w * (0.65 + 0.7 * hash(seed * 3.1 + k * 17 + i++ * 5)); if (to - v > w * 0.4) out.push(v) } out.push(to); return out }
   const bs = run(b0, b1, lift, 1), cells = bs.slice(1).map((_, r) => { const as = run(a0, a1, long, r + 2); return { as, d: as.slice(1).map((_, k) => { const t = hash(seed * 1.3 + r * 3.7 + k * 11.9); return t < 0.38 ? 0 : -deep * (t < 0.7 ? 0.45 : 1) }), raw: as.slice(1).map((_, k) => 0.25 + 0.75 * hash(seed + r * 5.3 + k * 2.9)) } })
   const us = lines(a0, a1, holes.flatMap((h) => [h[0], h[2]]), cells.flatMap((c) => c.as.slice(1, -1).filter((_, k) => c.d[k] !== c.d[k + 1])), () => step), vs = lines(b0, b1, holes.flatMap((h) => [h[1], h[3]]), bs.slice(1, -1), (y) => (y - b0 < high ? step : far)), row = (b) => { let r = 0; while (r < bs.length - 2 && b > bs[r + 1]) r++; return r }
@@ -23,7 +23,7 @@ export function quarried(f, a0, b0, a1, b1, { lift = 1.5, long = 3.4, deep = 0.2
   const D = (a, b) => {
     const r = row(b), c = cells[r]; let k = 0; while (k < c.d.length - 1 && a > c.as[k + 1]) k++
     let d = c.d[k]; for (const q of [k, k + 1]) if (q > 0 && q < c.d.length && c.d[q - 1] !== c.d[q]) { const l = Math.abs(a - c.as[q]); if (c.d[k] === Math.min(c.d[q - 1], c.d[q]) && l < 0.12) d -= 0.03 }
-    return Math.max(-0.29, d - rough * c.raw[k] * split(a, b, seed + r * 3 + k)) * Math.min(1, away(a, b) / 0.16)
+    const m = away(a, b); return Math.max(-most, -0.7 * m, d - rough * c.raw[k] * split(a, b, seed + r * 3 + k)) * Math.min(1, m / 0.05) // near an edge never deeper than it is far, or two faces would cut through one another
   }
   f.c.patch((_, __, i, j) => f.S(us[i], vs[j], D(us[i], vs[j])), us.length - 1, vs.length - 1, mat, { flip: turned(f.S, a0, b0), orn: f.bare, skip: (i, j) => { const u = (us[i] + us[i + 1]) / 2, v = (vs[j] + vs[j + 1]) / 2; return holes.some((h) => u > h[0] && u < h[2] && v > h[1] && v < h[3]) } })
 }

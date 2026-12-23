@@ -7,6 +7,7 @@ import { box, Face, foiled, settle, worn } from '../kit/surface.mjs'
 import { kerb, shaft } from '../kit/light.mjs'
 import { lamp } from '../kit/pillars.mjs'
 import { lay, standing } from '../kit/post.mjs'
+import { benches as seats } from '../kit/benches.mjs'
 import { Chunk } from '../kit/chunk.mjs'
 import { gold, inlay, paving, sandstone } from '../kit/stone.mjs'
 
@@ -44,7 +45,7 @@ const thin = (w, d) => worn([[0, -d], [0, 0.015], [w * 0.4, 0.03], [w * 0.55, 0.
 export function carve(Z) {
   const c = new Chunk('bazaar').mapped()
   floors(c); for (const s of SIDES) side(c, s); ends(c); street(c); crossing(c); passages(c); hung(c)
-  settle(c, Z.bazaar.mapped(), at)
+  settle(c, Z.bazaar.mapped(), at); seats(Z.bazaar, 'bazaar')
   Z['bazaar+'] = STAND
 }
 

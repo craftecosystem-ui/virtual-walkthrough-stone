@@ -3,6 +3,7 @@
  * bells under their caps, aisles whose walls are left from the flat chisel, no two bays alike, and over the door the horseshoe window the evening comes through.
  */
 import * as P from '../../../src/stone/world/plan.ts'
+import { benches as seats } from '../kit/benches.mjs'
 import { Chunk } from '../kit/chunk.mjs'
 import { lamp } from '../kit/pillars.mjs'
 import { lay, standing } from '../kit/post.mjs'
@@ -35,7 +36,7 @@ export function carve(Z) {
   const c = new Chunk('nave').mapped()
   way(c); floor(c); aisles(c); gallery(c); vault(c); front(c); apse(c); stupa(c)
   for (const l of P.lampsIn('nave')) lamp(c, { ...l, p: [l.p[0], l.p[1], l.p[2] - N.zc] })
-  settle(c, Z.nave.mapped(), at); Z['nave+'] = STAND
+  settle(c, Z.nave.mapped(), at); seats(Z.nave, 'nave'); Z['nave+'] = STAND
 }
 
 /** In from the Ambulatory: cut square through the rock, a couple of dancers in a sunk panel on either hand. */
@@ -57,14 +58,14 @@ function floor(c) {
 /* ------------------------------------------------------------------ the aisles: a bay between every two pillars */
 function aisles(c) {
   for (const s of SIDES) {
-    const S = (a, b, d) => [a, b, s * (N.half - d)], edges = [X0, ...COLS, X1]
+    const S = (a, b, d) => [a, b, s * (N.half - d)], edges = [X0, ...COLS, COLS.at(-1) + PITCH, X1]
     const top = new Face(c, (a, b, d) => [a, AISLE - d, b], { marks: 0 }); // the ceiling, a slab in every bay between low beams, the flat chisel's strokes turned from bay to bay
     for (let k = 0; k < edges.length - 1; k++) {
       const a = edges[k], b = edges[k + 1], x = (a + b) / 2, w = b - a, f = new Face(c, S, { marks: 0 }), z0 = Math.min(s * (N.col - 0.35), s * (N.half + 0.02)), z1 = Math.max(s * (N.col - 0.35), s * (N.half + 0.02)), turned = k % 3
       { const u = Math.min(s * (N.col + 0.42), s * (N.half - 0.12)), v = Math.max(s * (N.col + 0.42), s * (N.half - 0.12)); top.wall(a, z0, b, z1, [[a + 0.34, u, b - 0.34, v]]); const t = new Face(c, turned === 1 ? (p, q, d) => [q, AISLE - d, p] : (p, q, d) => [p, AISLE - d, q], { marks: 0 }); if (turned === 1) t.field(u - 0.01, a + 0.33, v + 0.01, b - 0.33, { d: -0.16 }); else t.field(a + 0.33, u - 0.01, b - 0.33, v + 0.01, { d: -0.16 }); top.sweep(box(a + 0.34, u, b - 0.34, v).reverse(), worn([[0, -0.17], [0, 0]], 0.01), { closed: true }); top.sweep(box(a + 0.34, u, b - 0.34, v), worn([[0.0, -0.06], [0.07, -0.08], [0.1, -0.13], [0.16, -0.165]], 0.012), { closed: true }); if (turned === 0 && w > 3) { const m = (v - u) / 2 - 0.2; top.field(x - m, (u + v) / 2 - m, x + m, (u + v) / 2 + m, { d: -0.145, step: 0.16, cut: { sheet: 6, deep: 1 } }) } }
-      if (k === 0 || k === edges.length - 2) { f.field(a, 0, b, AISLE + 0.02); f.sweep([[a, 0], [b, 0]], FOOT); f.sweep([[a, 6.62], [b, 6.62]], RAIL, { cut: { band: 'rail', ...RAILED, shift: a } }); if (w > 3) bay(c, f, x, w, (k + (s > 0 ? 2 : 0)) % 4, k, false); continue }
-      bay(c, f, x, w, (k + (s > 0 ? 2 : 0)) % 4, k, true)
+      if (w > 3) bay(c, f, x, w, (k + (s > 0 ? 2 : 0)) % 4, k)
       // a half pillar stands at each end of a bay, across from the full ones
+      if (k === 0) continue
       f.sweep([[a, 0], [a, 6.6]], worn([[-0.3, -0.02], [-0.3, 0.1], [-0.17, 0.17], [0.17, 0.17], [0.3, 0.1], [0.3, -0.02]], 0.018), { step: 1.4 }); for (const [y, h, o, u] of [[0, 0.42, 0.26, 0.4], [3.1, 0.12, 0.2, 0.34], [3.5, 0.12, 0.2, 0.34], [6.02, 0.2, 0.24, 0.36], [6.24, 0.36, 0.3, 0.44]]) capped(f, a, y, h, o, u); f.field(a - 0.17, 3.2, a + 0.17, 3.52, { d: 0.178, step: 0.12, cut: { band: 'creeper', shift: a, deep: 0.6 } })
     }
   }
@@ -72,18 +73,18 @@ function aisles(c) {
 /** A block round a half pillar: middle, foot, height, how far it stands out, half its width. */
 function capped(f, x, y, h, o, u) { f.sweep([[x - u, y], [x + u, y]], worn([[0, -0.02], [0, o - 0.02], [0.02, o], [h - 0.02, o], [h, o - 0.02], [h, -0.02]], 0.01), { step: 1 }); for (const q of SIDES) f.c.patch((p, v) => f.S(x + q * u, y + h * v, o * p), 1, 1, sandstone, { normal: () => f.faces([x, y, 0], [q, 0, 0]) }) }
 /** One bay of an aisle wall: what is cut into it changes from bay to bay. */
-function bay(c, f, x, w, kind, k, low) {
+function bay(c, f, x, w, kind, k) {
   const a = x - w / 2, b = x + w / 2, y0 = 1.02, r = 1.02, hole = kind === 1 ? [x - 1.0, y0, x + 1.0, 3.6] : kind === 3 ? [x - 0.86, 0, x + 0.86, 3.3] : [x - 1.12, y0, x + 1.12, 4.15], dir = [0, 1, 0, 1][kind]
-  if (low) { // the bare wall between, its strokes upright or level
+  { // the bare wall between, its strokes upright or level
     const T = dir ? new Face(c, (p, q, d) => f.S(q, p, d), { marks: 0 }) : f; if (dir) T.wall(0, a, AISLE + 0.02, b, [[hole[1], hole[0], hole[3], hole[2]]], { step: 1 }); else T.wall(a, 0, b, AISLE + 0.02, [hole], { step: 1 })
     f.sweep([[a + 0.3, 6.62], [b - 0.3, 6.62]], RAIL, { cut: { band: 'rail', ...RAILED, shift: x } }); if (kind === 3) for (const q of SIDES) f.sweep(q < 0 ? [[a + 0.3, 0], [hole[0] - 0.24, 0]] : [[hole[2] + 0.24, 0], [b - 0.3, 0]], FOOT); else f.sweep([[a + 0.3, 0], [b - 0.3, 0]], FOOT)
     f.sweep([[a + 0.3, 4.92], [b - 0.3, 4.92]], RAIL.map((p) => p), { cut: { band: 'railing', ...RAILED, shift: x * 0.7 } })
     // three small gables over the string course, a lotus in the middle one
     for (const q of [-1, 0, 1]) { const g = x + q * 0.98; if (Math.abs(q) * 0.98 + 0.4 > w / 2 - 0.3) continue; f.sweep(shoe(g, 5.86, 0.3, 14), worn([[-0.03, -0.02], [-0.02, 0.05], [0.02, 0.08], [0.07, 0.08], [0.1, -0.01]], 0.01), { step: 1 }); f.field(g - 0.21, 5.65, g + 0.21, 6.07, { d: 0.008, step: 0.1, cut: { sheet: 6, deep: 0.35 } }) }
-  } else return
+  }
   const [h0, v0, h1, v1] = hole
   if (kind === 0 || kind === 2) { // a horseshoe niche: the wheel in its house, or the company at a temple's door
-    const arch = shoe(x, 2.95, r, 26, 0.5), foot = arch[0][1], path = [[arch[0][0], v0], ...arch, [arch.at(-1)[0], v0]]; f.spandrel(path, h0, h1, v1, { d: 0, rows: 2 }); f.sweep(path, worn([[0, -0.3], [0, 0.02], [0.03, 0.06], [0.08, 0.06], [0.1, 0.03]], 0.012), { step: 0.7 }); void foot
+    const arch = shoe(x, 2.95, r, 26, 0.5), path = [[arch[0][0], v0], ...arch, [arch.at(-1)[0], v0]]; f.spandrel(path, h0, h1, v1, { d: 0, rows: 2 }); f.sweep(path, worn([[0, -0.3], [0, 0.02], [0.03, 0.06], [0.08, 0.06], [0.1, 0.03]], 0.012), { step: 0.7 })
     f.sweep(arch, worn([[0.1, 0.02], [0.13, 0.03], [0.27, 0.03], [0.29, 0.09], [0.35, 0.09], [0.37, -0.02]], 0.012), { step: 0.7, cut: { band: 'leaves', from: 0.135, to: 0.265, shift: k } }); const B = new Face(c, f.S, { marks: 0 }); B.field(h0, v0 - 0.02, h1, v1 + 0.02, { d: -0.29 })
     if (kind === 0) B.field(x - 0.93, v0 + 0.55, x + 0.93, v0 + 0.55 + 1.74, { d: -0.27, step: 0.075, cut: { sheet: 26, deep: 1.2 } }); else B.field(x - 0.98, v0 + 0.02, x + 0.98, v0 + 0.02 + 2.22, { d: -0.27, step: 0.075, cut: { sheet: 25, u0: k % 8 < 4 ? 0 : 1, u1: k % 8 < 4 ? 1 : 0, deep: 1.15 } })
     f.sweep([[h0 - 0.12, v0], [h1 + 0.12, v0]], worn([[-0.24, -0.02], [-0.2, 0.05], [-0.08, 0.12], [-0.02, 0.12], [0, 0.1], [0, -0.3]], 0.014))
@@ -99,8 +100,8 @@ function bay(c, f, x, w, kind, k, low) {
 /* ------------------------------------------------------------------ over the pillars: a beam, gables with faces in them, railings, up to the ribs */
 function gallery(c) {
   for (const s of SIDES) {
-    const f = new Face(c, (a, b, d) => [a, b, s * (IN - d)], { step: 1.2, marks: 0 }), up = N.spring + Math.sqrt(R * R - IN * IN), g = new Face(c, (a, b, d) => [a, b, s * (N.col + 0.35 + d)])
-    f.field(X0, AISLE - 0.01, X1, up + 0.05, { step: 1.85 }); void g
+    const f = new Face(c, (a, b, d) => [a, b, s * (IN - d)], { step: 1.2, marks: 0 }), up = N.spring + Math.sqrt(R * R - IN * IN)
+    f.field(X0, AISLE - 0.01, X1, up + 0.05, { step: 1.85 })
     f.sweep([[X0, AISLE], [X1, AISLE]], worn([[0, -0.02], [0, 0.08], [0.05, 0.1], [0.24, 0.1], [0.27, 0.05], [0.44, 0.05], [0.47, 0.1], [0.55, 0.12], [0.6, 0.12], [0.62, -0.02]], 0.014), { step: 1.85, cut: { band: 'iris', from: 0.285, to: 0.425 } })
     f.sweep([[X0, 9.42], [X1, 9.42]], RAIL, { step: 1.85, cut: { band: 'rail', ...RAILED } }); f.sweep([[X0, 9.86], [X1, 9.86]], worn([[0, -0.02], [0.03, 0.06], [0.1, 0.16], [0.17, 0.2], [0.24, 0.2], [0.27, 0.12], [0.3, -0.02]], 0.014), { step: 1.85 })
     for (let k = 0; k < 15; k++) { // three gables over each bay, the middle one wide
@@ -112,8 +113,8 @@ function gallery(c) {
 
 /* ------------------------------------------------------------------ the vault and its ribs */
 function vault(c) {
-  const LONG = (Math.PI / 2) * R, S = (a, b, d) => { const t = b / R; return [a, N.spring + (R - d) * Math.cos(t), (R - d) * Math.sin(t)] }, f = new Face(c, S, { marks: 0 }), end = R * Math.asin(IN / R) + 0.03, gap = PITCH / 4, n = Math.round((X1 - X0) / gap), p = (X1 - X0) / n
-  f.field(X0, -end, X1, end, { n: [30, 26] }); void LONG
+  const S = (a, b, d) => { const t = b / R; return [a, N.spring + (R - d) * Math.cos(t), (R - d) * Math.sin(t)] }, f = new Face(c, S, { marks: 0 }), end = R * Math.asin(IN / R) + 0.03, gap = PITCH / 4, n = Math.round((X1 - X0) / gap), p = (X1 - X0) / n
+  f.field(X0, -end, X1, end, { n: [30, 26] })
   for (let k = 0; k <= n; k++) { // cut to look like bent timber, each a little its own width, the foot squared where it meets the wall
     const x = Math.min(X1 - 0.09, Math.max(X0 + 0.09, X0 + k * p)), w = 0.085 + 0.012 * (hash(k) - 0.5), d = 0.31 + 0.02 * hash(k + 9), l = []; for (let j = 0; j <= 24; j++) l.push([x + 0.012 * Math.sin(j * 1.3 + k * 2.1), -end - 0.35 + ((2 * end + 0.7) * j) / 24]); f.sweep(l, worn([[-w, -0.02], [-w, d], [w, d], [w, -0.02]], 0.014), { step: 9 })
   }
@@ -124,8 +125,8 @@ function vault(c) {
 const lunette = (z) => (Math.abs(z) < R ? N.spring + Math.sqrt(R * R - z * z) : 0)
 /** An end of the hall above the beams: from the height where the aisles stop to the vault, with a round left open. */
 function gable(c, x, k, eye) {
-  const n = 40, S = (a, b, d) => [x + k * d, b, a], f = new Face(c, S, { marks: 0 }), ring = (t) => { const C = Math.cos(t), V = Math.sin(t); let lo = 0, hi = 9; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2, z = m * C, y = N.windowY + m * V, inside = Math.abs(z) < IN + 0.02 && y > AISLE - 0.02 && (y < N.spring || y < lunette(z) + 0.03 || Math.abs(z) < IN + 0.02 && y < lunette(Math.min(Math.abs(z), R - 0.01)) + 0.03); if (inside) lo = m; else hi = m } return [lo * C, N.windowY + lo * V] }
-  const m = 72; c.patch((u, v) => { const t = u * 2 * Math.PI + 0.001, q = ring(t), p = [eye * Math.cos(t), N.windowY + eye * Math.sin(t)]; return S(p[0] + (q[0] - p[0]) * v, p[1] + (q[1] - p[1]) * v, 0) }, m, 3, sandstone, { normal: () => [k, 0, 0] }); void n; return f
+  const S = (a, b, d) => [x + k * d, b, a], f = new Face(c, S, { marks: 0 }), ring = (t) => { const C = Math.cos(t), V = Math.sin(t); let lo = 0, hi = 9; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2, z = m * C, y = N.windowY + m * V, inside = Math.abs(z) < IN + 0.02 && y > AISLE - 0.02 && (y < N.spring || y < lunette(z) + 0.03 || Math.abs(z) < IN + 0.02 && y < lunette(Math.min(Math.abs(z), R - 0.01)) + 0.03); if (inside) lo = m; else hi = m } return [lo * C, N.windowY + lo * V] }
+  const y0 = AISLE - 0.02 - N.windowY, zc = IN + 0.02, ts = [...Array.from({ length: 72 }, (_, i) => (i / 72) * 2 * Math.PI), ...[[zc, y0], [zc, lunette(IN) + 0.03 - N.windowY]].flatMap(([p, q]) => [Math.atan2(q, p), Math.atan2(q, -p)]).map((t) => (t + 2 * Math.PI) % (2 * Math.PI))].sort((p, q) => p - q); ts.push(2 * Math.PI) /* its corners too */; const m = ts.length - 1; c.patch((_, v, i) => { const t = ts[i], q = ring(t), p = [eye * Math.cos(t), N.windowY + eye * Math.sin(t)]; return S(p[0] + (q[0] - p[0]) * v, p[1] + (q[1] - p[1]) * v, 0) }, m, 3, sandstone, { normal: () => [k, 0, 0] }); return f
 }
 function front(c) {
   const f = gable(c, X0, 1, N.windowR), w = 2, h = 5, couples = SIDES.flatMap((s) => [[s * 3.3 - 0.72, 3.35, s * 3.3 + 0.72, 5.1], [s * 6.45 - 0.72, 1.3, s * 6.45 + 0.72, 3.05], [s * 5.55 - 1.5, 4.0, s * 5.55 + 1.5, 6.3]].filter((b, k) => k !== 0))

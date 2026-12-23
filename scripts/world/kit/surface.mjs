@@ -87,14 +87,14 @@ export class Face {
     while (path.length > 2 && [0, 1].every((i) => Math.hypot(out[i][0] - path[i][0], out[i][1] - path[i][1]) < 1e-4)) { path = path.slice(1); out.shift() } if (Math.hypot(out[0][0] - path[0][0], out[0][1] - path[0][1]) < 1e-4) out[0] = [out[0][0], out[0][1] + 2e-4] // nothing to fill beside an upright that is the side itself; a hair of it, so that the way it faces can be told
     this.c.patch((_, v, i) => this.S(path[i][0] + (out[i][0] - path[i][0]) * v, path[i][1] + (out[i][1] - path[i][1]) * v, d), path.length - 1, rows, mat, { normal: (i, j) => { const v = j / rows; return this.faces([path[i][0] + (out[i][0] - path[i][0]) * v, path[i][1] + (out[i][1] - path[i][1]) * v, d], [0, 0, 1]) } })
   }
-  /** Pierced stone in an opening: eight-pointed stars between crossing bars, or squares set on their corners. It has a front, a back and all its edges. */
-  jali(a0, b0, a1, b1, { d = -0.12, thick = 0.07, pitch = 0.22, bar = 0.045, mat = this.mat, inside = null } = {}) {
+  /** Pierced stone in an opening: eight-pointed stars between crossing bars, or squares set on their corners. It has a front and all its edges; `points` 8 for screens high up. */
+  jali(a0, b0, a1, b1, { d = -0.12, thick = 0.07, pitch = 0.22, bar = 0.045, mat = this.mat, inside = null, points = 16 } = {}) {
     const w = a1 - a0, h = b1 - b0, nx = Math.max(1, Math.round(w / pitch)), ny = Math.max(1, Math.round(h / pitch)), px = w / nx, py = h / ny
     for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
       const x = a0 + (i + 0.5) * px, y = b0 + (j + 0.5) * py; if (inside && !inside(x, y)) { this.quad([a0 + i * px, b0 + j * py], [a0 + (i + 1) * px, b0 + (j + 1) * py], d, mat); continue }
-      const hole = Array.from({ length: 17 }, (_, k) => { const t = (k / 16) * Math.PI * 2 + Math.PI / 4, r = (k % 2 ? 0.76 : 1) * (Math.min(px, py) / 2 - bar / 2) * 1.12; return [x + r * Math.cos(t), y + r * Math.sin(t)] }), rim = hole.map((_, k) => { const t = (k / 16) * Math.PI * 2 + Math.PI / 4, c = Math.cos(t), s = Math.sin(t), l = Math.min(px / 2 / Math.max(1e-6, Math.abs(c)), py / 2 / Math.max(1e-6, Math.abs(s))); return [x + c * l, y + s * l] })
-      this.c.patch((_, v, q) => this.S(hole[q][0] + (rim[q][0] - hole[q][0]) * v, hole[q][1] + (rim[q][1] - hole[q][1]) * v, d), 16, 1, mat, { normal: () => this.faces([x, y, d], [0, 0, 1]) })
-      this.c.patch((_, v, q) => this.S(hole[q][0], hole[q][1], d - thick * v), 16, 1, mat, { normal: (q) => this.faces([hole[q][0], hole[q][1], d], [x - hole[q][0], y - hole[q][1], 0]) })
+      const hole = Array.from({ length: points + 1 }, (_, k) => { const t = (k / points) * Math.PI * 2 + Math.PI / 4, r = (k % 2 ? 0.76 : 1) * (Math.min(px, py) / 2 - bar / 2) * 1.12; return [x + r * Math.cos(t), y + r * Math.sin(t)] }), rim = hole.map((_, k) => { const t = (k / points) * Math.PI * 2 + Math.PI / 4, c = Math.cos(t), s = Math.sin(t), l = Math.min(px / 2 / Math.max(1e-6, Math.abs(c)), py / 2 / Math.max(1e-6, Math.abs(s))); return [x + c * l, y + s * l] })
+      this.c.patch((_, v, q) => this.S(hole[q][0] + (rim[q][0] - hole[q][0]) * v, hole[q][1] + (rim[q][1] - hole[q][1]) * v, d), points, 1, mat, { normal: () => this.faces([x, y, d], [0, 0, 1]) })
+      this.c.patch((_, v, q) => this.S(hole[q][0], hole[q][1], d - thick * v), points, 1, mat, { normal: (q) => this.faces([hole[q][0], hole[q][1], d], [x - hole[q][0], y - hole[q][1], 0]) })
     }
   }
   quad(p, q, d, mat = this.mat) { this.field(p[0], p[1], q[0], q[1], { d, mat, step: 99 }) }
