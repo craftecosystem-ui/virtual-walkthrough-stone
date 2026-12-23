@@ -39,6 +39,9 @@ let aside = false
 const unpackAside = () => { if (aside) return; aside = true; try { MeshoptDecoder['useWorkers'](2) } catch { /* unpacked here instead */ } }
 /** A work whose files could not be had is asked for again after this long, in milliseconds. */
 const LOST = 15000
+/** How many pixels tall a work may stand on the screen before its next finer copy takes over. The light copy's picture is 512 pixels round the whole work and the
+ * close one's 2048, of which about a third is seen from one side; both change well before the coarser one could be told from the finer. */
+const TALL = { near: 110, full: 340 }
 const TIERS: Record<Tier, { dpr: number; sun: number; cube: number; mirror: number; near: number; full: number; keep: number; /** looks to a pixel at the edge of things */ samples: number }> = {
   low: { dpr: 1, sun: 2048, cube: 64, mirror: 0, near: 9, full: 0, keep: 0, samples: 2 },
   medium: { dpr: 1.25, sun: 4096, cube: 128, mirror: 0.5, near: 26, full: 7, keep: 5, samples: 4 },
@@ -460,22 +463,24 @@ export class Engine {
     let best: Placed | null = null, bs = 1e9, want: 'far' | 'near' = 'far', nearCount = 0, oldest: Placed | null = null
     for (const q of this.placed.values()) {
       const d = Math.hypot(q.slot.x - e.x, q.slot.z - e.z), room = sees.includes(q.slot.zone)
-      if (q.near) { nearCount++; if (d < T.near * 1.5) q.used = now; else if (!oldest || q.used < oldest.used) oldest = q }
+      if (q.near) { nearCount++; if (d < T.near * 1.5 && this.tall(q, d) > TALL.near * 0.7) q.used = now; else if (!oldest || q.used < oldest.used) oldest = q }
       if (q.state === 3 || now - q.lost < LOST) continue
       if (!q.far) { const s = d + (room ? 0 : 200) + 60; if (s < bs) { bs = s; best = q; want = 'far' } }
-      else if (!q.near && (d < T.near || this.inspect?.piece === q)) { if (d < bs) { bs = d; best = q; want = 'near' } }
+      else if (!q.near && ((d < T.near && this.tall(q, d) > TALL.near) || this.inspect?.piece === q)) { if (d < bs) { bs = d; best = q; want = 'near' } }
     }
-    if (oldest && nearCount > (this.tier === 'high' ? 40 : 26)) { if (oldest.full) { this.free(oldest.full); oldest.full = null } this.free(oldest.near!); oldest.near = null; if (oldest.far) oldest.far.visible = true; oldest.state = 1 }
+    if (oldest && nearCount > (this.tier === 'high' ? 30 : 18)) { if (oldest.full) { this.free(oldest.full); oldest.full = null } this.free(oldest.near!); oldest.near = null; if (oldest.far) oldest.far.visible = true; oldest.state = 1 }
     if (best) void this.fetchPiece(best, want)
   }
 
+  /** How tall a work stands on the screen, in the picture's own pixels. */
+  private tall(q: Placed, d: number) { return (q.piece.height / Math.max(0.3, d - q.radius)) * (this.canvas.height / (2 * Math.tan((this.camera.fov * Math.PI) / 360))) }
   /** Which pieces have every triangle and the scanner's own pictures on file, and what each weighs. */
   private fullSize: Record<string, number> = {}
   /** Anywhere near the visitor a work is the whole scan, every triangle of it; the lighter copies only stand where they cannot be told from it. */
   private streamFull() {
     const T = TIERS[this.tier], e = this.camera.position, held = [...this.placed.values()].filter((q) => q.full); if (!T.full) return
     let best: Placed | null = null, bd = 1e9
-    for (const q of this.placed.values()) { const d = Math.hypot(q.slot.x - e.x, q.slot.z - e.z), size = this.fullSize[q.piece.model.split('/').pop()!], open = this.inspect?.piece === q; if (q.full) { if (d < T.full * 1.6 || open) q.used = performance.now(); continue } if (!size || q.state !== 2 || performance.now() - q.lost < LOST) continue; if ((open || (d < T.full)) && d < bd) { bd = open ? 0 : d; best = q } }
+    for (const q of this.placed.values()) { const d = Math.hypot(q.slot.x - e.x, q.slot.z - e.z), size = this.fullSize[q.piece.model.split('/').pop()!], open = this.inspect?.piece === q; if (q.full) { if ((d < T.full * 1.6 && this.tall(q, d) > TALL.full * 0.7) || open) q.used = performance.now(); continue } if (!size || q.state !== 2 || performance.now() - q.lost < LOST) continue; if ((open || (d < T.full && this.tall(q, d) > TALL.full)) && d < bd) { bd = open ? 0 : d; best = q } }
     const spare = held.filter((q) => this.inspect?.piece !== q && performance.now() - q.used > 1500).sort((a, b) => a.used - b.used)
     for (const q of spare.slice(0, Math.max(0, held.length + (best ? 1 : 0) - T.keep))) { this.free(q.full!); q.full = null; if (q.near) q.near.visible = true }
     if (best && held.length - spare.length < T.keep + (this.inspect ? 1 : 0)) void this.fetchPiece(best, 'full')
@@ -507,7 +512,7 @@ export class Engine {
     if (this.film.playing || this.flight || this.shot) return true
     const e = this.visitor.pos, zone = P.zoneIn(e.x, e.y, e.z), sees = P.SEES[zone], near = Math.min(TIERS[this.tier].near, 14)
     if (!this.carved && zone === 'frieze') { void this.panelling(); return false }
-    for (const q of this.placed.values()) { if (!sees.includes(q.slot.zone) || performance.now() - q.lost < LOST) continue; if (!q.far || (!q.near && q.slot.zone === zone && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < near)) return false }
+    for (const q of this.placed.values()) { if (!sees.includes(q.slot.zone) || performance.now() - q.lost < LOST) continue; if (!q.far || (!q.near && q.slot.zone === zone && ((d) => d < near && this.tall(q, d) > TALL.near)(Math.hypot(q.slot.x - e.x, q.slot.z - e.z)))) return false }
     return true
   }
   /** Put up everything that stands in the first rooms, at its best for where it is seen from, before the curtain rises. */
