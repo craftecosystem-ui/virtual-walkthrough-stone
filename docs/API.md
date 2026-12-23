@@ -151,7 +151,7 @@ refuses to start (it does not create `stone-mountain`) while hand-block has serv
 
 ## The Bazaar
 
-What the workshop offers, and the enquiries visitors send. No money changes hands here: the seam for a payment provider is `src/stone/market/checkout.ts`. Museum scans, pieces on hold and anything named ivory are refused on save, on publishing, on reading and on enquiry.
+What the workshop offers, and the enquiries visitors send. Bills are paid on Razorpay's, Stripe's or PayPal's own page, once their keys are set: [PAYMENTS.md](PAYMENTS.md); the routes are listed at the top of `src/server/handlers/orders.ts`. Museum scans, pieces on hold and anything named ivory are refused on save, on publishing, on reading and on enquiry.
 
 | Method | Path | Notes |
 |---|---|---|

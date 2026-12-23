@@ -1,12 +1,6 @@
 /**
- * THE SEAM FOR PAYMENT. The server calls `checkout.after` once, when an enquiry has been checked and stored, and hands
- * its answer to the visitor's browser, which shows it (Thanks in parts.tsx). Today nothing is paid here: the workshop
- * replies. To take payment, the owner first decides on provider, tax, delivery and refunds; then add a kind to `Next`
- * (say `{ kind: 'pay'; url: string }`), return it here for enquiries whose every item has a price, and show it in
- * Thanks. Prices come from the stored enquiry, which the server filled in, never from the browser.
+ * What happens after an enquiry has been checked and stored. Mostly the workshop replies. When everything asked for has a
+ * firm price, can be bought now, and a payment provider is set up, the visitor is also given a link to pay at once
+ * (`sendEnquiry` in src/server/handlers/market.ts decides; docs/PAYMENTS.md explains).
  */
-import type { Enquiry } from './types'
-
-export type Next = { kind: 'reply' }
-export interface Checkout { after: (e: Pick<Enquiry, 'id' | 'ref' | 'purpose' | 'items'>) => Promise<Next> }
-export const checkout: Checkout = { after: () => Promise.resolve({ kind: 'reply' }) }
+export type Next = { kind: 'reply' } | { kind: 'pay'; url: string }

@@ -44,6 +44,8 @@ export interface Listing {
   confirmed: boolean
   /** Absent = "Price on request". */
   price?: Price
+  /** The price is only a guide: shown as "About ₹18,000", and never charged. */
+  guide?: boolean
   availability: Availability
   leadTime: string
   /** An existing maker profile. */
@@ -55,6 +57,8 @@ export interface PublicListing extends Omit<Listing, 'confirmed' | 'maker'> {
   /** The piece's model and how it is lit, when it is on show in the museum now. */
   model?: { src: string; polish?: number; tint?: string }
   maker?: { id: string; name: string }
+  /** A firm price, for sale now, and a way to pay it is set up. */
+  payNow?: boolean
 }
 
 export const PURPOSES = [
@@ -114,7 +118,7 @@ export type EnquiryState = (typeof ENQUIRY_STATES)[number]
 export interface Enquiry extends Omit<EnquiryInput, 'items' | 'consent'> {
   id: string
   ref: string
-  items: { id: string; title: string; qty: number; price?: Price }[]
+  items: { id: string; title: string; qty: number; price?: Price; guide?: boolean }[]
   state: EnquiryState
   note: string
   createdAt: string
@@ -126,8 +130,9 @@ export const LIMITS = { title: 120, description: 2000, material: 120, size: 120,
 
 export const labelOf = (list: readonly { id: string; label: string }[], id: string) => list.find((x) => x.id === id)?.label ?? id
 export const minorDigits = (c: Currency) => new Intl.NumberFormat('en', { style: 'currency', currency: c }).resolvedOptions().maximumFractionDigits ?? 2
-export function priceText(p?: Price): string {
+export function priceText(p?: Price, guide?: boolean): string {
   if (!p) return 'Price on request'
+  if (guide) return `About ${priceText(p)}`
   const d = minorDigits(p.currency), v = p.minor / 10 ** d
   return new Intl.NumberFormat(p.currency === 'INR' ? 'en-IN' : 'en-GB', { style: 'currency', currency: p.currency, minimumFractionDigits: Number.isInteger(v) ? 0 : d }).format(v)
 }
@@ -135,4 +140,6 @@ export const tallText = (cm: number) => (cm < 100 ? `${cm} cm` : `${(cm / 100).t
 export const wishText = (w: Wish) => [labelOf(KINDS, w.kind), w.stone === 'advise' ? 'stone to be advised' : `in ${labelOf(STONES, w.stone).toLowerCase()}`, `about ${tallText(w.height)} tall`, w.finish === 'advise' ? 'finish to be advised' : labelOf(FINISHES, w.finish).toLowerCase()].join(', ') + (w.inscription ? `, with the words “${w.inscription}”` : '')
 
 /** Said wherever a visitor could think of paying. */
+export const GUIDE = 'This is a guide price, worked out by the museum from what similar work sells for. The workshop has not confirmed it, and gives the real price when it replies.'
+export const PAYABLE = 'You can pay for this now, on the payment company’s own page. This museum never sees a card number. Delivery is agreed with the workshop.'
 export const PROMISE = 'Nothing is paid here. Send what you are interested in, and the workshop replies with price and delivery.'

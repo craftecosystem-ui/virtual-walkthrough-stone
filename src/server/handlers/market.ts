@@ -22,10 +22,10 @@ import 'server-only'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { stable } from '../../stone/content/check'
 import type { StonePiece } from '../../stone/content/types'
-import { checkout, type Next } from '../../stone/market/checkout'
+import type { Next } from '../../stone/market/checkout'
 import { clean, FieldError, LISTING_ID, normalizeEnquiry } from '../../stone/market/form'
 import { buyRefusal, normalizeListing, pieceRefusal, problems, saysIvory } from '../../stone/market/rules'
-import { seedListings } from '../../stone/market/seed'
+import { GUIDES, seedListings } from '../../stone/market/seed'
 import { ENQUIRY_STATES, labelOf, LIMITS, minorDigits, PURPOSES, wishText, type Enquiry, type EnquiryState, type Listing, type PublicListing, type Purpose } from '../../stone/market/types'
 import { SITE } from '../../site'
 import { type Actor, audit } from '../audit'
@@ -33,8 +33,10 @@ import { checkExpected, defaultExhibitionRow, getMeta, listArtisansPublic, setMe
 import { type Db, nowIso, parseJson, type Queryable } from '../db'
 import { route } from '../http'
 import { metaKey, siteId } from '../site'
+import { providersFor } from '../payments'
 import { readDraft, readPublished } from '../stone'
 import type { StorageDriver } from '../storage'
+import { createOrder } from './orders'
 import { createRateLimiter, decodeParam, fail, HttpError, inList, isRecord } from '../util'
 
 interface Row { id: string; draft: unknown; live: unknown; archived: number; sort: number; updated_at: string; updated_by: string | null; published_at: string | null }
@@ -52,9 +54,19 @@ function ready(db: Db): Promise<void> {
   let p = mine.get(site)
   if (!p) {
     p = db.tx(async (q) => {
-      const key = metaKey('market_seeded_at')
-      if (await getMeta(q, key)) return
-      const at = nowIso()
+      const key = metaKey('market_seeded_at'), priced = metaKey('market_guides_at'), at = nowIso()
+      if (await getMeta(q, key)) {
+        // a shop opened before there were guide prices gets them once, on listings nobody has touched
+        if (await getMeta(q, priced)) return
+        for (const r of await q.query<Row>('SELECT * FROM market_listings WHERE site = $1 AND updated_by IS NULL', [site])) {
+          const l = parseJson<Listing>(r.draft), rupees = l.piece ? GUIDES[l.piece] : 0; if (l.price || !rupees) continue
+          const json = JSON.stringify({ ...l, price: { minor: rupees * 100, currency: 'INR' }, guide: true })
+          await q.run('UPDATE market_listings SET draft = $3, live = CASE WHEN live IS NULL THEN NULL ELSE $4 END, updated_at = $5 WHERE site = $1 AND id = $2', [site, r.id, json, json, at])
+        }
+        await setMeta(q, priced, at)
+        return
+      }
+      await setMeta(q, priced, at)
       for (const [i, l] of seedListings().entries()) await q.run('INSERT INTO market_listings (site, id, draft, live, sort, created_at, updated_at, published_at) VALUES ($1, $2, $3, $3, $4, $5, $5, $5) ON CONFLICT (site, id) DO NOTHING', [site, l.id, JSON.stringify(l), i, at])
       await setMeta(q, key, at)
     })
@@ -82,8 +94,8 @@ export async function publicListings(db: Db): Promise<PublicListing[]> {
   return rows.flatMap((r): PublicListing[] => {
     const { confirmed, maker, ...l } = parseJson<Listing>(r.live), m = maker ? makers.find((x) => x.id === maker && !x.placeholder) : undefined
     if (l.piece && refusal(pieces, l.piece)) return []
-    const p = l.piece ? pieces.shown.get(l.piece) : undefined
-    return [{ ...l, material: confirmed ? l.material : '', size: confirmed ? l.size : '', ...(p ? { model: { src: p.model, polish: p.polish, tint: p.tint } } : {}), ...(m ? { maker: { id: m.id, name: m.name } } : {}) }]
+    const p = l.piece ? pieces.shown.get(l.piece) : undefined, payNow = !!l.price && !l.guide && (l.availability === 'available' || l.availability === 'order') && providersFor(l.price.currency).length > 0
+    return [{ ...l, material: confirmed ? l.material : '', size: confirmed ? l.size : '', ...(p ? { model: { src: p.model, polish: p.polish, tint: p.tint } } : {}), ...(m ? { maker: { id: m.id, name: m.name } } : {}), ...(payNow ? { payNow } : {}) }]
   })
 }
 
@@ -237,12 +249,14 @@ export const sendEnquiry = route(async (c) => {
   const e = asField(() => normalizeEnquiry(b))
   const on = new Map((await publicListings(c.db)).map((l) => [l.id, l])), gone = e.items.filter((i) => !on.has(i.id)).map((i) => i.id)
   if (gone.length) throw new HttpError(400, 'Something in your basket is no longer offered. It has been taken out; please look again before sending.', { field: 'items', gone })
-  const items = e.items.map(({ id, qty }): Enquiry['items'][number] => { const l = on.get(id)!; return { id, title: l.title, qty, ...(l.price ? { price: l.price } : {}) } })
+  const items = e.items.map(({ id, qty }): Enquiry['items'][number] => { const l = on.get(id)!; return { id, title: l.title, qty, ...(l.price ? { price: l.price, ...(l.guide ? { guide: true } : {}) } : {}) } })
   if (e.purpose === 'buy') for (const i of e.items) { const l = on.get(i.id)!, why = buyRefusal(l.title, l.availability); if (why) return fail(400, why, 'purpose') }
   if (!perIp(c.ip)) return fail(429, 'You have sent several enquiries already. Please wait a few minutes.')
   const open = await c.db.one<{ n: number }>("SELECT COUNT(*) AS n FROM market_enquiries WHERE site = $1 AND state = 'new'", [siteId()])
   if (Number(open?.n ?? 0) >= MAX_NEW) return fail(503, 'The workshop has more enquiries than it can answer at the moment. Please try again another day.')
-  const id = randomUUID(), at = nowIso()
+  const id = randomUUID(), at = nowIso(), firm = items.map((i) => ({ i, l: on.get(i.id)! }))
+  // a piece there is one of cannot be bought twice over
+  const pay = e.purpose === 'buy' && !e.wish && firm.length > 0 && firm.every(({ i, l }) => l.payNow && l.price!.currency === firm[0].l.price!.currency && (l.availability === 'order' || i.qty === 1))
   for (let tries = 0; ; tries++) {
     const ref = newRef()
     let n: number
@@ -253,7 +267,10 @@ export const sendEnquiry = route(async (c) => {
       console.error('[museum] an enquiry could not be stored:', (err as { code?: string }).code ?? 'unknown')
       return fail(500, 'Your enquiry could not be kept. Nothing was sent. Please try again.')
     }
-    if (n) return answer(ref, await checkout.after({ id, ref, purpose: e.purpose, items }))
+    if (n && pay) {
+      try { const o = await createOrder(c.db, { ref, enquiry: id, currency: firm[0].l.price!.currency, lines: firm.map(({ i, l }) => ({ id: i.id, title: i.title, qty: i.qty, minor: l.price!.minor })) }); return answer(ref, { kind: 'pay', url: `/bazaar/pay/${o.token}` }) } catch (err) { console.error('[museum] an order could not be made:', (err as { code?: string }).code ?? 'unknown') }
+    }
+    if (n) return answer(ref, { kind: 'reply' })
     if (tries > 4) return fail(500, 'Your enquiry could not be kept. Nothing was sent. Please try again.')
   }
 })

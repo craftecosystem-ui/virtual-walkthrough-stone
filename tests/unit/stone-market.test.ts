@@ -50,7 +50,7 @@ describe('the opening stock', () => {
   it('is the workshop’s own pieces and claims nothing', async () => {
     const list = await pub(), own = PIECES.filter((p) => p.license === 'Workshop' && !p.held).map((p) => p.id)
     assert.deepEqual(list.map((l) => l.id), own); assert.ok(own.length === 15)
-    for (const l of list) { assert.equal(l.price, undefined); assert.equal(l.maker, undefined); assert.deepEqual([l.availability, l.material, l.size, l.leadTime], ['ask', '', '', '']); assert.ok(l.model.src) }
+    for (const l of list) { assert.ok(l.price.minor > 0 && l.guide === true && !l.payNow); assert.equal(l.maker, undefined); assert.deepEqual([l.availability, l.material, l.size, l.leadTime], ['ask', '', '', '']); assert.ok(l.model.src) }
   })
   it('never offers a held piece or a museum’s scan', () => {
     const ids = new Set(seedListings().map((l) => l.id))

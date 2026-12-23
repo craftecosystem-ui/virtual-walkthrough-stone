@@ -6,7 +6,7 @@ import { normalizeEnquiry } from './form'
 import { STILLS } from './stills'
 import { add, BLANK, drop, emptyBasket, getTyped, send, SendError, setQty, setTyped, setWish, useBasket } from './store'
 import { Turn } from './Turn'
-import { AVAILABILITY, canBuy, CATEGORIES, labelOf, LIMITS, priceText, PROMISE, PURPOSES, wishText, type Category, type PublicListing, type Purpose } from './types'
+import { AVAILABILITY, canBuy, CATEGORIES, GUIDE, labelOf, LIMITS, PAYABLE, priceText, PROMISE, PURPOSES, wishText, type Category, type PublicListing, type Purpose } from './types'
 
 export type View = { at: 'browse' } | { at: 'item'; id: string } | { at: 'basket' } | { at: 'commission' }
 /** Where the parts are shown: pages have addresses, the panel changes its own view. */
@@ -58,7 +58,7 @@ export function Browse({ listings }: { listings: PublicListing[] }) {
       <ul className="mk-grid">
         {list.map((l, i) => (
           <li key={l.id} className="mk-card" data-off={!canBuy(l.availability) || undefined}>
-            <Go to={{ at: 'item', id: l.id }}><span className="mk-niche"><Picture l={l} eager={i < 4} /></span><span className="mk-card__name">{l.title}</span><span className="mk-card__line">{priceText(l.price)}{l.availability !== 'ask' && <> · {labelOf(AVAILABILITY, l.availability)}</>}</span></Go>
+            <Go to={{ at: 'item', id: l.id }}><span className="mk-niche"><Picture l={l} eager={i < 4} /></span><span className="mk-card__name">{l.title}</span><span className="mk-card__line">{priceText(l.price, l.guide)}{l.availability !== 'ask' && <> · {labelOf(AVAILABILITY, l.availability)}</>}</span></Go>
           </li>
         ))}
         <li className="mk-card mk-card--make"><Go to={{ at: 'commission' }}><span className="mk-niche"><svg className="mk-outline" viewBox="0 0 100 100" aria-hidden="true"><path d={OUTLINE.commission} fillRule="evenodd" /></svg></span><span className="mk-card__name">Have something made</span><span className="mk-card__line">Choose a kind, a stone and a size</span></Go></li>
@@ -70,7 +70,7 @@ export function Browse({ listings }: { listings: PublicListing[] }) {
 /* ---- one piece */
 export function ItemView({ l, heading: H = 'h1' }: { l: PublicListing; heading?: 'h1' | 'h2' | 'h3' }) {
   const host = useHost(), b = useBasket(), inside = b.items.some((i) => i.id === l.id), buy = canBuy(l.availability), [full, setFull] = useState(false), [at, setAt] = useState(0)
-  const facts: [string, ReactNode][] = [['Price', priceText(l.price)], ['Availability', labelOf(AVAILABILITY, l.availability)], ['Lead time', l.leadTime], ['Stone', l.material], ['Size', l.size], ['Maker', l.maker && (host.go ? l.maker.name : <a href={`/makers/${encodeURIComponent(l.maker.id)}`}>{l.maker.name}</a>)]]
+  const facts: [string, ReactNode][] = [['Price', priceText(l.price, l.guide)], ['Availability', labelOf(AVAILABILITY, l.availability)], ['Lead time', l.leadTime], ['Stone', l.material], ['Size', l.size], ['Maker', l.maker && (host.go ? l.maker.name : <a href={`/makers/${encodeURIComponent(l.maker.id)}`}>{l.maker.name}</a>)]]
   const photo = l.photos[at], main = <Picture key={photo?.src ?? 'still'} l={l} photo={photo} eager />
   return (
     <article className="mk-item">
@@ -89,7 +89,8 @@ export function ItemView({ l, heading: H = 'h1' }: { l: PublicListing; heading?:
           {l.piece && l.model && (host.see ? <button type="button" className="mk-btn" onClick={() => host.see!(l.piece!)}>See it in the museum</button> : <a className="mk-btn" href={`/gallery#object=${encodeURIComponent(l.piece)}`}>See it in the museum</a>)}
         </p>
         <p className="mk-soft" role="status">{full ? `The basket holds ${LIMITS.items} things. Send this one first, or take something out.` : inside ? 'Added.' : ''}</p>
-        <p className="mk-soft">{PROMISE}</p>
+        {l.guide && <p className="mk-soft">{GUIDE}</p>}
+        <p className="mk-soft">{l.payNow ? PAYABLE : PROMISE}</p>
       </div>
     </article>
   )
@@ -111,7 +112,7 @@ export function BasketView({ listings, heading: H = 'h1', onSent }: { listings: 
           {rows.map(({ id, qty, l }) => (
             <li key={id}>
               <span className="mk-niche"><Picture l={l} /></span>
-              <span className="mk-lines__say"><Go to={{ at: 'item', id }} className="mk-link">{l.title}</Go><small>{priceText(l.price)}{!canBuy(l.availability) && <> · {labelOf(AVAILABILITY, l.availability)}</>}</small></span>
+              <span className="mk-lines__say"><Go to={{ at: 'item', id }} className="mk-link">{l.title}</Go><small>{priceText(l.price, l.guide)}{!canBuy(l.availability) && <> · {labelOf(AVAILABILITY, l.availability)}</>}</small></span>
               <span className="mk-qty" role="group" aria-label={`How many: ${l.title}`}><button type="button" aria-label="One fewer" disabled={qty <= 1} onClick={() => setQty(id, qty - 1)}>−</button><output aria-live="polite">{qty}</output><button type="button" aria-label="One more" disabled={qty >= LIMITS.qty} onClick={() => setQty(id, qty + 1)}>+</button></span>
               <button type="button" className="mk-link" aria-label={`Take out ${l.title}`} onClick={() => drop([id])}>Take out</button>
             </li>
@@ -120,12 +121,12 @@ export function BasketView({ listings, heading: H = 'h1', onSent }: { listings: 
         </ul>
         {!b.wish && <p><Go to={{ at: 'commission' }} className="mk-link">Have something made for you</Go></p>}
       </section>
-      <EnquiryForm heading={H === 'h1' ? 'h2' : 'h3'} usual={b.wish ? 'commission' : rows.length && rows.every((r) => canBuy(r.l.availability)) ? 'buy' : 'ask'} onDone={(d) => { emptyBasket(); setDone(d); onSent?.() }} />
+      <EnquiryForm paying={!b.wish && rows.length > 0 && rows.every((r) => r.l.payNow && r.l.price?.currency === rows[0].l.price?.currency && (r.l.availability === 'order' || r.qty === 1))} heading={H === 'h1' ? 'h2' : 'h3'} usual={b.wish ? 'commission' : rows.length && rows.every((r) => canBuy(r.l.availability)) ? 'buy' : 'ask'} onDone={(d) => { emptyBasket(); setDone(d); onSent?.() }} />
     </div>
   )
 }
 
-function EnquiryForm({ usual, heading: H, onDone }: { usual: Purpose; heading: 'h2' | 'h3'; onDone: (d: { ref: string; next: Next }) => void }) {
+function EnquiryForm({ usual, paying, heading: H, onDone }: { paying: boolean; usual: Purpose; heading: 'h2' | 'h3'; onDone: (d: { ref: string; next: Next }) => void }) {
   const [v, setV] = useState(getTyped), [picked, setPicked] = useState<Purpose | null>(null), [err, setErr] = useState<{ field: string; message: string } | null>(null), [busy, setBusy] = useState(false), b = useBasket(), form = useRef<HTMLFormElement>(null), trap = useRef<HTMLInputElement>(null), purpose = picked ?? usual, id = useId()
   const put = (p: Partial<typeof BLANK>) => { const n = { ...v, ...p }; setV(n); setTyped(n) }
   // the first field at fault is brought to the visitor
@@ -144,7 +145,7 @@ function EnquiryForm({ usual, heading: H, onDone }: { usual: Purpose; heading: '
   return (
     <form ref={form} className="mk-form" noValidate aria-labelledby={`${id}-h`} onSubmit={(e) => { e.preventDefault(); void submit() }}>
       <H id={`${id}-h`}>Write to the workshop</H>
-      <p className="mk-soft">{PROMISE}</p>
+      <p className="mk-soft">{paying && purpose === 'buy' ? PAYABLE : PROMISE}</p>
       <fieldset className="mk-choice"><legend className="mk-vh">What you would like</legend>{PURPOSES.map((p) => <label key={p.id}><input type="radio" name="purpose" value={p.id} checked={purpose === p.id} onChange={() => setPicked(p.id)} /><span>{p.label}</span></label>)}{say('purpose')}</fieldset>
       <label className="mk-field"><span>Your name</span><input {...at('name')} autoComplete="name" maxLength={LIMITS.name} required value={v.name} onChange={(e) => put({ name: e.target.value })} />{say('name')}</label>
       <div className="mk-two" role="group" aria-label="How to answer you. One is enough.">
@@ -155,19 +156,20 @@ function EnquiryForm({ usual, heading: H, onDone }: { usual: Purpose; heading: '
       <div className="mk-trap" aria-hidden="true"><label>Leave this empty<input ref={trap} name="website" tabIndex={-1} autoComplete="off" /></label></div>
       <label className="mk-tick"><input {...at('consent')} type="checkbox" checked={v.consent} onChange={(e) => put({ consent: e.target.checked })} /><span>The museum may keep my name, contact details and message so that the workshop can answer me. They are used for nothing else, and are deleted if I ask.{say('consent')}</span></label>
       {err && !own.includes(err.field) && <p className="mk-err" role="alert" data-error tabIndex={-1}>{err.message}</p>}
-      <p className="mk-row"><button type="submit" className="mk-go" aria-disabled={busy}>{busy ? 'Sending…' : 'Send to the workshop'}</button></p>
+      <p className="mk-row"><button type="submit" className="mk-go" aria-disabled={busy}>{busy ? 'Sending…' : paying && purpose === 'buy' ? 'Send, then pay' : 'Send to the workshop'}</button></p>
     </form>
   )
 }
 
 function Thanks({ number, next, heading: H }: { number: string; next: Next; heading: 'h1' | 'h2' | 'h3' }) {
-  const head = useRef<HTMLHeadingElement>(null)
+  const head = useRef<HTMLHeadingElement>(null), host = useHost()
   useEffect(() => { head.current?.focus() }, [])
   return (
     <section className="mk-thanks">
       <H ref={head} tabIndex={-1}>Thank you. The workshop has it.</H>
       <p className="mk-lead">Your number is</p><p className="mk-ref">{number}</p>
       {next.kind === 'reply' && <p className="mk-lead">It is how the workshop finds your enquiry. They will reply with price and delivery, by the email or phone you gave. Nothing has been paid or promised yet. No automatic email is sent, so please note the number.</p>}
+      {next.kind === 'pay' && <><p className="mk-lead">You can pay now. Please note the number as well: no automatic email is sent, and the workshop writes to you about delivery.</p><p className="mk-row"><a className="mk-go" href={next.url} target={host.go ? '_blank' : undefined} rel="noreferrer">Go and pay</a></p></>}
       <p className="mk-row"><Go to={{ at: 'browse' }} className="mk-btn">Back to the bazaar</Go></p>
     </section>
   )

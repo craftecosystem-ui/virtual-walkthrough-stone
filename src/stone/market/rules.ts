@@ -50,6 +50,7 @@ export function normalizeListing(v: unknown): Listing {
   }
   const price = readPrice(v.price), piece = clean(v.piece), maker = clean(v.maker)
   if (price) l.price = price
+  if (price && v.guide === true) l.guide = true
   if (piece) l.piece = piece
   if (maker) l.maker = maker
   if (NOT_STONE.test(l.material)) no('material', `“${l.material}” is not stone, so it cannot be offered here.`)

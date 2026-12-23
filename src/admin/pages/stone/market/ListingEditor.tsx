@@ -9,22 +9,17 @@ import { MediaPicker } from '../../../MediaPicker'
 import { safeUrl } from '../../../safeUrl'
 import { Badge, Button, ButtonRow, Drawer, Field, Input, Select, Skeleton, Switch, Textarea, errMsg, formatDate, useConfirm, useToast, useUnsavedGuard } from '../../../ui'
 import { fieldOf } from '../api'
+import { toMajor, toMinor } from './money'
 import { marketApi, type Action, type Market, type Row, type Version } from './api'
 
 const slug = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '')
 const free = (want: string, taken: string[]) => { const base = want || 'listing'; let id = base; for (let n = 2; taken.includes(id) || id === 'basket' || id === 'commission'; n++) id = `${base}-${n}`; return id }
-/** "1250.50" → 125050, with no arithmetic on fractions. Null when it is not a price. */
-export function toMinor(s: string, c: Currency): number | null {
-  const d = minorDigits(c), m = /^(\d{1,10})(?:\.(\d+))?$/.exec(s.replace(/[\s,]/g, '')); if (!m || (m[2]?.length ?? 0) > d) return null
-  return Number(m[1] + (m[2] ?? '').padEnd(d, '0'))
-}
-const toMajor = (minor: number, c: Currency) => { const d = minorDigits(c), s = String(minor).padStart(d + 1, '0'); return d ? `${s.slice(0, -d)}.${s.slice(-d)}`.replace(/\.0+$/, '') : s }
 
 export function ListingEditor({ row, start, market, onBack, onSaved }: { row: Row | null; start: Listing; market: Market; onBack: () => void; onSaved: (id: string) => Promise<void> }) {
   const [l, setL] = useState(start), [amount, setAmount] = useState(start.price ? toMajor(start.price.minor, start.price.currency) : ''), [currency, setCurrency] = useState<Currency>(start.price?.currency ?? 'INR'), [busy, setBusy] = useState(''), [bad, setBad] = useState<{ field: string; message: string } | null>(null), [picking, setPicking] = useState(false), [versions, setVersions] = useState<Version[] | 'loading' | null>(null), toast = useToast(), confirm = useConfirm()
   const put = (p: Partial<Listing>) => { setL((v) => ({ ...v, ...p })); setBad(null) }
   const minor = amount.trim() ? toMinor(amount, currency) : undefined
-  const next = useMemo<Listing>(() => { const { price: _p, ...rest } = l; void _p; return { ...rest, id: row?.listing.id ?? free(slug(l.title), market.listings.map((r) => r.listing.id)), ...(minor ? { price: { minor, currency } } : {}) } }, [l, minor, currency, row, market.listings])
+  const next = useMemo<Listing>(() => { const { price: _p, ...rest } = l; void _p; return { ...rest, id: row?.listing.id ?? free(slug(l.title), market.listings.map((r) => r.listing.id)), ...(minor ? { price: { minor, currency } } : { guide: undefined }) } }, [l, minor, currency, row, market.listings])
   const dirty = stable({ ...next, id: '' }) !== stable({ ...start, id: '' }) || (minor === null)
   useUnsavedGuard(dirty && !busy)
   /** What is wrong with it as typed: the server's own rules, run here first. */
@@ -68,6 +63,7 @@ export function ListingEditor({ row, start, market, onBack, onSaved }: { row: Ro
             <Field label="Price" error={err('price')} hint="Leave empty for “Price on request”."><Input inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setBad(null) }} /></Field>
             <Field label="Currency" group>{(w) => <Select {...w} value={currency} onChange={setCurrency} options={CURRENCIES.map((c) => ({ value: c, label: c }))} />}</Field>
             <Field label="Availability" group>{(w) => <Select {...w} value={l.availability} onChange={(availability) => put({ availability })} options={AVAILABILITY.map((a) => ({ value: a.id, label: a.label }))} />}</Field>
+            {amount.trim() ? <Switch label="The workshop has confirmed this price" description="Until then visitors see “About”, and nobody can pay it." checked={!l.guide} onChange={(ok) => put({ guide: ok ? undefined : true })} /> : null}
             <Field label="Lead time" error={err('leadTime')} hint="For example “About six weeks”. Optional."><Input maxLength={LIMITS.leadTime} value={l.leadTime} onChange={(e) => put({ leadTime: e.target.value })} /></Field>
           </div>
         </section>

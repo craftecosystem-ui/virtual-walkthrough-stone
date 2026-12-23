@@ -237,6 +237,27 @@ const MIGRATIONS: string[] = [
   CREATE UNIQUE INDEX IF NOT EXISTS market_enquiries_ref ON market_enquiries(site, ref);
   CREATE INDEX IF NOT EXISTS market_enquiries_state ON market_enquiries(site, state, created_at);
   `,
+  // orders: what is owed in the Bazaar and the attempts to pay it (supabase/migrations/20261224000000_stone_orders.sql).
+  `
+  CREATE TABLE IF NOT EXISTS market_orders (
+    id TEXT PRIMARY KEY, site TEXT NOT NULL, ref TEXT NOT NULL, token TEXT NOT NULL, enquiry_id TEXT,
+    state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open','paid','refunded','cancelled')), look TEXT NOT NULL DEFAULT '',
+    currency TEXT NOT NULL, amount INTEGER NOT NULL CHECK (amount > 0), lines TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL, paid_at TEXT, updated_by TEXT
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS market_orders_token ON market_orders(token);
+  CREATE INDEX IF NOT EXISTS market_orders_site ON market_orders(site, created_at);
+  CREATE INDEX IF NOT EXISTS market_orders_enquiry ON market_orders(site, enquiry_id);
+  CREATE TABLE IF NOT EXISTS market_attempts (
+    site TEXT NOT NULL, provider TEXT NOT NULL CHECK (provider IN ('stripe','razorpay','paypal')), provider_ref TEXT NOT NULL,
+    order_id TEXT NOT NULL REFERENCES market_orders(id), test INTEGER NOT NULL DEFAULT 0,
+    state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open','paid','closed')), payment_id TEXT,
+    currency TEXT NOT NULL, amount INTEGER NOT NULL, refunded INTEGER NOT NULL DEFAULT 0, url TEXT NOT NULL,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (site, provider, provider_ref)
+  );
+  CREATE INDEX IF NOT EXISTS market_attempts_order ON market_attempts(order_id);
+  CREATE INDEX IF NOT EXISTS market_attempts_payment ON market_attempts(site, provider, payment_id);
+  `,
 ]
 
 /** Schema version of this code (a dev-server singleton opened by older code is reopened). */
