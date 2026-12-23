@@ -61,7 +61,7 @@ function ready(db: Db): Promise<void> {
         for (const r of await q.query<Row>('SELECT * FROM market_listings WHERE site = $1 AND updated_by IS NULL', [site])) {
           const l = parseJson<Listing>(r.draft), rupees = l.piece ? GUIDES[l.piece] : 0; if (l.price || !rupees) continue
           const json = JSON.stringify({ ...l, price: { minor: rupees * 100, currency: 'INR' }, guide: true })
-          await q.run('UPDATE market_listings SET draft = $3, live = CASE WHEN live IS NULL THEN NULL ELSE $4 END, updated_at = $5 WHERE site = $1 AND id = $2', [site, r.id, json, json, at])
+          await q.run('UPDATE market_listings SET draft = $3, live = $4, updated_at = $5 WHERE site = $1 AND id = $2', [site, r.id, json, r.live == null ? null : json, at])
         }
         await setMeta(q, priced, at)
         return
