@@ -33,6 +33,8 @@ try {
   say(far(c, -18, 8.5) < 0.8 && !wet, 'a click across the moat leads round it', `${where(c)}, by ${mid ? where(mid) : 'nowhere'}`)
   // the water itself: no, and to the edge
   await go(20, 3, 270, -12); await wait(700); await p.mouse.click(...await seen(p, 12.8, -0.32, 3)); c = await till((q) => q.marks.no > 0.2, 3000); await shot('1-no'); say(c.marks.no > 0.2, 'a click on the water says no'); c = await till((q) => !q.going, 9000); say(c.wet === 'dry' && far(c, 12.8, 3) < 4.2, 'and one stops at its edge', where(c))
+  // the mark on the brightest floor there is
+  await go(20, 3, 270, -14); await wait(700); await p.mouse.click(...await seen(p, 16.2, 0, 2.4)); await wait(330); await shot('1-bright'); await till((q) => !q.going, 6000)
   // what stops one
   for (const [n, stop] of [['a key', () => p.keyboard.press('KeyS')], ['Esc', () => p.keyboard.press('Escape')], ['a drag', async () => { await p.mouse.down(); await p.mouse.move(700, 300, { steps: 6 }); await p.mouse.up() }]]) { await go(12, 35, 0, -12); await wait(400); await p.mouse.click(...await seen(p, 13, 0, 22)); await wait(700); a = await S(); await stop(); await wait(250); c = await S(); say(!!a.going && !c.going && far(c, 13, 22) > 5, `${n} stops the walk`, where(c)) }
   // a drag turns the head and nothing else; the wheel leans in

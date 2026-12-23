@@ -50,13 +50,13 @@ gl_Position=projectionMatrix*v;}`
 const FS = /* glsl */ `${HEAD}in vec2 vP;out vec4 o;uniform vec4 uK;uniform float uExpo;
 float band(float r,float at,float half_,float w){float h=max(half_,w*.75);return smoothstep(h+w,h-w*.2,abs(r-at))*min(1.,.35+half_/h);}
 void main(){float r=length(vP),w=max(fwidth(r),1e-4);if(r>1.15)discard;
-float a=band(r,.2175,.0175,w)*uK.x,dark=smoothstep(.075,.0,abs(r-.2175))*uK.x;
+float a=band(r,.2175,.0175,w)*uK.x,dark=smoothstep(.085,.01,abs(r-.2175))*uK.x*.55; // a dark edge either side, so that it shows on sunlit marble too
 float k1=uK.w,k2=clamp(uK.w*1.35-.35,0.,1.);vec2 e=1.-(1.-vec2(k1,k2))*(1.-vec2(k1,k2));
-a+=band(r,mix(.2,1.05,e.x),mix(.022,.006,k1),w)*(1.-k1)*(1.-k1)*uK.y;if(k2>0.)a+=band(r,mix(.2,.72,e.y),mix(.018,.005,k2),w)*(1.-k2)*(1.-k2)*.7*uK.y;
+float f1=(1.-k1)*(1.-k1)*uK.y;a+=band(r,mix(.2,1.05,e.x),mix(.022,.006,k1),w)*f1;dark+=smoothstep(.07,.0,abs(r-mix(.2,1.05,e.x)))*f1*.45;if(k2>0.)a+=band(r,mix(.2,.72,e.y),mix(.018,.005,k2),w)*(1.-k2)*(1.-k2)*.7*uK.y;
 a+=smoothstep(.2,.0,r)*.22*(1.-k1)*uK.y;
-vec2 q=abs(vec2(vP.x+vP.y,vP.x-vP.y))*.7071;float x=min(max(q.x,q.y-.12),max(q.y,q.x-.12));a+=smoothstep(.016+w,.016-w*.3,x)*uK.z;
-a=min(a,1.);vec3 c=mix(vec3(1.,.955,.87),vec3(1.,.42,.24),clamp(uK.z,0.,1.));
-o=vec4(c*a*1.05/uExpo,min(.92,a*.85+dark*.22));}`
+vec2 q=abs(vec2(vP.x+vP.y,vP.x-vP.y))*.7071;float x=min(max(q.x,q.y-.12),max(q.y,q.x-.12));a+=smoothstep(.016+w,.016-w*.3,x)*uK.z;dark+=smoothstep(.06,.0,x)*uK.z*.45;
+a=min(a,1.);dark=min(dark,1.);vec3 c=mix(vec3(1.,.955,.87),vec3(1.,.42,.24),clamp(uK.z,0.,1.));
+o=vec4(c*a*1.05/uExpo,min(.95,a*.9+dark*(1.-a)));}`
 
 /** One ring lying on the floor. */
 class Ring {
