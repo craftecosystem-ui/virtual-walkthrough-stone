@@ -177,7 +177,8 @@ export class Engine {
     // before the doors open: every work's distant copy, so that none is ever missing, and the first rooms whole. The other rooms follow, nearest first
     const ready = this.warm()
     await this.download((k) => onProgress(0.3 + 0.6 * k)); performance.mark('stone:sculptures here'); if (this.dead) return
-    await this.furnish((k) => onProgress(0.9 + 0.1 * k)); await ready; if (this.dead) return; performance.mark('stone:sculptures up'); onProgress(1)
+    await this.furnish((k) => onProgress(0.9 + 0.1 * k)); await ready; if (this.dead) return; performance.mark('stone:sculptures up'); this.stocked = true; this.listRooms(); this.rooms.follow() // the far rooms' files wait until the first rooms stand: unpacking both at once held the doors
+    onProgress(1)
   }
 
   /**
@@ -523,7 +524,7 @@ export class Engine {
   private async download(onProgress: (k: number) => void) {
     this.listRooms(); const first = P.SEES.cleft, all = [...this.placed.values()]
     await this.rooms.bring([...all.map((q) => this.urlOf(q, 'far')), ...(this.frugal ? [] : all.filter((q) => first.includes(q.slot.zone)).map((q) => this.urlOf(q, 'near')))], onProgress, (u) => (u.includes('.far.') ? 1 : 5))
-    this.stocked = true; this.rooms.follow(); if (!this.frugal) setTimeout(() => { if (!this.dead) void this.panelling() }, 4000)
+    if (!this.frugal) setTimeout(() => { if (!this.dead) void this.panelling() }, 4000)
   }
   private stocked = false
   /** Whether all that can be seen from here stands at its best for where it is seen from. A jump stays dark until it does. */
