@@ -21,10 +21,12 @@ export const PLACES = ['terrain', ...P.ZONES.map((z) => z.id).filter((z) => z !=
 export function shapeOf(zone, L = P.LAYOUT) {
   const all = zone === 'terrain', rooms = L.rooms.filter((r) => all || r.zone === zone); if (!rooms.length) return null
   const rings = rooms.map((r) => outline(r.shape).rings()), pts = rings.flat(2), mid = all ? [0, 0] : [0, 1].map((k) => (Math.min(...pts.map((p) => p[k])) + Math.max(...pts.map((p) => p[k]))) / 2), at = (p) => [r2(p[0] - mid[0]), r2(p[1] - mid[1])], ids = new Set(rooms.map((r) => r.id))
-  const doors = L.doors.flatMap((d) => [[d.a, d.p], [d.b, d.q]].filter(([id]) => ids.has(id)).map(([, p]) => [...at(p), r2(d.w), r2(d.h ?? 0)])).sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const doors = OWN_DOORS.has(zone) ? [] : L.doors.flatMap((d) => [[d.a, d.p], [d.b, d.q]].filter(([id]) => ids.has(id)).map(([, p]) => [...at(p), r2(d.w), r2(d.h ?? 0)])).sort((a, b) => a[0] - b[0] || a[1] - b[1])
   const flat = (y) => (typeof y === 'number' ? r2(y) : y ? 'sloping' : 0)
   return createHash('sha1').update(JSON.stringify([rooms.map((r, k) => [flat(r.y), r2(r.h ?? 0), rings[k].map((q) => q.map(at))]), doors])).digest('hex').slice(0, 12)
 }
+/** Rooms whose carving takes the size of its doors from the plan. */
+const OWN_DOORS = new Set(['hall'])
 const known = () => (fs.existsSync(NOTE) ? JSON.parse(fs.readFileSync(NOTE, 'utf8')) : {})
 /** Rooms whose carving does not fit the plan, or that have none. */
 export const plainOnes = () => { const k = known(), said = process.env.PLAIN?.split(','); return new Set(PLACES.filter((z) => said?.includes('all') || said?.includes(z) || k[z] !== shapeOf(z))) }

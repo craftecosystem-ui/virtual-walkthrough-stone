@@ -10,7 +10,7 @@ test('every room of the plan has its place in the bake', () => {
 })
 test('a carving goes with its room when that is moved, and is given up when its outline changes', () => {
   const L = P.LAYOUT, hall = L.rooms.find((r) => r.zone === 'hall')!, was = shapeOf('hall')
-  const shift = <T extends object>(o: T): T => JSON.parse(JSON.stringify(o), (k, v) => v)
+  const shift = <T extends object>(o: T): T => JSON.parse(JSON.stringify(o)) as T
   const move = (s: typeof hall.shape) => { const q = shift(s) as unknown as Record<string, number>; for (const k of ['z0', 'z1']) if (k in q) q[k] -= 10; return q as unknown as typeof hall.shape }
   const moved = { ...L, rooms: L.rooms.map((r) => (r === hall ? { ...r, shape: move(r.shape) } : r)), doors: L.doors.map((d) => ({ ...d, p: d.a === hall.id ? ([d.p[0], d.p[1] - 10] as typeof d.p) : d.p, q: d.b === hall.id ? ([d.q[0], d.q[1] - 10] as typeof d.q) : d.q })) }
   assert.equal(shapeOf('hall', moved), was)
