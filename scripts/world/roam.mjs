@@ -25,7 +25,7 @@ const PLAIN = process.argv.includes('--plain') || workerData?.plain, cut = () =>
 const c = rough ? new Collider(new MeshBVH(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(rough), 3)))) : await openCollider(fs.readFileSync(path.resolve(import.meta.dirname, '../../public/world/touch.bin')).buffer)
 c.posts = standing(bundledContent().pieces)
 const at = (p) => [p.x, p.y, p.z].map((v) => +v.toFixed(1)).join(',')
-const STARTS = [...P.ZONES.map((z) => [z.arrive[0], P.groundY(z.arrive[0], z.arrive[1], z.floor), z.arrive[1]]), [0, 47, -188], [-60, 40, 30], [70, 40, -60], [0, 20, -83], [-62, 25, -8], [0, P.WELL.water - 2, P.WELL.zc], [0, -2, 8.4 + P.MONO.z], [12.5, -2, P.MONO.z], [60, 30, 60], [-13, -9, P.WELL.zc]]
+const STARTS = [...P.ZONES.map((z) => [z.arrive[0], P.groundY(z.arrive[0], z.arrive[1], z.floor), z.arrive[1]]), [0, 47, -188], [-60, 40, 30], [70, 40, -60], [0, 20, -83], [-62, 25, -8], [0, P.WELL.water - 2, P.WELL.zc], [3, -2, P.MONO.z - 18], [18, -2, P.MONO.z], [60, 30, 60], [-13, -9, P.WELL.zc]]
 
 /** Niches, bays and alcoves are cut into the rock round a room, the deepest (behind the Colossus) six metres. */
 const HEWN = 6.2

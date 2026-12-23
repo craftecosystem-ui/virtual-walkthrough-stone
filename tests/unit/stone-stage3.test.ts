@@ -5,6 +5,7 @@ import test from 'node:test'
 // @ts-expect-error a plain script, without types
 import * as Script from '../../scripts/architecture/design.mjs'
 import * as Old from '../../scripts/architecture/plan-before'
+import { stone } from './stone'
 import { standUnder } from '../../src/stone/content/fit'
 import { bundledContent } from '../../src/stone/content/seed'
 import { INDIA_BOUNDS } from '../../src/stone/world/indiaGeometry'
@@ -112,4 +113,27 @@ test('beside every door and stair a sign says where it leads', () => {
   const bad: string[] = []; for (const s of SIGNS) { const a = (s.yaw * Math.PI) / 180, x = s.x + Math.sin(a) * 0.5, z = s.z - Math.cos(a) * 0.5; if (P.zoneAt(x, z, s.y) !== s.zone) bad.push(`${s.id} faces ${P.zoneAt(x, z, s.y)}`); for (const q of STANDS) if (Math.abs(q.y! - (s.y - 1.6)) < 2 && Math.hypot(q.x - s.x, q.z - s.z) < q.r + 0.4) bad.push(`${s.id} behind ${q.id}`) }
   for (const [i, a] of SIGNS.entries()) for (const b of SIGNS.slice(i + 1)) if (Math.hypot(a.x - b.x, a.z - b.z) < 0.9 && Math.abs(a.y - b.y) < 1) bad.push(`${a.id} on ${b.id}`)
   assert.deepEqual(bad, [])
+})
+
+test('the mountain lies two metres thick and more over every roof', () => {
+  const open = P.LAYOUT.rooms.filter((r) => r.h === undefined).map((r) => outline(r.shape)), thin: string[] = []
+  for (const s of P.MUSEUM.spaces) {
+    const room = P.LAYOUT.rooms.find((r) => r.id === s.id), h = s.kind === 'door' ? s.h : room?.h; if (!h || !Number.isFinite(h)) continue
+    const b = s.out.box; let least = Infinity, at = ''
+    for (let x = b.x0; x <= b.x1; x += 0.5) for (let z = b.z0; z <= b.z1; z += 0.5) {
+      if (!s.out.holds(x, z) || open.some((o) => o.holds(x, z))) continue
+      const top = s.floors(x, z)[0] + (room?.clear?.(x, z) ?? h), over = P.mountainY(x, z) - top; if (over < least) { least = over; at = `${x.toFixed(1)}, ${z.toFixed(1)}` }
+    }
+    if (least < 2) thin.push(`${s.id}: ${least.toFixed(2)} m at ${at}`)
+  }
+  assert.deepEqual(thin, [])
+})
+
+test('there is stone under every floor of the plan, on every storey', async () => {
+  const c = await stone(), holes: string[] = []
+  for (let x = P.REACH.x0; x <= P.REACH.x1; x += 0.7) for (let z = P.REACH.z0; z <= P.REACH.z1; z += 0.7) for (const g of P.floorsAt(x, z)) {
+    if (z < P.WELL.zc - P.WELL.half + P.FALL.ledge && Math.abs(x) < 9.1) continue // the feet of the great fall
+    const f = c.floor(x, g + 1.4, z, 3); if (!(Math.abs(f - g) < 0.32)) holes.push(`${P.zoneAt(x, z, g + 1)} ${x.toFixed(1)}, ${g.toFixed(1)}, ${z.toFixed(1)}: ${f.toFixed(2)}`)
+  }
+  assert.deepEqual(holes, [])
 })

@@ -57,7 +57,7 @@ export function plain({ leaf = 0.05, stands = false }: { /** the finest tile, me
   for (const [half, y0, y1] of [[M.half, 0, 13.7], [7.4, 13.7, 21.7], [5.5, 21.7, 28], [2.6, 28, M.h]] as const) put('court', block(0, M.z, half), y0, y1, KIND.tower)
   const B = P.BRIDGE, deck: High = (_, z) => { const a = C1[1] - P.RING.r0, b = C1[1] - B.ledge; return B.y0 + (B.y1 - B.y0) * Math.max(0, Math.min(1, (z - a) / (b - a))) }, under: High = (x, z) => deck(x, z) - 0.9
   put('upper', block(...C1, B.ledge), B.y1 - 0.8, B.y1, KIND.tower) // the terrace on the tower
-  { const z0 = C1[1] - 39.4, z1 = C1[1] - B.ledge, w = B.w / 2 + 0.3; put('upper', box(-w, z0, w, z1), under, deck, KIND.bridge, true); for (const s of [-1, 1]) put('upper', box(s * (w - 0.15) - 0.15, z0, s * (w - 0.15) + 0.15, z1), deck, (x, z) => deck(x, z) + 1.05, KIND.bridge, true) }
+  { const z0 = C1[1] - 42.3, z1 = C1[1] - B.ledge, w = B.w / 2 + 0.3; put('upper', box(-w, z0, w, z1), under, deck, KIND.bridge, true); for (const s of [-1, 1]) put('upper', box(s * (w - 0.15) - 0.15, z0, s * (w - 0.15) + 0.15, z1), deck, (x, z) => deck(x, z) + 1.05, KIND.bridge, true) }
   for (const s of [[-B.ledge, -B.ledge, B.ledge, -B.ledge + 0.3], [-B.ledge, B.ledge - 0.3, B.ledge, B.ledge], [-B.ledge, -B.ledge, -B.ledge + 0.3, B.ledge], [B.ledge - 0.3, -B.ledge, B.ledge, B.ledge]]) for (const [a, b] of s[1] === -B.ledge && s[3] < 0 ? [[s[0], -B.w / 2 - 0.3], [B.w / 2 + 0.3, s[2]]] : [[s[0], s[2]]]) put('upper', box(a, C1[1] + s[1], b, C1[1] + s[3]), B.y1, B.y1 + 1.05, KIND.tower)
   for (const z of B.piers) put('court', block(0, z, ...B.pier), 0, (x, q) => under(x, q) + 0.05, KIND.bridge)
   put('court', box(-M.bridge, M.z + M.half, M.bridge, M.z + M.moatOut * Math.SQRT2 + 1), -0.7, 0, KIND.floor)
