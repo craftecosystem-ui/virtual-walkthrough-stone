@@ -12,7 +12,9 @@ export function useHeadset(): boolean {
   return yes
 }
 export async function enterHeadset() {
-  const e = current(); if (!e || running || !navigator.xr || get().phase !== 'walk') return
+  const e = current(); if (!e || running || get().phase !== 'walk') return
+  if (!(await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false))) { toast(tr().t('vr.none'), 9000); return }
+  if (!navigator.xr) return
   running = true; let s: XRSession | null = null
   try { s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking'] }); setPage({ sheet: null, station: null }); const { runHeadset } = await import('./rig'); await runHeadset(e, s, () => { running = false }) } catch (x) { console.warn('[stone] headset', x); running = false; void s?.end().catch(() => {}); toast(tr().t('vr.failed')) }
 }

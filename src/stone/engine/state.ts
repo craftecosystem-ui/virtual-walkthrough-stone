@@ -12,6 +12,8 @@ export interface State {
   progress: number
   hour: Hour
   zone: ZoneId
+  /** the mouse is held by the view and turns it without a button; Esc lets it go */
+  held: boolean
   /** a jump waits in the dark for its room */
   bringing: boolean
   tier: Tier
@@ -37,7 +39,7 @@ export interface State {
   studio: boolean
   error: string
 }
-let state: State = { phase: 'loading', progress: 0, bringing: false, hour: 'day', zone: 'cleft', tier: 'medium', near: null, sense: 1, buzz: true, wet: 'dry', ghost: false, open: null, caption: '', filmT: 0, sound: false, rain: false, torch: false, map: false, help: false, still: false, pieces: [], studio: false, error: '' }
+let state: State = { phase: 'loading', progress: 0, held: false, bringing: false, hour: 'day', zone: 'cleft', tier: 'medium', near: null, sense: 1, buzz: true, wet: 'dry', ghost: false, open: null, caption: '', filmT: 0, sound: false, rain: false, torch: false, map: false, help: false, still: false, pieces: [], studio: false, error: '' }
 const subs = new Set<() => void>()
 export const get = () => state
 export function set(p: Partial<State>) {

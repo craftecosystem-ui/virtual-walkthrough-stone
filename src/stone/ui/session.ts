@@ -37,7 +37,7 @@ export const getPage = () => page
 export const onPage = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
 export function setPage(p: Partial<Page>) { page = { ...page, ...p }; subs.forEach((f) => f()) }
 let toastT = 0
-export function toast(t: string) { window.clearTimeout(toastT); setPage({ toast: t }); toastT = window.setTimeout(() => setPage({ toast: '' }), 3200) }
+export function toast(t: string, ms = 3200) { window.clearTimeout(toastT); setPage({ toast: t }); toastT = window.setTimeout(() => setPage({ toast: '' }), ms) }
 
 /** Set by the page once the soundscape is connected. */
 let noise: ((c: Cue) => void) | null = null
