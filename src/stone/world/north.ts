@@ -89,7 +89,7 @@ export function wellY(x: number, z: number): number {
 /** The arcade of the cloister, a pillar every seven and a half degrees, open where the great fall comes down. */
 export const WELL_COLS: [number, number][] = [...Array(48)].map((_, k) => [...on2(35.6, 3.75 + k * 7.5)] as [number, number]).filter(([x, z]) => !(z < C2[1] && Math.abs(x) < 8))
 /** The great fall: from the lip of the crag, past a ledge, into the pool. The ledge lies in a hollow over the cloister, `back` deep and `h` high; from its middle a tongue of rock parts the water, `tongue` metres farther out, and from its end one can dive. */
-export const FALL = { x: 0, half: 6.5, top: 46, z: C2[1] - WELL.half, ledgeY: 9.5, ledge: 3.2, wide: 9, back: 3, h: 4, tongue: 7, foot: WELL.water }
+export const FALL = { x: 0, half: 6.5, top: 46, z: C2[1] - WELL.half, ledgeY: 9.5, ledge: 3.2, wide: 9, back: 3, h: 4, tongue: 8, foot: WELL.water }
 /** Nine cells for one work each, cut into the cloister's wall. */
 export const CELLS = [...Array(9)].map((_, k) => 275 + k * 6.25), CELL = { w: 3.2, r0: 42.4, r1: 45.6, h: 3.4, door: 1.5, doorH: 2.4 }
 
@@ -189,7 +189,7 @@ const over = ({ lip: [a, b], out: n }: Crossing): Shape => { const l = Math.hypo
 const lips: Solid[] = TIERS.map((s, t) => { const o = outline(s).rings()[0]; return { in: 'stepwell', shape: { k: 'poly', p: o, holes: [swell(o, -0.02)] }, gap: 0.36, but: CROSSINGS.filter((c) => c.tier === t).flatMap((c) => [[over(c), 0] as const, [{ k: 'poly', p: c.top } as Shape, 0] as const]) } })
 /** Beside a landing and its flight there is no room for the shoulders, except where the lowest steps are no higher than a stride. */
 const cheeks: Solid[] = CROSSINGS.flatMap((c): Solid[] => {
-  const on = (k: number): Pt => [c.p[0] + (c.q[0] - c.p[0]) * k, c.p[1] + (c.q[1] - c.p[1]) * k], top: Shape = { k: 'poly', p: c.top }, but = [[{ k: 'strip', p: on(-0.12), q: on(1.4), w: c.w } as Shape, 0], [top, 0.05], [over(c), 0]] as const
+  const on = (k: number): Pt => [c.p[0] + (c.q[0] - c.p[0]) * k, c.p[1] + (c.q[1] - c.p[1]) * k], top: Shape = { k: 'poly', p: c.top }, but = [[{ k: 'strip', p: on(-0.02), q: on(1.4), w: c.w } as Shape, 0], [top, 0.05], [over(c), 0]] as const
   return [{ in: 'stepwell', shape: closed({ k: 'strip', p: c.p, q: on(1 - 0.42 / WELL.tierH), w: c.w }), gap: 0.3, but }, { in: 'stepwell', shape: top, gap: 0.3, but }]
 })
 export const NORTH_SOLIDS: Solid[] = [

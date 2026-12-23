@@ -96,7 +96,7 @@ export class Way {
       const n = take(); if (done[n]) continue; done[n] = true; seen++; const p = spot(n), d = away(p, goal)
       if (d < near - 0.05) { near = d; best = n; last = seen }
       if (whole && Math.abs(p.x - goal.x) < G * 1.5 && Math.abs(p.z - goal.z) < G * 1.5 && Math.abs(p.y - goal.y) < 0.8 && this.clear(p, goal)) { end = n; break }
-      const open = EIGHT.map(([a, b]) => { const y = this.cell(X[n] + a, Z[n] + b, p.y); return Math.abs(y - p.y) <= STEP ? y : NaN })
+      const open = EIGHT.map(([a, b]) => { const y = this.cell(X[n] + a, Z[n] + b, p.y); const h = Math.abs(y - p.y); return h <= STEP || (h < 2.4 * STEP * Math.max(1, Math.hypot(a, b)) && this.clear(p, { x: (X[n] + a) * G, y, z: (Z[n] + b) * G })) /* steep steps, taken one by one */ ? y : NaN })
       EIGHT.forEach(([a, b, l], q) => { const y = open[q]; if (Number.isNaN(y) || (q > 3 && (Number.isNaN(open[a > 0 ? 0 : 1]) || Number.isNaN(open[b > 0 ? 2 : 3])))) return; meet(X[n] + a, Z[n] + b, y, cost[n] + l * G * (open.some(Number.isNaN) ? 1.25 : 1), n) }) // a little way off from walls and edges where there is room
       if (seen % 8 === 0) yield
     }

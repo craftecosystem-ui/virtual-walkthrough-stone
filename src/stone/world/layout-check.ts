@@ -2,7 +2,7 @@
  * Does a plan hold before a stone is cut? Rock between any two rooms, doors that reach the rooms they join and no other, floors one can walk
  * to, and stands that are in their rooms and can be walked up to. Used by the tests and the scripts, never by the page.
  */
-import { doorId, flood, type Disc, type Ground, type Place } from './layout'
+import { doorIds, flood, type Disc, type Ground, type Place } from './layout'
 import { outline, type Outline, type Pt, type Shape } from './outline'
 
 export interface Stood { id: string; x: number; z: number; r: number; zone: string; /** near this height, if another floor lies over or under it */ y?: number; /** the floor its stand takes, if that is not one circle (stand.ts) */ rounds?: readonly Disc[] }
@@ -20,8 +20,8 @@ export function faults(g: Ground, { from, wall = 1.2, slab = 0.5, stands = [], e
     let most = -Infinity; for (const [p, q] of [[a, b], [b, a]]) for (const e of p.edge) most = Math.max(most, q.out.depth(...e))
     if (most > 0) bad.push(`${a.id} and ${b.id} overlap`); else if (most > 0.01 - wall) bad.push(`${a.id} and ${b.id}: ${(-most).toFixed(2)} m of rock`)
   } })
-  for (const d of layout.doors) {
-    const id = doorId(d), A = by.get(d.a)!, B = by.get(d.b)!, s = g.spaces.find((q) => q.id === id)!, y = [d.p, d.q].map((p) => s.floors(...p)[0]), lies = { y0: Math.min(...y), y1: Math.max(...y) + (d.h ?? 2.4) }
+  const names = doorIds(layout.doors); for (const [i, d] of layout.doors.entries()) {
+    const id = names[i], A = by.get(d.a)!, B = by.get(d.b)!, s = g.spaces.find((q) => q.id === id)!, y = [d.p, d.q].map((p) => s.floors(...p)[0]), lies = { y0: Math.min(...y), y1: Math.max(...y) + (d.h ?? 2.4) }
     if (d.w < 1.2) bad.push(`door ${id} is ${d.w} m wide`)
     const strip = outline({ k: 'strip', p: d.p, q: d.q, w: d.w }), rim = edges(strip, 0.4)
     const ends = s.out.shape as Extract<Shape, { k: 'strip' }>; for (const [r, p] of [[A, ends.p], [B, ends.q]] as const) if (!r.out.holds(...p, r.pad ?? 0.45)) bad.push(`door ${id} does not reach ${r.id}`)

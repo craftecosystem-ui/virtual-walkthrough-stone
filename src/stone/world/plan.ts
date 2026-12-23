@@ -153,7 +153,7 @@ export const SEES: Record<ZoneId, ZoneId[]> = {
   marble: ['marble', 'ring', 'court', 'bazaar', 'upper', 'lotus', 'moon', 'hall'],
   lotus: ['lotus', 'marble', 'bazaar', 'ring'],
   stepwell: ['stepwell', 'hall', 'ring', 'court', 'frieze', 'star', 'cells'],
-  cells: ['cells', 'stepwell', 'frieze'],
+  cells: ['cells', 'stepwell', 'frieze', 'hall'],
   frieze: ['frieze', 'ante', 'stepwell'],
   ante: ['ante', 'colossus', 'frieze', 'dawn', 'stepwell', 'hall'],
   colossus: ['colossus', 'ante', 'dawn', 'frieze', 'hall'],
@@ -170,13 +170,14 @@ const EAST = gap([[46.6, NAVE.zc - NAVE.windowR], [NAVE.x0 + 0.3, NAVE.zc + NAVE
 const WORK = gap(beam('workshop', 49, SIDE.x0, SIDE.door), SIDE.doorH), SHOP = gap(beam('bazaar', 49, SIDE.x0, SIDE.door), SIDE.doorH), INNER = gap([inWing('bazaar', 59, SIDE.half), inWing('bazaar', 62, SIDE.half), inWing('bazaar', 59, 16.4), inWing('bazaar', 62, 16.4)], SIDE.doorH)
 /** The one door between two rooms of the north, or one of several. */
 const through = (a: string, b: string, k = 0): Box6 => { const d = NORTH_DOORS.filter((q) => q.a === a && q.b === b)[k]; return gap(outline({ k: 'strip', p: d.p, q: d.q, w: d.w }).rings()[0], d.h!) }
+const both = (a: Box6, b: Box6): Box6 => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.min(a[2], b[2]), Math.max(a[3], b[3]), Math.max(a[4], b[4]), Math.max(a[5], b[5])]
 const only = (to: ZoneId[], b: Box6) => Object.fromEntries(to.map((z) => [z, b]))
 export const OPENINGS: Partial<Record<ZoneId, Partial<Record<ZoneId, Box6>>>> = {
   cleft: { hall: through('ring', 'hall') }, court: { nave: EAST, workshop: WORK, stepwell: through('ring', 'hall') }, ring: { nave: EAST, workshop: WORK, stepwell: through('ring', 'hall') }, upper: { nave: EAST, workshop: WORK },
   hall: { ...only(['court', 'sanctum', 'cleft'], through('ring', 'hall')), stepwell: through('hall', 'stepwell') },
   stepwell: { ...only(['hall', 'ring', 'court'], through('hall', 'stepwell')), star: through('star', 'stepwell') }, star: { stepwell: through('star', 'stepwell'), moon: through('moon', 'star') },
   ante: { colossus: through('ante', 'colossus'), frieze: through('frieze', 'ante'), dawn: through('ante', 'dawn') }, frieze: { ante: through('frieze', 'ante') }, quarry: { nave: through('nave', 'quarry'), workshop: through('quarry', 'workshop') }, lotus: { bazaar: through('bazaar', 'lotus'), marble: through('lotus', 'marble') },
-  nave: { ...only(['ring', 'court', 'upper'], EAST), quarry: through('nave', 'quarry') }, workshop: { ...only(['ring', 'court'], WORK), quarry: through('quarry', 'workshop') }, bazaar: { ...only(['ring', 'court'], SHOP), marble: INNER, lotus: through('bazaar', 'lotus') }, marble: { ...only(['ring', 'court', 'upper'], WEST), bazaar: INNER, lotus: through('lotus', 'marble'), moon: through('dome', 'moon') },
+  nave: { ...only(['ring', 'court', 'upper'], EAST), quarry: through('nave', 'quarry') }, workshop: { ...only(['ring', 'court'], WORK), quarry: through('quarry', 'workshop') }, bazaar: { ...only(['ring', 'court'], SHOP), marble: INNER, lotus: both(through('bazaar', 'lotus'), through('lotus', 'marble')) /* its own door, and the White Gallery's through the inner one */ }, marble: { ...only(['ring', 'court', 'upper'], WEST), bazaar: INNER, lotus: through('lotus', 'marble'), moon: through('dome', 'moon') },
 }
 
 /* ------------------------------------------------------------------ light */

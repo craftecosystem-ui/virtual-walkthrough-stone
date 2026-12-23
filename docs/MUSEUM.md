@@ -14,7 +14,7 @@ is in [DESIGN.md](DESIGN.md), and the visitor's side in full in [VISITING.md](VI
 |---|---|
 | [Controls and URL parameters](#controls-and-url-parameters) | mouse, keys, touch, gamepad, links and switches |
 | [Pages outside the 3D view](#pages-outside-the-3d-view) | landing, guide, credits, QR labels, the Bazaar's pages |
-| [The building](#the-building) | the fifteen places, coordinates and dimensions |
+| [The building](#the-building) | the twenty-one places, coordinates and dimensions |
 | [The works](#the-works) | the collection, its three gatherings, licences, adding one |
 | [Project structure](#project-structure) | where each part lives |
 | [Light and graphics](#light-and-graphics) | the hours, rain, picture quality, what is downloaded when |
@@ -91,21 +91,29 @@ names are in `ZONES`, the stands in `SLOTS`, the things to do in `STATIONS`.
 | `sanctum` | The Sanctum | a cell inside the tower, with one flame and one figure | 1 |
 | `ring` | The Ambulatory | a gallery 6 m wide and 6.4 m high all round the court, 292 m along its middle; fourteen doors to the court, five to the rooms, four turning stairs | 15 |
 | `upper` | The Upper Walk | the same circle at 8.2 m, open to the court through bays and fourteen balconies, nine stands along its outer wall, a bridge on two slender piers to a terrace on the tower; two stairs on to the Rim | · |
-| `hall` | Hall of Pillars | 54 × 54 m, 11 m high, sixty-four pillars and eight light wells | 31 |
+| `hall` | Hall of Pillars | a drum 54 m across and 11 m high, sixty-four pillars in rings of 12, 20 and 32 under a corbelled dome that rises to 17.6 m, eight light wells, eight pierced screens | 31 |
+| `dawn` | Court of the Morning | a moon-shaped garden court east of the hall, open to the sky, with a crescent of water and trees; three stands still free | · |
+| `moon` | Court of the Moon | its twin to the west; three stands still free | · |
 | `nave` | The Nave | 56 m long, ribbed vault, west window | 17 |
 | `marble` | The White Gallery | a crescent of white marble, 13 m wide, that bends round the court and ends in a rotunda under a dome | 30 |
 | `workshop` | The Workshop | a quarry inside the mountain, 36 × 16 m and more, turned to the tower: benches of uncut rock, ceilings at many heights, a shaft of light over each of the six demonstrations | 6 |
 | `bazaar` | The Bazaar | a market street, 36 × 16 m and more, turned to the tower: pillars and arches, a dome over its crossing, dyed cloth between them, the workshop's own pieces | 15 again |
-| `stepwell` | The Descent | 64 m across, five tiers of 3 m down to a pool, the great fall behind it | 24 |
-| `frieze` | The Gallery of Reliefs | 48 × 14 m, sixteen great panels carved after works of the collection | 3 |
-| `colossus` | Court of the Colossus | a Buddha 15 m high, after a Gandharan figure in the collection, in a niche of 19 m | · |
-| `star` | The Star Chamber | 24 m across, gold stars on a blue dome, a midday beam on the sun god | 9 |
+| `stepwell` | The Descent | a star of sixteen points, 60 m from point to point, five tiers of 3 m with crossing stairs down to a pool 5.8 m deep; a terrace and a cloister of 82 m across round it, the great fall, a way behind it, and a stair to a ledge from which one can dive | 24 |
+| `cells` | The Nine Cells | nine small rooms for one work each, cut into the cloister's west and north-west wall; still free | · |
+| `frieze` | The Gallery of Reliefs | a crescent 12 m wide and 8.6 m high round the well, nine flat bays a side, sixteen great panels carved after works of the collection | 3 |
+| `ante` | The Dark Room | eight sides, 10 m across, almost no light, so that the eye opens before the Colossus | · |
+| `colossus` | Court of the Colossus | 34 × 28 m under the sky, blind arcades and a channel of water; a Buddha 15 m high, after a Gandharan figure in the collection, in a niche of 19 m | · |
+| `star` | The Star Chamber | 24 m across, gold stars on a blue dome of eleven courses, 12.6 m high, a midday beam on the sun god | 9 |
+| `quarry` | The Quarry | an open wedge between the Nave and the Workshop, blocks cut and never fetched; five stands still free | · |
+| `lotus` | The Lotus Court | an open wedge between the Bazaar and the White Gallery, a star of water with a lotus of stone | · |
 | `rim` | The Rim | a terrace 43 m up, over the whole palace | 3 |
 
 The numbers count each work once, in the room of its own stand. The workshop's fifteen pieces stand twice: in the
-Bazaar, where they are offered, and in a gallery (`src/stone/world/twins.ts`). There are 170 stands in all, nine of them new and still free, on the Upper Walk. The Cleft ends in the Ambulatory, and so does every room round the court: the hall to the
-north, the Nave and the Workshop on the east, the White Gallery and the Bazaar on the west, with a door between those two; the hall opens to the Descent, and the Descent to
-the Star Chamber and the Gallery of Reliefs, which ends at the Colossus. The Rim is reached from the Upper Walk; the door below it in the Ambulatory still takes one there at once.
+Bazaar, where they are offered, and in a gallery (`src/stone/world/twins.ts`). There are 190 stands in all, 29 of them new and still free: nine on the Upper Walk, nine in the cells, five in the Quarry and three in each moon court (`EMPTY_NORTH` in `plan.ts` names the twenty of the north). The Cleft ends in the Ambulatory, and so does every room round the court: the hall to the
+north, the Nave and the Workshop on the east, the White Gallery and the Bazaar on the west, with a door between those two; the hall opens to the Descent and to a moon court on either side, and the Descent to
+the Star Chamber, the nine cells and the Gallery of Reliefs, which leads through the Dark Room to the Colossus. The courts and the wedges join these again
+(the Court of the Morning with the Ambulatory, the Dark Room and the Colossus; the Court of the Moon with the Ambulatory, the White Gallery and the Star Chamber;
+the Quarry with the Nave and the Workshop; the Lotus Court with the Bazaar and the White Gallery), so there are ten loops and no dead end. The Rim is reached from the Upper Walk; the door below it in the Ambulatory still takes one there at once.
 Beside every door and stair the plan has a place for a sign with the name of the room it leads to (`src/stone/world/signs.ts`).
 
 After any change to the building, carve, light and check it again:
@@ -241,9 +249,9 @@ saver on, close copies arrive as one walks. A file that fails is asked for again
 A demonstration runs in the room for about a minute, with its steps and sources beside it (`src/stone/making/words.ts`). A game covers the view and the
 museum rests until it is closed. Each is downloaded only when someone comes to it.
 
-- **Passport.** 27 seals: fifteen places and twelve things done. It stays on the device (`src/stone/ui/passport.ts`).
+- **Passport.** 33 seals: twenty-one places and twelve things done. It stays on the device (`src/stone/ui/passport.ts`).
 - **Masons' marks.** Twelve are cut into corners of the mountain; the passport gives clues, and two have to be swum to (`src/stone/world/marks.ts`).
-- **Moments.** Five that can be had again, each in its best light: the arrival, the pigeons, the Nave, the fall, the Rim (`src/stone/world/moments.ts`).
+- **Moments.** Seven that can be had again, each in its best light: the arrival, the pigeons, the Nave, the fall, the dive, the Colossus, the Rim (`src/stone/world/moments.ts`).
 - **The guided tour.** On foot through every room, in `src/stone/tour`. Its stops are ids of rooms, works and demonstrations; where one stands is worked out from the plan, and what is said is the room's description or the work's own label, so it follows the studio and the plan by itself. A work that is put away is passed over. The way is found as for a click on the floor. A test walks the whole tour.
 - **Seen from above, the family trail, sounds in words, curators' tools.** `src/stone/aloft`, `trail`, `sound/captions.ts`, `staff`; test: `tests/unit/stone-options.test.ts`, in a browser `scripts/look/more.mjs` on a branch `more/…`.
 - **Photo mode.** `P`. Twelve framed views, *Live light*, and *Ray-trace* for one picture. A view is an id of a room, a work or a moment, an angle and a lens; test: `tests/unit/stone-frames.test.ts`.

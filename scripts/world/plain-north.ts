@@ -92,9 +92,9 @@ export function north({ cut, put, SKY, KIND }: Tools) {
     ring.forEach((a, i) => {
       const b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.05) return
       const u: Pt = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], m: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], k = o.holds(m[0] + u[1] * 0.2, m[1] - u[0] * 0.2) ? -1 : 1, az = azimuth([0, 0], [u[1] * k, -u[0] * k]), at = (s: number): Pt => [a[0] + u[0] * s, a[1] + u[1] * s]
-      const step = id === 'quarry' ? 2.7 : 3.4; for (let s = step * (Math.ceil(along / step) + 0.5) - along; s < l - 0.2; s += step) {
+      const step = id === 'quarry' ? 3.24 : 3.4; for (let s = step * (Math.ceil(along / step) + 0.5) - along; s < l - 0.2; s += step) {
         const n = Math.round((along + s) / step)
-        if (id === 'lotus') { niche(id, id, at(s), az, 1.15, 4.4, 0.6, 0.45); high(id, at(s), az, 0.8, 6.4, 9) } else for (const [j, y, h] of [[0, 0.5, 1.9], [1, 2.7, 1.5], [2, 6.4, 1.7], [3, 8.4, 1.4]] as const) { const pick = (n * 5 + j * 3) % 7; if (pick > 3) continue; bite(id, at(s + (j % 2) * 0.6), az, [1.2, 0.85, 1.3, 0.6][pick], y, y + h, [0.45, 0.7, 0.3, 0.9][pick]) }
+        if (id === 'lotus') { niche(id, id, at(s), az, 1.15, 4.4, 0.6, 0.45); high(id, at(s), az, 0.8, 6.4, 9) } else for (const [j, y, h] of [[0, 0.35, 2.5], [1, 2.85, 2.4], [2, 5.9, 2.8], [3, 8.7, 2.6], [4, 11.9, 2.4]] as const) { const pick = (n * 5 + j * 3 + (n >> 2)) % 7; if (pick > 4) continue; bite(id, at(s), az, 1.62, y, y + h + 0.02, [0.5, 0.95, 0.3, 1.3, 0.7][pick]) }
       }
       along += l
     })
