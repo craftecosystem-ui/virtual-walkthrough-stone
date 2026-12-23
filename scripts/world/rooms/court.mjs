@@ -18,6 +18,8 @@ const H = P.mountainY
 export function carve(Z) {
   const c = Z.court.mapped(), M = P.MONO
   walls(c, H); water(c); tower(Z)
+  // for the engine: the walls in eight parts round the court and two storeys, the tower in its four sides and two storeys; what is far or behind one's back is drawn lightly or not at all
+  c.sector = (x, y, z) => { const a = Math.atan2(x - P.C1[0], P.C1[1] - z) / (Math.PI * 2) + 1, near = Math.hypot(x - P.C1[0], z - P.C1[1]) < 15.5; return near ? 16 + (Math.floor(a * 4 + 0.5) % 4) * 2 + (y > 7.4 ? 1 : 0) : (Math.floor(a * 8 + 0.5) % 8) * 2 + (y > 13.4 ? 1 : 0) }
   { const z = FACES[0].z, slab = (p) => { const l = p.x - p.w / 2, r = p.x + p.w / 2, b = p.bottom, t = b + p.h; c.box(l - 0.03, b - 0.03, p.z + 0.02, r + 0.03, t + 0.03, z + 0.3, marble, 0.8, 'x-x+z-y+y-')
       for (const [x0, y0, x1, y1] of [[l - 0.16, b - 0.16, r + 0.16, b], [l - 0.16, t, r + 0.16, t + 0.16], [l - 0.16, b, l, t], [r, b, r + 0.16, t]]) c.box(x0, y0, p.z - 0.09, x1, y1, z + 0.3, sandstone, 0.5, 'x-x+y-y+z-'); for (const [x0, y0, x1, y1] of [[l, b, r, b + 0.03], [l, t - 0.03, r, t], [l, b, l + 0.03, t], [r - 0.03, b, r, t]]) c.box(x0, y0, p.z - 0.03, x1, y1, p.z + 0.03, gold, 0.8, 'x-x+y-y+z-') }
     slab(MAP); slab(PARTNERS)
@@ -33,7 +35,7 @@ export function carve(Z) {
   s.plane([-a, 0, M.z + a], [2 * a, 0, 0], [0, 0, -2 * a], granite, 0.35)
   s.plane([-a, M.cellaH, M.z - a], [2 * a, 0, 0], [0, 0, 2 * a], basalt, 0.5)
   s.plane([a, 0, M.z + a], [-2 * a, 0, 0], [0, M.cellaH, 0], basalt, 0.4, { holes: [[a - M.doorW, 0, a + M.doorW, M.doorH]] })
-  s.plane([-a, 0, M.z - a], [2 * a, 0, 0], [0, M.cellaH, 0], basalt, 0.35)
+  s.plane([-a, 0, M.z - a], [2 * a, 0, 0], [0, M.cellaH, 0], basalt, 0.35, { holes: [[a - 0.75, 0, a + 0.75, 2.60714]] }); s.keep = (x, y, z) => z < M.z - a - 0.01 // the stair behind it is the plan's
   s.plane([a, 0, M.z - a], [0, 0, 2 * a], [0, M.cellaH, 0], basalt, 0.4)
   s.plane([-a, 0, M.z + a], [0, 0, -2 * a], [0, M.cellaH, 0], basalt, 0.4)
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) pillar(s, x * (a - 0.45), M.z + z * (a - 0.45), M.cellaH, 0.3, basalt, 0.5)

@@ -17,9 +17,11 @@ import { carve as marble } from './rooms/marble.mjs'
 import { carve as nave } from './rooms/nave.mjs'
 import { carve as plinth } from './rooms/plinth.mjs'
 import { carve as rim } from './rooms/rim.mjs'
+import { carve as ring } from './rooms/ring.mjs'
 import { carve as star } from './rooms/star.mjs'
 import { carve as stations } from './rooms/stations.mjs'
 import { carve as stepwell } from './rooms/stepwell.mjs'
+import { carve as upper } from './rooms/upper.mjs'
 import { carve as workshop } from './rooms/workshop.mjs'
 export { ALBEDO, MAT } from './kit/stone.mjs'
 export { Chunk } from './kit/chunk.mjs'
@@ -30,6 +32,8 @@ export { ratha } from './kit/plans.mjs'
 const ROOMS = [
   ['cleft', cleft],
   ['court', court],
+  ['ring', ring],
+  ['upper', upper],
   ['hall', hall],
   ['nave', nave],
   ['marble', marble],

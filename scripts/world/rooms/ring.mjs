@@ -1,0 +1,47 @@
+/** The Ambulatory: the round gallery in the rock between the court and the halls. Two walls, a rib over every pair of pilasters, figures where the light of a door falls. */
+import * as P from '../../../src/stone/world/plan.ts'
+import { benches } from '../kit/benches.mjs'
+import { finer, pilaster, shrineNiche } from '../kit/face.mjs'
+import { floor } from '../kit/floors.mjs'
+import { round, worn } from '../kit/lines.mjs'
+import { lotus } from '../kit/pillars.mjs'
+import { azOf, on, rib, RoundWall, strip } from '../kit/ringed.mjs'
+import { SEATED, STANDING_ONES, vine } from '../kit/scans.mjs'
+import { ashlar, paving, sandstone } from '../kit/stone.mjs'
+import { hash } from '../kit/vec.mjs'
+
+const R = P.RING, doors = P.LAYOUT.doors.filter((d) => d.a === 'ring' || d.b === 'ring'), STAIR = 2.41176
+export function carve(Z) {
+  const c = Z.ring.mapped(), stair = P.STAIRS.filter((s) => s.a === 'ring').map((s) => ({ span: strip({ p: on(41, s.foot), q: on(45, s.foot), w: 1.5 }, R.r0), y1: STAIR, stair: true, whole: true }))
+  const inner = new RoundWall({ r: R.r0, y0: 0, y1: R.h, out: false, piece: 3.1, gaps: [...P.OPEN_POINTS.map((az) => ({ span: strip({ p: on(41, az), q: on(45, az), w: P.portal(az).w }, R.r0), y1: P.portal(az).h, whole: true, court: az })), ...stair] })
+  const stands = P.SLOTS.filter((s) => s.zone === 'ring').map((s) => azOf([s.x, s.z])), outs = doors.filter((d) => d.a !== 'court' && d.b !== 'court').map((d) => ({ span: strip(d, R.r1), y1: d.h, whole: true, door: d })), far = (az, g) => Math.min(...[g.span[0], g.span[1]].map((q) => Math.abs(((az - q + 540) % 360) - 180))) * (Math.PI / 180) * R.r1
+  const outer = new RoundWall({ r: R.r1, y0: 0, y1: R.h, out: true, piece: 3.3, gaps: outs, marks: stands.filter((az) => outs.every((g) => far(az, g) > 1.65)).map((az) => ({ span: [az - 1.7, az + 1.7], stand: true, whole: true })) })
+  floor(c, outer.corners(), [inner.corners()], 0, paving); floor(c, outer.corners(), [inner.corners()], R.h, ashlar, -1)
+  dress(c, inner, { y0: 0, y1: R.h, small: SEATED, tall: STANDING_ONES }); dress(c, outer, { y0: 0, y1: R.h, small: SEATED, tall: STANDING_ONES })
+  ribs(c, inner, R.r1, R.h, 0.5); benches(c, 'ring')
+  for (const az of P.OPEN_POINTS) if (az % 45 === 0) { const [x, z] = on((R.r0 + R.r1) / 2, az); lotus(c, x, R.h, z, 0.95, sandstone) }
+  // what the plan's own volumes still give here: the turning stairs, and the ways to rooms that do not line them yet
+  c.keep = (x, y, z, plain) => { const r = Math.hypot(x - P.C1[0], z - P.C1[1]); return r < R.r0 - 0.03 ? P.STAIRS.some((s) => s.a === 'ring' && Math.hypot(x - s.c[0], z - s.c[1]) < 5.2 && Math.abs(((azOf([x, z]) - s.foot + 540) % 360) - 180) < 4) : r > R.r1 + 0.03 && !(x > 0 && z < 0 && z > -30 ? !plain.has('nave') : x < 0 && z < 5 && z > -12 ? !plain.has('marble') : z > 10 && Math.abs(x) > 20 ? !plain.has(x > 0 ? 'workshop' : 'bazaar') : false) }
+  c.sector = (x, y, z) => Math.floor(azOf([x, z]) / 45)
+}
+/** What both galleries have in common: a foot, pilasters, figures and quiet wall by turns, a frieze under the ceiling. */
+export function dress(c, W, { y0, y1, small, tall, frieze = 'scroll-a', quiet = false }) {
+  const n = W.pieces.length, t = y1
+  W.around(c, worn([[0, y0 - 0.03], [0.12, y0 - 0.03], [0.12, y0 + 0.2], ...round(0.05, y0 + 0.32, 0.08, -80, 80, 3), [0.04, y0 + 0.44], [0.07, y0 + 0.47], [0.07, y0 + 0.74], [0, y0 + 0.8]], 0.016, 1), { step: 1.5, rough: 0.01, band: { name: 'blocks', y0: y0 + 0.46, y1: y0 + 0.75, raise: 0 } })
+  W.around(c, worn([[0, t - 0.86], [0.1, t - 0.82], [0.1, t - 0.76], [0.06, t - 0.74], [0.06, t - 0.4], [0.16, t - 0.34], [0.26, t - 0.3], [0.26, t - 0.16], [0.2, t - 0.12], [0.2, t]], 0.016, 1), { step: 1.6, rough: 0.008, band: { name: frieze, y0: t - 0.735, y1: t - 0.405, raise: 0 } })
+  for (const f of W.pieces) {
+    const k = f.i, next = W.pieces[(k + 1) % n], q = W.out ? f.l : 0 // the end at the greater azimuth
+    if (!f.gap && !next.gap) pilaster(c, f, q + (W.out ? -0.02 : 0.02), y0, y1 - 0.8, 0.44, 0.17, { kind: (k >> 1) % 3, seed: k })
+    else for (const [g, s] of [[f, 1], [next, -1]]) if (!g.gap && !(s > 0 ? f : next).gap) pilaster(c, g, s > 0 === W.out ? g.l - 0.3 : 0.3, y0, y1 - 0.8, 0.56, 0.3, { kind: k % 3, seed: k + s })
+    if (f.gap) { if (f.top < y1 - 0.9) continue; continue }
+    if (f.stand || f.l < 1.7 || quiet) continue
+    const m = f.l / 2 + (hash(k * 7 + (W.out ? 3 : 0)) - 0.5) * 0.12, kind = (k * 5 + (W.out ? 2 : 0)) % 4
+    if (kind === 0) shrineNiche(c, f, m, y0 + 1.25, 1.0, tall[(k * 3) % tall.length], { deep: 0.42, seed: k, head: k % 2 ? 'cusp' : 'flat', fine: 0.036, error: 0.013, gable: y1 - y0 > 6 }); else if (kind === 2) shrineNiche(c, f, m, y0 + 1.5, 0.9, small[(k * 5 + 1) % 8], { deep: 0.34, seed: k, head: k % 3 ? 'flat' : 'cusp', fine: 0.036, error: 0.012 })
+    else { const w = 0.4 + 0.1 * hash(k), y = y0 + 1.0, h = y1 - y0 - 2.1; for (const s of [-1, 0, 1]) { const q = f.l / 2 + s * f.l * 0.24; vine(c, f, q, y, y + h, w, 0, s ? 'vine-b' : 'dancers', sandstone, hash(k + s)) } }
+  }
+  W.walls(c, ashlar)
+}
+/** Ribs from wall to wall, with a boss on the middle of every other one. */
+export function ribs(c, W, r1, top, deep, mat = sandstone) {
+  W.pieces.forEach((f, i) => { if (f.gap && !f.last) return; const a = on(W.r + 0.02, f.b), b = on(r1 - 0.02, f.b), w = 0.24; rib(c, a, b, [[w, top], [w, top - deep * 0.34], [w - 0.03, top - deep * 0.4], [w - 0.03, top - deep * 0.72], [w - 0.07, top - deep * 0.86], [w - 0.12, top - deep]], mat, { seed: i, rough: 0.008, step: 1 }) })
+}
