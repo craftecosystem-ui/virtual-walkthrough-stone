@@ -53,6 +53,8 @@ export class Post {
   /** The eye has got used to the light and keeps to it: a pale side and a dark side of the work in the hand must not make the room pulse. */
   settled = false
   fade = 1
+  /** 0 while stone in sight is still on its way. */
+  shut = 1
   /** The visitor's own eyelids, on top of the page's fades. */
   lid = 1
   /** Vignette and grain; a headset's off-centre eyes get neither. */
@@ -86,7 +88,7 @@ export class Post {
     this.mips.forEach((m, i) => { down.uniforms.uT.value = src; down.uniforms.uFirst.value = i === 0 ? 1 : 0; down.uniforms.uPx.value.set(0.5 / m.width, 0.5 / m.height); this.draw(down, m); src = m.texture })
     { const dt = Math.min(0.2, Math.max(0, time - this.last)); this.last = time; eye.uniforms.uT.value = this.mips[5].texture; eye.uniforms.uP.value = this.eyes[0].texture; eye.uniforms.uK.value = still ? 0 : this.snap ? 1 : this.settled ? 0 : 1 - Math.exp(-dt * 1.4); this.snap = false; this.draw(eye, this.eyes[1]); this.eyes.reverse(); final.uniforms.uE.value = this.eyes[0].texture }
     for (let i = 4; i >= 0; i--) { up.uniforms.uT.value = src; up.uniforms.uB.value = this.mips[i].texture; up.uniforms.uPx.value.set(0.5 / this.ups[i].width, 0.5 / this.ups[i].height); this.draw(up, this.ups[i]); src = this.ups[i].texture }
-    const f = final.uniforms; f.uC.value = pic; f.uB.value = src; f.uA.value = this.ao.texture; f.uAO.value = on ? 1 : 0; f.uExpo.value = expo; f.uTime.value = time; f.uFade.value = this.fade * this.lid; f.uLens.value = this.lens; f.uWB.value = this.wb; f.uWet.value = this.wet; f.uPx.value.set(1 / this.scene.width, 1 / this.scene.height)
+    const f = final.uniforms; f.uC.value = pic; f.uB.value = src; f.uA.value = this.ao.texture; f.uAO.value = on ? 1 : 0; f.uExpo.value = expo; f.uTime.value = time; f.uFade.value = this.fade * this.lid * this.shut; f.uLens.value = this.lens; f.uWB.value = this.wb; f.uWet.value = this.wet; f.uPx.value.set(1 / this.scene.width, 1 / this.scene.height)
     this.draw(final, to)
   }
   dispose() { for (const t of [this.scene, this.ao, ...this.mips, ...this.ups, ...this.eyes]) t.dispose(); this.scene.depthTexture?.dispose(); for (const m of Object.values(this.m)) m.dispose(); this.quad.geometry.dispose() }
