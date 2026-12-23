@@ -16,10 +16,12 @@ import { carve as frieze } from './rooms/frieze.mjs'
 import { carve as gate } from './rooms/gate.mjs'
 import { carve as hall } from './rooms/hall.mjs'
 import { carve as kerbs } from './rooms/kerbs.mjs'
+import { carve as lotus } from './rooms/lotus.mjs'
 import { carve as marble } from './rooms/marble.mjs'
 import { carve as moon } from './rooms/moon.mjs'
 import { carve as nave } from './rooms/nave.mjs'
 import { carve as plinth } from './rooms/plinth.mjs'
+import { carve as quarry } from './rooms/quarry.mjs'
 import { carve as rim } from './rooms/rim.mjs'
 import { carve as ring } from './rooms/ring.mjs'
 import { carve as star } from './rooms/star.mjs'
@@ -55,6 +57,8 @@ const ROOMS = [
   ['cells', cells],
   ['dawn', dawn],
   ['moon', moon],
+  ['lotus', lotus],
+  ['quarry', quarry],
 ]
 
 /** Every room's stone. `plain`: rooms whose carving no longer fits the plan, left out here (stones.mjs builds those from the plan itself). */

@@ -30,5 +30,16 @@ export function court(c, zone, { y1 = 10, piece = 3.2, marks = [], bend = 14, st
 const strip = ({ p, q, w }, x, z) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), u = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], a = (x - p[0]) * u[0] + (z - p[1]) * u[1], b = Math.abs((x - p[0]) * u[1] - (z - p[1]) * u[0]); return a > -0.6 && a < l + 0.6 && b < w / 2 + 0.06 }
 /** A carved frame before each door; `of(door)`: what doorFrame() is to be told, and which one of its kinds. */
 export function frames(c, W, of) { for (const f of W.pieces) if (f.door) { const { k = 0, ...o } = of(f.door), g = before(f); doorFrame(c, g, g.l / 2, f.l, f.door.h, k, o) } }
-/** The mountain from the last string of the masons up to the open air. */
-export function rock(c, W, { from, ...o } = {}) { const lo = typeof from === 'number' ? () => from : from; crag(c, (s, d, y) => W.at(s, d, y), 0, W.long, { y0: Math.min(...[...Array(200)].map((_, i) => lo((W.long * i) / 200))), from: lo, top: (s) => { const p = W.place(s); return P.mountainY(p[0], p[1]) }, closed: true, step: 0.6, mat: ashlar, ...o }) }
+/**
+ * The mountain from the last string of the masons up to the open air. Where the plan lets the rock over a court step back in benches (BENCHED), it does so here too: at each of their
+ * heights a ledge, and the next face behind it.
+ */
+export function rock(c, W, { from, zone = '', ...o } = {}) {
+  const lo = typeof from === 'number' ? () => from : from, levels = P.BENCHED.filter((b) => b.zone === zone), far = levels.length
+  // a bench is a strip [a, a', k', c', c, k]: along two sides of the room, whose corner is k
+  const along = ([x, z], [a, b], [p, q]) => { const l = (p - a) ** 2 + (q - b) ** 2, t = ((x - a) * (p - a) + (z - b) * (q - b)) / l; return t > -1e-3 && t < 1.001 && Math.hypot(a + (p - a) * t - x, b + (q - b) * t - z) < 0.06 ? Math.max(0, Math.min(1, t)) : null }
+  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], back = (p, i) => { const [a, a1, k1, c1, c0, k] = levels[i].p, t = along(p, a, k); if (t !== null) return mix(a1, k1, t); const u = along(p, k, c0); return u === null ? p : mix(k1, c1, u) }
+  const at = (s, d, y) => { const [x, , z] = W.at(s, d, y); if (!far) return [x, y, z]; const p = W.place(s); let q = p; for (let i = 0; i < far; i++) { const t = Math.max(0, Math.min(1, (y - levels[i].from) / 0.16)); if (t > 0) q = mix(q, back(p, i), t) } return [x + q[0] - p[0], y, z + q[1] - p[1]] }
+  const top = (s) => { const p = W.place(s), q = far ? back(p, far - 1) : p; return P.mountainY(q[0], q[1]) }
+  crag(c, at, 0, W.long, { y0: Math.min(...[...Array(200)].map((_, i) => lo((W.long * i) / 200))), from: lo, top, closed: true, step: 0.6, mat: ashlar, ...o })
+}
