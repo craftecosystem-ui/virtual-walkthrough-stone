@@ -4,11 +4,11 @@
  * The rotunda beyond is round, sixteen bays wide, under a dome of lotus leaves that hang free of it, one row over the other, up to a bud at the top.
  */
 import * as P from '../../../src/stone/world/plan.ts'
-import { beyondDoors } from '../kit/beyond.mjs'
+import { beds, beyondDoors } from '../kit/beyond.mjs'
 import { benches } from '../kit/benches.mjs'
 import { kerb, shaft } from '../kit/light.mjs'
 import { lamp } from '../kit/pillars.mjs'
-import { basalt, gold, inlay, marble } from '../kit/stone.mjs'
+import { basalt, gold, inlay, limestone, marble, sandstone } from '../kit/stone.mjs'
 import { box, Face, foiled, worn } from '../kit/surface.mjs'
 
 const G = P.MARBLE, [CX, CZ] = P.C1, RAD = Math.PI / 180, H = P.mountainY, pol = (r, az) => [CX + r * Math.sin(az * RAD), CZ - r * Math.cos(az * RAD)], MID = (G.r0 + G.r1) / 2, WIDE = G.r1 - G.r0, RISE = 1.55, SLOT = [G.a0 + 3, G.a1 - 12], SIDES = [-1, 1]
@@ -36,7 +36,7 @@ function column(f, x, y0, y1, r = 0.17) {
 const hand = (f, a, b) => { const [A, B, N] = f.ways(a, b, 0); return (A[1] * B[2] - A[2] * B[1]) * N[0] + (A[2] * B[0] - A[0] * B[2]) * N[1] + (A[0] * B[1] - A[1] * B[0]) * N[2] < 0 }
 
 export function carve(Z) {
-  const c = Z.marble.mapped(); c.leave = beyondDoors('marble')
+  const c = Z.marble.mapped(); c.leave = beyondDoors('marble'); beds(c, 'marble', inlay)
   floors(c); outer(c); inner(c); ends(c); vault(c); passage(c); rotunda(c); dome(c)
   for (const l of P.lampsIn('marble')) lamp(c, l); benches(c, 'marble', marble)
 }
@@ -65,8 +65,15 @@ function bay(f, x, w, k, { tall = 5.75, slab = 1.15 } = {}) {
     const s = y0 + 2.45, n = 3, W = (2 * hw - 0.2) / n; for (let i = 0; i < n; i++) iris(g, q[0] + 0.1 + W * (i + 0.5), y0 + 0.2, Math.min(0.86, W - 0.14), k + i); g.sweep([[q[0], s], [q[2], s]], worn([[-0.1, -0.012], [-0.07, 0.05], [0, 0.09], [0.05, 0.09], [0.08, -0.012]], 0.01)); const arch2 = foiled({ x, w: 2 * hw - 0.22, y0: s + 0.12, spring: q[3] - 1.35, rise: 1.2, foils: 7, deep: 0.08, fine: 5 }); g.spandrel(arch2, q[0], q[2], q[3], { d: 0.12 }); for (const e of SIDES) g.field(e < 0 ? q[0] : x + hw - 0.11, s + 0.05, e < 0 ? x - hw + 0.11 : q[2], s + 0.12, { d: 0.12 }); g.sweep(arch2, worn([[0, -0.0], [0, 0.11], [0.018, 0.15], [0.05, 0.15], [0.07, 0.115]], 0.008)); g.jali(q[0] + 0.1, s + 0.08, q[2] - 0.1, q[3] - 0.08, { d: 0.055, thick: 0.05, pitch: 0.29, bar: 0.06, points: 8, inside: under(arch2, 0.16) })
   } else for (const s of SIDES) iris(g, x + s * (hw - 0.46), y0 + 0.14, 0.62, k + (s > 0 ? 1 : 0))
   over(f, a, b, high, k, slab)
+  studs(f, x, y0 + tall + 0.66, hw - 0.06, k)
   // a line of dark stone let in round the bay, as the inlayers of Agra draw it
   { const m = 0.3; f.sweep([[q[0] - m, y0 + 0.02], [q[0] - m, q[3] + m], [q[2] + m, q[3] + m], [q[2] + m, y0 + 0.02]], worn([[-0.011, -0.004], [-0.01, 0.006], [0.01, 0.006], [0.011, -0.004]], 0.001), { mat: basalt, step: slab * 0.67 }) }
+}
+/** Coloured stones let into the marble in a row, as at Agra: lozenges of red and dark stone by turns, a small one between two. */
+function studs(f, x, y, half, k) {
+  const n = 2 * Math.floor(half / 0.24) + 1, w = (2 * half) / n, d = 0.006, gem = (X, a, b, mat) => f.c.patch((u, v) => f.S(X + a * (u - v), y + b * (u + v - 1), d), 1, 1, mat, { normal: () => f.faces([X, y, 0], [0, 0, 1]) })
+  for (let i = 0; i < n; i++) { const X = x - half + w * (i + 0.5); if (i % 2) gem(X, 0.035, 0.05, basalt); else gem(X, 0.095, 0.15, (i / 2 + k) % 2 ? sandstone : limestone) }
+  for (const e of [-0.21, 0.21]) f.sweep([[x - half - 0.06, y + e], [x + half + 0.06, y + e]], worn([[-0.008, -0.004], [-0.007, 0.006], [0.007, 0.006], [0.008, -0.004]], 0.001), { mat: basalt, step: 0.4 })
 }
 /** Over a bay or a door: a ledge, and a row of small arches with screens or flowers in them. */
 function over(f, a, b, high, k, slab) {
