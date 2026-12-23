@@ -218,6 +218,7 @@ export const SUN_GOLD = sunDir(270, 19.1)
 export interface Lamp { p: Vec3; power: number; /** standing lamp, or a hanging ring of flames */ hang?: number }
 export const LAMPS: Lamp[] = [
   { p: [1.95, 2.6, M.z - 1.5], power: 9 },
+  ...[-22.6, -12.4, -8].map((x) => ({ p: [x, 2.6, COURT.z - 1.7] as Vec3, power: 12 })), // before the map wall
   ...[-1, 1].flatMap((s) => [[-55], [-73], [-91]].map(([z]) => ({ p: [s * 12, 3.4, z] as Vec3, power: 26 }))),
   ...[-1, 1].flatMap((s) => [50, 64.8, 79.6].map((x) => ({ p: [x, 3.2, NAVE.zc + s * 6.4] as Vec3, power: 11 }))),
   { p: [NAVE.x1 - 7.5, 5.6, NAVE.zc], power: 18, hang: 14.4 },

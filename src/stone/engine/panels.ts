@@ -1,7 +1,7 @@
 /**
  * What is printed on the first court's south wall: the map of India's face, the places' names, and the partners' logos.
- * A logo must keep its own colours at every hour, so each pixel is carried backwards through the lens: exposure, the eye's
- * adaptation and the film curve are undone here, and what the visitor sees is the file's own colour.
+ * A logo must keep its own colours at every hour, so each pixel is carried backwards through the lens: the room's exposure and
+ * the film curve are undone here. Only its brightness follows the hour, evenly, as a painted slab's would; nothing is tinted.
  */
 import * as THREE from 'three'
 import { MAP, PARTNERS, PLACES, project } from '../world/atlas'
@@ -16,12 +16,13 @@ const inv = (m: number[]) => new THREE.Matrix3().fromArray(m).invert().toArray()
 const IN = inv([0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104])
 const OUT = inv([1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116])
 const VS = /* glsl */ `${HEAD}in vec3 position;in vec2 uv;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;out vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`
-const FS = /* glsl */ `${HEAD}in vec2 vU;out vec4 o;uniform sampler2D uT;uniform sampler2D uEye;uniform float uExpo;uniform vec3 uWB;uniform float uBack[65];
+const FS = /* glsl */ `${HEAD}in vec2 vU;out vec4 o;uniform sampler2D uT;uniform sampler2D uEye;uniform float uExpo;uniform float uLit;uniform vec3 uWB;uniform float uBack[65];
 float back(float x){float f=clamp(x,0.,1.)*64.;int i=int(min(f,63.));return mix(uBack[i],uBack[i+1],f-float(i));}
-void main(){vec4 t=texture(uT,vU);if(t.a<.01)discard;vec3 c=t.rgb/max(t.a,.01);c=mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c)); // as shown -> linear
+void main(){vec4 t=texture(uT,vU);if(t.a<.01)discard;vec3 c=t.rgb/max(t.a,.01);c=mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c))*uLit; // as shown -> linear
 c=max(mat3(${OUT})*pow(min(c,vec3(.93)),vec3(1./2.2)),0.);c=pow(c,vec3(1./1.08));float l=dot(c,vec3(.2126,.7152,.0722));c=l+(c-l)/1.10;
 c=vec3(back(c.x),back(c.y),back(c.z));c=max(mat3(${IN})*exp2(c*(4.026069+12.47393)-12.47393),0.);
-float adapt=clamp(pow(.17/max(exp2(texture(uEye,vec2(.5)).r)*uExpo,1e-4),.55),.62,2.3);o=vec4(c/(uExpo*adapt*uWB),t.a);}`
+float adapt=clamp(pow(.17/max(exp2(texture(uEye,vec2(.5)).r)*uExpo,1e-4),.55),1.,2.3); // an eye narrowed by brightness still sees the slab dimmer; undoing that too would make it glow
+o=vec4(c/(uExpo*adapt*uWB),t.a);}`
 
 const INK = '#2b2621', RED = '#8a4a32', BLUE = '#2c3f6b', PAPER = '#efeae0', GROUND = '#efece5'
 /** The faces the earlier museums' walls are lettered in, by whatever name this page loaded them. */
@@ -56,8 +57,8 @@ async function mapFace(px: number) {
   return c
 }
 async function names(px: number) {
-  const { sans } = await faces(), { c, g, s } = sheet(MAP.w, MAP.h, px); g.font = `500 ${s * 0.078}px ${sans}`; g.textBaseline = 'middle'; g.fillStyle = '#fff6e6'
-  for (const p of PLACES) { const [x, y] = project(...p.at), l = p.side === 'l'; g.textAlign = l ? 'right' : 'left'; g.fillText(p.name, (x + MAP.w / 2 + (l ? -0.075 : 0.075)) * s, (MAP.h / 2 - y) * s) }
+  const { sans } = await faces(), { c, g, s } = sheet(MAP.w, MAP.h, px); g.font = `500 ${s * 0.078}px ${sans}`; g.textBaseline = 'middle'; g.fillStyle = '#fff6e6'; g.strokeStyle = '#3a1e12'; g.lineWidth = s * 0.03; g.lineJoin = 'round'
+  for (const p of PLACES) { const [x, y] = project(...p.at), l = p.side === 'l'; g.textAlign = l ? 'right' : 'left'; for (const draw of ['strokeText', 'fillText'] as const) g[draw](p.name, (x + MAP.w / 2 + (l ? -0.075 : 0.075)) * s, (MAP.h / 2 - y) * s) }
   return c
 }
 async function partners(px: number) {
@@ -68,7 +69,7 @@ async function partners(px: number) {
 }
 
 export class Panels {
-  private u = { uEye: { value: null as THREE.Texture | null }, uExpo: { value: 1 }, uWB: { value: new THREE.Vector3(1, 1, 1) }, uBack: { value: BACK } }
+  private u = { uEye: { value: null as THREE.Texture | null }, uExpo: { value: 1 }, uLit: { value: 1 }, uWB: { value: new THREE.Vector3(1, 1, 1) }, uBack: { value: BACK } }
   readonly group = new THREE.Group()
   constructor(scene: THREE.Scene, private raw: Raw, low: boolean, private sharp: number) {
     this.group.name = 'panels'; scene.add(this.group); const k = low ? 0.5 : 1
@@ -79,5 +80,5 @@ export class Panels {
     const g = new THREE.BufferGeometry(), a = p.x + p.w / 2, b = p.x - p.w / 2, z = p.z - out; g.setAttribute('position', new THREE.Float32BufferAttribute([a, p.bottom, z, b, p.bottom, z, b, p.bottom + p.h, z, a, p.bottom + p.h, z], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3])
     this.group.add(new THREE.Mesh(g, this.raw(VS, FS, { uT: { value: t }, ...this.u }, out ? { transparent: true, depthWrite: false } : {})))
   }
-  update(expo: number, wb: THREE.Vector3, eye: THREE.Texture, shown: boolean) { this.group.visible = shown; this.u.uExpo.value = Math.max(0.05, expo); this.u.uWB.value.copy(wb); this.u.uEye.value = eye }
+  update(expo: number, lit: number, wb: THREE.Vector3, eye: THREE.Texture, shown: boolean) { this.group.visible = shown; this.u.uExpo.value = Math.max(0.05, expo); this.u.uLit.value = lit; this.u.uWB.value.copy(wb); this.u.uEye.value = eye }
 }

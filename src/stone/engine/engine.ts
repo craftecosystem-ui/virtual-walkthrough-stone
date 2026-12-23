@@ -131,7 +131,7 @@ export class Engine {
     this.scene.matrixWorldAutoUpdate = true
     this.u = {
       uW: { value: new V(1, 0, 0) }, uSunCol: { value: new V() }, uGoldCol: { value: new V() }, uSky: { value: new V() }, uLampCol: { value: new V(1.38, 0.88, 0.47) }, uTime: { value: 0 }, uSkyK: { value: new V(1, 0.75, 0.012) }, uSkyT: { value: null }, uHaze: { value: 0.0001 },
-      uShD: { value: new THREE.Matrix4() }, uShG: { value: new THREE.Matrix4() }, uMapD: { value: null }, uMapG: { value: null }, uRock: { value: null }, uRockN: { value: null }, uCarve: { value: null }, ...waterUniforms(), ...rainUniforms(),
+      uShD: { value: new THREE.Matrix4() }, uShG: { value: new THREE.Matrix4() }, uMapD: { value: null }, uMapG: { value: null }, uRock: { value: null }, uRockN: { value: null }, uCarve: { value: null }, uPanel: { value: null }, ...waterUniforms(), ...rainUniforms(),
     }
     LITE = tier !== 'high'
     this.post = new Post(this.gl, tier)
@@ -152,7 +152,7 @@ export class Engine {
     const touch = fetch('/world/touch.bin').then((r) => { if (!r.ok) throw new Error('touch.bin ' + r.status); return r.arrayBuffer() }).then(openCollider)
     const [cut, col, nrm, sky, ...bins] = await Promise.all([this.carving(), tick(this.stones('c', 'h')), tick(this.stones('n', 'h')), tick(this.skies()), ...Object.entries(man.chunks).map(([k, c]) => tick(this.loader.loadAsync('/world/' + c.file).then((g) => [k, (g.scene.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry] as const)))])
     if (this.dead) return
-    this.u.uCarve.value = cut; this.u.uRock.value = col; this.u.uRockN.value = nrm; this.u.uSkyT.value = sky
+    this.u.uPanel.value = this.array(new Uint8Array(4 * 4 * 4 * 4).map((_, i) => (i % 4 === 3 ? 255 : 128)), 4, 4, 4, 1); this.u.uCarve.value = cut; this.u.uRock.value = col; this.u.uRockN.value = nrm; this.u.uSkyT.value = sky
     for (const [k, b] of bins) { if (k === 'plinth') this.plinth = b; else this.addChunk(k as Chunk['zone'], b) }
     this.fullSize = await fetch('/pieces/full.json', { signal: AbortSignal.timeout?.(8000) }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
     await this.scatter()
@@ -183,9 +183,15 @@ export class Engine {
   }
   /** Four sheets of carved relief: which way the stone leans, and how proud it stands (scripts/world/carve.py). */
   private async carving() {
-    const s = this.tier === 'low' ? 512 : 1024, out = new Uint8Array(s * s * 4 * 8)
-    await Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map(async (k) => out.set(await this.pixels(`/world/carve${k}.webp`, s, s), k * s * s * 4)))
-    return this.array(out, s, s, 8, this.tier === 'low' ? 4 : 8)
+    const s = this.tier === 'low' ? 512 : 1024, out = new Uint8Array(s * s * 4 * 4)
+    await Promise.all([0, 1, 2, 3].map(async (k) => out.set(await this.pixels(`/world/carve${k}.webp`, s, s), k * s * s * 4)))
+    return this.array(out, s, s, 4, this.tier === 'low' ? 4 : 8)
+  }
+  /** The great panels' own carving, fetched when their gallery first comes into sight. */
+  private panelled = false
+  private async panelling() {
+    if (this.panelled) return; this.panelled = true; const s = { low: 1024, medium: 1536, high: 2048 }[this.tier], out = new Uint8Array(s * s * 4 * 4)
+    try { for (const k of [0, 1, 2, 3]) out.set(await this.pixels(`/world/carve${k + 4}.webp`, s, s), k * s * s * 4); if (this.dead) return; const old = this.u.uPanel.value as THREE.Texture; this.u.uPanel.value = this.array(out, s, s, 4, this.tier === 'low' ? 4 : 8); old.dispose() } catch { this.panelled = false }
   }
   private async skies() {
     const w = this.tier === 'high' ? 4096 : 2048, h = w / 4, out = new Uint8Array(w * h * 4 * 3)
@@ -832,7 +838,8 @@ export class Engine {
     this.wet.update(dt); this.torch(dt, s.torch && !this.inspect && !this.film.playing && !this.flight)
     if (this.rain?.update(dt, s.rain, c.position, !INDOOR.includes(zone), !!(this.u.uWater.value as THREE.Vector4).x)) { this.applyHour(this.to, this.mix); this.stale = performance.now() }
     { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court'), free && sees.includes('stepwell'), s.still); this.cloth?.update(dt, sees.includes('bazaar'), this.visitor.pos, s.still); this.marks?.update(dt, c.position, this.expo, s.phase === 'walk' && !this.flight, !this.inspect && !this.film.playing) }
-    this.show(zone, c, air, !this.eyes); this.panels?.update(this.expo, this.post.wb, this.post.seen, this.seen(zone).includes('court'))
+    if (this.seen(zone).includes('frieze')) void this.panelling()
+    this.show(zone, c, air, !this.eyes); this.panels?.update(this.expo, 0.82 - 0.4 * (this.u.uW.value as THREE.Vector3).z - 0.12 * (this.u.uRain.value as number), this.post.wb, this.post.seen, this.seen(zone).includes('court'))
     const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); if (!to) this.post.aside(cam); this.gl.render(this.scene, cam); if (!to) this.post.straight(cam); this.post.lid = this.visitor.lid; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
     if (this.eyes) for (const e of this.eyes) draw(e.cam, e.to); else draw(c, null)
     this.stats = { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, programs: this.gl.info.programs?.length ?? 0, ms: performance.now() - t0, scale: this.scale }

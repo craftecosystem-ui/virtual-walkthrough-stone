@@ -22,7 +22,7 @@ vec3 skyAt(vec3 d,float lod){float a=atan(d.x,-d.z)/6.2831853;float v=clamp(acos
 if(uW.x>.003){vec3 q=textureLod(uSkyT,vec3(a-(${f(Math.atan2(SUN_DAY[0], -SUN_DAY[2]) / (2 * Math.PI))})+${f(skies.day.u)},v,0.),lod).rgb;c+=pow(q,vec3(2.4))*vec3(.90,1.05,.97)*${f(skies.day.range)}*uSkyK.x*uW.x;}
 if(uW.y>.003){vec3 q=textureLod(uSkyT,vec3(a-(${f(Math.atan2(SUN_GOLD[0], -SUN_GOLD[2]) / (2 * Math.PI))})+${f(skies.gold.u)},v,1.),lod).rgb;c+=pow(q,vec3(2.4))*${f(skies.gold.range)}*uSkyK.y*uW.y;}
 if(uW.z>.003){vec3 q=textureLod(uSkyT,vec3(a-(${f(Math.atan2(SUN_DAY[0], -SUN_DAY[2]) / (2 * Math.PI))})+${f(skies.night.u)},v,2.),lod).rgb;c+=pow(q,vec3(2.4))*${f(skies.night.range)}*uSkyK.z*uW.z;}
-if(uRain>.001)c=mix(c,vec3(dot(uSky,vec3(.3,.55,.15)))*vec3(.95,1.,1.08)*(.72+.75*max(d.y,0.)),uRain*.94); // cloud from edge to edge, brighter overhead
+if(uRain>.001)c=mix(c,vec3(dot(uSky,vec3(.3,.55,.15)))*vec3(.95,1.,1.08)*(.72+.75*max(d.y,0.)),uRain*.94)*(1.-.72*uRain*uW.z); // cloud from edge to edge, brighter overhead
 return c;}
 /** The lamp in the visitor's hand. */
 vec3 torch(vec3 w,out vec3 l){vec3 d=uTorch.xyz-w;float q=dot(d,d);l=d/sqrt(max(q,1e-4));return vec3(1.,.66,.36)*uTorch.w/(q+.5)*smoothstep(260.,60.,q);}
@@ -72,7 +72,7 @@ ${LIGHT}
 #if PHOTO
 uniform sampler2D uRtE;uniform sampler2D uRtR;uniform sampler2D uRtS;
 #endif
-uniform sampler2DArray uRock;uniform sampler2DArray uRockN;uniform sampler2DArray uCarve;uniform samplerCube uCube;uniform vec3 uCubeP;uniform vec3 uBoxLo;uniform vec3 uBoxHi;uniform float uCubeOn;uniform vec3 cameraPosition;
+uniform sampler2DArray uRock;uniform sampler2DArray uRockN;uniform sampler2DArray uCarve;uniform sampler2DArray uPanel;uniform samplerCube uCube;uniform vec3 uCubeP;uniform vec3 uBoxLo;uniform vec3 uBoxHi;uniform float uCubeOn;uniform vec3 cameraPosition;
 // cliff, dressed red sandstone, basalt, marble, paving, black stone, limestone, screen, inlay, gold, ground, far country
 const int LAY[13]=int[13](0,2,8,3,4,5,6,2,3,1,7,0,2);
 const vec4 LOOK[13]=vec4[13](vec4(.546,1.15,1.,1.),vec4(.71,1.35,1.1,1.),vec4(.555,1.3,1.,1.),vec4(.40,2.0,.25,0.),vec4(.465,1.5,1.,0.),vec4(.5,1.,.2,0.),vec4(.5,1.,1.,1.),vec4(.9,1.35,.8,1.),vec4(.40,1.85,.15,0.),vec4(1.4,1.,.5,1.),vec4(.5,1.,1.,1.),vec4(.1,1.,1.,1.),vec4(.71,1.3,1.1,1.)); // 1/metres, gain, relief, may be shuffled
@@ -158,17 +158,18 @@ if((M==12||M==6)&&abs(N.y)<.6){ // squared blocks, each from its own bed, with w
 float cy=vW.y/.62,row=floor(cy),len=1.25+.5*fract(sin(row*17.3)*43.7),cx=(vW.x+vW.z)/len+fract(sin(row*91.7)*437.5)*7.;float id=fract(sin(row*12.9+floor(cx)*78.2)*437.58);vec2 e=vec2(min(fract(cx),1.-fract(cx))*len,min(fract(cy),1.-fract(cy))*.62);float d=min(e.x,e.y)+(R.h-.5)*.014,near=smoothstep(.10,.012,fw);
 float jn=1.-smoothstep(.004,.013+fw,d);A*=mix(1.,.74+.46*id,.8)*mix(vec3(1.),mix(vec3(1.07,.96,.90),vec3(.95,1.,1.04),fract(id*7.1)),.8);A*=1.-.72*jn*near;R.ao*=1.-.6*jn*near;float ed=(1.-smoothstep(.0,.035,d))*near;R.nd+=(e.y<e.x?vec3(0.,fract(cy)<.5?-1.:1.,0.):(fract(cx)<.5?-1.:1.)*vec3(abs(gN.z),0.,abs(gN.x)))*ed*.45;}
 if(M==2||M==4)A*=.75+.5*m1;
+if(M==2&&abs(vW.z-(${f(FRIEZE.zc)}))<${f(STAR.r + 0.3)}&&vW.x<${f(-WELL.half - 0.5)}&&vW.y>5.)A=vec3(.030,.062,.20)*(.55+.9*R.h)*(.7+.6*m2); // the Star Chamber's sky, in lapis
 if(M<3||M==6||M==7||M==12){ // rain has run down these walls for centuries
-float ex=smoothstep(.02,.22,open)*smoothstep(.55,.15,abs(N.y));if(ex>0.){float s=broad(vec2(wall.x*.21,wall.y*.012+.3)),s2=broad(vec2(wall.x*.63,wall.y*.02));A*=mix(vec3(1.),vec3(.42,.42,.44),ex*smoothstep(.46,.76,s*.7+s2*.35)*.85);}
+float ex=abs(vW.z-(${f(FRIEZE.zc)}))<${f(STAR.r + 0.3)}&&(vW.x<${f(-WELL.half - 0.5)}||vW.x>${f(FRIEZE.x0 - 0.3)}&&vW.x<${f(FRIEZE.x1 + 0.3)})?0.:smoothstep(.02,.22,open)*smoothstep(.55,.15,abs(N.y));if(ex>0.){float s=broad(vec2(wall.x*.21,wall.y*.012+.3)),s2=broad(vec2(wall.x*.63,wall.y*.02));A*=mix(vec3(1.),vec3(.42,.42,.44),ex*smoothstep(.46,.76,s*.7+s2*.35)*.85);}
 A=mix(A,A*.5+vec3(.115,.088,.062)*.6,smoothstep(.75,1.,N.y)*.35);A*=mix(.70,1.,smoothstep(.15,.75,vAO));}}
 if(M==3||M==8)A=min(mix(vec3(dot(A,vec3(.3,.55,.15))),A,.45)*vec3(1.02,1.,.965),vec3(.86));
 if(M==8&&abs(N.y)>.7){vec2 iu=vW.xz*.55;A=inlay(iu,A,fw*.55);}
 float cut=0.;vec3 cutN=vec3(0.);
 vec4 q=vec4(-1.);vec3 t=vec3(1.,0.,0.);bool panel=false;vec2 pq=vec2(vW.x-${f(FRIEZE.x0)},vW.z-(${f(FRIEZE.zc)}));float pc=mod(pq.x,${f(FRIEZE.bay)})-${f(FRIEZE.bay / 2)};
 if(M==1&&pq.x>0.&&pq.x<${f(FRIEZE.x1 - FRIEZE.x0)}&&abs(pc)<${f(FRIEZE.panel[0] - 0.004)}&&vW.y>${f(FRIEZE.panel[1] + 0.004)}&&vW.y<${f(FRIEZE.panel[2] - 0.004)}&&abs(abs(pq.y)-${f(FRIEZE.half)})<.6&&vW.z<${f(WELL.zc + WELL.half)}){ // the great panels, each after one sculpture (scripts/world/reliefs.py): the mesh gives the masses, the sheet the chisel's last inch
-float s=sign(pq.y),k=floor(pq.x/${f(FRIEZE.bay)})+(s>0.?${f(FRIEZE.bays)}:0.),e=mod(k,4.);panel=true;N=vec3(0.,0.,-s);t=vec3(-s,0.,0.);q=vec4(4.+floor(k*.25),(mod(e,2.)+pc*-s/${f(FRIEZE.panel[0] * 2)}+.5)*.5,1.-(floor(e*.5)+1.-(vW.y-${f(FRIEZE.panel[1])})/${f(FRIEZE.panel[2] - FRIEZE.panel[1])})*.5,${f(FRIEZE.panel[0] * 4)});}
+float s=sign(pq.y),k=floor(pq.x/${f(FRIEZE.bay)})+(s>0.?${f(FRIEZE.bays)}:0.),e=mod(k,4.);panel=true;N=vec3(0.,0.,-s);t=vec3(-s,0.,0.);q=vec4(floor(k*.25),(mod(e,2.)+pc*-s/${f(FRIEZE.panel[0] * 2)}+.5)*.5,1.-(floor(e*.5)+1.-(vW.y-${f(FRIEZE.panel[1])})/${f(FRIEZE.panel[2] - FRIEZE.panel[1])})*.5,${f(FRIEZE.panel[0] * 4)});}
 else if((M==1||M==12||M==0||M==6)&&abs(N.y)<.3&&(max(abs(N.x),abs(N.z))>.93&&abs(vW.x)<${f(COURT.x + 0.4)}&&abs(vW.z)<${f(COURT.z + 0.4)}||abs(vW.x)<${f(HALL.x - 0.5)}&&vW.z<${f(HALL.z0)}&&vW.z>${f(HALL.z1)}&&vW.y<9.||vW.z<${f(WELL.zc + WELL.half)}&&vW.y<14.5&&vW.y>0.||abs(abs(vW.x)-29.)<.95&&vW.y<3.3&&abs(vW.z)<${f(COURT.z)})){t=normalize(vec3(N.z,0.,-N.x));if(vW.z>${f(HALL.z0)})t=abs(N.x)>abs(N.z)?vec3(0.,0.,-sign(N.x)):vec3(sign(N.z),0.,0.);q=course(vW,N,dot(vW,t));}
-if(q.x>-.5){float tall=panel?${f((FRIEZE.panel[0] * 2) / (FRIEZE.panel[2] - FRIEZE.panel[1]))}:q.x==1.?2.4:q.x==3.?1./3.45:1.;vec2 dx=vec2(dot(gX,t),-gX.y*tall)/q.w,dy=vec2(dot(gY,t),-gY.y*tall)/q.w;vec4 s=textureGrad(uCarve,vec3(q.y,1.-q.z,q.x),dx,dy);vec2 n=s.rg*2.-1.;
+if(q.x>-.5){float tall=panel?${f((FRIEZE.panel[0] * 2) / (FRIEZE.panel[2] - FRIEZE.panel[1]))}:q.x==1.?2.4:q.x==3.?1./3.45:1.;vec2 dx=vec2(dot(gX,t),-gX.y*tall)/q.w,dy=vec2(dot(gY,t),-gY.y*tall)/q.w;vec4 s=panel?textureGrad(uPanel,vec3(q.y,1.-q.z,q.x),dx,dy):textureGrad(uCarve,vec3(q.y,1.-q.z,q.x),dx,dy);vec2 n=s.rg*2.-1.;
 if(panel){cut=1.;cutN=(t*n.x+vec3(0.,1.,0.)*n.y)/max(.3,sqrt(max(0.,1.-dot(n,n))));A*=mix(.66,1.14,smoothstep(.0,.55,s.b));A=mix(A,A*vec3(.84,.80,.78),(1.-smoothstep(.0,.3,s.b))*.5);R.nd*=.45;}
 else{float v=fract(q.z);cut=smoothstep(.0,.05,v)*smoothstep(1.,.95,v);n*=cut;
 cutN=(t*n.x+vec3(0.,1.,0.)*n.y)*1.25;float h=mix(.5,s.b,cut),lost=smoothstep(.60,.74,broad(vec2(vW.x+vW.z,vW.y)*.047+.13)); // here and there the face has gone

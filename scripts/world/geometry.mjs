@@ -423,6 +423,7 @@ export function build() {
     // the niche: a half drum under a half dome, faced with a great cusped arch
     const at = (a, r) => [g.x1 + Math.sin(a) * deep * r, g.zc - Math.cos(a) * g.niche * r], ys = g.nicheH - g.niche
     c.patch((u, v) => { const [x, z] = at(u * Math.PI, 1); return [x, ys * v, z] }, 40, 16, ashlar); c.patch((u, v) => { const e = (v * Math.PI) / 2, [x, z] = at(u * Math.PI, Math.cos(e)); return [x, ys + Math.sin(e) * g.niche, z] }, 40, 16, ashlar)
+    c.patch((u, v) => { const a = u * Math.PI, rim = ys + Math.sin(a) * g.niche; return [g.x1, rim + (g.nicheH + 0.02 - rim) * v, g.zc - Math.cos(a) * g.niche] }, 40, 3, ashlar) // between the half dome's round rim and the straight wall above it
     cusp(c, [g.x1 - 0.5, 0, g.zc], [0, 1], [-1, 0], g.niche * 2 + 3.4, g.nicheH + 1.2, g.niche * 2, ys, 0.6, sandstone, { foils: 11 })
     c.box(g.x1 - 0.85, g.nicheH + 0.75, g.zc - g.niche - 2.1, g.x1 + 1, g.nicheH + 1.32, g.zc + g.niche + 2.1, sandstone, 0.8, 'x-y+y-z-z+'); for (let k = -7; k <= 7; k++) corbel(c, [g.x1 - 0.5, g.nicheH + 0.75, g.zc + k * 1.3], [0, 1], [-1, 0], 0.18, 0.8, 0.34, sandstone)
     for (let k = -6; k <= 6; k++) merlon(c, [g.x1 - 0.55, g.nicheH + 1.2, g.zc + k * 1.5], [0, 1], [-1, 0], 1.15, 1.5, 0.4, sandstone)

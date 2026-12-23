@@ -6,7 +6,7 @@ import pp from 'puppeteer-core'
 
 /** The engine alone in headless Chrome, without the site around it: `window.S` is { e: Engine, get, set }. */
 export const ROOT = path.resolve(import.meta.dirname, '../..')
-const TYPE = { '.glb': 'model/gltf-binary', '.json': 'application/json', '.webp': 'image/webp' }
+const TYPE = { '.glb': 'model/gltf-binary', '.json': 'application/json', '.webp': 'image/webp', '.svg': 'image/svg+xml' }
 const ENTRY = `import { Engine } from './src/stone/engine/engine.ts'
 import { PIECES } from './src/stone/world/collection.ts'
 import { set, get } from './src/stone/engine/state.ts'
