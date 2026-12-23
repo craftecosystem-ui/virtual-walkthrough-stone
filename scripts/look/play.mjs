@@ -16,7 +16,8 @@ const say = (ok, what, more = '') => { console.log(ok ? 'ok   ' : 'WRONG', what,
 const hold = async (keys, ms) => { for (const k of keys) await p.keyboard.down(k); await wait(ms); for (const k of keys) await p.keyboard.up(k) }, go = (...a) => p.evaluate((a) => window.__museum.teleport(...a), a)
 p.on('pageerror', (e) => { console.log('page error', e.message.slice(0, 300)); wrong.push('page error') }); p.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) { console.log('console', m.text().slice(0, 300)); wrong.push('console error') } })
 try {
-  await p.goto(base + '/gallery?autostart&noarrival', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered' && window.__museum.engine.visitor.body, { timeout: 90000, polling: 200 }); await wait(1500)
+  // hosted Macs ask for reduced motion, and the museum obeys
+  await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]); await p.goto(base + '/gallery?autostart&noarrival', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered' && window.__museum.engine.visitor.body, { timeout: 90000, polling: 200 }); await wait(1500)
   await p.mouse.move(760, 420); await p.mouse.click(760, 420); await wait(500); let a = await S(); say(a.locked, 'a click lets the mouse look')
   await p.mouse.move(860, 400, { steps: 8 }); await wait(200); let c = await S(); say(Math.abs(c.yaw - a.yaw) > 0.05, 'moving the mouse turns the head', (c.yaw - a.yaw).toFixed(2)); await shot('1-look')
   await p.keyboard.press('m'); await wait(500); c = await S(); say(!c.locked, 'a panel gives the pointer back'); await shot('2-plan')

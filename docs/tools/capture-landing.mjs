@@ -26,7 +26,7 @@ const SHOTS = [
 fs.mkdirSync(out, { recursive: true })
 const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: [...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist'], defaultViewport: { width: 1920, height: 1080 } })
 try {
-  const page = await browser.newPage(); page.on('pageerror', (e) => console.log('page error', e.message))
+  const page = await browser.newPage(); await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]); page.on('pageerror', (e) => console.log('page error', e.message))
   await page.goto(`${base}/gallery?autostart&noarrival&shots&quality=${process.env.TIER ?? 'medium'}`); await page.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 60000 })
   const save = async (name, data, w, q = 84) => { const b = Buffer.from(data.split(',')[1], 'base64'); await sharp(b).resize({ width: w }).webp({ quality: q }).toFile(`${out}/${name}.webp`); return b }
   for (const [name, hour, cam, w, h] of SHOTS) {
@@ -44,7 +44,7 @@ try {
   const UI = [['f-walk', '?at=9,33,-22,6&hour=gold&lang=en'], ['f-piece', '?hour=day&lang=en#object=marcus-aurelius', 'lit'], ['f-hindi', '?hour=day&lang=hi#object=durga'], ['f-making', '?hour=day&lang=en#do=making-figure', 'e'], ['f-game', '?hour=day&lang=en#do=game-inlay', 'inlay'], ['f-passport', '?hour=day&lang=en#zone=court', 'k'], ['f-swim', '?hour=day&lang=en#zone=stepwell', 'swim'], ['f-film', '?hour=day&lang=en&tour', 'film']]
   for (const [name, link, act] of UI) {
     if (only && !only.includes(name)) continue
-    const q = await browser.newPage(); await q.setViewport({ width: 1440, height: 900 }); q.on('pageerror', (e) => console.log(name, 'page error', e.message))
+    const q = await browser.newPage(); await q.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]); await q.setViewport({ width: 1440, height: 900 }); q.on('pageerror', (e) => console.log(name, 'page error', e.message))
     const [a, h = ''] = link.split('#'); await q.goto(`${base}/gallery${a}&autostart&noarrival&nolive&noanalytics&quality=${process.env.TIER ?? 'medium'}${h ? '#' + h : ''}`); await q.waitForFunction(() => window.__museum && ['entered', 'film'].includes(window.__museum.store.getState().phase), { timeout: 90000 })
     await new Promise((r) => setTimeout(r, 6000))
     if (act === 'swim') { await q.evaluate(() => window.__museum.teleport(6, -128, 340, 8, -12.4)); await new Promise((r) => setTimeout(r, 1500)); await q.keyboard.down('KeyW'); await new Promise((r) => setTimeout(r, 1500)); await q.keyboard.up('KeyW') }

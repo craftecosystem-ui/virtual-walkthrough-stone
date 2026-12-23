@@ -37,6 +37,7 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Taking part | Craft demonstrations | – | *New* | Five in the Workshop, with steps |
 | Taking part | Games | – | *New* | Carve, The Mason's Eye, Mend, The Inlay Table, Where in the World |
 | Walking and looking | Masons' marks to find | – | *New* | Twelve, with clues in the passport; two have to be swum to |
+| Light and picture | Moving cloth | – | *New* | Dyed cotton under the Bazaar's ceiling, lifting as people pass |
 | Light and picture | Birds and fish | – | *New* | Pigeons that go up when walked at, flocks by day, fish in the pool |
 | Taking part | Passport | C | *New* | 22 seals for rooms and things done, and a picture to keep. Stays on the device |
 | Taking part | Guest book, comments | T C | *New* | On works too. Every visitor's line waits until a curator has read it; only lines by staff appear at once |

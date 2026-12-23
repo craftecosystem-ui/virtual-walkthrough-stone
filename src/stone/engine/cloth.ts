@@ -12,7 +12,7 @@ type Raw = (vs: string, fs: string, u: U, o?: THREE.ShaderMaterialParameters) =>
 export const BAYS = 7, POLE = 7.75, SAG = 0.62, NEAR = 1.95, FAR = 7.35
 const X0 = -SIDE.x1 + 1.2, X1 = -SIDE.x0 - 1.2, L = (X1 - X0) / BAYS
 /** Madder, turmeric, indigo and undyed cotton. */
-const DYES = ['#8c2f22', '#c98a2b', '#27406b', '#d9c7a3', '#8c2f22', '#3f5f3c', '#c98a2b']
+const DYES = ['#7c2b20', '#b67d2c', '#26364f', '#cdbb98', '#7c2b20', '#46573a', '#b67d2c']
 
 const LIT = /* glsl */ `${LIGHT}
 vec3 room(vec3 w,vec3 N){vec3 e=uSky*.05+uSunCol*.006+uGoldCol*.004+uLampCol*.02;for(int i=0;i<2;i++){vec3 d=vec3(i==0?-53.5:-62.5,5.1,${SIDE.zc.toFixed(1)})-w;float r=dot(d,d);e+=uLampCol*(.97+.03*sin(uTime*7.3+float(i)*2.))*min(.34,1.5/r)*(.35+.65*abs(dot(N,d/sqrt(r))));}
