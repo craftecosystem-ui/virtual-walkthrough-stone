@@ -54,7 +54,7 @@ const along = (y) => { const { y: Y, t } = LENGTH; let lo = 0, hi = Y.length - 1
 export const CHART = { w: 7.2, h: LENGTH.t.at(-1) }
 
 /** One pillar. `col`, `row`: metres between points; `error`: how far the thinned stone may stray; nothing thinned when it is 0. */
-export async function pillar({ col, row, error, carve = true, soft = Math.max(0.016, col * 0.8) }) {
+export async function pillar({ col, row, error, carve = true, soft = Math.max(0.028, col * 0.8) }) {
   const R = rows(row), at = [], near = (list, a) => list.some((b) => Math.abs(a - b) < 0.004); { const fixed = [0, 0.006, 0.013, 0.022, 0.035].flatMap((d) => [-Q + d, Q - d]).concat([-1, 1].flatMap((s) => [-0.024, -0.011, 0, 0.011, 0.024].map((d) => s * (Q / 2) + d))), n = Math.max(8, Math.round(1.7 / col)); for (let i = 0; i <= n; i++) { const a = Math.atan(lerp(-1, 1, i / n)); if (!near(fixed, a)) fixed.push(a) } at.push(...(col > 0.2 ? fixed.filter((a) => Math.abs(Math.abs(a) - Q) < 1e-9 || Math.abs(Math.abs(a) - Q + 0.022) < 1e-9 || Math.abs(Math.abs(a) - Q / 2) < 1e-9 || Math.abs(a) < 1e-9) : fixed).sort((a, b) => a - b)) }
   const p = [], n = [], tan = [], uv = [], orn = [], idx = []
   const zones = []; { const cuts = [0, ...CARVED.flatMap((c) => [c[0], c[1]]), 11]; for (let k = 0; k < cuts.length - 1; k++) if (cuts[k + 1] > cuts[k]) zones.push([cuts[k], cuts[k + 1], CARVED.find((c) => c[0] === cuts[k]) ?? null]) }
