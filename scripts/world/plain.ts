@@ -120,9 +120,8 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
   /** Tiles over u × v, split until each is all kept or all left out. `at` gives a point, `keep` whether it stays, `into` the way to the air. */
   const lay = (nu: number, nv: number, su: number, sv: number, at: (u: number, v: number) => V3, keep: (p: V3) => boolean, into: (p: V3) => V3, zone: string, kind: number, /** nothing to keep anywhere near */ bare: (p: V3, reach: number) => boolean = () => false) => {
     const tile = (u0: number, v0: number, u1: number, v1: number, lu: number, lv: number) => {
-      if (bare(at((u0 + u1) / 2, (v0 + v1) / 2), Math.hypot(lu, lv) / 2)) return
       let yes = 0; for (const a of [0.02, 0.5, 0.98]) for (const b of [0.02, 0.5, 0.98]) if (keep(at(u0 + (u1 - u0) * a, v0 + (v1 - v0) * b))) yes++
-      if (!yes && Math.max(lu, lv) <= SLIVER) return // a larger one may hide a strip that is kept between the nine places asked
+      if (!yes) { const m = at((u0 + u1) / 2, (v0 + v1) / 2), r = Math.hypot(lu, lv) / 2; if (Math.max(lu, lv) <= SLIVER || bare(m, r) || amid(m, r)) return } // a larger one may hide a strip that is kept between the nine places asked
       if (yes < 9 && Math.max(lu, lv) > leaf) { const hu = lu > leaf && lu > lv * 0.5, hv = lv > leaf && lv > lu * 0.5, um = hu ? [u0, (u0 + u1) / 2, u1] : [u0, u1], vm = hv ? [v0, (v0 + v1) / 2, v1] : [v0, v1]; for (let i = 1; i < um.length; i++) for (let j = 1; j < vm.length; j++) tile(um[i - 1], vm[j - 1], um[i], vm[j], hu ? lu / 2 : lu, hv ? lv / 2 : lv); return }
       const q = [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)], n = into(at((u0 + u1) / 2, (v0 + v1) / 2)), e = [0, 1, 2].map((k) => q[2][k] - q[0][k]), f = [0, 1, 2].map((k) => q[3][k] - q[1][k]), c = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], w = c[0] * n[0] + c[1] * n[1] + c[2] * n[2] > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]
       for (const k of w) pos.push(...q[k]); own.push(zone, zone); kinds.push(kind, kind)
@@ -130,9 +129,11 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) tile(i / nu, j / nv, (i + 1) / nu, (j + 1) / nv, su / nu, sv / nv)
   }
   const SLIVER = 0.32
+  /** Well inside one room's air, with nothing standing about: there is no rock to lay a tile on. */
+  const amid = ([x, y, z]: V3, r: number) => { const g = grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`); return !!g && !g.mass.length && g.cuts.some((c) => y - 2 * r - 0.05 > c.lo(x, z) && y + 2 * r + 0.05 < c.hi(x, z) && c.out.depth(x, z) > r + 0.05) }
   const E = 0.03, UP: V3 = [0, 1, 0], DOWN: V3 = [0, -1, 0]
   /** A floor or a ceiling over an outline. */
-  const sheet = (o: Outline, y: High, bent: boolean, keep: (p: V3) => boolean, n: V3, zone: string, kind: number) => { const { x0, x1, z0, z1 } = o.box, w = x1 - x0, d = z1 - z0, s = bent ? 0.5 : 2.5; lay(Math.max(1, Math.ceil(w / s)), Math.max(1, Math.ceil(d / s)), w, d, (u, v) => { const x = x0 + w * u, z = z0 + d * v; return [x, y(x, z), z] }, (p) => o.holds(p[0], p[2]) && keep(p), () => n, zone, kind, (p, r) => o.depth(p[0], p[2]) < -r - 0.05) }
+  const sheet = (o: Outline, y: High, bent: boolean, keep: (p: V3) => boolean, n: V3, zone: string, kind: number) => { const { x0, x1, z0, z1 } = o.box, w = x1 - x0, d = z1 - z0, s = bent ? 0.5 : 2.5; lay(Math.max(1, Math.ceil(w / s)), Math.max(1, Math.ceil(d / s)), w, d, (u, v) => { const x = x0 + w * u, z = z0 + d * v; return [x, y(x, z), z] }, (p) => o.holds(p[0], p[2]) && keep(p), () => n, zone, kind, (p, r) => p[1] >= SKY || o.depth(p[0], p[2]) < -r - 0.05) }
   /** The walls along an outline. `side` 1: air within, -1: air without. */
   const wall = (o: Outline, lo: High, hi: (x: number, z: number, a: number, b: number) => number, bent: boolean, side: 1 | -1, keep: (p: V3, out: V3) => boolean, zone: string, kind: number) => { for (const ring of o.rings()) ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1e-4) return

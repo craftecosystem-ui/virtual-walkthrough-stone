@@ -58,9 +58,8 @@ test('inside every room, on its floor, one is in that room', () => {
 })
 
 test('every stand and every thing to do has the place the approved plan gives it', () => {
-  const off = (l: readonly Spot[], of: Record<string, Spot>, dz: Record<string, number>) => l.flatMap((s) => { const n = of[s.id], w = Old.SLOT_BY_ID[s.id] ?? Old.STATION_BY_ID[s.id], move = dz[w.zone], to = move === undefined ? s : { ...w, z: w.z + move }, d = Math.hypot(n.x - to.x, n.z - to.z), turn = Math.abs(((n.yaw - to.yaw + 540) % 360) - 180); return d > 0.3 || (turn > 0.5 && !P.STATION_BY_ID[s.id]) ? [`${s.id}: ${d.toFixed(2)} m, ${turn.toFixed(0)} degrees`] : [] })
-  const slid = { hall: -10, stepwell: -16, frieze: -16, colossus: -16, star: -16 } // reshaped by later stages: until then moved as they are
-  assert.deepEqual([...off(D.PLACES, P.SLOT_BY_ID as Record<string, Spot>, slid), ...off(D.STATIONS, P.STATION_BY_ID, slid)], [])
+  const off = (l: readonly Spot[], of: Record<string, Spot>) => l.flatMap((s) => { const n = of[s.id], d = Math.hypot(n.x - s.x, n.z - s.z), turn = Math.abs(((n.yaw - s.yaw + 540) % 360) - 180); return d > 0.3 || (turn > 0.5 && !P.STATION_BY_ID[s.id]) ? [`${s.id}: ${d.toFixed(2)} m, ${turn.toFixed(0)} degrees`] : [] })
+  assert.deepEqual([...off(D.PLACES, P.SLOT_BY_ID as Record<string, Spot>), ...off(D.STATIONS, P.STATION_BY_ID)], [])
   // what is worked at in the turned rooms is turned with them: one stands before it with one's back to the middle of the room
   for (const s of P.STATIONS.filter((q) => q.kind === 'making')) { const w = Old.STATION_BY_ID[s.id]; assert.ok(Math.abs(((s.yaw - w.yaw - 35 + 540) % 360) - 180) < 0.01, s.id) }
 })
@@ -80,7 +79,7 @@ test('nothing of the museum before is lost', async () => {
   const lamps = (p: typeof Old | typeof P) => p.LAMPS.reduce<Record<string, number>>((n, l) => { const z = p.zoneUnder(l.p[0], l.p[2], l.p[1]), k = `${z === 'court' && l.power === 16 ? 'ring' : z} ${l.power}${l.hang ? ' hanging' : ''}`; n[k] = (n[k] ?? 0) + 1; return n }, {}), now = lamps(P)
   assert.deepEqual(Object.entries(lamps(Old)).filter(([k, n]) => !(now[k] >= n)), [])
   for (const k of ['PILLARS', 'NAVE_COLS', 'BLOCKS', 'COURT_FALLS', 'PORTAL', 'RELIEFS', 'TIERS'] as const) assert.equal(P[k].length, Old[k].length, k)
-  assert.equal(P.HALL.wells.length, Old.HALL.wells.length); assert.equal(P.JALI.z.length, Old.JALI.z.length); assert.ok(P.DIYAS.length >= Old.DIYAS.length && P.CLOISTER.length >= Old.CLOISTER.length)
+  assert.equal(P.HALL.wells.length, Old.HALL.wells.length); assert.equal(P.JALI.z.length, Old.JALI.z.length); assert.ok(P.JALIS.length >= 2 * Old.JALI.z.length); assert.ok(P.DIYAS.length >= Old.DIYAS.length && P.CLOISTER.length >= Old.CLOISTER.length)
   assert.deepEqual([P.SUN_DAY, P.SUN_GOLD, P.NAVE_BEAM, P.EYE, P.RELIEFS, P.RIM.y], [Old.SUN_DAY, Old.SUN_GOLD, Old.NAVE_BEAM, Old.EYE, Old.RELIEFS, Old.RIM.y])
 })
 
@@ -116,23 +115,23 @@ test('beside every door and stair a sign says where it leads', () => {
 })
 
 test('the mountain lies two metres thick and more over every roof', () => {
-  const open = P.LAYOUT.rooms.filter((r) => r.h === undefined).map((r) => outline(r.shape)), thin: string[] = []
+  // a room open to the sky may have a roof over a part of it: the cloister, the niche of the Colossus
+  const open = P.LAYOUT.rooms.filter((r) => r.h === undefined).map((r) => ({ out: outline(r.shape), under: r.roof && outline(r.roof.over) })), thin: string[] = [], asked: Record<string, number> = {}
   for (const s of P.MUSEUM.spaces) {
-    const room = P.LAYOUT.rooms.find((r) => r.id === s.id), h = s.kind === 'door' ? s.h : room?.h; if (!h || !Number.isFinite(h)) continue
+    const room = P.LAYOUT.rooms.find((r) => r.id === s.id), part = room?.roof && outline(room.roof.over), h = s.kind === 'door' ? s.h : (room?.h ?? room?.roof?.h); if (!h || !Number.isFinite(h)) continue
     const b = s.out.box; let least = Infinity, at = ''
     for (let x = b.x0; x <= b.x1; x += 0.5) for (let z = b.z0; z <= b.z1; z += 0.5) {
-      if (!s.out.holds(x, z) || open.some((o) => o.holds(x, z))) continue
-      const top = s.floors(x, z)[0] + (room?.clear?.(x, z) ?? h), over = P.mountainY(x, z) - top; if (over < least) { least = over; at = `${x.toFixed(1)}, ${z.toFixed(1)}` }
+      if (!s.out.holds(x, z) || (part && !part.holds(x, z)) || open.some((o) => o.out.holds(x, z) && !o.under?.holds(x, z))) continue; asked[s.id] = (asked[s.id] ?? 0) + 1
+      const top = s.floors(x, z)[0] + (part ? h : room?.clear?.(x, z) ?? h), over = P.mountainY(x, z) - top; if (over < least) { least = over; at = `${x.toFixed(1)}, ${z.toFixed(1)}` }
     }
     if (least < 2) thin.push(`${s.id}: ${least.toFixed(2)} m at ${at}`)
   }
-  assert.deepEqual(thin, [])
+  assert.deepEqual(thin, []); assert.ok(asked.stepwell > 1000 && asked.colossus > 100 && asked.hall > 4000, JSON.stringify(asked))
 })
 
 test('there is stone under every floor of the plan, on every storey', async () => {
   const c = await stone(), holes: string[] = []
   for (let x = P.REACH.x0; x <= P.REACH.x1; x += 0.7) for (let z = P.REACH.z0; z <= P.REACH.z1; z += 0.7) for (const g of P.floorsAt(x, z)) {
-    if (z < P.WELL.zc - P.WELL.half + P.FALL.ledge && Math.abs(x) < 9.1) continue // the feet of the great fall
     const f = c.floor(x, g + 1.4, z, 3); if (!(Math.abs(f - g) < 0.32)) holes.push(`${P.zoneAt(x, z, g + 1)} ${x.toFixed(1)}, ${g.toFixed(1)}, ${z.toFixed(1)}: ${f.toFixed(2)}`)
   }
   assert.deepEqual(holes, [])

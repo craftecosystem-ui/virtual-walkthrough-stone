@@ -240,7 +240,7 @@ export const NORTH_BENCHES: Seat[] = [
   ...[-1, 1].map((s, i) => ({ id: `hall-${i + 1}`, zone: 'hall' as ZoneId, at: onH(HALL.r - 0.4, s * 62), yaw: s * 62 + 180 })),
   ...[-1, 1].map((s, i) => ({ id: `stepwell-${i + 1}`, zone: 'stepwell' as ZoneId, at: on2(WELL.r1 - 0.42, s * 93), yaw: s * 93 + 180 })), ...[-1, 1].map((s, i) => ({ id: `stepwell-${i + 3}`, zone: 'stepwell' as ZoneId, at: on2(WELL.r1 - 0.42, s * 24), yaw: s * 24 + 180 })),
   { id: 'frieze-1', zone: 'frieze', at: on2(51, 66), yaw: 66 }, { id: 'frieze-2', zone: 'frieze', at: on2(51, 82), yaw: 262 },
-  ...[-1, 1].map((k, i) => ({ id: `colossus-${i + 1}`, zone: 'colossus' as ZoneId, at: [COLOSSUS.x0 + 0.4, COLOSSUS.zc + k * 8] as Pt, yaw: 90 })), ...[-1, 1].map((k, i) => ({ id: `colossus-${i + 3}`, zone: 'colossus' as ZoneId, at: [72, COLOSSUS.zc + k * 6.2] as Pt, yaw: k < 0 ? 180 : 0 })),
+  ...[-1, 1].map((k, i) => ({ id: `colossus-${i + 1}`, zone: 'colossus' as ZoneId, at: [COLOSSUS.x0 + 0.4, COLOSSUS.zc + k * 6.6] as Pt, yaw: 90 })), ...[-1, 1].map((k, i) => ({ id: `colossus-${i + 3}`, zone: 'colossus' as ZoneId, at: [72, COLOSSUS.zc + k * 6.2] as Pt, yaw: k < 0 ? 180 : 0 })),
   { id: 'star-1', zone: 'star', at: [STAR.x, STAR.zc + 5], yaw: 0 }, { id: 'star-2', zone: 'star', at: [STAR.x, STAR.zc - 5], yaw: 180 },
   ...([1, -1] as const).flatMap((s) => [66.5, 113.5].map((a, i) => ({ id: `${s > 0 ? 'dawn' : 'moon'}-${i + 1}`, zone: (s > 0 ? 'dawn' : 'moon') as ZoneId, at: onH(30.42, s * a), yaw: s * a }))),
   { id: 'lotus-1', zone: 'lotus', at: polar(LOTUS.c, 7.6, 300), yaw: 120 }, { id: 'lotus-2', zone: 'lotus', at: polar(LOTUS.c, 7.6, 30), yaw: 210 },

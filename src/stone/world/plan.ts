@@ -503,7 +503,7 @@ export const LAYOUT: Layout<ZoneId> = {
     ...WINDOWS.map(({ shape }): Land<ZoneId> => ({ zone: 'upper', shape, y: RING.up, over: RING.up - 0.9, aloft: true })), ...FOLDS.map((az): Land<ZoneId> => ({ zone: 'upper', shape: fold(az).shape, y: RING.up, over: RING.up - 0.9, aloft: true })), ...OPEN_POINTS.map((az): Land<ZoneId> => ({ zone: 'upper', shape: balcony(az).shape, y: RING.up, over: RING.up - 0.9, aloft: true })),
     { zone: 'ring', shape: { k: 'ring', c: C1, r0: 42.2, r1: 50.9 } },
     { zone: 'workshop', shape: wide('workshop', 10.9, 13.5) },
-    { zone: 'bazaar', shape: wide('bazaar', SIDE.half + 4.1, STREET.deep + 1.5) },
+    { zone: 'bazaar', shape: wide('bazaar', SIDE.half + 2.95, STREET.deep + 1.5) },
     { zone: 'marble', shape: { k: 'sector', c: C1, r0: 50.9, r1: MARBLE.r1 + 1.5, a0: 243, a1: MARBLE.a1 + 4 } },
     { zone: 'marble', shape: disc(...DOME, MARBLE.domeR + 1.2) },
     { zone: 'nave', shape: box(NAVE.x0 - 3.2, NAVE.zc - NAVE.half - 1.5, NAVE.x1 + 1.5, NAVE.zc + NAVE.half + 1.5) },
