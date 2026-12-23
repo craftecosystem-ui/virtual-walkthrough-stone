@@ -192,3 +192,13 @@
 .st-ar { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: max(24px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom)); color: #f6ecdc; font: 400 1.125rem/1.4 'Alegreya Sans', sans-serif; } .st-ar[hidden] { display: none; }
 .st-ar p, .st-ar label { margin: 0; padding: 10px 18px; background: rgb(24 20 17 / .86); border-radius: 3px; } .st-ar > div { display: grid; gap: 14px; justify-items: center; } .st-ar label { display: grid; gap: 6px; } .st-ar input { width: min(280px, 70vw); accent-color: #f2ac5c; }
 .st-ar .st-go { font: 500 1.125rem/1 'Alegreya Sans', sans-serif; min-height: 48px; padding: 0 28px; color: #1a130d; background: #f2ac5c; border: 0; border-radius: 3px; } .st-ar__look img { width: 1px; height: 1px; opacity: 0; }
+
+/* a slider looks the same in every browser */
+.st input[type='range'] { -webkit-appearance: none; appearance: none; background: transparent; }
+.st input[type='range']::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: #7d6f5e; } .st input[type='range']::-moz-range-track { height: 5px; border-radius: 3px; background: #7d6f5e; }
+.st input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6.5px; border-radius: 50%; background: var(--lamp); } .st input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--lamp); } .st input[type='range']::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--lamp); }
+
+/* touch: the new seal under the small plan, and the first words above the jump button */
+@media (pointer: coarse) { .st-newseal { bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 186px); } }
+@media (max-width: 760px) { .st-newseal { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 226px); } .st:has(.st-hop) .st-foot { bottom: calc(max(24px, env(safe-area-inset-bottom)) + 194px); } }
+.st-door__tip { max-width: min(34rem, 100%); text-wrap: balance; }

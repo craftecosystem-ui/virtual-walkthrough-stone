@@ -16,10 +16,13 @@ for (const [size, options] of [['desk', { viewport: { width: 1360, height: 850 }
   for (const [n, url] of [['home', '/'], ['bazaar', '/bazaar'], ['credits', '/credits'], ['privacy', '/privacy']]) {
     const p = await c.newPage(), errors = []; p.on('pageerror', (e) => errors.push(e.message.slice(0, 200)))
     try {
-      await p.goto(base + url, { waitUntil: 'load', timeout: 60000 }); const h = await p.evaluate(() => document.documentElement.scrollHeight)
-      for (let y = 0; y < h; y += 700) { await p.evaluate((y) => scrollTo(0, y), y); await p.waitForTimeout(120) } await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(500)
-      const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), dead = await p.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth && i.getAttribute('src')).map((i) => i.src).slice(0, 4))
-      say(!errors.length && wide <= 1 && !dead.length, `${n} on a ${size}`, [...errors, wide > 1 ? `${wide} px too wide` : '', ...dead].filter(Boolean).join('; ')); await p.screenshot({ path: path.join(out, `${engine}-${size}-${n}.jpg`), type: 'jpeg', quality: 78, fullPage: n === 'home' })
+      await p.goto(base + url, { waitUntil: 'load', timeout: 60000 }); // the home page scrolls in a box of its own
+      await p.evaluate(() => { window.box = [document.scrollingElement, ...document.querySelectorAll('div,main')].find((q) => q.scrollHeight > q.clientHeight + 200 && (q === document.scrollingElement || /auto|scroll/.test(getComputedStyle(q).overflowY))) ?? document.scrollingElement })
+      const [h, v] = await p.evaluate(() => [window.box.scrollHeight, innerHeight]); let k = 0
+      for (let y = 0; y < h; y += v * 0.9) { await p.evaluate((y) => { window.box.scrollTop = y }, y); await p.waitForTimeout(n === 'home' ? 900 : 120); if (n === 'home') await p.screenshot({ path: path.join(out, `${engine}-${size}-home-${String(k++).padStart(2, '0')}.jpg`), type: 'jpeg', quality: 70 }) }
+      await p.evaluate(() => { window.box.scrollTop = 0 }); await p.waitForTimeout(400)
+      const wide = await p.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth, window.box.scrollWidth - window.box.clientWidth)), dead = await p.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth && i.getAttribute('src')).map((i) => i.src).slice(0, 4))
+      say(!errors.length && wide <= 1 && !dead.length, `${n} on a ${size}`, [...errors, wide > 1 ? `${wide} px too wide` : '', ...dead].filter(Boolean).join('; ')); await p.screenshot({ path: path.join(out, `${engine}-${size}-${n}.jpg`), type: 'jpeg', quality: 78 })
     } catch (e) { say(false, `${n} on a ${size}`, e.message.slice(0, 200)) }
     await p.close()
   }
