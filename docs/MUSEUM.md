@@ -134,7 +134,8 @@ few rooms for a trial, and `scripts/look/baked.mjs` draws them without a browser
 The bake keeps every processor core busy, so it belongs on GitHub's machines: push to a branch named `look/light-whole…` for the whole mountain. One
 machine lights every room at the corners of its stone; then the rooms are shared out among eight, each lighting its own a point every 7 cm; a last job
 gathers them and prints what each room weighs beside the limit of 170 MB. `look/light-few…` lights only the rooms named in `.github/light-rooms`
-(one line to a machine) and pictures every room before and after. `look/light-sizes…` works out no light at all: it lays every room out, fills the map from
+(one line to a machine) and pictures every room before and after. A new room needs the others' light as well: `look/light-few-corners…` lights all rooms by their corners first.
+`look/light-sizes…` works out no light at all: it lays every room out, fills the map from
 the corners and weighs it, in a few minutes. `look/light-again-weigh…` only counts: `light.mjs --weigh [rooms]` says from the layout what each room will weigh
 and how full its map is (1.74 bytes a point, 0.66 for its coarser copies, 19 a corner of stone, as measured), and the unit tests run beside it. Fetch the result from the run (`.github/workflows/light.yml`). For one new stand,
 `scripts/world/bake.mjs --probes` traces only the light where things stand.
@@ -146,7 +147,7 @@ open, and a jump waits for the room it lands in. The lightest setting takes maps
 Every picture lies there in two files: its finest points, and all the coarser copies, which are the lighter setting's whole picture. The others fetch both and put them together.
 
 A stone that stands many times in a room (the hall's pillars) is one model, drawn finer the nearer it is: a room's file exports `REPEATS`
-(`scripts/world/pillar.mjs` says what each kind must bring). Sheets of carving are numbered in `TILE` there; each room packs only those its stone names.
+(`scripts/world/pillar.mjs` says what each kind must bring). The hall has eight kinds, dealt so that no two neighbours are alike (`KINDS`, `STANDING`). Sheets of carving are numbered in `TILE` there; each room packs only those its stone names.
 
 What is not drawn, because it would not be seen: rooms and pools behind walls (`SEES`) or whose doorway is not in the picture (`OPENINGS`), blocks of a
 room outside the picture, and stone hidden by other stone (the walls' distance is drawn first). Works behind stone are drawn: asking the graphics chip
