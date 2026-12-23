@@ -309,6 +309,8 @@ export const BLOCKS: [number, number, number, number, number, number][] = [[74.6
 
 /** The evening beam through the nave's horseshoe window: nearly level, so it runs the whole room to the stupa. */
 export const NAVE_BEAM: Vec3 = sunDir(270, 7.2)
+/** The Nave's round window at its outer mouth, where the evening comes in; it runs through to NAVE.x0. */
+export const WINDOW = { x: COURT.x, y: NAVE.windowY, z: NAVE.zc, r: NAVE.windowR }
 /** Carved screens in the hall's side walls: light falls through them on to the floor. */
 export const JALI = { z: [-64, -82], half: 2.3, y0: 1.5, y1: 7.1, pitch: 0.62, bar: 0.17, slope: 0.62 }
 
