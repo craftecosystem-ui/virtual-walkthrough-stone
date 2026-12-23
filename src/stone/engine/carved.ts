@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import type { Tier } from '../state'
+import type { Tier } from './state'
 
 type U = Record<string, THREE.IUniform>
 export interface Lit {
