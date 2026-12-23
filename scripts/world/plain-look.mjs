@@ -13,19 +13,19 @@ import { KIND, plain } from './plain.ts'
 import * as P from '../../src/stone/world/plan.ts'
 
 const on = (r, az) => [P.C1[0] + r * Math.sin((az * Math.PI) / 180), P.C1[1] - r * Math.cos((az * Math.PI) / 180)], [WX, WZ] = P.inWing('workshop', 54.5), [BX, BZ] = P.inWing('bazaar', 54.5)
-/** at: x, z, compass yaw, pitch and floor, as everywhere; `eye` metres above it. people: x, z, floor. cut: the stone beyond a plane taken away, [axis, place]; flat: drawn to scale, `flat` metres wide. */
+/** at: x, z, compass yaw, pitch and floor, as everywhere; seen from the eye of a visitor. light: the eye settled on what is brighter. people: x, z, floor. cut: the stone beyond a plane taken away, [axis, place]; flat: drawn to scale, `flat` metres wide. */
 export const VIEWS = {
-  approach: { at: [P.cleftX(78), 78, 0, 6, 0], lens: 66, people: [[P.cleftX(66) + 0.8, 66, 0]] },
-  door: { at: [0, 48.5, 0, 15, 0], lens: 72, people: [[-2.4, 33, 0], [3, 24, 0], [-9, 16, 0]] },
+  approach: { at: [P.cleftX(66), 66, 12, 9, 1], lens: 70, people: [[P.cleftX(57), 57, 0]] },
+  door: { at: [0, 48.5, 0, 15, 0], lens: 72, light: 0.62, people: [[-2.4, 33, 0], [3, 24, 0], [-9, 16, 0]] },
   court: { at: [-27, 21, 47, 13, 0], lens: 74, people: [[-14, 14, 0], [-13.2, 13.4, 0], [14, 14, 0], [0, 17, 0]] },
   ring: { at: [...on(46.5, 197), 287, 1, 0], lens: 68, people: [[...on(47, 212), 0], [...on(46, 222), 0]] },
   'upper-walk': { at: [...on(46.6, 197), 287, 0, P.RING.up], lens: 68, people: [[...on(47.2, 212), P.RING.up], [...on(45, 220), P.RING.up]] },
   'upper-out': { at: [...on(45.5, 202.5), 22.5, 4, P.RING.up], lens: 76, sun: 'gold', people: [[...on(41, 199), P.RING.up], [0, -36, P.RING.up], [-10, 17, 0]] },
   bridge: { at: [0, -45.5, 180, 6, P.RING.up], lens: 70, people: [[0.4, -27, 7.8], [-0.4, -36, P.RING.up]] },
   'bridge-below': { at: [-19, -31, 118, 11, 0], lens: 72, people: [[0.4, -27, 7.8], [-8, -28, 0]] },
-  'nave-door': { at: [...on(47, 67.5), 90, 6, 0], lens: 62, sun: 'gold', people: [[60, P.NAVE.zc - 1, 0], [74, P.NAVE.zc + 1, 0]] },
+  'nave-door': { at: [43.2, P.NAVE.zc, 90, 6, 0], lens: 62, sun: 'gold', people: [[60, P.NAVE.zc - 1, 0], [74, P.NAVE.zc + 1, 0]] },
   nave: { at: [55, P.NAVE.zc, 90, 6, 0], lens: 64, sun: 'gold', people: [[66, P.NAVE.zc - 1.6, 0], [84, P.NAVE.zc + 1, 0]] },
-  white: { at: [...on(61.5, 263), 350, 4, 0], lens: 68, people: [[...on(61, 272), 0], [...on(64, 281), 0]] },
+  white: { at: [...on(61, 267.5), 4, 4, 0], lens: 68, people: [[...on(61, 272), 0], [...on(64, 281), 0]] },
   workshop: { at: [WX, WZ, P.SIDE.workshop, 4, 0], lens: 68, people: [[...P.inWing('workshop', 64, 1), 0], [...P.inWing('workshop', 78, -1), 0]] },
   bazaar: { at: [BX, BZ, P.SIDE.bazaar, 4, 0], lens: 68, people: [[...P.inWing('bazaar', 64, 1), 0], [...P.inWing('bazaar', 78, -1), 0]] },
   above: { at: [58, 96, 330, -44, 98], lens: 58 },
@@ -41,13 +41,14 @@ COLOUR[WHITE] = [0.86, 0.85, 0.82]; COLOUR[MAN] = [0.1, 0.09, 0.11]
 
 async function body() {
   const { bundledContent } = await import('../../src/stone/content/seed.ts'), { dimsOf, standUnder } = await import('../../src/stone/content/fit.ts'), { placesOf } = await import('../../src/stone/world/twins.ts')
-  const all = bundledContent().pieces, stands = all.flatMap((p) => placesOf(p, all).map((s) => { const d = dimsOf(p), k = d ? p.height / d.h / 2 /* plain() takes half sizes */ : 0, a = ((p.turn ?? 0) * Math.PI) / 180, c = Math.abs(Math.cos(a)) * k, n = Math.abs(Math.sin(a)) * k; return { x: s.x, z: s.z, yaw: s.yaw, y: s.y, zone: s.zone, ...standUnder(p, s), tall: p.height, wide: d ? d.w * c + d.d * n : s.r, deep: d ? d.w * n + d.d * c : s.r } }))
-  const m = plain({ leaf: 0.1, stands }), people = Object.values(VIEWS).flatMap((v) => v.people ?? []), man = []
+  const all = bundledContent().pieces, stands = all.flatMap((p) => placesOf(p, all).map((s) => { const d = dimsOf(p), k = d ? p.height / d.h / 2 : 0, a = ((p.turn ?? 0) * Math.PI) / 180, c = Math.abs(Math.cos(a)) * k, n = Math.abs(Math.sin(a)) * k; return { x: s.x, z: s.z, yaw: s.yaw, y: s.y, zone: s.zone, ...standUnder(p, s), tall: p.height, wide: d ? d.w * c + d.d * n : s.r, deep: d ? d.w * n + d.d * c : s.r } })), blocks = [], what = []
+  const m = plain({ leaf: 0.1 }), people = Object.values(VIEWS).flatMap((v) => v.people ?? []), man = []
   for (const [x, z, y] of people) for (const [g, at] of [[new THREE.CylinderGeometry(0.2, 0.13, 1.42, 10), 0.71], [new THREE.SphereGeometry(0.115, 10, 8), 1.585]]) { const f = P.groundY(x, z, y + 0.4), q = (g.toNonIndexed()).translate(x, f + at, z).attributes.position.array; for (const v of q) man.push(v) }
-  const share = (A, a) => { const s = new A(new SharedArrayBuffer(a.length * A.BYTES_PER_ELEMENT)); s.set(a); return s }, n0 = m.idx ? m.idx.length / 3 : m.pos.length / 9, pos = new Float32Array(n0 * 9 + man.length)
+  for (const s of stands) { const f = P.groundY(s.x, s.z, s.y), a = (s.yaw * Math.PI) / 180, put = (w, d, y0, y1, k) => { if (y1 > y0 + 0.02) for (const v of new THREE.BoxGeometry(2 * w, y1 - y0, 2 * d).toNonIndexed().rotateY(-a).translate(s.x, (y0 + y1) / 2, s.z).attributes.position.array) { if (blocks.length % 9 === 0) what.push(k); blocks.push(v) } }; put(s.along, s.across, f, s.y, KIND.stand); put(s.wide, s.deep, s.y, s.y + s.tall, KIND.work) }
+  const share = (A, a) => { const s = new A(new SharedArrayBuffer(a.length * A.BYTES_PER_ELEMENT)); s.set(a); return s }, n0 = m.idx ? m.idx.length / 3 : m.pos.length / 9, pos = new Float32Array(n0 * 9 + blocks.length + man.length)
   for (let i = 0; i < n0 * 3; i++) { const j = m.idx ? m.idx[i] : i; for (let c = 0; c < 3; c++) pos[i * 3 + c] = m.pos[j * 3 + c] }
-  pos.set(man, n0 * 9); const kind = new Uint8Array(pos.length / 9).fill(MAN); for (let t = 0; t < n0; t++) kind[t] = m.own[t] === 'marble' && m.kind[t] < KIND.skin ? WHITE : m.kind[t]
-  return { pos: share(Float32Array, pos), kind: share(Uint8Array, kind) }
+  pos.set(blocks, n0 * 9); pos.set(man, n0 * 9 + blocks.length); const kind = new Uint8Array(pos.length / 9).fill(MAN); for (let t = 0; t < n0; t++) kind[t] = m.own[t] === 'marble' && m.kind[t] < KIND.skin ? WHITE : m.kind[t]
+  kind.set(what, n0); return { pos: share(Float32Array, pos), kind: share(Uint8Array, kind) }
 }
 
 function trace({ pos, kind, name, W, H, spp, from, step }) {
@@ -57,7 +58,7 @@ function trace({ pos, kind, name, W, H, spp, from, step }) {
   const first = (o, d, side = THREE.DoubleSide, far = 900) => { ray.origin.copy(o); ray.direction.copy(d); return bvh.raycastFirst(ray, side, 0, far) }, whose = (h) => kind[ix ? Math.floor(ix[h.faceIndex * 3] / 3) : h.faceIndex]
   const sunD = new THREE.Vector3(), lit = (p, n) => { sunD.set(S[0] + (rnd() - 0.5) * 0.012, S[1] + (rnd() - 0.5) * 0.012, S[2] + (rnd() - 0.5) * 0.012).normalize(); const c = n.dot(sunD); if (c <= 0) return 0; return first(q.copy(p).addScaledVector(n, 0.004), sunD) ? 0 : c }
   const eye = new THREE.Vector3(), f = new THREE.Vector3(), r = new THREE.Vector3(), tan = v.flat ? 0 : Math.tan((v.lens * Math.PI) / 360)
-  if (v.at) { const [x, z, yaw, pitch, y] = v.at, a = (yaw * Math.PI) / 180, e = (pitch * Math.PI) / 180; eye.set(x, y + (v.at[4] > 40 ? 0 : P.EYE), z); f.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); r.set(Math.cos(a), 0, Math.sin(a)); up.crossVectors(r, f) }
+  if (v.at) { const [x, z, yaw, pitch, y] = v.at, a = (yaw * Math.PI) / 180, e = (pitch * Math.PI) / 180; eye.set(x, y > 40 ? y : P.groundY(x, z, y + 1) + P.EYE, z); f.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); r.set(Math.cos(a), 0, Math.sin(a)); up.crossVectors(r, f) }
   else { const k = v.cut[0]; if (k === 'y') { f.set(0, -1, 0); r.set(1, 0, 0); up.set(0, 0, -1) } else if (k === 'x') { f.set(1, 0, 0); r.set(0, 0, 1); up.set(0, 1, 0) } else { f.set(0, 0, -1); r.set(1, 0, 0); up.set(0, 1, 0) } }
   const o = new THREE.Vector3(), d = new THREE.Vector3(), p = new THREE.Vector3(), nn = new THREE.Vector3(), h2 = new THREE.Vector3(), out = []
   /** What comes back from a point: [r, g, b]. */
@@ -120,7 +121,7 @@ else {
     const rows = (await Promise.all([...Array(n)].map((_, i) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { ...b, name, W, H, spp, from: i, step: n }, execArgv: process.execArgv }); w.on('message', ok); w.on('error', no) })))).flat()
     for (const [y, r] of rows) raw.set(r, y * W * 3)
     const bright = []; for (let i = 0; i < raw.length; i += 3 * 7) bright.push(raw[i] * 0.3 + raw[i + 1] * 0.6 + raw[i + 2] * 0.1); bright.sort((a, b) => a - b)
-    const gain = Math.min(v.flat ? 1.9 : 1.6, 0.85 / bright[Math.floor(bright.length * (v.flat ? 0.97 : 0.95))]); for (let i = 0; i < raw.length; i++) img[i] = tone(raw[i] * gain) // as an eye would settle
+    const gain = (v.light ?? 1) * Math.min(v.flat ? 1.9 : 1.6, 0.85 / bright[Math.floor(bright.length * (v.flat ? 0.97 : 0.95))]); for (let i = 0; i < raw.length; i++) img[i] = tone(raw[i] * gain) // as an eye would settle
     await sharp(img, { raw: { width: W, height: H, channels: 3 } }).composite(v.flat ? [{ input: over(name, W, H) }] : []).png().toFile(path.join(dir, `${name}.png`)); console.log(name, `${W} × ${H}`, `${((Date.now() - t) / 1000).toFixed(0)} s`)
   }
 }

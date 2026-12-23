@@ -74,7 +74,7 @@ export const ZONES: Zone[] = [
   { id: 'upper', name: 'The Upper Walk', line: 'The same circle, one storey nearer the sky', arrive: stood(on1(45, 180), 0), floor: RING.up },
   { id: 'hall', name: 'Hall of Pillars', line: 'Sixty-four pillars left standing in the dark', arrive: [0, -58.5, 0], floor: 0 },
   { id: 'nave', name: 'The Nave', line: 'Stone that remembers being timber', arrive: stood([55, NAVE.zc], 90), floor: 0 },
-  { id: 'marble', name: 'The White Gallery', line: 'From the Nile to the Atlantic', arrive: stood(on1(61.5, 263), 350), floor: 0 },
+  { id: 'marble', name: 'The White Gallery', line: 'From the Nile to the Atlantic', arrive: stood(on1(61, 267.5), 4), floor: 0 },
   { id: 'workshop', name: 'The Workshop', line: 'How a block becomes a figure', arrive: stood(inWing('workshop', 54.5), SIDE.workshop), floor: 0 },
   { id: 'bazaar', name: 'The Bazaar', line: 'The workshop’s own collection', arrive: stood(inWing('bazaar', 54.5), SIDE.bazaar), floor: 0 },
   { id: 'stepwell', name: 'The Descent', line: 'Down to the water, across the ocean', arrive: [0, -124, 0], floor: 0 },

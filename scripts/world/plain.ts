@@ -18,7 +18,7 @@ interface Cut { zone: P.ZoneId; out: Outline; lo: High; /** Infinity: open to th
 interface Mass { zone: P.ZoneId; out: Outline; lo: High; hi: High; kind: number; bent?: boolean }
 
 const flat = (v: number): High => () => v, SKY = 400, { C1 } = P
-export function plain({ leaf = 0.05, stands = false }: { /** the finest tile, metres */ leaf?: number; /** with the stands, and a plain block for every work */ stands?: boolean | readonly { x: number; z: number; yaw: number; y: number; along: number; across: number; tall: number; wide: number; deep: number; zone: P.ZoneId }[] } = {}): Plain {
+export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: number } = {}): Plain {
   const cuts: Cut[] = [], mass: Mass[] = [], L = P.LAYOUT
   const cut = (zone: P.ZoneId, shape: Shape, lo: number | High, hi: number | High, o: Partial<Cut> = {}) => cuts.push({ zone, out: outline(shape), lo: typeof lo === 'number' ? flat(lo) : lo, hi: typeof hi === 'number' ? flat(hi) : hi, ...o })
   const put = (zone: P.ZoneId, shape: Shape, lo: number | High, hi: number | High, kind: number = KIND.pillar, bent = false) => mass.push({ zone, out: outline(shape), lo: typeof lo === 'number' ? flat(lo) : lo, hi: typeof hi === 'number' ? flat(hi) : hi, kind, bent })
@@ -64,6 +64,7 @@ export function plain({ leaf = 0.05, stands = false }: { /** the finest tile, me
   { const f = L.rooms.find((r) => r.id === 'flight')!; put('stepwell', f.shape, W.bed, f.y as High, KIND.floor, true) }
   for (const [x, z] of P.PILLARS) put('hall', block(x, z, 0.75), 0, P.HALL.h, KIND.pillar)
   for (const [x, z] of P.NAVE_COLS) put('nave', disc(x, z, 0.5), 0, 7.6)
+  for (const k of [-1, 1]) put('nave', block((P.NAVE.x0 + P.NAVE.x1) / 2, P.NAVE.zc + k * P.NAVE.col, (P.NAVE.x1 - P.NAVE.x0) / 2, 0.35), 7.2, 11.8) // the beam that carries the vault
   for (const [x, z] of P.CLOISTER) put('ring', disc(x, z, 0.42), 0, P.RING.h)
   for (const [x, z] of P.PORTAL) put('court', block(x, z, 0.8), 0, 9)
   put('nave', disc(P.STUPA.x, P.STUPA.z, P.STUPA.r), 0, (x, z) => 1.9 + Math.sqrt(Math.max(0, P.STUPA.r ** 2 - Math.hypot(x - P.STUPA.x, z - P.STUPA.z) ** 2)), KIND.pillar, true)
@@ -72,10 +73,6 @@ export function plain({ leaf = 0.05, stands = false }: { /** the finest tile, me
   { const C = P.COLOSSUS, x = C.base; put('colossus', box(x, C.zc - C.baseHalf, C.back, C.zc + C.baseHalf), 0, C.baseH); const t = C.tall / 15; put('colossus', box(x + 0.6, C.zc - 5.6 * t, x + 6, C.zc + 5.6 * t), C.baseH, C.baseH + 3.2 * t, KIND.work); put('colossus', box(x + 2.6, C.zc - 3 * t, x + 6, C.zc + 3 * t), C.baseH + 3.2 * t, C.baseH + 11 * t, KIND.work); put('colossus', disc(x + 4.2, C.zc, 1.6 * t), C.baseH + 11 * t, C.baseH + 15 * t, KIND.work) }
   for (const s of [-1, 1]) put('stepwell', box(s * 7.6 - 1, W.zc - W.half, s * 7.6 + 1, W.zc - W.half + 2.6), 0, P.FALL.ledgeY); put('stepwell', box(-9, W.zc - W.half, 9, W.zc - W.half + P.FALL.ledge), P.FALL.ledgeY, P.FALL.ledgeY + 0.9)
   for (const b of P.BENCHES) { const s = L.solids!.find((q) => q.shape.k === 'poly' && near(q.shape.p, b.x, b.z)); if (s) put(b.zone, s.shape, b.y, b.y + P.BENCH.h, KIND.bench) }
-  if (Array.isArray(stands)) for (const s of stands) {
-    const y = P.groundY(s.x, s.z, s.y), a = (s.yaw * Math.PI) / 180, slab = (w: number, d: number): Shape => ({ k: 'strip', p: [s.x - Math.cos(a) * w, s.z - Math.sin(a) * w], q: [s.x + Math.cos(a) * w, s.z + Math.sin(a) * w], w: 2 * d })
-    if (s.y > y + 0.02) put(s.zone, slab(s.along, s.across), y, s.y, KIND.stand); put(s.zone, slab(s.wide, s.deep), s.y, s.y + s.tall, KIND.work)
-  }
 
   /* --------------------------------------------------------------- the stone */
   const CELL = 6, grid = new Map<string, { cuts: Cut[]; mass: Mass[] }>()
@@ -114,7 +111,9 @@ export function plain({ leaf = 0.05, stands = false }: { /** the finest tile, me
     const tall = Math.max(...[0, 0.5, 1].map((k) => { const x = a[0] + (b[0] - a[0]) * k, z = a[1] + (b[1] - a[1]) * k; return hi(x, z, nx, nz) - lo(x, z) })); if (!(tall > 0)) return
     lay(Math.max(1, Math.ceil(l / (bent ? 0.5 : 2.5))), Math.ceil(tall / 2.5), l, tall, (u, v) => { const x = a[0] + (b[0] - a[0]) * u, z = a[1] + (b[1] - a[1]) * u, y0 = lo(x, z), y1 = Math.max(y0, hi(x, z, nx, nz)); return [x, y0 + (y1 - y0) * v, z] }, (p) => keep(p, [p[0] + nx * E, p[1], p[2] + nz * E]), () => [-nx * side, 0, -nz * side], zone, kind)
   }) }
-  const known = new Map<number, number>(), skin: High = (x, z) => { const k = Math.round((x + 300) * 200) * 200000 + Math.round((z + 300) * 200); let y = known.get(k); if (y === undefined) known.set(k, (y = P.mountainY(x, z))); return y }
+  // The skin is flat between its corners a metre apart, however finely it is split along an edge: so no crack opens where large tiles meet small ones.
+  const known = new Map<number, number>(), corner = (i: number, j: number) => { const k = (i + 5000) * 10000 + j + 5000; let y = known.get(k); if (y === undefined) known.set(k, (y = P.mountainY(i, j))); return y }
+  const skin: High = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = corner(i, j), b = corner(i + 1, j + 1); return u >= v ? a + u * (corner(i + 1, j) - a) + v * (b - corner(i + 1, j)) : a + v * (corner(i, j + 1) - a) + u * (b - corner(i, j + 1)) }
   for (const c of cuts) {
     const mine = (x: number, y: number, z: number) => c.inner || !inMass(x, y, z)
     sheet(c.out, c.lo, !!c.bent, ([x, y, z]) => mine(x, y + E, z) && !air(x, y - E, z), UP, c.zone, KIND.floor)
@@ -139,7 +138,7 @@ export function plain({ leaf = 0.05, stands = false }: { /** the finest tile, me
   }
 
   /* ----------------------------------------------------------- the mountain */
-  { const open = cuts.filter((c) => { const b = c.out.box; return c.hi((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) >= SKY }), x0 = -190, x1 = 210, z0 = P.COUNTRY.z0, z1 = 190; lay(Math.ceil((x1 - x0) / 2), Math.ceil((z1 - z0) / 2), x1 - x0, z1 - z0, (u, v) => { const x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * v; return [x, skin(x, z), z] }, ([x, y, z]) => !open.some((c) => c.out.holds(x, z)) && !inStair(x, y - 0.2, z), () => UP, 'terrain', KIND.skin) }
+  { const open = cuts.filter((c) => { const b = c.out.box; return c.hi((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) >= SKY }), x0 = -190, x1 = 210, z0 = P.COUNTRY.z0, z1 = 190; lay(x1 - x0, z1 - z0, x1 - x0, z1 - z0, (u, v) => { const x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * v; return [x, skin(x, z), z] }, ([x, y, z]) => !open.some((c) => c.out.holds(x, z)) && !inStair(x, y - 0.2, z), () => UP, 'terrain', KIND.skin) }
   return { air, pos: new Float32Array(pos), idx: new Uint32Array(pos.length / 3).map((_, i) => i), own, kind: Uint8Array.from(kinds) }
 }
 const near = (p: readonly Pt[], x: number, z: number) => p.length === 4 && Math.hypot((p[0][0] + p[2][0]) / 2 - x, (p[0][1] + p[2][1]) / 2 - z) < 0.05
