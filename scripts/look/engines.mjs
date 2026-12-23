@@ -33,10 +33,13 @@ for (const [size, options] of [['desk', { viewport: { width: 1360, height: 850 }
   try {
     await p.goto(base + '/gallery?hour=day&lang=en&nolive&noanalytics', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(1200); await p.screenshot({ path: path.join(out, `${engine}-${size}-loading.jpg`), type: 'jpeg', quality: 80 })
     await p.waitForFunction(() => window.__museum?.store.getState().stage === 'ready', null, { timeout: 120000, polling: 300 }); await p.waitForTimeout(1500); await p.screenshot({ path: path.join(out, `${engine}-${size}-door.jpg`), type: 'jpeg', quality: 80 })
+    say(!errors.length, `nothing goes wrong while it loads, on a ${size}`, errors.slice(0, 3).join(' | '))
+    p.on('framenavigated', (f) => { if (f === p.mainFrame()) errors.length = 0 }) // leaving cuts the first visit's downloads short: that is not a fault of the second
     await p.goto(base + '/gallery?hour=day&lang=en&nolive&noanalytics&autostart&noarrival', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', null, { timeout: 120000, polling: 300 }); await p.waitForTimeout(4000)
     const z = await p.evaluate(() => window.__museum.engine.visitor.pos.z); await p.keyboard.down('KeyW'); await p.waitForTimeout(1500); await p.keyboard.up('KeyW'); const far = await p.evaluate((z) => Math.abs(window.__museum.engine.visitor.pos.z - z), z)
     say(far > 0.8, `the museum opens and one can walk, on a ${size}`, far.toFixed(1) + ' m'); await p.screenshot({ path: path.join(out, `${engine}-${size}-inside.jpg`), type: 'jpeg', quality: 82 })
     await p.evaluate(() => window.__museum.engine.openPiece('durga')); await p.waitForTimeout(4000); await p.screenshot({ path: path.join(out, `${engine}-${size}-work.jpg`), type: 'jpeg', quality: 82 })
+    say(!errors.length, `nothing goes wrong inside, on a ${size}`, errors.slice(0, 3).join(' | '))
   } catch (e) {
     const about = p.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'), d = g?.getExtension('WEBGL_debug_renderer_info'); return { gpu: g ? String(g.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : g.RENDERER)) : 'none', said: document.querySelector('.st-door')?.textContent, waiting: [...window.waiting.values()].filter((u) => !/body$/.test(u)).slice(0, 8), worker: !!navigator.serviceWorker?.controller } })
     console.log('      about:', JSON.stringify(await Promise.race([about, new Promise((r) => setTimeout(() => r('the page does not answer: its main thread is busy'), 15000))]).catch((x) => x.message)))

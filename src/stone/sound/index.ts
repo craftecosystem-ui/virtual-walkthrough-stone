@@ -29,6 +29,12 @@ const db = (d: number) => 10 ** (d / 20)
 const SKY: Record<RoomId, number> = { cleft: 1, court: 0.62, stepwell: 0.7, hall: 0.10, nave: 0.07, marble: 0.05, workshop: 0.06, bazaar: 0.06, rotunda: 0.05, sanctum: 0.012, rim: 1 }
 const WIND: Record<Hour, number> = { day: 0.75, gold: 1, night: 0.4 }
 
+/** How far a room's own steady sounds are raised, measured on the finished mix: a quiet room should still be heard on a laptop. The well has
+ *  its river and the sanctum is meant to be almost silent, so those two stay. Steps, splashes and tools are not touched. */
+const LIFT: Record<RoomId, number> = { cleft: 1.6, court: 1.6, stepwell: 1, hall: 1.8, nave: 1.8, marble: 1.8, workshop: 1.8, bazaar: 2, rotunda: 1.8, sanctum: 1, rim: 1.4 }
+/** The air of a room under a roof, on top of the wind that finds its way in. */
+const AIR_IN: Record<RoomId, number> = { cleft: 1.4, court: 1.5, stepwell: 1, hall: 3, nave: 3.5, marble: 4, workshop: 4, bazaar: 5, rotunda: 3, sanctum: 1, rim: 1.2 }
+
 export class Soundscape {
   private ctx: BaseAudioContext | null = null
   private master!: GainNode
@@ -156,7 +162,7 @@ export class Soundscape {
       const { v } = q, h = hear(me, room, v.at, v.room), hr = v.hours?.[l.hour] ?? 1
       if (!h || h.dist > v.reach || hr === 0) { if (q.on) { q.dry.gain.setTargetAtTime(0, t, 0.3); q.send.gain.setTargetAtTime(0, t, 0.3); if (q.dry.gain.value < 1e-4) this.wire(q, false) } continue }
       if (!q.on) this.wire(q, true)
-      const amp = v.level * hr * db(-h.low), near = Math.hypot(h.dist, v.wide), edge = Math.min(1, (v.reach - h.dist) / (v.reach * 0.25))
+      const amp = v.level * LIFT[v.room] * hr * db(-h.low), near = Math.hypot(h.dist, v.wide), edge = Math.min(1, (v.reach - h.dist) / (v.reach * 0.25))
       q.dry.gain.setTargetAtTime((amp / near) * edge, t, tau); q.send.gain.setTargetAtTime(amp * h.send * edge, t, tau)
       q.shelf.gain.setTargetAtTime(Math.max(-40, h.low - h.high - 4.34 * AIR[5] * h.dist), t, tau)
       this.place(q.pan, h.at, l, tau)
@@ -164,7 +170,7 @@ export class Soundscape {
     // wind: wanders by itself, stronger under open sky, high up, and in the narrow of the cleft
     this.gust += (0.5 + 0.5 * Math.sin(this.clock * 0.21 + 1.7 * Math.sin(this.clock * 0.083)) * Math.sin(this.clock * 0.047 + 1) - this.gust) * 0.05
     const high = Math.min(1, Math.max(0, (l.y - 10) / 40)), w = (SKY[room] * (1 - high) + 1.25 * high) * WIND[l.hour] * (0.45 + 0.9 * this.gust)
-    this.wind.forEach((q, k) => { q.g.gain.setTargetAtTime(0.30 * w * (k ? 0.92 : 1), t, 0.5); q.f.frequency.setTargetAtTime(260 + 900 * w, t, 0.5) })
+    this.wind.forEach((q, k) => { q.g.gain.setTargetAtTime(0.30 * AIR_IN[room] * w * (k ? 0.92 : 1), t, 0.5); q.f.frequency.setTargetAtTime(260 + 900 * w, t, 0.5) })
     if (this.one && l.hour !== 'night' && t > this.nextBird) { this.nextBird = t + (l.hour === 'day' ? 9 : 16) + Math.random() * 24; if (SKY[room] > 0.03 && this.running !== false) this.bird(l, room) }
   }
   /** Silent voices are unplugged, so they cost nothing. */

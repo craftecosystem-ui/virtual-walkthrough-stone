@@ -18,7 +18,7 @@ export function InRoom({ piece }: { piece: Piece }) {
   const [can, setCan] = useState<Way>(null), [state, setState] = useState<'idle' | 'busy' | 'looking' | 'found' | 'placed' | 'failed'>('idle'), [file, setFile] = useState(''), [size, setSize] = useState(() => Math.min(piece.height, 0.45)), root = useRef<HTMLDivElement>(null), room = useRef<Room | null>(null), { t } = useT()
   useEffect(() => { let on = true; void way().then((w) => { if (on) setCan(w) }); return () => { on = false; room.current?.end() } }, [])
   useEffect(() => () => { if (file) URL.revokeObjectURL(file) }, [file])
-  if (!can || !piece.license || BY_PERMISSION.some((id) => piece.id.startsWith(id))) return null
+  if (!can || !piece.license || BY_PERMISSION.includes(piece.id)) return null
   const inside = state === 'looking' || state === 'found' || state === 'placed'
   const go = async () => {
     setState('busy')

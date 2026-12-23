@@ -30,8 +30,9 @@ const REVALIDATE_MS = 6 * 60 * 60 * 1000
 
 const IMMUTABLE_PREFIXES = ['/_next/static/', '/fonts/', '/videos/']
 const SWR_PREFIXES = ['/artworks/', '/models/', '/textures/', '/decor/', '/brand/', '/audio/']
-/** Sculptures are sent on to another address. Firefox never finishes such a request once a worker has touched it, and the museum
-    would not open; so they are left to the browser and its own cache. */
+/** Sculptures are sent on to another address. When this worker handled them, one such request
+    was seen never to finish in Firefox and the museum did not open; so they are left to the browser and its own cache. Without a
+    connection the pages open, the sculptures do not. */
 const SENT_ON = '/pieces/'
 /** Rooms carry a content hash in their name; the manifest that names them must always be fresh. */
 const ROOM = /^\/world\/[\w-]+\.[0-9a-f]{8}\.glb$/
