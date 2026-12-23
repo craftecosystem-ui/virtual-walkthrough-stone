@@ -45,7 +45,9 @@ const area2 = (m) => { let s = 0; for (let t = 0; t < m.idx.length; t += 3) { co
 
 /** Each material's share of a level's picture: the same number of texels to the square metre everywhere, no larger than the source. */
 function share(set, budget, size) {
-  const S = set.map((s) => size(s)), scale = (K) => set.map((s, i) => (S[i] ? Math.min(1, Math.sqrt((K * s.a3) / (Math.max(s.a2, 1e-4) * S[i][0] * S[i][1]))) : 0)), sum = (f) => f.reduce((n, v, i) => n + (S[i] ? v * v * S[i][0] * S[i][1] : 0), 0)
+  // stone to the texel; a small patch with next to no photograph of its own is measured as the main body is, or it would take the whole budget
+  const S = set.map((s) => size(s)), raw = set.map((s, i) => (S[i] ? s.a3 / (Math.max(s.a2, 1e-4) * S[i][0] * S[i][1]) : 0)), all = set.reduce((n, s) => n + (s?.a3 ?? 0), 0), main = raw[set.reduce((b, s, i) => (S[i] && (!S[b] || s.a3 > set[b].a3) ? i : b), 0)]
+  const need = raw.map((v, i) => (set[i] && set[i].a3 < all * 0.1 ? Math.min(v, main) : v)), scale = (K) => set.map((s, i) => (S[i] ? Math.min(1, Math.sqrt(K * need[i])) : 0)), sum = (f) => f.reduce((n, v, i) => n + (S[i] ? v * v * S[i][0] * S[i][1] : 0), 0)
   let lo = 0, hi = 1e12; for (let q = 0; q < 200; q++) { const m = lo ? Math.sqrt(lo * hi) : hi / 1e3; if (sum(scale(m)) > budget * budget) hi = m; else { if (lo === m) break; lo = m; if (hi / lo < 1.0001) break } if (!lo && hi < 1e-9) break }
   const f = scale(lo || hi); if (set.length === 1 && S[0]) f[0] = Math.min(1, budget / Math.max(...S[0]))
   return S.map((s, i) => s && s.map((v) => Math.max(8, Math.min(v, Math.round((v * f[i]) / 4) * 4))))
@@ -118,10 +120,10 @@ async function build(pc, alone = '') {
         const [w, h] = size[i], c = await pixels(x.pic.map.image, w, h); let mask = cover(g.uv, g.idx, w, h); if (PAD.has(pc.id)) mask = notBlack(c, w, h, mask)
         put(d, m, 'BaseColor', await paint(c, w, h, mask, L.q)); T.map = [...(T.map ?? []), `${w}x${h}`]
         if (name === 'full' && x.map) { const [nw, nh] = nsize[i], n = await pixels(x.pic.nrm.image, nw, nh); if (x.green > 0.08) for (let k = 1; k < n.length; k += 3) n[k] = 255 - n[k]; for (let k = 0; k < n.length; k += 3) { const a = n[k] / 127.5 - 1, b2 = n[k + 1] / 127.5 - 1, c2 = n[k + 2] / 127.5 - 1, l = Math.hypot(a, b2, c2) || 1; n[k] = Math.round((a / l) * 127.5 + 127.5); n[k + 1] = Math.round((b2 / l) * 127.5 + 127.5); n[k + 2] = Math.round((c2 / l) * 127.5 + 127.5) } put(d, m, 'Normal', await paint(n, nw, nh, cover(g.uv, g.idx, nw, nh), L.qn)); T.nrm = [...(T.nrm ?? []), `${nw}x${nh}`] }
-        if (L.rough && x.pic.rough) { // kept only where the shine really changes over the stone
+        if (L.rough && x.pic.rough) { // kept only where the shine changes over the stone, or is clearly more than the 0.74 the museum gives a work without one
           const [rw, rh] = share(set, L.rough, (y) => y.pic?.rough?.size)[i], r = await sharp(Buffer.from(x.pic.rough.image), { limitInputPixels: false }).resize(rw, rh, { fit: 'fill' }).ensureAlpha().raw().toBuffer(), mk = cover(g.uv, g.idx, rw, rh), o = new Uint8Array(rw * rh * 3); let a = 0, q = 0, n = 0
           for (let k = 0; k < mk.length; k++) { const v = x.pic.gloss ? 255 - r[k * 4 + 3] * x.pic.gloss : r[k * 4 + 1] * x.pic.rf; o[k * 3 + 1] = v; if (mk[k]) { a += v; q += v * v; n++ } }
-          const sd = Math.sqrt(Math.max(0, q / n - (a / n) ** 2)) / 255; T.roughSd = +sd.toFixed(3); if (sd > 0.05) { put(d, m, 'MetallicRoughness', await paint(o, rw, rh, mk, 88)); T.rough = [...(T.rough ?? []), `${rw}x${rh}`] }
+          const sd = Math.sqrt(Math.max(0, q / n - (a / n) ** 2)) / 255; T.roughSd = +sd.toFixed(3); T.roughMean = +(a / n / 255).toFixed(3); if (sd > 0.05 || a / n / 255 < 0.66) { put(d, m, 'MetallicRoughness', await paint(o, rw, rh, mk, 88)); T.rough = [...(T.rough ?? []), `${rw}x${rh}`] }
         }
         if (name === 'near' && (x.map || count(d) < count(doc) * 0.8)) {
           const [nw, nh] = nsize[i], W = nw * 2, H = nh * 2, own = x.map && (x.map.w === W && x.map.h === H ? x.map.d : await pixels(x.pic.nrm.image, W, H)); if (own && own !== x.map.d && x.green > 0.08) for (let k = 1; k < own.length; k += 3) own[k] = 255 - own[k]
