@@ -20,10 +20,10 @@ export function kudu(c, f, q, y, r, { mat = sandstone, name = null, near = true,
  * f: a face; q: the middle of the door; w, h: its opening; k: which one, so that no two are alike. lord: who sits over the lintel.
  * The jambs step back towards the opening, so that light catches every edge. Returns how high it reaches.
  */
-export function doorFrame(c, f, q, w, h, k, { lord = 'ganesha-h', mat = sandstone, big = 1, crown = k % 4, near = true } = {}) {
+export function doorFrame(c, f, q, w, h, k, { lord = 'ganesha-h', mat = sandstone, big = 1, crown = k % 4, near = true, into = 0.006 } = {}) {
   const n = 2 + (k % 2), W = 0.17 * big, o = { mat, step: 0.8, rough: 0.006, seed: k, ends: false }, strips = [['vine-a', 'vine-b', 'dancers'], ['vine-b', 'dancers', 'vine-a'], ['dancers', 'vine-a', 'vine-b']][k % 3]
-  for (let i = 0; i < n; i++) { const lap = i ? 0 : 0.006, a = w / 2 + i * W - lap, lo = h + i * W - lap, d = 0.05 + 0.055 * i * big, foot = 0.34 * big // the innermost stands a hair into the opening: its side and the wall's do not lie in one plane
-    for (const s of [-1, 1]) { const T = W + lap, m = q + s * (a + T / 2); run(c, f.round(m - T / 2, m + T / 2, d, -0.2, 0.012), [[0, 0], [0.03, 0], [0.03, foot * 0.8], [0, foot], [0, lo]].map(([x, y]) => [x, y, 1, 0]), { ...o, step: 9 }); vine(c, f, m, foot + 0.03, h - 0.02, W * 0.8, d, strips[i], mat, hash(k * 7 + i * 3 + s)) }
+  for (let i = 0; i < n; i++) { const lap = i ? 0 : into, a = w / 2 + i * W - lap, lo = h + i * W - lap, d = 0.05 + 0.055 * i * big, foot = 0.34 * big // the innermost stands a hair into the opening: its side and the wall's do not lie in one plane
+    for (const s of [-1, 1]) { const T = W + lap, m = q + s * (a + T / 2); run(c, f.round(m - T / 2, m + T / 2, d, -0.2, 0.012), [[0, 0], [0.03, 0], [0.03, foot * 0.8], [0, foot], [0, lo]].map(([x, y]) => [x, y, 1, 0]), { ...o, step: 9, rough: i ? o.rough : 0.002 }); vine(c, f, m, foot + 0.03, h - 0.02, W * 0.8, d, strips[i], mat, hash(k * 7 + i * 3 + s)) }
     const e = a + W + lap; run(c, f.round(q - e, q + e, d, -0.2), worn([[0, lo], [0, h + (i + 1) * W - 0.02], [-0.02, h + (i + 1) * W]], 0.01, 1), { ...o, band: { name: ['scroll-a', 'creeper', 'scroll-c'][(k + i) % 3], y0: h + i * W + 0.015, y1: h + (i + 1) * W - 0.02, raise: 0 } })
     c.quad(f.at(q - a, lo, d), f.at(q - a, lo, -0.2), f.at(q + a, lo, -0.2), f.at(q + a, lo, d), mat)
   }

@@ -54,7 +54,7 @@ function walls(c) {
     // the upper storey, a little smaller and in its own order
     if (kind === 0) shrineNiche(c, f, m, 7.95, 0.92, SEATED[(k * 3 + 5) % 8], { near: false, deep: 0.36, seed: k, gable: false, head: 'flat', fine: 0.045 }); else if (kind === 2) for (const s of [-1, 1]) kudu(c, f, m + s * 0.78, 7.72, 0.55, { near: false, seed: k + s }); else for (const s of [-1, 0, 1]) figure(c, STANDING_ONES[(k + s * 3 + 9) % 8], f.at(m + s * 0.92, 7.72, 0.004), f.R, f.F, 0.62, sandstone, { fine: 0.05, error: 0.012, deep: 0.8 })
   }
-  for (const g of doors) { const a = (g.span[0] + g.span[1]) / 2, f = new Face(on(H.r - 0.01, a - 9), on(H.r - 0.01, a + 9)), p = on(H.r, a); f.left = [p[0] - (f.R[0] * f.l) / 2, p[1] - (f.R[1] * f.l) / 2]; const big = g.door.w > 5; doorFrame(c, f, f.l / 2, g.door.w, g.door.h, a < 45 || a > 315 ? 1 : a < 135 ? 4 : a < 225 ? 3 : 6, { big: big ? 1.35 : 1.2, crown: big ? 1 : 2, lord: big ? 'ganesha-h' : a < 180 ? 'earth' : 'uma' }) }
+  for (const g of doors) { const a = (g.span[0] + (((g.span[1] - g.span[0]) % 360) + 360) % 360 / 2) % 360 /* the northern one lies across the zero */, f = new Face(on(H.r - 0.01, a - 9), on(H.r - 0.01, a + 9)), p = on(H.r, a); f.left = [p[0] - (f.R[0] * f.l) / 2, p[1] - (f.R[1] * f.l) / 2]; const big = g.door.w > 5; doorFrame(c, f, f.l / 2, g.door.w, g.door.h, a < 45 || a > 315 ? 1 : a < 135 ? 4 : a < 225 ? 3 : 6, { big: big ? 1.35 : 1.2, crown: big ? 1 : 2, lord: big ? 'ganesha-h' : a < 180 ? 'earth' : 'uma' }) }
   W.walls(c, ashlar)
 }
 /* ------------------------------------------------------------------ beams from ring to ring, and what lies between them */
