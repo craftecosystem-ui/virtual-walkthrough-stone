@@ -7,11 +7,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { jpeg, open, stand } from './browser.mjs'
+import { VIEWS } from './views-room.mjs'
 const [out = 'out', name = 'here', only] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true })
-const VIEWS = {
-  aisle: [[0, 1.7, -47.5], [0, 2.7, -80]], corner: [[6, 1.7, -58], [0, 3, -70]], side: [[-24.2, 1.7, -53], [-9, 3.2, -75]], screen: [[-14.8, 1.7, -69], [-27, 3.4, -63]],
-  close: [[4.75, 1.65, -60.6], [3.9, 1.62, -58.4]], foot: [[5.6, 1.1, -61.2], [3.6, 0.15, -58.9]], wall: [[-25.2, 1.65, -57.2], [-27, 1.5, -58.4]], up: [[6, 1.7, -61], [4.2, 9.4, -57]],
-}
 const HOOK = () => { // every byte asked of the graphics chip
   const G = WebGL2RenderingContext.prototype, mem = (window.MEM = { tex: 0, comp: 0, buf: 0, rb: 0, live: new Map() }), bpp = { 0x8058: 4, 0x8c43: 4, 0x881a: 8, 0x8814: 16, 0x81a6: 4, 0x81a5: 2, 0x8cac: 4, 0x1908: 4, 0x8229: 1, 0x822b: 2, 0x8236: 4, 0x823c: 8, 0x8d70: 16, 0x822e: 4, 0x8230: 8, 0x8c3a: 4, 0x8c3d: 4, 0x8d8e: 4 }, bound = new Map()
   const put = (k, o, n) => { if (!o) return; const was = mem.live.get(o) ?? 0; mem.live.set(o, n); mem[k] += n - was }

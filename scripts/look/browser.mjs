@@ -31,12 +31,12 @@ export async function open(tier = 'medium', { before = null, got = null } = {}) 
     r.setHeader('content-type', TYPE[path.extname(f)] ?? 'application/octet-stream'); fs.createReadStream(f).pipe(r)
   })
   await new Promise((k) => srv.listen(0, '127.0.0.1', k))
-  const win = process.platform === 'win32', b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, protocolTimeout: 300000, args: [...(win ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-shader-disk-cache'], defaultViewport: { width: 1440, height: 810 } })
+  const win = process.platform === 'win32', b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, protocolTimeout: Number(process.env.LOAD_MS ?? 300000), args: [...(win ? ['--use-angle=d3d11'] : []), ...(process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-shader-disk-cache'], defaultViewport: { width: 1440, height: 810 } })
   const p = await b.newPage(), close = async () => { await b.close(); srv.close() }
   p.on('console', (m) => { if (/Shader Error|not compiled/.test(m.text())) { console.log(m.text().slice(0, 900)); process.exitCode = 1 } }); p.on('pageerror', (x) => console.log('page error', x.message.slice(0, 400)))
   if (before) await p.evaluateOnNewDocument(before)
   await p.goto(`http://127.0.0.1:${srv.address().port}/?tier=${tier}`)
-  if (tier !== 'none') { await p.waitForFunction('window.S&&(S.ready||S.err)', { timeout: 120000, polling: 100 }); const err = await p.evaluate('S.err'); if (err) { await close(); throw new Error(err) } }
+  if (tier !== 'none') { await p.waitForFunction('window.S&&(S.ready||S.err)', { timeout: Number(process.env.LOAD_MS ?? 120000), polling: 100 }); const err = await p.evaluate('S.err'); if (err) { await close(); throw new Error(err) } }
   return { page: p, close }
 }
 /** Stand somewhere, let everything in sight finish loading, and hand back a JPEG. */
