@@ -20,7 +20,6 @@
    "hall",
    "marble",
    "nave",
-   "ring",
    "stepwell",
    "upper",
    "workshop"
@@ -95,7 +94,6 @@
    "cleft",
    "court",
    "hall",
-   "ring",
    "stepwell",
    "upper"
   ]
@@ -167,7 +165,6 @@
   "rooms": [
    "court",
    "hall",
-   "ring",
    "stepwell",
    "upper"
   ]
@@ -243,7 +240,6 @@
   "rooms": [
    "court",
    "hall",
-   "ring",
    "stepwell",
    "upper"
   ]
@@ -259,7 +255,6 @@
   "rooms": [
    "court",
    "hall",
-   "ring",
    "stepwell",
    "upper"
   ]
@@ -290,7 +285,6 @@
   "rooms": [
    "court",
    "hall",
-   "ring",
    "stepwell",
    "upper"
   ]
@@ -307,7 +301,6 @@
    "cleft",
    "court",
    "hall",
-   "ring",
    "stepwell",
    "upper"
   ]
@@ -342,10 +335,11 @@
    "cleft",
    "court",
    "hall",
+   "marble",
    "nave",
-   "ring",
    "stepwell",
-   "upper"
+   "upper",
+   "workshop"
   ]
  },
  "two-buddhas-stele": {
@@ -359,7 +353,6 @@
   "rooms": [
    "court",
    "hall",
-   "ring",
    "stepwell",
    "upper"
   ]
