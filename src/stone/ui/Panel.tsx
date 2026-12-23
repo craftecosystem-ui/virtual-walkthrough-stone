@@ -1,0 +1,86 @@
+'use client'
+/**
+ * Everything the museum offers, in one side panel. Rooms come from ZONES in world/plan.ts; the rest is the list ENTRIES below.
+ * To add a feature, add one line to ENTRIES. An entry is a row that does something (`go`), or a part of its own (`body`).
+ */
+import type { ComponentType, ReactNode } from 'react'
+import { useStone } from '../engine/state'
+import { useT, type Key } from '../i18n'
+import { useHunt } from '../games/hunt/store'
+import { HuntSection } from '../games/hunt/HuntSection'
+import { LiveSection, LiveTour } from '../live-visitors/Panels'
+import { useLive } from '../live-visitors/live'
+import { ZONES } from '../world/plan'
+import { enterHeadset, useHeadset } from '../xr/Headset'
+import { makeCard } from './Card'
+import { useDesk } from './desk'
+import { Drawer } from './Drawer'
+import { IconBook, IconCamera, IconCube, IconHeart, IconHelp, IconMap, IconTour, IconUser } from './icons'
+import { AtmospherePart, LampPart, MapPart, MomentsPart, QualityPart, SoundPart } from './Menus'
+import { SEALS } from './passport'
+import { copyLink, playFilm, saveView, setPage, visitRoom, visitSpot, visitStation, type Sheet } from './session'
+import { IconEye, IconLink, IconPassport, IconPeople, IconPicture, IconPin, IconTodo, IconVR, IconWorks } from './stoneIcons'
+import { useStamps } from './Todo'
+
+/** What an entry may ask about before it shows itself. */
+interface Now { online: boolean; user: boolean; headset: boolean; company: boolean; hunting: boolean; touring: boolean; kept: number; seals: number }
+interface Entry { id: string; in: Key; name: Key; icon?: ComponentType; key?: string; note?: (n: Now) => ReactNode; go?: () => void; body?: ComponentType; when?: (n: Now) => boolean }
+const open = (sheet: Sheet) => () => setPage({ sheet, kept: false }), away = (f: () => void) => () => { setPage({ sheet: null }); f() }
+/** The order here is the order in the panel; a new `in` makes a new section. */
+export const ENTRIES: Entry[] = [
+  { id: 'hunt', in: 'panel.now', name: 'panel.eye', body: HuntSection, when: (n) => n.hunting },
+  { id: 'tour', in: 'panel.now', name: 'live.title', body: LiveTour, when: (n) => n.touring },
+  { id: 'works', in: 'panel.see', name: 'bar.works', icon: IconWorks, key: 'L', go: open('works') },
+  { id: 'kept', in: 'panel.see', name: 'account.kept', icon: IconHeart, note: (n) => n.kept, go: () => setPage({ sheet: 'works', kept: true }), when: (n) => n.kept > 0 },
+  { id: 'todo', in: 'panel.see', name: 'todo.title', icon: IconTodo, key: 'T', go: open('todo') },
+  { id: 'eye', in: 'panel.see', name: 'panel.eye', icon: IconEye, go: () => visitStation('game-hunt'), when: (n) => !n.hunting },
+  { id: 'passport', in: 'panel.see', name: 'pass.title', icon: IconPassport, key: 'K', note: (n) => `${n.seals}/${SEALS.length}`, go: open('passport') },
+  { id: 'film', in: 'panel.see', name: 'hud.film', icon: IconTour, go: away(playFilm) },
+  { id: 'india', in: 'panel.see', name: 'panel.india', icon: IconPin, go: () => visitSpot(-15.5, 31.5, 180, 6) },
+  { id: 'plan', in: 'panel.see', name: 'map.full', icon: IconMap, key: 'Shift M', go: open('map') },
+  { id: 'light', in: 'hour.label', name: 'hour.label', body: AtmospherePart },
+  { id: 'lamp', in: 'hour.label', name: 'torch.carry', body: LampPart },
+  { id: 'quality', in: 'hud.qualityTitle', name: 'hud.qualityTitle', body: QualityPart },
+  { id: 'map', in: 'map.button', name: 'map.button', body: MapPart },
+  { id: 'sound', in: 'more.sound', name: 'more.sound', body: SoundPart },
+  { id: 'moments', in: 'again.title', name: 'again.title', body: MomentsPart },
+  { id: 'photo', in: 'more.take', name: 'help.photo', icon: IconCamera, key: 'P', go: () => setPage({ sheet: null, shoot: true }) },
+  { id: 'card', in: 'more.take', name: 'more.card', icon: IconPicture, go: () => void makeCard() },
+  { id: 'view', in: 'more.take', name: 'more.view', icon: IconCube, go: away(saveView) },
+  { id: 'link', in: 'more.take', name: 'more.link', icon: IconLink, go: away(() => void copyLink()) },
+  { id: 'live', in: 'panel.people', name: 'live.title', icon: IconPeople, go: open('live'), when: (n) => n.company },
+  { id: 'book', in: 'panel.people', name: 'book.title', icon: IconBook, key: 'G', go: open('book'), when: (n) => n.online },
+  { id: 'account', in: 'panel.people', name: 'account.in', icon: IconUser, go: open('account'), when: (n) => n.online && !n.user },
+  { id: 'headset', in: 'panel.people', name: 'vr.enter', icon: IconVR, go: () => void enterHeadset(), when: (n) => n.headset },
+  { id: 'help', in: 'panel.people', name: 'panel.help', icon: IconHelp, key: 'H', go: open('options') },
+]
+
+export function Row({ icon: Icon, mark, label, title, note, onClick, current, id }: { icon?: ComponentType; mark?: ReactNode; label?: ReactNode; title: string; note?: ReactNode; onClick: () => void; current?: boolean; id?: string }) {
+  return (
+    <li className="ui-favs__item"><button type="button" className="ui-favs__main" data-entry={id} aria-current={current ? 'location' : undefined} onClick={onClick}>
+      <span className="ui-favs__thumb" aria-hidden="true">{Icon ? <Icon /> : mark}</span>
+      <span className="ui-favs__text">{label && <span className="ui-favs__label">{label}</span>}<span className="ui-favs__title">{title}</span></span>
+      {note != null && note !== '' && <span className="st-rownote">{note}</span>}
+    </button></li>
+  )
+}
+export function MenuDrawer({ company }: { company: boolean }) {
+  const { t, room } = useT(), zone = useStone((s) => s.zone), { online, user, kept } = useDesk(), v = useLive(), hunt = useHunt(), headset = useHeadset()
+  const now: Now = { online: !!online, user: !!user, headset, company, hunting: hunt.on, touring: touring(v), kept: kept.size, seals: Object.keys(useStamps()).length }
+  const parts = new Map<Key, Entry[]>(); for (const e of ENTRIES) if (!e.when || e.when(now)) parts.set(e.in, [...(parts.get(e.in) ?? []), e])
+  const rooms = <section key="rooms" className="st-part" aria-labelledby="st-p-rooms"><h3 id="st-p-rooms" className="ui-kicker">{t('pass.rooms')}</h3><ul className="ui-favs">{ZONES.map((z, i) => <Row key={z.id} id={`room-${z.id}`} mark={String(i + 1).padStart(2, '0')} title={room(z.id).name} current={zone === z.id} label={zone === z.id ? t('plan.here') : undefined} onClick={() => visitRoom(z.id)} />)}</ul></section>
+  return (
+    <Drawer title={t('panel.title')} kicker={t('panel.kicker')} back={false}>
+      {[...parts].flatMap(([k, list]) => {
+        const rows = list.filter((e) => e.go), part = <section key={k} className="st-part" aria-labelledby={`st-p-${k}`}><h3 id={`st-p-${k}`} className="ui-kicker">{t(k)}</h3>
+          {list.map((e) => e.body && <e.body key={e.id} />)}
+          {rows.length > 0 && <ul className="ui-favs">{rows.map((e) => <Row key={e.id} id={e.id} icon={e.icon} title={t(e.name)} note={e.note ? e.note(now) : e.key && e.key.split(' ').map((q) => <kbd key={q} className="ui-kbd">{q}</kbd>)} onClick={e.go!} />)}</ul>}</section>
+        return k === 'panel.see' ? [part, rooms] : [part]
+      })}
+    </Drawer>
+  )
+}
+/** An invitation to a tour, or the tour one is on or leading. */
+export const touring = (v: ReturnType<typeof useLive>) => !!v && (!!v.joined || !!v.leading || v.tours.some((k) => !k.lost && !v.declined.includes(k.id)))
+export const LiveDrawer = () => { const { t } = useT(); return <Drawer title={t('live.title')}><LiveTour /><LiveSection /></Drawer> }
+export const HuntDrawer = () => { const { t } = useT(), { on } = useHunt(); return <Drawer title={t('panel.eye')}>{on ? <HuntSection /> : <p>{t('panel.eye.none')}</p>}</Drawer> }

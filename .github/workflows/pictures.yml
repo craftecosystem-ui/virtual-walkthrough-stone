@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { part: rooms, only: 'hero-day,hero-gold,hero-night,hero-day-tall,hero-gold-tall,hero-night-tall,cleft,court,hall,nave,marble,stepwell,workshop,bazaar,sanctum,rim,f-photo,lamp' }
+          - { part: rooms, only: 'hero-day,hero-gold,hero-night,hero-day-tall,hero-gold-tall,hero-night-tall,cleft,court,hall,nave,marble,stepwell,workshop,bazaar,sanctum,rim,f-photo' }
           - { part: panels, only: 'f-walk,f-piece,f-hindi,f-making,f-game,f-passport,f-swim,f-film' }
           - { part: film, only: film }
     steps:

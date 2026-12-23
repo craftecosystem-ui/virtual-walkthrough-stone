@@ -7,8 +7,8 @@ const b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? 'C:/Progr
 const enter = async (view, still) => {
   const p = await (await b.createBrowserContext()).newPage(); await p.setViewport(view); await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: still ? 'reduce' : 'no-preference' }])
   p.on('pageerror', (e) => console.log('page error', e.message.slice(0, 300))); p.on('console', (m) => { if (/\[stone\]/.test(m.text()) || m.type() === 'error' && !/404|Failed to load/.test(m.text())) console.log('console', m.text().slice(0, 300)) })
-  await p.goto(`http://localhost:${port}/gallery#do=${id}`, { waitUntil: 'domcontentloaded', timeout: 90000 }); await p.waitForSelector('.st-door__go .st-go', { timeout: 90000 }); await p.click('.st-door__go .st-go')
-  await p.waitForFunction(() => document.querySelector('.st-label--do'), { timeout: 30000 }).catch(() => console.log('no label')); await p.keyboard.press('Enter')
+  await p.goto(`http://localhost:${port}/gallery#do=${id}`, { waitUntil: 'domcontentloaded', timeout: 90000 }); await p.waitForSelector('.ui-entry__enter', { timeout: 90000 }); await p.click('.ui-entry__enter')
+  await p.waitForFunction(() => document.querySelector('.ui-prompt.is-visible'), { timeout: 30000 }).catch(() => console.log('no label')); await p.keyboard.press('Enter')
   await p.waitForSelector('.mk-steps', { timeout: 30000 }); await p.waitForFunction(() => !document.querySelector('.mk-play button.mk-go')?.disabled, { timeout: 60000 }); return p
 }
 const file = (n) => path.join(out, `${id}-${n}.png`), at = (p) => p.$eval('.mk-time input', (e) => +e.value), step = (p) => p.$eval('.mk-steps [data-on] .mk-step', (e) => e.textContent), wait = (ms) => new Promise((r) => setTimeout(r, ms))

@@ -1,9 +1,33 @@
 'use client'
 /** A photograph: the view is held still and its light is traced from where the visitor stands. The canvas shows each pass as it is drawn. */
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useT } from '../i18n'
-import { usePage } from './Hud'
-import { closePhoto, downloadPhoto, stopPhoto } from './session'
+import { useStone } from '../engine/state'
+import { Keys } from './Frame'
+import { coarse, usePage } from './Hud'
+import { IconCamera, IconClose } from './icons'
+import { canPhotograph, closePhoto, downloadPhoto, photograph, saveView, setPage, stopPhoto } from './session'
+
+/** Photo mode: the controls step aside, and what is left is a shutter that comes back when the pointer moves. */
+export function PhotoMode() {
+  const { t } = useT(), walking = useStone((s) => s.phase === 'walk'), [touch] = useState(coarse), [hint, setHint] = useState(true), [awake, setAwake] = useState(true), [flash, setFlash] = useState(0)
+  useEffect(() => {
+    let idle = 0; const h = window.setTimeout(() => setHint(false), 3200), wake = () => { setAwake(true); clearTimeout(idle); idle = window.setTimeout(() => setAwake(false), 2600) }, shot = () => setFlash((n) => n + 1)
+    idle = window.setTimeout(() => setAwake(false), 2600); addEventListener('pointermove', wake); addEventListener('pointerdown', wake); addEventListener('stone-shot', shot)
+    return () => { clearTimeout(h); clearTimeout(idle); removeEventListener('pointermove', wake); removeEventListener('pointerdown', wake); removeEventListener('stone-shot', shot) }
+  }, [])
+  return (
+    <div className="ui-photo">
+      <div className={`ui-photo__hint ui-panel${hint ? ' is-visible' : ''}`} role="status"><IconCamera /><span><Keys text={t(touch ? 'photo.hint.touch' : 'photo.hint.desk')} /></span></div>
+      <div className={`ui-photo__bar ui-panel ui-interactive${awake || touch ? ' is-awake' : ''}`}>
+        <button type="button" className="ui-photo__shutter" aria-keyshortcuts="Enter" onClick={saveView}><span aria-hidden="true" />{t('photo.capture')}</button>
+        {walking && canPhotograph() && <button type="button" className="ui-icon-btn st-trace" title={t('photo.trace.note')} onClick={() => void photograph()}>{t('photo.trace')}</button>}
+        <button type="button" className="ui-icon-btn" aria-label={t('photo.exit')} onClick={() => setPage({ shoot: false })}><IconClose /></button>
+      </div>
+      {flash > 0 && <div key={flash} className="ui-photo__flash" aria-hidden="true" />}
+    </div>
+  )
+}
 
 export function Photo() {
   const { photo } = usePage(), { t } = useT(), ref = useRef<HTMLDialogElement>(null), open = !!photo

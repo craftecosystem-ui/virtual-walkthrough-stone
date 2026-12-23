@@ -7,7 +7,6 @@ import { SITE } from '../src/site'
 import { publishedContent } from './content'
 import captured from './landing/captured.json'
 import { HeroMedia } from './landing/HeroMedia'
-import { LampStudy } from './landing/LampStudy'
 import { LandingNav, type NavLink } from './landing/LandingNav'
 import { Shot } from './landing/Shot'
 import './landing/landing.css'
@@ -17,34 +16,40 @@ export const metadata: Metadata = { title: { absolute: SITE.name } }
 /** Every picture here is a frame of the museum itself, taken by docs/tools/capture-landing.mjs, which also writes captured.json. */
 const HAVE = new Set<string>(captured.files), img = (n: string) => (HAVE.has(`${n}.webp`) ? `/brand/landing/${n}.webp` : null)
 
-const NAV: NavLink[] = [{ href: '#about', label: 'The mountain' }, { href: '#spaces', label: 'Rooms' }, { href: '#experience', label: 'Experience' }, { href: '#visit', label: 'Visit' }, { href: '/bazaar', label: 'Bazaar' }]
-const ROOMS: { id: ZoneId; text: string; wide?: boolean }[] = [
-  { id: 'cleft', wide: true, text: 'You come in through a crack in the rock. It turns, and turns again, and keeps the court hidden until the last step.' },
-  { id: 'court', text: 'A tower thirty-one metres high, with no foundations: everything round it was cut away. A moat to swim in stands round its foot.' },
-  { id: 'hall', text: 'Sixty-four pillars left standing in the dark, with sculpture from India and its neighbours between them.' },
-  { id: 'nave', text: 'A long vaulted room cut to look like timber. In the evening the low sun comes down its whole length.' },
-  { id: 'marble', text: 'White marble set with coloured stone, for sculpture from the Nile to the Atlantic.' },
-  { id: 'stepwell', wide: true, text: 'Five terraces go down to a deep green pool, and a river falls over the cliff to meet it. Dive in.' },
-  { id: 'workshop', text: 'Where stone is worked: a block split along wedges, a figure coming out of it, a flower set into marble.' },
-  { id: 'bazaar', text: 'The workshop’s own carvings, to walk round, and to buy.' },
-  { id: 'sanctum', text: 'Inside the tower. One flame, one figure.' },
-  { id: 'rim', text: 'The top of the mountain, and seventeen kilometres of surveyed canyon country beyond it.' },
-]
+const NAV: NavLink[] = [{ href: '#about', label: 'The mountain' }, { href: '#spaces', label: 'Rooms' }, { href: '#experience', label: 'Experience' }, { href: '#visit', label: 'Visit' }, { href: '#access', label: 'Access' }, { href: '/bazaar', label: 'Bazaar' }]
+/** Words for the rooms, in the order they are shown. A room of the plan that is not here yet comes last, with its own line. */
+const TEXT: Record<string, { text: string; wide?: boolean }> = {
+  cleft: { wide: true, text: 'You come in through a crack in the rock. It turns, and turns again, and keeps the court hidden until the last step.' },
+  court: { text: 'A tower thirty-one metres high, with no foundations: everything round it was cut away. A moat to swim in stands round its foot.' },
+  hall: { text: 'Sixty-four pillars left standing in the dark, with sculpture from India and its neighbours between them.' },
+  nave: { text: 'A long vaulted room cut to look like timber. In the evening the low sun comes down its whole length.' },
+  marble: { text: 'White marble set with coloured stone, for sculpture from the Nile to the Atlantic.' },
+  stepwell: { wide: true, text: 'Five terraces go down to a deep green pool, and a river falls over the cliff to meet it. Dive in.' },
+  workshop: { text: 'Where stone is worked: a block split along wedges, a figure coming out of it, a flower set into marble.' },
+  bazaar: { text: 'The workshop’s own carvings, to walk round, and to buy.' },
+  sanctum: { text: 'Inside the tower. One flame, one figure.' },
+  rim: { text: 'The top of the mountain, and seventeen kilometres of surveyed canyon country beyond it.' },
+  frieze: { text: 'A long room whose two walls are carved with stories, in relief that the light brings out.' },
+  colossus: { wide: true, text: 'A court open to the sky, cut for one great figure.' },
+  star: { text: 'A round room under a dome of stone, ring within ring.' },
+}
+const ORDER = Object.keys(TEXT), place = (id: string) => (ORDER.indexOf(id) + 1 || 99)
+const ROOMS = [...ZONES].sort((a, b) => place(a.id) - place(b.id)).map((z) => ({ id: z.id, name: z.name, text: TEXT[z.id]?.text ?? `${z.line}.`, wide: TEXT[z.id]?.wide }))
+const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'][ZONES.length] ?? ZONES.length
 interface Feature { id: string; title: string; body: string; image: string; pair?: { image: string; labels: [string, string] }; large?: boolean; link?: { href: string; label: string } }
 const FEATURES: Feature[] = [
-  { id: 'body', large: true, title: 'A world with weight', body: 'Run, jump, climb a ledge, dive from the lip of the falls and swim out again. The water gives way round you, and you leave wet footprints on the stone.', image: 'f-swim', link: { href: '/gallery', label: 'Walk in' } },
-  { id: 'light', large: true, title: 'Your own hour of the day', body: 'The mountain opens in the light outside your window. Take hold of the sun and draw it along its curve to see evening come down the Nave.', image: 'hero-gold', pair: { image: 'hero-night', labels: ['Evening', 'Night'] } },
+  { id: 'film', large: true, title: 'A film through the mountain', body: 'Sit back and be carried from the canyon to the falls, with captions that can be read aloud. Pause it, move along it, or step out and walk from wherever it has brought you.', image: 'f-film', link: { href: '/gallery?autostart&tour', label: 'Start the film' } },
+  { id: 'body', title: 'A world with weight', body: 'Run, jump, climb a ledge, dive from the lip of the falls and swim out again. The water gives way round you, and you leave wet footprints on the stone.', image: 'f-swim' },
   { id: 'piece', title: 'Every work in your hands', body: 'Open a sculpture, turn it, come close enough to see the chisel, and read what is known of it.', image: 'f-piece' },
-  { id: 'making', title: 'See how it is done', body: 'Splitting, carving, piercing, turning, marble inlay, and gold and gems set in jade, shown step by step in the Workshop.', image: 'f-making' },
-  { id: 'games', title: 'Try your own hand', body: 'Carve a block, design an inlay, mend a broken figure, send sculptures home, and find one from a single detail. Each game is in the room it belongs to.', image: 'f-game' },
-  { id: 'film', title: 'A film through the mountain', body: 'Sit back and be carried from the canyon to the falls, with captions that can be read aloud.', image: 'f-film', link: { href: '/gallery?autostart&tour', label: 'Start the film' } },
+  { id: 'making', title: 'See it done, then try it', body: 'Splitting, carving, piercing, turning and inlay are shown step by step. Then carve a block, design a flower in marble, or mend a broken figure yourself.', image: 'f-game' },
+  { id: 'light', title: 'Your own hour of the day', body: 'The mountain opens in the light outside your window. Take hold of the sun and draw it along its curve to see evening come down the Nave.', image: 'hero-gold', pair: { image: 'hero-night', labels: ['Evening', 'Night'] } },
   { id: 'passport', title: 'Seals cut in stone', body: 'Everything you finish leaves a seal in your passport. Save the page as a picture.', image: 'f-passport' },
   { id: 'photo', title: 'Photographs worth keeping', body: 'Hold still and the light is traced again from exactly where you stand, bounce by bounce.', image: 'f-photo' },
 ]
 const STEPS = [
   { title: 'Open it', body: 'It runs in any modern browser, on a laptop, tablet or phone. Nothing to install.' },
   { title: 'Look and walk', body: 'Click, then move the mouse to look. W A S D or the arrow keys walk, Shift runs, Space jumps. On a phone, use the ring and drag.' },
-  { title: 'Find your way', body: 'The small plan in the corner opens with M. Choose a far room and you are flown there over the mountain.' },
+  { title: 'Find your way', body: 'The plan in the corner shows the whole mountain, or only what is round you. Choose a room on it and you are flown there. M hides or shows it, and H shows every control.' },
   { title: 'Bring a headset', body: 'Where the browser offers one, the whole mountain opens at true scale: point to walk, pull the trigger to read about a work.' },
 ]
 const ACCESS = ['The whole museum as a page that can be read, searched and printed', 'Every room and work reachable from the keyboard', 'Captions, and a voice to read them', 'A still version for anyone whom motion makes ill']
@@ -98,13 +103,13 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
 
         <section className="lp-section lp-spaces" aria-labelledby="spaces">
           <div className="lp-wrap">
-            <Head id="spaces" num="02" eyebrow="Explore the rooms" title="One stone, ten places" lede="From the canyon to the falls. Choose a room and you will be standing in it." />
+            <Head id="spaces" num="02" eyebrow="Explore the rooms" title={`One stone, ${COUNT} places`} lede="From the canyon to the falls. Choose a room and you will be standing in it." />
             <ul className="lp-spaces__grid">
-              {ROOMS.map((r, i) => { const z = ZONES.find((q) => q.id === r.id)!, c = n(r.id); return (
+              {ROOMS.map((r, i) => { const c = n(r.id); return (
                 <li key={r.id} className={r.wide ? 'is-wide' : undefined} data-reveal>
                   <a className="lp-space" href={`/gallery#zone=${r.id}`}>
-                    <Shot src={img(r.id)} alt="" label={z.name} className="lp-space__img" />
-                    <span className="lp-space__meta"><span className="lp-space__num">{String(i + 1).padStart(2, '0')}</span><span className="lp-space__name">{z.name}</span></span>
+                    <Shot src={img(r.id)} alt="" label={r.name} className="lp-space__img" />
+                    <span className="lp-space__meta"><span className="lp-space__num">{String(i + 1).padStart(2, '0')}</span><span className="lp-space__name">{r.name}</span></span>
                     <span className="lp-space__line">{r.text}{c > 1 ? ` ${c} works.` : ''}</span>
                   </a>
                 </li>) })}
@@ -127,8 +132,6 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
           </div>
         </section>
 
-        <section className="lp-lamp" aria-labelledby="lamp"><LampStudy><p className="lp-eyebrow">Hold the lamp</p><h2 id="lamp" className="lp-h2">Carving is made of shadow</h2><p>In a real museum the light is fixed and the rope keeps you back. Here every work can be turned, and lit from any side with a lamp in your own hand.</p></LampStudy></section>
-
         <section className="lp-section lp-visit" aria-labelledby="visit">
           <div className="lp-wrap lp-split">
             <div className="lp-split__media" data-reveal><Shot src={img('f-walk')} alt="Walking through the court, with the small plan in the corner" label="Walking the court" className="lp-split__img" /></div>
@@ -146,6 +149,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
             <div className="lp-split__text" data-reveal>
               <p className="lp-eyebrow"><span>05</span>Accessibility &amp; languages</p><h2 id="access" className="lp-h2">Open to everyone</h2>
               <p className="lp-langs" aria-label="Available languages"><span lang="en">English</span><span lang="hi">हिन्दी</span><span lang="bn">বাংলা</span></p>
+              <p className="lp-body">The labels of the museum, its captions and every control change language at any time, from the entry screen or the toolbar.</p>
               <ul className="lp-checks">{ACCESS.map((a) => <li key={a}>{a}</li>)}</ul>
               <a className="lp-link" href="/guide">Read the museum as a page<Arrow /></a>
             </div>

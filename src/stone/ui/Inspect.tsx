@@ -1,6 +1,8 @@
 'use client'
 import { InRoom } from './InRoom'
-import { useEffect, useRef, useState } from 'react'
+import { IconClose, IconHeart } from './icons'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import type { PerspectiveCamera } from 'three'
 import { get, useStone } from '../engine/state'
 import { useT, type Key } from '../i18n'
 import { makeCard } from './Card'
@@ -12,7 +14,7 @@ import { closePiece, cue, current, detailComing, neighbours, visitPiece } from '
 const LAMPS: [Key, number, number][] = [['lamp.left', -0.95, 0.15], ['lamp.above', 0, 0.95], ['lamp.right', 0.95, 0.15], ['lamp.front', 0.05, 0.1]]
 /** A work, close to, in the light of its own room; a lamp of one's own is there for those who want it. */
 export function Inspect() {
-  const w = useT(), { t } = w, { kept, online } = useDesk(), [notes, setNotes] = useState(false)
+  const w = useT(), { t, room } = w, zone = useStone((s) => s.zone), { kept, online } = useDesk(), [notes, setNotes] = useState(false)
   const id = useStone((s) => s.open), p = useStone((s) => s.pieces.find((x) => x.id === s.open)), head = useRef<HTMLHeadingElement>(null), [lamp, setLamp] = useState({ x: -0.62, y: 0.42 }), [shut, setShut] = useState(false), [lit, setLit] = useState(false), [more, setMore] = useState(0)
   useEffect(() => { if (id) { head.current?.focus({ preventScroll: true }); setLamp({ x: -0.62, y: 0.42 }); setNotes(false); setLit(false); setMore(0) } }, [id])
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) setLit((v) => !v) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [])
@@ -24,7 +26,7 @@ export function Inspect() {
   const panel = useRef<HTMLElement>(null)
   useEffect(() => {
     const c = current()?.camera, el = panel.current; if (!id || !c || !el) return
-    const fit = () => { const w = innerWidth, h = innerHeight, side = el.offsetWidth < w - 8; c.setViewOffset(w, h, side ? el.offsetWidth / 2 : 0, side ? 0 : el.offsetHeight / 2, w, h) }
+    const fit = () => { aside(c, el) }
     const ro = new ResizeObserver(fit); ro.observe(el); fit()
     return () => { ro.disconnect(); c.clearViewOffset() }
   }, [id])
@@ -32,14 +34,18 @@ export function Inspect() {
   const near = neighbours(p.id), move = (x: number, y: number) => { setLamp({ x, y }); current()?.lamp(x, y) }, src = sourceLink(p), lic = licenceUrl(p.license)
   const facts = ([['work.place', p.place], ['work.date', p.date], ['work.stone', p.material]] as const).filter((f) => f[1])
   return (
-    <aside ref={panel} data-ui className="st-piece" data-shut={shut || undefined} aria-labelledby="st-piece-title">
-      <header><h2 id="st-piece-title" lang="en" ref={head} tabIndex={-1}>{p.title}</h2><p className="st-detail" role="status">{coming && t('work.loading')}</p>
-        <p className="st-row"><button type="button" className="st-btn st-only-small" aria-expanded={!shut} onClick={() => setShut(!shut)}>{t(shut ? 'work.read' : 'work.look')}</button><button type="button" className="st-btn st-btn--lit" onClick={closePiece}>{t('work.back')}</button></p></header>
-      <div className="st-piece__body">
-        {p.text && <p className="st-piece__text" lang="en">{p.text}</p>}
-        {facts.length > 0 && <dl className="st-facts">{facts.map(([k, v]) => <div key={k}><dt>{t(k)}</dt><dd>{v}</dd></div>)}</dl>}
+    <aside ref={panel} className="ui-info is-open st-piece" data-shut={shut || undefined} aria-labelledby="st-piece-title"><div className="ui-info__sheet ui-panel">
+      <div className="ui-info__grip" aria-hidden="true" />
+      <header className="ui-info__head"><div className="ui-kicker">{room(zone).name}</div><h2 id="st-piece-title" className="ui-info__title" lang="en" ref={head} tabIndex={-1}>{p.title}</h2>
+        <button type="button" className={`ui-icon-btn ui-info__fav${kept.has(p.id) ? ' is-on' : ''}`} aria-pressed={kept.has(p.id)} aria-label={t(kept.has(p.id) ? 'work.kept' : 'work.keep')} data-tip={t(kept.has(p.id) ? 'work.kept' : 'work.keep')} onClick={() => void keep(p.id)}><IconHeart filled={kept.has(p.id)} /></button>
+        <button type="button" className="ui-icon-btn ui-info__close" aria-label={t('work.back')} onClick={closePiece}><IconClose /></button>
+        <p className="st-detail" role="status">{coming && t('work.loading')}</p>
+        <button type="button" className="ui-info__link st-only-small" aria-expanded={!shut} onClick={() => setShut(!shut)}>{t(shut ? 'work.read' : 'work.look')}</button></header>
+      <div className="ui-info__body st-piece__body">
+        {p.text && <p className="ui-info__text" lang="en">{p.text}</p>}
+        {facts.length > 0 && <dl className="ui-info__facts">{facts.map(([k, v]) => <Fragment key={k}><dt>{t(k)}</dt><dd>{v}</dd></Fragment>)}</dl>}
         <p className="st-hint">{scaleNote(p, w)}</p>
-        <p className="st-row"><button type="button" className="st-btn" aria-pressed={kept.has(p.id)} onClick={() => void keep(p.id)}>{t(kept.has(p.id) ? 'work.kept' : 'work.keep')}</button><button type="button" className="st-btn" onClick={() => void makeCard()}>{t('work.share')}</button></p>
+        <p className="st-row"><button type="button" className="st-btn" onClick={() => void makeCard()}>{t('work.share')}</button></p>
         <InRoom key={p.id} piece={p} />
         {!p.confirmed && <p className="st-hint">{t('work.unconfirmed')}</p>}
         <section className="st-lamp" aria-labelledby="st-lamp-h"><h3 id="st-lamp-h">{t('lamp.title')}</h3>
@@ -51,11 +57,13 @@ export function Inspect() {
           <label className="st-range">{t('lamp.y')}<input type="range" min="-0.95" max="0.95" step="0.05" value={lamp.y} onChange={(e) => move(lamp.x, +e.target.value)} /></label></>}
           <p className="st-row"><button type="button" className="st-btn" onClick={() => current()?.orbit(-0.35, 0)}>{t('lamp.turnLeft')}</button><button type="button" className="st-btn" onClick={() => current()?.orbit(0.35, 0)}>{t('lamp.turnRight')}</button><button type="button" className="st-btn" onClick={() => current()?.zoom(0.8)}>{t('lamp.nearer')}</button><button type="button" className="st-btn" onClick={() => current()?.zoom(1.25)}>{t('lamp.further')}</button></p>
         </section>
-        <p className="st-credit">{p.credit}{p.license && p.license !== 'Workshop' && <>. {lic ? <a href={lic} target="_blank" rel="noopener noreferrer license">{p.license}</a> : p.license}</>}{src && <>. <a href={src} target="_blank" rel="noopener noreferrer">{t('work.source')}</a></>}</p>
+        <p className="ui-info__credit">{p.credit}{p.license && p.license !== 'Workshop' && <>. {lic ? <a href={lic} target="_blank" rel="noopener noreferrer license">{p.license}</a> : p.license}</>}{src && <>. <a href={src} target="_blank" rel="noopener noreferrer">{t('work.source')}</a></>}</p>
         {online && <details className="st-notes" key={p.id} onToggle={(e) => setNotes(e.currentTarget.open)}><summary>{t('book.notes')}</summary>{notes && <Thread work={p.id} />}</details>}
       </div>
-      {near && <nav aria-label={t('work.inroom')}><button type="button" className="st-btn" onClick={() => visitPiece(near[0].id, true)}><small>{t('work.previous')}</small>{near[0].title}</button><button type="button" className="st-btn" onClick={() => visitPiece(near[1].id, true)}><small>{t('work.next')}</small>{near[1].title}</button></nav>}
-    </aside>
+      {near && <nav className="ui-info__foot st-next" aria-label={t('work.inroom')}><button type="button" className="st-btn" onClick={() => visitPiece(near[0].id, true)}><small>{t('work.previous')}</small>{near[0].title}</button><button type="button" className="st-btn" onClick={() => visitPiece(near[1].id, true)}><small>{t('work.next')}</small>{near[1].title}</button></nav>}
+    </div></aside>
   )
 }
+/** A panel covers part of the picture: its centre moves to the middle of what is left. */
+export const aside = (c: PerspectiveCamera, el: HTMLElement) => { const w = innerWidth, h = innerHeight, side = w > 720; c.setViewOffset(w, h, side ? (el.offsetWidth + 18) / 2 : 0, side ? 0 : el.offsetHeight / 2, w, h) }
 export const nextPiece = (d: 0 | 1) => { const id = get().open, n = id && neighbours(id); if (n) visitPiece(n[d].id, true) }

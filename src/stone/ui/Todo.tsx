@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import { useT } from '../i18n'
 import { STATIONS, type Station } from '../world/plan'
-import { SheetFrame } from './Frame'
+import { Drawer } from './Drawer'
 import { noStamps, stamps, subscribe } from './passport'
 import { Seal } from './Seal'
 import { visitStation } from './session'
@@ -13,11 +13,11 @@ const KINDS: { kind: Station['kind']; title: 'todo.making' | 'todo.game' | 'todo
 export function TodoSheet() {
   const { t, room, station } = useT(), have = useStamps()
   return (
-    <SheetFrame title={t('todo.title')} wide>
+    <Drawer title={t('todo.title')}>
       <p className="st-hint">{t('todo.lead')}</p>
       {KINDS.map((k) => (
         <section key={k.kind} className="st-todo" aria-labelledby={`st-t-${k.kind}`}>
-          <h3 id={`st-t-${k.kind}`}>{t(k.title)}</h3>
+          <h3 className="ui-kicker" id={`st-t-${k.kind}`}>{t(k.title)}</h3>
           <ul>{STATIONS.filter((s) => s.kind === k.kind).map((s) => { const w = station(s.id), done = s.id in have; return (
             <li key={s.id}>
               <Seal id={s.id} on={done} />
@@ -26,6 +26,6 @@ export function TodoSheet() {
             </li>) })}</ul>
         </section>
       ))}
-    </SheetFrame>
+    </Drawer>
   )
 }

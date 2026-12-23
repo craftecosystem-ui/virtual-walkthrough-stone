@@ -21,9 +21,20 @@ try {
   await p.goto(base + '/gallery?autostart&noarrival', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered' && window.__museum.engine.visitor.body, { timeout: 90000, polling: 200 }); await wait(1500)
   await p.mouse.move(760, 420); await p.mouse.click(760, 420); let a = await till((q) => q.locked, 4000); say(a.locked, 'a click lets the mouse look')
   await p.mouse.move(860, 400, { steps: 8 }); await wait(200); let c = await S(); say(Math.abs(c.yaw - a.yaw) > 0.05, 'moving the mouse turns the head', (c.yaw - a.yaw).toFixed(2)); await shot('1-look')
-  await p.keyboard.press('m'); await wait(500); c = await S(); say(!c.locked, 'a panel gives the pointer back'); await shot('2-plan')
+  await p.keyboard.press('l'); await wait(500); c = await S(); say(!c.locked, 'a panel gives the pointer back'); await shot('2-works')
   await p.keyboard.press('Escape'); await wait(700); c = await S(); say(c.locked, 'closing it takes the mouse again')
-  await go(8, 34, 0, 0); await wait(700); a = await S(); await hold(['KeyW'], 1500); c = await S(); const w = Math.hypot(c.x - a.x, c.z - a.z); await hold(['KeyW', 'ShiftLeft'], 1200); a = await S(); say(w > 1.8, 'W walks', w.toFixed(1) + ' m'); say(Math.hypot(c.x - a.x, c.z - a.z) > w, 'Shift runs', Math.hypot(c.x - a.x, c.z - a.z).toFixed(1) + ' m')
+  if (process.env.HIDE) await p.addStyleTag({ content: `${process.env.HIDE} { display: none !important }` }) // the walk without a part of the interface, to tell what it costs
+  await go(8, 34, 0, 0); await wait(700); a = await S()
+  // how the first steps in a room go, frame by frame, and what the page was busy with
+  await p.evaluate(() => { const v = window.__museum.engine.visitor.pos, r = (window.__steps = []); let was = performance.now(); const f = (n) => { r.push([Math.round(n - was), +v.z.toFixed(2)]); was = n; if (r.length < 400 && !window.__stepsEnd) requestAnimationFrame(f) }; requestAnimationFrame(f) })
+  const cpu = await p.createCDPSession(); await cpu.send('Profiler.enable'); await cpu.send('Profiler.start')
+  await hold(['KeyW'], 1500); c = await S()
+  const { profile } = await cpu.send('Profiler.stop'); { const own = new Map(), by = new Map(profile.nodes.map((n) => [n.id, n])); profile.samples.forEach((id, i) => { const q = by.get(id).callFrame, k = `${q.functionName || '?'} ${q.url.split('/').pop()}:${q.lineNumber}:${q.columnNumber}`; own.set(k, (own.get(k) ?? 0) + profile.timeDeltas[i] / 1000) }); console.log('first walk, busiest:', [...own].sort((x, y) => y[1] - x[1]).slice(0, 14).map(([k, v]) => `${v.toFixed(0)} ms ${k}`).join(' | ')) }
+  console.log('first walk, frame ms and z:', JSON.stringify(await p.evaluate(() => { window.__stepsEnd = true; return window.__steps })).slice(0, 1800));
+  console.log('first walk, while the court still loads:', Math.hypot(c.x - a.x, c.z - a.z).toFixed(1), 'm in 1.5 s (told, not judged: it depends on the machine)')
+  // whether W walks is judged in a room that has loaded
+  await p.waitForFunction(() => !window.__museum.engine.busy, { timeout: 60000, polling: 200 }); await go(8, 34, 0, 0); await wait(700); a = await S(); await hold(['KeyW'], 1500); c = await S()
+  const w = Math.hypot(c.x - a.x, c.z - a.z); await hold(['KeyW', 'ShiftLeft'], 1200); a = await S(); say(w > 1.8, 'W walks', w.toFixed(1) + ' m'); say(Math.hypot(c.x - a.x, c.z - a.z) > w, 'Shift runs', Math.hypot(c.x - a.x, c.z - a.z).toFixed(1) + ' m')
   a = await S(); await p.keyboard.down('Space'); await wait(330); c = await S(); await p.keyboard.up('Space'); say(c.y - a.y > 0.5, 'Space jumps', (c.y - a.y).toFixed(2) + ' m'); c = await till((q) => q.floor && Math.abs(q.y - a.y) < 0.6, 4000); say(c.floor && Math.abs(c.y - a.y) < 0.6, 'and lands')
   // the moat round the monolith: walk off the edge
   await go(12, 13, 0, -10); await wait(500); const M = await p.evaluate(() => window.__museum.engine.visitor.pos.z); await hold(['KeyW', 'ShiftLeft'], 900); for (let k = 0; k < 15; k++) { c = await S(); if (c.wet === 'swim' || c.wet === 'under') break; await wait(100) } say(c.wet === 'swim' || c.wet === 'under', 'running off the edge ends in the moat', `${c.wet} at ${c.y.toFixed(1)}, from z ${M.toFixed(1)}`); await wait(2900); c = await S(); say(c.wet === 'swim', 'and one floats', c.wet); await shot('3-afloat')
@@ -43,9 +54,9 @@ try {
   const id = await p.evaluate(() => { const m = window.__museum, q = m.store.getState().pieces.find((k) => !k.held); m.engine.openPiece(q.id); return q.id }); void id; await wait(2600); c = await S(); say(c.phase === 'inspect' && !c.locked, 'a work opens and the pointer is free'); await shot('5-work')
   const lit = await p.evaluate(() => window.__museum.engine.scene.children.filter((o) => o.visible).length); say(lit > 3, 'its surroundings stay', lit + ' things in sight')
   await p.keyboard.press('f'); await p.mouse.move(180, 420, { steps: 5 }); await wait(700); await shot('6-lamp'); await p.keyboard.press('Escape'); await wait(1100); c = await S(); say(c.phase === 'walk', 'Esc puts it down')
-  // moments to have again, asked for as a visitor does: the passport, then a button
+  // moments to have again, asked for as a visitor does: help, then a button
   for (const [name, hour, there] of [['Pigeons in the court', 'day', (q) => q.z > 30 && q.z < 40 && q.up === 0 && q.flock[1] === 30], ['Evening in the Nave', 'gold', (q) => q.x > 40 && q.x < 52], ['Behind the great fall', 'day', (q) => q.z < -166], ['The Rim at sunset', 'gold', (q) => q.y > 8], ['The flight in', 'day', null]]) {
-    await p.keyboard.press('k'); await wait(900); const hit = await p.evaluate((n) => { const q = [...document.querySelectorAll('.st-again button')].find((k) => k.textContent === n); q?.click(); return !!q }, name)
+    await p.keyboard.press('h'); await wait(900); const hit = await p.evaluate((n) => { const q = [...document.querySelectorAll('.st-again li')].find((k) => k.firstChild.textContent === n)?.querySelector('button'); q?.click(); return !!q }, name)
     await wait(there ? 7500 : 2500); const at = await p.evaluate(() => { const m = window.__museum, s = m.store.getState(), v = m.engine.visitor.pos; return { x: v.x, y: v.y, z: v.z, up: m.engine.life.aloft, flock: m.engine.life.where, hour: s.hour, playing: m.engine.film.playing } })
     say(hit && at.hour === hour && (there ? there(at) && !at.playing : at.playing), `again: ${name}`, JSON.stringify(at)); await shot('7-' + name.toLowerCase().replaceAll(' ', '-'))
   }

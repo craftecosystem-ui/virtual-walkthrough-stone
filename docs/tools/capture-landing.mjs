@@ -50,11 +50,11 @@ try {
     if (act === 'swim') { await q.evaluate(() => window.__museum.teleport(6, -128, 340, 8, -12.4)); await new Promise((r) => setTimeout(r, 1500)); await q.keyboard.down('KeyW'); await new Promise((r) => setTimeout(r, 1500)); await q.keyboard.up('KeyW') }
     else if (act === 'inlay') {
       await q.keyboard.press('KeyE'); await new Promise((r) => setTimeout(r, 7000))
-      const pick = (t) => q.evaluate((t) => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === t); if (b) b.click(); else console.log('no button', t); return !!b }, t)
+      const pick = (t) => q.evaluate((t) => { const b = [...document.querySelectorAll('.gm button')].find((x) => x.textContent.trim() === t); if (b) b.click(); else console.log('no button', t); return !!b }, t)
       // a flower: three rings of pieces, each set eight times round by the table itself
       for (const [cut, stone, turn, from, to] of [['Petal', 'Carnelian', 0, 45, 170], ['Leaf', 'Jade', 22.5, 90, 215], ['Tulip', 'Lapis', 0, 185, 285], ['Drop', 'Turquoise', 22.5, 225, 290], ['Round', 'Yellow marble', 0, 14, 40]]) {
         const ok = (await pick(cut)) && (await pick(stone)); if (!ok) console.log('inlay:', cut, stone, 'not found')
-        const a = (turn * Math.PI) / 180, at = (d) => [554 + Math.sin(a) * d, 500 - Math.cos(a) * d]; await q.mouse.move(...at(from)); await q.mouse.down(); await q.mouse.move(...at((from + to) / 2), { steps: 4 }); await q.mouse.move(...at(to), { steps: 4 }); await q.mouse.up(); await new Promise((r) => setTimeout(r, 1200))
+        const a = (turn * Math.PI) / 180, mid = await q.$eval('.gm-canvas', (c) => { const b = c.getBoundingClientRect(); return [(b.x + document.querySelector('.gm-bench').getBoundingClientRect().left) / 2, b.y + b.height / 2, b.height / 800] }), at = (d) => [mid[0] + Math.sin(a) * d * mid[2], mid[1] - Math.cos(a) * d * mid[2]]; await q.mouse.move(...at(from)); await q.mouse.down(); await q.mouse.move(...at((from + to) / 2), { steps: 4 }); await q.mouse.move(...at(to), { steps: 4 }); await q.mouse.up(); await new Promise((r) => setTimeout(r, 1200))
       }
     }
     else if (act === 'film') await new Promise((r) => setTimeout(r, 9000))
@@ -75,14 +75,6 @@ try {
     ff('-c:v', 'libvpx-vp9', '-crf', '45', '-b:v', '0', '-row-mt', '1', '-pix_fmt', 'yuv420p', `${out}/hero.webm`); ff('-c:v', 'libx264', '-crf', '27', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${out}/hero.mp4`)
     spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', `${out}/hero.mp4`, '-vf', 'fps=0.5,scale=640:-1,tile=2x4', '-frames:v', '1', 'app/film-image.jpg'], { stdio: 'inherit' }) // a sheet to look at, not used by the site
     fs.rmSync(dir, { recursive: true }); console.log('film', (fs.statSync(`${out}/hero.webm`).size / 1e6).toFixed(1), (fs.statSync(`${out}/hero.mp4`).size / 1e6).toFixed(1), 'MB')
-  }
-  if (!only || only.includes('lamp')) {
-    await page.setViewport({ width: 1100, height: 1100 })
-    for (let i = 0; i < 9; i++) {
-      const data = await page.evaluate(async (i) => { const { engine: e } = window.__museum; e.resize(); if (!i) { window.__museum.store.getState().setTimeOfDay('night'); e.openPiece('durga'); e.light({ lamp: true }); e.zoom(0.92); await new Promise((r) => setTimeout(r, 2500)) } e.lamp(-0.95 + (1.9 * i) / 8, 0.12); for (let k = 0; k < 30; k++) e.frame(0.1); e.frame(0); return e.canvas.toDataURL('image/png') }, i)
-      await save(`lamp-${i}`, data, 1100, 80)
-    }
-    console.log('lamp')
   }
 } finally { await browser.close() }
 fs.writeFileSync('app/landing/captured.json', JSON.stringify({ note: 'Written by docs/tools/capture-landing.mjs: the pictures in public/brand/landing/.', files: fs.readdirSync(out).sort() }, null, 1) + '\n')

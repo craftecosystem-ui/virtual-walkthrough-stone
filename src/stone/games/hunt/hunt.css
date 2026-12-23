@@ -1,0 +1,7 @@
+/* The Mason's Eye in the side panel. */
+.hc { display: grid; gap: 12px; } .hc p { margin: 0; }
+.hc-eye { all: unset; box-sizing: border-box; display: block; width: 100%; height: 170px; overflow: hidden; border-radius: var(--radius-sm); cursor: zoom-in; transition: height .3s; } .hc-eye[data-big] { height: min(336px, 40vh); cursor: zoom-out; } .hc-eye img { width: 100%; height: 100%; object-fit: cover; display: block; } .hc-eye:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hc-t { font: 500 20px/1.2 var(--font-display); } .hc-t small { float: right; font: 400 12px/2 var(--font-ui); color: var(--muted); } .hc[data-got] .hc-t { color: var(--accent); }
+.hc-way { display: flex; gap: 9px; align-items: center; } .hc-way svg { width: 24px; height: 24px; flex: none; fill: var(--accent); transition: transform .25s; }
+@media (max-width: 720px) { .hc-eye { height: 110px; } }
+html.a11y-reduce-motion .hc * { transition: none; }
