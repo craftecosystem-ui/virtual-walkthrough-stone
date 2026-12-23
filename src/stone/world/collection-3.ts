@@ -3,6 +3,8 @@
  * The same rules as collection.ts: a label says only what the piece's own museum or scanner states, or what can be seen in
  * the carving, and every link, author and licence is read from the page's own record (sources.json). Same shape as PIECES_2.
  * What each scan had cut away (a museum's wall, a beam, a scanner's black sheet), and which open backs were closed, is in scripts/pieces/trim.json.
+ * Holes in two scans were closed by us with plain stone, never carving: the teocalli's back between eagle and cactus, its top edge
+ * and some corners; the underside of the bull's muzzle and the gaps behind the horns and at the ears.
  */
 import type { Piece } from './collection'
 

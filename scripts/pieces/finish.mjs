@@ -23,6 +23,22 @@ const TEAM = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'team.jso
 const ORIENT = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'orient.json')))
 /** What to cut away: see trim.mjs. */
 const TRIM = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'trim.json')))
+/** Far models are cut to 12 % and a 256 px picture. A scan whose picture is a mosaic of small patches comes apart at that, and needs more of both. */
+const FAR = { teocalli: { ratio: 0.3, error: 0.01, px: 1024 } }
+/** Pictures whose patches stand on black, which bleeds in along every seam from a distance: the black is painted over from the patches' edges outward. */
+const PAD = new Set(['teocalli'])
+async function pad(texture) {
+  const { data: d, info: { width: w, height: h } } = await sharp(Buffer.from(texture.getImage())).removeAlpha().raw().toBuffer({ resolveWithObject: true }), n = w * h
+  const near = (i) => [i % w ? i - 1 : -1, (i + 1) % w ? i + 1 : -1, i - w, i + w].filter((j) => j >= 0 && j < n), black = (i) => d[i * 3] + d[i * 3 + 1] + d[i * 3 + 2] < 30
+  const done = Uint8Array.from({ length: n }, (_, i) => (black(i) || near(i).some(black) ? 0 : 1)) // the patches' own rims are half black: painted too
+  let ring = []; for (let i = 0; i < n; i++) if (!done[i] && near(i).some((j) => done[j])) ring.push(i)
+  while (ring.length) {
+    for (const i of ring) { const from = near(i).filter((j) => done[j] === 1); for (let k = 0; k < 3; k++) d[i * 3 + k] = Math.round(from.reduce((a, j) => a + d[j * 3 + k], 0) / from.length) }
+    for (const i of ring) done[i] = 1
+    ring = [...new Set(ring.flatMap(near))].filter((i) => !done[i])
+  }
+  texture.setImage(new Uint8Array(await sharp(d, { raw: { width: w, height: h, channels: 3 } }).webp({ quality: 88 }).toBuffer())).setMimeType('image/webp')
+}
 /** Downloads are named by the first six characters of the Sketchfab id that ends every source link. */
 const KEY = (pc) => pc.source.split('-').pop().slice(0, 6)
 await MeshoptDecoder.ready; await MeshoptEncoder.ready; await MeshoptSimplifier.ready
@@ -39,10 +55,11 @@ for (const [n, pc] of ALL.entries()) {
   for (const nd of root.listNodes()) { const m = nd.getMesh(); if (m) { transformMesh(m, nd.getWorldMatrix()); nd.setMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) } }
   for (const m of root.listMeshes()) transformMesh(m, rot.elements)
   trim(doc, TRIM[pc.id])
+  if (PAD.has(pc.id)) for (const t of root.listTextures()) await pad(t)
   const b = getBounds(scene), s = pc.height / (b.max[1] - b.min[1]), fit = new THREE.Matrix4().makeScale(s, s, s).multiply(new THREE.Matrix4().makeTranslation(-(b.min[0] + b.max[0]) / 2, -b.min[1], -(b.min[2] + b.max[2]) / 2))
   for (const m of root.listMeshes()) transformMesh(m, fit.elements)
-  const far = cloneDocument(doc)
-  await far.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: 0.12, error: 0.05 }), prune(), textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [256, 256], quality: 78 }))
+  const far = cloneDocument(doc), { ratio = 0.12, error = 0.05, px = 256 } = FAR[pc.id] ?? {}
+  await far.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio, error }), prune(), textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [px, px], quality: 78 }))
   const q = { encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 10, quantizeColor: 8, quantizeTexcoord: 13 }
   for (const [d, f] of [[doc, `${pc.id}.glb`], [far, `${pc.id}.far.glb`]]) { light(d, pc.height); await d.transform(prune({ keepAttributes: true }), meshopt(q)); await io.write(path.join(OUT, f), d) }
   const nb = getBounds(scene), kb = (f) => Math.round(fs.statSync(path.join(OUT, f)).size / 1024)
