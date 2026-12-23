@@ -6,23 +6,25 @@ import { round, run, Way, worn } from '../kit/lines.mjs'
 import { floor } from '../kit/floors.mjs'
 import { meets } from '../kit/ringed.mjs'
 import { figure, heightOf, STANDING_ONES, vine } from '../kit/scans.mjs'
-import { cliff, paving, sandstone } from '../kit/stone.mjs'
+import { ashlar, cliff, paving, sandstone } from '../kit/stone.mjs'
 import { hash, smooth, strata } from '../kit/vec.mjs'
 
 const H = P.mountainY, { z0, end } = P.CLEFT, DRESSED = 54.5, HIGH = 9.4, ground = (x, z) => P.MEANT.groundY(x, z)
 export function carve(Z) {
-  const c = Z.cleft, edge = (z, s) => P.cleftX(z) + s * P.cleftHalf(z)
+  const c = Z.cleft.mapped(), edge = (z, s) => P.cleftX(z) + s * P.cleftHalf(z)
   // ---- the rock: heights close together where one passes, wider apart above
   const heights = (top) => { const o = [0]; let st = 0.3; while (o.at(-1) + st < top) { o.push(o.at(-1) + st); st = o.at(-1) > 4 ? Math.min(1.9, st * 1.12) : 0.34 } return o.map((y) => y / o.at(-1)) }, V = heights(38)
-  for (const s of [-1, 1]) for (const [za, zb, near] of [[end, DRESSED, true], [DRESSED, z0, false]]) c.patch((u, _, __, j) => {
+  /** The rows shared out among as many heights of sheet 15, broken rock, as the wall is high. */
+  const parts = (tall) => { const n = Math.max(1, Math.round(tall / 7)), at = [...Array(n + 1)].map((_, k) => V.findIndex((v) => v >= k / n - 1e-9)); return at.slice(1).map((b, k) => [at[k], b]) }
+  for (const s of [-1, 1]) for (const [za, zb, near] of [[end, DRESSED, true], [DRESSED, 88, false], [88, z0, false]]) for (const [j0, j1] of parts(H(edge((za + zb) / 2, s), (za + zb) / 2) - (near ? HIGH : ground(edge((za + zb) / 2, s), (za + zb) / 2)))) c.patch((u, _, __, jj) => {
+    const j = j0 + jj
     const z = za + (zb - za) * u, e = edge(z, s), top = H(e, z), y0 = near ? HIGH - 0.1 : ground(e, z) - 0.1, v = V[j], y = y0 + (top - y0) * v
     const env = Math.sin(Math.PI * Math.min(1, v * 1.02)) ** 0.7 * Math.min(1, (z - end) / 3) * smooth(0, 3, Math.abs(z - DRESSED) + (y > HIGH ? (y - HIGH) * 0.8 : 0)), beds = strata(y * 1.35 + z * 0.08 + 0.6 * Math.sin(z * 0.21))
     // broad flutes the water made, thin beds that stood out against it, and small scars
     const bulge = 0.9 * Math.sin(y * 0.36 + z * 0.13 + s) + 0.45 * Math.sin(y * 0.95 - z * 0.21) + 0.42 * beds + 0.2 * Math.sin(y * 2.7 + z * 0.9 + 2 * Math.sin(z * 0.37)) + 0.1 * Math.sin(y * 6.1 - z * 1.7 + 3 * Math.sin(z * 0.6)) + 0.17 * hash(Math.floor(z / 0.9 + beds) * 7 + Math.floor(y / 0.7) * 13 + s)
     return [e + s * env * Math.max(-0.35, bulge + 0.5), y, z]
-  }, Math.max(8, Math.round((zb - za) / 0.62)), V.length - 1, cliff, { flip: s < 0 })
+  }, Math.max(8, Math.round((zb - za) / 0.62)), j1 - j0, ashlar, { flip: s < 0, orn: (i, j) => [(za + ((zb - za) * i) / Math.max(8, Math.round((zb - za) / 0.62))) / 6.4, 0.003 + 0.994 * ((V[j0 + j] - V[j0]) / (V[j1] - V[j0])), 15, s] })
   c.patch((u, v) => { const z = z0 + 14 - (z0 + 14 - end) * v, zz = Math.min(z, z0), x = P.cleftX(zz) + (u * 2 - 1) * (P.cleftHalf(zz) + 1.5 + (z > z0 ? 8 : 0)); return [x, ground(0, Math.min(z, z0)), z] }, 8, 100, cliff)
-  c.mapped() // the rock above came without a place on the map of light: charts.mjs unwraps it
   // ---- the two walls the masons made of it before the door
   for (const s of [-1, 1]) {
     const A = [edge(DRESSED, s), DRESSED], B = [edge(end, s), end], f = s < 0 ? new Face(A, B) : new Face(B, A), at = (q) => (s < 0 ? f.l - q : q), way = new Way([f.xz(f.l), f.xz(0)]), y0 = ground(0, DRESSED) - 0.3
