@@ -1,0 +1,50 @@
+/** Rock as quarrymen leave it: faces in lifts and lengths, each block gone a little deeper than the next, rows of wedge holes along the edges, chips on the floor. */
+import { basalt } from './stone.mjs'
+import { hash } from './vec.mjs'
+
+/** A split face is never flat: hollows and flats where flakes have sprung off, each tilted its own way, over slow swellings. 0 to about 1. */
+const split = (a, b, k, size = 0.55) => {
+  const i = Math.floor(a / size), j = Math.floor(b / size); let near = 9, v = 0
+  for (let x = i - 1; x <= i + 1; x++) for (let y = j - 1; y <= j + 1; y++) { const h = hash(x * 7.13 + y * 3.71 + k), g = hash(h * 91.7 + 1), p = a / size - x - h, q = b / size - y - g, l = p * p + q * q * 1.6; if (l < near) { near = l; v = 0.45 + 0.9 * (hash(h * 13 + 2) - 0.5) + (h - 0.5) * p * 1.3 + (g - 0.5) * q * 1.3 } }
+  return Math.min(1.2, Math.max(0, 0.8 * v + 0.2 * (0.5 + 0.5 * Math.sin(a * 1.3 + k) * Math.sin(b * 1.7 + k * 2.3))))
+}
+/** Lines across a stretch: every edge that must be met, a pair of them where the rock steps, and between them not further apart than `gap(at)`. */
+const lines = (from, to, fixed, steps, gap) => { const e = 0.014, on = [...new Set([from, to, ...fixed, ...steps.flatMap((v) => [v - e, v + e])].filter((v) => v >= from && v <= to))].sort((x, y) => x - y).filter((v, k, l) => !k || v - l[k - 1] > 1e-6), out = [on[0]]; for (let k = 1; k < on.length; k++) { const w = on[k] - on[k - 1], n = Math.max(1, Math.round(w / gap((on[k] + on[k - 1]) / 2))); for (let q = 1; q <= n; q++) out.push(on[k - 1] + (w * q) / n) } return out }
+/**
+ * A face of a surface (surface.mjs) as blocks came off it, one skin without a joint: b0 to b1 in lifts of about `lift`, lengths of about `long`, some gone
+ * deeper into the rock than their neighbours by up to `deep`, some not at all; half a cutter's trench left standing beside a step. Nothing stands proud of the
+ * surface, so no room is lost. holes: [a0, b0, a1, b1] left open. still: ends where the rock must keep its place [at a0, at a1]; border: all round; most: as deep as it may ever go.
+ */
+export function quarried(f, a0, b0, a1, b1, { lift = 1.5, long = 3.4, deep = 0.2, holes = [], seed = 1, mat = basalt, still = [false, false], border = false, step = 0.14, far = 0.28, high = 4.5, rough = 0.09, most = 0.29 } = {}) {
+  const run = (from, to, w, k) => { const out = [from]; let v = from, i = 0; while (to - v > w * 1.35) { v += w * (0.65 + 0.7 * hash(seed * 3.1 + k * 17 + i++ * 5)); if (to - v > w * 0.4) out.push(v) } out.push(to); return out }
+  const bs = run(b0, b1, lift, 1), cells = bs.slice(1).map((_, r) => { const as = run(a0, a1, long, r + 2); return { as, d: as.slice(1).map((_, k) => { const t = hash(seed * 1.3 + r * 3.7 + k * 11.9); return t < 0.38 ? 0 : -deep * (t < 0.7 ? 0.45 : 1) }), raw: as.slice(1).map((_, k) => 0.25 + 0.75 * hash(seed + r * 5.3 + k * 2.9)) } })
+  const us = lines(a0, a1, holes.flatMap((h) => [h[0], h[2]]), cells.flatMap((c) => c.as.slice(1, -1).filter((_, k) => c.d[k] !== c.d[k + 1])), () => step), vs = lines(b0, b1, holes.flatMap((h) => [h[1], h[3]]), bs.slice(1, -1), (y) => (y - b0 < high ? step : far)), row = (b) => { let r = 0; while (r < bs.length - 2 && b > bs[r + 1]) r++; return r }
+  const away = (a, b) => { let m = Math.min(still[0] || border ? a - a0 : 9, still[1] || border ? a1 - a : 9, border ? Math.min(b - b0, b1 - b) : 9); for (const h of holes) { const p = Math.max(h[0] - a, a - h[2], 0), q = Math.max(h[1] - b, b - h[3], 0); m = Math.min(m, Math.hypot(p, q)) } return Math.max(0, m) }
+  const D = (a, b) => {
+    const r = row(b), c = cells[r]; let k = 0; while (k < c.d.length - 1 && a > c.as[k + 1]) k++
+    let d = c.d[k]; for (const q of [k, k + 1]) if (q > 0 && q < c.d.length && c.d[q - 1] !== c.d[q]) { const l = Math.abs(a - c.as[q]); if (c.d[k] === Math.min(c.d[q - 1], c.d[q]) && l < 0.12) d -= 0.07 }
+    const m = away(a, b); return Math.max(-most, -0.7 * m, d - rough * c.raw[k] * split(a, b, seed + r * 3 + k)) * Math.min(1, m / 0.05) // near an edge never deeper than it is far, or two faces would cut through one another
+  }
+  f.c.patch((_, __, i, j) => f.S(us[i], vs[j], D(us[i], vs[j])), us.length - 1, vs.length - 1, mat, { flip: turned(f.S, a0, b0), orn: f.bare, skip: (i, j) => { const u = (us[i] + us[i + 1]) / 2, v = (vs[j] + vs[j + 1]) / 2; return holes.some((h) => u > h[0] && u < h[2] && v > h[1] && v < h[3]) } })
+}
+/** The edge of a bench with the halves of the wedge holes along it. path along the edge on the surface of its face (front: d proud, b up), top at b; the bench goes `back` metres in. */
+export function wedged(c, S, a0, a1, b, { mat = basalt, every = 0.21, tall = 0.17, bite = 0.05, wide = 0.085, seed = 0, band = 0.2, back = 0.2 } = {}) {
+  const cols = [[a0, 0]]; let a = a0 + 0.12, k = 0; while (a + wide < a1 - 0.05) { if (hash(seed + Math.floor(k / 7) * 3.1) > 0.3) cols.push([a, 0], [a + wide * 0.2, 1], [a + wide * 0.8, 1], [a + wide, 0]); a += every * (0.92 + 0.16 * hash(k + seed)); k++ } cols.push([a1, 0]); const n = cols.length - 1, r = 0.014
+  const face = [[-band, 0], [-tall, 0], [-tall + 0.012, 1], [-r, 1], [0, 1]], at = (i, up, q, inn) => { const [x, o] = cols[i]; return S(x, b + up, -(o * q * bite) - inn) }
+  c.patch((_, __, i, j) => at(i, face[j][0], face[j][1], j === 4 ? r : 0), n, 4, mat, { flat: true, flip: turned(S, a0, b) }); c.patch((_, __, i, j) => (j === 0 ? at(i, 0, 1, r) : S(cols[i][0], b, -back)), n, 1, mat, { flip: turned(S, a0, b) })
+}
+const turned = (S, a, b) => { const o = S(a, b, 0), A = S(a + 0.1, b, 0), B = S(a, b + 0.1, 0), D = S(a, b, 0.1), u = A.map((v, k) => v - o[k]), v = B.map((x, k) => x - o[k]), w = D.map((x, k) => x - o[k]); return (u[1] * v[2] - u[2] * v[1]) * w[0] + (u[2] * v[0] - u[0] * v[2]) * w[1] + (u[0] * v[1] - u[1] * v[0]) * w[2] < 0 }
+/** A rough block on the ground: split on some sides, a row of wedge holes along its top. x, z: middle, w, d: half its length and depth, a: its turn. */
+export function block(c, x, y, z, w, h, d, a, mat = basalt, seed = 1) {
+  const C = Math.cos(a), N = Math.sin(a), put = (p, q) => [x + p * C + q * N, z - p * N + q * C], sides = [[[-w, d], [w, d]], [[w, d], [w, -d]], [[w, -d], [-w, -d]], [[-w, -d], [-w, d]]], e = 0.03
+  sides.forEach(([p, q], k) => {
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]), t = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], o = [-t[1], t[0]], S = (u, b, m) => { const r = put(p[0] + t[0] * u + o[0] * m, p[1] + t[1] * u + o[1] * m); return [r[0], y + b, r[1]] }, holes = k === (seed & 3) || hash(seed + k) > 0.6, top = holes ? h - 0.2 : h - e, nu = Math.max(3, Math.round(l / 0.13)), nv = Math.max(3, Math.round(h / 0.13))
+    c.patch((u, v) => S(l * u, top * v, -0.09 * Math.min(1, u / 0.12, (1 - u) / 0.12, v / 0.12, (1 - v) / 0.12) * split(u * l, v * h, seed + k, 0.4)), nu, nv, mat, { flip: turned(S, 0, 0) })
+    if (holes) wedged(c, S, 0, l, h, { mat, seed: seed + k, back: 0.12 }); else { c.patch((u, v) => S(l * u, top + e * v, -e * v), nu, 1, mat, { flip: turned(S, 0, 0) }); c.patch((u, v) => S(l * u, h, -e - (0.12 - e) * v), nu, 1, mat, { flip: turned(S, 0, 0) }) }
+  })
+  c.patch((u, v) => { const p = put((u * 2 - 1) * (w - 0.1), (1 - v * 2) * (d - 0.1)); return [p[0], y + h - 0.05 * split(u * w * 2, v * d * 2, seed, 0.4) * Math.min(1, u * 6, (1 - u) * 6, v * 6, (1 - v) * 6) + 0.0, p[1]] }, Math.max(3, Math.round(w / 0.16)), Math.max(3, Math.round(d / 0.16)), mat, { normal: () => [0, 1, 0] })
+}
+/** Chips and spalls where the hammer has been: flat splinters lying at random within a strip. where(k) -> [x, y, z] or null. */
+export function chips(c, count, where, mat = basalt, seed = 0, big = 0.07) {
+  for (let k = 0; k < count; k++) { const p = where(hash(seed + k * 1.31), hash(seed + k * 2.77), k); if (!p) continue; const r = big * (0.25 + 0.75 * hash(k * 3.3 + seed) ** 2), h = r * (0.25 + 0.4 * hash(k * 5.1)), t = hash(k * 7.7 + seed) * 6.28, n = 5, ring = Array.from({ length: n }, (_, i) => { const a = t + (i / n) * 6.283, q = r * (0.6 + 0.5 * hash(k * 9 + i)); return [p[0] + q * Math.cos(a), p[1] - 0.004, p[2] + q * Math.sin(a)] }), top = [p[0] + r * 0.2 * Math.cos(t), p[1] + h, p[2] + r * 0.2 * Math.sin(t)]; for (let i = 0; i < n; i++) c.quad(ring[(i + 1) % n], ring[i], top, top, mat) }
+}

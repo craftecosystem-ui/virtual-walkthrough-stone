@@ -62,7 +62,8 @@
    "birth"
   ],
   "rooms": [
-   "court"
+   "court",
+   "nave"
   ]
  },
  "column-base": {
@@ -115,7 +116,8 @@
    "departure"
   ],
   "rooms": [
-   "court"
+   "court",
+   "nave"
   ]
  },
  "harihara": {
@@ -266,10 +268,14 @@
    "ganas"
   ],
   "rooms": [
+   "bazaar",
    "cleft",
    "court",
+   "marble",
+   "nave",
    "ring",
-   "upper"
+   "upper",
+   "workshop"
   ]
  },
  "two-buddhas-stele": {
