@@ -27,10 +27,9 @@ import { trim } from './trim.mjs'
 const raw = process.argv[2], opt = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d }
 const only = opt('--only', '').split(',').filter(Boolean), here = import.meta.dirname, OUT = path.resolve(opt('--out', path.resolve(here, '../../public/pieces'))), read = (f) => JSON.parse(fs.readFileSync(path.join(here, f)))
 const ORIENT = read('orient.json'), TRIM = read('trim.json'), TEAM = read('team.json'), D = Math.PI / 180
-/** Scans whose picture is cut into a patch for every triangle or two: no lighter mesh can keep it, so it is laid out anew and the photograph carried over. */
+/** Scans whose picture is cut into a patch for every triangle or two: no lighter mesh can keep it, so near and far are laid out anew and the photograph carried over.
+ *  The full model keeps the scanner's own layout: carried over it came out softer. */
 const RELAY = new Set(['amenhotep', 'amun-horemheb', 'senenmut', 'false-door', 'stone-bowl', 'parthenon-cavalcade'])
-/** Of those, the works whose full model keeps the scanner's own layout: many small pictures, softer when carried over. */
-const OWN = new Set(['stone-bowl', 'parthenon-cavalcade'])
 /** Pictures whose patches stand on black. */
 const PAD = new Set(['teocalli'])
 const FULL = { map: 4096, nrm: 2048, rough: 1024, q: 90, qn: 92 }, NEAR = { tris: 12e4, map: 2048, nrm: 1024, rough: 512, q: 88, qn: 90 }, FAR = { tris: 1e4, map: 512, q: 84 }, FAR_OF = { teocalli: { tris: 24e3, map: 1024 } }
@@ -160,7 +159,7 @@ async function build(pc, alone = '') {
     await d.transform(prune({ keepAttributes: true }), unpartition(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizeColor: 8, ...q })); await io.write(file + '.part.glb', d); fs.renameSync(file + '.part.glb', file)
     say.levels[name] = { tris, movedMm: +(moved[name] * 1000).toFixed(2), gpu: +mem.toFixed(1), mb: +(fs.statSync(file).size / 1e6).toFixed(2), ...T }
   }
-  if (relay && OWN.has(pc.id)) say.levels.full = (await build(pc, 'own')).levels.full
+  if (relay && !alone) say.levels.full = (await build(pc, 'own')).levels.full
   // a photograph in thousands of shreds keeps a mesh from getting light: the far one then gets a layout of its own
   if (!relay && !alone && say.levels.far.tris > F.tris * 1.2) say.levels.far = (await build(pc, 'far')).levels.far
   say.kept = kept; return say
