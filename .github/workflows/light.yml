@@ -130,7 +130,7 @@ jobs:
 
   look:
     needs: bake
-    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'sizes') && !contains(github.ref_name, 'few') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'sizes') && !contains(github.ref_name, 'few') && !contains(github.ref_name, 'places') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
     name: ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 90
@@ -208,6 +208,26 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'pairs-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  # "places", with "again": what each part of the light costs or saves in every room
+  places:
+    if: ${{ contains(github.ref_name, 'places') }}
+    name: every room, ${{ matrix.tier }}
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { tier: [low, medium, high] } }
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/
+      - run: npx tsx scripts/look/places.mjs out ${{ matrix.tier }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'places-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
 
   # shaders that might calm the picture while turning, beside today's version
   cures:
