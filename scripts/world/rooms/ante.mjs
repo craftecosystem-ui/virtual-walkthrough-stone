@@ -31,7 +31,7 @@ export function carve(Z) {
     const n = Math.max(2, Math.round(wide / 0.86)), s = wide / n, u = Math.min(0.7, s - 0.18), y2 = y1 + 0.36, hh = plate(ABOVE[k % 4], m - wide / 2 + s / 2, y2, u); for (let j = 1; j < n; j++) plate(ABOVE[(j + k) % 4], m - wide / 2 + s * (j + 0.5), y2, u); for (let j = 1; j < n; j++) vine(c, f, m - wide / 2 + s * j, y2, y2 + hh, 0.13, 0, j % 2 ? 'vine-a' : 'vine-b', mat, 0.3 * j)
     if (y2 + hh + 0.36 < 4.6) band(y2 + hh + 0.1, Math.min(0.3, 4.6 - y2 - hh - 0.14), 'creeper')
   }
-  W.walls(c, mat)
+  W.walls(c, mat, { d: -0.72 }) // the doors are wider than a side of the room, so their cheeks reach farther back
   // the ceiling: seven courses, each a hand's breadth in over the last, a row of petals under every edge
   const R = [5, 4.62, 4.12, 3.62, 3.12, 2.62, 2.12, 1.5, A.eye], Y = [A.h, 5.34, 5.66, 6.0, 6.32, 6.66, 7.0, 7.3]; for (let k = 0; k < Y.length; k++) {
     const p = ring(R[k]), q = ring(R[k + 1]); floor(c, p, [q], Y[k], mat, -1); const up = Y[k + 1]; if (up === undefined) break

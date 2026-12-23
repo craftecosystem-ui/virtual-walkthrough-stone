@@ -11,7 +11,7 @@ import { floor } from '../kit/floors.mjs'
 import { round, run, worn } from '../kit/lines.mjs'
 import { lamp } from '../kit/pillars.mjs'
 import { about } from '../kit/ringed.mjs'
-import { figure, vine } from '../kit/scans.mjs'
+import { figure, heightOf, vine } from '../kit/scans.mjs'
 import { basalt, gold, granite, inlay, marble, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
 import { medal } from './moon.mjs'
@@ -25,7 +25,7 @@ export function carve(Z) {
   for (const f of W.pieces) {
     const k = f.i, m = f.l / 2, next = W.pieces[(k + 1) % n]; if (!f.gap && !next.gap) pilaster(c, f, f.l - 0.02, 0.6, 4.98, 0.42, 0.24, { kind: 1 + (k % 2), seed: k, mat }); if (f.gap || f.l < 2.2) continue
     const stand = f.stand, w = stand ? 1.05 : 0.82, y0 = stand ? 0.62 : 1.0, y1 = stand ? 4.2 : 3.5, d = stand ? 0.62 : 0.5, a = m - w, b = m + w, back = new Face(f.xz(a, -d), f.xz(b, -d)), l = back.l / 2; f.hole(a, y0, b, y1); shut(c, f, a, y0, b, y1, d)
-    if (!stand && k % 2) { const q = 1.3, h = (1.07 / 0.8) * q; back.hole(l - q / 2, y0 + 0.2, l + q / 2, y0 + 0.2 + h); figure(c, 'rahu', back.at(l, y0 + 0.2, 0), back.R, back.F, q, mat, { fine: 0.028, error: 0.006 }) } else if (!stand) medal(c, back, l, (y0 + y1) / 2, 0.55, k, mat)
+    if (!stand && k % 2) { const q = 1.3, R = heightOf('rahu'), h = (R.h * q) / R.w - 0.004; back.hole(l - q / 2, y0 + 0.2, l + q / 2, y0 + 0.2 + h); figure(c, 'rahu', back.at(l, y0 + 0.2, 0), back.R, back.F, q, mat, { fine: 0.028, error: 0.006 }) } else if (!stand) medal(c, back, l, (y0 + y1) / 2, 0.55, k, mat)
     else for (const s of [-1, 1]) vine(c, back, l + s * 0.8, y0 + 0.2, y1 - 0.2, 0.24, 0, s > 0 ? 'vine-a' : 'vine-b', mat, hash(k))
     back.wall(c, y0, y1, mat, { step: 2, foot: 0, head: 6.4 }); for (const [p, q] of [[f.xz(a, 0), f.xz(a, -d)], [f.xz(b, -d), f.xz(b, 0)]]) new Face(p, q).wall(c, y0, y1, mat, { step: 2, foot: 0, head: 6.4 }); c.quad(f.at(a, y0, 0), f.at(b, y0, 0), f.at(b, y0, -d), f.at(a, y0, -d), mat); c.quad(f.at(a, y1, -d), f.at(b, y1, -d), f.at(b, y1, 0), f.at(a, y1, 0), mat)
     for (const s of [-1, 1]) pilaster(c, f, m + s * (w + 0.14), y0 - 0.02, y1 + 0.04, 0.24, 0.16, { kind: k % 3, seed: k + s, mat }); f.block(c, a - 0.3, y0 - 0.16, b + 0.3, y0 + 0.01, 0.26, mat, { step: 0.8 }); if (stand) eave(c, f, a - 0.34, b + 0.34, y1 + 0.42, 0.55, { seed: k, mat, tall: 0.4 }); else { run(c, f.round(a - 0.3, b + 0.3, 0), worn([[0, y1 + 0.03], [0.18, y1 + 0.04], [0.18, y1 + 0.26], [0.26, y1 + 0.32], [0, y1 + 0.4]], 0.012, 1), { mat, step: 0.8, rough: 0.005, ends: false, band: { name: 'creeper', y0: y1 + 0.05, y1: y1 + 0.255, raise: 0 } }); kudu(c, f, m, y1 + 0.38, 0.4, { seed: k, mat }) }
@@ -40,7 +40,7 @@ function sky(c) {
   const K = P.STAR_COURSES, eyeAt = [g.x, 1, g.zc], N = 24, turn = (a) => a * 2 * Math.PI, pt = (r, a, y) => [g.x + Math.sin(a) * r, y, g.zc - Math.cos(a) * r]
   let y0 = TOP; for (const [k, [r, up]] of K.entries()) {
     const r2 = K[k + 1]?.[0] ?? g.eye, m = Math.max(12, Math.round((2 * Math.PI * r) / (r > 6 ? 1.05 : 0.8) / 12) * 12)
-    bent(c, (u, v) => pt(r + 0.01, turn(u), y0 + (up - y0) * v), 96, 1, mat, eyeAt); if (r - r2 > 0.05) bent(c, (u, v) => pt(r + (r2 - r) * v, turn(u), up), 96, 1, mat, eyeAt)
+    bent(c, (u, v) => pt(r, turn(u), y0 + (up - y0) * v), 96, 1, mat, eyeAt); if (r - r2 > 0.05) bent(c, (u, v) => pt(r + (r2 - r) * v, turn(u), up), 96, 1, mat, eyeAt)
     // the edge over it: petals that hang free, and a line of gold on every third
     for (let q = 0; q < m; q++) { const a0 = turn((q + 0.5) / m), half = Math.PI / m; bent(c, (u, v) => { const s = u * 2 - 1, w = half * Math.min(1, 1.8 * (1 - v) ** 0.5) * 0.96; return pt(r - 0.03 - (0.07 + 0.1 * Math.sin(Math.PI * Math.min(1, v + 0.1))) * (1 - 0.7 * s * s), a0 + s * w, up - 0.02 - (up - y0 + 0.12) * v * 0.86) }, 4, 5, mat, eyeAt) }
     if (k % 3 === 1) c.lathe(g.x, g.zc, [[r - 0.02, up - 0.06], [r - 0.2, up - 0.05], [r - 0.2, up - 0.01], [r - 0.02, up]], 96, gold, { flip: true })

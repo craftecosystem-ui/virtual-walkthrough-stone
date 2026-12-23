@@ -24,7 +24,8 @@ export const taken = (x, y, z, plain) => WAYS.some((w) => { if (plain?.has(w.zon
 export function ways(c, zone, { mat = sandstone, ground = paving } = {}) {
   for (const [i, w] of WAYS.filter((w) => w.zone === zone).entries()) {
     const h = w.d.h - IN, [[a0, a1], [b0, b1]] = w.corner, long = Math.min(...w.ends.map(([p, q]) => q - p)), seed = i + Math.round(w.d.p[0])
-    floor(c, [a0, a1, b1, b0], [], -0.004, ground, 1, true); if (long < 0.05) continue
+    // the floor goes on a little under either room's own
+    const on = (s, k) => w.at(w.ends[s][k] + (k ? 0.45 : -0.45), s ? 1 : -1); floor(c, [on(0, 0), on(0, 1), on(1, 1), on(1, 0)], [], -0.004, ground, 1, true); if (long < 0.05) continue
     const flat = [a0, a1, b1, b0], m = [0, 1].map((k) => flat.reduce((s, p) => s + p[k] / 4, 0)); floor(c, flat, [], h, mat, -1); const n = Math.max(1, Math.floor(long / 3)), r = Math.min(w.half * 0.55, long * 0.36); if (long > 1.2) for (let k = 0; k < n; k++) { const t = ((k + 0.5) / n - 0.5) * long; flower(c, [m[0] + w.u[0] * t, m[1] + w.u[1] * t], h, Math.min(r, (long / n) * 0.42), { mat }) }
     for (const [p, q] of [[a0, a1], [b0, b1]]) {
       const f0 = new Face(p, q), into = (f0.F[0] * (m[0] - p[0]) + f0.F[1] * (m[1] - p[1])) > 0, f = into ? f0 : new Face(q, p), o = { mat, ends: false, step: 1.2 }, along = new Way([f.xz(f.l, 0), f.xz(0, 0)])

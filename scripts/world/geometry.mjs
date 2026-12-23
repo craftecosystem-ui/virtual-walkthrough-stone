@@ -5,6 +5,7 @@
 import * as P from '../../src/stone/world/plan.ts'
 import { Chunk } from './kit/chunk.mjs'
 import { terrain } from './kit/land.mjs'
+import { carve as ante } from './rooms/ante.mjs'
 import { carve as bazaar } from './rooms/bazaar.mjs'
 import { carve as brow } from './rooms/brow.mjs'
 import { carve as cells } from './rooms/cells.mjs'
@@ -49,6 +50,7 @@ const ROOMS = [
   ['workshop', workshop],
   ['bazaar', bazaar],
   ['frieze', frieze],
+  ['ante', ante],
   ['colossus', colossus],
   ['star', star],
   [null, stations],
@@ -63,7 +65,7 @@ const ROOMS = [
   ['quarry', quarry],
 ]
 
-const WAY_OF = { moon: { mat: limestone, ground: marbleStone }, star: { mat: basalt } }
+const WAY_OF = { moon: { mat: limestone, ground: marbleStone }, star: { mat: basalt }, ante: { mat: basalt } }
 
 /** Every room's stone. `plain`: rooms whose carving no longer fits the plan, left out here (stones.mjs builds those from the plan itself). */
 export function build(plain = new Set()) {
