@@ -1,6 +1,7 @@
 # For a branch named look/light…: bakes one room's light point by point on runners, then photographs and measures the room beside the
 # museum as it was (the commit in .github/light-before). Nothing here deploys, and no secret is used.
-# Words in the name: "only" leaves the bake out and measures what is committed; "draft" bakes with few rays.
+# Words in the name: "only" leaves the bake out and measures what is committed; "draft" bakes with few rays;
+# "again" bakes nothing and takes the light of the run named in .github/light-run, to look at a change of the shader alone.
 name: light
 
 on:
@@ -9,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # to fetch what an earlier run of this workflow baked
 
 concurrency:
   group: light-${{ github.ref }}
@@ -16,7 +18,7 @@ concurrency:
 
 jobs:
   bake:
-    if: ${{ !contains(github.ref_name, 'only') }}
+    if: ${{ !contains(github.ref_name, 'only') && !contains(github.ref_name, 'again') }}
     name: hall at ${{ matrix.cm }} cm
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -52,13 +54,17 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       # the museum as it was, on the same machine, with today's measuring scripts
-      - run: |
+      - if: ${{ !contains(github.ref_name, 'again') }}
+        run: |
           git worktree add ../was "$(cat .github/light-before)"
           ln -s "$PWD/node_modules" ../was/node_modules && cp scripts/look/room.mjs scripts/look/browser.mjs ../was/scripts/look/
           (cd ../was && npx tsx scripts/look/room.mjs "$GITHUB_WORKSPACE/out" was ${{ matrix.tier }})
       - if: needs.bake.result == 'success'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { name: world-5, path: public/world }
+      - if: ${{ contains(github.ref_name, 'again') }}
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh run download "$(cat .github/light-run)" -n world-5 -D ../baked && cp -R ../baked/ public/world/
       - if: ${{ !contains(github.ref_name, 'before') }}
         run: npx tsx scripts/look/room.mjs out now5 ${{ matrix.tier }}
       - if: needs.bake.result == 'success'
