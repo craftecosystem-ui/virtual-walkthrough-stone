@@ -2,6 +2,7 @@
 import type { Engine } from '../engine/engine'
 import { KEYS } from '../engine/film'
 import { get } from '../engine/state'
+import { onStamp } from './passport'
 import { onMoment } from '../engine/events'
 import type { Cue, Work } from '../sound'
 import { tr } from '../i18n'
@@ -13,7 +14,7 @@ export interface Sound { start(): void; quiet(on: boolean): void; volume(v: numb
 export async function openSound(e: Engine): Promise<Sound> {
   const { Soundscape, Narrator, WORK } = await import('../sound')
   const s = new Soundscape({ quality: e.tier === 'low' ? 'low' : 'high' }), n = new Narrator((on) => s.duck(on), KEYS), other = new Speaker(KEYS, (on) => s.duck(on))
-  const deaf = onMoment((m) => s.moment(m))
+  const deafM = onMoment((m) => s.moment(m)), deafS = onStamp(() => s.cue('seal')), deaf = () => { deafM(); deafS() }
   let raf = 0, last = performance.now(), x = 0, z = 0, dead = false
   const tick = (t: number) => {
     if (dead) return

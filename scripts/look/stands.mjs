@@ -23,4 +23,11 @@ try {
     await page.evaluate((k, t) => { const l = S.e.live.get(k); l.playing = false; l.t = t; l.update(0) }, making, t)
     for (const [n, d, h, o, look] of [['a', 2.7, 1.75, 0.1, 0.95], ['b', 1.15, 1.75, 0.12, 1.2]]) fs.writeFileSync(path.join(out, `${making}-${String(t).padEnd(5, '0')}${n}.jpg`), jpeg(await stand(page, hour, eye(d, h, o), [s.x, top + look, s.z])))
   }
+  // the living things: pigeons on the floor, then going up, the flock over the tower, and the fish
+  const life = async (name, eye, look, secs, walk) => { const f = await page.evaluate(async (eye, look, secs, walk) => { const { e } = window.S; e.camera.position.set(...eye); e.camera.lookAt(...look); e.camera.updateMatrixWorld(); const T = e.visitor.pos.constructor; for (let k = 0; k < secs * 30; k++) { e.life.update(1 / 30, 1, walk ? new T(walk[0], 0.1, walk[1] - k * 0.05) : null, eye[2] > -90, eye[2] < -90, false); e.u.uTime.value += 1 / 30 } const up = e.life.update; e.life.update = () => {}; e.frame(0); const u = e.canvas.toDataURL('image/jpeg', 0.9); e.life.update = up; return u }, eye, look, secs, walk); fs.writeFileSync(path.join(out, `life-${name}.jpg`), jpeg(f)) }
+  await stand(page, hour, [-7, 1.2, 34.5], [-7, 0.3, 30]); await life('floor', [-7, 1.2, 34.5], [-7, 0.3, 30], 3)
+  await stand(page, hour, [-7, 1.7, 36], [-4, 4, 20]); await life('up', [-7, 1.7, 36], [-5, 4, 22], 1.6, [-7, 34]); await life('up2', [-7, 1.7, 36], [-3, 12, 10], 2.5)
+  await stand(page, hour, [12, 1.7, 32], [0, 20, -4]); await life('flock', [12, 1.7, 32], [0, 24, -4], 3)
+  await stand(page, hour, [5, -17, -130], [0, -16.5, -140]); await life('fish', [5, -17, -130], [0, -16.6, -140], 3)
+  for (const id of ['pala-vishnu', 'one-faced-linga', 'moai', 'high-cross']) { const p = PIECES.find((q) => q.id === id), s = SLOT_BY_ID[p.slot], a = (s.yaw * Math.PI) / 180, d = Math.max(1.6, p.height * 1.4), mid = s.y + p.height / 2; fs.writeFileSync(path.join(out, `arch-${id}.jpg`), jpeg(await stand(page, hour, [s.x + Math.sin(a + 0.2) * d, mid + 0.3, s.z - Math.cos(a + 0.2) * d], [s.x, mid, s.z]))) }
 } finally { await close() }

@@ -18,6 +18,7 @@ import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, type Traceable } fr
 import { openCollider } from '../world/collide'
 import { Body } from '../world/body'
 import { Water, waterUniforms } from './water'
+import { Life } from './life'
 import type { Live, LiveKit, LiveMaker } from './live'
 import { HOURS, type Light } from '../sky/sun'
 
@@ -151,7 +152,7 @@ export class Engine {
     await this.scatter()
     this.visitor.attach(new Body(await touch))
     if (this.dead) return
-    this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.resize()
+    this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.resize()
     this.setPieces(pieces)
     this.to = HOURS[get().hour]; this.applyHour(this.to, 1)
     this.gl.compile(this.scene, this.camera)
@@ -318,6 +319,7 @@ export class Engine {
     m.frustumCulled = false; m.renderOrder = 21; m.name = 'flames'; this.scene.add(m)
   }
 
+  life: Life | null = null
   private dust() {
     if (this.tier === 'low') return
     const n = 700, a = new Float32Array(n * 3); for (let i = 0; i < a.length; i++) a[i] = Math.random()
@@ -575,7 +577,7 @@ export class Engine {
     this.extras(true); st.forEach((u, i) => { u.uCube.value = on[i][0]; if (u.uCubeOn) u.uCubeOn.value = on[i][1] })
     if (f === 5) { for (const s of P.STATIONS) { const l = s.zone === z && this.makers[s.id] ? this.stationUniforms(s) : null; if (l) { l.uCube.value = rt.texture; l.uCubeOn.value = 1 } } const u = this.stoneU.get(z); if (u) { u.uCube.value = rt.texture; u.uCubeOn.value = 1 } for (const q of this.placed.values()) if (q.slot.zone === z) { q.uniforms.uCube.value = rt.texture; q.uniforms.uCubeOn.value = 1; q.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const x = (m.material as THREE.RawShaderMaterial).uniforms; x.uCube = q.uniforms.uCube; x.uCubeOn = q.uniforms.uCubeOn } }) } for (const w of this.water) if (w.zones.includes(z)) w.u.uCube.value = rt.texture }
   }
-  private extras(v: boolean) { for (const o of this.scene.children) if (['shafts', 'flames', 'dust', 'mist', 'drops', 'prints'].includes(o.name)) o.visible = v; for (const w of this.water) if (!v) w.mesh.visible = false }
+  private extras(v: boolean) { for (const o of this.scene.children) if (['shafts', 'flames', 'dust', 'mist', 'drops', 'prints', 'life'].includes(o.name)) o.visible = v; for (const w of this.water) if (!v) w.mesh.visible = false }
 
   /** Rooms the eye can reach from `zone`; everything else is not submitted at all. */
   private show(zone: P.ZoneId, cam: THREE.Camera, all = false, doors = false) {
@@ -763,13 +765,14 @@ export class Engine {
     for (const [q, k] of this.unwind) { const n = Math.abs(k) < 0.004 ? 0 : k * Math.exp(-dt * 5); this.turnWork(q, n); if (n) this.unwind.set(q, n); else this.unwind.delete(q) }
     const air = this.film.aerial, out = zone === 'cleft' ? THREE.MathUtils.smoothstep(this.camera.position.z, 118, 134) : 0, target = air ? this.expoAt('rim') : THREE.MathUtils.lerp(this.expoAt(zone), this.expoAt('rim'), out); this.expo += (target - this.expo) * (1 - Math.exp(-dt * (target > this.expo ? 1.1 : 2.6))); if (step === 0 || this.flew !== !!this.flight) { this.expo = target; this.post.snap = true; this.flew = !!this.flight }
     { const w = air ? undefined : WHITE[zone], k = step === 0 ? 1 : 1 - Math.exp(-dt * 0.9), n = s.hour === 'night' ? 0.4 : 1; ['x', 'y', 'z'].forEach((a, i) => { const t = 1 + ((w?.[i] ?? 1) - 1) * n, v = this.post.wb as unknown as Record<string, number>; v[a] += (t - v[a]) * k }) }
-    for (const q of this.placed.values()) { const out = q.slot.zone === 'court' || q.slot.zone === 'cleft' || q.slot.zone === 'stepwell', k = ((q.piece.light ?? 1) * (out ? 0.35 : q.slot.zone === 'marble' ? 0.9 : 2.6)) / this.expoAt(q.slot.zone), col = kelvin(q.piece.warmth ?? 3400), key = q.uniforms.uKey.value as THREE.Vector3, rim = q.uniforms.uRim.value as THREE.Vector3, f = this.inspect?.piece === q ? 1 + 2.4 * this.inspect.more : 1; key.set(col.r, col.g, col.b).multiplyScalar(k * f); rim.set(0.55, 0.72, 1).multiplyScalar(k * 0.2 * (f < 1 ? 0.8 : 1)) }
+    for (const q of this.placed.values()) { const out = q.slot.zone === 'court' || q.slot.zone === 'cleft' || q.slot.zone === 'stepwell', k = ((q.piece.light ?? 1) * (q.slot.id.startsWith('cloister') ? 1.5 : /^well-[we]/.test(q.slot.id) ? 0.8 : out ? 0.35 : q.slot.zone === 'marble' ? 0.9 : 2.6)) / this.expoAt(q.slot.zone), col = kelvin(q.piece.warmth ?? 3400), key = q.uniforms.uKey.value as THREE.Vector3, rim = q.uniforms.uRim.value as THREE.Vector3, f = this.inspect?.piece === q ? 1 + 2.4 * this.inspect.more : 1; key.set(col.r, col.g, col.b).multiplyScalar(k * f); rim.set(0.55, 0.72, 1).multiplyScalar(k * 0.2 * (f < 1 ? 0.8 : 1)) }
     if (this.live.size || step === undefined || this.eyes) this.liveStep(dt, zone)
     const dust = this.scene.getObjectByName('dust') as THREE.Points | undefined
     if (dust) { const inside = INDOOR.includes(zone); const k = inside ? 0.16 : zone === 'cleft' ? 0.05 : 0.0; ((dust.material as THREE.RawShaderMaterial).uniforms.uCol.value as THREE.Vector3).set(1, 0.85, 0.65).multiplyScalar(k * 0.12) }
     if (step === undefined || this.eyes) this.stream()
     this.cubeStep()
     this.wet.update(dt)
+    { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court'), free && sees.includes('stepwell'), s.still) }
     this.show(zone, c, air, !this.eyes)
     const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.gl.render(this.scene, cam); this.post.lid = this.visitor.lid; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
     if (this.eyes) for (const e of this.eyes) draw(e.cam, e.to); else draw(c, null)

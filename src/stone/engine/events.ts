@@ -13,6 +13,8 @@ export type Moment =
   | { k: 'stroke'; under: boolean; speed: number }
   | { k: 'climb'; height: number }
   | { k: 'under'; on: boolean }
+  /** The pigeons of the court going up, and from where. */
+  | { k: 'flock'; x: number; y: number; z: number }
 const subs = new Set<(m: Moment) => void>()
 export const onMoment = (f: (m: Moment) => void) => { subs.add(f); return () => { subs.delete(f) } }
 export const tell = (m: Moment) => { for (const f of subs) f(m) }

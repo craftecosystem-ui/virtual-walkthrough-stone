@@ -159,7 +159,9 @@ function tool(rate: number, w: Work): AudioBuffer {
   return level(b, 1, 0.5)
 }
 export async function tools(rate: number) { const out = {} as Record<Work, AudioBuffer[]>; for (const w of WORK) { out[w] = []; for (let k = 0; k < 3; k++) { out[w].push(tool(rate, w)); await rest() } } return out }
-export type Cue = 'lamp-on' | 'lamp-off' | 'inspect-open' | 'inspect-close' | 'hour' | 'select'
+export type Cue = 'lamp-on' | 'lamp-off' | 'inspect-open' | 'inspect-close' | 'hour' | 'select' | 'seal'
+/** `seal` is a recording; without it a plain click is heard. */
+type Made = Exclude<Cue, 'seal'>
 /** Into the water: a slap, the hollow the body leaves closing with a low gulp, then drops falling back. `size` 0 to 1. */
 function plunge(rate: number, size: number): AudioBuffer {
   const T = 0.5 + 1.7 * size, [b, d] = buf(rate, T); let lp = 0, l2 = 0; const drops = [...Array(Math.round(10 + 50 * size))].map(() => [between(0.12, T * 0.85), between(500, 2600), between(0.02, 0.09)])
@@ -171,8 +173,8 @@ function plunge(rate: number, size: number): AudioBuffer {
 export async function singles(rate: number) {
   const steps = {} as Record<Ground, AudioBuffer[]>; for (const g of ['stone', 'marble', 'grit', 'wet'] as const) { steps[g] = []; for (let k = 0; k < 6; k++) { steps[g].push(step(rate, g)); if (k % 2) await rest() } }
   const birds: AudioBuffer[] = []; for (let k = 0; k < 6; k++) { birds.push(phrase(rate, k)); await rest() }
-  const cues = {} as Record<Cue, AudioBuffer>; const make: Record<Cue, () => AudioBuffer> = { 'lamp-on': () => lampSound(rate, true), 'lamp-off': () => lampSound(rate, false), 'inspect-open': () => struck(rate, 392, 2.4, 0.8), 'inspect-close': () => struck(rate, 294, 1.5, 0.5), hour: () => struck(rate, 147, 4.2, 0.6), select: () => struck(rate, 784, 0.5, 0.4) }
-  for (const k of Object.keys(make) as Cue[]) { cues[k] = make[k](); await rest() }
+  const cues = {} as Record<Made, AudioBuffer>; const make: Record<Made, () => AudioBuffer> = { 'lamp-on': () => lampSound(rate, true), 'lamp-off': () => lampSound(rate, false), 'inspect-open': () => struck(rate, 392, 2.4, 0.8), 'inspect-close': () => struck(rate, 294, 1.5, 0.5), hour: () => struck(rate, 147, 4.2, 0.6), select: () => struck(rate, 784, 0.5, 0.4) }
+  for (const k of Object.keys(make) as Made[]) { cues[k] = make[k](); await rest() }
   const splash: AudioBuffer[] = []; for (const s of [0.12, 0.2, 0.5, 0.65, 0.95, 1]) { splash.push(plunge(rate, s)); await rest() }
   return { steps, birds, cues, splash }
 }

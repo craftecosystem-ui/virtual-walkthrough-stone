@@ -31,7 +31,9 @@ export async function recorded(c: BaseAudioContext, base = '/sound/'): Promise<T
   const idx = (await fetch(base + 'index.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))) as Record<string, { kind: Kind; v: string }>
   await Promise.all(Object.entries(idx).map(async ([n, { kind, v }]) => { try {
     const b = await c.decodeAudioData(await fetch(`${base}${n}.mp3?v=${v}`).then((r) => { if (!r.ok) throw new Error(n); return r.arrayBuffer() }))
-    if (kind === 'loop') { out[n] = [round(c, b, LEVEL[n] ?? 0.1)]; return }
+    if (kind === 'loop' && n !== 'birds') { out[n] = [round(c, b, LEVEL[n] ?? 0.1)]; return }
+    // birdsong is kept as passages, each fading in and out, so that it comes from here and there and is never a loop
+    if (n === 'birds') { const long = Math.min(5, b.duration / 2), many = Math.max(1, Math.floor((b.duration - long) / 2.5) + 1); out[n] = Array.from({ length: many }, (_, i) => { const q = part(c, b, i * 2.5, i * 2.5 + long, 0.4), d = q.getChannelData(0), f = Math.round(q.sampleRate * 0.8); for (let k = 0; k < f && k < d.length; k++) { d[k] *= k / f; d[d.length - 1 - k] *= k / f } return q }); return }
     const mono = part(c, b, 0, b.duration, 1).getChannelData(0), at = events(mono, b.sampleRate); out[n] = kind === 'one' ? [part(c, b, at[0]?.[0] ?? 0, at[at.length - 1]?.[1] ?? b.duration, 0.5)] : at.filter(([a, z]) => z - a > 0.06).map(([a, z]) => part(c, b, a, Math.min(z, a + 4), 0.5)); if (!out[n]!.length) delete out[n]
   } catch { /* one lost sound is made instead */ } }))
   return out

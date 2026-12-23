@@ -1,5 +1,5 @@
-# For a branch named look/…: bakes the light where new things stand and photographs them, before any of it reaches main.
-# The new manifest.json and the pictures come back as artifacts.
+# For a branch named look/…: photographs new things before any of it reaches main. If the name has "bake" in it, the light where
+# new things stand is baked first (about half an hour). The new manifest.json and the pictures come back as artifacts.
 name: preview
 
 on:
@@ -15,8 +15,9 @@ concurrency:
 
 jobs:
   probes:
+    if: contains(github.ref_name, 'bake')
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -28,6 +29,7 @@ jobs:
 
   pictures:
     needs: probes
+    if: ${{ !cancelled() && needs.probes.result != 'failure' }}
     runs-on: macos-15
     timeout-minutes: 25
     steps:
@@ -35,7 +37,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - if: needs.probes.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { name: manifest, path: public/world }
       - run: npx tsx scripts/look/stands.mjs out
         env:

@@ -183,7 +183,7 @@ export class Soundscape {
   }
   private bird(l: Listener, room: RoomId) {
     const spots: [Vec3, RoomId][] = [[[-30, 30, -20], 'court'], [[26, 33, 30], 'court'], [[5, 15, 88], 'cleft'], [[-4, 13, 116], 'cleft'], [[-30, 19, WELL.zc + 14], 'stepwell'], [[31, 19, WELL.zc - 8], 'stepwell']], [p, home] = spots[Math.floor(Math.random() * spots.length)], h = hear([l.x, l.y, l.z], room, p, home); if (!h) return
-    const a = 1.5 * db(-h.low) * (0.5 + 0.5 * Math.random()); this.play(this.one!.birds[Math.floor(Math.random() * 6)], a / Math.hypot(h.dist, 2), a * h.send, 0.9 + 0.2 * Math.random(), h.at, l, Math.min(40, h.high - h.low))
+    const a = 1.5 * db(-h.low) * (0.5 + 0.5 * Math.random()); const song = this.heard.birds; this.play(song ? song[Math.floor(Math.random() * song.length)] : this.one!.birds[Math.floor(Math.random() * 6)], a / Math.hypot(h.dist, 2), a * h.send, 0.9 + 0.2 * Math.random(), h.at, l, Math.min(40, h.high - h.low))
   }
   /** What the visitor's body does, as it happens: a step falls when the foot does. */
   moment(m: Moment) {
@@ -199,11 +199,12 @@ export class Soundscape {
     else if (m.k === 'land') { const a = Math.min(0.75, 0.12 + m.speed * 0.035); if (m.depth > 0.12) water(0.4, a); else if (m.speed > 5 && say('land', a * 1.4)) { /* one heavy landing */ } else { foot(m.surface, a, -0.14, 0.84); foot(m.surface, a * 0.8, 0.14, 0.8) } }
     else if (m.k === 'splash') water(m.out ? 0.3 : Math.min(0.99, 0.15 + m.speed / 14), m.out ? 0.16 : Math.min(0.8, 0.2 + m.speed * 0.05))
     else if (m.k === 'stroke') { if (m.under || !say('stroke', 0.3)) water(0.05, m.under ? 0.05 : 0.13) }
+    else if (m.k === 'flock') { const t = this.heard.wings, d = Math.hypot(m.x - l.x, m.z - l.z); if (t) for (let i = 0; i < 3; i++) setTimeout(() => { if (!this.dead && !this.quiet) this.play(pick('wings', t), 0.9 / Math.max(2, d), 0.25 / Math.max(2, d) + 0.05, 0.92 + 0.16 * Math.random(), [m.x, m.y + i * 2, m.z], this.last ?? l) }, i * 260) }
     else if (m.k === 'climb') { if (!say('climb', 0.35)) foot('grit', 0.16, 0.1, 0.8) }
   }
 
   /** A sound for something the visitor did. */
-  cue(name: Cue) { const l = this.last; if (!this.ctx || !this.one || this.quiet || this.dead) return; this.play(this.one.cues[name], name === 'hour' ? 0.3 : name === 'select' ? 0.1 : 0.2, name.startsWith('lamp') ? 0.2 : 0.45); if (name === 'hour' && l) this.nextBird = Math.max(this.nextBird, this.ctx.currentTime + 6) }
+  cue(name: Cue) { const l = this.last; if (!this.ctx || !this.one || this.quiet || this.dead) return; const real = name === 'hour' ? this.heard.bell?.[0] : name === 'seal' ? this.heard.find?.[0] : undefined; if (real) { this.play(real, 0.35, 0.5); if (name === 'hour') this.nextBird = Math.max(this.nextBird, this.ctx.currentTime + 6); return } if (name === 'seal') name = 'select'; this.play(this.one.cues[name], name === 'hour' ? 0.3 : name === 'select' ? 0.1 : 0.2, name.startsWith('lamp') ? 0.2 : 0.45); if (name === 'hour' && l) this.nextBird = Math.max(this.nextBird, this.ctx.currentTime + 6) }
   /** A tool at work at `at`. Made when the first demonstration needs them. */
   work(name: Work, at: Vec3) {
     const l = this.last, c = this.ctx; if (!l || !c || this.quiet || this.dead) return
