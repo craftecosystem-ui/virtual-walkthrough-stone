@@ -10,10 +10,11 @@ const TYPE = { '.glb': 'model/gltf-binary', '.json': 'application/json', '.webp'
 const ENTRY = `import { Engine } from './src/stone/engine/engine.ts'
 import { PIECES } from './src/stone/world/collection.ts'
 import { set, get } from './src/stone/engine/state.ts'
+import { MAKERS } from './src/stone/making/index.ts'
 import * as SHADERS from './src/stone/engine/shaders.ts'
 const tier = new URLSearchParams(location.search).get('tier') ?? 'medium'
 window.SHADERS = SHADERS
-if (tier !== 'none') { const e = new Engine(document.querySelector('canvas'), tier); e.fixedScale = true; window.S = { e, set, get, ready: false }
+if (tier !== 'none') { const e = new Engine(document.querySelector('canvas'), tier); e.fixedScale = true; e.makers = MAKERS; window.S = { e, set, get, ready: false }
   e.load(PIECES, () => {}).then(() => { set({ phase: 'walk' }); window.S.ready = true }).catch((x) => { window.S.err = String(x.stack) }) }`
 
 export async function open(tier = 'medium') {

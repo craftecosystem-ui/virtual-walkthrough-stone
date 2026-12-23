@@ -315,7 +315,7 @@ slot('well-s4', 'stepwell', 20, WELL.zc + 28.6, 0, 'plinth', 0.5)
 // fifth: the workshop's own pieces stand in the galleries too, as well as on their stands in the Bazaar (twins.ts)
 for (const [i, x] of [43.9, 53, 63].entries()) slot(`workshop-n${i + 1}`, 'workshop', x, SIDE.zc - SIDE.half + 1.3, 180, 'plinth', 0.5)
 for (const [i, x] of [48.5, 57.5, 68.5].entries()) slot(`workshop-s${i + 1}`, 'workshop', x, SIDE.zc + SIDE.half - 1.3, 0, 'plinth', 0.5)
-for (const [i, x] of [12.5, 21, 29.5].entries()) slot(`rim-${i + 1}`, 'rim', x, RIM.z1 - 2, 0, 'plinth', 0.5, RIM.y + 1)
+for (const [i, x] of [12.5, 21, 29.5].entries()) slot(`rim-${i + 1}`, 'rim', x, RIM.z1 - 2, i < 2 ? 90 : 0, 'plinth', 0.5, RIM.y + 1) // the elephant and the peacock show their long side
 slot('bazaar-c3', 'bazaar', -58.5, SIDE.zc, 90, 'plinth', 0.6)
 export const SLOT_BY_ID: Record<string, Slot> = Object.fromEntries(SLOTS.map((s) => [s.id, s]))
 

@@ -8,6 +8,10 @@ import { STATION_BY_ID } from '../world/plan'
 import { MiniPlan } from './MiniPlan'
 import { Keys } from './Frame'
 import { onStamp, SEALS, stamp } from './passport'
+import { MarkSign } from './PassportSheet'
+import { findMark, foundMarks, onMarks } from '../games/marks'
+import { MARKS } from '../world/marks'
+import { onMoment } from '../engine/events'
 import { setPrefs, usePrefs } from './prefs'
 import { Seal } from './Seal'
 import { canPhotograph, clock, current, facing, filmEnd, getPage, leaveFilm, nearest, onPage, openPiece, openStation, photograph, playFilm, seekFilm, setHour, setPage, stairs, stationHere, takeStairs } from './session'
@@ -118,6 +122,16 @@ function RoomSeals() {
   useEffect(() => { if (!on) return; const k = setTimeout(() => stamp(zone), 4000); return () => clearTimeout(k) }, [zone, on])
   return null
 }
+/** Masons' marks: a word when one is close, and how many there are once one is found. */
+export function MarkFinds() {
+  const [got, setGot] = useState<{ n: number; id: string } | null>(null), [close, setClose] = useState(false), { t } = useT(), walking = useStone((s) => s.phase === 'walk')
+  useEffect(() => { const m = current()?.marks; if (m) m.found = foundMarks(); return onMarks(() => { const w = current()?.marks; if (w && !foundMarks().length) w.found = [] }) }, [walking])
+  useEffect(() => onMoment((m) => { if (m.k === 'mark' && findMark(m.id)) setGot({ n: foundMarks().length, id: m.id }) }), [])
+  useEffect(() => { if (!got) return; const k = setTimeout(() => setGot(null), 5200); return () => clearTimeout(k) }, [got])
+  useEffect(() => { if (!walking) return; const k = setInterval(() => setClose((current()?.marks?.near ?? Infinity) < 9), 400); return () => { clearInterval(k); setClose(false) } }, [walking])
+  const mark = got && MARKS.find((m) => m.id === got.id)
+  return <div className="st-markline" role="status">{mark ? <p key={mark.id}><MarkSign lines={mark.lines} /><span>{got.n === MARKS.length ? t('mark.all') : t('mark.found', { n: got.n, all: MARKS.length })}</span></p> : close && walking ? <p className="st-markline__near">{t('mark.near')}</p> : null}</div>
+}
 /** The seal just cut, for a moment, out of the way. One at a time. */
 export function NewSeal() {
   const [ids, setIds] = useState<string[]>([]), { t, room, station } = useT(), id = ids[0]
@@ -144,7 +158,7 @@ export function Hud({ touch, hush, headset }: { touch: boolean; hush: boolean; h
         {headset && <button type="button" className="st-btn st-btn--lit st-bar__wide" onClick={() => void enterHeadset()}>{t('vr.enter')}</button>}
       </nav>
       {phase === 'walk' && <><div className="st-foot" hidden={!!station}><FirstSteps /><Swim /><Stairs /><Label /></div><HourDial />{touch ? <><Stick /><Hop /></> : <Aim />}{prefs.plan && !station && <MiniPlan />}</>}
-      {!hush && <RoomSeals />}
+      {!hush && <><RoomSeals /><MarkFinds /></>}
     </>
   )
 }

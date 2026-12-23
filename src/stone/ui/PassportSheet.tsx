@@ -1,16 +1,19 @@
 'use client'
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { SITE } from '../../site'
 import { bcp47, tr, useT } from '../i18n'
 import { SheetFrame } from './Frame'
 import { clearPassport, SEALS, stamps } from './passport'
 import { Seal } from './Seal'
+import { MARKS } from '../world/marks'
+import { clearMarks, foundMarks, noMarks, onMarks } from '../games/marks'
+import type { Key } from '../i18n/en'
 import { edge, MOTIF } from './seals'
 import { save, toast } from './session'
 import { useStamps } from './Todo'
 
 export function PassportSheet() {
-  const w = useT(), { t } = w, have = useStamps(), n = Object.keys(have).length, all = SEALS.length, [sure, setSure] = useState(false)
+  const w = useT(), { t } = w, have = useStamps(), n = Object.keys(have).length, all = SEALS.length, marks = useSyncExternalStore(onMarks, foundMarks, noMarks), [sure, setSure] = useState(false)
   const day = (ms: number) => new Date(ms).toLocaleDateString(bcp47(w.lang), { day: 'numeric', month: 'short' })
   const list = (rooms: boolean) => (
     <ul className="st-seals">{SEALS.filter((s) => !!s.room === rooms).map((s) => { const at = have[s.id]; return (
@@ -22,14 +25,21 @@ export function PassportSheet() {
       <p className="st-pass__n">{t('pass.count', { n, all })}</p>
       <section className="st-pass" aria-labelledby="st-p-r"><h3 id="st-p-r">{t('pass.rooms')}</h3>{list(true)}</section>
       <section className="st-pass" aria-labelledby="st-p-d"><h3 id="st-p-d">{t('pass.done')}</h3>{list(false)}</section>
-      {n > 0 && <div className="st-row st-pass__end">
+      <section className="st-pass" aria-labelledby="st-p-m"><h3 id="st-p-m">{t('mark.title')}</h3>
+        <p>{marks.length === MARKS.length ? t('mark.all') : t('mark.lead')}</p><p className="st-pass__n">{t('mark.count', { n: marks.length, all: MARKS.length })}</p>
+        <ul className="st-marks">{MARKS.map((m) => { const on = marks.includes(m.id); return (
+          <li key={m.id} data-on={on || undefined}><MarkSign lines={m.lines} /><span>{t(`mark.${m.id}` as Key)}{on && <em> ✓</em>}</span></li>) })}</ul></section>
+      {(n > 0 || marks.length > 0) && <div className="st-row st-pass__end">
         <button type="button" className={`st-btn${n === all ? ' st-btn--lit' : ''}`} onClick={() => void savePassport()}>{t('pass.save')}</button>
-        {sure ? <span className="st-row" role="group" aria-label={t('pass.sure')}><span>{t('pass.sure')}</span><button type="button" className="st-btn" autoFocus onClick={() => setSure(false)}>{t('pass.no')}</button><button type="button" className="st-btn" onClick={() => { clearPassport(); setSure(false) }}>{t('pass.yes')}</button></span>
+        {sure ? <span className="st-row" role="group" aria-label={t('pass.sure')}><span>{t('pass.sure')}</span><button type="button" className="st-btn" autoFocus onClick={() => setSure(false)}>{t('pass.no')}</button><button type="button" className="st-btn" onClick={() => { clearPassport(); clearMarks(); setSure(false) }}>{t('pass.yes')}</button></span>
           : <button type="button" className="st-btn" onClick={() => setSure(true)}>{t('pass.clear')}</button>}
       </div>}
     </SheetFrame>
   )
 }
+
+/** A mark as it is cut: strokes in a ring. */
+export function MarkSign({ lines }: { lines: number[][] }) { return <svg className="st-mark" viewBox="-1.7 -1.7 3.4 3.4" aria-hidden="true" focusable="false"><circle r="1.45" />{lines.map((l, i) => <path key={i} d={`M${l[0]} ${-l[1]}L${l[2]} ${-l[3]}`} />)}</svg> }
 
 /** The passport as a sheet of pale limestone with the seals pressed into it in red. */
 export async function drawPassport(): Promise<HTMLCanvasElement> {

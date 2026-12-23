@@ -18,7 +18,7 @@ try {
     console.log(twinId(id), await page.evaluate((k) => !!S.e.man.probes[k], slot))
   }
   const s = STATIONS.find((q) => q.id === making), a = (s.yaw * Math.PI) / 180, top = STATION_TOP.making, eye = (d, h, o = 0) => [s.x + Math.sin(a + o) * d, groundY(s.x, s.z) + h, s.z - Math.cos(a + o) * d]
-  await stand(page, hour, eye(3, 1.7), [s.x, top + 0.8, s.z]); await page.waitForFunction((k) => S.e.live.has(k), { timeout: 60000 }, making)
+  await stand(page, hour, eye(3, 1.7), [s.x, top + 0.8, s.z]); await page.waitForFunction((k) => { S.e.liveStep(0, 'workshop'); return S.e.live.has(k) }, { timeout: 60000, polling: 200 }, making)
   for (const t of [0.04, 0.15, 0.24, 0.34, 0.455, 0.54, 0.63, 0.73, 0.83, 0.9, 1]) {
     await page.evaluate((k, t) => { const l = S.e.live.get(k); l.playing = false; l.t = t; l.update(0) }, making, t)
     for (const [n, d, h, o, look] of [['a', 2.7, 1.75, 0.1, 0.95], ['b', 1.15, 1.75, 0.12, 1.2]]) fs.writeFileSync(path.join(out, `${making}-${String(t).padEnd(5, '0')}${n}.jpg`), jpeg(await stand(page, hour, eye(d, h, o), [s.x, top + look, s.z])))
@@ -29,5 +29,6 @@ try {
   await stand(page, hour, [-7, 1.7, 36], [-4, 4, 20]); await life('up', [-7, 1.7, 36], [-5, 4, 22], 1.6, [-7, 34]); await life('up2', [-7, 1.7, 36], [-3, 12, 10], 2.5)
   await stand(page, hour, [12, 1.7, 32], [0, 20, -4]); await life('flock', [12, 1.7, 32], [0, 24, -4], 3)
   await stand(page, hour, [5, -17, -130], [0, -16.5, -140]); await life('fish', [5, -17, -130], [0, -16.6, -140], 3)
+  await stand(page, hour, [0, 1.7, -28.5], [0, 1.4, -25]); await life('mark', [0, 1.7, -28.2], [0, 1.5, -25], 0.1); await stand(page, hour, [-9.5, 1.7, -165], [-7.6, 1.4, -168]); await life('mark-fall', [-8.4, 1.7, -165.2], [-7.6, 1.4, -168], 0.1)
   for (const id of ['pala-vishnu', 'one-faced-linga', 'moai', 'high-cross']) { const p = PIECES.find((q) => q.id === id), s = SLOT_BY_ID[p.slot], a = (s.yaw * Math.PI) / 180, d = Math.max(1.6, p.height * 1.4), mid = s.y + p.height / 2; fs.writeFileSync(path.join(out, `arch-${id}.jpg`), jpeg(await stand(page, hour, [s.x + Math.sin(a + 0.2) * d, mid + 0.3, s.z - Math.cos(a + 0.2) * d], [s.x, mid, s.z]))) }
 } finally { await close() }

@@ -14,6 +14,8 @@ export type Moment =
   | { k: 'climb'; height: number }
   | { k: 'under'; on: boolean }
   /** The pigeons of the court going up, and from where. */
+  /** One of the masons' marks found. */
+  | { k: 'mark'; id: string }
   | { k: 'flock'; x: number; y: number; z: number }
 const subs = new Set<(m: Moment) => void>()
 export const onMoment = (f: (m: Moment) => void) => { subs.add(f); return () => { subs.delete(f) } }

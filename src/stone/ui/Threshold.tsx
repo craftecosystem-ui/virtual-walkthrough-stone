@@ -1,5 +1,6 @@
 'use client'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { Key } from '../i18n/en'
 import { useStone } from '../engine/state'
 import { SITE } from '../../site'
 import { useT } from '../i18n'
@@ -14,10 +15,17 @@ export function Shell({ progress, children }: { progress: number; children?: Rea
       <div className="st-door__in">
         <h1>{SITE.shortName}</h1>
         <p className="st-door__line">{t('door.line')}</p>
-        {children ?? <div className="st-door__wait"><div className="st-door__bar" role="progressbar" aria-label={t('door.opening')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ transform: `scaleX(${progress})` }} /></div><p>{pct ? t('door.openingPct', { n: pct }) : t('door.opening')}</p></div>}
+        {children ?? <div className="st-door__wait"><div className="st-door__bar" role="progressbar" aria-label={t('door.opening')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ transform: `scaleX(${progress})` }} /></div><p>{pct ? t('door.openingPct', { n: pct }) : t('door.opening')}</p>{pct > 0 && <Tip />}</div>}
       </div>
     </div>
   )
+}
+const TIPS = [1, 2, 3, 4, 5, 6, 7].map((n) => `tip.${n}` as Key)
+/** Something worth knowing while the mountain loads; another every few seconds. */
+function Tip() {
+  const [i, setI] = useState(() => Math.floor(Math.random() * TIPS.length)), { t } = useT()
+  useEffect(() => { const k = setInterval(() => setI((n) => (n + 1) % TIPS.length), 5200); return () => clearInterval(k) }, [])
+  return <p className="st-door__tip" key={i}>{t(TIPS[i])}</p>
 }
 export function Threshold() {
   const ready = useStone((s) => s.phase === 'ready'), n = useStone((s) => s.progress), { still, sound } = usePrefs(), go = useRef<HTMLButtonElement>(null), { t } = useT()
