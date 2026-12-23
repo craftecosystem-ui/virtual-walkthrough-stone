@@ -148,11 +148,12 @@ const COLOSSUS_MESH = (() => { const b = zlib.gunzipSync(fs.readFileSync(path.jo
 
 const plainPillar = await tallPillar({ col: 0.3, row: 0.5, error: 0.012, carve: false })
 
-export function build() {
-  const Z = Object.fromEntries(['terrain', 'land', 'cleft', 'court', 'sanctum', 'hall', 'pillars', 'nave', 'marble', 'workshop', 'bazaar', 'stepwell', 'frieze', 'colossus', 'star'].map((n) => [n, new Chunk(n)]))
+/** Every room's stone. `plain`: rooms whose carving no longer fits the plan, left out here (stones.mjs builds those from the plan itself). */
+export function build(plain = new Set()) {
+  const Z = Object.fromEntries(['terrain', 'land', ...P.ZONES.flatMap((z) => (z.id === 'rim' ? [] : z.id === 'hall' ? ['hall', 'pillars'] : [z.id]))].map((n) => [n, new Chunk(n)]))
   const H = P.mountainY
   /* ---------------------------------------------------------------- the cleft */
-  {
+  if (!plain.has('cleft')) {
     const c = Z.cleft, { z0, z1 } = P.CLEFT, L = z0 - z1, nz = 84, ny = 26
     for (const s of [-1, 1]) c.patch((u, v) => {
       const z = z1 + L * u, edge = P.cleftX(z) + s * P.cleftHalf(z), top = H(P.cleftX(z) + s * P.cleftHalf(z), z), y0 = P.MEANT.groundY(edge, z) - 0.1, y = y0 + (top - y0) * v
@@ -163,7 +164,7 @@ export function build() {
     c.patch((u, v) => { const z = z0 + 14 - (L + 14) * v, zz = Math.min(z, z0), x = P.cleftX(zz) + (u * 2 - 1) * (P.cleftHalf(zz) + 1.5 + (z > z0 ? 8 : 0)); return [x, P.MEANT.groundY(0, Math.min(z, z0)), z] }, 8, 100, cliff)
   }
   /* ---------------------------------------------------------------- the court and its tower */
-  {
+  if (!plain.has('court')) {
     const c = Z.court, C = P.COURT, M = P.MONO, W = C.wall, ch = P.cleftHalf(C.z), N = P.NAVE, G = P.MARBLE, D = P.SIDE
     const wall = (o, U, holes) => c.plane(o, U, [0, W, 0], ashlar, 1.5, { holes, disp: quarry(0.3), top: (p) => H(p[0], p[2]) })
     wall([C.x, 0, C.z], [-2 * C.x, 0, 0], [[C.x - ch, 0, C.x + ch, W]]) // south, faces north
@@ -286,7 +287,7 @@ export function build() {
     tunnel(s, -M.doorW, M.doorW, 0, M.doorH, M.z + a, M.z + M.half, 'z', basalt, 0.4)
   }
   /* ---------------------------------------------------------------- hall of pillars */
-  {
+  if (!plain.has('hall')) {
     const c = Z.hall.mapped(), h = P.HALL, L = h.z0 - h.z1, soft = 0.025
     /** A line of [out, up] points with its corners worn round: [out, up, and the way the stone faces]. The stone lies to the left of the line's way. */
     const worn = (pts, r = soft) => { const out = []; for (let k = 0; k < pts.length; k++) { const p = pts[k], a = pts[k - 1], b = pts[k + 1], d = (q, w) => { const x = w[0] - q[0], y = w[1] - q[1], l = Math.hypot(x, y); return [x / l, y / l, l] }, D = a && d(a, p), E = b && d(p, b), n1 = D && [D[1], -D[0]], n2 = E && [E[1], -E[0]]; if (!D) { out.push([...p, ...n2]); continue } if (!E) { out.push([...p, ...n1]); continue }
@@ -333,7 +334,7 @@ export function build() {
     const q = Z.pillars.mapped(), one = plainPillar; for (const [x, z, t] of STANDING) { const b = q.verts, id = q.map.charts.push(null) - 1; for (let v = 0; v < one.p.length; v += 3) { const [a, d] = turned(one.p[v], one.p[v + 2], t), [e, f] = turned(one.n[v], one.n[v + 2], t), [g, k] = turned(one.tan[v], one.tan[v + 2], t); q.p.push(a + x, one.p[v + 1], d + z); q.n.push(e, one.n[v + 1], f); q.m.push(sandstone); q.map.of.push(id); q.map.uv.push(one.uv[(v / 3) * 2], one.uv[(v / 3) * 2 + 1]); q.map.tan.push(g, 0, k); q.map.orn.push(0, 0, -1, 1) } for (const i of one.i) q.i.push(i + b) }
   }
   /* ---------------------------------------------------------------- the nave */
-  {
+  if (!plain.has('nave')) {
     const c = Z.nave, n = P.NAVE, L = n.x1 - n.x0, ax = n.x1 - n.col, ya = 7.2
     c.plane([n.x0, 0, n.zc + n.half], [L, 0, 0], [0, 0, -2 * n.half], granite, 0.6)
     for (const s of [-1, 1]) {
@@ -372,7 +373,7 @@ export function build() {
     for (const [k, q] of [0.75, 0.55, 0.36].entries()) c.lathe(S.x, S.z, [[0.06, 5.7 + k * 0.5], [q, 6.1 + k * 0.5], [q, 6.16 + k * 0.5], [0.05, 6.25 + k * 0.5]], 24, limestone)
   }
   /* ---------------------------------------------------------------- the white gallery */
-  {
+  if (!plain.has('marble')) {
     const c = Z.marble, g = P.MARBLE, R = g.domeR, xe = g.domeX + Math.sqrt(R * R - g.half * g.half), L = g.x0 - xe, zN = g.zc - g.half, zS = g.zc + g.half
     c.plane([xe, 0, zS], [L, 0, 0], [0, 0, -2 * g.half], inlay, 0.7)
     c.plane([g.x0, 0, zS], [-L, 0, 0], [0, g.h, 0], marble, 0.5); c.plane([xe, 0, zN], [L, 0, 0], [0, g.h, 0], marble, 0.5)
@@ -399,7 +400,7 @@ export function build() {
     c.patch((u, v) => { const t = (u * 2 - 1) * gap, y = v, zz = Math.sin(t) * R, top = g.h; void y; return [D + Math.cos(t) * R, top + 0.0 + v * 0.0, g.zc + zz] }, 2, 1, marble)
   }
   /* ---------------------------------------------------------------- the two later rooms: the Workshop left as the quarrymen left it, the Bazaar dressed */
-  for (const s of [1, -1]) {
+  for (const s of [1, -1]) { if (plain.has(s > 0 ? 'workshop' : 'bazaar')) continue
     const g = P.SIDE, work = s > 0, c = work ? Z.workshop : Z.bazaar, X0 = work ? g.x0 : -g.x1, X1 = work ? g.x1 : -g.x0, L = X1 - X0, zN = g.zc - g.half, zS = g.zc + g.half, m = work ? cliff : sandstone
     const rough = work ? ((q, b) => (u, v) => q(u, v) + 0.6 * b(u, v))(quarry(0.34), crag(0.5)) : null, door = [[g.half - g.door, 0, g.half + g.door, g.doorH]]
     if (work) c.plane([X0, 0, zS], [L, 0, 0], [0, 0, -2 * g.half], paving, 0.6)
@@ -426,7 +427,7 @@ export function build() {
     P.lampsIn(work ? 'workshop' : 'bazaar').forEach((l) => lamp(c, l))
   }
   /* ---------------------------------------------------------------- the third cutting: the gallery of reliefs, the colossus, the star chamber */
-  {
+  if (!plain.has('frieze')) {
     const c = Z.frieze, g = P.FRIEZE, w = P.WELL, L = g.x1 - g.x0, zN = g.zc - g.half, zS = g.zc + g.half, [pw, p0, p1] = g.panel, sink = 0.34, R = RELIEF
     tunnel(c, g.zc - g.door, g.zc + g.door, 0, g.doorH, w.half, g.x0, 'x', sandstone); tunnel(c, g.zc - g.gate, g.zc + g.gate, 0, g.gateH, g.x1, P.COLOSSUS.x0, 'x', sandstone)
     for (const [a, b, q] of [[g.half, 2.6, paving], [2.6, -2.6, inlay], [-2.6, -g.half, paving]]) c.plane([g.x0, 0, g.zc + a], [L, 0, 0], [0, 0, b - a], q, 0.6)
@@ -446,7 +447,7 @@ export function build() {
     for (let i = 0; i < g.bays; i++) for (const s of [-1, 1]) lotus(c, g.x0 + (i + 0.5) * g.bay, g.h, g.zc + s * 4.1, 1.5, sandstone)
     P.lampsIn('frieze').forEach((l) => lamp(c, l))
   }
-  {
+  if (!plain.has('colossus')) {
     const c = Z.colossus, g = P.COLOSSUS, f = P.FRIEZE, zN = g.zc - g.half, zS = g.zc + g.half, L = g.x1 - g.x0, top = 40, up = (p) => H(p[0], p[2]), deep = g.back - g.x1
     c.plane([g.x0, 0, zS], [g.back - g.x0, 0, 0], [0, 0, -2 * g.half], paving, 0.9)
     const wall = (o, U, holes = []) => c.plane(o, U, [0, top, 0], ashlar, 1.2, { holes, disp: holes.length ? null : quarry(0.3), top: up })
@@ -472,7 +473,7 @@ export function build() {
     { const x = g.x0; c.box(x - 0.6, 8.6, zN, x + 0.55, 9.2, zS, sandstone, 1.2, 'x+y+y-'); for (let z = zN + 0.7; z < zS; z += 1.3) corbel(c, [x + 0.05, 8.6, z], [0, -1], [1, 0], 0.2, 0.95, 0.5, sandstone); for (const s of [-1, 1]) { cusp(c, [x + 0.42, 0, g.zc + s * 8], [0, -1], [1, 0], 6.4, 7.6, 4.4, 3.7, 0.7, sandstone, { foils: 9 }); jharokha(c, [x + 0.12, 9.9, g.zc + s * 8], [0, -1], [1, 0], 0.92, sandstone) } cusp(c, [x + 0.3, 0, g.zc], [0, -1], [1, 0], f.gate * 2 + 1.6, f.gateH + 1.2, f.gate * 2, f.gateH - 2.6, 0.4, sandstone, { foils: 9 }) }
     P.lampsIn('colossus').forEach((l) => lamp(c, l))
   }
-  {
+  if (!plain.has('star')) {
     const c = Z.star, g = P.STAR, w = P.WELL, gap = Math.asin(g.door / g.r), X = g.x, zc = g.zc, eye = g.eye
     tunnel(c, zc - g.door, zc + g.door, 0, g.doorH, X + Math.sqrt(g.r ** 2 - g.door ** 2), -w.half, 'x', sandstone)
     c.lathe(X, zc, [...Array(13)].map((_, k) => [g.r, (g.h * k) / 12]), 132, sandstone, { a0: Math.PI / 2 + gap, a1: Math.PI * 2.5 - gap, flip: true }); c.lathe(X, zc, [[g.r, g.doorH], [g.r, g.h]], 8, sandstone, { a0: Math.PI / 2 - gap, a1: Math.PI / 2 + gap, flip: true })
@@ -505,7 +506,7 @@ export function build() {
     }
   }
   /* ---------------------------------------------------------------- the rim terrace, and the gate at the canyon's mouth */
-  {
+  if (!plain.has('terrain')) {
     const c = Z.court, T = P.RIM, y = T.y
     c.plane([T.x0, y, T.z1], [T.x1 - T.x0, 0, 0], [0, 0, T.z0 - T.z1], paving, 0.9)
     // a pierced balustrade on three sides, merlons over the court on the fourth
@@ -516,14 +517,14 @@ export function build() {
     rail(T.x0, T.z0, T.x1, T.z0); rail(T.x1, T.z0, T.x1, T.z1); rail(T.x1, T.z1, T.x0, T.z1); rail(T.x0, T.z1, T.x0, T.z0)
     chhatri(c, (T.x0 + T.x1) / 2, y - 0.28, T.z1 - 5, 2.6, sandstone, marble, 8)
   }
-  {
+  if (!plain.has('terrain')) {
     const c = Z.cleft, z = P.CLEFT.z0 + 0.5, x = P.cleftX(P.CLEFT.z0), y = P.CLEFT.y0
     cusp(c, [x, y, z], [1, 0], [0, 1], 13, 13.5, 6.4, 6.2, 2.6, sandstone, { foils: 11 }); cusp(c, [x, y, z - 2.6], [-1, 0], [0, -1], 13, 13.5, 6.4, 6.2, 0.1, sandstone, { foils: 11, rim: -1 })
     c.box(x - 6.9, y + 13.5, z - 2.9, x + 6.9, y + 14.2, z + 0.5, sandstone, 1, 'x-x+z-z+y+y-'); for (let k = 0; k < 9; k++) { corbel(c, [x - 5.9 + k * 1.475, y + 13.5, z], [1, 0], [0, 1], 0.17, 0.8, 0.5, sandstone); merlon(c, [x - 5.9 + k * 1.475, y + 14.2, z + 0.3], [1, 0], [0, 1], 1.1, 1.6, 0.45, sandstone) }
     for (const s of [-1, 1]) { const X = x + s * 8.6; c.lathe(X, z - 1.2, [[2.7, y - 2.5], [2.7, y + 0.8], [2.45, y + 1.1], [2.3, y + 6.4], [2.6, y + 6.7], [2.6, y + 7.1], [2.25, y + 7.4], [2.15, y + 13.2], [2.7, y + 13.8], [2.8, y + 14.2], [0, y + 14.2]], 8, sandstone, { flat: true }); chhatri(c, X, y + 14, z - 1.2, 1.9, sandstone, marble, 8); jharokha(c, [X, y + 8.6, z + 0.95], [1, 0], [0, 1], 0.95, sandstone) }
   }
   /* ---------------------------------------------------------------- the descent */
-  {
+  if (!plain.has('stepwell')) {
     const c = Z.stepwell, w = P.WELL, h = w.half, S = P.WELL_STAIR, zc = w.zc
     c.plane([-h, 0, zc + h], [2 * h, 0, 0], [0, 0, -2 * h], paving, 1, { holes: [[h - w.pit, h - w.pit, h + w.pit, h + w.pit]] })
     const wall = (o, U, holes = []) => c.plane(o, U, [0, w.wall, 0], cliff, 1.5, { holes, disp: quarry(0.9), top: (p) => H(p[0], p[2]) })
@@ -579,9 +580,9 @@ export function build() {
       c.patch((u, v) => { const z = S.z0 - (S.z0 - S.z1) * u, top = -S.drop * u + 0.55; return [x, top - 0.95 + 0.95 * v, z] }, 24, 1, limestone, { flip: s > 0 ? true : false })
     }
   }
-  terrain(Z.terrain, H, false); terrain(Z.land, H, true)
+  if (!plain.has('terrain')) terrain(Z.terrain, H, false); terrain(Z.land, H, true)
   // seen from the air every light opening has a kerb of rough blocks that keeps the rain out, laid along the slope
-  { const g = P.MARBLE, xe = g.domeX + Math.sqrt(g.domeR ** 2 - g.half ** 2), F = P.FRIEZE, S = P.SIDE.sky, T = P.STAR, c = Z.terrain, line = [[0, -0.6], [0, 0.34], [0.05, 0.44], [0.16, 0.5], [0.72, 0.47], [0.86, 0.4], [0.94, 0.24], [1.05, -0.7]], cs = [[-1, 1], [1, 1], [1, -1], [-1, -1]]
+  if (!plain.has('terrain')) { const g = P.MARBLE, xe = g.domeX + Math.sqrt(g.domeR ** 2 - g.half ** 2), F = P.FRIEZE, S = P.SIDE.sky, T = P.STAR, c = Z.terrain, line = [[0, -0.6], [0, 0.34], [0.05, 0.44], [0.16, 0.5], [0.72, 0.47], [0.86, 0.4], [0.94, 0.24], [1.05, -0.7]], cs = [[-1, 1], [1, 1], [1, -1], [-1, -1]]
     for (const [x, z, Hx, Hz] of [...P.HALL.wells.map(([x, z]) => [x, z, 3.2, 3.2]), [(xe + 2.5 + g.x0 - 3) / 2, g.zc, (g.x0 - 3 - xe - 2.5) / 2, 3.4], ...[-1, 1].map((s) => [s * S[0], P.SIDE.zc, S[1] + 0.5, S[3]]), [F.sky[0], F.zc, F.sky[1] + 0.6, F.sky[3]], [g.domeX, g.zc, 3.3, 3.3], [T.x + (T.sky[1] - T.sky[0]) / 2, T.zc + (T.sky[3] - T.sky[2]) / 2, (T.sky[0] + T.sky[1]) / 2, (T.sky[2] + T.sky[3]) / 2]]) for (let k = 0; k < 4; k++) {
       const a = cs[k], b = cs[(k + 1) % 4], n = Math.max(6, Math.round(Math.hypot((b[0] - a[0]) * Hx, (b[1] - a[1]) * Hz) / 0.55))
       c.patch((u, _, i, j) => { const [o, up] = line[j], s = a[0] + (b[0] - a[0]) * u, t = a[1] + (b[1] - a[1]) * u, X = x + s * (Hx + o), Q = z + t * (Hz + o), end = i === 0 || i === n, w = end ? 0 : 0.07 * Math.sin(X * 3.1 + Q * 2.3 + j) + 0.05 * Math.sin((X - Q) * 7.7); return [X, H(X, Q) + up + (j > 0 && j < 7 ? w : 0), Q] }, n, line.length - 1, cliff, { flip: true })

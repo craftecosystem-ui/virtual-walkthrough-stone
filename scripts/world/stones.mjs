@@ -1,0 +1,59 @@
+/**
+ * The stone of every room the plan has, for whoever lights it, walks on it or looks for holes in it:
+ *   carved where geometry.mjs has carved the room and the plan still gives it that outline (wherever it has moved to), and otherwise
+ *   plain, straight from the plan's own volumes (plain.ts): outlines, raised floors, round rooms, stairs and openings between floors.
+ * So a new room, or one of a new shape, is lit and can be walked in without a line of code; carving comes later, room by room.
+ *   npx tsx scripts/world/stones.mjs            says which rooms are carved and which are plain
+ *   npx tsx scripts/world/stones.mjs --carved hall [star …]    after carving a room for the plan as it is now: remembers its outline
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import { createHash } from 'node:crypto'
+import { pathToFileURL } from 'node:url'
+import { outline } from '../../src/stone/world/outline.ts'
+import * as P from '../../src/stone/world/plan.ts'
+import { build, Chunk } from './geometry.mjs'
+
+const NOTE = path.join(import.meta.dirname, 'carved.json'), r2 = (v) => Math.round(v * 100) / 100
+/** Every room but the terrace on the mountain's skin, and the skin itself. */
+export const PLACES = ['terrain', ...P.ZONES.map((z) => z.id).filter((z) => z !== 'rim')]
+/** What a room's carving depends on: its outlines, floors and heights and its own ends of its doors, measured from its middle. The skin depends on all of it. */
+export function shapeOf(zone, L = P.LAYOUT) {
+  const all = zone === 'terrain', rooms = L.rooms.filter((r) => all || r.zone === zone); if (!rooms.length) return null
+  const rings = rooms.map((r) => outline(r.shape).rings()), pts = rings.flat(2), mid = all ? [0, 0] : [0, 1].map((k) => (Math.min(...pts.map((p) => p[k])) + Math.max(...pts.map((p) => p[k]))) / 2), at = (p) => [r2(p[0] - mid[0]), r2(p[1] - mid[1])], ids = new Set(rooms.map((r) => r.id))
+  const doors = L.doors.flatMap((d) => [[d.a, d.p], [d.b, d.q]].filter(([id]) => ids.has(id)).map(([, p]) => [...at(p), r2(d.w), r2(d.h ?? 0)])).sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const flat = (y) => (typeof y === 'number' ? r2(y) : y ? 'sloping' : 0)
+  return createHash('sha1').update(JSON.stringify([rooms.map((r, k) => [flat(r.y), r2(r.h ?? 0), rings[k].map((q) => q.map(at))]), doors])).digest('hex').slice(0, 12)
+}
+const known = () => (fs.existsSync(NOTE) ? JSON.parse(fs.readFileSync(NOTE, 'utf8')) : {})
+/** Rooms whose carving does not fit the plan, or that have none. */
+export const plainOnes = () => { const k = known(), said = process.env.PLAIN?.split(','); return new Set(PLACES.filter((z) => said?.includes('all') || said?.includes(z) || k[z] !== shapeOf(z))) }
+
+/** Which stone a plain room is cut from: walls, floor. Sandstone and paving if not said. */
+const OF = { marble: [3, 8], workshop: [2, 4], stepwell: [6, 6], court: [12, 4], cleft: [0, 4], star: [2, 4], sanctum: [5, 5], terrain: [10, 10] }
+export async function stones() {
+  const plain = plainOnes(), Z = build(plain); if (!plain.size) return Z
+  const file = path.join(import.meta.dirname, 'plain.ts'); if (!fs.existsSync(file)) throw new Error(`the plan gives a new shape to ${[...plain].join(', ')}, and there is no plain.ts to build it from`)
+  const { plain: volumes, KIND } = await import(pathToFileURL(file).href), V = volumes(), a = (t, k) => V.idx[t * 3 + k] * 3, by = new Map()
+  for (let t = 0; t < V.idx.length / 3; t++) {
+    const zone = V.own[t] === 'rim' ? 'terrain' : V.own[t]; if (!plain.has(zone)) continue
+    if (V.kind[t] === KIND.water) continue
+    const q = [0, 1, 2].map((k) => { const i = a(t, k); return [V.pos[i], V.pos[i + 1], V.pos[i + 2]] })
+    if (V.kind[t] === KIND.skin && q.every((p) => Math.abs(p[0]) > 150 || p[2] > 160 || p[2] < -225)) continue // from here on the wide country takes over
+    const e = [0, 1, 2].map((k) => q[1][k] - q[0][k]), f = [0, 1, 2].map((k) => q[2][k] - q[0][k]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n); if (l < 1e-9) continue
+    const c = Z[zone] ?? (Z[zone] = new Chunk(zone)), m = (OF[zone] ?? [1, 4])[V.kind[t] === KIND.floor ? 1 : 0]; let seen = by.get(zone); if (!seen) by.set(zone, (seen = new Map()))
+    // points that lie together and face one way are one point: they share one light, and no tile shows
+    for (const p of q) { const key = [...p.map((v) => Math.round(v * 200)), ...n.map((v) => Math.round((v / l) * 20)), m].join(); let v = seen.get(key); if (v === undefined) { v = c.verts; seen.set(key, v); c.p.push(...p); c.n.push(...n.map((x) => x / l)); c.m.push(m) } c.i.push(v) }
+  }
+  for (const z of plain) if (!Z[z]?.verts) throw new Error(`no stone for ${z}`)
+  Z.towerTop ??= P.MONO.h
+  return Z
+}
+/** The names of what is to be lit and written, in the order of the plan. */
+export const chunksOf = (Z) => Object.keys(Z).filter((k) => k !== 'plinth' && Array.isArray(Z[k]?.p) && Z[k].verts > 0)
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const i = process.argv.indexOf('--carved'), now = i > 0 ? process.argv.slice(i + 1) : []
+  if (now.length) { const k = known(); for (const z of now[0] === 'all' ? PLACES : now) { if (!PLACES.includes(z)) throw new Error(`the plan has no ${z}`); k[z] = shapeOf(z) } fs.writeFileSync(NOTE, JSON.stringify(k, null, 1) + '\n') }
+  const p = plainOnes(); for (const z of PLACES) console.log(z.padEnd(9), p.has(z) ? 'plain, from the plan' : 'carved')
+}

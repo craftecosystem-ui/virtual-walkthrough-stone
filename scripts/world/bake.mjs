@@ -1,6 +1,6 @@
 /**
- * Bakes the museum: geometry (geometry.mjs) + multi-bounce light -> public/world/*.glb + manifest.json
- *   node scripts/world/bake.mjs [--rays 128] [--draft]
+ * Bakes the museum: every room of the plan (stones.mjs) + multi-bounce light -> public/world/*.glb + manifest.json
+ *   npx tsx scripts/world/bake.mjs [--rays 128] [--draft] [--only ring,upper: a trial of a few rooms by themselves]
  *   A room lit point by point (light.mjs) is baked again after this: until then it is shown with its vertices' light.
  *   node scripts/world/bake.mjs --probes      only the light where things stand, after a new place was added to plan.ts
  * Per vertex, four light transports are stored apart, so the hour can change at run time for free:
@@ -15,7 +15,7 @@ import path from 'node:path'
 import { createHash } from 'node:crypto'
 import * as THREE from 'three'
 import { MeshoptEncoder } from 'meshoptimizer'
-import { ALBEDO, build } from './geometry.mjs'
+import { ALBEDO } from './geometry.mjs'
 import { BULBS, bvhOf, frame, G, inWindow, jaliAt } from './rays.mjs'
 import * as P from '../../src/stone/world/plan.ts'
 
@@ -63,7 +63,7 @@ if (!isMainThread) {
   }
   parentPort.postMessage('done')
 } else {
-  const t0 = Date.now(), rays = arg('--rays', DRAFT ? 32 : 128), Z = build(), names = ['terrain', 'land', 'cleft', 'court', 'sanctum', 'hall', 'pillars', 'nave', 'marble', 'workshop', 'bazaar', 'stepwell', 'frieze', 'colossus', 'star']
+  const t0 = Date.now(), rays = arg('--rays', DRAFT ? 32 : 128), { chunksOf, stones } = await import('./stones.mjs'), Z = await stones(), some = argv.includes('--only') ? argv[argv.indexOf('--only') + 1].split(',') : null, names = chunksOf(Z).filter((k) => !some || some.includes(k) || k === 'land' || k === 'terrain')
   // the mountain's skin is lit but casts nothing: rooms are closed by their own rock
   let nv = 0, ni = 0; for (const k of names) { nv += Z[k].verts; ni += Z[k].i.length }
   const sab = (n) => new SharedArrayBuffer(n), pos = sab(nv * 12), nor = sab(nv * 12), P0 = new Float32Array(pos), N0 = new Float32Array(nor), mat = new Uint8Array(nv), all = [], cast = []; let o = 0; const range = {}
