@@ -10,7 +10,7 @@ try {
   const p = await b.newPage(); p.on('pageerror', (e) => console.log('page error', e.message))
   await p.goto(`${base}/gallery?autostart&noarrival&nolive&noanalytics&hour=day&quality=${tier}`); await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 120000 })
   console.log(await p.evaluate(() => { const g = window.__museum.engine.gl.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '?' }))
-  for (const [name, x, z, yaw, piece] of [['court', 8, 34, 0], ['hall', 0, -50, 0], ['marble', -46, -4, 270], ['stepwell', 0, -106, 0], ['a work in hand', -46, -4, 270, 'marcus-aurelius']]) {
+  for (const [name, x, z, yaw, piece] of [['court', 8, 34, 0], ['hall', 0, -60, 0], ['marble', -57.4, 9.4, 256], ['stepwell', 0, -122, 0], ['a work in hand', -57.4, 9.4, 256, 'marcus-aurelius']]) {
     await p.evaluate(async (x, z, yaw, piece) => { const m = window.__museum, e = m.engine; m.teleport(x, z, yaw, 0); e.held = false; await new Promise((r) => setTimeout(r, 5000)); if (piece) { e.openPiece(piece); await new Promise((r) => setTimeout(r, 6000)) } await e.settle() }, x, z, yaw, piece)
     const rows = await p.evaluate(async (secs) => {
       const e = window.__museum.engine, g = e.gl.getContext(), px = new Uint8Array(4), P = e.post, out = []; e.held = true; e.fixedScale = true
