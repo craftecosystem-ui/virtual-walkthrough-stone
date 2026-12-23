@@ -1,4 +1,5 @@
 /**
+ * For the workshop's own pieces; world pieces are made by build.mjs.
  * Stage A: a downloaded scan -> one clean mesh per texture at two levels of detail, cached outside the repository.
  *   node scripts/pieces/reduce.mjs <rawDir> <cacheDir> [--tris 48000] [--shard i/n]
  */
