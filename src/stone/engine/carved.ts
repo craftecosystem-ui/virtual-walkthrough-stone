@@ -47,10 +47,10 @@ export class Carved {
     } finally { ktx.dispose() }
   }
 
-  /** Chooses for this eye which pillars are drawn and how fine, nearest first. */
-  show(on: boolean, cam: THREE.Camera) {
+  /** Chooses for this eye which pillars are drawn and how fine, nearest first. A mirror gives the lens it had before the water cut it. */
+  show(on: boolean, cam: THREE.Camera, lens = cam.projectionMatrix) {
     this.group.visible = on; if (!on) return
-    this.f.setFromProjectionMatrix(this.m.copy(cam.matrixWorld).invert().premultiply(cam.projectionMatrix)); const e = cam.matrixWorld.elements, [a, b] = STEP[this.tier], n = [0, 0, 0]
+    this.f.setFromProjectionMatrix(this.m.copy(cam.matrixWorld).invert().premultiply(lens)); const e = cam.matrixWorld.elements, [a, b] = STEP[this.tier], n = [0, 0, 0]
     const seen = this.room.standing.map((s) => ({ s, d: Math.hypot(s[0] - e[12], s[1] - e[14]) })).filter(({ s }) => { this.box.min.set(s[0] - 1.7, 0, s[1] - 1.7); this.box.max.set(s[0] + 1.7, 11, s[1] + 1.7); return this.f.intersectsBox(this.box) }).sort((x, y) => x.d - y.d)
     for (const { s, d } of seen) { const k = d < a ? 0 : d < b ? 1 : 2, c = this.copies[k]; c.at.setXYZW(n[k], s[0], s[1], s[2], s[3]); c.off.setXY(n[k]++, s[4], s[5]) }
     this.copies.forEach((c, k) => { c.g.instanceCount = n[k]; c.mesh.visible = n[k] > 0; c.at.needsUpdate = c.off.needsUpdate = true })
