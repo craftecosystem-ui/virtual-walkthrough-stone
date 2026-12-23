@@ -18,7 +18,7 @@ import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 import { ALBEDO } from './geometry.mjs'
 import { SKIN, skinned } from './kit/blocks.mjs'
 import { rind } from './kit/skin.mjs'
-import { BULBS, bvhOf, frame, G, inWindow, jaliAt } from './rays.mjs'
+import { beneath, BULBS, bvhOf, frame, G, inWindow, jaliAt } from './rays.mjs'
 import * as P from '../../src/stone/world/plan.ts'
 
 const OUT = path.resolve(import.meta.dirname, '../../public/world')
@@ -26,8 +26,9 @@ const argv = process.argv.slice(2), arg = (k, d) => { const i = argv.indexOf(k);
 const DRAFT = argv.includes('--draft')
 
 if (!isMainThread) {
-  const { pos, nor, idx, rays, start, end, hit, dir, slots, lidx, land } = workerData
+  const { pos, nor, idx, rays, start, end, hit, dir, slots, lidx, land, tidx, own } = workerData
   const bvh = bvhOf(new Float32Array(pos), new Uint32Array(idx)), p = new Float32Array(pos), n = new Float32Array(nor), H = new Int32Array(hit), D = new Float32Array(dir), I = new Uint32Array(idx)
+  const under = beneath(bvhOf(new Float32Array(pos), new Uint32Array(tidx))) // the skin's own points stand on it, not beneath
   const lb = bvhOf(new Float32Array(pos), new Uint32Array(lidx))
   const ray = new THREE.Ray(), org = ray.origin, d = ray.direction
   const nearest = (h) => { let b = 0, bd = 1e9; for (let k = 0; k < 3; k++) { const v = I[h.faceIndex * 3 + k] * 3, q = (p[v] - h.point.x) ** 2 + (p[v + 1] - h.point.y) ** 2 + (p[v + 2] - h.point.z) ** 2; if (q < bd) { bd = q; b = v / 3 } } return b }
@@ -36,7 +37,7 @@ if (!isMainThread) {
     const N = [n[v * 3], n[v * 3 + 1], n[v * 3 + 2]], [T, B] = frame(N), O = [p[v * 3] + N[0] * 0.03, p[v * 3 + 1] + N[1] * 0.03, p[v * 3 + 2] + N[2] * 0.03]
     if (v >= land[0] && v < land[1]) { let open = 0; O[1] += 1; for (let k = 0; k < 12; k++) { const u = (k + 0.5) / 12, a = 2 * Math.PI * k * G, r = Math.sqrt(u), z = Math.sqrt(1 - u), x = Math.cos(a) * r, y = Math.sin(a) * r; org.set(...O); d.set(T[0] * x + B[0] * y + N[0] * z, T[1] * x + B[1] * y + N[1] * z, T[2] * x + B[2] * y + N[2] * z); if (!lb.raycastFirst(ray, THREE.DoubleSide)) open++; H[v * rays + k] = -2 } for (let k = 12; k < rays; k++) H[v * rays + k] = -2
       for (let q = 0; q < 2; q++) { let l = 0; for (let k = 0; k < 4; k++) { org.set(...O); d.set(suns[q][0] + (k & 1 ? 0.01 : -0.01), suns[q][1] + (k & 2 ? 0.01 : -0.01), suns[q][2]).normalize(); if (!lb.raycastFirst(ray, THREE.DoubleSide)) l += 0.25 } D[v * 6 + q] = l } D[v * 6 + 5] = open / 12; continue }
-    const rot = ((v * 0.7548776662) % 1) * Math.PI * 2; let ao = 0, bad = 0
+    const rot = ((v * 0.7548776662) % 1) * Math.PI * 2, inside = v < own[0] || v >= own[1]; let ao = 0, bad = 0
     for (let k = 0; k < rays; k++) {
       const u = (k + 0.5) / rays, a = 2 * Math.PI * k * G + rot, r = Math.sqrt(u), z = Math.sqrt(1 - u), x = Math.cos(a) * r, y = Math.sin(a) * r
       org.set(...O); d.set(T[0] * x + B[0] * y + N[0] * z, T[1] * x + B[1] * y + N[1] * z, T[2] * x + B[2] * y + N[2] * z)
@@ -44,10 +45,11 @@ if (!isMainThread) {
       if (h) {
         const w = nearest(h), back = n[w * 3] * d.x + n[w * 3 + 1] * d.y + n[w * 3 + 2] * d.z > 0.25
         H[v * rays + k] = back ? -2 : w; if (back) bad++; if (h.distance < 1.4) ao += 1 - h.distance / 1.4
-      } else H[v * rays + k] = d.y > -0.02 ? -1 : -2
+      } else if (d.y <= -0.02) H[v * rays + k] = -2
+      else if (inside && under(ray)) { H[v * rays + k] = -2; bad++ } else H[v * rays + k] = -1
     }
     D[v * 6 + 5] = 1 - ao / rays; D[v * 6 + 3] = bad / rays > 0.22 ? 1 : 0 // stands inside other stone: borrows its light from neighbours that do not
-    for (let q = 0; q < 2; q++) { const S = suns[q], c = N[0] * S[0] + N[1] * S[1] + N[2] * S[2]; if (c > 0) { org.set(...O); d.set(...S); if (!bvh.raycastFirst(ray, THREE.DoubleSide)) D[v * 6 + q] = c } }
+    for (let q = 0; q < 2; q++) { const S = suns[q], c = N[0] * S[0] + N[1] * S[1] + N[2] * S[2]; if (c > 0) { org.set(...O); d.set(...S); if (!bvh.raycastFirst(ray, THREE.DoubleSide) && !(inside && under(ray))) D[v * 6 + q] = c } }
     { const S = P.NAVE_BEAM, c = N[0] * S[0] + N[1] * S[1] + N[2] * S[2]; if (c > 0 && O[0] > P.NAVE.x0 && inWindow(O, S)) D[v * 6 + 1] += c }
     for (const { way, k } of jaliAt(O)) { const c = N[0] * way[0] + N[1] * way[1] + N[2] * way[2]; if (c > 0) { D[v * 6] += k * c; D[v * 6 + 1] += k * c * 0.7 } }
     let L = 0
@@ -67,15 +69,15 @@ if (!isMainThread) {
 } else {
   const t0 = Date.now(), rays = arg('--rays', DRAFT ? 32 : 128), { chunksOf, stones } = await import('./stones.mjs'), Z = await stones(), some = argv.includes('--only') ? argv[argv.indexOf('--only') + 1].split(',') : null, mine = chunksOf(Z).filter((k) => !some || some.includes(k)), names = [...mine, ...chunksOf(Z).filter((k) => !mine.includes(k))]
   if (some) for (const k of some) if (!mine.includes(k)) throw new Error(`the plan has no ${k}`)
-  // the mountain's skin is lit but casts nothing: rooms are closed by their own rock
+  // the mountain's skin casts nothing, rooms are closed by their own rock; it only tells who looks out from inside the rock (rays.mjs, beneath)
   let nv = 0, ni = 0; for (const k of names) { nv += Z[k].verts; ni += Z[k].i.length }
   const sab = (n) => new SharedArrayBuffer(n), pos = sab(nv * 12), nor = sab(nv * 12), P0 = new Float32Array(pos), N0 = new Float32Array(nor), mat = new Uint8Array(nv), all = [], cast = []; let o = 0; const range = {}
   for (const k of names) { const c = Z[k]; P0.set(c.p, o * 3); N0.set(c.n, o * 3); mat.set(c.m, o); range[k] = [o, c.verts]; for (const i of c.i) { all.push(i + o); if (k !== 'terrain' && k !== 'land') cast.push(i + o) } o += c.verts }
   const idx = sab(cast.length * 4); new Uint32Array(idx).set(cast)
-  const lc = [...Z.land.i.map((i) => i + range.land[0]), ...Z.terrain.i.map((i) => i + range.terrain[0])], lidx = sab(lc.length * 4), land = [range.land[0], range.land[0] + range.land[1]]; new Uint32Array(lidx).set(lc)
+  const lc = [...Z.land.i.map((i) => i + range.land[0]), ...Z.terrain.i.map((i) => i + range.terrain[0])], lidx = sab(lc.length * 4), tidx = sab(Z.terrain.i.length * 4), land = [range.land[0], range.land[0] + range.land[1]]; new Uint32Array(lidx).set(lc); new Uint32Array(tidx).set(Array.from(Z.terrain.i, (i) => i + range.terrain[0]))
   const hit = sab(nv * rays * 4), dir = sab(nv * 24), threads = os.availableParallelism() > 6 ? Math.min(8, os.availableParallelism() - 2) : os.availableParallelism(), nl = mine.reduce((n, k) => n + range[k][1], 0), step = Math.ceil(nl / threads); let done = 0, slotRows
   const spots = [...P.SLOTS.map((s) => [s.id, s.x, s.y + 0.7, s.z]), ...P.STATIONS.map((s) => [s.id, s.x, s.y + P.STATION_TOP[s.kind] + (s.kind === 'making' ? 1.1 : 0.5), s.z])], probes = spots.map((s) => s.slice(1))
-  await Promise.all([...Array(threads)].map((_, t) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { pos, nor, idx, lidx, land, rays, hit, dir, start: t * step, end: Math.min(nl, (t + 1) * step), slots: t === 0 ? probes : null } }); w.on('message', (m) => { if (m === 'done') ok(); else if (m.slots) slotRows = m.slots; else done += m }); w.on('error', no) })))
+  await Promise.all([...Array(threads)].map((_, t) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { pos, nor, idx, lidx, land, tidx, own: [range.terrain[0], range.terrain[0] + range.terrain[1]], rays, hit, dir, start: t * step, end: Math.min(nl, (t + 1) * step), slots: t === 0 ? probes : null } }); w.on('message', (m) => { if (m === 'done') ok(); else if (m.slots) slotRows = m.slots; else done += m }); w.on('error', no) })))
   const tTrace = Date.now() - t0, H = new Int32Array(hit).fill(-2, nl * rays), D = new Float32Array(dir)
   // gather in colour: 0 open sky; 1-3 sky light bounced; 4-6 day sun; 7-9 evening sun; 10-12 lamps. radiosity B = albedo * (direct + gathered)
   const CH = 13; let E = new Float32Array(nv * CH), prev = new Float32Array(nv * CH); const open = new Float32Array(nv)
