@@ -9,7 +9,7 @@ export interface Perch { id: PerchId; zone: ZoneId; /** the middle one looks at 
 export const PERCHES: readonly Perch[] = [
   { id: 'tower', zone: 'court', mid: [0, MONO.h * 0.4, MONO.z], far: [58, 74, 120], yaw: 335, down: 48 },
   { id: 'well', zone: 'stepwell', mid: [0, WELL.water / 2, WELL.zc], far: [WELL.half * 2.1, WELL.half * 2.6, WELL.half * 4], yaw: 20, down: 56 },
-  { id: 'mountain', zone: 'court', mid: [0, 6, (COURT.z + WELL.zc) / 2], far: [130, 185, 240], yaw: 320, down: 42 },
+  { id: 'mountain', zone: 'court', mid: [0, 6, (COURT.zc + COURT.z + WELL.zc) / 2], far: [130, 185, 240], yaw: 320, down: 42 },
 ]
 /** The whole mountain is held back while its outside still shows open shafts and bare slabs from the air. Mended? Then make this true, and name it again on the home page and in docs/FEATURES.md. */
 export const MOUNTAIN_IS_WHOLE: boolean = false

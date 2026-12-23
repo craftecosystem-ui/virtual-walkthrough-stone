@@ -41,8 +41,8 @@ export interface Door {
 export interface Stair { id: string; a: string; b: string; c: Pt; r: number; /** the pillar it turns about */ core?: number; y0: number; y1: number; foot: number; head: number; /** whole turns beside the way from foot to head; as many as headroom allows if not said */ turns?: number; anti?: boolean; /** width of its two doors */ w?: number }
 /** Something nobody walks through. */
 export interface Solid { shape: Shape; /** kept clear round it */ gap?: number; /** the rooms and doors it stands in, by id; everywhere on the ground if not said */ in?: string | readonly string[]; /** ways through it, with the room left on either side */ but?: readonly (readonly [Shape, number])[] }
-/** Whose ground a spot is, walls and rock counted: the first that holds it. `over`: only from this height up. */
-export interface Land<Z extends string = string> { zone: Z; shape: Shape; y?: High; over?: number }
+/** Whose ground a spot is, walls and rock counted: the first that holds it. `over`: only from this height up; `aloft`: it lies over another room, and where no height is known that one is meant. */
+export interface Land<Z extends string = string> { zone: Z; shape: Shape; y?: High; over?: number; aloft?: true }
 /** Open air: up to `top` one is still in the room, above it one is out on the mountain. `pad` as in Outline.holds. */
 export interface Air<Z extends string = string> { zone: Z | null; shape: Shape; pad?: number; top: High }
 export interface Layout<Z extends string = string> {
@@ -148,7 +148,7 @@ export function lay<Z extends string>(layout: Layout<Z>): Ground<Z> {
   for (const s of spaces) spread(s.out.box, 0, (c) => c.s.push(s)); for (const q of solids) spread(q.out.box, q.gap, (c) => c.q.push(q))
   const cell = (x: number, z: number) => inCell.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? none
   const lands = (layout.lands ?? []).map((l) => ({ ...l, out: outline(l.shape) }))
-  const land = (x: number, z: number, y?: number) => { for (const l of lands) if ((y === undefined || l.over === undefined || y >= l.over) && l.out.holds(x, z)) return l; return null }
+  const land = (x: number, z: number, y?: number) => { for (const l of lands) if ((y === undefined ? !l.aloft : l.over === undefined || y >= l.over) && l.out.holds(x, z)) return l; return null }
   const blocked = (s: Space<Z>, x: number, z: number, q: typeof solids) => { for (const o of q) if ((o.in ? o.in.has(s.id) : !s.raised) && o.out.holds(x, z, -o.gap) && !o.but.some(([b, p]) => b.holds(x, z, p))) return true; return false }
   /** The floor one would come to stand on from a height: the highest that is no more than a big step above the feet. */
   const under = (l: readonly number[], y: number) => { let f = -Infinity; for (const v of l) if (v <= y + NEAR && v > f) f = v; return f }

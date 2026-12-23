@@ -3,6 +3,7 @@
  * corners of its stone: that light shines in from the other rooms here, so rooms can be made in any order and on different machines.
  *   npx tsx scripts/world/light.mjs hall [star …] [--texel 7] [--rays 192]        needs python (numpy, scipy, pillow) and Khronos' ktx on the path
  *   … --rays 0        no light is worked out: the map is filled from the stone's corners, to see in a minute how a room is laid out and what it will weigh
+ *   npx tsx scripts/world/light.mjs --weigh [room …]        no light and no files: what every room of the plan will weigh, from its layout
  *   npx tsx scripts/world/light.mjs --groups 6        the rooms of the plan shared out among six machines, evenly by their work (for light.yml)
  *   npx tsx scripts/world/light.mjs --gather <folder …>        puts together what several machines made, and says what each room weighs
  * First the room is cut into small faces and light goes round among them until it settles; the other rooms shine in with the light they already have.
@@ -74,6 +75,14 @@ if (!isMainThread) {
   /** How much of the map a piece takes; the smallest, a chip of ornament, need less round them. */
   const room4 = (s) => (s.w <= 2 && s.h <= 2 ? 2 : 4)
   const cast = await stones(), ROOMS = chunksOf(cast).filter((k) => !['terrain', 'land', 'pillars'].includes(k) && !k.endsWith('+')), levels = (id) => [0, ...P.LAYOUT.rooms.filter((r) => r.zone === id && typeof r.y === 'number').map((r) => r.y)]
+  // tallest first, each set down where the ground built so far is lowest
+  const lay = (spots, w) => { let foot = 0; const where = [], sky = new Int32Array(w / 4); for (const s of [...spots].sort((a, b) => b.h - a.h || b.w - a.w)) { const e = room4(s), a = up4(s.w + e) / 4, b = up4(s.h + e); let bx = 0, by = 1e9; for (let x = 0; x + a <= sky.length; x++) { let y = 0; for (let k = x; k < x + a && y < by; k++) y = Math.max(y, sky[k]); if (y < by) { by = y; bx = x } } sky.fill(by + b, bx, bx + a); foot = Math.max(foot, by + b); where[s.id] = { x: bx * 4 + e / 2, y: by + e / 2, w: s.w, h: s.h } } return { w, h: (foot + 15) & ~15, where } }
+  /** Every piece's place on a map no side of which is longer than any graphics chip takes. */
+  const laidOut = (spots) => { const map = lay(spots, 2048); return map.h > 4096 ? lay(spots, 4096) : map }
+  if (argv.includes('--weigh')) { // what every room will come to, from its layout alone: 2.4 bytes a point, and 0.66 in the small set, as measured on five rooms
+    const sum = [0, 0, 0], mb = (x) => x.toFixed(2).padStart(8); console.log('room        light   small   stone   map          pieces  thousand faces'); for (const k of asked.length ? asked : ROOMS) { const c = charted(cast[k], levels(k)), m = laidOut([...c.map.charts.map(([a, b], id) => ({ id, w: px(a), h: px(b) })), ...repeatsOf(cast, k).flatMap((r) => r.standing.map((_, q) => ({ id: `${r.name}${q}`, w: px(r.chart.w), h: px(r.chart.h) })))]), n = (m.w * m.h) / 1e6, e = [n * 2.4, n * 0.66, (c.verts * 19) / 1e6]; e.forEach((x, q) => (sum[q] += x)); console.log(k.padEnd(9) + e.map(mb).join('') + `   ${m.w} x ${m.h}`.padEnd(15) + String(c.map.charts.length).padStart(7) + String(Math.round(c.i.length / 3000)).padStart(8)) }
+    console.log('in all   ' + sum.map(mb).join('')); process.exit(0)
+  }
   if (argv[0] === '--groups') {
     const work = ROOMS.map((k) => { const c = charted(cast[k], levels(k)); return { k, n: c.map.charts.reduce((n, [a, b]) => n + px(a) * px(b), 0) + repeatsOf(cast, k).reduce((n, r) => n + r.standing.length * px(r.chart.w) * px(r.chart.h), 0) + 4e5 } }).sort((a, b) => b.n - a.n), sets = Array.from({ length: arg('--groups', 6) }, () => ({ n: 0, k: [] }))
     for (const q of work) { const s = sets.reduce((a, b) => (b.n < a.n ? b : a)); s.n += q.n; s.k.push(q.k) } console.log(JSON.stringify(sets.filter((s) => s.k.length).map((s) => s.k.join(' ')))); process.exit(0)
@@ -103,9 +112,7 @@ if (!isMainThread) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(PP, 3)); geo.setIndex(new THREE.BufferAttribute(new Uint32Array(nf * 3).map((_, i) => i), 1)); const tree = MeshBVH.serialize(new MeshBVH(geo, { maxLeafTris: 6, indirect: true })); said(`${own} faces of its own, ${nf - own} of other rooms`)
   /* ------------------------------------------------ where every patch lies on the map */
   const spots = M.charts.map(([a, b], id) => ({ id, w: px(a), h: px(b) })); for (let k = 0; k < standing.length; k++) spots.push({ id: M.charts.length + k, w: px(standing[k].r.chart.w), h: px(standing[k].r.chart.h) })
-  // tallest first, each set down where the ground built so far is lowest
-  const lay = (w) => { let foot = 0; const where = [], sky = new Int32Array(w / 4); for (const s of [...spots].sort((a, b) => b.h - a.h || b.w - a.w)) { const e = room4(s), a = up4(s.w + e) / 4, b = up4(s.h + e); let bx = 0, by = 1e9; for (let x = 0; x + a <= sky.length; x++) { let y = 0; for (let k = x; k < x + a && y < by; k++) y = Math.max(y, sky[k]); if (y < by) { by = y; bx = x } } sky.fill(by + b, bx, bx + a); foot = Math.max(foot, by + b); where[s.id] = { x: bx * 4 + e / 2, y: by + e / 2, w: s.w, h: s.h } } return { w, h: (foot + 15) & ~15, where } }
-  let map = lay(2048); if (map.h > 4096) map = lay(4096) // no side longer than any graphics chip takes
+  const map = laidOut(spots)
   const { w, h, where } = map, n = w * h, at = sab(n * 36), AT = new Float32Array(at), chart = sab(n * 4), CT = new Int32Array(chart).fill(-1), near = sab(n * 4), NR = new Float32Array(near); if (h > 4096) throw new Error(`the map of ${room} is ${h} high: give it its own, coarser texel`)
   /** Fills the points under one triangle; q: its corners on the map, V: place, facing and way across, nine numbers each. */
   const fill = (id, q, V, put) => { const [[ax, ay], [bx, by], [cx, cy]] = q, D = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (Math.abs(D) < 1e-9) return; const e = -1e-3; for (let y = Math.ceil(Math.min(ay, by, cy) - 1e-3); y <= Math.max(ay, by, cy) + 1e-3; y++) for (let x = Math.ceil(Math.min(ax, bx, cx) - 1e-3); x <= Math.max(ax, bx, cx) + 1e-3; x++) { const b = ((x - ax) * (cy - ay) - (cx - ax) * (y - ay)) / D, c = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / D, a = 1 - b - c; if (a < e || b < e || c < e) continue; put(id, x, y, V[0].map((_, k) => V[0][k] * a + V[1][k] * b + V[2][k] * c)) } }

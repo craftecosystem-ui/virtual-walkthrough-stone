@@ -154,7 +154,7 @@ export function visitRoom(z: ZoneId) { travel(() => goRoom(z)); setPage({ sheet:
 /** A place with no room or work of its own. */
 export function visitSpot(...at: Pose) { travel(() => engine?.teleport(...at)); setPage({ sheet: null }) }
 
-/** The stair in the court's south-east cloister leads to the terrace above it. */
+/** The door in the Ambulatory's south-east leads to the terrace above it at once. */
 export function stairs(): 'up' | 'down' | null {
   const e = engine; if (!e || get().phase !== 'walk') return null
   if (get().zone === 'rim') return 'down'
@@ -166,7 +166,7 @@ export function takeStairs() {
     if (way === 'up') return goRoom('rim')
     const [x, z] = RIM.door, obs = engine!.obstacles()
     for (const [dx, dz] of [[0, 0], [-0.6, -0.4], [-1, -0.8], [-1.6, -1.2]]) if (walkable(x + dx, z + dz, 0, obs)) return engine!.teleport(x + dx, z + dz, 300, 0, groundY(x + dx, z + dz, 0))
-    goRoom('court')
+    goRoom('ring')
   })
 }
 

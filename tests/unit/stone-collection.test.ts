@@ -21,7 +21,7 @@ test('every piece stands on a slot that exists', () => {
 
 test('stands are in their own room and do not touch', () => {
   for (const s of SLOTS) if (s.zone !== 'sanctum') assert.equal(zoneAt(s.x, s.z, s.y), s.zone, s.id)
-  for (const [i, a] of SLOTS.entries()) for (const b of SLOTS.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > a.r + b.r + 0.6, `${a.id} and ${b.id}`)
+  for (const [i, a] of SLOTS.entries()) for (const b of SLOTS.slice(i + 1)) assert.ok(Math.abs(a.y - b.y) > 4 || Math.hypot(a.x - b.x, a.z - b.z) > a.r + b.r + 0.6, `${a.id} and ${b.id}`)
 })
 
 test('every room can be reached with all the pieces standing, and each piece can be walked up to', () => {
@@ -63,7 +63,7 @@ test('the three once named ivory are stated to be stone, and a page whose text l
 })
 
 test('the three gatherings stand apart: the workshop’s in the Bazaar and the Sanctum, India and its neighbours east and north, the world west and down', () => {
-  const where = { workshop: ['bazaar', 'sanctum'], india: ['hall', 'nave', 'court', 'frieze'], world: ['marble', 'stepwell', 'court', 'frieze', 'star'] }, n = { workshop: 0, india: 0, world: 0 }
+  const where = { workshop: ['bazaar', 'sanctum'], india: ['hall', 'nave', 'court', 'ring', 'frieze'], world: ['marble', 'stepwell', 'court', 'ring', 'frieze', 'star'] }, n = { workshop: 0, india: 0, world: 0 }
   for (const p of PIECES) { const g = gatheringOf(p), s = SLOT_BY_ID[p.slot]; n[g]++; assert.ok(where[g].includes(s.zone), `${p.id} (${g}) stands in ${s.zone}`); if (s.id.startsWith('cloister-')) assert.equal(s.id[9], g === 'india' ? 'e' : 'w', p.id) }
   assert.equal(n.workshop, 15); assert.ok(n.india > 45 && n.world > 60)
 })

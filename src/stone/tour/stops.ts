@@ -14,6 +14,7 @@ export const STOPS: Stop[] = [
   { room: 'cleft' },
   { room: 'court' }, { work: 'nandi' },
   { room: 'sanctum' }, { work: 'durga', in: 'sanctum' },
+  { room: 'ring' }, { work: 'dancing-ganesha' },
   { room: 'workshop' }, { station: 'making-figure' }, { station: 'making-inlay' },
   { room: 'nave' }, { work: 'gandhara-buddha' }, { work: 'cosmic-buddha' },
   { room: 'marble' }, { work: 'protective-spirit' }, { work: 'opus-sectile' },
@@ -22,7 +23,7 @@ export const STOPS: Stop[] = [
   { room: 'stepwell' }, { work: 'high-cross' },
   { room: 'star' }, { work: 'sun-stone' },
   { room: 'frieze' }, { room: 'colossus' },
-  { room: 'rim' },
+  { room: 'upper' }, { room: 'rim' },
 ]
 /** One stop as it is today: where to stand, and in which room. */
 export interface Place { stop: Stop; zone: ZoneId; pose: Pose; /** what "More about this" opens */ piece?: string; station?: string }

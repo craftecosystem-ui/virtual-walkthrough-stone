@@ -51,10 +51,11 @@ test('only those with no height to give ask for the floor the plan means', () =>
   const may: Record<string, string> = {
     'src/stone/world/plan.ts': 'makes it',
     'src/stone/world/before.ts': 'links from before heights were written',
+    'scripts/architecture/plan-before.ts': 'the plan of the day before, kept as it was',
     'src/stone/live-visitors/protocol.ts': 'visitors whose page is from before heights were sent',
     'src/stone/ui/StoneApp.tsx': 'the hook of the picture scripts, which give x and z',
     'src/stone/sound/rooms.ts': 'the country between two open rooms, crossed in the air: its ground is what lies under the sky',
-    'scripts/world/geometry.mjs': 'the slope of the cleft', 'scripts/world/scatter.mjs': 'the slope of the cleft',
+    'scripts/world/rooms/cleft.mjs': 'the slope of the cleft', 'scripts/world/scatter.mjs': 'the slope of the cleft',
   }
   const ask = [...filesIn('scripts', /\.m?[jt]s$/), ...filesIn('src', /\.tsx?$/)].filter((f) => /\bMEANT\b|\.meant\b/.test(fs.readFileSync(f, 'utf8')))
   assert.deepEqual(ask.filter((f) => !may[f]), [], 'a new one needs a reason here'); assert.deepEqual(Object.keys(may).filter((f) => !ask.includes(f)), [], 'no longer asks')
@@ -128,7 +129,7 @@ test('in a headset one lands on the floor the arc comes down on', () => {
 })
 test('a visitor comes back to their own floor: from a link, after a fall, and next to somebody they follow', () => {
   Y.forEach((y, k) => {
-    const l = written([...HERE, 90, 0, y], g); assert.equal(l.length, k ? 5 : 4, 'a link says the height only where it must'); assert.deepEqual(readPose(l, g), [...HERE, 90, 0, y]); assert.deepEqual(readPose([...HERE, 90], g), [...HERE, 90, 0, 0], 'an older link')
+    const l = written([...HERE, 90, 0, y], g); assert.equal(l.length, 5, 'a link always says the height'); assert.deepEqual(readPose(l, g), [...HERE, 90, 0, y]); assert.deepEqual(readPose([...HERE, 90], g), [...HERE, 90, 0, 0], 'an older link')
     const b = new Body(c); b.place(HERE[0], y, HERE[1]); for (let t = 0; t < 1; t += 1 / 30) b.step(1 / 30, { ...REST, x: 0.2 }); b.p.y = -40; b.recover(); assert.ok(Math.abs(b.p.y - y) < 0.05, `put back at ${b.p.y}`)
     const at = beside(spot(HERE, y), [], g)!; assert.equal(at[4], y); assert.equal(g.zoneAt(at[0], at[1], at[4]), ZONE[k])
     const next = alongside(spot(on(16.5, 60), y), spot(on(16.5, 40), y), [], g); assert.ok(next && next !== 'here' && next.y === y)

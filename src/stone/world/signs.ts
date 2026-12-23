@@ -1,0 +1,33 @@
+/** Where a room's name is cut into the wall beside the way to it, at the height of the eyes: one on either side of every door between two rooms, and at the foot and the head of every stair. Found from the plan, so that they move with it. No three.js in here. */
+import { outline, type Pt } from './outline'
+import { cleftHalf, cleftX, LAYOUT, MONO, MUSEUM, type ZoneId } from './plan'
+
+export interface Sign { id: string; /** the room it hangs in */ zone: ZoneId; /** the room it names */ to: ZoneId; /** the middle of the plate, on the wall */ x: number; y: number; z: number; /** which way it faces, degrees */ yaw: number }
+/** Half the width of a plate. */
+export const PLATE = 0.45
+const RAISE = 1.6, BESIDE = 0.35
+const ROOM = new Map(LAYOUT.rooms.map((r) => [r.id, { ...r, out: outline(r.shape) }]))
+/** Beside a way out of a room: from inside it, `u` leads through the door. The right hand first, then the left. */
+function beside(room: string, [x, z]: Pt, [u, v]: Pt, w: number, floor: number): Omit<Sign, 'id' | 'to'> | null {
+  const r = ROOM.get(room)!, doors = MUSEUM.spaces.filter((s) => s.kind === 'door')
+  for (const side of [1, -1]) for (const more of [0, 0.4, 0.8, 1.4]) {
+    const d = side * (w / 2 + BESIDE + PLATE + more), a: Pt = [x - v * d, z + u * d]; let t = -3.2; while (t < 4 && !r.out.holds(a[0] + u * t, a[1] + v * t, 0.02)) t += 0.1
+    if (t >= 4) continue; while (t < 6 && r.out.holds(a[0] + u * t, a[1] + v * t, 0.02)) t += 0.02
+    const X = a[0] + u * t, Z = a[1] + v * t
+    // not over another opening
+    if (t < 6 && ![-1, 0, 1].some((k) => doors.some((s) => s.out.holds(X - v * k * PLATE + u * 0.05, Z + u * k * PLATE + v * 0.05) && Math.abs(s.floors(X, Z)[0] - floor) < 2))) return { zone: r.zone, x: X, y: floor + RAISE, z: Z, yaw: (Math.atan2(-u, v) * 180) / Math.PI }
+  }
+  return null
+}
+const unit = (a: Pt, b: Pt): Pt => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l] }
+export const SIGNS: Sign[] = (() => {
+  // two by hand: the Cleft's end is a door from wall to wall, so its sign hangs on the side a little before it; and the tower stands free in its court
+  const l: Sign[] = [{ id: 'cleft-ring', zone: 'cleft', to: 'ring', x: cleftX(53) + cleftHalf(53), y: (ROOM.get('cleft')!.y as (x: number, z: number) => number)(cleftX(53), 53) + RAISE, z: 53, yaw: 270 }, { id: 'court-sanctum', zone: 'court', to: 'sanctum', x: MONO.doorW + BESIDE + PLATE, y: RAISE, z: MONO.z + MONO.half, yaw: 180 }], add = (id: string, to: ZoneId, s: Omit<Sign, 'id' | 'to'> | null) => { if (s && s.zone !== to && !l.some((q) => q.id === id)) l.push({ id, to, ...s }) }
+  for (const d of LAYOUT.doors) {
+    const u = unit(d.p, d.q), back: Pt = [-u[0], -u[1]], A = ROOM.get(d.a)!, B = ROOM.get(d.b)!, y = (r: typeof A, [x, z]: Pt) => (typeof r.y === 'function' ? r.y(x, z) : (r.y ?? 0))
+    if (d.a === 'court' && d.b === 'ring' && Math.min(Math.abs(u[0]), Math.abs(u[1])) > 0.01) continue // the court has fourteen doors to the same gallery: four of them say so
+    add(`${d.a}-${d.b}`, B.zone, beside(d.a, d.p, u, d.w, y(A, d.p))); add(`${d.b}-${d.a}`, A.zone, beside(d.b, d.q, back, d.w, y(B, d.q)))
+  }
+  for (const s of LAYOUT.stairs ?? []) for (const [end, here, to, y] of [['foot', s.a, s.b, s.y0], ['head', s.b, s.a, s.y1]] as const) { const w = MUSEUM.spaces.find((q) => q.id === `${s.id}.${end}`)!.out.shape; if (w.k === 'strip') add(`${s.id}.${end}`, ROOM.get(to)!.zone, beside(here, w.q, unit(w.q, w.p), w.w, y)) }
+  return l
+})()

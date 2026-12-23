@@ -1,7 +1,7 @@
 {
- "terrain": "1d173fecf776",
- "cleft": "ca99d1622c4d",
- "court": "d1c560c3b28b",
+ "terrain": "7d08e126548c",
+ "cleft": "da6b0d6a99e3",
+ "court": "aac236374750",
  "sanctum": "4bfa94480ed1",
  "hall": "c5e98c195d57",
  "nave": "3140ae51a616",
@@ -11,5 +11,7 @@
  "stepwell": "8a38ea16413d",
  "frieze": "4cfda3c66674",
  "colossus": "7aba248d5c88",
- "star": "87a9ce265120"
+ "star": "87a9ce265120",
+ "ring": "fe7822af4f2c",
+ "upper": "350add6210ab"
 }

@@ -1,7 +1,7 @@
 """
 Stage two of the Gallery of Reliefs: the depths read by reliefs.mjs, pressed into a slab the way a relief carver does it.
   python scripts/world/reliefs.py <depth folder> [out folder]
-Writes scripts/world/data/reliefs.u16.gz (16 panels, 192 x 236 heights, for geometry.mjs) and carve4-7.webp (four panels to a
+Writes scripts/world/data/reliefs.u16.gz (16 panels, 192 x 236 heights, for kit/reliefs.mjs) and carve4-7.webp (four panels to a
 sheet: normals and height, for the shader). The great shapes are flattened and the small ones kept, so a figure half a metre
 deep still reads as round. The forms are the scans' own; the list of works is RELIEFS in src/stone/world/plan.ts.
 """

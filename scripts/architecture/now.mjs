@@ -1,7 +1,8 @@
 /** The present museum as outlines, from the plan it is carved from, for the drawings and the scorecard. */
-import * as P from '../../src/stone/world/plan.ts'
-import { FILM_STOPS } from '../../src/stone/content/film.ts'
+import * as P from './plan-before.ts'
+import fs from 'node:fs'
 import { box, circle } from '../../.claude/skills/walkthrough-architecture/scripts/plan-lib.mjs'
+const FILM_STOPS = JSON.parse(fs.readFileSync(new URL('./before.json', import.meta.url), 'utf8')).film
 const { COURT: C, HALL: H, NAVE: N, MARBLE: M, WELL: W, SIDE: S, FRIEZE: F, COLOSSUS: K, STAR: T, CLEFT, RIM } = P
 const cleft = () => { const l = [], r = []; for (let z = CLEFT.z0; z >= CLEFT.z1 + 0.1; z -= 2) { l.push([P.cleftX(z) - P.cleftHalf(z), z]); r.unshift([P.cleftX(z) + P.cleftHalf(z), z]) } return [...l, ...r] }
 export const NOW = {

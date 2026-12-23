@@ -21,6 +21,7 @@ for (const [slow, room] of [[false, 'star'], [true, 'star'], [true, 'hall']]) {
   await p.waitForFunction(() => window.__museum?.store.getState().progress >= 1, { timeout: 170000, polling: 100 })
   const name = `${slow ? 'slow' : 'fast'} line, to the ${room}:`, first = mb()
   console.log('     ', name, 'doors open after', ((Date.now() - t0) / 1000).toFixed(1), 's;', first, 'MB in all,', mb(works), 'MB of works')
+  console.log('      steps, s:', await p.evaluate(() => performance.getEntriesByType('mark').filter((m) => m.name.startsWith('stone:')).map((m) => m.name.slice(6) + ' ' + (m.startTime / 1000).toFixed(1)).join(' | ')))
   const coming = await p.evaluate(() => window.__coming ?? []), left = await p.evaluate(() => window.__museum.engine.rooms.left); say(!slow || left > 0, `${name} the doors open before every room is here`, left + ' files to come')
   const lit = await p.evaluate(() => { const e = window.__museum.engine; return { mine: e.lits.get('hall')?.files ?? [], coming: e.rooms.coming } }), later = lit.mine.filter((u) => coming.includes(u))
   if (slow) { say(lit.mine.length > 0, `${name} the hall has light and carving of its own`); say(later.length === lit.mine.length, `${name} they are among the files to come when the doors stop waiting`, `${later.map((u) => u.split('/').pop()).join(' ')}; here by the time the first works stand: ${lit.mine.filter((u) => !lit.coming.includes(u)).length}`) }

@@ -20,10 +20,12 @@ const NAV: NavLink[] = [{ href: '#about', label: 'The mountain' }, { href: '#spa
 /** Words for the rooms, in the order they are shown. A room of the plan that is not here yet comes last, with its own line. */
 const TEXT: Record<string, { text: string; wide?: boolean }> = {
   cleft: { wide: true, text: 'You come in through a crack in the rock. It turns, and turns again, and keeps the court hidden until the last step.' },
-  court: { text: 'A tower thirty-one metres high, with no foundations: everything round it was cut away. A moat to swim in stands round its foot.' },
+  court: { text: 'A tower thirty-one metres high, with no foundations: everything round it was cut away, in the shape of a star. A moat to swim in stands round its foot.' },
+  ring: { text: 'A gallery bent all the way round the court. The tower shows between its openings, and every room of the mountain has its door here.' },
+  upper: { text: 'The same circle one storey up, open to the court, with a bridge of stone across to the tower.' },
   hall: { text: 'Sixty-four pillars left standing in the dark, with sculpture from India and its neighbours between them.' },
   nave: { text: 'A long vaulted room cut to look like timber. In the evening the low sun comes down its whole length.' },
-  marble: { text: 'White marble set with coloured stone, for sculpture from the Nile to the Atlantic.' },
+  marble: { text: 'White marble set with coloured stone, bent in a crescent, for sculpture from the Nile to the Atlantic.' },
   stepwell: { wide: true, text: 'Five terraces go down to a deep green pool, and a river falls over the cliff to meet it. Dive in.' },
   workshop: { text: 'Where stone is worked: a block split along wedges, a figure coming out of it, a flower set into marble.' },
   bazaar: { text: 'The workshop’s own carvings, to walk round, and to buy.' },
@@ -50,7 +52,7 @@ const FEATURES: Feature[] = [
   { id: 'light', title: 'Your own hour of the day', body: 'The mountain opens in the light outside your window. Take hold of the sun and draw it along its curve to see evening come down the Nave.', image: 'hero-gold', pair: { image: 'hero-night', labels: ['Evening', 'Night'] } },
   { id: 'lamp', title: 'A lamp in the dark', body: 'Carry a lamp through the halls at night, and hold it close to a carving to bring out its depth.', image: 'f-lamp' },
   { id: 'india', title: 'Where the stone comes from', body: 'A map of India stands in relief on the wall of the court, with a stud for each place whose carving is shown here.', image: 'f-india' },
-  { id: 'views', title: 'Twelve views to stand in', body: 'Photo mode takes you to the best places in the best light, from rain in the court to the ringed dome, and puts yours back when you leave.', image: 'f-views' },
+  { id: 'views', title: 'Fourteen views to stand in', body: 'Photo mode takes you to the best places in the best light, from rain in the court to the ringed dome, and puts yours back when you leave.', image: 'f-views' },
   { id: 'passport', large: true, title: 'Seals cut in stone', body: 'Everything you finish leaves a seal in your passport. Save the page as a picture.', image: 'f-passport' },
   { id: 'photo', large: true, title: 'Photographs worth keeping', body: 'Hold still and the light is traced again from exactly where you stand, bounce by bounce.', image: 'f-photo' },
 ]

@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import sharp from 'sharp'
-import * as P from '../../src/stone/world/plan.ts'
+import * as P from './plan-before.ts'
 import * as D from './design.mjs'
 import * as K from '../../.claude/skills/walkthrough-architecture/scripts/draw-lib.mjs'
 const { INK, PAPER, RED, WATER, DEEP, f } = K, { C1, CH, C2, at, star, rad } = D

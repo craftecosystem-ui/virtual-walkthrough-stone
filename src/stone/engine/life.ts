@@ -13,7 +13,7 @@ const smooth = (a: number, b: number, x: number) => { const k = Math.min(1, Math
 const TAU = Math.PI * 2, hash = (n: number) => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x) }
 
 /** Where pigeons settle: middle of a patch of open floor, clear of the works, the moat and the way in. Exported for its test. */
-export const PATCHES: readonly [number, number][] = [[-7, 30], [12, 29], [-20, -14], [20, -14]]
+export const PATCHES: readonly [number, number][] = [[-7, 22], [12, 22], [-20, -14], [20, -14]]
 export const PATCH = 2.2
 /** What they fly round: the tower. */
 /** The pigeons keep to the floor of the court, whatever is built over it. */

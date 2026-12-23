@@ -2,42 +2,30 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
 import * as THREE from 'three'
-import { NodeIO } from '@gltf-transform/core'
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
-import { MeshoptDecoder } from 'meshoptimizer'
 import { MeshBVH } from 'three-mesh-bvh'
 import { FILM_STOPS as KEYS, filmAt } from '../../src/stone/content/film'
+import { flood, type Place } from '../../src/stone/world/layout'
 import * as P from '../../src/stone/world/plan'
+import { geometry, palace } from './stone'
 
-const STEP = 0.2, key = (i: number, j: number) => i * 10000 + j
-const obstacles = P.SLOTS.map((s) => ({ x: s.x, z: s.z, r: s.r * 1.15 }))
-/** Everywhere a visitor can walk to from a point, on a 20 cm grid. */
-function reach(x: number, z: number) {
-  const seen = new Map<number, [number, number]>(), todo: [number, number][] = [[Math.round(x / STEP), Math.round(z / STEP)]]
-  while (todo.length) {
-    const [i, j] = todo.pop()!, k = key(i, j)
-    if (seen.has(k) || !P.MEANT.walkable(i * STEP, j * STEP, obstacles)) continue
-    seen.set(k, [i * STEP, j * STEP]); todo.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1])
-  }
-  return [...seen.values()]
-}
-const cleft = P.ZONES.find((z) => z.id === 'cleft')!, palace = reach(cleft.arrive[0], cleft.arrive[1]), rimZone = P.ZONES.find((z) => z.id === 'rim')!, rim = reach(rimZone.arrive[0], rimZone.arrive[1])
+const STEP = 0.2
+const obstacles = P.SLOTS.map((s) => ({ x: s.x, z: s.z, r: s.r * 1.15, y0: P.groundY(s.x, s.z, s.y) - 0.2, y1: s.y + 2 }))
+/** Everywhere a visitor can walk to from the canyon, up the stairs too, on a 20 cm grid. */
+const cleft = P.ZONES.find((z) => z.id === 'cleft')!, walked = flood(P.MUSEUM, [{ x: cleft.arrive[0], y: cleft.floor, z: cleft.arrive[1] }], STEP, obstacles).places
 
-test('one can walk from the canyon to every room, and the terrace holds together above', () => {
-  const got = new Set(palace.map(([x, z]) => P.MEANT.zoneAt(x, z)))
-  assert.deepEqual(P.ZONES.map((z) => z.id).filter((z) => z !== 'rim' && !got.has(z)), [])
-  assert.ok(rim.length > 500, `terrace ${rim.length} cells`)
+test('one can walk from the canyon to every room and every floor', () => {
+  const got = new Set(walked.map((p) => P.zoneAt(p.x, p.z, p.y))); assert.deepEqual(P.ZONES.map((z) => z.id).filter((z) => !got.has(z)), [])
 })
 test('every place to arrive is on walkable floor', () => {
   for (const z of P.ZONES) assert.ok(P.walkable(z.arrive[0], z.arrive[1], z.floor, obstacles), z.id)
 })
 test('one can stand within reach of every sculpture', () => {
-  const far = P.SLOTS.map((s) => [s.id, (s.zone === 'rim' ? rim : palace).reduce((m, [x, z]) => Math.min(m, Math.hypot(x - s.x, z - s.z)), 1e9) - s.r] as const).filter(([, d]) => d > 1.6)
+  const far = P.SLOTS.map((s) => [s.id, walked.reduce((m, p) => (Math.abs(p.y - P.groundY(s.x, s.z, s.y)) < 1 ? Math.min(m, Math.hypot(p.x - s.x, p.z - s.z)) : m), 1e9) - s.r] as const).filter(([, d]) => d > 1.6)
   assert.deepEqual(far, [])
 })
 test('sculptures do not stand inside one another', () => {
   const bad: string[] = []
-  P.SLOTS.forEach((a, i) => P.SLOTS.slice(i + 1).forEach((b) => { if (Math.hypot(a.x - b.x, a.z - b.z) < a.r + b.r) bad.push(`${a.id} ${b.id}`) }))
+  P.SLOTS.forEach((a, i) => P.SLOTS.slice(i + 1).forEach((b) => { if (Math.abs(a.y - b.y) < 4 && Math.hypot(a.x - b.x, a.z - b.z) < a.r + b.r) bad.push(`${a.id} ${b.id}`) }))
   assert.deepEqual(bad, [])
 })
 test('a room lit point by point is all there, as large as its list says', () => {
@@ -49,26 +37,14 @@ test('a room lit point by point is all there, as large as its list says', () => 
   }
 })
 test('no room is hidden while it can be seen (SEES, against the real walls)', async () => {
-  await MeshoptDecoder.ready
-  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }), man = JSON.parse(fs.readFileSync('public/world/manifest.json', 'utf8'))
-  const pos: number[] = [], idx: number[] = [], own: string[] = []
-  for (const [zone, m] of Object.entries<{ file: string; lo: number[]; ext: number }>(man.chunks)) {
-    if (zone === 'land' || zone === 'plinth' || !fs.existsSync(`public/world/${m.file}`)) continue
-    const doc = await io.read(`public/world/${m.file}`)
-    for (const p of doc.getRoot().listMeshes().slice(0, 1).flatMap((x) => x.listPrimitives())) {
-      const a = p.getAttribute('POSITION')!, I = p.getIndices()!, base = pos.length / 3, v = [0, 0, 0]
-      for (let i = 0; i < a.getCount(); i++) { a.getElement(i, v); pos.push(m.lo[0] + v[0] * m.ext, m.lo[1] + v[1] * m.ext, m.lo[2] + v[2] * m.ext) }
-      for (let i = 0; i < I.getCount(); i++) idx.push(base + I.getScalar(i)); for (let i = 0; i < I.getCount() / 3; i++) own.push(zone === 'pillars' ? 'hall' : zone.replace('+', '')) // kept in a file of their own, seen with the hall
-    }
-  }
+  const { pos, idx, own } = await palace()
   assert.ok(idx.length > 1e6, 'the palace was read')
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1))
-  const bvh = new MeshBVH(g, { indirect: true } as never), miss = new Map<string, number>(); let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647)
-  const byZone = new Map<string, [number, number][]>(); for (const c of [...palace, ...rim]) { const z = P.MEANT.zoneAt(c[0], c[1]), l = byZone.get(z); if (l) l.push(c); else byZone.set(z, [c]) }
+  const bvh = new MeshBVH(geometry({ pos, idx, own }), { indirect: true } as never), miss = new Map<string, number>(); let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647)
+  const byZone = new Map<string, Place[]>(); for (const c of walked) { const z = P.zoneAt(c.x, c.z, c.y), l = byZone.get(z); if (l) l.push(c); else byZone.set(z, [c]) }
   const from = new Map<string, string>(), ray = new THREE.Ray(), behind = new Map<string, number>(), n0 = new THREE.Vector3(), at = new THREE.Vector3()
   for (const [zone, cells] of byZone) for (let n = 0; n < 12000; n++) {
-    const [x, z] = cells[Math.floor(rnd() * cells.length)], y = rnd() * 1.3 - 0.45, a = rnd() * Math.PI * 2, c = Math.sqrt(Math.max(0, 1 - y * y))
-    ray.origin.set(x, P.MEANT.groundY(x, z) + P.EYE, z); ray.direction.set(Math.cos(a) * c, y, Math.sin(a) * c).normalize()
+    const { x, y: foot, z } = cells[Math.floor(rnd() * cells.length)], y = rnd() * 1.3 - 0.45, a = rnd() * Math.PI * 2, c = Math.sqrt(Math.max(0, 1 - y * y))
+    ray.origin.set(x, foot + P.EYE, z); ray.direction.set(Math.cos(a) * c, y, Math.sin(a) * c).normalize()
     const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h) continue
     const to = own[h.faceIndex!]
     // the renderer draws front faces only, so a surface met from behind is a hole in the palace

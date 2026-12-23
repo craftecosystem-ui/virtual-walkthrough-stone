@@ -7,7 +7,7 @@ import { flood, lay, turning, type Layout, type Place } from '../../src/stone/wo
 import { outline, polar, roomLeft, type Pt, type Shape } from '../../src/stone/world/outline'
 import { drawPlan } from '../../src/stone/ui/plan2d'
 import { arcOf, meet, placeNames } from '../../src/stone/ui/planNames'
-import * as P from '../../src/stone/world/plan'
+import * as P from '../../scripts/architecture/plan-before'
 import { D, DESIGN, ENTRANCE, STANDS } from './design-plan'
 import { C, off, on, SMALL, spot, T, walker } from './small-plan'
 
