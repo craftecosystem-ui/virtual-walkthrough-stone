@@ -6,7 +6,7 @@ import { round, run, Way, worn } from '../kit/lines.mjs'
 import { floor } from '../kit/floors.mjs'
 import { meets } from '../kit/ringed.mjs'
 import { figure, heightOf, STANDING_ONES, vine } from '../kit/scans.mjs'
-import { ashlar, cliff, land, paving, sandstone } from '../kit/stone.mjs'
+import { cliff, paving, sandstone } from '../kit/stone.mjs'
 import { hash, smooth, strata } from '../kit/vec.mjs'
 
 const H = P.mountainY, { z0, end } = P.CLEFT, DRESSED = 54.5, HIGH = 9.4, ground = (x, z) => P.MEANT.groundY(x, z)
@@ -23,8 +23,8 @@ export function carve(Z) {
     // broad flutes the water made, thin beds that stood out against it, and small scars
     const bulge = 0.9 * Math.sin(y * 0.36 + z * 0.13 + s) + 0.45 * Math.sin(y * 0.95 - z * 0.21) + 0.42 * beds + 0.2 * Math.sin(y * 2.7 + z * 0.9 + 2 * Math.sin(z * 0.37)) + 0.1 * Math.sin(y * 6.1 - z * 1.7 + 3 * Math.sin(z * 0.6)) + 0.17 * hash(Math.floor(z / 0.9 + beds) * 7 + Math.floor(y / 0.7) * 13 + s)
     return [e + s * env * Math.max(-0.35, bulge + 0.5), y, z]
-  }, Math.max(8, Math.round((zb - za) / 0.62)), j1 - j0, ashlar, { flip: s < 0, orn: (i, j) => [(za + ((zb - za) * i) / Math.max(8, Math.round((zb - za) / 0.62))) / 6.4, 0.003 + 0.994 * ((V[j0 + j] - V[j0]) / (V[j1] - V[j0])), 17, s] })
-  c.patch((u, v) => { const z = z0 + 14 - (z0 + 14 - end) * v, zz = Math.min(z, z0), x = P.cleftX(zz) + (u * 2 - 1) * (P.cleftHalf(zz) + 1.5 + (z > z0 ? 8 : 0)); return [x, ground(0, Math.min(z, z0)), z] }, 8, 100, land)
+  }, Math.max(8, Math.round((zb - za) / 0.62)), j1 - j0, cliff, { flip: s < 0, orn: (i, j) => [(za + ((zb - za) * i) / Math.max(8, Math.round((zb - za) / 0.62))) / 6.4, 0.003 + 0.994 * ((V[j0 + j] - V[j0]) / (V[j1] - V[j0])), 17, s] })
+  c.patch((u, v) => { const z = z0 + 14 - (z0 + 14 - end) * v, zz = Math.min(z, z0), x = P.cleftX(zz) + (u * 2 - 1) * (P.cleftHalf(zz) + 1.5 + (z > z0 ? 8 : 0)); return [x, ground(0, Math.min(z, z0)), z] }, 8, 100, cliff)
   // ---- the two walls the masons made of it before the door
   for (const s of [-1, 1]) {
     const A = [edge(DRESSED, s), DRESSED], B = [edge(end, s), end], f = s < 0 ? new Face(A, B) : new Face(B, A), at = (q) => (s < 0 ? f.l - q : q), way = new Way([f.xz(f.l), f.xz(0)]), y0 = ground(0, DRESSED) - 0.3
