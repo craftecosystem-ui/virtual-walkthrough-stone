@@ -8,7 +8,7 @@ export type License = NonNullable<Piece['license']>
 export const LICENSES: readonly License[] = ['CC0', 'CC BY 4.0', 'Workshop']
 
 /** Size of a model as its file states it (metres; only the proportions matter once `height` is set). */
-export interface Dims { w: number; h: number; d: number; triangles: number; bytes: number }
+export interface Dims { w: number; h: number; d: number; triangles: number; bytes: number; /** the outermost points it rests on, seen from above, x and z, for a work one metre high (measure.mjs) */ foot?: number[][] }
 
 /** A sculpture as the museum shows it: the renderer's own `Piece`, so it goes to `engine.setPieces` unchanged. */
 export interface StonePiece extends Piece {

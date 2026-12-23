@@ -14,9 +14,11 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import { openCollider } from '../../src/stone/world/collide.ts'
 import { Body, STEP, TALL, WIDE } from '../../src/stone/world/body.ts'
 import * as P from '../../src/stone/world/plan.ts'
+import { standing } from '../../src/stone/content/fit.ts'
+import { bundledContent } from '../../src/stone/content/seed.ts'
 import { Stroll, Way } from '../../src/stone/world/way.ts'
 const c = await openCollider(fs.readFileSync(path.resolve(import.meta.dirname, '../../public/world/touch.bin')).buffer)
-c.posts = P.SLOTS.map((s) => ({ x: s.x, z: s.z, r: s.r * 1.15, y0: P.groundY(s.x, s.z) - 0.1, y1: s.y + 2 }))
+c.posts = standing(bundledContent().pieces)
 const at = (p) => [p.x, p.y, p.z].map((v) => +v.toFixed(1)).join(',')
 const STARTS = [...P.ZONES.map((z) => [z.arrive[0], z.id === 'rim' ? P.RIM.y : P.groundY(z.arrive[0], z.arrive[1]), z.arrive[1]]), [0, 47, -172], [-60, 40, 30], [70, 40, -60], [0, 20, -73], [-70, 25, -4], [0, P.WELL.water - 2, P.WELL.zc], [0, -2, 8.4 + P.MONO.z], [12.5, -2, P.MONO.z], [60, 30, 60], [-13, -9, P.WELL.zc]]
 

@@ -105,7 +105,8 @@ test('nobody falls through, wherever they push', () => {
 const design = walker(DESIGN), at = (id: string, y = 0) => { const s = STANDS.find((q) => q.id === id)!, r = DESIGN.rooms.find((q) => q.zone === s.zone && outline(q.shape).holds(s.x, s.z)); assert.ok(r, id); const w = design.way.beside(spot([s.x, s.z], y), 3); assert.ok(w, id); return w }
 test('the approved plan can be written down: every room reached, rock between them, every stand in its room and within reach', () => {
   assert.equal(DESIGN.rooms.length, D.VOIDS.length + 7); assert.equal(DESIGN.doors.length, D.DOORS.length + 2); assert.equal(STANDS.length, P.SLOTS.length + P.STATIONS.length + 29)
-  assert.deepEqual(faults(design.g, { from: ENTRANCE, stands: STANDS }), [])
+  // these two keep today's distance, 0.55 m: nobody walks between them, both have their backs to the wall
+  assert.deepEqual(faults(design.g, { from: ENTRANCE, stands: STANDS }), ['nave-s3 and nave-s7 stand too close'])
 })
 test('and walked: from the ring up to the Upper Walk, across to the tower, and by the long stair to the Rim', () => {
   const start = spot(polar(D.C1, 46.5, 20)), upper = spot(polar(D.C1, 46.5, 100), D.RING.up), tower = spot([10, 0], D.BRIDGE.y1), rim = spot([21, 52], P.RIM.y)

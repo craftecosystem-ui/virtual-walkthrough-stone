@@ -3,13 +3,17 @@
 import * as Script from '../../scripts/architecture/design.mjs'
 import type { Door, Layout, Room, Solid, Stair } from '../../src/stone/world/layout'
 import type { Stood } from '../../src/stone/world/layout-check'
+import { standUnder } from '../../src/stone/content/fit'
+import { bundledContent } from '../../src/stone/content/seed'
+import { rounds } from '../../src/stone/world/stand'
+import { placesOf } from '../../src/stone/world/twins'
 import { azimuth, block, box, disc, polar, type Pt, type Shape } from '../../src/stone/world/outline'
 import * as P from '../../src/stone/world/plan'
 
 interface Void { id: string; was?: string; poly: Pt[]; h?: number }
 interface Way { a: string; b: string; p: Pt; q: Pt; w: number; h: number }
 interface Turn { id: string; c: Pt; r: number; y0: number; y1: number; to: [string, string] }
-type Spot = { id: string; x: number; z: number; r: number; zone: string; y?: number }
+type Spot = { id: string; x: number; z: number; r: number; zone: string; y?: number; yaw?: number }
 interface Design {
   C1: Pt; C2: Pt; CH: Pt; COURT: { R: number; turns: number }; MOAT: { in: number; out: number }; RING: { r0: number; r1: number; h: number; up: number; uh: number }; HALL: { r: number; h: number; crown: number }; WELL: { R: number; r1: number; run: number }
   MARBLE: { r0: number; r1: number; a0: number; a1: number; h: number }; DOME: { c: Pt; r: number }; STAR: { c: Pt; r: number }; COL: { base: number; zc: number; back: number }; BRIDGE: { w: number; y0: number; y1: number; ledge: number }; FALL: { z: number; half: number }; STUPA: { x: number; z: number; r: number }
@@ -49,6 +53,8 @@ const solids: Solid[] = [
   ...post(D.COURT_FALLS, 2, 'court'), ...post(D.PILLARS, 1.05, 'hall'), ...post(D.NAVE_COLS, 0.62, 'nave'), ...post([[D.STUPA.x, D.STUPA.z]], D.STUPA.r, 'nave'), ...post(D.WELL_COLS, 0.6, 'stepwell'),
 ]
 export const DESIGN: Layout = { rooms, doors, stairs, solids, meets: [['bridge', 'court'], ['flight', 'stepwell'], ['marble', 'dome']] }
-export const STANDS: Stood[] = [...D.PLACES, ...D.STATIONS, ...D.MORE].map((s) => ({ id: s.id, x: s.x, z: s.z, r: s.r, zone: s.id.startsWith('cloister') ? 'ring' : s.zone, y: s.zone === 'upper' ? D.RING.up : s.zone === 'rim' ? P.RIM.y : 0 }))
+/** What stands in each place today, on the stand it has today, turned as the new plan turns it. */
+const shown = bundledContent().pieces, on = new Map(shown.flatMap((p) => placesOf(p, shown).map((s) => [s.id, standUnder(p, s)] as const)))
+export const STANDS: Stood[] = [...D.PLACES, ...D.STATIONS, ...D.MORE].map((s) => ({ id: s.id, x: s.x, z: s.z, r: s.r, rounds: on.has(s.id) ? rounds({ ...s, yaw: s.yaw ?? 0 }, on.get(s.id)!) : undefined, zone: s.id.startsWith('cloister') ? 'ring' : s.zone, y: s.zone === 'upper' ? D.RING.up : s.zone === 'rim' ? P.RIM.y : 0 }))
 export const ENTRANCE = { x: 0, y: P.groundY(0, 122), z: 122 }
 export const onC1 = (r: number, az: number) => polar(C1, r, az)

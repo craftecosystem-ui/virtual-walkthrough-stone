@@ -5,6 +5,8 @@
 import { flood, type Disc } from '../world/layout'
 import { outline, roomLeft } from '../world/outline'
 import { groundY, LAYOUT, MUSEUM, NAVE_COLS, PILLARS, RIM, SLOTS, SLOT_BY_ID, STUPA, ZONES, type Slot } from '../world/plan'
+import { rounds, standOf, type Foot } from '../world/stand'
+import { placesOf } from '../world/twins'
 import dimsJson from './dims.json'
 import type { Dims, Problem, StonePiece } from './types'
 
@@ -22,8 +24,22 @@ export function footprint(p: Sized, s: Slot): Footprint | null {
   const k = p.height / d.h, a = ((s.yaw + (p.turn ?? 0)) * Math.PI) / 180, c = Math.abs(Math.cos(a)), n = Math.abs(Math.sin(a)), w = (d.w * k) / 2, z = (d.d * k) / 2
   return { ex: c * w + n * z, ez: n * w + c * z, r: Math.min(3, Math.max(w, z)) }
 }
-/** The circle visitors walk round (the same rule as engine.obstacles). */
-export const obstacle = (p: Sized, s: Slot) => ({ x: s.x, z: s.z, r: Math.max(s.r, Math.min(footprint(p, s)?.r ?? s.r, s.r * 1.9)) * 1.15, /** from its foot to its top: another floor may lie over it */ y0: s.y - 1.2, y1: s.y + p.height })
+/** The patch it rests on, in its stand's own frame, as the engine measures it; null for a model from the studio, whose stand is always square. */
+export function footOf(p: Sized): Foot | null {
+  const l = dimsOf(p)?.foot; if (!l?.length || p.model.endsWith('.glb')) return null
+  const a = ((p.turn ?? 0) * Math.PI) / 180, c = Math.cos(a) * p.height, n = Math.sin(a) * p.height, X = l.map(([x, z]) => x * c - z * n), Z = l.map(([x, z]) => x * n + z * c), x0 = Math.min(...X), x1 = Math.max(...X), z0 = Math.min(...Z), z1 = Math.max(...Z)
+  return [(x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2]
+}
+/** Half the length and half the depth of the stand's top under it. */
+export const standUnder = (p: Sized, s: Slot) => standOf(s, footprint(p, s)?.r ?? s.r, footOf(p))
+/** The circles visitors walk round (the same rule as engine.obstacles): one, or a row of them under a long work. */
+export const obstacles = (p: Sized, s: Slot): Disc[] => rounds(s, standUnder(p, s)).map((o) => ({ ...o, /** from its foot to its top: another floor may lie over it */ y0: s.y - 1.2, y1: s.y + p.height }))
+
+/** The stands of a whole collection, second places too, as a body meets them; an empty slot keeps the room of a plain stand. For robots and tests. */
+export function standing(pieces: readonly (Sized & { id: string; slot: string })[]): (Disc & { y0: number; y1: number })[] {
+  const used = pieces.flatMap((p) => placesOf(p, pieces).map((s) => ({ s, on: obstacles(p, s), top: s.y + p.height }))), taken = new Set(used.map((u) => u.s.id)), foot = (s: Slot) => groundY(s.x, s.z) - 0.2
+  return [...used.flatMap((u) => u.on.map(({ x, z, r }) => ({ x, z, r, y0: foot(u.s), y1: u.top }))), ...SLOTS.filter((s) => !taken.has(s.id)).map((s) => ({ x: s.x, z: s.z, r: s.r * 1.15, y0: foot(s), y1: s.y + 2 }))]
+}
 
 const ROOMS = LAYOUT.rooms.map((room) => ({ ...room, out: outline(room.shape) }))
 /** The room of the plan a place is in: the one of its own zone that holds it, or the first of them. */
@@ -50,7 +66,8 @@ export function checkFit(p: Placed, others: readonly Placed[]): Problem[] {
   if (!f) { add('block', 'model', 'The size of this model is unknown. Upload it again.'); return out }
   const wall = wallRoom(s, f)
   if (wall < -0.12) add('block', 'height', `It goes ${m(-wall)} into the wall. Make it smaller, turn it, or choose another place.`)
-  if (f.r > s.r * 1.9) add('warn', 'height', `Much wider than its stand (${m(f.r * 2)} on ${m(s.r * 2)}), so its edges hang in the air.`)
+  const foot = footOf(p), st = standUnder(p, s), over = foot ? Math.max(Math.abs(foot[0]) + foot[2] - st.along, Math.abs(foot[1]) + foot[3] - st.across) : f.r > s.r * 1.9 ? f.r - st.along : 0
+  if (over > 0.02) add('warn', 'height', `Wider than its stand can be, so its edges hang ${m(over)} in the air.`)
   const cols = s.zone === 'hall' ? PILLARS.map(([x, z]) => [x, z, 0.82]) : s.zone === 'nave' ? NAVE_COLS.filter(([x, z]) => Math.hypot(x - STUPA.x, z - STUPA.z) > 3).map(([x, z]) => [x, z, 0.6]) : []
   if (cols.some(([x, z, h]) => boxGap(s, f, x, z, h, h) < -0.05)) add('block', 'height', 'It runs into a pillar. Make it smaller, turn it, or choose another place.')
   for (const o of others) {
@@ -69,13 +86,13 @@ export const freeSlots = (pieces: readonly Pick<StonePiece, 'slot'>[]) => { cons
  * `also` = other things standing in the way (none today).
  */
 export function unreachable(pieces: readonly Placed[], also: Disc[] = []): { rooms: string[]; pieces: string[] } {
-  const near = walkFrom([...also, ...pieces.flatMap((p) => (SLOT_BY_ID[p.slot] ? [obstacle(p, SLOT_BY_ID[p.slot])] : []))])
+  const near = walkFrom([...also, ...pieces.flatMap((p) => (SLOT_BY_ID[p.slot] ? obstacles(p, SLOT_BY_ID[p.slot]) : []))])
   // against the empty building: a place entered through a door that moves the visitor (the rim) is judged by that door
   empty ??= walkFrom([])
   const shut = (x: number, z: number) => empty!(x, z, 1) && !near(x, z, 1)
   return {
     rooms: ZONES.filter((z) => shut(z.arrive[0], z.arrive[1]) || (z.id === 'rim' && shut(...RIM.door))).map((z) => z.name),
-    pieces: pieces.filter((p) => { const s = SLOT_BY_ID[p.slot]; return s && !near(s.x, s.z, obstacle(p, s).r + 3) }).map((p) => p.id),
+    pieces: pieces.filter((p) => { const s = SLOT_BY_ID[p.slot]; return s && !obstacles(p, s).some((o) => near(o.x, o.z, o.r + 3)) }).map((p) => p.id),
   }
 }
 

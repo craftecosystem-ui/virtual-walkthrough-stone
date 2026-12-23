@@ -5,7 +5,7 @@
 import { doorId, flood, type Disc, type Ground, type Place } from './layout'
 import { outline, type Outline, type Pt, type Shape } from './outline'
 
-export interface Stood { id: string; x: number; z: number; r: number; zone: string; /** near this height, if another floor lies over or under it */ y?: number }
+export interface Stood { id: string; x: number; z: number; r: number; zone: string; /** near this height, if another floor lies over or under it */ y?: number; /** the floor its stand takes, if that is not one circle (stand.ts) */ rounds?: readonly Disc[] }
 export interface Asked { /** where the walk starts */ from: Place; /** least rock between two rooms */ wall?: number; /** least rock between a floor and the ceiling under it */ slab?: number; stands?: readonly Stood[]; /** pairs of rooms that may touch */ except?: readonly string[] }
 
 const edges = (o: Outline, step: number): Pt[] => o.rings().flatMap((q) => q.flatMap((a, i) => { const b = q[(i + 1) % q.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); return [...Array(n)].map((_, k): Pt => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]) }))
@@ -33,14 +33,17 @@ export function faults(g: Ground, { from, wall = 1.2, slab = 0.5, stands = [], e
   for (const r of rooms) if (!found.has(r.id)) bad.push(`${r.id} cannot be reached`)
   for (const s of layout.stairs ?? []) { const c = g.stairs.find((q) => q.id === s.id)!.path; for (const e of [c[0], c[c.length - 1]]) if (!walk.near(e.x, e.z, 1, e.y)) bad.push(`one end of stair ${s.id} cannot be reached`) }
 
-  const round: Disc[] = stands.map((s) => ({ x: s.x, z: s.z, r: s.r * 1.15, ...(s.y === undefined ? {} : { y0: s.y - 0.2, y1: s.y + 2 }) })), crowd = flood(g, [from], 0.4, round)
+  // rounds() leaves a seventh more than the stand itself
+  const under = (s: Stood) => s.rounds?.map((o) => ({ x: o.x, z: o.z, r: o.r / 1.15 })) ?? [{ x: s.x, z: s.z, r: s.r }]
+  const round: Disc[] = stands.flatMap((s) => under(s).map((o) => ({ x: o.x, z: o.z, r: o.r * 1.15, ...(s.y === undefined ? {} : { y0: s.y - 0.2, y1: s.y + 2 }) }))), crowd = flood(g, [from], 0.4, round)
   for (const s of stands) {
     const home = rooms.filter((r) => r.zone === s.zone && r.out.holds(s.x, s.z) && (s.y === undefined || Math.abs((typeof r.y === 'function' ? r.y(s.x, s.z) : (r.y ?? 0)) - s.y) < 1)), y = s.y ?? home[0]?.y0
     if (!home.length) { bad.push(`${s.id} is not in ${s.zone}`); continue }
-    if (Math.max(...home.map((r) => r.out.depth(s.x, s.z))) < s.r + 0.1) bad.push(`${s.id} touches the wall`)
+    const spare = s.rounds ? -0.02 : 0.1 // a stand whose size is known may have its back to the wall; otherwise a little is kept for the work
+    if (under(s).some((o) => Math.max(...home.map((r) => r.out.depth(o.x, o.z))) < o.r + spare)) bad.push(`${s.id} touches the wall`)
     if (g.zoneAt(s.x, s.z, y + 1) !== s.zone) bad.push(`${s.id} is taken for ${g.zoneAt(s.x, s.z, y + 1)}`)
-    if (!crowd.near(s.x, s.z, s.r + 1.6, y)) bad.push(`nobody gets near ${s.id}`)
+    if (!under(s).some((o) => crowd.near(o.x, o.z, o.r + 1.6, y))) bad.push(`nobody gets near ${s.id}`)
   }
-  stands.forEach((a, i) => { for (const b of stands.slice(i + 1)) if (Math.abs((a.y ?? 0) - (b.y ?? 0)) < 2 && Math.hypot(a.x - b.x, a.z - b.z) < a.r + b.r + 0.7) bad.push(`${a.id} and ${b.id} stand too close`) })
+  stands.forEach((a, i) => { for (const b of stands.slice(i + 1)) if (Math.abs((a.y ?? 0) - (b.y ?? 0)) < 2 && under(a).some((p) => under(b).some((q) => Math.hypot(p.x - q.x, p.z - q.z) < p.r + q.r + 0.7))) bad.push(`${a.id} and ${b.id} stand too close`) })
   return bad
 }

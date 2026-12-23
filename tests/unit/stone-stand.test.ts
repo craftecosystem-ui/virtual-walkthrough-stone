@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import { test } from 'node:test'
+import * as THREE from 'three'
+import { checkFit, dimsOf, footOf, obstacles, standUnder } from '../../src/stone/content/fit'
+import { bundledContent } from '../../src/stone/content/seed'
+import { openCollider } from '../../src/stone/world/collide'
+import { groundY, MUSEUM } from '../../src/stone/world/plan'
+import { placesOf } from '../../src/stone/world/twins'
 import { rounds, standOf, type Foot } from '../../src/stone/world/stand'
 
 const slot = { x: 10, z: -4, yaw: 90, r: 0.9 }
@@ -18,4 +25,22 @@ test('nobody can walk through any part of a stand', () => {
     const x = (i / 20) * (s.along - s.across), wx = slot.x + x * Math.cos(th) + z * Math.sin(th), wz = slot.z - x * Math.sin(th) + z * Math.cos(th)
     assert.ok(all.some((o) => Math.hypot(wx - o.x, wz - o.z) <= o.r + 0.02), `open at ${x.toFixed(2)}, ${z.toFixed(2)}`)
   }
+})
+
+const shown = bundledContent().pieces, all = shown.flatMap((p) => placesOf(p, shown).map((s) => ({ p, s, st: standUnder(p, s), on: obstacles(p, s) })))
+test('no work and no stand stands in a wall, a pillar or a doorway, and none touches the next', async () => {
+  const c = await openCollider(new Uint8Array(fs.readFileSync('public/world/touch.bin')).buffer), bad: string[] = [], doors = MUSEUM.spaces.filter((q) => q.kind === 'door')
+  for (const { p, s, st, on } of all) {
+    const m = new THREE.Matrix4().makeRotationY(Math.PI - (s.yaw * Math.PI) / 180).setPosition(s.x, 0, s.z), d = dimsOf(p)!, k = p.height / d.h / 2, t = ((p.turn ?? 0) * Math.PI) / 180, C = Math.abs(Math.cos(t)) * k, S = Math.abs(Math.sin(t)) * k
+    const inStone = (x: number, z: number, y0: number, y1: number) => c.bvh.intersectsBox(new THREE.Box3(new THREE.Vector3(-x, y0, -z), new THREE.Vector3(x, y1, z)), m)
+    if (inStone(st.along, st.across, groundY(s.x, s.z) + 0.55, s.y - 0.02)) bad.push(`the stand of ${p.id} in ${s.id}`)
+    if (inStone(d.w * C + d.d * S - 0.02, d.w * S + d.d * C - 0.02, s.y + 0.05, s.y + p.height)) bad.push(`${p.id} in ${s.id}`)
+    for (const q of doors) if (on.some((o) => q.out.holds(o.x, o.z, -o.r / 1.15))) bad.push(`${p.id} in the door ${q.id}`)
+    for (const o of all) if (o.s.id > s.id && on.some((a) => o.on.some((b) => Math.abs(o.s.y - s.y) < 3 && Math.hypot(a.x - b.x, a.z - b.z) < (a.r + b.r) / 1.15))) bad.push(`${p.id} touches ${o.p.id}`)
+  }
+  assert.deepEqual(bad, [])
+})
+test('the foot in dims.json carries every bundled work: nothing hangs over its stand', () => {
+  for (const { p, s, st } of all) { const f = footOf(p); assert.ok(f, p.id); if (st.along > st.across + 0.01) assert.ok(Math.abs(f[0]) + f[2] < st.along && Math.abs(f[1]) + f[3] <= st.across + 0.02, `${p.id} in ${s.id}`) }
+  const relief = all.find((a) => a.p.id === 'bayon-relief')!; assert.ok(relief.on.length > 5 && relief.st.along > 2.2); assert.deepEqual(checkFit(relief.p, shown).filter((q) => /hang/.test(q.message)), [])
 })

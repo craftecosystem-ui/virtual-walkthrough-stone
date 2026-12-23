@@ -4,12 +4,13 @@ import fs from 'node:fs'
 import test from 'node:test'
 import { Body, REST, STEP, TALL, WIDE } from '../../src/stone/world/body'
 import { openCollider } from '../../src/stone/world/collide'
+import { standing } from '../../src/stone/content/fit'
+import { bundledContent } from '../../src/stone/content/seed'
 import * as P from '../../src/stone/world/plan'
 import { Stroll, Way, type Spot } from '../../src/stone/world/way'
 
 const c = await openCollider(new Uint8Array(fs.readFileSync('public/world/touch.bin')).buffer)
-// the widest a stand can be made for a broad sculpture is 1.9 times its own (engine.obstacles); most are nowhere near it
-c.posts = [...P.SLOTS.map((s) => ({ x: s.x, z: s.z, r: s.r * 1.15, y0: P.groundY(s.x, s.z) - 0.2, y1: s.y + 2 })), ...P.STATIONS.filter((s) => s.kind === 'making').map((s) => ({ x: s.x, z: s.z, r: s.r, y0: -0.2, y1: 2.6 }))]
+c.posts = [...standing(bundledContent().pieces), ...P.STATIONS.filter((s) => s.kind === 'making').map((s) => ({ x: s.x, z: s.z, r: s.r, y0: -0.2, y1: 2.6 }))]
 const way = new Way(c), at = (x: number, z: number, y = P.groundY(x, z)): Spot => ({ x, y, z }), say = (p: Spot) => [p.x, p.y, p.z].map((v) => v.toFixed(1)).join(',')
 /** Walks it, and gives back what went wrong, if anything. */
 function walk(from: Spot, to: Spot, dt = 1 / 30) {
