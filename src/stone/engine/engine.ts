@@ -22,6 +22,7 @@ import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, type Traceable } fr
 import { openCollider } from '../world/collide'
 import { Body } from '../world/body'
 import { Water, waterUniforms } from './water'
+import { Hidden } from './hidden'
 import { Life } from './life'
 import { Cloth } from './cloth'
 import { Marks } from './marks'
@@ -112,6 +113,7 @@ export class Engine {
   private mirror: THREE.WebGLRenderTarget | null = null
   /** Ripples, splashes, prints, and the view through the surface. */
   readonly wet: Water
+  private hidden: Hidden
   private mcam = new THREE.PerspectiveCamera()
   private loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   private busy = 0
@@ -154,7 +156,7 @@ export class Engine {
     this.post = new Post(this.gl, tier, TIERS[tier].samples)
     this.visitor = new Visitor(this); this.rooms = this.byRoom()
     this.wet = new Water(this, this.u); this.u.uBehind.value = this.wet.behind.texture; this.u.uBehindZ.value = this.wet.behind.depthTexture
-    this.film = new Film(this)
+    this.film = new Film(this); this.hidden = new Hidden(this.gl, this.scene)
     this.ro = new ResizeObserver(() => { this.resize(); if (this.blank && this.seenOnce && !this.shot && !this.held) this.frame(0.0001); this.blank = false })
     this.ro.observe(canvas.parentElement ?? canvas)
     this.resize()
@@ -937,7 +939,7 @@ export class Engine {
     if (this.stocked) { const near = this.dim(zone, this.seen(zone)); for (const l of this.lits.values()) if (l.waiting && !l.coming && (near.includes(l) || this.rooms.here(l.files))) void this.kindle(l.id) }
     if (this.seen(zone).includes('frieze')) void this.panelling()
     this.show(zone, c, air, !this.eyes); this.panels?.update(this.expo, 0.7 - 0.3 * (this.u.uW.value as THREE.Vector3).z - 0.12 * (this.u.uRain.value as number), this.post.wb, this.post.seen, this.seen(zone).includes('court'))
-    const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.gl.render(this.scene, cam); this.post.lid = this.visitor.lid; this.post.settled = !!this.inspect && this.inHand > 1.5; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
+    const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.hidden.begin(this.placed.values(), cam, !this.eyes && !this.inspect && !this.unwind.size && !this.film.playing && !this.flight); this.gl.render(this.scene, cam); this.hidden.back(); this.post.lid = this.visitor.lid; this.post.settled = !!this.inspect && this.inHand > 1.5; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
     if (this.eyes) for (const e of this.eyes) draw(e.cam, e.to); else draw(c, null)
     this.stats = { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, programs: this.gl.info.programs?.length ?? 0, ms: performance.now() - t0, scale: this.scale }
     this.seenOnce = true
@@ -948,5 +950,5 @@ export class Engine {
     for (let k = 0; k < 400; k++) { const e = this.camera.position, z = get().zone; const todo = [...this.placed.values()].filter((q) => this.seen(z).includes(q.slot.zone) && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < 60 && q.state !== 3 && (!q.far || (near && !q.near && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < TIERS[this.tier].near))); if (!todo.length && !this.busy && !this.cubeJobs.length) break; await new Promise((r) => setTimeout(r, 30)) }
   }
   teleport(x: number, z: number, yaw: number, pitch: number, y: number) { this.film.stop(); this.visitor.place(x, z, yaw, pitch, y) }
-  dispose() { this.dead = true; this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
+  dispose() { this.dead = true; this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.wet.dispose(); this.hidden.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
 }
