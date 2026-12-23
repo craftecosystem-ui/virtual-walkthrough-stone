@@ -146,7 +146,7 @@ vec3 gN=normalize(vN),N=gN,V=cameraPosition-vW;float dist=length(V);V/=dist;
 // gold leaf laid on open-air arches four hundred monsoons ago: stone again, with a little left in the hollows
 if(vM==9&&abs(vW.x)<${f(COURT.x + 0.6)}&&abs(vW.z)<${f(COURT.z + 1)}&&vW.y>1.6&&vW.y<34.5&&max(abs(vW.x),abs(vW.z-(${f(MONO.z)})))>1.2){M=1;gilt=1.;}
 // indoors too the leaf has mostly gone from the carving; in the White Gallery the arches are left as cut marble
-else if(M==9){if(vW.x<${f(MARBLE.x0)}&&vW.z>${f(MARBLE.zc - MARBLE.half - 4)}&&vW.z<${f(MARBLE.zc + MARBLE.half + 4)}){if(vW.y>1.3&&(abs(vW.z-(${f(MARBLE.zc)}))>${f(MARBLE.half - 1)}||vW.x<${f(MARBLE.x1 - 1.5)}&&length(vW.xz-vec2(${f(MARBLE.domeX)},${f(MARBLE.zc)}))>4.))M=3;}
+else if(M==9){if(vW.x<${f(MARBLE.x0)}&&vW.z>${f(MARBLE.zc - MARBLE.half - 4)}&&vW.z<${f(MARBLE.zc + MARBLE.half + 4)}){if(vW.y>.44&&(abs(vW.z-(${f(MARBLE.zc)}))>${f(MARBLE.half - 1)}||vW.x<${f(MARBLE.x1 - 1.5)}&&length(vW.xz-vec2(${f(MARBLE.domeX)},${f(MARBLE.zc)}))>4.))M=3;}
 else if(abs(vW.x)<${f(HALL.x)}&&vW.z<${f(HALL.z0)}&&vW.z>${f(HALL.z1)}){if(vW.y>3.&&abs(vW.x)>1.9){M=1;gilt=1.;}}
 else if(vW.z<${f(WELL.zc + WELL.half)}&&(vW.x>${f(FRIEZE.x0)}&&abs(vW.z-(${f(FRIEZE.zc)}))>${f(FRIEZE.half - 0.9)}||vW.x<${f(-WELL.half)}&&vW.y<5.&&length(vW.xz-vec2(${f(STAR.x)},${f(STAR.zc)}))>${f(STAR.r - 1.3)})){M=1;gilt=1.;}}
 vec4 K=LOOK[M];vec3 T=vT.rgb*vT.rgb;T=mix(vec3(dot(T,vec3(.3,.55,.15))),T,.62);vec4 L=vL*vL;float open=L.x,bsky=vT.a*vT.a;

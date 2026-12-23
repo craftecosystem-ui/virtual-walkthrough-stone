@@ -13,9 +13,10 @@ float z(vec2 u){float d=texture(uD,u).r*2.-1.;return uP[3][2]/(d+uP[2][2]);}
 vec3 at(vec2 u){vec2 s=vec2(textureSize(uD,0));u=(clamp(floor(u*s),vec2(0.),s-1.)+.5)/s;float q=z(u);return vec3((u*2.-1.)*vec2(1./uP[0][0],1./uP[1][1])*q,-q);}
 void main(){vec3 p=at(v);if(-p.z>uNF){o=vec4(1.,-p.z,0.,1.);return;}
 vec3 l=p-at(v-vec2(uPx.x,0.)),r=at(v+vec2(uPx.x,0.))-p,b=p-at(v-vec2(0.,uPx.y)),t=at(v+vec2(0.,uPx.y))-p;vec3 n=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(b.z)<abs(t.z)?b:t));
-float R=.55,a=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))*6.2831,s=0.;float px=min(R*uP[1][1]*.5/-p.z,.18);
-for(int i=0;i<8;i++){float f=(float(i)+.5)/8.;float g=a+float(i)*2.39996;vec2 q=vec2(cos(g)*uPx.x/uPx.y,sin(g))*f*px;vec3 d=at(v+q)-p;float d2=dot(d,d);s+=max(0.,dot(d,n)-.012+p.z*.0012)/(d2+.02)*smoothstep(R*R*1.6,0.,d2);}
-o=vec4(pow(clamp(1.-s*.1725,0.,1.),1.35),-p.z,0.,1.);}`
+// sixteen turns of the same looks, one for each pixel of a four by four tile, which the smoothing afterwards takes in exactly: no pattern is left over
+ivec2 t4=ivec2(gl_FragCoord.xy)&3;int b4=((t4.x^t4.y)&1)*8+(t4.y&1)*4+(((t4.x^t4.y)>>1)&1)*2+((t4.y>>1)&1);float R=.55,a=(float(b4)+.5)*.3926991,s=0.;float px=min(R*uP[1][1]*.5/-p.z,.18);
+for(int i=0;i<12;i++){float f=(float(i)+.5+.9*(fract(float(b4)*.618034)-.5))/12.;float g=a+float(i)*2.39996;vec2 q=vec2(cos(g)*uPx.x/uPx.y,sin(g))*f*px;vec3 d=at(v+q)-p;float d2=dot(d,d);s+=max(0.,dot(d,n)-.012+p.z*.0012)/(d2+.02)*smoothstep(R*R*1.6,0.,d2);}
+o=vec4(pow(clamp(1.-s*.115,0.,1.),1.35),-p.z,0.,1.);}`
 const DOWN = `${H}uniform sampler2D uT;uniform vec2 uPx;uniform float uFirst;vec3 s(vec2 u){vec3 c=texture(uT,u).rgb;c=min(c,vec3(60.));return uFirst>.5?c/(1.+dot(c,vec3(.3,.5,.2))*.15):c;}void main(){o=vec4((s(v+uPx*vec2(-1.,-1.))+s(v+uPx*vec2(1.,-1.))+s(v+uPx*vec2(-1.,1.))+s(v+uPx*vec2(1.,1.)))*.125+s(v)*.25+(s(v+uPx*vec2(0.,2.))+s(v-uPx*vec2(0.,2.))+s(v+uPx*vec2(2.,0.))+s(v-uPx*vec2(2.,0.)))*.0625,1.);}`
 const UP = `${H}uniform sampler2D uT;uniform sampler2D uB;uniform vec2 uPx;void main(){vec3 c=texture(uT,v).rgb*4.;for(int i=0;i<4;i++){float s=i<2?1.:-1.;vec2 d=i%2==0?vec2(s,0.):vec2(0.,s);c+=texture(uT,v+d*uPx).rgb*2.;c+=texture(uT,v+vec2(d.x+d.y,d.y-d.x)*uPx).rgb;}o=vec4(mix(texture(uB,v).rgb,c/16.,.62),1.);}`
 /** The eye: one pixel that remembers how bright the view has been. */
