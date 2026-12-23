@@ -13,6 +13,7 @@ import { pathToFileURL } from 'node:url'
 import { outline } from '../../src/stone/world/outline.ts'
 import * as P from '../../src/stone/world/plan.ts'
 import { build, Chunk } from './geometry.mjs'
+import { REPEATS } from './pillar.mjs'
 import { landY, mountain, SEAM } from './kit/land.mjs'
 
 const NOTE = path.join(import.meta.dirname, 'carved.json'), r2 = (v) => Math.round(v * 100) / 100
@@ -56,6 +57,10 @@ export async function stones() {
   Z.towerTop ??= P.MONO.h
   return Z
 }
+/** The chunk that holds a room's repeated stones once each where they stand: for shadows, and until the room's own light is here. */
+export const standIn = (room) => (room === 'hall' ? 'pillars' : room + '+')
+/** The kinds of stone that stand many times in a room (pillar.mjs says what each must bring). None while the room is plain. */
+export const repeatsOf = (Z, room) => (Z[standIn(room)]?.verts ? (Z.repeats?.[room] ?? (room === 'hall' ? REPEATS : [])) : [])
 /** The names of what is to be lit and written, in the order of the plan. */
 export const chunksOf = (Z) => Object.keys(Z).filter((k) => k !== 'plinth' && Array.isArray(Z[k]?.p) && Z[k].verts > 0)
 

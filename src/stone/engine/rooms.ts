@@ -32,6 +32,9 @@ export class Rooms {
   get coming() { return [...new Set(this.rooms.flatMap((r) => r.files))].filter((u) => !this.had.has(u)) }
   get left() { return new Set(this.rooms.flatMap((r) => r.files)).size - this.had.size }
 
+  /** These have been put to use and are not asked for again: their packed copies may go. */
+  spent(files: string[]) { for (const u of files) { const b = this.kept.get(u); if (b) { this.held -= b.byteLength; this.kept.delete(u) } } }
+
   /** One file, from memory or on its way or from the net. The caller is told when it cannot be had. */
   async take(u: string): Promise<ArrayBuffer> { const b = this.kept.get(u) ?? (await this.fetch(u)); if (!b) throw new Error('not to be had: ' + u); return b }
 
