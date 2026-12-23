@@ -9,7 +9,8 @@ const VS = `precision highp float;in vec3 position;out vec2 v;void main(){v=posi
 const H = `precision highp float;in vec2 v;out vec4 o;`
 const AO = `${H}uniform sampler2D uD;uniform mat4 uP;uniform vec2 uPx;uniform float uNF;uniform float uN;
 float z(vec2 u){float d=texture(uD,u).r*2.-1.;return uP[3][2]/(d+uP[2][2]);}
-vec3 at(vec2 u){float q=z(u);return vec3((u*2.-1.)*vec2(1./uP[0][0],1./uP[1][1])*q,-q);}
+/** Where a pixel's surface is, from the centre of the depth texel that is really read: half a texel off, slanted walls show upright stripes. */
+vec3 at(vec2 u){vec2 s=vec2(textureSize(uD,0));u=(clamp(floor(u*s),vec2(0.),s-1.)+.5)/s;float q=z(u);return vec3((u*2.-1.)*vec2(1./uP[0][0],1./uP[1][1])*q,-q);}
 void main(){vec3 p=at(v);if(-p.z>uNF){o=vec4(1.,-p.z,0.,1.);return;}
 vec3 l=p-at(v-vec2(uPx.x,0.)),r=at(v+vec2(uPx.x,0.))-p,b=p-at(v-vec2(0.,uPx.y)),t=at(v+vec2(0.,uPx.y))-p;vec3 n=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(b.z)<abs(t.z)?b:t));
 float R=.55,a=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy)+5.588238*uN,vec2(.06711056,.00583715))))*6.2831,s=0.;float px=min(R*uP[1][1]*.5/-p.z,.18);

@@ -35,6 +35,8 @@ const sheet = (w: number, h: number, px: number) => { const c = document.createE
 const wrap = (g: CanvasRenderingContext2D, text: string, w: number) => { const out: string[] = []; let line = ''; for (const q of text.split(' ')) { const t = line ? `${line} ${q}` : q; if (line && g.measureText(t).width > w) { out.push(line); line = q } else line = t } return [...out, line] }
 const picture = (src: string) => new Promise<HTMLImageElement | null>((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src })
 
+/** The official outline, whole, as one path. */
+const coast = (X: (x: number) => number, Y: (y: number) => number) => { const land = new Path2D(); for (const poly of indiaRings()) for (const ring of poly) { ring.forEach(([lon, lat], i) => { const [x, y] = project(lon, lat); if (i) land.lineTo(X(x), Y(y)); else land.moveTo(X(x), Y(y)) }); land.closePath() } return land }
 async function mapFace(px: number) {
   const { serif, sans } = await faces(), { c, g, s } = sheet(MAP.w, MAP.h, px), X = (x: number) => (x + MAP.w / 2) * s, Y = (y: number) => (MAP.h / 2 - y) * s
   g.fillStyle = PAPER; g.fillRect(0, 0, c.width, c.height)
@@ -44,7 +46,7 @@ async function mapFace(px: number) {
   g.strokeStyle = 'rgba(43,38,33,.22)'; g.lineWidth = s * 0.004; g.strokeRect(s * 0.16, s * 0.16, c.width - s * 0.32, c.height - s * 0.32)
   g.save(); g.beginPath(); g.rect(X(project(68, 0)[0] - 0.2), s * 0.24, c.width, c.height - s * 0.48); g.clip(); g.strokeStyle = 'rgba(44,63,107,.14)'; g.lineWidth = s * 0.0025; g.setLineDash([s * 0.014, s * 0.014])
   for (let lon = 68; lon <= 98; lon += 4) { const x = X(project(lon, 0)[0]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, c.height); g.stroke() } for (let lat = 8; lat <= 36; lat += 4) { const y = Y(project(0, lat)[1]); g.beginPath(); g.moveTo(0, y); g.lineTo(c.width - s * 0.16, y); g.stroke() } g.restore()
-  const land = new Path2D(); for (const poly of indiaRings()) for (const ring of poly) { ring.forEach(([lon, lat], i) => { const [x, y] = project(lon, lat); if (i) land.lineTo(X(x), Y(y)); else land.moveTo(X(x), Y(y)) }); land.closePath() }
+  const land = coast(X, Y)
   g.lineJoin = 'round'; for (let i = 5; i >= 1; i--) { g.strokeStyle = `rgba(44,63,107,${0.07 + (5 - i) * 0.02})`; g.lineWidth = s * 0.034 * i; g.stroke(land); g.strokeStyle = PAPER; g.lineWidth = s * 0.034 * i - s * 0.008; g.stroke(land) }
   g.fillStyle = '#9a5b42'; g.fill(land, 'evenodd')
   const left = X(-MAP.w / 2 + 0.55), wide = X(project(68.2, 0)[0] - 0.5) - left; let y = Y(MAP.h / 2 - 0.78); g.textBaseline = 'alphabetic'; const spaced = (v: string) => { if ('letterSpacing' in g) (g as unknown as { letterSpacing: string }).letterSpacing = v }
@@ -57,7 +59,8 @@ async function mapFace(px: number) {
   return c
 }
 async function names(px: number) {
-  const { sans } = await faces(), { c, g, s } = sheet(MAP.w, MAP.h, px); g.font = `500 ${s * 0.078}px ${sans}`; g.textBaseline = 'middle'; g.fillStyle = '#fff6e6'; g.strokeStyle = '#3a1e12'; g.lineWidth = s * 0.03; g.lineJoin = 'round'
+  const { sans } = await faces(), { c, g, s } = sheet(MAP.w, MAP.h, px); g.globalAlpha = 0.72; g.fillStyle = '#a8603f'; g.fill(coast((x) => (x + MAP.w / 2) * s, (y) => (MAP.h / 2 - y) * s), 'evenodd'); g.globalAlpha = 1 // a wash of red earth over the raised stone, which lies in shade all day
+  g.font = `500 ${s * 0.078}px ${sans}`; g.textBaseline = 'middle'; g.fillStyle = '#fff6e6'; g.strokeStyle = '#3a1e12'; g.lineWidth = s * 0.03; g.lineJoin = 'round'
   for (const p of PLACES) { const [x, y] = project(...p.at), l = p.side === 'l'; g.textAlign = l ? 'right' : 'left'; for (const draw of ['strokeText', 'fillText'] as const) g[draw](p.name, (x + MAP.w / 2 + (l ? -0.075 : 0.075)) * s, (MAP.h / 2 - y) * s) }
   return c
 }
