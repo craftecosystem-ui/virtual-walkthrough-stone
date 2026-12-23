@@ -19,7 +19,7 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Walking and looking | Weight: run, jump, climb, fall, wade, swim, dive | – | *New* | Anywhere a body can go, the mountain outside too. A robot walks it for hours to prove nobody gets stuck |
 | Light and picture | Water that answers the visitor | – | *New* | Ripples, splashes, bubbles, wet footprints, light gathered on the bed, and the view from under the surface |
 | Walking and looking | Arrival flight | T C | Yes | Left out with reduced motion |
-| Walking and looking | Rides to high and low places | C | Yes, another way | *Seen from above*, `U`: one is lifted over the tower, the pool or the whole mountain, turns it by hand, and is set down where one stood (`src/stone/aloft`). The Rim is climbed by a stair (`E`) and the Descent is walked |
+| Walking and looking | Rides to high and low places | C | Yes, another way | *Seen from above*, `U`: one is lifted over the tower or the pool, turns it by hand, and is set down where one stood (`src/stone/aloft`). The Rim is climbed by a stair (`E`) and the Descent is walked |
 | Walking and looking | Named moments to replay | C | Yes | Five, in the passport: `src/stone/world/moments.ts` |
 | Walking and looking | Seats, room signs | T C | Not yet | They have to be carved with the rooms, whose plan is being rebuilt. The name of a room shows as one comes in |
 | Light and picture | Time of day | T C, five | Yes, any minute | Drag the sun along today's curve. Bounced light is traced for three lights and blended between them |
@@ -58,7 +58,7 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Together, and in a headset | Tours led by a docent | T C | *New* | Follow, chat, raise a hand. The docent's messages are signed |
 | Together, and in a headset | VR | T C | *New* | Tried in an emulator only. [xr/README.md](../src/stone/xr/README.md) |
 | Together, and in a headset | AR, a work in one's own room | T C | Yes | From the panel of an opened work, on phones that can: `src/stone/xr/ar.ts`. Not yet tried by hand on a phone |
-| Taking part | Sounds in words | C | Yes | Off until asked for in Help (`src/stone/sound/captions.ts`) |
+| Taking part | Sounds in words | C | Yes | Off until asked for in Help or the side panel (`src/stone/sound/captions.ts`) |
 | Together, and in a headset | Staff tools inside the museum | T C | Yes | For signed-in curators, `Shift S`: a link to this view, the work in front in the studio, its place, and the labels that lack something. Works are moved in the studio, which shows the museum beside the form |
 | Pages and running it | Landing page, `/credits` | T C | Yes | |
 | Pages and running it | Printable guide | T C | Yes | Now in three languages |

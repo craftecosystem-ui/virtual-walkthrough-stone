@@ -41,7 +41,7 @@ const FEATURES: Feature[] = [
   { id: 'film', large: true, title: 'A film through the mountain', body: 'Sit back and be carried from the canyon to the falls, with captions that can be read aloud. Pause it, move along it, or step out and walk from wherever it has brought you.', image: 'f-film', link: { href: '/gallery?autostart&tour', label: 'Start the film' } },
   { id: 'rain', large: true, title: 'Let it rain', body: 'Call up the clouds at any hour. The stone darkens and shines, rings spread over the moat, and it is dry again the moment you step under a roof.', image: 'f-rain' },
   { id: 'guide', large: true, title: 'Be shown round', body: 'Take the guided tour and you are walked from room to room, told what to look at, and waited for. Pause it, skip a stop, or wander off and be led back.', image: 'f-guide', link: { href: '/gallery?autostart&guided', label: 'Take the tour' } },
-  { id: 'aloft', large: true, title: 'Rise above it', body: 'Be lifted over the tower, over the pool or over the whole mountain, turn it under you, and be set down where you stood.', image: 'f-aloft' },
+  { id: 'aloft', large: true, title: 'Rise above it', body: 'Be lifted over the tower or over the pool, turn it under you, and be set down where you stood.', image: 'f-aloft' },
   { id: 'body', title: 'A world with weight', body: 'Run, jump, climb a ledge, dive from the lip of the falls and swim out again. The water gives way round you, and you leave wet footprints on the stone.', image: 'f-swim' },
   { id: 'piece', title: 'Every work in your hands', body: 'Open a sculpture, turn it, come close enough to see the chisel, and read what is known of it.', image: 'f-piece' },
   { id: 'closer', title: 'A closer look', body: 'Bring the surface of any work up to sixteen times nearer, with a lamp to bring out the relief and a measure in centimetres where its true size is known.', image: 'f-closer' },
@@ -60,7 +60,7 @@ const STEPS = [
   { title: 'Find your way', body: 'The plan in the corner shows the whole mountain, or only what is round you. Choose a room on it and you are flown there. M hides or shows it, and H shows every control.' },
   { title: 'Bring a headset', body: 'Where the browser offers one, the whole mountain opens at true scale: point to walk, pull the trigger to read about a work.' },
 ]
-const ACCESS = ['The whole museum as a page that can be read, searched and printed', 'Every room and work reachable from the keyboard', 'Captions, and a voice to read them', 'A still version for anyone whom motion makes ill']
+const ACCESS = ['The whole museum as a page that can be read, searched and printed', 'Every room and work reachable from the keyboard', 'Captions, a voice to read them, and the sounds of the rooms in words', 'A still version for anyone whom motion makes ill']
 const Arrow = ({ c }: { c?: string }) => <svg className={c} viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5" /></svg>
 function Head({ num, eyebrow, title, lede, id }: { num: string; eyebrow: string; title: string; lede: string; id: string }) {
   return <header className="lp-head" data-reveal><p className="lp-eyebrow"><span>{num}</span>{eyebrow}</p><div className="lp-head__row"><h2 id={id} className="lp-h2">{title}</h2><p className="lp-lede">{lede}</p></div></header>

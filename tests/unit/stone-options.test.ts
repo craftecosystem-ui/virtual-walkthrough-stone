@@ -1,7 +1,7 @@
 /** Sounds in words, the family trail, the places in the air, the curators' list and the exhibitions: what can be judged without a browser. */
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { eye, held, LOWEST, PERCHES, perchFor } from '../../src/stone/aloft/perch'
+import { eye, held, LOWEST, MOUNTAIN_IS_WHOLE, ON_OFFER, PERCHES, perchFor } from '../../src/stone/aloft/perch'
 import { en } from '../../src/stone/i18n/en'
 import { added, HEARD, ofMoment, ofRoom } from '../../src/stone/sound/captions'
 import { isStaff, lacking, studioLink, viewLink } from '../../src/stone/staff/needs'
@@ -27,6 +27,7 @@ test('trail: every animal is a work on view with a clue; one put away is left ou
 test('air: the eye is always clear of the cliffs, whatever is asked', () => {
   for (const p of PERCHES) for (const yaw of [-700, 0, 90, 355]) for (const down of [-40, 0, 45, 120]) for (const far of [0, 60, 1000]) { const a = held(p, { yaw, down, far }), e = eye(p, a); assert.ok(e[1] >= LOWEST - 0.01, `${p.id} ${down} ${far}: ${e[1]}`); assert.ok(a.down <= 82 && a.far <= p.far[2]) }
   for (const z of ZONES) assert.ok(PERCHES.some((p) => p.id === perchFor(z.id))); assert.equal(perchFor('stepwell'), 'well')
+  assert.deepEqual(ON_OFFER.map((p) => p.id), MOUNTAIN_IS_WHOLE ? ['tower', 'well', 'mountain'] : ['tower', 'well']); for (const z of ZONES) assert.ok(ON_OFFER.some((p) => p.id === perchFor(z.id)))
 })
 test('curators: who they are, what a label lacks, and the links', () => {
   assert.ok(isStaff('curator') && isStaff('master') && !isStaff('visitor') && !isStaff(undefined))
