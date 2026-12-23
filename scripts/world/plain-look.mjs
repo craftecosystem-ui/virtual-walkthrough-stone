@@ -24,6 +24,8 @@ export const VIEWS = {
   'cleft-floor': { at: [P.cleftX(76), 76, 350, -22, 2], lens: 74, people: [[P.cleftX(70), 70, P.groundY(P.cleftX(70), 70, 2)]] },
   portal: { at: [P.cleftX(63), 63, 356, 9, 0], lens: 70, people: [[P.cleftX(54) - 0.6, 54, 0]] },
   rim: { at: [13.5, 44, 128, -7, P.RIM.y + 1.65], lens: 74, people: [[24, 50, P.RIM.y], [30, 56, P.RIM.y]] },
+  collars: { at: [32.4, 46.4, 62, -15, P.RIM.y + P.EYE], lens: 60 },
+  collar: { at: [45.6, 41.6, 48, -16, 41.2], lens: 66 },
   'rim-back': { at: [38, 66, 322, -4, P.RIM.y + 1.3], lens: 70, people: [[24, 50, P.RIM.y]] },
   court: { at: [-27, 21, 47, 13, 0], lens: 74, people: [[-14, 14, 0], [-13.2, 13.4, 0], [14, 14, 0], [0, 17, 0]] },
   'court-wall': { at: [-16, 8, 300, 20, 0], lens: 74, people: [[...on(33, 285), 0], [...on(32, 296), 0]] },
