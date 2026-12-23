@@ -11,7 +11,10 @@ import { HuntWatch } from '../games/hunt/HuntSection'
 import { LiveSection, LiveWatch } from '../live-visitors/Panels'
 import { CardSheet } from './Card'
 import { getDesk, openDesk } from './desk'
+import { Closer } from '../closer/Closer'
 import { Film } from './Film'
+import { GuideCard } from '../tour/GuideCard'
+import { holdGuide, lastStop, nextStop, startGuide, stopGuide } from '../tour/guide'
 import { Hint, Hop, Hud, MarkFinds, NewSeal, Prompt, RoomSeals, Stick, usePage } from './Hud'
 import { Inspect, nextPiece } from './Inspect'
 import { MapCard, planShown } from './Map'
@@ -20,8 +23,15 @@ import { openDaylight } from './daylight'
 import { loadStoneContent } from '../content/load'
 import { applyFilm, connectStudio } from '../content/preview'
 import { hourAt, lightAt } from '../sky/sun'
-import { attach, backdrop, closePiece, closeStation, covered, current, enter, getPage, leaveFilm, nearest, onCue, openPiece, openStation, playFilm, playFrom, readLink, saveView, setHour, skipFlight, setPage, stairs, takeStairs, toast, visitPiece } from './session'
+import { attach, backdrop, closePiece, closeStation, covered, current, enter, getPage, leaveFilm, nearest, onCue, openPiece, openStation, playFilm, playFrom, readLink, setHour, skipFlight, setPage, stairs, takeStairs, toast, visitPiece } from './session'
 import { Photo, PhotoMode } from './Photo'
+import { Aloft } from '../aloft/Aloft'
+import { lift } from '../aloft/lift'
+import { isStaff } from '../staff/needs'
+import { TrailWatch } from '../trail/TrailSheet'
+import { Heard } from './Heard'
+import { atWork } from './sound'
+import { capture, frame, framesHere, still } from './framed'
 import { Drawers, Modals } from './Sheets'
 import { HeadsetSection, useHeadset } from '../xr/Headset'
 import { StationPanel } from './StationPanel'
@@ -63,7 +73,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         const [{ Engine: E }, { KEYS }, content] = await Promise.all([import('../engine/engine'), import('../engine/film'), loadStoneContent({ exhibition, preview: q.has('preview') })])
         if (dead) return
         const e = (engine = new E(canvas, tier)); e.fixedScale = hold.current
-        e.onSound = (c) => noise?.work(c)
+        e.onSound = (c) => { atWork(); noise?.work(c) }
         // the demonstrations load their makers when their room comes near
         void import(/* turbopackOptional: true */ '../making').then((m) => { if (!dead) e.makers = { ...m.MAKERS, ...PROP_MAKERS } }).catch(() => {})
         applyFilm(KEYS, content.film); const pieces = content.pieces, detach = attach(e)
@@ -76,7 +86,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         if (!hush && !shots) void import('../visits').then((v) => { if (!dead) uncount = v.countVisit(e) }).catch((x) => report(x, 'visits'))
         if (!hush) void openSound(e).then((s) => { if (dead) s.dispose(); else { noise = s; onCue(s.cue); setSound(s) } }).catch((x) => report(x, 'sound'))
         if (back) { const b = back; back = null; set({ phase: 'walk' }); e.teleport(b.x, b.z, b.yaw, b.pitch, b.y); e.start(); setAgain(false) }
-        else { backdrop(); e.start(); if (q.has('autostart')) { enter({ arrival: !q.has('noarrival') && !shots && !q.has('tour') }); if (q.has('tour')) playFilm() } }
+        else { backdrop(); e.start(); if (q.has('autostart') && q.has('guided')) startGuide(+(q.get('guided') || 1) - 1); else if (q.has('autostart')) { enter({ arrival: !q.has('noarrival') && !shots && !q.has('tour') }); if (q.has('tour')) playFilm() } }
       } catch (x) { if (!dead) { console.error(x); report(x, 'load'); setTrouble('load') } }
     })()
     return () => { dead = true; canvas.removeEventListener('webglcontextlost', lost); uncount(); off(); onCue(null); noise?.dispose(); setSound(null); if (engine) { engine.dispose(); engine.gl.forceContextLoss() } canvas.remove(); delete window.__museum }
@@ -125,14 +135,20 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     // the engine listens on window and swallows arrows and space; controls need them for themselves
     if (ui && /^(Arrow|Space|Enter|Page|Home|End)/.test(ev.code)) { ev.stopPropagation(); if (ev.key !== 'Escape') return }
     if (ev.ctrlKey || ev.metaKey || ev.altKey || /INPUT|TEXTAREA|SELECT/.test(el.tagName) || covered()) return
-    if (getPage().shoot) { if (k0(ev) === 'enter') { ev.preventDefault(); saveView() } else if (k0(ev) === 'escape' || k0(ev) === 'p') setPage({ shoot: false }); return }
+    if (getPage().shoot) { if (k0(ev) === 'enter') { ev.preventDefault(); void capture() } else if (k0(ev) === 'escape' || k0(ev) === 'p') setPage({ shoot: false }); else if (k0(ev) === 'r' && !ev.repeat && s === 'walk') still(!getPage().live); else if ((k0(ev) === '[' || k0(ev) === ']') && !ev.repeat && s === 'walk') { const l = framesHere(), i = l.findIndex((f) => f.id === getPage().view), n = k0(ev) === ']' ? i + 1 : i < 0 ? l.length - 1 : i - 1; if (l.length) frame(l[(n + l.length) % l.length].id) }
+      return }
     const at = getPage().station; if (at && STATION_BY_ID[at].kind !== 'making') return // a game or the market has the keys
     const e = current(), k = k0(ev)
     if (s === 'film') { if (k === 'escape') leaveFilm(); else if (k === ' ') { ev.preventDefault(); setPage({ paused: !getPage().paused }) } return }
     if (s === 'inspect') {
       const d = ({ arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, 1], arrowdown: [0, -1] } as Record<string, [number, number]>)[k]
-      if (k === 'escape') closePiece(); else if (k === '+' || k === '=') e?.zoom(0.88); else if (k === '-') e?.zoom(1.14); else if (k === 'n') nextPiece(1); else if (k === 'p') setPage({ shoot: true })
+      if (k === 'escape') closePiece(); else if (k === '+' || k === '=') e?.zoom(0.88); else if (k === '-') e?.zoom(1.14); else if (k === 'n') nextPiece(1); else if (k === 'c') setPage({ closer: true }); else if (k === 'p') setPage({ shoot: true })
       else if (d) { ev.preventDefault(); if (ev.shiftKey) { lampAt.x = Math.max(-0.95, Math.min(0.95, lampAt.x + d[0] * 0.1)); lampAt.y = Math.max(-0.95, Math.min(0.95, lampAt.y + d[1] * 0.1)); e?.lamp(lampAt.x, lampAt.y) } else e?.orbit(d[0] * 0.12, d[1] * 0.08) }
+      return
+    }
+    // on the guided tour these are its own; the browser's space would jump and stop the legs
+    if (s === 'walk' && getPage().guide && !at && (k === ' ' || k === '[' || k === ']' || k === 'pageup' || k === 'pagedown' || k === 'escape')) {
+      ev.preventDefault(); if (ev.repeat) return; if (k === ' ') { ev.stopPropagation(); holdGuide() } else if (k === 'escape') stopGuide(); else if (k === ']' || k === 'pagedown') nextStop(); else lastStop()
       return
     }
     if (s !== 'walk' || (ev.repeat && k !== 'escape')) return // a key held down asks once
@@ -142,7 +158,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     else if (k === 'v') { if (!ev.repeat && matchMedia('(pointer: fine)').matches) e?.visitor.hold(!get().held) }
     else if (k === 'f') { if (!ev.repeat) set({ torch: !get().torch }) }
     else if (k === '1') setHour('day'); else if (k === '2') setHour('gold'); else if (k === '3') setHour('night')
-    else if (k === 'm') { if (ev.shiftKey) setPage({ sheet: 'map' }); else setPrefs({ plan: !planShown(getPrefs().plan) }) } else if (k === 'l') setPage({ sheet: 'works', kept: false }); else if (k === 't') setPage({ sheet: 'todo' }); else if (k === 'k') setPage({ sheet: 'passport' }); else if (k === 'g') { if (getDesk().online) setPage({ sheet: 'book' }) } else if (k === 'p') setPage({ shoot: true }); else if (k === '?' || k === 'h') setPage({ sheet: 'options' })
+    else if (k === 'm') { if (ev.shiftKey) setPage({ sheet: 'map' }); else setPrefs({ plan: !planShown(getPrefs().plan) }) } else if (k === 'l') setPage({ sheet: 'works', kept: false }); else if (k === 's' && ev.shiftKey && isStaff(getDesk().user?.role)) setPage({ sheet: 'staff' }); else if (k === 'u') lift(); else if (k === 't') setPage({ sheet: 'todo' }); else if (k === 'k') setPage({ sheet: 'passport' }); else if (k === 'g') { if (getDesk().online) setPage({ sheet: 'book' }) } else if (k === 'p') setPage({ shoot: true }); else if (k === '?' || k === 'h') setPage({ sheet: 'options' })
   }, [])
   useEffect(() => { document.addEventListener('keydown', keys); return () => document.removeEventListener('keydown', keys) }, [keys])
 
@@ -152,19 +168,23 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     <main className="st" lang={lang} data-phase={phase} data-shoot={page.shoot || undefined}>
       <div ref={host} className="st-canvas" onPointerDownCapture={(e) => { if (skipFlight()) e.stopPropagation() }} />
       {!shots && <>
-        <div className={`ui-root${page.shoot ? ' is-photo' : ''}`} data-ui onClick={(e) => { if (e.detail && (e.target as Element).closest('.ui-hud__actions > .ui-icon-btn, .ui-hud__fold > .ui-icon-btn, .ui-map')) host.current?.querySelector('canvas')?.focus({ preventScroll: true }) }}>
+        <div className={`ui-root${page.shoot ? ' is-photo' : page.closer ? ' is-closer' : ''}`} data-ui onClick={(e) => { if (e.detail && (e.target as Element).closest('.ui-hud__actions > .ui-icon-btn, .ui-hud__fold > .ui-icon-btn, .ui-map')) host.current?.querySelector('canvas')?.focus({ preventScroll: true }) }}>
           {(inside || (phase === 'film' && page.film === 'tour')) && <Hud hush={hush} company={company} />}
           {inside && <MapCard yields={phase === 'inspect' || !!page.station || !!page.sheet} />}
-          {phase === 'walk' && !page.station && <><Prompt />{!page.photo && <Hint />}{touch && <><Stick /><Hop /></>}</>}
+          {phase === 'walk' && !page.station && page.guide && <GuideCard />}
+          {phase === 'walk' && page.aloft && <Aloft />}
+          {phase === 'walk' && !page.station && !page.aloft && <>{!page.guide && <Prompt />}{!page.photo && !page.guide && <Hint />}{touch && <><Stick /><Hop /></>}</>}
           {phase === 'walk' && page.station && <StationPanel id={page.station} />}
           {phase === 'inspect' && <Inspect />}
+          {phase === 'inspect' && page.closer && <Closer />}
           {phase === 'walk' && !page.station && <Drawers sheet={page.sheet} company={company} />}
           {phase === 'film' && <Film />}
           <Bringing />
           {page.shoot && <PhotoMode />}
           {again ? <Applying /> : (door || outside) && <Threshold leaving={!outside} />}
         </div>
-        {!hush && inside && <><RoomSeals /><MarkFinds /></>}
+        {!hush && inside && <><RoomSeals />{!page.aloft && <MarkFinds />}</>}
+        {inside && !hush && <TrailWatch />}{inside && !page.shoot && prefs.heard && <Heard />}
         {inside && !hush && <HuntWatch />}
         <Modals sheet={page.sheet} live={<>{headset && <HeadsetSection />}{company && <LiveSection />}</>} />
         {company && inside && <LiveWatch />}

@@ -22,6 +22,8 @@ export function openDaylight(e: Engine, fixed: Hour | null | 'keep') {
   clearInterval(tick); tick = setInterval(() => { if (state.live && !e.film.hours) { put({ hours: hoursOf(new Date()) }); shine(false) } }, 20000)
   return () => { clearInterval(tick); if (engine === e) engine = null }
 }
+/** Back to a light one had before. */
+export function recall(was: Daylight) { put(was.live ? { live: true, fixed: null, hours: hoursOf(new Date()) } : { live: false, fixed: was.fixed, hours: was.hours }); shine() }
 export function followClock() { put({ live: true, fixed: null, hours: hoursOf(new Date()) }); shine() }
 export function holdHour(h: Hour) { put({ live: false, fixed: h, hours: h === 'day' ? 13 : h === 'gold' ? 17.25 : 21.5 }); shine() }
 export function holdTime(hours: number) { put({ live: false, fixed: null, hours: Math.min(23.98, Math.max(0, hours)) }); shine(false) }

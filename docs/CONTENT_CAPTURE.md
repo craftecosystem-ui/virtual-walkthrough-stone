@@ -104,7 +104,7 @@ never offered in the Bazaar.
 | **Real height** | measured; empty when unknown |
 | **Confirmed** | on only when the workshop has said so |
 
-Name a maker only with the maker's consent, as they write it. Labels are in English; there is no field for Hindi or Bengali yet.
+Name a maker only with the maker's consent, as they write it. Labels are written in English; their Hindi and Bengali stand in `src/stone/i18n/works.hi.ts` and `works.bn.ts`, under the English line. There is no field for them in the studio yet.
 
 ---
 
@@ -135,14 +135,13 @@ For works that ship with the museum. Keep raw downloads **outside the repository
 | Step | Command | What it does |
 |---|---|---|
 | Find | `node scripts/pieces/fetch/search.mjs <out.json> <queries.txt>` | searches Sketchfab for downloadable CC0 and CC BY scans |
-| Download | `node scripts/pieces/fetch/download.mjs <env file> <detail.json> <folder> <key> …` | fetches the GLB; refuses any other licence. The env file holds `SKETCHFAB_API_TOKEN` |
+| Download | `node scripts/pieces/fetch/download.mjs <env file> <detail.json> <folder> <key> …` | fetches the original (the `gltf` archive; the `glb` in the same answer is a cut-down copy with 1024 px pictures); refuses any other licence. The env file holds `SKETCHFAB_API_TOKEN` |
 | Enter | `src/stone/world/collection-3.ts` | id, title, stand, height, credit, licence, source |
 | Record | `node scripts/pieces/sources.mjs --only <id>` | reads the source page again and writes `src/stone/world/sources.json` |
-| Reduce | `node scripts/pieces/reduce.mjs <rawDir> <cacheDir>` | one clean mesh for each texture, 48,000 triangles |
+| Reduce, only for the look step | `node scripts/pieces/reduce.mjs <rawDir> <cacheDir>` | one clean mesh for each texture, 48,000 triangles |
 | Look | `node scripts/pieces/views.mjs <folder> <out.jpg> <id>` | front, side and top; then the turn goes into `orient.json` |
-| Trim | `scripts/pieces/trim.json` | cuts away a scale board, ground or a loose rod |
-| Finish | `node scripts/pieces/finish.mjs <cacheDir> --only <id>` | writes the close and the light copy, with shade and light worked out on the stone |
-| Whole scan | `node scripts/pieces/full.mjs <workshopDir> <rawDir> --only <id>` | every triangle, with the source's own textures |
+| Trim | `scripts/pieces/trim.json` | cuts away a scale board, ground, a loose rod, or scraps that float free of the work |
+| Build | `node scripts/pieces/build.mjs <rawDir> --only <id>` | writes far, near and full from the original, with shade and light worked out on the stone; `--team <dir>` for the workshop's own files |
 | List | `node scripts/pieces/index-full.mjs` | says which works have a whole scan |
 | Measure | `node src/stone/content/measure.mjs` | true sizes into `dims.json`, for the fit checks |
 | Check | `node scripts/pieces/winding.mjs <id>`, `npm test` | does it face outward, does it fit, is it credited |
@@ -153,9 +152,11 @@ stand also needs `node scripts/world/bake.mjs --probes`, which traces the light 
 
 | File in `public/pieces` | Holds |
 |---|---|
-| `<id>.far.glb` | about an eighth of the close copy's triangles, a 256 px picture |
-| `<id>.glb` | about 48,000 triangles |
-| `<id>.full.glb` | every triangle of the scan except what `trim.json` cuts away, with the source's own pictures |
+| `<id>.far.glb` | about 10,000 triangles, a 512 px photograph |
+| `<id>.glb` | up to 120,000 triangles, a 2048 px photograph, and a 1024 px normal map drawn from the full mesh |
+| `<id>.full.glb` | every triangle of the scan except what `trim.json` cuts away; the photograph up to 4096 px and the scanner's own normal map up to 2048 px |
+
+No picture is ever larger than its source. In every normal map green points down the picture (+v), as the museum's shader reads it; three's own materials need `normalScale.y *= -1`.
 
 After the release, works that are new in the build appear in the studio as an offer to add them; nothing a curator changed or removed is touched.
 

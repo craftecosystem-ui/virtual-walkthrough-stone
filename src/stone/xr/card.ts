@@ -5,7 +5,8 @@ import type { Tongue } from '../i18n/core'
 import { scaleNote } from '../ui/content'
 
 export const CARD = { w: 1024, h: 1152, metres: 0.86 }
-export async function drawCard(p: Piece, w: Tongue): Promise<HTMLCanvasElement> {
+export async function drawCard(work: Piece, w: Tongue): Promise<HTMLCanvasElement> {
+  const p = w.work(work)
   const c = document.createElement('canvas'), g = c.getContext('2d')!, css = getComputedStyle(document.querySelector('.st')!), cut = css.getPropertyValue('--cut'), read = css.getPropertyValue('--read'), M = 72; c.width = CARD.w; c.height = CARD.h
   await Promise.all([document.fonts.load(`60px ${cut}`, p.title + w.t('vr.close')), document.fonts.load(`38px ${read}`, w.t('vr.close'))]).catch(() => {})
   g.fillStyle = '#3a322a'; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = '#8a7862'; g.lineWidth = 3; g.strokeRect(16, 16, c.width - 32, c.height - 32)

@@ -1,0 +1,36 @@
+/**
+ * What can be heard, in words, for whoever cannot hear it or has the sound off. Only sounds the soundscape makes are named, and only when they
+ * would be heard: a room's own as one comes in, rain where there is sky, and what the body does. Steps go unnamed. No sound and no React in here.
+ */
+import type { Moment } from '../engine/events'
+import type { Hour } from '../engine/state'
+import type { ZoneId } from '../world/plan'
+
+export const HEARD = ['falls', 'threads', 'wind', 'birds', 'crickets', 'rain', 'flame', 'quiet', 'splash', 'swim', 'wade', 'under', 'land', 'wings', 'find', 'tool'] as const
+export type Heard = (typeof HEARD)[number]
+/** Rooms with the sky over them. */
+const OPEN: readonly ZoneId[] = ['cleft', 'court', 'stepwell', 'rim', 'colossus'], ROOM: Partial<Record<ZoneId, Heard>> = { stepwell: 'falls', court: 'threads', cleft: 'wind', rim: 'wind', colossus: 'wind', sanctum: 'flame' }
+const CHIRP: readonly ZoneId[] = ['cleft', 'court', 'stepwell']
+/** What a room sounds like as one comes in. */
+export function ofRoom(zone: ZoneId, hour: Hour, rain: boolean): Heard[] {
+  const open = OPEN.includes(zone), out: Heard[] = [ROOM[zone] ?? 'quiet']
+  if (rain && open) out.push('rain'); else if (CHIRP.includes(zone)) out.push(hour === 'night' ? 'crickets' : 'birds')
+  return out
+}
+/** What a moment sounds like, or null when it is not worth a line. */
+export function ofMoment(m: Moment): Heard | null {
+  switch (m.k) {
+    case 'step': return m.depth > 0.12 ? 'wade' : null
+    case 'land': return m.depth > 0.12 ? 'splash' : m.speed > 5 ? 'land' : null
+    case 'splash': return m.out ? null : 'splash'
+    case 'stroke': return m.under ? null : 'swim'
+    case 'under': return m.on ? 'under' : null
+    case 'flock': return 'wings'
+    case 'mark': return 'find'
+    default: return null
+  }
+}
+export interface Line { what: Heard; until: number }
+const STAY = 4000, MOST = 3
+/** The lines with a new one: said again it stays longer, never twice; the oldest goes first. */
+export const added = (lines: readonly Line[], what: Heard, now: number): Line[] => [...lines.filter((l) => l.what !== what && l.until > now), { what, until: now + STAY }].slice(-MOST)

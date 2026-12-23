@@ -79,7 +79,10 @@ its licence asks for.
 
 `src/stone/i18n`: `en.ts` is the list of words, `hi.ts` and `bn.ts` must have every one (checked by
 `tests/unit/stone-ui-i18n.test.ts`). **The Hindi and Bengali are drafts made by a machine. A native speaker should read
-both files before they are relied on.** Labels of works stay as their sources wrote them, in English. Demonstrations,
+both files before they are relied on.** The works' titles, texts, places, dates and stones are in `works.hi.ts` and
+`works.bn.ts`, line by line under their English, and are drafts in the same way: **a native reader who knows sculpture
+must check them, names and technical terms first.** A label a curator changes has no line there and is shown as written,
+until its line is added. Credits stay as their sources wrote them. Demonstrations,
 games, the Bazaar and the curators' studio are in English. Lines a curator changes in the film are shown as written.
 The letters are served from here and fetched only when a page uses them. Reading aloud uses the device's own voice for
 the language; without one the lines are only shown.
@@ -124,7 +127,7 @@ after any change to the look of the rooms.
 - `/guide` carries the same content without 3D, and is what the page offers when WebGL 2 is missing.
 - With reduced motion (the system's setting, or *Help and settings*) the arrival is skipped, the film is a series of still views,
   and walking does not sway.
-- The film has captions, can be paused, and can be read aloud by the device.
+- The film has captions, can be paused, and can be read aloud by the device. So can the guided tour; with reduced motion it goes from stop to stop by a cut instead of a walk.
 - Choices are kept in `localStorage` on the device and are not sent anywhere. Kept works are, once a visitor signs in.
 
 <picture>

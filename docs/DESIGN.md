@@ -33,7 +33,7 @@ stair climbs to the rim, over the whole palace. The thirteen places with their s
 
 ## Sculpture
 
-Each scan has three files: far, near and full. Full keeps every triangle of the file that was downloaded, and its own textures. The far
+Each scan has three files: far, near and full. Full keeps every triangle of the file that was downloaded, and its own textures, up to 4096 px. The far
 files of every sculpture and the near ones of the first rooms are fetched while the entry screen shows (`download()` in `engine.ts`); the other rooms follow, nearest first
 (`rooms.ts`). On Low, and with the browser's data saver, near files come as one walks. The full file comes when one walks near or opens the piece, except on Low, which stays with the near one. After changing models run
 `node src/stone/content/measure.mjs`. How a scan becomes these files: [CONTENT_CAPTURE.md](CONTENT_CAPTURE.md#5-through-the-scripts).

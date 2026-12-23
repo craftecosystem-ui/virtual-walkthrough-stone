@@ -47,7 +47,12 @@ jobs:
         with: { name: manifest, path: public/world }
       - run: node scripts/look/edges.mjs
         env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
-      - run: npx tsx scripts/look/${{ contains(github.ref_name, 'motion') && 'motion' || (contains(github.ref_name, 'wing') || contains(github.ref_name, 'weather') || contains(github.ref_name, 'pieces')) && 'views' || contains(github.ref_name, 'views') && 'views' || 'stands' }}.mjs out
+      # look/room-court: every work of the Court where it stands, from close by and from afar
+      - if: contains(github.ref_name, 'room-') && matrix.tier == 'medium'
+        run: npx tsx scripts/look/pieces.mjs out "room:${GITHUB_REF_NAME##*room-}"
+        env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
+      - if: ${{ !contains(github.ref_name, 'room-') }}
+        run: npx tsx scripts/look/${{ contains(github.ref_name, 'motion') && 'motion' || (contains(github.ref_name, 'wing') || contains(github.ref_name, 'weather') || contains(github.ref_name, 'pieces')) && 'views' || contains(github.ref_name, 'views') && 'views' || 'stands' }}.mjs out
         env:
           TIER: ${{ matrix.tier }}
           CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome

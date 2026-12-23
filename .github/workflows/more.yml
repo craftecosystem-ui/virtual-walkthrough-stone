@@ -1,0 +1,44 @@
+# For a branch more/…: the guided tour, the close look, framed views and the translated works, tried on a Mac runner, which has a graphics chip,
+# and the home page's pictures of them, to be looked at before they are committed. Never a deploy; no secrets, no shared database.
+name: more
+
+on:
+  push:
+    branches: ['more/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: more-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  more:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: |
+          nohup npm run start -- -p 3000 > next-start.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:3000/ >/dev/null && exit 0; sleep 2; done
+          cat next-start.log; exit 1
+      - run: | # a branch more/only-<part> looks at that part alone
+          p=${GITHUB_REF_NAME#more/only-}; if [ "$p" = "$GITHUB_REF_NAME" ]; then p=; fi
+          node scripts/look/more.mjs http://localhost:3000 out "$p"
+        env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
+      - if: always() && !startsWith(github.ref_name, 'more/only-')
+        run: |
+          node docs/tools/capture-landing.mjs http://localhost:3000 f-guide,f-closer,f-views,f-aloft,f-trail,f-hindi
+          mkdir -p out && find public/brand/landing -newer package-lock.json -name 'f-*.webp' -exec cp {} out/ \;
+        env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: more, path: out, if-no-files-found: ignore, retention-days: 7 }
