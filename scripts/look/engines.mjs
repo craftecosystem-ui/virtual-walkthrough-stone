@@ -27,6 +27,9 @@ for (const [size, options] of [['desk', { viewport: { width: 1360, height: 850 }
     await p.close()
   }
   const p = await c.newPage(), errors = []; p.on('pageerror', (e) => errors.push(e.message.slice(0, 300))); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)) })
+  // what is still on its way, for when it does not open
+  await p.addInitScript(() => { const f = window.fetch, on = (window.waiting = new Map()); let n = 0; window.fetch = (...a) => { const k = n++, u = String(a[0]?.url ?? a[0]); on.set(k, u); const r = f(...a); r.then((x) => { on.set(k, `${u} ${x.status}, body`); const bodies = ['arrayBuffer', 'json', 'blob', 'text']; for (const b of bodies) { const was = x[b].bind(x); x[b] = () => was().finally(() => on.delete(k)) } }, (e) => on.set(k, `${u} failed: ${e}`)); return r } })
+  p.on('requestfailed', (r) => console.log('      failed:', r.url().slice(-90), r.failure()?.errorText))
   try {
     await p.goto(base + '/gallery?hour=day&lang=en&nolive&noanalytics', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(1200); await p.screenshot({ path: path.join(out, `${engine}-${size}-loading.jpg`), type: 'jpeg', quality: 80 })
     await p.waitForFunction(() => window.__museum?.store.getState().stage === 'ready', null, { timeout: 120000, polling: 300 }); await p.waitForTimeout(1500); await p.screenshot({ path: path.join(out, `${engine}-${size}-door.jpg`), type: 'jpeg', quality: 80 })
@@ -34,7 +37,10 @@ for (const [size, options] of [['desk', { viewport: { width: 1360, height: 850 }
     const z = await p.evaluate(() => window.__museum.engine.visitor.pos.z); await p.keyboard.down('KeyW'); await p.waitForTimeout(1500); await p.keyboard.up('KeyW'); const far = await p.evaluate((z) => Math.abs(window.__museum.engine.visitor.pos.z - z), z)
     say(far > 0.8, `the museum opens and one can walk, on a ${size}`, far.toFixed(1) + ' m'); await p.screenshot({ path: path.join(out, `${engine}-${size}-inside.jpg`), type: 'jpeg', quality: 82 })
     await p.evaluate(() => window.__museum.engine.openPiece('durga')); await p.waitForTimeout(4000); await p.screenshot({ path: path.join(out, `${engine}-${size}-work.jpg`), type: 'jpeg', quality: 82 })
-  } catch (e) { say(false, `the museum on a ${size}`, e.message.slice(0, 300)); await p.screenshot({ path: path.join(out, `${engine}-${size}-stuck.jpg`), type: 'jpeg', quality: 80 }).catch(() => {}) }
+  } catch (e) {
+    const about = p.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'), d = g?.getExtension('WEBGL_debug_renderer_info'); return { gpu: g ? String(g.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : g.RENDERER)) : 'none', said: document.querySelector('.st-door')?.textContent, waiting: [...window.waiting.values()].filter((u) => !/body$/.test(u)).slice(0, 8), worker: !!navigator.serviceWorker?.controller } })
+    console.log('      about:', JSON.stringify(await Promise.race([about, new Promise((r) => setTimeout(() => r('the page does not answer: its main thread is busy'), 15000))]).catch((x) => x.message)))
+    say(false, `the museum on a ${size}`, e.message.slice(0, 300)); await p.screenshot({ path: path.join(out, `${engine}-${size}-stuck.jpg`), type: 'jpeg', quality: 80 }).catch(() => {}) }
   if (errors.length) console.log('      errors:', [...new Set(errors)].slice(0, 6).join(' | ')); await c.close()
 }
 await b.close(); console.log(wrong.length, 'wrong'); process.exit(wrong.length ? 1 : 0)
