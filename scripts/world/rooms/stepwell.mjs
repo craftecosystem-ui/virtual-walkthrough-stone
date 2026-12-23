@@ -44,7 +44,7 @@ function cloister(c) {
   gaps.push({ span: A.strip({ p: on(40, azOf(LS.c)), q: on(43, azOf(LS.c)), w: 1.5 }, W.r1), y1: 2.6, whole: true, stair: true })
   const wall = new A.RoundWall({ r: W.r1, y0: 0, y1: W.h, out: true, piece: 3.2, gaps }), n = wall.pieces.length, basin = outline(P.WATERS.find((q) => q.zone === 'stepwell').shape(0)).rings()[0]
   const ring = (r) => [...Array(96)].map((_, k) => on(r, k * 3.75)); floor(c, wall.corners(), [ring(39.7), basin], 0, limestone, 1, true); floor(c, ring(39.7), [ring(37.3), basin], 0, paving, 1, true); floor(c, ring(37.3), [[...edges[0], [-w, S.z0], [w, S.z0]], basin], 0, limestone, 1, true) // the way round it is of darker, harder slabs, and worn
-  flat(c, new Way(edges[0]), 0.003, -0.62, -0.2, 'scroll-c', { mat: granite }); flat(c, new Way(edges[0]), 0.003, -0.72, -0.63, 'creeper', { mat: basalt }); floor(c, wall.corners(), [[...Array(96)].map((_, k) => on(W.half - 0.02, k * 3.75))], W.h, ashlar, -1)
+  flat(c, new Way(edges[0]), 0.003, -0.62, -0.2, 'scroll-c', { mat: granite }); flat(c, new Way(edges[0]), 0.003, -0.72, -0.63, 'creeper', { mat: basalt }); for (const r of [39.7, 37.3]) flat(c, new Way(ring(r)), 0.003, -0.07, 0.07, 'creeper', { mat: basalt }); floor(c, wall.corners(), [[...Array(96)].map((_, k) => on(W.half - 0.02, k * 3.75))], W.h, ashlar, -1)
   const near = (f, m) => [...P.SLOTS, ...P.STATIONS].some((s) => { const r = Math.hypot(s.x - C[0], s.z - C[1]); return r > 38 && r < 41 && Math.abs(((azOf([s.x, s.z]) - f.mid + 540) % 360) - 180) * DEG * W.r1 < m })
   /* foot and frieze */
   wall.around(c, worn([[0, -0.03], [0.13, -0.03], [0.13, 0.22], ...round(0.05, 0.36, 0.09, -80, 80, 3), [0.05, 0.48], [0.08, 0.5], [0.08, 0.8], [0.12, 0.83], [0.12, 0.9], [0, 0.94]], 0.016, 1), { step: 1.6, rough: 0.012, band: { name: 'blocks', y0: 0.51, y1: 0.79, raise: 0 } })
@@ -99,10 +99,10 @@ function tiers(c) {
 }
 /* ------------------------------------------------------------------ every stair */
 /** One worn step: a tread hollowed where people walk, a round nose, a riser under it. at(u, d): across -1 to 1, d metres on from its front edge. */
-function step(c, at, y, rise, tread, seed, n = 6, mat = limestone) { const dip = (u) => 0.026 * Math.exp(-((u * 1.6 + 0.3 * (hash(seed) - 0.5)) ** 2)) + 0.006 * hash(seed * 7 + Math.round(u * 9)), L = [[-tread - 0.03, 0], [-0.055, 0], [-0.025, -0.005], [0, -0.019], [-0.012, -rise - 0.012]]; c.patch((u, _, i, j) => { const x = u * 2 - 1, [d, h] = L[j], e = i === 0 || i === n ? 0 : 1; return at(x, d - (j === 2 || j === 3 ? 0.008 * hash(seed * 3 + i) : 0), y + h - (j < 4 ? dip(x) * e : 0)) }, n, 4, mat) }
+function step(c, at, y, rise, tread, seed, n = 6, mat = limestone) { const dip = (u) => 0.026 * Math.exp(-((u * 1.6 + 0.3 * (hash(seed) - 0.5)) ** 2)) + 0.006 * hash(seed * 7 + Math.round(u * 9)), L = [[-tread - 0.03, 0], [-0.055, 0], [-0.025, -0.005], [0, -0.019], [-0.012, -rise - 0.05]]; c.patch((u, _, i, j) => { const x = u * 2 - 1, [d, h] = L[j], e = i === 0 || i === n ? 0 : 1; return at(x, d - (j === 2 || j === 3 ? 0.008 * hash(seed * 3 + i) : 0), y + h - (j < 4 ? dip(x) * e : 0)) }, n, 4, mat) }
 function steps(c) {
   /* the main flight: seventy-two steps */
-  { const n = 72, d = (S.z0 - S.z1) / n, h = S.drop / n; for (let k = 0; k < n; k++) { const z = S.z0 - (k + 1) * d, y = -(k + 0.5) * h; step(c, (u, e, v) => [u * w, v, z - e], y, h, d, k, 10)
+  { const n = 72, d = (S.z0 - S.z1) / n, h = S.drop / n; for (let k = 0; k < n; k++) { const z = S.z0 - (k + 1) * d, y = -(k + 0.5) * h; step(c, (u, e, v) => [u * (w + 0.02), v, z - e], y, h, d, k, 10)
     // its flanks: the terraces lie now lower, now higher than the step
     for (const s of [-1, 1]) { const g = P.groundY(s * (w + 0.06), z + d / 2, 0.5) ?? 0, low = Math.min(g, y), high = Math.max(g, y), a = [s * w, z], b = [s * w, z + d]; if (high - low < 0.004) continue; const out = y > g ? s : -s, [p, q] = out > 0 ? [b, a] : [a, b], lo = low < W.shelf + 0.1 && y > g ? W.bed : low; c.quad([p[0], lo, p[1]], [q[0], lo, q[1]], [q[0], high, q[1]], [p[0], high, p[1]], limestone) } } }
   /* the crossing stairs, thirteen steps each, on a body of their own that reaches the terrace below */
