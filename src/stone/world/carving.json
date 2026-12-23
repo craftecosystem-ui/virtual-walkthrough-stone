@@ -5,6 +5,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/free-3d-scan-6th-century-entrance-carving-3564f6ae12d440f28195fe7792fdad44",
   "pieces": [
+   "court-four",
    "jamb",
    "scroll-a",
    "scroll-b",
@@ -14,17 +15,38 @@
    "sheet 27"
   ],
   "rooms": [
+   "ante",
    "bazaar",
    "cells",
    "cleft",
+   "colossus",
    "court",
+   "dawn",
+   "frieze",
    "hall",
+   "lotus",
    "marble",
+   "moon",
    "nave",
+   "quarry",
    "ring",
+   "star",
    "stepwell",
    "upper",
    "workshop"
+  ]
+ },
+ "amaravati": {
+  "title": "Amaravati double-sided relief",
+  "author": "danielpett",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/amaravati-double-sided-relief-8a89ae6e67174286a29eb3fd33546743",
+  "pieces": [
+   "stupa"
+  ],
+  "rooms": [
+   "ante",
+   "colossus"
   ]
  },
  "ardhanarishvara": {
@@ -37,6 +59,7 @@
   ],
   "rooms": [
    "court",
+   "dawn",
    "hall",
    "stepwell"
   ]
@@ -66,6 +89,7 @@
   "rooms": [
    "bazaar",
    "court",
+   "dawn",
    "nave"
   ]
  },
@@ -79,7 +103,10 @@
    "sheet 13"
   ],
   "rooms": [
+   "ante",
+   "colossus",
    "court",
+   "dawn",
    "nave"
   ]
  },
@@ -95,7 +122,9 @@
   "rooms": [
    "cleft",
    "court",
+   "dawn",
    "hall",
+   "quarry",
    "ring",
    "stepwell",
    "upper"
@@ -112,6 +141,7 @@
   "rooms": [
    "cleft",
    "court",
+   "dawn",
    "hall",
    "stepwell"
   ]
@@ -125,6 +155,8 @@
    "throne"
   ],
   "rooms": [
+   "ante",
+   "colossus",
    "upper"
   ]
  },
@@ -138,7 +170,10 @@
    "sheet 13"
   ],
   "rooms": [
+   "ante",
+   "colossus",
    "court",
+   "dawn",
    "nave"
   ]
  },
@@ -153,6 +188,7 @@
   "rooms": [
    "cleft",
    "court",
+   "dawn",
    "hall",
    "stepwell"
   ]
@@ -167,7 +203,9 @@
   ],
   "rooms": [
    "court",
+   "dawn",
    "hall",
+   "lotus",
    "ring",
    "stepwell",
    "upper"
@@ -184,7 +222,9 @@
   "rooms": [
    "cleft",
    "court",
+   "dawn",
    "hall",
+   "lotus",
    "stepwell",
    "upper"
   ]
@@ -200,7 +240,9 @@
   "rooms": [
    "cleft",
    "court",
+   "dawn",
    "hall",
+   "moon",
    "stepwell"
   ]
  },
@@ -242,8 +284,13 @@
    "earth"
   ],
   "rooms": [
+   "ante",
+   "colossus",
    "court",
+   "dawn",
    "hall",
+   "lotus",
+   "moon",
    "ring",
    "stepwell",
    "upper"
@@ -259,6 +306,7 @@
   ],
   "rooms": [
    "court",
+   "dawn",
    "hall",
    "ring",
    "stepwell",
@@ -274,8 +322,12 @@
    "rahu"
   ],
   "rooms": [
+   "colossus",
    "court",
+   "dawn",
    "hall",
+   "lotus",
+   "star",
    "stepwell",
    "upper"
   ]
@@ -289,8 +341,13 @@
    "teacher"
   ],
   "rooms": [
+   "ante",
+   "colossus",
    "court",
+   "dawn",
    "hall",
+   "lotus",
+   "moon",
    "ring",
    "stepwell",
    "upper"
@@ -307,6 +364,7 @@
   "rooms": [
    "cleft",
    "court",
+   "dawn",
    "hall",
    "ring",
    "stepwell",
@@ -338,14 +396,22 @@
    "sheet 20"
   ],
   "rooms": [
+   "ante",
    "bazaar",
    "cells",
    "cleft",
+   "colossus",
    "court",
+   "dawn",
+   "frieze",
    "hall",
+   "lotus",
    "marble",
+   "moon",
    "nave",
+   "quarry",
    "ring",
+   "star",
    "stepwell",
    "upper",
    "workshop"
@@ -361,7 +427,9 @@
   ],
   "rooms": [
    "court",
+   "dawn",
    "hall",
+   "lotus",
    "ring",
    "stepwell",
    "upper"
@@ -378,7 +446,10 @@
   "rooms": [
    "cleft",
    "court",
+   "dawn",
    "hall",
+   "lotus",
+   "moon",
    "stepwell",
    "upper"
   ]
@@ -392,8 +463,12 @@
    "yogini"
   ],
   "rooms": [
+   "colossus",
    "court",
+   "dawn",
    "hall",
+   "lotus",
+   "moon",
    "stepwell",
    "upper"
   ]

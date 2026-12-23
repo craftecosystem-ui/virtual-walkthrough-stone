@@ -20,7 +20,7 @@ export function carve(Z) {
   const drum = (f) => Math.hypot(f.mid[0] - cx, f.mid[1] - cz) < R + 1.5, outer = (f) => !drum(f), n = W.pieces.length
   let k = 0; for (const f of W.pieces) { f.k = k++; f.great = outer(f) && !f.gap && !f.sill && f.l > 2.7 && f.k % 4 === 1 }
   /* the drum: a high foot, a field of dressed stone, one frieze and an eave */
-  W.around(c, finer(worn([[0, -0.03], [0.24, -0.03], [0.24, 0.3], ...round(0.12, 0.5, 0.13, -80, 80, 4), [0.1, 0.68], [0.14, 0.7], [0.14, 1.16], [0.2, 1.19], [0.2, 1.3], [0, 1.36]], 0.02, 1), 0.71, 1.15, 0.1), { only: drum, step: 0.45, rough: 0.014, thin: 0.012, band: { name: 'ganas', y0: 0.705, y1: 1.155, raise: 0.8 } })
+  W.around(c, finer(worn([[0, -0.03], [0.24, -0.03], [0.24, 0.3], ...round(0.12, 0.5, 0.13, -80, 80, 4), [0.1, 0.68], [0.14, 0.7], [0.14, 1.16], [0.208, 1.19], [0.208, 1.3], [0, 1.36]], 0.02, 1), 0.71, 1.15, 0.1), { only: drum, step: 0.45, rough: 0.014, thin: 0.012, band: { name: 'ganas', y0: 0.705, y1: 1.155, raise: 0.8 } })
   W.around(c, worn([[0, 7.1], [0.14, 7.14], [0.14, 7.24], [0.08, 7.28], [0.08, 8.0], [0.22, 8.08], [0.95, 7.92], [1.5, 7.55, 0.014], [1.54, 7.65, 0.014], [1.36, 7.86], [0.9, 8.3], [0.4, 8.54], [0.4, 8.68], [0.2, 8.74], [0.2, 9.2], [0.3, 9.24], [0.3, 9.36], [0, 9.42]], 0.02, 1), { only: drum, step: 0.8, rough: 0.012, band: [{ name: 'scroll-a', y0: 7.29, y1: 7.98, raise: 0.6 }, { name: 'cornice', y0: 7.88, y1: 8.52, raise: 0 }, { name: 'creeper', y0: 8.75, y1: 9.19, raise: 0 }] })
   /* the wall of shrines: a foot, two strings, a cornice; a great shrine breaks through the lower string */
   W.around(c, finer(worn([[0, -0.03], [0.2, -0.03], [0.2, 0.24], ...round(0.09, 0.4, 0.11, -80, 80, 3), [0.08, 0.54], [0.1, 0.56], [0.1, 0.84], [0.15, 0.87], [0.15, 0.95], [0, 1.0]], 0.018, 1), 0.57, 0.83, 0.09), { only: outer, step: 0.5, rough: 0.014, thin: 0.012, band: { name: 'blocks', y0: 0.565, y1: 0.835, raise: 0.6 } })
@@ -43,7 +43,7 @@ export function carve(Z) {
     if (l < 1.5) continue
     if (f.great) great(c, f, m, k); else if (l > 2.1) { shrineNiche(c, f, m, 1.34, 0.98, STANDING_ONES[(k * 3 + 1) % 8], { deep: 0.46, seed: k, frame: k % 3 ? 2 : 1, head: k % 2 ? 'cusp' : 'flat' }); for (const s of [-1, 1]) vine(c, f, m + s * 0.98, 1.3, 4.3, 0.2, 0, s > 0 ? 'vine-a' : 'vine-b', sandstone, hash(k + s)) } else shrineNiche(c, f, m, 1.5, 0.72, SEATED[(k * 5) % 8], { deep: 0.36, seed: k, frame: 1 })
     // second storey: houses for one, for two, for three
-    if (!f.great) { const g = Math.min(l > 2.4 ? 1 + ((k * 7) % 3) : 1, 3), w = [0.95, 0.72, 0.52][g - 1]; for (let i = 0; i < g; i++) shrineNiche(c, f, m + (i - (g - 1) / 2) * (l - 0.5) / g, 5.62, w, SEATED[(k * 3 + i * 2) % 8], { ...far, deep: 0.34, seed: k + i, gable: false, head: 'flat', fine: 0.036, error: 0.01 }) }
+    if (!f.great) { const g = Math.min(l > 2.4 ? 1 + ((k * 7) % 3) : 1, 3), w = [0.95, 0.72, 0.52][g - 1]; for (let i = 0; i < g; i++) shrineNiche(c, f, m + (i - (g - 1) / 2) * (l - 0.5) / g, 5.62 + (i % 2) * 0.012, w, SEATED[(k * 3 + i * 2) % 8], { ...far, deep: 0.34, seed: k + i, gable: false, head: 'flat', fine: 0.036, error: 0.01 }) }
     // third: horseshoe windows, and little houses between them
     const three = k % 2; for (const s of [-1, 0, 1]) { if (Math.abs(s) * 1.0 > m - 0.45) continue; if ((s === 0) === !!three) kudu(c, f, m + s * 0.95, 8.06, s ? 0.4 : 0.56, { ...far, seed: k * 3 + s, name: s ? null : SEATED[(k * 5 + 3) % 8] }); else { const [x, z] = f.xz(m + s * 0.95, 0.03); house(c, x, z, 8.06, 0.74, f.F, s ? 1 : 1.25) } }
   }

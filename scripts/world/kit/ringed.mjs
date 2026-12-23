@@ -44,7 +44,7 @@ export function about(C) {
         if (!f.gap || f.top < this.y1 - 0.02) f.wall(c, f.gap ? f.top : this.y0, this.y1, mat, { step }); if (!f.gap || f.theirs) continue; const d = -0.16
         if (this.out ? f.first : f.last) c.quad(f.at(0, this.y0, 0), f.at(0, this.y0, d), f.at(0, f.top, d), f.at(0, f.top, 0), mat); if (this.out ? f.last : f.first) c.quad(f.at(f.l, this.y0, d), f.at(f.l, this.y0, 0), f.at(f.l, f.top, 0), f.at(f.l, f.top, d), mat)
         if (f.top < this.y1 - 0.02) c.quad(f.at(0, f.top, d), f.at(f.l, f.top, d), f.at(f.l, f.top, 0), f.at(0, f.top, 0), mat)
-        if (this.out) c.quad(f.at(0, this.y0, 0), f.at(f.l, this.y0, 0), f.at(f.l, this.y0, d), f.at(0, this.y0, d), 4)
+        if (this.out) c.quad(f.at(0, this.y0 - 0.009, 0), f.at(f.l, this.y0 - 0.009, 0), f.at(f.l, this.y0 - 0.009, d), f.at(0, this.y0 - 0.009, d), 4)
       }
     }
     corners() { return this.pieces.map((p) => on(this.r, p.a)) }

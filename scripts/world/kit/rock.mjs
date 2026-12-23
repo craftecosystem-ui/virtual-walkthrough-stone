@@ -10,7 +10,7 @@ const broken = (s, per, m, k) => { const n = Math.max(1, Math.round(per / m)), x
  * A wall of it along a line. at(s, d, y): the place s metres along, d metres out of the rock; s0, s1: from where to where; top(s): how high the ground lies there; from(s): where it
  * begins; wild(s): how far it is broken back; lean: how much further back each bed lies. `step`: metres between its points along the line. closed: the line comes back to its beginning.
  */
-export function crag(c, at, s0, s1, { y0, top, from = () => y0, wild = () => 1, seed = 1, step = 0.55, lean = 0.06, thick = [0.45, 1.5], mat = ashlar, closed = false, thin = 0.012, brow = 0.45 }) {
+export function crag(c, at, s0, s1, { y0, top, from = () => y0, wild = () => 1, seed = 1, step = 0.55, lean = 0.06, thick = [0.45, 1.5], mat = ashlar, closed = false, thin = 0.012, brow = 0.45, cap = null }) {
   const n = Math.max(2, Math.round((s1 - s0) / step)), per = s1 - s0, S = (i) => s0 + (per * i) / n, H = [...Array(n + 1)].map((_, i) => top(S(closed && i === n ? 0 : i))), max = Math.max(...H), rows = [[y0, 0, 0.08]]; let y = y0
   for (let b = 0; y < max - 0.4; b++) { const t = thick[0] + hash(seed * 3.7 + b * 11.3) ** 1.3 * (thick[1] - thick[0]); rows.push([y + 0.05, b, 0], [y + t * 0.3, b, 0.17], [y + t * 0.7, b, 0.22], [y + t * 0.95, b, 0.12]); y += t }
   const beds = rows.at(-1)[1], m = rows.length + 1, k0 = seed * 97
@@ -20,7 +20,11 @@ export function crag(c, at, s0, s1, { y0, top, from = () => y0, wild = () => 1, 
   const spot = (i, j) => { const q = cols[i]; if (j === 0) return [q.lo, 0]; if (j === m) return [q.hi, m]; if (j === m - 1) return [Math.max(q.lo + 0.02, q.cap + 0.05), j]; const e = Math.max(q.j0, Math.min(q.j1, j)); return [Math.max(q.lo + 0.005, Math.min(q.cap, q.v[e])), e] }, h = (i, j) => spot(i, j)[0]
   const put = (i, j) => { const ii = closed && i === n ? 0 : i, { s } = cols[ii], [v, e] = spot(ii, j), end = !closed && (i === 0 || i === n); if (j === m || end) return at(s, 0, v); if (j === m - 1) return at(s, brow * (0.2 + 0.9 * soft(s, per, 4.5, k0 + 71) + 0.5 * broken(s, per, 1.9, k0 + 73)) * Math.min(1, wild(s) * 1.4), v); if (j === 0) return at(s, 0.04, v); const [, b, lip] = rows[e], near = Math.min(1, 0.3 + (v - from(s)) / 0.5); return at(s, -(back(s, b) * wild(s) + lip + lean * b * Math.min(1, 5 / (beds + 1))) * near, v) }
   const same = (i, j) => { const [a, ea] = spot(i, j), [b, eb] = spot(i, j + 1); return ea === eb && Math.abs(a - b) < 1e-6 }
-  c.patch((_, __, i, j) => put(i, j), n, m, mat, { flip: true, thin, skip: (i, j) => same(i, j) && same(i + 1, j), orn: (i, j) => [S(i) / 6.4, 0.003 + 0.994 * tri((h(i, j) - y0) / 6.4), 15, 1] })
+  const lay = (i0, i1, stone, skip) => c.patch((_, __, i, j) => put(i0 + i, j), i1 - i0, m, stone, { flip: true, thin, skip: (i, j) => (same(i0 + i, j) && same(i0 + i + 1, j)) || skip(i0 + i, j), orn: (i, j) => [S(i0 + i) / 6.4, 0.003 + 0.994 * tri((h(i0 + i, j) - y0) / 6.4), 15, 1] })
+  if (!cap) return lay(0, n, mat, () => false)
+  // the bleached crust of the mountain hangs down over the fresh rock, bed by bed and joint by joint
+  const far = cols.map((q) => cap.deep(q.s)), crust = (i, j) => { const q = cols[i], [v, e] = spot(i, j), b = rows[Math.min(e, rows.length - 1)][1]; return far[i] > 0 && (j === m - 1 || v > q.hi - far[i] * (0.35 + 0.9 * broken(q.s, per, 3.1, k0 + b * 41 + 7))) }, any = [...Array(n)].map((_, i) => far[i] > 0)
+  for (let a = 0, b; a < n; a = b) { for (b = a + 1; b < n && any[b] === any[a]; ) b++; if (any[a]) lay(a, b, cap.mat, (i, j) => !crust(i, j)); lay(a, b, mat, any[a] ? crust : () => false) }
 }
 /** The sheet does not repeat upwards: over its head it runs down again. */
 const tri = (v) => { const q = wrap(v, 2); return q > 1 ? 2 - q : q }
