@@ -27,7 +27,7 @@
   "cham-king": {"w":0.889,"h":1.75,"d":0.832,"triangles":47992,"bytes":668756},
   "cinerary-box": {"w":0.838,"h":0.8,"d":0.684,"triangles":48000,"bytes":651824},
   "column-base": {"w":1.101,"h":1.5,"d":1.08,"triangles":47995,"bytes":652388},
-  "corbridge-sol": {"w":1.375,"h":1.25,"d":0.21,"triangles":49123,"bytes":601380},
+  "corbridge-sol": {"w":1.382,"h":1.25,"d":0.144,"triangles":49124,"bytes":607456},
   "cosmic-buddha": {"w":0.839,"h":2,"d":0.418,"triangles":47994,"bytes":809980},
   "cycladic-figure": {"w":0.356,"h":1.4,"d":0.203,"triangles":48000,"bytes":454940},
   "dancing-ganesha": {"w":0.706,"h":1.7,"d":0.551,"triangles":48000,"bytes":753732},
