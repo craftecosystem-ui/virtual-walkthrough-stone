@@ -27,4 +27,4 @@ export function eye(p: Perch, a: Air): [number, number, number] {
   const y = (a.yaw * Math.PI) / 180, d = (a.down * Math.PI) / 180, r = Math.cos(d) * a.far; return [p.mid[0] - Math.sin(y) * r, p.mid[1] + Math.sin(d) * a.far, p.mid[2] + Math.cos(y) * r]
 }
 /** The one nearest to where the visitor stands. */
-export const perchFor = (zone: ZoneId): PerchId => (zone === 'stepwell' || zone === 'frieze' || zone === 'colossus' || zone === 'star' ? 'well' : 'tower')
+export const perchFor = (zone: ZoneId): PerchId => (['stepwell', 'cells', 'frieze', 'ante', 'colossus', 'star', 'dawn', 'moon'].includes(zone) ? 'well' : 'tower')

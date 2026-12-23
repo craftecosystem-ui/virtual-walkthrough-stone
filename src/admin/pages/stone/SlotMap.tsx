@@ -1,10 +1,10 @@
 /** The building from above, one dot per place. Click a dot to stand the piece there; taken places say by whom. */
 import { outline, type Shape } from '../../../stone/world/outline'
-import { C1, LAYOUT, SLOTS, TIERS } from '../../../stone/world/plan'
+import { C1, LAYOUT, SLOTS, TIERS, WATERS } from '../../../stone/world/plan'
 import type { StonePiece } from '../../../stone/content/types'
 
 /** The rooms that are drawn; the tower is solid but for its sanctum. */
-const VIEW = '-100 -192 220 252', ROOMS = ['ring', 'court', 'hall', 'nave', 'marble', 'workshop', 'bazaar', 'stepwell', 'frieze', 'colossus', 'star', 'dome'].map((id) => LAYOUT.rooms.find((r) => r.id === id)!), TOWER = LAYOUT.rooms.find((r) => r.id === 'sanctum')!.drawn!
+const VIEW = '-114 -202 236 262', ROOMS = ['ring', 'court', 'hall', 'nave', 'marble', 'workshop', 'bazaar', 'stepwell', 'frieze', 'colossus', 'star', 'dome', 'dawn', 'moon', 'quarry', 'lotus', 'ante', ...[...Array(9)].map((_, k) => `cell${k + 1}`)].map((id) => LAYOUT.rooms.find((r) => r.id === id)!), TOWER = LAYOUT.rooms.find((r) => r.id === 'sanctum')!.drawn!
 /** The Upper Walk lies right over the Ambulatory, so it is drawn by itself beside the building: where its middle is, and how small. */
 const UP = { x: -76, z: -168, k: 0.42, rooms: LAYOUT.rooms.filter((r) => r.zone === 'upper') }
 const onMap = (s: { x: number; z: number; zone: string }) => (s.zone === 'upper' ? { x: UP.x + (s.x - C1[0]) * UP.k, z: UP.z + (s.z - C1[1]) * UP.k } : s)
@@ -21,6 +21,7 @@ export function SlotMap({ pieces, current, value, onPick }: { pieces: StonePiece
         {ROOMS.map((r) => <Outlined key={r.id} shape={r.shape} rx={1} />)}
         <Outlined className="solid" shape={TOWER} />
         <Outlined className="water" shape={TIERS[0]} />
+        {WATERS.map((w) => <Outlined key={w.id} className="water" shape={w.shape(0)} />)}
         <g transform={`translate(${UP.x - C1[0] * UP.k} ${UP.z - C1[1] * UP.k}) scale(${UP.k})`}><title>One storey up: the Upper Walk</title>{UP.rooms.map((r) => <Outlined key={r.id} shape={r.shape} />)}</g>
       </g>
       {SLOTS.map((s) => {

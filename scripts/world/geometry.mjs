@@ -6,6 +6,7 @@ import * as P from '../../src/stone/world/plan.ts'
 import { Chunk } from './kit/chunk.mjs'
 import { terrain } from './kit/land.mjs'
 import { carve as bazaar } from './rooms/bazaar.mjs'
+import { carve as cells } from './rooms/cells.mjs'
 import { carve as cleft } from './rooms/cleft.mjs'
 import { carve as colossus } from './rooms/colossus.mjs'
 import { carve as court } from './rooms/court.mjs'
@@ -47,6 +48,7 @@ const ROOMS = [
   ['terrain', rim],
   ['cleft', gate],
   ['stepwell', stepwell],
+  ['cells', cells],
 ]
 
 /** Every room's stone. `plain`: rooms whose carving no longer fits the plan, left out here (stones.mjs builds those from the plan itself). */

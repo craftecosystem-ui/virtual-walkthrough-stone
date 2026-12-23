@@ -71,7 +71,7 @@ For each new room, in this order. **T**: TypeScript stops you if it is missing. 
 - [ ] Map: a name lands by itself; by hand in `AT` of `plan2d.ts` if something stands in the middle **t** (names that overlap). A new `level` makes a new sheet, which the map shows to whoever stands on it, and a button for it: its name is `map.floor.<level>` in three languages **t**
 - [ ] `ui/seals.ts`: a seal for the passport **t**, and the number of seals in `docs/MUSEUM.md`
 - [ ] Home page (`app/page.tsx`): its words in `TEXT` **–**, and a real picture taken by `docs/tools/capture-landing.mjs`, which writes `captured.json` **–**
-- [ ] “Fifteen places”: `README.md` and its picture, `docs/MUSEUM.md`, `docs/DESIGN.md`, `content/film.ts` and that line in `hi.ts` and `bn.ts`, the head of `plan.ts` **–**
+- [ ] The number of places: `README.md` and its picture (they speak of the museum that is online, so with the release), `docs/MUSEUM.md`, `docs/DESIGN.md`, `content/film.ts` and that line in `hi.ts` and `bn.ts`, the head of `plan.ts` **–**
 - [ ] `/guide`, the list of rooms and the search follow `ZONES` by themselves
 
 **Ways to see it**
@@ -98,7 +98,6 @@ of rock to every neighbour; and it prints what is still due, by stage. Where sta
 | Bridge | piers 2.2 × 1.4 | the same line, width and places; piers 0.84 × 0.68 with brackets, a deck 0.42 thick, pierced parapets | one sees the court through it |
 | Rim | an even slope | the same terrace; its shoulder goes down in broken beds | rock, not a cone |
 | Doors | the Cleft's 7 high | 6.4 | the ceiling of the Ambulatory, 6.4 in the drawing too |
-| Hall, Descent, reliefs, Colossus, Star Chamber | new shapes | those of today, moved north | stages 4 and 5 |
 
 **The door of the Ambulatory keeps its secret on purpose.** Coming out of the Cleft one sees the tower fill the opening, but neither its top nor the
 sky: those are held back until one steps into the court. It is not a fault of the lintel's height, and is not to be “mended”.
@@ -125,6 +124,27 @@ sky: those are held back until one steps into the court. It is not a fault of th
 | Seen from above | ✓ | ✓ |
 | Studio's map | ✓ | the Upper Walk, with its nine new stands, is drawn by itself beside the building, for it lies right over the Ambulatory |
 | `scripts/look/*.mjs` views | open: their places are still those of the plan before | open |
+
+## The northern half (stages 4, 5 and 6)
+
+`src/stone/world/north.ts` holds it, `plan.ts` takes it in; `scripts/world/plain-north.ts` cuts its plain volumes. Shapes, axes, doors and heights are those of the
+drawing, and `stone-least.test.ts` has nothing left that is still due. Where it goes beyond the drawing:
+
+| Where | Drawn | Built | Why |
+|---|---|---|---|
+| Hall of Pillars | 11 m high | the same, and a corbelled dome of nine courses up to 17.6 over its middle | the great thing of the hall, hidden until one stands between the pillars |
+| Star Chamber | a dome | eleven courses, ring within ring, up to the eye | |
+| Descent, crossing stairs | a pair on every face | 150 flights; the two faces beside the main flight carry one on tiers 1 to 3 and none on the lowest two, where nothing is left of them but a corner | the main flight takes their room |
+| Descent, lowest flights | the same steep run | 49 to 54 degrees on tiers 4 and 5, 32 to 53 above | as at Chand Baori |
+| The dive | a ledge | a tongue of rock 8 m long in the middle of the ledge, parting the fall, and a lane of deep water under it | from the ledge itself one would strike the tiers |
+| Pool | a bed at -20 | the same, with a shelf at -15 all round to stand on | swimmers get out anywhere |
+| Dark Room | part of the way to the Colossus | a place of its own (`ante`) with its own name, sound and seal | |
+| Quarry | an open wedge | blocks in rows, hollows where blocks were lifted, benches in the rock above | not a bare box |
+| Lotus Court | an open wedge | blind arches, small windows above, two trees, benches in the rock | the same |
+| Moon courts, Colossus | walls | blind arches and small upper arches | the same |
+
+Empty stands, for the coordinator to fill: `EMPTY_NORTH` (`cell-1` to `cell-9`, `quarry-1` to `-5`, `dawn-1` to `-3`, `moon-1` to `-3`).
+The Hindi and Bengali names and lines of the six new places are drafts. Pictures for the home page need the carved rooms.
 
 ## What still takes the ground floor for granted
 

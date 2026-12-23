@@ -18,7 +18,7 @@ export interface Palace { pos: Float32Array; idx: Uint32Array; own: string[] }
 const LEAF = 0.1
 function volumes(): Palace {
   // cut once for all the tests of a run: the same plan gives the same stone
-  const key = createHash('sha1'); for (const f of ['src/stone/world/plan.ts', 'src/stone/world/layout.ts', 'src/stone/world/outline.ts', 'scripts/world/plain.ts']) key.update(fs.readFileSync(f)); const file = path.join(os.tmpdir(), `stone-plain-${key.digest('hex').slice(0, 16)}-${LEAF}`)
+  const key = createHash('sha1'); for (const f of ['src/stone/world/plan.ts', 'src/stone/world/base.ts', 'src/stone/world/north.ts', 'scripts/world/plain-north.ts', 'src/stone/world/layout.ts', 'src/stone/world/outline.ts', 'scripts/world/plain.ts']) key.update(fs.readFileSync(f)); const file = path.join(os.tmpdir(), `stone-plain-${key.digest('hex').slice(0, 16)}-${LEAF}`)
   if (!fs.existsSync(file + '.json')) { const p = plain({ leaf: LEAF }), part = `${file}.${process.pid}`, runs: [string, number][] = []; for (const z of p.own) if (runs.at(-1)?.[0] === z) runs.at(-1)![1]++; else runs.push([z, 1]); fs.writeFileSync(part, new Uint8Array(p.pos.buffer)); fs.renameSync(part, file + '.bin'); fs.writeFileSync(part, JSON.stringify(runs)); fs.renameSync(part, file + '.json') }
   const raw = fs.readFileSync(file + '.bin'), pos = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)), own = (JSON.parse(fs.readFileSync(file + '.json', 'utf8')) as [string, number][]).flatMap(([z, n]) => Array<string>(n).fill(z))
   return { pos, idx: Uint32Array.from({ length: pos.length / 3 }, (_, i) => i), own }

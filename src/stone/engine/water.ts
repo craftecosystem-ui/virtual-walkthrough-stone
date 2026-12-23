@@ -8,6 +8,8 @@ import { FALL, poolAt, POOLS, WELL, type Pool } from '../world/plan'
 import { onMoment, type Moment } from './events'
 import { DROP_FS, DROP_VS, PRINT_FS, PRINT_VS } from './shaders'
 import type { Engine } from './engine'
+/** Water wide enough for its sheet to move with whoever is in it; the two bowls under the falls are not. */
+const WIDE = POOLS.filter((p) => !p.id.startsWith('bowl'))
 
 type U = Record<string, THREE.IUniform>
 const N = 256, DROPS = 10, BITS = 420, PRINTS = 40, STEP = 1 / 60
@@ -96,8 +98,8 @@ export class Water {
   }
   /** Keep the moving sheet on the pool at hand; a new pool starts calm. */
   private follow(x: number, y: number, z: number) {
-    let q = poolAt(x, z, y); if (!q) { let d = 26; for (const p of POOLS.slice(0, 2)) { const k = Math.max(Math.abs(x - p.x), Math.abs(z - p.z)) - p.half; if (k < d) { d = k; q = p } } }
-    if (q === this.pool || (q && q !== POOLS[0] && q !== POOLS[1])) return; this.pool = q; this.queue.length = 0
+    let q = poolAt(x, z, y); if (!q) { let d = 26; for (const p of WIDE) { const k = Math.max(Math.abs(x - p.x), Math.abs(z - p.z)) - p.half; if (k < d) { d = k; q = p } } }
+    if (q === this.pool || (q && !WIDE.includes(q))) return; this.pool = q; this.queue.length = 0
     const gl = this.e.gl, was = gl.getRenderTarget(); for (const t of [this.a, this.b]) { gl.setRenderTarget(t); gl.setClearColor(0, 0); gl.clear() } gl.setRenderTarget(was)
     if (q) { (this.u.uSimBox.value as THREE.Vector4).set(q.x, q.z, q.half, q.y); this.mat.uniforms.uHalf.value = q.half; this.mat.uniforms.uRing.value = q === POOLS[0] ? 10.5 : 0 } else (this.u.uSimBox.value as THREE.Vector4).set(0, 0, 0, -999)
   }

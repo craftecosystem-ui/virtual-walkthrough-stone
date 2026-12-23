@@ -9,8 +9,8 @@ import type { ZoneId } from '../world/plan'
 export const HEARD = ['falls', 'threads', 'wind', 'birds', 'crickets', 'rain', 'flame', 'quiet', 'splash', 'swim', 'wade', 'under', 'land', 'wings', 'find', 'tool'] as const
 export type Heard = (typeof HEARD)[number]
 /** Rooms with the sky over them. */
-const OPEN: readonly ZoneId[] = ['cleft', 'court', 'stepwell', 'rim', 'colossus'], ROOM: Partial<Record<ZoneId, Heard>> = { stepwell: 'falls', court: 'threads', cleft: 'wind', rim: 'wind', colossus: 'wind', sanctum: 'flame', ring: 'threads', upper: 'threads' }
-const CHIRP: readonly ZoneId[] = ['cleft', 'court', 'stepwell', 'upper']
+const OPEN: readonly ZoneId[] = ['cleft', 'court', 'stepwell', 'rim', 'colossus', 'dawn', 'moon', 'quarry', 'lotus'], ROOM: Partial<Record<ZoneId, Heard>> = { stepwell: 'falls', court: 'threads', cleft: 'wind', rim: 'wind', colossus: 'wind', dawn: 'wind', moon: 'wind', quarry: 'wind', lotus: 'wind', cells: 'falls', sanctum: 'flame', ring: 'threads', upper: 'threads' }
+const CHIRP: readonly ZoneId[] = ['cleft', 'court', 'stepwell', 'upper', 'dawn', 'moon', 'quarry', 'lotus']
 /** What a room sounds like as one comes in. */
 export function ofRoom(zone: ZoneId, hour: Hour, rain: boolean): Heard[] {
   const open = OPEN.includes(zone), out: Heard[] = [ROOM[zone] ?? 'quiet']

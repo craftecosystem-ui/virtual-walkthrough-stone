@@ -1,0 +1,23 @@
+/** Rock as it was found over what the masons dressed: level beds of the same stone, each weathered back by itself and broken along its joints, the uppermost standing out over the others. */
+import { ashlar } from './stone.mjs'
+import { hash } from './vec.mjs'
+
+const wrap = (x, n) => ((x % n) + n) % n
+/** Slow waves and sharp breaks along a way `per` metres long: `n` of them on it; the same at its end as at its beginning. */
+const soft = (s, per, m, k) => { const n = Math.max(1, Math.round(per / m)), x = (s / per) * n, a = Math.floor(x), t = x - a, u = t * t * (3 - 2 * t); return hash(wrap(a, n) * 7.3 + k) * (1 - u) + hash(wrap(a + 1, n) * 7.3 + k) * u }
+const broken = (s, per, m, k) => { const n = Math.max(1, Math.round(per / m)), x = (s / per) * n + 0.35 * soft(s, per, m, k + 9); return hash(wrap(Math.floor(x), n) * 5.9 + k) }
+/**
+ * A wall of it along a line. at(s, d, y): the place s metres along, d metres out of the rock; s0, s1: from where to where; top(s): how high the ground lies there; from(s): where it
+ * begins; wild(s): how far it is broken back; lean: how much further back each bed lies. `step`: metres between its points along the line. closed: the line comes back to its beginning.
+ */
+export function crag(c, at, s0, s1, { y0, top, from = () => y0, wild = () => 1, seed = 1, step = 0.55, lean = 0.06, thick = [0.45, 1.5], mat = ashlar, closed = false, thin = 0.012, brow = 0.45 }) {
+  const n = Math.max(2, Math.round((s1 - s0) / step)), per = s1 - s0, S = (i) => s0 + (per * i) / n, H = [...Array(n + 1)].map((_, i) => top(S(closed && i === n ? 0 : i))), max = Math.max(...H), rows = [[y0, 0, 0.08]]; let y = y0
+  for (let b = 0; y < max - 0.4; b++) { const t = thick[0] + hash(seed * 3.7 + b * 11.3) ** 1.3 * (thick[1] - thick[0]); rows.push([y + 0.05, b, 0], [y + t * 0.3, b, 0.17], [y + t * 0.7, b, 0.22], [y + t * 0.95, b, 0.12]); y += t }
+  const beds = rows.at(-1)[1], m = rows.length + 1, k0 = seed * 97
+  const back = (s, b) => (0.05 + 0.6 * soft(s, per, 6.5, k0 + b * 31) + 0.5 * broken(s, per, 2.9, k0 + b * 17 + 3) + 0.22 * broken(s, per, 1.2, k0 + b * 23 + 5) + 1.1 * Math.max(0, broken(s, per, 4.7, k0 + b * 13 + 1) - 0.72) / 0.28)
+  const h = (i, j) => { const s = S(closed && i === n ? 0 : i), lo = from(s), hi = H[i]; if (j === 0) return lo; if (j === m) return hi; if (j === m - 1) return Math.max(lo + 0.002 * j, hi - 0.35 - 0.4 * soft(s, per, 3, k0 + 79)); const [q, b] = rows[j], v = q + 0.5 * (soft(s, per, 9, k0 + b * 13) - 0.5) * Math.min(1, (q - y0) / 2); return Math.max(lo + 0.002 * j, Math.min(hi - 0.4 - 0.4 * soft(s, per, 3, k0 + 79) - 0.002 * (m - j), v)) }
+  const put = (i, j) => { const ii = closed && i === n ? 0 : i, s = S(ii), v = h(i, j), end = !closed && (i === 0 || i === n); if (j === m || end) return at(s, 0, v); if (j === m - 1) return at(s, brow * (0.2 + 0.9 * soft(s, per, 4.5, k0 + 71) + 0.5 * broken(s, per, 1.9, k0 + 73)) * Math.min(1, wild(s) * 1.4), v); if (j === 0) return at(s, 0.04, v); const [, b, lip] = rows[j], near = Math.min(1, 0.3 + (v - from(s)) / 0.5); return at(s, -(back(s, b) * wild(s) + lip + lean * b * Math.min(1, 5 / (beds + 1))) * near, v) }
+  c.patch((_, __, i, j) => put(i, j), n, m, mat, { flip: true, thin, skip: (i, j) => Math.max(h(i, j + 1) - h(i, j), h(i + 1, j + 1) - h(i + 1, j)) < 0.006, orn: (i, j) => [S(i) / 6.4, 0.003 + 0.994 * tri((h(i, j) - y0) / 6.4), 15, 1] })
+}
+/** The sheet does not repeat upwards: over its head it runs down again. */
+const tri = (v) => { const q = wrap(v, 2); return q > 1 ? 2 - q : q }

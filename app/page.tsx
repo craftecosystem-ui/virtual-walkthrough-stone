@@ -23,21 +23,27 @@ const TEXT: Record<string, { text: string; wide?: boolean }> = {
   court: { text: 'A tower thirty-one metres high, with no foundations: everything round it was cut away, in the shape of a star. A moat to swim in stands round its foot.' },
   ring: { text: 'A gallery bent all the way round the court. The tower shows between its openings, and every room of the mountain has its door here.' },
   upper: { text: 'The same circle one storey up, open to the court, with a bridge of stone across to the tower.' },
-  hall: { text: 'Sixty-four pillars left standing in the dark, with sculpture from India and its neighbours between them.' },
+  hall: { text: 'Sixty-four pillars left standing in three rings under a dome, with sculpture from India and its neighbours between them.' },
   nave: { text: 'A long vaulted room cut to look like timber. In the evening the low sun comes down its whole length.' },
   marble: { text: 'White marble set with coloured stone, bent in a crescent, for sculpture from the Nile to the Atlantic.' },
-  stepwell: { wide: true, text: 'Five terraces go down to a deep green pool, and a river falls over the cliff to meet it. Dive in.' },
+  stepwell: { wide: true, text: 'A star sinks into the rock in five terraces, with small stairs crossing on its faces, down to deep green water. A river falls over the cliff to meet it. Climb behind it, and dive in.' },
   workshop: { text: 'Where stone is worked: a block split along wedges, a figure coming out of it, a flower set into marble.' },
   bazaar: { text: 'The workshop’s own carvings, to walk round, and to buy.' },
   sanctum: { text: 'Inside the tower. One flame, one figure.' },
   rim: { text: 'The top of the mountain, and seventeen kilometres of surveyed canyon country beyond it.' },
-  frieze: { text: 'Sixteen great panels run down two long walls, carved again from works in this museum, in relief that the light brings out.' },
+  frieze: { text: 'Sixteen great panels run along two curved walls, carved again from works in this museum, in relief that the light brings out.' },
   colossus: { wide: true, text: 'A court open to the sky, cut for one figure as tall as a house, turned to the evening sun.' },
+  ante: { text: 'A small dark room with one lamp. Wait until you can see; then the last door opens on the Colossus.' },
+  dawn: { text: 'A court bent like a new moon beside the Hall of Pillars, with a pool of the same shape, open to the morning.' },
+  moon: { text: 'Its twin on the other side of the hall, for the evening and the night.' },
+  quarry: { text: 'Between the Nave and the Workshop, blocks still stand where they were cut and never fetched.' },
+  lotus: { text: 'A quiet court behind the Bazaar: a star of water, and one lotus of stone in it.' },
+  cells: { text: 'Nine small rooms in the wall of the walk round the pool, each made for a single work.' },
   star: { text: 'A round room under a dome of gold stars. At midday the sun comes through its eye and rests on the sun god.' },
 }
 const ORDER = Object.keys(TEXT), place = (id: string) => (ORDER.indexOf(id) + 1 || 99)
 const ROOMS = [...ZONES].sort((a, b) => place(a.id) - place(b.id)).map((z) => ({ id: z.id, name: z.name, text: TEXT[z.id]?.text ?? `${z.line}.`, wide: TEXT[z.id]?.wide }))
-const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'][ZONES.length] ?? ZONES.length
+const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one'][ZONES.length] ?? ZONES.length
 interface Feature { id: string; title: string; body: string; image: string; pair?: { image: string; labels: [string, string] }; large?: boolean; link?: { href: string; label: string } }
 const FEATURES: Feature[] = [
   { id: 'film', large: true, title: 'A film through the mountain', body: 'Sit back and be carried from the canyon to the falls, with captions that can be read aloud. Pause it, move along it, or step out and walk from wherever it has brought you.', image: 'f-film', link: { href: '/gallery?autostart&tour', label: 'Start the film' } },
@@ -52,7 +58,7 @@ const FEATURES: Feature[] = [
   { id: 'light', title: 'Your own hour of the day', body: 'The mountain opens in the light outside your window. Take hold of the sun and draw it along its curve to see evening come down the Nave.', image: 'hero-gold', pair: { image: 'hero-night', labels: ['Evening', 'Night'] } },
   { id: 'lamp', title: 'A lamp in the dark', body: 'Carry a lamp through the halls at night, and hold it close to a carving to bring out its depth.', image: 'f-lamp' },
   { id: 'india', title: 'Where the stone comes from', body: 'A map of India stands in relief on the wall of the court, with a stud for each place whose carving is shown here.', image: 'f-india' },
-  { id: 'views', title: 'Fourteen views to stand in', body: 'Photo mode takes you to the best places in the best light, from rain in the court to the ringed dome, and puts yours back when you leave.', image: 'f-views' },
+  { id: 'views', title: 'Eighteen views to stand in', body: 'Photo mode takes you to the best places in the best light, from rain in the court to the ringed dome, and puts yours back when you leave.', image: 'f-views' },
   { id: 'passport', large: true, title: 'Seals cut in stone', body: 'Everything you finish leaves a seal in your passport. Save the page as a picture.', image: 'f-passport' },
   { id: 'photo', large: true, title: 'Photographs worth keeping', body: 'Hold still and the light is traced again from exactly where you stand, bounce by bounce.', image: 'f-photo' },
 ]
