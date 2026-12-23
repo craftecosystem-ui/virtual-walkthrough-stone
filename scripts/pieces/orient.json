@@ -34,5 +34,8 @@
  "malachite-vessel": [180],
  "shang-jade": [25],
  "toledo-mihrab": [0, -8],
- "rahu": [0, 5.7]
+ "rahu": [0, 5.7],
+ "teocalli": [-90],
+ "wahibre-stela": [0, -9.5, 2],
+ "corbridge-sol": [0, 29]
 }
