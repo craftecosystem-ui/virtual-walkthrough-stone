@@ -3,13 +3,16 @@
  * There are no engine lights: two sun maps drawn once, bounced light traced offline into the vertices, the sky a photograph
  * whose own sun and brightness light the stone. The number of compiled programs is fixed, so nothing stalls on a walk.
  */
-import { COLOSSUS, COURT, FALL, FRIEZE, HALL, JALI, MARBLE, MONO, NAVE, NAVE_BEAM, inWing, SIDE, STAR, SUN_DAY, SUN_GOLD, WELL, WINDOW } from '../world/plan'
+import { C2, COURT, FALL, FRIEZE, HALL, JALI, JALIS, MARBLE, MONO, NAVE, NAVE_BEAM, inWing, PANELS, SIDE, STAR, SUN_DAY, SUN_GOLD, WELL, WINDOW } from '../world/plan'
 import skies from '../world/skies.json'
 
 const f = (n: number) => (Number.isInteger(n) ? `${n}.` : n.toFixed(5))
 const v3 = (v: readonly number[]) => `vec3(${v.map(f).join(',')})`
 /** The Bazaar's own axes: from the middle of the court out along the street, and across it. */
 const MARKET = (() => { const c = inWing('bazaar', 0), a = inWing('bazaar', 1), b = inWing('bazaar', 0, 1); return { c, out: [a[0] - c[0], a[1] - c[1]], side: [b[0] - c[0], b[1] - c[1]] } })()
+/** The middle of the round hall, and the way out through the two screens of one quarter of it. */
+const HC = `vec2(${HALL.c.map(f).join()})`, SCREENS = JALIS.filter((j) => j.out[0] > 0 && j.out[1] > 0).map((j) => `vec2(${j.out.map(f).join()})`).join()
+const BAY = (FRIEZE.a1 - FRIEZE.a0) / FRIEZE.bays, CHORD = Math.cos((BAY * Math.PI) / 360)
 export const HEAD = `precision highp float;precision highp int;precision highp sampler2DArray;precision highp sampler2DShadow;\n#define LITE 1\n#define PHOTO 0\n#define MAPPED 0\n#define SHEETS 0\n`
 
 /** Light shared by stone, sculpture and water. uW = weights of day, evening, night (they sum to 1). */
@@ -55,12 +58,14 @@ float s=soft(m,p);return s>0.?s*gather(w,l):0.;}
 float naveBeam(vec3 w){if(w.x<${f(WINDOW.x + 1)})return 0.;vec2 a=w.yz+BEAM.yz*(${f(WINDOW.x)}-w.x)/BEAM.x,b=w.yz+BEAM.yz*(${f(NAVE.x0)}-w.x)/BEAM.x,c=vec2(${f(WINDOW.y)},${f(WINDOW.z)});float q=max(length(a-c),w.x>${f(NAVE.x0)}?length(b-c):0.);return .12*smoothstep(${f(WINDOW.r + 0.5)},${f(WINDOW.r - 1.1)},q);}
 /** In the nave and its window: there the evening comes in by that alone. */
 bool inNave(vec3 w){return w.x>${f(WINDOW.x + 1.5)}&&w.x<${f(NAVE.x1 + 3)}&&abs(w.z-(${f(NAVE.zc)}))<${f(NAVE.half + 2.6)}&&w.y<14.5;}
-/** Daylight through the hall's carved screens: the lattice itself is the mask, softer the further it has fallen. */
-float jali(vec3 w,out vec3 l){float s=sign(w.x),run=${f(HALL.x)}-abs(w.x);l=normalize(vec3(s,${f(JALI.slope)},0.));if(w.z>${f(HALL.z0)}||w.z<${f(HALL.z1)}||run<-.1||run>14.)return 0.;
-float y=w.y+run*${f(JALI.slope)},z=min(abs(w.z-(${f(JALI.z[0])})),abs(w.z-(${f(JALI.z[1])})));float dz=abs(w.z-(${f(JALI.z[0])}))<abs(w.z-(${f(JALI.z[1])}))?w.z-(${f(JALI.z[0])}):w.z-(${f(JALI.z[1])});
-float k=.03+run*.012,win=smoothstep(${f(JALI.half)}+k,${f(JALI.half)}-k,z)*smoothstep(${f(JALI.y0)}-k,${f(JALI.y0)}+k,y)*smoothstep(${f(JALI.y1)}+k,${f(JALI.y1)}-k,y);if(win<=0.)return 0.;
+/** Daylight through the hall's carved screens: the lattice itself is the mask, softer the further it has fallen. Each quarter of the hall has two, and the light of one never crosses into the next quarter. */
+const vec2 OUT[2]=vec2[2](${SCREENS});
+float jali(vec3 w,out vec3 l){l=vec3(0.,1.,0.);vec2 p=w.xz-${HC};if(w.y>${f(JALI.y1 + 0.2)}||dot(p,p)>${f((HALL.r + 0.4) ** 2)}||dot(p,p)<${f((HALL.r - 14.5) ** 2)})return 0.;vec2 g=vec2(p.x<0.?-1.:1.,p.y<0.?-1.:1.),q=p*g;float all=0.;vec3 m=vec3(0.);
+for(int i=0;i<2;i++){float run=${f(HALL.r)}-dot(q,OUT[i]),dz=q.x*OUT[i].y-q.y*OUT[i].x,y=w.y+run*${f(JALI.slope)},k=.03+run*.012;if(run<-.1||run>14.)continue;
+float win=smoothstep(${f(JALI.half)}+k,${f(JALI.half)}-k,abs(dz))*smoothstep(${f(JALI.y0)}-k,${f(JALI.y0)}+k,y)*smoothstep(${f(JALI.y1)}+k,${f(JALI.y1)}-k,y);if(win<=0.)continue;
 float c=${f(JALI.pitch * Math.SQRT2)},a=dz+${f(JALI.half)}-(y-${f(JALI.y0)}),b=-dz+${f(JALI.half)}-(y-${f(JALI.y0)});a=abs(fract(a/c+.5)-.5)*c;b=abs(fract(b/c+.5)-.5)*c;float h=${f((JALI.bar * Math.SQRT2) / 2)};
-return win*smoothstep(h-k,h+k,a)*smoothstep(h-k,h+k,b)*exp(-run*.07);}
+win*=smoothstep(h-k,h+k,a)*smoothstep(h-k,h+k,b)*exp(-run*.07);all+=win;m+=win*vec3(OUT[i]*g,${f(JALI.slope)}).xzy;}
+if(all>0.)l=normalize(m);return all;}
 
 const vec3 SOAK=vec3(.26,.058,.070);
 /** The light water scatters back: green in the moat, bluer in the well. */
@@ -89,15 +94,14 @@ gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`
 
 export const STONE_FS = /* glsl */ `${HEAD}
 in vec3 vW;in vec3 vN;in vec4 vL;in vec4 vT;in float vAO;flat in int vM;out vec4 o;
-// MAPPED: a room lit point by point. SHEETS: its carving is laid on by the stone's own points; without, by where it stands (course())
+// MAPPED: a room lit point by point. SHEETS: its carving is laid on by the stone's own points
 #if MAPPED
 in vec4 vMap;in vec3 vTan;flat in vec3 vCut;uniform sampler2DArray uLit;uniform vec4 uMost;
 #endif
 #if SHEETS
 uniform sampler2DArray uCut;
-#else
-uniform sampler2DArray uCarve;uniform sampler2DArray uPanel;
 #endif
+uniform sampler2DArray uPanel;
 ${LIGHT}
 #if PHOTO
 uniform sampler2D uRtE;uniform sampler2D uRtR;uniform sampler2D uRtS;
@@ -136,35 +140,6 @@ float q=min(max(a.x,a.y),(a.x+a.y)*.7071);SET(q,.066,jet);SET(q,.060,slab*.98);S
 SET(cor,.090,jet);SET(cor,.084,slab*.96);SET(cor,.052,green);
 SLIP(min(abs(c.x),abs(c.y)),0.,.0004,slab*.45);SLIP(min(k.x,k.y),0.,.0004,slab*.45);
 return mix(o,base*.86,smoothstep(.10,.45,fw));}
-#if !SHEETS
-// The mason's work, too fine for the mesh: which sheet of relief (scripts/world/carve.py) lies here, and where on it. x: sheet, or -1; yz: place; w: metres to a sheet's width
-vec4 course(vec3 w,vec3 n,float u){float y=w.y;
-if(w.z<${f(WELL.zc + WELL.half)}){ // the third cutting, and the ledge over the arcade of the Descent
-if(abs(w.x)<${f(WELL.half + 0.2)})return y>9.05&&y<10.15&&max(abs(w.x),abs(w.z-(${f(WELL.zc)})))>30.4?vec4(1.,u/2.64,(y-9.05)/1.1,2.64):vec4(-1.);
-if(w.x<0.){float a=atan(w.z-(${f(STAR.zc)}),w.x-(${f(STAR.x)}))*${f(STAR.r)};return y<.88?vec4(1.,a/2.094,y/.88,2.094):y>5.05&&y<5.72?vec4(1.,a/1.571,(y-5.05)/.67,1.571):vec4(-1.);}
-if(w.x<${f(FRIEZE.x1 + 0.5)}){float c=mod(w.x-${f(FRIEZE.x0 - FRIEZE.bay / 2)},${f(FRIEZE.bay)})-${f(FRIEZE.bay / 2)};if(abs(n.z)<.9)return vec4(-1.);
-if(abs(c)<.54&&y<7.3)return y>.45?vec4(3.,c/1.08+.5,(y-.45)/3.425,1.08):vec4(-1.);return y>6.55&&y<7.28?vec4(1.,u/1.75,(y-6.55)/.73,1.75):y>7.72&&y<8.5?vec4(1.,u/1.87,(y-7.72)/.78,1.87):vec4(-1.);}
-if(w.x>${f(COLOSSUS.base - 0.3)}&&abs(w.z-(${f(COLOSSUS.zc)}))<${f(COLOSSUS.baseHalf + 0.1)})return y>.31&&y<1.33?vec4(1.,u/2.45,(y-.31)/1.02,2.45):vec4(-1.);
-return y>9.22&&y<9.98?vec4(1.,u/1.82,(y-9.22)/.76,1.82):y>12.4&&y<14.4?vec4(2.,u/2.,(y-12.4)/2.,2.):vec4(-1.);}
-if(w.z<${f(HALL.z0)}){ // the hall's pillars: a pair of niches on each face of the foot, creeper round the shaft
-vec2 p=mod(w.xz-vec2(3.,${f(HALL.z0)})+3.,6.)-3.;float r=length(p);if(max(abs(p.x),abs(p.y))>1.0||w.z>${f(HALL.z0 - 4)})return vec4(-1.);
-if(y<3.3){float c=abs(n.x)>abs(n.z)?-sign(n.x)*p.y:sign(n.z)*p.x;return y>.72&&y<2.5?vec4(2.,c/1.84,(y-.72)/1.78,1.84):y>2.5&&y<3.27?vec4(1.,c/1.84,(y-2.5)/.77,1.84):vec4(-1.);}
-float a=atan(p.y,p.x)/6.2831853;return y>3.62&&y<4.62?vec4(1.,-a*2.,(y-3.62),2.63):y>4.75&&y<5.55?vec4(0.,-a*6.,(y-4.75)/.8,.88):y>7.45&&y<8.45?vec4(1.,-a*2.,(y-7.45),2.5):vec4(-1.);}vec2 t=abs(w.xz-vec2(0.,${f(MONO.z)}));float m=max(t.x,t.y);
-if(m<${f(MONO.half * 1.08)}){ // the tower: two storeys of niches between mouldings, then each tier a net of dormers under a moulding
-if(abs(w.x)<${f(MONO.half * 0.36 + 0.02)}&&w.z>${f(MONO.z + MONO.half - 0.1)}){if(y>5.95&&y<7.2)return vec4(1.,u/3.,(y-5.95)/1.25,3.);if(abs(w.x)<2.65&&y<7.3)return vec4(-1.);}
-if(y<.9)return vec4(1.,u/2.1,y/.9,2.1);if(y>1.78&&y<3.42)return vec4(2.,u/1.64,(y-1.78)/1.64,1.64);if(y>3.42&&y<4.22)return vec4(1.,u/1.92,(y-3.42)/.8,1.92);if(y>4.22&&y<5.86)return vec4(2.,u/1.64+.25,(y-4.22)/1.64,1.64);
-if(y<7.3||y>30.)return vec4(-1.);float q=y-7.3,b=2.35+1.15/22.,k=floor((b-sqrt(max(b*b-4.*(1.15/22.)*q,0.)))/(2.*1.15/22.)+.0005);k=clamp(k,0.,11.);float h=2.35-1.15*k/11.,v=(q-(b*k-1.15/22.*k*k))/h;
-if(v<.42)return vec4(0.,u/(h*.42)+k*.5,v/.42,h*.42);if(v>.5&&v<.62)return vec4(1.,u/(h*.288),(v-.5)/.12,h*.288);if(v>.72)return vec4(1.,u/(h*.672),(v-.72)/.28,h*.672);return vec4(-1.);}
-vec2 e=vec2(${f(COURT.x)},${f(COURT.z)})-abs(w.xz);bool side=abs(n.x)>.5;float in_=side?e.x:e.y,run=side?w.z:w.x;
-if(e.x>3.&&e.x<7.&&y<7.4){ // the cloister: its lintel, and the feet and shafts of its pillars
-if(y>6.25)return side&&in_>5.9&&in_<6.4?vec4(1.,u/2.64,(y-6.25)/1.1,2.64):vec4(-1.);vec2 p=vec2(abs(w.x)-29.,mod(w.z+35.5+3.2,6.4)-3.2);if(max(abs(p.x),abs(p.y))>.95)return vec4(-1.);
-if(y>.5&&y<1.8){float c=side?-sign(n.x)*p.y:sign(n.z)*sign(w.x)*p.x;return vec4(2.,c/1.38,(y-.5)/1.3,1.38);}float q=atan(p.y,p.x)/6.2831853;return y>2.05&&y<2.7?vec4(1.,-q*3.,(y-2.05)/.65,1.32):y>2.75&&y<3.2?vec4(0.,-q*8.,(y-2.75)/.45,.5):vec4(-1.);}if(in_<-.3||in_>1.1||y>35.)return vec4(-1.);
-if(side&&in_>.42&&y>8.2&&y<12.){float c=mod(run+4.,8.)-4.;return abs(c)<.56?vec4(3.,c/1.1+.5,(y-8.2)/3.8,1.1):vec4(-1.);}
-if(!side&&in_>.52&&y<12.&&y>.4){float c=mod(run+3.75,7.5)-3.75;return abs(c)<.56&&w.z<0.?vec4(3.,c/1.1+.5,y/3.8,1.1):vec4(-1.);}
-if(in_>.6)return vec4(-1.);
-float l=y>29.7?29.7:y>21.7?21.7:y>13.7?13.7:-9.;float v=y-l;if(v<1.1)return vec4(1.,u/2.64,v/1.1,2.64);if(y>19.1&&y<20.05)return vec4(1.,u/2.28,(y-19.1)/.95,2.28);if(y>27.1&&y<28.05)return vec4(1.,u/2.28,(y-27.1)/.95,2.28);if(y>30.85&&y<33.05)return vec4(2.,u/2.2,(y-30.85)/2.2,2.2);
-return vec4(-1.);}
-#endif
 vec3 boxed(vec3 w,vec3 r){r=mix(r,vec3(1e-4),lessThan(abs(r),vec3(1e-4)));vec3 a=(uBoxHi-w)/r,b=(uBoxLo-w)/r,m=max(a,b);float t=min(min(m.x,m.y),m.z);return w+r*t-uCubeP;}
 /** A face the sun only just grazes: its carving would stand in its own shadow, not flash point by point. */
 #if MAPPED
@@ -174,9 +149,9 @@ float raked(vec3 n,vec3 l){return smoothstep(0.,.14,dot(n,l));}
 #endif
 void main(){int M=vM;float gilt=0.;gX=dFdx(vW);gY=dFdy(vW);float fw=max(length(gX),length(gY));
 // in a room lit point by point the light comes from its map, with the side it leans from; everywhere else from the stone's corners
-const bool mapped=MAPPED==1,sheets=SHEETS==1;float pAO=vAO;vec4 pL=vL,pT=vT,lean=vec4(0.);vec3 gT=vec3(1.,0.,0.),gB=vec3(0.,1.,0.);
+const bool mapped=MAPPED==1,sheets=SHEETS==1;bool unlaid=true;vec2 cp=vW.xz-vec2(${C2.map(f).join()});float cr=length(cp),az=degrees(atan(cp.x,-cp.y)),star=length(vW.xz-vec2(${f(STAR.x)},${f(STAR.zc)}));bool reliefs=cr>${f(FRIEZE.r0 - 0.7)}&&cr<${f(FRIEZE.r1 + 0.7)}&&az>${f(FRIEZE.a0)}&&az<${f(FRIEZE.a1)};float pAO=vAO;vec4 pL=vL,pT=vT,lean=vec4(0.);vec3 gT=vec3(1.,0.,0.),gB=vec3(0.,1.,0.);
 #if MAPPED
-vec4 du=vec4(dFdx(vMap.zw),dFdy(vMap.zw));{vec4 a=texture(uLit,vec3(vMap.xy,0.)),b=texture(uLit,vec3(vMap.xy,1.));lean=(texture(uLit,vec3(vMap.xy,2.))-.5)*4.;pL=vec4(a.r,a.b*sqrt(uMost.y*2.),a.a*sqrt(uMost.z*2.),b.b*sqrt(uMost.w/1.6));vec3 c=max(vec3(b.rg,1.-b.r-b.g),0.);pT=vec4(sqrt(c/max(c.r,max(c.g,c.b))),a.g*sqrt(uMost.x));pAO=b.a;}
+unlaid=vCut.x<-.5;vec4 du=vec4(dFdx(vMap.zw),dFdy(vMap.zw));{vec4 a=texture(uLit,vec3(vMap.xy,0.)),b=texture(uLit,vec3(vMap.xy,1.));lean=(texture(uLit,vec3(vMap.xy,2.))-.5)*4.;pL=vec4(a.r,a.b*sqrt(uMost.y*2.),a.a*sqrt(uMost.z*2.),b.b*sqrt(uMost.w/1.6));vec3 c=max(vec3(b.rg,1.-b.r-b.g),0.);pT=vec4(sqrt(c/max(c.r,max(c.g,c.b))),a.g*sqrt(uMost.x));pAO=b.a;}
 #endif
 vec3 gN=normalize(vN),N=gN,V=cameraPosition-vW;float dist=length(V);V/=dist;
 // (a room whose carving is laid on point by point says itself where its gold is; the hall's rule holds for its pillars)
@@ -184,8 +159,8 @@ vec3 gN=normalize(vN),N=gN,V=cameraPosition-vW;float dist=length(V);V/=dist;
 if(!sheets&&vM==9&&abs(vW.x)<${f(COURT.x + 0.6)}&&abs(vW.z)<${f(COURT.z + 1)}&&vW.y>1.6&&vW.y<34.5&&max(abs(vW.x),abs(vW.z-(${f(MONO.z)})))>1.2){M=1;gilt=1.;}
 // indoors too the leaf has mostly gone from the carving; in the White Gallery the arches are left as cut marble
 else if(M==9){if(!sheets&&vW.x<${f(MARBLE.x0)}&&vW.z>${f(MARBLE.zc - MARBLE.half - 4)}&&vW.z<${f(MARBLE.zc + MARBLE.half + 4)}){if(vW.y>.44&&(abs(vW.z-(${f(MARBLE.zc)}))>${f(MARBLE.half - 1)}||vW.x<${f(MARBLE.x1 - 1.5)}&&length(vW.xz-vec2(${f(MARBLE.domeX)},${f(MARBLE.zc)}))>4.))M=3;}
-else if(abs(vW.x)<${f(HALL.x)}&&vW.z<${f(HALL.z0)}&&vW.z>${f(HALL.z1)}){if(vW.y>3.&&abs(vW.x)>1.9){M=1;gilt=1.;}}
-else if(!sheets&&vW.z<${f(WELL.zc + WELL.half)}&&(vW.x>${f(FRIEZE.x0)}&&abs(vW.z-(${f(FRIEZE.zc)}))>${f(FRIEZE.half - 0.9)}||vW.x<${f(-WELL.half)}&&vW.y<5.&&length(vW.xz-vec2(${f(STAR.x)},${f(STAR.zc)}))>${f(STAR.r - 1.3)})){M=1;gilt=1.;}}
+else if(length(vW.xz-${HC})<${f(HALL.r)}){if(vW.y>3.&&abs(vW.x)>1.9){M=1;gilt=1.;}}
+else if(!sheets&&(reliefs||vW.y<5.&&star>${f(STAR.r - 1.3)}&&star<${f(STAR.r + 1)})){M=1;gilt=1.;}}
 vec4 K=LOOK[M];vec3 T=pT.rgb*pT.rgb;T=mix(vec3(dot(T,vec3(.3,.55,.15))),T,.62);vec4 L=pL*pL;float open=L.x,bsky=pT.a*pT.a;
 #if MAPPED
 gT=normalize(vTan-gN*dot(vTan,gN)+vec3(1e-6));gB=cross(gN,gT);
@@ -213,19 +188,20 @@ if((M==12||M==6)&&abs(N.y)<.6){ // squared blocks, each from its own bed, with w
 float cy=vW.y/.62,row=floor(cy),len=1.25+.5*fract(sin(row*17.3)*43.7),cx=(vW.x+vW.z)/len+fract(sin(row*91.7)*437.5)*7.;float id=fract(sin(row*12.9+floor(cx)*78.2)*437.58);vec2 e=vec2(min(fract(cx),1.-fract(cx))*len,min(fract(cy),1.-fract(cy))*.62);float d=min(e.x,e.y)+(R.h-.5)*.014,near=smoothstep(.10,.012,fw);
 float jn=1.-smoothstep(.004,.013+fw,d);A*=mix(1.,.74+.46*id,.8)*mix(vec3(1.),mix(vec3(1.07,.96,.90),vec3(.95,1.,1.04),fract(id*7.1)),.8);A*=1.-.72*jn*near;R.ao*=1.-.6*jn*near;float ed=(1.-smoothstep(.0,.035,d))*near;R.nd+=(e.y<e.x?vec3(0.,fract(cy)<.5?-1.:1.,0.):(fract(cx)<.5?-1.:1.)*vec3(abs(gN.z),0.,abs(gN.x)))*ed*.45;}
 if(M==2||M==4)A*=.75+.5*m1;
-if(!sheets&&M==2&&abs(vW.z-(${f(FRIEZE.zc)}))<${f(STAR.r + 0.3)}&&vW.x<${f(-WELL.half - 0.5)}&&vW.y>5.)A=vec3(.030,.062,.20)*(.55+.9*R.h)*(.7+.6*m2); // the Star Chamber's sky, in lapis
+if(!sheets&&M==2&&star<${f(STAR.r + 0.3)}&&vW.y>5.)A=vec3(.030,.062,.20)*(.55+.9*R.h)*(.7+.6*m2); // the Star Chamber's sky, in lapis
 if(M<3||M==6||M==7||M==12){ // rain has run down these walls for centuries
-float ex=abs(vW.z-(${f(FRIEZE.zc)}))<${f(STAR.r + 0.3)}&&(vW.x<${f(-WELL.half - 0.5)}||vW.x>${f(FRIEZE.x0 - 0.3)}&&vW.x<${f(FRIEZE.x1 + 0.3)})?0.:smoothstep(.02,.22,open)*smoothstep(.55,.15,abs(N.y));if(ex>0.){float s=broad(vec2(wall.x*.21,wall.y*.012+.3)),s2=broad(vec2(wall.x*.63,wall.y*.02));A*=mix(vec3(1.),vec3(.42,.42,.44),ex*smoothstep(.46,.76,s*.7+s2*.35)*.85);}
+float ex=star<${f(STAR.r + 0.3)}||reliefs?0.:smoothstep(.02,.22,open)*smoothstep(.55,.15,abs(N.y));if(ex>0.){float s=broad(vec2(wall.x*.21,wall.y*.012+.3)),s2=broad(vec2(wall.x*.63,wall.y*.02));A*=mix(vec3(1.),vec3(.42,.42,.44),ex*smoothstep(.46,.76,s*.7+s2*.35)*.85);}
 A=mix(A,A*.5+vec3(.115,.088,.062)*.6,smoothstep(.75,1.,N.y)*.35);A*=mix(mapped?.92:.70,1.,smoothstep(.15,.75,pAO));}}
 if(M==3||M==8)A=min(mix(vec3(dot(A,vec3(.3,.55,.15))),A,.45)*vec3(1.02,1.,.965),vec3(.86));
 if(M==8&&abs(N.y)>.7){vec2 iu=vW.xz*.55;A=inlay(iu,A,fw*.55);}
 float cut=0.;vec3 cutN=vec3(0.);
 #if SHEETS
 if(M==1){A*=1.02+.18*vCut.z;A=mix(A,A*mix(vec3(1.10,.94,.84),vec3(.93,1.02,1.08),fract(vCut.z*7.3)),.6); // every pillar is its own block from the quarry
-if(vCut.x<-.5&&vCut.z<.001&&abs(gN.y)<.35&&max(${f(HALL.x)}-abs(vW.x),max(vW.z-(${f(HALL.z0 - 0.3)}),${f(HALL.z1 + 0.3)}-vW.z))>-.3){ // the walls are laid in courses, each block a little its own colour, the joints fine and rubbed
-float al=abs(gN.x)>abs(gN.z)?vW.z:vW.x,cy=vW.y/.94,row=floor(cy),len=1.9+.7*fract(sin(row*17.3)*43.7),cx=al/len+fract(sin(row*91.7)*437.5)*7.;float id=fract(sin(row*12.9+floor(cx)*78.2)*437.58);vec2 e=vec2(min(fract(cx),1.-fract(cx))*len,min(fract(cy),1.-fract(cy))*.94);float d=min(e.x,e.y)+(R.h-.5)*.006,near=smoothstep(.06,.008,fw),jn=1.-smoothstep(.0015,.005+fw,d);
+vec2 hp=vW.xz-${HC};float hr=length(hp);
+if(vCut.x<-.5&&vCut.z<.001&&abs(gN.y)<.35&&hr<${f(HALL.r + 0.3)}){ // the walls are laid in courses, each block a little its own colour, the joints fine and rubbed: along the round, or on a side face outwards
+vec2 hu=hp/max(hr,1e-3);bool round_=abs(dot(gN.xz,hu))>.7;vec2 way=round_?vec2(-hu.y,hu.x):hu;float al=round_?atan(hp.x,hp.y)*${f(-HALL.r)}:hr,cy=vW.y/.94,row=floor(cy),len=1.9+.7*fract(sin(row*17.3)*43.7),cx=al/len+fract(sin(row*91.7)*437.5)*7.;float id=fract(sin(row*12.9+floor(cx)*78.2)*437.58);vec2 e=vec2(min(fract(cx),1.-fract(cx))*len,min(fract(cy),1.-fract(cy))*.94);float d=min(e.x,e.y)+(R.h-.5)*.006,near=smoothstep(.06,.008,fw),jn=1.-smoothstep(.0015,.005+fw,d);
 A*=.86+.26*id;A*=1.-.62*jn*near;float ed=(1.-smoothstep(0.,.014,d))*smoothstep(0.,.002+fw,min(e.x,e.y))*near; // the two rounded edges meet softly in the joint
-R.nd+=(e.y<e.x?vec3(0.,fract(cy)<.5?-1.:1.,0.):(fract(cx)<.5?-1.:1.)*vec3(abs(gN.z),0.,abs(gN.x)))*ed*.55;}
+R.nd+=(e.y<e.x?vec3(0.,fract(cy)<.5?-1.:1.,0.):(fract(cx)<.5?-1.:1.)*vec3(way.x,0.,way.y))*ed*.55;}
 if(dist<5.){Rock g=rock(vW+3.7,gN,LAY[1],K.x*4.6,false);float k=smoothstep(5.,2.,dist);R.nd+=g.nd*.55*k;A*=mix(1.,.72+.56*g.h,k*.7);}} // the grain itself, for a face within reach
 if(vCut.x>-.5&&vCut.x<21.5&&vMap.w>-.02&&vMap.w<1.02){vec4 s=textureGrad(uCut,vec3(vMap.z,1.-vMap.w,vCut.x),vec2(du.x,-du.y),vec2(du.z,-du.w));
 // which way the carving leans is read an octave coarser than how deep it lies: a chisel's edge a pixel wide would flash as the head turns
@@ -239,19 +215,15 @@ float v=broad((vW.xz+vec2(vW.y,-vW.y)*.7)*mat2(cos(one*6.),-sin(one*6.),sin(one*
 else if(vCut.x>22.5){ // tool marks, along the way the stone's tangent points: below .5 the flat chisel's strokes, above it the pick's pits and the bright faces where a wedge split the bed
 vec2 q=vec2(dot(vW,gT),dot(vW,gB));float k=smoothstep(.012,.002,fw);if(k>0.){if(vMap.w<.5){float row=floor(q.y/.085),l=q.x/.014+broad(q*.6)*3.+fract(sin(row*17.3)*43.7)*9.,w=abs(fract(l)-.5)*2.,end=smoothstep(0.,.12,abs(fract(q.y/.085)-.5)*2.);cutN=gT*(fract(l)<.5?-1.:1.)*.20*k*smoothstep(.05,.5,w)*(1.-.5*end);A*=1.-.10*k*(1.-w);}
 else{vec2 c=q/vec2(.055,.042),i=floor(c),j=vec2(fract(sin(dot(i,vec2(12.98,78.2)))*437.5),fract(sin(dot(i,vec2(39.3,11.1)))*917.3)),p=fract(c)-.5-(j-.5)*.5;float r=length(p*vec2(1.,.7)),deep=smoothstep(.34,.08,r)*step(.25,j.x);cutN=-(gT*p.x+gB*p.y)*deep*1.1*k;A*=1.+k*(.22*deep-.05);R.ao*=1.-.25*deep*k;}}}
-#else
-vec4 q=vec4(-1.);vec3 t=vec3(1.,0.,0.);bool panel=false;vec2 pq=vec2(vW.x-${f(FRIEZE.x0)},vW.z-(${f(FRIEZE.zc)}));float pc=mod(pq.x,${f(FRIEZE.bay)})-${f(FRIEZE.bay / 2)};
-if(M==1&&pq.x>0.&&pq.x<${f(FRIEZE.x1 - FRIEZE.x0)}&&abs(pc)<${f(FRIEZE.panel[0] - 0.004)}&&vW.y>${f(FRIEZE.panel[1] + 0.004)}&&vW.y<${f(FRIEZE.panel[2] - 0.004)}&&abs(abs(pq.y)-${f(FRIEZE.half)})<.6&&vW.z<${f(WELL.zc + WELL.half)}){ // the great panels, each after one sculpture (scripts/world/reliefs.py): the mesh gives the masses, the sheet the chisel's last inch
-float s=sign(pq.y),k=floor(pq.x/${f(FRIEZE.bay)})+(s>0.?${f(FRIEZE.bays)}:0.),e=mod(k,4.);panel=true;N=vec3(0.,0.,-s);t=vec3(-s,0.,0.);q=vec4(floor(k*.25),(mod(e,2.)+pc*-s/${f(FRIEZE.panel[0] * 2)}+.5)*.5,1.-(floor(e*.5)+1.-(vW.y-${f(FRIEZE.panel[1])})/${f(FRIEZE.panel[2] - FRIEZE.panel[1])})*.5,${f(FRIEZE.panel[0] * 4)});}
-else if((M==1||M==12||M==0||M==6)&&abs(N.y)<.3&&(max(abs(N.x),abs(N.z))>.93&&abs(vW.x)<${f(COURT.x + 0.4)}&&abs(vW.z)<${f(COURT.z + 0.4)}||abs(vW.x)<${f(HALL.x - 0.5)}&&vW.z<${f(HALL.z0)}&&vW.z>${f(HALL.z1)}&&vW.y<9.||vW.z<${f(WELL.zc + WELL.half)}&&vW.y<14.5&&vW.y>0.||abs(abs(vW.x)-29.)<.95&&vW.y<3.3&&abs(vW.z)<${f(COURT.z)})){t=normalize(vec3(N.z,0.,-N.x));if(vW.z>${f(HALL.z0)})t=abs(N.x)>abs(N.z)?vec3(0.,0.,-sign(N.x)):vec3(sign(N.z),0.,0.);q=course(vW,N,dot(vW,t));}
-if(q.x>-.5){float tall=panel?${f((FRIEZE.panel[0] * 2) / (FRIEZE.panel[2] - FRIEZE.panel[1]))}:q.x==1.?2.4:q.x==3.?1./3.45:1.;vec2 dx=vec2(dot(gX,t),-gX.y*tall)/q.w,dy=vec2(dot(gY,t),-gY.y*tall)/q.w;vec4 s=panel?textureGrad(uPanel,vec3(q.y,1.-q.z,q.x),dx,dy):textureGrad(uCarve,vec3(q.y,1.-q.z,q.x),dx,dy);vec2 n=s.rg*2.-1.;
-if(panel){cut=1.;cutN=(t*n.x+vec3(0.,1.,0.)*n.y)/max(.3,sqrt(max(0.,1.-dot(n,n))));A*=mix(.66,1.14,smoothstep(.0,.55,s.b));A=mix(A,A*vec3(.84,.80,.78),(1.-smoothstep(.0,.3,s.b))*.5);R.nd*=.45;
-// the gallery is lit from the slot in its roof: what turns up and outward catches it, and what lies deeper than its surroundings loses it
-vec3 pn=normalize(N+cutN),pl=normalize(vec3(0.,.80,N.z*.60));float lod=q.w>0.?5.:0.,deep=s.b-textureLod(uPanel,vec3(q.y,1.-q.z,q.x),lod).b;R.ao*=clamp(mix(1.,max(dot(pn,pl),0.)/.60,.85),.22,1.75)*clamp(1.+deep*4.5,.35,1.3);}
-else{float v=fract(q.z);cut=smoothstep(.0,.05,v)*smoothstep(1.,.95,v);n*=cut;
-cutN=(t*n.x+vec3(0.,1.,0.)*n.y)*1.25;float h=mix(.5,s.b,cut),lost=smoothstep(.60,.74,broad(vec2(vW.x+vW.z,vW.y)*.047+.13)); // here and there the face has gone
-cutN*=1.-.8*lost;h=mix(h,.5,lost*.8);A*=mix(.50,1.16,smoothstep(.02,.72,h));A=mix(A,A*vec3(.80,.76,.74),(1.-smoothstep(.1,.45,h))*.6);R.ao*=mix(.42,1.,smoothstep(.0,.42,h));R.nd*=.6;}}
 #endif
+// the great panels, each after one sculpture (scripts/world/reliefs.py): the mesh gives the masses, the sheet the chisel's last inch. Seven stand on the gallery's inner wall and nine on its outer (PANELS)
+if(reliefs&&M==1&&unlaid&&vW.y>${f(FRIEZE.panel[1] + 0.004)}&&vW.y<${f(FRIEZE.panel[2] - 0.004)}){float b=floor((az-${f(FRIEZE.a0)})/${f(BAY)}),mid=radians(${f(FRIEZE.a0)}+${f(BAY)}*(b+.5));bool inner=cr<${f((FRIEZE.r0 + FRIEZE.r1) / 2)};vec2 u=vec2(sin(mid),-cos(mid));
+float off=dot(cp,vec2(cos(mid),sin(mid))),flat_=dot(cp,u)-(inner?${f(FRIEZE.r0 * CHORD)}:${f(FRIEZE.r1 * CHORD)});int k=int(b)+(inner?(b>7.5?-2:-1):${PANELS.filter((p) => p.inner).length});
+if(abs(off)<${f(FRIEZE.panel[0] - 0.004)}&&abs(flat_)<.6&&(!inner||b>.5&&b!=7.)){vec2 o2=inner?u:-u;N=vec3(o2.x,0.,o2.y);vec3 t=vec3(N.z,0.,-N.x);float e=float(k%4),tall=${f((FRIEZE.panel[0] * 2) / (FRIEZE.panel[2] - FRIEZE.panel[1]))},wide=${f(FRIEZE.panel[0] * 4)};
+vec3 at=vec3((mod(e,2.)+(inner?-off:off)/${f(FRIEZE.panel[0] * 2)}+.5)*.5,(floor(e*.5)+1.-(vW.y-${f(FRIEZE.panel[1])})/${f(FRIEZE.panel[2] - FRIEZE.panel[1])})*.5,float(k/4));vec2 dx=vec2(dot(gX,t),-gX.y*tall)/wide,dy=vec2(dot(gY,t),-gY.y*tall)/wide;vec4 s=textureGrad(uPanel,at,dx,dy);vec2 n=s.rg*2.-1.;
+cut=1.;cutN=(t*n.x+vec3(0.,1.,0.)*n.y)/max(.3,sqrt(max(0.,1.-dot(n,n))));A*=mix(.66,1.14,smoothstep(.0,.55,s.b));A=mix(A,A*vec3(.84,.80,.78),(1.-smoothstep(.0,.3,s.b))*.5);R.nd*=.45;
+// the gallery is lit from the slot in its roof: what turns up and outward catches it, and what lies deeper than its surroundings loses it
+vec3 pn=normalize(N+cutN),pl=normalize(vec3(N.x*.60,.80,N.z*.60));float deep=s.b-textureLod(uPanel,at,5.).b;R.ao*=clamp(mix(1.,max(dot(pn,pl),0.)/.60,.85),.22,1.75)*clamp(1.+deep*4.5,.35,1.3);}}
 if(gilt>0.){float g=smoothstep(.50,.66,broad(vW.xy*.31+vW.zy*.23)*.6+R.h*.45);A=mix(A,vec3(.30,.19,.075)*(.7+.5*R.h),g*.55);R.r=mix(R.r,.42,g*.6);}
 bool old=!sheets&&M==3&&open>.02&&vW.y>20.;if(old){float s=broad(vec2(vW.x+vW.z,vW.y*.16)*.17),d=broad(vW.xz*.09+vW.y*.05);A*=mix(vec3(.80,.77,.71),vec3(.34,.33,.31),clamp(smoothstep(.42,.74,s*.7+d*.4)*(1.25-.5*N.y),0.,1.));} // old marble under open sky is never white
 float rough=clamp(R.r,.05,1.);
@@ -295,7 +267,7 @@ rtS;
 shadowOf(uMapG,uShG,vW,gN,SUN_G);
 #endif
 s*=raked(gN,SUN_G);if(s>0.){col+=A*uGoldCol*s*max(dot(N,SUN_G),0.)*cav;sp+=uGoldCol*s*ggx(G,V,SUN_G,rough);}
-float bm=sheets&&vW.x<${f(HALL.x + 1)}?0.:naveBeam(vW)*max(dot(N,BEAM),0.);if(bm>0.&&dot(gN,BEAM)>0.){col+=A*uGoldCol*bm*1.5;sp+=uGoldCol*bm*ggx(G,V,BEAM,rough);}}
+float bm=naveBeam(vW)*max(dot(N,BEAM),0.);if(bm>0.&&dot(gN,BEAM)>0.){col+=A*uGoldCol*bm*1.5;sp+=uGoldCol*bm*ggx(G,V,BEAM,rough);}}
 vec3 jl;float j=jali(vW,jl);j*=raked(gN,jl);if(j>0.&&dot(gN,jl)>0.)col+=A*j*max(dot(N,jl),0.)*(uSunCol*.55+uGoldCol*.9+uSky*.4);}
 if(uTorch.w>0.&&M!=11){vec3 tl,tc=torch(vW,tl);col+=A*tc*max(dot(N,tl),0.)*cav;sp+=tc*ggx(G,V,tl,rough);}
 float fr=.04+.96*pow(1.-max(dot(G,V),0.),5.);bool shiny=M==3&&!old||M==5||M==8||M==9||wet>.05||M==4;

@@ -7,8 +7,8 @@ import { add } from './vec.mjs'
 const WHERE = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../data/scans/where.json'), 'utf8')), GROUND = 0.114
 export const STANDING_ONES = ['shiva', 'mother', 'dancer-a', 'harihara', 'vishnu', 'half', 'dancer-b', 'dancer-g'], SEATED = ['yogini', 'ganesha-h', 'uma', 'teacher', 'ganesha-j', 'earth', 'rahu', 'steles', 'nandi'], STORIES = ['departure', 'birth', 'rail', 'fight']
 let ready = false
-/** Sheet, place on it, size in metres, and how far the stone stands before its ground at a place of the sheet. */
-export const heightOf = (name) => { const q = WHERE[name]; if (!q) throw new Error(`no scan ${name}`); if (!ready) { drawn([8, 9, 10, 11, 12, 13]); ready = true } const [k, u0, v0, u1, v1, w, h] = q; return { k, u0, v0, u1, v1, w, h, lift: (u, v, r = 0.02) => Math.max(0, proud(k, u, v, r) + GROUND) } }
+/** Sheet, place on it, size in metres, and how far the stone stands before its ground at a place of the sheet. The sheets are drawn when a height is first asked for, not when a room is only read in. */
+export const heightOf = (name) => { const q = WHERE[name]; if (!q) throw new Error(`no scan ${name}`); const [k, u0, v0, u1, v1, w, h] = q; return { k, u0, v0, u1, v1, w, h, lift: (u, v, r = 0.02) => { if (!ready) { drawn([8, 9, 10, 11, 12, 13]); ready = true } return Math.max(0, proud(k, u, v, r) + GROUND) } } }
 /** Upright strips of the door of Aihole: two creepers and a column of dancers. Sheet, place on it, metres. */
 const STRIPS = { 'vine-a': [11, 0.137, 0.285, 0.208, 0.93, 0.108, 3.64], dancers: [11, 0.572, 0.3, 0.71, 0.92, 0.21, 3.5], 'vine-b': [11, 0.845, 0.29, 0.945, 0.93, 0.152, 3.62] }
 /** One of them laid flat on stone that is there already, `w` wide from height y0 to y1 on a face (kit/face.mjs), a finger proud of `d`. `from`: 0 to 1, where on the strip it begins, so that no two are alike. */

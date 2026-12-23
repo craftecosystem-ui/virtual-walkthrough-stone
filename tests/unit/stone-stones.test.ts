@@ -16,3 +16,12 @@ test('a carving goes with its room when that is moved, and is given up when its 
   assert.equal(shapeOf('hall', moved), was)
   assert.notEqual(shapeOf('hall', { ...L, rooms: L.rooms.map((r) => (r === hall ? { ...r, h: 12 } : r)) }), was)
 })
+test('no pillar of the hall has a neighbour of its own kind, in its ring or across to the next', async () => {
+  // @ts-expect-error a script without types
+  const { PILLAR, REPEATS, STANDING } = (await import('../../scripts/world/pillar.mjs')) as { PILLAR: { line: number[][] }[]; REPEATS: { standing: number[][] }[]; STANDING: number[][] }
+  assert.equal(STANDING.length, P.PILLARS.length); assert.equal(REPEATS.reduce((n, r) => n + r.standing.length, 0), STANDING.length); assert.equal(new Set(STANDING.map((s) => s[3])).size, PILLAR.length)
+  const bad: string[] = [], ring = P.HALL.rings.flatMap(([n], r) => Array.from({ length: n }, () => r))
+  STANDING.forEach((a, i) => { const near = STANDING.map((b, j) => ({ j, d: Math.hypot(a[0] - b[0], a[1] - b[1]) })).filter((q) => q.j !== i), of = (r: number) => near.filter((q) => ring[q.j] === r).sort((x, y) => x.d - y.d).slice(0, 2); for (const { j } of [...of(ring[i]), ...of(ring[i] + 1), ...of(ring[i] - 1)]) if (STANDING[j][3] === a[3]) bad.push(`${i} and ${j}`) })
+  assert.deepEqual(bad, [])
+  for (const k of PILLAR) assert.ok(k.line.every((q, i) => i === 0 || q[0] > k.line[i - 1][0]) && k.line.every((q) => q[1] <= 1.56), 'an outline that folds back or stands out further than its bracket')
+})

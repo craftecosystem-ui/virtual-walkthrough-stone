@@ -32,7 +32,7 @@ const small = standing({
   line: [[0, 0.17, 4], [0.5, 0.17, 4], [0.52, 0.16, 4], [0.56, 0.158, 4], [0.58, 0.168, 4], [0.62, 0.17, 4], [0.65, 0.158, 4], [0.67, 0.12, 0], [0.7, 0.1, 0], [0.74, 0.13, 0], [0.8, 0.156, 0], [0.88, 0.168, 0], [0.97, 0.16, 0], [1.05, 0.13, 0], [1.09, 0.108, 0], [1.12, 0.122, 0], [1.15, 0.13, 0], [1.18, 0.12, 0], [1.2, 0.108, 8], [2.5, 0.103, 8], [2.52, 0.115, 0], [2.555, 0.13, 0], [2.59, 0.128, 0], [2.61, 0.108, 0], [2.64, 0.102, 0, 0.08], [4.1, 0.094, 0, 0.09], [4.12, 0.108, 0], [4.15, 0.118, 0], [4.18, 0.108, 0], [4.2, 0.094, 0], [4.25, 0.1, 0, 0.05], [4.31, 0.136, 0, 0.09], [4.38, 0.158, 0, 0.1], [4.45, 0.138, 0, 0.09], [4.5, 0.104, 0], [4.53, 0.11, 0], [4.58, 0.145, 0], [4.6, 0.17, 4], [4.72, 0.176, 4], [4.74, 0.16, 4], [4.78, 0.15, 4], [5.2, 0.15, 4]],
   carved: [[0, 0.5, 26, [0.36, 0.2, 0.66, 0.62], 0, 0], [1.2, 2.5, 23, [0, 0, 1, 0.98], 0, 0.3]], round: 0.008,
 })
-const jambs = (s, x) => [-1, 1].map((k) => [x + k * 1.74, s * (W - 0.07)])
+const jambs = (s, x) => [-1, 1].map((k) => [x + k * (bayHalf(x, s > 0) + (open(s, x) || s < 0 ? 0.24 : 0.2)), s * (W - 0.07)])
 const placed = (list) => list.map(([x, z], k) => [...at(x, z), YAW - Math.PI / 2 + ((k * 7 + (k >> 2)) % 4) * (Math.PI / 2)])
 export const REPEATS = [{ name: 'post', ...pillar, standing: placed(P.POSTS.flatMap((x) => SIDES.map((k) => [x, k * T.half]))) }, { name: 'jamb', ...small, standing: placed(SIDES.flatMap((s) => BAYS.flatMap((x) => jambs(s, x)))) }]
 
@@ -107,10 +107,10 @@ function shop(c, f, s, x, k, blind) {
     g.field(x - HALF, 0, x + HALF, T.niche, { d: -0.07, step: 0.9 }); g.spandrel(in_, x - HALF, x + HALF, T.niche, { d: 0, foot: 0.62 }); g.wall(x - HALF, 0, x + HALF, 0.62, [], {}); g.sweep([...in_], worn([[0, -0.08], [0, 0.0], [0.02, 0.025], [0.05, 0.025], [0.07, 0.008], [0.11, 0.008], [0.13, -0.01]], 0.007)); g.sweep([[x - HALF, 0], [x + HALF, 0]], FOOT); if (back > 0.4) g.sweep([[x - HALF, 5.62], [x + HALF, 5.62]], STRING, { cut: { band: 'leaves', ...LEAF, shift: k * 0.4 } })
   }
   // the eave: a sloping stone, its underside cut in laths, held by three brackets
-  { const e = new Face(c, (a, b, d) => [a, b, s * (W - d)]), y = 6.24, w = 2.02, line = worn([[-0.02, -0.02], [-0.02, 0.1], [-0.22, 0.8], [-0.22, 0.87], [-0.12, 0.89], [-0.03, 0.8], [0.26, 0.12], [0.3, 0.12], [0.34, 0.06], [0.42, 0.06], [0.44, -0.02]], 0.014); e.sweep([[x - w, y], [x + w, y]], line, { step: 0.7 })
+  { const e = new Face(c, (a, b, d) => [a, b, s * (W - d)]), y = 6.24, SIDE_ = HALF + (HALF < T.shop ? 0.2 : 0.24), w = SIDE_ + 0.28, line = worn([[-0.02, -0.02], [-0.02, 0.1], [-0.22, 0.8], [-0.22, 0.87], [-0.12, 0.89], [-0.03, 0.8], [0.26, 0.12], [0.3, 0.12], [0.34, 0.06], [0.42, 0.06], [0.44, -0.02]], 0.014); e.sweep([[x - w, y], [x + w, y]], line, { step: 0.7 })
     for (const q of [-1, 1]) c.patch((u, v) => { const j = Math.min(line.length - 1, Math.round(u * (line.length - 1))), p = line[j]; return [x + q * w, y + p[0] * (1 - v) + 0.05 * v, s * (W - Math.max(0, p[1]) * (1 - v))] }, line.length - 1, 1, sandstone, { normal: () => [q, 0, 0] })
     const ribs = 13; for (let i = 0; i < ribs; i++) { const p = x - w + ((i + 0.5) * 2 * w) / ribs, under = new Face(c, (a, b, d) => [a, y - 0.02 - b * 0.288 - d * 0.96, s * (W - 0.1 - b * 0.96 + d * 0.288)]); under.sweep([[p, 0.02], [p, 0.68]], worn([[-0.05, -0.01], [-0.04, 0.03], [0.04, 0.03], [0.05, -0.01]], 0.008), { step: 0.6 }) }
-    for (const q of [-1.74, 0, 1.74]) bracket(c, [x + q, q ? 5.2 : 5.96, s * (W - (q ? 0.2 : 0.04))], [0, -s], q ? 1.0 : 0.26, q ? 0.52 : 0.46, 0.18) }
+    for (const q of [-SIDE_, 0, SIDE_]) bracket(c, [x + q, q ? 5.2 : 5.96, s * (W - (q ? 0.2 : 0.04))], [0, -s], q ? 1.0 : 0.26, q ? 0.52 : 0.46, 0.18) }
   // the window over it, and its sill
   { const a = x - 0.62, b = x + 0.62, y0 = 7.02, y1 = 8.02, arch = foiled({ x, w: 1.24, y0, spring: 7.5, rise: 0.48, foils: 5, deep: 0.07, fine: 3 }), d = new Face(c, (p, q, r) => [p, q, s * (W + 0.42 - r)])
     f.spandrel(arch, a, b, y1); f.sweep(arch, worn([[0, -0.42], [0, 0.0], [0.02, 0.03], [0.05, 0.03], [0.065, 0.01], [0.1, 0.01], [0.12, -0.012]], 0.007)); f.jali(a, y0, b, y1, { d: -0.14, thick: 0.08, pitch: k % 2 ? 0.2 : 0.17, bar: 0.042, points: 8 }); d.field(a, y0 - 0.02, b, y1 + 0.02); f.sweep([[a, y0], [b, y0]], worn([[0.0, 0.01], [0.0, -0.43]], 0.01))
