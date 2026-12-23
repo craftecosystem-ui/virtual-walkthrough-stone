@@ -148,7 +148,8 @@ html:is(:lang(hi), :lang(bn)) .st-where p { line-height: 1.4; }
 .ui-info__head > p { color: var(--soft); font-size: 13px; margin-top: 4px; } .st-only-small { display: none; }
 .st-beside .st-station__in { padding: 14px 0 0; } .st-station__head { flex: none; }
 @media (max-width: 720px) { .st-only-small { display: inline-block; margin-top: 4px; } .st-piece[data-shut] :is(.ui-info__body, .ui-info__foot) { display: none !important; } .st-piece[data-shut] .ui-info__sheet { padding-bottom: 14px; } .st:has(.ui-info) :is(.ui-prompt, .ui-hint) { display: none; } }
-.st-station--over { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; padding: 0; margin: 0; color: var(--text); background: var(--solid); display: grid; grid-template-rows: auto minmax(0, 1fr); -webkit-user-select: text; user-select: text; } .st-station--over::backdrop { background: var(--rock); } .st-station--over:not([open]) { display: none; } .st-station--over .st-station__head { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+/* .ui-root lets the pointer through, and what lies in it inherits that */
+.st-station--over { pointer-events: auto; position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; padding: 0; margin: 0; color: var(--text); background: var(--solid); display: grid; grid-template-rows: auto minmax(0, 1fr); -webkit-user-select: text; user-select: text; } .st-station--over::backdrop { background: var(--rock); } .st-station--over:not([open]) { display: none; } .st-station--over .st-station__head { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 @media (max-width: 760px) { .st-station--over .st-station__head { padding: 12px 56px 10px 16px; } .st-station--over .st-station__head > p { display: none; } .st-station--over .ui-info__title { font-size: 24px; margin-top: 2px; } }
 
 /* sheets: the help card of the museum of clay */

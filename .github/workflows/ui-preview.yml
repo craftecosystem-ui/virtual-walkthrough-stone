@@ -39,7 +39,9 @@ jobs:
       - if: matrix.what == 'desk' || matrix.what == 'phone'
         run: node scripts/look/ui.mjs http://localhost:3000 out stone ${{ matrix.what }}
       - if: matrix.what == 'play'
-        run: node scripts/look/play.mjs http://localhost:3000 out
+        run: |
+          BARE=1 node scripts/look/play.mjs http://localhost:3000 bare | sed 's/^/interface hidden: /' || true
+          node scripts/look/play.mjs http://localhost:3000 out
       - if: matrix.what == 'engines'
         run: |
           mkdir -p ../engines && npm i --no-save --ignore-scripts --prefix ../engines playwright@1.66.1

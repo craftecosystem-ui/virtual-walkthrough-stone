@@ -50,11 +50,11 @@ try {
     if (act === 'swim') { await q.evaluate(() => window.__museum.teleport(6, -128, 340, 8, -12.4)); await new Promise((r) => setTimeout(r, 1500)); await q.keyboard.down('KeyW'); await new Promise((r) => setTimeout(r, 1500)); await q.keyboard.up('KeyW') }
     else if (act === 'inlay') {
       await q.keyboard.press('KeyE'); await new Promise((r) => setTimeout(r, 7000))
-      const pick = (t) => q.evaluate((t) => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === t); if (b) b.click(); else console.log('no button', t); return !!b }, t)
+      const pick = (t) => q.evaluate((t) => { const b = [...document.querySelectorAll('.gm button')].find((x) => x.textContent.trim() === t); if (b) b.click(); else console.log('no button', t); return !!b }, t)
       // a flower: three rings of pieces, each set eight times round by the table itself
       for (const [cut, stone, turn, from, to] of [['Petal', 'Carnelian', 0, 45, 170], ['Leaf', 'Jade', 22.5, 90, 215], ['Tulip', 'Lapis', 0, 185, 285], ['Drop', 'Turquoise', 22.5, 225, 290], ['Round', 'Yellow marble', 0, 14, 40]]) {
         const ok = (await pick(cut)) && (await pick(stone)); if (!ok) console.log('inlay:', cut, stone, 'not found')
-        const a = (turn * Math.PI) / 180, at = (d) => [554 + Math.sin(a) * d, 500 - Math.cos(a) * d]; await q.mouse.move(...at(from)); await q.mouse.down(); await q.mouse.move(...at((from + to) / 2), { steps: 4 }); await q.mouse.move(...at(to), { steps: 4 }); await q.mouse.up(); await new Promise((r) => setTimeout(r, 1200))
+        const a = (turn * Math.PI) / 180, mid = await q.$eval('.gm-canvas', (c) => { const b = c.getBoundingClientRect(); return [(b.x + document.querySelector('.gm-bench').getBoundingClientRect().left) / 2, b.y + b.height / 2, b.height / 800] }), at = (d) => [mid[0] + Math.sin(a) * d * mid[2], mid[1] - Math.cos(a) * d * mid[2]]; await q.mouse.move(...at(from)); await q.mouse.down(); await q.mouse.move(...at((from + to) / 2), { steps: 4 }); await q.mouse.move(...at(to), { steps: 4 }); await q.mouse.up(); await new Promise((r) => setTimeout(r, 1200))
       }
     }
     else if (act === 'film') await new Promise((r) => setTimeout(r, 9000))
