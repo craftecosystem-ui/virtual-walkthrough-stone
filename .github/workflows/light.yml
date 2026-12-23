@@ -48,6 +48,7 @@ jobs:
       - run: npm ci
       - run: pip install --quiet numpy scipy pillow
       - run: node --max-old-space-size=9000 --import tsx scripts/world/light.mjs --weigh
+      - run: node --max-old-space-size=9000 --import tsx scripts/world/sight.mjs
       - if: always()
         run: npm run typecheck && npm run lint
       - if: always()
