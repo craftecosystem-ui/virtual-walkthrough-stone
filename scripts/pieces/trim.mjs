@@ -21,6 +21,8 @@
  *   fill:    { under, from }      close the holes the scan left: every open outline shorter than `under` (in heights of the piece),
  *                                 with the smallest surface that spans it, plain, in the colour of the nearest of the `from` points;
  *                                 with `box` [x0,x1,y0,y1,z0,z1] only the outlines whose middle lies inside it
+ *   rods:    { colour, at }       plain round rods that carry a work whose legs are lost, each [x, z, from y, to y, radius in heights of the piece], in the
+ *                                 colour of the point nearest colour. They stand where the museum's own mount did, and are no part of the work
  *   note:    '…'                  for the reader; not used
  */
 import { getBounds } from '@gltf-transform/core'
@@ -208,6 +210,16 @@ export function trim(doc, spec) {
       for (const [e, n] of edges) if (n) { const [p, q] = e.split('|').map((k) => pos.get(k)); if (!outer(p) || !outer(q)) continue; const [i, j, u, v] = [p, q, [p[0], p[1], zb], [q[0], q[1], zb]].map(put); home.t.push(j, i, u, j, u, v) }
       const at0 = rim.map((p) => put([p[0], p[1], zb]))
       for (const [x, y, z] of ShapeUtils.triangulateShape(flat(rim), [])) { const [A, B, C] = [rim[x], rim[y], rim[z]], up = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) > 0; home.t.push(at0[x], at0[up ? z : y], at0[up ? y : z]) }
+    }
+  }
+  if (spec.rods) {
+    let best = Infinity, home = soups[0], vi = 0
+    for (const s of soups) for (const i of s.t) { const e = Math.hypot(...spec.rods.colour.map((c, k) => at(s, i, k) - c)); if (e < best) { best = e; home = s; vi = i } }
+    const put = (p) => { for (let k = 0; k < home.w; k++) home.v.push(k < 3 ? p[k] : home.v[vi * home.w + k]); return home.v.length / home.w - 1 }, n = 20
+    for (const [x, z, y0, y1, r] of spec.rods.at) {
+      const ring = (y, o) => Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI; return put([b.min[0] + x * size[0] + Math.sin(a) * o * size[1], b.min[1] + y * size[1], b.min[2] + z * size[2] + Math.cos(a) * o * size[1]]) })
+      const rows = [ring(y0, r), ring(y1, r)]
+      for (let i = 0; i < n; i++) { const j = (i + 1) % n, [A, B] = rows; home.t.push(A[i], A[j], B[j], A[i], B[j], B[i]); if (i > 1) home.t.push(B[0], B[i - 1], B[i], A[0], A[i], A[i - 1]) }
     }
   }
   prims.forEach(([m, p], k) => {
