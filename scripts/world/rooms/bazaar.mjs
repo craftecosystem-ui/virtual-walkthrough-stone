@@ -3,6 +3,7 @@
  * It is carved in its own axes, x out from the tower, z to the north side, as the plan measures it (STREET, MARKET), and then set in its place.
  */
 import * as P from '../../../src/stone/world/plan.ts'
+import { bayKind, RAIL, RAILS } from '../../../src/stone/world/rails.ts'
 import { box, Face, foiled, settle, worn } from '../kit/surface.mjs'
 import { kerb, shaft } from '../kit/light.mjs'
 import { lamp } from '../kit/pillars.mjs'
@@ -117,12 +118,11 @@ function shop(c, f, s, x, k, blind) {
 /** A bracket that grows out of a pillar or a wall: a scroll, a leaf under it. o: foot at the wall; F: the way it reaches; tall, out, wide. */
 /** What a bay is kept for: a shelf with turned vessels, or a brass rail with hooks. Above the works, never before them. */
 const VESSEL = [[[0.05, 0], [0.09, 0.01], [0.075, 0.03], [0.13, 0.1], [0.15, 0.17], [0.12, 0.25], [0.065, 0.29], [0.06, 0.32], [0.085, 0.35], [0.075, 0.352], [0.045, 0.3]], [[0.06, 0], [0.065, 0.015], [0.045, 0.035], [0.12, 0.08], [0.17, 0.15], [0.18, 0.17], [0.165, 0.168], [0.1, 0.09], [0.01, 0.06]], [[0.07, 0], [0.09, 0.02], [0.1, 0.2], [0.085, 0.38], [0.05, 0.42], [0.05, 0.46], [0.07, 0.48], [0.06, 0.481], [0.035, 0.44]], [[0.09, 0], [0.1, 0.02], [0.04, 0.05], [0.03, 0.16], [0.05, 0.18], [0.03, 0.2], [0.1, 0.24], [0.12, 0.27], [0.105, 0.268], [0.01, 0.245]]]
-export const RAILS = [] // where cloth can hang: [x, z in the wing's own axes, half its length, height, which side]
 function goods(c, s, x, k) {
-  const kind = (k + (s > 0 ? 1 : 0)) % 3, z = (d) => s * (W + d)
+  const kind = bayKind(k, s > 0)
   if (kind === 0) { const y = 3.32, f = new Face(c, (a, b, d) => [a, b, s * (W + (open(s, x) ? deep(s) - W : 0.3) - d)]), d0 = 0.3; f.sweep([[x - 1.16, y], [x + 1.16, y]], worn([[-0.1, -0.02], [-0.09, 0.1], [-0.05, d0 - 0.03], [-0.02, d0], [0, d0 - 0.01], [0, -0.02]], 0.012), { step: 0.8 }); for (const q of SIDES) f.c.patch((u, v) => f.S(x + q * 1.16, y - 0.1 * v, d0 * u * (1 - 0.4 * v)), 1, 1, sandstone, { normal: () => [q, 0, 0] })
     for (let i = 0; i < 6; i++) { const g = Math.floor(hash(k * 7 + i * 3 + s) * 4), w = 0.75 + 0.4 * hash(i * 5 + k), p = f.S(x - 0.92 + i * 0.37 + 0.05 * hash(i + k), y, 0.15); c.lathe(p[0], p[2], VESSEL[g].map(([r, h]) => [r * w, y - 0.002 + h * w]), 20, [marble, basalt, limestone, sandstone][(i + k + g) % 4], { flip: false }) } return }
-  const y = 4.32, Z = z(open(s, x) ? 0.62 : 0.14); rod(c, [x - 1.42, y, Z], [x + 1.42, y, Z], 0.016); RAILS.push([x, Z, 1.3, y, s]); for (let i = 0; i < 7; i++) { if (kind === 1 && i % 2) continue; const a = x - 1.08 + i * 0.36; rod(c, [a, y + 0.02, Z], [a, y - 0.09, Z], 0.006); if (kind === 2) { rod(c, [a, y - 0.09, Z], [a, y - 0.2 - 0.12 * hash(i + k), Z], 0.004); const b = y - 0.2 - 0.12 * hash(i + k), q = 0.8 + 0.5 * hash(i * 3 + k); c.lathe(a, Z, [[0.068 * q, b - 0.12 * q], [0.055 * q, b - 0.1 * q], [0.045 * q, b - 0.04 * q], [0.025 * q, b - 0.01 * q], [0.008, b + 0.01]], 14, gold, { flip: false }); c.lathe(a, Z, [[0.06 * q, b - 0.119 * q], [0.03 * q, b - 0.05 * q], [0.002, b - 0.02 * q]], 12, gold, { flip: true }) } }
+  const y = RAIL.y, Z = RAILS.find((q) => q.out === x && Math.sign(q.left) === s).left; rod(c, [x - RAIL.half, y, Z], [x + RAIL.half, y, Z], 0.016); for (let i = 0; i < 7; i++) { if (kind === 1 && i % 2) continue; const a = x - 1.08 + i * 0.36; rod(c, [a, y + 0.02, Z], [a, y - 0.09, Z], 0.006); if (kind === 2) { rod(c, [a, y - 0.09, Z], [a, y - 0.2 - 0.12 * hash(i + k), Z], 0.004); const b = y - 0.2 - 0.12 * hash(i + k), q = 0.8 + 0.5 * hash(i * 3 + k); c.lathe(a, Z, [[0.068 * q, b - 0.12 * q], [0.055 * q, b - 0.1 * q], [0.045 * q, b - 0.04 * q], [0.025 * q, b - 0.01 * q], [0.008, b + 0.01]], 14, gold, { flip: false }); c.lathe(a, Z, [[0.06 * q, b - 0.119 * q], [0.03 * q, b - 0.05 * q], [0.002, b - 0.02 * q]], 12, gold, { flip: true }) } }
 }
 function bracket(c, o, F, tall, out, wide, mat = sandstone) {
   const R = [-F[1], F[0]], pts = []; for (let k = 0; k <= 14; k++) { const t = k / 14, wave = 0.1 * out * Math.sin(t * Math.PI * 3) * (1 - t * 0.4); pts.push([out * (0.1 + 0.9 * t ** 1.8) + wave, tall * (0.02 + 0.9 * t ** 0.85)]) } pts.push([out, tall])

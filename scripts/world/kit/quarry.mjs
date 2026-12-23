@@ -22,7 +22,7 @@ export function quarried(f, a0, b0, a1, b1, { lift = 1.5, long = 3.4, deep = 0.2
   const away = (a, b) => { let m = Math.min(still[0] || border ? a - a0 : 9, still[1] || border ? a1 - a : 9, border ? Math.min(b - b0, b1 - b) : 9); for (const h of holes) { const p = Math.max(h[0] - a, a - h[2], 0), q = Math.max(h[1] - b, b - h[3], 0); m = Math.min(m, Math.hypot(p, q)) } return Math.max(0, m) }
   const D = (a, b) => {
     const r = row(b), c = cells[r]; let k = 0; while (k < c.d.length - 1 && a > c.as[k + 1]) k++
-    let d = c.d[k]; for (const q of [k, k + 1]) if (q > 0 && q < c.d.length && c.d[q - 1] !== c.d[q]) { const l = Math.abs(a - c.as[q]); if (c.d[k] === Math.min(c.d[q - 1], c.d[q]) && l < 0.12) d -= 0.03 }
+    let d = c.d[k]; for (const q of [k, k + 1]) if (q > 0 && q < c.d.length && c.d[q - 1] !== c.d[q]) { const l = Math.abs(a - c.as[q]); if (c.d[k] === Math.min(c.d[q - 1], c.d[q]) && l < 0.12) d -= 0.07 }
     const m = away(a, b); return Math.max(-most, -0.7 * m, d - rough * c.raw[k] * split(a, b, seed + r * 3 + k)) * Math.min(1, m / 0.05) // near an edge never deeper than it is far, or two faces would cut through one another
   }
   f.c.patch((_, __, i, j) => f.S(us[i], vs[j], D(us[i], vs[j])), us.length - 1, vs.length - 1, mat, { flip: turned(f.S, a0, b0), orn: f.bare, skip: (i, j) => { const u = (us[i] + us[i + 1]) / 2, v = (vs[j] + vs[j + 1]) / 2; return holes.some((h) => u > h[0] && u < h[2] && v > h[1] && v < h[3]) } })

@@ -34,7 +34,7 @@ export function carve(Z) {
 
 function floor(c) { // the bed the quarry stands on, laid with rough flags where people walk
   const f = new Face(c, (a, b, d) => [a, d, b], { mat: paving, step: 1.3 }); f.field(S.x0 - 0.62, -10.4, 90.3, 8.7); f.field(62, 8.7, 88, 12.8, { step: 2 })
-  chips(c, 260, (u, v, k) => { const s = k % 2 ? 1 : -1, x = 54 + u * 34; return [x, 0, s * (7.93 + 0.2 * v ** 2)] }, rock, 3, 0.1)
+  chips(c, 520, (u, v, k) => { const s = k % 2 ? 1 : -1, x = 54 + u * 34; return [x, 0, s * (7.93 + 0.2 * v ** 2)] }, rock, 3, 0.1)
 }
 
 function walls(c) {
@@ -48,7 +48,7 @@ function walls(c) {
     if (!along && e.p[0] < 54) { const m = e.l / 2; own.push([m - S.door, 0, m + S.door, S.doorH, 'door'], [m - 3.5, 0.95, m - 2.05, 2.55, 'smooth'], [m + 2.05, 0.95, m + 3.5, 2.55, 'smooth']) }
     if (!along && e.p[0] > 89 && e.l > 10) { const m = e.l / 2; own.push([m - 1.9, 0.9, m + 1.9, 5.2, 'last']) }
     for (let i = 1; i < cuts.length; i++) {
-      const a0 = cuts[i - 1] - (i === 1 ? ext[0] : 0), a1 = cuts[i] + (i === cuts.length - 1 ? ext[1] : 0), h = top(...place((cuts[i - 1] + cuts[i]) / 2)), b0 = Math.max(0, Math.min(bench(e.p[1]), bench(e.q[1])) - 0.05); quarried(f, a0, b0, a1, h + 0.36, { mat: rock, deep: 0.36, rough: 0.16, most: DEEP, seed: k * 13 + i, holes: own.filter((o) => o[0] >= a0 - 0.01 && o[2] <= a1 + 0.01 || o[4] === 'door'), still: [i > 1 || jut[0], i < cuts.length - 1 || jut[1]] })
+      const a0 = cuts[i - 1] - (i === 1 ? ext[0] : 0), a1 = cuts[i] + (i === cuts.length - 1 ? ext[1] : 0), h = top(...place((cuts[i - 1] + cuts[i]) / 2)), b0 = Math.max(0, Math.min(bench(e.p[1]), bench(e.q[1])) - 0.05); quarried(f, a0, b0, a1, h + 0.36, { mat: rock, deep: 0.44, rough: 0.13, most: DEEP, lift: 1.15, long: 2.5, seed: k * 13 + i, holes: own.filter((o) => o[0] >= a0 - 0.01 && o[2] <= a1 + 0.01 || o[4] === 'door'), still: [i > 1 || jut[0], i < cuts.length - 1 || jut[1]] })
     }
     for (const o of own) if (o[4] !== 'door') front(c, f, o)
     if (along) chips(c, 40, (u, v) => { const a = u * e.l, y = bench(e.p[1] + e.t[1] * a), p = f.S(a, y, 0.05 + 0.5 * v * v); return y > 0 && bench(p[2]) === y ? p : null }, rock, k * 7, 0.13)
@@ -104,7 +104,7 @@ function roof(c) {
   CUTS.forEach(([a, b, z0, z1, h], k) => quarried(new Face(c, (p, q, d) => [p, h - d, q], { mat: rock, marks: 1 }), a - 0.02, z0 - 0.02, b + 0.02, z1 + 0.02, { mat: rock, lift: 2.4, long: 3.6, deep: 0.17, border: true, seed: 40 + k * 9, step: 0.27, high: 99, rough: 0.12, holes: sky.filter((s) => s[0] >= a && s[2] <= b && s[1] >= z0 && s[3] <= z1) }))
   // where two beds meet the higher one shows the side of the lower
   for (const A of CUTS) for (const B of CUTS) if (A[4] < B[4] - 0.01) {
-    const put = (S_, lo, hi, seed) => { if (hi - lo > 0.05) quarried(new Face(c, S_, { mat: rock, marks: 1 }), lo - 0.03, A[4] - 0.004, hi + 0.03, B[4] + 0.33, { mat: rock, lift: 1.4, long: 2.6, deep: 0.17, step: 0.2, border: true, seed }) }
+    const put = (S_, lo, hi, seed) => { if (hi - lo > 0.05) quarried(new Face(c, S_, { mat: rock, marks: 1 }), lo - 0.004, A[4] - 0.004, hi + 0.004, B[4] + 0.004, { mat: rock, lift: 1.4, long: 2.6, deep: 0.17, step: 0.2, border: true, seed }) }
     for (const [x, s] of [[A[1], 1], [A[0], -1]]) if (Math.abs(x - (s > 0 ? B[0] : B[1])) < 0.01) put((p, y, d) => [x + s * d, y, p], Math.max(A[2], B[2]), Math.min(A[3], B[3]), x)
     for (const [z, s] of [[A[3], 1], [A[2], -1]]) if (Math.abs(z - (s > 0 ? B[2] : B[3])) < 0.01) put((p, y, d) => [p, y, z + s * d], Math.max(A[0], B[0]), Math.min(A[1], B[1]), z + 7)
   }
