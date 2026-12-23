@@ -71,9 +71,9 @@ jobs:
       - run: pip install --quiet numpy scipy pillow
       - if: needs.corners.result == 'success'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with: { name: corners, path: ../corners }
+        with: { name: corners, path: corners }
       - if: needs.corners.result == 'success'
-        run: rm -f $(node -p "Object.values(require('./public/world/manifest.json').chunks).map((c) => 'public/world/' + c.file).join(' ')") && cp -R ../corners/. public/world/
+        run: rm -f $(node -p "Object.values(require('./public/world/manifest.json').chunks).map((c) => 'public/world/' + c.file).join(' ')") && cp -R corners/. public/world/
       # "draft": few rays; "sizes": none, only how the rooms are laid out and what they weigh
       - run: npx tsx scripts/world/light.mjs ${{ matrix.rooms }} --texel 7 ${{ contains(github.ref_name, 'sizes') && '--rays 0' || contains(github.ref_name, 'draft') && '--rays 48' || '' }}
       - id: part
@@ -96,14 +96,14 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with: { path: ../parts }
+        with: { path: parts }
       - run: |
-          if [ -d ../parts/corners ]; then rm -f $(node -p "Object.values(require('./public/world/manifest.json').chunks).map((c) => 'public/world/' + c.file).join(' ')"); cp -R ../parts/corners/. public/world/; fi
-          npx tsx scripts/world/light.mjs --gather ../parts/part-*
+          if [ -d parts/corners ]; then rm -f $(node -p "Object.values(require('./public/world/manifest.json').chunks).map((c) => 'public/world/' + c.file).join(' ')"); cp -R parts/corners/. public/world/; fi
+          npx tsx scripts/world/light.mjs --gather parts/part-*
           npx tsx scripts/world/collide.mjs
-          mkdir ../world && node -e "const fs=require('fs'),w='public/world/',m=JSON.parse(fs.readFileSync(w+'manifest.json'));for(const f of new Set(['manifest.json','touch.bin',...Object.values(m.chunks).map(c=>c.file),...Object.values(m.rooms).flatMap(r=>r.files.map(f=>f.file))]))fs.copyFileSync(w+f,'../world/'+f)"
+          mkdir world-7 && node -e "const fs=require('fs'),w='public/world/',m=JSON.parse(fs.readFileSync(w+'manifest.json'));for(const f of new Set(['manifest.json','touch.bin',...Object.values(m.chunks).map(c=>c.file),...Object.values(m.rooms).flatMap(r=>r.files.map(f=>f.file))]))fs.copyFileSync(w+f,'world-7/'+f)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: world-7, path: ../world, retention-days: 7 }
+        with: { name: world-7, path: world-7, retention-days: 7 }
 
   # "trial", with "again": a few rooms (.github/light-trial) baked as the plan has them, the hall's light point by point, and pictures of both
   trial:
