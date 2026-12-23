@@ -244,7 +244,7 @@ export class Engine {
   }
   /** Asks for the stone of what is seen from here, and for all that is on this device. True while something in sight is missing. */
   private lacking(zone: P.ZoneId) {
-    let lack = false; const sees = !this.late.size ? [] : this.camera.position.y > ALOFT ? OPEN : this.seen(zone) // from high above only what lies open to the sky
+    let lack = false; const sees = !this.late.size ? [] : zone === 'rim' || this.camera.position.y > ALOFT ? OPEN : this.seen(zone) // from the top only what lies open to the sky
     for (const [id, l] of this.late) { const seen = sees.includes(id); if (!l.coming && performance.now() - l.failed > (l.tries < 3 ? 1500 : 20000) && (seen || this.rooms.here(l.files))) void this.raise(id); if (seen && l.tries < 3) lack = true }
     return lack
   }
