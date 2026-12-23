@@ -109,13 +109,15 @@ After any change to the building, carve, light and check it again:
 
 ```bash
 node --max-old-space-size=9000 scripts/world/bake.mjs --rays 64
+npx tsx scripts/world/light.mjs hall --texel 7   # the hall again, light by the point; needs python (numpy, scipy, pillow) and Khronos' ktx
 npx tsx scripts/world/scatter.mjs <folder of downloaded glTFs>
 npx tsx scripts/world/collide.mjs
 npx tsx scripts/world/check.mjs
 npx tsx scripts/world/roam.mjs 280
 ```
 
-The bake keeps every processor core busy for minutes. For one new stand, `scripts/world/bake.mjs --probes` traces only the light where things
+The bake keeps every processor core busy for minutes. The hall's own light takes about 35 minutes on a GitHub machine: push to a branch named
+`look/light…`, or `look/light-whole` for the whole mountain, and fetch the result from the run (`.github/workflows/light.yml`). For one new stand, `scripts/world/bake.mjs --probes` traces only the light where things
 stand.
 
 ## The works
