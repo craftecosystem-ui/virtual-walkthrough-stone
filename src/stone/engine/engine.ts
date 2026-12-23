@@ -158,7 +158,6 @@ export class Engine {
 
   async load(pieces: Piece[], onProgress: (n: number) => void) {
     let done = 0; const total = 3 + Object.keys(P.SEES).length + 3, tick = <T,>(p: Promise<T>) => p.then((x) => { onProgress((++done / total) * 0.3); return x })
-    void this.ahead(pieces) // the sculptures' files come beside the building's: neither waits for the other
     const man = (this.man = await fetch('/world/manifest.json').then((r) => r.json()) as Manifest)
     await MeshoptDecoder.ready; unpackAside()
     const touch = fetch('/world/touch.bin').then((r) => { if (!r.ok) throw new Error('touch.bin ' + r.status); return r.arrayBuffer() }).then(openCollider)
@@ -489,8 +488,7 @@ export class Engine {
     for (const q of spare.slice(0, Math.max(0, held.length + (best ? 1 : 0) - T.keep, spare.length - REST[this.tier]))) { this.free(q.full!); q.full = null; if (q.near) q.near.visible = true }
     if (best && held.length - spare.length < T.keep + (this.inspect ? 1 : 0)) void this.fetchPiece(best, 'full')
   }
-  private urlOf(q: Placed, lod: 'far' | 'near' | 'full') { return this.fileOf(q.piece, lod) }
-  private fileOf(p: Piece, lod: 'far' | 'near' | 'full') { const m = p.model; return m.endsWith('.glb') ? m : `${m}${lod === 'near' ? '' : '.' + lod}.glb` }
+  private urlOf(q: Placed, lod: 'far' | 'near' | 'full') { const m = q.piece.model; return m.endsWith('.glb') ? m : `${m}${lod === 'near' ? '' : '.' + lod}.glb` }
   /** The sculptures' files by room, fetched ahead of the visitor. */
   private rooms!: Rooms
   private byRoom() { return new Rooms({ low: 60e6, medium: 220e6, high: 380e6 }[this.tier], (id) => this.hops(id as P.ZoneId), async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.arrayBuffer() }) }
@@ -505,11 +503,6 @@ export class Engine {
   private listRooms() {
     const by = new Map<string, string[]>(); for (const q of this.placed.values()) by.set(q.slot.zone, [...(by.get(q.slot.zone) ?? []), this.urlOf(q, 'far'), ...(this.frugal ? [] : [this.urlOf(q, 'near')])])
     this.rooms.set([...by].map(([id, files]) => ({ id, files: [...new Set(files)].sort((a, b) => +b.includes('.far.') - +a.includes('.far.')) })))
-  }
-  /** Ask for what the doors wait for before anything stands: the same files in the same order as `download`, which then finds them here or on their way. */
-  private ahead(pieces: Piece[]) {
-    const all = pieces.filter((p) => !p.held && P.SLOT_BY_ID[p.slot]), near = this.frugal ? [] : all.filter((p) => P.SEES.cleft.includes(P.SLOT_BY_ID[p.slot].zone))
-    return this.rooms.bring([...all.map((p) => this.fileOf(p, 'far')), ...near.map((p) => this.fileOf(p, 'near'))])
   }
   private async download(onProgress: (k: number) => void) {
     this.listRooms(); const first = P.SEES.cleft, all = [...this.placed.values()]
