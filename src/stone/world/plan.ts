@@ -47,10 +47,10 @@ export const WELL = { zc: -154, half: 32, pit: 24, tiers: 5, tierH: 3, inset: 3.
  * The Workshop and the Bazaar: the same room twice, each turned to face the tower. Every number is measured in the room's own axes: `x` outward from
  * the middle of the court, `z` across, and `inWing` gives the place in the museum.
  */
-export const SIDE = { x0: 53, x1: 89, zc: 0, half: 8, h: 8.6, door: 1.9, doorH: 4.6, /** how high the ceilings go: the quarry's highest cut, the dome of the market */ top: { workshop: 10.8, bazaar: 12.6 }, /** which way each lies from the court */ workshop: 125, bazaar: 235, /** the long skylight: centre, half-length, half-width, and half-width where it reaches the mountain's skin */ sky: [71, 11.5, 1.5, 5.4] as const }
+export const SIDE = { x0: 53, x1: 89, zc: 0, half: 8, h: 8.6, door: 1.9, doorH: 4.6, /** how high the ceilings go: the quarry's highest cut, the dome of the market */ top: { workshop: 13, bazaar: 15.6 }, /** which way each lies from the court */ workshop: 125, bazaar: 235, /** the long skylight: centre, half-length, half-width, and half-width where it reaches the mountain's skin */ sky: [71, 11.5, 1.5, 5.4] as const }
 export type Wing = 'workshop' | 'bazaar'
-/** The market street: half its width, the bays with its stands to `half`, how high bays and street are, and the eight-sided crossing: its middle and half its width. */
-export const STREET = { half: 5.4, bay: 4.8, spring: 5, rise: 2.4, mid: 72.5, cross: 8, drum: 7 }
+/** The market street: from its middle to its pillars; the niches behind the stands, how far they go to the right and, towards the Lotus Court, to the left, how high, half their width and behind which stands; the rise of its vault; and the eight-sided crossing: its middle, half its width, and where its dome begins. */
+export const STREET = { half: 5.4, deep: 10, near: 9.4, niche: 6.2, shop: 1.5, behind: [[69.5, 86.5], [57.5, 63.5, 69.5, 75.5, 81.5, 86.5]] as const, rise: 3, mid: 71.5, cross: 7.5, drum: 10.6 }
 /** The quarry's benches: how far from the middle each step of the uncut rock begins, and how high it stands. */
 export const STEPS = [[8.15, 0.85], [9.3, 1.75], [10.4, 2.8]] as const
 /** Where the light falls in, in a wing's own axes: [out, left, half along, half across]. Over the quarry's stations a shaft each; over the street two slots and the eye of the dome. */
@@ -229,7 +229,7 @@ export const LAMPS: Lamp[] = [
   // both galleries round the court: on the outer wall below, over the way above
   ...RING_LAMPS.map((az) => ({ p: high(on1(RING.r1 - 0.8, az), 3.2), power: 16 })),
   ...[0, 45, 90, 135, 180, 225, 270, 315].map((az) => ({ p: high(on1(47, az + 11.25), RING.up + 3.4), power: 16, hang: RING.up + RING.uh })),
-  ...(['workshop', 'bazaar'] as const).flatMap((w) => ([[66.5, 9.1, 11], [75.5, 9.9, 12.2]] as const).map(([out, quarry, dome]) => ({ p: high(inWing(w, out), 5), power: 24, hang: w === 'workshop' ? quarry : dome }))),
+  ...(['workshop', 'bazaar'] as const).flatMap((w) => ([[66.5, 10.7, 14.4], [75.5, 11.7, 14.8]] as const).map(([out, quarry, dome]) => ({ p: high(inWing(w, out), 5), power: 24, hang: w === 'workshop' ? quarry : dome }))),
   ...[-1, 1].flatMap((s) => [-1, 1].map((t) => ({ p: [s * 28.5, 3.2, WELL.zc + t * 20] as Vec3, power: 16 }))),
   ...[-1, 1].flatMap((s) => [44, 56, 68, 80].map((x) => ({ p: [x, 3.0, FRIEZE.zc + s * (FRIEZE.half - 1.3)] as Vec3, power: 13 }))),
   ...[-1, 1].map((s) => ({ p: [COLOSSUS.base - 1, 3.2, COLOSSUS.zc + s * 7.6] as Vec3, power: 24 })),
@@ -386,6 +386,8 @@ export const BLOCKS = ([[87.6, 6.6, 0.85, 0.6, 1.25, 0.12], [85.6, 6.9, 0.55, 0.
 
 /** The evening beam through the nave's horseshoe window: nearly level, so it runs the whole room to the stupa. */
 export const NAVE_BEAM: Vec3 = sunDir(270, 7.2)
+/** The Nave's round window where the evening sun comes in: its outer mouth, in the wall of the Upper Walk. */
+export const WINDOW = { x: C1[0] + Math.sqrt(RING.r1 ** 2 - (NAVE.zc + NAVE.windowR - C1[1]) ** 2) - 0.1, y: NAVE.windowY, z: NAVE.zc, r: NAVE.windowR }
 /** Carved screens in the hall's side walls: light falls through them on to the floor. */
 export const JALI = { z: [-74, -92], half: 2.3, y0: 1.5, y1: 7.1, pitch: 0.62, bar: 0.17, slope: 0.62 }
 
@@ -420,7 +422,7 @@ function slickrock(x: number, z: number): number {
 /** Metres from the White Gallery and its rotunda, and from the nearer wing; nought or less over them. */
 const crescentOut = outline({ k: 'sector', c: C1, r0: MARBLE.r0, r1: MARBLE.r1, a0: MARBLE.a0, a1: MARBLE.a1 })
 const white = (x: number, z: number) => Math.min(-crescentOut.depth(x, z), Math.hypot(x - MARBLE.domeX, z - MARBLE.domeZ) - MARBLE.domeR)
-const wingGap = (x: number, z: number) => { const [out, left] = ofWing(x > 0 ? 'workshop' : 'bazaar', x, z); return Math.max(SIDE.x0 - out, out - SIDE.x1, Math.abs(left) - (x > 0 ? 12 : SIDE.half), 0) }
+const wingGap = (x: number, z: number) => { const [out, left] = ofWing(x > 0 ? 'workshop' : 'bazaar', x, z); return Math.max(SIDE.x0 - out, out - SIDE.x1, Math.abs(left) - (x > 0 ? 12 : STREET.deep), 0) }
 const CROSSING = inWing('bazaar', STREET.mid)
 
 /** Height of the mountain's skin. Every wall that reaches the sky ends exactly here. */
@@ -437,7 +439,7 @@ export function mountainY(x: number, z: number): number {
   const calm = Math.min(smooth(3, 22, round), smooth(3, 16, Math.max(Math.abs(x) - WELL.half, Math.abs(z - WELL.zc) - WELL.half)), smooth(3, 12, Math.max(Math.abs(x) - HALL.x, z - HALL.z0, HALL.z1 - z)), smooth(2, 12, Math.max(COLOSSUS.x0 - x, x - COLOSSUS.back, Math.abs(z - COLOSSUS.zc) - COLOSSUS.half)), smooth(2, 10, Math.max(Math.abs(x - FRIEZE.sky[0]) - FRIEZE.sky[1], Math.abs(z - FRIEZE.zc) - FRIEZE.sky[3])), smooth(2, 10, Math.hypot(x - STAR.x, z - STAR.zc) - 3), smooth(3, 12, white(x, z)), z > CLEFT.z1 ? smooth(4, 20, Math.abs(x - cleftX(z))) : 1)
   // never thinner than the rock the rooms need above them
   const bump = (d: number, top: number) => top - 4 * smooth(0, 14, d) - 30 * smooth(10, 30, d), over = (x0: number, x1: number, z0: number, z1: number, top: number) => bump(Math.max(x0 - x, x - x1, z0 - z, z - z1, 0), top)
-  const roof = Math.max(over(NAVE.x0, NAVE.x1 + 2, NAVE.zc - NAVE.half, NAVE.zc + NAVE.half, NAVE.spring + NAVE.col + 2.6), over(-HALL.x, HALL.x, HALL.z1, HALL.z0, HALL.h + 3.4), bump(white(x, z), MARBLE.h + 3.4), bump(Math.hypot(x - MARBLE.domeX, z - MARBLE.domeZ) - 6, MARBLE.h + MARBLE.domeR * 0.8 + 2.4), bump(wingGap(x, z), x > 0 ? SIDE.top.workshop + 2.3 : SIDE.h + 1.5), bump(Math.hypot(x - CROSSING[0], z - CROSSING[1]) - 8, SIDE.top.bazaar + 2.3), over(FRIEZE.x0, FRIEZE.x1, FRIEZE.zc - FRIEZE.half, FRIEZE.zc + FRIEZE.half, FRIEZE.h + 3), over(STAR.x - 7, STAR.x + 7, STAR.zc - 7, STAR.zc + 7, STAR.h + STAR.rise + 2.4), over(COLOSSUS.x1 - 1, COLOSSUS.back + 1.5, COLOSSUS.zc - 10, COLOSSUS.zc + 10, COLOSSUS.nicheH + 3))
+  const roof = Math.max(over(NAVE.x0, NAVE.x1 + 2, NAVE.zc - NAVE.half, NAVE.zc + NAVE.half, NAVE.spring + NAVE.col + 2.6), over(-HALL.x, HALL.x, HALL.z1, HALL.z0, HALL.h + 3.4), bump(white(x, z), MARBLE.h + 3.4), bump(Math.hypot(x - MARBLE.domeX, z - MARBLE.domeZ) - 6, MARBLE.h + MARBLE.domeR * 0.8 + 2.4), bump(wingGap(x, z), x > 0 ? SIDE.top.workshop + 2.3 : SIDE.h + STREET.rise + 2.3), bump(Math.hypot(x - CROSSING[0], z - CROSSING[1]) - 8, SIDE.top.bazaar + 2.3), over(FRIEZE.x0, FRIEZE.x1, FRIEZE.zc - FRIEZE.half, FRIEZE.zc + FRIEZE.half, FRIEZE.h + 3), over(STAR.x - 7, STAR.x + 7, STAR.zc - 7, STAR.zc + 7, STAR.h + STAR.rise + 2.4), over(COLOSSUS.x1 - 1, COLOSSUS.back + 1.5, COLOSSUS.zc - 10, COLOSSUS.zc + 10, COLOSSUS.nicheH + 3))
   // The rim's terrace lies on a shoulder of the mountain: level ground, and round it the beds of the rock going down in broken ledges, faster towards the court.
   const t = Math.max(RIM.x0 - x, x - RIM.x1, RIM.z0 - z, z - RIM.z1), brim = 0.7 + 3.4 * noise2(x * 0.17 + 5, z * 0.17), flat = 1 - smooth(brim, brim + 2.6, t)
   if (t < 60) {
@@ -458,25 +460,24 @@ const cleft = (z0: number, z1: number): Shape => ({ k: 'cut', z0, z1, mid: cleft
 /** The floor of the cleft falls to the court; the main flight of the stepwell goes down to the water. */
 const slope = (_: number, z: number) => CLEFT.y0 * smooth(CLEFT.z1 + 4, CLEFT.z0 - 6, z), flight = (_: number, z: number) => -WELL_STAIR.drop * Math.min(1, Math.max(0, (WELL_STAIR.z0 - z) / (WELL_STAIR.z0 - WELL_STAIR.z1)))
 const vault = (_: number, z: number) => (Math.abs(z - NAVE.zc) < NAVE.col ? NAVE.spring + Math.sqrt(Math.max(0, NAVE.col ** 2 - (z - NAVE.zc) ** 2)) - 0.4 : 7.2)
-/** The Workshop is a quarry inside the mountain: its walls stop where the last block came out, and behind the stands the rock goes up in steps. */
-const PIT: Pt[] = [[53, -7.9], [62, -8.1], [62.8, -11], [73.4, -11.6], [74.2, -8.4], [79, -8.6], [79.6, -10.9], [87.2, -10.6], [87.8, -8.1], [89.6, -7.9], [89.2, 8], [85.4, 8.4], [84.6, 11.2], [73.8, 11.8], [73, 9], [68.2, 9.2], [67.4, 11.2], [59.6, 10.6], [58.8, 7.9], [53, 7.8]]
-/** The Bazaar is a street: bays with stands on either side, piers between them, and a wider crossing in the middle. */
+/** The Workshop is a quarry inside the mountain: its walls stop where the last block came out, and behind the stands the rock goes up in steps. To the left the open Quarry will lie beyond a wall of rock, so there it goes less deep. */
+const PIT: Pt[] = [[53, -8], [62, -8.1], [62.8, -11.4], [73.4, -12], [74.2, -8.4], [79, -8.6], [79.6, -11.3], [87.2, -11], [87.8, -8.1], [89.6, -8], [89.2, 8.05], [84.4, 8.4], [83.6, 9.5], [73.8, 9.7], [73, 8.5], [68.2, 8.6], [67.4, 9.7], [59.6, 9.5], [58.8, 8.1], [53, 8]]
+/** The Bazaar is a street between two rows of slender pillars: tall bays with the stands on either side, a dome over the crossing, and behind the stands niches cut a little further into the rock. The whole of the drawn room stays open. */
 const MARKET: Pt[] = (() => {
-  const { half: s, mid, cross: c } = STREET, b = SIDE.half, k = c * (Math.SQRT2 - 1), d = c * Math.SQRT2 - s
-  const side = (n: number, first: Pt[]): Pt[] => [...first, [mid - d, s], [mid - k, c], [mid + k, c], [mid + d, s], [79.5, s], [79.5, b], [83.5, b], [83.5, s], [84.5, s], [84.5, b], [SIDE.x1, b]].map(([x, z]) => [x as number, (z as number) * n])
-  // to the north the first bays are one, for the door to the White Gallery lies between them
-  return [...side(1, [[SIDE.x0, b], [65.5, b], [65.5, s]]), ...side(-1, [[SIDE.x0, b], [59.5, b], [59.5, s], [61.5, s], [61.5, b], [65.5, b], [65.5, s]]).reverse()]
+  const { deep, near, shop, behind } = STREET, b = SIDE.half, row = (at: readonly number[], d: number): Pt[] => at.flatMap((x): Pt[] => [[x - shop, b], [x - shop, d], [x + shop, d], [x + shop, b]])
+  return [[SIDE.x0, b], ...row(behind[0], near), [SIDE.x1, b], ...[[SIDE.x0, b] as Pt, ...row(behind[1], deep), [SIDE.x1, b] as Pt].reverse().map(([x, z]): Pt => [x, -z])]
 })()
-/** Two slim pillars either side of that door. */
-export const MARKET_POSTS = [58.7, 62.3].map((out) => inWing('bazaar', out, STREET.half))
-/** Its ceilings, each at the height where that bed of rock was left: [from, to, from the right, to the left, height]. */
-export const LOWEST = 6.4
-export const CUTS = [[52, 58.4, -12, 12, LOWEST], [84.6, 90, -12, 12, LOWEST], [58.4, 66.8, -3, 12, 9.2], [66.8, 74.4, -12, 3.4, 10.8], [66.8, 74.4, 3.4, 12, 8.4], [74.4, 84.6, -2.2, 12, 10], [74.4, 84.6, -12, -2.2, 7.8], [58.4, 66.8, -12, -3, 7.6]] as const
+/** The street's pillars, out along the room; the doors from the White Gallery and, later, from the Lotus Court come in between two of them. */
+export const POSTS = [58.7, 62.3, 66.3, 76.7, 80.3, 84.5]
+export const MARKET_POSTS = POSTS.flatMap((out) => [-1, 1].map((k) => inWing('bazaar', out, k * STREET.half)))
+/** The quarry's ceilings, each at the height where that bed of rock was left, none lower than the room is drawn: [from, to, from the right, to the left, height]. */
+export const LOWEST = SIDE.h
+export const CUTS = [[52, 58.4, -13, 12, LOWEST], [84.6, 90, -13, 12, LOWEST], [58.4, 66.8, -3, 12, 10.8], [66.8, 74.4, -13, 3.4, 13], [66.8, 74.4, 3.4, 12, 9.8], [74.4, 84.6, -2.2, 12, 11.8], [74.4, 84.6, -13, -2.2, 9], [58.4, 66.8, -13, -3, 9.4]] as const
 export const quarryTop = (out: number, left: number) => { for (const [a, b, l, r, h] of CUTS) if (out >= a && out < b && left >= l && left < r) return h; return LOWEST }
 export const marketTop = (out: number, left: number) => {
-  const { half, bay, spring, rise, mid, cross, drum } = STREET, x = Math.abs(out - mid), z = Math.abs(left)
+  const { half, niche, rise, mid, cross, drum } = STREET, x = Math.abs(out - mid), z = Math.abs(left)
   if (x < cross && z < cross && x + z < cross * Math.SQRT2) return drum + (SIDE.top.bazaar - drum) * Math.sqrt(Math.max(0, 1 - ((out - mid) ** 2 + left ** 2) / (cross * 1.0824) ** 2))
-  return z < half ? spring + rise * Math.sqrt(1 - (z / half) ** 2) : bay
+  return z < half ? SIDE.h + rise * Math.sqrt(1 - (z / half) ** 2) : z <= SIDE.half ? SIDE.h : niche
 }
 const wingRoom = (w: Wing): Room<ZoneId> => { const top = w === 'workshop' ? quarryTop : marketTop; return { id: w, zone: w, shape: { k: 'poly', p: (w === 'workshop' ? PIT : MARKET).map(([out, left]) => inWing(w, out, left)) }, h: SIDE.top[w], clear: (x, z) => top(...ofWing(w, x, z)) } }
 const RINGED: Shape = { k: 'ring', c: C1, r0: RING.r0, r1: RING.r1 }, WHITE: Shape = { k: 'sector', c: C1, r0: MARBLE.r0, r1: MARBLE.r1, a0: MARBLE.a0, a1: MARBLE.a1 }
@@ -546,11 +547,11 @@ export const LAYOUT: Layout<ZoneId> = {
     { id: 'star', zone: 'star', shape: disc(STAR.x, STAR.zc, STAR.r), h: STAR.h + STAR.rise, clear: (x, z) => STAR.h + STAR.rise * Math.sqrt(Math.max(0, 1 - (Math.hypot(x - STAR.x, z - STAR.zc) / STAR.r) ** 2)) * 0.7 },
   ],
   doors: [
-    way('cleft', 'ring', [cleftX(CLEFT.end + 2), CLEFT.end + 2], [0, 44.8], 4.2, 6),
+    way('cleft', 'ring', [cleftX(CLEFT.end + 2), CLEFT.end + 2], [0, 44.8], 4.2, RING.h),
     ...OPEN_POINTS.map((az) => { const { w, h, r } = portal(az); return way('court', 'ring', on1(r, az), on1(44.2, az), w, h) }),
-    way('ring', 'hall', [0, -52.8], [0, -57], 7, 6),
+    way('ring', 'hall', [0, -52.8], [0, -57], 7, RING.h),
     way('ring', 'nave', [46, NAVE.zc], [NAVE.x0 + 0.6, NAVE.zc], 4, 5),
-    way('ring', 'marble', on1(49, 270), on1(56, 270), 6, 6),
+    way('ring', 'marble', on1(49, 270), on1(56, 270), 6, RING.h),
     way('marble', 'dome', on1(62, 299), [DOME[0] - 1.6, DOME[1] + 7], 7.4, 9, { seen: false }),
     ...(['workshop', 'bazaar'] as const).map((w) => way('ring', w, on1(49, SIDE[w]), on1(SIDE.x0 + 0.6, SIDE[w]), 2 * SIDE.door, SIDE.doorH)),
     way('bazaar', 'marble', inWing('bazaar', 60.5, 7.4), inWing('bazaar', 60.5, 16.8), 3, 4.6),
@@ -594,8 +595,8 @@ export const LAYOUT: Layout<ZoneId> = {
     { zone: 'upper', shape: { k: 'ring', c: C1, r0: RING.r0 - 0.5, r1: RING.r1 + 0.8 }, y: RING.up, over: RING.up - 0.9, aloft: true },
     ...WINDOWS.map(({ shape }): Land<ZoneId> => ({ zone: 'upper', shape, y: RING.up, over: RING.up - 0.9, aloft: true })), ...FOLDS.map((az): Land<ZoneId> => ({ zone: 'upper', shape: fold(az).shape, y: RING.up, over: RING.up - 0.9, aloft: true })), ...OPEN_POINTS.map((az): Land<ZoneId> => ({ zone: 'upper', shape: balcony(az).shape, y: RING.up, over: RING.up - 0.9, aloft: true })),
     { zone: 'ring', shape: { k: 'ring', c: C1, r0: 42.2, r1: 50.9 } },
-    { zone: 'workshop', shape: wide('workshop', 13, 13) },
-    { zone: 'bazaar', shape: wide('bazaar', SIDE.half + 4.1) },
+    { zone: 'workshop', shape: wide('workshop', 10.9, 13.5) },
+    { zone: 'bazaar', shape: wide('bazaar', SIDE.half + 4.1, STREET.deep + 1.5) },
     { zone: 'marble', shape: { k: 'sector', c: C1, r0: 50.9, r1: MARBLE.r1 + 1.5, a0: 243, a1: MARBLE.a1 + 4 } },
     { zone: 'marble', shape: disc(...DOME, MARBLE.domeR + 1.2) },
     { zone: 'nave', shape: box(NAVE.x0 - 3.2, NAVE.zc - NAVE.half - 1.5, NAVE.x1 + 1.5, NAVE.zc + NAVE.half + 1.5) },
