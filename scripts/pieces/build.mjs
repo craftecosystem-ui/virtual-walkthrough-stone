@@ -29,6 +29,8 @@ const only = opt('--only', '').split(',').filter(Boolean), here = import.meta.di
 const ORIENT = read('orient.json'), TRIM = read('trim.json'), TEAM = read('team.json'), D = Math.PI / 180
 /** Scans whose picture is cut into a patch for every triangle or two: no lighter mesh can keep it, so it is laid out anew and the photograph carried over. */
 const RELAY = new Set(['amenhotep', 'amun-horemheb', 'senenmut', 'false-door', 'stone-bowl'])
+/** Of those, the works whose full model keeps the scanner's own layout: many small pictures, softer when carried over. */
+const OWN = new Set(['stone-bowl'])
 /** Pictures whose patches stand on black. */
 const PAD = new Set(['teocalli'])
 const FULL = { map: 4096, nrm: 2048, rough: 1024, q: 90, qn: 92 }, NEAR = { tris: 12e4, map: 2048, nrm: 1024, rough: 512, q: 88, qn: 90 }, FAR = { tris: 1e4, map: 512, q: 84 }, FAR_OF = { teocalli: { tris: 24e3, map: 1024 } }
@@ -60,12 +62,15 @@ function lighten(doc, tris, error) {
 }
 const put = (doc, m, slot, image) => { const t = image && doc.createTexture().setImage(image).setMimeType('image/webp'); if (t) doc.createExtension(EXTTextureWebP).setRequired(true); m[`set${slot}Texture`](t || null) }
 
-async function build(pc) {
+async function build(pc, own = false) {
   const doc = await openSource(io, fileOf(pc)), root = doc.getRoot(); doc.setLogger(new Logger(Logger.Verbosity.ERROR))
   // the pictures are taken out first: the mesh is worked on without them
-  const pics = new Map()
+  const pics = new Map(), same = new Map()
   for (const m of root.listMaterials()) {
     const sg = m.getExtension('KHR_materials_pbrSpecularGlossiness'), colour = sg?.getDiffuseTexture() ?? m.getBaseColorTexture() ?? m.getEmissiveTexture(), nrm = m.getNormalTexture(), gl = sg?.getSpecularGlossinessTexture(), mr = gl ?? (sg ? null : m.getMetallicRoughnessTexture()) // some scanners put the only photograph in the glow slot
+    // two materials with the same pictures are one: a black cap that uses a corner of the photograph must not take a share of its size
+    const twin = [colour, nrm, mr].map((t) => root.listTextures().indexOf(t)).join() + [gl ? sg.getGlossinessFactor() : 0, m.getRoughnessFactor()], one = same.get(twin); if (colour && one) { for (const me of root.listMeshes()) for (const p of me.listPrimitives()) if (p.getMaterial() === m) p.setMaterial(one); m.dispose(); continue }
+    same.set(twin, m)
     const pick = (t) => t && { image: t.getImage(), size: t.getSize() }
     const name = `m${pics.size}`; pics.set(name, { map: pick(colour), nrm: pick(nrm), rough: pick(mr), gloss: gl ? sg.getGlossinessFactor() : 0, rf: m.getRoughnessFactor() })
     m.setName(name).setBaseColorTexture(null).setNormalTexture(null).setOcclusionTexture(null).setEmissiveTexture(null).setMetallicRoughnessTexture(null).setEmissiveFactor([0, 0, 0]).setMetallicFactor(0).setRoughnessFactor(1).setBaseColorFactor([1, 1, 1, 1]).setAlphaMode('OPAQUE')
@@ -79,13 +84,13 @@ async function build(pc) {
   for (const m of root.listMeshes()) transformMesh(m, rot.elements)
   const source = count(doc), cut = trim(doc, TRIM[pc.id]), b = getBounds(root.listScenes()[0]), s = pc.height / (b.max[1] - b.min[1]), fit = new THREE.Matrix4().makeScale(s, s, s).multiply(new THREE.Matrix4().makeTranslation(-(b.min[0] + b.max[0]) / 2, -b.min[1], -(b.min[2] + b.max[2]) / 2))
   for (const m of root.listMeshes()) transformMesh(m, fit.elements)
-  const kept = count(doc), relay = RELAY.has(pc.id), say = { id: pc.id, source, cut, levels: {} }
+  const kept = count(doc), relay = RELAY.has(pc.id) && !own, say = { id: pc.id, source, cut, levels: {} }
 
   const src = prims(doc).filter((p) => p.getAttribute('TEXCOORD_0')).map((p) => { const m = arr(p); return { ...m, name: p.getMaterial()?.getName(), pic: pics.get(p.getMaterial()?.getName()), a3: area3(m), a2: area2(m) } })
   say.px = src.map((x) => x.pic?.map?.size?.join('x')).join(); const sizes = (k) => (x) => x.pic?.[k]?.size
   if (relay) { for (const m of root.listMeshes()) for (const p of m.listPrimitives()) p.setAttribute('TEXCOORD_0', null).setMaterial(root.listMaterials()[0]); await doc.transform(join({ keepNamed: false }), weld()) }
   const lv = [['full', doc, FULL]], moved = { full: 0 }
-  { const n = cloneDocument(doc), f = cloneDocument(doc), F = { ...FAR, ...FAR_OF[pc.id] }; n.setLogger(doc.getLogger()); f.setLogger(doc.getLogger()); moved.near = lighten(n, NEAR.tris, 0.02); moved.far = lighten(f, F.tris, 0.05); lv.push(['near', n, NEAR], ['far', f, F]) }
+  if (!own) { const n = cloneDocument(doc), f = cloneDocument(doc), F = { ...FAR, ...FAR_OF[pc.id] }; n.setLogger(doc.getLogger()); f.setLogger(doc.getLogger()); moved.near = lighten(n, NEAR.tris, 0.02); moved.far = lighten(f, F.tris, 0.05); lv.push(['near', n, NEAR], ['far', f, F]) }
 
   const old = opt('--was') && path.join(opt('--was'), `${pc.id}.full.glb`), box = getBounds(root.listScenes()[0]); let before = old && fs.existsSync(old) ? lit(await io.read(old)) : null
   if (before && [...box.min, ...box.max].some((v, i) => Math.abs(v - before.box[i]) > pc.height * 1e-3)) before = null // cut or placed otherwise since
@@ -102,7 +107,8 @@ async function build(pc) {
     const T = {}
     if (!relay) {
       shine(d, name)
-      const P = prims(d).filter((p) => p.getAttribute('TEXCOORD_0')), set = P.map((p) => src.find((x) => x.name === p.getMaterial()?.getName())), size = share(set, L.map, sizes('map')), nsize = L.nrm && share(set, L.nrm, (x) => (x.pic?.nrm?.size ?? x.pic?.map?.size))
+      const P = prims(d).filter((p) => p.getAttribute('TEXCOORD_0')), set = P.map((p) => src.find((x) => x.name === p.getMaterial()?.getName())), size = share(set, L.map, sizes('map')), all3 = set.reduce((a, x) => a + (x?.a3 ?? 0), 0), nsize = L.nrm && share(set, L.nrm, (x) => (x.pic?.nrm?.size ?? x.pic?.map?.size))
+      for (const [i, x] of set.entries()) if (x?.pic?.map && P.length > 1 && x.a3 > all3 * 0.1 && size[i][0] < Math.min(L.map, x.pic.map.size[0]) / (P.length * 2)) throw new Error(`${x.name} carries much of the work and would get only ${size[i]} px`)
       if (name === 'full') dense = P.map((p) => arr(p))
       for (const [i, p] of P.entries()) {
         const x = set[i], m = p.getMaterial(), g = arr(p); if (!x?.pic?.map) continue
@@ -147,6 +153,7 @@ async function build(pc) {
     await d.transform(prune({ keepAttributes: true }), unpartition(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizeColor: 8, ...q })); await io.write(file + '.part.glb', d); fs.renameSync(file + '.part.glb', file)
     say.levels[name] = { tris, movedMm: +(moved[name] * 1000).toFixed(2), gpu: +mem.toFixed(1), mb: +(fs.statSync(file).size / 1e6).toFixed(2), ...T }
   }
+  if (relay && OWN.has(pc.id)) say.levels.full = (await build(pc, true)).levels.full
   say.kept = kept; return say
 }
 fs.mkdirSync(OUT, { recursive: true })
