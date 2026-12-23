@@ -118,7 +118,7 @@ export class Engine {
   private stands: THREE.Mesh | null = null
   private cubes = new Map<P.ZoneId, THREE.WebGLCubeRenderTarget>()
   private black = new THREE.CubeTexture()
-  private water: { mesh: THREE.Mesh; y: number; /** the room it lies in, and those it is seen from */ home: P.ZoneId; zones: P.ZoneId[]; u: U; small: boolean }[] = []
+  private water: { id: string; mesh: THREE.Mesh; y: number; /** the room it lies in, and those it is seen from */ home: P.ZoneId; zones: P.ZoneId[]; u: U; small: boolean }[] = []
   private mirror: THREE.WebGLRenderTarget | null = null
   /** Ripples, splashes, prints, and the view through the surface. */
   readonly wet: Water
@@ -445,17 +445,17 @@ export class Engine {
     const T = TIERS[this.tier]
     if (T.mirror) this.mirror = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: false })
     const M = P.MONO
-    const add = (g: THREE.BufferGeometry, x: number, y: number, z: number, home: P.ZoneId, zones: P.ZoneId[], deep: number[], small = false) => {
+    const add = (id: string, g: THREE.BufferGeometry, x: number, y: number, z: number, home: P.ZoneId, zones: P.ZoneId[], deep: number[], small = false) => {
       g.rotateX(-Math.PI / 2)
       const u: U = { ...this.u, uMirror: { value: this.mirror?.texture ?? null }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uCube: { value: this.black }, uDeep: { value: new V(...deep) } }
-      const m = new THREE.Mesh(g, raw(S.WATER_VS, S.WATER_FS, u, { transparent: true, blending: THREE.NoBlending, side: THREE.DoubleSide })); m.renderOrder = 1; m.onBeforeRender = this.wet.look; m.position.set(x, y, z); m.updateMatrixWorld(); this.scene.add(m); this.water.push({ mesh: m, y, home, zones, u, small })
+      const m = new THREE.Mesh(g, raw(S.WATER_VS, S.WATER_FS, u, { transparent: true, blending: THREE.NoBlending, side: THREE.DoubleSide })); m.renderOrder = 1; m.onBeforeRender = this.wet.look; m.position.set(x, y, z); m.updateMatrixWorld(); this.scene.add(m); this.water.push({ id, mesh: m, y, home, zones, u, small })
     }
     const edge = (half: number) => P.moat(half).map(([x, z]) => new THREE.Vector2(x, M.z - z)), ring = new THREE.Shape(edge(M.moatOut)); ring.holes.push(new THREE.Path(edge(M.moatIn)))
-    add(new THREE.ShapeGeometry(ring), 0, M.water, M.z, 'court', ['cleft', 'court', 'sanctum', 'ring', 'upper', 'hall', 'rim'], [0.10, 0.16, 0.14])
-    for (const f of P.COURT_FALLS) add(new THREE.CircleGeometry(f.r - 0.12, 32), f.x, 0.6, f.z, 'court', ['court', 'ring', 'upper', 'rim'], [0.05, 0.09, 0.08], true)
+    add('moat', new THREE.ShapeGeometry(ring), 0, M.water, M.z, 'court', ['cleft', 'court', 'sanctum', 'ring', 'upper', 'hall', 'rim'], [0.10, 0.16, 0.14])
+    for (const f of P.COURT_FALLS) add('bowl', new THREE.CircleGeometry(f.r - 0.12, 32), f.x, 0.6, f.z, 'court', ['court', 'ring', 'upper', 'rim'], [0.05, 0.09, 0.08], true)
     const sheet = (s: Shape, z: number) => { const r = outline(s).rings()[0]; return new THREE.ShapeGeometry(new THREE.Shape(r.map(([x, q]) => new THREE.Vector2(x, z - q)))) }
-    add(sheet(P.TIERS[P.WELL.tiers - 1], P.WELL.zc), 0, P.WELL.water, P.WELL.zc, 'stepwell', ['stepwell', 'cells', 'rim'], [0.06, 0.17, 0.15])
-    for (const v of P.WATERS) { const s = v.shape(0), b = outline(s).box, z = (b.z0 + b.z1) / 2; add(sheet(s, z), 0, v.y, z, v.zone, P.ZONES.map((q) => q.id).filter((q) => P.SEES[q].includes(v.zone)), [0.05, 0.1, 0.09], v.id !== 'dawn' && v.id !== 'moon') }
+    add('pool', sheet(P.TIERS[P.WELL.tiers - 1], P.WELL.zc), 0, P.WELL.water, P.WELL.zc, 'stepwell', ['stepwell', 'cells', 'rim'], [0.06, 0.17, 0.15])
+    for (const v of P.WATERS) { const s = v.shape(0), b = outline(s).box, z = (b.z0 + b.z1) / 2; add(v.id, sheet(s, z), 0, v.y, z, v.zone, P.ZONES.map((q) => q.id).filter((q) => P.SEES[q].includes(v.zone)), [0.05, 0.1, 0.09], v.id !== 'dawn' && v.id !== 'moon') }
   }
 
   /** The great fall: two torn sheets from the lip to the ledge, on to the terrace and down it into the pool, and the mist they raise. */
@@ -852,6 +852,8 @@ export class Engine {
   /** From the floor of a room the others are seen only through their doorways; from high on a wall one may see over it. */
   private doorways(zone: P.ZoneId, cam: THREE.Camera, doors: boolean) { return doors && cam.position.y < 12 ? P.OPENINGS[zone] : undefined }
   private sight?: Sight
+  /** Whether the walls are drawn first for the water's picture as well. */
+  twice = true
   /** Off, a room is drawn as soon as its doorway lies in the picture, wall before it or not: for measuring. */
   walls = true
   /** The rooms that show in this picture. */
@@ -904,8 +906,10 @@ export class Engine {
       if (this.tier === 'medium' && !this.eyes && last === w && ++this.turn % (this.strain ? 3 : 2)) { (w.u.uMirrorM.value as THREE.Matrix4).copy(this.mirrorM); w.u.uMirrorOn.value = 1; this.mirrored = w; break }
       this.mirrored = w; this.mirrorM.copy(w.u.uMirrorM.value as THREE.Matrix4)
       this.extras(false); for (const o of this.props) for (const q of o.meshes) q.visible = false; if (this.tier !== 'high') for (const o of this.placed.values()) if (Math.hypot(o.slot.x - c.position.x, o.slot.z - c.position.z) > 28) o.root.visible = false
+      // nor does it show what no look from its surface reaches
+      if (this.walls && this.sight) { const no = (id: string) => !this.sight!.mirrors(w.id, id); for (const k of this.chunks) if (no(roomOf(k.zone))) k.mesh.visible = false; for (const l of this.lits.values()) if (no(l.id)) l.group.visible = l.first.visible = false; for (const q of this.placed.values()) if (no(q.slot.zone)) q.root.visible = false }
       { const part = TIERS[this.tier].mirror; this.fineness(m, part); this.worksFor(m, part) } // the water's picture has fewer rows, and stands farther off
-      for (const l of this.lits.values()) if (l.group.visible) l.show(true, m, c.projectionMatrix) // the pillars the water sees, not those the visitor sees
+      for (const l of this.lits.values()) if (l.group.visible) { l.show(true, m, c.projectionMatrix); if (!this.twice) l.first.visible = false } // the pillars the water sees, not those the visitor sees
       this.gl.setRenderTarget(this.mirror); this.gl.clear(); this.gl.render(this.scene, m); this.gl.setRenderTarget(null); this.extras(true)
       this.show(get().zone, c, this.film.aerial, c === this.camera && !this.eyes); w.u.uMirrorOn.value = 1
       break

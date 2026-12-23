@@ -22,7 +22,7 @@ export function twins(chunks, spots, { around = 3, eye = P.EYE } = {}) {
     const slant = -h.face.normal.dot(ray.direction); if (slant < 0.2) return // at a grazing look the way through both says little
     const reach = NEAR / slant, both = bvh.raycast(ray, THREE.FrontSide, Math.max(0, h.distance - 1e-5), h.distance + reach)
     for (const q of both) {
-      if (q.faceIndex === h.faceIndex || q.face.normal.dot(h.face.normal) < 0.9995) continue
+      if (q.faceIndex === h.faceIndex || q.face.normal.dot(h.face.normal) < 0.99998) continue // two that only cross, as a flagstone and the sand on it, do not flicker
       const A = idx.slice(h.faceIndex * 3, h.faceIndex * 3 + 3), B = idx.slice(q.faceIndex * 3, q.faceIndex * 3 + 3), at = (v) => [0, 1, 2].map((k) => Math.round(pos[v * 3 + k] * 1000)).join()
       const C = new Set(A.map(at)); if (B.some((v) => C.has(at(v))) && own[h.faceIndex] === own[q.faceIndex]) continue // neighbours in one sheet, met on their common edge
       const [a, b] = [own[h.faceIndex], own[q.faceIndex]].sort(), key = `${a} | ${b}`, e = found.get(key) ?? { a, b, n: 0, at: h.point.toArray().map((v) => +v.toFixed(2)) }; e.n++; found.set(key, e)

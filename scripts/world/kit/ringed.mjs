@@ -37,11 +37,11 @@ export function about(C) {
       for (const f of this.pieces) if (f.gap) { f.top = Math.min(y1, y0 + f.y1); f.hole(-1, y0 - 1, f.l + 1, f.top) }
     }
     /** Mouldings along the wall between two heights, left out where it is open there. */
-    around(c, line, o = {}) { const lo = Math.min(...line.map((p) => p[1])), hi = Math.max(...line.map((p) => p[1])), open = (f) => f?.gap && f.top > lo + 0.01 && this.y0 < hi; for (const f of this.pieces) { if (open(f)) continue; const n = this.pieces.length, near = [this.pieces[(f.i + 1) % n], this.pieces[(f.i + n - 1) % n]], [atA, atB] = this.out ? near : [near[1], near[0]]; run(c, this.way, line, { ...o, from: f.leg.s + (open(atA) ? 0.02 : 0), to: f.leg.s + f.l - (open(atB) ? 0.02 : 0) }) } }
-    /** The stone between the openings, and the edge of the rock round each of them, a hand deep. */
+    around(c, line, o = {}) { const lo = Math.min(...line.map((p) => p[1])), hi = Math.max(...line.map((p) => p[1])), open = (f) => f?.gap && f.top > lo + 0.01 && this.y0 < hi; for (const f of this.pieces) { if (open(f)) continue; const n = this.pieces.length, near = [this.pieces[(f.i + 1) % n], this.pieces[(f.i + n - 1) % n]], [atA, atB] = this.out ? near : [near[1], near[0]]; run(c, this.way, line, { ...o, from: f.leg.s + (open(atA) ? 0.026 : 0), to: f.leg.s + f.l - (open(atB) ? 0.026 : 0) }) } }
+    /** The stone between the openings, and the edge of the rock round each of them, a hand deep; not where the room beyond brings the reveal itself (`theirs`): one door, one owner. */
     walls(c, mat, step = 2) {
       for (const f of this.pieces) {
-        if (!f.gap || f.top < this.y1 - 0.02) f.wall(c, f.gap ? f.top : this.y0, this.y1, mat, { step }); if (!f.gap) continue; const d = -0.16
+        if (!f.gap || f.top < this.y1 - 0.02) f.wall(c, f.gap ? f.top : this.y0, this.y1, mat, { step }); if (!f.gap || f.theirs) continue; const d = -0.16
         if (this.out ? f.first : f.last) c.quad(f.at(0, this.y0, 0), f.at(0, this.y0, d), f.at(0, f.top, d), f.at(0, f.top, 0), mat); if (this.out ? f.last : f.first) c.quad(f.at(f.l, this.y0, d), f.at(f.l, this.y0, 0), f.at(f.l, f.top, 0), f.at(f.l, f.top, d), mat)
         if (f.top < this.y1 - 0.02) c.quad(f.at(0, f.top, d), f.at(f.l, f.top, d), f.at(f.l, f.top, 0), f.at(0, f.top, 0), mat)
         if (this.out) c.quad(f.at(0, this.y0 - 0.009, 0), f.at(f.l, this.y0 - 0.009, 0), f.at(f.l, this.y0 - 0.009, d), f.at(0, this.y0 - 0.009, d), 4)
