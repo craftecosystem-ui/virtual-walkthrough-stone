@@ -15,6 +15,8 @@ export const FRAMES: readonly Frame[] = [
   { id: 'tower', from: { room: 'court' }, up: 17, lens: 68, hour: 'gold' },
   { id: 'rain', from: { room: 'court' }, up: 9, lens: 60, hour: 'day', rain: true },
   { id: 'flame', from: { work: 'durga', in: 'sanctum' }, lens: 52, hour: 'night' },
+  { id: 'ring', from: { room: 'ring' }, up: 2, lens: 64, hour: 'day' },
+  { id: 'upper', from: { room: 'upper' }, up: 2, lens: 66, hour: 'gold' },
   { id: 'nave', from: { moment: 'nave' }, lens: 58, hour: 'gold' },
   { id: 'white', from: { room: 'marble' }, up: 5, lens: 60, hour: 'day' },
   { id: 'pillars', from: { room: 'hall' }, up: 6, lens: 62, hour: 'day' },

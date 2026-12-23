@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { bn } from '../../src/stone/i18n/bn'
+import { en } from '../../src/stone/i18n/en'
 import { hi } from '../../src/stone/i18n/hi'
 import { ENGLISH, tongue } from '../../src/stone/i18n/core'
-import { drawPlan, namesOn, ROOMS, VIEW } from '../../src/stone/ui/plan2d'
+import { drawPlan, FLOORS, namesOn, ROOMS, roomsOver, sheetAt, sheetOf, VIEW } from '../../src/stone/ui/plan2d'
 import { meet, placeNames } from '../../src/stone/ui/planNames'
 import { ZONES, type ZoneId } from '../../src/stone/world/plan'
 
 test('every zone of the plan is on the map, inside its frame', () => {
-  assert.deepEqual(ZONES.map((z) => z.id).filter((id) => !ROOMS.some((r) => r.id === id)), [])
+  assert.deepEqual(ZONES.map((z) => z.id).filter((id) => ![...ROOMS, ...FLOORS.flatMap(roomsOver)].some((r) => r.id === id)), []); assert.deepEqual(FLOORS, ['ground', 'upper', 'rim'])
+  for (const q of ZONES) { assert.equal(sheetAt(q.arrive[0], q.arrive[1], q.floor), sheetOf(q.id), q.id); assert.ok(`map.floor.${sheetOf(q.id)}` in en, q.id) }
   const [x, z, w, h] = VIEW.split(' ').map(Number)
   for (const q of ZONES) assert.ok(q.arrive[0] > x && q.arrive[0] < x + w && q.arrive[1] > z && q.arrive[1] < z + h, q.id)
 })
@@ -36,8 +38,10 @@ test('no two names on the plan touch and none leaves its frame, in every languag
   for (const [lang, words] of [['en', ENGLISH], ['hi', hi], ['bn', bn]] as const) {
     const v = tongue(lang, words)
     for (const [kind, size, name] of [['whole', 8.6, (id: ZoneId) => v.t(`map.short.${id}` as never)], ['full', 5.4, (id: ZoneId) => v.room(id).name]] as const) {
-      const all = namesOn(size, name); assert.equal(all.length, ZONES.length)
-      all.forEach((a, i) => { if (a.box.x0 < x || a.box.x1 > x + w || a.box.z0 < z || a.box.z1 > z + h) wrong.push(`${lang} ${kind}: ${a.id} leaves the frame`); for (const b of all.slice(i + 1)) if (meet(a.box, b.box)) wrong.push(`${lang} ${kind}: ${a.id} on ${b.id}`) })
+      for (const sheet of FLOORS) {
+        const all = namesOn(size, name, sheet); assert.equal(all.length, ZONES.filter((q) => sheetOf(q.id) === sheet).length)
+        all.forEach((a, i) => { if (a.box.x0 < x || a.box.x1 > x + w || a.box.z0 < z || a.box.z1 > z + h) wrong.push(`${lang} ${kind}: ${a.id} leaves the frame`); for (const b of all.slice(i + 1)) if (meet(a.box, b.box)) wrong.push(`${lang} ${kind}: ${a.id} on ${b.id}`) })
+      }
     }
   }
   assert.deepEqual(wrong, [])

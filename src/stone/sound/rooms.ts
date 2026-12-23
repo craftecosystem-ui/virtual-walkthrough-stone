@@ -3,7 +3,8 @@
  * Rays are followed through a box the size of the room; rock, water and openings each take their share per octave,
  * so an open court comes out dry and a sealed nave rings, without anyone deciding it. No DOM, no Web Audio.
  */
-import { CLEFT, COLOSSUS, COURT, FRIEZE, HALL, MARBLE, MONO, NAVE, PILLARS, RIM, SIDE, STAR, WELL, cleftHalf, cleftX, MEANT, mountainY, type ZoneId } from '../world/plan'
+import { azimuth, polar, starPoints } from '../world/outline'
+import { C1, CLEFT, COLOSSUS, COURT, FRIEZE, HALL, inWing, MARBLE, MONO, NAVE, OPEN_POINTS, PILLARS, portal, RIM, RING, SIDE, STAIRS, STAR, WELL, cleftHalf, cleftX, MEANT, mountainY, type ZoneId } from '../world/plan'
 
 export type RoomId = ZoneId | 'rotunda'
 export const BANDS = [125, 250, 500, 1000, 2000, 4000] as const
@@ -38,15 +39,20 @@ const F = (skin: Skin, hole = 0, area = 1) => ({ skin, open: Math.min(1, hole / 
 
 export function rooms(): Room[] {
   let w = 0, h = 0, n = 0
-  for (let z = CLEFT.z1 + 4; z < CLEFT.z0 - 14; z += 2, n++) { w += 2 * cleftHalf(z); h += mountainY(cleftX(z) + cleftHalf(z) + 2, z) - MEANT.groundY(0, z) }
+  for (let z = CLEFT.end + 2; z < CLEFT.z0 - 14; z += 2, n++) { w += 2 * cleftHalf(z); h += mountainY(cleftX(z) + cleftHalf(z) + 2, z) - MEANT.groundY(0, z) }
   w /= n; h /= n
-  const L = CLEFT.z0 - CLEFT.z1, cx = 2 * COURT.x, cz = 2 * COURT.z, hx = 2 * HALL.x, hz = HALL.z0 - HALL.z1
+  const star = starPoints(C1, COURT.r, COURT.turns), cx = Math.sqrt(Math.abs(star.reduce((a, [x, z], i) => { const [u, v] = star[(i + 1) % star.length]; return a + x * v - u * z }, 0)) / 2), side = cx * COURT.wall
+  const L = CLEFT.z0 - CLEFT.end, below = OPEN_POINTS.reduce((a, az) => a + portal(az).w * portal(az).h, 0), above = OPEN_POINTS.reduce((a, az) => a + portal(az).w * portal(az).up, 0), round = Math.PI * (RING.r0 + RING.r1), rw = RING.r1 - RING.r0, hx = 2 * HALL.x, hz = HALL.z0 - HALL.z1
   const nl = NAVE.x1 - NAVE.x0, nw = 2 * NAVE.half, nh = NAVE.spring + (NAVE.col * Math.PI) / 4 // the barrel's mean height
-  const ml = MARBLE.x0 - MARBLE.x1, mw = 2 * MARBLE.half, rs = Math.sqrt(Math.PI) * MARBLE.domeR, rh = MARBLE.h + MARBLE.domeR * (2 / 3)
+  const ml = (((MARBLE.a1 - MARBLE.a0) * Math.PI) / 180) * ((MARBLE.r0 + MARBLE.r1) / 2), mw = MARBLE.r1 - MARBLE.r0, rs = Math.sqrt(Math.PI) * MARBLE.domeR, rh = MARBLE.h + MARBLE.domeR * (2 / 3)
   const ww = 2 * WELL.half, wh = WELL.wall + (WELL.tiers * WELL.tierH) / 3
   return [
     { id: 'cleft', size: [w, h, L], faces: [F('rough'), F('rough'), F('rough'), F('open', 1), F('rough', 1), F('rough', 1)], rough: 0.8, clutter: 0, carved: 1.3 },
-    { id: 'court', size: [cx, COURT.wall, cz], faces: [F('rough', 30, cz * COURT.wall), F('rough', 30, cz * COURT.wall), F('rough'), F('open', 1), F('rough', 70, cx * COURT.wall), F('rough', 2 * cleftHalf(CLEFT.z1) * COURT.wall, cx * COURT.wall)], rough: 0.7, clutter: (cx * cz) / (2 * MONO.half * 1.27), carved: 1.25 },
+    // a star's folds send every sound somewhere else: a square of the same floor, its walls rough and pierced all round, below and above
+    { id: 'court', size: [cx, COURT.wall, cx], faces: [F('rough', (below + above) / 4, side), F('rough', (below + above) / 4, side), F('rough'), F('open', 1), F('rough', (below + above) / 4, side), F('rough', (below + above) / 4, side)], rough: 0.85, clutter: (cx * cx) / (2 * MONO.half * 1.27), carved: 1.25 },
+    // the galleries rolled out straight: as long as they are round, open to the court on one side
+    { id: 'ring', size: [rw, RING.h, round], faces: [F('rough', below, round * RING.h), F('rough', 70, round * RING.h), F('polished'), F('rough'), F('rough'), F('rough')], rough: 0.6, clutter: 0, carved: 1.3 },
+    { id: 'upper', size: [rw, RING.uh, round], faces: [F('rough', above, round * RING.uh), F('rough', Math.PI * NAVE.windowR ** 2, round * RING.uh), F('polished'), F('rough'), F('rough'), F('rough')], rough: 0.6, clutter: 0, carved: 1.3 },
     { id: 'sanctum', size: [2 * MONO.cella, MONO.cellaH, 2 * MONO.cella], faces: [F('rough'), F('rough'), F('polished'), F('rough'), F('rough'), F('rough', 2 * MONO.doorW * MONO.doorH, 2 * MONO.cella * MONO.cellaH)], rough: 0.3, clutter: 0, carved: 1.3 },
     { id: 'hall', size: [hx, HALL.h, hz], faces: [F('rough', 20, hz * HALL.h), F('rough', 20, hz * HALL.h), F('polished'), F('rough', HALL.wells.length * (2 * HALL.wellHalf) ** 2, hx * hz), F('rough', 42, hx * HALL.h), F('rough', 70, hx * HALL.h)], rough: 0.4, clutter: (hx * hz) / (PILLARS.length * 2.1 * 1.27), carved: 1.35 },
     { id: 'nave', size: [nl, nh, nw], faces: [F('rough', 20 + Math.PI * NAVE.windowR ** 2, nw * nh), F('rough'), F('polished'), F('rough'), F('rough'), F('rough')], rough: 0.35, clutter: (nl * nw) / (28 * 1.24), carved: 1.35 },
@@ -63,8 +69,8 @@ export function rooms(): Room[] {
 }
 
 const OPEN: RoomId[] = ['cleft', 'court', 'stepwell', 'rim', 'colossus']
-/** Which room's answer is heard at a point: the rotunda is its own room, and high above an open room is open air. */
-export const roomAt = (zone: ZoneId, x: number, y = 0): RoomId => (zone === 'marble' && x < MARBLE.x1 ? 'rotunda' : y > 14 && OPEN.includes(zone) ? 'rim' : zone)
+/** Which room's answer is heard at a point: the rotunda is its own room, the terrace on the tower stands in the court's air, and high above an open room is open air. */
+export const roomAt = (zone: ZoneId, x: number, z: number, y = 0): RoomId => (zone === 'marble' && Math.hypot(x - MARBLE.domeX, z - MARBLE.domeZ) < MARBLE.domeR + 0.5 ? 'rotunda' : zone === 'upper' && Math.hypot(x - C1[0], z - C1[1]) < RING.r0 - 1 ? (y > 14 ? 'rim' : 'court') : y > 14 && OPEN.includes(zone) ? 'rim' : zone)
 
 const rng = (s: number) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 
@@ -131,27 +137,42 @@ export function images(r: Room): Early[] {
 
 /* ------------------------------------------------------------------ how sound travels between rooms */
 
-export interface Portal { a: RoomId; b: RoomId; p: [number, number, number]; area: number }
+type V3 = [number, number, number]
+export interface Portal { a: RoomId; b: RoomId; /** its middle */ p: V3; area: number; /** which way one goes through it, on the plan, one metre long */ n: readonly [number, number]; /** the floor under it */ y: number }
+const EAST = [1, 0] as const, NORTH = [0, -1] as const, out = (az: number) => polar([0, 0], 1, az)
+const gate = (a: RoomId, b: RoomId, [x, z]: readonly [number, number], n: readonly [number, number], up: number, area: number, y = 0): Portal => ({ a, b, p: [x, y + up, z], area, n, y })
 export const PORTALS: Portal[] = [
-  { a: 'cleft', b: 'court', p: [0, 4, CLEFT.z1], area: 60 },
-  { a: 'court', b: 'sanctum', p: [0, 2, MONO.z + MONO.half - 2], area: 2 * MONO.doorW * MONO.doorH },
-  { a: 'court', b: 'hall', p: [0, 3.2, (HALL.z0 - COURT.z) / 2], area: 70 },
-  { a: 'hall', b: 'stepwell', p: [0, 3, (HALL.z1 + WELL.zc + WELL.half) / 2], area: 42 },
-  { a: 'court', b: 'nave', p: [(COURT.x + NAVE.x0) / 2, 2.4, NAVE.zc], area: 20 },
-  { a: 'court', b: 'marble', p: [-(COURT.x - MARBLE.x0) / 2, 2.6, MARBLE.zc], area: 30 },
-  { a: 'court', b: 'workshop', p: [(COURT.x + SIDE.x0) / 2, 2.4, SIDE.zc], area: 17 },
-  { a: 'court', b: 'bazaar', p: [-(COURT.x + SIDE.x0) / 2, 2.4, SIDE.zc], area: 17 },
-  { a: 'stepwell', b: 'frieze', p: [(WELL.half + FRIEZE.x0) / 2, 2.3, FRIEZE.zc], area: 2 * FRIEZE.door * FRIEZE.doorH },
-  { a: 'frieze', b: 'colossus', p: [(FRIEZE.x1 + COLOSSUS.x0) / 2, 3.5, FRIEZE.zc], area: 2 * FRIEZE.gate * FRIEZE.gateH },
-  { a: 'stepwell', b: 'star', p: [(STAR.x + STAR.r - WELL.half) / 2, 2.3, STAR.zc], area: 2 * STAR.door * STAR.doorH },
-  { a: 'marble', b: 'rotunda', p: [MARBLE.x1, 4, MARBLE.zc], area: 2 * MARBLE.half * MARBLE.h },
-  { a: 'court', b: 'rim', p: [(RIM.x0 + RIM.x1) / 2, RIM.y + 1, COURT.z], area: 400 },
+  gate('cleft', 'ring', [0, CLEFT.end], NORTH, 2.6, 26),
+  gate('court', 'sanctum', [0, MONO.z + MONO.half - 2], NORTH, 2, 2 * MONO.doorW * MONO.doorH),
+  ...OPEN_POINTS.flatMap((az) => { const q = portal(az); return [gate('court', 'ring', polar(C1, 42, az), out(az), q.h / 2, q.w * q.h), gate('court', 'upper', polar(C1, 42, az), out(az), q.up / 2, q.w * q.up, RING.up)] }),
+  ...STAIRS.filter((s) => s.a === 'ring').map((s) => gate('ring', 'upper', s.c, out(azimuth(C1, s.c)), RING.up / 2, 2.5)),
+  gate('ring', 'hall', [0, (HALL.z0 + C1[1] - RING.r1) / 2], NORTH, 2.6, 42),
+  gate('hall', 'stepwell', [0, (HALL.z1 + WELL.zc + WELL.half) / 2], NORTH, 3, 42),
+  gate('ring', 'nave', [(47 + NAVE.x0) / 2, NAVE.zc], EAST, 2.4, 20), gate('upper', 'nave', [NAVE.x0 - 1, NAVE.zc], EAST, NAVE.windowY - RING.up, Math.PI * NAVE.windowR ** 2, RING.up),
+  gate('ring', 'marble', polar(C1, 52.5, 270), EAST, 2.6, 30), gate('bazaar', 'marble', inWing('bazaar', 60.5, 12), out(SIDE.bazaar + 90), 2.3, 13.8),
+  gate('ring', 'workshop', inWing('workshop', 51.3), out(SIDE.workshop), 2.4, 17), gate('ring', 'bazaar', inWing('bazaar', 51.3), out(SIDE.bazaar), 2.4, 17),
+  gate('stepwell', 'frieze', [(WELL.half + FRIEZE.x0) / 2, FRIEZE.zc], EAST, 2.3, 2 * FRIEZE.door * FRIEZE.doorH),
+  gate('frieze', 'colossus', [(FRIEZE.x1 + COLOSSUS.x0) / 2, FRIEZE.zc], EAST, 3.5, 2 * FRIEZE.gate * FRIEZE.gateH),
+  gate('stepwell', 'star', [(STAR.x + STAR.r - WELL.half) / 2, STAR.zc], EAST, 2.3, 2 * STAR.door * STAR.doorH),
+  gate('marble', 'rotunda', [MARBLE.domeX - 1.6, MARBLE.domeZ + MARBLE.domeR - 1], NORTH, 4, 66),
+  gate('court', 'rim', [(RIM.x0 + RIM.x1) / 2, C1[1] + 38], NORTH, 1, 400, RIM.y),
 ]
-/** The doorways between two rooms, in order. The plan is a tree, so there is one way. */
-export function way(from: RoomId, to: RoomId, seen: RoomId[] = []): Portal[] | null {
+const D = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+/** Metres from place to place within one room: round a gallery, straight across any other. */
+const within = (room: RoomId, a: V3, b: V3) => { if (room !== 'ring' && room !== 'upper') return D(a, b); const t = Math.abs(((azimuth(C1, [b[0], b[2]]) - azimuth(C1, [a[0], a[2]]) + 540) % 360) - 180); return t < 25 ? D(a, b) : ((t * Math.PI) / 180) * RING.r0 }
+/** From every doorway to every other, the shortest way: how far, and the next doorway on it. */
+const REACHES = (() => {
+  const n = PORTALS.length, far = PORTALS.map((p, i) => PORTALS.map((q, j) => (i === j ? 0 : Math.min(...[p.a, p.b].filter((r) => r === q.a || r === q.b).map((r) => within(r, p.p, q.p)), Infinity)))), next = far.map((l) => l.map((d, j) => (d < Infinity ? j : -1)))
+  for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (far[i][k] + far[k][j] < far[i][j]) { far[i][j] = far[i][k] + far[k][j]; next[i][j] = next[i][k] }
+  return { far, next }
+})()
+/** The doorways between two rooms, in order. Most rooms have several, so it is the shortest way from one place to the other that counts. */
+export function way(from: RoomId, to: RoomId, me?: V3, src?: V3): Portal[] | null {
   if (from === to) return []
-  for (const q of PORTALS) { const n = q.a === from ? q.b : q.b === from ? q.a : null; if (!n || seen.includes(n)) continue; const w = way(n, to, [...seen, from]); if (w) return [q, ...w] }
-  return null
+  let best = Infinity, at: [number, number] | null = null
+  PORTALS.forEach((p, i) => { if (p.a !== from && p.b !== from) return; const d = me ? within(from, me, p.p) : 0; PORTALS.forEach((q, j) => { if (q.a !== to && q.b !== to) return; const l = d + REACHES.far[i][j] + (src ? within(to, q.p, src) : 0); if (l < best) { best = l; at = [i, j] } }) })
+  if (!at) return null
+  const [first, j] = at as [number, number], l = [PORTALS[first]]; let i = first; while (i !== j) { i = REACHES.next[i][j]; l.push(PORTALS[i]) } return l
 }
 export interface Heard { /** direction it seems to come from */ at: [number, number, number]; dist: number; /** decibels lost round corners, low and high */ low: number; high: number; /** how strongly it feeds this room's echo, against its own loudness at one metre */ send: number }
 
@@ -159,19 +180,19 @@ export interface Heard { /** direction it seems to come from */ at: [number, num
  * What reaches a listener: straight on in the same room; otherwise round the doorways, each corner taking more from the
  * high notes than the low (Maekawa's screen formula on the extra distance walked by the sound).
  */
-export function hear(me: [number, number, number], room: RoomId, src: [number, number, number], home: RoomId): Heard | null {
-  const D = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), direct = D(me, src)
+export function hear(me: V3, room: RoomId, src: V3, home: RoomId): Heard | null {
+  const direct = D(me, src)
   if (room === home) return { at: src, dist: direct, low: 0, high: 0, send: 1 }
   if (room === 'rim') { // from above: straight across the open country, bent over whatever rock stands in between
     if (!OPEN.includes(home)) return null
     let over = 0; for (let k = 1; k < 32; k++) { const u = k / 32, x = me[0] + (src[0] - me[0]) * u, z = me[2] + (src[2] - me[2]) * u, q = MEANT.zoneAt(x, z), top = OPEN.includes(q) ? MEANT.groundY(x, z) : mountainY(x, z), e = top - (me[1] + (src[1] - me[1]) * u); if (e > 0) over = Math.max(over, Math.hypot(u * direct, e) + Math.hypot((1 - u) * direct, e) - direct) }
     const cut = (f: number) => Math.min(30, 10 * Math.log10(1 + (40 * over * f) / C)); return { at: src, dist: direct + over, low: cut(250) * 0.6, high: cut(4000), send: 1 / direct }
   }
-  const w = way(room, home); if (!w) return null
+  const w = way(room, home, me, src); if (!w) return null
   // pass each doorway where the straight line would cross it, or at its nearest edge
   let L = 0, from: number[] = me; const pts = w.map((q, i) => {
-    const n = q.b === 'nave' || q.b === 'marble' || q.b === 'rotunda' || q.b === 'frieze' || q.b === 'colossus' || q.b === 'star' ? 0 : 2, side = 2 - n, half = Math.sqrt(q.area) * 0.45, to = w[i + 1]?.p ?? src, u = Math.min(1, Math.max(0, (q.p[n] - from[n]) / (to[n] - from[n] || 1))), p = [...q.p] as [number, number, number]
-    p[side] += Math.max(-half, Math.min(half, from[side] + (to[side] - from[side]) * u - p[side])); p[1] = Math.max(0.5, Math.min(2 * half, from[1] + (to[1] - from[1]) * u)); from = p; return p
+    const [u, v] = q.n, half = Math.sqrt(q.area) * 0.45, to = w[i + 1]?.p ?? src, off = (a: number[]) => (a[0] - q.p[0]) * u + (a[2] - q.p[2]) * v, side = (a: number[]) => (a[2] - q.p[2]) * u - (a[0] - q.p[0]) * v, d = off(from) - off(to), k = Math.min(1, Math.max(0, off(from) / (d || 1)))
+    const s = Math.max(-half, Math.min(half, side(from) + (side(to) - side(from)) * k)), p: V3 = [q.p[0] - v * s, Math.max(q.y + 0.5, Math.min(q.y + 2 * half, from[1] + (to[1] - from[1]) * k)), q.p[2] + u * s]; from = p; return p
   }); from = me
   for (const p of pts) { L += D(from, p); from = p }
   const last = D(from, src); L += last

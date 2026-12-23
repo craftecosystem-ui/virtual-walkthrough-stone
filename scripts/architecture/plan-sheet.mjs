@@ -1,5 +1,5 @@
 /** The plan at eye level, drawn from design.mjs. */
-import * as P from '../../src/stone/world/plan.ts'
+import * as P from './plan-before.ts'
 import * as D from './design.mjs'
 import * as K from '../../.claude/skills/walkthrough-architecture/scripts/draw-lib.mjs'
 import { inside } from '../../.claude/skills/walkthrough-architecture/scripts/plan-lib.mjs'

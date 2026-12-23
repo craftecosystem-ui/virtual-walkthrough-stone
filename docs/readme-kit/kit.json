@@ -21,7 +21,7 @@
       {
         "icon": "map",
         "tag": "Walk",
-        "title": "Thirteen places, one rock",
+        "title": "Fifteen places, one rock",
         "body": "A canyon, a court with a tower, halls and galleries, a stepwell and the rim. Run, climb, swim and dive."
       },
       {
@@ -123,12 +123,12 @@
     ]
   },
   "stats": {
-    "label": "At a glance: thirteen places, sixty-four pillars, a tower 31 metres high, three languages",
+    "label": "At a glance: fifteen places, sixty-four pillars, a tower 31 metres high, three languages",
     "tiles": [
       {
         "icon": "building-2",
         "kicker": "Places",
-        "value": "13",
+        "value": "15",
         "label": "From the Cleft to the Rim"
       },
       {

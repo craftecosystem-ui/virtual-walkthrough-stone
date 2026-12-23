@@ -10,10 +10,11 @@ the map, the film and the studio all read it, so they cannot disagree.
 
 ## The route
 
-Canyon → Court of the Monolith (tower, moat, two thin falls), with the sanctum inside the tower. From the court: the vaulted nave and the
-Workshop to the east, the white marble gallery and the Bazaar to the west, and a hall of sixty-four pillars to the north. Beyond the hall a stepwell lies
-under the great fall, with the Star Chamber on its west side and the Gallery of Reliefs on its east, which ends at the Colossus. A
-stair climbs to the rim, over the whole palace. The thirteen places with their sizes are in [MUSEUM.md](MUSEUM.md#the-building).
+Canyon → the Ambulatory, a gallery bent all round the court → Court of the Monolith (tower, moat, two thin falls), with the sanctum inside the tower. From the
+Ambulatory: the vaulted nave and the Workshop to the east, the white marble gallery and the Bazaar to the west, and a hall of sixty-four pillars to the north. Four turning stairs
+lead to the Upper Walk over it, with a bridge to the tower. Beyond the hall a stepwell lies
+under the great fall, with the Star Chamber on its west side and the Gallery of Reliefs on its east, which ends at the Colossus. Two
+turning stairs climb from the Upper Walk to the rim, over the whole palace. The fifteen places with their sizes are in [MUSEUM.md](MUSEUM.md#the-building).
 
 ## Stone
 

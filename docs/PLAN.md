@@ -9,7 +9,7 @@ The museum's plan is data: `LAYOUT` in `src/stone/world/plan.ts`. `lay()` (`layo
 | `stairs` | A turning stair: middle, radius, the two floors, and the compass direction one enters and leaves by. Its doors, turns and the hole in the floor above follow by themselves |
 | `solids` | What nobody walks through: pillars, pools, plinths; `in` names the rooms and doors it stands in, `but` the ways through it |
 | `meets` | Rooms that run into one another without a door |
-| `lands` | Whose ground a spot is, rock included; the first that holds it |
+| `lands` | Whose ground a spot is, rock included; the first that holds it. `over`: only from that height up; `aloft`: it lies over another room, and without a height that one is meant |
 
 Outlines (`outline.ts`): `box`, `block`, `circle`, `ring`, `frame`, `sector`, `star` (squares turned over one another), `poly` with holes, `strip`, `cut`. Directions are in degrees from north, sunwise.
 
@@ -34,11 +34,13 @@ The test also walks a small museum of three storeys (`tests/unit/small-plan.ts`)
 
 `faults()` (`layout-check.ts`) names rooms that overlap or have less than 1.2 m of rock between them, doors that miss their room or run into another, floors nobody can reach, and stands in the wall, in the wrong room or out of reach. `tests/unit/design-plan.ts` writes the approved plan in this form and `stone-shapes.test.ts` checks and walks it, on rough stone made from the plan alone (`stone-of.ts`).
 
+`scripts/world/plain.ts` cuts the museum's own plan out of the mountain in plain volumes, with no carving. While the plan is ahead of the carved palace, `CARVED` in `tests/unit/stone.ts` is false and the tests walk on these; `roam.mjs --plain` sends the robots over them, and `plain-look.mjs` draws them. Set it to true again after the bake.
+
 After carving: `npx tsx scripts/world/roam.mjs` looks at every floor on every level, walks every stair both ways and roams.
 
 ## A new room: what it needs
 
-The stage that lays the ring and the walk above it adds the zones `ring` and `upper`. For each new room, in this order. **T**: TypeScript stops you if it is missing. **t**: a test does. **–**: nothing does, and the room is quietly wrong.
+For each new room, in this order. **T**: TypeScript stops you if it is missing. **t**: a test does. **–**: nothing does, and the room is quietly wrong.
 
 **Plan** (`src/stone/world/plan.ts`)
 - [ ] `ZoneId` **T**; `ZONES`: English name, line, `arrive` and `floor` **–** (everything below that a test finds, it finds through `ZONES`)
@@ -66,10 +68,10 @@ The stage that lays the ring and the walk above it adds the zones `ring` and `up
 **Words and pictures**
 - [ ] `i18n/core.ts` `ABOUT` **T**; `rooms` in `hi.ts` and `bn.ts`: name, line, about **T t**
 - [ ] `map.short.<id>` in three languages, for the small map; without it the full name is used **–**
-- [ ] Map: a name lands by itself; by hand in `AT` of `plan2d.ts` if something stands in the middle **t** (names that overlap). A new `level` makes a new sheet, which the map shows to whoever stands on it; there is no button yet to look at another floor, and it needs one, with the floors' names in three languages
+- [ ] Map: a name lands by itself; by hand in `AT` of `plan2d.ts` if something stands in the middle **t** (names that overlap). A new `level` makes a new sheet, which the map shows to whoever stands on it, and a button for it: its name is `map.floor.<level>` in three languages **t**
 - [ ] `ui/seals.ts`: a seal for the passport **t**, and the number of seals in `docs/MUSEUM.md`
 - [ ] Home page (`app/page.tsx`): its words in `TEXT` **–**, and a real picture taken by `docs/tools/capture-landing.mjs`, which writes `captured.json` **–**
-- [ ] “Thirteen places”: `README.md` and its picture, `docs/MUSEUM.md`, `docs/DESIGN.md`, `content/film.ts` and that line in `hi.ts` and `bn.ts`, the head of `plan.ts` **–**
+- [ ] “Fifteen places”: `README.md` and its picture, `docs/MUSEUM.md`, `docs/DESIGN.md`, `content/film.ts` and that line in `hi.ts` and `bn.ts`, the head of `plan.ts` **–**
 - [ ] `/guide`, the list of rooms and the search follow `ZONES` by themselves
 
 **Ways to see it**
@@ -78,12 +80,38 @@ The stage that lays the ring and the walk above it adds the zones `ring` and `up
 - [ ] `admin/pages/stone/SlotMap.tsx` `ROOMS`: the studio's plan draws only the rooms named there, and one sheet: slots over one another need a second **–**
 - [ ] `scripts/look/views.mjs`: a view for the picture checks **–**
 
+## The two rooms of the court (stage 3)
+
+`ring` (the Ambulatory) and `upper` (the Upper Walk), by the list above. What is open waits for the carving.
+
+| | `ring` | `upper` |
+|---|---|---|
+| **Plan**: zone, name, line, arrival | ✓ | ✓ |
+| Rooms, doors, stairs, solids, lands | ✓ 14 doors to the court, 5 to rooms, 4 stairs | ✓ balconies, bridge, terrace, 3 stairs |
+| `SEES`, `OPENINGS` | ✓ measured on the plain volumes | ✓ |
+| Works | ✓ the 15 of the old cloister | none yet: the nine places the design leaves free are not laid out |
+| Benches, signs | ✓ | ✓ |
+| Lamps | ✓ 13 | ✓ 8, hanging |
+| `AIRS`, `SKIES` | roofed | roofed |
+| **Stone and light**: `geometry.mjs`, `shaders.ts`, bake, probes, collider | open | open |
+| `EXPO`, `WHITE`, `CUBES`, `INDOOR` | ✓ first values, to be judged on the carved room | ✓ the same |
+| `surfaceAt` | ✓ stone | ✓ stone |
+| **Sound**: size and faces, doorways, sky, words | ✓ | ✓ |
+| **Words** in three languages | ✓ Hindi and Bengali are drafts | ✓ the same |
+| Map, floor button, seal | ✓ | ✓ |
+| Home page: words | ✓ | ✓ |
+| Home page: picture | open: needs the carved room | open |
+| **Ways to see it**: tour, view for photographs | ✓ | ✓ |
+| Film | ✓ passes through it | ✓ flies over the bridge |
+| Seen from above | ✓ | ✓ |
+| Studio's map | ✓ | its plan shows the ground only; there are no stands upstairs |
+| `scripts/look/*.mjs` views | open: their places are still those of the plan before | open |
+
 ## What still takes the ground floor for granted
 
 Right for the museum of today; to be done by the stage that first needs it.
 
 - `engine.ts`: the scenes of the stations stand at `STATION_TOP` above zero, not above `s.y`; which files to load and what to draw goes by distance on the plan alone, so a work one floor up counts as near (costs memory, shows nothing wrong).
 - `geometry.mjs`: the platforms, tables and counter of the stations are carved at height zero.
-- `ui/sound.ts` (the nearest demonstration) and `gap()` in `sound/index.ts` measure on the plan alone: a sound one floor down is as loud as beside one.
-- Heights written as numbers: `film.ts` (14, over or under the walls), `zoneIn` (8), `roomAt` (14), the film's exposure (9 to 19), `surfaceAt` (42.5). The Upper Walk of the approved plan lies at 8.2 with eyes near 10, right among them (`zoneIn` already asks whether a raised floor is underfoot first).
+- Heights written as numbers: `film.ts` (14, over or under the walls), `zoneIn` (8), `roomAt` (14), the film's exposure (9 to 19), `surfaceAt` (42.5). The Upper Walk lies at 8.2 with eyes near 10, right among them; `zoneIn` asks whether a raised floor is underfoot first, and the sound counts a floor between two places as twenty metres.
 - `life.ts`: the pigeons know only the court's paving.

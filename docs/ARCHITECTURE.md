@@ -284,8 +284,8 @@ the Quarry, six in the two moon courts, nine on the Upper Walk. The list was wri
 | cloister-w5 | Two Persian Courtiers | -32.5, -25.9 | -31.1, 33.1 |
 | cloister-w6 | Mycenaean Grave Stele | -32.5, -13.1 | -18.5, 40.7 |
 | cloister-w7 | Mihrab | -32.5, 31.7 | -9.4, 43.5 |
-| well-w8 | Stone Lantern | -28.6, -113.5 | 31.9, -130.8 |
-| well-w9 | Capital of the Musicians | -28.6, -162.5 | 25.3, -123.8 |
+| well-w8 | Stone Lantern | -28.6, -113.7 | 31.9, -130.8 |
+| well-w9 | Capital of the Musicians | -28.6, -162.3 | 25.3, -123.8 |
 | hall-e7 | Mother Goddess | 12.0, -67.0 | 18.4, -79.3 |
 | hall-e8 | Ganesha beneath a Leaf Canopy (its second place) | 12.0, -85.0 | -18.4, -79.3 |
 | hall-e9 | Ganesha, Hoysaleswara Temple | 18.0, -61.0 | 15.6, -72.6 |
@@ -293,8 +293,8 @@ the Quarry, six in the two moon courts, nine on the Upper Walk. The list was wri
 | cloister-e5 | Sati Stone | 32.5, -25.9 | 31.1, 33.1 |
 | cloister-e6 | Kaliamman | 32.5, -13.1 | 18.5, 40.7 |
 | cloister-e7 | Platform with the Buddha’s Feet | 32.5, 31.7 | 9.4, 43.5 |
-| well-e8 | Ntadi, the Thinking Chief | 28.6, -113.5 | 17.3, -118.6 |
-| well-e9 | Tall Vessel with Two Handles | 28.6, -162.5 | -17.3, -118.6 |
+| well-e8 | Ntadi, the Thinking Chief | 28.6, -113.7 | 17.3, -118.6 |
+| well-e9 | Tall Vessel with Two Handles | 28.6, -162.3 | -17.3, -118.6 |
 | hall-e6 | Krishna with the Flute (its second place) | 12.0, -79.0 | -24.5, -76.0 |
 | bazaar-c1 | Radha and Krishna in a Shrine | -53.5, 18.9 | -54.5, 34.1 |
 | bazaar-c2 | Krishna with the Flute | -63.5, 18.9 | -62.7, 39.9 |

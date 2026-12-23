@@ -27,19 +27,21 @@ export const bcp47 = (l: Lang) => LANGS.find((k) => k.id === l)!.bcp47
 
 /** What each room is, for someone who will not see it. Everything here is true of plan.ts. */
 const ABOUT: Record<ZoneId, string> = {
-  cleft: 'The way in. A winding crack in the rock, ninety-four metres long and open to the sky, which narrows and turns so that the court stays hidden until the last bend.',
-  court: 'A court sixty-eight metres wide and eighty long, cut down into the mountain from the top. A tower thirty-one metres high stands in the middle, joined to the floor it was carved from. Doors lead north, east and west.',
+  cleft: 'The way in. A winding crack in the rock, eighty-seven metres long and open to the sky, which narrows and turns so that the court stays hidden until the last bend.',
+  court: 'A court in the shape of a star, some eighty metres across, cut down into the mountain from the top. A tower thirty-one metres high stands in the middle, joined to the floor it was carved from, in a moat of the same shape. Fourteen openings lead into the gallery that runs round it.',
   sanctum: 'The one room inside the tower, a little over seven metres square, reached by a bridge over the moat. It is lit by a single flame.',
+  ring: 'A gallery cut in a circle round the court, six metres wide and as high, three hundred metres once round. On one side openings look into the court; on the other are the doors to the Hall, the Nave, the Workshop, the Bazaar and the White Gallery. Four turning stairs lead up.',
+  upper: 'The same circle eight metres higher, open to the court between low walls. A bridge of stone on two piers crosses from it to a terrace on the tower, where a small stair goes down to the Sanctum. Two more stairs climb to the Rim.',
   hall: 'Sixty-four pillars in eight rows under a flat ceiling eleven metres high. Eight shafts let daylight down between them, and pierced screens in the side walls throw their pattern on the floor. The carving here is from India.',
   nave: 'A long vaulted room with two rows of columns and a stone stupa at the far end. In the evening the sun comes in through a round window over the door and runs the length of the floor. The works come from the lands round India, from Gandhara to Java and China.',
-  marble: 'A white gallery lit by a slot in its roof, with stones set in patterns in the floor. It ends in a domed rotunda. The works come from Egypt, western Asia and Europe.',
-  workshop: 'A room east of the court, thirty-six metres long, entered between two pillars of the cloister and lit from three openings in its roof. Six demonstrations stand along its walls, from splitting a block to setting one stone in another.',
-  bazaar: 'The workshop’s twin on the west side of the court, the same size and lit the same way. The workshop’s own collection stands here, all but the Durga in the Sanctum. The market desk stands at its far end.',
+  marble: 'A white gallery bent like a crescent round the court, so that its end is out of sight, lit by a slot in its roof, with stones set in patterns in the floor. It ends in a domed rotunda. The works come from Egypt, western Asia and Europe.',
+  workshop: 'A room south-east of the court, thirty-six metres long, entered from the Ambulatory and lit from three openings in its roof. Six demonstrations stand along its walls, from splitting a block to setting one stone in another.',
+  bazaar: 'The workshop’s twin on the south-west, the same size and lit the same way, with a second door to the White Gallery. The workshop’s own collection stands here, all but the Durga in the Sanctum. The market desk stands at its far end.',
   stepwell: 'A square well with five terraces going down to water. A flight of steps leads from the south edge to the pool, and a waterfall comes over the cliff on the north side.',
   frieze: 'A gallery east of the Descent, forty-eight metres long, lit by a slot in its roof. Both walls are carved from the floor to the ceiling, with a great panel in every bay. The figures are taken from the scans of works in this museum, and each panel names its source.',
   colossus: 'A court open to the sky at the end of the Gallery of Reliefs, twenty-three metres by twenty-six. A seated Buddha fifteen metres high fills a niche in its east wall and faces the evening sun. It is a scan of a Gandharan sculpture enlarged; the original scan sits in the Chaitya hall.',
   star: 'A round room west of the Descent, twenty-four metres across, under a dome carved in rings that close towards an opening at the top.',
-  rim: 'A terrace on the edge of the cliff above the court, forty-three metres up, reached by a stair in the court’s south-east corner. It looks down on the tower and out over the canyon country.',
+  rim: 'A terrace on the edge of the cliff above the court, forty-three metres up, reached by two turning stairs from the Upper Walk. It looks down on the tower and out over the canyon country.',
 }
 export const ENGLISH: Words = {
   text: en, film: {}, works: {},

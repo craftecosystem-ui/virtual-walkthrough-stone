@@ -4,7 +4,7 @@ import { LAYOUT, SLOTS, TIERS } from '../../../stone/world/plan'
 import type { StonePiece } from '../../../stone/content/types'
 
 /** The rooms that are drawn; the tower is solid but for its sanctum. */
-const ROOMS = ['court', 'hall', 'nave', 'marble', 'stepwell', 'dome'].map((id) => LAYOUT.rooms.find((r) => r.id === id)!), TOWER = LAYOUT.rooms.find((r) => r.id === 'sanctum')!.drawn!
+const VIEW = '-100 -192 220 252', ROOMS = ['ring', 'court', 'hall', 'nave', 'marble', 'workshop', 'bazaar', 'stepwell', 'frieze', 'colossus', 'star', 'dome'].map((id) => LAYOUT.rooms.find((r) => r.id === id)!), TOWER = LAYOUT.rooms.find((r) => r.id === 'sanctum')!.drawn!
 function Outlined({ shape, className, rx }: { shape: Shape; className?: string; rx?: number }) {
   const o = outline(shape), { x0, x1, z0, z1 } = o.box
   return shape.k === 'box' || shape.k === 'block' ? <rect className={className} x={x0} y={z0} width={x1 - x0} height={z1 - z0} rx={rx} /> : <path className={className} d={o.d()} />
@@ -13,7 +13,7 @@ function Outlined({ shape, className, rx }: { shape: Shape; className?: string; 
 export function SlotMap({ pieces, current, value, onPick }: { pieces: StonePiece[]; current: string; value: string; onPick: (slot: string) => void }) {
   const by = new Map(pieces.filter((p) => p.visible && !p.held).map((p) => [p.slot, p]))
   return (
-    <svg className="stone-map" viewBox="-124 -174 224 218" role="group" aria-label="Plan of the building, north at the top">
+    <svg className="stone-map" viewBox={VIEW} role="group" aria-label="Plan of the building, north at the top">
       <g className="rooms">
         {ROOMS.map((r) => <Outlined key={r.id} shape={r.shape} rx={1} />)}
         <Outlined className="solid" shape={TOWER} />

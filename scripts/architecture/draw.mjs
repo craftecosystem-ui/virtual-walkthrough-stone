@@ -1,6 +1,6 @@
 /** Draws the proposal into docs/architecture:  npx tsx scripts/architecture/draw.mjs [plan …] */
 import path from 'node:path'
-import * as P from '../../src/stone/world/plan.ts'
+import * as P from './plan-before.ts'
 import { score } from '../../.claude/skills/walkthrough-architecture/scripts/plan-lib.mjs'
 import { NOW } from './now.mjs'
 import { NEXT } from './score.mjs'

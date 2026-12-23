@@ -3,7 +3,7 @@
  * Today's figures were counted from geometry.mjs's chunks. The proposal's are ESTIMATES: areas from design.mjs, and today's own cost of
  * each carved part, times how many there will be. No carving was generated for them.
  */
-import { SEES } from '../../src/stone/world/plan.ts'
+import { SEES } from './plan-before.ts'
 import * as D from './design.mjs'
 import { NOW as TODAY } from './now.mjs'
 import { area } from '../../.claude/skills/walkthrough-architecture/scripts/plan-lib.mjs'

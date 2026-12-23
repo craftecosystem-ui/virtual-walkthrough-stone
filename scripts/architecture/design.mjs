@@ -2,7 +2,7 @@
  * The proposed plan in numbers. Nothing in the museum reads this yet: check.mjs tests it, draw.mjs draws it (docs/ARCHITECTURE.md).
  * Metres; +x east, +y up, -z north. An azimuth is measured from north, clockwise, about a centre.
  */
-import * as P from '../../src/stone/world/plan.ts'
+import * as P from './plan-before.ts'
 
 export const rad = (a) => (a * Math.PI) / 180
 export const at = (c, r, az) => [c[0] + r * Math.sin(rad(az)), c[1] - r * Math.cos(rad(az))]

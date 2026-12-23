@@ -8,7 +8,7 @@ import { bundledContent } from '../../src/stone/content/seed'
 import { rounds } from '../../src/stone/world/stand'
 import { placesOf } from '../../src/stone/world/twins'
 import { azimuth, block, box, disc, polar, type Pt, type Shape } from '../../src/stone/world/outline'
-import * as P from '../../src/stone/world/plan'
+import * as P from '../../scripts/architecture/plan-before'
 
 interface Void { id: string; was?: string; poly: Pt[]; h?: number }
 interface Way { a: string; b: string; p: Pt; q: Pt; w: number; h: number }

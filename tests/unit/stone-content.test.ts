@@ -9,7 +9,7 @@ import { GlbError, inspectGlb } from '../../src/stone/content/glb'
 import { loadStoneContent, readContent } from '../../src/stone/content/load'
 import { bundledContent, bundledPieces, missingModels } from '../../src/stone/content/seed'
 import type { StonePiece } from '../../src/stone/content/types'
-import { RIM } from '../../src/stone/world/plan'
+import { NAVE, RIM, RING } from '../../src/stone/world/plan'
 
 const all = bundledPieces(), byId = (id: string): StonePiece => ({ ...all.find((p) => p.id === id)! })
 const field = (f: string) => (e: unknown) => e instanceof FieldError && e.field === f
@@ -76,7 +76,7 @@ describe('fit', () => {
   it('notices when a sculpture closes a room', () => {
     assert.deepEqual(unreachable(others), { rooms: [], pieces: [] })
     assert.deepEqual(unreachable(others, [{ x: RIM.door[0], z: RIM.door[1], r: 3 }]).rooms, ['The Rim'])
-    const u = unreachable(others, [{ x: 34, z: -4, r: 4 }]) // something across the nave's door
+    const u = unreachable(others, [{ x: (RING.r1 + NAVE.x0) / 2, z: NAVE.zc, r: 4 }]) // something across the nave's door
     assert.deepEqual(u.rooms, ['The Nave']); assert.ok(u.pieces.includes('gandhara-buddha')); assert.ok(!u.pieces.includes('durga'))
   })
 })

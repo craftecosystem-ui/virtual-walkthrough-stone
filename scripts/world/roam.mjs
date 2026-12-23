@@ -1,7 +1,8 @@
 /**
  * The robot that tries to get stuck. It walks, runs, jumps, climbs, swims and falls through the museum with the same body
  * and the same stone as a visitor, and names every place that would trap one.
- *   npx tsx scripts/world/roam.mjs [walks, default 1600] [--seed n] [--map]
+ *   npx tsx scripts/world/roam.mjs [walks, default 1600] [--seed n] [--map] [--plain]
+ * --plain: on the plan in plain volumes (plain.ts), before it is carved.
  * 1. The map: wherever the plan says there is floor, on every level, there is floor, at that height, with room to stand.
  * 2. Roaming: seeded random walks from every room and from up on the mountain. Nobody may fall through, leave the
  *    world, be wedged so that no direction helps, or be in water they cannot climb out of.
@@ -11,16 +12,20 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
-import { openCollider } from '../../src/stone/world/collide.ts'
+import * as THREE from 'three'
+import { MeshBVH } from 'three-mesh-bvh'
+import { plain } from './plain.ts'
+import { Collider, openCollider } from '../../src/stone/world/collide.ts'
 import { Body, STEP, TALL, WIDE } from '../../src/stone/world/body.ts'
 import * as P from '../../src/stone/world/plan.ts'
 import { standing } from '../../src/stone/content/fit.ts'
 import { bundledContent } from '../../src/stone/content/seed.ts'
 import { Stroll, Way } from '../../src/stone/world/way.ts'
-const c = await openCollider(fs.readFileSync(path.resolve(import.meta.dirname, '../../public/world/touch.bin')).buffer)
+const PLAIN = process.argv.includes('--plain') || workerData?.plain, cut = () => { const p = plain({ leaf: 0.1 }).pos, s = new Float32Array(new SharedArrayBuffer(p.byteLength)); s.set(p); return s }, rough = PLAIN ? (workerData?.plain ?? cut()) : null
+const c = rough ? new Collider(new MeshBVH(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(rough), 3)))) : await openCollider(fs.readFileSync(path.resolve(import.meta.dirname, '../../public/world/touch.bin')).buffer)
 c.posts = standing(bundledContent().pieces)
 const at = (p) => [p.x, p.y, p.z].map((v) => +v.toFixed(1)).join(',')
-const STARTS = [...P.ZONES.map((z) => [z.arrive[0], P.groundY(z.arrive[0], z.arrive[1], z.floor), z.arrive[1]]), [0, 47, -172], [-60, 40, 30], [70, 40, -60], [0, 20, -73], [-70, 25, -4], [0, P.WELL.water - 2, P.WELL.zc], [0, -2, 8.4 + P.MONO.z], [12.5, -2, P.MONO.z], [60, 30, 60], [-13, -9, P.WELL.zc]]
+const STARTS = [...P.ZONES.map((z) => [z.arrive[0], P.groundY(z.arrive[0], z.arrive[1], z.floor), z.arrive[1]]), [0, 47, -188], [-60, 40, 30], [70, 40, -60], [0, 20, -83], [-62, 25, -8], [0, P.WELL.water - 2, P.WELL.zc], [0, -2, 8.4 + P.MONO.z], [12.5, -2, P.MONO.z], [60, 30, 60], [-13, -9, P.WELL.zc]]
 
 /** Niches, bays and alcoves are cut into the rock round a room, the deepest (behind the Colossus) six metres. */
 const HEWN = 6.2
@@ -52,7 +57,7 @@ function ashore() {
   for (const w of P.POOLS.slice(0, 2)) for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
     const x = w.x + (i / 6) * (w.half - 0.6), z = w.z + (j / 6) * (w.half - 0.6); if (!w.inside(x, z) || (w.id === 'pool' && Math.abs(x) < 3.1 && z > P.WELL_STAIR.z1 - 2.3)) continue; n++
     const b = new Body(c); b.place(x, w.y - 1.5, z); let ok = false
-    for (let t = 0; t < 40 && !ok; t += 1 / 30) { const goal = w.id === 'pool' ? [0, P.WELL_STAIR.z1 + (Math.abs(b.p.x) < 1.8 ? 6 : -1.2)] : [Math.abs(x) > Math.abs(z - w.z) ? Math.sign(x || 1) * 20 : x, Math.abs(x) > Math.abs(z - w.z) ? z : w.z + Math.sign(z - w.z || 1) * 20], dx = goal[0] - b.p.x, dz = goal[1] - b.p.z, l = Math.hypot(dx, dz) || 1; b.step(1 / 30, { x: dx / l, z: dz / l, run: true, jump: b.wet === 'under', down: false, pitch: 0 }); ok = b.wet === 'dry' && b.onFloor }
+    for (let t = 0; t < 40 && !ok; t += 1 / 30) { const goal = w.id === 'pool' ? [0, P.WELL_STAIR.z1 + (Math.abs(b.p.x) < 1.8 ? 6 : -1.2)] : [Math.abs(x) > Math.abs(z - w.z) ? Math.sign(x || 1) * 24 : x, Math.abs(x) > Math.abs(z - w.z) ? z : w.z + Math.sign(z - w.z || 1) * 24], dx = goal[0] - b.p.x, dz = goal[1] - b.p.z, l = Math.hypot(dx, dz) || 1; b.step(1 / 30, { x: dx / l, z: dz / l, run: true, jump: b.wet === 'under', down: false, pitch: 0 }); ok = b.wet === 'dry' && b.onFloor }
     if (!ok) bad.push([w.id + ': cannot get out from', [x, w.y, z].map((v) => v.toFixed(1)).join(',') + ' ends ' + at(b.p) + ' ' + b.wet])
   }
   return { bad, n }
@@ -75,9 +80,9 @@ function stairs() {
   return { bad, n }
 }
 if (!isMainThread) { const r = []; for (const j of workerData.jobs) r.push(j === 'map' ? { map: map() } : j === 'ashore' ? { ashore: ashore() } : j === 'stairs' ? { stairs: stairs() } : walk(j)); parentPort.postMessage(r) } else {
-  const args = process.argv.slice(2), si = args.indexOf('--seed'), seed0 = si >= 0 ? +args.splice(si, 2)[1] : 1, N = args.includes('--map') ? 0 : +(args[0] ?? 1600), threads = Math.max(2, Math.min(7, os.availableParallelism() - 2)), t0 = Date.now()
+  const args = process.argv.slice(2).filter((a) => a !== '--plain'), si = args.indexOf('--seed'), seed0 = si >= 0 ? +args.splice(si, 2)[1] : 1, N = args.includes('--map') ? 0 : +(args[0] ?? 1600), threads = Math.max(2, Math.min(7, os.availableParallelism() - 2)), t0 = Date.now()
   const jobs = [...Array(threads)].map(() => []); jobs[0].push('map'); jobs[1].push('ashore', 'stairs'); for (let k = 0; k < N; k++) jobs[k % threads].push(seed0 + k)
-  const all = (await Promise.all(jobs.map((j) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { jobs: j }, execArgv: process.execArgv }); w.on('message', ok); w.on('error', no) })))).flat()
+  const all = (await Promise.all(jobs.map((j) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { jobs: j, plain: rough }, execArgv: process.execArgv }); w.on('message', ok); w.on('error', no) })))).flat()
   const m = all.find((r) => r.map).map, s = all.find((r) => r.ashore).ashore, up = all.find((r) => r.stairs).stairs, w = all.filter((r) => r.count), sum = {}, z = {}, tally = new Map(); for (const r of w) { for (const [k, n] of Object.entries(r.count)) sum[k] = (sum[k] ?? 0) + n; for (const q of r.zones) z[q] = (z[q] ?? 0) + 1; for (const [k, p] of r.bad) tally.set(k, [...(tally.get(k) ?? []), p]) }
   console.log(`map: ${m.n} places the plan calls floor`); for (const [k, e] of m.bad) console.log('  ', k, '  e.g.', e)
   console.log(`water: ${s.n} places to swim from, ${s.bad.length} without a way out`); for (const [k, e] of s.bad.slice(0, 8)) console.log('  ', k, e)

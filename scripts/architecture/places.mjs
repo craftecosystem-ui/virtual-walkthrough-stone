@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { PIECES } from '../../src/stone/world/collection.ts'
 import { TWIN } from '../../src/stone/world/twins.ts'
-import * as P from '../../src/stone/world/plan.ts'
+import * as P from './plan-before.ts'
 import * as D from './design.mjs'
 const file = path.join(import.meta.dirname, '../../docs/ARCHITECTURE.md'), n = (q) => `${q.x.toFixed(1)}, ${q.z.toFixed(1)}`.replace(/-0\.0/g, '0.0'), next = Object.fromEntries(D.PLACES.map((q) => [q.id, q]))
 const on = (id) => { const own = PIECES.filter((p) => p.slot === id), two = PIECES.filter((p) => TWIN[p.id] === id && p.slot !== id); return [...own.map((p) => p.title), ...(own.length ? [] : two.map((p) => p.title + ' (its second place)'))].join('; ') || 'kept free' }

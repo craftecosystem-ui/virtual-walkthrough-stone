@@ -14,7 +14,7 @@ is in [DESIGN.md](DESIGN.md), and the visitor's side in full in [VISITING.md](VI
 |---|---|
 | [Controls and URL parameters](#controls-and-url-parameters) | mouse, keys, touch, gamepad, links and switches |
 | [Pages outside the 3D view](#pages-outside-the-3d-view) | landing, guide, credits, QR labels, the Bazaar's pages |
-| [The building](#the-building) | the thirteen places, coordinates and dimensions |
+| [The building](#the-building) | the fifteen places, coordinates and dimensions |
 | [The works](#the-works) | the collection, its three gatherings, licences, adding one |
 | [Project structure](#project-structure) | where each part lives |
 | [Light and graphics](#light-and-graphics) | the hours, rain, picture quality, what is downloaded when |
@@ -86,14 +86,16 @@ names are in `ZONES`, the stands in `SLOTS`, the things to do in `STATIONS`.
 
 | Id | Place | Size and character | Works |
 |---|---|---|---:|
-| `cleft` | The Cleft | a winding canyon, from z 134 to 40 | · |
-| `court` | Court of the Monolith | 68 × 80 m, walls 36 m; a tower 31 m high in a moat, cloisters along the sides | 22 |
+| `cleft` | The Cleft | a winding canyon, from z 134 to 47 | · |
+| `court` | Court of the Monolith | a star of sixteen points, 84 m from point to point, walls 36 m; a tower 31 m high in a moat of the same shape | 7 |
 | `sanctum` | The Sanctum | a cell inside the tower, with one flame and one figure | 1 |
+| `ring` | The Ambulatory | a gallery 6 m wide and 6.4 m high all round the court, 292 m along its middle; fourteen doors to the court, five to the rooms, four turning stairs | 15 |
+| `upper` | The Upper Walk | the same circle at 8.2 m, balconies over the doors, a bridge on two piers to a terrace on the tower; two stairs on to the Rim | · |
 | `hall` | Hall of Pillars | 54 × 54 m, 11 m high, sixty-four pillars and eight light wells | 31 |
 | `nave` | The Nave | 56 m long, ribbed vault, west window | 17 |
-| `marble` | The White Gallery | 60 m of white marble that ends in a rotunda under a dome | 30 |
-| `workshop` | The Workshop | 36 × 16 m; six demonstrations at the benches | 6 |
-| `bazaar` | The Bazaar | 36 × 16 m, dyed cloth under the ceiling, the workshop's own pieces | 15 again |
+| `marble` | The White Gallery | a crescent of white marble, 13 m wide, that bends round the court and ends in a rotunda under a dome | 30 |
+| `workshop` | The Workshop | 36 × 16 m, turned to the tower; six demonstrations at the benches | 6 |
+| `bazaar` | The Bazaar | 36 × 16 m, turned to the tower, dyed cloth under the ceiling, the workshop's own pieces | 15 again |
 | `stepwell` | The Descent | 64 m across, five tiers of 3 m down to a pool, the great fall behind it | 24 |
 | `frieze` | The Gallery of Reliefs | 48 × 14 m, sixteen great panels carved after works of the collection | 3 |
 | `colossus` | Court of the Colossus | a Buddha 15 m high, after a Gandharan figure in the collection, in a niche of 19 m | · |
@@ -101,9 +103,10 @@ names are in `ZONES`, the stands in `SLOTS`, the things to do in `STATIONS`.
 | `rim` | The Rim | a terrace 43 m up, over the whole palace | 3 |
 
 The numbers count each work once, in the room of its own stand. The workshop's fifteen pieces stand twice: in the
-Bazaar, where they are offered, and in a gallery (`src/stone/world/twins.ts`). There are 161 stands in all. The court opens to the hall, the
-Nave and the Workshop on the east, the White Gallery and the Bazaar on the west; the hall opens to the Descent, and the Descent to
-the Star Chamber and the Gallery of Reliefs, which ends at the Colossus. The stair to the Rim is in the court's south-east corner.
+Bazaar, where they are offered, and in a gallery (`src/stone/world/twins.ts`). There are 161 stands in all. The Cleft ends in the Ambulatory, and so does every room round the court: the hall to the
+north, the Nave and the Workshop on the east, the White Gallery and the Bazaar on the west, with a door between those two; the hall opens to the Descent, and the Descent to
+the Star Chamber and the Gallery of Reliefs, which ends at the Colossus. The Rim is reached from the Upper Walk; the door below it in the Ambulatory still takes one there at once.
+Beside every door and stair the plan has a place for a sign with the name of the room it leads to (`src/stone/world/signs.ts`).
 
 After any change to the building, carve, light and check it again:
 
@@ -232,7 +235,7 @@ saver on, close copies arrive as one walks. A file that fails is asked for again
 A demonstration runs in the room for about a minute, with its steps and sources beside it (`src/stone/making/words.ts`). A game covers the view and the
 museum rests until it is closed. Each is downloaded only when someone comes to it.
 
-- **Passport.** 25 seals: thirteen places and twelve things done. It stays on the device (`src/stone/ui/passport.ts`).
+- **Passport.** 27 seals: fifteen places and twelve things done. It stays on the device (`src/stone/ui/passport.ts`).
 - **Masons' marks.** Twelve are cut into corners of the mountain; the passport gives clues, and two have to be swum to (`src/stone/world/marks.ts`).
 - **Moments.** Five that can be had again, each in its best light: the arrival, the pigeons, the Nave, the fall, the Rim (`src/stone/world/moments.ts`).
 - **The guided tour.** On foot through every room, in `src/stone/tour`. Its stops are ids of rooms, works and demonstrations; where one stands is worked out from the plan, and what is said is the room's description or the work's own label, so it follows the studio and the plan by itself. A work that is put away is passed over. The way is found as for a click on the floor. A test walks the whole tour.
