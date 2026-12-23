@@ -39,6 +39,8 @@ for (const [size, options] of [['desk', { viewport: { width: 1360, height: 850 }
     const z = await p.evaluate(() => window.__museum.engine.visitor.pos.z); await p.keyboard.down('KeyW'); await p.waitForTimeout(1500); await p.keyboard.up('KeyW'); const far = await p.evaluate((z) => Math.abs(window.__museum.engine.visitor.pos.z - z), z)
     say(far > 0.8, `the museum opens and one can walk, on a ${size}`, far.toFixed(1) + ' m'); await p.screenshot({ path: path.join(out, `${engine}-${size}-inside.jpg`), type: 'jpeg', quality: 82 })
     await p.evaluate(() => window.__museum.engine.openPiece('durga')); await p.waitForTimeout(4000); await p.screenshot({ path: path.join(out, `${engine}-${size}-work.jpg`), type: 'jpeg', quality: 82 })
+    const over = await p.evaluate(() => { const box = (q) => { const e = document.querySelector(q), r = e?.getBoundingClientRect(); return r?.width ? r : null }, a = box('.ui-hint.is-visible'), b = box('.ui-map__card'); return !a || !b ? null : a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom })
+    say(over !== true, `the map leaves the strip about moving free, on a ${size}`, over === null ? 'one of them is not shown' : '')
     say(!errors.length, `nothing goes wrong inside, on a ${size}`, errors.slice(0, 3).join(' | '))
   } catch (e) {
     const about = p.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'), d = g?.getExtension('WEBGL_debug_renderer_info'); return { gpu: g ? String(g.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : g.RENDERER)) : 'none', said: document.querySelector('.ui-entry')?.textContent, waiting: [...window.waiting.values()].filter((u) => !/body$/.test(u)).slice(0, 8), worker: !!navigator.serviceWorker?.controller } })
