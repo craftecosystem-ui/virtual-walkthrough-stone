@@ -84,7 +84,7 @@ def made(k, n):
     if k == 17: # thin beds of sand, each a little harder or softer than the next, their edges rounded; honeycombs where salt ate the soft ones; no joint is drawn
         lift = up + (noise(n, 2, 90) - .5) * .9 + (noise(n, 9, 91) - .5) * .10; one = lambda c, s: nd.gaussian_filter1d(np.interp(np.arange(900) / 899 * c, np.arange(c + 1), np.random.default_rng(s).random(c + 1)).astype('float32'), 1.2)
         at = lambda row: np.interp(lift, np.linspace(-1.2, 7.6, 900), row).astype('float32'); hard = .55 * at(one(26, 1)) + .30 * at(one(90, 2)) + .15 * at(one(260, 3)); here = .35 + .65 * ss(.35, .65, noise(n, 3, 92)); H = (hard - .5) * .095 * here + (noise(n, 5, 93) - .5) * .05
-        soft = ss(.52, .40, hard) * ss(.50, .62, noise(n, 4, 94)); cell = noise(n, 34, 95, 2); H -= .050 * soft * ss(.50, .66, cell); H += (noise(n, 90, 96, 3) - .5) * .008 * (1 - .6 * ss(.4, .7, noise(n, 4, 97)))
+        soft = ss(.52, .40, hard) * ss(.50, .62, noise(n, 4, 94)); cell = noise(n, 34, 95, 2); H -= .034 * soft * ss(.47, .82, cell + .10 * (noise(n, 80, 100, 3) - .5)); H += (noise(n, 90, 96, 3) - .5) * .008 * (1 - .6 * ss(.4, .7, noise(n, 4, 97)))
         wet = nd.map_coordinates(nd.gaussian_filter(runs(n, 15, 1.6), (0, 5), mode='wrap'), [np.arange(n)[:, None] * np.ones((1, n)), np.arange(n)[None, :] + (noise(n, 6, 98) - .5) * 90 + (noise(n, 30, 99) - .5) * 14], order=1, mode='grid-wrap')
         return H + .04, (.80 + .30 * (at(one(70, 5)) - .5)) * (1 - .38 * wet) * (.84 + .28 * noise(n, 4, 33)) * (1 - .25 * soft)
     row = [0, 1.1, 2.5, 3.6, 5.1, 6.4]; H += .05; tone = np.ones((n, n), 'float32'); chip = noise(n, 40, 6, 3)
