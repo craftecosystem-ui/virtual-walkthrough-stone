@@ -1,7 +1,8 @@
 # For a branch named look/light…: bakes one room's light point by point on runners, then photographs and measures the room beside the
 # museum as it was (the commit in .github/light-before). Nothing here deploys, and no secret is used.
 # Words in the name: "only" leaves the bake out and measures what is committed; "draft" bakes with few rays;
-# "again" bakes nothing and takes the light of the run named in .github/light-run, to look at a change of the shader alone.
+# "again" bakes nothing and takes the light of the run named in .github/light-run, to look at a change of the shader alone;
+# "again-parts" takes the hall's stone and its frame apart, to see what crawls and what costs; "again-rooms" watches the files come.
 name: light
 
 on:
@@ -41,7 +42,7 @@ jobs:
 
   look:
     needs: bake
-    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'peek') }}
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') }}
     name: ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 60
@@ -70,6 +71,55 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'room-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  parts:
+    if: ${{ contains(github.ref_name, 'parts') }}
+    name: parts, ${{ matrix.tier }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { tier: [low, medium, high] } }
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: |
+          git worktree add ../was "$(cat .github/light-before)"
+          ln -s "$PWD/node_modules" ../was/node_modules && cp scripts/look/turn.mjs scripts/look/views-room.mjs scripts/look/browser.mjs ../was/scripts/look/
+          (cd ../was && npx tsx scripts/look/turn.mjs "$GITHUB_WORKSPACE/out" was ${{ matrix.tier }} plain)
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/
+      - run: npx tsx scripts/look/turn.mjs out now ${{ matrix.tier }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'parts-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  rooms:
+    if: ${{ contains(github.ref_name, 'rooms') }}
+    name: files, room by room
+    runs-on: macos-15
+    timeout-minutes: 40
+    env: { NEXT_TELEMETRY_DISABLED: 1, CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/
+      - run: npm run build
+      - run: |
+          nohup npm run start -- -p 3000 > next-start.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:3000/ >/dev/null && exit 0; sleep 2; done
+          cat next-start.log; exit 1
+      - run: node scripts/look/rooms.mjs http://localhost:3000 out
+      - run: npm test
+        if: always()
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: rooms, path: out, if-no-files-found: ignore, retention-days: 14 }
 
   # "peek", with "again": a few pictures drawn without a graphics card, on a runner that is free at once
   peek:

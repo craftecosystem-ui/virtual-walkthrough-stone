@@ -34,3 +34,7 @@ test('over the limit the farthest room is let go of, never the visitor’s own, 
   const n = asked.length; await r.take('a.glb'); await r.take('a.far.glb'); assert.equal(asked.length, n)
   await r.take('c.glb'); assert.equal(asked.length, n + 1)
 })
+test('it can be told whether a room’s own files are here, and what is still to come', async () => {
+  const { r } = make({ room: 'a' }); assert.ok(!r.here(['a.glb'])); assert.equal(r.coming.length, 6)
+  await r.bring(['a.glb', 'a.far.glb']); assert.ok(r.here(['a.glb', 'a.far.glb'])); assert.ok(!r.here(['a.glb', 'b.glb'])); assert.deepEqual(r.coming, ['b.far.glb', 'b.glb', 'c.far.glb', 'c.glb'])
+})

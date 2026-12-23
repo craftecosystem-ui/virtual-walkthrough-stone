@@ -17,7 +17,7 @@ import { Film } from './film'
 import { Post } from './post'
 import { Rooms } from './rooms'
 import { Pixels } from './pixels'
-import { Carved, plainLight, type Lit } from './carved'
+import { Carved, type Lit } from './carved'
 import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, type Traceable } from './photo'
 import { openCollider } from '../world/collide'
 import { Body } from '../world/body'
@@ -144,7 +144,7 @@ export class Engine {
     this.scene.matrixWorldAutoUpdate = true
     this.u = {
       uW: { value: new V(1, 0, 0) }, uSunCol: { value: new V() }, uGoldCol: { value: new V() }, uSky: { value: new V() }, uLampCol: { value: new V(1.38, 0.88, 0.47) }, uTime: { value: 0 }, uSkyK: { value: new V(1, 0.75, 0.012) }, uSkyT: { value: null }, uHaze: { value: 0.0001 },
-      uShD: { value: new THREE.Matrix4() }, uShG: { value: new THREE.Matrix4() }, uMapD: { value: null }, uMapG: { value: null }, uRock: { value: null }, uRockN: { value: null }, uCarve: { value: null }, uPanel: { value: null }, ...plainLight(), ...waterUniforms(), ...rainUniforms(),
+      uShD: { value: new THREE.Matrix4() }, uShG: { value: new THREE.Matrix4() }, uMapD: { value: null }, uMapG: { value: null }, uRock: { value: null }, uRockN: { value: null }, uCarve: { value: null }, uPanel: { value: null }, ...waterUniforms(), ...rainUniforms(),
     }
     LITE = tier !== 'high'
     this.post = new Post(this.gl, tier, TIERS[tier].samples)
@@ -168,8 +168,8 @@ export class Engine {
     this.u.uPanel.value = this.array(new Uint8Array(4 * 4 * 4 * 4).map((_, i) => (i % 4 === 3 ? 255 : 128)), 4, 4, 4, 1); this.u.uCarve.value = cut; this.u.uRock.value = col; this.u.uRockN.value = nrm; this.u.uSkyT.value = sky
     for (const [k, b] of bins) { if (k === 'plinth') this.plinth = b; else this.addChunk(k as Chunk['zone'], b) }
     this.fullSize = await fetch('/pieces/full.json', { signal: AbortSignal.timeout?.(8000) }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
-    if (man.rooms?.hall) { this.lit = new Carved(man.rooms.hall, this.tier); this.scene.add(this.lit.group) }
-    await Promise.all([this.scatter(), this.lit?.load(this.gl, this.loader, this.stoneU.get('hall')!, (u) => raw(S.STONE_VS, S.STONE_FS, u))])
+    if (man.rooms?.hall) this.lit = new Carved(man.rooms.hall, this.tier)
+    await this.scatter()
     this.visitor.attach(new Body(await touch))
     if (this.dead) return
     this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.rain = new Rain(this.scene, this.u, raw, this.tier); this.panels = new Panels(this.scene, raw, this.tier === 'low', Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
@@ -200,6 +200,20 @@ export class Engine {
     const s = this.tier === 'low' ? 512 : 1024, out = new Uint8Array(s * s * 4 * 4)
     await Promise.all([0, 1, 2, 3].map(async (k) => out.set(await this.pixels(`/world/carve${k}.webp`, s, s), k * s * s * 4)))
     return this.array(out, s, s, 4, this.tier === 'low' ? 4 : 8)
+  }
+  /** The hall's light, carving and finer pillars: put up as soon as their files are here, or asked for at once if a jump waits for them. */
+  private lighting: Promise<void> | null = null
+  private unlit = -1e9
+  kindle(): Promise<void> {
+    const l = this.lit; if (!l || l.ready) return Promise.resolve()
+    return (this.lighting ??= (async () => {
+      const u = this.stoneU.get('hall')!, mat = (u: U) => raw(S.STONE_VS.replace('#define MAPPED 0', '#define MAPPED 1'), S.STONE_FS.replace('#define MAPPED 0', '#define MAPPED 1'), u)
+      const own = await l.load(this.gl, this.loader, (f) => this.rooms.take(f), u, mat); if (this.dead) return
+      await this.gl.compileAsync(l.group, this.camera).catch(() => {}); if (this.dead) return
+      // from here on in one go: the plain pillars go on casting shadows and bouncing the photograph's rays, but are not looked at any more
+      const walls = mat({ ...u, ...own }); for (const c of this.chunks) if (c.zone === 'hall') for (const m of c.mesh.children) (m as THREE.Mesh).material = walls; else if (c.zone === 'pillars') this.scene.remove(c.mesh)
+      this.scene.add(l.group); l.ready = true; this.redoCubes(get().zone)
+    })().catch((e) => { console.warn('[stone] the hall stays in plain light for now', e); this.unlit = performance.now(); this.lighting = null }))
   }
   /** The great panels' own carving: fetched once the first rooms stand, or at once if their gallery comes into sight before that. */
   private panelled = false
@@ -234,7 +248,7 @@ export class Engine {
     g.boundingBox = new THREE.Box3(new V(...m.lo), new V(...m.hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere())
     const u = this.stoneUniforms(zone, m.lo, m.ext), mat = raw(S.STONE_VS, S.STONE_FS, u), mesh = new THREE.Group()
     for (const [geo, at] of this.cells(g, m.lo, m.ext, zone === 'land' ? 1500 : zone === 'terrain' ? 90 : 26)) { const c = new THREE.Mesh(geo, mat); c.position.copy(at); c.updateMatrixWorld(); c.matrixAutoUpdate = false; mesh.add(c); }
-    if (zone !== 'pillars' || !this.man.rooms?.hall) this.scene.add(mesh) // the plain pillars only cast shadows and bounce the photograph's rays, unless they are all there is
+    this.scene.add(mesh)
     // the mountain casts too, sunk a little so that it never shades its own face: without it the sun leaks in above thin ceilings
     const sunk = zone === 'terrain' ? { value: (u.uLo.value as THREE.Vector3).clone().setY((u.uLo.value as THREE.Vector3).y - 0.6) } : u.uLo
     const depth = zone === 'land' ? null : new THREE.Mesh(g, raw(S.DEPTH_VS, S.DEPTH_FS, { uLo: sunk, uExt: u.uExt, uVP: { value: null } }, { side: THREE.DoubleSide }))
@@ -505,6 +519,7 @@ export class Engine {
   private get frugal() { return this.tier === 'low' || !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData }
   private listRooms() {
     const by = new Map<string, string[]>(); for (const q of this.placed.values()) by.set(q.slot.zone, [...(by.get(q.slot.zone) ?? []), this.urlOf(q, 'far'), ...(this.frugal ? [] : [this.urlOf(q, 'near')])])
+    if (this.lit) by.set('hall', [...this.lit.files, ...(by.get('hall') ?? [])])
     this.rooms.set([...by].map(([id, files]) => ({ id, files: [...new Set(files)].sort((a, b) => +b.includes('.far.') - +a.includes('.far.')) })))
   }
   private async download(onProgress: (k: number) => void) {
@@ -517,6 +532,8 @@ export class Engine {
   get whole() {
     if (this.film.playing || this.flight || this.shot) return true
     const e = this.visitor.pos, zone = P.zoneIn(e.x, e.y, e.z), sees = P.SEES[zone], near = Math.min(TIERS[this.tier].near, 14)
+    // the hall in its own light, wherever it can be seen from; the cleft is a hundred metres off, and nobody waits there
+    if (this.lit && !this.lit.ready && zone !== 'cleft' && sees.includes('hall') && performance.now() - this.unlit > LOST) { void this.kindle(); return false }
     if (!this.carved && zone === 'frieze') { void this.panelling(); return false }
     for (const q of this.placed.values()) { if (!sees.includes(q.slot.zone) || performance.now() - q.lost < LOST) continue; if (!q.far || (!q.near && q.slot.zone === zone && ((d) => d < near && this.tall(q, d) > TALL.near)(Math.hypot(q.slot.x - e.x, q.slot.z - e.z)))) return false }
     return true
@@ -902,6 +919,7 @@ export class Engine {
     this.wet.update(dt); this.torch(dt, s.torch && !this.inspect && !this.film.playing && !this.flight)
     if (this.rain?.update(dt, s.rain, c.position, !INDOOR.includes(zone), !!(this.u.uWater.value as THREE.Vector4).x)) { this.applyHour(this.to, this.mix); this.stale = performance.now() }
     { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court'), free && sees.includes('stepwell'), s.still); this.cloth?.update(dt, sees.includes('bazaar'), this.visitor.pos, s.still); this.marks?.update(dt, c.position, this.expo, s.phase === 'walk' && !this.flight, !this.inspect && !this.film.playing) }
+    if (this.lit && !this.lit.ready && !this.lighting && this.stocked && t0 - this.unlit > LOST && (this.rooms.here(this.lit.files) || zone !== 'cleft' && this.seen(zone).includes('hall'))) void this.kindle()
     if (this.seen(zone).includes('frieze')) void this.panelling()
     this.show(zone, c, air, !this.eyes); this.panels?.update(this.expo, 0.7 - 0.3 * (this.u.uW.value as THREE.Vector3).z - 0.12 * (this.u.uRain.value as number), this.post.wb, this.post.seen, this.seen(zone).includes('court'))
     const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.gl.render(this.scene, cam); this.post.lid = this.visitor.lid; this.post.settled = !!this.inspect && this.inHand > 1.5; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }

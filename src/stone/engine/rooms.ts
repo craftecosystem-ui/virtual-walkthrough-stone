@@ -1,5 +1,5 @@
 /**
- * The sculptures' files, brought room by room. Every file is fetched whole and exactly as it is on disk: only the
+ * The files of the sculptures, and of rooms lit point by point, brought room by room. Every file is fetched whole and exactly as it is on disk: only the
  * order changes. The rooms round the way in come before the doors open; the others follow by themselves, the nearest
  * to the visitor first, so that a room is on this device before anyone reaches it.
  */
@@ -26,6 +26,10 @@ export class Rooms {
   /** Nothing more to wait for: here, or given up on for now (it is asked for again when the work is met). */
   private settled(u: string) { return this.had.has(u) || (this.failed.get(u) ?? 0) >= TRIES }
   has(id: string) { return this.rooms.every((r) => r.id !== id || r.files.every((u) => this.settled(u))) }
+  /** These files, wherever they belong, are on this device. */
+  here(files: string[]) { return files.every((u) => this.had.has(u)) }
+  /** What is still to come. */
+  get coming() { return [...new Set(this.rooms.flatMap((r) => r.files))].filter((u) => !this.had.has(u)) }
   get left() { return new Set(this.rooms.flatMap((r) => r.files)).size - this.had.size }
 
   /** One file, from memory or on its way or from the net. The caller is told when it cannot be had. */
