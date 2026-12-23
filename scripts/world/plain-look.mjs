@@ -46,7 +46,7 @@ export const VIEWS = {
   ledge: { at: [-5, -190.4, 158, -16, 9.5], lens: 80, people: [[0, -182, 9.5], [6, -187, 9.5]] },
   cell: { at: [...on2(40.2, 300), 300, 0, 0], lens: 66, people: [[...on2(39, 304), 0]] },
   reliefs: { at: [...on2(51, 45), 132, 5, 0], lens: 72, people: [[...on2(49.5, 56), 0], [...on2(53, 66), 0]] },
-  dark: { at: [...on2(51, 104), 178, 3, 0], lens: 70, light: 1, people: [[48.6, -112, 0]] },
+  dark: { at: [45.6, -115, 62, 8, 0], lens: 84, people: [[50.4, -111.4, 0]] },
   colossus: { at: [59.4, -113, 90, 14, 0], lens: 74, sun: 'gold', people: [[70, -118, 0], [84, -109, 0]] },
   'colossus-side': { at: [64, -101.4, 122, 14, 0], lens: 74, sun: 'gold', people: [[82, -107, 0], [74, -103, 0]] },
   stars: { at: [...[P.STAR.x + 9.8, P.STAR.zc - 4.4], 246, 14, 0], lens: 80, people: [[P.STAR.x - 3, P.STAR.zc + 2.4, 0]] },
@@ -72,7 +72,7 @@ COLOUR[WHITE] = [0.86, 0.85, 0.82]; COLOUR[MAN] = [0.1, 0.09, 0.11]; COLOUR[LEAF
 
 async function body() {
   const { bundledContent } = await import('../../src/stone/content/seed.ts'), { dimsOf, standUnder } = await import('../../src/stone/content/fit.ts'), { placesOf } = await import('../../src/stone/world/twins.ts')
-  const all = bundledContent().pieces, stands = all.flatMap((p) => placesOf(p, all).map((s) => { const d = dimsOf(p), k = d ? p.height / d.h / 2 : 0, a = ((p.turn ?? 0) * Math.PI) / 180, c = Math.abs(Math.cos(a)) * k, n = Math.abs(Math.sin(a)) * k; return { x: s.x, z: s.z, yaw: s.yaw, y: s.y, zone: s.zone, ...standUnder(p, s), tall: p.height, wide: d ? d.w * c + d.d * n : s.r, deep: d ? d.w * n + d.d * c : s.r } })), blocks = [], what = []
+  const all = bundledContent().pieces, stands = all.flatMap((p) => placesOf(p, all).map((s) => { const d = dimsOf(p), k = d ? p.height / d.h / 2 : 0, a = ((p.turn ?? 0) * Math.PI) / 180, c = Math.abs(Math.cos(a)) * k, n = Math.abs(Math.sin(a)) * k; return { x: s.x, z: s.z, yaw: s.yaw, y: s.y, zone: s.zone, ...standUnder(p, s), tall: p.height, wide: d ? d.w * c + d.d * n : s.r, deep: d ? d.w * n + d.d * c : s.r } })).concat(P.SLOTS.filter((s) => P.EMPTY_NORTH.includes(s.id)).map((s) => ({ ...s, along: s.r, across: s.r, tall: 0, wide: 0, deep: 0 }))), blocks = [], what = []
   const m = plain({ leaf: 0.1 }), people = Object.values(VIEWS).flatMap((v) => v.people ?? []), man = []
   for (const [x, z, y] of people) for (const [g, at] of [[new THREE.CylinderGeometry(0.2, 0.13, 1.42, 10), 0.71], [new THREE.SphereGeometry(0.115, 10, 8), 1.585]]) { const f = P.groundY(x, z, y + 0.4), q = (g.toNonIndexed()).translate(x, f + at, z).attributes.position.array; for (const v of q) man.push(v) }
   for (const s of stands) { const f = P.groundY(s.x, s.z, s.y), a = (s.yaw * Math.PI) / 180, put = (w, d, y0, y1, k) => { if (y1 > y0 + 0.02) for (const v of new THREE.BoxGeometry(2 * w, y1 - y0, 2 * d).toNonIndexed().rotateY(-a).translate(s.x, (y0 + y1) / 2, s.z).attributes.position.array) { if (blocks.length % 9 === 0) what.push(k); blocks.push(v) } }; put(s.along, s.across, f, s.y, KIND.stand); put(s.wide, s.deep, s.y, s.y + s.tall, KIND.work) }

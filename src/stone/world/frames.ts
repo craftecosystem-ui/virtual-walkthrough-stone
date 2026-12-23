@@ -23,6 +23,10 @@ export const FRAMES: readonly Frame[] = [
   { id: 'lamp', from: { work: 'ravana-kailasa' }, lens: 50, hour: 'night', lamp: true },
   { id: 'fall', from: { room: 'stepwell' }, up: 3, lens: 62, hour: 'day' },
   { id: 'dome', from: { room: 'star' }, up: 38, lens: 74, hour: 'day' },
+  { id: 'morning', from: { room: 'dawn' }, up: 3, lens: 68, hour: 'day' },
+  { id: 'evening', from: { room: 'moon' }, up: 4, lens: 68, hour: 'gold' },
+  { id: 'quarry', from: { room: 'quarry' }, up: 4, lens: 66, hour: 'day' },
+  { id: 'lotus', from: { room: 'lotus' }, up: -4, lens: 66, hour: 'day' },
   { id: 'colossus', from: { room: 'colossus' }, up: 20, lens: 62, hour: 'gold' },
   { id: 'rim', from: { moment: 'rim' }, up: -12, lens: 66, hour: 'gold' },
 ]

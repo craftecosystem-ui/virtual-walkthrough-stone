@@ -7,7 +7,7 @@
  */
 import { lay, type Air, type Door, type Land, type Layout, type Room, type Stair } from './layout'
 import { C1, COURT, DOME, inWing, MARBLE, NAVE, ofWing, RING, SIDE, type Vec3, type Wing, type ZoneId } from './base'
-import { BENCHED, eveningGate, FALL, HALL, NORTH_BENCHES, NORTH_DOORS, NORTH_LAMPS, NORTH_LANDS, NORTH_LANDS_LAST, NORTH_ROOMS, NORTH_SKIES, NORTH_SLOTS, NORTH_SOLIDS, NORTH_STAIRS, northCalm, northRoof, STAR, COLOSSUS, TIER_DIYAS, TIERS, WATERS, WELL } from './north'
+import { BENCHED, eveningGate, FALL, NORTH_BENCHES, NORTH_DOORS, NORTH_LAMPS, NORTH_LANDS, NORTH_LANDS_LAST, NORTH_ROOMS, NORTH_SKIES, NORTH_SLOTS, NORTH_SOLIDS, NORTH_STAIRS, northCalm, northRoof, reliefGap, STAR, TIER_DIYAS, TIERS, WATERS, WELL } from './north'
 import { azimuth, block, box, disc, outline, polar, rad, starPoints, type Pt, type Shape } from './outline'
 
 export * from './base'
@@ -359,7 +359,7 @@ export function mountainY(x: number, z: number): number {
   h = CLEFT.y0 + (h - CLEFT.y0) * (1 - smooth(124, 146, z + 15 * (1 - smooth(11, 30, Math.abs(x - cleftX(CLEFT.z0))))))
   // the crag the great fall drops from
   const ax = Math.abs(x), away = smooth(WELL.half - 1, WELL.half + 55, ax), front = FALL.z + 0.05 - 2.6 * smooth(WELL.half - 11, WELL.half - 0.5, ax) - 48 * away - 5 * away * Math.sin(x * 0.13)
-  h += (FALL.top - 17 + (5 * Math.sin(x * 0.083 + 1.1) + 2.6 * Math.sin(x * 0.23 + z * 0.05)) * smooth(9, 26, ax) + 1.9 * smooth(FALL.half - 0.8, FALL.half + 2.2, ax)) * smooth(front + 2.45 + 22 * away, front, z) * (1 - smooth(44, 125, ax))
+  h += (FALL.top - 17 + (5 * Math.sin(x * 0.083 + 1.1) + 2.6 * Math.sin(x * 0.23 + z * 0.05)) * smooth(9, 26, ax) + 1.9 * smooth(FALL.half - 0.8, FALL.half + 2.2, ax)) * smooth(front + 2.45 + 22 * away, front, z) * (1 - smooth(44, 125, ax)) * (x > 0 ? smooth(2, 16, reliefGap(x, z)) : 1) // it stands back behind the long skylight of the reliefs
   // relief away from the openings
   const n = slickrock(x, z)
   const calm = Math.min(smooth(3, 22, round), northCalm(x, z), smooth(3, 12, white(x, z)), z > CLEFT.z1 ? smooth(4, 20, Math.abs(x - cleftX(z))) : 1)
@@ -491,7 +491,7 @@ export const LAYOUT: Layout<ZoneId> = {
     ...FOLDS.flatMap((az) => fold(az).pillars.map(([x, z]) => ({ in: ['upper', `fold-${az}`], shape: disc(x, z, 0.32), gap: PAD * 0.7 }))),
     ...MARKET_POSTS.map(([x, z]) => ({ in: 'bazaar', shape: disc(x, z, 0.3), gap: PAD * 0.7 })),
     // the lowest bench of the quarry is too high for a step
-    ...[-1, 1].map((k) => ({ in: 'workshop', shape: { k: 'poly', p: [[SIDE.x0 - 1, STEPS.left[0][0]], [SIDE.x1 + 1, STEPS.left[0][0]], [SIDE.x1 + 1, 13], [SIDE.x0 - 1, 13]].map(([out, left]) => inWing('workshop', out, k * left)) } as const, gap: 0.3 })),
+    ...[-1, 1].map((k) => ({ in: 'workshop', shape: { k: 'poly', p: [[SIDE.x0 - 1, STEPS.left[0][0]], [SIDE.x1 + 1, STEPS.left[0][0]], [SIDE.x1 + 1, 13], [SIDE.x0 - 1, 13]].map(([out, left]) => inWing('workshop', out, k * left)) } as const, gap: 0.3, but: k > 0 ? [[{ k: 'strip', p: inWing('workshop', 86, 11.8), q: inWing('workshop', 86, 7), w: 2.6 } as const, 0.35] as const] : undefined /* the way to the Quarry */ })),
     ...CLOISTER.map(([x, z]) => ({ in: 'ring', shape: disc(x, z, 0.5), gap: PAD * 0.7 })),
     ...BLOCKS.map((b) => ({ shape: disc(b[0], b[1], Math.max(b[2], b[3])), gap: 0.45 })),
     ...STATIONS.map((s) => ({ shape: disc(s.x, s.z, s.r), gap: 0.3 })),

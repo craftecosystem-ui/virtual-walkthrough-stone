@@ -89,7 +89,8 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
   }
   for (const [x, z] of P.MARKET_POSTS) put('bazaar', disc(x, z, 0.24), 0, P.SIDE.h)
   for (const k of [-1, 1]) for (const [i, a] of [P.SIDE.x0, ...P.POSTS].entries()) { const b = P.POSTS[i] ?? P.SIDE.x1, at = (o: number) => P.inWing('bazaar', o, k * P.STREET.half); if (b - a < 8) put('bazaar', { k: 'strip', p: at(a), q: at(b), w: 0.44 }, (x, z) => { const t = (2 * (P.ofWing('bazaar', x, z)[0] - a)) / (b - a) - 1; return P.SIDE.h - 1.8 + 1.65 * Math.sqrt(Math.max(0, 1 - t * t)) }, P.SIDE.h + 0.05, KIND.pillar, true) } // arches from pillar to pillar
-  for (const [k, steps] of [[-1, P.STEPS.right], [1, P.STEPS.left]] as const) for (const [i, [a, h]] of steps.entries()) { const b = steps[i + 1]?.[0] ?? 13; put('workshop', { k: 'poly', p: ([[P.SIDE.x0, a], [P.SIDE.x1 + 1, a], [P.SIDE.x1 + 1, b], [P.SIDE.x0, b]] as const).map(([x, z]) => P.inWing('workshop', x, k * z)) }, 0, h, KIND.pillar) }
+  const shed = outline(L.rooms.find((r) => r.id === 'workshop')!.shape), ways = P.MUSEUM.spaces.filter((s) => s.kind === 'door' && s.id.includes('workshop')).map((s) => s.out)
+  for (const [k, steps] of [[-1, P.STEPS.right], [1, P.STEPS.left]] as const) for (const [i, [a, h]] of steps.entries()) { const b = steps[i + 1]?.[0] ?? 13; put('workshop', { k: 'poly', p: ([[P.SIDE.x0, a], [P.SIDE.x1 + 1, a], [P.SIDE.x1 + 1, b], [P.SIDE.x0, b]] as const).map(([x, z]) => P.inWing('workshop', x, k * z)) }, 0, h, KIND.pillar); const m = mass[mass.length - 1], o = m.out; m.out = { ...o, holds: (x, z, q) => o.holds(x, z, q) && shed.holds(x, z, -0.05) && !ways.some((w) => w.holds(x, z)) } } // broken through where a door goes
   put('court', box(-M.bridge, M.z + M.half, M.bridge, M.z + M.moatOut * Math.SQRT2 + 1), -0.7, 0, KIND.floor)
   for (const [x, z] of P.NAVE_COLS) put('nave', disc(x, z, 0.5), 0, 7.6)
   for (const k of [-1, 1]) put('nave', block((P.NAVE.x0 + P.NAVE.x1) / 2, P.NAVE.zc + k * P.NAVE.col, (P.NAVE.x1 - P.NAVE.x0) / 2, 0.35), 7.2, 11.8) // the beam that carries the vault
@@ -117,19 +118,21 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
   /* --------------------------------------------------------------- the tiles */
   const pos: number[] = [], own: string[] = [], kinds: number[] = []
   /** Tiles over u × v, split until each is all kept or all left out. `at` gives a point, `keep` whether it stays, `into` the way to the air. */
-  const lay = (nu: number, nv: number, su: number, sv: number, at: (u: number, v: number) => V3, keep: (p: V3) => boolean, into: (p: V3) => V3, zone: string, kind: number) => {
+  const lay = (nu: number, nv: number, su: number, sv: number, at: (u: number, v: number) => V3, keep: (p: V3) => boolean, into: (p: V3) => V3, zone: string, kind: number, /** nothing to keep anywhere near */ bare: (p: V3, reach: number) => boolean = () => false) => {
     const tile = (u0: number, v0: number, u1: number, v1: number, lu: number, lv: number) => {
+      if (bare(at((u0 + u1) / 2, (v0 + v1) / 2), Math.hypot(lu, lv) / 2)) return
       let yes = 0; for (const a of [0.02, 0.5, 0.98]) for (const b of [0.02, 0.5, 0.98]) if (keep(at(u0 + (u1 - u0) * a, v0 + (v1 - v0) * b))) yes++
-      if (!yes) return
+      if (!yes && Math.max(lu, lv) <= SLIVER) return // a larger one may hide a strip that is kept between the nine places asked
       if (yes < 9 && Math.max(lu, lv) > leaf) { const hu = lu > leaf && lu > lv * 0.5, hv = lv > leaf && lv > lu * 0.5, um = hu ? [u0, (u0 + u1) / 2, u1] : [u0, u1], vm = hv ? [v0, (v0 + v1) / 2, v1] : [v0, v1]; for (let i = 1; i < um.length; i++) for (let j = 1; j < vm.length; j++) tile(um[i - 1], vm[j - 1], um[i], vm[j], hu ? lu / 2 : lu, hv ? lv / 2 : lv); return }
       const q = [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)], n = into(at((u0 + u1) / 2, (v0 + v1) / 2)), e = [0, 1, 2].map((k) => q[2][k] - q[0][k]), f = [0, 1, 2].map((k) => q[3][k] - q[1][k]), c = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], w = c[0] * n[0] + c[1] * n[1] + c[2] * n[2] > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]
       for (const k of w) pos.push(...q[k]); own.push(zone, zone); kinds.push(kind, kind)
     }
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) tile(i / nu, j / nv, (i + 1) / nu, (j + 1) / nv, su / nu, sv / nv)
   }
+  const SLIVER = 0.32
   const E = 0.03, UP: V3 = [0, 1, 0], DOWN: V3 = [0, -1, 0]
   /** A floor or a ceiling over an outline. */
-  const sheet = (o: Outline, y: High, bent: boolean, keep: (p: V3) => boolean, n: V3, zone: string, kind: number) => { const { x0, x1, z0, z1 } = o.box, w = x1 - x0, d = z1 - z0, s = bent ? 0.5 : 2.5; lay(Math.max(1, Math.ceil(w / s)), Math.max(1, Math.ceil(d / s)), w, d, (u, v) => { const x = x0 + w * u, z = z0 + d * v; return [x, y(x, z), z] }, (p) => o.holds(p[0], p[2]) && keep(p), () => n, zone, kind) }
+  const sheet = (o: Outline, y: High, bent: boolean, keep: (p: V3) => boolean, n: V3, zone: string, kind: number) => { const { x0, x1, z0, z1 } = o.box, w = x1 - x0, d = z1 - z0, s = bent ? 0.5 : 2.5; lay(Math.max(1, Math.ceil(w / s)), Math.max(1, Math.ceil(d / s)), w, d, (u, v) => { const x = x0 + w * u, z = z0 + d * v; return [x, y(x, z), z] }, (p) => o.holds(p[0], p[2]) && keep(p), () => n, zone, kind, (p, r) => o.depth(p[0], p[2]) < -r - 0.05) }
   /** The walls along an outline. `side` 1: air within, -1: air without. */
   const wall = (o: Outline, lo: High, hi: (x: number, z: number, a: number, b: number) => number, bent: boolean, side: 1 | -1, keep: (p: V3, out: V3) => boolean, zone: string, kind: number) => { for (const ring of o.rings()) ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1e-4) return
@@ -164,7 +167,7 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
   }
 
   /* ----------------------------------------------------------- the mountain */
-  { const open = cuts.filter((c) => { const b = c.out.box; return c.hi((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) >= SKY }), x0 = -190, x1 = 210, z0 = P.COUNTRY.z0, z1 = 190; lay(x1 - x0, z1 - z0, x1 - x0, z1 - z0, (u, v) => { const x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * v; return [x, skin(x, z), z] }, ([x, y, z]) => !open.some((c) => c.out.holds(x, z)) && !inStair(x, y - 0.2, z), () => UP, 'terrain', KIND.skin) }
+  { const open = cuts.filter((c) => { const b = c.out.box; return c.hi((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) >= SKY }), x0 = -190, x1 = 210, z0 = P.COUNTRY.z0, z1 = 190; lay(x1 - x0, z1 - z0, x1 - x0, z1 - z0, (u, v) => { const x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * v; return [x, skin(x, z), z] }, ([x, y, z]) => !open.some((c) => c.out.holds(x, z)) && !inStair(x, y - 0.2, z), () => UP, 'terrain', KIND.skin, ([x,, z], r) => open.some((c) => c.out.depth(x, z) > r + 0.05)) }
   return { air, pos: new Float32Array(pos), idx: new Uint32Array(pos.length / 3).map((_, i) => i), own, kind: Uint8Array.from(kinds) }
 }
 const near = (p: readonly Pt[], x: number, z: number) => p.length === 4 && Math.hypot((p[0][0] + p[2][0]) / 2 - x, (p[0][1] + p[2][1]) / 2 - z) < 0.05

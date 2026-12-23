@@ -31,8 +31,12 @@ export const inHall = (x: number, z: number, more = 0) => Math.hypot(x - CH[0], 
 export const PILLARS: [number, number][] = HALL.rings.flatMap(([n, r]) => [...Array(n)].map((_, k) => [...onH(r, ((k + 0.5) * 360) / n)] as [number, number]))
 /** Each is turned to the middle: radians, sunwise. */
 export const PILLAR_TURN: number[] = PILLARS.map((p) => rad(azimuth(CH, p)))
+/** The dome's courses, each corbelled a little further in: [how far from the middle it is open, how high]. */
+const courses = (r: number, h: number, top: number, n: number): [number, number][] => [...Array(n)].map((_, i) => [r * Math.cos((((i / n) * Math.PI) / 2) / 1.1), h + ((top - h) * (i + 1)) / n])
+const under = (l: readonly [number, number][], h: number, d: number) => l.reduce((y, [r, up]) => (d < r ? Math.max(y, up) : y), h)
+export const DOME_COURSES = courses(HALL.dome.r, HALL.h, HALL.dome.top, 9)
 /** How high the hall is over a place: the dome's courses close over the middle. */
-export const hallTop = (x: number, z: number) => { const d = Math.hypot(x - CH[0], z - CH[1]), { r, top } = HALL.dome; return d >= r ? HALL.h : HALL.h + (top - HALL.h) * Math.min(1, (1.1 * Math.acos(d / r)) / (Math.PI / 2)) }
+export const hallTop = (x: number, z: number) => under(DOME_COURSES, HALL.h, Math.hypot(x - CH[0], z - CH[1]))
 /** Pierced screens in the hall's wall, two on either side of the way to each moon court: real daylight behind them. `at` is the middle of the foot on the hall's side, `out` the way to the light. z, half, y0, y1 say the same of the screens of the square hall. */
 export const JALI = { z: [-74, -92], half: 1.5, y0: 1.6, y1: 5.8, pitch: 0.62, bar: 0.17, slope: 0.62, deep: 3 }
 export const JALIS = [1, -1].flatMap((s) => [62, 71, 109, 118].map((a) => { const az = s * a, [x, z] = onH(HALL.r, az); return { az, at: [x, JALI.y0, z] as Vec3, out: [Math.sin(rad(az)), -Math.cos(rad(az))] as Pt, half: JALI.half, y1: JALI.y1 } }))
@@ -61,7 +65,7 @@ export const CROSSINGS: Crossing[] = (() => {
   for (let t = 0; t < WELL.tiers; t++) { const v = starPoints(C2, tierR(t), WELL.turns); for (let e = 0; e < 16; e++) {
     const pt = e % 2 ? (e + 1) % 16 : e, A = v[pt], B = v[e % 2 ? e : e + 1], L = Math.hypot(B[0] - A[0], B[1] - A[1]), u: Pt = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], m: Pt = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]
     let n: Pt = [-u[1], u[0]]; if ((C2[0] - m[0]) * n[0] + (C2[1] - m[1]) * n[1] < 0) n = [-n[0], -n[1]]
-    const at = (s: number, d: number): Pt => [A[0] + u[0] * s + n[0] * d, A[1] + u[1] * s + n[1] * d], south = pt === 8, first = south ? 4.1 : pt === 0 ? 1.45 : 1.1, last = L - 0.05, reach = t === WELL.tiers - 1 ? 2.5 : 2.2, y0 = -t * WELL.tierH, y1 = y0 - WELL.tierH
+    const at = (s: number, d: number): Pt => [A[0] + u[0] * s + n[0] * d, A[1] + u[1] * s + n[1] * d], south = pt === 8, first = south ? 5.3 : pt === 0 ? 1.45 : 1.1, last = L - 0.05, reach = t === WELL.tiers - 1 ? 2.5 : 2.2, y0 = -t * WELL.tierH, y1 = y0 - WELL.tierH
     const go = (s: number, k: 1 | -1, mid: number) => { const a = at(s + k * 0.35, 0.5), b = at(mid - k * 0.42, reach), l = Math.hypot(b[0] - a[0], b[1] - a[1]), f = 0.3 / l; out.push({ tier: t, face: e, top: [at(s, -0.05), at(s + k * 0.75, -0.05), at(s + k * 0.85, 0.75), at(s + k * 0.3, 1.1), at(s, 1.0)], p: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], q: b, w, y0, y1 }) }
     if (last - first > 4.2) { const mid = (first + last) / 2; go(first, 1, mid); go(last, -1, mid) } else if (last - first > 2.7) go(last, -1, first + 0.35)
   } }
@@ -72,9 +76,9 @@ export const along = (c: Crossing, x: number, z: number) => { const dx = c.q[0] 
 const stars = [...TIERS, DEEP].map(outline), lane = outline(LANE)
 /** The floor of the well at a place: terrace, tier, crossing stair or main flight, and under the water the shelf and the deep. */
 export function wellY(x: number, z: number): number {
+  if (Math.abs(x) < WELL.stair && z > WELL_STAIR.z1 && z < WELL_STAIR.z0) return flight(x, z)
   let t = 0; while (t < WELL.tiers && stars[t].holds(x, z)) t++
   if (!t) return 0
-  if (Math.abs(x) < WELL.stair && z > WELL_STAIR.z1 && z < WELL_STAIR.z0) return flight(x, z)
   let y = -t * WELL.tierH
   for (const s of byTier[t - 1]) if (s.top.holds(x, z)) return s.c.y0; else if (s.way.holds(x, z)) y = Math.max(y, s.c.y0 + (s.c.y1 - s.c.y0) * along(s.c, x, z))
   return t === WELL.tiers && y <= WELL.shelf + 1e-6 && (stars[WELL.tiers].holds(x, z) || lane.holds(x, z)) ? WELL.bed : y
@@ -89,7 +93,7 @@ export const CELLS = [...Array(9)].map((_, k) => 275 + k * 6.25), CELL = { w: 2.
 /* --------------------------------------------- reliefs, dark, colossus, stars */
 
 /** A crescent about C2 of nine flat bays a side. panel: half-width, foot and head of a carved slab; sky: half the width of the long skylight, and the rib of rock left between two bays. The rest is the box it fits in. */
-export const FRIEZE = { c: C2, r0: 45, r1: 57, a0: 40, a1: 112, bays: 9, h: 8.6, panel: [2.2, 1.0, 6.4] as const, hollow: 0.35, sky: { half: 1.1, rib: 1.1 }, x0: on2(45, 40)[0], x1: C2[0] + 57, zc: (on2(57, 40)[1] + on2(57, 112)[1]) / 2, half: (on2(57, 112)[1] - on2(57, 40)[1]) / 2, door: 1.9, doorH: 4.6 }
+export const FRIEZE = { c: C2, r0: 45, r1: 57, a0: 40, a1: 112, bays: 9, /** of the straight gallery, until the shader knows PANELS */ bay: 6, h: 8.6, panel: [2.2, 1.0, 6.4] as const, hollow: 0.35, sky: { half: 1.1, rib: 1.1 }, x0: on2(45, 40)[0], x1: C2[0] + 57, zc: (on2(57, 40)[1] + on2(57, 112)[1]) / 2, half: (on2(57, 112)[1] - on2(57, 40)[1]) / 2, door: 1.9, doorH: 4.6 }
 const BAY = (FRIEZE.a1 - FRIEZE.a0) / FRIEZE.bays
 /** The flat faces that carry the sixteen panels, in the order of RELIEFS: seven of the inner wall, all nine of the outer. `at` is the middle of the wall's foot, `yaw` the way the slab faces. */
 export const PANELS = [...[0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5].map((b) => [FRIEZE.r0, b] as const).filter(([, b]) => b !== 0.5 && b !== 7.5), ...[...Array(9)].map((_, b) => [FRIEZE.r1, b + 0.5] as const)].map(([r, b]) => { const az = FRIEZE.a0 + b * BAY, inner = r === FRIEZE.r0; return { az, at: on2(r * Math.cos(rad(BAY / 2)), az), yaw: inner ? az : az + 180, inner } })
@@ -102,7 +106,9 @@ export const NICHE: Shape = { k: 'poly', p: APSE }
 export const STAR = { x: on2(57, 245)[0], zc: on2(57, 245)[1], r: 12, h: 6, rise: 6.6, door: 1.9, doorH: 4.6,
   /** The eye of its dome, and the shaft above it: how far it opens at the top to the west, east, north and south. It leans to the midday sun, so that the beam reaches the sun god. */
   eye: 1.5, sky: [4.4, 2.4, 2.4, 6] }
-const starTop = (x: number, z: number) => STAR.h + STAR.rise * Math.sqrt(Math.max(0, 1 - (Math.hypot(x - STAR.x, z - STAR.zc) / STAR.r) ** 2)) * 0.7
+/** Ring within ring, up to the eye. */
+export const STAR_COURSES = courses(STAR.r, STAR.h, STAR.h + STAR.rise, 11)
+const starTop = (x: number, z: number) => under(STAR_COURSES, STAR.h, Math.hypot(x - STAR.x, z - STAR.zc))
 
 /* ------------------------------------------------------------ open courts */
 
@@ -174,10 +180,15 @@ const LEDGE_STAIR = on2(43.6, 14)
 /** Hidden behind the great fall: up to the ledge from which one can dive. */
 export const NORTH_STAIRS: Stair[] = [{ id: 'ledge', a: 'stepwell', b: 'ledge', c: LEDGE_STAIR, r: 1.7, y0: 0, y1: F.ledgeY, foot: azimuth(LEDGE_STAIR, C2), head: azimuth(LEDGE_STAIR, [6, F.z + 1.6]) }]
 
+/** From the terrace on to a landing: a way over the lip as wide as the landing. */
+const over = (c: Crossing): Shape => { const [a, b] = c.top, l = Math.hypot(b[0] - a[0], b[1] - a[1]), u: Pt = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n: Pt = [c.top[4][0] - a[0], c.top[4][1] - a[1]], m = Math.hypot(...n), e = (p: Pt, d: number, s: number): Pt => [p[0] + (n[0] / m) * d + u[0] * s, p[1] + (n[1] / m) * d + u[1] * s]; return { k: 'poly', p: [e(a, -0.5, 0), e(b, -0.5, 0.05), e(b, 0.6, 0.05), e(a, 0.6, 0)] } }
 /** The lip of a tier and the foot of its wall: one steps over it on the stairs alone. */
-const lips: Solid[] = TIERS.map((s, t) => { const o = outline(s).rings()[0]; return { in: 'stepwell', shape: { k: 'poly', p: o, holes: [swell(o, -0.02)] }, gap: 0.36, but: CROSSINGS.filter((c) => c.tier === t).map((c) => { const [a, b] = c.top, l = Math.hypot(b[0] - a[0], b[1] - a[1]), u: Pt = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n: Pt = [c.top[4][0] - a[0], c.top[4][1] - a[1]], m = Math.hypot(...n), e = (p: Pt, d: number, s: number): Pt => [p[0] + (n[0] / m) * d + u[0] * s, p[1] + (n[1] / m) * d + u[1] * s]; return [{ k: 'poly', p: [e(a, -0.5, 0), e(b, -0.5, 0.05), e(b, 0.6, 0.05), e(a, 0.6, 0)] } as Shape, 0] as const }) } })
-/** Beside a crossing stair there is no room for the shoulders, except where its lowest steps are no higher than a stride. */
-const cheeks: Solid[] = CROSSINGS.map((c) => { const k = 1 - 0.42 / WELL.tierH, q: Pt = [c.p[0] + (c.q[0] - c.p[0]) * k, c.p[1] + (c.q[1] - c.p[1]) * k], s: Shape = { k: 'strip', p: c.p, q, w: c.w }; return { in: 'stepwell', shape: s, gap: 0.3, but: [[s, 0.12], [{ k: 'poly', p: c.top }, 0.05]] } })
+const lips: Solid[] = TIERS.map((s, t) => { const o = outline(s).rings()[0]; return { in: 'stepwell', shape: { k: 'poly', p: o, holes: [swell(o, -0.02)] }, gap: 0.36, but: CROSSINGS.filter((c) => c.tier === t).map((c) => [over(c), 0] as const) } })
+/** Beside a landing and its flight there is no room for the shoulders, except where the lowest steps are no higher than a stride. */
+const cheeks: Solid[] = CROSSINGS.flatMap((c): Solid[] => {
+  const on = (k: number): Pt => [c.p[0] + (c.q[0] - c.p[0]) * k, c.p[1] + (c.q[1] - c.p[1]) * k], top: Shape = { k: 'poly', p: c.top }, but = [[{ k: 'strip', p: on(-0.12), q: on(1.4), w: c.w } as Shape, 0.12], [top, 0.05], [over(c), 0]] as const
+  return [{ in: 'stepwell', shape: closed({ k: 'strip', p: c.p, q: on(1 - 0.42 / WELL.tierH), w: c.w }), gap: 0.3, but }, { in: 'stepwell', shape: top, gap: 0.3, but }]
+})
 export const NORTH_SOLIDS: Solid[] = [
   ...lips, ...cheeks,
   // the deep water; the main flight is a floor of its own, and one crosses it where a tier comes level with it
@@ -185,7 +196,9 @@ export const NORTH_SOLIDS: Solid[] = [
   { in: 'stepwell', shape: box(-WELL.stair, WELL_STAIR.z1, WELL.stair, WELL_STAIR.z0 + 0.1), gap: 0.3 },
   ...WATERS.map((w): Solid => ({ in: w.zone, shape: w.shape(0), gap: PAD })),
   ...[-1, 1].map((s): Solid => ({ in: 'stepwell', shape: box(s * 7.6 - 1, F.z - 0.6, s * 7.6 + 1, F.z + 2.6), gap: PAD })),
-  ...PILLARS.map(([x, z]): Solid => ({ in: 'hall', shape: disc(x, z, 1.05), gap: PAD * 0.7 })), ...WELL_COLS.map(([x, z]): Solid => ({ in: 'stepwell', shape: disc(x, z, 0.6), gap: PAD * 0.7 })),
+  ...PILLARS.map(([x, z]): Solid => ({ in: 'hall', shape: disc(x, z, 1.16), gap: PAD * 0.7 })), ...WELL_COLS.map(([x, z]): Solid => ({ in: 'stepwell', shape: disc(x, z, 0.6), gap: PAD * 0.7 })),
+  // the piers between two bays of the reliefs
+  ...[...Array(FRIEZE.bays - 1)].flatMap((_, k) => [[FRIEZE.r0 - 0.1, FRIEZE.r0 + 0.4], [FRIEZE.r1 - 0.4, FRIEZE.r1 + 0.1]].map(([p, q]): Solid => ({ in: 'frieze', shape: closed({ k: 'strip', p: on2(p, FRIEZE.a0 + (k + 1) * BAY), q: on2(q, FRIEZE.a0 + (k + 1) * BAY), w: 0.62 }), gap: 0.3 }))),
   { in: 'colossus', shape: box(COLOSSUS.base, COLOSSUS.zc - COLOSSUS.baseHalf, COLOSSUS.back + 0.5, COLOSSUS.zc + COLOSSUS.baseHalf), gap: PAD },
   ...BEDS.map((b): Solid => ({ in: 'quarry', shape: bedShape(b), gap: PAD * 0.8 })), ...TREES.map((t): Solid => ({ in: t.zone, shape: disc(t.x, t.z, 0.75), gap: 0.35 })),
 ]
@@ -262,15 +275,16 @@ export const EMPTY_NORTH = NORTH_SLOTS.filter((s) => ['cells', 'quarry', 'dawn',
 /* ------------------------------------------------------------------ the mountain over it */
 
 const far = (o: Outline) => (x: number, z: number) => -o.depth(x, z), OPEN = (['dawn', 'moon', 'quarry', 'lotus'] as const).map((id) => far(outline(NORTH_ROOMS.find((r) => r.id === id)!.shape)))
-const crescentGap = (x: number, z: number) => { const h = Math.hypot(x - C2[0], z - C2[1]), a = azimuth(C2, [x, z]), off = Math.max(FRIEZE.a0 - a, a - FRIEZE.a1); return Math.max(FRIEZE.r0 - h, h - FRIEZE.r1, off > 0 && off < 180 ? h * Math.sin(rad(Math.min(90, off))) : -1) }
+/** Metres from the crescent of the reliefs. */
+export const reliefGap = (x: number, z: number) => { const h = Math.hypot(x - C2[0], z - C2[1]), a = azimuth(C2, [x, z]), off = Math.max(FRIEZE.a0 - a, a - FRIEZE.a1); return Math.max(FRIEZE.r0 - h, h - FRIEZE.r1, off > 0 && off < 180 ? h * Math.sin(rad(Math.min(90, off))) : -1) }
 /** 0 at the openings, 1 where the rock may do as it likes. */
 export const northCalm = (x: number, z: number) => Math.min(
   smooth(3, 16, Math.hypot(x - C2[0], z - C2[1]) - WELL.half), smooth(3, 12, Math.hypot(x - CH[0], z - CH[1]) - HALL.r), smooth(2, 12, Math.max(COLOSSUS.x0 - x, x - COLOSSUS.back, Math.abs(z - COLOSSUS.zc) - COLOSSUS.half)),
-  smooth(2, 10, crescentGap(x, z)), smooth(2, 10, Math.hypot(x - STAR.x, z - STAR.zc) - 3), ...OPEN.map((d) => smooth(1, 9, d(x, z))))
+  smooth(2, 10, reliefGap(x, z)), smooth(2, 10, Math.hypot(x - STAR.x, z - STAR.zc) - 3), ...OPEN.map((d) => smooth(1, 9, d(x, z))))
 /** Never thinner than the rock the rooms need above them. */
 export function northRoof(x: number, z: number) {
   const bump = (d: number, top: number) => top - 4 * smooth(0, 14, d) - 30 * smooth(10, 30, d), d = Math.hypot(x - CH[0], z - CH[1])
-  return Math.max(bump(d - HALL.r, HALL.h + 3.4), d < 26 ? HALL.dome.top + 2.9 - 8 * smooth(9, 24, d) : -99, bump(crescentGap(x, z), FRIEZE.h + 2.6), bump(Math.hypot(x - STAR.x, z - STAR.zc) - 6, STAR.h + STAR.rise + 2.8), bump(Math.hypot(x - ANTE.c[0], z - ANTE.c[1]) - 5, 9.2), bump(Math.max(COLOSSUS.x1 - 1 - x, x - COLOSSUS.back - 1.5, Math.abs(z - COLOSSUS.zc) - 10, 0), COLOSSUS.nicheH + 5))
+  return Math.max(bump(d - HALL.r, HALL.h + 3.4), d < 26 ? HALL.dome.top + 2.9 - 8 * smooth(9, 24, d) : -99, bump(reliefGap(x, z), FRIEZE.h + 2.6), bump(Math.hypot(x - STAR.x, z - STAR.zc) - 6, STAR.h + STAR.rise + 2.8), bump(Math.hypot(x - ANTE.c[0], z - ANTE.c[1]) - 5, 9.2), bump(Math.max(COLOSSUS.x1 - 1 - x, x - COLOSSUS.back - 1.5, Math.abs(z - COLOSSUS.zc) - 10, 0), COLOSSUS.nicheH + 5))
 }
 /** The evening gate: west of the Colossus the skin is held under the line of the low sun to the figure's feet. */
 export function eveningGate(x: number, z: number, h: number) {
