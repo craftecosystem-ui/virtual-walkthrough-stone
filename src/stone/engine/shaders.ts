@@ -177,12 +177,13 @@ const bool mapped=MAPPED==1,sheets=SHEETS==1;float pAO=vAO;vec4 pL=vL,pT=vT,lean
 vec4 du=vec4(dFdx(vMap.zw),dFdy(vMap.zw));{vec4 a=texture(uLit,vec3(vMap.xy,0.)),b=texture(uLit,vec3(vMap.xy,1.));lean=(texture(uLit,vec3(vMap.xy,2.))-.5)*4.;pL=vec4(a.r,a.b*sqrt(uMost.y*2.),a.a*sqrt(uMost.z*2.),b.b*sqrt(uMost.w/1.6));vec3 c=max(vec3(b.rg,1.-b.r-b.g),0.);pT=vec4(sqrt(c/max(c.r,max(c.g,c.b))),a.g*sqrt(uMost.x));pAO=b.a;}
 #endif
 vec3 gN=normalize(vN),N=gN,V=cameraPosition-vW;float dist=length(V);V/=dist;
+// (a room whose carving is laid on point by point says itself where its gold is; the hall's rule holds for its pillars)
 // gold leaf laid on open-air arches four hundred monsoons ago: stone again, with a little left in the hollows
-if(vM==9&&abs(vW.x)<${f(COURT.x + 0.6)}&&abs(vW.z)<${f(COURT.z + 1)}&&vW.y>1.6&&vW.y<34.5&&max(abs(vW.x),abs(vW.z-(${f(MONO.z)})))>1.2){M=1;gilt=1.;}
+if(!sheets&&vM==9&&abs(vW.x)<${f(COURT.x + 0.6)}&&abs(vW.z)<${f(COURT.z + 1)}&&vW.y>1.6&&vW.y<34.5&&max(abs(vW.x),abs(vW.z-(${f(MONO.z)})))>1.2){M=1;gilt=1.;}
 // indoors too the leaf has mostly gone from the carving; in the White Gallery the arches are left as cut marble
-else if(M==9){if(vW.x<${f(MARBLE.x0)}&&vW.z>${f(MARBLE.zc - MARBLE.half - 4)}&&vW.z<${f(MARBLE.zc + MARBLE.half + 4)}){if(vW.y>.44&&(abs(vW.z-(${f(MARBLE.zc)}))>${f(MARBLE.half - 1)}||vW.x<${f(MARBLE.x1 - 1.5)}&&length(vW.xz-vec2(${f(MARBLE.domeX)},${f(MARBLE.zc)}))>4.))M=3;}
+else if(M==9){if(!sheets&&vW.x<${f(MARBLE.x0)}&&vW.z>${f(MARBLE.zc - MARBLE.half - 4)}&&vW.z<${f(MARBLE.zc + MARBLE.half + 4)}){if(vW.y>.44&&(abs(vW.z-(${f(MARBLE.zc)}))>${f(MARBLE.half - 1)}||vW.x<${f(MARBLE.x1 - 1.5)}&&length(vW.xz-vec2(${f(MARBLE.domeX)},${f(MARBLE.zc)}))>4.))M=3;}
 else if(abs(vW.x)<${f(HALL.x)}&&vW.z<${f(HALL.z0)}&&vW.z>${f(HALL.z1)}){if(vW.y>3.&&abs(vW.x)>1.9){M=1;gilt=1.;}}
-else if(vW.z<${f(WELL.zc + WELL.half)}&&(vW.x>${f(FRIEZE.x0)}&&abs(vW.z-(${f(FRIEZE.zc)}))>${f(FRIEZE.half - 0.9)}||vW.x<${f(-WELL.half)}&&vW.y<5.&&length(vW.xz-vec2(${f(STAR.x)},${f(STAR.zc)}))>${f(STAR.r - 1.3)})){M=1;gilt=1.;}}
+else if(!sheets&&vW.z<${f(WELL.zc + WELL.half)}&&(vW.x>${f(FRIEZE.x0)}&&abs(vW.z-(${f(FRIEZE.zc)}))>${f(FRIEZE.half - 0.9)}||vW.x<${f(-WELL.half)}&&vW.y<5.&&length(vW.xz-vec2(${f(STAR.x)},${f(STAR.zc)}))>${f(STAR.r - 1.3)})){M=1;gilt=1.;}}
 vec4 K=LOOK[M];vec3 T=pT.rgb*pT.rgb;T=mix(vec3(dot(T,vec3(.3,.55,.15))),T,.62);vec4 L=pL*pL;float open=L.x,bsky=pT.a*pT.a;
 #if MAPPED
 gT=normalize(vTan-gN*dot(vTan,gN)+vec3(1e-6));gB=cross(gN,gT);
