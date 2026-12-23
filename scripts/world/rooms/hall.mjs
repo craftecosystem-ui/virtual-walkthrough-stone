@@ -27,9 +27,9 @@ export function carve(Z) {
 /* ------------------------------------------------------------------ the floor */
 function ground(c) {
   // round the work in the middle a lotus of sixteen leaves, a ring of pale stone, and from it a band to each great door
-  const r0 = 6.9, r1 = 7.5, R = circle(H.r + 0.02, 96), bands = [0, 180].map((a) => { const s = 1.5, u = [Math.cos(a * DEG), Math.sin(a * DEG)], e = (q, r) => [C[0] + u[0] * q + Math.sin(a * DEG) * r, C[1] + u[1] * q - Math.cos(a * DEG) * r], n = Math.sqrt(r1 * r1 - s * s); return [e(-s, n), e(-s, H.r - 0.3), e(s, H.r - 0.3), e(s, n)] })
-  floor(c, R, [circle(r1), ...bands], 0, paving, 1, true); for (const b of bands) floor(c, b, [], 0, inlay)
-  floor(c, circle(r1), [circle(r0)], 0, inlay)
+  const r0 = 6.9, r1 = 7.5, half = 1.5, R = circle(H.r + 0.02, 96), a0 = Math.asin(half / r1) / DEG, side = (a) => [...Array(33)].map((_, k) => on(r1, a + a0 + ((180 - 2 * a0) * k) / 32)), at = (x, z) => [C[0] + x, C[1] + z], far = H.r - 0.3
+  const inlaid = [at(half, -far), ...side(0), at(half, far), at(-half, far), ...side(180), at(-half, -far)] // the ring and both bands are one piece
+  floor(c, R, [inlaid], 0, paving, 1, true); floor(c, inlaid, [circle(r0)], 0, inlay)
   const N = 16, leaf = (k, a, b, w) => { const m = (k * 360) / N, p = []; for (let i = 0; i <= 8; i++) { const t = i / 8; p.push([a + (b - a) * t, w * Math.sin(Math.PI * Math.min(1, t * 0.86 + 0.14)) ** 0.7 * (t === 1 ? 0 : 1)]) } return [...p.map(([r, d]) => on(r, m - d)), ...p.slice(0, -1).reverse().map(([r, d]) => on(r, m + d))] }, leaves = [...Array(N)].map((_, k) => leaf(k, 2.6, 6.55, 10.2))
   floor(c, circle(r0), [...leaves, circle(2.2, 32)], 0, paving); leaves.forEach((p, k) => floor(c, p, [], 0, k % 2 ? granite : marble)); floor(c, circle(2.2, 32), [circle(1.9, 32)], 0, inlay); floor(c, circle(1.9, 32), [], 0, granite)
 }
