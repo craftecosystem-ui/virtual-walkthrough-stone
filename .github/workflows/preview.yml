@@ -45,7 +45,7 @@ jobs:
       - if: needs.probes.result == 'success'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { name: manifest, path: public/world }
-      - run: npx tsx scripts/look/${{ contains(github.ref_name, 'motion') && 'motion' || (contains(github.ref_name, 'wing') || contains(github.ref_name, 'weather')) && 'views' || contains(github.ref_name, 'views') && 'views' || 'stands' }}.mjs out
+      - run: npx tsx scripts/look/${{ contains(github.ref_name, 'motion') && 'motion' || (contains(github.ref_name, 'wing') || contains(github.ref_name, 'weather') || contains(github.ref_name, 'pieces')) && 'views' || contains(github.ref_name, 'views') && 'views' || 'stands' }}.mjs out
         env:
           TIER: ${{ matrix.tier }}
           CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome

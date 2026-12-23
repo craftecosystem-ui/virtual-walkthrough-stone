@@ -7,7 +7,9 @@ import path from 'node:path'
 import { jpeg, open, stand } from './browser.mjs'
 const WEATHER = /weather/.test(process.env.GITHUB_REF_NAME ?? ''), TIER = process.env.TIER
 const WING = process.argv.includes('--wing') || /wing/.test(process.env.GITHUB_REF_NAME ?? '')
-const out = process.argv[2] ?? 'out', VIEWS = WEATHER ? {
+const out = process.argv[2] ?? 'out', VIEWS = /pieces/.test(process.env.GITHUB_REF_NAME ?? '') ? {
+  chamber: [[-43.6, 1.7, -124.5], [-56, 2.4, -124.5], 'day'], chamber2: [[-54, 1.7, -116], [-54, 2, -130], 'day'], chamber3: [[-60, 1.7, -121], [-46, 1.9, -130], 'night'], centre: [[-51, 1.7, -122], [-54, 1.6, -124.5], 'day'], hallof: [[41, 1.7, -122.5], [56, 1.8, -124.8], 'day'], base: [[47, 1.7, -122.4], [50, 1.4, -124.5], 'day'], mapclose: [[-18.6, 2.2, 36.2], [-19.2, 3.6, 40], 'day'],
+} : WEATHER ? {
   raincourt: [[9, 1.7, 33], [2, 8.5, 8], 'day', 'rain'], rainfloor: [[-14, 1.7, 14], [-10, 0, 6], 'day', 'rain'], rainwell: [[0, 3, -128], [0, 6, -168], 'day', 'rain'], rainnight: [[9, 1.7, 33], [2, 8.5, 8], 'night', 'rain'], rainunder: [[-30, 1.7, 20], [-10, 4, 4], 'day', 'rain'], raindry: [[0, 1.7, -46], [2, 4, -80], 'day', 'rain'], rainhigh: [[0, 22, 10], [-34, 36, -30], 'day', 'rain'],
   lampoff: [[3, 1.7, 7], [2.4, 2.2, 3.6], 'night'], lampon: [[3, 1.7, 7], [2.4, 2.2, 3.6], 'night', 'torch'], lamphall: [[5, 1.7, -62], [12, 2.4, -66], 'night', 'torch'], lampcloister: [[-22, 1.7, 26], [-32, 3, 8], 'night', 'torch'], lampday: [[5, 1.7, 9], [3, 5, 4], 'day', 'torch'],
 } : WING ? {

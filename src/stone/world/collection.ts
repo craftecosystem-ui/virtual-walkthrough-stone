@@ -12,6 +12,7 @@
  * read from the source page's own record (sources.json) and is checked by tests/unit/stone-collection.test.ts.
  */
 import { PIECES_2 } from './collection-2.ts'
+import { PIECES_3 } from './collection-3.ts'
 
 /** Shown by permission only (see above): these are looked at here and never handed over as files. */
 export const BY_PERMISSION: readonly string[] = ['amun-horemheb', 'senenmut', 'amenhotep']
@@ -162,6 +163,7 @@ export const PIECES: Piece[] = [
   O('battle-axe', 'boat-shaped-battle-axe-56e6feb2bd4a4b29ab48b381f8f3a01b', 'Boat-Shaped Battle Axe', 'Austrått, Rogaland, Norway', '2800 to 2300 BCE', 'Soapstone', 'well-s2', 0.5, 'Arkeologisk museum, University of Stavanger, S8110; model by Annette G. Øvrelid', 'CC0', 'Turned up by a plough. Soapstone is soft, so perhaps this was an axe to be seen with.', { polish: 0.45, light: 1.4 }),
   O('puddingstone-quern', 'ess-ed9f32-roman-rotary-quern-ae2626419a04470db2aa98521800d0f7', 'Rotary Quern', 'Britain', 'About 50 BCE to 200 CE', 'Puddingstone', 'well-n2', 0.85, 'Scan by Mark Jeffcock; Portable Antiquities Scheme, ESS-ED9F32', 'CC BY 4.0', 'A hand mill, cut from a rock that is itself made of pebbles.', { polish: 0.2 }),
   ...PIECES_2,
+  ...PIECES_3,
 ]
 export const PIECE_BY_ID: Record<string, Piece> = Object.fromEntries(PIECES.map((p) => [p.id, p]))
 
