@@ -163,7 +163,7 @@ vec2 wall=vec2(vW.x+vW.z,vW.y);float up=N.y;float m1=broad(vW.xz*.019+wall.yx*.0
 bool land=M==11||M==10,on;int oL=1;float oS=.31,oD=dist,ow=0.;on=false;
 if(land){ow=(.90-N.y)*3.4+(m1-.47)*2.3+(broad(vW.zx*.0023+.7)-.5)*1.3;on=ow>-.9;oL=0;oS=.15;oD=dist*.65;}
 else if(M==0){ow=smoothstep(LITE==1?.50:.42,LITE==1?.60:.66,m1*.7+m2*.35);on=ow>0.;}
-else if(M==1||M==7||M==6||M==12||M==2&&vW.z>${f(HALL.z0)}){ow=smoothstep(LITE==1?.57:.50,LITE==1?.67:.72,m1*.65+m2*.45+(1.-pAO)*.25);on=ow>0.&&!mapped;oL=M==6?6:1;oS=.37;}
+else if(M==1||M==7||M==6||M==12||M==2&&vW.z>${f(HALL.z0)}){ow=smoothstep(LITE==1?.57:.50,LITE==1?.67:.72,m1*.65+m2*.45+(1.-pAO)*.25);on=ow>0.;oL=M==6?6:1;oS=.37;}
 R=rockLod(vW,N,land?7:LAY[M],land?.5:K.x,land||K.w>.5,land||K.w>.5?dist:0.);Rock over=R;if(on)over=rockLod(vW,N,oL,oS,true,oD);
 if(land){ // country rock: scree and desert floor where it lies flat, banded cliff where it stands
 float st=on?smoothstep(-.12,.18,ow+(over.h-R.h)*.9):0.;R=lerp(R,over,st);
@@ -190,7 +190,7 @@ if(mapped&&M==1){A*=1.02+.18*vCut.z;A=mix(A,A*mix(vec3(1.10,.94,.84),vec3(.93,1.
 if(vCut.x<-.5&&vCut.z<.001&&abs(gN.y)<.35&&max(${f(HALL.x)}-abs(vW.x),max(vW.z-(${f(HALL.z0 - 0.3)}),${f(HALL.z1 + 0.3)}-vW.z))>-.3){ // the walls are laid in courses, each block a little its own colour, the joints fine and rubbed
 float al=abs(gN.x)>abs(gN.z)?vW.z:vW.x,cy=vW.y/.94,row=floor(cy),len=1.9+.7*fract(sin(row*17.3)*43.7),cx=al/len+fract(sin(row*91.7)*437.5)*7.;float id=fract(sin(row*12.9+floor(cx)*78.2)*437.58);vec2 e=vec2(min(fract(cx),1.-fract(cx))*len,min(fract(cy),1.-fract(cy))*.94);float d=min(e.x,e.y)+(R.h-.5)*.006,near=smoothstep(.06,.008,fw),jn=1.-smoothstep(.0015,.005+fw,d);
 A*=.86+.26*id;A*=1.-.62*jn*near;float ed=(1.-smoothstep(0.,.014,d))*near;R.nd+=(e.y<e.x?vec3(0.,fract(cy)<.5?-1.:1.,0.):(fract(cx)<.5?-1.:1.)*vec3(abs(gN.z),0.,abs(gN.x)))*ed*.55;}
-if(dist<7.){Rock g=rock(vW+3.7,gN,LAY[1],K.x*4.6,false);float k=smoothstep(7.,2.5,dist);R.nd+=g.nd*.55*k;A*=mix(1.,.72+.56*g.h,k*.7);} // the grain itself, for a face within reach
+if(dist<5.){Rock g=rock(vW+3.7,gN,LAY[1],K.x*4.6,false);float k=smoothstep(5.,2.,dist);R.nd+=g.nd*.55*k;A*=mix(1.,.72+.56*g.h,k*.7);} // the grain itself, for a face within reach
 if(vCut.x>-.5&&vMap.w>-.02&&vMap.w<1.02){vec4 s=textureGrad(uCut,vec3(vMap.z,1.-vMap.w,vCut.x),vec2(du.x,-du.y),vec2(du.z,-du.w));vec2 n=s.rg*2.-1.;float in_=smoothstep(-.02,.0,vMap.w)*smoothstep(1.02,1.,vMap.w);cutN=(gT*n.x+gB*vCut.y*n.y)/max(.45,sqrt(max(0.,1.-dot(n,n))))*in_;R.ao*=mix(1.,.30+.70*s.a,in_);
 A*=mix(1.,mix(.90,1.06,smoothstep(.15,.8,s.a)),in_);A=mix(A,A*1.10+.008,smoothstep(.70,.86,s.b)*in_*.6);}} // dust lies in the hollows, hands have paled what stands proud
 vec4 q=vec4(-1.);vec3 t=vec3(1.,0.,0.);bool panel=false;vec2 pq=vec2(vW.x-${f(FRIEZE.x0)},vW.z-(${f(FRIEZE.zc)}));float pc=mod(pq.x,${f(FRIEZE.bay)})-${f(FRIEZE.bay / 2)};
