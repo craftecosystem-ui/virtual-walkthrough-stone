@@ -47,7 +47,7 @@ if (!isMainThread) {
     D[v * 6 + 5] = 1 - ao / rays; D[v * 6 + 3] = bad / rays > 0.22 ? 1 : 0 // stands inside other stone: borrows its light from neighbours that do not
     for (let q = 0; q < 2; q++) { const S = suns[q], c = N[0] * S[0] + N[1] * S[1] + N[2] * S[2]; if (c > 0) { org.set(...O); d.set(...S); if (!bvh.raycastFirst(ray, THREE.DoubleSide)) D[v * 6 + q] = c } }
     { const S = P.NAVE_BEAM, c = N[0] * S[0] + N[1] * S[1] + N[2] * S[2]; if (c > 0 && O[0] > P.NAVE.x0 && inWindow(O, S)) D[v * 6 + 1] += c }
-    { const s = Math.sign(O[0]), l = Math.hypot(1, P.JALI.slope), c = (N[0] * s + N[1] * P.JALI.slope) / l; if (c > 0) { const j = jaliAt(O) * c; D[v * 6] += j; D[v * 6 + 1] += j * 0.7 } }
+    for (const { way, k } of jaliAt(O)) { const c = N[0] * way[0] + N[1] * way[1] + N[2] * way[2]; if (c > 0) { D[v * 6] += k * c; D[v * 6 + 1] += k * c * 0.7 } }
     let L = 0
     for (const lp of BULBS) { const e = [lp.p[0] - O[0], lp.p[1] - O[1], lp.p[2] - O[2]], q = Math.hypot(...e); if (q > 26) continue; const c = (N[0] * e[0] + N[1] * e[1] + N[2] * e[2]) / q; if (c <= 0) continue; org.set(...O); d.set(e[0] / q, e[1] / q, e[2] / q); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h || h.distance > q - 0.25) L += (lp.power * c) / (4 * Math.PI * (q * q + 0.3)) }
     for (const y of P.DIYAS) { const ez = y[2] - O[2]; if (ez > 3.5 || ez < -3.5) continue; const ex = y[0] - O[0], ey = y[1] + 0.2 - O[1], q2 = ex * ex + ey * ey + ez * ez; if (q2 > 12) continue; const c = (N[0] * ex + N[1] * ey + N[2] * ez) / Math.sqrt(q2); if (c > 0) L += (1.5 * c) / (4 * Math.PI * (q2 + 0.12)) * (1 - q2 / 12) }

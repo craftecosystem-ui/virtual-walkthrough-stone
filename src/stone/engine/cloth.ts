@@ -1,9 +1,10 @@
 /**
  * Lengths of dyed cotton slung under the ceiling of the Bazaar, on both sides of its skylight. They breathe a little by themselves and lift
- * as somebody walks beneath. Where motion is reduced they hang still. One draw for the cloth and one for the poles.
+ * as somebody walks beneath. More of it hangs folded over the rails in some of the shop bays (world/rails.ts). Where motion is reduced they hang still. One draw for the cloth and one for the poles.
  */
 import * as THREE from 'three'
 import { C1, inWing, SIDE, STREET } from '../world/plan'
+import { RAIL, RAILS } from '../world/rails'
 import { HEAD, LIGHT } from './shaders'
 
 type U = Record<string, THREE.IUniform>
@@ -50,6 +51,12 @@ export class Cloth {
       const at = p.length / 3; col.set(DYES[(b * 3 + (s > 0 ? 2 : 0)) % DYES.length])
       for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) { const f = i / nx, z = j / nz; const [px, pz] = inWing('bazaar', AT[b] + f * L, s * (NEAR + (FAR - NEAR) * z)); p.push(px, POLE - SAG * 4 * f * (1 - f), pz); c.push(col.r, col.g, col.b); k.push(b + (s > 0 ? 9 : 0), f, z) }
       for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = at + i * (nz + 1) + j, d = a + nz + 1; ix.push(a, d, a + 1, a + 1, d, d + 1) }
+    }
+    // over a rail: three lengths side by side, each down the front and a shorter way down the back, gathered in soft folds; aK runs from the rail only half the way, so that the hem moves most
+    for (const [n, q] of RAILS.filter((q) => q.cloth).entries()) for (let b = 0; b < 3; b++) for (const back of [0, 1]) {
+      const at = p.length / 3, wide = (2 * q.half) / 3 - 0.07, lo = q.out - q.half + 0.035 + b * (wide + 0.07), drop = Math.min(RAIL.y - RAIL.clear - 0.3, 0.92 - 0.14 * ((n + b) % 3)) * (back ? 0.6 : 1), toward = back ? Math.sign(q.left) : -Math.sign(q.left); col.set(DYES[(n * 2 + b) % DYES.length])
+      for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++) { const f = i / nz, z = j / nx, lie = 0.03 + (0.016 + 0.03 * f) * (1 + Math.sin(z * 24 + n * 2.1 + b)) * Math.min(1, f * 6); const [px, pz] = inWing('bazaar', lo + wide * z, q.left + toward * lie); p.push(px, RAIL.y + 0.02 - drop * f, pz); c.push(col.r, col.g, col.b); k.push(20 + n * 3 + b, f * 0.5, z) }
+      for (let i = 0; i < nz; i++) for (let j = 0; j < nx; j++) { const a = at + i * (nx + 1) + j, d = a + nx + 1; ix.push(a, d, a + 1, a + 1, d, d + 1) }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aC', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('aK', new THREE.Float32BufferAttribute(k, 3)); g.setIndex(ix); g.computeBoundingSphere()
     const own = { ...u, uTime: this.time }, m = new THREE.Mesh(g, raw(VS, FS, { ...own, uBy: { value: this.by } }, { side: THREE.DoubleSide }))

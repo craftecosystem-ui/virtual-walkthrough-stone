@@ -1,0 +1,84 @@
+"""
+Carving for the Bazaar, the White Gallery and the Nave, cut out of the scans themselves: nothing in it is drawn.
+  python scripts/world/cuts.py <out folder> [points to a side, default 1024] [only these, 20,23]
+Writes relief-<k>.png and relief-<k>.u16 as relief.py does. The depths come from reliefs.mjs, which reads the scans in public/pieces; each piece's
+maker and licence stand with it in src/stone/world/collection*.ts, and only works given to everybody (CC0) or with credit (CC BY) are used.
+20 five bands to run along mouldings; 21 four dancers; 22 the irises; 23 a quarter of a round shaft; 24 two railings; 25 the company at the foot of
+a temple door; 26 the wheel of the law in its pillared house; 27 four upright creepers for square pillars.
+"""
+import sys, os, subprocess
+import numpy as np
+from PIL import Image
+from scipy import ndimage as nd
+out = sys.argv[1]; n = int(sys.argv[2]) if len(sys.argv) > 2 else 1024; only = [int(k) for k in sys.argv[3].split(',')] if len(sys.argv) > 3 else range(20, 28)
+here = os.path.dirname(os.path.abspath(__file__)); cache = os.path.join(here, '../out/depth'); LOW, HIGH = -.12, .06
+GRID = {'aihole-door': 5600, 'temple-wall': 4200, 'temple-column': 4200, 'mughal-irises': 4200, 'bharhut-rail': 2800}
+ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); held = {}
+def depth(name):
+    """How far each point of a scan stands out; one is the scan's own height. What the scanner missed takes the depth of what lies nearest."""
+    if name in held: return held[name]
+    f = os.path.join(cache, f'{name}-{GRID[name]}.f32')
+    if not os.path.exists(f):
+        os.makedirs(cache, exist_ok=True); subprocess.run(['node', os.path.join(here, 'reliefs.mjs'), cache, str(GRID[name]), name], check=True, stdout=subprocess.DEVNULL); os.replace(os.path.join(cache, f'{name}.f32'), f)
+    held.clear(); S = GRID[name]; held[name] = np.fromfile(f, 'float32').reshape(S, S); return held[name]
+def cut(name, x0, y0, x1, y1, w, h, turn=False, round_=None, grow=1., broad=.35, soft=.0):
+    """A window of a scan, laid out h x w points large, in metres when `grow` metres go to one of the scan's heights. The slow bulge of the
+    whole stone is taken out (`broad` of it is kept), the carving is left as it is. `turn`: it stood upright and now runs along."""
+    D = depth(name); S = D.shape[0]; p = int(.02 * S); a, b, c, d = int(x0 * S) - p, int(y0 * S) - p, int(x1 * S) + p, int(y1 * S) + p; a, b = max(0, a), max(0, b); Q = D[b:d, a:c].copy(); bad = Q < 0
+    if bad.any() and not bad.all(): i = nd.distance_transform_edt(bad, return_distances=False, return_indices=True); Q = Q[tuple(i)]
+    s = (np.arange(w) + .5) / w; t = (np.arange(h) + .5) / h
+    if turn: U, V = np.meshgrid(s, t); X = x0 + (x1 - x0) * V; Y = y1 + (y0 - y1) * U
+    else:
+        U, V = np.meshgrid(s, t); X = x0 + (x1 - x0) * U; Y = y0 + (y1 - y0) * V
+        if round_: c_, r_ = round_; X = c_ + r_ * np.sin((U - .5) * np.pi / 2)
+    step = max((abs(x1 - x0) * S) / (h if turn else w), (abs(y1 - y0) * S) / (w if turn else h)); Q = nd.gaussian_filter(Q, max(.5, step * .45) + soft)
+    z = nd.map_coordinates(Q, [Y * S - b - .5, X * S - a - .5], order=1, mode='nearest')
+    if round_: z = z - round_[1] * np.cos((U - .5) * np.pi / 2)
+    side = (y1 - y0) if turn else (x1 - x0); tall = (x1 - x0) if turn else (y1 - y0); m = min(side, tall) * .45; slow = nd.gaussian_filter(z, (m / tall * h, m / side * w), mode='nearest'); z = z - slow + broad * (slow - slow.mean()); z -= np.median(z); return z * grow
+def seam(z, part=.05):
+    """Ends that meet: the last stretch goes over into what lies before the beginning."""
+    w = z.shape[1]; k = int(w * part); t = ss(0, 1, (np.arange(k) + .5) / k)[None, :]; z = z.copy(); z[:, w - k:] = z[:, w - k:] * (1 - t) + z[:, :k][:, ::-1] * t; return z
+def noise(f, seed, octaves=4):
+    r = np.random.default_rng(seed); o = np.zeros((n, n), 'float32'); a = 1; t = 0
+    for k in range(octaves):
+        c = f * 2 ** k
+        if c > n // 2: break
+        q = nd.zoom(np.pad(r.random((c, c)).astype('float32'), 3, mode='wrap'), n / c, order=3, mode='grid-wrap', grid_mode=True); p = int(round(3 * n / c)); o += a * q[p:p + n, p:p + n]; t += a; a *= .5
+    return o / t
+def rows(parts):
+    """Bands one above the other, the first at the foot: [from, to, picture]. Between them a little plain stone."""
+    H = np.full((n, n), -.004, 'float32')
+    for a, b, f in parts: j0, j1 = int(round((1 - b) * n)), int(round((1 - a) * n)); z = seam(f(n, j1 - j0)); e = np.minimum(np.arange(j1 - j0) + .5, j1 - j0 - np.arange(j1 - j0) - .5)[:, None] / n; H[j0:j1] = z * ss(0, .006, e) - .004 * (1 - ss(0, .006, e))
+    return H
+def beside(parts):
+    H = np.zeros((n, n), 'float32'); w = n // len(parts)
+    for k, f in enumerate(parts): z = f(w, n); e = np.minimum(np.arange(w) + .5, w - np.arange(w) - .5)[None, :] / w; H[:, k * w:(k + 1) * w] = z * ss(0, .03, e)
+    return H
+A = 'aihole-door'
+DANCE = [(.4965, .0700, .5375, .2045), (.4965, .2165, .5375, .3530), (.4965, .3700, .5400, .5060), (.4965, .5170, .5375, .6710)]
+SHEETS = { # metres across, metres up, what lies on it
+  20: (2.56, .64, lambda: rows([(0, .26, lambda w, h: cut(A, .5695, .062, .6085, .700, w, h, True, grow=4.2, broad=.2)), (.27, .47, lambda w, h: cut(A, .3785, .150, .4055, .690, w, h, True, grow=4.7, broad=.2)), (.48, .72, lambda w, h: cut('temple-wall', .335, .329, .900, .3635, w, h, grow=2.2, broad=.3)), (.73, .86, lambda w, h: cut('mughal-irises', .2420, .050, .2715, .945, w, h, True, grow=3.0, broad=.1)), (.87, 1, lambda w, h: cut('mughal-irises', .7320, .050, .7615, .945, w, h, True, grow=3.0, broad=.1))])),
+  21: (1.32, 1.10, lambda: beside([(lambda w, h, q=q: cut(A, *q, w, h, grow=6.0, broad=.45, soft=5.)) for q in DANCE])),
+  22: (.62, 1.44, lambda: cut('mughal-irises', .2895, .012, .7165, .992, n, n, grow=2.6, broad=.1)),
+  23: (.34, 1.20, lambda: seam(cut('temple-column', .43, .012, .58, .590, n, n, round_=(.505, .100), grow=2.0, broad=.1), .12)),
+  24: (1.60, .44, lambda: rows([(0, .49, lambda w, h: cut('bharhut-rail', .200, .806, .970, .892, w, h, grow=3.2, broad=.2)), (.51, 1, lambda w, h: cut('bharhut-rail', .215, .305, .790, .388, w, h, grow=3.2, broad=.2))])),
+  25: (1.50, 1.70, lambda: cut(A, .3640, .7060, .6170, .9930, n, n, grow=3.4, broad=.6)),
+  26: (1.50, 1.40, lambda: cut('bharhut-rail', .045, .075, .965, .925, n, n, grow=1.5, broad=.5)),
+  27: (1.12, 2.40, lambda: beside([(lambda w, h, q=q, g=g: cut(A, *q, w, h, grow=g, broad=.15)) for q, g in [((.5695, .062, .6085, .396), 7.0), ((.3785, .150, .4055, .420), 8.4), ((.5695, .366, .6085, .700), 7.0), ((.3785, .420, .4055, .690), 8.4)]])),
+}
+def sheet(k):
+    W, T, make = SHEETS[k]; H = make().astype('float32'); mx, my = W / n, T / n; mode = ('nearest', 'wrap'); blur = lambda a, m: nd.gaussian_filter(a, (m / my, m / mx), mode=mode)
+    # the scans were worn already; the facets of their meshes are rubbed out, the shallow parts keep a trace of the chisel
+    H = blur(H, .0012); wear = noise(4, 60 + k); old = blur(H, .005); w = ss(.55, .8, wear) * .6; H = H * (1 - w) + old * w; H = np.where(H > .04, .04 + .02 * np.tanh((H - .04) / .02), H); H = np.where(H < -.09, -.09 + .03 * np.tanh((H + .09) / .03), H); H += (noise(64, 80 + k, 3) - .5) * (.0012 if .4 < W / T < 2.5 else .0004)
+    a = np.zeros_like(H)
+    for d in range(8):
+        t = np.zeros_like(H)
+        for m in (.004, .008, .016, .030, .055, .095): i = int(round(np.cos(d * np.pi / 4) * m / mx)); j = int(round(np.sin(d * np.pi / 4) * m / my)); t = np.maximum(t, (np.roll(H, (j, i), (0, 1)) - H) / m)
+        a += 1 - np.sin(np.arctan(t))
+    ao = blur(a / 8, .002)
+    gx = (np.roll(H, -1, 1) - np.roll(H, 1, 1)) / (2 * mx); gy = -(np.roll(H, -1, 0) - np.roll(H, 1, 0)) / (2 * my); gy[[0, -1]] = 0; l = np.sqrt(1 + gx * gx + gy * gy); v = np.clip((H - LOW) / (HIGH - LOW), 0, 1)
+    Image.fromarray((np.stack([-gx / l * .5 + .5, -gy / l * .5 + .5, v, np.clip(ao, 0, 1)], -1) * 255 + .5).astype('uint8')).save(os.path.join(out, f'relief-{k}.png'), compress_level=3)
+    (v.reshape(512, n // 512, 512, n // 512).mean((1, 3)) * 65535 + .5).astype('<u2').tofile(os.path.join(out, f'relief-{k}.u16')); print(k, 'heights', H.min().round(3), H.max().round(3), 'sky', ao.min().round(2), ao.mean().round(2), flush=True)
+if __name__ == '__main__':
+    os.makedirs(out, exist_ok=True)
+    for k in only: sheet(k)

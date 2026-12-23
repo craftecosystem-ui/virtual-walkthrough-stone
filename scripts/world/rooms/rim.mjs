@@ -1,25 +1,30 @@
 /** The Rim: the level place on the shoulder of the mountain. Its pavement breaks off into the rock it was cut from, and only a low worn wall says where it ends. */
 import * as P from '../../../src/stone/world/plan.ts'
-import { chhatri } from '../kit/balconies.mjs'
+import { cusp } from '../kit/arches.mjs'
+import { onion } from '../kit/balconies.mjs'
 import { benches } from '../kit/benches.mjs'
-import { finer } from '../kit/face.mjs'
+import { bracket, Face, finer, house } from '../kit/face.mjs'
+import { flower } from '../kit/ceilings.mjs'
 import { floor } from '../kit/floors.mjs'
-import { arcWay, run, Way, worn } from '../kit/lines.mjs'
-import { land, marble, paving, sandstone } from '../kit/stone.mjs'
+import { arcWay, round, run, Way, worn } from '../kit/lines.mjs'
+import { post } from '../kit/posts.mjs'
+import { ashlar, land, marble, paving, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
 
 const T = P.RIM, y = T.y, H = P.mountainY
-/** A stone as it lies: what is left of a block when a dozen faces have broken off it, each flat. */
-export function boulder(c, x, yy, z, [a, b, d], seed, mat = land, turn = hash(seed) * 6.28, fineness = 16) {
-  const C = Math.cos(turn), S = Math.sin(turn), planes = [...Array(13)].map((_, k) => { const t = hash(seed * 1.7 + k * 3.1) * 6.283, y = hash(seed * 2.3 + k * 5.7) * 2 - 1, r = Math.sqrt(1 - y * y); return [r * Math.sin(t), y, r * Math.cos(t), 0.72 + 0.28 * hash(seed * 4.1 + k * 2.9)] })
-  c.patch((u, v) => { const p = u * Math.PI * 2, t = (v - 0.5) * Math.PI, D = [Math.cos(t) * Math.sin(p), Math.sin(t), Math.cos(t) * Math.cos(p)]; let r = 1.12; for (const [i, j, k, e] of planes) { const q = i * D[0] + j * D[1] + k * D[2]; if (q > 0.05) r = Math.min(r, e / q) } const X = D[0] * a * r, Q = D[2] * d * r; return [x + X * C - Q * S, yy + D[1] * b * r, z + X * S + Q * C] }, fineness, Math.round(fineness * 0.56), mat, { flat: true })
+/** A stone as it lies: what is left of a block when a dozen faces have broken off it, their edges worn round and their surfaces rough. */
+export function boulder(c, x, yy, z, [a, b, d], seed, mat = land, turn = hash(seed) * 6.28, fineness = Math.max(18, Math.min(44, Math.round(Math.max(a, d) * 30)))) {
+  const C = Math.cos(turn), S = Math.sin(turn), big = Math.max(a, d), planes = [...Array(15)].map((_, k) => { const t = hash(seed * 1.7 + k * 3.1) * 6.283, y = hash(seed * 2.3 + k * 5.7) * 2 - 1, r = Math.sqrt(1 - y * y); return [r * Math.sin(t), y, r * Math.cos(t), 0.70 + 0.28 * hash(seed * 4.1 + k * 2.9)] })
+  const rough = (p) => (Math.sin(p[0] * 5.1 + seed) * Math.sin(p[1] * 6.3 + seed * 1.3) * Math.sin(p[2] * 5.7 + seed * 2.1) * 0.05 + Math.sin(p[0] * 13 + p[1] * 9 + seed) * Math.sin(p[2] * 14 - p[1] * 11) * 0.02)
+  // the nearest face wins, but not sharply: where two meet the edge is rubbed off
+  c.patch((u, v) => { const p = u * Math.PI * 2, t = (v - 0.5) * Math.PI, D = [Math.cos(t) * Math.sin(p), Math.sin(t), Math.cos(t) * Math.cos(p)]; let sum = 1.12 ** -26; for (const [i, j, k, e] of planes) { const q = i * D[0] + j * D[1] + k * D[2]; if (q > 0.05) sum += (e / q) ** -26 } const r = sum ** (-1 / 26) * (1 + rough(D)), X = D[0] * a * r, Q = D[2] * d * r; return [x + X * C - Q * S, yy + D[1] * b * r, z + X * S + Q * C] }, fineness, Math.round(fineness * 0.6), mat, { thin: 0.006 + 0.006 * big })
 }
 export function carve(Z) {
   const c = Z.terrain, sides = [[[T.x0, T.z0], [T.x0, T.z1]], [[T.x0, T.z1], [T.x1, T.z1]], [[T.x1, T.z1], [T.x1, T.z0]], [[T.x1, T.z0], [T.x0, T.z0]]] // the open air to the right hand
   // the pavement's own edge: slab by slab, some whole, some gone
   const rag = []; let n = 0; for (const [a, b] of sides) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], o = [-u[1], u[0]]; for (let t = 0; t < l - 0.4; ) { const w = Math.min(l - t, 0.8 + hash(++n * 3.7) * 1.1), d = 0.25 + 0.75 * hash(n * 5.3) ** 1.4; for (const e of [0.04, w - 0.04]) rag.push([a[0] + u[0] * (t + e) + o[0] * d, a[1] + u[1] * (t + e) + o[1] * d]); t += w } }
   const cx = (T.x0 + T.x1) / 2, cz = (T.z0 + T.z1) / 2, away = (p) => { const s = rag.reduce((q, r, i) => q + r[0] * rag[(i + 1) % rag.length][1] - rag[(i + 1) % rag.length][0] * r[1], 0); return s > 0 ? p : [...p].reverse() }, line = away(rag)
-  const holes = P.STAIRS.filter((s) => s.b === 'rim').map((s) => s.c).filter(([x, z]) => x > T.x0 - 3 && x < T.x1 + 3 && z > T.z0 - 3 && z < T.z1 + 3); floor(c, rag, holes.map(([x, z]) => [...Array(24)].map((_, k) => [x + 2.1 * Math.sin((k * Math.PI) / 12), z + 2.1 * Math.cos((k * Math.PI) / 12)])), y, paving)
+  const holes = P.STAIRS.filter((s) => s.b === 'rim').map((s) => s.c).filter(([x, z]) => x > T.x0 - 3 && x < T.x1 + 3 && z > T.z0 - 3 && z < T.z1 + 3); rock(c, rag, holes.map(([x, z]) => [...Array(24)].map((_, k) => [x + 2.1 * Math.sin((k * Math.PI) / 12), z + 2.1 * Math.cos((k * Math.PI) / 12)])), holes)
   { const w = new Way(line, true), good = w.legs[0].F[0] * (w.legs[0].a[0] - cx) + w.legs[0].F[1] * (w.legs[0].a[1] - cz) > 0 ? w : new Way([...line].reverse(), true); run(c, good, worn([[-0.05, y - 0.7], [0, y - 0.2], [0.02, y - 0.03], [0, y]], 0.02, 2), { mat: paving, step: 0.5, rough: 0.03, ends: false }) }
   // the low wall outside it: lengths that still stand, and between them stones that rolled there or were never moved
   for (const [k, [a, b]] of sides.entries()) {
@@ -34,7 +39,42 @@ export function carve(Z) {
   }
   // round the mouth of each stair a low curved wall, open where one steps out
   for (const s of P.STAIRS.filter((s) => s.b === 'rim')) { const from = s.head + 36, n = 18, arc = [...Array(n + 1)].map((_, k) => { const a = ((from + (288 * k) / n) * Math.PI) / 180; return [s.c[0] + (s.r + 0.24) * Math.sin(a), s.c[1] - (s.r + 0.24) * Math.cos(a)] }); run(c, arcWay(arc), worn([[0, y - 0.1], [0.05, y - 0.1], [0.05, y + 0.14], [0, y + 0.18], [0, y + 0.78], [0.05, y + 0.82], [0.05, y + 0.93], [-0.02, y + 0.99], [-0.22, y + 0.99], [-0.24, y + 0.9], [-0.24, y - 0.1]], 0.02, 1), { step: 0.7, rough: 0.012, band: { name: 'scroll-b', y0: y + 0.2, y1: y + 0.76, raise: 0 } }) }
-  chhatri(c, cx, y - 0.02, T.z1 - 5, 2.6, sandstone, marble, 8); benches(c, 'rim')
+  kiosk(c, cx, y, T.z1 - 5, 2.7); benches(c, 'rim')
   // the mountain's skin itself, and the heads of the stairs, are the plan's; its flat floor is not needed under the pavement
   c.leave = (x, yy, z) => !(x > T.x0 && x < T.x1 && z > T.z0 && z < T.z1 && Math.abs(yy - y) < 0.12)
+}
+/** The ground of the terrace: the shoulder's own rock, picked roughly level, and on it slabs that were laid where people walk: thick along the edges and between the stairs and the kiosk, thin elsewhere, many sunk or gone. */
+function rock(c, rag, mouths, holes) {
+  floor(c, rag, mouths, y - 0.03, ashlar) // felt as level: nothing on it is higher than a finger
+  const K = [(T.x0 + T.x1) / 2, T.z1 - 5], far = ([x, z], [a, b], [p, q]) => { const l = (p - a) ** 2 + (q - b) ** 2, t = Math.max(0, Math.min(1, ((x - a) * (p - a) + (z - b) * (q - b)) / l)); return Math.hypot(x - a - (p - a) * t, z - b - (q - b) * t) }, ways = holes.map((h) => [h, K])
+  for (let z = T.z0 + 0.05, row = 0; z < T.z1 - 0.3; row++) {
+    const d = Math.min(T.z1 - z, 0.75 + 0.55 * hash(row * 3.3)); for (let x = T.x0 + 0.05, k = 0; x < T.x1 - 0.3; k++) {
+      const n = row * 41 + k, w = Math.min(T.x1 - x, 0.8 + 0.9 * hash(n * 1.7)), m = [x + w / 2, z + d / 2], side = Math.min(m[0] - T.x0, T.x1 - m[0], m[1] - T.z0, T.z1 - m[1]), path = Math.min(...ways.map(([a, b]) => far(m, a, b))), want = Math.max(1 - side / 3.4, 1 - path / 2.4, 0.16); x += w
+      if (hash(n * 5.9) > want * 1.15 || holes.some(([a, b]) => Math.hypot(m[0] - a, m[1] - b) < 2.5 + Math.max(w, d) / 2) || Math.hypot(m[0] - K[0], m[1] - K[1]) < 4.5) continue
+      // five to seven corners, one or two of them broken off
+      const g = 0.02, X0 = m[0] - w / 2 + g, X1 = m[0] + w / 2 - g, Z0 = m[1] - d / 2 + g, Z1 = m[1] + d / 2 - g, o = []; for (const [i, [a, b, u, v]] of [[X0, Z0, 1, 1], [X0, Z1, 1, -1], [X1, Z1, -1, -1], [X1, Z0, -1, 1]].entries()) { const e = hash(n * 3.1 + i) > 0.62 ? 0.08 + 0.25 * hash(n * 7 + i) : 0.025, f = e * (0.6 + 0.8 * hash(n + i * 5)); o.push([a, b + v * f], [a + u * e, b]) }
+      const ring = o.sort((p, q) => Math.atan2(p[1] - m[1], p[0] - m[0]) - Math.atan2(q[1] - m[1], q[0] - m[0])), tilt = [0.016 * (hash(n * 2.2) - 0.5), 0.016 * (hash(n * 4.4) - 0.5)], up = y + 0.002 + 0.012 * hash(n * 9.1), at = ([a, b], t, e) => { const l = Math.hypot(a - m[0], b - m[1]), q = 1 - t / l; return [m[0] + (a - m[0]) * q, up - e + tilt[0] * (a - m[0]) + tilt[1] * (b - m[1]), m[1] + (b - m[1]) * q] }, N = ring.length
+      c.patch((_, __, i, j) => at(ring[(N - i) % N], [0, 0.004, 0.022][j], [0.05, 0.012, 0][j]), N, 2, paving); const p = ring.map((q) => at(q, 0.022, 0)); for (let i = 1; i < N - 1; i++) c.quad(p[0], p[i + 1], p[i], p[i], paving)
+    }
+    z += d
+  }
+}
+/**
+ * The kiosk at the look-out: eight posts that go from square to round on a moulded floor, cusped arches, a frieze of dwarfs and one of leaves over them, a deep eave on brackets with a
+ * little house at each corner, a drum of petals, a ribbed dome of white stone. Under its ceiling an open lotus.
+ */
+function kiosk(c, x, y0, z, r) {
+  const n = 8, ring = (R) => [...Array(n)].map((_, k) => { const a = ((k + 0.5) / n) * Math.PI * 2; return [x + Math.sin(a) * R, z + Math.cos(a) * R] }), out = (R) => { const q = ring(R), w = new Way(q, true); return w.legs[0].F[0] * (w.legs[0].a[0] - x) + w.legs[0].F[1] * (w.legs[0].a[1] - z) > 0 ? w : new Way([...q].reverse(), true) }, h = 3.5, top = y0 + 0.3 + h, wide = 2 * r * Math.sin(Math.PI / n)
+  run(c, out(r * 1.3), worn([[0, y0 - 0.05], [0.06, y0 - 0.05], [0.06, y0 + 0.08], [0.02, y0 + 0.11], [0.02, y0 + 0.15], [0, y0 + 0.15]], 0.014, 1), { step: 0.7, rough: 0.012, seed: 2 }); floor(c, ring(r * 1.3 + 0.001), [ring(r * 1.17)], y0 + 0.15, paving); run(c, out(r * 1.17), worn([[0, y0 + 0.13], [0.03, y0 + 0.15], [0.03, y0 + 0.24], [0.06, y0 + 0.26], [0.05, y0 + 0.3], [-0.03, y0 + 0.3]], 0.012, 1), { step: 0.7, rough: 0.01, seed: 3 }); floor(c, ring(r * 1.17 - 0.028), [], y0 + 0.3, paving)
+  for (const [k, [a, b]] of ring(r).entries()) post(c, a, b, y0 + 0.3, top + 0.02, 0.15, Math.PI - ((k + 0.5) / n) * Math.PI * 2, k % 2 ? 1 : 3, { seed: k + 40, mat: sandstone, arms: [0.42, 0.3], cap: 0.34, error: 0.01 })
+  const W = out(r + 0.14), I = new Way([...out(r - 0.14).pts].reverse(), true)
+  for (const g of W.legs) { const f = new Face(g.b, g.a); cusp(c, f.at(f.l / 2, y0 + 0.3, -0.02), f.R, f.F, wide - 0.1, h, wide - 0.52, h - 1.35, 0.24, sandstone, { foils: 7, rim: sandstone, both: true, y0: h - 1.75 }); for (let k = 0; k < 4; k++) bracket(c, f, f.l * (0.14 + 0.24 * k), top + 0.86, 0.055, 0.62, 0.4) }
+  // over the arches: dwarfs who carry, leaves, the eave drawn out thin
+  const E = top + 0.86; run(c, W, worn([[-0.2, top - 0.01], [0, top], [0.04, top + 0.03], [0.04, top + 0.09], [0, top + 0.11], [0, top + 0.43], [0.05, top + 0.45], [0.05, top + 0.5], [0.02, top + 0.52], [0.02, E - 0.02], [0.3, E - 0.02], [1.0, E - 0.34, 0.012], [1.03, E - 0.26, 0.012], [0.62, E + 0.02], [0.22, E + 0.17], [0.06, E + 0.19], [0.06, E + 0.25], [-0.2, E + 0.3]], 0.012, 1), { step: 0.5, rough: 0.008, seed: 5, band: [{ name: 'ganas', y0: top + 0.12, y1: top + 0.42, raise: 0 }, { name: 'scroll-b', y0: top + 0.53, y1: E - 0.03, raise: 0 }] })
+  run(c, I, worn([[-0.2, top - 0.01], [0, top], [0, top + 0.05], [0.04, top + 0.08], [0.04, top + 0.42], [0.12, top + 0.5], [0.12, top + 0.6]], 0.012, 1), { step: 1, rough: 0.006, band: { name: 'creeper', y0: top + 0.09, y1: top + 0.41, raise: 0 } }); floor(c, ring(r), [], top + 0.6, sandstone, -1); flower(c, [x, z], top + 0.6, 1.25, { petals: 16 })
+  for (const [k, [a, b]] of ring(r + 0.3).entries()) { const t = ((k + 0.5) / n) * Math.PI * 2; house(c, a, b, E + 0.12, 0.46, [Math.sin(t), Math.cos(t)]) }
+  // the drum: a moulding, a band of leaves, two rows of petals; then the dome with its ribs
+  const D = E + 0.28, R = r * 0.92, turned = (L, seg, o = {}) => c.lathe(x, z, L.map(([a, b]) => [a, b]), seg, sandstone, o); floor(c, ring(r), [], D, sandstone); run(c, out(R), worn([[0.06, D - 0.02], [0.06, D + 0.08], [0, D + 0.12], [0, D + 0.42], [0.07, D + 0.46], [0.07, D + 0.54], [-0.1, D + 0.58]], 0.012, 1), { step: 0.6, rough: 0.008, band: { name: 'scroll-a', y0: D + 0.125, y1: D + 0.415, raise: 0 } })
+  turned([[R * 1.0, D + 0.56], ...round(R * 0.93, D + 0.68, 0.12, -60, 80, 4), [R * 0.9, D + 0.82]], 32); for (const [s, q, m] of [[1.0, 0, 0], [0.955, 0.16, 0.5]]) c.patch((u, v, i, j) => { const a = u * Math.PI * 2, w = Math.abs(Math.cos(((a * 24) / Math.PI / 2 + m) * Math.PI)), p = R * s * [0.9, 1.0, 1.06, 0.99][j] * (j > 1 ? 0.97 + 0.03 * w : 1); return [x + Math.sin(a) * p, D + 0.76 + q + [0, 0.05, 0.16 + 0.05 * w, 0.2 + 0.05 * w][j], z + Math.cos(a) * p] }, 96, 3, sandstone)
+  onion(c, x, D + 0.98, z, R * 0.9, marble, 32)
 }

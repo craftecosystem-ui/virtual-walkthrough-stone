@@ -17,11 +17,11 @@ const HERO = { eye: [-15, 2.0, 35], look: [4, 12.5, -6] }, TALL = { eye: [-9, 2.
 const SHOTS = [
   ...['day', 'gold', 'night'].flatMap((h) => [[`hero-${h}`, h, HERO, 1920, 1080], [`hero-${h}-tall`, h, TALL, 900, 1400]]),
   ['cleft', 'day', { eye: [4.72, 2.72, 66], look: [0.72, 7.01, 46] }, 1600, 900], ['court', 'gold', { eye: [22, 2.2, 30], look: [-3, 11, -8] }, 1600, 900],
-  ['hall', 'day', { eye: [0, 1.9, -49], look: [0, 4.2, -78] }, 1600, 900], ['nave', 'gold', { eye: [44, 2, -4], look: [90, 5.4, -4] }, 1600, 900],
-  ['marble', 'day', { eye: [-46, 1.9, -4], look: [-100, 4.6, -4] }, 1600, 900], ['stepwell', 'day', { eye: [7, 2.2, -109], look: [-1, 10, -170] }, 1600, 900],
+  ['hall', 'day', { eye: [0, 1.9, -59], look: [0, 4.2, -88] }, 1600, 900], ['nave', 'gold', { eye: [56, 2, -20.07], look: [102, 5.4, -20.07] }, 1600, 900],
+  ['marble', 'day', { eye: [-57.4, 1.9, 9.4], look: [-68, 4.2, -30] }, 1600, 900], ['stepwell', 'day', { eye: [7, 2.2, -125], look: [-1, 10, -186] }, 1600, 900],
   ['sanctum', 'day', { eye: [0, 1.75, 1.9], look: [0, 1.7, -3] }, 1600, 900], ['rim', 'gold', { eye: [14, 47.2, 41.5], look: [-4, 12, -34] }, 1600, 900],
-  ['frieze', 'day', { eye: [41, 1.9, -125.6], look: [60, 3.4, -123] }, 1600, 900], ['colossus', 'gold', { eye: [92, 2, -128], look: [113, 8.6, -124] }, 1600, 900], ['star', 'day', { eye: [-60, 1.7, -119], look: [-50, 5, -131] }, 1600, 900],
-  ['f-rain', 'day', { eye: [9, 1.7, 33], look: [2, 8.5, 8], air: 'rain' }, 1600, 1000], ['f-lamp', 'night', { eye: [5, 1.7, -62], look: [12, 2.4, -66], air: 'torch' }, 1600, 1000], ['f-india', 'day', { eye: [-14.5, 1.7, 29], look: [-15.6, 3.6, 40] }, 1600, 1000],
+  ['frieze', 'day', { eye: [41, 1.9, -141.6], look: [60, 3.4, -139] }, 1600, 900], ['colossus', 'gold', { eye: [92, 2, -144], look: [113, 8.6, -140] }, 1600, 900], ['star', 'day', { eye: [-60, 1.7, -135], look: [-50, 5, -147] }, 1600, 900],
+  ['f-rain', 'day', { eye: [9, 1.7, 33], look: [2, 8.5, 8], air: 'rain' }, 1600, 1000], ['f-lamp', 'night', { eye: [5, 1.7, -72], look: [12, 2.4, -76], air: 'torch' }, 1600, 1000], ['f-india', 'day', { eye: [-14.5, 1.7, 29], look: [-15.6, 3.6, 40] }, 1600, 1000],
   ['f-photo', 'gold', { eye: [-7, 0.6, 24.5], look: [6, 9, -10] }, 1600, 1000],
   ['workshop', 'day', { eye: [42.5, 2, 21.5], look: [66, 2.2, 15.5] }, 1600, 900], ['bazaar', 'day', { eye: [-42.5, 2, 21], look: [-70, 2.6, 17.5] }, 1600, 900],
 ]
@@ -55,7 +55,7 @@ try {
     else if (act === 'aloft') { await q.keyboard.press('KeyU'); await new Promise((r) => setTimeout(r, 16000)) }
     else if (act === 'trail') { await q.keyboard.press('Escape'); await new Promise((r) => setTimeout(r, 2500)); await q.keyboard.press('KeyH'); await new Promise((r) => setTimeout(r, 1200)); for (const x of ['Find the animals', 'Start the trail']) { await q.evaluate((x) => [...document.querySelectorAll('button')].find((k) => k.textContent.trim() === x)?.click(), x); await new Promise((r) => setTimeout(r, 1800)) } await new Promise((r) => setTimeout(r, 3000)) }
     else if (act === 'views') { await q.keyboard.press('KeyP'); await new Promise((r) => setTimeout(r, 1500)); await q.evaluate(() => [...document.querySelectorAll('.st-frames button')].find((x) => x.textContent === 'The tower at evening')?.click()); await new Promise((r) => setTimeout(r, 8000)); await q.mouse.move(500, 300); await q.mouse.move(520, 320); await new Promise((r) => setTimeout(r, 700)) }
-    else if (act === 'swim') { await q.evaluate(() => window.__museum.teleport(6, -128, 340, 8, -12.4)); await new Promise((r) => setTimeout(r, 1500)); await q.keyboard.down('KeyW'); await new Promise((r) => setTimeout(r, 1500)); await q.keyboard.up('KeyW') }
+    else if (act === 'swim') { await q.evaluate(() => window.__museum.teleport(6, -144, 340, 8, -12.4)); await new Promise((r) => setTimeout(r, 1500)); await q.keyboard.down('KeyW'); await new Promise((r) => setTimeout(r, 1500)); await q.keyboard.up('KeyW') }
     else if (act === 'inlay') {
       await q.keyboard.press('KeyE'); await new Promise((r) => setTimeout(r, 7000))
       const pick = (t) => q.evaluate((t) => { const b = [...document.querySelectorAll('.gm button')].find((x) => x.textContent.trim() === t); if (b) b.click(); else console.log('no button', t); return !!b }, t)

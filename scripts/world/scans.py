@@ -55,15 +55,15 @@ def panel(name, w, h, m1, deep, fill=False):
 # sheet: metres across and up, and what lies on it: [piece, left, top, width, height in shares of the sheet, metres deep]
 STAND = ['shiva', 'mother', 'dancer-a', 'harihara', 'vishnu', 'half', 'dancer-b', 'dancer-g']; SIT = ['yogini', 'ganesha-h', 'uma', 'teacher', 'ganesha-j', 'earth', 'rahu', 'steles', 'nandi', 'stupa', 'throne', 'court-four']; TELL = ['departure', 'birth', 'rail', 'fight']
 BANDS = [('scroll-a', 132, .030), ('scroll-b', 132, .030), ('scroll-c', 88, .024), ('ganas', 100, .055), ('cornice', 184, .070), ('blocks', 148, .040), ('creeper', 96, .022)]; GAP = 20       # points high, of 1024
-# 14 a dressed wall, 15 broken rock, 16 worn slabs: not from scans but what tools, water and feet do to them; the fourth layer is darkened too where water ran or dirt lies
-SHEETS = {14: (6.4, 6.4), 15: (6.4, 6.4), 16: (6.4, 6.4), 8: (3.2, 3.2), 9: (3.2, 3.2), 10: (3.2, 3.2), 11: (1.52, 5.65), 12: (1.2, 3.7), 13: (3.2, 3.2)}
+# 14 a dressed wall, 15 broken rock, 16 worn slabs, 17 rock that water wore smooth: not from scans but what tools, water and feet do to them; the fourth layer is darkened too where water ran or dirt lies
+SHEETS = {14: (6.4, 6.4), 15: (6.4, 6.4), 16: (6.4, 6.4), 17: (6.4, 6.4), 8: (3.2, 3.2), 9: (3.2, 3.2), 10: (3.2, 3.2), 11: (1.52, 5.65), 12: (1.2, 3.7), 13: (3.2, 3.2)}
 def strokes(n, seed, ang, long, wide):
     g = np.random.default_rng(seed).standard_normal((n, n)).astype('float32'); y, x = np.mgrid[-24:25, -24:25]; c, s = np.cos(ang), np.sin(ang); u, v = x * c + y * s, -x * s + y * c; K = np.exp(-(u / long) ** 2 - (v / wide) ** 2); K /= K.sum(); from_ = np.fft.rfft2(g); pad = np.zeros((n, n)); pad[:49, :49] = K; pad = np.roll(pad, (-24, -24), (0, 1)); r = np.fft.irfft2(from_ * np.fft.rfft2(pad), (n, n)); return (r / r.std()).astype('float32')
 def runs(n, seed, reach):
     """Water stains from the upper edge down, each of its own length."""
     r = np.random.default_rng(seed); f = lambda c: nd.zoom(np.pad(r.random(c), 3, mode='wrap'), n / c, order=3, mode='grid-wrap', grid_mode=True)[int(3 * n / c):][:n]; many = np.clip((.6 * f(40) + .4 * f(150)) * 1.9 - .75, 0, 1); far = reach * (.25 + 1.1 * f(60)); y = np.arange(n)[:, None] / n; return many[None, :] * np.exp(-(y / far[None, :]) ** 1.6)
 def made(k, n):
-    """Heights and stains of the three sheets that are tool marks, breaks and joints."""
+    """Heights and stains of the sheets that are tool marks, breaks, joints and water."""
     m = 6.4 / n; y, x = np.mgrid[0:n, 0:n].astype('float32') * m; up = 6.4 - y; R = np.random.default_rng(700 + k); H = np.zeros((n, n), 'float32'); warp = noise(n, 3, 70 + k) - .5
     if k == 14:
         a, b = strokes(n, 1, .95, 7, 1.3), strokes(n, 2, 2.2, 7, 1.3); cuts = [0]
@@ -81,6 +81,12 @@ def made(k, n):
             q = (lift >= cuts[i]) & (lift < cuts[i + 1]); t = (lift - cuts[i]) / (cuts[i + 1] - cuts[i]); js = np.sort(R.uniform(0, 6.4, max(3, int(5 / (cuts[i + 1] - cuts[i] + .3))))); w = (x + (warp * .8)) % 6.4; j = np.searchsorted(js, w); off = np.append(R.uniform(-.030, .034, len(js)), 0); off[-1] = off[0]; d = np.min(np.abs((w[..., None] - js + 3.2) % 6.4 - 3.2), -1)
             H[q] += (off[j] + .030 * t ** 2 + R.uniform(-.02, .02) - .022 * np.exp(-(d / .02) ** 2) - .020 * np.exp(-(t / .10) ** 2))[q]; tone[q] *= R.uniform(.74, 1)
         H += (noise(n, 10, 3, 5) - .5) * .075 + strokes(n, 9, .2, 3, 2) * .0014; return H + .05, tone * (1 - .55 * runs(n, 5, .8)) * (.66 + .5 * noise(n, 6, 33))
+    if k == 17: # thin beds of sand, each a little harder or softer than the next, their edges rounded; honeycombs where salt ate the soft ones; no joint is drawn
+        lift = up + (noise(n, 2, 90) - .5) * .9 + (noise(n, 9, 91) - .5) * .10; one = lambda c, s: nd.gaussian_filter1d(np.interp(np.arange(900) / 899 * c, np.arange(c + 1), np.random.default_rng(s).random(c + 1)).astype('float32'), 1.2)
+        at = lambda row: np.interp(lift, np.linspace(-1.2, 7.6, 900), row).astype('float32'); hard = .55 * at(one(26, 1)) + .30 * at(one(90, 2)) + .15 * at(one(260, 3)); here = .35 + .65 * ss(.35, .65, noise(n, 3, 92)); H = (hard - .5) * .095 * here + (noise(n, 5, 93) - .5) * .05
+        soft = ss(.52, .40, hard) * ss(.50, .62, noise(n, 4, 94)); cell = noise(n, 34, 95, 2); H -= .050 * soft * ss(.50, .66, cell); H += (noise(n, 90, 96, 3) - .5) * .008 * (1 - .6 * ss(.4, .7, noise(n, 4, 97)))
+        wet = nd.map_coordinates(nd.gaussian_filter(runs(n, 15, 1.6), (0, 5), mode='wrap'), [np.arange(n)[:, None] * np.ones((1, n)), np.arange(n)[None, :] + (noise(n, 6, 98) - .5) * 90 + (noise(n, 30, 99) - .5) * 14], order=1, mode='grid-wrap')
+        return H + .04, (.80 + .30 * (at(one(70, 5)) - .5)) * (1 - .38 * wet) * (.84 + .28 * noise(n, 4, 33)) * (1 - .25 * soft)
     row = [0, 1.1, 2.5, 3.6, 5.1, 6.4]; H += .05; tone = np.ones((n, n), 'float32'); chip = noise(n, 40, 6, 3)
     for i in range(5):
         cut = [R.uniform(0, .6)]
@@ -94,7 +100,7 @@ def made(k, n):
 def sheet(k, n, out):
     W, T = SHEETS[k]; H = np.zeros((n, n), 'float32'); mx, my = W / n, T / n; s = n / 1024
     stain = 1
-    if k in (14, 15, 16): H, stain = made(k, n)
+    if k in (14, 15, 16, 17): H, stain = made(k, n)
     elif k == 8:
         y = GAP // 2
         for name, h, d in BANDS: a, b = int(y * s), int((y + h) * s); H[a:b] = band(name, n, b - a, d); y += h + GAP

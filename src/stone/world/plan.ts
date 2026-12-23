@@ -249,6 +249,8 @@ slot('nave-apse', 'nave', NAVE.x1 - 7.6, NAVE.zc, 270, 'altar', 0.7)
 const CRESCENT = [...[252, 260.6, 264.2, 267.8, 271.4, 275, 278.6, 282.2, 285.8, 289.4, 293, 296.6].map((az) => [67.4, az, az - 180]), ...[257.5, 261.5, 278.5, 282, 285.5, 289, 292.5, 296].map((az) => [56.6, az, az]), ...[259, 264, 276, 282, 287.5, 293].map((az) => [62, az, az])]
 const crescent = (id: string, k: number, r: number) => { const [d, az, yaw] = CRESCENT[k]; slot(id, 'marble', ...on1(d, az), yaw, 'plinth', r) }
 for (let i = 0; i < 7; i++) { crescent(`marble-n${i + 1}`, i * 2, 0.55); crescent(`marble-s${i + 1}`, i * 2 + 1, 0.55) }
+/** Facing whoever comes in from the Ambulatory, in the light of the long opening; one walks all round it. */
+slot('marble-c1', 'marble', ...on1(62, 270), 90, 'plinth', 0.5)
 slot('marble-dome', 'marble', ...DOME, 90, 'plinth', 0.8)
 for (const [i, a] of [215, 325, 270].entries()) { const [x, z] = polar(DOME, 8, a); slot(`marble-d${i + 1}`, 'marble', x, i ? z : z - 3.4 /* clear of the way in */, (a + 180) % 360, 'low', 0.9) }
 // second gathering: in the bays the first left open, always clear of the middle of a room and of its doors
@@ -272,6 +274,9 @@ for (const s of [-1, 1]) {
 inside('bazaar-c1', 'bazaar', 66.5, 0, 90, 0.6)
 inside('bazaar-c2', 'bazaar', 76.5, 0, 90, 0.6)
 cloister('cloister-w8', -24, 0.7)
+slot('cloister-e8', 'ring', ...on1(48.4, 90), 270, 'plinth', 0.55) // on the axis of the court's east door
+slot('cloister-w9', 'ring', ...on1(47.2, 292.5), 112.5, 'plinth', 0.5) // clear of the wall: its back is written on
+slot('court-n', 'court', ...on1(29.4, 287), 140, 'low', 1.05, 0.14) // in the open, seen from a little way off
 // fifth: the workshop's own pieces stand in the galleries too, as well as on their stands in the Bazaar (twins.ts)
 for (const [i, out] of [56.9, 66, 76].entries()) inside(`workshop-n${i + 1}`, 'workshop', out, SHELF, 180)
 for (const [i, out] of [61.5, 70.5, 81.5].entries()) inside(`workshop-s${i + 1}`, 'workshop', out, -SHELF, 0)
@@ -280,7 +285,7 @@ inside('bazaar-c3', 'bazaar', 71.5, 0, 90, 0.6)
 // the northern half: what stood in the hall, round the well, among the reliefs and under the stars, and the twenty new stands there (north.ts)
 for (const q of NORTH_SLOTS) slot(q.id, q.zone, q.x, q.z, q.yaw, q.stand, q.r, q.y)
 // seventh: nine on the Upper Walk's outer wall, each opposite an opening to the court; one steps aside for the stair from the Rim
-for (const [i, az] of [11.25, 56.25, 101.25, 174, 191.25, 258.75, 281.25, 303.75, 348.75].entries()) slot(`upper-${i + 1}`, 'upper', ...on1(48.4, az), (az + 180) % 360, 'plinth', 0.6, RING.up + 1)
+for (const [i, az] of [11.25, 56.25, 101.25, 174, 191.25, 258.75, 281.25, 303.75, 348.75].entries()) slot(`upper-${i + 1}`, 'upper', ...on1(48.4, az), (az + 180) % 360, 'plinth', i === 4 ? 0.75 : 0.6, RING.up + (i === 4 ? 0.4 : 1)) // the fifth stands lower: Vishnu with eight arms is almost three metres tall
 /** Works whose stand is larger than its place was meant for step out from the wall, clear of the footing it stands on. */
 for (const [id, d] of [['hall-ee2', 0.25], ['nave-n1', 0.18], ['marble-s3', 0.12]] as const) { const s = SLOTS.find((q) => q.id === id)!; s.x += Math.sin(rad(s.yaw)) * d; s.z -= Math.cos(rad(s.yaw)) * d }
 export const SLOT_BY_ID: Record<string, Slot> = Object.fromEntries(SLOTS.map((s) => [s.id, s]))

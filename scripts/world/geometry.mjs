@@ -26,6 +26,7 @@ import { carve as stations } from './rooms/stations.mjs'
 import { carve as stepwell } from './rooms/stepwell.mjs'
 import { carve as upper } from './rooms/upper.mjs'
 import { carve as workshop } from './rooms/workshop.mjs'
+import { boards } from './kit/boards.mjs'
 export { ALBEDO, MAT } from './kit/stone.mjs'
 export { Chunk } from './kit/chunk.mjs'
 export { landY } from './kit/land.mjs'
@@ -58,6 +59,7 @@ const ROOMS = [
 export function build(plain = new Set()) {
   const Z = Object.fromEntries(['terrain', 'land', ...P.ZONES.flatMap((z) => (z.id === 'rim' ? [] : z.id === 'hall' ? ['hall', 'pillars'] : [z.id]))].map((n) => [n, new Chunk(n)]))
   for (const [zone, carve] of ROOMS) if (!plain.has(zone)) carve(Z)
+  boards(Z, plain)
   terrain(Z.land, P.mountainY, true)
   if (!plain.has('terrain')) kerbs(Z)
   plinth(Z)

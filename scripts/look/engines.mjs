@@ -55,7 +55,7 @@ for (const [size, options] of [['desk', { viewport: { width: 1360, height: 850 }
     // a change of weather draws every room's reflections anew: asked for beside the workshop's demonstrations, which must not read what is being drawn
     const again = await p.evaluate(async () => {
       const e = window.__museum.engine, gl = e.gl.getContext(), until = async (f, s) => { for (const t = performance.now(); performance.now() - t < s * 1000; ) { if (f()) return true; await new Promise((r) => setTimeout(r, 100)) } return false }
-      e.teleport(41.5, 18.9, Math.PI / 2, 0, 0); if (!(await until(() => e.live.size && !e.cubeJobs.length, 60))) return 'no demonstration came'
+      e.teleport(44.6, 27.3, (125 * Math.PI) / 180, 0, 0); if (!(await until(() => e.live.size && !e.cubeJobs.length, 60))) return 'no demonstration came'
       while (gl.getError()); e.stale = performance.now(); if (!(await until(() => !e.stale && !e.cubeJobs.length, 60))) return 'not drawn anew'
       const g = gl.getError(); return g ? 'error ' + g : 'fine' })
     say(again === 'fine', `the reflections are drawn anew without fault, on a ${size}`, again)

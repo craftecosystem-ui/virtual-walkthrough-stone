@@ -3,16 +3,18 @@
  * works, bays with pillars and sloping seat backs, a balcony in every point of the star, and the bridge to the tower.
  */
 import * as P from '../../../src/stone/world/plan.ts'
+import { cusp } from '../kit/arches.mjs'
 import { benches } from '../kit/benches.mjs'
-import { bracket, eave, Face, pilaster, shrineNiche } from '../kit/face.mjs'
+import { coffer } from '../kit/ceilings.mjs'
+import { bracket, eave, Face, field, house, pilaster, shrineNiche } from '../kit/face.mjs'
 import { floor } from '../kit/floors.mjs'
 import { round, run, Way, worn } from '../kit/lines.mjs'
 import { lotus } from '../kit/pillars.mjs'
 import { azOf, meets, on, RoundWall, strip } from '../kit/ringed.mjs'
 import { SEATED, STANDING_ONES, vine } from '../kit/scans.mjs'
-import { ashlar, paving, sandstone } from '../kit/stone.mjs'
+import { ashlar, limestone, paving, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
-import { dress, ribs } from './ring.mjs'
+import { coffers, dress, ribs } from './ring.mjs'
 
 const R = P.RING, Y = R.up, TOP = Y + R.uh, STAIR = 2.41176, C1 = P.C1
 const pair = (a, b) => { const p = azOf(a), q = azOf(b); return (((q - p) % 360) + 360) % 360 < 180 ? [p, q] : [q, p] }
@@ -25,8 +27,8 @@ export function carve(Z) {
   const heads = P.STAIRS.filter((s) => s.b === 'upper').map((s) => ({ span: strip({ p: on(41, s.head), q: on(45, s.head), w: 1.5 }, R.r0), y1: STAIR, whole: true }))
   const inner = new RoundWall({ r: R.r0, y0: Y, y1: TOP, out: false, piece: 2.6, gaps: [...bays.map((b) => ({ span: pair(...b.hits), y1: b.h, bay: b })), ...heads] })
   const feet = P.STAIRS.filter((s) => s.a === 'upper'), outs = feet.map((s) => ({ span: strip({ p: s.c, q: [s.c[0] + 5 * Math.sin((s.foot * Math.PI) / 180), s.c[1] - 5 * Math.cos((s.foot * Math.PI) / 180)], w: 1.5 }, R.r1), y1: STAIR, whole: true }))
-  const stands = P.SLOTS.filter((s) => s.zone === 'upper').map((s) => ({ az: azOf([s.x, s.z]), half: 1.75 })), outer = new RoundWall({ r: R.r1, y0: Y, y1: TOP, out: true, piece: 3.2, gaps: outs, marks: stands.map(({ az, half }) => ({ span: [az - (half / R.r1) * 57.296, az + (half / R.r1) * 57.296], stand: true, whole: true })) })
-  floor(c, outer.corners(), [inner.corners()], Y, paving, 1, true); floor(c, outer.corners(), [inner.corners()], TOP, ashlar, -1)
+  const stands = P.SLOTS.filter((s) => s.zone === 'upper').map((s) => { const lord = s.id === 'upper-5'; return { az: azOf([s.x, s.z]), half: lord ? 2.2 : 1.75, lord } }), outer = new RoundWall({ r: R.r1, y0: Y, y1: TOP, out: true, piece: 3.2, gaps: outs, marks: stands.map(({ az, half, lord }) => ({ lord, span: [az - (half / R.r1) * 57.296, az + (half / R.r1) * 57.296], stand: true, whole: true })) })
+  floor(c, outer.corners(), [inner.corners()], Y, limestone, 1, true); floor(c, outer.corners(), [inner.corners(), ...coffers(c, inner, R.r1, TOP)], TOP, ashlar, -1)
   dress(c, inner, { y0: Y, y1: TOP, small: SEATED, tall: STANDING_ONES, frieze: 'scroll-b' })
   for (const f of outer.pieces) if (f.stand) alcove(c, f)
   dress(c, outer, { y0: Y, y1: TOP, small: SEATED, tall: STANDING_ONES, frieze: 'scroll-c' })
@@ -36,15 +38,24 @@ export function carve(Z) {
   c.leave = (x, y, z) => { const r = Math.hypot(x - C1[0], z - C1[1]), a = azOf([x, z]); return (r > R.r1 + 0.03 && y < P.RIM.y + 0.02) || (r < 9.6 && r > 6.4 && Math.abs(x) < 0.8 && z < C1[1]) || (r < R.r0 - 0.03 && r > 30 && P.STAIRS.some((s) => s.b === 'upper' && s.a === 'ring' && Math.abs(((a - s.head + 540) % 360) - 180) < 4 && r < R.r0 - 0.03)) }
   c.sector = (x, y, z) => (Math.hypot(x - C1[0], z - C1[1]) < 36 && Math.abs(x) < 3 && z < C1[1] ? 8 : Math.floor(azOf([x, z]) / 45))
 }
-/** A hollow in the outer wall for a work to stand before: as tall as a door, with a sill of leaves, a shrine's eave, two slender posts. */
+/**
+ * A shrine for one of the nine who stand along the outer wall: hollowed like a shell so that the figure has shadow behind it, a rayed halo at the height of the head, a cusped arch
+ * between carved pilasters, a sill of leaves, an eave with its little houses. The fifth, for Vishnu, is wider and taller and begins at the floor, and the others lead up to it.
+ */
 function alcove(c, f) {
-  const w = 2.3, m = f.l / 2, y0 = Y + 0.8, y1 = Y + 3.7, d = 0.5, a = m - w / 2, b = m + w / 2, seg = 10; f.hole(a, y0, b, y1)
-  // the back is hollowed like a shell, so that the work stands before shadow
-  c.patch((u, v) => { const q = -Math.cos(u * Math.PI); return f.at(m + (q * w) / 2, y0 + (y1 - y0) * v, -d * Math.sqrt(Math.max(0, 1 - q * q))) }, seg, 1, sandstone); for (const [y, up] of [[y0, 1], [y1, -1]]) floor(c, [...Array(seg + 1)].map((_, k) => { const q = -Math.cos((k / seg) * Math.PI); return f.xz(m + (q * w) / 2, -d * Math.sqrt(Math.max(0, 1 - q * q))) }), [], y, sandstone, up)
-  for (const s of [-1, 1]) { pilaster(c, f, m + s * (w / 2 + 0.15), y0 - 0.02, y1 + 0.05, 0.24, 0.13, { kind: f.i % 3, seed: f.i + s }) }
-  run(c, f.round(a - 0.32, b + 0.32, 0), worn([[0, y0 - 0.02], [0.17, y0 - 0.02], [0.17, y0 - 0.12], [0.1, y0 - 0.2], [0.1, y0 - 0.5], [0, y0 - 0.55]].reverse(), 0.014, 1), { step: 1.2, rough: 0.006, ends: false, band: { name: 'creeper', y0: y0 - 0.49, y1: y0 - 0.21, raise: 0 } })
-  eave(c, f, a - 0.34, b + 0.34, y1 + 0.34, 0.42, { near: true, seed: f.i })
-  for (let k = 0; k < 2; k++) { const u = w * [0.42, 0.24][k], y = y1 + 0.46 + k * 0.17; if (y + 0.17 < TOP - 0.88) run(c, f.round(m - u, m + u, 0), worn([[0, y - 0.02], [0.15, y], [0.15, y + 0.07], [0.09, y + 0.15], [0, y + 0.17]], 0.012, 1), { step: 9, ends: false }) }
+  const lord = f.lord, w = lord ? 3.0 : 2.3, m = f.l / 2, y0 = Y + (lord ? 0.3 : 0.8), y1 = Y + (lord ? 4.12 : 3.72), d = 0.5, a = m - w / 2, b = m + w / 2, seg = 12, post = lord ? 0.4 : 0.3; f.hole(a, y0, b, y1)
+  c.patch((u, v) => { const q = -Math.cos(u * Math.PI); return f.at(m + (q * w) / 2, y0 + (y1 - y0) * v, -d * Math.sqrt(Math.max(0, 1 - q * q))) }, seg, 1, sandstone, { orn: (i, j) => [0.13 * f.i + (i / seg) * (w / 6.4), 0.1 + (j * (y1 - y0)) / 6.4, 14, 1] }); for (const [y, up] of [[y0, 1], [y1, -1]]) floor(c, [...Array(seg + 1)].map((_, k) => { const q = -Math.cos((k / seg) * Math.PI); return f.xz(m + (q * w) / 2, -d * Math.sqrt(Math.max(0, 1 - q * q))) }), [], y, sandstone, up)
+  // the halo: rays or petals round a plain disc, in the back of the shell
+  const hy = Y + (lord ? 2.72 : 2.72), hr = lord ? 0.92 : 0.62, n = lord ? 24 : [16, 12, 20][f.i % 3], back = (q) => -d * Math.sqrt(Math.max(0, 1 - ((2 * q) / w) ** 2)); c.patch((u, _, i, j) => { const t = u * Math.PI * 2, e = [0, 0.56, 0.6, 0.66, 0.7, 0.96, 1][j], q = hr * e * (j > 4 ? 0.9 + 0.1 * Math.cos(t * n) : 1), x = Math.sin(t) * q; return f.at(m + x, hy + Math.cos(t) * q, back(x) + [0.03, 0.03, 0.06, 0.06, 0.035, 0.05 + 0.02 * Math.cos(t * n), -0.02][j]) }, n * 2, 6, sandstone)
+  cusp(c, f.at(m, y0, 0.03), f.R, f.F, w + 0.02, y1 - y0 + 0.01, w * 0.9, y1 - y0 - w * 0.5, 0.15, sandstone, { foils: lord ? 9 : 7, rim: sandstone, both: true })
+  for (const s of [-1, 1]) pilaster(c, f, m + s * (w / 2 + post / 2 + 0.02), lord ? Y : y0 - 0.02, y1 + 0.05, post, 0.16, { kind: lord ? 2 : f.i % 3, seed: f.i + s })
+  const e = post + 0.08; if (!lord) run(c, f.round(a - e, b + e, 0), worn([[0, y0 - 0.02], [0.2, y0 - 0.02], [0.2, y0 - 0.12], [0.12, y0 - 0.18], [0.12, y0 - 0.56], [0.16, y0 - 0.6], [0.16, y0 - 0.68], [0, y0 - 0.72]].reverse(), 0.014, 1), { step: 1.2, rough: 0.006, ends: false, band: { name: 'ganas', y0: y0 - 0.55, y1: y0 - 0.19, raise: 0 } })
+  eave(c, f, a - e, b + e, y1 + 0.32, 0.44, { near: true, seed: f.i }); if (!lord) for (const k of [-1, 0, 1]) { const [x, z] = f.xz(m + k * w * 0.36, 0.03); house(c, x, z, y1 + 0.42, k ? 0.26 : 0.34, f.F, k ? 1 : 1.6) }
+}
+/** A square of a bay's ceiling to open upwards, as large as its walls leave room for; none in a small one. */
+function opened(q, az) {
+  const m = q.reduce((s, p) => [s[0] + p[0] / q.length, s[1] + p[1] / q.length], [0, 0]); let inside = false, room = 9; for (const [i, a] of q.entries()) { const b = q[(i + 1) % q.length], l = [b[0] - a[0], b[1] - a[1]], t = Math.max(0, Math.min(1, ((m[0] - a[0]) * l[0] + (m[1] - a[1]) * l[1]) / (l[0] ** 2 + l[1] ** 2))); room = Math.min(room, Math.hypot(a[0] + l[0] * t - m[0], a[1] + l[1] * t - m[1])); if (a[1] > m[1] !== b[1] > m[1] && m[0] < a[0] + (l[0] * (m[1] - a[1])) / l[1]) inside = !inside }
+  const r = Math.min(1.5, room - 0.3); return inside && r > 0.6 ? [45, 135, 225, 315].map((t) => { const g = ((az + t) * Math.PI) / 180; return [m[0] + r * Math.sin(g), m[1] - r * Math.cos(g)] }) : null
 }
 /** A way out to the court: cheeks through the rock with figures, its floor and ceiling, pillars, and what keeps one from falling. */
 function bay(c, b, i, W) {
@@ -52,13 +63,14 @@ function bay(c, b, i, W) {
   const wallLine = kind === 'balcony' ? [edge[0], on(P.COURT.r, az), edge[last]] : kind === 'fold' ? [edge[0], P.PROWS.includes(az) ? on(prow, az) : null, ...(P.PROWS.includes(az) ? [] : edge.slice(1, -1)), edge[last]].filter(Boolean) : [edge[0], edge[last]]
   // the bay's floor ends where the gallery's begins, piece for piece of its wall
   const seam = W.pieces.filter((f) => f.bay === b && !f.first).map((f) => on(W.r, f.a)), back = Math.hypot(seam.length ? seam[0][0] - h1[0] : 0, seam.length ? seam[0][1] - h1[1] : 0) > Math.hypot(seam.length ? seam.at(-1)[0] - h1[0] : 0, seam.length ? seam.at(-1)[1] - h1[1] : 0) ? [...seam].reverse() : seam
-  floor(c, [...edge, h1, ...back, h0], [], Y, paving, 1, true); floor(c, [...wallLine, h1, ...back, h0], [], top, ashlar, -1)
+  floor(c, [...edge, h1, ...back, h0], [], Y, limestone, 1, true)
+  const over = [...wallLine, h1, ...back, h0], sky = kind === 'window' ? null : opened(over, az); if (sky) coffer(c, sky, top, { kind: i % 2, seed: i }); floor(c, over, sky ? [sky] : [], top, ashlar, -1)
   // the cheeks: at the reader's left the one at the greater azimuth, for the reader stands in the gallery and looks out
   for (const [p, q, s] of [[h0, edge[0], 0], [edge[last], h1, 1]]) {
     const f = new Face(...(facing(p, q, b) ? [p, q] : [q, p])), k = i * 2 + s; if (f.l < 1) { f.wall(c, Y, top, ashlar); continue }
     pilaster(c, f, 0.26, Y, top - 0.36, 0.3, 0.12, { kind: k % 3, seed: k }); pilaster(c, f, f.l - 0.26, Y, top - 0.36, 0.3, 0.12, { kind: k % 3, seed: k + 1 })
     run(c, new Way([f.xz(f.l), f.xz(0)]), worn([[0, top - 0.42], [0.06, top - 0.4], [0.06, top - 0.14], [0.14, top - 0.08], [0.14, top]], 0.014, 1), { step: 1.6, rough: 0.006, ends: false, band: { name: 'creeper', y0: top - 0.395, y1: top - 0.145, raise: 0 } })
-    if (f.l > 2.3 && (kind === 'fold' ? k % 3 !== 2 : great && s === 0)) shrineNiche(c, f, f.l / 2, Y + 1.25, Math.min(1.0, f.l - 1.5), k % 2 ? STANDING_ONES[(k * 5 + 1) % 8] : SEATED[(k * 3) % 8], { deep: 0.32, gable: false, head: k % 3 ? 'cusp' : 'flat', seed: k, fine: 0.04, error: 0.014 }); else if (f.l > 1.4) for (const e of f.l > 2.3 ? [-0.32, 0.32] : [0]) vine(c, f, f.l / 2 + e, Y + 0.7, top - 0.7, 0.36, 0, k % 2 ? 'dancers' : 'vine-b', sandstone, hash(k + e)); f.wall(c, Y, top, ashlar, { step: 2.4 })
+    if (f.l > 2.3 && (kind === 'fold' ? k % 3 !== 2 : great && s === 0)) shrineNiche(c, f, f.l / 2, Y + 1.25, Math.min(1.0, f.l - 1.5), k % 2 ? STANDING_ONES[(k * 5 + 1) % 8] : SEATED[(k * 3) % 8], { deep: 0.32, gable: false, head: k % 3 ? 'cusp' : 'flat', seed: k, fine: 0.04, error: 0.014 }); else if (f.l > 1.4) { const w = f.l > 2.3 ? 1.12 : 0.56, h = Math.min(2.4, top - Y - 1.6); field(c, f, f.l / 2, Y + 0.75, w, h, 27, { part: [k % 2 ? 0.5 : 0, 0.03, w > 1 ? (k % 2 ? 1.5 : 1) : (k % 2 ? 1 : 0.5), 0.03 + h / 2.5] }) } f.wall(c, Y, top, ashlar, { step: 2.4 })
   }
   for (const [n, p] of pillars.entries()) post(c, p, Y, top, 0.24, i + n, az)
   if (kind === 'balcony') balcony(c, b, i, great, top); else {
@@ -134,7 +146,7 @@ function bridge(c) {
     const [px, pz] = B.pier, y = deck(z) - B.deck
     const pier = new Way([[-px, z - pz], [px, z - pz], [px, z + pz], [-px, z + pz]], true), foot = P.MONO.bed
     run(c, pier, worn([[0, foot], [0, -0.02], [0.18, 0], [0.18, 0.3], ...round(0.08, 0.4, 0.09, -80, 80, 3), [0.03, 0.52], [0, 0.6], [0, 2.3], [0.05, 2.34], [0.05, 2.7], [0, 2.74], [0, y - 1.15], [0.06, y - 1.1], [0.06, y - 0.98], [0.14, y - 0.92], [0.14, y]], 0.016, 1), { step: 0.4, rough: 0.012, seed: i, band: { name: 'creeper', y0: 2.36, y1: 2.68, raise: 0 } })
-    for (const g of pier.legs) { const f = new Face(g.b, g.a); vine(c, f, f.l / 2, 0.75, 2.2, f.l * 0.6, 0, i ? 'vine-a' : 'vine-b', sandstone, i * 0.4); vine(c, f, f.l / 2, 2.85, y - 1.25, f.l * 0.6, 0, 'dancers', sandstone, i * 0.3 + 0.2) }
+    for (const g of pier.legs) { const f = new Face(g.b, g.a); vine(c, f, f.l / 2, 0.75, 2.2, f.l * 0.6, 0, i ? 'vine-a' : 'vine-b', sandstone, i * 0.4); vine(c, f, f.l / 2, 2.85, y - 1.25, f.l * 0.6, 0, 'vine-c', sandstone, i * 0.3 + 0.2) }
     // three reaching out along the bridge, one above the other, and one to each side
     for (const s of [-1, 1]) { for (const [j, [d, h]] of [[0.95, 0.95], [1.75, 0.6], [2.6, 0.3]].entries()) bracket(c, { at: (q, h1, e) => [s * q, h1, z + s * (pz + e)] }, 0, deck(z + s * d) - B.deck + 0.02, 0.3 - j * 0.04, d, h, {}); bracket(c, { at: (q, h1, e) => [s * (px + e), h1, z - s * q] }, 0, y + 0.02, 0.2, w - px - 0.05, 0.6, {}) }
   }

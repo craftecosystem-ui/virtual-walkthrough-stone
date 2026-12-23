@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Engine } from '../engine/engine'
 import { get, set, subscribe, useStone, type Tier } from '../engine/state'
 import { speakIn, langInLink, tr, useT } from '../i18n'
-import { MEANT, STATION_BY_ID } from '../world/plan'
+import { MEANT, STATION_BY_ID, ZONES, type ZoneId } from '../world/plan'
 import { liveExists, openLive } from '../live-visitors/live'
 import { HuntWatch } from '../games/hunt/HuntSection'
 import { LiveSection, LiveWatch } from '../live-visitors/Panels'
@@ -119,6 +119,14 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
   // choices that belong to the whole document: clay's stylesheet reads them there
   useEffect(() => { const h = document.documentElement, was = h.lang; h.lang = lang; return () => { h.lang = was } }, [lang])
   useEffect(() => { const c = document.documentElement.classList; c.toggle('a11y-contrast', prefs.contrast); c.toggle('a11y-large', prefs.large); c.toggle('a11y-reduce-motion', prefs.still); return () => c.remove('a11y-contrast', 'a11y-large', 'a11y-reduce-motion') }, [prefs.contrast, prefs.large, prefs.still])
+  // the rooms' names on the boards beside their doors, once the letters they are cut in are there
+  const built = phase !== 'loading'
+  useEffect(() => {
+    const el = host.current, signs = current()?.signs; if (!built || !el || !signs) return
+    let on = true; const w = tr(), cut = getComputedStyle(el).getPropertyValue('--cut').trim() || 'serif', name = (z: ZoneId) => w.room(z).name
+    void document.fonts.load(`600 60px ${cut}`, ZONES.map((z) => name(z.id)).join(' ')).catch(() => []).then(() => { if (on) signs.write(name, cut) })
+    return () => { on = false }
+  }, [t, built, tier, round])
   // the door stays a moment longer than the wait for it, to fade
   const outside = phase === 'loading' || phase === 'ready', [door, setDoor] = useState(true)
   useEffect(() => { const k = setTimeout(() => setDoor(outside), outside ? 0 : 1150); return () => clearTimeout(k) }, [outside])
