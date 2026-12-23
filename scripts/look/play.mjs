@@ -85,7 +85,7 @@ try {
   // moments to have again, asked for as a visitor does: help, then a button
   for (const [name, hour, there] of [['Pigeons in the court', 'day', (q) => q.z > 30 && q.z < 40 && q.up === 0 && q.flock[1] === 30], ['Evening in the Nave', 'gold', (q) => q.x > 40 && q.x < 52], ['Behind the great fall', 'day', (q) => q.z < -166], ['The Rim at sunset', 'gold', (q) => q.y > 8], ['The flight in', 'day', null]]) {
     await p.keyboard.press('h'); await wait(900); const hit = await p.evaluate((n) => { const q = [...document.querySelectorAll('.st-again li')].find((k) => k.firstChild.textContent === n)?.querySelector('button'); q?.click(); return !!q }, name)
-    await wait(there ? 7500 : 2500); const at = await p.evaluate(() => { const m = window.__museum, s = m.store.getState(), v = m.engine.visitor.pos; return { x: v.x, y: v.y, z: v.z, up: m.engine.life.aloft, flock: m.engine.life.where, hour: s.hour, playing: m.engine.film.playing } })
+    await wait(there ? 7500 : 2500); if (there) await p.waitForFunction(() => !window.__museum.engine.flight, { timeout: 25000, polling: 200 }).catch(() => {}); if (there) await wait(700); const at = await p.evaluate(() => { const m = window.__museum, s = m.store.getState(), v = m.engine.visitor.pos; return { x: v.x, y: v.y, z: v.z, up: m.engine.life.aloft, flock: m.engine.life.where, hour: s.hour, playing: m.engine.film.playing } })
     say(hit && at.hour === hour && (there ? there(at) && !at.playing : at.playing), `again: ${name}`, JSON.stringify(at)); await shot('7-' + name.toLowerCase().replaceAll(' ', '-'))
   }
   await p.close()
