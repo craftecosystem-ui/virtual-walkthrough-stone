@@ -16,7 +16,6 @@ uniform vec3 uW;uniform vec3 uSunCol;uniform vec3 uGoldCol;uniform vec3 uSky;uni
 uniform vec4 uWater;uniform vec4 uSimBox;uniform sampler2D uSim;uniform float uRain;uniform vec4 uTorch;
 uniform mat4 uShD;uniform mat4 uShG;uniform sampler2DShadow uMapD;uniform sampler2DShadow uMapG;uniform sampler2DArray uSkyT;
 const vec3 SUN_D=${v3(SUN_DAY)};const vec3 SUN_G=${v3(SUN_GOLD)};const vec3 BEAM=${v3(NAVE_BEAM)};const float PI=3.14159265;
-float ign(vec2 p){p+=5.588238*floor(mod(uTime*60.,64.));return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 /** The photographed sky, turned so its sun stands where the shadows say it does. */
 vec3 skyAt(vec3 d,float lod){float a=atan(d.x,-d.z)/6.2831853;float v=clamp(acos(clamp(d.y,-1.,1.))/1.5707963,0.,.985);vec3 c=vec3(0.);
 if(uW.x>.003){vec3 q=textureLod(uSkyT,vec3(a-(${f(Math.atan2(SUN_DAY[0], -SUN_DAY[2]) / (2 * Math.PI))})+${f(skies.day.u)},v,0.),lod).rgb;c+=pow(q,vec3(2.4))*vec3(.90,1.05,.97)*${f(skies.day.range)}*uSkyK.x*uW.x;}
@@ -34,14 +33,20 @@ float net(vec2 p,float t){vec2 q=mod(p,6.2831853)-250.,i=q;float c=1.;for(int n=
 float gather(vec3 w,vec3 l){float d=under(w);if(d<=0.)return 1.;vec2 p=w.xz+l.xz/max(l.y,.3)*d*.72;float k=smoothstep(0.,.6,d),c=net(p*1.9,uTime*.75)*1.7+net(p*1.2+2.,uTime*.55)*1.0;
 vec2 u=(p-uSimBox.xy)/(2.*uSimBox.z)+.5;if(uSimBox.z>0.&&abs(${f(0)}+w.y+d-uSimBox.w)<.1){float e=.012,h=textureLod(uSim,u,0.).r;c-=(textureLod(uSim,u+vec2(e,0.),0.).r+textureLod(uSim,u-vec2(e,0.),0.).r+textureLod(uSim,u+vec2(0.,e),0.).r+textureLod(uSim,u-vec2(0.,e),0.).r-4.*h)*9.;}
 return mix(1.,max(0.,.62+c),k)*exp(-d*.06);}
-float shadowOf(sampler2DShadow m,mat4 M,vec3 w,vec3 n,vec3 l){float c=dot(n,l);if(c<=0.)return 0.;vec4 q=M*vec4(w+n*(.07+.15*(1.-c)),1.);vec3 p=q.xyz*.5+.5;if(any(lessThan(p,vec3(0.)))||any(greaterThan(p,vec3(1.))))return 1.;
-float a=ign(gl_FragCoord.xy)*6.2831,s=0.;
+/** A shadow's edge, five texels wide and perfectly smooth: a tent over the map, weighed so that nine looks do for twenty-five. No noise, so nothing in it can crawl. */
+float soft(sampler2DShadow m,vec3 p){vec2 z=vec2(textureSize(m,0)),q=p.xy*z+.5,b=floor(q),f=q-b;b=(b-.5)/z;
 #if LITE
-const int NS=4;
+vec2 w0=3.-2.*f,w1=1.+2.*f,u0=((2.-f)/w0-1.)/z,u1=(f/w1+1.)/z;
+return (w0.x*w0.y*textureLod(m,vec3(b+vec2(u0.x,u0.y),p.z),0.)+w1.x*w0.y*textureLod(m,vec3(b+vec2(u1.x,u0.y),p.z),0.)+w0.x*w1.y*textureLod(m,vec3(b+vec2(u0.x,u1.y),p.z),0.)+w1.x*w1.y*textureLod(m,vec3(b+vec2(u1.x,u1.y),p.z),0.))/16.;
 #else
-const int NS=10;
+vec2 w0=4.-3.*f,w2=1.+3.*f,u0=((3.-2.*f)/w0-2.)/z,u1=((3.+f)/7.)/z,u2=(f/w2+2.)/z;float s=0.;
+s+=w0.x*w0.y*textureLod(m,vec3(b+vec2(u0.x,u0.y),p.z),0.)+7.*w0.y*textureLod(m,vec3(b+vec2(u1.x,u0.y),p.z),0.)+w2.x*w0.y*textureLod(m,vec3(b+vec2(u2.x,u0.y),p.z),0.);
+s+=7.*(w0.x*textureLod(m,vec3(b+vec2(u0.x,u1.y),p.z),0.)+7.*textureLod(m,vec3(b+u1,p.z),0.)+w2.x*textureLod(m,vec3(b+vec2(u2.x,u1.y),p.z),0.));
+s+=w0.x*w2.y*textureLod(m,vec3(b+vec2(u0.x,u2.y),p.z),0.)+7.*w2.y*textureLod(m,vec3(b+vec2(u1.x,u2.y),p.z),0.)+w2.x*w2.y*textureLod(m,vec3(b+vec2(u2.x,u2.y),p.z),0.);return s/144.;
 #endif
-for(int i=0;i<NS;i++){float t=a+float(i)*2.39996,r=sqrt((float(i)+.5)/float(NS))*.00042;s+=textureLod(m,p+vec3(cos(t)*r,sin(t)*r,0.),0.);}s/=float(NS);return s>0.?s*gather(w,l):0.;}
+}
+float shadowOf(sampler2DShadow m,mat4 M,vec3 w,vec3 n,vec3 l){float c=dot(n,l);if(c<=0.)return 0.;vec4 q=M*vec4(w+n*(.07+.15*(1.-c)),1.);vec3 p=q.xyz*.5+.5;if(any(lessThan(p,vec3(0.)))||any(greaterThan(p,vec3(1.))))return 1.;
+float s=soft(m,p);return s>0.?s*gather(w,l):0.;}
 /** Evening light through the nave's horseshoe window, worked out exactly rather than from a map. */
 float naveBeam(vec3 w){float t=(${f(COURT.x)}-w.x)/BEAM.x;vec2 q=w.yz+BEAM.yz*t-vec2(${f(NAVE.windowY)},${f(NAVE.zc)});return w.x>${f(NAVE.x0 - 5)}?.12*smoothstep(${f(NAVE.windowR + 0.5)},${f(NAVE.windowR - 1.1)},length(q)):0.;}
 /** Daylight through the hall's carved screens: the lattice itself is the mask, softer the further it has fallen. */
@@ -286,7 +291,7 @@ if(uW.x+uW.z>.01){float s=shadowOf(uMapD,uShD,vW,gN,SUN_D);if(s>0.){s*=mix(.25,1
 if(uW.y>.01){float inN=step(${f(COURT.x + 1.5)},vW.x);float s=inN>.5?naveBeam(vW):shadowOf(uMapG,uShG,vW,gN,SUN_G);vec3 l=inN>.5?BEAM:SUN_G;if(s>0.){s*=mix(.25,1.,smoothstep(.1,.6,ao));col+=A*uGoldCol*s*max(dot(N,l),0.);sp+=uGoldCol*s*ggx(N,V,l,rough);}}
 vec3 jl;float j=jali(vW,jl);col+=A*j*max(dot(N,jl),0.)*(uSunCol*.5+uGoldCol*.8+uSky*.3);
 if(uLampOn>.0001){ // the visitor's own lamp, on top of the room's light: this one casts real shadows
-vec3 l=uLampP-vW;float d2=dot(l,l);l/=sqrt(d2);vec4 q=uLampM*vec4(vW+gN*.008,1.);vec3 p=q.xyz/q.w*.5+.5;p.z-=.0005;float s=0.;for(int i=0;i<10;i++){float a=float(i)*2.39996+ign(gl_FragCoord.xy)*6.28,r=sqrt((float(i)+.5)/10.)*.0032;s+=textureLod(uLampS,p+vec3(cos(a)*r,sin(a)*r,0.),0.);}s*=.1;
+vec3 l=uLampP-vW;float d2=dot(l,l);l/=sqrt(d2);vec4 q=uLampM*vec4(vW+gN*.008,1.);vec3 p=q.xyz/q.w*.5+.5;p.z-=.0005;float s=soft(uLampS,p);
 vec3 lc=vec3(1.,.66,.36)*7.*uLampOn/(d2+.6);col+=A*lc*s*max(dot(N,l),0.);sp+=lc*s*ggx(N,V,l,rough)*cav;}
 if(uTorch.w>0.){vec3 tl,tc=torch(vW,tl)*mix(.35,1.,smoothstep(.1,.6,ao));col+=A*tc*max(dot(N,tl),0.);sp+=tc*ggx(N,V,tl,rough)*cav;}
 float fr=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(N,V),0.),5.);if(uCubeOn>.5)sp+=textureLod(uCube,reflect(-V,N),rough*6.5).rgb*fr*cav;
