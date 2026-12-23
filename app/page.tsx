@@ -51,7 +51,7 @@ const FEATURES: Feature[] = [
 ]
 const STEPS = [
   { title: 'Open it', body: 'It runs in any modern browser, on a laptop, tablet or phone. Nothing to install.' },
-  { title: 'Look and walk', body: 'Click, then move the mouse to look. W A S D or the arrow keys walk, Shift runs, Space jumps. On a phone, use the ring and drag.' },
+  { title: 'Look and walk', body: 'Drag to look round, and click the floor to walk there. W A S D or the arrow keys walk, Shift runs, Space jumps. On a phone, use the ring and drag.' },
   { title: 'Find your way', body: 'The plan in the corner shows the whole mountain, or only what is round you. Choose a room on it and you are flown there. M hides or shows it, and H shows every control.' },
   { title: 'Bring a headset', body: 'Where the browser offers one, the whole mountain opens at true scale: point to walk, pull the trigger to read about a work.' },
 ]

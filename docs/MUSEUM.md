@@ -205,11 +205,12 @@ What is downloaded, and when:
 | File | All works | When |
 |---|---:|---|
 | `<id>.far.glb`, light copy | 20 MB | on the loading screen |
-| `<id>.glb`, close copy | 104 MB | on the loading screen; on Low, as one walks |
+| `<id>.glb`, close copy | 104 MB | the first rooms on the loading screen, the others in the background, nearest room first; on Low, as one walks |
 | `<id>.full.glb`, every triangle of the scan | 750 MB | as one comes near on Medium and High, and when a work is opened |
 
-With the browser's data saver on, only the far copies of the first rooms come beforehand and the rest arrives as one walks. A file that fails is asked for again when
-its work is met.
+The order is kept by `engine/rooms.ts`: it is asked again before every file, so it turns with the visitor. Only the order differs; no file is made smaller. A jump to
+another room stays dark until all that is seen from there stands in it (`whole` in `engine.ts`, `cut()` in `ui/session.ts`), for 25 seconds at most. With the browser's data
+saver on, close copies arrive as one walks. A file that fails is asked for again when its work is met. `scripts/look/rooms.mjs` checks all this in a browser.
 
 ## Demonstrations, games and the passport
 

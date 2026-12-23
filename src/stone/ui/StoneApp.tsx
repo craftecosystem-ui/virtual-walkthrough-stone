@@ -39,6 +39,7 @@ const handle = (e: Engine): Handle => ({
 })
 const hasGL = () => { try { const g = document.createElement('canvas').getContext('webgl2'); g?.getExtension('WEBGL_lose_context')?.loseContext(); return !!g } catch { return false } }
 const report = (e: unknown, stage: string) => void import('../../museum/utils/errorReporter').then((m) => m.reportError(e, { extra: { stage } })).catch(() => {})
+if (typeof window !== 'undefined') void import('../../museum/utils/errorReporter').then((m) => m.installErrorReporting()).catch(() => {})
 /** Where to stand again when the picture quality changes and the museum is loaded afresh. */
 let back: { x: number; y: number; z: number; yaw: number; pitch: number } | null = null
 
