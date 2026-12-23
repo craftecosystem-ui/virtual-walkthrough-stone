@@ -236,7 +236,7 @@ export const NORTH_LAMPS: Lit[] = [
 /** Oil lamps along the edges of the upper four tiers, clear of the stairs and of the water that runs down between them. */
 export const TIER_DIYAS: Vec3[] = TIERS.slice(0, 4).flatMap((s, t) => {
   const q = swell(outline(s).rings()[0], 0.35), tops = byTier[t], out: Vec3[] = []
-  q.forEach((a, i) => { const b = q[(i + 1) % q.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 1.35)); for (let k = 0; k < n; k++) { const f = (k + 0.5) / n, x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f; if ((z > C2[1] && Math.abs(x) < WELL.stair + 0.5) || (z < C2[1] && Math.abs(x) < 4.4) || tops.some((c) => c.top.holds(x, z, -0.55)) || (t && strips.some((c) => c.c.tier === t - 1 && c.way.holds(x, z, -0.2)))) continue; out.push([x, -t * WELL.tierH, z]) } })
+  q.forEach((a, i) => { const b = q[(i + 1) % q.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 1.1)); for (let k = 0; k < n; k++) { const f = (k + 0.5) / n, x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f; if ((z > C2[1] && Math.abs(x) < WELL.stair + 0.5) || (z < C2[1] && Math.abs(x) < 4.4) || tops.some((c) => c.top.holds(x, z, -0.55)) || (t && strips.some((c) => c.c.tier === t - 1 && c.way.holds(x, z, -0.2)))) continue; out.push([x, -t * WELL.tierH, z]) } })
   return out
 })
 
