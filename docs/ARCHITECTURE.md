@@ -134,7 +134,7 @@ the studio's records go on working.
 |---|---|
 | Moat, wading and swimming | an eight-pointed star of the same depth and width; the mason's mark under water stays in it |
 | Bridge over the moat | where it is |
-| Two thin falls and their bowls | 1.5 m further north, in two folds of the star |
+| Two thin falls and their bowls | one step in from the two folds either side of the north point, within a metre of where they are |
 | The great fall, the ledge, the way behind, the dive | same height and ledge; lip to deep water 20.8 m, as today; the water still runs from the terrace into the pool |
 | Pool: swimming, diving, fish, light on the bed | same surface and bed; star-shaped |
 | Map of India with its states | on the flat, north-facing wall left of the entrance (9.85 m for a map 8.4 m wide). **The outline is `indiaGeometry.ts`, not redrawn, not touched** |
@@ -411,28 +411,30 @@ noise, and dirt, water and wear come from the baked occlusion and the height abo
 | Standing in | Today | New plan | | Standing in | Today | New plan |
 |---|---:|---:|---|---|---:|---:|
 | Cleft | 750,384 | 600,000 | | Workshop | 569,720 | 543,000 |
-| Court | 1,113,108 | 771,000 | | Bazaar | 569,720 | 637,000 |
+| Court | 1,113,108 | 893,000 | | Bazaar | 569,720 | 637,000 |
 | Sanctum | 514,994 | 525,000 | | Descent | 1,379,156 | 669,000 |
 | Hall | 882,850 | 903,000 | | Reliefs | 657,762 | 602,000 |
 | Nave | 583,240 | 642,000 | | Colossus | 565,854 | 467,000 |
 | White Gallery | 583,240 | 618,000 | | Star Chamber | 476,802 | 307,000 |
 | Ambulatory | – | 769,000 | | Upper Walk | – | 547,000 |
 
-Five places come out up to 12 % above their own figure of today, because the court is now seen from them through the ring. The court needs a lighter version for doors and windows; with it at half, all five are below. **Rule: with carving, no place may draw more than 1.1 million**, two thirds of today's worst.
+Which rooms are in sight from where was judged from the plan, room by room, and not computed; the first carved stage must measure it. Five places come out up to 12 % above their own figure of today, because the court is now seen from them through the ring. The court needs a lighter version for doors and windows; with it at half, all five are below. **Rule: with carving, no place may draw more than 1.1 million**, two thirds of today's worst.
 That leaves the carving 200,000 to 600,000 triangles in each view: some twelve pillars at full detail, thirty at the middle one, and the bands near at hand. Carving kit on disk: about 420,000 triangles, 2 to 3 MB, and six sheets of heights and normals, about 15 MB, loaded with the rooms that use them.
 
 ### Light
 
 | | |
 |---|---|
-| Surface | 35,000 m² at 5 cm, 16,000 at 10 cm, 46,000 at 25 cm |
-| Texels, a quarter lost to packing | 20.5 million, 4.9 sheets of 2048 × 2048 |
-| Graphics memory, both textures, compressed, with smaller copies | 55 MB for everything, 34 MB for the largest view |
-| Files | at most 55 MB for all rooms, before packing, fetched room by room: some 1.5 to 8 MB each. The light at the corners (4 of 24 bytes) then goes |
-| World folder | 54 MB today; about 110 to 125 MB in all, of which a visitor fetches only the rooms walked to |
-| Bake | about 12 times the points and twice the rays: some 3 hours on one 4-core [GitHub machine](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), 17 to 30 minutes for the slowest of six to ten jobs side by side, plus gathering. The [limit is 6 hours a job](https://docs.github.com/en/actions/reference/limits) |
+| Surface | 167,000 m²: 65,000 at 5 cm, 26,000 at 10 cm, 76,000 at 25 cm |
+| Texels, a quarter lost to packing | 37 million, 9 sheets of 2048 × 2048 |
+| Graphics memory, both textures, compressed, with smaller copies | 100 MB for everything, 70 MB for the largest view |
+| Files | at most 100 MB for all rooms, before packing, fetched room by room: 1 to 10 MB for most, some 23 MB each for the court and the well. The light at the corners (4 of 24 bytes) then goes |
+| World folder | 54 MB today; up to about 170 MB in all, of which a visitor fetches only the rooms walked to |
+| Bake | about 23 times the points and twice the rays: some 5¼ hours on one 4-core [GitHub machine](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), too near the [limit of 6 hours a job](https://docs.github.com/en/actions/reference/limits), so it must be split. With one job for each room the slowest, the court, takes some 70 minutes, plus gathering |
 
-The bake estimate scales today's 3½ minutes on 8 threads and assumes time grows evenly with rays. Bounces read one another's results between rooms, so jobs trace and save hits alone and one last job adds up the bounces; its memory (16 GB on those machines) must be tried first. If time or size is too high, 7 cm in place of 5 halves both.
+The bake estimate scales today's 3½ minutes on 8 threads and assumes time grows evenly with rays. Bounces read one another's results between rooms, so jobs trace and save hits alone and one last job adds up the bounces; its memory (16 GB on those machines) must be tried first. The surface includes pillars, steps, arches and the tower: floors, walls and ceilings alone were multiplied by what the same sum misses in today's rooms (2.8 in the court, 2.7 in the well, 2.1 in the hall, 1.5 in the White Gallery). It is on the high side, because much of the tower is out of reach and needs less than 5 cm.
+
+**Try 5 and 7 cm on one room first.** At 7 cm everything falls by about four tenths: 21 million texels, some 60 MB, 3 hours of machine time. Both are far finer than the light of today. If the two cannot be told apart at walking distance, take 7.
 
 **Fluid on an integrated chip.** Fewer triangles in the worst view than today, two more texture reads per pixel, three fewer corner values. The texture reads are the risk: 16 texture units is all that WebGL 2 promises, and the stone shader must be counted against it. Measure on the integrated laptop chip before the first release, with `scripts/look/shoot.mjs`, and do not ship a stage that is slower than the one before.
 
@@ -486,5 +488,5 @@ the square one.) Rooms with one way in go from eight today to five, five, two an
 3. **The evening beam in the Nave** is painted at 7.2°, not the sun's 19.1°. Keep? *Recommended: yes. It is the room's identity.*
 4. **194 steps to the Rim** on foot, or the present instant door? *Recommended: both.*
 5. **Where is it baked?** *Recommended: on GitHub's machines, one job for each group of rooms, so that no laptop is needed.*
-6. **A larger download**, up to about 125 MB in all, room by room. *Recommended: accept, with a smaller set of light maps on the lightest setting.*
+6. **A larger download**, up to about 170 MB in all, room by room (about 130 at 7 cm). *Recommended: accept, with a smaller set of light maps on the lightest setting.*
 7. **A film already published from the studio** would fly through rock after stage 3. *Recommended: re-route the built-in film with each stage and set a published one aside, not delete it, until a curator has checked it.*

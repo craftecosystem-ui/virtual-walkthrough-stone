@@ -21,6 +21,8 @@ const box = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]
 export const C1 = [0, P.MONO.z], CH = [0, -83], C2 = [0, -154]
 export const COURT = { R: 42, turns: 4, wall: 36, /** points with no door: their north-facing sides carry the map of India and the partners' slab */ shut: [135, 225] }
 export const MOAT = { out: 15 * Math.SQRT2, in: 10.5 * Math.SQRT2, water: P.MONO.water, bed: P.MONO.bed }
+/** The two thin falls run off the first folds either side of the north point, into bowls a step in front of them. */
+export const COURT_FALLS = [-11.25, 11.25].map((a) => at(C1, 33.4, a))
 export const RING = { r0: 43.5, r1: 49.5, h: 6.4, up: 8.2, uh: 5.6 }
 export const HALL = { r: 27, h: 11, rings: [[12, 8.8], [20, 15.4], [32, 22.2]], dome: 8.1, crown: 17.6, wells: 18.8 }
 export const WELL = { R: 30, turns: 2, inset: 2.8, tiers: 5, tierH: 3, r0: 35, r1: 41, h: 9, wall: 17, water: P.WELL.water, bed: P.WELL.bed, stair: 2.6, run: 21, lip: 46 }
@@ -29,6 +31,8 @@ export const NAVE = { x0: 52, x1: 108, zc: C1[1] - COURT.R * Math.cos(rad(67.5))
 export const MARBLE = { r0: 55.5, r1: 68.5, a0: 250, a1: 300, h: 10 }, DOME = { c: at(C1, 64, 309), r: 10 }
 export const WING = { t0: 53, t1: 89, half: 8, h: 8.6, work: 125, shop: 235 }
 export const RELIEF = { r0: 45, r1: 57, a0: 40, a1: 112, bays: 9, h: 8.6 }
+/** Flat faces for carved panels: [radius, azimuth of its middle], every bay of both walls that no door cuts. Found from DOORS, below. */
+export const panelBays = () => [RELIEF.r0, RELIEF.r1].flatMap((r) => [...Array(RELIEF.bays)].map((_, b) => [r, RELIEF.a0 + ((b + 0.5) * (RELIEF.a1 - RELIEF.a0)) / RELIEF.bays]).filter(([, a]) => r === RELIEF.r1 || !DOORS.some((d) => { if (![d.a, d.b].includes('frieze') || ![d.a, d.b].includes('stepwell')) return false; const c = (Math.atan2(d.q[0] - C2[0], C2[1] - d.q[1]) * 180) / Math.PI; return Math.abs(((c - a + 540) % 360) - 180) < (RELIEF.a1 - RELIEF.a0) / RELIEF.bays / 2 + (Math.atan(d.w / 2 / r) * 180) / Math.PI })))
 export const ANTE = { c: [49, -113], r: 5, h: 5 }
 export const COL = { x0: 58, x1: 92, back: 98, zc: -113, half: 14, niche: 8.2, nicheH: 19, base: 88.5, baseH: 1.6, tall: 15 }
 export const STAR = { c: at(C2, 57, 245), r: 12 }
@@ -81,7 +85,7 @@ export const DOORS = [
   door('lotus', 'marble', at(C1, 72.2, 257), at(C1, 68, 257), 3, 4.6), door('ring', 'marble', at(C1, 49, 270), at(C1, 56, 270), 6, 6.4),
   door('marble', 'dome', at(C1, 62, 299), [DOME.c[0] - 1.6, DOME.c[1] + 7], 7.4, 9), door('dome', 'moon', [-43, -50.6], [-38, -55.2], 3.2, 4.6),
   door('moon', 'star', [-34.4, -118.4], [-42.2, -123.6], 3.2, 4.6), door('star', 'stepwell', at(C2, 45.8, 245), at(C2, 40.4, 245), 3.8, 4.6),
-  door('stepwell', 'frieze', at(C2, 40.4, 47), at(C2, 46, 47), 3.8, 4.6), door('stepwell', 'frieze', at(C2, 40.4, 98), at(C2, 46, 98), 3, 4.6),
+  door('stepwell', 'frieze', at(C2, 40.4, 44), at(C2, 46, 44), 3.8, 4.6), door('stepwell', 'frieze', at(C2, 40.4, 100), at(C2, 46, 100), 3, 4.6),
   door('frieze', 'ante', at(C2, 50.4, 110.4), [48.7, -116.4], 4.4, 4.6), door('ante', 'colossus', [53.2, COL.zc], [58.4, COL.zc], 5, 5), door('ante', 'dawn', at(CH, 54, 58.5), at(CH, 48.4, 58.5), 3, 4.6),
   door('colossus', 'dawn', [58.6, -102.6], [47.4, -98.6], 3, 4.6),
   ...CELLS.map((a, k) => door('stepwell', `cell${k + 1}`, at(C2, 40.6, a), at(C2, 42.8, a), 1.5, 2.4)),
@@ -157,7 +161,7 @@ const ringAt = (a, r = 46.5) => at(C1, r, a), hop = (c, r, a0, a1) => arc(c, r, 
 /** The day's walk, sunwise round the tower and round the well. `n` marks the turns that docs/ARCHITECTURE.md describes. */
 export const ROUTE = [
   ...[...Array(17)].map((_, k) => { const z = 130 - k * 5; return [P.cleftX(z), z] }), [0, 46.5], [0, 34], [0, 14], [0, 0.8], [0, 14], [-10, 27], at(C1, 40, 202.5), ringAt(202.5), ...hop(C1, 46.5, 205, 235), W2(56, 0), W2(70, 0), W2(78.5, 2), W2(78.5, 13), at(C1, 76, 257), at(C1, 66, 257), ...hop(C1, 62, 259, 296),
-  [DOME.c[0], DOME.c[1] + 6], [-43, -50.6], [-38.6, -56], ...hop(CH, 40, 316, 272), at(CH, 24, 270), [0, -83], [0, -106], [0, -118], [0, -124], [0, -146], [0, -124], ...hop(C2, 37.6, 182, 242), at(C2, 50, 245), at(C2, 38, 247), ...hop(C2, 38.4, 252, 407), at(C2, 47.5, 47), ...hop(C2, 51, 50, 108), [48.7, -117], [49, -113], [58, -113], [80, -113], [60, -103.2], [46, -98], ...hop(CH, 40, 66, 140),
+  [DOME.c[0], DOME.c[1] + 6], [-43, -50.6], [-38.6, -56], ...hop(CH, 40, 316, 272), at(CH, 24, 270), [0, -83], [0, -106], [0, -118], [0, -124], [0, -146], [0, -124], ...hop(C2, 37.6, 182, 242), at(C2, 50, 245), at(C2, 38, 247), ...hop(C2, 38.4, 252, 404), at(C2, 47.5, 44), ...hop(C2, 51, 47, 108), [48.7, -117], [49, -113], [58, -113], [80, -113], [60, -103.2], [46, -98], ...hop(CH, 40, 66, 140),
   at(C1, 53, 36), ringAt(36), ...hop(C1, 46.5, 40, 70), [54, NAVE.zc], [97, NAVE.zc], [97, 6], [90, 10], W1(86, 12), W1(86, 5), W1(70, 0), W1(54, 0), ringAt(125), ...hop(C1, 46.5, 128, 146),
 ]
 /** The upper half of it, one storey up: round the court, over the cleft, across to the tower, and to the Rim. */

@@ -28,12 +28,12 @@ For an integrated laptop chip, from what was measured or decided in stone. A new
 |---|---|
 | Triangles drawn from any one place | 1.1 million at most; stone's first plan had 1.6 |
 | Triangles of a room, without close carving | 50,000 to 250,000; a great court 400,000 |
-| Light maps | about 20 million texels for 100,000 m² of surface at the sizes above; two compressed textures, some 55 MB of graphics memory if all were loaded, 35 for one view |
+| Light maps | about 37 million texels for 167,000 m² of surface at the sizes above; two compressed textures, some 100 MB of graphics memory if all were loaded, 70 for one view. 7 cm in place of 5 saves four tenths |
 | Texture reads | WebGL 2 promises 16 textures in a shader. Count before adding |
 | Download before one can walk | the first room only; the rest while one walks |
 | Bake | free public runners have 4 cores and 16 GB, and 6 hours a job. Split by room |
 
-These light-map figures are estimates made for stone's second plan. Replace them when they have been measured.
+These light-map figures are estimates made for stone's second plan. Floors, walls and ceilings are only a third to two thirds of the surface: pillars, steps and arches are the rest, and were forgotten in the first count. Replace them when they have been measured.
 
 **The plan is the best way to save.** Curves, screens, turns and low rooms that hold back views also keep triangles from being drawn. For every place list the rooms that can be in sight, add them up, and mend the plan where the sum is worst. Give large courts a light version for
 when they are only seen through a door.
