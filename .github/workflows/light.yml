@@ -1,0 +1,94 @@
+# For a branch named look/light…: bakes one room's light point by point on runners, then photographs and measures the room beside the
+# museum as it was (the commit in .github/light-before). Nothing here deploys, and no secret is used.
+# Words in the name: "only" leaves the bake out and measures what is committed; "draft" bakes with few rays.
+name: light
+
+on:
+  push:
+    branches: ['look/light**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: light-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bake:
+    if: ${{ !contains(github.ref_name, 'only') }}
+    name: hall at ${{ matrix.cm }} cm
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { cm: [5, 7] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      # the packer of textures for the graphics chip, kept outside the repository
+      - run: |
+          curl -fsSL -o /tmp/ktx.deb https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.deb
+          echo "$(curl -fsSL https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.deb.sha1 | cut -c1-40)  /tmp/ktx.deb" | sha1sum -c
+          sudo dpkg -i /tmp/ktx.deb && ktx --version
+      - run: npx tsx scripts/world/light.mjs hall --texel ${{ matrix.cm }} ${{ contains(github.ref_name, 'draft') && '--rays 48' || '' }}
+      - run: npx tsx scripts/world/collide.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'world-${{ matrix.cm }}', path: "public/world/hall*\npublic/world/relief*\npublic/world/manifest.json\npublic/world/touch.bin", retention-days: 7 }
+
+  look:
+    needs: bake
+    if: ${{ !cancelled() && needs.bake.result != 'failure' }}
+    name: ${{ matrix.tier }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { tier: [low, medium, high] } }
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      # the museum as it was, on the same machine, with today's measuring scripts
+      - run: |
+          git worktree add ../was "$(cat .github/light-before)"
+          ln -s "$PWD/node_modules" ../was/node_modules && cp scripts/look/room.mjs scripts/look/browser.mjs ../was/scripts/look/
+          (cd ../was && npx tsx scripts/look/room.mjs "$GITHUB_WORKSPACE/out" was ${{ matrix.tier }})
+      - if: needs.bake.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: world-5, path: public/world }
+      - if: ${{ !contains(github.ref_name, 'before') }}
+        run: npx tsx scripts/look/room.mjs out now5 ${{ matrix.tier }}
+      - if: needs.bake.result == 'success'
+        run: rm -f public/world/hall*
+      - if: needs.bake.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: world-7, path: public/world }
+      - if: needs.bake.result == 'success'
+        run: npx tsx scripts/look/room.mjs out now7 ${{ matrix.tier }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'room-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  walk:
+    needs: bake
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'before') }}
+    name: tests and walking robots
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - if: needs.bake.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: world-5, path: public/world }
+      - run: npx tsx scripts/world/roam.mjs 130 --seed 60000
+      - if: ${{ !cancelled() }}
+        run: npm run typecheck
+      - if: ${{ !cancelled() }}
+        run: npm run lint
+      - if: ${{ !cancelled() }}
+        run: npm test
