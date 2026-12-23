@@ -7,7 +7,6 @@ import { Chunk } from './kit/chunk.mjs'
 import { terrain } from './kit/land.mjs'
 import { carve as ante } from './rooms/ante.mjs'
 import { carve as bazaar } from './rooms/bazaar.mjs'
-import { carve as brow } from './rooms/brow.mjs'
 import { carve as cells } from './rooms/cells.mjs'
 import { carve as cleft } from './rooms/cleft.mjs'
 import { carve as colossus } from './rooms/colossus.mjs'
@@ -55,7 +54,6 @@ const ROOMS = [
   ['star', star],
   [null, stations],
   ['terrain', rim],
-  ['terrain', brow],
   ['cleft', gate],
   ['stepwell', stepwell],
   ['cells', cells],

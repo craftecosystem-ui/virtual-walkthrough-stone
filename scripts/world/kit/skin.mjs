@@ -22,13 +22,11 @@ function clear(i, j) { const k = i * 4096 + j; let d = known.get(k); if (d === u
 function open(x, z) { const i = Math.floor(x), j = Math.floor(z), a = x - i, b = z - j; return mix(mix(clear(i, j), clear(i + 1, j), a), mix(clear(i, j + 1), clear(i + 1, j + 1), a), b) }
 
 const F = P.FALL, T = P.RIM, C = P.COUNTRY
-/** The strip beside the water that has crags of its own (rooms/brow.mjs). */
-const crags = (x, z) => Math.min(smooth(27, 19, Math.abs(x)), smooth(F.z + 9, F.z + 5, z), smooth(F.z - 64, F.z - 58, z))
-/** How much of it a place takes: none beside an opening, on the terrace and where the wide country begins. */
+/** How much of it a place takes: none beside an opening (and soon after it on the cliff beside the fall), on the terrace and where the wide country begins. */
 export function wild(x, z) {
   const edge = Math.min(148 - Math.abs(x), z - (C.z0 - 6), 158 - z); if (edge < 1) return 0
   const t = Math.hypot(Math.max(T.x0 - x, x - T.x1, 0), Math.max(T.z0 - z, z - T.z1, 0)); if (t < 1.6) return 0
-  const o = open(x, z); return o < 0.9 ? 0 : smooth(0.9, 5, o) * smooth(1.6, 3, t) * smooth(1, 14, edge) * (1 - crags(x, z))
+  const o = open(x, z); return o < 0.9 ? 0 : smooth(0.9, Math.abs(x) < 30 && Math.abs(z - F.z + 28) < 36 ? 2.2 : 5, o) * smooth(1.6, 3, t) * smooth(1, 14, edge)
 }
 /** Which block between the joints a place belongs to, and how near its edges are: two families of joints, neither quite straight. */
 function block(x, z, size, k) {
