@@ -3,8 +3,8 @@
  * dome with its vase. What one can walk up to is cut deep and close: from the water, and again from the terrace on the first storey.
  */
 import * as P from '../../../src/stone/world/plan.ts'
-import { Face, bracket, finer, pilaster, shrineNiche } from '../kit/face.mjs'
-import { round, run, Way, worn } from '../kit/lines.mjs'
+import { Face, bracket, finer, house, pilaster, shrineNiche } from '../kit/face.mjs'
+import { flat, round, run, Way, worn } from '../kit/lines.mjs'
 import { ratha } from '../kit/plans.mjs'
 import { gold, paving, sandstone } from '../kit/stone.mjs'
 import { floor } from '../kit/floors.mjs'
@@ -17,16 +17,6 @@ const square = (h) => [[CX - h, CZ - h], [CX + h, CZ - h], [CX + h, CZ + h], [CX
 function storey(half) { const q = plan(half), way = new Way(q, true); if (way.legs[0].F[0] * (way.legs[0].a[0] - CX) + way.legs[0].F[1] * (way.legs[0].a[1] - CZ) < 0) throw new Error('the tower is inside out'); return { way, faces: way.legs.map((g, k) => Object.assign(new Face(g.b, g.a), { k, wide: g.l, s: g.s })) } }
 /** Which way a face looks: 0 north, 1 east, 2 south, 3 west; and whether it is the middle one of its side. */
 const looks = (f) => (Math.abs(f.F[0]) > 0.5 ? (f.F[0] > 0 ? 1 : 3) : f.F[1] > 0 ? 2 : 0)
-
-/** A little house on an eave: walls, a rolled roof with a window in it, a vase. */
-function house(c, x, z, y, s, F, long = 1) {
-  const R = [-F[1], F[0]], at = (q, d) => [x + R[0] * q + F[0] * d, z + R[1] * q + F[1] * d], w = 0.5 * s * long, d = 0.42 * s, way = new Way([at(-w, -d), at(-w, d), at(w, d), at(w, -d)], true), h = s
-  run(c, way, worn([[0.06 * s, y], [0.06 * s, y + 0.08 * h], [0, y + 0.1 * h], [0, y + 0.42 * h], [0.05 * s, y + 0.44 * h], [0.2 * s, y + 0.4 * h], [0.21 * s, y + 0.45 * h], [0.02 * s, y + 0.58 * h], [-0.03 * s, y + 0.6 * h], [-0.03 * s, y + 0.68 * h], [0.06 * s, y + 0.7 * h], ...round(-0.12 * s, y + 0.84 * h, 0.17 * s, -20, 78, 3), [-0.36 * s, y + 1.12 * h]], 0.01, 1), { step: 9 })
-  c.lathe(x, z, [[0.12, 1.06], [0.16, 1.14], [0.07, 1.2], [0.1, 1.27], [0.004, 1.42]].map(([r, t]) => [r * s, y + t * h]), 8, sandstone)
-  // the window in the roof's front: a horseshoe standing on the eave
-  const o = [x + F[0] * d, z + F[1] * d], n = 10, p = (r, a, e) => { const q = Math.cos(a) * r, t = Math.sin(a) * r; return [o[0] + R[0] * q + F[0] * e, y + 0.72 * h + t, o[1] + R[1] * q + F[1] * e] }, r0 = 0.12 * s, r1 = 0.24 * s, A = (i) => -0.5 + ((Math.PI + 1) * i) / n
-  c.patch((_, __, i, j) => p([r1, r1, r0, r0][j], A(i), [-0.05, 0.12, 0.1, -0.02][j] * s), n, 3, sandstone, { flip: true })
-}
 
 export function tower(Z) {
   const c = Z.court
@@ -55,7 +45,7 @@ export function tower(Z) {
   /* ---- the terrace: its edge, floor and parapet, open where the bridge comes in */
   { const e = B.ledge, y = B.y1, way = new Way([...square(e)].reverse().reverse(), true), north = way.legs.find((g) => g.F[1] < -0.5), mid = north.s + north.l / 2, half = B.w / 2 + 0.3, open = [[mid + half, way.long], [0, mid - half]]
     run(c, way, finer(worn([[-0.3, y - 0.62], [0, y - 0.6], [0, y - 0.3], [0.08, y - 0.27], [0.08, y - 0.04], [0, y], [-0.02, y]], 0.018, 2), y - 0.58, y - 0.31, 0.05), { step: 0.14, rough: 0.008, thin: 0.004, band: { name: 'creeper', y0: y - 0.59, y1: y - 0.305 } })
-    floor(c, square(e), [square(4.6), [[-1.6, CZ - 8.0], [1.6, CZ - 8.0], [1.6, CZ - 4.65], [-1.6, CZ - 4.65]]], y, paving); floor(c, square(e - 0.28), [square(M.half * 0.9)], y - 0.62, sandstone, -1)
+    floor(c, square(e), [square(4.6), [[-1.6, CZ - 8.0], [1.6, CZ - 8.0], [1.6, CZ - 4.65], [-1.6, CZ - 4.65]]], y, paving, 1, true); { const w = new Way(square(e - 0.3), true); flat(c, w, y - 0.62, 0, -0.42, 'scroll-b', { up: -1 }); flat(c, w, y - 0.62, -0.42, -0.8, 'creeper', { up: -1 }); flat(c, w, y - 0.62, -0.8, -1.24, 'scroll-a', { up: -1 }) } floor(c, square(e - 1.54), [square(M.half * 0.9)], y - 0.62, sandstone, -1)
     for (const [from, to] of open) { run(c, way, finer(worn([[-0.02, y], [-0.02, y + 0.1], [-0.05, y + 0.14], [-0.05, y + 0.8], [0.03, y + 0.84], [0.03, y + 0.98], [-0.01, y + 1.05], [-0.31, y + 1.05], [-0.35, y + 0.98], [-0.35, y + 0.84], [-0.27, y + 0.8], [-0.27, y + 0.14], [-0.31, y + 0.1], [-0.31, y]], 0.016, 2), y + 0.16, y + 0.78, 0.07), { step: 0.12, rough: 0.008, from, to, thin: 0.005, band: { name: 'scroll-b', y0: y + 0.22, y1: y + 0.72 } }) } }
   /* ---- three storeys, each smaller and quieter */
   const UP = [{ half: 8.45, y0: B.y1, wall: 12.0, y1: 13.75, next: 7.0, near: true, w: [1.2, 0.86] }, { half: 7.0, y0: 13.75, wall: 18.9, y1: 20.9, next: 4.95, near: false, w: [1.25, 0.85] }, { half: 4.95, y0: 20.9, wall: 25.0, y1: 26.6, next: 3.2, near: false, w: [1.0, 0.6] }]

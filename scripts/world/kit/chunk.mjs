@@ -31,7 +31,7 @@ export class Chunk {
       this.laying = true
       for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
         if (skip?.(i, j)) continue
-        const was = this.verts; this.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), mat, flip); if (ch && this.verts > was) for (const [a, b] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]) this.keep(ch, a, b, dir(a, b), null)
+        const was = this.verts; this.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), mat, flip); if (ch && this.verts > was) for (const [a, b] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]) this.keep(ch, a, b, dir(a, b), orn?.(a, b, g[b * (nu + 1) + a]))
       }
       this.laying = false; return
     }
@@ -71,7 +71,7 @@ export class Chunk {
     flip ? this.i.push(k, k + 2, k + 1, k, k + 3, k + 2) : this.i.push(k, k + 1, k + 2, k, k + 2, k + 3)
   }
   /** Flat rectangle o + u*U + v*V, cut on exact lines; `holes` are [u0, v0, u1, v1] in metres; `disp(u, v)` pushes along -normal. */
-  plane(o, U, V, mat, step = 1, { holes = [], disp = null, top = null } = {}) {
+  plane(o, U, V, mat, step = 1, { holes = [], disp = null, top = null, orn = null } = {}) {
     const lu = len(U), lv = len(V), eu = norm(U), ev = norm(V), n = norm(cross(U, V))
     const lines = (L, cuts) => {
       const c = [...new Set([0, L, ...cuts.filter((x) => x > 1e-6 && x < L - 1e-6)])].sort((a, b) => a - b), out = [0]
@@ -86,7 +86,7 @@ export class Chunk {
       const p = add(add(o, eu, u), ev, v)
       const edge = i === 0 || i === us.length - 1 || j === 0 || j === vs.length - 1 || nearHole(u, vs[j])
       return disp && !edge ? add(p, n, -disp(u, v, p)) : p
-    }, us.length - 1, vs.length - 1, mat, { skip: (i, j) => { const u = (us[i] + us[i + 1]) / 2, v = (vs[j] + vs[j + 1]) / 2; return holes.some((h) => u > h[0] && u < h[2] && v > h[1] && v < h[3]) } })
+    }, us.length - 1, vs.length - 1, mat, { orn: orn ? (i, j) => orn(us[i], vs[j]) : null, skip: (i, j) => { const u = (us[i] + us[i + 1]) / 2, v = (vs[j] + vs[j + 1]) / 2; return holes.some((h) => u > h[0] && u < h[2] && v > h[1] && v < h[3]) } })
   }
   /** Outward box; `faces` picks from 'x-x+y-y+z-z+'. */
   box(x0, y0, z0, x1, y1, z1, mat, step = 1.2, faces = 'x-x+y+z-z+') {

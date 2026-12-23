@@ -13,7 +13,7 @@ export const RELIEFS = path.resolve(import.meta.dirname, '../out/relief')
 /** Every sheet of carving there is: metres across and up, and the script that draws it where that is not relief.py. New ones go at the end; a room may use any 22. */
 export const TILE = [[1.84, 2.6], [1.84, 2.6], [1.84, 2.6], [1.38, 2.3], [1.38, 2.3], [1.3, 2.25], [4.4, 4.6], [2.4, 0.8],
   // from the scans
-  ...[[3.2, 3.2], [3.2, 3.2], [3.2, 3.2], [1.52, 5.65], [1.2, 3.7], [3.2, 3.2]].map((s) => [...s, 'scans.py'])]
+  ...[[3.2, 3.2], [3.2, 3.2], [3.2, 3.2], [1.52, 5.65], [1.2, 3.7], [3.2, 3.2], /* a dressed wall, broken rock, worn slabs */ [6.4, 6.4], [6.4, 6.4], [6.4, 6.4]].map((s) => [...s, 'scans.py'])]
 /** In place of a sheet: a slab laid by itself, and the marks of the tools (shaders.ts says what the place on it means then). */
 export const SLAB = 1000, MARKS = 1001
 /** Draws those of these sheets that are not there yet: python <script> <folder> 1024 <numbers>. For whoever needs their heights or their pictures. */

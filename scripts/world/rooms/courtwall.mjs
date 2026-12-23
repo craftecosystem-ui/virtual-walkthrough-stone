@@ -6,14 +6,15 @@ import { FACES } from '../../../src/stone/world/atlas.ts'
 import { outline } from '../../../src/stone/world/outline.ts'
 import * as P from '../../../src/stone/world/plan.ts'
 
-import { Face, bracket, finer, pilaster, shrineNiche } from '../kit/face.mjs'
+import { Face, bracket, finer, pilaster, shrineNiche, shut } from '../kit/face.mjs'
 import { chhatri } from '../kit/balconies.mjs'
 import { cusp } from '../kit/arches.mjs'
+import { boulder } from './rim.mjs'
 import { floor } from '../kit/floors.mjs'
 import { lotus, pillar } from '../kit/pillars.mjs'
 import { round, run, Way, worn } from '../kit/lines.mjs'
 import { SEATED, STANDING_ONES, STORIES, figure, vine } from '../kit/scans.mjs'
-import { ashlar, cliff, paving, sandstone } from '../kit/stone.mjs'
+import { ashlar, paving, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
 
 const C1 = P.C1, UP = P.RING.up, R2 = Math.SQRT2
@@ -61,14 +62,17 @@ export function walls(c, H) {
     /* ---- the storey one stands before: one shrine with a figure, or a story, between two pilasters */
     if (!f.map) {
       const free = [f.t(0.35), f.e(f.notch + 0.25)].sort((a, b) => a - b), mid = (free[0] + free[1]) / 2, half = (free[1] - free[0]) / 2, near = true
-      if (k % 4 === 3 && half > 2.2) { // a story in a frame, as wide as somebody's two arms
-        const w = 1.9, y = 1.75, d = 0.3, a = mid - w / 2, b = mid + w / 2; f.hole(a, y, b, y + w); figure(c, STORIES[Math.floor(k / 4) % 4], f.at(mid, y, -d), f.R, f.F, w, sandstone, { fine: 0.024, error: 0.005 })
+      const big = k % 8 === 3 && half > 2.9, sort = k % 4 === 3 ? 3 : [0, 1, 0, 0, 2, 0, 1, 0, 2, 0, 1][(k * 7) % 11]
+      if (sort === 3 && half > 2.2) { // a story in a frame, as wide as somebody's two arms
+        const w = big ? 2.55 : 1.9, y = big ? 1.62 : 1.75, d = 0.3, a = mid - w / 2, b = mid + w / 2; f.hole(a, y, b, y + w); shut(c, f, a, y, b, y + w, d); figure(c, STORIES[Math.floor(k / 4) % 4], f.at(mid, y, -d), f.R, f.F, w, sandstone, { fine: 0.024, error: 0.005 })
         c.quad(f.at(a, y, 0), f.at(a, y, -d), f.at(a, y + w, -d), f.at(a, y + w, 0), sandstone); c.quad(f.at(b, y, -d), f.at(b, y, 0), f.at(b, y + w, 0), f.at(b, y + w, -d), sandstone); c.quad(f.at(a, y, 0), f.at(b, y, 0), f.at(b, y, -d), f.at(a, y, -d), sandstone); c.quad(f.at(a, y + w, -d), f.at(b, y + w, -d), f.at(b, y + w, 0), f.at(a, y + w, 0), sandstone)
         for (const s of [-1, 1]) pilaster(c, f, mid + s * (w / 2 + 0.17), y - 0.1, y + w + 0.12, 0.26, 0.12, { kind: 1, seed: k + s })
         for (const [y0, y1, d1] of [[y - 0.42, y - 0.08, 0.2], [y + w + 0.1, y + w + 0.5, 0.26]]) run(c, f.round(mid - w / 2 - 0.42, mid + w / 2 + 0.42, 0), finer(worn([[0, y0], [d1 * 0.6, y0 + 0.02], [d1 * 0.6, y1 - 0.12], [d1, y1 - 0.09], [d1, y1], [0, y1]], 0.015, 2), y0 + 0.04, y1 - 0.13, 0.07), { step: 0.16, rough: 0.006, seed: k, ends: false, band: { name: y0 < y ? 'creeper' : 'scroll-a', y0: y0 + 0.03, y1: y1 - 0.12 }, thin: 0.008 })
-      } else shrineNiche(c, f, mid, 1.5, 1.02, STANDING_ONES[(k * 5 + 2) % 8], { deep: 0.46, seed: k + 1, head: k % 3 ? 'cusp' : 'flat' })
+      } else if (sort === 1) shrineNiche(c, f, mid, 1.62, 1.5, SEATED[(k * 5 + 1) % 8], { deep: 0.5, seed: k + 1, head: 'cusp', frame: 3 }) // somebody sitting, broad, in a border of creepers
+      else if (sort === 2) for (const s of [-1, 1]) shrineNiche(c, f, mid + s * 0.86, 1.56 + 0.1 * r(s + 6), 0.8 + 0.08 * r(s + 8), STANDING_ONES[(k * 5 + 3 + s) % 8], { deep: 0.4, seed: k + s, head: s > 0 ? 'cusp' : 'flat', frame: s > 0 ? 2 : 0 }) // two side by side
+      else shrineNiche(c, f, mid, 1.42, 0.96 + 0.16 * r(9), STANDING_ONES[(k * 5 + 2) % 8], { deep: 0.46, seed: k + 1, head: k % 3 ? 'cusp' : 'flat', frame: k % 8 < 4 ? 0 : 1 })
       // either side of it, smaller and flatter, an attendant in a frame of creepers; under the eave a belt of leaves
-      const room = half - 0.75, side = k % 4 === 3 ? 1.9 : 1.55; if (room > side + 0.3) for (const s of [-1, 1]) { const q = mid + s * ((side - 0.35 + room) / 2 + 0.12), w = 0.72; figure(c, STANDING_ONES[(k * 3 + (s > 0 ? 5 : 1)) % 8], f.at(q, 1.75, 0.004), f.R, f.F, w, sandstone, { fine: 0.05, error: 0.012, deep: 0.8 }); for (const e of [-1, 1]) vine(c, f, q + e * (w / 2 + 0.09), 1.6, 3.5, 0.13, 0.0, e > 0 ? 'vine-a' : 'vine-b', sandstone, r(e + s * 2 + 5)); run(c, f.round(q - w / 2 - 0.2, q + w / 2 + 0.2, 0), worn([[0, 3.46], [0.07, 3.5], [0.07, 3.6], [0.16, 3.68], [0.05, 3.86], [0, 3.88]], 0.014, 1), { step: 9, rough: 0.006, ends: false }); run(c, f.round(q - w / 2 - 0.2, q + w / 2 + 0.2, 0), worn([[0, 1.5], [0.1, 1.56], [0.1, 1.68], [0, 1.72]], 0.014, 1), { step: 9, rough: 0.006, ends: false }) }
+      const room = half - 0.75, side = big ? 2.3 : sort === 3 ? 1.9 : sort ? 1.95 : 1.55; if (room > side + 0.3) for (const s of [-1, 1]) { const q = mid + s * ((side - 0.35 + room) / 2 + 0.12), w = 0.72; figure(c, STANDING_ONES[(k * 3 + (s > 0 ? 5 : 1)) % 8], f.at(q, 1.75, 0.004), f.R, f.F, w, sandstone, { fine: 0.05, error: 0.012, deep: 0.8 }); for (const e of [-1, 1]) vine(c, f, q + e * (w / 2 + 0.09), 1.6, 3.5, 0.13, 0.0, e > 0 ? 'vine-a' : 'vine-b', sandstone, r(e + s * 2 + 5)); run(c, f.round(q - w / 2 - 0.2, q + w / 2 + 0.2, 0), worn([[0, 3.46], [0.07, 3.5], [0.07, 3.6], [0.16, 3.68], [0.05, 3.86], [0, 3.88]], 0.014, 1), { step: 9, rough: 0.006, ends: false }); run(c, f.round(q - w / 2 - 0.2, q + w / 2 + 0.2, 0), worn([[0, 1.5], [0.1, 1.56], [0.1, 1.68], [0, 1.72]], 0.014, 1), { step: 9, rough: 0.006, ends: false }) }
       for (const s of [-1, 1]) { const w = 0.56 + 0.08 * r(s + 3), q = mid + s * (half - w / 2 - 0.05); pilaster(c, f, q, S.foot - 0.02, S.first + 0.04, w, 0.24, { kind: (k + (s > 0 ? 1 : 0)) % 3, seed: k * 3 + s }) }
     }
     /* ---- beside the openings of the walk: a post at each free edge, and where the wall is whole a pair of slim figures */
@@ -87,14 +91,34 @@ export function walls(c, H) {
     /* ---- the quiet storey: two or three small figures, and room between them */
     const few = 1 + (k % 3); for (let i = 0; i < few; i++) { const q = m + (i - (few - 1) / 2) * (few === 3 ? 2.9 : 3.8); shrineNiche(c, f, q, S.third + 1.05 + 0.25 * r(i), 1.0 + 0.2 * r(i + 4), pick(SEATED, 20 + i), { ...far, deep: 0.45, seed: k + i, gable: k % 2 === 0, head: 'flat', fine: 0.06, error: 0.018 }) }
     /* ---- the wall between, and the rock above it: tool marks first, then as it broke */
-    f.wall(c, 0, S.rock, ashlar, { step: 1.6, disp: (q, h) => 0.035 * Math.max(0, Math.sin(q * 1.9 + h * 0.7 + k) * Math.sin(h * 1.7 + q * 0.6)) })
-    { // the crown: the rock as it was found, tilted beds that weathered back unevenly, each with an overhanging lip, and here and there a block gone
-      const nq = 20, tops = [...Array(nq + 1)].map((_, i) => { const p = f.at((i / nq) * f.l, 0, 0); return H(p[0], p[2]) }), beds = 6, rows = []; let y = 0; for (let b = 0; b < beds; b++) { const t = 0.7 + hash(k * 3 + b * 11) * 1.1; rows.push([y + t * 0.08, b, 0.34], [y + t * 0.45, b, 0.16], [y + t * 0.86, b, 0], [(y += t) - 0.01, b, 0.1]) } const all = y
-      const soft = (x, s) => { const a = Math.floor(x), t = x - a, u = t * t * (3 - 2 * t); return hash(a * 7 + s) * (1 - u) + hash((a + 1) * 7 + s) * u }, tilt = 0.05 + 0.05 * hash(k), out = (q, b, lip, i) => { const s = b * 29 + k * 41, gone = soft(q * 0.62 + b * 1.7, s); return 0.08 + b * 0.1 + 0.8 * soft(q * 0.3, s + 5) + 0.35 * soft(q * 1.3, s + 9) + 0.75 * Math.max(0, gone - 0.62) / 0.38 + lip * (0.5 + soft(q * 0.9, s + 3)) + 0.05 * hash(i * 3 + b * 17 + k) }
-      c.patch((_, __, i, j) => { const end = i === 0 || i === nq, last = j === rows.length - 1, [h, b, lip] = rows[j], v = h / all, y0 = S.rock - 0.12, q = (i / nq) * f.l, y = last ? tops[i] : y0 + v * (Math.max(S.rock + 0.6, tops[i]) - y0) + (j && !end ? (tilt * (q - f.l / 2) + 0.22 * (soft(q * 0.8, b * 13 + k) - 0.5)) * Math.sin(v * Math.PI) : 0); return f.at(q, y, end || last ? 0 : j === 0 ? 0.1 : -out(q, b, lip, i)) }, nq, rows.length - 1, cliff) }
+    for (const [y0, y1] of [[0, 6.95], [6.95, 14.4], [14.4, 22.4], [22.4, S.rock]]) f.wall(c, y0, y1, ashlar, { step: 1.6, foot: y0, head: Math.max(y1, y0 + 6.4), disp: (q, h) => 0.035 * Math.max(0, Math.sin(q * 1.9 + h * 0.7 + k) * Math.sin(h * 1.7 + q * 0.6)) })
   }
+  crown(c, H)
   for (const az of P.OPEN_POINTS) portal(c, az)
   prows(c, H)
+}
+/**
+ * The crown: the brow of the mountain as the masons found it. Beds of the same sandstone run level round the whole court, each weathered back by itself and broken along its joints; the uppermost
+ * stands out over the others, never twice as far, so that from below the sky meets no straight line. Loose blocks lie on the brow where the rock goes under the sand.
+ */
+function crown(c, H) {
+  const S = RISE, N = faces.length, L = faces[0].l, per = N * L, NQ = 24, wrap = (x, n) => ((x % n) + n) % n
+  const soft = (s, n, k) => { const x = (s / per) * n, a = Math.floor(x), t = x - a, u = t * t * (3 - 2 * t); return hash(wrap(a, n) * 7.3 + k) * (1 - u) + hash(wrap(a + 1, n) * 7.3 + k) * u }, step = (s, n, k) => { const x = (s / per) * n + 0.35 * soft(s, n, k + 9); return hash(wrap(Math.floor(x), n) * 5.9 + k) }
+  const beds = [0.5, 1.15, 0.6, 1.5, 0.45, 0.95, 0.7], all = beds.reduce((a, b) => a + b), rows = []; let y = 0
+  for (const [b, t] of beds.entries()) { rows.push([y + 0.03, b, 0.24], [y + t * 0.3, b, 0.05], [y + t * 0.72, b, 0], [y + t * 0.95, b, 0.07]); y += t }
+  const back = (s, b, lip) => 0.05 + b * 0.075 + 0.42 * soft(s, 64, b * 31) + 0.34 * step(s, 150, b * 17 + 3) + 0.16 * step(s, 330, b * 23 + 5) + lip
+  const inner = (f, i, d) => { const o = faces[wrap(f.k + (i ? 1 : -1), N)], p = f.xz(i ? f.l : 0), det = f.F[0] * o.F[1] - f.F[1] * o.F[0]; return [p[0] + (d * (o.F[1] - f.F[1])) / det, p[1] + (d * (f.F[0] - o.F[0])) / det] } // on the edge between two faces both stand back alike
+  for (const f of faces) {
+    const m = rows.length + 2, at = (i, j) => {
+      const s = (f.k + i / NQ) * L, q = (i / NQ) * f.l, end = i === 0 || i === NQ, foot = f.at(q, 0, 0), top = H(foot[0], foot[2]), y0 = S.rock - 0.12
+      if (j === m) return [foot[0], top, foot[2]]
+      const brow = j >= rows.length, [h, b, lip] = brow ? [all, beds.length, 0] : rows[j], cap = 0.12 + 0.55 * soft(s, 90, 71) + 0.3 * step(s, 210, 73), d = brow ? cap - (j === m - 1 ? 0.1 : 0) : j === 0 ? 0.08 : -back(s, b, lip)
+      const y = brow ? top - (j === m - 1 ? 0.06 + 0.1 * soft(s, 170, 77) : 0.42 + 0.5 * soft(s, 120, 79)) : y0 + (h / all) * (top - 0.95 - y0) + (j ? 0.3 * (soft(s, 48, b * 13 + 1) - 0.5) * Math.sin((h / all) * Math.PI) : 0)
+      const [x, z] = end ? inner(f, i, d) : f.xz(q, d); return [x, y, z]
+    }
+    c.patch((_, __, i, j) => at(i, j), NQ, m, ashlar, { orn: (i, j) => [((f.k + i / NQ) * L) / 6.4, 0.003 + 0.994 * Math.min(1, Math.max(0, (at(i, j)[1] - S.rock + 0.12) / Math.max(6.4, at(i, 0)[1] * 0 + H(...f.xz((i / NQ) * f.l)) - S.rock + 0.2))), 15, 1] })
+    for (let i = 0; i < 4; i++) { const q = f.l * (0.08 + 0.84 * hash(f.k * 9 + i * 3)), e = -0.15 - 1.5 * hash(f.k * 5 + i * 7) ** 2, [x, z] = f.xz(q, e), t = 0.22 + 0.55 * hash(f.k * 3 + i * 11) ** 2; boulder(c, x, H(x, z) + t * 0.1, z, [t * 1.5, t * 0.7, t], f.k * 7 + i, ashlar, i, 9) }
+  }
 }
 /** A door out of the court, through the rock at a point of the star: two dressed cheeks with somebody sitting in each, a cusped head hung in front, a carved beam round the corner above. */
 function portal(c, az) {
