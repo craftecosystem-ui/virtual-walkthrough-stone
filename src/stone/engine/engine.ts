@@ -566,6 +566,14 @@ export class Engine {
   private lo = new V()
   private hi = new V()
   private seen(z: P.ZoneId) { return this.camera.position.y > ALOFT ? P.SEES.rim : P.SEES[z] }
+  private expoFor(zone: P.ZoneId, z: number) { return zone === 'cleft' ? THREE.MathUtils.lerp(this.expoAt(zone), this.expoAt('rim'), THREE.MathUtils.smoothstep(z, 118, 134)) : this.expoAt(zone) }
+  private way = [new THREE.Vector3(), new THREE.Vector3()]
+  /** The film knows where it is going: its exposure opens on the way to a door, not after it, or every doorway would be a blackout. */
+  private filmExpo() {
+    const [p, l] = this.way; let s = 0; const n = 9
+    for (let i = 0; i < n; i++) { this.film.at(this.film.t - 0.5 + i * 0.35, p, l); const up = THREE.MathUtils.smoothstep(p.y, 9, 19); s += Math.log(this.expoFor(P.zoneAt(p.x, p.z), p.z)) * (1 - up) + Math.log(this.expoAt('rim')) * up }
+    return Math.exp(s / n)
+  }
   private expoAt(z: P.ZoneId) { const e = EXPO[z], w = this.cur.w; return Math.exp(Math.log(e[0]) * w[0] + Math.log(e[1]) * w[1] + Math.log(e[2]) * w[2]) } // an eye adapts by multiplying
 
   private queueCube(z: P.ZoneId) { for (let f = 0; f < 6; f++) this.cubeJobs.push([z, f]) }
@@ -781,7 +789,7 @@ export class Engine {
     else this.visitor.update(dt)
     const c = this.camera, zone = this.inspect ? this.inspect.piece.slot.zone : this.flight ? this.flight : this.film.playing ? P.zoneAt(c.position.x, c.position.z) : P.zoneIn(c.position.x, c.position.y, c.position.z); set({ zone })
     for (const [q, k] of this.unwind) { const n = Math.abs(k) < 0.004 ? 0 : k * Math.exp(-dt * 5); this.turnWork(q, n); if (n) this.unwind.set(q, n); else this.unwind.delete(q) }
-    const air = this.film.aerial, out = zone === 'cleft' ? THREE.MathUtils.smoothstep(this.camera.position.z, 118, 134) : 0, target = air ? this.expoAt('rim') : THREE.MathUtils.lerp(this.expoAt(zone), this.expoAt('rim'), out); this.expo += (target - this.expo) * (1 - Math.exp(-dt * (target > this.expo ? 1.1 : 2.6))); if (step === 0 || this.flew !== !!this.flight) { this.expo = target; this.post.snap = true; this.flew = !!this.flight }
+    const air = this.film.aerial, filming = this.film.playing && !this.inspect, target = filming ? this.filmExpo() : air ? this.expoAt('rim') : this.expoFor(zone, c.position.z); this.expo *= Math.pow(target / this.expo, 1 - Math.exp(-dt * (filming ? 5 : target > this.expo ? 1.8 : 2.6))); if (step === 0 || this.flew !== !!this.flight) { this.expo = target; this.post.snap = true; this.flew = !!this.flight }
     { const w = air ? undefined : WHITE[zone], k = step === 0 ? 1 : 1 - Math.exp(-dt * 0.9), n = s.hour === 'night' ? 0.4 : 1; ['x', 'y', 'z'].forEach((a, i) => { const t = 1 + ((w?.[i] ?? 1) - 1) * n, v = this.post.wb as unknown as Record<string, number>; v[a] += (t - v[a]) * k }) }
     for (const q of this.placed.values()) { const out = q.slot.zone === 'court' || q.slot.zone === 'cleft' || q.slot.zone === 'stepwell', k = ((q.piece.light ?? 1) * (q.slot.id.startsWith('cloister') ? 1.5 : /^well-[we]/.test(q.slot.id) ? 0.45 : out ? 0.35 : q.slot.zone === 'marble' ? 0.9 : 2.6)) / this.expoAt(q.slot.zone), col = kelvin(q.piece.warmth ?? 3400), key = q.uniforms.uKey.value as THREE.Vector3, rim = q.uniforms.uRim.value as THREE.Vector3, f = this.inspect?.piece === q ? 1 + 2.4 * this.inspect.more : 1; key.set(col.r, col.g, col.b).multiplyScalar(k * f); rim.set(0.55, 0.72, 1).multiplyScalar(k * 0.2 * (f < 1 ? 0.8 : 1)) }
     if (this.live.size || step === undefined || this.eyes) this.liveStep(dt, zone)
