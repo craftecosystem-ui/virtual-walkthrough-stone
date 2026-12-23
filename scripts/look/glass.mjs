@@ -1,0 +1,10 @@
+/** How long a frame takes with the panels' blurred glass, with plain panels, and with no panels: node scripts/look/glass.mjs <base> [tier] */
+import pp from 'puppeteer-core'
+const base = process.argv[2] ?? 'http://localhost:3000', tier = process.argv[3] ?? 'medium', win = process.platform === 'win32'
+const b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, args: [...(win ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist'], defaultViewport: { width: 1536, height: 730, deviceScaleFactor: 1.25 } })
+try {
+  const p = await b.newPage(); await p.goto(`${base}/gallery?autostart&noarrival&nolive&noanalytics&hour=day&quality=${tier}`); await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 180000 }); await p.evaluate(() => { const m = window.__museum; m.engine.fixedScale = true; m.teleport(8, 34, 0, 0) }); await new Promise((r) => setTimeout(r, 6000))
+  const css = { glass: '', plain: '*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}', none: '.ui-root{display:none!important}' }, got = { glass: [], plain: [], none: [] }
+  for (let k = 0; k < 4; k++) for (const [name, rule] of Object.entries(css)) got[name].push(...await p.evaluate(async (rule) => { let s = document.getElementById('glass'); if (!s) { s = document.createElement('style'); s.id = 'glass'; document.head.append(s) } s.textContent = rule; await new Promise((r) => setTimeout(r, 400)); const t = []; let last = performance.now(); await new Promise((done) => { const go = () => { const n = performance.now(); t.push(n - last); last = n; t.length < 60 ? requestAnimationFrame(go) : done() }; requestAnimationFrame(go) }); return t.slice(2) }, rule))
+  for (const [n, t] of Object.entries(got)) { t.sort((a, c) => a - c); console.log('glass', tier, n.padEnd(6), 'middle', t[t.length >> 1].toFixed(1), 'ms, mean', (t.reduce((a, c) => a + c, 0) / t.length).toFixed(1), 'ms, worst tenth', t[Math.floor(t.length * 0.9)].toFixed(1), 'ms') }
+} finally { await b.close() }
