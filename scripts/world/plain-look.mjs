@@ -12,7 +12,7 @@ import { MeshBVH } from 'three-mesh-bvh'
 import { KIND, plain } from './plain.ts'
 import * as P from '../../src/stone/world/plan.ts'
 
-const on = (r, az) => [P.C1[0] + r * Math.sin((az * Math.PI) / 180), P.C1[1] - r * Math.cos((az * Math.PI) / 180)], [WX, WZ] = P.inWing('workshop', 54.5), [BX, BZ] = P.inWing('bazaar', 54.5)
+const on = (r, az) => [P.C1[0] + r * Math.sin((az * Math.PI) / 180), P.C1[1] - r * Math.cos((az * Math.PI) / 180)], onH = (r, az) => [P.CH[0] + r * Math.sin((az * Math.PI) / 180), P.CH[1] - r * Math.cos((az * Math.PI) / 180)], on2 = (r, az) => [P.C2[0] + r * Math.sin((az * Math.PI) / 180), P.C2[1] - r * Math.cos((az * Math.PI) / 180)], [WX, WZ] = P.inWing('workshop', 54.5), [BX, BZ] = P.inWing('bazaar', 54.5)
 /** at: x, z, compass yaw, pitch and floor, as everywhere; seen from the eye of a visitor. light: the eye settled on what is brighter. people: x, z, floor. cut: the stone beyond a plane taken away, [axis, place]; flat: drawn to scale, `flat` metres wide. */
 export const VIEWS = {
   approach: { at: [P.cleftX(66), 66, 12, 9, 1], lens: 70, people: [[P.cleftX(57), 57, 0]] },
@@ -33,17 +33,42 @@ export const VIEWS = {
   bazaar: { at: [BX, BZ, P.SIDE.bazaar, 4, 0], lens: 68, people: [[...P.inWing('bazaar', 64, 1), 0], [...P.inWing('bazaar', 78, -1), 0]] },
   'workshop-side': { at: [...P.inWing('workshop', 57, -5), 152 - 62, 5, 0], lens: 74, people: [[...P.inWing('workshop', 66, 1), 0]] },
   'market-cross': { at: [...P.inWing('bazaar', 63, -1.5), P.SIDE.bazaar + 6, 14, 0], lens: 78, people: [[...P.inWing('bazaar', 74, 2), 0], [...P.inWing('bazaar', 70, -3), 0]] },
+  hall: { at: [0, -58.6, 0, 7, 0], lens: 74, people: [[-2.2, -68, 0], [1.4, -76, 0], [6.4, -84, 0]] },
+  'hall-aisle': { at: [...onH(18.8, 200), 118, 6, 0], lens: 74, people: [[...onH(18.6, 168), 0], [...onH(12.2, 158), 0]] },
+  'hall-dome': { at: [1.5, -79, 340, 52, 0], lens: 84 },
+  dawn: { at: [...onH(33, 45), 138, 8, 0], lens: 74, people: [[...onH(33.5, 62), 0], [...onH(35, 78), 0]] },
+  moon: { at: [...onH(34, 318), 208, 7, 0], lens: 74, sun: 'gold', people: [[...onH(33.8, 296), 0], [...onH(35.4, 280), 0]] },
+  descent: { at: [0, -115.4, 0, 6, 0], lens: 78, people: [[-2, -121, 0], [6.5, -122.4, 0], [1, -134, -7]] },
+  'descent-down': { at: [-25, -139.5, 42, -22, 0], lens: 80, people: [[-14, -135.6, 0], [2, -134, -7], [16, -140, -6]] },
+  'descent-up': { at: [-1.4, -143.2, 168, 14, -13], lens: 84, people: [[-1.4, -136, -8.4], [-12.6, -138, -6]] },
+  cloister: { at: [...on2(38.4, 252), 330, 2, 0], lens: 72, people: [[...on2(38, 268), 0], [...on2(39.4, 281), 0]] },
+  'behind-fall': { at: [...on2(38.4, 338), 66, 5, 0], lens: 76, people: [[...on2(38, 358), 0]] },
+  ledge: { at: [-5, -190.4, 158, -16, 9.5], lens: 80, people: [[0, -182, 9.5], [6, -187, 9.5]] },
+  cell: { at: [...on2(40.2, 300), 300, 0, 0], lens: 66, people: [[...on2(39, 304), 0]] },
+  reliefs: { at: [...on2(51, 45), 132, 5, 0], lens: 72, people: [[...on2(49.5, 56), 0], [...on2(53, 66), 0]] },
+  dark: { at: [...on2(51, 104), 178, 3, 0], lens: 70, light: 1, people: [[48.6, -112, 0]] },
+  colossus: { at: [59.4, -113, 90, 14, 0], lens: 74, sun: 'gold', people: [[70, -118, 0], [84, -109, 0]] },
+  'colossus-side': { at: [64, -101.4, 122, 14, 0], lens: 74, sun: 'gold', people: [[82, -107, 0], [74, -103, 0]] },
+  stars: { at: [...[P.STAR.x + 9.8, P.STAR.zc - 4.4], 246, 14, 0], lens: 80, people: [[P.STAR.x - 3, P.STAR.zc + 2.4, 0]] },
+  quarry: { at: [94.6, 5.6, 222, 4, 0], lens: 74, people: [[85, 14, 0], [78, 24, 0]] },
+  'quarry-long': { at: [...P.inWing('workshop', 60.4, 15.4), 112, 6, 0], lens: 74, people: [[...P.inWing('workshop', 69, 16), 0]] },
+  lotus: { at: [...P.inWing('bazaar', 78.5, 13.6), 318, 4, 0], lens: 78, people: [[-84, 21, 0], [-74.5, 11, 0]] },
+  'north-above': { at: [64, -30, 338, -42, 104], lens: 62 },
+  'north-open': { at: [52, -34, 338, -50, 112], lens: 66, cut: ['y', 8.4] },
+  'plan-north': { flat: 172, mid: [16, -122], cut: ['y', 2.2], size: [2720, 2500] },
+  'section-north': { flat: 172, mid: [16, -124], cut: ['x', 0], size: [3000, 1180] },
+  'section-well': { flat: 190, mid: [24, 14], cut: ['z', -147], size: [3000, 1180] },
   shoulder: { at: [92, 98, 322, -14, 58], lens: 56 },
   above: { at: [58, 96, 330, -44, 98], lens: 58 },
   'above-open': { at: [66, 112, 332, -47, 128], lens: 62, cut: ['y', 6.2] },
-  'plan-ground': { flat: 262, mid: [-3, -52], cut: ['y', 2.2], size: [2620, 3560] },
+  'plan-ground': { flat: 268, mid: [-3, -40], cut: ['y', 2.2], size: [2620, 3560] },
   'plan-upper': { flat: 150, mid: [0, -2], cut: ['y', P.RING.up + 2.2], size: [2200, 2200] },
   'section-long': { flat: 330, mid: [30, -52], cut: ['x', 0], size: [3300, 1000] },
   'section-cross': { flat: 250, mid: [30, 0], cut: ['z', P.C1[1]], size: [2500, 1000] },
 }
 const COLOUR = { [KIND.rock]: [0.72, 0.58, 0.43], [KIND.floor]: [0.76, 0.67, 0.54], [KIND.pillar]: [0.79, 0.62, 0.45], [KIND.skin]: [0.6, 0.48, 0.36], [KIND.tower]: [0.62, 0.45, 0.33], [KIND.bridge]: [0.84, 0.72, 0.54], [KIND.stand]: [0.42, 0.43, 0.45], [KIND.work]: [0.3, 0.46, 0.52], [KIND.bench]: [0.5, 0.33, 0.2] }
-const WHITE = 20, MAN = 21, CUT = [0.13, 0.11, 0.1], SKYLIGHT = (y) => [0.42 + 0.22 * (1 - y), 0.58 + 0.16 * (1 - y), 0.86]
-COLOUR[WHITE] = [0.86, 0.85, 0.82]; COLOUR[MAN] = [0.1, 0.09, 0.11]
+const WHITE = 20, MAN = 21, LEAF = 22, CUT = [0.13, 0.11, 0.1], SKYLIGHT = (y) => [0.42 + 0.22 * (1 - y), 0.58 + 0.16 * (1 - y), 0.86]
+COLOUR[WHITE] = [0.86, 0.85, 0.82]; COLOUR[MAN] = [0.1, 0.09, 0.11]; COLOUR[LEAF] = [0.2, 0.27, 0.11]
 
 async function body() {
   const { bundledContent } = await import('../../src/stone/content/seed.ts'), { dimsOf, standUnder } = await import('../../src/stone/content/fit.ts'), { placesOf } = await import('../../src/stone/world/twins.ts')
@@ -51,6 +76,8 @@ async function body() {
   const m = plain({ leaf: 0.1 }), people = Object.values(VIEWS).flatMap((v) => v.people ?? []), man = []
   for (const [x, z, y] of people) for (const [g, at] of [[new THREE.CylinderGeometry(0.2, 0.13, 1.42, 10), 0.71], [new THREE.SphereGeometry(0.115, 10, 8), 1.585]]) { const f = P.groundY(x, z, y + 0.4), q = (g.toNonIndexed()).translate(x, f + at, z).attributes.position.array; for (const v of q) man.push(v) }
   for (const s of stands) { const f = P.groundY(s.x, s.z, s.y), a = (s.yaw * Math.PI) / 180, put = (w, d, y0, y1, k) => { if (y1 > y0 + 0.02) for (const v of new THREE.BoxGeometry(2 * w, y1 - y0, 2 * d).toNonIndexed().rotateY(-a).translate(s.x, (y0 + y1) / 2, s.z).attributes.position.array) { if (blocks.length % 9 === 0) what.push(k); blocks.push(v) } }; put(s.along, s.across, f, s.y, KIND.stand); put(s.wide, s.deep, s.y, s.y + s.tall, KIND.work) }
+  // the trees of the open courts, as three rounds of leaves each
+  for (const t of P.TREES) for (const [dx, y, dz, k] of [[0, 3.9, 0, 0.8], [0.4, 3.1, 0.3, 0.62], [-0.45, 3.2, -0.25, 0.6]]) for (const v of new THREE.IcosahedronGeometry(t.r * k, 2).translate(t.x + dx * t.r, y, t.z + dz * t.r).attributes.position.array) { if (blocks.length % 9 === 0) what.push(LEAF); blocks.push(v) }
   const share = (A, a) => { const s = new A(new SharedArrayBuffer(a.length * A.BYTES_PER_ELEMENT)); s.set(a); return s }, n0 = m.idx ? m.idx.length / 3 : m.pos.length / 9, pos = new Float32Array(n0 * 9 + blocks.length + man.length)
   for (let i = 0; i < n0 * 3; i++) { const j = m.idx ? m.idx[i] : i; for (let c = 0; c < 3; c++) pos[i * 3 + c] = m.pos[j * 3 + c] }
   pos.set(blocks, n0 * 9); pos.set(man, n0 * 9 + blocks.length); const kind = new Uint8Array(pos.length / 9).fill(MAN); for (let t = 0; t < n0; t++) kind[t] = m.own[t] === 'marble' && m.kind[t] < KIND.skin ? WHITE : m.kind[t]
@@ -108,9 +135,10 @@ function trace({ pos, kind, name, W, H, spp, from, step }) {
 
 const tone = (y) => { const a = (y * (2.51 * y + 0.03)) / (y * (2.43 * y + 0.59) + 0.14); return Math.round(255 * Math.pow(Math.min(1, Math.max(0, a)), 1 / 2.2)) }
 /** Names, a north arrow and a measure, over a drawing to scale: [words, x, z]. */
-const [C1X, C1Z] = P.C1, mid = (w) => P.inWing(w, 71), NAMES = {
-  'plan-ground': [['THE CLEFT', P.cleftX(92) + 13, 92], ['COURT OF THE MONOLITH', C1X, C1Z + 25], ['THE AMBULATORY', ...on(56, 203)], ['HALL OF PILLARS', 0, -79], ['THE NAVE', 80, P.NAVE.zc], ['THE WHITE GALLERY', ...on(76, 270)], ['ROTUNDA', P.MARBLE.domeX, P.MARBLE.domeZ - 13], ['THE WORKSHOP', ...mid('workshop')], ['THE BAZAAR', ...mid('bazaar')], ['THE DESCENT', 0, P.WELL.zc + 20], ['GALLERY OF RELIEFS', 62, P.FRIEZE.zc], ['COLOSSUS', 101, P.COLOSSUS.zc - 16], ['STAR CHAMBER', P.STAR.x, P.STAR.zc - 15]],
-  'plan-upper': [['THE UPPER WALK', ...on(53.5, 203)], ['BRIDGE', 7, -27], ['TERRACE', 0, 9], ['STAIRS TO THE RIM', ...on(62, 160)], ...[33.75, 146.25, 213.75, 326.25].map((a, i) => [`STAIR ${i + 1}`, ...on(34.5, a)])],
+const [C1X, C1Z] = P.C1, mid = (w) => P.inWing(w, 71), NORTH = [['THE DESCENT', 0, P.WELL.zc + 2], ['COURT OF THE MORNING', ...onH(39, 78)], ['COURT OF THE MOON', ...onH(39, 282)], ['GALLERY OF RELIEFS', ...on2(63, 70)], ['DARK ROOM', 49, -119.6], ['COLOSSUS', 78, P.COLOSSUS.zc + 9], ['STAR CHAMBER', P.STAR.x, P.STAR.zc + 14.5], ['NINE CELLS', ...on2(53, 300)], ['THE QUARRY', ...P.inWing('workshop', 80, 27)], ['THE LOTUS COURT', -83, 26]], NAMES = {
+  'plan-ground': [['THE CLEFT', P.cleftX(92) + 13, 92], ['COURT OF THE MONOLITH', C1X, C1Z + 25], ['THE AMBULATORY', ...on(56, 203)], ['HALL OF PILLARS', 0, -79], ['THE NAVE', 80, P.NAVE.zc], ['THE WHITE GALLERY', ...on(76, 270)], ['ROTUNDA', P.MARBLE.domeX, P.MARBLE.domeZ - 13], ['THE WORKSHOP', ...mid('workshop')], ['THE BAZAAR', ...mid('bazaar')], ...NORTH],
+  'plan-upper': [['THE UPPER WALK', ...on(53.5, 203)], ['BRIDGE', 7, -27], ['TERRACE', 0, 9], ['LEDGE', 14, -190], ['STAIRS TO THE RIM', ...on(62, 160)], ...[33.75, 146.25, 213.75, 326.25].map((a, i) => [`STAIR ${i + 1}`, ...on(34.5, a)])],
+  'plan-north': [['HALL OF PILLARS', 0, -79], ...NORTH],
 }
 const over = (name, W, H) => { const v = VIEWS[name], k = W / v.flat, [mx, mz] = v.mid, y = v.cut[0] === 'y', t = (s, x, z, o = '') => `<text x="${x}" y="${z}" font-family="DejaVu Sans, Arial" font-size="${W / 120}" letter-spacing="${W / 900}" text-anchor="middle" fill="#1b1512" stroke="#f4ead8" stroke-width="${W / 420}" paint-order="stroke" ${o}>${s}</text>`
   return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${(NAMES[name] ?? []).map(([s, x, z]) => t(s, W / 2 + (x - mx) * k, H / 2 + (z - mz) * k)).join('')}<path d="M${W * 0.05} ${H - W * 0.03}h${20 * k}" stroke="#f4ead8" stroke-width="${W / 300}"/>${t('20 m', W * 0.05 + 10 * k, H - W * 0.038)}${y ? t('N ↑', W * 0.95, W * 0.04) : ''}</svg>`) }

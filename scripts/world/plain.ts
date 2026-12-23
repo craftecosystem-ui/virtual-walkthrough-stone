@@ -8,6 +8,7 @@
 import { turning } from '../../src/stone/world/layout'
 import { azimuth, block, box, disc, outline, polar, type Outline, type Pt, type Shape } from '../../src/stone/world/outline'
 import * as P from '../../src/stone/world/plan'
+import { north, OWN } from './plain-north'
 
 type High = (x: number, z: number) => number
 type V3 = [number, number, number]
@@ -24,9 +25,9 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
   const put = (zone: P.ZoneId, shape: Shape, lo: number | High, hi: number | High, kind: number = KIND.pillar, bent = false) => mass.push({ zone, out: outline(shape), lo: typeof lo === 'number' ? flat(lo) : lo, hi: typeof hi === 'number' ? flat(hi) : hi, kind, bent })
 
   /* ---------------------------------------------------------------- rooms */
-  const VAULTED = new Set(['nave', 'dome', 'star', 'bazaar', 'workshop'])
+  const VAULTED = new Set(['nave', 'dome', 'bazaar', 'workshop'])
   for (const r of L.rooms) {
-    if (r.id === 'flight' || r.id === 'terrace' || r.id === 'bridge') continue // floors of stone in a room's air: below
+    if (OWN.has(r.id) || r.id === 'terrace' || r.id === 'bridge') continue // floors of stone in a room's air: below
     if (r.id.startsWith('balcony')) { const az = +r.id.slice(8), { w, up } = P.portal(az); cut('upper', { k: 'strip', p: polar(C1, 44, az), q: polar(C1, 39, az), w }, P.RING.up, P.RING.up + up); continue }
     const y = r.y ?? 0, lo: High = typeof y === 'function' ? y : flat(y), top = r.h
     cut(r.zone, r.shape, lo, top === undefined ? SKY : VAULTED.has(r.id) && r.clear ? (x, z) => lo(x, z) + r.clear!(x, z) + (r.id === 'nave' ? 0.4 : 0) : (x, z) => lo(x, z) + top, { inner: r.id === 'sanctum', bare: r.id === 'workshop' || r.id === 'bazaar' ? top : undefined, bent: typeof y === 'function' || VAULTED.has(r.id) })
@@ -40,7 +41,6 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
 
   /* ---------------------------------------------------------- light from above */
   const shaft = (zone: P.ZoneId, shape: Shape, from: number) => cut(zone, shape, from, SKY)
-  for (const [x, z] of P.HALL.wells) shaft('hall', block(x, z, P.HALL.wellHalf), P.HALL.h - 0.1)
   { const m = (P.MARBLE.r0 + P.MARBLE.r1) / 2; shaft('marble', { k: 'sector', c: C1, r0: m - P.MARBLE.slot, r1: m + P.MARBLE.slot, a0: P.MARBLE.a0 + 3, a1: P.MARBLE.a1 - 12 }, P.MARBLE.h - 0.1) }
   for (const w of ['workshop', 'bazaar'] as const) for (const [out, left, a, b] of P.WING_SKY[w]) shaft(w, { k: 'strip', p: P.inWing(w, out - a, left), q: P.inWing(w, out + a, left), w: 2 * b }, w === 'workshop' ? P.quarryTop(out, left) - 0.1 : P.marketTop(out, left) - 0.4)
   // the ceilings of the wings, each by itself, so that the rock between two of them is cut upright: the quarry's bed by bed; the market's bays, its street and the dome of its crossing
@@ -52,13 +52,11 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
     for (const [a, b] of [[S.x0, mid], [mid, S.x1]]) { for (const [l, r] of [[-S.half, -half], [half, S.half]]) roof('bazaar', a, b, l, r, flat(S.h), niche - 0.1, but); roof('bazaar', a, b, -half, half, top, low, but, true) }
     for (const [l, r] of [[-11, -S.half], [S.half, 11]]) roof('bazaar', S.x0, S.x1, l, r, flat(niche), niche - 0.5)
     cuts.push({ zone: 'bazaar', out: oct, lo: flat(low), hi: top, bent: true, under: outline(L.rooms.find((q) => q.id === 'bazaar')!.shape) }) }
-  { const [x, a, b] = P.FRIEZE.sky; shaft('frieze', block(x, P.FRIEZE.zc, a, b), P.FRIEZE.h - 0.1) }
-  shaft('star', disc(P.STAR.x, P.STAR.zc, P.STAR.eye), P.STAR.h + P.STAR.rise * 0.7 - 0.3); cut('colossus', box(P.COLOSSUS.x1 - 0.2, P.COLOSSUS.zc - P.COLOSSUS.niche, P.COLOSSUS.back, P.COLOSSUS.zc + P.COLOSSUS.niche), 0, P.COLOSSUS.nicheH)
 
   /* ------------------------------------------------------ water, below the floors */
-  const M = P.MONO, W = P.WELL
+  const M = P.MONO
+  north({ cut, put, SKY, KIND })
   cut('court', { k: 'poly', p: P.moat(M.moatOut) }, M.bed, 0.01)
-  P.TIERS.forEach((t, i) => cut('stepwell', t, -(i + 1) * W.tierH, 0.01)); { const s = P.TIERS[P.TIERS.length - 1]; if (s.k === 'block') cut('stepwell', block(s.c[0], s.c[1], s.hx - W.inset), W.bed, 0.01) }
 
   /* ------------------------------------------------------------- what stands */
   put('court', { k: 'poly', p: P.moat(M.moatIn) }, M.bed, 0, KIND.floor)
@@ -93,8 +91,6 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
   for (const k of [-1, 1]) for (const [i, a] of [P.SIDE.x0, ...P.POSTS].entries()) { const b = P.POSTS[i] ?? P.SIDE.x1, at = (o: number) => P.inWing('bazaar', o, k * P.STREET.half); if (b - a < 8) put('bazaar', { k: 'strip', p: at(a), q: at(b), w: 0.44 }, (x, z) => { const t = (2 * (P.ofWing('bazaar', x, z)[0] - a)) / (b - a) - 1; return P.SIDE.h - 1.8 + 1.65 * Math.sqrt(Math.max(0, 1 - t * t)) }, P.SIDE.h + 0.05, KIND.pillar, true) } // arches from pillar to pillar
   for (const [k, steps] of [[-1, P.STEPS.right], [1, P.STEPS.left]] as const) for (const [i, [a, h]] of steps.entries()) { const b = steps[i + 1]?.[0] ?? 13; put('workshop', { k: 'poly', p: ([[P.SIDE.x0, a], [P.SIDE.x1 + 1, a], [P.SIDE.x1 + 1, b], [P.SIDE.x0, b]] as const).map(([x, z]) => P.inWing('workshop', x, k * z)) }, 0, h, KIND.pillar) }
   put('court', box(-M.bridge, M.z + M.half, M.bridge, M.z + M.moatOut * Math.SQRT2 + 1), -0.7, 0, KIND.floor)
-  { const f = L.rooms.find((r) => r.id === 'flight')!; put('stepwell', f.shape, W.bed, f.y as High, KIND.floor, true) }
-  for (const [x, z] of P.PILLARS) put('hall', block(x, z, 0.75), 0, P.HALL.h, KIND.pillar)
   for (const [x, z] of P.NAVE_COLS) put('nave', disc(x, z, 0.5), 0, 7.6)
   for (const k of [-1, 1]) put('nave', block((P.NAVE.x0 + P.NAVE.x1) / 2, P.NAVE.zc + k * P.NAVE.col, (P.NAVE.x1 - P.NAVE.x0) / 2, 0.35), 7.2, 11.8) // the beam that carries the vault
   for (const [x, z] of P.CLOISTER) put('ring', disc(x, z, 0.42), 0, P.RING.h)
@@ -102,8 +98,6 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
   put('nave', disc(P.STUPA.x, P.STUPA.z, P.STUPA.r), 0, (x, z) => 1.9 + Math.sqrt(Math.max(0, P.STUPA.r ** 2 - Math.hypot(x - P.STUPA.x, z - P.STUPA.z) ** 2)), KIND.pillar, true)
   for (const f of P.COURT_FALLS) put('court', disc(f.x, f.z, f.r), 0, 0.5)
   for (const [x, z, w, d, h] of P.BLOCKS) put('workshop', disc(x, z, Math.max(w, d)), 0, h)
-  { const C = P.COLOSSUS, x = C.base; put('colossus', box(x, C.zc - C.baseHalf, C.back, C.zc + C.baseHalf), 0, C.baseH); const t = C.tall / 15; put('colossus', box(x + 0.6, C.zc - 5.6 * t, x + 6, C.zc + 5.6 * t), C.baseH, C.baseH + 3.2 * t, KIND.work); put('colossus', box(x + 2.6, C.zc - 3 * t, x + 6, C.zc + 3 * t), C.baseH + 3.2 * t, C.baseH + 11 * t, KIND.work); put('colossus', disc(x + 4.2, C.zc, 1.6 * t), C.baseH + 11 * t, C.baseH + 15 * t, KIND.work) }
-  for (const s of [-1, 1]) put('stepwell', box(s * 7.6 - 1, W.zc - W.half, s * 7.6 + 1, W.zc - W.half + 2.6), 0, P.FALL.ledgeY); put('stepwell', box(-9, W.zc - W.half, 9, W.zc - W.half + P.FALL.ledge), P.FALL.ledgeY, P.FALL.ledgeY + 0.9)
   for (const b of P.BENCHES) { const s = L.solids!.find((q) => q.shape.k === 'poly' && near(q.shape.p, b.x, b.z)); if (s) put(b.zone, s.shape, b.y, b.y + P.BENCH.h, KIND.bench) }
 
   /* --------------------------------------------------------------- the stone */

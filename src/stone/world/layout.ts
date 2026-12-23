@@ -15,6 +15,8 @@ export interface Room<Z extends string = string> {
   level?: string
   /** Clear height overhead. None: open to the sky. */
   h?: number
+  /** A room open to the sky may have a roof over part of it: an arcade round a court, a niche. */
+  roof?: { over: Shape; h: number }
   /** What a work may use of that height, by place, where vaults and beams make a difference. */
   clear?: (x: number, z: number) => number
   /** How far from the wall one walks. */
