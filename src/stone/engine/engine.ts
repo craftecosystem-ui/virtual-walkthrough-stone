@@ -175,10 +175,26 @@ export class Engine {
     this.gl.compile(this.scene, this.camera); performance.mark('stone:programs asked for')
     for (const z of Object.keys(CUBES) as P.ZoneId[]) this.queueCube(z)
     // before the doors open: every work's distant copy, so that none is ever missing, and the first rooms whole. The other rooms follow, nearest first
+    const ready = this.warm()
     await this.download((k) => onProgress(0.3 + 0.6 * k)); performance.mark('stone:sculptures here'); if (this.dead) return
-    await this.furnish((k) => onProgress(0.9 + 0.1 * k)); performance.mark('stone:sculptures up'); onProgress(1)
+    await this.furnish((k) => onProgress(0.9 + 0.1 * k)); await ready; if (this.dead) return; performance.mark('stone:sculptures up'); onProgress(1)
   }
 
+  /**
+   * Hands the building to the graphics chip while the sculptures are still on their way, a piece at a time: its pictures, its programs, then one
+   * drawing nobody sees. Left to the first frame, all of it holds the page still for seconds after everything has come.
+   */
+  private async warm() {
+    const breath = () => new Promise((r) => setTimeout(r, 0))
+    try {
+      for (const k of ['uRock', 'uRockN', 'uCarve', 'uSkyT']) { this.gl.initTexture(this.u[k].value as THREE.Texture); await breath(); if (this.dead) return }
+      await this.gl.compileAsync(this.scene, this.camera); if (this.dead) return
+      const seen = this.scene.children.map((o) => o.visible), cam = new THREE.PerspectiveCamera(120, 1, 0.1, 9000); cam.position.set(0, 60, 60); cam.lookAt(0, 0, -20); cam.updateMatrixWorld()
+      for (const c of this.chunks) { for (const o of this.scene.children) o.visible = o === c.mesh; this.gl.setRenderTarget(this.post.scene); this.gl.render(this.scene, cam); this.gl.setRenderTarget(null); this.scene.children.forEach((o, i) => (o.visible = seen[i] ?? true)); await breath(); if (this.dead) return }
+      this.gl.setRenderTarget(this.post.scene); this.gl.render(this.scene, cam); this.gl.setRenderTarget(null); await breath(); if (this.dead) return
+      this.post.run(cam, this.expo, 0); this.post.snap = true
+    } catch (e) { this.gl.setRenderTarget(null); console.warn('[stone] not warmed', e) } // the first frame then does it all, as before
+  }
   private reader = new Pixels()
   private pixels(url: string, w: number, h: number) { return this.reader.read(url, w, h) }
   private array(data: Uint8Array, w: number, h: number, n: number, aniso: number) {
