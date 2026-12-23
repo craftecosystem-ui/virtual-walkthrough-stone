@@ -22,7 +22,9 @@ type Spot = { id: string; x: number; z: number; yaw: number }
 const D = Script as unknown as { PLACES: Spot[]; STATIONS: Spot[] }, was = JSON.parse(fs.readFileSync('scripts/architecture/before.json', 'utf8'))
 const shown = bundledContent().pieces, on = new Map(shown.flatMap((p) => placesOf(p, shown).map((s) => [s.id, rounds(s, standUnder(p, s))] as const)))
 const STANDS: Stood[] = [
-  ...P.SLOTS.map((s) => ({ id: s.id, x: s.x, z: s.z, r: s.r, zone: s.zone, y: P.groundY(s.x, s.z, s.y), rounds: on.get(s.id) })),
+  // works on one bed are one stand: the bed keeps its distances like any other
+  ...P.SHARED.map(({ ids, rounds }) => { const s = P.SLOT_BY_ID[ids[0]]; return { id: ids.join('+'), x: s.x, z: s.z, r: s.r, zone: s.zone, y: P.groundY(s.x, s.z, s.y), rounds } }),
+  ...P.SLOTS.filter((s) => !P.SHARED.some((b) => b.ids.includes(s.id))).map((s) => ({ id: s.id, x: s.x, z: s.z, r: s.r, zone: s.zone, y: P.groundY(s.x, s.z, s.y), rounds: on.get(s.id) })),
   ...P.STATIONS.map((s) => ({ id: s.id, x: s.x, z: s.z, r: s.r, zone: s.zone, y: s.y })),
   ...P.BENCHES.map((b) => ({ id: `bench ${b.id}`, x: b.x, z: b.z, r: P.BENCH.deep, zone: b.zone, y: b.y, rounds: [-1, 0, 1].map((k) => { const a = (b.yaw * Math.PI) / 180, l = k * (b.along - P.BENCH.deep); return { x: b.x + Math.cos(a) * l, z: b.z + Math.sin(a) * l, r: P.BENCH.deep * 1.15 } }) })),
 ]

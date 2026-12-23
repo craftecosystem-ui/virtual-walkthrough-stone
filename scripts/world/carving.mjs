@@ -16,7 +16,7 @@ for (const [zone, c] of Object.entries(build(plainOnes()))) {
   for (const name of seen) { const work = FROM[name], s = SOURCES[work]; if (!s) throw new Error(`no source for ${work}`); if (!/^CC(0| BY 4\.0)/.test(s.license)) throw new Error(`${work}: ${s.license}`); const o = (out[work] ??= { title: s.title, author: s.author, license: s.license, url: s.url, pieces: [], rooms: [] }); if (!o.pieces.includes(name)) o.pieces.push(name); if (!o.rooms.includes(room)) o.rooms.push(room) }
 }
 // sheets 20 and up (cuts.py) are entered by hand in data/cuts.json, their rooms named in brackets
-const CUTS = path.join(here, 'data/cuts.json'), NAMED = { Bazaar: 'bazaar', 'White Gallery': 'marble', Nave: 'nave', Workshop: 'workshop' }
+const CUTS = path.join(here, 'data/cuts.json'), NAMED = { Bazaar: 'bazaar', 'White Gallery': 'marble', Nave: 'nave', Workshop: 'workshop', Cleft: 'cleft', Court: 'court', Ambulatory: 'ring', 'Upper Walk': 'upper', 'Hall of Pillars': 'hall', Descent: 'stepwell' }
 if (fs.existsSync(CUTS)) for (const s of JSON.parse(fs.readFileSync(CUTS, 'utf8')).scans) for (const [sheet, said] of Object.entries(s.sheets)) {
   if (!/^CC(0| BY 4\.0)/.test(s.licence)) throw new Error(`${s.piece}: ${s.licence}`)
   const rooms = [...said.matchAll(/\(([^)]*)\)/g)].flatMap((m) => m[1].split(/,\s*/)).map((n) => NAMED[n]).filter(Boolean); if (!rooms.length) continue

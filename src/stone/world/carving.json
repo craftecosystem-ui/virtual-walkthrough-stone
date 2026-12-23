@@ -10,7 +10,8 @@
    "scroll-b",
    "scroll-c",
    "sheet 20",
-   "sheet 21"
+   "sheet 21",
+   "sheet 27"
   ],
   "rooms": [
    "bazaar",
@@ -342,10 +343,12 @@
    "cleft",
    "court",
    "hall",
+   "marble",
    "nave",
    "ring",
    "stepwell",
-   "upper"
+   "upper",
+   "workshop"
   ]
  },
  "two-buddhas-stele": {
