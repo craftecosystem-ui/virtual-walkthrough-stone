@@ -49,7 +49,7 @@ export const ENTRIES: Entry[] = [
   { id: 'moments', in: 'again.title', name: 'again.title', body: MomentsPart },
   { id: 'photo', in: 'more.take', name: 'help.photo', icon: IconCamera, key: 'P', go: () => setPage({ sheet: null, shoot: true }) },
   { id: 'card', in: 'more.take', name: 'more.card', icon: IconPicture, go: () => void makeCard() },
-  { id: 'view', in: 'more.take', name: 'more.view', icon: IconCube, go: away(saveView) },
+  { id: 'view', in: 'more.take', name: 'more.view', icon: IconCube, go: away(() => saveView()) },
   { id: 'link', in: 'more.take', name: 'more.link', icon: IconLink, go: away(() => void copyLink()) },
   { id: 'live', in: 'panel.people', name: 'live.title', icon: IconPeople, go: open('live'), when: (n) => n.company },
   { id: 'book', in: 'panel.people', name: 'book.title', icon: IconBook, key: 'G', go: open('book'), when: (n) => n.online },

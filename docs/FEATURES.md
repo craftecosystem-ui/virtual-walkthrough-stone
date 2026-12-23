@@ -28,7 +28,8 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Light and picture | A lamp to carry | | *New* | Lights the way and brings out the carving |
 | Light and picture | Lamps lit at dusk | C | Yes | Oil lamps round the tower and in the niches |
 | Light and picture | Path-traced photographs | T C | Yes | `P`; not on the lightest picture setting |
-| Light and picture | Framed views and photo mode | C | Yes | Photograph, and a card of the view |
+| Light and picture | Framed views and photo mode | C | Yes | Twelve views in their own light (`src/stone/world/frames.ts`; `[` and `]` in photo mode), with the visitor's own light given back afterwards; the museum's name in the corner of the picture; and a card of the view |
+| Light and picture | Live path tracing while one holds still | T C | Yes | *Live light*, `R` in photo mode: the picture clears by itself whenever one stands still and moves again at once. Not on the lightest picture setting |
 | Light and picture | Room-by-room light probes | T C, experimental | Yes, always | Part of the stored light |
 | Light and picture | WebGPU | T C, experimental | No | The renderer is written for WebGL 2, which every visitor's browser has |
 | Light and picture | Quality chosen for the device | T C, four | Yes | Auto, Low, Medium, High and Ultra at the top right. In Auto the resolution also follows the frame rate |

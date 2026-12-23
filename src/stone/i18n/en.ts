@@ -511,6 +511,27 @@ export const en = {
   'closer.unknown': 'The true size of this work is not recorded here, so no measure is shown.',
   'closer.hint.desk': 'Scroll to go nearer, drag to move, double-click to go to a spot. [F] lights your lamp.',
   'closer.hint.touch': 'Pinch to go nearer, drag to move, tap twice to go to a spot.',
+  // framed views, and light traced live
+  'frame.title': 'Good views',
+  'frame.key': 'Good views, in photo mode',
+  'frame.cleft': 'The Cleft',
+  'frame.tower': 'The tower at evening',
+  'frame.rain': 'Rain in the court',
+  'frame.flame': 'One flame',
+  'frame.nave': 'Sun down the Nave',
+  'frame.white': 'The White Gallery',
+  'frame.pillars': 'Among the pillars',
+  'frame.lamp': 'By lamplight',
+  'frame.fall': 'The waterfall',
+  'frame.dome': 'The ringed dome',
+  'frame.colossus': 'The Colossus',
+  'frame.rim': 'From the Rim',
+  'live.trace': 'Live light',
+  'live.trace.key': 'Live light, in photo mode',
+  'live.trace.note': 'Whenever you hold still, the light is traced again where you stand',
+  'live.trace.rest': 'Hold still',
+  'live.trace.busy': 'Tracing the light',
+  'live.trace.done': 'The light is traced. Capture it, or move on.',
 } as const
 
 export type Key = keyof typeof en

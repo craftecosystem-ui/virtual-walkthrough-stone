@@ -23,8 +23,9 @@ import { openDaylight } from './daylight'
 import { loadStoneContent } from '../content/load'
 import { applyFilm, connectStudio } from '../content/preview'
 import { hourAt, lightAt } from '../sky/sun'
-import { attach, backdrop, closePiece, closeStation, covered, current, enter, getPage, leaveFilm, nearest, onCue, openPiece, openStation, playFilm, playFrom, readLink, saveView, setHour, skipFlight, setPage, stairs, takeStairs, toast, visitPiece } from './session'
+import { attach, backdrop, closePiece, closeStation, covered, current, enter, getPage, leaveFilm, nearest, onCue, openPiece, openStation, playFilm, playFrom, readLink, setHour, skipFlight, setPage, stairs, takeStairs, toast, visitPiece } from './session'
 import { Photo, PhotoMode } from './Photo'
+import { capture, frame, framesHere, still } from './framed'
 import { Drawers, Modals } from './Sheets'
 import { HeadsetSection, useHeadset } from '../xr/Headset'
 import { StationPanel } from './StationPanel'
@@ -128,7 +129,8 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     // the engine listens on window and swallows arrows and space; controls need them for themselves
     if (ui && /^(Arrow|Space|Enter|Page|Home|End)/.test(ev.code)) { ev.stopPropagation(); if (ev.key !== 'Escape') return }
     if (ev.ctrlKey || ev.metaKey || ev.altKey || /INPUT|TEXTAREA|SELECT/.test(el.tagName) || covered()) return
-    if (getPage().shoot) { if (k0(ev) === 'enter') { ev.preventDefault(); saveView() } else if (k0(ev) === 'escape' || k0(ev) === 'p') setPage({ shoot: false }); return }
+    if (getPage().shoot) { if (k0(ev) === 'enter') { ev.preventDefault(); void capture() } else if (k0(ev) === 'escape' || k0(ev) === 'p') setPage({ shoot: false }); else if (k0(ev) === 'r' && !ev.repeat && s === 'walk') still(!getPage().live); else if ((k0(ev) === '[' || k0(ev) === ']') && !ev.repeat && s === 'walk') { const l = framesHere(), i = l.findIndex((f) => f.id === getPage().view), n = k0(ev) === ']' ? i + 1 : i < 0 ? l.length - 1 : i - 1; if (l.length) frame(l[(n + l.length) % l.length].id) }
+      return }
     const at = getPage().station; if (at && STATION_BY_ID[at].kind !== 'making') return // a game or the market has the keys
     const e = current(), k = k0(ev)
     if (s === 'film') { if (k === 'escape') leaveFilm(); else if (k === ' ') { ev.preventDefault(); setPage({ paused: !getPage().paused }) } return }

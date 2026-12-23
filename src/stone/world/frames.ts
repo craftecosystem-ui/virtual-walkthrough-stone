@@ -1,0 +1,37 @@
+/**
+ * Views worth a photograph: a place to stand, the light it is best in, and how wide the lens is. A place is a room's own beginning, a work, or
+ * one of the museum's moments, by id; only the way one looks up or down and the lens are chosen here. No three.js in here.
+ */
+import type { Hour } from '../engine/state'
+import { beforeWork, type Pose } from './before'
+import type { Piece } from './collection'
+import { MOMENTS, type MomentId } from './moments'
+import { ZONES, type ZoneId } from './plan'
+import { placesOf } from './twins'
+
+export interface Frame { id: string; from: { room: ZoneId } | { work: string; in?: ZoneId } | { moment: MomentId }; /** degrees up, instead of the place's own */ up?: number; /** the camera's upright angle, degrees */ lens: number; hour: Hour; rain?: boolean; lamp?: boolean }
+export const FRAMES: readonly Frame[] = [
+  { id: 'cleft', from: { room: 'cleft' }, up: 12, lens: 66, hour: 'day' },
+  { id: 'tower', from: { room: 'court' }, up: 17, lens: 68, hour: 'gold' },
+  { id: 'rain', from: { room: 'court' }, up: 9, lens: 60, hour: 'day', rain: true },
+  { id: 'flame', from: { work: 'durga', in: 'sanctum' }, lens: 52, hour: 'night' },
+  { id: 'nave', from: { moment: 'nave' }, lens: 58, hour: 'gold' },
+  { id: 'white', from: { room: 'marble' }, up: 5, lens: 60, hour: 'day' },
+  { id: 'pillars', from: { room: 'hall' }, up: 6, lens: 62, hour: 'day' },
+  { id: 'lamp', from: { work: 'ravana-kailasa' }, lens: 50, hour: 'night', lamp: true },
+  { id: 'fall', from: { room: 'stepwell' }, up: 3, lens: 62, hour: 'day' },
+  { id: 'dome', from: { room: 'star' }, up: 38, lens: 74, hour: 'day' },
+  { id: 'colossus', from: { room: 'colossus' }, up: 20, lens: 62, hour: 'gold' },
+  { id: 'rim', from: { moment: 'rim' }, up: -12, lens: 66, hour: 'gold' },
+]
+type Round = { x: number; z: number; r: number }[]
+/** Where to stand for it today, or null when the work it is of is put away. */
+export function standFor(f: Frame, pieces: readonly Piece[], obs: Round): Pose | null {
+  const room = (id: ZoneId): Pose | null => { const z = ZONES.find((q) => q.id === id); return z ? [...z.arrive, f.up ?? 0] : null }, s = f.from
+  if ('room' in s) return room(s.room)
+  if ('moment' in s) { const m = MOMENTS.find((q) => q.id === s.moment); return m?.at ? [m.at[0], m.at[1], m.at[2], f.up ?? m.at[3]] : room(s.moment === 'rim' ? 'rim' : 'cleft') }
+  const p = pieces.find((q) => q.id === s.work); if (!p || p.held) return null
+  const all = placesOf(p, pieces), slot = all.find((q) => q.zone === s.in) ?? all[0], at = slot && beforeWork(obs, slot, p.height); return at ? [at[0], at[1], at[2], f.up ?? at[3]] : null
+}
+/** A tall window shows less to the sides, so the lens opens as far as that asks, to keep what is in the frame. */
+export const lensFor = (lens: number, aspect: number) => (aspect >= 1.6 ? lens : Math.min(92, (2 * Math.atan((Math.tan((lens * Math.PI) / 360) * 1.6) / aspect) * 180) / Math.PI))

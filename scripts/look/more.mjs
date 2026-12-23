@@ -57,6 +57,14 @@ const PARTS = {
     say(await open(p, 'nandi').then(() => true), 'another'); say(await open(p, 'lamassu'), 'one of unknown size'); await wait(2000); say(await p.press('Look closely'), 'the button'); await wait(4000); say(/not recorded/.test(await p.words('.st-closer__rule')), 'no measure where the size is not known'); await p.shot('close-6-unknown'); await p.end('close look')
     const f = await visit('lang=hi#object=marcus-aurelius', { phone: true }); await wait(3000); say(await f.press('पास से देखें'), 'on a phone'); await wait(6000); await f.shot('close-phone-hi'); await f.end('close look, phone')
   },
+  async photo() {
+    const p = await visit('lang=en#zone=hall'), hour = () => p.evaluate(() => { const s = window.__museum.store.getState(); return [s.hour, s.rain, s.torch, s.zone].join() }); await wait(3000); const was = (await hour()).split(',').slice(0, 3).join()
+    await p.keyboard.press('KeyP'); say(await p.until(() => !!document.querySelector('.st-frames'), 20000), 'photo mode offers views', String(await p.$$eval('.st-frames button', (l) => l.length))); await p.shot('photo-0')
+    for (const [name, want] of [['Rain in the court', 'day,true,false,court'], ['Among the pillars', 'day,false,false,hall'], ['By lamplight', 'night,false,true,hall']]) { await p.press(name); const ok = await p.until((w) => { const s = window.__museum.store.getState(); return [s.hour, s.rain, s.torch, s.zone].join() === w && window.__museum.engine.post.fade === 1 }, 120000, want); say(ok, name, await hour()); await wait(5000); await p.shot(`photo-${name.split(' ').pop()}`) }
+    await p.evaluate(() => { const c = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) { window.taken = this.download; void fetch(this.href).then((r) => r.blob()).then((b) => new Promise((k) => { const f = new FileReader(); f.onload = () => k(f.result); f.readAsDataURL(b) })).then((d) => { window.picture = d }) } else c.call(this) } })
+    await p.keyboard.press('Enter'); say(await p.until(() => !!window.picture, 60000), 'the picture is saved', await p.evaluate(() => window.taken)); const d = await p.evaluate(() => window.picture ?? ''); if (d) fs.writeFileSync(path.join(out, 'more-photo-saved.jpg'), Buffer.from(d.split(',')[1], 'base64'))
+    await p.keyboard.press(']'); await wait(3000); await p.keyboard.press('Escape'); await wait(4000); const now = (await hour()).split(',').slice(0, 3).join(); say(now === was, 'one’s own light comes back', `${was} / ${now}`); await p.end('photo')
+  },
 }
 for (const [name, run] of Object.entries(PARTS)) { if (only && !only.split(',').includes(name)) continue; try { await run() } catch (e) { say(false, `${name} stopped`, e.message.slice(0, 300)) } }
 await b.close(); if (wrong.length) { console.log(`WRONG: ${wrong.length}\n${wrong.join('\n')}`); process.exit(1) }

@@ -27,8 +27,8 @@ const ARRIVED = 58
 export type Sheet = 'menu' | 'live' | 'hunt' | 'map' | 'works' | 'todo' | 'passport' | 'book' | 'account' | 'options' | null
 export interface Shot { stage: 'preparing' | 'tracing' | 'stopping' | 'done'; k: number; url: string; room: string; name: string }
 export interface Card { url: string; name: string; title: string; link: string; blob: Blob }
-export interface Page { sheet: Sheet; film: 'arrival' | 'tour' | null; paused: boolean; toast: string; photo: Shot | null; /** Station within reach, and the one whose panel is open. */ near: string | null; station: string | null; card: Card | null; /** Photo mode: everything steps out of the picture. */ shoot: boolean; /** The list of works opens on the ones the visitor kept. */ kept: boolean; /** The guided tour on foot (src/stone/tour). */ guide: Guide | null; /** The close look at the work that is open (src/stone/closer). */ closer: boolean }
-let page: Page = { closer: false, guide: null, shoot: false, kept: false, sheet: null, film: null, paused: false, toast: '', photo: null, near: null, station: null, card: null }
+export interface Page { sheet: Sheet; film: 'arrival' | 'tour' | null; paused: boolean; toast: string; photo: Shot | null; /** Station within reach, and the one whose panel is open. */ near: string | null; station: string | null; card: Card | null; /** Photo mode: everything steps out of the picture. */ shoot: boolean; /** The list of works opens on the ones the visitor kept. */ kept: boolean; /** The guided tour on foot (src/stone/tour). */ guide: Guide | null; /** The close look at the work that is open (src/stone/closer). */ closer: boolean; /** The framed view one stands in, in photo mode, and the light being traced live there: how far, 0 to 1. */ view: string | null; live: { k: number } | null }
+let page: Page = { view: null, live: null, closer: false, guide: null, shoot: false, kept: false, sheet: null, film: null, paused: false, toast: '', photo: null, near: null, station: null, card: null }
 /** Something lies over the rooms: the museum's own keys wait. */
 /** These lie over the museum and hold the visitor. The others open in the side panel, and one can walk on beside it. */
 export const modal = (s: Sheet) => s === 'map' || s === 'options' || s === 'account'
@@ -64,7 +64,7 @@ export function attach(e: Engine) {
   let was = get()
   const off = subscribe(() => { const s = get(); if (s.open !== was.open) { cue(s.open ? 'inspect-open' : 'inspect-close'); }
      if (page.closer && s.phase !== 'inspect') setPage({ closer: false }); if (s.hour !== was.hour && s.phase !== 'loading') cue('hour'); was = s; if (e.film.hours && !e.film.playing) { e.film.hours = false; shine() } if (page.film && get().phase !== 'film') setPage({ film: null, paused: false }) })
-  return () => { off(); shutter?.abort(); closePhoto(); cancelAnimationFrame(fading); pending = null; if (engine === e) engine = null; setPage({ closer: false, guide: null, shoot: false, film: null, sheet: null, paused: false, station: null, near: null }) }
+  return () => { off(); shutter?.abort(); closePhoto(); cancelAnimationFrame(fading); pending = null; if (engine === e) engine = null; setPage({ view: null, live: null, closer: false, guide: null, shoot: false, film: null, sheet: null, paused: false, station: null, near: null }) }
 }
 /** The view behind the entry screen. */
 export function backdrop() { engine?.film.play(0, filmEnd()); set({ phase: 'ready' }) }
@@ -258,11 +258,12 @@ export function facing(): string | null {
 
 /* ---- taking something home */
 export const save = (b: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000) }
-/** The picture exactly as it is on the screen, at once. */
-export function saveView() {
+/** The picture exactly as it is on the screen, at once; `sign` writes the museum's name in its corner. */
+export function saveView(sign?: (c: HTMLCanvasElement) => Promise<HTMLCanvasElement>) {
   const e = engine; if (!e || page.photo) return
-  const m = e.visitor.marks; if (m) { m.veiled = true; m.update(0) } e.frame(1e-4); const s = get(); dispatchEvent(new Event('stone-shot'))
-  e.canvas.toBlob((b) => { if (b) { save(b, `${SITE.fileStem}-${s.open ?? s.zone}.jpg`); toast(tr().t('photo.saved')) } else toast(tr().t('photo.unsaved')) }, 'image/jpeg', 0.94); if (m) m.veiled = false
+  const m = e.visitor.marks; if (m) { m.veiled = true; m.update(0) } e.frame(1e-4); const s = get(), done = (b: Blob | null) => { if (b) { save(b, `${SITE.fileStem}-${s.open ?? s.zone}.jpg`); toast(tr().t('photo.saved')) } else toast(tr().t('photo.unsaved')) }, blob = (c: HTMLCanvasElement) => c.toBlob(done, 'image/jpeg', 0.94)
+  if (sign) void sign(e.canvas).then(blob, () => done(null)); else blob(e.canvas)
+  dispatchEvent(new Event('stone-shot')); if (m) m.veiled = false
 }
 let shutter: AbortController | null = null, taken: Blob | null = null
 /** The light tier's graphics cards are too slow to trace a picture. */
