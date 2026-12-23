@@ -684,14 +684,14 @@ export class Engine {
   /** Which works have coarser lists of faces on file. */
   private stepped: Record<string, number[]> = {}
   private steps = new Map<string, Promise<Steps | null>>()
-  private stepsOf(q: Placed): Promise<Steps | null> {
-    const id = q.piece.model.split('/').pop()!; if (!this.stepped[id]) return Promise.resolve(null)
-    let p = this.steps.get(id); if (!p) { p = fetch(q.piece.model + '.steps').then(async (r) => (r.ok ? unpackSteps(await r.arrayBuffer()) : null)).catch(() => null); this.steps.set(id, p); void p.then((x) => { if (!x) this.steps.delete(id) }) } return p
+  private stepsOf(q: Placed, lod: 'near' | 'full'): Promise<Steps | null> {
+    const name = q.piece.model.split('/').pop()!, id = name + '.' + lod; if (!this.stepped[name]) return Promise.resolve(null)
+    let p = this.steps.get(id); if (!p) { p = fetch(q.piece.model + (lod === 'full' ? '.full.steps' : '.steps')).then(async (r) => (r.ok ? unpackSteps(await r.arrayBuffer()) : null)).catch(() => null); this.steps.set(id, p); void p.then((x) => { if (!x) this.steps.delete(id) }) } return p
   }
   private async fetchPiece(q: Placed, lod: 'far' | 'near' | 'full') {
     this.busy++; const prev = q.state; q.state = 3
     try {
-      const url = this.urlOf(q, lod), [{ scene }, steps] = await Promise.all([lod === 'full' ? this.loader.loadAsync(url) : this.rooms.take(url).then((b) => this.loader.parseAsync(b, url.slice(0, url.lastIndexOf('/') + 1))), lod === 'far' ? null : this.stepsOf(q)])
+      const url = this.urlOf(q, lod), [{ scene }, steps] = await Promise.all([lod === 'full' ? this.loader.loadAsync(url) : this.rooms.take(url).then((b) => this.loader.parseAsync(b, url.slice(0, url.lastIndexOf('/') + 1))), lod === 'far' ? null : this.stepsOf(q, lod)])
       if (this.dead || this.placed.get(q.piece.id) !== q) return
       const bb = new THREE.Box3()
       scene.updateMatrixWorld(true)

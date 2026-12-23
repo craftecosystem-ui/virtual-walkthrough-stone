@@ -3,13 +3,15 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { MeshoptDecoder } from 'meshoptimizer'
+// @ts-expect-error a script without types
+import { RECIPE } from '../../scripts/pieces/steps.mjs'
 import { unpackSteps } from '../../src/stone/engine/steps.ts'
 
 const dir = path.join(import.meta.dirname, '../../public/pieces')
 
 test('every work has its coarser faces, made from the files that lie beside them', () => {
   const index = JSON.parse(fs.readFileSync(path.join(dir, 'steps.json'), 'utf8')) as Record<string, number[]>, size = (f: string) => (fs.existsSync(path.join(dir, f)) ? fs.statSync(path.join(dir, f)).size : 0)
-  const stale = fs.readdirSync(dir).filter((f) => f.endsWith('.glb') && !/\.(far|full)\.glb$/.test(f)).map((f) => f.slice(0, -4)).filter((id) => index[id]?.join() !== [size(id + '.glb'), size(id + '.full.glb')].join() || !size(id + '.steps'))
+  const stale = fs.readdirSync(dir).filter((f) => f.endsWith('.glb') && !/\.(far|full)\.glb$/.test(f)).map((f) => f.slice(0, -4)).filter((id) => index[id]?.join() !== [size(id + '.glb'), size(id + '.full.glb'), RECIPE].join() || !size(id + '.steps') || (size(id + '.full.glb') && !size(id + '.full.steps')))
   assert.deepEqual(stale, [], 'run node scripts/pieces/steps.mjs')
 })
 
