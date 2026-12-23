@@ -26,7 +26,7 @@ export function lips(c) {
     const n = closed ? pts.length : pts.length - 1, at = (i, j) => {
       const [x, z, a, b, s0] = pts[i % pts.length], s = closed && i === n ? pts[0][4] : s0, k = r * 40, w = s + 1.1 * noise(s * 0.4, k, 1), big = h2(Math.floor(w / 3.1), k, 2), mid = h2(Math.floor(w / 1.3), k, 3), chip = h2(Math.floor(w / 0.5), k, 4), end = closed ? 1 : Math.min(1, i / 3, (n - i) / 3)
       // how far a block stands out over the cut and up over the ground; every third or so has gone, and its bed lies open
-      const gone = big < 0.3, shelf = wide ? smooth(0.5, 0.72, noise(w * 0.13, k, 5)) * (0.55 + 0.45 * mid) : 0, over = end * (1.5 * shelf + (gone ? 0.03 : 0.03 : 0.12 + 0.75 * big * mid + 0.14 * chip)), up = end * (0.35 * shelf + (gone ? -0.14 : 0.1 + 0.8 * mid * big + 0.12 * chip)), out = [0.02, -over * 0.75, -over, -over * 0.7, 0.45 + 0.3 * chip, 1.2 + 1.1 * mid, 1.45 + 1.25 * mid][j], X = x + a * out, Z = z + b * out
+      const gone = big < 0.3, shelf = wide ? smooth(0.5, 0.72, noise(w * 0.13, k, 5)) * (0.55 + 0.45 * mid) : 0, over = end * (1.5 * shelf + (gone ? 0.03 : 0.12 + 0.75 * big * mid + 0.14 * chip)), up = end * (0.35 * shelf + (gone ? -0.14 : 0.1 + 0.8 * mid * big + 0.12 * chip)), out = [0.02, -over * 0.75, -over, -over * 0.7, 0.45 + 0.3 * chip, 1.2 + 1.1 * mid, 1.45 + 1.25 * mid][j], X = x + a * out, Z = z + b * out
       const y = j < 4 ? H(x, z) + [-1.5 - 1.3 * shelf, -0.95 - 0.3 * mid - 0.5 * shelf, -0.16, up][j] : skinAt(X, Z) + [0, 0, 0, 0, up * 0.97 + 0.02, up * 0.8 + 0.01, -0.35][j]; return [X, y, Z]
     }
     const p = at(2, 4), q = at(3, 4), o = at(2, 5), up = (q[2] - p[2]) * (o[0] - p[0]) - (q[0] - p[0]) * (o[2] - p[2]) > 0
