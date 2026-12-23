@@ -46,6 +46,8 @@ const LOST = 15000
 /** How many pixels tall a work may stand on the screen before its next finer copy takes over. The light copy's picture is 512 pixels round the whole work and the
  * close one's 2048, of which about a third is seen from one side; both change well before the coarser one could be told from the finer. */
 const TALL = { near: 110, full: 340 }
+/** Whole scans kept for one's return after one has walked on: each holds about 80 MB of pictures. */
+const REST = { low: 0, medium: 1, high: 3 }
 const TIERS: Record<Tier, { dpr: number; sun: number; cube: number; mirror: number; near: number; full: number; keep: number; /** looks to a pixel at the edge of things */ samples: number }> = {
   low: { dpr: 1, sun: 2048, cube: 64, mirror: 0, near: 9, full: 0, keep: 0, samples: 2 },
   medium: { dpr: 1.25, sun: 4096, cube: 128, mirror: 0.5, near: 26, full: 7, keep: 5, samples: 4 },
@@ -504,7 +506,7 @@ export class Engine {
     let best: Placed | null = null, bd = 1e9
     for (const q of this.placed.values()) { const d = Math.hypot(q.slot.x - e.x, q.slot.z - e.z), size = this.fullSize[q.piece.model.split('/').pop()!], open = this.inspect?.piece === q; if (q.full) { if ((d < T.full * 1.6 && this.tall(q, d) > TALL.full * 0.7) || open) q.used = performance.now(); continue } if (!size || q.state !== 2 || performance.now() - q.lost < LOST) continue; if ((open || (d < T.full && this.tall(q, d) > TALL.full)) && d < bd) { bd = open ? 0 : d; best = q } }
     const spare = held.filter((q) => this.inspect?.piece !== q && performance.now() - q.used > 1500).sort((a, b) => a.used - b.used)
-    for (const q of spare.slice(0, Math.max(0, held.length + (best ? 1 : 0) - T.keep))) { this.free(q.full!); q.full = null; if (q.near) q.near.visible = true }
+    for (const q of spare.slice(0, Math.max(0, held.length + (best ? 1 : 0) - T.keep, spare.length - REST[this.tier]))) { this.free(q.full!); q.full = null; if (q.near) q.near.visible = true }
     if (best && held.length - spare.length < T.keep + (this.inspect ? 1 : 0)) void this.fetchPiece(best, 'full')
   }
   private urlOf(q: Placed, lod: 'far' | 'near' | 'full') { const m = q.piece.model; return m.endsWith('.glb') ? m : `${m}${lod === 'near' ? '' : '.' + lod}.glb` }
@@ -698,7 +700,8 @@ export class Engine {
     if (!rt) { rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.cubes.set(z, rt) }
     const cam = new THREE.PerspectiveCamera(-90, 1, 0.1, 9000), D = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]][f], UP = [[0, 1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [0, 1, 0], [0, 1, 0]][f]
     cam.up.set(UP[0], UP[1], UP[2]); cam.position.set(c.at[0], c.at[1], c.at[2]); cam.lookAt(c.at[0] + D[0], c.at[1] + D[1], c.at[2] + D[2]); cam.updateMatrixWorld()
-    this.show(z, cam); const st = [...this.stoneU.values(), ...[...this.placed.values()].map((q) => q.uniforms), ...this.water.map((w) => w.u)], on = st.map((u) => [u.uCube.value, u.uCubeOn?.value]); for (const u of st) { u.uCube.value = this.black; if (u.uCubeOn) u.uCubeOn.value = 0 } this.extras(false)
+    // nothing may read a reflection while it is drawn: not the walls, the works, the demonstrations, nor the water
+    this.show(z, cam); const st = [...this.stoneU.values(), ...[...this.placed.values()].map((q) => q.uniforms), ...this.liveU.values(), ...this.water.map((w) => w.u)], on = st.map((u) => [u.uCube.value, u.uCubeOn?.value]); for (const u of st) { u.uCube.value = this.black; if (u.uCubeOn) u.uCubeOn.value = 0 } this.extras(false)
     rt.texture.generateMipmaps = f === 5; this.gl.setRenderTarget(rt, f); this.gl.render(this.scene, cam); this.gl.setRenderTarget(null)
     this.extras(true); st.forEach((u, i) => { u.uCube.value = on[i][0]; if (u.uCubeOn) u.uCubeOn.value = on[i][1] })
     if (f === 5) { for (const s of P.STATIONS) { const l = s.zone === z && this.makers[s.id] ? this.stationUniforms(s) : null; if (l) { l.uCube.value = rt.texture; l.uCubeOn.value = 1 } } const u = this.stoneU.get(z); if (u) { u.uCube.value = rt.texture; u.uCubeOn.value = 1 } for (const q of this.placed.values()) if (q.slot.zone === z) { q.uniforms.uCube.value = rt.texture; q.uniforms.uCubeOn.value = 1; q.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const x = (m.material as THREE.RawShaderMaterial).uniforms; x.uCube = q.uniforms.uCube; x.uCubeOn = q.uniforms.uCubeOn } }) } for (const w of this.water) if (w.zones.includes(z)) w.u.uCube.value = rt.texture }
