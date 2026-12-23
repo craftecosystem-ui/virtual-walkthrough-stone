@@ -4,7 +4,7 @@
  *   node scripts/pieces/steps.mjs [work …] [--dir public/pieces]        all works, or those named; those whose files have not changed are left alone
  * A file: length of the head as four bytes, the head as JSON { near, full: for each part of the work
  * [corners, faces, [error as a share of the work's height, faces, from, bytes] …] },
- * then the lists, packed by meshoptimizer. steps.json says for every work which files its lists belong to, by their size.
+ * then the lists, packed by meshoptimizer. steps.json says for every work which files its lists belong to, by their size, and by which recipe they were made.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -14,6 +14,9 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 
 /** How many points long the work may be on the screen for each list, longest side. */
 export const REACH = { near: [500, 250, 120], full: [1200, 600, 300] }
+
+/** Counted up with every change of how the lists are made, so that all are made anew. */
+export const RECIPE = 2
 
 export async function stepsOf(file, reach) {
   await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready])
@@ -36,7 +39,7 @@ export const tidy = (j) => { const ix = j.slice(), [to] = MeshoptEncoder.reorder
 
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   const argv = process.argv.slice(2), k = argv.indexOf('--dir'), dir = k >= 0 ? argv.splice(k, 2)[1] : path.join(import.meta.dirname, '../../public/pieces'), index = path.join(dir, 'steps.json'), was = fs.existsSync(index) ? JSON.parse(fs.readFileSync(index, 'utf8')) : {}, now = {}; let bytes = 0
-  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.glb') && !/\.(far|full)\.glb$/.test(x)).sort()) { const id = f.slice(0, -4), files = { near: path.join(dir, f), full: path.join(dir, id + '.full.glb') }, size = [files.near, files.full].map((x) => (fs.existsSync(x) ? fs.statSync(x).size : 0)), own = path.join(dir, id + '.steps')
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.glb') && !/\.(far|full)\.glb$/.test(x)).sort()) { const id = f.slice(0, -4), files = { near: path.join(dir, f), full: path.join(dir, id + '.full.glb') }, size = [files.near, files.full].map((x) => (fs.existsSync(x) ? fs.statSync(x).size : 0)).concat(RECIPE), own = path.join(dir, id + '.steps')
     if ((argv.length && !argv.includes(id)) || (!argv.length && was[id]?.join() === size.join() && fs.existsSync(own))) { if (was[id]) now[id] = was[id]; continue }
     const head = {}, parts = []; let from = 0
     for (const lod of ['near', 'full']) { if (!size[lod === 'near' ? 0 : 1]) continue; head[lod] = (await stepsOf(files[lod], REACH[lod])).map((s) => [s.corners, s.faces, ...s.lists.map(([err, j]) => { const b = MeshoptEncoder.encodeGltfBuffer(new Uint8Array(tidy(j).buffer), j.length, 4, 'TRIANGLES'), row = [err, j.length / 3, from, b.length]; from += b.length; parts.push(b); return row })]) }
