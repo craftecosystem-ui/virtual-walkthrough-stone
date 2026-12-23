@@ -33,8 +33,8 @@ export class Way {
 
   /** The floor at a point for somebody whose feet are at about `y`, or NaN if one cannot stand there dry and upright. */
   stand(x: number, z: number, y: number): number {
-    const { plan } = this, g = plan.groundY(x, z, y), o = this.around(x, z); if (Math.abs(g - y) < 0.9 && plan.walkable(x, z, o, g) && ROUND.every(([a, b]) => plan.walkable(x + a, z + b, o, g)) && this.c.free(x, g, z, STEP, TALL, CLEAR)) return g // the stone has the last word: some of it stands where the plan has open floor
-    for (const s of STATIONS) if (y < 3 && y > -1 && Math.hypot(x - s.x, z - s.z) < s.r + 0.3) return NaN
+    const { plan } = this, g = plan.groundY(x, z, y), o = this.around(x, z); if (Math.abs(g - y) < 0.9 && plan.walkable(x, z, g, o) && ROUND.every(([a, b]) => plan.walkable(x + a, z + b, g, o)) && this.c.free(x, g, z, STEP, TALL, CLEAR)) return g // the stone has the last word: some of it stands where the plan has open floor
+    for (const s of STATIONS) if (y < s.y + 3 && y > s.y - 1 && Math.hypot(x - s.x, z - s.z) < s.r + 0.3) return NaN
     const f = this.c.floor(x, y + 0.95, z, 1.9); if (f === -Infinity) return NaN
     const w = poolAt(x, z, y); if (w && f < w.y - 0.02) return NaN
     for (const [a, b] of ROUND) if (this.c.floor(x + a, f + STEP, z + b, 2 * STEP + 0.05) === -Infinity) return NaN

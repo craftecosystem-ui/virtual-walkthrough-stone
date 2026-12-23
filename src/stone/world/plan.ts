@@ -17,22 +17,24 @@ export interface Zone {
   line: string
   /** Where "go to this room" puts the visitor: x, z, yaw (degrees, 0 = north, 90 = east). */
   arrive: [number, number, number]
+  /** Height of the floor there. */
+  floor: number
 }
 
 export const ZONES: Zone[] = [
-  { id: 'cleft', name: 'The Cleft', line: 'The mountain opens', arrive: [0, 122, 0] },
-  { id: 'court', name: 'Court of the Monolith', line: 'A tower with no foundations, because it was never put there', arrive: [0, 33, 0] },
-  { id: 'sanctum', name: 'The Sanctum', line: 'One flame, one figure', arrive: [0, 0.6, 0] },
-  { id: 'hall', name: 'Hall of Pillars', line: 'Sixty-four pillars left standing in the dark', arrive: [0, -48.5, 0] },
-  { id: 'nave', name: 'The Nave', line: 'Stone that remembers being timber', arrive: [43, -4, 90] },
-  { id: 'marble', name: 'The White Gallery', line: 'From the Nile to the Atlantic', arrive: [-43, -4, 270] },
-  { id: 'workshop', name: 'The Workshop', line: 'How a block becomes a figure', arrive: [41.5, 18.9, 90] },
-  { id: 'bazaar', name: 'The Bazaar', line: 'The workshop’s own collection', arrive: [-41.5, 18.9, 270] },
-  { id: 'stepwell', name: 'The Descent', line: 'Down to the water, across the ocean', arrive: [0, -108, 0] },
-  { id: 'frieze', name: 'The Gallery of Reliefs', line: 'Two walls that tell their stories in shadow', arrive: [40, -124.5, 90] },
-  { id: 'colossus', name: 'Court of the Colossus', line: 'A figure as tall as a house, turned to the evening sun', arrive: [92, -124.5, 90] },
-  { id: 'star', name: 'The Star Chamber', line: 'A sky of stone, ring within ring', arrive: [-43.5, -124.5, 270] },
-  { id: 'rim', name: 'The Rim', line: 'The whole mountain, and the country it was cut from', arrive: [20, 45, 332] },
+  { id: 'cleft', name: 'The Cleft', line: 'The mountain opens', arrive: [0, 122, 0], floor: 5.9 },
+  { id: 'court', name: 'Court of the Monolith', line: 'A tower with no foundations, because it was never put there', arrive: [0, 33, 0], floor: 0 },
+  { id: 'sanctum', name: 'The Sanctum', line: 'One flame, one figure', arrive: [0, 0.6, 0], floor: 0 },
+  { id: 'hall', name: 'Hall of Pillars', line: 'Sixty-four pillars left standing in the dark', arrive: [0, -48.5, 0], floor: 0 },
+  { id: 'nave', name: 'The Nave', line: 'Stone that remembers being timber', arrive: [43, -4, 90], floor: 0 },
+  { id: 'marble', name: 'The White Gallery', line: 'From the Nile to the Atlantic', arrive: [-43, -4, 270], floor: 0 },
+  { id: 'workshop', name: 'The Workshop', line: 'How a block becomes a figure', arrive: [41.5, 18.9, 90], floor: 0 },
+  { id: 'bazaar', name: 'The Bazaar', line: 'The workshop’s own collection', arrive: [-41.5, 18.9, 270], floor: 0 },
+  { id: 'stepwell', name: 'The Descent', line: 'Down to the water, across the ocean', arrive: [0, -108, 0], floor: 0 },
+  { id: 'frieze', name: 'The Gallery of Reliefs', line: 'Two walls that tell their stories in shadow', arrive: [40, -124.5, 90], floor: 0 },
+  { id: 'colossus', name: 'Court of the Colossus', line: 'A figure as tall as a house, turned to the evening sun', arrive: [92, -124.5, 90], floor: 0 },
+  { id: 'star', name: 'The Star Chamber', line: 'A sky of stone, ring within ring', arrive: [-43.5, -124.5, 270], floor: 0 },
+  { id: 'rim', name: 'The Rim', line: 'The whole mountain, and the country it was cut from', arrive: [20, 45, 332], floor: 43 },
 ]
 
 export const CLEFT = { z0: 134, z1: 40, y0: 6 }
@@ -256,7 +258,7 @@ for (const s of [-1, 1]) {
   for (const [i, z] of [-67, -85].entries()) slot(`hall-${d}${i + 7}`, 'hall', s * 12, z, yaw, 'plinth', 0.55)
   for (const [i, z] of [-61, -85].entries()) slot(`hall-${d}${i + 9}`, 'hall', s * 18, z, yaw, 'plinth', 0.55)
   for (const [i, z] of [-25.9, -13.1, 31.7].entries()) slot(`cloister-${d}${i + 5}`, 'court', s * (COURT.x - 1.5), z, yaw, 'low', 0.7)
-  for (const [i, z] of [WELL.zc + 24.5, WELL.zc - 24.5].entries()) slot(`well-${d}${i + 8}`, 'stepwell', s * 28.6, z, yaw, 'plinth', 0.6)
+  for (const [i, z] of [WELL.zc + 24.3, WELL.zc - 24.3].entries()) /* clear of the pavilions' steps */ slot(`well-${d}${i + 8}`, 'stepwell', s * 28.6, z, yaw, 'plinth', 0.6)
 }
 slot('hall-e6', 'hall', 12, -79, 270, 'plinth', 0.6)
 // fourth: two in the middle of the Bazaar, which holds the workshop's own collection, and room for what stood there before
@@ -280,8 +282,8 @@ export const SLOT_BY_ID: Record<string, Slot> = Object.fromEntries(SLOTS.map((s)
 /* ------------------------------------------------------------------ things to do */
 
 /** A place where something happens: a demonstration, a game, the market. Walk up to it and Enter opens it. */
-export interface Station { id: string; kind: 'making' | 'game' | 'market'; zone: ZoneId; x: number; z: number; /** the way its front faces */ yaw: number; /** radius kept clear */ r: number; name: string; line: string }
-const at = (id: string, kind: Station['kind'], zone: ZoneId, x: number, z: number, yaw: number, r: number, name: string, line: string): Station => ({ id, kind, zone, x, z, yaw, r, name, line })
+export interface Station { id: string; kind: 'making' | 'game' | 'market'; zone: ZoneId; x: number; z: number; /** height of the floor it stands on */ y: number; /** the way its front faces */ yaw: number; /** radius kept clear */ r: number; name: string; line: string }
+const at = (id: string, kind: Station['kind'], zone: ZoneId, x: number, z: number, yaw: number, r: number, name: string, line: string, y = 0): Station => ({ id, kind, zone, x, z, y, yaw, r, name, line })
 export const STATIONS: Station[] = [
   at('making-quarry', 'making', 'workshop', 48, SIDE.zc - 4.9, 180, 1.7, 'Splitting the rock', 'A row of wedges and a great deal of patience'),
   at('making-figure', 'making', 'workshop', 58, SIDE.zc - 4.9, 180, 1.7, 'Block to figure', 'Everything that is not the sculpture is taken away'),
@@ -322,8 +324,8 @@ export const POOLS: Pool[] = [
   pool('pool', WELL.water, WELL.bed, 0, WELL.zc, POOL, block(0, WELL.zc, POOL)),
   ...COURT_FALLS.map((f, i) => pool(i ? 'bowl-e' : 'bowl-w', 0.6, 0.22, f.x, f.z, f.r, disc(f.x, f.z, f.r - 0.12))),
 ]
-/** The water under or over a spot. With a height: none if a floor, a bridge say, lies between. */
-export const poolAt = (x: number, z: number, y?: number): Pool | null => { for (const p of POOLS) if (p.inside(x, z)) return y !== undefined && MUSEUM.between(x, z, p.y, y) ? null : p; return null }
+/** The water under or over a place: none if a floor, a bridge say, lies between. */
+export const poolAt = (x: number, z: number, y: number): Pool | null => { for (const p of POOLS) if (p.inside(x, z)) return MUSEUM.between(x, z, p.y, y) ? null : p; return null }
 
 /** The country one can roam: the mountain's own skin, up to where the surveyed far country takes over. */
 export const COUNTRY = { x: 146, z0: -221, z1: 151 }
@@ -440,10 +442,14 @@ export const LAYOUT: Layout<ZoneId> = {
 }
 export const MUSEUM = lay(LAYOUT)
 /**
- * Where one can stand, how high the floor is there, and whose room it is. Each may be told a height (last): then it answers for the floor
- * near that height, of the two or three that may lie over one another. Without it, for the one floor the plan means there.
+ * Where one can stand, how high the floor is there, and whose room it is. Each is told a height, and answers for the floor near it, of the
+ * two or three that may lie over one another.
  */
-export const { walkable, groundY, zoneAt, floorsAt } = MUSEUM
+export const { walkable, groundY, zoneAt, zoneUnder, parted, floorsAt } = MUSEUM
+/** The same without a height, for the one floor the plan means there. Who may ask is written down in tests/unit/stone-heights.test.ts. */
+export const MEANT = MUSEUM.meant
+/** The lamps that hang or stand in a room. */
+export const lampsIn = (zone: ZoneId) => LAMPS.filter((l) => zoneUnder(l.p[0], l.p[2], l.p[1]) === zone)
 /** What the rooms take up together, and the heights of the floors above the ground: how far the robots look, and where they climb. */
 export const REACH = MUSEUM.spaces.reduce((b, { out: { box: q } }) => ({ x0: Math.min(b.x0, q.x0), x1: Math.max(b.x1, q.x1), z0: Math.min(b.z0, q.z0), z1: Math.max(b.z1, q.z1) }), { x0: 0, x1: 0, z0: 0, z1: 0 })
 export const LEVELS: number[] = [...new Set(LAYOUT.rooms.flatMap((r) => (r.level && typeof r.y === 'number' ? [r.y] : [])))]
@@ -468,7 +474,7 @@ const AIRS = ([
 const terrace = outline(LAYOUT.lands![0].shape)
 /** The room a body is in, by height as well as place: over the mountain's skin it is under the sky, whatever is cut below. */
 export function zoneIn(x: number, y: number, z: number): ZoneId {
-  const flat = zoneAt(x, z, y); if (y < 8 || terrace.holds(x, z)) return flat
+  const flat = zoneAt(x, z, y); if (y < 8 || terrace.holds(x, z) || MUSEUM.raisedAt(x, z, y)) return flat
   for (const a of AIRS) if (a.out.holds(x, z, a.pad)) return y < (typeof a.top === 'function' ? a.top(x, z) : a.top) ? (a.zone ?? flat) : 'rim'
   return y > mountainY(x, z) - 1.5 ? 'rim' : flat
 }

@@ -3,7 +3,7 @@
  * Rays are followed through a box the size of the room; rock, water and openings each take their share per octave,
  * so an open court comes out dry and a sealed nave rings, without anyone deciding it. No DOM, no Web Audio.
  */
-import { CLEFT, COLOSSUS, COURT, FRIEZE, HALL, MARBLE, MONO, NAVE, PILLARS, RIM, SIDE, STAR, WELL, cleftHalf, cleftX, groundY, mountainY, zoneAt, type ZoneId } from '../world/plan'
+import { CLEFT, COLOSSUS, COURT, FRIEZE, HALL, MARBLE, MONO, NAVE, PILLARS, RIM, SIDE, STAR, WELL, cleftHalf, cleftX, MEANT, mountainY, type ZoneId } from '../world/plan'
 
 export type RoomId = ZoneId | 'rotunda'
 export const BANDS = [125, 250, 500, 1000, 2000, 4000] as const
@@ -38,7 +38,7 @@ const F = (skin: Skin, hole = 0, area = 1) => ({ skin, open: Math.min(1, hole / 
 
 export function rooms(): Room[] {
   let w = 0, h = 0, n = 0
-  for (let z = CLEFT.z1 + 4; z < CLEFT.z0 - 14; z += 2, n++) { w += 2 * cleftHalf(z); h += mountainY(cleftX(z) + cleftHalf(z) + 2, z) - groundY(0, z) }
+  for (let z = CLEFT.z1 + 4; z < CLEFT.z0 - 14; z += 2, n++) { w += 2 * cleftHalf(z); h += mountainY(cleftX(z) + cleftHalf(z) + 2, z) - MEANT.groundY(0, z) }
   w /= n; h /= n
   const L = CLEFT.z0 - CLEFT.z1, cx = 2 * COURT.x, cz = 2 * COURT.z, hx = 2 * HALL.x, hz = HALL.z0 - HALL.z1
   const nl = NAVE.x1 - NAVE.x0, nw = 2 * NAVE.half, nh = NAVE.spring + (NAVE.col * Math.PI) / 4 // the barrel's mean height
@@ -164,7 +164,7 @@ export function hear(me: [number, number, number], room: RoomId, src: [number, n
   if (room === home) return { at: src, dist: direct, low: 0, high: 0, send: 1 }
   if (room === 'rim') { // from above: straight across the open country, bent over whatever rock stands in between
     if (!OPEN.includes(home)) return null
-    let over = 0; for (let k = 1; k < 32; k++) { const u = k / 32, x = me[0] + (src[0] - me[0]) * u, z = me[2] + (src[2] - me[2]) * u, q = zoneAt(x, z), top = OPEN.includes(q) ? groundY(x, z) : mountainY(x, z), e = top - (me[1] + (src[1] - me[1]) * u); if (e > 0) over = Math.max(over, Math.hypot(u * direct, e) + Math.hypot((1 - u) * direct, e) - direct) }
+    let over = 0; for (let k = 1; k < 32; k++) { const u = k / 32, x = me[0] + (src[0] - me[0]) * u, z = me[2] + (src[2] - me[2]) * u, q = MEANT.zoneAt(x, z), top = OPEN.includes(q) ? MEANT.groundY(x, z) : mountainY(x, z), e = top - (me[1] + (src[1] - me[1]) * u); if (e > 0) over = Math.max(over, Math.hypot(u * direct, e) + Math.hypot((1 - u) * direct, e) - direct) }
     const cut = (f: number) => Math.min(30, 10 * Math.log10(1 + (40 * over * f) / C)); return { at: src, dist: direct + over, low: cut(250) * 0.6, high: cut(4000), send: 1 / direct }
   }
   const w = way(room, home); if (!w) return null

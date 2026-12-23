@@ -45,7 +45,7 @@ export const ENTRIES: Entry[] = [
   { id: 'aloft', in: 'panel.see', name: 'aloft.title', icon: IconUp, key: 'U', go: away(() => lift()) },
   { id: 'trail', in: 'panel.see', name: 'trail.title', icon: IconPaw, note: (n) => n.trail, go: open('trail') },
   { id: 'film', in: 'panel.see', name: 'hud.film', icon: IconFilm, go: away(playFilm) },
-  { id: 'india', in: 'panel.see', name: 'panel.india', icon: IconPin, go: () => visitSpot(-15.5, 31.5, 180, 6) },
+  { id: 'india', in: 'panel.see', name: 'panel.india', icon: IconPin, go: () => visitSpot(-15.5, 31.5, 180, 6, 0) },
   { id: 'plan', in: 'panel.see', name: 'map.full', icon: IconMap, key: 'Shift M', go: open('map') },
   { id: 'light', in: 'hour.label', name: 'hour.label', body: AtmospherePart },
   { id: 'lamp', in: 'hour.label', name: 'torch.carry', body: LampPart },

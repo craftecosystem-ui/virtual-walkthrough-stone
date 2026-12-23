@@ -15,22 +15,24 @@ function bus() {
   return { wire, log, online: () => up, raw: (event: string, payload: unknown) => ends.forEach((e) => e.message(event, payload)) }
 }
 const clock = { t: 1_800_000_000_000 }
-function person(b: ReturnType<typeof bus>, name: string, at = { x: 0, z: 0, yaw: 0 }, more: Partial<World> = {}) {
+function person(b: ReturnType<typeof bus>, name: string, at = { x: 0, y: 0, z: 0, yaw: 0 }, more: Partial<World> = {}) {
   let s: LiveSession | null = null; const w: World = { room: 'r', here: () => at, open: () => null, name: () => name, now: () => clock.t, verify: async (t) => JSON.parse(t) as Claims, mint: async (pub) => { const exp = clock.t / 1000 + 1800; return { token: JSON.stringify({ sub: name, name, room: 'r', pub, exp }), exp } }, ...more }
   s = new LiveSession(b.wire(() => s!.id), w); return { s, at }
 }
 
 test('two visitors see where the other stands, without a name', async () => {
-  const b = bus(), a = person(b, 'Ann'), c = person(b, 'Cai', { x: 3, z: 4, yaw: 1 }); await soon()
+  const b = bus(), a = person(b, 'Ann'), c = person(b, 'Cai', { x: 3, y: 7.5, z: 4, yaw: 1 }); await soon()
   a.s.tick(); c.s.tick(); await soon()
-  assert.equal(a.s.view.others, 1); const p = a.s.peers.get(c.s.id)!; assert.deepEqual([p.x, p.z, p.placed, p.name], [3, 4, true, ''])
+  assert.equal(a.s.view.others, 1); const p = a.s.peers.get(c.s.id)!; assert.deepEqual([p.x, p.y, p.z, p.placed, p.name], [3, 7.5, 4, true, ''])
+  b.raw('p', { id: c.s.id, x: 3, z: 4, y: 1 }); assert.equal(p.y, 0, 'a page from before heights were sent: the floor the plan means'); b.raw('p', { id: c.s.id, x: 3, z: 4, y: 1, h: 'up' }); assert.equal(p.y, 0)
+  b.raw('p', { id: c.s.id, x: 20, z: 45, y: 1 }); assert.equal(p.y, 43); b.raw('p', { id: c.s.id, x: 3, z: 4, y: 1, h: 7.5 }); assert.equal(p.y, 7.5)
   assert.doesNotMatch(JSON.stringify(b.log), /Ann|Cai/)
   b.raw('p', { id: c.s.id, x: 'no', z: 1, y: 0 }); b.raw('p', { id: c.s.id, x: 9e9, z: 1, y: 0 }); b.raw('p', null); assert.equal(p.x, 3)
   clock.t += LIVE.staleMs + 1; a.s.tick(); assert.equal(p.placed, false)
   c.s.close(); await soon(); assert.equal(a.s.view.others, 0)
 })
 test('a tour: invited, followed, spoken to, ended', async () => {
-  const b = bus(), at = { x: 1, z: 2, yaw: 0 }, d = person(b, 'Dee', at, { open: () => 'durga' }), v = person(b, 'Vee'); await until(() => assert.equal(b.online(), 2))
+  const b = bus(), at = { x: 1, y: 0, z: 2, yaw: 0 }, d = person(b, 'Dee', at, { open: () => 'durga' }), v = person(b, 'Vee'); await until(() => assert.equal(b.online(), 2))
   assert.equal(await d.s.lead(), true); await until(() => assert.deepEqual(v.s.view.tours.map((t) => t.name), ['Dee']))
   v.s.join(v.s.view.tours[0].id); await until(() => { d.s.tick(); assert.equal(d.s.view.leading!.group, 1); assert.equal(v.s.view.showing, 'durga'); assert.deepEqual([v.s.leader()!.x, v.s.leader()!.z], [1, 2]) })
   v.s.raise(true); await until(() => assert.deepEqual(d.s.view.leading!.hands.map((h) => h.name), ['Vee']))
@@ -42,7 +44,7 @@ test('a tour: invited, followed, spoken to, ended', async () => {
   await d.s.stop(); await until(() => { assert.equal(v.s.view.joined, null); assert.equal(v.s.view.note?.key, 'live.ended') })
 })
 test('nobody can pretend to be the docent', async () => {
-  const b = bus(), d = person(b, 'Dee', { x: 1, z: 2, yaw: 0 }), v = person(b, 'Vee'); await soon(); await d.s.lead(); await soon(); v.s.join(v.s.view.tours[0].id); d.s.tick(); await soon()
+  const b = bus(), d = person(b, 'Dee', { x: 1, y: 0, z: 2, yaw: 0 }), v = person(b, 'Vee'); await soon(); await d.s.lead(); await soon(); v.s.join(v.s.view.tours[0].id); d.s.tick(); await soon()
   const tour = v.s.view.joined!.id, from = d.s.id, evil = await docentKeys(), base = { tour, from, seq: clock.t + 1e6, t: clock.t, k: 'at' as const, d: '{"x":50,"z":50,"y":0}' }
   b.raw('d', await sign(evil.key, base)); b.raw('p', { id: from, x: 50, z: 50, y: 0 }); await soon(); assert.equal(v.s.leader()!.x, 1)
   const real = b.log.filter((m) => m.event === 'd').map((m) => readSigned(m.payload)!); const old = real.find((m) => m.k === 'at')!; d.at.x = 5; clock.t += 300; d.s.tick(); await soon(); assert.equal(v.s.leader()!.x, 5)

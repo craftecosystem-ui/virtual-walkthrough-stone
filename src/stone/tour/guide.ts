@@ -6,12 +6,12 @@
 import type { Engine } from '../engine/engine'
 import { get, set } from '../engine/state'
 import { tr } from '../i18n'
-import { groundY } from '../world/plan'
+import { MUSEUM } from '../world/plan'
 import { Way, type Route, type Spot } from '../world/way'
 import { getPrefs } from '../ui/prefs'
 import { current, covered, cut, getPage, setPage } from '../ui/session'
 import { talk } from '../ui/voice'
-import { Lead, think } from './lead'
+import { by, Lead, think } from './lead'
 import { placesFor, staying, wordsAt, type Place } from './stops'
 
 export interface Guide { i: number; n: number; stage: 'walk' | 'look' | 'done'; /** why it waits: asked to, or the visitor walked off */ held: 'asked' | 'strayed' | null; place: Place; /** seconds this stop lasts, for the bar */ stay: number }
@@ -50,7 +50,7 @@ function to(i: number, now = false) {
   quiet(); drop(); if (get().phase === 'inspect') e.closePiece(); setPage({ station: null }); put({ i, place: p, stage: 'walk', held: null }); tries = stuck = 0
   if (now || get().still || p.zone === 'rim' || get().zone === 'rim') jump(p); else look(e, p)
 }
-const foot = (p: Place): Spot => ({ x: p.pose[0], y: groundY(p.pose[0], p.pose[1]), z: p.pose[1] })
+const foot = (p: Place): Spot => ({ x: p.pose[0], y: p.pose[4], z: p.pose[1] })
 function look(e: Engine, p: Place) { const b = e.visitor.body!.p; seen = { x: b.x, y: b.y, z: b.z }; search = way!.search(seen, foot(p)) }
 function jump(p: Place) { drop(); jumping = true; cut(() => { if (getPage().guide?.place !== p) return; current()?.teleport(...p.pose); jumping = false; arrive() }) }
 function arrive() { const g = getPage().guide; if (!g) return; drop(); turned = false; spent = 0; said = -1; put({ stage: 'look', stay: staying(wordsAt(g.place, get().pieces, tr()).text) }) }
@@ -61,7 +61,7 @@ export function holdGuide() { const g = getPage().guide; if (!g || g.stage === '
 /** From wherever one has got to. */
 export function goOn() {
   const g = getPage().guide, e = current(); if (!g || !e) return
-  const p = g.place, near = Math.hypot(e.visitor.pos.x - p.pose[0], e.visitor.pos.z - p.pose[1]) < DRIFT
+  const p = g.place, near = by(e.visitor.pos, foot(p), DRIFT, MUSEUM)
   if (g.stage === 'look' && near) { said = -1; put({ held: null }) } else to(g.i)
 }
 function stray() { quiet(); drop(); put({ held: 'strayed' }) }
@@ -83,16 +83,16 @@ function tick(t: number) {
     if (v.stick.x || v.stick.y) return stray()
     if (search) { const r = think(search, THINK); if (r === undefined) return; search = null; if (!r?.whole) return jump(p); lead = new Lead(way!, r.path); asked = 0; stuck = 0 }
     if (!lead) return look(e, p) // the page was in the way for a while: from here, then
-    if (Math.hypot(at.x - lead.end.x, at.z - lead.end.z) < THERE) return arrive()
+    if (by(at, lead.end, THERE, MUSEUM)) return arrive()
     // the legs went elsewhere, or stood still because the visitor asked
     const to = v.going; if (goal && (!to || Math.abs(to.x - goal.x) + Math.abs(to.z - goal.z) > 0.01) && Math.hypot(at.x - goal.x, at.z - goal.z) > 0.2) return stray()
-    asked -= dt; if (asked <= 0) { asked = EVERY; goal = lead.next(at); v.walkTo(goal.x, goal.z) }
+    asked -= dt; if (asked <= 0) { asked = EVERY; goal = lead.next(at); v.walkTo(goal) }
     stuck += dt; if (Math.hypot(at.x - seen.x, at.z - seen.z) > 0.25) { seen = { x: at.x, y: at.y, z: at.z }; stuck = 0 }
     if (stuck > 2.5) { v.halt(); drop(); if (tries++) return jump(p); return look(e, p) }
     if (goal && Math.hypot(goal.x - at.x, goal.z - at.z) > 0.8) face(e, Math.atan2(goal.x - at.x, -(goal.z - at.z)), -0.03, dt, 2)
     return
   }
-  if (Math.hypot(at.x - p.pose[0], at.z - p.pose[1]) > DRIFT && !e.flight) return stray()
+  if (!by(at, foot(p), DRIFT, MUSEUM) && !e.flight) return stray()
   if (!turned) turned = get().still ? (face(e, p.pose[2] * RAD, p.pose[3] * RAD, 1, 99), true) : face(e, p.pose[2] * RAD, p.pose[3] * RAD, dt, 3.2)
   if (e.post.fade < 0.6) return // the eyes are still shut
   if (said !== g.i) { said = g.i; const w = wordsAt(p, s.pieces, tr()); quiet(); if (getPrefs().voice && getPrefs().sound) { hush = talk(`${w.title}. ${w.text}`, tr().lang, () => { talking = false; spent = Math.max(spent, getPage().guide!.stay - 1.6) }); talking = !!hush } }

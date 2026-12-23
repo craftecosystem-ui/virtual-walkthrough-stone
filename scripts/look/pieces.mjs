@@ -14,7 +14,7 @@ fs.mkdirSync(out, { recursive: true }); const { page, close } = await open('medi
 try {
   await page.setViewport({ width: 960, height: 800 })
   for (const [p, far] of list) {
-    const s = SLOT_BY_ID[p.slot], a = (s.yaw * Math.PI) / 180, d = Math.max(1.5, p.height * 1.25 + s.r * 0.6) * far, mid = s.y + p.height / 2, y = Math.max(groundY(s.x, s.z) + 1.2, Math.min(groundY(s.x, s.z) + EYE, mid + 0.2))
+    const s = SLOT_BY_ID[p.slot], a = (s.yaw * Math.PI) / 180, d = Math.max(1.5, p.height * 1.25 + s.r * 0.6) * far, mid = s.y + p.height / 2, y = Math.max(groundY(s.x, s.z, s.y) + 1.2, Math.min(groundY(s.x, s.z, s.y) + EYE, mid + 0.2))
     const img = jpeg(await stand(page, hour, [s.x + Math.sin(a + 0.25) * d, y, s.z - Math.cos(a + 0.25) * d], [s.x, mid, s.z])), { width: w, height: h } = await sharp(img).metadata(), cut = { left: Math.floor(w / 3), top: Math.floor(h / 3), width: Math.floor(w / 3), height: Math.floor(h / 3) }
     shots.push(await sharp(far > 1 ? await sharp(img).extract(cut).toBuffer() : img).resize(W, H, { fit: 'cover' }).composite([{ input: Buffer.from(`<svg width="${W}" height="22"><rect width="100%" height="100%" fill="#000a"/><text x="6" y="16" font-size="14" fill="#fff" font-family="sans-serif">${p.id}${far > 1 ? ', from afar' : ''}</text></svg>`), top: H - 22, left: 0 }]).toBuffer())
   }

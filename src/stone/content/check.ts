@@ -6,6 +6,7 @@
 import { placeOf } from '../sky/place'
 import { hourAt, sunHeight } from '../sky/sun'
 import { PIECES } from '../world/collection'
+import { NEAR } from '../world/layout'
 import { groundY, SLOT_BY_ID } from '../world/plan'
 import { checkFit, unreachable } from './fit'
 import { LICENSES, type Dims, type FilmStop, type Hour, type OpeningHour, type Problem, type StonePiece } from './types'
@@ -168,7 +169,7 @@ export function normalizeFilm(v: unknown): FilmStop[] {
     last = t
     const p = vec('p'), l = vec('l')
     if (Math.hypot(p[0] - l[0], p[1] - l[1], p[2] - l[2]) < 0.1) no(`${at}.l`, `${name} must look at something other than itself.`)
-    if (p[1] < 14 && p[1] < groundY(p[0], p[2]) + EYE_MIN) no(`${at}.p`, `${name} is under the floor.`)
+    if (p[1] < 14 && p[1] < groundY(p[0], p[2], p[1] - NEAR) + EYE_MIN) no(`${at}.p`, `${name} is under the floor.`)
     const out: FilmStop = { t, p, l }
     if (s.say !== undefined && s.say !== '') out.say = typeof s.say === 'string' && s.say.trim().length <= 240 ? s.say.trim() : no(`${at}.say`, `${name}: the line may have at most 240 characters.`)
     if (s.hour !== undefined && s.hour !== '') out.hour = HOURS.includes(s.hour as Hour) ? (s.hour as Hour) : no(`${at}.hour`, `${name}: the hour is day, gold or night.`)

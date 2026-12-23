@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Engine } from '../engine/engine'
 import { get, set, subscribe, useStone, type Tier } from '../engine/state'
 import { speakIn, langInLink, tr, useT } from '../i18n'
-import { STATION_BY_ID } from '../world/plan'
+import { MEANT, STATION_BY_ID } from '../world/plan'
 import { liveExists, openLive } from '../live-visitors/live'
 import { HuntWatch } from '../games/hunt/HuntSection'
 import { LiveSection, LiveWatch } from '../live-visitors/Panels'
@@ -43,7 +43,7 @@ function Bringing() { const on = useStone((s) => s.bringing), { t } = useT(); re
 type Handle = { gl?: unknown; store: { getState: () => Record<string, unknown>; setState: typeof set; subscribe: typeof subscribe }; teleport: (x: number, z: number, yaw?: number, pitch?: number, y?: number) => void; engine?: Engine; /** the light with the sun this many degrees up */ sky?: (el: number) => void }
 /** The hook the performance and screenshot tools drive (walkthrough-performance, references/harness.md). */
 const handle = (e: Engine): Handle => ({
-  gl: e.gl, engine: e, teleport: (x, z, yaw = 0, pitch = 0, y) => e.teleport(x, z, yaw, pitch, y),
+  gl: e.gl, engine: e, teleport: (x, z, yaw = 0, pitch = 0, y = MEANT.groundY(x, z)) => e.teleport(x, z, yaw, pitch, y),
   sky: (el) => e.shine(lightAt(el), hourAt(el), false),
   store: { getState: () => { const s = get(); return { ...s, stage: s.phase, phase: s.phase === 'walk' || s.phase === 'inspect' ? 'entered' : s.phase, sceneCompiled: s.phase !== 'loading', setTimeOfDay: (h: string) => e.setHour(h === 'night' ? 'night' : h === 'evening' || h === 'gold' ? 'gold' : 'day') } }, setState: set, subscribe },
 })

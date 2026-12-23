@@ -11,7 +11,7 @@ import { Stroll, Way, type Spot } from '../../src/stone/world/way'
 
 const c = await openCollider(new Uint8Array(fs.readFileSync('public/world/touch.bin')).buffer)
 c.posts = [...standing(bundledContent().pieces), ...P.STATIONS.filter((s) => s.kind === 'making').map((s) => ({ x: s.x, z: s.z, r: s.r, y0: -0.2, y1: 2.6 }))]
-const way = new Way(c), at = (x: number, z: number, y = P.groundY(x, z)): Spot => ({ x, y, z }), say = (p: Spot) => [p.x, p.y, p.z].map((v) => v.toFixed(1)).join(',')
+const way = new Way(c), at = (x: number, z: number, y = P.MEANT.groundY(x, z)): Spot => ({ x, y, z }), say = (p: Spot) => [p.x, p.y, p.z].map((v) => v.toFixed(1)).join(',')
 /** Walks it, and gives back what went wrong, if anything. */
 function walk(from: Spot, to: Spot, dt = 1 / 30) {
   const b = new Body(c); b.place(from.x, from.y, from.z); const r = way.find({ x: b.p.x, y: b.p.y, z: b.p.z }, to); if (!r) return { b, r, bad: 'no way' }
@@ -21,7 +21,7 @@ function walk(from: Spot, to: Spot, dt = 1 / 30) {
 }
 const rnd = ((s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647)(20261)
 const room: Partial<Record<P.ZoneId, Spot[]>> = {}
-for (let k = 0; k < 400000 && Object.values(room).reduce((n, l) => n + l.length, 0) < 13 * 24; k++) { const x = -120 + rnd() * 236, z = -172 + rnd() * 302; if (!P.walkable(x, z, c.posts) || !c.free(x, P.groundY(x, z), z, STEP, TALL, WIDE)) continue; /* behind the sanctum's corner pillars the plan has floor but a body has no room */ const id = P.zoneAt(x, z), l = (room[id] ??= []); if (l.length < 24) l.push(at(x, z)) }
+for (let k = 0; k < 400000 && Object.values(room).reduce((n, l) => n + l.length, 0) < 13 * 24; k++) { const x = -120 + rnd() * 236, z = -172 + rnd() * 302; if (!P.MEANT.walkable(x, z, c.posts) || !c.free(x, P.MEANT.groundY(x, z), z, STEP, TALL, WIDE)) continue; /* behind the sanctum's corner pillars the plan has floor but a body has no room */ const id = P.MEANT.zoneAt(x, z), l = (room[id] ??= []); if (l.length < 24) l.push(at(x, z)) }
 
 test('within a room, any two places are joined and the body gets there', () => {
   const bad: string[] = []; let n = 0
@@ -42,7 +42,7 @@ test('where no foot can go, one ends as near as one can', () => {
 })
 test('every sculpture can be walked up to from the middle of its room', () => {
   const bad: string[] = []
-  for (const s of P.SLOTS) { const z = P.ZONES.find((q) => q.id === s.zone)!.arrive, from = at(z[0], z[1]), a = (s.yaw * Math.PI) / 180, y = P.groundY(s.x, s.z), r = way.find(from, { x: s.x + Math.sin(a) * (s.r * 1.15 + 1), y, z: s.z - Math.cos(a) * (s.r * 1.15 + 1) }); if (!r?.whole) bad.push(s.id) }
+  for (const s of P.SLOTS) { const z = P.ZONES.find((q) => q.id === s.zone)!.arrive, from = at(z[0], z[1]), a = (s.yaw * Math.PI) / 180, y = P.groundY(s.x, s.z, s.y), r = way.find(from, { x: s.x + Math.sin(a) * (s.r * 1.15 + 1), y, z: s.z - Math.cos(a) * (s.r * 1.15 + 1) }); if (!r?.whole) bad.push(s.id) }
   assert.deepEqual(bad, [])
 })
 test('a search never holds a frame up for long', () => {

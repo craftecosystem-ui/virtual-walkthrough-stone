@@ -32,6 +32,6 @@ test('air: the eye is always clear of the cliffs, whatever is asked', () => {
 test('curators: who they are, what a label lacks, and the links', () => {
   assert.ok(isStaff('curator') && isStaff('master') && !isStaff('visitor') && !isStaff(undefined))
   const nandi = PIECES.find((p) => p.id === 'nandi')!; assert.deepEqual(lacking(nandi), []); assert.deepEqual(lacking({ ...nandi, text: '', real: undefined }), ['text', 'real']); assert.ok(!lacking(PIECES.find((p) => p.id === 'durga')!).includes('real'))
-  assert.equal(studioLink('a b'), '/admin#/stone/pieces/a%20b'); assert.equal(viewLink('https://x', '/gallery', [1.234, -5, 90, 0], 'gold'), 'https://x/gallery?at=1.2,-5,90,0&hour=gold')
+  assert.equal(studioLink('a b'), '/admin#/stone/pieces/a%20b'); assert.equal(viewLink('https://x', '/gallery', [1.234, -5, 90, 0, 0], 'gold'), 'https://x/gallery?at=1.2,-5,90,0&hour=gold')
 })
 test('exhibitions: only named ones inside the gallery', () => { assert.deepEqual(readExhibitions([{ id: '1', title: 'A', subtitle: '', path: '/gallery' }, { id: '2', title: 'B', path: '//evil' }, { title: '', path: '/gallery/x' }, null]).map((e) => e.id), ['1']); assert.deepEqual(readExhibitions({}), []) })

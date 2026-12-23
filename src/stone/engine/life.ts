@@ -16,6 +16,8 @@ const TAU = Math.PI * 2, hash = (n: number) => { const x = Math.sin(n * 127.1 + 
 export const PATCHES: readonly [number, number][] = [[-7, 30], [12, 29], [-20, -14], [20, -14]]
 export const PATCH = 2.2
 /** What they fly round: the tower. */
+/** The pigeons keep to the floor of the court, whatever is built over it. */
+const paving = (x: number, z: number) => groundY(x, z, 0)
 const C = [0, -4] as const, WIDE = 18, HIGH = 23
 
 const VS = /* glsl */ `${HEAD}in vec3 position;in vec3 normal;in vec3 color;in float aW;in vec4 aA;in vec4 aB;in vec3 aC;
@@ -127,23 +129,23 @@ export class Life {
     const [px, pz] = PATCHES[this.patch], home = this.birds.every((b) => b.off < 0)
     if (walker && home && !still) {
       const d = Math.hypot(walker.x - px, walker.z - pz), v = Math.hypot(walker.x - this.last.x, walker.z - this.last.z) / Math.max(dt, 1e-3)
-      if (Math.abs(walker.y - groundY(px, pz)) < 4 && d < PATCH + 1.6 + Math.min(3, v * 0.45) && v > 0.4 && v < 30) {
+      if (Math.abs(walker.y - paving(px, pz)) < 4 && d < PATCH + 1.6 + Math.min(3, v * 0.45) && v > 0.4 && v < 30) {
         // up, once round the tower at least, and down where the visitor is not
         const next = PATCHES.map((q, k) => ({ k, d: k === this.patch ? -1 : Math.hypot(q[0] - walker.x, q[1] - walker.z) * (0.6 + 0.4 * Math.random()) })).sort((a, b) => b.d - a.d)[0].k
         this.birds.forEach((b, i) => { b.wait = 0.02 + Math.hypot(b.x - walker.x, b.z - walker.z) * 0.05; b.off = 0; b.from = [b.x, b.z]; b.to = this.spot(next, i); b.long = 15 + 5 * Math.random(); b.turns = i % 5 ? 1 : 2; })
-        this.patch = next; tell({ k: 'flock', x: px, y: groundY(px, pz) + 1.5, z: pz })
+        this.patch = next; tell({ k: 'flock', x: px, y: paving(px, pz) + 1.5, z: pz })
       }
     }
     if (walker) this.last.copy(walker)
     this.birds.forEach((b, i) => {
       const h = hash(i + 0.37)
       if (b.off >= 0) {
-        if (b.wait > 0) { b.wait -= dt; this.ground.put(i, b.x, groundY(b.x, b.z) + 0.085, b.z, 1.05, b.yaw, 0.1, 0, 0, 1); return }
+        if (b.wait > 0) { b.wait -= dt; this.ground.put(i, b.x, paving(b.x, b.z) + 0.085, b.z, 1.05, b.yaw, 0.1, 0, 0, 1); return }
         b.off += dt; const k = Math.min(1, b.off / b.long), a0 = Math.atan2(b.from[0] - C[0], b.from[1] - C[1]), r0 = Math.hypot(b.from[0] - C[0], b.from[1] - C[1]), a1 = Math.atan2(b.to[0] - C[0], b.to[1] - C[1]), r1 = Math.hypot(b.to[0] - C[0], b.to[1] - C[1])
         const way = ((a1 - a0) % TAU + TAU) % TAU + TAU * b.turns, a = a0 + way * smooth(0, 1, k), wide = WIDE + 5 * (h - 0.5), r = r0 + (wide - r0) * smooth(0, 0.3, k) + (r1 - wide) * smooth(0.72, 1, k), up = (HIGH + 6 * (h - 0.5)) * smooth(-0.05, 0.36, k) * (1 - smooth(0.6, 1, k))
         const lift = up - (HIGH + 6 * (h - 0.5)) * smooth(-0.05, 0.36, 0) * (1 - k) ** 8, x = C[0] + Math.sin(a) * r + Math.sin(t * 1.3 + i) * 0.7 * smooth(0, 0.2, k) * smooth(1, 0.85, k), z = C[1] + Math.cos(a) * r + Math.cos(t * 1.1 + i * 2) * 0.7 * smooth(0, 0.2, k) * smooth(1, 0.85, k)
         const work = 1 - 0.85 * smooth(0.35, 0.5, k) * smooth(0.95, 0.8, k) * smooth(-0.2, 0.6, Math.sin(t * 0.8 + h * 7))
-        this.ground.fly(i, x, groundY(b.to[0], b.to[1]) + 0.085 + Math.max(0, lift), z, 1.05, Math.sin(t * (46 + 8 * h) + i * 2) * 1.05 * work + 0.18, 0, dt)
+        this.ground.fly(i, x, paving(b.to[0], b.to[1]) + 0.085 + Math.max(0, lift), z, 1.05, Math.sin(t * (46 + 8 * h) + i * 2) * 1.05 * work + 0.18, 0, dt)
         if (k >= 1) { b.off = -1; b.x = b.tx = b.to[0]; b.z = b.tz = b.to[1]; b.yaw = this.ground.b[i * 4]; b.wait = 1 + 4 * Math.random(); b.peck = 0 }
         return
       }
@@ -154,7 +156,7 @@ export class Life {
         else if ((b.wait -= dt) <= 0) { if (hash(i + Math.floor(t)) < 0.55) { b.peck = 1.5; b.wait = 1.8 + 2.5 * Math.random() } else { const a = Math.random() * TAU, r = PATCH * Math.sqrt(Math.random()); b.tx = px + Math.sin(a) * r; b.tz = pz + Math.cos(a) * r; b.wait = 1 + 5 * Math.random() } }
         if (b.peck > 0) { b.peck -= dt; pitch = -0.75 * Math.max(0, Math.sin(b.peck * 12.5)) }
       }
-      this.ground.put(i, b.x, groundY(b.x, b.z) + 0.085 + Math.min(0, pitch) * 0.02, b.z, 1.05, b.yaw, pitch, 0, 0, 1)
+      this.ground.put(i, b.x, paving(b.x, b.z) + 0.085 + Math.min(0, pitch) * 0.02, b.z, 1.05, b.yaw, pitch, 0, 0, 1)
     })
     this.ground.sent()
   }

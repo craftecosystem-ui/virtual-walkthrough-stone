@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { PIECES, gatheringOf } from '../../src/stone/world/collection'
-import { RIM, SLOT_BY_ID, SLOTS, walkable, zoneAt, ZONES } from '../../src/stone/world/plan'
+import { MEANT, RIM, SLOT_BY_ID, SLOTS, zoneAt, ZONES } from '../../src/stone/world/plan'
 
 const root = path.resolve(import.meta.dirname, '../..')
 const SOURCES: Record<string, { url: string; author: string; license: string; licenseUrl: string; note?: string; cleared?: string }> = JSON.parse(fs.readFileSync(path.join(root, 'src/stone/world/sources.json'), 'utf8'))
@@ -20,7 +20,7 @@ test('every piece stands on a slot that exists', () => {
 })
 
 test('stands are in their own room and do not touch', () => {
-  for (const s of SLOTS) if (s.zone !== 'sanctum') assert.equal(zoneAt(s.x, s.z), s.zone, s.id)
+  for (const s of SLOTS) if (s.zone !== 'sanctum') assert.equal(zoneAt(s.x, s.z, s.y), s.zone, s.id)
   for (const [i, a] of SLOTS.entries()) for (const b of SLOTS.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > a.r + b.r + 0.6, `${a.id} and ${b.id}`)
 })
 
@@ -33,7 +33,7 @@ test('every room can be reached with all the pieces standing, and each piece can
   for (const [i, j] of q) seen.add(key(i, j))
   for (let n = 0; n < q.length; n++) {
     const [i, j] = q[n]
-    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = key(i + a, j + b); if (!seen.has(k) && walkable((i + a) * step, (j + b) * step, obstacles)) { seen.add(k); q.push([i + a, j + b]) } }
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = key(i + a, j + b); if (!seen.has(k) && MEANT.walkable((i + a) * step, (j + b) * step, obstacles)) { seen.add(k); q.push([i + a, j + b]) } }
   }
   const near = (x: number, z: number, d: number) => q.some(([i, j]) => Math.hypot(i * step - x, j * step - z) < d)
   for (const z of ZONES) assert.ok(near(z.arrive[0], z.arrive[1], 0.8), `room ${z.id}`)
