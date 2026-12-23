@@ -15,6 +15,7 @@ import { Visitor } from './visitor'
 import { Film } from './film'
 import { Post } from './post'
 import { Rooms } from './rooms'
+import { Pixels } from './pixels'
 import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, type Traceable } from './photo'
 import { openCollider } from '../world/collide'
 import { Body } from '../world/body'
@@ -33,6 +34,9 @@ interface Chunk { zone: P.ZoneId | 'terrain' | 'land'; mesh: THREE.Object3D; dep
 interface Manifest { chunks: Record<string, { file: string; verts: number; indices: number; lo: number[]; hi: number[]; ext: number }>; probes: Record<string, number[][]>; albedo: number[][] }
 export interface Placed { piece: Piece; slot: P.Slot; root: THREE.Group; far: THREE.Object3D | null; near: THREE.Object3D | null; full: THREE.Object3D | null; uniforms: U; state: 0 | 1 | 2 | 3; radius: number; /** what touches the stand, as shown: centre x and z, half-width, half-depth */ foot: [number, number, number, number] | null; height: number; fade: number; used: number; /** when its files last could not be had */ lost: number }
 
+/** Meshes are unpacked by two helpers off the main thread, called once for the whole visit. */
+let aside = false
+const unpackAside = () => { if (aside) return; aside = true; try { MeshoptDecoder['useWorkers'](2) } catch { /* unpacked here instead */ } }
 /** A work whose files could not be had is asked for again after this long, in milliseconds. */
 const LOST = 15000
 const TIERS: Record<Tier, { dpr: number; sun: number; cube: number; mirror: number; near: number; full: number; keep: number; /** looks to a pixel at the edge of things */ samples: number }> = {
@@ -149,7 +153,7 @@ export class Engine {
   async load(pieces: Piece[], onProgress: (n: number) => void) {
     let done = 0; const total = 3 + Object.keys(P.SEES).length + 3, tick = <T,>(p: Promise<T>) => p.then((x) => { onProgress((++done / total) * 0.3); return x })
     const man = (this.man = await fetch('/world/manifest.json').then((r) => r.json()) as Manifest)
-    await MeshoptDecoder.ready
+    await MeshoptDecoder.ready; unpackAside()
     const touch = fetch('/world/touch.bin').then((r) => { if (!r.ok) throw new Error('touch.bin ' + r.status); return r.arrayBuffer() }).then(openCollider)
     const [cut, col, nrm, sky, ...bins] = await Promise.all([this.carving(), tick(this.stones('c', 'h')), tick(this.stones('n', 'h')), tick(this.skies()), ...Object.entries(man.chunks).map(([k, c]) => tick(this.loader.loadAsync('/world/' + c.file).then((g) => [k, (g.scene.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry] as const)))])
     if (this.dead) return
@@ -169,10 +173,8 @@ export class Engine {
     await this.furnish((k) => onProgress(0.9 + 0.1 * k)); onProgress(1)
   }
 
-  private async pixels(url: string, w: number, h: number) {
-    const b = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none' }), c = new OffscreenCanvas(w, h), x = c.getContext('2d', { willReadFrequently: true })!
-    x.drawImage(b, 0, 0, w, h); b.close(); return x.getImageData(0, 0, w, h).data
-  }
+  private reader = new Pixels()
+  private pixels(url: string, w: number, h: number) { return this.reader.read(url, w, h) }
   private array(data: Uint8Array, w: number, h: number, n: number, aniso: number) {
     const t = new THREE.DataArrayTexture(data, w, h, n); t.wrapS = THREE.RepeatWrapping; t.wrapT = w === h ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true
     t.onUpdate = () => { t.image.data = null as never } // the GPU has it; give the memory back
@@ -190,11 +192,12 @@ export class Engine {
     await Promise.all([0, 1, 2, 3].map(async (k) => out.set(await this.pixels(`/world/carve${k}.webp`, s, s), k * s * s * 4)))
     return this.array(out, s, s, 4, this.tier === 'low' ? 4 : 8)
   }
-  /** The great panels' own carving, fetched when their gallery first comes into sight. */
+  /** The great panels' own carving: fetched once the first rooms stand, or at once if their gallery comes into sight before that. */
   private panelled = false
+  private carved = false
   private async panelling() {
     if (this.panelled) return; this.panelled = true; const s = { low: 1024, medium: 1536, high: 2048 }[this.tier], out = new Uint8Array(s * s * 4 * 4)
-    try { for (const k of [0, 1, 2, 3]) out.set(await this.pixels(`/world/carve${k + 4}.webp`, s, s), k * s * s * 4); if (this.dead) return; const old = this.u.uPanel.value as THREE.Texture; this.u.uPanel.value = this.array(out, s, s, 4, this.tier === 'low' ? 4 : 8); old.dispose() } catch { this.panelled = false }
+    try { for (const k of [0, 1, 2, 3]) out.set(await this.pixels(`/world/carve${k + 4}.webp`, s, s), k * s * s * 4); if (this.dead) return; const old = this.u.uPanel.value as THREE.Texture; this.u.uPanel.value = this.array(out, s, s, 4, this.tier === 'low' ? 4 : 8); old.dispose(); this.carved = true } catch { setTimeout(() => (this.panelled = false), LOST) }
   }
   private async skies() {
     const w = this.tier === 'high' ? 4096 : 2048, h = w / 4, out = new Uint8Array(w * h * 4 * 3)
@@ -496,13 +499,14 @@ export class Engine {
   private async download(onProgress: (k: number) => void) {
     this.listRooms(); const first = P.SEES.cleft, all = [...this.placed.values()]
     await this.rooms.bring([...all.map((q) => this.urlOf(q, 'far')), ...(this.frugal ? [] : all.filter((q) => first.includes(q.slot.zone)).map((q) => this.urlOf(q, 'near')))], onProgress, (u) => (u.includes('.far.') ? 1 : 5))
-    this.stocked = true; this.rooms.follow()
+    this.stocked = true; this.rooms.follow(); if (!this.frugal) setTimeout(() => { if (!this.dead) void this.panelling() }, 4000)
   }
   private stocked = false
   /** Whether all that can be seen from here stands at its best for where it is seen from. A jump stays dark until it does. */
   get whole() {
     if (this.film.playing || this.flight || this.shot) return true
     const e = this.visitor.pos, zone = P.zoneIn(e.x, e.y, e.z), sees = P.SEES[zone], near = Math.min(TIERS[this.tier].near, 14)
+    if (!this.carved && zone === 'frieze') { void this.panelling(); return false }
     for (const q of this.placed.values()) { if (!sees.includes(q.slot.zone) || performance.now() - q.lost < LOST) continue; if (!q.far || (!q.near && q.slot.zone === zone && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < near)) return false }
     return true
   }
@@ -896,5 +900,5 @@ export class Engine {
     for (let k = 0; k < 400; k++) { const e = this.camera.position, z = get().zone; const todo = [...this.placed.values()].filter((q) => this.seen(z).includes(q.slot.zone) && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < 60 && q.state !== 3 && (!q.far || (near && !q.near && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < TIERS[this.tier].near))); if (!todo.length && !this.busy && !this.cubeJobs.length) break; await new Promise((r) => setTimeout(r, 30)) }
   }
   teleport(x: number, z: number, yaw = 0, pitch = 0, y?: number) { this.film.stop(); this.visitor.place(x, z, yaw, pitch, y) }
-  dispose() { this.dead = true; this.rooms.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
+  dispose() { this.dead = true; this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
 }
