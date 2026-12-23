@@ -54,12 +54,12 @@ export function skin(x, z) {
  */
 export function rind(m, x, y, z) {
   if (m === 11) return 1
-  if (m === 10) return smooth(0.25, 3.4, open(x, z) + 0.9 * (noise(x * 0.7, z * 0.7, 71) - 0.5))
+  if (m === 10) return smooth(0.3, 4.2, open(x, z) + 3.4 * (noise(x * 0.31, z * 0.31, 70) - 0.5) + 1.3 * (noise(x * 0.9, z * 0.9, 71) - 0.5))
   return (m === 0 || m === 12) && Math.abs(x) < 190 && open(x, z) < 1.2 ? 0.92 * smooth(3.6, 0.3, H(x, z) - y + 1.6 * (noise(x * 0.6 + z * 0.4, y * 0.5, 73) - 0.5)) : 0
 }
 /** The colour of rock with so much crust as the engine draws it (shaders.ts, `crusted`), for pictures without it. ny: how level it lies. */
 export function dye(c, r, ny, x, y, z, land) {
-  const st = smooth(0.9, 0.62, ny), w = x + z, band = noise(y * 0.9, 3, 75), run = smooth(0.5, 0.8, noise(w * 0.55, y * 0.05, 77) * 0.65 + noise(w * 1.7, y * 0.08, 79) * 0.35) * st, sand = (1 - st) * smooth(0.45, 0.65, noise(x * 0.16, z * 0.16, 81)), o = [[0.3, 0.42, 0.45, 0.5, 0.085], [0.135, 0.21, 0.325, 0.29, 0.055], [0.075, 0.12, 0.24, 0.165, 0.048]]
+  const st = smooth(0.9, 0.62, ny), w = x + z, band = noise(y * 0.9, 3, 75), run = smooth(0.5, 0.8, noise(w * 0.55, y * 0.05, 77) * 0.65 + noise(w * 1.7, y * 0.08, 79) * 0.35) * st, sand = (1 - st) * smooth(0.45, 0.65, noise(x * 0.16, z * 0.16, 81)), o = [[0.27, 0.37, 0.33, 0.37, 0.08], [0.118, 0.178, 0.19, 0.198, 0.05], [0.064, 0.1, 0.125, 0.11, 0.042]]
   return c.map((v, k) => { const [a, b, bleach, dust, dark] = o[k]; let q = mix(mix(bleach, dust, sand), mix(a, b, band), st); q = mix(q, dark, run * 0.72); return mix(land ? a : v, q, r) })
 }
 /** How high the weathered skin lies over a place, for what stands on it. */

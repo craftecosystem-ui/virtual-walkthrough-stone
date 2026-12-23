@@ -30,7 +30,7 @@ const WAY = P.LAYOUT.doors.filter((d) => d.a === 'quarry' && d.b === 'workshop')
 export function carve(Z) {
   const c = new Chunk('workshop').mapped()
   floor(c); walls(c); benches(c); roof(c); way(c)
-  for (const l of P.lampsIn('workshop')) { const [x, o] = P.ofWing('workshop', l.p[0], l.p[2]); lamp(c, { ...l, p: [x, l.p[1], -o] }) }
+  for (const l of P.lampsIn('workshop')) { const [x, o] = P.ofWing('workshop', l.p[0], l.p[2]); const w = l.wall && P.ofWing('workshop', ...l.wall); lamp(c, { ...l, p: [x, l.p[1], -o], wall: w && [w[0], -w[1]] }) }
   settle(c, Z.workshop.mapped(), at); Z.workshop.leave = beyondDoors('workshop'); beds(Z.workshop, 'workshop', paving); seats(Z.workshop, 'workshop', basalt)
   P.BLOCKS.forEach(([x, z, w, d, h, a], k) => { block(Z.workshop, x, 0, z, w, h, d, a, [basalt, rock, marble, rock, basalt][k % 5], k + 1); chips(Z.workshop, 46, (u, v) => { const t = u * 6.283, r = Math.max(w, d) * (0.95 + 0.4 * v * v), f = Math.abs(Math.cos(t)) * w + Math.abs(Math.sin(t)) * d; void f; return [x + r * Math.cos(t), 0, z + r * Math.sin(t)] }, [basalt, rock, marble, rock, basalt][k % 5], k * 17, 0.06) })
 }
