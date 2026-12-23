@@ -150,6 +150,9 @@ Every picture lies there in two files: its finest points, and all the coarser co
 
 A stone that stands many times in a room (the hall's pillars) is one model, drawn finer the nearer it is: a room's file exports `REPEATS`
 (`scripts/world/pillar.mjs` says what each kind must bring). The hall has eight kinds, dealt so that no two neighbours are alike (`KINDS`, `STANDING`). Sheets of carving are numbered in `TILE` there; each room packs only those its stone names.
+Sheets 0 to 7 are worked out (`relief.py`), 8 to 17 come from scans or stand for bare stone (`scans.py`: 14 a dressed wall, 15 broken rock, 16 worn slabs, 17 rock worn by water),
+20 to 27 are cut from scans whole (`cuts.py`; 27 has the four creepers of the pilasters). They are drawn when first asked for, which needs python. After using a scan anywhere new, run
+`npx tsx scripts/world/carving.mjs`: it writes `src/stone/world/carving.json`, the list of scans, makers and rooms that the credits page names.
 
 What is not drawn, because it would not be seen: rooms and pools behind walls (`SEES`) or whose doorway is not in the picture (`OPENINGS`), blocks of a
 room outside the picture, and stone hidden by other stone (the walls' distance is drawn first). Works behind stone are drawn: asking the graphics chip
@@ -323,7 +326,8 @@ How a tour proves who leads it is in [API.md](API.md#live-guided-tours--presence
 |---|---|
 | `npm test` | the unit tests in `tests/unit` |
 | `npx tsx scripts/world/roam.mjs 280` | robots walk, climb and swim at random; nobody may get stuck or fall out |
-| `npx tsx scripts/world/check.mjs` | finds holes in the palace |
+| `npx tsx scripts/world/check.mjs` | finds holes in the palace, and boards that are hidden or hang in the air |
+| `npx tsx scripts/look/heavy.mjs out` | the most triangles each room asks for, and from where |
 | `npx tsx scripts/world/sun.mjs` | finds sunlight that comes through rock |
 | `node scripts/pieces/winding.mjs` | finds models that face the wrong way |
 | `node scripts/look/play.mjs <base> <folder>` | plays a running production build with a real mouse and keys |
