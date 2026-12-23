@@ -21,7 +21,7 @@ export function carve(Z) {
   ribs(c, inner, R.r1, R.h, 0.5); benches(c, 'ring')
   for (const az of P.OPEN_POINTS) if (az % 45 === 0) { const [x, z] = on((R.r0 + R.r1) / 2, az); lotus(c, x, R.h, z, 0.95, sandstone) }
   // what the plan's own volumes still give here: the turning stairs, and the ways to rooms that do not line them yet
-  c.keep = (x, y, z, plain) => { const r = Math.hypot(x - P.C1[0], z - P.C1[1]); return r < R.r0 - 0.03 ? P.STAIRS.some((s) => s.a === 'ring' && Math.hypot(x - s.c[0], z - s.c[1]) < 5.2 && Math.abs(((azOf([x, z]) - s.foot + 540) % 360) - 180) < 4) : r > R.r1 + 0.03 && !(x > 0 && z < 0 && z > -30 ? !plain.has('nave') : x < 0 && z < 5 && z > -12 ? !plain.has('marble') : z > 10 && Math.abs(x) > 20 ? !plain.has(x > 0 ? 'workshop' : 'bazaar') : false) }
+  c.leave = (x, y, z, plain) => { const r = Math.hypot(x - P.C1[0], z - P.C1[1]); return r < R.r0 - 0.03 ? P.STAIRS.some((s) => s.a === 'ring' && Math.hypot(x - s.c[0], z - s.c[1]) < 5.2 && Math.abs(((azOf([x, z]) - s.foot + 540) % 360) - 180) < 4) : r > R.r1 + 0.03 && !(x > 0 && z < 0 && z > -30 ? !plain.has('nave') : x < 0 && z < 5 && z > -12 ? !plain.has('marble') : z > 10 && Math.abs(x) > 20 ? !plain.has(x > 0 ? 'workshop' : 'bazaar') : false) }
   c.sector = (x, y, z) => Math.floor(azOf([x, z]) / 45)
 }
 /** What both galleries have in common: a foot, pilasters, figures and quiet wall by turns, a frieze under the ceiling. */

@@ -33,7 +33,7 @@ export function carve(Z) {
   ribs(c, inner, R.r1, TOP, 0.42)
   for (const az of P.POINTS) if (az % 45 === 0) { const [x, z] = on((R.r0 + R.r1) / 2, az); lotus(c, x, TOP, z, 0.8, sandstone) }
   bays.forEach((b, i) => bay(c, b, i)); benches(c, 'upper'); bridge(c)
-  c.keep = (x, y, z) => { const r = Math.hypot(x - C1[0], z - C1[1]), a = azOf([x, z]); return r > R.r1 + 0.03 || (r < 9.6 && r > 6.4 && Math.abs(x) < 0.8 && z < C1[1]) || (r < R.r0 - 0.03 && r > 30 && P.STAIRS.some((s) => s.b === 'upper' && s.a === 'ring' && Math.abs(((a - s.head + 540) % 360) - 180) < 4 && r < R.r0 - 0.03)) }
+  c.leave = (x, y, z) => { const r = Math.hypot(x - C1[0], z - C1[1]), a = azOf([x, z]); return r > R.r1 + 0.03 || (r < 9.6 && r > 6.4 && Math.abs(x) < 0.8 && z < C1[1]) || (r < R.r0 - 0.03 && r > 30 && P.STAIRS.some((s) => s.b === 'upper' && s.a === 'ring' && Math.abs(((a - s.head + 540) % 360) - 180) < 4 && r < R.r0 - 0.03)) }
   c.sector = (x, y, z) => (Math.hypot(x - C1[0], z - C1[1]) < 36 && Math.abs(x) < 3 && z < C1[1] ? 8 : Math.floor(azOf([x, z]) / 45))
 }
 /** A hollow in the outer wall for a work to stand before: as tall as a door, with a sill of leaves, a shrine's eave, two slender posts. */

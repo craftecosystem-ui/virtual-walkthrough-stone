@@ -13,6 +13,8 @@ for (const s of P.STATIONS) {
     c.box(x - 0.45, 0, z - 1.15, x + 0.45, 0.96, z + 1.15, marble, 0.3, 'x-x+z-z+'); c.box(x - 0.47, 0.9, z - 1.17, x + 0.47, 0.96, z + 1.17, gold, 0.4, 'x-x+z-z+y-'); c.box(x - 0.56, 0.96, z - 1.26, x + 0.56, 1.06, z + 1.26, granite, 0.3, 'x-x+y+z-z+y-')
     for (const q of [-0.75, 0, 0.75]) cusp(c, [x + 0.49, 0.08, z + q], [0, -1], [1, 0], 0.7, 0.8, 0.52, 0.38, 0.04, marble, { foils: 7 })
   }
+  // drawn as if it faced east, then turned with its room
+  const a = s.kind === 'making' || s.kind === 'game' ? 0 : ((s.yaw - 90) * Math.PI) / 180, C = Math.cos(a), S = Math.sin(a); if (Math.abs(S) > 1e-6 || C < 0) for (const [list, ox, oz] of [[c.p, x, z], [c.n, 0, 0], ...(c.map ? [[c.map.tan, 0, 0]] : [])]) for (let k = first; k < list.length; k += 3) { const u = list[k] - ox, v = list[k + 2] - oz; list[k] = ox + u * C - v * S; list[k + 2] = oz + u * S + v * C }
   if (s.y) for (let k = first + 1; k < c.p.length; k += 3) c.p[k] += s.y // carved from nought up, then set on its own floor
 }
 }
