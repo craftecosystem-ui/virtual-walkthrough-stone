@@ -1,11 +1,12 @@
 /**
  * Finding the way: from where one stands to a spot on the floor, round the moat, the plinths, the pillars and the walls, through the
- * doorways and down the stairs. Where the plan knows the floor it gives the height; anywhere else (the terraces of the
+ * doorways, down the stairs and up the turning ones to another storey. Where the plan knows the floor it gives the height; anywhere else (the terraces of the
  * stepwell, the mountain's skin) the stone itself is felt. Pure state and maths, so tests walk the same ways as a visitor.
  */
 import { STEP, TALL, type Ask, type Body } from './body'
 import type { Collider, Post } from './collide'
-import { groundY, poolAt, STATIONS, walkable } from './plan'
+import type { Ground } from './layout'
+import { MUSEUM, poolAt, STATIONS } from './plan'
 
 export interface Spot { x: number; y: number; z: number }
 /** `whole`: it ends where one asked to go. If not, it ends as near as one can get on foot. */
@@ -24,7 +25,7 @@ export class Way {
   private posts: unknown = null
   /** The stands by the four metres square they reach into, so that a step asks two or three of them and not all. */
   private near = new Map<number, Post[]>()
-  constructor(private c: Collider) {}
+  constructor(private c: Collider, private plan: Pick<Ground, 'groundY' | 'walkable' | 'climbs'> = MUSEUM) {}
   private around(x: number, z: number): Post[] {
     if (this.posts !== this.c.posts) { this.posts = this.c.posts; this.known.clear(); this.near.clear(); for (const p of this.c.posts) for (let i = Math.floor((p.x - p.r - 0.7) / 4); i <= Math.floor((p.x + p.r + 0.7) / 4); i++) for (let j = Math.floor((p.z - p.r - 0.7) / 4); j <= Math.floor((p.z + p.r + 0.7) / 4); j++) { const k = i * 1000 + j, l = this.near.get(k); if (l) l.push(p); else this.near.set(k, [p]) } }
     return this.near.get(Math.floor(x / 4) * 1000 + Math.floor(z / 4)) ?? NONE
@@ -32,10 +33,10 @@ export class Way {
 
   /** The floor at a point for somebody whose feet are at about `y`, or NaN if one cannot stand there dry and upright. */
   stand(x: number, z: number, y: number): number {
-    const g = groundY(x, z), o = this.around(x, z); if (Math.abs(g - y) < 0.9 && walkable(x, z, o) && ROUND.every(([a, b]) => walkable(x + a, z + b, o)) && this.c.free(x, g, z, STEP, TALL, CLEAR)) return g // the stone has the last word: some of it stands where the plan has open floor
+    const { plan } = this, g = plan.groundY(x, z, y), o = this.around(x, z); if (Math.abs(g - y) < 0.9 && plan.walkable(x, z, o, g) && ROUND.every(([a, b]) => plan.walkable(x + a, z + b, o, g)) && this.c.free(x, g, z, STEP, TALL, CLEAR)) return g // the stone has the last word: some of it stands where the plan has open floor
     for (const s of STATIONS) if (y < 3 && y > -1 && Math.hypot(x - s.x, z - s.z) < s.r + 0.3) return NaN
     const f = this.c.floor(x, y + 0.95, z, 1.9); if (f === -Infinity) return NaN
-    const w = poolAt(x, z); if (w && f < w.y - 0.02) return NaN
+    const w = poolAt(x, z, y); if (w && f < w.y - 0.02) return NaN
     for (const [a, b] of ROUND) if (this.c.floor(x + a, f + STEP, z + b, 2 * STEP + 0.05) === -Infinity) return NaN
     return this.c.free(x, f, z, STEP, TALL, CLEAR) ? f : NaN
   }
@@ -57,6 +58,16 @@ export class Way {
 
   /** Looks for a way a little at a time: run it for as many milliseconds as the frame can spare, until it is done. */
   *search(from: Spot, asked: Spot): Generator<void, Route | null> {
+    // to another storey: from stair to stair as the plan has them, finding the way across each floor between
+    const climbs = this.plan.climbs(from, asked) ?? [], path: Spot[] = []; let a = from
+    for (const { path: steps } of climbs) {
+      if (away(a, steps[0]) > 0.8) { const leg = yield* this.across(a, steps[0]); if (!leg?.whole) return leg && { path: [...path, ...leg.path], whole: false }; path.push(...leg.path) }
+      path.push(...steps); a = path[path.length - 1]
+    }
+    if (climbs.length && away(a, asked) < 0.05) return { path, whole: true }
+    const last = yield* this.across(a, asked); return last ? { path: [...path, ...last.path], whole: last.whole } : path.length ? { path, whole: false } : null
+  }
+  private *across(from: Spot, asked: Spot): Generator<void, Route | null> {
     this.around(from.x, from.z); const goal = this.beside(asked) ?? asked, whole = goal !== asked || !Number.isNaN(this.stand(asked.x, asked.z, asked.y))
     if (whole && this.clear(from, goal)) return { path: [goal], whole }
     yield

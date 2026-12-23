@@ -3,7 +3,11 @@
  * Pure data and maths (no three.js, no DOM): the geometry generator, the light bake, walking, the
  * minimap, the plan drawing in docs/ and the curator's studio all read this file, so they cannot disagree.
  * 1 unit = 1 metre; +x east, +y up, -z north. The visitor enters from the south, facing north.
+ * The rooms, their doors and what stands in them are written down as LAYOUT, near the end; layout.ts says what can be asked of it (docs/PLAN.md).
  */
+import { lay, type Air, type Land, type Layout } from './layout'
+import { block, box, disc, outline, type Shape } from './outline'
+
 export type Vec3 = [number, number, number]
 export type ZoneId = 'cleft' | 'court' | 'sanctum' | 'hall' | 'nave' | 'marble' | 'stepwell' | 'rim' | 'workshop' | 'bazaar' | 'frieze' | 'colossus' | 'star'
 
@@ -70,48 +74,12 @@ export const WELL_STAIR = { z0: WELL.zc + WELL.pit, z1: WELL.zc + WELL.pit - 21,
 
 /** A paved terrace on the mountain's skin, above the court's south-east corner. Reached by the stair door in the cloister below it. */
 export const RIM = { x0: 9, x1: 33, z0: 40.4, z1: 58, y: 43, door: [COURT.x - 1.6, 36.6] as [number, number] }
-const onRim = (x: number, z: number) => x > RIM.x0 - 0.5 && x < RIM.x1 + 0.5 && z > RIM.z0 - 0.5 && z < RIM.z1 + 0.5
 
-export function groundY(x: number, z: number): number {
-  if (onRim(x, z)) return RIM.y
-  if (z > CLEFT.z1) return CLEFT.y0 * smooth(CLEFT.z1 + 4, CLEFT.z0 - 6, z)
-  if (Math.abs(x) <= WELL.stair + 0.1 && z < WELL_STAIR.z0 && z > WELL.zc - WELL.pit) return -WELL_STAIR.drop * Math.min(1, (WELL_STAIR.z0 - z) / (WELL_STAIR.z0 - WELL_STAIR.z1))
-  return 0
-}
+/* ------------------------------------------------------------------ what stands in the rooms */
 
-/* ------------------------------------------------------------------ walking */
-
-type Rect = [number, number, number, number] // x0, z0, x1, z1
-const R = (x0: number, z0: number, x1: number, z1: number): Rect => [Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]
 const M = MONO
-const PAD = 0.45
-
-/** Walkable floor: a point is allowed when any of these holds it and no obstacle does. */
 /** Two thin falls either side of the court's north portal, each into its own stone bowl. */
 export const COURT_FALLS = [-7.5, 7.5].map((x) => ({ x, z: -COURT.z + 2.5, r: 1.75 }))
-
-const FLOORS: Rect[] = [
-  R(-COURT.x, -COURT.z, COURT.x, COURT.z),
-  R(-HALL.x, HALL.z0, HALL.x, HALL.z1),
-  R(-5, -COURT.z + 1, 5, HALL.z0 - 1), // court -> hall
-  R(-3, HALL.z1 + 1, 3, WELL.zc + WELL.half - 1), // hall -> descent
-  R(COURT.x - 1, NAVE.zc - 2, NAVE.x0 + 1, NAVE.zc + 2),
-  R(NAVE.x0, NAVE.zc - NAVE.half, NAVE.x1, NAVE.zc + NAVE.half),
-  R(-COURT.x + 1, MARBLE.zc - 3, MARBLE.x0 - 1, MARBLE.zc + 3),
-  R(MARBLE.x0, MARBLE.zc - MARBLE.half, MARBLE.x1 - 1, MARBLE.zc + MARBLE.half),
-  ...[-1, 1].flatMap((s) => [R(s * (COURT.x - 1), SIDE.zc - SIDE.door, s * (SIDE.x0 + 1), SIDE.zc + SIDE.door), R(s * SIDE.x0, SIDE.zc - SIDE.half, s * SIDE.x1, SIDE.zc + SIDE.half)]),
-  R(-WELL.half, WELL.zc - WELL.half, WELL.half, WELL.zc + WELL.half),
-  R(RIM.x0, RIM.z0, RIM.x1, RIM.z1),
-  R(FRIEZE.x0, FRIEZE.zc - FRIEZE.half, FRIEZE.x1, FRIEZE.zc + FRIEZE.half),
-  R(COLOSSUS.x0, COLOSSUS.zc - COLOSSUS.half, COLOSSUS.x1, COLOSSUS.zc + COLOSSUS.half),
-]
-const LATER: Rect[] = [
-  R(WELL.half - 1, FRIEZE.zc - FRIEZE.door, FRIEZE.x0 + 1, FRIEZE.zc + FRIEZE.door),
-  R(FRIEZE.x1 - 1, FRIEZE.zc - FRIEZE.gate, COLOSSUS.x0 + 1, FRIEZE.zc + FRIEZE.gate),
-  R(-WELL.half + 1, STAR.zc - STAR.door, STAR.x + STAR.r - 1.2, STAR.zc + STAR.door),
-]
-FLOORS.push(...LATER)
-const rectIn = (r: Rect, x: number, z: number, p: number) => x > r[0] + p && x < r[2] - p && z > r[1] + p && z < r[3] - p
 
 export const PILLARS: [number, number][] = []
 for (let i = -4; i < 4; i++) for (let j = 0; j < 8; j++) PILLARS.push([i * HALL.pitch + 3, HALL.z0 - 6 - j * HALL.pitch])
@@ -124,57 +92,8 @@ for (const s of [-1, 1]) for (let i = 0; i < 12; i++) {
 }
 export const STUPA = { x: NAVE.x1 - 3.2, z: NAVE.zc, r: 2.5 }
 
-const inOpenPassage = (r: Rect) => (x: number, z: number) => rectIn(r, x, z, 0)
-const passages = [FLOORS[2], FLOORS[3], FLOORS[4], FLOORS[6], FLOORS[8], FLOORS[10], ...LATER].map(inOpenPassage)
-
-export function walkable(x: number, z: number, obstacles: { x: number; z: number; r: number }[] = []): boolean {
-  let ok = false
-  if (z > CLEFT.z1 - 1.5 && z < CLEFT.z0 - 3) ok = Math.abs(x - cleftX(z)) < cleftHalf(z) - PAD
-  if (!ok) ok = FLOORS.some((r) => rectIn(r, x, z, PAD)) || passages.some((f) => f(x, z) && FLOORS.some((r) => rectIn(r, x, z, 0)))
-  if (!ok) ok = Math.hypot(x - MARBLE.domeX, z - MARBLE.zc) < MARBLE.domeR - PAD
-  if (!ok) ok = Math.hypot(x - STAR.x, z - STAR.zc) < STAR.r - PAD
-  if (!ok) return false
-  if (x > COLOSSUS.base - PAD && Math.abs(z - COLOSSUS.zc) < COLOSSUS.baseHalf + PAD) return false
-  for (const f of COURT_FALLS) if (Math.hypot(x - f.x, z - f.z) < f.r + 0.25 + PAD) return false
-  if (onRim(x, z) && Math.hypot(x - (RIM.x1 - 4), z - (RIM.z1 - 4)) < 0.4) return false
-  const dx = Math.abs(x), dz = Math.abs(z - M.z)
-  // the monolith, its moat, the bridge and the cella
-  if (dx < M.moatOut + PAD && dz < M.moatOut + PAD) {
-    const bridge = dx < M.bridge - PAD && z > M.z
-    const door = dx < M.doorW - 0.25 && z > M.z && z < M.z + M.half + 2
-    const cella = dx < M.cella - PAD && dz < M.cella - PAD
-    const apron = dx < M.moatIn - 0.3 && dz < M.moatIn - 0.3 && (dx > M.half + PAD || dz > M.half + PAD)
-    if (!((bridge && z > M.z + M.half + PAD) || door || cella || apron)) return false
-  }
-  // the pit: only the main flight goes down
-  const px = Math.abs(x), pz = Math.abs(z - WELL.zc)
-  if (px < WELL.pit + PAD && pz < WELL.pit + PAD) {
-    if (!(px < WELL.stair - 0.3 && z > WELL_STAIR.z1 + 0.5)) return false
-  }
-  // the great fall's basin on the terrace, and the piers of its ledge; the passage behind stays open
-  if (z < WELL.zc - 23 && px < 10.6 + PAD && z > WELL.zc - WELL.half + 3.9 && !(px > 6.6 + PAD && px < 8.6 - PAD)) return false
-  if (z < HALL.z0 && z > HALL.z1) for (const [a, b] of PILLARS) if (Math.abs(x - a) < 1.05 + PAD * 0.7 && Math.abs(z - b) < 1.05 + PAD * 0.7) return false
-  if (x > NAVE.x0 && z > -14 && z < 6) {
-    for (const [a, b] of NAVE_COLS) if (Math.hypot(x - a, z - b) < 0.62 + PAD * 0.7) return false
-    if (Math.hypot(x - STUPA.x, z - STUPA.z) < STUPA.r + 0.5) return false
-  }
-  if (Math.abs(x) > COURT.x - 6.5 && Math.abs(x) < COURT.x) for (const [a, b] of CLOISTER) if (Math.abs(x - a) < 0.75 + PAD && Math.abs(z - b) < 0.75 + PAD) return false
-  for (const b of BLOCKS) if (Math.hypot(x - b[0], z - b[1]) < Math.max(b[2], b[3]) + 0.45) return false
-  for (const s of STATIONS) if (Math.hypot(x - s.x, z - s.z) < s.r + 0.3) return false
-  for (const o of obstacles) if (Math.hypot(x - o.x, z - o.z) < o.r + 0.3) return false
-  return true
-}
-
-export function zoneAt(x: number, z: number): ZoneId {
-  if (onRim(x, z)) return 'rim'
-  if (z > CLEFT.z1) return 'cleft'
-  if (z < HALL.z1 - 1) return x > WELL.half + 1 ? (x > COLOSSUS.x0 - 1.5 ? 'colossus' : 'frieze') : x < -WELL.half - 1 ? 'star' : 'stepwell'
-  if (z < -COURT.z - 1 && Math.abs(x) < HALL.x + 1) return 'hall'
-  if (x > COURT.x + 1) return z > 7 ? 'workshop' : 'nave'
-  if (x < -COURT.x - 1) return z > 7 ? 'bazaar' : 'marble'
-  if (Math.abs(x) < M.cella + 0.2 && Math.abs(z - M.z) < M.half) return 'sanctum'
-  return 'court'
-}
+/** The two giant pillars of the court's north portal. */
+export const PORTAL: [number, number][] = [-1, 1].map((s) => [s * 3.1, -COURT.z + 1.2])
 
 /** What can be seen from each room (portal culling, checked by tests/unit/stone-plan.test.ts). */
 export const SEES: Record<ZoneId, ZoneId[]> = {
@@ -392,13 +311,16 @@ export const JALI = { z: [-64, -82], half: 2.3, y0: 1.5, y1: 7.1, pitch: 0.62, b
 export const FALL = { x: 0, half: 6.5, top: 46, z: WELL.zc - WELL.half, ledgeY: 9.5, ledge: 3.2, foot: -14.2 }
 
 /** Water one can get into. `inside` is the outline seen from above. */
-export interface Pool { id: 'moat' | 'pool' | 'bowl-w' | 'bowl-e'; y: number; bed: number; x: number; z: number; /** half-width of the square it fits in */ half: number; inside: (x: number, z: number) => boolean }
+export interface Pool { id: 'moat' | 'pool' | 'bowl-w' | 'bowl-e'; y: number; bed: number; x: number; z: number; /** half-width of the square it fits in */ half: number; inside: (x: number, z: number) => boolean; /** the outline, as it is drawn */ shape: Shape }
+const pool = (id: Pool['id'], y: number, bed: number, x: number, z: number, half: number, shape: Shape, /** what crosses it */ over?: Shape): Pool => { const o = outline(shape), b = over && outline(over); return { id, y, bed, x, z, half, shape, inside: (px, pz) => o.holds(px, pz) && !b?.holds(px, pz) } }
+const POOL = WELL.pit - (WELL.tiers - 1) * WELL.inset
 export const POOLS: Pool[] = [
-  { id: 'moat', y: MONO.water, bed: MONO.bed, x: 0, z: MONO.z, half: MONO.moatOut, inside: (x, z) => { const m = Math.max(Math.abs(x), Math.abs(z - MONO.z)); return m < MONO.moatOut && m > MONO.moatIn && !(Math.abs(x) < MONO.bridge && z > MONO.z) } },
-  { id: 'pool', y: WELL.water, bed: WELL.bed, x: 0, z: WELL.zc, half: WELL.pit - (WELL.tiers - 1) * WELL.inset, inside: (x, z) => Math.max(Math.abs(x), Math.abs(z - WELL.zc)) < WELL.pit - (WELL.tiers - 1) * WELL.inset },
-  ...COURT_FALLS.map((f, i) => ({ id: i ? 'bowl-e' : 'bowl-w', y: 0.6, bed: 0.22, x: f.x, z: f.z, half: f.r, inside: (x: number, z: number) => Math.hypot(x - f.x, z - f.z) < f.r - 0.12 }) as Pool),
+  pool('moat', MONO.water, MONO.bed, 0, MONO.z, MONO.moatOut, { k: 'frame', c: [0, MONO.z], r0: MONO.moatIn, r1: MONO.moatOut }, box(-MONO.bridge, MONO.z, MONO.bridge, Infinity)),
+  pool('pool', WELL.water, WELL.bed, 0, WELL.zc, POOL, block(0, WELL.zc, POOL)),
+  ...COURT_FALLS.map((f, i) => pool(i ? 'bowl-e' : 'bowl-w', 0.6, 0.22, f.x, f.z, f.r, disc(f.x, f.z, f.r - 0.12))),
 ]
-export const poolAt = (x: number, z: number): Pool | null => { for (const p of POOLS) if (p.inside(x, z)) return p; return null }
+/** The water under or over a spot. With a height: none if a floor, a bridge say, lies between. */
+export const poolAt = (x: number, z: number, y?: number): Pool | null => { for (const p of POOLS) if (p.inside(x, z)) return y !== undefined && MUSEUM.between(x, z, p.y, y) ? null : p; return null }
 
 /** The country one can roam: the mountain's own skin, up to where the surveyed far country takes over. */
 export const COUNTRY = { x: 146, z0: -221, z1: 151 }
@@ -434,13 +356,116 @@ export function mountainY(x: number, z: number): number {
   return Math.max(roof, h + n * 5.5 * calm * (1 - flat) * (1 - 0.75 * smooth(110, 200, Math.max(Math.abs(x), Math.abs(z)))))
 }
 
+/* ------------------------------------------------------------------ the rooms */
+
+const PAD = 0.45
+const cleft = (z0: number, z1: number): Shape => ({ k: 'cut', z0, z1, mid: cleftX, half: cleftHalf })
+/** The floor of the cleft falls to the court; the main flight of the stepwell goes down to the water. */
+const slope = (_: number, z: number) => CLEFT.y0 * smooth(CLEFT.z1 + 4, CLEFT.z0 - 6, z), flight = (_: number, z: number) => -WELL_STAIR.drop * Math.min(1, Math.max(0, (WELL_STAIR.z0 - z) / (WELL_STAIR.z0 - WELL_STAIR.z1)))
+const vault = (_: number, z: number) => (Math.abs(z - NAVE.zc) < NAVE.col ? NAVE.spring + Math.sqrt(Math.max(0, NAVE.col ** 2 - (z - NAVE.zc) ** 2)) - 0.4 : 7.2)
+const inner = MONO.moatIn - 0.3
+
+/** Every room, door and thing in the way. The drawing on the map follows the order of the rooms. */
+export const LAYOUT: Layout<ZoneId> = {
+  rooms: [
+    { id: 'cleft', zone: 'cleft', shape: cleft(CLEFT.z1 - 1.5, CLEFT.z0 - 3), y: slope, drawn: cleft(CLEFT.z1, CLEFT.z0) },
+    { id: 'court', zone: 'court', shape: box(-COURT.x, -COURT.z, COURT.x, COURT.z), clear: (x) => (Math.abs(x) > COURT.x - 5 ? 6.2 : Infinity) /* the cloister */ },
+    { id: 'hall', zone: 'hall', shape: box(-HALL.x, HALL.z0, HALL.x, HALL.z1), h: HALL.h, clear: () => HALL.h - 0.8 /* under the beams */ },
+    { id: 'nave', zone: 'nave', shape: box(NAVE.x0, NAVE.zc - NAVE.half, NAVE.x1, NAVE.zc + NAVE.half), h: NAVE.spring + NAVE.col, clear: vault },
+    { id: 'dome', zone: 'marble', shape: disc(MARBLE.domeX, MARBLE.zc, MARBLE.domeR), h: MARBLE.h + MARBLE.domeR * 0.8, clear: (x, z) => MARBLE.h + Math.sqrt(Math.max(0, MARBLE.domeR ** 2 - Math.hypot(x - MARBLE.domeX, z - MARBLE.zc) ** 2)) * 0.8 },
+    { id: 'marble', zone: 'marble', shape: box(MARBLE.x0, MARBLE.zc - MARBLE.half, MARBLE.x1, MARBLE.zc + MARBLE.half), h: MARBLE.h },
+    { id: 'workshop', zone: 'workshop', shape: box(SIDE.x0, SIDE.zc - SIDE.half, SIDE.x1, SIDE.zc + SIDE.half), h: SIDE.h, clear: () => SIDE.h - 1 },
+    { id: 'bazaar', zone: 'bazaar', shape: box(-SIDE.x0, SIDE.zc - SIDE.half, -SIDE.x1, SIDE.zc + SIDE.half), h: SIDE.h, clear: () => SIDE.h - 1 },
+    { id: 'stepwell', zone: 'stepwell', shape: box(-WELL.half, WELL.zc - WELL.half, WELL.half, WELL.zc + WELL.half) },
+    { id: 'flight', zone: 'stepwell', shape: box(-WELL.stair, WELL_STAIR.z1 + 0.2, WELL.stair, WELL_STAIR.z0 + 2), y: flight, pad: 0.3, within: 'stepwell' },
+    { id: 'rim', zone: 'rim', level: 'rim', shape: box(RIM.x0, RIM.z0, RIM.x1, RIM.z1), y: RIM.y },
+    { id: 'sanctum', zone: 'sanctum', shape: block(0, MONO.z, MONO.cella), h: MONO.cellaH, within: 'court', drawn: block(0, MONO.z, MONO.half) },
+    { id: 'bridge', zone: 'court', shape: box(-MONO.bridge, MONO.z + MONO.half, MONO.bridge, MONO.z + MONO.moatOut + 1), within: 'court' },
+    { id: 'frieze', zone: 'frieze', shape: box(FRIEZE.x0, FRIEZE.zc - FRIEZE.half, FRIEZE.x1, FRIEZE.zc + FRIEZE.half), h: FRIEZE.h, clear: () => FRIEZE.h - 1 },
+    { id: 'colossus', zone: 'colossus', shape: box(COLOSSUS.x0, COLOSSUS.zc - COLOSSUS.half, COLOSSUS.x1, COLOSSUS.zc + COLOSSUS.half) },
+    { id: 'star', zone: 'star', shape: disc(STAR.x, STAR.zc, STAR.r), h: STAR.h + STAR.rise, clear: (x, z) => STAR.h + STAR.rise * Math.sqrt(Math.max(0, 1 - (Math.hypot(x - STAR.x, z - STAR.zc) / STAR.r) ** 2)) * 0.7 },
+  ],
+  doors: [
+    { a: 'court', b: 'hall', p: [0, -COURT.z], q: [0, HALL.z0], w: 10, h: 8, over: 1, seen: { w: 8 } },
+    { a: 'court', b: 'nave', p: [COURT.x, NAVE.zc], q: [NAVE.x0, NAVE.zc], w: 4, h: 5, over: 1 },
+    { a: 'court', b: 'marble', p: [-COURT.x, MARBLE.zc], q: [MARBLE.x0, MARBLE.zc], w: 6, h: 7, over: 1 },
+    { a: 'marble', b: 'dome', p: [MARBLE.x1, MARBLE.zc], q: [MARBLE.x1 - 1, MARBLE.zc], w: 2 * MARBLE.half, h: MARBLE.h, over: [1, -PAD], pad: PAD, seen: false },
+    { a: 'court', b: 'workshop', p: [COURT.x, SIDE.zc], q: [SIDE.x0, SIDE.zc], w: 2 * SIDE.door, h: SIDE.doorH, over: 1 },
+    { a: 'court', b: 'bazaar', p: [-COURT.x, SIDE.zc], q: [-SIDE.x0, SIDE.zc], w: 2 * SIDE.door, h: SIDE.doorH, over: 1 },
+    { a: 'hall', b: 'stepwell', p: [0, HALL.z1], q: [0, WELL.zc + WELL.half], w: 6, h: 7, over: 1 },
+    { a: 'court', b: 'sanctum', p: [0, MONO.z + MONO.half], q: [0, MONO.z + MONO.cella], w: 2 * (MONO.doorW - 0.25), h: MONO.doorH, over: [2, 1], seen: false },
+    { a: 'stepwell', b: 'frieze', p: [WELL.half, FRIEZE.zc], q: [FRIEZE.x0, FRIEZE.zc], w: 2 * FRIEZE.door, h: FRIEZE.doorH, over: 1, seen: { over: [0, 0.4] } },
+    { a: 'frieze', b: 'colossus', p: [FRIEZE.x1, FRIEZE.zc], q: [COLOSSUS.x0, FRIEZE.zc], w: 2 * FRIEZE.gate, h: FRIEZE.gateH, over: 1, seen: { w: 2 * FRIEZE.door, over: [0.4, 0], by: 'a' } },
+    { a: 'stepwell', b: 'star', p: [-WELL.half, STAR.zc], q: [STAR.x + STAR.r, STAR.zc], w: 2 * STAR.door, h: STAR.doorH, over: [1, 1.2], seen: { over: [0, 0.4] } },
+  ],
+  meets: [['cleft', 'court'], ['bridge', 'court'], ['flight', 'stepwell']],
+  solids: [
+    // the monolith and its moat; the bridge and the cella are floors of their own
+    { in: 'court', shape: { k: 'frame', c: [0, MONO.z], r0: inner + PAD, r1: MONO.moatOut }, gap: PAD },
+    { in: 'court', shape: block(0, MONO.z, MONO.half), gap: PAD },
+    // the pit: only the main flight goes down
+    { in: 'stepwell', shape: block(0, WELL.zc, WELL.pit), gap: PAD },
+    // the great fall's basin on the terrace, and the piers of its ledge; the passage behind stays open
+    { in: 'stepwell', shape: box(-10.6 - PAD, WELL.zc - WELL.half + 3.9, 10.6 + PAD, WELL.zc - 23), but: [[box(6.6, -Infinity, 8.6, Infinity), PAD], [box(-8.6, -Infinity, -6.6, Infinity), PAD]] },
+    { in: 'colossus', shape: box(COLOSSUS.base, COLOSSUS.zc - COLOSSUS.baseHalf, COLOSSUS.back, COLOSSUS.zc + COLOSSUS.baseHalf), gap: PAD },
+    { in: 'rim', shape: disc(RIM.x1 - 4, RIM.z1 - 4, 0.4) },
+    ...COURT_FALLS.map((f) => ({ shape: disc(f.x, f.z, f.r + 0.25), gap: PAD })),
+    ...PORTAL.map(([x, z]) => ({ shape: block(x, z, 0.9), gap: PAD })),
+    ...PILLARS.map(([x, z]) => ({ shape: block(x, z, 1.05), gap: PAD * 0.7 })),
+    ...NAVE_COLS.map(([x, z]) => ({ shape: disc(x, z, 0.62), gap: PAD * 0.7 })),
+    { shape: disc(STUPA.x, STUPA.z, STUPA.r), gap: 0.5 },
+    ...CLOISTER.map(([x, z]) => ({ shape: block(x, z, 0.75), gap: PAD })),
+    ...BLOCKS.map((b) => ({ shape: disc(b[0], b[1], Math.max(b[2], b[3])), gap: 0.45 })),
+    ...STATIONS.map((s) => ({ shape: disc(s.x, s.z, s.r), gap: 0.3 })),
+  ],
+  lands: [
+    { zone: 'rim', shape: box(RIM.x0 - 0.5, RIM.z0 - 0.5, RIM.x1 + 0.5, RIM.z1 + 0.5), y: RIM.y, over: RIM.y - 2 },
+    { zone: 'cleft', shape: box(-Infinity, CLEFT.z1, Infinity, Infinity), y: slope },
+    { zone: 'stepwell', shape: box(-WELL.stair - 0.1, WELL.zc - WELL.pit, WELL.stair + 0.1, WELL_STAIR.z0), y: flight },
+    { zone: 'colossus', shape: box(COLOSSUS.x0 - 1.5, -Infinity, Infinity, HALL.z1 - 1) },
+    { zone: 'frieze', shape: box(WELL.half + 1, -Infinity, Infinity, HALL.z1 - 1) },
+    { zone: 'star', shape: box(-Infinity, -Infinity, -WELL.half - 1, HALL.z1 - 1) },
+    { zone: 'stepwell', shape: box(-Infinity, -Infinity, Infinity, HALL.z1 - 1) },
+    { zone: 'hall', shape: box(-HALL.x - 1, -Infinity, HALL.x + 1, -COURT.z - 1) },
+    { zone: 'workshop', shape: box(COURT.x + 1, 7, Infinity, Infinity) },
+    { zone: 'nave', shape: box(COURT.x + 1, -Infinity, Infinity, Infinity) },
+    { zone: 'bazaar', shape: box(-Infinity, 7, -COURT.x - 1, Infinity) },
+    { zone: 'marble', shape: box(-Infinity, -Infinity, -COURT.x - 1, Infinity) },
+    { zone: 'sanctum', shape: block(0, MONO.z, MONO.cella + 0.2, MONO.half) },
+    { zone: 'court', shape: box(-Infinity, -Infinity, Infinity, Infinity) },
+  ] satisfies Land<ZoneId>[],
+}
+export const MUSEUM = lay(LAYOUT)
+/**
+ * Where one can stand, how high the floor is there, and whose room it is. Each may be told a height (last): then it answers for the floor
+ * near that height, of the two or three that may lie over one another. Without it, for the one floor the plan means there.
+ */
+export const { walkable, groundY, zoneAt, floorsAt } = MUSEUM
+/** What the rooms take up together, and the heights of the floors above the ground: how far the robots look, and where they climb. */
+export const REACH = MUSEUM.spaces.reduce((b, { out: { box: q } }) => ({ x0: Math.min(b.x0, q.x0), x1: Math.max(b.x1, q.x1), z0: Math.min(b.z0, q.z0), z1: Math.max(b.z1, q.z1) }), { x0: 0, x1: 0, z0: 0, z1: 0 })
+export const LEVELS: number[] = [...new Set(LAYOUT.rooms.flatMap((r) => (r.level && typeof r.y === 'number' ? [r.y] : [])))]
+
+/** Holes in the mountain's skin, seen from above: no boulder lies and no bush grows there, nor within `grow` times the margin asked for. */
+const SKIES: { shape: Shape; grow: number }[] = [
+  { shape: block(0, 0, COURT.x, COURT.z), grow: 1 }, { shape: block(0, WELL.zc, WELL.half), grow: 1 }, { shape: cleft(COURT.z, CLEFT.z0 + 4), grow: 0.6 },
+  ...[-1, 1].map((s) => ({ shape: block(s * SIDE.sky[0], SIDE.zc, SIDE.sky[1] + 1, SIDE.sky[3]), grow: 1 })), ...HALL.wells.map(([x, z]) => ({ shape: disc(x, z, 5), grow: 1 })), { shape: box(MARBLE.domeX - 4.8, MARBLE.zc - 5, MARBLE.x0, MARBLE.zc + 5), grow: 1 },
+]
+const skies = SKIES.map(({ shape, grow }) => ({ out: outline(shape), grow }))
+export const underSky = (x: number, z: number, margin = 0) => skies.some((s) => s.out.holds(x, z, -margin * s.grow))
+
+const skin = (under: number) => (x: number, z: number) => mountainY(x, z) - under
+/** The rooms open to the sky, and how far up each is still that room. */
+const AIRS = ([
+  { zone: 'cleft', shape: box(-Infinity, CLEFT.z0 - 4, Infinity, Infinity), top: Infinity },
+  { zone: 'cleft', shape: cleft(CLEFT.z1, Infinity), pad: -1, top: skin(1.5) },
+  { zone: null, shape: block(0, 0, COURT.x, COURT.z), top: COURT.wall - 1 },
+  { zone: 'stepwell', shape: block(0, WELL.zc, WELL.half), top: WELL.wall - 1 },
+  { zone: 'colossus', shape: box(COLOSSUS.x0, COLOSSUS.zc - COLOSSUS.half, COLOSSUS.x1, COLOSSUS.zc + COLOSSUS.half), top: skin(1) },
+] satisfies Air<ZoneId>[] as Air<ZoneId>[]).map((a) => ({ ...a, out: outline(a.shape) }))
+const terrace = outline(LAYOUT.lands![0].shape)
 /** The room a body is in, by height as well as place: over the mountain's skin it is under the sky, whatever is cut below. */
 export function zoneIn(x: number, y: number, z: number): ZoneId {
-  const flat = zoneAt(x, z); if (y < 8 || flat === 'rim') return flat === 'rim' && y < RIM.y - 2 ? (z > CLEFT.z1 ? 'cleft' : 'court') : flat
-  if (flat === 'cleft' && Math.abs(x - cleftX(z)) < cleftHalf(z) + 1 && y < mountainY(x, z) - 1.5) return 'cleft'
-  if (z > CLEFT.z0 - 4 && flat === 'cleft') return 'cleft'
-  if (Math.abs(x) < COURT.x && Math.abs(z) < COURT.z) return y < COURT.wall - 1 ? flat : 'rim'
-  if (Math.abs(x) < WELL.half && Math.abs(z - WELL.zc) < WELL.half) return y < WELL.wall - 1 ? 'stepwell' : 'rim'
-  if (flat === 'colossus' && x > COLOSSUS.x0 && x < COLOSSUS.x1 && Math.abs(z - COLOSSUS.zc) < COLOSSUS.half) return y < mountainY(x, z) - 1 ? 'colossus' : 'rim'
+  const flat = zoneAt(x, z, y); if (y < 8 || terrace.holds(x, z)) return flat
+  for (const a of AIRS) if (a.out.holds(x, z, a.pad)) return y < (typeof a.top === 'function' ? a.top(x, z) : a.top) ? (a.zone ?? flat) : 'rim'
   return y > mountainY(x, z) - 1.5 ? 'rim' : flat
 }

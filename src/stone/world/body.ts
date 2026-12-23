@@ -73,7 +73,7 @@ export class Body {
   }
 
   private water() {
-    const w = poolAt(this.p.x, this.p.z), was = this.wet; this.pool = w; this.depth = w ? Math.max(0, w.y - this.p.y) : 0
+    const w = poolAt(this.p.x, this.p.z, this.p.y), was = this.wet; this.pool = w; this.depth = w ? Math.max(0, w.y - this.p.y) : 0
     // the bridge and the ground beside a pool are over its outline too: only a body below the surface is in it
     const eye = this.p.y + EYE; this.wet = !w || this.depth <= 0.02 ? 'dry' : eye < w.y - 0.02 ? 'under' : this.depth > 1.28 ? 'swim' : 'wade'
     if (was !== this.wet) { if (w && (was === 'dry' || (this.v.y < -4 && was !== 'under' && this.wet !== 'wade'))) this.tell({ k: 'splash', speed: Math.max(0, -this.v.y), x: this.p.x, y: w.y, z: this.p.z, out: false }); else if (this.wet === 'dry') this.tell({ k: 'splash', speed: 0, x: this.p.x, y: this.p.y, z: this.p.z, out: true }); if ((was === 'under') !== (this.wet === 'under')) this.tell({ k: 'under', on: this.wet === 'under' }) }
