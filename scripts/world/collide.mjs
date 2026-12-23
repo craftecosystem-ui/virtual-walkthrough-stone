@@ -12,7 +12,7 @@ import { MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { build } from './geometry.mjs'
-import { LEVELS } from '../../src/stone/world/plan.ts'
+import { COLOSSUS, LEVELS } from '../../src/stone/world/plan.ts'
 const OUT = path.resolve(import.meta.dirname, '../../public/world'), t0 = Date.now(); await MeshoptSimplifier.ready; await MeshoptDecoder.ready
 const pos = [], idx = []
 /** Weld by place (light and texture seams mean nothing to a shoulder), then thin out within `err` metres. */
@@ -30,6 +30,10 @@ for (const [k, c] of Object.entries(Z)) { if (!Array.isArray(c?.p) || k === 'pli
   // ornament far over anyone's head, and not near an upper floor, is thinned harder than what is walked on and brushed against
   const low = [], high = []; for (let t = 0; t < c.i.length; t += 3) { const y = Math.min(...[0, 1, 2].map((e) => c.p[c.i[t + e] * 3 + 1])); (k !== 'terrain' && y > 8.2 && LEVELS.every((l) => Math.abs(y - l) > 3) ? high : low).push(c.i[t], c.i[t + 1], c.i[t + 2]) }
   let n = 0; for (const [part, err] of [[low, k === 'terrain' ? 0.08 : 0.03], [high, 0.12]]) if (part.length) { const r = thin(c.p, part, err); add(r); n += r[1].length } log.push(`${k} ${Math.round(c.i.length / 3000)}k>${Math.round(n / 3000)}k`) }
+// slots in the picture that are narrower than a body, closed for the body alone: who squeezed in did not get out. In the corners of the
+// Colossus's court half a metre is left between the wall and the first blind arch
+const plug = (x0, y0, z0, x1, y1, z1) => { const p = []; for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) p.push(x, y, z); add([p, [0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3]]) }
+for (const s of [-1, 1]) { const g = COLOSSUS, z = g.zc + s * g.half; plug(g.x0 - 0.1, -0.1, Math.min(z + s * 0.1, z - s * 0.42), g.x0 + 0.52, 7.6, Math.max(z + s * 0.1, z - s * 0.42)) }
 // boulders and outcrops, each kind thinned once and set down where the scatter put it. Bushes and ferns give way.
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }), S = JSON.parse(fs.readFileSync(path.join(OUT, 'scatter.json'))); let rocks = 0
 for (const [name, d] of Object.entries(S)) {
