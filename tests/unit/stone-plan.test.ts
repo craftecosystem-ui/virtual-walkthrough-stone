@@ -41,11 +41,11 @@ test('sculptures do not stand inside one another', () => {
   assert.deepEqual(bad, [])
 })
 test('a room lit point by point is all there, as large as its list says', () => {
-  const man = JSON.parse(fs.readFileSync('public/world/manifest.json', 'utf8')) as { rooms?: Record<string, { files: { file: string; bytes: number }[]; light: string; lightSmall: string; relief: string; reliefSmall: string; copies: { file: string }[]; standing: number[][] }> }
+  const man = JSON.parse(fs.readFileSync('public/world/manifest.json', 'utf8')) as { rooms?: Record<string, { files: { file: string; bytes: number }[]; light: string; lightSmall: string; relief?: string; reliefSmall?: string; repeats: { copies: { file: string }[]; standing: number[][] }[] }> }
   for (const r of Object.values(man.rooms ?? {})) {
     for (const f of r.files) assert.equal(fs.statSync(`public/world/${f.file}`).size, f.bytes, f.file)
-    const names = new Set(r.files.map((f) => f.file)); for (const f of [r.light, r.lightSmall, r.relief, r.reliefSmall, ...r.copies.map((c) => c.file)]) assert.ok(names.has(f), f)
-    for (const s of r.standing) assert.ok(s[4] >= 0 && s[4] < 1 && s[5] >= 0 && s[5] < 1, 'every pillar has its place on the map')
+    const names = new Set(r.files.map((f) => f.file)); for (const f of [r.light, r.lightSmall, ...(r.relief ? [r.relief, r.reliefSmall!] : []), ...r.repeats.flatMap((k) => k.copies.map((c) => c.file))]) assert.ok(names.has(f), f)
+    for (const s of r.repeats.flatMap((k) => k.standing)) assert.ok(s[4] >= 0 && s[4] < 1 && s[5] >= 0 && s[5] < 1, 'every stone that stands many times has its place on the map')
   }
 })
 test('no room is hidden while it can be seen (SEES, against the real walls)', async () => {
@@ -58,7 +58,7 @@ test('no room is hidden while it can be seen (SEES, against the real walls)', as
     for (const p of doc.getRoot().listMeshes().flatMap((x) => x.listPrimitives())) {
       const a = p.getAttribute('POSITION')!, I = p.getIndices()!, base = pos.length / 3, v = [0, 0, 0]
       for (let i = 0; i < a.getCount(); i++) { a.getElement(i, v); pos.push(m.lo[0] + v[0] * m.ext, m.lo[1] + v[1] * m.ext, m.lo[2] + v[2] * m.ext) }
-      for (let i = 0; i < I.getCount(); i++) idx.push(base + I.getScalar(i)); for (let i = 0; i < I.getCount() / 3; i++) own.push(zone === 'pillars' ? 'hall' : zone) // kept in a file of their own, seen with the hall
+      for (let i = 0; i < I.getCount(); i++) idx.push(base + I.getScalar(i)); for (let i = 0; i < I.getCount() / 3; i++) own.push(zone === 'pillars' ? 'hall' : zone.replace('+', '')) // kept in a file of their own, seen with the hall
     }
   }
   assert.ok(idx.length > 1e6, 'the palace was read')
