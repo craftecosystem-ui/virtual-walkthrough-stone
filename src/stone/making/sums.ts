@@ -14,6 +14,8 @@ export const swing = (k: number) => (k < 0.12 ? 0.1 * Math.sin((k / 0.12) * Math
 
 
 /* ---- the museum shader's seams, where work marks are painted in: see stone() in core.ts */
+/** Where bare metal enters the same shader. Without these, gold would show as flat paint. */
+export const METAL = ['if(uCubeOn>.5)sp+=', 'haze(col+sp,'] as const
 export const SEAM = ['void main(){', 'float ao=vC.r,', 'vec3 p=vW*2.6;'] as const
 
 /* ---- the pierced screen */

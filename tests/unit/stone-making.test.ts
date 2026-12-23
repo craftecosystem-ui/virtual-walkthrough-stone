@@ -7,7 +7,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder } from 'meshoptimizer'
 import { FACE, HALF, middle, PIC, PIECES, SECTORS, turnOf, type P2 } from '../../src/stone/making/design'
 import { MAKERS } from '../../src/stone/making/index'
-import { cells, H, HX, HY, inner, outer, SEAM } from '../../src/stone/making/sums'
+import { cells, H, HX, HY, inner, METAL, outer, SEAM } from '../../src/stone/making/sums'
 import { SCRIPT, stepAt, stepEnd } from '../../src/stone/making/words'
 import { PIECE_FS } from '../../src/stone/engine/shaders'
 import { STATIONS } from '../../src/stone/world/plan'
@@ -26,6 +26,7 @@ test('each script runs 45 to 75 seconds in 5 to 8 named steps', () => {
     steps.forEach((s, i) => { assert.ok(s.name && s.text.length > 40, `${id} ${i}`); assert.ok(i === 0 || s.at > steps[i - 1].at, `${id} ${i}`); assert.ok(s.at < 1); assert.equal(stepAt(steps, s.at + 1e-4), i); const e = stepEnd(steps, i); assert.equal(stepAt(steps, e), i, `${id}: the end of step ${i} belongs to it`) }) }
 })
 test('the museum shader still has the seams the work marks are painted through', () => { for (const s of SEAM) assert.equal(PIECE_FS.split(s).length, 2, `"${s}" should occur once in PIECE_FS; see stone() in src/stone/making/core.ts`) })
+test('and the places where bare metal enters it, after the paint', () => { for (const s of METAL) { assert.equal(PIECE_FS.split(s).length, 2, `"${s}" should occur once in PIECE_FS`); assert.ok(PIECE_FS.indexOf(s) > PIECE_FS.indexOf(SEAM[1])) } assert.match(PIECE_FS, /float fr=/) })
 test('files stay small', () => { const d = 'public/making'; const n = fs.readdirSync(d).reduce((s, f) => s + fs.statSync(path.join(d, f)).size, 0); assert.ok(n < 6e6, `${n} bytes`) })
 
 test('the figure never turns inside out: at each stage its triangles face outwards', async () => {

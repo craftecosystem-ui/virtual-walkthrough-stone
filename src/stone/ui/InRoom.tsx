@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useT } from '../i18n'
-import type { Piece } from '../world/collection'
+import { BY_PERMISSION, type Piece } from '../world/collection'
 import type { Room } from '../xr/ar'
 
 type Way = 'glass' | 'look' | null
@@ -18,7 +18,7 @@ export function InRoom({ piece }: { piece: Piece }) {
   const [can, setCan] = useState<Way>(null), [state, setState] = useState<'idle' | 'busy' | 'looking' | 'found' | 'placed' | 'failed'>('idle'), [file, setFile] = useState(''), [size, setSize] = useState(() => Math.min(piece.height, 0.45)), root = useRef<HTMLDivElement>(null), room = useRef<Room | null>(null), { t } = useT()
   useEffect(() => { let on = true; void way().then((w) => { if (on) setCan(w) }); return () => { on = false; room.current?.end() } }, [])
   useEffect(() => () => { if (file) URL.revokeObjectURL(file) }, [file])
-  if (!can) return null
+  if (!can || !piece.license || BY_PERMISSION.some((id) => piece.id.startsWith(id))) return null
   const inside = state === 'looking' || state === 'found' || state === 'placed'
   const go = async () => {
     setState('busy')

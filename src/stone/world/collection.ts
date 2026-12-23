@@ -13,6 +13,9 @@
  */
 import { PIECES_2 } from './collection-2.ts'
 
+/** Shown by permission only (see above): these are looked at here and never handed over as files. */
+export const BY_PERMISSION: readonly string[] = ['amun-horemheb', 'senenmut', 'amenhotep']
+
 export interface Piece {
   id: string
   title: string
