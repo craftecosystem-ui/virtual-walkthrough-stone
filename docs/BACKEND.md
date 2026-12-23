@@ -323,7 +323,7 @@ sequenceDiagram
 
 | Part | How |
 |---|---|
-| Sculptures | `scripts/deploy/pieces.mjs` names a release by a hash of the files and copies it once. An older deployment keeps its own release. If the CDN lacks it, the files go into the deployment |
+| Sculptures | `scripts/deploy/pieces.mjs` names a release by a hash of the files and copies it once. An older deployment keeps its own release. If the CDN lacks it, the Vercel build stops with a message and the live site stays as it is; `SCULPTURES=inside` puts the files into the deployment all the same |
 | Vercel | `git.deploymentEnabled` is off in `vercel.json`; only the hook starts a build of `main` |
 | Pull requests | are checked; they get no preview deployment |
 | Settings | `node scripts/deploy/settings.mjs` sends the `LIVE_<NAME>` values to AWS Parameter Store, GitHub and Vercel; `--check` says which are missing. It prints names only |
