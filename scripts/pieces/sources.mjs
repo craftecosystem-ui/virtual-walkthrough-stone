@@ -1,11 +1,12 @@
 /**
- * Re-reads every world piece's own page record (both lists) and writes src/stone/world/sources.json: link, author, licence.
- *   node scripts/pieces/sources.mjs          (public API, no token)
+ * Re-reads every world piece's own page record (every list) and writes src/stone/world/sources.json: link, author, licence.
+ *   node scripts/pieces/sources.mjs [--only id,id]          (public API, no token; --only leaves every other entry as it is)
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import { ALL } from './all.mjs'
-const list = ALL.filter((p) => p.source), out = {}, bad = []
+const FILE = path.resolve(import.meta.dirname, '../../src/stone/world/sources.json'), k = process.argv.indexOf('--only'), only = k > 0 ? process.argv[k + 1].split(',') : null
+const all = ALL.filter((p) => p.source), list = all.filter((p) => !only || only.includes(p.id)), out = only ? JSON.parse(fs.readFileSync(FILE)) : {}, bad = []
 let i = 0
 await Promise.all([0, 1, 2, 3, 4].map(async () => {
   while (i < list.length) {
@@ -24,6 +25,6 @@ await Promise.all([0, 1, 2, 3, 4].map(async () => {
   }
 }))
 if (bad.length) { console.error(bad.join('\n')); process.exitCode = 1 }
-else fs.writeFileSync(path.resolve(import.meta.dirname, '../../src/stone/world/sources.json'), JSON.stringify(Object.fromEntries(list.map((p) => [p.id, out[p.id]])), null, 1) + '\n')
+else fs.writeFileSync(FILE, JSON.stringify(Object.fromEntries(all.map((p) => [p.id, out[p.id]])), null, 1) + '\n')
 for (const p of list) { const s = out[p.id]; if (s && (s.url !== p.source || s.license !== p.license || s.note)) console.log(p.id, s.url === p.source ? '' : 'URL ' + s.url, s.license, s.note ?? '') }
-console.log(Object.keys(out).length, 'of', list.length)
+console.log(Object.keys(out).length, 'of', all.length)
