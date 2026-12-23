@@ -1,0 +1,85 @@
+{
+ "about": "Scans the carving of the walls was cut from (scripts/world/cuts.py, scans.py): who made them, under what licence, and where the cuts are. For the credits page.",
+ "scans": [
+  {
+   "piece": "aihole-door",
+   "title": "Doorway Carving, Durga Temple",
+   "from": "Aihole, Karnataka, India, Chalukya dynasty, 6th century",
+   "scan": "Akhanda Setu",
+   "licence": "CC BY 4.0",
+   "source": "https://sketchfab.com/3d-models/free-3d-scan-6th-century-entrance-carving-3564f6ae12d440f28195fe7792fdad44",
+   "sheets": {
+    "20": "creepers and leaves along mouldings (Bazaar, White Gallery, Nave)",
+    "21": "dancers in niches, arcades and capitals (Bazaar, Nave), the dancer behind the figure station (Workshop)"
+   }
+  },
+  {
+   "piece": "temple-wall",
+   "title": "Outer Wall, Bhoga Nandeeshwara Temple",
+   "from": "Karnataka, India, 9th century",
+   "scan": "Akhanda Setu",
+   "licence": "CC BY 4.0",
+   "source": "https://sketchfab.com/3d-models/free-3d-scan-of-9th-century-temple-outer-wall-7ad2f66af45544deaa9465b678bc9f56",
+   "sheets": {
+    "20": "row of dwarfs under cornices and on pillars (Bazaar, Nave)"
+   }
+  },
+  {
+   "piece": "mughal-irises",
+   "title": "Relief with Irises",
+   "from": "North India, About 1700, Mughal",
+   "scan": "Minneapolis Institute of Art",
+   "licence": "CC0",
+   "source": "https://sketchfab.com/3d-models/relief-with-a-floral-decoration-c-1700-f00af376b5214281b66b848fc4978d5f",
+   "sheets": {
+    "22": "panels of irises (Bazaar, White Gallery, Workshop)",
+    "20": "thin bands of irises and sprigs along mouldings (Bazaar, White Gallery, Nave, Workshop)"
+   }
+  },
+  {
+   "piece": "temple-column",
+   "title": "Pillar, perhaps from a Jain Temple",
+   "from": "India, 12th century",
+   "scan": "Scan by artfletch; British Museum, 1994,1215.1",
+   "licence": "CC BY 4.0",
+   "source": "https://sketchfab.com/3d-models/india-marble-temple-pillar-ff71713f803d4fa68d2aa6d0f5b6e4b9",
+   "sheets": {
+    "23": "shafts of columns and door posts (Bazaar)"
+   }
+  },
+  {
+   "piece": "bharhut-rail",
+   "title": "Relief from a Stupa Railing",
+   "from": "Bharhut, India, Early Buddhist",
+   "scan": "Scan by Daniel Pett (danielpett); Freer Gallery of Art, F1932.26",
+   "licence": "CC0",
+   "source": "https://sketchfab.com/3d-models/a-fence-rail-from-bharhut-3d4642b8f12d4b10a2bcd9717506a98c",
+   "sheets": {
+    "24": "railings (Nave, Bazaar)",
+    "26": "the wheel in its house (Nave), small pillared houses beside the windows (Bazaar)"
+   }
+  },
+  {
+   "piece": "great-departure",
+   "title": "The Great Departure",
+   "from": "Gandhara, 2nd to 4th century",
+   "scan": "Scan by Daniel Pett (danielpett); Victoria and Albert Museum, IM.30-1935",
+   "licence": "CC0",
+   "source": "https://sketchfab.com/3d-models/great-departure-of-the-buddha-229b2f23987c4fe48643a622c5bea542",
+   "sheets": {
+    "13": "the prince rides out, in niches of the aisles and at both ends (Nave)"
+   }
+  },
+  {
+   "piece": "birth-of-buddha",
+   "title": "The Birth of the Buddha",
+   "from": "Gandhara, 1st to 2nd century",
+   "scan": "Scan by artfletch; Victoria and Albert Museum, IM.109-1927",
+   "licence": "CC BY 4.0",
+   "source": "https://sketchfab.com/3d-models/the-birth-of-the-buddha-c5652dbf6e0a4989ab390c5b5e9a75b5",
+   "sheets": {
+    "13": "the birth, in niches of the aisles and at both ends (Nave)"
+   }
+  }
+ ]
+}
