@@ -63,7 +63,8 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
         run: |
           for cm in 5 7; do
-            rm -rf public/world/hall* ../baked && gh run download "${BAKED:-$(cat .github/light-run)}" -n world-$cm -D ../baked && cp -R ../baked/. public/world/
+            rm -rf ../baked; gh run download "${BAKED:-$(cat .github/light-run)}" -n world-$cm -D ../baked || continue # one of the two may still be baking
+            rm -f public/world/hall*; cp -R ../baked/. public/world/
             npx tsx scripts/look/room.mjs out now$cm ${{ matrix.tier }}
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
