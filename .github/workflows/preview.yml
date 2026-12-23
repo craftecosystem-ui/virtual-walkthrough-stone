@@ -36,6 +36,7 @@ jobs:
     if: ${{ !cancelled() && needs.probes.result != 'failure' }}
     runs-on: macos-15
     timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { tier: [medium, high] } } # one machine each, at the same time
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -44,9 +45,10 @@ jobs:
       - if: needs.probes.result == 'success'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { name: manifest, path: public/world }
-      - run: npx tsx scripts/look/${{ contains(github.ref_name, 'motion') && 'motion' || contains(github.ref_name, 'wing') && 'views' || contains(github.ref_name, 'views') && 'views' || 'stands' }}.mjs out
+      - run: npx tsx scripts/look/${{ contains(github.ref_name, 'motion') && 'motion' || (contains(github.ref_name, 'wing') || contains(github.ref_name, 'weather')) && 'views' || contains(github.ref_name, 'views') && 'views' || 'stands' }}.mjs out
         env:
+          TIER: ${{ matrix.tier }}
           CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: stands, path: out, if-no-files-found: ignore, retention-days: 7 }
+        with: { name: 'stands-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 7 }

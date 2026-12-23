@@ -13,7 +13,7 @@ export { WORK } from './synth'
 export { NARRATION, Narrator } from './narration'
 export type { Cue, Work } from './synth'
 type Hour = 'day' | 'gold' | 'night'
-export interface Listener { x: number; y: number; z: number; /** radians, 0 north, clockwise, as Visitor.yaw */ yaw: number; zone: ZoneId; hour: Hour; /** metres a second over the floor; 0 while the film plays */ speed: number; dt: number }
+export interface Listener { x: number; y: number; z: number; /** radians, 0 north, clockwise, as Visitor.yaw */ yaw: number; zone: ZoneId; hour: Hour; /** metres a second over the floor; 0 while the film plays */ speed: number; dt: number; /** how hard it rains, 0 to 1 */ rain?: number }
 export interface Options {
   /** 'low' shortens the echoes and drops head-related panning, for phones. */
   quality?: 'low' | 'high'
@@ -48,6 +48,7 @@ export class Soundscape {
   private deepG: GainNode | null = null
   private wind: { src: AudioBufferSourceNode; g: GainNode; f: BiquadFilterNode }[] = []
   private live: Live[] = []
+  private drops: { src: AudioBufferSourceNode; g: GainNode; f: BiquadFilterNode } | null = null
   private loops = new Map<LoopId, Promise<AudioBuffer>>()
   private echoes = new Map<RoomId, Promise<AudioBuffer[]>>()
   private want: RoomId | null = null
@@ -170,8 +171,14 @@ export class Soundscape {
     // wind: wanders by itself, stronger under open sky, high up, and in the narrow of the cleft
     this.gust += (0.5 + 0.5 * Math.sin(this.clock * 0.21 + 1.7 * Math.sin(this.clock * 0.083)) * Math.sin(this.clock * 0.047 + 1) - this.gust) * 0.05
     const high = Math.min(1, Math.max(0, (l.y - 10) / 40)), w = (SKY[room] * (1 - high) + 1.25 * high) * WIND[l.hour] * (0.45 + 0.9 * this.gust)
+    this.pour(l.rain ?? 0, room, t)
     this.wind.forEach((q, k) => { q.g.gain.setTargetAtTime(0.30 * AIR_IN[room] * w * (k ? 0.92 : 1), t, 0.5); q.f.frequency.setTargetAtTime(260 + 900 * w, t, 0.5) })
     if (this.one && l.hour !== 'night' && t > this.nextBird) { this.nextBird = t + (l.hour === 'day' ? 9 : 16) + Math.random() * 24; if (SKY[room] > 0.03 && this.running !== false) this.bird(l, room) }
+  }
+  /** Rain: loud under open sky, and only its low part through the rock. Made when it first rains. */
+  private pour(rain: number, room: RoomId, t: number) {
+    if (rain > 0 && !this.drops) { const c = this.ctx!, src = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 400; src.loop = true; src.connect(f).connect(g).connect(this.dry); const d = (this.drops = { src, g, f }); void this.loop('rain').then((b) => { if (this.dead || this.drops !== d) return; src.buffer = b; src.start() }) }
+    if (this.drops) { this.drops.g.gain.setTargetAtTime(rain * (0.12 + 1.5 * SKY[room]), t, 0.6); this.drops.f.frequency.setTargetAtTime(500 + 15000 * SKY[room] ** 2, t, 0.4) }
   }
   /** Silent voices are unplugged, so they cost nothing. */
   private wire(q: Live, on: boolean) { q.on = on; if (on) { q.src.connect(q.shelf); q.pan.connect(this.dry); q.send.connect(this.sendBus) } else { q.src.disconnect(); q.pan.disconnect(); q.send.disconnect() } }
@@ -233,7 +240,7 @@ export class Soundscape {
   private seen = () => { if (document.hidden) this.sleep(); else this.wake() }
   dispose() {
     this.dead = true; if (this.stopTimer) clearTimeout(this.stopTimer); if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.seen)
-    for (const q of [...this.live, ...this.wind]) { try { q.src.stop() } catch { /* never started */ } q.src.disconnect() }
-    const c = this.ctx as AudioContext | null; if (c && !this.o.context && c.state !== 'closed') void c.close().catch(() => {}); this.ctx = null; this.live = []; this.wind = []; this.loops.clear(); this.echoes.clear(); this.one = null
+    for (const q of [...this.live, ...this.wind, ...(this.drops ? [this.drops] : [])]) { try { q.src.stop() } catch { /* never started */ } q.src.disconnect() }
+    const c = this.ctx as AudioContext | null; if (c && !this.o.context && c.state !== 'closed') void c.close().catch(() => {}); this.ctx = null; this.live = []; this.wind = []; this.drops = null; this.loops.clear(); this.echoes.clear(); this.one = null
   }
 }

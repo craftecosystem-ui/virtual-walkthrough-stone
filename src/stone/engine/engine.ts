@@ -22,6 +22,7 @@ import { Life } from './life'
 import { Cloth } from './cloth'
 import { Marks } from './marks'
 import { Panels } from './panels'
+import { Rain, rainUniforms } from './rain'
 import type { Live, LiveKit, LiveMaker } from './live'
 import { HOURS, type Light } from '../sky/sun'
 
@@ -130,7 +131,7 @@ export class Engine {
     this.scene.matrixWorldAutoUpdate = true
     this.u = {
       uW: { value: new V(1, 0, 0) }, uSunCol: { value: new V() }, uGoldCol: { value: new V() }, uSky: { value: new V() }, uLampCol: { value: new V(1.38, 0.88, 0.47) }, uTime: { value: 0 }, uSkyK: { value: new V(1, 0.75, 0.012) }, uSkyT: { value: null }, uHaze: { value: 0.0001 },
-      uShD: { value: new THREE.Matrix4() }, uShG: { value: new THREE.Matrix4() }, uMapD: { value: null }, uMapG: { value: null }, uRock: { value: null }, uRockN: { value: null }, uCarve: { value: null }, ...waterUniforms(),
+      uShD: { value: new THREE.Matrix4() }, uShG: { value: new THREE.Matrix4() }, uMapD: { value: null }, uMapG: { value: null }, uRock: { value: null }, uRockN: { value: null }, uCarve: { value: null }, ...waterUniforms(), ...rainUniforms(),
     }
     LITE = tier !== 'high'
     this.post = new Post(this.gl, tier)
@@ -157,7 +158,7 @@ export class Engine {
     await this.scatter()
     this.visitor.attach(new Body(await touch))
     if (this.dead) return
-    this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.panels = new Panels(this.scene, raw, this.tier === 'low', Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
+    this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.rain = new Rain(this.scene, this.u, raw, this.tier); this.panels = new Panels(this.scene, raw, this.tier === 'low', Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
     this.setPieces(pieces)
     this.to = HOURS[get().hour]; this.applyHour(this.to, 1)
     this.gl.compile(this.scene, this.camera)
@@ -256,6 +257,12 @@ export class Engine {
       this.gl.setRenderTarget(rt); this.gl.clear(); this.gl.render(sc, cam)
       this.u[map].value = dt; this.u[mat].value = vp
     }
+    { // and once from straight above: where rain ends
+      const cam = new THREE.OrthographicCamera(box[0].x, box[1].x, -box[0].z, -box[1].z, 1, 120), n = Math.min(this.tier === 'low' ? 1024 : 2048, size), dt = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); cam.position.set(0, 90, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); dt.minFilter = dt.magFilter = THREE.NearestFilter
+      const vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), rt = new THREE.WebGLRenderTarget(n, n, { depthTexture: dt, generateMipmaps: false }); for (const c of this.chunks) if (c.depth) (c.depth.material as THREE.RawShaderMaterial).uniforms.uVP.value = vp
+      for (const q of this.props) q.depth.visible = false
+      this.gl.setRenderTarget(rt); this.gl.clear(); this.gl.render(sc, cam); this.u.uMapR.value = dt; this.u.uShR.value = vp; for (const q of this.props) q.depth.visible = true
+    }
     this.gl.setRenderTarget(null)
   }
 
@@ -333,6 +340,8 @@ export class Engine {
   life: Life | null = null
   marks: Marks | null = null
   private panels: Panels | null = null
+  private rain: Rain | null = null
+  private held2 = 0
   cloth: Cloth | null = null
   private dust() {
     if (this.tier === 'low') return
@@ -565,7 +574,17 @@ export class Engine {
   private applyHour(to: Light, k: number) {
     const e = k * k * (3 - 2 * k), L = (a: number[], b: number[]) => b.map((y, i) => (a[i] ?? 0) + (y - (a[i] ?? 0)) * e), f = this.from
     const c = (this.cur = { w: L(f.w, to.w), sun: L(f.sun, to.sun), gold: L(f.gold, to.gold), sky: L(f.sky, to.sky), fog: L(f.fog, to.fog) })
-    ;(this.u.uW.value as THREE.Vector3).fromArray(c.w); (this.u.uSunCol.value as THREE.Vector3).fromArray(c.sun); (this.u.uGoldCol.value as THREE.Vector3).fromArray(c.gold); (this.u.uSky.value as THREE.Vector3).fromArray(c.sky); (this.u.uSkyK.value as THREE.Vector3).fromArray(c.fog); this.u.uHaze.value = c.fog[3]
+    ;(this.u.uW.value as THREE.Vector3).fromArray(c.w); (this.u.uSunCol.value as THREE.Vector3).fromArray(c.sun); (this.u.uGoldCol.value as THREE.Vector3).fromArray(c.gold); (this.u.uSky.value as THREE.Vector3).fromArray(c.sky); (this.u.uSkyK.value as THREE.Vector3).fromArray(c.fog); this.u.uHaze.value = c.fog[3]; this.cloud()
+  }
+  /** Cloud takes the sun away and spreads part of it over the whole sky. */
+  private cloud() {
+    const k = this.u.uRain.value as number; if (k <= 0) return; const sun = this.u.uSunCol.value as THREE.Vector3, gold = this.u.uGoldCol.value as THREE.Vector3, sky = this.u.uSky.value as THREE.Vector3
+    const l = 0.3 * sky.x + 0.55 * sky.y + 0.15 * sky.z + 0.1 * (0.3 * (sun.x + gold.x) + 0.55 * (sun.y + gold.y) + 0.15 * (sun.z + gold.z)); sky.lerp(new V(l * 0.95, l, l * 1.08), k); sun.multiplyScalar(1 - 0.96 * k); gold.multiplyScalar(1 - 0.96 * k); this.u.uHaze.value = (this.u.uHaze.value as number) * (1 + 7 * k)
+  }
+  /** The visitor's lamp, held out to the right so that carving throws its relief. */
+  private torch(dt: number, on: boolean) {
+    this.held2 += ((on ? 1 : 0) - this.held2) * (1 - Math.exp(-dt * 6)); const t = this.u.uTorch.value as THREE.Vector4; if (this.held2 < 0.004) { t.w = 0; return }
+    const e = this.camera.matrixWorld.elements, p = this.camera.position, time = this.u.uTime.value as number; t.set(p.x + e[0] * 0.75 - e[8] * 0.3, p.y - 0.05, p.z + e[2] * 0.75 - e[10] * 0.3, this.held2 * Math.min(1, 8 / Math.max(0.05, this.expo)) * (0.97 + 0.03 * Math.sin(time * 9 + 2 * Math.sin(time * 3.7))))
   }
   private redoCubes(z: P.ZoneId) { this.stale = 0; this.cubeW = [this.cur.w[0], this.cur.gold[0] / (HOURS.gold.gold[0] || 1), this.cur.w[2]]; this.cubeJobs.length = 0; for (const k of [z, ...(Object.keys(CUBES) as P.ZoneId[]).filter((q) => q !== z)]) if (CUBES[k]) this.queueCube(k) }
   /** The rooms to draw. The visitor's own room stays what it is: flying over the rim is not visiting it. */
@@ -807,7 +826,8 @@ export class Engine {
     if (dust) { const inside = INDOOR.includes(zone); const k = inside ? 0.16 : zone === 'cleft' ? 0.05 : 0.0; ((dust.material as THREE.RawShaderMaterial).uniforms.uCol.value as THREE.Vector3).set(1, 0.85, 0.65).multiplyScalar(k * 0.12) }
     if (step === undefined || this.eyes) this.stream()
     this.cubeStep()
-    this.wet.update(dt)
+    this.wet.update(dt); this.torch(dt, s.torch && !this.inspect && !this.film.playing && !this.flight)
+    if (this.rain?.update(dt, s.rain, c.position, !INDOOR.includes(zone), !!(this.u.uWater.value as THREE.Vector4).x)) { this.applyHour(this.to, this.mix); this.stale = performance.now() }
     { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court'), free && sees.includes('stepwell'), s.still); this.cloth?.update(dt, sees.includes('bazaar'), this.visitor.pos, s.still); this.marks?.update(dt, c.position, this.expo, s.phase === 'walk' && !this.flight, !this.inspect && !this.film.playing) }
     this.show(zone, c, air, !this.eyes); this.panels?.update(this.expo, this.post.wb, this.post.seen, this.seen(zone).includes('court'))
     const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); if (!to) this.post.aside(cam); this.gl.render(this.scene, cam); if (!to) this.post.straight(cam); this.post.lid = this.visitor.lid; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }

@@ -27,6 +27,9 @@ export interface State {
   caption: string
   filmT: number
   sound: boolean
+  /** It rains, and the visitor carries a lamp. */
+  rain: boolean
+  torch: boolean
   map: boolean
   help: boolean
   still: boolean
@@ -34,7 +37,7 @@ export interface State {
   studio: boolean
   error: string
 }
-let state: State = { phase: 'loading', progress: 0, hour: 'day', zone: 'cleft', tier: 'medium', near: null, locked: false, mouse: true, sense: 1, wet: 'dry', ghost: false, open: null, caption: '', filmT: 0, sound: false, map: false, help: false, still: false, pieces: [], studio: false, error: '' }
+let state: State = { phase: 'loading', progress: 0, hour: 'day', zone: 'cleft', tier: 'medium', near: null, locked: false, mouse: true, sense: 1, wet: 'dry', ghost: false, open: null, caption: '', filmT: 0, sound: false, rain: false, torch: false, map: false, help: false, still: false, pieces: [], studio: false, error: '' }
 const subs = new Set<() => void>()
 export const get = () => state
 export function set(p: Partial<State>) {

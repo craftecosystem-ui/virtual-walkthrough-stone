@@ -25,7 +25,7 @@ function round(c: BaseAudioContext, b: AudioBuffer, rms: number): AudioBuffer {
   for (let ch = 0; ch < b.numberOfChannels; ch++) { const s = b.getChannelData(ch); for (let i = 0; i < m.length; i++) m[i] += s[i] / b.numberOfChannels }
   let e = 0; for (let i = 0; i < n; i++) { const u = i / f; d[i] = i < f ? m[i] * Math.sin((u * Math.PI) / 2) + m[n + i] * Math.cos((u * Math.PI) / 2) : m[i]; e += d[i] * d[i] } const g = rms / Math.max(1e-6, Math.sqrt(e / n)); for (let i = 0; i < n; i++) d[i] *= g; return q
 }
-const LEVEL: Record<string, number> = { deep: 0.12, body: 0.12, spray: 0.1, plunge: 0.12, thread: 0.08, lap: 0.08, flame: 0.07, wind: 0.12, crickets: 0.05, under: 0.12 }
+const LEVEL: Record<string, number> = { deep: 0.12, body: 0.12, spray: 0.1, plunge: 0.12, thread: 0.08, lap: 0.08, flame: 0.07, wind: 0.12, crickets: 0.05, rain: 0.09, under: 0.12 }
 export async function recorded(c: BaseAudioContext, base = '/sound/'): Promise<Takes> {
   const out: Takes = {}; if (typeof fetch === 'undefined' || typeof location === 'undefined') return out
   const idx = (await fetch(base + 'index.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))) as Record<string, { kind: Kind; v: string }>

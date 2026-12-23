@@ -13,7 +13,7 @@ export const HEAD = `precision highp float;precision highp int;precision highp s
 /** Light shared by stone, sculpture and water. uW = weights of day, evening, night (they sum to 1). */
 export const LIGHT = /* glsl */ `
 uniform vec3 uW;uniform vec3 uSunCol;uniform vec3 uGoldCol;uniform vec3 uSky;uniform vec3 uLampCol;uniform float uTime;uniform vec3 uSkyK;uniform float uHaze;
-uniform vec4 uWater;uniform vec4 uSimBox;uniform sampler2D uSim;
+uniform vec4 uWater;uniform vec4 uSimBox;uniform sampler2D uSim;uniform float uRain;uniform vec4 uTorch;
 uniform mat4 uShD;uniform mat4 uShG;uniform sampler2DShadow uMapD;uniform sampler2DShadow uMapG;uniform sampler2DArray uSkyT;
 const vec3 SUN_D=${v3(SUN_DAY)};const vec3 SUN_G=${v3(SUN_GOLD)};const vec3 BEAM=${v3(NAVE_BEAM)};const float PI=3.14159265;
 float ign(vec2 p){p+=5.588238*floor(mod(uTime*60.,64.));return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
@@ -22,7 +22,10 @@ vec3 skyAt(vec3 d,float lod){float a=atan(d.x,-d.z)/6.2831853;float v=clamp(acos
 if(uW.x>.003){vec3 q=textureLod(uSkyT,vec3(a-(${f(Math.atan2(SUN_DAY[0], -SUN_DAY[2]) / (2 * Math.PI))})+${f(skies.day.u)},v,0.),lod).rgb;c+=pow(q,vec3(2.4))*vec3(.90,1.05,.97)*${f(skies.day.range)}*uSkyK.x*uW.x;}
 if(uW.y>.003){vec3 q=textureLod(uSkyT,vec3(a-(${f(Math.atan2(SUN_GOLD[0], -SUN_GOLD[2]) / (2 * Math.PI))})+${f(skies.gold.u)},v,1.),lod).rgb;c+=pow(q,vec3(2.4))*${f(skies.gold.range)}*uSkyK.y*uW.y;}
 if(uW.z>.003){vec3 q=textureLod(uSkyT,vec3(a-(${f(Math.atan2(SUN_DAY[0], -SUN_DAY[2]) / (2 * Math.PI))})+${f(skies.night.u)},v,2.),lod).rgb;c+=pow(q,vec3(2.4))*${f(skies.night.range)}*uSkyK.z*uW.z;}
+if(uRain>.001)c=mix(c,vec3(dot(uSky,vec3(.3,.55,.15)))*vec3(.95,1.,1.08)*(.72+.75*max(d.y,0.)),uRain*.94); // cloud from edge to edge, brighter overhead
 return c;}
+/** The lamp in the visitor's hand. */
+vec3 torch(vec3 w,out vec3 l){vec3 d=uTorch.xyz-w;float q=dot(d,d);l=d/sqrt(max(q,1e-4));return vec3(1.,.66,.36)*uTorch.w/(q+.5)*smoothstep(260.,60.,q);}
 /** Metres of water over a point: the moat round the monolith, the pool at the stepwell's foot. */
 float under(vec3 w){if(w.y>${f(MONO.water)})return 0.;float m=max(abs(w.x),abs(w.z-(${f(MONO.z)})));if(m>${f(MONO.moatIn - 0.05)}&&m<${f(MONO.moatOut + 0.05)})return ${f(MONO.water)}-w.y;return w.y<${f(WELL.water)}&&max(abs(w.x),abs(w.z-(${f(WELL.zc)})))<${f(WELL.pit - (WELL.tiers - 1) * WELL.inset + 0.05)}?${f(WELL.water)}-w.y:0.;}
 /** Sunlight gathered into a net by the moving surface: folds of the same few sines, bright where they cross. */
@@ -174,7 +177,7 @@ if(gilt>0.){float g=smoothstep(.50,.66,broad(vW.xy*.31+vW.zy*.23)*.6+R.h*.45);A=
 bool old=M==3&&open>.02&&vW.y>20.;if(old){float s=broad(vec2(vW.x+vW.z,vW.y*.16)*.17),d=broad(vW.xz*.09+vW.y*.05);A*=mix(vec3(.80,.77,.71),vec3(.34,.33,.31),clamp(smoothstep(.42,.74,s*.7+d*.4)*(1.25-.5*N.y),0.,1.));} // old marble under open sky is never white
 float rough=clamp(R.r,.05,1.);
 if(old)rough=.85;else if(M==3)rough=mix(.34,.55,m1)*(.7+.6*R.r);else if(M==8||M==5)rough=.09+.16*m1+.10*R.r;else if(M==4)rough=clamp(R.r*.8,.2,1.);else if(M==9)rough=.20+.22*R.h+.1*m1;
-float wet=wetness(vW);if(M==11)wet=0.;if(wet>0.){wet*=.55+.45*broad(vW.xz*.05);A*=mix(1.,.45,wet);rough=mix(rough,.14,wet*.9);relief*=1.-.5*wet;}
+float wet=wetness(vW);if(M==11)wet=uRain*.45;else if(uRain>.0)wet=max(wet,uRain*smoothstep(.22,.6,open)*(.3+.7*max(gN.y,0.)));if(wet>0.){wet*=.55+.45*broad(vW.xz*.05);A*=mix(1.,.45,wet);rough=mix(rough,.14,wet*.9);relief*=1.-.5*wet;}
 N=normalize(N+R.nd*relief+cutN);
 // highlights that would sparkle are widened instead
 vec3 nx=dFdx(N),ny=dFdy(N);rough=min(1.,sqrt(rough*rough+min(.25,.35*(dot(nx,nx)+dot(ny,ny)))));
@@ -207,6 +210,7 @@ shadowOf(uMapG,uShG,vW,gN,SUN_G);
 if(s>0.){col+=A*uGoldCol*s*max(dot(N,SUN_G),0.)*cav;sp+=uGoldCol*s*ggx(N,V,SUN_G,rough);}
 float bm=naveBeam(vW)*max(dot(N,BEAM),0.);if(bm>0.&&dot(gN,BEAM)>0.){col+=A*uGoldCol*bm*1.5;sp+=uGoldCol*bm*ggx(N,V,BEAM,rough);}}
 vec3 jl;float j=jali(vW,jl);if(j>0.&&dot(gN,jl)>0.)col+=A*j*max(dot(N,jl),0.)*(uSunCol*.55+uGoldCol*.9+uSky*.4);}
+if(uTorch.w>0.&&M!=11){vec3 tl,tc=torch(vW,tl);col+=A*tc*max(dot(N,tl),0.)*cav;sp+=tc*ggx(N,V,tl,rough);}
 float fr=.04+.96*pow(1.-max(dot(N,V),0.),5.);bool shiny=M==3&&!old||M==5||M==8||M==9||wet>.05||M==4;
 if(shiny&&uCubeOn>.5){vec3 n2=normalize(mix(gN,N,M==5||M==8?.5:.8)),Q=reflect(-V,n2);fr=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(n2,V),0.),5.);
 #if PHOTO
@@ -266,6 +270,7 @@ float g2=smoothstep(2.2,.5,dist)*(1.-uPolish);if(g2>0.){p=vW*11.;nd=vec3(0.);flo
 float ao=vC.r,rough=uHas.z>.5?clamp(texture(uMR,vU).g,.12,1.):mix(.74,.20,uPolish);rough=mix(rough,min(rough,.24),uPolish);float cav=mix(.35,1.,smoothstep(.05,.75,ao));
 vec3 nx=dFdx(N),ny=dFdy(N);rough=min(1.,sqrt(rough*rough+min(.2,.3*(dot(nx,nx)+dot(ny,ny)))));
 vec3 q=N*N;vec4 P=q.x*(N.x>0.?uProbe[0]:uProbe[1])+q.y*(N.y>0.?uProbe[2]:uProbe[3])+q.z*(N.z>0.?uProbe[4]:uProbe[5]);vec3 T=(q.x*(N.x>0.?uProbeT[0]:uProbeT[1])+q.y*(N.y>0.?uProbeT[2]:uProbeT[3])+q.z*(N.z>0.?uProbeT[4]:uProbeT[5])).rgb;T=mix(vec3(dot(T,vec3(.3,.55,.15))),T,.62);float bs=q.x*(N.x>0.?uProbeT[0].w:uProbeT[1].w)+q.y*(N.y>0.?uProbeT[2].w:uProbeT[3].w)+q.z*(N.z>0.?uProbeT[4].w:uProbeT[5].w);
+if(uRain>.0){float w=uRain*smoothstep(.2,.55,P.x)*(.35+.65*max(gN.y,0.));A*=1.-.42*w;rough=mix(rough,.24,w*.8);}
 vec3 amb=P.x*uSky+T*(bs*uSky+P.y*uSunCol+P.z*uGoldCol)+P.w*uLampCol*mix(vec3(1.),T,.3);
 
 #if PHOTO
@@ -280,6 +285,7 @@ vec3 jl;float j=jali(vW,jl);col+=A*j*max(dot(N,jl),0.)*(uSunCol*.5+uGoldCol*.8+u
 if(uLampOn>.0001){ // the visitor's own lamp, on top of the room's light: this one casts real shadows
 vec3 l=uLampP-vW;float d2=dot(l,l);l/=sqrt(d2);vec4 q=uLampM*vec4(vW+gN*.008,1.);vec3 p=q.xyz/q.w*.5+.5;p.z-=.0005;float s=0.;for(int i=0;i<10;i++){float a=float(i)*2.39996+ign(gl_FragCoord.xy)*6.28,r=sqrt((float(i)+.5)/10.)*.0032;s+=textureLod(uLampS,p+vec3(cos(a)*r,sin(a)*r,0.),0.);}s*=.1;
 vec3 lc=vec3(1.,.66,.36)*7.*uLampOn/(d2+.6);col+=A*lc*s*max(dot(N,l),0.);sp+=lc*s*ggx(N,V,l,rough)*cav;}
+if(uTorch.w>0.){vec3 tl,tc=torch(vW,tl)*mix(.35,1.,smoothstep(.1,.6,ao));col+=A*tc*max(dot(N,tl),0.);sp+=tc*ggx(N,V,tl,rough)*cav;}
 float fr=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(N,V),0.),5.);if(uCubeOn>.5)sp+=textureLod(uCube,reflect(-V,N),rough*6.5).rgb*fr*cav;
 o=vec4(clamp(haze(col+sp,vW,cameraPosition),0.,60.),1.);}`
 export const PIECE_DEPTH_VS = /* glsl */ `${HEAD}in vec3 position;uniform mat4 modelMatrix;uniform mat4 uVP;void main(){gl_Position=uVP*modelMatrix*vec4(position,1.);}`
@@ -293,18 +299,18 @@ uniform vec3 cameraPosition;uniform sampler2D uMap;uniform sampler2D uNrm;unifor
 void main(){vec4 t=texture(uMap,vU);if(uPlant>.5){float w=max(fwidth(t.a),.001);if(t.a<.42+.0*w)discard;}
 vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;vec3 gN=normalize(vN)*(uPlant>.5&&!gl_FrontFacing?-1.:1.),N=gN;
 vec3 m=texture(uNrm,vU).xyz*2.-1.;vec3 q0=dFdx(vW),q1=dFdy(vW);vec2 s0=dFdx(vU),s1=dFdy(vU);vec3 a=cross(q1,gN),c=cross(gN,q0),T=a*s0.x+c*s1.x,B=a*s0.y+c*s1.y;float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12));N=normalize(T*k*m.x+B*k*m.y+gN*m.z);
-vec3 A=pow(t.rgb,vec3(2.2))*uTint*vT;if(uPlant>.5)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,.62)*.8;float wet=wetness(vW);if(uPlant<.5)A*=mix(1.,.5,wet);
+vec3 A=pow(t.rgb,vec3(2.2))*uTint*vT;if(uPlant>.5)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,.62)*.8;float wet=max(wetness(vW),uRain*uOpen*.8);A*=mix(1.,uPlant<.5?.5:.75,wet);
 float gr=mix(.45,1.,smoothstep(-.1,.7,vH)),op=uOpen*gr*(.62+.38*N.y);vec3 E=uSky*op+(uSunCol*SUN_D.y+uGoldCol*SUN_G.y)*.16*uOpen*vec3(1.,.78,.6)*(1.-.4*N.y);
 float d=uW.x+uW.z>.01?shadowOf(uMapD,uShD,vW,gN,uPlant>.5?normalize(gN+SUN_D*1.5):SUN_D):0.,g=uW.y>.01?shadowOf(uMapG,uShG,vW,gN,uPlant>.5?normalize(gN+SUN_G*1.5):SUN_G):0.;
 float nd=max(dot(N,SUN_D),0.),ng=max(dot(N,SUN_G),0.);if(uPlant>.5){nd=mix(nd,.45,.5)+.25*pow(max(dot(-V,SUN_D),0.),3.);ng=mix(ng,.45,.5)+.4*pow(max(dot(-V,SUN_G),0.),3.);}
-vec3 col=A*(E+uSunCol*d*nd+uGoldCol*g*ng);float r=mix(.75,.3,wet);col+=uSunCol*d*ggx(N,V,SUN_D,r)+uGoldCol*g*ggx(N,V,SUN_G,r);o=vec4(haze(col,vW,cameraPosition),1.);}`
+vec3 col=A*(E+uSunCol*d*nd+uGoldCol*g*ng);{vec3 tl,tc=torch(vW,tl);col+=A*tc*max(dot(N,tl),0.);}float r=mix(.75,.3,wet);col+=uSunCol*d*ggx(N,V,SUN_D,r)+uGoldCol*g*ggx(N,V,SUN_G,r);o=vec4(haze(col,vW,cameraPosition),1.);}`
 export const PROP_DEPTH_FS = `${HEAD}in vec2 vU;uniform sampler2D uMap;uniform float uPlant;out vec4 o;void main(){if(uPlant>.5&&texture(uMap,vU).a<.42)discard;o=vec4(1.);}`
 
 export const SKY_VS = /* glsl */ `${HEAD}in vec3 position;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;out vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}`
 export const SKY_FS = /* glsl */ `${HEAD}in vec3 vD;out vec4 o;
 ${LIGHT}
-void main(){vec3 d=normalize(vD);vec3 c=mix(skyAt(normalize(vec3(d.x,.03,d.z)),5.),skyAt(vec3(d.x,max(d.y,0.),d.z),0.),smoothstep(0.,.045,d.y));
-c+=uW.x*uSunCol*60.*smoothstep(.99996,.99999,dot(d,SUN_D))+uW.y*uGoldCol*40.*smoothstep(.99995,.99999,dot(d,SUN_G));
+void main(){vec3 d=normalize(vD);vec3 c=mix(skyAt(normalize(vec3(d.x,.03,d.z)),5.),skyAt(vec3(d.x,max(d.y,0.),d.z),0.),smoothstep(0.,.045,d.y));if(uRain<.5)
+c+=(1.-2.*uRain)*uW.x*uSunCol*60.*smoothstep(.99996,.99999,dot(d,SUN_D))+(1.-2.*uRain)*uW.y*uGoldCol*40.*smoothstep(.99995,.99999,dot(d,SUN_G));
 o=vec4(c,1.);}`
 
 const NOISE = /* glsl */ `
@@ -317,12 +323,14 @@ export const WATER_FS = /* glsl */ `${HEAD}in vec3 vW;in vec4 vR;out vec4 o;
 ${LIGHT}${NOISE}
 uniform vec3 cameraPosition;uniform sampler2D uMirror;uniform samplerCube uCube;uniform float uMirrorOn;uniform vec3 uDeep;uniform sampler2D uBehind;uniform sampler2D uBehindZ;uniform float uBehindOn;uniform vec4 uProj;uniform mat4 viewMatrix;
 float hgt(vec2 p){float t=uTime;return fbm(p*.9+vec2(t*.13,t*.09))*.55+fbm(p*2.3-vec2(t*.21,-t*.17))*.30+n2(p*9.+t*.8)*.05;}
+/** Rings where drops fall. */
+vec2 rings(vec2 p){vec2 g=vec2(0.);for(int i=0;i<2;i++){p=p*1.7+3.7;vec2 c=floor(p),f=fract(p)-.5;float h=h2(c+float(i)*5.),t=uTime*(1.1+h)+h*9.,k=fract(t);vec2 d=f-(vec2(h2(c+floor(t)),h2(c+floor(t)+31.))-.5)*.5;float l=max(length(d),.001),r=k*.42;g+=d/l*sin((l-r)*60.)*exp(-abs(l-r)*24.)*(1.-k);}return g;}
 float far(vec2 u){return uProj.y/(textureLod(uBehindZ,u,0.).r*2.-1.+uProj.x);}
 void main(){vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;float e=.03+dist*.002;float hit=0.,ring=0.;
 if(vW.z<${f(WELL.zc + 24)}){float d=length(vec2(max(abs(vW.x)-${f(FALL.half - 1)},0.),vW.z-(${f(FALL.z + 21)})));hit=exp(-d*.30);ring=sin(d*3.2-uTime*5.)*exp(-d*.18)*.25;}
 float a=mix(.05,.55,hit),h0=hgt(vW.xz)+ring;vec2 g=vec2(hgt(vW.xz+vec2(e,0.))+ring-h0,hgt(vW.xz+vec2(0.,e))+ring-h0)/e*a;float churn=0.;
 if(uSimBox.z>0.&&abs(vW.y-uSimBox.w)<.1){vec2 u=(vW.xz-uSimBox.xy)/(2.*uSimBox.z)+.5;float q=1./${'256.'},w=4.*uSimBox.z*q;vec3 c=textureLod(uSim,u,0.).rgb;g+=vec2(textureLod(uSim,u+vec2(q,0.),0.).r-textureLod(uSim,u-vec2(q,0.),0.).r,textureLod(uSim,u+vec2(0.,q),0.).r-textureLod(uSim,u-vec2(0.,q),0.).r)/w*1.6;churn=c.b;}
-g*=min(1.,2.2/max(length(g),.001));vec3 N=normalize(vec3(-g.x,1.,-g.y));
+if(uRain>.01&&dist<30.)g+=rings(vW.xz*2.1)*uRain*.55*smoothstep(30.,8.,dist);g*=min(1.,2.2/max(length(g),.001));vec3 N=normalize(vec3(-g.x,1.,-g.y));
 float sD=shadowOf(uMapD,uShD,vW+vec3(0.,.01,0.),vec3(0.,1.,0.),SUN_D),sG=uW.y>.01?shadowOf(uMapG,uShG,vW+vec3(0.,.01,0.),vec3(0.,1.,0.),SUN_G):0.;vec3 lit=uSky*.35+(uSunCol*sD*SUN_D.y+uGoldCol*sG*SUN_G.y);
 vec2 uv=gl_FragCoord.xy*uProj.zw;
 if(uWater.x>.5&&cameraPosition.y<vW.y){ // from below: the world above through a round window, and past its rim only the pool again

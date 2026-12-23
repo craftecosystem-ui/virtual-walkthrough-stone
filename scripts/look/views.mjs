@@ -5,8 +5,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { jpeg, open, stand } from './browser.mjs'
+const WEATHER = /weather/.test(process.env.GITHUB_REF_NAME ?? ''), TIER = process.env.TIER
 const WING = process.argv.includes('--wing') || /wing/.test(process.env.GITHUB_REF_NAME ?? '')
-const out = process.argv[2] ?? 'out', VIEWS = WING ? {
+const out = process.argv[2] ?? 'out', VIEWS = WEATHER ? {
+  raincourt: [[9, 1.7, 33], [2, 8.5, 8], 'day', 'rain'], rainfloor: [[-14, 1.7, 14], [-10, 0, 6], 'day', 'rain'], rainwell: [[0, 3, -128], [0, 6, -168], 'day', 'rain'], rainnight: [[9, 1.7, 33], [2, 8.5, 8], 'night', 'rain'], rainunder: [[-30, 1.7, 20], [-10, 4, 4], 'day', 'rain'], raindry: [[0, 1.7, -46], [2, 4, -80], 'day', 'rain'], rainhigh: [[0, 22, 10], [-34, 36, -30], 'day', 'rain'],
+  lampoff: [[3, 1.7, 7], [2.4, 2.2, 3.6], 'night'], lampon: [[3, 1.7, 7], [2.4, 2.2, 3.6], 'night', 'torch'], lamphall: [[5, 1.7, -62], [12, 2.4, -66], 'night', 'torch'], lampcloister: [[-22, 1.7, 26], [-32, 3, 8], 'night', 'torch'], lampday: [[5, 1.7, 9], [3, 5, 4], 'day', 'torch'],
+} : WING ? {
   mapwall: [[-14.5, 1.7, 29], [-15.6, 3.6, 40], 'day'], maplate: [[-17.4, 1.7, 33], [-17.4, 3.7, 40], 'gold'], partners: [[-10.7, 1.7, 36], [-10.7, 3.4, 40], 'night'], gallery: [[40, 1.7, -124.5], [60, 3, -124.5], 'day'], panel: [[50, 1.7, -127], [52, 3.8, -131.5], 'day'], panels: [[60, 1.7, -121], [68, 3.8, -131.5], 'day'], south: [[62, 1.7, -127], [57, 3.8, -117.5], 'gold'],
   colossus: [[93, 1.7, -124.5], [113, 8.5, -124.5], 'gold'], colossusday: [[96, 1.7, -119], [113, 9, -125], 'day'], face: [[102, 9, -124.5], [114, 13.5, -124.5], 'gold'], court: [[107, 1.7, -114], [90, 6, -130], 'day'],
   star: [[-44, 1.7, -124.5], [-58, 4.5, -124.5], 'day'], dome: [[-52, 1.7, -119], [-54.2, 13, -126], 'day'], starnight: [[-46, 1.7, -120], [-60, 5, -128], 'night'], well: [[14, 1.7, -108], [32, 4, -126], 'day'], above: [[70, 34, -80], [106, 8, -126], 'gold'], cloister: [[-22, 1.7, 26], [-32, 3, 8], 'day'],
@@ -15,10 +19,10 @@ const out = process.argv[2] ?? 'out', VIEWS = WING ? {
   shaft: [[1.2, 1.7, -55], [3, 3.6, -58], 'day'], door: [[0, 1.7, 14], [0, 4.6, 5], 'day'],
   evening: [[9, 1.7, 33], [2, 8.5, 8], 'gold'], night: [[9, 1.7, 33], [2, 8.5, 8], 'night'], domes: [[0, 22, 10], [-34, 36, -30], 'day'], hall: [[0, 1.7, -46], [2, 4, -80], 'day'] }
 fs.mkdirSync(out, { recursive: true })
-for (const [tier, scale] of [['medium', 0.6], ['high', 1]]) {
+for (const [tier, scale] of [['medium', 0.6], ['high', 1]].filter(([t]) => !TIER || t === TIER)) {
   const { page, close } = await open(tier)
   try {
     await page.setViewport({ width: 1536, height: 864, deviceScaleFactor: 1.25 })
-    for (const [name, [eye, look, hour]] of Object.entries(VIEWS)) { await page.evaluate((s) => { S.e.scale = s; S.e.resize() }, scale); fs.writeFileSync(path.join(out, `${name}-${tier}.jpg`), jpeg(await stand(page, hour, eye, look))); console.log(name, tier) }
+    for (const [name, [eye, look, hour, air]] of Object.entries(VIEWS)) { await page.evaluate((s) => { S.e.scale = s; S.e.resize() }, scale); fs.writeFileSync(path.join(out, `${name}-${tier}.jpg`), jpeg(await stand(page, hour, eye, look, air))); console.log(name, tier) }
   } finally { await close() }
 }

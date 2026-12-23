@@ -33,6 +33,7 @@ export const SHOTS = {
   'flame': ['loop', 12, 'Loud close recording of a torch flame, constant soft fluttering roar with small crackles, unchanging from beginning to end. No silence, no music.', 0.7],
   'wind': ['loop', 16, AIR + 'Dry desert wind moving through a narrow sandstone canyon, slow gusts, hollow, low.', 0.5],
   'crickets': ['loop', 12, 'Field recording of crickets on a warm night in a rocky place, sparse, natural, no music, no voices.', 0.5],
+  'rain': ['loop', 16, AIR + 'Steady moderate rain falling on open stone paving and stone roofs of a large courtyard, single drops audible close by, no thunder, no wind.', 0.5],
   'chisel': ['cut', 10, DRY + 'Single strikes of a steel chisel hit by a wooden mallet carving sandstone, small chips falling, a pause between each strike.', 0.6],
   'birds': ['loop', 20, 'Natural field recording inside a tall open stone courtyard in India at morning: a few pigeons cooing and distant parakeets, sparse, gentle, natural echo, no people, no music.', 0.5],
   'wings': ['cut', 9, DRY + 'A pigeon taking off suddenly, quick clapping wing beats fading away, then silence, then another pigeon.', 0.6],
