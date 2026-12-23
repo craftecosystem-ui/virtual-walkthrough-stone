@@ -10,6 +10,10 @@ import { STATIONS } from '../world/plan'
 import { onTalk, Speaker } from './voice'
 
 export interface Sound { start(): void; quiet(on: boolean): void; volume(v: number): void; cue(c: Cue): void; /** a demonstration's tool, heard from its own platform */ work(c: string): void; speak(on: boolean): void; dispose(): void }
+const tools = new Set<() => void>()
+/** A demonstration's tool is at work: told whether or not the sound is on. */
+export const onWork = (f: () => void) => { tools.add(f); return () => { tools.delete(f) } }
+export const atWork = () => { for (const f of tools) f() }
 /** Connects a soundscape to the camera; the listener is the camera, so the film sounds as right as a walk. */
 export async function openSound(e: Engine): Promise<Sound> {
   const { Soundscape, Narrator, WORK } = await import('../sound')

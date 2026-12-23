@@ -44,7 +44,7 @@ try {
   }
   // with the museum's own panels over the picture
   const UI = [['f-walk', '?at=9,33,-22,6&hour=gold&lang=en'], ['f-piece', '?hour=day&lang=en#object=marcus-aurelius', 'lit'], ['f-hindi', '?hour=day&lang=hi#object=durga'], ['f-making', '?hour=day&lang=en#do=making-figure', 'e'], ['f-game', '?hour=day&lang=en#do=game-inlay', 'inlay'], ['f-passport', '?hour=day&lang=en#zone=court', 'k'], ['f-swim', '?hour=day&lang=en#zone=stepwell', 'swim'], ['f-film', '?hour=day&lang=en&tour', 'film'],
-    ['f-guide', '?hour=day&lang=en&guided=3', 'stop'], ['f-closer', '?hour=day&lang=en#object=cosmic-buddha', 'closer'], ['f-views', '?hour=day&lang=en#zone=court', 'views']]
+    ['f-guide', '?hour=day&lang=en&guided=3', 'stop'], ['f-closer', '?hour=day&lang=en#object=cosmic-buddha', 'closer'], ['f-views', '?hour=day&lang=en#zone=court', 'views'], ['f-aloft', '?hour=gold&lang=en#zone=court', 'aloft'], ['f-trail', '?hour=day&lang=en#object=lamassu', 'trail']]
   for (const [name, link, act] of UI) {
     if (only && !only.includes(name)) continue
     const q = await browser.newPage(); await q.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]); await q.setViewport({ width: 1440, height: 900 }); q.on('pageerror', (e) => console.log(name, 'page error', e.message))
@@ -52,6 +52,8 @@ try {
     await new Promise((r) => setTimeout(r, 6000))
     if (act === 'stop') await new Promise((r) => setTimeout(r, 5000))
     else if (act === 'closer') { await q.keyboard.press('KeyC'); await new Promise((r) => setTimeout(r, 9000)); for (let k = 0; k < 2; k++) { await q.keyboard.press('+'); await new Promise((r) => setTimeout(r, 400)) } await new Promise((r) => setTimeout(r, 4000)) }
+    else if (act === 'aloft') { await q.keyboard.press('KeyU'); await new Promise((r) => setTimeout(r, 16000)) }
+    else if (act === 'trail') { await q.keyboard.press('Escape'); await new Promise((r) => setTimeout(r, 2500)); await q.keyboard.press('KeyH'); await new Promise((r) => setTimeout(r, 1200)); for (const x of ['Find the animals', 'Start the trail']) { await q.evaluate((x) => [...document.querySelectorAll('button')].find((k) => k.textContent.trim() === x)?.click(), x); await new Promise((r) => setTimeout(r, 1800)) } await new Promise((r) => setTimeout(r, 3000)) }
     else if (act === 'views') { await q.keyboard.press('KeyP'); await new Promise((r) => setTimeout(r, 1500)); await q.evaluate(() => [...document.querySelectorAll('.st-frames button')].find((x) => x.textContent === 'The tower at evening')?.click()); await new Promise((r) => setTimeout(r, 8000)); await q.mouse.move(500, 300); await q.mouse.move(520, 320); await new Promise((r) => setTimeout(r, 700)) }
     else if (act === 'swim') { await q.evaluate(() => window.__museum.teleport(6, -128, 340, 8, -12.4)); await new Promise((r) => setTimeout(r, 1500)); await q.keyboard.down('KeyW'); await new Promise((r) => setTimeout(r, 1500)); await q.keyboard.up('KeyW') }
     else if (act === 'inlay') {

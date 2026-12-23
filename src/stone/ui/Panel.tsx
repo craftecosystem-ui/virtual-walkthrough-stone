@@ -13,6 +13,10 @@ import { useLive } from '../live-visitors/live'
 import { ZONES } from '../world/plan'
 import { enterHeadset } from '../xr/Headset'
 import { startGuide } from '../tour/guide'
+import { lift } from '../aloft/lift'
+import { isStaff } from '../staff/needs'
+import { present, useTrail } from '../trail/trail'
+import { useExhibitions } from './exhibitions'
 import { makeCard } from './Card'
 import { useDesk } from './desk'
 import { Drawer } from './Drawer'
@@ -20,11 +24,11 @@ import { IconBook, IconCamera, IconCube, IconHeart, IconHelp, IconMap, IconTour,
 import { AtmospherePart, LampPart, MapPart, MomentsPart, QualityPart, SoundPart } from './Menus'
 import { SEALS } from './passport'
 import { copyLink, lookClosely, playFilm, saveView, setPage, visitRoom, visitSpot, visitStation, type Sheet } from './session'
-import { IconEye, IconFilm, IconLens, IconLink, IconPassport, IconPeople, IconPicture, IconPin, IconTodo, IconVR, IconWorks } from './stoneIcons'
+import { IconEye, IconFilm, IconLens, IconLink, IconPassport, IconPaw, IconPeople, IconPicture, IconPin, IconTodo, IconUp, IconVR, IconWorks } from './stoneIcons'
 import { useStamps } from './Todo'
 
 /** What an entry may ask about before it shows itself. */
-interface Now { online: boolean; user: boolean; company: boolean; hunting: boolean; touring: boolean; kept: number; seals: number; near: boolean }
+interface Now { online: boolean; user: boolean; company: boolean; hunting: boolean; touring: boolean; kept: number; seals: number; near: boolean; /** found of all, while the family trail is on */ trail: string; staff: boolean; expos: boolean }
 interface Entry { id: string; in: Key; name: Key; icon?: ComponentType; key?: string; note?: (n: Now) => ReactNode; go?: () => void; body?: ComponentType; when?: (n: Now) => boolean }
 const open = (sheet: Sheet) => () => setPage({ sheet, kept: false }), away = (f: () => void) => () => { setPage({ sheet: null }); f() }
 /** The order here is the order in the panel; a new `in` makes a new section. */
@@ -38,6 +42,8 @@ export const ENTRIES: Entry[] = [
   { id: 'eye', in: 'panel.see', name: 'panel.eye', icon: IconEye, go: () => visitStation('game-hunt'), when: (n) => !n.hunting },
   { id: 'passport', in: 'panel.see', name: 'pass.title', icon: IconPassport, key: 'K', note: (n) => `${n.seals}/${SEALS.length}`, go: open('passport') },
   { id: 'guide', in: 'panel.see', name: 'walk.title', icon: IconTour, go: away(() => startGuide()) },
+  { id: 'aloft', in: 'panel.see', name: 'aloft.title', icon: IconUp, key: 'U', go: away(() => lift()) },
+  { id: 'trail', in: 'panel.see', name: 'trail.title', icon: IconPaw, note: (n) => n.trail, go: open('trail') },
   { id: 'film', in: 'panel.see', name: 'hud.film', icon: IconFilm, go: away(playFilm) },
   { id: 'india', in: 'panel.see', name: 'panel.india', icon: IconPin, go: () => visitSpot(-15.5, 31.5, 180, 6) },
   { id: 'plan', in: 'panel.see', name: 'map.full', icon: IconMap, key: 'Shift M', go: open('map') },
@@ -55,6 +61,8 @@ export const ENTRIES: Entry[] = [
   { id: 'book', in: 'panel.people', name: 'book.title', icon: IconBook, key: 'G', go: open('book'), when: (n) => n.online },
   { id: 'account', in: 'panel.people', name: 'account.in', icon: IconUser, go: open('account'), when: (n) => n.online && !n.user },
   { id: 'headset', in: 'panel.people', name: 'vr.enter', icon: IconVR, go: () => void enterHeadset() },
+  { id: 'exhibitions', in: 'expo.title', name: 'expo.title', body: ExhibitionsPart, when: (n) => n.expos },
+  { id: 'staff', in: 'panel.people', name: 'staff.title', icon: IconTodo, key: 'Shift S', go: open('staff'), when: (n) => n.staff },
   { id: 'help', in: 'panel.people', name: 'panel.help', icon: IconHelp, key: 'H', go: open('options') },
 ]
 
@@ -67,9 +75,14 @@ export function Row({ icon: Icon, mark, label, title, note, onClick, current, id
     </button></li>
   )
 }
+/** Other exhibitions in the same mountain. Each is a page of its own, so choosing one loads it. */
+function ExhibitionsPart() {
+  const list = useExhibitions(), here = location.pathname.replace(/\/$/, '')
+  return <ul className="ui-favs">{list.map((e) => <li key={e.id} className="ui-favs__item"><a className="ui-favs__main st-work" href={e.path} aria-current={e.path === here ? 'page' : undefined}><span className="ui-favs__text">{e.subtitle && <span className="ui-favs__label">{e.subtitle}</span>}<span className="ui-favs__title">{e.title}</span></span></a></li>)}</ul>
+}
 export function MenuDrawer({ company }: { company: boolean }) {
-  const { t, room } = useT(), zone = useStone((s) => s.zone), { online, user, kept } = useDesk(), v = useLive(), hunt = useHunt(), near = useStone((s) => !!s.near && s.phase === 'walk')
-  const now: Now = { online: !!online, user: !!user, company, hunting: hunt.on, touring: touring(v), kept: kept.size, seals: Object.keys(useStamps()).length, near }
+  const { t, room } = useT(), zone = useStone((s) => s.zone), { online, user, kept } = useDesk(), v = useLive(), hunt = useHunt(), trail = useTrail(), all = present(useStone((s) => s.pieces)), near = useStone((s) => !!s.near && s.phase === 'walk')
+  const now: Now = { online: !!online, user: !!user, company, hunting: hunt.on, touring: touring(v), kept: kept.size, seals: Object.keys(useStamps()).length, near, trail: trail.on ? `${all.filter((id) => trail.found.includes(id)).length}/${all.length}` : '', staff: isStaff(user?.role), expos: useExhibitions().length > 1 }
   const parts = new Map<Key, Entry[]>(); for (const e of ENTRIES) if (!e.when || e.when(now)) parts.set(e.in, [...(parts.get(e.in) ?? []), e])
   const rooms = <section key="rooms" className="st-part" aria-labelledby="st-p-rooms"><h3 id="st-p-rooms" className="ui-kicker">{t('pass.rooms')}</h3><ul className="ui-favs">{ZONES.map((z, i) => <Row key={z.id} id={`room-${z.id}`} mark={String(i + 1).padStart(2, '0')} title={room(z.id).name} current={zone === z.id} label={zone === z.id ? t('plan.here') : undefined} onClick={() => visitRoom(z.id)} />)}</ul></section>
   return (

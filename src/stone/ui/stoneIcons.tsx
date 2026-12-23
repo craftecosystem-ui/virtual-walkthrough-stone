@@ -17,3 +17,5 @@ export const IconPicture = () => <Line><rect x="3.5" y="5" width="17" height="14
 export const IconLink = () => <Line><path d="M10 14a3.5 3.5 0 0 0 5 0l3.5-3.5a3.5 3.5 0 0 0-5-5L12 7M14 10a3.5 3.5 0 0 0-5 0l-3.5 3.5a3.5 3.5 0 0 0 5 5L12 17" /></Line>
 export const IconStairs = ({ down }: { down: boolean }) => <Line><path d="M5 20h4v-4h4v-4h4V8h3" /><path d={down ? 'M8 4v6M5.5 7.5L8 10l2.5-2.5' : 'M8 10V4M5.5 6.5L8 4l2.5 2.5'} /></Line>
 export const IconPin = () => <Line><path d="M12 21c4.2-4.6 6.3-8.1 6.3-11a6.3 6.3 0 0 0-12.6 0c0 2.9 2.1 6.4 6.3 11z" /><circle cx="12" cy="10" r="2.3" /></Line>
+export const IconUp = () => <Line><path d="M12 14V4M8 8l4-4 4 4M4 17l8 3.5L20 17M4 17l4-1.7M20 17l-4-1.7" /></Line>
+export const IconPaw = () => <Line><path d="M12 12.5c-2.6 0-4.8 2.3-4.8 4.5 0 1.5 1.1 2.3 2.4 2.3 1 0 1.5-.5 2.4-.5s1.4.5 2.4.5c1.3 0 2.4-.8 2.4-2.3 0-2.2-2.2-4.5-4.8-4.5z" /><ellipse cx="5.7" cy="11.5" rx="1.5" ry="2" /><ellipse cx="18.3" cy="11.5" rx="1.5" ry="2" /><ellipse cx="9.3" cy="7" rx="1.5" ry="2.1" /><ellipse cx="14.7" cy="7" rx="1.5" ry="2.1" /></Line>

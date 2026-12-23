@@ -156,7 +156,7 @@ export function Stick() {
 
 /** A room's seal is cut once the visitor has stood in it for a few seconds, on foot. */
 export function RoomSeals() {
-  const zone = useStone((s) => s.zone), on = useStone((s) => s.phase === 'walk' || s.phase === 'inspect')
+  const { aloft } = usePage(), zone = useStone((s) => s.zone), on = useStone((s) => s.phase === 'walk' || s.phase === 'inspect') && !aloft // seen from the air is not having been there
   useEffect(() => { if (!on) return; const k = setTimeout(() => stamp(zone), 4000); return () => clearTimeout(k) }, [zone, on])
   return null
 }

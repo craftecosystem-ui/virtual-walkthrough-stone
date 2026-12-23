@@ -11,12 +11,12 @@ fs.mkdirSync(out, { recursive: true })
 const wait = (ms) => new Promise((k) => setTimeout(k, ms)), say = (ok, what, more = '') => { console.log(`${((Date.now() - T0) / 1000).toFixed(0).padStart(4)} s`, ok ? 'ok   ' : 'WRONG', what, more); if (!ok) wrong.push(what) }
 const b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, protocolTimeout: 600000, args: ['--enable-unsafe-swiftshader', '--mute-audio', '--no-sandbox'] })
 /** A page inside the museum. */
-async function visit(link, { still = false, phone = false } = {}) {
+async function visit(link, { still = false, phone = false, quality = 'low' } = {}) {
   const c = await b.createBrowserContext(), p = await c.newPage(); p.errors = []
   await p.setViewport(phone ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1024, height: 640 })
   await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: still ? 'reduce' : 'no-preference' }])
   p.on('pageerror', (e) => p.errors.push(e.message.slice(0, 300))); p.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) p.errors.push(m.text().slice(0, 300)) })
-  await p.goto(`${base}/gallery?quality=low&nolive&noanalytics&autostart&noarrival&${link}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
+  await p.goto(`${base}/gallery?quality=${quality}&nolive&noanalytics&autostart&noarrival&${link}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
   await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 420000, polling: 500 })
   p.shot = async (name) => { await p.screenshot({ path: path.join(out, `more-${name}.jpg`), type: 'jpeg', quality: 82 }) }
   p.words = (sel) => p.$eval(sel, (n) => n.textContent.trim()).catch(() => '')
@@ -65,12 +65,30 @@ const PARTS = {
     await p.keyboard.press('Enter'); say(await p.until(() => !!window.picture, 60000), 'the picture is saved', await p.evaluate(() => window.taken)); const d = await p.evaluate(() => window.picture ?? ''); if (d) fs.writeFileSync(path.join(out, 'more-photo-saved.jpg'), Buffer.from(d.split(',')[1], 'base64'))
     await p.keyboard.press(']'); await wait(3000); await p.keyboard.press('Escape'); await wait(4000); const now = (await hour()).split(',').slice(0, 3).join(); say(now === was, 'one’s own light comes back', `${was} / ${now}`); await p.end('photo')
   },
+  // the light traced live needs the middle picture setting
+  async live() {
+    const p = await visit('lang=en#zone=marble', { quality: 'medium' }); await wait(6000); await p.keyboard.press('KeyP'); await wait(1500); await p.shot('live-0'); await p.keyboard.press('KeyR'); say(await p.until(() => !!document.querySelector('.st-tracing'), 5000), 'R begins')
+    const k = () => p.evaluate(() => document.querySelector('.st-tracing progress')?.value ?? (/traced/.test(document.querySelector('.st-tracing')?.textContent ?? '') ? 1 : 0))
+    say(await p.until(() => document.querySelector('.st-tracing progress')?.value > 0.15, 240000), 'it clears while one stands still', String(await k())); await p.shot('live-1'); say(await p.until(() => /is traced/.test(document.querySelector('.st-tracing')?.textContent ?? ''), 420000), 'and is done'); await wait(700); await p.shot('live-2')
+    const a = await p.at(); await p.mouse.move(400, 250); await p.mouse.down(); await p.mouse.move(520, 250, { steps: 5 }); await p.mouse.up(); await wait(600); say((await k()) < 1, 'a look round lets it go', String(await k())); await p.shot('live-3'); await p.keyboard.press('KeyR'); await wait(1500); say(!(await p.$('.st-tracing')), 'R ends it'); await p.keyboard.press('Escape'); await wait(1200)
+    await p.keyboard.down('KeyW'); await wait(1500); await p.keyboard.up('KeyW'); const d = await p.at(); say(Math.hypot(a[0] - d[0], a[1] - d[1]) > 1, 'and one walks on as before', `${a} to ${d}`); await p.end('live light')
+  },
   async words() {
     for (const [l, title, find] of [['hi', 'नंदी', 'नंदी'], ['bn', 'নন্দী', 'নন্দী']]) {
       const p = await visit(`lang=${l}#object=nandi`); say(await p.until(() => window.__museum.store.getState().open === 'nandi', 60000), `${l}: a work opens`); await wait(5000); say((await p.words('#st-piece-title')) === title, `${l}: its title`, await p.words('#st-piece-title')); say((await p.$eval('.ui-info__text', (n) => n.lang)) === l, `${l}: its text`, (await p.words('.ui-info__text')).slice(0, 60)); await p.shot(`words-${l}`)
       await p.keyboard.press('Escape'); await wait(2500); await p.keyboard.press('KeyL'); await wait(1500); if (await p.$('#st-q')) { for (const [q, what] of [[find, 'by its own name'], ['Nandi', 'by its English name']]) { await p.$eval('#st-q', (n) => { n.focus(); n.select() }); await p.keyboard.type(q); await wait(700); say((await p.$$eval('.st-work .ui-favs__title', (n) => n.map((k) => k.textContent))).includes(title), `${l}: found ${what}`) } await p.shot(`words-list-${l}`) } else say(false, `${l}: the list of works`)
       await p.end(`words, ${l}`)
     }
+  },
+  async options() {
+    const p = await visit('lang=en#zone=court'), S = () => p.evaluate(() => { const m = window.__museum, c = m.engine.camera.position, v = m.engine.visitor.pos; return { up: c.y, x: v.x, z: v.z, zone: m.store.getState().zone, seals: Object.keys(JSON.parse(localStorage.getItem('stone.passport.v1') ?? '{}')) } }); await wait(3000); const was = await S()
+    await p.keyboard.press('KeyU'); say(await p.until(() => window.__museum.engine.camera.position.y > 50 && window.__museum.engine.post.fade === 1, 60000), 'U lifts one up', JSON.stringify(await S())); await wait(6000); await p.shot('aloft-tower')
+    await p.mouse.move(500, 300); await p.mouse.down(); await p.mouse.move(800, 260, { steps: 6 }); await p.mouse.up(); await p.mouse.wheel({ deltaY: -600 }); await wait(2500); await p.shot('aloft-turned'); say((await S()).up >= 53, 'never into the rock', (await S()).up.toFixed(1))
+    for (const [n, f] of [['Over the pool', 'well'], ['The whole mountain', 'mountain']]) { await p.press(n); await wait(9000); await p.shot(`aloft-${f}`) } await p.press('Set me down'); await wait(3000); const now = await S(); say(Math.hypot(now.x - was.x, now.z - was.z) < 0.5 && now.up < 5 && now.zone === 'court', 'set down where one stood', JSON.stringify(now))
+    await p.keyboard.press('KeyH'); await wait(1500); await p.evaluate(() => { const r = [...document.querySelectorAll('.ui-a11y__row, .ui-a11y__list li')].find((q) => /Sounds in words/.test(q.textContent)); r?.scrollIntoView({ block: 'center' }); r?.querySelector('button, input')?.click() }); await wait(600); await p.shot('help-heard'); await p.keyboard.press('Escape'); await wait(500)
+    await p.evaluate(() => window.__museum.teleport(0, -108, 0)); say(await p.until(() => /waterfall/.test(document.querySelector('.st-heard')?.textContent ?? ''), 20000), 'the waterfall in words', await p.words('.st-heard')); await p.shot('heard')
+    await p.evaluate(() => document.querySelector('.ui-hud [data-panel]').click()); await wait(1200); say(await p.evaluate(() => { const b = document.querySelector('[data-entry="trail"]'); b?.click(); return !!b }), 'the trail is in the side panel'); await wait(900)
+    say(await p.press('Start the trail'), 'it starts'); await wait(700); await p.shot('trail'); await p.evaluate(() => { location.hash = 'object=lamassu' }); say(await p.until(() => /Found! 1 of 8/.test(document.querySelector('.st-toast')?.textContent ?? ''), 60000), 'the right work finds one', await p.words('.st-toast')); await p.shot('trail-found'); await p.end('options')
   },
 }
 for (const [name, run] of Object.entries(PARTS)) { if (only && !only.split(',').includes(name)) continue; try { await run() } catch (e) { say(false, `${name} stopped`, e.message.slice(0, 300)) } }

@@ -14,6 +14,7 @@ import { getPrefs } from './prefs'
 import type { Cue } from '../sound'
 import { tr } from '../i18n'
 import type { Guide } from '../tour/guide'
+import type { PerchId } from '../aloft/perch'
 
 let engine: Engine | null = null
 export const current = () => engine
@@ -24,11 +25,11 @@ export const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t
 const ARRIVED = 58
 
 /* ---- the page's own state: which sheet is open, what the film is doing, the station in front and the one in use */
-export type Sheet = 'menu' | 'live' | 'hunt' | 'map' | 'works' | 'todo' | 'passport' | 'book' | 'account' | 'options' | null
+export type Sheet = 'menu' | 'live' | 'hunt' | 'trail' | 'staff' | 'map' | 'works' | 'todo' | 'passport' | 'book' | 'account' | 'options' | null
 export interface Shot { stage: 'preparing' | 'tracing' | 'stopping' | 'done'; k: number; url: string; room: string; name: string }
 export interface Card { url: string; name: string; title: string; link: string; blob: Blob }
-export interface Page { sheet: Sheet; film: 'arrival' | 'tour' | null; paused: boolean; toast: string; photo: Shot | null; /** Station within reach, and the one whose panel is open. */ near: string | null; station: string | null; card: Card | null; /** Photo mode: everything steps out of the picture. */ shoot: boolean; /** The list of works opens on the ones the visitor kept. */ kept: boolean; /** The guided tour on foot (src/stone/tour). */ guide: Guide | null; /** The close look at the work that is open (src/stone/closer). */ closer: boolean; /** The framed view one stands in, in photo mode, and the light being traced live there: how far, 0 to 1. */ view: string | null; live: { k: number } | null }
-let page: Page = { view: null, live: null, closer: false, guide: null, shoot: false, kept: false, sheet: null, film: null, paused: false, toast: '', photo: null, near: null, station: null, card: null }
+export interface Page { sheet: Sheet; film: 'arrival' | 'tour' | null; paused: boolean; toast: string; photo: Shot | null; /** Station within reach, and the one whose panel is open. */ near: string | null; station: string | null; card: Card | null; /** Photo mode: everything steps out of the picture. */ shoot: boolean; /** The list of works opens on the ones the visitor kept. */ kept: boolean; /** The guided tour on foot (src/stone/tour). */ guide: Guide | null; /** The close look at the work that is open (src/stone/closer). */ closer: boolean; /** The framed view one stands in, in photo mode, and the light being traced live there: how far, 0 to 1. */ view: string | null; live: { k: number } | null; /** The place in the air one has been lifted to (src/stone/aloft). */ aloft: PerchId | null }
+let page: Page = { aloft: null, view: null, live: null, closer: false, guide: null, shoot: false, kept: false, sheet: null, film: null, paused: false, toast: '', photo: null, near: null, station: null, card: null }
 /** Something lies over the rooms: the museum's own keys wait. */
 /** These lie over the museum and hold the visitor. The others open in the side panel, and one can walk on beside it. */
 export const modal = (s: Sheet) => s === 'map' || s === 'options' || s === 'account'
@@ -63,8 +64,8 @@ export function attach(e: Engine) {
   }
   let was = get()
   const off = subscribe(() => { const s = get(); if (s.open !== was.open) { cue(s.open ? 'inspect-open' : 'inspect-close'); }
-     if (page.closer && s.phase !== 'inspect') setPage({ closer: false }); if (s.hour !== was.hour && s.phase !== 'loading') cue('hour'); was = s; if (e.film.hours && !e.film.playing) { e.film.hours = false; shine() } if (page.film && get().phase !== 'film') setPage({ film: null, paused: false }) })
-  return () => { off(); shutter?.abort(); closePhoto(); cancelAnimationFrame(fading); pending = null; if (engine === e) engine = null; setPage({ view: null, live: null, closer: false, guide: null, shoot: false, film: null, sheet: null, paused: false, station: null, near: null }) }
+     if (page.closer && s.phase !== 'inspect') setPage({ closer: false }); if (page.aloft && s.phase !== 'walk') land(); if (s.hour !== was.hour && s.phase !== 'loading') cue('hour'); was = s; if (e.film.hours && !e.film.playing) { e.film.hours = false; shine() } if (page.film && get().phase !== 'film') setPage({ film: null, paused: false }) })
+  return () => { off(); shutter?.abort(); closePhoto(); cancelAnimationFrame(fading); pending = null; if (engine === e) engine = null; setPage({ aloft: null, view: null, live: null, closer: false, guide: null, shoot: false, film: null, sheet: null, paused: false, station: null, near: null }) }
 }
 /** The view behind the entry screen. */
 export function backdrop() { engine?.film.play(0, filmEnd()); set({ phase: 'ready' }) }
@@ -108,9 +109,9 @@ function travel(change: () => void, then?: () => void) {
     }
   })
 }
-function land() { const e = engine; landing = null; if (e?.flight) { e.flight = null; e.rig = null; e.post.snap = true } }
+function land() { const e = engine; landing = null; if (page.aloft) setPage({ aloft: null }); if (e?.flight) { e.flight = null; e.rig = null; e.post.snap = true } }
 /** Any key or press sets the visitor down at once. */
-export function skipFlight() { if (!engine?.flight) return false; const f = landing; landing = null; f?.(); return true }
+export function skipFlight() { if (!engine?.flight || page.aloft) return false; const f = landing; landing = null; f?.(); return true }
 
 function walk() { const e = engine!; if (page.station) setPage({ station: null }); if (e.film.playing) e.film.stop(); if (get().phase === 'inspect') e.closePiece(); set({ phase: 'walk', caption: '' }) }
 

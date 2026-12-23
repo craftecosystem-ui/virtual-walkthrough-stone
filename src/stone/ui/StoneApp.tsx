@@ -25,6 +25,12 @@ import { applyFilm, connectStudio } from '../content/preview'
 import { hourAt, lightAt } from '../sky/sun'
 import { attach, backdrop, closePiece, closeStation, covered, current, enter, getPage, leaveFilm, nearest, onCue, openPiece, openStation, playFilm, playFrom, readLink, setHour, skipFlight, setPage, stairs, takeStairs, toast, visitPiece } from './session'
 import { Photo, PhotoMode } from './Photo'
+import { Aloft } from '../aloft/Aloft'
+import { lift } from '../aloft/lift'
+import { isStaff } from '../staff/needs'
+import { TrailWatch } from '../trail/TrailSheet'
+import { Heard } from './Heard'
+import { atWork } from './sound'
 import { capture, frame, framesHere, still } from './framed'
 import { Drawers, Modals } from './Sheets'
 import { HeadsetSection, useHeadset } from '../xr/Headset'
@@ -67,7 +73,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         const [{ Engine: E }, { KEYS }, content] = await Promise.all([import('../engine/engine'), import('../engine/film'), loadStoneContent({ exhibition, preview: q.has('preview') })])
         if (dead) return
         const e = (engine = new E(canvas, tier)); e.fixedScale = hold.current
-        e.onSound = (c) => noise?.work(c)
+        e.onSound = (c) => { atWork(); noise?.work(c) }
         // the demonstrations load their makers when their room comes near
         void import(/* turbopackOptional: true */ '../making').then((m) => { if (!dead) e.makers = { ...m.MAKERS, ...PROP_MAKERS } }).catch(() => {})
         applyFilm(KEYS, content.film); const pieces = content.pieces, detach = attach(e)
@@ -152,7 +158,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     else if (k === 'v') { if (!ev.repeat && matchMedia('(pointer: fine)').matches) e?.visitor.hold(!get().held) }
     else if (k === 'f') { if (!ev.repeat) set({ torch: !get().torch }) }
     else if (k === '1') setHour('day'); else if (k === '2') setHour('gold'); else if (k === '3') setHour('night')
-    else if (k === 'm') { if (ev.shiftKey) setPage({ sheet: 'map' }); else setPrefs({ plan: !planShown(getPrefs().plan) }) } else if (k === 'l') setPage({ sheet: 'works', kept: false }); else if (k === 't') setPage({ sheet: 'todo' }); else if (k === 'k') setPage({ sheet: 'passport' }); else if (k === 'g') { if (getDesk().online) setPage({ sheet: 'book' }) } else if (k === 'p') setPage({ shoot: true }); else if (k === '?' || k === 'h') setPage({ sheet: 'options' })
+    else if (k === 'm') { if (ev.shiftKey) setPage({ sheet: 'map' }); else setPrefs({ plan: !planShown(getPrefs().plan) }) } else if (k === 'l') setPage({ sheet: 'works', kept: false }); else if (k === 's' && ev.shiftKey && isStaff(getDesk().user?.role)) setPage({ sheet: 'staff' }); else if (k === 'u') lift(); else if (k === 't') setPage({ sheet: 'todo' }); else if (k === 'k') setPage({ sheet: 'passport' }); else if (k === 'g') { if (getDesk().online) setPage({ sheet: 'book' }) } else if (k === 'p') setPage({ shoot: true }); else if (k === '?' || k === 'h') setPage({ sheet: 'options' })
   }, [])
   useEffect(() => { document.addEventListener('keydown', keys); return () => document.removeEventListener('keydown', keys) }, [keys])
 
@@ -166,7 +172,8 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
           {(inside || (phase === 'film' && page.film === 'tour')) && <Hud hush={hush} company={company} />}
           {inside && <MapCard yields={phase === 'inspect' || !!page.station || !!page.sheet} />}
           {phase === 'walk' && !page.station && page.guide && <GuideCard />}
-          {phase === 'walk' && !page.station && <>{!page.guide && <Prompt />}{!page.photo && !page.guide && <Hint />}{touch && <><Stick /><Hop /></>}</>}
+          {phase === 'walk' && page.aloft && <Aloft />}
+          {phase === 'walk' && !page.station && !page.aloft && <>{!page.guide && <Prompt />}{!page.photo && !page.guide && <Hint />}{touch && <><Stick /><Hop /></>}</>}
           {phase === 'walk' && page.station && <StationPanel id={page.station} />}
           {phase === 'inspect' && <Inspect />}
           {phase === 'inspect' && page.closer && <Closer />}
@@ -176,7 +183,8 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
           {page.shoot && <PhotoMode />}
           {again ? <Applying /> : (door || outside) && <Threshold leaving={!outside} />}
         </div>
-        {!hush && inside && <><RoomSeals /><MarkFinds /></>}
+        {!hush && inside && <><RoomSeals />{!page.aloft && <MarkFinds />}</>}
+        {inside && !hush && <TrailWatch />}{inside && !page.shoot && prefs.heard && <Heard />}
         {inside && !hush && <HuntWatch />}
         <Modals sheet={page.sheet} live={<>{headset && <HeadsetSection />}{company && <LiveSection />}</>} />
         {company && inside && <LiveWatch />}

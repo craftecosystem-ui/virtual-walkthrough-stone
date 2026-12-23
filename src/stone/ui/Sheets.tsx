@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
 import { useStone } from '../engine/state'
 import { useT } from '../i18n'
 import { GATHERINGS, gatheringOf, type Gathering } from '../world/collection'
@@ -17,8 +17,11 @@ import { HuntDrawer, LiveDrawer, MenuDrawer } from './Panel'
 import { PassportSheet } from './PassportSheet'
 import { getPage, visitPiece, type Sheet } from './session'
 import { TodoSheet } from './Todo'
+import { TrailSheet } from '../trail/TrailSheet'
 import type { Label } from '../i18n/core'
 
+/** Visitors never download the curators' tools. */
+const StaffSheet = lazy(() => import('../staff/StaffSheet').then((m) => ({ default: m.StaffSheet })))
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 function WorksSheet() {
   const pieces = useStone((s) => s.pieces), [q, setQ] = useState(''), [mine, setMine] = useState(() => getPage().kept), [from, setFrom] = useState<Gathering | ''>(''), { kept } = useDesk(), { t, room, work } = useT(), line = (p: Label) => `${p.title} ${p.place} ${p.date} ${p.material}`
@@ -53,6 +56,8 @@ export function Drawers({ sheet, company }: { sheet: Sheet; company: boolean }) 
     case 'book': return <BookSheet />
     case 'live': return <LiveDrawer />
     case 'hunt': return <HuntDrawer />
+    case 'trail': return <TrailSheet />
+    case 'staff': return <Suspense fallback={null}><StaffSheet /></Suspense>
     default: return null
   }
 }

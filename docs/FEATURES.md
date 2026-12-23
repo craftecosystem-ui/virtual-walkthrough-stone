@@ -33,6 +33,9 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Light and picture | Room-by-room light probes | T C, experimental | Yes, always | Part of the stored light |
 | Light and picture | WebGPU | T C, experimental | No | The renderer is written for WebGL 2, which every visitor's browser has |
 | Light and picture | Quality chosen for the device | T C, four | Yes | Auto, Low, Medium, High and Ultra at the top right. In Auto the resolution also follows the frame rate |
+| Walking and looking | Places one is lifted to | C | Yes, another way | *Seen from above*, `U`: over the tower, the pool or the whole mountain, turned by hand, and set down where one stood (`src/stone/aloft`). To stand high up there is the Rim |
+| Walking and looking | Family trail | T C | Yes | *Find the animals*: eight works, a clue each, a picture at the end (`src/stone/trail`). By works' ids; no medallions on the walls |
+| Walking and looking | Benches, room signs | T C | Not yet | They have to be carved with the rooms, whose plan is being rebuilt. The room's name shows as one comes in |
 | Light and picture | A film on a theatre screen, projected kiln film | T C | No | There is no theatre. The six demonstrations show the craft in the room instead |
 | Works | Open, turn and zoom a work | T C | Yes | In the full light of its own room, with more light or a lamp of one's own for those who want it |
 | Works | Deep zoom | T C | Yes, into the stone itself | *Look closely* on an opened work, or `C`: up to sixteen times nearer, with a measure in the work's own centimetres where its true size is known. It draws the whole scan, not a photograph. `src/stone/closer` |
@@ -57,11 +60,12 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Together, and in a headset | Tours led by a docent | T C | *New* | Follow, chat, raise a hand. The docent's messages are signed |
 | Together, and in a headset | VR | T C | *New* | Tried in an emulator only. [xr/README.md](../src/stone/xr/README.md) |
 | Together, and in a headset | AR, a work in one's own room | T C | Yes | From the panel of an opened work, on phones that can: `src/stone/xr/ar.ts`. Not yet tried by hand on a phone |
-| Together, and in a headset | Staff tools inside the museum | T C | Another way | The studio shows the museum beside the form and moves works there |
+| Taking part | Sounds in words | C | Yes | Off until asked for in Help (`src/stone/sound/captions.ts`) |
+| Together, and in a headset | Staff tools inside the museum | T C | Yes | For signed-in curators, `Shift S`: a link to this view, the work in front in the studio, its place, and the labels that lack something. Works are moved in the studio, which shows the museum beside the form |
 | Pages and running it | Landing page, `/credits` | T C | Yes | |
 | Pages and running it | Printable guide | T C | Yes | Now in three languages |
 | Pages and running it | QR labels | T C | Yes | `/qr/object/<id>`, `/qr/zone/<id>` |
-| Pages and running it | Several exhibitions, history, trash, activity log, users | T C | Yes | `/admin` |
+| Pages and running it | Several exhibitions, history, trash, activity log, users | T C | Yes | `/admin`. With two or more published, the side panel lists them |
 | Pages and running it | Attention maps, film funnel, CSV | T C | Yes | `/admin`; visit counts carry no name |
 | Pages and running it | Error reports, optional Sentry | T C | Yes | Lost graphics, failed loading and broken panels; not every script error |
 | Pages and running it | Works without its server | T C, `?static` | Yes, by itself | The built-in collection is shown; guest book and accounts hide |
