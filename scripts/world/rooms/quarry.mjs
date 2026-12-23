@@ -20,7 +20,7 @@ export function carve(Z) {
   // the straight sides are those longer than a chord of the bow
   const long = ring.map((a, i) => [a, ring[(i + 1) % ring.length]]).filter(([a, b]) => Math.hypot(a[0] - b[0], a[1] - b[1]) > 4).map(([a, b]) => line(a, b)), sweep = (A0 - A1) * RAD * R, polar = (r, a) => [cx + r * Math.sin(a), cz - r * Math.cos(a)]
   // the bow, seen from the court, whose air lies outside the circle
-  const bow = { l: sweep, at: (a, d) => polar(R + d, A0 * RAD - (a / sweep) * (A0 - A1) * RAD), bow: true }, probe = bow.at(1, 0.5); if (!P.walkable(...probe, 0) && P.zoneAt(...probe, 1) !== 'quarry') throw new Error('the bow of the Quarry faces the wrong way')
+  const bow = { l: sweep, at: (a, d) => polar(R + d, A0 * RAD - (a / sweep) * (A0 - A1) * RAD), bow: true }, probe = bow.at(1, 0.5); if (!P.walkable(probe[0], probe[1], 0) && P.zoneAt(probe[0], probe[1], 1) !== 'quarry') throw new Error('the bow of the Quarry faces the wrong way')
   const S = (s) => (a, b, d) => { const [x, z] = s.at(a, d); return [x, b, z] }, rough = { mat: sandstone, lift: 1.35, long: 2.9, rough: 0.13, step: 0.17, far: 0.3 }
   for (const [k, s] of [bow, ...long].entries()) {
     const f = new Face(c, S(s), { mat: sandstone, marks: 1 }), holes = s.bow ? [] : doors.flatMap((d) => { const e = [d.p, d.q].map((p) => [(p[0] - s.p[0]) * s.t[0] + (p[1] - s.p[1]) * s.t[1], (p[0] - s.p[0]) * s.n[0] + (p[1] - s.p[1]) * s.n[1]]), [u, v] = e; if (u[1] * v[1] > 0) return []; const a = u[0] + ((v[0] - u[0]) * -u[1]) / (v[1] - u[1]); return a > 0 && a < s.l ? [[a - d.w / 2 / Math.abs((v[1] - u[1]) / Math.hypot(v[0] - u[0], v[1] - u[1])), 0, a + d.w / 2 / Math.abs((v[1] - u[1]) / Math.hypot(v[0] - u[0], v[1] - u[1])), d.h]] : [] })

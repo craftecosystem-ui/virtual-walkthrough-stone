@@ -146,7 +146,7 @@ export const SEES: Record<ZoneId, ZoneId[]> = {
   ring: ['ring', 'court', 'upper', 'cleft', 'hall', 'nave', 'marble', 'workshop', 'bazaar', 'stepwell', 'sanctum', 'dawn', 'moon'],
   upper: ['upper', 'court', 'ring', 'cleft', 'nave', 'sanctum', 'hall', 'marble', 'workshop', 'bazaar', 'stepwell', 'rim', 'colossus', 'dawn', 'moon'],
   hall: ['hall', 'ring', 'court', 'stepwell', 'sanctum', 'cleft', 'dawn', 'moon', 'upper'],
-  dawn: ['dawn', 'hall', 'ring', 'court', 'ante', 'colossus', 'moon', 'frieze'],
+  dawn: ['dawn', 'hall', 'ring', 'court', 'ante', 'colossus', 'moon', 'frieze', 'stepwell'], // the brow over the fall, above its wall
   moon: ['moon', 'hall', 'ring', 'court', 'marble', 'star', 'dawn'],
   nave: ['nave', 'ring', 'court', 'upper', 'quarry'],
   quarry: ['quarry', 'nave', 'workshop'],
