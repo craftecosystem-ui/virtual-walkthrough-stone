@@ -55,7 +55,7 @@ export const FILM_STOPS: FilmStop[] = [
   { t: 269.5, p: [0, 1.9, -96], l: [0, 1.6, -115], hour: 'night' },
   { t: 276.5, p: [0, 1.9, -107.5], l: [0, -4, -138], say: 'Beyond the hall, the ground steps down to water.' },
   { t: 283, p: [16, 1.9, -109.5], l: [31, 2.4, -122] },
-  { t: 289, p: [29, 1.9, -121], l: [44, 2.6, -124.5] },
+  { t: 289, p: [28, 1.9, -124], l: [44, 2.6, -124.5] },
   { t: 293, p: [36, 1.9, -124.5], l: [52, 3.2, -127] },
   { t: 299, p: [44, 1.9, -124], l: [53, 3.7, -131.5], say: 'The Gallery of Reliefs. Sixteen works from this museum, carved again across two walls.' },
   { t: 308, p: [60, 1.9, -124.8], l: [67, 3.7, -117.5] },
