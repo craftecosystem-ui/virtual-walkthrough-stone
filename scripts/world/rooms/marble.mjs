@@ -4,6 +4,7 @@
  * The rotunda beyond is round, sixteen bays wide, under a dome of lotus leaves that hang free of it, one row over the other, up to a bud at the top.
  */
 import * as P from '../../../src/stone/world/plan.ts'
+import { beyondDoors } from '../kit/beyond.mjs'
 import { benches } from '../kit/benches.mjs'
 import { kerb, shaft } from '../kit/light.mjs'
 import { lamp } from '../kit/pillars.mjs'
@@ -35,7 +36,7 @@ function column(f, x, y0, y1, r = 0.17) {
 const hand = (f, a, b) => { const [A, B, N] = f.ways(a, b, 0); return (A[1] * B[2] - A[2] * B[1]) * N[0] + (A[2] * B[0] - A[0] * B[2]) * N[1] + (A[0] * B[1] - A[1] * B[0]) * N[2] < 0 }
 
 export function carve(Z) {
-  const c = Z.marble.mapped()
+  const c = Z.marble.mapped(); c.leave = beyondDoors('marble')
   floors(c); outer(c); inner(c); ends(c); vault(c); passage(c); rotunda(c); dome(c)
   for (const l of P.lampsIn('marble')) lamp(c, l); benches(c, 'marble', marble)
 }
@@ -63,19 +64,32 @@ function bay(f, x, w, k, { tall = 5.75, slab = 1.15 } = {}) {
   if (kind === 2) { // a screen in the upper part, on a sill over three flowers
     const s = y0 + 2.45, n = 3, W = (2 * hw - 0.2) / n; for (let i = 0; i < n; i++) iris(g, q[0] + 0.1 + W * (i + 0.5), y0 + 0.2, Math.min(0.86, W - 0.14), k + i); g.sweep([[q[0], s], [q[2], s]], worn([[-0.1, -0.012], [-0.07, 0.05], [0, 0.09], [0.05, 0.09], [0.08, -0.012]], 0.01)); const arch2 = foiled({ x, w: 2 * hw - 0.22, y0: s + 0.12, spring: q[3] - 1.35, rise: 1.2, foils: 7, deep: 0.08, fine: 5 }); g.spandrel(arch2, q[0], q[2], q[3], { d: 0.12 }); for (const e of SIDES) g.field(e < 0 ? q[0] : x + hw - 0.11, s + 0.05, e < 0 ? x - hw + 0.11 : q[2], s + 0.12, { d: 0.12 }); g.sweep(arch2, worn([[0, -0.0], [0, 0.11], [0.018, 0.15], [0.05, 0.15], [0.07, 0.115]], 0.008)); g.jali(q[0] + 0.1, s + 0.08, q[2] - 0.1, q[3] - 0.08, { d: 0.055, thick: 0.05, pitch: 0.29, bar: 0.06, points: 8, inside: under(arch2, 0.16) })
   } else for (const s of SIDES) iris(g, x + s * (hw - 0.46), y0 + 0.14, 0.62, k + (s > 0 ? 1 : 0))
-  // over it a ledge, and a row of small arches with screens or flowers in them
+  over(f, a, b, high, k, slab)
+  // a line of dark stone let in round the bay, as the inlayers of Agra draw it
+  { const m = 0.3; f.sweep([[q[0] - m, y0 + 0.02], [q[0] - m, q[3] + m], [q[2] + m, q[3] + m], [q[2] + m, y0 + 0.02]], worn([[-0.011, -0.004], [-0.01, 0.006], [0.01, 0.006], [0.011, -0.004]], 0.001), { mat: basalt, step: slab * 0.67 }) }
+}
+/** Over a bay or a door: a ledge, and a row of small arches with screens or flowers in them. */
+function over(f, a, b, high, k, slab) {
   f.sweep([[a, TOP], [b, TOP]], LEDGE); const n = 3, W = (high[2] - high[0]) / n
   f.slabs(high[0] - 0.01, high[1] - 0.01, high[2] + 0.01, high[3] + 0.01, { d: -0.2, seed: k * 5 + 1, w: slab })
   f.sweep(box(...high).reverse(), worn([[-0.03, -0.01], [-0.02, 0.03], [0.05, 0.03], [0.07, -0.012]], 0.008), { closed: true }) // over the joint
-  // a line of dark stone let in round the bay, as the inlayers of Agra draw it
-  { const m = 0.3; f.sweep([[q[0] - m, y0 + 0.02], [q[0] - m, q[3] + m], [q[2] + m, q[3] + m], [q[2] + m, y0 + 0.02]], worn([[-0.011, -0.004], [-0.01, 0.006], [0.01, 0.006], [0.011, -0.004]], 0.001), { mat: basalt, step: slab * 0.67 }) }
   for (let i = 0; i < n; i++) { const X = high[0] + W * (i + 0.5), A = foiled({ x: X, w: W - 0.2, y0: high[1], spring: high[3] - 0.62, rise: 0.5, foils: 5, deep: 0.1, fine: 3 }); f.spandrel(A, X - W / 2, X + W / 2, high[3]); f.sweep(A, worn([[0, -0.21], [0, -0.01], [0.016, 0.022], [0.045, 0.022], [0.06, -0.008]], 0.008)); if ((i + k) % 2) f.jali(X - W / 2 + 0.09, high[1], X + W / 2 - 0.09, high[3] - 0.06, { d: -0.09, thick: 0.05, pitch: 0.3, bar: 0.06, points: 8, inside: under(A, 0.16) }); else iris(new Face(f.c, (p, r, d) => f.S(p, r, d - 0.2), { mat: marble }), X, high[1] + 0.06, 0.5, i + k, 0, true) }
 }
+/** A bay with a way out in it, from q0 to q1 along the wall: a carved frame, three irises over it, the row of arches above. */
+function doorBay(f, a, b, q0, q1, h, k, slab = 1.15) {
+  const x = (q0 + q1) / 2, hw = Math.min(1.42, (b - a) / 2 - 0.5), high = [x - hw - 0.1, TOP + 0.42, x + hw + 0.1, 9.0]; f.slabs(a, 0, b, 9.3, { holes: [[q0, 0, q1, h], high], seed: k * 7, w: slab }); sill(f, high[0], high[2], high[1], 0.21)
+  f.sweep([[q0, 0], [q0, h], ...[1, 2, 3, 4, 5].map((i) => [q0 + ((q1 - q0) * i) / 6, h]), [q1, h], [q1, 0]], worn([[0.004, -0.06], [0, 0.03], [0.02, 0.06], [0.05, 0.06], [0.065, 0.02], [0.24, 0.02], [0.255, 0.05], [0.28, -0.012]], 0.01), { cut: { band: 'creeper', from: 0.07, to: 0.235 }, step: slab / 1.5 })
+  for (const [p, q] of [[a, q0 - 0.28], [q1 + 0.28, b]]) if (q - p > 0.05) f.sweep([[p, 0], [q, 0]], PLINTH); for (let i = -1; i <= 1; i++) iris(f, x + i * 1.02, h + 0.52, 0.76, k + i + 1); over(f, a, b, high, k, slab)
+}
+/** Where the two sides of a way out meet a round wall of radius r about a middle: turns from north by way of east (atan2(x, z) with `south`), the smaller first. */
+const sidesOf = (d, own, [mx, mz], r) => { const [p, q] = own === 'a' ? [d.p, d.q] : [d.q, d.p], l = Math.hypot(q[0] - p[0], q[1] - p[1]), t = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; return SIDES.map((s) => { const o = [p[0] - t[1] * s * d.w / 2 - mx, p[1] + t[0] * s * d.w / 2 - mz], b = o[0] * t[0] + o[1] * t[1], k = -b + Math.sqrt(b * b - (o[0] ** 2 + o[1] ** 2 - r * r)); return [mx + o[0] + t[0] * k, mz + o[1] + t[1] * k] }) }
+const LOTUS = P.LAYOUT.doors.find((d) => d.b === 'marble' && d.a === 'lotus'), MOON = P.LAYOUT.doors.find((d) => d.a === 'dome' && d.b === 'moon')
+
 /** The bare stretches between bays, closed with slabs; the crown of the whole wall, carved, with a thread of gold. */
 function crown(f, a0, a1, y = G.h - 0.72) { f.sweep([[a0, y], [a1, y]], CROWN, { cut: { band: 'iris', ...CROWNED }, step: 1.1 }); f.sweep([[a0, y + 0.415], [a1, y + 0.415]], worn([[-0.006, 0.02], [-0.004, 0.036], [0.006, 0.036], [0.008, 0.03]], 0.002), { mat: gold, step: 1.1 }); f.field(a0, y + 0.7, a1, G.h + 0.12, { step: 1.1 }) }
 
 function outer(c) {
-  const f = bent(c, G.r1, 1), x = (az) => along(G.r1, az), first = [250, 254.4, 258.8], at = [...first, ...Array.from({ length: 11 }, (_, k) => 262.4 + k * 3.6), G.a1]; at.slice(1).forEach((az, k) => { const p = x(at[k]) - (k ? 0 : 0.02), q = x(az) + (k === at.length - 2 ? 0.02 : 0), w = q - p; if (w > 3) bay(f, (p + q) / 2, w, k); else plain(f, p, q, k); if (k) column(f, p, 0.02, TOP + 0.03) }); crown(f, x(G.a0) - 0.02, x(G.a1) + 0.02)
+  const f = bent(c, G.r1, 1), x = (az) => along(G.r1, az), way = sidesOf(LOTUS, 'b', [CX, CZ], G.r1).map(([X, Z]) => ((Math.atan2(X - CX, CZ - Z) / RAD) + 360) % 360).sort((p, q) => p - q), m = (way[0] + way[1]) / 2, first = [250, m - 2.1, m + 2.1], at = [...first, ...Array.from({ length: 11 }, (_, k) => 262.4 + k * 3.6), G.a1]; at.slice(1).forEach((az, k) => { const p = x(at[k]) - (k ? 0 : 0.02), q = x(az) + (k === at.length - 2 ? 0.02 : 0), w = q - p; if (k === 1) doorBay(f, p, q, x(way[0]), x(way[1]), LOTUS.h, k); else if (w > 3) bay(f, (p + q) / 2, w, k); else plain(f, p, q, k); if (k) column(f, p, 0.02, TOP + 0.03) }); crown(f, x(G.a0) - 0.02, x(G.a1) + 0.02)
 }
 /** A narrow stretch: slabs, one flower at the foot, a tall sunk panel. */
 function plain(f, a, b, k) {
@@ -138,8 +152,10 @@ function passage(c) {
 
 /* ------------------------------------------------------------------ the rotunda: fourteen bays and the gate */
 function rotunda(c) {
-  const f = new Face(c, (a, b, d) => { const t = a / R; return [D[0] + (R - d) * Math.sin(t), b, D[1] + (R - d) * Math.cos(t)] }, { mat: marble, step: 0.6 }), t = GATE.hit.map(turnOf), g0 = t[0], g1 = t[0] + wrap(t[1] - t[0]), [lo, hi] = g0 < g1 ? [g0, g1] : [g1, g0], from = hi * R, to = (lo + 2 * Math.PI) * R, n = 14, w = (to - from) / n
-  for (let k = 0; k < n; k++) roundBay(f, from + (k + 0.5) * w, w, k); for (let k = 1; k < n; k++) column(f, from + k * w, 0.02, TOP + 0.03, 0.2)
+  const f = new Face(c, (a, b, d) => { const t = a / R; return [D[0] + (R - d) * Math.sin(t), b, D[1] + (R - d) * Math.cos(t)] }, { mat: marble, step: 0.6 }), t = GATE.hit.map(turnOf), g0 = t[0], g1 = t[0] + wrap(t[1] - t[0]), [lo, hi] = g0 < g1 ? [g0, g1] : [g1, g0], from = hi * R, to = (lo + 2 * Math.PI) * R, wide = 4.3
+  // as many bays as fit on either side of the way out to the court of the moon
+  const door = sidesOf(MOON, 'a', D, R).map((p) => { let a = turnOf(p); while (a < hi) a += 2 * Math.PI; return a * R }).sort((p, q) => p - q), m = (door[0] + door[1]) / 2, at = [from]; for (const [p, q] of [[from, m - wide / 2], [m + wide / 2, to]]) { const n = Math.max(1, Math.round((q - p) / 3.75)); if (p !== from) at.push(p); for (let i = 1; i <= n; i++) at.push(p + ((q - p) * i) / n) }
+  at.slice(1).forEach((b, k) => { const a = at[k]; if (a < m && b > m) doorBay(f, a, b, door[0], door[1], MOON.h, k, 0.6); else roundBay(f, (a + b) / 2, b - a, k); if (k) column(f, a, 0.02, TOP + 0.03, 0.2) })
   f.slabs(lo * R, gate.h, hi * R, 9.3, { seed: 40, w: 0.6 }); f.sweep(arcs(from - (hi - lo) * R, from, gate, 14), worn([[0, -0.012], [0, 0.03], [0.02, 0.06], [0.05, 0.06], [0.065, 0.02], [0.24, 0.02], [0.255, 0.05], [0.28, -0.012]], 0.01), { cut: { band: 'creeper', from: 0.07, to: 0.235 }, step: 0.6 })
   crown(f, from, from + 2 * Math.PI * R)
 }

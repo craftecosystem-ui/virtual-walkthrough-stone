@@ -3,6 +3,7 @@
  * bells under their caps, aisles whose walls are left from the flat chisel, no two bays alike, and over the door the horseshoe window the evening comes through.
  */
 import * as P from '../../../src/stone/world/plan.ts'
+import { beyondDoors } from '../kit/beyond.mjs'
 import { benches as seats } from '../kit/benches.mjs'
 import { Chunk } from '../kit/chunk.mjs'
 import { lamp } from '../kit/pillars.mjs'
@@ -12,7 +13,7 @@ import { box, Face, foiled, round, settle, worn } from '../kit/surface.mjs'
 import { heightOf } from '../kit/scans.mjs'
 import { hash } from '../kit/vec.mjs'
 
-const N = P.NAVE, X0 = N.x0, X1 = N.x1, R = N.col, AISLE = 7.2, IN = N.col - 0.35, SIDES = [-1, 1], PITCH = 3.7, FIRST = 55.5, at = (x, z) => [x, z + N.zc], BAYS = Array.from({ length: 13 }, (_, k) => FIRST + (k + 0.5) * PITCH), COLS = Array.from({ length: 13 }, (_, k) => FIRST + k * PITCH)
+const N = P.NAVE, X0 = N.x0, X1 = N.x1, R = N.col, AISLE = 7.2, IN = N.col - 0.35, SIDES = [-1, 1], PITCH = 3.7, FIRST = 55.5, at = (x, z) => [x, z + N.zc], BAYS = Array.from({ length: 13 }, (_, k) => FIRST + (k + 0.5) * PITCH), COLS = Array.from({ length: 13 }, (_, k) => FIRST + k * PITCH), WAY = P.LAYOUT.doors.filter((d) => d.a === 'nave' && d.b === 'quarry').map((d) => ({ x: d.p[0], w: d.w / 2, h: d.h }))[0]
 
 /* ------------------------------------------------------------------ what stands many times */
 const BELL = [[4.72, 0.33, 0], [4.76, 0.36, 0], [4.8, 0.37, 0], [4.84, 0.35, 0], [4.88, 0.335, 0], [4.94, 0.4, 0, 0.05], [5.04, 0.49, 0, 0.08], [5.18, 0.55, 0, 0.09], [5.34, 0.575, 0, 0.09], [5.46, 0.56, 0, 0.07], [5.54, 0.5, 0, 0.04], [5.58, 0.44, 0]]
@@ -40,7 +41,7 @@ export function carve(Z) {
   const c = new Chunk('nave').mapped()
   way(c); floor(c); aisles(c); gallery(c); vault(c); front(c); apse(c); stupa(c)
   for (const l of P.lampsIn('nave')) lamp(c, { ...l, p: [l.p[0], l.p[1], l.p[2] - N.zc] })
-  settle(c, Z.nave.mapped(), at); seats(Z.nave, 'nave'); Z['nave+'] = STAND; (Z.repeats ??= {}).nave = REPEATS
+  settle(c, Z.nave.mapped(), at); seats(Z.nave, 'nave'); Z['nave+'] = STAND; Z.nave.leave = beyondDoors('nave'); (Z.repeats ??= {}).nave = REPEATS
 }
 
 /** In from the Ambulatory: cut square through the rock, a couple of dancers in a sunk panel on either hand. */
@@ -62,12 +63,12 @@ function floor(c) {
 /* ------------------------------------------------------------------ the aisles: a bay between every two pillars */
 function aisles(c) {
   for (const s of SIDES) {
-    const S = (a, b, d) => [a, b, s * (N.half - d)], edges = [X0, ...COLS, COLS.at(-1) + PITCH, X1]
+    const S = (a, b, d) => [a, b, s * (N.half - d)], edges = s > 0 ? [X0, ...COLS.filter((x) => x < WAY.x - 7), WAY.x - 2.1 - 3.05, WAY.x - 2.1, WAY.x + 2.1, COLS.at(-1) + PITCH, X1] : [X0, ...COLS, COLS.at(-1) + PITCH, X1]
     const top = new Face(c, (a, b, d) => [a, AISLE - d, b], { marks: 0 }); // the ceiling, a slab in every bay between low beams, the flat chisel's strokes turned from bay to bay
     for (let k = 0; k < edges.length - 1; k++) {
       const a = edges[k], b = edges[k + 1], x = (a + b) / 2, w = b - a, f = new Face(c, S, { marks: 0 }), z0 = Math.min(s * (N.col - 0.35), s * (N.half + 0.02)), z1 = Math.max(s * (N.col - 0.35), s * (N.half + 0.02)), turned = k % 3
       { const u = Math.min(s * (N.col + 0.42), s * (N.half - 0.12)), v = Math.max(s * (N.col + 0.42), s * (N.half - 0.12)); top.wall(a, z0, b, z1, [[a + 0.34, u, b - 0.34, v]]); const t = new Face(c, turned === 1 ? (p, q, d) => [q, AISLE - d, p] : (p, q, d) => [p, AISLE - d, q], { marks: 0 }); if (turned === 1) t.field(u - 0.01, a + 0.33, v + 0.01, b - 0.33, { d: -0.16 }); else t.field(a + 0.33, u - 0.01, b - 0.33, v + 0.01, { d: -0.16 }); top.sweep(box(a + 0.34, u, b - 0.34, v).reverse(), worn([[0, -0.17], [0, 0]], 0.01), { closed: true }); top.sweep(box(a + 0.34, u, b - 0.34, v), worn([[0.0, -0.06], [0.07, -0.08], [0.1, -0.13], [0.16, -0.165]], 0.012), { closed: true }); if (turned === 0 && w > 3) { const m = (v - u) / 2 - 0.2; top.field(x - m, (u + v) / 2 - m, x + m, (u + v) / 2 + m, { d: -0.145, step: 0.16, cut: { sheet: 6, deep: 1 } }) } }
-      if (w > 3) bay(c, f, x, w, (k + (s > 0 ? 2 : 0)) % 4, k)
+      if (s > 0 && Math.abs(x - WAY.x) < 0.1) bay(c, f, x, w, 4, k); else if (w > 3) bay(c, f, x, w, w < 3.2 ? (x > WAY.x - 5 ? 3 : 1) : (k + (s > 0 ? 2 : 0)) % 4, k)
       // a half pillar stands at each end of a bay, across from the full ones
       if (k === 0) continue
       f.sweep([[a, 0], [a, 6.6]], worn([[-0.3, -0.02], [-0.3, 0.1], [-0.17, 0.17], [0.17, 0.17], [0.3, 0.1], [0.3, -0.02]], 0.018), { step: 1.4 }); for (const [y, h, o, u] of [[0, 0.42, 0.26, 0.4], [3.1, 0.12, 0.2, 0.34], [3.5, 0.12, 0.2, 0.34], [6.02, 0.2, 0.24, 0.36], [6.24, 0.36, 0.3, 0.44]]) capped(f, a, y, h, o, u); f.field(a - 0.17, 3.2, a + 0.17, 3.52, { d: 0.178, step: 0.12, cut: { band: 'creeper', shift: a, deep: 0.6 } })
@@ -78,15 +79,16 @@ function aisles(c) {
 function capped(f, x, y, h, o, u) { f.sweep([[x - u, y], [x + u, y]], worn([[0, -0.02], [0, o - 0.02], [0.02, o], [h - 0.02, o], [h, o - 0.02], [h, -0.02]], 0.01), { step: 1 }); for (const q of SIDES) f.c.patch((p, v) => f.S(x + q * u, y + h * v, o * p), 1, 1, sandstone, { normal: () => f.faces([x, y, 0], [q, 0, 0]) }) }
 /** One bay of an aisle wall: what is cut into it changes from bay to bay. */
 function bay(c, f, x, w, kind, k) {
-  const a = x - w / 2, b = x + w / 2, y0 = 1.02, r = 1.02, hole = kind === 1 ? [x - 1.0, y0, x + 1.0, 3.6] : kind === 3 ? [x - 0.86, 0, x + 0.86, 3.3] : [x - 1.12, y0, x + 1.12, 4.15], dir = [0, 1, 0, 1][kind]
+  const a = x - w / 2, b = x + w / 2, y0 = 1.02, r = 1.02, hole = kind === 4 ? [WAY.x - WAY.w, 0, WAY.x + WAY.w, WAY.h] : kind === 1 ? [x - 1.0, y0, x + 1.0, 3.6] : kind === 3 ? [x - 0.86, 0, x + 0.86, 3.3] : [x - 1.12, y0, x + 1.12, 4.15], dir = [0, 1, 0, 1, 0][kind]
   { // the bare wall between, its strokes upright or level
     const T = dir ? new Face(c, (p, q, d) => f.S(q, p, d), { marks: 0 }) : f; if (dir) T.wall(0, a, AISLE + 0.02, b, [[hole[1], hole[0], hole[3], hole[2]]], { step: 1 }); else T.wall(a, 0, b, AISLE + 0.02, [hole], { step: 1 })
-    f.sweep([[a + 0.3, 6.62], [b - 0.3, 6.62]], RAIL, { cut: { band: 'rail', ...RAILED, shift: x } }); if (kind === 3) for (const q of SIDES) f.sweep(q < 0 ? [[a + 0.3, 0], [hole[0] - 0.24, 0]] : [[hole[2] + 0.24, 0], [b - 0.3, 0]], FOOT); else f.sweep([[a + 0.3, 0], [b - 0.3, 0]], FOOT)
+    f.sweep([[a + 0.3, 6.62], [b - 0.3, 6.62]], RAIL, { cut: { band: 'rail', ...RAILED, shift: x } }); if (kind === 4) void 0; else if (kind === 3) for (const q of SIDES) f.sweep(q < 0 ? [[a + 0.3, 0], [hole[0] - 0.24, 0]] : [[hole[2] + 0.24, 0], [b - 0.3, 0]], FOOT); else f.sweep([[a + 0.3, 0], [b - 0.3, 0]], FOOT)
     f.sweep([[a + 0.3, 4.92], [b - 0.3, 4.92]], RAIL.map((p) => p), { cut: { band: 'railing', ...RAILED, shift: x * 0.7 } })
     // three small gables over the string course, a lotus in the middle one
     for (const q of [-1, 0, 1]) { const g = x + q * 0.98; if (Math.abs(q) * 0.98 + 0.4 > w / 2 - 0.3) continue; f.sweep(shoe(g, 5.86, 0.3, 14), worn([[-0.03, -0.02], [-0.02, 0.05], [0.02, 0.08], [0.07, 0.08], [0.1, -0.01]], 0.01), { step: 1 }); f.field(g - 0.21, 5.65, g + 0.21, 6.07, { d: 0.008, step: 0.1, cut: { sheet: 6, deep: 0.35 } }) }
   }
   const [h0, v0, h1, v1] = hole
+  if (kind === 4) return f.sweep([[h0, 0], [h0, v1], [h1, v1], [h1, 0]], worn([[0.004, -0.06], [0, 0.02], [0.02, 0.05], [0.05, 0.03], [0.17, 0.03], [0.185, 0.07], [0.22, 0.07], [0.235, -0.02]], 0.012), { cut: { band: 'leaves', from: 0.055, to: 0.165, shift: k } }) // the way out to the quarry
   if (kind === 0 || kind === 2) { // a horseshoe niche: the wheel in its house, or one of the two stories
     const arch = shoe(x, 2.95, r, 26, 0.5), path = [[arch[0][0], v0], ...arch, [arch.at(-1)[0], v0]]; f.spandrel(path, h0, h1, v1, { d: 0, rows: 2 }); f.sweep(path, worn([[0, -0.3], [0, 0.02], [0.03, 0.06], [0.08, 0.06], [0.1, 0.03]], 0.012), { step: 0.7 })
     f.sweep(arch, worn([[0.1, 0.02], [0.13, 0.03], [0.27, 0.03], [0.29, 0.09], [0.35, 0.09], [0.37, -0.02]], 0.012), { step: 0.7, cut: { band: 'leaves', from: 0.135, to: 0.265, shift: k } }); const B = new Face(c, f.S, { marks: 0 }); B.field(h0, v0 - 0.02, h1, v1 + 0.02, { d: -0.29 })
