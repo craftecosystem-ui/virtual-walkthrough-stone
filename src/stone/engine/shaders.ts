@@ -19,7 +19,7 @@ const vec3 SUN_D=${v3(SUN_DAY)};const vec3 SUN_G=${v3(SUN_GOLD)};const vec3 BEAM
 float ign(vec2 p){p+=5.588238*floor(mod(uTime*60.,64.));return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 /** The photographed sky, turned so its sun stands where the shadows say it does. */
 vec3 skyAt(vec3 d,float lod){float a=atan(d.x,-d.z)/6.2831853;float v=clamp(acos(clamp(d.y,-1.,1.))/1.5707963,0.,.985);vec3 c=vec3(0.);
-if(uW.x>.003){vec3 q=textureLod(uSkyT,vec3(a-(${f(Math.atan2(SUN_DAY[0], -SUN_DAY[2]) / (2 * Math.PI))})+${f(skies.day.u)},v,0.),lod).rgb;c+=pow(q,vec3(2.4))*${f(skies.day.range)}*uSkyK.x*uW.x;}
+if(uW.x>.003){vec3 q=textureLod(uSkyT,vec3(a-(${f(Math.atan2(SUN_DAY[0], -SUN_DAY[2]) / (2 * Math.PI))})+${f(skies.day.u)},v,0.),lod).rgb;c+=pow(q,vec3(2.4))*vec3(.90,1.05,.97)*${f(skies.day.range)}*uSkyK.x*uW.x;}
 if(uW.y>.003){vec3 q=textureLod(uSkyT,vec3(a-(${f(Math.atan2(SUN_GOLD[0], -SUN_GOLD[2]) / (2 * Math.PI))})+${f(skies.gold.u)},v,1.),lod).rgb;c+=pow(q,vec3(2.4))*${f(skies.gold.range)}*uSkyK.y*uW.y;}
 if(uW.z>.003){vec3 q=textureLod(uSkyT,vec3(a-(${f(Math.atan2(SUN_DAY[0], -SUN_DAY[2]) / (2 * Math.PI))})+${f(skies.night.u)},v,2.),lod).rgb;c+=pow(q,vec3(2.4))*${f(skies.night.range)}*uSkyK.z*uW.z;}
 return c;}
@@ -100,8 +100,13 @@ float an=atan(c.y,c.x),pet=.17+.045*cos(an*8.);SET(r,pet,vec3(.23,.040,.018)*g);
 SET(cor,.150,GD);SET(cor,.144,vec3(.030,.095,.062)*g);SET(cor,.085,base);SET(cor,.05,vec3(.23,.040,.018)*g);
 return mix(o,mix(base,vec3(.21,.15,.11),.40),smoothstep(.12,.5,fw));}
 // The mason's work, too fine for the mesh: which sheet of relief (scripts/world/carve.py) lies here, and where on it. x: sheet, or -1; yz: place; w: metres to a sheet's width
-vec4 course(vec3 w,vec3 n,float u){float y=w.y;vec2 t=abs(w.xz-vec2(0.,${f(MONO.z)}));float m=max(t.x,t.y);
+vec4 course(vec3 w,vec3 n,float u){float y=w.y;
+if(w.z<${f(HALL.z0)}){ // the hall's pillars: a pair of niches on each face of the foot, creeper round the shaft
+vec2 p=mod(w.xz-vec2(3.,${f(HALL.z0)})+3.,6.)-3.;float r=length(p);if(max(abs(p.x),abs(p.y))>1.0||w.z>${f(HALL.z0 - 4)})return vec4(-1.);
+if(y<3.3){float c=abs(n.x)>abs(n.z)?-sign(n.x)*p.y:sign(n.z)*p.x;return y>.72&&y<2.5?vec4(2.,c/1.84,(y-.72)/1.78,1.84):y>2.5&&y<3.27?vec4(1.,c/1.84,(y-2.5)/.77,1.84):vec4(-1.);}
+float a=atan(p.y,p.x)/6.2831853;return y>3.62&&y<4.62?vec4(1.,-a*2.,(y-3.62),2.63):y>4.75&&y<5.55?vec4(0.,-a*6.,(y-4.75)/.8,.88):y>7.45&&y<8.45?vec4(1.,-a*2.,(y-7.45),2.5):vec4(-1.);}vec2 t=abs(w.xz-vec2(0.,${f(MONO.z)}));float m=max(t.x,t.y);
 if(m<${f(MONO.half * 1.08)}){ // the tower: two storeys of niches between mouldings, then each tier a net of dormers under a moulding
+if(abs(w.x)<${f(MONO.half * 0.36 + 0.02)}&&w.z>${f(MONO.z + MONO.half - 0.1)}){if(y>5.95&&y<7.2)return vec4(1.,u/3.,(y-5.95)/1.25,3.);if(abs(w.x)<2.65&&y<7.3)return vec4(-1.);}
 if(y<.9)return vec4(1.,u/2.1,y/.9,2.1);if(y>1.78&&y<3.42)return vec4(2.,u/1.64,(y-1.78)/1.64,1.64);if(y>3.42&&y<4.22)return vec4(1.,u/1.92,(y-3.42)/.8,1.92);if(y>4.22&&y<5.86)return vec4(2.,u/1.64+.25,(y-4.22)/1.64,1.64);
 if(y<7.3||y>30.)return vec4(-1.);float q=y-7.3,b=2.35+1.15/22.,k=floor((b-sqrt(max(b*b-4.*(1.15/22.)*q,0.)))/(2.*1.15/22.)+.0005);k=clamp(k,0.,11.);float h=2.35-1.15*k/11.,v=(q-(b*k-1.15/22.*k*k))/h;
 if(v<.42)return vec4(0.,u/(h*.42)+k*.5,v/.42,h*.42);if(v>.5&&v<.62)return vec4(1.,u/(h*.288),(v-.5)/.12,h*.288);if(v>.72)return vec4(1.,u/(h*.672),(v-.72)/.28,h*.672);return vec4(-1.);}
@@ -146,14 +151,14 @@ A=mix(A,A*.5+vec3(.115,.088,.062)*.6,smoothstep(.75,1.,N.y)*.35);A*=mix(.70,1.,s
 if(M==3||M==8)A=min(mix(vec3(dot(A,vec3(.3,.55,.15))),A,.45)*vec3(1.02,1.,.965),vec3(.86));
 if(M==8&&abs(N.y)>.7){vec2 iu=vW.xz*.55;A=inlay(iu,A,fw*.55);}
 float cut=0.;vec3 cutN=vec3(0.);
-if((M==1||M==12||M==0)&&abs(N.y)<.3&&max(abs(N.x),abs(N.z))>.93&&abs(vW.x)<${f(COURT.x + 0.4)}&&abs(vW.z)<${f(COURT.z + 0.4)}){vec3 t=abs(N.x)>abs(N.z)?vec3(0.,0.,-sign(N.x)):vec3(sign(N.z),0.,0.);vec4 q=course(vW,N,dot(vW,t));
+if((M==1||M==12||M==0)&&abs(N.y)<.3&&(max(abs(N.x),abs(N.z))>.93&&abs(vW.x)<${f(COURT.x + 0.4)}&&abs(vW.z)<${f(COURT.z + 0.4)}||abs(vW.x)<${f(HALL.x - 0.5)}&&vW.z<${f(HALL.z0)}&&vW.z>${f(HALL.z1)}&&vW.y<9.)){vec3 t=normalize(vec3(N.z,0.,-N.x));if(vW.z>${f(HALL.z0)})t=abs(N.x)>abs(N.z)?vec3(0.,0.,-sign(N.x)):vec3(sign(N.z),0.,0.);vec4 q=course(vW,N,dot(vW,t));
 if(q.x>-.5){float tall=q.x==1.?2.4:q.x==3.?1./3.45:1.;vec2 dx=vec2(dot(gX,t),-gX.y*tall)/q.w,dy=vec2(dot(gY,t),-gY.y*tall)/q.w;vec4 s=textureGrad(uCarve,vec3(q.y,1.-q.z,q.x),dx,dy);cut=smoothstep(.0,.05,q.z)*smoothstep(1.,.95,q.z);vec2 n=(s.rg*2.-1.)*cut;
 cutN=(t*n.x+vec3(0.,1.,0.)*n.y)*1.25;float h=mix(.5,s.b,cut),lost=smoothstep(.60,.74,broad(vec2(vW.x+vW.z,vW.y)*.047+.13)); // here and there the face has gone
 cutN*=1.-.8*lost;h=mix(h,.5,lost*.8);A*=mix(.50,1.16,smoothstep(.02,.72,h));A=mix(A,A*vec3(.80,.76,.74),(1.-smoothstep(.1,.45,h))*.6);R.ao*=mix(.42,1.,smoothstep(.0,.42,h));R.nd*=.6;}}
 if(gilt>0.){float g=smoothstep(.50,.66,broad(vW.xy*.31+vW.zy*.23)*.6+R.h*.45);A=mix(A,vec3(.30,.19,.075)*(.7+.5*R.h),g*.55);R.r=mix(R.r,.42,g*.6);}
-if(M==3&&open>.02&&vW.y>20.){float s=broad(vec2(vW.x+vW.z,vW.y*.16)*.17),d=broad(vW.xz*.09+vW.y*.05);A*=mix(vec3(.80,.77,.71),vec3(.34,.33,.31),clamp(smoothstep(.42,.74,s*.7+d*.4)*(1.25-.5*N.y),0.,1.));} // old marble under open sky is never white
+bool old=M==3&&open>.02&&vW.y>20.;if(old){float s=broad(vec2(vW.x+vW.z,vW.y*.16)*.17),d=broad(vW.xz*.09+vW.y*.05);A*=mix(vec3(.80,.77,.71),vec3(.34,.33,.31),clamp(smoothstep(.42,.74,s*.7+d*.4)*(1.25-.5*N.y),0.,1.));} // old marble under open sky is never white
 float rough=clamp(R.r,.05,1.);
-if(M==3)rough=mix(.34,.55,m1)*(.7+.6*R.r);else if(M==8||M==5)rough=.09+.16*m1+.10*R.r;else if(M==4)rough=clamp(R.r*.8,.2,1.);else if(M==9)rough=.20+.22*R.h+.1*m1;
+if(old)rough=.85;else if(M==3)rough=mix(.34,.55,m1)*(.7+.6*R.r);else if(M==8||M==5)rough=.09+.16*m1+.10*R.r;else if(M==4)rough=clamp(R.r*.8,.2,1.);else if(M==9)rough=.20+.22*R.h+.1*m1;
 float wet=wetness(vW);if(M==11)wet=0.;if(wet>0.){wet*=.55+.45*broad(vW.xz*.05);A*=mix(1.,.45,wet);rough=mix(rough,.14,wet*.9);relief*=1.-.5*wet;}
 N=normalize(N+R.nd*relief+cutN);
 // highlights that would sparkle are widened instead
@@ -187,7 +192,7 @@ shadowOf(uMapG,uShG,vW,gN,SUN_G);
 if(s>0.){col+=A*uGoldCol*s*max(dot(N,SUN_G),0.)*cav;sp+=uGoldCol*s*ggx(N,V,SUN_G,rough);}
 float bm=naveBeam(vW)*max(dot(N,BEAM),0.);if(bm>0.&&dot(gN,BEAM)>0.){col+=A*uGoldCol*bm*1.5;sp+=uGoldCol*bm*ggx(N,V,BEAM,rough);}}
 vec3 jl;float j=jali(vW,jl);if(j>0.&&dot(gN,jl)>0.)col+=A*j*max(dot(N,jl),0.)*(uSunCol*.55+uGoldCol*.9+uSky*.4);}
-float fr=.04+.96*pow(1.-max(dot(N,V),0.),5.);bool shiny=M==3||M==5||M==8||M==9||wet>.05||M==4;
+float fr=.04+.96*pow(1.-max(dot(N,V),0.),5.);bool shiny=M==3&&!old||M==5||M==8||M==9||wet>.05||M==4;
 if(shiny&&uCubeOn>.5){vec3 n2=normalize(mix(gN,N,M==5||M==8?.5:.8)),Q=reflect(-V,n2);fr=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(n2,V),0.),5.);
 #if PHOTO
 vec3 e=rtR;
