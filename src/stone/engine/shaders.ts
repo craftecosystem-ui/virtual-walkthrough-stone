@@ -130,6 +130,11 @@ Rock lerp(Rock a,Rock b,float t){return Rock(mix(a.c,b.c,t),mix(a.h,b.h,t),mix(a
 /** Close to, true size; far off, the same stone read larger, so a cliff is never wallpaper. */
 Rock rockLod(vec3 w,vec3 N,int L,float sc,bool m,float dist){float k=log2(max(dist,1.)/14.)/2.2;float i=floor(max(k,0.)),t=smoothstep(LITE==1?.80:.55,1.,max(k,0.)-i);Rock a=rock(w,N,L,sc*pow(.31,i),m);if(t>0.)a=lerp(a,rock(w,N,L,sc*pow(.31,i+1.),m),t);return a;}
 float broad(vec2 u){return textureLod(uRock,vec3(u,6.),0.).a;}
+/** White marble's veins, long, grey and mostly one way, coming and going: the line, and the shade it lies in. gap: metres between two, wide: how thick one is. */
+vec2 veins(vec2 u,float gap,float wide,float k,float fw){float l=log2(float(textureSize(uRock,0).x))-6.,n=textureLod(uRock,vec3(u*vec2(.21,.33)+vec2(k,.3),6.),l).a-.64,m=textureLod(uRock,vec3(u*vec2(.9,1.1)+vec2(k,0.),6.),l-1.).a-.64;
+float s=(u.y+.23*sin(u.x*1.13+k*9.+1.7*sin(u.y*.61+k))+.09*sin(u.x*3.1+2.2*sin(u.y*1.9+k*5.))+.16*n+.035*m)/gap,i=floor(s),one=fract(sin(i*12.9898+k*4.1)*437.585),d=abs(s-i-.22-.56*one)*gap;
+float on=smoothstep(.52,.80,textureLod(uRock,vec3(u.x*.071+one*3.7,i*.37+k,6.),l+1.).a+.10*sin(u.x*2.3+one*40.)),w=wide*(.35+1.3*on)*max(.2,1.+2.2*m);return on*vec2((1.-smoothstep(w*.35,w+fw*1.1,d))*w/(w+fw*.35),1.-smoothstep(0.,.05,d));}
+vec3 veined(vec3 A,vec2 u,float k,float fw){vec2 a=veins(mat2(.814,.581,-.581,.814)*u,.62,.0045,k,fw),b=veins(mat2(.390,.921,-.921,.390)*u,.41,.0017,k+.44,fw);return A*(1.-.40*a.x*vec3(1.,.97,.92))*(1.-.10*a.y)*(1.-.30*b.x)*(1.-.05*b.y);}
 // the floor as Agra's masons laid it: slabs of two whites, a star and cross drawn in slips of black stone two fingers wide, and small lozenges
 // of red and green stone at the crossings. Every slip is its own piece, a little lighter or darker than the next, and no line is quite true.
 vec3 inlay(vec2 u,vec3 base,float fw){vec2 wob=(vec2(broad(u*.9),broad(u.yx*.9+.4))-.5)*.0022,c=fract(u*.5)-.5+wob,a=abs(c);vec2 id=floor(u*.5);float sq=max(a.x,a.y),di=(a.x+a.y)*.7071,star=min(sq,di),r=length(c);vec2 k=.5-a;float cor=(k.x+k.y)*.7071;
@@ -195,7 +200,13 @@ if(!sheets&&M==2&&star<${f(STAR.r + 0.3)}&&vW.y>5.)A=vec3(.030,.062,.20)*(.55+.9
 if(M<3||M==6||M==7||M==12){ // rain has run down these walls for centuries
 float ex=star<${f(STAR.r + 0.3)}||reliefs?0.:smoothstep(.02,.22,open)*smoothstep(.55,.15,abs(N.y));if(ex>0.){float s=broad(vec2(wall.x*.21,wall.y*.012+.3)),s2=broad(vec2(wall.x*.63,wall.y*.02));A*=mix(vec3(1.),vec3(.42,.42,.44),ex*smoothstep(.46,.76,s*.7+s2*.35)*.85);}
 A=mix(A,A*.5+vec3(.115,.088,.062)*.6,smoothstep(.75,1.,N.y)*.35);A*=mix(mapped?.92:.70,1.,smoothstep(.15,.75,pAO));}}
-if(M==3||M==8)A=min(mix(vec3(dot(A,vec3(.3,.55,.15))),A,.45)*vec3(1.02,1.,.965),vec3(.86));
+if(M==3||M==8){float l=dot(A,vec3(.3,.55,.15));A*=pow(.84/max(l,.12),.72);A=min(mix(vec3(dot(A,vec3(.3,.55,.15))),A,.38)*vec3(1.02,1.,.965),vec3(.86)); // the scan's dark blots would look like mould on a wall: they stay as a breath, and the veins are drawn
+#if SHEETS
+bool slab=vCut.x>21.5&&vCut.x<22.5;
+#else
+const bool slab=false;
+#endif
+if(M==3&&!slab)A=veined(A,vW.xz+vec2(vW.y,-vW.y)*.7,.37,fw);}
 if(M==8&&abs(N.y)>.7){vec2 iu=vW.xz*.55;A=inlay(iu,A,fw*.55);}
 float cut=0.;vec3 cutN=vec3(0.);
 #if SHEETS
@@ -214,7 +225,7 @@ else if(vCut.x>21.5&&vCut.x<22.5){ // a slab laid by itself: _map.zw is its numb
 float id=floor(vMap.z);vec2 s=clamp(vec2((fract(vMap.z)-.05)/.9,vMap.w),0.,1.),size=vec2(abs(du.x)>abs(du.z)?dot(gX,gT)/du.x:dot(gY,gT)/du.z,abs(du.y)>abs(du.w)?dot(gX,gB)/du.y:dot(gY,gB)/du.w)*vec2(.9,1.);
 vec2 e=min(s,1.-s)*abs(size);float d=min(e.x,e.y),one=fract(sin(id*12.9898+.37)*437.585),near=smoothstep(.03,.004,fw),jn=1.-smoothstep(.0007,.0012+fw,d);
 A*=.93+.13*one;A=mix(A,A*mix(vec3(1.03,.99,.95),vec3(.97,1.,1.03),fract(one*7.1)),.7);A*=1.-.55*jn*near;
-float v=broad((vW.xz+vec2(vW.y,-vW.y)*.7)*mat2(cos(one*6.),-sin(one*6.),sin(one*6.),cos(one*6.))*.21+one*17.),line=1.-smoothstep(0.,.018+fw*.2,abs(v-.5));A*=1.-.16*line;} // its veins are its own and end at the joint
+A=veined(A,(vW.xz+vec2(vW.y,-vW.y)*.7)*mat2(cos(one),-sin(one),sin(one),cos(one))+one*17.,one,fw);} // its veins are its own and end at the joint
 else if(vCut.x>22.5){ // tool marks, along the way the stone's tangent points: below .5 the flat chisel's strokes, above it the pick's pits and the bright faces where a wedge split the bed
 vec2 q=vec2(dot(vW,gT),dot(vW,gB));float k=smoothstep(.012,.002,fw);if(k>0.){if(vMap.w<.5){float row=floor(q.y/.085),l=q.x/.014+broad(q*.6)*3.+fract(sin(row*17.3)*43.7)*9.,w=abs(fract(l)-.5)*2.,end=smoothstep(0.,.12,abs(fract(q.y/.085)-.5)*2.);cutN=gT*(fract(l)<.5?-1.:1.)*.20*k*smoothstep(.05,.5,w)*(1.-.5*end);A*=1.-.10*k*(1.-w);}
 else{vec2 c=q/vec2(.055,.042),i=floor(c),j=vec2(fract(sin(dot(i,vec2(12.98,78.2)))*437.5),fract(sin(dot(i,vec2(39.3,11.1)))*917.3)),p=fract(c)-.5-(j-.5)*.5;float r=length(p*vec2(1.,.7)),deep=smoothstep(.34,.08,r)*step(.25,j.x);cutN=-(gT*p.x+gB*p.y)*deep*1.1*k;A*=1.+k*(.22*deep-.05);R.ao*=1.-.25*deep*k;}}}
