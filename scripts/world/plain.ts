@@ -130,14 +130,14 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
   }
   const SLIVER = 0.32
   /** Well inside one room's air, with nothing standing about: there is no rock to lay a tile on. */
-  const amid = ([x, y, z]: V3, r: number) => { const g = grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`); return !!g && !g.mass.length && g.cuts.some((c) => y - 2 * r - 0.05 > c.lo(x, z) && y + 2 * r + 0.05 < c.hi(x, z) && c.out.depth(x, z) > r + 0.05) }
+  const amid = ([x, y, z]: V3, r: number) => { const g = grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`); return !!g && !g.mass.length && g.cuts.some((c) => y - 2 * r - 0.05 > c.lo(x, z) && y + 2 * r + 0.05 < c.hi(x, z) && c.out.depth(x, z) > r + 0.05 && [-1, 1].every((k) => c.out.holds(x + k * r, z + k * r) && c.out.holds(x + k * r, z - k * r))) }
   const E = 0.03, UP: V3 = [0, 1, 0], DOWN: V3 = [0, -1, 0]
   /** A floor or a ceiling over an outline. */
   const sheet = (o: Outline, y: High, bent: boolean, keep: (p: V3) => boolean, n: V3, zone: string, kind: number) => { const { x0, x1, z0, z1 } = o.box, w = x1 - x0, d = z1 - z0, s = bent ? 0.5 : 2.5; lay(Math.max(1, Math.ceil(w / s)), Math.max(1, Math.ceil(d / s)), w, d, (u, v) => { const x = x0 + w * u, z = z0 + d * v; return [x, y(x, z), z] }, (p) => o.holds(p[0], p[2]) && keep(p), () => n, zone, kind, (p, r) => p[1] >= SKY || o.depth(p[0], p[2]) < -r - 0.05) }
   /** The walls along an outline. `side` 1: air within, -1: air without. */
   const wall = (o: Outline, lo: High, hi: (x: number, z: number, a: number, b: number) => number, bent: boolean, side: 1 | -1, keep: (p: V3, out: V3) => boolean, zone: string, kind: number) => { for (const ring of o.rings()) ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1e-4) return
-    let nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l; const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2; if (o.depth(mx + nx * 0.05, mz + nz * 0.05) > o.depth(mx - nx * 0.05, mz - nz * 0.05)) { nx = -nx; nz = -nz } // away from what the outline holds
+    let nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l; const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2; const on = o.holds(mx + nx * 0.05, mz + nz * 0.05), off = o.holds(mx - nx * 0.05, mz - nz * 0.05) /* a strip does not count its ends in its depth */; if (on === off ? o.depth(mx + nx * 0.05, mz + nz * 0.05) > o.depth(mx - nx * 0.05, mz - nz * 0.05) : on) { nx = -nx; nz = -nz } // away from what the outline holds
     const tall = Math.max(...[0, 0.5, 1].map((k) => { const x = a[0] + (b[0] - a[0]) * k, z = a[1] + (b[1] - a[1]) * k; return hi(x, z, nx, nz) - lo(x, z) })); if (!(tall > 0)) return
     lay(Math.max(1, Math.ceil(l / (bent ? 0.5 : 2.5))), Math.ceil(tall / 2.5), l, tall, (u, v) => { const x = a[0] + (b[0] - a[0]) * u, z = a[1] + (b[1] - a[1]) * u, y0 = lo(x, z), y1 = Math.max(y0, hi(x, z, nx, nz)); return [x, y0 + (y1 - y0) * v, z] }, (p) => keep(p, [p[0] + nx * E, p[1], p[2] + nz * E]), () => [-nx * side, 0, -nz * side], zone, kind)
   }) }

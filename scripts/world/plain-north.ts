@@ -27,6 +27,13 @@ export function north({ cut, put, SKY, KIND }: Tools) {
   /** A small arch high in the wall of an open court, where the wall goes on well above it. */
   const high = (zone: P.ZoneId, foot: Pt, a: number, half: number, y0: number, y1: number) => { if (P.mountainY(...polar(foot, 0.8, a)) > y1 + 1.4) cut(zone, { k: 'strip', p: polar(foot, -0.4, a), q: polar(foot, 0.7, a), w: 2 * half }, y0, arched(foot, across(a), half, y1), { bent: true }) }
 
+  /** A square hollow a block was taken from. */
+  const bite = (zone: P.ZoneId, foot: Pt, a: number, half: number, y0: number, y1: number, deep: number) => {
+    const u = across(a), back = polar(foot, deep, a), l = [-half, 0, half].map((q): Pt => [back[0] + u[0] * q, back[1] + u[1] * q])
+    if (l.some((p) => rooms.some((r) => r.id !== zone && r.out.holds(...p, -1.25)) || doors.some((d) => d.out.holds(...p, -0.7)) || P.mountainY(...p) < y1 + 1.4)) return
+    cut(zone, { k: 'strip', p: polar(foot, -0.35, a), q: back, w: 2 * half }, y0, y1)
+  }
+
   /* ---- the hall: a drum, a dome of courses, wells of light, screens towards both moons */
   const H = P.HALL
   cut('hall', { k: 'circle', c: P.CH, r: H.r }, 0, H.h); for (const [r, up] of P.DOME_COURSES) cut('hall', { k: 'circle', c: P.CH, r }, H.h - 0.1, up)
@@ -79,6 +86,19 @@ export function north({ cut, put, SKY, KIND }: Tools) {
   for (const w of P.WATERS) for (const [m, bed] of w.steps) cut(w.zone, w.shape(m), bed, 0.01, fine)
   for (const id of ['dawn', 'moon'] as const) { const o = rooms.find((r) => r.id === id)!.out, s = id === 'dawn' ? 1 : -1; for (let a = 41; a < 140; a += 6.2) { let r = 31; while (r < 51 && o.holds(...onH(r, s * a))) r += 0.05; niche(id, id, onH(r, s * a), s * a, 1.25, 4.6, 0.75); for (const d of [-1.55, 1.55]) high(id, onH(r, s * (a + d)), s * (a + d), 0.75, 6.6, 9.6) } }
   for (const b of P.BENCHED) cut(b.zone, { k: 'poly', p: b.p }, b.from, SKY)
+  // where blocks came out of the Quarry's walls, course over course, none like its neighbour; and blind arches round the Lotus Court
+  for (const id of ['quarry', 'lotus'] as const) {
+    const o = rooms.find((r) => r.id === id)!.out, ring = o.rings()[0]; let along = 0
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.05) return
+      const u: Pt = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], m: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], k = o.holds(m[0] + u[1] * 0.2, m[1] - u[0] * 0.2) ? -1 : 1, az = azimuth([0, 0], [u[1] * k, -u[0] * k]), at = (s: number): Pt => [a[0] + u[0] * s, a[1] + u[1] * s]
+      const step = id === 'quarry' ? 2.7 : 3.4; for (let s = step * (Math.ceil(along / step) + 0.5) - along; s < l - 0.2; s += step) {
+        const n = Math.round((along + s) / step)
+        if (id === 'lotus') { niche(id, id, at(s), az, 1.15, 4.4, 0.6, 0.45); high(id, at(s), az, 0.8, 6.4, 9) } else for (const [j, y, h] of [[0, 0.5, 1.9], [1, 2.7, 1.5], [2, 6.4, 1.7], [3, 8.4, 1.4]] as const) { const pick = (n * 5 + j * 3) % 7; if (pick > 3) continue; bite(id, at(s + (j % 2) * 0.6), az, [1.2, 0.85, 1.3, 0.6][pick], y, y + h, [0.45, 0.7, 0.3, 0.9][pick]) }
+      }
+      along += l
+    })
+  }
   for (const b of P.BEDS) put('quarry', P.bedShape(b), 0, b.h)
   put('lotus', disc(...P.LOTUS.c, P.LOTUS.flower), -1, 0.35, KIND.bridge); put('lotus', disc(...P.LOTUS.c, 0.5), 0.35, 0.75, KIND.bridge)
   for (const t of P.TREES) { put(t.zone, disc(t.x, t.z, 0.72), 0, 0.42); put(t.zone, disc(t.x, t.z, 0.2), 0.42, 3) }

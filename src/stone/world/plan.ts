@@ -7,7 +7,7 @@
  */
 import { lay, type Air, type Door, type Land, type Layout, type Room, type Stair } from './layout'
 import { C1, COURT, DOME, inWing, MARBLE, NAVE, ofWing, RING, SIDE, type Vec3, type Wing, type ZoneId } from './base'
-import { BENCHED, eveningGate, FALL, NORTH_BENCHES, NORTH_DOORS, NORTH_LAMPS, NORTH_LANDS, NORTH_LANDS_LAST, NORTH_ROOMS, NORTH_SKIES, NORTH_SLOTS, NORTH_SOLIDS, NORTH_STAIRS, northCalm, northRoof, reliefGap, STAR, TIER_DIYAS, TIERS, WATERS, WELL } from './north'
+import { BENCHED, eveningGate, FALL, NORTH_BENCHES, NORTH_DOORS, NORTH_LAMPS, NORTH_LANDS, NORTH_LANDS_LAST, NORTH_ROOMS, NORTH_SKIES, NORTH_SLOTS, NORTH_SOLIDS, NORTH_STAIRS, NORTH_WAYS, northCalm, northRoof, reliefGap, STAR, TIER_DIYAS, TIERS, WATERS, WELL } from './north'
 import { azimuth, block, box, disc, outline, polar, rad, starPoints, type Pt, type Shape } from './outline'
 
 export * from './base'
@@ -309,7 +309,7 @@ export const STATION_BY_ID: Record<string, Station> = Object.fromEntries(STATION
 /** Height of the floor a station's things stand on: the round platform of a demonstration, the top of a game's table, the counter. */
 export const STATION_TOP = { making: 0.35, game: 1, market: 1.06 }
 /** Rough blocks waiting in the Workshop's corners: centre x and z, half-width, half-depth, height, turn. */
-export const BLOCKS = ([[87.6, 6.6, 0.85, 0.6, 1.25, 0.12], [85.6, 6.9, 0.55, 0.5, 0.75, -0.3], [87.8, -6.6, 0.7, 0.7, 0.95, 0.2], [54.3, 6.7, 0.6, 0.55, 0.8, 0.25], [54.4, -6.7, 0.7, 0.6, 1.1, -0.15]] as const)
+export const BLOCKS = ([[88.5, 6.6, 0.85, 0.6, 1.25, 0.12], [83.4, 6.9, 0.55, 0.5, 0.75, -0.3], [87.8, -6.6, 0.7, 0.7, 0.95, 0.2], [54.3, 6.7, 0.6, 0.55, 0.8, 0.25], [54.4, -6.7, 0.7, 0.6, 1.1, -0.15]] as const)
   .map(([out, left, w, d, h, turn]): [number, number, number, number, number, number] => [...inWing('workshop', out, left) as [number, number], w, d, h, turn - rad(SIDE.workshop - 90)])
 
 /* ------------------------------------------------------------------ analytic beams (shared by bake and shader) */
@@ -508,7 +508,7 @@ export const LAYOUT: Layout<ZoneId> = {
     { zone: 'marble', shape: disc(...DOME, MARBLE.domeR + 1.2) },
     { zone: 'nave', shape: box(NAVE.x0 - 3.2, NAVE.zc - NAVE.half - 1.5, NAVE.x1 + 1.5, NAVE.zc + NAVE.half + 1.5) },
     { zone: 'cleft', shape: box(-Infinity, CLEFT.end - 0.5, Infinity, Infinity), y: slope },
-    ...NORTH_LANDS, ...NORTH_LANDS_LAST,
+    ...NORTH_LANDS, ...NORTH_WAYS, ...NORTH_LANDS_LAST,
     { zone: 'sanctum', shape: block(0, MONO.z, MONO.cella + 0.2, MONO.half) },
     { zone: 'court', shape: box(-Infinity, -Infinity, Infinity, Infinity) },
   ] satisfies Land<ZoneId>[],

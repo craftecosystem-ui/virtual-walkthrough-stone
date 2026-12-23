@@ -68,6 +68,6 @@ test('no room is hidden while it can be seen (SEES, against the real walls)', as
 
 test('every moment to have again starts on a floor, in the room it is named for', async () => {
   const { MOMENTS } = await import('../../src/stone/world/moments'), plan = await import('../../src/stone/world/plan')
-  const room = { pigeons: 'court', nave: 'nave', fall: 'stepwell' } as Record<string, string>
+  const room = { pigeons: 'court', nave: 'nave', fall: 'stepwell', dive: 'stepwell', colossus: 'colossus' } as Record<string, string>
   for (const m of MOMENTS) if (m.at) { assert.ok(plan.walkable(m.at[0], m.at[1], m.at[4]), m.id); assert.equal(plan.zoneAt(m.at[0], m.at[1], m.at[4]), room[m.id]) }
 })

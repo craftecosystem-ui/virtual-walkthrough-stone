@@ -9,7 +9,7 @@ import { GlbError, inspectGlb } from '../../src/stone/content/glb'
 import { loadStoneContent, readContent } from '../../src/stone/content/load'
 import { bundledContent, bundledPieces, missingModels } from '../../src/stone/content/seed'
 import type { StonePiece } from '../../src/stone/content/types'
-import { NAVE, RIM, RING } from '../../src/stone/world/plan'
+import { LAYOUT, NAVE, RIM, RING } from '../../src/stone/world/plan'
 
 const all = bundledPieces(), byId = (id: string): StonePiece => ({ ...all.find((p) => p.id === id)! })
 const field = (f: string) => (e: unknown) => e instanceof FieldError && e.field === f
@@ -40,7 +40,7 @@ describe('a piece', () => {
   it('is trimmed, kept to known fields and to sane numbers', () => {
     const p = normalizePiece({ ...byId('durga'), title: '  Durga ', junk: 1 })
     assert.equal(p.title, 'Durga'); assert.ok(!('junk' in p))
-    for (const [k, v] of [['title', ' '], ['height', 0], ['height', '2'], ['light', 9], ['slot', 'moon-1'], ['source', 'javascript:alert(1)'], ['model', '/pieces/../../etc'], ['model', '/media/models/x.obj'], ['license', 'All rights reserved'], ['tint', 'red'], ['visible', 'yes']] as const) assert.throws(() => normalizePiece({ ...byId('durga'), [k]: v }), field(k), `${k}=${v}`)
+    for (const [k, v] of [['title', ' '], ['height', 0], ['height', '2'], ['light', 9], ['slot', 'nowhere-1'], ['source', 'javascript:alert(1)'], ['model', '/pieces/../../etc'], ['model', '/media/models/x.obj'], ['license', 'All rights reserved'], ['tint', 'red'], ['visible', 'yes']] as const) assert.throws(() => normalizePiece({ ...byId('durga'), [k]: v }), field(k), `${k}=${v}`)
   })
   it('needs a model, a licence, a credit, and for CC BY a link, before it can go live', () => {
     const p = { ...byId('nandi'), model: '', credit: '', license: undefined }
@@ -70,13 +70,15 @@ describe('fit', () => {
     assert.match(fit({ id: 'durga', slot: 'hall-w1' })[0], /already stands here/)
     assert.match(fit({ id: 'gandhara-head', height: 7 }).join(), /Too tall/)
     assert.match(fit({ id: 'temple-wall', slot: 'nave-n1', turn: 90 }).join(), /into the wall/)
-    assert.match(fit({ id: 'temple-wall', slot: 'hall-axis-3', height: 7 }).join(), /pillar/)
+    assert.match(fit({ id: 'temple-wall', slot: 'hall-w8', height: 7 }).join(), /pillar/)
   })
   it('knows the free places', () => { const used = new Set(others.map((p) => p.slot)); assert.ok(freeSlots(others).length > 0); assert.ok(freeSlots(others).every((s) => !used.has(s.id))) })
   it('notices when a sculpture closes a room', () => {
     assert.deepEqual(unreachable(others), { rooms: [], pieces: [] })
     assert.deepEqual(unreachable(others, [{ x: RIM.door[0], z: RIM.door[1], r: 3 }]).rooms, ['The Rim'])
-    const u = unreachable(others, [{ x: (RING.r1 + NAVE.x0) / 2, z: NAVE.zc, r: 4 }]) // something across the nave's door
+    const west = { x: (RING.r1 + NAVE.x0) / 2, z: NAVE.zc, r: 4 }, quarry = LAYOUT.doors.find((d) => d.a === 'nave' && d.b === 'quarry')! // something across the nave's door: one still comes in from the Quarry
+    assert.deepEqual(unreachable(others, [west]), { rooms: [], pieces: [] })
+    const u = unreachable(others, [west, { x: (quarry.p[0] + quarry.q[0]) / 2, z: (quarry.p[1] + quarry.q[1]) / 2, r: 3 }]) // and across that one too
     assert.deepEqual(u.rooms, ['The Nave']); assert.ok(u.pieces.includes('gandhara-buddha')); assert.ok(!u.pieces.includes('durga'))
   })
 })

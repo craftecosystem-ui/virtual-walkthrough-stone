@@ -59,15 +59,17 @@ const flight = (_: number, z: number) => -WELL_STAIR.drop * Math.min(1, Math.max
  * Crossing stairs on the faces of the well, as at Chand Baori: from a landing at either end of a face two flights come down and out, and meet before its
  * middle, so that every face carries a triangle of steps with a hollow behind it. Beside the main flight, where a face has only part of its length, one flight has to do.
  */
-export interface Crossing { tier: number; face: number; /** the landing at the top, level with the terrace it leaves */ top: readonly Pt[]; /** the middle of the flight's upper and lower end */ p: Pt; q: Pt; w: number; y0: number; y1: number }
+export interface Crossing { tier: number; face: number; /** the landing at the top, level with the terrace it leaves: as far as the first step */ top: readonly Pt[]; /** where it meets the terrace, and the way out over the edge */ lip: readonly [Pt, Pt]; out: Pt; /** the middle of the flight's upper and lower end */ p: Pt; q: Pt; w: number; y0: number; y1: number }
 export const CROSSINGS: Crossing[] = (() => {
   const out: Crossing[] = [], w = 1.05
   for (let t = 0; t < WELL.tiers; t++) { const v = starPoints(C2, tierR(t), WELL.turns); for (let e = 0; e < 16; e++) {
     const pt = e % 2 ? (e + 1) % 16 : e, A = v[pt], B = v[e % 2 ? e : e + 1], L = Math.hypot(B[0] - A[0], B[1] - A[1]), u: Pt = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], m: Pt = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]
     let n: Pt = [-u[1], u[0]]; if ((C2[0] - m[0]) * n[0] + (C2[1] - m[1]) * n[1] < 0) n = [-n[0], -n[1]]
     const at = (s: number, d: number): Pt => [A[0] + u[0] * s + n[0] * d, A[1] + u[1] * s + n[1] * d], south = pt === 8, first = south ? 5.3 : pt === 0 ? 1.45 : 1.1, last = L - 0.05, reach = t === WELL.tiers - 1 ? 2.5 : 2.2, y0 = -t * WELL.tierH, y1 = y0 - WELL.tierH
-    const go = (s: number, k: 1 | -1, mid: number) => { const a = at(s + k * 0.35, 0.5), b = at(mid - k * 0.42, reach), l = Math.hypot(b[0] - a[0], b[1] - a[1]), f = 0.3 / l; out.push({ tier: t, face: e, top: [at(s, -0.05), at(s + k * 0.75, -0.05), at(s + k * 0.85, 0.75), at(s + k * 0.3, 1.1), at(s, 1.0)], p: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], q: b, w, y0, y1 }) }
-    if (last - first > 4.2) { const mid = (first + last) / 2; go(first, 1, mid); go(last, -1, mid) } else if (last - first > 2.7) go(last, -1, first + 0.35)
+    const go = (s: number, k: 1 | -1, mid: number) => { const a = at(s + k * 0.35, 0.5), b = at(mid - k * 0.42, reach), l = Math.hypot(b[0] - a[0], b[1] - a[1]), f = 0.3 / l, p: Pt = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], before = (q: Pt) => ((q[0] - p[0]) * (b[0] - a[0]) + (q[1] - p[1]) * (b[1] - a[1])) / l, all = [at(s, -0.05), at(s + k * 1.5, -0.05), at(s + k * 1.5, 1.25), at(s, 1.25)]
+      const top = all.flatMap((q, i): Pt[] => { const r = all[(i + 1) % 4], m = before(q), o = before(r), cut: Pt = [q[0] + ((r[0] - q[0]) * m) / (m - o), q[1] + ((r[1] - q[1]) * m) / (m - o)]; return [...(m <= 0 ? [q] : []), ...(m <= 0 !== o <= 0 ? [cut] : [])] })
+      out.push({ tier: t, face: e, top, lip: [top[0], top[1]], out: n, p, q: b, w, y0, y1 }) }
+    if (last - first > 4.2) { const mid = (first + last) / 2; go(first, 1, mid); go(last, -1, mid) } else if (last - first > 2.7) go(last, -1, Math.max(first + 0.35, last - 4.2))
   } }
   return out
 })()
@@ -181,12 +183,12 @@ const LEDGE_STAIR = on2(43.6, 14)
 export const NORTH_STAIRS: Stair[] = [{ id: 'ledge', a: 'stepwell', b: 'ledge', c: LEDGE_STAIR, r: 1.7, y0: 0, y1: F.ledgeY, foot: azimuth(LEDGE_STAIR, C2), head: azimuth(LEDGE_STAIR, [6, F.z + 1.6]) }]
 
 /** From the terrace on to a landing: a way over the lip as wide as the landing. */
-const over = (c: Crossing): Shape => { const [a, b] = c.top, l = Math.hypot(b[0] - a[0], b[1] - a[1]), u: Pt = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n: Pt = [c.top[4][0] - a[0], c.top[4][1] - a[1]], m = Math.hypot(...n), e = (p: Pt, d: number, s: number): Pt => [p[0] + (n[0] / m) * d + u[0] * s, p[1] + (n[1] / m) * d + u[1] * s]; return { k: 'poly', p: [e(a, -0.5, 0), e(b, -0.5, 0.05), e(b, 0.6, 0.05), e(a, 0.6, 0)] } }
+const over = ({ lip: [a, b], out: n }: Crossing): Shape => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), u: Pt = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], e = (p: Pt, d: number, s: number): Pt => [p[0] + n[0] * d + u[0] * s, p[1] + n[1] * d + u[1] * s]; return { k: 'poly', p: [e(a, -0.5, 0), e(b, -0.5, 0.05), e(b, 0.6, 0.05), e(a, 0.6, 0)] } }
 /** The lip of a tier and the foot of its wall: one steps over it on the stairs alone. */
 const lips: Solid[] = TIERS.map((s, t) => { const o = outline(s).rings()[0]; return { in: 'stepwell', shape: { k: 'poly', p: o, holes: [swell(o, -0.02)] }, gap: 0.36, but: CROSSINGS.filter((c) => c.tier === t).map((c) => [over(c), 0] as const) } })
 /** Beside a landing and its flight there is no room for the shoulders, except where the lowest steps are no higher than a stride. */
 const cheeks: Solid[] = CROSSINGS.flatMap((c): Solid[] => {
-  const on = (k: number): Pt => [c.p[0] + (c.q[0] - c.p[0]) * k, c.p[1] + (c.q[1] - c.p[1]) * k], top: Shape = { k: 'poly', p: c.top }, but = [[{ k: 'strip', p: on(-0.12), q: on(1.4), w: c.w } as Shape, 0.12], [top, 0.05], [over(c), 0]] as const
+  const on = (k: number): Pt => [c.p[0] + (c.q[0] - c.p[0]) * k, c.p[1] + (c.q[1] - c.p[1]) * k], top: Shape = { k: 'poly', p: c.top }, but = [[{ k: 'strip', p: on(-0.12), q: on(1.4), w: c.w } as Shape, 0], [top, 0.05], [over(c), 0]] as const
   return [{ in: 'stepwell', shape: closed({ k: 'strip', p: c.p, q: on(1 - 0.42 / WELL.tierH), w: c.w }), gap: 0.3, but }, { in: 'stepwell', shape: top, gap: 0.3, but }]
 })
 export const NORTH_SOLIDS: Solid[] = [
@@ -207,6 +209,8 @@ export const NORTH_LANDS: Land<ZoneId>[] = [
   ...CELLS.map((a): Land<ZoneId> => ({ zone: 'cells', shape: { k: 'strip', p: on2(CELL.r0 - 0.6, a), q: on2(CELL.r1 + 1, a), w: CELL.w + 0.6 } })),
   ...(['ante', 'colossus', 'frieze', 'star', 'dawn', 'moon', 'quarry', 'lotus'] as const).map((id): Land<ZoneId> => { const s = NORTH_ROOMS.find((r) => r.id === id)!.shape; return { zone: id, shape: s.k === 'circle' ? { ...s, r: s.r + 2 } : { k: 'poly', p: swell(outline(s).rings()[0], id === 'ante' ? 1.2 : id === 'quarry' || id === 'lotus' ? 0.75 : 1.5) } } }),
 ]
+/** In a doorway one is still in the room on whose side of the middle one stands. */
+export const NORTH_WAYS: Land<ZoneId>[] = NORTH_DOORS.flatMap((d) => { const zone = (id: string) => NORTH_ROOMS.find((r) => r.id === id)?.zone ?? (id === 'dome' ? 'marble' : (id as ZoneId)), m: Pt = [(d.p[0] + d.q[0]) / 2, (d.p[1] + d.q[1]) / 2]; return [{ zone: zone(d.a), shape: { k: 'strip' as const, p: d.p, q: m, w: d.w + 1 } }, { zone: zone(d.b), shape: { k: 'strip' as const, p: m, q: d.q, w: d.w + 1 } }] })
 /** Everything else behind the hall belongs to the Descent. */
 export const NORTH_LANDS_LAST: Land<ZoneId>[] = [
   { zone: 'hall', shape: { k: 'circle', c: CH, r: HALL.r + 1.5 } }, { zone: 'stepwell', shape: { k: 'circle', c: C2, r: WELL.r1 + 4.5 }, y: wellY },
