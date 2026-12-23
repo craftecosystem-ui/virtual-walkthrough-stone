@@ -4,13 +4,13 @@ Carving for the Bazaar, the White Gallery and the Nave, cut out of the scans the
 Writes relief-<k>.png and relief-<k>.u16 as relief.py does. The depths come from reliefs.mjs, which reads the scans in public/pieces; each piece's
 maker and licence stand with it in src/stone/world/collection*.ts, and only works given to everybody (CC0) or with credit (CC BY) are used.
 20 five bands to run along mouldings; 21 four dancers; 22 the irises; 23 a quarter of a round shaft; 24 two railings; 25 the company at the foot of
-a temple door; 26 the wheel of the law in its pillared house.
+a temple door; 26 the wheel of the law in its pillared house; 27 four upright creepers for square pillars.
 """
 import sys, os, subprocess
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
-out = sys.argv[1]; n = int(sys.argv[2]) if len(sys.argv) > 2 else 1024; only = [int(k) for k in sys.argv[3].split(',')] if len(sys.argv) > 3 else range(20, 27)
+out = sys.argv[1]; n = int(sys.argv[2]) if len(sys.argv) > 2 else 1024; only = [int(k) for k in sys.argv[3].split(',')] if len(sys.argv) > 3 else range(20, 28)
 here = os.path.dirname(os.path.abspath(__file__)); cache = os.path.join(here, '../out/depth'); LOW, HIGH = -.12, .06
 GRID = {'aihole-door': 5600, 'temple-wall': 4200, 'temple-column': 4200, 'mughal-irises': 4200, 'bharhut-rail': 2800}
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); held = {}
@@ -64,6 +64,7 @@ SHEETS = { # metres across, metres up, what lies on it
   24: (1.60, .44, lambda: rows([(0, .49, lambda w, h: cut('bharhut-rail', .200, .806, .970, .892, w, h, grow=3.2, broad=.2)), (.51, 1, lambda w, h: cut('bharhut-rail', .215, .305, .790, .388, w, h, grow=3.2, broad=.2))])),
   25: (1.50, 1.70, lambda: cut(A, .3640, .7060, .6170, .9930, n, n, grow=3.4, broad=.6)),
   26: (1.50, 1.40, lambda: cut('bharhut-rail', .045, .075, .965, .925, n, n, grow=1.5, broad=.5)),
+  27: (1.12, 2.40, lambda: beside([(lambda w, h, q=q, g=g: cut(A, *q, w, h, grow=g, broad=.15)) for q, g in [((.5695, .062, .6085, .396), 7.0), ((.3785, .150, .4055, .420), 8.4), ((.5695, .366, .6085, .700), 7.0), ((.3785, .420, .4055, .690), 8.4)]])),
 }
 def sheet(k):
     W, T, make = SHEETS[k]; H = make().astype('float32'); mx, my = W / n, T / n; mode = ('nearest', 'wrap'); blur = lambda a, m: nd.gaussian_filter(a, (m / my, m / mx), mode=mode)

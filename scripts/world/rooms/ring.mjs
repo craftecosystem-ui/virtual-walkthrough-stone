@@ -1,7 +1,8 @@
 /** The Ambulatory: the round gallery in the rock between the court and the halls. Two walls, a rib over every pair of pilasters, figures where the light of a door falls. */
 import * as P from '../../../src/stone/world/plan.ts'
 import { benches } from '../kit/benches.mjs'
-import { finer, pilaster, shrineNiche } from '../kit/face.mjs'
+import { coffer } from '../kit/ceilings.mjs'
+import { field, finer, pilaster, shrineNiche, sunk } from '../kit/face.mjs'
 import { floor } from '../kit/floors.mjs'
 import { round, worn } from '../kit/lines.mjs'
 import { lotus } from '../kit/pillars.mjs'
@@ -16,7 +17,7 @@ export function carve(Z) {
   const inner = new RoundWall({ r: R.r0, y0: 0, y1: R.h, out: false, piece: 3.1, gaps: [...P.OPEN_POINTS.map((az) => ({ span: strip({ p: on(41, az), q: on(45, az), w: P.portal(az).w }, R.r0), y1: P.portal(az).h, whole: true, court: az })), ...stair] })
   const stands = P.SLOTS.filter((s) => s.zone === 'ring').map((s) => azOf([s.x, s.z])), outs = doors.filter((d) => d.a !== 'court' && d.b !== 'court').map((d) => ({ span: strip(d, R.r1), y1: d.h, whole: true, door: d })), far = (az, g) => Math.min(...[g.span[0], g.span[1]].map((q) => Math.abs(((az - q + 540) % 360) - 180))) * (Math.PI / 180) * R.r1
   const outer = new RoundWall({ r: R.r1, y0: 0, y1: R.h, out: true, piece: 3.3, gaps: outs, marks: stands.filter((az) => outs.every((g) => far(az, g) > 1.65)).map((az) => ({ span: [az - 1.7, az + 1.7], stand: true, whole: true })) })
-  floor(c, outer.corners(), [inner.corners()], 0, paving, 1, true); floor(c, outer.corners(), [inner.corners()], R.h, ashlar, -1)
+  floor(c, outer.corners(), [inner.corners()], 0, paving, 1, true); const fields = coffers(c, inner, R.r1, R.h); floor(c, outer.corners(), [inner.corners(), ...fields], R.h, ashlar, -1)
   dress(c, inner, { y0: 0, y1: R.h, small: SEATED, tall: STANDING_ONES }); dress(c, outer, { y0: 0, y1: R.h, small: SEATED, tall: STANDING_ONES })
   ribs(c, inner, R.r1, R.h, 0.5); benches(c, 'ring')
   for (const az of P.OPEN_POINTS) if (az % 45 === 0) { const [x, z] = on((R.r0 + R.r1) / 2, az); lotus(c, x, R.h, z, 0.95, sandstone) }
@@ -37,9 +38,22 @@ export function dress(c, W, { y0, y1, small, tall, frieze = 'scroll-a', quiet = 
     if (f.stand || f.l < 1.7 || quiet) continue
     const m = f.l / 2 + (hash(k * 7 + (W.out ? 3 : 0)) - 0.5) * 0.12, kind = (k * 5 + (W.out ? 2 : 0)) % 4
     if (kind === 0) shrineNiche(c, f, m, y0 + 1.25, 1.0, tall[(k * 3) % tall.length], { deep: 0.42, seed: k, head: k % 2 ? 'cusp' : 'flat', fine: 0.036, error: 0.013, gable: y1 - y0 > 6 }); else if (kind === 2) shrineNiche(c, f, m, y0 + 1.5, 0.9, small[(k * 5 + 1) % 8], { deep: 0.34, seed: k, head: k % 3 ? 'flat' : 'cusp', fine: 0.036, error: 0.012 })
-    else { const w = 0.4 + 0.1 * hash(k), y = y0 + 1.0, h = y1 - y0 - 2.1; for (const s of [-1, 0, 1]) { const q = f.l / 2 + s * f.l * 0.24; vine(c, f, q, y, y + h, w, 0, s ? 'vine-b' : 'dancers', sandstone, hash(k + s)) } }
+    else if (kind === 1) { field(c, f, f.l / 2, y0 + 1.15, 0.76, 1.77, 22); for (const e of [-1, 1]) { const q = f.l / 2 + e * 0.78; vine(c, f, q, y0 + 1.12, y0 + 2.95, 0.3, 0, `vine-${'abcd'[(k + e + 4) % 4]}`, sandstone, hash(k + e)); sunk(c, f, q - 0.17, y0 + 1.09, q + 0.17, y0 + 2.98, 0) } } // irises between two creepers
+    else field(c, f, f.l / 2, y0 + 1.05, 1.12, Math.min(2.4, y1 - y0 - 2.5), 27, { part: [0, 0.06, 1, 0.06 + Math.min(2.4, y1 - y0 - 2.5) / 2.56] })
   }
   W.walls(c, ashlar)
+}
+/** Between every two ribs the ceiling goes up in fields: two square ones, or one long one with three flowers. Gives back the holes it needs. */
+export function coffers(c, W, r1, top, big = 1) {
+  const ribs = W.pieces.filter((f) => !f.gap || f.last).map((f) => f.b).sort((a, b) => a - b), holes = [], r0 = W.r
+  for (const [k, a] of ribs.entries()) {
+    const b = ribs[(k + 1) % ribs.length] + (k === ribs.length - 1 ? 360 : 0), side = (r) => ((0.42 / r) * 180) / Math.PI, wide = ((b - a) * Math.PI * r0) / 180; if (wide < 1.7) continue
+    const parts = wide > 4.4 ? 2 : 1, kind = (k * 2 + (k >> 2)) % 3
+    for (let p = 0; p < parts; p++) for (const [s, e] of kind === 2 ? [[0.62, r1 - r0 - 0.62]] : [[0.62, (r1 - r0) / 2 - 0.2], [(r1 - r0) / 2 + 0.2, r1 - r0 - 0.62]]) {
+      const at = (r, t) => { const lo = a + ((b - a) * p) / parts + side(r) * (p ? 0.5 : 1), hi = a + ((b - a) * (p + 1)) / parts - side(r) * (p < parts - 1 ? 0.5 : 1); return on(r, t ? hi : lo) }, q = [at(r0 + s, 0), at(r0 + s, 1), at(r0 + e, 1), at(r0 + e, 0)]; holes.push(q); coffer(c, q, top, { kind: kind === 1 ? 1 : 0, seed: k, step: 0.13 * big })
+    }
+  }
+  return holes
 }
 /** Ribs from wall to wall, with a boss on the middle of every other one. */
 export function ribs(c, W, r1, top, deep, mat = sandstone) {
