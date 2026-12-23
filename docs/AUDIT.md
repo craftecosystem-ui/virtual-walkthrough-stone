@@ -32,13 +32,15 @@ Written on 23 December 2026, looking at the live museum and at the two older one
 8. **Smoothness is only measured on a hosted Mac.** The robots time a frame in five rooms, which shows when a change makes things slower. It says little about an older phone.
 9. **The sound has been measured, not judged.** Every room is loud enough to hear and none clips. Whether the rooms sit well beside each other needs a person with headphones.
 10. **Two small flaws in the picture.** The relief of Ravana shaking Kailasa has an orange backing from its scan, and at night the opening above the Cleft is darker than the sky should make it.
+11. **Rain uses the light of a dry day.** It is dimmed and the stone is wetted, but the light in the rooms was not computed again for a grey sky.
+12. **The newest works lack some extras.** The twelve sculptures of the Gallery of Reliefs and the Star Chamber are not yet in the Mason's Eye or in the globe game, and their texts are in English only.
+13. **Two scans were closed by us.** The back of the teocalli and the muzzle of the bull sundial had holes, now filled with plain stone and recorded as our repair.
 
 ## What the other two museums have and this one does not
 
 | Missing here | Why, and whether it is worth adding |
 |---|---|
 | Places to sit (both) | Small, and pleasant in the Descent and the Nave |
-| Rain (clay) | Large. The light was computed for a dry day, so wet stone and a grey sky mean computing it again |
 | A film on a theatre screen (both) | Not advised. The demonstrations stand in the room, which is better than a screen |
 | Print studio, visitors' wall, potter's wheel | They belong to cloth and clay. Carving, mending and designing an inlay take their place |
 

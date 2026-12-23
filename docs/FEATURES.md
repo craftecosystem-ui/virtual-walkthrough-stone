@@ -6,7 +6,7 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 |---|---|---|---|---|
 | Walking and looking | Walk with keys, mouse, touch; click to walk | T C | Yes | `src/stone/engine/visitor.ts` |
 | Walking and looking | Mouse-look with a crosshair | T C | Yes | A click starts it, `Esc` or `Q` ends it; a panel gives the pointer back and takes it again when it closes |
-| Walking and looking | Minimap always on screen | T C | Yes | In the corner, with rooms, works, things to do, pools and the way one faces. Can be switched off |
+| Walking and looking | Minimap always on screen | T C | Yes | Bottom left, as the whole plan or as a round map that turns with the visitor, with rooms, works, things to do, pools and the way one faces. It also opens over the screen, and can be hidden |
 | Walking and looking | Travel from the map | T C | Yes | *Plan*, *Works*, *To do* |
 | Walking and looking | Guided tour with captions | T C | Yes | The film, a tour through the rooms that can be paused, moved along and read aloud |
 | Walking and looking | Weight: run, jump, climb, fall, wade, swim, dive | – | *New* | Anywhere a body can go, the mountain outside too. A robot walks it for hours to prove nobody gets stuck |
@@ -17,13 +17,14 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Walking and looking | Seats | T C | No | Nothing depends on them |
 | Light and picture | Time of day | T C, five | Yes, any minute | Drag the sun along today's curve. Bounced light is traced for three lights and blended between them |
 | Light and picture | Sun by the visitor's own clock | C, Kharagpur's sun | Yes, their own place | Real height above their own horizon; the direction is fixed. [VISITING.md](VISITING.md) |
-| Light and picture | Rain | C | No | The stored light is that of a dry day |
+| Light and picture | Rain | C | Yes | A clouded sky, streaks, wet stone, rings on the water and the sound of it, at any hour. It falls only where no roof is above. The stored light is still that of a dry day, dimmed |
+| Light and picture | A lamp to carry | | *New* | Lights the way and brings out the carving |
 | Light and picture | Lamps lit at dusk | C | Yes | Oil lamps round the tower and in the niches |
 | Light and picture | Path-traced photographs | T C | Yes | `P`; not on the lightest picture setting |
 | Light and picture | Framed views and photo mode | C | Yes | Photograph, and a card of the view |
 | Light and picture | Room-by-room light probes | T C, experimental | Yes, always | Part of the stored light |
 | Light and picture | WebGPU | T C, experimental | No | The renderer is written for WebGL 2, which every visitor's browser has |
-| Light and picture | Quality chosen for the device | T C, four | Yes, three | Resolution also follows the frame rate |
+| Light and picture | Quality chosen for the device | T C, four | Yes | Auto, Low, Medium, High and Ultra at the top right. In Auto the resolution also follows the frame rate |
 | Light and picture | A film on a theatre screen, projected kiln film | T C | No | There is no theatre. The six demonstrations show the craft in the room instead |
 | Works | Open, turn and zoom a work | T C | Yes | In the full light of its own room, with more light or a lamp of one's own for those who want it |
 | Works | Deep zoom into flat images | T C | No, for visitors | Every work here is a scan in the round, and one goes nearer to the stone itself. The studio's tiler is still there |
@@ -39,7 +40,7 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Walking and looking | Masons' marks to find | – | *New* | Twelve, with clues in the passport; two have to be swum to |
 | Light and picture | Moving cloth | – | *New* | Dyed cotton under the Bazaar's ceiling, lifting as people pass |
 | Light and picture | Birds and fish | – | *New* | Pigeons that go up when walked at, flocks by day, fish in the pool |
-| Taking part | Passport | C | *New* | 22 seals for rooms and things done, and a picture to keep. Stays on the device |
+| Taking part | Passport | C | *New* | 25 seals for rooms and things done, and a picture to keep. Stays on the device |
 | Taking part | Guest book, comments | T C | *New* | On works too. Every visitor's line waits until a curator has read it; only lines by staff appear at once |
 | Taking part | Favourites | T C | *New* | On the device; with an account, on every device |
 | Taking part | Sharing | T C | *New* | A card with the picture, the name and the scan's credit; links to a work, a room, a spot or a thing to do |
