@@ -47,7 +47,7 @@ export function carve(Z) {
     // third: horseshoe windows, and little houses between them
     const three = k % 2; for (const s of [-1, 0, 1]) { if (Math.abs(s) * 1.0 > m - 0.45) continue; if ((s === 0) === !!three) kudu(c, f, m + s * 0.95, 8.06, s ? 0.4 : 0.56, { ...far, seed: k * 3 + s, name: s ? null : SEATED[(k * 5 + 3) % 8] }); else { const [x, z] = f.xz(m + s * 0.95, 0.03); house(c, x, z, 8.06, 0.74, f.F, s ? 1 : 1.25) } }
   }
-  frames(c, W, (d) => { const o = d.a === 'dawn' ? d.b : d.a; return { hall: { k: 6, big: 1.35, crown: 1, lord: 'uma' }, ring: { k: 2, crown: 2, lord: 'ganesha-h' }, ante: { k: 5, crown: 0, lord: 'earth', into: 0.04 }, colossus: { k: 3, crown: 1, lord: 'teacher' } }[o] })
+  frames(c, W, (d) => { const o = d.a === 'dawn' ? d.b : d.a; return { hall: { k: 6, big: 1.35, crown: 1, lord: 'uma' }, ring: { k: 2, crown: 2, lord: 'ganesha-h' }, ante: { k: 5, crown: 0, lord: 'earth' }, colossus: { k: 3, crown: 1, lord: 'teacher', into: 0.03 } }[o] })
   W.walls(c, ashlar)
   const high = (s) => { const p = W.place(s); return Math.hypot(p[0] - cx, p[1] - cz) < R + 1.5 ? 9.4 : TOP - 0.02 }; rock(c, W, { from: high, seed: 11, wild: () => 0.8 })
   c.sector = (x, y, z) => Math.floor((Math.atan2(x - cx, -(z - cz)) * 180) / Math.PI / 24) + (Math.hypot(x - cx, z - cz) < 38 ? 10 : 0)

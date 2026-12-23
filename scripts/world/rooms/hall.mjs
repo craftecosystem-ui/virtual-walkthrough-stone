@@ -12,7 +12,7 @@ import { lamp, lotus, plainPillar } from '../kit/pillars.mjs'
 import { about, rib } from '../kit/ringed.mjs'
 import { figure, SEATED, STANDING_ONES, vine } from '../kit/scans.mjs'
 import { frame, reveal, screen } from '../kit/screens.mjs'
-import { ashlar, granite, inlay, marble, paving, sandstone } from '../kit/stone.mjs'
+import { ashlar, basalt, granite, inlay, marble, paving, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
 import { swung } from '../pillar.mjs'
 
@@ -29,7 +29,9 @@ function ground(c) {
   // round the work in the middle a lotus of sixteen leaves, a ring of pale stone, and from it a band to each great door
   const r0 = 6.9, r1 = 7.5, half = 1.5, R = circle(H.r + 0.02, 96), a0 = Math.asin(half / r1) / DEG, side = (a) => [...Array(33)].map((_, k) => on(r1, a + a0 + ((180 - 2 * a0) * k) / 32)), at = (x, z) => [C[0] + x, C[1] + z], far = H.r - 0.3
   const inlaid = [at(half, -far), ...side(0), at(half, far), at(-half, far), ...side(180), at(-half, -far)] // the ring and both bands are one piece
-  floor(c, R, [inlaid], 0, paving, 1, true); floor(c, inlaid, [circle(r0)], 0, inlay)
+  floor(c, R, [inlaid], 0, paving, 1, true); floor(c, inlaid, [circle(r0)], 0, inlay, 1, true)
+  // a creeper of dark stone along both edges of each band, and a string of lozenges down its middle, dark and red in turn
+  for (const g of [-1, 1]) { for (const x of [-1.28, 1.28]) flat(c, new Way([at(x, g * (r1 + 0.1)), at(x, g * (far - 0.12))]), 0.004, -0.11, 0.11, 'creeper', { mat: basalt }); for (let z = r1 + 1.2, k = 0; z < far - 0.8; z += 1.45, k++) { const e = k % 2 ? 0.34 : 0.52; floor(c, [at(0, g * z - e), at(e * 0.8, g * z), at(0, g * z + e), at(-e * 0.8, g * z)], [], 0.004, k % 2 ? sandstone : basalt) } }
   const N = 16, leaf = (k, a, b, w) => { const m = (k * 360) / N, p = []; for (let i = 0; i <= 8; i++) { const t = i / 8; p.push([a + (b - a) * t, w * Math.sin(Math.PI * Math.min(1, t * 0.86 + 0.14)) ** 0.7 * (t === 1 ? 0 : 1)]) } return [...p.map(([r, d]) => on(r, m - d)), ...p.slice(0, -1).reverse().map(([r, d]) => on(r, m + d))] }, leaves = [...Array(N)].map((_, k) => leaf(k, 2.6, 6.55, 10.2))
   floor(c, circle(r0), [...leaves, circle(2.2, 32)], 0, paving); leaves.forEach((p, k) => floor(c, p, [], 0, k % 2 ? granite : marble)); floor(c, circle(2.2, 32), [circle(1.9, 32)], 0, inlay); floor(c, circle(1.9, 32), [], 0, granite)
 }
