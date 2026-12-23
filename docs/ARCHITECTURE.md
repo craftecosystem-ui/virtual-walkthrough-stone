@@ -11,6 +11,8 @@ A proposal. Nothing in it has been carved. The museum still runs on `src/stone/w
 | [Today and proposed, one scale](architecture/now-and-new.png) ([SVG](architecture/now-and-new.svg)) | |
 | [The same plan as the museum's own map](architecture/map.png) ([SVG](architecture/map.svg)) | in the colours of `Map.tsx` |
 
+The drawings on one page: [architecture/index.html](architecture/index.html) (open it in a browser).
+
 ## The idea: Meru and its reflection
 
 **One star is cut twice on one line: once round a tower that stands 33 m high, once down into the ground, 20 m to the bed of the water.**
