@@ -128,7 +128,7 @@ sky: those are held back until one steps into the court. It is not a fault of th
 | Film | ✓ passes through it | ✓ flies over the bridge |
 | Seen from above | ✓ | ✓ |
 | Studio's map | ✓ | the Upper Walk, with its nine new stands, is drawn by itself beside the building, for it lies right over the Ambulatory |
-| `scripts/look/*.mjs` views | open: their places are still those of the plan before | open |
+| `scripts/look/views.mjs` views | ✓ `ring` | ✓ `upper`, `upperbay`, `upperlord`, `bridge` |
 
 ## The northern half (stages 4, 5 and 6)
 
