@@ -51,7 +51,7 @@ The stage that lays the ring and the walk above it adds the zones `ring` and `up
 - [ ] Water: a pool in the plan, and its surface in `engine.ts` **–**
 
 **Stone and light**
-- [ ] `scripts/world/geometry.mjs`: its chunk in the list at the head of `build()`, its walls, floor, ceiling and lamps; `bake.mjs`: the same list **–**
+- [ ] nothing for the bake: `scripts/world/stones.mjs` takes every room from the plan, plain at first (outline, floors, stairs, openings). To carve it: its walls, floor, ceiling and lamps in `scripts/world/geometry.mjs`, then `npx tsx scripts/world/stones.mjs --carved <room>`, which remembers the outline the carving was made for. A room whose outline or doors change later goes back to plain until it is carved again and that is said **–**
 - [ ] `engine.ts`: `EXPO`, the exposure at three hours **T**; `INDOOR` (dust, no sky), `CUBES` (what polished stone mirrors), `WHITE` (colour of the light) **–**
 - [ ] `shaders.ts`: courses, wetness and colours that are tied to a place in the world **–**
 - [ ] `visitor.ts` `surfaceAt`: what is underfoot, else stone **–**
@@ -83,7 +83,6 @@ The stage that lays the ring and the walk above it adds the zones `ring` and `up
 Right for the museum of today; to be done by the stage that first needs it.
 
 - `engine.ts`: the scenes of the stations stand at `STATION_TOP` above zero, not above `s.y`; which files to load and what to draw goes by distance on the plan alone, so a work one floor up counts as near (costs memory, shows nothing wrong).
-- `geometry.mjs`: the platforms, tables and counter of the stations are carved at height zero.
 - `ui/sound.ts` (the nearest demonstration) and `gap()` in `sound/index.ts` measure on the plan alone: a sound one floor down is as loud as beside one.
 - Heights written as numbers: `film.ts` (14, over or under the walls), `zoneIn` (8), `roomAt` (14), the film's exposure (9 to 19), `surfaceAt` (42.5). The Upper Walk of the approved plan lies at 8.2 with eyes near 10, right among them (`zoneIn` already asks whether a raised floor is underfoot first).
 - `life.ts`: the pigeons know only the court's paving.

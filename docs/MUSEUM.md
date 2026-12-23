@@ -116,6 +116,10 @@ npx tsx scripts/world/check.mjs
 npx tsx scripts/world/roam.mjs 280
 ```
 
+Every room of the plan is lit, and nothing need be named: `scripts/world/stones.mjs` gives the carved room where its carving fits the plan, and
+otherwise a plain one from the plan's own outlines, floors, stairs and openings (run it to see which is which). `bake.mjs --only ring,upper` lights a
+few rooms for a trial, and `scripts/look/baked.mjs` draws them without a browser.
+
 The bake keeps every processor core busy for minutes. The hall's own light takes about 35 minutes on a GitHub machine: push to a branch named
 `look/light…`, or `look/light-whole` for the whole mountain, and fetch the result from the run (`.github/workflows/light.yml`). For one new stand, `scripts/world/bake.mjs --probes` traces only the light where things
 stand.
