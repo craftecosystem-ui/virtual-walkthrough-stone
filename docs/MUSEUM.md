@@ -137,13 +137,15 @@ gathers them and prints what each room weighs beside the limit of 170 MB. `look/
 (one line to a machine) and pictures every room before and after. A new room needs the others' light as well: `look/light-few-corners…` lights all rooms by their corners first.
 `look/light-sizes…` works out no light at all: it lays every room out, fills the map from
 the corners and weighs it, in a few minutes. `look/light-again-weigh…` only counts: `light.mjs --weigh [rooms]` says from the layout what each room will weigh
-and how full its map is (1.74 bytes a point, 0.66 for its coarser copies, 19 a corner of stone, as measured, of which the host sends some 6), and the unit tests run beside it. Fetch the result from the run (`.github/workflows/light.yml`). For one new stand,
+and how full its map is (1.74 bytes a point, 0.66 for its coarser copies, 19 a corner of stone, as measured, of which the host sends about half), and the unit tests run beside it. Fetch the result from the run (`.github/workflows/light.yml`). For one new stand,
 `scripts/world/bake.mjs --probes` traces only the light where things stand.
 
 How a room comes by its light map: `geometry.mjs` lays its patches out flat as it makes them, and `scripts/world/charts.mjs` lays out everything else, so
 any stone will do. Points lie 7 cm apart up to 2.7 m above the room's own floor, 11 cm to 5.6 m, 17 cm above. Pieces that meet share their light along the cut. The browser
 shows a room in the light of its corners until its map is here (`src/stone/engine/carved.ts`); the cleft and the court have theirs before the doors
-open, and a jump waits for the room it lands in. The lightest setting takes maps half as fine, and so does a device that cannot read packed pictures.
+open, and a jump waits for the room it lands in. The stone itself comes by room as well: what is seen from the cleft before the doors open, then every other
+room's, the nearest first and before any light or work. A room is put up in one frame and drawn into the maps of the suns and the rain that are there already.
+Should somebody on a very slow line come to a room before its stone, the picture stays dark and time waits (`engine.raise`, `scripts/look/arrive.mjs`). The lightest setting takes maps half as fine, and so does a device that cannot read packed pictures.
 Every picture lies there in two files: its finest points, and all the coarser copies, which are the lighter setting's whole picture. The others fetch both and put them together.
 
 A stone that stands many times in a room (the hall's pillars) is one model, drawn finer the nearer it is: a room's file exports `REPEATS`

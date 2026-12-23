@@ -35,10 +35,16 @@ const known = () => (fs.existsSync(NOTE) ? JSON.parse(fs.readFileSync(NOTE, 'utf
 /** Rooms whose carving does not fit the plan, or that have none. */
 export const plainOnes = () => { const k = known(), said = process.env.PLAIN?.split(','); const off = new Set(PLACES.filter((z) => said?.includes('all') || said?.includes(z) || k[z] !== shapeOf(z))); for (const [z, by] of Object.entries(CARVED_WITH)) if (off.has(by) && PLACES.includes(z)) off.add(z); return off }
 
+/** Stops at stone that is nowhere: one point that is not a number spoils a room's whole map. */
+export function placed(Z) {
+  for (const [k, c] of Object.entries(Z)) if (Array.isArray(c?.p) && c.p.some((x) => !Number.isFinite(x))) throw new Error(`${k} has stone that is nowhere: a point that is not a number`)
+  return Z
+}
+
 /** Which stone a plain room is cut from: walls, floor. Sandstone and paving if not said. */
 const OF = { marble: [3, 8], workshop: [2, 4], stepwell: [12, 6], cells: [12, 6], moon: [6, 3], quarry: [12, 4], lotus: [12, 4], court: [12, 4], cleft: [0, 4], star: [2, 4], sanctum: [5, 5], terrain: [10, 10] }
 export async function stones() {
-  const plain = plainOnes(), Z = build(plain); if (!plain.size && !Object.values(Z).some((c) => c?.leave)) return Z
+  const plain = plainOnes(), Z = build(plain); if (!plain.size && !Object.values(Z).some((c) => c?.leave)) return placed(Z)
   const file = path.join(import.meta.dirname, 'plain.ts'); if (!fs.existsSync(file)) throw new Error(`the plan gives a new shape to ${[...plain].join(', ')}, and there is no plain.ts to build it from`)
   const { plain: volumes, KIND } = await import(pathToFileURL(file).href), V = volumes(), hide = [], a = (t, k) => V.idx[t * 3 + k] * 3, by = new Map()
   for (let t = 0; t < V.idx.length / 3; t++) {
@@ -54,9 +60,8 @@ export async function stones() {
   }
   mountain(Z.terrain, hide)
   for (const z of PLACES) if (!Z[z]?.verts) throw new Error(`no stone for ${z}`) // a room must never be left out in silence
-  for (const [k, c] of Object.entries(Z)) if (Array.isArray(c?.p) && c.p.some((x) => !Number.isFinite(x))) throw new Error(`${k} has stone that is nowhere: a point that is not a number`)
   Z.towerTop ??= P.MONO.h
-  return Z
+  return placed(Z)
 }
 /** The chunk that holds a room's repeated stones once each where they stand: for shadows, and until the room's own light is here. */
 export const standIn = (room) => (room === 'hall' ? 'pillars' : room + '+')
