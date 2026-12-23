@@ -3,13 +3,10 @@
  * a wall, a vault, a dome. Mouldings are drawn along any line on it with true mitres, panels and arches are laid on it, and each keeps the way its
  * stone faces, so that a moulding goes over a vault as it goes over a wall. Carving (cuts.py, relief.py) lies on what is said to be carved.
  */
-import { proud, TILE } from '../pillar.mjs'
+import { MARKS, proud, SLAB, TILE } from '../pillar.mjs'
 import { sandstone } from './stone.mjs'
 import { cross, hash, len, norm } from './vec.mjs'
 
-/** In place of a sheet’s number: a slab laid by itself; tool marks (light.mjs, shaders.ts). */
-export const SLAB = 1000, MARKS = 1001
-for (const [k, t] of [[20, [2.56, 0.64]], [21, [1.32, 1.1]], [22, [0.62, 1.44]], [23, [0.34, 1.2]], [24, [1.6, 0.44]], [25, [1.5, 1.7]], [26, [1.5, 1.4]]]) TILE[k] = [...t, 'cuts.py']
 /** The bands of sheets 20 and 24: [sheet, from, to, metres tall as cut]. */
 export const BAND = { creeper: [20, 0.005, 0.255, 0.166], leaves: [20, 0.275, 0.465, 0.128], dwarfs: [20, 0.485, 0.715, 0.154], iris: [20, 0.735, 0.855, 0.083], sprigs: [20, 0.875, 0.995, 0.083], rail: [24, 0.01, 0.48, 0.216], railing: [24, 0.52, 0.99, 0.216], petals: [7, 0, 0.21, 0.168], scroll: [7, 0.34, 0.74, 0.32], moulding: [7, 0, 1, 0.8] }
 

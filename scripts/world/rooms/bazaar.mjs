@@ -48,7 +48,7 @@ export function carve(Z) {
   const c = new Chunk('bazaar').mapped()
   floors(c); for (const s of SIDES) side(c, s); ends(c); street(c); crossing(c); passages(c); hung(c)
   settle(c, Z.bazaar.mapped(), at); seats(Z.bazaar, 'bazaar')
-  Z['bazaar+'] = STAND
+  Z['bazaar+'] = STAND; (Z.repeats ??= {}).bazaar = REPEATS
 }
 
 /* ------------------------------------------------------------------ the floor: slabs along the street, a band at the pillars' feet, the crossing laid in rings */
@@ -106,7 +106,7 @@ function shop(c, f, s, x, k, blind) {
   }
   // the eave: a sloping stone, its underside cut in laths, held by three brackets
   { const e = new Face(c, (a, b, d) => [a, b, s * (W - d)]), y = 6.24, w = 2.02, line = worn([[-0.02, -0.02], [-0.02, 0.1], [-0.22, 0.8], [-0.22, 0.87], [-0.12, 0.89], [-0.03, 0.8], [0.26, 0.12], [0.3, 0.12], [0.34, 0.06], [0.42, 0.06], [0.44, -0.02]], 0.014); e.sweep([[x - w, y], [x + w, y]], line, { step: 0.7 })
-    for (const q of [-1, 1]) c.patch((u, v) => { const j = Math.min(line.length - 1, Math.round(u * (line.length - 1))), p = line[j]; return [x + q * w, y + p[0] * v + 0.05 * (1 - v), s * (W - Math.max(0, p[1]) * v)] }, line.length - 1, 1, sandstone, { normal: () => [q, 0, 0] })
+    for (const q of [-1, 1]) c.patch((u, v) => { const j = Math.min(line.length - 1, Math.round(u * (line.length - 1))), p = line[j]; return [x + q * w, y + p[0] * (1 - v) + 0.05 * v, s * (W - Math.max(0, p[1]) * (1 - v))] }, line.length - 1, 1, sandstone, { normal: () => [q, 0, 0] })
     const ribs = 13; for (let i = 0; i < ribs; i++) { const p = x - w + ((i + 0.5) * 2 * w) / ribs, under = new Face(c, (a, b, d) => [a, y - 0.02 - b * 0.288 - d * 0.96, s * (W - 0.1 - b * 0.96 + d * 0.288)]); under.sweep([[p, 0.02], [p, 0.68]], worn([[-0.05, -0.01], [-0.04, 0.03], [0.04, 0.03], [0.05, -0.01]], 0.008), { step: 0.6 }) }
     for (const q of [-1.74, 0, 1.74]) bracket(c, [x + q, q ? 5.2 : 5.96, s * (W - (q ? 0.2 : 0.04))], [0, -s], q ? 1.0 : 0.26, q ? 0.52 : 0.46, 0.18) }
   // the window over it, and its sill
