@@ -82,7 +82,7 @@ for (const [size, view] of Object.entries(SIZES)) {
       const S = () => q.evaluate(() => { const m = window.__museum, v = m?.engine?.visitor.pos; return v ? { x: v.x, z: v.z, tier: m.engine.tier, pinned: m.engine.fixedScale, label: document.querySelector('.ui-quality__label')?.textContent } : null })
       for (const [i, name] of [[1, 'low'], [2, 'medium'], [3, 'high'], [4, 'ultra']]) {
         await q.evaluate(() => { const f = document.querySelector('.ui-hud__fold'); if (f && getComputedStyle(f).display === 'none') document.querySelector('.ui-hud__phone-only[aria-expanded]').click() }); await wait(200); await q.$eval('.ui-quality__btn', (e) => e.click()); await wait(300); await q.evaluate((i) => document.querySelectorAll('.ui-quality:not(.ui-lang):not(.ui-atmos) .ui-quality__opt')[i].click(), i); await wait(700); if (name === 'medium') await shot(q, 'applying')
-        await q.waitForFunction((t) => window.__museum?.engine?.tier === t && window.__museum.store.getState().phase === 'entered', { timeout: 120000, polling: 300 }, name === 'ultra' ? 'high' : name); await wait(1200); const s = await S(); say(s && Math.hypot(s.x - 12, s.z - 24) < 0.6 && s.pinned === (name === 'ultra'), `${name} quality on a ${size}`, JSON.stringify(s))
+        await q.waitForFunction((t) => window.__museum?.engine?.tier === t && window.__museum.store.getState().phase === 'entered', { timeout: 120000, polling: 300 }, name === 'ultra' ? 'high' : name); await wait(1200); const s = await S(); say(s && Math.hypot(s.x - 12, s.z - 24) < 0.6 && s.pinned, `${name} quality on a ${size}`, JSON.stringify(s))
       }
       await shot(q, 'ultra'); await q.close()
     })
