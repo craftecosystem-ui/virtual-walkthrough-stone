@@ -1,8 +1,8 @@
 /**
- * Coarser faces for the works, over the corners of their own files: <work>.steps beside <work>.glb and <work>.full.glb. A scan of half a million faces that stands
+ * Coarser faces for the works, over the corners of their own files: <work>.steps beside <work>.glb and <work>.full.steps beside <work>.full.glb. A scan of half a million faces that stands
  * 300 points tall on the screen shows no more than some 15,000 of them; which list is drawn, the engine picks for every picture, so that no edge moves by half a point.
  *   node scripts/pieces/steps.mjs [work …] [--dir public/pieces]        all works, or those named; those whose files have not changed are left alone
- * A file: length of the head as four bytes, the head as JSON { near, full: for each part of the work
+ * A file: length of the head as four bytes, the head as JSON { near or full: for each part of the work
  * [corners, faces, [error as a share of the work's height, faces, from, bytes] …] },
  * then the lists, packed by meshoptimizer. steps.json says for every work which files its lists belong to, by their size, and by which recipe they were made.
  */
@@ -41,9 +41,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   const argv = process.argv.slice(2), k = argv.indexOf('--dir'), dir = k >= 0 ? argv.splice(k, 2)[1] : path.join(import.meta.dirname, '../../public/pieces'), index = path.join(dir, 'steps.json'), was = fs.existsSync(index) ? JSON.parse(fs.readFileSync(index, 'utf8')) : {}, now = {}; let bytes = 0
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.glb') && !/\.(far|full)\.glb$/.test(x)).sort()) { const id = f.slice(0, -4), files = { near: path.join(dir, f), full: path.join(dir, id + '.full.glb') }, size = [files.near, files.full].map((x) => (fs.existsSync(x) ? fs.statSync(x).size : 0)).concat(RECIPE), own = path.join(dir, id + '.steps')
     if ((argv.length && !argv.includes(id)) || (!argv.length && was[id]?.join() === size.join() && fs.existsSync(own))) { if (was[id]) now[id] = was[id]; continue }
-    const head = {}, parts = []; let from = 0
-    for (const lod of ['near', 'full']) { if (!size[lod === 'near' ? 0 : 1]) continue; head[lod] = (await stepsOf(files[lod], REACH[lod])).map((s) => [s.corners, s.faces, ...s.lists.map(([err, j]) => { const b = MeshoptEncoder.encodeGltfBuffer(new Uint8Array(tidy(j).buffer), j.length, 4, 'TRIANGLES'), row = [err, j.length / 3, from, b.length]; from += b.length; parts.push(b); return row })]) }
-    const h = Buffer.from(JSON.stringify(head)), n = Buffer.alloc(4); n.writeUInt32LE(h.length); fs.writeFileSync(own, Buffer.concat([n, h, ...parts])); now[id] = size; bytes += 4 + h.length + from
-    console.log(id.padEnd(30), ['near', 'full'].map((l) => head[l] && `${l} ${head[l].map((s) => s.slice(1).map((x) => (typeof x === 'number' ? x : x[1])).join(' ')).join(' + ')}`).join('   '), ((4 + h.length + from) / 1e3).toFixed(0) + ' kB') }
+    const head = {}, kb = []
+    for (const lod of ['near', 'full']) { if (!size[lod === 'near' ? 0 : 1]) continue; const parts = []; let from = 0
+      head[lod] = (await stepsOf(files[lod], REACH[lod])).map((s) => [s.corners, s.faces, ...s.lists.map(([err, j]) => { const b = MeshoptEncoder.encodeGltfBuffer(new Uint8Array(tidy(j).buffer), j.length, 4, 'TRIANGLES'), row = [err, j.length / 3, from, b.length]; from += b.length; parts.push(b); return row })])
+      const h = Buffer.from(JSON.stringify({ [lod]: head[lod] })), n = Buffer.alloc(4); n.writeUInt32LE(h.length); fs.writeFileSync(files[lod].replace(/glb$/, 'steps'), Buffer.concat([n, h, ...parts])); kb.push(((4 + h.length + from) / 1e3).toFixed(0)); bytes += 4 + h.length + from }
+    now[id] = size
+    console.log(id.padEnd(30), ['near', 'full'].map((l) => head[l] && `${l} ${head[l].map((s) => s.slice(1).map((x) => (typeof x === 'number' ? x : x[1])).join(' ')).join(' + ')}`).join('   '), kb.join(' + '), 'kB') }
   fs.writeFileSync(index, JSON.stringify(now)); console.log(Object.keys(now).length, 'works,', (bytes / 1e6).toFixed(1), 'MB written')
 }
