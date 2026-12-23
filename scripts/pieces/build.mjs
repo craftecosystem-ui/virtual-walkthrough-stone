@@ -1,14 +1,14 @@
 /**
  * A world piece from its original (the gltf archive, fetch/download.mjs) at all three levels: public/pieces/<id>.full.glb, <id>.glb and <id>.far.glb.
- *   node scripts/pieces/build.mjs <raw dir> [--only id,id] [--out dir] [--log file] [--was dir]      then index-full.mjs, src/stone/content/measure.mjs, winding.mjs
- * full: every triangle up to a million, the photograph at 4096. near: up to 120,000 triangles, 2048. far: about 10,000, 512.
+ *   node scripts/pieces/build.mjs <raw dir> [--team dir] [--only id,id] [--out dir] [--log file] [--was dir]      then index-full.mjs, src/stone/content/measure.mjs, winding.mjs
+ * full: every triangle of the original, never fewer; the photograph at 4096. near: up to 120,000 triangles, 2048. far: about 10,000, 512.
  * Several materials share one level's picture, each by its share of the surface. Pictures are only ever made smaller, never larger than the source's.
  * near carries a normal map drawn from the full mesh (and from the scanner's own normal map where there is one), so the carving that the lighter mesh
  * leaves out still catches the light.
  * CONVENTION, every normal map in public/pieces: green points DOWN the picture (+v), as PIECE_FS reads it, not up as glTF has it. Sources come both ways:
  * green() measures which, and those that point up are turned over. three's own materials (GLTFLoader) need normalScale.y *= -1.
  * --was: a folder with the pieces as they were; the light baked at a vertex of <id>.full.glb is taken over instead of traced again (same mesh, same settings).
- * The workshop's own pieces (team.json) come from reduce, finish and full.mjs as before.
+ * --team: the folder of the workshop's own files (team.json), which are 1024 px at the source; without it those pieces are passed over.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -31,7 +31,8 @@ const ORIENT = read('orient.json'), TRIM = read('trim.json'), TEAM = read('team.
 const RELAY = new Set(['amenhotep', 'amun-horemheb', 'senenmut', 'false-door', 'stone-bowl'])
 /** Pictures whose patches stand on black. */
 const PAD = new Set(['teocalli'])
-const FULL = { tris: 1e6, map: 4096, nrm: 2048, rough: 1024, q: 90, qn: 92 }, NEAR = { tris: 12e4, map: 2048, nrm: 1024, rough: 512, q: 88, qn: 90 }, FAR = { tris: 1e4, map: 512, q: 84 }, FAR_OF = { teocalli: { tris: 24e3, map: 1024 } }
+const FULL = { map: 4096, nrm: 2048, rough: 1024, q: 90, qn: 92 }, NEAR = { tris: 12e4, map: 2048, nrm: 1024, rough: 512, q: 88, qn: 90 }, FAR = { tris: 1e4, map: 512, q: 84 }, FAR_OF = { teocalli: { tris: 24e3, map: 1024 } }
+const fileOf = (pc) => (TEAM[pc.id] ? opt('--team') && path.join(opt('--team'), TEAM[pc.id] + '.glb') : path.join(raw, KEY(pc) + '.zip'))
 sharp.concurrency(1); sharp.cache(false)
 await MeshoptDecoder.ready; await MeshoptEncoder.ready; await MeshoptSimplifier.ready
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder })
@@ -60,7 +61,7 @@ function lighten(doc, tris, error) {
 const put = (doc, m, slot, image) => { const t = image && doc.createTexture().setImage(image).setMimeType('image/webp'); if (t) doc.createExtension(EXTTextureWebP).setRequired(true); m[`set${slot}Texture`](t || null) }
 
 async function build(pc) {
-  const doc = await openSource(io, path.join(raw, KEY(pc) + '.zip')), root = doc.getRoot(); doc.setLogger(new Logger(Logger.Verbosity.ERROR))
+  const doc = await openSource(io, fileOf(pc)), root = doc.getRoot(); doc.setLogger(new Logger(Logger.Verbosity.ERROR))
   // the pictures are taken out first: the mesh is worked on without them
   const pics = new Map()
   for (const m of root.listMaterials()) {
@@ -83,10 +84,11 @@ async function build(pc) {
   const src = prims(doc).filter((p) => p.getAttribute('TEXCOORD_0')).map((p) => { const m = arr(p); return { ...m, name: p.getMaterial()?.getName(), pic: pics.get(p.getMaterial()?.getName()), a3: area3(m), a2: area2(m) } })
   say.px = src.map((x) => x.pic?.map?.size?.join('x')).join(); const sizes = (k) => (x) => x.pic?.[k]?.size
   if (relay) { for (const m of root.listMeshes()) for (const p of m.listPrimitives()) p.setAttribute('TEXCOORD_0', null).setMaterial(root.listMaterials()[0]); await doc.transform(join({ keepNamed: false }), weld()) }
-  const lv = [['full', doc, FULL]], moved = {}; moved.full = lighten(doc, FULL.tris, 0.002)
+  const lv = [['full', doc, FULL]], moved = { full: 0 }
   { const n = cloneDocument(doc), f = cloneDocument(doc), F = { ...FAR, ...FAR_OF[pc.id] }; n.setLogger(doc.getLogger()); f.setLogger(doc.getLogger()); moved.near = lighten(n, NEAR.tris, 0.02); moved.far = lighten(f, F.tris, 0.05); lv.push(['near', n, NEAR], ['far', f, F]) }
 
-  const old = opt('--was') && path.join(opt('--was'), `${pc.id}.full.glb`), before = old && fs.existsSync(old) ? lit(await io.read(old)) : null
+  const old = opt('--was') && path.join(opt('--was'), `${pc.id}.full.glb`), box = getBounds(root.listScenes()[0]); let before = old && fs.existsSync(old) ? lit(await io.read(old)) : null
+  if (before && [...box.min, ...box.max].some((v, i) => Math.abs(v - before.box[i]) > pc.height * 1e-3)) before = null // cut or placed otherwise since
   // the scanner's own normal maps, turned the museum's way up, at twice near's size
   if (!relay) for (const x of src) if (x.pic?.nrm) { const [w, h] = x.pic.nrm.size.map((v) => Math.min(v, 2048)), d = await pixels(x.pic.nrm.image, w, h), g = green(d, w, h); x.green = +g.toFixed(2); if (g > 0.08) for (let i = 1; i < d.length; i += 3) d[i] = 255 - d[i]; x.map = { d, w, h } }
   say.green = src.filter((x) => x.green !== undefined).map((x) => x.green).join()
@@ -148,7 +150,7 @@ async function build(pc) {
   say.kept = kept; return say
 }
 fs.mkdirSync(OUT, { recursive: true })
-for (const pc of ALL.filter((p) => p.source && !TEAM[p.id] && (only.length ? only.includes(p.id) : fs.existsSync(path.join(raw, KEY(p) + '.zip'))))) {
+for (const pc of ALL.filter((p) => fileOf(p) && (only.length ? only.includes(p.id) : fs.existsSync(fileOf(p))))) {
   const t = Date.now()
   try { const s = await build(pc); s.s = Math.round((Date.now() - t) / 1000); console.log(JSON.stringify(s)); if (opt('--log')) fs.appendFileSync(opt('--log'), JSON.stringify(s) + '\n') } catch (e) { console.log(pc.id, 'FAILED', e.stack); process.exitCode = 1 }
 }

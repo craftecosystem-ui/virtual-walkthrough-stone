@@ -1,4 +1,8 @@
 {
+ "nandi": {"note": "Scraps float far from the bull; with them the full model stood smaller and off its plinth.", "islands": 0.002},
+ "dancing-ganesha": {"note": "One loose scrap of 12 triangles.", "islands": 0.002},
+ "lamassu": {"note": "Loose scraps around the figure, none above 0.05 % of its surface.", "islands": 0.002},
+ "yaxchilan-lintel": {"note": "Loose scraps around the slab.", "islands": 0.002},
  "mysore-nandi": {"planes": [[0, 1, 0, 0.035]]},
  "sati-stone": {"planes": [[0, 1, 0, 0.05]]},
  "maithuna-shiva": {"planes": [[0, 1, 0, 0.186]]},

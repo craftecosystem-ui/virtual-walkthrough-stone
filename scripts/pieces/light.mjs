@@ -38,10 +38,10 @@ export function lit(d) {
   for (const [m, p] of P) { M.fromArray(m); const a = p.getAttribute('POSITION'), c = p.getAttribute('COLOR_0'); for (let k = 0; k < a.getCount(); k++, i += 3) { a.getElement(k, e); v.fromArray(e).applyMatrix4(M).toArray(pos, i); c.getElement(k, e); col[i] = e[0]; col[i + 1] = e[1]; col[i + 2] = e[2] } }
   const b = new THREE.Box3().setFromArray(pos), s = b.getSize(v), size = Math.max(s.x, s.y, s.z), near = size / 2e4, cell = near * 2, H = 1 << Math.ceil(Math.log2(n * 2)), head = new Int32Array(H).fill(-1), next = new Int32Array(n), at = (x) => Math.floor(x / cell), hash = (x, y, z) => ((Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) >>> 0) & (H - 1)
   for (let k = 0; k < n; k++) { const q = hash(at(pos[k * 3]), at(pos[k * 3 + 1]), at(pos[k * 3 + 2])); next[k] = head[q]; head[q] = k }
-  return (x, y, z, out) => {
+  return Object.assign((x, y, z, out) => {
     let best = near * near, hit = -1; const X = at(x - near), Y = at(y - near), Z = at(z - near)
     for (let a = 0; a < 2; a++) for (let c = 0; c < 2; c++) for (let f = 0; f < 2; f++) for (let k = head[hash(X + a, Y + c, Z + f)]; k >= 0; k = next[k]) { const l = (pos[k * 3] - x) ** 2 + (pos[k * 3 + 1] - y) ** 2 + (pos[k * 3 + 2] - z) ** 2; if (l < best) { best = l; hit = k } }
     if (hit < 0) return false
     out[0] = col[hit * 3]; out[1] = col[hit * 3 + 1]; out[2] = col[hit * 3 + 2]; return true
-  }
+  }, { box: [...b.min.toArray(), ...b.max.toArray()] })
 }
