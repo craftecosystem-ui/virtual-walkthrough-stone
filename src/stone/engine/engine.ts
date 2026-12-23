@@ -54,7 +54,7 @@ const TIERS: Record<Tier, { dpr: number; sun: number; cube: number; mirror: numb
 /** Exposure of an adapted eye in each room, per hour: stepping out of the dark into the court is meant to dazzle. */
 const EXPO: Record<P.ZoneId, [number, number, number]> = { rim: [1.35, 2.0, 26], cleft: [11, 15, 60], court: [2.3, 2.7, 26], ring: [5.5, 6, 20], upper: [4.5, 5, 22], sanctum: [11, 11, 12], hall: [8.5, 9, 11], nave: [14, 12, 14], marble: [7.2, 7.2, 8], workshop: [9.5, 10, 12], bazaar: [7, 7.5, 9], stepwell: [1.9, 2.5, 22], frieze: [7, 7.5, 10], colossus: [2.1, 2.7, 24], star: [8.5, 8.5, 10] }
 /** The upright box round a wing: a little too large at its corners. */
-function turned(w: P.Wing) { const D = P.SIDE, q = [[D.x0, -D.half], [D.x0, D.half], [D.x1, -D.half], [D.x1, D.half]].map(([a, b]) => P.inWing(w, a, b)), [x, z] = P.inWing(w, (D.x0 + D.x1) / 2), of = (f: (...n: number[]) => number, k: 0 | 1) => f(...q.map((c) => c[k])); return { at: [x, 2.8, z], lo: [of(Math.min, 0), 0, of(Math.min, 1)], hi: [of(Math.max, 0), D.h, of(Math.max, 1)] } }
+function turned(w: P.Wing) { const D = P.SIDE, q = [[D.x0, -D.half], [D.x0, D.half], [D.x1, -D.half], [D.x1, D.half]].map(([a, b]) => P.inWing(w, a, b)), [x, z] = P.inWing(w, (D.x0 + D.x1) / 2), of = (f: (...n: number[]) => number, k: 0 | 1) => f(...q.map((c) => c[k])); return { at: [x, 2.8, z], lo: [of(Math.min, 0), 0, of(Math.min, 1)], hi: [of(Math.max, 0), D.top[w], of(Math.max, 1)] } }
 const CUBES: Partial<Record<P.ZoneId, { at: number[]; lo: number[]; hi: number[] }>> = {
   nave: { at: [P.NAVE.x0 + 26, 3.5, P.NAVE.zc], lo: [P.NAVE.x0, 0, P.NAVE.zc - P.NAVE.half], hi: [P.NAVE.x1, 12.5, P.NAVE.zc + P.NAVE.half] },
   marble: { at: [-60, 3, P.MARBLE.zc], lo: [P.MARBLE.x1, 0, P.MARBLE.zc - P.MARBLE.half], hi: [P.MARBLE.x0, P.MARBLE.h, P.MARBLE.zc + P.MARBLE.half] },
@@ -339,7 +339,7 @@ export class Engine {
     for (const [x, z] of P.HALL.wells) prism([[-h, -h], [h, -h], [h, h], [-h, h]].map(([a, b]) => new V(x + a, y + 1.5, z + b)), P.SUN_DAY, 15, 0, 0.034)
     const g = P.MARBLE
     for (let az = g.a0 + 6; az < g.a1 - 3; az += 7.4) prism([[0, -g.slot], [2.2, -g.slot], [2.2, g.slot], [0, g.slot]].map(([a, b]) => { const [x, z] = polar(P.C1, (g.r0 + g.r1) / 2 + b, az + a / 1.08); return new V(x, g.h + 2, z) }), P.SUN_DAY, 14, 0, 0.014)
-    { const D = P.SIDE; for (const out of [62.4, 66.9, 71.4, 75.9]) prism([[0, -D.sky[2]], [3.7, -D.sky[2]], [3.7, D.sky[2]], [0, D.sky[2]]].map(([a, b]) => { const [x, z] = P.inWing('bazaar', out + a, b); return new V(x, D.h + 1, z) }), P.SUN_DAY, 12.5, 0, 0.022) }
+    for (const [out, left, a, b] of P.WING_SKY.bazaar) prism([[-a, -b], [a, -b], [a, b], [-a, b]].map(([l, m]) => { const [x, z] = P.inWing('bazaar', out + l, left + m); return new V(x, P.marketTop(out, left) + 0.6, z) }), P.SUN_DAY, 12.5, 0, 0.022)
     const circle = (r: number, f: (a: number, b: number) => THREE.Vector3) => [...Array(28)].map((_, i) => { const a = (i / 28) * Math.PI * 2; return f(Math.cos(a) * r, Math.sin(a) * r) })
     prism(circle(2.5, (a, b) => new V(g.domeX + a, 16.6, g.domeZ + b)), P.SUN_DAY, 20, 0, 0.034)
     prism(circle(P.STAR.eye - 0.16, (a, b) => new V(P.STAR.x + a, P.STAR.h + P.STAR.rise + 0.1, P.STAR.zc + b)), P.SUN_DAY, 16.5, 0, 0.034)

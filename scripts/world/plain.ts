@@ -6,7 +6,7 @@
  * rock behind it, so that doors, stairs and shafts open by themselves wherever two spaces meet. No three.js in here.
  */
 import { turning } from '../../src/stone/world/layout'
-import { block, box, disc, outline, polar, type Outline, type Pt, type Shape } from '../../src/stone/world/outline'
+import { azimuth, block, box, disc, outline, polar, type Outline, type Pt, type Shape } from '../../src/stone/world/outline'
 import * as P from '../../src/stone/world/plan'
 
 type High = (x: number, z: number) => number
@@ -14,7 +14,7 @@ type V3 = [number, number, number]
 /** `own`: the zone a triangle belongs to, 'terrain' for the mountain's skin; `kind` is what it is, for the drawing. */
 export interface Plain { /** whether a point is in the open */ air(x: number, y: number, z: number): boolean; pos: Float32Array; idx: Uint32Array; own: string[]; kind: Uint8Array }
 export const KIND = { rock: 0, floor: 1, pillar: 2, skin: 3, tower: 4, bridge: 5, stand: 6, work: 7, water: 8, bench: 9 } as const
-interface Cut { zone: P.ZoneId; out: Outline; lo: High; /** Infinity: open to the sky */ hi: High; /** inside the tower, where the solids of the court do not count */ inner?: boolean; bent?: boolean; kind?: number }
+interface Cut { zone: P.ZoneId; out: Outline; lo: High; /** Infinity: open to the sky */ hi: High; /** inside the tower, where the solids of the court do not count */ inner?: boolean; bent?: boolean; /** its ceilings are laid by themselves: the walls go up to the highest and stop where each begins */ bare?: number; /** one of those ceilings, in this room: no walls where the room has its own */ under?: Outline; kind?: number }
 interface Mass { zone: P.ZoneId; out: Outline; lo: High; hi: High; kind: number; bent?: boolean }
 
 const flat = (v: number): High => () => v, SKY = 400, { C1 } = P
@@ -24,18 +24,17 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
   const put = (zone: P.ZoneId, shape: Shape, lo: number | High, hi: number | High, kind: number = KIND.pillar, bent = false) => mass.push({ zone, out: outline(shape), lo: typeof lo === 'number' ? flat(lo) : lo, hi: typeof hi === 'number' ? flat(hi) : hi, kind, bent })
 
   /* ---------------------------------------------------------------- rooms */
-  const VAULTED = new Set(['nave', 'dome', 'star'])
+  const VAULTED = new Set(['nave', 'dome', 'star', 'bazaar', 'workshop'])
   for (const r of L.rooms) {
     if (r.id === 'flight' || r.id === 'terrace' || r.id === 'bridge') continue // floors of stone in a room's air: below
+    if (r.id.startsWith('balcony')) { const az = +r.id.slice(8), { w, up } = P.portal(az); cut('upper', { k: 'strip', p: polar(C1, 44, az), q: polar(C1, 39, az), w }, P.RING.up, P.RING.up + up); continue }
     const y = r.y ?? 0, lo: High = typeof y === 'function' ? y : flat(y), top = r.h
-    cut(r.zone, r.shape, lo, top === undefined ? SKY : VAULTED.has(r.id) && r.clear ? (x, z) => lo(x, z) + r.clear!(x, z) + (r.id === 'nave' ? 0.4 : 0) : (x, z) => lo(x, z) + top, { inner: r.id === 'sanctum', bent: typeof y === 'function' || VAULTED.has(r.id) })
+    cut(r.zone, r.shape, lo, top === undefined ? SKY : VAULTED.has(r.id) && r.clear ? (x, z) => lo(x, z) + r.clear!(x, z) + (r.id === 'nave' ? 0.4 : 0) : (x, z) => lo(x, z) + top, { inner: r.id === 'sanctum', bare: r.id === 'workshop' || r.id === 'bazaar' ? top : undefined, bent: typeof y === 'function' || VAULTED.has(r.id) })
   }
   for (const s of P.MUSEUM.spaces) if (s.kind === 'door') {
-    const tower = s.id === 'court-sanctum' || s.id.startsWith('tower.'); if (s.id === 'upper-terrace') { cut('upper', { k: 'strip', p: polar(C1, 44, 0), q: polar(C1, 36, 0), w: P.BRIDGE.w }, P.RING.up, P.RING.up + s.h); continue }
+    const tower = s.id === 'court-sanctum' || s.id.startsWith('tower.'); if (s.id === 'balcony-0-terrace') continue
     cut(s.zone, s.out.shape, (x, z) => s.floors(x, z)[0], (x, z) => s.floors(x, z)[0] + Math.min(s.h, 9), { inner: tower })
   }
-  // balconies of the Upper Walk over the doors of the Ambulatory, behind a low wall
-  for (const az of P.OPEN_POINTS) { const { w, up, r } = P.portal(az); cut('upper', { k: 'strip', p: polar(C1, r - 0.6, az), q: polar(C1, 44, az), w }, P.RING.up + 1.1, P.RING.up + up) }
   // the Nave's round window, through the outer wall of the Upper Walk
   { const { zc, windowY: y, windowR: R, x0 } = P.NAVE, h = (z: number) => Math.sqrt(Math.max(0, R * R - (z - zc) ** 2)), from = C1[0] + Math.sqrt(P.RING.r1 ** 2 - (zc + R - C1[1]) ** 2) - 0.1; cut('nave', box(from, zc - R, x0 + 0.2, zc + R), (_, z) => y - h(z), (_, z) => y + h(z), { bent: true }) }
 
@@ -43,7 +42,16 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
   const shaft = (zone: P.ZoneId, shape: Shape, from: number) => cut(zone, shape, from, SKY)
   for (const [x, z] of P.HALL.wells) shaft('hall', block(x, z, P.HALL.wellHalf), P.HALL.h - 0.1)
   { const m = (P.MARBLE.r0 + P.MARBLE.r1) / 2; shaft('marble', { k: 'sector', c: C1, r0: m - P.MARBLE.slot, r1: m + P.MARBLE.slot, a0: P.MARBLE.a0 + 3, a1: P.MARBLE.a1 - 12 }, P.MARBLE.h - 0.1) }
-  for (const w of ['workshop', 'bazaar'] as const) for (const k of [-1, 0, 1]) { const [m, step, a, b] = P.SIDE.sky; shaft(w, { k: 'strip', p: P.inWing(w, m + k * step - a), q: P.inWing(w, m + k * step + a), w: 2 * b }, P.SIDE.h - 0.1) }
+  for (const w of ['workshop', 'bazaar'] as const) for (const [out, left, a, b] of P.WING_SKY[w]) shaft(w, { k: 'strip', p: P.inWing(w, out - a, left), q: P.inWing(w, out + a, left), w: 2 * b }, w === 'workshop' ? P.quarryTop(out, left) - 0.1 : P.marketTop(out, left) - 0.4)
+  // the ceilings of the wings, each by itself, so that the rock between two of them is cut upright: the quarry's bed by bed; the market's bays, its street and the dome of its crossing
+  const roof = (w: 'workshop' | 'bazaar', a: number, b: number, l: number, r: number, hi: High, lo: number, but: (x: number, z: number) => boolean = () => false, bent = false) => {
+    const o = outline(L.rooms.find((q) => q.id === w)!.shape), q = outline({ k: 'poly', p: ([[a, l], [b, l], [b, r], [a, r]] as const).map(([x, z]) => P.inWing(w, x, z)) }); cuts.push({ zone: w, out: { ...q, holds: (x, z, m) => q.holds(x, z, m) && o.holds(x, z) && !but(x, z) }, lo: flat(lo), hi, bent, under: o })
+  }
+  for (const [a, b, l, r, h] of P.CUTS) roof('workshop', a, b, l, r, flat(h), P.LOWEST - 0.4)
+  { const { half, bay, mid, cross } = P.STREET, S = P.SIDE, top: High = (x, z) => P.marketTop(...P.ofWing('bazaar', x, z)), oct = outline({ k: 'poly', p: [...Array(8)].map((_, k): Pt => { const a = ((k + 0.5) * Math.PI) / 4, q = cross / Math.cos(Math.PI / 8); return P.inWing('bazaar', mid + q * Math.cos(a), q * Math.sin(a)) }) })
+    for (const k of [-1, 1]) for (const [a, b] of [[S.x0, mid], [mid, S.x1]]) roof('bazaar', a, b, k > 0 ? half : -9, k > 0 ? 9 : -half, flat(bay), bay - 0.5, (x, z) => oct.holds(x, z))
+    for (const [a, b] of [[S.x0, mid], [mid, S.x1]]) roof('bazaar', a, b, -half, half, top, bay - 0.5, (x, z) => oct.holds(x, z), true)
+    cuts.push({ zone: 'bazaar', out: oct, lo: flat(bay - 0.5), hi: top, bent: true, under: outline(L.rooms.find((q) => q.id === 'bazaar')!.shape) }) }
   { const [x, a, b] = P.FRIEZE.sky; shaft('frieze', block(x, P.FRIEZE.zc, a, b), P.FRIEZE.h - 0.1) }
   shaft('star', disc(P.STAR.x, P.STAR.zc, P.STAR.eye), P.STAR.h + P.STAR.rise * 0.7 - 0.3); cut('colossus', box(P.COLOSSUS.x1 - 0.2, P.COLOSSUS.zc - P.COLOSSUS.niche, P.COLOSSUS.back, P.COLOSSUS.zc + P.COLOSSUS.niche), 0, P.COLOSSUS.nicheH)
 
@@ -55,11 +63,34 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
   /* ------------------------------------------------------------- what stands */
   put('court', { k: 'poly', p: P.moat(M.moatIn) }, M.bed, 0, KIND.floor)
   for (const [half, y0, y1] of [[M.half, 0, 13.7], [7.4, 13.7, 21.7], [5.5, 21.7, 28], [2.6, 28, M.h]] as const) put('court', block(0, M.z, half), y0, y1, KIND.tower)
-  const B = P.BRIDGE, deck: High = (_, z) => { const a = C1[1] - P.RING.r0, b = C1[1] - B.ledge; return B.y0 + (B.y1 - B.y0) * Math.max(0, Math.min(1, (z - a) / (b - a))) }, under: High = (x, z) => deck(x, z) - 0.9
+  const B = P.BRIDGE, deck: High = (_, z) => { const a = C1[1] - B.from, b = C1[1] - B.ledge; return B.y0 + (B.y1 - B.y0) * Math.max(0, Math.min(1, (z - a) / (b - a))) }, under: High = (x, z) => deck(x, z) - B.deck
+  /** A pierced parapet along a line: a foot, a rail, and a post at every step. */
+  const rail = (zone: P.ZoneId, a: Pt, b: Pt, y: High, kind: number, step = 0.42, tall = 0.95) => {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.2) return; const n = Math.max(1, Math.round(l / step)), u: Pt = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], line: Shape = { k: 'strip', p: a, q: b, w: 0.17 }
+    put(zone, line, (x, z) => y(x, z) - 0.02, (x, z) => y(x, z) + 0.14, kind, true); put(zone, line, (x, z) => y(x, z) + tall - 0.13, (x, z) => y(x, z) + tall, kind, true)
+    for (let i = 0; i <= n; i++) { const x = a[0] + ((b[0] - a[0]) * i) / n, z = a[1] + ((b[1] - a[1]) * i) / n, h = i % 4 ? 0.055 : 0.085; put(zone, { k: 'strip', p: [x - u[0] * h, z - u[1] * h], q: [x + u[0] * h, z + u[1] * h], w: 0.12 }, (q, w) => y(q, w) + 0.13, (q, w) => y(q, w) + tall - 0.12, kind) }
+  }
+  const up = flat(P.RING.up), into = (p: Pt, d: number): Pt => polar(C1, Math.hypot(p[0] - C1[0], p[1] - C1[1]) + d, azimuth(C1, p))
+  for (const az of P.FOLDS) {
+    const { edge, pillars } = P.fold(az); for (let i = 1; i < edge.length; i++) rail('upper', into(edge[i - 1], 0.14), into(edge[i], 0.14), up, KIND.bridge)
+    for (const [x, z] of pillars) put('upper', disc(x, z, 0.24), P.RING.up, P.RING.up + 5.1, KIND.pillar)
+    if (P.PROWS.includes(az)) { const nose = edge.slice(1, -1); put('upper', { k: 'poly', p: [...nose, polar(C1, 36.8, az)] }, P.RING.up - 0.4, P.RING.up, KIND.bridge); put('upper', { k: 'poly', p: [...nose.map((p) => into(p, -0.25)), polar(C1, 36.8, az)] }, P.RING.up + 4.5, P.RING.up + 4.75, KIND.bridge); for (const p of [nose[1], nose[4]]) put('upper', disc(...into(p, 0.2), 0.11), P.RING.up, P.RING.up + 4.55, KIND.bridge) }
+  }
+  for (const { edge: [a, b] } of P.WINDOWS) rail('upper', into(a, 0.14), into(b, 0.14), up, KIND.bridge)
+  for (const az of P.OPEN_POINTS) {
+    const { edge, out, posts } = P.balcony(az), { up: top } = P.portal(az); put('upper', { k: 'poly', p: out }, P.RING.up - 0.4, P.RING.up, KIND.bridge); put('upper', { k: 'poly', p: out.map((p) => into(p, -0.2)) }, P.RING.up + top - 0.5, P.RING.up + top - 0.28, KIND.bridge)
+    for (const [x, z] of posts) put('upper', disc(x, z, 0.12), P.RING.up, P.RING.up + top - 0.45, KIND.bridge)
+    for (let i = 1; i < edge.length; i++) { const a = into(edge[i - 1], 0.1), b = into(edge[i], 0.1); if (az === 0 && i === 3) for (const s of [-1, 1]) rail('upper', [s * (B.w / 2 + 0.1), a[1]], s < 0 ? a : b, up, KIND.bridge); else rail('upper', a, b, up, KIND.bridge) }
+  }
   put('upper', block(...C1, B.ledge), B.y1 - 0.8, B.y1, KIND.tower) // the terrace on the tower
-  { const z0 = C1[1] - 42.3, z1 = C1[1] - B.ledge, w = B.w / 2 + 0.3; put('upper', box(-w, z0, w, z1), under, deck, KIND.bridge, true); for (const s of [-1, 1]) put('upper', box(s * (w - 0.15) - 0.15, z0, s * (w - 0.15) + 0.15, z1), deck, (x, z) => deck(x, z) + 1.05, KIND.bridge, true) }
+  { const z0 = C1[1] - B.from - 0.3, z1 = C1[1] - B.ledge, w = B.w / 2 + 0.14; put('upper', box(-w, z0, w, z1), under, deck, KIND.bridge, true); for (const s of [-1, 1]) rail('upper', [s * (w - 0.09), z0 + 0.3], [s * (w - 0.09), z1], deck, KIND.bridge) }
   for (const s of [[-B.ledge, -B.ledge, B.ledge, -B.ledge + 0.3], [-B.ledge, B.ledge - 0.3, B.ledge, B.ledge], [-B.ledge, -B.ledge, -B.ledge + 0.3, B.ledge], [B.ledge - 0.3, -B.ledge, B.ledge, B.ledge]]) for (const [a, b] of s[1] === -B.ledge && s[3] < 0 ? [[s[0], -B.w / 2 - 0.3], [B.w / 2 + 0.3, s[2]]] : [[s[0], s[2]]]) put('upper', box(a, C1[1] + s[1], b, C1[1] + s[3]), B.y1, B.y1 + 1.05, KIND.tower)
-  for (const z of B.piers) put('court', block(0, z, ...B.pier), 0, (x, q) => under(x, q) + 0.05, KIND.bridge)
+  for (const z of B.piers) { // slender piers, with brackets that reach out under the deck
+    put('court', block(0, z, ...B.pier), P.MONO.bed, (x, q) => under(x, q) + 0.02, KIND.bridge); put('court', block(0, z, 0.62, 0.55), 0, 0.5, KIND.bridge)
+    for (const [k, d] of [[0.9, 0.95], [1.7, 0.62], [2.5, 0.3]] as const) put('court', block(0, z, 0.5, k), (x, q) => under(x, q) - d, (x, q) => under(x, q) + 0.02, KIND.bridge, true)
+  }
+  for (const [x, z] of P.MARKET_POSTS) put('bazaar', disc(x, z, 0.24), 0, 5.2)
+  for (const k of [-1, 1]) for (const [i, [a, h]] of P.STEPS.entries()) { const b = P.STEPS[i + 1]?.[0] ?? 13; put('workshop', { k: 'poly', p: ([[P.SIDE.x0, a], [P.SIDE.x1 + 1, a], [P.SIDE.x1 + 1, b], [P.SIDE.x0, b]] as const).map(([x, z]) => P.inWing('workshop', x, k * z)) }, 0, h, KIND.pillar) }
   put('court', box(-M.bridge, M.z + M.half, M.bridge, M.z + M.moatOut * Math.SQRT2 + 1), -0.7, 0, KIND.floor)
   { const f = L.rooms.find((r) => r.id === 'flight')!; put('stepwell', f.shape, W.bed, f.y as High, KIND.floor, true) }
   for (const [x, z] of P.PILLARS) put('hall', block(x, z, 0.75), 0, P.HALL.h, KIND.pillar)
@@ -117,8 +148,8 @@ export function plain({ leaf = 0.05 }: { /** the finest tile, metres */ leaf?: n
   for (const c of cuts) {
     const mine = (x: number, y: number, z: number) => c.inner || !inMass(x, y, z)
     sheet(c.out, c.lo, !!c.bent, ([x, y, z]) => mine(x, y + E, z) && !air(x, y - E, z), UP, c.zone, KIND.floor)
-    sheet(c.out, c.hi, !!c.bent, ([x, y, z]) => y < SKY && mine(x, y - E, z) && !air(x, y + E, z), DOWN, c.zone, KIND.rock)
-    wall(c.out, c.lo, (x, z, u, v) => { const top = c.hi(x - u * E, z - v * E); return top >= SKY ? skin(x + u * 0.05, z + v * 0.05) : top }, !!c.bent, 1, ([x, y, z], o) => mine(2 * x - o[0], y, 2 * z - o[2]) && !air(o[0], y, o[2]), c.zone, KIND.rock)
+    if (!c.bare) sheet(c.out, c.hi, !!c.bent, ([x, y, z]) => y < SKY && mine(x, y - E, z) && !air(x, y + E, z), DOWN, c.zone, KIND.rock)
+    wall(c.out, c.lo, (x, z, u, v) => { if (c.bare) return c.bare; const top = c.hi(x - u * E, z - v * E); return top >= SKY ? skin(x + u * 0.05, z + v * 0.05) : top }, !!c.bent, 1, ([x, y, z], o) => (!c.bare || y < c.hi(2 * x - o[0], 2 * z - o[2])) && (!c.under || c.under.holds(o[0], o[2], -0.02)) && mine(2 * x - o[0], y, 2 * z - o[2]) && !air(o[0], y, o[2]), c.zone, KIND.rock)
   }
   for (const m of mass) {
     const free = (x: number, y: number, z: number) => air(x, y, z) && !inMass(x, y, z, m), hollow = (x: number, y: number, z: number) => air(x, y, z) // inside the tower are rooms of its own

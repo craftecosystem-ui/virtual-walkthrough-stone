@@ -4,7 +4,7 @@
  * so an open court comes out dry and a sealed nave rings, without anyone deciding it. No DOM, no Web Audio.
  */
 import { azimuth, polar, starPoints } from '../world/outline'
-import { C1, CLEFT, COLOSSUS, COURT, FRIEZE, HALL, inWing, MARBLE, MONO, NAVE, OPEN_POINTS, PILLARS, portal, RIM, RING, SIDE, STAIRS, STAR, WELL, cleftHalf, cleftX, MEANT, mountainY, type ZoneId } from '../world/plan'
+import { C1, CLEFT, COLOSSUS, COURT, fold, FOLDS, FRIEZE, HALL, inWing, MARBLE, MONO, NAVE, OPEN_POINTS, PILLARS, portal, RIM, RING, SIDE, STAIRS, STAR, STREET, WELL, WING_SKY, cleftHalf, cleftX, MEANT, mountainY, type ZoneId } from '../world/plan'
 
 export type RoomId = ZoneId | 'rotunda'
 export const BANDS = [125, 250, 500, 1000, 2000, 4000] as const
@@ -37,12 +37,14 @@ export interface Room {
 }
 const F = (skin: Skin, hole = 0, area = 1) => ({ skin, open: Math.min(1, hole / area) })
 
+/** How wide a bay of the Upper Walk opens to the court. */
+const wideOf = (az: number) => { const { edge } = fold(az); return edge.reduce((l, p, i) => (i ? l + Math.hypot(p[0] - edge[i - 1][0], p[1] - edge[i - 1][1]) : 0), 0) }
 export function rooms(): Room[] {
   let w = 0, h = 0, n = 0
   for (let z = CLEFT.end + 2; z < CLEFT.z0 - 14; z += 2, n++) { w += 2 * cleftHalf(z); h += mountainY(cleftX(z) + cleftHalf(z) + 2, z) - MEANT.groundY(0, z) }
   w /= n; h /= n
   const star = starPoints(C1, COURT.r, COURT.turns), cx = Math.sqrt(Math.abs(star.reduce((a, [x, z], i) => { const [u, v] = star[(i + 1) % star.length]; return a + x * v - u * z }, 0)) / 2), side = cx * COURT.wall
-  const L = CLEFT.z0 - CLEFT.end, below = OPEN_POINTS.reduce((a, az) => a + portal(az).w * portal(az).h, 0), above = OPEN_POINTS.reduce((a, az) => a + portal(az).w * portal(az).up, 0), round = Math.PI * (RING.r0 + RING.r1), rw = RING.r1 - RING.r0, hx = 2 * HALL.x, hz = HALL.z0 - HALL.z1
+  const L = CLEFT.z0 - CLEFT.end, below = OPEN_POINTS.reduce((a, az) => a + portal(az).w * portal(az).h, 0), above = OPEN_POINTS.reduce((a, az) => a + portal(az).w * portal(az).up, 0) + FOLDS.reduce((a, az) => a + wideOf(az) * 4.6, 0), round = Math.PI * (RING.r0 + RING.r1), rw = RING.r1 - RING.r0, hx = 2 * HALL.x, hz = HALL.z0 - HALL.z1
   const nl = NAVE.x1 - NAVE.x0, nw = 2 * NAVE.half, nh = NAVE.spring + (NAVE.col * Math.PI) / 4 // the barrel's mean height
   const ml = (((MARBLE.a1 - MARBLE.a0) * Math.PI) / 180) * ((MARBLE.r0 + MARBLE.r1) / 2), mw = MARBLE.r1 - MARBLE.r0, rs = Math.sqrt(Math.PI) * MARBLE.domeR, rh = MARBLE.h + MARBLE.domeR * (2 / 3)
   const ww = 2 * WELL.half, wh = WELL.wall + (WELL.tiers * WELL.tierH) / 3
@@ -57,7 +59,7 @@ export function rooms(): Room[] {
     { id: 'hall', size: [hx, HALL.h, hz], faces: [F('rough', 20, hz * HALL.h), F('rough', 20, hz * HALL.h), F('polished'), F('rough', HALL.wells.length * (2 * HALL.wellHalf) ** 2, hx * hz), F('rough', 42, hx * HALL.h), F('rough', 70, hx * HALL.h)], rough: 0.4, clutter: (hx * hz) / (PILLARS.length * 2.1 * 1.27), carved: 1.35 },
     { id: 'nave', size: [nl, nh, nw], faces: [F('rough', 20 + Math.PI * NAVE.windowR ** 2, nw * nh), F('rough'), F('polished'), F('rough'), F('rough'), F('rough')], rough: 0.35, clutter: (nl * nw) / (28 * 1.24), carved: 1.35 },
     { id: 'marble', size: [ml, MARBLE.h, mw], faces: [F('polished', 1), F('polished', 30, mw * MARBLE.h), F('polished'), F('polished', MARBLE.slot * ml, ml * mw), F('polished'), F('polished')], rough: 0.2, clutter: 60, carved: 1.1 },
-    ...(['workshop', 'bazaar'] as const).map((id): Room => { const l = SIDE.x1 - SIDE.x0, w = 2 * SIDE.half, d = 2 * SIDE.door * SIDE.doorH, skin = id === 'bazaar' ? 'polished' : 'rough'; return { id, size: [l, SIDE.h, w], faces: [F(skin, d, w * SIDE.h), F(skin), F('rough'), F('rough', 4 * SIDE.sky[1] * SIDE.sky[2], l * w), F(skin), F(skin)], rough: id === 'bazaar' ? 0.3 : 0.7, clutter: 45, carved: 1.2 } }),
+    ...(['workshop', 'bazaar'] as const).map((id): Room => { const l = SIDE.x1 - SIDE.x0, w = 2 * SIDE.half, h = id === 'bazaar' ? STREET.spring + STREET.rise : 8.8, sky = WING_SKY[id].reduce((a, [, , p, q]) => a + 4 * p * q, 0), d = 2 * SIDE.door * SIDE.doorH, skin = id === 'bazaar' ? 'polished' : 'rough'; return { id, size: [l, h, w], faces: [F(skin, d, w * h), F(skin), F('rough'), F('rough', sky, l * w), F(skin), F(skin)], rough: id === 'bazaar' ? 0.3 : 0.7, clutter: 45, carved: 1.2 } }),
     { id: 'rotunda', size: [rs, rh, rs], faces: [F('polished'), F('polished', mw * MARBLE.h, rs * rh), F('polished'), F('polished', 7, rs * rs), F('polished'), F('polished')], rough: 0.25, clutter: 80, carved: 1.15 },
     { id: 'stepwell', size: [ww, wh, ww], faces: [F('rough'), F('rough'), F('water'), F('open', 1), F('rough'), F('rough', 42, ww * wh)], rough: 0.8, clutter: 0, carved: 1.3 },
     { id: 'frieze', size: [FRIEZE.x1 - FRIEZE.x0, FRIEZE.h, 2 * FRIEZE.half], faces: [F('rough', 2 * FRIEZE.door * FRIEZE.doorH, 2 * FRIEZE.half * FRIEZE.h), F('rough', 2 * FRIEZE.gate * FRIEZE.gateH, 2 * FRIEZE.half * FRIEZE.h), F('polished'), F('rough', 4 * FRIEZE.sky[1] * FRIEZE.sky[2], (FRIEZE.x1 - FRIEZE.x0) * 2 * FRIEZE.half), F('rough'), F('rough')], rough: 0.55, clutter: 90, carved: 1.5 },
@@ -145,6 +147,7 @@ export const PORTALS: Portal[] = [
   gate('cleft', 'ring', [0, CLEFT.end], NORTH, 2.6, 26),
   gate('court', 'sanctum', [0, MONO.z + MONO.half - 2], NORTH, 2, 2 * MONO.doorW * MONO.doorH),
   ...OPEN_POINTS.flatMap((az) => { const q = portal(az); return [gate('court', 'ring', polar(C1, 42, az), out(az), q.h / 2, q.w * q.h), gate('court', 'upper', polar(C1, 42, az), out(az), q.up / 2, q.w * q.up, RING.up)] }),
+  ...FOLDS.map((az) => gate('court', 'upper', polar(C1, 37.2, az), out(az), 2, wideOf(az) * 4.6, RING.up)),
   ...STAIRS.filter((s) => s.a === 'ring').map((s) => gate('ring', 'upper', s.c, out(azimuth(C1, s.c)), RING.up / 2, 2.5)),
   gate('ring', 'hall', [0, (HALL.z0 + C1[1] - RING.r1) / 2], NORTH, 2.6, 42),
   gate('hall', 'stepwell', [0, (HALL.z1 + WELL.zc + WELL.half) / 2], NORTH, 3, 42),
