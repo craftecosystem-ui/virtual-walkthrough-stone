@@ -136,6 +136,15 @@ for (const { pts } of edges()) for (const [x0, z0, a, b] of pts) { const q = rnd
     for (let k = 0, m = 1 + Math.floor((q.d < 14 ? 5 : q.d < 26 ? 2.5 : 1) * r()); k < m; k++) { const o = 0.75 + 0.6 * s + 1.3 * r() ** 1.6, t = (r() - 0.5) * wide * 1.6, x = q.x + q.n[0] * o - q.n[1] * t, z = q.z + q.n[1] * o + q.n[0] * t, g = 0.09 + 0.34 * r() ** 2.6 * (0.5 + s); if (P.underSky(x, z, 0.6) || wild(x, z) < 0.3) continue; put(rocks[Math.floor(r() * 3)], 'out', x, Math.min(skinAt(x, z), skinAt(x + 0.2, z), skinAt(x, z + 0.2), skinAt(x - 0.2, z), skinAt(x, z - 0.2)) - 0.1 * g, z, g, r() * 6.283, (r() - 0.5) * 1.1) }
   }
   console.log('faces of rock round the terrace', set.length) }
+// the flanks of the crag either side of the fall, seen from all over the stepwell: so steep that the skin hangs there like a curtain, and beds of real cliff stand out of it, one over another
+{ let own = 3307; const r = () => { own = (own * 16807) % 2147483647; return own / 2147483647 }, F = P.FALL, e = 0.8, all = [], set = []
+  for (let x = -78; x <= 78; x += 0.6) for (let z = F.z - 34; z <= F.z + 26; z += 0.6) {
+    if (Math.abs(x) < 21 || P.underSky(x, z, 0.3)) continue; const y = skinAt(x, z), a = (skinAt(x + e, z) - skinAt(x - e, z)) / (2 * e), b = (skinAt(x, z + e) - skinAt(x, z - e)) / (2 * e), s = Math.hypot(a, b); if (s < 1.7 || y < 17 || -b < 0.1 * s) continue // only what looks towards the well
+    all.push({ x, y, z, n: [-a / s, -b / s], s: r() })
+  }
+  all.sort((p, q) => p.s - q.s)
+  for (const q of all) { const s = 1.15 + 0.85 * r(), R = 4.1 * s; if (set.some((o) => Math.hypot(o.x - q.x, 1.5 * (o.y - q.y), o.z - q.z) < 0.72 * (R + o.R)) || (q.y - 2.3 * s < 16 && P.underSky(q.x + q.n[0] * 1.5, q.z + q.n[1] * 1.5, 0.5))) continue; set.push({ ...q, R }); put('namaqualand_cliff_01', 'out', q.x + q.n[0] * 0.35 * s, q.y - 2.3 * s, q.z + q.n[1] * 0.35 * s, s, Math.atan2(q.n[0], q.n[1]) + 0.4 * (r() - 0.5), 0.1 * (r() - 0.6)) }
+  console.log('cliffs on the flanks of the crag', set.length, 'of', all.length) }
 // outcrops: the shoulders of the crag, and either side of the way in
 for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { const x = s * (41 + k * 13 + 4 * rnd()), z = W.zc - W.half - 3 - 48 * Math.min(1, k / 4.2) ** 1.3 - 3 * rnd(); put('namaqualand_cliff_02', 'out', x, landY(x, z + 6) - 2.5, z, 1.5 + 0.8 * rnd(), s * (-0.5 - 0.25 * rnd())) ; put('namaqualand_cliff_01', 'out', x + s * 7, landY(x + s * 7, z + 9) - 1, z + 5, 1.3 + 0.8 * rnd(), s * -0.6) }
 for (const s of [-1, 1]) for (let k = 0; k < 9; k++) { const x = s * (35 + (k % 3) * 10 + 3 * rnd()), z = W.zc - W.half - 1 - (k % 3) * 3.2 - Math.floor(k / 3) * 3.5; put(k & 1 ? 'namaqualand_cliff_02' : 'namaqualand_cliff_01', 'out', x, 15 + Math.floor(k / 3) * 9.5 - (k % 3) * 2.5, z, (k & 1 ? 1.5 : 2.6) + 0.5 * rnd(), s * (-0.25 - 0.5 * rnd())) }
