@@ -1,0 +1,40 @@
+# Photographs the live museum for the landing page, on a Mac runner with a graphics chip. Started by hand:
+#   gh workflow run pictures.yml -f only=hero-day,film
+# The pictures come back as an artifact, to be looked at before they are committed.
+name: pictures
+
+on:
+  workflow_dispatch:
+    inputs:
+      base: { description: address, default: 'https://carved-mountain.vercel.app' }
+
+permissions:
+  contents: read
+
+jobs:
+  take:
+    name: ${{ matrix.part }}
+    runs-on: macos-15
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: rooms, only: 'hero-day,hero-gold,hero-night,hero-day-tall,hero-gold-tall,hero-night-tall,cleft,court,hall,nave,marble,stepwell,workshop,bazaar,sanctum,rim,f-photo,lamp' }
+          - { part: panels, only: 'f-walk,f-piece,f-hindi,f-making,f-game,f-passport,f-swim,f-film' }
+          - { part: film, only: film }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - if: matrix.part == 'film'
+        run: brew install ffmpeg
+      - run: node docs/tools/capture-landing.mjs "${{ inputs.base }}" "${{ matrix.only }}"
+        env:
+          CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+      - run: mkdir -p new && find public/brand/landing app -newer package-lock.json -type f \( -name '*.webp' -o -name '*.webm' -o -name '*.mp4' -o -name '*-image.jpg' \) -exec cp {} new/ \;
+        if: always()
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'landing-${{ matrix.part }}', path: new, retention-days: 7 }

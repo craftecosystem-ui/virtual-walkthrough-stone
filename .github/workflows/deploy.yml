@@ -96,6 +96,6 @@ jobs:
           echo "::error::the live site never reported commit ${{ github.sha }} on postgres. Last answer: $body"; exit 1
       - name: every page answers, and the sculptures arrive
         run: |
-          for p in / /gallery /bazaar /credits /guide /makers /admin /api/market /api/content; do curl -fsS --retry 3 -o /dev/null -w "%{http_code} %{time_total}s $p\n" "$SITE$p"; done
+          for p in / /gallery /bazaar /credits /guide /admin /api/market /api/content; do curl -fsS --retry 3 -o /dev/null -w "%{http_code} %{time_total}s $p\n" "$SITE$p"; done
           curl -fsSL -H "Origin: $SITE" -o /tmp/piece.glb -w "%{http_code} %{size_download} %{url_effective}\n" "$SITE/pieces/durga.far.glb"
           head -c4 /tmp/piece.glb | grep -q glTF

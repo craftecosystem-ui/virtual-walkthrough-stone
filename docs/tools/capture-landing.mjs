@@ -1,8 +1,11 @@
 /**
  * Photographs the museum for the landing page, the share image and the app icon.
  *   node docs/tools/capture-landing.mjs http://localhost:3100 [only,these]
- * Needs a running production build. Set CHROME_PATH if Chrome is somewhere unusual. About a minute.
+ *   node docs/tools/capture-landing.mjs <address> film     only the opening film (needs ffmpeg)
+ * The `pictures` workflow runs it on GitHub against the live museum. Writes app/landing/captured.json as well.
+ * Set CHROME_PATH if Chrome is somewhere unusual.
  */
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import puppeteer from 'puppeteer-core'
 import sharp from 'sharp'
@@ -16,10 +19,12 @@ const SHOTS = [
   ['cleft', 'day', { eye: [4.72, 2.72, 66], look: [0.72, 7.01, 46] }, 1600, 900], ['court', 'gold', { eye: [22, 2.2, 30], look: [-3, 11, -8] }, 1600, 900],
   ['hall', 'day', { eye: [0, 1.9, -49], look: [0, 4.2, -78] }, 1600, 900], ['nave', 'gold', { eye: [44, 2, -4], look: [90, 5.4, -4] }, 1600, 900],
   ['marble', 'day', { eye: [-46, 1.9, -4], look: [-100, 4.6, -4] }, 1600, 900], ['stepwell', 'day', { eye: [7, 2.2, -109], look: [-1, 10, -170] }, 1600, 900],
+  ['sanctum', 'day', { eye: [0, 1.75, 1.9], look: [0, 1.7, -3] }, 1600, 900], ['rim', 'gold', { eye: [22, 45.2, 52], look: [2, 24, -12] }, 1600, 900],
+  ['f-photo', 'gold', { eye: [-7, 0.6, 24.5], look: [6, 9, -10] }, 1600, 1000],
   ['workshop', 'day', { eye: [42.5, 2, 21.5], look: [66, 2.2, 15.5] }, 1600, 900], ['bazaar', 'day', { eye: [-42.5, 2, 21], look: [-70, 2.6, 17.5] }, 1600, 900],
 ]
 fs.mkdirSync(out, { recursive: true })
-const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'], defaultViewport: { width: 1920, height: 1080 } })
+const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: [...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist'], defaultViewport: { width: 1920, height: 1080 } })
 try {
   const page = await browser.newPage(); page.on('pageerror', (e) => console.log('page error', e.message))
   await page.goto(`${base}/gallery?autostart&noarrival&shots&quality=${process.env.TIER ?? 'medium'}`); await page.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 60000 })
@@ -35,6 +40,31 @@ try {
     const raw = await save(name, data, w); console.log(name, Date.now() - t, 'ms')
     if (name === 'hero-day') { await sharp(raw).resize(1200, 630, { fit: 'cover', position: 'top' }).jpeg({ quality: 86 }).toFile('app/opengraph-image.jpg'); fs.copyFileSync('app/opengraph-image.jpg', 'app/twitter-image.jpg') }
   }
+  // with the museum's own panels over the picture
+  const UI = [['f-walk', '?at=9,33,-22,6&hour=gold'], ['f-piece', '?hour=day#object=pala-vishnu'], ['f-hindi', '?hour=day&lang=hi#object=durga'], ['f-making', '?hour=day#do=making-figure', 'e'], ['f-game', '?hour=day#do=game-inlay', 'e'], ['f-passport', '?hour=day#zone=court', 'k'], ['f-swim', '?hour=day', 'swim'], ['f-film', '?hour=day&tour', 'film']]
+  for (const [name, link, act] of UI) {
+    if (only && !only.includes(name)) continue
+    const q = await browser.newPage(); await q.setViewport({ width: 1440, height: 900 }); q.on('pageerror', (e) => console.log(name, 'page error', e.message))
+    const [a, h = ''] = link.split('#'); await q.goto(`${base}/gallery${a}&autostart&noarrival&nolive&noanalytics&quality=${process.env.TIER ?? 'medium'}${h ? '#' + h : ''}`); await q.waitForFunction(() => window.__museum && ['entered', 'film'].includes(window.__museum.store.getState().phase), { timeout: 90000 })
+    await new Promise((r) => setTimeout(r, 6000))
+    if (act === 'swim') { await q.evaluate(() => { const m = window.__museum; m.teleport(12, 15, 300, 4, -1.2) }); await q.keyboard.down('KeyW'); await new Promise((r) => setTimeout(r, 1200)); await q.keyboard.up('KeyW') }
+    else if (act === 'film') await new Promise((r) => setTimeout(r, 9000))
+    else if (act) { await q.keyboard.press(`Key${act.toUpperCase()}`); await new Promise((r) => setTimeout(r, 7000)) }
+    await sharp(await q.screenshot({ type: 'png' })).resize({ width: 1440 }).webp({ quality: 84 }).toFile(`${out}/${name}.webp`); console.log(name); await q.close()
+  }
+  if (!only || only.includes('film')) {
+    // one day over the court, sixteen seconds that end where they began
+    const FPS = 24, N = FPS * 16, W = 1600, H = 900, dir = fs.mkdtempSync('film-'); await page.setViewport({ width: W, height: H })
+    await page.evaluate(() => { const { engine: e } = window.__museum; e.resize(); e.film.playing = false; e.visitor.update = () => { const [p, l] = window.at; e.camera.position.set(...p); e.camera.up.set(0, 1, 0); e.camera.lookAt(...l); e.camera.updateMatrixWorld() } })
+    for (let i = 0; i < N; i++) {
+      const u = i / N, a = u * 2 * Math.PI, el = 22 + 38 * Math.cos(a) - 6 * (1 - Math.cos(a)), eye = [-15 + 5 * Math.sin(a), 3.2 - 1.4 * Math.cos(a), 34 - 1.5 * Math.sin(a / 2) ** 2 * 3], look = [3 + 1.5 * Math.sin(a), 12.5, -6]
+      const data = await page.evaluate(async (at, el, first, dt) => { const m = window.__museum, e = m.engine; window.at = at; m.sky(el); if (first) { for (let k = 0; k < 30; k++) e.frame(0.1); await e.settle() } e.frame(dt); return e.canvas.toDataURL('image/jpeg', 0.95) }, [eye, look], el, !i, 1 / FPS)
+      fs.writeFileSync(`${dir}/${String(i).padStart(4, '0')}.jpg`, Buffer.from(data.split(',')[1], 'base64')); if (i % 48 === 0) console.log('film', i, 'of', N)
+    }
+    const ff = (...a) => { const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', `${dir}/%04d.jpg`, ...a], { stdio: 'inherit' }); if (r.status !== 0) throw new Error('ffmpeg failed') }
+    ff('-c:v', 'libvpx-vp9', '-crf', '37', '-b:v', '0', '-row-mt', '1', '-pix_fmt', 'yuv420p', `${out}/hero.webm`); ff('-c:v', 'libx264', '-crf', '27', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${out}/hero.mp4`)
+    fs.rmSync(dir, { recursive: true }); console.log('film', (fs.statSync(`${out}/hero.webm`).size / 1e6).toFixed(1), (fs.statSync(`${out}/hero.mp4`).size / 1e6).toFixed(1), 'MB')
+  }
   if (!only || only.includes('lamp')) {
     await page.setViewport({ width: 1100, height: 1100 })
     for (let i = 0; i < 9; i++) {
@@ -44,3 +74,4 @@ try {
     console.log('lamp')
   }
 } finally { await browser.close() }
+fs.writeFileSync('app/landing/captured.json', JSON.stringify({ note: 'Written by docs/tools/capture-landing.mjs: the pictures in public/brand/landing/.', files: fs.readdirSync(out).sort() }, null, 1) + '\n')

@@ -1,71 +1,176 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { onView } from '../src/stone/ui/content'
-import { SLOT_BY_ID, STATIONS, ZONES, type ZoneId } from '../src/stone/world/plan'
+import { SLOT_BY_ID, ZONES, type ZoneId } from '../src/stone/world/plan'
 import { SITE } from '../src/site'
 import { publishedContent } from './content'
-import { Foot } from './Frame'
+import captured from './landing/captured.json'
+import { HeroMedia } from './landing/HeroMedia'
 import { LampStudy } from './landing/LampStudy'
-import './landing/stone-landing.css'
+import { LandingNav, type NavLink } from './landing/LandingNav'
+import { Shot } from './landing/Shot'
+import './landing/landing.css'
 
 export const metadata: Metadata = { title: { absolute: SITE.name } }
 
-/** Every picture here is a frame of the museum itself: node docs/tools/capture-landing.mjs <address>. */
-const img = (n: string) => `/brand/landing/${n}.webp`
-/** Rooms that have been photographed; the others are shown without a picture. Add a room here once capture-landing.mjs has taken it. */
-const PHOTOGRAPHED: ReadonlySet<ZoneId> = new Set<ZoneId>(['cleft', 'court', 'hall', 'nave', 'marble', 'stepwell', 'workshop', 'bazaar'])
-const HOURS = [['day', 'Day'], ['gold', 'Evening'], ['night', 'Night']] as const
-const ROOMS: { id: ZoneId; text: string; alt: string }[] = [
-  { id: 'cleft', text: 'You come in through a crack in the rock. It turns, and turns again, and keeps the court hidden until the last step.', alt: 'A narrow winding passage between high walls of red rock, open to the sky.' },
-  { id: 'court', text: 'A tower thirty-one metres high stands in the middle of the mountain. It has no foundations. Everything round it was cut away.', alt: 'A red sandstone temple tower standing in a deep court cut into the mountain.' },
-  { id: 'hall', text: 'Sixty-four pillars, left standing when the rest was carried out. Sculpture from across India stands between them, in lamplight.', alt: 'A dark hall of carved pillars with shafts of daylight falling between them.' },
-  { id: 'nave', text: 'In the evening light from one round window falls down the length of the polished floor.', alt: 'A long vaulted room with rows of columns and evening light along the floor.' },
-  { id: 'marble', text: 'White marble set with coloured stone, for sculpture from the Nile to the Atlantic.', alt: 'A white marble gallery with sculpture on plinths along both sides.' },
-  { id: 'workshop', text: 'Here the stone is worked. Watch a block split along a row of wedges, a figure come out of it, and a flower set into marble.', alt: 'A long rock-cut room with demonstrations of carving on low round platforms.' },
-  { id: 'bazaar', text: 'The market. Look through what the workshop offers, or ask about a carving of your own.', alt: 'A long rock-cut room with a market desk at the far end.' },
-  { id: 'stepwell', text: 'Five terraces go down to water, and a river falls over the cliff to meet it.', alt: 'A square stepped well going down to a pool, with a waterfall on the far cliff.' },
+/** Every picture here is a frame of the museum itself, taken by docs/tools/capture-landing.mjs, which also writes captured.json. */
+const HAVE = new Set<string>(captured.files), img = (n: string) => (HAVE.has(`${n}.webp`) ? `/brand/landing/${n}.webp` : null)
+
+const NAV: NavLink[] = [{ href: '#about', label: 'The mountain' }, { href: '#spaces', label: 'Rooms' }, { href: '#experience', label: 'Experience' }, { href: '#visit', label: 'Visit' }, { href: '/bazaar', label: 'Bazaar' }]
+const ROOMS: { id: ZoneId; text: string; wide?: boolean }[] = [
+  { id: 'cleft', wide: true, text: 'You come in through a crack in the rock. It turns, and turns again, and keeps the court hidden until the last step.' },
+  { id: 'court', text: 'A tower thirty-one metres high, with no foundations: everything round it was cut away. A moat to swim in stands round its foot.' },
+  { id: 'hall', text: 'Sixty-four pillars left standing in the dark, with sculpture from India and its neighbours between them.' },
+  { id: 'nave', text: 'A long vaulted room cut to look like timber. In the evening the low sun comes down its whole length.' },
+  { id: 'marble', text: 'White marble set with coloured stone, for sculpture from the Nile to the Atlantic.' },
+  { id: 'stepwell', wide: true, text: 'Five terraces go down to a deep green pool, and a river falls over the cliff to meet it. Dive in.' },
+  { id: 'workshop', text: 'Where stone is worked: a block split along wedges, a figure coming out of it, a flower set into marble.' },
+  { id: 'bazaar', text: 'The workshop’s own carvings, to walk round, and to buy.' },
+  { id: 'sanctum', text: 'Inside the tower. One flame, one figure.' },
+  { id: 'rim', text: 'The top of the mountain, and seventeen kilometres of surveyed canyon country beyond it.' },
 ]
-const TODO = [['making', 'Watch it made', 'Five crafts, shown step by step in the Workshop.'], ['game', 'Try it yourself', 'Five games, each in the room it belongs to.'], ['market', 'Take it further', 'See what the workshop offers and ask about it.']] as const
+interface Feature { id: string; title: string; body: string; image: string; pair?: { image: string; labels: [string, string] }; large?: boolean; link?: { href: string; label: string } }
+const FEATURES: Feature[] = [
+  { id: 'body', large: true, title: 'A world with weight', body: 'Run, jump, climb a ledge, dive from the lip of the falls and swim out again. The water gives way round you, and you leave wet footprints on the stone.', image: 'f-swim', link: { href: '/gallery', label: 'Walk in' } },
+  { id: 'light', large: true, title: 'Your own hour of the day', body: 'The mountain opens in the light outside your window. Take hold of the sun and draw it along its curve to see evening come down the Nave.', image: 'hero-gold', pair: { image: 'hero-night', labels: ['Evening', 'Night'] } },
+  { id: 'piece', title: 'Every work in your hands', body: 'Open a sculpture, turn it, come close enough to see the chisel, and read what is known of it.', image: 'f-piece' },
+  { id: 'making', title: 'See how it is done', body: 'Splitting, carving, turning and marble inlay, shown step by step in the Workshop.', image: 'f-making' },
+  { id: 'games', title: 'Try your own hand', body: 'Carve, set an inlay, balance a load, find what the carvers hid. Each game is in the room it belongs to.', image: 'f-game' },
+  { id: 'film', title: 'A film through the mountain', body: 'Sit back and be carried from the canyon to the falls, with captions that can be read aloud.', image: 'f-film', link: { href: '/gallery?autostart&tour', label: 'Start the film' } },
+  { id: 'passport', title: 'Seals cut in stone', body: 'Everything you finish leaves a seal in your passport. Save the page as a picture.', image: 'f-passport' },
+  { id: 'photo', title: 'Photographs worth keeping', body: 'Hold still and the light is traced again from exactly where you stand, bounce by bounce.', image: 'f-photo' },
+]
+const STEPS = [
+  { title: 'Open it', body: 'It runs in any modern browser, on a laptop, tablet or phone. Nothing to install.' },
+  { title: 'Look and walk', body: 'Click, then move the mouse to look. W A S D or the arrow keys walk, Shift runs, Space jumps. On a phone, use the ring and drag.' },
+  { title: 'Find your way', body: 'The small plan in the corner opens with M. Choose a far room and you are flown there over the mountain.' },
+  { title: 'Bring a headset', body: 'Where the browser offers one, the whole mountain opens at true scale: point to walk, pull the trigger to read about a work.' },
+]
+const ACCESS = ['The whole museum as a page that can be read, searched and printed', 'Every room and work reachable from the keyboard', 'Captions, and a voice to read them', 'A still version for anyone whom motion makes ill']
+const Arrow = ({ c }: { c?: string }) => <svg className={c} viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5" /></svg>
+function Head({ num, eyebrow, title, lede, id }: { num: string; eyebrow: string; title: string; lede: string; id: string }) {
+  return <header className="lp-head" data-reveal><p className="lp-eyebrow"><span>{num}</span>{eyebrow}</p><div className="lp-head__row"><h2 id={id} className="lp-h2">{title}</h2><p className="lp-lede">{lede}</p></div></header>
+}
+
 export default async function Landing({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams // the diagnostics open "/" with the museum's own switches
   if ('autostart' in sp) redirect(`/gallery?${new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => (Array.isArray(v) ? v : [v ?? '']).map((x) => [k, x]))).toString()}`)
   const { pieces, texts } = await publishedContent(), works = onView(pieces), n = (z: ZoneId) => works.filter((p) => SLOT_BY_ID[p.slot].zone === z).length
+  const title = texts?.title || SITE.shortName, film = HAVE.has('hero.webm') ? '/brand/landing/hero' : null, closing = img('stepwell')
   return (
-    <div className="pg ld">
-      <a className="pg-skip" href="#main">Skip to the page</a>
-      <section className="ld-hero" aria-labelledby="ld-h">
-        <div className="ld-sky" aria-hidden="true">{HOURS.map(([k], i) => <picture key={k} className={`ld-${k}`}><source media="(max-aspect-ratio: 4/5)" srcSet={img(`hero-${k}-tall`)} /><img src={img(`hero-${k}`)} alt="" width="1920" height="1080" fetchPriority={i ? 'low' : 'high'} /></picture>)}</div>
-        <nav aria-label="Site"><a href="/guide">All the works</a><a href="/credits">Credits</a></nav>
-        <div className="ld-hero__in">
-          <h1 id="ld-h">{texts?.title || SITE.shortName}</h1>
-          <p>{texts?.subtitle || 'A palace with nothing built in it. Somebody took the rest of the mountain away.'}</p>
-          <a className="pg-go" href="/gallery">Enter</a>
-          <fieldset><legend>Turn the hour</legend>{HOURS.map(([k, name], i) => <label key={k}><input type="radio" name="hour" value={k} defaultChecked={!i} /><span>{name}</span></label>)}</fieldset>
-        </div>
-      </section>
+    <div className="lp" id="top">
+      <a className="lp-skip" href="#main">Skip to content</a>
+      <LandingNav links={NAV} />
       <main id="main">
-        <section className="ld-open"><p>{texts?.intro || `${ZONES.filter((z) => z.id !== 'rim').length} rooms and ${works.length} sculptures, cut from one stone and open in your browser. Walk in, wait for evening, and take a lamp to anything you like.`}</p></section>
-        <section className="ld-rooms" aria-label="The rooms">
-          {ROOMS.map((r) => { const z = ZONES.find((q) => q.id === r.id)!, c = n(r.id); return (
-            <article key={r.id} className={`ld-room ld-room--${r.id}${PHOTOGRAPHED.has(r.id) ? '' : ' ld-room--bare'}`}>{PHOTOGRAPHED.has(r.id) && <a href={`/gallery#zone=${r.id}`} aria-label={`Go to ${z.name}`}><img src={img(r.id)} alt={r.alt} width="1600" height="900" loading="lazy" /></a>}
-              <div><h2>{z.name}</h2><p>{r.text}</p>{c > 0 && <p className="ld-n">{c === 1 ? '1 work' : `${c} works`}</p>}{!PHOTOGRAPHED.has(r.id) && <p><a href={`/gallery#zone=${r.id}`}>Go there</a></p>}</div></article>) })}
+        <section className="lp-hero" aria-labelledby="lp-title">
+          <HeroMedia poster={img('hero-day')} tall={img('hero-day-tall')} video={film} alt="A red sandstone temple tower standing in water, in a deep court cut out of a mountain" />
+          <div className="lp-hero__scrim" aria-hidden="true" />
+          <div className="lp-hero__inner lp-wrap">
+            <div className="lp-hero__text">
+              <p className="lp-hero__kicker">A virtual museum of stone</p>
+              <h1 id="lp-title" className="lp-hero__title">{title}</h1>
+              <p className="lp-hero__sub">{texts?.subtitle || 'A palace with nothing built in it. Somebody took the rest of the mountain away.'}</p>
+              <div className="lp-cta">
+                <a className="lp-btn lp-btn--primary lp-btn--lg" href="/gallery">Enter the mountain<Arrow c="lp-btn__arrow" /></a>
+                <a className="lp-btn lp-btn--glass lp-btn--lg" href="/gallery?autostart&tour"><svg className="lp-btn__play" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.25" /><path d="M8.3 6.9v6.2l5-3.1z" /></svg>Watch the film</a>
+              </div>
+            </div>
+            <dl className="lp-hero__facts">
+              <div><dt>Sculptures</dt><dd>{works.length}, scanned from the real ones</dd></div>
+              <div><dt>Languages</dt><dd>English · <span lang="hi">हिन्दी</span> · <span lang="bn">বাংলা</span></dd></div>
+              <div><dt>Admission</dt><dd>Free, in the browser</dd></div>
+            </dl>
+          </div>
+          <a className="lp-scroll" href="#about"><span>Scroll</span><span className="lp-scroll__line" aria-hidden="true" /></a>
         </section>
-        <section className="ld-lamp" aria-labelledby="ld-l"><LampStudy><h2 id="ld-l">Carving is made of shadow</h2><p>In a real museum the light is fixed and the rope keeps you back. Here every work can be opened, turned, and lit from any side with a lamp in your own hand. Hold it low and the tool marks stand up.</p></LampStudy></section>
-        <section className="ld-do" aria-labelledby="ld-d"><h2 id="ld-d">Not only for looking</h2>
-          <div>{TODO.map(([kind, title, text]) => <div key={kind}><h3>{title}</h3><p>{text}</p><ul>{STATIONS.filter((s) => s.kind === kind).map((s) => <li key={s.id}><a href={`/gallery#do=${s.id}`}>{s.name}</a><span>{s.line}</span></li>)}</ul></div>)}</div>
-          <p>Each thing you finish leaves a seal in your passport, which you can save as a picture.</p></section>
-        <section className="ld-facts" aria-labelledby="ld-f"><h2 id="ld-f">Real stone, real light</h2>
-          <dl>
-            <div><dt>The works are scans</dt><dd>Sculpture from the workshop and from museums that share their scans openly. Each keeps its own date, place and credit.</dd></div>
-            <div><dt>The light is traced</dt><dd>Sun, sky and lamplight were followed as they bounced from wall to wall, in colour, and stored in the stone. That is why the shadows are warm.</dd></div>
-            <div><dt>The land is surveyed</dt><dd>Outside the walls lies seventeen kilometres of actual canyon country, from the U.S. Geological Survey.</dd></div>
-          </dl>
+
+        <section className="lp-section lp-intro" aria-labelledby="about">
+          <div className="lp-wrap lp-intro__grid">
+            <div data-reveal><p className="lp-eyebrow"><span>01</span>The mountain</p><h2 id="about" className="lp-h2 lp-intro__title">Carving is taking away.</h2></div>
+            <div className="lp-intro__body" data-reveal>
+              <p className="lp-intro__lead">{texts?.intro || 'Nothing here was built. A court, a tower, a hall of pillars and a well were all cut out of one stone, the way the rock temples of India were, and what was left is the palace.'}</p>
+              <p>Three collections stand in it: the workshop’s own carvings, sculpture from India and its neighbours, and stone from the rest of the world, in scans that museums share openly. Each keeps its own date, place and credit.</p>
+              <ul className="lp-intro__facts"><li><strong>{ZONES.length}</strong><span>places to walk, climb and swim</span></li><li><strong>{works.length}</strong><span>sculptures on view</span></li><li><strong>0</strong><span>downloads or sign-up needed</span></li></ul>
+            </div>
+          </div>
         </section>
-        <section className="ld-visit" aria-labelledby="ld-v"><div><h2 id="ld-v">Come in your own way</h2>
-          <ul><li>On a laptop or a phone, with nothing to install. The picture adapts to the device.</li><li>With a mouse, a finger or only the keyboard.</li><li>In English, Hindi or Bengali.</li><li>With a headset, if your browser offers one: point to walk, pull the trigger to read about a work.</li><li>Without motion: the arrival and the film become still views.</li><li>Without 3D at all: <a href="/guide">the whole museum is also a page</a> that can be read aloud, searched and printed.</li></ul>
-          <a className="pg-go" href="/gallery">Enter</a></div></section>
+
+        <section className="lp-section lp-spaces" aria-labelledby="spaces">
+          <div className="lp-wrap">
+            <Head id="spaces" num="02" eyebrow="Explore the rooms" title="One stone, ten places" lede="From the canyon to the falls. Choose a room and you will be standing in it." />
+            <ul className="lp-spaces__grid">
+              {ROOMS.map((r, i) => { const z = ZONES.find((q) => q.id === r.id)!, c = n(r.id); return (
+                <li key={r.id} className={r.wide ? 'is-wide' : undefined} data-reveal>
+                  <a className="lp-space" href={`/gallery#zone=${r.id}`}>
+                    <Shot src={img(r.id)} alt="" label={z.name} className="lp-space__img" />
+                    <span className="lp-space__meta"><span className="lp-space__num">{String(i + 1).padStart(2, '0')}</span><span className="lp-space__name">{z.name}</span></span>
+                    <span className="lp-space__line">{r.text}{c > 1 ? ` ${c} works.` : ''}</span>
+                  </a>
+                </li>) })}
+            </ul>
+          </div>
+        </section>
+
+        <section className="lp-section lp-exp" aria-labelledby="experience">
+          <div className="lp-wrap">
+            <Head id="experience" num="03" eyebrow="The experience" title="Not only for looking" lede="Every picture on this page was taken inside the museum." />
+            <ul className="lp-exp__grid">
+              {FEATURES.map((f) => { const a = img(f.image), b = f.pair ? img(f.pair.image) : null; return (
+                <li key={f.id} className={`lp-feature${f.large ? ' is-large' : ''}`} data-reveal>
+                  {f.pair && a && b ? (
+                    <span className="lp-shot lp-feature__img lp-pair"><img src={a} alt={`${f.title}: ${f.pair.labels[0]}`} loading="lazy" decoding="async" /><img className="lp-pair__b" src={b} alt={`${f.title}: ${f.pair.labels[1]}`} loading="lazy" decoding="async" /><span className="lp-pair__label lp-pair__label--a">{f.pair.labels[0]}</span><span className="lp-pair__label lp-pair__label--b">{f.pair.labels[1]}</span></span>
+                  ) : <Shot src={a} alt="" label={f.title} className="lp-feature__img" />}
+                  <div className="lp-feature__text"><h3>{f.title}</h3><p>{f.body}</p>{f.link && <a className="lp-link" href={f.link.href}>{f.link.label}<Arrow /></a>}</div>
+                </li>) })}
+            </ul>
+          </div>
+        </section>
+
+        <section className="lp-lamp" aria-labelledby="lamp"><LampStudy><p className="lp-eyebrow">Hold the lamp</p><h2 id="lamp" className="lp-h2">Carving is made of shadow</h2><p>In a real museum the light is fixed and the rope keeps you back. Here every work can be turned, and lit from any side with a lamp in your own hand.</p></LampStudy></section>
+
+        <section className="lp-section lp-visit" aria-labelledby="visit">
+          <div className="lp-wrap lp-split">
+            <div className="lp-split__media" data-reveal><Shot src={img('f-walk')} alt="Walking through the court, with the small plan in the corner" label="Walking the court" className="lp-split__img" /></div>
+            <div className="lp-split__text" data-reveal>
+              <p className="lp-eyebrow"><span>04</span>Plan your visit</p><h2 id="visit" className="lp-h2">Come in your own way</h2>
+              <ol className="lp-steps">{STEPS.map((s) => <li key={s.title}><h3>{s.title}</h3><p>{s.body}</p></li>)}</ol>
+              <p className="lp-small">Best on a laptop or desktop, with headphones. The picture adapts to the device.</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-section lp-access" aria-labelledby="access">
+          <div className="lp-wrap lp-split lp-split--flip">
+            <div className="lp-split__media" data-reveal><Shot src={img('f-hindi')} alt="The museum in Hindi, with a work open" label="The museum in Hindi" className="lp-split__img" /></div>
+            <div className="lp-split__text" data-reveal>
+              <p className="lp-eyebrow"><span>05</span>Accessibility &amp; languages</p><h2 id="access" className="lp-h2">Open to everyone</h2>
+              <p className="lp-langs" aria-label="Available languages"><span lang="en">English</span><span lang="hi">हिन्दी</span><span lang="bn">বাংলা</span></p>
+              <ul className="lp-checks">{ACCESS.map((a) => <li key={a}>{a}</li>)}</ul>
+              <a className="lp-link" href="/guide">Read the museum as a page<Arrow /></a>
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-partners" aria-labelledby="lp-partners">
+          <div className="lp-wrap" data-reveal><h2 id="lp-partners" className="lp-eyebrow lp-eyebrow--center">Presented by</h2>
+            <ul className="lp-partners__logos"><li><img src="/brand/dc-handicrafts.png" width={642} height={240} alt="DC Handicrafts: Indian Handicrafts, continuing tradition" loading="lazy" /><span>DC Handicrafts</span></li><li aria-hidden="true" className="lp-partners__rule" /><li><img src="/brand/iit-kharagpur.svg" width={268} height={300} alt="Indian Institute of Technology Kharagpur" loading="lazy" /><span>IIT Kharagpur</span></li></ul></div>
+        </section>
+
+        <section className="lp-closing" aria-labelledby="lp-closing">
+          {closing && <img className="lp-closing__img" src={closing} alt="" loading="lazy" decoding="async" />}
+          <div className="lp-closing__scrim" aria-hidden="true" />
+          <div className="lp-wrap lp-closing__inner" data-reveal><p className="lp-hero__kicker">The mountain is open</p><h2 id="lp-closing" className="lp-closing__title">Step inside</h2>
+            <div className="lp-cta lp-cta--center"><a className="lp-btn lp-btn--primary lp-btn--lg" href="/gallery">Enter the mountain<Arrow c="lp-btn__arrow" /></a><a className="lp-btn lp-btn--glass lp-btn--lg" href="/bazaar">Visit the Bazaar</a></div></div>
+        </section>
       </main>
-      <Foot />
+      <footer className="lp-foot">
+        <div className="lp-wrap lp-foot__grid">
+          <div className="lp-foot__brand"><p className="lp-foot__title">{title}</p><p>A virtual museum of stone, presented by DC Handicrafts and IIT Kharagpur.</p></div>
+          <nav className="lp-foot__col" aria-label="Visit"><p className="lp-foot__label">Visit</p><a href="/gallery">The museum</a><a href="/gallery?autostart&tour">The film</a><a href="/guide">Read it as a page</a><a href="/bazaar">The Bazaar</a></nav>
+          <nav className="lp-foot__col" aria-label="About"><p className="lp-foot__label">About</p><a href="#about">The mountain</a><a href="/credits">Credits and licences</a><a href="/admin">Curators</a></nav>
+        </div>
+        <div className="lp-wrap lp-foot__base"><span>© {new Date().getFullYear()} {SITE.shortName}</span><a href="#top">Back to top ↑</a></div>
+      </footer>
     </div>
   )
 }

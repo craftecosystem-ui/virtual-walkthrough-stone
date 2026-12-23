@@ -1,0 +1,28 @@
+{
+ "note": "Written by docs/tools/capture-landing.mjs: the pictures in public/brand/landing/.",
+ "files": [
+  "bazaar.webp",
+  "cleft.webp",
+  "court.webp",
+  "hall.webp",
+  "hero-day-tall.webp",
+  "hero-day.webp",
+  "hero-gold-tall.webp",
+  "hero-gold.webp",
+  "hero-night-tall.webp",
+  "hero-night.webp",
+  "lamp-0.webp",
+  "lamp-1.webp",
+  "lamp-2.webp",
+  "lamp-3.webp",
+  "lamp-4.webp",
+  "lamp-5.webp",
+  "lamp-6.webp",
+  "lamp-7.webp",
+  "lamp-8.webp",
+  "marble.webp",
+  "nave.webp",
+  "stepwell.webp",
+  "workshop.webp"
+ ]
+}

@@ -16,7 +16,8 @@ import { detectTier, getPrefs, setPrefs, usePrefs } from './prefs'
 import { openDaylight } from './daylight'
 import { loadStoneContent } from '../content/load'
 import { applyFilm, connectStudio } from '../content/preview'
-import { attach, backdrop, closePiece, closeStation, covered, current, enter, getPage, leaveFilm, nearest, onCue, openPiece, openStation, photograph, playFrom, readLink, saveView, setHour, skipFlight, setPage, stairs, takeStairs, toast, visitPiece } from './session'
+import { hourAt, lightAt } from '../sky/sun'
+import { attach, backdrop, closePiece, closeStation, covered, current, enter, getPage, leaveFilm, nearest, onCue, openPiece, openStation, photograph, playFilm, playFrom, readLink, saveView, setHour, skipFlight, setPage, stairs, takeStairs, toast, visitPiece } from './session'
 import { Photo } from './Photo'
 import { Sheets } from './Sheets'
 import { HeadsetSection, useHeadset } from '../xr/Headset'
@@ -27,10 +28,11 @@ import { Threshold, Trouble } from './Threshold'
 /** What the visitor is looking for while playing The Mason's Eye. Drawn by the game; without it, nothing. */
 const HuntChip = lazy(() => import(/* turbopackOptional: true */ '../games/hunt/HuntChip').then((m) => ({ default: m.default as ComponentType })).catch(() => ({ default: (() => null) as ComponentType })))
 
-type Handle = { gl?: unknown; store: { getState: () => Record<string, unknown>; setState: typeof set; subscribe: typeof subscribe }; teleport: (x: number, z: number, yaw?: number, pitch?: number, y?: number) => void; engine?: Engine }
+type Handle = { gl?: unknown; store: { getState: () => Record<string, unknown>; setState: typeof set; subscribe: typeof subscribe }; teleport: (x: number, z: number, yaw?: number, pitch?: number, y?: number) => void; engine?: Engine; /** the light with the sun this many degrees up */ sky?: (el: number) => void }
 /** The hook the performance and screenshot tools drive (walkthrough-performance, references/harness.md). */
 const handle = (e: Engine): Handle => ({
   gl: e.gl, engine: e, teleport: (x, z, yaw = 0, pitch = 0, y) => e.teleport(x, z, yaw, pitch, y),
+  sky: (el) => e.shine(lightAt(el), hourAt(el), false),
   store: { getState: () => { const s = get(); return { ...s, stage: s.phase, phase: s.phase === 'walk' || s.phase === 'inspect' ? 'entered' : s.phase, sceneCompiled: s.phase !== 'loading', setTimeOfDay: (h: string) => e.setHour(h === 'night' ? 'night' : h === 'evening' || h === 'gold' ? 'gold' : 'day') } }, setState: set, subscribe },
 })
 const hasGL = () => { try { const g = document.createElement('canvas').getContext('webgl2'); g?.getExtension('WEBGL_lose_context')?.loseContext(); return !!g } catch { return false } }
@@ -71,7 +73,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         if (!hush && !shots) void import('../visits').then((v) => { if (!dead) uncount = v.countVisit(e) }).catch((x) => report(x, 'visits'))
         if (!hush) void openSound(e).then((s) => { if (dead) s.dispose(); else { noise = s; onCue(s.cue); setSound(s) } }).catch((x) => report(x, 'sound'))
         if (back) { const b = back; back = null; set({ phase: 'walk' }); e.teleport(b.x, b.z, b.yaw, b.pitch, b.y); e.start() }
-        else { backdrop(); e.start(); if (q.has('autostart')) enter({ arrival: !q.has('noarrival') && !shots }) }
+        else { backdrop(); e.start(); if (q.has('autostart')) { enter({ arrival: !q.has('noarrival') && !shots && !q.has('tour') }); if (q.has('tour')) playFilm() } }
       } catch (x) { if (!dead) { console.error(x); report(x, 'load'); setTrouble('load') } }
     })()
     return () => { dead = true; canvas.removeEventListener('webglcontextlost', lost); uncount(); off(); onCue(null); noise?.dispose(); setSound(null); if (engine) { engine.dispose(); engine.gl.forceContextLoss() } canvas.remove(); delete window.__museum }
