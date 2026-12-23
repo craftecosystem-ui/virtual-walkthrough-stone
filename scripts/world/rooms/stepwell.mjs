@@ -16,7 +16,7 @@ import { post } from '../kit/posts.mjs'
 import { about, rib } from '../kit/ringed.mjs'
 import { crag } from '../kit/rock.mjs'
 import { figure, heightOf, SEATED, STANDING_ONES, vine } from '../kit/scans.mjs'
-import { ashlar, basalt, cliff, gold, granite, inlay, limestone, paving, sandstone } from '../kit/stone.mjs'
+import { ashlar, basalt, cliff, gold, granite, inlay, land, limestone, paving, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
 import { boulder } from './rim.mjs'
 
@@ -154,7 +154,7 @@ function ledge(c) {
 }
 function above(c) {
   const R = W.half, per = 2 * Math.PI * R, az = (s) => -s / R, X = (s) => Math.abs(R * Math.sin(az(s))), north = (s) => Math.cos(az(s)) > 0
-  crag(c, (s, d, y) => { const a = az(s), r = R - d; return [C[0] + r * Math.sin(a), y, C[1] - r * Math.cos(a)] }, 0, per, { y0: 7.5, step: 0.5, seed: 3, closed: true, top: (s) => H(...on(R, az(s) / DEG)), from: (s) => (north(s) && X(s) < F.wide + 0.1 ? F.ledgeY + F.h - 0.05 : north(s) && X(s) < 11.3 ? 7.5 : RISE.last + 0.22), wild: (s) => (north(s) && X(s) < 16 ? 1.25 : 0.62), thick: [0.6, 2.9] })
+  crag(c, (s, d, y) => { const a = az(s), r = R - d; return [C[0] + r * Math.sin(a), y, C[1] - r * Math.cos(a)] }, 0, per, { y0: 7.5, step: 0.5, seed: 3, closed: true, top: (s) => H(...on(R, az(s) / DEG)), from: (s) => (north(s) && X(s) < F.wide + 0.1 ? F.ledgeY + F.h - 0.05 : north(s) && X(s) < 11.3 ? 7.5 : RISE.last + 0.22), wild: (s) => (north(s) && X(s) < 16 ? 1.25 : 0.62), thick: [0.6, 2.9], cap: { mat: land, deep: (s) => { const y = H(...on(R, az(s) / DEG)); return y < 13 || !north(s) ? 0 : Math.min(9, (y - 13) * 0.45) * (X(s) < F.half + 0.6 ? 0.45 : 1) } } })
   // kiosks on the brow, where nobody stands
   for (let k = 0; k < 24; k++) { const a = k * 15; if (a < 26 || a > 334 || (k % 2 && k % 3)) continue; const [x, z] = on(38.4, a); if (H(x, z) > 24) continue; chhatri(c, x, H(x, z) - 0.35, z, k % 3 ? 1.1 : 1.5, sandstone, sandstone, k % 3 ? 4 : 8) }
 }
