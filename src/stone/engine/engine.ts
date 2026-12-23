@@ -501,6 +501,9 @@ export class Engine {
     const r = new THREE.Raycaster(); r.setFromCamera(ndc, this.camera); let best: Placed | null = null, bd = max; const b = new THREE.Box3(), h = new V()
     const vis = this.seen(get().zone)
     for (const q of this.placed.values()) { if (!vis.includes(q.slot.zone)) continue; const rr = q.radius * 0.9 + 0.05; b.min.set(q.slot.x - rr, q.slot.y - 0.1, q.slot.z - rr); b.max.set(q.slot.x + rr, q.slot.y + q.piece.height, q.slot.z + rr); if (r.ray.intersectBox(b, h)) { const d = h.distanceTo(r.ray.origin); if (d < bd) { bd = d; best = q } } }
+    // a great wall panel, or the colossus, answers with the work it was carved after
+    if (vis.includes('frieze') && get().zone === 'frieze') { const F = P.FRIEZE, [w, y0, y1] = F.panel; for (let i = 0; i < P.RELIEFS.length; i++) { const x = F.x0 + F.bay * ((i % F.bays) + 0.5), z = F.zc + (i < F.bays ? -F.half : F.half); b.min.set(x - w, y0, z - 0.4); b.max.set(x + w, y1, z + 0.4); if (r.ray.intersectBox(b, h)) { const d = h.distanceTo(r.ray.origin); if (d < bd) { bd = d; best = this.stood(P.RELIEFS[i]) ?? best } } } }
+    if (get().zone === 'colossus') { const C = P.COLOSSUS; b.min.set(C.base + 1, C.baseH, C.zc - 5); b.max.set(C.back, C.baseH + C.tall, C.zc + 5); if (r.ray.intersectBox(b, h) && h.distanceTo(r.ray.origin) < Math.min(bd, 14)) best = this.stood(C.of) ?? best }
     return best
   }
 

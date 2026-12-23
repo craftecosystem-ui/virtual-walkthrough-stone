@@ -106,5 +106,9 @@
  "stone-door": {
   "kind": "one",
   "v": "mxze3pbz"
+ },
+ "rain": {
+  "kind": "loop",
+  "v": "mxzs8snp"
  }
 }
