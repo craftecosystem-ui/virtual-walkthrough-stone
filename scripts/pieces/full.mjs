@@ -1,5 +1,5 @@
 /**
- * The full-detail version of every piece: public/pieces/<id>.full.glb
+ * The full-detail version of the workshop's own pieces: public/pieces/<id>.full.glb (world pieces: build.mjs)
  *   node scripts/pieces/full.mjs <workshop dir> <world raw dir> [--only id,id] [--shard i/n]
  * Nothing is simplified: every triangle of the sculpture is kept (only what trim.json names is cut away), and colour, normal and roughness textures are the
  * source's own files (JPEG and WebP copied byte for byte; PNG re-packed losslessly). Only the storage changes: 16-bit

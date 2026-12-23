@@ -1,4 +1,5 @@
 /**
+ * For the workshop's own pieces; world pieces are made by build.mjs.
  * Stage B: orient, size, light. Writes public/pieces/<id>.glb (near) and <id>.far.glb.
  *   node scripts/pieces/finish.mjs <stageA dir> [--only id,id] [--shard i/n]
  * COLOR_0 holds what a studio would spend a week lighting: r = ambient occlusion, g = how much of the key light
