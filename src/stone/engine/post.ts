@@ -29,14 +29,14 @@ vec3 yc(vec3 c){c=min(c,vec3(60.));c/=1.+dot(c,vec3(.25,.5,.25));return vec3(dot
 vec3 cy(vec3 c){vec3 q=vec3(c.x+c.y-c.z,c.x+c.z,c.x-c.y-c.z);return max(q,0.)/max(1.-c.x,.004);}
 vec3 past(vec2 u){vec2 p=u*uOut,c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,a=(c-1.)/uOut,b=(c+w2/w)/uOut,d=(c+2.)/uOut;
 vec3 s=yc(texture(uH,vec2(b.x,b.y)).rgb)*w.x*w.y+yc(texture(uH,vec2(b.x,a.y)).rgb)*w.x*w0.y+yc(texture(uH,vec2(a.x,b.y)).rgb)*w0.x*w.y+yc(texture(uH,vec2(d.x,b.y)).rgb)*w3.x*w.y+yc(texture(uH,vec2(b.x,d.y)).rgb)*w.x*w3.y;return s/(w.x*w.y+w.x*w0.y+w0.x*w.y+w3.x*w.y+w.x*w3.y);}
-void main(){vec2 p=v*uIn+uJit,c=floor(p)+.5;vec3 sum=vec3(0.),m1=vec3(0.),m2=vec3(0.);float ws=0.,best=0.,z=1.;vec2 zu=c/uIn;
-for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 q=c+vec2(i,j),u=q/uIn,d=q-p;vec3 k=yc(texture(uC,u).rgb);float w=exp(-2.6*dot(d,d));sum+=k*w;ws+=w;best=max(best,w);m1+=k;m2+=k*k;float e=texture(uD,u).r;if(e<z){z=e;zu=u;}}
+void main(){vec2 p=v*uIn+uJit,c=floor(p)+.5;vec3 sum=vec3(0.),m1=vec3(0.),m2=vec3(0.);float ws=0.,best=0.,z=1.,calm=1.;vec2 zu=c/uIn;
+for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 q=c+vec2(i,j),u=q/uIn,d=q-p;vec4 k4=texture(uC,u);vec3 k=yc(k4.rgb);calm=min(calm,k4.a);float w=exp(-2.6*dot(d,d));sum+=k*w;ws+=w;best=max(best,w);m1+=k;m2+=k*k;float e=texture(uD,u).r;if(e<z){z=e;zu=u;}}
 float ao=1.;if(uAO>.5){vec2 t=2./uIn,g=p/uIn;float z0=texture(uA,g).g,w=1e-3,q=w;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 e=texture(uA,g+vec2(i,j)*t).rg;float k=exp(-abs(e.g-z0)*10./(1.+z0*.12));q+=e.r*k;w+=k;}ao=q/w;}
 vec3 now=sum/ws;m1/=9.;vec3 sd=sqrt(max(m2/9.-m1*m1,0.));
 vec4 h=uBack*vec4(vec3(v,z)*2.-1.,1.);vec2 was=h.xy/h.w*.5+.5;vec2 go=(v-was)*uOut;float fast=length(go);
 if(uNew>.5||h.w<=0.||any(lessThan(was,vec2(0.)))||any(greaterThan(was,vec2(1.)))){o=vec4(cy(now),ao);return;}
 vec3 old=past(was),half_=sd*mix(1.6,1.0,clamp(fast*.05,0.,1.))+vec3(.0015),dv=old-m1,a=abs(dv/half_);float far=max(a.x,max(a.y,a.z));if(far>1.)old=m1+dv/far;
-float ratio=uIn.x*uIn.y/(uOut.x*uOut.y),k=clamp(mix(.055,.11,clamp(fast*.08,0.,1.))*(.35+best)*max(ratio,.45),.02,.35);
+float ratio=uIn.x*uIn.y/(uOut.x*uOut.y),k=clamp(mix(.055,.11,clamp(fast*.08,0.,1.))*(.35+best)*max(ratio,.45),.02,.35);k=mix(max(k,.6),k,clamp(calm,0.,1.)); // birds, fish and water would be averaged away
 o=vec4(cy(mix(old,now,k)),mix(clamp(texture(uH,was).a,ao-.2,ao+.2),ao,k));}`
 const FINAL = `${H}uniform sampler2D uE;uniform sampler2D uC;uniform sampler2D uB;uniform sampler2D uA;uniform float uAO;uniform float uExpo;uniform vec2 uPx;uniform float uTime;uniform float uBloom;uniform float uFade;uniform float uLens;uniform vec3 uWB;uniform vec2 uWet;uniform vec2 uOut;uniform float uEdge;
 vec3 agx(vec3 c){c=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104)*c;c=clamp((log2(max(c,vec3(1e-10)))+12.47393)/(4.026069+12.47393),0.,1.);vec3 x2=c*c,x4=x2*x2;c=15.5*x4*x2-40.14*x4*c+31.96*x4-6.868*x2*c+.4298*x2+.1191*c-.00232;

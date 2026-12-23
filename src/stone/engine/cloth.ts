@@ -29,7 +29,7 @@ float edge=step(z,.045)+step(.955,z),line=step(abs(z-.075),.008)+step(abs(z-.925
 vec2 q=vec2(vK.y*9.,z*10.);vec2 c=abs(fract(q)-.5);float bud=smoothstep(.13,.09,length(c*vec2(1.,1.1)))*step(.12,z)*step(z,.88);
 vec3 A=mix(vC,vec3(.72,.60,.40),clamp(line+bud*.7,0.,1.));A=mix(A,vC*.35,edge);
 A*=.93+.07*fine*sin(vW.x*900.)*sin(vW.z*900.);A*=.90+.10*sin(vW.z*17.+sin(vW.x*3.)*1.2);
-o=vec4(haze(A*room(vW,N),vW,cameraPosition),1.);}`
+o=vec4(haze(A*room(vW,N),vW,cameraPosition),.7);}`
 const POLE_VS = /* glsl */ `${HEAD}in vec3 position;in vec3 normal;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;out vec3 vW;out vec3 vN;void main(){vW=position;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`
 const POLE_FS = /* glsl */ `${HEAD}in vec3 vW;in vec3 vN;out vec4 o;uniform vec3 cameraPosition;
 ${LIT}

@@ -313,7 +313,7 @@ vec2 uv=gl_FragCoord.xy*uProj.zw;
 if(uWater.x>.5&&cameraPosition.y<vW.y){ // from below: the world above through a round window, and past its rim only the pool again
 float c=max(dot(-N,V),0.),k=1.-1.77*(1.-c*c),fr=k<=0.?1.:.02+.98*pow(1.-sqrt(k),5.);vec3 up=uBehindOn>.0?textureLod(uBehind,clamp(uv+N.xz*.09,vec2(.002),vec2(.998)),0.).rgb:uSky;
 vec3 dn=murk(vec3(-V.x,V.y,-V.z))*clamp(1.15+dot(N.xz,vec2(4.5,3.))+(fbm(vW.xz*2.3+uTime*.22)-.5)*1.3+.6*net(vW.xz*1.1,uTime*.7)*(uW.x*sD+uW.y*sG),.45,3.);dn=mix(murk(vec3(0.,1.,0.)),haze(dn,vW,cameraPosition),.8);float foam=smoothstep(.25,1.1,churn+hit*.7*fbm(vW.xz*3.+uTime*.3));
-vec3 col=mix(up*1.05,dn,clamp(fr,0.,1.));o=vec4(mix(col,lit*.30*exp(-dist*SOAK),foam*.8),1.);return;}
+vec3 col=mix(up*1.05,dn,clamp(fr,0.,1.));o=vec4(mix(col,lit*.30*exp(-dist*SOAK),foam*.8),.75);return;}
 float fr=.02+.98*pow(1.-max(dot(N,V),0.),5.);vec3 r;if(uMirrorOn>.5)r=texture(uMirror,vR.xy/vR.w+N.xz*vec2(.22,.30)).rgb;else r=textureLod(uCube,reflect(-V,N),1.).rgb;
 vec3 deep=uDeep*lit*.35,flat0=deep;
 if(uBehindOn>.0){vec3 fw=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);float me=dot(V,fw)*dist,cv=max(dot(V,fw),.05),t0=max(0.,far(uv)-me);vec2 u=clamp(uv+N.xz*min(t0,2.5)*.055*vec2(1.,1.4)/(1.+me*.12),vec2(.002),vec2(.998));float z1=far(u)-me;if(z1<.0){u=uv;z1=t0;}

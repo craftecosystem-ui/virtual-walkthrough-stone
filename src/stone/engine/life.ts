@@ -33,7 +33,7 @@ void main(){vec3 V=normalize(cameraPosition-vW),N=normalize(vN)*(gl_FrontFacing?
 float d=uW.x+uW.z>.01?shadowOf(uMapD,uShD,vW,N,SUN_D):0.,g=uW.y>.01?shadowOf(uMapG,uShG,vW,N,SUN_G):0.,thin=.28*(1.-uFish);
 vec3 E=uSky*.30*L+(uSunCol*SUN_D.y+uGoldCol*SUN_G.y)*.07+uLampCol*.003;
 vec3 c=vC*mix(.62,1.,uFish)*(E*(1.+uFish)+uSunCol*d*max(max(dot(N,SUN_D),0.),thin*max(dot(-N,SUN_D),0.))+uGoldCol*g*max(max(dot(N,SUN_G),0.),thin*max(dot(-N,SUN_G),0.)));
-float r=mix(.6,.25,uFish);c+=(uSunCol*d*ggx(N,V,SUN_D,r)+uGoldCol*g*ggx(N,V,SUN_G,r))*.6;o=vec4(haze(c,vW,cameraPosition),1.);}`
+float r=mix(.6,.25,uFish);c+=(uSunCol*d*ggx(N,V,SUN_D,r)+uGoldCol*g*ggx(N,V,SUN_G,r))*.6;o=vec4(haze(c,vW,cameraPosition),.15);/* alpha tells the gathering that this moves */}`
 
 /** Rings along z, closed at both ends. */
 function hull(rows: [number, number, number, number, string][], sides: number, out: { p: number[]; c: number[]; w: number[]; i: number[] }) {
