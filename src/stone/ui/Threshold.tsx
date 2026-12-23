@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Key } from '../i18n/en'
 import { useStone } from '../engine/state'
 import { SITE } from '../../site'
+import { useFit } from '../../museum/ui/useFit'
 import { useT } from '../i18n'
 import { LanguageSwitch } from './Menus'
 import { setPrefs, usePrefs } from './prefs'
@@ -17,12 +18,13 @@ const Motif = () => (
   </svg>
 )
 function Frame({ state = '', children, label = 'ui-entry-title' }: { state?: string; children: ReactNode; label?: string }) {
-  const { t } = useT()
+  const { t } = useT(), box = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null)
+  useFit(box, inner)
   return (
-    <div className={`ui-entry${state}`} data-ui role="group" aria-labelledby={label}>
+    <div ref={box} className={`ui-entry${state}`} data-ui role="group" aria-labelledby={label}>
       <div className="ui-entry__motif" aria-hidden="true"><svg preserveAspectRatio="xMidYMid slice"><defs><pattern id="ui-entry-pattern" width="72" height="72" patternUnits="userSpaceOnUse"><g fill="none" stroke="currentColor" strokeWidth="1"><path d="M36 16l20 20-20 20-20-20zM36 26l10 10-10 10-10-10zM0-10L10 0 0 10-10 0zM72-10L82 0 72 10 62 0zM0 62l10 10L0 82l-10-10zM72 62l10 10-10 10-10-10z" /></g></pattern></defs><rect width="100%" height="100%" fill="url(#ui-entry-pattern)" /></svg></div>
       <header className="ui-entry__brand" aria-label={t('entry.presentedBy')}><img className="ui-entry__logo ui-entry__logo--dc" src="/brand/dc-handicrafts.png" width={642} height={240} alt="DC Handicrafts" decoding="async" draggable={false} /><img className="ui-entry__logo ui-entry__logo--iit" src="/brand/iit-kharagpur.svg" width={268} height={300} alt={t('entry.logoIit')} decoding="async" draggable={false} /></header>
-      <div className="ui-entry__inner">{children}</div>
+      <div ref={inner} className="ui-entry__inner">{children}</div>
       <LanguageSwitch className="ui-entry__lang" />
       <div className="ui-entry__footer">{t('entry.footer')}</div>
     </div>
