@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three'
 import { COUNTRY, EYE, mountainY, poolAt, RIM, type Pool } from './plan'
-import { type Collider, type Touch } from './collide'
+import { type Collider, FLOOR, type Touch } from './collide'
 import type { Moment, Surface, Wet } from '../engine/events'
 
 const V = THREE.Vector3
@@ -99,14 +99,15 @@ export class Body {
     const x0 = p.x, z0 = p.z, y0 = p.y; p.addScaledVector(v, h)
     // walls, ceilings, sculptures: the body above knee height is a capsule, and the legs below find the floor
     t.length = 0; const lo = swim ? 0.1 : STEP; c.push(p, lo, TALL, WIDE, t)
-    let wall: THREE.Vector3 | null = null
-    for (const q of t) { const s = v.dot(q.n); if (s < 0) { v.addScaledVector(q.n, -s) } if (Math.abs(q.n.y) < 0.5 && q.n.x * a.x + q.n.z * a.z < -0.25) wall = q.n }
+    let wall: THREE.Vector3 | null = null, hill = false
+    for (const q of t) { const s = v.dot(q.n); if (s < 0) { v.addScaledVector(q.n, -s) } if (q.n.y > FLOOR) hill = true; if (Math.abs(q.n.y) < 0.5 && q.n.x * a.x + q.n.z * a.z < -0.25) wall = q.n }
     // the floor: under the middle and four places round it, so an edge holds until the last toe leaves it
+    // running uphill one rises all the time: whoever has a slope that can be stood on at the knees has the feet on it, and is not in the air
     const falling = -v.y, reach = was && v.y <= 0.01 + 0 ? STEP : 0.03; let f = -Infinity
-    if (v.y <= 0.02 || was) { const top = STEP + 0.4; for (let k = 0; k < 5; k++) { const q = k ? 0.15 : 0, y = c.floor(p.x + (k === 1 ? q : k === 2 ? -q : 0), p.y + top, p.z + (k === 3 ? q : k === 4 ? -q : 0), top + Math.max(reach, (y0 - p.y) + 0.03)); if (y > f && y <= p.y + STEP + 0.02) f = y } }
-    if (f > -Infinity && v.y <= 0.02 && !(swim && f < p.y - 0.02)) {
+    if (v.y <= 0.02 || was || hill) { const top = STEP + 0.4; for (let k = 0; k < 5; k++) { const q = k ? 0.15 : 0, y = c.floor(p.x + (k === 1 ? q : k === 2 ? -q : 0), p.y + top, p.z + (k === 3 ? q : k === 4 ? -q : 0), top + Math.max(reach, (y0 - p.y) + 0.03)); if (y > f && y <= p.y + STEP + 0.02) f = y } }
+    if (f > -Infinity && (v.y <= 0.02 || hill) && !(swim && f < p.y - 0.02)) {
       if (!was) { const deep = this.pool ? this.pool.y - f : 0; if (falling > 2.2) this.tell({ k: 'land', surface: this.surface(p.x, f, p.z), speed: falling, depth: Math.max(0, deep) }); if (falling > HARD && deep < 0.7) this.fell = falling; if (falling > 5) { v.x *= 0.45; v.z *= 0.45 } }
-      p.y = swim ? Math.max(p.y, f) : f; if (!swim || f >= p.y - 0.01) v.y = Math.max(0, v.y); this.onFloor = true; this.air = 0
+      p.y = swim ? Math.max(p.y, f) : f; if (!swim || f >= p.y - 0.01) v.y = hill && !swim ? 0 : Math.max(0, v.y); this.onFloor = true; this.air = 0
     } else { this.onFloor = false; this.air = swim ? 0 : this.air + h } // afloat is not falling
     // wedged between slopes too steep to stand on: whoever is not falling has something under them, and can push off from it
     this.hung = !swim && !this.onFloor && Math.abs(p.y - this.lastY) < 0.4 * h ? this.hung + h : 0; this.lastY = p.y; if (this.hung > 0.3) { this.onFloor = true; this.air = 0; v.y = Math.max(0, v.y) }

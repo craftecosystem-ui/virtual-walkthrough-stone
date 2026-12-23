@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { placesOf, plainId, twinId } from '../world/twins'
 import { rounds, standOf } from '../world/stand'
+import { outline, polar, type Shape } from '../world/outline'
 import * as P from '../world/plan'
 import type { Piece } from '../world/collection'
 import { KEY_DIR, RIM_DIR } from '../world/lights'
@@ -17,6 +18,7 @@ import { Film } from './film'
 import { Post } from './post'
 import { Rooms } from './rooms'
 import { Pixels } from './pixels'
+import { Carved, type Lit } from './carved'
 import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, type Traceable } from './photo'
 import { openCollider } from '../world/collide'
 import { Body } from '../world/body'
@@ -24,6 +26,7 @@ import { Water, waterUniforms } from './water'
 import { Life } from './life'
 import { Cloth } from './cloth'
 import { Marks } from './marks'
+import { Signs } from './signs'
 import { Panels } from './panels'
 import { Rain, rainUniforms } from './rain'
 import type { Live, LiveKit, LiveMaker } from './live'
@@ -31,8 +34,12 @@ import { HOURS, type Light } from '../sky/sun'
 
 const V = THREE.Vector3
 type U = Record<string, THREE.IUniform>
-interface Chunk { zone: P.ZoneId | 'terrain' | 'land'; mesh: THREE.Object3D; depth: THREE.Mesh | null; source: THREE.BufferGeometry }
-interface Manifest { chunks: Record<string, { file: string; verts: number; indices: number; lo: number[]; hi: number[]; ext: number }>; probes: Record<string, number[][]>; albedo: number[][] }
+interface Chunk { zone: P.ZoneId | 'terrain' | 'land' | 'pillars' | `${string}+`; mesh: THREE.Object3D; depth: THREE.Mesh | null; source: THREE.BufferGeometry }
+/** Stones that stand many times are kept apart from their room's shell (the hall's pillars, and `<room>+`), but are seen with it. */
+/** Rooms that stand in their own light before the doors open; the others follow, nearest first. */
+const FIRST = ['cleft', 'court']
+const roomOf = (z: Chunk['zone']) => (z === 'pillars' ? 'hall' : z.replace('+', '')) as P.ZoneId
+interface Manifest { chunks: Record<string, { file: string; verts: number; indices: number; lo: number[]; hi: number[]; ext: number; /** how far off the coarser lists of faces are, in metres, and every block's place in the fine list and in each of those (none: 0, 0) */ far?: number[]; cells?: number[][] }>; /** rooms lit point by point */ rooms?: Record<string, Lit>; probes: Record<string, number[][]>; albedo: number[][] }
 export interface Placed { piece: Piece; slot: P.Slot; root: THREE.Group; far: THREE.Object3D | null; near: THREE.Object3D | null; full: THREE.Object3D | null; uniforms: U; state: 0 | 1 | 2 | 3; radius: number; /** what touches the stand, as shown: centre x and z, half-width, half-depth */ foot: [number, number, number, number] | null; height: number; fade: number; used: number; /** when its files last could not be had */ lost: number }
 
 /** Meshes are unpacked by two helpers off the main thread, called once for the whole visit. */
@@ -51,16 +58,17 @@ const TIERS: Record<Tier, { dpr: number; sun: number; cube: number; mirror: numb
   high: { dpr: 2, sun: 4096, cube: 256, mirror: 0.75, near: 40, full: 14, keep: 9, samples: 4 },
 }
 /** Exposure of an adapted eye in each room, per hour: stepping out of the dark into the court is meant to dazzle. */
-const EXPO: Record<P.ZoneId, [number, number, number]> = { rim: [1.35, 2.0, 26], cleft: [11, 15, 60], court: [2.3, 2.7, 26], sanctum: [11, 11, 12], hall: [8.5, 9, 11], nave: [14, 12, 14], marble: [7.2, 7.2, 8], workshop: [9.5, 10, 12], bazaar: [7, 7.5, 9], stepwell: [1.9, 2.5, 22], frieze: [7, 7.5, 10], colossus: [2.1, 2.7, 24], star: [8.5, 8.5, 10] }
+const EXPO: Record<P.ZoneId, [number, number, number]> = { rim: [1.35, 2.0, 26], cleft: [11, 15, 60], court: [2.3, 2.7, 26], ring: [5.5, 6, 20], upper: [4.5, 5, 22], sanctum: [11, 11, 12], hall: [8.5, 9, 11], nave: [14, 12, 14], marble: [7.2, 7.2, 8], workshop: [9.5, 10, 12], bazaar: [7, 7.5, 9], stepwell: [1.9, 2.5, 22], frieze: [7, 7.5, 10], colossus: [2.1, 2.7, 24], star: [8.5, 8.5, 10], dawn: [2.2, 2.9, 24], moon: [2.2, 2.6, 24], quarry: [2.1, 2.7, 24], lotus: [2.1, 2.5, 24], cells: [6, 6.5, 10], ante: [13, 13, 13] }
+/** The upright box round a wing: a little too large at its corners. */
+function turned(w: P.Wing) { const D = P.SIDE, q = [[D.x0, -D.half], [D.x0, D.half], [D.x1, -D.half], [D.x1, D.half]].map(([a, b]) => P.inWing(w, a, b)), [x, z] = P.inWing(w, (D.x0 + D.x1) / 2), of = (f: (...n: number[]) => number, k: 0 | 1) => f(...q.map((c) => c[k])); return { at: [x, 2.8, z], lo: [of(Math.min, 0), 0, of(Math.min, 1)], hi: [of(Math.max, 0), D.top[w], of(Math.max, 1)] } }
 const CUBES: Partial<Record<P.ZoneId, { at: number[]; lo: number[]; hi: number[] }>> = {
-  nave: { at: [66, 3.5, P.NAVE.zc], lo: [P.NAVE.x0, 0, P.NAVE.zc - P.NAVE.half], hi: [P.NAVE.x1, 12.5, P.NAVE.zc + P.NAVE.half] },
-  marble: { at: [-72, 3, P.MARBLE.zc], lo: [-101, 0, P.MARBLE.zc - P.MARBLE.half], hi: [P.MARBLE.x0, P.MARBLE.h, P.MARBLE.zc + P.MARBLE.half] },
-  workshop: { at: [(P.SIDE.x0 + P.SIDE.x1) / 2, 2.8, P.SIDE.zc], lo: [P.SIDE.x0, 0, P.SIDE.zc - P.SIDE.half], hi: [P.SIDE.x1, P.SIDE.h, P.SIDE.zc + P.SIDE.half] },
-  bazaar: { at: [-(P.SIDE.x0 + P.SIDE.x1) / 2, 2.8, P.SIDE.zc], lo: [-P.SIDE.x1, 0, P.SIDE.zc - P.SIDE.half], hi: [-P.SIDE.x0, P.SIDE.h, P.SIDE.zc + P.SIDE.half] },
-  hall: { at: [0, 3, -72], lo: [-P.HALL.x, 0, P.HALL.z1], hi: [P.HALL.x, P.HALL.h, P.HALL.z0] },
-  court: { at: [0, 6, 24], lo: [-P.COURT.x, 0, -P.COURT.z], hi: [P.COURT.x, 60, P.COURT.z] },
+  nave: { at: [P.NAVE.x0 + 26, 3.5, P.NAVE.zc], lo: [P.NAVE.x0, 0, P.NAVE.zc - P.NAVE.half], hi: [P.NAVE.x1, 12.5, P.NAVE.zc + P.NAVE.half] },
+  marble: { at: [-60, 3, P.MARBLE.zc], lo: [P.MARBLE.x1, 0, P.MARBLE.zc - P.MARBLE.half], hi: [P.MARBLE.x0, P.MARBLE.h, P.MARBLE.zc + P.MARBLE.half] },
+  workshop: turned('workshop'), bazaar: turned('bazaar'),
+  hall: { at: [0, 3, (P.HALL.z0 + P.HALL.z1) / 2], lo: [-P.HALL.x, 0, P.HALL.z1], hi: [P.HALL.x, P.HALL.h, P.HALL.z0] },
+  court: { at: [0, 6, 24], lo: [-P.COURT.x, 0, P.COURT.zc - P.COURT.z], hi: [P.COURT.x, 60, P.COURT.zc + P.COURT.z] },
   star: { at: [P.STAR.x, 3, P.STAR.zc], lo: [P.STAR.x - P.STAR.r, 0, P.STAR.zc - P.STAR.r], hi: [P.STAR.x + P.STAR.r, P.STAR.h + 4, P.STAR.zc + P.STAR.r] },
-  frieze: { at: [62, 3, P.FRIEZE.zc], lo: [P.FRIEZE.x0, 0, P.FRIEZE.zc - P.FRIEZE.half], hi: [P.FRIEZE.x1, P.FRIEZE.h, P.FRIEZE.zc + P.FRIEZE.half] },
+  frieze: { at: [...polar(P.C2, 51, 70), 3].map((_, i, [x, z, y]) => [x, y, z][i]), lo: [P.FRIEZE.x0, 0, P.FRIEZE.zc - P.FRIEZE.half], hi: [P.FRIEZE.x1, P.FRIEZE.h, P.FRIEZE.zc + P.FRIEZE.half] },
   stepwell: { at: [0, 3, P.WELL.zc], lo: [-P.WELL.half, P.WELL.bed, P.WELL.zc - P.WELL.half], hi: [P.WELL.half, 40, P.WELL.zc + P.WELL.half] },
   sanctum: { at: [0, 2.6, P.MONO.z], lo: [-3.6, 0, P.MONO.z - 3.6], hi: [3.6, 6.5, P.MONO.z + 3.6] },
 }
@@ -82,10 +90,10 @@ const ZERO = new THREE.Vector2()
 const ALOFT = 48
 
 /** Rooms under the rock: no mountain, no open country, dust in the light. */
-const INDOOR: P.ZoneId[] = ['nave', 'marble', 'sanctum', 'hall', 'workshop', 'bazaar', 'frieze', 'star']
+const INDOOR: P.ZoneId[] = ['nave', 'marble', 'sanctum', 'hall', 'workshop', 'bazaar', 'frieze', 'star', 'cells', 'ante']
 
 /** How far the eye has adapted to each room's light: sky-lit marble reads white, lamp-lit rock keeps its warmth. */
-const WHITE: Partial<Record<P.ZoneId, number[]>> = { hall: [0.87, 1, 1.30], nave: [0.90, 1, 1.24], workshop: [0.92, 1, 1.24], bazaar: [0.95, 1, 1.12], frieze: [0.95, 1, 1.12], star: [0.96, 1, 1.12], colossus: [1.03, 1, 0.96], marble: [1.06, 1.0, 0.92], cleft: [1.06, 1, 0.93], court: [1.03, 1, 0.96] }
+const WHITE: Partial<Record<P.ZoneId, number[]>> = { ring: [0.93, 1, 1.18], hall: [0.87, 1, 1.30], nave: [0.90, 1, 1.24], workshop: [0.92, 1, 1.24], bazaar: [0.95, 1, 1.12], frieze: [0.95, 1, 1.12], star: [0.96, 1, 1.12], ante: [0.93, 1, 1.18], cells: [0.95, 1, 1.12], colossus: [1.03, 1, 0.96], marble: [1.06, 1.0, 0.92], cleft: [1.06, 1, 0.93], court: [1.03, 1, 0.96] }
 
 export class Engine {
   gl: THREE.WebGLRenderer
@@ -98,11 +106,12 @@ export class Engine {
   u: U
   private man!: Manifest
   private chunks: Chunk[] = []
+  private lits = new Map<string, Carved>()
   private stoneU = new Map<string, U>()
   private stands: THREE.Mesh | null = null
   private cubes = new Map<P.ZoneId, THREE.WebGLCubeRenderTarget>()
   private black = new THREE.CubeTexture()
-  private water: { mesh: THREE.Mesh; y: number; zones: P.ZoneId[]; u: U; small: boolean }[] = []
+  private water: { mesh: THREE.Mesh; y: number; /** the room it lies in, and those it is seen from */ home: P.ZoneId; zones: P.ZoneId[]; u: U; small: boolean }[] = []
   private mirror: THREE.WebGLRenderTarget | null = null
   /** Ripples, splashes, prints, and the view through the surface. */
   readonly wet: Water
@@ -142,7 +151,7 @@ export class Engine {
     this.scene.matrixWorldAutoUpdate = true
     this.u = {
       uW: { value: new V(1, 0, 0) }, uSunCol: { value: new V() }, uGoldCol: { value: new V() }, uSky: { value: new V() }, uLampCol: { value: new V(1.38, 0.88, 0.47) }, uTime: { value: 0 }, uSkyK: { value: new V(1, 0.75, 0.012) }, uSkyT: { value: null }, uHaze: { value: 0.0001 },
-      uShD: { value: new THREE.Matrix4() }, uShG: { value: new THREE.Matrix4() }, uMapD: { value: null }, uMapG: { value: null }, uRock: { value: null }, uRockN: { value: null }, uCarve: { value: null }, uPanel: { value: null }, ...waterUniforms(), ...rainUniforms(),
+      uShD: { value: new THREE.Matrix4() }, uShG: { value: new THREE.Matrix4() }, uMapD: { value: null }, uMapG: { value: null }, uRock: { value: null }, uRockN: { value: null }, uPanel: { value: null }, ...waterUniforms(), ...rainUniforms(),
     }
     LITE = tier !== 'high'
     this.post = new Post(this.gl, tier, TIERS[tier].samples)
@@ -161,15 +170,18 @@ export class Engine {
     const man = (this.man = await fetch('/world/manifest.json').then((r) => r.json()) as Manifest)
     await MeshoptDecoder.ready; unpackAside()
     const touch = fetch('/world/touch.bin').then((r) => { if (!r.ok) throw new Error('touch.bin ' + r.status); return r.arrayBuffer() }).then(openCollider)
-    const [cut, col, nrm, sky, ...bins] = await Promise.all([this.carving(), tick(this.stones('c', 'h')), tick(this.stones('n', 'h')), tick(this.skies()), ...Object.entries(man.chunks).map(([k, c]) => tick(this.loader.loadAsync('/world/' + c.file).then((g) => [k, (g.scene.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry] as const)))])
+    const [col, nrm, sky, ...bins] = await Promise.all([tick(this.stones('c', 'h')), tick(this.stones('n', 'h')), tick(this.skies()), ...Object.entries(man.chunks).map(([k, c]) => tick(this.loader.loadAsync('/world/' + c.file).then((g) => { const at = (g.scene.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry, far = g.scene.getObjectByName('far') as THREE.Mesh | undefined; if (far) at.userData.far = far.geometry.index; return [k, at] as const })))])
     performance.mark('stone:building here'); if (this.dead) return
-    this.u.uPanel.value = this.array(new Uint8Array(4 * 4 * 4 * 4).map((_, i) => (i % 4 === 3 ? 255 : 128)), 4, 4, 4, 1); this.u.uCarve.value = cut; this.u.uRock.value = col; this.u.uRockN.value = nrm; this.u.uSkyT.value = sky
+    this.u.uPanel.value = this.array(new Uint8Array(4 * 4 * 4 * 4).map((_, i) => (i % 4 === 3 ? 255 : 128)), 4, 4, 4, 1); this.u.uRock.value = col; this.u.uRockN.value = nrm; this.u.uSkyT.value = sky
     for (const [k, b] of bins) { if (k === 'plinth') this.plinth = b; else this.addChunk(k as Chunk['zone'], b) }
     this.fullSize = await fetch('/pieces/full.json', { signal: AbortSignal.timeout?.(8000) }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
+    { // without the packed kinds of picture a light map would lie there four times as large, so such a machine has the lighter ones
+      const x = this.gl.extensions, small = this.tier === 'low' || !(x.has('EXT_texture_compression_bptc') || x.has('WEBGL_compressed_texture_astc')), sheets = new Map<string, THREE.Texture>()
+      for (const [id, r] of Object.entries(man.rooms ?? {})) if (man.chunks[id]) this.lits.set(id, new Carved(id, r, this.tier, small, sheets)) }
     performance.mark('stone:building up'); await this.scatter()
     this.visitor.attach(new Body(await touch)); performance.mark('stone:plants up')
     if (this.dead) return
-    this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.rain = new Rain(this.scene, this.u, raw, this.tier); this.panels = new Panels(this.scene, raw, this.tier === 'low', Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
+    this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.signs = new Signs(this.scene, raw, Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.rain = new Rain(this.scene, this.u, raw, this.tier); this.panels = new Panels(this.scene, raw, this.tier === 'low', Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
     performance.mark('stone:sky, water and maps made'); this.setPieces(pieces)
     this.to = HOURS[get().hour]; this.applyHour(this.to, 1)
     this.gl.compile(this.scene, this.camera); performance.mark('stone:programs asked for')
@@ -177,7 +189,8 @@ export class Engine {
     // before the doors open: every work's distant copy, so that none is ever missing, and the first rooms whole. The other rooms follow, nearest first
     const ready = this.warm()
     await this.download((k) => onProgress(0.3 + 0.6 * k)); performance.mark('stone:sculptures here'); if (this.dead) return
-    await this.furnish((k) => onProgress(0.9 + 0.1 * k)); await ready; if (this.dead) return; performance.mark('stone:sculptures up'); this.stocked = true; this.listRooms(); this.rooms.follow() // the far rooms' files wait until the first rooms stand: unpacking both at once held the doors
+    const lit = Promise.all(FIRST.map((id) => this.kindle(id)))
+    await this.furnish((k) => onProgress(0.9 + 0.1 * k)); await ready; await lit; if (this.dead) return; performance.mark('stone:sculptures up'); this.stocked = true; this.listRooms(); this.rooms.follow() // the far rooms' files wait until the first rooms stand: unpacking both at once held the doors
     onProgress(1)
   }
 
@@ -188,7 +201,7 @@ export class Engine {
   private async warm() {
     const breath = () => new Promise((r) => setTimeout(r, 0))
     try {
-      for (const k of ['uRock', 'uRockN', 'uCarve', 'uSkyT']) { this.gl.initTexture(this.u[k].value as THREE.Texture); await breath(); if (this.dead) return }
+      for (const k of ['uRock', 'uRockN', 'uSkyT']) { this.gl.initTexture(this.u[k].value as THREE.Texture); await breath(); if (this.dead) return }
       await this.gl.compileAsync(this.scene, this.camera); if (this.dead) return
       const seen = this.scene.children.map((o) => o.visible), cam = new THREE.PerspectiveCamera(120, 1, 0.1, 9000); cam.position.set(0, 60, 60); cam.lookAt(0, 0, -20); cam.updateMatrixWorld()
       for (const c of this.chunks) { for (const o of this.scene.children) o.visible = o === c.mesh; this.gl.setRenderTarget(this.post.scene); this.gl.render(this.scene, cam); this.gl.setRenderTarget(null); this.scene.children.forEach((o, i) => (o.visible = seen[i] ?? true)); await breath(); if (this.dead) return }
@@ -209,12 +222,27 @@ export class Engine {
     await Promise.all([...Array(n)].map(async (_, k) => { const [p, q] = await Promise.all([this.pixels(`/world/s${k}${a}.${t}.webp`, s, s), this.pixels(`/world/s${k}${b}.${t}.webp`, s, s)]), ch = a === 'c' ? 0 : 1; for (let i = 0, o = k * s * s * 4; i < s * s * 4; i += 4, o += 4) { out[o] = p[i]; out[o + 1] = p[i + 1]; out[o + 2] = p[i + 2]; out[o + 3] = q[i + ch] } }))
     return this.array(out, s, s, n, this.tier === 'low' ? 2 : 8)
   }
-  /** Four sheets of carved relief: which way the stone leans, and how proud it stands (scripts/world/carve.py). */
-  private async carving() {
-    const s = this.tier === 'low' ? 512 : 1024, out = new Uint8Array(s * s * 4 * 4)
-    await Promise.all([0, 1, 2, 3].map(async (k) => out.set(await this.pixels(`/world/carve${k}.webp`, s, s), k * s * s * 4)))
-    return this.array(out, s, s, 4, this.tier === 'low' ? 4 : 8)
+  /** The light of rooms lit point by point, with their carving and finer pillars: put up as soon as their files are here, one room after another, or asked for at once if a jump waits for them. No name: every room. */
+  private row: Promise<void> = Promise.resolve()
+  kindle(id?: string): Promise<void> {
+    if (!id) return Promise.all([...this.lits.keys()].map((k) => this.kindle(k))).then(() => {})
+    const l = this.lits.get(id); if (!l || l.ready) return Promise.resolve()
+    return (l.coming ??= (this.row = this.row.then(() => (this.dead ? undefined : this.brighten(l)))).catch((e) => { console.warn(`[stone] ${l.id} stays in plain light for now`, e); l.failed = performance.now(); l.coming = null }))
   }
+  private async brighten(l: Carved) {
+    const u = this.stoneU.get(l.id)!, own = (s: string) => s.replace('#define MAPPED 0', '#define MAPPED 1').replace('#define SHEETS 0', `#define SHEETS ${l.sheeted ? 1 : 0}`), mat = (u: U) => raw(own(S.STONE_VS), own(S.STONE_FS), u), walls = this.chunks.filter((c) => c.zone === l.id), plain = this.chunks.find((c) => c.zone !== l.id && roomOf(c.zone) === l.id)
+    const more = await l.load(this.gl, this.loader, (f) => this.rooms.take(f), u, mat); if (this.dead) return
+    const far = raw(own(S.STONE_VS), S.FIRST_FS, { ...u, ...more }, { colorWrite: false }), lit = mat({ ...u, ...more })
+    for (const c of walls) for (const m of c.mesh.children) { const x = new THREE.Mesh((m as THREE.Mesh).geometry, far); x.matrixAutoUpdate = false; x.matrix.copy(m.matrixWorld); x.renderOrder = -5; x.frustumCulled = m.frustumCulled; m.userData.first = x; l.first.add(x) }
+    // the walls' own program is ready before they change over: a room with no pillars would else have the page wait for it
+    const trial = new THREE.Group(); if (walls[0]?.mesh.children[0]) trial.add(new THREE.Mesh((walls[0].mesh.children[0] as THREE.Mesh).geometry, lit))
+    await Promise.all([l.group, l.first, trial].map((g) => this.gl.compileAsync(g, this.camera))).catch(() => {}); if (this.dead) return
+    // from here on in one go: the plain pillars, one of each where it stands, go on casting shadows and bouncing the photograph's rays, but are not looked at any more
+    for (const c of walls) for (const m of c.mesh.children) (m as THREE.Mesh).material = lit; if (l.group.children.length && plain) this.scene.remove(plain.mesh)
+    this.scene.add(l.group, l.first); l.ready = true; this.rooms.spent(l.files); this.redoCubes(get().zone)
+  }
+  /** Rooms still in plain light that a jump to here waits for: this one, the court from the cleft and the sanctum, and the hall wherever it is near. What else shows through a doorway may change over later. */
+  private dim(zone: P.ZoneId, sees: P.ZoneId[]) { const far = zone === 'cleft' || zone === 'rim'; return [...this.lits.values()].filter((l) => l.waiting && (l.id === zone || (l.id === 'court' && (far || zone === 'sanctum')) || (l.id === 'hall' && !far && sees.includes('hall')))) }
   /** The great panels' own carving: fetched once the first rooms stand, or at once if their gallery comes into sight before that. */
   private panelled = false
   private carved = false
@@ -237,17 +265,35 @@ export class Engine {
 
   private plinth!: THREE.BufferGeometry
   /** Cuts a room into blocks that share its vertices: what is behind the visitor is not drawn, and the nearest stone goes first, hiding the rest. */
-  private cells(g: THREE.BufferGeometry, lo: number[], ext: number, size: number): [THREE.BufferGeometry, THREE.Vector3][] {
+  private cells(g: THREE.BufferGeometry, lo: number[], ext: number, size: number): [THREE.BufferGeometry, THREE.Vector3, THREE.BufferGeometry[]?][] {
     const I = g.index!, p = g.getAttribute('position'), bin = new Map<string, number[]>(), v = new V(), at = (i: number) => v.set(lo[0] + p.getX(i) * ext, lo[1] + p.getY(i) * ext, lo[2] + p.getZ(i) * ext)
     for (let t = 0; t < I.count; t += 3) { at(I.getX(t)); const k = `${Math.floor(v.x / size)},${Math.floor(v.y / (size * 1.2))},${Math.floor(v.z / size)}`; let b = bin.get(k); if (!b) bin.set(k, (b = [])); b.push(I.getX(t), I.getX(t + 1), I.getX(t + 2)) }
     let rest: number[] = []; const sets: number[][] = []; for (const b of bin.values()) if (b.length < 900) rest = rest.concat(b); else sets.push(b); if (rest.length) sets.push(rest)
     return sets.map((b) => { const c = new THREE.BufferGeometry(), bb = new THREE.Box3(); for (const [n, a] of Object.entries(g.attributes)) c.setAttribute(n, a); for (const i of b) bb.expandByPoint(at(i)); c.setIndex(b); const mid = bb.getCenter(new V()); bb.translate(mid.clone().negate()); c.boundingBox = bb; c.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); return [c, mid] })
   }
+  /** The same from the file, where every block has coarser lists of faces besides, over the same corners. */
+  private blocks(g: THREE.BufferGeometry, m: Manifest['chunks'][string]): [THREE.BufferGeometry, THREE.Vector3, THREE.BufferGeometry[]][] {
+    const near = g.index!.array as Uint32Array, far = (g.userData.far as THREE.BufferAttribute | undefined)?.array as Uint32Array | undefined, p = g.getAttribute('position'), v = new V()
+    return m.cells!.map((c) => { const bb = new THREE.Box3(), mine = near.subarray(c[0], c[0] + c[1]); for (const i of mine) bb.expandByPoint(v.set(m.lo[0] + p.getX(i) * m.ext, m.lo[1] + p.getY(i) * m.ext, m.lo[2] + p.getZ(i) * m.ext)); const mid = bb.getCenter(new V()); bb.translate(mid.clone().negate()); const ball = bb.getBoundingSphere(new THREE.Sphere())
+      const make = (ix: Uint32Array) => { const x = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) x.setAttribute(n, a); x.setIndex(new THREE.BufferAttribute(ix.slice(), 1)); x.boundingBox = bb; x.boundingSphere = ball; return x }
+      const all = [make(mine)]; for (let k = 2; k < c.length; k += 2) all.push(c[k + 1] && far ? make(far.subarray(c[k], c[k] + c[k + 1])) : all[all.length - 1]); return [all[0], mid, all] })
+  }
+  /** Off, every block is drawn in full: for measuring. */
+  coarse = true
+  /** Each block with the coarsest faces that are nowhere half a point of the screen off. */
+  private fineness(cam: THREE.Camera) {
+    const tall = Math.max(this.canvas.height, this.post?.scene.height ?? 0) * Math.abs(cam.projectionMatrix.elements[5]) / 2
+    for (const c of this.chunks) { const far = this.man.chunks[c.zone].far; if (!far || !c.mesh.visible) continue
+      for (const o of c.mesh.children) { const m = o as THREE.Mesh, all = m.userData.all as THREE.BufferGeometry[] | undefined; if (!all) continue; const d = m.geometry.boundingBox!.distanceToPoint(this.lo.copy(cam.position).sub(m.position)); let k = 0
+        // a list already in use is kept a little longer, so that nobody standing on the line sees it go to and fro
+        if (this.coarse) for (let q = 0; q < far.length; q++) if (far[q] * tall < 0.5 * d * (m.geometry === all[q + 1] ? 1.1 : 1)) k = q + 1
+        if (m.geometry !== all[k]) { m.geometry = all[k]; const f = m.userData.first as THREE.Mesh | undefined; if (f) f.geometry = all[k] } } }
+  }
   private addChunk(zone: Chunk['zone'], g: THREE.BufferGeometry) {
     const m = this.man.chunks[zone]
     g.boundingBox = new THREE.Box3(new V(...m.lo), new V(...m.hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere())
     const u = this.stoneUniforms(zone, m.lo, m.ext), mat = raw(S.STONE_VS, S.STONE_FS, u), mesh = new THREE.Group()
-    for (const [geo, at] of this.cells(g, m.lo, m.ext, zone === 'land' ? 1500 : zone === 'terrain' ? 90 : 26)) { const c = new THREE.Mesh(geo, mat); c.position.copy(at); c.updateMatrixWorld(); c.matrixAutoUpdate = false; mesh.add(c); }
+    for (const [geo, at, all] of m.cells ? this.blocks(g, m) : this.cells(g, m.lo, m.ext, zone === 'land' ? 1500 : zone === 'terrain' ? 90 : 26)) { const c = new THREE.Mesh(geo, mat); if (all) c.userData.all = all; c.position.copy(at); c.updateMatrixWorld(); c.matrixAutoUpdate = false; mesh.add(c); }
     this.scene.add(mesh)
     // the mountain casts too, sunk a little so that it never shades its own face: without it the sun leaks in above thin ceilings
     const sunk = zone === 'terrain' ? { value: (u.uLo.value as THREE.Vector3).clone().setY((u.uLo.value as THREE.Vector3).y - 0.6) } : u.uLo
@@ -276,7 +322,7 @@ export class Engine {
   }
 
   private sunMaps() {
-    const size = Math.min(TIERS[this.tier].sun, this.gl.capabilities.maxTextureSize), sc = new THREE.Scene(), box = [new V(-122, P.WELL.bed - 1, -185), new V(120, 58, 136)]
+    const size = Math.min(TIERS[this.tier].sun, this.gl.capabilities.maxTextureSize), sc = new THREE.Scene(), box = [new V(-122, P.WELL.bed - 1, P.FALL.z - 12), new V(120, 58, 136)]
     for (const c of this.chunks) if (c.depth) { c.depth.frustumCulled = false; sc.add(c.depth) }
     for (const q of this.props) sc.add(q.depth)
     for (const [dir, map, mat] of [[P.SUN_DAY, 'uMapD', 'uShD'], [P.SUN_GOLD, 'uMapG', 'uShG']] as const) {
@@ -310,17 +356,18 @@ export class Engine {
   private pools() {
     const T = TIERS[this.tier]
     if (T.mirror) this.mirror = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: false })
-    const M = P.MONO, w = P.WELL.pit - (P.WELL.tiers - 1) * P.WELL.inset
-    const add = (g: THREE.BufferGeometry, x: number, y: number, z: number, zones: P.ZoneId[], deep: number[], small = false) => {
+    const M = P.MONO
+    const add = (g: THREE.BufferGeometry, x: number, y: number, z: number, home: P.ZoneId, zones: P.ZoneId[], deep: number[], small = false) => {
       g.rotateX(-Math.PI / 2)
       const u: U = { ...this.u, uMirror: { value: this.mirror?.texture ?? null }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uCube: { value: this.black }, uDeep: { value: new V(...deep) } }
-      const m = new THREE.Mesh(g, raw(S.WATER_VS, S.WATER_FS, u, { transparent: true, blending: THREE.NoBlending, side: THREE.DoubleSide })); m.renderOrder = 1; m.onBeforeRender = this.wet.look; m.position.set(x, y, z); m.updateMatrixWorld(); this.scene.add(m); this.water.push({ mesh: m, y, zones, u, small })
+      const m = new THREE.Mesh(g, raw(S.WATER_VS, S.WATER_FS, u, { transparent: true, blending: THREE.NoBlending, side: THREE.DoubleSide })); m.renderOrder = 1; m.onBeforeRender = this.wet.look; m.position.set(x, y, z); m.updateMatrixWorld(); this.scene.add(m); this.water.push({ mesh: m, y, home, zones, u, small })
     }
-    const ring = new THREE.Shape([new THREE.Vector2(-M.moatOut, -M.moatOut), new THREE.Vector2(M.moatOut, -M.moatOut), new THREE.Vector2(M.moatOut, M.moatOut), new THREE.Vector2(-M.moatOut, M.moatOut)])
-    ring.holes.push(new THREE.Path([new THREE.Vector2(-M.moatIn, -M.moatIn), new THREE.Vector2(M.moatIn, -M.moatIn), new THREE.Vector2(M.moatIn, M.moatIn), new THREE.Vector2(-M.moatIn, M.moatIn)]))
-    add(new THREE.ShapeGeometry(ring), 0, M.water, M.z, ['cleft', 'court', 'sanctum', 'hall', 'rim'], [0.10, 0.16, 0.14])
-    for (const f of P.COURT_FALLS) add(new THREE.CircleGeometry(f.r - 0.12, 32), f.x, 0.6, f.z, ['court', 'rim'], [0.05, 0.09, 0.08], true)
-    add(new THREE.PlaneGeometry(2 * w, 2 * w), 0, P.WELL.water, P.WELL.zc, ['stepwell', 'rim'], [0.06, 0.17, 0.15])
+    const edge = (half: number) => P.moat(half).map(([x, z]) => new THREE.Vector2(x, M.z - z)), ring = new THREE.Shape(edge(M.moatOut)); ring.holes.push(new THREE.Path(edge(M.moatIn)))
+    add(new THREE.ShapeGeometry(ring), 0, M.water, M.z, 'court', ['cleft', 'court', 'sanctum', 'ring', 'upper', 'hall', 'rim'], [0.10, 0.16, 0.14])
+    for (const f of P.COURT_FALLS) add(new THREE.CircleGeometry(f.r - 0.12, 32), f.x, 0.6, f.z, 'court', ['court', 'ring', 'upper', 'rim'], [0.05, 0.09, 0.08], true)
+    const sheet = (s: Shape, z: number) => { const r = outline(s).rings()[0]; return new THREE.ShapeGeometry(new THREE.Shape(r.map(([x, q]) => new THREE.Vector2(x, z - q)))) }
+    add(sheet(P.TIERS[P.WELL.tiers - 1], P.WELL.zc), 0, P.WELL.water, P.WELL.zc, 'stepwell', ['stepwell', 'cells', 'rim'], [0.06, 0.17, 0.15])
+    for (const v of P.WATERS) { const s = v.shape(0), b = outline(s).box, z = (b.z0 + b.z1) / 2; add(sheet(s, z), 0, v.y, z, v.zone, P.ZONES.map((q) => q.id).filter((q) => P.SEES[q].includes(v.zone)), [0.05, 0.1, 0.09], v.id !== 'dawn' && v.id !== 'moon') }
   }
 
   /** The great fall: two torn sheets from the lip to the ledge, on to the terrace and down it into the pool, and the mist they raise. */
@@ -334,7 +381,7 @@ export class Engine {
     const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); G.setAttribute('aF', new THREE.Float32BufferAttribute(af, 4)); G.setIndex(idx)
     const m = new THREE.Mesh(G, raw(S.FALL_VS, S.FALL_FS, { ...this.u, uHalf: { value: half } }, blend)); m.frustumCulled = false; m.renderOrder = 10; m.name = name; this.scene.add(m) }
     sheet(path, F.x, F.half, F.top, 'fall')
-    for (const f of P.COURT_FALLS) { const q: [number, number, number][] = []; let y = P.COURT.wall - 0.6, z = -P.COURT.z + 0.4, t = 0.4, v = 0.8; q.push([z, y, 0]); q.push([z + 0.6, y - 0.02, 0.4]); z += 0.6; while (y > 0.6) { v += g * 0.05; y = Math.max(0.6, y - v * 0.05); z += 0.024; t += 0.05; q.push([z, y, t]) } sheet(q, f.x, 0.55, P.COURT.wall, 'fall') }
+    for (const f of P.COURT_FALLS) { const q: [number, number, number][] = []; let y = P.COURT.wall - 0.6, z = f.z - 1.9, t = 0.4, v = 0.8; q.push([z, y, 0]); q.push([z + 0.6, y - 0.02, 0.4]); z += 0.6; while (y > 0.6) { v += g * 0.05; y = Math.max(0.6, y - v * 0.05); z += 0.024; t += 0.05; q.push([z, y, t]) } sheet(q, f.x, 0.55, P.COURT.wall, 'fall') }
     const n = this.tier === 'low' ? 36 : this.tier === 'medium' ? 90 : 170, q = new THREE.InstancedBufferGeometry(), aB = new Float32Array(n * 4), aR = new Float32Array(n * 4), rnd = (k: number) => { const x = Math.sin(k * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x) }
     q.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); q.setIndex([0, 1, 2, 0, 2, 3])
     const small = this.tier === 'low' ? 0 : 14, at = [[F.z + 3.5, F.ledgeY + 0.5, 0.22], [F.z + 6, 0.3, 0.34], [zc - 11.5, F.foot + 0.6, 0.44]]
@@ -352,15 +399,15 @@ export class Engine {
         for (const [p, q, v, u] of [[a, na, 0, 0], [b, nb, 0, 1], [c, nb, 1, 1], [a, na, 0, 0], [c, nb, 1, 1], [e, na, 1, 0]] as [THREE.Vector3, THREE.Vector3, number, number][]) { pos.push(p.x, p.y, p.z); nor.push(q.x, q.y, q.z); uv.push(u, v); kind.push(k, s) } }
     }
     const h = P.HALL.wellHalf, y = P.HALL.h
-    for (const [x, z] of P.HALL.wells) prism([[-h, -h], [h, -h], [h, h], [-h, h]].map(([a, b]) => new V(x + a, y + 1.5, z + b)), P.SUN_DAY, 15, 0, 0.034)
+    for (const [x, z] of P.HALL.wells) { const t = Math.atan2(x - P.CH[0], P.CH[1] - z), c = Math.cos(t), s = Math.sin(t); prism([[-h, -h], [h, -h], [h, h], [-h, h]].map(([a, b]) => new V(x + a * c - b * s, y + 1.5, z + a * s + b * c)), P.SUN_DAY, 15, 0, 0.034) }
     const g = P.MARBLE
-    for (let x = g.x0 - 8; x > -98; x -= 8) prism([[0, -g.slot], [2.2, -g.slot], [2.2, g.slot], [0, g.slot]].map(([a, b]) => new V(x + a, g.h + 2, g.zc + b)), P.SUN_DAY, 14, 0, 0.014)
-    { const D = P.SIDE; for (const x of [-49, -53.5, -58, -62.5].map((a) => a - 4.1)) prism([[0, -D.sky[2]], [3.7, -D.sky[2]], [3.7, D.sky[2]], [0, D.sky[2]]].map(([a, b]) => new V(x + a, D.h + 1, D.zc + b)), P.SUN_DAY, 12.5, 0, 0.022) }
+    for (let az = g.a0 + 6; az < g.a1 - 3; az += 7.4) prism([[0, -g.slot], [2.2, -g.slot], [2.2, g.slot], [0, g.slot]].map(([a, b]) => { const [x, z] = polar(P.C1, (g.r0 + g.r1) / 2 + b, az + a / 1.08); return new V(x, g.h + 2, z) }), P.SUN_DAY, 14, 0, 0.014)
+    for (const [out, left, a, b] of P.WING_SKY.bazaar) prism([[-a, -b], [a, -b], [a, b], [-a, b]].map(([l, m]) => { const [x, z] = P.inWing('bazaar', out + l, left + m); return new V(x, P.marketTop(out, left) + 0.6, z) }), P.SUN_DAY, 12.5, 0, 0.022)
     const circle = (r: number, f: (a: number, b: number) => THREE.Vector3) => [...Array(28)].map((_, i) => { const a = (i / 28) * Math.PI * 2; return f(Math.cos(a) * r, Math.sin(a) * r) })
-    prism(circle(2.5, (a, b) => new V(g.domeX + a, 16.6, g.zc + b)), P.SUN_DAY, 20, 0, 0.034)
+    prism(circle(2.5, (a, b) => new V(g.domeX + a, 16.6, g.domeZ + b)), P.SUN_DAY, 20, 0, 0.034)
     prism(circle(P.STAR.eye - 0.16, (a, b) => new V(P.STAR.x + a, P.STAR.h + P.STAR.rise + 0.1, P.STAR.zc + b)), P.SUN_DAY, 16.5, 0, 0.034)
     prism(circle(P.NAVE.windowR, (a, b) => new V(P.NAVE.x0, P.NAVE.windowY + a, P.NAVE.zc + b)), P.NAVE_BEAM, 58, 1, 0.026)
-    for (const s of [-1, 1]) for (const z of P.JALI.z) for (const k of [0, 1]) prism([[P.JALI.y0, -P.JALI.half], [P.JALI.y1, -P.JALI.half], [P.JALI.y1, P.JALI.half], [P.JALI.y0, P.JALI.half]].map(([a, b]) => new V(s * P.HALL.x, a, z + b)), [s / Math.hypot(1, P.JALI.slope), P.JALI.slope / Math.hypot(1, P.JALI.slope), 0], 9, k, 0.012)
+    for (const { at: [x,, z], out: [u, v], half: w, y1 } of P.JALIS) for (const k of [0, 1]) { const l = Math.hypot(1, P.JALI.slope); prism([[P.JALI.y0, -w], [y1, -w], [y1, w], [P.JALI.y0, w]].map(([a, b]) => new V(x - v * b, a, z + u * b)), [u / l, P.JALI.slope / l, v / l], 9, k, 0.012) }
     const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); G.setAttribute('aKind', new THREE.Float32BufferAttribute(kind, 2))
     const m = new THREE.Mesh(G, raw(S.SHAFT_VS, S.SHAFT_FS, { ...this.u, uShaft: { value: 0.22 } }, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthWrite: false, side: THREE.DoubleSide }))
     m.frustumCulled = false; m.renderOrder = 20; m.name = 'shafts'; this.scene.add(m)
@@ -375,6 +422,8 @@ export class Engine {
 
   life: Life | null = null
   marks: Marks | null = null
+  /** The rooms' names beside the doors: the page writes them, in its language. */
+  signs: Signs | null = null
   private panels: Panels | null = null
   private rain: Rain | null = null
   private held2 = 0
@@ -519,11 +568,13 @@ export class Engine {
   private get frugal() { return this.tier === 'low' || !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData }
   private listRooms() {
     const by = new Map<string, string[]>(); for (const q of this.placed.values()) by.set(q.slot.zone, [...(by.get(q.slot.zone) ?? []), this.urlOf(q, 'far'), ...(this.frugal ? [] : [this.urlOf(q, 'near')])])
+    for (const l of this.lits.values()) by.set(l.id, [...l.files, ...(by.get(l.id) ?? [])])
     this.rooms.set([...by].map(([id, files]) => ({ id, files: [...new Set(files)].sort((a, b) => +b.includes('.far.') - +a.includes('.far.')) })))
   }
   private async download(onProgress: (k: number) => void) {
     this.listRooms(); const first = P.SEES.cleft, all = [...this.placed.values()]
-    await this.rooms.bring([...all.map((q) => this.urlOf(q, 'far')), ...(this.frugal ? [] : all.filter((q) => first.includes(q.slot.zone)).map((q) => this.urlOf(q, 'near')))], onProgress, (u) => (u.includes('.far.') ? 1 : 5))
+    const light = FIRST.flatMap((id) => this.lits.get(id)?.files ?? [])
+    await this.rooms.bring([...light, ...all.map((q) => this.urlOf(q, 'far')), ...(this.frugal ? [] : all.filter((q) => first.includes(q.slot.zone)).map((q) => this.urlOf(q, 'near')))], onProgress, (u) => (light.includes(u) ? 20 : u.includes('.far.') ? 1 : 5))
     if (!this.frugal) setTimeout(() => { if (!this.dead) void this.panelling() }, 4000)
   }
   private stocked = false
@@ -531,6 +582,7 @@ export class Engine {
   get whole() {
     if (this.film.playing || this.flight || this.shot) return true
     const e = this.visitor.pos, zone = P.zoneIn(e.x, e.y, e.z), sees = P.SEES[zone], near = Math.min(TIERS[this.tier].near, 14)
+    { const l = this.dim(zone, sees); for (const x of l) void this.kindle(x.id); if (l.length) return false }
     if (!this.carved && zone === 'frieze') { void this.panelling(); return false }
     for (const q of this.placed.values()) { if (!sees.includes(q.slot.zone) || performance.now() - q.lost < LOST) continue; if (!q.far || (!q.near && q.slot.zone === zone && ((d) => d < near && this.tall(q, d) > TALL.near)(Math.hypot(q.slot.x - e.x, q.slot.z - e.z)))) return false }
     return true
@@ -579,7 +631,7 @@ export class Engine {
     const vis = this.seen(get().zone)
     for (const q of this.placed.values()) { if (!vis.includes(q.slot.zone)) continue; const rr = q.radius * 0.9 + 0.05; b.min.set(q.slot.x - rr, q.slot.y - 0.1, q.slot.z - rr); b.max.set(q.slot.x + rr, q.slot.y + q.piece.height, q.slot.z + rr); if (r.ray.intersectBox(b, h)) { const d = h.distanceTo(r.ray.origin); if (d < bd) { bd = d; best = q } } }
     // a great wall panel, or the colossus, answers with the work it was carved after
-    if (vis.includes('frieze') && get().zone === 'frieze') { const F = P.FRIEZE, [w, y0, y1] = F.panel; for (let i = 0; i < P.RELIEFS.length; i++) { const x = F.x0 + F.bay * ((i % F.bays) + 0.5), z = F.zc + (i < F.bays ? -F.half : F.half); b.min.set(x - w, y0, z - 0.4); b.max.set(x + w, y1, z + 0.4); if (r.ray.intersectBox(b, h)) { const d = h.distanceTo(r.ray.origin); if (d < bd) { bd = d; best = this.stood(P.RELIEFS[i]) ?? best } } } }
+    if (vis.includes('frieze') && get().zone === 'frieze') { const [w, y0, y1] = P.FRIEZE.panel, ray = new THREE.Ray(), up = new V(0, 1, 0); b.min.set(-w, y0, -0.4); b.max.set(w, y1, 0.4); for (const [i, { at: [x, z], yaw }] of P.PANELS.entries()) { const t = (yaw * Math.PI) / 180; ray.origin.copy(r.ray.origin).sub(h.set(x, 0, z)).applyAxisAngle(up, t); ray.direction.copy(r.ray.direction).applyAxisAngle(up, t); if (ray.intersectBox(b, h)) { const d = h.distanceTo(ray.origin); if (d < bd) { bd = d; best = this.stood(P.RELIEFS[i]) ?? best } } } }
     if (get().zone === 'colossus') { const C = P.COLOSSUS; b.min.set(C.base + 1, C.baseH, C.zc - 5); b.max.set(C.back, C.baseH + C.tall, C.zc + 5); if (r.ray.intersectBox(b, h) && h.distanceTo(r.ray.origin) < Math.min(bd, 14)) best = this.stood(C.of) ?? best }
     return best
   }
@@ -707,13 +759,16 @@ export class Engine {
     const through = doors && !all && cam.position.y < 12 ? P.OPENINGS[zone] : undefined
     if (through) this.frustum.setFromProjectionMatrix(this.seenP.multiplyMatrices(cam.projectionMatrix, this.vp2.copy(cam.matrixWorld).invert()))
     const sees = this.seen(zone).filter((z) => { const b = through?.[z]; return !b || this.frustum.intersectsBox(this.box.set(this.lo.set(b[0], b[1], b[2]), this.hi.set(b[3], b[4], b[5]))) }), indoor = INDOOR.includes(zone)
-    for (const c of this.chunks) c.mesh.visible = all || (c.zone === 'terrain' ? !indoor : c.zone === 'land' ? zone === 'cleft' || zone === 'rim' : sees.includes(c.zone))
+    for (const c of this.chunks) c.mesh.visible = all || (c.zone === 'terrain' ? !indoor : c.zone === 'land' ? zone === 'cleft' || zone === 'rim' : sees.includes(roomOf(c.zone)))
+    for (const l of this.lits.values()) l.show(all || sees.includes(l.id as P.ZoneId), cam)
+    this.fineness(cam)
     const p = cam.position
     for (const q of this.placed.values()) q.root.visible = !!q.far && (all || sees.includes(q.slot.zone)) && Math.hypot(q.slot.x - p.x, q.slot.z - p.z) < 95
     for (const [id, v] of this.live) { const s = P.STATION_BY_ID[id]; v.root.visible = !all && sees.includes(s.zone) && Math.hypot(s.x - p.x, s.z - p.z) < 42 }
     for (const q of this.props) q.mesh.visible = all || (q.set === 'out' ? zone === 'rim' || (zone === 'stepwell' && !q.plant) || (zone === 'cleft' && p.z > 118) : q.set === 'well' ? zone === 'stepwell' : zone === 'cleft' || zone === 'court')
-    for (const w of this.water) w.mesh.visible = all || w.zones.includes(zone)
-    const wet = all || zone === 'stepwell' || zone === 'hall' || zone === 'court'; for (const o of this.scene.children) if (o.name === 'fall' || o.name === 'mist') o.visible = wet || zone === 'rim'
+    // a pool in the next room is seen only through the doorway, as that room is; what it mirrors is the whole scene once more
+    for (const w of this.water) w.mesh.visible = all || (w.zones.includes(zone) && (!through?.[w.home] || sees.includes(w.home)))
+    const wet = all || zone === 'stepwell' || zone === 'hall' || zone === 'court' || zone === 'ring' || zone === 'upper'; for (const o of this.scene.children) if (o.name === 'fall' || o.name === 'mist') o.visible = wet || zone === 'rim'
   }
 
   /** The tower in the moat, the steps in the pool: one mirrored half-resolution pass, only while water is in view. */
@@ -724,6 +779,7 @@ export class Engine {
   private turn = 0
   private mirrorM = new THREE.Matrix4()
   private reflect(c: THREE.PerspectiveCamera = this.camera) {
+    const last = this.mirrored; this.mirrored = null
     if (!this.mirror || (this.strain > 1 && c === this.camera)) { for (const w of this.water) w.u.uMirrorOn.value = 0; return }
     const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse))
     for (const w of this.water) {
@@ -738,9 +794,10 @@ export class Engine {
       const pl = new THREE.Plane(new V(0, 1, 0), -w.y - 0.02).applyMatrix4(m.matrixWorldInverse), cp = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = m.projectionMatrix.elements
       const q = new THREE.Vector4((Math.sign(cp.x) + e[8]) / e[0], (Math.sign(cp.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); cp.multiplyScalar(2 / cp.dot(q)); e[2] = cp.x; e[6] = cp.y; e[10] = cp.z + 1; e[14] = cp.w
       // a mirror one frame old still fits, because the matrix it was drawn with goes with it, so every other frame is enough on a modest machine
-      if (this.tier === 'medium' && !this.eyes && this.mirrored === w && ++this.turn % (this.strain ? 3 : 2)) { (w.u.uMirrorM.value as THREE.Matrix4).copy(this.mirrorM); w.u.uMirrorOn.value = 1; break }
+      if (this.tier === 'medium' && !this.eyes && last === w && ++this.turn % (this.strain ? 3 : 2)) { (w.u.uMirrorM.value as THREE.Matrix4).copy(this.mirrorM); w.u.uMirrorOn.value = 1; this.mirrored = w; break }
       this.mirrored = w; this.mirrorM.copy(w.u.uMirrorM.value as THREE.Matrix4)
       this.extras(false); for (const o of this.props) o.mesh.visible = false; if (this.tier !== 'high') for (const o of this.placed.values()) if (Math.hypot(o.slot.x - c.position.x, o.slot.z - c.position.z) > 28) o.root.visible = false
+      for (const l of this.lits.values()) if (l.group.visible) l.show(true, m, c.projectionMatrix) // the pillars the water sees, not those the visitor sees
       this.gl.setRenderTarget(this.mirror); this.gl.clear(); this.gl.render(this.scene, m); this.gl.setRenderTarget(null); this.extras(true)
       this.show(get().zone, c, this.film.aerial, c === this.camera && !this.eyes); w.u.uMirrorOn.value = 1
       break
@@ -845,7 +902,7 @@ export class Engine {
     try {
       o.onProgress?.(0); await new Promise((k) => setTimeout(k, 30))
       const alb = this.man.albedo, sun = this.u.uSunCol.value as THREE.Vector3, gold = this.u.uGoldCol.value as THREE.Vector3, sky = this.u.uSky.value as THREE.Vector3, parts: Traceable[] = []
-      for (const c of this.chunks) if (c.zone === 'terrain' || (c.zone !== 'land' && sees.includes(c.zone))) {
+      for (const c of this.chunks) if (c.zone === 'terrain' || (c.zone !== 'land' && sees.includes(roomOf(c.zone)))) {
         const g = c.source, m = this.man.chunks[c.zone], S0 = g.getAttribute('_surface'), L = g.getAttribute('_light'), T = g.getAttribute('_tint')
         parts.push({ geometry: g, matrix: new THREE.Matrix4().makeTranslation(m.lo[0], m.lo[1], m.lo[2]).scale(new V(m.ext, m.ext, m.ext)), radiance: (i, out) => { const mt = Math.round(S0.getX(i)), a = alb[mt] ?? alb[0], op = L.getX(i) ** 2, bs = (S0.getZ(i) / 255) ** 2, d = L.getY(i) ** 2 * 0.5, e = L.getZ(i) ** 2 * 0.5, t = [T.getX(i) ** 2, T.getY(i) ** 2, T.getZ(i) ** 2]; for (let k = 0; k < 3; k++) out[k] = a[k] * (op * sky.getComponent(k) + t[k] * (bs * sky.getComponent(k) + d * sun.getComponent(k) + e * gold.getComponent(k))); out[3] = mt } })
       }
@@ -860,7 +917,7 @@ export class Engine {
         if (!m) { const base = { glslVersion: THREE.GLSL3, vertexShader: old.vertexShader, defines: old.defines, side: old.side }; m = [new THREE.RawShaderMaterial({ ...base, fragmentShader: old.fragmentShader.replace('#define PHOTO 0', '#define PHOTO 1'), uniforms: { ...old.uniforms, ...lit } }), new THREE.RawShaderMaterial({ ...base, fragmentShader: stone ? STONE_FACTS : PIECE_FACTS, uniforms: old.uniforms })]; made.set(old, m); free.push(...m) }
         swaps.push([x, old]); pairs.push([x, m[0], m[1]]); x.material = m[0]
       }, pairs: [THREE.Mesh, THREE.Material, THREE.Material][] = []
-      for (const c of this.chunks) if (c.zone !== 'land') c.mesh.children.forEach((x) => swap(x as THREE.Mesh, true)); if (this.stands) swap(this.stands, true)
+      for (const c of this.chunks) if (c.zone !== 'land') c.mesh.children.forEach((x) => swap(x as THREE.Mesh, true)); for (const l of this.lits.values()) l.group.children.forEach((x) => swap(x as THREE.Mesh, true)); if (this.stands) swap(this.stands, true)
       for (const q of this.placed.values()) for (const x of [q.far, q.near, q.full]) x?.traverse((n) => { if ((n as THREE.Mesh).isMesh) swap(n as THREE.Mesh, false) })
       for (const [x, m] of swaps) x.material = m; this.show(zone, cam, this.film.aerial); this.mirrored = null; this.reflect(); for (const [x, m] of pairs) x.material = m // the pools mirror the walking view: their picture is taken before the walls change over
       const solid = new Set<THREE.Object3D>(pairs.map((p) => p[0]))
@@ -914,7 +971,8 @@ export class Engine {
     this.cubeStep()
     this.wet.update(dt); this.torch(dt, s.torch && !this.inspect && !this.film.playing && !this.flight)
     if (this.rain?.update(dt, s.rain, c.position, !INDOOR.includes(zone), !!(this.u.uWater.value as THREE.Vector4).x)) { this.applyHour(this.to, this.mix); this.stale = performance.now() }
-    { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court'), free && sees.includes('stepwell'), s.still); this.cloth?.update(dt, sees.includes('bazaar'), this.visitor.pos, s.still); this.marks?.update(dt, c.position, this.expo, s.phase === 'walk' && !this.flight, !this.inspect && !this.film.playing) }
+    { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court'), free && sees.includes('stepwell'), s.still); this.cloth?.update(dt, sees.includes('bazaar'), this.visitor.pos, s.still); this.signs?.show(sees); this.marks?.update(dt, c.position, this.expo, s.phase === 'walk' && !this.flight, !this.inspect && !this.film.playing) }
+    if (this.stocked) { const near = this.dim(zone, this.seen(zone)); for (const l of this.lits.values()) if (l.waiting && !l.coming && (near.includes(l) || this.rooms.here(l.files))) void this.kindle(l.id) }
     if (this.seen(zone).includes('frieze')) void this.panelling()
     this.show(zone, c, air, !this.eyes); this.panels?.update(this.expo, 0.7 - 0.3 * (this.u.uW.value as THREE.Vector3).z - 0.12 * (this.u.uRain.value as number), this.post.wb, this.post.seen, this.seen(zone).includes('court'))
     const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.gl.render(this.scene, cam); this.post.lid = this.visitor.lid; this.post.settled = !!this.inspect && this.inHand > 1.5; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
@@ -928,5 +986,5 @@ export class Engine {
     for (let k = 0; k < 400; k++) { const e = this.camera.position, z = get().zone; const todo = [...this.placed.values()].filter((q) => this.seen(z).includes(q.slot.zone) && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < 60 && q.state !== 3 && (!q.far || (near && !q.near && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < TIERS[this.tier].near))); if (!todo.length && !this.busy && !this.cubeJobs.length) break; await new Promise((r) => setTimeout(r, 30)) }
   }
   teleport(x: number, z: number, yaw: number, pitch: number, y: number) { this.film.stop(); this.visitor.place(x, z, yaw, pitch, y) }
-  dispose() { this.dead = true; this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
+  dispose() { this.dead = true; this.signs?.dispose(); this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
 }

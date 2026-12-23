@@ -29,7 +29,7 @@ museum and the clay pavilion.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme-kit/assets/stats-dark.svg">
-  <img src="docs/readme-kit/assets/stats-light.svg" width="100%" alt="At a glance: thirteen places, sixty-four pillars, a tower 31 metres high, three languages">
+  <img src="docs/readme-kit/assets/stats-light.svg" width="100%" alt="At a glance: fifteen places, sixty-four pillars, a tower 31 metres high, three languages">
 </picture>
 
 <picture>

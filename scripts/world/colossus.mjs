@@ -1,7 +1,7 @@
 /**
  * The figure in the Court of the Colossus: a museum's scan, thinned, stood upright, one unit high -> data/colossus.bin.gz
  *   node scripts/world/colossus.mjs [triangles]
- * geometry.mjs enlarges it and cuts it from the mountain's own stone.
+ * rooms/colossus.mjs enlarges it and cuts it from the mountain's own stone.
  */
 import fs from 'node:fs'
 import path from 'node:path'

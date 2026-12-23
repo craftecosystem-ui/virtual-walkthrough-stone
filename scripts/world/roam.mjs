@@ -1,26 +1,32 @@
 /**
  * The robot that tries to get stuck. It walks, runs, jumps, climbs, swims and falls through the museum with the same body
  * and the same stone as a visitor, and names every place that would trap one.
- *   npx tsx scripts/world/roam.mjs [walks, default 1600] [--seed n] [--map]
+ *   npx tsx scripts/world/roam.mjs [walks, default 1600] [--seed n] [--map] [--plain]
+ * --plain: on the plan in plain volumes (plain.ts), before it is carved.
  * 1. The map: wherever the plan says there is floor, on every level, there is floor, at that height, with room to stand.
  * 2. Roaming: seeded random walks from every room and from up on the mountain. Nobody may fall through, leave the
  *    world, be wedged so that no direction helps, or be in water they cannot climb out of.
- * 3. The stairs: every turning stair of the plan, up and down again, the way a click on the floor leads.
+ * 3. The stairs: every turning stair of the plan, up and down again, the way a click on the floor leads; the main flight of the Descent and every
+ *    crossing stair on its faces, both ways; and the dive from the ledge, which has to end in deep water.
  */
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
-import { openCollider } from '../../src/stone/world/collide.ts'
+import * as THREE from 'three'
+import { MeshBVH } from 'three-mesh-bvh'
+import { plain } from './plain.ts'
+import { Collider, openCollider } from '../../src/stone/world/collide.ts'
 import { Body, STEP, TALL, WIDE } from '../../src/stone/world/body.ts'
 import * as P from '../../src/stone/world/plan.ts'
 import { standing } from '../../src/stone/content/fit.ts'
 import { bundledContent } from '../../src/stone/content/seed.ts'
 import { Stroll, Way } from '../../src/stone/world/way.ts'
-const c = await openCollider(fs.readFileSync(path.resolve(import.meta.dirname, '../../public/world/touch.bin')).buffer)
+const PLAIN = process.argv.includes('--plain') || workerData?.plain, cut = () => { const p = plain({ leaf: 0.1 }).pos, s = new Float32Array(new SharedArrayBuffer(p.byteLength)); s.set(p); return s }, rough = PLAIN ? (workerData?.plain ?? cut()) : null
+const c = rough ? new Collider(new MeshBVH(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(rough), 3)))) : await openCollider(fs.readFileSync(path.resolve(import.meta.dirname, '../../public/world/touch.bin')).buffer)
 c.posts = standing(bundledContent().pieces)
 const at = (p) => [p.x, p.y, p.z].map((v) => +v.toFixed(1)).join(',')
-const STARTS = [...P.ZONES.map((z) => [z.arrive[0], P.groundY(z.arrive[0], z.arrive[1], z.floor), z.arrive[1]]), [0, 47, -172], [-60, 40, 30], [70, 40, -60], [0, 20, -73], [-70, 25, -4], [0, P.WELL.water - 2, P.WELL.zc], [0, -2, 8.4 + P.MONO.z], [12.5, -2, P.MONO.z], [60, 30, 60], [-13, -9, P.WELL.zc]]
+const STARTS = [...P.ZONES.map((z) => [z.arrive[0], P.groundY(z.arrive[0], z.arrive[1], z.floor), z.arrive[1]]), [0, 47, -188], [-60, 40, 30], [70, 40, -60], [0, 20, -83], [-62, 25, -8], [0, P.WELL.water - 2, P.WELL.zc], [3, -2, P.MONO.z - 18], [18, -2, P.MONO.z], [60, 30, 60], ...[0, 1, 2, 3, 4].map((t) => P.CROSSINGS.filter((q) => q.tier === t)[3 + 5 * t % 9]).flatMap((q) => [1, 0.7, 1.4].map((d) => [q.lip[0][0] - d * q.out[0], q.y0, q.lip[0][1] - d * q.out[1]]).filter((s) => P.walkable(s[0], s[2], s[1])).slice(0, 1)), [0, P.FALL.ledgeY, P.FALL.z + 1]]
 
 /** Niches, bays and alcoves are cut into the rock round a room, the deepest (behind the Colossus) six metres. */
 const HEWN = 6.2
@@ -34,7 +40,7 @@ function walk(seed) {
     jump = jump > 0 ? jump - 1 : rnd() < 0.03 ? 4 : 0; ask.jump = jump > 0
     const px = at(b.p); if (process.env.TRACE && Math.round(t * 30) % 15 === 0) console.log(t.toFixed(1), px, b.onFloor ? 'floor' : 'air', b.climb >= 0 ? 'climb' : '', b.wet); b.step(1 / 30, ask); b.fell = 0; if (b.lost) { bad.push(['fell out of the world', at(b.lostAt) + ' from ' + px]); break } zones.add(P.zoneIn(b.p.x, b.p.y + P.EYE, b.p.z))
     const { p } = b
-    if (p.y < -21 || !Number.isFinite(p.y)) { bad.push(['fell through', at(b.safePlace)]); break }
+    if (p.y < -21 || !Number.isFinite(p.y)) { bad.push(['fell through', at(b.safePlace) + ' from ' + px]); break }
     // under the mountain's skin, with stone overhead, but in no room
     if (b.onFloor && Math.abs(p.x) < 145 && p.z < 130 && p.y < P.mountainY(p.x, p.z) - 3 && P.MUSEUM.spaces.every((s) => !s.out.holds(p.x, p.z, -HEWN)) && c.floor(p.x, 150, p.z, 200) > p.y + 1) { bad.push(['inside the rock', at(p)]); break }
     wetFor = b.wet === 'swim' || b.wet === 'under' ? wetFor + 1 / 30 : 0
@@ -46,15 +52,20 @@ function walk(seed) {
   for (const q of bad) q[1] += ` (walk ${seed})`
   return { bad, zones: [...zones], count, wetFor, end: at(b.p) }
 }
-/** From anywhere in the water, a swimmer who makes for the steps gets out. */
+/** From anywhere in the water, a swimmer who makes for the nearest way out gets out: in the pool the foot of a stair, elsewhere the bank. */
 function ashore() {
   const bad = []; let n = 0
-  for (const w of P.POOLS.slice(0, 2)) for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
-    const x = w.x + (i / 6) * (w.half - 0.6), z = w.z + (j / 6) * (w.half - 0.6); if (!w.inside(x, z) || (w.id === 'pool' && Math.abs(x) < 3.1 && z > P.WELL_STAIR.z1 - 2.3)) continue; n++
-    const b = new Body(c); b.place(x, w.y - 1.5, z); let ok = false
-    for (let t = 0; t < 40 && !ok; t += 1 / 30) { const goal = w.id === 'pool' ? [0, P.WELL_STAIR.z1 + (Math.abs(b.p.x) < 1.8 ? 6 : -1.2)] : [Math.abs(x) > Math.abs(z - w.z) ? Math.sign(x || 1) * 20 : x, Math.abs(x) > Math.abs(z - w.z) ? z : w.z + Math.sign(z - w.z || 1) * 20], dx = goal[0] - b.p.x, dz = goal[1] - b.p.z, l = Math.hypot(dx, dz) || 1; b.step(1 / 30, { x: dx / l, z: dz / l, run: true, jump: b.wet === 'under', down: false, pitch: 0 }); ok = b.wet === 'dry' && b.onFloor }
-    if (!ok) bad.push([w.id + ': cannot get out from', [x, w.y, z].map((v) => v.toFixed(1)).join(',') + ' ends ' + at(b.p) + ' ' + b.wet])
-  }
+  const feet = [[0, P.WELL_STAIR.z1 + 6], ...P.CROSSINGS.filter((q) => q.tier === P.WELL.tiers - 1).map((q) => [q.q[0], q.q[1], q.p[0], q.p[1]])]
+  for (const w of P.POOLS) { const wide = w.half, S = Math.max(0.5, wide / 9), from = w.y - 1.5
+    for (let x = w.x - wide + 0.3; x <= w.x + wide; x += S) for (let z = w.z - wide + 0.3; z <= w.z + wide; z += S) {
+      if (!w.inside(x, z) || P.groundY(x, z, w.y) > w.y - 0.3 /* the body of a stair */) continue; const b = new Body(c); b.place(x, Math.max(from, w.bed + 0.1), z); if (!w.inside(b.p.x, b.p.z) || !c.free(b.p.x, b.p.y, b.p.z, STEP, TALL, WIDE)) continue; n++
+      // the nearest bank: straight out where the water ends first
+      let bank = null; for (let k = 0; k < 24 && w.id !== 'pool'; k++) { const a = (k * Math.PI) / 12; for (let r = 0.2; r < 40; r += 0.2) if (!w.inside(x + Math.sin(a) * r, z - Math.cos(a) * r)) { if (P.walkable(x + Math.sin(a) * (r + 0.8), z - Math.cos(a) * (r + 0.8), P.groundY(x + Math.sin(a) * (r + 0.8), z - Math.cos(a) * (r + 0.8), w.y)) && (!bank || r < bank[2])) bank = [x + Math.sin(a) * (r + 1.2), z - Math.cos(a) * (r + 1.2), r]; break } }
+      const goals = w.id === 'pool' ? [...feet].sort((p, q) => Math.hypot(p[0] - x, p[1] - z) - Math.hypot(q[0] - x, q[1] - z)).slice(0, 5) : [bank ?? [w.x + 40, w.z]], tries = goals.length * 2
+      let ok = false, held = 0, round = 0, on = false, side = 1, was0 = -1, g = goals[0]
+      for (let t = 0; t < 20 * tries && !ok; t += 1 / 30) { const turn = Math.floor(t / 20); if (turn !== was0) { was0 = turn; g = goals[turn % goals.length]; on = false } if (g.length === 4 && Math.hypot(b.p.x - g[0], b.p.z - g[1]) < 0.5) on = true; const goal = on ? [g[2], g[3]] : g, dx = goal[0] - b.p.x, dz = goal[1] - b.p.z, l = Math.hypot(dx, dz) || 1, was = b.p.clone(), aside = round > 0; b.step(1 / 30, { x: aside ? (side * dz) / l : dx / l, z: aside ? (-side * dx) / l : dz / l, run: true, jump: b.wet === 'under', down: false, pitch: 0 }); ok = b.wet === 'dry' && b.onFloor; held = b.p.distanceTo(was) < 0.01 ? held + 1 : 0; round--; if (held > 20) { round = 24; held = 0; side = -side } } // against a pier one swims round it
+      if (!ok) bad.push([w.id + ': cannot get out from', [x, w.y, z].map((v) => v.toFixed(1)).join(',') + ' ends ' + at(b.p) + ' ' + b.wet])
+    } }
   return { bad, n }
 }
 function map() {
@@ -72,16 +83,22 @@ function stairs() {
     if (is === 'go') { const w = new Stroll(r.path, b.p); for (let t = 0; t < 400 && is === 'go'; t += 1 / 30) { const ask = { x: 0, z: 0, run: false, jump: false, down: false, pitch: 0 }; is = w.step(b, 1 / 30, ask); if (is === 'go') b.step(1 / 30, ask) } }
     if (is !== 'there' || Math.abs(b.p.y - z.y) > 0.5) bad.push([`stair ${s.id}: ${is}`, at(b.p)])
   }
+  // straight up and down the well, without the finder of ways: every flight, from the middle of its landing to its foot and back
+  const go = (from, to, y) => { const b = new Body(c); b.place(...from); n++; for (let t = 0; t < 40; t += 1 / 30) { const dx = to[0] - b.p.x, dz = to[1] - b.p.z, l = Math.hypot(dx, dz); if (l < 0.25) break; b.step(1 / 30, { x: dx / l, z: dz / l, run: false, jump: false, down: false, pitch: 0 }) } return Math.hypot(b.p.x - to[0], b.p.z - to[1]) < 0.3 && Math.abs(b.p.y - y) < 0.4 && !b.lost ? '' : at(b.p) }
+  for (const [i, q] of P.CROSSINGS.entries()) { const e = [q.p[0] + (q.q[0] - q.p[0]) * -0.06, q.p[1] + (q.q[1] - q.p[1]) * -0.06], k = 1 + 0.4 / Math.hypot(q.q[0] - q.p[0], q.q[1] - q.p[1]), foot = [q.p[0] + (q.q[0] - q.p[0]) * k, q.p[1] + (q.q[1] - q.p[1]) * k]
+    for (const [what, r] of [['down', go([e[0], q.y0, e[1]], foot, q.y1)], ['up', go([foot[0], q.y1, foot[1]], e, q.y0)]]) if (r) bad.push([`crossing ${i} on tier ${q.tier + 1}, ${what}`, `${at({ x: e[0], y: q.y0, z: e[1] })} ends ${r}`]) }
+  { const S = P.WELL_STAIR, low = P.groundY(0, S.z1 + 2.4, -13); for (const x of [-1.8, 0, 1.8]) for (const [what, r] of [['down', go([x, 0, S.z0 + 0.6], [x, S.z1 + 2.4], low)], ['up', go([x, low, S.z1 + 2.4], [x, S.z0 + 0.6], 0)]]) if (r) bad.push([`main flight ${what}`, r]) }
+  for (const leap of [true, false]) for (const x of [-0.7, 0, 0.7]) { const b = new Body(c); b.place(x, P.FALL.ledgeY, P.FALL.z + P.FALL.ledge); n++; let hurt = 0; for (let t = 0; t < 12 && b.wet === 'dry'; t += 1 / 30) { b.step(1 / 30, { x: 0, z: 1, run: true, jump: leap && b.p.z > P.FALL.z + P.FALL.ledge + P.FALL.tongue - 0.5, down: false, pitch: 0 }); hurt = Math.max(hurt, b.fell) } if (b.wet === 'dry' || hurt) bad.push([`dive from ${x}${leap ? ', with a leap' : ''}`, `${at(b.p)} ${b.wet} struck stone at ${hurt.toFixed(0)} m/s`]) }
   return { bad, n }
 }
 if (!isMainThread) { const r = []; for (const j of workerData.jobs) r.push(j === 'map' ? { map: map() } : j === 'ashore' ? { ashore: ashore() } : j === 'stairs' ? { stairs: stairs() } : walk(j)); parentPort.postMessage(r) } else {
-  const args = process.argv.slice(2), si = args.indexOf('--seed'), seed0 = si >= 0 ? +args.splice(si, 2)[1] : 1, N = args.includes('--map') ? 0 : +(args[0] ?? 1600), threads = Math.max(2, Math.min(7, os.availableParallelism() - 2)), t0 = Date.now()
+  const args = process.argv.slice(2).filter((a) => a !== '--plain'), si = args.indexOf('--seed'), seed0 = si >= 0 ? +args.splice(si, 2)[1] : 1, N = args.includes('--map') ? 0 : +(args[0] ?? 1600), threads = Math.max(2, Math.min(7, os.availableParallelism() - 2)), t0 = Date.now()
   const jobs = [...Array(threads)].map(() => []); jobs[0].push('map'); jobs[1].push('ashore', 'stairs'); for (let k = 0; k < N; k++) jobs[k % threads].push(seed0 + k)
-  const all = (await Promise.all(jobs.map((j) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { jobs: j }, execArgv: process.execArgv }); w.on('message', ok); w.on('error', no) })))).flat()
+  const all = (await Promise.all(jobs.map((j) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { jobs: j, plain: rough }, execArgv: process.execArgv }); w.on('message', ok); w.on('error', no) })))).flat()
   const m = all.find((r) => r.map).map, s = all.find((r) => r.ashore).ashore, up = all.find((r) => r.stairs).stairs, w = all.filter((r) => r.count), sum = {}, z = {}, tally = new Map(); for (const r of w) { for (const [k, n] of Object.entries(r.count)) sum[k] = (sum[k] ?? 0) + n; for (const q of r.zones) z[q] = (z[q] ?? 0) + 1; for (const [k, p] of r.bad) tally.set(k, [...(tally.get(k) ?? []), p]) }
   console.log(`map: ${m.n} places the plan calls floor`); for (const [k, e] of m.bad) console.log('  ', k, '  e.g.', e)
   console.log(`water: ${s.n} places to swim from, ${s.bad.length} without a way out`); for (const [k, e] of s.bad.slice(0, 8)) console.log('  ', k, e)
-  console.log(`stairs: ${up.n} ways up and down, ${up.bad.length} not walked to the end`); for (const [k, e] of up.bad) console.log('  ', k, e)
+  console.log(`stairs: ${up.n} ways up and down, ${up.bad.length} not walked to the end`); for (const [k, e] of up.bad.slice(0, 40)) console.log('  ', k, e)
   console.log(`roaming: ${w.length} walks, ${Math.round(w.length * 1.5)} minutes`, JSON.stringify(sum), JSON.stringify(z)); for (const [k, p] of tally) console.log('  ', k, p.length, 'times  e.g.', p.slice(0, 14).join(' | '))
   console.log(((Date.now() - t0) / 1000).toFixed(1) + ' s'); process.exitCode = tally.size || s.bad.length || up.bad.length ? 1 : 0
 }

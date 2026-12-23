@@ -1,0 +1,398 @@
+{
+ "aihole-door": {
+  "title": "Free - 3D Scan - 6th Century Entrance carving",
+  "author": "Akhanda Setu",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/free-3d-scan-6th-century-entrance-carving-3564f6ae12d440f28195fe7792fdad44",
+  "pieces": [
+   "jamb",
+   "scroll-a",
+   "scroll-b",
+   "scroll-c",
+   "sheet 20",
+   "sheet 21"
+  ],
+  "rooms": [
+   "bazaar",
+   "cells",
+   "cleft",
+   "court",
+   "hall",
+   "marble",
+   "nave",
+   "ring",
+   "stepwell",
+   "upper",
+   "workshop"
+  ]
+ },
+ "ardhanarishvara": {
+  "title": "Free - 3D Scan of 6th century - Ardanareeshwara",
+  "author": "Akhanda Setu",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/free-3d-scan-of-6th-century-ardanareeshwara-8657b45e0ee2482b8ca333c35329d0b5",
+  "pieces": [
+   "half"
+  ],
+  "rooms": [
+   "court",
+   "hall",
+   "stepwell"
+  ]
+ },
+ "baphuon-relief": {
+  "title": "Baphuon Bas relief",
+  "author": "Nicolas.Josso",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/baphuon-bas-relief-22fc260f81f24922adc95053bac52b0a",
+  "pieces": [
+   "fight"
+  ],
+  "rooms": [
+   "court"
+  ]
+ },
+ "bharhut-rail": {
+  "title": "A fence-rail from Bharhut",
+  "author": "danielpett",
+  "license": "CC0",
+  "url": "https://sketchfab.com/3d-models/a-fence-rail-from-bharhut-3d4642b8f12d4b10a2bcd9717506a98c",
+  "pieces": [
+   "rail",
+   "sheet 24",
+   "sheet 26"
+  ],
+  "rooms": [
+   "bazaar",
+   "court",
+   "nave"
+  ]
+ },
+ "birth-of-buddha": {
+  "title": "The Birth Of The Buddha",
+  "author": "artfletch",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/the-birth-of-the-buddha-c5652dbf6e0a4989ab390c5b5e9a75b5",
+  "pieces": [
+   "birth",
+   "sheet 13"
+  ],
+  "rooms": [
+   "court",
+   "nave"
+  ]
+ },
+ "column-base": {
+  "title": "Column base, Gujurat, Western India",
+  "author": "Thomas Flynn",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/column-base-gujurat-western-india-937a401d910b43f99d906c37661ac42f",
+  "pieces": [
+   "dancer-a",
+   "dancer-b"
+  ],
+  "rooms": [
+   "cleft",
+   "court",
+   "hall",
+   "ring",
+   "stepwell",
+   "upper"
+  ]
+ },
+ "dancing-ganesha": {
+  "title": "Dancing Ganesha, Brit. Mus. / North India",
+  "author": "Thomas Flynn",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/dancing-ganesha-brit-mus-north-india-408ac4696cdf4a4d9aec6257f568872b",
+  "pieces": [
+   "dancer-g"
+  ],
+  "rooms": [
+   "cleft",
+   "court",
+   "hall",
+   "stepwell"
+  ]
+ },
+ "empty-throne": {
+  "title": "The Adoration Of The Empty Throne",
+  "author": "artfletch",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/the-adoration-of-the-empty-throne-f8b4fcf30c3f4277955ea3377d582c6b",
+  "pieces": [
+   "throne"
+  ],
+  "rooms": [
+   "upper"
+  ]
+ },
+ "great-departure": {
+  "title": "Great Departure of the Buddha",
+  "author": "danielpett",
+  "license": "CC0",
+  "url": "https://sketchfab.com/3d-models/great-departure-of-the-buddha-229b2f23987c4fe48643a622c5bea542",
+  "pieces": [
+   "departure",
+   "sheet 13"
+  ],
+  "rooms": [
+   "court",
+   "nave"
+  ]
+ },
+ "harihara": {
+  "title": "Arca Harihara",
+  "author": "PixForge",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/arca-harihara-74f92ebe2bb3422b9be124ee0b847f04",
+  "pieces": [
+   "harihara"
+  ],
+  "rooms": [
+   "cleft",
+   "court",
+   "hall",
+   "stepwell"
+  ]
+ },
+ "hoysala-ganesha": {
+  "title": "Free 3D Scan - 12th Century Ganesh",
+  "author": "Akhanda Setu",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/free-3d-scan-12th-century-ganesh-9aa65185b65245a0a56f68e22f947a75",
+  "pieces": [
+   "ganesha-h"
+  ],
+  "rooms": [
+   "court",
+   "hall",
+   "ring",
+   "stepwell",
+   "upper"
+  ]
+ },
+ "java-ganesha": {
+  "title": "Ganesha, 10th - 11th C CE",
+  "author": "Minneapolis Institute of Art",
+  "license": "CC0",
+  "url": "https://sketchfab.com/3d-models/ganesha-10th-11th-c-ce-375c670515684977b6ec05be115366ac",
+  "pieces": [
+   "ganesha-j"
+  ],
+  "rooms": [
+   "cleft",
+   "court",
+   "hall",
+   "stepwell",
+   "upper"
+  ]
+ },
+ "mother-goddess": {
+  "title": "1970.12 Mother Goddess",
+  "author": "Cleveland Museum of Art",
+  "license": "CC0",
+  "url": "https://sketchfab.com/3d-models/197012-mother-goddess-78133a22b04c44a1bfcfcb9fcd63f3b6",
+  "pieces": [
+   "mother"
+  ],
+  "rooms": [
+   "cleft",
+   "court",
+   "hall",
+   "stepwell"
+  ]
+ },
+ "mughal-irises": {
+  "title": "Relief with Irises",
+  "author": "Minneapolis Institute of Art",
+  "license": "CC0",
+  "url": "https://sketchfab.com/3d-models/relief-with-a-floral-decoration-c-1700-f00af376b5214281b66b848fc4978d5f",
+  "pieces": [
+   "sheet 20",
+   "sheet 22"
+  ],
+  "rooms": [
+   "bazaar",
+   "marble",
+   "nave",
+   "workshop"
+  ]
+ },
+ "nandi": {
+  "title": "Nandi Bull",
+  "author": "danielpett",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/nandi-bull-af7fa7bb03dc46cd87ecf6633fc50700",
+  "pieces": [
+   "nandi"
+  ],
+  "rooms": [
+   "court",
+   "stepwell"
+  ]
+ },
+ "pala-buddha": {
+  "title": "1935.146 Buddha Calling on Earth to Witness",
+  "author": "Cleveland Museum of Art",
+  "license": "CC0",
+  "url": "https://sketchfab.com/3d-models/1935146-buddha-calling-on-earth-to-witness-e33fc223cece454bb85f7c8756c3ac37",
+  "pieces": [
+   "earth"
+  ],
+  "rooms": [
+   "court",
+   "hall",
+   "ring",
+   "stepwell",
+   "upper"
+  ]
+ },
+ "pala-vishnu": {
+  "title": "Statue of Vishnu - Art2907",
+  "author": "TerryVallery",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/statue-of-vishnu-art2907-8d61f9c8a7b14ab893edecaf835ce485",
+  "pieces": [
+   "vishnu"
+  ],
+  "rooms": [
+   "court",
+   "hall",
+   "ring",
+   "stepwell",
+   "upper"
+  ]
+ },
+ "rahu": {
+  "title": "Rahu",
+  "author": "danielpett",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/rahu-5d5cceed7ca441bfac062e0ed50ce3fe",
+  "pieces": [
+   "rahu"
+  ],
+  "rooms": [
+   "court",
+   "hall",
+   "stepwell",
+   "upper"
+  ]
+ },
+ "sarnath-buddha": {
+  "title": "Sarnath Buddha",
+  "author": "artfletch",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/sarnath-buddha-539350435cbb4ada9bae412f5b8858b0",
+  "pieces": [
+   "teacher"
+  ],
+  "rooms": [
+   "court",
+   "hall",
+   "ring",
+   "stepwell",
+   "upper"
+  ]
+ },
+ "shiva-tribhanga": {
+  "title": "Shiva, late 10th C CE",
+  "author": "Minneapolis Institute of Art",
+  "license": "CC0",
+  "url": "https://sketchfab.com/3d-models/shiva-late-10th-c-ce-010fea0fb44442bc8d0c6888b9d03f18",
+  "pieces": [
+   "shiva"
+  ],
+  "rooms": [
+   "cleft",
+   "court",
+   "hall",
+   "ring",
+   "stepwell",
+   "upper"
+  ]
+ },
+ "temple-column": {
+  "title": "Pillar, perhaps from a Jain Temple",
+  "author": "Scan by artfletch; British Museum, 1994,1215.1",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/india-marble-temple-pillar-ff71713f803d4fa68d2aa6d0f5b6e4b9",
+  "pieces": [
+   "sheet 23"
+  ],
+  "rooms": [
+   "bazaar"
+  ]
+ },
+ "temple-wall": {
+  "title": "Free - 3D Scan of 9th Century Temple Outer Wall",
+  "author": "Akhanda Setu",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/free-3d-scan-of-9th-century-temple-outer-wall-7ad2f66af45544deaa9465b678bc9f56",
+  "pieces": [
+   "blocks",
+   "cornice",
+   "creeper",
+   "ganas",
+   "sheet 20"
+  ],
+  "rooms": [
+   "bazaar",
+   "cells",
+   "cleft",
+   "court",
+   "hall",
+   "nave",
+   "ring",
+   "stepwell",
+   "upper"
+  ]
+ },
+ "two-buddhas-stele": {
+  "title": "1993.108 Stele with Shakyamuni and Maitreya",
+  "author": "Cleveland Museum of Art",
+  "license": "CC0",
+  "url": "https://sketchfab.com/3d-models/1993108-stele-with-shakyamuni-and-maitreya-cb4bf4308714484185bd619116aae7c6",
+  "pieces": [
+   "steles"
+  ],
+  "rooms": [
+   "court",
+   "hall",
+   "ring",
+   "stepwell",
+   "upper"
+  ]
+ },
+ "uma-maheshvara": {
+  "title": "Uma-Maheshvara, 10th - 11th C CE",
+  "author": "Minneapolis Institute of Art",
+  "license": "CC0",
+  "url": "https://sketchfab.com/3d-models/uma-maheshvara-10th-11th-c-ce-892b7917f41346ceb4cf9bc0bb7d9c33",
+  "pieces": [
+   "uma"
+  ],
+  "rooms": [
+   "cleft",
+   "court",
+   "hall",
+   "stepwell",
+   "upper"
+  ]
+ },
+ "yogini": {
+  "title": "Yogini with a Jar, early 10th century",
+  "author": "jerryfisher",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/yogini-with-a-jar-early-10th-century-0508479446c04bd5b943b904959c5fad",
+  "pieces": [
+   "yogini"
+  ],
+  "rooms": [
+   "court",
+   "hall",
+   "stepwell",
+   "upper"
+  ]
+ }
+}

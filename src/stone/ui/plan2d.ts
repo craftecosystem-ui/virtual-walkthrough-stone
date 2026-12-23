@@ -35,9 +35,13 @@ export function sheetFinder(g: Ground): (x: number, z: number, y: number) => str
   return (x, z, y) => { let sheet = GROUND, at = -Infinity; for (const s of up) if (s.out.holds(x, z)) for (const f of s.floors(x, z)) if (y > f - 1 && y < f + s.h && f > at) { at = f; sheet = of.get(s.level)! } return sheet }
 }
 const ALL = drawPlan(LAYOUT)
+const lowest = (sheet: string) => (sheet === GROUND ? -Infinity : Math.min(...ZONES.filter((z) => ALL.some((r) => r.sheet === sheet && r.id === z.id)).map((z) => z.floor)))
 /** The rooms of the drawing everybody sees, and of the one for a level above it. */
 export const ROOMS = ALL.filter((r) => r.sheet === GROUND)
 export const roomsOver = (sheet: string) => (sheet === GROUND ? [] : ALL.filter((r) => r.sheet === sheet))
+/** Every drawing, from the ground up: the ground's first, then each level that lies over it. */
+export const FLOORS = [...new Set(ALL.map((r) => r.sheet))].sort((a, b) => lowest(a) - lowest(b))
+export const sheetOf = (id: ZoneId) => ALL.find((r) => r.id === id)?.sheet ?? GROUND
 export const sheetAt = sheetFinder(MUSEUM)
 /** The stepwell's terraces, drawn inside its room. */
 export const TERRACES = TIERS.map((t) => outline(t).d()).join('')
@@ -46,6 +50,6 @@ const edge = (f: (b: Box) => number, by: (...n: number[]) => number) => by(...LA
 const WEST = Math.floor(edge((b) => b.x0, Math.min) - 7), EAST = Math.ceil(edge((b) => b.x1, Math.max) + 13), NORTH = Math.floor(edge((b) => b.z0, Math.min) - 8), SOUTH = Math.ceil(edge((b) => b.z1, Math.max) + 4)
 export const VIEW = `${WEST} ${NORTH} ${EAST - WEST} ${SOUTH - NORTH}`
 /** Where a name is written by hand, for rooms with something standing in the middle. The others are placed by planNames.ts. */
-const AT: Partial<Record<ZoneId, [number, number]>> = { cleft: [20, 98], court: [0, -27], sanctum: [0, -4], hall: [0, -73], nave: [67, -4], marble: [-74, -4], workshop: [58, 18.9], bazaar: [-58, 18.9], stepwell: [0, -138], rim: [21, 49.4] }
+const AT: Partial<Record<ZoneId, [number, number]>> = { cleft: [22, 98], court: [0, -28], sanctum: [0, -4], hall: [0, -83], dawn: [44, -90], moon: [-44, -90], cells: [-46, -184], ante: [46, -124], nave: [80, -20], workshop: [58, 36.7], bazaar: [-58, 36.7], stepwell: [0, -154], rim: [21, 49.4] }
 /** The names on one drawing. In a round gallery the name follows the wall. */
-export const namesOn = (size: number, name: (id: ZoneId) => string, sheet = GROUND) => placeNames(ZONES.flatMap((z) => { const r = ALL.find((q) => q.id === z.id && q.sheet === sheet), at = AT[z.id]; return r ? [{ id: z.id, name: name(z.id), at, box: at ? undefined : r.box, arc: at ? undefined : arcOf(r.room.shape) }] : [] }), size, { x0: WEST, x1: EAST, z0: NORTH, z1: SOUTH })
+export const namesOn = (size: number, name: (id: ZoneId) => string, sheet = GROUND) => placeNames(ZONES.flatMap((z) => { const r = sheet === sheetOf(z.id) ? ALL.find((q) => q.id === z.id && q.sheet === sheet) : undefined /* a storey of a room, such as the ledge over the Descent, does not carry its name again */, at = sheet === sheetOf(z.id) ? AT[z.id] : undefined; return r ? [{ id: z.id, name: name(z.id), at, box: at ? undefined : r.box, arc: at ? undefined : arcOf(r.room.shape) }] : [] }), size, { x0: WEST, x1: EAST, z0: NORTH, z1: SOUTH })

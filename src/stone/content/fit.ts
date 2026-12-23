@@ -17,12 +17,12 @@ type Sized = Pick<StonePiece, 'model' | 'height' | 'turn'> & { dims?: Dims }
 export const dimsOf = (p: Pick<StonePiece, 'model'> & { dims?: Dims }): Dims | null =>
   p.model.startsWith('/pieces/') ? (BUNDLED[p.model.slice(8).replace(/\.glb$/, '')] ?? null) : (p.dims ?? null)
 
-export interface Footprint { /** half extents along x and z, metres */ ex: number; ez: number; /** the renderer's own radius */ r: number }
+export interface Footprint { /** half extents along x and z, metres */ ex: number; ez: number; /** the renderer's own radius */ r: number; /** half its width and half its depth, and how it is turned (radians) */ w: number; d: number; a: number }
 export function footprint(p: Sized, s: Slot): Footprint | null {
   const d = dimsOf(p)
   if (!d) return null
   const k = p.height / d.h, a = ((s.yaw + (p.turn ?? 0)) * Math.PI) / 180, c = Math.abs(Math.cos(a)), n = Math.abs(Math.sin(a)), w = (d.w * k) / 2, z = (d.d * k) / 2
-  return { ex: c * w + n * z, ez: n * w + c * z, r: Math.min(3, Math.max(w, z)) }
+  return { ex: c * w + n * z, ez: n * w + c * z, r: Math.min(3, Math.max(w, z)), w, d: z, a }
 }
 /** The patch it rests on, in its stand's own frame, as the engine measures it; null for a model from the studio, whose stand is always square. */
 export function footOf(p: Sized): Foot | null {
@@ -48,7 +48,13 @@ const roomOf = (s: Slot) => ROOMS.find((r) => r.zone === s.zone && r.out.holds(s
 export function ceilingAt(s: Slot): number { const r = roomOf(s); return (typeof r.y === 'number' ? r.y : 0) + (r.clear?.(s.x, s.z) ?? r.h ?? Infinity) }
 
 /** Metres left between the piece's box and the nearest wall of its room; negative = inside the stone. */
-export const wallRoom = (s: Slot, f: Footprint): number => roomLeft(roomOf(s).out, s.x, s.z, f.ex, f.ez)
+export function wallRoom(s: Slot, f: Footprint): number {
+  const { out } = roomOf(s); if (Math.abs(Math.sin(2 * f.a)) < 0.01) return roomLeft(out, s.x, s.z, f.ex, f.ez)
+  // turned to a round wall: the box's own sides, a few points along each, for the box round it would be larger than the work
+  const c = Math.cos(f.a), n = Math.sin(f.a); let left = Infinity
+  for (let i = -4; i <= 4; i++) for (const k of [-1, 1]) for (const [u, v] of [[(i / 4) * f.w, k * f.d], [k * f.w, (i / 4) * f.d]]) left = Math.min(left, out.depth(s.x + c * u - n * v, s.z + n * u + c * v))
+  return left
+}
 const boxGap = (a: Slot, f: Footprint, x: number, z: number, hx: number, hz: number) => Math.max(Math.abs(a.x - x) - f.ex - hx, Math.abs(a.z - z) - f.ez - hz)
 
 const m = (v: number) => `${v.toFixed(2)} m`

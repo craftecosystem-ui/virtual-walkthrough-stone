@@ -2,7 +2,7 @@
  * Tests the proposed plan before a stone is cut:  npx tsx scripts/architecture/check.mjs
  * Rock between rooms and over them, no dead ends, stairs, all present works placed clear of walls and doors, and the suns.
  */
-import * as P from '../../src/stone/world/plan.ts'
+import * as P from './plan-before.ts'
 import * as D from './design.mjs'
 import { offFloor } from '../../.claude/skills/walkthrough-architecture/scripts/plan-lib.mjs'
 const inside = (q, x, z) => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const [a, b] = q[i], [d, e] = q[j]; if (b > z !== e > z && x < ((d - a) * (z - b)) / (e - b) + a) c = !c } return c }

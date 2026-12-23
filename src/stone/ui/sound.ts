@@ -34,6 +34,6 @@ export async function openSound(e: Engine): Promise<Sound> {
   }
   let speechOn = false, aloud = false
   raf = requestAnimationFrame(tick)
-  const work = (c: string) => { let s0 = STATIONS[0], d = 1e9; for (const q of STATIONS) if (q.kind === 'making') { const k = Math.hypot(q.x - e.camera.position.x, q.z - e.camera.position.z); if (k < d) { d = k; s0 = q } } if ((WORK as readonly string[]).includes(c)) s.work(c as Work, [s0.x, 1.2, s0.z]) }
+  const work = (c: string) => { let s0 = STATIONS[0], d = 1e9; for (const q of STATIONS) if (q.kind === 'making') { const k = Math.hypot(q.x - e.camera.position.x, q.y + 1.2 - e.camera.position.y, q.z - e.camera.position.z); if (k < d) { d = k; s0 = q } } if ((WORK as readonly string[]).includes(c)) s.work(c as Work, [s0.x, s0.y + 1.2, s0.z]) }
   return { work, start: () => void s.start().catch(() => {}), quiet: (on) => s.mute(on), volume: (v) => s.setVolume(v), cue: (c) => s.cue(c), speak: (on) => { aloud = on; n.setEnabled(on && tr().lang === 'en') }, dispose: () => { dead = true; deaf(); cancelAnimationFrame(raf); n.stop(); other.stop(); s.dispose() } }
 }

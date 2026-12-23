@@ -1,13 +1,13 @@
 /**
  * Follows both suns indoors: from places people can walk it looks at the walls, and names every patch that sees the sun and the way the light came in.
- * A sunbeam through a door or an oculus belongs there; one through solid rock is a gap in geometry.mjs.
+ * A sunbeam through a door or an oculus belongs there; one through solid rock is a gap in the carving (rooms/).
  *   npx tsx scripts/world/sun.mjs [zone,zone] [rays per room, default 40000]
  */
 import * as THREE from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
-const { build } = await import('./geometry.mjs'), P = await import('../../src/stone/world/plan.ts')
+const { stones } = await import('./stones.mjs'), P = await import('../../src/stone/world/plan.ts')
 const only = process.argv[2]?.split(',') ?? ['star', 'frieze', 'hall', 'sanctum', 'nave', 'marble', 'workshop', 'bazaar'], rays = +(process.argv[3] ?? 40000)
-const Z = build(), chunks = Z.Z ?? Z, pos = [], idx = []
+const Z = await stones(), chunks = Z.Z ?? Z, pos = [], idx = []
 for (const [k, c] of Object.entries(chunks)) { if (!Array.isArray(c?.p) || k === 'land') continue; const base = pos.length / 3; for (const v of c.p) pos.push(v); for (const i of c.i) idx.push(i + base) }
 const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1))
 const bvh = new MeshBVH(g, { indirect: true }), ray = new THREE.Ray(), cells = {}; let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647

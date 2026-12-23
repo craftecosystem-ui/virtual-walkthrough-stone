@@ -6,7 +6,7 @@
 import { STEP, TALL, type Ask, type Body } from './body'
 import type { Collider, Post } from './collide'
 import type { Ground } from './layout'
-import { MUSEUM, poolAt, STATIONS } from './plan'
+import { FLIGHTS, MUSEUM, poolAt, STATIONS } from './plan'
 
 export interface Spot { x: number; y: number; z: number }
 /** `whole`: it ends where one asked to go. If not, it ends as near as one can get on foot. */
@@ -14,7 +14,7 @@ export interface Route { path: Spot[]; whole: boolean }
 /** Side of a square of the grid, and of a storey: two floors one above the other are two places. */
 const NONE: Post[] = [], G = 0.4, STOREY = 1.2
 /** Squares looked at before giving up, and how many may bring one no nearer. */
-const MOST = 16000, VAIN = 6000
+const MOST = 30000, VAIN = 14000
 const CLEAR = 0.34, ROUND: [number, number][] = [[0.28, 0], [-0.28, 0], [0, 0.28], [0, -0.28]]
 const EIGHT: [number, number, number][] = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]]
 const away = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z) + 1.5 * Math.abs(a.y - b.y)
@@ -25,7 +25,12 @@ export class Way {
   private posts: unknown = null
   /** The stands by the four metres square they reach into, so that a step asks two or three of them and not all. */
   private near = new Map<number, Post[]>()
-  constructor(private c: Collider, private plan: Pick<Ground, 'groundY' | 'walkable' | 'ways'> = MUSEUM) {}
+  /** `flights`: stairs too narrow and too steep for the squares, walked from end to end along their middle. */
+  constructor(private c: Collider, private plan: Pick<Ground, 'groundY' | 'walkable' | 'ways'> = MUSEUM, private flights: readonly (readonly Spot[])[] = plan === MUSEUM ? FLIGHTS : []) {}
+  /** The flight somebody is on, if any. */
+  private on(p: Spot): readonly Spot[] | null {
+    for (const f of this.flights) { const a = f[f.length - 2], b = f[f.length - 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz, t = ((p.x - a.x) * dx + (p.z - a.z) * dz) / l2; if (t > 0 && t < 1 && Math.abs((p.x - a.x) * dz - (p.z - a.z) * dx) / Math.sqrt(l2) < 0.6 && Math.abs(a.y + (b.y - a.y) * t - p.y) < 0.6) return f } return null
+  }
   private around(x: number, z: number): Post[] {
     if (this.posts !== this.c.posts) { this.posts = this.c.posts; this.known.clear(); this.near.clear(); for (const p of this.c.posts) for (let i = Math.floor((p.x - p.r - 0.7) / 4); i <= Math.floor((p.x + p.r + 0.7) / 4); i++) for (let j = Math.floor((p.z - p.r - 0.7) / 4); j <= Math.floor((p.z + p.r + 0.7) / 4); j++) { const k = i * 1000 + j, l = this.near.get(k); if (l) l.push(p); else this.near.set(k, [p]) } }
     return this.near.get(Math.floor(x / 4) * 1000 + Math.floor(z / 4)) ?? NONE
@@ -88,6 +93,10 @@ export class Way {
       if (n === undefined) { n = X.length; at.set(k, n); X.push(i); Z.push(j); Y.push(y); cost.push(Infinity); back.push(-1); done.push(false) }
       if (done[n] || g >= cost[n] - 1e-6) return; cost[n] = g; back[n] = from; const dx = Math.abs(i * G - goal.x), dz = Math.abs(j * G - goal.z); lift(n, g + 1.2 * (Math.max(dx, dz) + 0.4142 * Math.min(dx, dz)))
     }
+    const put = (p: Spot, g: number, from: number) => { X.push(p.x / G); Z.push(p.z / G); Y.push(p.y); cost.push(g); back.push(from); done.push(true); return X.length - 1 }, far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z)
+    /** On from a place that is on no square: to the squares round it. */
+    const off = (p: Spot, n: number) => { const i = Math.round(p.x / G), j = Math.round(p.z / G); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const y = this.cell(i + a, j + b, p.y), q = { x: (i + a) * G, y, z: (j + b) * G }; if (Math.abs(y - p.y) <= STEP && this.clear(p, q)) meet(i + a, j + b, y, cost[n] + far(p, q), n) } }
+    const target = this.on(goal), here = this.on(from), used = new Set<readonly Spot[]>(); if (here && here !== target) for (const l of [here, [...here].reverse()]) { let n = -1, p = from, g = 0; for (const q of l === here ? l.slice(-1) : l.slice(1)) { g += far(p, q); n = put(q, g, n); p = q } off(p, n) }
     // the squares round one's feet
     const i0 = Math.round(from.x / G), j0 = Math.round(from.z / G); for (const R of [1, 3]) { for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { const y = this.cell(i0 + i, j0 + j, from.y); if (Math.abs(y - from.y) <= 2 * STEP && (R > 1 || this.clear(from, { x: (i0 + i) * G, y, z: (j0 + j) * G }))) meet(i0 + i, j0 + j, y, Math.hypot((i0 + i) * G - from.x, (j0 + j) * G - from.z), -1) } if (heap.length) break }
     if (!heap.length) return null
@@ -96,7 +105,10 @@ export class Way {
       const n = take(); if (done[n]) continue; done[n] = true; seen++; const p = spot(n), d = away(p, goal)
       if (d < near - 0.05) { near = d; best = n; last = seen }
       if (whole && Math.abs(p.x - goal.x) < G * 1.5 && Math.abs(p.z - goal.z) < G * 1.5 && Math.abs(p.y - goal.y) < 0.8 && this.clear(p, goal)) { end = n; break }
-      const open = EIGHT.map(([a, b]) => { const y = this.cell(X[n] + a, Z[n] + b, p.y); return Math.abs(y - p.y) <= STEP ? y : NaN })
+      for (const f of this.flights) for (const up of [false, true]) { const a = f[up ? f.length - 1 : 0]; if (Math.abs(a.x - p.x) > 1 || Math.abs(a.z - p.z) > 1 || Math.abs(a.y - p.y) > STEP || used.has(f)) continue
+        const l = up ? [...f].reverse() : f; if (!this.clear(p, a)) continue; used.add(f); let q = p, m = n, g = cost[n]; for (const s of target === f ? l.slice(0, up ? 1 : 2) : l) { g += far(q, s); m = put(s, g, m); q = s } if (target === f) end = m; else off(q, m) }
+      if (end >= 0) break
+      const open = EIGHT.map(([a, b]) => { const y = this.cell(X[n] + a, Z[n] + b, p.y); const h = Math.abs(y - p.y); return h <= STEP || (h < 2.4 * STEP * Math.max(1, Math.hypot(a, b)) && this.clear(p, { x: (X[n] + a) * G, y, z: (Z[n] + b) * G })) /* steep steps, taken one by one */ ? y : NaN })
       EIGHT.forEach(([a, b, l], q) => { const y = open[q]; if (Number.isNaN(y) || (q > 3 && (Number.isNaN(open[a > 0 ? 0 : 1]) || Number.isNaN(open[b > 0 ? 2 : 3])))) return; meet(X[n] + a, Z[n] + b, y, cost[n] + l * G * (open.some(Number.isNaN) ? 1.25 : 1), n) }) // a little way off from walls and edges where there is room
       if (seen % 8 === 0) yield
     }

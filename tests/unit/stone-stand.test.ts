@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
 import { test } from 'node:test'
 import * as THREE from 'three'
 import { checkFit, dimsOf, footOf, obstacles, standUnder } from '../../src/stone/content/fit'
 import { bundledContent } from '../../src/stone/content/seed'
-import { openCollider } from '../../src/stone/world/collide'
+import { stone } from './stone'
 import { groundY, MUSEUM, SLOT_BY_ID } from '../../src/stone/world/plan'
 import { placesOf } from '../../src/stone/world/twins'
 import { rounds, standOf, wallBehind, type Foot } from '../../src/stone/world/stand'
@@ -28,19 +27,19 @@ test('nobody can walk through any part of a stand', () => {
 })
 
 test('no slit behind a long stand holds a body fast', () => {
-  const s = SLOT_BY_ID['hall-ww2'], wall = wallBehind(s); assert.ok(Math.abs(wall - 1.3) < 0.03, String(wall))
-  const all = rounds(s, { along: 2.38, across: 0.734 }); for (let z = -1.6; z <= 1.6; z += 0.1) assert.ok(all.some((o) => Math.hypot(-26.8 - o.x, s.z + z - o.z) < o.r), `open at ${z.toFixed(1)}`)
-  assert.ok(all.every((o) => Math.hypot(s.x + 1.4 - o.x, s.z - o.z) > o.r), 'nothing is lost in front')
+  const s = SLOT_BY_ID['hall-ww2'], wall = wallBehind(s), a = (s.yaw * Math.PI) / 180, at = (front: number, side: number) => [s.x + Math.sin(a) * front + Math.cos(a) * side, s.z - Math.cos(a) * front + Math.sin(a) * side]; assert.ok(Math.abs(wall - 1.5) < 0.03, String(wall))
+  const all = rounds(s, { along: 2.38, across: 0.734 }); for (let z = -1.6; z <= 1.6; z += 0.1) { const [x, y] = at(0.2 - wall, z); assert.ok(all.some((o) => Math.hypot(x - o.x, y - o.z) < o.r), `open at ${z.toFixed(1)}`) }
+  { const [x, y] = at(1.4, 0); assert.ok(all.every((o) => Math.hypot(x - o.x, y - o.z) > o.r), 'nothing is lost in front') }
   assert.equal(wallBehind({ x: 0, z: 60, yaw: 0, r: 1 }), Infinity)
 })
 
 const shown = bundledContent().pieces, all = shown.flatMap((p) => placesOf(p, shown).map((s) => ({ p, s, st: standUnder(p, s), on: obstacles(p, s) })))
 test('no work and no stand stands in a wall, a pillar or a doorway, and none touches the next', async () => {
-  const c = await openCollider(new Uint8Array(fs.readFileSync('public/world/touch.bin')).buffer), bad: string[] = [], doors = MUSEUM.spaces.filter((q) => q.kind === 'door')
+  const c = await stone(), bad: string[] = [], doors = MUSEUM.spaces.filter((q) => q.kind === 'door')
   for (const { p, s, st, on } of all) {
     const m = new THREE.Matrix4().makeRotationY(Math.PI - (s.yaw * Math.PI) / 180).setPosition(s.x, 0, s.z), d = dimsOf(p)!, k = p.height / d.h / 2, t = ((p.turn ?? 0) * Math.PI) / 180, C = Math.abs(Math.cos(t)) * k, S = Math.abs(Math.sin(t)) * k
     const inStone = (x: number, z: number, y0: number, y1: number) => c.bvh.intersectsBox(new THREE.Box3(new THREE.Vector3(-x, y0, -z), new THREE.Vector3(x, y1, z)), m)
-    if (inStone(st.along, st.across, groundY(s.x, s.z, s.y) + 0.55, s.y - 0.02)) bad.push(`the stand of ${p.id} in ${s.id}`)
+    if (inStone(st.along, st.across, groundY(s.x, s.z, s.y) + Math.min(0.55, (s.y - groundY(s.x, s.z, s.y)) / 2), s.y - 0.02)) bad.push(`the stand of ${p.id} in ${s.id}`)
     // its foot is a little wider, and low: steps and kerbs count too. Behind it, a hand's breadth may go into the footing of the wall
     { const a = (s.yaw * Math.PI) / 180, g = groundY(s.x, s.z, s.y), f = m.clone().setPosition(s.x + Math.sin(a) * 0.1, 0, s.z - Math.cos(a) * 0.1), b = new THREE.Vector3(st.along, 0, st.across).multiplyScalar(1.09); if (c.bvh.intersectsBox(new THREE.Box3(b.clone().negate().setY(g + 0.06), b.setY(g + 0.5)), f)) bad.push(`the foot of the stand of ${p.id} in ${s.id}`) }
     if (inStone(d.w * C + d.d * S - 0.02, d.w * S + d.d * C - 0.02, s.y + 0.05, s.y + p.height)) bad.push(`${p.id} in ${s.id}`)

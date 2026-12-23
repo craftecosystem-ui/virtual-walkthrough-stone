@@ -1,0 +1,39 @@
+/** The nine cells: each a small shrine for one work. A threshold, a frame at the back wall, a lamp's niche by the door, a lotus overhead. */
+import { outline } from '../../../src/stone/world/outline.ts'
+import * as P from '../../../src/stone/world/plan.ts'
+import { kudu } from '../kit/doors.mjs'
+import { eave, Face, pilaster } from '../kit/face.mjs'
+import { floor } from '../kit/floors.mjs'
+import { round, run, Way, worn } from '../kit/lines.mjs'
+import { lamp, lotus } from '../kit/pillars.mjs'
+import { about } from '../kit/ringed.mjs'
+import { vine } from '../kit/scans.mjs'
+import { ashlar, limestone, sandstone } from '../kit/stone.mjs'
+import { hash } from '../kit/vec.mjs'
+
+const D = P.CELL, { on } = about(P.C2)
+export function carve(Z) {
+  const c = Z.cells.mapped()
+  for (const [i, az] of P.CELLS.entries()) {
+    const room = P.LAYOUT.rooms.find((r) => r.id === `cell${i + 1}`), ring = outline(room.shape).rings()[0], mid = [0, 1].map((k) => ring.reduce((s, p) => s + p[k], 0) / ring.length), a = (az * Math.PI) / 180, F = [Math.sin(a), -Math.cos(a)], R = [-F[1], F[0]], h = D.h, at = (u, v) => [mid[0] + R[0] * u + F[0] * v, mid[1] + R[1] * u + F[1] * v]
+    const u = D.w / 2, v = Math.max(...ring.map((p) => (p[0] - mid[0]) * F[0] + (p[1] - mid[1]) * F[1])), box = [at(-u, -v), at(u, -v), at(u, v), at(-u, v)]
+    floor(c, box, [], 0, limestone, 1, true); floor(c, box, [], h, ashlar, -1); lotus(c, ...((p) => [p[0], h, p[1]])(at(0, 0)), 0.9 + 0.1 * hash(i), sandstone)
+    const back = new Face(at(-u, v), at(u, v)), left = new Face(at(-u, -v), at(-u, v)), right = new Face(at(u, v), at(u, -v)), front = new Face(at(u, -v), at(-u, -v)), all = [back, right, front, left], way = new Way([at(u, v), at(-u, v), at(-u, -v), at(u, -v)], true)
+    front.hole(u - D.door / 2, -1, u + D.door / 2, D.doorH)
+    const run1 = (line, o) => { const l = way.legs[2], s = l.s + l.l / 2; run(c, way, line, { from: 0, to: s - D.door / 2 - 0.02, step: 0.8, rough: 0.008, seed: i, ...o }); run(c, way, line, { from: s + D.door / 2 + 0.02, to: way.long, step: 0.8, rough: 0.008, seed: i, ...o }) }
+    run1(worn([[0, -0.02], [0.07, -0.02], [0.07, 0.16], ...round(0.03, 0.24, 0.05, -80, 80, 3), [0.02, 0.32], [0.05, 0.34], [0.05, 0.52], [0, 0.56]], 0.012, 1), { band: { name: ['blocks', 'creeper', 'scroll-c'][i % 3], y0: 0.345, y1: 0.515, raise: 0 } })
+    run(c, way, worn([[0, h - 0.5], [0.05, h - 0.48], [0.05, h - 0.2], [0.14, h - 0.14], [0.14, h - 0.04], [0.05, h]], 0.012, 1), { step: 0.8, rough: 0.006, band: { name: ['ganas', 'scroll-a', 'scroll-b'][i % 3], y0: h - 0.47, y1: h - 0.21, raise: 0 } })
+    for (const [k, f] of all.entries()) for (const q of [0.17, f.l - 0.17]) pilaster(c, f, q, 0, h - 0.46, 0.3, 0.09, { kind: (i + k) % 3, seed: i * 9 + k })
+    /* the frame behind the work: posts, an eave or a horseshoe, never twice the same beside each other */
+    const q = back.l / 2, w = 0.78, top = 2.25; for (const s of [-1, 1]) { pilaster(c, back, q + s * (w + 0.1), 0.55, top, 0.2, 0.14, { kind: (i + 1) % 3, seed: i + s }); vine(c, back, q + s * (w - 0.1), 0.62, top - 0.06, 0.15, 0, s > 0 ? 'vine-a' : 'vine-b', sandstone, hash(i * 5 + s)) }
+    if (i % 2) eave(c, back, q - w - 0.3, q + w + 0.3, top + 0.28, 0.4, { seed: i }); else { run(c, back.round(q - w - 0.28, q + w + 0.28, 0), worn([[0, top - 0.02], [0.18, top], [0.18, top + 0.16], [0.24, top + 0.2], [0, top + 0.24]], 0.012, 1), { step: 0.8, rough: 0.006, ends: false, band: { name: 'creeper', y0: top + 0.01, y1: top + 0.15, raise: 0 } }); kudu(c, back, q, top + 0.2, 0.3, { seed: i }) }
+    /* where the lamp stands: a small hollow in the side wall it is nearest to */
+    const L = P.LAMPS.filter((l) => Math.hypot(l.p[0] - mid[0], l.p[2] - mid[1]) < 2.2); for (const l of L) { const f = [left, right].reduce((m, g) => (Math.abs((l.p[0] - g.left[0]) * g.F[0] + (l.p[2] - g.left[1]) * g.F[1]) < Math.abs((l.p[0] - m.left[0]) * m.F[0] + (l.p[2] - m.left[1]) * m.F[1]) ? g : m)), s = (l.p[0] - f.left[0]) * f.R[0] + (l.p[2] - f.left[1]) * f.R[1]; f.block(c, s - 0.24, 1.5, s + 0.24, 1.62, 0.2, sandstone); kudu(c, f, s, 1.62, 0.34, { seed: i }) }
+    // the threshold one steps over
+    { const f = new Face(on(41.4, az - 1.4), on(41.4, az + 1.4)), m = f.l / 2; f.block(c, m - D.door / 2, -0.02, m + D.door / 2, 0.07, 0.3, limestone, { r: 0.03, back: -0.02, foot: false }) }
+    for (const [k, f] of all.entries()) f.wall(c, 0, h, ashlar, { step: 2, foot: 0, head: 5 + k * 0.01 })
+  }
+  P.lampsIn('cells').forEach((l) => lamp(c, l))
+  c.leave = (x, y, z) => Math.hypot(x - P.C2[0], z - P.C2[1]) < D.r0 - 0.05 // the way in
+  c.sector = (x, y, z) => Math.min(2, Math.floor((((Math.atan2(x - P.C2[0], P.C2[1] - z) * 180) / Math.PI + 360) % 360 - 271) / 19))
+}

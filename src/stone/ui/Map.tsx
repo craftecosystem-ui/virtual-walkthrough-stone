@@ -12,7 +12,7 @@ import { onView } from './content'
 import { SheetFrame } from './Frame'
 import { IconMap, IconMinus } from './icons'
 import { outline } from '../world/outline'
-import { GROUND, namesOn, ROOMS, roomsOver, sheetAt, TERRACES, VIEW } from './plan2d'
+import { FLOORS, GROUND, namesOn, ROOMS, roomsOver, sheetAt, sheetOf, TERRACES, VIEW } from './plan2d'
 import { LEAD } from './planNames'
 import { setPrefs, usePrefs } from './prefs'
 import { current, setPage, visitPiece, visitRoom, visitStation } from './session'
@@ -41,13 +41,15 @@ function useOthers(): Other[] {
 
 function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot?: (z: ZoneId | null) => void; go: (z: ZoneId) => void }) {
   const zone = useStone((s) => s.zone), pieces = useStone((s) => s.pieces), done = useStamps(), { t, room, station, work } = useT(), others = useOthers()
-  const [sheet, setSheet] = useState(() => { const p = current()?.visitor.pos; return p ? sheetAt(p.x, p.z, p.y) : GROUND })
+  // the map follows the visitor from floor to floor; another floor can be looked at, until one walks to a new floor oneself. A room pointed at in the list shows its own
+  const [here, setHere] = useState(() => { const p = current()?.visitor.pos; return p ? sheetAt(p.x, p.z, p.y) : GROUND }), [other, setOther] = useState<{ from: string; to: string } | null>(null)
+  const sheet = hot ? (FLOORS.includes(sheetOf(hot)) ? sheetOf(hot) : here) : other?.from === here ? other.to : here
   const base = useRef<SVGSVGElement>(null), me = useRef<SVGSVGElement>(null), full = kind === 'full', round = kind === 'round', k = round ? 0.45 : full ? 0.7 : 1
   useEffect(() => {
     let raf = 0, x = NaN, y = 0, z = 0, yaw = 0
     const tick = () => {
       raf = requestAnimationFrame(tick); const v = current()?.visitor; if (!v || !me.current || (v.pos.x === x && v.pos.y === y && v.pos.z === z && v.yaw === yaw)) return
-      x = v.pos.x; y = v.pos.y; z = v.pos.z; yaw = v.yaw; setSheet(sheetAt(x, z, y))
+      x = v.pos.x; y = v.pos.y; z = v.pos.z; yaw = v.yaw; setHere(sheetAt(x, z, y))
       // the drawing itself never changes while one walks: only layers move, which costs the page nothing
       const turn = `rotate(${(-yaw * 180 / Math.PI).toFixed(1)}deg)`
       if (round) { me.current.style.transform = turn; if (base.current) base.current.style.transform = `translate(${((-(x - SPAN / 2 - VX) / VW) * 100).toFixed(3)}%, ${((-(z - SPAN / 2 - VZ) / VH) * 100).toFixed(3)}%)` }
@@ -84,7 +86,8 @@ function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot
       {others.filter((o) => sheetAt(o.x, o.z, o.y) === sheet).map((o) => <circle key={o.id} cx={o.x} cy={o.z} r={2.6 * k} className="st-other" data-docent={o.docent || undefined}><title>{t(o.docent ? 'live.guide' : 'live.visitor')}</title></circle>)}
       {!round && <g transform={`translate(${VX + 13} ${VZ + 16})`} aria-hidden="true"><path d="M0 -9L4 3 0 .6 -4 3Z" fill="#6f665c" /><text className="ui-map__north" y="12">N</text></g>}
     </svg>
-    <svg ref={me} className={round ? 'st-me st-me--round' : 'st-me'} viewBox={round ? `${-SPAN / 2} ${-SPAN / 2} ${SPAN} ${SPAN}` : `0 0 ${VW} ${VH}`} aria-hidden="true"><path d={cone(CONE * k)} fill={`url(#st-cone-${kind})`} /><circle className="ui-map__dot" r={3.6 * k} /></svg>
+    <svg ref={me} className={round ? 'st-me st-me--round' : 'st-me'} data-away={sheet !== here || undefined} viewBox={round ? `${-SPAN / 2} ${-SPAN / 2} ${SPAN} ${SPAN}` : `0 0 ${VW} ${VH}`} aria-hidden="true"><path d={cone(CONE * k)} fill={`url(#st-cone-${kind})`} /><circle className="ui-map__dot" r={3.6 * k} /></svg>
+    {!round && FLOORS.length > 1 && <span className="st-mapseg st-floors" role="group" aria-label={t('map.floors')}>{[...FLOORS].reverse().map((f) => <button key={f} type="button" data-floor={f} data-here={f === here || undefined} aria-pressed={sheet === f} onClick={() => setOther(f === here ? null : { from: here, to: f })}>{t(`map.floor.${f}` as Key)}</button>)}</span>}
     </div>
   )
 }

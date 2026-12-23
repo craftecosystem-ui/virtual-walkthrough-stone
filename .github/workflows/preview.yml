@@ -4,7 +4,7 @@ name: preview
 
 on:
   push:
-    branches: ['look/**']
+    branches: ['look/**', '!look/light**'] # those are light.yml's
 
 permissions:
   contents: read

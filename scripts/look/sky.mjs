@@ -23,6 +23,6 @@ try {
   await p.waitForFunction(() => !window.__museum.engine.flight, { timeout: 40000 }); await wait(500); a = await S(); say(a.zone === 'stepwell' && a.y < 6, 'and sets one down there'); await shot('landed')
   await p.keyboard.press('l'); await wait(500); await p.evaluate(() => [...document.querySelectorAll('.st-seg button')][1].click()); await wait(200); const n = await p.evaluate(() => document.querySelectorAll('.st-work').length); say(n === 15, 'the workshop’s own collection has fifteen', String(n)); await shot('works')
   await p.evaluate(() => [...document.querySelectorAll('.st-work')].find((q) => /Owl/.test(q.textContent)).click()); await wait(1000); await p.keyboard.press('x'); await wait(2600); a = await S(); say(a.open === 'owl' && !a.flight, 'a key ends the flight and the work opens'); await shot('owl')
-  await p.keyboard.press('Escape'); await wait(900); await p.evaluate(() => window.__museum.teleport(-42.5, 19.6, 268, 2)); await wait(3500); await shot('bazaar')
+  await p.keyboard.press('Escape'); await wait(900); await p.evaluate(() => window.__museum.teleport(-45.1, 28.4, 233, 2)); await wait(3500); await shot('bazaar')
 } finally { await b.close() }
 console.log(wrong.length ? `${wrong.length} wrong` : 'all right'); process.exitCode = wrong.length ? 1 : 0

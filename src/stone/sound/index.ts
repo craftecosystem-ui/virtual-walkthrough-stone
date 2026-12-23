@@ -4,7 +4,7 @@
  * the doorways; each room answers with an echo worked out from its own size and stone (rooms.ts).
  */
 import type { Moment, Surface } from '../engine/events'
-import { COURT_FALLS, FALL, LAMPS, MONO, WELL, zoneUnder, type Vec3, type ZoneId } from '../world/plan'
+import { CH, COURT_FALLS, FALL, HALL, LAMPS, MONO, POOLS, WATERS, WELL, parted, zoneUnder, type Vec3, type ZoneId } from '../world/plan'
 import { AIR, hear, roomAt, rooms, trace, type Room, type RoomId } from './rooms'
 import { recorded, type Takes } from './recorded'
 import { LOOPS, impulse, rest, singles, slices, tools, type Cue, type LoopId, type Work } from './synth'
@@ -26,14 +26,14 @@ interface Echo { room: RoomId; input: GainNode; nodes: AudioNode[]; out: GainNod
 
 const db = (d: number) => 10 ** (d / 20)
 /** How much open air is overhead: wind and birds belong to these. */
-const SKY: Record<RoomId, number> = { cleft: 1, court: 0.62, stepwell: 0.7, hall: 0.10, nave: 0.07, marble: 0.05, workshop: 0.06, bazaar: 0.06, rotunda: 0.05, sanctum: 0.012, rim: 1, frieze: 0.06, colossus: 0.7, star: 0.04 }
+const SKY: Record<RoomId, number> = { cleft: 1, court: 0.62, ring: 0.16, upper: 0.3, stepwell: 0.7, hall: 0.10, nave: 0.07, marble: 0.05, workshop: 0.06, bazaar: 0.06, rotunda: 0.05, sanctum: 0.012, rim: 1, frieze: 0.06, colossus: 0.7, star: 0.04, dawn: 0.7, moon: 0.7, quarry: 0.75, lotus: 0.72, cells: 0.05, ante: 0.015 }
 const WIND: Record<Hour, number> = { day: 0.75, gold: 1, night: 0.4 }
 
 /** How far a room's own steady sounds are raised, measured on the finished mix: a quiet room should still be heard on a laptop. The well has
  *  its river and the sanctum is meant to be almost silent, so those two stay. Steps, splashes and tools are not touched. */
-const LIFT: Record<RoomId, number> = { cleft: 1.6, court: 1.6, stepwell: 1, hall: 1.8, nave: 1.8, marble: 1.8, workshop: 1.8, bazaar: 2, rotunda: 1.8, sanctum: 1, rim: 1.4, frieze: 1.8, colossus: 1.6, star: 1.8 }
+const LIFT: Record<RoomId, number> = { cleft: 1.6, court: 1.6, ring: 1.8, upper: 1.7, stepwell: 1, hall: 1.8, nave: 1.8, marble: 1.8, workshop: 1.8, bazaar: 2, rotunda: 1.8, sanctum: 1, rim: 1.4, frieze: 1.8, colossus: 1.6, star: 1.8, dawn: 1.6, moon: 1.6, quarry: 1.6, lotus: 1.6, cells: 1.6, ante: 1 }
 /** The air of a room under a roof, on top of the wind that finds its way in. */
-const AIR_IN: Record<RoomId, number> = { cleft: 1.4, court: 1.5, stepwell: 1, hall: 3, nave: 3.5, marble: 4, workshop: 4, bazaar: 8, rotunda: 3, sanctum: 1, rim: 1.2, frieze: 4, colossus: 1.4, star: 3 }
+const AIR_IN: Record<RoomId, number> = { cleft: 1.4, court: 1.5, ring: 3, upper: 2, stepwell: 1, hall: 3, nave: 3.5, marble: 4, workshop: 4, bazaar: 8, rotunda: 3, sanctum: 1, rim: 1.2, frieze: 4, colossus: 1.4, star: 3, dawn: 1.5, moon: 1.5, quarry: 1.5, lotus: 1.5, cells: 2, ante: 1 }
 
 export class Soundscape {
   private ctx: BaseAudioContext | null = null
@@ -78,9 +78,10 @@ export class Soundscape {
       V('fall-left', 'body', [-4.5, FALL.ledgeY, z + FALL.ledge], 'stepwell', 9, 5, 400), V('fall-right', 'body', [4.5, 4, z + 6], 'stepwell', 9, 5, 400),
       V('fall-spray', 'spray', [0, 1.5, z + 7], 'stepwell', 4.2, 6, 160), V('fall-pool', 'plunge', [0, FALL.foot, z + 21], 'stepwell', 7, 5, 120),
       ...COURT_FALLS.flatMap(({ x, z: q }, i) => [V(`court-${i}`, 'thread', [x, 0.9, q], 'court', 2.4, 1, 130), V(`court-spray-${i}`, 'spray', [x, 1.4, q], 'court', 0.9, 1.6, 90)]),
-      V('pool', 'lap', [0, FALL.foot, WELL.zc + 9], 'stepwell', 0.9, 4, 45), V('moat', 'lap', [0, -0.4, MONO.z + 12.7], 'court', 0.35, 1.5, 22),
-      V('cricket-w', 'crickets', [-31, 9, 20], 'court', 1.6, 2, 130, { day: 0, gold: 0.25, night: 1 }), V('cricket-e', 'crickets', [6, 9, 96], 'cleft', 1.2, 2, 130, { day: 0, gold: 0.2, night: 1 }), V('cricket-n', 'crickets', [29, 8, WELL.zc + 20], 'stepwell', 1.4, 2, 130, { day: 0, gold: 0.2, night: 1 }),
-      ...LAMPS.map((l, i) => V(`lamp-${i}`, 'flame', l.p, roomAt(zoneUnder(l.p[0], l.p[2], l.p[1]), l.p[0]), l.hang ? 0.34 : Math.abs(l.p[0]) < 1 ? 0.06 : 0.24, 0.5, 11) /* the sanctum's one flame is small, and the room should be almost silent */),
+      V('pool', 'lap', [0, FALL.foot, WELL.zc + 9], 'stepwell', 0.9, 4, 45), V('moat', 'lap', [0, -0.4, MONO.z + MONO.moatOut + 3], 'court', 0.35, 1.5, 22),
+      V('cricket-w', 'crickets', [-26, 9, 18], 'court', 1.6, 2, 130, { day: 0, gold: 0.25, night: 1 }), V('cricket-e', 'crickets', [6, 9, 96], 'cleft', 1.2, 2, 130, { day: 0, gold: 0.2, night: 1 }), V('cricket-n', 'crickets', [25, 4, WELL.zc + 20], 'stepwell', 1.4, 2, 130, { day: 0, gold: 0.2, night: 1 }),
+      ...WATERS.map((w): Voice => { const p = POOLS.find((q) => q.id === w.id)!, m: Vec3 = w.id === 'dawn' || w.id === 'moon' ? [Math.sign(p.x) * (HALL.r + 14), 0.1, CH[1]] : [p.x, 0.1, p.z]; return V(`lap-${w.id}`, 'lap', m, w.zone, 0.4, 3, 26) }),
+      ...LAMPS.map((l, i) => V(`lamp-${i}`, 'flame', l.p, roomAt(zoneUnder(l.p[0], l.p[2], l.p[1]), l.p[0], l.p[2]), l.hang ? 0.34 : Math.abs(l.p[0]) < 1 ? 0.06 : 0.24, 0.5, 11) /* the sanctum's one flame is small, and the room should be almost silent */),
     ]
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.seen)
   }
@@ -110,7 +111,7 @@ export class Soundscape {
 
   /** Nearest things first; the rest arrives while the visitor is already walking. */
   private async prepare(l: Listener) {
-    const c = this.ctx!; await this.enter(roomAt(l.zone, l.x, l.y))
+    const c = this.ctx!; await this.enter(roomAt(l.zone, l.x, l.z, l.y))
     this.one = await singles(c.sampleRate); this.heard = (await this.takes) ?? {}
     for (const g of ['stone', 'marble', 'grit', 'wet'] as const) { const t = this.heard['step-' + g]; if (t && t.length > 2) this.one.steps[g] = t }
     { const src = c.createBufferSource(), g = (this.deepG = c.createGain()), f = c.createBiquadFilter(); src.buffer = this.heard.under?.[0] ?? (await this.loop('deep')); src.loop = true; src.playbackRate.value = this.heard.under ? 1 : 0.6; f.type = 'lowpass'; f.frequency.value = this.heard.under ? 3000 : 260; g.gain.value = 0; src.connect(f).connect(g).connect(this.master); src.start() }
@@ -129,7 +130,8 @@ export class Soundscape {
     }
     for (const r of Object.keys(this.specs) as RoomId[]) { await this.impulse(r); if (this.dead) return }
   }
-  private gap(v: Voice, l: Listener) { return Math.hypot(v.at[0] - l.x, v.at[2] - l.z) }
+  /** A floor between two places counts for as much as a room. */
+  private gap(v: Voice, l: Listener) { return Math.hypot(v.at[0] - l.x, v.at[1] - l.y, v.at[2] - l.z) + (parted({ x: v.at[0], y: v.at[1], z: v.at[2] }, l) ? 20 : 0) }
 
   /** Change the room that answers. The one just left goes on ringing until it has died away. */
   private async enter(room: RoomId) {
@@ -153,12 +155,12 @@ export class Soundscape {
     const fresh = !this.last; this.last = { ...l }; const c = this.ctx; if (!c || this.dead || this.quiet) return
     this.clock += l.dt
     this.wait -= l.dt; if (this.wait > 0 && !fresh) return; this.wait = 0.05
-    const room = roomAt(l.zone, l.x, l.y); if (this.want && this.want !== room) void this.enter(room)
+    const room = roomAt(l.zone, l.x, l.z, l.y); if (this.want && this.want !== room) void this.enter(room)
     this.old = this.old.filter((e) => { if (c.currentTime < e.until) return true; this.sendBus.disconnect(e.input); e.input.disconnect(); for (const n of e.nodes) n.disconnect(); e.out.disconnect(); return false })
     this.mix(l, 0.09)
   }
   private mix(l: Listener, tau: number) {
-    const c = this.ctx!, t = c.currentTime, room = roomAt(l.zone, l.x, l.y), me: Vec3 = [l.x, l.y, l.z]
+    const c = this.ctx!, t = c.currentTime, room = roomAt(l.zone, l.x, l.z, l.y), me: Vec3 = [l.x, l.y, l.z]
     for (const q of this.live) {
       const { v } = q, h = hear(me, room, v.at, v.room), hr = v.hours?.[l.hour] ?? 1
       if (!h || h.dist > v.reach || hr === 0) { if (q.on) { q.dry.gain.setTargetAtTime(0, t, 0.3); q.send.gain.setTargetAtTime(0, t, 0.3); if (q.dry.gain.value < 1e-4) this.wire(q, false) } continue }
@@ -221,7 +223,7 @@ export class Soundscape {
   /** A tool at work at `at`. Made when the first demonstration needs them. */
   work(name: Work, at: Vec3) {
     const l = this.last, c = this.ctx; if (!l || !c || this.quiet || this.dead) return
-    const h = hear([l.x, l.y, l.z], roomAt(l.zone, l.x, l.y), at, roomAt(zoneUnder(at[0], at[2], at[1]), at[0])); if (!h || h.dist > 45) return
+    const h = hear([l.x, l.y, l.z], roomAt(l.zone, l.x, l.z, l.y), at, roomAt(zoneUnder(at[0], at[2], at[1]), at[0], at[2])); if (!h || h.dist > 45) return
     void (this.tools ??= tools(c.sampleRate)).then((t) => {
       const set = t[name]; if (!set || this.dead || this.quiet) return
       const a = (name === 'split' ? 1.6 : name === 'chisel' ? 0.75 : 0.55) * db(-h.low) * (0.8 + 0.4 * Math.random()); this.play(set[Math.floor(Math.random() * set.length)], a / Math.hypot(h.dist, 1.5), a * h.send, 0.93 + 0.14 * Math.random(), h.at, l, Math.min(40, Math.max(0, h.high - h.low)))

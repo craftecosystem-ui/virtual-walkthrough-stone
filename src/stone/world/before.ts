@@ -1,14 +1,16 @@
 /** Where to stand before something. Pure data and maths, so the page, the visitor's legs and the tests agree. */
 import type { Disc, Ground } from './layout'
+import { moved } from './moved'
 import { groundY, MUSEUM, STATION_BY_ID, ZONES, type Slot, type Station, type ZoneId } from './plan'
 
 /** x, z, which way to look (yaw and pitch in degrees), and the height of the floor. */
 export type Pose = [x: number, z: number, yaw: number, pitch: number, y: number]
-/** As a link writes it: the height only where the plan means another floor for the spot. */
-export const written = ([x, z, yaw, pitch, y]: Readonly<Pose>, plan: Ground = MUSEUM): number[] => { const f = plan.groundY(x, z, y); return Math.abs(f - plan.meant.groundY(x, z)) < 0.5 ? [x, z, yaw, pitch] : [x, z, yaw, pitch, f] }
+/** As a link writes it: always with the height of its floor. A link without one is from before the court was round, and is read by moved.ts. */
+export const written = ([x, z, yaw, pitch, y]: Readonly<Pose>, plan: Ground = MUSEUM): number[] => [x, z, yaw, pitch, plan.groundY(x, z, y)]
 /** And read again, links from before there were heights too; null where nobody can stand. */
 export function readPose([x, z, yaw, pitch = 0, h]: readonly number[], plan: Ground = MUSEUM): Pose | null {
   if (![x, z, yaw, pitch, h ?? 0].every(Number.isFinite)) return null
+  if (h === undefined && plan === MUSEUM) { const at = moved(x, z, yaw, (u, v, f) => MUSEUM.walkable(u, v, groundY(u, v, f))); return at && [at[0], at[1], at[2], pitch, groundY(at[0], at[1], at[3])] }
   const y = h === undefined ? plan.meant.groundY(x, z) : plan.groundY(x, z, h); return plan.walkable(x, z, y) ? [x, z, yaw, pitch, y] : null
 }
 /** Where one stands at first in a room. */
