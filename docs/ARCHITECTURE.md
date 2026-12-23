@@ -1,6 +1,6 @@
 # The new plan
 
-A proposal. Nothing in it has been carved. The museum still runs on `src/stone/world/plan.ts`; the numbers of the proposal are in
+Approved by the owner on 23 December 2026 and being built in stages. Until a stage is live, the museum still runs on `src/stone/world/plan.ts`; the numbers of the proposal are in
 `scripts/architecture/design.mjs`, are tested by `check.mjs` (and stage by stage by `stages.mjs`) and drawn by `draw.mjs`, and every figure below comes from one of the two or is marked as an estimate.
 
 | Drawing | |
