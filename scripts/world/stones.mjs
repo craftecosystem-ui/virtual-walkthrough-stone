@@ -43,7 +43,8 @@ export function placed(Z) {
 
 /** Which stone a plain room is cut from: walls, floor. Sandstone and paving if not said. */
 const OF = { marble: [3, 8], workshop: [2, 4], stepwell: [12, 6], cells: [12, 6], moon: [6, 3], quarry: [12, 4], lotus: [12, 4], court: [12, 4], cleft: [0, 4], star: [2, 4], sanctum: [5, 5], terrain: [10, 10] }
-export async function stones() {
+/** skin: false leaves the mountain's outside away, for checks that only look at the rooms. */
+export async function stones({ skin = true } = {}) {
   const plain = plainOnes(), Z = build(plain); if (!plain.size && !Object.values(Z).some((c) => c?.leave)) return placed(Z)
   const file = path.join(import.meta.dirname, 'plain.ts'); if (!fs.existsSync(file)) throw new Error(`the plan gives a new shape to ${[...plain].join(', ')}, and there is no plain.ts to build it from`)
   const { plain: volumes, KIND } = await import(pathToFileURL(file).href), V = volumes(), hide = [], a = (t, k) => V.idx[t * 3 + k] * 3, by = new Map()
@@ -58,7 +59,7 @@ export async function stones() {
     // points that lie together and face one way are one point: they share one light, and no tile shows
     for (const p of q) { const key = [...p.map((v) => Math.round(v * 200)), ...n.map((v) => Math.round((v / l) * 20)), m].join(); let v = seen.get(key); if (v === undefined) { v = c.verts; seen.set(key, v); c.p.push(...p); c.n.push(...n.map((x) => x / l)); c.m.push(m) } c.i.push(v) }
   }
-  mountain(Z.terrain, hide)
+  if (skin) mountain(Z.terrain, hide)
   for (const z of PLACES) if (!Z[z]?.verts) throw new Error(`no stone for ${z}`) // a room must never be left out in silence
   Z.towerTop ??= P.MONO.h
   return placed(Z)
