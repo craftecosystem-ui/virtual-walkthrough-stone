@@ -26,7 +26,18 @@ Written on 23 December 2026, looking at the live museum and at the two older one
 4. **Prices are estimates.** They came from asking prices of comparable work and are marked "about". Nothing can be charged until somebody confirms a price.
 5. **No real payment has been made.** The payment code was tested against stand-ins for Stripe, PayPal and Razorpay.
 6. **Tested on few machines.** Checks run in Chrome on a Mac in the cloud. Real phones, and Safari and Firefox, have not been tried by hand.
-7. **Placing a work in one's own room is new.** The button shows on phones that can do it. It has not been tried by hand on a phone.
+7. **Placing a work in one's own room is new.** The button shows on phones that can do it. The file made for iPhones is checked; the version for Android has no check at all, and neither has been tried by hand.
+8. **Smoothness is only measured on a hosted Mac.** The robots time a frame in three rooms, which shows when a change makes things slower. It says little about an older phone.
+
+## What the other two museums have and this one does not
+
+| Missing here | Why, and whether it is worth adding |
+|---|---|
+| Moments to replay (clay) | Worth adding: the arrival, the pigeons, the light through the round window in the evening |
+| Places to sit (both) | Small, and pleasant in the Descent and the Nave |
+| Rain (clay) | Large. The light was computed for a dry day, so wet stone and a grey sky mean computing it again |
+| A film on a theatre screen (both) | Not advised. The demonstrations stand in the room, which is better than a screen |
+| Print studio, visitors' wall, potter's wheel | They belong to cloth and clay. Carving, mending and designing an inlay take their place |
 
 ## Strategies
 

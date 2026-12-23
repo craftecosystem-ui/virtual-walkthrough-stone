@@ -37,8 +37,8 @@ float edge=smoothstep(e*1.2+.0004,.0,abs(bed))*k.x*(1.-k.y);A=mix(A,vec3(.30,.07
 float open=in1*k.y,isSet=smoothstep(e,-e,set-.0027),bare=open*(1.-mix(k.z,k.w,isSet));A=mix(A,A*.30+vec3(.02,.022,.016),bare);kP=mix(kP,.05,bare);
 float hgt=-.0011*smoothstep(.0009,-.0009,bed)*k.y;
 float gold=open*k.z*smoothstep(e,-e,d.z)*(1.-isSet);float round2=isSet*k.y*k.w;gold=max(gold,round2);
-hgt+=.0012*smoothstep(.0009,-.0009,d.z)*k.z*k.y+.0017*smoothstep(.0009,-.0009,set-.0027)*k.w*k.y;
-float mtl=n3(vP*260.);A=mix(A,mix(vec3(.80,.50,.15)*(.75+.4*mtl),vec3(1.,.68,.24),uShine),gold);kP=mix(kP,mix(.45,.9,uShine),gold);kM=gold;
+hgt+=(.0011+.0016*sqrt(clamp(-d.z/.0021,0.,1.)))*smoothstep(.0004,-.0003,d.z)*k.z*k.y*(1.-isSet);float rim=clamp((.0027-set)/.0027,0.,1.);hgt+=(.0011+.0016*sqrt(4.*rim*(1.-rim)))*smoothstep(.0004,-.0003,set-.0027)*k.w*k.y;
+float mtl=n3(vP*260.);A=mix(A,mix(vec3(.92,.56,.16)*(.8+.3*mtl),vec3(1.,.67,.22),uShine),gold);kP=mix(kP,mix(.45,.9,uShine),gold);kM=gold;
 float gr=smoothstep(e,-e,d.x)*k.w*k.y,ge=smoothstep(e,-e,d.y)*k.w*k.y;vec3 rc=vec3(.20,.003,.012)*(.45+1.2*n3(vP*210.)),ec=vec3(.003,.095,.036)*(.45+1.2*n3(vP*190.+9.));A=mix(A,rc,gr);A=mix(A,ec,ge);kP=mix(kP,1.,max(gr,ge));kM*=1.-max(gr,ge);
 hgt+=.0021*sqrt(clamp(-set/.006,0.,1.))*max(gr,ge);
 N=bump(N,hgt*1.75*smoothstep(.004,.0008,e));kC.r*=1.-.35*open*(1.-max(k.z,k.w));}` })

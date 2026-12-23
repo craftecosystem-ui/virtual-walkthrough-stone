@@ -68,7 +68,7 @@ export function stone(kit: LiveKit, s: Painted): THREE.RawShaderMaterial {
   const m = kit.surface({ ...o, head: `${OUT}vec3 kO;vec3 kN;vec4 kV;${o.head ?? ''}`, bend: `kO=p;kN=n;kV=vec4(0.);${o.bend ?? ''};vP=kO;vO=kN;vK=kV;` }) as THREE.RawShaderMaterial
   const fs = m.fragmentShader, at = fs?.indexOf(SEAM[0]) ?? -1
   if (paint && at > 0 && fs.includes(SEAM[1])) {
-    const body = fs.slice(at + SEAM[0].length).replace(SEAM[1], () => `{${paint}}\n${SEAM[1]}`).replace(SEAM[2], 'vec3 p=vP*2.6;').replace(METAL[0], 'sp*=mix(1.,14.,kM);fr=mix(fr,.95,kM);if(uCubeOn>.5)sp+=').replace(METAL[1], 'haze(col*(1.-.82*kM)+sp*mix(vec3(1.),A,kM),').replace(/\bvC\b/g, 'kC').replace(/\buPolish\b/g, 'kP')
+    const body = fs.slice(at + SEAM[0].length).replace(SEAM[1], () => `{${paint}}\n${SEAM[1]}`).replace(SEAM[2], 'vec3 p=vP*2.6;').replace(METAL[0], 'sp*=mix(1.,14.,kM);fr=mix(fr,.95,kM);if(kM>.01){vec3 mr=reflect(-V,N);float band=smoothstep(-.15,.55,mr.y)*.9+2.6*smoothstep(.45,.95,mr.y)+1.5*pow(max(0.,sin(mr.x*4.1+mr.z*2.3)),5.);sp+=kM*(amb+uKey*kC.g*.10)*(.10+band)*cav;}if(uCubeOn>.5)sp+=').replace(METAL[1], 'haze(col*(1.-.92*kM)+sp*mix(vec3(1.),A,kM),').replace(/\bvC\b/g, 'kC').replace(/\buPolish\b/g, 'kP')
     m.fragmentShader = `${fs.slice(0, at)}in vec3 vP;in vec3 vO;in vec4 vK;uniform mat4 modelMatrix;float kP;float kM=0.;\n${ROCK}\n${paintHead ?? ''}\n${SEAM[0]}vec3 kC=vC;kP=uPolish;${body}`
     Object.assign(m.uniforms, o.uniforms)
   }

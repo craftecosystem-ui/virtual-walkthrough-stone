@@ -28,7 +28,7 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Works | Open, turn and zoom a work | T C | Yes | In the full light of its own room, with more light or a lamp of one's own for those who want it |
 | Works | Deep zoom into flat images | T C | No, for visitors | Every work here is a scan in the round, and one goes nearer to the stone itself. The studio's tiler is still there |
 | Works | 3D scan import | T C | Yes | The studio, *Capture tools* and *Museum* |
-| Works | Automatic picture frames, hanging cloth, wall panels | T C | No | Nothing flat hangs here |
+| Works | Automatic picture frames, hanging cloth, wall panels | T C | Cloth only | Dyed cotton under the Bazaar's ceiling. No picture frames or panels: the works are sculpture |
 | Works | The 21 clay traditions, silent until confirmed | C | The rule, yes | Works the workshop has not confirmed say so, and doubtful ones are held back |
 | Works | Maker pages | T C | Yes, empty | `/makers/<id>` shows a maker once the workshop has written one. None has been invented |
 | Works | Shop and reading room | T C | *New*, as the Bazaar | Listings, basket, enquiry and commission. Nothing is paid here |
