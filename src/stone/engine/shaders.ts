@@ -33,6 +33,8 @@ float net(vec2 p,float t){vec2 q=mod(p,6.2831853)-250.,i=q;float c=1.;for(int n=
 float gather(vec3 w,vec3 l){float d=under(w);if(d<=0.)return 1.;vec2 p=w.xz+l.xz/max(l.y,.3)*d*.72;float k=smoothstep(0.,.6,d),c=net(p*1.9,uTime*.75)*1.7+net(p*1.2+2.,uTime*.55)*1.0;
 vec2 u=(p-uSimBox.xy)/(2.*uSimBox.z)+.5;if(uSimBox.z>0.&&abs(${f(0)}+w.y+d-uSimBox.w)<.1){float e=.012,h=textureLod(uSim,u,0.).r;c-=(textureLod(uSim,u+vec2(e,0.),0.).r+textureLod(uSim,u-vec2(e,0.),0.).r+textureLod(uSim,u+vec2(0.,e),0.).r+textureLod(uSim,u-vec2(0.,e),0.).r-4.*h)*9.;}
 return mix(1.,max(0.,.62+c),k)*exp(-d*.06);}
+/** A fine, still grain for a work that comes or goes. */
+float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 /** A shadow's edge, five texels wide and perfectly smooth: a tent over the map, weighed so that nine looks do for twenty-five. No noise, so nothing in it can crawl. */
 float soft(sampler2DShadow m,vec3 p){vec2 z=vec2(textureSize(m,0)),q=p.xy*z+.5,b=floor(q),f=q-b;b=(b-.5)/z;
 #if LITE
