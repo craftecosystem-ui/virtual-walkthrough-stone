@@ -26,7 +26,7 @@ export function carve(Z) {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], o = [-u[1], u[0]], at = (t, d) => [a[0] + u[0] * t + o[0] * d, a[1] + u[1] * t + o[1] * d]; let t = 0.5, i = k * 20
     while (t < l - 0.6) {
       const w = Math.min(l - 0.4 - t, 2.2 + 2.6 * hash(++i * 2.9)), tall = 0.52 + 0.2 * hash(i * 7.1), d = 0.18
-      if (w > 1.2) run(c, new Way([at(t + w, d + 0.42), at(t + w, d), at(t, d), at(t, d + 0.42)], true), finer(worn([[0, y - 0.35], [0.05, y - 0.35], [0.05, y + 0.1], [0, y + 0.14], [0, y + tall - 0.16], [0.05, y + tall - 0.12], [0.04, y + tall - 0.02], [-0.21, y + tall + 0.03]], 0.03, 2), y + 0.15, y + tall - 0.17, 0.07), { step: 0.16, rough: 0.035, seed: i, thin: 0.008, band: { name: i % 2 ? 'creeper' : 'scroll-c', y0: y + 0.145, y1: y + tall - 0.165 } })
+      if (w > 1.2) run(c, new Way([at(t, d + 0.42), at(t, d), at(t + w, d), at(t + w, d + 0.42)], true), finer(worn([[0, y - 0.35], [0.05, y - 0.35], [0.05, y + 0.1], [0, y + 0.14], [0, y + tall - 0.16], [0.05, y + tall - 0.12], [0.04, y + tall - 0.02], [-0.21, y + tall + 0.03]], 0.03, 2), y + 0.15, y + tall - 0.17, 0.07), { step: 0.16, rough: 0.035, seed: i, thin: 0.008, band: { name: i % 2 ? 'creeper' : 'scroll-c', y0: y + 0.145, y1: y + tall - 0.165 } })
       t += w + 0.15; const gap = 0.5 + 0.9 * hash(i * 4.3); if (t < l - 0.6) for (let q = 0; q < 2; q++) { const r = 0.24 + 0.2 * hash(i * 9 + q), [x, z] = at(t + gap * (0.25 + 0.5 * q), 0.42 + 0.1 * q); boulder(c, x, y + r * 0.35, z, [r * 1.25, r * 0.8, r], i * 5 + q) } t += gap
     }
     // further out the shoulder's own rock, lying where it broke

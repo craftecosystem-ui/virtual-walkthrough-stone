@@ -34,7 +34,7 @@ function postLine(t, w, kind, fineness) {
 }
 export function pilaster(c, f, q, y0, y1, w, d, { kind = 0, near = true, seed = 1, mat = sandstone } = {}) {
   const fineness = !near ? 0 : w > 0.3 ? 2 : 1, line = postLine(y1 - y0, w, kind, fineness).map(([a, y, ...n]) => [a, y0 + y, ...n]); run(c, f.round(q - w / 2, q + w / 2, d, -0.05, fineness > 1 ? Math.min(0.05, w * 0.12) : 0), line, { mat, rough: near ? 0.008 : 0, seed, step: 9, ends: false })
-  if (fineness > 1) { const t = y1 - y0, k = Math.min(1, t / 4.2), span = kind === 2 ? [0.66 * k, t * 0.42 - 0.04, t * 0.42 + 0.27 * k, t - 0.98 * k] : [0.66 * k, t - 0.98 * k]; for (let i = 0; i < span.length; i += 2) if (span[i + 1] - span[i] > 0.4) vine(c, f, q, y0 + span[i], y0 + span[i + 1], w - Math.min(0.14, w * 0.3), d, ['vine-a', 'dancers', 'vine-b'][kind], mat, hash(seed * 3 + i)) }
+  if (fineness > 1 || (fineness && w > 0.25 && y1 - y0 > 2.4)) { const t = y1 - y0, k = Math.min(1, t / 4.2), span = kind === 2 && fineness > 1 ? [0.66 * k, t * 0.42 - 0.04, t * 0.42 + 0.27 * k, t - 0.98 * k] : [0.66 * k, t - 0.98 * k]; for (let i = 0; i < span.length; i += 2) if (span[i + 1] - span[i] > 0.4) vine(c, f, q, y0 + span[i], y0 + span[i + 1], w - Math.min(0.14, w * 0.3), d, ['vine-a', 'dancers', 'vine-b'][kind], mat, hash(seed * 3 + i)) }
 }
 /** A sloping eave over an opening: thin at its edge, drawn along three sides, with a row of small brackets under it. */
 export function eave(c, f, q0, q1, y, d, { near = true, seed = 1, mat = sandstone, brackets = true, tall = 0.42 } = {}) {

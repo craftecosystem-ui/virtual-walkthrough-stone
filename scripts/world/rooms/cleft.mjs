@@ -20,6 +20,7 @@ export function carve(Z) {
     return [e + s * env * Math.max(-0.35, bulge + 0.5), y, z]
   }, nz, V.length - 1, cliff, { flip: s < 0 })
   c.patch((u, v) => { const z = z0 + 14 - (z0 + 14 - end) * v, zz = Math.min(z, z0), x = P.cleftX(zz) + (u * 2 - 1) * (P.cleftHalf(zz) + 1.5 + (z > z0 ? 8 : 0)); return [x, ground(0, Math.min(z, z0)), z] }, 8, 100, cliff)
+  c.mapped() // the rock above came without a place on the map of light: charts.mjs unwraps it
   // ---- the two walls the masons made of it before the door
   for (const s of [-1, 1]) {
     const A = [edge(DRESSED, s), DRESSED], B = [edge(end, s), end], f = s < 0 ? new Face(A, B) : new Face(B, A), at = (q) => (s < 0 ? f.l - q : q), way = new Way([f.xz(f.l), f.xz(0)]), y0 = ground(0, DRESSED) - 0.3

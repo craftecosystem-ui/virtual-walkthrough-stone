@@ -9,7 +9,7 @@ export const STANDING_ONES = ['shiva', 'mother', 'dancer-a', 'harihara', 'vishnu
 /** Sheet, place on it, size in metres, and how far the stone stands before its ground at a place of the sheet. */
 export const heightOf = (name) => { const q = WHERE[name]; if (!q) throw new Error(`no scan ${name}`); const [k, u0, v0, u1, v1, w, h] = q; return { k, u0, v0, u1, v1, w, h, lift: (u, v, r = 0.02) => Math.max(0, proud(k, u, v, r) + GROUND) } }
 /** Upright strips of the door of Aihole: two creepers and a column of dancers. Sheet, place on it, metres. */
-const STRIPS = { 'vine-a': [11, 0.125, 0.285, 0.22, 0.93, 0.144, 3.64], dancers: [11, 0.562, 0.3, 0.72, 0.92, 0.24, 3.5], 'vine-b': [11, 0.832, 0.29, 0.955, 0.93, 0.187, 3.62] }
+const STRIPS = { 'vine-a': [11, 0.137, 0.285, 0.208, 0.93, 0.108, 3.64], dancers: [11, 0.572, 0.3, 0.71, 0.92, 0.21, 3.5], 'vine-b': [11, 0.845, 0.29, 0.945, 0.93, 0.152, 3.62] }
 /** One of them laid flat on stone that is there already, `w` wide from height y0 to y1 on a face (kit/face.mjs), a finger proud of `d`. `from`: 0 to 1, where on the strip it begins, so that no two are alike. */
 export function vine(c, f, q, y0, y1, w, d, name, mat, from = 0) {
   const [k, u0, v0, u1, v1, W, H] = STRIPS[name], long = H * (w / W), n = Math.max(1, Math.ceil((y1 - y0) / long)), t = (y1 - y0) / n, part = Math.min(1, t / long), s = from * (1 - part)
