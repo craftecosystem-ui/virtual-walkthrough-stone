@@ -534,7 +534,7 @@ export class Engine {
         const std = m.material as THREE.MeshStandardMaterial, uv = !!m.geometry.getAttribute('uv')
         if (!m.geometry.getAttribute('color')) { const n = m.geometry.getAttribute('position').count; m.geometry.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(n * 4).fill(255), 4, true)) }
         if (!m.geometry.getAttribute('normal')) m.geometry.computeVertexNormals()
-        const u: U = { ...q.uniforms, uMap: { value: std.map }, uNrm: { value: std.normalMap }, uMR: { value: std.roughnessMap }, uHas: { value: new THREE.Vector4(std.map && uv ? 1 : 0, std.normalMap && uv ? 1 : 0, std.roughnessMap && uv ? 1 : 0, 0) } }
+        const u: U = { ...q.uniforms, uMap: { value: std.map }, uNrm: { value: std.normalMap }, uMR: { value: std.roughnessMap }, uHas: { value: new THREE.Vector4(std.map && uv ? 1 : 0, std.normalMap && uv ? 1 : 0, std.roughnessMap && uv ? 1 : 0, q.piece.grey ? 1 : 0) } }
         for (const t of [std.map, std.normalMap, std.roughnessMap]) if (t) { t.anisotropy = lod === 'full' ? 8 : 4; this.gl.initTexture(t) } // upload now, not in the middle of a frame
         std.dispose(); m.material = raw(S.PIECE_VS, S.PIECE_FS, u, { defines: uv ? { USE_UV: '' } : {} }); m.frustumCulled = true
         bb.expandByObject(m)
