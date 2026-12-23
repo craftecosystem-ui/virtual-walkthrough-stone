@@ -545,6 +545,8 @@ const SKIES: { shape: Shape; grow: number }[] = [
   { shape: COURTYARD, grow: 1 }, { shape: cleft(CLEFT.end - 3, CLEFT.z0 + 4), grow: 0.6 },
   ...(['workshop', 'bazaar'] as const).flatMap((w) => WING_SKY[w].map(([out, left, a, b]) => ({ shape: { k: 'strip', p: inWing(w, out - a - 1, left), q: inWing(w, out + a + 1, left), w: b * 2 + 2 } as const, grow: 1 }))), ...NORTH_SKIES, { shape: { k: 'sector', c: C1, r0: 57, r1: 67, a0: MARBLE.a0, a1: MARBLE.a1 }, grow: 1 }, { shape: disc(MARBLE.domeX, MARBLE.domeZ, 4.8), grow: 1 },
 ]
+/** The openings so large that one sees their upper edge as rock: their lips are broken (scripts/world/kit/lip.mjs). */
+export const GREAT_CUTS: Shape[] = [COURTYARD, cleft(CLEFT.end, CLEFT.z0), ...NORTH_SKIES.slice(0, 6 + BENCHED.filter((b) => b.from > 12).length).map((s) => s.shape)]
 const skies = SKIES.map(({ shape, grow }) => ({ out: outline(shape), grow }))
 export const underSky = (x: number, z: number, margin = 0) => skies.some((s) => s.out.holds(x, z, -margin * s.grow))
 

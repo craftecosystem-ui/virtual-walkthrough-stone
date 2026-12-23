@@ -17,6 +17,7 @@ import * as THREE from 'three'
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 import { ALBEDO } from './geometry.mjs'
 import { SKIN, skinned } from './kit/blocks.mjs'
+import { rind } from './kit/skin.mjs'
 import { BULBS, bvhOf, frame, G, inWindow, jaliAt } from './rays.mjs'
 import * as P from '../../src/stone/world/plan.ts'
 
@@ -126,7 +127,7 @@ if (!isMainThread) {
   const write = (k, n, px, nx, mt, ao, lt, index, far) => { // far: blocks and their coarser faces (kit/blocks.mjs); lt -> [bounced sky, open sky, day, gold, lamp, r, g, b] as bytes
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let v = 0; v < n; v++) for (let q = 0; q < 3; q++) { lo[q] = Math.min(lo[q], px(v, q)); hi[q] = Math.max(hi[q], px(v, q)) }
     const ext = Math.max(...hi.map((x, q) => x - lo[q])), S = 24, raw = new Uint8Array(n * S), dv = new DataView(raw.buffer)
-    for (let v = 0; v < n; v++) { for (let q = 0; q < 3; q++) { dv.setUint16(v * S + q * 2, Math.round(((px(v, q) - lo[q]) / ext) * 65535), true); dv.setInt8(v * S + 8 + q, Math.round(nx(v, q) * 127)) } dv.setUint8(v * S + 12, mt(v)); dv.setUint8(v * S + 13, Math.round(ao(v) * 255)); const l = lt(v); dv.setUint8(v * S + 14, l[0]); for (let q = 0; q < 4; q++) dv.setUint8(v * S + 16 + q, l[1 + q]); for (let q = 0; q < 3; q++) dv.setUint8(v * S + 20 + q, l[5 + q]) }
+    for (let v = 0; v < n; v++) { for (let q = 0; q < 3; q++) { dv.setUint16(v * S + q * 2, Math.round(((px(v, q) - lo[q]) / ext) * 65535), true); dv.setInt8(v * S + 8 + q, Math.round(nx(v, q) * 127)) } dv.setUint8(v * S + 12, mt(v)); dv.setUint8(v * S + 13, Math.round(ao(v) * 255)); const l = lt(v); dv.setUint8(v * S + 14, l[0]); dv.setUint8(v * S + 15, Math.round(255 * rind(mt(v), px(v, 0), px(v, 1), px(v, 2)))); for (let q = 0; q < 4; q++) dv.setUint8(v * S + 16 + q, l[1 + q]); for (let q = 0; q < 3; q++) dv.setUint8(v * S + 20 + q, l[5 + q]) }
     let ix = new Uint32Array(index), remap, uniq = 0; if (far) { remap = new Uint32Array(n).fill(0xffffffff); ix = Uint32Array.from(far.near, (v) => (remap[v] === 0xffffffff ? (remap[v] = uniq++) : remap[v])) } else [remap, uniq] = MeshoptEncoder.reorderMesh(ix, true, true)
     const fx = far?.far.length ? Uint32Array.from(far.far, (v) => remap[v]) : null, sorted = new Uint8Array(uniq * S)
     for (let v = 0; v < n; v++) if (remap[v] !== 0xffffffff) sorted.set(raw.subarray(v * S, v * S + S), remap[v] * S)

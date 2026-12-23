@@ -32,6 +32,7 @@ import { carve as stepwell } from './rooms/stepwell.mjs'
 import { carve as upper } from './rooms/upper.mjs'
 import { carve as workshop } from './rooms/workshop.mjs'
 import { boards } from './kit/boards.mjs'
+import { lips } from './kit/lip.mjs'
 export { ALBEDO, MAT } from './kit/stone.mjs'
 export { Chunk } from './kit/chunk.mjs'
 export { landY } from './kit/land.mjs'
@@ -54,6 +55,7 @@ const ROOMS = [
   ['star', star],
   [null, stations],
   ['terrain', rim],
+  ['terrain', (Z) => lips(Z.terrain)],
   ['cleft', gate],
   ['stepwell', stepwell],
   ['cells', cells],

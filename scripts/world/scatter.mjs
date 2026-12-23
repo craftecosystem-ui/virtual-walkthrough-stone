@@ -13,6 +13,7 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 import sharp from 'sharp'
 import * as P from '../../src/stone/world/plan.ts'
 import { landY } from './geometry.mjs'
+import { edges } from './kit/lip.mjs'
 import { skinAt, wild } from './kit/skin.mjs'
 import { smooth } from './kit/vec.mjs'
 
@@ -116,6 +117,9 @@ for (let k = 0, stones = 0, green = 0, straw = 0; k < 90000 && (stones < 620 || 
   else if (q >= 0.72 && straw < 1500) { if (rnd() > (over > 0.6 ? 0.9 : 0.4) * smooth(0.45, 0.8, clump(x * 2.3 + 40, z * 2.3))) continue; for (let i = 0; i < 1 + 4 * rnd(); i++) { const a = x + (rnd() - 0.5) * 1.5, b = z + (rnd() - 0.5) * 1.5, e = Math.min(skinAt(a, b), skinAt(a + 0.12, b), skinAt(a - 0.12, b), skinAt(a, b + 0.12), skinAt(a, b - 0.12)); put('tussock', 'out', a, e - 0.02, b, 0.65 + 0.85 * rnd()); straw++ } }
   else if (q >= 0.5 && q < 0.72 && green < 640) { if (rnd() > (over > 0.7 ? 0.75 : 0.28) * (0.25 + c)) continue; const t = rnd(); if (t < 0.8) put('wild_rooibos_bush', 'out', x, y0 - 0.04, z, 0.55 + 1.3 * rnd() ** 1.5); else if (t < 0.985) put('searsia_lucida', 'out', x, y0 - 0.06, z, 0.6 + 0.8 * rnd()); else put('quiver_tree_02', 'out', x, y0 - 0.1, z, 1.3 + 1.1 * rnd()); green++ }
 }
+// along the great cuts: what fell from their lips, shrubs in the cracks and grass
+for (const { pts } of edges()) for (const [x0, z0, a, b] of pts) { const q = rnd(), d = 0.35 + 2.6 * rnd() ** 1.4, x = x0 + a * d, z = z0 + b * d; if (P.underSky(x, z, 0.15) || q > 0.62) continue; const y = Math.min(skinAt(x, z), skinAt(x + 0.3, z), skinAt(x, z + 0.3), skinAt(x - 0.3, z)); if (Math.abs(skinAt(x + 0.5, z) - skinAt(x - 0.5, z)) + Math.abs(skinAt(x, z + 0.5) - skinAt(x, z - 0.5)) > 1.6) continue
+  if (q < 0.2) { const s = 0.14 + 0.5 * rnd() ** 2.2; if (d > s * 1.1) put(rocks[Math.floor(q * 15)], 'out', x, y - 0.1 * s, z, s, undefined, (rnd() - 0.5) * 1.1) } else if (q < 0.3) put(q < 0.285 ? 'wild_rooibos_bush' : 'searsia_lucida', 'out', x, y - 0.04, z, 0.45 + 0.9 * rnd()); else put('tussock', 'out', x, y - 0.02, z, 0.6 + 0.8 * rnd()) }
 // outcrops: the shoulders of the crag, and either side of the way in
 for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { const x = s * (41 + k * 13 + 4 * rnd()), z = W.zc - W.half - 3 - 48 * Math.min(1, k / 4.2) ** 1.3 - 3 * rnd(); put('namaqualand_cliff_02', 'out', x, landY(x, z + 6) - 2.5, z, 1.5 + 0.8 * rnd(), s * (-0.5 - 0.25 * rnd())) ; put('namaqualand_cliff_01', 'out', x + s * 7, landY(x + s * 7, z + 9) - 1, z + 5, 1.3 + 0.8 * rnd(), s * -0.6) }
 for (const s of [-1, 1]) for (let k = 0; k < 9; k++) { const x = s * (35 + (k % 3) * 10 + 3 * rnd()), z = W.zc - W.half - 1 - (k % 3) * 3.2 - Math.floor(k / 3) * 3.5; put(k & 1 ? 'namaqualand_cliff_02' : 'namaqualand_cliff_01', 'out', x, 15 + Math.floor(k / 3) * 9.5 - (k % 3) * 2.5, z, (k & 1 ? 1.5 : 2.6) + 0.5 * rnd(), s * (-0.25 - 0.5 * rnd())) }
