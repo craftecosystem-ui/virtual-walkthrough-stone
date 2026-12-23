@@ -9,7 +9,13 @@ const WEATHER = /weather/.test(process.env.GITHUB_REF_NAME ?? ''), TIER = proces
 const WING = process.argv.includes('--wing') || /wing/.test(process.env.GITHUB_REF_NAME ?? '')
 const out = process.argv[2] ?? 'out', VIEWS = /sharp/.test(process.env.GITHUB_REF_NAME ?? '') ? { // works of the White Gallery from where one stops before them, and from farther off
   senenmut: [[-59.8, 1.7, -5.9], [-61, 1.75, -9.9], 'day'], senenmutfar: [[-54, 1.7, -4], [-61, 1.75, -9.9], 'day'], amenhotep: [[-59.8, 1.7, -2.5], [-61, 2.4, 1.9], 'day'], falsedoor: [[-43.8, 1.7, -2.7], [-45, 2.6, 1.9], 'day'],
-  riders: [[-113, 1.7, -3], [-117, 1.1, -4], 'day'], octavia: [[-91.8, 1.7, -1.1], [-93, 1.55, 1.9], 'day'], tribute: [[-75.8, 1.7, -2.1], [-77, 1.9, 1.9], 'day'], marble: [[-43, 1.7, -4], [-70, 2.6, -4], 'day'],
+  templewall: [[-19.3, 1.7, -71.5], [-25.7, 2.1, -73.0], 'day'],
+  bayonrelief: [[61.7, 1.7, -1.3], [60.150000000000006, 1.3, 2.7], 'day'],
+  ardhanarishvara: [[-20.9, 1.7, -53.5], [-25.7, 1.6, -55.0], 'day'],
+  lamassu: [[-28.3, 1.7, -30.8], [-32.5, 1.5, -32.3], 'day'],
+  opussectile: [[-74.5, 1.7, -5.9], [-73, 1.7, -9.9], 'day'],
+  achillessarcophagus: [[-110.1, 1.7, 0.1], [-113.58861149080836, 0.9, 2.6], 'day'],
+  riderswide: [[-111, 2.2, -6.5], [-117, 0.9, -4], 'day'], riders: [[-113, 1.7, -3], [-117, 1.1, -4], 'day'], octavia: [[-91.8, 1.7, -1.1], [-93, 1.55, 1.9], 'day'], tribute: [[-75.8, 1.7, -2.1], [-77, 1.9, 1.9], 'day'], marble: [[-43, 1.7, -4], [-70, 2.6, -4], 'day'],
 } : VIEWS = /real/.test(process.env.GITHUB_REF_NAME ?? '') ? {
   hall: [[0, 1.7, -47], [0, 3, -80], 'day'], marble: [[-43, 1.7, -4], [-70, 2.6, -4], 'day'], marblefloor: [[-50, 1.7, -4], [-53, 0, -5.5], 'day'], marblework: [[-52, 1.7, -7.5], [-52.5, 1.6, -11], 'day'], nave: [[43, 1.7, -4], [70, 4, -4], 'day'], navewall: [[52, 1.7, -8], [56, 2.4, -11.4], 'day'], court: [[14, 1.7, 30], [0, 9, -4], 'day'], cloister: [[-22, 1.7, 26], [-32, 3, 8], 'day'], star: [[-44, 1.7, -124.5], [-58, 4.5, -124.5], 'day'], gallery: [[40, 1.7, -124.5], [60, 3, -124.5], 'day'], hallnight: [[6, 1.7, -58], [0, 3, -70], 'night'],
 } : /pieces/.test(process.env.GITHUB_REF_NAME ?? '') ? {

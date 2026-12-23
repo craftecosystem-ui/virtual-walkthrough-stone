@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { placesOf, plainId, twinId } from '../world/twins'
+import { rounds, standOf } from '../world/stand'
 import * as P from '../world/plan'
 import type { Piece } from '../world/collection'
 import { KEY_DIR, RIM_DIR } from '../world/lights'
@@ -393,8 +394,8 @@ export class Engine {
   }
   /** Sculptures and working platforms, as the visitor's body meets them. */
   private settlePosts() {
-    const c = this.visitor.body?.c; if (!c) return; const o = this.obstacles(), all = [...this.placed.values()]
-    c.posts = [...all.map((q, i) => ({ x: q.slot.x, z: q.slot.z, r: o[i].r, y0: P.groundY(q.slot.x, q.slot.z) - 0.2, y1: q.slot.y + q.piece.height })), ...P.STATIONS.filter((s) => s.kind === 'making').map((s) => ({ x: s.x, z: s.z, r: s.r, y0: -0.2, y1: 2.6 }))]
+    const c = this.visitor.body?.c; if (!c) return; const all = [...this.placed.values()]
+    c.posts = [...all.flatMap((q) => this.floorOf(q).map((o) => ({ ...o, y0: P.groundY(q.slot.x, q.slot.z) - 0.2, y1: q.slot.y + q.piece.height }))), ...P.STATIONS.filter((s) => s.kind === 'making').map((s) => ({ x: s.x, z: s.z, r: s.r, y0: -0.2, y1: 2.6 }))]
   }
 
   private style(q: Placed) {
@@ -442,9 +443,9 @@ export class Engine {
   private fitStand(g: THREE.BufferGeometry, q: Placed, k: number) {
     const T = this.plinth, tp = T.getAttribute('position'), tn = T.getAttribute('normal'), ts = T.getAttribute('_surface'), m = this.man.chunks.plinth, nv = tp.count, sq = (x: number) => Math.min(255, Math.sqrt(Math.max(0, x)) * 255)
     const [pos, nor, sur, lig, tin] = ['position', 'normal', '_surface', '_light', '_tint'].map((n) => (g.getAttribute(n) as THREE.BufferAttribute).array as Float32Array)
-    const s = q.slot, pr = this.man.probes[s.id] ?? [], th = Math.PI - (s.yaw * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th), r = Math.max(s.r, Math.min(q.radius * 1.12, s.r * 1.9)) / 1.09, stone = s.zone === 'marble' ? 3 : s.zone === 'stepwell' ? 6 : s.zone === 'court' || s.zone === 'cleft' ? 1 : 5, y0 = P.groundY(s.x, s.z)
+    const s = q.slot, pr = this.man.probes[s.id] ?? [], th = Math.PI - (s.yaw * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th), { along, across: r } = standOf(s, q.radius, q.foot ?? null), more = along - r, stone = s.zone === 'marble' ? 3 : s.zone === 'stepwell' ? 6 : s.zone === 'court' || s.zone === 'cleft' ? 1 : 5, y0 = P.groundY(s.x, s.z)
     for (let i = 0; i < nv; i++) {
-      const j = k * nv + i, x = (m.lo[0] + tp.getX(i) * m.ext) * r, y = m.lo[1] + tp.getY(i) * m.ext, z = (m.lo[2] + tp.getZ(i) * m.ext) * r, nx = tn.getX(i), ny = tn.getY(i), nz = tn.getZ(i), N = [nx * c + nz * sn, ny, -nx * sn + nz * c], o = [0, 0, 0, 0, 0, 0, 0, 0], mt = ts.getX(i)
+      const j = k * nv + i, x0 = m.lo[0] + tp.getX(i) * m.ext, x = x0 * r + Math.max(-1, Math.min(1, x0 / 0.6)) * more, y = m.lo[1] + tp.getY(i) * m.ext, z = (m.lo[2] + tp.getZ(i) * m.ext) * r, nx = tn.getX(i), ny = tn.getY(i), nz = tn.getZ(i), N = [nx * c + nz * sn, ny, -nx * sn + nz * c], o = [0, 0, 0, 0, 0, 0, 0, 0], mt = ts.getX(i)
       pos[j * 3] = s.x + x * c + z * sn; pos[j * 3 + 1] = y0 + y * (s.y - y0); pos[j * 3 + 2] = s.z - x * sn + z * c; nor.set(N, j * 3)
       N.forEach((v, a) => { const f = pr[a * 2 + (v < 0 ? 1 : 0)]; if (f) for (let e = 0; e < 8; e++) o[e] += f[e] * v * v })
       const F = q.foot, d = F ? Math.max(Math.abs(x - F[0]) / (F[2] + 0.03), Math.abs(z - F[1]) / (F[3] + 0.03)) - 0.25 : Math.hypot(x, z) / Math.max(0.1, q.radius), top = ny > 0.9 && y > 0.98
@@ -549,7 +550,9 @@ export class Engine {
     finally { this.busy-- }
   }
 
-  obstacles() { return [...this.placed.values()].filter((q) => q.slot.zone !== 'sanctum' || true).map((q) => ({ x: q.slot.x, z: q.slot.z, r: Math.max(q.slot.r, Math.min(q.radius, q.slot.r * 1.9)) * 1.15 })) }
+/** The floor a work's stand takes. */
+  floorOf(q: Placed) { return rounds(q.slot, standOf(q.slot, q.radius, q.foot ?? null)) }
+  obstacles() { return [...this.placed.values()].flatMap((q) => this.floorOf(q)) }
 
   /** The piece a ray (or the visitor's gaze) lands on. */
   pick(ndc: THREE.Vector2, max = 16): Placed | null {
