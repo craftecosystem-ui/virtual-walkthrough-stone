@@ -30,9 +30,9 @@ jobs:
           nohup npm run start -- -p 3000 > next-start.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://localhost:3000/ >/dev/null && exit 0; sleep 2; done
           cat next-start.log; exit 1
-      - run: node scripts/look/more.mjs http://localhost:3000 out
+      - run: node scripts/look/more.mjs http://localhost:3000 out ${{ github.ref_name == 'more/only-home' && 'home' || '' }} # more/only-home: the home page alone
         env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
-      - if: always()
+      - if: always() && github.ref_name != 'more/only-home'
         run: |
           node docs/tools/capture-landing.mjs http://localhost:3000 f-guide,f-closer,f-views,f-aloft,f-trail,f-hindi
           mkdir -p out && find public/brand/landing -newer package-lock.json -name 'f-*.webp' -exec cp {} out/ \;

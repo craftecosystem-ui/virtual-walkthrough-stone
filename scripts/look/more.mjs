@@ -28,10 +28,13 @@ async function visit(link, { still = false, phone = false, quality = 'low' } = {
 }
 const look = (p, stage, ms) => p.until((s) => document.querySelector('.st-guide')?.dataset.stage === s, ms, stage)
 const PARTS = {
+  // the page scrolls smoothly and its pictures load as they come near, so one goes to each card and waits
   async home() {
     const p = await b.newPage(); for (const [w, h, n] of [[1280, 900, 'home'], [390, 844, 'home-phone']]) {
-      await p.setViewport({ width: w, height: h }); await p.goto(`${base}/`, { waitUntil: 'load' }); const el = await p.waitForSelector('.lp-exp__grid'); await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 120)) } }); await wait(2500)
-      const bad = await p.evaluate(() => [...document.querySelectorAll('.lp-feature')].filter((f) => !f.querySelector('img')?.naturalWidth).map((f) => f.querySelector('h3')?.textContent)); say(!bad.length, `${n}: every card has its picture`, bad.join(', ')); await el.screenshot({ path: `${out}/more-${n}.jpg`, type: 'jpeg', quality: 80 })
+      await p.setViewport({ width: w, height: h }); await p.goto(`${base}/`, { waitUntil: 'load' }); await p.waitForSelector('.lp-feature')
+      const bad = await p.evaluate(async () => { const none = []; for (const f of document.querySelectorAll('.lp-feature')) { f.scrollIntoView({ block: 'center', behavior: 'instant' }); const t = Date.now(), got = () => [...f.querySelectorAll('img')].every((i) => i.naturalWidth) && f.querySelector('img'); while (!got() && Date.now() - t < 15000) await new Promise((r) => setTimeout(r, 100)); if (!got()) none.push(f.querySelector('h3')?.textContent) } return none })
+      say(!bad.length, `${n}: every card has its picture`, bad.join(', '))
+      for (const t of ['Be shown round', 'A closer look', 'Twelve views to stand in']) { await p.evaluate((t) => [...document.querySelectorAll('.lp-feature')].find((f) => f.querySelector('h3').textContent === t).scrollIntoView({ block: 'center', behavior: 'instant' }), t); await wait(1500); await p.screenshot({ path: `${out}/more-${n}-${t.split(' ')[1]}.jpg`, type: 'jpeg', quality: 80 }) }
     } await p.close()
   },
   async tour() {
