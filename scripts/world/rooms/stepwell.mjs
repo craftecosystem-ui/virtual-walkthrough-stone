@@ -2,6 +2,7 @@
  * The Descent: a star that sinks in five tiers to its water, crossed on every face by narrow stairs; round it a cloister on posts with flat beams and a deep eave,
  * a row of small shrines over it, and then the rock as it was found. The masons' stone turns grey and green towards the water.
  */
+import { turningStair } from '../kit/turn.mjs'
 import { outline } from '../../../src/stone/world/outline.ts'
 import * as P from '../../../src/stone/world/plan.ts'
 import { chhatri } from '../kit/balconies.mjs'
@@ -28,12 +29,14 @@ const edges = [...P.TIERS, P.DEEP].map((t) => { const q = outline(t).rings()[0].
 export function carve(Z) {
   const c = Z.stepwell.mapped(); c.floor = 0
   cloister(c); front(c); tiers(c); steps(c); water(c); ledge(c); above(c)
+  // the stair to the ledge: from the cloister behind the fall into the corner of the hollow
+  { const u = [Math.sin(lsAz), -Math.cos(lsAz)], v = [-u[1], u[0]], side = (e) => { const o = [LS.c[0] + v[0] * e, LS.c[1] + v[1] * e]; let l = 1.5; while (Math.hypot(o[0] + u[0] * l - C[0], o[1] + u[1] * l - C[1]) > W.r1 - 0.01) l += 0.005; return [o[0] + u[0] * l, o[1] + u[1] * l] }, z = F.z - F.back; turningStair(c, LS, [{ left: side(-0.75), right: side(0.75), h: 2.6 }, { left: [F.wide, z], right: [7.72, z], h: 2.36 }]) }
   benches(c, 'stepwell', limestone); P.lampsIn('stepwell').forEach((l) => lamp(c, l)); for (const d of P.TIER_DIYAS) c.lathe(d[0], d[2], [[0.03, d[1]], [0.05, d[1] + 0.02], [0.09, d[1] + 0.08], [0.02, d[1] + 0.05]], 6, limestone)
   const basin = outline(P.WATERS.find((q) => q.zone === 'stepwell').shape(-0.02))
-  c.leave = (x, y, z) => { const r = Math.hypot(x - C[0], z - C[1]); return y < W.shelf + 0.04 || (basin.holds(x, z) && y < 0.02) || (r > W.r1 + 0.03 && y < W.h + 0.05) || (z < F.z - F.back - 0.03 && z > F.z - 8 && x > 6 && y > F.ledgeY - 0.1 && y < 12.2) || inLedgeStair(x, z) }
+  c.leave = (x, y, z) => { const r = Math.hypot(x - C[0], z - C[1]); if (inLedgeStair(x, z)) return false; return y < W.shelf + 0.04 || (basin.holds(x, z) && y < 0.02) || (r > W.r1 + 0.03 && y < W.h + 0.05) }
   c.sector = (x, y, z) => (Math.hypot(x - C[0], z - C[1]) > 34 ? Math.floor(azOf([x, z]) / 45) : 8 + Math.floor(azOf([x, z]) / 90))
 }
-const LS = P.STAIRS.find((s) => s.id === 'ledge'), inLedgeStair = (x, z) => Math.hypot(x - LS.c[0], z - LS.c[1]) < LS.r + 0.35
+const LS = P.STAIRS.find((s) => s.id === 'ledge'), lsAz = LS.foot * DEG, inLedgeStair = (x, z) => { const a = x - LS.c[0], b = z - LS.c[1], l = a * Math.sin(lsAz) - b * Math.cos(lsAz); return Math.hypot(a, b) < LS.r + 0.35 || (l > 0 && l < 4 && Math.abs(a * Math.cos(lsAz) + b * Math.sin(lsAz)) < 0.85) || (b > 0 && z < F.z - F.back + 0.4 && x > 7 && x < 11.5) }
 
 /* ------------------------------------------------------------------ the cloister */
 function cloister(c) {
@@ -143,7 +146,7 @@ function ledge(c) {
   floor(c, [[-w, z0], [w, z0], ...arc], [], y1, ashlar, -1); for (const x of [-4.5, 0, 4.5]) lotus(c, x, y1, z0 + 1.9, x ? 0.75 : 1.05, sandstone)
   // the ledge itself and its tongue, with a worn lip all round; under it ribs from the piers to its edge
   const rim = [[w, arc[0][1]], [w, z1], [1.5, z1], [1.1, z2], [-1.1, z2], [-1.5, z1], [-w, z1], [-w, arc[12][1]]], under = y - 1.1, e = 0.42
-  floor(c, [[-w, z0], [w, z0], ...rim], [], y, limestone, 1, true); floor(c, [[7.72, z0 - 0.6], [w, z0 - 0.6], [w, z0], [7.72, z0]], [], y, limestone)
+  floor(c, [[-w, z0], [w, z0], ...rim], [], y, limestone, 1, true)
   run(c, new Way(rim), finer(worn([[-e, under], [-0.14, under + 0.05], [-0.06, under + 0.18], [0, under + 0.24], [0, y - 0.38], [0.1, y - 0.33], [0.17, y - 0.27], [0.17, y - 0.09], [0.1, y - 0.004], [-0.1, y + 0.001]], 0.022, 1), under + 0.25, y - 0.39, 0.12), { step: 0.4, rough: 0.02, thin: 0.012, mat: sandstone, band: { name: 'ganas', y0: under + 0.25, y1: y - 0.39, raise: 0.8 } })
   floor(c, [...arc.map(([x, z]) => [Math.max(-w + e, Math.min(w - e, x)), z]).reverse(), [w - e, z1 - e], [1.5 - e, z1 - e], [1.1 - e, z2 - e], [e - 1.1, z2 - e], [e - 1.5, z1 - e], [e - w, z1 - e]], [], under, ashlar, -1)
   for (let k = 1; k < arc.length; k++) { const [a, b] = [arc[k - 1], arc[k]]; c.quad([a[0], under, a[1]], [b[0], under, b[1]], [b[0], W.h + 0.02, b[1]], [a[0], W.h + 0.02, a[1]], ashlar) }
