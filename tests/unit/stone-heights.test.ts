@@ -26,23 +26,23 @@ import { C, off, on, spot, STOREYS, walker } from './small-plan'
 /* ---------------------------------------------------------------- nobody forgets */
 /** How many of these a call must be given. */
 const ASKS: Record<string, number> = { groundY: 3, zoneAt: 3, zoneUnder: 3, zoneIn: 3, walkable: 3, poolAt: 3 }
-/** Calls without a height, as `name(what it was given)`. A call on MEANT needs none. */
+/** Calls without a height, or with the obstacles where it belongs, as `name(what it was given)`. A call on MEANT needs none. */
 function forgotten(src: string): string[] {
   const s = src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:'"`])\/\/.*$/gm, '$1'), out: string[] = []
   for (const m of s.matchAll(/(MEANT\s*\.\s*|meant\s*\.\s*|function\s+|)\b(groundY|zoneAt|zoneUnder|zoneIn|walkable|poolAt)\s*\(/g)) {
     if (m[1]) continue
-    let depth = 0, n = 1, k = m.index + m[0].length, any = false, quote = ''; const from = k
+    let depth = 0, n = 1, k = m.index + m[0].length, any = false, quote = '', third = ''; const from = k
     for (; k < s.length; k++) {
       const c = s[k]; if (quote) { if (c === '\\') k++; else if (c === quote) quote = ''; continue }
-      if (c === "'" || c === '"' || c === '`') { quote = c; any = true } else if ('([{'.includes(c)) { depth++; any = true } else if (')]}'.includes(c)) { if (!depth--) break } else if (c === ',' && !depth) { if (s.slice(k + 1).trimStart()[0] !== ')') n++ } else if (c.trim()) any = true
+      if (c === "'" || c === '"' || c === '`') { quote = c; any = true } else if ('([{'.includes(c)) { depth++; any = true } else if (')]}'.includes(c)) { if (!depth--) break } else if (c === ',' && !depth) { if (s.slice(k + 1).trimStart()[0] !== ')' && ++n === 3) third = s.slice(k + 1, k + 40) } else if (c.trim()) any = true
     }
-    if (!any || n < ASKS[m[2]]) out.push(`${m[2]}(${s.slice(from, k)})`)
+    if (!any || n < ASKS[m[2]] || /^\s*(\[|obs|obstacles|standing|taken|stands)/.test(third)) out.push(`${m[2]}(${s.slice(from, k)})`)
   }
   return out
 }
 const filesIn = (dir: string, of: RegExp): string[] => fs.readdirSync(dir, { withFileTypes: true, recursive: true }).filter((f) => f.isFile() && of.test(f.name)).map((f) => path.join(f.parentPath, f.name).replaceAll('\\', '/'))
 test('every caller says at what height, in the scripts as well', () => {
-  assert.deepEqual(forgotten("a.walkable((i + a) * step, f(1, 2)); groundY(x, z); P.zoneAt(l.p[0], l.p[2]) === 'court'; walkable(\n x,\n z,\n)"), ['walkable((i + a) * step, f(1, 2))', 'groundY(x, z)', 'zoneAt(l.p[0], l.p[2])', 'walkable(\n x,\n z,\n)'])
+  assert.deepEqual(forgotten("a.walkable((i + a) * step, f(1, 2)); groundY(x, z); P.zoneAt(l.p[0], l.p[2]) === 'court'; walkable(\n x,\n z,\n); walkable(x, z, obs); walkable(x, z, [])"), ['walkable((i + a) * step, f(1, 2))', 'groundY(x, z)', 'zoneAt(l.p[0], l.p[2])', 'walkable(\n x,\n z,\n)', 'walkable(x, z, obs)', 'walkable(x, z, [])'])
   assert.deepEqual(forgotten("P.MEANT.groundY(x, z); groundY(x, z, y - 1); walkable(x, z, f(1), [{ x: 1, z: 2, r: 3 }]) // groundY(x, z)\n/* zoneAt(x, z) */"), [])
   const bad = [...filesIn('scripts', /\.m?[jt]s$/), ...filesIn('src/stone', /\.tsx?$/), ...filesIn('src/admin/pages/stone', /\.tsx?$/)].filter((f) => f !== 'src/stone/world/layout.ts').flatMap((f) => forgotten(fs.readFileSync(f, 'utf8')).map((c) => `${f}: ${c}`))
   assert.deepEqual(bad, [], 'say at what height; only what really has none asks MEANT')
