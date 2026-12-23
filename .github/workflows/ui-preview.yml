@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [desk, phone, engines, play, panels, rooms]
+        what: ${{ fromJSON(startsWith(github.ref_name, 'ui/engines') && '["engines"]' || '["desk", "phone", "engines", "play", "panels", "rooms"]') }} # a branch ui/engines… runs that part alone
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

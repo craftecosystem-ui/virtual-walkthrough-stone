@@ -35,12 +35,23 @@ for (const [size, options] of [['desk', { viewport: { width: 1360, height: 850 }
     await p.waitForFunction(() => window.__museum?.store.getState().stage === 'ready', null, { timeout: 120000, polling: 300 }); await p.waitForTimeout(1500); await p.screenshot({ path: path.join(out, `${engine}-${size}-door.jpg`), type: 'jpeg', quality: 80 })
     say(!errors.length, `nothing goes wrong while it loads, on a ${size}`, errors.slice(0, 3).join(' | '))
     p.on('framenavigated', (f) => { if (f === p.mainFrame()) errors.length = 0 }) // leaving cuts the first visit's downloads short: that is not a fault of the second
-    await p.goto(base + '/gallery?hour=day&lang=en&nolive&noanalytics&autostart&noarrival', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', null, { timeout: 120000, polling: 300 }); await p.waitForTimeout(4000)
+    await p.goto(base + '/gallery?hour=day&lang=en&nolive&noanalytics&autostart&noarrival', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', null, { timeout: 120000, polling: 300 })
+    // the strip that says how to move is there for its first seconds only: measured then, in every width the map is open in
+    const strip = await p.waitForSelector('.ui-hint.is-visible', { timeout: 12000 }).catch(() => null), under = []; const was = p.viewportSize()
+    for (const width of size === 'desk' ? [700, 1024, 1280, 1500, 1800] : [was.width]) {
+      if (size === 'desk') { await p.setViewportSize({ width, height: 720 }); await p.waitForTimeout(250) }
+      under.push(await p.evaluate(() => { const box = (q) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r?.width ? r : null }, a = box('.ui-hint.is-visible'), b = box('.ui-map__card'); return `${innerWidth}: ` + (!a ? 'no strip' : a.left < 0 || a.right > innerWidth ? 'out of the window' : !b ? 'no map' : a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom ? 'under the map' : 'free') }))
+      if (width === 1024) await p.screenshot({ path: path.join(out, `${engine}-${size}-strip.jpg`), type: 'jpeg', quality: 82 })
+    }
+    await p.setViewportSize(was); say(!!strip && under.every((u) => (parseInt(u) > 900 ? /free$/ : /free$|no map$/).test(u)), `the strip about moving stands free of the map, on a ${size}`, under.join('; ')); await p.waitForTimeout(1500)
     const z = await p.evaluate(() => window.__museum.engine.visitor.pos.z); await p.keyboard.down('KeyW'); await p.waitForTimeout(1500); await p.keyboard.up('KeyW'); const far = await p.evaluate((z) => Math.abs(window.__museum.engine.visitor.pos.z - z), z)
     say(far > 0.8, `the museum opens and one can walk, on a ${size}`, far.toFixed(1) + ' m'); await p.screenshot({ path: path.join(out, `${engine}-${size}-inside.jpg`), type: 'jpeg', quality: 82 })
     await p.evaluate(() => window.__museum.engine.openPiece('durga')); await p.waitForTimeout(4000); await p.screenshot({ path: path.join(out, `${engine}-${size}-work.jpg`), type: 'jpeg', quality: 82 })
-    const over = await p.evaluate(() => { const box = (q) => { const e = document.querySelector(q), r = e?.getBoundingClientRect(); return r?.width ? r : null }, a = box('.ui-hint.is-visible'), b = box('.ui-map__card'); return !a || !b ? null : a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom })
-    say(over !== true, `the map leaves the strip about moving free, on a ${size}`, over === null ? 'one of them is not shown' : '')
+    if (size === 'desk') { // beside the open list of works; the strip has gone by now and is put back, if it is on the page at all
+      await p.keyboard.press('Escape'); await p.waitForTimeout(1500); await p.keyboard.press('KeyL'); const list = await p.waitForSelector('.ui-drawer', { timeout: 5000 }).catch(() => null), shown = []
+      for (const width of [1024, 1280, 1500]) { await p.setViewportSize({ width, height: 720 }); await p.waitForTimeout(300); if (await p.evaluate(() => { const e = document.querySelector('.ui-hint'); e?.classList.add('is-visible'); return !!e && getComputedStyle(e).visibility !== 'hidden' })) shown.push(width) }
+      say(!!list && !shown.length, 'the strip about moving waits while the list of works is open', list ? shown.join(', ') : 'the list did not open'); await p.screenshot({ path: path.join(out, `${engine}-${size}-list.jpg`), type: 'jpeg', quality: 82 })
+    }
     say(!errors.length, `nothing goes wrong inside, on a ${size}`, errors.slice(0, 3).join(' | '))
   } catch (e) {
     const about = p.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'), d = g?.getExtension('WEBGL_debug_renderer_info'); return { gpu: g ? String(g.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : g.RENDERER)) : 'none', said: document.querySelector('.ui-entry')?.textContent, waiting: [...window.waiting.values()].filter((u) => !/body$/.test(u)).slice(0, 8), worker: !!navigator.serviceWorker?.controller } })
