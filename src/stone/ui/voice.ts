@@ -10,6 +10,18 @@ export const onVoices = (f: () => void) => { const s = synth(); s?.addEventListe
 /** English is always tried, as before: some browsers list no voices and speak all the same. */
 export const hasVoice = (l: Lang) => l === 'en' || !!pick(l)
 
+/** Told when the voice begins and falls silent, so that the rooms can be lower meanwhile. */
+const ears = new Set<(on: boolean) => void>()
+export const onTalk = (f: (on: boolean) => void) => { ears.add(f); return () => { ears.delete(f) } }
+/** Reads something aloud, a sentence at a time (some browsers fall silent in the middle of a long text). Gives back how to stop it, or null where there is no voice for the language. */
+export function talk(text: string, l: Lang, done: () => void): (() => void) | null {
+  const s = synth(), v = pick(l); if (!s || !Speaker.available || !hasVoice(l)) return null
+  const parts = text.match(/[^.!?।]+[.!?।]*\s*/g) ?? [text]; let on = true, i = 0
+  const end = () => { if (!on) return; on = false; ears.forEach((f) => f(false)); done() }
+  const say = () => { if (!on) return; if (i >= parts.length) return end(); const u = new SpeechSynthesisUtterance(parts[i++].trim()); if (v) u.voice = v; u.lang = bcp47(l); u.rate = 0.95; u.onend = say; u.onerror = end; s.speak(u) }
+  s.cancel(); ears.forEach((f) => f(true)); say()
+  return () => { if (!on) return; on = false; s.cancel(); ears.forEach((f) => f(false)) }
+}
 export class Speaker {
   static get available() { return !!synth() && typeof SpeechSynthesisUtterance !== 'undefined' }
   private said = -1

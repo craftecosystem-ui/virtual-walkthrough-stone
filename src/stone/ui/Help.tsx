@@ -10,13 +10,14 @@ import { LanguageSwitch, MomentsPart, Slide, Toggle } from './Menus'
 import { setPrefs, usePrefs, type Prefs } from './prefs'
 import { clock, copyLink, filmEnd, playFilm, saveView, setPage } from './session'
 import { hasVoice, onVoices, Speaker } from './voice'
+import { startGuide } from '../tour/guide'
 
 const DESK: [Key, Key | null, string[]][] = [
   ['keys.look', 'help.drag', []], ['keys.walk', null, ['W', 'A', 'S', 'D', '↑', '↓']], ['help.turn', null, ['←', '→']], ['help.run', null, ['Shift']], ['keys.jump', null, ['Space']], ['help.swim', null, ['Space', 'C']],
-  ['help.mouseLook', null, ['V']], ['help.walkTo', 'help.clickFloor', []], ['help.details', 'help.clickWork', []], ['help.lean', 'help.wheel', []], ['help.nearby', null, ['E', 'Enter']], ['keys.stairs', null, ['E']], ['help.workKeys', null, ['←', '→', '+', '−', 'N']], ['torch.carry', null, ['F']], ['help.lamp', null, ['F']],
+  ['help.mouseLook', null, ['V']], ['help.walkTo', 'help.clickFloor', []], ['help.details', 'help.clickWork', []], ['help.lean', 'help.wheel', []], ['help.nearby', null, ['E', 'Enter']], ['walk.keys', null, ['Space', '[', ']']], ['keys.stairs', null, ['E']], ['help.workKeys', null, ['←', '→', '+', '−', 'N']], ['torch.carry', null, ['F']], ['help.lamp', null, ['F']],
   ['keys.hour', null, ['1', '2', '3']], ['help.map', null, ['M']], ['map.full', null, ['Shift', 'M']], ['help.worksTodo', null, ['L', 'T']], ['help.passBook', null, ['K', 'G']], ['help.photo', null, ['P']], ['help.tab', null, ['Tab']], ['sheet.close', null, ['Esc']],
 ]
-const TOUCH: [Key, Key][] = [['keys.look', 'help.dragFinger'], ['keys.walk', 'help.joystick'], ['help.walkTo', 'help.tapFloor'], ['keys.jump', 'help.jumpButton'], ['help.details', 'help.tapWork'], ['help.lean', 'help.pinch'], ['help.travel', 'help.tapRoom'], ['bar.film', 'help.routeButton']]
+const TOUCH: [Key, Key][] = [['keys.look', 'help.dragFinger'], ['keys.walk', 'help.joystick'], ['help.walkTo', 'help.tapFloor'], ['keys.jump', 'help.jumpButton'], ['help.details', 'help.tapWork'], ['help.lean', 'help.pinch'], ['help.travel', 'help.tapRoom'], ['walk.title', 'help.routeButton'], ['bar.film', 'help.filmButton']]
 type Flag = 'still' | 'contrast' | 'large' | 'captions' | 'labels' | 'buzz' | 'sound'
 
 export function Help({ live }: { live?: ReactNode }) {
@@ -40,7 +41,7 @@ export function Help({ live }: { live?: ReactNode }) {
         <ul className="ui-a11y__list">{flag('sound', 'more.rooms', 'more.rooms.note')}<Slide name={t('more.volume')} min={0} max={1} step={0.05} value={p.volume} disabled={!p.sound} onChange={(volume) => setPrefs({ volume })} />
           {Speaker.available && <Toggle id="voice" on={p.voice} set={(v) => setPrefs({ voice: v })} name={t('more.voice')} note={t(voice ? 'more.voice.note' : 'more.voice.none')} />}</ul></section>
       <section className="ui-a11y" aria-labelledby="st-h-t"><h3 id="st-h-t" className="ui-kicker">{t('more.take')}</h3>
-        <p className="st-row"><button type="button" className="st-btn" onClick={() => setPage({ sheet: null, shoot: true })}>{t('more.photo')}</button><button type="button" className="st-btn" onClick={() => void makeCard()}>{t('more.card')}</button><button type="button" className="st-btn" onClick={() => { shut(); saveView() }}>{t('more.view')}</button><button type="button" className="st-btn" onClick={() => { shut(); void copyLink() }}>{t('more.link')}</button><button type="button" className="st-btn" onClick={() => { shut(); playFilm() }}>{t('door.film', { time: clock(filmEnd()) })}</button></p></section>
+        <p className="st-row"><button type="button" className="st-btn" onClick={() => setPage({ sheet: null, shoot: true })}>{t('more.photo')}</button><button type="button" className="st-btn" onClick={() => void makeCard()}>{t('more.card')}</button><button type="button" className="st-btn" onClick={() => { shut(); saveView() }}>{t('more.view')}</button><button type="button" className="st-btn" onClick={() => { shut(); void copyLink() }}>{t('more.link')}</button><button type="button" className="st-btn" onClick={() => { shut(); startGuide() }}>{t('walk.start')}</button><button type="button" className="st-btn" onClick={() => { shut(); playFilm() }}>{t('door.film', { time: clock(filmEnd()) })}</button></p></section>
       {live}
     </SheetFrame>
   )

@@ -12,6 +12,7 @@ import { LiveSection, LiveTour } from '../live-visitors/Panels'
 import { useLive } from '../live-visitors/live'
 import { ZONES } from '../world/plan'
 import { enterHeadset } from '../xr/Headset'
+import { startGuide } from '../tour/guide'
 import { makeCard } from './Card'
 import { useDesk } from './desk'
 import { Drawer } from './Drawer'
@@ -19,7 +20,7 @@ import { IconBook, IconCamera, IconCube, IconHeart, IconHelp, IconMap, IconTour,
 import { AtmospherePart, LampPart, MapPart, MomentsPart, QualityPart, SoundPart } from './Menus'
 import { SEALS } from './passport'
 import { copyLink, playFilm, saveView, setPage, visitRoom, visitSpot, visitStation, type Sheet } from './session'
-import { IconEye, IconLink, IconPassport, IconPeople, IconPicture, IconPin, IconTodo, IconVR, IconWorks } from './stoneIcons'
+import { IconEye, IconFilm, IconLink, IconPassport, IconPeople, IconPicture, IconPin, IconTodo, IconVR, IconWorks } from './stoneIcons'
 import { useStamps } from './Todo'
 
 /** What an entry may ask about before it shows itself. */
@@ -35,7 +36,8 @@ export const ENTRIES: Entry[] = [
   { id: 'todo', in: 'panel.see', name: 'todo.title', icon: IconTodo, key: 'T', go: open('todo') },
   { id: 'eye', in: 'panel.see', name: 'panel.eye', icon: IconEye, go: () => visitStation('game-hunt'), when: (n) => !n.hunting },
   { id: 'passport', in: 'panel.see', name: 'pass.title', icon: IconPassport, key: 'K', note: (n) => `${n.seals}/${SEALS.length}`, go: open('passport') },
-  { id: 'film', in: 'panel.see', name: 'hud.film', icon: IconTour, go: away(playFilm) },
+  { id: 'guide', in: 'panel.see', name: 'walk.title', icon: IconTour, go: away(() => startGuide()) },
+  { id: 'film', in: 'panel.see', name: 'hud.film', icon: IconFilm, go: away(playFilm) },
   { id: 'india', in: 'panel.see', name: 'panel.india', icon: IconPin, go: () => visitSpot(-15.5, 31.5, 180, 6) },
   { id: 'plan', in: 'panel.see', name: 'map.full', icon: IconMap, key: 'Shift M', go: open('map') },
   { id: 'light', in: 'hour.label', name: 'hour.label', body: AtmospherePart },

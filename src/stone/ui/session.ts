@@ -13,6 +13,7 @@ import { SITE } from '../../site'
 import { getPrefs } from './prefs'
 import type { Cue } from '../sound'
 import { tr } from '../i18n'
+import type { Guide } from '../tour/guide'
 
 let engine: Engine | null = null
 export const current = () => engine
@@ -26,8 +27,8 @@ const ARRIVED = 58
 export type Sheet = 'menu' | 'live' | 'hunt' | 'map' | 'works' | 'todo' | 'passport' | 'book' | 'account' | 'options' | null
 export interface Shot { stage: 'preparing' | 'tracing' | 'stopping' | 'done'; k: number; url: string; room: string; name: string }
 export interface Card { url: string; name: string; title: string; link: string; blob: Blob }
-export interface Page { sheet: Sheet; film: 'arrival' | 'tour' | null; paused: boolean; toast: string; photo: Shot | null; /** Station within reach, and the one whose panel is open. */ near: string | null; station: string | null; card: Card | null; /** Photo mode: everything steps out of the picture. */ shoot: boolean; /** The list of works opens on the ones the visitor kept. */ kept: boolean }
-let page: Page = { shoot: false, kept: false, sheet: null, film: null, paused: false, toast: '', photo: null, near: null, station: null, card: null }
+export interface Page { sheet: Sheet; film: 'arrival' | 'tour' | null; paused: boolean; toast: string; photo: Shot | null; /** Station within reach, and the one whose panel is open. */ near: string | null; station: string | null; card: Card | null; /** Photo mode: everything steps out of the picture. */ shoot: boolean; /** The list of works opens on the ones the visitor kept. */ kept: boolean; /** The guided tour on foot (src/stone/tour). */ guide: Guide | null }
+let page: Page = { guide: null, shoot: false, kept: false, sheet: null, film: null, paused: false, toast: '', photo: null, near: null, station: null, card: null }
 /** Something lies over the rooms: the museum's own keys wait. */
 /** These lie over the museum and hold the visitor. The others open in the side panel, and one can walk on beside it. */
 export const modal = (s: Sheet) => s === 'map' || s === 'options' || s === 'account'
@@ -63,7 +64,7 @@ export function attach(e: Engine) {
   let was = get()
   const off = subscribe(() => { const s = get(); if (s.open !== was.open) { cue(s.open ? 'inspect-open' : 'inspect-close'); }
      if (s.hour !== was.hour && s.phase !== 'loading') cue('hour'); was = s; if (e.film.hours && !e.film.playing) { e.film.hours = false; shine() } if (page.film && get().phase !== 'film') setPage({ film: null, paused: false }) })
-  return () => { off(); shutter?.abort(); closePhoto(); cancelAnimationFrame(fading); pending = null; if (engine === e) engine = null; setPage({ shoot: false, film: null, sheet: null, paused: false, station: null, near: null }) }
+  return () => { off(); shutter?.abort(); closePhoto(); cancelAnimationFrame(fading); pending = null; if (engine === e) engine = null; setPage({ guide: null, shoot: false, film: null, sheet: null, paused: false, station: null, near: null }) }
 }
 /** The view behind the entry screen. */
 export function backdrop() { engine?.film.play(0, filmEnd()); set({ phase: 'ready' }) }
@@ -180,7 +181,7 @@ const FOLLOW = 1.8
 /** One step of walking along with somebody: on foot when they are near and in sight, by a cut when they are not. */
 let jumped = 0
 export function walkWith(x: number, z: number) {
-  const e = engine, now = performance.now(); if (!e || get().phase !== 'walk' || covered() || page.station) return
+  const e = engine, now = performance.now(); if (!e || get().phase !== 'walk' || covered() || page.station || page.guide) return // on a tour of one's own nobody else leads
   const v = e.visitor.pos, obs = e.obstacles(), d = Math.hypot(x - v.x, z - v.z); if (d < 2.8) return
   const n = Math.ceil(d / 0.4); let clear = d < 16; for (let i = 1; i < n && clear; i++) clear = walkable(v.x + ((x - v.x) * i) / n, v.z + ((z - v.z) * i) / n, obs) || i * 0.4 > d - 1
   if (clear) { const k = (d - FOLLOW) / d, px = v.x + (x - v.x) * k, pz = v.z + (z - v.z) * k; if (walkable(px, pz, obs)) return e.visitor.walkTo(px, pz) }

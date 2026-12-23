@@ -12,6 +12,8 @@ import { LiveSection, LiveWatch } from '../live-visitors/Panels'
 import { CardSheet } from './Card'
 import { getDesk, openDesk } from './desk'
 import { Film } from './Film'
+import { GuideCard } from '../tour/GuideCard'
+import { holdGuide, lastStop, nextStop, startGuide, stopGuide } from '../tour/guide'
 import { Hint, Hop, Hud, MarkFinds, NewSeal, Prompt, RoomSeals, Stick, usePage } from './Hud'
 import { Inspect, nextPiece } from './Inspect'
 import { MapCard, planShown } from './Map'
@@ -76,7 +78,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         if (!hush && !shots) void import('../visits').then((v) => { if (!dead) uncount = v.countVisit(e) }).catch((x) => report(x, 'visits'))
         if (!hush) void openSound(e).then((s) => { if (dead) s.dispose(); else { noise = s; onCue(s.cue); setSound(s) } }).catch((x) => report(x, 'sound'))
         if (back) { const b = back; back = null; set({ phase: 'walk' }); e.teleport(b.x, b.z, b.yaw, b.pitch, b.y); e.start(); setAgain(false) }
-        else { backdrop(); e.start(); if (q.has('autostart')) { enter({ arrival: !q.has('noarrival') && !shots && !q.has('tour') }); if (q.has('tour')) playFilm() } }
+        else { backdrop(); e.start(); if (q.has('autostart') && q.has('guided')) startGuide(+(q.get('guided') || 1) - 1); else if (q.has('autostart')) { enter({ arrival: !q.has('noarrival') && !shots && !q.has('tour') }); if (q.has('tour')) playFilm() } }
       } catch (x) { if (!dead) { console.error(x); report(x, 'load'); setTrouble('load') } }
     })()
     return () => { dead = true; canvas.removeEventListener('webglcontextlost', lost); uncount(); off(); onCue(null); noise?.dispose(); setSound(null); if (engine) { engine.dispose(); engine.gl.forceContextLoss() } canvas.remove(); delete window.__museum }
@@ -135,6 +137,11 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
       else if (d) { ev.preventDefault(); if (ev.shiftKey) { lampAt.x = Math.max(-0.95, Math.min(0.95, lampAt.x + d[0] * 0.1)); lampAt.y = Math.max(-0.95, Math.min(0.95, lampAt.y + d[1] * 0.1)); e?.lamp(lampAt.x, lampAt.y) } else e?.orbit(d[0] * 0.12, d[1] * 0.08) }
       return
     }
+    // on the guided tour these are its own; the browser's space would jump and stop the legs
+    if (s === 'walk' && getPage().guide && !at && (k === ' ' || k === '[' || k === ']' || k === 'pageup' || k === 'pagedown' || k === 'escape')) {
+      ev.preventDefault(); if (ev.repeat) return; if (k === ' ') { ev.stopPropagation(); holdGuide() } else if (k === 'escape') stopGuide(); else if (k === ']' || k === 'pagedown') nextStop(); else lastStop()
+      return
+    }
     if (s !== 'walk' || (ev.repeat && k !== 'escape')) return // a key held down asks once
     if (k === 'enter') { const n = nearest(); if (n) { if ('piece' in n) openPiece(n.piece); else openStation(n.station) } }
     else if (k === 'escape') closeStation()
@@ -155,7 +162,8 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         <div className={`ui-root${page.shoot ? ' is-photo' : ''}`} data-ui onClick={(e) => { if (e.detail && (e.target as Element).closest('.ui-hud__actions > .ui-icon-btn, .ui-hud__fold > .ui-icon-btn, .ui-map')) host.current?.querySelector('canvas')?.focus({ preventScroll: true }) }}>
           {(inside || (phase === 'film' && page.film === 'tour')) && <Hud hush={hush} company={company} />}
           {inside && <MapCard yields={phase === 'inspect' || !!page.station || !!page.sheet} />}
-          {phase === 'walk' && !page.station && <><Prompt />{!page.photo && <Hint />}{touch && <><Stick /><Hop /></>}</>}
+          {phase === 'walk' && !page.station && page.guide && <GuideCard />}
+          {phase === 'walk' && !page.station && <>{!page.guide && <Prompt />}{!page.photo && !page.guide && <Hint />}{touch && <><Stick /><Hop /></>}</>}
           {phase === 'walk' && page.station && <StationPanel id={page.station} />}
           {phase === 'inspect' && <Inspect />}
           {phase === 'walk' && !page.station && <Drawers sheet={page.sheet} company={company} />}

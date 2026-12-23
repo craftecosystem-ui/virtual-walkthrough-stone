@@ -7,14 +7,14 @@ import { onMoment } from '../engine/events'
 import type { Cue, Work } from '../sound'
 import { tr } from '../i18n'
 import { STATIONS } from '../world/plan'
-import { Speaker } from './voice'
+import { onTalk, Speaker } from './voice'
 
 export interface Sound { start(): void; quiet(on: boolean): void; volume(v: number): void; cue(c: Cue): void; /** a demonstration's tool, heard from its own platform */ work(c: string): void; speak(on: boolean): void; dispose(): void }
 /** Connects a soundscape to the camera; the listener is the camera, so the film sounds as right as a walk. */
 export async function openSound(e: Engine): Promise<Sound> {
   const { Soundscape, Narrator, WORK } = await import('../sound')
   const s = new Soundscape({ quality: e.tier === 'low' ? 'low' : 'high' }), n = new Narrator((on) => s.duck(on), KEYS), other = new Speaker(KEYS, (on) => s.duck(on))
-  const deafM = onMoment((m) => (m.k === 'mark' ? s.cue('seal') : s.moment(m))), deafS = onStamp(() => s.cue('seal')), deaf = () => { deafM(); deafS() }
+  const deafM = onMoment((m) => (m.k === 'mark' ? s.cue('seal') : s.moment(m))), deafS = onStamp(() => s.cue('seal')), deafT = onTalk((on) => s.duck(on)), deaf = () => { deafM(); deafS(); deafT() }
   let raf = 0, last = performance.now(), x = 0, z = 0, dead = false
   const tick = (t: number) => {
     if (dead) return

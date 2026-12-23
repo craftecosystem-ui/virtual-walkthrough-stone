@@ -10,12 +10,12 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Area | Feature | In | Here | How, or why not |
 |---|---|---|---|---|
 | Walking and looking | Walk with keys, mouse, touch; click to walk | T C | Yes | `src/stone/engine/visitor.ts` |
-| Walking and looking | Mouse-look with a crosshair | T C | Left out | The pointer is never taken. A drag looks round, as it does there by default; `docs/ERGONOMICS.md` |
+| Walking and looking | Mouse-look | T C | Yes, without the crosshair | `V`, or the mouse on the toolbar. By default the pointer is the visitor's own and a drag looks round; `docs/ERGONOMICS.md` |
 | Walking and looking | A mark and a ripple where one clicks, and a way found round obstacles | – | *New* | `src/stone/engine/walkto.ts`, `src/stone/world/way.ts` |
 | Walking and looking | Gamepad; pinch and wheel to look closer while walking | – | *New* | `src/stone/engine/pad.ts` |
 | Walking and looking | Minimap always on screen | T C | Yes | Bottom left, as the whole plan or as a round map that turns with the visitor, with rooms, works, things to do, pools and the way one faces. It also opens over the screen, and can be hidden |
 | Walking and looking | Travel from the map | T C | Yes | *Plan*, *Works*, *To do* |
-| Walking and looking | Guided tour with captions | T C | Yes | The film, a tour through the rooms that can be paused, moved along and read aloud |
+| Walking and looking | Guided tour with captions | T C | Yes, on foot | 26 stops, one or more in every room. One is led there, may pause, go back or on, and hear each stop read by the device; a step of one's own pauses it. `src/stone/tour`. The film is still there as well |
 | Walking and looking | Weight: run, jump, climb, fall, wade, swim, dive | – | *New* | Anywhere a body can go, the mountain outside too. A robot walks it for hours to prove nobody gets stuck |
 | Light and picture | Water that answers the visitor | – | *New* | Ripples, splashes, bubbles, wet footprints, light gathered on the bed, and the view from under the surface |
 | Walking and looking | Arrival flight | T C | Yes | Left out with reduced motion |

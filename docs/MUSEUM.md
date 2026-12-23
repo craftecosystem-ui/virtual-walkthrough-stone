@@ -56,7 +56,7 @@ A gamepad walks and looks with its sticks; A opens, B goes back, X jumps. The fu
 | `?at=x,z,yaw,pitch` | stands on a spot; *Copy a link to this spot* in the side panel writes one |
 | `?hour=day`, `gold` or `night` | fixes the light |
 | `?lang=hi` or `bn` | opens the museum or `/guide` in Hindi or Bengali |
-| `?autostart` | skips the entry screen; with `&tour` the film plays |
+| `?autostart` | skips the entry screen; with `&tour` the film plays, with `&guided` the tour on foot begins (`&guided=5` at its fifth stop) |
 | `?noarrival` | with `autostart`, skips the flight in |
 | `?quality=low`, `medium` or `high` | fixes the picture quality and the resolution |
 | `?nolive`, `?noanalytics` | no other visitors; no visit counts |
@@ -235,6 +235,7 @@ museum rests until it is closed. Each is downloaded only when someone comes to i
 - **Passport.** 25 seals: thirteen places and twelve things done. It stays on the device (`src/stone/ui/passport.ts`).
 - **Masons' marks.** Twelve are cut into corners of the mountain; the passport gives clues, and two have to be swum to (`src/stone/world/marks.ts`).
 - **Moments.** Five that can be had again, each in its best light: the arrival, the pigeons, the Nave, the fall, the Rim (`src/stone/world/moments.ts`).
+- **The guided tour.** On foot through every room, in `src/stone/tour`. Its stops are ids of rooms, works and demonstrations; where one stands is worked out from the plan, and what is said is the room's description or the work's own label, so it follows the studio and the plan by itself. A work that is put away is passed over. The way is found as for a click on the floor. A test walks the whole tour.
 - **The film.** 67 stops in 6 minutes 22 seconds, from day to night; the first 58 seconds are the arrival. It can be paused, moved along and read aloud. Curators can replace it in the studio.
 - **Demonstrations, games and the Bazaar are in English only.** The Hindi and Bengali of everything else are machine drafts.
 

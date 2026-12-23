@@ -124,7 +124,7 @@ after any change to the look of the rooms.
 - `/guide` carries the same content without 3D, and is what the page offers when WebGL 2 is missing.
 - With reduced motion (the system's setting, or *Help and settings*) the arrival is skipped, the film is a series of still views,
   and walking does not sway.
-- The film has captions, can be paused, and can be read aloud by the device.
+- The film has captions, can be paused, and can be read aloud by the device. So can the guided tour; with reduced motion it goes from stop to stop by a cut instead of a walk.
 - Choices are kept in `localStorage` on the device and are not sent anywhere. Kept works are, once a visitor signs in.
 
 <picture>
