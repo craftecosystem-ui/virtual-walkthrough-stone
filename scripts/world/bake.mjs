@@ -1,6 +1,7 @@
 /**
  * Bakes the museum: geometry (geometry.mjs) + multi-bounce light -> public/world/*.glb + manifest.json
  *   node scripts/world/bake.mjs [--rays 128] [--draft]
+ *   A room lit point by point (light.mjs) is baked again after this: until then it is shown with its vertices' light.
  *   node scripts/world/bake.mjs --probes      only the light where things stand, after a new place was added to plan.ts
  * Per vertex, four light transports are stored apart, so the hour can change at run time for free:
  *   sky (all bounces) · day sun (indirect) · evening sun (indirect) · lamps (direct + indirect), plus near occlusion.
@@ -13,29 +14,14 @@ import os from 'node:os'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import * as THREE from 'three'
-import { MeshBVH } from 'three-mesh-bvh'
 import { MeshoptEncoder } from 'meshoptimizer'
 import { ALBEDO, build } from './geometry.mjs'
+import { BULBS, bvhOf, frame, G, inWindow, jaliAt } from './rays.mjs'
 import * as P from '../../src/stone/world/plan.ts'
 
 const OUT = path.resolve(import.meta.dirname, '../../public/world')
 const argv = process.argv.slice(2), arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? Number(argv[i + 1]) : d }
 const DRAFT = argv.includes('--draft')
-
-function bvhOf(pos, idx) {
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1))
-  return new MeshBVH(g, { maxLeafTris: 6, indirect: true })
-}
-const G = (1 + Math.sqrt(5)) / 2
-function frame(n) { const s = Math.abs(n[1]) < 0.95 ? [0, 1, 0] : [1, 0, 0], t = [s[1] * n[2] - s[2] * n[1], s[2] * n[0] - s[0] * n[2], s[0] * n[1] - s[1] * n[0]], l = Math.hypot(...t); t[0] /= l; t[1] /= l; t[2] /= l; return [t, [n[1] * t[2] - n[2] * t[1], n[2] * t[0] - n[0] * t[2], n[0] * t[1] - n[1] * t[0]]] }
-/** A hanging ring is six flames, not one point inside its own stem. */
-const BULBS = P.LAMPS.flatMap((l) => (l.hang ? [0, 1, 2, 3, 4, 5].map((k) => ({ power: l.power / 6, p: [l.p[0] + Math.sin(((k + 0.5) * Math.PI) / 3) * P.CHANDELIER_R, l.p[1] + 0.1, l.p[2] + Math.cos(((k + 0.5) * Math.PI) / 3) * P.CHANDELIER_R] })) : [l]))
-const inWindow = (p, d) => { const t = (P.COURT.x - p[0]) / d[0]; return t < 0 && Math.hypot(p[1] + d[1] * t - P.NAVE.windowY, p[2] + d[2] * t - P.NAVE.zc) < P.NAVE.windowR }
-const jaliAt = (p, day) => { // daylight falling inwards through the carved screens, averaged over the lattice
-  if (p[2] > P.HALL.z0 || p[2] < P.HALL.z1 || Math.abs(p[0]) > P.HALL.x + 0.9) return 0
-  void day; const s = Math.sign(p[0]), run = P.HALL.x - Math.abs(p[0]), y = p[1] + run * P.JALI.slope
-  return P.JALI.z.some((z) => Math.abs(p[2] - z) < P.JALI.half) && y > P.JALI.y0 && y < P.JALI.y1 && s ? 0.5 : 0
-}
 
 if (!isMainThread) {
   const { pos, nor, idx, rays, start, end, hit, dir, slots, lidx, land } = workerData
@@ -77,14 +63,14 @@ if (!isMainThread) {
   }
   parentPort.postMessage('done')
 } else {
-  const t0 = Date.now(), rays = arg('--rays', DRAFT ? 32 : 128), Z = build(), names = ['terrain', 'land', 'cleft', 'court', 'sanctum', 'hall', 'nave', 'marble', 'workshop', 'bazaar', 'stepwell', 'frieze', 'colossus', 'star']
+  const t0 = Date.now(), rays = arg('--rays', DRAFT ? 32 : 128), Z = build(), names = ['terrain', 'land', 'cleft', 'court', 'sanctum', 'hall', 'pillars', 'nave', 'marble', 'workshop', 'bazaar', 'stepwell', 'frieze', 'colossus', 'star']
   // the mountain's skin is lit but casts nothing: rooms are closed by their own rock
   let nv = 0, ni = 0; for (const k of names) { nv += Z[k].verts; ni += Z[k].i.length }
   const sab = (n) => new SharedArrayBuffer(n), pos = sab(nv * 12), nor = sab(nv * 12), P0 = new Float32Array(pos), N0 = new Float32Array(nor), mat = new Uint8Array(nv), all = [], cast = []; let o = 0; const range = {}
   for (const k of names) { const c = Z[k]; P0.set(c.p, o * 3); N0.set(c.n, o * 3); mat.set(c.m, o); range[k] = [o, c.verts]; for (const i of c.i) { all.push(i + o); if (k !== 'terrain' && k !== 'land') cast.push(i + o) } o += c.verts }
   const idx = sab(cast.length * 4); new Uint32Array(idx).set(cast)
   const lc = [...Z.land.i.map((i) => i + range.land[0]), ...Z.terrain.i.map((i) => i + range.terrain[0])], lidx = sab(lc.length * 4), land = [range.land[0], range.land[0] + range.land[1]]; new Uint32Array(lidx).set(lc)
-  const hit = sab(nv * rays * 4), dir = sab(nv * 24), threads = Math.max(2, Math.min(8, os.availableParallelism() - 2)), step = Math.ceil(nv / threads); let done = 0, slotRows
+  const hit = sab(nv * rays * 4), dir = sab(nv * 24), threads = os.availableParallelism() > 6 ? Math.min(8, os.availableParallelism() - 2) : os.availableParallelism(), step = Math.ceil(nv / threads); let done = 0, slotRows
   const spots = [...P.SLOTS.map((s) => [s.id, s.x, s.y + 0.7, s.z]), ...P.STATIONS.map((s) => [s.id, s.x, P.STATION_TOP[s.kind] + (s.kind === 'making' ? 1.1 : 0.5), s.z])], probes = spots.map((s) => s.slice(1))
   await Promise.all([...Array(threads)].map((_, t) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { pos, nor, idx, lidx, land, rays, hit, dir, start: t * step, end: Math.min(nv, (t + 1) * step), slots: t === 0 ? probes : null } }); w.on('message', (m) => { if (m === 'done') ok(); else if (m.slots) slotRows = m.slots; else done += m }); w.on('error', no) })))
   const tTrace = Date.now() - t0, H = new Int32Array(hit), D = new Float32Array(dir)
