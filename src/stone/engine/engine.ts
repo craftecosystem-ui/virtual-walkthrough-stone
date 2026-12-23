@@ -19,6 +19,7 @@ import { Post } from './post'
 import { ahead, stands } from './ahead'
 import { LAMP, lampColour } from './lamps'
 import { Rooms } from './rooms'
+import { thinned, unpackSteps, type Steps } from './steps'
 import { Pixels } from './pixels'
 import { Carved, type Lit } from './carved'
 import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, type Traceable } from './photo'
@@ -182,7 +183,7 @@ export class Engine {
     performance.mark('stone:building here'); if (this.dead) return
     this.u.uPanel.value = this.array(new Uint8Array(4 * 4 * 4 * 4).map((_, i) => (i % 4 === 3 ? 255 : 128)), 4, 4, 4, 1); this.u.uRock.value = col; this.u.uRockN.value = nrm; this.u.uSkyT.value = sky
     for (const [k, b] of bins) { if (k === 'plinth') this.plinth = b; else this.addChunk(k as Chunk['zone'], b) }
-    this.fullSize = await fetch('/pieces/full.json', { signal: AbortSignal.timeout?.(8000) }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
+    ;[this.fullSize, this.stepped] = await Promise.all(['full', 'steps'].map((f) => fetch(`/pieces/${f}.json`, { signal: AbortSignal.timeout?.(8000) }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))))
     { // without the packed kinds of picture a light map would lie there four times as large, so such a machine has the lighter ones
       const x = this.gl.extensions, small = this.tier === 'low' || !(x.has('EXT_texture_compression_bptc') || x.has('WEBGL_compressed_texture_astc')), sheets = new Map<string, THREE.IUniform<THREE.Texture>>()
       for (const [id, r] of Object.entries(man.rooms ?? {})) if (man.chunks[id]) this.lits.set(id, new Carved(id, r, this.tier, small, sheets)) }
@@ -324,8 +325,22 @@ export class Engine {
   /** Off, every block is drawn in full: for measuring. */
   coarse = true
   /** Each block with the coarsest faces that are nowhere half a point of the screen off. */
-  private fineness(cam: THREE.Camera) {
-    const tall = Math.max(this.canvas.height, this.post?.scene.height ?? 0) * Math.abs(cam.projectionMatrix.elements[5]) / 2
+  private rows(cam: THREE.Camera) { return Math.max(this.canvas.height, this.post?.scene.height ?? 0) * Math.abs(cam.projectionMatrix.elements[5]) / 2 }
+  /**
+   * Each work in the copy and with the faces its size in this picture asks for: a copy that was fetched for a close look is not drawn whole from the far end of
+   * the room, nor in the water. `part`: how many rows the picture has beside the screen's own. Lists: scripts/pieces/steps.mjs, nowhere half a point off.
+   */
+  private worksFor(cam: THREE.Camera, part = 1) {
+    const rows = this.rows(cam) * part
+    for (const q of this.placed.values()) { if (!q.root.visible || !q.far) continue
+      const e = cam.position, y = Math.max(0, e.y - q.slot.y - q.piece.height, q.slot.y - e.y), px = (q.piece.height / Math.max(0.3, Math.hypot(q.slot.x - e.x, q.slot.z - e.z, y) - q.radius)) * rows, open = this.inspect?.piece === q
+      // the copy in use stays a little longer, so that nobody standing on the line sees it go to and fro
+      const own = !this.coarse || open, full = q.full && (own || px > TALL.full * (q.full.visible ? 0.7 : 0.9)), near = !full && q.near && (own || px > TALL.near * (q.near.visible ? 0.7 : 0.9)), at = (full ? q.full : near ? q.near : q.far)!
+      for (const o of [q.far, q.near, q.full]) if (o) o.visible = o === at
+      if (at !== q.far) at.traverse((o) => { const m = o as THREE.Mesh, steps = m.userData.steps as [number, THREE.BufferGeometry][] | undefined; if (!steps) return; let g = steps[0][1]; if (!own) for (const [err, x] of steps) if (err * px < 0.5 * (m.geometry === x ? 1.1 : 1)) g = x; m.geometry = g }) }
+  }
+  private fineness(cam: THREE.Camera, part = 1) {
+    const tall = this.rows(cam) * part
     for (const c of this.chunks) { const far = this.man.chunks[c.zone].far; if (!far || !c.mesh.visible) continue
       for (const o of c.mesh.children) { const m = o as THREE.Mesh, all = m.userData.all as THREE.BufferGeometry[] | undefined; if (!all) continue; const d = m.geometry.boundingBox!.distanceToPoint(this.lo.copy(cam.position).sub(m.position)); let k = 0
         // a list already in use is kept a little longer, so that nobody standing on the line sees it go to and fro
@@ -558,7 +573,7 @@ export class Engine {
     this.scene.remove(q.root)
   }
   private free(o: THREE.Object3D) {
-    o.traverse((m) => { const x = m as THREE.Mesh; if (!x.isMesh) return; x.geometry.dispose(); const u = (x.material as THREE.RawShaderMaterial).uniforms; (u.uMap.value as THREE.Texture | null)?.dispose(); (u.uNrm.value as THREE.Texture | null)?.dispose(); (u.uMR?.value as THREE.Texture | null)?.dispose(); (x.material as THREE.Material).dispose() }); o.removeFromParent()
+    o.traverse((m) => { const x = m as THREE.Mesh; if (!x.isMesh) return; for (const g of new Set([x.geometry, ...((x.userData.steps as [number, THREE.BufferGeometry][] | undefined) ?? []).map((q) => q[1])])) g.dispose(); const u = (x.material as THREE.RawShaderMaterial).uniforms; (u.uMap.value as THREE.Texture | null)?.dispose(); (u.uNrm.value as THREE.Texture | null)?.dispose(); (u.uMR?.value as THREE.Texture | null)?.dispose(); (x.material as THREE.Material).dispose() }); o.removeFromParent()
   }
 
   /** Plinths: one carved template, fitted under each piece and lit by the probe of the spot where it stands. One draw for all of them. */
@@ -664,10 +679,17 @@ export class Engine {
     const one = async (): Promise<void> => { while (i < list.length && !this.dead) { const q = list[i++]; if (!q.far && q.state !== 3) await this.fetchPiece(q, 'far'); onProgress(++done / list.length) } }
     await Promise.all([one(), one(), one()])
   }
+  /** Which works have coarser lists of faces on file. */
+  private stepped: Record<string, number[]> = {}
+  private steps = new Map<string, Promise<Steps | null>>()
+  private stepsOf(q: Placed): Promise<Steps | null> {
+    const id = q.piece.model.split('/').pop()!; if (!this.stepped[id]) return Promise.resolve(null)
+    let p = this.steps.get(id); if (!p) { p = fetch(q.piece.model + '.steps').then(async (r) => (r.ok ? unpackSteps(await r.arrayBuffer()) : null)).catch(() => null); this.steps.set(id, p); void p.then((x) => { if (!x) this.steps.delete(id) }) } return p
+  }
   private async fetchPiece(q: Placed, lod: 'far' | 'near' | 'full') {
     this.busy++; const prev = q.state; q.state = 3
     try {
-      const url = this.urlOf(q, lod), { scene } = lod === 'full' ? await this.loader.loadAsync(url) : await this.loader.parseAsync(await this.rooms.take(url), url.slice(0, url.lastIndexOf('/') + 1))
+      const url = this.urlOf(q, lod), [{ scene }, steps] = await Promise.all([lod === 'full' ? this.loader.loadAsync(url) : this.rooms.take(url).then((b) => this.loader.parseAsync(b, url.slice(0, url.lastIndexOf('/') + 1))), lod === 'far' ? null : this.stepsOf(q)])
       if (this.dead || this.placed.get(q.piece.id) !== q) return
       const bb = new THREE.Box3()
       scene.updateMatrixWorld(true)
@@ -678,6 +700,7 @@ export class Engine {
         if (!m.geometry.getAttribute('normal')) m.geometry.computeVertexNormals()
         const u: U = { ...q.uniforms, uMap: { value: std.map }, uNrm: { value: std.normalMap }, uMR: { value: std.roughnessMap }, uHas: { value: new THREE.Vector4(std.map && uv ? 1 : 0, std.normalMap && uv ? 1 : 0, std.roughnessMap && uv ? 1 : 0, q.piece.grey ? 1 : 0) } }
         for (const t of [std.map, std.normalMap, std.roughnessMap]) if (t) { t.anisotropy = lod === 'full' ? 8 : 4; this.gl.initTexture(t) } // upload now, not in the middle of a frame
+        if (steps) thinned(m, steps, lod as 'near' | 'full')
         std.dispose(); m.material = raw(S.PIECE_VS, S.PIECE_FS, u, { defines: uv ? { USE_UV: '' } : {} }); m.frustumCulled = true
         bb.expandByObject(m)
       })
@@ -840,6 +863,7 @@ export class Engine {
     this.fineness(cam)
     const p = cam.position
     for (const q of this.placed.values()) q.root.visible = !!q.far && (all || sees.includes(q.slot.zone)) && Math.hypot(q.slot.x - p.x, q.slot.z - p.z) < 95
+    this.worksFor(cam)
     for (const [id, v] of this.live) { const s = P.STATION_BY_ID[id]; v.root.visible = !all && sees.includes(s.zone) && Math.hypot(s.x - p.x, s.z - p.z) < 42 }
     for (const q of this.props) q.on = all || (q.set === 'out' ? zone === 'rim' || (zone === 'stepwell' && !q.plant) || (zone === 'cleft' && p.z > 118) : q.set === 'well' ? zone === 'stepwell' : zone === 'cleft' || zone === 'court')
     this.strew(cam, all)
@@ -874,6 +898,7 @@ export class Engine {
       if (this.tier === 'medium' && !this.eyes && last === w && ++this.turn % (this.strain ? 3 : 2)) { (w.u.uMirrorM.value as THREE.Matrix4).copy(this.mirrorM); w.u.uMirrorOn.value = 1; this.mirrored = w; break }
       this.mirrored = w; this.mirrorM.copy(w.u.uMirrorM.value as THREE.Matrix4)
       this.extras(false); for (const o of this.props) for (const q of o.meshes) q.visible = false; if (this.tier !== 'high') for (const o of this.placed.values()) if (Math.hypot(o.slot.x - c.position.x, o.slot.z - c.position.z) > 28) o.root.visible = false
+      { const part = TIERS[this.tier].mirror; this.fineness(m, part); this.worksFor(m, part) } // the water's picture has fewer rows, and stands farther off
       for (const l of this.lits.values()) if (l.group.visible) l.show(true, m, c.projectionMatrix) // the pillars the water sees, not those the visitor sees
       this.gl.setRenderTarget(this.mirror); this.gl.clear(); this.gl.render(this.scene, m); this.gl.setRenderTarget(null); this.extras(true)
       this.show(get().zone, c, this.film.aerial, c === this.camera && !this.eyes); w.u.uMirrorOn.value = 1
