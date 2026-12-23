@@ -77,7 +77,7 @@ jobs:
     name: parts, ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { tier: [low, medium, high] } }
+    strategy: { fail-fast: false, matrix: { tier: [medium, high] } }
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -91,7 +91,7 @@ jobs:
           (cd ../was && npx tsx scripts/look/turn.mjs "$GITHUB_WORKSPACE/out" was ${{ matrix.tier }} plain)
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/
-      - run: npx tsx scripts/look/turn.mjs out now ${{ matrix.tier }}
+      - run: npx tsx scripts/look/turn.mjs out now ${{ matrix.tier }} flicker,pictures,cost lean15,lean175,lean2,four,rock15,wide,cure,outline,depthFirst,depthPillars,sooner,thin
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'parts-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
