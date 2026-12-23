@@ -7,7 +7,7 @@
  */
 import { lay, type Air, type Door, type Land, type Layout, type Room, type Stair } from './layout'
 import { C1, COURT, DOME, inWing, MARBLE, NAVE, ofWing, RING, SIDE, type Vec3, type Wing, type ZoneId } from './base'
-import { BENCHED, eveningGate, FALL, NORTH_BENCHES, NORTH_DOORS, NORTH_LAMPS, NORTH_LANDS, NORTH_LANDS_LAST, NORTH_ROOMS, NORTH_SKIES, NORTH_SLOTS, NORTH_SOLIDS, NORTH_STAIRS, NORTH_WAYS, northCalm, northRoof, reliefGap, STAR, TIER_DIYAS, TIERS, WATERS, WELL } from './north'
+import { CROSSINGS, BENCHED, eveningGate, FALL, NORTH_BENCHES, NORTH_DOORS, NORTH_LAMPS, NORTH_LANDS, NORTH_LANDS_LAST, NORTH_ROOMS, NORTH_SKIES, NORTH_SLOTS, NORTH_SOLIDS, NORTH_STAIRS, NORTH_WAYS, northCalm, northRoof, reliefGap, STAR, TIER_DIYAS, TIERS, WATERS, WELL } from './north'
 import { azimuth, block, box, disc, outline, polar, rad, starPoints, type Pt, type Shape } from './outline'
 
 export * from './base'
@@ -525,6 +525,11 @@ export const MEANT = MUSEUM.meant
 /** The lamps that hang or stand in a room. */
 export const lampsIn = (zone: ZoneId) => LAMPS.filter((l) => zoneUnder(l.p[0], l.p[2], l.p[1]) === zone)
 /** What the rooms take up together, and the heights of the floors above the ground: how far the robots look, and where they climb. */
+/** The way down each crossing stair, for whoever looks for a way: from the terrace over the lip on to the landing, and to a stride beyond the last step. Without the two beside the dive's lane, whose landings are too small to be sent to. */
+export const FLIGHTS: { x: number; y: number; z: number }[][] = CROSSINGS.flatMap((c) => {
+  const at = (k: number): Pt => [c.p[0] + (c.q[0] - c.p[0]) * k, c.p[1] + (c.q[1] - c.p[1]) * k], [a, b] = c.lip, l = Math.hypot(c.q[0] - c.p[0], c.q[1] - c.p[1]), wet = c.y1 < WELL.water, good = (list: Pt[], y: number) => list.find(([x, z]) => MUSEUM.walkable(x, z, y)), spot = ([x, z]: Pt, y: number) => ({ x, y, z })
+  const top = good([0.5, 0.65, 0.8, 0.35, 0.2].flatMap((t) => [0.75, 0.6, 0.5, 1, 1.3].map((d): Pt => [a[0] + (b[0] - a[0]) * t - c.out[0] * d, a[1] + (b[1] - a[1]) * t - c.out[1] * d])), c.y0), head = good([at(-0.06)], c.y0), ends = [0.4, 0.3, 0.55, 0.7].map((d) => at(1 + d / l)), foot = wet ? ends[0] : good(ends, c.y1); return top && head && foot ? [[spot(top, c.y0), spot(head, c.y0), spot(foot, c.y1)]] : []
+})
 export const REACH = MUSEUM.spaces.reduce((b, { out: { box: q } }) => ({ x0: Math.min(b.x0, q.x0), x1: Math.max(b.x1, q.x1), z0: Math.min(b.z0, q.z0), z1: Math.max(b.z1, q.z1) }), { x0: 0, x1: 0, z0: 0, z1: 0 })
 export const LEVELS: number[] = [...new Set(LAYOUT.rooms.flatMap((r) => (r.level && typeof r.y === 'number' ? [r.y] : [])))]
 
