@@ -167,7 +167,7 @@ export const PIECES: Piece[] = [
 ]
 export const PIECE_BY_ID: Record<string, Piece> = Object.fromEntries(PIECES.map((p) => [p.id, p]))
 
-/** The three gatherings. The workshop's own stands in the Bazaar and the Sanctum; India and its neighbours in the Hall, the Nave and the court's east side; the rest of the world in the White Gallery, the Descent and the court's west side. */
+/** The three gatherings. The workshop's own stands in the Bazaar and the Sanctum; India and its neighbours in the Hall, the Nave and the court's east side; the rest of the world in the White Gallery, the Descent with the rooms that open off it, and the court's west side. */
 export type Gathering = 'workshop' | 'india' | 'world'
 export const GATHERINGS: readonly Gathering[] = ['workshop', 'india', 'world']
 const NEAR = new Set(('nandi dancing-ganesha column-base one-faced-linga pala-vishnu mysore-nandi sati-stone aihole-door kali-palangarai buddha-footprints temple-wall temple-pillar ardhanarishvara mughal-irises temple-column yogini shiva-shrine cambay-gravestone shiva-tribhanga mother-goddess harihara-slab uma-maheshvara rahu hoysala-ganesha ravana-kailasa empty-throne buddha-mihrab ' +
