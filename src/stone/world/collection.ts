@@ -167,9 +167,9 @@ export const PIECES: Piece[] = [
 ]
 export const PIECE_BY_ID: Record<string, Piece> = Object.fromEntries(PIECES.map((p) => [p.id, p]))
 
-/** The three gatherings. The workshop's own stands in the Bazaar and the Sanctum; India and its neighbours in the Hall, the Nave and the court's east side; the rest of the world in the White Gallery, the Descent with the rooms that open off it, and the court's west side. */
+/** The three gatherings. The workshop's own stands in the Bazaar and the Sanctum; India and its neighbours in the Hall, the Nave, the Gallery of Reliefs and the court's east side; the rest of the world in the White Gallery, the Descent with the rooms that open off it, and the court's west side. */
 export type Gathering = 'workshop' | 'india' | 'world'
 export const GATHERINGS: readonly Gathering[] = ['workshop', 'india', 'world']
 const NEAR = new Set(('nandi dancing-ganesha column-base one-faced-linga pala-vishnu mysore-nandi sati-stone aihole-door kali-palangarai buddha-footprints temple-wall temple-pillar ardhanarishvara mughal-irises temple-column yogini shiva-shrine cambay-gravestone shiva-tribhanga mother-goddess harihara-slab uma-maheshvara rahu hoysala-ganesha ravana-kailasa empty-throne buddha-mihrab ' +
-  'gandhara-buddha great-departure gandhara-head cosmic-buddha khmer-buddha-head cham-king java-ganesha baphuon-relief harihara bayon-relief pala-buddha bharhut-rail amaravati sarnath-buddha birth-of-buddha tang-stele wei-stele temple-model maithuna-shiva portable-shrine winged-atlas malachite-vessel shang-jade fiery-pillar').split(' '))
+  'gandhara-buddha great-departure gandhara-head cosmic-buddha khmer-buddha-head cham-king java-ganesha baphuon-relief harihara bayon-relief pala-buddha bharhut-rail amaravati sarnath-buddha birth-of-buddha tang-stele wei-stele temple-model maithuna-shiva portable-shrine winged-atlas malachite-vessel shang-jade fiery-pillar two-buddhas-stele').split(' '))
 export const gatheringOf = (p: { id: string; license?: string }): Gathering => (p.license === 'Workshop' ? 'workshop' : NEAR.has(p.id) ? 'india' : 'world')
