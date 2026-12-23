@@ -31,7 +31,7 @@ export async function open(tier = 'medium') {
   await new Promise((k) => srv.listen(0, '127.0.0.1', k))
   const win = process.platform === 'win32', b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, protocolTimeout: 300000, args: [...(win ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-shader-disk-cache'], defaultViewport: { width: 1440, height: 810 } })
   const p = await b.newPage(), close = async () => { await b.close(); srv.close() }
-  p.on('console', (m) => { if (/Shader Error|not compiled/.test(m.text())) console.log(m.text().slice(0, 900)) }); p.on('pageerror', (x) => console.log('page error', x.message.slice(0, 400)))
+  p.on('console', (m) => { if (/Shader Error|not compiled/.test(m.text())) { console.log(m.text().slice(0, 900)); process.exitCode = 1 } }); p.on('pageerror', (x) => console.log('page error', x.message.slice(0, 400)))
   await p.goto(`http://127.0.0.1:${srv.address().port}/?tier=${tier}`)
   if (tier !== 'none') { await p.waitForFunction('window.S&&(S.ready||S.err)', { timeout: 120000, polling: 100 }); const err = await p.evaluate('S.err'); if (err) { await close(); throw new Error(err) } }
   return { page: p, close }
@@ -41,7 +41,7 @@ export const stand = (p, hour, pos, look) => p.evaluate(async (hour, pos, look) 
   const { e, set } = window.S; e.film.playing = pos[1] > 14; e.setHour(hour); e.mix = 0.999; e.frame(0.1); e.visitor.update = () => {}; e.film.update = () => {}
   e.camera.position.set(...pos); e.camera.up.set(0, 1, 0); e.camera.lookAt(...look); e.camera.updateMatrixWorld()
   for (let k = 0; k < 200; k++) { e.stream(); e.frame(0); await new Promise((r) => setTimeout(r, 12)); if (k > 25 && !e.busy && !e.cubeJobs.length) break }
-  e.frame(0); for (let k = 0; k < 40; k++) { e.frame(1 / 60); if (k % 8 === 7) await new Promise((r) => setTimeout(r)) } // the picture is gathered over many frames
+  e.frame(0); for (let k = 0; k < 40; k++) { if (k % 8 === 7) await new Promise((r) => setTimeout(r)); e.frame(1 / 60) } // the picture is gathered over many frames
   return e.canvas.toDataURL('image/jpeg', 0.9)
 }, hour, pos, look)
 export const jpeg = (url) => Buffer.from(url.split(',')[1], 'base64')
