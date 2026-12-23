@@ -72,7 +72,7 @@ export const STONE_VS = /* glsl */ `${HEAD}
 in vec3 position;in vec3 normal;in vec4 _surface;in vec4 _light;in vec4 _tint;uniform vec3 uLo;uniform float uExt;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;
 #if MAPPED
 in vec4 _map;in vec4 _tan;in vec4 aAt;in vec2 aOff;uniform vec2 uSpan; // a room lit point by point: place on its light map and on the carving, the way across, and for pillars where each stands and its turn (the walls have none, and read 0,0,0,1)
-out vec4 vMap;out vec3 vTan;flat out vec3 vCut;vec3 turn(vec3 p){return vec3(aAt.w*p.x+aAt.z*p.z,p.y,aAt.w*p.z-aAt.z*p.x);}
+invariant gl_Position;out vec4 vMap;out vec3 vTan;flat out vec3 vCut;vec3 turn(vec3 p){return vec3(aAt.w*p.x+aAt.z*p.z,p.y,aAt.w*p.z-aAt.z*p.x);}
 #else
 vec3 turn(vec3 p){return p;}
 #endif
@@ -241,6 +241,10 @@ float rough=clamp(R.r,.05,1.);
 if(old)rough=.85;else if(M==3)rough=mix(.34,.55,m1)*(.7+.6*R.r);else if(M==8||M==5)rough=.09+.16*m1+.10*R.r;else if(M==4)rough=clamp(R.r*.8,.2,1.);else if(M==9)rough=.30+.25*R.h+.2*m1;
 float wet=wetness(vW);if(M==11)wet=uRain*.45;else if(uRain>.0)wet=max(wet,uRain*smoothstep(.22,.6,open)*(.3+.7*max(gN.y,0.)));if(wet>0.){wet*=.55+.45*broad(vW.xz*.05);A*=mix(1.,.45,wet);rough=mix(rough,.14,wet*.9);relief*=1.-.5*wet;}
 N=normalize(N+R.nd*relief+cutN);
+vec3 G=N; // the face the gloss sees
+#if MAPPED
+G=normalize(mix(N,gN,.7*smoothstep(.55,.9,1.-dot(gN,V)))); // edge on, the grit of floor and walls is finer than a pixel and would only glitter
+#endif
 // highlights that would sparkle are widened instead
 vec3 nx=dFdx(N),ny=dFdy(N);rough=min(1.,sqrt(rough*rough+min(.25,.35*(dot(nx,nx)+dot(ny,ny)))));
 float mao=mix(1.,R.ao,relief>.3?1.:0.),cav=mix(.35+.65*mao,1.,.35);
@@ -263,18 +267,18 @@ float s=rtS;
 #else
 float s=shadowOf(uMapD,uShD,vW,gN,SUN_D);
 #endif
-s*=raked(gN,SUN_D);if(s>0.){col+=A*uSunCol*s*max(dot(N,SUN_D),0.)*cav;sp+=uSunCol*s*ggx(N,V,SUN_D,rough);}}
+s*=raked(gN,SUN_D);if(s>0.){col+=A*uSunCol*s*max(dot(N,SUN_D),0.)*cav;sp+=uSunCol*s*ggx(G,V,SUN_D,rough);}}
 if(uW.y>.01){float s=vW.x>${f(COURT.x + 1.5)}&&vW.z>-14.&&vW.z<6.&&vW.y<14.5?0.:
 #if PHOTO
 rtS;
 #else
 shadowOf(uMapG,uShG,vW,gN,SUN_G);
 #endif
-s*=raked(gN,SUN_G);if(s>0.){col+=A*uGoldCol*s*max(dot(N,SUN_G),0.)*cav;sp+=uGoldCol*s*ggx(N,V,SUN_G,rough);}
-float bm=mapped?0.:naveBeam(vW)*max(dot(N,BEAM),0.);if(bm>0.&&dot(gN,BEAM)>0.){col+=A*uGoldCol*bm*1.5;sp+=uGoldCol*bm*ggx(N,V,BEAM,rough);}}
+s*=raked(gN,SUN_G);if(s>0.){col+=A*uGoldCol*s*max(dot(N,SUN_G),0.)*cav;sp+=uGoldCol*s*ggx(G,V,SUN_G,rough);}
+float bm=mapped?0.:naveBeam(vW)*max(dot(N,BEAM),0.);if(bm>0.&&dot(gN,BEAM)>0.){col+=A*uGoldCol*bm*1.5;sp+=uGoldCol*bm*ggx(G,V,BEAM,rough);}}
 vec3 jl;float j=jali(vW,jl);j*=raked(gN,jl);if(j>0.&&dot(gN,jl)>0.)col+=A*j*max(dot(N,jl),0.)*(uSunCol*.55+uGoldCol*.9+uSky*.4);}
-if(uTorch.w>0.&&M!=11){vec3 tl,tc=torch(vW,tl);col+=A*tc*max(dot(N,tl),0.)*cav;sp+=tc*ggx(N,V,tl,rough);}
-float fr=.04+.96*pow(1.-max(dot(N,V),0.),5.);bool shiny=M==3&&!old||M==5||M==8||M==9||wet>.05||M==4;
+if(uTorch.w>0.&&M!=11){vec3 tl,tc=torch(vW,tl);col+=A*tc*max(dot(N,tl),0.)*cav;sp+=tc*ggx(G,V,tl,rough);}
+float fr=.04+.96*pow(1.-max(dot(G,V),0.),5.);bool shiny=M==3&&!old||M==5||M==8||M==9||wet>.05||M==4;
 if(shiny&&uCubeOn>.5){vec3 n2=normalize(mix(gN,N,M==5||M==8?.5:.8)),Q=reflect(-V,n2);fr=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(n2,V),0.),5.);
 #if PHOTO
 vec3 e=rtR;
@@ -286,6 +290,8 @@ else sp+=E*fr*(1.-rough)*.6;
 if(M==9){float worn=smoothstep(.40,.72,broad(vW.xy*.63+vW.zy*.41)*.55+R.h*.5);col=mix(sp*vec3(.80,.72,.62)+E*vec3(.62,.40,.17)*.26*pAO,E*vec3(.105,.062,.036)*pAO+sp*.18,worn*.75);}else col+=sp*mao;
 o=vec4(clamp(haze(col,vW,cameraPosition),0.,60.),1.);}`
 
+/** Only how far away: drawn before anything else, with STONE_VS, for the walls of a room lit point by point. */
+export const FIRST_FS = `${HEAD}out vec4 o;void main(){o=vec4(0.);}`
 /** The two sun maps are drawn with this. */
 export const DEPTH_VS = /* glsl */ `${HEAD}
 in vec3 position;uniform vec3 uLo;uniform float uExt;uniform mat4 uVP;void main(){gl_Position=uVP*vec4(uLo+position*uExt,1.);}`

@@ -12,21 +12,22 @@ type U = Record<string, THREE.IUniform>
 export interface Lit {
   files: { file: string; bytes: number }[]; light: string; lightSmall: string; relief: string; reliefSmall: string
   /** strongest bounced sky, day, evening and lamp light on the map */ most: number[]
-  copies: { file: string; triangles: number; /** metres its stone may stray from the finest */ error: number; lo: number[]; ext: number }[]; /** how much of the map one pillar takes */ span: number[]
+  copies: { file: string; triangles: number; lo: number[]; ext: number }[]; /** how much of the map one pillar takes */ span: number[]
   /** x, z, sine and cosine of the turn, place on the map */ standing: number[][]
 }
-/** A coarser copy takes over where its straying is no wider than this to the eye, in metres a metre away: about a pixel and a half. */
-const STRAY: Record<Tier, number> = { low: 0.0022, medium: 0.00154, high: 0.00125 }
+/** Metres from the eye at which the next coarser copy takes over; the difference is about a pixel there. */
+const STEP: Record<Tier, [number, number]> = { low: [3.5, 9], medium: [6, 13], high: [7.5, 16] }
 
 export class Carved {
   readonly group = new THREE.Group()
+  /** The room's walls once more, for their distance alone, drawn before everything: no pixel of stone is then worked out that another wall hides. */
+  readonly first = new THREE.Group()
   private copies: { g: THREE.InstancedBufferGeometry; at: THREE.InstancedBufferAttribute; off: THREE.InstancedBufferAttribute; mesh: THREE.Mesh }[] = []
   private f = new THREE.Frustum()
   private m = new THREE.Matrix4()
   private box = new THREE.Box3()
-  /** metres from the eye at which each next copy takes over */
-  private step: number[]
-  constructor(private room: Lit, private tier: Tier) { this.step = room.copies.slice(1).map((c) => c.error / STRAY[tier]) }
+  private step: [number, number]
+  constructor(private room: Lit, private tier: Tier) { this.step = STEP[tier] }
 
   /** What this machine needs of the room. */
   get files() { const r = this.room, small = this.tier === 'low'; return [small ? r.lightSmall : r.light, small ? r.reliefSmall : r.relief, ...r.copies.map((c) => c.file)].map((f) => '/world/' + f) }
@@ -56,10 +57,10 @@ export class Carved {
 
   /** Chooses for this eye which pillars are drawn and how fine, nearest first. A mirror gives the lens it had before the water cut it. */
   show(on: boolean, cam: THREE.Camera, lens = cam.projectionMatrix) {
-    this.group.visible = on && this.ready; if (!this.group.visible) return
-    this.f.setFromProjectionMatrix(this.m.copy(cam.matrixWorld).invert().premultiply(lens)); const e = cam.matrixWorld.elements, step = this.step, n = this.copies.map(() => 0)
+    this.group.visible = this.first.visible = on && this.ready; if (!this.group.visible) return
+    this.f.setFromProjectionMatrix(this.m.copy(cam.matrixWorld).invert().premultiply(lens)); const e = cam.matrixWorld.elements, [a, b] = this.step, n = [0, 0, 0]
     const seen = this.room.standing.map((s) => ({ s, d: Math.hypot(s[0] - e[12], s[1] - e[14]) })).filter(({ s }) => { this.box.min.set(s[0] - 1.7, 0, s[1] - 1.7); this.box.max.set(s[0] + 1.7, 11, s[1] + 1.7); return this.f.intersectsBox(this.box) }).sort((x, y) => x.d - y.d)
-    for (const { s, d } of seen) { let k = 0; while (k < step.length && d >= step[k]) k++; const c = this.copies[k]; c.at.setXYZW(n[k], s[0], s[1], s[2], s[3]); c.off.setXY(n[k]++, s[4], s[5]) }
+    for (const { s, d } of seen) { const k = d < a ? 0 : d < b ? 1 : 2, c = this.copies[k]; c.at.setXYZW(n[k], s[0], s[1], s[2], s[3]); c.off.setXY(n[k]++, s[4], s[5]) }
     this.copies.forEach((c, k) => { c.g.instanceCount = n[k]; c.mesh.visible = n[k] > 0; c.at.needsUpdate = c.off.needsUpdate = true })
   }
 }

@@ -209,10 +209,12 @@ export class Engine {
     return (this.lighting ??= (async () => {
       const u = this.stoneU.get('hall')!, mat = (u: U) => raw(S.STONE_VS.replace('#define MAPPED 0', '#define MAPPED 1'), S.STONE_FS.replace('#define MAPPED 0', '#define MAPPED 1'), u)
       const own = await l.load(this.gl, this.loader, (f) => this.rooms.take(f), u, mat); if (this.dead) return
-      await this.gl.compileAsync(l.group, this.camera).catch(() => {}); if (this.dead) return
+      const far = raw(S.STONE_VS.replace('#define MAPPED 0', '#define MAPPED 1'), S.FIRST_FS, { ...u, ...own }, { colorWrite: false })
+      for (const c of this.chunks) if (c.zone === 'hall') for (const m of c.mesh.children) { const x = new THREE.Mesh((m as THREE.Mesh).geometry, far); x.matrixAutoUpdate = false; x.matrix.copy(m.matrixWorld); x.renderOrder = -5; x.frustumCulled = m.frustumCulled; l.first.add(x) }
+      await Promise.all([l.group, l.first].map((g) => this.gl.compileAsync(g, this.camera))).catch(() => {}); if (this.dead) return
       // from here on in one go: the plain pillars go on casting shadows and bouncing the photograph's rays, but are not looked at any more
       const walls = mat({ ...u, ...own }); for (const c of this.chunks) if (c.zone === 'hall') for (const m of c.mesh.children) (m as THREE.Mesh).material = walls; else if (c.zone === 'pillars') this.scene.remove(c.mesh)
-      this.scene.add(l.group); l.ready = true; this.redoCubes(get().zone)
+      this.scene.add(l.group, l.first); l.ready = true; this.redoCubes(get().zone)
     })().catch((e) => { console.warn('[stone] the hall stays in plain light for now', e); this.unlit = performance.now(); this.lighting = null }))
   }
   /** The great panels' own carving: fetched once the first rooms stand, or at once if their gallery comes into sight before that. */
