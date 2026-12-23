@@ -11,6 +11,9 @@
  *   islands: 0.02                 drop loose pieces with less than this share of the largest one's surface
  *   back:    0                    a relief scanned from the front only is an open shell: carry its outer edge straight back to
  *                                 this z and close it there, in the colour of the stone nearest cap; the carving is not touched
+ *   fill:    { under, from }      close the holes the scan left: every open outline shorter than `under` (in heights of the piece),
+ *                                 with the smallest surface that spans it, plain, in the colour of the nearest of the `from` points
+ *   note:    '…'                  for the reader; not used
  */
 import { getBounds } from '@gltf-transform/core'
 import { ShapeUtils, Vector2 } from 'three'
@@ -94,9 +97,33 @@ export function trim(doc, spec) {
     const least = Math.max(...area.values()) * spec.islands
     soups.forEach((s, k) => { const n = s.t.length; s.t = filter(s, s.t, (q) => area.get(find(nodes[k][q])) >= least); cut += (n - s.t.length) / 3 })
   }
-  if (spec.back !== undefined) {
-    const key = (s, i) => [0, 1, 2].map((k) => Math.round(at(s, i, k) * 2e5)).join(), edges = new Map(), pos = new Map(), next = new Map(), loops = [], zb = b.min[2] + spec.back * size[2]
+  /** Every edge with a triangle on one side only, by position, in the direction that triangle runs. */
+  const openEdges = () => {
+    const key = (s, i) => [0, 1, 2].map((k) => Math.round(at(s, i, k) * 2e5)).join(), edges = new Map(), pos = new Map()
     for (const s of soups) for (let q = 0; q < s.t.length; q += 3) { const K = [0, 1, 2].map((c) => { const i = s.t[q + c], r = key(s, i); pos.set(r, [0, 1, 2].map((k) => s.v[i * s.w + k])); return r }); for (let c = 0; c < 3; c++) { const x = K[c], y = K[(c + 1) % 3]; if (x === y) continue; const back = `${y}|${x}`; if (edges.get(back)) edges.set(back, edges.get(back) - 1); else edges.set(`${x}|${y}`, (edges.get(`${x}|${y}`) ?? 0) + 1) } }
+    return { edges, pos }
+  }
+  if (spec.fill) {
+    const { edges, pos } = openEdges(), next = new Map(), loops = [], sub = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]], far = (p, q) => Math.hypot(...sub(p, q))
+    for (const [e, n] of edges) for (let k = 0; k < n; k++) { const [x, y] = e.split('|'); next.set(x, [...(next.get(x) ?? []), y]) }
+    // walk the open edges; where a walk meets itself, that much of it is a loop
+    for (const from of next.keys()) while (next.get(from).length) {
+      const way = [from], seen = new Map([[from, 0]]); let k = from
+      while (next.get(k)?.length) { k = next.get(k).pop(); const i = seen.get(k); if (i !== undefined) { const l = way.splice(i); for (const q of l) seen.delete(q); if (l.length > 2) loops.push(l.map((q) => pos.get(q))) } seen.set(k, way.length); way.push(k) }
+    }
+    const tint = spec.fill.from.map((c) => { let best = Infinity, r; for (const s of soups) for (const i of s.t) { const e = Math.hypot(...c.map((v, k) => (at(s, i, k) - v) * size[k])); if (e < best) { best = e; r = [s, i] } } return { p: c.map((v, k) => b.min[k] + v * size[k]), s: r[0], i: r[1] } })
+    for (const l of loops) {
+      const n = l.length; if (l.reduce((a, p, i) => a + far(p, l[(i + 1) % n]), 0) > spec.fill.under * size[1]) continue
+      const area = (i, k, j) => { const u = sub(l[k], l[i]), v = sub(l[j], l[i]); return Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) }
+      const W = new Float64Array(n * n), K = new Int32Array(n * n)
+      for (let g = 2; g < n; g++) for (let i = 0; i + g < n; i++) { const j = i + g; let best = Infinity; for (let k = i + 1; k < j; k++) { const a = W[i * n + k] + W[k * n + j]; if (a < best) { const t = a + area(i, k, j); if (t < best) { best = t; K[i * n + j] = k } } } W[i * n + j] = best }
+      const mid = [0, 1, 2].map((k) => l.reduce((a, p) => a + p[k], 0) / n), { s, i: vi } = tint.reduce((a, c) => (far(c.p, mid) < far(a.p, mid) ? c : a)), base = s.v.length / s.w, todo = [[0, n - 1]]
+      for (const p of l) for (let k = 0; k < s.w; k++) s.v.push(k < 3 ? p[k] : s.v[vi * s.w + k])
+      while (todo.length) { const [i, j] = todo.pop(); if (j - i < 2) continue; const k = K[i * n + j]; s.t.push(base + i, base + j, base + k); todo.push([i, k], [k, j]) }
+    }
+  }
+  if (spec.back !== undefined) {
+    const { edges, pos } = openEdges(), next = new Map(), loops = [], zb = b.min[2] + spec.back * size[2]
     for (const [e, n] of edges) if (n) { const [x, y] = e.split('|'); next.set(x, [...(next.get(x) ?? []), y]) }
     for (const from of [...next.keys()]) for (;;) { const loop = []; let k = from; while (next.get(k)?.length) { loop.push(pos.get(k)); k = next.get(k).pop() } if (!loop.length) break; if (loop.length > 2) loops.push(loop) }
     // the outline of the back: the cut itself where there is one, else the scan's own longest open edge
