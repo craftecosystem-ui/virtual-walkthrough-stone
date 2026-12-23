@@ -65,7 +65,7 @@ test('no room is hidden while it can be seen (SEES, against the real walls)', as
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1))
   const bvh = new MeshBVH(g, { indirect: true } as never), miss = new Map<string, number>(); let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647)
   const byZone = new Map<string, [number, number][]>(); for (const c of [...palace, ...rim]) { const z = P.zoneAt(c[0], c[1]), l = byZone.get(z); if (l) l.push(c); else byZone.set(z, [c]) }
-  const ray = new THREE.Ray(), behind = new Map<string, number>(), n0 = new THREE.Vector3(), at = new THREE.Vector3()
+  const from = new Map<string, string>(), ray = new THREE.Ray(), behind = new Map<string, number>(), n0 = new THREE.Vector3(), at = new THREE.Vector3()
   for (const [zone, cells] of byZone) for (let n = 0; n < 12000; n++) {
     const [x, z] = cells[Math.floor(rnd() * cells.length)], y = rnd() * 1.3 - 0.45, a = rnd() * Math.PI * 2, c = Math.sqrt(Math.max(0, 1 - y * y))
     ray.origin.set(x, P.groundY(x, z) + P.EYE, z); ray.direction.set(Math.cos(a) * c, y, Math.sin(a) * c).normalize()
@@ -75,9 +75,9 @@ test('no room is hidden while it can be seen (SEES, against the real walls)', as
     if (n0.copy(h.face!.normal).dot(ray.direction) > 0.02) { at.copy(h.point); const k = `${zone}: ${to} at ${[at.x, at.y, at.z].map((v) => Math.round(v / 3) * 3).join(',')}`; behind.set(k, (behind.get(k) ?? 0) + 1) }
     const gap = P.OPENINGS[zone as P.ZoneId]?.[to as P.ZoneId]; if (gap && !ray.intersectBox(new THREE.Box3(new THREE.Vector3(gap[0], gap[1], gap[2]), new THREE.Vector3(gap[3], gap[4], gap[5])), at)) { const k = `${zone} sees ${to} past its doorway at ${[h.point.x, h.point.y, h.point.z].map((v) => Math.round(v / 2) * 2).join(',')}`; miss.set(k, (miss.get(k) ?? 0) + 1) }
     if (to === 'terrain' || P.SEES[zone as P.ZoneId].includes(to as P.ZoneId)) continue
-    const k = `${zone} sees ${to}`; miss.set(k, (miss.get(k) ?? 0) + 1)
+    const k = `${zone} sees ${to}`; miss.set(k, (miss.get(k) ?? 0) + 1); from.set(k, `from ${[ray.origin.x, ray.origin.y, ray.origin.z].map((v) => v.toFixed(2)).join(', ')} at ${[h.point.x, h.point.y, h.point.z].map((v) => v.toFixed(2)).join(', ')}`)
   }
-  assert.deepEqual([...miss].filter(([, n]) => n > 1), [])
+  assert.deepEqual([...miss].filter(([, n]) => n > 1).map(([k, n]) => [k, n, from.get(k)]), [])
   // the film's camera keeps its distance from every wall, pillar and roof
   const p = new THREE.Vector3(), film = (t: number, v: THREE.Vector3) => { v.fromArray(filmAt(KEYS, t).p); if (v.y < 14) v.y = Math.max(v.y, P.groundY(v.x, v.z) + 0.9) }, near: string[] = []
   for (let t = 0; t <= KEYS[KEYS.length - 1].t; t += 0.25) { film(t, p); const h = bvh.closestPointToPoint(p); if (h && h.distance < 0.5) near.push(`${t}s: ${h.distance.toFixed(2)} m at ${p.toArray().map((v) => v.toFixed(1))}, ${own[h.faceIndex]}`) }
