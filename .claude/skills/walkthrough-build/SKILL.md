@@ -159,7 +159,7 @@ photo, guide, credits, QR labels, deep links, access settings, studio. The rest 
 ### Step 7. Speed
 
 Use the skill **walkthrough-performance**. Measure on a laptop with weak built-in graphics.
-Bar: under 20 seconds to the door on that laptop, 60 frames a second on Medium in every room, no freeze after Enter. Reach it by cheaper work, not by a worse picture.
+Target: under 20 seconds to the door on that laptop, 60 frames a second on Medium in every room, no freeze after Enter. Stone itself is at about 37 in its court. Reach it by cheaper work, not by a worse picture.
 
 ### Step 8. Look, then judge
 

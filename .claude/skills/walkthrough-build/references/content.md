@@ -67,7 +67,7 @@ One page lists every scan, texture, sky, sound, font and map, with author, licen
 
 Only the official depiction of the Government of India may be shown.
 
-- Copy `stone:src/stone/world/indiaGeometry.ts` **unchanged**. Its notes give the source and the tests of the outline.
+- Copy `stone:src/stone/world/indiaGeometry.ts` with its outline and its note on the source **unchanged**. Drop only the comment at the very top if it names a folder on somebody's computer.
 - Never redraw, simplify, clip or replace it. Making it simpler can cut off territory or drop islands.
 - Keep the line that names it as the official depiction: `stone:src/stone/engine/panels.ts`.
 - Any other map with India on it, such as a world map in a game, must agree or must show no borders. Stone's game draws coastlines, lakes and rivers only: `stone:scripts/games/map.mjs`.

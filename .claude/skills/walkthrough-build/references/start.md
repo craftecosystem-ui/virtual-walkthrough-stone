@@ -51,13 +51,13 @@ The tools need a token for the public scan library, `SKETCHFAB_API_TOKEN`, in th
 |---|---|---|
 | 1 find | `scripts/pieces/fetch/search.mjs` | gives the `glb` size only |
 | 2 check | `scripts/pieces/fetch/detail.mjs` | licence and page text. It may hold a fixed path of one computer: change it |
-| 3 download | `scripts/pieces/fetch/download.mjs` | must take `gltf`. The archive is a zip, but the next scripts read `<key>.glb`. Unpack it in a folder of its own, then repack: `npx @gltf-transform/cli copy scene.gltf <key>.glb`. `<key>` is the first six characters of the scan's id |
+| 3 download | `scripts/pieces/fetch/download.mjs` | must take `gltf`. The archive is a zip, but the next scripts read `<key>.glb`. Unpack it in a folder of its own, then repack: `npx @gltf-transform/cli copy scene.gltf <key>.glb`. This command has not been tried on these archives: check one result and its picture sizes first. `<key>` is the first six characters of the scan's id |
 | 4 list | `src/stone/world/collection.ts`, `scripts/pieces/orient.json`, `scripts/pieces/trim.json` | a stand in `src/stone/world/plan.ts` too |
 | 5 source | `scripts/pieces/sources.mjs` | writes author and licence |
 | 6 thin | `scripts/pieces/reduce.mjs` | into a cache folder outside the repository |
 | 7 near and far | `scripts/pieces/finish.mjs` | the cache folder needs two parts: `world` for downloads, `team` for the workshop's own |
 | 8 whole | `scripts/pieces/full.mjs`, then `scripts/pieces/index-full.mjs` | without the index the museum never asks for the whole scan |
-| 9 measure | `src/stone/content/measure.mjs` | a test fails without it |
+| 9 measure | `src/stone/content/measure.mjs` | writes `src/stone/content/dims.json`, from which the studio judges whether a work fits its stand |
 | 10 light | `scripts/world/bake.mjs --probes` | for a **new** stand. A stand that was **moved** keeps its old light, so bake fully |
 | 11 check | `scripts/pieces/winding.mjs`, `scripts/pieces/views.mjs`, `scripts/look/pieces.mjs` | look at the pictures |
 
@@ -75,7 +75,7 @@ Two limits to know:
 3. Change the list `names` in `scripts/world/bake.mjs`.
 4. Room names are also written into these. Type checking finds many of them, not all:
    `src/stone/engine/engine.ts`, `src/stone/engine/visitor.ts`, `src/stone/engine/shaders.ts` (sizes of the court and tower), `src/stone/sound/index.ts`, `src/stone/sound/rooms.ts`,
-   `src/stone/ui/plan2d.ts`, `src/stone/ui/session.ts`, `src/stone/world/lights.ts`, `app/page.tsx`.
+   `src/stone/ui/plan2d.ts`, `src/stone/ui/session.ts`, `app/page.tsx`.
 5. Run in this order: `scripts/world/glance.mjs` (quick look) → `scripts/world/bake.mjs --draft` → `scripts/world/scatter.mjs` → `scripts/world/collide.mjs` →
    `scripts/world/check.mjs` → `scripts/world/sun.mjs` → `scripts/world/roam.mjs`.
    `scatter.mjs` places boulders and plants and needs a folder of downloaded models. Without a landscape, empty its list instead, or stone's boulders stay in your rooms, solid and visible.

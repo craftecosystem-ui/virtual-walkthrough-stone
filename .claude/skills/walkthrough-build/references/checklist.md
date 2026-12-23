@@ -32,7 +32,7 @@ Numbers were counted in the code in December 2026. Count again when you start: t
 | Work pictures, pixels | photographs with deep zoom | 1024 cap: `clay:scripts/optimize-sourced.mjs` | 1024 in 145 of 146 whole models | **4096 where the source has it** | |
 | Triangles near the visitor | simple shapes and photographs | thinned copies | whole scan; middle value 210,000 | whole scan | |
 | Light | real-time, probes | real-time, probes | baked bounce, one sun map an hour | baked bounce, and a probe at each shiny work | |
-| Frame time on a weak laptop | measure | measure | court 27 ms after its fix | 17 ms on Medium in every room | |
+| Frame time on a weak laptop | measure | measure | court 27 ms after its fix | target 17 ms on Medium; never above 27. Not by a worse picture | |
 | Start on Windows | measure | 43 s, was 220 to 300 | measure with `start.yml` | under 20 s | |
 
 ## Works and content
@@ -69,7 +69,7 @@ Numbers were counted in the code in December 2026. Count again when you start: t
 | Passport | no; trail | 16 stamps | 25 seals, 12 marks | 25 | |
 | Guided tour on foot | yes | yes, 6 chapters | **no**; film of 382 s | tour and film | |
 | Moments to play again | no | 13 | 5 | 10 | |
-| Visitors' own works on a wall | yes | wall yes, studio off | **no** | yes, approved first | |
+| Visitors' own works on a wall | yes | off, with the wheel | **no** | yes, approved first | |
 | Theatre | yes | yes | **no** | yes, with real film | |
 
 ## Together, shop, staff
@@ -80,7 +80,7 @@ Numbers were counted in the code in December 2026. Count again when you start: t
 | VR and AR | yes | yes | yes, emulator only | worn and tried on real devices | |
 | Bazaar | shop room | shop room | listings, basket, orders | one real order made | |
 | Staff tools inside the museum | yes | yes | **no** | yes | |
-| Heat map of visits | yes | yes | page only, no data | yes | |
+| Heat map of visits | yes | yes | yes | yes, and used | |
 
 ## Access and trust
 
