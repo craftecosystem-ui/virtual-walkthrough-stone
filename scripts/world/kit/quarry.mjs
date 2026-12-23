@@ -41,14 +41,17 @@ export function wedged(c, S, a0, a1, b, { mat = basalt, every = 0.21, tall = 0.1
 }
 const turned = (S, a, b) => { const o = S(a, b, 0), A = S(a + 0.1, b, 0), B = S(a, b + 0.1, 0), D = S(a, b, 0.1), u = A.map((v, k) => v - o[k]), v = B.map((x, k) => x - o[k]), w = D.map((x, k) => x - o[k]); return (u[1] * v[2] - u[2] * v[1]) * w[0] + (u[2] * v[0] - u[0] * v[2]) * w[1] + (u[0] * v[1] - u[1] * v[0]) * w[2] < 0 }
 /** A rough block on the ground: split on some sides, a row of wedge holes along its top. x, z: middle, w, d: half its length and depth, a: its turn. */
-export function block(c, x, y, z, w, h, d, a, mat = basalt, seed = 1) {
+export function block(c, x, y, z, w, h, d, a, mat = basalt, seed = 1, { broken = 0, sheet = 0 } = {}) {
   const C = Math.cos(a), N = Math.sin(a), put = (p, q) => [x + p * C + q * N, z - p * N + q * C], sides = [[[-w, d], [w, d]], [[w, d], [w, -d]], [[w, -d], [-w, -d]], [[-w, -d], [-w, d]]], e = 0.03
+  // a corner that broke off along a slanting bed, `broken` of the height deep; `sheet`: the broken rock laid over its faces
+  const ca = seed * 2.4, cu = [Math.cos(ca) > 0 ? 1 : -1, Math.sin(ca) > 0 ? 1 : -1], low = (X, Y, Z) => { if (!broken) return Y; const q = X - x, r = Z - z, P = (q * C - r * N) / w, Q = (q * N + r * C) / d, t = P * cu[0] * 0.8 + Q * cu[1] - 0.55 + 0.06 * Math.sin(P * 5 + seed); return t > 0 ? Math.min(Y, y + h * (1 - Math.min(broken, t * 1.7))) : Y }
+  const orn = (l, g, nu, nv, k) => (sheet ? (i, j) => [seed * 0.31 + k * 0.23 + (l * i) / nu / 6.4, 0.01 + ((seed * 0.37) % 0.45) + (g * j) / nv / 6.4, sheet, 1] : null)
   sides.forEach(([p, q], k) => {
-    const l = Math.hypot(q[0] - p[0], q[1] - p[1]), t = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], o = [-t[1], t[0]], S = (u, b, m) => { const r = put(p[0] + t[0] * u + o[0] * m, p[1] + t[1] * u + o[1] * m); return [r[0], y + b, r[1]] }, holes = k === (seed & 3) || hash(seed + k) > 0.6, top = holes ? h - 0.2 : h - e, nu = Math.max(3, Math.round(l / 0.13)), nv = Math.max(3, Math.round(h / 0.13))
-    c.patch((u, v) => S(l * u, top * v, -0.09 * Math.min(1, u / 0.12, (1 - u) / 0.12, v / 0.12, (1 - v) / 0.12) * split(u * l, v * h, seed + k, 0.4)), nu, nv, mat, { flip: turned(S, 0, 0) })
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]), t = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], o = [-t[1], t[0]], S = (u, b, m) => { const r = put(p[0] + t[0] * u + o[0] * m, p[1] + t[1] * u + o[1] * m); return [r[0], low(r[0], y + b, r[1]), r[1]] }, holes = k === (seed & 3) || hash(seed + k) > 0.6, top = holes ? h - 0.2 : h - e, nu = Math.max(3, Math.round(l / 0.13)), nv = Math.max(3, Math.round(h / 0.13))
+    c.patch((u, v) => S(l * u, top * v, -0.09 * Math.min(1, u / 0.12, (1 - u) / 0.12, v / 0.12, (1 - v) / 0.12) * split(u * l, v * h, seed + k, 0.4)), nu, nv, mat, { flip: turned(S, 0, 0), orn: orn(l, top, nu, nv, k) })
     if (holes) wedged(c, S, 0, l, h, { mat, seed: seed + k, back: 0.12 }); else { c.patch((u, v) => S(l * u, top + e * v, -e * v), nu, 1, mat, { flip: turned(S, 0, 0) }); c.patch((u, v) => S(l * u, h, -e - (0.12 - e) * v), nu, 1, mat, { flip: turned(S, 0, 0) }) }
   })
-  c.patch((u, v) => { const p = put((u * 2 - 1) * (w - 0.1), (1 - v * 2) * (d - 0.1)); return [p[0], y + h - 0.05 * split(u * w * 2, v * d * 2, seed, 0.4) * Math.min(1, u * 6, (1 - u) * 6, v * 6, (1 - v) * 6) + 0.0, p[1]] }, Math.max(3, Math.round(w / 0.16)), Math.max(3, Math.round(d / 0.16)), mat, { normal: () => [0, 1, 0] })
+  const mu = Math.max(3, Math.round(w / 0.16)), mv = Math.max(3, Math.round(d / 0.16)); c.patch((u, v) => { const p = put((u * 2 - 1) * (w - 0.1), (1 - v * 2) * (d - 0.1)); return [p[0], low(p[0], y + h - 0.05 * split(u * w * 2, v * d * 2, seed, 0.4) * Math.min(1, u * 6, (1 - u) * 6, v * 6, (1 - v) * 6), p[1]), p[1]] }, mu, mv, mat, { orn: orn(2 * w, 2 * d, mu, mv, 5) })
 }
 /** Chips and spalls where the hammer has been: flat splinters lying at random within a strip. where(k) -> [x, y, z] or null. */
 export function chips(c, count, where, mat = basalt, seed = 0, big = 0.07) {
