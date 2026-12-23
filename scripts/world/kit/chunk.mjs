@@ -1,7 +1,9 @@
 /** One room’s stone while it is being carved: points, the way they face, what they are cut from, and the patches they are made of. */
+import { MeshoptSimplifier } from 'meshoptimizer'
 import { fine } from '../pillar.mjs'
 import { add, cross, len, norm } from './vec.mjs'
 
+await MeshoptSimplifier.ready
 export class Chunk {
   constructor(name) { this.name = name; this.p = []; this.n = []; this.m = []; this.i = []; /** its own place on a light map, for rooms lit point by point: see chart() */ this.map = null; /** the height of a room upstairs: light is finest near its floor */ this.floor = 0; this.laying = false }
   get verts() { return this.p.length / 3 }
@@ -20,7 +22,7 @@ export class Chunk {
   pad() { const M = this.map; if (M && !this.laying) while (M.of.length < this.verts) { M.of.push(-1); M.uv.push(0, 0); M.tan.push(0, 0, 0); M.orn.push(0, 0, -1, 1) } }
   /** For check.mjs: which lines of which file made the triangles that follow. */
   trace() { if (globalThis.TRACE_STONE) (this.from ??= []).push([this.i.length, [...new Error().stack.matchAll(/((?:kit|rooms)\/\w+)\.mjs:(\d+)/g)].filter((m) => m[1] !== 'kit/chunk').map((m) => `${m[1]}:${m[2]}`)]) }
-  patch(f, nu, nv, mat, { flip = false, skip = null, flat = false, normal = null, orn = null } = {}) {
+  patch(f, nu, nv, mat, { flip = false, skip = null, flat = false, normal = null, orn = null, thin = 0, keepEdge = true } = {}) {
     const g = []; this.trace(); this.pad()
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) g.push(f(i / nu, j / nv, i, j))
     const at = (i, j) => g[j * (nu + 1) + i], ch = this.map ? this.chart(at, nu, nv) : null, dir = (i, j) => { const d = add(at(Math.min(nu, i + 1), j), at(Math.max(0, i - 1), j), -1); return len(d) > 1e-6 ? norm(d) : norm(add(at(nu, j), at(0, j), -1)) }
@@ -33,7 +35,7 @@ export class Chunk {
       }
       this.laying = false; return
     }
-    const base = this.verts, used = new Int32Array(g.length).fill(-1)
+    const base = this.verts, first = this.i.length, used = new Int32Array(g.length).fill(-1)
     const vert = (i, j) => {
       const k = j * (nu + 1) + i
       if (used[k] >= 0) return used[k]
@@ -45,12 +47,20 @@ export class Chunk {
       this.p.push(...g[k]); this.n.push(...n); this.m.push(mat)
       return (used[k] = this.verts - 1)
     }
-    void base
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       if (skip?.(i, j)) continue
       const a = vert(i, j), b = vert(i + 1, j), c = vert(i + 1, j + 1), d = vert(i, j + 1)
       flip ? this.i.push(a, c, b, a, d, c) : this.i.push(a, b, c, a, c, d)
     }
+    if (thin) this.thin(base, first, thin, keepEdge)
+  }
+  /** Leaves out every point of the last patch without which its surface strays no more than `error` metres. */
+  thin(base, first, error, keepEdge = true) {
+    const n = this.verts - base; if (n < 12) return
+    const [J] = MeshoptSimplifier.simplify(Uint32Array.from(this.i.slice(first), (v) => v - base), Float32Array.from(this.p.slice(base * 3)), 3, 0, error, keepEdge ? ['ErrorAbsolute', 'LockBorder'] : ['ErrorAbsolute'])
+    const to = new Int32Array(n).fill(-1), M = this.map, cut = (a, w) => { const src = a.slice(base * w); a.length = base * w; return src }, put = (a, src, w, v) => { for (let c = 0; c < w; c++) a.push(src[v * w + c]) }
+    const parts = [[this.p, 3], [this.n, 3], [this.m, 1], ...(M ? [[M.of, 1], [M.uv, 2], [M.tan, 3], [M.orn, 4]] : [])].map(([a, w]) => [a, cut(a, w), w]); this.i.length = first; let m = 0
+    for (const v of J) { if (to[v] < 0) { to[v] = m++; for (const [a, src, w] of parts) put(a, src, w, v) } this.i.push(base + to[v]) }
   }
   quad(a, b, c, d, mat, flip = false) {
     this.trace(); this.pad()
