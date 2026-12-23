@@ -1,6 +1,7 @@
 /** Level stone over any outline, in a few large pieces: with light kept point by point a floor needs no more corners than its edge has. */
 import { ShapeUtils, Vector2 } from 'three'
 import { fine } from '../pillar.mjs'
+import { hash } from './vec.mjs'
 
 /** outer, holes: corners [x, z]; up: 1 a floor, -1 a ceiling. */
 export function floor(c, outer, holes, y, mat, up = 1, slabs = false) {
@@ -23,4 +24,15 @@ function slabbed(c, outer, holes, y, mat) {
     const vert = ([x, z]) => { const key = `${Math.round(x * 2000)},${Math.round(z * 2000)}`; let v = at.get(key); if (v === undefined) { at.set(key, (v = c.verts)); c.p.push(x, y, z); c.n.push(0, 1, 0); c.m.push(mat); M.of.push(id); M.uv.push((x - x0) * f, ((k + 1) * WIDE - z) * f); M.tan.push(1, 0, 0); M.orn.push(x / WIDE + shift, Math.min(0.9995, Math.max(0.0005, 1 - (z - k * WIDE) / WIDE)), SLABS, 1) } return v }
     for (const p of list) for (let j = 1; j < p.length - 1; j++) { const a = p[0], b = p[j], d = p[j + 1], s = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]); if (Math.abs(s) < 1e-7) continue; c.i.push(...(s < 0 ? [a, b, d] : [a, d, b]).map(vert)) }
   }
+}
+/**
+ * One flagstone lying by itself: middle m, w by d, five to eight corners of which some have broken off, its edges rubbed round, its top trodden hollow by a finger's breadth or less.
+ * up(x, z): how high the ground lies; sunk: how far its top is over that; lean: how much it tips. One piece from the middle outwards, so that it needs one place on a light map.
+ */
+export function flag(c, m, w, d, seed, up, mat, { sunk = 0.02, lean = 0.016, turn = 0, gap = 0.018, deep = 0.05 } = {}) {
+  const C = Math.cos(turn), S = Math.sin(turn), o = [], hw = w / 2 - gap, hd = d / 2 - gap
+  for (const [i, [a, b]] of [[-1, -1], [-1, 1], [1, 1], [1, -1]].entries()) { const e = (hash(seed * 3.1 + i) > 0.6 ? 0.1 + 0.3 * hash(seed * 7 + i) : 0.03) * Math.min(1, w, d), f = e * (0.6 + 0.8 * hash(seed + i * 5)), p = [[a * hw, b * (hd - f)], [a * (hw - e), b * hd]]; o.push(...(a * b < 0 ? p : p.reverse())) }
+  const pts = []; for (const [i, a] of o.entries()) { const b = o[(i + 1) % o.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 0.34)); for (let k = 0; k < n; k++) { const t = k / n, in_ = k ? 0.022 * hash(seed * 1.3 + i * 11 + k * 5) : 0, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, r = Math.hypot(x, z); pts.push([x * (1 - in_ / r), z * (1 - in_ / r), r]) } }
+  const tip = [lean * (hash(seed * 2.2) * 2 - 1), lean * (hash(seed * 4.4) * 2 - 1)], y0 = up(m[0], m[1]) + sunk, ring = [[0, -deep], [0.004, -0.012], [0.024, 0], [0.4, -0.003], [1, -0.005 * hash(seed * 6.1)]], n = pts.length
+  c.patch((_, __, i, j) => { const [x, z, r] = pts[i % n], [t, h] = ring[j], q = j === 4 ? 0 : j === 3 ? 0.6 : 1 - t / r, X = x * q, Z = z * q; return [m[0] + X * C - Z * S, y0 + h + tip[0] * X + tip[1] * Z, m[1] + X * S + Z * C] }, n, 4, mat, { flip: true })
 }
