@@ -142,6 +142,7 @@ For works that ship with the museum. Keep raw downloads **outside the repository
 | Look | `node scripts/pieces/views.mjs <folder> <out.jpg> <id>` | front, side and top; then the turn goes into `orient.json` |
 | Trim | `scripts/pieces/trim.json` | cuts away a scale board, ground, a loose rod, or scraps that float free of the work |
 | Build | `node scripts/pieces/build.mjs <rawDir> --only <id>` | writes far, near and full from the original, with shade and light worked out on the stone; `--team <dir>` for the workshop's own files |
+| Specks | `node scripts/pieces/patches.mjs --only <id>` | measures how much of the surface lies on patches under 3 pixels, which show as specks close by. The build stops by itself when full or near has more than a tenth |
 | List | `node scripts/pieces/index-full.mjs` | says which works have a whole scan |
 | Measure | `node src/stone/content/measure.mjs` | true sizes into `dims.json`, for the fit checks |
 | Check | `node scripts/pieces/winding.mjs <id>`, `npm test` | does it face outward, does it fit, is it credited |
