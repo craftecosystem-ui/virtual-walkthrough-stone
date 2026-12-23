@@ -96,7 +96,7 @@ function tiers(c) {
 }
 /* ------------------------------------------------------------------ every stair */
 /** One worn step: a tread hollowed where people walk, a round nose, a riser under it. at(u, d): across -1 to 1, d metres on from its front edge. */
-function step(c, at, y, rise, tread, seed, n = 6, mat = limestone) { const dip = (u) => 0.018 * Math.exp(-((u * 1.6 + 0.3 * (hash(seed) - 0.5)) ** 2)) + 0.006 * hash(seed * 7 + Math.round(u * 9)), L = [[-tread - 0.03, 0], [-0.035, 0], [-0.008, -0.009], [0, -0.032], [-0.012, -rise - 0.012]]; c.patch((u, _, i, j) => { const x = u * 2 - 1, [d, h] = L[j], e = i === 0 || i === n ? 0 : 1; return at(x, d - (j === 2 || j === 3 ? 0.008 * hash(seed * 3 + i) : 0), y + h - (j < 4 ? dip(x) * e : 0)) }, n, 4, mat) }
+function step(c, at, y, rise, tread, seed, n = 6, mat = limestone) { const dip = (u) => 0.026 * Math.exp(-((u * 1.6 + 0.3 * (hash(seed) - 0.5)) ** 2)) + 0.006 * hash(seed * 7 + Math.round(u * 9)), L = [[-tread - 0.03, 0], [-0.055, 0], [-0.025, -0.005], [0, -0.019], [-0.012, -rise - 0.012]]; c.patch((u, _, i, j) => { const x = u * 2 - 1, [d, h] = L[j], e = i === 0 || i === n ? 0 : 1; return at(x, d - (j === 2 || j === 3 ? 0.008 * hash(seed * 3 + i) : 0), y + h - (j < 4 ? dip(x) * e : 0)) }, n, 4, mat) }
 function steps(c) {
   /* the main flight: seventy-two steps */
   { const n = 72, d = (S.z0 - S.z1) / n, h = S.drop / n; for (let k = 0; k < n; k++) { const z = S.z0 - (k + 1) * d, y = -(k + 0.5) * h; step(c, (u, e, v) => [u * w, v, z - e], y, h, d, k, 10)
