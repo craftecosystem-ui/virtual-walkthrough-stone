@@ -23,7 +23,6 @@ import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, type Traceable } fr
 import { openCollider } from '../world/collide'
 import { Body } from '../world/body'
 import { Water, waterUniforms } from './water'
-import { Hidden, type Hideable } from './hidden'
 import { Life } from './life'
 import { Cloth } from './cloth'
 import { Marks } from './marks'
@@ -111,12 +110,10 @@ export class Engine {
   private stands: THREE.Mesh | null = null
   private cubes = new Map<P.ZoneId, THREE.WebGLCubeRenderTarget>()
   private black = new THREE.CubeTexture()
-  private waters: Hideable[] = []
-  private water: { mesh: THREE.Mesh; y: number; zones: P.ZoneId[]; u: U; small: boolean }[] = []
+  private water: { mesh: THREE.Mesh; y: number; /** the room it lies in, and those it is seen from */ home: P.ZoneId; zones: P.ZoneId[]; u: U; small: boolean }[] = []
   private mirror: THREE.WebGLRenderTarget | null = null
   /** Ripples, splashes, prints, and the view through the surface. */
   readonly wet: Water
-  private hidden: Hidden
   private mcam = new THREE.PerspectiveCamera()
   private loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   private busy = 0
@@ -159,7 +156,7 @@ export class Engine {
     this.post = new Post(this.gl, tier, TIERS[tier].samples)
     this.visitor = new Visitor(this); this.rooms = this.byRoom()
     this.wet = new Water(this, this.u); this.u.uBehind.value = this.wet.behind.texture; this.u.uBehindZ.value = this.wet.behind.depthTexture
-    this.film = new Film(this); this.hidden = new Hidden(this.gl, this.scene)
+    this.film = new Film(this)
     this.ro = new ResizeObserver(() => { this.resize(); if (this.blank && this.seenOnce && !this.shot && !this.held) this.frame(0.0001); this.blank = false })
     this.ro.observe(canvas.parentElement ?? canvas)
     this.resize()
@@ -365,15 +362,15 @@ export class Engine {
     const T = TIERS[this.tier]
     if (T.mirror) this.mirror = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: false })
     const M = P.MONO, w = P.WELL.pit - (P.WELL.tiers - 1) * P.WELL.inset
-    const add = (g: THREE.BufferGeometry, x: number, y: number, z: number, zones: P.ZoneId[], deep: number[], small = false) => {
+    const add = (g: THREE.BufferGeometry, x: number, y: number, z: number, home: P.ZoneId, zones: P.ZoneId[], deep: number[], small = false) => {
       g.rotateX(-Math.PI / 2)
       const u: U = { ...this.u, uMirror: { value: this.mirror?.texture ?? null }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uCube: { value: this.black }, uDeep: { value: new V(...deep) } }
-      const m = new THREE.Mesh(g, raw(S.WATER_VS, S.WATER_FS, u, { transparent: true, blending: THREE.NoBlending, side: THREE.DoubleSide })); m.renderOrder = 1; m.onBeforeRender = this.wet.look; m.position.set(x, y, z); m.updateMatrixWorld(); this.scene.add(m); this.water.push({ mesh: m, y, zones, u, small }); this.waters.push({ root: m, far: m, still: true })
+      const m = new THREE.Mesh(g, raw(S.WATER_VS, S.WATER_FS, u, { transparent: true, blending: THREE.NoBlending, side: THREE.DoubleSide })); m.renderOrder = 1; m.onBeforeRender = this.wet.look; m.position.set(x, y, z); m.updateMatrixWorld(); this.scene.add(m); this.water.push({ mesh: m, y, home, zones, u, small })
     }
     const edge = (half: number) => P.moat(half).map(([x, z]) => new THREE.Vector2(x, M.z - z)), ring = new THREE.Shape(edge(M.moatOut)); ring.holes.push(new THREE.Path(edge(M.moatIn)))
-    add(new THREE.ShapeGeometry(ring), 0, M.water, M.z, ['cleft', 'court', 'sanctum', 'ring', 'upper', 'hall', 'rim'], [0.10, 0.16, 0.14])
-    for (const f of P.COURT_FALLS) add(new THREE.CircleGeometry(f.r - 0.12, 32), f.x, 0.6, f.z, ['court', 'ring', 'upper', 'rim'], [0.05, 0.09, 0.08], true)
-    add(new THREE.PlaneGeometry(2 * w, 2 * w), 0, P.WELL.water, P.WELL.zc, ['stepwell', 'rim'], [0.06, 0.17, 0.15])
+    add(new THREE.ShapeGeometry(ring), 0, M.water, M.z, 'court', ['cleft', 'court', 'sanctum', 'ring', 'upper', 'hall', 'rim'], [0.10, 0.16, 0.14])
+    for (const f of P.COURT_FALLS) add(new THREE.CircleGeometry(f.r - 0.12, 32), f.x, 0.6, f.z, 'court', ['court', 'ring', 'upper', 'rim'], [0.05, 0.09, 0.08], true)
+    add(new THREE.PlaneGeometry(2 * w, 2 * w), 0, P.WELL.water, P.WELL.zc, 'stepwell', ['stepwell', 'rim'], [0.06, 0.17, 0.15])
   }
 
   /** The great fall: two torn sheets from the lip to the ledge, on to the terrace and down it into the pool, and the mist they raise. */
@@ -770,7 +767,8 @@ export class Engine {
     for (const q of this.placed.values()) q.root.visible = !!q.far && (all || sees.includes(q.slot.zone)) && Math.hypot(q.slot.x - p.x, q.slot.z - p.z) < 95
     for (const [id, v] of this.live) { const s = P.STATION_BY_ID[id]; v.root.visible = !all && sees.includes(s.zone) && Math.hypot(s.x - p.x, s.z - p.z) < 42 }
     for (const q of this.props) q.mesh.visible = all || (q.set === 'out' ? zone === 'rim' || (zone === 'stepwell' && !q.plant) || (zone === 'cleft' && p.z > 118) : q.set === 'well' ? zone === 'stepwell' : zone === 'cleft' || zone === 'court')
-    for (const w of this.water) w.mesh.visible = all || w.zones.includes(zone)
+    // a pool in the next room is seen only through the doorway, as that room is; what it mirrors is the whole scene once more
+    for (const w of this.water) w.mesh.visible = all || (w.zones.includes(zone) && (!through?.[w.home] || sees.includes(w.home)))
     const wet = all || zone === 'stepwell' || zone === 'hall' || zone === 'court' || zone === 'ring' || zone === 'upper'; for (const o of this.scene.children) if (o.name === 'fall' || o.name === 'mist') o.visible = wet || zone === 'rim'
   }
 
@@ -782,12 +780,12 @@ export class Engine {
   private turn = 0
   private mirrorM = new THREE.Matrix4()
   private reflect(c: THREE.PerspectiveCamera = this.camera) {
+    const last = this.mirrored; this.mirrored = null
     if (!this.mirror || (this.strain > 1 && c === this.camera)) { for (const w of this.water) w.u.uMirrorOn.value = 0; return }
     const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse))
     for (const w of this.water) {
       w.u.uMirrorOn.value = 0
       if (w.small || !w.mesh.visible || c.position.y < w.y + 0.05 || !fr.intersectsObject(w.mesh)) continue
-      if (this.hidden.has(w.mesh)) { if (this.mirrored === w) this.mirrored = null; continue } // behind stone
       const d = c.position.distanceTo(w.mesh.position); if (d > (get().zone === 'rim' ? 30 : 75)) continue
       const m = this.mcam; m.copy(c, false); m.position.y = 2 * w.y - c.position.y
       const look = new V(0, 0, -1).applyQuaternion(c.quaternion), up = new V(0, 1, 0).applyQuaternion(c.quaternion); look.y *= -1; up.y *= -1
@@ -797,7 +795,7 @@ export class Engine {
       const pl = new THREE.Plane(new V(0, 1, 0), -w.y - 0.02).applyMatrix4(m.matrixWorldInverse), cp = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = m.projectionMatrix.elements
       const q = new THREE.Vector4((Math.sign(cp.x) + e[8]) / e[0], (Math.sign(cp.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); cp.multiplyScalar(2 / cp.dot(q)); e[2] = cp.x; e[6] = cp.y; e[10] = cp.z + 1; e[14] = cp.w
       // a mirror one frame old still fits, because the matrix it was drawn with goes with it, so every other frame is enough on a modest machine
-      if (this.tier === 'medium' && !this.eyes && this.mirrored === w && ++this.turn % (this.strain ? 3 : 2)) { (w.u.uMirrorM.value as THREE.Matrix4).copy(this.mirrorM); w.u.uMirrorOn.value = 1; break }
+      if (this.tier === 'medium' && !this.eyes && last === w && ++this.turn % (this.strain ? 3 : 2)) { (w.u.uMirrorM.value as THREE.Matrix4).copy(this.mirrorM); w.u.uMirrorOn.value = 1; this.mirrored = w; break }
       this.mirrored = w; this.mirrorM.copy(w.u.uMirrorM.value as THREE.Matrix4)
       this.extras(false); for (const o of this.props) o.mesh.visible = false; if (this.tier !== 'high') for (const o of this.placed.values()) if (Math.hypot(o.slot.x - c.position.x, o.slot.z - c.position.z) > 28) o.root.visible = false
       for (const l of this.lits.values()) if (l.group.visible) l.show(true, m, c.projectionMatrix) // the pillars the water sees, not those the visitor sees
@@ -978,7 +976,7 @@ export class Engine {
     if (this.stocked) { const near = this.dim(zone, this.seen(zone)); for (const l of this.lits.values()) if (l.waiting && !l.coming && (near.includes(l) || this.rooms.here(l.files))) void this.kindle(l.id) }
     if (this.seen(zone).includes('frieze')) void this.panelling()
     this.show(zone, c, air, !this.eyes); this.panels?.update(this.expo, 0.7 - 0.3 * (this.u.uW.value as THREE.Vector3).z - 0.12 * (this.u.uRain.value as number), this.post.wb, this.post.seen, this.seen(zone).includes('court'))
-    const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.hidden.decide([...this.placed.values(), ...this.waters], cam, !this.eyes && !this.inspect && !this.unwind.size && !this.film.playing && !this.flight); this.reflect(cam); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.hidden.hide(); this.gl.render(this.scene, cam); this.hidden.back(); this.post.lid = this.visitor.lid; this.post.settled = !!this.inspect && this.inHand > 1.5; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
+    const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.gl.render(this.scene, cam); this.post.lid = this.visitor.lid; this.post.settled = !!this.inspect && this.inHand > 1.5; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
     if (this.eyes) for (const e of this.eyes) draw(e.cam, e.to); else draw(c, null)
     this.stats = { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, programs: this.gl.info.programs?.length ?? 0, ms: performance.now() - t0, scale: this.scale }
     this.seenOnce = true
@@ -989,5 +987,5 @@ export class Engine {
     for (let k = 0; k < 400; k++) { const e = this.camera.position, z = get().zone; const todo = [...this.placed.values()].filter((q) => this.seen(z).includes(q.slot.zone) && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < 60 && q.state !== 3 && (!q.far || (near && !q.near && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < TIERS[this.tier].near))); if (!todo.length && !this.busy && !this.cubeJobs.length) break; await new Promise((r) => setTimeout(r, 30)) }
   }
   teleport(x: number, z: number, yaw: number, pitch: number, y: number) { this.film.stop(); this.visitor.place(x, z, yaw, pitch, y) }
-  dispose() { this.dead = true; this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.wet.dispose(); this.hidden.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
+  dispose() { this.dead = true; this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
 }
