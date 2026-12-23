@@ -90,12 +90,12 @@ names are in `ZONES`, the stands in `SLOTS`, the things to do in `STATIONS`.
 | `court` | Court of the Monolith | a star of sixteen points, 84 m from point to point, walls 36 m; a tower 31 m high in a moat of the same shape | 7 |
 | `sanctum` | The Sanctum | a cell inside the tower, with one flame and one figure | 1 |
 | `ring` | The Ambulatory | a gallery 6 m wide and 6.4 m high all round the court, 292 m along its middle; fourteen doors to the court, five to the rooms, four turning stairs | 15 |
-| `upper` | The Upper Walk | the same circle at 8.2 m, balconies over the doors, a bridge on two piers to a terrace on the tower; two stairs on to the Rim | · |
+| `upper` | The Upper Walk | the same circle at 8.2 m, open to the court through bays and fourteen balconies, nine stands along its outer wall, a bridge on two slender piers to a terrace on the tower; two stairs on to the Rim | · |
 | `hall` | Hall of Pillars | 54 × 54 m, 11 m high, sixty-four pillars and eight light wells | 31 |
 | `nave` | The Nave | 56 m long, ribbed vault, west window | 17 |
 | `marble` | The White Gallery | a crescent of white marble, 13 m wide, that bends round the court and ends in a rotunda under a dome | 30 |
-| `workshop` | The Workshop | 36 × 16 m, turned to the tower; six demonstrations at the benches | 6 |
-| `bazaar` | The Bazaar | 36 × 16 m, turned to the tower, dyed cloth under the ceiling, the workshop's own pieces | 15 again |
+| `workshop` | The Workshop | a quarry inside the mountain, 36 × 16 m and more, turned to the tower: benches of uncut rock, ceilings at many heights, a shaft of light over each of the six demonstrations | 6 |
+| `bazaar` | The Bazaar | a market street, 36 × 16 m and more, turned to the tower: pillars and arches, a dome over its crossing, dyed cloth between them, the workshop's own pieces | 15 again |
 | `stepwell` | The Descent | 64 m across, five tiers of 3 m down to a pool, the great fall behind it | 24 |
 | `frieze` | The Gallery of Reliefs | 48 × 14 m, sixteen great panels carved after works of the collection | 3 |
 | `colossus` | Court of the Colossus | a Buddha 15 m high, after a Gandharan figure in the collection, in a niche of 19 m | · |
@@ -103,7 +103,7 @@ names are in `ZONES`, the stands in `SLOTS`, the things to do in `STATIONS`.
 | `rim` | The Rim | a terrace 43 m up, over the whole palace | 3 |
 
 The numbers count each work once, in the room of its own stand. The workshop's fifteen pieces stand twice: in the
-Bazaar, where they are offered, and in a gallery (`src/stone/world/twins.ts`). There are 161 stands in all. The Cleft ends in the Ambulatory, and so does every room round the court: the hall to the
+Bazaar, where they are offered, and in a gallery (`src/stone/world/twins.ts`). There are 170 stands in all, nine of them new and still free, on the Upper Walk. The Cleft ends in the Ambulatory, and so does every room round the court: the hall to the
 north, the Nave and the Workshop on the east, the White Gallery and the Bazaar on the west, with a door between those two; the hall opens to the Descent, and the Descent to
 the Star Chamber and the Gallery of Reliefs, which ends at the Colossus. The Rim is reached from the Upper Walk; the door below it in the Ambulatory still takes one there at once.
 Beside every door and stair the plan has a place for a sign with the name of the room it leads to (`src/stone/world/signs.ts`).

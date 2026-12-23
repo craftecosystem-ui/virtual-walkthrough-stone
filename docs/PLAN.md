@@ -84,6 +84,25 @@ For each new room, in this order. **T**: TypeScript stops you if it is missing. 
 
 `ring` (the Ambulatory) and `upper` (the Upper Walk), by the list above. What is open waits for the carving.
 
+**The approved plan is the least, not the most.** `tests/unit/stone-least.test.ts` holds the museum against `scripts/architecture/design.mjs`: no
+room smaller, lower or narrower at its doors than drawn, no door, stair, balcony, stand or thing to do missing, the courts of later stages with 1.2 m
+of rock to every neighbour; and it prints what is still due, by stage. Where stage 3 goes beyond the drawing or differs from it:
+
+| Where | Drawn | Built | Why |
+|---|---|---|---|
+| Upper Walk | a balcony at fourteen points, the rock between them whole | the same fourteen, carried out into the court; ten folds between them open as bays, four of those with a balcony at their prow; six windows beside the stairs | a gallery over the court and not a tunnel: from 78 % of the walk the court lies open over 20 degrees of the view or more (`stone-walk.test.ts`). None over the map of India and the partners' slab |
+| Fourth new stand of the Upper Walk | 168.75° | 174° | it stood before the door of the stair that comes down from the Rim |
+| Workshop | a box 36 × 16, 8.6 high, one long skylight | that floor and more, benches of uncut rock along its sides, ceilings from 8.6 to 13 m, a shaft of light over each demonstration | a quarry inside the mountain; the open Quarry beyond its left wall keeps 1.3 m of rock |
+| Bazaar | a box 36 × 16, 8.6 high, one long skylight, twelve pillars along the walls | that floor and more: a street between two rows of six slender pillars, a dome 15.6 high over its crossing, niches behind the stands, two slots of light and the eye of the dome | a market street |
+| Rotunda | 16.6 high | 18.0 | the dome of today, carried over whole |
+| Bridge | piers 2.2 × 1.4 | the same line, width and places; piers 0.84 × 0.68 with brackets, a deck 0.42 thick, pierced parapets | one sees the court through it |
+| Rim | an even slope | the same terrace; its shoulder goes down in broken beds | rock, not a cone |
+| Doors | the Cleft's 7 high | 6.4 | the ceiling of the Ambulatory, 6.4 in the drawing too |
+| Hall, Descent, reliefs, Colossus, Star Chamber | new shapes | those of today, moved north | stages 4 and 5 |
+
+**The door of the Ambulatory keeps its secret on purpose.** Coming out of the Cleft one sees the tower fill the opening, but neither its top nor the
+sky: those are held back until one steps into the court. It is not a fault of the lintel's height, and is not to be “mended”.
+
 | | `ring` | `upper` |
 |---|---|---|
 | **Plan**: zone, name, line, arrival | ✓ | ✓ |
@@ -104,7 +123,7 @@ For each new room, in this order. **T**: TypeScript stops you if it is missing. 
 | **Ways to see it**: tour, view for photographs | ✓ | ✓ |
 | Film | ✓ passes through it | ✓ flies over the bridge |
 | Seen from above | ✓ | ✓ |
-| Studio's map | ✓ | its plan shows the ground only; there are no stands upstairs |
+| Studio's map | ✓ | the Upper Walk, with its nine new stands, is drawn by itself beside the building, for it lies right over the Ambulatory |
 | `scripts/look/*.mjs` views | open: their places are still those of the plan before | open |
 
 ## What still takes the ground floor for granted
