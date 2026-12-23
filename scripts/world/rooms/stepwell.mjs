@@ -17,7 +17,7 @@ import { about, rib } from '../kit/ringed.mjs'
 import { crag } from '../kit/rock.mjs'
 import { figure, heightOf, SEATED, STANDING_ONES, vine } from '../kit/scans.mjs'
 import { ashlar, basalt, cliff, gold, granite, inlay, land, limestone, paving, sandstone } from '../kit/stone.mjs'
-import { hash } from '../kit/vec.mjs'
+import { hash, smooth } from '../kit/vec.mjs'
 import { boulder } from './rim.mjs'
 
 const W = P.WELL, F = P.FALL, C = P.C2, H = P.mountainY, S = P.WELL_STAIR, w = W.stair, A = about(C), { on, azOf } = A, DEG = Math.PI / 180
@@ -154,9 +154,15 @@ function ledge(c) {
 }
 function above(c) {
   const R = W.half, per = 2 * Math.PI * R, az = (s) => -s / R, X = (s) => Math.abs(R * Math.sin(az(s))), north = (s) => Math.cos(az(s)) > 0
-  crag(c, (s, d, y) => { const a = az(s), r = R - d; return [C[0] + r * Math.sin(a), y, C[1] - r * Math.cos(a)] }, 0, per, { y0: 7.5, step: 0.5, seed: 3, closed: true, top: (s) => H(...on(R, az(s) / DEG)), from: (s) => (north(s) && X(s) < F.wide + 0.1 ? F.ledgeY + F.h - 0.05 : north(s) && X(s) < 11.3 ? 7.5 : RISE.last + 0.22), wild: (s) => (north(s) && X(s) < 16 ? 1.25 : 0.62), thick: [0.6, 2.9], cap: { mat: land, deep: (s) => { const y = H(...on(R, az(s) / DEG)); return y < 13 || !north(s) ? 0 : Math.min(9, (y - 13) * 0.45) * (X(s) < F.half + 0.6 ? 0.45 : 1) } } })
+  // beside the fall the wall does not end at the brow: it goes on up the face of the mountain, wherever that stands, so that the cliff of the fall grows out of it
+  const face = new Map(), OUT = 24, up = (s) => { const key = Math.round(s * 1000); let q = face.get(key); if (q) return q; const a = az(s) / DEG, m = []; let t = -1e9; for (let i = 0; i <= OUT * 4; i++) m.push((t = Math.max(t, H(...on(R + i / 4, a))))); let e = 0; while (e < OUT * 4 - 8 && !(m[e] > 25 && m[e + 8] - m[e] < 1.2)) e++; const ok = north(s) && X(s) > 4 && m[14] > m[0] + 2.5; q = { m, foot: m[0], head: ok ? Math.max(m[0], m[e] - 0.4) : m[0], ok }; face.set(key, q); return q }
+  const steps = Math.round(per / 0.5), brink = [1, -1].map((g) => { let w = 0; for (let i = 0; i <= steps; i++) { const s = (per * i) / steps, x = R * Math.sin(az(s)) * g; if (north(s) && x > w && up(s).ok) w = x } return w }), fade = (s) => { const x = R * Math.sin(az(s)), w = brink[x > 0 ? 0 : 1]; return Math.max(0, Math.min(1, (w - Math.abs(x)) / 2.6)) }
+  const head = (s) => { const q = up(s); return q.ok ? q.foot + (q.head - q.foot) * fade(s) ** 0.6 : q.foot }
+  const lies = (s, y) => { const { m, foot, ok } = up(s); if (!ok || y <= foot) return 0; let i = 1; while (i < m.length - 1 && m[i] < y) i++; const t = (y - m[i - 1]) / Math.max(1e-6, m[i] - m[i - 1]); return Math.max(-0.9 * smooth(0, 2.5, y - foot), (i - 1 + Math.max(0, Math.min(1, t))) / 4 - 1.7 * smooth(0, 2.5, y - foot) * smooth(-0.2, 2.4, head(s) - y)) }
+  const pale = (s) => { const y = head(s); return y < 13 || !north(s) ? 0 : Math.min(9, (y - 13) * 0.45) * (X(s) < F.half + 0.6 ? 0.45 : 1) + 24 * smooth(9.5, 17, X(s)) * smooth(16, 30, y) }
+  crag(c, (s, d, y) => { const a = az(s), r = R - d + lies(s, y); return [C[0] + r * Math.sin(a), y, C[1] - r * Math.cos(a)] }, 0, per, { y0: 7.5, step: 0.5, seed: 3, closed: true, top: head, from: (s) => (north(s) && X(s) < F.wide + 0.1 ? F.ledgeY + F.h - 0.05 : north(s) && X(s) < 11.3 ? 7.5 : RISE.last + 0.22), wild: (s) => (north(s) && X(s) < 16 ? 1.25 : north(s) && X(s) < 26 ? 0.9 : 0.62), thick: [0.6, 2.9], cap: { mat: land, deep: pale } })
   // kiosks on the brow, where nobody stands
-  for (let k = 0; k < 24; k++) { const a = k * 15; if (a < 26 || a > 334 || (k % 2 && k % 3)) continue; const [x, z] = on(38.4, a); if (H(x, z) > 24) continue; chhatri(c, x, H(x, z) - 0.35, z, k % 3 ? 1.1 : 1.5, sandstone, sandstone, k % 3 ? 4 : 8) }
+  for (let k = 0; k < 24; k++) { const a = k * 15; if (a < 26 || a > 334 || (k % 2 && k % 3)) continue; const [x, z] = on(38.4, a); if (H(x, z) > 18.5) continue; chhatri(c, x, H(x, z) - 0.35, z, k % 3 ? 1.1 : 1.5, sandstone, sandstone, k % 3 ? 4 : 8) }
 }
 /** Somebody sitting in a shallow hollow whose frame hardly stands out: one walks close by. */
 function nook(c, f, q, foot, w, name, mat, seed) {
