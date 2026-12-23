@@ -66,10 +66,11 @@ export const CROSSINGS: Crossing[] = (() => {
     const pt = e % 2 ? (e + 1) % 16 : e, A = v[pt], B = v[e % 2 ? e : e + 1], L = Math.hypot(B[0] - A[0], B[1] - A[1]), u: Pt = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], m: Pt = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]
     let n: Pt = [-u[1], u[0]]; if ((C2[0] - m[0]) * n[0] + (C2[1] - m[1]) * n[1] < 0) n = [-n[0], -n[1]]
     const at = (s: number, d: number): Pt => [A[0] + u[0] * s + n[0] * d, A[1] + u[1] * s + n[1] * d], south = pt === 8, first = south ? 5.3 : pt === 0 ? 1.45 : 1.1, last = L - 0.05, reach = t === WELL.tiers - 1 ? 2.5 : 2.2, y0 = -t * WELL.tierH, y1 = y0 - WELL.tierH
-    const go = (s: number, k: 1 | -1, mid: number) => { const a = at(s + k * 0.35, 0.5), b = at(mid - k * 0.42, reach), l = Math.hypot(b[0] - a[0], b[1] - a[1]), f = 0.3 / l, p: Pt = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], before = (q: Pt) => ((q[0] - p[0]) * (b[0] - a[0]) + (q[1] - p[1]) * (b[1] - a[1])) / l, all = [at(s, -0.05), at(s + k * 1.5, -0.05), at(s + k * 1.5, 1.25), at(s, 1.25)]
+    const go = (s: number, k: 1 | -1, mid: number, far = reach) => { const a = at(s + k * 0.35, 0.5), b = at(mid - k * 0.42, far), l = Math.hypot(b[0] - a[0], b[1] - a[1]), f = 0.3 / l, p: Pt = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], before = (q: Pt) => ((q[0] - p[0]) * (b[0] - a[0]) + (q[1] - p[1]) * (b[1] - a[1])) / l, all = [at(s, -0.05), at(s + k * 1.5, -0.05), at(s + k * 1.5, 1.25), at(s, 1.25)]
       const top = all.flatMap((q, i): Pt[] => { const r = all[(i + 1) % 4], m = before(q), o = before(r), cut: Pt = [q[0] + ((r[0] - q[0]) * m) / (m - o), q[1] + ((r[1] - q[1]) * m) / (m - o)]; return [...(m <= 0 ? [q] : []), ...(m <= 0 !== o <= 0 ? [cut] : [])] })
       out.push({ tier: t, face: e, top, lip: [top[0], top[1]], out: n, p, q: b, w, y0, y1 }) }
-    if (last - first > 4.2) { const mid = (first + last) / 2; go(first, 1, mid); go(last, -1, mid) } else if (last - first > 2.7) go(last, -1, Math.max(first + 0.35, last - 4.2))
+    if (pt === 0 && t === WELL.tiers - 1) go(first, 1, last + 0.1, 0.62) // before the lane of the dive: one flight, along the wall, away from it
+    else if (last - first > 4.2) { const mid = (first + last) / 2; go(first, 1, mid); go(last, -1, mid) } else if (last - first > 2.7) go(last, -1, Math.max(first + 0.35, last - 4.2))
   } }
   return out
 })()
@@ -88,9 +89,9 @@ export function wellY(x: number, z: number): number {
 /** The arcade of the cloister, a pillar every seven and a half degrees, open where the great fall comes down. */
 export const WELL_COLS: [number, number][] = [...Array(48)].map((_, k) => [...on2(35.6, 3.75 + k * 7.5)] as [number, number]).filter(([x, z]) => !(z < C2[1] && Math.abs(x) < 8))
 /** The great fall: from the lip of the crag, past a ledge, into the pool. The ledge lies in a hollow over the cloister, `back` deep and `h` high; from its middle a tongue of rock parts the water, `tongue` metres farther out, and from its end one can dive. */
-export const FALL = { x: 0, half: 6.5, top: 46, z: C2[1] - WELL.half, ledgeY: 9.5, ledge: 3.2, wide: 9, back: 3, h: 4, tongue: 5.4, foot: WELL.water }
+export const FALL = { x: 0, half: 6.5, top: 46, z: C2[1] - WELL.half, ledgeY: 9.5, ledge: 3.2, wide: 9, back: 3, h: 4, tongue: 7, foot: WELL.water }
 /** Nine cells for one work each, cut into the cloister's wall. */
-export const CELLS = [...Array(9)].map((_, k) => 275 + k * 6.25), CELL = { w: 2.7, r0: 42.4, r1: 45.6, h: 3.4, door: 1.5, doorH: 2.4 }
+export const CELLS = [...Array(9)].map((_, k) => 275 + k * 6.25), CELL = { w: 3.2, r0: 42.4, r1: 45.6, h: 3.4, door: 1.5, doorH: 2.4 }
 
 /* --------------------------------------------- reliefs, dark, colossus, stars */
 
@@ -183,9 +184,9 @@ const LEDGE_STAIR = on2(43.6, 14)
 export const NORTH_STAIRS: Stair[] = [{ id: 'ledge', a: 'stepwell', b: 'ledge', c: LEDGE_STAIR, r: 1.7, y0: 0, y1: F.ledgeY, foot: azimuth(LEDGE_STAIR, C2), head: azimuth(LEDGE_STAIR, [6, F.z + 1.6]) }]
 
 /** From the terrace on to a landing: a way over the lip as wide as the landing. */
-const over = ({ lip: [a, b], out: n }: Crossing): Shape => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), u: Pt = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], e = (p: Pt, d: number, s: number): Pt => [p[0] + n[0] * d + u[0] * s, p[1] + n[1] * d + u[1] * s]; return { k: 'poly', p: [e(a, -0.5, 0), e(b, -0.5, 0.05), e(b, 0.6, 0.05), e(a, 0.6, 0)] } }
+const over = ({ lip: [a, b], out: n }: Crossing): Shape => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), u: Pt = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], e = (p: Pt, d: number, s: number): Pt => [p[0] + n[0] * d + u[0] * s, p[1] + n[1] * d + u[1] * s]; return { k: 'poly', p: [e(a, -0.5, 0), e(b, -0.5, 0.05), e(b, 0.04, 0.05), e(a, 0.04, 0)] } }
 /** The lip of a tier and the foot of its wall: one steps over it on the stairs alone. */
-const lips: Solid[] = TIERS.map((s, t) => { const o = outline(s).rings()[0]; return { in: 'stepwell', shape: { k: 'poly', p: o, holes: [swell(o, -0.02)] }, gap: 0.36, but: CROSSINGS.filter((c) => c.tier === t).map((c) => [over(c), 0] as const) } })
+const lips: Solid[] = TIERS.map((s, t) => { const o = outline(s).rings()[0]; return { in: 'stepwell', shape: { k: 'poly', p: o, holes: [swell(o, -0.02)] }, gap: 0.36, but: CROSSINGS.filter((c) => c.tier === t).flatMap((c) => [[over(c), 0] as const, [{ k: 'poly', p: c.top } as Shape, 0] as const]) } })
 /** Beside a landing and its flight there is no room for the shoulders, except where the lowest steps are no higher than a stride. */
 const cheeks: Solid[] = CROSSINGS.flatMap((c): Solid[] => {
   const on = (k: number): Pt => [c.p[0] + (c.q[0] - c.p[0]) * k, c.p[1] + (c.q[1] - c.p[1]) * k], top: Shape = { k: 'poly', p: c.top }, but = [[{ k: 'strip', p: on(-0.12), q: on(1.4), w: c.w } as Shape, 0], [top, 0.05], [over(c), 0]] as const
