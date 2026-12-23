@@ -22,7 +22,7 @@ import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, type Traceable } fr
 import { openCollider } from '../world/collide'
 import { Body } from '../world/body'
 import { Water, waterUniforms } from './water'
-import { Hidden } from './hidden'
+import { Hidden, type Hideable } from './hidden'
 import { Life } from './life'
 import { Cloth } from './cloth'
 import { Marks } from './marks'
@@ -109,6 +109,7 @@ export class Engine {
   private stands: THREE.Mesh | null = null
   private cubes = new Map<P.ZoneId, THREE.WebGLCubeRenderTarget>()
   private black = new THREE.CubeTexture()
+  private waters: Hideable[] = []
   private water: { mesh: THREE.Mesh; y: number; zones: P.ZoneId[]; u: U; small: boolean }[] = []
   private mirror: THREE.WebGLRenderTarget | null = null
   /** Ripples, splashes, prints, and the view through the surface. */
@@ -348,7 +349,7 @@ export class Engine {
     const add = (g: THREE.BufferGeometry, x: number, y: number, z: number, zones: P.ZoneId[], deep: number[], small = false) => {
       g.rotateX(-Math.PI / 2)
       const u: U = { ...this.u, uMirror: { value: this.mirror?.texture ?? null }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uCube: { value: this.black }, uDeep: { value: new V(...deep) } }
-      const m = new THREE.Mesh(g, raw(S.WATER_VS, S.WATER_FS, u, { transparent: true, blending: THREE.NoBlending, side: THREE.DoubleSide })); m.renderOrder = 1; m.onBeforeRender = this.wet.look; m.position.set(x, y, z); m.updateMatrixWorld(); this.scene.add(m); this.water.push({ mesh: m, y, zones, u, small })
+      const m = new THREE.Mesh(g, raw(S.WATER_VS, S.WATER_FS, u, { transparent: true, blending: THREE.NoBlending, side: THREE.DoubleSide })); m.renderOrder = 1; m.onBeforeRender = this.wet.look; m.position.set(x, y, z); m.updateMatrixWorld(); this.scene.add(m); this.water.push({ mesh: m, y, zones, u, small }); this.waters.push({ root: m, far: m, still: true })
     }
     const ring = new THREE.Shape([new THREE.Vector2(-M.moatOut, -M.moatOut), new THREE.Vector2(M.moatOut, -M.moatOut), new THREE.Vector2(M.moatOut, M.moatOut), new THREE.Vector2(-M.moatOut, M.moatOut)])
     ring.holes.push(new THREE.Path([new THREE.Vector2(-M.moatIn, -M.moatIn), new THREE.Vector2(M.moatIn, -M.moatIn), new THREE.Vector2(M.moatIn, M.moatIn), new THREE.Vector2(-M.moatIn, M.moatIn)]))
@@ -768,6 +769,7 @@ export class Engine {
     for (const w of this.water) {
       w.u.uMirrorOn.value = 0
       if (w.small || !w.mesh.visible || c.position.y < w.y + 0.05 || !fr.intersectsObject(w.mesh)) continue
+      if (this.hidden.has(w.mesh)) { if (this.mirrored === w) this.mirrored = null; continue } // behind stone
       const d = c.position.distanceTo(w.mesh.position); if (d > (get().zone === 'rim' ? 30 : 75)) continue
       const m = this.mcam; m.copy(c, false); m.position.y = 2 * w.y - c.position.y
       const look = new V(0, 0, -1).applyQuaternion(c.quaternion), up = new V(0, 1, 0).applyQuaternion(c.quaternion); look.y *= -1; up.y *= -1
@@ -958,7 +960,7 @@ export class Engine {
     if (this.stocked) { const near = this.dim(zone, this.seen(zone)); for (const l of this.lits.values()) if (l.waiting && !l.coming && (near.includes(l) || this.rooms.here(l.files))) void this.kindle(l.id) }
     if (this.seen(zone).includes('frieze')) void this.panelling()
     this.show(zone, c, air, !this.eyes); this.panels?.update(this.expo, 0.7 - 0.3 * (this.u.uW.value as THREE.Vector3).z - 0.12 * (this.u.uRain.value as number), this.post.wb, this.post.seen, this.seen(zone).includes('court'))
-    const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.hidden.begin(this.placed.values(), cam, !this.eyes && !this.inspect && !this.unwind.size && !this.film.playing && !this.flight); this.gl.render(this.scene, cam); this.hidden.back(); this.post.lid = this.visitor.lid; this.post.settled = !!this.inspect && this.inHand > 1.5; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
+    const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.hidden.decide([...this.placed.values(), ...this.waters], cam, !this.eyes && !this.inspect && !this.unwind.size && !this.film.playing && !this.flight); this.reflect(cam); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.hidden.hide(); this.gl.render(this.scene, cam); this.hidden.back(); this.post.lid = this.visitor.lid; this.post.settled = !!this.inspect && this.inHand > 1.5; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
     if (this.eyes) for (const e of this.eyes) draw(e.cam, e.to); else draw(c, null)
     this.stats = { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, programs: this.gl.info.programs?.length ?? 0, ms: performance.now() - t0, scale: this.scale }
     this.seenOnce = true
