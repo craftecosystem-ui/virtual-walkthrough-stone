@@ -28,6 +28,8 @@ import { StationPanel } from './StationPanel'
 import { openSound, type Sound } from './sound'
 import { Applying, Threshold, Trouble } from './Threshold'
 
+/** Said over the dark when a jump has to wait for its room to arrive. */
+function Bringing() { const on = useStone((s) => s.bringing), { t } = useT(); return <p className="st-bringing" role="status">{on && <span>{t('room.coming')}</span>}</p> }
 type Handle = { gl?: unknown; store: { getState: () => Record<string, unknown>; setState: typeof set; subscribe: typeof subscribe }; teleport: (x: number, z: number, yaw?: number, pitch?: number, y?: number) => void; engine?: Engine; /** the light with the sun this many degrees up */ sky?: (el: number) => void }
 /** The hook the performance and screenshot tools drive (walkthrough-performance, references/harness.md). */
 const handle = (e: Engine): Handle => ({
@@ -54,7 +56,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     box.append(canvas)
     const lost = (ev: Event) => { ev.preventDefault(); if (dead) return; report(new Error('WebGL context lost'), 'context'); setTrouble('lost') }
     canvas.addEventListener('webglcontextlost', lost)
-    set({ phase: 'loading', progress: 0, tier, still: getPrefs().still, error: '', open: null, near: null })
+    set({ phase: 'loading', bringing: false, progress: 0, tier, still: getPrefs().still, error: '', open: null, near: null })
     void (async () => {
       try {
         const [{ Engine: E }, { KEYS }, content] = await Promise.all([import('../engine/engine'), import('../engine/film'), loadStoneContent({ exhibition, preview: q.has('preview') })])
@@ -156,6 +158,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
           {phase === 'inspect' && <Inspect />}
           {phase === 'walk' && !page.station && <Drawers sheet={page.sheet} company={company} />}
           {phase === 'film' && <Film />}
+          <Bringing />
           {page.shoot && <PhotoMode />}
           {again ? <Applying /> : (door || outside) && <Threshold leaving={!outside} />}
         </div>

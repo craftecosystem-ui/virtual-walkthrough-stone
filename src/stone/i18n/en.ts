@@ -15,6 +15,7 @@ export const en = {
   'entry.footer': 'The stone traditions of India',
   'entry.presentedBy': 'Presented by',
   'entry.logoIit': 'Indian Institute of Technology Kharagpur',
+  'room.coming': 'Bringing in this room, whole',
   'entry.works': 'Bringing in every sculpture, whole',
   'entry.light': 'Preparing the light',
   'entry.step.rooms': 'Works',
