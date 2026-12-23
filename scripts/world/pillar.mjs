@@ -76,7 +76,7 @@ export async function pillar({ col, row, error, carve = true, soft = Math.max(0.
   return o
 }
 /** Every pillar and half pillar: x, z, quarter turns. The last 24 stand in the walls, under the ends of the beams and between the doors. */
-export const STANDING = (() => { const h = P.HALL, s = 0.86, out = P.PILLARS.map(([x, z], k) => [x, z, (k * 7 + Math.floor(k / 8) * 3) % 4]); let k = 0
+export const STANDING = (() => { const h = P.HALL, s = 0.805 /* the wall cuts them just outside the small columns of their side faces */, out = P.PILLARS.map(([x, z], k) => [x, z, (k * 7 + Math.floor(k / 8) * 3) % 4]); let k = 0
   for (const e of [-1, 1]) for (let j = 0; j < 8; j++) { const z = h.z0 - 6 - j * h.pitch; if (!P.JALI.z.some((q) => Math.abs(q - z) < 3.5)) out.push([e * (h.x + s), z, k++ % 4]) }
   for (const z of [h.z0 + s, h.z1 - s]) for (const e of [-1, 1]) for (const x of [9, 15, 21]) out.push([e * x, z, (k++ * 3) % 4]); return out })()
 export const turned = (x, z, q) => { const c = [1, 0, -1, 0][q], s = [0, 1, 0, -1][q]; return [c * x + s * z, -s * x + c * z] }
