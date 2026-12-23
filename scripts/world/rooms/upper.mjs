@@ -123,7 +123,7 @@ const corners = (way, d) => way.legs.map((g) => way.at(g, -d * g.k0, d, 0)).conc
 function nose(c, q, az, i, top) {
   const way = new Way([...q].reverse()), y = Y, y1 = top - 0.5, back = on(prow + 0.02, az)
   run(c, way, worn([[-0.5, y - 1.2], ...round(-0.4, y - 0.98, 0.16, -80, 80, 4), [-0.2, y - 0.66], ...round(-0.18, y - 0.5, 0.13, -70, 80, 3), [0.02, y - 0.34], [0.02, y - 0.1], [0.07, y - 0.07], [0.07, y], [-0.1, y]], 0.014, 1), { step: 0.8, rough: 0.008, seed: i, ends: false, band: { name: 'scroll-a', y0: y - 0.335, y1: y - 0.105, raise: 0 } }); floor(c, [...corners(way, -0.49), back], [], y - 1.2, sandstone, -1)
-  const roof = new Way(way.pts.map((p) => inward(p, -0.1))); run(c, roof, worn([[-0.2, y1], [0.05, y1 - 0.01], [0.44, y1 - 0.24, 0.01], [0.48, y1 - 0.18, 0.01], [0.18, y1 + 0.14], [0.02, y1 + 0.2], [-0.08, y1 + 0.3], [-0.08, y1 + 0.4], [-0.26, y1 + 0.46]], 0.012, 1), { step: 0.6, rough: 0.008, seed: i, ends: false })
+  const roof = new Way(way.pts.map((p) => inward(p, -0.1))); run(c, roof, worn([[-0.2, y1], [0.05, y1 - 0.01], [0.44, y1 - 0.24, 0.01], [0.48, y1 - 0.18, 0.01], [0.18, y1 + 0.14], [0.02, y1 + 0.2], [-0.08, y1 + 0.3], [-0.08, y1 + 0.4], [-0.26, y1 + 0.46]], 0.012, 1), { step: 0.6, rough: 0.008, seed: i })
   lintel(c, q[0], q.at(-1), y1 - 0.06, top + 0.02, 0.3, az)
   floor(c, corners(roof, -0.19), [], y1, sandstone, -1); floor(c, corners(roof, -0.25), [], y1 + 0.46, sandstone); for (const p of [q[1], q[4]]) post(c, inward(p, 0.2), y, y1 + 0.06, 0.11, i, az)
 }
