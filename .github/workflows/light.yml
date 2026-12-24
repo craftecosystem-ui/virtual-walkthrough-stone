@@ -474,10 +474,10 @@ jobs:
   versus:
     needs: bake
     if: ${{ !cancelled() && needs.bake.result != 'failure' && (contains(github.ref_name, 'versus') || contains(github.ref_name, 'unseen') || contains(github.ref_name, 'fro') || contains(github.ref_name, 'where')) }}
-    name: ${{ matrix.what }}, ${{ matrix.tier }}
+    name: ${{ matrix.what }}, ${{ matrix.tier }}, ${{ matrix.machine }}
     runs-on: macos-15
     timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { tier: [low, medium, high], what: "${{ fromJSON(contains(github.ref_name, 'where') && '[\"where\"]' || contains(github.ref_name, 'fro') && contains(github.ref_name, 'unseen') && '[\"fro\",\"unseen\"]' || contains(github.ref_name, 'fro') && '[\"fro\"]' || contains(github.ref_name, 'versus') && contains(github.ref_name, 'unseen') && '[\"versus\",\"unseen\"]' || contains(github.ref_name, 'versus') && '[\"versus\"]' || '[\"unseen\"]') }}"} }
+    strategy: { fail-fast: false, matrix: { tier: "${{ fromJSON(contains(github.ref_name, 'versus-low') && '[\"low\"]' || '[\"low\",\"medium\",\"high\"]') }}", machine: "${{ fromJSON(contains(github.ref_name, 'versus-') && '[1,2,3]' || '[1]') }}", what: "${{ fromJSON(contains(github.ref_name, 'where') && '[\"where\"]' || contains(github.ref_name, 'fro') && contains(github.ref_name, 'unseen') && '[\"fro\",\"unseen\"]' || contains(github.ref_name, 'fro') && '[\"fro\"]' || contains(github.ref_name, 'versus') && contains(github.ref_name, 'unseen') && '[\"versus\",\"unseen\"]' || contains(github.ref_name, 'versus') && '[\"versus\"]' || '[\"unseen\"]') }}"} }
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -490,10 +490,10 @@ jobs:
       - if: matrix.what == 'versus'
         run: |
           mkdir -p out && git worktree add ../live origin/main && ln -s "$PWD/node_modules" ../live/node_modules && cp scripts/look/versus.mjs ../live/scripts/look/
-          (cd ../live && npx tsx scripts/look/versus.mjs "$GITHUB_WORKSPACE/out/live.json" ${{ matrix.tier }})
-          npx tsx scripts/look/versus.mjs out/now.json ${{ matrix.tier }} parts
-          (cd ../live && npx tsx scripts/look/versus.mjs "$GITHUB_WORKSPACE/out/live2.json" ${{ matrix.tier }})
-          npx tsx scripts/look/versus.mjs --table out/live.json out/now.json out/live2.json
+          live() { (cd ../live && npx tsx scripts/look/versus.mjs "$GITHUB_WORKSPACE/out/live-${{ matrix.machine }}$1.json" ${{ matrix.tier }}); }
+          now() { npx tsx scripts/look/versus.mjs "out/now-${{ matrix.machine }}$1.json" ${{ matrix.tier }}; }
+          live a; now a; now b; live b; live c; now c
+          npx tsx scripts/look/versus.mjs --turns out
       - if: matrix.what == 'where' && always()
         run: |
           mkdir -p out && git worktree add ../live origin/main && ln -s "$PWD/node_modules" ../live/node_modules && cp scripts/look/chip*.mjs scripts/look/why.mjs scripts/look/browser.mjs ../live/scripts/look/
@@ -516,7 +516,7 @@ jobs:
         run: npx tsx scripts/look/unseen.mjs out ${{ matrix.tier }} ${{ matrix.tier == 'low' && 1200 || matrix.tier == 'medium' && 400 || 250 }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: '${{ matrix.what }}-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+        with: { name: '${{ matrix.what }}-${{ matrix.tier }}-${{ matrix.machine }}', path: out, if-no-files-found: ignore, retention-days: 14 }
 
   # "dark", and always with a bake: names every face with next to no light that can be seen from where one walks
   dark:
