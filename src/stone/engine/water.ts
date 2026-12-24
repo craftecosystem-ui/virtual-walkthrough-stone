@@ -29,6 +29,11 @@ export function grown({ b, near }: { b: Box; near: number }, W: number, H: numbe
 /** Where spray stands: on the ledge of the great fall and round its basin, down the corner of the well to the pool, and at the two thin falls of the court. */
 const SPRAY = ([[-12, -0.4, -190, 12, 17, -177], [-3.5, FALL.foot - 0.3, WELL.zc - WELL.pit - 1, 3.5, 1, WELL.zc - WELL.pit + 24], ...COURT_FALLS.map((f) => [f.x - 3, -0.2, f.z - 4, f.x + 3, 4, f.z + 5])] as number[][]).map(([a, b, c, d, e, f]) => { const g = new THREE.BufferGeometry(); g.boundingBox = new THREE.Box3(new THREE.Vector3(a, b, c), new THREE.Vector3(d, e, f)); return g }), still = new THREE.Matrix4()
 
+/** What part of its mirror a sheet of water looks at (WATER_FS: the mirror is read .22 and .30 of a wave's lean beside its own place). `lean`: how far a wave leans at most, as its slope; `more`: a share of the picture besides, where a mirror is used for more than one picture. */
+export function looked(g: THREE.BufferGeometry, M: THREE.Matrix4, cam: THREE.PerspectiveCamera, W: number, H: number, lean: number, more = 0): Box { const s = spread(g, M, cam, W, H); if (!s) return [0, 0, W, H]; const { b } = s; if (b[2] <= b[0] || b[3] <= b[1]) return [0, 0, 0, 0]; const n = lean / Math.hypot(1, lean), x = Math.ceil((n * 0.22 + more) * W) + 2, y = Math.ceil((n * 0.3 + more) * H) + 2; return [Math.max(0, b[0] - x), Math.max(0, b[1] - y), Math.min(W, b[2] + x), Math.min(H, b[3] + y)] }
+/** A lens narrowed to one part of its picture. */
+export function framed(P: THREE.Matrix4, [x0, y0, x1, y1]: readonly [number, number, number, number], W: number, H: number) { const e = P.elements, cx = (x0 + x1) / W - 1, cy = (y0 + y1) / H - 1, kx = W / (x1 - x0), ky = H / (y1 - y0); for (let c = 0; c < 4; c++) { const w = e[c * 4 + 3]!; e[c * 4] = (e[c * 4]! - cx * w) * kx; e[c * 4 + 1] = (e[c * 4 + 1]! - cy * w) * ky } return P }
+
 type U = Record<string, THREE.IUniform>
 const N = 256, DROPS = 10, BITS = 420, PRINTS = 40, STEP = 1 / 60
 const VS = `precision highp float;in vec3 position;out vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`

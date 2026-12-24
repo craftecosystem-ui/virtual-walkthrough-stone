@@ -34,7 +34,7 @@ import { Carved, type Lit } from './carved'
 import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, type Traceable } from './photo'
 import { openCollider } from '../world/collide'
 import { Body } from '../world/body'
-import { Water, waterUniforms } from './water'
+import { framed, looked, Water, waterUniforms } from './water'
 import { Life } from './life'
 import { Cloth } from './cloth'
 import { Marks } from './marks'
@@ -1221,8 +1221,12 @@ export class Engine {
   private mirrored: unknown = null
   /** 0: nothing given up. 1: the mirror is drawn every third frame. 2: pools show the room's stored reflection. */
   strain = 0
-  /** Whether water behind walls goes without its mirror; look/high.mjs switches it. */
+  /** Whether water behind walls goes without its mirror, and whether only the piece of it is drawn that the water shows; look/high.mjs switches them. */
   shy = true
+  trim = true
+  private vp3 = new THREE.Matrix4()
+  /** How far this water's waves lean at most: a calm pool far less than one in the rain, under a fall, or with somebody in it (WATER_FS). */
+  private ripples(w: { y: number; mesh: THREE.Mesh }) { const sim = this.u.uSimBox.value as THREE.Vector4; return (this.u.uRain.value as number) > 0.01 || w.mesh.position.z < P.WELL.zc + P.WELL.half || (sim.z > 0 && Math.abs(w.y - sim.w) < 0.1) ? 2.2 : 0.25 }
   private slow = 0
   private turn = 0
   private mirrorM = new THREE.Matrix4()
@@ -1244,12 +1248,15 @@ export class Engine {
       // clip everything under the water with an oblique near plane
       const pl = new THREE.Plane(new V(0, 1, 0), -w.y - 0.02).applyMatrix4(m.matrixWorldInverse), cp = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = m.projectionMatrix.elements
       const q = new THREE.Vector4((Math.sign(cp.x) + e[8]) / e[0], (Math.sign(cp.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); cp.multiplyScalar(2 / cp.dot(q)); e[2] = cp.x; e[6] = cp.y; e[10] = cp.z + 1; e[14] = cp.w
+      const part = TIERS[this.tier].mirror, W = this.mirror.width, H = this.mirror.height, box = this.trim ? looked(w.mesh.geometry, w.mesh.matrixWorld, m, W, H, this.ripples(w), this.tier === 'medium' ? 0.1 : 0) : ([0, 0, W, H] as const); if (box[2] <= box[0] || box[3] <= box[1]) continue
       // a mirror one frame old still fits, because the matrix it was drawn with goes with it, so every other frame is enough on a modest machine
       if (this.tier === 'medium' && !this.eyes && last === w && ++this.turn % (this.strain ? 3 : 2)) { (w.u.uMirrorM.value as THREE.Matrix4).copy(this.mirrorM); w.u.uMirrorOn.value = 1; this.mirrored = w; break }
       this.mirrored = w; this.mirrorM.copy(w.u.uMirrorM.value as THREE.Matrix4)
       this.extras(false); for (const o of this.props) for (const q of o.meshes) q.visible = false; if (this.tier !== 'high') for (const o of this.placed.values()) if (Math.hypot(o.slot.x - c.position.x, o.slot.z - c.position.z) > 28) o.root.visible = false
-      { const part = TIERS[this.tier].mirror; this.fineness(m, part * 0.6); this.patches(m, !this.twice); this.worksFor(m, part) } // the water's picture has fewer rows and stands farther off, and its ripples move every edge by more than a point
-      for (const l of this.lits.values()) if (l.group.visible) { l.show(true, m, c.projectionMatrix); l.first.visible = this.twice } // the pillars the water sees, not those the visitor sees
+      this.fineness(m, part * 0.6); this.worksFor(m, part) // the water's picture has fewer rows and stands farther off, and its ripples move every edge by more than a point
+      // only the piece of it that the water can show is drawn: the lens is narrowed to that piece, so that stone outside it is not even sent
+      framed(m.projectionMatrix, box, W, H); const lens = framed(this.vp3.copy(c.projectionMatrix), box, W, H); this.mirror.viewport.set(box[0], box[1], box[2] - box[0], box[3] - box[1]); this.mirror.scissor.copy(this.mirror.viewport); this.mirror.scissorTest = true; this.patches(m, !this.twice)
+      for (const l of this.lits.values()) if (l.group.visible) { l.show(true, m, lens); l.first.visible = this.twice } // the pillars the water sees, not those the visitor sees
       this.gl.setRenderTarget(this.mirror); this.gl.clear(); this.gl.render(this.scene, m); this.gl.setRenderTarget(null); this.extras(true)
       this.show(get().zone, c, this.film.aerial, c === this.camera && !this.eyes); w.u.uMirrorOn.value = 1
       break

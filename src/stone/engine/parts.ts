@@ -28,7 +28,7 @@ export function places([a, b]: Box): number {
     jali: ring(HALL.c[0]!, HALL.c[1]!, HALL.r + 0.4), reliefs: ring(C2[0], C2[1], FRIEZE.r1 + 0.7, FRIEZE.r0 - 0.7),
     wet: meets(-FALL.half - 15, FALL.half + 15, FALL.z - 15, FALL.z + 37) || meets(-star, star, MONO.z - star, MONO.z + star, -1e9, 0.12) || ring(0, WELL.zc, WELL.half + 0.9) || meets(-14.9, 14.9, FALL_FOOT - 7.4, FALL_FOOT + 7.4, -0.6, 3),
     market: wing('bazaar', SIDE.x0 - 1, SIDE.x1, 2.2), quarry: wing('workshop', SIDE.x0 - 0.7, 91, 10.5, -0.03, 0.01), rim: y1 > RIM.y + 0.35 && y0 < RIM.y + 1.2,
-    star: ring(STAR.x, STAR.zc, STAR.r + 1), path: y0 < 12 && z1 > C1[1] + RING.r1 + 0.4, tower: y0 < tower.y1 && ring(tower.c[0]!, tower.c[1]!, tower.r! + 0.25),
+    star: ring(STAR.x, STAR.zc, STAR.r + 1), path: meets(-45, 45, C1[1] + RING.r1 + 0.4, 1e9, -1e9, 12), tower: y0 < tower.y1 && ring(tower.c[0]!, tower.c[1]!, tower.r! + 0.25),
   }
   return (Object.keys(PLACE) as (keyof typeof PLACE)[]).reduce((n, k) => n | (on[k] ? PLACE[k] : 0), 0)
 }

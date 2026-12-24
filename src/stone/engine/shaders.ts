@@ -17,6 +17,8 @@ const HC = `vec2(${HALL.c.map(f).join()})`, SCREENS = JALIS.filter((j) => j.out[
 const BAY = (FRIEZE.a1 - FRIEZE.a0) / FRIEZE.bays, CHORD = Math.cos((BAY * Math.PI) / 360)
 /** Where the White Gallery is, as the shader reckons it (and tests/unit/stone-outline.test.ts over every floor): the ring's piece as far as the passages out of it, but not beyond the inner door, where the Bazaar begins, and the round under the dome. */
 const [GU, GV, GM, GN] = [SIDE.bazaar, MARBLE.a1].flatMap((a) => [Math.sin((a * Math.PI) / 180), -Math.cos((a * Math.PI) / 180)]), R0 = `length(vec2(w.x-(${f(C1[0])}),w.z-(${f(C1[1])})))`
+/** The old path in the Cleft: south of the Ambulatory and near the middle, for the far corners of the Bazaar and the Workshop lie as far south (tests/unit/stone-outline.test.ts). */
+export const PATH = `M==4&&vW.y<12.&&vW.z>${f(C1[1] + RING.r1 + 0.4)}&&abs(vW.x)<45.`
 export const IN_NAVE = `w.x>${f(WINDOW.x + 1.5)}&&w.x<${f(NAVE.x1 + 3)}&&abs(w.z-(${f(NAVE.zc)}))<${f(NAVE.half + 2.6)}&&w.y<14.5`
 export const GALLERY = `(1.-smoothstep(17.,19.,w.y))*max(smoothstep(${f(MARBLE.r0 - 1.6)},${f(MARBLE.r0 - 0.4)},${R0})*(1.-smoothstep(${f(MARBLE.r1 + 0.4)},${f(MARBLE.r1 + 1.6)},${R0}))*smoothstep(11.5,14.2,(w.z-(${f(C1[1])}))*(${f(GU)})-(w.x-(${f(C1[0])}))*(${f(GV)}))*(1.-smoothstep(3.,8.,(w.x-(${f(C1[0])}))*(${f(-GN)})+(w.z-(${f(C1[1])}))*(${f(GM)})))*step(w.x,${f(MARBLE.x0 + 14)}),1.-smoothstep(${f(MARBLE.domeR + 0.6)},${f(MARBLE.domeR + 1.8)},length(vec2(w.x-(${f(MARBLE.domeX)}),w.z-(${f(MARBLE.domeZ)})))))`
 export const HEAD = `precision highp float;precision highp int;precision highp sampler2DArray;precision highp sampler2DShadow;\n#define LITE 1\n#define PHOTO 0\n#define MAPPED 0\n#define SHEETS 0\n#define KINDS 8191\n#define CUTS 7\n#define RIND 1\n#define PLACES 4095\n#define FITS 1\n#define AT(b) ((PLACES&(b))!=0)\n`
@@ -222,7 +224,7 @@ if(land){ow=(.90-N.y)*3.4+(m1-.47)*2.3+(broad(vW.zx*.0023+.7)-.5)*1.3;on=ow>-.9;
 else if(!sheets&&IS(0)){ow=smoothstep(LITE==1?.50:.42,LITE==1?.60:.66,m1*.7+m2*.35);on=ow>0.;}
 else if(IS(1)||IS(7)||IS(6)||IS(12)||IS(2)&&vW.z>${f(HALL.z0)}){ow=smoothstep(LITE==1?.57:.50,LITE==1?.67:.72,m1*.65+m2*.45+(1.-pAO)*.25);on=ow>0.;oL=IS(6)?6:1;oS=.37;}
 if(!sheets&&IS(1)&&vW.y>40.){K.x*=3.4;relief*=mix(.34,.18,smoothstep(.5,.9,N.y));oS=1.2;} // on the Rim one leans on it: a fine sandstone, and its tops rubbed smooth by hands and sand
-bool path=AT(512)&&IS(4)&&vW.y<12.&&vW.z>${f(C1[1] + RING.r1 + 0.4)};bool flags=IS(4)&&(sheets||vW.y>30.);if(flags){K.x=.71;K.w=1.;} // slabs that are carved or laid one by one: the scan of a pavement has joints of its own, so they are cut from a stone without any, in the pavement's colour
+bool path=AT(512)&&${PATH};bool flags=IS(4)&&(sheets||vW.y>30.);if(flags){K.x=.71;K.w=1.;} // slabs that are carved or laid one by one: the scan of a pavement has joints of its own, so they are cut from a stone without any, in the pavement's colour
 R=rockLod(vW,N,land?7:flags?2:LAY[M],land?.5:K.x,land||K.w>.5,land||K.w>.5?dist:0.);if(flags)R.c*=vec3(.616,1.,1.178);Rock over=R;if(on)over=rockLod(bedW,N,oL,oS,true,oD);
 if(on&&afar>0.)over=lerp(over,rockLod(bedW+vec3(37.,11.3,19.),N,oL,oS*.437,true,oD),.55*afar); // the scan's own beds come again every few metres: far off, where one sees many at once, a second size of them lies in between
 if(land){ // country rock: scree and desert floor where it lies flat, banded cliff where it stands
