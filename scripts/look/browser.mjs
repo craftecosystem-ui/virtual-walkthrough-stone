@@ -44,7 +44,7 @@ export async function open(tier = 'medium', { before = null, got = null } = {}) 
 export const stand = (p, hour, pos, look, air = '') => p.evaluate(async (hour, pos, look, air) => {
   const { e, set } = window.S; await e.kindle?.(); e.film.playing = pos[1] > 14; set({ rain: air === 'rain', torch: air === 'torch' }); e.rain.now = air === 'rain' ? 1 : 0; e.u.uRain.value = e.rain.now; e.setHour(hour); e.mix = 0.999; e.frame(0.1); e.visitor.update = () => {}; e.film.update = () => {}
   e.camera.position.set(...pos); e.camera.up.set(0, 1, 0); e.camera.lookAt(...look); e.camera.updateMatrixWorld()
-  for (let k = 0; k < 6000; k++) { e.stream(); e.frame(0); await new Promise((r) => setTimeout(r, 12)); if (k > 25 && !e.busy && !e.cubeJobs.length && !e.lacking(window.S.get().zone)) break } // and every room in sight stands
+  for (let k = 0; k < 6000; k++) { e.stream(); e.frame(0); await new Promise((r) => setTimeout(r, 12)); if (k > 25 && !e.busy && !e.cubeJobs.length && !e.lacking?.(window.S.get().zone)) break } // and every room in sight stands
   e.frame(0); for (let k = 0; k < 40; k++) { if (k % 8 === 7) await new Promise((r) => setTimeout(r)); e.frame(1 / 60) } // the picture is gathered over many frames
   return e.canvas.toDataURL('image/jpeg', 0.9)
 }, hour, pos, look, air)
