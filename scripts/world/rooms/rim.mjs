@@ -79,9 +79,17 @@ function lookout(c) {
     const [u, v] = inner[i], m = [(a0 + u) / 2, (b0 + v) / 2 - (i === 0 || i === 5 ? 0.09 : 0)], r = 0.17, sq = [[-r, -r], [r, -r], [r, r], [-r, r]].map(([p, q]) => [m[0] + p, m[1] + q]), w = new Way(sq, true), way = w.legs[0].F[0] * (w.legs[0].a[0] - m[0]) + w.legs[0].F[1] * (w.legs[0].a[1] - m[1]) > 0 ? w : new Way([...sq].reverse(), true)
     run(c, way, worn([[0, y - 0.4], [0, y + 0.8], [0.02, y + 0.82], [0.045, y + 0.85], [0.045, y + 0.89], [0, y + 0.92], [-0.05, y + 0.93], [-0.16, y + 0.935]], 0.012, 2), { ...o, step: 0.12, rough: 0.005, seed: 95 + i })
     for (const [k, p] of sq.entries()) { const q = sq[(k + 1) % 4], a = new Face(p, q), f = a.F[0] * (p[0] + q[0] - 2 * m[0]) + a.F[1] * (p[1] + q[1] - 2 * m[1]) > 0 ? a : new Face(q, p); if ([pts[i - 1], pts[i + 1]].some((n) => n && ((n[0] - a0) * f.F[0] + (n[1] - b0) * f.F[1]) / Math.hypot(n[0] - a0, n[1] - b0) > 0.85)) continue /* there the parapet runs into it */; medal(c, { at: (u, v, d) => f.at(u, v, d * 0.3) }, r, y + 0.44, 0.095, i + k); sunk(c, f, r - 0.115, y + 0.1, r + 0.115, y + 0.77, 0, sandstone, { w: 0.02, out: 0.02 }) }
-    // a closed lotus: a ring of beads, eight petals lying close, their tips drawn together
-    const line = [[0.085, 0.925], [0.105, 0.935], [0.105, 0.955], [0.07, 0.968], [0.066, 0.978], [0.088, 0.995], [0.104, 1.02], [0.108, 1.045], [0.1, 1.075], [0.082, 1.105], [0.056, 1.132], [0.03, 1.152], [0.012, 1.168], [0.003, 1.18]]
-    c.lathe(m[0], m[1], line.map(([e, h]) => [e, y + h]), 48, sandstone, { rad: (a, j) => (j < 4 ? 1 : 0.86 + 0.16 * Math.abs(Math.cos(a * 4)) ** 0.55 + 0.02 * Math.cos(a * 8)) })
+    closed(c, m[0], y + 0.925, m[1], i)
+  }
+}
+/** A closed lotus on its cushion: a smooth heart, and round it two rows of eight petals, each with a keel down its middle and its point lying close. Hands have rubbed it, no two petals end at just one height. */
+function closed(c, x, y, z, seed) {
+  const L = [[0.03, 0.07], [0.055, 0.092], [0.105, 0.098], [0.15, 0.08], [0.19, 0.05], [0.225, 0.02], [0.25, 0.002]], thick = (h) => { let k = 1; while (k < L.length - 1 && L[k][0] < h) k++; const [a, p] = L[k - 1], [b, q] = L[k], t = (h - a) / (b - a), m = (n) => (L[Math.min(L.length - 1, n + 1)][1] - L[Math.max(0, n - 1)][1]) / (L[Math.min(L.length - 1, n + 1)][0] - L[Math.max(0, n - 1)][0]) * (b - a), u = t * t, w = u * t; return p * (2 * w - 3 * u + 1) + m(k - 1) * (w - 2 * u + t) + q * (3 * u - 2 * w) + m(k) * (w - u) }
+  c.lathe(x, z, [[0.085, 0], [0.1, 0.004], [0.108, 0.014], [0.108, 0.022], [0.1, 0.032], [0.078, 0.038], [0.068, 0.046]].map(([r, h]) => [r, y + h]), 40, sandstone)
+  c.lathe(x, z, [...Array(13)].map((_, k) => { const h = 0.03 + 0.22 * (k / 12); return [Math.max(0.002, thick(h) - 0.002), y + h] }), 32, sandstone)
+  for (const [row, foot, tip, out] of [[0, 0.036, 0.222, 0.006], [1, 0.032, 0.165, 0.014]]) for (let k = 0; k < 8; k++) {
+    const mid = ((k + row / 2) * Math.PI) / 4, top = tip + 0.012 * (hash(seed * 11 + k * 3.7 + row) - 0.5)
+    c.patch((u, v) => { const s = u * 2 - 1, wide = (Math.PI / 8) * (row ? 0.98 : 1.1) * Math.sqrt(Math.max(0, 1 - v ** 2.6)), h = foot + (top - foot) * v * (1 - 0.05 * s * s), a = mid + s * wide, r = thick(h) + out * (1 - s * s) ** 0.6 * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, v * 1.2))) * (1 - 0.8 * v ** 5) + 0.0035 * Math.max(0, 1 - Math.abs(s) * 3.5) - 0.0015; return [x + Math.sin(a) * r, y + h, z + Math.cos(a) * r] }, 8, 10, sandstone)
   }
 }
 /** Four corners as one face, turned so that it looks along F, or away from `mid`. */
