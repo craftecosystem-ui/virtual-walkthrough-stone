@@ -19,6 +19,8 @@ const all = new Set((process.argv.find((a) => a.startsWith('--all=')) ?? '--all=
 for (let x = Math.floor(P.REACH.x0); x <= P.REACH.x1; x += 0.4) for (let z = Math.floor(P.REACH.z0); z <= P.REACH.z1; z += 0.4) for (const y of P.floorsAt(x, z)) if (P.MUSEUM.walkable(x, z, y) && !P.SHARED.some((s) => s.rounds.some((o) => Math.hypot(o.x - x, o.z - z) < o.r))) /* nobody's eye is within the slab or on the sill that several works share */ (cells[P.zoneAt(x, z, y + 1)] ??= []).push([x, y, z])
 // no eye comes closer to stone than the body that carries it: the engine pushes whoever walks out of walls and posts
 { const body = new Collider(bvh); for (const [zone, cs] of Object.entries(cells)) { const open = cs.filter(([x, y, z]) => body.free(x, y, z, STEP, TALL, WIDE * 0.95)); console.log(`${zone}: ${open.length} of ${cs.length} places have room for a body`); if (open.length) cells[zone] = open } }
+// what a visitor sees there instead, since backs are not drawn: the next stone that faces the eye and how far behind, or the sky
+const instead = (from) => { let d = 0; for (let k = 0; k < 24; k++) { ray.origin.copy(from).addScaledVector(ray.direction, d + 1e-3); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h) return 'SKY'; d += h.distance + 1e-3; if (h.face.normal.dot(ray.direction) <= 0) return `${own[h.faceIndex][0]} ${d.toFixed(2)} m on` } return 'SKY' }
 let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
 for (const [zone, cs] of Object.entries(cells)) for (let n = 0; n < rays; n++) {
   const [x, f, z] = cs[Math.floor(rnd() * cs.length)], y = rnd() * 1.4 - 0.45, a = rnd() * Math.PI * 2, c = Math.sqrt(Math.max(0, 1 - y * y))
@@ -26,13 +28,13 @@ for (const [zone, cs] of Object.entries(cells)) for (let n = 0; n < rays; n++) {
   const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h) continue
   const [k, lines] = own[h.faceIndex], key = `${k} line ${lines.join(' < ')}`; if (h.face.normal.dot(ray.direction) <= 0.02) { front.set(key, (front.get(key) ?? 0) + 1); continue }
   const e = found.get(key) ?? { n: 0, from: {}, at: h.point.toArray().map((v) => +v.toFixed(1)), eyes: [] }
-  if (e.eyes.length < (all.has(k) ? 400 : 3)) e.eyes.push(`${zone} ${[x, f + P.EYE, z].map((v) => v.toFixed(1)).join(',')} to ${h.point.toArray().map((v) => v.toFixed(1)).join(',')}`)
+  if (e.eyes.length < (all.has(k) ? 400 : 3)) e.eyes.push(`${zone} ${[x, f + P.EYE, z].map((v) => v.toFixed(1)).join(',')} to ${h.point.toArray().map((v) => v.toFixed(1)).join(',')} showing ${instead(h.point)}`); if (instead(h.point) === 'SKY') e.sky = (e.sky ?? 0) + 1
   if (k === 'terrain') spots.push(zone + ' ' + h.point.toArray().map((v) => Math.round(v)).join(',')); e.n++; e.from[zone] = (e.from[zone] ?? 0) + 1; found.set(key, e); seen[zone] = (seen[zone] ?? 0) + 1
 }
 for (const [k, e] of [...found].sort((a, b) => b[1].n - a[1].n).slice(0, 60)) console.log(String(e.n).padStart(5), 'behind,', String(front.get(k) ?? 0).padStart(5), 'in front:', k, JSON.stringify(e.from), 'e.g.', e.at.join(','))
 // the same by the room whose stone it is, for whoever carves it: every place where more than one look goes behind it, from where to where
 if (process.argv.includes('--rooms')) { const rooms = {}; for (const [k, e] of found) (rooms[k.split(' line ')[0]] ??= []).push([k.split(' line ')[1], e])
-  for (const [k, list] of Object.entries(rooms).sort()) { console.log(`ROOM ${k}: ${list.reduce((n, [, e]) => n + e.n, 0)} looks behind its stone, ${list.length} places`); for (const [line, e] of list.sort((a, b) => b[1].n - a[1].n)) if (e.n > 1) console.log(`  ${e.n} ${line} | ${e.eyes.join(' | ')}`) } }
+  for (const [k, list] of Object.entries(rooms).sort()) { console.log(`ROOM ${k}: ${list.reduce((n, [, e]) => n + e.n, 0)} looks behind its stone, ${list.reduce((n, [, e]) => n + (e.sky ?? 0), 0)} of them into the sky, ${list.length} places`); for (const [line, e] of list.sort((a, b) => b[1].n - a[1].n)) if (e.n > 1 || e.sky) console.log(`  ${e.n} (sky ${e.sky ?? 0}) ${line} | ${e.eyes.join(' | ')}`) } }
 if (process.argv.includes('--terrain')) console.log(spots.slice(0, 40).join(' | '))
 // a floor under every place one can walk: a look straight down that meets nothing, or only something far below, goes through a hole
 { const lost = {}, brink = []; let n = 0
