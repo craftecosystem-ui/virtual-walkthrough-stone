@@ -85,7 +85,7 @@ jobs:
       - run: npm ci
       - if: contains(github.ref_name, 'again')
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh run download "$(cat .github/light-run)" -n world-7 -D bare
+        run: if [ -s .github/light-bare ]; then gh run download "$(cat .github/light-bare)" -n bare -D bare; else gh run download "$(cat .github/light-run)" -n world-7 -D bare; fi
       - if: ${{ !contains(github.ref_name, 'again') }}
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { name: sheets, path: scripts/out/relief }
@@ -733,8 +733,8 @@ jobs:
     name: looks round, ${{ matrix.share }}
     runs-on: ${{ matrix.on }}
     timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { on: ["macos-15"], share: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"100/400\"]' || '[\"1/10\",\"2/10\",\"3/10\",\"4/10\",\"5/10\",\"6/10\",\"7/10\",\"8/10\",\"9/10\",\"10/10\"]') }}" } }
-    env: { LOAD_MS: '1500000', SOFT: "${{ matrix.on == 'ubuntu-latest' && '1' || '' }}" }
+    strategy: { fail-fast: false, matrix: { on: "${{ fromJSON(contains(github.ref_name, 'water') && '[\"ubuntu-latest\"]' || '[\"macos-15\"]') }}", share: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"100/400\"]' || '[\"1/10\",\"2/10\",\"3/10\",\"4/10\",\"5/10\",\"6/10\",\"7/10\",\"8/10\",\"9/10\",\"10/10\"]') }}" } }
+    env: { LOAD_MS: '1500000', SOFT: "${{ matrix.on == 'ubuntu-latest' && '1' || '' }}", ONLY: "${{ contains(github.ref_name, 'water') && 'water' || '' }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -754,7 +754,7 @@ jobs:
     if: ${{ !cancelled() && needs.sees.result == 'success' && !contains(github.ref_name, 'try') }}
     name: the table of what is seen
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -762,6 +762,12 @@ jobs:
       - run: npm ci
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { pattern: 'sees-*', path: looks }
+      # "water": only the pools were looked from anew; the floors' looks are those of the run in .github/light-bare, as soon as all ten are there
+      - if: contains(github.ref_name, 'water')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          run="$(cat .github/light-bare)"; for k in $(seq 30); do n="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" --jq '[.artifacts[]|select(.name|startswith("sees-macos"))]|length')"; echo "$n of 10"; [ "$n" = 10 ] && break; sleep 120; done
+          gh run download "$run" --pattern 'sees-macos*' -D looks/floors
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { name: bare, path: public/world }
       - run: npx tsx scripts/look/sees.mjs --table looks public/world && mkdir sight && cp public/world/sight.bin public/world/manifest.json sight/
