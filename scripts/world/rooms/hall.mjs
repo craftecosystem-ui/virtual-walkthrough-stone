@@ -12,7 +12,7 @@ import { lamp, lotus, plainPillar } from '../kit/pillars.mjs'
 import { about, rib } from '../kit/ringed.mjs'
 import { figure, SEATED, STANDING_ONES, vine } from '../kit/scans.mjs'
 import { frame, reveal, screen } from '../kit/screens.mjs'
-import { ashlar, basalt, granite, inlay, marble, paving, sandstone } from '../kit/stone.mjs'
+import { ashlar, basalt, granite, inlay, jali, marble, paving, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
 import { swung } from '../pillar.mjs'
 
@@ -23,6 +23,12 @@ export function carve(Z) {
   const ways = P.LAYOUT.doors.filter((d) => d.a === 'hall' || d.b === 'hall').map((d) => azOf(d.a === 'hall' ? d.p : d.q))
   c.leave = (x, y, z) => Math.hypot(x - C[0], z - C[1]) > H.r + 0.03 && y < 7 && ways.some((a) => away(a, azOf([x, z])) < 8)
   c.sector = (x, y, z) => { const r = Math.hypot(x - C[0], z - C[1]); return r < 9.4 ? 8 : Math.floor(((azOf([x, z]) + 22.5) % 360) / 45) }
+}
+/** The undersides of the small lotuses where the bars of a screen() cross: they stand out over the bars, and from the far side of the screen one looked at them from behind. Laid out as screen() lays the lotuses. */
+function lotusBacks(c, f, q0, q1, y0, y1, d, { pitch, bar, thick = 0.18 }) {
+  const half = (q1 - q0) / 2, m = (q0 + q1) / 2, high = y1 - y0, r = bar * 0.98, e = thick / 2 - 0.004, step = (pitch * Math.SQRT2) / 2
+  for (let k = -20; k < 40; k++) for (let l = -20; l < 40; l++) { const a = (k - l) * step, y = half - (k + l) * step; if (Math.abs(a) > half - r * 0.6 || y < r * 0.6 || y > high - r * 0.6) continue
+    for (const s of [1, -1]) c.patch((_, __, i, j) => { const t = (i * Math.PI) / 8, R = j ? 0.0001 : r * (i % 2 ? 0.8 : 1); return f.at(m + a + R * Math.cos(t), y0 + y + R * Math.sin(t), d + s * e) }, 16, 1, jali, { flip: s > 0 }) }
 }
 /* ------------------------------------------------------------------ the floor */
 function ground(c) {
@@ -47,7 +53,7 @@ function walls(c) {
     const k = f.i, next = W.pieces[(k + 1) % n], m = f.l / 2
     if (!f.gap && !next.gap) pilaster(c, f, f.l - 0.02, 0, 9.55, 0.62, 0.26, { kind: k % 3, seed: k })
     if (f.gap) continue
-    if (f.jali) { const q0 = m - J.half, q1 = m + J.half; f.hole(q0, J.y0, q1, J.y1); reveal(c, f, q0, q1, J.y0, J.y1, deep + 0.05, ashlar); screen(c, f, q0, q1, J.y0, J.y1, -0.35, J); frame(c, f, q0, q1, J.y0, J.y1, { seed: k, band: ['creeper', 'scroll-a'][k % 2] }); for (const s of [-1, 0, 1]) kudu(c, f, m + s * 1.05, 7.72, s ? 0.4 : 0.62, { seed: k + s, name: s ? null : SEATED[(k * 3) % 8] }); continue }
+    if (f.jali) { const q0 = m - J.half, q1 = m + J.half; f.hole(q0, J.y0, q1, J.y1); reveal(c, f, q0, q1, J.y0, J.y1, deep + 0.05, ashlar); screen(c, f, q0, q1, J.y0, J.y1, -0.35, J); lotusBacks(c, f, q0, q1, J.y0, J.y1, -0.35, J); frame(c, f, q0, q1, J.y0, J.y1, { seed: k, band: ['creeper', 'scroll-a'][k % 2] }); for (const s of [-1, 0, 1]) kudu(c, f, m + s * 1.05, 7.72, s ? 0.4 : 0.62, { seed: k + s, name: s ? null : SEATED[(k * 3) % 8] }); continue }
     if (f.l < 2.4) continue
     const kind = (k * 5 + (k >> 2)) % 4, q = near(f)
     if (q) { // behind a work: a quiet field between two slim posts, a creeper either side, and over it a horseshoe
