@@ -111,7 +111,7 @@ function bay(c, f, x, w, kind, k, who) {
   const [h0, v0, h1, v1] = hole
   if (kind === 4) return f.sweep([[h0, 0], [h0, v1], [h1, v1], [h1, 0]], worn([[0.004, -0.06], [0, 0.02], [0.02, 0.05], [0.05, 0.03], [0.17, 0.03], [0.185, 0.07], [0.22, 0.07], [0.235, -0.02]], 0.012), { cut: { band: 'leaves', from: 0.055, to: 0.165, shift: k } }) // the way out to the quarry
   if (kind === 0 || kind === 2) { // a horseshoe niche: the wheel in its house, or one of the two stories
-    const arch = shoe(x, 2.95, r, 26, 0.5), path = [[arch[0][0], v0], ...arch, [arch.at(-1)[0], v0]]; f.spandrel(path, h0, h1, v1, { d: 0, rows: 2 }); f.sweep(path, worn([[0, -0.3], [0, 0.02], [0.03, 0.06], [0.08, 0.06], [0.1, 0.03]], 0.012), { step: 0.7 })
+    const arch = shoe(x, 2.95, r, 56, 0.5), path = [[arch[0][0], v0], ...arch, [arch.at(-1)[0], v0]]; f.spandrel(path, h0, h1, v1, { d: 0, rows: 2 }); f.sweep(path, worn([[0, -0.3], [0, 0.02], [0.03, 0.06], [0.08, 0.06], [0.1, 0.03]], 0.012), { step: 0.7 })
     f.sweep(arch, worn([[0.1, 0.02], [0.13, 0.03], [0.27, 0.03], [0.29, 0.09], [0.35, 0.09], [0.37, -0.02]], 0.012), { step: 0.7, caps: true, cut: { band: 'leaves', from: 0.135, to: 0.265, shift: k } }); const B = new Face(c, f.S, { marks: 0 }); const [pw, p0, ph] = kind === 0 ? [1.1, v0, 2.62] : [1.1, v0, 3.13], in_ = 0.03; B.wall(h0, v0 - 0.02, h1, v1 + 0.02, [[x - pw + in_, p0 + in_, x + pw - in_, p0 + ph - in_]], { d: -0.29 }) // open behind the panel, whose hollows go deeper than the wall
     if (kind === 0) { // the scan's relief as wide as the arch, up to a string course; over it, in the point, half an open lotus, drawn, like those of the small gables
       const y = p0 + ph; tale(B, x - pw, p0, x + pw, y, { d: -0.27, flat: 26, part: [0.04, 1], side: 0.124, step: 0.07, deep: 0.9, thick: 0.95 })
@@ -128,20 +128,34 @@ function bay(c, f, x, w, kind, k, who) {
   }
 }
 
-/** A shell behind a head, drawn and not from a scan: nine shallow flutes that widen and rise to a scalloped edge. How far it lifts the ground at a, b. */
-const shell = (x, y, r) => (a, b) => { const p = a - x, q = b - y, l = Math.hypot(p, q), t = Math.atan2(q, p), soft = (v, w) => { const u = Math.max(0, Math.min(1, v / w)); return u * u * (3 - 2 * u) }; if (q <= 0) return 0; const flute = Math.sqrt(Math.abs(Math.sin(9 * t))), edge = r * (0.93 + 0.07 * flute); return soft(edge - l, 0.035) * soft(q, 0.05) * (0.012 + 0.03 * (l / r) * flute) }
+/**
+ * The round beside a niche: the scans' lotus, a lotus of two rows of eight petals or a wheel of eight spokes (these two drawn). A pair is of one kind, but each is turned its own way, some are rubbed low and some have lost a piece at the edge.
+ */
+function rosette(c, f, x, y, r, k, side) {
+  const no = k * 2 + (side > 0 ? 1 : 0), kind = k % 3, by = hash(no + 5) * Math.PI * 2, cos = Math.cos(by), sin = Math.sin(by), low = hash(no + 17) < 0.4 ? 0.6 : 1, lost = hash(no + 29) < 0.4 ? hash(no + 31) * Math.PI * 2 : null
+  const soft = (v) => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u) }, boss = (l, R, h) => (l < R ? h * Math.sqrt(1 - (l / R) ** 2) : 0)
+  const chip = (l, t) => (lost === null ? 0 : soft((l - r * 0.55) / (r * 0.3)) * soft((Math.cos(t - lost) - 0.8) / 0.12))
+  if (kind === 0) { const F = new Face(c, (p, q, d) => f.S(x + p * cos - q * sin, y + p * sin + q * cos, d), { marks: 0 }); F.field(-r, -r, r, r, { d: 0.008, n: [12, 12], lift: (p, q) => -0.012 * chip(Math.hypot(p, q), Math.atan2(q, p)), skip: (i, j) => Math.hypot(i - 5.5, j - 5.5) > 7.1, cut: { sheet: 6, deep: 0.45 * low } }); return }
+  // the drawn ones have their net round the middle, so that its lines run with the petals and spokes; `m`: how far from the middle of the nearest one, a half at most
+  const petal = (l, m, R) => { const o = Math.cos(m * Math.PI), end = R * (0.74 + 0.26 * Math.sqrt(o)); return soft((end - l) / 0.03) * (0.15 + 0.85 * soft(o * 1.5)) * (0.55 + (0.45 * l) / R) }, off = (t, turn) => Math.abs(((t * 4) / Math.PI + turn + 80.5) % 1 - 0.5)
+  const lotus = (l, t) => Math.max(0.022 * petal(l, off(t, 0), r), 0.036 * petal(l, off(t, 0.5), r * 0.64), boss(l, r * 0.2, 0.04)), wheel = (l, t) => Math.max(boss(l, r * 0.24, 0.04), 0.026 * soft(1.7 - Math.abs(l - r * 0.86) / (r * 0.08)), 0.022 * soft(1.6 - off(t, 0) / 0.13) * soft((r * 0.9 - l) / 0.02))
+  const F = new Face(c, (p, l, d) => f.S(x + l * Math.cos(by - p), y + l * Math.sin(by - p), d), { marks: 0 }), form = kind === 1 ? lotus : wheel
+  F.field(0, 0.003, Math.PI * 2, r * 1.06, { d: 0.008, n: [96, 13], lift: (p, l) => { const gone = chip(l, p); return form(l, p) * low * (1 - gone) - 0.012 * gone } })
+}
+/** A shell behind a head, drawn and not from a scan: seven shallow flutes that widen and rise to a scalloped edge. How far it lifts the ground at a, b. */
+const shell = (x, y, r) => (a, b) => { const p = a - x, q = b - y, l = Math.hypot(p, q), t = Math.atan2(q, p), soft = (v, w) => { const u = Math.max(0, Math.min(1, v / w)); return u * u * (3 - 2 * u) }; if (q <= 0) return 0; const flute = 1 - Math.cos(7 * t) ** 4, edge = r * (0.93 + 0.07 * flute); return soft(edge - l, 0.06) * soft(q, 0.05) * (0.012 + 0.03 * (l / r) * flute) }
 /** Over the low door of a cell a niche half a metre deep under a horseshoe, and in it one figure as tall as a person, free of the wall but for its back. */
 function niche(c, f, x, w, k, who) {
-  const v0 = 2.24, deep = -0.56, arch = shoe(x, 3.62, 0.67, 26, 0.5), path = [[arch[0][0], v0], ...arch, [arch.at(-1)[0], v0]], B = new Face(c, f.S, { marks: 0 })
+  const v0 = 2.24, deep = -0.56, arch = shoe(x, 3.62, 0.67, 64, 0.5), path = [[arch[0][0], v0], ...arch, [arch.at(-1)[0], v0]], B = new Face(c, f.S, { marks: 0 })
   f.spandrel(path, x - 0.72, x + 0.72, 4.46, { d: 0, rows: 2 }); f.sweep(path, worn([[0, deep - 0.01], [0, 0.02], [0.03, 0.06], [0.08, 0.06], [0.1, 0.03]], 0.012), { step: 0.3 })
   f.sweep(arch, worn([[0.1, 0.02], [0.13, 0.03], [0.25, 0.03], [0.27, 0.09], [0.33, 0.09], [0.35, -0.02]], 0.012), { step: 0.7, caps: true, cut: { band: 'leaves', from: 0.135, to: 0.245, shift: k } })
-  if (who === 'mother' || who === 'bearer') { B.field(x - 0.74, v0 - 0.02, x + 0.74, 3.36, { d: deep, n: [48, 2] }); B.field(x - 0.74, 3.36, x + 0.74, 4.48, { d: deep, n: [48, 38], lift: shell(x, 3.4, 0.55) }) } else B.field(x - 0.74, v0 - 0.02, x + 0.74, 4.48, { d: deep, step: 0.4 })
+  if (who === 'mother' || who === 'bearer') { B.field(x - 0.74, v0 - 0.02, x + 0.74, 3.36, { d: deep, n: [60, 2] }); B.field(x - 0.74, 3.36, x + 0.74, 4.48, { d: deep, n: [60, 46], lift: shell(x + (who === 'mother' ? 0.06 : 0.08), 3.58, 0.54) }) } else B.field(x - 0.74, v0 - 0.02, x + 0.74, 4.48, { d: deep, step: 0.4 })
   f.sweep([[x - 0.84, v0], [x + 0.84, v0]], worn([[-0.2, -0.02], [-0.17, 0.05], [-0.08, 0.13], [-0.02, 0.13], [0, 0.11], [0, deep - 0.01]], 0.014), { step: 0.4 })
   const up = PLINTH[who] ?? 0, broad = who === 'queen' ? 0.55 : 0.45; if (up) f.sweep([[x - broad, v0], [x + broad, v0]], worn([[-0.01, deep + 0.45], [0.03, deep + 0.45], [0.045, deep + 0.42], [up - 0.04, deep + 0.42], [up - 0.03, deep + 0.44], [up, deep + 0.44], [up, deep - 0.01]], 0.008), { step: 0.3, caps: true }) // some stand on a low plinth of their own
   // drawn by the museum, no scan: a low halo behind Queen Maya's head, and a shell behind two others (above, in the ground itself)
   if (who === 'queen') { for (const [r, d] of [[0.2, 0.022], [0.262, 0.014]]) f.sweep(round(x + HALO[0], HALO[1], r, r, 0, Math.PI * 2, 40), worn([[-0.022, deep - 0.01], [-0.014, deep + d], [0.014, deep + d], [0.022, deep - 0.01]], 0.006), { closed: true, step: 1 }) }
   stand(f, aloneAt(who), [x, v0 + up - 0.01, deep], 0.012)
-  for (const q of SIDES) { const g = x + q * (w > 3.4 ? 1.12 : 0.97), y = 2.86, r = w > 3.4 ? 0.23 : 0.18; f.sweep(round(g, y, r + 0.03, r + 0.03, 0, Math.PI * 2, 20), worn([[-0.03, 0.0], [0, 0.04], [0.04, 0.04], [0.06, -0.02]], 0.01), { closed: true, step: 1 }); f.field(g - r, y - r, g + r, y + r, { d: 0.008, step: 0.05, n: [10, 10], skip: (i, j) => Math.hypot(i - 4.5, j - 4.5) > 5.9, cut: { sheet: 6, deep: 0.45 } }) } // the lotus that was in the gable, now one on either hand
+  for (const q of SIDES) { const g = x + q * (w > 3.4 ? 1.12 : 0.97), y = 2.86, r = w > 3.4 ? 0.23 : 0.18; f.sweep(round(g, y, r + 0.03, r + 0.03, 0, Math.PI * 2, 32), worn([[-0.03, 0.0], [0, 0.04], [0.04, 0.04], [0.06, -0.02]], 0.01), { closed: true, step: 1 }); rosette(c, f, g, y, r, k, q) } // the lotus that was in the gable, now one on either hand
 }
 
 /* ------------------------------------------------------------------ over the pillars: a beam, gables with faces in them, railings, up to the ribs */
