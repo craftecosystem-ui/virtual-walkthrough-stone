@@ -37,10 +37,10 @@ export class Router {
     try {
       const w = (this.w = new Worker(new URL('./router.worker.ts', import.meta.url), { type: 'module' })); w.onerror = (e) => this.stop(e.message || 'it did not start')
       w.onmessage = ({ data: m }: MessageEvent<Said>) => {
+        if (m.k === 'up') return this.say({ k: 'open', url: new URL(url, location.href).href })
         if (m.k === 'ready') { this.there = true; return } if (m.k === 'lost') return this.stop(m.why)
         const q = this.quests.get(m.id); if (!q) return; if (m.k === 'head') q.head = m.head; else { q.way = m.way; this.quests.delete(m.id) }
       }
-      this.say({ k: 'open', url: new URL(url, location.href).href })
     } catch (e) { this.stop(String(e)) }
   }
   private say(m: Asked) { this.w?.postMessage(m) }

@@ -6,7 +6,7 @@ import { openCollider, type Post } from '../world/collide'
 import { Way, type Route, type Spot } from '../world/way'
 
 export type Asked = { k: 'open'; url: string } | { k: 'posts'; posts: Post[] } | { k: 'ask'; id: number; from: Spot; to: Spot } | { k: 'drop'; id: number } | { k: 'learn'; at: Spot }
-export type Said = { k: 'ready' } | { k: 'lost'; why: string } | { k: 'head'; id: number; head: Spot[] } | { k: 'way'; id: number; way: Route | null }
+export type Said = { k: 'up' } | { k: 'ready' } | { k: 'lost'; why: string } | { k: 'head'; id: number; head: Spot[] } | { k: 'way'; id: number; way: Route | null }
 /** Milliseconds between two looks at the post, and the rest after each while only learning: a quarter of a thread, no more. */
 const SPELL = 8, REST = 24
 const me = self as unknown as { postMessage(m: Said): void; onmessage: ((e: MessageEvent<Asked>) => void) | null }
@@ -31,3 +31,5 @@ me.onmessage = async ({ data: m }) => {
   else if (way) learn = way.learn(m.at)
   on()
 }
+// what was said before this file had loaded would have been said to nobody
+me.postMessage({ k: 'up' })

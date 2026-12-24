@@ -1,10 +1,10 @@
 /**
  * How long one stands after a click before the first step, and whether a frame is lost meanwhile: to rooms near and far, with the helper that
  * finds the ways and, as a browser without helpers would, without it. Wants a machine with a graphics chip.
- *   node scripts/look/setoff.mjs http://localhost:3000 [low|medium|high]
+ *   node scripts/look/setoff.mjs http://localhost:3000 [low|medium|high] [ready: only whether the helper comes]
  */
 import pp from 'puppeteer-core'
-const [base = 'http://localhost:3000', tier = 'medium'] = process.argv.slice(2), win = process.platform === 'win32', wrong = []
+const [base = 'http://localhost:3000', tier = 'medium', only] = process.argv.slice(2), win = process.platform === 'win32', wrong = []
 const say = (ok, what, more = '') => { console.log(ok ? 'ok   ' : 'WRONG', what, more); if (!ok) wrong.push(what) }
 const FAR = [['court', 'hall'], ['court', 'stepwell'], ['stepwell', 'frieze'], ['sanctum', 'frieze'], ['cleft', 'dawn'], ['colossus', 'rim'], ['quarry', 'lotus'], ['nave', 'moon']], b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, protocolTimeout: 600000, args: ['--mute-audio', '--no-sandbox', '--use-angle=' + (process.platform === 'darwin' ? 'metal' : win ? 'd3d11' : 'default')] })
 for (const helper of [true, false]) {
@@ -12,6 +12,7 @@ for (const helper of [true, false]) {
   if (!helper) await p.evaluateOnNewDocument(() => { delete window.Worker })
   await p.goto(`${base}/gallery?quality=${tier}&nolive&noanalytics&autostart&noarrival&lang=en`, { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 420000, polling: 500 })
   if (helper) say(await p.waitForFunction(() => window.__museum.engine.visitor.router.there, { timeout: 60000 }).then(() => true, () => false), 'the helper is ready')
+  if (only) { await b.close(); process.exit(wrong.length ? 1 : 0) }
   const rows = []
   for (const [from, to] of FAR) {
     await p.evaluate((z) => window.__museum.engine.visitor.goTo(z), from); await p.waitForFunction(() => !window.__museum.engine.busy, { timeout: 60000 }).catch(() => {}); await new Promise((r) => setTimeout(r, 6000))
