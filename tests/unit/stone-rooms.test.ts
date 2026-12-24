@@ -53,3 +53,8 @@ test('a room of no rank is not fetched ahead, but can be had', async () => {
   const asked: string[] = [], r = new Rooms(1e9, (id) => (id === 'far' ? NEVER : 0), async (u) => { asked.push(u); return new ArrayBuffer(1) }); r.set([{ id: 'near', files: ['n'] }, { id: 'far', files: ['f'] }])
   r.follow(2); await tick(); assert.deepEqual(asked, ['n']); r.prefer(['f']); r.follow(2); await tick(); assert.deepEqual(asked, ['n', 'f'])
 })
+test('while a place is waited for alone nothing else is begun, and the rest goes on by itself afterwards', async () => {
+  const asked: string[] = [], open = new Map<string, () => void>(), r = new Rooms(1e9, () => 1, (u) => new Promise((ok) => { asked.push(u); open.set(u, () => ok(new ArrayBuffer(1))) })), soon = () => new Promise((k) => setTimeout(k, 5))
+  r.set([{ id: 'a', files: ['a1', 'a2', 'a3'] }]); r.prefer(['x', 'y'], true); r.follow(6); await soon(); assert.deepEqual(asked, ['x', 'y'])
+  open.get('x')!(); await soon(); assert.deepEqual(asked, ['x', 'y']); open.get('y')!(); await soon(); assert.deepEqual(asked, ['x', 'y', 'a1', 'a2', 'a3'])
+})

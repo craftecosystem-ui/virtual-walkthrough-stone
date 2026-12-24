@@ -11,7 +11,7 @@ const S = (await import('data:text/javascript;base64,' + Buffer.from(outputFiles
 /** As much of the engine as a jump asks of. */
 function museum() {
   const at = { x: 0, y: 1.66, z: 0 }, has = { ready: false, k: 0, silent: false, opens: true }, log: string[] = []
-  const e = { visitor: { pos: at, goTo: (z: string) => log.push('stands in ' + z) }, film: { playing: false, update: () => {}, hours: false }, post: { fade: 1, snap: false }, camera: {}, flight: null, skyward: false,
+  const e = { visitor: { pos: at, goTo: (z: string) => log.push('stands in ' + z) }, film: { playing: false, update: () => {}, hours: false }, post: { fade: 1, snap: false }, camera: {}, flight: null, skyward: false, clear: () => false,
     aim: (g: { zone: string } | null, now = true) => log.push(g ? `${now ? 'fetches' : 'wishes for'} ${g.zone}` : now ? 'fetches nothing first' : 'wishes for nothing'), coming: () => ({ ...has }), opens: () => has.opens, teleport: () => log.push('teleported'), obstacles: () => [] }
   const off = S.attach(e as unknown as Engine); set({ phase: 'walk', still: true }); return { e, has, log, off }
 }

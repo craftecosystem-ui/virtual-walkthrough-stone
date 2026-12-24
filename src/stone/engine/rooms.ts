@@ -93,18 +93,30 @@ export class Rooms {
     await Promise.all(Array.from({ length: 8 }, lane)); if (!signal?.aborted) onProgress(1)
   }
   private wish: string[] = []
-  /** These come before all others, in this order; an empty list: nothing is wished for. */
-  prefer(files: string[]) { this.wish = files }
+  private alone = false
+  /** These come before all others, in this order; an empty list: nothing is wished for. `alone`: until the last of them is here nothing else is begun. */
+  prefer(files: string[], alone = false) { this.wish = files; this.alone = alone }
+  private get shut() { return this.alone && this.wish.some((u) => !this.settled(u)) }
   /** The next file nobody has asked for: one that is wished for, then of the nearest room that is not yet whole. A rank of `NEVER` is not fetched ahead at all. */
   next(): string | null {
     let best: string | null = null, at = Infinity
-    const w = this.wish.find((u) => !this.settled(u) && !this.going.has(u)); if (w) return w
+    const w = this.wish.find((u) => !this.settled(u) && !this.going.has(u)); if (w) return w; if (this.shut) return null
     for (const r of this.rooms) { const u = this.rest(r).find((f) => !this.going.has(f)); if (!u) continue; const k = this.rank(r.id); if (k < at && k < NEVER) { best = u; at = k } }
     return best
   }
-  /** Bring the rest in the background. Asked again before every file, so it turns with the visitor. */
+  /** Bring the rest in the background. Asked again before every file, so it turns with the visitor. While something is wished for alone, more lanes serve it; afterwards three go on. */
   follow(lanes = 3, signal?: AbortSignal) {
-    const lane = async () => { this.pumping++; try { for (let u = this.next(); u && !this.over && !signal?.aborted; u = this.next()) await this.fetch(u, signal) } finally { this.pumping-- } }
+    const off = new Promise<void>((ok) => signal?.addEventListener('abort', () => ok(), { once: true }))
+    const lane = async () => {
+      this.pumping++
+      try {
+        while (!this.over && !signal?.aborted) {
+          const u = this.next(); if (u) { if (this.pumping > 3 && !this.shut) return; await this.fetch(u, signal); continue }
+          const last = this.shut && this.wish.map((f) => this.going.get(f)).find(Boolean); if (!last) return
+          await Promise.race([last.file, off])
+        }
+      } finally { this.pumping-- }
+    }
     for (let n = this.pumping; n < lanes; n++) void lane()
   }
 }

@@ -372,7 +372,7 @@ export class Engine {
   private carved = false
   private async panelling() {
     if (this.panelled) return; this.panelled = true; const s = { low: 1024, medium: 1536, high: 2048 }[this.tier], out = new Uint8Array(s * s * 4 * 4)
-    try { for (const k of [0, 1, 2, 3]) out.set(await this.pixels(`/world/carve${k + 4}.webp`, s, s), k * s * s * 4); if (this.dead) return; const old = this.u.uPanel.value as THREE.Texture, t = this.array(out, s, s, 4, this.tier === 'low' ? 4 : 8); t.onUpdate = null; await layered(this.gl, t, this.step); t.image.data = null as never; if (this.dead) return; this.u.uPanel.value = t; old.dispose(); this.carved = true } catch { setTimeout(() => (this.panelled = false), LOST) }
+    try { for (const k of [0, 1, 2, 3]) { while (this.awaiting && !this.aimed!.sees.includes('frieze') && !this.dead) await new Promise((r) => setTimeout(r, 200)); out.set(await this.pixels(`/world/carve${k + 4}.webp`, s, s), k * s * s * 4) } if (this.dead) return; const old = this.u.uPanel.value as THREE.Texture, t = this.array(out, s, s, 4, this.tier === 'low' ? 4 : 8); t.onUpdate = null; await layered(this.gl, t, this.step); t.image.data = null as never; if (this.dead) return; this.u.uPanel.value = t; old.dispose(); this.carved = true } catch { setTimeout(() => (this.panelled = false), LOST) }
   }
   private async skies() {
     const w = this.tier === 'high' ? 4096 : 2048, h = w / 4, out = new Uint8Array(w * h * 4 * 3)
@@ -769,22 +769,40 @@ export class Engine {
   /** Ends what is being fetched ahead. */
   private pull = new AbortController()
   /** The place somebody has asked to go to, and what it needs to be shown whole. */
-  private aimed: { zone: P.ZoneId; x: number; z: number; sees: P.ZoneId[]; files: string[]; all: number; since: number } | null = null
+  private aimed: { zone: P.ZoneId; x: number; z: number; sees: P.ZoneId[]; files: string[]; all: number; since: number; tried: boolean; tested: boolean } | null = null
   /** Makes a place ready to be shown: its files come before all others. `now`: somebody is going there, so whatever else is on its way ends; else it may be that they will. None: nowhere any more. */
   aim(to: { zone: P.ZoneId; x: number; z: number } | null, now = true) {
-    if (!to) { if (this.aimed && now) { this.aimed = null; this.aboutAt = [1e9, 0, 0] } this.rooms.prefer(this.aimed?.files ?? []); return }
+    if (!to) { if (this.aimed && now) { this.aimed = null; this.aboutAt = [1e9, 0, 0] } this.rooms.prefer(this.aimed?.files ?? [], !!this.aimed); if (now) this.rooms.follow(3, this.pull.signal); return }
     if (!now && this.aimed) return // somebody is on the way already
     const sees = awaited(this.sight, to.x, to.z, to.zone, P.SEES), mine = (z: string) => (z === to.zone ? 0 : 1), stone = [...sees].sort((a, b) => mine(a) - mine(b)).map((z) => [...(this.late.get(z)?.files ?? []), ...(this.lits.get(z)?.ready ? [] : this.lits.get(z)?.files ?? [])]), art = [...this.placed.values()].filter((q) => !q.far && sees.includes(q.slot.zone) && Math.hypot(q.slot.x - to.x, q.slot.z - to.z) < DUE).map((q) => this.urlOf(q, 'far'))
-    const files = [...new Set([...(stone[0] ?? []), ...art, ...stone.slice(1).flat()])]; this.rooms.prefer(files); if (!now) return // only wished for: what is under way comes in, then these
-    this.aimed = { ...to, sees, files, all: this.weight(files), since: performance.now() }; this.aboutAt = [1e9, 0, 0]; this.hung = false
-    if (this.weight(files) > 0) { this.rooms.hold(files); this.pull.abort(); this.pull = new AbortController() } setTimeout(() => { if (!this.dead) this.rooms.follow(3, this.pull.signal) })
+    const files = [...new Set([...(stone[0] ?? []), ...art, ...stone.slice(1).flat()])]; this.rooms.prefer(files, now); if (!now) return // only wished for: what is under way comes in, then these
+    this.aimed = { ...to, sees, files, all: this.weight(files), since: performance.now(), tried: false, tested: false }; this.aboutAt = [1e9, 0, 0]; this.hung = false
+    if (this.weight(files) > 0) { this.rooms.hold(files); this.pull.abort(); this.pull = new AbortController() } setTimeout(() => { if (!this.dead) this.rooms.follow(6, this.pull.signal) })
   }
   private weight(files: string[]) { return files.reduce((n, u) => n + (this.rooms.here([u]) || this.rooms.hopeless(u) ? 0 : this.weighs(u)), 0) }
   /** How far that place has come: `k` of 1, whether it can be shown, and whether the line has gone silent. A room that could not be had at all is not waited for. */
   coming(): { k: number; ready: boolean; silent: boolean } {
     const a = this.aimed; if (!a) return { k: 1, ready: true, silent: false }
     const now = performance.now(), left = this.weight(a.files), lost = (f: string[] = []) => f.some((u) => this.rooms.hopeless(u)), stone = a.sees.every((z) => { const s = this.late.get(z), l = this.lits.get(z); return (!s || lost(s.files)) && (!l || lost(l.files) || (l.ready && !l.asleep)) }), art = [...this.placed.values()].every((q) => q.far || this.rooms.hopeless(this.urlOf(q, 'far')) || !a.sees.includes(q.slot.zone) || Math.hypot(q.slot.x - a.x, q.slot.z - a.z) >= DUE)
-    return { k: a.all > 0 ? Math.min(0.99, 1 - left / a.all) : 0.99, ready: stone && art && !this.waker.busy, silent: left > 0 && now - Math.max(lastByte(), a.since) > LINE }
+    const here = stone && art && !this.waker.busy; if (here && !a.tried) { a.tried = true; void this.rehearse(a).finally(() => (a.tested = true)) }
+    return { k: a.all > 0 ? Math.min(0.99, 1 - left / a.all) : 0.99, ready: here && a.tested, silent: left > 0 && now - Math.max(lastByte(), a.since) > LINE }
+  }
+  /** Whether somebody waits for a place whose files are still on their way: the line is theirs alone. */
+  private get awaiting() { return !!this.aimed && this.weight(this.aimed.files) > 0 }
+  /** Draws the place somebody is about to jump to, all round, where nobody sees it: its programs are built and everything that shows there lies on the graphics chip before the picture closes. */
+  private async rehearse(a: { x: number; z: number; zone: P.ZoneId; sees: P.ZoneId[] }) {
+    const floors = P.floorsAt(a.x, a.z), y = floors.find((q) => P.zoneIn(a.x, q + P.EYE, a.z) === a.zone) ?? floors[0] ?? 0, cam = new THREE.PerspectiveCamera(95, 1, 0.05, 900), spot = new THREE.WebGLRenderTarget(16, 16)
+    try {
+      cam.position.set(a.x, y + P.EYE, a.z); await this.gl.compileAsync(this.scene, cam)
+      for (const [dx, dz] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+        await this.step(true); if (this.dead || this.shot || !this.aimed) return
+        cam.lookAt(a.x + dx, y + P.EYE, a.z + dz); cam.updateMatrixWorld(); const was: [THREE.Object3D, boolean][] = [], up = (o: THREE.Object3D) => { was.push([o, o.visible]); o.visible = true }
+        for (const c of this.chunks) if (a.sees.includes(roomOf(c.zone) as P.ZoneId) && !this.unlit(c)) up(c.mesh)
+        for (const l of this.lits.values()) if (l.ready && a.sees.includes(l.id as P.ZoneId)) up(l.group)
+        for (const q of this.placed.values()) if (q.far && a.sees.includes(q.slot.zone)) { up(q.root); if (!q.near?.visible && !q.full?.visible) up(q.far) }
+        try { this.gl.setRenderTarget(spot); this.gl.render(this.scene, cam) } finally { this.gl.setRenderTarget(null); for (const [o, v] of was) o.visible = v }
+      }
+    } catch (e) { console.warn('[stone] not rehearsed', e) } finally { spot.dispose() }
   }
   /** Whether the eyes may open after a jump, which was made ready before: at its best within a blink, whole soon after, and never later than that. */
   opens(waited: number) { return waited > DARK || (waited > BLINK ? !this.lacking(get().zone) && !this.bare(get().zone) : this.whole) }
@@ -819,7 +837,7 @@ export class Engine {
     this.keep()
     const most = this.post.fade <= 0 ? 6 : 2 // behind closed eyes there is nothing to disturb
     if (this.busy >= most || !this.placed.size) return
-    const first = !!this.aimed && this.weight(this.aimed.files) > 0 // somebody waits for another place: the line is its own, but for what is here already and what they stand right before
+    const first = this.awaiting // somebody waits for another place: the line is its own, but for what is here already and what they stand right before
     if (most === 2 && !first) this.streamFull()
     if (this.busy >= most) return
     const e = this.camera.position, zone = get().zone, sees = this.seen(zone), T = TIERS[this.tier], now = performance.now()
@@ -907,6 +925,11 @@ export class Engine {
   private shutAt = 0
   /** Whether all that shows from high up stands: else one goes by a plain cut, and not through the air. */
   get skyward() { return OPEN.every((z) => !this.late.has(z) && (this.lits.get(z)?.ready ?? true)) }
+  /** Whether every work that shows on the way through the air from here to there is up as well. */
+  clear(a: { x: number; z: number }, b: { x: number; z: number }) {
+    const dx = b.x - a.x, dz = b.z - a.z, n = dx * dx + dz * dz || 1
+    return this.skyward && [...this.placed.values()].every((q) => { if (q.far || !OPEN.includes(q.slot.zone) || this.rooms.hopeless(this.urlOf(q, 'far'))) return true; const k = Math.max(0, Math.min(1, ((q.slot.x - a.x) * dx + (q.slot.z - a.z) * dz) / n)); return Math.hypot(q.slot.x - a.x - dx * k, q.slot.z - a.z - dz * k) > DUE * 2 + 5 })
+  }
   get whole() {
     if (this.film.playing || this.flight || this.shot) return true
     const e = this.visitor.pos, zone = P.zoneIn(e.x, e.y, e.z), sees = this.waitsFor(zone), near = Math.min(TIERS[this.tier].near, 14)

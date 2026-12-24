@@ -5,7 +5,7 @@ import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 // @ts-expect-error a script without types
 import { opened } from '../../scripts/world/patches.mjs'
 // @ts-expect-error a script without types
-import { plucked, SURPLUS } from '../../scripts/world/pluck.mjs'
+import { named, plucked, SURPLUS } from '../../scripts/world/pluck.mjs'
 
 type P3 = [number, number, number]
 test('surplus faces go from the finished file, every other face, every length and every corner stays', async () => {
@@ -19,4 +19,8 @@ test('surplus faces go from the finished file, every other face, every length an
 test('round the stone flower only the spikes are surplus, not the marble ring, its petals or the bed', () => {
   const is = SURPLUS[0].is as (q: P3[], stone: number) => boolean, at = (r: number, y: number, a = 0.3): P3 => [-79.5 + Math.sin(a) * r, y, 16.4 - Math.cos(a) * r]
   assert.ok(is([at(1.15, -0.4), at(1.15, -0.4, 0.5), at(1.15, 0.35)], 1)); assert.ok(!is([at(1.162, -0.34), at(1.162, -0.34, 0.5), at(1.162, -0.03)], 3)); assert.ok(!is([at(1.15, -0.4), at(1.15, -0.4, 0.5), at(1.15, -0.3)], 1)); assert.ok(!is([at(1.15, 0.05), at(1.1, 0.2), at(1.0, 0.1)], 3))
+})
+test('a face named corner by corner is found in any order and a centimetre off, and none beside it', () => {
+  const is = named([[0, 0, 0, 1, 0, 0, 0, 1, 0]]) as (q: P3[]) => boolean
+  assert.ok(is([[0, 1.005, 0], [0.004, 0, 0], [1, 0, 0.006]])); assert.ok(!is([[0, 1.03, 0], [0, 0, 0], [1, 0, 0]])); assert.ok(!is([[0, 0, 0], [0, 0, 0], [1, 0, 0]]))
 })
