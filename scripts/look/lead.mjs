@@ -3,6 +3,7 @@
  * run and needing every room that shows from there and lies ahead (engine.needed), while the files come over a line of so many megabits, in the order the engine asks for them (rooms.ts, ahead.ts). No browser.
  * Then one ordinary walk through several rooms, and jumps by the map: how often the picture is dark, how long and where.
  *   npx tsx scripts/look/lead.mjs [low|medium|high] [megabits,…] [seconds spent before the first step, …]        on the files in public/
+ * LEAD_PACE=3.1: at a walk instead of a run.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -14,7 +15,7 @@ import { lists, PUBLIC, sum, table, weight } from '../world/fetched.mjs'
 /** Where the works stand: one is drawn, and waited for, within DUE of the eye (engine.bare). */
 const stand = new Map(); for (const p of PIECES) { const s = P.SLOT_BY_ID[p.slot], f = p.model + '.far.glb'; if (s) stand.set(f, [...(stand.get(f) ?? []), [s.x, s.z]]) }
 /** Reached by stairs alone, which the plan's doors do not know; what stands there is seen from the Court and is here before the doors open. */
-const UP = ['upper', 'rim'], RUN = 5.9, STEP = Number(process.env.LEAD_STEP ?? 0.05), turn = () => new Promise((r) => setImmediate(r))
+const UP = ['upper', 'rim'], RUN = Number(process.env.LEAD_PACE ?? 5.9), STEP = Number(process.env.LEAD_STEP ?? 0.05), turn = () => new Promise((r) => setImmediate(r))
 /** The shortest way over the thresholds, as the crow flies between them: never longer than the real one. */
 function ways(from = 'cleft') {
   const L = P.LAYOUT, zone = new Map(L.rooms.map((r) => [r.id, r.zone])), D = L.doors.map((d) => ({ p: d.p, a: d.a, b: d.b })), start = P.ZONES.find((z) => z.id === from).arrive, best = new Map(), open = [{ at: [start[0], start[1]], room: L.rooms.find((r) => r.zone === from).id, len: 0, way: [] }], seen = new Set()
