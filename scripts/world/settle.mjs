@@ -9,12 +9,21 @@ import { createHash } from 'node:crypto'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { parted } from './corners.mjs'
 import { mixed, patched, SKIN } from './patches.mjs'
+import { plucked, SURPLUS } from './pluck.mjs'
+import { sided } from './sides.mjs'
 
 await MeshoptDecoder.ready; await MeshoptEncoder.ready
 const dir = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, '../../public/world')), MAN = path.join(dir, 'manifest.json'), man = JSON.parse(fs.readFileSync(MAN, 'utf8')), sum = [0, 0, 0, 0], sha = (b) => createHash('sha1').update(b).digest('hex').slice(0, 8)
 { const c = man.chunks.terrain; if (!c.cells) { const f = path.join(dir, c.file), r = patched(fs.readFileSync(f), { ...c, cells: [[0, c.indices]] }, SKIN); Object.assign(c, { cells: [[0, c.indices]], patches: r.patches }); fs.unlinkSync(f); c.file = `terrain.${sha(r.file)}.glb`; fs.writeFileSync(path.join(dir, c.file), r.file); console.log(`the mountain's skin: ${r.patches[0][0].length} patches`) } }
+/** Without the surplus faces, and the coarser ones with their front outside: see pluck.mjs. Lengths stay, so blocks and patches stay valid. */
+const clean = (k, c, file) => { const rules = SURPLUS.filter((r) => r.chunk === k), r = plucked(file, c, rules), most = rules.reduce((n, q) => n + q.most, 0); if (r.sum[0] > most) throw new Error(`${k}: ${r.sum[0]} faces would go, and no more than ${most} are surplus`)
+  if (rules.length) console.log(`${k}: ${r.sum.join(' and ')} surplus faces taken out (${rules.map((q) => q.what).join(', ')})`); if (r.turned) console.log(`${k}: ${r.turned} faces of the coarser lists turned to the front again`); return r.file }
+for (const k of ['terrain', 'land']) { const c = man.chunks[k]; if (!c) continue; const f = path.join(dir, c.file), old = fs.readFileSync(f), now = clean(k, c, old); if (now !== old) { fs.unlinkSync(f); c.file = `${k}.${sha(now)}.glb`; fs.writeFileSync(path.join(dir, c.file), now) } }
 for (const [k, c] of Object.entries(man.chunks)) { const room = man.rooms[k === 'pillars' ? 'hall' : k.replace('+', '')]; if (!room) continue
-  let now = fs.readFileSync(path.join(dir, c.file)); const was = now.length; if (c.cells && !c.patches) { const r = patched(now, c); now = r.file; c.patches = r.patches; sum[3] += r.patches.reduce((n, p) => n + p[0].length, 0) }
+  let now = fs.readFileSync(path.join(dir, c.file)); const was = now.length, turn = sided(now)
+  if (turn.other) throw new Error(`${k}: ${turn.other} faces of two stones`); if (turn.both) { now = turn.file; c.verts = turn.verts; console.log(`${k}: ${turn.both} faces stood where both sides of the carving meet; ${turn.twice} corners given for each side; of ${turn.sure} others that can be told, ${turn.against} say another side than the stone`) }
+  if (c.cells && !c.patches) { const r = patched(now, c); now = r.file; c.patches = r.patches; sum[3] += r.patches.reduce((n, p) => n + p[0].length, 0) }
+  now = clean(k, c, now)
   const r = parted(now), stem = c.file.split('.')[0], old = [c.file, c.corners], files = [[(c.file = `${stem}.${sha(r?.walls ?? now)}.glb`), r?.walls ?? now]]; if (r) files.push([(c.corners = `${stem}-corners.${sha(r.corners)}.bin`), r.corners])
   if (old[0] !== c.file) fs.unlinkSync(path.join(dir, old[0])); for (const [f, b] of files) fs.writeFileSync(path.join(dir, f), b)
   room.files = [...room.files.filter((f) => !old.includes(f.file)), ...files.map(([file, b]) => ({ file, bytes: b.length })), ...(!r && c.corners ? room.files.filter((f) => f.file === c.corners) : [])]; sum[0] += was; sum[1] += files[0][1].length; sum[2] += r?.corners.length ?? 0 }
