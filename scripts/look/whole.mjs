@@ -5,22 +5,17 @@
  * The pages are fetched through a small door of its own that writes down each request, so that what workers ask for is seen as well.
  */
 import fs from 'node:fs'
-import http from 'node:http'
 import path from 'node:path'
 import pp from 'puppeteer-core'
+import { door } from './door.mjs'
 import { brokenPrograms } from './programs.mjs'
-const [base = 'http://localhost:3000', out = 'out', part = 'pages', folder = '/models/'] = process.argv.slice(2), to = new URL(base), wrong = [], asked = [], T0 = Date.now()
+const [base = 'http://localhost:3000', out = 'out', part = 'pages', folder = '/models/'] = process.argv.slice(2), wrong = [], T0 = Date.now()
 fs.mkdirSync(out, { recursive: true })
-let where = ''
-const door = http.createServer((q, r) => {
-  const u = http.request({ host: to.hostname, port: to.port, path: q.url, method: q.method, headers: q.headers }, (a) => { asked.push([where, a.statusCode, q.url.split('?')[0]]); r.writeHead(a.statusCode, a.headers); a.pipe(r) })
-  u.on('error', () => { r.statusCode = 502; r.end() }); q.pipe(u)
-})
-await new Promise((k) => door.listen(3999, k)); const site = `http://localhost:3999`
+const gate = await door(base, 3999), site = gate.site, asked = gate.asked
 const say = (ok, what, more = '') => { console.log(`${((Date.now() - T0) / 1000).toFixed(0).padStart(4)} s`, ok ? 'ok   ' : 'WRONG', what, more); if (!ok) wrong.push(what) }, wait = (ms) => new Promise((k) => setTimeout(k, ms))
 const b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, protocolTimeout: 900000, args: ['--enable-unsafe-swiftshader', '--mute-audio', '--no-sandbox'] })
 async function open(link, name = link) {
-  where = name; const p = await b.newPage(); p.errors = []; await p.setViewport({ width: 1280, height: 800 })
+  gate.where = name; const p = await b.newPage(); p.errors = []; await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', (e) => p.errors.push(e.message.slice(0, 300))); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) p.errors.push(m.text().slice(0, 300)) })
   const r = await p.goto(site + link, { waitUntil: 'load', timeout: 120000 }); p.status = r?.status() ?? 0; return p
 }
@@ -42,7 +37,7 @@ if (part === 'pages') {
   if (process.env.ADMIN_EMAIL) {
     const p = await open('/admin'); await p.waitForSelector('input[type=password]', { timeout: 60000 }).catch(() => {}); await p.type('input[type=email], input[name=email], input[autocomplete=username]', process.env.ADMIN_EMAIL).catch(() => {}); await p.type('input[type=password]', process.env.ADMIN_PASSWORD).catch(() => {}); await p.keyboard.press('Enter'); await wait(6000)
     say(!(await p.$('input[type=password]')), 'the curators’ desk opens', p.errors.slice(0, 2).join(' | ')); await picture(p, 'admin')
-    const n = await p.$$eval('nav a, nav button', (l) => l.length); for (let i = 0; i < n; i++) { const t = await p.evaluate((i) => { const q = document.querySelectorAll('nav a, nav button')[i]; if (!q || /sign out|log out|view|museum$/i.test(q.textContent)) return ''; q.click(); return q.textContent.trim() }, i).catch(() => ''); if (t) { where = `/admin ${t}`; await wait(1500); console.log('       desk:', t) } }
+    const n = await p.$$eval('nav a, nav button', (l) => l.length); for (let i = 0; i < n; i++) { const t = await p.evaluate((i) => { const q = document.querySelectorAll('nav a, nav button')[i]; if (!q || /sign out|log out|view|museum$/i.test(q.textContent)) return ''; q.click(); return q.textContent.trim() }, i).catch(() => ''); if (t) { gate.where = `/admin ${t}`; await wait(1500); console.log('       desk:', t) } }
     await p.close()
   }
 } else {
@@ -52,7 +47,7 @@ if (part === 'pages') {
     const ok = await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 900000, polling: 500 }).then(() => true, () => false); say(ok, `the museum opens, ${part}, ${l}`, await p.evaluate(() => `${document.documentElement.lang} ${document.body.innerText.slice(0, 60).replace(/\s+/g, ' ')}`)); await picture(p, `gallery-${part}-${l}`); if (ok) say(await p.waitForFunction(() => window.__museum.engine.visitor.router.there, { timeout: 90000, polling: 500 }).then(() => true, () => false), `the helper that finds the ways is there, ${part}, ${l}`)
     if (ok && l === 'en') {
       const rooms = await p.evaluate(() => [...new Set([...window.__museum.engine.placed.values()].map((q) => q.slot.zone))])
-      for (const z of rooms) { where = `/gallery ${part} ${z}`; const t = Date.now(); await p.evaluate((z) => window.__museum.engine.visitor.goTo(z), z); await wait(1500); const still = await p.waitForFunction(() => { const e = window.__museum.engine; return !e.busy && window.__museum.store.getState().phase === 'entered' }, { timeout: 90000, polling: 500 }).then(() => true, () => false); console.log('      ', z, still ? 'at rest' : 'STILL BUSY', `${((Date.now() - t) / 1000).toFixed(0)} s`) }
+      for (const z of rooms) { gate.where = `/gallery ${part} ${z}`; const t = Date.now(); await p.evaluate((z) => window.__museum.engine.visitor.goTo(z), z); await wait(1500); const still = await p.waitForFunction(() => { const e = window.__museum.engine; return !e.busy && window.__museum.store.getState().phase === 'entered' }, { timeout: 90000, polling: 500 }).then(() => true, () => false); console.log('      ', z, still ? 'at rest' : 'STILL BUSY', `${((Date.now() - t) / 1000).toFixed(0)} s`) }
     }
     if (ok) { const g = await brokenPrograms(p); say(g.n > 0 && !g.bad.length, `every shader compiles, ${part}, ${l}`, `${g.n} programs ${g.bad.slice(0, 3).join(' | ')}`) }
     say(!p.errors.length, `nothing broke, ${part}, ${l}`, p.errors.slice(0, 3).join(' | ')); await p.close()
