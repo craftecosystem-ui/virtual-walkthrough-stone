@@ -21,7 +21,8 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Walking and looking | Arrival flight | T C | Yes | Left out with reduced motion |
 | Walking and looking | Rides to high and low places | C | Yes, another way | *Seen from above*, `U`: one is lifted over the tower or the pool, turns it by hand, and is set down where one stood (`src/stone/aloft`). The Rim is climbed by a stair (`E`) and the Descent is walked |
 | Walking and looking | Named moments to replay | C | Yes | Seven, in the passport: `src/stone/world/moments.ts` |
-| Walking and looking | Seats, room signs | T C | Not yet | They have to be carved with the rooms, whose plan is being rebuilt. The name of a room shows as one comes in |
+| Walking and looking | Room signs | T C | *New* | Boards of stone beside the doorways, carved with the rooms. The name of a room also shows as one comes in |
+| Walking and looking | Seats | T C | Not yet | Benches stand in the rooms, but nobody can sit down on them |
 | Light and picture | Time of day | T C, five | Yes, any minute | Drag the sun along today's curve. Bounced light is traced for three lights and blended between them |
 | Light and picture | Sun by the visitor's own clock | C, Kharagpur's sun | Yes, their own place | Real height above their own horizon; the direction is fixed. [VISITING.md](VISITING.md) |
 | Light and picture | Rain | C | Yes | A clouded sky, streaks, wet stone, rings on the water and the sound of it, at any hour. It falls only where no roof is above. The stored light is still that of a dry day, dimmed |
@@ -53,7 +54,7 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Taking part | Guest book, comments | T C | *New* | On works too. Every visitor's line waits until an admin has read it; only lines by staff appear at once |
 | Taking part | Favourites | T C | *New* | On the device; with an account, on every device |
 | Taking part | Sharing | T C | *New* | A card with the picture, the name and the scan's credit; links to a work, a room, a spot or a thing to do |
-| Taking part | English, Hindi, Bengali | T C | *New* | The museum, the works' labels, the guided tour and `/guide`; machine drafts, a native reader must check them. Demonstrations, games and the Bazaar are still in English |
+| Taking part | English and the twenty-two languages of the Eighth Schedule | T C (three) | *New* | Everything a visitor reads: rooms, labels, tour, demonstrations, games, Bazaar, pages, map and the slab in a headset; right to left where a language runs so, with letters of its own for every script. Machine drafts, a native reader must check them. `src/stone/i18n/languages.ts` |
 | Together, and in a headset | Presence | T C | *New* | Other visitors are small lights, without names or faces. Hidden until a live service is set |
 | Together, and in a headset | Tours led by a docent | T C | *New* | Follow, chat, raise a hand. The docent's messages are signed |
 | Together, and in a headset | VR | T C | *New* | Tried in an emulator only. [xr/README.md](../src/stone/xr/README.md) |
@@ -61,7 +62,7 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Taking part | Sounds in words | C | Yes | Off until asked for in Help or the side panel (`src/stone/sound/captions.ts`) |
 | Together, and in a headset | Staff tools inside the museum | T C | Yes | For signed-in curators, `Shift S`: a link to this view, the work in front in the studio, its place, and the labels that lack something. Works are moved in the studio, which shows the museum beside the form |
 | Pages and running it | Landing page, `/credits` | T C | Yes | |
-| Pages and running it | Printable guide | T C | Yes | Now in three languages |
+| Pages and running it | Printable guide | T C | Yes | In every language of the museum |
 | Pages and running it | QR labels | T C | Yes | `/qr/object/<id>`, `/qr/zone/<id>` |
 | Pages and running it | Several exhibitions, history, trash, activity log, users | T C | Yes | `/admin`. With two or more published, the side panel lists them |
 | Pages and running it | Attention maps, film funnel, CSV | T C | Yes | `/admin`; visit counts carry no name |

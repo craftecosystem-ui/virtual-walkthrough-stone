@@ -29,7 +29,7 @@ museum and the clay pavilion.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme-kit/assets/stats-dark.svg">
-  <img src="docs/readme-kit/assets/stats-light.svg" width="100%" alt="At a glance: twenty-one places, sixty-four pillars, a tower 31 metres high, three languages">
+  <img src="docs/readme-kit/assets/stats-light.svg" width="100%" alt="At a glance: twenty-one places, sixty-four pillars, a tower 31 metres high, twenty-three languages">
 </picture>
 
 <picture>
@@ -364,8 +364,8 @@ never values.
 Production is [carved-mountain.vercel.app](https://carved-mountain.vercel.app), deployed from `main` by `deploy.yml`. All
 186 works are on show. Of the workshop's fifteen pieces, twelve still say that the workshop has not confirmed them, and none has a
 known size, maker or place. The Bazaar takes enquiries; its fifteen prices are the museum's own estimates and nobody can
-pay one. Payment is built for Razorpay, Stripe and PayPal and is off until their keys are set. The Hindi and Bengali
-are drafts by a machine that no native speaker has read, and no real phone or headset has been tried by hand. The list
+pay one. Payment is built for Razorpay, Stripe and PayPal and is off until their keys are set. The twenty-two
+languages beside English are drafts by a machine that no native speaker has read, and no real phone or headset has been tried by hand. The list
 of what is still to come is in [docs/CONTENT_STILL_NEEDED.md](docs/CONTENT_STILL_NEEDED.md).
 
 <picture>

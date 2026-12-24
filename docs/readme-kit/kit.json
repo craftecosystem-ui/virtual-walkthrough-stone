@@ -123,7 +123,7 @@
     ]
   },
   "stats": {
-    "label": "At a glance: twenty-one places, sixty-four pillars, a tower 31 metres high, three languages",
+    "label": "At a glance: twenty-one places, sixty-four pillars, a tower 31 metres high, twenty-three languages",
     "tiles": [
       {
         "icon": "building-2",
@@ -147,7 +147,7 @@
       {
         "icon": "languages",
         "kicker": "Languages",
-        "value": "3",
+        "value": "23",
         "label": "English, Hindi and Bengali"
       }
     ]

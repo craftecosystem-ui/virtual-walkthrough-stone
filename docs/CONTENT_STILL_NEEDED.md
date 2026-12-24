@@ -53,10 +53,7 @@ How to switch payment on is in [PAYMENTS.md](PAYMENTS.md).
 
 | What | Where | What is shown meanwhile |
 |---|---|---|
-| A native reader for Hindi | `src/stone/i18n/hi.ts` | a draft made by a machine |
-| A native reader for Bengali | `src/stone/i18n/bn.ts` | a draft made by a machine |
-| Demonstrations, games and the Bazaar in Hindi and Bengali | no place for them yet in the code | English |
-| A native reader for the Hindi and the Bengali, the labels of the works first | `src/stone/i18n/works.hi.ts`, `works.bn.ts`, `hi.ts`, `bn.ts` | machine drafts |
+| A native reader for each of the twenty-two languages, the labels of the works first | `src/stone/i18n/words/<language>.json`, `app/landing/home/<language>.json`; for Hindi and Bengali also `hi.ts`, `bn.ts`, `works.hi.ts`, `works.bn.ts` | drafts made by a machine, and the museum says so |
 
 ## Services and settings
 

@@ -55,7 +55,7 @@ A gamepad walks and looks with its sticks; A opens, B goes back, X jumps. The fu
 | `/gallery#do=<station>` | stands before a demonstration, a game or the Bazaar's desk |
 | `?at=x,z,yaw,pitch` | stands on a spot; *Copy a link to this spot* in the side panel writes one |
 | `?hour=day`, `gold` or `night` | fixes the light |
-| `?lang=hi` or `bn` | opens the museum or `/guide` in Hindi or Bengali |
+| `?lang=hi`, `ta`, `ur` ... | opens the museum, `/guide`, `/credits` or the Bazaar in that language; the codes are in `src/stone/i18n/languages.ts` |
 | `?autostart` | skips the entry screen; with `&tour` the film plays, with `&guided` the tour on foot begins (`&guided=5` at its fifth stop) |
 | `?noarrival` | with `autostart`, skips the flight in |
 | `?quality=low`, `medium` or `high` | fixes the picture quality and the resolution |
@@ -69,7 +69,7 @@ A gamepad walks and looks with its sticks; A opens, B goes back, X jumps. The fu
 | Page | What |
 |---|---|
 | `/` | landing page, with real pictures of the rooms from `public/brand/landing` |
-| `/guide` | every room and work as a page to read, search or print, in three languages |
+| `/guide` | every room and work as a page to read, search or print, in every language of the museum |
 | `/gallery/<slug>`, `/e/<slug>` | another published exhibition in the same building |
 | `/qr/object/<id>`, `/qr/zone/<id>` | printable labels that open a work or a room |
 | `/credits` | every scan, texture, sky, sound and survey with its author and licence |
@@ -222,7 +222,7 @@ A work shown larger than life says so in the first line of its label, with its t
 | `src/stone/market`, `app/bazaar` | the Bazaar |
 | `src/stone/live-visitors`, `src/stone/xr` | other visitors and led tours; headsets and one's own room |
 | `src/stone/content` | what is on show: rules, loading, the studio's preview |
-| `src/stone/i18n` | English, Hindi and Bengali |
+| `src/stone/i18n` | English and the twenty-two languages of the Eighth Schedule; `docs/VISITING.md` says how a text is changed |
 | `src/admin`, `src/server`, `app/api` | the studio and its server |
 | `src/museum` | parts kept from the older museums: the API client, analytics, error reports, the deep zoom viewer |
 | `scripts/world`, `scripts/pieces` | carve and light the rooms; prepare the scans |
@@ -297,7 +297,7 @@ museum rests until it is closed. Each is downloaded only when someone comes to i
 - **Seen from above, the family trail, sounds in words, curators' tools.** `src/stone/aloft`, `trail`, `sound/captions.ts`, `staff`; test: `tests/unit/stone-options.test.ts`, in a browser `scripts/look/more.mjs` on a branch `more/…`.
 - **Photo mode.** `P`. Eighteen framed views, *Live light*, and *Ray-trace* for one picture. A view is an id of a room, a work or a moment, an angle and a lens; test: `tests/unit/stone-frames.test.ts`.
 - **The film.** 67 stops in 6 minutes 22 seconds, from day to night; the first 58 seconds are the arrival. It can be paused, moved along and read aloud. Curators can replace it in the studio.
-- **Demonstrations, games and the Bazaar are in English only.** The Hindi and Bengali of everything else, the works' labels included, are machine drafts that a native reader must check.
+- **Languages.** Everything a visitor reads, the demonstrations, games and the Bazaar too, is in English and in the languages of the Eighth Schedule; the museum offers only those that are complete. All but the English are machine drafts that a native reader must check, and the museum says so. In the credits, makers' names and the paragraph on the carving stay in English.
 
 ## The Bazaar
 
