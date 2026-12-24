@@ -105,7 +105,7 @@ vW+=vec3(aAt.x,0.,aAt.y);vTan=turn(_tan.xyz);vMap=vec4(_map.xy*uSpan+aOff,_map.z
 gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`
 
 export const STONE_FS = /* glsl */ `${HEAD}
-in vec3 vW;in vec3 vN;centroid in vec4 vL;centroid in vec4 vT;centroid in float vAO;centroid in float vRind;flat in int vM;out vec4 o;
+in vec3 vW;in vec3 vN;centroid in vec4 vL;centroid in vec4 vT;centroid in float vAO;centroid in float vRind;flat in int vM;out vec4 o;uniform float uOnRock; // 1 where one stands on the open rock, 0 in the rooms and courts
 // MAPPED: a room lit point by point. SHEETS: its carving is laid on by the stone's own points
 #if MAPPED
 in vec4 vMap;centroid in vec2 vLit;in vec3 vTan;flat in vec3 vCut;uniform sampler2DArray uLit;uniform vec4 uMost;
@@ -183,13 +183,15 @@ float raked(vec3 n,vec3 l){return smoothstep(0.,.14,dot(n,l));}
 #define raked(n,l) 1.
 #endif
 void main(){int M=vM;float gilt=0.;gX=dFdx(vW);gY=dFdy(vW);float fw=max(length(gX),length(gY));
-if(!gl_FrontFacing){o=vec4(.010,.006,.004,1.);return;} // the mountain's skin from within, met only through a joint (engine.ts, addChunk)
+// The back of the mountain's skin (engine.ts, addChunk). Through a joint one meets it from within: there it stays dark, and as much darker as the hour is, or an eye opened wide
+// for the night would see a pale line. Out on the rock a thin flake can show its back by accident: that is stone like its front, in the shade
+vec3 within=vec3(.010,.006,.004)*min(1.,dot(uSky,vec3(.3,.55,.15))*${f(1 / (0.3 * skies.day.sky[0]! + 0.55 * skies.day.sky[1]! + 0.15 * skies.day.sky[2]!))});bool back=!gl_FrontFacing;if(back&&uOnRock<.01){o=vec4(within,1.);return;}
 // in a room lit point by point the light comes from its map, with the side it leans from; everywhere else from the stone's corners
 const bool mapped=MAPPED==1,sheets=SHEETS==1;bool unlaid=true;vec2 cp=vW.xz-vec2(${C2.map(f).join()});float cr=length(cp),az=degrees(atan(cp.x,-cp.y)),star=length(vW.xz-vec2(${f(STAR.x)},${f(STAR.zc)}));bool reliefs=cr>${f(FRIEZE.r0 - 0.7)}&&cr<${f(FRIEZE.r1 + 0.7)}&&az>${f(FRIEZE.a0)}&&az<${f(FRIEZE.a1)};float pAO=vAO;vec4 pL=vL,pT=vT,lean=vec4(0.);vec3 gT=vec3(1.,0.,0.),gB=vec3(0.,1.,0.);
 #if MAPPED
 unlaid=vCut.x<-.5;vec4 du=vec4(dFdx(vMap.zw),dFdy(vMap.zw));{vec4 a=texture(uLit,vec3(vLit,0.)),b=texture(uLit,vec3(vLit,1.));lean=(texture(uLit,vec3(vLit,2.))-.5)*4.;pL=vec4(a.r,a.b*sqrt(uMost.y*2.),a.a*sqrt(uMost.z*2.),b.b*sqrt(uMost.w/1.6));vec3 c=max(vec3(b.rg,1.-b.r-b.g),0.);pT=vec4(sqrt(c/max(c.r,max(c.g,c.b))),a.g*sqrt(uMost.x));pAO=b.a;}
 #endif
-vec3 gN=normalize(vN),N=gN,V=cameraPosition-vW;float dist=length(V);V/=dist;
+vec3 gN=normalize(back?-vN:vN),N=gN,V=cameraPosition-vW;float dist=length(V);V/=dist;
 #if SHEETS
 float turns=(dot(dFdx(gN),gX)+dot(dFdy(gN),gY))/max(dot(gX,gX)+dot(gY,gY),1e-8); // how sharply the stone turns, in one over metres: above nought on an edge, below it in a fold
 #endif
@@ -331,6 +333,7 @@ vec3 lampF=mix(vec3(dot(uLampCol,vec3(.3,.55,.15))),uLampCol,.46)*(.96+.04*sin(u
 vec3 skyC=uSky;if(uW.y>.01&&inNave(vW))skyC=mix(uSky,vec3(1.45,.93,.50)*dot(uSky,vec3(.3,.55,.15)),.85*uW.y); // the Nave's one window looks west: of an evening what comes in is the glow round the setting sun, not the blue overhead
 vec3 E=M==11?uSky*open*hemi:open*skyC*hemi*tilt+T*(bsky*skyC+L.y*.5*uSunCol+L.z*.5*uGoldCol)+mix(vec3(1.),T,.35)*0.;
 float rimK=M==10?smoothstep(112.,148.,max(abs(vW.x),max(vW.z-10.,-vW.z-75.))):0.;E=mix(E,uSky*open*hemi,rimK); // near ground hands over to the far survey
+if(back)E*=.5; // it looks into a cleft of the rock, not at the whole sky its front has
 
 #if PHOTO
 ivec2 rtP=ivec2(gl_FragCoord.xy);vec3 rtR=texelFetch(uRtR,rtP,0).rgb;float rtS=texelFetch(uRtS,rtP,0).r;if(M!=11)E=texelFetch(uRtE,rtP,0).rgb;
@@ -369,7 +372,7 @@ if(!own){float sky_=smoothstep(.01,.30,bsky);e=mix(E*vec3(.42,.30,.22),e,sky_);}
 vec3 mir=(M==9?e*mix(vec3(1.,.70,.30),vec3(1.),fr):e*mix(vec3(fr),vec3(.95,.66,.27),leaf))*mix(.45,1.,pAO);sp+=own?mir:mix(E*(.04+.96*pow(1.-max(dot(G,V),0.),5.))*(1.-rough)*.6,mir,smoothstep(.02,.4,wet));}
 else sp+=E*fr*(1.-rough)*.6;
 if(M==9){float worn=smoothstep(.40,.72,broad(vW.xy*.63+vW.zy*.41)*.55+R.h*.5);col=mix(sp*vec3(.80,.72,.62)+E*vec3(.62,.40,.17)*.26*pAO,E*vec3(.105,.062,.036)*pAO+sp*.18,worn*.75);}else col+=sp*mao;
-o=vec4(clamp(haze(col,vW,cameraPosition),0.,60.),1.);}`
+o=vec4(clamp(haze(col,vW,cameraPosition),0.,60.),1.);if(back)o.rgb=mix(within,o.rgb,uOnRock);}`
 
 /** Only how far away: drawn before anything else, for the walls of a room lit point by point; it reads a corner's place and nothing else of it, and reckons that place just as STONE_VS does. */
 export const FIRST_VS = /* glsl */ `${HEAD}
