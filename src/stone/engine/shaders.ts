@@ -76,7 +76,7 @@ if(L<40.)return c;d/=L;float k=1.-exp(-(L-40.)*uHaze);vec3 h=skyAt(normalize(vec
 float ggx(vec3 n,vec3 v,vec3 l,float r){vec3 h=normalize(v+l);float a=r*r,a2=a*a,nh=max(dot(n,h),0.),nl=max(dot(n,l),0.),nv=max(dot(n,v),.05),d=nh*nh*(a2-1.)+1.;float k=(r+1.)*(r+1.)*.125;float vis=.25/((nl*(1.-k)+k)*(nv*(1.-k)+k));float fr=.04+.96*pow(1.-max(dot(v,h),0.),5.);return min(a2/(PI*d*d)*vis*fr*nl*PI,24.);}
 /** How high over the well's water this stands, along a ragged line; far from the well, very high. */
 float tide(vec3 w){return length(w.xz-vec2(0.,${f(WELL.zc)}))<${f(WELL.half + 0.9)}?w.y-(${f(WELL.water)})+.13*sin(w.x*.8+1.7*sin(w.z*.31))+.07*sin(w.z*2.3+w.x*1.9):99.;}
-float wetness(vec3 w){float wl=tide(w);wl=max(smoothstep(1.05,.55,wl),.38*smoothstep(4.,1.3,wl));float a=smoothstep(15.,5.,length(vec2(max(abs(w.x)-${f(FALL.half)},0.),max(abs(w.z-(${f(FALL.z + 11)}))-11.,0.))));float m=max(abs(w.x),abs(w.z-(${f(MONO.z)})));return clamp(a+step(abs(m-${f((MONO.moatIn + MONO.moatOut) / 2)}),3.1)*smoothstep(.1,-.15,w.y)+wl,0.,1.);}
+float wetness(vec3 w){float wl=tide(w);wl=max(smoothstep(1.05,.55,wl),.38*smoothstep(4.,1.3,wl));float a=smoothstep(15.,5.,length(vec2(max(abs(w.x)-${f(FALL.half)},0.),max(abs(w.z-(${f(FALL.z + 11)}))-11.,0.))));vec2 c=abs(vec2(w.x,w.z-(${f(MONO.z)})));float m=min(max(c.x,c.y),(c.x+c.y)*.70711),out_=abs(m-${f((MONO.moatIn + MONO.moatOut) / 2)})-${f((MONO.moatOut - MONO.moatIn) / 2)},rag=.30*sin(w.x*1.7+w.z*.9)+.22*sin(w.z*3.1-w.x*2.3)+.12*sin(w.x*7.3+w.z*5.9);return clamp(a+step(out_,.3)*smoothstep(.1,-.15,w.y)+.55*smoothstep(1.15+rag,.1,out_)*step(abs(w.y),.12)+wl,0.,1.);}
 `
 
 export const STONE_VS = /* glsl */ `${HEAD}
