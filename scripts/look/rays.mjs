@@ -4,9 +4,26 @@
  *   npx tsx scripts/look/rays.mjs <file> <tier>
  * The same is asked of the rain (rained() in shaders.ts), whose stains are on the stone in dry weather too.
  * For each part and each of the three: how much stone is turned to it (square metres), how much of that it reaches, and the half-metre cells in which it does, as src/stone/engine/rays.ts takes them.
+ *   npx tsx scripts/look/rays.mjs --table <file of low> <of medium> <of high> <world folder>
+ * Writes src/stone/engine/rays.json from the three: a room is left without a light only if on no level one point of it is reached, and the boxes, MOST at most, hold what any level reaches, and SPARE metres more.
  */
 import fs from 'node:fs'
+import path from 'node:path'
 import { open } from './browser.mjs'
+import { stoneName } from '../../src/stone/engine/sight.ts'
+const SPARE = 0.5, MOST = 4
+/** A few boxes round all the cells: again and again the cut that takes away most of the empty space, as long as it is a tenth of what is left. */
+const boxes = (cells) => { if (!cells.length) return []
+  const none = () => [1e9, 1e9, 1e9, -1e9, -1e9, -1e9], and = (a, b) => a.map((v, k) => (k < 3 ? Math.min(v, b[k]) : Math.max(v, b[k]))), of = (l) => l.reduce((m, c) => { for (const k of [0, 1, 2]) { if (c[k] < m[k]) m[k] = c[k]; if (c[k] > m[k + 3]) m[k + 3] = c[k] } return m }, none()), size = (m) => [0, 1, 2].reduce((n, k) => n * ((m[k + 3] - m[k] + 1) / 2 + 2 * SPARE), 1), sets = [cells]
+  while (sets.length < MOST) { let best = null; const all = sets.reduce((n, l) => n + size(of(l)), 0)
+    for (const [i, l] of sets.entries()) { const whole = size(of(l)); for (const k of [0, 1, 2]) { const by = new Map(); for (const c of l) { const g = by.get(c[k]); if (g) g.push(c); else by.set(c[k], [c]) } const at = [...by.keys()].sort((a, b) => a - b), one = at.map((v) => of(by.get(v))), after = one.slice(); for (let j = at.length - 2; j >= 0; j--) after[j] = and(after[j], after[j + 1]); let before = one[0]
+      for (let j = 1; j < at.length; j++) { const won = whole - size(before) - size(after[j]); if (won > (best?.won ?? all / 10)) best = { won, i, k, at: at[j] }; before = and(before, one[j]) } } }
+    if (!best) break; const l = sets[best.i]; sets.splice(best.i, 1, l.filter((c) => c[best.k] < best.at), l.filter((c) => c[best.k] >= best.at)) }
+  return sets.map((l) => { const m = of(l); return [m.slice(0, 3).map((v) => v / 2 - SPARE), m.slice(3).map((v) => (v + 1) / 2 + SPARE)] }) }
+if (process.argv[2] === '--table') { const [low, medium, high, world] = process.argv.slice(3), parts = [low, medium, high].map((f) => JSON.parse(fs.readFileSync(f, 'utf8'))), rooms = {}, zones = Object.keys(parts[0]).sort(); if (!zones.length || parts.some((p) => Object.keys(p).sort().join() !== zones.join())) throw new Error('the three levels do not have the same rooms')
+  const of = (z) => (z === 'pillars' ? 'hall' : z.replace('+', '')) // as roomOf in engine.ts
+  for (const room of new Set(zones.map(of))) { const [day, gold, rain] = [0, 1, 2].map((d) => boxes([...new Map(parts.flatMap((p) => zones.filter((z) => of(z) === room).flatMap((z) => p[z].sun[d].cells)).map((c) => [c.slice(0, 3).join(), c])).values()])); rooms[room] = { day, gold, rain } }
+  fs.writeFileSync(path.resolve(import.meta.dirname, '../../src/stone/engine/rays.json'), `{\n  "stone": ${JSON.stringify(stoneName(JSON.parse(fs.readFileSync(path.join(world, 'manifest.json'), 'utf8'))))},\n  "rooms": {\n${Object.entries(rooms).map(([k, r]) => `    "${k}": ${JSON.stringify(r)}`).join(',\n')}\n  }\n}\n`); process.exit(0) }
 const [file = 'rays.json', tier = 'medium'] = process.argv.slice(2), { page, close } = await open(tier), all = {}
 try {
   await page.evaluate(async () => { const { e } = S; while (e.late.size) { await Promise.all([...e.late.keys()].map((k) => e.raise(k))); await new Promise((r) => setTimeout(r, 50)) } })
