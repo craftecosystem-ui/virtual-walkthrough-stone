@@ -218,12 +218,12 @@ if(M<3||M==6||M==7||M==12){ // rain has run down these walls for centuries
 float ex=star<${f(STAR.r + 0.3)}||reliefs?0.:smoothstep(.02,.22,open)*smoothstep(.55,.15,abs(N.y));if(ex>0.){float s=broad(vec2(wall.x*.21,wall.y*.012+.3)),s2=broad(vec2(wall.x*.63,wall.y*.02));A*=mix(vec3(1.),vec3(.42,.42,.44),ex*smoothstep(.46,.76,s*.7+s2*.35)*.85);}
 A=mix(A,A*.5+vec3(.115,.088,.062)*.6,smoothstep(.75,1.,N.y)*.35);A*=mix(mapped?.92:.70,1.,smoothstep(.15,.75,pAO));}}
 if(vRind>.004&&(M==0||M==12)){float d=clamp(pow(dot(R.c,vec3(.3,.55,.15))/.12,.85),.35,1.9);A=crusted(A,d*mix(.8,1.,pAO),smoothstep(.86,.62,N.y),smoothstep(.12,.88,vRind+(R.h-.5)*.45),pAO,wall);} // a wall under the open sky, near its upper edge
-if(M==3||M==8){float l=dot(A,vec3(.3,.55,.15));A*=pow(.84/max(l,.12),.72);A=min(mix(vec3(dot(A,vec3(.3,.55,.15))),A,.38)*vec3(1.02,1.,.965),vec3(.86)); // the scan's dark blots would look like mould on a wall: they stay as a breath, and the veins are drawn
 #if SHEETS
 bool slab=vCut.x>21.5&&vCut.x<22.5,inlaid=M==8&&vCut.x>-.5&&vCut.x<21.5;
 #else
 const bool slab=false,inlaid=false;
 #endif
+if(M==3||M==8){float l=dot(A,vec3(.3,.55,.15));A*=pow(.84/max(l,.12),.72);A=min(mix(vec3(dot(A,vec3(.3,.55,.15))),A,.38)*vec3(1.02,1.,.965),vec3(.86)); // the scan's dark blots would look like mould on a wall: they stay as a breath, and the veins are drawn
 if(M==3&&!slab||inlaid)A=veined(A,vW.xz+vec2(vW.y,-vW.y)*.7,.37,fw);}
 if(M==8&&abs(N.y)>.7){vec2 iu=vW.xz*.55;A=inlay(iu,A,fw*.55);}
 float cut=0.,gem=0.,leaf=0.;vec3 cutN=vec3(0.); // gem: coloured stone let into the marble; leaf: gold among it
