@@ -23,10 +23,14 @@ for (const [zone, cs] of Object.entries(cells)) for (let n = 0; n < rays; n++) {
   ray.origin.set(x, f + P.EYE, z); ray.direction.set(Math.cos(a) * c, y, Math.sin(a) * c).normalize()
   const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h) continue
   const [k, lines] = own[h.faceIndex], key = `${k} line ${lines.join(' < ')}`; if (h.face.normal.dot(ray.direction) <= 0.02) { front.set(key, (front.get(key) ?? 0) + 1); continue }
-  const e = found.get(key) ?? { n: 0, from: {}, at: h.point.toArray().map((v) => +v.toFixed(1)) }
+  const e = found.get(key) ?? { n: 0, from: {}, at: h.point.toArray().map((v) => +v.toFixed(1)), eyes: [] }
+  if (e.eyes.length < 3) e.eyes.push(`${zone} ${[x, f + P.EYE, z].map((v) => v.toFixed(1)).join(',')} to ${h.point.toArray().map((v) => v.toFixed(1)).join(',')}`)
   if (k === 'terrain') spots.push(zone + ' ' + h.point.toArray().map((v) => Math.round(v)).join(',')); e.n++; e.from[zone] = (e.from[zone] ?? 0) + 1; found.set(key, e); seen[zone] = (seen[zone] ?? 0) + 1
 }
 for (const [k, e] of [...found].sort((a, b) => b[1].n - a[1].n).slice(0, 60)) console.log(String(e.n).padStart(5), 'behind,', String(front.get(k) ?? 0).padStart(5), 'in front:', k, JSON.stringify(e.from), 'e.g.', e.at.join(','))
+// the same by the room whose stone it is, for whoever carves it: every place where more than one look goes behind it, from where to where
+if (process.argv.includes('--rooms')) { const rooms = {}; for (const [k, e] of found) (rooms[k.split(' line ')[0]] ??= []).push([k.split(' line ')[1], e])
+  for (const [k, list] of Object.entries(rooms).sort()) { console.log(`ROOM ${k}: ${list.reduce((n, [, e]) => n + e.n, 0)} looks behind its stone, ${list.length} places`); for (const [line, e] of list.sort((a, b) => b[1].n - a[1].n)) if (e.n > 1) console.log(`  ${e.n} ${line} | ${e.eyes.join(' | ')}`) } }
 if (process.argv.includes('--terrain')) console.log(spots.slice(0, 40).join(' | '))
 // a floor under every place one can walk: a look straight down that meets nothing, or only something far below, goes through a hole
 { const lost = {}, brink = []; let n = 0

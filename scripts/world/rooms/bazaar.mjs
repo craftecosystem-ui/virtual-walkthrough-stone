@@ -3,7 +3,7 @@
  * It is carved in its own axes, x out from the tower, z to the north side, as the plan measures it (STREET, MARKET), and then set in its place.
  */
 import * as P from '../../../src/stone/world/plan.ts'
-import { beds, beyondDoors } from '../kit/beyond.mjs'
+import { beyondDoors } from '../kit/beyond.mjs'
 import { bayHalf, bayKind, RAIL, RAILS } from '../../../src/stone/world/rails.ts'
 import { box, Face, foiled, settle, worn } from '../kit/surface.mjs'
 import { kerb, shaft } from '../kit/light.mjs'
@@ -49,7 +49,7 @@ export function carve(Z) {
   const c = new Chunk('bazaar').mapped()
   floors(c); for (const s of SIDES) side(c, s); ends(c); street(c); crossing(c); passages(c); hung(c)
   settle(c, Z.bazaar.mapped(), at); seats(Z.bazaar, 'bazaar')
-  Z.bazaar.leave = beyondDoors('bazaar'); beds(Z.bazaar, 'bazaar', paving); Z['bazaar+'] = STAND; (Z.repeats ??= {}).bazaar = REPEATS
+  Z.bazaar.leave = beyondDoors('bazaar'); Z['bazaar+'] = STAND; (Z.repeats ??= {}).bazaar = REPEATS
 }
 
 /* ------------------------------------------------------------------ the floor: slabs along the street, a band at the pillars' feet, the crossing laid in rings */
