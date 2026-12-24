@@ -811,7 +811,7 @@ export class Engine {
     if (this.lacking(zone)) return false
     { const l = this.lits.get(zone); if (l && !l.refined) { void this.refine(zone); return false } }
     if (!this.carved && zone === 'frieze') { void this.panelling(); return false }
-    for (const q of this.placed.values()) { if (!sees.includes(q.slot.zone) || performance.now() - q.lost < LOST) continue; if (!q.far || (!q.near && q.slot.zone === zone && ((d) => d < near && this.tall(q, d) > TALL.near)(Math.hypot(q.slot.x - e.x, q.slot.z - e.z)))) return false }
+    for (const q of this.placed.values()) { if (!sees.includes(q.slot.zone) || !this.near(q) /* too far off to be fetched: waiting for it would never end */ || performance.now() - q.lost < LOST) continue; if (!q.far || (!q.near && q.slot.zone === zone && this.close(q) && ((d) => d < near && this.tall(q, d) > TALL.near)(Math.hypot(q.slot.x - e.x, q.slot.z - e.z)))) return false }
     return true
   }
   /** Put up everything that stands in the first rooms, at its best for where it is seen from, before the curtain rises. */
