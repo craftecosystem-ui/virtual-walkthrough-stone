@@ -9,6 +9,7 @@ import { indiaRings } from '../world/indiaGeometry'
 import { airy, brush } from '../i18n/paint'
 import type { Lang } from '../i18n/languages'
 import { HEAD } from './shaders'
+import { image } from './again'
 
 /** What the wall says, in the language of the moment: `t` by the keys of i18n/more/house.ts, and who presents the museum. */
 export interface WallWords { lang: Lang; t: (k: string) => string; by: string }
@@ -40,7 +41,7 @@ async function faces(w: WallWords) {
 }
 const sheet = (w: number, h: number, px: number) => { const c = document.createElement('canvas'); c.width = px; c.height = Math.round((px * h) / w); const g = c.getContext('2d')!; return { c, g, s: px / w } }
 const wrap = (g: CanvasRenderingContext2D, text: string, w: number) => { const out: string[] = []; let line = ''; for (const q of text.split(' ')) { const t = line ? `${line} ${q}` : q; if (line && g.measureText(t).width > w) { out.push(line); line = q } else line = t } return [...out, line] }
-const picture = (src: string) => new Promise<HTMLImageElement | null>((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src })
+const picture = (src: string) => image(src).catch(() => null)
 
 /** The official outline, whole, as one path. */
 const coast = (X: (x: number) => number, Y: (y: number) => number) => { const land = new Path2D(); for (const poly of indiaRings()) for (const ring of poly) { ring.forEach(([lon, lat], i) => { const [x, y] = project(lon, lat); if (i) land.lineTo(X(x), Y(y)); else land.moveTo(X(x), Y(y)) }); land.closePath() } return land }

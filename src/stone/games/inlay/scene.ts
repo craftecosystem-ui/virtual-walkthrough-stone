@@ -2,6 +2,7 @@ import { tr } from '../../i18n'
 import { games } from '../../i18n/more/games'
 import * as THREE from 'three'
 import { clamp, noise, Stage, still, stone } from '../kit'
+import { texture } from '../../engine/texture'
 import { border, copies, empty, MOST, outline, REACH, snap, STONES, under, type Bit, type Design, type Ground, type P, type Shape, type Stone } from './design'
 
 const VS = 'attribute vec4 aS; attribute vec2 aL; varying vec3 vW; varying vec3 vN; varying vec4 vS; varying vec2 vL; void main(){ vS = aS; vL = aL; vN = normal; vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }'
@@ -86,7 +87,7 @@ export class InlayScene {
       }` })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.75; s.scene.add(floor)
     this.pad = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.155, 0.055, 40), new THREE.MeshStandardMaterial({ color: '#6f6a62', roughness: 0.85 })); this.pad.visible = false; this.pad.renderOrder = 3; s.scene.add(this.pad); const l = new THREE.DirectionalLight('#ffe6c4', 2.6); l.position.set(-2, 3, 1); s.scene.add(l, new THREE.AmbientLight('#8d8a88', 1.6))
     s.resized = () => this.frame(); s.tick = (dt) => this.tick(dt); this.listen(s.canvas); this.build()
-    void Promise.all([new THREE.TextureLoader().loadAsync('/world/sky-gold.2k.webp'), stone(3, 'c')]).then(([a, b]) => { if (this.dead) { a.dispose(); b.dispose(); return } a.wrapS = THREE.RepeatWrapping; a.colorSpace = THREE.NoColorSpace; a.generateMipmaps = true; a.minFilter = THREE.LinearMipmapLinearFilter; U.uSky.value = a; U.uMarble.value = b; s.invalidate() }).catch(() => {})
+    void Promise.all([texture('/world/sky-gold.2k.webp'), stone(3, 'c')]).then(([a, b]) => { if (this.dead) { a.dispose(); b.dispose(); return } a.wrapS = THREE.RepeatWrapping; a.colorSpace = THREE.NoColorSpace; a.generateMipmaps = true; a.minFilter = THREE.LinearMipmapLinearFilter; U.uSky.value = a; U.uMarble.value = b; s.invalidate() }).catch(() => {})
   }
   /** Small pictures of the stones themselves, for the bench. */
   swatches(px = 64): string[] {

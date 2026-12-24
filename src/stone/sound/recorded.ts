@@ -4,6 +4,7 @@
  * All of it together is seconds of arithmetic, just when the museum has opened: it is done a few milliseconds at a time, so that no frame waits.
  */
 import { given } from '../world/hush'
+import { bytes, json } from '../engine/again'
 export type Takes = Partial<Record<string, AudioBuffer[]>>
 type Kind = 'cut' | 'loop' | 'one'
 
@@ -40,9 +41,9 @@ async function round(c: BaseAudioContext, b: AudioBuffer, rms: number): Promise<
 const LEVEL: Record<string, number> = { deep: 0.12, body: 0.12, spray: 0.1, plunge: 0.12, thread: 0.08, lap: 0.08, flame: 0.07, wind: 0.12, crickets: 0.05, rain: 0.09, under: 0.12 }
 export async function recorded(c: BaseAudioContext, base = '/sound/'): Promise<Takes> {
   const out: Takes = {}; if (typeof fetch === 'undefined' || typeof location === 'undefined') return out
-  const idx = (await fetch(base + 'index.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))) as Record<string, { kind: Kind; v: string }>
+  const idx = await json<Record<string, { kind: Kind; v: string }>>(base + 'index.json').catch(() => ({}))
   await Promise.all(Object.entries(idx).map(async ([n, { kind, v }]) => { try {
-    const b = await c.decodeAudioData(await fetch(`${base}${n}.mp3?v=${v}`).then((r) => { if (!r.ok) throw new Error(n); return r.arrayBuffer() })); await inTurn(async () => {
+    const b = await c.decodeAudioData(await bytes(`${base}${n}.mp3?v=${v}`)); await inTurn(async () => {
     if (kind === 'loop' && n !== 'birds') { out[n] = [await round(c, b, LEVEL[n] ?? 0.1)]; return }
     // birdsong is kept as passages, each fading in and out, so that it comes from here and there and is never a loop
     if (n === 'birds') { const long = Math.min(5, b.duration / 2), many = Math.max(1, Math.floor((b.duration - long) / 2.5) + 1); const l: AudioBuffer[] = []; for (let i = 0; i < many; i++) { const q = await part(c, b, i * 2.5, i * 2.5 + long, 0.4), d = q.getChannelData(0), f = Math.round(q.sampleRate * 0.8); for (let k = 0; k < f && k < d.length; k++) { d[k] *= k / f; d[d.length - 1 - k] *= k / f } l.push(q) } out[n] = l; return }

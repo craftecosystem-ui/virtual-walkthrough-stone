@@ -8,6 +8,7 @@ import type { LiveMaker } from '../engine/live'
 import { chips, chisel, CHISEL, type Chip, dust, hammer, heap, type Puff, Bag, box, Rig, rigid, turned, TEAK, PALEWOOD } from './kitbag'
 import { clamp, hash, lerp, live, mesh, ramp, span, stone, swing } from './core'
 import { SCRIPT } from './words'
+import { texture } from '../engine/texture'
 import DATA from '../../../public/making/figure.json'
 
 const [BX, BY, BZ] = DATA.block, [FW, FH] = DATA.grid
@@ -26,7 +27,7 @@ const ORDER = `float ord(vec3 q,float B){float v=(${f(BY)}-q.y)/${f(BY)}*B+.22*s
 const place = (pass: Pass, k: number, out: { x: number; y: number }) => { const v = Math.min(pass.bands - 1e-4, clamp(k) * pass.bands), b = Math.floor(v); let x = clamp((v - b - 0.03) / 0.94); if (b % 2) x = 1 - x; out.x = (x - 0.5) * 2 * BX; out.y = BY * (1 - (b + 0.5) / pass.bands); return out }
 
 export const make: LiveMaker = async (_s, kit) => {
-  const [g0, draw] = await Promise.all([kit.load('/making/figure.glb'), new THREE.TextureLoader().loadAsync('/making/figure-drawing.webp')])
+  const [g0, draw] = await Promise.all([kit.load('/making/figure.glb'), texture('/making/figure-drawing.webp')])
   let src!: THREE.Mesh; g0.traverse((o) => { if ((o as THREE.Mesh).isMesh) src = o as THREE.Mesh })
   const geo = src.geometry, map = (src.material as THREE.MeshStandardMaterial).map!; map.anisotropy = 4; draw.flipY = false; draw.needsUpdate = true; draw.anisotropy = 4;
   (src.material as THREE.Material).dispose()

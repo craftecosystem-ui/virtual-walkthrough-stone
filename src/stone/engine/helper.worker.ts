@@ -4,16 +4,18 @@
  * then loaded the first one's work and never said a word.
  *
  * `ways`: finds the ways (router.worker.ts). Any other: turns a picture file into its pixels, as unpacking and reading back a sheet of 2048 × 2048 holds a
- * thread for tens of milliseconds, which would be a visible hitch while someone walks. In: { id, url, w, h }. Out: { id, data }, or { id } when it could not be read.
+ * thread for tens of milliseconds, which would be a visible hitch while someone walks. In: { id, url, w, h }. Out: { id, data }, or { id } when it could not be read, with `lost` when it could not be had.
  */
+import { blob, Lost } from './again'
+
 const picture = async (e: MessageEvent<{ id: number; url: string; w: number; h: number }>) => {
   const { id, url, w, h } = e.data
   try {
-    const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status)
-    const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }), x = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })!
+    // seen from here nothing else arrives, though the page may be filling the line: silence says less
+    const b = await createImageBitmap(await blob(url, { silent: 45000 }), { colorSpaceConversion: 'none' }), x = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })!
     x.drawImage(b, 0, 0, w, h); b.close(); const data = x.getImageData(0, 0, w, h).data
     ;(self as unknown as Worker).postMessage({ id, data }, [data.buffer])
-  } catch { (self as unknown as Worker).postMessage({ id }) }
+  } catch (e) { (self as unknown as Worker).postMessage({ id, lost: e instanceof Lost ? e.message : undefined }) }
 }
 const me = self as unknown as { name: string; onmessage: ((e: MessageEvent) => void) | null; postMessage(m: unknown): void }
 if (me.name === 'ways') {

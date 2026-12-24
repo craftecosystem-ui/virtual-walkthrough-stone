@@ -42,6 +42,7 @@ import { Panels } from './panels'
 import { Rain, rainUniforms } from './rain'
 import type { Live, LiveKit, LiveMaker } from './live'
 import { HOURS, type Light } from '../sky/sun'
+import { bytes, json, parsed } from './again'
 
 const V = THREE.Vector3
 type U = Record<string, THREE.IUniform>
@@ -172,6 +173,9 @@ export class Engine {
   private scale = 1
   private times: number[] = []
   private dead = false
+  /** Goes off when the museum is left: what is still on its way ends there, and is not asked for again. */
+  private gone = new AbortController()
+  private asking = { signal: this.gone.signal }
   private ro: ResizeObserver
   private inspect: { piece: Placed; yaw: number; pitch: number; dist: number; /** how far the work has been turned on its stand */ spin: number; to: number; /** the visitor's own lamp, 0 out, 1 lit, and extra light from the room's side */ on: number; more: number; lamp: THREE.Vector2; rt: THREE.WebGLRenderTarget; ortho: THREE.PerspectiveCamera; mat: THREE.RawShaderMaterial; back: { p: THREE.Vector3; yaw: number; pitch: number } } | null = null
   stats = { calls: 0, triangles: 0, programs: 0, ms: 0, scale: 1 }
@@ -205,19 +209,19 @@ export class Engine {
   async load(pieces: Piece[], onProgress: (n: number) => void) {
     this.helper = new Helper() // before all that is large, or its file would wait in line behind it
     let done = 0, total = 20; const tick = <T,>(p: Promise<T>) => p.then((x) => { onProgress((++done / total) * 0.3); return x })
-    const man = (this.man = await fetch('/world/manifest.json').then((r) => r.json()) as Manifest)
-    this.sight = await sightFor(man, () => fetch('/world/sight.bin'), 2500, (t) => { this.sight = t; this.seenAt = ['', []]; this.ringAt[0] = ''; this.aboutAt = [1e9, 0, 0] })
+    const man = (this.man = await json<Manifest>('/world/manifest.json', this.asking))
+    this.sight = await sightFor(man, () => bytes('/world/sight.bin', this.asking).then((b) => new Response(b)), 2500, (t) => { this.sight = t; this.seenAt = ['', []]; this.ringAt[0] = ''; this.aboutAt = [1e9, 0, 0] })
     const FIRST = (this.begin = shown(this.sight, CLEFT, OUTSET, P.SEES))
     await MeshoptDecoder.ready; unpackAside()
     // the stone that is seen on the way in comes now, the other rooms' as the works' do: by room, the nearest first
     const now = Object.entries(man.chunks).filter(([k]) => { const id = roomOf(k as Chunk['zone']); return !(id in P.SEES) || FIRST.includes(id) }); total = 3 + now.length
     for (const [k, c] of Object.entries(man.chunks)) if (!now.some(([n]) => n === k)) { const id = roomOf(k as Chunk['zone']), l = this.late.get(id) ?? { names: [], files: [], coming: null, tries: 0, failed: -1e9 }; l.names.push(k as Chunk['zone']); l.files.push('/world/' + c.file); this.late.set(id, l) }
-    const touch = fetch('/world/touch.bin').then((r) => { if (!r.ok) throw new Error('touch.bin ' + r.status); return r.arrayBuffer() }).then((b) => { this.helper?.open(b); return openCollider(b) })
-    const [col, nrm, sky, ...bins] = await Promise.all([tick(this.stones('c', 'h')), tick(this.stones('n', 'h')), tick(this.skies()), ...now.map(([k, c]) => tick(this.loader.loadAsync('/world/' + c.file).then((g) => [k, stoneOf(g.scene)] as const)))])
+    const touch = bytes('/world/touch.bin', this.asking).then((b) => { this.helper?.open(b); return openCollider(b) }); touch.catch(() => {}) // waited for further down
+    const [col, nrm, sky, ...bins] = await Promise.all([tick(this.stones('c', 'h')), tick(this.stones('n', 'h')), tick(this.skies()), ...now.map(([k, c]) => tick(parsed(this.loader, '/world/' + c.file, this.asking).then((g) => [k, stoneOf(g.scene)] as const)))])
     performance.mark('stone:building here'); if (this.dead) return
     this.u.uPanel.value = this.array(new Uint8Array(4 * 4 * 4 * 4).map((_, i) => (i % 4 === 3 ? 255 : 128)), 4, 4, 4, 1); this.u.uRock.value = col; this.u.uRockN.value = nrm; this.u.uSkyT.value = sky
     for (const [k, b] of bins) { if (k === 'plinth') this.plinth = b; else this.addChunk(k as Chunk['zone'], b) }
-    ;[this.fullSize, this.stepped] = await Promise.all(['full', 'steps'].map((f) => fetch(`/pieces/${f}.json`, { signal: AbortSignal.timeout?.(8000) }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))))
+    ;[this.fullSize, this.stepped] = await Promise.all(['full', 'steps'].map((f) => json<never>(`/pieces/${f}.json`, { ...this.asking, within: 8000 }).catch(() => ({}) as never)))
     { // without the packed kinds of picture a light map would lie there four times as large, so such a machine has the lighter ones
       const x = this.gl.extensions, small = this.tier === 'low' || this.gl.capabilities.maxTextureSize < 8192 || !(x.has('EXT_texture_compression_bptc') || x.has('WEBGL_compressed_texture_astc')), sheets = new Map<string, THREE.IUniform<THREE.Texture>>()
       for (const [id, r] of Object.entries(man.rooms ?? {})) if (man.chunks[id]) this.lits.set(id, new Carved(id, r, this.tier, small, sheets)) }
@@ -342,7 +346,7 @@ export class Engine {
   /** Gives a room's stone the light of its corners, which is not fetched with it: for the photograph's rays, and where its map cannot be had. */
   private async cornered(c: Chunk) {
     const m = this.man.chunks[c.zone]; if (!m.corners || c.source.getAttribute('_light')) return
-    const r = await fetch('/world/' + m.corners); if (!r.ok) throw new Error(m.corners + ' ' + r.status); const n = c.source.getAttribute('position').count, to = new Uint8Array(n * 12); MeshoptDecoder.decodeVertexBuffer(to, n, 12, new Uint8Array(await r.arrayBuffer())); const all = new THREE.InterleavedBuffer(to, 12)
+    const b = await bytes('/world/' + m.corners, this.asking), n = c.source.getAttribute('position').count, to = new Uint8Array(n * 12); MeshoptDecoder.decodeVertexBuffer(to, n, 12, new Uint8Array(b)); const all = new THREE.InterleavedBuffer(to, 12)
     for (const g of [c.source, ...c.mesh.children.flatMap((x) => (x.userData.all as THREE.BufferGeometry[] | undefined) ?? [(x as THREE.Mesh).geometry])]) { g.setAttribute('_surface', new THREE.InterleavedBufferAttribute(all, 4, 0)); g.setAttribute('_light', new THREE.InterleavedBufferAttribute(all, 4, 4, true)); g.setAttribute('_tint', new THREE.InterleavedBufferAttribute(all, 4, 8, true)) }
   }
   /** The finest points of a room's light and carving. */
@@ -462,9 +466,9 @@ export class Engine {
   private suns: { rt: THREE.WebGLRenderTarget; cam: THREE.Camera; vp: THREE.Matrix4 }[] = []
   /** Scanned boulders, outcrops, shrubs and ferns: one draw for every kind in every place and each of its three finenesses. */
   private async scatter() {
-    const S0 = (await fetch('/world/scatter.json').then((r) => r.json())) as Record<string, { file: string; plant: boolean; r: number; at: Record<string, number[]> }>
+    const S0 = await json<Record<string, { file: string; plant: boolean; r: number; at: Record<string, number[]> }>>('/world/scatter.json', this.asking)
     await Promise.all(Object.entries(S0).map(async ([name, d]) => {
-      const g = await this.loader.loadAsync('/world/' + d.file); g.scene.updateMatrixWorld(true); const called: Record<string, THREE.Mesh> = {}; g.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) called[o.userData.name as string] = o as THREE.Mesh }); const all = ['near', 'far1', 'far2'].map((k) => called[k]), std = all[0].material as THREE.MeshStandardMaterial
+      const g = await parsed(this.loader, '/world/' + d.file, this.asking); g.scene.updateMatrixWorld(true); const called: Record<string, THREE.Mesh> = {}; g.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) called[o.userData.name as string] = o as THREE.Mesh }); const all = ['near', 'far1', 'far2'].map((k) => called[k]), std = all[0].material as THREE.MeshStandardMaterial
       for (const t of [std.map, std.normalMap]) if (t) { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true }
       for (const [set, v] of Object.entries(d.at)) { const many = Math.floor(v.length / 7); if (!many) continue
         const n = set === 'out' && this.tier !== 'high' && !name.startsWith('namaqualand_cliff') ? Math.ceil(many * (this.tier === 'low' ? 0.3 : 0.6)) : many, A = new Float32Array(n * 4), B = new Float32Array(n * 3); for (let i = 0; i < n; i++) { A.set(v.slice(i * 7, i * 7 + 4), i * 4); B.set(v.slice(i * 7 + 4, i * 7 + 7), i * 3) }
@@ -829,7 +833,7 @@ export class Engine {
       if (!over) this.rising.delete(q)
     }
   }
-  private byRoom() { return new Rooms({ low: 60e6, medium: 220e6, high: 380e6 }[this.tier], (id) => this.hops(id), async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.arrayBuffer() }) }
+  private byRoom() { return new Rooms({ low: 60e6, medium: 220e6, high: 380e6 }[this.tier], (id) => this.hops(id), (u, signal) => bytes(u, { signal })) }
   private ringAt: [string, Ring] = ['', () => 3]
   /** How near a room is: 0 the visitor's own, 1 those in sight of it, then by distance to its nearest work. */
   private hops(id: string) {
@@ -890,12 +894,12 @@ export class Engine {
   private steps = new Map<string, Promise<Steps | null>>()
   private stepsOf(q: Placed, lod: 'near' | 'full'): Promise<Steps | null> {
     const name = q.piece.model.split('/').pop()!, id = name + '.' + lod; if (!this.stepped[name]) return Promise.resolve(null)
-    let p = this.steps.get(id); if (!p) { p = fetch(q.piece.model + (lod === 'full' ? '.full.steps' : '.steps')).then(async (r) => (r.ok ? unpackSteps(await r.arrayBuffer()) : null)).catch(() => null); this.steps.set(id, p); void p.then((x) => { if (!x) this.steps.delete(id) }) } return p
+    let p = this.steps.get(id); if (!p) { p = bytes(q.piece.model + (lod === 'full' ? '.full.steps' : '.steps'), this.asking).then(unpackSteps).catch(() => null); this.steps.set(id, p); void p.then((x) => { if (!x) this.steps.delete(id) }) } return p
   }
   private async fetchPiece(q: Placed, lod: 'far' | 'near' | 'full') {
     this.busy++; const prev = q.state; q.state = 3
     try {
-      const url = this.urlOf(q, lod), [{ scene }, steps] = await Promise.all([lod === 'full' ? this.loader.loadAsync(url) : this.rooms.take(url).then((b) => this.loader.parseAsync(b, url.slice(0, url.lastIndexOf('/') + 1))), lod === 'far' ? null : this.stepsOf(q, lod)])
+      const url = this.urlOf(q, lod), [{ scene }, steps] = await Promise.all([lod === 'full' ? parsed(this.loader, url, this.asking) : this.rooms.take(url).then((b) => this.loader.parseAsync(b, url.slice(0, url.lastIndexOf('/') + 1))), lod === 'far' ? null : this.stepsOf(q, lod)])
       if (this.dead || this.placed.get(q.piece.id) !== q) return
       const bb = new THREE.Box3(), maps = new Set<THREE.Texture>()
       scene.updateMatrixWorld(true)
@@ -1315,5 +1319,5 @@ export class Engine {
     for (let k = 0; k < 400; k++) { const e = this.camera.position, z = get().zone; const todo = [...this.placed.values()].filter((q) => this.seen(z).includes(q.slot.zone) && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < 60 && q.state !== 3 && (!q.far || (near && !q.near && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < TIERS[this.tier].near))); if (!todo.length && !this.busy && !this.cubeJobs.length) break; await new Promise((r) => setTimeout(r, 30)) }
   }
   teleport(x: number, z: number, yaw: number, pitch: number, y: number) { this.film.stop(); this.visitor.place(x, z, yaw, pitch, y) }
-  dispose() { this.dead = true; this.signs?.dispose(); this.panels?.dispose(); this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.helper?.stop(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
+  dispose() { this.dead = true; this.gone.abort(); this.signs?.dispose(); this.panels?.dispose(); this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.helper?.stop(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
 }
