@@ -100,7 +100,7 @@ function passage(c) {
     const along = new Way([f.xz(f.l), f.xz(0)]), o = { mat, seed: 60 + k, rough: 0.006 }, near = k ? f.l * 0.27 : f.l * 0.73, far = f.l - near
     run(c, along, worn([[0, -0.01], [0.1, -0.01], [0.1, 0.2], ...round(0.03, 0.31, 0.07, -80, 80, 4), [0.02, 0.42], [0.02, 0.7], [0.08, 0.74], [0.08, 0.82], [0, 0.86]], 0.014, 2), { ...o, step: 0.8, band: { name: 'blocks', y0: 0.43, y1: 0.69, raise: 0 } })
     run(c, along, finer(worn([[0, T - 0.6], [0.06, T - 0.57], [0.06, T - 0.27], [0.15, T - 0.2], [0.18, T - 0.09], [0.18, T]], 0.014, 2), T - 0.56, T - 0.28, 0.045), { ...o, step: 0.13, thin: 0.004, band: { name: 'scroll-b', y0: T - 0.565, y1: T - 0.275 } })
-    shrineNiche(c, f, near, 1.24, 0.84, who, { deep: 0.36, seed: 250 + k, gable: false, head: 'flat', fine: 0.022, error: 0.004, mat }); relief(c, f, far, 1.2, 0.9, 2.1, 22)
+    shrineNiche(c, f, near, 1.24, 0.84, who, { deep: 0.36, seed: 250 + k, frame: 3, fine: 0.018, error: 0.004, mat }); relief(c, f, far, 1.2, 0.9, 2.1, 22)
     for (const q of [0.3, f.l / 2, f.l - 0.3]) pilaster(c, f, q, 0, T - 0.56, 0.32, 0.09, { kind: 2, seed: 260 + k + Math.round(q), mat }); f.wall(c, 0, T, mat, { step: 2, head: 6.4 })
   }
 }
