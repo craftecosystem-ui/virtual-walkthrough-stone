@@ -52,11 +52,12 @@ function mesh(fine) {
   log([1.42, 0.3, -hz - 0.1], [1.42, 0.3, hz + 0.1], 0.05, 21)
   // rope: round the block and the runners twice, once along it, each a little slack at the corners
   const rope = (line, r = 0.017) => tube(line, N(8), () => r, R, { caps: true }), round = (pts, m) => { const out = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], n = Math.max(1, k(m)); for (let j = 0; j < n; j++) out.push(a.map((v, q) => v + ((b[q] - v) * j) / n)) } return out }
-  const loop = (c, u, v, tilt) => { const e = 0.045, s = 0.06, [a, b] = [u + e, v + e], p = [[-a, b - s], [-a + s, b], [a - s, b], [a, b - s], [a, -b + s], [a - s, -b], [-a + s, -b], [-a, -b + s]]; const l = round(p, 4).map(([q, w]) => c(q, w + 0, tilt * (q / a))); return [...l, l[0], l[1]] }
-  const mid = (top + 0.03) / 2; for (const [x, t] of [[-0.6, 0.05], [0.52, -0.06], [0.58, -0.02]]) rope(loop((q, w, o) => [x + o, mid + w, q], hz, mid - 0.03, t))
-  rope(loop((q, w, o) => [q, (top + y0) / 2 - 0.02 + w, 0.1 + o], hx, h / 2 + 0.03, 0.08))
+  const loop = (c, u, v, tilt) => { const s = 0.05, [a, b] = [u + 0.03, v], p = [[-a, b - s], [-a + s, b], [a - s, b], [a, b - s], [a, -b + s], [a - s, -b], [-a + s, -b], [-a, -b + s]]; const l = round(p, 4).map(([q, w]) => c(q, w + 0, tilt * (q / a))); return [...l, l[0], l[1]] }
+  // they go under the cross-logs and over the runners, so that these slide free
+  const low = 0.25, high = top + 0.012, mid = (high + low) / 2; for (const [x, t] of [[-0.6, 0.05], [0.52, -0.06], [0.58, -0.02]]) rope(loop((q, w, o) => [x + o, mid + w, q], hz, (high - low) / 2, t))
+  rope(loop((q, w, o) => [q, (high + y0) / 2 - 0.01 + w, 0.1 + o], hx, (high - y0) / 2 + 0.01, 0.08))
   // a knot on the top, its ends hanging
-  for (const [a, b] of [[0, 1], [2.1, -1]]) rope(step(k(10), (t) => [0.54 + 0.05 * Math.cos(a + t * 5.5) * (1 - t * 0.4) + 0.05 * t, top + 0.055 + 0.03 * Math.sin(t * 6 + a), 0.1 + 0.05 * Math.sin(a + t * 5.5) + b * 0.12 * t * t]))
+  for (const [a, b] of [[0, 1], [2.1, -1]]) rope(step(k(10), (t) => [0.54 + 0.05 * Math.cos(a + t * 5.5) * (1 - t * 0.4) + 0.05 * t, top + 0.034 + 0.018 * Math.sin(t * 6 + a), 0.1 + 0.05 * Math.sin(a + t * 5.5) + b * 0.12 * t * t]))
   // two ropes to pull by, from the noses out over the floor, one ending in a coil
   for (const g of [-1, 1]) { const y = (s) => Math.max(0.019, 0.31 - 0.75 * s); rope(step(k(34), (t) => { const s = t * 2.1; return [1.42 + s * (0.98 - 0.06 * g), y(s), g * (hz - 0.16 - 0.2 * Math.min(1, s)) + 0.13 * Math.sin(s * 2.4 + g) * Math.min(1, s * 1.2)] })); if (g > 0) rope(step(k(90), (t) => { const a = t * 4.4 * 2 * Math.PI, r = 0.34 - 0.036 * (a / 6.283) + 0.012 * Math.sin(a * 1.7); return [3.58 + r * Math.cos(a), 0.019 + 0.012 * Math.sin(a * 0.9) ** 2 + (t > 0.72 ? 0.03 : 0), 0.62 + r * Math.sin(a)] })) }
   // two levers, one under the block's heel; wedges and the mallet on the floor beside it
