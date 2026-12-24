@@ -25,7 +25,8 @@ concurrency:
   cancel-in-progress: true
 
 # laying the whole stone takes more than the 4 GB node allows itself
-env: { NODE_OPTIONS: '--max-old-space-size=11000' }
+# BASH_ENV: a question GitHub refuses is asked again in every step, never taken for an answer (scripts/world/again.sh)
+env: { NODE_OPTIONS: '--max-old-space-size=11000', BASH_ENV: scripts/world/again.sh }
 
 jobs:
   # the light by the corners of the stone, all rooms at once: what shines from one room into the next. Only with "whole" or "corners"; else the committed one serves
