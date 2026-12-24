@@ -191,7 +191,7 @@ function street(c) {
     const lines = [X0, X1].includes(x0) ? [x0, dir < 0 ? slot[0] : slot[1]] : []; void lines; const flat = dir < 0 ? slot[1] : slot[0] // the slot ends where the crossing begins
     for (const q of [-1, 1]) c.patch((u, v) => { const b = q * (inner + (LONG + 0.05 - inner) * v), e = edge(b); return vault(x0 + (e - x0) * u, b, v > 0.99 ? -0.17 : -CUT) }, 26, 16, sandstone, { normal: (i, j) => { const b = q * (inner + ((LONG + 0.05 - inner) * j) / 16); return f.faces([x0, Math.max(-LONG + 0.01, Math.min(LONG - 0.01, b)), -CUT], [0, 0, 1]) } })
     const far = dir < 0 ? slot[0] : slot[1]; f.field(Math.min(x0, far), -inner, Math.max(x0, far), inner, { d: -CUT }); if (Math.abs(flat - (MID + dir * T.cross)) > 0.02) f.field(Math.min(flat, MID + dir * T.cross), -inner, Math.max(flat, MID + dir * T.cross), inner, { d: -CUT })
-    f.sweep(box(slot[0] - 0.0, -inner, slot[1], inner).reverse(), worn([[0, -CUT - 0.3], [0, 0.0], [0.05, 0.02], [0.2, 0.02], [0.22, -0.02], [0.3, -0.05], [0.3, -CUT - 0.02]], 0.012), { closed: true, step: 0.8 })
+    f.sweep(box(slot[0] - 0.0, -inner, slot[1], inner).reverse(), worn([[-0.09, -CUT - 0.3] /* leaning in till it meets the shaft's wall */, [0, 0.0], [0.05, 0.02], [0.2, 0.02], [0.22, -0.02], [0.3, -0.05], [0.3, -CUT - 0.02]], 0.012), { closed: true, step: 0.8 })
     const last = [0, 1.25, 2.6, 3.95, 5.3].map((v) => v * 0.95 + slot[2] + 0.42), wallRib = x0 - dir * 0.26
     for (const q of [-1, 1]) {
       for (const x of [wallRib, ...ribs]) f.sweep(q > 0 ? [[x, inner + 0.28], [x, LONG - 0.02]] : [[x, -LONG + 0.02], [x, -inner - 0.28]], RIB, { step: 0.45, cut: { band: 'creeper', from: -0.115, to: 0.115, shift: x * 0.77 + q } })
@@ -206,7 +206,7 @@ function street(c) {
           f.sweep(box(lo, v0, hi, v1), worn([[0, -0.11], [0.08, -0.13], [0.1, -0.18], [0.16, -CUT - 0.01]], 0.01), { closed: true, step: 1 }); const m = Math.min(hi - lo, v1 - v0) / 2 - 0.17, cx = (lo + hi) / 2, cy = (v0 + v1) / 2; if (m > 0.2) f.field(cx - m, cy - m, cx + m, cy + m, { d: -CUT + 0.02, step: 0.22, cut: { sheet: 6, deep: 1 } }) }
       }
     }
-    shaft(c, [[slot[0], -slot[2]], [slot[1], -slot[2]], [slot[1], slot[2]], [slot[0], slot[2]]], (x, z) => P.marketTop(x, z) + CUT - 0.05 + (x > MID - T.cross - 0.01 && x < MID + T.cross + 0.01 ? -0.02 : 0), H, sandstone)
+    shaft(c, [[slot[0], -slot[2]], [slot[1], -slot[2]], [slot[1], slot[2]], [slot[0], slot[2]]], (x, z) => P.marketTop(x, z) + 0.01 /* down to the edge of the frame: from far along the street one looks up between the two */ + (x > MID - T.cross - 0.01 && x < MID + T.cross + 0.01 ? -0.02 : 0), H, sandstone)
     kerb(c, [[slot[0], -slot[2]], [slot[1], -slot[2]], [slot[1], slot[2]], [slot[0], slot[2]]], H)
   }
   // from pillar to pillar
@@ -264,7 +264,7 @@ function crossing(c) {
   const e = P.WING_SKY.bazaar.find(([x]) => x === MID), y = tops.at(-1), last = RS.length - 1, h = Math.hypot(e[2], e[3]) + 0.01 /* the square the plan asks for lies within it */, m = 96, lobe = (t) => h + 0.13 * Math.abs(Math.sin(t * 8)) ** 0.7, on = (r) => Array.from({ length: m }, (_, k) => { const t = (k / m) * 2 * Math.PI, q = r(t); return [MID + q * Math.cos(t), q * Math.sin(t)] })
   c.patch((u, v) => { const t = u * 2 * Math.PI, r1 = lobe(t); return ring(t, RS[last] + (r1 - RS[last]) * v, y) }, m, 2, sandstone, { normal: () => [0, -1, 0] })
   const eye = on(lobe), square = [[MID - e[2], -e[3]], [MID + e[2], -e[3]], [MID + e[2], e[3]], [MID - e[2], e[3]]]
-  { const top = H(MID, 0) - 0.02, n = 24, q = (k) => { const s = Math.floor(k / n), t = (k % n) / n, a = square[s % 4], b = square[(s + 1) % 4]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] }; c.patch((_, v, i) => { const p = q(i), l = Math.hypot(p[0] - MID, p[1]), k = 1 + v * ((h + 0.16) / l - 1), x = MID + (p[0] - MID) * k, z = p[1] * k; return [x, v ? Math.min(top, skinAt(...P.inWing('bazaar', x, z)) - 0.05) : top + 0.02, z] }, 4 * n, 5, sandstone, { normal: () => [0, -1, 0] }) } // the mountain is cut square, the eye is round: its four corners from below, close under the weathered rock wherever that dips
+  { const n = 24, q = (k) => { const s = Math.floor(k / n), t = (k % n) / n, a = square[s % 4], b = square[(s + 1) % 4]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] }; c.patch((_, v, i) => { const p = q(i), l = Math.hypot(p[0] - MID, p[1]), k = 1 + v * ((h + 0.16) / l - 1), x = MID + (p[0] - MID) * k, z = p[1] * k; return [x, v ? Math.min(H(x, z), skinAt(...P.inWing('bazaar', x, z))) - 0.04 : H(x, z) + 0.02, z] }, 4 * n, 5, sandstone, { normal: () => [0, -1, 0] }) } // the mountain is cut square, the eye is round: its four corners from below, close under the weathered rock, and a little under the upper edge of the eye's own wall: over it one would see the sky all round
   shaft(c, eye, () => y - 0.02, H, sandstone, { step: 9 }); kerb(c, eye.filter((_, k) => k % 6 === 0), H); const f = new Face(c, (a, b, d) => [a, y - d, b]); f.sweep(eye.slice().reverse(), worn([[0, -0.3], [0, 0.05], [0.04, 0.09], [0.1, 0.09], [0.13, 0.03], [0.17, -0.01]], 0.01), { closed: true, step: 9, sharp: 1.2 })
 }
 
