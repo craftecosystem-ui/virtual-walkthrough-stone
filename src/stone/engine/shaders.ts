@@ -219,7 +219,7 @@ if(!sheets&&M==0)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,.68)*mix(vec3(1.),mix(vec
 bool old6=M==6&&length(vW.xz-vec2(0.,${f(WELL.zc)}))<${f(WELL.r1 + 6)}; // the well's stone has stood there longest: quieter, and greyer where people walk
 if(M==6)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,old6?mix(.4,.16,smoothstep(.75,.95,N.y)*smoothstep(.30,.62,m1*.5+pAO*.35)):.6)*vec3(1.32,1.18,1.02)*(old6?.8:1.);
 #if SHEETS
-bool raw=abs(vCut.x-14.)>.5&&!(old6&&vCut.x<-.5); // pilasters, mouldings and figures are cut from one piece
+bool raw=vCut.x>-.5||!old6; // no blocks are drawn over a sheet of carving: a dressed wall has joints of its own, and pilasters, mouldings and figures are cut from one piece
 #else
 const bool raw=false;
 #endif
