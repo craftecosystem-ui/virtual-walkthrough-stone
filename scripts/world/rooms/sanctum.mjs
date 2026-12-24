@@ -25,17 +25,19 @@ export function carve(Z) {
   turningStair(c, P.STAIRS.find((s) => s.id === 'tower'), [{ left: [STAIR[0], Z0], right: [-STAIR[0], Z0], h: STAIR[1] }, { left: [-STAIR[0], M.z - 8.454], right: [STAIR[0], M.z - 8.454], h: 2.345 }], { mat, tread: mat, sealed: true, lift: 0.008, rail: 0.014 }); c.quad([-STAIR[0], -0.01, Z0], [STAIR[0], -0.01, Z0], [STAIR[0], 0.005, Z0], [-STAIR[0], 0.005, Z0], mat) // the hidden stair, whole: from the little door to the terrace of the tower
   south.hole(A - W, -1, A + W, T); north.hole(A - STAIR[0], -1, A + STAIR[0], STAIR[1])
   /* ---- foot and frieze, all the way round */
-  const way = new Way([[-A, Z0], [-A, Z1], [A, Z1], [A, Z0]], true), L = 2 * A, door = [1.5 * L, W + 0.35], stair = [3.5 * L, STAIR[0] + 0.21]
+  const way = new Way([[-A, Z0], [-A, Z1], [A, Z1], [A, Z0]], true), L = 2 * A, door = [1.5 * L, W + 0.35], stair = [3.5 * L, STAIR[0] + 0.82]
   const foot = finer(worn([[0, -0.02], [0.24, -0.02], [0.24, 0.16], [0.18, 0.2], ...round(0.1, 0.33, 0.1, -80, 80, 5), [0.08, 0.46], [0.08, 0.5], [0.1, 0.52], [0.1, 0.86], [0.16, 0.9], [0.16, 0.98], [0, 1.04]], 0.014, 2), 0.53, 0.85, 0.045)
   for (const [from, to] of [[0, door[0] - door[1]], [door[0] + door[1], stair[0] - stair[1]], [stair[0] + stair[1], way.long]]) run(c, way, foot, { ...o, from, to, step: 0.13, rough: 0.006, thin: 0.004, band: { name: 'scroll-c', y0: 0.525, y1: 0.855 } })
+  // beside the little door the wall's foot steps back: between it and the altar there is just room to pass
+  for (const [a, b] of [[-stair[1], -STAIR[0] - 0.15], [STAIR[0] + 0.15, stair[1]]]) run(c, way, worn([[0, -0.02], [0.05, -0.02], [0.05, 0.42], [0.03, 0.46], [0.03, 0.9], [0.05, 0.92], [0.05, 0.99], [0, 1.03]], 0.01, 1), { ...o, from: stair[0] + a, to: stair[0] + b, step: 0.13, rough: 0.004 })
   run(c, way, finer(finer(worn([[0, 5.3], [0.1, 5.33], [0.1, 5.43], [0.06, 5.46], [0.06, 5.86], [0.18, 5.92], [0.18, 6.27], [0.3, 6.33], [0.3, 6.44], [0.26, H]], 0.014, 2), 5.47, 5.85, 0.05), 5.93, 6.26, 0.045), { ...o, step: 0.13, rough: 0.006, thin: 0.004, band: [{ name: 'scroll-a', y0: 5.465, y1: 5.855 }, { name: 'ganas', y0: 5.93, y1: 6.265 }] })
   /* ---- a lord on either side between two fields of creepers */
   for (const [f, who, k] of [[west, 'half', 0], [east, 'harihara', 1]]) {
     shrineNiche(c, f, A, 1.46, 1.16, who, { deep: 0.5, seed: 210 + k, frame: 1, fine: 0.013, error: 0.0022, mat })
     for (const s of [-1, 1]) { pilaster(c, f, A + s * 1.22, 0, 5.34, 0.34, 0.12, { kind: 1, seed: 220 + k * 4 + s, mat }); relief(c, f, A + s * 2.14, 1.42, 0.8, 2.4, 27, { part: (s > 0) === !k ? [0, 0.03, 0.714, 0.97] : [0.286, 0.03, 1, 0.97] }) }
   }
-  /* ---- behind the altar the small door to the stair, a slim post on either side of it, and on their beam half an open lotus among flames: from the way in it stands round her head */
-  frame(c, north, A, STAIR[0], STAIR[1], 1, 41); torana(c, north, A, STAIR[1] + 0.53, { mat }); for (const s of [-1, 1]) pilaster(c, north, A + s * 1.17, 0, 2.8, 0.24, 0.1, { kind: 1, seed: 44 + s, mat })
+  /* ---- behind the altar the small door to the stair, a short post on a corbel on either side of it, and on their beam half an open lotus among flames: from the way in it stands round her head */
+  frame(c, north, A, STAIR[0], STAIR[1], 1, 41); torana(c, north, A, STAIR[1] + 0.53, { mat }); for (const s of [-1, 1]) { const q = A + s * 1.17; pilaster(c, north, q, 1.98, 2.8, 0.24, 0.1, { kind: 1, seed: 44 + s, mat }); run(c, north.round(q - 0.15, q + 0.15, 0), worn([[0, 1.8], [0.05, 1.82], [0.09, 1.86], [0.12, 1.92], [0.17, 1.94], [0.17, 1.99], [0, 2]], 0.01, 2), { ...o, step: 0.05, ends: false }) }
   for (const [s, who] of [[-1, 'ganesha-h'], [1, 'teacher']]) shrineNiche(c, north, A + s * 2.12, 2.42, 0.82, who, { deep: 0.36, seed: 230 + s, frame: s < 0 ? 0 : 2, fine: 0.012, error: 0.002, mat })
   hollow(c, north, A - 2.12, 1.36)
   /* ---- the way out, seen from within */
