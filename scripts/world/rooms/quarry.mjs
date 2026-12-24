@@ -62,7 +62,7 @@ function work(c) {
     chips(c, 60, (u, v, k) => { const t = u * 6.283, x = Math.cos(t), z = Math.sin(t), m = Math.max(Math.abs(x) / b.hx, Math.abs(z) / b.hz), e = 1 + (0.03 + 0.3 * v * v) / 1.5, h = Math.max(0, 0.16 * (1 - v * 1.4)) * (0.5 + 0.5 * Math.sin(t * 3 + b.c[0])); void k; const [X, Z] = put(b, (x / m) * e, (z / m) * e); return [X, h, Z] }, mat, b.c[0] * 7 + b.c[1], 0.11) }
   B.forEach((b, k) => { if (k !== 15) near(b) })
   // the block on its sledge (the sledge, its ropes and the levers are timber: scripts/world/sledge.mjs)
-  block(c, G.c[0], G.y0, G.c[1], G.half[0], G.h, G.half[1], G.turn, mat, 2, { sheet: 14 })
+  block(c, G.c[0], G.y0, G.c[1], G.half[0], G.h, G.half[1], G.turn, mat, 2, { sheet: 14, wild: 0.4 })
   // the pillar, on two sleepers of stone
   { const m = B[16].c, L = 6.2, r = 0.6, y = 0.93, at = (t, x, h) => [m[0] + (t - L / 2) * C + x * N, y + h, m[1] - (t - L / 2) * N + x * C]; pillarRough(c, at, L, r, { mat, seed: 3, done: 0.32 })
     for (const [t, w] of [[-2.0, 0.36], [1.9, 0.3]]) block(c, m[0] + t * C, 0, m[1] - t * N, w, 0.35, 0.78, turn, mat, 5 + w * 10, { sheet: 15 }); chips(c, 520, (u, v) => { const [x, z] = put(B[16], (u * 2 - 1) * 3.2, (v * 2 - 1) * 1.05); return [x, 0, z] }, mat, 41, 0.11) }
