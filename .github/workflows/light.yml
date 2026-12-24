@@ -208,7 +208,7 @@ jobs:
       - id: sets
         env: { PLAN: '{"points":${{ needs.share.outputs.points }},"joins":${{ needs.share.outputs.joins }},"plan":${{ needs.share.outputs.plan }}}' }
         run: |
-          if [ -d had ]; then PLAN="$(npx tsx scripts/world/kept.mjs corners/manifest.json had "$PLAN" | tail -1)"; fi; echo "$PLAN"
+          if [ -d had ]; then PLAN="$(npx tsx scripts/world/kept.mjs corners/manifest.json had "$PLAN" $([ ! -s .github/light-anew ] || tr '\n' ' ' < .github/light-anew) | tail -1)"; fi; echo "$PLAN"
           for k in points joins kept; do echo "$k=$(jq -c ".$k // []" <<< "$PLAN")" >> "$GITHUB_OUTPUT"; done
       - if: contains(github.ref_name, 'since')
         run: mkdir kept; for r in $(jq -r '.[]' <<< '${{ steps.sets.outputs.kept }}'); do mv "had/part-$r" kept/; done; touch kept/none
@@ -324,7 +324,7 @@ jobs:
       - run: |
           if [ -d parts/corners ]; then rm -f $(node -p "Object.values(require('./public/world/manifest.json').chunks).map((c) => 'public/world/' + c.file).join(' ')"); cp -R parts/corners/. public/world/; fi
           if [ -f parts/manifest.json ]; then mkdir parts/part-one; mv parts/*.* parts/part-one/; fi # a single artifact comes without its folder
-          npx tsx scripts/world/light.mjs --gather parts/part-* && npx tsx scripts/world/settle.mjs
+          npx tsx scripts/world/light.mjs --gather parts/part-* && npx tsx scripts/world/settle.mjs && npx tsx scripts/world/stand.mjs
           if [ -d parts/walls ]; then npx tsx scripts/world/collide.mjs --same parts/walls && cp parts/walls/touch.bin public/world/; else NODE_OPTIONS=--max-old-space-size=11000 npx tsx scripts/world/collide.mjs; fi
       - if: ${{ contains(github.ref_name, 'gather') }}
         env: { GH_TOKEN: '${{ github.token }}' }
