@@ -13,7 +13,7 @@ test('what shows from a few steps beside counts too, and a place nobody looked f
 })
 
 test('the table of what is seen from where was worked out for the stone that is shipped', async () => {
-  const man = JSON.parse(fs.readFileSync('public/world/manifest.json', 'utf8')) as { chunks: Record<string, { file: string; patches?: unknown }> }, file = 'public/world/sight.bin'
+  const man = JSON.parse(fs.readFileSync('public/world/manifest.json', 'utf8')) as { stone?: Record<string, string>; chunks: Record<string, { file: string; patches?: unknown }> }, file = 'public/world/sight.bin'
   if (!fs.existsSync(file)) return assert.ok(!Object.values(man.chunks).some((c) => c.patches), 'the stone lies there in patches, and no table with it: scripts/look/sees.mjs')
-  const b = fs.readFileSync(file); assert.equal((await sightOf(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer)).stone, stoneName(man.chunks), 'the stone has changed since: scripts/look/sees.mjs')
+  const b = fs.readFileSync(file); assert.equal((await sightOf(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer)).stone, stoneName(man), 'the stone has changed since: scripts/look/sees.mjs')
 })

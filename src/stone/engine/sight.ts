@@ -23,7 +23,7 @@ export class Sight {
 }
 
 /** The stone by the names of its files, which change with what is in them: the table serves no other, for a new wall or a closed gap changes what is seen. */
-export const stoneName = (chunks: Record<string, { file: string }>) => Object.entries(chunks).filter(([k]) => k !== 'plinth').map(([, c]) => c.file).sort().join(' ')
+export const stoneName = ({ stone = {} }: { stone?: Record<string, string> }) => Object.entries(stone).map(([k, v]) => k + ' ' + v).sort().join(' ')
 
 /** As it comes over the line. */
 export const sightOf = async (b: ArrayBuffer) => new Sight(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())

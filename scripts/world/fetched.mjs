@@ -14,7 +14,7 @@ const HOST = 0.45, roomOf = (k) => (k === 'pillars' ? 'hall' : k.replace('+', ''
 export const PUBLIC = path.resolve(process.env.PUBLIC_DIR ?? path.join(import.meta.dirname, '../../public'))
 
 /** The table of what is seen from where; none, if it was not worked out for the stone that lies there. */
-export function table(pub = PUBLIC) { const f = path.join(pub, 'world/sight.bin'); if (!fs.existsSync(f)) return undefined; const b = zlib.gunzipSync(fs.readFileSync(f)), s = new Sight(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), man = JSON.parse(fs.readFileSync(path.join(pub, 'world/manifest.json'), 'utf8')); return man.sight && s.stone === stoneName(man.chunks) ? s : undefined }
+export function table(pub = PUBLIC) { const f = path.join(pub, 'world/sight.bin'); if (!fs.existsSync(f)) return undefined; const b = zlib.gunzipSync(fs.readFileSync(f)), s = new Sight(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), man = JSON.parse(fs.readFileSync(path.join(pub, 'world/manifest.json'), 'utf8')); return man.sight && s.stone === stoneName(man) ? s : undefined }
 
 /** Every address a machine of this kind asks for: `before` the doors open, then room by room `first` (what it needs to stand complete) and `then` (what shows from near by), and what is brought only as one walks up to a work: `close`. */
 export function lists(kind, pub = PUBLIC, sight = table(pub)) {
