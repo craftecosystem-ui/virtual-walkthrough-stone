@@ -15,7 +15,7 @@ export const TILE = [[1.84, 2.6], [1.84, 2.6], [1.84, 2.6], [1.38, 2.3], [1.38, 
   // from the scans
   ...[[3.2, 3.2], [3.2, 3.2], [3.2, 3.2], [1.52, 5.65], [1.2, 3.7], [3.2, 3.2], /* a dressed wall, broken rock, worn slabs, rock worn by water */ [6.4, 6.4], [6.4, 6.4], [6.4, 6.4], [6.4, 6.4]].map((s) => [...s, 'scans.py'])]
 // cuts.py: five bands, four dancers, the irises, a quarter of a shaft, two railings, a temple door's company, the wheel of the law, upright strips for square pillars, the strokes of the pick
-;[[2.56, 0.64], [1.32, 1.1], [0.62, 1.44], [0.34, 1.2], [1.6, 0.44], [1.5, 1.7], [1.5, 1.4], [1.12, 2.4], [3.2, 3.2], [1.6, 2.28], [1.55, 2.3], [2, 2.95]].forEach((s, k) => { TILE[20 + k] = [...s, 'cuts.py'] })
+;[[2.56, 0.64], [1.32, 1.1], [0.62, 1.44], [0.34, 1.2], [1.6, 0.44], [1.5, 1.7], [1.5, 1.4], [1.12, 2.4], [3.2, 3.2], [1.6, 2.28], [1.55, 2.3], [2, 2.95], [3.2, 3.2], [3.6, 3.6]].forEach((s, k) => { TILE[20 + k] = [...s, 'cuts.py'] })
 /** In place of a sheet: a slab laid by itself, and the marks of the tools (shaders.ts says what the place on it means then). */
 export const SLAB = 1000, MARKS = 1001
 /** Draws those of these sheets that are not there yet: python <script> <folder> 1024 <numbers>. For whoever needs their heights or their pictures. With `BARE_STONE` set nothing is drawn and what is not there is flat: for checks of the stone's large faces. */

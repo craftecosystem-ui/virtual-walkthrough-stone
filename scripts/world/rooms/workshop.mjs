@@ -10,6 +10,7 @@ import { Chunk } from '../kit/chunk.mjs'
 import { kerb, shaft } from '../kit/light.mjs'
 import { lamp } from '../kit/pillars.mjs'
 import { near } from '../kit/near.mjs'
+import { patternWall } from '../kit/pattern.mjs'
 import { threshold } from '../kit/ways.mjs'
 import { emerging, lifts } from '../kit/lifts.mjs'
 import { block, chips, quarried, wedged } from '../kit/quarry.mjs'
@@ -58,9 +59,9 @@ function walls(c) {
     for (let i = 1; i < cuts.length; i++) {
       const a0 = cuts[i - 1] - (i === 1 ? ext[0] : 0), a1 = cuts[i] + (i === cuts.length - 1 ? ext[1] : 0), h = top(...place((cuts[i - 1] + cuts[i]) / 2)), b0 = Math.max(0, Math.min(bench(e.p[1]), bench(e.q[1])) - 0.05); const end = !along && e.p[0] > 89 && e.l > 10, m = e.l / 2, T = h + 0.36, levels = LEVELS.filter(([y]) => y > b0 + 0.9 && y < h - 1.1), low = LEVELS.filter(([y]) => y <= b0 + 0.9).at(-1)?.[1] ?? 0
       // at the far end the work stopped halfway: a pillar still in the rock to one side, a block with a trench round it to the other
-      lifts(f, a0, b0, a1, T, { mat: rock, at: [b0, ...levels.map(([y]) => y), T], back: [low, ...levels.map(([, d]) => d)], most: DEEP - 0.04, seed: k * 13 + i, still: [i > 1 || jut[0], i < cuts.length - 1 || jut[1]], holes: own.filter((o) => o[0] >= a0 - 0.01 && o[2] <= a1 + 0.01 || o[4] === 'door'),
-        free: end ? [[m - 4.75, b0, m - 4.73, 4.25, 0.66], [m + 3.5, 0.55, m + 5.6, 1.95, 0.24]] : [], cracks: a1 - a0 > 9 ? [[a0 + (a1 - a0) * (end ? 0.29 : 0.12 + 0.1 * (k % 3)), (k % 2 ? 1 : -1) * 0.22]].filter(([a]) => own.every((o) => a < o[0] - 1.6 || a > o[2] + 1.6)) : [], finish: end ? (q) => (q === 1 ? 'broken' : 'pick') : null })
-      if (end) emerging(f, m - 4.74, b0, 4.2, 0.36, 0.42, rock)
+      lifts(f, a0, b0, a1, T, { mat: rock, at: [b0, ...levels.map(([y]) => y), T], back: [low, ...levels.map(([, d]) => d)], most: end ? 0.86 : DEEP - 0.04, seed: k * 13 + i, still: [i > 1 || jut[0], i < cuts.length - 1 || jut[1]], holes: own.filter((o) => o[0] >= a0 - 0.01 && o[2] <= a1 + 0.01 || o[4] === 'door'),
+        free: end ? [[m - 4.9, b0, m - 4.88, 4.3, 0.78], [m + 3.3, 0.62, m + 5.2, 2.0, 0.42]] : [], cracks: a1 - a0 > 9 ? [[a0 + (a1 - a0) * (end ? 0.29 : 0.12 + 0.1 * (k % 3)), (k % 2 ? 1 : -1) * 0.22]].filter(([a]) => own.every((o) => a < o[0] - 1.6 || a > o[2] + 1.6)) : [], finish: end ? (q) => (q === 1 ? 'broken' : 'pick') : null })
+      if (end) { emerging(f, m - 4.89, b0, 4.2, 0.37, 0.44, rock); wedges(f, m + 3.4, m + 5.1, 0.6); chips(c, 90, (u, v, q) => { const a = q % 3 ? m + 3 + 2.6 * u : m - 5.8 + 1.8 * u, g = f.S(a, 0, 0.04 + 0.5 * v * v); return [g[0], 0, g[2]] }, rock, 77, 0.075) }
     }
     for (const o of own) if (o[4] !== 'door') front(c, f, o)
     if (along) chips(c, 40, (u, v) => { const a = u * e.l, y = bench(e.p[1] + e.t[1] * a), p = f.S(a, y, 0.05 + 0.5 * v * v); return y > 0 && bench(p[2]) === y ? p : null }, rock, k * 7, 0.13)
@@ -80,11 +81,12 @@ function front(c, f, [a0, b0, a1, b1, id]) {
   const arch = foiled({ x, w: w - 2 * edge - 0.024, y0: b0, spring: b1 - edge - (w - 2 * edge) * 0.42, rise: (w - 2 * edge) * 0.4, foils: 7, deep: rough ? 0.03 : 0.08, fine: 4 }), back = (D, o = {}) => d.field(IN[0] - 0.02, b0 - 0.02, IN[2] + 0.02, IN[3] + 0.02, { d: D, ...o }), web = () => { d.spandrel(arch, IN[0], IN[2], IN[3], { d: -0.1 }); d.sweep(arch, worn([[0, -0.42], [0, -0.1], [0.02, -0.07], [0.05, -0.07], [0.07, -0.11]], 0.008)); d.sweep([[IN[2], IN[3]], [IN[0], IN[3]]], worn([[0, 0], [0, -0.12]], 0.01)) }
   if (id === 'quarry') { // only marked out: the field stands in rough blocks, the arch a shallow cut
     quarried(new Face(c, (a, b, D) => f.S(a, b, D - 0.2), { mat: rock, marks: 1 }), IN[0] - 0.02, b0, IN[2] + 0.02, IN[3] + 0.02, { mat: rock, lift: 0.7, long: 0.9, deep: 0.16, seed: 91, step: 0.09 }); for (const y of [b0 + 1.1, b0 + 2.2]) wedged(c, (a, b, D) => f.S(a, b, D - 0.1), IN[0] + 0.02, IN[2] - 0.02, y, { mat: rock, seed: y, back: 0.24 })
-  } else if (id === 'figure' || id === 'last') { // the company of a temple door: some faces finished, some still in the block
+  } else if (id === 'last') patternWall(d, IN[0], b0, IN[2], IN[3], -0.035)
+  else if (id === 'figure') { // the company of a temple door: some faces finished, some still in the block
     web(); back(-0.4); const m = new Face(c, f.S, { mat: rock, marks: 1 }), I = w - 2 * edge
-    // the same thing several times over, from the block to the last polish: one dancer behind her station, one pot of irises at the room's end
-    const steps_ = id === 'last' ? [0.25, 0.6, 1.1] : [0.22, 0.55, 1.15], look = id === 'last' ? [22, 0.62 / 1.44] : [21, 0.3], n = steps_.length, g = I / n
-    steps_.forEach((deep, k) => { const H = Math.min((g - 0.1) / look[1], IN[3] - b0 - 0.3), q = H * look[1], X = IN[0] + g * (k + 0.5), win = id === 'last' ? { u0: 0, u1: 1 } : { u0: 0.254, u1: 0.496 }; (k ? d : m).field(X - q / 2, b0, X + q / 2, b0 + H, { d: -0.36 + 0.03 * (n - 1 - k), step: k === n - 1 ? 0.065 : 0.1, cut: { sheet: look[0], ...win, deep } }); if (k) d.sweep([[IN[0] + g * k, b0], [IN[0] + g * k, b0 + H + 0.1]], worn([[-0.07, -0.42], [-0.07, -0.26], [-0.03, -0.2], [0.03, -0.2], [0.07, -0.26], [0.07, -0.42]], 0.012)) })
+    // the same thing several times over, from the block to the last polish: one dancer behind her station
+    const steps_ = [0.22, 0.55, 1.15], look = [21, 0.3], n = steps_.length, g = I / n
+    steps_.forEach((deep, k) => { const H = Math.min((g - 0.1) / look[1], IN[3] - b0 - 0.3), q = H * look[1], X = IN[0] + g * (k + 0.5), win = { u0: 0.254, u1: 0.496 }; (k ? d : m).field(X - q / 2, b0, X + q / 2, b0 + H, { d: -0.36 + 0.03 * (n - 1 - k), step: k === n - 1 ? 0.065 : 0.1, cut: { sheet: look[0], ...win, deep } }); if (k) d.sweep([[IN[0] + g * k, b0], [IN[0] + g * k, b0 + H + 0.1]], worn([[-0.07, -0.42], [-0.07, -0.26], [-0.03, -0.2], [0.03, -0.2], [0.07, -0.26], [0.07, -0.42]], 0.012)) })
   } else if (id === 'jali') { web(); back(-0.42); const e = b0 + (IN[3] - b0) * 0.46; d.jali(IN[0], b0, IN[2], IN[3], { d: -0.2, thick: 0.1, pitch: 0.27, bar: 0.06, inside: (a, b) => b > e || a < x - 0.25 }) }
   else if (id === 'lathe') { web(); back(-0.42); for (let k = -1; k <= 1; k++) { const X = x + k * (w - 2 * edge) * 0.31, T = IN[3] - b0 - 0.35, raw = k === 1; const prof = raw ? [[0.17, 0], [0.17, T]] : [[0.17, 0], [0.17, 0.16], [0.12, 0.2], [0.09, 0.26], [0.14, 0.4], [0.17, 0.56], [0.15, 0.72], [0.09, 0.86], [0.11, 0.92], [0.08, 0.98], [0.075, T * 0.62], [0.1, T * 0.65], [0.08, T * 0.69], [0.13, T * 0.78], [0.15, T * 0.84], [0.1, T * 0.9], [0.17, T * 0.94], [0.17, T]], n = 16; c.patch((u, v, i, j) => { const t = u * 6.2832, [r, y] = prof[j], q = raw ? r * (1 + 0.05 * Math.sin(t * 6) + 0.03 * Math.sin(t * 5 + y * 9)) : r; return f.S(X + q * Math.sin(t), b0 + y, -0.22 + q * Math.cos(t)) }, n, prof.length - 1, k === 0 ? marble : sandstone, { normal: raw ? null : (i, j) => { const t = (i / n) * 6.2832, a = prof[Math.max(0, j - 1)], b = prof[Math.min(prof.length - 1, j + 1)], l = Math.hypot(b[1] - a[1], b[0] - a[0]) || 1; return f.faces([X, b0 + prof[j][1], -0.22], [(Math.sin(t) * (b[1] - a[1])) / l, -(b[0] - a[0]) / l, (Math.cos(t) * (b[1] - a[1])) / l]) }, flip: true }) } }
   else { // inlay: a white slab let into the dark wall; gold: the same flowers with what is left of their leaf
@@ -96,11 +98,16 @@ function front(c, f, [a0, b0, a1, b1, id]) {
 const BUSY = [[63.4, 67.5, -1], [73.9, 78.6, -1], [80.6, 84, 1]]
 /** What they left lying: bowls from the block to the last petal, tools, a saw standing in its cut, dust and chips under everything. */
 function work(c) {
-  const y = P.STEPS.left[0][1] - 0.012, Y = P.STEPS.right[0][1] - 0.012; stages(c, 63.85, y, -8.62, 0.78); for (let k = 0; k < 5; k++) dust(c, 63.85 + k * 0.78, y + 0.004, -8.5, 0.34 - k * 0.03, marble, k, 0.012)
-  kit(c, 74.6, y, -8.5, 0.2, 1); block(c, 76, y, -8.62, 0.5, 0.42, 0.3, 0.06, limestone, 3); kit(c, 77.5, y, -8.45, -0.35, 5); dust(c, 76, y + 0.004, -8.4, 0.75, limestone, 4, 0.015); chips(c, 40, (u, v) => [75.3 + u * 1.5, y, -8.3 - 0.12 * v], limestone, 21, 0.05)
-  block(c, 81.9, Y, 8.66, 0.62, 0.5, 0.32, -0.05, marble, 8); saw(c, 81.9, Y + 0.46, 8.66, 0.8, -0.05); dust(c, 81.9, Y + 0.004, 8.5, 0.8, marble, 7, 0.02); kit(c, 83.3, Y, 8.5, 0.5, 9)
+  const y = P.STEPS.left[0][1] - 0.012, Y = P.STEPS.right[0][1] - 0.012, onLeft = (_, z) => z < -P.STEPS.left[0][0] - 0.03, onRight = (_, z) => z > P.STEPS.right[0][0] + 0.03; stages(c, 63.85, y, -8.62, 0.78); for (let k = 0; k < 5; k++) dust(c, 63.85 + k * 0.78, y, -8.36, 0.42 - k * 0.05, marble, k, 0.03, onLeft)
+  kit(c, 74.6, y, -8.5, 0.2, 1); block(c, 76, y, -8.62, 0.5, 0.42, 0.3, 0.06, limestone, 3); kit(c, 77.5, y, -8.45, -0.35, 5); dust(c, 76, y, -8.27, 0.5, limestone, 4, 0.035, onLeft); chips(c, 40, (u, v) => [75.3 + u * 1.5, y, -8.3 - 0.12 * v], limestone, 21, 0.05)
+  block(c, 81.9, Y, 8.66, 0.62, 0.5, 0.32, -0.05, marble, 8); saw(c, 81.9, Y + 0.46, 8.66, 0.8, -0.05); for (const q of [-0.72, 0.72]) dust(c, 81.9 + q, Y, 8.6, 0.6, marble, 7 + q, 0.07, onRight); kit(c, 83.3, Y, 8.5, 0.5, 9)
   // the floor along the foot of the benches is never clean
-  for (const [x, z, r, m] of [[65.4, -7.95, 0.8, marble], [76, -7.95, 0.9, limestone], [81.9, 7.95, 0.8, marble], [70.5, 7.95, 0.6, rock], [59.8, -7.95, 0.5, rock]]) { dust(c, x, 0, z, r * 0.42, m, x, 0.03); chips(c, 34, (u, v) => [x + (u - 0.5) * 3 * r, 0, Math.sign(z) * (7.72 + 0.36 * v)], m, x * 3, 0.055) }
+  for (const [x, z, r, m] of [[65.4, -7.95, 0.8, marble], [76, -7.95, 0.9, limestone], [81.9, 7.95, 0.8, marble], [70.5, 7.95, 0.6, rock], [59.8, -7.95, 0.5, rock]]) { dust(c, x, 0, z, r * 0.8, m, x, 0.045); chips(c, 34, (u, v) => [x + (u - 0.5) * 3 * r, 0, Math.sign(z) * (7.72 + 0.36 * v)], m, x * 3, 0.055) }
+}
+
+/** Iron wedges driven in along the foot of a block, one beside the other: under them it will come off its bed. */
+function wedges(f, a0, a1, b) {
+  for (let a = a0, k = 0; a < a1; a += 0.2 + 0.03 * hash(k), k++) { const w = 0.022, h = 0.016, out = 0.03 + 0.05 * hash(k * 3 + 1), P8 = (x, y, d) => f.S(a + x * w, b + y * h, d), F = [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]; for (const [p, q] of F) f.c.patch((u, v) => P8(p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u, -0.12 + (out + 0.12) * v), 1, 1, basalt, { normal: () => f.faces([a, b, 0], [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, 0]) }); f.c.patch((u, v) => P8(u * 2 - 1, v * 2 - 1, out), 1, 1, basalt, { normal: () => f.faces([a, b, 0], [0, 0, 1]) }) }
 }
 
 function benches(c) {
