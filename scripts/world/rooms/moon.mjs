@@ -7,6 +7,7 @@ import * as P from '../../../src/stone/world/plan.ts'
 import { finer, pilaster, shrineNiche, shut, sunk, turned } from '../kit/face.mjs'
 import { round, run, worn } from '../kit/lines.mjs'
 import { court, frames, medal, pedestal, rock } from '../kit/open.mjs'
+import { bowl } from '../kit/pillars.mjs'
 import { vine } from '../kit/scans.mjs'
 import { frame, reveal, screen } from '../kit/screens.mjs'
 import { granite, limestone, marble, paving } from '../kit/stone.mjs'
@@ -88,7 +89,7 @@ export function carve(Z) {
     else { const w = Math.min(1.16, 2 * room - 0.54), h = (w / 0.94) * 3.4, x = w / 2 + 0.148; pond(c, f, m, (y0 + y1 - h) / 2, w, Math.round((nightsOn.indexOf(f) * 14) / (nightsOn.length - 1)), { mat }); for (const s of [-1, 1]) vine(c, f, m + s * x, y0 + RIM + 0.06, y1 - RIM - 0.06, 0.2, 0, s > 0 ? 'vine-a' : 'vine-b', mat, hash(k + s)) }
   }
   frames(c, W, (d) => { const o = d.a === 'moon' ? d.b : d.a; return { mat, near: true, ...{ hall: { k: 7, big: 1.3, crown: 9, lord: 'uma' }, ring: { k: 0, crown: 9, lord: 'yogini' }, dome: { k: 4, crown: 0, lord: 'teacher' }, star: { k: 1, crown: 1, lord: 'earth' } }[o] } })
-  W.walls(c, mat)
+  P.MOON_BOWLS.forEach((b) => bowl(c, b, mat)); W.walls(c, mat)
   rock(c, W, { from: HIGH - 0.02, seed: 23, wild: () => 0.7, sole: () => 0.06 }) // its foot stands a little out over the wall: closed from below
   c.sector = (x, y, z) => Math.floor((Math.atan2(cx - x, -(z - cz)) * 180) / Math.PI / 24) + (Math.hypot(x - cx, z - cz) < 38 ? 10 : 0)
 }

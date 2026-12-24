@@ -241,17 +241,20 @@ export const WALK_BOWLS: Vec3[] = [
  * Oil bowls in the Court of the Morning: along its water, a hand's breadth inside the pale border and nearer to it than anybody walks, now close together and now far apart; and on the sills of some of the
  * lower shrines, each to one side of its figure. [x, y, z, strength]
  */
-export const DAWN_RIM: [number, number, number, number][] = (() => {
-  const q = swell(outline(WATERS.find((w) => w.id === 'dawn')!.shape(0)).rings()[0], 0.26), long = q.map((a, i) => { const b = q[(i + 1) % q.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]) }), all = long.reduce((a, b) => a + b, 0)
-  return [0.03, 0.075, 0.16, 0.19, 0.27, 0.345, 0.37, 0.45, 0.53, 0.56, 0.655, 0.7, 0.73, 0.82, 0.9, 0.955].map((t, k) => { let d = t * all, i = 0; while (d > long[i]) d -= long[i++]; const a = q[i], b = q[(i + 1) % q.length], f = d / long[i]; return [a[0] + (b[0] - a[0]) * f, 0, a[1] + (b[1] - a[1]) * f, 1 + 0.4 * ((k * 0.618) % 1)] })
-})()
+const alongWater = (id: 'dawn' | 'moon', at: readonly number[], power: number): [number, number, number, number][] => {
+  const q = swell(outline(WATERS.find((w) => w.id === id)!.shape(0)).rings()[0], 0.26), long = q.map((a, i) => { const b = q[(i + 1) % q.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]) }), all = long.reduce((a, b) => a + b, 0)
+  return at.map((t, k) => { let d = t * all, i = 0; while (d > long[i]) d -= long[i++]; const a = q[i], b = q[(i + 1) % q.length], f = d / long[i]; return [a[0] + (b[0] - a[0]) * f, 0, a[1] + (b[1] - a[1]) * f, power + 0.4 * ((k * 0.618) % 1)] })
+}
+export const DAWN_RIM = alongWater('dawn', [0.03, 0.075, 0.16, 0.19, 0.27, 0.345, 0.37, 0.45, 0.53, 0.56, 0.655, 0.7, 0.73, 0.82, 0.9, 0.955], 1)
 export const DAWN_SILLS: [number, number, number, number][] = [
   [25.05, 1.32, -51.1, 0.7], [36.86, 1.28, -49.41, 0.8], [40.21, 1.32, -53.49, 0.6], [45.1, 1.32, -61.71, 0.7], [47.14, 1.32, -66.72, 0.65], [49.38, 1.32, -76.02, 0.75],
   [49.32, 1.32, -90.4, 0.65], [48.32, 1.28, -95.36, 0.8], [45.13, 1.32, -104.23, 0.7], [39.02, 1.32, -114.05, 0.6], [28.49, 1.28, -119.3, 0.75],
 ]
 export const DAWN_BOWLS = [...DAWN_RIM, ...DAWN_SILLS]
+/** And five in the Court of the Moon, no more, so that the moon stays its light: one before each figure of the curved wall, one alone on the water's edge. */
+export const MOON_BOWLS: [number, number, number, number][] = [[-36.91, 1.33, -116.54, 0.6], [-46.31, 1.33, -101.5, 0.7], [-49.8, 1.33, -85.62, 0.6], [-47.56, 1.33, -68.02, 0.65], ...alongWater('moon', [0.31], 0.9)]
 /** Rows of small oil lamps. The fourth number is a lamp's strength, 1.5 where there is none. */
-export const DIYAS: [number, number, number, number?][] = [...TIER_DIYAS, ...WALK_BOWLS.map(([x, y, z]): [number, number, number, number] => [x, y, z, 0.2]), ...DAWN_BOWLS]
+export const DIYAS: [number, number, number, number?][] = [...TIER_DIYAS, ...WALK_BOWLS.map(([x, y, z]): [number, number, number, number] => [x, y, z, 0.2]), ...DAWN_BOWLS, ...MOON_BOWLS]
 /** Along the inner edge of the moat, a hand's breadth from the water and clear of the bridge. */
 { const q = moat(MONO.moatIn - 0.3), L = q.map((a, i) => { const b = q[(i + 1) % q.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]) }), all = L.reduce((a, b) => a + b, 0), n = 38
   for (let k = 0; k < n; k++) { let d = ((k + 0.5) / n) * all, i = 0; while (d > L[i]) d -= L[i++]; const a = q[i], b = q[(i + 1) % q.length], x = a[0] + ((b[0] - a[0]) * d) / L[i], z = a[1] + ((b[1] - a[1]) * d) / L[i]; if (z < MONO.z || Math.abs(x) > MONO.bridge + 0.4) DIYAS.push([x, 0, z]) } }
