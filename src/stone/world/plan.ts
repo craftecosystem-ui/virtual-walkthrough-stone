@@ -68,7 +68,7 @@ export const ZONES: Zone[] = [
   { id: 'lotus', name: 'The Lotus Court', line: 'A star of water, and one flower of stone', arrive: stood(inWing('bazaar', 78.5, 13.6), 325), floor: 0 },
   { id: 'cells', name: 'The Nine Cells', line: 'Nine small rooms, each for one thing', arrive: stood(polar([0, -154], 43.2, 300), 300), floor: 0 },
   { id: 'ante', name: 'The Dark Room', line: 'Wait here until you can see', arrive: [49, -115, 30], floor: 0 },
-  { id: 'rim', name: 'The Rim', line: 'The whole mountain, and the country it was cut from', arrive: [12.5, 36.6, 344], floor: 43 },
+  { id: 'rim', name: 'The Rim', line: 'The whole mountain, and the country it was cut from', arrive: [12.5, 35.92, 342], floor: 43 },
 ]
 
 /** Winding centre line and half-width of the cleft. */
@@ -206,7 +206,7 @@ const BRACKETS: Record<'workshop' | 'bazaar', Bracket[]> = {
   bazaar: [66.5, 72.5, 84].flatMap((x): Bracket[] => [[x + (x < 71 ? -0.84 : 0.84), 7.68, 2.9], [x + (x < 71 ? 0.84 : -0.84), -7.68, 2.9]]).concat([[60.5 + 0.84, -7.68, 2.9], [78.5 - 0.84, -7.68, 2.9]]),
 }
 export const LAMPS: Lamp[] = [
-  { p: [1.95, 2.6, M.z - 1.5], power: 9 },
+  { p: [1.95, 2.6, M.z - 1.5], power: 13 }, { p: [-2.35, 0.55, M.z - 2.2], power: 5 }, // the second a low bowl, for the fields between the pilasters and the lotus overhead
   ...[-29.1, -20.4, 22.7, 26.9].map((x) => ({ p: [x, 2.6, 24.1] as Vec3, power: 12 })), // before the map wall and the partners' slab
   ...[-1, 1].flatMap((s) => [10, 24.8, 39.6].map((x) => ({ p: [NAVE.x0 + x, 3.2, NAVE.zc + s * 6.4] as Vec3, power: 11 }))),
   { p: [NAVE.x1 - 7.5, 5.6, NAVE.zc], power: 18, hang: 14.4 },
@@ -214,7 +214,7 @@ export const LAMPS: Lamp[] = [
   { p: [MARBLE.domeX, 8.2, MARBLE.domeZ], power: 40, hang: 16.4 },
   // both galleries round the court: on the outer wall below, over the way above
   ...RING_LAMPS.map((az) => ({ p: high(on1(RING.r1 - 0.8, az), 3.2), power: 16 })),
-  ...[0, 45, 90, 135, 180, 225, 270, 315].map((az) => ({ p: high(on1(47, az + 11.25), RING.up + 3.4), power: 16, hang: RING.up + RING.uh })),
+  ...[0, 45, 90, 135, 180, 225, 270, 315].map((az) => ({ p: high(on1(47, az + 11.25), RING.up + 3.4), power: 34, hang: RING.up + RING.uh })),
   ...(['workshop', 'bazaar'] as const).flatMap((w) => ([[66.5, 10.7, 14.4], [75.5, 11.7, 14.8]] as const).map(([out, quarry, dome]) => ({ p: high(inWing(w, out), 5), power: 24, hang: w === 'workshop' ? quarry : dome }))),
   ...(['workshop', 'bazaar'] as const).flatMap((w) => BRACKETS[w].map(([out, left, y, end]) => ({ p: high(inWing(w, out, left), y), power: 15, wall: end ? inWing(w, out + 0.8, left) : inWing(w, out, left + Math.sign(left) * 0.8) }))),
   ...NORTH_LAMPS,

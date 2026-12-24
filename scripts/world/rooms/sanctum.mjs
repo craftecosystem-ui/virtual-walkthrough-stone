@@ -17,7 +17,7 @@ const box = (x, z, a, b = a) => [[x - a, z - b], [x + a, z - b], [x + a, z + b],
 
 export function carve(Z) {
   const c = Z.sanctum.mapped(), north = new Face([-A, Z0], [A, Z0]), east = new Face([A, Z0], [A, Z1]), south = new Face([A, Z1], [-A, Z1]), west = new Face([-A, Z1], [-A, Z0]), o = { mat, seed: 5 }
-  c.leave = (x, y, z) => z < Z0 - 0.01 && y > 0.02 && Math.abs(y - P.BRIDGE.y1) > 0.01 // the stair behind it is the plan's
+  c.leave = (x, y, z) => z < Z0 - 0.01 && y > 0.02 && (Math.abs(y - P.BRIDGE.y1) > 0.01 || z > M.z - 8) // the stair behind it is the plan's, up to its last step; from there on the tower's own terrace lies
   c.plane([-A, 0, Z1], [2 * A, 0, 0], [0, 0, -2 * A], granite, 0.8); c.plane([-W, 0, M.z + M.half], [2 * W, 0, 0], [0, 0, A - M.half], granite, 0.8)
   south.hole(A - W, -1, A + W, T); north.hole(A - STAIR[0], -1, A + STAIR[0], STAIR[1])
   /* ---- foot and frieze, all the way round */
@@ -36,7 +36,7 @@ export function carve(Z) {
   /* ---- the way out, seen from within */
   frame(c, south, A, W, T, 2, 42); for (const s of [-1, 1]) field(c, south, A + s * 2.3, 1.9, 0.62, 2.4, 27, { part: s < 0 ? [0, 0.97, 0.553, 0.03] : [0.447, 0.97, 1, 0.03], mat })
   for (const [i, f] of [north, east, south, west].entries()) { for (const s of [-1, 1]) pilaster(c, f, A + s * (A - 0.5), 0, 5.34, 0.44, 0.16, { kind: 2, seed: 240 + i * 2 + s, mat }); f.wall(c, 0, 5.4, mat, { step: 2, head: 6.4 }) }
-  ceiling(c); passage(c); lamp(c, P.LAMPS[0])
+  ceiling(c); passage(c); lamp(c, P.LAMPS[0]); lamp(c, P.LAMPS[1])
 }
 /** Jamb within jamb round a door, creepers on them, and a lintel over it. Low enough that a board beside the door hangs before it. */
 function frame(c, f, q, half, h, n, seed) {
