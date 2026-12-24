@@ -22,7 +22,7 @@ const box = (x, z, a, b = a) => [[x - a, z - b], [x + a, z - b], [x + a, z + b],
 export function carve(Z) {
   const c = Z.sanctum.mapped(), north = new Face([-A, Z0], [A, Z0]), east = new Face([A, Z0], [A, Z1]), south = new Face([A, Z1], [-A, Z1]), west = new Face([-A, Z1], [-A, Z0]), o = { mat, seed: 5 }
   floor(c, box(0, M.z, A), [], 0, granite, 1, true); floor(c, [[-W, Z1], [W, Z1], [W, M.z + M.half], [-W, M.z + M.half]], [], 0, granite, 1, true); threshold(c)
-  turningStair(c, P.STAIRS.find((s) => s.id === 'tower'), [{ left: [STAIR[0], Z0], right: [-STAIR[0], Z0], h: STAIR[1] }, { left: [-STAIR[0], M.z - 8.45], right: [STAIR[0], M.z - 8.45], h: 2.36 }], { mat, tread: mat, sealed: true, lift: 0.008 }); c.quad([-STAIR[0], -0.01, Z0], [STAIR[0], -0.01, Z0], [STAIR[0], 0.005, Z0], [-STAIR[0], 0.005, Z0], mat) // the hidden stair, whole: from the little door to the terrace of the tower
+  turningStair(c, P.STAIRS.find((s) => s.id === 'tower'), [{ left: [STAIR[0], Z0], right: [-STAIR[0], Z0], h: STAIR[1] }, { left: [-STAIR[0], M.z - 8.45], right: [STAIR[0], M.z - 8.45], h: 2.36 }], { mat, tread: mat, sealed: true, lift: 0.008, rail: 0.014 }); c.quad([-STAIR[0], -0.01, Z0], [STAIR[0], -0.01, Z0], [STAIR[0], 0.005, Z0], [-STAIR[0], 0.005, Z0], mat) // the hidden stair, whole: from the little door to the terrace of the tower
   south.hole(A - W, -1, A + W, T); north.hole(A - STAIR[0], -1, A + STAIR[0], STAIR[1])
   /* ---- foot and frieze, all the way round */
   const way = new Way([[-A, Z0], [-A, Z1], [A, Z1], [A, Z0]], true), L = 2 * A, door = [1.5 * L, W + 0.35], stair = [3.5 * L, STAIR[0] + 0.21]

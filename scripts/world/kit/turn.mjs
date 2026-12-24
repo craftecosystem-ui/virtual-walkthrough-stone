@@ -5,8 +5,8 @@ import { ashlar, sandstone } from './stone.mjs'
 import { hash } from './vec.mjs'
 
 const RAD = Math.PI / 180, REST = 30
-/** `ends`: for foot and head, where the way out ends on the left and on the right hand of someone leaving the stair, and how high it is. `sealed`: a soffit under the landing at the head, and a face of stone where the stair rises past it; `lift`: how much the floor at the foot lies above the stair's own height, where another room's floor runs on beneath. */
-export function turningStair(c, s, ends, { mat = sandstone, tread = ashlar, sealed = false, lift: raised = 0 } = {}) {
+/** `ends`: for foot and head, where the way out ends on the left and on the right hand of someone leaving the stair, and how high it is. `sealed`: a soffit under the landing at the head, and a face of stone where the stair rises past it; `lift`: how much the floor at the foot lies above the stair's own height, where another room's floor runs on beneath; `rail`: how far the rail stands out, little where the stair is narrow. */
+export function turningStair(c, s, ends, { mat = sandstone, tread = ashlar, sealed = false, lift: raised = 0, rail = 0.055 } = {}) {
   const t = turning(s), { core, sweep, dir, y } = t, rise = s.y1 - s.y0, all = sweep - 2 * REST, turn = (rise * 360) / all, at = (u, r, h) => { const a = (s.foot + dir * u) * RAD; return [s.c[0] + r * Math.sin(a), h, s.c[1] - r * Math.cos(a)] }
   const under = [sweep - REST - 360, sweep + REST - 358, sweep + REST - 357]
   const roof = (u) => (sealed && u > under[0] && u < under[1] + 0.5 ? s.y1 - 0.22 : u < REST ? y(u + 360) - 0.22 : Math.min(y(u) + turn - 0.22, s.y1 + 2.75)), open = Math.asin(0.75 / s.r) / RAD, sun = dir < 0
@@ -22,7 +22,7 @@ export function turningStair(c, s, ends, { mat = sandstone, tread = ashlar, seal
     const m = u.length - 1
     if (d < 0) { c.patch((_, q, i) => { const lo = y(u[i]) - 0.03, v = q; return at(u[i], s.r + (q > 0 && q < 1 ? 0.012 * (hash(i * 3.1 + q * 7.7) - 0.5) : 0), lo + (roof(u[i]) + 0.02 - lo) * v) }, m, 6, mat, { flip: sun })
       // the rail for the hand: a rounded string that goes up with the steps
-      const P = [[0, 0.98], [0.035, 0.99], [0.055, 1.02], [0.055, 1.06], [0.035, 1.09], [0, 1.1]]; if (m > 8) c.patch((_, __, i, j) => at(u[i], s.r - P[j][0], y(u[i]) + P[j][1]), m, P.length - 1, mat, { flip: sun }); continue }
+      const P = [[0, 0.98], [0.035, 0.99], [0.055, 1.02], [0.055, 1.06], [0.035, 1.09], [0, 1.1]]; if (m > 8) c.patch((_, __, i, j) => at(u[i], s.r - (P[j][0] * rail) / 0.055, y(u[i]) + P[j][1]), m, P.length - 1, mat, { flip: sun }); continue }
     // over a door: stone from the lintel to the soffit, seen from whichever side is higher
     const e = ends[d], base = d ? s.y1 : s.y0, lift = base + e.h; for (const [lo, hi, f] of [[lift, 0, sun], [0, lift, !sun]]) c.patch((_, q, i) => { const R = roof(u[i]), a = lo || Math.min(R, lift), b = hi || Math.max(R, lift); return at(u[i], s.r, a + (Math.max(a, b) - a) * q) }, m, 1, mat, { flip: f })
     const left = at(u[0], s.r, 0), right = at(u.at(-1), s.r, 0), L = dir > 0 ? left : right, R = dir > 0 ? right : left, xz = (p) => [p[0], p[2]], round = u.map((v) => xz(at(v, s.r - 0.02, 0))), out = [...(dir > 0 ? round : [...round].reverse()), e.right, e.left]
