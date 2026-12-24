@@ -50,7 +50,8 @@ export function carve(Z) {
 function relief(c, f, q, y0, w, h, sheet, { deep = 0.085, out = 0.078, part = [0, 0, 1, 1], fine = 0.014 } = {}) {
   const a = q - w / 2, b = q + w / 2, y1 = y0 + h, [u0, v0, u1, v1] = part, nu = Math.round(w / fine), nv = Math.round(h / fine), U = (i) => u0 + (u1 - u0) * (0.004 + 0.992 * (i / nu)), V = (j) => v0 + (v1 - v0) * (0.002 + 0.996 * (j / nv)), up = []; f.hole(a, y0, b, y1)
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) up.push(proud(sheet, U(i), V(j), 0.008)); const all = [...up].sort((p, q) => p - q), lo = all[Math.floor(all.length * 0.06)], hi = all[Math.floor(all.length * 0.98)], span = Math.max(1e-3, hi - lo)
-  c.patch((u, v, i, j) => f.at(a + w * u, y0 + h * v, -deep + (i && j && i < nu && j < nv ? out * Math.max(0, Math.min(1.08, (up[j * (nu + 1) + i] - lo) / span)) : 0)), nu, nv, mat, { thin: 0.0028, orn: (i, j) => [U(i), V(j), sheet, 1] })
+  const back = u1 < u0, I = back ? (i) => nu - i : (i) => i // a mirrored picture is laid from its other end, for the light falls along the picture
+  c.patch((_, v, q, j) => { const i = I(q); return f.at(a + (w * i) / nu, y0 + h * v, -deep + (i && j && i < nu && j < nv ? out * Math.max(0, Math.min(1.08, (up[j * (nu + 1) + i] - lo) / span)) : 0)) }, nu, nv, mat, { flip: back, thin: 0.0028, orn: (q, j) => [U(I(q)), V(j), sheet, back ? -1 : 1] })
   c.quad(f.at(a, y0, 0), f.at(a, y0, -deep), f.at(a, y1, -deep), f.at(a, y1, 0), mat); c.quad(f.at(b, y0, -deep), f.at(b, y0, 0), f.at(b, y1, 0), f.at(b, y1, -deep), mat); c.quad(f.at(a, y0, 0), f.at(b, y0, 0), f.at(b, y0, -deep), f.at(a, y0, -deep), mat); c.quad(f.at(a, y1, -deep), f.at(b, y1, -deep), f.at(b, y1, 0), f.at(a, y1, 0), mat)
   sunk(c, f, a - 0.035, y0 - 0.035, b + 0.035, y1 + 0.035, 0, mat, { w: 0.06, out: 0.045 })
 }
