@@ -4,7 +4,8 @@
  * bent and coloured; droplets, bubbles, and the prints of wet feet. One pass over the scene, as before: nothing is drawn twice.
  */
 import * as THREE from 'three'
-import { FALL, poolAt, POOLS, WELL, type Pool } from '../world/plan'
+import { FALL_FOOT } from '../world/lip'
+import { poolAt, POOLS, WELL, type Pool } from '../world/plan'
 import { onMoment, type Moment } from './events'
 import { DROP_FS, DROP_VS, PRINT_FS, PRINT_VS } from './shaders'
 import type { Engine } from './engine'
@@ -113,7 +114,8 @@ export class Water {
       const s = Math.hypot(b.v.x, b.v.z); this.wake += dt; if (this.wake > 0.05 && b.wet !== 'under' && s > 0.25) { this.wake = 0; this.drop(b.p.x + (b.v.x / s) * 0.2, b.p.z + (b.v.z / s) * 0.2, 0.26, -0.012 * Math.min(2.2, s)) }
       if (b.wet === 'under' && p.y - c.y < 0.7 && s > 0.3 && R() < dt * 8) this.drop(b.p.x, b.p.z, 0.5, 0.02) }
     // water falling into the pool never lets it rest
-    if (p && p === POOLS[1] && c.distanceToSquared(new THREE.Vector3(0, WELL.water, WELL.zc)) < 3600) { this.left += 0; if (R() < dt * 40) this.drop((R() - 0.5) * FALL.half * 1.7, WELL.zc - p.half + 0.5 + R() * 1.6, 0.18 + 0.3 * R(), (R() - 0.6) * 0.07) }
+    if (p && p === POOLS[1] && c.distanceToSquared(new THREE.Vector3(0, WELL.water, WELL.zc)) < 3600) { if (R() < dt * 40) this.drop((R() - 0.5) * 2.4, WELL.zc - p.half + 0.5 + R() * 1.6, 0.18 + 0.3 * R(), (R() - 0.6) * 0.07) }
+    if (p?.id === 'basin' && Math.hypot(c.x, c.z - FALL_FOOT) < 40 && R() < dt * 60) { const u = R() * 2 - 1; this.drop(Math.sign(u) * (1.4 + Math.abs(u) * 6), FALL_FOOT + (R() - 0.5) * 0.7, 0.14 + 0.22 * R(), (R() - 0.6) * 0.05) }
     // drops and bubbles
     if (this.bits.length) {
       const A = this.bitMesh.geometry.getAttribute('aA') as THREE.InstancedBufferAttribute, B = this.bitMesh.geometry.getAttribute('aB') as THREE.InstancedBufferAttribute; let n = 0

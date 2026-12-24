@@ -12,3 +12,6 @@ export function lip(x: number): [number, number] {
 export function pour(x: number) {
   const low = Math.min(1, Math.max(0, (45.4 - lip(x)[0]) / 1.9)); return LIP_STONES.reduce((k, [at, r]) => k * (1 - 0.85 * Math.max(0, 1 - ((x - at) / (r * 0.9)) ** 2)), 0.3 + 0.7 * low)
 }
+/** Where what falls from the ledge comes down in its basin: the middle of the line, and the boulders it breaks on there, [x, z, radius]. */
+export const FALL_FOOT = -185.1
+export const BREAKERS: [number, number, number][] = [[-6.4, -185.35, 0.62], [-3.5, -185.5, 0.85], [2.7, -185.45, 0.7], [5.3, -185.3, 0.95]]
