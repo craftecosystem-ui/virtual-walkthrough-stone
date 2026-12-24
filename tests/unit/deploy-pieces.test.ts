@@ -35,3 +35,10 @@ test('a build whose sculptures are not on the CDN stops and says what to do', as
 test('only on request do they go into the deployment', async () => {
   const r = await build({ status: 404, body: '' }, { SCULPTURES: 'inside' }); assert.equal(r.code, 0, r.said); assert.equal(r.files, true); assert.equal(r.assets, null)
 })
+test('every sculpture of this commit has its five files, each whole and under a name an address can carry', () => {
+  // the same rules as `pieces.mjs dry`, which also asks the aws command what it would send
+  const all = fs.readdirSync('public/pieces'), ids = new Set(all.filter((f) => f.endsWith('.far.glb')).map((f) => f.slice(0, -8))); assert.ok(ids.size >= 186)
+  assert.deepEqual(all.filter((f) => !/^[a-z0-9][a-z0-9-]*(\.(far|full))?\.(glb|steps)$|^[a-z]+\.json$/.test(f)), [])
+  for (const id of ids) for (const k of ['.far.glb', '.glb', '.full.glb', '.steps', '.full.steps']) assert.ok(all.includes(id + k), id + k)
+  for (const f of all.filter((x) => x.endsWith('.glb'))) { const h = Buffer.alloc(12), d = fs.openSync(`public/pieces/${f}`, 'r'); fs.readSync(d, h, 0, 12, 0); fs.closeSync(d); assert.equal(h.toString('latin1', 0, 4), 'glTF', f); assert.equal(h.readUInt32LE(8), fs.statSync(`public/pieces/${f}`).size, f) }
+})

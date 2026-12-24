@@ -2,6 +2,8 @@
  * The sculptures (public/pieces, more than a gigabyte) are served from the museum's CDN, not from the site's own deployment.
  *   node scripts/deploy/pieces.mjs name     the release these files belong to: a hash of their names and contents
  *   node scripts/deploy/pieces.mjs send     copies them to s3://S3_BUCKET/S3_PREFIX assets/<release>/ (GitHub Actions)
+ *   node scripts/deploy/pieces.mjs dry      sends nothing: looks into every file, has the same copy commands say what they would send, and compares; needs
+ *                                           the aws command, but no key and no setting
  *   node scripts/deploy/pieces.mjs build    before `next build` on Vercel: leaves the files out of the deployment and writes
  *                                           assets.json, which next.config.ts reads. If the CDN does not hold this release the build
  *                                           STOPS: well over a gigabyte would go into the deployment. The site that is live stays
@@ -30,6 +32,18 @@ const lacking = async () => {
   }
   return why
 }
+/** The two copies a release is sent with: the models with their type, then everything else. */
+const COPIES = [['--exclude', '*', '--include', '*.glb', '--content-type', 'model/gltf-binary'], ['--exclude', '*.glb']]
+/** What is wrong with a file, or nothing: a model must be whole, have its three grades and the coarser faces of two of them, and every name must do for an address. */
+function wrong(f) {
+  const b = fs.readFileSync(path.join(DIR, f)), id = f.replace(/\..*$/, ''), out = []
+  if (!/^[a-z0-9][a-z0-9-]*(\.(far|full))?\.(glb|steps)$|^[a-z]+\.json$/.test(f)) out.push('its name is not one of a sculpture')
+  if (f.endsWith('.glb') && (b.length < 20 || b.toString('latin1', 0, 4) !== 'glTF' || b.readUInt32LE(8) !== b.length)) out.push('not a whole GLB')
+  else if (f.endsWith('.json')) { try { JSON.parse(b.toString()) } catch { out.push('not JSON') } } else if (!b.length) out.push('empty')
+  if (b.length > 100e6) out.push('over the 100 MB that GitHub takes')
+  if (!f.endsWith('.json')) for (const k of ['.far.glb', '.glb', '.full.glb', '.steps', '.full.steps']) if (!files.includes(id + k)) out.push(`${id}${k} is missing`)
+  return out
+}
 const [what] = process.argv.slice(2)
 if (what === 'name') console.log(release)
 else if (what === 'send') {
@@ -37,14 +51,23 @@ else if (what === 'send') {
   if (!(await lacking())) console.log(`release ${release}: already on the CDN`)
   else {
     const aws = (...a) => { const r = spawnSync('aws', ['s3', ...a, '--only-show-errors', '--cache-control', 'public, max-age=31536000, immutable'], { stdio: 'inherit' }); if (r.status !== 0) process.exit(1) }
-    aws('cp', DIR, `s3://${S3_BUCKET}/${key}/pieces`, '--recursive', '--exclude', '*', '--include', '*.glb', '--content-type', 'model/gltf-binary')
-    aws('cp', DIR, `s3://${S3_BUCKET}/${key}/pieces`, '--recursive', '--exclude', '*.glb')
+    for (const c of COPIES) aws('cp', DIR, `s3://${S3_BUCKET}/${key}/pieces`, '--recursive', ...c)
     fs.writeFileSync('complete.txt', String(files.length)); aws('cp', 'complete.txt', `s3://${S3_BUCKET}/${key}/complete.txt`); fs.rmSync('complete.txt')
     console.log(`release ${release}: ${files.length} files sent`)
   }
+} else if (what === 'dry') {
+  const bad = files.flatMap((f) => wrong(f.replace(/\\/g, '/')).map((w) => `${f}: ${w}`)), sent = new Map(), to = `s3://dry-run/stone/assets/${release}/pieces`
+  for (const c of COPIES) {
+    const r = spawnSync('aws', ['s3', 'cp', DIR, to, '--recursive', ...c, '--dryrun', '--no-sign-request'], { encoding: 'utf8', maxBuffer: 1e8 }); if (r.status !== 0) throw new Error(`the aws command: ${r.error?.message ?? r.stderr}`)
+    for (const m of r.stdout.matchAll(/^\(dryrun\) upload: .* to (s3:\S+)\s*$/gm)) sent.set(m[1], (sent.get(m[1]) ?? 0) + 1)
+  }
+  for (const f of files) { const n = sent.get(`${to}/${f.replace(/\\/g, '/')}`) ?? 0; if (n !== 1) bad.push(`${f}: would be sent ${n} times`) }
+  if (sent.size !== files.length) bad.push(`${sent.size} would be sent, here are ${files.length}`)
+  const size = files.reduce((n, f) => n + fs.statSync(path.join(DIR, f)).size, 0); console.log(`release ${release}: ${files.length} files, ${(size / 1e6).toFixed(0)} MB, ${sent.size} would be sent; nothing was`)
+  if (bad.length) { console.error(bad.join('\n')); process.exit(1) }
 } else if (what === 'build') {
   const why = await lacking()
   if (!why) { fs.writeFileSync('assets.json', JSON.stringify({ base })); fs.rmSync(DIR, { recursive: true }); console.log(`sculptures: from the CDN, release ${release}`) }
   else if (process.env.SCULPTURES === 'inside') console.log(`sculptures: release ${release} goes into the deployment, as asked (${why})`)
   else { console.error(`STOPPED: the sculptures of release ${release} are not on the CDN: ${why}.\nRun "node scripts/deploy/pieces.mjs send" first (the job "sculptures to the CDN" in GitHub Actions), then build again. The site that is live is not changed.\nTo put them into the deployment itself, set SCULPTURES=inside.`); process.exitCode = 1 }
-} else throw new Error('name, send or build')
+} else throw new Error('name, send, dry or build')

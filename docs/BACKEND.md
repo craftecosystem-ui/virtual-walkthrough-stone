@@ -326,9 +326,52 @@ sequenceDiagram
 | Sculptures | `scripts/deploy/pieces.mjs` names a release by a hash of the files and copies it once. An older deployment keeps its own release. If the CDN lacks it, the Vercel build stops with a message and the live site stays as it is; `SCULPTURES=inside` puts the files into the deployment all the same |
 | Vercel | `git.deploymentEnabled` is off in `vercel.json`; only the hook starts a build of `main` |
 | Pull requests | are checked; they get no preview deployment |
+| Before a large release | [the order of its steps](#a-release-with-new-sculptures) |
 | Settings | `node scripts/deploy/settings.mjs` sends the `LIVE_<NAME>` values to AWS Parameter Store, GitHub and Vercel; `--check` says which are missing. It prints names only |
 | Taking a release back | *Museum → Releases* for content; for code, revert on `main` or promote an older deployment in Vercel. A migration is not taken back |
 | One Node process | `npm run build && npm start` with SQLite on a disk that lasts, behind HTTPS |
+
+### A release with new sculptures
+
+The order matters: the build stops when the CDN does not hold the sculptures of its own release, GitHub refuses a push over 2 GB, and
+every push to `main` starts a deployment. So the files go first, and `main` moves once, at the end.
+
+1. **Look, and send nothing.** On the commit that is to go out, in a clean folder (`git status` says nothing):
+
+   ```bash
+   node scripts/deploy/pieces.mjs dry
+   ```
+
+   It opens every file in `public/pieces`, checks that each work has its five files and each model is whole, lets the two copy commands say
+   what they would send, and names the release. It needs the `aws` command and no key. Typecheck, lint, tests and build must pass as well.
+2. **The sculptures to the CDN.** From a machine that has the museum's own settings (`S3_BUCKET`, `S3_PREFIX=stone/`, `S3_PUBLIC_BASE_URL`,
+   `AWS_REGION` and a key), on the same commit:
+
+   ```bash
+   node scripts/deploy/pieces.mjs send
+   ```
+
+   Files go into a folder of their own under `stone/assets/<release>/`, so the museum that is online does not notice. `complete.txt` goes last; if
+   the copy breaks off, run it again. Afterwards `<S3_PUBLIC_BASE_URL>/stone/assets/<release>/complete.txt` gives the number of files that `dry` gave.
+   Without such a machine leave this step out: the job *sculptures to the CDN* does the same after step 4, and the build waits for it.
+3. **The commits to GitHub in parts under 2 GB**, to a branch that starts nothing, never to `main`:
+
+   ```bash
+   git fetch origin
+   git rev-list --objects --disk-usage origin/main..HEAD                   # bytes still to go; under 1,900,000,000 one part will do
+   git rev-list --reverse --first-parent origin/main..HEAD                 # else choose commits in between, each less than that after the last:
+   git rev-list --objects --disk-usage <commit> ^origin/main               # the first part, then <next commit> ^<commit>
+   git push origin <commit>:refs/heads/release/parts                       # each in turn, HEAD last
+   ```
+
+   No file may be over 100 MB; `dry` says so for the sculptures. A single commit over 2 GB cannot be sent and must be made as two.
+4. **`main`, once.** By a pull request from `release/parts`, or `git push origin HEAD:main`. All files are there already, so it takes seconds. It starts
+   `deploy.yml`: checks, sculptures (*already on the CDN* after step 2), migrations, then Vercel's build, then the look at the live site.
+5. **Afterwards.** The job's last step says that the live site reports this commit; `play.yml` and `trace.yml` follow by themselves. Then delete the
+   branch: `git push origin --delete release/parts`.
+
+If the build stops with *the sculptures of release … are not on the CDN*, the site that is live has not changed: do step 2 on that very commit, or run
+`deploy.yml` again by hand. The name comes from the files, so one changed file makes another release, and all of it is sent again.
 
 ## Security
 
