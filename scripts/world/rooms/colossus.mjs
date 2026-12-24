@@ -14,7 +14,7 @@ import { COLOSSUS_MESH } from '../kit/reliefs.mjs'
 import { figure, heightOf, vine } from '../kit/scans.mjs'
 import { ashlar, granite, inlay, limestone, paving, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
-import { medal } from './moon.mjs'
+import { medal } from '../kit/open.mjs'
 
 const g = P.COLOSSUS, TOP = 9.2, YS = 15.9, RISE = 5.6, POW = 3.2, DEEP = g.back - g.x1, zN = g.zc - g.half, zS = g.zc + g.half
 /** The vault over the niche: t from 1 at the wall to 0 in the middle. */

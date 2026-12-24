@@ -33,12 +33,12 @@ export const finer = (line, y0, y1, step) => { const o = [line[0]]; for (let k =
 function postLine(t, w, kind, fineness) {
   const k = Math.min(1, t / 4.2), a = 0.16 * k + w * 0.06; if (!fineness) return worn([[0, 0], [a, 0], [a, 0.32 * k], [0, 0.6 * k], [0, t - 0.8 * k], [kind === 1 ? 0.16 * k : 0.05, t - 0.6 * k], [kind === 1 ? 0.04 : 0.13 * k, t - 0.4 * k], [0.2 * k, t - 0.27 * k], [0.25 * k, t], [0.05, t]], 0.018, 1)
   const full = fineness > 1, foot = [[0, 0], [a, 0], [a, 0.26 * k], [a * 0.55, 0.3 * k], ...(full ? [[a * 0.55, 0.36 * k], ...round(a * 0.55, 0.43 * k, 0.07 * k, -80, 80, 3)] : []), [a * 0.3, 0.52 * k], [0, 0.6 * k]]
-  const head = [...(full ? [[0, t - 0.92 * k], [0.035, t - 0.9 * k], [0.035, t - 0.82 * k], [0, t - 0.8 * k]] : []), ...(kind === 1 ? [[0.02, t - 0.72 * k], ...round(0.0, t - 0.56 * k, 0.13 * k, -70, 70, full ? 5 : 3), [0.02, t - 0.4 * k]] : [[0, t - 0.66 * k], [0.13 * k, t - 0.42 * k]]), [0.05 * k, t - 0.38 * k], ...(full ? [[0.05 * k, t - 0.33 * k]] : []), [0.2 * k, t - 0.27 * k], [0.2 * k, t - 0.17 * k], [0.12 * k, t - 0.15 * k], [0.25 * k, t], [0.05, t]]
+  const head = [...(full ? [[0, t - 0.92 * k], [0.035, t - 0.9 * k], [0.035, t - 0.82 * k], [0, t - 0.8 * k]] : []), ...(kind === 1 ? [...(full ? [] : [[0, t - 0.8 * k]]), [0.02, t - 0.72 * k], ...round(0.0, t - 0.56 * k, 0.13 * k, -70, 70, full ? 5 : 3), [0.02, t - 0.4 * k]] : [[0, t - 0.66 * k], [0.13 * k, t - 0.42 * k]]), [0.05 * k, t - 0.38 * k], ...(full ? [[0.05 * k, t - 0.33 * k]] : []), [0.2 * k, t - 0.27 * k], [0.2 * k, t - 0.17 * k], [0.12 * k, t - 0.15 * k], [0.25 * k, t], [0.05, t]]
   return worn([...foot, ...(kind === 2 && full ? [[0, t * 0.42], [0.03, t * 0.42 + 0.02], [0.03, t * 0.42 + 0.2 * k], [0, t * 0.42 + 0.22 * k]] : []), ...head], 0.018, 1)
 }
 export function pilaster(c, f, q, y0, y1, w, d, { kind = 0, near = true, seed = 1, mat = sandstone } = {}) {
-  const fineness = !near ? 0 : w > 0.3 ? 2 : 1, line = postLine(y1 - y0, w, kind, fineness).map(([a, y, ...n]) => [a, y0 + y, ...n]), path = f.round(q - w / 2, q + w / 2, d, -0.05, fineness > 1 ? Math.min(0.05, w * 0.12) : 0), past = Math.max(...line.map((l) => l[0])); run(c, q - w / 2 < past || q + w / 2 > f.l - past ? new Way(path.pts, true) : path /* its foot and head reach round the end of the wall: they have a back */, line, { mat, rough: near ? 0.008 : 0, seed, step: 9, ends: false })
-  if (fineness > 1 || (fineness && w > 0.25 && y1 - y0 > 2.4)) { const t = y1 - y0, k = Math.min(1, t / 4.2), span = kind === 2 && fineness > 1 ? [0.66 * k, t * 0.42 - 0.04, t * 0.42 + 0.27 * k, t - 0.98 * k] : [0.66 * k, t - 0.98 * k]; for (let i = 0; i < span.length; i += 2) if (span[i + 1] - span[i] > 0.4) { const a = y0 + span[i], b = y0 + span[i + 1], v = w - Math.min(0.14, w * 0.3); vine(c, f, q, a, b, v, d + 0.005, `vine-${'abcd'[(kind + 2 * Math.floor(hash(seed) * 2)) % 4]}`, mat, hash(seed * 3 + i)); if (fineness > 1) sunk(c, f, q - v / 2, a, q + v / 2, b, d, mat) } }
+  const fineness = !near ? 0 : w > 0.3 ? 2 : 1, leaves = fineness > 1 || (fineness && w > 0.25 && y1 - y0 > 2.4) /* a creeper lies on its front, which is then even */, line = postLine(y1 - y0, w, kind, fineness).map(([a, y, ...n]) => [a, y0 + y, ...n]), path = f.round(q - w / 2, q + w / 2, d, -0.05, fineness > 1 ? Math.min(0.05, w * 0.12) : 0), past = Math.max(...line.map((l) => l[0])); run(c, q - w / 2 < past || q + w / 2 > f.l - past ? new Way(path.pts, true) : path /* its foot and head reach round the end of the wall: they have a back */, line, { mat, rough: near ? (leaves ? 0.003 : 0.008) : 0, seed, step: 9, ends: false })
+  if (leaves) { const t = y1 - y0, k = Math.min(1, t / 4.2), span = kind === 2 && fineness > 1 ? [0.66 * k, t * 0.42 - 0.04, t * 0.42 + 0.27 * k, t - 0.98 * k] : [0.66 * k, t - 0.98 * k]; for (let i = 0; i < span.length; i += 2) if (span[i + 1] - span[i] > 0.4) { const a = y0 + span[i], b = y0 + span[i + 1], v = w - Math.min(0.14, w * 0.3); vine(c, f, q, a, b, v, d, `vine-${'abcd'[(kind + 2 * Math.floor(hash(seed) * 2)) % 4]}`, mat, hash(seed * 3 + i)); if (fineness > 1) sunk(c, f, q - v / 2, a, q + v / 2, b, d, mat) } }
 }
 /** A raised edge round carving that lies on a wall or a pilaster, so that it is seen to lie deep. */
 export function sunk(c, f, q0, y0, q1, y1, d, mat = sandstone, { w = 0.026, out = 0.032 } = {}) {
@@ -67,7 +67,7 @@ export const shut = (c, f, a, y0, b, y1, deep) => (c.shut ??= []).push({ at: f.a
  * A niche cut `deep` into the wall, with a figure of the scans in it, framed as a small shrine: posts, sill, eave and a stepped gable of three beds. The wall must be drawn after it.
  * `frame`: 0 an eave and a stepped gable, 1 a horseshoe window, 2 three little houses, 3 a broad border of creepers. w: width of the opening; foot: where the figure's feet are.
  */
-export function shrineNiche(c, f, q, foot, w, name, { deep = 0.5, near = true, gable = true, head = 'cusp', seed = 1, mat = sandstone, frame = gable ? Math.floor(hash(seed * 1.31 + 0.7) * 4) : 0, fine = near ? 0.026 : 0.05, error = near ? 0.006 : 0.016, tall = 0 } = {}) {
+export function shrineNiche(c, f, q, foot, w, name, { deep = 0.5, near = true, gable = true, head = 'cusp', seed = 1, mat = sandstone, frame = gable ? Math.floor(hash(seed * 1.31 + 0.7) * 4) : 0, fine = near ? 0.026 : 0.05, error = near ? 0.006 : 0.016, tall = 0, fore = 0 } = {}) {
   const { w: W, h: H } = heightOf(name), h = Math.max(tall, (H * w) / W + (head === 'cusp' ? w * 0.16 : 0.04)), a = q - w / 2, b = q + w / 2, y1 = foot + h, o = 0.035
   f.hole(a, foot, b, y1); shut(c, f, a, foot, b, y1, deep); const fh = figure(c, name, f.at(q, foot, -deep), f.R, f.F, w, mat, { fine, error })
   if (h - fh > 0.02) c.quad(f.at(a, foot + fh, -deep), f.at(b, foot + fh, -deep), f.at(b, y1, -deep), f.at(a, y1, -deep), mat)
@@ -75,7 +75,7 @@ export function shrineNiche(c, f, q, foot, w, name, { deep = 0.5, near = true, g
   c.quad(f.at(a, foot, 0), f.at(a, foot, -deep), f.at(a, y1, -deep), f.at(a, y1, 0), mat); c.quad(f.at(b, foot, -deep), f.at(b, foot, 0), f.at(b, y1, 0), f.at(b, y1, -deep), mat); c.quad(f.at(a, foot, 0), f.at(b, foot, 0), f.at(b, foot, -deep), f.at(a, foot, -deep), mat); c.quad(f.at(a, y1, -deep), f.at(b, y1, -deep), f.at(b, y1, 0), f.at(a, y1, 0), mat)
   if (head === 'cusp') cusp(c, f.at(q, foot, o), f.R, f.F, w + 0.02, h + 0.01, w * 0.86, h - w * 0.52, 0.14, mat, { foils: near ? 7 : 5, rim: mat, both: near })
   const pw = Math.max(0.1, w * 0.13), pd = near ? 0.13 : 0.12; for (const s of [-1, 1]) pilaster(c, f, q + s * (w / 2 + pw * 0.55), foot - 0.02, y1 + 0.04, pw, pd, { kind: Math.floor(hash(seed) * 3), near, seed: seed + s, mat })
-  const e = w / 2 + pw * 1.6, coarse = { mat, step: near ? 0.8 : 9, seed, ends: false }; run(c, f.round(q - e, q + e, 0.0), worn([[0, foot - 0.34], [0.09, foot - 0.3], [0.12, foot - 0.22], [0.2, foot - 0.14], [0.2, foot - 0.02], [0, foot - 0.02]], 0.014, 1), { ...coarse, rough: near ? 0.006 : 0 })
+  const e = w / 2 + pw * 1.6, coarse = { mat, step: near ? 0.8 : 9, seed, ends: false }; run(c, f.round(q - e, q + e, 0.0), worn([[0, foot - 0.34], [0.09 + fore, foot - 0.3], [0.12 + fore, foot - 0.22], [0.2 + fore, foot - 0.14], [0.2 + fore, foot - 0.02], [0, foot - 0.02]], 0.014, 1), { ...coarse, rough: near ? 0.006 : 0 })
   if (gable && frame !== 0) {
     // a beam of creepers instead of the eave, and on it one of three things
     const y = y1 + 0.04, t = 0.16 + w * 0.12; run(c, f.round(q - e, q + e, 0.0), worn([[0, y], [0.15, y + 0.01], [0.15, y + t], [0.22, y + t + 0.03], [0.24, y + t + 0.09], [0, y + t + 0.12]], 0.012, 1), { ...coarse, rough: near ? 0.005 : 0, band: { name: 'creeper', y0: y + 0.02, y1: y + t - 0.01, raise: 0 } })
@@ -84,21 +84,21 @@ export function shrineNiche(c, f, q, foot, w, name, { deep = 0.5, near = true, g
       const r1 = w * 0.46, r0 = r1 * 0.66, n = near ? 14 : 9, m = up + r1 * 0.72, A = (u) => -0.72 + (Math.PI + 1.44) * u, p = (r, a, d) => f.at(q + Math.cos(a) * r, m + Math.sin(a) * r, d); c.patch((u, _, __, k) => p([r1 * 1.04, r1, (r0 + r1) / 2, r0, r0][k], A(u), [-0.02, 0.13, 0.17, 0.13, -0.02][k]), n, 4, mat)
       c.patch((u, v) => { const a = Math.PI * 2 * u, t = r0 * 0.86 * v * (0.84 + 0.16 * Math.abs(Math.cos(a * 4))); return f.at(q + Math.sin(a) * t, m + Math.cos(a) * t, [0.09, 0.075, 0.1, 0.085, -0.01][Math.round(v * 4)]) }, near ? 32 : 16, 4, mat, { flip: false }); c.patch((u, v) => p(r1 * (1 + 0.5 * v * Math.sin(Math.PI * u)), Math.PI / 2 - 0.22 + 0.44 * u, 0.1 - 0.05 * v), 4, 2, mat, { flip: true }); return up + r1 * 2.2
     }
-    if (frame === 2) { const s = w * 0.5; for (const k of [-1, 0, 1]) { const [x, z] = f.xz(q + k * w * 0.46, 0.02); house(c, x, z, up - 0.02, k ? s * 0.72 : s, f.F) } return up + s * 1.45 } // three little houses
+    if (frame === 2) { const s = w * 0.5; for (const k of [-1, 0, 1]) { const [x, z] = f.xz(q + k * w * 0.46, 0.02); house(c, x, z, up - 0.02, k ? s * 0.72 : s, f.F, 1, mat) } return up + s * 1.45 } // three little houses
     for (const s of [-1, 1]) vine(c, f, q + s * (e + 0.16), foot - 0.1, up - 0.1, 0.24, 0, s > 0 ? 'vine-a' : 'vine-b', mat, hash(seed + s)); run(c, f.round(q - e - 0.3, q + e + 0.3, 0), worn([[0, up - 0.02], [0.18, up], [0.3, up + 0.12], [0.3, up + 0.2], [0.1, up + 0.27], [0, up + 0.28]], 0.014, 1), { ...coarse, rough: near ? 0.006 : 0 }); return up + 0.28 // a broad flat border
   }
-  eave(c, f, q - e, q + e, y1 + 0.3, near ? 0.36 : 0.42, { near, seed, mat, brackets: near })
+  eave(c, f, q - e, q + e, y1 + 0.3, (near ? 0.36 : 0.42) + fore, { near, seed, mat, brackets: near })
   if (gable) for (let k = 0; k < 3; k++) { const u = e * [0.86, 0.6, 0.34][k], y = y1 + 0.42 + k * w * 0.2, t = w * 0.2; run(c, f.round(q - u, q + u, 0.0), worn([[0, y - 0.03], [0.2 - k * 0.03, y], [0.2 - k * 0.03, y + t * 0.3], ...round(0.12 - k * 0.03, y + t * 0.52, t * 0.24, -60, 80, near ? 3 : 2), [0.1 - k * 0.02, y + t * 0.8], [0.1 - k * 0.02, y + t], [0, y + t]], 0.012, 1), { mat, step: near ? 0.8 : 9, rough: near ? 0.005 : 0, seed: seed + k, ends: false }) }
   return y1 + (gable ? 0.42 + w * 0.6 : 0.45)
 }
 
 /** A little house on an eave: walls, a rolled roof with a window in it, a vase. */
-export function house(c, x, z, y, s, F, long = 1) {
+export function house(c, x, z, y, s, F, long = 1, mat = sandstone) {
   const R = [-F[1], F[0]], at = (q, d) => [x + R[0] * q + F[0] * d, z + R[1] * q + F[1] * d], w = 0.5 * s * long, d = 0.42 * s, way = new Way([at(-w, -d), at(-w, d), at(w, d), at(w, -d)], true), h = s
-  run(c, way, worn([[0.06 * s, y], [0.06 * s, y + 0.08 * h], [0, y + 0.1 * h], [0, y + 0.42 * h], [0.05 * s, y + 0.44 * h], [0.2 * s, y + 0.4 * h], [0.21 * s, y + 0.45 * h], [0.02 * s, y + 0.58 * h], [-0.03 * s, y + 0.6 * h], [-0.03 * s, y + 0.68 * h], [0.06 * s, y + 0.7 * h], ...round(-0.12 * s, y + 0.84 * h, 0.17 * s, -20, 78, 3), [-0.36 * s, y + 1.12 * h]], 0.01, 1), { step: 9 })
-  c.lathe(x, z, [[0.12, 1.06], [0.16, 1.14], [0.07, 1.2], [0.1, 1.27], [0.004, 1.42]].map(([r, t]) => [r * s, y + t * h]), 8, sandstone)
+  run(c, way, worn([[0.06 * s, y], [0.06 * s, y + 0.08 * h], [0, y + 0.1 * h], [0, y + 0.42 * h], [0.05 * s, y + 0.44 * h], [0.2 * s, y + 0.4 * h], [0.21 * s, y + 0.45 * h], [0.02 * s, y + 0.58 * h], [-0.03 * s, y + 0.6 * h], [-0.03 * s, y + 0.68 * h], [0.06 * s, y + 0.7 * h], ...round(-0.12 * s, y + 0.84 * h, 0.17 * s, -20, 78, 3), [-0.36 * s, y + 1.12 * h]], 0.01, 1), { mat, step: 9 })
+  c.lathe(x, z, [[0.12, 1.06], [0.16, 1.14], [0.07, 1.2], [0.1, 1.27], [0.004, 1.42]].map(([r, t]) => [r * s, y + t * h]), 8, mat)
   // the window in the roof's front: a horseshoe standing on the eave
   const o = [x + F[0] * d, z + F[1] * d], n = 10, p = (r, a, e) => { const q = Math.cos(a) * r, t = Math.sin(a) * r; return [o[0] + R[0] * q + F[0] * e, y + 0.72 * h + t, o[1] + R[1] * q + F[1] * e] }, r0 = 0.12 * s, r1 = 0.24 * s, A = (i) => -0.5 + ((Math.PI + 1) * i) / n
-  c.patch((_, __, i, j) => p([r1, r1, r0, r0][j], A(i), [-0.05, 0.12, 0.1, -0.02][j] * s), n, 3, sandstone, { flip: true })
+  c.patch((_, __, i, j) => p([r1, r1, r0, r0][j], A(i), [-0.05, 0.12, 0.1, -0.02][j] * s), n, 3, mat, { flip: true })
 }
 

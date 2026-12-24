@@ -16,7 +16,7 @@ import { MeshBVH } from 'three-mesh-bvh'
 import * as P from '../../src/stone/world/plan.ts'
 import { landY } from './geometry.mjs'
 import { edges } from './kit/lip.mjs'
-import { skinAt, wild } from './kit/skin.mjs'
+import { brink, skinAt, wild } from './kit/skin.mjs'
 import { smooth } from './kit/vec.mjs'
 
 const src = process.argv[2], OUT = path.join(import.meta.dirname, '../../public/world')
@@ -74,6 +74,26 @@ for (const [name, o] of Object.entries(out)) {
   node.setName('near'); await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' })); const bin = Buffer.from(await io.writeBinary(doc)), file = `prop-${name}.${crypto.createHash('sha1').update(bin).digest('hex').slice(0, 8)}.glb`; fs.rmSync(path.join(OUT, o.file)); fs.writeFileSync(path.join(OUT, file), bin); o.file = file
 }
 /**
+ * A scan of a cliff is a shell: it ends where the camera saw no more, and seen from the side that end is thin as paper, from behind there is nothing. Here each is closed into a block: its own
+ * face, mirrored and less deep, is its back, and a narrow strip joins the two. The boulder that is open underneath is shut below in the same way. So all of it wears the scan's own picture.
+ */
+const BACK = { namaqualand_cliff_01: 0.55, namaqualand_cliff_02: 0.55, namaqualand_boulder_02: 0.12 }
+for (const [name, less] of Object.entries(BACK)) {
+  const o = out[name], doc = await io.read(path.join(OUT, o.file)), root = doc.getRoot(), nodes = root.listNodes().filter((n) => n.getMesh()), buffer = root.listBuffers()[0]
+  for (const node of nodes) {
+    const prim = node.getMesh().listPrimitives()[0], M = node.getWorldMatrix(), read = (k) => { const a = prim.getAttribute(k); return Array.from({ length: a.getCount() }, (_, i) => a.getElement(i, [])) }, I = Array.from(prim.getIndices().getArray()), U = read('TEXCOORD_0'), n = U.length, turn = (v, t) => [0, 1, 2].map((r) => M[r] * v[0] + M[4 + r] * v[1] + M[8 + r] * v[2] + t * M[12 + r]), unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((q) => q / l) }
+    const V = read('POSITION').map((v) => turn(v, 1)), N = read('NORMAL').map((v) => unit(turn(v, 0))), at = new Map(), id = V.map((v) => { const k = v.map((q) => Math.round(q * 400)).join(); if (!at.has(k)) at.set(k, at.size); return at.get(k) }), sides = new Map(); for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) { const a = I[t + k], b = I[t + ((k + 1) % 3)]; if (id[a] !== id[b]) sides.set(id[a] * 1e6 + id[b], [a, b]) }
+    const open = [...sides].filter(([k]) => !sides.has((k % 1e6) * 1e6 + Math.floor(k / 1e6))).map(([, e]) => e); if (!open.length) continue
+    // the plane its edge lies in, nearly: through the middle of the edge, square to the way the scan looks as a whole
+    const mid = [0, 1, 2].map((k) => open.reduce((s, [a]) => s + V[a][k] / open.length, 0)), F = [0, 0, 0]; for (let t = 0; t < I.length; t += 3) { const [a, b, d] = [V[I[t]], V[I[t + 1]], V[I[t + 2]]], u = b.map((v, k) => v - a[k]), w = d.map((v, k) => v - a[k]); F[0] += u[1] * w[2] - u[2] * w[1]; F[1] += u[2] * w[0] - u[0] * w[2]; F[2] += u[0] * w[1] - u[1] * w[0] }
+    const f = unit(F), edge = new Set(open.flat().map((v) => id[v])), size = Math.sqrt(Math.hypot(...F) / 2), first = I.length
+    for (let i = 0; i < n; i++) { const h = V[i].reduce((s, v, k) => s + (v - mid[k]) * f[k], 0), back = edge.has(id[i]) ? 0.012 * size : 0.012 * size + Math.max(0, h) * (1 + less), m = N[i].reduce((s, v, k) => s + v * f[k], 0); V.push(V[i].map((v, k) => v - f[k] * back)); N.push(unit(N[i].map((v, k) => v - 2 * m * f[k]))); U.push(U[i]) }
+    for (let t = 0; t < first; t += 3) I.push(I[t] + n, I[t + 2] + n, I[t + 1] + n); for (const [a, b] of open) I.push(b, a, a + n, b, a + n, b + n)
+    const acc = (type, A, T = Float32Array) => doc.createAccessor().setType(type).setArray(T.from(A)).setBuffer(buffer); prim.setIndices(acc('SCALAR', I, Uint32Array)).setAttribute('POSITION', acc('VEC3', V.flat())).setAttribute('NORMAL', acc('VEC3', N.flat())).setAttribute('TEXCOORD_0', acc('VEC2', U.flat())); node.setMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); console.log(name.padEnd(24), node.getName(), first / 3, 'faces, closed', I.length / 3, 'looks', f.map((v) => v.toFixed(2)).join(' '))
+  }
+  root.getAsset().generator = 'closed'; doc.setLogger(new Logger(Logger.Verbosity.ERROR)); await doc.transform(prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium' })); const bin = Buffer.from(await io.writeBinary(doc)), file = `prop-${name}.${crypto.createHash('sha1').update(bin).digest('hex').slice(0, 8)}.glb`; if (file !== o.file) { fs.rmSync(path.join(OUT, o.file)); fs.writeFileSync(path.join(OUT, file), bin); o.file = file }
+}
+/**
  * A tuft of dry grass, built blade by blade: the blades of many summers, the old ones lying outwards, the young ones upright, each narrowing to its tip and bent by its own weight; some
  * carry a seed head. Four tones of straw lie beside one another on its picture. Three finenesses like the others.
  */
@@ -96,7 +116,11 @@ async function tussock() {
 await tussock()
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
 // x, y, z, scale, turn, lean, tint
-const put = (n, set, x, y, z, s, turn = rnd() * 6.283, lean = 0) => out[n].at[set].push(...[x, y, z, s, turn, lean, 0.82 + rnd() * 0.36].map((v) => +v.toFixed(3)))
+const TALL = { namaqualand_cliff_01: 4.5, namaqualand_cliff_02: 7, namaqualand_boulder_02: 0.8, namaqualand_boulder_03: 1.2, namaqualand_boulder_04: 1.4 }
+const put = (n, set, x, y, z, s, turn = rnd() * 6.283, lean = 0) => {
+  const one = [x, y, z, s, turn, lean, 0.82 + rnd() * 0.36], L = P.LOOKOUT; if (set === 'out' && (y + (TALL[n] ?? 0) * s > brink(x, z) + 0.35 || (Math.abs(x - L.x) < L.half + 0.5 + (TALL[n] ?? 0.4) * s * 0.7 && z > L.z - 0.4 && z < P.RIM.z0))) return // nothing before the look-out
+  out[n].at[set].push(...one.map((v) => +v.toFixed(3)))
+}
 const W = P.WELL
 const slope = (x, z) => Math.hypot(landY(x + 1, z) - landY(x - 1, z), landY(x, z + 1) - landY(x, z - 1)) / 2
 const clump = (x, z) => 0.5 + 0.5 * Math.sin(x * 0.061 + 2 * Math.sin(z * 0.037)) * Math.cos(z * 0.071 + 1.6 * Math.sin(x * 0.043))
@@ -122,6 +146,32 @@ for (let k = 0, stones = 0, green = 0, straw = 0; k < 90000 && (stones < 620 || 
 // along the great cuts: what fell from their lips, shrubs in the cracks and grass
 for (const { pts } of edges()) for (const [x0, z0, a, b] of pts) { const q = rnd(), d = 0.35 + 2.6 * rnd() ** 1.4, x = x0 + a * d, z = z0 + b * d; if (P.underSky(x, z, 0.15) || q > 0.62) continue; const y = Math.min(skinAt(x, z), skinAt(x + 0.3, z), skinAt(x, z + 0.3), skinAt(x - 0.3, z)); if (Math.abs(skinAt(x + 0.5, z) - skinAt(x - 0.5, z)) + Math.abs(skinAt(x, z + 0.5) - skinAt(x, z - 0.5)) > 1.6) continue
   if (q < 0.2) { const s = 0.14 + 0.5 * rnd() ** 2.2; if (d > s * 1.1) put(rocks[Math.floor(q * 15)], 'out', x, y - 0.1 * s, z, s, undefined, (rnd() - 0.5) * 1.1) } else if (q < 0.3) put(q < 0.285 ? 'wild_rooibos_bush' : 'searsia_lucida', 'out', x, y - 0.04, z, 0.45 + 0.9 * rnd()); else put('tussock', 'out', x, y - 0.02, z, 0.6 + 0.8 * rnd()) }
+// what one looks down on from the terrace's low wall: every upright break of the mountain's skin within 42 m gets a face of real rock as high as it is, and at its foot lies what fell from it
+{ let own = 9241; const r = () => { own = (own * 16807) % 2147483647; return own / 2147483647 }, T = P.RIM, FAR = 42, e = 0.45, all = [], set = []
+  for (let x = T.x0 - FAR; x <= T.x1 + FAR; x += 0.5) for (let z = T.z0 - FAR; z <= T.z1 + FAR; z += 0.5) {
+    const d = Math.hypot(Math.max(T.x0 - x, x - T.x1, 0), Math.max(T.z0 - z, z - T.z1, 0)); if (d > FAR || d < 9 /* nearer than that a scan is coarser than the mountain's own stone */ || wild(x, z) < 0.5) continue
+    const a = (skinAt(x + e, z) - skinAt(x - e, z)) / (2 * e), b = (skinAt(x, z + e) - skinAt(x, z - e)) / (2 * e), s = Math.hypot(a, b); if (s < 0.9) continue
+    const n = [-a / s, -b / s], lo = skinAt(x + n[0], z + n[1]), hi = skinAt(x - n[0] * 0.9, z - n[1] * 0.9); if (hi - lo > 0.75 + 0.75 * smooth(10, 30, d)) all.push({ x, z, n, lo, hi, d, size: Math.min(1.15, (hi - lo + 0.3) / 4.4) })
+  }
+  all.sort((p, q) => q.size / (1 + q.d / 30) - p.size / (1 + p.d / 30))
+  for (const q of all) {
+    const s = q.size * (0.92 + 0.3 * r()), wide = 3.1 * s; if (set.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < (0.55 + 0.5 * smooth(8, 26, q.d)) * (wide + o.wide) + 0.15) || P.underSky(q.x, q.z, wide + 0.4)) continue; // never the same rock as the nearest two, and what is the same kind near by is turned or sized otherwise: the cliff has one front, a boulder may lie any way round
+    const by = set.map((o) => [Math.hypot(o.x - q.x, o.z - q.z), o]).sort((a, b) => a[0] - b[0]), kinds = [0, 1, 2, 3].filter((k) => !by.slice(0, 2).some(([d, o]) => d < 9 && o.kind === k)), kind = q.size > 0.75 && kinds.includes(0) ? 0 : kinds[Math.floor(r() * kinds.length)], face = Math.atan2(q.n[0], q.n[1])
+    let turn = kind ? r() * 6.283 : face + 0.9 * (r() - 0.5); for (let k = 0; k < 12 && by.some(([d, o]) => d < 14 && o.kind === kind && Math.abs(Math.sin((o.turn - turn) / 2)) < 0.14 && Math.abs(o.s / s - 1) < 0.25); k++) turn = kind ? r() * 6.283 : face + 0.9 * (r() - 0.5)
+    set.push({ ...q, wide, kind, turn, s }); if (kind) { const t = (s * 4.4) / [0, 1.0, 1.55, 1.9][kind]; put(rocks[kind - 1], 'out', q.x - q.n[0] * 0.45 * t, q.lo - 0.14 * t, q.z - q.n[1] * 0.45 * t, Math.min(t, 2.3), turn, 0.5 * (r() - 0.5)) }
+    else put('namaqualand_cliff_01', 'out', q.x - q.n[0] * 0.15 * s, q.lo - 0.25 * s - 0.1, q.z - q.n[1] * 0.15 * s, s, turn, 0.24 * (r() - 0.5))
+    for (let k = 0, m = 1 + Math.floor((q.d < 14 ? 5 : q.d < 26 ? 2.5 : 1) * r()); k < m; k++) { const o = 0.75 + 0.6 * s + 1.3 * r() ** 1.6, t = (r() - 0.5) * wide * 1.6, x = q.x + q.n[0] * o - q.n[1] * t, z = q.z + q.n[1] * o + q.n[0] * t, g = 0.09 + 0.34 * r() ** 2.6 * (0.5 + s); if (P.underSky(x, z, 0.6) || wild(x, z) < 0.3) continue; put(rocks[Math.floor(r() * 3)], 'out', x, Math.min(skinAt(x, z), skinAt(x + 0.2, z), skinAt(x, z + 0.2), skinAt(x - 0.2, z), skinAt(x, z - 0.2)) - 0.1 * g, z, g, r() * 6.283, (r() - 0.5) * 1.1) }
+  }
+  console.log('faces of rock round the terrace', set.length, [0, 1, 2, 3].map((k) => set.filter((o) => o.kind === k).length).join(' ')) }
+// the flanks of the crag either side of the fall, seen from all over the stepwell: so steep that the skin hangs there like a curtain, and beds of real cliff stand out of it, one over another
+{ let own = 3307; const r = () => { own = (own * 16807) % 2147483647; return own / 2147483647 }, F = P.FALL, e = 0.8, all = [], set = []
+  for (let x = -78; x <= 78; x += 0.6) for (let z = F.z - 34; z <= F.z + 26; z += 0.6) {
+    if (Math.abs(x) < 21 || P.underSky(x, z, 0.3)) continue; const y = skinAt(x, z), a = (skinAt(x + e, z) - skinAt(x - e, z)) / (2 * e), b = (skinAt(x, z + e) - skinAt(x, z - e)) / (2 * e), s = Math.hypot(a, b); if (s < 1.7 || y < 17 || -b < 0.1 * s) continue // only what looks towards the well
+    all.push({ x, y, z, n: [-a / s, -b / s], s: r() })
+  }
+  all.sort((p, q) => p.s - q.s)
+  for (const q of all) { const s = 1.15 + 0.85 * r(), R = 4.1 * s; if (set.some((o) => Math.hypot(o.x - q.x, 1.5 * (o.y - q.y), o.z - q.z) < 0.72 * (R + o.R)) || (q.y - 2.3 * s < 16 && P.underSky(q.x + q.n[0] * 1.5, q.z + q.n[1] * 1.5, 0.5))) continue; set.push({ ...q, R }); put('namaqualand_cliff_01', 'out', q.x - q.n[0] * 0.3 * s, q.y - 2.3 * s, q.z - q.n[1] * 0.3 * s, s, Math.atan2(q.n[0], q.n[1]) + 0.4 * (r() - 0.5), 0.1 * (r() - 0.6)) }
+  console.log('cliffs on the flanks of the crag', set.length, 'of', all.length) }
 // outcrops: the shoulders of the crag, and either side of the way in
 for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { const x = s * (41 + k * 13 + 4 * rnd()), z = W.zc - W.half - 3 - 48 * Math.min(1, k / 4.2) ** 1.3 - 3 * rnd(); put('namaqualand_cliff_02', 'out', x, landY(x, z + 6) - 2.5, z, 1.5 + 0.8 * rnd(), s * (-0.5 - 0.25 * rnd())) ; put('namaqualand_cliff_01', 'out', x + s * 7, landY(x + s * 7, z + 9) - 1, z + 5, 1.3 + 0.8 * rnd(), s * -0.6) }
 for (const s of [-1, 1]) for (let k = 0; k < 9; k++) { const x = s * (35 + (k % 3) * 10 + 3 * rnd()), z = W.zc - W.half - 1 - (k % 3) * 3.2 - Math.floor(k / 3) * 3.5; put(k & 1 ? 'namaqualand_cliff_02' : 'namaqualand_cliff_01', 'out', x, 15 + Math.floor(k / 3) * 9.5 - (k % 3) * 2.5, z, (k & 1 ? 1.5 : 2.6) + 0.5 * rnd(), s * (-0.25 - 0.5 * rnd())) }

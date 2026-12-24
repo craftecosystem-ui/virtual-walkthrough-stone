@@ -68,7 +68,7 @@ export const ZONES: Zone[] = [
   { id: 'lotus', name: 'The Lotus Court', line: 'A star of water, and one flower of stone', arrive: stood(inWing('bazaar', 78.5, 13.6), 325), floor: 0 },
   { id: 'cells', name: 'The Nine Cells', line: 'Nine small rooms, each for one thing', arrive: stood(polar([0, -154], 43.2, 300), 300), floor: 0 },
   { id: 'ante', name: 'The Dark Room', line: 'Wait here until you can see', arrive: [49, -115, 30], floor: 0 },
-  { id: 'rim', name: 'The Rim', line: 'The whole mountain, and the country it was cut from', arrive: [20, 45, 332], floor: 43 },
+  { id: 'rim', name: 'The Rim', line: 'The whole mountain, and the country it was cut from', arrive: [12.5, 36.6, 344], floor: 43 },
 ]
 
 /** Winding centre line and half-width of the cleft. */
@@ -87,6 +87,8 @@ const smooth = (a: number, b: number, x: number) => {
 
 /** A paved terrace on the mountain's skin, above the court's south-east. Two turning stairs climb to it from the Upper Walk; the door in the Ambulatory below takes one there at once. */
 export const RIM = { x0: 9, x1: 33, z0: 40.4, z1: 58, y: 43, door: [...tenth(on1(48.2, 149.5))] as [number, number] }
+/** The look-out: from the terrace a tongue of stone runs out towards the brink of the court. From its prow the court lies open at one's feet, the tower stands in it, and the great fall behind. */
+export const LOOKOUT = { x: 12.5, half: 2.3, z: 35.3, shape: { k: 'poly', p: [[10.2, 41], [10.2, 37], [11.5, 35.3], [13.5, 35.3], [14.8, 37], [14.8, 41]] } as const }
 
 /* ------------------------------------------------------------------ what stands in the rooms */
 
@@ -452,7 +454,7 @@ export const BENCHES: Bench[] = [
   bench('marble-3', 'marble', polar(DOME, 9.4, 90), 270), bench('marble-4', 'marble', polar(DOME, 9.4, 30), 210),
   ...(['workshop', 'bazaar'] as const).flatMap((w) => [bench(`${w}-1`, w, inWing(w, SIDE.x0 + 0.4, -5), SIDE[w])]), bench('bazaar-2', 'bazaar', inWing('bazaar', SIDE.x0 + 0.4, 5), SIDE.bazaar), bench('workshop-2', 'workshop', inWing('workshop', 71.6, 0), SIDE.workshop - 90),
   ...NORTH_BENCHES.map((b) => bench(b.id, b.zone, b.at, b.yaw)),
-  bench('rim-1', 'rim', [16, RIM.z0 + 1], 0, 0.9, RIM.y), bench('rim-2', 'rim', [RIM.x1 - 1, 47], 90, 0.9, RIM.y),
+  bench('rim-1', 'rim', [18.4, RIM.z0 + 1], 0, 0.9, RIM.y), bench('rim-2', 'rim', [RIM.x1 - 1, 47], 90, 0.9, RIM.y),
 ]
 const seat = (b: Bench): Shape => { const a = rad(b.yaw), u = Math.cos(a), v = Math.sin(a), at = (l: number, d: number): Pt => [b.x + u * l - v * -d, b.z + v * l - u * d]; return { k: 'poly', p: [at(-b.along, -BENCH.deep), at(b.along, -BENCH.deep), at(b.along, BENCH.deep), at(-b.along, BENCH.deep)] } }
 
@@ -473,6 +475,7 @@ export const LAYOUT: Layout<ZoneId> = {
     ...OPEN_POINTS.map((az): Room<ZoneId> => ({ id: `balcony-${az}`, zone: 'upper', level: 'upper', within: 'court', shape: balcony(az).shape, y: RING.up, h: portal(az).up, pad: 0.4, drawn: balcony(az).shape })),
     { id: 'terrace', zone: 'upper', level: 'upper', within: 'court', shape: { k: 'frame', c: C1, r0: MONO.half, r1: BRIDGE.ledge }, y: BRIDGE.y1, pad: 0.3, drawn: { k: 'frame', c: C1, r0: MONO.half, r1: BRIDGE.ledge } },
     { id: 'rim', zone: 'rim', level: 'rim', shape: box(RIM.x0, RIM.z0, RIM.x1, RIM.z1), y: RIM.y },
+    { id: 'rim-lookout', zone: 'rim', level: 'rim', shape: { k: 'poly', p: LOOKOUT.shape.p.map(([x, z]): Pt => [x, z > RIM.z0 ? RIM.z0 + 1.6 : z]) } /* its floor runs a step into the terrace's, so that one can walk from the one to the other */, y: RIM.y, drawn: LOOKOUT.shape },
     { id: 'sanctum', zone: 'sanctum', shape: block(0, MONO.z, MONO.cella), h: MONO.cellaH, within: 'court', drawn: block(0, MONO.z, MONO.half) },
     { id: 'bridge', zone: 'court', shape: box(-MONO.bridge, MONO.z + MONO.half, MONO.bridge, MONO.z + MONO.moatOut * Math.SQRT2 + 1), within: 'court' },
     ...NORTH_ROOMS,
@@ -491,7 +494,7 @@ export const LAYOUT: Layout<ZoneId> = {
     way('balcony-0', 'terrace', [0, C1[1] - BRIDGE.from], [0, C1[1] - BRIDGE.ledge], BRIDGE.w, 4.4, { y: [BRIDGE.y0, BRIDGE.y1] }),
   ],
   stairs: STAIRS,
-  meets: [...WINDOWS.map(({ id }) => ['upper', id] as const), ...FOLDS.map((az) => ['upper', `fold-${az}`] as const), ...OPEN_POINTS.map((az) => ['upper', `balcony-${az}`] as const), ['bridge', 'court'], ['flight', 'stepwell'], ['ledge', 'stepwell'], ['marble', 'dome']],
+  meets: [['rim', 'rim-lookout'], ...WINDOWS.map(({ id }) => ['upper', id] as const), ...FOLDS.map((az) => ['upper', `fold-${az}`] as const), ...OPEN_POINTS.map((az) => ['upper', `balcony-${az}`] as const), ['bridge', 'court'], ['flight', 'stepwell'], ['ledge', 'stepwell'], ['marble', 'dome']],
   solids: [
     // the monolith and its moat; the bridge and the cella are floors of their own
     { in: 'court', shape: { k: 'star', c: C1, r: MONO.moatOut * Math.SQRT2, turns: MONO.moatTurns }, gap: PAD, but: [[{ k: 'star', c: C1, r: MONO.moatIn * Math.SQRT2, turns: MONO.moatTurns }, 0.3]] },
@@ -514,6 +517,7 @@ export const LAYOUT: Layout<ZoneId> = {
   ],
   lands: [
     { zone: 'rim', shape: box(RIM.x0 - 0.5, RIM.z0 - 0.5, RIM.x1 + 0.5, RIM.z1 + 0.5), y: RIM.y, over: RIM.y - 2 },
+    { zone: 'rim', shape: box(LOOKOUT.x - LOOKOUT.half - 0.4, LOOKOUT.z - 0.4, LOOKOUT.x + LOOKOUT.half + 0.4, RIM.z0), y: RIM.y, over: RIM.y - 2 },
     { zone: 'upper', shape: { k: 'ring', c: C1, r0: RING.r0 - 0.5, r1: RING.r1 + 0.8 }, y: RING.up, over: RING.up - 0.9, aloft: true },
     ...WINDOWS.map(({ shape }): Land<ZoneId> => ({ zone: 'upper', shape, y: RING.up, over: RING.up - 0.9, aloft: true })), ...FOLDS.map((az): Land<ZoneId> => ({ zone: 'upper', shape: fold(az).shape, y: RING.up, over: RING.up - 0.9, aloft: true })), ...OPEN_POINTS.map((az): Land<ZoneId> => ({ zone: 'upper', shape: balcony(az).shape, y: RING.up, over: RING.up - 0.9, aloft: true })),
     { zone: 'ring', shape: { k: 'ring', c: C1, r0: 42.2, r1: 50.9 } },

@@ -4,14 +4,14 @@ import { FACES, MAP, onWall, PARTNERS, PLACES, project } from '../../../src/ston
 import { indiaRings } from '../../../src/stone/world/indiaGeometry.ts'
 import { outline } from '../../../src/stone/world/outline.ts'
 import * as P from '../../../src/stone/world/plan.ts'
-import { tunnel } from '../kit/arches.mjs'
 import { corbel } from '../kit/balconies.mjs'
 import { Face, finer, shrineNiche } from '../kit/face.mjs'
 import { floor } from '../kit/floors.mjs'
 import { flat, run, Way, worn } from '../kit/lines.mjs'
-import { lamp, lotus, pillar } from '../kit/pillars.mjs'
+import { lamp } from '../kit/pillars.mjs'
 import { basalt, gold, granite, inlay, marble, paving, sandstone } from '../kit/stone.mjs'
 import { walls } from './courtwall.mjs'
+import { carve as sanctum } from './sanctum.mjs'
 import { tower } from './tower.mjs'
 
 const H = P.mountainY
@@ -30,17 +30,7 @@ export function carve(Z) {
     for (const p of PLACES) { const [x, y] = project(...p.at), tip = onWall(x, y, MAP.relief + 0.055), n = 12, at = (k) => { const a = (k / n) * Math.PI * 2; return onWall(x + Math.cos(a) * 0.042, y + Math.sin(a) * 0.042, MAP.relief - 0.002) }; for (let k = 0; k < n; k++) c.quad(at(k), at(k + 1), tip, tip, gold) } }
   for (const f of P.COURT_FALLS) { c.lathe(f.x, f.z, [[f.r + 0.3, 0], [f.r + 0.3, 0.12], [f.r + 0.1, 0.2], [f.r - 0.1, 0.5], [f.r + 0.12, 0.62], [f.r + 0.12, 0.74], [f.r - 0.08, 0.76], [f.r - 0.16, 0.6], [f.r - 0.3, 0.25], [0, 0.2]], 40, granite, { rad: (a) => 1 + 0.02 * Math.cos(a * 16) }) }
   P.lampsIn('court').forEach((l) => lamp(c, l))
-
-  const s = Z.sanctum, a = M.cella
-  s.plane([-a, 0, M.z + a], [2 * a, 0, 0], [0, 0, -2 * a], granite, 0.35)
-  s.plane([-a, M.cellaH, M.z - a], [2 * a, 0, 0], [0, 0, 2 * a], basalt, 0.5)
-  s.plane([a, 0, M.z + a], [-2 * a, 0, 0], [0, M.cellaH, 0], basalt, 0.4, { holes: [[a - M.doorW, 0, a + M.doorW, M.doorH]] })
-  s.plane([-a, 0, M.z - a], [2 * a, 0, 0], [0, M.cellaH, 0], basalt, 0.35, { holes: [[a - 0.75, 0, a + 0.75, 2.60714]] }); s.leave = (x, y, z) => z < M.z - a - 0.01 && y > 0.02 && Math.abs(y - P.BRIDGE.y1) > 0.01 // the stair behind it is the plan's
-  s.plane([a, 0, M.z - a], [0, 0, 2 * a], [0, M.cellaH, 0], basalt, 0.4)
-  s.plane([-a, 0, M.z + a], [0, 0, -2 * a], [0, M.cellaH, 0], basalt, 0.4)
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) pillar(s, x * (a - 0.45), M.z + z * (a - 0.45), M.cellaH, 0.3, basalt, 0.5)
-  lotus(s, 0, M.cellaH, M.z, 2.2, basalt); lamp(s, P.LAMPS[0]); for (const k of []) s.box(-a + 0.0 + k * 0.5, M.cellaH - 0.35 - 0.0, M.z - a, -a + 0.35 + k * 0.5, M.cellaH, M.z + a, basalt, 0.8, 'x+y-')
-  tunnel(s, -M.doorW - 0.004, M.doorW + 0.004, 0, M.doorH + 0.004, M.z + a, M.z + M.half, 'z', basalt, 0.4)
+  sanctum(Z)
 }
 /** The floor, the moat cut into it, its bed, and the way over it on the south. */
 function water(c) {

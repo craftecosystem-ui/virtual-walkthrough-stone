@@ -14,7 +14,7 @@ import { about } from '../kit/ringed.mjs'
 import { figure, heightOf, vine } from '../kit/scans.mjs'
 import { basalt, gold, granite, inlay, marble, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
-import { medal } from './moon.mjs'
+import { medal } from '../kit/open.mjs'
 
 const g = P.STAR, C = [g.x, g.zc], A = about(C), { on } = A, TOP = g.h, mat = basalt, away = (a, b) => Math.abs(((a - b + 540) % 360) - 180)
 export function carve(Z) {

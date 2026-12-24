@@ -17,7 +17,7 @@ import { about, rib } from '../kit/ringed.mjs'
 import { crag } from '../kit/rock.mjs'
 import { figure, heightOf, SEATED, STANDING_ONES, vine } from '../kit/scans.mjs'
 import { ashlar, basalt, cliff, gold, granite, inlay, land, limestone, paving, sandstone } from '../kit/stone.mjs'
-import { hash } from '../kit/vec.mjs'
+import { hash, smooth } from '../kit/vec.mjs'
 import { boulder } from './rim.mjs'
 
 const W = P.WELL, F = P.FALL, C = P.C2, H = P.mountainY, S = P.WELL_STAIR, w = W.stair, A = about(C), { on, azOf } = A, DEG = Math.PI / 180
@@ -120,7 +120,9 @@ function water(c) {
     c.lathe(0, z, [[1.7, y], [1.7, y + 0.2], [1.5, y + 0.3], [1.35, y + 0.55], [1.75, y + 0.95], [1.62, y + 1.1], [1.2, y + 1.06], [0.9, y + 1.02], [0.05, y + 1.02]], 64, granite, { rad: (a) => 1 + 0.05 * Math.cos(a * 16) })
     for (let k = 0; k < 8; k++) { const a = (k * 45 + 22.5) * DEG; post(c, Math.sin(a) * 6.2, z + Math.cos(a) * 6.2, y, y + 3.1, 0.26, a, k % 4, { seed: k, cap: 0.4, arms: [0.5, 0.35] }) } }
   // boulders the fall brought down, in its basin and beside the stream on the terraces
-  for (const [k, [x, z, r]] of [[-5.6, -187.2, 1.0], [5.9, -187.4, 0.85], [-3.6, -187.9, 0.7], [3.4, -187.7, 0.75], [-7.4, -186.4, 0.8], [7.5, -186.6, 0.7], [-1.9, -188.1, 0.5], [2.0, -188.2, 0.45]].entries()) boulder(c, x, -0.35, z, [r * 1.2, r * 0.95, r], k * 7 + 3, cliff)
+  for (const [k, [x, z, r]] of [[-5.6, -187.2, 1.0], [5.9, -187.4, 0.85], [-3.6, -187.9, 0.7], [3.4, -187.7, 0.75], [-7.4, -186.4, 0.8], [7.5, -186.6, 0.7], [-1.9, -188.1, 0.5], [2.0, -188.2, 0.45]].entries()) boulder(c, x, -0.35, z, [r * 1.2, r * 0.95, r], k * 7 + 3, ashlar)
+  // greater blocks that broke from the cliff: at the feet of the two piers, and on the corners of the ledge, out of the diver's way
+  for (const [k, [x, y, z, r]] of [[-9.5, -0.2, -187.3, 0.95], [9.4, -0.25, -187.1, 1.05], [-8.7, -0.15, -186.2, 0.5], [8.5, 9.35, -186.5, 0.5], [-8.35, 9.3, -186.6, 0.62], [-7.5, 9.4, -186.2, 0.3], [7.7, 9.4, -186.1, 0.28]].entries()) boulder(c, x, y, z, [r * 1.15, r * 1.1, r * 0.95], k * 11 + 40, ashlar)
   for (const s of [-1, 1]) pier(c, s * 7.6, F.z + 1.1, -0.1, F.ledgeY - 1.05, 1.22, 5 + s)
 }
 /* ------------------------------------------------------------------ the mountain over it */
@@ -143,6 +145,10 @@ function ledge(c) {
   shrineNiche(c, back, w, y + 1.0, 1.05, 'mother', { deep: 0.55, seed: 5, frame: 0, gable: false, head: 'cusp' }); for (const [i, q] of [2.1, 5.2, 12.8, 15.4].entries()) { kudu(c, back, q, y + 1.3, 0.62, { seed: i, name: i % 3 ? null : SEATED[i + 1] }) }
   for (const q of [0.3, 3.65, 6.9, 11.1, 14.1, 16.45]) pilaster(c, back, q, y + 0.82, y1 - 0.88, 0.42, 0.16, { kind: 1, seed: q }); for (const f of [walls[0], walls[2]]) { shrineNiche(c, f, f.l / 2, y + 1.15, 0.95, SEATED[f.left[0] > 0 ? 2 : 5], { deep: 0.4, seed: 3, gable: false, head: 'flat' }); for (const q of [0.45, f.l - 0.45]) pilaster(c, f, q, y + 0.82, y1 - 0.88, 0.42, 0.16, { kind: 1, seed: q }) }
   for (const f of walls) f.wall(c, y, y1, ashlar, { step: 1.4, foot: y, head: y + 6.4 })
+  // a carved jamb on either side of its mouth, from the eave below up into the cliff: it closes the wall's end against the broken rock
+  for (const g of [-1, 1]) { const X = w + 0.33, Z = C[1] - Math.sqrt(W.half ** 2 - X * X) - 1.3, f = new Face([X * g - 0.9, Z], [X * g + 0.9, Z]); pilaster(c, f, 0.9, 7.3, y1 + 0.35, 0.74, 1.62, { kind: 2, seed: 8 + g })
+    // and beside it a shelf of stone over the end of the cloister's ceiling
+    const P0 = (x) => [x * g, C[1] - Math.sqrt(36.7 ** 2 - x * x)], [l, r] = g > 0 ? [P0(9.6), P0(12)] : [P0(12), P0(9.6)], k = new Face(l, r); k.block(c, 0, W.h - 0.5, k.l, W.h + 0.13, 1.78, sandstone, { r: 0.03, step: 0.6, rough: 0.014, seed: 4 + g }) }
   floor(c, [[-w, z0], [w, z0], ...arc], [], y1, ashlar, -1); for (const x of [-4.5, 0, 4.5]) lotus(c, x, y1, z0 + 1.9, x ? 0.75 : 1.05, sandstone)
   // the ledge itself and its tongue, with a worn lip all round; under it ribs from the piers to its edge
   const rim = [[w, arc[0][1]], [w, z1], [1.5, z1], [1.1, z2], [-1.1, z2], [-1.5, z1], [-w, z1], [-w, arc[12][1]]], under = y - 1.1, e = 0.42
@@ -154,9 +160,24 @@ function ledge(c) {
 }
 function above(c) {
   const R = W.half, per = 2 * Math.PI * R, az = (s) => -s / R, X = (s) => Math.abs(R * Math.sin(az(s))), north = (s) => Math.cos(az(s)) > 0
-  crag(c, (s, d, y) => { const a = az(s), r = R - d; return [C[0] + r * Math.sin(a), y, C[1] - r * Math.cos(a)] }, 0, per, { y0: 7.5, step: 0.5, seed: 3, closed: true, top: (s) => H(...on(R, az(s) / DEG)), from: (s) => (north(s) && X(s) < F.wide + 0.1 ? F.ledgeY + F.h - 0.05 : north(s) && X(s) < 11.3 ? 7.5 : RISE.last + 0.22), wild: (s) => (north(s) && X(s) < 16 ? 1.25 : 0.62), thick: [0.6, 2.9], cap: { mat: land, deep: (s) => { const y = H(...on(R, az(s) / DEG)); return y < 13 || !north(s) ? 0 : Math.min(9, (y - 13) * 0.45) * (X(s) < F.half + 0.6 ? 0.45 : 1) } } })
+  // beside the fall the wall does not end at the brow: it goes on up the face of the mountain, wherever that stands, so that the cliff of the fall grows out of it
+  const face = new Map(), OUT = 24, up = (s) => { const key = Math.round(s * 1000); let q = face.get(key); if (q) return q; const a = az(s) / DEG, m = []; let t = -1e9; for (let i = 0; i <= OUT * 4; i++) m.push((t = Math.max(t, H(...on(R + i / 4, a))))); let e = 0; while (e < OUT * 4 - 8 && !(m[e] > 25 && m[e + 8] - m[e] < 1.2)) e++; const ok = north(s) && X(s) > 4 && m[14] > m[0] + 2.5; q = { m, foot: m[0], head: ok ? Math.max(m[0], m[e] - 0.4) : m[0], ok }; face.set(key, q); return q }
+  const steps = Math.round(per / 0.5), brink = [1, -1].map((g) => { let w = 0; for (let i = 0; i <= steps; i++) { const s = (per * i) / steps, x = R * Math.sin(az(s)) * g; if (north(s) && x > w && up(s).ok) w = x } return w }), fade = (s) => { const x = R * Math.sin(az(s)), w = brink[x > 0 ? 0 : 1]; return Math.max(0, Math.min(1, (w - Math.abs(x)) / 2.6)) }
+  const head = (s) => { const q = up(s); return q.ok ? q.foot + (q.head - q.foot) * fade(s) ** 0.6 : q.foot }
+  // over the ledge the whole cliff stands a little forward, the fall's part as well as its sides: no line shows where the one becomes the other
+  // and outward it goes under the mountain's skin bed by bed, one reaching three metres further than the next
+  const ends = (s, y) => { const t = y / 2.3 + 0.4 * Math.sin(y), j = Math.floor(t), far = (k) => 0.3 + 3.6 * hash(k * 7.9 + (Math.sin(az(s)) > 0 ? 3 : 40)), u = smooth(0.75, 1, t - j), w = brink[Math.sin(az(s)) > 0 ? 0 : 1] - (far(j) * (1 - u) + far(j + 1) * u); return -1.3 + 3 * smooth(w + 0.9, w, X(s)) }
+  const lies = (s, y) => { const { m, foot, ok } = up(s), near = smooth(-0.2, 2.4, head(s) - y), out = -0.9 * smooth(14, 17.5, y) * near * (north(s) ? smooth(brink[R * Math.sin(az(s)) > 0 ? 0 : 1] + 0.5, brink[R * Math.sin(az(s)) > 0 ? 0 : 1] - 3, X(s)) : 0); if (!ok || y <= foot) return out; let i = 1; while (i < m.length - 1 && m[i] < y) i++; const t = (y - m[i - 1]) / Math.max(1e-6, m[i] - m[i - 1]); return Math.max(out, (i - 1 + Math.max(0, Math.min(1, t))) / 4 - ends(s, y) * near) }
+  // the rock either side of the water hangs over, block by block, each storey broken at places of its own
+  const juts = (s, y) => { if (!north(s) || X(s) > 19 || y < 14.5) return 0; const x = R * Math.sin(az(s)), t = (y + 1.1 * Math.sin(x * 0.31)) / 3.3, j = Math.floor(t), part = (n) => { const i = Math.floor(x / 2.7 + hash(n * 5.3) * 3), h = hash(i * 7.1 + n * 13.7); return h > 0.42 ? 0.35 + 1.5 * (h - 0.42) : 0 }, u = smooth(0.8, 1, t - j); return (part(j) * (1 - u) + part(j + 1) * u) * smooth(4.2, 7.5, X(s)) * smooth(19, 14, X(s)) * smooth(14.5, 17.5, y) * smooth(0.3, 3.2, head(s) - y) }
+  const pale = (s) => { const y = head(s); return y < 13 || !north(s) ? 0 : Math.min(9, (y - 13) * 0.45) * (X(s) < F.half + 0.6 ? 0.45 : 1) + 24 * smooth(9.5, 17, X(s)) * smooth(16, 30, y) }
+  // the river has worn its lip: a notch here, a harder block there, nowhere one level line; to either side it goes over into the brow
+  const mouth = (s) => { const x = R * Math.sin(az(s)); if (!north(s) || X(s) > F.half + 1.4) return null; const cut = (n, wide) => { const t = x / wide + 0.5 * Math.sin(x * 0.8 + n), i = Math.floor(t), u = smooth(0.7, 1, t - i); return hash(i * 5.3 + n) * (1 - u) + hash((i + 1) * 5.3 + n) * u }, k = smooth(F.half + 1.4, F.half - 0.6, X(s)); return [0.5 + k * (1.25 * cut(3, 2.6) + 0.55 * cut(11, 1.1)), 0.35 + k * (0.75 * cut(17, 1.9) - 0.3 * cut(23, 0.9) - 0.1)] }
+  crag(c, (s, d, y) => { const a = az(s), r = R - d + lies(s, y) - juts(s, y); return [C[0] + r * Math.sin(a), y, C[1] - r * Math.cos(a)] }, 0, per, { y0: 7.5, step: 0.5, seed: 3, closed: true, top: head, from: (s) => (north(s) && X(s) < F.wide + 0.1 ? F.ledgeY + F.h - 0.05 : north(s) && X(s) < 11.9 ? 7.5 : RISE.last + 0.22), wild: (s) => (north(s) && X(s) < 16 ? 1.25 : north(s) && X(s) < 26 ? 0.9 : 0.62), thick: [0.6, 2.9], cap: { mat: land, deep: pale }, lip: mouth })
+  // stones too hard for the river, still standing in its lip: the water parts round them
+  for (const [k, [x, y, d, r]] of [[-4.9, 45.5, 0.2, 0.85], [-2.1, 45.5, 0.5, 0.5], [1.2, 45.6, 0.2, 0.66], [3.3, 45.3, 0.7, 0.42], [5.6, 45.45, 0.2, 1.0]].entries()) boulder(c, x, y, F.z - d + 0.6, [r * 1.25, r * 0.8, r], k * 13 + 80, land)
   // kiosks on the brow, where nobody stands
-  for (let k = 0; k < 24; k++) { const a = k * 15; if (a < 26 || a > 334 || (k % 2 && k % 3)) continue; const [x, z] = on(38.4, a); if (H(x, z) > 24) continue; chhatri(c, x, H(x, z) - 0.35, z, k % 3 ? 1.1 : 1.5, sandstone, sandstone, k % 3 ? 4 : 8) }
+  for (let k = 0; k < 24; k++) { const a = k * 15; if (a < 26 || a > 334 || (k % 2 && k % 3)) continue; const [x, z] = on(38.4, a); if (H(x, z) > 18.5) continue; chhatri(c, x, H(x, z) - 0.35, z, k % 3 ? 1.1 : 1.5, sandstone, sandstone, k % 3 ? 4 : 8) }
 }
 /** Somebody sitting in a shallow hollow whose frame hardly stands out: one walks close by. */
 function nook(c, f, q, foot, w, name, mat, seed) {
