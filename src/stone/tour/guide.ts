@@ -95,7 +95,7 @@ function tick(t: number) {
   if (!by(at, foot(p), DRIFT, MUSEUM) && !e.flight) return stray()
   if (!turned) turned = get().still ? (face(e, p.pose[2] * RAD, p.pose[3] * RAD, 1, 99), true) : face(e, p.pose[2] * RAD, p.pose[3] * RAD, dt, 3.2)
   if (e.post.fade < 0.6) return // the eyes are still shut
-  if (said !== g.i) { said = g.i; const w = wordsAt(p, s.pieces, tr()); quiet(); if (getPrefs().voice && getPrefs().sound) { hush = talk(`${w.title}. ${w.text}`, tr().lang, () => { talking = false; spent = Math.max(spent, getPage().guide!.stay - 1.6) }); talking = !!hush } }
+  if (said !== g.i) { said = g.i; const w = wordsAt(p, s.pieces, tr()), q = p.piece && s.pieces.find((k) => k.id === p.piece); quiet(); if (getPrefs().voice && getPrefs().sound) { hush = talk(`${w.title}. ${w.text}`, q ? tr().reads(q.text || q.title) : tr().lang, () => { talking = false; spent = Math.max(spent, getPage().guide!.stay - 1.6) }); talking = !!hush } }
   const next = places[g.i + 1]; if (next && next.zone !== 'rim' && !get().still && spent > 1 && v.body!.onFloor && Math.hypot(v.body!.v.x, v.body!.v.z) < 0.01) { early ??= v.router!.ask(at, foot(next)); early.look(THINK / 2) }
   spent += dt; if (!talking && spent >= g.stay) { if (g.i < places.length - 1) to(g.i + 1); else done() }
 }
