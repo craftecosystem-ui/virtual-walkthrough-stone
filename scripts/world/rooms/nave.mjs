@@ -128,10 +128,10 @@ function rosette(c, f, x, y, r, k, side) {
   const chip = (l, t) => (lost === null ? 0 : soft((l - r * 0.55) / (r * 0.3)) * soft((Math.cos(t - lost) - 0.8) / 0.12))
   if (kind === 0) { const F = new Face(c, (p, q, d) => f.S(x + p * cos - q * sin, y + p * sin + q * cos, d), { marks: 0 }); F.field(-r, -r, r, r, { d: 0.008, n: [12, 12], lift: (p, q) => -0.012 * chip(Math.hypot(p, q), Math.atan2(q, p)), skip: (i, j) => Math.hypot(i - 5.5, j - 5.5) > 7.1, cut: { sheet: 6, deep: 0.45 * low } }); return }
   // the drawn ones have their net round the middle, so that its lines run with the petals and spokes; `m`: how far from the middle of the nearest one, a half at most
-  const petal = (l, m, R) => { const o = Math.cos(m * Math.PI), end = R * (0.74 + 0.26 * Math.sqrt(o)); return soft((end - l) / 0.03) * (0.15 + 0.85 * soft(o * 1.5)) * (0.55 + (0.45 * l) / R) }, off = (t, turn) => Math.abs(((t * 4) / Math.PI + turn + 80.5) % 1 - 0.5)
+  const petal = (l, m, R) => { const o = Math.cos(m * Math.PI), end = R * (0.8 + 0.2 * o); return soft((end - l) / 0.04) * (0.15 + 0.85 * soft(o * 1.5)) * (0.55 + (0.45 * l) / R) }, off = (t, turn) => Math.abs(((t * 4) / Math.PI + turn + 80.5) % 1 - 0.5)
   const lotus = (l, t) => Math.max(0.022 * petal(l, off(t, 0), r), 0.036 * petal(l, off(t, 0.5), r * 0.64), boss(l, r * 0.2, 0.04)), wheel = (l, t) => Math.max(boss(l, r * 0.24, 0.04), 0.026 * soft(1.7 - Math.abs(l - r * 0.86) / (r * 0.08)), 0.022 * soft(1.6 - off(t, 0) / 0.13) * soft((r * 0.9 - l) / 0.02))
   const F = new Face(c, (p, l, d) => f.S(x + l * Math.cos(by - p), y + l * Math.sin(by - p), d), { marks: 0 }), form = kind === 1 ? lotus : wheel
-  F.field(0, 0.003, Math.PI * 2, r * 1.06, { d: 0.008, n: [96, 13], lift: (p, l) => { const gone = chip(l, p); return form(l, p) * low * (1 - gone) - 0.012 * gone } })
+  F.field(0, 0.003, Math.PI * 2, r * 1.06, { d: 0.008, n: [96, kind === 1 ? 20 : 13], lift: (p, l) => { const gone = chip(l, p); return form(l, p) * low * (1 - gone) - 0.012 * gone } })
 }
 /** A shell behind a head, drawn and not from a scan: seven shallow flutes that widen and rise to a scalloped edge. How far it lifts the ground at a, b. */
 const shell = (x, y, r) => (a, b) => { const p = a - x, q = b - y, l = Math.hypot(p, q), t = Math.atan2(q, p), soft = (v, w) => { const u = Math.max(0, Math.min(1, v / w)); return u * u * (3 - 2 * u) }; if (q <= 0) return 0; const flute = 1 - Math.cos(7 * t) ** 4, edge = r * (0.93 + 0.07 * flute); return soft(edge - l, 0.06) * soft(q, 0.05) * (0.012 + 0.03 * (l / r) * flute) }
