@@ -324,7 +324,9 @@ jobs:
       - run: |
           if [ -d parts/corners ]; then rm -f $(node -p "Object.values(require('./public/world/manifest.json').chunks).map((c) => 'public/world/' + c.file).join(' ')"); cp -R parts/corners/. public/world/; fi
           if [ -f parts/manifest.json ]; then mkdir parts/part-one; mv parts/*.* parts/part-one/; fi # a single artifact comes without its folder
-          npx tsx scripts/world/light.mjs --gather parts/part-* && npx tsx scripts/world/settle.mjs && npx tsx scripts/world/stand.mjs
+          npx tsx scripts/world/light.mjs --gather parts/part-*
+          npx tsx scripts/world/settle.mjs
+          npx tsx scripts/world/stand.mjs
           if [ -d parts/walls ]; then npx tsx scripts/world/collide.mjs --same parts/walls && cp parts/walls/touch.bin public/world/; else NODE_OPTIONS=--max-old-space-size=11000 npx tsx scripts/world/collide.mjs; fi
       - if: ${{ contains(github.ref_name, 'gather') }}
         env: { GH_TOKEN: '${{ github.token }}' }
@@ -381,7 +383,7 @@ jobs:
 
   look:
     needs: bake
-    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'shade') && !contains(github.ref_name, 'layers') && !contains(github.ref_name, 'lots') && !contains(github.ref_name, 'sees') && !contains(github.ref_name, 'filled') && !contains(github.ref_name, 'jumps') && !contains(github.ref_name, 'who-') && !contains(github.ref_name, 'waste') && !contains(github.ref_name, 'voids') && !contains(github.ref_name, 'finer') && !contains(github.ref_name, 'spots') && !contains(github.ref_name, 'chips') && !contains(github.ref_name, 'dark') && !contains(github.ref_name, 'fro') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'versus') && !contains(github.ref_name, 'where') && !contains(github.ref_name, 'unseen') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'sizes') && !contains(github.ref_name, 'few') && !contains(github.ref_name, 'places') && !contains(github.ref_name, 'weigh') && !contains(github.ref_name, 'steps') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'shade') && !contains(github.ref_name, 'layers') && !contains(github.ref_name, 'lots') && !contains(github.ref_name, 'sees') && !contains(github.ref_name, 'filled') && !contains(github.ref_name, 'jumps') && !contains(github.ref_name, 'who-') && !contains(github.ref_name, 'waste') && !contains(github.ref_name, 'voids') && !contains(github.ref_name, 'finer') && !contains(github.ref_name, 'whose') && !contains(github.ref_name, 'spots') && !contains(github.ref_name, 'chips') && !contains(github.ref_name, 'dark') && !contains(github.ref_name, 'fro') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'versus') && !contains(github.ref_name, 'where') && !contains(github.ref_name, 'unseen') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'sizes') && !contains(github.ref_name, 'few') && !contains(github.ref_name, 'places') && !contains(github.ref_name, 'weigh') && !contains(github.ref_name, 'steps') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
     name: ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 90
@@ -956,6 +958,24 @@ jobs:
       - run: npm ci
       - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/
       - run: while read -r t v; do npx tsx scripts/look/who.mjs "out/who-$t.json" "$t" $v; done < scripts/look/who.txt
+
+  # "whose-veil": whose stone the points are that differ when rooms behind walls are left out; the places and the seed in scripts/look/whose.txt, a line for each level
+  whose:
+    if: ${{ contains(github.ref_name, 'whose-veil') }}
+    name: whose stone is missed
+    runs-on: macos-15
+    timeout-minutes: 60
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome, LOAD_MS: '1500000', GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: gh run download "$(cat .github/light-table)" -n bare -D public/world && gh run download "$(cat .github/light-table)" -n sight -D public/world
+      - run: while read -r t seed l; do ONLY="$l" npx tsx scripts/look/unseen.mjs "out/$t" "$t" 400 "$seed" || true; done < scripts/look/whose.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: whose, path: out, if-no-files-found: ignore, retention-days: 7 }
 
   # "chips", with "again": what the graphics chip holds in every room after a walk through them all, here and in the museum that is live
   chips:

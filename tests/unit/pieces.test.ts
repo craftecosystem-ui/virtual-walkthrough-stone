@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+// @ts-expect-error a plain script of the bakers
 import { rimOf } from '../../scripts/world/pieces.mjs'
 
 test('the rim of a patch is what only one of its faces touches, however often a corner is written down', () => {
