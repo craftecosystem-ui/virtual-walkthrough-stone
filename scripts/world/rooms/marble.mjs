@@ -102,15 +102,19 @@ function outer(c) {
 /** A narrow stretch: slabs, one flower at the foot, a tall sunk panel. */
 function plain(f, a, b, k) {
   const x = (a + b) / 2, w = b - a, hw = Math.min(0.75, w / 2 - 0.28); f.sweep([[a, 0], [b, 0]], PLINTH); f.sweep([[a, TOP], [b, TOP]], LEDGE); if (hw < 0.2) return f.slabs(a, 0, b, 9.3, { seed: k * 3 })
-  const q = [x - hw, 0.75, x + hw, 6.4]; f.slabs(a, 0, b, 9.3, { seed: k * 3, holes: [q] }); f.slabs(q[0] - 0.01, q[1] - 0.01, q[2] + 0.01, q[3] + 0.01, { d: -0.1, seed: k * 9 }); f.sweep(box(...q).reverse(), worn([[0, -0.11], [0, -0.01], [0.02, 0.03], [0.06, 0.03], [0.08, -0.012]], 0.01), { closed: true })
-  const g = new Face(f.c, (p, r, d) => f.S(p, r, d - 0.1), { mat: marble }), i = Math.min(0.9, 2 * hw - 0.16); iris(g, x, 0.86, i, k); const A = foiled({ x, w: 2 * hw - 0.14, y0: 0.86 + i * 2.32 + 0.25, spring: 6.3 - hw * 1.3, rise: hw * 1.1, foils: 7, deep: 0.09, fine: 4 }); g.sweep(A, worn([[-0.05, -0.012], [-0.04, 0.03], [0, 0.04], [0.03, 0.04], [0.05, -0.012]], 0.008))
+  const q = [x - hw, 0.75, x + hw, 6.4]; f.slabs(a, 0, b, 9.3, { seed: k * 3, holes: [q] }); const i = Math.min(0.9, 2 * hw - 0.16), foot = 0.86 + i * 2.32 + 0.25, tall = Math.min(2.05, 6.3 - hw * 0.75 - foot - 0.22), half = tall / 7.2, grown = [x - half, foot + 0.1, x + half, foot + 0.1 + tall]
+  f.slabs(q[0] - 0.01, q[1] - 0.01, q[2] + 0.01, q[3] + 0.01, { d: -0.1, seed: k * 9, holes: [grown] }); f.field(...grown, { d: -0.1, mat: inlay, step: 1, cut: { sheet: 34, u0: k % 2 ? 0.5 : 0, u1: k % 2 ? 1 : 0.5 } }) // a lily or an iris grown up in the arch, in coloured stone
+  f.sweep(box(...q).reverse(), worn([[0, -0.11], [0, -0.01], [0.02, 0.03], [0.06, 0.03], [0.08, -0.012]], 0.01), { closed: true })
+  const g = new Face(f.c, (p, r, d) => f.S(p, r, d - 0.1), { mat: marble }); iris(g, x, 0.86, i, k); const A = foiled({ x, w: 2 * hw - 0.14, y0: foot, spring: 6.3 - hw * 1.3, rise: hw * 1.1, foils: 7, deep: 0.09, fine: 4 }); g.sweep(A, worn([[-0.05, -0.012], [-0.04, 0.03], [0, 0.04], [0.03, 0.04], [0.05, -0.012]], 0.008))
 }
 function inner(c) {
   const r = G.r0, f = bent(c, r, -1), x = (az) => along(r, az), off = Math.asin(3 / r) / RAD, m = 270, HIGH = front.h, at = [250, 255.5, 259.5, 263.5, m - off - 0.02, m + off + 0.02, ...Array.from({ length: 7 }, (_, k) => 276.75 + k * 3.5), G.a1]
   at.slice(1).forEach((az, k) => {
     const p = x(at[k]) - (k ? 0 : 0.02), q = x(az) + (k === at.length - 2 ? 0.02 : 0), w = q - p; if (k && k !== 4 && k !== 5) column(f, p, 0.02, TOP + 0.03)
     if (k === 4) { f.slabs(p, HIGH, q, 9.3, { seed: 77 }); f.sweep([[p, 0], [p, HIGH], [q, HIGH], [q, 0]], worn([[0, -0.025], [0, 0.03], [0.02, 0.05], [0.05, 0.05], [0.065, 0.02], [0.3, 0.02], [0.32, 0.07], [0.38, 0.09], [0.43, 0.09], [0.46, -0.012]], 0.01), { cut: { band: 'creeper', from: 0.07, to: 0.295 }, step: 0.9 }); const X = (p + q) / 2; for (let i = -2; i <= 2; i++) iris(f, X + i * 1.12, HIGH + 0.6, 0.7, i + 2) ; return }
-    if (w > 3) bay(f, (p + q) / 2, w, k + 1); else plain(f, p, q, k)
+    // beside the great door a hand of plain stone, or the bay's frame would lie in the door's
+    const lo = k === 5 ? 0.3 : 0, hi = k === 3 ? 0.3 : 0; if (lo || hi) { const [e, g] = lo ? [p, p + lo] : [q - hi, q]; f.slabs(e, 0, g, 9.3, { seed: 91 + k }); f.sweep([[e, TOP], [g, TOP]], LEDGE) }
+    if (w > 3) bay(f, (p + lo + q - hi) / 2, w - lo - hi, k + 1); else plain(f, p + lo, q - hi, k)
   }); crown(f, x(G.a0) - 0.02, x(G.a1) + 0.02)
 }
 
@@ -173,7 +177,7 @@ function roundBay(f, x, w, k) { bay(f, x, w, k % 2 ? (k % 4 === 1 ? 2 : 0) : 1, 
 
 /** The dome stands clear of the line the plan asks for; six rows of leaves hang in from it, their points free, each row over the next one down. */
 function dome(c) {
-  const OUT = 0.64, up = (e) => [(R + OUT) * Math.cos(e), G.h + (0.8 * R + OUT) * Math.sin(e)], S = (a, e, d) => { const [r, y] = up(e), n = [Math.cos(e) / (R + OUT), Math.sin(e) / (0.8 * R + OUT)], l = Math.hypot(...n), q = r - (n[0] / l) * d; const p = [q * Math.sin(a), q * Math.cos(a)], o = Math.max(0, p[0] * NEAR[0] + p[1] * NEAR[1] - 9.97) /* the hall’s end wall stands there */; return [D[0] + p[0] - o * NEAR[0], y - (n[1] / l) * d, D[1] + p[1] - o * NEAR[1]] }, NEAR = [-0.5, Math.sqrt(3) / 2], EYE = 1.5
+  const OUT = 0.64, up = (e) => [(R + OUT) * Math.cos(e), G.h + (0.8 * R + OUT) * Math.sin(e)], S = (a, e, d) => { const [r, y] = up(e), n = [Math.cos(e) / (R + OUT), Math.sin(e) / (0.8 * R + OUT)], l = Math.hypot(...n), q = r - (n[0] / l) * d; const p = [q * Math.sin(a), q * Math.cos(a)], o = Math.max(0, p[0] * NEAR[0] + p[1] * NEAR[1] - 9.97 + Math.min(0.06, Math.max(0, d) * 0.2)) /* the hall’s end wall stands there; what stands out from the dome stays before it */; return [D[0] + p[0] - o * NEAR[0], y - (n[1] / l) * d, D[1] + p[1] - o * NEAR[1]] }, NEAR = [-0.5, Math.sqrt(3) / 2], EYE = 1.5
   c.patch((u, v) => S(u * 2 * Math.PI, EYE * v, 0), 96, 26, marble, { flip: hand({ ways: (a, b) => { const e = 1e-3, w = (p, q) => p.map((x, i) => x - q[i]); return [w(S(a + e, b, 0), S(a, b, 0)), w(S(a, b + e, 0), S(a, b, 0)), w(S(a, b, e), S(a, b, 0))] } }, 0, 0.3) })
   c.patch((u, v) => { const p = S(u * 2 * Math.PI, 0, (OUT + 0.02) * (1 - v)); return [p[0], G.h + 0.1, p[2]] }, 96, 1, marble, { normal: () => [0, 1, 0] })
   const F = new Face(c, (a, b, d) => S(a / R, b, d), { mat: marble })
