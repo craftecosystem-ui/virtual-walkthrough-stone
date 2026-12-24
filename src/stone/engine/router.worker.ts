@@ -2,6 +2,7 @@
  * Finds the ways away from the frame loop: the same search over the same stone (world/way.ts), with the thread to itself. While nobody asks it
  * gets to know the floor round the visitor, so that the next search is short. In: Asked. Out: Said.
  */
+import './worker-window'
 import { openCollider, type Post } from '../world/collide'
 import { Way, type Route, type Spot } from '../world/way'
 
