@@ -483,12 +483,16 @@ jobs:
           npx tsx scripts/look/versus.mjs out/now.json ${{ matrix.tier }} parts
           (cd ../live && npx tsx scripts/look/versus.mjs "$GITHUB_WORKSPACE/out/live2.json" ${{ matrix.tier }})
           npx tsx scripts/look/versus.mjs --table out/live.json out/now.json out/live2.json
-      - if: matrix.what == 'where'
-        run: npx tsx scripts/look/where.mjs out ${{ matrix.tier }}
       - if: matrix.what == 'where' && always()
         run: |
-          mkdir -p out && git worktree add ../live origin/main && ln -s "$PWD/node_modules" ../live/node_modules && cp scripts/look/chip*.mjs scripts/look/browser.mjs ../live/scripts/look/
+          mkdir -p out && git worktree add ../live origin/main && ln -s "$PWD/node_modules" ../live/node_modules && cp scripts/look/chip*.mjs scripts/look/why.mjs scripts/look/browser.mjs ../live/scripts/look/
           npx tsx scripts/look/chip.mjs out/chip.json ${{ matrix.tier }}; (cd ../live && npx tsx scripts/look/chip.mjs "$GITHUB_WORKSPACE/out/chip-live.json" ${{ matrix.tier }})
+      - if: matrix.what == 'where' && always()
+        run: |
+          (cd ../live && npx tsx scripts/look/why.mjs "$GITHUB_WORKSPACE/out/why-live.json" ${{ matrix.tier }}); npx tsx scripts/look/why.mjs out/why.json ${{ matrix.tier }}
+      - if: matrix.what == 'where' && always()
+        env: { LOAD_MS: '1500000' }
+        run: npx tsx scripts/look/where.mjs out ${{ matrix.tier }}
       - if: matrix.what == 'unseen'
         run: npx tsx scripts/look/unseen.mjs out ${{ matrix.tier }} ${{ matrix.tier == 'low' && 1200 || 400 }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
