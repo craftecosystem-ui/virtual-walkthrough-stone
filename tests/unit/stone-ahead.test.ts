@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ahead, allowed, DUE, due, levelled, rings, shown, SIGHT, stands } from '../../src/stone/engine/ahead'
+import { ahead, allowed, DUE, due, expected, levelled, rings, shown, SIGHT, stands } from '../../src/stone/engine/ahead'
 import { PIECES } from '../../src/stone/world/collection'
 import { SEES, SLOT_BY_ID, ZONES } from '../../src/stone/world/plan'
 
@@ -24,6 +24,8 @@ test('wherever one is set down, the picture waits only for works that may be fet
     const d = Math.hypot(s.x - z.arrive[0], s.z - z.arrive[1]); if (due(s.zone, d, ZONES.map((q) => q.id), rooms)) { waited++; assert.ok(allowed(s.zone, d, rooms), `${p.id} is waited for in ${z.id}, ${d.toFixed(0)} m away, and never fetched`) }
   }
   assert.ok(waited > 100); assert.ok(DUE < SIGHT)
+  // whoever goes to a long room is not set down before the figure at its far end stands; next door the nearer works are enough
+  assert.ok(expected('nave', 49, 'nave')); assert.ok(!expected('nave', 49, 'court')); assert.ok(expected('nave', 44, 'court')); assert.ok(!expected('court', SIGHT, 'court'))
 })
 
 test('the craftspeople set out as soon as one turns towards their door, and not when one turns away', async () => {
