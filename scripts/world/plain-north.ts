@@ -101,6 +101,7 @@ export function north({ cut, put, SKY, KIND }: Tools) {
     })
   }
   for (const b of P.BEDS) put('quarry', P.bedShape(b), 0, b.h)
+  for (const a of P.CELLS) put('cells', { k: 'strip', p: on2(P.CELL.shelf, a), q: on2(P.CELL.r1 + 0.1, a), w: P.CELL.w + 0.1 }, 0, P.CELL.shelfH)
   put('lotus', disc(...P.LOTUS.c, P.LOTUS.flower), -1, 0.35, KIND.bridge); put('lotus', disc(...P.LOTUS.c, 0.5), 0.35, 0.75, KIND.bridge)
   for (const t of P.TREES) { put(t.zone, disc(t.x, t.z, 0.72), 0, 0.42); put(t.zone, disc(t.x, t.z, 0.2), 0.42, 3) }
   void block

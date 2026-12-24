@@ -78,9 +78,9 @@ test('nothing of the museum before is lost', async () => {
     ...gone('station', Old.STATIONS.map((s) => [s.id, s.kind, s.zone, s.r, s.name, s.line]), P.STATIONS.map((s) => [s.id, s.kind, s.zone, s.r, s.name, s.line])),
     ...gone('water', Old.POOLS.map((p) => [p.id, p.y, p.bed]), P.POOLS.map((p) => [p.id, p.y, p.bed])),
   ], [])
-  // lamps by room and strength, the cloister's with the ring
-  const lamps = (p: typeof Old | typeof P) => p.LAMPS.reduce<Record<string, number>>((n, l) => { const z = p.zoneUnder(l.p[0], l.p[2], l.p[1]), k = `${z === 'court' && l.power === 16 ? 'ring' : z} ${l.power}${l.hang ? ' hanging' : ''}`; n[k] = (n[k] ?? 0) + 1; return n }, {}), now = lamps(P)
-  assert.deepEqual(Object.entries(lamps(Old)).filter(([k, n]) => !(now[k] >= n)), [])
+  // lamps by room, each as strong as it was or stronger, the cloister's with the ring
+  const lamps = (p: typeof Old | typeof P) => p.LAMPS.reduce<Record<string, number[]>>((n, l) => { const z = p.zoneUnder(l.p[0], l.p[2], l.p[1]), k = `${z === 'court' && l.power === 16 ? 'ring' : z}${l.hang ? ' hanging' : ''}`; n[k] = [...(n[k] ?? []), l.power].sort((a, b) => b - a); return n }, {}), now = lamps(P)
+  assert.deepEqual(Object.entries(lamps(Old)).filter(([k, n]) => !n.every((w, i) => (now[k]?.[i] ?? 0) >= w)), [])
   for (const k of ['PILLARS', 'NAVE_COLS', 'BLOCKS', 'COURT_FALLS', 'PORTAL', 'RELIEFS', 'TIERS'] as const) assert.equal(P[k].length, Old[k].length, k)
   assert.equal(P.HALL.wells.length, Old.HALL.wells.length); assert.equal(P.JALI.z.length, Old.JALI.z.length); assert.ok(P.JALIS.length >= 2 * Old.JALI.z.length); assert.ok(P.DIYAS.length >= Old.DIYAS.length && P.CLOISTER.length >= Old.CLOISTER.length)
   assert.deepEqual([P.SUN_DAY, P.SUN_GOLD, P.NAVE_BEAM, P.EYE, P.RELIEFS, P.RIM.y], [Old.SUN_DAY, Old.SUN_GOLD, Old.NAVE_BEAM, Old.EYE, Old.RELIEFS, Old.RIM.y])

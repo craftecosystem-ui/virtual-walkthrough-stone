@@ -8,7 +8,7 @@ import { round, run, worn } from '../kit/lines.mjs'
 import { court, frames, medal, pedestal, rock } from '../kit/open.mjs'
 import { vine } from '../kit/scans.mjs'
 import { frame, reveal, screen } from '../kit/screens.mjs'
-import { basalt, inlay, limestone, marble, paving } from '../kit/stone.mjs'
+import { granite, limestone, marble, paving } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
 
 const [cx, cz] = P.CH, J = P.JALI, mat = limestone, TOP = 7.9, HIGH = 9.4, ROW = { y0: J.y0, y1: J.y1, eave: 6.75 }
@@ -20,7 +20,7 @@ export function carve(Z) {
     const a = FROM + STEP * (k + 0.5), M = 33.95, m = on(M, a), t = [Math.cos((a * Math.PI) / 180), Math.sin((a * Math.PI) / 180)], u = [t[1], -t[0]], disc = (r, n = 48) => [...Array(n)].map((_, i) => { const q = (i / n) * 2 * Math.PI, x = r * Math.sin(q), z = r * Math.cos(q); return [m[0] + t[0] * x + u[0] * z, m[1] + t[1] * x + u[1] * z] })
     // the lit part: one half of the edge, and back along the line between day and night, an ellipse
     const phase = (k + 0.5) / NIGHTS, grow = phase < 0.5, e = -Math.cos(phase * 2 * Math.PI), r = 1.02, lit = [...Array(49)].map((_, i) => { const q = (i / 24) * Math.PI, z = r * Math.cos(q), x = i <= 24 ? r * Math.sin(q) : -e * r * Math.abs(Math.sin(q)); return [m[0] + (grow ? 1 : -1) * t[0] * x + u[0] * z, m[1] + (grow ? 1 : -1) * t[1] * x + u[1] * z] }).slice(0, 48)
-    const g = (0.13 / M) * (180 / Math.PI); return { p: field(31.35, 36.35, a + STEP / 2 + g, a - STEP / 2 - g), mat: marble, slabs: true, in: [{ p: disc(1.36), mat: limestone, in: [{ p: disc(1.2), mat: basalt, in: [{ p: lit, mat: inlay }] }] }] }
+    const g = (0.13 / M) * (180 / Math.PI); return { p: field(31.35, 36.35, a + STEP / 2 + g, a - STEP / 2 - g), mat: marble, slabs: true, in: [{ p: disc(1.36), mat: limestone, in: [{ p: disc(1.2), mat: granite, in: [{ p: lit, mat: marble }] }] }] }
   })
   const { W } = court(c, 'moon', { inlays: [{ p: field(31.1, 36.6, FROM + 0.4, FROM - 86 - 0.4, 60), mat: limestone, slabs: true, in: nights }], y1: HIGH, piece: 3.35, stone: marble, line: paving, bench: mat, marks: P.JALIS.filter((j) => j.az < 0).map((j) => ({ at: on(R, j.az), w: 2 * J.half + 0.5, jali: j })) })
   const drum = (f) => Math.hypot(f.mid[0] - cx, f.mid[1] - cz) < R + 1.5, outer = (f) => !drum(f), n = W.pieces.length
@@ -47,7 +47,7 @@ export function carve(Z) {
     if (l < 2.4) continue
     if (k % 5 === 2) { shrineNiche(c, f, m, 1.35, 1.25, ['half', 'mother', 'dancer-g', 'harihara', 'vishnu'][(k * 3) % 5], { deep: 0.7, seed: k, mat, frame: 3, head: 'flat' }); continue }
     // a smooth field sunk by a hand between two creepers, and in its middle a lotus as wide as one's arms
-    const a = 0.62, b = l - 0.62, y0 = 1.3, y1 = 5.7; for (const [i, [w, d]] of [[0, 0.09], [0.16, 0.05]].entries()) { const o = { r: 0.012, step: 1, seed: k + i }; f.block(c, a + w, y0 + w, a + w + 0.16, y1 - w, d, mat, o); f.block(c, b - w - 0.16, y0 + w, b - w, y1 - w, d, mat, o); f.block(c, a + w, y1 - w - 0.16, b - w, y1 - w, d + 0.004, mat, o); f.block(c, a + w, y0 + w, b - w, y0 + w + 0.16, d + 0.004, mat, o) }
+    const a = 0.62, b = l - 0.62, y0 = 1.3, y1 = 5.7; for (const [i, [w, d]] of [[0, 0.09], [0.16, 0.05]].entries()) { const o = { r: 0.012, step: 1, seed: k + i }; f.block(c, a + w, y0 + w, a + w + 0.16, y1 - w, d, mat, o); f.block(c, b - w - 0.16, y0 + w, b - w, y1 - w, d, mat, o); f.block(c, a + w + 0.004, y1 - w - 0.16, b - w - 0.004, y1 - w - 0.004, d + 0.004, mat, o); f.block(c, a + w + 0.004, y0 + w + 0.004, b - w - 0.004, y0 + w + 0.16, d + 0.004, mat, o) }
     if (k % 5 === 0 || k % 5 === 4) medal(c, f, m, 3.7, k % 5 ? 0.72 : 0.92, k, mat); else for (const s of [-1, 1]) vine(c, f, m + s * 0.42, 1.8, 5.2, 0.26, 0, s > 0 ? 'vine-a' : 'vine-b', mat, hash(k + s))
   }
   frames(c, W, (d) => { const o = d.a === 'moon' ? d.b : d.a; return { mat, near: true, ...{ hall: { k: 7, big: 1.3, crown: 9, lord: 'uma' }, ring: { k: 0, crown: 9, lord: 'yogini' }, dome: { k: 4, crown: 0, lord: 'teacher' }, star: { k: 1, crown: 1, lord: 'earth' } }[o] } })

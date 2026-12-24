@@ -23,6 +23,7 @@ export function lamp(c, l) {
     c.patch((_, v, i, j) => { const [a, y] = line[j], p = line[Math.max(0, j - 1)], q = line[Math.min(5, j + 1)], t = Math.hypot(q[0] - p[0], q[1] - p[1]), N = [-(q[1] - p[1]) / t, (q[0] - p[0]) / t], w = (i / 8) * Math.PI * 2, s = r[j] * Math.sin(w), k = r[j] * Math.cos(w), b = a + N[0] * k; return [x + D[0] * b - D[1] * s, y + N[1] * k, z + D[1] * b + D[0] * s] }, 8, 5, gold)
     return c.lathe(x, z, [[0.03, Y - 0.34], [0.06, Y - 0.3], [0.04, Y - 0.26], [0.12, Y - 0.22], [0.19, Y - 0.1], [0.17, Y - 0.07], [0.02, Y - 0.14]], 14, gold)
   }
+  if (!l.hang && Y < 0.9) return c.lathe(x, z, [[0.17, 0], [0.16, 0.04], [0.08, 0.09], [0.055, 0.15], [0.09, Y - 0.32], [0.17, Y - 0.23], [0.22, Y - 0.1], [0.2, Y - 0.07], [0.02, Y - 0.14]], 20, gold) // a low bowl on its foot
   if (!l.hang) return c.lathe(x, z, [[0.2, 0], [0.16, 0.35], [0.05, 0.5], [0.05, Y - 0.82], [0.09, Y - 0.74], [0.045, Y - 0.67], [0.05, Y - 0.28], [0.12, Y - 0.22], [0.19, Y - 0.1], [0.17, Y - 0.07], [0.02, Y - 0.14]], 14, gold)
   c.lathe(x, z, [[0.012, l.hang], [0.012, Y + 0.9], [0.09, Y + 0.8], [0.03, Y + 0.65], [0.16, Y + 0.35], [0.22, Y + 0.1], [0.12, Y - 0.12], [0.05, Y - 0.35], [0.005, Y - 0.6]], 16, gold, { flip: true })
   const R = P.CHANDELIER_R; for (const dy of [-0.16]) c.patch((u, v) => { const a = u * Math.PI * 2, b = v * Math.PI * 2; return [x + Math.sin(a) * (R + 0.035 * Math.cos(b)), Y + dy + 0.035 * Math.sin(b), z + Math.cos(a) * (R + 0.035 * Math.cos(b))] }, 48, 6, gold)

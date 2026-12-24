@@ -60,7 +60,8 @@ export async function stones({ skin = true } = {}) {
       const m = [0, 2].map((k) => (q[0][k] + q[1][k] + q[2][k]) / 3), y = q[0][1], cell = (x, z) => `${Math.floor(x)},${Math.floor(z)},${Math.round(y * 50)}`, tests = [m, ...q.map((p) => [p[0] * 0.8 + m[0] * 0.2, p[2] * 0.8 + m[1] * 0.2])]
       const under = Math.max(...tests.map(([x, z]) => (laid.get(cell(x, z)) ?? []).filter((r) => { const s = [0, 1, 2].map((k) => { const u = r[k], v = r[(k + 1) % 3]; return (v[0] - u[0]) * (z - u[2]) - (v[2] - u[2]) * (x - u[0]) }); return s.every((v) => v > 1e-6) || s.every((v) => v < -1e-6) }).length))
       const own = q.map((p) => [...p]); for (let x = Math.floor(Math.min(...q.map((p) => p[0]))); x <= Math.max(...q.map((p) => p[0])); x++) for (let z = Math.floor(Math.min(...q.map((p) => p[2]))); z <= Math.max(...q.map((p) => p[2])); z++) { const k = cell(x, z); laid.set(k, [...(laid.get(k) ?? []), own]) }
-      if (under) for (const p of q) p[1] -= 0.003 * under
+      const low = under + (plain.has(zone) ? 0 : zone === 'upper' ? 2 : 1) // and under the floor a carved room has laid itself
+      if (low) for (const p of q) p[1] -= 0.003 * low
     }
     const c = Z[zone] ?? (Z[zone] = new Chunk(zone)); if (globalThis.TRACE_STONE && !by.has(zone)) (c.from ??= []).push([c.i.length, ['the plan']]); const m = (OF[zone] ?? [1, 4])[V.kind[t] === KIND.floor ? 1 : 0]; let seen = by.get(zone); if (!seen) by.set(zone, (seen = new Map()))
     // points that lie together and face one way are one point: they share one light, and no tile shows
