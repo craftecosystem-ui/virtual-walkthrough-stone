@@ -22,5 +22,7 @@ if (fs.existsSync(CUTS)) for (const s of JSON.parse(fs.readFileSync(CUTS, 'utf8'
   const rooms = [...said.matchAll(/\(([^)]*)\)/g)].flatMap((m) => m[1].split(/,\s*/)).map((n) => NAMED[n]).filter(Boolean); if (!rooms.length) continue
   const o = (out[s.piece] ??= { title: s.title, author: s.scan, license: s.licence, url: s.source, pieces: [], rooms: [] }); o.pieces.push(`sheet ${sheet}`); for (const r of rooms) if (!o.rooms.includes(r)) o.rooms.push(r)
 }
+// a figure cut free by itself, on no sheet (kit/dancer.mjs)
+for (const [name, work, room] of [['dancer', 'column-base', 'workshop']]) { const s = SOURCES[work], o = (out[work] ??= { title: s.title, author: s.author, license: s.license, url: s.url, pieces: [], rooms: [] }); o.pieces.push(name); if (!o.rooms.includes(room)) o.rooms.push(room) }
 const sorted = Object.fromEntries(Object.keys(out).sort().map((k) => [k, { ...out[k], pieces: out[k].pieces.sort(), rooms: out[k].rooms.sort() }]))
 fs.writeFileSync(path.join(here, '../../src/stone/world/carving.json'), JSON.stringify(sorted, null, 1) + '\n'); for (const [k, o] of Object.entries(sorted)) console.log(k, o.license, o.pieces.join(), '|', o.rooms.join())

@@ -13,12 +13,13 @@ import { floor as laid } from '../kit/floors.mjs'
 import { near } from '../kit/near.mjs'
 import { patternWall } from '../kit/pattern.mjs'
 import { threshold } from '../kit/ways.mjs'
-import { emerging, lifts } from '../kit/lifts.mjs'
+import { dancer } from '../kit/dancer.mjs'
+import { lifts } from '../kit/lifts.mjs'
 import { block, chips, quarried, wedged } from '../kit/quarry.mjs'
 import { basalt, gold, limestone, marble, paving, sandstone } from '../kit/stone.mjs'
 import { box, Face, foiled, settle, worn } from '../kit/surface.mjs'
 import { dust, kit, saw, stages } from '../kit/tools.mjs'
-import { hash } from '../kit/vec.mjs'
+import { hash, smooth } from '../kit/vec.mjs'
 
 const S = P.SIDE, at = (x, z) => P.inWing('workshop', x, -z), H = (x, z) => P.mountainY(...at(x, z)), top = (x, z) => P.quarryTop(x, -z), DEEP = 0.5, rock = sandstone, SIDES = [-1, 1]
 /** The room's outline, the way the plan draws it, as [x, z], with the room to the left of each side's way. */
@@ -78,10 +79,10 @@ function walls(c) {
     if (along && Math.sign(e.p[1]) === Math.sign(WAY.z)) { const a = (WAY.x - e.p[0]) / e.t[0]; if (a > 0 && a < e.l) { own.push([a - WAY.w, 0, a + WAY.w, WAY.h, 'door']); new Face(c, f.S, { mat: rock, marks: 0 }).sweep([[a - WAY.w, 0], [a - WAY.w, WAY.h], [a + WAY.w, WAY.h], [a + WAY.w, 0]], worn([[0.004, -0.42], [0, 0.03], [0.03, 0.05], [0.15, 0.05], [0.17, 0.02], [0.18, -0.42]], 0.014)) } }
     for (let i = 1; i < cuts.length; i++) {
       const a0 = cuts[i - 1] - (i === 1 ? ext[0] : 0), a1 = cuts[i] + (i === cuts.length - 1 ? ext[1] : 0), h = top(...place((cuts[i - 1] + cuts[i]) / 2)), b0 = Math.max(0, Math.min(bench(e.p[1]), bench(e.q[1])) - 0.05); const end = !along && e.p[0] > 89 && e.l > 10, m = e.l / 2, T = h + 0.36, levels = LEVELS.filter(([y]) => y > b0 + 0.9 && y < h - 1.1), low = LEVELS.filter(([y]) => y <= b0 + 0.9).at(-1)?.[1] ?? 0
-      // at the far end the work stopped halfway: a pillar still in the rock to one side, a block with a trench round it to the other
+      // at the far end the work stopped halfway: a dancer still in the rock to one side, her head and arms finished and her feet not begun, a block with a trench round it to the other
       lifts(f, a0, b0, a1, T, { mat: rock, at: [b0, ...levels.map(([y]) => y), T], back: [low, ...levels.map(([, d]) => d)], most: end ? 0.86 : DEEP - 0.04, seed: k * 13 + i, still: [i > 1 || jut[0], i < cuts.length - 1 || jut[1]], holes: own.filter((o) => o[0] >= a0 - 0.01 && o[2] <= a1 + 0.01 || o[4] === 'door'),
         free: end ? [[m - 4.9, b0, m - 4.88, 4.3, 0.78], [m + 3.3, 0.62, m + 5.2, 2.0, 0.42]] : [], cracks: a1 - a0 > 9 && !end ? [[a0 + (a1 - a0) * (0.12 + 0.1 * (k % 3)), (k % 2 ? 1 : -1) * 0.22]].filter(([a]) => own.every((o) => a < o[0] - 1.6 || a > o[2] + 1.6)) : [], finish: end ? (q) => (q === 1 ? 'broken' : 'pick') : null })
-      if (end) { emerging(f, m - 4.89, b0, 4.32, 0.4, 0.44, rock); wedges(f, m + 3.4, m + 5.1, 0.6); chips(c, 90, (u, v, q) => { const a = q % 3 ? m + 3 + 2.6 * u : m - 5.8 + 1.8 * u, g = f.S(a, 0, 0.04 + 0.5 * v * v); return [g[0], 0, g[2]] }, rock, 77, 0.075) }
+      if (end) { dancer(f, { x: m - 4.89, b0, w: 0.84, h: 4.33 - b0, foot: 0.66, tall: 2.6, back: -0.88, base: -0.4, deep: 0.38, raw: 0.03, step: 0.02, error: 0.003, seed: 31, mat: rock, open: false, done: (t) => (t > 1.02 ? 3 * (1 - smooth(1.02, 1.1, t)) : 3 * smooth(-0.04, 0.6, t)) });  wedges(f, m + 3.4, m + 5.1, 0.6); chips(c, 90, (u, v, q) => { const a = q % 3 ? m + 3 + 2.6 * u : m - 5.8 + 1.8 * u, g = f.S(a, 0, 0.04 + 0.5 * v * v); return [g[0], 0, g[2]] }, rock, 77, 0.075) }
     }
     for (const o of own) if (o[4] !== 'door') front(c, f, o)
     if (along) chips(c, 40, (u, v) => { const a = u * e.l, y = bench(e.p[1] + e.t[1] * a), p = f.S(a, y, 0.05 + 0.5 * v * v); return y > 0 && bench(p[2]) === y ? p : null }, rock, k * 7, 0.13)
@@ -102,11 +103,8 @@ function front(c, f, [a0, b0, a1, b1, id]) {
   if (id === 'quarry') { // only marked out: the field stands in rough blocks, the arch a shallow cut
     quarried(new Face(c, (a, b, D) => f.S(a, b, D - 0.2), { mat: rock, marks: 1 }), IN[0] - 0.02, b0, IN[2] + 0.02, IN[3] + 0.02, { mat: rock, lift: 0.7, long: 0.9, deep: 0.16, seed: 91, step: 0.09 }); for (const y of [b0 + 1.1, b0 + 2.2]) wedged(c, (a, b, D) => f.S(a, b, D - 0.1), IN[0] + 0.02, IN[2] - 0.02, y, { mat: rock, seed: y, back: 0.24 })
   } else if (id === 'last') patternWall(d, IN[0], b0, IN[2], IN[3], -0.035)
-  else if (id === 'figure') { // the company of a temple door: some faces finished, some still in the block
-    web(); back(-0.4); const m = new Face(c, f.S, { mat: rock, marks: 1 }), I = w - 2 * edge
-    // the same thing several times over, from the block to the last polish: one dancer behind her station
-    const steps_ = [0.22, 0.55, 1.15], look = [21, 0.3], n = steps_.length, g = I / n
-    steps_.forEach((deep, k) => { const H = Math.min((g - 0.1) / look[1], IN[3] - b0 - 0.3), q = H * look[1], X = IN[0] + g * (k + 0.5), win = { u0: 0.254, u1: 0.496 }; (k ? d : m).field(X - q / 2, b0, X + q / 2, b0 + H, { d: -0.36 + 0.03 * (n - 1 - k), step: k === n - 1 ? 0.065 : 0.1, cut: { sheet: look[0], ...win, deep } }); if (k) d.sweep([[IN[0] + g * k, b0], [IN[0] + g * k, b0 + H + 0.1]], worn([[-0.07, -0.42], [-0.07, -0.26], [-0.03, -0.2], [0.03, -0.2], [0.07, -0.26], [0.07, -0.42]], 0.012)) })
+  else if (id === 'figure') { // one dancer four times, side by side: her outline on the block, the point's planes, the claw chisel, the last polish
+    web(); back(-0.4); const g = (w - 2 * edge) / 4, H = 2.06, D = new Face(c, f.S, { mat: rock }); for (const [k, L] of [0, 1, 2, 3].entries()) dancer(D, { x: IN[2] - g * (k + 0.5), b0, w: Math.min(0.64, g - 0.06), h: H, foot: 0.1, tall: 1.88, back: -0.42, base: -0.36, deep: 0.36, done: (t) => (L === 2 ? 1 + 1.7 * smooth(0.36, 0.62, t) : L), drawn: !k, step: [0.02, 0.016, 0.012, 0.009][k], seed: k * 7 + 2, mat: rock })
   } else if (id === 'jali') { web(); back(-0.42); const e = b0 + (IN[3] - b0) * 0.46; d.lattice(IN[0], b0, IN[2], IN[3], { d: -0.2, thick: 0.1, pitch: 0.36, bar: 0.055, bevel: 0.012, inside: (a, b) => b > e - 0.2 || a < x - 0.05 })
     // what the chisel has not reached stands two centimetres proud of the finished screen, with the stars already sunk behind its edge
     d.field(x - 0.25, b0, IN[2] + 0.02, e, { d: -0.18, step: 0.3 }); d.sweep([[x - 0.25, b0], [x - 0.25, e], [IN[2] + 0.02, e]], worn([[-0.004, -0.3], [-0.002, -0.2], [0.012, -0.18]], 0.004)) }

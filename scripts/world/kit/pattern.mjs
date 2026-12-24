@@ -8,7 +8,7 @@ const arc = (x, y, r, a0, a1, n = 40, tall = 1) => Array.from({ length: n + 1 },
 /** Its place on the sheet of tool marks: above the pick's, where shaders.ts paints red ochre. */
 const OCHRE = [0.5, 1.8, MARKS, 1]
 /** A line of ochre drawn by hand: a little unsteady, thicker and thinner, worn away here and there. */
-function ink(f, line, d, wide = 0.009, seed = 0, gone = 0.08) {
+export function ink(f, line, d, wide = 0.009, seed = 0, gone = 0.08) {
   const P = line.length > 2 ? line : Array.from({ length: 13 }, (_, i) => [0, 1].map((k) => line[0][k] + ((line[1][k] - line[0][k]) * i) / 12)), n = P.length - 1
   const side = (i) => { const p = P[Math.max(0, i - 1)], q = P[Math.min(n, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [-(q[1] - p[1]) / l, (q[0] - p[0]) / l] }
   f.c.patch((_, __, i, j) => { const s = side(i), w = (j - 0.5) * 1.5 * Math.max(0.0062, wide) * (0.65 + 0.6 * hash(i * 1.7 + seed)) + 0.0022 * Math.sin(i * 1.3 + seed * 5); return f.S(P[i][0] + s[0] * w, P[i][1] + s[1] * w, d) }, n, 1, sandstone, { orn: () => OCHRE, normal: () => f.faces([P[0][0], P[0][1], d], [0, 0, 1]), skip: (i) => hash(i * 3.3 + seed * 7.1) < gone })
