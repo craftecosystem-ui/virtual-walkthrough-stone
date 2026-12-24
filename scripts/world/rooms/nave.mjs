@@ -11,7 +11,7 @@ import { benches as seats } from '../kit/benches.mjs'
 import { Chunk } from '../kit/chunk.mjs'
 import { lamp } from '../kit/pillars.mjs'
 import { lay, standing } from '../kit/post.mjs'
-import { paving, sandstone } from '../kit/stone.mjs'
+import { gold, paving, sandstone } from '../kit/stone.mjs'
 import { box, Face, foiled, round, settle, worn } from '../kit/surface.mjs'
 import { hash } from '../kit/vec.mjs'
 
@@ -42,7 +42,7 @@ const shoe = (x, y, r, n = 22, low = 0.62) => Array.from({ length: n + 1 }, (_, 
 export function carve(Z) {
   const c = new Chunk('nave').mapped()
   way(c); floor(c); aisles(c); gallery(c); vault(c); front(c); apse(c); stupa(c)
-  for (const l of P.lampsIn('nave')) lamp(c, { ...l, p: [l.p[0], l.p[1], l.p[2] - N.zc], wall: l.wall && [l.wall[0], l.wall[1] - N.zc] })
+  for (const l of P.lampsIn('nave')) if (l.ledge) oil(c, l); else lamp(c, { ...l, p: [l.p[0], l.p[1], l.p[2] - N.zc], wall: l.wall && [l.wall[0], l.wall[1] - N.zc] })
   settle(c, Z.nave.mapped(), at); seats(Z.nave, 'nave'); Z['nave+'] = STAND; Z.nave.leave = beyondDoors('nave'); closeBy(Z.nave); (Z.repeats ??= {}).nave = REPEATS
 }
 
@@ -70,6 +70,11 @@ function floor(c) {
 }
 
 /* ------------------------------------------------------------------ the aisles: a bay between every two pillars */
+/** An oil bowl on the ledge under the vault: a shallow dish pinched to a lip where the wick lies, each of its own size and turned its own way. */
+function oil(c, l) {
+  const [x, Y, z] = [l.p[0], l.p[1], l.p[2] - N.zc], s = 0.8 + 0.05 * (l.power - 4), t = hash(l.p[0] * 7.3 + z) * 6.283, foot = l.ledge - 0.012, h = Y - 0.05 - foot, R = [[0.05, 0], [0.056, 0.02], [0.05, 0.05], [0.07, 0.42], [0.094, 0.92], [0.093, 1], [0.083, 0.97], [0.05, 0.62], [0.003, 0.52]]
+  c.patch((_, __, i, j) => { const a = (i / 20) * Math.PI * 2, [r, y] = R[j], lip = Math.max(0, Math.cos(a)) ** 6 * Math.min(1, Math.max(0, (y - 0.3) / 0.6)), q = r * s * (1 + 0.24 * lip) * (1 + 0.02 * Math.sin(a * 3 + t * 5)); return [x + Math.sin(a + t) * q, foot + h * y - 0.006 * lip, z + Math.cos(a + t) * q] }, 20, R.length - 1, gold)
+}
 function aisles(c) {
   for (const s of SIDES) {
     const S = (a, b, d) => [a, b, s * (N.half - d)], edges = s > 0 ? [X0, ...COLS.filter((x) => x < WAY.x - 7), WAY.x - 2.1 - 3.05, WAY.x - 2.1, WAY.x + 2.1, COLS.at(-1) + PITCH, X1] : [X0, ...COLS, COLS.at(-1) + PITCH, X1]
