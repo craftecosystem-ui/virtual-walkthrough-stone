@@ -27,6 +27,8 @@ export function rings(sight: Sight | undefined, x: number, y: number, here: Zone
 }
 /** The rooms that show from about a place where one arrives; `metres`: how far one may have gone from it. */
 export const shown = (sight: Sight | undefined, zone: { id: ZoneId; arrive: readonly number[] }, metres: number, sees: Record<ZoneId, ZoneId[]>): ZoneId[] => { const s = sight?.around(zone.arrive[0], zone.arrive[1], metres); return s ? (Object.keys(sees) as ZoneId[]).filter((z) => z === zone.id || s.has(z)) : sees[zone.id] }
+/** The rooms a picture waits for: those that show from about here. Where the table knows nothing, or there is none, the plan's neighbours: everything that is here is drawn all the same, but nobody stands in the dark for the whole museum. */
+export const awaited = (sight: Sight | undefined, x: number, z: number, here: ZoneId, sees: Record<ZoneId, ZoneId[]>): ZoneId[] => { const s = sight?.around(x, z, 4) ?? sight?.around(x, z, 8); return s ? (Object.keys(sees) as ZoneId[]).filter((q) => q === here || s.has(q)) : sees[here] }
 /** Metres about the arrival within which what shows is there before one may enter, and those from the Court for which the doors wait on a slow line. */
 export const OUTSET = 12, ONWARD = 20
 /**

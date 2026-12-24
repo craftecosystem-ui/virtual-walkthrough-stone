@@ -20,12 +20,12 @@ import { get, set, type Hour, type Tier } from './state'
 import { Visitor } from './visitor'
 import { Film } from './film'
 import { Post } from './post'
-import { ahead, held, ONWARD, OUTSET, type Ring, rings, shown, SIGHT, stands, works, allowed, due, DUE, FADE } from './ahead'
+import { ahead, awaited, held, ONWARD, OUTSET, type Ring, rings, shown, SIGHT, stands, works, allowed, due, DUE, FADE } from './ahead'
 import { lean, Waker } from './lean'
 import { LAMP, lampColour } from './lamps'
 import { BREAKERS, FALL_FOOT, lip, LIP_BEDS, pour } from '../world/lip'
 import { Rooms } from './rooms'
-import { type Sight, sightOf, stoneName } from './sight'
+import { type Sight, sightFor } from './sight'
 import { thinned, unpackSteps, type Steps } from './steps'
 import { Pixels } from './pixels'
 import { Carved, type Lit } from './carved'
@@ -202,7 +202,7 @@ export class Engine {
   async load(pieces: Piece[], onProgress: (n: number) => void) {
     let done = 0, total = 20; const tick = <T,>(p: Promise<T>) => p.then((x) => { onProgress((++done / total) * 0.3); return x })
     const man = (this.man = await fetch('/world/manifest.json').then((r) => r.json()) as Manifest)
-    this.sight = !(man as { sight?: boolean }).sight ? undefined : await fetch('/world/sight.bin', { signal: AbortSignal.timeout?.(8000) }).then(async (r) => (r.ok ? sightOf(await r.arrayBuffer()) : undefined)).then((s) => { if (!s || s.stone === stoneName(man)) return s; console.warn('sight.bin was worked out for another stone'); return undefined }).catch(() => undefined)
+    this.sight = await sightFor(man, () => fetch('/world/sight.bin'), 2500, (t) => { this.sight = t; this.seenAt = ['', []]; this.ringAt[0] = ''; this.aboutAt = [1e9, 0, 0] })
     const FIRST = (this.begin = shown(this.sight, CLEFT, OUTSET, P.SEES))
     await MeshoptDecoder.ready; unpackAside()
     // the stone that is seen on the way in comes now, the other rooms' as the works' do: by room, the nearest first
@@ -268,9 +268,11 @@ export class Engine {
   /** What has to stand for this picture: what shows in it, from the top only what lies open to the sky; behind closed eyes all that can be seen from here. */
   private needed(zone: P.ZoneId) {
     const p = this.camera.position; if (!this.sight?.knows(p.x, p.y, p.z) && (zone === 'rim' || p.y > ALOFT)) { if (get().phase !== 'walk') return BACKDROP; return this.inLens(OPEN, zone) }
-    const all = this.seen(zone); if (this.eyes || this.post.fade <= 0) return all
+    const all = this.waitsFor(zone); if (this.eyes || this.post.fade <= 0) return all
     return this.inLens(all, zone)
   }
+  /** Not all that is drawn (`seen`), which without a table is every room: nobody waits in the dark for those that only might show. */
+  private waitsFor(z: P.ZoneId) { const p = this.camera.position, [x, w] = z === get().zone ? [p.x, p.z] : P.ZONES.find((q) => q.id === z)!.arrive; return awaited(this.sight, x, w, z, P.SEES) }
   /** Those with stone in the picture. */
   private inLens(all: P.ZoneId[], zone: P.ZoneId) {
     this.frustum.setFromProjectionMatrix(this.seenP.multiplyMatrices(this.camera.projectionMatrix, this.vp2.copy(this.camera.matrixWorld).invert()))
@@ -860,7 +862,7 @@ export class Engine {
   get skyward() { return OPEN.every((z) => !this.late.has(z) && (this.lits.get(z)?.ready ?? true)) }
   get whole() {
     if (this.film.playing || this.flight || this.shot) return true
-    const e = this.visitor.pos, zone = P.zoneIn(e.x, e.y, e.z), sees = this.seen(zone), near = Math.min(TIERS[this.tier].near, 14)
+    const e = this.visitor.pos, zone = P.zoneIn(e.x, e.y, e.z), sees = this.waitsFor(zone), near = Math.min(TIERS[this.tier].near, 14)
     if (this.lacking(zone)) return false
     { const l = this.lits.get(zone); const now = performance.now(); if (now - this.askedAt > 300) this.shutAt = now; this.askedAt = now; if (l && !l.refined && l.fine.length) { void this.refine(zone); if (this.rooms.here(l.fine) || now - this.shutAt < 1000) return false /* on a slow line the finest points of the light follow */ } }
     if (!this.carved && zone === 'frieze') { void this.panelling(); return false }

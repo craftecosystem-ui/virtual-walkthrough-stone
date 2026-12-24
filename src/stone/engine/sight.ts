@@ -25,5 +25,16 @@ export class Sight {
 /** The stone by the names of its files, which change with what is in them: the table serves no other, for a new wall or a closed gap changes what is seen. */
 export const stoneName = ({ stone = {} }: { stone?: Record<string, string> }) => Object.entries(stone).map(([k, v]) => k + ' ' + v).sort().join(' ')
 
+/**
+ * The table of this very stone, or nothing: none on file, one that is broken or was worked out for other stone. Whoever begins waits for it so many milliseconds and no longer; one that comes later
+ * is handed to `late`. Without it the museum goes by the plan's list of neighbours.
+ */
+export async function sightFor(man: { sight?: boolean; stone?: Record<string, string> }, bring: () => Promise<Response>, ms: number, late: (s: Sight) => void): Promise<Sight | undefined> {
+  if (!man.sight) return undefined
+  let gone = false; const come = (async () => { const r = await bring(); if (!r.ok) return undefined; const s = await sightOf(await r.arrayBuffer()); if (s.stone === stoneName(man)) return s; console.warn('sight.bin was worked out for another stone'); return undefined })().catch(() => undefined)
+  void come.then((s) => { if (gone && s) late(s) })
+  let bell: ReturnType<typeof setTimeout> | undefined; const s = await Promise.race([come, new Promise<undefined>((k) => { bell = setTimeout(() => { gone = true; k(undefined) }, ms) })]); clearTimeout(bell); return s
+}
+
 /** As it comes over the line. */
 export const sightOf = async (b: ArrayBuffer) => new Sight(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
