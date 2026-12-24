@@ -250,12 +250,13 @@ export class Visitor {
     const s = get(), c = this.e.camera, act = s.phase === 'walk' && this.down <= 0, b = this.body
     if (this.yaw !== this.was.yaw || this.pitch !== this.was.pitch) { this.to.yaw = this.yaw; this.to.pitch = this.pitch } // somebody else has turned the head
     if (b && dt > 0) {
-      const y0 = b.p.y, was = b.onFloor, ask = this.want(dt, act)
+      const y0 = b.p.y, was = b.onFloor, lost = b.lost, ask = this.want(dt, act)
       // under the great fall the water leans on one
       const sheet = Math.abs(b.p.x) < FALL.half - 0.4 && b.p.z < FALL.z + FALL.ledge + 2.6 && b.p.z > FALL.z + 1.2 && b.p.y < FALL.ledgeY; b.wind.set(0, 0, sheet ? 5 : 0)
       if (!s.ghost) b.step(dt, ask)
       if (was && b.onFloor) this.eye -= b.p.y - y0 // the legs take up a step; the eyes follow
       if (b.fell) { this.down = 1.5; b.fell = 0 }
+      if (b.lost > lost) { this.down = 0.75; this.lid = 0; this.glide = null; this.eye = EYE } // put back on firm ground: the eyes open there, and the way back is not seen
       this.pos.copy(b.p); if (s.wet !== b.wet) set({ wet: b.wet })
     }
     { const k = 1 - Math.exp(-dt * FOLLOW); this.yaw += (this.to.yaw - this.yaw) * k; this.pitch += (this.to.pitch - this.pitch) * k; this.was.yaw = this.yaw; this.was.pitch = this.pitch }
