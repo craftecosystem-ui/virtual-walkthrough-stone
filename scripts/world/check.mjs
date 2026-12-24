@@ -16,7 +16,7 @@ for (const [k, c] of Object.entries(chunks)) {
 }
 const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1))
 const all = new Set((process.argv.find((a) => a.startsWith('--all=')) ?? '--all=').slice(6).split(',')) /* rooms of which every look behind the stone is told, not three of each place */, spots = [], bvh = new MeshBVH(g, { indirect: true }), cells = {}, ray = new THREE.Ray(), found = new Map(), front = new Map(), seen = {}
-for (let x = Math.floor(P.REACH.x0); x <= P.REACH.x1; x += 0.4) for (let z = Math.floor(P.REACH.z0); z <= P.REACH.z1; z += 0.4) for (const y of P.floorsAt(x, z)) if (P.MUSEUM.walkable(x, z, y)) (cells[P.zoneAt(x, z, y + 1)] ??= []).push([x, y, z])
+for (let x = Math.floor(P.REACH.x0); x <= P.REACH.x1; x += 0.4) for (let z = Math.floor(P.REACH.z0); z <= P.REACH.z1; z += 0.4) for (const y of P.floorsAt(x, z)) if (P.MUSEUM.walkable(x, z, y) && !P.SHARED.some((s) => s.rounds.some((o) => Math.hypot(o.x - x, o.z - z) < o.r))) /* nobody's eye is within the slab or on the sill that several works share */ (cells[P.zoneAt(x, z, y + 1)] ??= []).push([x, y, z])
 // no eye comes closer to stone than the body that carries it: the engine pushes whoever walks out of walls and posts
 { const body = new Collider(bvh); for (const [zone, cs] of Object.entries(cells)) { const open = cs.filter(([x, y, z]) => body.free(x, y, z, STEP, TALL, WIDE * 0.95)); console.log(`${zone}: ${open.length} of ${cs.length} places have room for a body`); if (open.length) cells[zone] = open } }
 let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
@@ -35,14 +35,16 @@ if (process.argv.includes('--rooms')) { const rooms = {}; for (const [k, e] of f
   for (const [k, list] of Object.entries(rooms).sort()) { console.log(`ROOM ${k}: ${list.reduce((n, [, e]) => n + e.n, 0)} looks behind its stone, ${list.length} places`); for (const [line, e] of list.sort((a, b) => b[1].n - a[1].n)) if (e.n > 1) console.log(`  ${e.n} ${line} | ${e.eyes.join(' | ')}`) } }
 if (process.argv.includes('--terrain')) console.log(spots.slice(0, 40).join(' | '))
 // a floor under every place one can walk: a look straight down that meets nothing, or only something far below, goes through a hole
-{ const lost = {}; let n = 0
+{ const lost = {}, brink = []; let n = 0
   for (const [zone, cs] of Object.entries(cells)) for (const [x, f, z] of cs) {
     // at a brink one of five looks may pass the edge by a finger's breadth: only where most of them fall is the floor missing
     const five = [[0.013, 0.017], [0.06, 0.01], [-0.06, 0.01], [0.01, 0.06], [0.01, -0.06]].map(([a, b]) => { ray.origin.set(x + a, f + P.EYE, z + b); ray.direction.set(0, -1, 0); const h = bvh.raycastFirst(ray, THREE.DoubleSide); return [h ? h.distance - P.EYE : Infinity, h] }).sort((a, b) => a[0] - b[0]), [deep, h] = five[2]
-    if (deep > 0.35) { n++; (lost[zone] ??= []).push([x, f, z].map((v) => v.toFixed(1)).join(',') + (h ? ` ${deep.toFixed(1)} down to ${own[h.faceIndex][0]}` : ' nothing')) }
+    // where the stone under the very spot is there, at its height, and only the looks beside it fall, one stands on the side of a stair, nearer to its edge than those looks go: counted by itself
+    if (deep > 0.35) { ray.origin.set(x, f + P.EYE, z); ray.direction.set(0, -1, 0); const under = bvh.raycastFirst(ray, THREE.DoubleSide); if (under && Math.abs(under.distance - P.EYE) < 0.35) { brink.push(`${zone} ${[x, f, z].map((v) => v.toFixed(1)).join(',')}`); continue }
+      n++; (lost[zone] ??= []).push([x, f, z].map((v) => v.toFixed(1)).join(',') + (h ? ` ${deep.toFixed(1)} down to ${own[h.faceIndex][0]}` : ' nothing')) }
   }
   for (const [zone, all] of Object.entries(lost)) console.log(`no floor in ${zone}: ${all.length} of ${cells[zone].length} places, e.g.`, all.filter((_, i) => i % Math.ceil(all.length / 12) === 0).join(' | '))
-  console.log(`${n} places without a floor`) }
+  console.log(`${n} places without a floor; ${brink.length} more with floor under them and a fall within six centimetres`, brink.slice(0, 6).join(' | ')) }
 const total = Object.values(seen).reduce((a, b) => a + b, 0); console.log(`${total} of ${rays * Object.keys(cells).length} looks meet the back of a surface`)
 // the boards beside doors and stairs: nothing before a plate, and the wall its pegs go into not far behind
 const { BOARD, SIGNS } = await import('../../src/stone/world/signs.ts'); let bad = 0

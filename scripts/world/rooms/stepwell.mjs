@@ -9,15 +9,16 @@ import { chhatri } from '../kit/balconies.mjs'
 import { benches } from '../kit/benches.mjs'
 import { doorFrame, kudu } from '../kit/doors.mjs'
 import { bracket, Face, finer, pilaster, shrineNiche, shut } from '../kit/face.mjs'
-import { floor } from '../kit/floors.mjs'
+import { floor, inlaid } from '../kit/floors.mjs'
 import { arcWay, flat, round, run, Way, worn } from '../kit/lines.mjs'
 import { lamp, lotus } from '../kit/pillars.mjs'
 import { post } from '../kit/posts.mjs'
 import { about, rib } from '../kit/ringed.mjs'
 import { crag } from '../kit/rock.mjs'
 import { figure, heightOf, SEATED, STANDING_ONES, vine } from '../kit/scans.mjs'
-import { ashlar, basalt, cliff, gold, granite, inlay, land, limestone, paving, sandstone } from '../kit/stone.mjs'
+import { ashlar, basalt, cliff, gold, granite, inlay, land, limestone, marble, paving, sandstone } from '../kit/stone.mjs'
 import { hash, smooth } from '../kit/vec.mjs'
+import { BREAKERS } from '../../../src/stone/world/lip.ts'
 import { boulder } from './rim.mjs'
 
 const W = P.WELL, F = P.FALL, C = P.C2, H = P.mountainY, S = P.WELL_STAIR, w = W.stair, A = about(C), { on, azOf } = A, DEG = Math.PI / 180
@@ -38,12 +39,27 @@ export function carve(Z) {
 }
 const LS = P.STAIRS.find((s) => s.id === 'ledge'), lsAz = LS.foot * DEG, inLedgeStair = (x, z) => { const a = x - LS.c[0], b = z - LS.c[1], l = a * Math.sin(lsAz) - b * Math.cos(lsAz); return Math.hypot(a, b) < LS.r + 0.35 || (l > 0 && l < 4 && Math.abs(a * Math.cos(lsAz) + b * Math.sin(lsAz)) < 0.85) || (b > 0 && z < F.z - F.back + 0.4 && x > 7 && x < 11.5) }
 
+/* ------------------------------------------------------------------ where one comes out of the hall */
+/** The floor before the first step: a carpet of stone from the cloister to the head of the great flight. In a border of dark stone a lotus whose leaves open towards the water, on either side a field of pavement with a star in it, and at the edge a sill of granite. */
+const ARRIVE = (() => { const z0 = S.z0 + 0.62, z1 = S.z0 + 6.6, x = 6.4, box = (a, b, p, q) => [[a, p], [b, p], [b, q], [a, q]]; return { z0, z1, x, box, out: box(-x, x, z0, z1) } })()
+function arrive(c) {
+  const { z0, z1, x, box, out } = ARRIVE, m = [0, (z0 + z1) / 2 + 0.05], R = 2.62, put = (r, a, o = m) => [o[0] + r * Math.sin(a), o[1] - r * Math.cos(a)], disc = (r, n = 48, o = m) => [...Array(n)].map((_, i) => put(r, (i / n) * 2 * Math.PI, o))
+  const leaf = (a, r0, r1, w) => { const n = 9, side = (g) => [...Array(n)].map((_, i) => { const t = i / n; return put(r0 + (r1 - r0) * t, a + (g * w * Math.sin(Math.PI * (0.16 + 0.84 * t)) ** 0.7) / (r0 + (r1 - r0) * t)) }); return [...side(-1), put(r1, a), ...side(1).reverse()] }, N = 16
+  const big = [...Array(N)].map((_, k) => ({ p: leaf(((k + 0.5) / N) * 2 * Math.PI, 1.22, 2.42, 0.3), mat: k % 2 ? sandstone : marble })), small = [...Array(8)].map((_, k) => ({ p: leaf((k / 8) * 2 * Math.PI, 0.42, 1.04, 0.19), mat: marble }))
+  const star = (o, r, n = 8) => [...Array(n * 2)].map((_, i) => put(i % 2 ? r * 0.72 : r, (i / (n * 2)) * 2 * Math.PI, o))
+  const lotus1 = { p: disc(R, 64), mat: marble, in: [{ p: disc(R - 0.09, 64), mat: granite, in: [...big, { p: disc(1.16), mat: marble, in: [{ p: disc(1.1), mat: basalt, in: [...small, { p: disc(0.36, 24), mat: inlay }] }] }] }] }
+  const side = (g) => { const a = g > 0 ? 2.95 : -x + 0.62, b = g > 0 ? x - 0.62 : -2.95, o = [(a + b) / 2, m[1]]; return { p: box(a, b, z0 + 0.62, z1 - 0.62), mat: marble, in: [{ p: box(a + 0.07, b - 0.07, z0 + 0.69, z1 - 0.69), mat: paving, slabs: true, in: [{ p: star(o, 1.02), mat: marble, in: [{ p: star(o, 0.93), mat: sandstone, in: [{ p: star(o, 0.5), mat: granite, in: [{ p: disc(0.2, 16, o), mat: inlay }] }] }] }] }] } }
+  inlaid(c, out, 0, granite, [{ p: box(-x + 0.2, x - 0.2, z0 + 0.2, z1 - 0.2), mat: marble, in: [{ p: box(-x + 0.28, x - 0.28, z0 + 0.28, z1 - 0.28), mat: limestone, slabs: true, in: [lotus1, side(-1), side(1)] }] }])
+  const B = new Way([[x - 0.45, z1 - 0.45], [-x + 0.45, z1 - 0.45], [-x + 0.45, z0 + 0.45], [x - 0.45, z0 + 0.45]], true); flat(c, B, 0.003, -0.1, 0.1, 'creeper', { mat: basalt })
+  // the sill, hollowed where all go down, with a hand's breadth of dark stone let in on either side of the way
+  inlaid(c, box(-w, w, S.z0, S.z0 + 0.6), 0.003, granite, [-1, 1].map((g) => ({ p: box(g > 0 ? w - 0.62 : -w + 0.2, g > 0 ? w - 0.2 : -w + 0.62, S.z0 + 0.09, S.z0 + 0.51), mat: marble, in: [{ p: [[g * (w - 0.41), S.z0 + 0.13], [g * (w - 0.41) + 0.17, S.z0 + 0.3], [g * (w - 0.41), S.z0 + 0.47], [g * (w - 0.41) - 0.17, S.z0 + 0.3]], mat: basalt }] })))
+}
 /* ------------------------------------------------------------------ the cloister */
 function cloister(c) {
   const gaps = P.LAYOUT.doors.filter((d) => d.a === 'stepwell' || d.b === 'stepwell').map((d) => ({ span: A.strip(d, W.r1), y1: d.h, whole: true, door: d, cell: /^cell/.test(d.b) ? +d.b.slice(4) : 0 }))
   gaps.push({ span: A.strip({ p: on(40, azOf(LS.c)), q: on(43, azOf(LS.c)), w: 1.5 }, W.r1), y1: 2.6, whole: true, stair: true })
   const wall = new A.RoundWall({ r: W.r1, y0: 0, y1: W.h, out: true, piece: 3.2, gaps }), n = wall.pieces.length, basin = outline(P.WATERS.find((q) => q.zone === 'stepwell').shape(0)).rings()[0]
-  const ring = (r) => [...Array(96)].map((_, k) => on(r, k * 3.75)); floor(c, wall.corners(), [ring(39.7)], 0, limestone, 1, true); floor(c, ring(39.7), [ring(37.3)], 0, paving, 1, true); floor(c, ring(37.3), [[...edges[0], [-w, S.z0], [w, S.z0]], basin], 0, limestone, 1, true) // the way round it is of darker, harder slabs, and worn
+  const ring = (r) => [...Array(96)].map((_, k) => on(r, k * 3.75)); floor(c, wall.corners(), [ring(39.7)], 0, limestone, 1, true); floor(c, ring(39.7), [ring(37.3)], 0, paving, 1, true); floor(c, ring(37.3), [[...edges[0], [-w, S.z0], [w, S.z0]], basin, ARRIVE.out], 0, limestone, 1, true); arrive(c) // the way round it is of darker, harder slabs, and worn
   flat(c, new Way(edges[0]), 0.003, -0.62, -0.2, 'scroll-c', { mat: granite }); flat(c, new Way(edges[0]), 0.003, -0.72, -0.63, 'creeper', { mat: basalt }); for (const r of [39.7, 37.3]) flat(c, new Way(ring(r)), 0.003, -0.07, 0.07, 'creeper', { mat: basalt }); floor(c, wall.corners(), [[...Array(96)].map((_, k) => on(W.half - 0.02, k * 3.75))], W.h, ashlar, -1)
   const near = (f, m) => [...P.SLOTS, ...P.STATIONS].some((s) => { const r = Math.hypot(s.x - C[0], s.z - C[1]); return r > 38 && r < 41 && Math.abs(((azOf([s.x, s.z]) - f.mid + 540) % 360) - 180) * DEG * W.r1 < m })
   /* foot and frieze */
@@ -121,6 +137,8 @@ function water(c) {
     for (let k = 0; k < 8; k++) { const a = (k * 45 + 22.5) * DEG; post(c, Math.sin(a) * 6.2, z + Math.cos(a) * 6.2, y, y + 3.1, 0.26, a, k % 4, { seed: k, cap: 0.4, arms: [0.5, 0.35] }) } }
   // boulders the fall brought down, in its basin and beside the stream on the terraces
   for (const [k, [x, z, r]] of [[-5.6, -187.2, 1.0], [5.9, -187.4, 0.85], [-3.6, -187.9, 0.7], [3.4, -187.7, 0.75], [-7.4, -186.4, 0.8], [7.5, -186.6, 0.7], [-1.9, -188.1, 0.5], [2.0, -188.2, 0.45]].entries()) boulder(c, x, -0.35, z, [r * 1.2, r * 0.95, r], k * 7 + 3, ashlar)
+  // and those on which what falls from the ledge breaks: worn round, their tops a hand or two out of the water, flat enough from front to back to stay behind the basin's edge
+  for (const [k, [x, z, r]] of BREAKERS.entries()) boulder(c, x, 0.05 + 0.5 * r - r * 0.95, z, [r * 1.15, r * 0.95, r * 0.75], k * 9 + 5, ashlar, 0.22 * (k % 2 ? 1 : -1))
   // greater blocks that broke from the cliff: at the feet of the two piers, and on the corners of the ledge, out of the diver's way
   for (const [k, [x, y, z, r]] of [[-9.5, -0.2, -187.3, 0.95], [9.4, -0.25, -187.1, 1.05], [-8.7, -0.15, -186.2, 0.5], [8.5, 9.35, -186.5, 0.5], [-8.35, 9.3, -186.6, 0.62], [-7.5, 9.4, -186.2, 0.3], [7.7, 9.4, -186.1, 0.28]].entries()) boulder(c, x, y, z, [r * 1.15, r * 1.1, r * 0.95], k * 11 + 40, ashlar)
   for (const s of [-1, 1]) pier(c, s * 7.6, F.z + 1.1, -0.1, F.ledgeY - 1.05, 1.22, 5 + s)
@@ -173,7 +191,7 @@ function above(c) {
   const pale = (s) => { const y = head(s); return y < 13 || !north(s) ? 0 : Math.min(9, (y - 13) * 0.45) * (X(s) < F.half + 0.6 ? 0.45 : 1) + 24 * smooth(9.5, 17, X(s)) * smooth(16, 30, y) }
   // the river has worn its lip: a notch here, a harder block there, nowhere one level line; to either side it goes over into the brow
   const mouth = (s) => { const x = R * Math.sin(az(s)); if (!north(s) || X(s) > F.half + 1.4) return null; const cut = (n, wide) => { const t = x / wide + 0.5 * Math.sin(x * 0.8 + n), i = Math.floor(t), u = smooth(0.7, 1, t - i); return hash(i * 5.3 + n) * (1 - u) + hash((i + 1) * 5.3 + n) * u }, k = smooth(F.half + 1.4, F.half - 0.6, X(s)); return [0.5 + k * (1.25 * cut(3, 2.6) + 0.55 * cut(11, 1.1)), 0.35 + k * (0.75 * cut(17, 1.9) - 0.3 * cut(23, 0.9) - 0.1)] }
-  crag(c, (s, d, y) => { const a = az(s), r = R - d + lies(s, y) - juts(s, y); return [C[0] + r * Math.sin(a), y, C[1] - r * Math.cos(a)] }, 0, per, { y0: 7.5, step: 0.5, seed: 3, closed: true, top: head, from: (s) => (north(s) && X(s) < F.wide + 0.1 ? F.ledgeY + F.h - 0.05 : north(s) && X(s) < 11.9 ? 7.5 : RISE.last + 0.22), wild: (s) => (north(s) && X(s) < 16 ? 1.25 : north(s) && X(s) < 26 ? 0.9 : 0.62), thick: [0.6, 2.9], cap: { mat: land, deep: pale }, lip: mouth })
+  crag(c, (s, d, y) => { const a = az(s), r = R - d + lies(s, y) - juts(s, y); return [C[0] + r * Math.sin(a), y, C[1] - r * Math.cos(a)] }, 0, per, { y0: 7.5, step: 0.5, seed: 3, closed: true, top: head, from: (s) => (north(s) && X(s) < F.wide + 0.1 ? F.ledgeY + F.h - 0.05 : north(s) && X(s) < 11.9 ? 7.5 : RISE.last + 0.22), wild: (s) => (north(s) && X(s) < 16 ? 1.25 : north(s) && X(s) < 26 ? 0.9 : 0.62), thick: [0.6, 2.9], cap: { mat: land, deep: pale }, lip: mouth, sole: (s) => (north(s) && X(s) < 11.9 ? 1.2 : 0) })
   // stones too hard for the river, still standing in its lip: the water parts round them
   for (const [k, [x, y, d, r]] of [[-4.9, 45.5, 0.2, 0.85], [-2.1, 45.5, 0.5, 0.5], [1.2, 45.6, 0.2, 0.66], [3.3, 45.3, 0.7, 0.42], [5.6, 45.45, 0.2, 1.0]].entries()) boulder(c, x, y, F.z - d + 0.6, [r * 1.25, r * 0.8, r], k * 13 + 80, land)
   // kiosks on the brow, where nobody stands
