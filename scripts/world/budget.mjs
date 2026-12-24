@@ -14,8 +14,8 @@ import { walks } from '../look/lead.mjs'
 import { ENTER } from '../../src/stone/engine/ahead.ts'
 import { KINDS, lists, packed, PUBLIC, sum, twice, visit } from './fetched.mjs'
 
-/** Millions of bytes. ENTER (ahead.ts): as much as the museum of 2026 needed, which came with every work in the first rooms from near by. VISIT: all rooms, for the finest setting; WORKS: the works besides, from afar and from near by. Both to be drawn close about the last bake. */
-const VISIT = 388, WORKS = 270
+/** Millions of bytes. ENTER (ahead.ts): as much as the museum of 2026 needed, which came with every work in the first rooms from near by. VISIT: all rooms, for the finest setting; WORKS: the works besides, from afar and from near by. Raised on 24 December 2026 from 388 and 270: the finished stone weighs 533.7 and its works 344.4, mostly fine carving and near copies, and nothing is thinned to save weight. */
+const VISIT = 560, WORKS = 360
 
 const says = process.argv.includes('--says'), man = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'world/manifest.json'), 'utf8')), wrong = [], mb = (x) => x.toFixed(1).padStart(7), rows = []
 const bare = P.ZONES.filter((z) => !man.rooms?.[z.id] && z.id !== 'rim').map((z) => z.id); if (bare.length) wrong.push(`not lit point by point: ${bare.join(', ')}`)
