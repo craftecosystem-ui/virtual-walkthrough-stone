@@ -12,7 +12,7 @@ import { X } from './corners.mjs'
 import { corners } from './stand.mjs'
 await MeshoptDecoder.ready
 const [dir, file, many = '25', lines = '8'] = process.argv.slice(2), man = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')), all = JSON.parse(fs.readFileSync(file, 'utf8')), found = [], ray = new THREE.Ray(), D = new THREE.Vector3(); let hidden = 0
-for (const [k, places] of Object.entries(all)) { const c = man.chunks[k]; if (!places.length || !fs.existsSync(path.join(dir, c.file))) continue; const room = k.replace('+', '')
+for (const [k, places] of Object.entries(all)) { const c = man.chunks[k]; if (!places.length || (process.env.ROOMS && !process.env.ROOMS.split(',').includes(k.replace('+', ''))) || !fs.existsSync(path.join(dir, c.file))) continue; const room = k.replace('+', '')
   const glb = fs.readFileSync(path.join(dir, c.file)), { P: at, L, count } = corners(glb, fs.readFileSync(path.join(dir, c.corners))), n = glb.readUInt32LE(12), j = JSON.parse(glb.subarray(20, 20 + n)), body = glb.subarray(28 + n), a = j.accessors[j.meshes[0].primitives[0].indices], e = j.bufferViews[a.bufferView].extensions[X], raw = new Uint8Array(e.count * e.byteStride)
   MeshoptDecoder.decodeGltfBuffer(raw, e.count, e.byteStride, body.subarray(e.byteOffset, e.byteOffset + e.byteLength), e.mode, e.filter); const idx = Uint32Array.from((e.byteStride === 4 ? new Uint32Array(raw.buffer) : new Uint16Array(raw.buffer)).subarray(0, a.count))
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(at, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); const bvh = new MeshBVH(g, { indirect: true })

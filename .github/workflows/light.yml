@@ -837,7 +837,8 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci && mkdir -p out
       - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && gh run download "$(cat .github/light-voids)" -n voids -D ../voids
-      - run: npx tsx scripts/world/seen.mjs ../baked ../voids/voids.json 25 9 && mv voids-*.* out/
+      - env: { ROOMS: 'stepwell,lotus,dawn,frieze,sanctum,ring' }
+        run: npx tsx scripts/world/seen.mjs ../baked ../voids/voids.json 25 9 && mv voids-*.* out/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'spots', path: out, if-no-files-found: ignore, retention-days: 7 }
@@ -860,18 +861,18 @@ jobs:
         with: { name: 'spot-${{ matrix.line }}', path: out, if-no-files-found: ignore, retention-days: 7 }
   soft:
     if: ${{ contains(github.ref_name, 'soft') }}
-    name: dark faces, ${{ matrix.part }}/48
+    name: dark faces from the rooms asked for, ${{ matrix.part }}/6
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] } }
-    env: { GH_TOKEN: '${{ github.token }}', SOFT: '1', LOAD_MS: '1500000' }
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4, 5, 6] } }
+    env: { GH_TOKEN: '${{ github.token }}', ROOMS: 'dawn,frieze', SOFT: '1', LOAD_MS: '1500000' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 24, cache: npm }
       - run: npm ci && mkdir -p out
       - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && cp -R ../baked/. public/world/
-      - run: npx tsx scripts/look/dark.mjs out medium 1.6 ${{ matrix.part }}/48
+      - run: npx tsx scripts/look/dark.mjs out medium 1.6 ${{ matrix.part }}/6
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'soft-${{ matrix.part }}', path: out, if-no-files-found: ignore, retention-days: 7 }

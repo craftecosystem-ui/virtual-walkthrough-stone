@@ -2,6 +2,7 @@
  * Names every face of the museum's stone that has next to no light and can be seen from where one walks. The engine draws the whole museum from places all over its floors, six ways round
  * from each; instead of its colour every point of stone tells where it is and how much light the bake has given it. The last bake does not start, nor is it shipped, before this finds nothing.
  *   npx tsx scripts/look/dark.mjs <out folder> [tier] [metres between places] [share k/n] [least size in square metres, 0.01]
+ *   ROOMS=dawn,frieze: only from places in these rooms
  * Black: the bake's light times the exposure of the room one stands in is under 0.004, about three of 255 on red stone. Up to four times that it is deep shade: counted room by room, and no fault.
  */
 import fs from 'node:fs'
@@ -9,7 +10,7 @@ import path from 'node:path'
 import * as P from '../../src/stone/world/plan.ts'
 import { jpeg, open } from './browser.mjs'
 const [out = 'out', tier = 'medium', apart = '1.6', share = '1/1', least = '0.01'] = process.argv.slice(2), A = Number(apart), [mine, of] = share.split('/').map(Number); fs.mkdirSync(out, { recursive: true })
-const at = [], { x0, x1, z0, z1 } = P.REACH; for (let x = x0 + A / 2; x < x1; x += A) for (let z = z0 + A / 2; z < z1; z += A) for (const y of P.floorsAt(x, z)) if (P.walkable(x, z, y)) at.push({ x, y: y + P.EYE, z, zone: P.zoneIn(x, y + P.EYE, z) })
+const at = [], { x0, x1, z0, z1 } = P.REACH; for (let x = x0 + A / 2; x < x1; x += A) for (let z = z0 + A / 2; z < z1; z += A) for (const y of P.floorsAt(x, z)) if (P.walkable(x, z, y) && (!process.env.ROOMS || process.env.ROOMS.split(',').includes(P.zoneIn(x, y + P.EYE, z)))) at.push({ x, y: y + P.EYE, z, zone: P.zoneIn(x, y + P.EYE, z) })
 at.sort((a, b) => (a.zone < b.zone ? -1 : a.zone > b.zone ? 1 : a.x - b.x || a.z - b.z)); const here = at.slice(Math.floor(((mine - 1) * at.length) / of), Math.floor((mine * at.length) / of)), cells = new Map()
 let page, close
 /** A page of its own for every few hundred places: after some thousand pictures the graphics card gave up, and drew nothing. */
