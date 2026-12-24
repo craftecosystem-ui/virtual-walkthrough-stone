@@ -31,6 +31,7 @@ import { thinned, unpackSteps, type Steps } from './steps'
 import { Pixels } from './pixels'
 import { Carved, type Lit } from './carved'
 import { face, MOON, moon } from './moon'
+import { Alight, bowlAt, DIM, DUSK, FACING, type Lit as Needy, placed as onFloor } from './alight'
 import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, type Traceable } from './photo'
 import { openCollider } from '../world/collide'
 import { Body } from '../world/body'
@@ -388,6 +389,7 @@ export class Engine {
     const c = CUBES[zone as P.ZoneId]
     const u: U = { ...this.u, uLo: { value: new V(...lo) }, uExt: { value: ext }, uCube: { value: this.black }, uCubeOn: { value: 0 }, uCubeP: { value: new V(...(c?.at ?? [0, 0, 0])) }, uBoxLo: { value: new V(...(c?.lo ?? [-1, -1, -1])) }, uBoxHi: { value: new V(...(c?.hi ?? [1, 1, 1])) } }
     if (TRIM[zone as P.ZoneId]) for (const n of ['uGoldCol', 'uSky', 'uLampCol']) u[n] = { value: (this.u[n].value as THREE.Vector3).clone() }
+    u.uGlow = { value: new THREE.Vector4() }; if (DUSK[zone as P.ZoneId]) { u.uLampCol = { value: (this.u.uLampCol.value as THREE.Vector3).clone() }; u.uTorch = { value: new THREE.Vector4() } }
     this.stoneU.set(zone, u)
     return u
   }
@@ -688,7 +690,7 @@ export class Engine {
       if (q && q.piece.model !== pc.model) { this.drop(q); q = undefined }
       if (!q) {
         const root = new THREE.Group(); root.name = pc.id; this.scene.add(root)
-        const u: U = { ...this.u, uMap: { value: null }, uNrm: { value: null }, uHas: { value: new THREE.Vector4() }, uTint: { value: new V(1, 1, 1) }, uProbe: { value: [...Array(6)].map(() => new THREE.Vector4()) }, uProbeT: { value: [...Array(6)].map(() => new THREE.Vector4()) }, uMR: { value: null }, uKeyDir: { value: new V() }, uRimDir: { value: new V() }, uKey: { value: new V() }, uRim: { value: new V() }, uPolish: { value: 0 }, uFade: { value: 1 }, uCube: { value: this.black }, uCubeOn: { value: 0 }, uLampOn: { value: 0 }, uLampP: { value: new V() }, uLampM: { value: new THREE.Matrix4() }, uLampS: { value: this.u.uMapD.value } }
+        const u: U = { ...this.u, uMap: { value: null }, uNrm: { value: null }, uHas: { value: new THREE.Vector4() }, uTint: { value: new V(1, 1, 1) }, uProbe: { value: [...Array(6)].map(() => new THREE.Vector4()) }, uProbeT: { value: [...Array(6)].map(() => new THREE.Vector4()) }, uMR: { value: null }, uKeyDir: { value: new V() }, uRimDir: { value: new V() }, uKey: { value: new V() }, uRim: { value: new V() }, uPolish: { value: 0 }, uFade: { value: 1 }, uCube: { value: this.black }, uCubeOn: { value: 0 }, uLampOn: { value: 0 }, uLampP: { value: new V() }, uLampM: { value: new THREE.Matrix4() }, uLampS: { value: this.u.uMapD.value }, uTorch: { value: new THREE.Vector4() } }
         q = { piece: pc, slot, root, far: null, near: null, full: null, uniforms: u, state: 0, radius: 0.6, foot: null, height: pc.height, fade: 1, used: 0, lost: -1e9 }
         this.placed.set(pc.id, q)
       }
@@ -737,8 +739,28 @@ export class Engine {
     o.traverse((m) => { const x = m as THREE.Mesh; if (!x.isMesh) return; for (const g of new Set([x.geometry, ...((x.userData.steps as [number, THREE.BufferGeometry][] | undefined) ?? []).map((q) => q[1])])) g.dispose(); const u = (x.material as THREE.RawShaderMaterial).uniforms; (u.uMap.value as THREE.Texture | null)?.dispose(); (u.uNrm.value as THREE.Texture | null)?.dispose(); (u.uMR?.value as THREE.Texture | null)?.dispose(); (x.material as THREE.Material).dispose() }); o.removeFromParent()
   }
 
+  /** By night, lights of their own for the few works that nothing else reaches; `lit`: where the bowl burns that each of them takes light from. */
+  private alight = new Map<P.ZoneId, Alight>()
+  private kindled = false
+  private lit = new Map<string, THREE.Vector3>()
+  private brightenWorks() {
+    this.kindled = true; this.lit.clear(); const all = [...this.placed.values()].filter((q) => DIM[q.piece.id])
+    for (const zone of new Set([...all.map((q) => q.slot.zone), ...(Object.keys(DUSK) as P.ZoneId[]).filter((z) => DUSK[z]!.stands.length)])) { let a = this.alight.get(zone); if (!a) this.alight.set(zone, (a = new Alight(this.scene, this.u, raw))); a.set(all.filter((q) => q.slot.zone === zone).map((q) => {
+      const s = q.slot, { along, across } = standOf(s, q.radius, q.foot ?? null), foot = q.foot ?? ([0, 0, q.radius, q.radius] as Needy['foot']), l: Needy = { x: s.x, z: s.z, y: s.y, floor: P.groundY(s.x, s.z, s.y), yaw: Math.PI - (s.yaw * Math.PI) / 180, along, across, foot, bed: !!bedOf(s.id), brass: s.zone === 'marble', dim: DIM[q.piece.id]!, face: FACING[q.piece.id]?.at }
+      const b = bowlAt(l), [x, z] = onFloor(l, l.dim > 1 ? -b.x : b.x, b.z); this.lit.set(q.piece.id, new V(x, (b.low ? l.floor : l.y) + 0.16, z)); return l // where there are more, the key light is the standing lamp's
+    }), DUSK[zone]?.stands, DUSK[zone]?.always) }
+  }
+  /** By night, and where the day never comes in always, the rooms that stay too dark have more of their lamps' light. The visitor's own lamp goes before it. */
+  private dusk(dark: number, sees: P.ZoneId[]) {
+    if (!this.kindled) this.brightenWorks()
+    for (const [z, a] of this.alight) a.group.visible = sees.includes(z) && (dark > 0.01 || !!DUSK[z]?.always)
+    const lamp = this.u.uLampCol.value as THREE.Vector3, own = this.u.uTorch.value as THREE.Vector4, time = this.u.uTime.value as number
+    for (const z of Object.keys(DUSK) as P.ZoneId[]) { const u = this.stoneU.get(z), d = DUSK[z]!; if (!u) continue; const k = d.always ? 1 : dark, t = u.uTorch.value as THREE.Vector4; const c = u.uLampCol.value as THREE.Vector3; if (!TRIM[z]) c.copy(lamp); c.multiplyScalar(1 + (d.more - 1) * k); /* a room of TRIM has just been given its own */ if (own.w > 0 || !d.strong) t.copy(own); else t.set(...d.from, d.strong * k * (lamp.x / FLAME.x) * (0.97 + 0.03 * Math.sin(time * 6.1)))
+      if (d.second) (u.uGlow.value as THREE.Vector4).set(...d.second.from, d.second.strong * k * (lamp.x / FLAME.x) * (0.97 + 0.03 * Math.sin(time * 5.3 + 2))) }
+  }
   /** Plinths: one carved template, fitted under each piece and lit by the probe of the spot where it stands. One draw for all of them. */
   private buildStands() {
+    this.kindled = false
     this.stands?.geometry.dispose()
     const nv = this.plinth.getAttribute('position').count, ti = this.plinth.index!, ni = ti.count, all = [...this.placed.values()], idx = new Uint32Array(all.length * ni), g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(all.length * nv * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(all.length * nv * 3), 3)); g.setAttribute('_surface', new THREE.BufferAttribute(new Uint8Array(all.length * nv * 4), 4)); for (const n of ['_light', '_tint']) g.setAttribute(n, new THREE.BufferAttribute(new Uint8Array(all.length * nv * 4), 4, true))
@@ -749,6 +771,7 @@ export class Engine {
 
   /** A piece has arrived and its size is known: only its own stand is fitted again and sent, not all of them. */
   private refitStand(q: Placed) {
+    this.kindled = false
     const k = [...this.placed.values()].indexOf(q), g = this.stands?.geometry, nv = this.plinth.getAttribute('position').count
     if (!g || k < 0 || g.getAttribute('position').count !== nv * this.placed.size) return this.buildStands()
     this.fitStand(g, q, k)
@@ -1088,7 +1111,7 @@ export class Engine {
     this.extras(true); st.forEach((u, i) => { u.uCube.value = on[i][0]; if (u.uCubeOn) u.uCubeOn.value = on[i][1] })
     if (f === 5) { for (const s of P.STATIONS) { const l = s.zone === z && this.makers[s.id] ? this.stationUniforms(s) : null; if (l) { l.uCube.value = rt.texture; l.uCubeOn.value = 1 } } const u = this.stoneU.get(z); if (u) { u.uCube.value = rt.texture; u.uCubeOn.value = 1 } for (const q of this.placed.values()) if (q.slot.zone === z) { q.uniforms.uCube.value = rt.texture; q.uniforms.uCubeOn.value = 1; q.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const x = (m.material as THREE.RawShaderMaterial).uniforms; x.uCube = q.uniforms.uCube; x.uCubeOn = q.uniforms.uCubeOn } }) } for (const w of this.water) if (w.zones.includes(z)) w.u.uCube.value = rt.texture }
   }
-  private extras(v: boolean) { for (const o of this.scene.children) if (['shafts', 'flames', 'dust', 'mist', 'drops', 'prints', 'life', 'marks', 'cloth'].includes(o.name)) o.visible = v; for (const w of this.water) if (!v) w.mesh.visible = false }
+  private extras(v: boolean) { for (const o of this.scene.children) if (['shafts', 'flames', 'alight', 'dust', 'mist', 'drops', 'prints', 'life', 'marks', 'cloth'].includes(o.name)) o.visible = v; for (const w of this.water) if (!v) w.mesh.visible = false }
 
   private sight?: Sight
   /** Whether the walls are drawn first, for their depth alone, so that no point is lit for nothing; and whether for the water's picture as well, where drawing the nearest first does better. */
@@ -1312,9 +1335,10 @@ export class Engine {
     const air = this.film.aerial, filming = this.film.playing && !this.inspect, target = filming ? this.filmExpo() : air ? this.expoAt('rim') : this.expoFor(zone, c.position.z); this.expo *= Math.pow(target / this.expo, 1 - Math.exp(-dt * (filming ? 5 : target > this.expo ? 1.8 : 2.6))); if (step === 0 || this.flew !== !!this.flight) { this.expo = target; this.post.snap = true; this.flew = !!this.flight }
     { const b = this.u.uOnRock!, t = air || ROCK.includes(zone) ? 1 : 0; b.value = step === 0 ? t : (b.value as number) + (t - (b.value as number)) * (1 - Math.exp(-dt * 4)) }
     { const w = air && s.hour !== 'night' ? [1, 1, 1] : white(air ? 'rim' : zone, s.hour === 'night'), k = step === 0 ? 1 : 1 - Math.exp(-dt * 0.9); ['x', 'y', 'z'].forEach((a, i) => { const t = w[i]!, v = this.post.wb as unknown as Record<string, number>; v[a] += (t - v[a]) * k }) }
-    for (const [z, { gold, shade }] of Object.entries(TRIM)) { const u = this.stoneU.get(z), lift = shade + (1 - shade) * this.cur.w[2]; if (u) for (const [n, k] of [['uGoldCol', gold], ['uSky', lift], ['uLampCol', lift]] as const) (u[n].value as THREE.Vector3).copy(this.u[n].value as THREE.Vector3).multiplyScalar(k) }
-    for (const q of this.placed.values()) { const z = q.slot.zone, own = q.piece.warmth ? kelvin(q.piece.warmth) : null, k = ((q.piece.light ?? 1) * LAMP[z] * (this.inspect?.piece === q ? 1 + 2.4 * this.inspect.more : 1)) / this.expoAt(z), c = lampColour(white(z, s.hour === 'night'), own ? [own.r, own.g, own.b] : undefined)
-      ;(q.uniforms.uKey.value as THREE.Vector3).set(...c).multiplyScalar(k); (q.uniforms.uRim.value as THREE.Vector3).set(0.86 * c[0], 0.95 * c[1], 1.1 * c[2]).multiplyScalar(k * 0.15) }
+    const dark = this.cur.w[2]!
+    for (const q of this.placed.values()) { const z = q.slot.zone, dim = DIM[q.piece.id] ?? 0, own = q.piece.warmth ? kelvin(q.piece.warmth) : null, k = ((q.piece.light ?? 1) * (LAMP[z] + (dim > 1 ? Math.max(0, 1 - LAMP[z]) * dark : 0)) * (this.inspect?.piece === q ? 1 + 2.4 * this.inspect.more : 1)) / this.expoAt(z), c = lampColour(white(z, s.hour === 'night'), own ? [own.r, own.g, own.b] : undefined)
+      ;(q.uniforms.uKey.value as THREE.Vector3).set(...c).multiplyScalar(k); (q.uniforms.uRim.value as THREE.Vector3).set(0.86 * c[0], 0.95 * c[1], 1.1 * c[2]).multiplyScalar(k * (0.15 + (dim > 1 ? 0.3 * dark : 0)))
+      const t = q.uniforms.uTorch.value as THREE.Vector4, at = dim && dark > 0.01 && (this.u.uTorch.value as THREE.Vector4).w <= 0 ? this.lit.get(q.piece.id) : undefined; if (at) t.set(at.x, at.y, at.z, ((FACING[q.piece.id]?.strong ?? 1) * dark * (0.97 + 0.03 * Math.sin((this.u.uTime.value as number) * 7.3 + at.x))) / this.expoAt(z)); else t.copy(this.u.uTorch.value as THREE.Vector4) }
     if (this.live.size || step === undefined || this.eyes) this.liveStep(dt, zone)
     const dust = this.scene.getObjectByName('dust') as THREE.Points | undefined
     if (dust) { const inside = INDOOR.includes(zone); const k = inside ? 0.16 : zone === 'cleft' ? 0.05 : 0.0; ((dust.material as THREE.RawShaderMaterial).uniforms.uCol.value as THREE.Vector3).set(1, 0.85, 0.65).multiplyScalar(k * 0.12) }
@@ -1327,6 +1351,9 @@ export class Engine {
     if (this.seen(zone).includes('frieze')) void this.panelling()
     if (this.stocked && step === undefined && (this.late.size || !this.hung || [...this.lits.values()].some((l) => !l.ready)) && [this.lacking(zone), this.bare(zone)].includes(true)) this.post.shut = 0 // the head has turned to it in this very picture
     this.show(zone, c, air, !this.eyes); this.panels?.update(this.expo, 0.7 - 0.3 * (this.u.uW.value as THREE.Vector3).z - 0.12 * (this.u.uRain.value as number), this.post.wb, this.post.seen, this.seen(zone).includes('court'))
+    // the rooms' own light last, out of what weather and lightning have made of the common one in this very picture
+    for (const [z, { gold, shade }] of Object.entries(TRIM)) { const u = this.stoneU.get(z), lift = shade + (1 - shade) * this.cur.w[2]; if (u) for (const [n, k] of [['uGoldCol', gold], ['uSky', lift], ['uLampCol', lift]] as const) (u[n].value as THREE.Vector3).copy(this.u[n].value as THREE.Vector3).multiplyScalar(k) }
+    this.dusk(this.cur.w[2]!, this.seen(zone))
     this.post.moon = (this.u.uW.value as THREE.Vector3).z > 0.003 && this.moon.uniforms.uMoonW.value.x > 0
     const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.gl.render(this.scene, cam); this.post.lid = this.visitor.lid; this.post.settled = !!this.inspect && this.inHand > 1.5; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
     if (this.eyes) for (const e of this.eyes) draw(e.cam, e.to); else draw(c, null)
