@@ -20,8 +20,8 @@ const [cx, cz] = P.CH, J = P.JALI, mat = limestone, TOP = 7.9, HIGH = 9.4, ROW =
  */
 function pond(c, f, q, y0, w, k, { tall = true, mirror = false, deep = 0.055, fine = 0.022, mat } = {}) {
   const sheet = tall ? 50 + Math.floor(k / 3) : 55 + Math.floor(k / 6), [U0, V0, U1, V1] = tall ? [(k % 3) / 3, 0, (k % 3 + 1) / 3, 1] : [(k % 2) / 2, Math.floor((k % 6) / 2) / 3, (k % 2 + 1) / 2, (Math.floor((k % 6) / 2) + 1) / 3], z = w / (tall ? 0.94 : 1.47), h = z * (tall ? 3.4 : 0.95), a = q - w / 2, b = q + w / 2, y1 = y0 + h
-  const nu = Math.round(w / fine), nv = Math.round(h / fine), u = (i) => { const t = 0.004 + (0.992 * i) / nu; return U0 + (U1 - U0) * (mirror ? 1 - t : t) }, v = (j) => V0 + (V1 - V0) * (0.002 + (0.996 * j) / nv), edge = (i, j) => i === 0 || j === 0 || i === nu || j === nv
-  f.hole(a, y0, b, y1); c.patch((_, __, i, j) => f.at(a + (w * i) / nu, y0 + (h * j) / nv, -deep + (edge(i, j) ? 0 : proud(sheet, u(i), v(j), fine * 0.45) * z)), nu, nv, mat, { thin: 0.0035, orn: (i, j) => [u(i), v(j), sheet, mirror ? -1 : 1] })
+  const nu = Math.round(w / fine), nv = Math.round(h / fine), u = (i) => { const t = 0.004 + (0.992 * i) / nu; return U0 + (U1 - U0) * t }, v = (j) => V0 + (V1 - V0) * (0.002 + (0.996 * j) / nv), edge = (i, j) => i === 0 || j === 0 || i === nu || j === nv
+  f.hole(a, y0, b, y1); c.patch((_, __, i, j) => f.at(a + (w * (mirror ? nu - i : i)) / nu, y0 + (h * j) / nv, -deep + (edge(i, j) ? 0 : proud(sheet, u(i), v(j), fine * 0.45) * z)), nu, nv, mat, { flip: mirror, thin: 0.0035, orn: (i, j) => [u(i), v(j), sheet, mirror ? -1 : 1] }) /* laid on from the other side: the light on the sheet then turns with the drawing */
   for (const [p, s] of [[[a, y0], [a, y1]], [[b, y1], [b, y0]], [[b, y0], [a, y0]], [[a, y1], [b, y1]]]) c.quad(f.at(...p, 0), f.at(...p, -deep), f.at(...s, -deep), f.at(...s, 0), mat)
   sunk(c, f, a - 0.026, y0 - 0.026, b + 0.026, y1 + 0.026, 0, mat, { w: 0.036, out: 0.03 }); return h
 }

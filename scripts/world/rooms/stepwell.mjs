@@ -172,7 +172,7 @@ function beside(c, x, { line, big }, y0, y1, D, R, seed) {
   const way = new Way([...line].reverse()), faces = [new Face(line[0], line[1]), new Face(line[1], line[2])], f = faces[big], e = 0.06, side = line[1][0] > 0 ? 1 : 0, mat = limestone, o = { mat, step: 0.06, rough: 0.016, flakes: true, seed, thin: 0.003 }
   run(c, way, worn([[0, y0], [0.08, y0], [0.08, y0 + 0.21], [0.03, y0 + 0.28], [0, y0 + 0.31]], 0.02, 1), { ...o, rough: 0.022 })
   run(c, way, worn([[0, y1 - 1.46], [0.035, y1 - 1.43], [0.035, y1 - 1.38], [0.075, y1 - 1.34], [0.075, y1 - 1.27], [0, y1 - 1.25]], 0.012, 1), o)
-  run(c, way, finer(worn([[0, y1 - 0.45], [0.055, y1 - 0.43], [0.055, y1 - 0.245], [0.09, y1 - 0.2], [0.09, y1 - 0.04], [0, y1]], 0.016, 2), y1 - 0.415, y1 - 0.255, 0.04), { ...o, step: 0.05, rough: 0.02, band: { name: 'creeper', y0: y1 - 0.42, y1: y1 - 0.25, at: seed * 0.31, raise: 0.8 } })
+  run(c, way, finer(worn([[0, y1 - 0.45], [0.055, y1 - 0.43], [0.055, y1 - 0.245], [0.09, y1 - 0.2], [0.09, y1 - 0.04], [0, y1]], 0.016, 2), y1 - 0.415, y1 - 0.255, 0.02), { ...o, step: 0.025, rough: 0.02, band: { name: seed % 2 ? 'stair-a' : 'stair-b', y0: y1 - 0.42, y1: y1 - 0.25, at: seed * 0.31, raise: 1 } })
   // the niches, reckoned from the free corner
   const free = big ? 0 : f.l, s = big ? 1 : -1, foot = y1 - 1.25, who = COMPANY[x.tier][side], at = (q) => free + s * q
   for (const [i, [q, wide]] of [[0.25, 0.28], [0.67, 0.4], [1.09, 0.28]].entries()) {
@@ -182,10 +182,12 @@ function beside(c, x, { line, big }, y0, y1, D, R, seed) {
   for (const [i, q] of [0.075, 0.43, 0.91, 1.26].entries()) if (q + 0.035 < f.l) turned(c, f, at(q), foot - 0.01, y1 - 0.43, 0.078, 0.056, { kind: (seed + i) % 3, seed: seed + i, mat })
   for (const [k, g] of faces.entries()) g.wall(c, y0, y1, mat, { from: k ? e : 0, to: k ? g.l : g.l - e, step: 3, foot: y0, head: y0 + 6.4 })
   chipped(c, line[1], [-faces[0].R[0], -faces[0].R[1]], faces[1].R, y0, y1, e, seed, mat)
-  // and down the side of the stair, under its kerb, the same creeper
-  const d = Math.hypot(x.q[0] - x.p[0], x.q[1] - x.p[1]), hw = x.w / 2 + 0.12, u = Math.sign(-R[0] * line[1][0]) || 1, high = (t) => x.y0 - (t / d) * (x.y0 - x.y1) + 0.31, t0 = 0.1, t1 = d * (1 - 0.62 / (x.y0 - x.y1)) - 0.25, n = Math.round((t1 - t0) / 0.07), B = heightOf('creeper'), tall = 0.17, long = (B.w * tall) / B.h
-  const rows = [[-0.01, 0.4], [0.022, 0.39], [0.022, 0.37], [0.004, 0.36], [0.004, 0.318], [0.004, 0.275], [0.004, 0.232], [0.004, 0.19], [0.022, 0.18], [0.022, 0.16], [-0.01, 0.15]], uv = (t, r) => [B.u0 + ((t / Math.SQRT1_2 + seed) / long) * (B.u1 - B.u0), B.v0 + (B.v1 - B.v0) * Math.max(0, Math.min(1, (0.36 - r) / tall))]
-  for (const [j0, j1] of [[0, 3], [3, 7], [7, 10]]) c.patch((_, __, i, k) => { const j = k + j0, t = t0 + ((t1 - t0) * i) / n, [q, r] = rows[j], b = j > 3 && j < 7 ? B.lift(...uv(t, r), 0.02) * (tall / B.h) * 0.8 : 0, a = hw + (i === 0 || i === n ? -0.01 : q + b - (j === 1 || j === 9 ? 0.012 * hash(seed + i * 1.7 + j) : 0)); return [x.p[0] + D[0] * t + R[0] * u * a, high(t) - r, x.p[1] + D[1] * t + R[1] * u * a] }, n, j1 - j0, mat, { flip: u < 0, thin: 0.003, orn: j0 === 3 ? (i, k) => [...uv(t0 + ((t1 - t0) * i) / n, rows[k + 3][1]), B.k, 1] : null })
+  // and down the side of the stair, under its kerb, the same creeper between two fillets, drawn from the reader's left to the right on either side, a bar across each end
+  const d = Math.hypot(x.q[0] - x.p[0], x.q[1] - x.p[1]), hw = x.w / 2 + 0.12, u = Math.sign(-R[0] * line[1][0]) || 1, high = (t) => x.y0 - (t / d) * (x.y0 - x.y1) + 0.31, t0 = 0.1, t1 = d * (1 - 0.7 / (x.y0 - x.y1)) - 0.25, B = heightOf(u > 0 ? 'stair-a' : 'stair-b'), tall = 0.24, bed = 0.017, rim = 0.04, n = Math.round((t1 - t0 - 0.07) / 0.03), m = 9
+  const T = [t0, t0 + 0.004, t0 + 0.031, ...[...Array(n + 1)].map((_, i) => t0 + 0.035 + ((t1 - t0 - 0.07) * i) / n), t1 - 0.031, t1 - 0.004, t1]; if (u < 0) T.reverse()
+  const rows = [[-0.01, 0.4], [rim, 0.395], [rim, 0.37], ...[...Array(m + 1)].map((_, k) => [bed, 0.365 - (tall * k) / m]), [rim, 0.12], [rim, 0.095], [-0.01, 0.09]], k0 = 3, k1 = 3 + m, uv = (t, r) => [B.u0 + ((t * u + seed * 0.37) / ((B.w * tall) / B.h)) * (B.u1 - B.u0), B.v0 + ((B.v1 - B.v0) * (0.365 - r)) / tall]
+  const out = (i, j) => { const e = Math.min(i, T.length - 1 - i), [q, r] = rows[j]; if (e === 0) return -0.01; if (e < 3) return Math.min(rim, j === 0 || j === rows.length - 1 ? q : rim); return j > k0 && j < k1 && e > 3 ? bed + B.lift(...uv(T[i], r), 0.02) * (tall / B.h) : q - (j === 1 || j === rows.length - 2 ? 0.010 * hash(seed + i * 1.7 + j) : 0) }
+  for (const [j0, j1] of [[0, k0], [k0, k1], [k1, rows.length - 1]]) c.patch((_, __, i, k) => { const j = k + j0, t = T[i], a = hw + out(i, j); return [x.p[0] + D[0] * t + R[0] * u * a, high(t) - rows[j][1], x.p[1] + D[1] * t + R[1] * u * a] }, T.length - 1, j1 - j0, mat, { thin: 0.0025, orn: j0 === k0 ? (i, k) => [...uv(T[i], rows[k + k0][1]), B.k, 1] : null })
 }
 /** Somebody standing in a hollow as deep as a hand is long, cut as deep as the hollow. Says how high it is. */
 function stood(c, f, q, foot, wide, name, mat, d = 0.13) {
