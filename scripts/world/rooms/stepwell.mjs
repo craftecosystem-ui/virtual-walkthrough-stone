@@ -8,7 +8,7 @@ import * as P from '../../../src/stone/world/plan.ts'
 import { chhatri } from '../kit/balconies.mjs'
 import { benches } from '../kit/benches.mjs'
 import { doorFrame, kudu } from '../kit/doors.mjs'
-import { bracket, Face, finer, pilaster, shrineNiche, shut } from '../kit/face.mjs'
+import { bracket, Face, finer, pilaster, shrineNiche, shut, turned } from '../kit/face.mjs'
 import { floor, inlaid } from '../kit/floors.mjs'
 import { arcWay, flat, round, run, Way, worn } from '../kit/lines.mjs'
 import { lamp, lotus } from '../kit/pillars.mjs'
@@ -72,9 +72,9 @@ function cloister(c) {
     const m = f.l / 2, wild = (k * 7 + (k >> 2)) % 5, cells = wall.pieces[(k + 1) % n].cell || wall.pieces[(k + n - 1) % n].cell
     if (cells) { shrineNiche(c, f, m, 4.7, 0.62, SEATED[(k * 3) % 8], { deep: 0.3, seed: k, near: false, head: 'flat', gable: false, fine: 0.04, error: 0.01 }); continue }
     if (near(f, 1.7)) { // behind a work the wall is quiet: a smooth field in a frame, with a small gable high over it
-      const a = m - 0.85, b = m + 0.85; for (const s of [-1, 1]) pilaster(c, f, m + s * 0.98, 0.92, 4.3, 0.24, 0.13, { kind: (k + 1) % 3, seed: k + s }); run(c, f.round(a - 0.3, b + 0.3, 0), worn([[0, 4.28], [0.2, 4.3], [0.2, 4.56], [0.26, 4.6], [0.26, 4.68], [0, 4.72]], 0.014, 1), { step: 0.9, rough: 0.006, ends: false, band: { name: 'creeper', y0: 4.32, y1: 4.55, raise: 0 } }); kudu(c, f, m, 4.7, 0.52, { seed: k, name: k % 2 ? null : 'yogini' }); continue }
-    if (wild < 2) shrineNiche(c, f, m, 1.45, 0.98, STANDING_ONES[(k * 3 + 1) % 8], { deep: 0.42, seed: k, head: wild ? 'flat' : 'cusp', fine: 0.036, error: 0.012 })
-    else if (wild < 4) { shrineNiche(c, f, m, 1.6, 0.92, SEATED[(k * 5 + 2) % 8], { deep: 0.36, seed: k + 3, head: 'flat', fine: 0.034, error: 0.011 }) }
+      const a = m - 0.85, b = m + 0.85; for (const s of [-1, 1]) pilaster(c, f, m + s * 0.98, 0.92, 4.3, 0.24, 0.13, { kind: (k + 1) % 3, seed: k + s, fine: true }); run(c, f.round(a - 0.3, b + 0.3, 0), worn([[0, 4.28], [0.2, 4.3], [0.2, 4.56], [0.26, 4.6], [0.26, 4.68], [0, 4.72]], 0.014, 1), { step: 0.9, rough: 0.006, ends: false, band: { name: 'creeper', y0: 4.32, y1: 4.55, raise: 0 } }); kudu(c, f, m, 4.7, 0.52, { seed: k, name: k % 2 ? null : 'yogini' }); continue }
+    if (wild < 2) shrineNiche(c, f, m, 1.45, 0.98, STANDING_ONES[(k * 3 + 1) % 8], { deep: 0.42, seed: k, head: wild ? 'flat' : 'cusp', fine: 0.036, error: 0.012, posts: turned })
+    else if (wild < 4) { shrineNiche(c, f, m, 1.6, 0.92, SEATED[(k * 5 + 2) % 8], { deep: 0.36, seed: k + 3, head: 'flat', fine: 0.034, error: 0.011, posts: turned }) }
     else for (const s of [-1, 0, 1]) vine(c, f, m + s * f.l * 0.23, 1.1, 6.8, 0.42 + 0.06 * hash(k + s), 0, s ? 'vine-b' : 'vine-a', sandstone, hash(k * 3 + s))
   }
   /* the frames of the doors: nine for the cells, each its own; larger ones for the rooms */
@@ -172,7 +172,7 @@ function beside(c, x, { line, big }, y0, y1, D, R, seed) {
     const h = stood(c, f, at(q), foot, wide, who[big ? i : 2 - i], mat), top = foot + h
     if (i !== 1) for (const [k, t] of [[0, 0.03], [1, 0.075], [2, 0.12]]) f.block(c, at(q) - wide * (0.5 - k * 0.13), top + t - 0.02, at(q) + wide * (0.5 - k * 0.13), top + t + 0.03, 0.045 - k * 0.012, mat, { r: 0.008, step: 9 }) // a roof of three beds over the lower ones
   }
-  for (const [i, q] of [0.075, 0.43, 0.91, 1.26].entries()) if (q + 0.035 < f.l) pilaster(c, f, at(q), foot - 0.01, y1 - 0.43, 0.07, 0.05, { kind: (seed + i) % 3, seed: seed + i, mat })
+  for (const [i, q] of [0.075, 0.43, 0.91, 1.26].entries()) if (q + 0.035 < f.l) turned(c, f, at(q), foot - 0.01, y1 - 0.43, 0.078, 0.056, { kind: (seed + i) % 3, seed: seed + i, mat })
   for (const [k, g] of faces.entries()) g.wall(c, y0, y1, mat, { from: k ? e : 0, to: k ? g.l : g.l - e, step: 3, foot: y0, head: y0 + 6.4 })
   chipped(c, line[1], [-faces[0].R[0], -faces[0].R[1]], faces[1].R, y0, y1, e, seed, mat)
   // and down the side of the stair, under its kerb, the same creeper

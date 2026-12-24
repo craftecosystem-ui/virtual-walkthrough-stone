@@ -40,6 +40,19 @@ export function pilaster(c, f, q, y0, y1, w, d, { kind = 0, near = true, seed = 
   const fineness = !near ? 0 : fine ? 2 : 1, leaves = fineness > 1 || (fineness && w > 0.25 && y1 - y0 > 2.4) /* a creeper lies on its front, which is then even */, line = postLine(y1 - y0, w, kind, fineness).map(([a, y, ...n]) => [a, y0 + y, ...n]), path = f.round(q - w / 2, q + w / 2, d, -0.05, fineness > 1 ? Math.min(0.05, w * 0.12) : 0), past = Math.max(...line.map((l) => l[0])); run(c, q - w / 2 < past || q + w / 2 > f.l - past ? new Way(path.pts, true) : path /* its foot and head reach round the end of the wall: they have a back */, line, { mat, rough: near ? (leaves ? 0.003 : 0.008) : 0, seed, step: 9, ends: false })
   if (leaves) { const t = y1 - y0, k = Math.min(1, t / 4.2), span = kind === 2 && fineness > 1 ? [0.66 * k, t * 0.42 - 0.04, t * 0.42 + 0.27 * k, t - 0.98 * k] : [0.66 * k, t - 0.98 * k]; for (let i = 0; i < span.length; i += 2) if (span[i + 1] - span[i] > 0.4) { const a = y0 + span[i], b = y0 + span[i + 1], v = w - Math.min(0.14, w * 0.3); vine(c, f, q, a, b, v, d, `vine-${'abcd'[(kind + 2 * Math.floor(hash(seed) * 2)) % 4]}`, mat, hash(seed * 3 + i)); if (fineness > 1) sunk(c, f, q - v / 2, a, q + v / 2, b, d, mat) } }
 }
+/**
+ * A slender round pilaster, more than half of a post turned on the lathe, in the place of a flat one: a square foot, a round belly between two rings, a shaft that grows thinner upwards, a girdle
+ * where it is tall enough, a cushion and a square head. Three kinds. `d`: how far its shaft stands out; some 900 triangles, where turnedPost (pillars.mjs) with its leaves and channels has 7,000.
+ */
+export function turned(c, f, q, y0, y1, w, d, { kind = 0, seed = 1, mat = sandstone } = {}) {
+  const r = w / 2, t = y1 - y0, s = Math.min(r / 0.085, t / 1.5), pad = 0.075 * s, cap = 0.07 * s, u = t - pad - cap, ring = (y, b, h, o) => round(b, y, h, -90, 90, o ?? 4), out = d - r, turn = Math.atan2(f.F[0], f.F[1])
+  const mid = u * [0.55, 0.62, 0.48][kind % 3], girdle = u < 1.5 * s ? [] : kind === 1 ? [...ring(mid - 0.035 * s, 0.80, 0.011 * s, 3), ...ring(mid, 0.84, 0.02 * s), ...ring(mid + 0.035 * s, 0.80, 0.011 * s, 3)] : [...ring(mid - 0.014 * s, 0.80, 0.012 * s, 3), ...ring(mid + 0.014 * s, 0.80, 0.012 * s, 3)]
+  // out in shares of r, up in metres over the foot: `round` gives metres out, so its bulge is brought to the same measure
+  const fix = (l, b) => l.map(([a, y]) => [b + (a - b) / r, y]), belly = (y, b, k, h) => [...Array(7)].map((_, i) => { const a = (-80 + (160 * i) / 6) * (Math.PI / 180); return [b + k * Math.cos(a), y + h * Math.sin(a)] }), slim = (y) => 0.80 - 0.10 * (y / u)
+  const line = [[1.0, 0], ...fix(ring(0.018 * s, 1.0, 0.014 * s, 3), 1.0), [0.84, 0.036 * s], ...belly(0.105 * s, 0.72, kind === 2 ? 0.30 : 0.42, 0.058 * s), [0.78, 0.172 * s], ...fix(ring(0.186 * s, 0.80, 0.011 * s, 3), 0.80), [0.76, 0.204 * s], ...(girdle.length ? fix(girdle, kind === 1 ? 0.82 : 0.80) : []), [slim(u - 0.24 * s), u - 0.24 * s], ...fix(ring(u - 0.222 * s, 0.74, 0.012 * s, 3), 0.74), [0.70, u - 0.2 * s], [0.72, u - 0.172 * s], ...belly(u - 0.105 * s, 0.66, kind === 1 ? 0.52 : 0.40, 0.052 * s), [0.74, u - 0.044 * s], [0.98, u - 0.018 * s], [1.12, u]].map(([a, y]) => [a * r, y0 + pad + y])
+  const [x, z] = f.xz(q, out); c.lathe(x, z, line, 12, mat, { a0: turn - 1.95, a1: turn + 1.95 })
+  for (const [a, b, k] of [[y0, y0 + pad, 1.16], [y1 - cap, y1, 1.2]]) f.block(c, q - r * k, a, q + r * k, b, out + r * k, mat, { r: 0.008, step: 9, seed })
+}
 /** A raised edge round carving that lies on a wall or a pilaster, so that it is seen to lie deep. */
 export function sunk(c, f, q0, y0, q1, y1, d, mat = sandstone, { w = 0.026, out = 0.032 } = {}) {
   for (const q of [q0, q1]) run(c, f.round(q - w / 2, q + w / 2, d + out, d - 0.01, 0.006), [[0, y0, 1, 0], [0, y1, 1, 0]], { mat, step: 9, ends: false })
@@ -68,14 +81,14 @@ export const shut = (c, f, a, y0, b, y1, deep) => (c.shut ??= []).push({ at: f.a
  * A niche cut `deep` into the wall, with a figure of the scans in it, framed as a small shrine: posts, sill, eave and a stepped gable of three beds. The wall must be drawn after it.
  * `frame`: 0 an eave and a stepped gable, 1 a horseshoe window, 2 three little houses, 3 a broad border of creepers. w: width of the opening; foot: where the figure's feet are.
  */
-export function shrineNiche(c, f, q, foot, w, name, { deep = 0.5, near = true, gable = true, head = 'cusp', seed = 1, mat = sandstone, frame = gable ? Math.floor(hash(seed * 1.31 + 0.7) * 4) : 0, fine = near ? 0.026 : 0.05, error = near ? 0.006 : 0.016, tall = 0, fore = 0 } = {}) {
+export function shrineNiche(c, f, q, foot, w, name, { deep = 0.5, near = true, gable = true, head = 'cusp', seed = 1, mat = sandstone, frame = gable ? Math.floor(hash(seed * 1.31 + 0.7) * 4) : 0, fine = near ? 0.026 : 0.05, error = near ? 0.006 : 0.016, tall = 0, fore = 0, posts = pilaster /* or `turned`: round ones */ } = {}) {
   const { w: W, h: H } = heightOf(name), h = Math.max(tall, (H * w) / W + (head === 'cusp' ? w * 0.16 : 0.04)), a = q - w / 2, b = q + w / 2, y1 = foot + h, o = 0.035
   f.hole(a, foot, b, y1); shut(c, f, a, foot, b, y1, deep); const fh = figure(c, name, f.at(q, foot, -deep), f.R, f.F, w, mat, { fine, error })
   if (h - fh > 0.02) c.quad(f.at(a, foot + fh, -deep), f.at(b, foot + fh, -deep), f.at(b, y1, -deep), f.at(a, y1, -deep), mat)
   // the cut into the rock: cheeks a little splayed, sill, head
   c.quad(f.at(a, foot, 0), f.at(a, foot, -deep), f.at(a, y1, -deep), f.at(a, y1, 0), mat); c.quad(f.at(b, foot, -deep), f.at(b, foot, 0), f.at(b, y1, 0), f.at(b, y1, -deep), mat); c.quad(f.at(a, foot, 0), f.at(b, foot, 0), f.at(b, foot, -deep), f.at(a, foot, -deep), mat); c.quad(f.at(a, y1, -deep), f.at(b, y1, -deep), f.at(b, y1, 0), f.at(a, y1, 0), mat)
   if (head === 'cusp') cusp(c, f.at(q, foot, o), f.R, f.F, w + 0.02, h + 0.01, w * 0.86, h - w * 0.52, 0.14, mat, { foils: near ? 7 : 5, rim: mat, both: near })
-  const pw = Math.max(0.1, w * 0.13), pd = near ? 0.13 : 0.12; for (const s of [-1, 1]) pilaster(c, f, q + s * (w / 2 + pw * 0.55), foot - 0.02, y1 + 0.04, pw, pd, { kind: Math.floor(hash(seed) * 3), near, seed: seed + s, mat })
+  const pw = Math.max(0.1, w * 0.13), pd = near ? 0.13 : 0.12; for (const s of [-1, 1]) posts(c, f, q + s * (w / 2 + pw * 0.55), foot - 0.02, y1 + 0.04, pw, pd, { kind: Math.floor(hash(seed) * 3), near, seed: seed + s, mat })
   const e = w / 2 + pw * 1.6, coarse = { mat, step: near ? 0.8 : 9, seed, ends: false }; run(c, f.round(q - e, q + e, 0.0), worn([[0, foot - 0.34], [0.09 + fore, foot - 0.3], [0.12 + fore, foot - 0.22], [0.2 + fore, foot - 0.14], [0.2 + fore, foot - 0.02], [0, foot - 0.02]], 0.014, 1), { ...coarse, rough: near ? 0.006 : 0 })
   if (gable && frame !== 0) {
     // a beam of creepers instead of the eave, and on it one of three things

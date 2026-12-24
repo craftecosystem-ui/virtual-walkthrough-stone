@@ -3,7 +3,7 @@
  * them open and the others cut against shadow, so that the hall behind it glows through at dusk. The outer wall says little: broad smooth fields, a lotus here, one standing figure there.
  */
 import * as P from '../../../src/stone/world/plan.ts'
-import { finer, pilaster, shrineNiche, shut } from '../kit/face.mjs'
+import { finer, pilaster, shrineNiche, shut, turned } from '../kit/face.mjs'
 import { round, run, worn } from '../kit/lines.mjs'
 import { court, frames, medal, pedestal, rock } from '../kit/open.mjs'
 import { vine } from '../kit/scans.mjs'
@@ -34,7 +34,7 @@ export function carve(Z) {
   for (const f of W.pieces) {
     const k = f.i, { l } = f, m = l / 2, next = W.pieces[(k + 1) % n], q = l - 0.02
     if (drum(f)) {
-      if (!f.gap && !next.gap && !(f.last && f.corner1)) { pedestal(c, f, q, 1.28, 0.3 + 0.24, 0.36, { seed: k, mat }); pilaster(c, f, q, 1.26, 6.04, 0.3, 0.2, { kind: k % 3, seed: k, mat }) }
+      if (!f.gap && !next.gap && !(f.last && f.corner1)) { pedestal(c, f, q, 1.28, 0.3 + 0.24, 0.36, { seed: k, mat }); pilaster(c, f, q, 1.26, 6.04, 0.3, 0.2, { kind: k % 3, seed: k, mat, fine: true }) }
       if (f.gap || l < 1.4) continue
       if (f.jali) { const a = m - J.half, b = m + J.half; f.hole(a, J.y0, b, J.y1); frame(c, f, a, b, J.y0, J.y1, { seed: k, mat, w: 0.3 }); continue /* the hall lines the opening */ }
       const h = Math.min(J.half, m - 0.42), a = m - h, b = m + h, deep = 0.42; f.hole(a, ROW.y0, b, ROW.y1); shut(c, f, a, ROW.y0, b, ROW.y1, deep); reveal(c, f, a, b, ROW.y0, ROW.y1, deep, mat); c.quad(f.at(a, ROW.y0, -deep), f.at(b, ROW.y0, -deep), f.at(b, ROW.y1, -deep), f.at(a, ROW.y1, -deep), mat)
@@ -45,7 +45,7 @@ export function carve(Z) {
     if (f.gap) continue
     if (!next.gap && !(f.last && f.corner1)) { pilaster(c, f, q, 0.68, 6.34, 0.46, 0.14, { kind: 2, seed: k, mat }) }
     if (l < 2.4) continue
-    if (k % 5 === 2) { shrineNiche(c, f, m, 1.35, 1.25, ['half', 'mother', 'dancer-g', 'harihara', 'vishnu'][(k * 3) % 5], { deep: 0.7, seed: k, mat, frame: 3, head: 'flat' }); continue }
+    if (k % 5 === 2) { shrineNiche(c, f, m, 1.35, 1.25, ['half', 'mother', 'dancer-g', 'harihara', 'vishnu'][(k * 3) % 5], { deep: 0.7, seed: k, mat, frame: 3, head: 'flat', posts: turned }); continue }
     // a smooth field sunk by a hand between two creepers, and in its middle a lotus as wide as one's arms
     const a = 0.62, b = l - 0.62, y0 = 1.3, y1 = 5.7; for (const [i, [w, d]] of [[0, 0.09], [0.16, 0.05]].entries()) { const o = { r: 0.012, step: 1, seed: k + i }; f.block(c, a + w, y0 + w, a + w + 0.16, y1 - w, d, mat, o); f.block(c, b - w - 0.16, y0 + w, b - w, y1 - w, d, mat, o); f.block(c, a + w + 0.014, y1 - w - 0.16, b - w - 0.014, y1 - w - 0.014, d + 0.004, mat, o); f.block(c, a + w + 0.014, y0 + w + 0.014, b - w - 0.014, y0 + w + 0.16, d + 0.004, mat, o) }
     if (k % 5 === 0 || k % 5 === 4) medal(c, f, m, 3.7, k % 5 ? 0.72 : 0.92, k, mat); else for (const s of [-1, 1]) vine(c, f, m + s * 0.42, 1.8, 5.2, 0.26, 0, s > 0 ? 'vine-a' : 'vine-b', mat, hash(k + s))

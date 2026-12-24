@@ -5,7 +5,7 @@
 import * as P from '../../../src/stone/world/plan.ts'
 import { flower } from '../kit/ceilings.mjs'
 import { kudu } from '../kit/doors.mjs'
-import { bracket, Face, finer, pilaster, shut } from '../kit/face.mjs'
+import { bracket, Face, finer, pilaster, shut, turned } from '../kit/face.mjs'
 import { round, run, worn } from '../kit/lines.mjs'
 import { court, frames, rock } from '../kit/open.mjs'
 import { post } from '../kit/posts.mjs'
@@ -31,7 +31,7 @@ export function carve(Z) {
     // a seat in the rock between two posts
     const w = Math.min(1.0, m - 0.5), a = m - w, b = m + w, y0 = 0.5, y1 = 3.1, d = 0.5; f.hole(a, y0, b, y1); shut(c, f, a, y0, b, y1, d); const back = new Face(f.xz(a, -d), f.xz(b, -d)), g = back.l / 2
     c.quad(f.at(a, y0, 0), f.at(b, y0, 0), f.at(b, y0, -d), f.at(a, y0, -d), sandstone); c.quad(f.at(a, y1, -d), f.at(b, y1, -d), f.at(b, y1, 0), f.at(a, y1, 0), sandstone); for (const [p, q] of [[f.xz(a, 0), f.xz(a, -d)], [f.xz(b, -d), f.xz(b, 0)]]) new Face(p, q).wall(c, y0, y1, sandstone, { step: 2, foot: 0, head: 6.4 })
-    f.block(c, a - 0.08, y0 - 0.07, b + 0.08, y0 + 0.015, 0.12, limestone, { r: 0.02, step: 0.6 }); run(c, f.round(a - 0.12, b + 0.12, 0), worn([[0, y1 - 0.02], [0.1, y1], [0.1, y1 + 0.17], [0.16, y1 + 0.21], [0.16, y1 + 0.27], [0, y1 + 0.3]], 0.012, 1), { step: 0.7, rough: 0.006, ends: false, band: { name: 'creeper', y0: y1 + 0.01, y1: y1 + 0.165, raise: 0 } }); for (const s of [-1, 1]) pilaster(c, f, m + s * (w + 0.1), 0.44, y1 + 0.02, 0.17, 0.1, { kind: k % 3, seed: k + s })
+    f.block(c, a - 0.08, y0 - 0.07, b + 0.08, y0 + 0.015, 0.12, limestone, { r: 0.02, step: 0.6 }); run(c, f.round(a - 0.12, b + 0.12, 0), worn([[0, y1 - 0.02], [0.1, y1], [0.1, y1 + 0.17], [0.16, y1 + 0.21], [0.16, y1 + 0.27], [0, y1 + 0.3]], 0.012, 1), { step: 0.7, rough: 0.006, ends: false, band: { name: 'creeper', y0: y1 + 0.01, y1: y1 + 0.165, raise: 0 } }); for (const s of [-1, 1]) turned(c, f, m + s * (w + 0.1), 0.44, y1 + 0.02, 0.17, 0.13, { kind: k % 3, seed: k + s })
     if (k % 3 === 0) medal(c, back, g, 1.95, 0.62, k, sandstone); else if (k % 3 === 1) { for (const s of [-0.5, 0, 0.5]) vine(c, back, g + s, 0.7, 2.95, 0.3, 0, s ? (s > 0 ? 'vine-a' : 'vine-b') : 'dancers', sandstone, hash(k + s)) } else kudu(c, back, g, 1.1, 0.72, { seed: k, name: SEATED[(k * 5 + 3) % 8] })
     back.wall(c, y0, y1, sandstone, { step: 2, foot: 0, head: 6.4 })
   }
@@ -43,7 +43,7 @@ export function carve(Z) {
 function shrine(c, f, m) {
   const w = 1.25, d = 1.05, a = m - w, b = m + w, y1 = 3.3; f.hole(a, -1, b, y1); shut(c, f, a, 0, b, y1, d); const back = new Face(f.xz(a, -d), f.xz(b, -d)), g = back.l / 2, L0 = new Face(f.xz(a, 0), f.xz(a, -d)), R0 = new Face(f.xz(b, -d), f.xz(b, 0))
   c.quad(f.at(a, 0, 0), f.at(b, 0, 0), f.at(b, 0, -d), f.at(a, 0, -d), granite); c.quad(f.at(a, y1, -d), f.at(b, y1, -d), f.at(b, y1, 0), f.at(a, y1, 0), sandstone); flower(c, f.xz(m, -d / 2), y1, 0.42, { mat: sandstone })
-  for (const s of [-1, 1]) { pilaster(c, back, g + s * 1.02, 0, 2.7, 0.3, 0.12, { kind: 1, seed: s + 4 }); pilaster(c, f, m + s * (w + 0.2), 0, y1 + 0.06, 0.34, 0.24, { kind: 2, seed: s + 9 }); vine(c, back, g + s * 0.72, 0.5, 2.6, 0.2, 0, s > 0 ? 'vine-a' : 'vine-b', sandstone, 0.4) }
+  for (const s of [-1, 1]) { pilaster(c, back, g + s * 1.02, 0, 2.7, 0.3, 0.12, { kind: 1, seed: s + 4, fine: true }); pilaster(c, f, m + s * (w + 0.2), 0, y1 + 0.06, 0.34, 0.24, { kind: 2, seed: s + 9 }); vine(c, back, g + s * 0.72, 0.5, 2.6, 0.2, 0, s > 0 ? 'vine-a' : 'vine-b', sandstone, 0.4) }
   for (const q of [L0, R0]) vine(c, q, q.l / 2, 0.5, 2.9, 0.34, 0, 'dancers', sandstone, 0.2); run(c, back.round(0.02, back.l - 0.02, 0), worn([[0, 2.68], [0.16, 2.7], [0.16, 2.9], [0.22, 2.94], [0.22, 3.0], [0, 3.04]], 0.012, 1), { step: 0.7, rough: 0.005, ends: false, band: { name: 'scroll-b', y0: 2.715, y1: 2.89, raise: 0 } }); kudu(c, back, g, 1.65, 0.46, { seed: 2 })
   for (const q of [back, L0, R0]) q.wall(c, 0, y1, sandstone, { step: 2, foot: 0, head: 6.4 })
 }
