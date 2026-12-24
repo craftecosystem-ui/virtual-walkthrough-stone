@@ -12,6 +12,7 @@ import { mixed, patched, SKIN } from './patches.mjs'
 import { plucked, SURPLUS } from './pluck.mjs'
 import { tucked, TUCKS } from './tuck.mjs'
 import { met, MEETS } from './meet.mjs'
+import { hemmed, HEMS } from './hems.mjs'
 import { sided } from './sides.mjs'
 import { DOMES, rounded } from './round.mjs'
 
@@ -36,6 +37,7 @@ for (const [k, c] of Object.entries(man.chunks)) { const room = man.rooms[k === 
   now = clean(k, c, now); const still = now
   for (const q of TUCKS.filter((q) => q.chunk === k)) { const r = tucked(now, c, q); now = r.file; if (r.left) console.log(`LEFT OUT, ${q.what}: ${r.left} corners instead of at most ${q.most}`); if (r.up) console.log(`${k}: ${r.up} corners of the walls moved a hair into ${q.what}`) }
   for (const q of MEETS.filter((q) => q.chunk === k)) { const r = met(now, c, q); now = r.file; if (r.left) console.log(`LEFT OUT, ${q.what}: ${r.left} corners instead of at most ${q.most}`); if (r.met) console.log(`${k}: ${r.met} corners of ${q.what} put on the lining's`) }
+  for (const q of HEMS.filter((q) => q.chunk === k)) { const r = hemmed(now, c, q); now = r.file; if (r.left) console.log(`LEFT OUT, ${q.what}: ${r.left} corners instead of at most ${q.most.join(' and ')}`); if (r.down || r.up) console.log(`${k}: ${r.down} corners lowered and ${r.up} lifted a hair in ${q.what}`) }
   if (now !== still) now = clean(k, c, now) // a moved corner can turn a sliver of a coarser list over
   const r = parted(now), stem = c.file.split('.')[0], old = [c.file, c.corners], files = [[(c.file = `${stem}.${sha(r?.walls ?? now)}.glb`), r?.walls ?? now]]; if (r) files.push([(c.corners = `${stem}-corners.${sha(r.corners)}.bin`), r.corners])
   if (old[0] !== c.file) fs.unlinkSync(path.join(dir, old[0])); for (const [f, b] of files) fs.writeFileSync(path.join(dir, f), b)
