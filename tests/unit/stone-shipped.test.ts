@@ -36,7 +36,9 @@ test('where sun and rain come in was worked out for the stone that is shipped', 
 })
 test('a room no light reaches is told so, and any other stone leaves nothing out', () => {
   assert.equal(raysIn('nave', 'another stone'), null); assert.equal(shone(STONE_FS, null), STONE_FS)
-  const s = shone(STONE_FS, { day: [], gold: [[[0, 1, 2], [3, 4, 5.5]]], rain: [] }); assert.match(s, /#define DAYS\(w\) false\n/); assert.match(s, /#define GOLDS\(w\) \(within\(w,vec3\(0\.0,1\.0,2\.0\),vec3\(3\.0,4\.0,5\.5\)\)\)\n/); assert.match(s, /#define RAINS\(w\) false\n/)
+  const s = shone(STONE_FS, { day: [], gold: [[[0, 1, 2], [3, 4, 5.5]]], rain: [] }); assert.match(s, /#define DAYS\(w\) false\n/); assert.match(s, /#define GOLDS\(w\) \(fallsIn\(w,vec3\(0\.0,1\.0,2\.0\),vec3\(3\.0,4\.0,5\.5\)\)\)\n/); assert.match(s, /#define RAINS\(w\) false\n/)
+  // a variable of the same name further down hid the function, no program compiled, and all stone was black
+  assert.equal(STONE_FS.match(/\b(?:bool|float|int|vec[234]) fallsIn\b/g)?.length, 1)
 })
 test('a floor holds the visitor at every start, before every work and at every place of making', { skip }, async () => {
   const pieces = bundledContent().pieces, obs = standing(pieces), c = await openCollider(bytes('touch.bin')); c.posts = [...obs, ...P.STATIONS.filter((s) => s.kind === 'making').map((s) => ({ x: s.x, z: s.z, r: s.r, y0: -0.2, y1: 2.6 }))]

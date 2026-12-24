@@ -61,7 +61,7 @@ s+=w0.x*w2.y*textureLod(m,vec3(b+vec2(u0.x,u2.y),p.z),0.)+7.*w2.y*textureLod(m,v
 #endif
 }
 /** Where in this room the sun and the rain can fall at all, for DAYS, GOLDS and RAINS: rays.ts. */
-bool within(vec3 w,vec3 a,vec3 b){return all(greaterThan(w,a))&&all(lessThan(w,b));}
+bool fallsIn(vec3 w,vec3 a,vec3 b){return all(greaterThan(w,a))&&all(lessThan(w,b));}
 float shadowOf(sampler2DShadow m,mat4 M,vec3 w,vec3 n,vec3 l){float c=dot(n,l);if(c<=0.)return 0.;vec4 q=M*vec4(w+n*(.07+.15*(1.-c)),1.);vec3 p=q.xyz*.5+.5;if(any(lessThan(p,vec3(0.)))||any(greaterThan(p,vec3(1.))))return 1.;
 float s=soft(m,p);return s>0.?s*gather(w,l):0.;}
 /** Evening light through the nave's horseshoe window, worked out exactly rather than from a map. */

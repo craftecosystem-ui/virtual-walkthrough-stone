@@ -12,6 +12,6 @@ export interface Rays { day: Box[]; gold: Box[]; rain: Box[] }
 /** `stone`: the name of the stone that is shown (sight.ts, stoneName). */
 export const raysIn = (room: string, stone: string): Rays | null => (stone === table.stone ? ((table.rooms as unknown as Record<string, Rays>)[room] ?? null) : null)
 
-const vec = (v: readonly number[]) => `vec3(${v.map((n) => n.toFixed(1)).join(',')})`, some = (l: Box[]) => (l.length ? `(${l.map(([a, b]) => `within(w,${vec(a)},${vec(b)})`).join('||')})` : 'false')
+const vec = (v: readonly number[]) => `vec3(${v.map((n) => n.toFixed(1)).join(',')})`, some = (l: Box[]) => (l.length ? `(${l.map(([a, b]) => `fallsIn(w,${vec(a)},${vec(b)})`).join('||')})` : 'false')
 /** Writes them into the program's words. */
 export const shone = (src: string, r: Rays | null) => (r ? src.replace('#define DAYS(w) true', `#define DAYS(w) ${some(r.day)}`).replace('#define GOLDS(w) true', `#define GOLDS(w) ${some(r.gold)}`).replace('#define RAINS(w) true', `#define RAINS(w) ${some(r.rain)}`) : src)
