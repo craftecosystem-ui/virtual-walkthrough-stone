@@ -340,7 +340,7 @@ jobs:
 
   look:
     needs: bake
-    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'shade') && !contains(github.ref_name, 'layers') && !contains(github.ref_name, 'lots') && !contains(github.ref_name, 'sees') && !contains(github.ref_name, 'dark') && !contains(github.ref_name, 'fro') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'versus') && !contains(github.ref_name, 'where') && !contains(github.ref_name, 'unseen') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'sizes') && !contains(github.ref_name, 'few') && !contains(github.ref_name, 'places') && !contains(github.ref_name, 'weigh') && !contains(github.ref_name, 'steps') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'shade') && !contains(github.ref_name, 'layers') && !contains(github.ref_name, 'lots') && !contains(github.ref_name, 'sees') && !contains(github.ref_name, 'chips') && !contains(github.ref_name, 'dark') && !contains(github.ref_name, 'fro') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'versus') && !contains(github.ref_name, 'where') && !contains(github.ref_name, 'unseen') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'sizes') && !contains(github.ref_name, 'few') && !contains(github.ref_name, 'places') && !contains(github.ref_name, 'weigh') && !contains(github.ref_name, 'steps') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
     name: ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 90
@@ -730,6 +730,29 @@ jobs:
         run: npx tsx scripts/world/budget.mjs --says; for k in low medium high; do npx tsx scripts/look/lead.mjs $k 10,25,50; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: sight, path: sight, retention-days: 14 }
+
+  # "chips", with "again": what the graphics chip holds in every room after a walk through them all, here and in the museum that is live; counted, so that no graphics card is needed
+  chips:
+    if: ${{ contains(github.ref_name, 'chips') }}
+    name: on the chip, ${{ matrix.tier }}, ${{ matrix.tree }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { tier: [low, medium, high], tree: [now, live] } }
+    env: { SOFT: '1', LOAD_MS: '1500000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && mkdir -p out
+      - if: matrix.tree == 'now'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && cp -R ../baked/. public/world/ && npx tsx scripts/look/chip.mjs out/chip-${{ matrix.tier }}.json ${{ matrix.tier }}
+      - if: matrix.tree == 'live'
+        run: git worktree add ../live origin/main && ln -s "$PWD/node_modules" ../live/node_modules && cp scripts/look/chip*.mjs scripts/look/browser.mjs ../live/scripts/look/ && cd ../live && npx tsx scripts/look/chip.mjs "$GITHUB_WORKSPACE/out/chip-${{ matrix.tier }}-live.json" ${{ matrix.tier }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'chip-${{ matrix.tier }}-${{ matrix.tree }}', path: out, if-no-files-found: ignore, retention-days: 7 }
 
   # "peek", with "again": a few pictures drawn without a graphics card, on a runner that is free at once
   peek:
