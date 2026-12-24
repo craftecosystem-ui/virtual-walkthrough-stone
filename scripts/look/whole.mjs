@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import pp from 'puppeteer-core'
+import { brokenPrograms } from './programs.mjs'
 const [base = 'http://localhost:3000', out = 'out', part = 'pages', folder = '/models/'] = process.argv.slice(2), to = new URL(base), wrong = [], asked = [], T0 = Date.now()
 fs.mkdirSync(out, { recursive: true })
 let where = ''
@@ -53,6 +54,7 @@ if (part === 'pages') {
       const rooms = await p.evaluate(() => [...new Set([...window.__museum.engine.placed.values()].map((q) => q.slot.zone))])
       for (const z of rooms) { where = `/gallery ${part} ${z}`; const t = Date.now(); await p.evaluate((z) => window.__museum.engine.visitor.goTo(z), z); await wait(1500); const still = await p.waitForFunction(() => { const e = window.__museum.engine; return !e.busy && window.__museum.store.getState().phase === 'entered' }, { timeout: 90000, polling: 500 }).then(() => true, () => false); console.log('      ', z, still ? 'at rest' : 'STILL BUSY', `${((Date.now() - t) / 1000).toFixed(0)} s`) }
     }
+    if (ok) { const g = await brokenPrograms(p); say(g.n > 0 && !g.bad.length, `every shader compiles, ${part}, ${l}`, `${g.n} programs ${g.bad.slice(0, 3).join(' | ')}`) }
     say(!p.errors.length, `nothing broke, ${part}, ${l}`, p.errors.slice(0, 3).join(' | ')); await p.close()
   }
 }

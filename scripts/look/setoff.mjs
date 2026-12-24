@@ -4,6 +4,7 @@
  *   node scripts/look/setoff.mjs http://localhost:3000 [low|medium|high] [ready: only whether the helper comes]
  */
 import pp from 'puppeteer-core'
+import { brokenPrograms } from './programs.mjs'
 const [base = 'http://localhost:3000', tier = 'medium', only] = process.argv.slice(2), win = process.platform === 'win32', wrong = []
 const say = (ok, what, more = '') => { console.log(ok ? 'ok   ' : 'WRONG', what, more); if (!ok) wrong.push(what) }
 const FAR = [['court', 'hall'], ['court', 'stepwell'], ['stepwell', 'frieze'], ['sanctum', 'frieze'], ['cleft', 'dawn'], ['colossus', 'rim'], ['quarry', 'lotus'], ['nave', 'moon']], b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, protocolTimeout: 600000, args: ['--mute-audio', '--no-sandbox', '--use-angle=' + (process.platform === 'darwin' ? 'metal' : win ? 'd3d11' : 'default')] })
@@ -12,6 +13,7 @@ for (const helper of [true, false]) {
   if (!helper) await p.evaluateOnNewDocument(() => { delete window.Worker })
   await p.goto(`${base}/gallery?quality=${tier}&nolive&noanalytics&autostart&noarrival&lang=en`, { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 420000, polling: 500 })
   if (helper) say(await p.waitForFunction(() => window.__museum.engine.visitor.router.there, { timeout: 60000 }).then(() => true, () => false), 'the helper is ready')
+  { const g = await brokenPrograms(p); say(g.n > 0 && !g.bad.length, 'every shader compiles', `${g.n} programs ${g.bad.slice(0, 2).join(' | ')}`) } // times without the stone would say nothing
   if (only) { await b.close(); process.exit(wrong.length ? 1 : 0) }
   const rows = []
   for (const [from, to] of FAR) {
