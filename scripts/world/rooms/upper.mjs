@@ -9,7 +9,7 @@ import { coffer } from '../kit/ceilings.mjs'
 import { bracket, eave, Face, field, house, pilaster, shrineNiche } from '../kit/face.mjs'
 import { floor } from '../kit/floors.mjs'
 import { round, run, Way, worn } from '../kit/lines.mjs'
-import { lotus } from '../kit/pillars.mjs'
+import { lamp, lotus } from '../kit/pillars.mjs'
 import { azOf, meets, on, rib, RoundWall, strip } from '../kit/ringed.mjs'
 import { SEATED, STANDING_ONES, vine } from '../kit/scans.mjs'
 import { ashlar, limestone, paving, sandstone } from '../kit/stone.mjs'
@@ -35,6 +35,7 @@ export function carve(Z) {
   ribs(c, inner, R.r1, TOP, 0.42)
   for (const az of P.POINTS) if (az % 45 === 0) { const [x, z] = on((R.r0 + R.r1) / 2, az); lotus(c, x, TOP, z, 0.8, sandstone) }
   bays.forEach((b, i) => bay(c, b, i, inner)); benches(c, 'upper'); bridge(c)
+  P.lampsIn('upper').forEach((l) => lamp(c, { ...l, hang: l.hang + 0.5 })) // up into the sunk fields of the ceiling
   c.leave = (x, y, z) => { const r = Math.hypot(x - C1[0], z - C1[1]), a = azOf([x, z]); return (r > R.r1 + 0.03 && y < P.RIM.y + 0.02) || (r < 9.6 && r > 6.4 && Math.abs(x) < 0.8 && z < C1[1] && !(Math.abs(y - P.BRIDGE.y1) < 0.01 && z < P.MONO.z - 8)) /* there the tower's own floor lies */ || (r < R.r0 - 0.03 && r > 30 && P.STAIRS.some((s) => s.b === 'upper' && s.a === 'ring' && Math.abs(((a - s.head + 540) % 360) - 180) < 4 && r < R.r0 - 0.03)) }
   c.sector = (x, y, z) => (Math.hypot(x - C1[0], z - C1[1]) < 36 && Math.abs(x) < 3 && z < C1[1] ? 8 : Math.floor(azOf([x, z]) / 45))
 }
@@ -122,7 +123,7 @@ function balcony(c, b, i, great, top) {
   const roof = new Way(L.map((p) => inward(p, -0.02))), drop = 0.16 + 0.05 * kind, reach = 0.4 + 0.08 * ((i * 7) % 3)
   run(c, roof, worn([[-0.24, y1 - 0.0], [0.04, y1 - 0.01], [reach - 0.04, y1 - drop, 0.01], [reach, y1 - drop + 0.05, 0.01], [0.16, y1 + 0.16], [0.02, y1 + 0.2], [0.02, y1 + 0.26], [-0.08, y1 + 0.3], [-0.08, y1 + 0.4], [-0.3, y1 + 0.46]], 0.012, 1), { step: 0.6, rough: 0.008, seed: i, ends: false })
   const cover = corners(roof, -0.23), lid = corners(roof, -0.29), tip = on(P.COURT.r, az); floor(c, cover, [], y1, sandstone, -1); floor(c, lid, [], y1 + 0.46, sandstone) 
-  lintel(c, edge[0], edge.at(-1), y1 - 0.06, top + 0.02, 0.3, az); floor(c, [edge[0], tip, edge.at(-1)], [], top + 0.02, sandstone); const m = on(P.COURT.r - (great ? 2.9 : 2.0), az); lotus(c, m[0], y1, m[1], great ? 0.8 : 0.45, sandstone)
+  lintel(c, edge[0], edge.at(-1), y1 - 0.06, top + 0.02, 0.3, az); floor(c, [edge[0], tip, edge.at(-1)], [], top + 0.02, sandstone); floor(c, [edge[0], tip, edge.at(-1)], [], top + 0.012, sandstone, -1); const m = on(P.COURT.r - (great ? 2.9 : 2.0), az); lotus(c, m[0], y1, m[1], great ? 0.8 : 0.45, sandstone)
 }
 /** The beam from wall to wall over a balcony's mouth: it closes what the roof leaves open. */
 function lintel(c, a, b, y0, y1, deep, az) {
