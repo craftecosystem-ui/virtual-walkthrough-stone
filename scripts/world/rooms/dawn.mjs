@@ -6,7 +6,7 @@ import * as P from '../../../src/stone/world/plan.ts'
 import { kudu } from '../kit/doors.mjs'
 import { bracket, eave, finer, house, pilaster, shrineNiche } from '../kit/face.mjs'
 import { round, run, worn } from '../kit/lines.mjs'
-import { court, frames, medal, pedestal, rock } from '../kit/open.mjs'
+import { court, frames, medal, pedestal, rock, trough } from '../kit/open.mjs'
 import { SEATED, STANDING_ONES, STORIES, vine } from '../kit/scans.mjs'
 import { frame } from '../kit/screens.mjs'
 import { ashlar, granite, marble, sandstone } from '../kit/stone.mjs'
@@ -18,7 +18,7 @@ export function carve(Z) {
   // the hall is the sun of this court: from its foot the rays go out over the floor, a straight one and a flickering one in turn, each a dart of red stone in a pale edge, the longest to the water
   const ray = (a, k, m) => { const wavy = k % 2, r0 = 31.05 + m * 1.6, r1 = (wavy ? 35.4 : 36.9) - m * (wavy ? 14 : 7), w = (wavy ? 0.42 : 0.5) - m, n = wavy ? 12 : 1, side = (g) => [...Array(n)].map((_, i) => { const t = i / n, r = r0 + (r1 - r0) * t, d = g * w * (1 - t) ** (wavy ? 0.8 : 1) + (wavy ? 0.13 * Math.sin((r - 31.05) * 2.16) * Math.min(1, (r - 31.05) * 1.15) : 0); return on(r, a + ((d / r) * 180) / Math.PI) }); return [...side(-1), on(r1, a), ...side(1).reverse()] }
   const rays = [...Array(29)].map((_, k) => { const a = 48 + k * 3; return { p: ray(a, k, 0), mat: marble, in: [{ p: ray(a, k, 0.07), mat: k % 2 ? sandstone : granite }] } }), band = (r0, r1, m = 0) => { const n = 60, l = (r) => [...Array(n + 1)].map((_, i) => on(r, 46 + m + ((88 - 2 * m) * i) / n)); return [...l(r1), ...l(r0).reverse()] }
-  const { W } = court(c, 'dawn', { inlays: [...rays, { p: band(30.62, 30.92), mat: marble, in: [{ p: band(30.7, 30.84, 0.15), mat: granite }] }], y1: TOP, piece: 3.05, marks: [{ at: on(50, 90), w: 5.6, sill: true }, ...P.JALIS.filter((j) => j.az > 0).map((j) => ({ at: on(R, j.az), w: 2 * J.half + 1.1, jali: j }))] })
+  trough(c, P.WATERS.find((q) => q.id === 'dawn'), 1 /* the stone the plan's steps are of */); const { W } = court(c, 'dawn', { inlays: [...rays, { p: band(30.62, 30.92), mat: marble, in: [{ p: band(30.7, 30.84, 0.15), mat: granite }] }], y1: TOP, piece: 3.05, marks: [{ at: on(50, 90), w: 5.6, sill: true }, ...P.JALIS.filter((j) => j.az > 0).map((j) => ({ at: on(R, j.az), w: 2 * J.half + 1.1, jali: j }))] })
   const drum = (f) => Math.hypot(f.mid[0] - cx, f.mid[1] - cz) < R + 1.5, outer = (f) => !drum(f), n = W.pieces.length
   let k = 0; for (const f of W.pieces) { f.k = k++; f.great = outer(f) && !f.gap && !f.sill && f.l > 2.7 && f.k % 4 === 1 }
   /* the drum: a high foot, a field of dressed stone, one frieze and an eave */
