@@ -74,7 +74,7 @@ const TIERS: Record<Tier, { dpr: number; sun: number; cube: number; mirror: numb
 /** The light of the flames. By day they are trimmed higher, or an eye that comes in from the sun would not read the carving between the openings. */
 const FLAME = new THREE.Vector3(1.38, 0.88, 0.47)
 /** Exposure of an adapted eye in each room, per hour: stepping out of the dark into the court is meant to dazzle. */
-const EXPO: Record<P.ZoneId, [number, number, number]> = { rim: [1.35, 2.0, 14], cleft: [11, 15, 34], court: [2.3, 2.7, 14], ring: [5.5, 6, 15], upper: [6.2, 6.4, 16], sanctum: [11.5, 12, 15], hall: [9.2, 9.5, 11], nave: [12.5, 11, 14], marble: [7.2, 7.2, 10], workshop: [10, 10.5, 12], bazaar: [7.6, 7.8, 9], stepwell: [1.9, 2.5, 12], frieze: [7, 7.5, 10], colossus: [2.1, 2.7, 13], star: [8.5, 8.5, 10], dawn: [2.2, 2.9, 13], moon: [2.2, 2.6, 13], quarry: [2.1, 2.7, 13], lotus: [2.1, 2.5, 13], cells: [6, 6.5, 10], ante: [13, 13, 24] }
+const EXPO: Record<P.ZoneId, [number, number, number]> = { rim: [1.35, 2.0, 14], cleft: [11, 15, 34], court: [2.3, 2.7, 17], ring: [5.5, 6, 15], upper: [6.2, 6.4, 16], sanctum: [11.5, 12, 15], hall: [9.2, 9.5, 11], nave: [12.5, 11, 14], marble: [7.2, 7.2, 10], workshop: [10, 10.5, 12], bazaar: [7.6, 7.8, 9], stepwell: [1.9, 2.5, 12], frieze: [7, 7.5, 10], colossus: [2.1, 2.7, 13], star: [8.5, 8.5, 10], dawn: [2.2, 2.9, 13], moon: [2.2, 2.6, 13], quarry: [2.1, 2.7, 13], lotus: [2.1, 2.5, 13], cells: [6, 6.5, 10], ante: [13, 13, 24] }
 /** The upright box round a wing: a little too large at its corners. */
 function turned(w: P.Wing) { const D = P.SIDE, q = [[D.x0, -D.half], [D.x0, D.half], [D.x1, -D.half], [D.x1, D.half]].map(([a, b]) => P.inWing(w, a, b)), [x, z] = P.inWing(w, (D.x0 + D.x1) / 2), of = (f: (...n: number[]) => number, k: 0 | 1) => f(...q.map((c) => c[k])); return { at: [x, 2.8, z], lo: [of(Math.min, 0), 0, of(Math.min, 1)], hi: [of(Math.max, 0), D.top[w], of(Math.max, 1)] } }
 const CUBES: Partial<Record<P.ZoneId, { at: number[]; lo: number[]; hi: number[] }>> = {
@@ -768,7 +768,7 @@ export class Engine {
     this.waker.step(this.gl)
   }
   /** What the film shows in its next twelve seconds. */
-  private filmed() { const p = new THREE.Vector3(), l = new THREE.Vector3(), s = new Set<P.ZoneId>(); for (let k = 0; k <= 12; k++) { this.film.at(this.film.t + k, p, l); const under = P.zoneUnder(p.x, p.z, p.y); for (const z of p.y > ALOFT ? OPEN : this.sight?.around(p.x, p.z, 4) ?? P.SEES[under]) s.add(z as P.ZoneId); s.add(under) } return s }
+  private filmed() { const p = new THREE.Vector3(), l = new THREE.Vector3(), s = new Set<P.ZoneId>(); for (let k = 0; k <= 12; k++) { this.film.at(this.film.t + k, p, l); const under = P.zoneUnder(p.x, p.z, p.y); const a = this.sight?.around(p.x, p.z, 4); for (const z of p.y > ALOFT ? OPEN : a ? EVERY.filter((q) => a.has(q)) : P.SEES[under]) s.add(z); s.add(under) } return s }
   private tidy() {
     const a = this.about, p = this.camera.position
     for (const c of this.chunks) { const id = roomOf(c.zone); if (!(id in P.SEES)) continue; const all = () => c.mesh.children.flatMap((m) => (m.userData.all as THREE.BufferGeometry[] | undefined) ?? [(m as THREE.Mesh).geometry])

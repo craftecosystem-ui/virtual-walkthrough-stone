@@ -2,13 +2,13 @@
  * Which rooms can be seen from where, worked out from the stone itself and not from a list kept by hand: the engine draws the whole museum from places all over its floors, six ways round,
  * and every point of stone tells which room it belongs to. Whatever opening there is, a door, an arched window, a lattice, the sky above a wall, is found by looking through it.
  * What is drawn and what is loaded are to read this one table (docs/RUNBOOK.md). Works, plants, water and air are left out, so that nothing hides anything but stone.
- *   npx tsx scripts/look/sees.mjs <file> [share k/n]      then      … --table <folder> [world folder]      which prints it, and writes it into the world as sight.bin (sight.ts)
+ *   npx tsx scripts/look/sees.mjs <file> [share k/n]      then      … --table <folder> [world folder]      which prints it, and writes it into the world as sight.bin (sight.ts); --beside <sight.bin> <world folder> puts a table made earlier to the same stone, lit anew
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import * as P from '../../src/stone/world/plan.ts'
-import { stoneName } from '../../src/stone/engine/sight.ts'
+import { sightOf, stoneName } from '../../src/stone/engine/sight.ts'
 import { open } from './browser.mjs'
 /** Points of the six pictures from which on a room shows as more than a crumb: about twenty by twenty points of a screen. */
 const PLAIN = 150
@@ -25,6 +25,9 @@ if (file === '--table') { // every file of the folder together: room by room wha
     floors.forEach(([x, z, y, , , seen], k) => { body.writeInt16LE(Math.floor(x), k * 14); body.writeInt16LE(Math.floor(z), k * 14 + 2); body.writeInt16LE(Math.round(y * 100), k * 14 + 4); body.writeUInt32LE(bits(seen, 1), k * 14 + 6); body.writeUInt32LE(bits(seen, PLAIN), k * 14 + 10) })
     const out = zlib.gzipSync(Buffer.concat([len, head, body]), { level: 9 }); fs.writeFileSync(path.join(world, 'sight.bin'), out); fs.writeFileSync(f, JSON.stringify({ ...man, sight: true })); console.log(`sight.bin: ${floors.length} places, ${(out.length / 1e3).toFixed(0)} kB`) }
   process.exit(0) }
+if (file === '--beside') { // a table made earlier, put to a world of the same stone, however it is lit
+  const b = fs.readFileSync(second), f = path.join(world, 'manifest.json'), man = JSON.parse(fs.readFileSync(f, 'utf8')); if ((await sightOf(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))).stone !== stoneName(man)) throw new Error('the table is of another stone')
+  fs.writeFileSync(path.join(world, 'sight.bin'), b); fs.writeFileSync(f, JSON.stringify({ ...man, sight: true })); console.log('the table goes with it'); process.exit(0) }
 // one place in every square metre of every floor that can be walked, the eye in turn as low as a child's in a headset, seated, standing and at the top of a jump; and places on every water, for what it mirrors
 const [mine, of] = second.split('/').map(Number), at = []
 for (let x = Math.floor(P.REACH.x0); x <= P.REACH.x1; x++) for (let z = Math.floor(P.REACH.z0); z <= P.REACH.z1; z++) { const ys = []; for (const [dx, dz] of [[0.5, 0.5], [0.15, 0.15], [0.85, 0.15], [0.15, 0.85], [0.85, 0.85]]) for (const y of P.floorsAt(x + dx, z + dz)) if (P.walkable(x + dx, z + dz, y) && !ys.some((q) => Math.abs(q - y) < 0.5)) { ys.push(y); at.push([x + dx, z + dz, y, [0.55, 1.15, P.EYE, P.EYE + 0.95][(x & 1) + 2 * (z & 1)], P.zoneIn(x + dx, y + P.EYE, z + dz)]) } }
@@ -46,6 +49,7 @@ const fresh = async () => { await close?.(); ({ page, close } = await open('low'
       if (!any) throw new Error(`no stone at all from ${x}, ${y}, ${z}`); return seen } }, ROOMS)
   for (const t = Date.now(); ; ) { const left = await page.evaluate(async () => { const { e } = S, t = performance.now(); let l; do { e.stream(); e.frame(0); await new Promise((r) => setTimeout(r, 12)); l = stands() } while (l.length && performance.now() - t < 3000); return l }); if (!left.length) break; if (Date.now() - t > 1500000) throw new Error('not every room came: ' + left.join()) } }
 try {
-  for (const [i, v] of here.entries()) { if (i % 2500 === 0) await fresh(); places.push([...v.map((n) => (typeof n === 'number' ? +n.toFixed(2) : n)), await page.evaluate((x, y, z) => round(x, y, z), v[0], v[2] + v[3], v[1])]); if (i % 500 === 499) console.log(`${i + 1} of ${here.length} places`) }
+  for (const [i, v] of here.entries()) { if (i % 2500 === 0) await fresh(); let got; for (let tries = 0; !got; tries++) try { got = await page.evaluate((x, y, z) => { const g = S.e.gl.getContext(), was = g.isContextLost(), r = round(x, y, z); if (was || g.isContextLost()) throw new Error('the graphics card has given up'); return r }, v[0], v[2] + v[3], v[1]) } catch (e) { if (tries > 3) throw e; console.log(`place ${i}: ${String(e.message).split('\n')[0]}; once more on a new page`); await fresh() }
+    places.push([...v.map((n) => (typeof n === 'number' ? +n.toFixed(2) : n)), got]); if (i % 500 === 499) console.log(`${i + 1} of ${here.length} places`) }
 } finally { fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true }); fs.writeFileSync(file, JSON.stringify({ stone, of: at.length, places })); await close?.() }
 console.log(`${places.length} places, all of them looked round`)

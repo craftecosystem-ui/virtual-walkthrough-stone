@@ -62,6 +62,30 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: walls, path: out, retention-days: 7 }
 
+  # The stone in the museum's own files with a rough light, minutes after the sheets: what is seen from where is worked out from it, and proved, while the light is still being made.
+  # With "again" it is the stone of the finished run named in .github/light-run.
+  bare:
+    needs: sheets
+    if: ${{ !cancelled() && (contains(github.ref_name, 'sees') || contains(github.ref_name, 'whole')) && (needs.sheets.result == 'success' || contains(github.ref_name, 'again')) }}
+    name: the bare stone
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - if: contains(github.ref_name, 'again')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh run download "$(cat .github/light-run)" -n world-7 -D bare
+      - if: ${{ !contains(github.ref_name, 'again') }}
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: sheets, path: scripts/out/relief }
+      - if: ${{ !contains(github.ref_name, 'again') }}
+        run: npx tsx scripts/world/bake.mjs --rays 2 && mkdir bare && node -e "const fs=require('fs'),w='public/world/',m=JSON.parse(fs.readFileSync(w+'manifest.json'));for(const f of new Set(['manifest.json',...Object.values(m.chunks).map(c=>c.file)]))fs.copyFileSync(w+f,'bare/'+f)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: bare, path: bare, retention-days: 7 }
+
   looks:
     needs: sheets
     if: ${{ (contains(github.ref_name, 'whole') || contains(github.ref_name, 'corners')) && !contains(github.ref_name, 'only') && !contains(github.ref_name, 'again') }}
@@ -294,6 +318,12 @@ jobs:
           if [ -f parts/manifest.json ]; then mkdir parts/part-one; mv parts/*.* parts/part-one/; fi # a single artifact comes without its folder
           npx tsx scripts/world/light.mjs --gather parts/part-* && npx tsx scripts/world/settle.mjs
           if [ -d parts/walls ]; then npx tsx scripts/world/collide.mjs --same parts/walls && cp parts/walls/touch.bin public/world/; else NODE_OPTIONS=--max-old-space-size=11000 npx tsx scripts/world/collide.mjs; fi
+      - if: ${{ !contains(github.ref_name, 'gather') }}
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: sight, path: sight }
+      - run: |
+          if [ -f sight/sight.bin ]; then npx tsx scripts/look/sees.mjs --beside sight/sight.bin public/world; else echo "::warning::the table of what is seen was not ready yet"; fi
       - run: |
           mkdir world-7 && node -e "const fs=require('fs'),w='public/world/',m=JSON.parse(fs.readFileSync(w+'manifest.json'));for(const f of new Set(['manifest.json','touch.bin',...(fs.existsSync(w+'sight.bin')?['sight.bin']:[]),...Object.values(m.chunks).flatMap(c=>[c.file,c.corners??c.file]),...Object.values(m.rooms).flatMap(r=>r.files.map(f=>f.file))]))fs.copyFileSync(w+f,'world-7/'+f)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -689,8 +719,8 @@ jobs:
   # "sees": which rooms can be seen from where, looked up in the finished stone from every square metre of floor (scripts/look/sees.mjs), 0.4 seconds a place; for the light of the round itself,
   # or with "again" of the run in .github/light-run. "try": only a few places, for the time they take. The table is the artifact `sight`, and belongs to that stone alone (land.mjs)
   sees:
-    needs: bake
-    if: ${{ !cancelled() && needs.bake.result != 'failure' && contains(github.ref_name, 'sees') }}
+    needs: bare
+    if: ${{ !cancelled() && needs.bare.result == 'success' }}
     name: looks round, ${{ matrix.share }}
     runs-on: ${{ matrix.on }}
     timeout-minutes: 120
@@ -701,8 +731,9 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
-        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && cp -R ../baked/. public/world/ && echo "PART=$(echo '${{ matrix.share }}' | cut -d/ -f1)" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: bare, path: public/world }
+      - run: echo "PART=$(echo '${{ matrix.share }}' | cut -d/ -f1)" >> "$GITHUB_ENV"
       - if: matrix.on == 'macos-15'
         run: echo "CHROME_PATH=/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" >> "$GITHUB_ENV"
       - run: npx tsx scripts/look/sees.mjs "out/sees-$PART.json" ${{ matrix.share }}
@@ -710,7 +741,7 @@ jobs:
         if: always()
         with: { name: 'sees-${{ matrix.on }}-${{ env.PART }}', path: out, if-no-files-found: ignore, retention-days: 7 }
   seen:
-    needs: [bake, sees]
+    needs: [bare, sees]
     if: ${{ !cancelled() && needs.sees.result == 'success' && !contains(github.ref_name, 'try') }}
     name: the table of what is seen
     runs-on: ubuntu-latest
@@ -722,23 +753,46 @@ jobs:
       - run: npm ci
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { pattern: 'sees-*', path: looks }
-      - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
-        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D public/world
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: bare, path: public/world }
       - run: npx tsx scripts/look/sees.mjs --table looks public/world && mkdir sight && cp public/world/sight.bin public/world/manifest.json sight/
-      # what is fetched, and how long anybody waits, by this table
-      - if: always()
+      # what is fetched, and how long anybody waits, by this table; the bare stone weighs nothing like the finished rooms
+      - if: ${{ always() && contains(github.ref_name, 'again') }}
         run: npx tsx scripts/world/budget.mjs --says; for k in low medium high; do npx tsx scripts/look/lead.mjs $k 10,25,50; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: sight, path: sight, retention-days: 14 }
 
-  # "chips", with "again": what the graphics chip holds in every room after a walk through them all, here and in the museum that is live; counted, so that no graphics card is needed
+  # the table put to the proof, from places drawn by lot, most of them others than its own
+  proof:
+    needs: [bare, seen]
+    if: ${{ !cancelled() && needs.seen.result == 'success' }}
+    name: the table's proof, ${{ matrix.tier }}
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { tier: [low, medium, high] } }
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome, LOAD_MS: '1500000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: bare, path: public/world }
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: sight, path: public/world }
+      - run: npx tsx scripts/look/unseen.mjs out ${{ matrix.tier }} 400
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'proof-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  # "chips", with "again": what the graphics chip holds in every room after a walk through them all, here and in the museum that is live
   chips:
     if: ${{ contains(github.ref_name, 'chips') }}
     name: on the chip, ${{ matrix.tier }}, ${{ matrix.tree }}
-    runs-on: ubuntu-latest
+    runs-on: macos-15
     timeout-minutes: 90
     strategy: { fail-fast: false, matrix: { tier: [low, medium, high], tree: [now, live] } }
-    env: { SOFT: '1', LOAD_MS: '1500000' }
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome, LOAD_MS: '1500000' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
