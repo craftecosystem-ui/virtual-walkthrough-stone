@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Tier } from './state'
+import type { Charted, Stone } from './charted'
 import { layered, type Pace } from './pace'
 
 type U = Record<string, THREE.IUniform>
@@ -48,6 +49,15 @@ export class Carved {
   get fine() { const r = this.room; return this.small ? [] : [r.light, ...(r.relief ? [r.relief] : [])].map((f) => '/world/' + f) }
   /** All of it is here and may be shown. */
   ready = false
+  /** Where rain comes to its stone, on the chart of its light. */
+  rain: Charted | null = null
+  /** The chart's size in points, and the pillars all where they stand, for what is drawn onto it once. */
+  get chart(): [number, number] { const i = this.base!.image as { width: number; height: number }; return [i.width, i.height] }
+  get stones(): Stone[] {
+    return this.kinds.map(({ kind, copies: [{ g, mesh }] }) => { const n = kind.standing.length, all = new THREE.InstancedBufferGeometry(); all.index = g.index; for (const [k, a] of Object.entries(g.attributes)) all.setAttribute(k, a)
+      all.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(kind.standing.flatMap((s) => s.slice(0, 4))), 4)); all.setAttribute('aOff', new THREE.InstancedBufferAttribute(new Float32Array(kind.standing.flatMap((s) => s.slice(4, 6))), 2)); all.instanceCount = n
+      return { corners: all, pieces: [all], u: (mesh.material as THREE.RawShaderMaterial).uniforms } })
+  }
   /** Being unpacked now; and when that last went wrong. */
   coming: Promise<void> | null = null
   failed = -1e9

@@ -29,6 +29,7 @@ import { Rooms, NEVER } from './rooms'
 import { type Sight, sightFor, stoneName } from './sight'
 import { thinned, unpackSteps, type Steps } from './steps'
 import { Pixels } from './pixels'
+import { Charted } from './charted'
 import { kinds, places, worded } from './parts'
 import { raysIn, shone } from './rays'
 import { borrowed, extra } from './behind'
@@ -333,7 +334,7 @@ export class Engine {
         await this.step(true); if (this.dead || !this.late.has(id)) return
         const made: Chunk[] = []; for (const [i, k] of l.names.entries()) { const job = this.making(k, got[i]); let r = job.next(); while (!r.done) { await this.step(); r = job.next() } made.push(r.value) }
         await this.handed(made); if (this.dead || !this.late.has(id)) return
-        for (const c of made) { this.scene.add(c.mesh); this.chunks.push(c) } this.sunMaps(made); this.late.delete(id); this.rooms.spent(l.files); this.mirrored = null
+        for (const c of made) { this.scene.add(c.mesh); this.chunks.push(c) } this.sunMaps(made); this.soaked(made); this.late.delete(id); this.rooms.spent(l.files); this.mirrored = null
         for (const z of Object.keys(CUBES) as P.ZoneId[]) if ((this.sight?.around(CUBES[z]!.at[0], CUBES[z]!.at[2], 4)?.has(id) ?? P.SEES[z].includes(id)) && !this.cubeJobs.some((j) => j[0] === z && j[1] === 0)) { this.cubeJobs = this.cubeJobs.filter((j) => j[0] !== z); this.queueCube(z) }
       }))
     }
@@ -343,7 +344,7 @@ export class Engine {
   private lacking(zone: P.ZoneId) {
     let lack = false; const sees = this.needed(zone)
     for (const [id, l] of this.late) { const seen = sees.includes(id); if (!l.coming && performance.now() - l.failed > (l.tries < 3 ? 1500 : 20000) && (seen || this.rooms.here(l.files))) void this.raise(id); if (seen && l.tries < 1) lack = true }
-    for (const l of this.lits.values()) { const seen = sees.includes(l.id as P.ZoneId); if (l.waiting && !l.coming && (seen || this.rooms.here(l.files))) void this.kindle(l.id); if (seen && !l.ready && l.tries < 1) lack = true; if (l.asleep && this.aimed?.sees.includes(l.id as P.ZoneId)) l.wake(this.gl); const near = !this.about || this.about.fine.has(l.id); if (l.ready && near && !l.refined && !l.refining && this.rooms.here(l.fine)) void this.refine(l.id); if (seen && l.asleep) l.wake(this.gl); if (seen && this.flight && !l.refined && l.fine.length && this.rooms.here(l.fine) && performance.now() - l.woke < 1500) lack = true /* behind closed eyes there is time for the finest points */ }
+    this.soaked(); for (const l of this.lits.values()) { const seen = sees.includes(l.id as P.ZoneId); if (l.waiting && !l.coming && (seen || this.rooms.here(l.files))) void this.kindle(l.id); if (seen && !l.ready && l.tries < 1) lack = true; if (l.asleep && this.aimed?.sees.includes(l.id as P.ZoneId)) l.wake(this.gl); const near = !this.about || this.about.fine.has(l.id); if (l.ready && near && !l.refined && !l.refining && this.rooms.here(l.fine)) void this.refine(l.id); if (seen && l.asleep) l.wake(this.gl); if (seen && this.flight && !l.refined && l.fine.length && this.rooms.here(l.fine) && performance.now() - l.woke < 1500) lack = true /* behind closed eyes there is time for the finest points */ }
     return lack
   }
   /** Once every work has stood, one that is hung anew (the studio) comes as it comes. */
@@ -375,7 +376,8 @@ export class Engine {
     await this.raise(l.id as P.ZoneId); if (this.late.has(l.id as P.ZoneId)) throw new Error('its stone is not here')
     const u = this.stoneU.get(l.id)!, own = (s: string) => s.replace('#define MAPPED 0', '#define MAPPED 1').replace('#define SHEETS 0', `#define SHEETS ${l.sheeted ? 1 : 0}`), walls = this.chunks.filter((c) => c.zone === l.id), plain = this.chunks.find((c) => c.zone !== l.id && roomOf(c.zone) === l.id)
     const m = this.man.chunks[l.id], reach = places([m.lo, m.hi]), rays = raysIn(l.id, stoneName(this.man)), mat = (u: U, g: THREE.BufferGeometry) => raw(own(S.STONE_VS), shone(worded(own(S.STONE_FS), { ...kinds(g), places: reach }), rays), u) // only what this stone can ask for
-    const more = await l.load(this.gl, this.loader, (f) => this.rooms.take(f), u, mat, this.step); if (this.dead) return
+    const wet: U = { uRained: { value: null } }, more = { ...wet, ...(await l.load(this.gl, this.loader, (f) => this.rooms.take(f), { ...u, ...wet }, mat, this.step)) }; if (this.dead) return
+    if (!rays || rays.rain.length) { l.rain = new Charted('uRained', wet.uRained, ...l.chart, [...walls.map((c) => ({ corners: c.source, pieces: (c.depth?.children ?? []).map((x) => (x as THREE.Mesh).geometry), u: { ...u, ...more } })), ...l.stones]); await l.rain.draw(this.gl, this.step, () => this.dead); if (this.dead) return }
     // the first pass lies a hair behind the picture's own: two programs may work out one place with another last digit (Apple's chips did, on the Nave's great floor stones), and stone that is
     // found behind itself is not drawn at all, but leaves black blocks. The picture writes the true depth over it
     const far = raw(S.FIRST_VS, S.FIRST_FS, { ...u, ...more }, { colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }), lit = mat({ ...u, ...more }, walls[0].source)
@@ -541,6 +543,12 @@ export class Engine {
     }
   }
 
+  /** Stone that has come may keep the rain off a neighbour within reach of a slanting shower: that room's picture of it is drawn again. One whose stone is off the chip waits until it is back. */
+  private soaked(made?: Chunk[]) {
+    for (const l of this.lits.values()) { if (!l.rain) continue; const m = this.man.chunks[l.id]
+      if (made?.some((c) => { const q = this.man.chunks[c.zone]; return [0, 2].every((a) => q.lo[a] < m.hi[a] + 6 && q.hi[a] > m.lo[a] - 6) })) l.rain.stale = true
+      if (l.rain.stale && l.ready && !this.chunks.some((c) => c.zone === l.id && c.asleep)) { l.rain.stale = false; void l.rain.draw(this.gl, this.step, () => this.dead) } }
+  }
   /** With `more`, only those rooms are drawn, into what is there already: the nearest stone wins in whatever order it comes. */
   private sunMaps(more?: Chunk[]) {
     if (more) {

@@ -156,7 +156,12 @@ vec4 d=step(vec4(a.z*.5+.5-.002),vec4(texelFetch(uMapR,i,0).r,texelFetch(uMapR,i
 /** Whether rain comes to a face: straight down before it, or slanting in by 25 degrees with nothing in its way. Sky seen through a door or a window brings none. */
 float rained(vec3 w,vec3 n){float up=abs(n.y),side=length(n.xz),t=240./float(textureSize(uMapR,0).x);if(up>.8)return n.y<0.?0.:bare(w);vec2 h=n.xz/max(side,1e-3);w.xz+=h*(.12+1.5*t);float r=bare(w);if(r>.99)return r;
 float k=1.;for(int i=0;i<4&&k>r;i++){float s=i==0?.45:i==1?1.1:i==2?2.4:5.;k=min(k,bare(w+vec3(h.x*s,s*2.14,h.y*s)));}return max(r,k);}
-float gWet;float raining(vec3 w,vec3 n){if(gWet<0.)gWet=rained(w,n);return gWet;} // asked at most once for a point
+float gWet;
+#if MAPPED
+uniform sampler2D uRained;float raining(vec3 w,vec3 n){return textureLod(uRained,vLit,0.).r;} // worked out once with rained, for every place on the room's chart (charted.ts)
+#else
+float raining(vec3 w,vec3 n){if(gWet<0.)gWet=rained(w,n);return gWet;} // asked at most once for a point
+#endif
 #define raining(w,n) (RAINS(w)?raining(w,n):0.)
 /** One mountain, one stone: red-brown beds inside; outside what sun and rain made of them, paler and greyer on top, varnish running dark down the faces, sand where it is hollow. d: the grain of the scan about 1; st: how upright; r: how much of the old crust is left (scripts/world/kit/skin.mjs, rind). */
 vec3 crusted(vec3 inner,float d,float st,float r,float ao,vec2 wall){
