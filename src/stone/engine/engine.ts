@@ -187,7 +187,7 @@ export class Engine {
     this.sight = await fetch('/world/sight.bin', { signal: AbortSignal.timeout?.(8000) }).then(async (r) => (r.ok ? new Sight(await r.arrayBuffer()) : undefined)).catch(() => undefined)
     ;[this.fullSize, this.stepped] = await Promise.all(['full', 'steps'].map((f) => fetch(`/pieces/${f}.json`, { signal: AbortSignal.timeout?.(8000) }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))))
     { // without the packed kinds of picture a light map would lie there four times as large, so such a machine has the lighter ones
-      const x = this.gl.extensions, small = this.tier === 'low' || !(x.has('EXT_texture_compression_bptc') || x.has('WEBGL_compressed_texture_astc')), sheets = new Map<string, THREE.IUniform<THREE.Texture>>()
+      const x = this.gl.extensions, small = this.tier === 'low' || this.gl.capabilities.maxTextureSize < 8192 || !(x.has('EXT_texture_compression_bptc') || x.has('WEBGL_compressed_texture_astc')), sheets = new Map<string, THREE.IUniform<THREE.Texture>>()
       for (const [id, r] of Object.entries(man.rooms ?? {})) if (man.chunks[id]) this.lits.set(id, new Carved(id, r, this.tier, small, sheets)) }
     performance.mark('stone:building up'); await this.scatter()
     this.visitor.attach(new Body(await touch)); performance.mark('stone:plants up')

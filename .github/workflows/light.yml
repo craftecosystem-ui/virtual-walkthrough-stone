@@ -2,6 +2,7 @@
 # and measures the hall beside the museum as it was (the commit in .github/light-before). Nothing here deploys, and no secret is used.
 # Words in the name: "whole" bakes every room of the plan, first by its corners; "corners" lights those alone, and the rooms named point by point; "sizes" lays every room out without working out any light and weighs it;
 # "few" lights the rooms named in .github/light-rooms and pictures every room before and after;
+# "patch", with "few": lights the rooms named in .github/light-rooms by the corners of the run named in .github/light-gather, for a room that stumbled there;
 # "again-weigh" says what every room will weigh, from its layout alone;
 # "only" leaves the bake out and measures what is committed; "draft" bakes with few rays;
 # "again" bakes nothing and takes the light of the run named in .github/light-run, to look at a change of the shader alone;
@@ -109,7 +110,10 @@ jobs:
       - if: needs.corners.result == 'success'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { name: corners, path: corners }
-      - if: needs.corners.result == 'success'
+      - if: contains(github.ref_name, 'patch')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh run download "$(cat .github/light-gather)" -n corners -D corners
+      - if: needs.corners.result == 'success' || contains(github.ref_name, 'patch')
         run: rm -f $(node -p "Object.values(require('./public/world/manifest.json').chunks).map((c) => 'public/world/' + c.file).join(' ')") && cp -R corners/. public/world/
       # "draft": few rays; "sizes": none, only how the rooms are laid out and what they weigh
       - run: npx tsx scripts/world/light.mjs ${{ matrix.rooms }} --texel 7 ${{ contains(github.ref_name, 'sizes') && '--rays 0' || contains(github.ref_name, 'draft') && '--rays 48' || '' }}
