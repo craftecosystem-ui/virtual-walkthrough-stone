@@ -8,6 +8,7 @@
  *   network-first   GET /api/* (public content: falls back to the last good copy offline)
  *   network-first   page navigations (falls back to the cached page, then /gallery)
  *   never touched   /pieces: the sculptures, which are served from elsewhere
+ *   never touched   /sutradhar: another program, forwarded (next.config.ts)
  *   never cached    /api/admin, /api/auth, /api/me, /api/live, /api/errors, /api/analytics,
  *                   non-GET requests, Range (partial) requests, opaque / non-200 responses,
  *                   and anything marked Cache-Control: no-store / private
@@ -123,6 +124,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET' || req.headers.has('range')) return
   const url = new URL(req.url)
   const sameOrigin = url.origin === self.location.origin
+  // Sutradhar is another program under this address: neither kept nor answered from here
+  if (sameOrigin && (url.pathname === '/sutradhar' || url.pathname.startsWith('/sutradhar/'))) return
   const isFont = req.destination === 'font' || /^https:\/\/fonts\.(gstatic|googleapis)\.com$/.test(url.origin)
 
   if (sameOrigin && url.pathname.startsWith('/api/')) {

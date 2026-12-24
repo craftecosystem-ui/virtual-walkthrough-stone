@@ -5,11 +5,14 @@ import { set, useStone, type Hour } from '../engine/state'
 import { tr, useT, type Key, type Lang } from '../i18n'
 import type { Part } from '../i18n/core'
 import { house } from '../i18n/more/house'
+import { openInSutradhar } from '../i18n/staff'
 import { languageOf } from '../i18n/languages'
+import { OFFICE } from '../../museum/office'
+import { isStaff } from '../staff/needs'
 import { atHour, riseSet, sunHeight } from '../sky/sun'
 import { canLocate, followClock, forgetPlace, holdTime, locate, useDaylight } from './daylight'
 import { signOut, useDesk } from './desk'
-import { IconBook, IconHeart, IconQuality, IconSignOut, IconUser } from './icons'
+import { IconArrowRight, IconBook, IconHeart, IconQuality, IconSignOut, IconUser } from './icons'
 import { setPrefs, usePrefs, type Quality } from './prefs'
 import { relive, setHour, setPage, toast } from './session'
 import { MOMENTS } from '../world/moments'
@@ -30,7 +33,7 @@ export function usePopover() {
 /** Up and down move through a menu. */
 const walkMenu = (e: ReactKeyboardEvent<HTMLElement>) => {
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-  e.preventDefault(); const all = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button')], i = all.indexOf(document.activeElement as HTMLButtonElement); all[(i + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus()
+  e.preventDefault(); const all = [...e.currentTarget.querySelectorAll<HTMLElement>('button, a')], i = all.indexOf(document.activeElement as HTMLElement); all[(i + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus()
 }
 
 const QUALITY: { v: Quality; note?: Key }[] = [{ v: 'auto', note: 'quality.autoNote' }, { v: 'low' }, { v: 'medium' }, { v: 'high' }, { v: 'ultra', note: 'quality.ultraNote' }]
@@ -129,7 +132,7 @@ export function LanguageSwitch({ className = '', within }: { className?: string;
 
 const initials = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || '?'
 export function AccountMenu() {
-  const { online, user, kept } = useDesk(), { open, setOpen, root } = usePopover(), { t } = useT()
+  const { online, user, kept } = useDesk(), { open, setOpen, root } = usePopover(), { t, lang } = useT(), office = OFFICE && isStaff(user?.role) ? openInSutradhar(lang) : null
   if (!online) return null
   const pick = (f: () => void) => () => { setOpen(false); f() }
   return (
@@ -140,6 +143,7 @@ export function AccountMenu() {
         {user ? <div className="ui-account__who"><span className="ui-account__avatar ui-account__avatar--lg">{initials(user.displayName)}</span><span><strong>{user.displayName}</strong></span></div> : <div className="ui-kicker ui-quality__menu-title">{t('account.visitor')}</div>}
         <button type="button" role="menuitem" className="ui-quality__opt ui-account__opt" onClick={pick(() => setPage({ sheet: 'works', kept: true }))}><span><IconHeart /> {t('account.kept')}</span>{kept.size > 0 && <small>{kept.size}</small>}</button>
         <button type="button" role="menuitem" className="ui-quality__opt ui-account__opt" onClick={pick(() => setPage({ sheet: 'book' }))}><span><IconBook /> {t('book.title')}</span></button>
+        {office && <a role="menuitem" className="ui-quality__opt ui-account__opt" href={OFFICE!} lang={languageOf(office.lang).tag} dir={languageOf(office.lang).dir}><span><IconArrowRight /> {office.words}</span></a>}
         <div className="ui-account__rule" />
         {user ? <button type="button" role="menuitem" className="ui-quality__opt ui-account__opt" onClick={pick(() => void signOut())}><span><IconSignOut /> {t('account.out')}</span></button>
           : <button type="button" role="menuitem" className="ui-quality__opt ui-account__opt" onClick={pick(() => setPage({ sheet: 'account' }))}><span><IconUser /> {t('account.in')}</span></button>}

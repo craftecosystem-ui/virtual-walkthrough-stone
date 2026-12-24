@@ -4,8 +4,17 @@ import type { NextConfig } from 'next'
 /** Where the sculptures are, when they are not in this deployment (scripts/deploy/pieces.mjs). */
 const cdn = fs.existsSync('assets.json') ? (JSON.parse(fs.readFileSync('assets.json', 'utf8')) as { base: string }).base : null
 
+/**
+ * Sutradhar, the museums' common office, under /sutradhar of this site when SUTRADHAR_URL names its deployment: https://<host> and
+ * nothing behind it. Read when the site is built. Without it nothing here changes and /sutradhar does not exist.
+ */
+const office = process.env.SUTRADHAR_URL || null
+if (office && !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?$/.test(office)) throw new Error('SUTRADHAR_URL must be https://<host>, with nothing behind it.')
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // What the pages know of it: that it is there, not where (src/museum/office.ts).
+  ...(office ? { env: { NEXT_PUBLIC_SUTRADHAR_HERE: '1' } } : {}),
   // The floating dev badge overlaps the museum minimap.
   devIndicators: false,
   // three's example modules ship untranspiled ESM.
@@ -22,7 +31,7 @@ const nextConfig: NextConfig = {
   // must never read another museum's bucket by accident.
   async rewrites() {
     const origin = process.env.DEEPZOOM_ORIGIN
-    return { beforeFiles: [], afterFiles: [], fallback: origin ? [{ source: '/deepzoom/:path*', destination: `${origin}/deepzoom/:path*` }] : [] }
+    return { beforeFiles: office ? [{ source: '/sutradhar/:path*', destination: `${office}/sutradhar/:path*` }] : [], afterFiles: [], fallback: origin ? [{ source: '/deepzoom/:path*', destination: `${origin}/deepzoom/:path*` }] : [] }
   },
   async redirects() {
     return cdn ? [{ source: '/pieces/:path*', destination: `${cdn}/pieces/:path*`, permanent: false }] : []
@@ -42,7 +51,8 @@ const nextConfig: NextConfig = {
     // Baked rooms carry a content hash in their name, so they never change; the manifest that names them always revalidates.
     const forever = [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }]
     return [
-      { source: '/:path*', headers: security },
+      // Sutradhar sends its own, which are stricter: this site's must not take their place
+      { source: office ? '/((?!sutradhar(?:/|$)).*)' : '/:path*', headers: security },
       { source: '/world/:room.:hash([0-9a-f]{8}).glb', headers: forever },
       { source: '/world/:room.:hash([0-9a-f]{8}).ktx2', headers: forever },
       { source: '/basis/:path*', headers: immutable },
