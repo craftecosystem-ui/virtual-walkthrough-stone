@@ -8,7 +8,7 @@
 .mk-step { all: unset; box-sizing: border-box; width: 100%; min-height: 46px; padding: 10px 0; cursor: pointer; display: grid; grid-template-columns: 2rem 1fr; align-items: baseline; font: 500 1.008rem/1.3 var(--read); color: var(--soft); }
 .mk-step span { font: 500 .84rem/1 var(--read); font-variant-numeric: tabular-nums; } .mk-step:hover, .mk-steps [data-on] .mk-step { color: var(--text); } .mk-steps [data-on] .mk-step span { color: var(--lamp); }
 .st .mk-step:focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; }
-.mk-steps div { padding: 0 0 14px 2rem; display: grid; gap: 8px; } .mk-steps div p:first-child { font-size: .945rem; line-height: 1.45; }
+.mk-steps div { padding-block: 0 14px; padding-inline: 2rem 0; display: grid; gap: 8px; } .mk-steps div p:first-child { font-size: .945rem; line-height: 1.45; }
 .mk-tools { color: var(--soft); }
 @media (max-width: 760px) { .mk { padding: 0 16px 16px; gap: 10px; } .mk-steps li:not([data-on]) { display: none; } .mk-steps li { border-bottom: 0 !important; } }
 @media (forced-colors: active) { .mk-steps [data-on] .mk-step { text-decoration: underline; } }

@@ -3,11 +3,10 @@
 /* (imported by app/layout.tsx after src/styles.css)                   */
 /* ================================================================== */
 
-/* Devanagari / Bengali: the Latin faces (Cormorant, Inter) have no Indic glyphs, so the
-   browser falls through the stack per glyph — Noto if installed, else the OS faces
-   (Nirmala UI / Mangal / Vrinda on Windows, Kohinoor / Bangla MN on Apple). */
+/* The Latin faces (Cormorant, Inter) have none of the letters of India: the browser goes on along the stack letter by letter,
+   to the museum's own faces (src/stone/i18n/fonts.css) and, until those are here, to the device's. */
 :root {
-  --font-indic-sans: 'Noto Sans Devanagari', 'Noto Sans Bengali', 'Nirmala UI', 'Mangal', 'Vrinda', 'Kohinoor Devanagari', 'Kohinoor Bangla', 'Devanagari Sangam MN', 'Bangla Sangam MN', 'Shonar Bangla';
+  --font-indic-sans: 'Nirmala UI', 'Noto Sans Devanagari', 'Noto Sans Bengali', 'Kohinoor Devanagari', 'Kohinoor Bangla', 'Noto Naskh Arabic', 'Geeza Pro';
   --font-indic-serif: 'Noto Serif Devanagari', 'Noto Serif Bengali', var(--font-indic-sans);
   --font-display: 'Cormorant Garamond', 'Cormorant', Garamond, var(--font-indic-serif), 'Times New Roman', serif;
   --font-ui: 'Inter', var(--font-indic-sans), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -15,26 +14,20 @@
 
 /* Indic scripts: letter-spacing breaks the headline (shirorekha) and conjuncts, and all-caps
    styling does not exist — neutralise both, and give the taller glyphs more line height. */
-html:lang(hi) .ui-root,
-html:lang(bn) .ui-root,
-html:lang(hi) .inspect-root,
-html:lang(bn) .inspect-root {
+html:not(:lang(en)) .ui-root,
+html:not(:lang(en)) .inspect-root {
   line-height: 1.6;
 }
-html:lang(hi) .ui-root *,
-html:lang(bn) .ui-root *,
-html:lang(hi) .inspect-root *,
-html:lang(bn) .inspect-root * {
+html:not(:lang(en)) .ui-root *,
+html:not(:lang(en)) .inspect-root * {
   letter-spacing: normal !important;
 }
-html:lang(hi) .ui-kicker,
-html:lang(bn) .ui-kicker {
+html:not(:lang(en)) .ui-kicker {
   text-transform: none;
   font-size: 12.5px;
 }
 /* Display serif headings look best a touch larger in Indic scripts (the fallback faces are smaller). */
-html:lang(hi) .ui-entry__title,
-html:lang(bn) .ui-entry__title {
+html:not(:lang(en)) .ui-entry__title {
   line-height: 1.25;
 }
 
@@ -123,7 +116,7 @@ html:lang(bn) .ui-entry__title {
 
 .ui-entry__lang {
   position: absolute;
-  right: calc(var(--edge) + var(--safe-r));
+  inset-inline-end: calc(var(--edge) + var(--safe-r));
   bottom: calc(var(--edge) + var(--safe-b) + 28px);
   z-index: 2;
 }
@@ -208,7 +201,7 @@ html:lang(bn) .ui-entry__title {
 .ui-switch__knob {
   position: absolute;
   top: 2px;
-  left: 2px;
+  inset-inline-start: 2px;
   width: 16px;
   height: 16px;
   border-radius: 50%;
@@ -320,16 +313,11 @@ html.a11y-large .ui-info__sheet {
   max-height: calc(100% / var(--a11y-zoom));
 }
 
-/* Synthetic italics skew Devanagari/Bengali badly — keep Indic text upright. */
-html:lang(hi) .ui-root em,
-html:lang(hi) .ui-root i,
-html:lang(hi) .ui-entry__subtitle,
-html:lang(bn) .ui-root em,
-html:lang(bn) .ui-root i,
-html:lang(bn) .ui-entry__subtitle,
-html:lang(hi) .ui-thread__empty,
-html:lang(bn) .ui-thread__empty,
-html:lang(hi) .ui-tour__text--muted,
-html:lang(bn) .ui-tour__text--muted {
+/* Synthetic italics skew these scripts badly — keep Indic text upright. */
+html:not(:lang(en)) .ui-root em,
+html:not(:lang(en)) .ui-root i,
+html:not(:lang(en)) .ui-entry__subtitle,
+html:not(:lang(en)) .ui-thread__empty,
+html:not(:lang(en)) .ui-tour__text--muted {
   font-style: normal;
 }
