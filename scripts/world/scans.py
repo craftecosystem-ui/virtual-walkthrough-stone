@@ -66,12 +66,19 @@ def made(k, n):
     """Heights and stains of the sheets that are tool marks, breaks, joints and water."""
     m = 6.4 / n; y, x = np.mgrid[0:n, 0:n].astype('float32') * m; up = 6.4 - y; R = np.random.default_rng(700 + k); H = np.zeros((n, n), 'float32'); warp = noise(n, 3, 70 + k) - .5
     if k == 14:
-        a, b = strokes(n, 1, .95, 7, 1.3), strokes(n, 2, 2.2, 7, 1.3); cuts = [0]
-        while cuts[-1] < 6.4: cuts.append(cuts[-1] + R.uniform(.34, .72))
-        lift = up + warp * .05; tone = np.ones((n, n), 'float32')
-        for i in range(len(cuts) - 1): q = (lift >= cuts[i]) & (lift < cuts[i + 1]); H[q] += (a if i % 2 else b)[q] * .0019 + R.uniform(-.004, .004); tone[q] *= R.uniform(.88, 1)
+        # each block was dressed by one hand: most pull the point down to the right, one a little steeper than the next, some hard and some hardly at all; weakly across it lies what the first, coarse dressing left
+        A = [.70, .86, .98, 1.12, 1.30]; pulls = [strokes(n, 1 + q, a, 9, 2.1) * .8 + strokes(n, 11 + q, a + .10, 5, 3.4) * .5 for q, a in enumerate(A)]; first = strokes(n, 21, 2.45, 12, 4.5); bare = ss(.34, .62, noise(n, 7, 22)); cuts = [0]
+        while cuts[-1] < 6.4: cuts.append(cuts[-1] + R.uniform(.30, .74))
+        lift = up + warp * .05 + (noise(n, 24, 23) - .5) * .010; along = x + (noise(n, 20, 24) - .5) * .014; tone = np.ones((n, n), 'float32'); last = 0
+        for i in range(len(cuts) - 1):
+            q = (lift >= cuts[i]) & (lift < cuts[i + 1]); js = [R.uniform(0, .9)]
+            while js[-1] < js[0] + 5.3: js.append(js[-1] + R.uniform(.55, 1.65))
+            js[-1] = js[0] + 6.4
+            for a, b in zip(js, js[1:]):
+                u = (along - a) % 6.4; p = q & (u < b - a); pick = (last + int(R.integers(1, 3))) % 5; last = pick; d = np.minimum(u, b - a - u)
+                H[p] += (pulls[pick] * R.choice([.25, .7, 1., 1.25]) * .0016 * bare + first * .0011 * R.uniform(.2, 1) + R.uniform(-.005, .005) + R.uniform(-.005, .005) * (u / (b - a) - .5) - .0055 * np.exp(-(d / .010) ** 2) * ss(.32, .55, noise(n, 11, 25)))[p]; tone[p] *= R.uniform(.80, 1)
         for c in cuts[1:-1]: H -= .007 * np.exp(-((lift - c) / .011) ** 2) * ss(.30, .55, noise(n, 9, int(c * 100)))
-        hand = np.exp(-((up - 1.25) / .42) ** 2) * ss(.35, .6, noise(n, 5, 12)); H = H * (1 - .8 * hand) + (noise(n, 6, 5) - .5) * .024; pit = noise(n, 70, 8, 2); H -= .006 * ss(.70, .85, pit)
+        hand = np.exp(-((up - 1.25) / .42) ** 2) * ss(.35, .6, noise(n, 5, 12)); H = H * (1 - .8 * hand) + (noise(n, 6, 5) - .5) * .024; pit = noise(n, 70, 8, 2); H -= .005 * ss(.75, .93, pit)
         return H + .05, tone * (1 - .50 * runs(n, 3, .34)) * (1 - .30 * np.exp(-up / .22)) * (.84 + .24 * noise(n, 5, 31)) + .06 * hand
     if k == 15:
         lift = up + warp * 1.1 + .10 * np.sin(x * 2 * np.pi / 6.4); cuts = [-1.]
@@ -87,16 +94,22 @@ def made(k, n):
         soft = ss(.52, .40, hard) * ss(.50, .62, noise(n, 4, 94)); cell = noise(n, 34, 95, 2); H -= .034 * soft * ss(.47, .82, cell + .10 * (noise(n, 80, 100, 3) - .5)); H += (noise(n, 90, 96, 3) - .5) * .008 * (1 - .6 * ss(.4, .7, noise(n, 4, 97)))
         wet = nd.map_coordinates(nd.gaussian_filter(runs(n, 15, 1.6), (0, 5), mode='wrap'), [np.arange(n)[:, None] * np.ones((1, n)), np.arange(n)[None, :] + (noise(n, 6, 98) - .5) * 90 + (noise(n, 30, 99) - .5) * 14], order=1, mode='grid-wrap')
         return H + .04, (.80 + .30 * (at(one(70, 5)) - .5)) * (1 - .38 * wet) * (.84 + .28 * noise(n, 4, 33)) * (1 - .25 * soft)
-    row = [0, 1.1, 2.5, 3.6, 5.1, 6.4]; H += .05; tone = np.ones((n, n), 'float32'); chip = noise(n, 40, 6, 3)
-    for i in range(5):
+    # the floor: slabs as the quarry gave them. No joint runs as if along a ruler, no two lie quite level, corners have been knocked off, some have cracked across, and sand has settled in the joints and in the hollows
+    row = [0, 1.05, 1.95, 3.15, 4.0, 5.3, 6.4]; H += .05; tone = np.ones((n, n), 'float32'); chip = noise(n, 34, 6, 3); keep = ss(0, .30, np.minimum(y, 6.4 - y)) # where the sheet is cut the joint lies straight
+    gx, gy = x + (noise(n, 13, 26) - .5) * .045, y + (noise(n, 13, 27) - .5) * .045 * keep; sand = ss(.40, .66, noise(n, 4, 28) * .7 + noise(n, 17, 29) * .3)
+    for i in range(6):
         cut = [R.uniform(0, .6)]
-        while cut[-1] < cut[0] + 5.2: cut.append(cut[-1] + R.uniform(1.0, 2.2))
-        if cut[-1] > cut[0] + 5.6: cut[-1] = cut[0] + 6.4
+        while cut[-1] < cut[0] + 5.2: cut.append(cut[-1] + R.uniform(.75, 1.95))
+        if cut[-1] > cut[0] + 5.7: cut[-1] = cut[0] + 6.4
         else: cut.append(cut[0] + 6.4)
         for a, b in zip(cut, cut[1:]):
-            u = (x - a) % 6.4; q = (y >= row[i]) & (y < row[i + 1]) & (u < b - a); d = np.minimum(np.minimum(u, b - a - u), np.minimum(y - row[i], row[i + 1] - y)); s, t = u / (b - a) - .5, (y - row[i]) / (row[i + 1] - row[i]) - .5
-            H[q] += (R.uniform(-.004, .004) + R.uniform(-.006, .006) * s + R.uniform(-.006, .006) * t - .010 * np.exp(-(s * s + t * t) / .09) * R.uniform(.2, 1) - .016 * (1 - ss(.004, .016 + .05 * np.maximum(0, chip - .6), d)))[q]; tone[q] *= R.uniform(.80, 1); tone[q] *= (.72 + .28 * ss(.006, .035, d))[q]
-    H += strokes(n, 4, .5, 5, 1.2) * .0007 * ss(.45, .6, noise(n, 5, 7)) + (noise(n, 14, 9) - .5) * .006; return H, tone * (.86 + .22 * noise(n, 5, 35))
+            u = (gx - a) % 6.4; q = (gy >= row[i]) & ((gy < row[i + 1]) | (i == 5)) & (u < b - a); L, W = b - a, row[i + 1] - row[i]; v = gy - row[i]; e, g = np.minimum(u, L - u), np.minimum(v, W - v); d = np.minimum(e, g); s, t = u / L - .5, v / W - .5
+            d = np.minimum(d, (e + g - R.uniform(.02, .10) * ss(.45, .7, chip)) * .8)                                                                  # corners
+            wide = .010 + .050 * ss(.52, .78, chip) + .012 * R.random(); H[q] += (R.uniform(-.007, .007) + R.uniform(-.011, .011) * s + R.uniform(-.011, .011) * t - .012 * np.exp(-(s * s + t * t) / .09) * R.uniform(.2, 1) - .018 * (1 - ss(.003, wide, d)))[q]
+            tone[q] *= R.choice([.70, .80, .87, .94, 1.]) * R.uniform(.92, 1.0); tone[q] *= (.62 + .38 * ss(.004, .030, d))[q]
+            if R.random() < .3: k0 = R.uniform(-.25, .25); w = np.abs((s * np.cos(k0 * 3) - k0) * L + t * R.uniform(-.5, .5) * L + (noise(n, 9, int(100 * a) + i) - .5) * .30); H[q] -= (.006 * np.exp(-(w / .006) ** 2))[q]; tone[q] *= (1 - .35 * np.exp(-(w / .010) ** 2))[q]
+    low = nd.gaussian_filter(H, .05 / m, mode='wrap'); fill = sand * ss(.000, .010, low - H); H += fill * np.maximum(0, low - H - .003) * .8; tone = tone * (1 - .8 * fill) + .95 * .8 * fill
+    H += strokes(n, 4, .5, 5, 1.2) * .0008 * ss(.40, .6, noise(n, 5, 7)) + (noise(n, 14, 9) - .5) * .007 - .004 * ss(.76, .94, noise(n, 60, 30, 2)); return H, tone * (.80 + .34 * noise(n, 6, 35))
 def sheet(k, n, out):
     W, T = SHEETS[k]; H = np.zeros((n, n), 'float32'); mx, my = W / n, T / n; s = n / 1024
     stain = 1

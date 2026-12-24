@@ -33,7 +33,7 @@ export function lips(c) {
       const at = (i, j) => { const q = from + i, [x, z, a, e, s] = pts[q % pts.length], t = i / m - 0.5, rough = i === 0 || i === m ? 0 : 1, [o, h, skin] = line[j], cut = j > 0 && j < 6, out = o + (cut ? skew * t * Math.min(1, -o * 4) + rough * 0.05 * (h2(q, j, 14 + r) - 0.5) : 0), X = x + a * out, Z = z + e * out; void s; return [X, (skin ? skinAt(X, Z) : H(x, z)) + h + (j > 3 && j < 7 ? tip * t + rough * 0.05 * (h2(q, j, 15 + r) - 0.5) : 0), Z] }
       const p = at(0, 5), q = at(m, 5), o = at(0, 6), flip = (q[2] - p[2]) * (o[0] - p[0]) - (q[0] - p[0]) * (o[2] - p[2]) <= 0; c.patch((_, __, i, j) => at(i, j), m, 7, land, { flip, flat: true })
       // its two ends, seen where the neighbour stands less far out
-      for (const i of [0, m]) { const S = line.map((_, j) => at(i, j)), y = H(pts[(from + i) % pts.length][0], pts[(from + i) % pts.length][1]); c.patch((_, v, a, j) => { const [x, h, z] = S[j]; const e = pts[(from + i) % pts.length]; return a ? [x, h, z] : [e[0] + e[2] * 0.3, Math.min(h, y + up - 0.05), e[1] + e[3] * 0.3] }, 1, 6, land, { flip: flip !== (i === 0), flat: true }) }
+      for (const i of [0, m]) { const S = line.map((_, j) => at(i, j)), y = H(pts[(from + i) % pts.length][0], pts[(from + i) % pts.length][1]); c.patch((_, v, a, j) => { const [x, h, z] = S[j]; const e = pts[(from + i) % pts.length]; return a ? [x, h, z] : [e[0] + e[2] * 0.3, Math.min(h, y + up - 0.05), e[1] + e[3] * 0.3] }, 1, 6, land, { flip: flip === (i === 0), flat: true }) }
       from = last
     }
   })
