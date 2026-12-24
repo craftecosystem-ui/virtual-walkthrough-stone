@@ -130,6 +130,8 @@ const WHITE: Partial<Record<P.ZoneId, number[]>> = { ring: [0.90, 1, 1.22], uppe
 const MOONLIT = [0.80, 1, 1.30]
 const white = (z: P.ZoneId, night: boolean) => (!night ? WHITE[z] ?? [1, 1, 1] : INDOOR.includes(z) || z === 'ring' || z === 'upper' || z === 'colossus' ? (WHITE[z] ?? [1, 1, 1]).map((v) => 1 + (v - 1) * 0.4) : MOONLIT)
 
+/** Corners of stone sent to the graphics chip in one picture, at most, while somebody still looks at another room; one thing may be more. */
+const PORTION = 150e3
 export class Engine {
   gl: THREE.WebGLRenderer
   scene = new THREE.Scene()
@@ -772,14 +774,14 @@ export class Engine {
   /** Ends what is being fetched ahead. */
   private pull = new AbortController()
   /** The place somebody has asked to go to, and what it needs to be shown whole. */
-  private aimed: { zone: P.ZoneId; x: number; z: number; sees: P.ZoneId[]; files: string[]; all: number; since: number; tried: boolean; tested: boolean } | null = null
+  private aimed: { zone: P.ZoneId; x: number; z: number; sees: P.ZoneId[]; files: string[]; all: number; since: number; trying: boolean; tested: boolean; made: Set<THREE.Object3D> } | null = null
   /** Makes a place ready to be shown: its files come before all others. `now`: somebody is going there, so whatever else is on its way ends; else it may be that they will. None: nowhere any more. */
   aim(to: { zone: P.ZoneId; x: number; z: number } | null, now = true) {
     if (!to) { if (this.aimed && now) { this.aimed = null; this.aboutAt = [1e9, 0, 0] } this.rooms.prefer(this.aimed?.files ?? [], !!this.aimed); if (now) this.rooms.follow(3, this.pull.signal); return }
     if (!now && this.aimed) return // somebody is on the way already
     const sees = awaited(this.sight, to.x, to.z, to.zone, P.SEES, P.groundY(to.x, to.z, P.ZONES.find((q) => q.id === to.zone)!.floor ?? 0)), mine = (z: string) => (z === to.zone ? 0 : 1), stone = [...sees].sort((a, b) => mine(a) - mine(b)).map((z) => [...(this.late.get(z)?.files ?? []), ...(this.lits.get(z)?.ready ? [] : this.lits.get(z)?.files ?? [])]), art = [...this.placed.values()].filter((q) => !q.far && sees.includes(q.slot.zone) && Math.hypot(q.slot.x - to.x, q.slot.z - to.z) < DUE).map((q) => this.urlOf(q, 'far'))
     const files = [...new Set([...(stone[0] ?? []), ...art, ...stone.slice(1).flat()])]; this.rooms.prefer(files, now); if (!now) return // only wished for: what is under way comes in, then these
-    this.aimed = { ...to, sees, files, all: this.weight(files), since: performance.now(), tried: false, tested: false }; this.aboutAt = [1e9, 0, 0]; this.hung = false
+    this.aimed = { ...to, sees, files, all: this.weight(files), since: performance.now(), trying: false, tested: false, made: new Set() }; this.aboutAt = [1e9, 0, 0]; this.hung = false
     if (this.weight(files) > 0) { this.rooms.hold(files); this.pull.abort(); this.pull = new AbortController() } setTimeout(() => { if (!this.dead) this.rooms.follow(6, this.pull.signal) })
   }
   private weight(files: string[]) { return files.reduce((n, u) => n + (this.rooms.here([u]) || this.rooms.hopeless(u) ? 0 : this.weighs(u)), 0) }
@@ -787,28 +789,38 @@ export class Engine {
   coming(): { k: number; ready: boolean; silent: boolean } {
     const a = this.aimed; if (!a) return { k: 1, ready: true, silent: false }
     const now = performance.now(), left = this.weight(a.files), lost = (f: string[] = []) => f.some((u) => this.rooms.hopeless(u)), stone = a.sees.every((z) => { const s = this.late.get(z), l = this.lits.get(z); return (!s || lost(s.files)) && (!l || lost(l.files) || (l.ready && !l.asleep)) }), art = [...this.placed.values()].every((q) => q.far || this.rooms.hopeless(this.urlOf(q, 'far')) || !a.sees.includes(q.slot.zone) || Math.hypot(q.slot.x - a.x, q.slot.z - a.z) >= DUE)
-    const here = stone && art && !this.waker.busy; if (here && !a.tried) { a.tried = true; void this.rehearse(a).finally(() => (a.tested = true)) }
+    const here = stone && art && !this.waker.busy; if (!a.trying && !a.tested) { a.trying = true; void this.rehearse(a).then((all) => { a.trying = false; if (here && all) a.tested = true }) } // what has come already is made ready while the rest is on its way
     return { k: a.all > 0 ? Math.min(0.99, 1 - left / a.all) : 0.99, ready: here && a.tested, silent: left > 0 && now - Math.max(lastByte(), a.since) > LINE }
   }
   /** Whether somebody waits for a place whose files are still on their way: the line is theirs alone. */
   private get awaiting() { return !!this.aimed && this.weight(this.aimed.files) > 0 }
   /** Draws the place somebody is about to jump to, all round, where nobody sees it: its programs are built and everything that shows there lies on the graphics chip before the picture closes. */
-  private async rehearse(a: { x: number; z: number; zone: P.ZoneId; sees: P.ZoneId[] }) {
+  private async rehearse(a: { x: number; z: number; zone: P.ZoneId; sees: P.ZoneId[]; made: Set<THREE.Object3D> }): Promise<boolean> {
     const floors = P.floorsAt(a.x, a.z), y = floors.find((q) => P.zoneIn(a.x, q + P.EYE, a.z) === a.zone) ?? floors[0] ?? 0, cam = new THREE.PerspectiveCamera(95, 1, 0.05, 900), spot = new THREE.WebGLRenderTarget(16, 16)
     try {
-      cam.position.set(a.x, y + P.EYE, a.z); cam.updateMatrixWorld(); await this.gl.compileAsync(this.scene, cam)
+      cam.position.set(a.x, y + P.EYE, a.z); cam.updateMatrixWorld()
       // thing by thing, each whole and wherever it lies, seven thousandths of a second in each picture, more only where pictures take long anyway, so that the picture somebody still looks at does not stand still for it
       const up = (z: string) => a.sees.includes(z as P.ZoneId), all: THREE.Object3D[][] = [
         ...this.chunks.filter((c) => up(roomOf(c.zone)) && !this.unlit(c)).flatMap((c) => c.mesh.children.map((o) => [c.mesh, o])),
         ...[...this.lits.values()].filter((l) => l.ready && up(l.id)).flatMap((l) => l.group.children.map((o) => [l.group, o])),
         ...[...this.placed.values()].filter((q) => q.far && up(q.slot.zone)).map((q) => [q.root, q.far!])]
-      let begun = 0, room = 7; for (const way of all) {
-        if (performance.now() - begun > room) { const t = performance.now(); await this.step(); begun = performance.now(); room = Math.min(50, Math.max(7, (begun - t) * 0.35)) } if (this.dead || this.shot || !this.aimed) return
+      const known = new Map<THREE.Material, boolean>(), todo = all.filter(([, o]) => !a.made.has(o!) && !this.lies(o!, known)); if (!todo.length) return true
+      await Promise.all([...new Set(todo.map(([root]) => root!))].map((root) => this.gl.compileAsync(root, cam, this.scene)))
+      let begun = 0, room = 7, sent = 0; for (const way of todo) { a.made.add(way[1]!)
+        let corners = 0; way[1]!.traverse((o) => { corners += (o as THREE.Mesh).geometry?.attributes.position?.count ?? 0 })
+        if (performance.now() - begun > room || (sent && sent + corners > PORTION)) { const t = performance.now(); await this.step(); begun = performance.now(); room = Math.min(25, Math.max(7, (begun - t) * 0.25)); sent = 0 } sent += corners; if (this.dead || this.shot || !this.aimed) return false
         const was: [THREE.Object3D, boolean, boolean][] = [], put = (o: THREE.Object3D, v: boolean) => { was.push([o, o.visible, o.frustumCulled]); o.visible = v }
         for (const o of this.scene.children) put(o, o === way[0] || way[0].parent === o); for (const o of way[0].children) put(o, o === way[1]); put(way[0], true); way[1].traverse((o) => { put(o, o.visible || o === way[1]); o.frustumCulled = false })
         try { this.gl.setRenderTarget(spot); this.gl.render(this.scene, cam) } finally { this.gl.setRenderTarget(null); for (const [o, v, f] of was.reverse()) { o.visible = v; o.frustumCulled = f } }
       }
     } catch (e) { console.warn('[stone] not rehearsed', e) } finally { spot.dispose() }
+    return true
+  }
+  /** Whether a thing lies on the graphics chip as it is drawn: its shape, the program of its stone and every picture that takes. Three.js listens for the end of a shape from the moment it has sent it there. */
+  private lies(thing: THREE.Object3D, known: Map<THREE.Material, boolean>) {
+    const of = (x: unknown) => this.gl.properties.get(x) as { currentProgram?: unknown; __webglTexture?: unknown; __version?: number }, sent = (v: unknown): boolean => (Array.isArray(v) ? v.every(sent) : !(v as THREE.Texture | null)?.isTexture || (v as { isRenderTargetTexture?: boolean }).isRenderTargetTexture || !(v as THREE.Texture).version || (!!of(v).__webglTexture && of(v).__version === (v as THREE.Texture).version))
+    const ready = (m: THREE.Material) => { let k = known.get(m); if (k === undefined) known.set(m, (k = !!of(m).currentProgram && Object.values((m as THREE.ShaderMaterial).uniforms ?? m).every((u) => sent((m as THREE.ShaderMaterial).uniforms ? (u as THREE.IUniform).value : u)))); return k }
+    let all = true; thing.traverse((o) => { const m = o as THREE.Mesh; if (all && m.isMesh) all = !!(m.geometry as unknown as { _listeners?: Record<string, unknown[]> })._listeners?.dispose?.length && [m.material].flat().every(ready) }); return all
   }
   /** Whether the eyes may open after a jump, which was made ready before: at its best within a blink, whole soon after, and never later than that. */
   opens(waited: number) { return waited > DARK || (waited > BLINK ? !this.lacking(get().zone) && !this.bare(get().zone) : this.whole) }
