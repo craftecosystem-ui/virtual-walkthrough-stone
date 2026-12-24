@@ -1,0 +1,32 @@
+/**
+ * What one picture is made of, pass after pass: what each draws into, how many draws and faces, how often in a second look at a still view, and its milliseconds; how often each point of the picture
+ * is worked out by the stone, the works and the rest (1: nothing for nothing); and which passes are drawn again though nothing has moved. Runs in a tree of the live museum too.
+ *   npx tsx scripts/look/passes.mjs <file> <tier> [room:degrees,…] [pictures]
+ */
+import fs from 'node:fs'
+import * as P from '../../src/stone/world/plan.ts'
+import { open, stand } from './browser.mjs'
+const [file = 'passes.json', tier = 'low', some = 'court:0,court:60,court:180,hall:180,rim:0', many = '15'] = process.argv.slice(2), { page, close } = await open(tier), all = {}
+try {
+  await page.evaluate(() => { const { e } = S, R = e.gl, g = R.getContext(), byte = new Uint8Array(4), draw = R.render, blit = g.blitFramebuffer; let log = null, copies = 0
+    const done = () => { const t = R.getRenderTarget(); if (!t) g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, byte); else { const s = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); g.flush(); while (g.clientWaitSync(s, 0, 0) === g.TIMEOUT_EXPIRED); g.deleteSync(s); g.getError() } }, name = (t) => (!t ? 'screen' : t === e.post.scene ? 'the scene' : t === e.mirror ? 'mirror' : t.isWebGLCubeRenderTarget ? 'reflections' : t === e.post.ao ? 'hollows' : e.post.mips?.includes(t) ? 'glow, down' : e.post.ups?.includes(t) ? 'glow, up' : e.post.eyes?.includes(t) ? 'the eye' : t.width === 1 ? 'waking' : 'other') + (t ? ` ${t.width}x${t.height}` : '')
+    g.blitFramebuffer = function (...a) { copies++; return blit.apply(this, a) }
+    R.render = function (s, c) { if (!log) return draw.call(this, s, c); done(); const t = performance.now(), n0 = copies, had = this.info.render.calls, f0 = this.info.render.triangles; draw.call(this, s, c); done(); const auto = this.info.autoReset; log.push([name(this.getRenderTarget()), performance.now() - t, this.info.render.calls - (auto ? 0 : had), this.info.render.triangles - (auto ? 0 : f0), copies - n0]) };
+    const frame = () => e.frame(1 / 60), q = (l) => [...l].sort((a, b) => a - b)[l.length >> 1]
+    // every kind of thing painted as light of one, added up: what comes out is how often a point was worked out
+    const layers = () => { const kinds = ['stone', 'works', 'rest'], works = new Set(); for (const p of e.placed.values()) p.root.traverse((m) => works.add(m)); const out = {}, run = e.post.run; e.post.run = () => {}
+      for (const kind of kinds) { const undo = []; const hook = e.gl.render, swap = () => { e.scene.traverse((m) => { if (!m.material || !m.visible) return; const list = [m.material].flat(), k = list.some((x) => x.fragmentShader?.includes('Rock R;')) ? 'stone' : works.has(m) ? 'works' : 'rest'
+          const make = (x) => { if (!x.colorWrite && x.fragmentShader) return x; const y = x.clone(); if (x.uniforms) y.uniforms = x.uniforms; y.onBeforeCompile = x.onBeforeCompile; y.blending = 5; y.blendEquation = 100; y.blendSrc = 201; y.blendDst = 201; y.blendSrcAlpha = y.blendDstAlpha = null; if (k !== kind || !x.fragmentShader) { y.colorWrite = false; return y } const f = x.fragmentShader, at = f.indexOf('{', f.lastIndexOf('void main(')) + 1; y.fragmentShader = f.slice(0, at) + (/out vec4 o\b/.test(f) ? 'o=vec4(1.);if(gl_FragCoord.x>-1.)return;' : '') + f.slice(at); return y }
+          undo.push([m, m.material]); m.material = Array.isArray(m.material) ? list.map(make) : make(m.material) }) }
+        e.gl.render = function (s, c) { if (s === e.scene && this.getRenderTarget() === e.post.scene) { swap(); this.setClearColor(0, 0); this.clear() } return draw.call(this, s, c) }
+        try { frame() } finally { e.gl.render = hook }
+        const w = e.post.scene.width, h = e.post.scene.height, px = new Uint16Array(w * h * 4); e.gl.readRenderTargetPixels(e.post.scene, 0, 0, w, h, px); for (const [m, was] of undo) { for (const x of [m.material].flat()) if (![was].flat().includes(x)) x.dispose(); m.material = was }
+        let s = 0, on = 0; for (let i = 0; i < px.length; i += 4) { const x = px[i], v = x & 0x7c00 ? 2 ** (((x >> 10) & 31) - 15) * (1 + (x & 1023) / 1024) : 0; s += v; if (v > 0.5) on++ } out[kind] = { 'of the picture': +(on / (w * h)).toFixed(3), 'times each': +(s / Math.max(1, on)).toFixed(2), 'in all': +(s / (w * h)).toFixed(3) } }
+      e.post.run = run; return out }
+    window.go = async (n) => { for (let i = 0; i < 3000; i++) { e.stream(); e.frame(0); if (i > 60 && !e.busy && !e.cubeJobs.length) break; await new Promise((r) => setTimeout(r, 12)) } for (let i = 0; i < 30; i++) frame(); const runs = [], whole = []
+      for (let k = 0; k < n; k++) { const t = performance.now(); frame(); g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, byte); whole.push(performance.now() - t); log = []; frame(); runs.push(log); log = null; await new Promise((r) => setTimeout(r)) }
+      const by = new Map(); for (const r of runs) for (const [id, ms, calls, faces, cp] of r) { const x = by.get(id) ?? by.set(id, { id, n: 0, ms: new Array(n).fill(0), calls: 0, faces: 0, copies: 0 }).get(id); x.n++; x.ms[runs.indexOf(r)] += ms; x.calls += calls; x.faces += faces; x.copies += cp }
+      return { ms: +q(whole).toFixed(2), passes: [...by.values()].map((x) => ({ id: x.id, 'in a picture': +(x.n / n).toFixed(2), ms: +q(x.ms).toFixed(2), calls: Math.round(x.calls / n), faces: Math.round(x.faces / n), copies: +(x.copies / n).toFixed(1) })), layers: layers() } } })
+  for (const w of some.split(',')) { const [id, deg] = w.split(':'), z = P.ZONES.find((x) => x.id === id); if (!z) continue; const [x, v] = z.arrive, y = (z.floor ?? 0) + P.EYE, a = (Number(deg) * Math.PI) / 180; await stand(page, 'day', [x, y, v], [x + Math.sin(a) * 10, y, v - Math.cos(a) * 10]); const r = (all[w] = await page.evaluate((n) => { S.e.film.playing = false; return go(n) }, Number(many)))
+    console.log(`PASS ${tier} ${w}: ${r.ms} ms`); for (const p of r.passes) console.log(`PASS    ${p.id.padEnd(24)} ${p['in a picture']} in a picture, ${p.ms} ms, ${p.calls} draws, ${p.faces} faces${p.copies ? `, ${p.copies} copies of the picture` : ''}`); for (const [k, l] of Object.entries(r.layers)) console.log(`PASS    layers of ${k.padEnd(6)} on ${(l['of the picture'] * 100).toFixed(1)} % of the picture, ${l['times each']} times each, ${l['in all']} over all`) }
+} finally { fs.writeFileSync(file, JSON.stringify(all, null, 1)); await close() }

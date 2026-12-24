@@ -450,6 +450,7 @@ export class Engine {
       for (const { rt, cam, vp } of this.suns) { for (const d of deep) d.material.uniforms.uVP.value = vp; this.gl.setRenderTarget(rt); this.gl.render(sc, cam) }
       this.gl.setRenderTarget(null); this.gl.autoClear = auto; return
     }
+    // only the depths of these are ever read: the colours a target cannot do without are kept as small as they go
     const size = Math.min(TIERS[this.tier].sun, this.gl.capabilities.maxTextureSize), sc = new THREE.Scene(), box = [new V(-122, P.WELL.bed - 1, P.FALL.z - 12), new V(120, 58, 136)]
     for (const c of this.chunks) if (c.depth) sc.add(c.depth)
     for (const q of this.props) sc.add(q.depth)
@@ -460,7 +461,7 @@ export class Engine {
       cam.left = b.min.x; cam.right = b.max.x; cam.bottom = b.min.y; cam.top = b.max.y; cam.near = -b.max.z - 1; cam.far = -b.min.z + 1; cam.updateProjectionMatrix()
       const vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
       const dt = new THREE.DepthTexture(size, size, THREE.UnsignedIntType); dt.compareFunction = THREE.LessEqualCompare; dt.minFilter = dt.magFilter = THREE.LinearFilter
-      const rt = new THREE.WebGLRenderTarget(size, size, { depthTexture: dt, generateMipmaps: false })
+      const rt = new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, depthTexture: dt, generateMipmaps: false })
       for (const c of this.chunks) if (c.depth) (c.depth.material as THREE.RawShaderMaterial).uniforms.uVP.value = vp
       for (const q of this.props) (q.depth.material as THREE.RawShaderMaterial).uniforms.uVP.value = vp
       this.gl.setRenderTarget(rt); this.gl.clear(); this.gl.render(sc, cam)
@@ -468,7 +469,7 @@ export class Engine {
     }
     { // and once from straight above: where rain ends
       const cam = new THREE.OrthographicCamera(box[0].x, box[1].x, -box[0].z, -box[1].z, 1, 120), n = Math.min(this.tier === 'low' ? 1024 : 2048, size), dt = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); cam.position.set(0, 90, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); dt.minFilter = dt.magFilter = THREE.NearestFilter
-      const vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), rt = new THREE.WebGLRenderTarget(n, n, { depthTexture: dt, generateMipmaps: false }); for (const c of this.chunks) if (c.depth) (c.depth.material as THREE.RawShaderMaterial).uniforms.uVP.value = vp
+      const vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), rt = new THREE.WebGLRenderTarget(n, n, { format: THREE.RedFormat, depthTexture: dt, generateMipmaps: false }); for (const c of this.chunks) if (c.depth) (c.depth.material as THREE.RawShaderMaterial).uniforms.uVP.value = vp
       for (const q of this.props) q.depth.visible = false
       this.gl.setRenderTarget(rt); this.gl.clear(); this.gl.render(sc, cam); this.u.uMapR.value = dt; this.u.uShR.value = vp; this.suns.push({ rt, cam, vp }); for (const q of this.props) q.depth.visible = true
     }
@@ -1057,7 +1058,7 @@ export class Engine {
     const q = this.stood(id); if (!q) return
     if (this.scale < 1 && !this.eyes) { this.scale = 1; this.times.length = 0; this.fit() } // a work in the hand is drawn at the screen's own size, always
     const v = this.visitor, h = q.piece.height
-    const rt = new THREE.WebGLRenderTarget(1024, 1024, { depthTexture: new THREE.DepthTexture(1024, 1024, THREE.UnsignedIntType), generateMipmaps: false }); rt.depthTexture!.compareFunction = THREE.LessEqualCompare; rt.depthTexture!.minFilter = rt.depthTexture!.magFilter = THREE.LinearFilter
+    const rt = new THREE.WebGLRenderTarget(1024, 1024, { format: THREE.RedFormat, depthTexture: new THREE.DepthTexture(1024, 1024, THREE.UnsignedIntType), generateMipmaps: false }); rt.depthTexture!.compareFunction = THREE.LessEqualCompare; rt.depthTexture!.minFilter = rt.depthTexture!.magFilter = THREE.LinearFilter
     this.inspect = { piece: q, yaw: ((q.slot.yaw + (q.piece.turn ?? 0)) * Math.PI) / 180, pitch: 0.06, spin: 0, to: 0, on: 0, more: 0, dist: Math.max(h, q.radius * 1.5) * 1.32 + 0.3, lamp: new THREE.Vector2(-0.62, 0.42), rt, ortho: new THREE.PerspectiveCamera(50, 1, 0.1, 30), mat: raw(S.PIECE_DEPTH_VS, S.DEPTH_FS, { uVP: { value: new THREE.Matrix4() } }, { side: THREE.DoubleSide }), back: { p: v.pos.clone(), yaw: v.yaw, pitch: v.pitch } }
     q.used = performance.now(); set({ open: plainId(id), phase: 'inspect' })
   }

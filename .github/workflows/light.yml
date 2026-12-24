@@ -552,7 +552,12 @@ jobs:
         run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && rm -f public/world/*.glb public/world/hall* && git checkout -- $(git ls-files 'public/world/prop-*.glb') && cp -R ../baked/. public/world/
       - if: matrix.what == 'lots'
         run: npx tsx scripts/look/unseen.mjs out ${{ matrix.tier }} 100 77${{ matrix.part }}31
+      # what a picture is made of, here and in the museum that is live; then what each layer costs
       - if: matrix.what == 'layers'
+        run: |
+          git worktree add ../live origin/main && ln -s "$PWD/node_modules" ../live/node_modules && cp scripts/look/passes.mjs scripts/look/browser.mjs ../live/scripts/look/
+          npx tsx scripts/look/passes.mjs out/passes.json ${{ matrix.tier }}; (cd ../live && npx tsx scripts/look/passes.mjs "$GITHUB_WORKSPACE/out/passes-live.json" ${{ matrix.tier }})
+      - if: matrix.what == 'layers' && !cancelled()
         run: npx tsx scripts/look/layers.mjs out/layers.json ${{ matrix.tier }}
       - if: matrix.what == 'shade'
         run: npx tsx scripts/look/shade.mjs out/shade.json ${{ matrix.tier }} ${{ contains(github.ref_name, 'shade-low') && 'court,ring,sanctum,hall' || 'court,ring,sanctum,hall,dawn,moon,nave,stepwell,rim,marble,upper' }}
