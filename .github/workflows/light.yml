@@ -40,6 +40,11 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: pip install --quiet numpy scipy pillow
+      # drawn already by the run named in .github/light-sheets, if nothing they are drawn from has changed since; what is missing is drawn
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          read -r run was < .github/light-sheets; now="$(git ls-tree -r HEAD -- scripts/world public/world | grep -E 'scripts/world/([^/]*\.py|pillar\.mjs|data/)|public/world/s[^/]*h\.2k\.webp' | sha1sum | cut -c1-12)"; echo "$now, drawn for $was"
+          if [ "$now" = "$was" ]; then gh run download "$run" -n sheets -D scripts/out/relief || echo "not there any more"; fi
       - run: npx tsx scripts/world/sheets.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: sheets, path: scripts/out/relief, retention-days: 7 }
