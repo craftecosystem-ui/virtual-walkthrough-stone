@@ -46,6 +46,7 @@ test('the credits page names each with title, maker, licence and link', async ()
   }
 })
 test('stones and plants set out in the open are named as well', () => {
-  const text = fs.readFileSync('app/credits/page.tsx', 'utf8')
-  for (const f of fs.readdirSync('public/world').filter((x) => x.startsWith('prop-') && !x.startsWith('prop-tussock'))) assert.ok(text.includes(`PH + '${f.slice(5).split('.')[0]}'`), f)
+  // the grass and the sledge are made by scripts here; the sledge wears a photographed wood
+  const text = fs.readFileSync('app/credits/page.tsx', 'utf8'), made: Record<string, string | null> = { tussock: null, sledge: 'rough_wood' }
+  for (const f of fs.readdirSync('public/world').filter((x) => x.startsWith('prop-'))) { const n = f.slice(5).split('.')[0], from = n in made ? made[n] : n; if (from) assert.ok(text.includes(`PH + '${from}'`), f) }
 })

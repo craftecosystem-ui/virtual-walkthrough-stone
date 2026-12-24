@@ -97,6 +97,7 @@ of rock to every neighbour; and it prints what is still due, by stage. Where sta
 | Rotunda | 16.6 high | 18.0 | the dome of today, carried over whole |
 | Bridge | piers 2.2 × 1.4 | the same line, width and places; piers 0.84 × 0.68 with brackets, a deck 0.42 thick, pierced parapets | one sees the court through it |
 | Upper Walk, its nine free places | plain wall | a procession: nine shrines with haloes, the fifth wider, 4.1 m high and from the floor up, for Vishnu with eight arms; sunk ceilings between the ribs, pale limestone underfoot | the eight gods of Phnom Da and the colossal head stand there |
+| Look-out on the Rim | none | a tongue of stone with a prow, 4.6 m wide, carried out from the terrace over the brink of the court (`LOOKOUT`); one arrives there | the palace under one's feet, the tower and the fall behind it: from the terrace the brink hid them |
 | Kiosk on the Rim | an octagon with a dome | the same, 3.5 m to the top of its posts, an eave on brackets, eight little houses, a drum of petals, a dome of white marble | a landmark from the court |
 | Four more places | none | `cloister-e8` and `cloister-w9` in the Ambulatory, `court-n` under the sky, `marble-c1` in the middle of the White Gallery | two Maitreya steles, Jizo and the marble bodhisattva |
 | Sanctum | plain walls under a flat ceiling | the same floor and walls, carved: a lord in a niche on either side, a frieze of the merry host, twelve coffers and over the middle a ribbed dome, 7.84 m to its lotus | quiet and dark, but not empty: it is the heart of the tower |

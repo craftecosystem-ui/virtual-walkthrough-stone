@@ -53,6 +53,21 @@ export function block(c, x, y, z, w, h, d, a, mat = basalt, seed = 1, { broken =
   })
   const mu = Math.max(3, Math.round(w / 0.16)), mv = Math.max(3, Math.round(d / 0.16)); c.patch((u, v) => { const p = put((u * 2 - 1) * (w - 0.1), (1 - v * 2) * (d - 0.1)); return [p[0], low(p[0], y + h - 0.05 * split(u * w * 2, v * d * 2, seed, 0.4) * Math.min(1, u * 6, (1 - u) * 6, v * 6, (1 - v) * 6), p[1]), p[1]] }, mu, mv, mat, { orn: orn(2 * w, 2 * d, mu, mv, 5) })
 }
+/**
+ * A pillar on its way out of the block: square and split at one end, hewn to eight sides further on, then to sixteen, and at the far end round and rubbed, with a first collar. at(t, x, y): the
+ * place t metres along its axis and x, y across it. r: half as thick as the finished shaft; done: how much of its length has been brought to the round.
+ */
+export function pillarRough(c, at, L, r, { mat = basalt, seed = 1, done = 0.3, ends = [true, true] } = {}) {
+  const N = 64, rows = Math.round(L / 0.09), side = (n, a) => { const w = (2 * Math.PI) / n, q = ((a % w) + w) % w; return 1 / Math.cos(Math.abs(q - w / 2)) }, ease = (t) => t * t * (3 - 2 * t), clamp = (v) => Math.max(0, Math.min(1, v))
+  const R = (a, t) => {
+    const s = t / L, e8 = ease(clamp((s - 0.24 - 0.05 * Math.sin(a * 2 + seed)) / 0.04)), e16 = ease(clamp((s - 0.5 - 0.03 * Math.sin(a * 3)) / 0.03)), eR = ease(clamp((s - 1 + done) / 0.05)), sq = 1.1 * side(4, a + Math.PI / 4), sharp = Math.min(sq, 1.42) // the corners of the raw block have been knocked off
+    const raw = 0.1 * split(a * r * 1.3, t, seed, 0.42) + 0.03 * Math.sin(t * 3 + a), hewn = 0.022 * split(a * r * 2, t * 1.5, seed + 4, 0.16), fine = 0.004 * Math.sin(t * 40 + Math.sin(a * 5))
+    let v = (sharp - raw) * (1 - e8) + (1.055 * side(8, a) - hewn) * e8; v = v * (1 - e16) + (1.015 * side(16, a) - hewn * 0.4 - fine) * e16; v = v * (1 - eR) + (0.985 + 0.045 * Math.exp(-(((s - 0.93) * L) ** 2) / 0.0022) + 0.03 * Math.exp(-(((s - 0.965) * L) ** 2) / 0.0008)) * eR; return r * v
+  }
+  const o = at(0, 0, 0), ax = at(1, 0, 0), ay = at(0, 1, 0), a2 = at(0, 0, 1), v = [ax, ay, a2].map((p) => p.map((q, k) => q - o[k])), flip = v[0][0] * (v[1][1] * v[2][2] - v[1][2] * v[2][1]) - v[0][1] * (v[1][0] * v[2][2] - v[1][2] * v[2][0]) + v[0][2] * (v[1][0] * v[2][1] - v[1][1] * v[2][0]) > 0
+  const cut = rows - 1; for (const [j0, j1, sheet] of [[0, Math.round(cut * 0.27), 15], [Math.round(cut * 0.27), Math.round(cut * (1 - done)), 14], [Math.round(cut * (1 - done)), cut, 0]]) c.patch((_, __, i, j) => { const a = ((i % N) / N) * 2 * Math.PI, t = (L * (j0 + j)) / cut, q = R(a, t); return at(t, Math.sin(a) * q, Math.cos(a) * q) }, N, j1 - j0, mat, { flip, orn: sheet ? (i, j) => [seed * 0.3 + (i / N) * Math.round(Math.max(1, (2 * Math.PI * r) / 6.4) * 4) / 4, 0.01 + Math.min(0.98, (L * (j0 + j)) / cut / 6.4), sheet, 1] : null })
+  for (const [k, t] of [0, L].entries()) if (ends[k]) c.patch((_, __, i, j) => { const a = ((i % N) / N) * 2 * Math.PI, q = R(a, t) * [1, 0.6, 0.001][j], d = (k ? -1 : 1) * [0, 0.05, 0.06][j] * (k ? 0.3 : 1) * split(q * Math.sin(a), q * Math.cos(a), seed + 9, 0.4); return at(t + d, Math.sin(a) * q, Math.cos(a) * q) }, N, 2, mat, { flip: k ? flip : !flip })
+}
 /** Chips and spalls where the hammer has been: flat splinters lying at random within a strip. where(k) -> [x, y, z] or null. */
 export function chips(c, count, where, mat = basalt, seed = 0, big = 0.07) {
   for (let k = 0; k < count; k++) { const p = where(hash(seed + k * 1.31), hash(seed + k * 2.77), k); if (!p) continue; const r = big * (0.25 + 0.75 * hash(k * 3.3 + seed) ** 2), h = r * (0.25 + 0.4 * hash(k * 5.1)), t = hash(k * 7.7 + seed) * 6.28, n = 5, ring = Array.from({ length: n }, (_, i) => { const a = t + (i / n) * 6.283, q = r * (0.6 + 0.5 * hash(k * 9 + i)); return [p[0] + q * Math.cos(a), p[1] - 0.004, p[2] + q * Math.sin(a)] }), top = [p[0] + r * 0.2 * Math.cos(t), p[1] + h, p[2] + r * 0.2 * Math.sin(t)]; for (let i = 0; i < n; i++) c.quad(ring[(i + 1) % n], ring[i], top, top, mat) }

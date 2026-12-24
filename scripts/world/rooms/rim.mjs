@@ -3,16 +3,17 @@ import * as P from '../../../src/stone/world/plan.ts'
 import { cusp } from '../kit/arches.mjs'
 import { onion } from '../kit/balconies.mjs'
 import { benches } from '../kit/benches.mjs'
-import { bracket, Face, finer, house } from '../kit/face.mjs'
+import { bracket, Face, finer, house, sunk } from '../kit/face.mjs'
 import { flower } from '../kit/ceilings.mjs'
 import { flag, floor } from '../kit/floors.mjs'
 import { arcWay, round, run, Way, worn } from '../kit/lines.mjs'
 import { post } from '../kit/posts.mjs'
+import { medal } from '../kit/open.mjs'
 import { land, marble, paving, sandstone } from '../kit/stone.mjs'
-import { skinAt } from '../kit/skin.mjs'
+import { brink, skinAt } from '../kit/skin.mjs'
 import { hash, noise } from '../kit/vec.mjs'
 
-const T = P.RIM, y = T.y, H = P.mountainY
+const T = P.RIM, L = P.LOOKOUT, y = T.y, H = P.mountainY
 /** A stone as it lies: what is left of a block when a dozen faces have broken off it, their edges worn round and their surfaces rough. */
 export function boulder(c, x, yy, z, [a, b, d], seed, mat = land, turn = hash(seed) * 6.28, fineness = Math.max(18, Math.min(44, Math.round(Math.max(a, d) * 30)))) {
   const C = Math.cos(turn), S = Math.sin(turn), big = Math.max(a, d), planes = [...Array(15)].map((_, k) => { const t = hash(seed * 1.7 + k * 3.1) * 6.283, y = hash(seed * 2.3 + k * 5.7) * 2 - 1, r = Math.sqrt(1 - y * y); return [r * Math.sin(t), y, r * Math.cos(t), 0.70 + 0.28 * hash(seed * 4.1 + k * 2.9)] })
@@ -31,18 +32,40 @@ export function carve(Z) {
   for (const [k, [a, b]] of sides.entries()) {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], o = [-u[1], u[0]], at = (t, d) => [a[0] + u[0] * t + o[0] * d, a[1] + u[1] * t + o[1] * d]; let t = 0.5, i = k * 20
     while (t < l - 0.6) {
-      const w = Math.min(l - 0.4 - t, 2.2 + 2.6 * hash(++i * 2.9)), tall = 0.52 + 0.2 * hash(i * 7.1), d = 0.18
-      if (hash(i * 6.7) < 0.3) { const [x, z] = at(t + w / 2, 0.75 + 0.3 * hash(i)); boulder(c, x, y - 0.25, z, [w * 0.62, 0.95 + 0.4 * hash(i * 3), 1.0 + 0.5 * hash(i * 8)], i * 5 + 3, land, -Math.atan2(u[1], u[0])) } else if (w > 1.2) run(c, new Way([at(t, d + 0.42), at(t, d), at(t + w, d), at(t + w, d + 0.42)], true), finer(worn([[0, y - 0.35], [0.05, y - 0.35], [0.05, y + 0.1], [0, y + 0.14], [0, y + tall - 0.16], [0.05, y + tall - 0.12], [0.04, y + tall - 0.02], [-0.21, y + tall + 0.03]], 0.03, 2), y + 0.15, y + tall - 0.17, 0.07), { step: 0.16, rough: 0.02, seed: i, thin: 0.008, band: { name: i % 2 ? 'creeper' : 'scroll-c', y0: y + 0.145, y1: y + tall - 0.165 } })
-      t += w + 0.15; const gap = 0.5 + 0.9 * hash(i * 4.3); if (t < l - 0.6) for (let q = 0; q < 2; q++) { const r = 0.24 + 0.2 * hash(i * 9 + q), [x, z] = at(t + gap * (0.25 + 0.5 * q), 0.42 + 0.1 * q); boulder(c, x, y + r * 0.35, z, [r * 1.25, r * 0.8, r], i * 5 + q) } t += gap
+      const near = k === 3 ? T.x1 - (L.x + L.half + 0.1) - t : 99; if (near < 0.4) break // there the look-out begins
+      const w = Math.min(l - 0.4 - t, near, 2.2 + 2.6 * hash(++i * 2.9)), tall = 0.52 + 0.2 * hash(i * 7.1), d = 0.18
+      if (hash(i * 6.7) < 0.3) { const [x, z] = at(t + w / 2, 0.75 + 0.3 * hash(i)); boulder(c, x, y - 0.25, z, [w * 0.62, (0.95 + 0.4 * hash(i * 3)) * (k === 3 ? 0.62 : 1), 1.0 + 0.5 * hash(i * 8)], i * 5 + 3, land, -Math.atan2(u[1], u[0])) } else if (w > 1.2) run(c, new Way([at(t, d + 0.42), at(t, d), at(t + w, d), at(t + w, d + 0.42)], true), finer(worn([[0, y - 0.35], [0.05, y - 0.35], [0.05, y + 0.1], [0, y + 0.14], [0, y + tall - 0.16], [0.05, y + tall - 0.12], [0.04, y + tall - 0.02], [-0.21, y + tall + 0.03]], 0.03, 2), y + 0.15, y + tall - 0.17, 0.07), { step: 0.16, rough: 0.02, seed: i, thin: 0.008, band: { name: i % 2 ? 'creeper' : 'scroll-c', y0: y + 0.145, y1: y + tall - 0.165 } })
+      t += w + 0.15; const gap = 0.5 + 0.9 * hash(i * 4.3); if (t < l - 0.6 && near > w + gap) for (let q = 0; q < 2; q++) { const r = 0.24 + 0.2 * hash(i * 9 + q), [x, z] = at(t + gap * (0.25 + 0.5 * q), 0.42 + 0.1 * q); boulder(c, x, y + r * 0.35, z, [r * 1.25, r * 0.8, r], i * 5 + q) } t += gap
     }
     // further out the shoulder's own rock, lying where it broke
-    for (let q = 0; q < l / 1.3; q++) { const e = hash(k * 91 + q * 3.3), f = 0.95 + 5.5 * hash(k * 17 + q * 7.7) ** 1.8, [x, z] = at(l * e, f), r = 0.25 + 0.75 * hash(k * 5 + q * 11.3) ** 2; if (Math.hypot(x - P.C1[0], z - P.C1[1]) < P.COURT.r + 1.2 || holes.some(([p, s]) => Math.hypot(x - p, z - s) < 3.4) || Math.abs(x - P.cleftX(z)) < P.cleftHalf(z) + 1.4) continue; boulder(c, x, skinAt(x, z) + r * 0.12, z, [r * 1.4, r * 0.75, r], k * 33 + q) }
+    for (let q = 0; q < l / 1.3; q++) { const e = hash(k * 91 + q * 3.3), f = 0.95 + 5.5 * hash(k * 17 + q * 7.7) ** 1.8, [x, z] = at(l * e, f), r = 0.25 + 0.75 * hash(k * 5 + q * 11.3) ** 2; if (Math.hypot(x - P.C1[0], z - P.C1[1]) < P.COURT.r + 1.2 || holes.some(([p, s]) => Math.hypot(x - p, z - s) < 3.4) || Math.abs(x - P.cleftX(z)) < P.cleftHalf(z) + 1.4 || (Math.abs(x - L.x) < L.half + 1.6 && z < T.z0) || skinAt(x, z) + r > brink(x, z) + 0.3) continue; boulder(c, x, skinAt(x, z) + r * 0.12, z, [r * 1.4, r * 0.75, r], k * 33 + q) }
   }
   // round the mouth of each stair a low curved wall, open where one steps out
   for (const s of P.STAIRS.filter((s) => s.b === 'rim')) { const from = s.head + 36, n = 18, arc = [...Array(n + 1)].map((_, k) => { const a = ((from + (288 * k) / n) * Math.PI) / 180; return [s.c[0] + (s.r + 0.24) * Math.sin(a), s.c[1] - (s.r + 0.24) * Math.cos(a)] }); run(c, arcWay(arc), worn([[0, y - 0.1], [0.05, y - 0.1], [0.05, y + 0.14], [0, y + 0.18], [0, y + 0.78], [0.05, y + 0.82], [0.05, y + 0.93], [-0.02, y + 0.99], [-0.22, y + 0.99], [-0.24, y + 0.9], [-0.24, y - 0.1]], 0.02, 1), { step: 0.7, rough: 0.012, band: { name: 'scroll-b', y0: y + 0.2, y1: y + 0.76, raise: 0 } }) }
-  kiosk(c, cx, y, T.z1 - 5, 2.7); benches(c, 'rim')
+  lookout(c); kiosk(c, cx, y, T.z1 - 5, 2.7); benches(c, 'rim')
   // the mountain's skin itself, and the heads of the stairs, are the plan's; its flat floor is not needed under the pavement
-  c.leave = (x, yy, z) => !P.BENCHES.some((b) => b.zone === 'rim' && Math.hypot(x - b.x, z - b.z) < b.along + 0.3 && yy < y + P.BENCH.h + 0.05 && yy > y - 0.3) && !(x > T.x0 && x < T.x1 && z > T.z0 && z < T.z1 && Math.abs(yy - y) < 0.12)
+  c.leave = (x, yy, z) => !P.BENCHES.some((b) => b.zone === 'rim' && Math.hypot(x - b.x, z - b.z) < b.along + 0.3 && yy < y + P.BENCH.h + 0.05 && yy > y - 0.3) && !(x > T.x0 && x < T.x1 && z > T.z0 && z < T.z1 && Math.abs(yy - y) < 0.12) && !(Math.abs(x - L.x) < L.half + 0.1 && z > L.z - 0.1 && z < T.z0 + 0.1 && yy > y - 0.12)
+}
+/**
+ * The look-out over the court: a tongue of stone with a prow, carried out over the brink on mouldings, its parapet as high as one's hip, creepers on either side of it, a lotus bud on every
+ * corner. One leans over it and has the whole court under one.
+ */
+function lookout(c) {
+  const pts = L.shape.p.map(([x, z]) => [x, Math.min(z, T.z0 - 0.02)]), t = 0.24, X = (x) => L.x + (x - L.x) * (1 - t / L.half), inner = pts.map(([x, z], i) => [i === 2 || i === 3 ? x - Math.sign(x - L.x) * 0.1 : X(x), i === 0 || i === 5 ? z : z + (i === 2 || i === 3 ? t : 0.07)])
+  // a way has the open air to its left hand
+  const open = (list, out) => { const w = new Way(list), g = w.legs[0], away = (g.F[0] * (g.a[0] - L.x) > 0) === out; return away ? w : new Way([...list].reverse()) }, o = { mat: sandstone, step: 0.6, rough: 0.012 }
+  // low enough that one looks over it down into the court. The Rim's stone lies in the open and wears no sheets of relief (its chunk has no map): what is carved here must stand out of the stone itself
+  run(c, open(pts, true), finer(finer(worn([[-0.35, y - 8], [-0.35, y - 1.75], [-0.2, y - 1.62], [-0.2, y - 1.25], ...round(-0.14, y - 1.05, 0.13, -80, 80, 4), [0.03, y - 0.72], [0.06, y - 0.6], [0.06, y - 0.4], [0, y - 0.36], [0, y + 0.02], [0.05, y + 0.05], [0.05, y + 0.12], [0, y + 0.15], [0, y + 0.61], [0.05, y + 0.65], [0.07, y + 0.75], [0, y + 0.81], [-0.12, y + 0.82]], 0.018, 1), y - 0.33, y - 0.01, 0.06), y + 0.17, y + 0.59, 0.06), { ...o, step: 0.12, seed: 91, thin: 0.004, band: [{ name: 'creeper', y0: y - 0.34, y1: y + 0.0 }, { name: 'scroll-a', y0: y + 0.16, y1: y + 0.6 }] })
+  run(c, open(inner, false), finer(finer(worn([[0.04, y - 0.05], [0.04, y + 0.08], [0, y + 0.12], [0, y + 0.61], [0.035, y + 0.64], [0.05, y + 0.66], [0.05, y + 0.76], [-0.02, y + 0.81], [-0.12, y + 0.822]], 0.016, 2), y + 0.14, y + 0.59, 0.03), y + 0.665, y + 0.755, 0.03), { ...o, step: 0.035, seed: 92, thin: 0.003, band: [{ name: 'scroll-b', y0: y + 0.13, y1: y + 0.6, raise: 1.5 }, { name: 'creeper', y0: y + 0.662, y1: y + 0.758 }] })
+  floor(c, pts, [], y + 0.004, paving, 1, true)
+  for (const [i, [a0, b0]] of pts.entries()) { // the posts
+    const [u, v] = inner[i], m = [(a0 + u) / 2, (b0 + v) / 2 - (i === 0 || i === 5 ? 0.09 : 0)], r = 0.17, sq = [[-r, -r], [r, -r], [r, r], [-r, r]].map(([p, q]) => [m[0] + p, m[1] + q]), w = new Way(sq, true), way = w.legs[0].F[0] * (w.legs[0].a[0] - m[0]) + w.legs[0].F[1] * (w.legs[0].a[1] - m[1]) > 0 ? w : new Way([...sq].reverse(), true)
+    run(c, way, worn([[0, y - 0.4], [0, y + 0.8], [0.02, y + 0.82], [0.045, y + 0.85], [0.045, y + 0.89], [0, y + 0.92], [-0.05, y + 0.93], [-0.16, y + 0.935]], 0.012, 2), { ...o, step: 0.12, rough: 0.005, seed: 95 + i })
+    for (const [k, p] of sq.entries()) { const q = sq[(k + 1) % 4], a = new Face(p, q), f = a.F[0] * (p[0] + q[0] - 2 * m[0]) + a.F[1] * (p[1] + q[1] - 2 * m[1]) > 0 ? a : new Face(q, p); if ([pts[i - 1], pts[i + 1]].some((n) => n && ((n[0] - a0) * f.F[0] + (n[1] - b0) * f.F[1]) / Math.hypot(n[0] - a0, n[1] - b0) > 0.6)) continue /* there the parapet runs into it */; medal(c, { at: (u, v, d) => f.at(u, v, d * 0.3) }, r, y + 0.44, 0.095, i + k); sunk(c, f, r - 0.115, y + 0.1, r + 0.115, y + 0.77, 0, sandstone, { w: 0.02, out: 0.02 }) }
+    // a closed lotus: a ring of beads, eight petals lying close, their tips drawn together
+    const line = [[0.085, 0.925], [0.105, 0.935], [0.105, 0.955], [0.07, 0.968], [0.066, 0.978], [0.088, 0.995], [0.104, 1.02], [0.108, 1.045], [0.1, 1.075], [0.082, 1.105], [0.056, 1.132], [0.03, 1.152], [0.012, 1.168], [0.003, 1.18]]
+    c.lathe(m[0], m[1], line.map(([e, h]) => [e, y + h]), 48, sandstone, { rad: (a, j) => (j < 4 ? 1 : 0.86 + 0.16 * Math.abs(Math.cos(a * 4)) ** 0.55 + 0.02 * Math.cos(a * 8)) })
+  }
 }
 /**
  * The ground of the terrace: flagstones laid in rows, every joint over the middle of a stone in the row before. In the middle and on the ways the bond is whole; towards the edges stones have

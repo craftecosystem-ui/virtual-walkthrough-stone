@@ -14,7 +14,7 @@ const PH = 'https://polyhaven.com/a/', ACG = 'https://ambientcg.com/view?id='
 const STONE: [string, string, string][] = [
   ['Cliff Side', 'James Ray Cock, Jenelle van Heerden, Dario Barresi', PH + 'cliff_side'], ['Rock Face 03', 'Dario Barresi, Rico Cilliers', PH + 'rock_face_03'], ['Red Sand', 'Rohit Seervi', PH + 'red_sand'],
   ['Marble 012', 'ambientCG', ACG + 'Marble012'], ['Marble 016', 'ambientCG', ACG + 'Marble016'], ['Red Sandstone Pavement', 'Amal Kumar', PH + 'red_sandstone_pavement'], ['Worn Rock Natural 01', 'Rob Tuytel, Dimitrios Savva', PH + 'worn_rock_natural_01'],
-  ['Rocky Trail', 'Amal Kumar', PH + 'rocky_trail'], ['Quarry Wall 02', 'Dimitrios Savva', PH + 'quarry_wall_02'],
+  ['Rocky Trail', 'Amal Kumar', PH + 'rocky_trail'], ['Quarry Wall 02', 'Dimitrios Savva', PH + 'quarry_wall_02'], ['Rough Wood, on the sledge in the Quarry', 'Rob Tuytel', PH + 'rough_wood'],
 ]
 const SKY: [string, string, string][] = [['Kloofendal 48d Partly Cloudy, pure sky', 'Greg Zaal, Jarod Guest', PH + 'kloofendal_48d_partly_cloudy_puresky'], ['Qwantani Late Afternoon, pure sky', 'Greg Zaal, Jarod Guest', PH + 'qwantani_late_afternoon_puresky'], ['Qwantani Moon Noon, pure sky', 'Greg Zaal, Jarod Guest', PH + 'qwantani_moon_noon_puresky']]
 /** Boulders, cliffs and plants, as made lighter and set out by scripts/world/scatter.mjs. All CC0. */
@@ -41,7 +41,7 @@ export default async function CreditsPage() {
         {own.length > 0 && <section aria-labelledby="c2"><h2 id="c2">The workshop’s own pieces</h2><p>{own.length} scans supplied by the workshop: {own.map((p) => p.title).join(', ')}.</p></section>}
         <section aria-labelledby="c10"><h2 id="c10">The carving of the rooms</h2><p>The figures, stories and creepers on the walls, pillars and ceilings are taken from scans of real carving. They were flattened, joined end to end and worn, and cut anew into the stone of this museum. Sixteen of them are the great panels of the Gallery of Reliefs, and the colossus is one of them made large.</p>
           <ul className="pg-credits">{CARVED.map((q) => <li key={q.url ?? q.title}>{q.url ? <a href={q.url}>{q.title}</a> : <b>{q.title}</b>}<span>{q.author}. {q.rooms.length > 4 ? `${q.rooms.slice(0, 3).join(', ')} and ${q.rooms.length - 3} more rooms` : q.rooms.join(', ')}</span><span>{licenceUrl(q.license) ? <a href={licenceUrl(q.license)!}>{q.license}</a> : q.license}</span></li>)}</ul></section>
-        <section aria-labelledby="c3"><h2 id="c3">Stone</h2><List rows={STONE} /></section>
+        <section aria-labelledby="c3"><h2 id="c3">Stone and timber</h2><List rows={STONE} /></section>
         <section aria-labelledby="c11"><h2 id="c11">Boulders and plants</h2><List rows={WILD} /></section>
         <section aria-labelledby="c4"><h2 id="c4">Skies</h2><List rows={SKY} /></section>
         <section aria-labelledby="c5"><h2 id="c5">The land</h2><p>The canyon country around the palace is a real place: seventeen kilometres of the Zion area in Utah, from the 3D Elevation Program. 3DEP data courtesy of the U.S. Geological Survey, read through the <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> open data set.</p></section>

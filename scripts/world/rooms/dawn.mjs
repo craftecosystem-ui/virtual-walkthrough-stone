@@ -6,17 +6,19 @@ import * as P from '../../../src/stone/world/plan.ts'
 import { kudu } from '../kit/doors.mjs'
 import { bracket, eave, finer, house, pilaster, shrineNiche } from '../kit/face.mjs'
 import { round, run, worn } from '../kit/lines.mjs'
-import { court, frames, rock } from '../kit/open.mjs'
+import { court, frames, medal, pedestal, rock } from '../kit/open.mjs'
 import { SEATED, STANDING_ONES, STORIES, vine } from '../kit/scans.mjs'
 import { frame } from '../kit/screens.mjs'
-import { ashlar, sandstone } from '../kit/stone.mjs'
+import { ashlar, granite, inlay, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
-import { medal } from '../kit/open.mjs'
 
 const [cx, cz] = P.CH, J = P.JALI, TOP = 10.7, S = P.FRIEZE_SILL, far = { near: false }
 export function carve(Z) {
   const c = Z.dawn.mapped(), on = (r, a) => [cx + r * Math.sin((a * Math.PI) / 180), cz - r * Math.cos((a * Math.PI) / 180)], R = P.HALL.r + 3
-  const { W } = court(c, 'dawn', { y1: TOP, piece: 3.05, marks: [{ at: on(50, 90), w: 5.6, sill: true }, ...P.JALIS.filter((j) => j.az > 0).map((j) => ({ at: on(R, j.az), w: 2 * J.half + 1.1, jali: j }))] })
+  // the hall is the sun of this court: from its foot the rays go out over the floor, a straight one and a flickering one in turn, each a dart of red stone in a pale edge, the longest to the water
+  const ray = (a, k, m) => { const wavy = k % 2, r0 = 31.05 + m * 1.6, r1 = (wavy ? 35.4 : 36.9) - m * 7, w = (wavy ? 0.42 : 0.5) - m, n = wavy ? 12 : 1, side = (g) => [...Array(n)].map((_, i) => { const t = i / n, r = r0 + (r1 - r0) * t, d = g * w * (1 - t) ** (wavy ? 0.8 : 1) + (wavy ? 0.13 * Math.sin(t * 9.4) * Math.min(1, t * 5) : 0); return on(r, a + ((d / r) * 180) / Math.PI) }); return [...side(-1), on(r1, a), ...side(1).reverse()] }
+  const rays = [...Array(29)].map((_, k) => { const a = 48 + k * 3; return { p: ray(a, k, 0), mat: inlay, in: [{ p: ray(a, k, 0.07), mat: k % 2 ? sandstone : granite }] } }), band = (r0, r1) => { const n = 30, l = (r) => [...Array(n + 1)].map((_, i) => on(r, 46 + (88 * i) / n)); return [...l(r1), ...l(r0).reverse()] }
+  const { W } = court(c, 'dawn', { inlays: [...rays, { p: band(30.62, 30.92), mat: inlay, in: [{ p: band(30.7, 30.84).map((p) => p), mat: granite }] }], y1: TOP, piece: 3.05, marks: [{ at: on(50, 90), w: 5.6, sill: true }, ...P.JALIS.filter((j) => j.az > 0).map((j) => ({ at: on(R, j.az), w: 2 * J.half + 1.1, jali: j }))] })
   const drum = (f) => Math.hypot(f.mid[0] - cx, f.mid[1] - cz) < R + 1.5, outer = (f) => !drum(f), n = W.pieces.length
   let k = 0; for (const f of W.pieces) { f.k = k++; f.great = outer(f) && !f.gap && !f.sill && f.l > 2.7 && f.k % 4 === 1 }
   /* the drum: a high foot, a field of dressed stone, one frieze and an eave */
@@ -30,7 +32,7 @@ export function carve(Z) {
   for (const f of W.pieces) {
     const { k, l } = f, m = l / 2, next = W.pieces[(f.i + 1) % n], q = l - 0.02
     if (drum(f)) {
-      if (!f.gap && !next.gap && !f.last && !next.jali) pilaster(c, f, q, 1.34, 7.12, 0.5, 0.17, { kind: 2, seed: k })
+      if (!f.gap && !next.gap && !f.last && !next.jali) { pedestal(c, f, q, 1.36, 0.5 + 0.24, 0.37, { seed: k }); pilaster(c, f, q, 1.34, 7.12, 0.5, 0.17, { kind: 2, seed: k }) }
       if (f.jali) { const a = m - J.half, b = m + J.half; f.hole(a, J.y0, b, J.y1); frame(c, f, a, b, J.y0, J.y1, { seed: k, band: 'scroll-a' }); eave(c, f, a - 0.5, b + 0.5, J.y1 + 0.75, 0.7, { seed: k }); kudu(c, f, m, J.y1 + 0.86, 0.42, { seed: k, name: SEATED[k % 8] }) }
       // the broad stones of the drum: suns that rise from one bay to the next, and between them tall creepers
       if (!f.gap && !f.jali && l > 2) { if (k % 2) { medal(c, f, m, 4.4, 0.82, k, sandstone); for (const s of [-1, 1]) vine(c, f, m + s * 1.12, 1.7, 6.8, 0.26, 0, s > 0 ? 'vine-a' : 'vine-b', sandstone, hash(k + s)) } else for (const s of [-1, 0, 1]) vine(c, f, m + s * Math.min(0.85, m - 0.6), 1.7, 6.8, s ? 0.3 : 0.46, 0, s ? (s > 0 ? 'vine-c' : 'vine-d') : 'dancers', sandstone, hash(k + s * 2)) }
