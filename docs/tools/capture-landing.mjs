@@ -32,7 +32,7 @@ fs.mkdirSync(out, { recursive: true })
 const browser = await puppeteer.launch({ executablePath: chrome, headless: true, protocolTimeout: 15 * 60000 /* a runner's Mac draws the largest courts slowly */, args: [...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist'], defaultViewport: { width: 1920, height: 1080 } })
 try {
   const page = await browser.newPage(); await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]); page.on('pageerror', (e) => console.log('page error', e.message))
-  await page.goto(`${base}/gallery?autostart&noarrival&shots&quality=${process.env.TIER ?? 'medium'}`); await page.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 60000 })
+  /* with an hour held, or the page goes back to the visitor's own clock every twenty seconds */ await page.goto(`${base}/gallery?autostart&noarrival&shots&hour=day&quality=${process.env.TIER ?? 'medium'}`); await page.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 60000 })
   const save = async (name, data, w, q = 84) => { const b = Buffer.from(data.split(',')[1], 'base64'); await sharp(b).resize({ width: w }).webp({ quality: q }).toFile(`${out}/${name}.webp`); return b }
   for (const { name, w, h, ...cam } of SHOTS) {
     if (!asked(name, name.startsWith('f-') ? 'features' : 'rooms')) continue
@@ -44,7 +44,7 @@ try {
       teleport(x, z, yaw, pitch, y); await new Promise((r) => setTimeout(r, 1500)) // the room is fetched before it is photographed
       e.resize(); e.visitor.update = () => { e.camera.position.set(...eye); e.camera.up.set(0, 1, 0); e.camera.lookAt(eye[0] + Math.sin(a) * Math.cos(b), eye[1] + Math.sin(b), eye[2] - Math.cos(a) * Math.cos(b)); e.camera.fov = e.fov = cam.lens; e.camera.updateProjectionMatrix(); e.camera.updateMatrixWorld() }
       for (let k = 0; k < 40; k++) e.frame(0.1)
-      await e.settle(); for (let k = 0; k < 4; k++) e.frame(0.02); e.frame(0); return e.canvas.toDataURL('image/png')
+      await e.settle(); for (let k = 0; k < 4; k++) e.frame(0.02); e.frame(0); if (store.getState().hour !== cam.hour) throw new Error(`the light is ${store.getState().hour}, not ${cam.hour}`); return e.canvas.toDataURL('image/png')
     }, cam)
     await seen(Buffer.from(data.split(',')[1], 'base64'), 0.8); const raw = await save(name, data, w); console.log(name, Date.now() - t, 'ms')
     if (name === 'hero-gold') { await sharp(raw).resize(1200, 630, { fit: 'cover', position: 'top' }).jpeg({ quality: 86 }).toFile('app/opengraph-image.jpg'); fs.copyFileSync('app/opengraph-image.jpg', 'app/twitter-image.jpg') }
