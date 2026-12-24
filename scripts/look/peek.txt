@@ -1,0 +1,24 @@
+cleft@358:day cleft@358:gold cleft@358:night
+court@0:day court@0:gold court@0:night
+sanctum@0:day sanctum@0:gold sanctum@0:night
+ring@287:day ring@287:gold ring@287:night
+upper@0:day upper@0:gold upper@0:night
+hall@0:day hall@0:gold hall@0:night
+nave@90:day nave@90:gold nave@90:night
+marble@4:day marble@4:gold marble@4:night
+workshop@125:day workshop@125:gold workshop@125:night
+bazaar@235:day bazaar@235:gold bazaar@235:night
+stepwell@0:day stepwell@0:gold stepwell@0:night
+frieze@124:day frieze@124:gold frieze@124:night
+colossus@90:day colossus@90:gold colossus@90:night
+star@245:day star@245:gold star@245:night
+dawn@90:day dawn@90:gold dawn@90:night
+moon@270:day moon@270:gold moon@270:night
+quarry@215:day quarry@215:gold quarry@215:night
+lotus@325:day lotus@325:gold lotus@325:night
+cells@300:day cells@300:gold cells@300:night
+ante@30:day ante@30:gold ante@30:night
+rim@340:day rim@340:gold rim@340:night
+-45.9,1.65,-80.4,-52,2.2,-80.4:night -43,1.65,-94,-49.2,3.2,-88:night -43,1.65,-94,-49.2,3.2,-88:day
+0,1.65,20,-6,8,-36:day upper@90:night upper@180:day upper@90:day
+-15.89,-1.94,-136.4,-7.5,6,-188.5:day 0,1.7,-128,0,-12,-160:day 0,1.7,-128,0,-12,-160:night
