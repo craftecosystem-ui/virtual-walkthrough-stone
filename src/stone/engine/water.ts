@@ -35,7 +35,7 @@ export function looked(g: THREE.BufferGeometry, M: THREE.Matrix4, cam: THREE.Per
 export function framed(P: THREE.Matrix4, [x0, y0, x1, y1]: readonly [number, number, number, number], W: number, H: number) { const e = P.elements, cx = (x0 + x1) / W - 1, cy = (y0 + y1) / H - 1, kx = W / (x1 - x0), ky = H / (y1 - y0); for (let c = 0; c < 4; c++) { const w = e[c * 4 + 3]!; e[c * 4] = (e[c * 4]! - cx * w) * kx; e[c * 4 + 1] = (e[c * 4 + 1]! - cy * w) * ky } return P }
 
 /**
- * Whether anything of a pool meets the eye, asked of the graphics chip itself: with the stone drawn, the water's own outline, at its height and a finger over it, is held against its depth and only
+ * Whether anything of a pool meets the eye, asked of the graphics chip itself: with the stone drawn, the water's own outline, at its height and a hair over it (the water is flat; a finger over it already looks across the kerb from the Hall), is held against its depth and only
  * counted, not drawn. (A square round it would not do: the moat is a ring, and the floors of the Sanctum inside it and of the court outside it counted as water.) The answer comes a picture or three later. While one stands, and turns on the spot, it is exact; a step to the side may open a view past a door's jamb, so for whoever walks it
  * says nothing. With no answer that holds, the pool counts as seen, and for half a second after it was.
  */
@@ -53,7 +53,7 @@ export class Shown {
   private view = new THREE.Frustum()
   private was = new THREE.Frustum()
   constructor(pool: THREE.Mesh, mat: THREE.Material, eye: THREE.Camera) {
-    const g = pool.geometry; if (!g.boundingBox) g.computeBoundingBox(); const { min, max } = g.boundingBox!, p: number[] = [], [x0, x1, z0, z1] = [min.x - 1, max.x + 1, min.z - 1, max.z + 1], high = [0, 0.01, 0.05]
+    const g = pool.geometry; if (!g.boundingBox) g.computeBoundingBox(); const { min, max } = g.boundingBox!, p: number[] = [], [x0, x1, z0, z1] = [min.x - 1, max.x + 1, min.z - 1, max.z + 1], high = [0, 0.003, 0.008]
     const a = g.attributes.position!; for (const y of high) for (let i = 0, n = g.index ? g.index.count : a.count; i < n; i++) { const k = g.index ? g.index.getX(i) : i; p.push(a.getX(k), a.getY(k) + y, a.getZ(k)) }
     this.sheets = high.map((y) => [[x0, z0], [x0, z1], [x1, z1], [x1, z0]].map(([x, z]) => new THREE.Vector3(x, y, z).add(pool.position)))
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)), mat); this.mesh.position.copy(pool.position); this.mesh.updateMatrixWorld(); this.mesh.name = 'shown'; this.mesh.renderOrder = 0.5
