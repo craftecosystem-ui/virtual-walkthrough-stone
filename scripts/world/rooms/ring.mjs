@@ -23,8 +23,8 @@ export function carve(Z) {
   // the ways of the Nave and the White Gallery bring their floor in as far as five centimetres before the wall, in four pieces: ours ends on the same points
   const IN = R.r1 - 0.05, ground = outer.pieces.flatMap((f) => { const d = f.door, a = on(R.r1, f.a); if (!d || ![d.a, d.b].some((z) => z === 'nave' || z === 'marble')) return [a]; const b = on(R.r1, f.b), side = Math.sign(a[0] - P.C1[0]), p = (z) => [P.C1[0] + side * Math.sqrt(IN * IN - (z - P.C1[1]) ** 2), z]; return [a, ...[0, 1, 2, 3, 4].map((k) => p(a[1] + ((b[1] - a[1]) * k) / 4))] })
   floor(c, ground, [inner.corners()], 0, paving, 1, true); const fields = coffers(c, inner, R.r1, R.h); floor(c, outer.corners(), [inner.corners(), ...fields], R.h, ashlar, -1)
-  // at the foot of each turning stair the plan's floor and this one do not share their edge: a plate two fingers under both, or daylight comes up through the gaps
-  for (const s of P.STAIRS.filter((s) => s.a === 'ring')) { const w = (1.7 / R.r0) * (180 / Math.PI); floor(c, [on(R.r0 + 0.08, s.foot - w), on(R.r0 + 0.08, s.foot + w), on(R.r0 - 1.3, s.foot + w), on(R.r0 - 1.3, s.foot - w)], [], -0.02, ashlar, 1) }
+  // at the foot of each turning stair the plan's floor and this one do not share their edge: a plate a finger under both, or daylight comes up through the gaps
+  for (const s of P.STAIRS.filter((s) => s.a === 'ring')) { const w = (1.7 / R.r0) * (180 / Math.PI); floor(c, [on(R.r0 + 0.08, s.foot - w), on(R.r0 + 0.08, s.foot + w), on(R.r0 - 1.3, s.foot + w), on(R.r0 - 1.3, s.foot - w)], [], -0.01, paving, 1) }
   dress(c, inner, { y0: 0, y1: R.h, small: SEATED, tall: STANDING_ONES, ends: true }); dress(c, outer, { y0: 0, y1: R.h, small: SEATED, tall: STANDING_ONES, ends: true })
   ribs(c, inner, R.r1, R.h, 0.5); benches(c, 'ring'); P.lampsIn('ring').forEach((l) => lamp(c, l))
   for (const az of P.OPEN_POINTS) if (az % 45 === 0) { const [x, z] = on((R.r0 + R.r1) / 2, az); lotus(c, x, R.h, z, 0.95, sandstone) }
