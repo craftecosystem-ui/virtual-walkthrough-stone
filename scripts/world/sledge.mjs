@@ -39,7 +39,7 @@ function mesh(fine) {
     }
     // the sheet goes up and down again, so that it never jumps
     const fold = (v) => { const q = (((v % 2) + 2) % 2); return 0.004 + 0.992 * (q > 1 ? 2 - q : q) }
-    for (let i = 0; i < n; i++) for (let j = 0; j <= N; j++) { const a = sub(at[Math.min(n - 1, i + 1)][j], at[Math.max(0, i - 1)][j]), b = sub(at[i][(j + 1) % N], at[i][(j - 1 + N) % N]); pos.push(...at[i][j]); nor.push(...unit(cross(b, a)).map((v) => -v)); uv.push(u0 + (u1 - u0) * (j / N), fold(v0 + all[i] / long)) }
+    for (let i = 0; i < n; i++) for (let j = 0; j <= N; j++) { const a = sub(at[Math.min(n - 1, i + 1)][j], at[Math.max(0, i - 1)][j]), b = sub(at[i][(j + 1) % N], at[i][(j - 1 + N) % N]); pos.push(...at[i][j]); nor.push(...unit(cross(b, a))); uv.push(u0 + (u1 - u0) * (j / N), fold(v0 + all[i] / long)) }
     for (let i = 0; i < n - 1; i++) for (let j = 0; j < N; j++) { const a = first + i * (N + 1) + j, b = a + N + 1; ix.push(a, a + 1, b, a + 1, b + 1, b) }
     if (caps) for (const i of [0, n - 1]) { const T = unit(sub(line[i], line[i ? i - 1 : 1])), c = pos.length / 3; pos.push(...line[i]); nor.push(...T); uv.push((u0 + u1) / 2, fold(v0)); for (let j = 0; j <= N; j++) { pos.push(...at[i][j]); nor.push(...T); uv.push((u0 + u1) / 2 + ((u1 - u0) / 2) * Math.cos((j / N) * 6.2832), fold(v0) * 0.5 + 0.2 + 0.05 * Math.sin((j / N) * 6.2832)) } for (let j = 0; j < N; j++) ix.push(...(i ? [c, c + 1 + j, c + 2 + j] : [c, c + 2 + j, c + 1 + j])) }
   }
