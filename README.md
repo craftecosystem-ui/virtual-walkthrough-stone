@@ -47,7 +47,7 @@ museum and the clay pavilion.
 | Feature | For | Where it lives | Read more |
 |---|---|---|---|
 | Walk by click, keys, touch or gamepad; run, climb, swim, dive | visitors | `src/stone/engine/visitor.ts`, `src/stone/world/body.ts` | [Museum guide](docs/MUSEUM.md#controls-and-url-parameters) |
-| 146 works to open, turn and light with a lamp | visitors | `src/stone/world/collection.ts`, `src/stone/ui/Inspect.tsx` | [The works](docs/MUSEUM.md#the-works) |
+| 186 works to open, turn and light with a lamp | visitors | `src/stone/world/collection.ts`, `src/stone/ui/Inspect.tsx` | [The works](docs/MUSEUM.md#the-works) |
 | The sun of the visitor's own clock, rain, a lamp to carry | visitors | `src/stone/sky`, `src/stone/engine/rain.ts` | [Light and graphics](docs/MUSEUM.md#light-and-graphics) |
 | A path-traced photograph of the view | visitors | `src/stone/engine/photo.ts` | [Design](docs/DESIGN.md#light) |
 | Six demonstrations, five games, masons' marks, passport | visitors | `src/stone/making`, `src/stone/games`, `src/stone/ui/passport.ts` | [Things to do](docs/MUSEUM.md#demonstrations-games-and-the-passport) |
@@ -361,7 +361,7 @@ never values.
 </picture>
 
 Production is [carved-mountain.vercel.app](https://carved-mountain.vercel.app), deployed from `main` by `deploy.yml`. All
-146 works are on show. Of the workshop's fifteen pieces, twelve still say that the workshop has not confirmed them, and none has a
+186 works are on show. Of the workshop's fifteen pieces, twelve still say that the workshop has not confirmed them, and none has a
 known size, maker or place. The Bazaar takes enquiries; its fifteen prices are the museum's own estimates and nobody can
 pay one. Payment is built for Razorpay, Stripe and PayPal and is off until their keys are set. The Hindi and Bengali
 are drafts by a machine that no native speaker has read, and no real phone or headset has been tried by hand. The list

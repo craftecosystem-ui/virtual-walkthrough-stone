@@ -1,5 +1,20 @@
 {
  "marcus-aurelius": [0.02, 0.02, 0.3, 0], "high-cross": [0, 0.74, 0.2, 0], "caryatid": [0.05, 0.62, 0.2, 0], "reserve-head": [-0.05, 0.12, 0.32, 0], "gandhara-head": [-0.1, 0.05, 0.34, 0], "moai": [0, 0.5, 0.36, 0], "persepolis-courtiers": [-0.07, 0.26, 0.38, 0],
  "seongdeok-zodiac": null, "cabeza-clava": null, "seongdeok-lion": null, "seongdeok-guardian": null, "seongdeok-official": null, "temple-pillar": null, "false-door": null, "kouros": null, "male-figure": null, "stecak": null, "cycladic-figure": null, "travertine-jar": null, "battle-axe": null, "stone-bowl": null, "column-base": null, "great-departure": null, "triad": null, "olmec-man": null, "puddingstone-quern": null, "carved-ball": null,
- "buddha-mihrab": null, "buddha-footprints": null, "stone-lantern": null, "ulua-vase": null, "stone-inkwell": null, "shang-jade": null, "kandila": null, "fish-vessel": null, "maithuna-shiva": null
+ "buddha-mihrab": null, "buddha-footprints": null, "stone-lantern": null, "ulua-vase": null, "stone-inkwell": null, "shang-jade": null, "kandila": null, "fish-vessel": null, "maithuna-shiva": null,
+  "balarama": [-0.03, 0.78, 0.18, 0],
+  "rama": [-0.04, 0.78, 0.18, 0],
+  "vishnu-eight-arms": [-0.02, 0.74, 0.2, 0],
+  "harihara-phnom-da": [0.01, 0.73, 0.22, 0],
+  "harihara-guimet": [-0.03, 0.7, 0.22, 0],
+  "phnom-da-deity": [-0.03, 0.78, 0.18, 0],
+  "krishna-phnom-da": [-0.16, 0.74, 0.18, 0],
+  "krishna-govardhan": [-0.13, 0.5, 0.2, 0],
+  "coimbatore-memorial": [0, 0.05, 0.5, 0],
+  "jizo": [-0.04, 0.8, 0.14, 0],
+  "bodhisattva-marble": [0.01, 0.72, 0.2, 0],
+  "scythian-stela": null,
+  "hathor-trial": [0, -0.42, 0.34, 0],
+  "kerala-nandi": [-0.5, 0.3, 0.28, 0],
+  "noninji-bodhisattva": [-0.08, 0.5, 0.17, 0]
 }

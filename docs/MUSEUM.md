@@ -171,7 +171,7 @@ show that the picture stays the same, and what each of these saves.
 
 ## The works
 
-`src/stone/world/collection.ts`, with `collection-2.ts` and `collection-3.ts`, holds the 146 works the museum opens with. Each says
+`src/stone/world/collection.ts`, with `collection-2.ts`, `collection-3.ts` and `collection-4.ts`, holds the 186 works the museum opens with. Each says
 where it stands, how tall it is shown, who scanned it and under which licence. Curators' published edits win over these files.
 
 | Gathering | Works | Rule |
@@ -202,6 +202,8 @@ To add a work, follow [CONTENT_CAPTURE.md](CONTENT_CAPTURE.md).
 | `confirmed` | `false` shows the note that the workshop has not confirmed it |
 | `held` | keeps it out of the public museum |
 | `mount` | a bronze cup for a work that ends in a point or an uneven break |
+
+A work shown larger than life says so in the first line of its label, with its true height. From three times its true size on, a copy at true size stands at the front corner of its stand, if there is a free place that hides next to nothing of the work (`src/stone/world/copy.ts`). Works that rest on a sill or a slab carved with the room get no stand of their own (`src/stone/world/beds.ts`).
 
 ## Project structure
 

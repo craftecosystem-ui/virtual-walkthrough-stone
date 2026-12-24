@@ -136,11 +136,11 @@ For works that ship with the museum. Keep raw downloads **outside the repository
 |---|---|---|
 | Find | `node scripts/pieces/fetch/search.mjs <out.json> <queries.txt>` | searches Sketchfab for downloadable CC0 and CC BY scans |
 | Download | `node scripts/pieces/fetch/download.mjs <env file> <detail.json> <folder> <key> …` | fetches the original (the `gltf` archive; the `glb` in the same answer is a cut-down copy with 1024 px pictures); refuses any other licence. The env file holds `SKETCHFAB_API_TOKEN` |
-| Enter | `src/stone/world/collection-3.ts` | id, title, stand, height, credit, licence, source |
-| Record | `node scripts/pieces/sources.mjs --only <id>` | reads the source page again and writes `src/stone/world/sources.json` |
+| Enter | `src/stone/world/collection-4.ts` | id, title, stand, height, credit, licence, source |
+| Record | `node scripts/pieces/sources.mjs --only <id>` | reads the source page again and writes `src/stone/world/sources.json`: address, author, licence, the licence's own words and the day they were read |
 | Reduce, only for the look step | `node scripts/pieces/reduce.mjs <rawDir> <cacheDir>` | one clean mesh for each texture, 48,000 triangles |
 | Look | `node scripts/pieces/views.mjs <folder> <out.jpg> <id>` | front, side and top; then the turn goes into `orient.json` |
-| Trim | `scripts/pieces/trim.json` | cuts away a scale board, ground, a loose rod, or scraps that float free of the work |
+| Trim | `scripts/pieces/trim.json` | cuts away a scale board, ground, a loose rod, or scraps that float free of the work; `rods` puts plain dark rods under a work whose legs are lost, and its label says that they are ours |
 | Build | `node scripts/pieces/build.mjs <rawDir> --only <id>` | writes far, near and full from the original, with shade and light worked out on the stone; `--team <dir>` for the workshop's own files |
 | Specks | `node scripts/pieces/patches.mjs --only <id>` | measures how much of the surface lies on patches under 3 pixels, which show as specks close by. The build stops by itself when full or near has more than a tenth |
 | List | `node scripts/pieces/index-full.mjs` | says which works have a whole scan |
@@ -160,6 +160,20 @@ stand also needs `node scripts/world/bake.mjs --probes`, which traces the light 
 No picture is ever larger than its source. In every normal map green points down the picture (+v), as the museum's shader reads it; three's own materials need `normalScale.y *= -1`.
 
 After the release, works that are new in the build appear in the studio as an offer to add them; nothing a curator changed or removed is touched.
+
+### Works looked at and left out
+
+Kept here so that nobody takes them in by mistake. Looked at in December 2026.
+
+| Work | Why it is not shown |
+|---|---|
+| Tamil inscription, Aceh (Maritime Asia Heritage Survey) | the licence field says CC BY, the text of the same page names a non-commercial licence without changes. The Survey can be asked |
+| Head of Buddha from Mathura, Cleveland 1963.504 | the licence field says CC0, the text of the same page says CC BY-NC-SA |
+| Seated Buddha Preaching; Manjushri (British Museum) | their place, date and material were not found in the museum's own record |
+| Elephant from the Western Deccan (Victoria and Albert Museum) | its scanner calls the scan poor and badly lit; a carving from Bihar stands in its place |
+| Yoga Narasimha, Hampi | the back and the top look made by hand, not scanned |
+| Figure from Belur | made from a video, too coarse to stand near |
+| Surya from Kashmir; Kali from Kerala | brass; wood |
 
 ### Checklist before publishing
 
