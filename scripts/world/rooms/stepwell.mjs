@@ -130,17 +130,28 @@ function steps(c) {
     floor(c, o, [], y, limestone); for (let k = 0; k < o.length; k++) { const a = o[k], b = o[(k + 1) % o.length]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.02) continue; c.quad([a[0], foot, a[1]], [b[0], foot, b[1]], [b[0], y, b[1]], [a[0], y, a[1]], stone) }
   }
 }
+/**
+ * A stone the water has rolled and rubbed for longer than the palace stands: one round form with a flatter side or two, shallow hollows, no edge and no joint. b is half its height, the
+ * same as a boulder's of the desert (rim.mjs), so that the water finds its top where it looks for it.
+ */
+function rolled(c, x, y, z, [a, b, d], seed, turn = hash(seed) * 6.28) {
+  const C = Math.cos(turn), N = Math.sin(turn), nu = Math.max(24, Math.min(56, Math.round(Math.max(a, d) * 44))), nv = Math.round(nu * 0.6), flats = [0, 1, 2, 3, 4].map((k) => { const t = hash(seed * 1.7 + k * 3.1) * 6.283, up = hash(seed * 2.3 + k * 5.7) * 1.1 - 0.35, r = Math.sqrt(1 - up * up); return [r * Math.sin(t), up, r * Math.cos(t), 0.8 + 0.12 * hash(seed * 4.1 + k * 2.9)] })
+  c.patch((u, v) => {
+    const p = (u % 1) * Math.PI * 2, t = (v - 0.5) * Math.PI, D = [Math.cos(t) * Math.sin(p), Math.sin(t), Math.cos(t) * Math.cos(p)]; let sum = 1; for (const [i, j, k, e] of flats) { const q = i * D[0] + j * D[1] + k * D[2]; if (q > 0.1) sum += (q / e) ** 9 }
+    const r = sum ** (-1 / 9) * (1.03 + 0.035 * Math.sin(D[0] * 3.1 + seed) * Math.sin(D[1] * 3.7 + seed * 1.3) + 0.03 * Math.sin(D[2] * 4.3 + D[0] * 2.1 + seed * 2.1) + 0.008 * Math.sin(D[0] * 11 + D[1] * 7 + seed)), X = D[0] * a * r, Q = D[2] * d * r; return [x + X * C - Q * N, y + D[1] * b * r, z + X * N + Q * C]
+  }, nu, nv, sandstone, { thin: 0.006, orn: (i, j) => [seed * 0.37 + (i / nu) * Math.max(1, Math.round((2 * Math.PI * a) / 6.4 * 4) / 4), 0.02 + ((seed * 0.29) % 0.5) + (0.45 * j) / nv, 17, 1] })
+}
 /* ------------------------------------------------------------------ what the water keeps, and the rock the fall breaks on */
 function water(c) {
   { const y = W.bed, z = C[1] - 1; c.plane([-4.2, y + 0.03, z + 4.2], [8.4, 0, 0], [0, 0, -8.4], inlay, 2); c.lathe(0, z, [[6.08, y], [6.06, y + 0.1], [5.86, y + 0.1], [5.84, y]], 4, gold, { flat: true, a0: Math.PI / 4, a1: Math.PI * 2.25 })
     c.lathe(0, z, [[1.7, y], [1.7, y + 0.2], [1.5, y + 0.3], [1.35, y + 0.55], [1.75, y + 0.95], [1.62, y + 1.1], [1.2, y + 1.06], [0.9, y + 1.02], [0.05, y + 1.02]], 64, granite, { rad: (a) => 1 + 0.05 * Math.cos(a * 16) })
     for (let k = 0; k < 8; k++) { const a = (k * 45 + 22.5) * DEG; post(c, Math.sin(a) * 6.2, z + Math.cos(a) * 6.2, y, y + 3.1, 0.26, a, k % 4, { seed: k, cap: 0.4, arms: [0.5, 0.35] }) } }
   // boulders the fall brought down, in its basin and beside the stream on the terraces
-  for (const [k, [x, z, r]] of [[-5.6, -187.2, 1.0], [5.9, -187.4, 0.85], [-3.6, -187.9, 0.7], [3.4, -187.7, 0.75], [-7.4, -186.4, 0.8], [7.5, -186.6, 0.7], [-1.9, -188.1, 0.5], [2.0, -188.2, 0.45]].entries()) boulder(c, x, -0.35, z, [r * 1.2, r * 0.95, r], k * 7 + 3, ashlar)
+  for (const [k, [x, z, r]] of [[-5.6, -187.2, 1.0], [5.9, -187.4, 0.85], [-3.6, -187.9, 0.7], [3.4, -187.7, 0.75], [-7.4, -186.4, 0.8], [7.5, -186.6, 0.7], [-1.9, -188.1, 0.5], [2.0, -188.2, 0.45]].entries()) rolled(c, x, -0.35, z, [r * 1.2, r * 0.95, r], k * 7 + 3)
   // and those on which what falls from the ledge breaks: worn round, their tops a hand or two out of the water, flat enough from front to back to stay behind the basin's edge
-  for (const [k, [x, z, r]] of BREAKERS.entries()) boulder(c, x, 0.05 + 0.5 * r - r * 0.95, z, [r * 1.15, r * 0.95, r * 0.75], k * 9 + 5, ashlar, 0.22 * (k % 2 ? 1 : -1))
+  for (const [k, [x, z, r]] of BREAKERS.entries()) rolled(c, x, 0.05 + 0.5 * r - r * 0.95, z, [r * 1.15, r * 0.95, r * 0.75], k * 9 + 5, 0.22 * (k % 2 ? 1 : -1))
   // greater blocks that broke from the cliff: at the feet of the two piers, and on the corners of the ledge, out of the diver's way
-  for (const [k, [x, y, z, r]] of [[-9.5, -0.2, -187.3, 0.95], [9.4, -0.25, -187.1, 1.05], [-8.7, -0.15, -186.2, 0.5], [8.5, 9.35, -186.5, 0.5], [-8.35, 9.3, -186.6, 0.62], [-7.5, 9.4, -186.2, 0.3], [7.7, 9.4, -186.1, 0.28]].entries()) boulder(c, x, y, z, [r * 1.15, r * 1.1, r * 0.95], k * 11 + 40, ashlar)
+  for (const [k, [x, y, z, r]] of [[-9.5, -0.2, -187.3, 0.95], [9.4, -0.25, -187.1, 1.05], [-8.7, -0.15, -186.2, 0.5], [8.5, 9.35, -186.5, 0.5], [-8.35, 9.3, -186.6, 0.62], [-7.5, 9.4, -186.2, 0.3], [7.7, 9.4, -186.1, 0.28]].entries()) rolled(c, x, y, z, [r * 1.15, r * 1.1, r * 0.95], k * 11 + 40)
   for (const s of [-1, 1]) pier(c, s * 7.6, F.z + 1.1, -0.1, F.ledgeY - 1.05, 1.22, 5 + s)
 }
 /* ------------------------------------------------------------------ the mountain over it */
@@ -150,7 +161,7 @@ function pier(c, x, z, y0, y1, r, seed) {
   const how = ({ cuts }, y) => { let e = cuts[0][1]; for (let i = 1; i < cuts.length; i++) { const t = Math.max(0, Math.min(1, (y - cuts[i][0]) / 0.09 + 0.5)); e = e * (1 - t) + cuts[i][1] * t } return e }
   const rows = 64, cols = 56, foot = (y) => 0.26 * Math.max(0, 1 - (y - y0) / 1.1) ** 2 + 0.55 * Math.max(0, 1 - (y1 - y) / 1.5) ** 2
   const R = (a, y) => { let sum = 0; for (const s of side) { const q = Math.cos(a - s.a - 0.05 * Math.sin(y * 0.8 + s.a * 3)); if (q > 0.08) sum += (how(s, y) / q) ** -30 } const cleft = side.reduce((m, s, k) => { const b = side[(k + 1) % N].a + (k === N - 1 ? 2 * Math.PI : 0), e = (s.a + b) / 2 + 0.09 * Math.sin(y * 0.9 + k * 2), d = Math.abs(((a - e + 3 * Math.PI) % (2 * Math.PI)) - Math.PI); return Math.max(m, (k % 2 ? 0.2 : 0.09) * Math.max(0, 1 - d / 0.13)) }, 0); return r * (sum ** (-1 / 30) - cleft + foot(y) + 0.018 * Math.sin(a * 9 + y * 5) * Math.sin(y * 7.3 - a * 4)) }
-  c.patch((u, v) => { const a = u * 2 * Math.PI, y = y0 + (y1 - y0) * v, d = R(a, y); return [x + Math.sin(a) * d, y, z + Math.cos(a) * d] }, cols, rows, ashlar, { thin: 0.012, orn: (i, j) => [(i / cols) * 1.25, 0.003 + 0.99 * (j / rows), 15, 1] })
+  c.patch((u, v) => { const a = u * 2 * Math.PI, y = y0 + (y1 - y0) * v, d = R(a, y); return [x + Math.sin(a) * d, y, z + Math.cos(a) * d] }, cols, rows, sandstone, { thin: 0.012, orn: (i, j) => [(i / cols) * 1.25, 0.003 + 0.99 * (j / rows), 15, 1] })
 }
 /* ------------------------------------------------------------------ the ledge from which one dives */
 function ledge(c) {
