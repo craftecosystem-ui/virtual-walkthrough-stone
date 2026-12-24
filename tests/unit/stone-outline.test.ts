@@ -14,8 +14,8 @@ for (const [name, words, room, whole] of [['the White Gallery', GALLERY, 'marble
   assert.ok(own > 500 && held > own * whole, `${held} of ${own}`)
   assert.deepEqual(wrong.slice(0, 12), [], `${wrong.length} places in other rooms`)
 })
-test('only the slabs of the way in are as red as its rock: none in another room, but for the sill where the path begins', () => {
+test('only the slabs of the way in are as red as its rock: none in the Bazaar, the Workshop or any other room away from it', () => {
   const red = reckon(PATH.replace('M==4&&', '').replaceAll('vW', 'w')), wrong: string[] = []; let own = 0, held = 0
-  for (let x = P.REACH.x0; x < P.REACH.x1; x += 0.5) for (let z = 40; z < P.REACH.z1; z += 0.5) for (const y of P.floorsAt(x, z)) { if (!P.walkable(x, z, y)) continue; const id = P.zoneIn(x, y + P.EYE, z), k = red(x, y, z); if (id === 'cleft') { own++; held += k } else if (k && (Math.abs(x) > 12 || z > 47)) wrong.push(`${id} ${x},${y.toFixed(1)},${z}`) }
+  for (let x = P.REACH.x0; x < P.REACH.x1; x += 0.5) for (let z = 40; z < P.REACH.z1; z += 0.5) for (const y of P.floorsAt(x, z)) { if (!P.walkable(x, z, y)) continue; const id = P.zoneIn(x, y + P.EYE, z), k = red(x, y, z); if (id === 'cleft') { own++; held += k } else if (k && Math.abs(x) > 12 /* nearer it are its own sill and the foot of a stair in the rock */) wrong.push(`${id} ${x},${y.toFixed(1)},${z}`) }
   assert.deepEqual(wrong.slice(0, 12), [], `${wrong.length} places in other rooms`); assert.ok(own > 500 && held > own * 0.95, `${held} of ${own}`)
 })

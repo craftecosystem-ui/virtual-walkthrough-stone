@@ -34,6 +34,36 @@ export function looked(g: THREE.BufferGeometry, M: THREE.Matrix4, cam: THREE.Per
 /** A lens narrowed to one part of its picture. */
 export function framed(P: THREE.Matrix4, [x0, y0, x1, y1]: readonly [number, number, number, number], W: number, H: number) { const e = P.elements, cx = (x0 + x1) / W - 1, cy = (y0 + y1) / H - 1, kx = W / (x1 - x0), ky = H / (y1 - y0); for (let c = 0; c < 4; c++) { const w = e[c * 4 + 3]!; e[c * 4] = (e[c * 4]! - cx * w) * kx; e[c * 4 + 1] = (e[c * 4 + 1]! - cy * w) * ky } return P }
 
+/**
+ * Whether anything of a pool meets the eye, asked of the graphics chip itself: with the stone drawn, three sheets just over the water, a metre wider all round, are held against its depth and only
+ * counted, not drawn. The answer comes a picture or three later, so it holds only while the eye has hardly moved or turned since; with no answer that holds, the pool counts as seen.
+ */
+export class Shown {
+  readonly mesh: THREE.Mesh
+  private query: WebGLQuery | null = null
+  private waits = false
+  private none = false
+  private asked = new THREE.Vector4()
+  private way = new THREE.Quaternion()
+  private at = new THREE.Vector4(1e9, 0, 0, 0)
+  private turned = new THREE.Quaternion()
+  constructor(pool: THREE.Mesh, mat: THREE.Material, eye: THREE.Camera) {
+    const g = pool.geometry; if (!g.boundingBox) g.computeBoundingBox(); const { min, max } = g.boundingBox!, p: number[] = [], [x0, x1, z0, z1] = [min.x - 1, max.x + 1, min.z - 1, max.z + 1]
+    for (const y of [0.005, 0.08, 0.4]) p.push(x0, y, z0, x0, y, z1, x1, y, z1, x0, y, z0, x1, y, z1, x1, y, z0)
+    this.mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)), mat); this.mesh.position.copy(pool.position); this.mesh.updateMatrixWorld(); this.mesh.name = 'shown'; this.mesh.renderOrder = 0.5
+    let on = false
+    this.mesh.onBeforeRender = (gl, _, cam) => { if (cam !== eye || this.waits) return; const g = gl.getContext() as WebGL2RenderingContext; this.query ??= g.createQuery(); if (!this.query) return; g.beginQuery(g.ANY_SAMPLES_PASSED, this.query); on = true; cam.getWorldQuaternion(this.way); const e = cam.matrixWorld.elements; this.asked.set(e[12]!, e[13]!, e[14]!, (cam as THREE.PerspectiveCamera).projectionMatrix.elements[5]!) }
+    this.mesh.onAfterRender = (gl) => { if (!on) return; on = false; const g = gl.getContext() as WebGL2RenderingContext; g.endQuery(g.ANY_SAMPLES_PASSED); this.waits = true }
+  }
+  /** True only if the last answer said that nothing is seen, and was asked from where this eye still is: within .6 m and about six degrees, with the same lens. */
+  hidden(gl: THREE.WebGLRenderer, eye: THREE.PerspectiveCamera) {
+    const g = gl.getContext() as WebGL2RenderingContext
+    if (this.waits && this.query && g.getQueryParameter(this.query, g.QUERY_RESULT_AVAILABLE)) { this.none = !g.getQueryParameter(this.query, g.QUERY_RESULT); this.at.copy(this.asked); this.turned.copy(this.way); this.waits = false }
+    const { x, y, z } = eye.position
+    return this.none && Math.hypot(x - this.at.x, y - this.at.y, z - this.at.z) < 0.6 && Math.abs(eye.projectionMatrix.elements[5]! - this.at.w) < 1e-3 && eye.quaternion.angleTo(this.turned) < 0.105
+  }
+}
+
 type U = Record<string, THREE.IUniform>
 const N = 256, DROPS = 10, BITS = 420, PRINTS = 40, STEP = 1 / 60
 const VS = `precision highp float;in vec3 position;out vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`

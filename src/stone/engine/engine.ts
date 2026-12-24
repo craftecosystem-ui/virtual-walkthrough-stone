@@ -34,7 +34,7 @@ import { Carved, type Lit } from './carved'
 import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, type Traceable } from './photo'
 import { openCollider } from '../world/collide'
 import { Body } from '../world/body'
-import { framed, looked, Water, waterUniforms } from './water'
+import { framed, looked, Shown, Water, waterUniforms } from './water'
 import { Life } from './life'
 import { Cloth } from './cloth'
 import { Marks } from './marks'
@@ -159,7 +159,7 @@ export class Engine {
   private stands: THREE.Mesh | null = null
   private cubes = new Map<P.ZoneId, THREE.WebGLCubeRenderTarget>()
   private black = new THREE.CubeTexture()
-  water: { id: string; mesh: THREE.Mesh; y: number; /** the room it lies in, and those from which it mirrors what is there, not only the room's stored reflection */ home: P.ZoneId; zones: P.ZoneId[]; u: U; small: boolean }[] = []
+  water: { id: string; mesh: THREE.Mesh; y: number; /** the room it lies in, and those from which it mirrors what is there, not only the room's stored reflection */ home: P.ZoneId; zones: P.ZoneId[]; u: U; small: boolean; shown?: Shown }[] = []
   private mirror: THREE.WebGLRenderTarget | null = null
   /** Ripples, splashes, prints, and the view through the surface. */
   readonly wet: Water
@@ -579,7 +579,9 @@ export class Engine {
     const add = (id: string, g: THREE.BufferGeometry, x: number, y: number, z: number, home: P.ZoneId, zones: P.ZoneId[], deep: number[], small = false) => {
       g.rotateX(-Math.PI / 2)
       const u: U = { ...this.u, uMirror: { value: this.mirror?.texture ?? null }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uCube: { value: this.black }, uDeep: { value: new V(...deep) } }
-      const m = new THREE.Mesh(g, raw(S.WATER_VS, S.WATER_FS, u, { transparent: true, blending: THREE.NoBlending, side: THREE.DoubleSide })); m.renderOrder = 1; m.onBeforeRender = (gl, _, cam) => this.wet.look(gl, cam, m); m.position.set(x, y, z); m.updateMatrixWorld(); this.scene.add(m); this.water.push({ id, mesh: m, y, home, zones, u, small })
+      const m = new THREE.Mesh(g, raw(S.WATER_VS, S.WATER_FS, u, { transparent: true, blending: THREE.NoBlending, side: THREE.DoubleSide })); m.renderOrder = 1; m.onBeforeRender = (gl, _, cam) => this.wet.look(gl, cam, m); m.position.set(x, y, z); m.updateMatrixWorld(); this.scene.add(m); 
+      let shown: Shown | undefined; if (T.mirror && !small) { shown = new Shown(m, raw(S.SHOWN_VS, S.DEPTH_FS, {}, { transparent: true, colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), this.camera); this.scene.add(shown.mesh) }
+      this.water.push({ id, mesh: m, y, home, zones, u, small, shown })
     }
     const edge = (half: number) => P.moat(half).map(([x, z]) => new THREE.Vector2(x, M.z - z)), ring = new THREE.Shape(edge(M.moatOut)); ring.holes.push(new THREE.Path(edge(M.moatIn)))
     add('moat', new THREE.ShapeGeometry(ring), 0, M.water, M.z, 'court', ['cleft', 'court', 'sanctum', 'ring', 'upper', 'hall', 'rim'], [0.10, 0.16, 0.14])
@@ -1234,11 +1236,11 @@ export class Engine {
     const last = this.mirrored; this.mirrored = null
     if (!this.mirror || (this.strain > 1 && c === this.camera)) { for (const w of this.water) w.u.uMirrorOn.value = 0; return }
     const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse))
-    // a pool in a room that lies wholly behind walls is not drawn (veil), and needs no mirror: without this the Hall drew the whole museum once more for the moon pools beside it
-    const p = c.position, away = this.shy && c === this.camera && this.hiding() ? this.sight?.behind(p.x, p.y, p.z, HIDE) : undefined
+    // a pool of which nothing is seen needs no mirror: without this the Hall drew the whole museum once more for the pools of Dawn, and the Sanctum for the moat below it
+    const ask = this.shy && c === this.camera && !this.eyes && !this.shot && !this.film.aerial && !this.rig
     for (const w of this.water) {
       w.u.uMirrorOn.value = 0
-      if (w.home !== get().zone && away?.has(w.home)) continue
+      if (ask && w.shown?.hidden(this.gl, c)) continue
       if (w.small || !w.mesh.visible || !w.zones.includes(get().zone) || c.position.y < w.y + 0.05 || !fr.intersectsObject(w.mesh)) continue
       const d = c.position.distanceTo(w.mesh.position); if (d > (get().zone === 'rim' ? 30 : 75)) continue
       const m = this.mcam; m.copy(c, false); m.position.y = 2 * w.y - c.position.y

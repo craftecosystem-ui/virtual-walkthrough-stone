@@ -18,7 +18,7 @@ const BAY = (FRIEZE.a1 - FRIEZE.a0) / FRIEZE.bays, CHORD = Math.cos((BAY * Math.
 /** Where the White Gallery is, as the shader reckons it (and tests/unit/stone-outline.test.ts over every floor): the ring's piece as far as the passages out of it, but not beyond the inner door, where the Bazaar begins, and the round under the dome. */
 const [GU, GV, GM, GN] = [SIDE.bazaar, MARBLE.a1].flatMap((a) => [Math.sin((a * Math.PI) / 180), -Math.cos((a * Math.PI) / 180)]), R0 = `length(vec2(w.x-(${f(C1[0])}),w.z-(${f(C1[1])})))`
 /** The old path in the Cleft: south of the Ambulatory and near the middle, for the far corners of the Bazaar and the Workshop lie as far south (tests/unit/stone-outline.test.ts). */
-export const PATH = `M==4&&vW.y<12.&&vW.z>${f(C1[1] + RING.r1 + 0.4)}&&abs(vW.x)<45.`
+export const PATH = `M==4&&vW.y<7.5&&vW.z>${f(C1[1] + RING.r1 + 0.4)}&&abs(vW.x)<45.`
 export const IN_NAVE = `w.x>${f(WINDOW.x + 1.5)}&&w.x<${f(NAVE.x1 + 3)}&&abs(w.z-(${f(NAVE.zc)}))<${f(NAVE.half + 2.6)}&&w.y<14.5`
 export const GALLERY = `(1.-smoothstep(17.,19.,w.y))*max(smoothstep(${f(MARBLE.r0 - 1.6)},${f(MARBLE.r0 - 0.4)},${R0})*(1.-smoothstep(${f(MARBLE.r1 + 0.4)},${f(MARBLE.r1 + 1.6)},${R0}))*smoothstep(11.5,14.2,(w.z-(${f(C1[1])}))*(${f(GU)})-(w.x-(${f(C1[0])}))*(${f(GV)}))*(1.-smoothstep(3.,8.,(w.x-(${f(C1[0])}))*(${f(-GN)})+(w.z-(${f(C1[1])}))*(${f(GM)})))*step(w.x,${f(MARBLE.x0 + 14)}),1.-smoothstep(${f(MARBLE.domeR + 0.6)},${f(MARBLE.domeR + 1.8)},length(vec2(w.x-(${f(MARBLE.domeX)}),w.z-(${f(MARBLE.domeZ)})))))`
 export const HEAD = `precision highp float;precision highp int;precision highp sampler2DArray;precision highp sampler2DShadow;\n#define LITE 1\n#define PHOTO 0\n#define MAPPED 0\n#define SHEETS 0\n#define KINDS 8191\n#define CUTS 7\n#define RIND 1\n#define PLACES 4095\n#define FITS 1\n#define AT(b) ((PLACES&(b))!=0)\n`
@@ -190,7 +190,8 @@ float raked(vec3 n,vec3 l){return smoothstep(0.,.14,dot(n,l));}
 #else
 #define raked(n,l) 1.
 #endif
-void main(){int M=vM;float gilt=0.;gX=dFdx(vW);gY=dFdy(vW);float lx=length(gX),ly=length(gY),fw=max(lx,ly);gWet=-1.;gL=log2(max(min(lx,ly),1e-6)*float(textureSize(uRock,0).x));
+void main(){int M=vM;float gilt=0.;gX=dFdx(vW);gY=dFdy(vW);float lx=length(gX),ly=length(gY),fw=max(lx,ly);gWet=-1.;gL=IS(11)||IS(10)||distance(vW,cameraPosition)>90.?-30.:log2(max(min(lx,ly),1e-6)*float(textureSize(uRock,0).x)); // the open country is read at its finest, as ever: from the Rim its sand and scrub would lie a little otherwise
+
 // The back of the mountain's skin (engine.ts, addChunk). Through a joint one meets it from within: there it is darker than any dark corner, and as much darker again as the hour is,
 // or a hair of a joint under a ceiling is a row of bright dots to an eye opened wide. Out on the rock a thin flake can show its back by accident: that is stone like its front, in the shade
 vec3 within=vec3(.0004,.00024,.00016)*min(1.,dot(uSky,vec3(.3,.55,.15))*${f(1 / (0.3 * skies.day.sky[0]! + 0.55 * skies.day.sky[1]! + 0.15 * skies.day.sky[2]!))});bool back=!gl_FrontFacing;if(back&&uOnRock<.01){o=vec4(within,1.);return;}
@@ -395,6 +396,8 @@ export const FIRST_FS = `${HEAD}out vec4 o;void main(){o=vec4(0.);}`
 /** The two sun maps are drawn with this. */
 export const DEPTH_VS = /* glsl */ `${HEAD}
 in vec3 position;uniform vec3 uLo;uniform float uExt;uniform mat4 uVP;void main(){gl_Position=uVP*vec4(uLo+position*uExt,1.);}`
+/** For a sheet that is only counted, never drawn (water.ts, Shown). */
+export const SHOWN_VS = `${HEAD}in vec3 position;uniform mat4 modelMatrix;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;void main(){gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}`
 export const DEPTH_FS = `${HEAD}out vec4 o;void main(){o=vec4(1.);}`
 
 /** Sculpture: its own colour, carving shadows baked per vertex, key and rim light that never cost a shadow map. */
