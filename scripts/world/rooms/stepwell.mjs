@@ -145,6 +145,10 @@ function ledge(c) {
   shrineNiche(c, back, w, y + 1.0, 1.05, 'mother', { deep: 0.55, seed: 5, frame: 0, gable: false, head: 'cusp' }); for (const [i, q] of [2.1, 5.2, 12.8, 15.4].entries()) { kudu(c, back, q, y + 1.3, 0.62, { seed: i, name: i % 3 ? null : SEATED[i + 1] }) }
   for (const q of [0.3, 3.65, 6.9, 11.1, 14.1, 16.45]) pilaster(c, back, q, y + 0.82, y1 - 0.88, 0.42, 0.16, { kind: 1, seed: q }); for (const f of [walls[0], walls[2]]) { shrineNiche(c, f, f.l / 2, y + 1.15, 0.95, SEATED[f.left[0] > 0 ? 2 : 5], { deep: 0.4, seed: 3, gable: false, head: 'flat' }); for (const q of [0.45, f.l - 0.45]) pilaster(c, f, q, y + 0.82, y1 - 0.88, 0.42, 0.16, { kind: 1, seed: q }) }
   for (const f of walls) f.wall(c, y, y1, ashlar, { step: 1.4, foot: y, head: y + 6.4 })
+  // a carved jamb on either side of its mouth, from the eave below up into the cliff: it closes the wall's end against the broken rock
+  for (const g of [-1, 1]) { const X = w + 0.33, Z = C[1] - Math.sqrt(W.half ** 2 - X * X) - 1.3, f = new Face([X * g - 0.9, Z], [X * g + 0.9, Z]); pilaster(c, f, 0.9, 7.3, y1 + 0.35, 0.74, 1.62, { kind: 2, seed: 8 + g })
+    // and beside it a shelf of stone over the end of the cloister's ceiling
+    const P0 = (x) => [x * g, C[1] - Math.sqrt(36.7 ** 2 - x * x)], [l, r] = g > 0 ? [P0(9.6), P0(12)] : [P0(12), P0(9.6)], k = new Face(l, r); k.block(c, 0, W.h - 0.5, k.l, W.h + 0.13, 1.78, sandstone, { r: 0.03, step: 0.6, rough: 0.014, seed: 4 + g }) }
   floor(c, [[-w, z0], [w, z0], ...arc], [], y1, ashlar, -1); for (const x of [-4.5, 0, 4.5]) lotus(c, x, y1, z0 + 1.9, x ? 0.75 : 1.05, sandstone)
   // the ledge itself and its tongue, with a worn lip all round; under it ribs from the piers to its edge
   const rim = [[w, arc[0][1]], [w, z1], [1.5, z1], [1.1, z2], [-1.1, z2], [-1.5, z1], [-w, z1], [-w, arc[12][1]]], under = y - 1.1, e = 0.42
@@ -167,7 +171,7 @@ function above(c) {
   // the rock either side of the water hangs over, block by block, each storey broken at places of its own
   const juts = (s, y) => { if (!north(s) || X(s) > 19 || y < 14.5) return 0; const x = R * Math.sin(az(s)), t = (y + 1.1 * Math.sin(x * 0.31)) / 3.3, j = Math.floor(t), part = (n) => { const i = Math.floor(x / 2.7 + hash(n * 5.3) * 3), h = hash(i * 7.1 + n * 13.7); return h > 0.42 ? 0.35 + 1.5 * (h - 0.42) : 0 }, u = smooth(0.8, 1, t - j); return (part(j) * (1 - u) + part(j + 1) * u) * smooth(4.2, 7.5, X(s)) * smooth(19, 14, X(s)) * smooth(14.5, 17.5, y) * smooth(0.3, 3.2, head(s) - y) }
   const pale = (s) => { const y = head(s); return y < 13 || !north(s) ? 0 : Math.min(9, (y - 13) * 0.45) * (X(s) < F.half + 0.6 ? 0.45 : 1) + 24 * smooth(9.5, 17, X(s)) * smooth(16, 30, y) }
-  crag(c, (s, d, y) => { const a = az(s), r = R - d + lies(s, y) - juts(s, y); return [C[0] + r * Math.sin(a), y, C[1] - r * Math.cos(a)] }, 0, per, { y0: 7.5, step: 0.5, seed: 3, closed: true, top: head, from: (s) => (north(s) && X(s) < F.wide + 0.1 ? F.ledgeY + F.h - 0.05 : north(s) && X(s) < 11.3 ? 7.5 : RISE.last + 0.22), wild: (s) => (north(s) && X(s) < 16 ? 1.25 : north(s) && X(s) < 26 ? 0.9 : 0.62), thick: [0.6, 2.9], cap: { mat: land, deep: pale } })
+  crag(c, (s, d, y) => { const a = az(s), r = R - d + lies(s, y) - juts(s, y); return [C[0] + r * Math.sin(a), y, C[1] - r * Math.cos(a)] }, 0, per, { y0: 7.5, step: 0.5, seed: 3, closed: true, top: head, from: (s) => (north(s) && X(s) < F.wide + 0.1 ? F.ledgeY + F.h - 0.05 : north(s) && X(s) < 11.9 ? 7.5 : RISE.last + 0.22), wild: (s) => (north(s) && X(s) < 16 ? 1.25 : north(s) && X(s) < 26 ? 0.9 : 0.62), thick: [0.6, 2.9], cap: { mat: land, deep: pale } })
   // kiosks on the brow, where nobody stands
   for (let k = 0; k < 24; k++) { const a = k * 15; if (a < 26 || a > 334 || (k % 2 && k % 3)) continue; const [x, z] = on(38.4, a); if (H(x, z) > 18.5) continue; chhatri(c, x, H(x, z) - 0.35, z, k % 3 ? 1.1 : 1.5, sandstone, sandstone, k % 3 ? 4 : 8) }
 }
