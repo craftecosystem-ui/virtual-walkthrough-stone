@@ -32,10 +32,10 @@ export function carve(Z) {
   for (const f of W.pieces) {
     const { k, l } = f, m = l / 2, next = W.pieces[(f.i + 1) % n], q = l - 0.02
     if (drum(f)) {
-      if (!f.gap && !next.gap && !f.last && !next.jali) { pedestal(c, f, q, 1.36, 0.5 + 0.24, 0.37, { seed: k }); pilaster(c, f, q, 1.34, 7.12, 0.5, 0.17, { kind: 2, seed: k }) }
+      if (!f.gap && !next.gap && !f.last && !next.jali) { pedestal(c, f, q, 1.36, 0.5 + 0.24, 0.37, { seed: k }); pilaster(c, f, q, 1.34, 7.12, 0.5, 0.17, { kind: 2, seed: k, soft: true, deep: 0.7 }) }
       if (f.jali) { const a = m - J.half, b = m + J.half; f.hole(a, J.y0, b, J.y1); frame(c, f, a, b, J.y0, J.y1, { seed: k, band: 'scroll-a' }); eave(c, f, a - 0.5, b + 0.5, J.y1 + 0.75, 0.7, { seed: k }); kudu(c, f, m, J.y1 + 0.86, 0.42, { seed: k, name: SEATED[k % 8] }) }
       // the broad stones of the drum: suns that rise from one bay to the next, and between them tall creepers
-      if (!f.gap && !f.jali && l > 2) { if (k % 2) { medal(c, f, m, 4.4, 0.82, k, sandstone); for (const s of [-1, 1]) vine(c, f, m + s * 1.12, 1.7, 6.8, 0.26, 0, s > 0 ? 'vine-a' : 'vine-b', sandstone, hash(k + s)) } else for (const s of [-1, 0, 1]) vine(c, f, m + s * Math.min(0.85, m - 0.6), 1.7, 6.8, s ? 0.3 : 0.46, 0, s ? (s > 0 ? 'vine-c' : 'vine-d') : 'dancers', sandstone, hash(k + s * 2)) }
+      if (!f.gap && !f.jali && l > 2) { if (k % 2) { medal(c, f, m, 4.4, 0.82, k, sandstone); for (const s of [-1, 1]) vine(c, f, m + s * 1.12, 1.7, 6.8, 0.26, 0, s > 0 ? 'vine-a' : 'vine-b', sandstone, hash(k + s), { deep: 0.9, error: 0.0035 }) } else for (const s of [-1, 0, 1]) vine(c, f, m + s * Math.min(0.85, m - 0.6), 1.7, 6.8, s ? 0.3 : 0.46, 0, s ? (s > 0 ? 'vine-c' : 'vine-d') : 'dancers', sandstone, hash(k + s * 2), { deep: 0.9, error: 0.0035 }) }
       if (!f.gap && l > 1.4) for (const [i, s] of [0.55, l - 0.55].entries()) if (!f.jali) bracket(c, f, s, 7.95, 0.08, 0.8, 0.5, { near: i === 0 })
       continue
     }
