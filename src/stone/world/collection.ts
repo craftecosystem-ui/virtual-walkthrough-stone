@@ -13,6 +13,7 @@
  */
 import { PIECES_2 } from './collection-2.ts'
 import { PIECES_3 } from './collection-3.ts'
+import { PIECES_4 } from './collection-4.ts'
 
 /** Shown by permission only (see above): these are looked at here and never handed over as files. */
 export const BY_PERMISSION: readonly string[] = ['amun-horemheb', 'senenmut', 'amenhotep']
@@ -55,7 +56,7 @@ const O = (id: string, uid: string, title: string, place: string, date: string, 
 
 export const PIECES: Piece[] = [
   // ------------------------------------------------------------ the workshop's own collection
-  W('durga', 'Durga Slaying Mahisha', 'sanctum-1', 1.75, 'The goddess stands over the buffalo demon, a weapon in every raised hand. The whole struggle has been cut from a single upright slab, and the slab is still there behind it.', { warmth: 2500, light: 1.25 }),
+  W('durga', 'Durga Slaying Mahisha', 'sanctum-1', 1.75, 'The goddess stands over the buffalo demon, a weapon in every raised hand. The whole struggle has been cut from a single upright slab, and the slab is still there behind it.', { light: 1.25 }),
   W('radha-krishna', 'Radha and Krishna in a Shrine', 'bazaar-c1', 1.9, 'Two figures under a cusped arch, against a lattice cut right through. The bands of colour are the stone’s own: the carver had to plan the figures around them.', { polish: 0.35 }),
   W('krishna', 'Krishna with the Flute', 'bazaar-c2', 2.0, 'The weight rests on one leg and the other crosses it: the pose that says music before you see the flute. The cows at the feet are what hold the thin ankles safe.', {}),
   W('ganesha-reclining', 'Reclining Ganesha', 'bazaar-n5', 1.35, 'Leaning on a bolster, a mouse at one side. Look at the strings of beads: every one was turned out of the same block as the hand beside it.', { polish: 0.25 }),
@@ -166,6 +167,7 @@ export const PIECES: Piece[] = [
   O('puddingstone-quern', 'ess-ed9f32-roman-rotary-quern-ae2626419a04470db2aa98521800d0f7', 'Rotary Quern', 'Britain', 'About 50 BCE to 200 CE', 'Puddingstone', 'well-n2', 0.85, 'Scan by Mark Jeffcock; Portable Antiquities Scheme, ESS-ED9F32', 'CC BY 4.0', 'A hand mill, cut from a rock that is itself made of pebbles.', { polish: 0.2 }),
   ...PIECES_2,
   ...PIECES_3,
+  ...PIECES_4,
 ]
 export const PIECE_BY_ID: Record<string, Piece> = Object.fromEntries(PIECES.map((p) => [p.id, p]))
 
@@ -173,5 +175,6 @@ export const PIECE_BY_ID: Record<string, Piece> = Object.fromEntries(PIECES.map(
 export type Gathering = 'workshop' | 'india' | 'world'
 export const GATHERINGS: readonly Gathering[] = ['workshop', 'india', 'world']
 const NEAR = new Set(('nandi dancing-ganesha column-base one-faced-linga pala-vishnu mysore-nandi sati-stone aihole-door kali-palangarai buddha-footprints temple-wall temple-pillar ardhanarishvara mughal-irises temple-column yogini shiva-shrine cambay-gravestone shiva-tribhanga mother-goddess harihara-slab uma-maheshvara rahu hoysala-ganesha ravana-kailasa empty-throne buddha-mihrab ' +
-  'gandhara-buddha great-departure gandhara-head cosmic-buddha khmer-buddha-head cham-king java-ganesha baphuon-relief harihara bayon-relief pala-buddha bharhut-rail amaravati sarnath-buddha birth-of-buddha tang-stele wei-stele temple-model maithuna-shiva portable-shrine winged-atlas malachite-vessel shang-jade fiery-pillar two-buddhas-stele').split(' '))
+  'gandhara-buddha great-departure gandhara-head cosmic-buddha khmer-buddha-head cham-king java-ganesha baphuon-relief harihara bayon-relief pala-buddha bharhut-rail amaravati sarnath-buddha birth-of-buddha tang-stele wei-stele temple-model maithuna-shiva portable-shrine winged-atlas malachite-vessel shang-jade fiery-pillar two-buddhas-stele ' +
+  'krishna-govardhan krishna-phnom-da balarama rama vishnu-eight-arms harihara-phnom-da harihara-guimet phnom-da-deity deva-head mathura-jina vajravarahi kapisa-buddha khasarpana monster-patera gandhara-buddha-head bhairava xiangtangshan-buddha kerala-nandi hampi-elephant guardian-lion phrygian-dancers procession-non-buddhists bacchanalian-scene coimbatore-memorial birth-drum-slab amaravati-drum-frieze halebidu-ganesha bodhisattva-marble maitreya-563 maitreya-stele').split(' '))
 export const gatheringOf = (p: { id: string; license?: string }): Gathering => (p.license === 'Workshop' ? 'workshop' : NEAR.has(p.id) ? 'india' : 'world')

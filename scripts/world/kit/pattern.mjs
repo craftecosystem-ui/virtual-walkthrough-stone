@@ -30,9 +30,15 @@ function lotus(f, x, y, R, d, { done = () => true, boss = false, seed = 0 } = {}
 const mist = (x, y, k) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v), h = (p, q) => hash((i + p) * 7.31 + (j + q) * 3.17 + k); return (h(0, 0) * (1 - s) + h(1, 0) * s) * (1 - t) + (h(0, 1) * (1 - s) + h(1, 1) * s) * t }
 /** A thin wash of lime over the picked stone: gone along the borders, where hands and tools reached, and in spots; the strokes of the pick show through it. */
 function wash(f, a0, b0, a1, b1, d) {
-  const nu = Math.round((a1 - a0) / 0.05), nv = Math.round((b1 - b0) / 0.05), flip = handed(f.S, a0, b0), gone = new Set()
-  const at = (i, j) => { const e = i && j && i < nu && j < nv ? 0.034 : 0; return [a0 + ((a1 - a0) * i) / nu + e * (hash(i * 3.7 + j * 11.3) - 0.5), b0 + ((b1 - b0) * j) / nv + e * (hash(i * 5.9 + j * 2.3 + 4) - 0.5)] }
-  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const [x, y] = at(i, j), m = Math.min(x - a0, a1 - x, (y - b0) * 0.7, b1 - y), hand = Math.max(0, 1 - Math.abs(y - b0 - 0.75) / 0.55) * 0.2; if (0.6 * mist(x * 3.1, y * 2.7, 1) + 0.4 * mist(x * 9, y * 8, 5) > 0.72 - hand - 0.5 * Math.max(0, 1 - m / 0.32)) gone.add(i * 1000 + j) }
+  const nu = Math.round((a1 - a0) / 0.036), nv = Math.round((b1 - b0) / 0.036), flip = handed(f.S, a0, b0), gone = new Set()
+  /** Above nought the lime is gone. */
+  const worn_ = (x, y) => { const m = Math.min(x - a0, a1 - x, (y - b0) * 0.7, b1 - y), hand = Math.max(0, 1 - Math.abs(y - b0 - 0.75) / 0.55) * 0.2; return 0.56 * mist(x * 3.1, y * 2.7, 1) + 0.32 * mist(x * 9, y * 8, 5) + 0.12 * mist(x * 24, y * 22, 9) - (0.7 - hand - 0.5 * Math.max(0, 1 - m / 0.32)) }
+  const P = new Map(), at = (i, j) => { // points near the end of the lime are drawn onto its line, so that it runs as plaster breaks and not along the net
+    const key = i * 1000 + j; let p = P.get(key); if (p) return p
+    let x = a0 + ((a1 - a0) * i) / nu, y = b0 + ((b1 - b0) * j) / nv; if (i && j && i < nu && j < nv) { const X = x, Y = y; for (let k = 0; k < 3; k++) { const g = worn_(x, y), u = (worn_(x + 0.004, y) - g) / 0.004, v = (worn_(x, y + 0.004) - g) / 0.004, l = u * u + v * v; if (l < 1e-3) break; const q = Math.max(-0.02, Math.min(0.02, g / Math.sqrt(l))) / Math.sqrt(l); x -= u * q; y -= v * q } const l = Math.hypot(x - X, y - Y), near = l < 0.0175 && Math.abs(worn_(x, y)) < 0.01; if (!near) { x = X; y = Y } }
+    P.set(key, (p = [x, y])); return p
+  }
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const q = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]; if (worn_((q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4) > 0) gone.add(i * 1000 + j) }
   for (const [mat, bare] of [[limestone, false], [sandstone, true]]) f.c.patch((_, __, i, j) => f.S(...at(i, j), d), nu, nv, mat, { flip, skip: (i, j) => gone.has(i * 1000 + j) !== bare, orn: (i, j) => { const [x, y] = at(i, j); return [x / 3.2, Math.min(0.998, Math.max(0.002, (y - b0) / (b1 - b0))), 28, flip ? -1 : 1] } })
 }
 /** The whole wall between a0, b0 and a1, b1, its ground at depth d. */

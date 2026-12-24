@@ -11,6 +11,7 @@ import { bundledContent } from '../../src/stone/content/seed'
 import { INDIA_BOUNDS } from '../../src/stone/world/indiaGeometry'
 import { faults, type Stood } from '../../src/stone/world/layout-check'
 import { FACES, LAND, MAP, PARTNERS, project } from '../../src/stone/world/atlas'
+import { bedOf } from '../../src/stone/world/beds'
 import { readPose, written } from '../../src/stone/world/before'
 import { outline } from '../../src/stone/world/outline'
 import * as P from '../../src/stone/world/plan'
@@ -43,7 +44,7 @@ test('no work, bench or demonstration stands in a pillar, in the water, before a
     for (const q of solids) if ((q.s.in ? homes.some((h) => [q.s.in!].flat().includes(h)) : s.y === 0) && !q.but.some((b) => b.holds(o.x, o.z)) && q.out.depth(o.x, o.z) > -o.r && !(own(s.id, ...middle(q.s.shape)) < 0.05)) bad.push(`${s.id} in a solid at ${middle(q.s.shape).map((v) => v.toFixed(1))}`)
     for (const { s: d, y } of doors) if (Math.abs(y - s.y!) < 2 && d.out.holds(o.x, o.z, -o.r)) bad.push(`${s.id} in the door ${d.id}`)
   }
-  for (const p of shown) for (const s of placesOf(p, shown)) {
+  for (const p of shown) for (const s of placesOf(p, shown).filter((q) => !bedOf(q.id))) {
     const st = standUnder(p, s), a = ((180 - s.yaw) * Math.PI) / 180; let least = 9
     for (const u of [-1, -0.5, 0, 0.5, 1]) for (const v of [-1, 1]) { const x = u * st.along * 1.09, z = v * st.across * 1.09, X = s.x + x * Math.cos(a) + z * Math.sin(a), Z = s.z - x * Math.sin(a) + z * Math.cos(a); least = Math.min(least, Math.max(...rooms.filter(({ r }) => r.zone === s.zone).map(({ out }) => out.depth(X, Z)))) }
     if (least < 0.15) bad.push(`${p.id} in ${s.id} stands ${least.toFixed(2)} m from the wall`)

@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { ahead, held, SIGHT, stands, works as shown } from '../../src/stone/engine/ahead.ts'
 import { Rooms } from '../../src/stone/engine/rooms.ts'
-import { Sight } from '../../src/stone/engine/sight.ts'
+import { sightOf } from '../../src/stone/engine/sight.ts'
 import * as P from '../../src/stone/world/plan.ts'
 import { PIECES } from '../../src/stone/world/collection.ts'
 import { lists, PUBLIC, sum, weight } from '../world/fetched.mjs'
@@ -26,7 +26,7 @@ function ways() {
 export const hold = ({ before, first, works }, mbit) => { const b = new Set(before); return held(sum(P.SEES.court.flatMap((z) => [...(first[z] ?? []), ...(works[z] ?? [])]).filter((u) => !b.has(u))), mbit / 8, sum(before)) }
 /** Every room's walk over such a line, the one that waits longest first: { goal, len, dark, where }. `files`: of fetched.mjs. */
 export async function walks({ before, first, works, then }, mbit, wait = hold({ before, first, works }, mbit)) {
-  const speed = mbit / 8, W = ways(), out = [], size = new Map([...before, ...[first, works, then].flatMap((m) => Object.values(m)).flat()].map((u) => [u, weight(u)])), table = path.join(PUBLIC, 'world/sight.bin'), sight = fs.existsSync(table) ? ((b) => new Sight(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)))(fs.readFileSync(table)) : null
+  const speed = mbit / 8, W = ways(), out = [], size = new Map([...before, ...[first, works, then].flatMap((m) => Object.values(m)).flat()].map((u) => [u, weight(u)])), table = path.join(PUBLIC, 'world/sight.bin'), sight = fs.existsSync(table) ? await sightOf(fs.readFileSync(table)) : null
   for (const z of P.ZONES) if (!W.has(z.id) && !UP.includes(z.id)) throw new Error('no way found to ' + z.id)
   for (const [goal, w] of W) { if (goal === 'cleft') continue
     const legs = [...w.way, { len: w.len, from: w.at, zone: goal }], at = (m) => legs.findLast((l) => l.len <= m) ?? legs[0], here = { m: 0 }, step = new Map([...Object.entries(first).map(([z, f]) => [stands(z), f]), ...Object.entries(works).map(([z, f]) => [shown(z), f]), ...Object.entries(then)]), near = (z, s) => { const e = at(here.m).from; if (s === shown(z)) return Math.min(...works[z].flatMap((f) => stand.get(f) ?? []).map(([a, b]) => Math.hypot(a - e[0], b - e[1]))); const q = P.ZONES.find((x) => x.id === z).arrive; return Math.hypot(q[0] - e[0], q[1] - e[1]) }, going = [], had = new Set(before), owing = (l) => l.reduce((n, u) => n + (had.has(u) ? 0 : size.get(u)), 0)

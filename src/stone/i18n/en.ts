@@ -223,6 +223,7 @@ export const en = {
   'work.unconfirmed': 'From the workshop’s own collection. Its stone, maker and date are not stated here because the workshop has not confirmed them yet.',
   'work.size.unknown': 'Shown {shown} tall. Its real size is not stated by the source.',
   'work.size.real': 'Shown at its real size, {real} tall.',
+  'work.size.larger': 'Shown {k} times larger; true height {real}.',
   'work.size.scaled': '{real} tall in life. Shown at {k} times that size.',
   'work.source': 'Original scan',
   'work.inroom': 'Works in this room',
@@ -493,6 +494,8 @@ export const en = {
   'shared.loading': 'Loading',
   'shared.error': 'Something went wrong. Please try again.',
   // the guided tour on foot
+  'way.nearest': 'There is no way there on foot. We go as near as we can.',
+  'way.none': 'No way leads there on foot from here. Try from another room.',
   'walk.title': 'Guided tour',
   'walk.start': 'Take the guided tour',
   'walk.end': 'End the tour',

@@ -29,13 +29,13 @@ const raw = process.argv[2], opt = (k, d) => { const i = process.argv.indexOf(k)
 const only = opt('--only', '').split(',').filter(Boolean), here = import.meta.dirname, OUT = path.resolve(opt('--out', path.resolve(here, '../../public/pieces'))), read = (f) => JSON.parse(fs.readFileSync(path.join(here, f)))
 const ORIENT = read('orient.json'), TRIM = read('trim.json'), TEAM = read('team.json'), D = Math.PI / 180
 /** Scans whose picture is cut into a patch for every triangle or two: no lighter mesh can keep it, so it is laid out anew and the photograph carried over. */
-const RELAY = new Set(['amenhotep', 'amun-horemheb', 'senenmut', 'false-door', 'stone-bowl', 'parthenon-cavalcade'])
-/** Of those, the one whose patches are wide enough for the full model to keep the scanner's own layout, which is a little sharper. In the others they are
+const RELAY = new Set(['amenhotep', 'amun-horemheb', 'senenmut', 'false-door', 'stone-bowl', 'parthenon-cavalcade', 'jizo', 'sinboksa-bodhisattva'])
+/** Of those, the ones whose patches are wide enough for the full model to keep the scanner's own layout, which is a little sharper. In the others they are
  *  only a pixel or two wide: neighbours mix, and specks of ruler, wall or shadow come out on the stone (see patches.mjs). */
-const OWN = new Set(['parthenon-cavalcade'])
+const OWN = new Set(['parthenon-cavalcade', 'sinboksa-bodhisattva'])
 /** Pictures whose patches stand on black. */
 const PAD = new Set(['teocalli'])
-const FULL = { map: 4096, nrm: 2048, rough: 1024, q: 90, qn: 92 }, NEAR = { tris: 12e4, map: 2048, nrm: 1024, rough: 512, q: 88, qn: 90 }, FAR = { tris: 1e4, map: 512, q: 84 }, FAR_OF = { teocalli: { tris: 24e3, map: 1024 } }
+const FULL = { map: 4096, nrm: 2048, rough: 1024, q: 90, qn: 92 }, NEAR = { tris: 12e4, map: 2048, nrm: 1024, rough: 512, q: 88, qn: 90 }, FAR = { tris: 1e4, map: 512, q: 84 }, FAR_OF = { teocalli: { tris: 24e3, map: 1024 }, 'amaravati-drum-frieze': { tris: 24e3, map: 1024 } }
 const fileOf = (pc) => (TEAM[pc.id] ? opt('--team') && path.join(opt('--team'), TEAM[pc.id] + '.glb') : path.join(raw, KEY(pc) + '.zip'))
 sharp.concurrency(1); sharp.cache(false)
 await MeshoptDecoder.ready; await MeshoptEncoder.ready; await MeshoptSimplifier.ready
@@ -168,7 +168,7 @@ async function build(pc, alone = '') {
   }
   if (relay && !alone && OWN.has(pc.id)) say.levels.full = (await build(pc, 'own')).levels.full
   // a photograph in thousands of shreds keeps a mesh from getting light: the far one then gets a layout of its own
-  if (!relay && !alone && say.levels.far.tris > F.tris * 1.2) say.levels.far = (await build(pc, 'far')).levels.far
+  if (!relay && !alone && (say.levels.far.tris > F.tris * 1.2 || say.levels.far.narrow > LIMIT / 2)) say.levels.far = (await build(pc, 'far')).levels.far
   say.kept = kept; return say
 }
 fs.mkdirSync(OUT, { recursive: true })

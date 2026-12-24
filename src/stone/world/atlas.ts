@@ -23,16 +23,19 @@ export const onWall = (x: number, y: number, out = 0): [number, number, number] 
 /** Places in India that a label in this museum names, each with the pieces that come from there. `side`: where the name is written. */
 export interface Place { name: string; at: [number, number]; pieces: string[]; side?: 'l' | 'r' }
 export const PLACES: Place[] = [
-  { name: 'Mathura', at: [77.673, 27.492], pieces: ['empty-throne'] },
+  { name: 'Mathura', at: [77.673, 27.492], pieces: ['empty-throne', 'mathura-jina'] },
   { name: 'Sarnath', at: [83.025, 25.376], pieces: ['sarnath-buddha'] },
   { name: 'Tetravan', at: [85.62, 25.1], pieces: ['pala-buddha'] },
   { name: 'Bharhut', at: [80.846, 24.446], pieces: ['bharhut-rail'], side: 'l' },
   { name: 'Udaipur', at: [73.69, 24.58], pieces: ['mother-goddess'] },
   { name: 'Cambay', at: [72.62, 22.31], pieces: ['cambay-gravestone'] },
   { name: 'Konark', at: [86.095, 19.887], pieces: ['rahu'], side: 'l' },
-  { name: 'Nagarjunakonda', at: [79.245, 16.523], pieces: ['fiery-pillar'] },
+  { name: 'Nagarjunakonda', at: [79.245, 16.523], pieces: ['fiery-pillar'], side: 'l' },
+  { name: 'Amaravati', at: [80.357, 16.576], pieces: ['amaravati-drum-frieze'] },
+  { name: 'Hampi', at: [76.462, 15.335], pieces: ['hampi-elephant'] },
   { name: 'Pattadakal', at: [75.817, 15.949], pieces: ['ardhanarishvara'], side: 'l' },
-  { name: 'Halebidu', at: [75.995, 13.213], pieces: ['hoysala-ganesha'] },
+  { name: 'Halebidu', at: [75.995, 13.213], pieces: ['hoysala-ganesha', 'halebidu-ganesha'] },
   { name: 'Mysore', at: [76.65, 12.3], pieces: ['mysore-nandi'] },
-  { name: 'Palangarai', at: [77.27, 11.19], pieces: ['kali-palangarai'] },
+  { name: 'Palangarai', at: [77.27, 11.19], pieces: ['kali-palangarai'] }, // Coimbatore lies three centimetres away on this wall, so its memorial stone has no name here
+  { name: 'Cheruthuruty', at: [76.279, 10.75], pieces: ['kerala-nandi'], side: 'l' },
 ]

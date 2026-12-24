@@ -26,18 +26,25 @@ const argv = process.argv.slice(2), arg = (k, d) => { const i = argv.indexOf(k);
 const DRAFT = argv.includes('--draft')
 
 if (!isMainThread) {
-  const { pos, nor, idx, rays, start, end, hit, dir, slots, lidx, land, tidx, own } = workerData
+  const { pos, nor, idx, rays, start, end, hit, dir, slots, lidx, land, tidx, own, first, faces } = workerData
   const bvh = bvhOf(new Float32Array(pos), new Uint32Array(idx)), p = new Float32Array(pos), n = new Float32Array(nor), H = new Int32Array(hit), D = new Float32Array(dir), I = new Uint32Array(idx)
   const under = beneath(skinOf(new Float32Array(pos), new Uint32Array(tidx))) // the skin's own points stand on it, not beneath
   const lb = bvhOf(new Float32Array(pos), new Uint32Array(lidx))
   const ray = new THREE.Ray(), org = ray.origin, d = ray.direction
   const nearest = (h) => { let b = 0, bd = 1e9; for (let k = 0; k < 3; k++) { const v = I[h.faceIndex * 3 + k] * 3, q = (p[v] - h.point.x) ** 2 + (p[v + 1] - h.point.y) ** 2 + (p[v + 2] - h.point.z) ** 2; if (q < bd) { bd = q; b = v / 3 } } return b }
-  const suns = [P.SUN_DAY, P.SUN_GOLD]
+  const suns = [P.SUN_DAY, P.SUN_GOLD], F0 = new Uint32Array(first), F1 = new Uint32Array(faces), at = (v) => [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]]
+  /** Whether a place looks mostly at the backs of other stone, by a few looks. */
+  const shut = (O, N, T, B) => { let b = 0; for (let k = 0; k < 24; k++) { const u = (k + 0.5) / 24, a = 2 * Math.PI * k * G, r = Math.sqrt(u), z = Math.sqrt(1 - u), x = Math.cos(a) * r, y = Math.sin(a) * r; org.set(...O); d.set(T[0] * x + B[0] * y + N[0] * z, T[1] * x + B[1] * y + N[1] * z, T[2] * x + B[2] * y + N[2] * z); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (h) { const w = nearest(h); if (n[w * 3] * d.x + n[w * 3 + 1] * d.y + n[w * 3 + 2] * d.z > 0.25) b++ } else if (d.y > -0.02 && under(ray)) b++; if (b > 5) return true } return false }
+  /** A corner sunk into other stone looks round from the nearest open place on its own faces: a panel all of whose corners are sunk would else stay black. */
+  const risen = (v, N, T, B) => { const V = at(v), l = []
+    for (let i = F0[v]; i < F0[v + 1]; i++) { const f = F1[i] * 3, k = [0, 1, 2].find((q) => I[f + q] === v), P1 = at(I[f + ((k + 1) % 3)]), P2 = at(I[f + ((k + 2) % 3)]), e = P1.map((x, q) => x - V[q]), g = P2.map((x, q) => x - V[q]), m = [e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]], len = Math.hypot(...m); if (len < 1e-10 || Math.abs(m[0] * N[0] + m[1] * N[1] + m[2] * N[2]) < 0.6 * len) continue
+      for (const t of [0.03, 0.08, 0.16, 0.28, 0.42, 0.58, 0.76, 0.95]) for (const u of [0.06, 0.28, 0.5, 0.72, 0.94]) { const q = V.map((x, c) => x + e[c] * t * (1 - u) + g[c] * t * u); l.push([Math.hypot(q[0] - V[0], q[1] - V[1], q[2] - V[2]), q.map((x, c) => x + N[c] * 0.03)]) } }
+    l.sort((a, b) => a[0] - b[0]); for (const [, O] of l) if (!shut(O, N, T, B)) return O; return null }
   for (let v = start; v < end; v++) {
-    const N = [n[v * 3], n[v * 3 + 1], n[v * 3 + 2]], [T, B] = frame(N), O = [p[v * 3] + N[0] * 0.03, p[v * 3 + 1] + N[1] * 0.03, p[v * 3 + 2] + N[2] * 0.03]
+    const N = [n[v * 3], n[v * 3 + 1], n[v * 3 + 2]], [T, B] = frame(N); let O = [p[v * 3] + N[0] * 0.03, p[v * 3 + 1] + N[1] * 0.03, p[v * 3 + 2] + N[2] * 0.03]
     if (v >= land[0] && v < land[1]) { let open = 0; O[1] += 1; for (let k = 0; k < 12; k++) { const u = (k + 0.5) / 12, a = 2 * Math.PI * k * G, r = Math.sqrt(u), z = Math.sqrt(1 - u), x = Math.cos(a) * r, y = Math.sin(a) * r; org.set(...O); d.set(T[0] * x + B[0] * y + N[0] * z, T[1] * x + B[1] * y + N[1] * z, T[2] * x + B[2] * y + N[2] * z); if (!lb.raycastFirst(ray, THREE.DoubleSide)) open++; H[v * rays + k] = -2 } for (let k = 12; k < rays; k++) H[v * rays + k] = -2
       for (let q = 0; q < 2; q++) { let l = 0; for (let k = 0; k < 4; k++) { org.set(...O); d.set(suns[q][0] + (k & 1 ? 0.01 : -0.01), suns[q][1] + (k & 2 ? 0.01 : -0.01), suns[q][2]).normalize(); if (!lb.raycastFirst(ray, THREE.DoubleSide)) l += 0.25 } D[v * 6 + q] = l } D[v * 6 + 5] = open / 12; continue }
-    const rot = ((v * 0.7548776662) % 1) * Math.PI * 2, inside = v < own[0] || v >= own[1]; let ao = 0, bad = 0
+    const rot = ((v * 0.7548776662) % 1) * Math.PI * 2, inside = v < own[0] || v >= own[1]; let ao = 0, bad = 0, up = false
     for (let k = 0; k < rays; k++) {
       const u = (k + 0.5) / rays, a = 2 * Math.PI * k * G + rot, r = Math.sqrt(u), z = Math.sqrt(1 - u), x = Math.cos(a) * r, y = Math.sin(a) * r
       org.set(...O); d.set(T[0] * x + B[0] * y + N[0] * z, T[1] * x + B[1] * y + N[1] * z, T[2] * x + B[2] * y + N[2] * z)
@@ -47,6 +54,7 @@ if (!isMainThread) {
         H[v * rays + k] = back ? -2 : w; if (back) bad++; if (h.distance < 1.4) ao += 1 - h.distance / 1.4
       } else if (d.y <= -0.02) H[v * rays + k] = -2
       else if (inside && under(ray)) { H[v * rays + k] = -2; bad++ } else H[v * rays + k] = -1
+      if (k === rays - 1 && inside && !up && bad / rays > 0.22) { up = true; const q = risen(v, N, T, B); if (q) { O = q; ao = bad = 0; k = -1; D[v * 6 + 4] = 1 } }
     }
     D[v * 6 + 5] = 1 - ao / rays; D[v * 6 + 3] = bad / rays > 0.22 ? 1 : 0 // stands inside other stone: borrows its light from neighbours that do not
     for (let q = 0; q < 2; q++) { const S = suns[q], c = N[0] * S[0] + N[1] * S[1] + N[2] * S[2]; if (c > 0) { org.set(...O); d.set(...S); if (!bvh.raycastFirst(ray, THREE.DoubleSide) && !(inside && under(ray))) D[v * 6 + q] = c } }
@@ -54,7 +62,7 @@ if (!isMainThread) {
     for (const { way, k } of jaliAt(O)) { const c = N[0] * way[0] + N[1] * way[1] + N[2] * way[2]; if (c > 0) { D[v * 6] += k * c; D[v * 6 + 1] += k * c * 0.7 } }
     let L = 0
     for (const lp of BULBS) { const e = [lp.p[0] - O[0], lp.p[1] - O[1], lp.p[2] - O[2]], q = Math.hypot(...e); if (q > 26) continue; const c = (N[0] * e[0] + N[1] * e[1] + N[2] * e[2]) / q; if (c <= 0) continue; org.set(...O); d.set(e[0] / q, e[1] / q, e[2] / q); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h || h.distance > q - 0.25) L += (lp.power * c) / (4 * Math.PI * (q * q + 0.3)) }
-    for (const y of P.DIYAS) { const ez = y[2] - O[2]; if (ez > 3.5 || ez < -3.5) continue; const ex = y[0] - O[0], ey = y[1] + 0.2 - O[1], q2 = ex * ex + ey * ey + ez * ez; if (q2 > 12) continue; const c = (N[0] * ex + N[1] * ey + N[2] * ez) / Math.sqrt(q2); if (c > 0) L += (1.5 * c) / (4 * Math.PI * (q2 + 0.12)) * (1 - q2 / 12) }
+    for (const y of P.DIYAS) { const ez = y[2] - O[2]; if (ez > 3.5 || ez < -3.5) continue; const ex = y[0] - O[0], ey = y[1] + 0.2 - O[1], q2 = ex * ex + ey * ey + ez * ez; if (q2 > 12) continue; const c = (N[0] * ex + N[1] * ey + N[2] * ez) / Math.sqrt(q2); if (c > 0) L += ((y[3] ?? 1.5) * c) / (4 * Math.PI * (q2 + 0.12)) * (1 - q2 / 12) }
     D[v * 6 + 2] = L
     if (v % 4000 === 0) parentPort.postMessage(4000)
   }
@@ -67,7 +75,7 @@ if (!isMainThread) {
   }
   parentPort.postMessage('done')
 } else {
-  const t0 = Date.now(), rays = arg('--rays', DRAFT ? 32 : 128), { chunksOf, stones } = await import('./stones.mjs'), Z = await stones(), some = argv.includes('--only') ? argv[argv.indexOf('--only') + 1].split(',') : null, mine = chunksOf(Z).filter((k) => !some || some.includes(k)), names = [...mine, ...chunksOf(Z).filter((k) => !mine.includes(k))]
+  const t0 = Date.now(), rays = arg('--rays', DRAFT ? 32 : 128), { chunksOf, printOf, stones } = await import('./stones.mjs'), Z = await stones(), stone = printOf(Z), some = argv.includes('--only') ? argv[argv.indexOf('--only') + 1].split(',') : null, mine = chunksOf(Z).filter((k) => !some || some.includes(k)), names = [...mine, ...chunksOf(Z).filter((k) => !mine.includes(k))]
   if (some) for (const k of some) if (!mine.includes(k)) throw new Error(`the plan has no ${k}`)
   // the mountain's skin casts nothing, rooms are closed by their own rock; it only tells who looks out from inside the rock (rays.mjs, beneath)
   let nv = 0, ni = 0; for (const k of names) { nv += Z[k].verts; ni += Z[k].i.length }
@@ -75,9 +83,10 @@ if (!isMainThread) {
   for (const k of names) { const c = Z[k]; P0.set(c.p, o * 3); N0.set(c.n, o * 3); mat.set(c.m, o); range[k] = [o, c.verts]; for (const i of c.i) { all.push(i + o); if (k !== 'terrain' && k !== 'land') cast.push(i + o) } o += c.verts }
   const idx = sab(cast.length * 4); new Uint32Array(idx).set(cast)
   const lc = [...Z.land.i.map((i) => i + range.land[0]), ...Z.terrain.i.map((i) => i + range.terrain[0])], lidx = sab(lc.length * 4), tidx = sab(Z.terrain.i.length * 4), land = [range.land[0], range.land[0] + range.land[1]]; new Uint32Array(lidx).set(lc); new Uint32Array(tidx).set(Array.from(Z.terrain.i, (i) => i + range.terrain[0]))
+  const first = sab((nv + 1) * 4), faces = sab(cast.length * 4); { const a = new Uint32Array(first), b = new Uint32Array(faces); for (const v of cast) a[v + 1]++; for (let v = 0; v < nv; v++) a[v + 1] += a[v]; const to = a.slice(); for (let i = 0; i < cast.length; i++) b[to[cast[i]]++] = (i / 3) | 0 } // which faces meet in a corner
   const hit = sab(nv * rays * 4), dir = sab(nv * 24), threads = os.availableParallelism() > 6 ? Math.min(8, os.availableParallelism() - 2) : os.availableParallelism(), nl = mine.reduce((n, k) => n + range[k][1], 0), step = Math.ceil(nl / threads); let done = 0, slotRows
   const spots = [...P.SLOTS.map((s) => [s.id, s.x, s.y + 0.7, s.z]), ...P.STATIONS.map((s) => [s.id, s.x, s.y + P.STATION_TOP[s.kind] + (s.kind === 'making' ? 1.1 : 0.5), s.z])], probes = spots.map((s) => s.slice(1))
-  await Promise.all([...Array(threads)].map((_, t) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { pos, nor, idx, lidx, land, tidx, own: [range.terrain[0], range.terrain[0] + range.terrain[1]], rays, hit, dir, start: t * step, end: Math.min(nl, (t + 1) * step), slots: t === 0 ? probes : null } }); w.on('message', (m) => { if (m === 'done') ok(); else if (m.slots) slotRows = m.slots; else done += m }); w.on('error', no) })))
+  await Promise.all([...Array(threads)].map((_, t) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { pos, nor, idx, lidx, land, tidx, own: [range.terrain[0], range.terrain[0] + range.terrain[1]], first, faces, rays, hit, dir, start: t * step, end: Math.min(nl, (t + 1) * step), slots: t === 0 ? probes : null } }); w.on('message', (m) => { if (m === 'done') ok(); else if (m.slots) slotRows = m.slots; else done += m }); w.on('error', no) })))
   const tTrace = Date.now() - t0, H = new Int32Array(hit).fill(-2, nl * rays), D = new Float32Array(dir)
   // gather in colour: 0 open sky; 1-3 sky light bounced; 4-6 day sun; 7-9 evening sun; 10-12 lamps. radiosity B = albedo * (direct + gathered)
   const CH = 13; let E = new Float32Array(nv * CH), prev = new Float32Array(nv * CH); const open = new Float32Array(nv)
@@ -90,12 +99,17 @@ if (!isMainThread) {
   }
   for (let v = 0; v < nv; v++) out(v, ALBEDO[mat[v]], B)
   E = prev
-  { let n = 0
+  { let n = 0, risen = 0, near = 0, deep = 0; for (let v = 0; v < nl; v++) risen += D[v * 6 + 4]
     for (const k of mine) { if (k === 'land') continue; const [b, c] = range[k], I = Z[k].i, ok = new Uint8Array(c); for (let v = 0; v < c; v++) { ok[v] = D[(b + v) * 6 + 3] ? 0 : 1; if (!ok[v]) n++ }
       for (let it = 0; it < 10; it++) { const add = new Map(), give = (v, w) => { if (ok[v] || !ok[w]) return; let a = add.get(v); if (!a) add.set(v, (a = new Float64Array(CH + 4))); const o = (b + w) * CH; for (let q = 0; q < CH; q++) a[q] += E[o + q]; a[CH] += open[b + w]; a[CH + 1] += D[(b + w) * 6 + 5]; a[CH + 2] += D[(b + w) * 6 + 2]; a[CH + 3]++ }
         for (let q = 0; q < I.length; q += 3) { const [x, y, z] = [I[q], I[q + 1], I[q + 2]]; give(x, y); give(x, z); give(y, x); give(y, z); give(z, x); give(z, y) }
-        if (!add.size) break; for (const [v, a] of add) { const o = (b + v) * CH; for (let q = 0; q < CH; q++) E[o + q] = a[q] / a[CH + 3]; open[b + v] = a[CH] / a[CH + 3]; D[(b + v) * 6 + 5] = a[CH + 1] / a[CH + 3]; D[(b + v) * 6 + 2] = a[CH + 2] / a[CH + 3]; ok[v] = 1 } } }
-    console.log(n, 'buried vertices relit') }
+        if (!add.size) break; for (const [v, a] of add) { const o = (b + v) * CH; for (let q = 0; q < CH; q++) E[o + q] = a[q] / a[CH + 3]; open[b + v] = a[CH] / a[CH + 3]; D[(b + v) * 6 + 5] = a[CH + 1] / a[CH + 3]; D[(b + v) * 6 + 2] = a[CH + 2] / a[CH + 3]; ok[v] = 1 } }
+      // whole faces inside other stone: the nearest lit corner that faces much the same way, or else the room's middling light; never black
+      const Q = 0.4, bin = new Map(), key = (x, y, z) => (x + 2000) * 16777216 + (y + 2000) * 4096 + z + 2000, idx = (v) => [0, 1, 2].map((q) => Math.floor(P0[(b + v) * 3 + q] / Q)), left = []; for (let v = 0; v < c; v++) if (!ok[v]) left.push(v)
+      if (left.length) { const mean = new Float64Array(CH + 3); let m = 0; for (let v = 0; v < c; v++) if (ok[v]) { const o = key(...idx(v)), l = bin.get(o); if (l) { if (l.length < 40) l.push(v) } else bin.set(o, [v]); for (let q = 0; q < CH; q++) mean[q] += E[(b + v) * CH + q]; mean[CH] += open[b + v]; mean[CH + 1] += D[(b + v) * 6 + 5]; mean[CH + 2] += D[(b + v) * 6 + 2]; m++ }
+        for (const v of left) { const [X, Y, Z2] = idx(v), i = (b + v) * 3; let best = -1, far = 1e9; for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) for (let z = -2; z <= 2; z++) for (const w of bin.get(key(X + x, Y + y, Z2 + z)) ?? []) { const j = (b + w) * 3, e = Math.hypot(P0[i] - P0[j], P0[i + 1] - P0[j + 1], P0[i + 2] - P0[j + 2]) + 0.8 * (1 - N0[i] * N0[j] - N0[i + 1] * N0[j + 1] - N0[i + 2] * N0[j + 2]); if (e < far) { far = e; best = w } }
+          const o = (b + v) * CH; if (best >= 0) { near++; for (let q = 0; q < CH; q++) E[o + q] = E[(b + best) * CH + q]; open[b + v] = open[b + best]; for (const q of [2, 5]) D[(b + v) * 6 + q] = D[(b + best) * 6 + q] } else { deep++; for (let q = 0; q < CH; q++) E[o + q] = mean[q] / m; open[b + v] = mean[CH] / m; D[(b + v) * 6 + 5] = mean[CH + 1] / m; D[(b + v) * 6 + 2] = mean[CH + 2] / m } } } }
+    console.log(`${risen} sunk corners looked round from an open place on their own faces; ${n} on faces all sunk took their neighbours' light, ${near} of them the nearest corner's, ${deep} the room's`) }
   // a few rays a point leave a mottle; light on stone is smooth, so points share with neighbours facing the same way
   const calm = Float32Array.from({ length: nv }, (_, v) => D[v * 6 + 5])
   for (const k of mine) { if (k === 'land') continue; const [b, c] = range[k], I = Z[k].i, N0 = new Float32Array(nor), W = CH + 2
@@ -125,7 +139,7 @@ if (!isMainThread) {
   if (argv.includes('--probes')) { const f = path.join(OUT, 'manifest.json'), m = JSON.parse(fs.readFileSync(f, 'utf8')), was = Object.keys(m.probes).length; m.probes = { ...Object.fromEntries(spots.map((s, i) => [s[0], probeOut[i]])), ...m.probes }; fs.writeFileSync(f, JSON.stringify(m)); console.log(`${was} places had light, ${Object.keys(m.probes).length} have it now, ${((Date.now() - t0) / 1000).toFixed(0)} s`); process.exit(0) }
   // write one GLB per room: 16-bit positions, 8-bit normals, _SURFACE = stone and near occlusion, _LIGHT = the four transports (square-root coded)
   await MeshoptEncoder.ready; fs.mkdirSync(OUT, { recursive: true })
-  const sqrt8 = (x) => Math.min(255, Math.max(0, Math.round(Math.sqrt(x) * 255))), man = { version: 3, albedo: ALBEDO.map((a) => a.map((x) => +x.toFixed(4))), tower: Z.towerTop, chunks: {}, probes: Object.fromEntries(spots.map((s, i) => [s[0], probeOut[i]])) }; let bytes = 0
+  const sqrt8 = (x) => Math.min(255, Math.max(0, Math.round(Math.sqrt(x) * 255))), man = { version: 3, stone, albedo: ALBEDO.map((a) => a.map((x) => +x.toFixed(4))), tower: Z.towerTop, chunks: {}, probes: Object.fromEntries(spots.map((s, i) => [s[0], probeOut[i]])) }; let bytes = 0
   const write = (k, n, px, nx, mt, ao, lt, index, far) => { // far: blocks and their coarser faces (kit/blocks.mjs); lt -> [bounced sky, open sky, day, gold, lamp, r, g, b] as bytes
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let v = 0; v < n; v++) for (let q = 0; q < 3; q++) { lo[q] = Math.min(lo[q], px(v, q)); hi[q] = Math.max(hi[q], px(v, q)) }
     const ext = Math.max(...hi.map((x, q) => x - lo[q])), S = 24, raw = new Uint8Array(n * S), dv = new DataView(raw.buffer)
