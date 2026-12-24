@@ -18,6 +18,7 @@ import { crag } from '../kit/rock.mjs'
 import { figure, heightOf, SEATED, STANDING_ONES, vine } from '../kit/scans.mjs'
 import { ashlar, basalt, cliff, gold, granite, inlay, land, limestone, marble, paving, sandstone } from '../kit/stone.mjs'
 import { hash, smooth } from '../kit/vec.mjs'
+import { BREAKERS } from '../../../src/stone/world/lip.ts'
 import { boulder } from './rim.mjs'
 
 const W = P.WELL, F = P.FALL, C = P.C2, H = P.mountainY, S = P.WELL_STAIR, w = W.stair, A = about(C), { on, azOf } = A, DEG = Math.PI / 180
@@ -136,6 +137,8 @@ function water(c) {
     for (let k = 0; k < 8; k++) { const a = (k * 45 + 22.5) * DEG; post(c, Math.sin(a) * 6.2, z + Math.cos(a) * 6.2, y, y + 3.1, 0.26, a, k % 4, { seed: k, cap: 0.4, arms: [0.5, 0.35] }) } }
   // boulders the fall brought down, in its basin and beside the stream on the terraces
   for (const [k, [x, z, r]] of [[-5.6, -187.2, 1.0], [5.9, -187.4, 0.85], [-3.6, -187.9, 0.7], [3.4, -187.7, 0.75], [-7.4, -186.4, 0.8], [7.5, -186.6, 0.7], [-1.9, -188.1, 0.5], [2.0, -188.2, 0.45]].entries()) boulder(c, x, -0.35, z, [r * 1.2, r * 0.95, r], k * 7 + 3, ashlar)
+  // and those on which what falls from the ledge breaks: worn round, their tops a hand or two out of the water, flat enough from front to back to stay behind the basin's edge
+  for (const [k, [x, z, r]] of BREAKERS.entries()) boulder(c, x, 0.05 + 0.5 * r - r * 0.95, z, [r * 1.15, r * 0.95, r * 0.75], k * 9 + 5, ashlar, 0.22 * (k % 2 ? 1 : -1))
   // greater blocks that broke from the cliff: at the feet of the two piers, and on the corners of the ledge, out of the diver's way
   for (const [k, [x, y, z, r]] of [[-9.5, -0.2, -187.3, 0.95], [9.4, -0.25, -187.1, 1.05], [-8.7, -0.15, -186.2, 0.5], [8.5, 9.35, -186.5, 0.5], [-8.35, 9.3, -186.6, 0.62], [-7.5, 9.4, -186.2, 0.3], [7.7, 9.4, -186.1, 0.28]].entries()) boulder(c, x, y, z, [r * 1.15, r * 1.1, r * 0.95], k * 11 + 40, ashlar)
   for (const s of [-1, 1]) pier(c, s * 7.6, F.z + 1.1, -0.1, F.ledgeY - 1.05, 1.22, 5 + s)
