@@ -342,7 +342,7 @@ export const BLOCKS = ([[88.5, 6.6, 0.85, 0.6, 1.25, 0.12], [83.4, 6.9, 0.55, 0.
 /** The evening beam through the nave's horseshoe window: nearly level, so it runs the whole room to the stupa. */
 export const NAVE_BEAM: Vec3 = sunDir(270, 7.2)
 /** The Nave's round window where the evening sun comes in: its outer mouth, in the wall of the Upper Walk. */
-export const WINDOW = { x: C1[0] + Math.sqrt(RING.r1 ** 2 - (NAVE.zc + NAVE.windowR - C1[1]) ** 2) - 0.1, y: NAVE.windowY, z: NAVE.zc, r: NAVE.windowR }
+export const WINDOW = { x: C1[0] + Math.sqrt(RING.r1 ** 2 - (NAVE.zc + NAVE.windowR - C1[1]) ** 2) + 0.12, y: NAVE.windowY, z: NAVE.zc, r: NAVE.windowR }
 
 
 /** Water one can get into. `inside` is the outline seen from above. */

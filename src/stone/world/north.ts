@@ -91,7 +91,7 @@ export const WELL_COLS: [number, number][] = [...Array(48)].map((_, k) => [...on
 /** The great fall: from the lip of the crag, past a ledge, into the pool. The ledge lies in a hollow over the cloister, `back` deep and `h` high; from its middle a tongue of rock parts the water, `tongue` metres farther out, and from its end one can dive. */
 export const FALL = { x: 0, half: 6.5, top: 46, z: C2[1] - WELL.half, ledgeY: 9.5, ledge: 3.2, wide: 9, back: 3, h: 4, tongue: 8, foot: WELL.water }
 /** Nine cells for one work each, cut into the cloister's wall. */
-export const CELLS = [...Array(9)].map((_, k) => 275 + k * 6.25), CELL = { w: 3.2, r0: 42.4, r1: 45.6, h: 3.4, door: 1.5, doorH: 2.4 }
+export const CELLS = [...Array(9)].map((_, k) => 275 + k * 6.25), CELL = { w: 3.2, r0: 42.4, r1: 45.6, h: 3.4, door: 1.5, doorH: 2.4, /** the shelf along the back wall, on which its frame stands: from how far out, how high. With it nobody gets caught behind the work */ shelf: 44.92, shelfH: 0.54 }
 
 /* --------------------------------------------- reliefs, dark, colossus, stars */
 
@@ -120,9 +120,13 @@ export const moonShape = (s: 1 | -1): Pt[] => { const out: Pt[] = [], inn: Pt[] 
 /** Its water is a moon too: `m` metres in from the edge. */
 export const crescent = (s: 1 | -1, m = 0): Pt[] => { const a0 = 60 + m * 2.6, a1 = 121 - m * 2.6, at = (r: number, a: number): Pt => { const [x, z] = onH(r, a); return [s * x, z] }, r = 38.2 + m, d = 5 - 2 * m; return [...[...Array(31)].map((_, i) => at(r, a0 + ((a1 - a0) * i) / 30)), ...[...Array(29)].map((_, i) => { const t = (i + 1) / 30; return at(r + d * Math.sin(Math.PI * t), a1 - (a1 - a0) * t) })] }
 const WEDGE_E: Pt[] = [...arc(C1, 56, 111, 94), on1(100, 94), inWing('workshop', 95, 11), inWing('workshop', 57, 11)], WEDGE_W: Pt[] = [...arc(C1, 71.5, 244, 264), on1(94, 264), inWing('bazaar', 94, 11)]
+/** The sledge that was to fetch the next block, its nose towards the Nave's door: its place, its turn, and the block on it: half its length and breadth, its foot, its height. */
+export const SLEDGE = { c: [88.5, 11.4] as Pt, turn: rad(55), half: [1.02, 0.84] as const, y0: 0.43, h: 0.86 }
 /** Blocks of the Quarry, cut and never fetched: half their length out along the room and across, their height, all by the Workshop's axes. */
 export const BEDS = (() => { const q = outline({ k: 'poly', p: WEDGE_E }), l: { c: Pt; hx: number; hz: number; h: number }[] = []
-  for (let i = 0; i < 9; i++) for (let j = 1; j < 4; j++) { const x = 63 + i * 3.6, a = 16.2 + j * 3.4, b = 16 + (j + 1) * 3.4 - 0.3, t = (i * 7 + j * 5) % 5, c = inWing('workshop', x, (a + b) / 2); if (t < 3 && ([[x - 1.6, a], [x + 1.6, a], [x + 1.6, b], [x - 1.6, b]] as Pt[]).every(([o, n]) => q.holds(...inWing('workshop', o, n), 0.9)) && Math.hypot(c[0] - 97, c[1] - 4) > 6.5) l.push({ c, hx: 1.6, hz: (b - a) / 2, h: [1.15, 2.3, 3.1][t] }) } return l })()
+  for (let i = 0; i < 9; i++) for (let j = 1; j < 4; j++) { const x = 63 + i * 3.6, a = 16.2 + j * 3.4, b = 16 + (j + 1) * 3.4 - 0.3, t = (i * 7 + j * 5) % 5, c = inWing('workshop', x, (a + b) / 2); if (t < 3 && ([[x - 1.6, a], [x + 1.6, a], [x + 1.6, b], [x - 1.6, b]] as Pt[]).every(([o, n]) => q.holds(...inWing('workshop', o, n), 0.9)) && Math.hypot(c[0] - 97, c[1] - 4) > 6.5) l.push({ c, hx: 1.6, hz: (b - a) / 2, h: [1.15, 2.3, 3.1][t] }) }
+  // and in the middle of the floor, where one comes in: a block on its sledge, a pillar half brought to the round, a stone just marked out, some dressed ones
+  l.push({ c: SLEDGE.c, hx: 1.1, hz: 1.8, h: 1.35 }, { c: [79.4, 10.6], hx: 3.2, hz: 0.85, h: 1.5 }, { c: [83.2, 5.4], hx: 1.8, hz: 1.05, h: 1 }, { c: [92.2, 17.2], hx: 1.15, hz: 0.9, h: 0.8 }); return l })()
 export const bedShape = (b: { c: Pt; hx: number; hz: number }, m = 0): Shape => { const [o, n] = [rad(125), 0], u: Pt = [Math.sin(o + n), -Math.cos(o + n)], v: Pt = [u[1], -u[0]], at = (x: number, z: number): Pt => [b.c[0] + u[0] * x + v[0] * z, b.c[1] + u[1] * x + v[1] * z]; return { k: 'poly', p: [at(-b.hx + m, -b.hz + m), at(b.hx - m, -b.hz + m), at(b.hx - m, b.hz - m), at(-b.hx + m, b.hz - m)] } }
 /** The Lotus Court's water: an eight-pointed star, and the lotus of stone in it. */
 export const LOTUS = { c: [-79.5, 16.4] as Pt, r: 5.4, kerb: 6.4, flower: 1.15 }
@@ -193,7 +197,7 @@ const cheeks: Solid[] = CROSSINGS.flatMap((c): Solid[] => {
   return [{ in: 'stepwell', shape: closed({ k: 'strip', p: c.p, q: on(1 - 0.42 / WELL.tierH), w: c.w }), gap: 0.3, but }, { in: 'stepwell', shape: top, gap: 0.3, but }]
 })
 export const NORTH_SOLIDS: Solid[] = [
-  ...lips, ...cheeks,
+  ...lips, ...cheeks, ...CELLS.map((a, k): Solid => ({ in: `cell${k + 1}`, shape: closed({ k: 'strip', p: on2(CELL.shelf, a), q: on2(CELL.r1 + 0.1, a), w: CELL.w }), gap: 0.3 })),
   // the deep water; the main flight is a floor of its own, and one crosses it where a tier comes level with it
   { in: 'stepwell', shape: DEEP, gap: PAD }, { in: 'stepwell', shape: LANE, gap: 0.2 },
   { in: 'stepwell', shape: box(-WELL.stair, WELL_STAIR.z1, WELL.stair, WELL_STAIR.z0 + 0.1), gap: 0.3 },
@@ -202,6 +206,10 @@ export const NORTH_SOLIDS: Solid[] = [
   ...PILLARS.map(([x, z]): Solid => ({ in: 'hall', shape: disc(x, z, 1.16), gap: PAD * 0.7 })), ...WELL_COLS.map(([x, z]): Solid => ({ in: 'stepwell', shape: disc(x, z, 0.6), gap: PAD * 0.7 })),
   // the piers between two bays of the reliefs
   ...[...Array(FRIEZE.bays - 1)].flatMap((_, k) => [[FRIEZE.r0 - 0.1, FRIEZE.r0 + 0.4], [FRIEZE.r1 - 0.4, FRIEZE.r1 + 0.1]].map(([p, q]): Solid => ({ in: 'frieze', shape: closed({ k: 'strip', p: on2(p, FRIEZE.a0 + (k + 1) * BAY), q: on2(q, FRIEZE.a0 + (k + 1) * BAY), w: 0.62 }), gap: 0.3 }))),
+  // a lamp on its foot in the loggia of the Lotus Court
+  { in: 'lotus', shape: disc(...inWing('bazaar', 75, 12.2), 0.22), gap: 0.3 },
+  // the giant pilasters beside the niche of the Colossus
+  ...[-1, 1].map((s): Solid => ({ in: 'colossus', shape: box(COLOSSUS.x1 - 1.36, COLOSSUS.zc + s * (COLOSSUS.niche + 0.84) - 1.15, COLOSSUS.x1 + 0.1, COLOSSUS.zc + s * (COLOSSUS.niche + 0.84) + 1.15), gap: 0.3 })),
   { in: 'colossus', shape: box(COLOSSUS.base, COLOSSUS.zc - COLOSSUS.baseHalf, COLOSSUS.back + 0.5, COLOSSUS.zc + COLOSSUS.baseHalf), gap: PAD },
   ...BEDS.map((b): Solid => ({ in: 'quarry', shape: bedShape(b), gap: PAD * 0.8 })), ...TREES.map((t): Solid => ({ in: t.zone, shape: disc(t.x, t.z, 0.75), gap: 0.35 })),
 ]

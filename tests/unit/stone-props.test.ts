@@ -24,3 +24,13 @@ test('no scan of a rock has an open edge', async () => {
     assert.equal(n, 3, name)
   }
 })
+
+test('the light falls on the sledge from outside: its normals look the way its faces do', async () => {
+  await MeshoptDecoder.ready; const root = (await new NodeIO().registerExtensions([EXTMeshoptCompression, EXTTextureWebP, KHRMeshQuantization]).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }).read(path.join(OUT, placed.sledge!.file))).getRoot()
+  for (const node of root.listNodes()) {
+    const p = node.getMesh()?.listPrimitives()[0]; if (!p) continue
+    const A = p.getAttribute('POSITION')!, N = p.getAttribute('NORMAL')!, I = p.getIndices()!.getArray()!; let bad = 0
+    for (let t = 0; t < I.length; t += 3) { const [a, b, c] = [0, 1, 2].map((k) => A.getElement(I[t + k]!, [0, 0, 0])) as [number[], number[], number[]], u = b.map((v, k) => v - a[k]!) as [number, number, number], w = c.map((v, k) => v - a[k]!) as [number, number, number], n = N.getElement(I[t]!, [0, 0, 0]) as [number, number, number]; if ((u[1] * w[2] - u[2] * w[1]) * n[0] + (u[2] * w[0] - u[0] * w[2]) * n[1] + (u[0] * w[1] - u[1] * w[0]) * n[2] < 0) bad++ }
+    assert.ok(bad < I.length / 3 * 0.12, `${node.getName()}: ${bad} of ${I.length / 3} faces lit from behind`)
+  }
+})
