@@ -189,10 +189,10 @@ export class Visitor {
       const s = t.search, looks = !!this.drag || Math.abs(around(this.to.yaw - this.yaw)) > 0.01; s.look(t.walk || looks ? THINK : WAIT); const way = s.way
       // the beginning of the way is certain long before its end: one sets off along it, and the rest is added as it is found
       if (way === undefined) { if (s.head.length > (t.walk?.path.length ?? 0)) { if (t.walk) t.walk.extend(s.head); else t.walk = new Stroll(s.head, p) } if (!t.walk) return }
-      else if (t.search = null, !way) { t.walk = new Stroll([t.to], p); t.blind = true }
+      else if (t.search = null, !way) { if (!t.quiet && !t.told) { buzz('no'); tell({ k: 'noway', nearer: true }) } t.walk = new Stroll([t.to], p); t.blind = true }
       else {
         const end = way.path[way.path.length - 1], off = (q: Spot) => Math.hypot(q.x - t.to.x, q.z - t.to.z) + Math.abs(q.y - t.to.y)
-        if (!way.whole && !t.tries && !t.quiet) { if (!t.told) { if (t.hit && t.n) this.marks?.no(t.hit, t.n); buzz('no') } if (off(p) - off(end) < 0.6) return this.halt() }
+        if (!way.whole && !t.tries && !t.quiet) { const nearer = off(p) - off(end) >= 0.6; if (!t.told) { if (t.hit && t.n) this.marks?.no(t.hit, t.n); buzz('no'); tell({ k: 'noway', nearer }) } if (!nearer) return this.halt() }
         if (!t.quiet && (!way.whole || Math.hypot(end.x - t.to.x, end.z - t.to.z) > 0.05)) this.marks?.shift(end); if (t.walk) t.walk.extend(way.path); else t.walk = new Stroll(way.path, p)
       }
     }

@@ -494,6 +494,8 @@ export const en = {
   'shared.loading': 'Loading',
   'shared.error': 'Something went wrong. Please try again.',
   // the guided tour on foot
+  'way.nearest': 'There is no way there on foot. We go as near as we can.',
+  'way.none': 'No way leads there on foot from here. Try from another room.',
   'walk.title': 'Guided tour',
   'walk.start': 'Take the guided tour',
   'walk.end': 'End the tour',
