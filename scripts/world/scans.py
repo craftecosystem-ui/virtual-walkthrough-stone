@@ -55,8 +55,8 @@ def panel(name, w, h, m1, deep, fill=False):
 # sheet: metres across and up, and what lies on it: [piece, left, top, width, height in shares of the sheet, metres deep]
 STAND = ['shiva', 'mother', 'dancer-a', 'harihara', 'vishnu', 'half', 'dancer-b', 'dancer-g']; SIT = ['yogini', 'ganesha-h', 'uma', 'teacher', 'ganesha-j', 'earth', 'rahu', 'steles', 'nandi', 'stupa', 'throne', 'court-four']; TELL = ['departure', 'birth', 'rail', 'fight']
 BANDS = [('scroll-a', 132, .030), ('scroll-b', 132, .030), ('scroll-c', 88, .024), ('ganas', 100, .055), ('cornice', 184, .070), ('blocks', 148, .040), ('creeper', 96, .022)]; GAP = 20       # points high, of 1024
-# 38 and 39 the floor of a great court, slabs of every size fitted into one another; 40 a wall of squared blocks, dressed with the point in beds that lean against each other like the bones of a herring; 14 a dressed wall, 15 broken rock, 16 worn slabs, 17 rock that water wore smooth: not from scans but what tools, water and feet do to them; the fourth layer is darkened too where water ran or dirt lies
-SHEETS = {38: (6.4, 6.4), 39: (6.4, 6.4), 40: (6.4, 6.4), 14: (6.4, 6.4), 15: (6.4, 6.4), 16: (6.4, 6.4), 17: (6.4, 6.4), 8: (3.2, 3.2), 9: (3.2, 3.2), 10: (3.2, 3.2), 11: (1.52, 5.65), 12: (1.2, 3.7), 13: (3.2, 3.2)}
+# 38, 39 and 48 the floor of a great court, large slabs fitted into one another, 46 and 47 the same where everybody walks; 40 a wall of squared blocks, dressed with the point in beds that lean against each other like the bones of a herring; 14 a dressed wall, 15 broken rock, 16 worn slabs, 17 rock that water wore smooth: not from scans but what tools, water and feet do to them; the fourth layer is darkened too where water ran or dirt lies
+SHEETS = {38: (6.4, 6.4), 39: (6.4, 6.4), 40: (6.4, 6.4), 46: (6.4, 6.4), 47: (6.4, 6.4), 48: (6.4, 6.4), 14: (6.4, 6.4), 15: (6.4, 6.4), 16: (6.4, 6.4), 17: (6.4, 6.4), 8: (3.2, 3.2), 9: (3.2, 3.2), 10: (3.2, 3.2), 11: (1.52, 5.65), 12: (1.2, 3.7), 13: (3.2, 3.2)}
 def strokes(n, seed, ang, long, wide):
     g = np.random.default_rng(seed).standard_normal((n, n)).astype('float32'); y, x = np.mgrid[-24:25, -24:25]; c, s = np.cos(ang), np.sin(ang); u, v = x * c + y * s, -x * s + y * c; K = np.exp(-(u / long) ** 2 - (v / wide) ** 2); K /= K.sum(); from_ = np.fft.rfft2(g); pad = np.zeros((n, n)); pad[:49, :49] = K; pad = np.roll(pad, (-24, -24), (0, 1)); r = np.fft.irfft2(from_ * np.fft.rfft2(pad), (n, n)); return (r / r.std()).astype('float32')
 def runs(n, seed, reach):
@@ -64,7 +64,7 @@ def runs(n, seed, reach):
     r = np.random.default_rng(seed); f = lambda c: nd.zoom(np.pad(r.random(c), 3, mode='wrap'), n / c, order=3, mode='grid-wrap', grid_mode=True)[int(3 * n / c):][:n]; many = np.clip((.6 * f(40) + .4 * f(150)) * 1.9 - .75, 0, 1); far = reach * (.25 + 1.1 * f(60)); y = np.arange(n)[:, None] / n; return many[None, :] * np.exp(-(y / far[None, :]) ** 1.6)
 def made(k, n):
     """Heights and stains of the sheets that are tool marks, breaks, joints and water."""
-    m = 6.4 / n; y, x = np.mgrid[0:n, 0:n].astype('float32') * m; up = 6.4 - y; R = np.random.default_rng(700 + k); H = np.zeros((n, n), 'float32'); warp = noise(n, 3, 70 + k) - .5
+    m = 6.4 / n; y, x = np.mgrid[0:n, 0:n].astype('float32') * m; up = 6.4 - y; R = np.random.default_rng(700 + (k - 5 if k > 45 else k)); H = np.zeros((n, n), 'float32'); warp = noise(n, 3, 70 + k) - .5
     if k == 14:
         # each block was dressed by one hand: most pull the point down to the right, one a little steeper than the next, some hard and some hardly at all; weakly across it lies what the first, coarse dressing left
         A = [.70, .86, .98, 1.12, 1.30]; pulls = [strokes(n, 1 + q, a, 9, 2.1) * .8 + strokes(n, 11 + q, a + .10, 5, 3.4) * .5 for q, a in enumerate(A)]; first = strokes(n, 21, 2.45, 12, 4.5); bare = ss(.34, .62, noise(n, 7, 22)); cuts = [0]
@@ -94,7 +94,7 @@ def made(k, n):
         soft = ss(.52, .40, hard) * ss(.50, .62, noise(n, 4, 94)); cell = noise(n, 34, 95, 2); H -= .034 * soft * ss(.47, .82, cell + .10 * (noise(n, 80, 100, 3) - .5)); H += (noise(n, 90, 96, 3) - .5) * .008 * (1 - .6 * ss(.4, .7, noise(n, 4, 97)))
         wet = nd.map_coordinates(nd.gaussian_filter(runs(n, 15, 1.6), (0, 5), mode='wrap'), [np.arange(n)[:, None] * np.ones((1, n)), np.arange(n)[None, :] + (noise(n, 6, 98) - .5) * 90 + (noise(n, 30, 99) - .5) * 14], order=1, mode='grid-wrap')
         return H + .04, (.80 + .30 * (at(one(70, 5)) - .5)) * (1 - .38 * wet) * (.84 + .28 * noise(n, 4, 33)) * (1 - .25 * soft)
-    if k in (38, 39): return court(n, k, m, x, y, R)
+    if k in (38, 39, 46, 47, 48): return court(n, k, m, x, y, R)
     if k == 40: return blows(n, k, x, up, R)
     # the floor: slabs as the quarry gave them. No joint runs as if along a ruler, no two lie quite level, corners have been knocked off, some have cracked across, and sand has settled in the joints and in the hollows
     row = [0, 1.05, 1.95, 3.15, 4.0, 5.3, 6.4]; H += .05; tone = np.ones((n, n), 'float32'); chip = noise(n, 34, 6, 3); keep = ss(0, .30, np.minimum(y, 6.4 - y)) # where the sheet is cut the joint lies straight
@@ -113,29 +113,48 @@ def made(k, n):
     low = nd.gaussian_filter(H, .05 / m, mode='wrap'); fill = sand * ss(.000, .010, low - H); H += fill * np.maximum(0, low - H - .003) * .8; tone = tone * (1 - .8 * fill) + .95 * .8 * fill
     H += strokes(n, 4, .5, 5, 1.2) * .0008 * ss(.40, .6, noise(n, 5, 7)) + (noise(n, 14, 9) - .5) * .007 - .004 * ss(.76, .94, noise(n, 60, 30, 2)); return H, tone * (.80 + .34 * noise(n, 6, 35))
 def court(n, k, m, x, y, R):
-    """The floor of the great court: slabs of all sizes laid as they came, each fitted to its neighbours, so that no joint runs through. Some have sunk, some tip, some broke across and
-    settled in two halves; feet have hollowed them and rubbed their edges round; small stones fill the gaps, and sand lies where the feet do not come. Goes on without end from west to east."""
-    N = 26; line = lambda: (lambda w: np.concatenate([[0], np.cumsum(w / w.sum() * 6.4)]))(R.uniform(.7, 1.35, N)); X, Y = line(), line(); own = -np.ones((N, N), int); slabs = []
-    for j in range(N):
-        for i in range(N):
-            if own[j, i] >= 0: continue
-            small = R.random() < .13; w, h = (int(R.integers(1, 3)), int(R.integers(1, 3))) if small else (int(R.integers(3, 9)), int(R.integers(2, 5))); a = b = 0
-            while a < w and own[j, (i + a) % N] < 0: a += 1
-            while b < h and j + b < N and all(own[j + b, (i + q) % N] < 0 for q in range(a)): b += 1
-            for q in range(b): own[j + q, [(i + e) % N for e in range(a)]] = len(slabs)
-            slabs.append((i, j, a, b))
-    keep = ss(0, .30, np.minimum(y, 6.4 - y)); gx = x + (noise(n, 9, 26 + k) - .5) * .075 + (noise(n, 40, 126 + k) - .5) * .018; gy = np.clip(y + ((noise(n, 9, 27 + k) - .5) * .075 + (noise(n, 40, 127 + k) - .5) * .018) * keep, 0, 6.3999)
-    chip = noise(n, 30, 6 + k, 3); sand = ss(.44, .66, noise(n, 3, 28 + k) * .7 + noise(n, 15, 29 + k) * .3); H = np.full((n, n), .05, 'float32')
-    # what each slab is, one line of numbers for each, and then every point of the sheet asks its own slab
-    S = len(slabs); I, J, a, b = np.array(slabs).T; x0, y0 = X[I], Y[J]; L = np.array([sum(X[(i + e) % N + 1] - X[(i + e) % N] for e in range(c)) for i, c in zip(I, a)]); W = Y[J + b] - y0
+    """The floor of the great court: large slabs, each fitted to its neighbours, so that no joint runs through. Some have sunk, some tip, some broke across and settled in two halves; feet have hollowed
+    them and rubbed their edges round, a lost corner was mended here and there, and sand lies where the feet do not come. 46 and 47 are the same floor where everybody walks: level, close and worn smooth.
+    The slabs across the left and right edge are the same ones in every sheet, so that any sheet may lie beside any other and the eye finds no repeat."""
+    N = 26; E = np.random.default_rng(3800); calm = k in (46, 47); line = lambda: (lambda w: np.concatenate([[0], np.cumsum(w / w.sum() * 6.4)]))(E.uniform(.8, 1.2, N)); X, Y = line(), line(); edge, j = [], 0
+    while j < N: h = int(E.integers(3, 6)); h = N - j if N - j - h < 3 else h; edge.append((N - int(E.integers(2, 6)), j, int(E.integers(6, 10)), h)); j += h
+    def laid(R):
+        own = -np.ones((N, N), int); out = []
+        def put(i, j, a, b): own[j:j + b, [(i + e) % N for e in range(a)]] = len(out); out.append((i, j, a, b))
+        for q in edge: put(*q)
+        for j in range(N):
+            for i in range(N):
+                if own[j, i] >= 0: continue
+                free = 0
+                while i + free < N and own[j, i + free] < 0: free += 1
+                w, h = int(R.integers(5, 11)), int(R.integers(3, 7)); w = free if free - w < 4 and free < 12 else min(w, free - 4); b = 0
+                while b < h and j + b < N and (own[j + b, i:i + w] < 0).all(): b += 1
+                while j + b < N and N - j - b < 3 and (own[j + b, i:i + w] < 0).all(): b += 1
+                put(i, j, w, b)
+        return own, out
+    size = lambda q: (sum(X[(q[0] + e) % N + 1] - X[(q[0] + e) % N] for e in range(q[2])), Y[q[1] + q[3]] - Y[q[1]])
+    def bad(o): return sum(2 - min(z) / .6 for z in map(size, o[1]) if min(z) < .6) + sum(.6 for z in map(size, o[1]) if max(z) < 1.1) + sum(max(z) - 2.6 for z in map(size, o[1]) if max(z) > 2.6)
+    own, slabs = min((laid(R) for _ in range(260)), key=bad); S0 = len(edge)
+    for q in range(S0, len(slabs)): # a corner that was lost and mended with a small stone
+        i, j, a, b = slabs[q]
+        if a > 5 and b > 3 and R.random() < (.05 if calm else .10): c = int(R.integers(1, 3)); own[j:j + c, i:i + c] = len(slabs); slabs.append((i, j, c, c, q))
+    whole = np.array([q[4] if len(q) > 4 else e for e, q in enumerate(slabs)]); S = len(slabs); I, J, a, b = np.array([q[:4] for q in slabs]).T; L, W = np.array([size(q) for q in slabs]).T; x0, y0 = X[I], Y[J]
+    inner = ss(.05, .8, np.minimum(x, 6.4 - x)); field = lambda f, seed, o=4: noise(n, f, 900 + seed, o) * (1 - inner) + noise(n, f, seed + 10 * k, o) * inner # what lies at the edge is the same in every sheet too
+    keep = ss(0, .30, np.minimum(y, 6.4 - y)); gx = x + (noise(n, 9, 64) - .5) * .06 + (noise(n, 40, 164) - .5) * .014; gy = np.clip(y + ((noise(n, 9, 65) - .5) * .06 + (noise(n, 40, 165) - .5) * .014) * keep, 0, 6.3999)
     at = own[np.minimum(np.searchsorted(Y, gy, 'right') - 1, N - 1), np.minimum(np.searchsorted(X, gx % 6.4, 'right') - 1, N - 1)]; of = lambda q: np.asarray(q, 'float32')[at]
+    draw = lambda f: np.concatenate([f(E, S0), f(R, S - S0)]); one = lambda lo, hi: of(draw(lambda g, c: g.uniform(lo, hi, c))); rest = np.where(np.arange(S) < S0, .6, .35 if calm else 1.); still = of(rest); amp = .6 * (1 - inner) + (.35 if calm else 1.) * inner
     u, v, l, w = (gx - of(x0)) % 6.4, gy - of(y0), of(L), of(W); s, t = u / l - .5, v / w - .5; e, g = np.minimum(u, l - u), np.minimum(v, w - v)
-    off = np.where(R.random((S, 4)) < .35, R.uniform(.03, .16, (S, 4)), .012).astype('float32')[at, (s > 0) * 2 + (t > 0)]; d = np.minimum(np.minimum(e, g), (e + g - off * (.6 + .8 * chip)) * .75) # corners knocked off
-    one = lambda lo, hi: of(R.uniform(lo, hi, S)); top = one(-.008, .008) + one(-.016, .016) * s + one(-.013, .013) * t - one(.002, .014) * np.exp(-(s * s + t * t) / .10); tone = of(R.choice([.56, .66, .76, .85, .93, 1.], S, p=[.08, .16, .24, .24, .18, .08 + .02]) * R.uniform(.95, 1., S))
-    broke = of((L * W > .45) & (R.random(S) < .34)); f = (s - one(-.22, .22)) * l + t * w * one(-.7, .7) + (noise(n, 11, 300 + k) - .5) * .30; top -= broke * (ss(-.004, .004, f) * one(.002, .007) + .009 * np.exp(-(f / .008) ** 2)); tone *= 1 - broke * .45 * np.exp(-(f / .009) ** 2) # broken across, and one half has gone down
-    H += top - .020 * (1 - ss(.002, one(.016, .034) + .05 * ss(.50, .76, chip), d)); tone *= .58 + .42 * ss(.002, .026, d); joint = d
-    low = nd.gaussian_filter(H, .06 / m, mode='wrap'); fill = np.clip(sand * ss(.000, .010, low - H) + .75 * ss(.45, .7, sand) * ss(.05, .0, joint), 0, 1); H += fill * np.maximum(0, low - H - .003) * .85; tone = tone * (1 - .7 * fill) + .92 * .7 * fill
-    pull = np.stack([strokes(n, 4 + k + q, g, 5, 1.4) for q, g in enumerate([.35, 1.15, 1.9, 2.75])]); way = R.integers(0, 4, S)[at]; H += np.take_along_axis(pull, way[None], 0)[0] * one(.0, .0010) * ss(.40, .62, noise(n, 5, 7 + k)) + (noise(n, 14, 9 + k) - .5) * .009 - .005 * ss(.74, .93, noise(n, 60, 30 + k, 2)); return H, tone * (.76 + .42 * noise(n, 5, 35 + k))
+    # beside a mended corner the great slab ends where the small stone begins
+    near = np.full((n, n), 9., 'float32')
+    for q in range(S):
+        if whole[q] != q: big = at == whole[q]; near[big] = np.minimum(near[big], np.maximum(u[big] - L[q], v[big] - W[q]))
+    chip = field(30, 6, 3); off = draw(lambda g, c: np.where(g.random((c, 4)) < .28, g.uniform(.03, .15, (c, 4)), .010)).astype('float32')[at, (s > 0) * 2 + (t > 0)] * still; d = np.minimum(np.minimum(np.minimum(e, g), (e + g - off * (.6 + .8 * chip)) * .75), near)
+    top = still * (one(-.008, .008) + one(-.016, .016) * s + one(-.013, .013) * t - one(.002, .014) * np.exp(-(s * s + t * t) / .10)); shade = of(draw(lambda g, c: g.choice([.58, .68, .77, .85, .92, 1.], c, p=[.05, .15, .25, .28, .18, .09]) * g.uniform(.95, 1., c))); tone = .86 + (shade - .86) * (.45 + .55 * still)
+    broke = of((L * W > .7) & (draw(lambda g, c: g.random(c)) < .30 * rest)); f = (s - one(-.22, .22)) * l + t * w * one(-.7, .7) + (noise(n, 11, 300) - .5) * .30; top -= broke * (ss(-.004, .004, f) * one(.002, .007) + .008 * np.exp(-(f / .007) ** 2)); tone *= 1 - broke * .45 * np.exp(-(f / .008) ** 2)
+    H = np.full((n, n), .05, 'float32') + top - .018 * (1 - ss(.001, one(.008, .017) + .028 * ss(.54, .78, chip) * still, d)); tone *= .60 + .40 * ss(.001, .015, d); sand = ss(.46, .68, field(3, 28) * .7 + field(15, 29) * .3)
+    low = nd.gaussian_filter(H, .035 / m, mode='wrap'); fill = np.clip(sand * ss(.000, .008, low - H) * .9 + .5 * ss(.45, .7, sand) * ss(.022, .0, d), 0, 1); H += fill * np.maximum(0, low - H - .003) * .85; tone = tone * (1 - .55 * fill) + .88 * .55 * fill
+    pull = np.stack([strokes(n, 42 + q, g, 5, 1.4) for q, g in enumerate([.35, 1.15, 1.9, 2.75])]); way = draw(lambda g, c: g.integers(0, 4, c))[at]; H += np.take_along_axis(pull, way[None], 0)[0] * one(.0, .0010) * ss(.40, .62, noise(n, 5, 45)) * (1.35 * amp - .35).clip(0) # each slab was dressed lying its own way; where people walk nothing is left of it
+    H += (field(14, 9) - .5) * .009 * amp - .005 * ss(.74, .93, field(60, 30, 2)) * amp; return H, tone * (.78 + .40 * field(5, 35))
 def blows(n, k, x, up, R):
     """A wall of squared blocks as the masons left it. Every blow of the point is a short trough of its own, deep where the iron went in and running out; they stand in beds a hand high, and each bed
     leans against the last one, as on the walls of the caves. No blow is as long as a plank's grain: that is what tells stone from wood. Some blocks are only pecked, some rubbed smooth."""
@@ -159,7 +178,7 @@ def blows(n, k, x, up, R):
 def sheet(k, n, out):
     W, T = SHEETS[k]; H = np.zeros((n, n), 'float32'); mx, my = W / n, T / n; s = n / 1024
     stain = 1
-    if k in (14, 15, 16, 17, 38, 39, 40): H, stain = made(k, n)
+    if k in (14, 15, 16, 17, 38, 39, 40, 46, 47, 48): H, stain = made(k, n)
     elif k == 8:
         y = GAP // 2
         for name, h, d in BANDS: a, b = int(y * s), int((y + h) * s); H[a:b] = band(name, n, b - a, d); y += h + GAP
