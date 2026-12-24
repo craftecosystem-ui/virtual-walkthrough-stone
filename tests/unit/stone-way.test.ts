@@ -44,6 +44,14 @@ test('every sculpture can be walked up to from the middle of its room', () => {
   for (const s of P.SLOTS) { const z = P.ZONES.find((q) => q.id === s.zone)!.arrive, from = at(z[0], z[1], P.ZONES.find((q) => q.id === s.zone)!.floor), a = (s.yaw * Math.PI) / 180, y = P.groundY(s.x, s.z, s.y), r = way.find(from, { x: s.x + Math.sin(a) * (s.r * 1.15 + 1), y, z: s.z - Math.cos(a) * (s.r * 1.15 + 1) }); if (!r?.whole) bad.push(s.id) }
   assert.deepEqual(bad, [])
 })
+test('from beside the work in every cell one gets out again', () => {
+  const bad: string[] = []; let n = 0
+  for (const s of P.SLOTS.filter((q) => q.zone === 'cells')) {
+    const a = (s.yaw * Math.PI) / 180, y = P.groundY(s.x, s.z, s.y), by = (f: number, r: number): Spot => ({ x: s.x + Math.sin(a) * f + Math.cos(a) * r, y, z: s.z - Math.cos(a) * f + Math.sin(a) * r })
+    for (const r of [-1.3, -1.1, -0.95, -0.8, 0, 0.8, 0.95, 1.1, 1.3]) for (const f of [-1.1, -0.85, -0.6, -0.3, 0, 0.3]) { const p = by(f, r); if (!c.free(p.x, y, p.z, STEP, TALL, WIDE)) continue; n++; const q = walk(p, by(1.6, 0)); if (q.bad || !q.r?.whole) bad.push(`${s.id} ${say(p)}: ${q.bad || 'no whole way'}`) }
+  }
+  assert.ok(n > 90, String(n)); assert.deepEqual(bad, [])
+})
 test('a search never holds a frame up for long', () => {
   const worst = [[at(24, 6), at(-24, -4)], [at(0, 34), { x: 20, y: 43, z: 50 }], [at(0, 120), at(0, 60)], [at(0, -124), at(-29, -176)]].map(([a, b]) => { const s = new Way(c).search(a, b); let most = 0, all = 0; for (;;) { const t = performance.now(), r = s.next(), d = performance.now() - t; most = Math.max(most, d); all += d; if (r.done) return [most, all] } })
   console.log(worst.map(([m, a]) => `${m.toFixed(1)} of ${a.toFixed(0)} ms`).join(', ')); assert.ok(worst.every(([m]) => m < 60))

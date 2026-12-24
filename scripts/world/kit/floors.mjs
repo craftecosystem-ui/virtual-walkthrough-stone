@@ -13,6 +13,8 @@ export function floor(c, outer, holes, y, mat, up = 1, slabs = false) {
   for (const p of pts) { c.p.push(p.x, y, p.y); c.n.push(0, up, 0); c.m.push(mat); if (M) { M.of.push(id); M.uv.push((p.x - x0) * k, (z1 - p.y) * k); M.tan.push(1, 0, 0); M.orn.push(0, 0, -1, 1) } }
   for (const [a, b, d] of ShapeUtils.triangulateShape(o, h)) { const p = pts[a], q = pts[b], r = pts[d], s = (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x); if (Math.abs(s) < 1e-9) continue; (s < 0) === (up > 0) ? c.i.push(base + a, base + b, base + d) : c.i.push(base + a, base + d, base + b) }
 }
+/** Stones let into one another in one plane: under each piece the floor is left out, so that no two lie in one place. pieces: { p: corners, mat, slabs, in: pieces inside it }. */
+export function inlaid(c, outer, y, mat, pieces, slabs = false) { floor(c, outer, pieces.map((q) => q.p), y, mat, 1, slabs); for (const q of pieces) inlaid(c, q.p, y, q.mat, q.in ?? [], q.slabs ?? false) }
 /** Sheet 16: slabs laid in rows from west to east, worn by feet. The sheet does not repeat upwards, so the floor is cut where one sheet's rows end and the next begin. */
 const SLABS = 16, WIDE = 6.4
 function slabbed(c, outer, holes, y, mat, sheet) {

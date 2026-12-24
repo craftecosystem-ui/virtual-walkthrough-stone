@@ -26,7 +26,7 @@ const io = new NodeIO().registerExtensions([EXTMeshoptCompression, EXTTextureWeb
 const PROPS = { namaqualand_boulder_02: [1800, 512], namaqualand_boulder_03: [2200, 512], namaqualand_boulder_04: [2200, 512], namaqualand_cliff_01: [6000, 1024], namaqualand_cliff_02: [12000, 1024], quiver_tree_02: [9000, 512], fern_02: [0, 512, 3, true], searsia_lucida: [0, 512, 6, true], wild_rooibos_bush: [0, 512, 3, true] }
 const out = {}
 if (!src) for (const [n, o] of Object.entries(JSON.parse(fs.readFileSync(path.join(OUT, 'scatter.json'), 'utf8')))) if (PROPS[n]) out[n] = { ...o, at: { out: [], well: [], cleft: [] } }
-else for (const f of fs.readdirSync(OUT)) if (f.startsWith('prop-') && ![...Object.keys(PROPS), 'tussock'].some((n) => f.startsWith(`prop-${n}.`))) fs.rmSync(path.join(OUT, f))
+else for (const f of fs.readdirSync(OUT)) if (f.startsWith('prop-') && ![...Object.keys(PROPS), 'tussock', 'sledge'].some((n) => f.startsWith(`prop-${n}.`))) fs.rmSync(path.join(OUT, f))
 await Promise.all(Object.entries(src ? PROPS : {}).map(async ([name, [tris, px, pick, plant]]) => {
   const dir = path.join(src, name), doc = await io.read(path.join(dir, `${name}_1k.gltf`)), root = doc.getRoot(); doc.setLogger(new Logger(Logger.Verbosity.ERROR))
   if (pick !== undefined) { const keep = root.listMeshes()[pick]; for (const n of root.listNodes()) if (n.getMesh() && n.getMesh() !== keep) n.dispose(); else n.setTranslation([0, 0, 0]) }
@@ -200,5 +200,8 @@ for (let z = P.CLEFT.z1 + 6; z < P.CLEFT.z0 - 3; z += 0.75) { const s = rnd() < 
 // the terrace on the shoulder: low plants in the joints, thicker towards its edge and clear of the ways, of the kiosk and of what stands there
 { const T = P.RIM, K = [(T.x0 + T.x1) / 2, T.z1 - 5], keep = [[...K, 4.6], ...P.STAIRS.filter((s) => s.b === 'rim').map((s) => [...s.c, 3.1]), ...P.SLOTS.filter((s) => s.zone === 'rim').map((s) => [s.x, s.z, 1.2]), ...P.BENCHES.filter((b) => b.zone === 'rim').map((b) => [b.x, b.z, 1.5])]
   for (let k = 0; k < 420; k++) { const x = T.x0 + 0.25 + (T.x1 - T.x0 - 0.5) * rnd(), z = T.z0 + 0.25 + (T.z1 - T.z0 - 0.5) * rnd(), side = Math.min(x - T.x0, T.x1 - x, z - T.z0, T.z1 - z), s = rnd(), t = rnd(); if (rnd() > Math.max(0.12, 1 - side / 2.2) || keep.some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) continue; if (k % 2) { put('tussock', 'out', x, T.y - 0.03, z, 0.5 + 0.6 * t); continue } put(s < 0.7 ? 'wild_rooibos_bush' : 'searsia_lucida', 'out', x, T.y - 0.05, z, s < 0.7 ? 0.3 + 0.5 * t : 0.25 + 0.3 * t) } }
+// the sledge in the Quarry (sledge.mjs) under its block, and in the tree beds of the open courts a thicket each, as wide as the plan's tree. Nothing here takes a number from rnd() before all others have theirs
+{ const f = fs.readdirSync(OUT).find((q) => q.startsWith('prop-sledge.')), G = P.SLEDGE; if (!f) throw new Error('no sledge: run scripts/world/sledge.mjs first'); out.sledge = { file: f, plant: false, r: 4.02, at: { quarry: [G.c[0], 0, G.c[1], 1, +G.turn.toFixed(3), 0, 1] } }
+  for (const [k, t] of P.TREES.entries()) { const s = +(t.r * 1.15 / out.searsia_lucida.r).toFixed(3); for (const [i, [a, b]] of [[1, 0], [0.72, 2.4]].entries()) (out.searsia_lucida.at.courts ??= []).push(+(t.x + 0.18 * i).toFixed(3), 0.12, +(t.z - 0.12 * i).toFixed(3), +(s * a).toFixed(3), +((k * 1.9 + b) % 6.283).toFixed(3), 0, 0.95) } }
 fs.writeFileSync(path.join(OUT, 'scatter.json'), JSON.stringify(out))
 for (const [n, o] of Object.entries(out)) console.log(n.padEnd(24), Object.entries(o.at).map(([k, v]) => `${k} ${v.length / 7}`).join('  '))

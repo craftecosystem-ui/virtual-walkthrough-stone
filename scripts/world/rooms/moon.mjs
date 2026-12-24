@@ -8,13 +8,21 @@ import { round, run, worn } from '../kit/lines.mjs'
 import { court, frames, medal, rock } from '../kit/open.mjs'
 import { vine } from '../kit/scans.mjs'
 import { frame, reveal, screen } from '../kit/screens.mjs'
-import { limestone, marble, paving } from '../kit/stone.mjs'
+import { basalt, inlay, limestone, marble, paving } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
 
 const [cx, cz] = P.CH, J = P.JALI, mat = limestone, TOP = 7.9, HIGH = 9.4, ROW = { y0: J.y0, y1: J.y1, eave: 6.75 }
 export function carve(Z) {
   const c = Z.moon.mapped(), on = (r, a) => [cx + r * Math.sin((a * Math.PI) / 180), cz - r * Math.cos((a * Math.PI) / 180)], R = P.HALL.r + 3
-  const { W } = court(c, 'moon', { y1: HIGH, piece: 3.35, stone: marble, line: paving, bench: mat, marks: P.JALIS.filter((j) => j.az < 0).map((j) => ({ at: on(R, j.az), w: 2 * J.half + 0.5, jali: j })) })
+  // before the screens lies a month: a field for each of fourteen nights, and in it the moon as it stands then, from the first thin sickle to the full one and back
+  const arc = (r, a0, a1, n) => [...Array(n + 1)].map((_, i) => on(r, a0 + ((a1 - a0) * i) / n)), field = (r0, r1, a0, a1, n = 5) => [...arc(r0, a0, a1, n), ...arc(r1, a1, a0, n)], NIGHTS = 14, FROM = -47, STEP = -86 / NIGHTS
+  const nights = [...Array(NIGHTS)].map((_, k) => {
+    const a = FROM + STEP * (k + 0.5), M = 33.95, m = on(M, a), t = [Math.cos((a * Math.PI) / 180), Math.sin((a * Math.PI) / 180)], u = [t[1], -t[0]], disc = (r, n = 48) => [...Array(n)].map((_, i) => { const q = (i / n) * 2 * Math.PI, x = r * Math.sin(q), z = r * Math.cos(q); return [m[0] + t[0] * x + u[0] * z, m[1] + t[1] * x + u[1] * z] })
+    // the lit part: one half of the edge, and back along the line between day and night, an ellipse
+    const phase = (k + 0.5) / NIGHTS, grow = phase < 0.5, e = -Math.cos(phase * 2 * Math.PI), r = 1.02, lit = [...Array(49)].map((_, i) => { const q = (i / 24) * Math.PI, z = r * Math.cos(q), x = i <= 24 ? r * Math.sin(q) : -e * r * Math.abs(Math.sin(q)); return [m[0] + (grow ? 1 : -1) * t[0] * x + u[0] * z, m[1] + (grow ? 1 : -1) * t[1] * x + u[1] * z] }).slice(0, 48)
+    const g = (0.13 / M) * (180 / Math.PI); return { p: field(31.35, 36.35, a + STEP / 2 + g, a - STEP / 2 - g), mat: marble, slabs: true, in: [{ p: disc(1.36), mat: limestone, in: [{ p: disc(1.2), mat: basalt, in: [{ p: lit, mat: inlay }] }] }] }
+  })
+  const { W } = court(c, 'moon', { inlays: [{ p: field(31.1, 36.6, FROM + 0.4, FROM - 86 - 0.4, 60), mat: limestone, slabs: true, in: nights }], y1: HIGH, piece: 3.35, stone: marble, line: paving, bench: mat, marks: P.JALIS.filter((j) => j.az < 0).map((j) => ({ at: on(R, j.az), w: 2 * J.half + 0.5, jali: j })) })
   const drum = (f) => Math.hypot(f.mid[0] - cx, f.mid[1] - cz) < R + 1.5, outer = (f) => !drum(f), n = W.pieces.length
   /* the drum: a smooth foot, screens from post to post, a beam and one long eave over all of them */
   W.around(c, worn([[0, -0.03], [0.26, -0.03], [0.26, 0.36], [0.2, 0.42], [0.2, 0.98], [0.26, 1.04], [0.26, 1.16], [0.12, 1.26], [0, 1.28]], 0.022, 1), { only: drum, mat, step: 1, rough: 0.012, band: { name: 'creeper', y0: 0.5, y1: 0.9, raise: 0 } })

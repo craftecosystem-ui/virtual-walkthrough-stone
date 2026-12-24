@@ -386,12 +386,12 @@ export const PROP_VS = /* glsl */ `${HEAD}in vec3 position;in vec3 normal;in vec
 void main(){vec3 p=(uBase*vec4(position,1.)).xyz,n=normalize(mat3(uBase)*normal);float c=cos(aB.x),s=sin(aB.x),a=cos(aB.y),b=sin(aB.y);mat3 R=mat3(c,0.,-s,0.,1.,0.,s,0.,c)*mat3(1.,0.,0.,0.,a,b,0.,-b,a);p=R*p*aA.w;vN=R*n;if(uPlant>.5){float w=max(p.y,0.);p.xz+=vec2(sin(uTime*1.7+aA.x+p.y*2.),cos(uTime*1.3+aA.z))*.018*w;}vH=p.y;vW=p+aA.xyz;vU=uv;vT=aB.z;gl_Position=uVP*vec4(vW,1.);}`
 export const PROP_FS = /* glsl */ `${HEAD}in vec3 vW;in vec3 vN;in vec2 vU;in float vT;in float vH;out vec4 o;
 ${LIGHT}
-uniform vec3 cameraPosition;uniform sampler2D uMap;uniform sampler2D uNrm;uniform float uPlant;uniform float uOpen;uniform vec3 uTint;
+uniform vec3 cameraPosition;uniform sampler2D uMap;uniform sampler2D uNrm;uniform float uPlant;uniform float uRaw;uniform float uOpen;uniform vec3 uTint;
 void main(){vec4 t=texture(uMap,vU);if(uPlant>.5){float w=max(fwidth(t.a),.001);if(t.a<.42+.0*w)discard;}
 vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;vec3 gN=normalize(vN)*(uPlant>.5&&!gl_FrontFacing?-1.:1.),N=gN;
 vec3 m=texture(uNrm,vU).xyz*2.-1.;vec3 q0=dFdx(vW),q1=dFdy(vW);vec2 s0=dFdx(vU),s1=dFdy(vU);vec3 a=cross(q1,gN),c=cross(gN,q0),T=a*s0.x+c*s1.x,B=a*s0.y+c*s1.y;float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12));N=normalize(T*k*m.x+B*k*m.y+gN*m.z);
 vec3 A=pow(t.rgb,vec3(2.2))*uTint*vT;
-if(uPlant<.5)A=mix(A,pow(dot(pow(t.rgb,vec3(2.2)),vec3(.3,.55,.15))/.105,.85)*(uOpen>.9?mix(vec3(.225,.135,.095),vec3(.255,.172,.128),smoothstep(.3,.8,gN.y)):vec3(.235,.128,.084))*vT,.80); // boulders scanned on the other side of the sea lie here among the mountain's own: its colours, their grain
+if(uPlant<.5&&uRaw<.5)A=mix(A,pow(dot(pow(t.rgb,vec3(2.2)),vec3(.3,.55,.15))/.105,.85)*(uOpen>.9?mix(vec3(.225,.135,.095),vec3(.255,.172,.128),smoothstep(.3,.8,gN.y)):vec3(.235,.128,.084))*vT,.80); // boulders scanned on the other side of the sea lie here among the mountain's own: its colours, their grain
 if(uPlant>.5)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,.62)*.8;float wet=max(wetness(vW),uRain*uOpen*.8);A*=mix(1.,uPlant<.5?.5:.75,wet);
 float gr=mix(.45,1.,smoothstep(-.1,.7,vH)),op=uOpen*gr*(.62+.38*N.y);vec3 E=uSky*op+(uSunCol*SUN_D.y+uGoldCol*SUN_G.y)*.16*uOpen*vec3(1.,.78,.6)*(1.-.4*N.y);
 float d=uW.x+uW.z>.01?shadowOf(uMapD,uShD,vW,gN,uPlant>.5?normalize(gN+SUN_D*1.5):SUN_D):0.,g=uW.y>.01?shadowOf(uMapG,uShG,vW,gN,uPlant>.5?normalize(gN+SUN_G*1.5):SUN_G):0.;

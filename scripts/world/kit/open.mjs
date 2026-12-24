@@ -5,14 +5,14 @@ import * as P from '../../../src/stone/world/plan.ts'
 import { Bays, before } from './bays.mjs'
 import { benches } from './benches.mjs'
 import { doorFrame } from './doors.mjs'
-import { floor } from './floors.mjs'
+import { floor, inlaid } from './floors.mjs'
 import { run, Way, worn } from './lines.mjs'
 import { lamp } from './pillars.mjs'
 import { crag } from './rock.mjs'
 import { ashlar, inlay, land, limestone, paving, sandstone } from './stone.mjs'
 
 const wide = (ring) => ring.reduce((s, a, i) => { const b = ring[(i + 1) % ring.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0)
-export function court(c, zone, { y1 = 10, piece = 3.2, marks = [], bend = 14, stone = paving, rim = limestone, line = inlay, bench = undefined, ring: own = null, slabs = true, under = 0 } = {}) {
+export function court(c, zone, { y1 = 10, piece = 3.2, marks = [], bend = 14, stone = paving, rim = limestone, line = inlay, bench = undefined, ring: own = null, slabs = true, under = 0, inlays = [] } = {}) {
   const room = P.LAYOUT.rooms.find((r) => r.id === zone), out = outline(room.shape), ring = own ?? out.rings()[0], doors = P.LAYOUT.doors.filter((d) => d.a === zone || d.b === zone)
   const gaps = doors.map((d) => ({ p: d.p, q: d.q, w: d.w, y1: d.h, door: d })), W = new Bays({ ring, y0: 0, y1, gaps, marks, piece, bend })
   const water = P.WATERS.find((w) => w.zone === zone), trees = P.TREES.filter((t) => t.zone === zone), disc = (t, r) => [...Array(16)].map((_, k) => [t.x + r * Math.cos((k * Math.PI) / 8), t.z + r * Math.sin((k * Math.PI) / 8)])
@@ -24,7 +24,7 @@ export function court(c, zone, { y1 = 10, piece = 3.2, marks = [], bend = 14, st
   }
   // `under`: how far the floor goes on under walls that stand back from their line
   const edge = W.corners(), way = edge.map((p, i) => { const a = edge[(i + edge.length - 1) % edge.length], b = edge[(i + 1) % edge.length], n = [[a, p], [p, b]].map(([u, v]) => { const l = Math.hypot(v[0] - u[0], v[1] - u[1]); return [-(v[1] - u[1]) / l, (v[0] - u[0]) / l] }), k = under / Math.max(0.4, 1 + n[0][0] * n[1][0] + n[0][1] * n[1][1]); return [p[0] + (n[0][0] + n[1][0]) * k, p[1] + (n[0][1] + n[1][1]) * k] })
-  floor(c, edge, holes, 0, stone, 1, slabs); if (under) floor(c, way, [edge], -0.012, stone, 1, slabs)
+  floor(c, edge, [...holes, ...inlays.map((q) => q.p)], 0, stone, 1, slabs); for (const q of inlays) inlaid(c, q.p, 0, q.mat, q.in ?? [], q.slabs ?? false); if (under) floor(c, way, [edge], -0.012, stone, 1, slabs)
   for (const t of trees) { c.lathe(t.x, t.z, [[0.86, -0.02], [0.86, 0.2], [0.82, 0.27], [0.7, 0.27], [0.67, 0.2], [0.67, 0.05]], 16, rim, { flat: true }); floor(c, disc(t, 0.7), [], 0.14, land) }
   benches(c, zone, ...(bench === undefined ? [] : [bench])); P.lampsIn(zone).forEach((l) => lamp(c, l))
   const basin = water && outline(water.shape(-0.02))
