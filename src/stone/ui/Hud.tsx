@@ -9,7 +9,7 @@ import { MARKS } from '../world/marks'
 import { onMoment } from '../engine/events'
 import { findMark, foundMarks, onMarks } from '../games/marks'
 import { IconCamera, IconClose, IconFullscreen, IconFullscreenExit, IconHelp, IconInfo, IconMap, IconMore, IconReset, IconSoundOff, IconSoundOn, IconTour } from './icons'
-import { useHintHeight, useNameBox } from './column'
+import { useClearOfJump, useHintHeight, useNameBox } from './column'
 import { Keys } from './Frame'
 import { planShown } from './Map'
 import { AccountMenu, AtmosphereMenu, LanguageMenu, QualityMenu } from './Menus'
@@ -109,8 +109,9 @@ export function Prompt() {
   const show = way ? { title: t(way === 'up' ? 'stairs.up' : 'stairs.down'), act: null, icon: <IconStairs down={way === 'down'} />, go: takeStairs }
     : s ? { title: station(s.id).name, act: t(VERB[s.kind]), icon: <IconTodo />, go: () => openStation(s.id) }
       : labels && p && !p.held ? { title: work(p).title, act: touch ? t('prompt.tap') : null, icon: <IconInfo />, go: () => openPiece(p.id) } : null
+  const ref = useRef<HTMLButtonElement>(null); useClearOfJump(ref, !!show)
   return (
-    <div role="status" className="st-prompt">{show && <button type="button" className="ui-prompt ui-panel is-visible" aria-keyshortcuts={way ? 'E' : 'E Enter'} onClick={show.go}>
+    <div role="status" className="st-prompt">{show && <button ref={ref} type="button" className="ui-prompt ui-panel is-visible" aria-keyshortcuts={way ? 'E' : 'E Enter'} onClick={show.go}>
       <span className="ui-prompt__mark" aria-hidden="true">{show.icon}</span><span className="ui-prompt__title">{show.title}</span>
       {(show.act || !touch) && <><span className="ui-prompt__sep" aria-hidden="true">·</span><span className="ui-prompt__action">{show.act ? <>{show.act}{!touch && <kbd className="ui-kbd">E</kbd>}</> : <Keys text={t(way ? 'prompt.key' : 'prompt.press')} />}</span></>}
     </button>}</div>

@@ -7,9 +7,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import pp from 'puppeteer-core'
-import { LANGUAGES } from '../../src/stone/i18n/languages.ts'
+import { LANGUAGES as EVERY } from '../../src/stone/i18n/languages.ts'
 import { ZONES } from '../../src/stone/world/plan.ts'
-const [base = 'http://localhost:3000', out = 'out', only] = process.argv.slice(2), win = process.platform === 'win32', wait = (ms) => new Promise((k) => setTimeout(k, ms)); let bad = 0, looked = 0
+const [base = 'http://localhost:3000', out = 'out', only] = process.argv.slice(2), LANGUAGES = EVERY.filter((l) => !process.env.LANGS || process.env.LANGS.split(',').includes(l.id)) /* LANGS=ta,ur: only these */, win = process.platform === 'win32', wait = (ms) => new Promise((k) => setTimeout(k, ms)); let bad = 0, looked = 0
 fs.mkdirSync(out, { recursive: true })
 const b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, protocolTimeout: 900000, args: ['--enable-unsafe-swiftshader', '--mute-audio', '--no-sandbox'] })
 const PHONE = { deviceScaleFactor: 2, isMobile: true, hasTouch: true }
@@ -30,7 +30,7 @@ for (const [name, sizes, more, online] of ALL.filter(([n]) => !only || n === onl
     if (hints === 'closed') { await p.evaluate(() => document.querySelector('.ui-hint .ui-icon-btn').click()); await wait(900) }
     for (const l of LANGUAGES) {
       await p.evaluate(() => { if (!document.querySelector('.ui-tongues')) document.querySelector('.ui-lang button').click() }); await p.waitForSelector('.ui-tongues', { visible: false })
-      await p.evaluate((n) => document.querySelectorAll('.ui-tongues__one')[n].click(), LANGUAGES.indexOf(l)); await p.waitForFunction((t) => document.documentElement.lang === t, { timeout: 60000, polling: 50 }, l.tag); await p.evaluate(() => document.fonts.ready); await wait(150)
+      await p.evaluate((n) => document.querySelectorAll('.ui-tongues__one')[n].click(), EVERY.indexOf(l)); await p.waitForFunction((t) => document.documentElement.lang === t, { timeout: 60000, polling: 50 }, l.tag); await p.evaluate(() => document.fonts.ready); await wait(150)
       for (const [w, h] of sizes) {
         await p.setViewport({ width: w, height: h, ...more }); await wait(200)
         const r = await p.evaluate(async (hints, zones) => {
@@ -48,7 +48,7 @@ for (const [name, sizes, more, online] of ALL.filter(([n]) => !only || n === onl
             if (hints === 'open' && !all.some(([a]) => a === 'the hints')) wrong.add('the hints are gone')
           }
           const joy = document.querySelector('.ui-joy')?.getBoundingClientRect(), map = document.querySelector('.ui-map__toggle, .ui-map__card')?.getBoundingClientRect(); if (joy && map && joy.left + joy.width / 2 > W / 2 === map.left + map.width / 2 > W / 2) wrong.add('joystick and map stand on one side')
-          st.setState({ zone: worst[1] }); await turn(); return { wrong: [...wrong], n, worst }
+          st.setState({ zone: worst[1], near: long }); await turn(); return { wrong: [...wrong], n, worst }
         }, hints, ZONES.map((z) => z.id))
         looked += r.n; const what = `${name} ${w}x${h} ${l.id} hints ${hints}`; if (r.wrong.length) { bad++; console.log('WRONG', what, `${r.wrong.length}:`, r.wrong.slice(0, 5).join('; ')) } else console.log('ok   ', what, `${r.n} rooms, tallest name ${r.worst.join(' ')}`)
         if (r.wrong.length || ['en', 'hi', 'ta', 'ur'].includes(l.id)) await p.screenshot({ path: path.join(out, `apart-${name.replaceAll(' ', '-')}-${w}x${h}-${l.id}-${hints}.jpg`), type: 'jpeg', quality: 80 })

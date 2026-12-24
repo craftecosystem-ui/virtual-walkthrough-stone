@@ -30,3 +30,16 @@ export function useHintHeight(ref: RefObject<HTMLElement | null>, shown: boolean
     return () => { seen.disconnect(); st.style.removeProperty('--hint-h') }
   }, [ref, shown])
 }
+/** On a phone a long title may reach down to the button for the jump: then the label is told to stay beside it. */
+export function useClearOfJump(ref: RefObject<HTMLElement | null>, shown: boolean) {
+  useLayoutEffect(() => {
+    const el = ref.current, st = el?.closest<HTMLElement>('.st'); if (!el || !st || !shown) return
+    const place = () => {
+      delete el.dataset.tight; const hop = innerWidth <= 640 ? st.querySelector('.st-hop')?.getBoundingClientRect() : null; if (!hop?.width) return
+      const r = el.getBoundingClientRect(); if (r.bottom > hop.top - GAP && r.top < hop.bottom && r.right > hop.left - GAP && r.left < hop.right + GAP) el.dataset.tight = ''
+    }
+    // it moves when the name or the hints above it change (their numbers stand in the style of .st), and grows with its own words
+    const seen = new ResizeObserver(place), moved = new MutationObserver(place); seen.observe(el); moved.observe(st, { attributes: true, attributeFilter: ['style'] }); addEventListener('resize', place); place()
+    return () => { seen.disconnect(); moved.disconnect(); removeEventListener('resize', place) }
+  }, [ref, shown])
+}
