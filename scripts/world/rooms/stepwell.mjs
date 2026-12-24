@@ -116,7 +116,7 @@ function tiers(c) {
     const meet = (g, last) => { const l = P.CROSSINGS.filter((x) => x.tier === t).flatMap((x) => { const on = x.top.map((p) => [(p[0] - g.a[0]) * g.T[0] + (p[1] - g.a[1]) * g.T[1], (p[0] - g.a[0]) * g.F[0] + (p[1] - g.a[1]) * g.F[1]]).filter(([e, d]) => Math.abs(d) < 0.3 && e > -0.1 && e < g.l + 0.1).map(([e]) => (last ? g.l - e : e)); return on.length > 1 ? [(Math.min(...on) + Math.max(...on)) / 2] : [] }); return l.length ? Math.min(...l) : 0 }
     const own = t === 0 || t === 2, hard = finer((own ? wall.map(([d, y, p, q]) => [y > y1 - 0.87 && y < y1 - 0.45 && d < 0.03 ? d - 0.026 : d, y, p, q]) : wall), y1 - 0.85, y1 - 0.47, own ? 0.035 : 0.1).map(([d, y, p, q]) => [d, y, d < 0.012 ? p * 0.2 : p, q]) // what lies back in the wall is not knocked about: only what stands forward gets the blows
     const a = cheek + meet(all.legs[1], false), b = cheek + meet(all.legs.at(-2), true); run(c, all, wall, { ...how, from: a + (a > cheek ? 0.03 : 0), to: all.long - b - (b > cheek ? 0.03 : 0), step: 0.4 })
-    for (const [k, [from, to]] of [[0, a], [all.long - b, all.long]].entries()) run(c, all, hard, { ...how, from, to, step: wet ? 0.3 : own ? 0.032 : 0.07, rough: 0.024, thin: own ? 0.0025 : 0.004, seed: t * 2 + k + 20, band: own ? { ...how.band, name: k === (t ? 0 : 1) ? 'stair-a' : 'stair-b', at: 0.7 * k + 0.45 * t, raise: 1 } : { ...how.band, at: 0.7 * k + 0.4 * t, raise: 1 } })
+    for (const [k, [from, to]] of [[0, a], [all.long - b, all.long]].entries()) run(c, all, hard, { ...how, from, to, step: wet ? 0.3 : own ? 0.032 : 0.07, rough: 0.024, flakes: true, thin: own ? 0.0025 : 0.004, seed: t * 2 + k + 20, band: own ? { ...how.band, name: k === (t ? 0 : 1) ? 'stair-a' : 'stair-b', at: 0.7 * k + 0.45 * t, raise: 1 } : { ...how.band, at: 0.7 * k + 0.4 * t, raise: 1 } })
     // in the hollow between two flights somebody sits and looks at the water
     for (const [i, g] of way.legs.entries()) { const f = new Face(g.b, g.a), m = f.l / 2, wide = 0.7; if (f.l < 5) continue; const p = f.at(m, 0, 0.3); if (Math.abs(p[0]) < 4.4 && p[2] < C[1]) continue; nook(c, f, m, y0 + 0.62, wide, SEATED[(i * 3 + t * 5) % 8], wet ? basalt : limestone, i + t * 9) }
   }
@@ -162,7 +162,7 @@ const COMPANY = { 0: [['dancer-a', 'vishnu', 'dancer-b'], ['dancer-g', 'mother',
  * the side of its stair. Everything else is dressed stone, its corner worn and here and there a piece gone.
  */
 function beside(c, x, { line, big }, y0, y1, D, R, seed) {
-  const way = new Way([...line].reverse()), faces = [new Face(line[0], line[1]), new Face(line[1], line[2])], f = faces[big], e = 0.06, side = line[1][0] > 0 ? 1 : 0, mat = limestone, o = { mat, step: 0.09, rough: 0.016, seed, thin: 0.003 }
+  const way = new Way([...line].reverse()), faces = [new Face(line[0], line[1]), new Face(line[1], line[2])], f = faces[big], e = 0.06, side = line[1][0] > 0 ? 1 : 0, mat = limestone, o = { mat, step: 0.06, rough: 0.016, flakes: true, seed, thin: 0.003 }
   run(c, way, worn([[0, y0], [0.08, y0], [0.08, y0 + 0.21], [0.03, y0 + 0.28], [0, y0 + 0.31]], 0.02, 1), { ...o, rough: 0.022 })
   run(c, way, worn([[0, y1 - 1.46], [0.035, y1 - 1.43], [0.035, y1 - 1.38], [0.075, y1 - 1.34], [0.075, y1 - 1.27], [0, y1 - 1.25]], 0.012, 1), o)
   run(c, way, finer(worn([[0, y1 - 0.45], [0.055, y1 - 0.43], [0.055, y1 - 0.245], [0.09, y1 - 0.2], [0.09, y1 - 0.04], [0, y1]], 0.016, 2), y1 - 0.415, y1 - 0.255, 0.04), { ...o, step: 0.05, rough: 0.02, band: { name: 'creeper', y0: y1 - 0.42, y1: y1 - 0.25, at: seed * 0.31, raise: 0.8 } })

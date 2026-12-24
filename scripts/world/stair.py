@@ -2,8 +2,8 @@
 The creeper on the walls beside the great stair of the Descent, seen from a step away: a thick stem in waves, from every wave a shoot that rolls up, along it leaves with their veins, in its eye a
 flower, a bud or a leaf, no two rolls alike. Cut deep, with a clear ground between. Drawn here, with the tools of the pond at night (pond.py), after the foliage bands of the queen's stepwell at
 Patan in kind; no work is copied and no scan lies under it.
-  python scripts/world/stair.py <out folder> [points to a side, default 1024] [only these, 45]
-45 two bands, 1.60 x 0.39 m each, one over the other: the lower for one side of the stair, the upper for the other. Each goes on without end.
+  python scripts/world/stair.py <out folder> [points to a side, default 1024] [only these, 49]
+49 two bands, 1.60 x 0.39 m each, one over the other: the lower for one side of the stair, the upper for the other. Each goes on without end.
 """
 import os, sys
 import numpy as np
@@ -47,4 +47,4 @@ def band(nx, ny, seed, turn, eyes, way):
     H = dressed(s, seed + 1); out = H[:, pad:pad + nx].copy(); m = pad // 2; f = ss(0, 1, (np.arange(m) + .5) / m); out[:, nx - m:] = out[:, nx - m:] * (1 - f) + H[:, pad - m:pad] * f; return out # its end runs into its beginning
 def sheet(n):
     N = n * OVER; H = np.vstack([band(N, N // 2, 451, 0, ('open', 'bud', 'half', 'leaf'), 1), band(N, N // 2, 467, 1, ('half', 'leaf', 'bud', 'open'), -1)]); return H.reshape(n, OVER, n, OVER).mean((1, 3))[::-1].astype('float32'), L / n, 2 * B / n
-if __name__ == '__main__': os.makedirs(sys.argv[1], exist_ok=True); write(sys.argv[1], 45, *sheet(int(sys.argv[2]) if len(sys.argv) > 2 else 1024))
+if __name__ == '__main__': os.makedirs(sys.argv[1], exist_ok=True); write(sys.argv[1], 49, *sheet(int(sys.argv[2]) if len(sys.argv) > 2 else 1024))

@@ -19,7 +19,7 @@ const [cx, cz] = P.CH, J = P.JALI, mat = limestone, TOP = 7.9, HIGH = 9.4, ROW =
  * to the full; else one of twelve broad ones, 1.47 x 0.95 m. y0: its foot; w: how wide it is made; `mirror`: turned round, for a broad one that comes a second time.
  */
 function pond(c, f, q, y0, w, k, { tall = true, mirror = false, deep = 0.055, fine = 0.022, mat } = {}) {
-  const sheet = tall ? 38 + Math.floor(k / 3) : 43 + Math.floor(k / 6), [U0, V0, U1, V1] = tall ? [(k % 3) / 3, 0, (k % 3 + 1) / 3, 1] : [(k % 2) / 2, Math.floor((k % 6) / 2) / 3, (k % 2 + 1) / 2, (Math.floor((k % 6) / 2) + 1) / 3], z = w / (tall ? 0.94 : 1.47), h = z * (tall ? 3.4 : 0.95), a = q - w / 2, b = q + w / 2, y1 = y0 + h
+  const sheet = tall ? 50 + Math.floor(k / 3) : 55 + Math.floor(k / 6), [U0, V0, U1, V1] = tall ? [(k % 3) / 3, 0, (k % 3 + 1) / 3, 1] : [(k % 2) / 2, Math.floor((k % 6) / 2) / 3, (k % 2 + 1) / 2, (Math.floor((k % 6) / 2) + 1) / 3], z = w / (tall ? 0.94 : 1.47), h = z * (tall ? 3.4 : 0.95), a = q - w / 2, b = q + w / 2, y1 = y0 + h
   const nu = Math.round(w / fine), nv = Math.round(h / fine), u = (i) => { const t = 0.004 + (0.992 * i) / nu; return U0 + (U1 - U0) * (mirror ? 1 - t : t) }, v = (j) => V0 + (V1 - V0) * (0.002 + (0.996 * j) / nv), edge = (i, j) => i === 0 || j === 0 || i === nu || j === nv
   f.hole(a, y0, b, y1); c.patch((_, __, i, j) => f.at(a + (w * i) / nu, y0 + (h * j) / nv, -deep + (edge(i, j) ? 0 : proud(sheet, u(i), v(j), fine * 0.45) * z)), nu, nv, mat, { thin: 0.0035, orn: (i, j) => [u(i), v(j), sheet, mirror ? -1 : 1] })
   for (const [p, s] of [[[a, y0], [a, y1]], [[b, y1], [b, y0]], [[b, y0], [a, y0]], [[a, y1], [b, y1]]]) c.quad(f.at(...p, 0), f.at(...p, -deep), f.at(...s, -deep), f.at(...s, 0), mat)
@@ -33,8 +33,10 @@ function rim(c, f, x0, y0, x1, y1, seed, mat) {
   const C = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], m = LINE.length - 1
   for (let k = 0; k < 4; k++) {
     const [A, B] = [C[k], C[(k + 1) % 4]], l = Math.hypot(B[0] - A[0], B[1] - A[1]), T = [(B[0] - A[0]) / l, (B[1] - A[1]) / l], I = [-T[1], T[0]], n = Math.round(l / 0.08), id = seed * 17 + k * 5.3
-    const blow = (t, j) => { const y = A[1] + T[1] * t, low = y < 2.3 ? 1.5 : 1, g = t / 0.27 + hash(id) * 3, cell = Math.floor(g), deep = hash(cell * 3.7 + id + (j < m / 2 ? 0 : 40)) > 0.86 - 0.08 * low ? Math.sin(Math.PI * (g - cell)) * (0.010 + 0.014 * hash(cell * 5.1 + id)) : 0; return low * (0.0022 * (1 + Math.sin(t * 4.1 + id) * 0.6 + Math.sin(t * 11.3 + j) * 0.4) + deep) }
-    c.patch((_, __, i, j) => { const [d, o, nd, no] = LINE[j], t = o + ((l - 2 * o) * i) / n, e = i === 0 || i === n || j === 0 || j === m ? 0 : blow(t, j) * Math.max(0, nd), w = o - no * e; return f.at(A[0] + T[0] * t + I[0] * w, A[1] + T[1] * t + I[1] * w, d - nd * e) }, n, m, mat, { thin: 0.0035, normal: (_, j) => { const [, , nd, no] = LINE[j]; return [f.F[0] * nd + f.R[0] * I[0] * no, I[1] * no, f.F[1] * nd + f.R[1] * I[0] * no] } })
+    // the whole surface rubbed a little; and from the outer edge, all its rows together, here and there a piece gone
+    const rubbed = (t) => (A[1] + T[1] * t < 2.3 ? 1.5 : 1) * 0.0022 * (1 + Math.sin(t * 4.1 + id) * 0.6 + Math.sin(t * 11.3) * 0.4)
+    const flake = (t) => { const g = t / 0.27 + hash(id) * 3, cell = Math.floor(g); return hash(cell * 3.7 + id) > (A[1] + T[1] * t < 2.3 ? 0.74 : 0.86) ? Math.sin(Math.PI * (g - cell)) ** 0.8 * (0.010 + 0.016 * hash(cell * 5.1 + id)) : 0 }
+    c.patch((_, __, i, j) => { const [d, o, nd, no] = LINE[j], t = o + ((l - 2 * o) * i) / n, still = i === 0 || i === n || j === 0 || j === m, e = still ? 0 : rubbed(t) * Math.max(0, nd), gone = still || o > 0.03 ? 0 : flake(t), w = o - no * e + gone * 0.7; return f.at(A[0] + T[0] * t + I[0] * w, A[1] + T[1] * t + I[1] * w, d - nd * e - gone) }, n, m, mat, { thin: 0.0035, normal: (_, j) => { const [, , nd, no] = LINE[j]; return [f.F[0] * nd + f.R[0] * I[0] * no, I[1] * no, f.F[1] * nd + f.R[1] * I[0] * no] } })
   }
 }
 /** The great lotus. Where it is wider than its field it stands before the frame, whole, on a drum of its own. */

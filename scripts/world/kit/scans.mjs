@@ -7,7 +7,7 @@ import { add } from './vec.mjs'
 const WHERE = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../data/scans/where.json'), 'utf8')), GROUND = 0.114
 export const STANDING_ONES = ['shiva', 'mother', 'dancer-a', 'harihara', 'vishnu', 'half', 'dancer-b', 'dancer-g'], SEATED = ['yogini', 'ganesha-h', 'uma', 'teacher', 'ganesha-j', 'earth', 'rahu', 'steles', 'nandi'], STORIES = ['departure', 'birth', 'rail', 'fight']
 /** Bands drawn for this museum, no scans: sheet, place on it, metres. Their ground lies at nought, and their edges are sharper than those of the scans. */
-const OWN = { 'stair-a': [45, 0, 0.006, 1, 0.494, 1.6, 0.39], 'stair-b': [45, 0, 0.506, 1, 0.994, 1.6, 0.39] }
+const OWN = { 'stair-a': [49, 0, 0.006, 1, 0.494, 1.6, 0.39], 'stair-b': [49, 0, 0.506, 1, 0.994, 1.6, 0.39] }
 let ready = false
 /** Sheet, place on it, size in metres, and how far the stone stands before its ground at a place of the sheet. The sheets are drawn when a height is first asked for, not when a room is only read in. */
 export const heightOf = (name) => { if (OWN[name]) { const [k, u0, v0, u1, v1, w, h] = OWN[name]; return { k, u0, v0, u1, v1, w, h, lift: (u, v, r = 0.02) => proud(k, u, v, r * 0.4) } } const q = WHERE[name]; if (!q) throw new Error(`no scan ${name}`); const [k, u0, v0, u1, v1, w, h] = q; return { k, u0, v0, u1, v1, w, h, lift: (u, v, r = 0.02) => { if (!ready) { drawn([8, 9, 10, 11, 12, 13]); ready = true } return Math.max(0, proud(k, u, v, r) + GROUND) } } }

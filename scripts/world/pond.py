@@ -2,16 +2,16 @@
 The pond at night, for the outer wall of the Court of the Moon. From field to field along the wall the moon grows from its first sickle to the full, in a ring of twenty-seven stars, one for each
 mansion it passes in a month; with it the white lilies open, which bloom only at night, and the lotuses, which love the sun, have shut. Among them swim the geese of the old friezes, full in
 the breast, their tails curled like creepers, a bud in the beak. Drawn here: no scan we may use shows a pond. The forms are those of the friezes and painted ceilings of old India; no work is copied.
-  python scripts/world/pond.py <out folder> [points to a side, default 1024] [only these, 38,43]
+  python scripts/world/pond.py <out folder> [points to a side, default 1024] [only these, 50,55]
 Writes relief-<k>.png and relief-<k>.u16 as cuts.py does, on the same scale of heights.
-38 to 42 three upright fields each, 0.94 x 3.40 m; 43 and 44 six broad ones each, 1.47 x 0.95 m, two beside one another, the first at the foot.
+50 to 54 three upright fields each, 0.94 x 3.40 m; 55 and 56 six broad ones each, 1.47 x 0.95 m, two beside one another, the first at the foot.
 """
 import sys, os
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 from scipy.spatial import cKDTree
-LOW, HIGH = -.12, .06; TAU = 2 * np.pi; OVER = 2; UP = np.pi / 2
+FIRST = 50; LOW, HIGH = -.12, .06; TAU = 2 * np.pi; OVER = 2; UP = np.pi / 2
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); rot = lambda a: np.array([np.cos(a), np.sin(a)])
 def curve(*p, n=160):
     """A smooth line through a few points."""
@@ -209,13 +209,13 @@ def dressed(s, seed):
 def cut(job): kind, k, nx, ny, seed = job; return dressed((upright if kind else broad)(k, nx, ny), seed)
 def sheet(k, n):
     """Points n x n, its first row the highest."""
-    N = n * OVER; c = [round(i * N / 3) for i in range(4)]; W, T = (2.82, 3.40) if k < 43 else (2.94, 2.85)
-    jobs = [(1, (k - 38) * 3 + i, c[i + 1] - c[i], N, k * 9 + i) for i in range(3)] if k < 43 else [(0, (k - 43) * 6 + i * 2 + j, N // 2, c[i + 1] - c[i], k * 9 + i * 2 + j) for i in range(3) for j in range(2)]
+    N = n * OVER; g = k - FIRST; seed = (g + 38) * 9; c = [round(i * N / 3) for i in range(4)]; W, T = (2.82, 3.40) if g < 5 else (2.94, 2.85)
+    jobs = [(1, g * 3 + i, c[i + 1] - c[i], N, seed + i) for i in range(3)] if g < 5 else [(0, (g - 5) * 6 + i * 2 + j, N // 2, c[i + 1] - c[i], seed + i * 2 + j) for i in range(3) for j in range(2)]
     if os.name == 'nt': f = [cut(j) for j in jobs]
     else: # several at a time; every field has its own seed, so the stone is the same either way
         from multiprocessing import Pool
         with Pool(min(4, os.cpu_count() or 1, len(jobs))) as p: f = p.map(cut, jobs, 1)
-    H = np.hstack(f) if k < 43 else np.vstack([np.hstack(f[i * 2:i * 2 + 2]) for i in range(3)]); return H.reshape(n, OVER, n, OVER).mean((1, 3))[::-1].astype('float32'), W / n, T / n
+    H = np.hstack(f) if g < 5 else np.vstack([np.hstack(f[i * 2:i * 2 + 2]) for i in range(3)]); return H.reshape(n, OVER, n, OVER).mean((1, 3))[::-1].astype('float32'), W / n, T / n
 def write(out, k, H, mx, my):
     n = len(H); a = np.zeros_like(H)
     for d in range(12):
@@ -227,4 +227,4 @@ def write(out, k, H, mx, my):
     (v.reshape(512, n // 512, 512, n // 512).mean((1, 3)) * 65535 + .5).astype('<u2').tofile(os.path.join(out, f'relief-{k}.u16')); print(k, 'heights', H.min().round(3), H.max().round(3), 'sky', ao.min().round(2), ao.mean().round(2), flush=True)
 if __name__ == '__main__':
     out = sys.argv[1]; n = int(sys.argv[2]) if len(sys.argv) > 2 else 1024; os.makedirs(out, exist_ok=True)
-    for k in (sys.argv[3].split(',') if len(sys.argv) > 3 else range(38, 45)): write(out, int(k), *sheet(int(k), n))
+    for k in (sys.argv[3].split(',') if len(sys.argv) > 3 else range(FIRST, FIRST + 7)): write(out, int(k), *sheet(int(k), n))
