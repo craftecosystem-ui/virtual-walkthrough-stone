@@ -44,11 +44,13 @@ export function nearest({ g, lo, ext }: Own, [x, y, z]: number[], way: number[],
  * past a slab's lower edge, up behind it and out into the sky, and there a white point blinks. The very slabs along those lines stand here once more, two centimetres further back.
  */
 function slabsBehind({ g, lo, ext }: Own): Stones {
-  const FROM = 6.075, TO = 6.925, TOP = 7.6, BACK = 0.02, I = g.index!, P = g.getAttribute('position'), N = g.getAttribute('normal'), of = new Map<number, number>(), corners: Corner[] = [], index: number[] = [], up = (i: number) => lo[1]! + P.getY(i) * ext
-  const near = new Uint8Array(P.count); for (let i = 0; i < P.count; i++) { const y = up(i); if (y >= FROM && y <= TOP) near[i] = 1 } // few of the room's corners: the rest are passed over quickly
-  for (let t = 0; t < I.count; t += 3) {
-    if (!near[I.getX(t)] || !near[I.getX(t + 1)] || !near[I.getX(t + 2)]) continue
-    const v = [I.getX(t), I.getX(t + 1), I.getX(t + 2)], h = v.map(up), foot = Math.min(...h), head = Math.max(...h)
+  const FROM = 6.075, TO = 6.925, TOP = 7.6, BACK = 0.02, I = g.index!.array, P = g.getAttribute('position'), N = g.getAttribute('normal'), of = new Map<number, number>(), corners: Corner[] = [], index: number[] = [], up = (i: number) => lo[1]! + P.getY(i) * ext
+  // of its half a million corners few lie so high: they are told by their bare numbers, as the file has them, in a few thousandths of a second
+  const A = P.array, bare = P as unknown as THREE.InterleavedBufferAttribute, stride = bare.isInterleavedBufferAttribute ? bare.data.stride : 3, first = (bare.isInterleavedBufferAttribute ? bare.offset : 0) + 1, one = P.normalized ? THREE.MathUtils.normalize(1, A) : 1
+  const low = ((FROM - lo[1]!) / ext) * one, high = ((TOP - lo[1]!) / ext) * one, near = new Uint8Array(P.count); for (let i = 0, k = first; i < near.length; i++, k += stride) if (A[k]! >= low && A[k]! <= high) near[i] = 1
+  for (let t = 0; t < I.length; t += 3) {
+    if (!near[I[t]!] || !near[I[t + 1]!] || !near[I[t + 2]!]) continue
+    const v = [I[t]!, I[t + 1]!, I[t + 2]!], h = v.map(up), foot = Math.min(...h), head = Math.max(...h)
     if (foot > TO || head - foot < 0.12 || v.some((i) => Math.abs(N.getY(i)) > 0.02)) continue
     for (const i of v) {
       let k = of.get(i)
