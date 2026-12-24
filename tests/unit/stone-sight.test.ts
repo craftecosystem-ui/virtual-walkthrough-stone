@@ -54,3 +54,11 @@ test('rooms are fetched by how far one walks until they are missed, round the wa
   assert.ok(missed(works('court'), 'cleft', soon, () => 300)! > rank(works('hall'))!, 'works too far to show wait for the stone of all that is met before')
   const waits = (y?: number) => awaited(s, 1.5, 0.5, 'cleft', SEES, y); assert.deepEqual(waits(0), ['cleft']); assert.ok(waits().includes('star')); assert.ok(waits(40).includes('star'))
 })
+
+test('the pools that show are named with those of the places round, on floors at this height; an older table says nothing of them', () => {
+  const made = (pools?: string[]) => { const head = Buffer.from(JSON.stringify({ stone: 'x', rooms: ['a'], cells: 3, eye: true, pools })), n = 4 + head.length, size = pools ? 20 : 18, b = Buffer.alloc(n + 3 * size); b.writeUInt32LE(head.length); head.copy(b, 4)
+    ;[[0, 0, 0b01], [2, 0, 0b10], [0, 9, 0b10]].forEach(([x, y, wet], k) => { const o = n + k * size; b.writeInt16LE(x, o); b.writeInt16LE(y * 100, o + 4); b.writeUInt32LE(1, o + 6); b.writeUInt32LE(1, o + 14); if (pools) b.writeUInt16LE(wet, o + 18) }); return new Sight(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer) }
+  const s = made(['moat', 'dawn']), at = (y: number, m: number) => { const l = s.pools(0.5, y, 0.5, m); return l && [...l].join() }
+  assert.equal(at(1.66, 0.5), 'moat'); assert.equal(at(1.66, 3), 'moat,dawn'); assert.equal(at(10.66, 3), 'dawn'); assert.equal(at(6, 3), undefined); assert.equal(s.behind(0.5, 1.66, 0.5, 3).size, 0)
+  assert.equal(made().pools(0.5, 1.66, 0.5, 3), undefined)
+})
