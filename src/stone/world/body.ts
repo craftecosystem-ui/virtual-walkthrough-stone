@@ -43,6 +43,8 @@ export class Body {
   private air = 0
   private hung = 0
   private lastY = 0
+  private spot = new V()
+  private spent = 0
   private ask = 0
   private held = false
   private foot: 0 | 1 = 0
@@ -110,7 +112,9 @@ export class Body {
       p.y = swim ? Math.max(p.y, f) : f; if (!swim || f >= p.y - 0.01) v.y = hill && !swim ? 0 : Math.max(0, v.y); this.onFloor = true; this.air = 0
     } else { this.onFloor = false; this.air = swim ? 0 : this.air + h } // afloat is not falling
     // wedged between slopes too steep to stand on: whoever is not falling has something under them, and can push off from it
-    this.hung = !swim && !this.onFloor && Math.abs(p.y - this.lastY) < 0.4 * h ? this.hung + h : 0; this.lastY = p.y; if (this.hung > 0.3) { this.onFloor = true; this.air = 0; v.y = Math.max(0, v.y) }
+    // (and whoever only trembles between two boulders has not left a hand's breadth for longer than any jump hangs in the air)
+    if (swim || this.onFloor || p.distanceToSquared(this.spot) > 0.0144) { this.spot.copy(p); this.spent = 0 } else this.spent += h
+    this.hung = !swim && !this.onFloor && Math.abs(p.y - this.lastY) < 0.4 * h ? this.hung + h : 0; this.lastY = p.y; if (this.hung > 0.3 || this.spent > 0.6) { this.onFloor = true; this.air = 0; v.y = Math.max(0, v.y) }
     this.water()
     // hands: a ledge in front, not far above the head, with room to stand on it
     if (wall && len > 0.2 && (swim || !this.onFloor || this.ask > 0)) this.reach(a.x / len, a.z / len, swim)
