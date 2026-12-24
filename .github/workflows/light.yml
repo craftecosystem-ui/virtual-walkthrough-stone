@@ -4,6 +4,7 @@
 # "few" lights the rooms named in .github/light-rooms and pictures every room before and after;
 # "patch", with "few": lights the rooms named in .github/light-rooms by the corners of the run named in .github/light-gather, for a room that stumbled there;
 # "again-weigh" says what every room will weigh, from its layout alone;
+# "halves", with "few": every room in two slices at least, to try how they are put together;
 # "only" leaves the bake out and measures what is committed; "draft" bakes with few rays;
 # "again" bakes nothing and takes the light of the run named in .github/light-run, to look at a change of the shader alone;
 # "again-gather" gathers the parts that the run named in .github/light-gather baked, should that run have stumbled after the bake;
@@ -87,8 +88,11 @@ jobs:
       - id: sets
         run: |
           rooms="$(${{ contains(github.ref_name, 'whole') || contains(github.ref_name, 'sizes') }} || tr '\n' ' ' < .github/light-rooms)"
-          plan="$(npx tsx scripts/world/light.mjs $rooms --plan 75 ${{ contains(github.ref_name, 'sizes') && '--rays 0' || contains(github.ref_name, 'draft') && '--rays 48' || '' }} | tail -1)"
+          plan="$(npx tsx scripts/world/light.mjs $rooms --plan 75 ${{ contains(github.ref_name, 'halves') && '--least 2' || '' }} ${{ contains(github.ref_name, 'sizes') && '--rays 0' || contains(github.ref_name, 'draft') && '--rays 48' || '' }} | tail -1)"
           echo "$plan"; echo "points=$(jq -c .points <<< "$plan")" >> "$GITHUB_OUTPUT"; echo "joins=$(jq -c .joins <<< "$plan")" >> "$GITHUB_OUTPUT"
+      # the sheets of carving that the stone is raised by: every machine lays the same stone, and none need draw them again
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: sheets, path: scripts/out/relief, retention-days: 7 }
 
   points:
     needs: [corners, share]
@@ -117,6 +121,8 @@ jobs:
         run: gh run download "$(cat .github/light-gather)" -n corners -D corners
       - if: needs.corners.result == 'success' || contains(github.ref_name, 'patch')
         run: rm -f $(node -p "Object.values(require('./public/world/manifest.json').chunks).map((c) => 'public/world/' + c.file).join(' ')") && cp -R corners/. public/world/
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: sheets, path: scripts/out/relief }
       # "draft": few rays; "sizes": none, only how the rooms are laid out and what they weigh
       - run: npx tsx scripts/world/light.mjs ${{ matrix.of.room }} --texel 7 ${{ matrix.of.slice && format('--slice {0}', matrix.of.slice) || '' }} ${{ contains(github.ref_name, 'sizes') && '--rays 0' || contains(github.ref_name, 'draft') && '--rays 48' || '' }}
       - if: matrix.of.slice
@@ -161,6 +167,8 @@ jobs:
         run: rm -f $(node -p "Object.values(require('./public/world/manifest.json').chunks).map((c) => 'public/world/' + c.file).join(' ')") && cp -R corners/. public/world/
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { pattern: 'slice-${{ matrix.room }}-*', path: slices }
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: sheets, path: scripts/out/relief }
       - run: npx tsx scripts/world/light.mjs ${{ matrix.room }} --texel 7 --join slices ${{ contains(github.ref_name, 'sizes') && '--rays 0' || contains(github.ref_name, 'draft') && '--rays 48' || '' }}
       - run: |
           node -e "const fs=require('fs'),w='public/world/',m=JSON.parse(fs.readFileSync(w+'manifest.json'));fs.mkdirSync('part');fs.copyFileSync(w+'manifest.json','part/manifest.json');for(const r of Object.values(m.rooms))for(const f of r.files)fs.copyFileSync(w+f.file,'part/'+f.file)"
@@ -552,8 +560,10 @@ jobs:
         run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && rm -f public/world/*.glb public/world/hall* && git checkout -- $(git ls-files 'public/world/prop-*.glb') && cp -R ../baked/. public/world/
       - if: matrix.what == 'lots'
         run: npx tsx scripts/look/unseen.mjs out ${{ matrix.tier }} 100 77${{ matrix.part }}31
+      - if: matrix.what == 'layers' && contains(github.ref_name, 'bent')
+        run: npx tsx scripts/look/bent.mjs out ${{ matrix.tier }} 16 7${{ matrix.part }}31
       # what a picture is made of, here and in the museum that is live; then what each layer costs
-      - if: matrix.what == 'layers'
+      - if: matrix.what == 'layers' && !cancelled()
         run: |
           git worktree add ../live origin/main && ln -s "$PWD/node_modules" ../live/node_modules && cp scripts/look/passes.mjs scripts/look/browser.mjs ../live/scripts/look/
           npx tsx scripts/look/passes.mjs out/passes.json ${{ matrix.tier }}; (cd ../live && npx tsx scripts/look/passes.mjs "$GITHUB_WORKSPACE/out/passes-live.json" ${{ matrix.tier }})
