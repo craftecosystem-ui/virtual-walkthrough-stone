@@ -32,6 +32,9 @@ export function laid({ g, lo, ext }: Own, { corners, index }: Stones): { geometr
   return { geometry: out, at }
 }
 
+/** The number of coloured stone let into marble (scripts/world/kit/stone.mjs, MAT). */
+const INLAY = 8
+
 /** The room's corner nearest to a place among those that face within some twenty-five degrees of `way`; -1 where there is none within `reach` metres. */
 export function nearest({ g, lo, ext }: Own, [x, y, z]: number[], way: number[], reach = 1): number {
   const P = g.getAttribute('position'), N = g.getAttribute('normal'); let best = -1, least = reach * reach
@@ -64,6 +67,7 @@ function* slabsBehind({ g, lo, ext }: Own): Finding {
       index.push(k)
     }
   }
+  const kind = g.getAttribute('_surface') // which stone
   // the chains: upright, on the very face of the wall, a hand's breadth at most
   const walls = [[C1[0], C1[1], MARBLE.r1], [C1[0], C1[1], MARBLE.r0], [MARBLE.domeX, MARBLE.domeZ, MARBLE.domeR]] as const, at = (i: number) => [lo[0]! + P.getX(i) * ext, up(i), lo[2]! + P.getZ(i) * ext] as const, on = new Uint8Array(P.count), least = ((0.3 - lo[1]!) / ext) * one, most = ((6.5 - lo[1]!) / ext) * one
   for (let i = 0, k = first; i < on.length; i++, k += stride) { if (A[k]! >= least && A[k]! <= most) { const x = lo[0]! + (A[k - 1]! / one) * ext, z = lo[2]! + (A[k + 1]! / one) * ext; for (let w = 0; w < 3; w++) if (Math.abs(Math.hypot(x - walls[w]![0], z - walls[w]![1]) - walls[w]![2]) < 0.004) on[i] = w + 1 } if (i % 3e4 === 29999) yield }
@@ -72,6 +76,8 @@ function* slabsBehind({ g, lo, ext }: Own): Finding {
     const w = on[I[t]!]!; if (!w || on[I[t + 1]!] !== w || on[I[t + 2]!] !== w) continue
     const v = [I[t]!, I[t + 1]!, I[t + 2]!], p = v.map(at), h = p.map((q) => q[1]), foot = Math.min(...h), head = Math.max(...h); if (head - foot < 0.3 || v.some((i) => Math.abs(N.getY(i)) > 0.02)) continue
     const [cx, cz, far] = walls[w - 1]!, turn = p.map((q) => Math.atan2(q[0] - cx, cz - q[2])), from = Math.min(...turn), to = Math.max(...turn), wide = (to - from) * far; if (wide < 0.03 || wide > 0.09) continue
+    // only what is let in with coloured stone, and only its upright oblongs: a narrow slab beside a door, or a splinter of the stone over an arch, would show its band in the opening
+    if (!kind || v.some((i) => kind.getX(i) !== INLAY) || turn.some((q) => Math.min(q - from, to - q) * far > 0.003) || h.some((y) => Math.min(y - foot, head - y) > 0.003)) continue
     v.forEach((i, k) => {
       const a = turn[k]! + (turn[k]! - from < to - turn[k]! ? -0.03 : 0.03) / far, d = far + (w === 2 ? -BACK : BACK) // the inner wall is seen from without, the others from within
       index.push(corners.length); corners.push([cx + Math.sin(a) * d, h[k]! + (h[k]! - foot < head - h[k]! ? -0.02 : 0.02), cz - Math.cos(a) * d, i])
