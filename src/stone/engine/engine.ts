@@ -299,7 +299,7 @@ export class Engine {
     await this.raise(l.id as P.ZoneId); if (this.late.has(l.id as P.ZoneId)) throw new Error('its stone is not here')
     const u = this.stoneU.get(l.id)!, own = (s: string) => s.replace('#define MAPPED 0', '#define MAPPED 1').replace('#define SHEETS 0', `#define SHEETS ${l.sheeted ? 1 : 0}`), mat = (u: U) => raw(own(S.STONE_VS), own(S.STONE_FS), u), walls = this.chunks.filter((c) => c.zone === l.id), plain = this.chunks.find((c) => c.zone !== l.id && roomOf(c.zone) === l.id)
     const more = await l.load(this.gl, this.loader, (f) => this.rooms.take(f), u, mat); if (this.dead) return
-    const far = raw(own(S.STONE_VS), S.FIRST_FS, { ...u, ...more }, { colorWrite: false }), lit = mat({ ...u, ...more })
+    const far = raw(S.FIRST_VS, S.FIRST_FS, { ...u, ...more }, { colorWrite: false }), lit = mat({ ...u, ...more })
     for (const c of walls) for (const m of c.mesh.children) { const x = new THREE.Mesh((m as THREE.Mesh).geometry, far); x.matrixAutoUpdate = false; x.matrix.copy(m.matrixWorld); x.renderOrder = -5; x.frustumCulled = m.frustumCulled; m.userData.first = x; if (m.userData.patches) stroked(x, m.userData.patches, m as Strokes); l.first.add(x) }
     // the walls' own program is ready before they change over: a room with no pillars would else have the page wait for it
     const trial = new THREE.Group(); { const w = walls[0]?.mesh.children[0] as THREE.Mesh | undefined; if (w) { const t = new THREE.Mesh(w.geometry, lit); if (w.userData.patches) stroked(t, w.userData.patches); trial.add(t) } }

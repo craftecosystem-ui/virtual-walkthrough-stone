@@ -241,7 +241,7 @@ jobs:
 
   look:
     needs: bake
-    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'shade') && !contains(github.ref_name, 'lots') && !contains(github.ref_name, 'dark') && !contains(github.ref_name, 'fro') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'versus') && !contains(github.ref_name, 'where') && !contains(github.ref_name, 'unseen') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'sizes') && !contains(github.ref_name, 'few') && !contains(github.ref_name, 'places') && !contains(github.ref_name, 'weigh') && !contains(github.ref_name, 'steps') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'shade') && !contains(github.ref_name, 'layers') && !contains(github.ref_name, 'lots') && !contains(github.ref_name, 'dark') && !contains(github.ref_name, 'fro') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'versus') && !contains(github.ref_name, 'where') && !contains(github.ref_name, 'unseen') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'sizes') && !contains(github.ref_name, 'few') && !contains(github.ref_name, 'places') && !contains(github.ref_name, 'weigh') && !contains(github.ref_name, 'steps') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
     name: ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 90
@@ -531,19 +531,20 @@ jobs:
   # "lots": the same question as "unseen", asked of 300 places on each kind of machine, in shares short enough for one runner; "shade": what each part of the stone's shading costs, three times over
   lots:
     needs: bake
-    if: ${{ !cancelled() && needs.bake.result != 'failure' && (contains(github.ref_name, 'lots') || contains(github.ref_name, 'shade')) }}
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && (contains(github.ref_name, 'lots') || contains(github.ref_name, 'shade') || contains(github.ref_name, 'layers')) }}
     name: ${{ matrix.what }}, ${{ matrix.tier }}, ${{ matrix.part }}
     runs-on: macos-15
     timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
-        what: ["${{ contains(github.ref_name, 'shade') && 'shade' || 'lots' }}"]
-        tier: "${{ fromJSON(contains(github.ref_name, 'shade-low') && '[\"low\"]' || '[\"low\",\"medium\",\"high\"]') }}"
+        what: ["${{ contains(github.ref_name, 'layers') && 'layers' || contains(github.ref_name, 'shade') && 'shade' || 'lots' }}"]
+        tier: "${{ fromJSON((contains(github.ref_name, 'shade-low') || contains(github.ref_name, 'layers-low')) && '[\"low\"]' || '[\"low\",\"medium\",\"high\"]') }}"
         part: ["1", "2", "3"]
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome, LOAD_MS: '1500000' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 24, cache: npm }
       - run: npm ci && mkdir -p out
@@ -551,6 +552,8 @@ jobs:
         run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && rm -f public/world/*.glb public/world/hall* && git checkout -- $(git ls-files 'public/world/prop-*.glb') && cp -R ../baked/. public/world/
       - if: matrix.what == 'lots'
         run: npx tsx scripts/look/unseen.mjs out ${{ matrix.tier }} 100 77${{ matrix.part }}31
+      - if: matrix.what == 'layers'
+        run: npx tsx scripts/look/layers.mjs out/layers.json ${{ matrix.tier }}
       - if: matrix.what == 'shade'
         run: npx tsx scripts/look/shade.mjs out/shade.json ${{ matrix.tier }} ${{ contains(github.ref_name, 'shade-low') && 'court,ring,sanctum,hall' || 'court,ring,sanctum,hall,dawn,moon,nave,stepwell,rim,marble,upper' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
