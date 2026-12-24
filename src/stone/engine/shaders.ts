@@ -347,7 +347,7 @@ vec3 lampF=mix(vec3(dot(uLampCol,vec3(.3,.55,.15))),uLampCol,.46)*(.96+.04*sin(u
 vec3 skyC=uSky;if(uW.y>.01&&inNave(vW))skyC=mix(uSky,vec3(1.45,.93,.50)*dot(uSky,vec3(.3,.55,.15)),.85*uW.y); // the Nave's one window looks west: of an evening what comes in is the glow round the setting sun, not the blue overhead
 vec3 E=IS(11)?uSky*open*hemi:open*skyC*hemi*tilt+T*(bsky*skyC+L.y*.5*uSunCol+L.z*.5*uGoldCol)+mix(vec3(1.),T,.35)*0.;
 float rimK=IS(10)?smoothstep(112.,148.,max(abs(vW.x),max(vW.z-10.,-vW.z-75.))):0.;E=mix(E,uSky*open*hemi,rimK); // near ground hands over to the far survey
-if(back)E*=.5; // it looks into a cleft of the rock, not at the whole sky its front has
+if(back)E*=.65; // it looks into a cleft of the rock, not at the whole sky its front has; and no sun falls on it (below): beside a joint the sun's map leaks, and the joint would be a bright line
 
 #if PHOTO
 ivec2 rtP=ivec2(gl_FragCoord.xy);vec3 rtR=texelFetch(uRtR,rtP,0).rgb;float rtS=texelFetch(uRtS,rtP,0).r;if(M!=11)E=texelFetch(uRtE,rtP,0).rgb;
@@ -358,14 +358,14 @@ float late=uW.z+.5*uW.y;if(late>.01){float inG=late*gallery(vW);if(inG>0.){lampF
 vec3 col=A*E*mao*(IS(11)?1.:mix(mapped?1.:mix(.82,1.,pAO),1.,rimK));vec3 sp=vec3(0.);
 if(IS(11)){col+=A*(uSunCol*L2.y*0.+uSunCol*pL.y*max(dot(N,SUN_D),0.)+uGoldCol*pL.z*max(dot(N,SUN_G),0.))*mao;}
 else{
-if(uW.x+uW.z>.01){
+if(!back&&uW.x+uW.z>.01){
 #if PHOTO
 float s=rtS;
 #else
 float s=shadowOf(uMapD,uShD,vW,gN,SUN_D);
 #endif
 s*=raked(gN,SUN_D);if(s>0.){col+=A*uSunCol*s*max(dot(N,SUN_D),0.)*cav;sp+=uSunCol*s*ggx(G,V,SUN_D,rough);}}
-if(uW.y>.01){float s=inNave(vW)?0.:
+if(!back&&uW.y>.01){float s=inNave(vW)?0.:
 #if PHOTO
 rtS;
 #else
@@ -373,7 +373,7 @@ shadowOf(uMapG,uShG,vW,gN,SUN_G);
 #endif
 s*=raked(gN,SUN_G);if(s>0.){col+=A*uGoldCol*s*max(dot(N,SUN_G),0.)*cav;sp+=uGoldCol*s*ggx(G,V,SUN_G,rough);}
 float bm=naveBeam(vW)*max(dot(N,BEAM),0.);if(bm>0.&&dot(gN,BEAM)>0.){col+=A*uGoldCol*bm*1.5;sp+=uGoldCol*bm*ggx(G,V,BEAM,rough);}}
-vec3 jl;float j=jali(vW,jl);j*=raked(gN,jl);if(j>0.&&dot(gN,jl)>0.)col+=A*j*max(dot(N,jl),0.)*(uSunCol*.55+uGoldCol*.9+uSky*.4);}
+if(!back){vec3 jl;float j=jali(vW,jl);j*=raked(gN,jl);if(j>0.&&dot(gN,jl)>0.)col+=A*j*max(dot(N,jl),0.)*(uSunCol*.55+uGoldCol*.9+uSky*.4);}}
 if(uTorch.w>0.&&M!=11){vec3 tl,tc=torch(vW,tl);col+=A*tc*max(dot(N,tl),0.)*cav;sp+=tc*ggx(G,V,tl,rough);}
 float fr=.04+.96*pow(1.-max(dot(G,V),0.),5.);bool own=!worked&&(IS(3)&&!old||IS(5)||IS(8)||IS(9)||IS(4)&&!path),shiny=own||wet>.02;
 if(shiny&&uCubeOn>.5){vec3 n2=normalize(mix(gN,N,IS(5)||IS(8)?.5:mix(.8,.2,dry))),Q=reflect(-V,n2);fr=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(n2,V),0.),5.);
