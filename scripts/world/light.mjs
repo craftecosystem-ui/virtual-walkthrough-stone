@@ -86,11 +86,12 @@ if (!isMainThread) {
   const { NodeIO } = await import('@gltf-transform/core'), { ALL_EXTENSIONS } = await import('@gltf-transform/extensions'), { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } = await import('meshoptimizer'), sharp = (await import('sharp')).default
   const argv = process.argv.slice(2), arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? Number(argv[i + 1]) : d }, asked = argv.slice(0, (argv.findIndex((a) => a.startsWith('--')) + 1 || argv.length + 1) - 1), word = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null }, slice = word('--slice')?.split('/').map(Number), join = word('--join'), texel = arg('--texel', 7) / 100, rays = arg('--rays', 384), t0 = Date.now(), said = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(5)} s  ${s}`)
   const OUT = path.resolve(import.meta.dirname, '../../public/world'), TMP = path.resolve(import.meta.dirname, '../out/relief'), MAN = path.join(OUT, 'manifest.json'), man = JSON.parse(fs.readFileSync(MAN, 'utf8')); fs.mkdirSync(TMP, { recursive: true })
-  if (argv[0] === '--gather') { gather(argv.slice(1)); process.exit(0) }
-  const { ALBEDO } = await import('./geometry.mjs'), { chunksOf, repeatsOf, standIn, stones } = await import('./stones.mjs'), { charted } = await import('./charts.mjs'), { drawn, MARKS, SLAB, swung } = await import('./pillar.mjs'), px = (m) => Math.max(2, Math.ceil(m / texel) + 1), up4 = (x) => (x + 3) & ~3
+  if (argv[0] === '--gather') { gather(argv.slice(1), (await import('./stones.mjs')).agree); process.exit(0) }
+  const { ALBEDO } = await import('./geometry.mjs'), { agree, chunksOf, printOf, repeatsOf, standIn, stones } = await import('./stones.mjs'), { charted } = await import('./charts.mjs'), { drawn, MARKS, SLAB, swung } = await import('./pillar.mjs'), px = (m) => Math.max(2, Math.ceil(m / texel) + 1), up4 = (x) => (x + 3) & ~3
   /** How much of the map a piece takes; the smallest, a chip of ornament, need less round them. */
   const room4 = (s) => (s.w <= 2 && s.h <= 2 ? 2 : 4)
-  const cast = await stones(), ROOMS = chunksOf(cast).filter((k) => !['terrain', 'land', 'pillars'].includes(k) && !k.endsWith('+')), levels = (id) => [0, ...P.LAYOUT.rooms.filter((r) => r.zone === id && typeof r.y === 'number').map((r) => r.y)]
+  const cast = await stones(), stone = printOf(cast); if (!argv.includes('--weigh') && !argv.includes('--plan')) { agree(stone, man.stone, 'light'); man.stone = stone }
+  const ROOMS = chunksOf(cast).filter((k) => !['terrain', 'land', 'pillars'].includes(k) && !k.endsWith('+')), levels = (id) => [0, ...P.LAYOUT.rooms.filter((r) => r.zone === id && typeof r.y === 'number').map((r) => r.y)]
   // tallest first, each set down where the ground built so far is lowest
   const lay = (spots, w) => { let foot = 0; const where = [], sky = new Int32Array(w / 4); for (const s of [...spots].sort((a, b) => b.h - a.h || b.w - a.w)) { const e = room4(s), a = up4(s.w + e) / 4, b = up4(s.h + e); let bx = 0, by = 1e9; for (let x = 0; x + a <= sky.length; x++) { let y = 0; for (let k = x; k < x + a && y < by; k++) y = Math.max(y, sky[k]); if (y < by) { by = y; bx = x } } sky.fill(by + b, bx, bx + a); foot = Math.max(foot, by + b); where[s.id] = { x: bx * 4 + e / 2, y: by + e / 2, w: s.w, h: s.h } } return { w, h: (foot + 15) & ~15, where } }
   /** Every piece's place on a map no side of which is longer than 8192: chips that take less have the small maps, half as long. */
@@ -247,9 +248,10 @@ if (!isMainThread) {
 }
 
 /** Every folder holds the manifest of one machine and the rooms it made. */
-function gather(dirs) {
+function gather(dirs, agree) {
   const OUT = path.resolve(import.meta.dirname, '../../public/world'), MAN = path.join(OUT, 'manifest.json'), man = JSON.parse(fs.readFileSync(MAN, 'utf8')); man.rooms = {}
-  for (const d of dirs) { const m = JSON.parse(fs.readFileSync(path.join(d, 'manifest.json'), 'utf8')); for (const [room, r] of Object.entries(m.rooms ?? {})) {
+  for (const d of dirs) { const m = JSON.parse(fs.readFileSync(path.join(d, 'manifest.json'), 'utf8')); if (m.stone) { agree(m.stone, man.stone, path.basename(d)); man.stone = m.stone } else console.log(`${path.basename(d)}: no fingerprint of its stone`)
+    for (const [room, r] of Object.entries(m.rooms ?? {})) {
     const names = r.files.map((f) => f.file); if (!names.every((f) => fs.existsSync(path.join(d, f)))) continue // made elsewhere
     man.rooms[room] = r; for (const k of [room, room === 'hall' ? 'pillars' : room + '+']) if (m.chunks[k] && r.files.some((f) => f.file === m.chunks[k].file)) man.chunks[k] = m.chunks[k]
     for (const f of names) fs.copyFileSync(path.join(d, f), path.join(OUT, f)) } }

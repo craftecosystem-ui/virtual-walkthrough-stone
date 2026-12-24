@@ -10,7 +10,7 @@ import { MeshBVH } from 'three-mesh-bvh'
 import { MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
-import { stones } from './stones.mjs'
+import { agree, printOf, stones } from './stones.mjs'
 import { packed } from './touch.mjs'
 import { COLOSSUS, LEVELS, STAIRS } from '../../src/stone/world/plan.ts'
 const OUT = path.resolve(import.meta.dirname, '../../public/world'), t0 = Date.now(); await MeshoptSimplifier.ready; await MeshoptDecoder.ready
@@ -35,6 +35,8 @@ function hollow(shut) {
   return (c, t) => { const m = [0, 1, 2].map((e) => (c.p[c.i[t] * 3 + e] + c.p[c.i[t + 1] * 3 + e] + c.p[c.i[t + 2] * 3 + e]) / 3), near = cells.get(Math.floor(m[0]) * 10000 + Math.floor(m[2])); return !!near?.some((s) => { const x = m[0] - s.at[0], y = m[1] - s.at[1], z = m[2] - s.at[2], q = x * s.R[0] + z * s.R[1], d = x * s.F[0] + z * s.F[1]; return y > -0.001 && y < s.h + 0.001 && q > -0.001 && q < s.w + 0.001 && d < -0.004 && d > -s.deep - 0.05 }) }
 }
 const Z = await stones(), log = []
+// one must walk on the stone one sees; `--unbaked`: to walk on new stone before it has been lit
+if (!process.argv.includes('--unbaked')) agree(printOf(Z), JSON.parse(fs.readFileSync(path.join(OUT, 'manifest.json'), 'utf8')).stone, 'walls')
 for (const [k, c] of Object.entries(Z)) { if (!Array.isArray(c?.p) || k === 'plinth' || k === 'land') continue; 
   // ornament far over anyone's head, and not near an upper floor, is thinned harder than what is walked on and brushed against
   const low = [], high = [], level = [], steps = [], hid = hollow(c.shut ?? []); for (let t = 0; t < c.i.length; t += 3) { if (hid(c, t)) continue; if (turning(c, t)) { steps.push(c.i[t], c.i[t + 1], c.i[t + 2]); continue } if (flat(c, t)) { level.push(c.i[t], c.i[t + 1], c.i[t + 2]); continue } const y = Math.min(...[0, 1, 2].map((e) => c.p[c.i[t + e] * 3 + 1])); (k !== 'terrain' && y > 8.2 && LEVELS.every((l) => Math.abs(y - l) > 3) ? high : low).push(c.i[t], c.i[t + 1], c.i[t + 2]) }
