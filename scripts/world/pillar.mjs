@@ -32,6 +32,8 @@ for (let k = 50; k < 57; k++) TILE[k] = k < 55 ? [2.82, 3.4, 'pond.py'] : [2.94,
 TILE[49] = [1.6, 0.8, 'stair.py']
 // creepers that climb posts and pilasters: two broad ones, four narrow ones
 TILE[75] = [0.96, 1.6, 'climb.py']; TILE[76] = [0.8, 1.6, 'climb.py']; TILE[77] = [2.4, 2.4, 'hewn.py'] // and a face of rock in rows of the pick
+// leaves.py: the creepers in the sunk fields of the Sanctum and the lotuses in the passage that leads in, two fields on each
+TILE[72] = [1.8, 2.1, 'leaves.py']
 /** In place of a sheet: a slab laid by itself, and the marks of the tools (shaders.ts says what the place on it means then). */
 export const SLAB = 1000, MARKS = 1001
 /** The newest processors reckon a sine by another way, which differs in the last place; one sheet in some thousand points then differs too, and the stone raised by it is other stone. All reckon the old way. */

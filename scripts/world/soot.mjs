@@ -1,10 +1,20 @@
-/** What the smoke of the oil bowls on the Upper Walk, and of those on the ledge under the Nave's vault, has left: a soft dark tongue on the stone over each of them; and over the lamps of the cells, which stand clear of the walls, a round dark cloud on the ceiling; and the same tongue, narrower, over the niches of the turning stairs. The light map is dimmed there (light.mjs), so that it costs nothing to draw. */
+/** What the smoke of the oil bowls on the Upper Walk, and of those on the ledge under the Nave's vault, has left: a soft dark tongue on the stone over each of them; and over the lamps of the cells, which stand clear of the walls, a round dark cloud on the ceiling; and the same tongue, narrower, over the niches of the turning stairs. In the Sanctum also the oil round its bowls, the bloom of centuries on the half lotus behind the goddess, and the dark that hands leave where one feels one's way in. The light map is dimmed there (light.mjs), so that it costs nothing to draw. */
 import * as P from '../../src/stone/world/plan.ts'
 import { noise, smooth } from './kit/vec.mjs'
 
 const HIGH = 1.5, CELLS = P.lampsIn('cells').map((l) => l.p), STAIRS = P.LAMPS.filter((l) => l.reach).map((l) => l.p)
+const S = P.MONO, SMOKE = [...P.ALTAR_BOWLS.filter((b) => b[1] > 1).map(([x, y, z]) => [x, y, z, 0.55, 1]), ...P.lampsIn('sanctum').filter((l) => l.ledge).map((l) => [l.p[0], l.ledge, l.p[2], 0.66, 1.4]), [-2.09, 1.36, S.z - S.cella + 0.02, 0.8, 1.1]], OIL = P.ALTAR_BOWLS.filter((b) => b[1] < 1)
+/** The Sanctum and the way into it. */
+function shrine(x, y, z) {
+  let k = 1; for (const [bx, by, bz, dark, high] of SMOKE) { const t = y - by; if (t < -0.02 || t > high) continue; const w = 0.12 + 0.13 * t, r = Math.hypot(x - bx, z - bz) / w, tall = high * (0.65 + 0.35 * noise(x * 7 + z * 5, by * 3, 41)); k *= 1 - dark * Math.exp(-r * r) * smooth(-0.02, 0.2, t) * (1 - smooth(0.3 * tall, tall, t)) }
+  if (y > 0.03 && y < 0.09) for (const [bx, , bz] of OIL) k *= 1 - 0.5 * Math.exp(-(((x - bx) ** 2 + (z - bz) ** 2) / (0.1 + 0.05 * noise(x * 11, z * 11, 23)) ** 2))
+  if (z < S.z - S.cella + 0.4 && y > 3.05) k *= 1 - (0.2 + 0.16 * noise(x * 4 + 20, y * 4, 12)) * smooth(1.5, 0.5, Math.hypot(x, y - 3.14))
+  const near = Math.abs(x) > 1.05 && z > S.z + S.cella - 0.5 ? smooth(S.z + S.cella + 1.1, S.z + S.cella + 0.1, z) : Math.abs(x) > 0.7 && Math.abs(x) < 1 && z < S.z - S.cella + 0.3 ? 1 : 0
+  return near ? k * (1 - 0.24 * near * smooth(0.85, 1.05, y) * smooth(1.5, 1.25, y) * (0.5 + 0.8 * noise(y * 9, z * 6 + x * 6, 33))) : k
+}
 /** How much of its light a place keeps, 0 to 1. */
 export function clean(x, y, z) {
+  if (Math.abs(x) < S.cella + 0.1 && y < S.cellaH + 1.5 && z > S.z - S.cella - 0.3 && z < S.z + S.half * 0.9) return shrine(x, y, z)
   let k = 1
   for (const b of P.WALK_BOWLS) { const t = y - b[1]; if (t < 0.1 || t > HIGH || Math.abs(x - b[0]) > 0.6 || Math.abs(z - b[2]) > 0.6) continue
     const w = 0.13 + 0.1 * t, r = Math.hypot(x - b[0], z - b[2]) / w, tall = HIGH * (0.7 + 0.3 * noise(x * 7 + z * 5, b[0] * 3, 41)); k *= 1 - 0.72 * Math.exp(-r * r) * smooth(0.1, 0.3, t) * (1 - smooth(0.35 * tall, tall, t)) }
