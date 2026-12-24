@@ -32,7 +32,7 @@ try {
         // the middles of the K x K small triangles it is divided into
         for (let i = 0; i < K; i++) for (let j = 0; j < K - i; j++) for (const o of i + j < K - 1 ? [1 / 3, 2 / 3] : [1 / 3]) { const u = (i + o) / K, v = (j + o) / K; put(mix(at, a, b, c, u, v, 0), mix(at, a, b, c, u, v, 1), mix(at, a, b, c, u, v, 2), mix(up, a, b, c, u, v, 0), mix(up, a, b, c, u, v, 1), mix(up, a, b, c, u, v, 2), own) } }
       flush(); e.gl.resetState(); return { asked, sun: R.map((r) => ({ ...r, cells: [...r.cells].map(([q, n]) => [...q.split(',').map(Number), n]) })) } }
-    return e.chunks.map((q) => q.zone) }, tier !== 'high')
+    return e.chunks.map((q) => q.zone).filter((z) => z !== 'terrain' && z !== 'land') } /* the mountain keeps the general program */, tier !== 'high')
   for (const z of names) { const t = Date.now(), r = await page.evaluate((z) => rays(z), z); all[z] = r; const say = (q) => { const b = [0, 1, 2].map((k) => q.cells.reduce((m, c) => [Math.min(m[0], c[k] / 2), Math.max(m[1], c[k] / 2 + 0.5)], [1e9, -1e9])); return `${q.turned.toFixed(0)} m2 turned to it, ${q.lit.toFixed(2)} reached (${q.reached} of ${q.points} points, ${q.cells.length} cells${q.cells.length ? ', ' + b.map((v) => v.join('..')).join(' ') : ''})` }
     console.log(`${tier} ${z}: ${(r.asked / 1e6).toFixed(1)} M points, ${((Date.now() - t) / 1000).toFixed(0)} s\n   day and moon: ${say(r.sun[0])}\n   evening:      ${say(r.sun[1])}`) }
 } finally { fs.writeFileSync(file, JSON.stringify(all)); await close() }
