@@ -20,11 +20,11 @@ import { brink, dug, fromWay, skinAt as skinNow, skinWas as skinAt, wild } from 
 import { tubs } from './kit/tubs.mjs'
 import { smooth } from './kit/vec.mjs'
 
-const src = process.argv[2], OUT = path.join(import.meta.dirname, '../../public/world')
+const src = process.argv[2] === '--pictures' ? undefined : process.argv[2], OUT = path.join(import.meta.dirname, '../../public/world')
 await MeshoptDecoder.ready; await MeshoptEncoder.ready; await MeshoptSimplifier.ready
 const io = new NodeIO().registerExtensions([EXTMeshoptCompression, EXTTextureWebP, KHRMeshQuantization]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder })
 // name: [triangles, picture size, which mesh of a set, plant?]
-const PROPS = { namaqualand_boulder_02: [1800, 512], namaqualand_boulder_03: [2200, 512], namaqualand_boulder_04: [2200, 512], namaqualand_cliff_01: [6000, 1024], namaqualand_cliff_02: [12000, 1024], quiver_tree_02: [9000, 512], fern_02: [0, 512, 3, true], searsia_lucida: [0, 512, 6, true], wild_rooibos_bush: [0, 512, 3, true] }
+const PROPS = { namaqualand_boulder_02: [1800, 1024], namaqualand_boulder_03: [2200, 1024], namaqualand_boulder_04: [2200, 1024], namaqualand_cliff_01: [6000, 1024], namaqualand_cliff_02: [12000, 1024], quiver_tree_02: [9000, 512], fern_02: [0, 512, 3, true], searsia_lucida: [0, 512, 6, true], wild_rooibos_bush: [0, 512, 3, true] }
 const out = {}
 if (!src) for (const [n, o] of Object.entries(JSON.parse(fs.readFileSync(path.join(OUT, 'scatter.json'), 'utf8')))) if (PROPS[n]) out[n] = { ...o, at: { out: [], well: [], cleft: [] } }
 else for (const f of fs.readdirSync(OUT)) if (f.startsWith('prop-') && ![...Object.keys(PROPS), 'tussock', 'sledge'].some((n) => f.startsWith(`prop-${n}.`))) fs.rmSync(path.join(OUT, f))
@@ -48,6 +48,10 @@ await Promise.all(Object.entries(src ? PROPS : {}).map(async ([name, [tris, px, 
   fs.writeFileSync(path.join(OUT, file), bin); out[name] = { file, plant: !!plant, at: { out: [], well: [], cleft: [] } }
   console.log(name.padEnd(24), root.listMeshes().flatMap((m) => m.listPrimitives()).reduce((a, p) => a + p.getIndices().getCount() / 3, 0), 'tris', (bin.length / 1024) | 0, 'KB')
 }))
+/** `--pictures <folder>`: only the pictures of the boulders anew, for one lies beside the path within everybody's reach; their shapes and places stay. */
+if (process.argv[2] === '--pictures') { for (const name of Object.keys(PROPS).filter((n) => n.includes('boulder'))) { const o = JSON.parse(fs.readFileSync(path.join(OUT, 'scatter.json'), 'utf8')), file = path.join(OUT, o[name].file), doc = await io.read(file), m = doc.getRoot().listMaterials()[0], dir = path.join(process.argv[3], name, 'textures'), find = (k) => path.join(dir, fs.readdirSync(dir).find((f) => f.includes(k))), px = PROPS[name][1]
+  for (const [t, k] of [[m.getBaseColorTexture(), '_diff_'], [m.getNormalTexture(), '_nor_']]) t.setImage(await sharp(find(k)).resize(px, px).removeAlpha().webp({ quality: 86 }).toBuffer()).setMimeType('image/webp')
+  doc.setLogger(new Logger(Logger.Verbosity.ERROR)); await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' })); const bin = Buffer.from(await io.writeBinary(doc)); fs.rmSync(file); o[name].file = `prop-${name}.${crypto.createHash('sha1').update(bin).digest('hex').slice(0, 8)}.glb`; fs.writeFileSync(path.join(OUT, o[name].file), bin); fs.writeFileSync(path.join(OUT, 'scatter.json'), JSON.stringify(o)); console.log(name, (bin.length / 1024) | 0, 'KB') } process.exit() }
 /**
  * Every one of them once more for a little way off and for far away: `far1` with a quarter of the faces, `far2` with a twentieth. Of a boulder the faces that matter least go; of a shrub
  * whole leaves go, and those that stay grow, so that it stays as thick and as green.

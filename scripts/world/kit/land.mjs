@@ -108,13 +108,15 @@ function weatheredFaces(plates, p, src) {
   for (const v of free) { const f = n.get(v), w = much(v, f); if (w <= 0) continue; const [x, y, z] = at(v), l = Math.hypot(f[0], f[2]) || 1, d = standing(x, y, z) * w; p[v * 3] += (f[0] / l) * d; p[v * 3 + 2] += (f[2] / l) * d }
   for (const [v, o, w] of (() => { const n = normals(); return free.map((v) => { const o = [0, 0, 0], l = by.get(v); for (const w of l) for (let k = 0; k < 3; k++) o[k] += p[w * 3 + k] / l.size; return [v, o, 0.08 * much(v, n.get(v))] }) })()) for (let k = 0; k < 3; k++) p[v * 3 + k] += (o[k] - p[v * 3 + k]) * w
   // where the stone was pushed so far that it folded over itself one would look at its back, and through it: there it is drawn back towards where it lay, until no face is turned over
-  const loose_ = new Set(free); let turned = 0
+  // nor may it run out thin, for rock breaks in beds and not in sheets: where a face and its neighbour lie nearly back to back both are drawn back too
+  const loose_ = new Set(free), pairs = (() => { const one = new Map(), o = []; near.forEach((t, i) => { for (let k = 0; k < 3; k++) { const q = key(t[k], t[(k + 1) % 3]); if (one.has(q)) o.push([one.get(q), i]); else one.set(q, i) } }); return o })(), BLADE = -0.12; let turned = 0, thin = 0
   for (let round = 0; round < 40; round++) {
-    const bad = new Set(); turned = 0; near.forEach((t, i) => { const f = face(t, at), w = were[i]; if (f[0] * w[0] + f[1] * w[1] + f[2] * w[2] < 0.03 * Math.hypot(...f) * Math.hypot(...w)) { turned++; for (const v of t) if (loose_.has(v)) bad.add(v) } }); if (!bad.size) break
+    const bad = new Set(), now = near.map((t) => face(t, at)), ones = now.map(norm); turned = thin = 0; for (const [i, j] of pairs) if (ones[i][0] * ones[j][0] + ones[i][1] * ones[j][1] + ones[i][2] * ones[j][2] < BLADE) { thin++; for (const v of [...near[i], ...near[j]]) if (loose_.has(v)) bad.add(v) }
+    near.forEach((t, i) => { const f = now[i], w = were[i]; if (f[0] * w[0] + f[1] * w[1] + f[2] * w[2] < 0.2 * Math.hypot(...f) * Math.hypot(...w)) { turned++; for (const v of t) if (loose_.has(v)) bad.add(v) } }); if (!bad.size) break
     const to = [...bad].map((v) => { const l = by.get(v), q = old.get(v), o = [0, 0, 0]; for (const w of l) { const b = old.get(w); for (let k = 0; k < 3; k++) o[k] += (p[w * 3 + k] - b[k]) / l.size } return [v, q, o] })
     for (const [v, q, o] of to) for (let k = 0; k < 3; k++) p[v * 3 + k] = q[k] + 0.94 * (0.3 * (p[v * 3 + k] - q[k]) + 0.7 * o[k])
   }
-  if (turned && globalThis.TRACE_STONE) console.log('faces of the way in still turned over', turned)
+  if (globalThis.TRACE_STONE) console.log('faces of the way in still turned over', turned, 'thin as a blade', thin, 'of', pairs.length)
   return plates
 }
 /**
