@@ -22,7 +22,7 @@ const box = (x, z, a, b = a) => [[x - a, z - b], [x + a, z - b], [x + a, z + b],
 export function carve(Z) {
   const c = Z.sanctum.mapped(), north = new Face([-A, Z0], [A, Z0]), east = new Face([A, Z0], [A, Z1]), south = new Face([A, Z1], [-A, Z1]), west = new Face([-A, Z1], [-A, Z0]), o = { mat, seed: 5 }
   floor(c, box(0, M.z, A), [], 0, granite, 1, true); floor(c, [[-W, Z1], [W, Z1], [W, M.z + M.half], [-W, M.z + M.half]], [], 0, granite, 1, true); threshold(c)
-  turningStair(c, P.STAIRS.find((s) => s.id === 'tower'), [{ left: [STAIR[0], Z0], right: [-STAIR[0], Z0], h: STAIR[1] }, { left: [-STAIR[0], M.z - 8.454], right: [STAIR[0], M.z - 8.454], h: 2.345 }], { mat, tread: mat, sealed: true, lift: 0.008, rail: 0.014 }); c.quad([-STAIR[0], -0.01, Z0], [STAIR[0], -0.01, Z0], [STAIR[0], 0.005, Z0], [-STAIR[0], 0.005, Z0], mat) // the hidden stair, whole: from the little door to the terrace of the tower
+  turningStair(c, P.STAIRS.find((s) => s.id === 'tower'), [{ left: [STAIR[0], Z0], right: [-STAIR[0], Z0], h: STAIR[1] }, { left: [-STAIR[0], M.z - 8.454], right: [STAIR[0], M.z - 8.454], h: 2.345 }], { mat, tread: mat, sealed: true, lift: 0.008, rail: 0.014, niches: P.NICHES.filter((q) => q.stair === 'tower') }); c.quad([-STAIR[0], -0.01, Z0], [STAIR[0], -0.01, Z0], [STAIR[0], 0.005, Z0], [-STAIR[0], 0.005, Z0], mat) // the hidden stair, whole: from the little door to the terrace of the tower
   south.hole(A - W, -1, A + W, T); north.hole(A - STAIR[0], -1, A + STAIR[0], STAIR[1])
   /* ---- foot and frieze, all the way round */
   const way = new Way([[-A, Z0], [-A, Z1], [A, Z1], [A, Z0]], true), L = 2 * A, door = [1.5 * L, W + 0.35], stair = [3.5 * L, STAIR[0] + 0.82]
@@ -43,7 +43,7 @@ export function carve(Z) {
   /* ---- the way out, seen from within */
   frame(c, south, A, W, T, 2, 42); for (const s of [-1, 1]) relief(c, south, A + s * 2.27, 1.9, 0.8, 2.4, s < 0 ? 70 : 71, { part: s < 0 ? [1, 0, 0.5, 1] : [0.5, 0, 0, 1], out: 0.066, fine: 0.011 })
   for (const [i, f] of [north, east, south, west].entries()) { for (const s of [-1, 1]) pilaster(c, f, A + s * (A - 0.5), 0, 5.34, 0.44, 0.16, { kind: 2, seed: 240 + i * 2 + s, mat }); f.wall(c, 0, 5.4, mat, { step: 2, head: 6.4 }) }
-  ceiling(c); passage(c); for (const l of P.lampsIn('sanctum')) if (l.ledge) bowl(c, [l.p[0], l.ledge, l.p[2]], mat); else lamp(c, l)
+  ceiling(c); passage(c); for (const l of P.lampsIn('sanctum')) if (l.reach) bowl(c, [l.wall[0], l.ledge, l.wall[1]], mat) /* in the hidden stair */; else if (l.ledge) bowl(c, [l.p[0], l.ledge, l.p[2]], mat); else lamp(c, l)
   offering(c); for (const b of P.ALTAR_BOWLS) bowl(c, b, b[1] > 1 ? mat : gold)
 }
 /** A field sunk into the wall and filled from edge to edge with a scan's carving, truly raised, so that a lamp beside it finds every leaf. `sheet` is one of the whole sheets, w x h metres large. The wall must be drawn after it. */
