@@ -81,18 +81,19 @@ function alcove(c, f) {
   const e = post + 0.08; if (!lord) run(c, f.round(a - e, b + e, 0), worn([[0, y0 - 0.02], [0.2, y0 - 0.02], [0.2, y0 - 0.12], [0.13, y0 - 0.18], [0.13, y0 - 0.56], [0.16, y0 - 0.6], [0.16, y0 - 0.68], [0, y0 - 0.72]].reverse(), 0.014, 1), { step: 1.2, rough: 0.006, ends: false, band: { name: 'ganas', y0: y0 - 0.55, y1: y0 - 0.19, raise: 0 } })
   eave(c, f, a - e, b + e, y1 + 0.32, 0.44, { near: true, seed: f.i }); if (!lord) for (const k of [-1, 0, 1]) { const [x, z] = f.xz(m + k * w * 0.36, 0.03); house(c, x, z, y1 + 0.42, k ? 0.26 : 0.34, f.F, k ? 1 : 1.6) }
 }
-/** A bay's ceiling, its outline q: ribs across it and along it, square to the gallery it opens from, and a field sunk upwards in every square of them that has room. Gives back the fields' mouths. */
-function ceiled(c, q, [a, b], top, seed) {
-  const l = Math.hypot(b[0] - a[0], b[1] - a[1]), U = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], V = [-U[1], U[0]], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], to = ([x, z]) => [(x - m[0]) * U[0] + (z - m[1]) * U[1], (x - m[0]) * V[0] + (z - m[1]) * V[1]], from = (u, v) => [m[0] + U[0] * u + V[0] * v, m[1] + U[1] * u + V[1] * v], Q = q.map(to)
+/** A bay's ceiling, its outline q: ribs across it and along it, square to the gallery it opens from, and a field sunk upwards in every square of them that has room. Gives back the fields' mouths.
+ * `point`: in a point of the star the court's own corner, its air, stands over this ceiling: no field goes up through its walls. */
+function ceiled(c, q, [a, b], top, seed, point = null) {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]), U = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], V = [-U[1], U[0]], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], to = ([x, z]) => [(x - m[0]) * U[0] + (z - m[1]) * U[1], (x - m[0]) * V[0] + (z - m[1]) * V[1]], from = (u, v) => [m[0] + U[0] * u + V[0] * v, m[1] + U[1] * u + V[1] * v], Q = q.map(to), tip = point && to(point), W = point ? [Q[0], tip, ...Q.slice(1)] : Q
   /** Where a line at u (or at v, by `w`) lies inside the outline: pairs of beginnings and ends. */
   const cuts = (at, w) => { const o = []; Q.forEach((p, k) => { const s = Q[(k + 1) % Q.length]; if (p[w] > at !== s[w] > at) o.push(p[1 - w] + ((s[1 - w] - p[1 - w]) * (at - p[w])) / (s[w] - p[w])) }); return o.sort((x, y) => x - y).reduce((r, x, k, L) => (k % 2 ? [...r, [L[k - 1], x]] : r), []) }
-  const room = ([x, z]) => { let d = 9, inside = false; Q.forEach((p, k) => { const s = Q[(k + 1) % Q.length], e = [s[0] - p[0], s[1] - p[1]], t = Math.max(0, Math.min(1, ((x - p[0]) * e[0] + (z - p[1]) * e[1]) / (e[0] ** 2 + e[1] ** 2 || 1))); d = Math.min(d, Math.hypot(p[0] + e[0] * t - x, p[1] + e[1] * t - z)); if (p[1] > z !== s[1] > z && x < p[0] + (e[0] * (z - p[1])) / e[1]) inside = !inside }); return inside ? d : -d }
+  const room = ([x, z]) => { let d = 9, inside = false; W.forEach((p, k) => { const s = W[(k + 1) % W.length], e = [s[0] - p[0], s[1] - p[1]], t = Math.max(0, Math.min(1, ((x - p[0]) * e[0] + (z - p[1]) * e[1]) / (e[0] ** 2 + e[1] ** 2 || 1))); d = Math.min(d, Math.hypot(p[0] + e[0] * t - x, p[1] + e[1] * t - z)); if (p[1] > z !== s[1] > z && x < p[0] + (e[0] * (z - p[1])) / e[1]) inside = !inside }); return inside ? d : -d }
   const span = (w) => { const v = Q.map((p) => p[w]), lo = Math.min(...v), hi = Math.max(...v), mid = w ? (lo + hi) / 2 : 0, half = w ? (hi - lo) / 2 : Math.max(-lo, hi), n = Math.max(1, Math.round((half * 2) / 1.6)); return { n, p: (half * 2) / n, o: mid - half } }, A = span(0), B = span(1), deep = 0.17, holes = [], half = [[0.12, top + 0.01], [0.12, top - deep * 0.45], [0.09, top - deep * 0.55], [0.09, top - deep * 0.8], [0.05, top - deep]]
   for (const [S, w] of [[A, 0], [B, 1]]) for (let k = 1; k < S.n; k++) { const at = S.o + k * S.p; for (const [s, e] of cuts(at, w)) if (e - s > 0.5) rib(c, ...[s + 0.01, e - 0.01].map((t) => (w ? from(t, at) : from(at, t))), w ? half.map(([d, y]) => [d, y - 0.005]) /* where two cross, one lies over the other */ : half, sandstone, { seed: k + seed, rough: 0.006, step: 1.2, thin: 0.006, ends: true }) }
   for (let i = 0; i < A.n; i++) for (let j = 0; j < B.n; j++) {
     // as large as the walls leave it: a square cut by a cheek draws back from it until it fits, or stays plain
     const u = A.o + (i + 0.5) * A.p, v = B.o + (j + 0.5) * B.p; let hu = A.p / 2 - 0.24, hv = B.p / 2 - 0.24, o = null
-    for (let t = 0; t < 5 && !o; t++) { for (const [x, z] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) { const f = 1 - t * 0.12, cu = u + x * (1 - f) * hu, cv = v + z * (1 - f) * hv, p = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([a, b]) => [cu + a * hu * f, cv + b * hv * f]); if (p.concat(p.map((e, k) => [(e[0] + p[(k + 1) % 4][0]) / 2, (e[1] + p[(k + 1) % 4][1]) / 2])).every((e) => room(e) > 0.12)) { o = p; break } } }
+    for (let t = 0; t < 5 && !o; t++) { for (const [x, z] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) { const f = 1 - t * 0.12, cu = u + x * (1 - f) * hu, cv = v + z * (1 - f) * hv, p = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([a, b]) => [cu + a * hu * f, cv + b * hv * f]); if (p.concat(p.map((e, k) => [(e[0] + p[(k + 1) % 4][0]) / 2, (e[1] + p[(k + 1) % 4][1]) / 2])).every((e) => room(e) > 0.12) && !(tip && Math.abs(tip[0] - cu) < hu * f + 0.12 && Math.abs(tip[1] - cv) < hv * f + 0.12)) { o = p; break } } }
     if (!o) continue; o = o.map((p) => from(...p)); holes.push(o); coffer(c, o, top, { kind: (i + j + seed) % 2, step: 0.1, seed: i + j, r: (i + j + seed) % 2 ? null : 0 })
   }
   return holes
@@ -104,7 +105,7 @@ function bay(c, b, i, W) {
   // the bay's floor ends where the gallery's begins, piece for piece of its wall
   const seam = W.pieces.filter((f) => f.bay === b && !f.first).map((f) => on(W.r, f.a)), back = Math.hypot(seam.length ? seam[0][0] - h1[0] : 0, seam.length ? seam[0][1] - h1[1] : 0) > Math.hypot(seam.length ? seam.at(-1)[0] - h1[0] : 0, seam.length ? seam.at(-1)[1] - h1[1] : 0) ? [...seam].reverse() : seam
   floor(c, [...edge, h1, ...back, h0], [], Y, limestone, 1, true)
-  const tail = [h1, ...back, h0], over = [...(kind === 'balcony' ? [edge[0], edge[last]] : wallLine), ...tail], sky = kind === 'window' ? [] : ceiled(c, over, [h0, h1], top, i); floor(c, over, sky, top, ashlar, -1)
+  const tail = [h1, ...back, h0], over = [...(kind === 'balcony' ? [edge[0], edge[last]] : wallLine), ...tail], sky = kind === 'window' ? [] : ceiled(c, over, [h0, h1], top, i, kind === 'balcony' ? on(P.COURT.r, az) : null); floor(c, over, sky, top, ashlar, -1)
   // the cheeks: at the reader's left the one at the greater azimuth, for the reader stands in the gallery and looks out
   for (const [p, q, s] of [[h0, edge[0], 0], [edge[last], h1, 1]]) {
     const f = new Face(...(facing(p, q, b) ? [p, q] : [q, p])), k = i * 2 + s; if (f.l < 1) { f.wall(c, Y, top, ashlar); continue }
@@ -151,7 +152,7 @@ function balcony(c, b, i, great, top) {
   const roof = new Way(L.map((p) => inward(p, -0.02))), drop = 0.16 + 0.05 * kind, reach = 0.4 + 0.08 * ((i * 7) % 3)
   run(c, roof, worn([[-0.24, y1 - 0.0], [0.04, y1 - 0.01], [reach - 0.04, y1 - drop, 0.01], [reach, y1 - drop + 0.05, 0.01], [0.16, y1 + 0.16], [0.02, y1 + 0.2], [0.02, y1 + 0.26], [-0.08, y1 + 0.3], [-0.08, y1 + 0.4], [-0.3, y1 + 0.46]], 0.012, 1), { step: 0.6, rough: 0.008, seed: i, ends: false })
   const cover = corners(roof, -0.23), lid = corners(roof, -0.29), tip = on(P.COURT.r, az); floor(c, cover, [], y1, sandstone, -1); floor(c, lid, [], y1 + 0.46, sandstone) 
-  lintel(c, edge[0], edge.at(-1), y1 - 0.06, top + 0.02, 0.3, az); floor(c, [edge[0], tip, edge.at(-1)], [], top + 0.02, sandstone); floor(c, [edge[0], tip, edge.at(-1)], [], top + 0.012, sandstone, -1); const m = on(P.COURT.r - (great ? 2.9 : 2.0), az); lotus(c, m[0], y1, m[1], great ? 0.8 : 0.45, sandstone)
+  lintel(c, edge[0], edge.at(-1), y1 - 0.06, top + 0.02, 0.3, az); floor(c, [edge[0], tip, edge.at(-1)], [], top + 0.02, sandstone); floor(c, [edge[0], tip, edge.at(-1)], [], top - 0.004 /* a hair under the edge of the court's wall, or one sees the wall's back over it */, sandstone, -1); const m = on(P.COURT.r - (great ? 2.9 : 2.0), az); lotus(c, m[0], y1, m[1], great ? 0.8 : 0.45, sandstone)
 }
 /** The beam from wall to wall over a balcony's mouth: it closes what the roof leaves open. */
 function lintel(c, a, b, y0, y1, deep, az) {
