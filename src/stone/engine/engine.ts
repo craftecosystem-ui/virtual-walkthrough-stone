@@ -285,7 +285,7 @@ export class Engine {
   private async stones(a: 'c' | 'n', b: 'h') {
     const s = this.tier === 'high' ? 2048 : this.tier === 'low' ? 512 : 1024, t = this.tier === 'high' ? '2k' : '1k', n = 9, out = new Uint8Array(s * s * 4 * n)
     await Promise.all([...Array(n)].map(async (_, k) => { const [p, q] = await Promise.all([this.pixels(`/world/s${k}${a}.${t}.webp`, s, s), this.pixels(`/world/s${k}${b}.${t}.webp`, s, s)]), ch = a === 'c' ? 0 : 1; for (let i = 0, o = k * s * s * 4; i < s * s * 4; i += 4, o += 4) { out[o] = p[i]; out[o + 1] = p[i + 1]; out[o + 2] = p[i + 2]; out[o + 3] = q[i + ch] } }))
-    return this.array(out, s, s, n, this.tier === 'low' ? 2 : 8)
+    return this.array(out, s, s, n, this.tier === 'low' ? 2 : this.tier === 'high' ? 8 : a === 'c' ? 4 : 2) // looks along a slope: on the middle level the colour's 4 and the lean's 2 cannot be told from 8, and cost a good deal less
   }
   /** The stone of rooms that cannot be seen from the way in. It is put up in one frame, sun and rain and all, as soon as it is here. */
   /** Finds the ways, on a thread of its own. */
