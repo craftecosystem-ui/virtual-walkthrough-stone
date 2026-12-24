@@ -24,9 +24,12 @@ export function saw(c, x, y, z, half, turn) {
   for (const s of [-1, 1]) rod(c, at(s * half, -0.12), [0, 1, 0], [[0, 0.018, 0.028], [0.3, 0.024, 0.03], [0.62, 0.018, 0.026]], 8, wood); rod(c, at(-half, 0.26), [C, 0, -S], [[0, 0.017], [half, 0.024], [2 * half, 0.017]], 8, wood); rod(c, at(-half, 0.45), [C, 0, -S], [[0, 0.007], [2 * half, 0.007]], 6, wood); rod(c, at(0.02, 0.45), [0.12, -1, 0.05], [[-0.02, 0.008], [0.2, 0.007]], 6, wood)
   plank(c, x, y - 0.09, z, half, 0.12, 0.0025, turn, iron)
 }
-/** Stone dust where it fell: a flat heap with a ragged rim. */
-export function dust(c, x, y, z, r, mat = marble, seed = 0, high = 0.03) {
-  const n = 22, m = 5; c.patch((_, __, i, j) => { const t = (i / n) * 2 * Math.PI, k = i % n, R = r * (0.7 + 0.22 * Math.sin(t * 2 + seed) + 0.12 * Math.sin(t * 5 + seed * 2) + 0.16 * hash(k + seed)), q = j / m; return [x + R * q * Math.sin(t), y - 0.004 + high * (1 - q * q) * (0.75 + 0.5 * hash(k * 3 + j * 7 + seed) * q), z + R * q * Math.cos(t)] }, n, m, mat, { normal: () => [0, 1, 0] })
+/** Stone dust where it fell: a low cone that runs out into the ground, a film of it in patches, and grains thinner and thinner outward. keep(x, z): whether there is ground to lie on. */
+export function dust(c, x, y, z, r, mat = marble, seed = 0, high = 0.03, keep = () => true) {
+  const n = 26, m = 7, R = r * 0.42; c.patch((_, __, i, j) => { const t = (i / n) * 2 * Math.PI, k = i % n, q = j / m, e = R * (0.8 + 0.12 * Math.sin(t * 3 + seed) + 0.2 * hash(k + seed)) * q; return [x + e * Math.sin(t), y - 0.006 + (high + 0.006) * (1 - q) ** 1.5 * (0.88 + 0.24 * hash(k * 3 + j * 7 + seed) * Math.min(1, q * 3)), z + e * Math.cos(t)] }, n, m, mat, { normal: () => [0, 1, 0] })
+  const flake = (X, Z, s, h, k) => { const t0 = hash(k * 7.7 + seed) * 6.28, on = (i, w) => { const t = t0 + (i / 5) * 2 * Math.PI, q = s * w * (0.55 + 0.6 * hash(k * 9 + i)); return [X + q * Math.sin(t), y + (w > 0.9 ? -0.002 : h), Z + q * Math.cos(t)] }; for (let i = 0; i < 5; i++) c.quad(on(i, 1), on((i + 1) % 5, 1), on((i + 1) % 5, 0.3), on(i, 0.3), mat); c.quad(on(0, 0.3), on(1, 0.3), on(2, 0.3), on(3, 0.3), mat) }
+  for (let k = 0; k < 10; k++) { const t = hash(k * 2.3 + seed) * 6.28, q = R * (0.8 + 0.7 * hash(k * 4.9 + seed)), X = x + q * Math.sin(t), Z = z + q * Math.cos(t); if (keep(X, Z)) flake(X, Z, r * (0.08 + 0.09 * hash(k + seed)), 0.003, k) }
+  for (let k = 0; k < 90; k++) { const t = hash(k * 1.9 + seed * 3) * 6.28, q = R * (0.7 + 2.2 * hash(k * 3.7 + seed) ** 1.8), X = x + q * Math.sin(t), Z = z + q * Math.cos(t), s = 0.003 + 0.007 * hash(k * 5.1 + seed) ** 3; if (keep(X, Z)) flake(X, Z, s, s * 0.9, 40 + k) }
 }
 /** The same bowl on its foot five times over: the block, its corners off, the drum, the shape, and the petals. */
 export function stages(c, x, y, z, apart, mat = marble) {

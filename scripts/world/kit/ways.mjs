@@ -56,7 +56,7 @@ export function lined(c, flat, h, seed, mat = sandstone) {
   }
 }
 /** What is carved on a stretch a..b of a door's side: narrow, one creeper; wider, two of them with an open lotus between, or three abreast; no two alike. */
-function beside(c, f, a, b, y0, y1, seed, mat) {
+export function beside(c, f, a, b, y0, y1, seed, mat) {
   const w = b - a, m = (a + b) / 2, r = (k) => hash(seed * 1.7 + k), name = (k) => `vine-${'abcd'[Math.floor(r(k) * 4)]}`, strip = (q, v, u0, u1, k) => { vine(c, f, q, u0, u1, v, 0, name(k), mat, r(k + 9)); sunk(c, f, q - v / 2, u0, q + v / 2, u1, 0, mat) }
   if (w < 0.42) return
   if (w < 0.85) return strip(m, Math.min(0.34, w - 0.2), y0, y1, 1)

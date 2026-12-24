@@ -11,7 +11,7 @@
    "sheets": {
     "20": "creepers and leaves along mouldings (Bazaar, White Gallery, Nave)",
     "21": "dancers in niches, arcades and capitals (Bazaar, Nave), the dancer behind the figure station (Workshop)",
-    "27": "creepers up pilasters, door posts and wall fields (Cleft, Court, Ambulatory, Upper Walk, Hall of Pillars, Descent)"
+    "27": "creepers up pilasters, door posts and wall fields (Cleft, Court, Ambulatory, Upper Walk, Hall of Pillars, Descent, Nave, Workshop)"
    }
   },
   {
@@ -68,7 +68,7 @@
    "licence": "CC0",
    "source": "https://sketchfab.com/3d-models/great-departure-of-the-buddha-229b2f23987c4fe48643a622c5bea542",
    "sheets": {
-    "13": "the prince rides out, in niches of the aisles and at both ends (Nave)"
+    "31": "the prince rides out, in niches of the aisles and at both ends (Nave)"
    }
   },
   {
@@ -79,7 +79,29 @@
    "licence": "CC BY 4.0",
    "source": "https://sketchfab.com/3d-models/the-birth-of-the-buddha-c5652dbf6e0a4989ab390c5b5e9a75b5",
    "sheets": {
-    "13": "the birth, in niches of the aisles and at both ends (Nave)"
+    "31": "the birth, in niches of the aisles and at both ends (Nave)"
+   }
+  },
+  {
+   "piece": "amaravati",
+   "title": "Drum Slab from Amaravati",
+   "from": "Andhra Pradesh, India, one face 1st century BCE, the other 3rd century",
+   "scan": "Daniel Pett (danielpett); British Museum",
+   "licence": "CC BY 4.0",
+   "source": "https://sketchfab.com/3d-models/amaravati-double-sided-relief-8a89ae6e67174286a29eb3fd33546743",
+   "sheets": {
+    "29": "the whole slab with its stupa, in bays of the aisles (Nave)"
+   }
+  },
+  {
+   "piece": "baphuon-relief",
+   "title": "Bas-relief, the Baphuon",
+   "from": "Angkor Thom, Cambodia, temple of the 11th century",
+   "scan": "Nicolas Josso",
+   "licence": "CC BY 4.0",
+   "source": "https://sketchfab.com/3d-models/baphuon-bas-relief-22fc260f81f24922adc95053bac52b0a",
+   "sheets": {
+    "30": "four stories one above the other, in bays of the aisles (Nave)"
    }
   }
  ]
