@@ -7,8 +7,8 @@ import { Way, type Route, type Spot } from '../world/way'
 
 export type Asked = { k: 'open'; url: string } | { k: 'posts'; posts: Post[] } | { k: 'ask'; id: number; from: Spot; to: Spot } | { k: 'drop'; id: number } | { k: 'learn'; at: Spot }
 export type Said = { k: 'up' } | { k: 'ready' } | { k: 'lost'; why: string } | { k: 'head'; id: number; head: Spot[] } | { k: 'way'; id: number; way: Route | null }
-/** Milliseconds between two looks at the post, and the rest after each while only learning: a quarter of a thread, no more. */
-const SPELL = 8, REST = 24
+/** Milliseconds between two looks at the post, and the rest after each while only learning: a good third of a thread, no more. */
+const SPELL = 8, REST = 12
 const me = self as unknown as { postMessage(m: Said): void; onmessage: ((e: MessageEvent<Asked>) => void) | null }
 let way: Way | null = null, posts: Post[] = [], learn: Generator<void, void> | null = null, going = false
 const jobs: { id: number; run: () => Generator<Spot[] | void, Route | null>; s?: Generator<Spot[] | void, Route | null> }[] = []
