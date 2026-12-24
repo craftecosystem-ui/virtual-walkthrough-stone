@@ -10,6 +10,7 @@ import { Chunk } from '../kit/chunk.mjs'
 import { kerb, shaft } from '../kit/light.mjs'
 import { lamp } from '../kit/pillars.mjs'
 import { near } from '../kit/near.mjs'
+import { threshold } from '../kit/ways.mjs'
 import { emerging, lifts } from '../kit/lifts.mjs'
 import { block, chips, quarried, wedged } from '../kit/quarry.mjs'
 import { basalt, gold, limestone, marble, paving, sandstone } from '../kit/stone.mjs'
@@ -145,8 +146,9 @@ function closeBy(c) {
 }
 
 function way(c) { // in from the Ambulatory: cut square, its door dressed on the side of the quarry
-  const w = S.door, h = S.doorH, r = P.RING.r1 - 0.05, x = (z) => Math.sqrt(r * r - z * z), E = S.x0 - 0.399 // there the frame of the door begins
-  c.patch((u, v) => { const z = w - 2 * w * v; return [x(z) + (S.x0 - 0.62 - x(z)) * u, 0, z] }, 4, 4, paving, { normal: () => [0, 1, 0] }); c.patch((u, v) => { const z = w - 2 * w * v; return [x(z) + (E - x(z)) * u, h, z] }, 4, 4, rock, { normal: () => [0, -1, 0] })
+  const w = S.door, h = S.doorH, r = P.RING.r1 - 0.05, x = (z) => Math.sqrt(r * r - z * z), from = Math.sqrt(P.RING.r1 ** 2 - w * w), E = S.x0 - 0.399 // there the frame of the door begins
+  threshold(c, [from, -w], [from, w], [from - 1, 0], { out: 0.24, mat: basalt }); threshold(c, [S.x0 - 0.05, -w], [S.x0 - 0.05, w], [S.x0 + 1, 0], { mat: basalt }) // sills over the joints of the floors
+  c.patch((u, v) => { const z = w - 2 * w * v; return [from + (S.x0 - 0.62 - from) * u, 0, z] }, 4, 4, paving, { normal: () => [0, 1, 0] }); c.patch((u, v) => { const z = w - 2 * w * v; return [x(z) + (E - x(z)) * u, h, z] }, 4, 4, rock, { normal: () => [0, -1, 0] })
   for (const s of SIDES) { const f = new Face(c, (a, b, d) => [a, b, s * (w - d)], { mat: rock, marks: 0 }), a = x(w); f.wall(a, 0, E, h, [], { step: 0.8 }); f.sweep([[a, 0], [E, 0]], worn([[0, 0.05], [0.3, 0.05], [0.36, -0.01]], 0.012)) }
   const f = new Face(c, (a, b, d) => [S.x0 + d, b, a], { mat: rock, marks: 0 }); f.sweep([[-w, 0], [-w, h], [w, h], [w, 0]].map(([a, b]) => [a, b]), worn([[0, -0.4], [0, 0.03], [0.03, 0.05], [0.2, 0.05], [0.22, 0.02], [0.26, 0.02], [0.28, -0.02]], 0.014))
 }

@@ -5,6 +5,7 @@
 import * as P from '../../../src/stone/world/plan.ts'
 import { beyondDoors } from '../kit/beyond.mjs'
 import { near } from '../kit/near.mjs'
+import { threshold } from '../kit/ways.mjs'
 import { benches as seats } from '../kit/benches.mjs'
 import { Chunk } from '../kit/chunk.mjs'
 import { lamp } from '../kit/pillars.mjs'
@@ -48,6 +49,7 @@ export function carve(Z) {
 /** In from the Ambulatory: cut square through the rock, creepers and lotuses on either hand. */
 function way(c) {
   const w = 2, h = 5, r = P.RING.r1 - 0.05, x = (z) => Math.sqrt(r * r - (z + N.zc - P.C1[1]) ** 2) + P.C1[0], z = (v) => w - 2 * w * v
+  threshold(c, [x(-w), -w], [x(w), w], [x(0) - 1, 0], { out: 0.2 }); threshold(c, [X0 - 0.02, -w], [X0 - 0.02, w], [X0 + 1, 0]) // sills over the joints of the floors
   c.patch((u, v) => [x(z(v)) + (X0 - x(z(v))) * u, 0, z(v)], 5, 4, paving, { normal: () => [0, 1, 0] }); c.patch((u, v) => [x(z(v)) + (X0 - 0.599 - x(z(v))) * u, h, z(v)], 5, 4, sandstone, { normal: () => [0, -1, 0], orn: () => [0, 0, 1001, 1] })
   for (const s of SIDES) {
     const f = new Face(c, (a, b, d) => [a, b, s * (w - d)], { marks: 0 }), a = x(s * w), E = X0 - 0.599 /* there the frame of the door begins */; f.wall(a, 0, E, h + 0.02, [], { step: 1 })
