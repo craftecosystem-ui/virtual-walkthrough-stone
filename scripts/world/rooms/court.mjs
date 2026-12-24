@@ -10,6 +10,7 @@ import { floor } from '../kit/floors.mjs'
 import { flat, run, Way, worn } from '../kit/lines.mjs'
 import { bowl, lamp } from '../kit/pillars.mjs'
 import { basalt, gold, granite, inlay, marble, paving, sandstone } from '../kit/stone.mjs'
+import { hash } from '../kit/vec.mjs'
 import { walls } from './courtwall.mjs'
 import { carve as sanctum } from './sanctum.mjs'
 import { tower } from './tower.mjs'
@@ -32,8 +33,8 @@ export function carve(Z) {
   P.lampsIn('court').forEach((l) => lamp(c, l)); for (const d of P.DIYAS) if (d[1] === 0 && Math.hypot(d[0] - P.C1[0], d[2] - P.C1[1]) < P.MONO.moatOut * Math.SQRT2) bowl(c, d, sandstone)
   sanctum(Z)
 }
-/** The sheets the court's slabs lie on: every size, tone and level, no joint running through. */
-const COURT = [38, 39]
+/** The sheets the court's slabs lie on: large ones of every tone and level, no joint running through; round the tower and on the way through the court from the Cleft, where everybody walks, level and worn smooth. */
+const COURT = (x, z) => { const row = Math.floor(z / 6.4), h = hash(row * 17.31 + 5.73), k = Math.floor(x / 6.4) * (h * 7 % 1 < 0.5 ? 1 : 2) + Math.floor(h * 30) /* never the same one twice side by side */, near = Math.max(Math.abs(x - P.C1[0]), Math.abs(z - P.MONO.z)) < P.MONO.moatOut + 5; return near || Math.abs(x - P.C1[0]) < 4.2 ? 46 + (((Math.floor(x / 6.4) + Math.floor(h * 2)) % 2) + 2) % 2 : [38, 39, 48][((k % 3) + 3) % 3] }
 /** The floor, the moat cut into it, its bed, and the way over it on the south. */
 function water(c) {
   const M = P.MONO, out = P.moat(M.moatOut), inn = P.moat(M.moatIn), w = M.bridge, star = outline({ k: 'star', c: P.C1, r: P.COURT.r, turns: P.COURT.turns }).rings()[0], z1 = P.C1[1] + M.moatOut * Math.SQRT2, z0 = Math.max(...inn.filter(([x]) => Math.abs(x) < 0.01).map(([, z]) => z))
