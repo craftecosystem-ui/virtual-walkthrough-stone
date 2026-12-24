@@ -30,6 +30,7 @@
    "nave",
    "quarry",
    "ring",
+   "sanctum",
    "star",
    "stepwell",
    "upper",
@@ -42,11 +43,13 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/amaravati-double-sided-relief-8a89ae6e67174286a29eb3fd33546743",
   "pieces": [
+   "sheet 29",
    "stupa"
   ],
   "rooms": [
    "ante",
-   "colossus"
+   "colossus",
+   "nave"
   ]
  },
  "ardhanarishvara": {
@@ -61,6 +64,7 @@
    "court",
    "dawn",
    "hall",
+   "sanctum",
    "stepwell"
   ]
  },
@@ -70,10 +74,12 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/baphuon-bas-relief-22fc260f81f24922adc95053bac52b0a",
   "pieces": [
-   "fight"
+   "fight",
+   "sheet 30"
   ],
   "rooms": [
-   "court"
+   "court",
+   "nave"
   ]
  },
  "bharhut-rail": {
@@ -100,7 +106,7 @@
   "url": "https://sketchfab.com/3d-models/the-birth-of-the-buddha-c5652dbf6e0a4989ab390c5b5e9a75b5",
   "pieces": [
    "birth",
-   "sheet 13"
+   "sheet 31"
   ],
   "rooms": [
    "ante",
@@ -126,6 +132,7 @@
    "hall",
    "quarry",
    "ring",
+   "sanctum",
    "stepwell",
    "upper"
   ]
@@ -167,7 +174,7 @@
   "url": "https://sketchfab.com/3d-models/great-departure-of-the-buddha-229b2f23987c4fe48643a622c5bea542",
   "pieces": [
    "departure",
-   "sheet 13"
+   "sheet 31"
   ],
   "rooms": [
    "ante",
@@ -190,6 +197,7 @@
    "court",
    "dawn",
    "hall",
+   "sanctum",
    "stepwell"
   ]
  },
@@ -207,6 +215,7 @@
    "hall",
    "lotus",
    "ring",
+   "sanctum",
    "stepwell",
    "upper"
   ]
@@ -243,6 +252,7 @@
    "dawn",
    "hall",
    "moon",
+   "sanctum",
    "stepwell"
   ]
  },
@@ -349,6 +359,7 @@
    "lotus",
    "moon",
    "ring",
+   "sanctum",
    "stepwell",
    "upper"
   ]
@@ -411,6 +422,7 @@
    "nave",
    "quarry",
    "ring",
+   "sanctum",
    "star",
    "stepwell",
    "upper",

@@ -40,7 +40,7 @@ export function lifts(f, a0, b0, a1, b1, { at = [b0, b1], back = [0], long = 7, 
     const c = cut[r]; let k = 0; while (k < c.length - 2 && a > c[k + 1]) k++
     const way = kind(r, k), other = Math.min(1, k > 0 ? (a - c[k]) / 0.2 : 1, k < c.length - 2 ? (c[k + 1] - a) / 0.2 : 1), edge = holed(r) ? soft(0, 0.3, at[r + 1] - BAND - b) : soft(0, 0.12, at[r + 1] - b), foot = soft(-0.05, 0.25, b - at[r])
     let d = base(r) - soft(0, 1, other) * edge * (way === 'broken' ? Math.min(rough, Math.max(0, -proud(skin(r, k).sheet, ...skin(r, k).on(a, b), 0.07)) * (0.4 + 0.6 * foot)) : way === 'pick' ? 0.022 * (1 + Math.sin(a * 0.9 + r * 2 + seed) * Math.sin(b * 1.4 + k)) : 0.004)
-    for (const [p, q, u, v, w] of free) { const inside = a > p && a < u && b < v, near = a > p - w && a < u + w && b < v + w && b > q - 1e-6; if (inside && b > q - 1e-6) d = Math.max(d, -0.02 - 0.05 * broken(a, b, seed + 50, 0.7)); else if (near) d = -(q < 0.1 ? 0.12 + (most - 0.12) * soft(b0 + 0.25, b0 + 1.05, b) : most) + 0.07 * broken(a, b, seed + 9, 0.3) } // round a pillar the trench is not down to its foot yet
+    for (const [p, q, u, v, w] of free) { const inside = q >= 0.1 && a > p && a < u && b < v, near = a > p - w && a < u + w && b < v + w && b > q - 1e-6; if (inside && b > q - 1e-6) d = Math.max(d, -0.02 - 0.05 * broken(a, b, seed + 50, 0.7)); else if (near) d = -(q < 0.1 ? 0.12 + (most - 0.12) * soft(b0 + 0.25, b0 + 1.05, b) : most) + 0.07 * broken(a, b, seed + 9, 0.3) } // round a pillar the trench is not down to its foot yet
     for (const [c0] of cracks) if (Math.abs(a - c0) < 0.01) d -= 0.08 * edge; else if (a > c0 && a < c0 + 1.2) d -= 0.028 * edge * (1 - (a - c0) / 1.2)
     const m = away(a, b); return Math.max(-most, -0.7 * m, d) * Math.min(1, m / 0.05) // near an edge never deeper than it is far from it, or two faces would cut through one another
   }
@@ -61,8 +61,12 @@ export function lifts(f, a0, b0, a1, b1, { at = [b0, b1], back = [0], long = 7, 
     for (let i = 1; i < stop.length; i++) { const [p, q] = [stop[i - 1], stop[i]], m = (p + q) / 2; if (q - p < 0.02) continue; const inside = free.some(([x, y, X, Y, w]) => m > x - w && m < X + w && hi > y && hi - BAND < Y + w)
       if (open(m, hi - 0.05)) continue; if (inside) { const at_ = us.filter((u) => u >= p - 1e-6 && u <= q + 1e-6); f.c.patch((_, v, i_) => f.S(at_[i_], hi - BAND + BAND * v, D(at_[i_], hi - BAND + BAND * v, r)), at_.length - 1, 1, mat, { flip }); f.c.patch((_, v, i_) => { const d0 = D(at_[i_], hi, r), d1 = D(at_[i_], hi, r + 1); return f.S(at_[i_], hi, d0 + (d1 - d0) * v) }, at_.length - 1, 1, mat, { flip }); continue }
       f.c.patch((u, v) => { const x = p + (q - p) * u, y = hi - BAND - 0.03 + 0.06 * v; return f.S(x, y, Math.max(-0.7 * away(x, hi - BAND), base(r)) - 0.006) }, Math.max(2, Math.round((q - p) / step)), 1, mat, { flip }) // a strip behind the joint: the points of the one do not lie on those of the other
+      // and behind the whole edge a plate, for near a corner or an opening the points of the edge do not lie on those of the net
+      { const m = Math.max(2, Math.round((q - p) / 0.25)); f.c.patch((u, v) => { const x = p + (q - p) * u, y = hi - BAND - 0.12 + (BAND + 0.11) * v; return f.S(x, y, Math.max(-0.7 * away(x, y), base(r)) - Math.min(0.075, 0.02 + 0.2 * away(x, y))) }, m, 3, mat, { flip }) }
+      { const m = Math.max(2, Math.round((q - p) / 0.17)); f.c.patch((u, v) => { const x = p + (q - p) * u, y = hi - 0.05 + 0.1 * v; return f.S(x, y, Math.min(D(x, hi, r + 1), D(x, y, y > hi ? r + 1 : r)) - 0.014) }, m, 2, mat, { flip }) } // and one behind the foot of the lift above
       // its shelf goes no further in at a corner than the lift above, or it comes out round it
-      wedged(f.c, (a, b, d) => f.S(a, b, d + Math.max(-0.7 * away(a, b), base(r))), p, q, hi, { mat, seed: seed + r, band: BAND, back: (a) => { const s = (b) => Math.max(-0.7 * away(a, hi), b); return Math.max(0.02, s(base(r)) - s(base(r + 1) - rough) + 0.03) } }) }
+      const step_ = (a) => Math.max(-0.7 * away(a, hi), base(r)) - Math.max(-0.7 * away(a, hi), base(r + 1))
+      wedged(f.c, (a, b, d) => f.S(a, b, d + Math.max(-0.7 * away(a, b), base(r))), p, q, hi, { mat, seed: seed + r, band: BAND, ledge: (a) => Math.min(1, Math.max(0, (step_(a) - 0.01) / 0.07)), back: (a) => { const s = (b) => Math.max(-0.7 * away(a, hi), b); return Math.max(0.02, s(base(r)) - s(base(r + 1) - rough) + Math.min(0.12, 0.03 + 0.3 * Math.max(0, away(a, hi) - 0.3))) } }) }
   }
 }
 

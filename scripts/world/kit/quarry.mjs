@@ -33,10 +33,10 @@ export function quarried(f, a0, b0, a1, b1, { lift = 1.5, long = 3.4, deep = 0.2
     f.c.patch((_, __, i, j) => f.S(us[i], vs[j0 + j], D(us[i], vs[j0 + j])), us.length - 1, j1 - j0, mat, { flip, orn: (i, j) => [us[i] / TILE[15][0] + t * 3, Math.min(0.998, Math.max(0.002, v0 + (vs[j0 + j] - bs[r]) / TILE[15][1])), broken ? 15 : 14, flip ? -1 : 1], skip: (i, j) => open(i, j0 + j) })
   }
 }
-/** The edge of a bench with the halves of the wedge holes along it. path along the edge on the surface of its face (front: d proud, b up), top at b; the bench goes `back` metres in (a number, or what it is at each place). */
-export function wedged(c, S, a0, a1, b, { mat = basalt, every = 0.21, tall = 0.17, bite = 0.05, wide = 0.085, seed = 0, band = 0.2, back = 0.2 } = {}) {
+/** The edge of a bench with the halves of the wedge holes along it. path along the edge on the surface of its face (front: d proud, b up), top at b; the bench goes `back` metres in (a number, or what it is at each place). ledge(a): 0 to 1, less where the bench hardly stands out and no wedge had room. */
+export function wedged(c, S, a0, a1, b, { mat = basalt, every = 0.21, tall = 0.17, bite = 0.05, wide = 0.085, seed = 0, band = 0.2, back = 0.2, ledge = null } = {}) {
   const cols = [[a0, 0]]; let a = a0 + 0.12, k = 0; while (a + wide < a1 - 0.05) { if (hash(seed + Math.floor(k / 7) * 3.1) > 0.3) cols.push([a, 0], [a + wide * 0.2, 1], [a + wide * 0.8, 1], [a + wide, 0]); else if (typeof back === 'function') cols.push([a, 0]); a += every * (0.92 + 0.16 * hash(k + seed)); k++ } cols.push([a1, 0]); const n = cols.length - 1, r = 0.014
-  const face = [[-band, 0], [-tall, 0], [-tall + 0.012, 1], [-r, 1], [0, 1]], at = (i, up, q, inn) => { const [x, o] = cols[i]; return S(x, b + up, -(o * q * bite) - inn) }
+  const face = [[-band, 0], [-tall, 0], [-tall + 0.012, 1], [-r, 1], [0, 1]], at = (i, up, q, inn) => { const [x, o] = cols[i]; return S(x, b + up, (-(o * q * bite) - inn) * (ledge ? ledge(x) : 1)) }
   c.patch((_, __, i, j) => at(i, face[j][0], face[j][1], j === 4 ? r : 0), n, 4, mat, { flat: true, flip: turned(S, a0, b) }); c.patch((_, __, i, j) => (j === 0 ? at(i, 0, 1, r) : S(cols[i][0], b, -(typeof back === 'function' ? back(cols[i][0]) : back))), n, 1, mat, { flip: turned(S, a0, b) })
 }
 const turned = (S, a, b) => { const o = S(a, b, 0), A = S(a + 0.1, b, 0), B = S(a, b + 0.1, 0), D = S(a, b, 0.1), u = A.map((v, k) => v - o[k]), v = B.map((x, k) => x - o[k]), w = D.map((x, k) => x - o[k]); return (u[1] * v[2] - u[2] * v[1]) * w[0] + (u[2] * v[0] - u[0] * v[2]) * w[1] + (u[0] * v[1] - u[1] * v[0]) * w[2] < 0 }
