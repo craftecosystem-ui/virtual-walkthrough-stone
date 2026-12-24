@@ -35,13 +35,13 @@ export class Router {
   constructor(private c: Collider, url = '/world/touch.bin') {
     this.near = new Way(c); if (typeof Worker === 'undefined') return
     try {
-      const w = (this.w = new Worker(new URL('./router.worker.ts', import.meta.url), { type: 'module' })); w.onerror = () => this.stop()
+      const w = (this.w = new Worker(new URL('./router.worker.ts', import.meta.url), { type: 'module' })); w.onerror = (e) => this.stop(e.message || 'it did not start')
       w.onmessage = ({ data: m }: MessageEvent<Said>) => {
-        if (m.k === 'ready') { this.there = true; return } if (m.k === 'lost') return this.stop()
+        if (m.k === 'ready') { this.there = true; return } if (m.k === 'lost') return this.stop(m.why)
         const q = this.quests.get(m.id); if (!q) return; if (m.k === 'head') q.head = m.head; else { q.way = m.way; this.quests.delete(m.id) }
       }
       this.say({ k: 'open', url: new URL(url, location.href).href })
-    } catch { this.stop() }
+    } catch (e) { this.stop(String(e)) }
   }
   private say(m: Asked) { this.w?.postMessage(m) }
   /** The sculptures as they stand now. */
@@ -53,5 +53,5 @@ export class Router {
   /** Where the visitor is, now and then: the helper learns the floor from there on. */
   at(p: Spot) { if (!this.there) return; this.tell(); if (this.last && Math.hypot(p.x - this.last.x, p.z - this.last.z) + 3 * Math.abs(p.y - this.last.y) < ON) return; this.last = { ...p }; this.say({ k: 'learn', at: this.last }) }
   /** Whoever was waiting for the helper is served here. */
-  stop() { this.there = false; this.w?.terminate(); this.w = null; this.quests.clear() }
+  stop(why = '') { if (why) console.warn('[stone] no helper for the ways, they are looked for here:', why); this.there = false; this.w?.terminate(); this.w = null; this.quests.clear() }
 }

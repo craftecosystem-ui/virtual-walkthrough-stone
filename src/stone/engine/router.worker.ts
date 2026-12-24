@@ -6,7 +6,7 @@ import { openCollider, type Post } from '../world/collide'
 import { Way, type Route, type Spot } from '../world/way'
 
 export type Asked = { k: 'open'; url: string } | { k: 'posts'; posts: Post[] } | { k: 'ask'; id: number; from: Spot; to: Spot } | { k: 'drop'; id: number } | { k: 'learn'; at: Spot }
-export type Said = { k: 'ready' } | { k: 'lost' } | { k: 'head'; id: number; head: Spot[] } | { k: 'way'; id: number; way: Route | null }
+export type Said = { k: 'ready' } | { k: 'lost'; why: string } | { k: 'head'; id: number; head: Spot[] } | { k: 'way'; id: number; way: Route | null }
 /** Milliseconds between two looks at the post, and the rest after each while only learning: a quarter of a thread, no more. */
 const SPELL = 8, REST = 24
 const me = self as unknown as { postMessage(m: Said): void; onmessage: ((e: MessageEvent<Asked>) => void) | null }
@@ -24,7 +24,7 @@ function spell() {
 function on(ms = 0) { if (going || !way || (!jobs.length && !learn)) return; going = true; setTimeout(spell, ms) }
 
 me.onmessage = async ({ data: m }) => {
-  if (m.k === 'open') { try { const r = await fetch(m.url); if (!r.ok) throw new Error(String(r.status)); const c = await openCollider(await r.arrayBuffer()); c.posts = posts; way = new Way(c); me.postMessage({ k: 'ready' }) } catch { me.postMessage({ k: 'lost' }) } }
+  if (m.k === 'open') { try { const r = await fetch(m.url); if (!r.ok) throw new Error(String(r.status)); const c = await openCollider(await r.arrayBuffer()); c.posts = posts; way = new Way(c); me.postMessage({ k: 'ready' }) } catch (e) { me.postMessage({ k: 'lost', why: String(e) }) } }
   else if (m.k === 'posts') { posts = m.posts; if (way) way.stone.posts = posts }
   else if (m.k === 'ask') { const { id, from, to } = m; jobs.push({ id, run: () => way!.search(from, to) }) }
   else if (m.k === 'drop') { const n = jobs.findIndex((j) => j.id === m.id); if (n >= 0) jobs.splice(n, 1) }
