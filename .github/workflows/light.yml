@@ -879,7 +879,7 @@ jobs:
 
   # "finer", with "again": what the coarser lists of faces change in the picture, standing and walking, by blocks and then by patches (scripts/world/pieces.mjs), and how many faces they save
   finer:
-    if: ${{ contains(github.ref_name, 'finer') }}
+    if: ${{ contains(github.ref_name, 'finer') && !contains(github.ref_name, 'hidden') }}
     name: coarser lists, ${{ matrix.tier }}, ${{ matrix.on }}
     runs-on: ${{ matrix.on }}
     timeout-minutes: 90
@@ -900,6 +900,30 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'finer-${{ matrix.tier }}-${{ matrix.on }}', path: out, if-no-files-found: ignore, retention-days: 7 }
+
+  # "finer-hidden": what share of the faces that are sent nobody sees a point of
+  hidden:
+    if: ${{ contains(github.ref_name, 'finer-hidden') }}
+    name: hidden patches, ${{ matrix.on }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { on: [ubuntu-latest, macos-15] } }
+    env: { GH_TOKEN: '${{ github.token }}', SOFT: "${{ matrix.on == 'ubuntu-latest' && '1' || '' }}", LOAD_MS: '1500000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && mkdir -p out
+      - if: matrix.on == 'macos-15'
+        run: echo "CHROME_PATH=/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" >> "$GITHUB_ENV"
+      - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && rm -f public/world/*.glb public/world/hall* && git checkout -- $(git ls-files 'public/world/prop-*.glb') && cp -R ../baked/. public/world/
+      - run: git fetch -q origin here/once && git show FETCH_HEAD:scripts/look/sight-w7.bin > ../sight.bin && npx tsx scripts/look/sees.mjs --beside ../sight.bin public/world
+      - run: npx tsx scripts/look/hidden.mjs out low
+      - if: ${{ !cancelled() && matrix.on == 'ubuntu-latest' }}
+        run: for f in Permissive Permissive,Prune; do for w in 0.1 0.03; do rm -rf ../try && cp -R ../baked ../try && echo "== $f, $w" && FLAGS=$f WEIGHS=$w npx tsx scripts/world/pieces.mjs ../try court marble workshop upper || true; done; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'hidden-${{ matrix.on }}', path: out, if-no-files-found: ignore, retention-days: 7 }
 
   # "voids", with "again": where a room's fine light breaks off though its rough light, which knows no stands, finds plenty (scripts/world/voids.mjs)
   voids:
