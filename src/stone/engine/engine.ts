@@ -53,7 +53,7 @@ interface Chunk { zone: P.ZoneId | 'terrain' | 'land' | 'pillars' | `${string}+`
 const EVERY = P.ZONES.map((z) => z.id), CLEFT = P.ZONES.find((z) => z.id === 'cleft')!, COURT = P.ZONES.find((z) => z.id === 'court')!
 const stoneOf = (scene: THREE.Object3D) => { const g = lean((scene.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry), far = scene.getObjectByName('far') as THREE.Mesh | undefined; if (far) g.userData.far = far.geometry.index; return g }
 const roomOf = (z: Chunk['zone']) => (z === 'pillars' ? 'hall' : z.replace('+', '')) as P.ZoneId
-interface Manifest { /** fingerprint of every room's stone (scripts/world/stones.mjs) */ stone?: Record<string, string>; chunks: Record<string, { file: string; /** the light of its corners, where the room has a map instead (scripts/world/corners.mjs) */ corners?: string; verts: number; indices: number; lo: number[]; hi: number[]; ext: number; /** how far off the coarser lists of faces are, in metres, and every block's place in the fine list and in each of those (none: 0, 0) */ far?: number[]; cells?: number[][]; /** and how many corners of faces each patch of a block has in each of those lists (scripts/world/patches.mjs) */ patches?: (number[] | null)[][] }>; /** rooms lit point by point */ rooms?: Record<string, Lit>; probes: Record<string, number[][]>; /** the light where each loose thing stands: sky, bounced day and evening sun, lamps (scripts/world/stand.mjs); -1: none was found */ stands?: Record<string, Record<string, number[]>>; albedo: number[][] }
+interface Manifest { /** fingerprint of every room's stone (scripts/world/stones.mjs) */ stone?: Record<string, string>; chunks: Record<string, { file: string; /** the light of its corners, where the room has a map instead (scripts/world/corners.mjs) */ corners?: string; verts: number; indices: number; lo: number[]; hi: number[]; ext: number; /** how far off the coarser lists of faces are, in metres, and every block's place in the fine list and in each of those (none: 0, 0) */ far?: number[]; cells?: number[][]; /** and how many corners of faces each patch of a block has in each of those lists (scripts/world/patches.mjs) */ patches?: (number[] | null)[][]; /** the coarser lists were made patch by patch, and each is drawn as fine as it needs (scripts/world/pieces.mjs); none in a list: the one before serves */ pieces?: boolean }>; /** rooms lit point by point */ rooms?: Record<string, Lit>; probes: Record<string, number[][]>; /** the light where each loose thing stands: sky, bounced day and evening sun, lamps (scripts/world/stand.mjs); -1: none was found */ stands?: Record<string, Record<string, number[]>>; albedo: number[][] }
 export interface Placed { piece: Piece; slot: P.Slot; root: THREE.Group; far: THREE.Object3D | null; near: THREE.Object3D | null; full: THREE.Object3D | null; /** the same work at true size, at the front edge of its stand; it shares the far file */ copy?: THREE.Object3D | null; size?: { w: number; h: number; d: number }; uniforms: U; state: 0 | 1 | 2 | 3; radius: number; /** what touches the stand, as shown: centre x and z, half-width, half-depth */ foot: [number, number, number, number] | null; height: number; fade: number; used: number; /** when its files last could not be had */ lost: number }
 
 /** Meshes are unpacked by two helpers off the main thread, called once for the whole visit. */
@@ -92,7 +92,9 @@ const CUBES: Partial<Record<P.ZoneId, { at: number[]; lo: number[]; hi: number[]
 }
 let LITE = true
 /** A block's patches: where they begin in the count of the room's, how many, the box round each, and where each begins in every list of faces. */
-interface Patches { first: number; n: number; box: Float32Array; from: Uint32Array[] }
+interface Patches { first: number; n: number; box: Float32Array; from: Uint32Array[]; /** Every patch has coarser lists of its own (scripts/world/pieces.mjs): this mesh holds one list of the block, `level`, and draws the patches that are to be so fine now. */ level?: number; own?: Own }
+/** For the meshes of one block together: the list every patch is drawn from, which lists are in use at all (a bit each), and where each begins and ends in every list. */
+interface Own { pick: Uint8Array; used: number; from: Uint32Array[] }
 /** A mesh drawn in strokes: several stretches of its list of faces at once, by the way three.js draws its batches. */
 type Strokes = THREE.Mesh & { isBatchedMesh: boolean; _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array; _multiDrawCount: number; _colorsTexture: null }
 const stroked = (m: THREE.Mesh, p: Patches, like?: Strokes) => { m.userData.patches = p; Object.assign(m, { isBatchedMesh: true, _multiDrawStarts: like?._multiDrawStarts ?? new Int32Array(p.n), _multiDrawCounts: like?._multiDrawCounts ?? new Int32Array(p.n), _multiDrawCount: like?._multiDrawCount ?? 0, _colorsTexture: null }) }
@@ -134,6 +136,8 @@ const white = (z: P.ZoneId, night: boolean) => (!night ? WHITE[z] ?? [1, 1, 1] :
 const PORTION = 150e3
 /** Whether a shape lies on the graphics chip: three.js listens for its end from the moment it has sent it there. */
 const onChip = (g: THREE.BufferGeometry) => !!(g as unknown as { _listeners?: Record<string, unknown[]> })._listeners?.dispose?.length
+/** Whether a list of faces is drawn from now: of a block whose patches have lists of their own, only some are, and only those go to the chip. */
+const inUse = (o: THREE.Object3D) => { const t = o.userData.patches as Patches | undefined; return !t?.own || !!(t.own.used & (1 << t.level!)) }
 /** Metres round the eye from anywhere within which nothing of a room may show for it to be left out of the picture. */
 const HIDE = 8
 export class Engine {
@@ -410,7 +414,14 @@ export class Engine {
     for (const [block, c] of m.cells!.entries()) { const bb = new THREE.Box3(), mine = near.subarray(c[0], c[0] + c[1]); for (const i of mine) bb.expandByPoint(v.set(m.lo[0] + p.getX(i) * m.ext, m.lo[1] + p.getY(i) * m.ext, m.lo[2] + p.getZ(i) * m.ext)); const mid = bb.getCenter(new V()); bb.translate(mid.clone().negate()); const ball = bb.getBoundingSphere(new THREE.Sphere())
       const make = (ix: Uint32Array) => { const x = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) x.setAttribute(n, a); x.setIndex(new THREE.BufferAttribute(ix, 1)); x.boundingBox = bb; x.boundingSphere = ball; return x }
       const all = [make(mine)]; for (let k = 2; k < c.length; k += 2) all.push(c[k + 1] && far ? make(far.subarray(c[k], c[k] + c[k + 1])) : all[all.length - 1])
-      const sets = m.patches?.[block]; if (!sets) { yield [all[0], mid, all]; continue }
+      const sets = m.patches?.[block]
+      if (sets && m.pieces) {
+        const n = sets[0]!.length, box = new Float32Array(n * 6).map((_, i) => (i % 6 < 3 ? Infinity : -Infinity)), from = sets.map((set) => { const at = new Uint32Array(n + 1); set?.forEach((k, q) => (at[q + 1] = at[q] + k)); return at }), own: Own = { pick: new Uint8Array(n), used: 1, from }, P = [m.lo[0], m.lo[1], m.lo[2]]
+        for (let q = 0; q < n; q++) for (let i = from[0][q]; i < from[0][q + 1]; i++) for (let a = 0; a < 3; a++) { const x = P[a] + p.getComponent(mine[i], a) * m.ext, o = q * 6 + a; if (x < box[o]) box[o] = x; if (x > box[o + 3]) box[o + 3] = x }
+        for (let k = 0; k < sets.length; k++) { if (k && !c[k * 2 + 1]) continue; const g = k ? make(far!.subarray(c[k * 2], c[k * 2] + c[k * 2 + 1])) : all[0]; yield [g, mid, [g], { first, n, box, from: [from[k]], level: k, own }] }
+        first += n; continue
+      }
+      if (!sets) { yield [all[0], mid, all]; continue }
       const n = sets[0]!.length, box = new Float32Array(n * 6).map((_, i) => (i % 6 < 3 ? Infinity : -Infinity)), from: Uint32Array[] = []
       sets.forEach((set, l) => { if (!set) { from.push(from[l - 1]); return } const at = new Uint32Array(n + 1), ix = all[l].index!.array; set.forEach((k, q) => { at[q + 1] = at[q] + k; for (let i = at[q]; i < at[q + 1]; i++) { const e = ix[i], o = q * 6, x = m.lo[0] + p.getX(e) * m.ext, y = m.lo[1] + p.getY(e) * m.ext, z = m.lo[2] + p.getZ(e) * m.ext; if (x < box[o]) box[o] = x; if (y < box[o + 1]) box[o + 1] = y; if (z < box[o + 2]) box[o + 2] = z; if (x > box[o + 3]) box[o + 3] = x; if (y > box[o + 4]) box[o + 4] = y; if (z > box[o + 5]) box[o + 5] = z } }); from.push(at) })
       first += n; yield [all[0], mid, all, { first: first - n, n, box, from }] }
@@ -421,14 +432,14 @@ export class Engine {
     const F = this.frustum.planes, late: [number, number][] = [], split = cam && !nearest && this.once < 1e9 ? this.once ** 2 : 0
     for (const c of this.chunks) { if (!c.mesh.visible) continue
       for (const o of c.mesh.children) { const t = o.userData.patches as Patches | undefined; if (!t) continue; const m = o as Strokes, at = t.from[(o.userData.all as THREE.BufferGeometry[]).indexOf(m.geometry)], b = t.box, f = o.userData.first as Strokes | undefined; let n = 0, end = -1; const line: [number, number][] = []; late.length = 0; const go = (a: number, b: number) => { if (end === a) m._multiDrawCounts[n - 1] += b - a; else { m._multiDrawStarts[n] = a * 4; m._multiDrawCounts[n++] = b - a } end = b }
-        for (let q = 0; q < t.n; q++) { if (at[q] === at[q + 1]) continue
+        for (let q = 0; q < t.n; q++) { if (at[q] === at[q + 1] || (t.own && t.own.pick[q] !== t.level)) continue
           if (cam) { let is = true; for (let k = 0, i = q * 6; is && k < 6; k++) { const { normal: v, constant: d } = F[k]; is = v.x * b[v.x > 0 ? i + 3 : i] + v.y * b[v.y > 0 ? i + 4 : i + 1] + v.z * b[v.z > 0 ? i + 5 : i + 2] + d >= 0 } if (!is) continue }
           if (nearest && cam) { const e = cam.matrixWorld.elements, i = q * 6; let d = 0; for (let a = 0; a < 3; a++) d += Math.max(b[i + a] - e[12 + a], e[12 + a] - b[i + a + 3], 0) ** 2; line.push([d, q]); continue }
           if (split) { const e = cam!.matrixWorld.elements, i = q * 6; let d = 0; for (let a = 0; a < 3; a++) d += Math.max(b[i + a] - e[12 + a], e[12 + a] - b[i + a + 3], 0) ** 2; if (d > split) { late.push([at[q], at[q + 1]]); continue } }
           go(at[q], at[q + 1]) }
         const both = n; end = -1; for (const [a, z] of late) go(a, z) // the near ones first, in both passes; the far ones after them, in one
         for (const [, q] of line.sort((x, y) => x[0] - y[0])) { m._multiDrawStarts[n] = at[q] * 4; m._multiDrawCounts[n++] = at[q + 1] - at[q] }
-        m._multiDrawCount = n; if (f) f._multiDrawCount = split ? both : n } }
+        m._multiDrawCount = n; if (f) f._multiDrawCount = split ? both : n; if (t.own) { m.visible = n > 0; if (f) f.visible = n > 0 } } }
   }
   /** Off, every block is drawn in full: for measuring. */
   coarse = true
@@ -450,6 +461,12 @@ export class Engine {
   private fineness(cam: THREE.Camera, part = 1) {
     const tall = this.rows(cam) * part
     for (const c of this.chunks) { const far = this.man.chunks[c.zone].far; if (!far || !c.mesh.visible) continue
+      if (this.man.chunks[c.zone].pieces) { const e = cam.matrixWorld.elements
+        for (const o of c.mesh.children) { const t = o.userData.patches as Patches | undefined, w = t?.own; if (!w || t!.level) continue; w.used = 0
+          for (let q = 0; q < t!.n; q++) { const b = t!.box, i = q * 6, was = w.pick[q]; let d = 0, k = 0; for (let a = 0; a < 3; a++) d += Math.max(b[i + a] - e[12 + a], e[12 + a] - b[i + a + 3], 0) ** 2; d = Math.sqrt(d)
+            if (this.coarse) for (let l = 0; l < far.length; l++) if (w.from[l + 1][q] !== w.from[l + 1][q + 1] && far[l] * tall < 0.5 * d * (was > l ? 1.1 : 1)) k = l + 1
+            w.pick[q] = k; w.used |= 1 << k } }
+        continue }
       for (const o of c.mesh.children) { const m = o as THREE.Mesh, all = m.userData.all as THREE.BufferGeometry[] | undefined; if (!all) continue; const f = m.userData.first as THREE.Mesh | undefined, d = m.geometry.boundingBox!.distanceToPoint(this.lo.copy(cam.position).sub(m.position)); let k = 0
         // a list already in use is kept a little longer, so that nobody standing on the line sees it go to and fro
         if (this.coarse) for (let q = 0; q < far.length; q++) if (far[q] * tall < 0.5 * d * (m.geometry === all[q + 1] ? 1.1 : 1)) k = q + 1
@@ -466,7 +483,8 @@ export class Engine {
     const sunk = zone === 'terrain' ? { value: (u.uLo.value as THREE.Vector3).clone().setY((u.uLo.value as THREE.Vector3).y - 0.6) } : u.uLo
     // drawn from the same lists of faces as the room itself, which so lie on the chip once
     const cast = raw(S.DEPTH_VS, S.DEPTH_FS, { uLo: sunk, uExt: u.uExt, uVP: { value: null } }, { side: THREE.DoubleSide }), depth = zone === 'land' ? null : Object.assign(new THREE.Group(), { material: cast })
-    if (depth) for (const c of mesh.children) { const x = new THREE.Mesh((c.userData.all as THREE.BufferGeometry[] | undefined)?.[0] ?? (c as THREE.Mesh).geometry, cast); x.frustumCulled = false; depth.add(x) }
+    if (depth) for (const c of mesh.children) { if ((c.userData.patches as Patches | undefined)?.level) continue // the shade is cast by the finest list, once
+      const x = new THREE.Mesh((c.userData.all as THREE.BufferGeometry[] | undefined)?.[0] ?? (c as THREE.Mesh).geometry, cast); x.frustumCulled = false; depth.add(x) }
     return { zone, mesh, depth, source: g }
   }
 
@@ -805,9 +823,10 @@ export class Engine {
     const floors = P.floorsAt(a.x, a.z), y = floors.find((q) => P.zoneIn(a.x, q + P.EYE, a.z) === a.zone) ?? floors[0] ?? 0, cam = new THREE.PerspectiveCamera(95, 1, 0.05, 900), spot = new THREE.WebGLRenderTarget(16, 16)
     try {
       cam.position.set(a.x, y + P.EYE, a.z); cam.updateMatrixWorld()
+      const eye = this.camera.clone(); eye.position.copy(cam.position); eye.updateMatrixWorld(); this.fineness(eye) // the lists of faces that will be drawn there
       // thing by thing, each whole and wherever it lies, seven thousandths of a second in each picture, more only where pictures take long anyway, so that the picture somebody still looks at does not stand still for it
       const up = (z: string) => a.sees.includes(z as P.ZoneId), all: THREE.Object3D[][] = [
-        ...this.chunks.filter((c) => up(roomOf(c.zone)) && !this.unlit(c)).flatMap((c) => c.mesh.children.map((o) => [c.mesh, o])),
+        ...this.chunks.filter((c) => up(roomOf(c.zone)) && !this.unlit(c)).flatMap((c) => c.mesh.children.filter(inUse).map((o) => [c.mesh, o])),
         ...[...this.lits.values()].filter((l) => l.ready && up(l.id)).flatMap((l) => l.group.children.map((o) => [l.group, o])),
         ...[...this.placed.values()].filter((q) => q.far && up(q.slot.zone)).map((q) => [q.root, q.far!])]
       const known = new Map<THREE.Material, boolean>(), todo = all.filter(([, o]) => !a.made.has(o!) && !this.lies(o!, known)); if (!todo.length) return true
@@ -852,7 +871,7 @@ export class Engine {
   private tidy() {
     const a = this.about, p = this.camera.position
     for (const c of this.chunks) { const id = roomOf(c.zone); if (!(id in P.SEES)) continue; const all = () => c.mesh.children.flatMap((m) => (m.userData.all as THREE.BufferGeometry[] | undefined) ?? [(m as THREE.Mesh).geometry])
-      if (!a || a.stone.has(id)) { if (c.asleep) { c.asleep = false; this.waker.add(c.mesh.children.map((m) => (m as THREE.Mesh).geometry)) } } else if (!a.stay.has(id)) { c.asleep = true; const l = all(); this.waker.drop(l); for (const g of l) g.dispose() } }
+      if (!a || a.stone.has(id)) { if (c.asleep) { c.asleep = false; this.waker.add(c.mesh.children.filter(inUse).map((m) => (m as THREE.Mesh).geometry)) } } else if (!a.stay.has(id)) { c.asleep = true; const l = all(); this.waker.drop(l); for (const g of l) g.dispose() } }
     for (const l of this.lits.values()) if (!a || a.fine.has(l.id)) l.wake(this.gl); else if (!a.stayFine.has(l.id)) l.rest()
     const wide = TIERS[this.tier].near * 1.5, now = performance.now(); for (const q of this.placed.values()) if (q.near && q.state !== 3 && this.inspect?.piece !== q && now - q.used > 12000 && (!this.close(q) || Math.hypot(q.slot.x - p.x, q.slot.z - p.z) > wide)) { if (q.full) this.free(q.full); this.free(q.near); q.near = q.full = null; q.state = 1; if (q.far) q.far.visible = true }
     if (a) for (const q of this.placed.values()) if (q.far && q.state !== 3 && this.inspect?.piece !== q && (!a.stayWorks.has(q.slot.zone) || this.off(q) > SIGHT + 40)) { for (const o of [q.far, q.near, q.full]) if (o) this.free(o); q.far = q.near = q.full = null; q.state = 0; this.settleCopy(q) }
@@ -1174,7 +1193,7 @@ export class Engine {
   private veil(zone: P.ZoneId) {
     const p = this.camera.position; if (!this.hiding()) return
     const off = this.sight?.behind(p.x, p.y, p.z, HIDE); if (!off?.size) return
-    const sent = (g: THREE.Object3D) => { let is = true; g.traverse((o) => { const m = o as THREE.Mesh; if (is && m.isMesh) is = onChip(m.geometry) }); return is }
+    const sent = (g: THREE.Object3D) => { let is = true; g.traverse((o) => { const m = o as THREE.Mesh; if (is && m.isMesh && inUse(m)) is = onChip(m.geometry) }); return is }
     for (const c of this.chunks) { const id = roomOf(c.zone); if (c.mesh.visible && id !== zone && off.has(id) && sent(c.mesh)) c.mesh.visible = false }
     for (const l of this.lits.values()) if (l.group.visible && l.id !== zone && off.has(l.id) && sent(l.group) && sent(l.first)) l.group.visible = l.first.visible = false
     for (const w of this.water) if (w.home !== zone && off.has(w.home)) w.mesh.visible = false // nor its water, which takes a copy of the picture for itself
