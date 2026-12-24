@@ -23,7 +23,7 @@ import { Film } from './film'
 import { Post } from './post'
 import { ahead, awaited, BLINK, bound, DARK, held, levelled, LINE, missed, ONWARD, Onward, OUTSET, type Ring, rings, shown, SIGHT, stands, works, allowed, due, DUE, FADE } from './ahead'
 import { lean, Waker } from './lean'
-import { LAMP, lampColour, TRIM } from './lamps'
+import { LAMP, lampColour, TRIM, WARM } from './lamps'
 import { BREAKERS, FALL_FOOT, lip, LIP_BEDS, pour } from '../world/lip'
 import { Rooms, NEVER } from './rooms'
 import { type Sight, sightFor, stoneName } from './sight'
@@ -1475,7 +1475,7 @@ export class Engine {
     { const b = this.u.uOnRock!, t = air || ROCK.includes(zone) ? 1 : 0; b.value = step === 0 ? t : (b.value as number) + (t - (b.value as number)) * (1 - Math.exp(-dt * 4)) }
     { const w = air && s.hour !== 'night' ? [1, 1, 1] : white(air ? 'rim' : zone, s.hour === 'night'), k = step === 0 ? 1 : 1 - Math.exp(-dt * 0.9); ['x', 'y', 'z'].forEach((a, i) => { const t = w[i]!, v = this.post.wb as unknown as Record<string, number>; v[a] += (t - v[a]) * k }) }
     const dark = this.cur.w[2]!
-    for (const q of this.placed.values()) { const z = q.slot.zone, dim = DIM[q.piece.id] ?? 0, own = q.piece.warmth ? kelvin(q.piece.warmth) : null, k = ((q.piece.light ?? 1) * (LAMP[z] + (dim > 1 ? Math.max(0, 1 - LAMP[z]) * dark : 0)) * (this.inspect?.piece === q ? 1 + 2.4 * this.inspect.more : 1)) / this.expoAt(z), c = lampColour(white(z, s.hour === 'night'), own ? [own.r, own.g, own.b] : undefined)
+    for (const q of this.placed.values()) { const z = q.slot.zone, dim = DIM[q.piece.id] ?? 0, warm = q.piece.warmth ?? WARM[z], own = warm ? kelvin(warm) : null, k = ((q.piece.light ?? 1) * (LAMP[z] + (dim > 1 ? Math.max(0, 1 - LAMP[z]) * dark : 0)) * (this.inspect?.piece === q ? 1 + 2.4 * this.inspect.more : 1)) / this.expoAt(z), c = lampColour(white(z, s.hour === 'night'), own ? [own.r, own.g, own.b] : undefined)
       ;(q.uniforms.uKey.value as THREE.Vector3).set(...c).multiplyScalar(k); (q.uniforms.uRim.value as THREE.Vector3).set(0.86 * c[0], 0.95 * c[1], 1.1 * c[2]).multiplyScalar(k * (0.15 + (dim > 1 ? 0.3 * dark : 0)))
       const t = q.uniforms.uTorch.value as THREE.Vector4, at = dim && dark > 0.01 && (this.u.uTorch.value as THREE.Vector4).w <= 0 ? this.lit.get(q.piece.id) : undefined; if (at) t.set(at.x, at.y, at.z, ((FACING[q.piece.id]?.strong ?? 1) * dark * (0.97 + 0.03 * Math.sin((this.u.uTime.value as number) * 7.3 + at.x))) / this.expoAt(z)); else t.copy(this.u.uTorch.value as THREE.Vector4) }
     if (this.live.size || step === undefined || this.eyes) this.liveStep(dt, zone)

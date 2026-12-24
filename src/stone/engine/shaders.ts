@@ -21,7 +21,7 @@ const [GU, GV, GM, GN] = [SIDE.bazaar, MARBLE.a1].flatMap((a) => [Math.sin((a * 
 export const PATH = `M==4&&vW.y<7.5&&vW.z>${f(C1[1] + RING.r1 + 0.4)}&&abs(vW.x)<45.`
 export const IN_NAVE = `w.x>${f(WINDOW.x + 1.5)}&&w.x<${f(NAVE.x1 + 3)}&&abs(w.z-(${f(NAVE.zc)}))<${f(NAVE.half + 2.6)}&&w.y<14.5`
 export const GALLERY = `(1.-smoothstep(17.,19.,w.y))*max(smoothstep(${f(MARBLE.r0 - 1.6)},${f(MARBLE.r0 - 0.4)},${R0})*(1.-smoothstep(${f(MARBLE.r1 + 0.4)},${f(MARBLE.r1 + 1.6)},${R0}))*smoothstep(11.5,14.2,(w.z-(${f(C1[1])}))*(${f(GU)})-(w.x-(${f(C1[0])}))*(${f(GV)}))*(1.-smoothstep(3.,8.,(w.x-(${f(C1[0])}))*(${f(-GN)})+(w.z-(${f(C1[1])}))*(${f(GM)})))*step(w.x,${f(MARBLE.x0 + 14)}),1.-smoothstep(${f(MARBLE.domeR + 0.6)},${f(MARBLE.domeR + 1.8)},length(vec2(w.x-(${f(MARBLE.domeX)}),w.z-(${f(MARBLE.domeZ)})))))`
-export const HEAD = `precision highp float;precision highp int;precision highp sampler2DArray;precision highp sampler2DShadow;\n#define LITE 1\n#define PHOTO 0\n#define MAPPED 0\n#define SHEETS 0\n#define KINDS 8191\n#define CUTS 7\n#define RIND 1\n#define PLACES 4095\n#define DAYS(w) true\n#define GOLDS(w) true\n#define RAINS(w) true\n#define FITS 1\n#define AT(b) ((PLACES&(b))!=0)\n`
+export const HEAD = `precision highp float;precision highp int;precision highp sampler2DArray;precision highp sampler2DShadow;\n#define LITE 1\n#define PHOTO 0\n#define MAPPED 0\n#define SHEETS 0\n#define KINDS 8191\n#define CUTS 7\n#define RIND 1\n#define PLACES 4095\n#define DAYS(w) true\n#define GOLDS(w) true\n#define RAINS(w) true\n#define FITS 1\n#define POLISHED 1\n#define AT(b) ((PLACES&(b))!=0)\n`
 
 /** Light shared by stone, sculpture and water. uW = weights of day, evening, night (they sum to 1). */
 export const LIGHT = /* glsl */ `
@@ -193,7 +193,8 @@ float raked(vec3 n,vec3 l){return smoothstep(0.,.14,dot(n,l));}
 #else
 #define raked(n,l) 1.
 #endif
-void main(){int M=vM;float gilt=0.;gX=dFdx(vW);gY=dFdy(vW);float lx=length(gX),ly=length(gY),fw=max(lx,ly);gWet=-1.;gL=IS(11)||IS(10)||distance(vW,cameraPosition)>90.?-30.:log2(max(min(lx,ly),1e-6)*float(textureSize(uRock,0).x)); // the open country is read at its finest, as ever: from the Rim its sand and scrub would lie a little otherwise
+void main(){int M=vM;float gilt=0.,joint=0.;bool black=POLISHED==1&&IS(4)&&abs(vN.y)>.7&&inNave(vW);if(black)M=5; // the Nave's floor is polished black stone with pale veins, laid in slabs
+gX=dFdx(vW);gY=dFdy(vW);float lx=length(gX),ly=length(gY),fw=max(lx,ly);gWet=-1.;gL=IS(11)||IS(10)||distance(vW,cameraPosition)>90.?-30.:log2(max(min(lx,ly),1e-6)*float(textureSize(uRock,0).x)); // the open country is read at its finest, as ever: from the Rim its sand and scrub would lie a little otherwise
 
 // The back of the mountain's skin (engine.ts, addChunk). Through a joint one meets it from within: there it is darker than any dark corner, and as much darker again as the hour is,
 // or a hair of a joint under a ceiling is a row of bright dots to an eye opened wide. Out on the rock a thin flake can show its back by accident: that is stone like its front, in the shade
@@ -280,7 +281,9 @@ gem=clamp((s.a-.5)/clamp(fw*85.,.02,1.)+.5,0.,1.);float wide=max(1.,.009/max(max
 leaf=gem*smoothstep(.60,.72,g.r)*smoothstep(.30,.20,g.b);A=mix(A,g*mix(.86+.28*R.h,1.,leaf),gem);A=mix(A,A*.45,leaf);}}
 else if((CUTS&1)!=0&&vCut.x>-.5&&vCut.x<21.5&&vMap.w>-.02&&vMap.w<1.02){vec4 s=textureGrad(uCut,vec3(vMap.z,1.-vMap.w,vCut.x),vec2(du.x,-du.y),vec2(du.z,-du.w));
 // which way the carving leans is read an octave coarser than how deep it lies: a chisel's edge a pixel wide would flash as the head turns
-vec2 n=textureGrad(uCut,vec3(vMap.z,1.-vMap.w,vCut.x),vec2(du.x,-du.y)*2.,vec2(du.z,-du.w)*2.).rg*2.-1.;float in_=smoothstep(-.02,.0,vMap.w)*smoothstep(1.02,1.,vMap.w);cutN=(gT*n.x+gB*vCut.y*n.y)/max(.45,sqrt(max(0.,1.-dot(n,n))))*in_;R.ao*=mix(1.,.30+.70*s.a,in_);
+// a polished floor hardly leans, and what tells there are its joints: the second look goes wide instead, and what lies deeper than the stone around it is a joint
+vec4 s2=black?textureGrad(uCut,vec3(vMap.z,1.-vMap.w,vCut.x),vec2(du.x,-du.y)+vec2(.05,0.),vec2(du.z,-du.w)+vec2(0.,.05)):textureGrad(uCut,vec3(vMap.z,1.-vMap.w,vCut.x),vec2(du.x,-du.y)*2.,vec2(du.z,-du.w)*2.);
+vec2 n=black?(s.rg*2.-1.)*.6:s2.rg*2.-1.;float in_=smoothstep(-.02,.0,vMap.w)*smoothstep(1.02,1.,vMap.w);if(black){joint=smoothstep(.06,.28,s2.a-s.a)*in_;A*=1.-.3*joint;}cutN=(gT*n.x+gB*vCut.y*n.y)/max(.45,sqrt(max(0.,1.-dot(n,n))))*in_;R.ao*=mix(1.,.30+.70*s.a,in_);
 A*=mix(1.,mix(.90,1.06,smoothstep(.15,.8,s.a)),in_);A=mix(A,A*1.10+.008,smoothstep(.70,.86,s.b)*in_*.6);} // dust lies in the hollows, hands have paled what stands proud
 else if(slab){ // a slab laid by itself: _map.zw is its number and the place on it from edge to edge; how large it is follows from how fast that runs over the picture
 float id=floor(vMap.z);vec2 s=clamp(vec2((fract(vMap.z)-.05)/.9,vMap.w),0.,1.),size=vec2(abs(du.x)>abs(du.z)?dot(gX,gT)/du.x:dot(gY,gT)/du.z,abs(du.y)>abs(du.w)?dot(gX,gB)/du.y:dot(gY,gB)/du.w)*vec2(.9,1.);
@@ -380,7 +383,7 @@ if(!back){vec3 jl;float j=jali(vW,jl);j*=raked(gN,jl);if(j>0.&&dot(gN,jl)>0.)col
 if(uTorch.w>0.&&M!=11){vec3 tl,tc=torch(vW,tl);col+=A*tc*max(dot(N,tl),0.)*cav;sp+=tc*ggx(G,V,tl,rough);}
 if(uGlow.w>0.){vec3 d=uGlow.xyz-vW;float q=dot(d,d);if(q<200.){d/=sqrt(max(q,1e-4));vec3 tc=vec3(1.,.66,.36)*uGlow.w/(q+.5)*smoothstep(200.,40.,q);col+=A*tc*max(dot(N,d),0.)*cav;sp+=tc*ggx(G,V,d,rough);}} // a second lamp of a room's own, in its farthest corner (alight.ts, DUSK)
 float fr=.04+.96*pow(1.-max(dot(G,V),0.),5.);bool own=!worked&&(IS(3)&&!old||IS(5)||IS(8)||IS(9)||IS(4)&&!path),shiny=own||wet>.02;
-if(shiny&&uCubeOn>.5){float part=IS(5)||IS(8)?.5:mix(.8,.2,dry);vec3 n2=normalize(mix(gN,N,part)),Q=reflect(-V,n2);fr=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(n2,V),0.),5.);
+if(shiny&&uCubeOn>.5){float part=black&&gN.y>.7?.08+.3*joint:IS(5)||IS(8)?.5:mix(.8,.2,dry);vec3 n2=normalize(mix(gN,N,part)),Q=reflect(-V,n2);fr=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(n2,V),0.),5.);fr*=1.-.6*joint;
 #if PHOTO
 vec3 e=rtR;
 #else

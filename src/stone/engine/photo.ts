@@ -5,7 +5,7 @@
  * One noisy frame is averaged with the next until it is clean.
  */
 import * as THREE from 'three'
-import { HEAD, LIGHT } from './shaders'
+import { HEAD, IN_NAVE, LIGHT } from './shaders'
 import { BVHShaderGLSL, FloatVertexAttributeTexture, MeshBVH, MeshBVHUniformStruct, SAH } from 'three-mesh-bvh'
 
 const RT_GLSL = /* glsl */ `
@@ -73,7 +73,7 @@ export class Average {
 /** What the rays start from: where each pixel is, which way its surface faces, and how polished it is. */
 const FACTS = (fs: string) => `layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;void main(){vec3 n=normalize(vN);if(dot(n,cameraPosition-vW)<0.)n=-n;o0=vec4(vW,1.);o1=vec4(n,${fs});}`
 const DROP = `precision highp float;precision highp int;`
-export const STONE_FACTS = `${DROP}in vec3 vW;in vec3 vN;flat in int vM;uniform vec3 cameraPosition;${FACTS('vM==3||vM==5||vM==8?.12:vM==9?.25:vM==4?.35:.9')}`
+export const STONE_FACTS = `${DROP}in vec3 vW;in vec3 vN;flat in int vM;uniform vec3 cameraPosition;bool inNave(vec3 w){return ${IN_NAVE};}${FACTS('vM==3||vM==5||vM==8||vM==4&&abs(vN.y)>.7&&inNave(vW)?.12:vM==9?.25:vM==4?.35:.9')}`
 export const PIECE_FACTS = `${DROP}in vec3 vW;in vec3 vN;uniform vec3 cameraPosition;${FACTS('.9')}`
 
 /**

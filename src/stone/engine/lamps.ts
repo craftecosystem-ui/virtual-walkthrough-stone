@@ -10,6 +10,8 @@ export const LAMP: Record<ZoneId, number> = {
   marble: 0.45, // white stone needs little
   sanctum: 1.3, hall: 1.2, nave: 1.2, workshop: 1.2, bazaar: 1.1, frieze: 1.2, star: 1.3, cells: 0.7, ante: 1.2,
 }
+/** The colour of the lamps on the works of a room, in kelvin, where it is not neutral: over the Nave's black floor they are warm. A work's own (collection.ts, warmth) goes before it. */
+export const WARM: Partial<Record<ZoneId, number>> = { nave: 4300 }
 /**
  * Where the stone of one room takes the common light otherwise than the rest, by day and at evening: the low sun on the Colossus is held back until folds and face read in it, and the shade of the
  * Upper Walk is lifted for its reliefs while the tower outside stays as it is. Settings of the room's own stone; night is not touched.
