@@ -47,6 +47,8 @@ import { Marks } from './marks'
 import { Signs } from './signs'
 import { Panels } from './panels'
 import { Rain, rainUniforms } from './rain'
+import { Storm } from './storm'
+import { Drenched } from './drenched'
 import type { Live, LiveKit, LiveMaker } from './live'
 import { HOURS, type Light } from '../sky/sun'
 import { bytes, json, lastByte, parsed } from './again'
@@ -97,6 +99,8 @@ const CUBES: Partial<Record<P.ZoneId, { at: number[]; lo: number[]; hi: number[]
   stepwell: { at: [0, 3, P.WELL.zc], lo: [-P.WELL.half, P.WELL.bed, P.WELL.zc - P.WELL.half], hi: [P.WELL.half, 40, P.WELL.zc + P.WELL.half] },
   sanctum: { at: [0, 2.6, P.MONO.z], lo: [-3.6, 0, P.MONO.z - 3.6], hi: [3.6, 7.2, P.MONO.z + 3.6] },
 }
+/** Metres of the way ahead for which reflections are brought up to the weather. */
+const AHEAD = 14
 let LITE = true
 /** A block's patches: where they begin in the count of the room's, how many, the box round each, and where each begins in every list of faces. */
 interface Patches { first: number; n: number; box: Float32Array; from: Uint32Array[]; /** Every patch has coarser lists of its own (scripts/world/pieces.mjs): this mesh holds one list of the block, `level`, and draws the patches that are to be so fine now. */ level?: number; own?: Own }
@@ -127,6 +131,7 @@ const ZERO = new THREE.Vector2()
 const ALOFT = 48
 
 /** Rooms under the rock: no mountain, no open country, dust in the light. */
+const FLASH = new THREE.Vector3()
 const INDOOR: P.ZoneId[] = ['nave', 'marble', 'sanctum', 'hall', 'workshop', 'bazaar', 'frieze', 'star', 'cells', 'ante']
 /** What shows from high up: all that lies open to the sky. */
 const OPEN = EVERY.filter((z) => !INDOOR.includes(z))
@@ -248,7 +253,7 @@ export class Engine {
     performance.mark('stone:building up'); await this.scatter()
     this.visitor.attach(new Body(await touch), this.helper); performance.mark('stone:plants up')
     if (this.dead) return
-    this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.signs = new Signs(this.scene, raw, Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.rain = new Rain(this.scene, this.u, raw, this.tier); this.panels = new Panels(this.scene, raw, this.tier === 'low', Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
+    this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.signs = new Signs(this.scene, raw, Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.rain = new Rain(this.scene, this.u, raw, this.tier); this.drenched = new Drenched(this.gl, this.scene, this.camera, this.post.scene); this.storm = new Storm(this.scene, this.u, raw); this.panels = new Panels(this.scene, raw, this.tier === 'low', Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
     performance.mark('stone:sky, water and maps made'); this.setPieces(pieces)
     this.to = HOURS[get().hour]; this.applyHour(this.to, 1); if (this.to.w[2]! > 0) await this.moonUp(); if (this.dead) return
     this.gl.compile(this.scene, this.camera); performance.mark('stone:programs asked for')
@@ -258,7 +263,7 @@ export class Engine {
     await this.download((k) => onProgress(0.3 + 0.6 * k)); performance.mark('stone:sculptures here'); if (this.dead) return
     const lit = Promise.all(this.begin.map((id) => this.kindle(id))).then(() => this.refine('cleft'))
     // from here on the line is free: the other rooms' files begin to come, but are not unpacked until the first rooms stand, which would hold the doors
-    this.listRooms(); this.levels(); this.rooms.follow(3, this.pull.signal); await this.furnish((k) => onProgress(0.9 + 0.08 * k)); await ready; await lit; if (this.dead) return; performance.mark('stone:sculptures up')
+    this.listRooms(); this.levels(); this.rooms.follow(3, this.pull.signal); await this.furnish((k) => onProgress(0.9 + 0.08 * k)); await ready; await lit; if (this.dead) return; performance.mark('stone:sculptures up'); await this.wetted(); if (this.dead) return; performance.mark('stone:ready for rain')
     if (!elsewhere) await this.abreast(onProgress); if (this.dead) return; this.stocked = true; void this.moonUp(); this.listRooms(); this.rooms.follow(3, this.pull.signal); performance.mark('stone:doors')
     onProgress(1)
   }
@@ -275,7 +280,7 @@ export class Engine {
       const seen = this.scene.children.map((o) => o.visible), cam = new THREE.PerspectiveCamera(120, 1, 0.1, 9000); cam.position.set(0, 60, 60); cam.lookAt(0, 0, -20); cam.updateMatrixWorld()
       for (const c of this.chunks) { for (const o of this.scene.children) o.visible = o === c.mesh; this.gl.setRenderTarget(this.post.scene); this.gl.render(this.scene, cam); this.gl.setRenderTarget(null); this.scene.children.forEach((o, i) => (o.visible = seen[i] ?? true)); await breath(); if (this.dead) return }
       this.gl.setRenderTarget(this.post.scene); this.gl.render(this.scene, cam); this.gl.setRenderTarget(null); await breath(); if (this.dead) return
-      this.post.run(cam, this.expo, 0); this.post.snap = true
+      this.post.run(cam, this.expo, 0); this.post.snap = true; void this.wetted()
     } catch (e) { this.gl.setRenderTarget(null); console.warn('[stone] not warmed', e) } // the first frame then does it all, as before
   }
   private reader = new Pixels()
@@ -388,7 +393,7 @@ export class Engine {
     await Promise.all([l.group, l.first, trial].map((g) => this.gl.compileAsync(g, this.camera))).catch(() => {}); if (this.dead) return
     // from here on in one go: the plain pillars, one of each where it stands, go on casting shadows and bouncing the photograph's rays, but are not looked at any more
     for (const c of walls) for (const m of c.mesh.children) (m as THREE.Mesh).material = lit; if (l.group.children.length && plain) this.scene.remove(plain.mesh)
-    this.scene.add(l.group, l.first); l.ready = true; this.rooms.spent(l.files); this.redoCubes(get().zone)
+    this.scene.add(l.group, l.first); l.ready = true; if (!this.stocked) void this.wetted(); this.rooms.spent(l.files); this.redoCubes(get().zone)
   }
   /** The great panels' own carving: fetched once the first rooms stand, or at once if their gallery comes into sight before that. */
   private panelled = false
@@ -716,6 +721,13 @@ export class Engine {
   signs: Signs | null = null
   panels: Panels | null = null
   private rain: Rain | null = null
+  private drenched!: Drenched
+  /** Whether the rain can be heard already, or need not be: the first drop waits for it as it waits for the wet stone. Set by whoever makes the sound. */
+  heard: () => boolean = () => true
+  /** Everything rain and storm draw with is drawn with once, before the doors open: a chip finishes a program only then, and no visitor should have to wait for it in the middle of a walk. */
+  private wetted() { return this.drenched.prime([...this.rain!.parts, ...this.storm!.parts], () => { const a = this.rain!.shown(new V(0, 50, 40)), b = this.storm!.shown(); return () => { a(); b() } }) }
+  storm: Storm | null = null
+  private struck = false
   private held2 = 0
   cloth: Cloth | null = null
   private dust() {
@@ -870,9 +882,10 @@ export class Engine {
   /** How far that place has come: `k` of 1, whether it can be shown, and whether the line has gone silent. A room that could not be had at all is not waited for. */
   coming(): { k: number; ready: boolean; silent: boolean } {
     const a = this.aimed; if (!a) return { k: 1, ready: true, silent: false }
+    const raining = (this.u.uCloudy.value as number) > 0 // the floor one comes to mirrors the weather there is, from the first picture on
     const now = performance.now(), left = this.weight(a.files), lost = (f: string[] = []) => f.some((u) => this.rooms.hopeless(u)), stone = a.sees.every((z) => { const s = this.late.get(z), l = this.lits.get(z); return (!s || lost(s.files)) && (!l || lost(l.files) || (l.ready && !l.asleep)) }), art = [...this.placed.values()].every((q) => q.far || this.rooms.hopeless(this.urlOf(q, 'far')) || !a.sees.includes(q.slot.zone) || !expected(q.slot.zone, Math.hypot(q.slot.x - a.x, q.slot.z - a.z), a.zone))
     const here = stone && art && !this.waker.busy; if (!a.trying && !a.tested) { a.trying = true; void this.rehearse(a).then((all) => { a.trying = false; if (here && all) a.tested = true }) } // what has come already is made ready while the rest is on its way
-    return { k: a.all > 0 ? Math.min(0.99, 1 - left / a.all) : 0.99, ready: here && a.tested, silent: left > 0 && now - Math.max(lastByte(), a.since) > LINE }
+    return { k: a.all > 0 ? Math.min(0.99, 1 - left / a.all) : 0.99, ready: here && a.tested && !(raining && ((this.stale > 0 && now - this.stale > 250) /* the weather has just settled: its reflections are due in a moment */ || this.behind.has(a.zone) || this.cubeJobs.some((j) => j[0] === a.zone))), silent: left > 0 && now - Math.max(lastByte(), a.since) > LINE }
   }
   /** Whether somebody waits for a place whose files are still on their way: the line is theirs alone. */
   private get awaiting() { return !!this.aimed && this.weight(this.aimed.files) > 0 }
@@ -1170,29 +1183,44 @@ export class Engine {
   shine(to: Light, name: Hour, slow = true) {
     this.to = to; if (get().hour !== name) set({ hour: name })
     if (slow) { this.from = this.cur; this.mix = 0; return }
-    this.mix = 1; this.applyHour(to, 1); if (Math.abs(to.w[0] - this.cubeW[0]) + Math.abs(to.w[2] - this.cubeW[2]) + Math.abs(to.gold[0] - this.cubeW[1]) / (HOURS.gold.gold[0] || 1) > 0.06) this.stale = performance.now()
+    this.mix = 1; this.applyHour(to, 1); if (Math.abs(to.w[0] - this.cubeW[0]) + Math.abs(to.w[2] - this.cubeW[2]) + Math.abs(to.gold[0] - this.cubeW[1]) / (HOURS.gold.gold[0] || 1) > 0.06) { this.stale = performance.now(); this.hourly = true }
   }
   private to: Light = HOURS.day
   /** The light the reflections were last drawn in, and since when they have been out of date. */
   private cubeW = [1, 0, 0]
   private stale = 0
+  /** It was the hour that changed, and not the weather alone. */
+  private hourly = false
+  /** Rooms out of sight whose reflection still shows the weather there was: drawn anew some steps before they come into sight, for a room that has not been on the chip lately holds up the picture that fetches it. */
+  private behind = new Set<P.ZoneId>()
   private applyHour(to: Light, k: number) {
     const e = k * k * (3 - 2 * k), L = (a: number[], b: number[]) => b.map((y, i) => (a[i] ?? 0) + (y - (a[i] ?? 0)) * e), f = this.from
     const c = (this.cur = { w: L(f.w, to.w), sun: L(f.sun, to.sun), gold: L(f.gold, to.gold), sky: L(f.sky, to.sky), fog: L(f.fog, to.fog) })
     if (this.stocked && c.w[2]! > 0) void this.moonUp()
-    ;(this.u.uW.value as THREE.Vector3).fromArray(c.w); (this.u.uSunCol.value as THREE.Vector3).fromArray(c.sun); (this.u.uGoldCol.value as THREE.Vector3).fromArray(c.gold); (this.u.uSky.value as THREE.Vector3).fromArray(c.sky); (this.u.uSkyK.value as THREE.Vector3).fromArray(c.fog); this.u.uHaze.value = c.fog[3]; (this.u.uLampCol.value as THREE.Vector3).copy(FLAME).multiplyScalar(1 + 1.2 * c.w[0] + 0.8 * c.w[1]); this.cloud()
+    ;(this.u.uW.value as THREE.Vector3).fromArray(c.w); (this.u.uSunCol.value as THREE.Vector3).fromArray(c.sun); (this.u.uGoldCol.value as THREE.Vector3).fromArray(c.gold); (this.u.uSky.value as THREE.Vector3).fromArray(c.sky); (this.u.uSkyK.value as THREE.Vector3).fromArray(c.fog); this.u.uHaze.value = c.fog[3]; (this.u.uLampCol.value as THREE.Vector3).copy(FLAME).multiplyScalar(1 + 1.2 * c.w[0] + 0.8 * c.w[1]); this.cloud(); this.gloom()
   }
   /** Cloud takes the sun away and spreads part of it over the whole sky. */
   private cloud() {
-    const k = this.u.uRain.value as number; if (k <= 0) return; const sun = this.u.uSunCol.value as THREE.Vector3, gold = this.u.uGoldCol.value as THREE.Vector3, sky = this.u.uSky.value as THREE.Vector3
-    const l = 0.3 * sky.x + 0.55 * sky.y + 0.15 * sky.z + 0.1 * (0.3 * (sun.x + gold.x) + 0.55 * (sun.y + gold.y) + 0.15 * (sun.z + gold.z)); sky.lerp(new V(l * 0.95, l, l * 1.08), k); sun.multiplyScalar(1 - 0.96 * k); gold.multiplyScalar(1 - 0.96 * k); this.u.uHaze.value = (this.u.uHaze.value as number) * (1 + 7 * k)
+    const k = this.u.uCloudy.value as number; if (k <= 0) return; const sun = this.u.uSunCol.value as THREE.Vector3, gold = this.u.uGoldCol.value as THREE.Vector3, sky = this.u.uSky.value as THREE.Vector3
+    const l = 0.3 * sky.x + 0.55 * sky.y + 0.15 * sky.z + 0.1 * (0.3 * (sun.x + gold.x) + 0.55 * (sun.y + gold.y) + 0.15 * (sun.z + gold.z)); sky.lerp(new V(l * 0.95, l, l * 1.08), k); sun.multiplyScalar(1 - 0.96 * k * (1 - (this.u.uW.value as THREE.Vector3).z)) /* by night the ground stays as bright as the moon made it, only softly lit (shaders.ts, veiled) */; gold.multiplyScalar(1 - 0.96 * k); this.u.uHaze.value = (this.u.uHaze.value as number) * (1 + 7 * k)
+  }
+  /** What the storm does to the light: the cloud is darker, the air full of water, and for the moment of a flash the lightning shines from where the hour's own light stands. */
+  private gloom() {
+    const s = this.u.uStorm.value as THREE.Vector4; if (s.x <= 0 && s.w <= 0) return
+    ;(this.u.uSky.value as THREE.Vector3).multiply(FLASH.set(1 - 0.08 * s.x, 1, 1 + 0.12 * s.x)); (this.u.uSunCol.value as THREE.Vector3).multiplyScalar(1 - 0.6 * s.x * (1 - (this.u.uW.value as THREE.Vector3).z)); (this.u.uGoldCol.value as THREE.Vector3).multiplyScalar(1 - 0.6 * s.x); this.u.uHaze.value = (this.u.uHaze.value as number) * (1 + 1.3 * s.x + 0.7 * s.w)
+  }
+  private flash(dt: number, still: boolean) {
+    this.storm!.dim = 2.3 / this.expoAt('court'); const w = this.u.uW.value as THREE.Vector3, low = w.y > 0.5, [x, , z] = low ? P.SUN_GOLD : P.SUN_DAY, f = this.storm!.update(dt, this.rain!.storm, still, Math.atan2(x, -z), this.stale > 0 || this.cubeJobs.length > 0), s = this.u.uStorm.value as THREE.Vector4; if (!f && !this.struck) return
+    this.applyHour(this.to, this.mix); this.struck = !!f; s.z = 0; this.u.uFlare.value = 0; if (!f) return
+    // as bright beside the hour's own light as the eye is used to: by night a fraction of what it takes by day, so that no picture goes white
+    const k = (1 - 0.5 * w.z) / this.expoAt('court'), sun = (low ? this.u.uGoldCol : this.u.uSunCol).value as THREE.Vector3, sky = this.u.uSky.value as THREE.Vector3; const calm = sun.y; sun.add(FLASH.set(0.80, 0.90, 1.08).multiplyScalar(5.6 * f.straight * k)); this.u.uFlare.value = 1 - calm / Math.max(sun.y, 1e-9); sky.add(FLASH.set(0.60, 0.72, 0.96).multiplyScalar(f.sky * k)); s.z = 3.2 * f.sky * k
   }
   /** The visitor's lamp, held out to the right so that carving throws its relief. */
   private torch(dt: number, on: boolean) {
     this.held2 += ((on ? 1 : 0) - this.held2) * (1 - Math.exp(-dt * 6)); const t = this.u.uTorch.value as THREE.Vector4; if (this.held2 < 0.004) { t.w = 0; return }
     const e = this.camera.matrixWorld.elements, p = this.camera.position, time = this.u.uTime.value as number; t.set(p.x + e[0] * 0.75 - e[8] * 0.3, p.y - 0.05, p.z + e[2] * 0.75 - e[10] * 0.3, this.held2 * Math.min(1, 8 / Math.max(0.05, this.expo)) * (0.97 + 0.03 * Math.sin(time * 9 + 2 * Math.sin(time * 3.7))))
   }
-  private redoCubes(z: P.ZoneId) { this.stale = 0; this.cubeW = [this.cur.w[0], this.cur.gold[0] / (HOURS.gold.gold[0] || 1), this.cur.w[2]]; this.cubeJobs.length = 0; for (const k of [z, ...(Object.keys(CUBES) as P.ZoneId[]).filter((q) => q !== z)]) if (CUBES[k]) this.queueCube(k) }
+  private redoCubes(z: P.ZoneId, weather = false) { this.stale = 0; this.hourly = false; this.behind.clear(); this.cubeW = [this.cur.w[0], this.cur.gold[0] / (HOURS.gold.gold[0] || 1), this.cur.w[2]]; const left = new Set(this.cubeJobs.map((j) => j[0])), near = weather ? this.seen(z) : null; this.cubeJobs.length = 0; const to = this.aimed?.zone; for (const k of new Set([z, ...(to ? [to] : []), ...(Object.keys(CUBES) as P.ZoneId[])])) if (CUBES[k]) { if (near && k !== z && !near.includes(k) && !left.has(k) && this.cubes.has(k)) this.behind.add(k); else this.queueCube(k) } }
   /** The rooms to draw. The visitor's own room stays what it is: flying over the rim is not visiting it. */
   private frustum = new THREE.Frustum()
   private seenP = new THREE.Matrix4()
@@ -1220,7 +1248,9 @@ export class Engine {
   private queueCube(z: P.ZoneId) { for (let f = 0; f < 6; f++) this.cubeJobs.push([z, f]) }
   /** Reflections for polished stone: one face of one room per frame, only when the hour has changed. */
   private cubeStep() {
+    if (this.struck) return // no reflection keeps the light of a flash
     if (waited()) return // somebody has just asked for something: this frame is theirs
+    if (this.behind.size && !this.cubeJobs.length) { const p = this.camera.position, soon = this.sight?.around(p.x, p.z, AHEAD); for (const k of [...this.behind]) if (!soon || soon.has(k) || this.aimed?.sees.includes(k)) { this.behind.delete(k); this.queueCube(k) } } // some steps before it can be seen, or while a jump to it waits
     const job = this.cubeJobs.shift(); if (!job) return
     const [z, f] = job, c = CUBES[z]!, size = TIERS[this.tier].cube; let rt = this.cubes.get(z)
     if (!rt) { rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.cubes.set(z, rt) }
@@ -1236,7 +1266,9 @@ export class Engine {
     this.extras(true); st.forEach((u, i) => { u.uCube.value = on[i][0]; if (u.uCubeOn) u.uCubeOn.value = on[i][1] })
     if (f === 5) { for (const s of P.STATIONS) { const l = s.zone === z && this.makers[s.id] ? this.stationUniforms(s) : null; if (l) { l.uCube.value = rt.texture; l.uCubeOn.value = 1 } } const u = this.stoneU.get(z); if (u) { u.uCube.value = rt.texture; u.uCubeOn.value = 1 } for (const q of this.placed.values()) if (q.slot.zone === z) { q.uniforms.uCube.value = rt.texture; q.uniforms.uCubeOn.value = 1; q.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const x = (m.material as THREE.RawShaderMaterial).uniforms; x.uCube = q.uniforms.uCube; x.uCubeOn = q.uniforms.uCubeOn } }) } for (const w of this.water) if (w.zones.includes(z)) w.u.uCube.value = rt.texture }
   }
-  private extras(v: boolean) { for (const o of this.scene.children) if (['shafts', 'flames', 'alight', 'dust', 'mist', 'drops', 'prints', 'life', 'marks', 'cloth'].includes(o.name)) o.visible = v; for (const w of this.water) if (!v) w.mesh.visible = false }
+  /** Rain and birds that were there before a reflection was drawn: only they come back after it, not rain in clear weather or birds that have left. */
+  private out = new Set<THREE.Object3D>()
+  private extras(v: boolean) { for (const o of this.scene.children) if (['shafts', 'flames', 'alight', 'dust', 'rain', 'mist', 'drops', 'prints', 'life', 'marks', 'cloth'].includes(o.name)) { if (o.name !== 'rain' && o.name !== 'life') o.visible = v; else if (!v) { if (o.visible) this.out.add(o); o.visible = false } else if (this.out.delete(o)) o.visible = true } for (const w of this.water) if (!v) w.mesh.visible = false }
 
   private sight?: Sight
   /** Whether the walls are drawn first, for their depth alone, so that no point is lit for nothing; and whether for the water's picture as well, where drawing the nearest first does better. */
@@ -1415,6 +1447,7 @@ export class Engine {
    */
   async photograph(o: { samples?: number; onProgress?: (k: number) => void; signal?: AbortSignal; type?: string } = {}): Promise<Blob> {
     if (this.shot) throw new Error('A photograph is already being taken')
+    if (this.struck) { this.storm?.hush(); this.struck = false; (this.u.uStorm.value as THREE.Vector4).z = 0; this.u.uFlare.value = 0; this.applyHour(this.to, this.mix) }
     this.shot = true; const total = o.samples ?? (this.tier === 'high' ? 96 : 48), zone = get().zone, sees = this.seen(zone), cam = this.camera, swaps: [THREE.Mesh, THREE.Material][] = []
     let tree: Awaited<ReturnType<typeof buildTree>> | null = null, avg: Average | null = null, rays: Rays | null = null, compiling: Promise<unknown> = Promise.resolve(); this.laps = {}
     const free: THREE.Material[] = [], rest = () => new Promise((k) => setTimeout(k, 0)), alive = () => { if (o.signal?.aborted || this.dead) throw new Error('cancelled') }
@@ -1477,7 +1510,7 @@ export class Engine {
     if (lack) { this.post.shut = 0; this.dark ||= t0; if (t0 - this.dark > 600 && !s.bringing) set({ bringing: true }) } else { if (this.dark) { this.dark = 0; if (s.bringing) set({ bringing: false }) } this.post.shut = step === undefined ? Math.min(1, this.post.shut + Math.min(0.25, real) * 3) : 1 }
     this.gl.info.reset(); this.u.uTime.value = (this.u.uTime.value as number) + (s.still ? dt * 0.25 : dt)
     if (this.mix < 1) { this.mix = Math.min(1, this.mix + dt / 3.2); this.applyHour(this.to, this.mix); if (this.mix === 1) this.redoCubes(s.zone) }
-    else if (this.stale && t0 - this.stale > 600) this.redoCubes(s.zone)
+    else if (this.stale && t0 - this.stale > 600) this.redoCubes(s.zone, !this.hourly)
     this.inHand = this.inspect ? this.inHand + dt : 0; if (this.inspect) this.inspectFrame(dt)
     else if (this.film.playing) this.film.update(dt)
     else if (this.rig) this.rig(dt)
@@ -1498,8 +1531,9 @@ export class Engine {
     if (this.rising.size) this.rise()
     this.cubeStep()
     this.wet.update(dt); this.torch(dt, s.torch && !this.inspect && !this.film.playing && !this.flight)
-    if (this.rain?.update(dt, s.rain, c.position, !INDOOR.includes(zone), !!(this.u.uWater.value as THREE.Vector4).x)) { this.applyHour(this.to, this.mix); this.stale = performance.now() }
-    { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court'), free && sees.includes('stepwell'), s.still); this.cloth?.update(dt, sees.includes('bazaar'), this.visitor.pos, s.still); this.signs?.show(EVERY); this.marks?.update(dt, c.position, this.expo, s.phase === 'walk' && !this.flight, !this.inspect && !this.film.playing) }
+    { this.drenched.update(dt, s.rain, this.u.uRain.value as number); const turn = this.rain?.update(s.still ? dt * 0.5 : dt, s.rain, s.storm, c.position, this.seen(zone).some((z) => !INDOOR.includes(z)), !!(this.u.uWater.value as THREE.Vector4).x, this.drenched.ready && this.heard()); if (turn) { this.applyHour(this.to, this.mix); if (turn > 1) this.stale = performance.now() } }
+    if (this.storm && this.rain) this.flash(dt, s.still)
+    { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.u.uRain.value as number, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court'), free && sees.includes('stepwell'), s.still); this.cloth?.update(dt, sees.includes('bazaar'), this.visitor.pos, s.still); this.signs?.show(EVERY); this.marks?.update(dt, c.position, this.expo, s.phase === 'walk' && !this.flight, !this.inspect && !this.film.playing) }
     if (this.seen(zone).includes('frieze')) void this.panelling()
     if (this.stocked && step === undefined && (this.late.size || !this.hung || [...this.lits.values()].some((l) => !l.ready)) && [this.lacking(zone), this.bare(zone)].includes(true)) this.post.shut = 0 // the head has turned to it in this very picture
     this.show(zone, c, air, !this.eyes); this.panels?.update(this.expo, 0.7 - 0.3 * (this.u.uW.value as THREE.Vector3).z - 0.12 * (this.u.uRain.value as number), this.post.wb, this.post.seen, this.seen(zone).includes('court'))
@@ -1518,5 +1552,5 @@ export class Engine {
     for (let k = 0; k < 400; k++) { const e = this.camera.position, z = get().zone; const todo = [...this.placed.values()].filter((q) => this.seen(z).includes(q.slot.zone) && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < 60 && q.state !== 3 && (!q.far || (near && !q.near && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < TIERS[this.tier].near))); if (!todo.length && !this.busy && !this.cubeJobs.length) break; await new Promise((r) => setTimeout(r, 30)) }
   }
   teleport(x: number, z: number, yaw: number, pitch: number, y: number) { this.film.stop(); this.visitor.place(x, z, yaw, pitch, y) }
-  dispose() { this.dead = true; this.gone.abort(); this.pull.abort(); this.signs?.dispose(); this.panels?.dispose(); this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.helper?.stop(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
+  dispose() { this.dead = true; this.drenched?.dispose(); this.gone.abort(); this.pull.abort(); this.signs?.dispose(); this.panels?.dispose(); this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.helper?.stop(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
 }

@@ -81,12 +81,14 @@ class Group {
   sent() { for (const n of ['aA', 'aB', 'aC']) this.g.getAttribute(n).needsUpdate = true }
 }
 
-interface Pigeon { x: number; z: number; tx: number; tz: number; yaw: number; wait: number; peck: number; off: number; long: number; from: [number, number]; to: [number, number]; turns: number }
+interface Pigeon { x: number; z: number; tx: number; tz: number; yaw: number; wait: number; peck: number; off: number; long: number; from: [number, number]; to: [number, number]; turns: number; /** coming back after rain, out of the air */ back?: boolean }
 
 export class Life {
   private ground: Group; private sky: Group; private pool: Group | null
   private birds: Pigeon[] = []
   private patch = 0
+  /** 0 while they are about, 1 while rain keeps them under some eave out of sight, between the two on their way there or back. */
+  private away = 0
   private last = new THREE.Vector3(0, -999, 0)
   private t = 0
   constructor(scene: THREE.Scene, u: U, raw: Raw, few: boolean) {
@@ -104,18 +106,19 @@ export class Life {
   /** The middle of the flock's patch. */
   get where(): readonly [number, number] { return PATCHES[this.patch] }
 
-  /** `day` is 1 in daylight and 0 at night; `walker` is the visitor's body, or null while nobody walks. */
-  update(dt: number, day: number, walker: THREE.Vector3 | null, court: boolean, well: boolean, still: boolean) {
+  /** `day` is 1 in daylight and 0 at night; `rain` says how hard it rains: they leave before it and come back after it; `walker` is the visitor's body, or null while nobody walks. */
+  update(dt: number, day: number, rain: number, walker: THREE.Vector3 | null, court: boolean, well: boolean, still: boolean) {
     this.ground.mesh.visible = court; this.sky.mesh.visible = (court || well) && day > 0.3 && !still; if (this.pool) this.pool.mesh.visible = well
     if (!court && !well) return
+    this.weather(rain, court, still)
     this.t += dt; const t = this.t
-    if (court) this.floor(dt, t, walker, still)
+    if (court && this.ground.mesh.visible) this.floor(dt, t, walker, still)
     if (this.sky.mesh.visible) {
-      const n = this.sky.n, over = well && !court
+      const n = this.sky.n, over = well && !court, size = 0.95 * (1 - smooth(0.05, 0.5, rain)); if (size < 0.01) this.sky.mesh.visible = false
       for (let i = 0; i < n; i++) {
         const w = t * 0.36 + (i % 2) * 2.6, h = hash(i + 0.4), spread = 1.2 + 2.6 * hash(i + 0.9), o = t * (0.5 + 0.4 * h) + i * 2.4, r = 14 + 4 * Math.sin(w * 0.37)
         const x = (over ? 0 : C[0]) + Math.sin(w - h * 0.22) * r + Math.sin(o) * spread, z = (over ? WELL.zc : C[1]) + Math.cos(w - h * 0.22) * r + Math.cos(o * 0.83) * spread, y = (over ? 15 : 29) + 3.5 * Math.sin(w * 0.61) + Math.sin(o * 1.21) * 1.6
-        const glide = smooth(0.1, 0.6, Math.sin(t * 0.9 + h * 9)); this.sky.fly(i, x, y, z, 0.95, Math.sin(t * (30 + 7 * h) + i) * 0.85 * (1 - glide) + 0.16, 0, dt)
+        const glide = smooth(0.1, 0.6, Math.sin(t * 0.9 + h * 9)); this.sky.fly(i, x, y, z, size, Math.sin(t * (30 + 7 * h) + i) * 0.85 * (1 - glide) + 0.16, 0, dt)
       }
       this.sky.sent()
     }
@@ -125,15 +128,27 @@ export class Life {
     }
   }
 
+  /** Rain comes: they go up as if somebody had walked at them, and are out of sight before they would come down. It stops: they come in over the court and settle. */
+  private weather(rain: number, court: boolean, still: boolean) {
+    if (rain > 0.35 && !this.away && (rain >= 0.95 || this.birds.every((b) => b.off < 0))) { this.away = 1; if (court && !still && rain < 0.95) this.rise(this.patch, null) }
+    else if (rain < 0.05 && this.away) { this.away = 0; if (!still) this.birds.forEach((b, i) => { b.to = this.spot(this.patch, i); b.from = b.to; b.long = 15 + 5 * hash(i); b.off = b.long * 0.5; b.wait = 0; b.turns = 1; b.back = true }) }
+    if (this.away && (still || rain >= 0.95 && this.birds.every((b) => b.off < 0 || b.off > b.long * 0.5))) this.birds.forEach((b) => (b.off = -1))
+    if (this.away && this.birds.every((b) => b.off < 0)) this.ground.mesh.visible = false
+  }
+  private rise(next: number, walker: THREE.Vector3 | null) {
+    const [px, pz] = PATCHES[this.patch], at = walker ?? { x: px, z: pz }
+    this.birds.forEach((b, i) => { b.wait = 0.02 + Math.hypot(b.x - at.x, b.z - at.z) * 0.05; b.off = 0; b.from = [b.x, b.z]; b.to = this.spot(next, i); b.long = 15 + 5 * Math.random(); b.turns = i % 5 ? 1 : 2 })
+    this.patch = next; tell({ k: 'flock', x: px, y: paving(px, pz) + 1.5, z: pz })
+  }
+
   private floor(dt: number, t: number, walker: THREE.Vector3 | null, still: boolean) {
     const [px, pz] = PATCHES[this.patch], home = this.birds.every((b) => b.off < 0)
-    if (walker && home && !still) {
+    if (walker && home && !still && !this.away) {
       const d = Math.hypot(walker.x - px, walker.z - pz), v = Math.hypot(walker.x - this.last.x, walker.z - this.last.z) / Math.max(dt, 1e-3)
       if (Math.abs(walker.y - paving(px, pz)) < 4 && d < PATCH + 1.6 + Math.min(3, v * 0.45) && v > 0.4 && v < 30) {
         // up, once round the tower at least, and down where the visitor is not
         const next = PATCHES.map((q, k) => ({ k, d: k === this.patch ? -1 : Math.hypot(q[0] - walker.x, q[1] - walker.z) * (0.6 + 0.4 * Math.random()) })).sort((a, b) => b.d - a.d)[0].k
-        this.birds.forEach((b, i) => { b.wait = 0.02 + Math.hypot(b.x - walker.x, b.z - walker.z) * 0.05; b.off = 0; b.from = [b.x, b.z]; b.to = this.spot(next, i); b.long = 15 + 5 * Math.random(); b.turns = i % 5 ? 1 : 2; })
-        this.patch = next; tell({ k: 'flock', x: px, y: paving(px, pz) + 1.5, z: pz })
+        this.rise(next, walker)
       }
     }
     if (walker) this.last.copy(walker)
@@ -145,8 +160,8 @@ export class Life {
         const way = ((a1 - a0) % TAU + TAU) % TAU + TAU * b.turns, a = a0 + way * smooth(0, 1, k), wide = WIDE + 5 * (h - 0.5), r = r0 + (wide - r0) * smooth(0, 0.3, k) + (r1 - wide) * smooth(0.72, 1, k), up = (HIGH + 6 * (h - 0.5)) * smooth(-0.05, 0.36, k) * (1 - smooth(0.6, 1, k))
         const lift = up - (HIGH + 6 * (h - 0.5)) * smooth(-0.05, 0.36, 0) * (1 - k) ** 8, x = C[0] + Math.sin(a) * r + Math.sin(t * 1.3 + i) * 0.7 * smooth(0, 0.2, k) * smooth(1, 0.85, k), z = C[1] + Math.cos(a) * r + Math.cos(t * 1.1 + i * 2) * 0.7 * smooth(0, 0.2, k) * smooth(1, 0.85, k)
         const work = 1 - 0.85 * smooth(0.35, 0.5, k) * smooth(0.95, 0.8, k) * smooth(-0.2, 0.6, Math.sin(t * 0.8 + h * 7))
-        this.ground.fly(i, x, paving(b.to[0], b.to[1]) + 0.085 + Math.max(0, lift), z, 1.05, Math.sin(t * (46 + 8 * h) + i * 2) * 1.05 * work + 0.18, 0, dt)
-        if (k >= 1) { b.off = -1; b.x = b.tx = b.to[0]; b.z = b.tz = b.to[1]; b.yaw = this.ground.b[i * 4]; b.wait = 1 + 4 * Math.random(); b.peck = 0 }
+        this.ground.fly(i, x, paving(b.to[0], b.to[1]) + 0.085 + Math.max(0, lift), z, 1.05 * (this.away ? 1 - smooth(0.3, 0.5, k) : smooth(0.5, 0.62, k) + (b.back ? 0 : 1 - smooth(0.5, 0.62, k))), Math.sin(t * (46 + 8 * h) + i * 2) * 1.05 * work + 0.18, 0, dt)
+        if (k >= 1) { b.off = -1; b.back = false; b.x = b.tx = b.to[0]; b.z = b.tz = b.to[1]; b.yaw = this.ground.b[i * 4]; b.wait = 1 + 4 * Math.random(); b.peck = 0 }
         return
       }
       // on the floor: a few steps, a look round, a peck

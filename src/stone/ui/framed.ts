@@ -9,17 +9,17 @@ import { canPhotograph, current, getPage, go, goalAt, onPage, photoFailed, save,
 
 export const frameName = (id: string) => `frame.${id}` as Key
 /** What the visitor had before a view changed it. */
-let had: { light: Daylight; rain: boolean; torch: boolean } | null = null
+let had: { light: Daylight; rain: boolean; storm: boolean; torch: boolean } | null = null
 export const framesHere = () => { const e = current(); return e ? FRAMES.filter((f) => standFor(f, get().pieces, e.obstacles())) : [] }
 /** Stand where the picture is taken from, in its own light. */
 export function frame(id: string) {
   const e = current(), f = FRAMES.find((q) => q.id === id), at = e && f && standFor(f, get().pieces, e.obstacles()); if (!e || !f || !at || get().phase !== 'walk') return
-  still(false); had ??= { light: daylight(), rain: get().rain, torch: get().torch }
+  still(false); had ??= { light: daylight(), rain: get().rain, storm: get().storm, torch: get().torch }
   setPage({ shoot: true, view: id, sheet: null, station: null })
-  go(goalAt(at), () => { if (getPage().view !== id) return; holdHour(f.hour); set({ rain: !!f.rain, torch: !!f.lamp }); e.teleport(...at); e.fov = lensFor(f.lens, e.camera.aspect) }, () => { if (getPage().view === id) unframe() })
+  go(goalAt(at), () => { if (getPage().view !== id) return; holdHour(f.hour); set({ rain: !!f.rain, storm: false, torch: !!f.lamp }); e.teleport(...at); e.fov = lensFor(f.lens, e.camera.aspect) }, () => { if (getPage().view === id) unframe() })
 }
 /** The visitor's own light, weather and eyes again. */
-export function unframe() { still(false); const e = current(), h = had; had = null; if (getPage().view) setPage({ view: null }); if (!e || !h) return; e.resize(); set({ rain: h.rain, torch: h.torch }); recall(h.light) }
+export function unframe() { still(false); const e = current(), h = had; had = null; if (getPage().view) setPage({ view: null }); if (!e || !h) return; e.resize(); set({ rain: h.rain, storm: h.storm, torch: h.torch }); recall(h.light) }
 
 /** The museum's name, and what the picture shows, in the corner of it. */
 export async function named(from: HTMLCanvasElement | ImageBitmap): Promise<HTMLCanvasElement> {

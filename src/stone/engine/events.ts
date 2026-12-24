@@ -19,6 +19,8 @@ export type Moment =
   | { k: 'flock'; x: number; y: number; z: number }
   /** Asked to go where no way leads on foot; `nearer`: one goes as near as one can, else one is there already. */
   | { k: 'noway'; nearer: boolean }
+  /** Lightning, at the moment it is seen: metres away, how strong from 0 to 1, and to which side (radians, 0 north, clockwise). Thunder and its caption follow at the pace of sound. */
+  | { k: 'flash'; away: number; power: number; yaw: number }
   /** A way takes long to find. */
   | { k: 'looking' }
 const subs = new Set<(m: Moment) => void>()

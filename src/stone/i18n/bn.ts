@@ -160,6 +160,7 @@ export const bn: Words = {
     'sky.weather': 'আবহাওয়া',
     'sky.clear': 'পরিষ্কার আকাশ',
     'sky.rain': 'বৃষ্টি',
+    'sky.storm': 'ঝড়বৃষ্টি',
     'torch.carry': 'প্রদীপ সঙ্গে নিন',
     'torch.note': 'হাঁটার সময় এটি পথ দেখায়।',
     'panel.eye': 'ভাস্করের চোখ',

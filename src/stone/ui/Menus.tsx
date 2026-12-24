@@ -1,7 +1,7 @@
 'use client'
 /** The menus of the toolbar: picture quality, light, language and account. Their shapes are those of the museum of clay. */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { set, useStone, type Hour } from '../engine/state'
+import { set, setWeather, useStone, weatherOf, WEATHERS, type Hour } from '../engine/state'
 import { tr, useT, type Key, type Lang } from '../i18n'
 import type { Part } from '../i18n/core'
 import { house } from '../i18n/more/house'
@@ -52,7 +52,7 @@ export function QualityMenu() {
   )
 }
 
-const IconSky = ({ moon, rain }: { moon: boolean; rain: boolean }) => rain ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M7 15.5a4 4 0 0 1 .6-7.95A5.5 5.5 0 0 1 18 9.5a3 3 0 0 1-.5 6H7z" /><path d="M9 18.5l-1 2M13 18.5l-1 2M17 18.5l-1 2" /></svg> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{moon ? <path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" /> : <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></>}</svg>
+const IconSky = ({ moon, rain, storm }: { moon: boolean; rain: boolean; storm: boolean }) => rain ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M7 15.5a4 4 0 0 1 .6-7.95A5.5 5.5 0 0 1 18 9.5a3 3 0 0 1-.5 6H7z" /><path d={storm ? 'M13 12.5l-2.5 4h3l-2 4.5M7.5 18.5l-1 2M17.5 18.5l-1 2' : 'M9 18.5l-1 2M13 18.5l-1 2M17 18.5l-1 2'} /></svg> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{moon ? <path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" /> : <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></>}</svg>
 const W = 248, H = 112, PAD = 12, HORIZON = 80, X = (h: number) => PAD + (h / 24) * (W - 2 * PAD), Y = (el: number) => HORIZON - Math.max(-58, Math.min(90, el)) * 0.5
 /** The chief city of the visitor's time zone. In another language only those that have a name in it. */
 function cityIn(name: string, h: Part<typeof house>, lang: Lang) { const k = `city.${name.toLowerCase().replace(/ /g, '-')}`; return lang === 'en' ? name : h.lang !== 'en' && k in house ? h(k as keyof typeof house) : h.lang === 'en' ? name : '' }
@@ -84,22 +84,22 @@ function DayDial() {
 const HOURS: { v: Hour; name: Key }[] = [{ v: 'day', name: 'hour.day' }, { v: 'gold', name: 'hour.gold' }, { v: 'night', name: 'hour.night' }]
 /** The sun, and the hours one may choose. */
 function AtmosphereBody() {
-  const d = useDaylight(), rain = useStone((s) => s.rain), { t } = useT()
+  const d = useDaylight(), sky = useStone(weatherOf), { t } = useT()
   return (
     <>
       <div className="ui-atmos__head"><span className="ui-kicker">{t('hour.label')}</span><button type="button" className="ui-atmos__chip ui-atmos__chip--live" aria-pressed={d.live} onClick={followClock}><span className="ui-atmos__dot" aria-hidden="true" />{t('hour.live')}</button></div>
       <DayDial />
       <div className="ui-atmos__chips" role="group" aria-label={t('hour.label')}>{HOURS.map((q) => <button key={q.v} type="button" className="ui-atmos__chip" aria-pressed={d.fixed === q.v} onClick={() => setHour(q.v)}>{t(q.name)}</button>)}</div>
-      <div className="ui-atmos__row"><span className="ui-kicker">{t('sky.weather')}</span><div className="ui-atmos__seg" role="radiogroup" aria-label={t('sky.weather')}>{[false, true].map((w) => <button key={String(w)} type="button" role="radio" data-rain={w} aria-checked={rain === w} className="ui-atmos__segbtn" onClick={() => set({ rain: w })}>{t(w ? 'sky.rain' : 'sky.clear')}</button>)}</div></div>
+      <div className="ui-atmos__row"><span className="ui-kicker">{t('sky.weather')}</span><div className="ui-atmos__seg" role="radiogroup" aria-label={t('sky.weather')}>{WEATHERS.map((w) => <button key={w} type="button" role="radio" data-rain={w !== 'clear'} data-sky={w} aria-checked={sky === w} className="ui-atmos__segbtn" onClick={() => setWeather(w)}>{t(`sky.${w}`)}</button>)}</div></div>
       {canLocate() && <div className="ui-atmos__row"><span className="ui-kicker">{t('sun.title')}</span><button type="button" className="ui-atmos__chip" title={t('sun.note')} onClick={() => { if (d.place.exact) forgetPlace(); else void locate().then((ok) => { if (!ok) toast(tr().t('sun.none')) }) }}>{t(d.place.exact ? 'sun.forget' : 'sun.use')}</button></div>}
     </>
   )
 }
 export function AtmosphereMenu() {
-  const { open, setOpen, root } = usePopover(), d = useDaylight(), hour = useStone((s) => s.hour), rain = useStone((s) => s.rain), { t } = useT(), name = d.live ? t('hour.live') : d.fixed ? t(`hour.${d.fixed}`) : hourText(d.hours)
+  const { open, setOpen, root } = usePopover(), d = useDaylight(), hour = useStone((s) => s.hour), sky = useStone(weatherOf), { t } = useT(), name = d.live ? t('hour.live') : d.fixed ? t(`hour.${d.fixed}`) : hourText(d.hours)
   return (
     <div className="ui-quality ui-atmos" ref={root}>
-      <button type="button" className="ui-icon-btn" aria-haspopup="dialog" aria-expanded={open} aria-label={`${t('hour.label')}: ${name}${rain ? `, ${t('sky.rain')}` : ''}`} data-tip={open ? undefined : name} onClick={() => setOpen(!open)}><IconSky moon={hour === 'night'} rain={rain} />{d.live && <span className="ui-atmos__live" aria-hidden="true" />}</button>
+      <button type="button" className="ui-icon-btn" aria-haspopup="dialog" aria-expanded={open} aria-label={`${t('hour.label')}: ${name}, ${t(`sky.${sky}`)}`} data-tip={open ? undefined : `${name}, ${t(`sky.${sky}`)}`} onClick={() => setOpen(!open)}><IconSky moon={hour === 'night'} rain={sky !== 'clear'} storm={sky === 'storm'} />{d.live && <span className="ui-atmos__live" aria-hidden="true" />}</button>
       {open && <div className="ui-quality__menu ui-panel ui-atmos__panel" role="dialog" aria-label={t('hour.label')}>
         <AtmosphereBody />
       </div>}
