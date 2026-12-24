@@ -4,6 +4,7 @@
  */
 import * as P from '../../../src/stone/world/plan.ts'
 import { beyondDoors } from '../kit/beyond.mjs'
+import { near } from '../kit/near.mjs'
 import { benches as seats } from '../kit/benches.mjs'
 import { Chunk } from '../kit/chunk.mjs'
 import { lamp } from '../kit/pillars.mjs'
@@ -41,23 +42,28 @@ export function carve(Z) {
   const c = new Chunk('nave').mapped()
   way(c); floor(c); aisles(c); gallery(c); vault(c); front(c); apse(c); stupa(c)
   for (const l of P.lampsIn('nave')) lamp(c, { ...l, p: [l.p[0], l.p[1], l.p[2] - N.zc] })
-  settle(c, Z.nave.mapped(), at); seats(Z.nave, 'nave'); Z['nave+'] = STAND; Z.nave.leave = beyondDoors('nave'); (Z.repeats ??= {}).nave = REPEATS
+  settle(c, Z.nave.mapped(), at); seats(Z.nave, 'nave'); Z['nave+'] = STAND; Z.nave.leave = beyondDoors('nave'); closeBy(Z.nave); (Z.repeats ??= {}).nave = REPEATS
 }
 
-/** In from the Ambulatory: cut square through the rock, a couple of dancers in a sunk panel on either hand. */
+/** In from the Ambulatory: cut square through the rock, creepers and lotuses on either hand. */
 function way(c) {
   const w = 2, h = 5, r = P.RING.r1 - 0.05, x = (z) => Math.sqrt(r * r - (z + N.zc - P.C1[1]) ** 2) + P.C1[0], z = (v) => w - 2 * w * v
-  c.patch((u, v) => [x(z(v)) + (X0 - x(z(v))) * u, 0, z(v)], 5, 4, paving, { normal: () => [0, 1, 0] }); c.patch((u, v) => [x(z(v)) + (X0 + 0.02 - x(z(v))) * u, h, z(v)], 5, 4, sandstone, { normal: () => [0, -1, 0], orn: () => [0, 0, 1001, 1] })
+  c.patch((u, v) => [x(z(v)) + (X0 - x(z(v))) * u, 0, z(v)], 5, 4, paving, { normal: () => [0, 1, 0] }); c.patch((u, v) => [x(z(v)) + (X0 - 0.599 - x(z(v))) * u, h, z(v)], 5, 4, sandstone, { normal: () => [0, -1, 0], orn: () => [0, 0, 1001, 1] })
   for (const s of SIDES) {
-    const f = new Face(c, (a, b, d) => [a, b, s * (w - d)], { marks: 0 }), a = x(s * w), m = (a + X0 - 0.35) / 2, hole = [m - 1.0, 1.02, m + 1.0, 3.6]; f.wall(a, 0, X0 + 0.02, h + 0.02, [hole], { step: 1 }); f.field(hole[0] - 0.01, hole[1] - 0.01, hole[2] + 0.01, hole[3] + 0.01, { d: -0.23 })
-    f.sweep(box(...hole).reverse(), worn([[0, -0.24], [0, 0], [0.03, 0.05], [0.1, 0.05], [0.12, 0.02], [0.2, 0.02], [0.22, -0.02]], 0.012), { closed: true }); for (const q of SIDES) f.field(m + q * 0.5 - 0.37, 1.06, m + q * 0.5 + 0.37, 1.06 + 2.42, { d: -0.18, step: 0.07, cut: { sheet: 21, u0: ((q * s + 4) % 4) / 4 + 0.004, u1: ((q * s + 4) % 4) / 4 + 0.246, deep: 1.3 } })
-    f.sweep([[a, 0], [X0, 0]], worn([[0, 0.06], [0.3, 0.06], [0.34, 0.03], [0.4, 0.03], [0.44, -0.02]], 0.014)); f.sweep([[a, 4.2], [X0, 4.2]], RAIL, { cut: { band: 'rail', ...RAILED, shift: s } })
+    const f = new Face(c, (a, b, d) => [a, b, s * (w - d)], { marks: 0 }), a = x(s * w), E = X0 - 0.599 /* there the frame of the door begins */; f.wall(a, 0, E, h + 0.02, [], { step: 1 })
+    f.sweep([[a, 0], [E, 0]], worn([[0, 0.06], [0.3, 0.06], [0.34, 0.03], [0.4, 0.03], [0.44, -0.02]], 0.014)); f.sweep([[a, 4.2], [E, 4.2]], RAIL, { cut: { band: 'rail', ...RAILED, shift: s } })
   }
+}
+
+/** What one passes at arm's length: both sides of the way in, and beside the door within. */
+function closeBy(c) {
+  const r = P.RING.r1 - 0.05, a = Math.sqrt(r * r - (2 + N.zc - P.C1[1]) ** 2) + P.C1[0], b = Math.sqrt(r * r - (N.zc - 2 - P.C1[1]) ** 2) + P.C1[0]
+  for (const s of SIDES) { near(c, at((s > 0 ? a : b) + 0.1, s * 2), at(X0 - 0.68, s * 2), at(X0 - 2, 0), 0.56, 4.08, 11 + s, sandstone); near(c, at(X0, s * 2.42), at(X0, s * 5.5), at(X0 + 3, 0), 0.68, 3.86, 23 + s * 2, sandstone) }
 }
 
 function floor(c) {
   const f = new Face(c, (a, b, d) => [a, d, b], { mat: paving, step: 1.5 }); f.field(X0, -N.half - 0.32, X1, -N.col - 0.62); f.field(X0, N.col + 0.62, X1, N.half + 0.32); f.field(X0, 0.62 - N.col, X1, N.col - 0.62)
-  const k = new Face(c, (a, b, d) => [a, d, b], { step: 1.85, marks: 0 }); for (const s of SIDES) k.field(X0, s * N.col - 0.62, X1, s * N.col + 0.62)
+  const k = new Face(c, (a, b, d) => [a, d, b], { step: 1.85, marks: 0 }); for (const s of SIDES) { k.field(X0, s * N.col - 0.62, X1, s * N.col + 0.62); for (const e of [-0.62, 0.62]) k.field(X0, s * N.col + e - 0.05, X1, s * N.col + e + 0.05, { d: -0.006, step: 3 }) } // under both joints a strip of stone, or the light of the rock's inside shows through them in dots
 }
 
 /* ------------------------------------------------------------------ the aisles: a bay between every two pillars */

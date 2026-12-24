@@ -55,6 +55,7 @@ export function lifts(f, a0, b0, a1, b1, { at = [b0, b1], back = [0], long = 7, 
     const stop = [a0, a1, ...holes.filter((h) => h[1] < hi && h[3] > hi - BAND).flatMap((h) => [h[0], h[2]]), ...free.filter((q) => q[1] < hi && q[3] + q[4] > hi - BAND).flatMap(([p, , q, , w]) => [p - w - E, q + w + E])].sort((x, y) => x - y)
     for (let i = 1; i < stop.length; i++) { const [p, q] = [stop[i - 1], stop[i]], m = (p + q) / 2; if (q - p < 0.02) continue; const inside = free.some(([x, y, X, Y, w]) => m > x - w && m < X + w && hi > y && hi - BAND < Y + w)
       if (open(m, hi - 0.05)) continue; if (inside) { const at_ = us.filter((u) => u >= p - 1e-6 && u <= q + 1e-6); f.c.patch((_, v, i_) => f.S(at_[i_], hi - BAND + BAND * v, D(at_[i_], hi - BAND + BAND * v, r)), at_.length - 1, 1, mat, { flip }); f.c.patch((_, v, i_) => { const d0 = D(at_[i_], hi, r), d1 = D(at_[i_], hi, r + 1); return f.S(at_[i_], hi, d0 + (d1 - d0) * v) }, at_.length - 1, 1, mat, { flip }); continue }
+      f.c.patch((u, v) => { const x = p + (q - p) * u, y = hi - BAND - 0.03 + 0.06 * v; return f.S(x, y, Math.max(-0.7 * away(x, hi - BAND), base(r)) - 0.006) }, Math.max(2, Math.round((q - p) / step)), 1, mat, { flip }) // a strip behind the joint: the points of the one do not lie on those of the other
       wedged(f.c, (a, b, d) => f.S(a, b, d + Math.max(-0.7 * away(a, b), base(r))), p, q, hi, { mat, seed: seed + r, band: BAND, back: base(r) - base(r + 1) + rough + 0.06 }) }
   }
 }
