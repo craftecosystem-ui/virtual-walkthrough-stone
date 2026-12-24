@@ -7,7 +7,7 @@ import { flag, floor } from '../kit/floors.mjs'
 import { meets } from '../kit/ringed.mjs'
 import { figure, heightOf, STANDING_ONES, vine } from '../kit/scans.mjs'
 import { skinAt } from '../kit/skin.mjs'
-import { cliff, paving, sandstone } from '../kit/stone.mjs'
+import { cliff, land, paving, sandstone } from '../kit/stone.mjs'
 import { hash, noise, smooth, strata } from '../kit/vec.mjs'
 
 const H = P.mountainY, { z0, end } = P.CLEFT, DRESSED = 54.5, HIGH = 9.4, ground = (x, z) => P.MEANT.groundY(x, z)
@@ -38,6 +38,20 @@ export function carve(Z) {
     // the sheet lies along the surface as it runs, not along its height, so that nothing on it is drawn out
     const t = [0]; for (let j = 1; j <= rows; j++) { let l = 0; for (let i = 0; i <= n; i++) l += Math.hypot(...at(i, j).map((v, q) => v - at(i, j - 1)[q])) / (n + 1); t.push(t[j - 1] + l) }
     c.patch((_, __, i, j) => at(i, j), n, rows, cliff, { flip: s < 0, thin: near ? 0.02 : 0.009, orn: (i, j) => [(za + ((zb - za) * i) / n) / 6.4 + (s > 0 ? 0.43 : 0) + j0 * 0.137, 0.003 + 0.994 * (t[j] / t[rows]), 17, s] })
+  }
+  // ---- where the mountain climbs over the way in its edge is no clean cut: bed over bed, blocks stand out into the gap, lean, or have fallen, and none over anybody's head by less than twice their height
+  for (const s of [-1, 1]) {
+    const Za = 89, Zb = 118, n = 116, m = 34, ps = [], lay = (i, j) => ps[j * (n + 1) + i]
+    for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) {
+      const z = Za + ((Zb - Za) * i) / n, e = edge(z, s), top = crown(e, z), low = Math.min(top - 0.5, Math.max(ground(e, z) + 3.4, top - 5.6)), end_ = smooth(Za, Za + 2.5, z) * smooth(Zb, Zb - 3, z)
+      if (j > m - 4) { const q = m - j, back = [1.7, 1.2, 0.6, 0.12][q], X = e + s * back; ps.push([X, skinAt(X, z) + (q ? 0.12 + end_ * (0.7 * hash(Math.floor(z / 1.7 + 0.4 * q) * 5.3 + q + s * 3) ** 2 + 0.3 * noise(z * 1.3 + s * 9, back * 2, 83)) : -0.35) - 0.75 * (1 - end_), z]); continue } // over the edge and down into the rock behind it
+      const f = j / (m - 4), y = low + (top + 0.12 - low) * f, L = y + 0.05 * z + 0.5 * noise(z * 0.16, s * 7, 84), bed = Math.floor(L / 1.15 + 0.35 * Math.sin(L * 0.8)), at = z / (1.5 + 1.3 * hash(bed * 3.7 + s)) + 5 * hash(bed * 1.9 + s * 2), cell = Math.floor(at), w = at - cell, h = hash(cell * 7.3 + bed * 3.1 + s * 11)
+      // a third of the blocks has gone; the others stand out as far as an arm is long, and the whole edge leans a little here and gives way there
+      const block = h < 0.34 ? -0.5 : 0.12 + 0.62 * (h - 0.34) / 0.66, worn_ = 0.12 * smooth(0.16, 0, Math.min(w, 1 - w)), lean = 0.55 * (noise(z * 0.21 + s * 4, y * 0.12, 85) - 0.42) * smooth(0, 0.6, f)
+      const under = smooth(0, 0.14, f) /* its underside goes back to where the water has eaten the wall away */, out = -2.7 * (1 - under) - 0.45 * under + under * end_ * (0.45 + block - worn_ + lean + 0.16 * (noise(z * 1.7, y * 1.9 + s * 3, 86) - 0.5) + 0.07 * (noise(z * 4.3, y * 4.7 + s, 87) - 0.5))
+      ps.push([e - s * Math.min(0.85, out), y - 0.75 * (1 - end_) * f, z]) // its two ends go down into the rock
+    }
+    c.patch((_, __, i, j) => lay(i, j), n, m, land, { flip: s < 0, thin: 0.012 })
   }
   // ---- the ground: sand the wind carried in, banked against the walls, and in it the old flagstones, trodden: a path of slabs close to one another, half under the sand
   const slabs = []
