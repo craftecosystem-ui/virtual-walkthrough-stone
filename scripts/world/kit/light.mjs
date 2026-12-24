@@ -5,13 +5,14 @@ import { cliff, sandstone } from './stone.mjs'
 
 /** Which way round a ring goes, 1 or -1; it may be bent, like the long opening of the White Gallery. */
 const area = (ring) => Math.sign(ring.reduce((s, p, k) => { const q = ring[(k + 1) % ring.length]; return s + p[0] * q[1] - q[0] * p[1] }, 0))
-/** ring: [x, z][] round the opening, counter-clockwise from above in x/z as chunk.poly has it; y0(x, z): where the shaft begins; H(x, z): the skin. `far`: how much wider it is there. */
-export function shaft(c, ring, y0, H, mat, { far = 0, step = 0.6, top = 3.2 } = {}) {
-  const n = ring.length, mx = ring.reduce((s, p) => s + p[0], 0) / n, mz = ring.reduce((s, p) => s + p[1], 0) / n, wide = ring.map(([x, z]) => { const l = Math.hypot(x - mx, z - mz) || 1; return [x + ((x - mx) / l) * far, z + ((z - mz) / l) * far] })
+/** ring: [x, z][] round the opening, counter-clockwise from above in x/z as chunk.poly has it; y0(x, z): where the shaft begins; H(x, z): the skin. `far`: how much wider it is there; or `up`: the ring it has there, corner by corner. `foot`: upright as far as this height, and widening only from there. */
+export function shaft(c, ring, y0, H, mat, { far = 0, step = 0.6, top = 3.2, up = null, foot = null } = {}) {
+  const n = ring.length, mx = ring.reduce((s, p) => s + p[0], 0) / n, mz = ring.reduce((s, p) => s + p[1], 0) / n, wide = up ?? ring.map(([x, z]) => { const l = Math.hypot(x - mx, z - mz) || 1; return [x + ((x - mx) / l) * far, z + ((z - mz) / l) * far] })
   for (let e = 0; e < n; e++) {
     const a = ring[e], b = ring[(e + 1) % n], A = wide[e], B = wide[(e + 1) % n], long = Math.hypot(b[0] - a[0], b[1] - a[1]), nu = Math.max(1, Math.round(long / step)), N = [-(b[1] - a[1]) / long, 0, (b[0] - a[0]) / long], s = area(ring), face = N.map((v) => v * s)
-    const at = (u, v) => { const x0 = a[0] + (b[0] - a[0]) * u, z0 = a[1] + (b[1] - a[1]) * u, x1 = A[0] + (B[0] - A[0]) * u, z1 = A[1] + (B[1] - A[1]) * u, y = y0(x0, z0), t = H(x1, z1) + 0.02; return [x0 + (x1 - x0) * v, y + (t - y) * v, z0 + (z1 - z0) * v] }
-    const tall = H(mx, mz) - y0(a[0], a[1]), cut = Math.max(0.35, 1 - top / Math.max(top + 0.1, tall)) // dressed as far as anybody sees from below; above it the mountain’s own rock
+    const at = (u, v) => { const x0 = a[0] + (b[0] - a[0]) * u, z0 = a[1] + (b[1] - a[1]) * u, x1 = A[0] + (B[0] - A[0]) * u, z1 = A[1] + (B[1] - A[1]) * u, y = foot ?? y0(x0, z0), t = H(x1, z1) + 0.02; return [x0 + (x1 - x0) * v, y + (t - y) * v, z0 + (z1 - z0) * v] }
+    const tall = H(mx, mz) - (foot ?? y0(a[0], a[1])), cut = Math.max(0.35, 1 - top / Math.max(top + 0.1, tall)) // dressed as far as anybody sees from below; above it the mountain’s own rock
+    if (foot !== null) c.patch((u, v) => { const x = a[0] + (b[0] - a[0]) * u, z = a[1] + (b[1] - a[1]) * u, y = y0(x, z); return [x, y + (foot - y) * v, z] }, nu, Math.max(1, Math.round((foot - y0(a[0], a[1])) / 1.2)), mat, { normal: () => face })
     c.patch((u, v) => at(u, v * cut), nu, Math.max(2, Math.round((tall * cut) / 1.2)), mat, { normal: () => face }); c.patch((u, v) => { const p = at(u, cut + (1 - cut) * v), k = v > 0 && v < 1 ? 0.09 * Math.sin(p[0] * 5.1 + p[1] * 3.7 + p[2] * 4.3) : 0; return [p[0] - face[0] * Math.abs(k), p[1], p[2] - face[2] * Math.abs(k)] }, Math.max(2, nu), 4, cliff, { normal: () => face })
   }
 }

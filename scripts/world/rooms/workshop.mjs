@@ -155,7 +155,7 @@ function shaftLying(c, x, y, z) {
 }
 
 function roof(c) {
-  const CUTS = P.CUTS.map(([a, b, l, r, h]) => [Math.max(a, S.x0 - 0.6), Math.min(b, 90.3), Math.max(-r, -10.5), Math.min(-l, 12.8), h]), sky = P.WING_SKY.workshop.map(([x, l, a, b]) => [x - a, -l - b, x + a, -l + b])
+  const CUTS = P.CUTS.map(([a, b, l, r, h]) => [Math.max(a, S.x0 - 0.6), Math.min(b, 90.3), Math.max(-r, -10.5), Math.min(-l, 12.8), h]), sky = P.WING_SKY.workshop.map((s) => { const [x, l, a, b] = s; const { wide, foot } = P.skyTop(s); return [x - a, -l - b, x + a, -l + b, wide, foot] })
   // every bed was taken out in long lanes, one beside the other, as wide as a man reaches: over one's head they lie a hand higher or lower
   const LANES = [-10.6, -8.1, -5.7, -3.1, -0.7, 1.9, 4.3, 6.9, 9.3, 11.6], HIGHER = [0.03, 0.11, 0.0, 0.08, 0.13, 0.02, 0.1, 0.0, 0.07, 0.12]
   CUTS.forEach(([a, b, z0, z1, h], k) => { const B0 = z0 - 0.02, B1 = z1 + 0.02, on = LANES.filter((z) => z > B0 + 0.5 && z < B1 - 0.5); lifts(new Face(c, (p, q, d) => [p, h - d, q], { mat: rock }), a - 0.02, B0, b + 0.02, B1, { mat: rock, at: [B0, ...on, B1], back: [B0, ...on].map((z) => HIGHER[LANES.findLastIndex((l) => l <= z + 0.01) + 1] ?? 0.05), pockets: false, border: true, most: 0.17, rough: 0.06, long: 9, seed: 40 + k * 9, step: 0.55, coarse: 0.55, finish: (r, q) => (hash(k * 3.1 + r + q * 7) < 0.8 ? 'pick' : 'broken'), holes: sky.filter((s) => s[0] >= a && s[2] <= b && s[1] >= z0 && s[3] <= z1) }) })
@@ -165,7 +165,7 @@ function roof(c) {
     for (const [x, s] of [[A[1], 1], [A[0], -1]]) if (Math.abs(x - (s > 0 ? B[0] : B[1])) < 0.01) put((p, y, d) => [x + s * d, y, p], Math.max(A[2], B[2]), Math.min(A[3], B[3]), x)
     for (const [z, s] of [[A[3], 1], [A[2], -1]]) if (Math.abs(z - (s > 0 ? B[2] : B[3])) < 0.01) put((p, y, d) => [p, y, z + s * d], Math.max(A[0], B[0]), Math.min(A[1], B[1]), z + 7)
   }
-  for (const [x0, z0, x1, z1] of sky) { const ring = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], h = top((x0 + x1) / 2, (z0 + z1) / 2); shaft(c, ring, () => h - 0.01, H, rock, { far: 0 }); kerb(c, ring, H) }
+  for (const [x0, z0, x1, z1, f, foot] of sky) { const ring = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], up = [[x0 - f, z0 - f], [x1 + f, z0 - f], [x1 + f, z1 + f], [x0 - f, z1 + f]], h = top((x0 + x1) / 2, (z0 + z1) / 2); shaft(c, ring, () => h - 0.01, H, rock, { up, foot: foot > h ? foot : null }); kerb(c, up, H) }
 }
 
 /** What one passes at arm's length: both sides of the way in, and the dressed pieces of wall beside the door within. */

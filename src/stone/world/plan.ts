@@ -425,6 +425,18 @@ export const MARKET_POSTS = POSTS.flatMap((out) => [-1, 1].map((k) => inWing('ba
 export const LOWEST = SIDE.h
 export const CUTS = [[52, 58.4, -13, 12, LOWEST], [84.6, 90, -13, 12, LOWEST], [58.4, 66.8, -3, 12, 10.8], [66.8, 74.4, -13, 3.4, 13], [66.8, 74.4, 3.4, 12, 9.8], [74.4, 84.6, -2.2, 12, 11.8], [74.4, 84.6, -13, -2.2, 9], [58.4, 66.8, -13, -3, 9.4]] as const
 export const quarryTop = (out: number, left: number) => { for (const [a, b, l, r, h] of CUTS) if (out >= a && out < b && left >= l && left < r) return h; return LOWEST }
+/**
+ * The quarry's shafts widen on their way up, or their mouths would show no sky: `wide`, how much wider on every side one of them (WING_SKY) is where it comes out of the mountain, `rate`, how much a metre, and `foot`, where that begins: above the highest bed of ceiling beside it, or it would come out in the air of that bed.
+ * Never more than 15 cm a metre, and nowhere less than 1.2 m of rock between two of them.
+ */
+const flared = new Map<number, { wide: number; rate: number; foot: number }>()
+export const skyTop = ([out, left, a, b]: readonly [number, number, number, number]) => {
+  let v = flared.get(out); if (v) return v
+  const room = Math.min(...WING_SKY.workshop.filter(([o]) => o !== out).map(([o, l, p, q]) => (Math.max(Math.abs(o - out) - a - p, Math.abs(l - left) - b - q) - 1.2) / 2)), h = quarryTop(out, left)
+  let low = Infinity; for (const p of [-1, -0.5, 0, 0.5, 1]) for (const q of [-1, -0.5, 0, 0.5, 1]) low = Math.min(low, mountainY(...inWing('workshop', out + p * (a + 3), left + q * (b + 3))))
+  const wider = (foot: number) => Math.min(room, 0.15 * (low - foot - 0.5)), w = wider(h) + 0.4, beside = Math.max(...CUTS.filter(([x0, x1, l, r]) => x0 < out + a + w && x1 > out - a - w && l < left + b + w && r > left - b - w).map((q) => q[4])), foot = beside > h ? beside + 0.4 : h, wide = wider(foot)
+  flared.set(out, (v = { wide, rate: wide / (low - foot - 0.5), foot })); return v
+}
 export const marketTop = (out: number, left: number) => {
   const { half, niche, rise, mid, cross, drum } = STREET, x = Math.abs(out - mid), z = Math.abs(left)
   if (x < cross && z < cross && x + z < cross * Math.SQRT2) return drum + (SIDE.top.bazaar - drum) * Math.sqrt(Math.max(0, 1 - ((out - mid) ** 2 + left ** 2) / (cross * 1.0824) ** 2))
@@ -562,7 +574,7 @@ export const LEVELS: number[] = [...new Set(LAYOUT.rooms.flatMap((r) => (r.level
 /** Holes in the mountain's skin, seen from above: no boulder lies and no bush grows there, nor within `grow` times the margin asked for. */
 const SKIES: { shape: Shape; grow: number }[] = [
   { shape: COURTYARD, grow: 1 }, { shape: cleft(CLEFT.end - 3, CLEFT.z0 + 4), grow: 0.6 },
-  ...(['workshop', 'bazaar'] as const).flatMap((w) => WING_SKY[w].map(([out, left, a, b]) => ({ shape: { k: 'strip', p: inWing(w, out - a - 1, left), q: inWing(w, out + a + 1, left), w: b * 2 + 2 } as const, grow: 1 }))), ...NORTH_SKIES, { shape: { k: 'sector', c: C1, r0: 57, r1: 67, a0: MARBLE.a0, a1: MARBLE.a1 }, grow: 1 }, { shape: disc(MARBLE.domeX, MARBLE.domeZ, 4.8), grow: 1 },
+  ...(['workshop', 'bazaar'] as const).flatMap((w) => WING_SKY[w].map((s) => { const [out, left, a, b] = s, f = 1 + (w === 'workshop' ? skyTop(s).wide : 0); return { shape: { k: 'strip', p: inWing(w, out - a - f, left), q: inWing(w, out + a + f, left), w: b * 2 + 2 * f } as const, grow: 1 } })), ...NORTH_SKIES, { shape: { k: 'sector', c: C1, r0: 57, r1: 67, a0: MARBLE.a0, a1: MARBLE.a1 }, grow: 1 }, { shape: disc(MARBLE.domeX, MARBLE.domeZ, 4.8), grow: 1 },
 ]
 /** The openings so large that one sees their upper edge as rock: their lips are broken (scripts/world/kit/lip.mjs). */
 export const GREAT_CUTS: Shape[] = [COURTYARD, cleft(CLEFT.end, CLEFT.z0), ...NORTH_SKIES.slice(0, 6 + BENCHED.filter((b) => b.from > 12).length).map((s) => s.shape)]
