@@ -20,7 +20,7 @@ import { hash } from '../kit/vec.mjs'
 const C1 = P.C1, UP = P.RING.up, R2 = Math.SQRT2
 /** Heights of the storeys: over the foot, the first eave, the great eave, the tall shrines, the small niches, the last string of stone, where the rock begins. */
 /** How fine the creepers are carved on this wall, which has some hundred of them: up to a hand over anybody's head. What is finer is on their sheet. */
-const CLIMBING = { step: +(process.env.CS ?? 0.018), error: +(process.env.CE ?? 0.006), high: 3.1 }
+const CLIMBING = { step: 0.024, error: 0.006, high: 3.1 }
 export const RISE = { foot: 1.02, first: 6.55, open: 7.86, great: 13.45, tall: 15.2, third: 22.6, last: 27.9, rock: 28.7 }
 /** The faces, each with what the plan opens in it. `door`: the end at a point of the star, where doors below and balconies above cut the corner off. */
 export const faces = (() => {
