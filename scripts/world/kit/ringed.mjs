@@ -66,4 +66,5 @@ export function behindJambs(c, m, az, y, high) {
   const a = az * DEG, at = (d, q, h) => [m[0] + d * Math.sin(a) + q * Math.cos(a), y + h, m[1] - d * Math.cos(a) + q * Math.sin(a)], d0 = -0.7, d1 = -0.006, w = 0.767, top = high + 0.012, eye = at(-0.3, 0, high / 2)
   for (const s of [-1, 1]) bent(c, (u, v) => at(d0 + (d1 - d0) * u, s * w, -0.02 + (top + 0.02) * v), 1, 1, sandstone, eye)
   bent(c, (u, v) => at(d0 + (d1 - d0) * u, w * (2 * v - 1), top), 1, 1, sandstone, eye)
+  bent(c, (u, v) => at(d0, w * (2 * u - 1), high - 0.0628 + 0.0748 * v), 1, 1, sandstone, eye) // down to the stair's own soffit, which lies six centimetres lower
 }
