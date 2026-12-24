@@ -138,6 +138,6 @@ function portal(c, az) {
 /** On each prow a kiosk on the great eave, half in the wall, and one on the brow of the rock where nobody stands. */
 function prows(c, H) {
   for (let az = 11.25, i = 0; az < 360; az += 22.5, i++) { const a = (az * Math.PI) / 180, D = [Math.sin(a), -Math.cos(a)], at = (r) => [C1[0] + D[0] * r, C1[1] + D[1] * r], [x, z] = at(38.2), y = H(x, z); if (i % 2 === 0) chhatri(c, x, y - 0.35, z, 1.15, sandstone, sandstone) }
-  for (const [x, z] of P.PORTAL) { pillar(c, x, z, 8.2, 0.56, sandstone, 1); lotus(c, x, 8.2, z, 0.8, sandstone) }
+  for (const [x, z] of P.PORTAL) { pillar(c, x, z, 8.2, 0.56, sandstone, 1); c.lathe(x, z, [[1.064, 8.2], [0.5, 8.21], [0.002, 8.21]], 16, sandstone, { flat: true, step: 0, rad: (q) => 1 / Math.max(Math.abs(Math.cos(q)), Math.abs(Math.sin(q))) }) /* closed above: from the Upper Walk one looks down on it */; lotus(c, x, 8.2, z, 0.8, sandstone) }
 }
 

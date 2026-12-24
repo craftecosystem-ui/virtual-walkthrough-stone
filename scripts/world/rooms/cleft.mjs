@@ -26,7 +26,7 @@ export function carve(Z) {
   // ---- the rock: points a hand apart where one passes, wider apart above
   const tall = 38, V = (() => { const o = [0]; let st = 0.11; while (o.at(-1) + st < tall) { o.push(o.at(-1) + st); if (o.at(-1) > 4.6) st = Math.min(1.1, st * 1.14) } return o.map((y) => y / o.at(-1)) })()
   /** The wall ends where the mountain's skin, laid over corners a metre apart, begins: higher than that it would stand over the edge as a blade. */
-  const crown = (x, z) => skinAt(x, z) + 0.01
+  const crown = (x, z) => skinAt(x, z) - 0.02
   /** The rows shared out among as many heights of sheet 17, rock that water wore, as the wall is high. */
   const parts = (h) => { const n = Math.max(1, Math.round(h / 7)), at = [...Array(n + 1)].map((_, k) => V.findIndex((v) => v >= k / n - 1e-9)); return at.slice(1).map((b, k) => [at[k], b]) }
   for (const s of [-1, 1]) for (const [za, zb, near] of [[end, DRESSED, true], [DRESSED, 88, false], [88, z0, false]]) for (const [j0, j1] of parts(H(edge((za + zb) / 2, s), (za + zb) / 2) - (near ? HIGH : ground(edge((za + zb) / 2, s), (za + zb) / 2)))) {
@@ -51,7 +51,7 @@ export function carve(Z) {
       const under = smooth(0, 0.14, f) /* its underside goes back to where the water has eaten the wall away */, out = -2.7 * (1 - under) - 0.45 * under + under * end_ * (0.45 + block - worn_ + lean + 0.16 * (noise(z * 1.7, y * 1.9 + s * 3, 86) - 0.5) + 0.07 * (noise(z * 4.3, y * 4.7 + s, 87) - 0.5))
       ps.push([e - s * Math.min(0.85, out), y - 0.75 * (1 - end_) * f, z]) // its two ends go down into the rock
     }
-    c.patch((_, __, i, j) => lay(i, j), n, m, land, { flip: s < 0, thin: 0.012 })
+    Z.terrain.patch((_, __, i, j) => lay(i, j), n, m, land, { flip: s < 0, thin: 0.012 })
   }
   // ---- the ground: sand the wind carried in, banked against the walls, and in it the old flagstones, trodden: a path of slabs close to one another, half under the sand
   const slabs = []
