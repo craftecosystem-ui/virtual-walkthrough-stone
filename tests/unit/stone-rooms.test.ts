@@ -24,10 +24,10 @@ test('what the first rooms need is there before the doors open, and nothing is f
   await Promise.all([r.take('b.glb'), r.take('b.glb')]); while (r.left) await tick()
   assert.equal(new Set(asked).size, asked.length)
 })
-test('a file that fails is tried again; one that never comes does not hold the doors', async () => {
-  const { r, asked } = make({ room: 'a' }, 1e9, { 'a.glb': 1, 'b.glb': 99 }); await r.bring(['a.glb', 'b.glb'])
-  assert.equal(asked.filter((u) => u === 'a.glb').length, 2); assert.equal(asked.filter((u) => u === 'b.glb').length, 3)
-  await assert.rejects(r.take('b.glb')); assert.equal((await r.take('a.glb')).byteLength, 100)
+test('a file that never comes does not hold the doors, and is asked for anew by whoever needs it', async () => {
+  const { r, asked } = make({ room: 'a' }, 1e9, { 'a.glb': 1, 'b.glb': 99 }); await r.bring(['a.glb', 'b.glb']); assert.ok(!r.here(['a.glb']))
+  assert.equal(asked.filter((u) => u === 'b.glb').length, 1) // the question itself is repeated in again.ts
+  await assert.rejects(r.take('b.glb')); assert.equal((await r.take('a.glb')).byteLength, 100); r.stop()
 })
 test('over the limit the farthest room is let go of, never the visitor’s own, and it can be had again', async () => {
   const { r, asked } = make({ room: 'a' }, 400); await r.bring(['c.far.glb', 'c.glb', 'a.far.glb', 'a.glb', 'b.far.glb', 'b.glb'])

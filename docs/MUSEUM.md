@@ -270,6 +270,10 @@ The order is kept by `engine/rooms.ts`: it is asked again before every file, so 
 another room stays dark until all that is seen from there stands in it (`whole` in `engine.ts`, `cut()` in `ui/session.ts`), for 25 seconds at most. With the browser's data
 saver on, close copies arrive as one walks. A file that fails is asked for again when its work is met. `scripts/look/rooms.mjs` checks all this in a browser.
 
+Every download goes through `engine/again.ts`: one that is lost (no connection, 5xx, 429, a body that breaks off, 15 seconds of silence) is asked for again
+after 0.4, 1.2 and 3 seconds; a 404 is not. What the opening needs and still cannot have shows the page's message with "Open it again"; a room's file is asked for
+in the background until it comes. All of it ends when the visitor leaves. A new download uses `bytes`, `json`, `blob`, `image` or `parsed` from there, never `fetch` alone.
+
 ## Demonstrations, games and the passport
 
 | Station | Where | What |

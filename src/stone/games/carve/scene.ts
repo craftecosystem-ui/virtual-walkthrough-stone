@@ -3,6 +3,7 @@ import { games } from '../../i18n/more/games'
 import * as THREE from 'three'
 import { cueTool } from './sounds'
 import { clamp, Stage, still, stone, studio } from '../kit'
+import { image } from '../../engine/again'
 import { Block, H, TALL, toGuide, W, type Rect, type Tool } from './block'
 
 export type Rock = 'marble' | 'sandstone'
@@ -119,7 +120,7 @@ export class CarveScene {
   /** The master to follow, or null for a free hand. */
   async master(id: string | null) {
     this.block.guide = null
-    if (id) { const img = new Image(); img.src = `/games/relief/${id}.webp`; await img.decode(); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(img, 0, 0); if (this.dead) return; this.block.guide = toGuide(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height); (this.gT.image.data as unknown as Float32Array).set(this.block.guide) } else (this.gT.image.data as unknown as Float32Array).fill(0.5)
+    if (id) { const img = await image(`/games/relief/${id}.webp`); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(img, 0, 0); if (this.dead) return; this.block.guide = toGuide(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height); (this.gT.image.data as unknown as Float32Array).set(this.block.guide) } else (this.gT.image.data as unknown as Float32Array).fill(0.5)
     this.gT.needsUpdate = true; this.mat.uniforms.uChalk.value = id ? 1 : 0; this.fresh()
   }
   fresh() { this.busy = false; this.block.fresh(); this.mark({ x0: 0, y0: 0, x1: W, y1: H }); this.onChange() }

@@ -17,6 +17,7 @@ import { tr } from '../i18n'
 import { house } from '../i18n/more/house'
 import type { Guide } from '../tour/guide'
 import type { PerchId } from '../aloft/perch'
+import { json } from '../engine/again'
 
 let engine: Engine | null = null
 export const current = () => engine
@@ -54,7 +55,7 @@ export const cue = (c: Cue) => { if (getPrefs().sound) noise?.(c) }
 let idle = 0
 export function attach(e: Engine) {
   engine = e; e.visitor.onStation = openStation
-  void fetch('/pieces/full.json').then((r) => (r.ok ? r.json() : {})).then((j: Record<string, number>) => { sizes = j }).catch(() => {})
+  void json<Record<string, number>>('/pieces/full.json').then((j) => { sizes = j }).catch(() => {})
   // The film as the page needs it: it can be paused, and with motion reduced it is shown as a sequence of still views.
   const step = e.film.update.bind(e.film); let clock = 0
   e.film.update = (dt) => {

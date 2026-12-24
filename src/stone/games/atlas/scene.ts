@@ -3,6 +3,7 @@ import { games } from '../../i18n/more/games'
 import * as THREE from 'three'
 import { clamp, Stage, still, stone, studio, wall } from '../kit'
 import { get } from '../../engine/state'
+import { json } from '../../engine/again'
 
 export interface LL { lat: number; lon: number }
 const R = Math.PI / 180, RISE = 0.014
@@ -12,7 +13,7 @@ export const lonLat = (v: THREE.Vector3): LL => { const n = v.clone().normalize(
 
 /** Coast, water and lines drawn flat: red the land, green rivers, lakes and the net of lines, softened by the card's own smaller copies. */
 async function chart(size: number): Promise<THREE.Texture> {
-  const w = (await (await fetch('/games/world.json')).json()) as { q: number; land: number[][]; lakes: number[][]; rivers: number[][] }, c = document.createElement('canvas'), g = c.getContext('2d')!, W = (c.width = size), H = (c.height = size / 2)
+  const w = await json<{ q: number; land: number[][]; lakes: number[][]; rivers: number[][] }>('/games/world.json'), c = document.createElement('canvas'), g = c.getContext('2d')!, W = (c.width = size), H = (c.height = size / 2)
   g.fillStyle = '#000'; g.fillRect(0, 0, W, H)
   const path = (l: number[][], shut: boolean) => { g.beginPath(); for (const p of l) { let x = 0, y = 0; for (let i = 0; i < p.length; i += 2) { x += p[i]; y += p[i + 1]; const a = (x / w.q / 360 + 0.5) * W, b = (0.5 - y / w.q / 180) * H; if (i) g.lineTo(a, b); else g.moveTo(a, b) } if (shut) g.closePath() } }
   g.fillStyle = '#f00'; path(w.land, true); g.fill('evenodd'); g.fillStyle = '#000'; path(w.lakes, true); g.fill()

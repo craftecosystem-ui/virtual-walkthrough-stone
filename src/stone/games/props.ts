@@ -9,6 +9,7 @@ import { PIECES as FLOWER, SECTORS } from '../making/design'
 import { Bag, box, chisel, hammer, Rig, rigid, turned, type Look } from '../making/kitbag'
 import { seedListings } from '../market/seed'
 import { PIECE_BY_ID } from '../world/collection'
+import { image, json } from '../engine/again'
 
 const BRASS: Look = { color: '#b08a45', kind: 2, polish: 0.75 }, TEAK: Look = { color: '#7a4c2b', kind: 1, polish: 0.3 }
 /** `move` gets seconds since the thing was first seen; with reduced motion it is called once, with `rest`. */
@@ -32,7 +33,7 @@ function dress(kit: LiveKit, o: THREE.Object3D, polish: number, color?: (m: THRE
 
 /** Carve: a slab with a head coming out of it, and the tools just put down. */
 const carve: LiveMaker = async (_, kit) => {
-  const root = new THREE.Group(), img = new Image(); img.src = '/games/relief/buddha-meditation.webp'; await img.decode()
+  const root = new THREE.Group(), img = await image('/games/relief/buddha-meditation.webp')
   const N = 150, [, g] = canvas(N, N); g.drawImage(img, 0, 0, N, N); const px = g.getImageData(0, 0, N, N).data, W = 0.5, D = 0.055, geo = new THREE.PlaneGeometry(W, W, N - 1, N - 1), P = geo.getAttribute('position') as THREE.BufferAttribute
   for (let i = 0; i < P.count; i++) { const x = i % N, y = Math.floor(i / N), edge = Math.min(x, y, N - 1 - x, N - 1 - y) / 9; P.setZ(i, edge < 1 ? 0 : (px[i * 4] / 255 - 1) * D * Math.min(1, edge - 1)) } // a frame of the old face is left standing
   geo.computeVertexNormals(); geo.deleteAttribute('uv')
@@ -73,7 +74,7 @@ const inlay: LiveMaker = async (_, kit) => {
 
 /** Where in the World: a globe of dark stone, the land in sandstone. */
 const atlas: LiveMaker = async (_, kit) => {
-  const root = new THREE.Group(), w = (await (await fetch('/games/world.json')).json()) as { q: number; land: number[][]; lakes: number[][] }, W = 2048, H = 1024, [c, g] = canvas(W, H)
+  const root = new THREE.Group(), w = await json<{ q: number; land: number[][]; lakes: number[][] }>('/games/world.json'), W = 2048, H = 1024, [c, g] = canvas(W, H)
   const path = (l: number[][]) => { g.beginPath(); for (const p of l) { let x = 0, y = 0; for (let i = 0; i < p.length; i += 2) { x += p[i]; y += p[i + 1]; const a = (x / w.q / 360 + 0.5) * W, b = (0.5 - y / w.q / 180) * H; if (i) g.lineTo(a, b); else g.moveTo(a, b) } g.closePath() } }
   g.fillStyle = '#16262e'; g.fillRect(0, 0, W, H); g.strokeStyle = '#8a744855'; g.lineWidth = 1.5; for (let i = 0; i < 24; i++) { g.beginPath(); g.moveTo((i / 24) * W, 0); g.lineTo((i / 24) * W, H); g.stroke() } for (let i = 1; i < 12; i++) { g.beginPath(); g.moveTo(0, (i / 12) * H); g.lineTo(W, (i / 12) * H); g.stroke() }
   g.fillStyle = '#b98a5c'; path(w.land); g.fill('evenodd'); g.strokeStyle = '#e2c18e'; g.lineWidth = 1.6; g.stroke(); g.fillStyle = '#16262e'; path(w.lakes); g.fill()

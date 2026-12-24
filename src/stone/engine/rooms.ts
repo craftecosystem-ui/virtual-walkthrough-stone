@@ -4,27 +4,32 @@
  * to the visitor first, so that a room is on this device before anyone reaches it.
  */
 export interface Room { id: string; files: string[] }
-type Fetch = (url: string) => Promise<ArrayBuffer>
-const TRIES = 3
+/** Brings one file, asking again by itself where it is lost on the way (again.ts), and ends at once when the signal goes off. */
+type Fetch = (url: string, signal: AbortSignal) => Promise<ArrayBuffer>
+/** A file on its way, and how many still want it: with the last of them it ends. */
+interface Coming { file: Promise<ArrayBuffer | null>; stop: AbortController; wanted: number }
+/** How long to wait before a file that could not be had is asked for once more, in the background: longer each time, up to a minute. */
+const LATER = 10000, LATEST = 60000
 
 export class Rooms {
   /** Files still packed, by address. */
   private kept = new Map<string, ArrayBuffer>()
-  private going = new Map<string, Promise<ArrayBuffer | null>>()
+  private going = new Map<string, Coming>()
   /** Files that have been on this device; one let go of comes back out of the browser's own store. */
   private had = new Set<string>()
-  private failed = new Map<string, number>()
+  /** Given up for now; whether it may be there another time. */
+  private failed = new Map<string, boolean>()
   private rooms: Room[] = []
   private held = 0
   private pumping = 0
   private over = false
   /** `limit` is how many bytes stay packed in memory; `rank` says how far a room is from the visitor, 0 for the one they are in. */
-  constructor(private limit: number, private rank: (id: string) => number, private get: Fetch) {}
+  constructor(private limit: number, private rank: (id: string) => number, private get: Fetch, private later = LATER) {}
 
   set(rooms: Room[]) { this.rooms = rooms }
-  stop() { this.over = true; this.kept.clear(); this.held = 0 }
-  /** Nothing more to wait for: here, or given up on for now (it is asked for again when the work is met). */
-  private settled(u: string) { return this.had.has(u) || (this.failed.get(u) ?? 0) >= TRIES }
+  stop() { this.over = true; this.kept.clear(); this.held = 0; clearTimeout(this.bell); for (const c of [...this.going.values()]) c.stop.abort() }
+  /** Nothing more to wait for: here, or given up on for now (it is asked for again when the work is met, and now and then in the background). */
+  private settled(u: string) { return this.had.has(u) || this.failed.has(u) }
   has(id: string) { return this.rooms.every((r) => r.id !== id || r.files.every((u) => this.settled(u))) }
   /** These files, wherever they belong, are on this device. */
   here(files: string[]) { return files.every((u) => this.had.has(u)) }
@@ -41,14 +46,34 @@ export class Rooms {
   /** These have been put to use and are not asked for again: their packed copies may go. */
   spent(files: string[]) { for (const u of files) { const b = this.kept.get(u); if (b) { this.held -= b.byteLength; this.kept.delete(u) } } }
 
-  /** One file, from memory or on its way or from the net. The caller is told when it cannot be had. */
-  async take(u: string): Promise<ArrayBuffer> { const b = this.kept.get(u) ?? (await this.fetch(u)); if (!b) throw new Error('not to be had: ' + u); return b }
+  /** One file, from memory or on its way or from the net. The caller is told when it cannot be had, or when its signal went off. */
+  async take(u: string, signal?: AbortSignal): Promise<ArrayBuffer> { const b = this.kept.get(u) ?? (await this.fetch(u, signal)); if (!b) throw signal?.aborted ? signal.reason : new Error('not to be had: ' + u); return b }
 
-  private fetch(u: string): Promise<ArrayBuffer | null> {
-    const on = this.going.get(u); if (on) return on
-    const p = this.get(u).then((b) => { this.had.add(u); this.failed.delete(u); this.news++; if (!this.over && !this.kept.has(u)) { this.kept.set(u, b); this.held += b.byteLength; this.trim(u) } return b }, () => { this.failed.set(u, (this.failed.get(u) ?? 0) + 1); this.news++; return null }).finally(() => this.going.delete(u))
-    this.going.set(u, p); return p
+  /** Whoever gives a signal may turn away; the download ends only when nobody wants the file any more, and that is no failure. */
+  private fetch(u: string, signal?: AbortSignal): Promise<ArrayBuffer | null> {
+    if (signal?.aborted || this.over) return Promise.resolve(null)
+    const c = this.going.get(u) ?? this.begin(u); c.wanted++; if (!signal) return c.file
+    return new Promise((ok) => {
+      const off = () => { if (!--c.wanted) { if (this.going.get(u) === c) this.going.delete(u); c.stop.abort() } ok(null) }
+      signal.addEventListener('abort', off, { once: true }); void c.file.then((b) => { signal.removeEventListener('abort', off); ok(b) })
+    })
   }
+  private begin(u: string): Coming {
+    const stop = new AbortController(), c: Coming = { stop, wanted: 0, file: this.get(u, stop.signal).then((b) => { this.had.add(u); this.failed.delete(u); this.news++; if (!this.over && !this.kept.has(u)) { this.kept.set(u, b); this.held += b.byteLength; this.trim(u) } return b }, (e: { passing?: boolean }) => { if (!stop.signal.aborted) { this.failed.set(u, e?.passing !== false); this.news++; this.mend() } return null }).finally(() => { if (this.going.get(u) === c) this.going.delete(u) }) }
+    this.going.set(u, c); return c
+  }
+  private bell: ReturnType<typeof setTimeout> | undefined
+  /** Asks quietly for what could not be had, one file at a time and the nearest room's first, for as long as the museum is open: a line that comes back finds every room again. */
+  private mend(wait = this.later) {
+    if (this.over || this.bell !== undefined) return
+    this.bell = setTimeout(() => void (async () => {
+      let next = Math.min(LATEST, wait * 2)
+      for (;;) { const u = this.lacks(); if (!u || this.over) break; if (!(await this.fetch(u))) break; next = this.later }
+      this.bell = undefined; if (this.lacks()) this.mend(next)
+    })(), wait)
+  }
+  /** The nearest file given up for now that may be there another time. */
+  private lacks(): string | null { let best: string | null = null, at = Infinity; for (const r of this.rooms) for (const u of r.files) if (this.failed.get(u)) { const k = this.rank(r.id); if (k < at) { best = u; at = k } } return best }
   /** Over the limit, the packed files of the farthest rooms go first; never those of the visitor's own room, nor the one just come. */
   private trim(just: string) {
     if (this.held <= this.limit) return
@@ -56,11 +81,11 @@ export class Rooms {
     for (const u of [...this.kept.keys()].sort((a, b) => (far.get(b) ?? 1e9) - (far.get(a) ?? 1e9))) { if (this.held <= this.limit) return; if (u === just || far.get(u)! <= 0) continue; this.held -= this.kept.get(u)!.byteLength; this.kept.delete(u) }
   }
 
-  /** Bring these files now, eight at a time; those that fail are tried again. */
-  async bring(files: string[], onProgress: (k: number) => void = () => {}, weight: (u: string) => number = () => 1) {
+  /** Bring these files now, eight at a time. */
+  async bring(files: string[], onProgress: (k: number) => void = () => {}, weight: (u: string) => number = () => 1, signal?: AbortSignal) {
     const list = [...new Set(files)], sum = list.reduce((n, u) => n + weight(u), 0) || 1; let i = 0, done = 0
-    const lane = async () => { while (i < list.length && !this.over) { const u = list[i++]; while (!this.settled(u) && !this.over) if (!(await this.fetch(u))) await new Promise((r) => setTimeout(r, 400)); onProgress((done += weight(u)) / sum) } }
-    await Promise.all(Array.from({ length: 8 }, lane)); onProgress(1)
+    const lane = async () => { while (i < list.length && !this.over && !signal?.aborted) { const u = list[i++]; if (!this.settled(u)) await this.fetch(u, signal); if (signal?.aborted) return; onProgress((done += weight(u)) / sum) } }
+    await Promise.all(Array.from({ length: 8 }, lane)); if (!signal?.aborted) onProgress(1)
   }
   /** The next file nobody has asked for: of the nearest room that is not yet whole. */
   next(): string | null {
@@ -69,8 +94,8 @@ export class Rooms {
     return best
   }
   /** Bring the rest in the background. Asked again before every file, so it turns with the visitor. */
-  follow(lanes = 3) {
-    const lane = async () => { this.pumping++; try { for (let u = this.next(); u && !this.over; u = this.next()) if (!(await this.fetch(u))) await new Promise((r) => setTimeout(r, 1500)) } finally { this.pumping-- } }
+  follow(lanes = 3, signal?: AbortSignal) {
+    const lane = async () => { this.pumping++; try { for (let u = this.next(); u && !this.over && !signal?.aborted; u = this.next()) await this.fetch(u, signal) } finally { this.pumping-- } }
     for (let n = this.pumping; n < lanes; n++) void lane()
   }
 }

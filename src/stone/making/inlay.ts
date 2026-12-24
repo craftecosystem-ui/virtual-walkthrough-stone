@@ -8,6 +8,7 @@ import { Bag, box, BRASS, type Chip, chips, chisel, CHISEL, DARKWOOD, dust, hamm
 import { clamp, ease, hash, lerp, live, mesh, part, polish, present, ramp, span, stone, swing } from './core'
 import { FACE, HALF, middle, type P2, PIC, PIECES, SECTORS, turnOf } from './design'
 import { SCRIPT } from './words'
+import { texture } from '../engine/texture'
 
 const T = SCRIPT['making-inlay'].seconds, WASH = [0.008, 0.042] as const, DRAW = [0.052, 0.135] as const, SAW = [0.15, 0.282] as const, SHAPE = [0.3, 0.41] as const, CUT = [0.43, 0.55] as const, SET = [0.57, 0.735] as const, GRIND = [0.77, 0.872] as const, SHINE = [0.888, 0.985] as const
 const LEAN = 0.6, TRAY = 1.2, TH = 0.008, RINGS = [0.095, 0.3, 0.532], RUB = [0.56, 0.33, 0.1], REACH = [0.045, 0.1, 0.055], BLOWS = [16, 40, 48], WAVE = [0.03, 0.09, 0.045]
@@ -16,7 +17,7 @@ const f = (n: number) => n.toFixed(5)
 const SWEEP = /* glsl */ `uniform vec4 uGo;float turnAt(vec2 q){float r=length(q)+.012*sin(q.x*31.+q.y*17.);return ((r>.45?0.:r>.21?1.:2.)+fract(atan(q.x,q.y)/6.2831853+1.))/3.;}float gone(vec2 q,float k){return k<=0.?0.:smoothstep(0.,.03,k*1.03-turnAt(q));}`
 
 export const make: LiveMaker = async (_s, kit) => {
-  const pic = await new THREE.TextureLoader().loadAsync('/making/inlay.webp'); pic.flipY = false; pic.colorSpace = THREE.NoColorSpace; pic.generateMipmaps = false; pic.minFilter = THREE.LinearFilter; pic.needsUpdate = true
+  const pic = await texture('/making/inlay.webp'); pic.flipY = false; pic.colorSpace = THREE.NoColorSpace; pic.generateMipmaps = false; pic.minFilter = THREE.LinearFilter; pic.needsUpdate = true
   let marble!: THREE.Material, gems!: THREE.Material; const root = new THREE.Group(), slab = new THREE.Group(), clock = { value: 0 }, now = { value: 0 }, go = { value: new THREE.Vector4() }, mark = { value: new THREE.Vector4() }
   slab.position.set(0, 0.95, -0.36); slab.rotation.x = -LEAN; slab.updateMatrix(); root.add(slab)
   const F = slab.matrix.clone(), I = F.clone().invert(), v = new THREE.Vector3(), into = (x: number, y: number, z: number) => v.set(x, y, z).applyMatrix4(I).clone()
