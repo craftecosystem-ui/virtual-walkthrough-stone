@@ -10,7 +10,7 @@ import { cross } from './vec.mjs'
 /** To each flat sheet the sheet of its bodies, where its ground lies between the figures, and where one story ends and the next begins. */
 const STORIES = { 31: { free: 43, ground: -0.1, parts: [0, 0.592, 0.602, 1] }, 26: { free: 44, ground: -0.025, parts: [0, 1] } }, known = new Map()
 /** The bodies between two heights of the sheet, once for every fineness. */
-const bodies = (free, v0, v1, step) => { const [W, H] = TILE[free], k = `${free} ${v0} ${v1} ${step}`; if (!known.has(k)) known.set(k, figures({ k: free, u0: 0, v0, w: W, h: (v1 - v0) * H }, step, { under: 0.05, sink: 0.03 })); return known.get(k) }
+const bodies = (free, v0, v1, step) => { const [W, H] = TILE[free], k = `${free} ${v0} ${v1} ${step}`; if (!known.has(k)) known.set(k, figures({ k: free, u0: 0, v0, w: W, h: (v1 - v0) * H }, step, { under: 0.05, sink: 0.03, round: 0.07 })); return known.get(k) }
 /** Where a body stands, nought to one, a little softened. */
 const under = (free, u, v) => { if (!known.has(free)) known.set(free, mask(free)); const g = known.get(free); if (!g) return 0; const x = Math.min(255, Math.max(0, Math.floor(u * 256))), y = Math.min(255, Math.max(0, Math.floor(v * 256))); return g[y * 256 + x] }
 function mask(free) {
@@ -34,6 +34,6 @@ export function tale(f, a0, b0, a1, b1, { d = 0, flat = 31, part = [0.004, 0.996
     for (let t = 0; t < tri.length; t += 3) c.i.push(base + tri[t], base + tri[t + (flip ? 2 : 1)], base + tri[t + (flip ? 1 : 2)])
     c.laying = false; if (chart && error) c.thin(base, first, error * scale)
   }
-  lay(body.front, body.tri, () => [0, 0, 1], (i) => [body.front[i][0] / W + 0.5, Math.min(0.9995, Math.max(0.0005, foot + body.front[i][1] / H))], true)
+  lay(body.front, body.tri, (i) => body.n[i], (i) => [body.front[i][0] / W + 0.5, Math.min(0.9995, Math.max(0.0005, foot + body.front[i][1] / H))], true)
   lay(body.rim.map((r) => r.p), body.rims, (i) => body.rim[i].n, (i) => DARK(body.rim[i].sky), false)
 }
