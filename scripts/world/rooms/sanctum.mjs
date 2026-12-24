@@ -22,7 +22,7 @@ const box = (x, z, a, b = a) => [[x - a, z - b], [x + a, z - b], [x + a, z + b],
 export function carve(Z) {
   const c = Z.sanctum.mapped(), north = new Face([-A, Z0], [A, Z0]), east = new Face([A, Z0], [A, Z1]), south = new Face([A, Z1], [-A, Z1]), west = new Face([-A, Z1], [-A, Z0]), o = { mat, seed: 5 }
   floor(c, box(0, M.z, A), [], 0, granite, 1, true); floor(c, [[-W, Z1], [W, Z1], [W, M.z + M.half], [-W, M.z + M.half]], [], 0, granite, 1, true); threshold(c)
-  turningStair(c, P.STAIRS.find((s) => s.id === 'tower'), [{ left: [STAIR[0], Z0], right: [-STAIR[0], Z0], h: STAIR[1] }, { left: [-STAIR[0], M.z - 8.45], right: [STAIR[0], M.z - 8.45], h: 2.36 }], { mat, tread: mat }) // the hidden stair, whole: from the little door to the terrace of the tower
+  turningStair(c, P.STAIRS.find((s) => s.id === 'tower'), [{ left: [STAIR[0], Z0], right: [-STAIR[0], Z0], h: STAIR[1] }, { left: [-STAIR[0], M.z - 8.45], right: [STAIR[0], M.z - 8.45], h: 2.36 }], { mat, tread: mat, sealed: true, lift: 0.008 }); c.quad([-STAIR[0], -0.01, Z0], [STAIR[0], -0.01, Z0], [STAIR[0], 0.005, Z0], [-STAIR[0], 0.005, Z0], mat) // the hidden stair, whole: from the little door to the terrace of the tower
   south.hole(A - W, -1, A + W, T); north.hole(A - STAIR[0], -1, A + STAIR[0], STAIR[1])
   /* ---- foot and frieze, all the way round */
   const way = new Way([[-A, Z0], [-A, Z1], [A, Z1], [A, Z0]], true), L = 2 * A, door = [1.5 * L, W + 0.35], stair = [3.5 * L, STAIR[0] + 0.21]
@@ -59,7 +59,7 @@ function threshold(c) {
   const m = z1 + 0.045, R = 0.94, nr = 46, na = 132, n = 11; c.patch((u, _, i, j) => {
     const a = Math.PI * (1 - u), r = j === nr ? R : (R * j) / (nr - 1), x = r * Math.cos(a), z = m + r * Math.sin(a), keep = 1 - 0.82 * Math.exp(-(((x - 0.04) / 0.34) ** 2)); let d = 0
     for (const [r0, r1, turn] of [[0.3, 0.6, 0], [0.62, 0.86, 0.5]]) if (r > r0 && r < r1) { const q = (a / Math.PI) * n + turn, w = Math.abs(q - Math.floor(q) - 0.5), t = (r - r0) / (r1 - r0), half = 0.47 * (t < 0.55 ? 0.8 + 0.2 * Math.sin((t / 0.55) * Math.PI * 0.5) : Math.sqrt(1 - ((t - 0.55) / 0.45) ** 2)), g = w / Math.max(0.01, half); if (g < 1) d = (0.007 + 0.004 * g * g) * smooth(1, 0.86, g) + 0.0025 * smooth(0.12, 0, g) }
-    if (r < 0.27) d = 0.006 + 0.004 * Math.sqrt(1 - (r / 0.27) ** 2); if (r > 0.88) d = 0.008; return [x, j === nr ? -0.02 : 0.009 + d * keep - (j === nr - 1 ? 0.004 : 0), z] }, na, nr, mat, { flip: false, thin: 0.0009 })
+    if (r < 0.27) d = 0.006 + 0.004 * Math.sqrt(1 - (r / 0.27) ** 2); if (r > 0.88) d = 0.008; return [x, j === nr ? -0.02 : 0.009 + d * keep - (j === nr - 1 ? 0.004 : 0), z] }, na, nr, mat, { flip: true, thin: 0.0009 })
 }
 /** A small hollow for a lamp, as every old shrine has them, with a cusped head, a lip worn by oil, and a bowl left in it. */
 function hollow(c, f, q, y) {
