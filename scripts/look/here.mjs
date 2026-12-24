@@ -5,6 +5,7 @@
  *   npx tsx scripts/look/here.mjs table [tier] [turns]   this museum beside the one that is live, turn by turn, into scripts/out/here/table
  *   npx tsx scripts/look/here.mjs dark [tier]            every face that light forgot, in three parts one after another, into scripts/out/here/dark
  *   npx tsx scripts/look/here.mjs opens [tier]           the built site, every room, on low, medium and high or only one of them, into scripts/out/here/opens
+ *   npx tsx scripts/look/here.mjs apart [tier] [room:degrees,…] [turns]   what a picture's time goes into, thing by thing and then part by part of the stone's shader, into scripts/out/here/apart
  * CHIP=RTX or CHIP=Radeon must be given: it stops when Chrome draws with another chip. Which one Chrome gets is chosen outside; no setting of the computer is changed here.
  */
 import { execFileSync, spawn } from 'node:child_process'
@@ -39,4 +40,8 @@ else if (what === 'dark') {
   fs.copyFileSync(path.join(ROOT, 'scripts/look/versus.mjs'), path.join(live, 'scripts/look/versus.mjs')); for (const f of fs.readdirSync(out)) if (f.endsWith('.json')) fs.rmSync(path.join(out, f))
   for (let k = 0; k < Number(b ?? 3); k++) for (const w of k % 2 ? ['now', 'live'] : ['live', 'now']) run(w === 'live' ? live : ROOT, 'scripts/look/versus.mjs', path.join(out, `${w}-${tier}-${k + 1}.json`), tier)
   fs.writeFileSync(path.join(out, 'table.txt'), execFileSync(process.execPath, [path.join(ROOT, 'node_modules/tsx/dist/cli.mjs'), 'scripts/look/versus.mjs', '--turns', out], { cwd: ROOT })); console.log(fs.readFileSync(path.join(out, 'table.txt'), 'utf8'))
-} else throw new Error('light, pictures, dark, opens or table')
+} else if (what === 'apart') {
+  await chipIs(); const views = b ?? 'marble:0,court:0,hall:180,bazaar:0,stepwell:0', turns = process.argv[5] ?? '5', tier = a ?? 'low'
+  // one place at a time, so that what is done can be read while the rest runs
+  for (const v of views.split(',')) { const [room] = v.split(':'); run(ROOT, 'scripts/look/layers.mjs', path.join(out, `layers-${tier}-${room}.json`), tier, '9b1ebd7', v, turns); run(ROOT, 'scripts/look/shade.mjs', path.join(out, `shade-${tier}-${room}.json`), tier, room, turns) }
+} else throw new Error('light, pictures, dark, opens, table or apart')
