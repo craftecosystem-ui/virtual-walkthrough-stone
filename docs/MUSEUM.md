@@ -89,7 +89,7 @@ names are in `ZONES`, the stands in `SLOTS`, the things to do in `STATIONS`.
 | `cleft` | The Cleft | a winding canyon, from z 134 to 47 | · |
 | `court` | Court of the Monolith | a star of sixteen points, 84 m from point to point, walls 36 m; a tower 31 m high in a moat of the same shape | 8 |
 | `sanctum` | The Sanctum | a cell inside the tower, with one flame and one figure | 1 |
-| `ring` | The Ambulatory | a gallery 6 m wide and 6.4 m high all round the court, 292 m along its middle; fourteen doors to the court, five to the rooms, four turning stairs | 17 |
+| `ring` | The Ambulatory | a gallery 6 m wide and 6.4 m high all round the court, 292 m along its middle; fourteen doors to the court, five to the rooms, four turning stairs, dim, with an oil bowl in a niche every half turn and slits to the court (as in the two that climb on to the terrace, which have no slits: ten metres of rock lie between) | 17 |
 | `upper` | The Upper Walk | the same circle at 8.2 m, open to the court through bays and fourteen balconies, nine stands along its outer wall, a bridge on two slender piers to a terrace on the tower; two stairs on to the Rim | 9 |
 | `hall` | Hall of Pillars | a drum 54 m across and 11 m high, sixty-four pillars in rings of 12, 20 and 32 under a corbelled dome that rises to 17.6 m, eight light wells, eight pierced screens | 31 |
 | `dawn` | Court of the Morning | a moon-shaped garden court east of the hall, open to the sky, with a crescent of water and trees | 6 |

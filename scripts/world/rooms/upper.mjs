@@ -40,7 +40,7 @@ export function carve(Z) {
   ribs(c, inner, R.r1, TOP, 0.42)
   for (const az of P.POINTS) if (az % 45 === 0) { const [x, z] = on((R.r0 + R.r1) / 2, az); lotus(c, x, TOP, z, 0.8, sandstone) }
   bays.forEach((b, i) => bay(c, b, i, inner)); benches(c, 'upper'); bridge(c)
-  P.lampsIn('upper').forEach((l) => lamp(c, { ...l, hang: l.hang + 0.5 })) // up into the sunk fields of the ceiling
+  P.lampsIn('upper').forEach((l) => (l.reach ? bowl(c, [l.wall[0], l.ledge, l.wall[1]], sandstone) /* in the turning stairs */ : lamp(c, { ...l, hang: l.hang + 0.5 }))) // up into the sunk fields of the ceiling
   P.WALK_BOWLS.forEach((b) => bowl(c, b, limestone))
   c.leave = (x, y, z) => { const r = Math.hypot(x - C1[0], z - C1[1]), a = azOf([x, z]); return (r > R.r1 + 0.03 && y < P.RIM.y + 0.02) || (r < 9.6 && r > 6.4 && Math.abs(x) < 0.8 && z < C1[1] && !(Math.abs(y - P.BRIDGE.y1) < 0.01 && z < P.MONO.z - 8)) /* there the tower's own floor lies */ || (r < R.r0 - 0.03 && r > 30 && P.STAIRS.some((s) => s.b === 'upper' && s.a === 'ring' && Math.abs(((a - s.head + 540) % 360) - 180) < 4 && r < R.r0 - 0.03)) }
   c.sector = (x, y, z) => (Math.hypot(x - C1[0], z - C1[1]) < 36 && Math.abs(x) < 3 && z < C1[1] ? 8 : Math.floor(azOf([x, z]) / 45))
