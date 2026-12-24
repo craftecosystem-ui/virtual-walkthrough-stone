@@ -358,7 +358,7 @@ The scripts in `scripts/look` need Chrome (`CHROME_PATH`) and a graphics chip. F
 - The palace is imagined. It borrows ideas from rock-cut architecture, and copies no real place.
 - The land beyond the rim is a real survey of canyon country; the credits name it.
 - The great panels and the colossus are carved from the forms of scans in the collection; nothing is drawn in. Each opens the work it was carved after.
-- The figures on the heads of the Nave's pillars and in the niches of its aisles are cut from scans of reliefs too. A relief has no sides or back, so three things there are the museum's own: the depth is stretched, every limb is rounded off and turned back at its outline, and the figures are put together and some mirrored. The surfaces were rubbed down to one wear.
+- The figures on the heads of the Nave's pillars and in the niches of its aisles are cut from scans of reliefs too. A relief has no sides or back, so three things there are the museum's own: the depth is stretched, every limb is rounded off and turned back at its outline, and the figures are put together and some mirrored. The surfaces were rubbed down to one wear. The pair in the third niche of the north aisle is Queen Maya, holding the branch, and the woman who supports her, from *The Birth of the Buddha*; the halo behind the queen and the shells behind two other figures are drawn, not scanned.
 - Nothing about the workshop's pieces is claimed until the workshop says it.
 - Holes in two scans were closed with plain stone, and this is recorded as the museum's own repair ([AUDIT.md](AUDIT.md)).
 
