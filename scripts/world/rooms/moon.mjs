@@ -5,16 +5,16 @@
 import * as P from '../../../src/stone/world/plan.ts'
 import { finer, pilaster, shrineNiche, shut } from '../kit/face.mjs'
 import { round, run, worn } from '../kit/lines.mjs'
-import { court, frames, medal, rock } from '../kit/open.mjs'
+import { court, frames, medal, pedestal, rock } from '../kit/open.mjs'
 import { vine } from '../kit/scans.mjs'
 import { frame, reveal, screen } from '../kit/screens.mjs'
-import { limestone, marble, paving } from '../kit/stone.mjs'
+import { basalt, inlay, limestone, marble, paving } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
 
 const [cx, cz] = P.CH, J = P.JALI, mat = limestone, TOP = 7.9, HIGH = 9.4, ROW = { y0: J.y0, y1: J.y1, eave: 6.75 }
 export function carve(Z) {
   const c = Z.moon.mapped(), on = (r, a) => [cx + r * Math.sin((a * Math.PI) / 180), cz - r * Math.cos((a * Math.PI) / 180)], R = P.HALL.r + 3
-  const { W } = court(c, 'moon', { y1: HIGH, piece: 3.35, stone: marble, line: paving, bench: mat, marks: P.JALIS.filter((j) => j.az < 0).map((j) => ({ at: on(R, j.az), w: 2 * J.half + 0.5, jali: j })) })
+  const { W } = court(c, 'moon', { y1: HIGH, piece: 3.35, stone: marble, line: paving, bench: mat, bands: [[2.0, 2.08, basalt], [2.08, 2.62, inlay], [2.62, 2.7, basalt], [4.0, 4.14, limestone]], marks: P.JALIS.filter((j) => j.az < 0).map((j) => ({ at: on(R, j.az), w: 2 * J.half + 0.5, jali: j })) })
   const drum = (f) => Math.hypot(f.mid[0] - cx, f.mid[1] - cz) < R + 1.5, outer = (f) => !drum(f), n = W.pieces.length
   /* the drum: a smooth foot, screens from post to post, a beam and one long eave over all of them */
   W.around(c, worn([[0, -0.03], [0.26, -0.03], [0.26, 0.36], [0.2, 0.42], [0.2, 0.98], [0.26, 1.04], [0.26, 1.16], [0.12, 1.26], [0, 1.28]], 0.022, 1), { only: drum, mat, step: 1, rough: 0.012, band: { name: 'creeper', y0: 0.5, y1: 0.9, raise: 0 } })
@@ -26,7 +26,7 @@ export function carve(Z) {
   for (const f of W.pieces) {
     const k = f.i, { l } = f, m = l / 2, next = W.pieces[(k + 1) % n], q = l - 0.02
     if (drum(f)) {
-      if (!f.gap && !next.gap && !(f.last && f.corner1)) pilaster(c, f, q, 1.26, 6.04, 0.3, 0.2, { kind: k % 3, seed: k, mat })
+      if (!f.gap && !next.gap && !(f.last && f.corner1)) { pedestal(c, f, q, 1.28, 0.3 + 0.24, 0.36, { seed: k, mat }); pilaster(c, f, q, 1.26, 6.04, 0.3, 0.2, { kind: k % 3, seed: k, mat }) }
       if (f.gap || l < 1.4) continue
       if (f.jali) { const a = m - J.half, b = m + J.half; f.hole(a, J.y0, b, J.y1); frame(c, f, a, b, J.y0, J.y1, { seed: k, mat, w: 0.3 }); continue /* the hall lines the opening */ }
       const h = Math.min(J.half, m - 0.42), a = m - h, b = m + h, deep = 0.42; f.hole(a, ROW.y0, b, ROW.y1); shut(c, f, a, ROW.y0, b, ROW.y1, deep); reveal(c, f, a, b, ROW.y0, ROW.y1, deep, mat); c.quad(f.at(a, ROW.y0, -deep), f.at(b, ROW.y0, -deep), f.at(b, ROW.y1, -deep), f.at(a, ROW.y1, -deep), mat)
