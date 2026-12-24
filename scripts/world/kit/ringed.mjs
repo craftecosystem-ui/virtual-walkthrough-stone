@@ -24,14 +24,14 @@ export function about(C) {
    * whole; piece: about how wide the others are.
    */
   class RoundWall {
-    constructor({ r, y0, y1, out, gaps, marks = [], piece = 3 }) {
+    constructor({ r, y0, y1, out, gaps, marks = [], piece = 3, dress }) {
       Object.assign(this, { r, y0, y1, out }); const set = [...gaps.map((g) => ({ ...g, gap: true })), ...marks].map((g) => ({ ...g, a: turnOf(g.span[0]), b: turnOf(g.span[0]) + turnOf(g.span[1] - g.span[0]) })).sort((p, q) => p.a - q.a), list = [], wide = (a) => a * DEG * r
       for (const [i, g] of set.entries()) {
         const next = set[(i + 1) % set.length], to = next.a + (i === set.length - 1 ? 360 : 0); if (to < g.b - 1e-6) throw new Error(`two things in one place of a round wall, at ${g.a.toFixed(1)}° and ${next.a.toFixed(1)}°`)
         const cut = (a, b, m, o) => { const n = Math.max(1, Math.round(wide(b - a) / m)); for (let k = 0; k < n; k++) list.push({ ...o, a: a + ((b - a) * k) / n, b: a + ((b - a) * (k + 1)) / n, first: k === 0, last: k === n - 1, n }) }
         cut(g.a, g.b, g.whole ? 1e3 : 4.2, g); if (wide(to - g.b) > 0.01) cut(g.b, to, piece, { bare: true })
       }
-      this.pieces = list.map((p, i) => { const A = on(r, p.a), B = on(r, p.b), f = out ? new Face(A, B) : new Face(B, A); return Object.assign(f, p, { i, mid: (p.a + p.b) / 2 }) })
+      this.pieces = list.map((p, i) => { const A = on(r, p.a), B = on(r, p.b), f = out ? new Face(A, B) : new Face(B, A); return Object.assign(f, p, { i, mid: (p.a + p.b) / 2 }, dress ? { dress } : {}) })
       const pts = this.pieces.map((p) => on(r, p.a)); this.way = new Way(out ? [pts[0], ...pts.slice(1).reverse()] : pts, true)
       for (const g of this.way.legs) { const f = this.pieces.find((f) => (out ? near(f.left, g.b) && near(f.xz(f.l), g.a) : near(f.left, g.b) && near(f.xz(f.l), g.a))); if (!f) throw new Error('a piece of the wall has no line'); f.leg = g }
       for (const f of this.pieces) if (f.gap) { f.top = Math.min(y1, y0 + f.y1); f.hole(-1, y0 - 1, f.l + 1, f.top) }

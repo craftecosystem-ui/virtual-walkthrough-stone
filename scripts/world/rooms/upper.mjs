@@ -18,6 +18,8 @@ import { hash } from '../kit/vec.mjs'
 import { coffers, dress, ribs } from './ring.mjs'
 
 const R = P.RING, Y = R.up, TOP = Y + R.uh, STAIR = 2.41176, C1 = P.C1
+/** The sheet its walls are dressed with: squared blocks with the blows of the point in leaning beds. */
+const BLOWS = 40
 const pair = (a, b) => { const p = azOf(a), q = azOf(b); return (((q - p) % 360) + 360) % 360 < 180 ? [p, q] : [q, p] }
 /** Where the Nave's great round window opens in the outer wall: it looks due west, and the wall stands aslant to it. */
 const EYE = (() => { const a = (Math.acos((C1[1] - P.WINDOW.z) / R.r1) * 180) / Math.PI; return { az: a, half: ((P.WINDOW.r / Math.sin((a * Math.PI) / 180) + 0.42) / R.r1) * 57.296 } })()
@@ -28,9 +30,9 @@ export function carve(Z) {
   const c = Z.upper.mapped(); c.floor = Y
   const bays = [...P.FOLDS.map((az) => ({ ...P.fold(az), az, h: 5, kind: 'fold' })), ...P.WINDOWS.map((w) => ({ ...w, az: +w.id.split('-')[1], h: 4, kind: 'window', pillars: [] })), ...P.OPEN_POINTS.map((az) => ({ ...P.balcony(az), az, h: P.portal(az).up, kind: 'balcony', pillars: [] }))].map((b) => ({ ...b, hits: hits(b.shape) }))
   const heads = P.STAIRS.filter((s) => s.b === 'upper').map((s) => ({ span: strip({ p: on(41, s.head), q: on(45, s.head), w: 1.5 }, R.r0), y1: STAIR, whole: true, theirs: true }))
-  const inner = new RoundWall({ r: R.r0, y0: Y, y1: TOP, out: false, piece: 2.6, gaps: [...bays.map((b) => ({ span: pair(...b.hits), y1: b.h, bay: b, theirs: true })), ...heads] })
+  const inner = new RoundWall({ r: R.r0, y0: Y, y1: TOP, out: false, piece: 2.6, dress: BLOWS, gaps: [...bays.map((b) => ({ span: pair(...b.hits), y1: b.h, bay: b, theirs: true })), ...heads] })
   const feet = P.STAIRS.filter((s) => s.a === 'upper'), outs = feet.map((s) => ({ span: strip({ p: s.c, q: [s.c[0] + 5 * Math.sin((s.foot * Math.PI) / 180), s.c[1] - 5 * Math.cos((s.foot * Math.PI) / 180)], w: 1.51 /* its cheeks a hair behind the stair's own */ }, R.r1), y1: STAIR, whole: true }))
-  const stands = P.SLOTS.filter((s) => s.zone === 'upper').map((s) => { const lord = s.id === 'upper-5'; return { az: azOf([s.x, s.z]), half: lord ? 2.2 : 1.75, lord } }), outer = new RoundWall({ r: R.r1, y0: Y, y1: TOP, out: true, piece: 3.2, gaps: [...outs, { span: [EYE.az - EYE.half, EYE.az + EYE.half], y1: R.uh, whole: true, theirs: true, eye: true }], marks: stands.map(({ az, half, lord }) => ({ lord, span: [az - (half / R.r1) * 57.296, az + (half / R.r1) * 57.296], stand: true, whole: true })) })
+  const stands = P.SLOTS.filter((s) => s.zone === 'upper').map((s) => { const lord = s.id === 'upper-5'; return { az: azOf([s.x, s.z]), half: lord ? 2.2 : 1.75, lord } }), outer = new RoundWall({ r: R.r1, y0: Y, y1: TOP, out: true, piece: 3.2, dress: BLOWS, gaps: [...outs, { span: [EYE.az - EYE.half, EYE.az + EYE.half], y1: R.uh, whole: true, theirs: true, eye: true }], marks: stands.map(({ az, half, lord }) => ({ lord, span: [az - (half / R.r1) * 57.296, az + (half / R.r1) * 57.296], stand: true, whole: true })) })
   floor(c, outer.corners(), [inner.corners()], Y, limestone, 1, true); floor(c, outer.corners(), [inner.corners(), ...coffers(c, inner, R.r1, TOP)], TOP, ashlar, -1)
   dress(c, inner, { y0: Y, y1: TOP, small: SEATED, tall: STANDING_ONES, frieze: 'scroll-b' })
   for (const f of outer.pieces) if (f.stand) alcove(c, f); else if (f.eye) eye(c, f)
@@ -55,14 +57,14 @@ function eye(c, f) {
   // the thickness of the wall, with leaves round it, and then the throat, widening to the round one the Nave begins with; it ends a hand outside of that, so that no light comes through where they meet
   const E = 3.1, reveal = new Slab(c, (a, b, d) => { const t = a / E, p = S(...at(t), 0), g = 1 - d / far(t); return [p[0] + (b / 0.36) * deep(p), y + (p[1] - y) * g, z + (p[2] - z) * g] }, { step: 0.3 })
   reveal.field(0, 0, 2 * Math.PI * E, 0.36, { n: [n, 2], cut: { band: 'scroll' } })
-  c.patch((_, v, i) => { const p = S(...loop[i], 0), e = [Math.max(back + 0.06, p[0] + 0.05), y + (r + 0.02) * Math.sin(T[i]), z + (r + 0.02) * Math.cos(T[i])], b = [p[0] + deep(p), p[1], p[2]]; return b.map((a, k) => a + (e[k] - a) * v) }, m, 2, ashlar, { normal: (i) => [0, -Math.sin(T[i]), -Math.cos(T[i])], orn: (i, j) => [(i / m) * 3.3, 0.02 + j * 0.06, 14, 1] })
+  c.patch((_, v, i) => { const p = S(...loop[i], 0), e = [Math.max(back + 0.06, p[0] + 0.05), y + (r + 0.02) * Math.sin(T[i]), z + (r + 0.02) * Math.cos(T[i])], b = [p[0] + deep(p), p[1], p[2]]; return b.map((a, k) => a + (e[k] - a) * v) }, m, 2, ashlar, { normal: (i) => [0, -Math.sin(T[i]), -Math.cos(T[i])], orn: (i, j) => [(i / m) * 3.3, 0.02 + j * 0.06, BLOWS, 1] })
   // the hand's breadth between the two, closed by a ring on the very corners of the Nave's round (64 of them), or a hair of light stands there
   { const end = (t) => { const k = (t / (2 * Math.PI)) * n, i = Math.min(n - 1, Math.floor(k)), X = (q) => Math.max(back + 0.06, S(...loop[q], 0)[0] + 0.05); return X(i) + (X(i + 1) - X(i)) * (k - i) - 0.004 }
     c.patch((u, v) => { const t = u * 2 * Math.PI, step = Math.PI / 32, k = (r * Math.cos(step / 2)) / Math.cos((t % step) - step / 2) - 0.0005 + v * 0.032; return [end(t), y + k * Math.sin(t), z + k * Math.cos(t)] }, 128, 1, ashlar, { normal: () => [-1, 0, 0] }) }
   // the wall round it, out to its four edges
   const box = [[0, Y], [f.l, Y], [f.l, TOP], [0, TOP]], rim = ([a, b]) => { const u = a - q0, v = b - y; return Math.min(u > 0 ? (f.l - q0) / u : u < 0 ? -q0 / u : 9e9, v > 0 ? (TOP - y) / v : v < 0 ? (Y - y) / v : 9e9) }, ways = [...line.map((p) => [Math.atan2(p[1] - y, p[0] - q0), p]), ...box.map((e) => { const a = Math.atan2(e[1] - y, e[0] - q0); let k = 0; for (let i = 0; i < m; i++) { const u = loop[i], v = loop[i + 1], cross = (p) => (p[0] - q0) * Math.sin(a) - (p[1] - y) * Math.cos(a), g = cross(u), h = cross(v), t = g / (g - h); if (g * h <= 0 && t >= 0 && t <= 1) { const p = [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t]; if ((p[0] - q0) * Math.cos(a) + (p[1] - y) * Math.sin(a) > 0) k = p } } return [a, k] })].sort((a, b) => a[0] - b[0]).map((e) => e[1]), all = [...ways, ways[0]], along = (f.left[0] + f.left[1] * 1.7) / 6.4
   const wall = (i, v) => { const p = all[i], k = rim(p); return [q0 + (p[0] - q0) * (1 + (k - 1) * v), y + (p[1] - y) * (1 + (k - 1) * v)] }
-  c.patch((_, v, i) => S(...wall(i, v), 0), all.length - 1, 3, ashlar, { normal: () => [f.F[0], 0, f.F[1]], orn: (i, j) => { const [q, h] = wall(i, j / 3); return [along + q / 6.4, Math.min(0.998, Math.max(0.002, (h - Y) / R.uh)), 14, 1] } })
+  c.patch((_, v, i) => S(...wall(i, v), 0), all.length - 1, 3, ashlar, { normal: () => [f.F[0], 0, f.F[1]], orn: (i, j) => { const [q, h] = wall(i, j / 3); return [along + q / 6.4, Math.min(0.998, Math.max(0.002, (h - Y) / R.uh)), BLOWS, 1] } })
   // its frame: leaves between two rounds, as on the Nave's side, and the gallery's foot under it
   const round_ = [...line].reverse(); w.sweep(round_, edged([[0, -0.03], [0, 0.05], [0.03, 0.08], [0.06, 0.08], [0.08, 0.04], [0.185, 0.04], [0.205, 0.08], [0.225, 0.08], [0.236, -0.02]], 0.01), { closed: true, step: 9, sharp: 1.2, cut: { band: 'creeper', from: 0.085, to: 0.18 } })
   run(c, new Way([f.xz(f.l), f.xz(0)]), worn([[0, Y - 0.03], [0.12, Y - 0.03], [0.12, Y + 0.2], ...round(0.05, Y + 0.32, 0.08, -80, 80, 3), [0.04, Y + 0.44], [0.07, Y + 0.47], [0.07, Y + 0.74], [0, Y + 0.8]], 0.016, 1), { step: 1.5, rough: 0.01, ends: false, band: { name: 'blocks', y0: Y + 0.46, y1: Y + 0.75, raise: 0 } })
@@ -108,7 +110,7 @@ function bay(c, b, i, W) {
   const tail = [h1, ...back, h0], over = [...(kind === 'balcony' ? [edge[0], edge[last]] : wallLine), ...tail], sky = kind === 'window' ? [] : ceiled(c, over, [h0, h1], top, i, kind === 'balcony' ? on(P.COURT.r, az) : null); floor(c, over, sky, top, ashlar, -1)
   // the cheeks: at the reader's left the one at the greater azimuth, for the reader stands in the gallery and looks out
   for (const [p, q, s] of [[h0, edge[0], 0], [edge[last], h1, 1]]) {
-    const f = new Face(...(facing(p, q, b) ? [p, q] : [q, p])), k = i * 2 + s; if (f.l < 1) { f.wall(c, Y, top, ashlar); continue }
+    const f = new Face(...(facing(p, q, b) ? [p, q] : [q, p])), k = i * 2 + s; f.dress = BLOWS; if (f.l < 1) { f.wall(c, Y, top, ashlar); continue }
     pilaster(c, f, 0.26, Y, top - 0.36, 0.3, 0.12, { kind: k % 3, seed: k }); pilaster(c, f, f.l - 0.26, Y, top - 0.36, 0.3, 0.12, { kind: k % 3, seed: k + 1 })
     run(c, new Way([f.xz(f.l), f.xz(0)]), worn([[0, top - 0.42], [0.06, top - 0.4], [0.06, top - 0.14], [0.14, top - 0.08], [0.14, top]], 0.014, 1), { step: 1.6, rough: 0.006, ends: false, band: { name: 'creeper', y0: top - 0.395, y1: top - 0.145, raise: 0 } })
     if (f.l > 2.3 && (kind === 'fold' ? k % 3 !== 2 : great && s === 0)) shrineNiche(c, f, f.l / 2, Y + 1.25, Math.min(1.0, f.l - 1.5), k % 2 ? STANDING_ONES[(k * 5 + 1) % 8] : SEATED[(k * 3) % 8], { deep: 0.32, gable: false, head: k % 3 ? 'cusp' : 'flat', seed: k, fine: 0.04, error: 0.014 }); else if (f.l > 1.4) { const w = f.l > 2.3 ? 1.12 : 0.56, h = Math.min(2.4, top - Y - 1.6); field(c, f, f.l / 2, Y + 0.75, w, h, 27, { part: [k % 2 ? 0.5 : 0, 0.03, w > 1 ? (k % 2 ? 1.5 : 1) : (k % 2 ? 1 : 0.5), 0.03 + h / 2.5] }) } f.wall(c, Y, top, ashlar, { step: 2.4 })
