@@ -6,7 +6,7 @@ Writes relief-<k>.png as relief.py does (which way the stone leans, how proud it
 nought is the ground, and every figure stands well before it. kit/round.mjs makes of that a body with an edge that goes back under itself. The forms are the scans' own (CC BY 4.0 and
 CC0 only, credited on /credits). What a scan of a relief cannot know is added here and said in the docs: the ground is taken away, the depth is stretched, and the outline is turned back as a limb turns.
 """
-import json, os, sys
+import os, sys
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
@@ -26,12 +26,14 @@ CUT = {
     # single figures, as tall as a person
     'jug': ('birth-of-buddha', [(683, 395), (705, 385), (735, 400), (738, 330), (760, 305), (805, 312), (812, 375), (845, 400), (858, 480), (866, 560), (855, 640), (848, 742), (815, 745), (790, 690), (775, 740), (738, 745), (735, 690), (715, 560), (735, 480), (700, 470), (690, 440)], .03),
     'mother': ('mother-goddess', [(483.5, 29.2), (535.7, 29.2), (582.7, 78.3), (601.5, 146.1), (593.2, 175.4), (640.1, 206.7), (643.3, 245.3), (676.7, 250.5), (674.6, 313.2), (637, 352.8), (657.9, 417.5), (653.7, 501), (632.8, 626.3), (629.7, 785), (567.1, 798.5), (330.1, 798.5), (324.9, 626.3), (332.2, 521.9), (328, 446.8), (363.5, 438.4), (403.2, 344.5), (392.7, 250.5), (410.5, 196.2), (470, 164.9), (457.5, 93.9)], .035),
+    'drinker': ('bacchanalian-scene', [(143, 350), (150, 330), (185, 325), (194, 309), (252, 307), (252, 358), (274, 421), (279, 543), (265, 572), (265, 612), (196, 612), (196, 590), (167, 480), (176, 436), (160, 430), (156, 385), (148, 372)], .02),
+    'bowl': ('bacchanalian-scene', [(551, 384), (556, 381), (600, 383), (606, 396), (601, 372), (587, 362), (585, 330), (592, 312), (612, 306), (632, 310), (645, 330), (642, 360), (660, 370), (674, 385), (676, 430), (664, 528), (680, 572), (702, 604), (699, 612), (607, 612), (604, 560), (590, 520), (590, 462), (583, 470), (560, 470), (556, 440), (550, 410)], .02),
     'bearer': ('bacchanalian-scene', [(403.1, 338.9), (422.5, 338.9), (451.7, 368), (451.7, 307.3), (514.8, 307.3), (529.4, 329.1), (529.4, 307.3), (548.8, 307.3), (565.8, 340), (548, 395), (545, 440), (542, 540), (505.1, 591.4), (505.1, 611.3), (427.4, 611.3), (429.8, 542.8), (442, 440.8), (403.1, 436)], .02),
 }
-FLAT = {'bacchanalian-scene': .024, 'phrygian-dancers': .024} # friezes whose ground is one even face: it is found and taken away, and what stands before it by this much belongs to the figure
+FLAT = {'bacchanalian-scene': .038, 'phrygian-dancers': .038} # friezes whose ground is one even face: it is found and taken away, and what stands before it by this much belongs to the figure
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 def take(src, only):
-    os.makedirs(DATA, exist_ok=True); f = os.path.join(DATA, 'sizes.json'); sizes = json.load(open(f)) if os.path.exists(f) else {}
+    os.makedirs(DATA, exist_ok=True)
     for name, (work, line, least) in CUT.items():
         if only and name not in only: continue
         D = np.fromfile(os.path.join(src, work + '.f32'), 'float32'); S = int(len(D) ** .5); D = D.reshape(S, S); P = np.array(line) * S / 1000; tall = float(np.ptp(P[:, 1])); q = int(tall * .12); x0, y0 = np.maximum(0, P.min(0).astype(int) - q); x1, y1 = np.minimum(S, P.max(0).astype(int) + q); D = D[y0:y1, x0:x1] * S; bad = D < 0
@@ -42,18 +44,18 @@ def take(src, only):
         if work in FLAT:
             yy, xx = np.mgrid[-1:1:D.shape[0] * 1j, -1:1:D.shape[1] * 1j]; B = np.stack([np.ones_like(xx), xx, yy, xx * yy, xx * xx, yy * yy], -1)[::6, ::6].reshape(-1, 6); d = D[::6, ::6].ravel(); on = d < np.percentile(d, 45)
             for _ in range(25): c = np.linalg.lstsq(B[on], d[on], rcond=None)[0]; r = d - B @ c; on = np.abs(r - np.median(r[on])) < max(.008, 1.5 * np.median(np.abs(r[on] - np.median(r[on]))))
-            Z = D - (c[0] + c[1] * xx + c[2] * yy + c[3] * xx * yy + c[4] * xx * xx + c[5] * yy * yy); least = FLAT[work]
+            Z = D - (c[0] + c[1] * xx + c[2] * yy + c[3] * xx * yy + c[4] * xx * xx + c[5] * yy * yy); least = FLAT[work]; least = np.maximum(least, .27 * nd.maximum_filter(nd.gaussian_filter(Z, 2), 45)) # beside a head that stands high the frieze's frame throws up a little ground
         m = inside & (Z > least) & ~bad; m = nd.binary_opening(m, iterations=3); m = nd.gaussian_filter(m.astype('float32'), 2.2) > .5; lab, n = nd.label(m); area = np.bincount(lab.ravel()); m = np.isin(lab, [i for i in range(1, n + 1) if area[i] > .02 * m.sum()]); hole, n = nd.label(~m); area = np.bincount(hole.ravel()); m |= np.isin(hole, [i for i in range(1, n + 1) if area[i] < 260])
         ys, xs = np.where(m); b = (slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1)); Z, m = Z[b], m[b]; top = float(np.percentile(Z[m], 99.5)); v = np.where(m, np.round(np.clip(Z / top, 0, 1) * 4000) * 16 + 1000, 0)
-        Image.fromarray(v.astype('uint16')).save(os.path.join(DATA, f'{name}.png')); sizes[name] = [round(Z.shape[1] / Z.shape[0], 4), round(top * 640 / Z.shape[0], 4)]; print(name, Z.shape, 'wide', sizes[name][0], 'deep', sizes[name][1], flush=True)
-    json.dump(dict(sorted(sizes.items())), open(f, 'w'), indent=1)
+        Image.fromarray(v.astype('uint16')).save(os.path.join(DATA, f'{name}.png')); print(name, Z.shape, 'deep', round(top, 3), flush=True)
 def load(name):
     a = np.asarray(Image.open(os.path.join(DATA, f'{name}.png'))).astype('float32'); return np.maximum(a - 1000, 0) / 64000, a > 0
-def body(name, tall, mx, my, flip=False, edge=.10, deep=.18, turn=.05, reach=.07):
-    """A figure `tall` metres high as heights in metres before its ground: its outline stands `edge` before it, its foremost point `deep` more; over the last `reach` metres it turns back by `turn`."""
-    z, m = load(name); z = z + (nd.gaussian_filter(z, 5) - z) * (.6 if CUT[name][0] in FLAT else .2); h, w = z.shape; H, W = int(round(tall / my)), int(round(tall * w / h / mx)); i = nd.distance_transform_edt(~m, return_distances=False, return_indices=True); z = z[tuple(i)]   # what lies outside goes on as the edge does
+def body(name, tall, mx, my, flip=False, edge=.10, deep=.18, turn=.05, reach=.07, wear=1):
+    """A figure `tall` metres high as heights in metres before its ground: its outline stands `edge` before it, its foremost point `deep` more; over the last `reach` metres all of it comes round to the edge, which lies `turn` lower still."""
+    z, m = load(name); z = z + (nd.gaussian_filter(z, 5) - z) * (.35 if CUT[name][0] in FLAT else .2) * wear; h, w = z.shape; H, W = int(round(tall / my)), int(round(tall * w / h / mx)); i = nd.distance_transform_edt(~m, return_distances=False, return_indices=True); z = z[tuple(i)]   # what lies outside goes on as the edge does
     fit = lambda a: nd.zoom(nd.gaussian_filter(a.astype('float32'), (max(0, h / H - 1) * .45, max(0, w / W - 1) * .45)), (H / h, W / w), order=1, mode='nearest', grid_mode=True)
-    z = fit(z); m = fit(m) > .5; far = nd.distance_transform_edt(np.pad(m, 1), sampling=(my, mx))[1:-1, 1:-1]; t = np.clip(far / reach, 0, 1); z = edge + deep * z - turn * (1 - np.sqrt(1 - (1 - t) ** 2)); 
+    z = fit(z); m = fit(m) > .5; far = nd.distance_transform_edt(np.pad(m, 1), sampling=(my, mx))[1:-1, 1:-1]; far = nd.gaussian_filter(far, (reach * .3 / my, reach * .3 / mx)) # no crease where two edges' roundings meet
+    t = np.clip(far / reach, 0, 1); dome = np.sqrt(1 - (1 - t) ** 2); z = edge - turn * (1 - dome) * .6 + deep * z * (.3 + .7 * dome) # round as a limb is: whatever stands high in the middle comes down to the edge
     return (z[:, ::-1], m[:, ::-1]) if flip else (z, m)
 # the faces of the pillar heads, four to a head: what stands on each, from left to right: figure, middle in metres, height, turned round. The last four are all of one workshop of Gandhara, which cut Greek dress
 HEAD = (1.5, 1.0)
@@ -63,7 +65,8 @@ FACES = [
     [('lovers', -.40, .97, 0), ('queen', .27, .92, 1)], [('mirror', -.40, .94, 1), ('palm', .36, .94, 0)], [('mother', -.48, .93, 1), ('lovers', -.06, .96, 1), ('mirror', .41, .93, 0)], [('rider', -.31, .96, 0), ('jug', .42, .90, 0)],
     [('cup', -.24, .92, 0), ('dancer', .46, .90, 0)], [('jar', -.32, .92, 0), ('drum', .38, .86, 0)], [('dancers', -.50, .92, 0), ('bearer', -.04, .92, 1), ('dancer', .45, .90, 1)], [('drum', -.44, .86, 1), ('jar', .25, .92, 1)],
 ]
-ALONE = ['jug', 'mother', 'bearer', 'lovers']
+# the figures of the niches, each as tall as a person: four on one sheet, three on the next
+ALONE, TALL = [['jug', 'mother', 'lovers', 'drinker'], ['bearer', 'drum', 'bowl']], 1.70
 RAMP = 34 # points at the top of a sheet: bare stone that sees much sky at the left and none at the right, for the edges that go back under a figure
 def noise(f, seed, octaves=4):
     r = np.random.default_rng(seed); o = np.zeros((N, N), 'float32'); a = 1; t = 0
@@ -78,12 +81,12 @@ def heads(first):
         for name, x, tall, flip in face:
             z, m = body(name, tall, mx, my, flip); h, w = z.shape; l = x0 + int(round((x + HEAD[0] / 2) / mx - w / 2)); a, b = max(x0 + 6, l), min(x0 + N // 2 - 6, l + w); s = (slice(foot - h, foot), slice(a, b)); z, m = z[:, a - l:b - l], m[:, a - l:b - l]; up = m & (z > H[s]); H[s] = np.where(up, z, H[s]); M[s] |= m
     return W, T, H, M
-def alone(first):
-    W, T = 3.2, 1.72 * N / (N - RAMP); H = np.zeros((N, N), 'float32'); M = np.zeros((N, N), bool); mx, my = W / N, T / N
-    for q, name in enumerate(ALONE[first:first + 4]):
-        z, m = body(name, 1.70, mx, my, edge=.13, deep=.26, turn=.09, reach=.11); h, w = z.shape; l = int(round((q + .5) * N / 4 - w / 2)); H[N - h:, l:l + w] = np.where(m, z, 0); M[N - h:, l:l + w] = m
+def alone(which):
+    names = ALONE[which]; W, T = 3.2, 1.72 * N / (N - RAMP); H = np.zeros((N, N), 'float32'); M = np.zeros((N, N), bool); mx, my = W / N, T / N
+    for q, name in enumerate(names):
+        z, m = body(name, TALL, mx, my, edge=.13, deep=.27, turn=.09, reach=.075, wear=.2); h, w = z.shape; l = int(round((q + .5) * N / len(names) - w / 2)); H[N - h:, l:l + w] = np.where(m, z, 0); M[N - h:, l:l + w] = m
     return W, T, H, M
-SHEETS = {38: lambda: heads(0), 39: lambda: heads(6), 40: lambda: heads(12), 41: lambda: alone(0)}
+SHEETS = {38: lambda: heads(0), 39: lambda: heads(6), 40: lambda: heads(12), 41: lambda: alone(0), 42: lambda: alone(1)}
 def sheet(k, out):
     W, T, H, M = SHEETS[k](); mx, my = W / N, T / N; blur = lambda a, m: nd.gaussian_filter(a, (m / my, m / mx), mode='nearest')
     # worn, but not smooth: what stands foremost has been rubbed, the ground was left from the point

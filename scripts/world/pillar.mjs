@@ -24,6 +24,8 @@ export const TILE = [[1.84, 2.6], [1.84, 2.6], [1.84, 2.6], [1.38, 2.3], [1.38, 
 TILE[37] = [0.5, 0.332, 'scroll.py']
 // figures.py: sixteen faces of couples and riders for the heads of the Nave's pillars. Their heights go by a scale of their own, and kit/round.mjs reads them
 for (const k of [38, 39, 40]) TILE[k] = [3, 1024 / 330, 'figures.py']
+// and seven figures as tall as a person, for the niches of its aisles
+for (const k of [41, 42]) TILE[k] = [3.2, (1.72 * 1024) / 990, 'figures.py']
 /** In place of a sheet: a slab laid by itself, and the marks of the tools (shaders.ts says what the place on it means then). */
 export const SLAB = 1000, MARKS = 1001
 /** Draws those of these sheets that are not there yet: python <script> <folder> 1024 <numbers>. For whoever needs their heights or their pictures. With `BARE_STONE` set nothing is drawn and what is not there is flat: for checks of the stone's large faces. */

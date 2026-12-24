@@ -12,7 +12,7 @@ import { Chunk } from '../kit/chunk.mjs'
 import { lamp } from '../kit/pillars.mjs'
 import { lay, standing } from '../kit/post.mjs'
 import { paving, sandstone } from '../kit/stone.mjs'
-import { crowned, headFace } from '../kit/round.mjs'
+import { aloneAt, crowned, headFace, stand } from '../kit/round.mjs'
 import { box, Face, foiled, round, settle, worn } from '../kit/surface.mjs'
 import { hash } from '../kit/vec.mjs'
 
@@ -81,7 +81,7 @@ function aisles(c) {
     for (let k = 0; k < edges.length - 1; k++) {
       const a = edges[k], b = edges[k + 1], x = (a + b) / 2, w = b - a, f = new Face(c, S, { marks: 0 }), z0 = Math.min(s * (N.col - 0.35), s * (N.half + 0.02)), z1 = Math.max(s * (N.col - 0.35), s * (N.half + 0.02)), turned = k % 3
       { const u = Math.min(s * (N.col + 0.42), s * (N.half - 0.12)), v = Math.max(s * (N.col + 0.42), s * (N.half - 0.12)); top.wall(a, z0, b, z1, [[a + 0.34, u, b - 0.34, v]]); const t = new Face(c, turned === 1 ? (p, q, d) => [q, AISLE - d, p] : (p, q, d) => [p, AISLE - d, q], { marks: 0 }); if (turned === 1) t.field(u - 0.01, a + 0.33, v + 0.01, b - 0.33, { d: -0.16 }); else t.field(a + 0.33, u - 0.01, b - 0.33, v + 0.01, { d: -0.16 }); top.sweep(box(a + 0.34, u, b - 0.34, v).reverse(), worn([[0, -0.17], [0, 0]], 0.01), { closed: true }); top.sweep(box(a + 0.34, u, b - 0.34, v), worn([[0.0, -0.06], [0.07, -0.08], [0.1, -0.13], [0.16, -0.165]], 0.012), { closed: true }); if (turned === 0 && w > 3) { const m = (v - u) / 2 - 0.2; top.field(x - m, (u + v) / 2 - m, x + m, (u + v) / 2 + m, { d: -0.145, step: 0.16, cut: { sheet: 6, deep: 1 } }) } }
-      if (s > 0 && Math.abs(x - WAY.x) < 0.1) bay(c, f, x, w, 4, k); else if (w > 3) bay(c, f, x, w, w < 3.2 ? (x > WAY.x - 5 ? 3 : 1) : (k + (s > 0 ? 2 : 0)) % 4, k)
+      if (s > 0 && Math.abs(x - WAY.x) < 0.1) bay(c, f, x, w, 4, k); else if (w > 3) bay(c, f, x, w, w < 3.2 ? (x > WAY.x - 5 ? 3 : 1) : (k + (s > 0 ? 2 : 0)) % 4, k, NICHES[s < 0 ? 'north' : 'south'][k])
       // a half pillar stands at each end of a bay, across from the full ones
       if (k === 0) continue
       f.sweep([[a, 0], [a, 6.6]], worn([[-0.3, -0.02], [-0.3, 0.1], [-0.17, 0.17], [0.17, 0.17], [0.3, 0.1], [0.3, -0.02]], 0.018), { step: 1.4 }); for (const [y, h, o, u] of [[0, 0.42, 0.26, 0.4], [3.1, 0.12, 0.2, 0.34], [3.5, 0.12, 0.2, 0.34], [6.02, 0.2, 0.24, 0.36], [6.24, 0.36, 0.3, 0.44]]) capped(f, a, y, h, o, u); f.field(a - 0.17, 3.2, a + 0.17, 3.52, { d: 0.178, step: 0.12, cut: { band: 'creeper', shift: a, deep: 0.6 } })
@@ -90,11 +90,13 @@ function aisles(c) {
 }
 /** A block round a half pillar: middle, foot, height, how far it stands out, half its width. */
 function capped(f, x, y, h, o, u) { f.sweep([[x - u, y], [x + u, y]], worn([[0, -0.02], [0, o - 0.02], [0.02, o], [h - 0.02, o], [h, o - 0.02], [h, -0.02]], 0.01), { step: 1 }); for (const q of SIDES) f.c.patch((p, v) => f.S(x + q * u, y + h * v, o * p), 1, 1, sandstone, { normal: () => f.faces([x, y, 0], [q, 0, 0]) }) }
+/** Whose cell doors carry a niche with a figure as tall as a person (figures.py, ALONE), by the number of the bay. On the north Indian figures, on the south the company of one workshop of Gandhara. The first on the south keeps its high door: the tallest relief of the room stands before it. */
+const NICHES = { north: { 3: 0, 7: 1, 11: 2 }, south: { 5: 3, 9: 5, 11: 4, 13: 6 } }
 /** One bay of an aisle wall: what is cut into it changes from bay to bay. */
-function bay(c, f, x, w, kind, k) {
-  const a = x - w / 2, b = x + w / 2, y0 = 1.02, r = 1.02, hole = kind === 4 ? [WAY.x - WAY.w, 0, WAY.x + WAY.w, WAY.h] : kind === 1 ? [x - 1.0, y0, x + 1.0, 3.6] : kind === 3 ? [x - 0.86, 0, x + 0.86, 3.3] : [x - 1.12, y0, x + 1.12, 4.15], dir = [0, 1, 0, 1, 0][kind]
+function bay(c, f, x, w, kind, k, who) {
+  const a = x - w / 2, b = x + w / 2, y0 = 1.02, r = 1.02, hole = kind === 4 ? [WAY.x - WAY.w, 0, WAY.x + WAY.w, WAY.h] : kind === 1 ? [x - 1.0, y0, x + 1.0, 3.6] : who !== undefined ? [x - 0.68, 0, x + 0.68, 1.7] : kind === 3 ? [x - 0.86, 0, x + 0.86, 3.3] : [x - 1.12, y0, x + 1.12, 4.15], dir = [0, 1, 0, 1, 0][kind], holes = who === undefined ? [hole] : [hole, [x - 0.72, 2.24, x + 0.72, 4.46]]
   { // the bare wall between, its strokes upright or level
-    const T = dir ? new Face(c, (p, q, d) => f.S(q, p, d), { marks: 0 }) : f; if (dir) T.wall(0, a, AISLE + 0.02, b, [[hole[1], hole[0], hole[3], hole[2]]], { step: 1 }); else T.wall(a, 0, b, AISLE + 0.02, [hole], { step: 1 })
+    const T = dir ? new Face(c, (p, q, d) => f.S(q, p, d), { marks: 0 }) : f; if (dir) T.wall(0, a, AISLE + 0.02, b, holes.map((h) => [h[1], h[0], h[3], h[2]]), { step: 1 }); else T.wall(a, 0, b, AISLE + 0.02, holes, { step: 1 })
     f.sweep([[a + 0.3, 6.62], [b - 0.3, 6.62]], RAIL, { cut: { band: 'rail', ...RAILED, shift: x } }); if (kind === 4) void 0; else if (kind === 3) for (const q of SIDES) f.sweep(q < 0 ? [[a + 0.3, 0], [hole[0] - 0.24, 0]] : [[hole[2] + 0.24, 0], [b - 0.3, 0]], FOOT); else f.sweep([[a + 0.3, 0], [b - 0.3, 0]], FOOT)
     f.sweep([[a + 0.3, 4.92], [b - 0.3, 4.92]], RAIL.map((p) => p), { cut: { band: 'railing', ...RAILED, shift: x * 0.7 } })
     // three small gables over the string course, a lotus in the middle one
@@ -112,8 +114,19 @@ function bay(c, f, x, w, kind, k) {
     f.sweep([[h0 - 0.24, v1 + 0.24], [h1 + 0.24, v1 + 0.24]], RAIL, { cut: { band: 'rail', ...RAILED, shift: k * 0.6 } })
   } else { // the door of a monk's cell, blind, a gable over it
     f.sweep([[h0, 0], [h0, v1], [h1, v1], [h1, 0]], worn([[0, -0.3], [0, 0.02], [0.03, 0.05], [0.07, 0.03], [0.2, 0.03], [0.22, 0.07], [0.28, 0.07], [0.3, -0.02]], 0.012), { cut: { band: 'creeper', from: 0.075, to: 0.195, shift: k } }); const B = new Face(c, f.S, { marks: 0 }); B.field(h0 - 0.02, 0, h1 + 0.02, v1 + 0.02, { d: -0.29 }); B.sweep(box(h0 + 0.16, 0.12, x - 0.03, v1 - 0.16), worn([[0, -0.28], [0.03, -0.25], [0.09, -0.25], [0.12, -0.3]], 0.008), { closed: true }); B.sweep(box(x + 0.03, 0.12, h1 - 0.16, v1 - 0.16), worn([[0, -0.28], [0.03, -0.25], [0.09, -0.25], [0.12, -0.3]], 0.008), { closed: true })
+    if (who !== undefined) return niche(c, f, x, w, k, who)
     f.sweep(shoe(x, 4.18, 0.52, 20, 0.45), worn([[-0.05, -0.02], [-0.04, 0.06], [0.02, 0.1], [0.12, 0.1], [0.15, -0.01]], 0.012), { step: 1, caps: true }); f.field(x - 0.37, 3.81, x + 0.37, 4.55, { d: 0.01, step: 0.1, cut: { sheet: 6, deep: 0.8 } })
   }
+}
+
+/** Over the low door of a cell a niche half a metre deep under a horseshoe, and in it one figure as tall as a person, free of the wall but for its back. */
+function niche(c, f, x, w, k, who) {
+  const v0 = 2.24, deep = -0.56, arch = shoe(x, 3.62, 0.67, 26, 0.5), path = [[arch[0][0], v0], ...arch, [arch.at(-1)[0], v0]], B = new Face(c, f.S, { marks: 0 })
+  f.spandrel(path, x - 0.72, x + 0.72, 4.46, { d: 0, rows: 2 }); f.sweep(path, worn([[0, deep - 0.01], [0, 0.02], [0.03, 0.06], [0.08, 0.06], [0.1, 0.03]], 0.012), { step: 0.3 })
+  f.sweep(arch, worn([[0.1, 0.02], [0.13, 0.03], [0.25, 0.03], [0.27, 0.09], [0.33, 0.09], [0.35, -0.02]], 0.012), { step: 0.7, caps: true, cut: { band: 'leaves', from: 0.135, to: 0.245, shift: k } })
+  B.field(x - 0.74, v0 - 0.02, x + 0.74, 4.48, { d: deep, step: 0.4 }); f.sweep([[x - 0.84, v0], [x + 0.84, v0]], worn([[-0.2, -0.02], [-0.17, 0.05], [-0.08, 0.13], [-0.02, 0.13], [0, 0.11], [0, deep - 0.01]], 0.014), { step: 0.4 })
+  stand(f, aloneAt(who), [x, v0 - 0.01, deep], 0.016)
+  for (const q of SIDES) { const g = x + q * (w > 3.4 ? 1.12 : 0.97), y = 2.86, r = w > 3.4 ? 0.23 : 0.18; f.sweep(round(g, y, r + 0.03, r + 0.03, 0, Math.PI * 2, 20), worn([[-0.03, 0.0], [0, 0.04], [0.04, 0.04], [0.06, -0.02]], 0.01), { closed: true, step: 1 }); f.field(g - r, y - r, g + r, y + r, { d: 0.008, step: 0.05, n: [10, 10], skip: (i, j) => Math.hypot(i - 4.5, j - 4.5) > 5.9, cut: { sheet: 6, deep: 0.45 } }) } // the lotus that was in the gable, now one on either hand
 }
 
 /* ------------------------------------------------------------------ over the pillars: a beam, gables with faces in them, railings, up to the ribs */

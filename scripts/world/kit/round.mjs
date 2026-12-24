@@ -4,7 +4,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { drawn, RELIEFS, TILE } from '../pillar.mjs'
+import { drawn, fine, RELIEFS, TILE } from '../pillar.mjs'
 
 const DEEP = 0.4, N = 512, read = new Map(), lerp = (a, b, t) => a + (b - a) * t
 /** Where the sheets of heads hold their faces: six on each, two beside each other, under a strip of bare stone that grows darker to the right (figures.py). */
@@ -43,7 +43,28 @@ export function figures({ k, u0, v0, w, h }, step, { under = 0.045, sink = 0.012
   for (const [a, b] of edge) { const p = back(a), q = back(b); for (let r = 0; r < 2; r++) rims.push(p + r, p + r + 1, q + r, q + r, p + r + 1, q + r + 1) }
   // the back: the same net without its relief, closed on the edge's inner line, for figures that stand out past a corner
   const behind = front.map(([x, y], v) => (at.has(v) ? [...rim[at.get(v) + 2].p] : [x, y, -sink]))
-  return { front, tri, rim, rims, behind }
+  return { front, tri, rim, rims, behind, edge, at }
+}
+/** The window of a single figure (figures.py, ALONE): four on the first sheet, three on the second. */
+export const aloneAt = (q) => { const n = q < 4 ? 4 : 3, i = q < 4 ? q : q - 4; return { k: q < 4 ? 41 : 42, u0: i / n, v0: 0, w: 3.2 / n, h: 1.72 } }
+/** Sets the figures of a window before a wall (a Face): the middle of their feet at a, b, their ground at depth d. The front has one place on the light map, the edge its own strips. */
+export function stand(f, win, [a, b, d], step, { thin = 0.0025, turned = false, ...o } = {}) {
+  const g = figures(win, step, { sink: 0.03, ...o }), c = f.c, M = c.map; if (!g) return
+  const s = turned ? -1 : 1, at = ([x, y, z]) => f.S(a + s * x, b + y, d + z), face = (p, m) => f.faces([a + s * p[0], b + p[1], d + p[2]], [s * m[0], m[1], m[2]]), [A, B, D] = f.ways(a, b, d), T = A.map((v) => v * s), hand = (T[1] * B[2] - T[2] * B[1]) * D[0] + (T[2] * B[0] - T[0] * B[2]) * D[1] + (T[0] * B[1] - T[1] * B[0]) * D[2] < 0 ? -1 : 1, tl = Math.hypot(...T), tan = T.map((v) => v / tl), scale = fine(b + 1 - (c.floor ?? 0))
+  const put = (p, m, t, uv, orn, id) => { c.p.push(...at(p)); c.n.push(...face(p, m)); c.m.push(f.mat); M.of.push(id); M.uv.push(uv[0] * scale, uv[1] * scale); M.tan.push(...t); M.orn.push(...orn, hand) }, tris = (l, base) => { for (let k = 0; k < l.length; k += 3) c.i.push(base + l[k], base + l[k + (hand > 0 ? 1 : 2)], base + l[k + (hand > 0 ? 2 : 1)]) }
+  c.trace(); c.pad(); let base = c.verts, first = c.i.length, id = M.charts.push([win.w * scale, win.h * scale]) - 1
+  for (const p of g.front) put(p, [0, 0, 1], tan, [p[0] + win.w / 2, p[1]], [win.u0 + (p[0] + win.w / 2) / TILE[win.k][0], win.v0 + p[1] / TILE[win.k][1], win.k], id); tris(g.tri, base); if (thin) c.thin(base, first, thin)
+  // the edge, followed along the outline and laid in strips of a metre and a half
+  const next = new Map(g.edge), ends = new Set(g.edge.map((e) => e[1])), left = new Set(next.keys()), begin = [...left].filter((v) => !ends.has(v))
+  while (left.size) {
+    let v = begin.pop() ?? left.values().next().value; if (!left.has(v)) continue
+    while (v !== undefined && left.has(v)) {
+      const run = [[v, 0]]; let l = 0; while (left.has(v) && l < 1.5) { left.delete(v); const w = next.get(v), p = g.front[v], q = g.front[w]; l += Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); run.push([w, l]); v = w }
+      const deep = Math.max(...run.map(([w]) => g.front[w][2])) + 0.03; id = M.charts.push([l * scale, deep * scale]) - 1; base = c.verts; const list = []
+      for (const [w, x] of run) { const r = g.at.get(w); for (let e = 0; e < 3; e++) { const { p, n, sky } = g.rim[r + e], q = face(p, n), h = face(p, [-n[1], n[0], 0]); put(p, n, h, [x, (deep * (2 - e)) / 2], [...DARK(sky * 0.6 + 0.4), win.k], id); void q } }
+      for (let k = 0; k < run.length - 1; k++) for (let e = 0; e < 2; e++) { const p = k * 3 + e, q = p + 3; list.push(p, p + 1, q, q, p + 1, q + 1) } tris(list, base)
+    }
+  }
 }
 /**
  * A stone of standing() whose line has, from `from` to `to`, a plain square of half-width `box`: it stays so for shadows, walking and the light, which falls where the figures' fronts are.
