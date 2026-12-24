@@ -74,7 +74,7 @@ jobs:
   # With "again" it is the stone of the finished run named in .github/light-run.
   bare:
     needs: sheets
-    if: ${{ !cancelled() && (contains(github.ref_name, 'sees') || contains(github.ref_name, 'whole')) && (needs.sheets.result == 'success' || contains(github.ref_name, 'again')) }}
+    if: ${{ !cancelled() && (contains(github.ref_name, 'sees') || contains(github.ref_name, 'whole')) && !contains(github.ref_name, 'gather') && (needs.sheets.result == 'success' || contains(github.ref_name, 'again')) }}
     name: the bare stone
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -320,12 +320,15 @@ jobs:
         run: rm kept/none; for d in kept/*; do [ -d "$d" ] && rm -rf "parts/$(basename "$d")" && mv "$d" parts/ || true; done
       - if: contains(github.ref_name, 'gather')
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: for r in $(cat .github/light-gather); do rm -rf new; gh run download "$r" -D new -p corners -p 'part-*'; mkdir -p parts; for d in new/*; do rm -rf "parts/$(basename "$d")"; mv "$d" parts/; done; done # a later run's room takes the place of an earlier one's
+        run: for r in $(cat .github/light-gather); do rm -rf new; gh run download "$r" -D new -p corners -p 'part-*' -p walls; mkdir -p parts; for d in new/*; do rm -rf "parts/$(basename "$d")"; mv "$d" parts/; done; done # a later run's room takes the place of an earlier one's
       - run: |
           if [ -d parts/corners ]; then rm -f $(node -p "Object.values(require('./public/world/manifest.json').chunks).map((c) => 'public/world/' + c.file).join(' ')"); cp -R parts/corners/. public/world/; fi
           if [ -f parts/manifest.json ]; then mkdir parts/part-one; mv parts/*.* parts/part-one/; fi # a single artifact comes without its folder
           npx tsx scripts/world/light.mjs --gather parts/part-* && npx tsx scripts/world/settle.mjs
           if [ -d parts/walls ]; then npx tsx scripts/world/collide.mjs --same parts/walls && cp parts/walls/touch.bin public/world/; else NODE_OPTIONS=--max-old-space-size=11000 npx tsx scripts/world/collide.mjs; fi
+      - if: ${{ contains(github.ref_name, 'gather') }}
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: if [ -s .github/light-table ]; then gh run download "$(cat .github/light-table)" -n sight -D sight; fi
       - if: ${{ !contains(github.ref_name, 'gather') }}
         continue-on-error: true
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0

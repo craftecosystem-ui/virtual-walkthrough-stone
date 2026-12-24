@@ -10,6 +10,7 @@ import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { parted } from './corners.mjs'
 import { mixed, patched, SKIN } from './patches.mjs'
 import { plucked, SURPLUS } from './pluck.mjs'
+import { sided } from './sides.mjs'
 
 await MeshoptDecoder.ready; await MeshoptEncoder.ready
 const dir = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, '../../public/world')), MAN = path.join(dir, 'manifest.json'), man = JSON.parse(fs.readFileSync(MAN, 'utf8')), sum = [0, 0, 0, 0], sha = (b) => createHash('sha1').update(b).digest('hex').slice(0, 8)
@@ -19,7 +20,9 @@ const clean = (k, c, file) => { const rules = SURPLUS.filter((r) => r.chunk === 
   if (rules.length) console.log(`${k}: ${r.sum.join(' and ')} surplus faces taken out (${rules.map((q) => q.what).join(', ')})`); if (r.turned) console.log(`${k}: ${r.turned} faces of the coarser lists turned to the front again`); return r.file }
 for (const k of ['terrain', 'land']) { const c = man.chunks[k]; if (!c) continue; const f = path.join(dir, c.file), old = fs.readFileSync(f), now = clean(k, c, old); if (now !== old) { fs.unlinkSync(f); c.file = `${k}.${sha(now)}.glb`; fs.writeFileSync(path.join(dir, c.file), now) } }
 for (const [k, c] of Object.entries(man.chunks)) { const room = man.rooms[k === 'pillars' ? 'hall' : k.replace('+', '')]; if (!room) continue
-  let now = fs.readFileSync(path.join(dir, c.file)); const was = now.length; if (c.cells && !c.patches) { const r = patched(now, c); now = r.file; c.patches = r.patches; sum[3] += r.patches.reduce((n, p) => n + p[0].length, 0) }
+  let now = fs.readFileSync(path.join(dir, c.file)); const was = now.length, turn = sided(now)
+  if (turn.other) throw new Error(`${k}: ${turn.other} faces of two stones`); if (turn.both) { now = turn.file; c.verts = turn.verts; console.log(`${k}: ${turn.both} faces stood where both sides of the carving meet; ${turn.twice} corners given for each side; of ${turn.sure} others that can be told, ${turn.against} say another side than the stone`) }
+  if (c.cells && !c.patches) { const r = patched(now, c); now = r.file; c.patches = r.patches; sum[3] += r.patches.reduce((n, p) => n + p[0].length, 0) }
   now = clean(k, c, now)
   const r = parted(now), stem = c.file.split('.')[0], old = [c.file, c.corners], files = [[(c.file = `${stem}.${sha(r?.walls ?? now)}.glb`), r?.walls ?? now]]; if (r) files.push([(c.corners = `${stem}-corners.${sha(r.corners)}.bin`), r.corners])
   if (old[0] !== c.file) fs.unlinkSync(path.join(dir, old[0])); for (const [f, b] of files) fs.writeFileSync(path.join(dir, f), b)
