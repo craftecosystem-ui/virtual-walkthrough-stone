@@ -3,6 +3,7 @@
  * and it is drawn by the room's own program, so that what shows through the joint is what stands beside it. No baked file is touched.
  */
 import * as THREE from 'three'
+import { C1, MARBLE } from '../world/base'
 
 /** A corner: x, y, z in metres, the number of the room's own corner it borrows from, and the way it faces if that is another. */
 export type Corner = [x: number, y: number, z: number, from: number, nx?: number, ny?: number, nz?: number]
@@ -45,14 +46,15 @@ export function nearest({ g, lo, ext }: Own, [x, y, z]: number[], way: number[],
 /**
  * The White Gallery and its rotunda: their walls are bent, and the slabs over the niches and over the bands of flowers are not broken at the same places as what lies under them. From below one looks
  * past a slab's lower edge, up behind it and out into the sky, and there a white point blinks. The very slabs along those lines stand here once more, two centimetres further back.
+ * And the upright edges of the narrow chains beside the niches, where many short stones meet one tall one: a band stands behind each, three centimetres wider to either side.
  */
 function* slabsBehind({ g, lo, ext }: Own): Finding {
   const FROM = 6.075, TO = 6.925, TOP = 7.6, BACK = 0.02, I = g.index!.array, P = g.getAttribute('position'), N = g.getAttribute('normal'), of = new Map<number, number>(), corners: Corner[] = [], index: number[] = [], up = (i: number) => lo[1]! + P.getY(i) * ext
   // of its half a million corners few lie so high: they are told by their bare numbers, as the file has them
   const A = P.array as Uint16Array, bare = P as unknown as THREE.InterleavedBufferAttribute, stride = bare.isInterleavedBufferAttribute ? bare.data.stride : 3, first = (bare.isInterleavedBufferAttribute ? bare.offset : 0) + 1, one = P.normalized ? THREE.MathUtils.normalize(1, A) : 1
-  const low = ((FROM - lo[1]!) / ext) * one, high = ((TOP - lo[1]!) / ext) * one, near = new Uint8Array(P.count); for (let i = 0, k = first; i < near.length; i++, k += stride) { if (A[k]! >= low && A[k]! <= high) near[i] = 1; if (i % 1e5 === 99999) yield }
+  const low = ((FROM - lo[1]!) / ext) * one, high = ((TOP - lo[1]!) / ext) * one, near = new Uint8Array(P.count); for (let i = 0, k = first; i < near.length; i++, k += stride) { if (A[k]! >= low && A[k]! <= high) near[i] = 1; if (i % 3e4 === 29999) yield }
   for (let t = 0; t < I.length; t += 3) {
-    if (t % 1.5e5 === 0) yield
+    if (t % 6e4 === 0) yield
     if (!near[I[t]!] || !near[I[t + 1]!] || !near[I[t + 2]!]) continue
     const v = [I[t]!, I[t + 1]!, I[t + 2]!], h = v.map(up), foot = Math.min(...h), head = Math.max(...h)
     if (foot > TO || head - foot < 0.12 || v.some((i) => Math.abs(N.getY(i)) > 0.02)) continue
@@ -61,6 +63,19 @@ function* slabsBehind({ g, lo, ext }: Own): Finding {
       if (k === undefined) { const x = N.getX(i), z = N.getZ(i), s = BACK / (Math.hypot(x, z) || 1), y = up(i); of.set(i, (k = corners.length)); corners.push([lo[0]! + P.getX(i) * ext - x * s, y > TOP - 0.1 ? y - 0.02 : y /* its head stays under the sill of the opening above */, lo[2]! + P.getZ(i) * ext - z * s, i]) }
       index.push(k)
     }
+  }
+  // the chains: upright, on the very face of the wall, a hand's breadth at most
+  const walls = [[C1[0], C1[1], MARBLE.r1], [C1[0], C1[1], MARBLE.r0], [MARBLE.domeX, MARBLE.domeZ, MARBLE.domeR]] as const, at = (i: number) => [lo[0]! + P.getX(i) * ext, up(i), lo[2]! + P.getZ(i) * ext] as const, on = new Uint8Array(P.count), least = ((0.3 - lo[1]!) / ext) * one, most = ((6.5 - lo[1]!) / ext) * one
+  for (let i = 0, k = first; i < on.length; i++, k += stride) { if (A[k]! >= least && A[k]! <= most) { const x = lo[0]! + (A[k - 1]! / one) * ext, z = lo[2]! + (A[k + 1]! / one) * ext; for (let w = 0; w < 3; w++) if (Math.abs(Math.hypot(x - walls[w]![0], z - walls[w]![1]) - walls[w]![2]) < 0.004) on[i] = w + 1 } if (i % 3e4 === 29999) yield }
+  for (let t = 0; t < I.length; t += 3) {
+    if (t % 6e4 === 0) yield
+    const w = on[I[t]!]!; if (!w || on[I[t + 1]!] !== w || on[I[t + 2]!] !== w) continue
+    const v = [I[t]!, I[t + 1]!, I[t + 2]!], p = v.map(at), h = p.map((q) => q[1]), foot = Math.min(...h), head = Math.max(...h); if (head - foot < 0.3 || v.some((i) => Math.abs(N.getY(i)) > 0.02)) continue
+    const [cx, cz, far] = walls[w - 1]!, turn = p.map((q) => Math.atan2(q[0] - cx, cz - q[2])), from = Math.min(...turn), to = Math.max(...turn), wide = (to - from) * far; if (wide < 0.03 || wide > 0.09) continue
+    v.forEach((i, k) => {
+      const a = turn[k]! + (turn[k]! - from < to - turn[k]! ? -0.03 : 0.03) / far, d = far + (w === 2 ? -BACK : BACK) // the inner wall is seen from without, the others from within
+      index.push(corners.length); corners.push([cx + Math.sin(a) * d, h[k]! + (h[k]! - foot < head - h[k]! ? -0.02 : 0.02), cz - Math.cos(a) * d, i])
+    })
   }
   return { corners, index }
 }
