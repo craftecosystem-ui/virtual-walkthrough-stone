@@ -86,8 +86,49 @@ function* slabsBehind({ g, lo, ext }: Own): Finding {
   return { corners, index }
 }
 
+/**
+ * The Workshop's vault: every bed was taken out in lanes that lie a hand higher or lower, and the lanes' long edges are broken at other places than those of the upright faces between them. Where such an
+ * edge dips, the two part by some millimetres. Behind each long level edge up there stands a strip of its own stone, a centimetre back; where a ceiling ends at the head of an upright face, both strips go on a little over the corner.
+ */
+function* vaultBehind({ g, lo, ext }: Own): Finding {
+  const LOW = 2.2, LONG = 0.4, BACK = 0.01, DEEP = 0.05, OVER = 0.05, OUT = 0.004, END = 0.005, I = g.index!.array, P = g.getAttribute('position'), corners: Corner[] = [], index: number[] = [], least = (LOW - lo[1]!) / ext, high = new Uint8Array(P.count)
+  const at = (i: number): THREE.Vector3 => new THREE.Vector3(lo[0]! + P.getX(i) * ext, lo[1]! + P.getY(i) * ext, lo[2]! + P.getZ(i) * ext), name = (v: THREE.Vector3) => v.toArray().map((q) => Math.round(q * 1e4)).join()
+  for (let i = 0; i < high.length; i++) { if (P.getY(i) > least) high[i] = 1; if (i % 3e4 === 29999) yield }
+  const edges = new Map<string, { a: THREE.Vector3; b: THREE.Vector3; c: THREE.Vector3; i: number; j: number } | null>()
+  for (let t = 0; t < I.length; t += 3) {
+    if (t % 9e3 === 0) yield
+    if (!high[I[t]!] || !high[I[t + 1]!] || !high[I[t + 2]!]) continue
+    if ([0, 1, 2].some((k) => { const i = I[t + k]!, j = I[t + ((k + 1) % 3)]!; return P.getX(i) === P.getX(j) && P.getY(i) === P.getY(j) && P.getZ(i) === P.getZ(j) })) continue // where a step runs out to nothing the file has faces without any width: they close no edge
+    for (let k = 0; k < 3; k++) {
+      const i = I[t + k]!, j = I[t + ((k + 1) % 3)]!, dx = (P.getX(i) - P.getX(j)) * ext, dy = (P.getY(i) - P.getY(j)) * ext, dz = (P.getZ(i) - P.getZ(j)) * ext, long = Math.hypot(dx, dy, dz); if (long < LONG || Math.abs(dy) > 0.35 * long) continue
+      const a = at(i), b = at(j), key = [name(a), name(b)].sort().join(' '); edges.set(key, edges.has(key) ? null : { a, b, c: at(I[t + ((k + 2) % 3)]!), i, j }) // an edge that two faces share is closed
+    }
+  }
+  yield
+  const free = [...edges.values()].flatMap((q) => {
+    if (!q) return []
+    const n = q.b.clone().sub(q.a).cross(q.c.clone().sub(q.a)).normalize(), along = q.b.clone().sub(q.a).normalize(), into = q.c.clone().sub(q.a); into.addScaledVector(along, -into.dot(along)); const tall = into.length(); into.normalize()
+    return n.y > 0.5 ? [] : [{ ...q, n, along, into, tall, roof: n.y < -0.5, head: Math.abs(n.y) < 0.3 && into.y < -0.7 }]
+  })
+  // which edges lie at one another: the ceiling's, and the heads of the upright faces
+  const cell = (x: number, y: number, z: number) => `${Math.round(x * 10)},${Math.round(y * 40)},${Math.round(z * 10)}`, roofs = new Map<string, THREE.Vector3[]>(), heads = new Map<string, THREE.Vector3[]>()
+  let work = 0
+  for (const { a, b, n, into, roof, head } of free) { if (++work % 100 === 0) yield; if (roof || head) for (let k = 0, m = Math.ceil(a.distanceTo(b) * 20); k <= m; k++) { const q = a.clone().lerp(b, k / m); for (const x of [-0.05, 0.05]) for (const y of [-0.0125, 0.0125]) for (const z of [-0.05, 0.05]) { const set = roof ? roofs : heads, key = cell(q.x + x, q.y + y, q.z + z), way = roof ? into : n, had = set.get(key); if (!had) set.set(key, [way]); else if (!had.includes(way)) had.push(way) } } }
+  yield
+  for (const { a, b, c, i, j, n, along, into, tall, roof, head } of free) {
+    if (++work % 200 === 0) yield
+    const met = [0.06, 0.28, 0.5, 0.72, 0.94].map((s) => { const q = a.clone().lerp(b, s); return (roof ? heads : roofs).get(cell(q.x, q.y, q.z)) }).filter((q) => q !== undefined)
+    if (!roof && !met.length) continue // a wall's joint far below the ceiling
+    // an upright face looks towards the higher ceiling, away from the lower one. Over its head the higher ceiling's strip reaches out, and the face's own goes up behind the ceiling: all of that is within the rock
+    const over = (roof || head) && met.length === 5 && met.every((l) => l.some((q) => q.dot(roof ? into : n) > 0.5)) ? (roof ? OUT : OVER) : 0, end = over && !roof ? 0.01 : END /* over the corner neighbours lap */, deep = Math.min(roof ? DEEP : 0.3, 0.95 * tall), k = corners.length
+    for (const [p, s, from] of [[a, -end, i], [b, end, j]] as const) for (const d of [-over, deep]) { const q = (d > 0 ? p.clone().lerp(c, d / tall) /* within its own face */ : p.clone().addScaledVector(along, s).addScaledVector(into, d)).addScaledVector(n, -BACK); corners.push([q.x, q.y, q.z, from]) }
+    index.push(k, k + 2, k + 3, k, k + 3, k + 1)
+  }
+  return { corners, index }
+}
+
 /** Rooms where that stone only stands behind hairs. It is drawn last and leaves no depth: the shading of the corners (post.ts), which reads the depth, would else lay a smudge round each joint that comes and goes. */
-const HAIRS = new Set(['marble'])
+const HAIRS = new Set(['marble', 'workshop'])
 /** What each room gets besides. */
-const EXTRA: Partial<Record<string, (own: Own) => Finding>> = { marble: slabsBehind }
+const EXTRA: Partial<Record<string, (own: Own) => Finding>> = { marble: slabsBehind, workshop: vaultBehind }
 export function* extra(zone: string, own: Own): Generator<undefined, ReturnType<typeof laid> | null> { const s = EXTRA[zone] ? yield* EXTRA[zone](own) : null; if (!s?.index.length) return null; const l = laid(own, s); l.geometry.userData.hair = HAIRS.has(zone); return l }
