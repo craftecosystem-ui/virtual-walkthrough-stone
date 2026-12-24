@@ -53,7 +53,7 @@ if (part === 'pages') {
     say(!p.errors.length, `nothing broke, ${part}, ${l}`, p.errors.slice(0, 3).join(' | ')); await p.close()
   }
 }
-await wait(500); await b.close(); door.close()
+await wait(500); await b.close(); gate.close()
 const bad = new Map(); for (const [w, s, u] of asked) if (s >= 400 && !u.startsWith('/api/')) bad.set(`${s} ${u}`, w); console.log(`\n${asked.length} requests, ${new Set(asked.map((a) => a[2])).size} files; refused:`, bad.size); for (const [u, w] of bad) console.log('  ', u, 'from', w)
 const mine = asked.filter((a) => a[2].startsWith(folder)); console.log(`\nunder ${folder}: ${mine.length} requests`); for (const m of new Set(mine.map(([w, s, u]) => `${s} ${u} from ${w}`))) console.log('  ', m)
 const tops = {}; for (const a of asked) { const k = a[2].split('/').slice(0, 3).join('/'); tops[k] = (tops[k] ?? 0) + 1 } fs.writeFileSync(path.join(out, `asked-${part}.json`), JSON.stringify(asked)); console.log('\nby folder', JSON.stringify(Object.fromEntries(Object.entries(tops).filter(([k]) => /^\/(models|pieces|world|making|games|sound|basis|brand|fonts|_next)/.test(k)))))
