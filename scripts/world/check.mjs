@@ -6,7 +6,7 @@
 import * as THREE from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 globalThis.TRACE_STONE = true
-const { stones } = await import('./stones.mjs'), P = await import('../../src/stone/world/plan.ts')
+const { stones } = await import('./stones.mjs'), P = await import('../../src/stone/world/plan.ts'), { Collider } = await import('../../src/stone/world/collide.ts'), { STEP, TALL, WIDE } = await import('../../src/stone/world/body.ts')
 const rays = +(process.argv[2] ?? 60000), Z = await stones(), chunks = Z.Z ?? Z, pos = [], idx = [], own = []
 for (const [k, c] of Object.entries(chunks)) {
   if (!Array.isArray(c?.p)) continue
@@ -17,6 +17,8 @@ for (const [k, c] of Object.entries(chunks)) {
 const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1))
 const spots = [], bvh = new MeshBVH(g, { indirect: true }), cells = {}, ray = new THREE.Ray(), found = new Map(), front = new Map(), seen = {}
 for (let x = Math.floor(P.REACH.x0); x <= P.REACH.x1; x += 0.4) for (let z = Math.floor(P.REACH.z0); z <= P.REACH.z1; z += 0.4) for (const y of P.floorsAt(x, z)) if (P.MUSEUM.walkable(x, z, y)) (cells[P.zoneAt(x, z, y + 1)] ??= []).push([x, y, z])
+// no eye comes closer to stone than the body that carries it: the engine pushes whoever walks out of walls and posts
+{ const body = new Collider(bvh); for (const [zone, cs] of Object.entries(cells)) { const open = cs.filter(([x, y, z]) => body.free(x, y, z, STEP, TALL, WIDE * 0.95)); console.log(`${zone}: ${open.length} of ${cs.length} places have room for a body`); if (open.length) cells[zone] = open } }
 let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
 for (const [zone, cs] of Object.entries(cells)) for (let n = 0; n < rays; n++) {
   const [x, f, z] = cs[Math.floor(rnd() * cs.length)], y = rnd() * 1.4 - 0.45, a = rnd() * Math.PI * 2, c = Math.sqrt(Math.max(0, 1 - y * y))
