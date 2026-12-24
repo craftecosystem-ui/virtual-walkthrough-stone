@@ -17,8 +17,9 @@ export function cutScans() {
     ...read('../../src/stone/world/plan.ts').match(/RELIEFS = \[([^\]]*)\]/)[1].matchAll(/'([\w-]+)'/g), ...read('colossus.mjs').matchAll(/pieces\/([\w-]+?)\.(?:full\.)?glb/g)]
   return [...new Set(list.map((m) => m[1]))].sort()
 }
-/** Which scan lies where on the sheets of cuts.py: sheet, from and to upwards. */
-const CUTS = [['aihole-door', 20, 0, 0.475], ['temple-wall', 20, 0.475, 0.725], ['mughal-irises', 20, 0.725, 1], ['aihole-door', 21, 0, 1], ['mughal-irises', 22, 0, 1], ['temple-column', 23, 0, 1], ['bharhut-rail', 24, 0, 1], ['aihole-door', 25, 0, 1], ['bharhut-rail', 26, 0, 1], ['aihole-door', 27, 0, 1]]
+/** Which scan lies where on the sheets of cuts.py and tales.py: sheet, from and to upwards. */
+const CUTS = [['aihole-door', 20, 0, 0.475], ['temple-wall', 20, 0.475, 0.725], ['mughal-irises', 20, 0.725, 1], ['aihole-door', 21, 0, 1], ['mughal-irises', 22, 0, 1], ['temple-column', 23, 0, 1], ['bharhut-rail', 24, 0, 1], ['aihole-door', 25, 0, 1], ['bharhut-rail', 26, 0, 1], ['aihole-door', 27, 0, 1], ['amaravati', 29, 0, 1], ['baphuon-relief', 30, 0, 1],
+  ...[31, 43].flatMap((k) => [['great-departure', k, 0, 0.592], ['birth-of-buddha', k, 0.602, 1]]), ['bharhut-rail', 44, 0, 1]], ON = new Set(CUTS.map((q) => q[1]))
 
 async function write() {
   const { build } = await import('./geometry.mjs'), { plainOnes, repeatsOf } = await import('./stones.mjs'), P = await import('../../src/stone/world/plan.ts'), { bundledPieces } = await import('../../src/stone/content/seed.ts')
@@ -35,8 +36,8 @@ async function write() {
   const look = (c, room, O = c.map.orn, W = 4, of = c.map.of.length) => {
     const seen = new Set()
     for (let t = 0; t < c.i.length; t += 3) {
-      const v = c.i[t]; if (v >= of) continue; const k = O[v * W + 2]; if (k < 8 || (k > 27 && (k < 38 || k > 40))) continue; let u = 0, w = 0; for (const e of [0, 1, 2]) { u += O[c.i[t + e] * W] / 3; w += O[c.i[t + e] * W + 1] / 3 } u -= Math.floor(u)
-      if (k >= 38) { for (const n of free(k, u, w)) seen.add(`${FREE[n]}|figure ${n}`); continue }
+      const v = c.i[t]; if (v >= of) continue; const k = O[v * W + 2]; if (k < 8 || (k > 27 && (k < 38 || k > 40) && !ON.has(k))) continue; let u = 0, w = 0; for (const e of [0, 1, 2]) { u += O[c.i[t + e] * W] / 3; w += O[c.i[t + e] * W + 1] / 3 } u -= Math.floor(u)
+      if (k >= 38 && !ON.has(k)) { for (const n of free(k, u, w)) seen.add(`${FREE[n]}|figure ${n}`); continue }
       if (k >= 20) { for (const [work, s, v0, v1] of CUTS) if (s === k && w >= v0 && w < v1 + 1e-6) seen.add(`${work}|sheet ${k}`) } else for (const [name, [s, u0, v0, u1, v1]] of Object.entries(WHERE)) if (s === k && u >= u0 && u <= u1 && w >= v0 && w <= v1) seen.add(`${FROM[name]}|${name}`)
     }
     for (const q of seen) put(...q.split('|'), room)
