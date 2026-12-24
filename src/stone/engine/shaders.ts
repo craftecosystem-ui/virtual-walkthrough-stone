@@ -198,9 +198,15 @@ else if(M==1||M==7||M==6||M==12||M==2&&vW.z>${f(HALL.z0)}){if(on){over.c*=M==6?.
 if(!sheets&&M==0)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,.68)*mix(vec3(1.),mix(vec3(1.08,.95,.88),vec3(.86,.97,1.08),broad(vec2(vW.y*.045+m1*.09,.7))),.7)*(.72+.6*m2);
 bool old6=M==6&&length(vW.xz-vec2(0.,${f(WELL.zc)}))<${f(WELL.r1 + 6)}; // the well's stone has stood there longest: quieter, and greyer where people walk
 if(M==6)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,old6?mix(.4,.16,smoothstep(.75,.95,N.y)*smoothstep(.30,.62,m1*.5+pAO*.35)):.6)*vec3(1.32,1.18,1.02)*(old6?.8:1.);
-if((M==12||M==6)&&abs(N.y)<.6){ // squared blocks, each from its own bed, with worn open joints
+#if SHEETS
+bool raw=vCut.x>14.5&&vCut.x<15.5;
+#else
+const bool raw=false;
+#endif
+if((M==12||M==6)&&!raw&&abs(N.y)<.6){ // not where the rock stands as it was found; else squared blocks, each from its own bed, with worn open joints
 float cy=vW.y/.62,row=floor(cy),len=1.25+.5*fract(sin(row*17.3)*43.7),cx=(vW.x+vW.z)/len+fract(sin(row*91.7)*437.5)*7.;float id=fract(sin(row*12.9+floor(cx)*78.2)*437.58);vec2 e=vec2(min(fract(cx),1.-fract(cx))*len,min(fract(cy),1.-fract(cy))*.62);float d=min(e.x,e.y)+(R.h-.5)*.014,near=smoothstep(.10,.012,fw);
-float jn=1.-smoothstep(.004,.013+fw,d);A*=(old6?.70+.56*id:mix(1.,.74+.46*id,.8))*mix(vec3(1.),mix(vec3(1.07,.96,.90),vec3(.95,1.,1.04),fract(id*7.1)),.8);A*=1.-.72*jn*near;R.ao*=1.-.6*jn*near;float ed=(1.-smoothstep(.0,.035,d))*near;R.nd+=(e.y<e.x?vec3(0.,fract(cy)<.5?-1.:1.,0.):(fract(cx)<.5?-1.:1.)*vec3(abs(gN.z),0.,abs(gN.x)))*ed*.45;}
+float jn=(1.-smoothstep(.0015,.008+fw,d))*clamp(.009/max(fw,.001),.2,1.)*mix(.45,1.,smoothstep(.35,.6,m1)); // a finger's breadth, here and there filled with dust
+A*=(old6?.70+.56*id:mix(1.,.74+.46*id,.8))*mix(vec3(1.),mix(vec3(1.07,.96,.90),vec3(.95,1.,1.04),fract(id*7.1)),.8);A*=1.-.62*jn*near;R.ao*=1.-.6*jn*near;float ed=(1.-smoothstep(.0,.035,d))*near;R.nd+=(e.y<e.x?vec3(0.,fract(cy)<.5?-1.:1.,0.):(fract(cx)<.5?-1.:1.)*vec3(abs(gN.z),0.,abs(gN.x)))*ed*.45;}
 if(M==2||M==4)A*=.75+.5*m1;
 if(!sheets&&M==2&&star<${f(STAR.r + 0.3)}&&vW.y>5.)A=vec3(.030,.062,.20)*(.55+.9*R.h)*(.7+.6*m2); // the Star Chamber's sky, in lapis
 if(M<3||M==6||M==7||M==12){ // rain has run down these walls for centuries

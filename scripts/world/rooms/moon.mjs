@@ -5,7 +5,7 @@
 import * as P from '../../../src/stone/world/plan.ts'
 import { finer, pilaster, shrineNiche, shut } from '../kit/face.mjs'
 import { round, run, worn } from '../kit/lines.mjs'
-import { court, frames, rock } from '../kit/open.mjs'
+import { court, frames, medal, rock } from '../kit/open.mjs'
 import { vine } from '../kit/scans.mjs'
 import { frame, reveal, screen } from '../kit/screens.mjs'
 import { limestone, marble, paving } from '../kit/stone.mjs'
@@ -40,17 +40,10 @@ export function carve(Z) {
     if (k % 5 === 2) { shrineNiche(c, f, m, 1.35, 1.25, ['half', 'mother', 'dancer-g', 'harihara', 'vishnu'][(k * 3) % 5], { deep: 0.7, seed: k, mat, frame: 3, head: 'flat' }); continue }
     // a smooth field sunk by a hand between two creepers, and in its middle a lotus as wide as one's arms
     const a = 0.62, b = l - 0.62, y0 = 1.3, y1 = 5.7; for (const [i, [w, d]] of [[0, 0.09], [0.16, 0.05]].entries()) { const o = { r: 0.012, step: 1, seed: k + i }; f.block(c, a + w, y0 + w, a + w + 0.16, y1 - w, d, mat, o); f.block(c, b - w - 0.16, y0 + w, b - w, y1 - w, d, mat, o); f.block(c, a + w, y1 - w - 0.16, b - w, y1 - w, d + 0.004, mat, o); f.block(c, a + w, y0 + w, b - w, y0 + w + 0.16, d + 0.004, mat, o) }
-    if (k % 5 === 0 || k % 5 === 4) medal(c, f, m, 3.7, k % 5 ? 0.72 : 0.92, k); else for (const s of [-1, 1]) vine(c, f, m + s * 0.42, 1.8, 5.2, 0.26, 0, s > 0 ? 'vine-a' : 'vine-b', mat, hash(k + s))
+    if (k % 5 === 0 || k % 5 === 4) medal(c, f, m, 3.7, k % 5 ? 0.72 : 0.92, k, mat); else for (const s of [-1, 1]) vine(c, f, m + s * 0.42, 1.8, 5.2, 0.26, 0, s > 0 ? 'vine-a' : 'vine-b', mat, hash(k + s))
   }
   frames(c, W, (d) => { const o = d.a === 'moon' ? d.b : d.a; return { mat, near: true, ...{ hall: { k: 7, big: 1.3, crown: 9, lord: 'uma' }, ring: { k: 0, crown: 9, lord: 'yogini' }, dome: { k: 4, crown: 0, lord: 'teacher' }, star: { k: 1, crown: 1, lord: 'earth' } }[o] } })
   W.walls(c, mat)
   rock(c, W, { from: HIGH - 0.02, seed: 23, wild: () => 0.7 })
   c.sector = (x, y, z) => Math.floor((Math.atan2(cx - x, -(z - cz)) * 180) / Math.PI / 24) + (Math.hypot(x - cx, z - cz) < 38 ? 10 : 0)
-}
-/** An open lotus on the wall: three rounds of petals, each lying over the next. */
-export function medal(c, f, q, y, r, seed = 1, stone = mat) {
-  c.patch((u, v) => { const a = Math.PI * 2 * u; return f.at(q + Math.sin(a) * r * [1.18, 1.14, 1.06, 1.03][Math.round(v * 3)], y + Math.cos(a) * r * [1.18, 1.14, 1.06, 1.03][Math.round(v * 3)], [-0.01, 0.07, 0.07, 0.01][Math.round(v * 3)]) }, 48, 3, stone, { flip: true })
-  for (const [i, [a0, a1, d, n]] of [[0.62, 1, 0.02, 12], [0.34, 0.7, 0.055, 12], [0.12, 0.42, 0.09, 8]].entries()) for (let k = 0; k < n; k++) { const mid = ((k + (i % 2) / 2 + (seed % 3) / 3) / n) * 2 * Math.PI, half = Math.PI / n; c.patch((u, v) => { const t = v, s = (u - 0.5) * 2, w = Math.sin(Math.PI * Math.min(1, 0.22 + t * 0.78)) ** 0.6 * 0.96, a = mid + s * half * w, R = r * (a0 + (a1 - a0) * t); return f.at(q + Math.sin(a) * R, y + Math.cos(a) * R, d + 0.075 * r * (1 - s * s) * (0.5 + t * 0.5) - (t === 1 ? 0.03 : 0)) }, 4, 5, stone, { flip: false }) }
-  c.patch((u, v) => { const a = Math.PI * 2 * u, t = 1 - v; return f.at(q + Math.sin(a) * r * 0.17 * t, y + Math.cos(a) * r * 0.17 * t, 0.1 + 0.07 * r * Math.sqrt(Math.max(0, 1 - t * t))) }, 20, 4, stone, { flip: true })
-  c.patch((u, v) => { const a = Math.PI * 2 * u; return f.at(q + Math.sin(a) * r * 1.05 * v, y + Math.cos(a) * r * 1.05 * v, 0.006) }, 40, 1, stone, { flip: false })
 }

@@ -33,6 +33,7 @@ export const VIEWS = {
   tower: { at: [17, 24, 328, 21, 0], lens: 62, people: [[1.2, 13, 0], [-1, 9, 0], [9.6, -4, 7.3]] },
   sanctum: { at: [0, -0.9, 0, 9, 0], lens: 84 },
   'sanctum-over': { at: [0.9, -2.6, 330, 62, 0], lens: 88 },
+  'way-hall': { at: [-1.92, -51.9, 65, 4, 0], lens: 78 }, 'way-moon': { at: [-28.98, -42.4, 352, 4, 0], lens: 78 }, 'way-ante': { at: [48.37, -137.42, 200, 4, 0], lens: 78 }, 'way-dawn': { at: [25.5, -83.93, 122, 4, 0], lens: 78 }, 'way-nave': { at: [97.82, -14.3, 200, 4, 0], lens: 78 },
   'sanctum-side': { at: [1.9, -2.6, 262, 8, 0], lens: 82 },
   'sanctum-out': { at: [-1.7, -6.9, 158, 8, 0], lens: 84 },
   'sanctum-way': { at: [0.5, 4.4, 344, 6, 0], lens: 82 },
