@@ -62,7 +62,7 @@ async function mapFace(px: number, w: WallWords) {
   /** The column from the kicker down to the text, its letters `k` times their size; how far down it comes. */
   const column = (k: number, ink: boolean) => {
     let v = y; const put = (text: string, font: string, step: number) => { g.font = font; for (const l of wrap(g, text, wide)) { if (ink) g.fillText(l, at, v); v += step } }
-    g.fillStyle = RED; g.font = `500 ${s * 0.062 * (en ? 1 : 1.25)}px ${sans}`; if (en) spaced(`${s * 0.014}px`); if (ink) g.fillText(w.t('wall.kicker'), at, v); spaced('0px'); v += s * 0.42 * (rtl ? 1.3 : 1)
+    g.fillStyle = RED; g.font = `500 ${s * 0.062 * (en ? 1 : 1.25)}px ${sans}`; if (en) spaced(`${s * 0.014}px`); if (ink) g.fillText(w.t('wall.kicker'), at, v); spaced('0px'); v += s * 0.42 * (rtl ? 1.8 : 1)
     g.fillStyle = INK; put(w.t('wall.title'), `400 ${s * 0.36 * k}px ${serif}`, s * 0.36 * k * tall)
     g.fillStyle = 'rgba(43,38,33,.78)'; put(w.t('wall.line'), `${en ? 'italic ' : ''}400 ${s * 0.13 * k}px ${serif}`, s * 0.15 * k * tall)
     if (ink) { g.fillStyle = RED; g.fillRect(rtl ? at - s * 0.48 : at, v - s * 0.02, s * 0.48, s * 0.006) } v += s * 0.24

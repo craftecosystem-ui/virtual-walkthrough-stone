@@ -12,7 +12,6 @@ import { house } from '../src/stone/i18n/more/house'
 import { linkIn } from '../src/stone/i18n/link'
 import { alternates, spoken, type Search } from '../src/stone/i18n/page'
 import '../src/stone/i18n/fonts.css'
-import { SITE } from '../src/site'
 import { publishedContent } from './content'
 import captured from './landing/captured.json'
 import { FEATURE_GROUPS, ROOM_GROUPS, UNTIL } from './landing/cards'
@@ -46,7 +45,7 @@ export default async function Landing({ searchParams }: { searchParams: Search }
   /** A way into the museum, or its page to read, in the language chosen here; unchosen, the museum opens in the one it remembers. */
   const to = linkIn(sp.lang)
   const { pieces, texts } = await publishedContent(), works = onView(pieces), n = (z: ZoneId) => works.filter((p) => placesOf(p, works).some((s) => s.zone === z)).length
-  const ours = lang === 'en' ? texts : undefined, title = w.title ?? (ours?.title || SITE.shortName), fresh = works.filter((p) => NEW.has(p.id)).length, value: Partial<Record<string, string>> = lang === 'en' ? { new: capital(spelt(fresh)), views: capital(spelt(FRAMES.length)) } : { new: num(fresh), views: num(FRAMES.length) }, film = HAVE.has('hero.webm') ? '/brand/landing/hero' : null, closing = img('stepwell')
+  const ours = lang === 'en' ? texts : undefined, title = w.title ?? (ours?.title || h('site.name')), fresh = works.filter((p) => NEW.has(p.id)).length, value: Partial<Record<string, string>> = lang === 'en' ? { new: capital(spelt(fresh)), views: capital(spelt(FRAMES.length)) } : { new: num(fresh), views: num(FRAMES.length) }, film = HAVE.has('hero.webm') ? '/brand/landing/hero' : null, closing = img('stepwell')
   return (
     <div className="lp st-tongue" id="top" lang={lang} dir={tongue.dir}>
       <Letters lang={lang} />
