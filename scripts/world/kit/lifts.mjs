@@ -21,8 +21,10 @@ const handed = (S, a, b) => { const o = S(a, b, 0), u = S(a + 0.1, b, 0).map((v,
  * long: about how long one man's stretch is, after which the finish changes; finish(r, k): 'pick' | 'broken' | 'sawn'. pockets: wedge holes along the lifts' upper
  * edges. free: blocks half freed [a0, b0, a1, b1, wide]: a trench cut round them on both sides and above; the block itself keeps its place. One that begins at the floor is a pillar: its foot and its head are still in the rock. cracks: [a, lean] through the whole
  * face. holes: [a0, b0, a1, b1] left open. still: ends that keep their place. most: as deep as anything may go. Nothing stands proud of the surface.
+ * pits: what was cut into the finished face afterwards: { on: [a0, b0, a1, b1], deep: (a, b) => how far below it, us, vs: lines the net has to follow }.
+ * Gives back how deep the face lies at a place, for what is drawn on it.
  */
-export function lifts(f, a0, b0, a1, b1, { at = [b0, b1], back = [0], long = 7, finish = null, pockets = true, free = [], cracks = [], holes = [], still = [false, false], border = false, step = 0.17, coarse = 0.34, high = 5, most = 0.46, rough = 0.15, seed = 1, mat = sandstone } = {}) {
+export function lifts(f, a0, b0, a1, b1, { at = [b0, b1], back = [0], long = 7, finish = null, pockets = true, free = [], cracks = [], holes = [], pits = [], still = [false, false], border = false, step = 0.17, coarse = 0.34, high = 5, most = 0.46, rough = 0.15, seed = 1, mat = sandstone } = {}) {
   const n = at.length - 1, flip = handed(f.S, a0, b0), cut = Array.from({ length: n }, (_, r) => { const out = [a0]; let v = a0, i = 0; while (a1 - v > long * 1.4) { v += long * (0.75 + 0.5 * hash(seed * 3.1 + r * 17 + i++ * 5)); out.push(v) } out.push(a1); return out })
   const upper = (r) => at[r] - b0 > 2.9 /* over the men's heads whole beds came off in one long cut */, kind = (r, k) => finish?.(r, k) ?? ((h) => (h < (upper(r) ? 0.72 : 0.56) ? 'pick' : h < 0.86 ? 'broken' : 'sawn'))(hash(seed * 1.7 + r * 5.9 + k * 3.3)), base = (r) => -Math.min(most, back[Math.min(r, back.length - 1)])
   const from = holes.flatMap((h) => [h[0], h[2]]), trench = free.flatMap(([p, , q, , w]) => [p - w - E, p - w + E, p - E, p + E, p + 0.055, p + 0.11, q - 0.11, q - 0.055, q - E, q + E, q + w - E, q + w + E]), rift = cracks.flatMap(([a]) => [a - 0.03, a, a + 0.03])
@@ -36,7 +38,8 @@ export function lifts(f, a0, b0, a1, b1, { at = [b0, b1], back = [0], long = 7, 
   // what lies on stretch k of lift r: its sheet, and where on it the stretch begins. Broken rock is the measured rock of sheets 35 and 36, and the net follows it
   const skin = (r, k) => { const way = kind(r, k), t = hash(seed * 2.3 + r * 7.9 + k), sheet = way === 'pick' ? PICK : way === 'broken' ? BROKEN[Math.floor(hash(seed * 4.1 + r * 3.7 + k * 1.9) * 2)] : SAWN, [w, h] = TILE[sheet], mirror = way === 'pick' && hash(seed + r * 1.9) > 0.5 ? -1 : 1, v0 = t * Math.max(0, 1 - (at[r + 1] - at[r]) / h); return { way, sheet, on: (a, b) => [(mirror * a) / w + t * 3, Math.min(0.998, Math.max(0.002, v0 + (b - at[r]) / h))], turn: mirror } }
   const holed = (r) => pockets && r < n - 1 && base(r + 1) < base(r) - 0.05
-  const D = (a, b, r) => {
+  const D = (a, b, r) => { let d = face(a, b, r); for (const { on: [p, q, u, v], deep } of pits) if (a > p && a < u && b > q && b < v) d -= deep(a, b); return d }
+  const face = (a, b, r) => {
     const c = cut[r]; let k = 0; while (k < c.length - 2 && a > c[k + 1]) k++
     const way = kind(r, k), other = Math.min(1, k > 0 ? (a - c[k]) / 0.2 : 1, k < c.length - 2 ? (c[k + 1] - a) / 0.2 : 1), crisp = upper(r) && !border, edge = holed(r) ? soft(0, crisp ? 0.09 : 0.3, at[r + 1] - BAND - b) : soft(0, crisp ? 0.05 : 0.12, at[r + 1] - b), foot = soft(-0.05, crisp ? 0.03 : 0.25, b - at[r]), shell = crisp ? rough * 0.55 : rough
     let d = base(r) - soft(0, 1, other) * edge * (way === 'broken' ? Math.min(shell, Math.max(0, -proud(skin(r, k).sheet, ...skin(r, k).on(a, b), 0.07)) * (0.4 + 0.6 * foot)) : way === 'pick' ? (crisp ? 0.008 : 0.022) * (1 + Math.sin(a * 0.9 + r * 2 + seed) * Math.sin(b * 1.4 + k)) : 0.004)
@@ -47,7 +50,7 @@ export function lifts(f, a0, b0, a1, b1, { at = [b0, b1], back = [0], long = 7, 
   const open = (a, b) => holes.some((h) => a > h[0] && a < h[2] && b > h[1] && b < h[3])
   for (let r = 0; r < n; r++) {
     const lo = at[r], hi = at[r + 1], band = holed(r), top = band ? hi - BAND : hi, tall = free.flatMap(([, q, , v, w]) => [q, ...(q < 0.1 ? [] : [v - 0.11, v - 0.055]), v - E, v + E, v + w - E, v + w + E]).filter((v) => v > lo && v < top), gap = lo - b0 > high ? coarse : step
-    const us = lines(a0, a1, [...from, ...trench, ...rift, ...cut[r]], gap), vs = lines(lo, top, [...holes.flatMap((h) => [h[1], h[3]]).filter((v) => v > lo && v < top), ...tall], gap)
+    const us = lines(a0, a1, [...from, ...trench, ...rift, ...cut[r], ...pits.filter(({ on }) => on[3] > lo && on[1] < hi).flatMap(({ us: q }) => q)], gap), vs = lines(lo, top, [...holes.flatMap((h) => [h[1], h[3]]).filter((v) => v > lo && v < top), ...tall, ...pits.flatMap(({ vs: q }) => q).filter((v) => v > lo + 0.01 && v < top - 0.01)], gap)
     // each stretch shows a part of its sheet of its own
     for (let k = 0; k + 1 < cut[r].length; k++) {
       const i0 = us.findIndex((v) => v >= cut[r][k] - 1e-5), i1 = us.findIndex((v) => v >= cut[r][k + 1] - 1e-5), { sheet, on, turn } = skin(r, k)
@@ -69,6 +72,7 @@ export function lifts(f, a0, b0, a1, b1, { at = [b0, b1], back = [0], long = 7, 
       const step_ = (a) => Math.max(-0.7 * away(a, hi), base(r)) - Math.max(-0.7 * away(a, hi), base(r + 1))
       wedged(f.c, (a, b, d) => f.S(a, b, d + Math.max(-0.7 * away(a, b), base(r))), p, q, hi, { mat, seed: seed + r, band: BAND, ledge: (a) => Math.min(1, Math.max(0, (step_(a) - 0.01) / 0.07)), back: (a) => { const s = (b) => Math.max(-0.7 * away(a, hi), b); return Math.max(0.02, s(base(r)) - s(base(r + 1) - rough) + Math.min(0.12, 0.03 + 0.3 * Math.max(0, away(a, hi) - 0.3))) } }) }
   }
+  return (a, b) => D(a, b, lift(b))
 }
 
 /**
