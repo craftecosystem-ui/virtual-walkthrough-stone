@@ -105,7 +105,7 @@ def sheet(k, out):
     i = nd.distance_transform_edt(~M, return_distances=False, return_indices=True); full = H[tuple(i)]; c = CHANCE.get(k, k); soft, rub, w0, w1 = SOFT.get(k, (0, .007, .15, .7)); old = blur(full, rub); w = w0 + (w1 - w0) * ss(.5, .75, noise(5, 300 + c)); full = full * (1 - w) + old * w; full += (noise(90, 310 + c, 3) - .5) * .0022; ground = (noise(40, 320 + c) - .5) * .012 + (noise(9, 330 + c) - .5) * .02
     def lean(a): gx = np.gradient(a, axis=1) / mx; gy = -np.gradient(a, axis=0) / my; return gx, gy
     (ax, ay), (bx, by) = lean(full), lean(ground)
-    if soft: part = blur(M.astype('float32'), soft); (cx, cy) = lean(np.where(part > .02, blur(np.where(M, full, 0), soft) / np.maximum(part, .02), 0)); c = 1 / (1 + cx * cx + cy * cy); near = ss(0, .006, nd.distance_transform_edt(M, sampling=(my, mx))); ax, ay = (ax - cx) * c * near, (ay - cy) * c * near
+    if soft: part = blur(M.astype('float32'), soft); (cx, cy) = lean(np.where(part > .02, blur(np.where(M, full, 0), soft) / np.maximum(part, .02), 0)); c = 1 / (1 + cx * cx + cy * cy); e = 1.5 * max(mx, my); near = ss(e, e + .008, nd.distance_transform_edt(M, sampling=(my, mx))); ax, ay = (ax - cx) * c * near, (ay - cy) * c * near
     gx, gy = np.where(M, ax, bx), np.where(M, ay, by); l = np.sqrt(1 + gx * gx + gy * gy); A = np.where(M, full, np.minimum(ground, 0)); sky = np.zeros_like(A)
     for d in range(12):
         t = np.zeros_like(A)
