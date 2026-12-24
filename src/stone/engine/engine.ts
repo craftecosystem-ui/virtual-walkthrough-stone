@@ -65,8 +65,10 @@ const TIERS: Record<Tier, { dpr: number; sun: number; cube: number; mirror: numb
   medium: { dpr: 1.25, sun: 4096, cube: 128, mirror: 0.5, near: 26, full: 7, keep: 5, samples: 4 },
   high: { dpr: 2, sun: 4096, cube: 256, mirror: 0.75, near: 40, full: 14, keep: 9, samples: 4 },
 }
+/** The light of the flames. By day they are trimmed higher, or an eye that comes in from the sun would not read the carving between the openings. */
+const FLAME = new THREE.Vector3(1.38, 0.88, 0.47)
 /** Exposure of an adapted eye in each room, per hour: stepping out of the dark into the court is meant to dazzle. */
-const EXPO: Record<P.ZoneId, [number, number, number]> = { rim: [1.35, 2.0, 26], cleft: [11, 15, 60], court: [2.3, 2.7, 26], ring: [5.5, 6, 20], upper: [4.5, 5, 22], sanctum: [11, 11, 12], hall: [8.5, 9, 11], nave: [14, 12, 14], marble: [7.2, 7.2, 8], workshop: [9.5, 10, 12], bazaar: [7, 7.5, 9], stepwell: [1.9, 2.5, 22], frieze: [7, 7.5, 10], colossus: [2.1, 2.7, 24], star: [8.5, 8.5, 10], dawn: [2.2, 2.9, 24], moon: [2.2, 2.6, 24], quarry: [2.1, 2.7, 24], lotus: [2.1, 2.5, 24], cells: [6, 6.5, 10], ante: [13, 13, 13] }
+const EXPO: Record<P.ZoneId, [number, number, number]> = { rim: [1.35, 2.0, 26], cleft: [11, 15, 60], court: [2.3, 2.7, 26], ring: [5.5, 6, 20], upper: [6.2, 6.4, 22], sanctum: [11.5, 12, 15], hall: [9.2, 9.5, 11], nave: [12.5, 11, 14], marble: [7.2, 7.2, 8], workshop: [10, 10.5, 12], bazaar: [7.6, 7.8, 9], stepwell: [1.9, 2.5, 22], frieze: [7, 7.5, 10], colossus: [2.1, 2.7, 24], star: [8.5, 8.5, 10], dawn: [2.2, 2.9, 24], moon: [2.2, 2.6, 24], quarry: [2.1, 2.7, 24], lotus: [2.1, 2.5, 24], cells: [6, 6.5, 10], ante: [13, 13, 13] }
 /** The upright box round a wing: a little too large at its corners. */
 function turned(w: P.Wing) { const D = P.SIDE, q = [[D.x0, -D.half], [D.x0, D.half], [D.x1, -D.half], [D.x1, D.half]].map(([a, b]) => P.inWing(w, a, b)), [x, z] = P.inWing(w, (D.x0 + D.x1) / 2), of = (f: (...n: number[]) => number, k: 0 | 1) => f(...q.map((c) => c[k])); return { at: [x, 2.8, z], lo: [of(Math.min, 0), 0, of(Math.min, 1)], hi: [of(Math.max, 0), D.top[w], of(Math.max, 1)] } }
 const CUBES: Partial<Record<P.ZoneId, { at: number[]; lo: number[]; hi: number[] }>> = {
@@ -106,7 +108,7 @@ const ALOFT = 48
 const INDOOR: P.ZoneId[] = ['nave', 'marble', 'sanctum', 'hall', 'workshop', 'bazaar', 'frieze', 'star', 'cells', 'ante']
 
 /** How far the eye has adapted to each room's light: sky-lit marble reads white, lamp-lit rock keeps its warmth. */
-const WHITE: Partial<Record<P.ZoneId, number[]>> = { ring: [0.93, 1, 1.18], hall: [0.87, 1, 1.30], nave: [0.90, 1, 1.24], workshop: [0.92, 1, 1.24], bazaar: [0.95, 1, 1.12], frieze: [0.95, 1, 1.12], star: [0.96, 1, 1.12], ante: [0.93, 1, 1.18], cells: [0.95, 1, 1.12], colossus: [1.03, 1, 0.96], marble: [1.06, 1.0, 0.92], cleft: [1.06, 1, 0.93], court: [1.03, 1, 0.96] }
+const WHITE: Partial<Record<P.ZoneId, number[]>> = { ring: [0.90, 1, 1.22], upper: [0.86, 1, 1.32], hall: [0.84, 1, 1.38], nave: [0.88, 1, 1.30], workshop: [0.84, 1, 1.42], bazaar: [0.96, 1, 1.08], frieze: [0.95, 1, 1.12], star: [0.96, 1, 1.12], ante: [0.93, 1, 1.18], cells: [0.98, 1, 1.02], colossus: [1.03, 1, 0.96], marble: [1.06, 1.0, 0.92], cleft: [1.06, 1, 0.93], court: [1.03, 1, 0.96] }
 
 export class Engine {
   gl: THREE.WebGLRenderer
@@ -163,7 +165,7 @@ export class Engine {
     this.gl.info.autoReset = false
     this.scene.matrixWorldAutoUpdate = true
     this.u = {
-      uW: { value: new V(1, 0, 0) }, uSunCol: { value: new V() }, uGoldCol: { value: new V() }, uSky: { value: new V() }, uLampCol: { value: new V(1.38, 0.88, 0.47) }, uTime: { value: 0 }, uSkyK: { value: new V(1, 0.75, 0.012) }, uSkyT: { value: null }, uHaze: { value: 0.0001 },
+      uW: { value: new V(1, 0, 0) }, uSunCol: { value: new V() }, uGoldCol: { value: new V() }, uSky: { value: new V() }, uLampCol: { value: FLAME.clone() }, uTime: { value: 0 }, uSkyK: { value: new V(1, 0.75, 0.012) }, uSkyT: { value: null }, uHaze: { value: 0.0001 },
       uShD: { value: new THREE.Matrix4() }, uShG: { value: new THREE.Matrix4() }, uMapD: { value: null }, uMapG: { value: null }, uRock: { value: null }, uRockN: { value: null }, uPanel: { value: null }, ...waterUniforms(), ...rainUniforms(),
     }
     LITE = tier !== 'high'
@@ -507,14 +509,14 @@ export class Engine {
       // metres above the stone each drop will strike; where the water runs along a ledge it strikes nothing
       const steep = mid.map(([z, y], j) => { const [a, b] = mid[j + 1] ?? mid[j - 1]; return Math.abs(b - y) > Math.abs(a - z) }), strike = mid.map((_, j) => { let k = j; while (k < n - 1 && steep[k]) k++; return k }), foot = mid[strike[great ? 8 : 2]][1]
       for (let layer = 0; layer < 2; layer++) { const st = pos.length / 3; for (let i = 0; i <= nx; i++) { const u = i / nx - 0.5, path = wayAt(X + u * half * 2), pour = much(X + u * half * 2)
-        path.forEach(([pz, py, pt], j) => { const a = path[Math.max(0, j - 1)], b = path[Math.min(n - 1, j + 1)], dz = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dz, dy) || 1, br = Math.min(1, Math.max(0, (top - py) / Math.max(4, top - foot))), w = half * 2 * (1 + 0.65 * br)
+        path.forEach(([pz, py, pt], j) => { const a = path[Math.max(0, j - 1)], b = path[Math.min(n - 1, j + 1)], dz = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dz, dy) || 1, br = Math.min(1, Math.max(0, (top - py) / Math.max(4, top - foot))), w = half * 2 * (great ? 1 + 0.65 * br : 1 - 0.35 * Math.sqrt(br))
           pos.push(X + u * w, py + (dz / l) * 0.14 * layer, pz + (-dy / l) * 0.3 * layer + (great ? 0.2 : 0.05) * Math.sin(u * 9 + 1) * br); nor.push(0, dz / l, -dy / l); af.push(u * w, pt, br, layer); au.push(steep[j] ? py - path[strike[j]][1] : 9, pour) }) }
         for (let i = 0; i < nx; i++) for (let j = 0; j < n - 1; j++) { const a = st + i * n + j; idx.push(a, a + 1, a + n, a + n, a + 1, a + n + 1) } }
       const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); G.setAttribute('aF', new THREE.Float32BufferAttribute(af, 4)); G.setAttribute('aUp', new THREE.Float32BufferAttribute(au, 2)); G.setIndex(idx)
       const m = new THREE.Mesh(G, raw(S.FALL_VS, S.FALL_FS, { ...this.u, uHalf: { value: half } }, blend)); m.frustumCulled = false; m.renderOrder = 10; m.name = name; this.scene.add(m)
     }
     sheet(way, pour, F.x, F.half, F.top, 'fall')
-    for (const f of P.COURT_FALLS) { const q: [number, number, number][] = []; let y = P.COURT.wall - 0.6, z = f.z - 1.9, t = 0.4, v = 0.8; q.push([z, y, 0]); q.push([z + 0.6, y - 0.02, 0.4]); z += 0.6; while (y > 0.6) { v += g * 0.05; y = Math.max(0.6, y - v * 0.05); z += 0.024; t += 0.05; q.push([z, y, t]) } sheet(() => q, () => 1, f.x, 0.55, P.COURT.wall, 'fall') }
+    for (const f of P.COURT_FALLS) { const q: [number, number, number][] = []; let y = P.COURT.wall - 0.6, z = f.z - 1.9, t = 0.4, v = 0.8; q.push([z, y, 0]); q.push([z + 0.6, y - 0.02, 0.4]); z += 0.6; while (y > 0.6) { v += g * 0.05; y = Math.max(0.6, y - v * 0.05); z += 0.024; t += 0.05; q.push([z, y, t]) } sheet(() => q, () => 0.8, f.x, 0.55, P.COURT.wall, 'fall') }
     const n = this.tier === 'low' ? 36 : this.tier === 'medium' ? 90 : 170, q = new THREE.InstancedBufferGeometry(), aB = new Float32Array(n * 4), aR = new Float32Array(n * 4), rnd = (k: number) => { const x = Math.sin(k * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x) }
     q.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); q.setIndex([0, 1, 2, 0, 2, 3])
     const small = this.tier === 'low' ? 0 : 14, at = [[F.z + 3.5, F.ledgeY + 0.5, 0.22], [F.z + 6, 0.3, 0.34], [zc - 11.5, F.foot + 0.6, 0.44]]
@@ -861,7 +863,7 @@ export class Engine {
   private applyHour(to: Light, k: number) {
     const e = k * k * (3 - 2 * k), L = (a: number[], b: number[]) => b.map((y, i) => (a[i] ?? 0) + (y - (a[i] ?? 0)) * e), f = this.from
     const c = (this.cur = { w: L(f.w, to.w), sun: L(f.sun, to.sun), gold: L(f.gold, to.gold), sky: L(f.sky, to.sky), fog: L(f.fog, to.fog) })
-    ;(this.u.uW.value as THREE.Vector3).fromArray(c.w); (this.u.uSunCol.value as THREE.Vector3).fromArray(c.sun); (this.u.uGoldCol.value as THREE.Vector3).fromArray(c.gold); (this.u.uSky.value as THREE.Vector3).fromArray(c.sky); (this.u.uSkyK.value as THREE.Vector3).fromArray(c.fog); this.u.uHaze.value = c.fog[3]; this.cloud()
+    ;(this.u.uW.value as THREE.Vector3).fromArray(c.w); (this.u.uSunCol.value as THREE.Vector3).fromArray(c.sun); (this.u.uGoldCol.value as THREE.Vector3).fromArray(c.gold); (this.u.uSky.value as THREE.Vector3).fromArray(c.sky); (this.u.uSkyK.value as THREE.Vector3).fromArray(c.fog); this.u.uHaze.value = c.fog[3]; (this.u.uLampCol.value as THREE.Vector3).copy(FLAME).multiplyScalar(1 + 1.2 * c.w[0] + 0.8 * c.w[1]); this.cloud()
   }
   /** Cloud takes the sun away and spreads part of it over the whole sky. */
   private cloud() {
