@@ -9,6 +9,7 @@ import { benches as seats } from '../kit/benches.mjs'
 import { Chunk } from '../kit/chunk.mjs'
 import { kerb, shaft } from '../kit/light.mjs'
 import { lamp } from '../kit/pillars.mjs'
+import { floor as laid } from '../kit/floors.mjs'
 import { near } from '../kit/near.mjs'
 import { patternWall } from '../kit/pattern.mjs'
 import { threshold } from '../kit/ways.mjs'
@@ -40,9 +41,28 @@ export function carve(Z) {
   P.BLOCKS.forEach(([x, z, w, d, h, a], k) => { block(Z.workshop, x, 0, z, w, h, d, a, [basalt, rock, marble, rock, basalt][k % 5], k + 1); chips(Z.workshop, 46, (u, v) => { const t = u * 6.283, r = Math.max(w, d) * (0.95 + 0.4 * v * v), f = Math.abs(Math.cos(t)) * w + Math.abs(Math.sin(t)) * d; void f; return [x + r * Math.cos(t), 0, z + r * Math.sin(t)] }, [basalt, rock, marble, rock, basalt][k % 5], k * 17, 0.06) })
 }
 
-function floor(c) { // the bed the quarry stands on, laid with rough flags where people walk
-  const f = new Face(c, (a, b, d) => [a, d, b], { mat: paving, step: 1.3 }); f.field(S.x0 - 0.62, -10.4, 90.3, 8.7); f.field(62, 8.7, 88, 12.8, { step: 2 }); f.field(62, 8.65, 88, 8.75, { d: -0.006, step: 3 })
+/** Half the way down the middle, how wide the rows are in which the floor beside it was taken out, and how deep the trenches between two blocks still show. */
+const PATH = 2.3, ROW = 1.6, TRENCH = 0.018
+function floor(c) { // the bed the quarry stands on: worn slabs where people walk, and to both sides the bare rock with the net of trenches in which the last blocks were cut free
+  const f = new Face(c, (a, b, d) => [a, d, b], { mat: rock, step: 1.3 }), X0 = S.x0 - 0.62, X1 = 90.3; laid(c, [[X0, -PATH], [X1, -PATH], [X1, PATH], [X0, PATH]], [], 0, rock, 1, true)
+  f.field(X0, -10.4, X1, -8.7); f.field(62, 8.7, 88, 12.8, { step: 2 }); f.field(62, 8.65, 88, 8.75, { d: -0.006, step: 3 }); f.field(X0, -8.75, X1, -8.65, { d: -0.006, step: 3 }); for (const s of SIDES) { f.field(X0, s * PATH - 0.04, X1, s * PATH + 0.004, { d: -0.006, step: 3 }); for (let r = 1; r < 4; r++) { const z = s * (PATH + r * ROW); f.field(X0, z - 0.04, X1, z + 0.04, { d: -TRENCH - 0.004, step: 3 }) } }
+  for (const s of SIDES) for (let r = 0; r < 4; r++) {
+    const cross = []; for (let x = X0 + 0.7 + 1.4 * hash(r + s * 5), k = 0; x < X1 - 0.5; x += 1.5 + 1.3 * hash(k++ * 3.3 + r * 7 + s)) cross.push(x)
+    const xs = [X0, ...cross.flatMap((x) => [x - 0.05, x - 0.03, x + 0.03, x + 0.05]), X1].flatMap((x, k, l) => { const q = l[k + 1], n = q === undefined ? 1 : Math.max(1, Math.round((q - x) / 0.4)); return Array.from({ length: n }, (_, i) => x + ((q - x) * i || 0) / n) }), sunk = (x) => cross.some((q) => Math.abs(x - q) < 0.031), zs = [0, 0.012, 0.03, 0.055, 0.5, 1.1, ROW - 0.055, ROW - 0.03, ROW - 0.012, ROW], flush = (j) => (r === 0 && j === 0) || (r === 3 && j > 6) // towards the slabs, and where the plain floor begins, the trench has a side
+    const out = (i, j) => { const e = 0.026 * (hash(i * 1.7 + r * 13 + s) - 0.4), o = zs[j]; return PATH + r * ROW + o + (j === 3 ? e : j === 6 ? -e : 0) }, I = (i) => (s > 0 ? i : xs.length - 1 - i)
+    c.patch((_, __, i, j) => { const x = xs[I(i)] + (j > 2 && j < 7 && i && i < xs.length - 1 ? 0.012 * (hash(i * 2.9 + j * 5 + r) - 0.5) : 0); return [x, flush(j) ? 0 : j < 3 || j > 6 || sunk(xs[I(i)]) ? -TRENCH : 0, s * out(I(i), j)] }, xs.length - 1, zs.length - 1, rock, { normal: () => [0, 1, 0], orn: (i, j) => { const z = (out(I(i), j) - PATH) / (4 * ROW); return [xs[I(i)] / (4 * ROW), Math.min(0.9995, Math.max(0.0005, s > 0 ? 1 - z : z)), 17, 1] } })
+  }
+  swept(c)
   chips(c, 520, (u, v, k) => { const s = k % 2 ? 1 : -1, x = 54 + u * 34; return [x, 0, s * (7.93 + 0.2 * v ** 2)] }, rock, 3, 0.1)
+}
+
+/** What the broom has left along the foot of the benches: a low drift of stone dust that thins out towards the room. */
+function swept(c) {
+  for (const s of SIDES) for (const [a, b] of beyond(s * steps(s)[0][0])) {
+    const z0 = steps(s)[0][0], n = Math.max(2, Math.round((b - a) / 0.16)), wide = (x) => 0.2 + 0.12 * Math.sin(x * 1.3 + s) + 0.07 * Math.sin(x * 3.7) + 0.05 * hash(Math.round(x * 6)), open = (x) => s === Math.sign(WAY.z) && Math.abs(x - WAY.x) < WAY.w + 0.6, x = (i) => a + ((b - a) * i) / n, high = [0.05, 0.028, 0.01, -0.024]
+    c.patch((_, __, i, j) => [x(i), high[j] * (j < 3 ? 0.75 + 0.5 * hash(i * 3 + j) : 1), s * (z0 + 0.06 - (wide(x(i)) + 0.06) * (j / 3))], n, 3, rock, { skip: (i) => open(x(i)) || open(x(i + 1)), normal: () => [0, 1, 0] })
+    for (let k = 0; k < (b - a) * 45; k++) { const X = a + (b - a) * hash(k * 1.31 + s), Z = z0 - wide(X) * 0.7 - 0.9 * hash(k * 2.7 + s) ** 3, q = 0.003 + 0.009 * hash(k * 4.1) ** 2, t = hash(k * 5.9) * 6.28, y = 0.003 + 0.002 * hash(k * 0.7), on = (i) => [X + q * (0.6 + 0.6 * hash(k + i * 1.9)) * Math.sin(t + (i * Math.PI) / 2), y, s * Z + q * (0.6 + 0.6 * hash(k + i * 1.9)) * Math.cos(t + (i * Math.PI) / 2)]; if (!open(X)) c.quad(on(0), on(1), on(2), on(3), k % 3 ? rock : limestone) }
+  }
 }
 
 function walls(c) {
@@ -76,7 +96,7 @@ const juts = (a, b) => a.t[0] * b.t[1] - a.t[1] * b.t[0] > 0.05
 function front(c, f, [a0, b0, a1, b1, id]) {
   const x = (a0 + a1) / 2, w = a1 - a0, h = b1 - b0, d = new Face(c, f.S, { mat: rock, marks: 0 })
   if (id === 'smooth') return d.field(a0, b0, a1, b1, { step: 0.8 })
-  const rough = id === 'quarry' || id === 'last', edge = 0.3, IN = [a0 + edge, b0 + 0.02, a1 - edge, b1 - edge], line = rough ? worn([[-edge - 0.05, -0.045], [-edge, -0.045], [-edge + 0.004, -0.03], [-edge + 0.03, 0], [0.0, 0], [0.04, -0.08]], 0.004) : worn([[-edge - 0.05, -0.045], [-edge, -0.045], [-edge + 0.002, -0.02], [-edge + 0.01, 0.09], [-edge + 0.05, 0.12], [-edge + 0.06, 0.05], [-0.08, 0.05], [-0.06, 0.13], [-0.01, 0.13], [0.01, 0.09], [0.02, -0.02], [0.05, -0.08]], 0.01)
+  const rough = id === 'quarry' || id === 'last', edge = 0.3, IN = [a0 + edge, b0 + 0.02, a1 - edge, b1 - edge], line = id === 'last' ? worn([[-edge - 0.035, -0.45], [-edge - 0.035, 0.02], [-edge - 0.02, 0.035], [-0.02, 0.035], [0.0, 0.02], [0.04, -0.08]], 0.006) /* proud of the wall, so that it covers the joint also where the wall steps back over it */ : rough ? worn([[-edge - 0.05, -0.045], [-edge, -0.045], [-edge + 0.004, -0.03], [-edge + 0.03, 0], [0.0, 0], [0.04, -0.08]], 0.004) : worn([[-edge - 0.05, -0.045], [-edge, -0.045], [-edge + 0.002, -0.02], [-edge + 0.01, 0.09], [-edge + 0.05, 0.12], [-edge + 0.06, 0.05], [-0.08, 0.05], [-0.06, 0.13], [-0.01, 0.13], [0.01, 0.09], [0.02, -0.02], [0.05, -0.08]], 0.01)
   d.sweep([[a0, b0], [a0, b1], [a1, b1], [a1, b0]], line, rough ? {} : { cut: { band: 'creeper', from: -edge + 0.06, to: -0.08 }, step: 0.7 }); d.sweep([[a0 - 0.1, b0], [a1 + 0.1, b0]], worn([[-0.24, -0.02], [-0.2, 0.05], [-0.1, 0.2], [-0.03, 0.22], [0, 0.2], [0.02, -0.42]], 0.012))
   const arch = foiled({ x, w: w - 2 * edge - 0.05, y0: b0, spring: b1 - edge - (w - 2 * edge) * 0.42, rise: (w - 2 * edge) * 0.4, foils: 7, deep: rough ? 0.03 : 0.08, fine: 4 }), back = (D, o = {}) => d.field(IN[0] - 0.02, b0 - 0.02, IN[2] + 0.02, IN[3] + 0.02, { d: D, ...o }), web = () => { d.spandrel(arch, IN[0], IN[2], IN[3], { d: -0.1 }); d.sweep(arch, worn([[0, -0.42], [0, -0.1], [0.02, -0.07], [0.05, -0.07], [0.07, -0.11]], 0.008)); d.sweep([[IN[2], IN[3]], [IN[0], IN[3]]], worn([[-0.014, 0], [-0.014, -0.12]], 0.01)) }
   if (id === 'quarry') { // only marked out: the field stands in rough blocks, the arch a shallow cut
@@ -135,7 +155,7 @@ function shaftLying(c, x, y, z) {
 }
 
 function roof(c) {
-  const CUTS = P.CUTS.map(([a, b, l, r, h]) => [Math.max(a, S.x0 - 0.6), Math.min(b, 90.3), Math.max(-r, -10.5), Math.min(-l, 12.8), h]), sky = P.WING_SKY.workshop.map(([x, l, a, b]) => [x - a, -l - b, x + a, -l + b])
+  const CUTS = P.CUTS.map(([a, b, l, r, h]) => [Math.max(a, S.x0 - 0.6), Math.min(b, 90.3), Math.max(-r, -10.5), Math.min(-l, 12.8), h]), sky = P.WING_SKY.workshop.map((s) => { const [x, l, a, b] = s; const { wide, foot } = P.skyTop(s); return [x - a, -l - b, x + a, -l + b, wide, foot] })
   // every bed was taken out in long lanes, one beside the other, as wide as a man reaches: over one's head they lie a hand higher or lower
   const LANES = [-10.6, -8.1, -5.7, -3.1, -0.7, 1.9, 4.3, 6.9, 9.3, 11.6], HIGHER = [0.03, 0.11, 0.0, 0.08, 0.13, 0.02, 0.1, 0.0, 0.07, 0.12]
   CUTS.forEach(([a, b, z0, z1, h], k) => { const B0 = z0 - 0.02, B1 = z1 + 0.02, on = LANES.filter((z) => z > B0 + 0.5 && z < B1 - 0.5); lifts(new Face(c, (p, q, d) => [p, h - d, q], { mat: rock }), a - 0.02, B0, b + 0.02, B1, { mat: rock, at: [B0, ...on, B1], back: [B0, ...on].map((z) => HIGHER[LANES.findLastIndex((l) => l <= z + 0.01) + 1] ?? 0.05), pockets: false, border: true, most: 0.17, rough: 0.06, long: 9, seed: 40 + k * 9, step: 0.55, coarse: 0.55, finish: (r, q) => (hash(k * 3.1 + r + q * 7) < 0.8 ? 'pick' : 'broken'), holes: sky.filter((s) => s[0] >= a && s[2] <= b && s[1] >= z0 && s[3] <= z1) }) })
@@ -145,7 +165,7 @@ function roof(c) {
     for (const [x, s] of [[A[1], 1], [A[0], -1]]) if (Math.abs(x - (s > 0 ? B[0] : B[1])) < 0.01) put((p, y, d) => [x + s * d, y, p], Math.max(A[2], B[2]), Math.min(A[3], B[3]), x)
     for (const [z, s] of [[A[3], 1], [A[2], -1]]) if (Math.abs(z - (s > 0 ? B[2] : B[3])) < 0.01) put((p, y, d) => [p, y, z + s * d], Math.max(A[0], B[0]), Math.min(A[1], B[1]), z + 7)
   }
-  for (const [x0, z0, x1, z1] of sky) { const ring = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], h = top((x0 + x1) / 2, (z0 + z1) / 2); shaft(c, ring, () => h - 0.01, H, rock, { far: 0 }); kerb(c, ring, H) }
+  for (const [x0, z0, x1, z1, f, foot] of sky) { const ring = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], up = [[x0 - f, z0 - f], [x1 + f, z0 - f], [x1 + f, z1 + f], [x0 - f, z1 + f]], h = top((x0 + x1) / 2, (z0 + z1) / 2); shaft(c, ring, () => h - 0.01, H, rock, { up, foot: foot > h ? foot : null }); kerb(c, up, H) }
 }
 
 /** What one passes at arm's length: both sides of the way in, and the dressed pieces of wall beside the door within. */

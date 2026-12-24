@@ -40,7 +40,10 @@ export class Chunk {
       const k = j * (nu + 1) + i
       if (used[k] >= 0) return used[k]
       const a = at(Math.max(0, i - 1), j), b = at(Math.min(nu, i + 1), j), c = at(i, Math.max(0, j - 1)), d = at(i, Math.min(nv, j + 1))
-      let n = norm(cross(add(b, a, -1), add(d, c, -1)))
+      let across = add(b, a, -1), up = add(d, c, -1)
+      if (len(across) < 1e-6) { const q = j ? j - 1 : j + 1; across = add(at(Math.min(nu, i + 1), q), at(Math.max(0, i - 1), q), -1) } // where a whole row runs together in one point, it faces as the next row does
+      if (len(up) < 1e-6) { const q = i ? i - 1 : i + 1; up = add(at(q, Math.min(nv, j + 1)), at(q, Math.max(0, j - 1)), -1) }
+      let n = norm(cross(across, up))
       if (flip) n = n.map((v) => -v)
       if (normal) n = normal(i, j)
       if (ch) this.keep(ch, i, j, dir(i, j), orn?.(i, j, g[k]))
