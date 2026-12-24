@@ -12,9 +12,9 @@ export function pillar(c, x, z, top, r, mat, k, gilt = true, y0 = 0) {
   c.lathe(x, z, prof.map(([a, y]) => [a * r, y0 + y]), 16, mat, { flat: true, step: h > 5 ? 0.8 : 0, rad: (a, j) => [sq, oc, () => 1][prof[j][2]](a) })
   if (gilt) for (const [y, q] of [[0.545, 1.135], [0.83, 1.31]]) c.lathe(x, z, [[q * r, y0 + y * h - 0.05], [q * r + 0.03, y0 + y * h - 0.02], [q * r + 0.03, y0 + y * h + 0.03], [q * r, y0 + y * h + 0.06]], 20, gold)
 }
-/** Carved lotus set in a ceiling (looking up) or hung as a boss. */
-export function lotus(c, x, y, z, r, mat) {
-  for (const [R, d, n, m] of [[1, 0.0, 16, mat], [0.7, 0.10, 12, mat], [0.4, 0.20, 8, gold]]) c.patch((u, v) => { const a = u * Math.PI * 2, pet = 0.80 + 0.20 * Math.pow(Math.abs(Math.cos((a * n) / 2)), 0.6), q = r * R * v * (v > 0.55 ? pet : 1); return [x + Math.sin(a) * q, y - (d + 0.10 * Math.sin(v * Math.PI * 0.9) + 0.02) * r, z + Math.cos(a) * q] }, n * 5, 5, m, { flip: false })
+/** Carved lotus set in a ceiling (looking up) or hung as a boss. `thin`: how far its stone may stray, in metres, for one that hangs high. */
+export function lotus(c, x, y, z, r, mat, thin = 0) {
+  for (const [R, d, n, m] of [[1, 0.0, 16, mat], [0.7, 0.10, 12, mat], [0.4, 0.20, 8, gold]]) c.patch((u, v) => { const a = u * Math.PI * 2, pet = 0.80 + 0.20 * Math.pow(Math.abs(Math.cos((a * n) / 2)), 0.6), q = r * R * v * (v > 0.55 ? pet : 1); return [x + Math.sin(a) * q, y - (d + 0.10 * Math.sin(v * Math.PI * 0.9) + 0.02) * r, z + Math.cos(a) * q] }, n * 5, 5, m, { flip: false, thin })
 }
 /** A small oil bowl with a lip, burnt black within. */
 export const bowl = (c, [x, y, z], mat) => c.lathe(x, z, [[0.034, y], [0.05, y + 0.012], [0.082, y + 0.05], [0.09, y + 0.075], [0.08, y + 0.078], [0.05, y + 0.045], [0.004, y + 0.036]], 12, mat)

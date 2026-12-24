@@ -85,7 +85,7 @@ function cloister(c) {
   const cols = P.WELL_COLS.map((p) => azOf(p)).sort((a, b) => a - b), beam = (d, h) => [[d, W.h], [d, W.h - h * 0.35], [d - 0.035, W.h - h * 0.42], [d - 0.035, W.h - h * 0.8], [d - 0.09, W.h - h]]
   for (const [i, a] of cols.entries()) rib(c, on(INNER - 0.1, a), on(W.r1 + 0.05, a), beam(0.2, 0.62), sandstone, { seed: i, rough: 0.007, step: 1.2 })
   { const pts = [...Array(33)].map((_, k) => on(38.55, 342 - (k / 32) * 324)).reverse(); const h = beam(0.15, 0.42); const L = h.map(([d, y]) => [-d, y]), line = [...L, ...[...h].reverse()]; run(c, arcWay(pts), line.map((p, j) => { const a = line[Math.max(0, j - 1)], b = line[Math.min(line.length - 1, j + 1)], x = b[1] - a[1], y = a[0] - b[0], l = Math.hypot(x, y) || 1; return [p[0], p[1], x / l, y / l] }), { step: 9, ends: false }) }
-  for (let i = 0; i < cols.length - 1; i++) for (const [j, r] of [37.35, 39.8].entries()) if ((i + j) % 2 === 0) { const a = (cols[i] + cols[i + 1]) / 2; lotus(c, ...((p) => [p[0], W.h, p[1]])(on(r, a)), 0.62, sandstone) }
+  for (let i = 0; i < cols.length - 1; i++) for (const [j, r] of [37.35, 39.8].entries()) if ((i + j) % 2 === 0) { const a = (cols[i] + cols[i + 1]) / 2; lotus(c, ...((p) => [p[0], W.h, p[1]])(on(r, a)), 0.62, sandstone, 0.0025) }
 }
 /* ------------------------------------------------------------------ its front: posts, beams, an eave, small shrines */
 function front(c) {
@@ -276,7 +276,7 @@ function above(c) {
   // stones too hard for the river, still standing in its lip: the water parts round them
   for (const [k, [x, y, d, r]] of [[-4.9, 45.5, 0.2, 0.85], [-2.1, 45.5, 0.5, 0.5], [1.2, 45.6, 0.2, 0.66], [3.3, 45.3, 0.7, 0.42], [5.6, 45.45, 0.2, 1.0]].entries()) boulder(c, x, y, F.z - d + 0.6, [r * 1.25, r * 0.8, r], k * 13 + 80, land)
   // kiosks on the brow, where nobody stands
-  for (let k = 0; k < 24; k++) { const a = k * 15; if (a < 26 || a > 334 || (k % 2 && k % 3)) continue; const [x, z] = on(38.4, a); if (H(x, z) > 18.5) continue; chhatri(c, x, H(x, z) - 0.35, z, k % 3 ? 1.1 : 1.5, sandstone, sandstone, k % 3 ? 4 : 8) }
+  for (let k = 0; k < 24; k++) { const a = k * 15; if (a < 26 || a > 334 || (k % 2 && k % 3)) continue; const [x, z] = on(38.4, a); if (H(x, z) > 18.5) continue; chhatri(c, x, H(x, z) - 0.35, z, k % 3 ? 1.1 : 1.5, sandstone, sandstone, k % 3 ? 4 : 8, true) }
 }
 /** Somebody sitting in a shallow hollow whose frame hardly stands out: one walks close by. */
 function nook(c, f, q, foot, w, name, mat, seed) {
