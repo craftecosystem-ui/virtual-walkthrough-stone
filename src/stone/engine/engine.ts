@@ -21,11 +21,11 @@ import { Helper } from './router'
 import { Visitor } from './visitor'
 import { Film } from './film'
 import { Post } from './post'
-import { ahead, awaited, bound, held, ONWARD, OUTSET, type Ring, rings, shown, SIGHT, stands, works, allowed, due, DUE, FADE } from './ahead'
+import { ahead, awaited, BLINK, bound, DARK, held, levelled, LINE, ONWARD, OUTSET, type Ring, rings, shown, SIGHT, stands, works, allowed, due, DUE, FADE } from './ahead'
 import { lean, Waker } from './lean'
 import { LAMP, lampColour } from './lamps'
 import { BREAKERS, FALL_FOOT, lip, LIP_BEDS, pour } from '../world/lip'
-import { Rooms } from './rooms'
+import { Rooms, NEVER } from './rooms'
 import { type Sight, sightFor } from './sight'
 import { thinned, unpackSteps, type Steps } from './steps'
 import { Pixels } from './pixels'
@@ -42,7 +42,7 @@ import { Panels } from './panels'
 import { Rain, rainUniforms } from './rain'
 import type { Live, LiveKit, LiveMaker } from './live'
 import { HOURS, type Light } from '../sky/sun'
-import { bytes, json, parsed } from './again'
+import { bytes, json, lastByte, parsed } from './again'
 
 const V = THREE.Vector3
 type U = Record<string, THREE.IUniform>
@@ -206,7 +206,8 @@ export class Engine {
 
   /* -------------------------------------------------------------- loading */
 
-  async load(pieces: Piece[], onProgress: (n: number) => void) {
+  /** `elsewhere`: a link leads into a room, which is waited for next (`aim`), and not what lies beyond the way in. */
+  async load(pieces: Piece[], onProgress: (n: number) => void, elsewhere = false) {
     this.helper = new Helper() // before all that is large, or its file would wait in line behind it
     let done = 0, total = 20; const tick = <T,>(p: Promise<T>) => p.then((x) => { onProgress((++done / total) * 0.3); return x })
     const man = (this.man = await json<Manifest>('/world/manifest.json', this.asking))
@@ -238,8 +239,8 @@ export class Engine {
     await this.download((k) => onProgress(0.3 + 0.6 * k)); performance.mark('stone:sculptures here'); if (this.dead) return
     const lit = Promise.all(this.begin.map((id) => this.kindle(id))).then(() => this.refine('cleft'))
     // from here on the line is free: the other rooms' files begin to come, but are not unpacked until the first rooms stand, which would hold the doors
-    this.listRooms(); this.rooms.follow(); await this.furnish((k) => onProgress(0.9 + 0.08 * k)); await ready; await lit; if (this.dead) return; performance.mark('stone:sculptures up')
-    await this.abreast(onProgress); if (this.dead) return; this.stocked = true; this.listRooms(); this.rooms.follow(); performance.mark('stone:doors')
+    this.listRooms(); this.levels(); this.rooms.follow(3, this.pull.signal); await this.furnish((k) => onProgress(0.9 + 0.08 * k)); await ready; await lit; if (this.dead) return; performance.mark('stone:sculptures up')
+    if (!elsewhere) await this.abreast(onProgress); if (this.dead) return; this.stocked = true; this.listRooms(); this.rooms.follow(3, this.pull.signal); performance.mark('stone:doors')
     onProgress(1)
   }
 
@@ -322,8 +323,8 @@ export class Engine {
   /** Asks for the stone and the light of what is seen from here, and for all that is on this device. True while something in sight is missing. */
   private lacking(zone: P.ZoneId) {
     let lack = false; const sees = this.needed(zone)
-    for (const [id, l] of this.late) { const seen = sees.includes(id); if (!l.coming && performance.now() - l.failed > (l.tries < 3 ? 1500 : 20000) && (seen || this.rooms.here(l.files))) void this.raise(id); if (seen && l.tries < 3) lack = true }
-    for (const l of this.lits.values()) { const seen = sees.includes(l.id as P.ZoneId); if (l.waiting && !l.coming && (seen || this.rooms.here(l.files))) void this.kindle(l.id); if (seen && !l.ready && l.tries < 3) lack = true; const near = !this.about || this.about.fine.has(l.id); if (l.ready && near && !l.refined && !l.refining && this.rooms.here(l.fine)) void this.refine(l.id); if (seen && l.asleep) l.wake(this.gl); if (seen && this.flight && !l.refined && l.fine.length && performance.now() - l.woke < 8000) lack = true /* behind closed eyes there is time for the finest points */ }
+    for (const [id, l] of this.late) { const seen = sees.includes(id); if (!l.coming && performance.now() - l.failed > (l.tries < 3 ? 1500 : 20000) && (seen || this.rooms.here(l.files))) void this.raise(id); if (seen && l.tries < 1) lack = true }
+    for (const l of this.lits.values()) { const seen = sees.includes(l.id as P.ZoneId); if (l.waiting && !l.coming && (seen || this.rooms.here(l.files))) void this.kindle(l.id); if (seen && !l.ready && l.tries < 1) lack = true; if (l.asleep && this.aimed?.sees.includes(l.id as P.ZoneId)) l.wake(this.gl); const near = !this.about || this.about.fine.has(l.id); if (l.ready && near && !l.refined && !l.refining && this.rooms.here(l.fine)) void this.refine(l.id); if (seen && l.asleep) l.wake(this.gl); if (seen && this.flight && !l.refined && l.fine.length && this.rooms.here(l.fine) && performance.now() - l.woke < 1500) lack = true /* behind closed eyes there is time for the finest points */ }
     return lack
   }
   /** Once every work has stood, one that is hung anew (the studio) comes as it comes. */
@@ -685,7 +686,7 @@ export class Engine {
     }
     for (const [id, q] of this.placed) if (!keep.has(id)) { this.drop(q); this.placed.delete(id) }
     this.buildStands(); this.settlePosts()
-    if (this.stocked) { this.listRooms(); this.rooms.follow() }
+    if (this.stocked) { this.listRooms(); this.rooms.follow(3, this.pull.signal) }
   }
   /** Sculptures and working platforms, as the visitor's body meets them. */
   private settlePosts() {
@@ -762,7 +763,31 @@ export class Engine {
   /** What is within a run of the visitor: rooms whose stone, whose works and whose finest light have to be on the graphics chip. None: all of them, as for the film's flight and the views from above. */
   private about: { close: Set<string>; stone: Set<string>; works: Set<string>; fine: Set<string>; /** a little wider, so that nothing comes and goes for somebody walking to and fro */ stay: Set<string>; stayWorks: Set<string>; stayFine: Set<string> } | undefined
   private aboutAt = [1e9, 1e9, 0]
-  private near(q: Placed) { return allowed(q.slot.zone, Math.hypot(q.slot.x - this.camera.position.x, q.slot.z - this.camera.position.z), this.about?.works) }
+  private near(q: Placed) { return allowed(q.slot.zone, this.off(q), this.about?.works) }
+  /** Metres from the visitor to a work, or from the place they are about to go to. */
+  private off(q: Placed) { const p = this.camera.position, d = Math.hypot(q.slot.x - p.x, q.slot.z - p.z), a = this.aimed; return a ? Math.min(d, Math.hypot(q.slot.x - a.x, q.slot.z - a.z)) : d }
+  /** Ends what is being fetched ahead. */
+  private pull = new AbortController()
+  /** The place somebody has asked to go to, and what it needs to be shown whole. */
+  private aimed: { zone: P.ZoneId; x: number; z: number; sees: P.ZoneId[]; files: string[]; all: number; since: number } | null = null
+  /** Makes a place ready to be shown: its files come before all others. `now`: somebody is going there, so whatever else is on its way ends; else it may be that they will. None: nowhere any more. */
+  aim(to: { zone: P.ZoneId; x: number; z: number } | null, now = true) {
+    if (!to) { if (this.aimed && now) { this.aimed = null; this.aboutAt = [1e9, 0, 0] } this.rooms.prefer(this.aimed?.files ?? []); return }
+    if (!now && this.aimed) return // somebody is on the way already
+    const sees = awaited(this.sight, to.x, to.z, to.zone, P.SEES), mine = (z: string) => (z === to.zone ? 0 : 1), stone = [...sees].sort((a, b) => mine(a) - mine(b)).map((z) => [...(this.late.get(z)?.files ?? []), ...(this.lits.get(z)?.ready ? [] : this.lits.get(z)?.files ?? [])]), art = [...this.placed.values()].filter((q) => !q.far && sees.includes(q.slot.zone) && Math.hypot(q.slot.x - to.x, q.slot.z - to.z) < DUE).map((q) => this.urlOf(q, 'far'))
+    const files = [...new Set([...(stone[0] ?? []), ...art, ...stone.slice(1).flat()])]; this.rooms.prefer(files); if (!now) return // only wished for: what is under way comes in, then these
+    this.aimed = { ...to, sees, files, all: this.weight(files), since: performance.now() }; this.aboutAt = [1e9, 0, 0]; this.hung = false
+    if (this.weight(files) > 0) { this.rooms.hold(files); this.pull.abort(); this.pull = new AbortController() } setTimeout(() => { if (!this.dead) this.rooms.follow(3, this.pull.signal) })
+  }
+  private weight(files: string[]) { return files.reduce((n, u) => n + (this.rooms.here([u]) || this.rooms.hopeless(u) ? 0 : this.weighs(u)), 0) }
+  /** How far that place has come: `k` of 1, whether it can be shown, and whether the line has gone silent. A room that could not be had at all is not waited for. */
+  coming(): { k: number; ready: boolean; silent: boolean } {
+    const a = this.aimed; if (!a) return { k: 1, ready: true, silent: false }
+    const now = performance.now(), left = this.weight(a.files), lost = (f: string[] = []) => f.some((u) => this.rooms.hopeless(u)), stone = a.sees.every((z) => { const s = this.late.get(z), l = this.lits.get(z); return (!s || lost(s.files)) && (!l || lost(l.files) || (l.ready && !l.asleep)) }), art = [...this.placed.values()].every((q) => q.far || this.rooms.hopeless(this.urlOf(q, 'far')) || !a.sees.includes(q.slot.zone) || Math.hypot(q.slot.x - a.x, q.slot.z - a.z) >= DUE)
+    return { k: a.all > 0 ? Math.min(0.99, 1 - left / a.all) : 0.99, ready: stone && art && !this.waker.busy, silent: left > 0 && now - Math.max(lastByte(), a.since) > LINE }
+  }
+  /** Whether the eyes may open after a jump, which was made ready before: at its best within a blink, whole soon after, and never later than that. */
+  opens(waited: number) { return waited > DARK || (waited > BLINK ? !this.lacking(get().zone) && !this.bare(get().zone) : this.whole) }
   /** Whether its near copy is wanted: behind a wall, only once a few steps lead to where the work shows. */
   private close(q: Placed) { return !this.about || this.about.close.has(q.slot.zone) }
   private waker = new Waker()
@@ -772,10 +797,11 @@ export class Engine {
   private keep() {
     const p = this.camera.position, now = performance.now(), [x, z, t] = this.aboutAt
     if (now - t > 1500 || Math.hypot(p.x - x, p.z - z) > 2) {
-      this.aboutAt = [p.x, p.z, now]; const far = p.y > ALOFT || this.film.aerial || !!this.rig || !!this.shot || !this.stocked || !this.sparing || !this.sight?.knows(p.x, p.y, p.z), here = this.seen(get().zone), more = [...(this.flight ? this.seen(this.flight) : []), ...(this.film.playing ? this.filmed() : [])]
+      this.aboutAt = [p.x, p.z, now]; const far = p.y > ALOFT || this.film.aerial || !!this.rig || !!this.shot || !this.stocked || !this.sparing || !this.sight?.knows(p.x, p.y, p.z), here = this.seen(get().zone), more = [...(this.aimed?.sees ?? []), ...(this.flight ? this.seen(this.flight) : []), ...(this.film.playing ? this.filmed() : [])]
       const round = (m: number) => { const s = this.sight?.around(p.x, p.z, m); return s && new Set([...s, ...here, ...more]) }, sets = far ? [] : [REACH.close, REACH.stone, REACH.works, REACH.fine, REACH.stone + 12, REACH.works + 12, REACH.fine + 12].map(round)
       this.about = sets.length && sets.every(Boolean) ? (([close, stone, works, fine, stay, stayWorks, stayFine]) => ({ close, stone, works, fine, stay, stayWorks, stayFine }))(sets as Set<string>[]) : undefined; this.hung = false
       if (!this.shot) this.tidy()
+      if (this.stocked) this.rooms.follow(3, this.pull.signal) // whoever fetches only what is near begins again as they walk
     }
     this.waker.step(this.gl)
   }
@@ -787,7 +813,7 @@ export class Engine {
       if (!a || a.stone.has(id)) { if (c.asleep) { c.asleep = false; this.waker.add(c.mesh.children.map((m) => (m as THREE.Mesh).geometry)) } } else if (!a.stay.has(id)) { c.asleep = true; const l = all(); this.waker.drop(l); for (const g of l) g.dispose() } }
     for (const l of this.lits.values()) if (!a || a.fine.has(l.id)) l.wake(this.gl); else if (!a.stayFine.has(l.id)) l.rest()
     const wide = TIERS[this.tier].near * 1.5, now = performance.now(); for (const q of this.placed.values()) if (q.near && q.state !== 3 && this.inspect?.piece !== q && now - q.used > 12000 && (!this.close(q) || Math.hypot(q.slot.x - p.x, q.slot.z - p.z) > wide)) { if (q.full) this.free(q.full); this.free(q.near); q.near = q.full = null; q.state = 1; if (q.far) q.far.visible = true }
-    if (a) for (const q of this.placed.values()) if (q.far && q.state !== 3 && this.inspect?.piece !== q && (!a.stayWorks.has(q.slot.zone) || Math.hypot(q.slot.x - p.x, q.slot.z - p.z) > SIGHT + 40)) { for (const o of [q.far, q.near, q.full]) if (o) this.free(o); q.far = q.near = q.full = null; q.state = 0; this.settleCopy(q) }
+    if (a) for (const q of this.placed.values()) if (q.far && q.state !== 3 && this.inspect?.piece !== q && (!a.stayWorks.has(q.slot.zone) || this.off(q) > SIGHT + 40)) { for (const o of [q.far, q.near, q.full]) if (o) this.free(o); q.far = q.near = q.full = null; q.state = 0; this.settleCopy(q) }
   }
   private stream() {
     this.keep()
@@ -801,7 +827,7 @@ export class Engine {
       const d = Math.hypot(q.slot.x - e.x, q.slot.z - e.z), room = sees.includes(q.slot.zone)
       if (q.near) { nearCount++; if (d < T.near * 1.5 && this.tall(q, d) > TALL.near * 0.7 && this.close(q)) q.used = now; else if (!oldest || q.used < oldest.used) oldest = q }
       if (q.state === 3 || now - q.lost < LOST) continue
-      if (!q.far) { if (!this.near(q)) continue; const s = d + (room ? 0 : 200) + 60; if (s < bs) { bs = s; best = q; want = 'far' } }
+      if (!q.far) { if (!this.near(q)) continue; const s = (this.aimed?.sees.includes(q.slot.zone) ? this.off(q) : d + (room ? 0 : 200)) + 60; if (s < bs) { bs = s; best = q; want = 'far' } }
       else if (!q.near && ((d < T.near && this.tall(q, d) > TALL.near && this.close(q)) || this.inspect?.piece === q)) { if (d < bs) { bs = d; best = q; want = 'near' } }
     }
     if (oldest && nearCount > (this.tier === 'high' ? 30 : 18)) { if (oldest.full) { this.free(oldest.full); oldest.full = null } this.free(oldest.near!); oldest.near = null; if (oldest.far) oldest.far.visible = true; oldest.state = 1 }
@@ -835,9 +861,17 @@ export class Engine {
   }
   private byRoom() { return new Rooms({ low: 60e6, medium: 220e6, high: 380e6 }[this.tier], (id) => this.hops(id), (u, signal) => bytes(u, { signal })) }
   private ringAt: [string, Ring] = ['', () => 3]
+  /** The place of each room's first steps in the order that serves every jump; worked out once, when the rooms are listed. */
+  private level: Map<string, number> | undefined
+  private levels() {
+    const needs = new Map<string, string[]>(P.ZONES.filter((z) => z.id !== 'cleft').map((z) => [z.id, awaited(this.sight, z.arrive[0], z.arrive[1], z.id, P.SEES).flatMap((q) => [stands(q), works(q)])]))
+    this.level = new Map(levelled(needs, (s) => this.rooms.owing(s).reduce((n, u) => n + this.weighs(u), 0)).map((s, k) => [s, k]))
+  }
+  /** A line that is paid for by the byte, or a very thin one: only what is near is fetched ahead. */
+  private get thin() { const c = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection; return !!c?.saveData || /2g/.test(c?.effectiveType ?? '') }
   /** How near a room is: 0 the visitor's own, 1 those in sight of it, then by distance to its nearest work. */
   private hops(id: string) {
-    const e = this.visitor.pos; const here = this.flight || get().zone, to = this.flight && P.ZONES.find((q) => q.id === here)!.arrive, k = `${here} ${Math.floor(e.x)} ${Math.floor(e.z)}`; if (this.ringAt[0] !== k) this.ringAt = [k, rings(this.sight, to ? to[0] : e.x, to ? to[1] : e.z, here, P.SEES)]; return ahead(id, this.ringAt[1], (z, step) => { const [x, y] = P.ZONES.find((q) => q.id === z)!.arrive; let d = step === works(z) ? 9e3 : Math.hypot(x - e.x, y - e.z); for (const q of this.placed.values()) if (q.slot.zone === z) d = Math.min(d, Math.hypot(q.slot.x - e.x, q.slot.z - e.z)); return d }, (step) => this.rooms.owing(step).reduce((n, u) => n + this.weighs(u), 0))
+    const e = this.visitor.pos; const here = this.flight || get().zone, to = this.flight && P.ZONES.find((q) => q.id === here)!.arrive, k = `${here} ${Math.floor(e.x)} ${Math.floor(e.z)}`; if (this.ringAt[0] !== k) this.ringAt = [k, rings(this.sight, to ? to[0] : e.x, to ? to[1] : e.z, here, P.SEES)]; if (this.thin && this.ringAt[1](id.replace(/[:~]$/, '') as P.ZoneId) > 2) return NEVER; return ahead(id, this.ringAt[1], (z, step) => { const [x, y] = P.ZONES.find((q) => q.id === z)!.arrive; let d = step === works(z) ? 9e3 : Math.hypot(x - e.x, y - e.z); for (const q of this.placed.values()) if (q.slot.zone === z) d = Math.min(d, Math.hypot(q.slot.x - e.x, q.slot.z - e.z)); return d }, (step) => this.rooms.owing(step).reduce((n, u) => n + this.weighs(u), 0), this.level)
   }
   /** Someone saving data, or a small device, is given the near copies as they walk. */
   private get frugal() { return this.tier === 'low' || !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData }
@@ -1319,5 +1353,5 @@ export class Engine {
     for (let k = 0; k < 400; k++) { const e = this.camera.position, z = get().zone; const todo = [...this.placed.values()].filter((q) => this.seen(z).includes(q.slot.zone) && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < 60 && q.state !== 3 && (!q.far || (near && !q.near && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < TIERS[this.tier].near))); if (!todo.length && !this.busy && !this.cubeJobs.length) break; await new Promise((r) => setTimeout(r, 30)) }
   }
   teleport(x: number, z: number, yaw: number, pitch: number, y: number) { this.film.stop(); this.visitor.place(x, z, yaw, pitch, y) }
-  dispose() { this.dead = true; this.gone.abort(); this.signs?.dispose(); this.panels?.dispose(); this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.helper?.stop(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
+  dispose() { this.dead = true; this.gone.abort(); this.pull.abort(); this.signs?.dispose(); this.panels?.dispose(); this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.helper?.stop(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
 }

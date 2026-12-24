@@ -826,6 +826,29 @@ jobs:
         if: always()
         with: { name: 'chip-${{ matrix.tier }}-${{ matrix.tree }}', path: out, if-no-files-found: ignore, retention-days: 7 }
 
+  # "jumps": how long a jump by the map takes over 25 megabits, room by room, straight after entering and later in the visit. "jumps-try": on the trial world, a few rooms on both kinds of machine
+  jumps:
+    needs: bake
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && contains(github.ref_name, 'jumps') }}
+    name: jumps ${{ matrix.how }}, ${{ matrix.tier }}, ${{ matrix.share }}, ${{ matrix.on }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { on: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"ubuntu-latest\",\"macos-15\"]' || '[\"macos-15\"]') }}", tier: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"low\"]' || '[\"low\",\"medium\",\"high\"]') }}", how: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"fresh\"]' || '[\"fresh\",\"later\"]') }}", share: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"1/5\"]' || '[\"1/1\"]') }}" } }
+    env: { LOAD_MS: '900000', SOFT: "${{ matrix.on == 'ubuntu-latest' && '1' || '' }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && mkdir -p out
+      - if: matrix.on == 'macos-15'
+        run: echo "CHROME_PATH=/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" >> "$GITHUB_ENV"
+      - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
+        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && cp -R ../baked/. public/world/ && { [ -n "$BAKED" ] || [ ! -s .github/light-sight ] || { gh run download "$(cat .github/light-sight)" -n sight -D ../sight && cp ../sight/* public/world/; }; }
+      - run: npx tsx scripts/look/jumps.mjs "out/jumps-${{ matrix.tier }}-${{ matrix.how }}-${{ matrix.on }}.json" ${{ matrix.tier }} 25 ${{ matrix.how }} ${{ matrix.share }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'jumps-${{ matrix.tier }}-${{ matrix.how }}-${{ matrix.on }}', path: out, if-no-files-found: ignore, retention-days: 7 }
+
   # "filled": goes by the map through all rooms over a line of 25 megabits and names every stand without its work
   filled:
     needs: bake

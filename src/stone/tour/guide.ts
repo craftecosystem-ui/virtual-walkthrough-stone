@@ -10,7 +10,7 @@ import { MUSEUM } from '../world/plan'
 import type { Spot } from '../world/way'
 import type { Quest } from '../engine/router'
 import { getPrefs } from '../ui/prefs'
-import { current, covered, cut, getPage, setPage } from '../ui/session'
+import { current, covered, getPage, go, goalAt, setPage, wish } from '../ui/session'
 import { talk } from '../ui/voice'
 import { by, Lead } from './lead'
 import { placesFor, staying, wordsAt, type Place } from './stops'
@@ -40,7 +40,7 @@ export function startGuide(from = 0) {
     last = performance.now(); raf = requestAnimationFrame(tick)
   }
   // the first stop is where the tour begins, wherever one was
-  cut(() => { if (e.film.playing) e.film.stop(); if (get().phase === 'inspect') e.closePiece(); set({ phase: 'walk', caption: '' }); e.teleport(...places[i].pose); begin(); arrive() })
+  go(goalAt(places[i].pose, places[i].zone), () => { if (e.film.playing) e.film.stop(); if (get().phase === 'inspect') e.closePiece(); set({ phase: 'walk', caption: '' }); e.teleport(...places[i].pose); begin(); arrive() })
 }
 export function stopGuide() { cancelAnimationFrame(raf); raf = 0; off?.(); off = null; quiet(); const v = current()?.visitor; if (guiding() && getPage().guide!.stage === 'walk' && get().phase === 'walk') v?.halt(); drop(); jumping = false; if (guiding()) setPage({ guide: null }) }
 
@@ -52,8 +52,8 @@ function to(i: number, now = false) {
 }
 const foot = (p: Place): Spot => ({ x: p.pose[0], y: p.pose[4], z: p.pose[1] })
 function look(e: Engine, p: Place) { const b = e.visitor.body!.p; seen = { x: b.x, y: b.y, z: b.z }; search = e.visitor.router!.ask(seen, foot(p)) }
-function jump(p: Place) { drop(); jumping = true; cut(() => { if (getPage().guide?.place !== p) return; current()?.teleport(...p.pose); jumping = false; arrive() }) }
-function arrive() { const g = getPage().guide; if (!g) return; drop(); turned = false; spent = 0; said = -1; put({ stage: 'look', stay: staying(wordsAt(g.place, get().pieces, tr()).text) }) }
+function jump(p: Place) { drop(); jumping = true; go(goalAt(p.pose, p.zone), () => { if (getPage().guide?.place !== p) return; current()?.teleport(...p.pose); jumping = false; arrive() }, () => { jumping = false; if (getPage().guide?.place === p) holdGuide() }) }
+function arrive() { const g = getPage().guide; if (!g) return; drop(); turned = false; spent = 0; said = -1; const next = places[g.i + 1]; if (next) wish(goalAt(next.pose, next.zone)); put({ stage: 'look', stay: staying(wordsAt(g.place, get().pieces, tr()).text) }) }
 
 export function nextStop() { const g = getPage().guide; if (!g) return; if (g.stage === 'walk' && !g.held) return jumping ? undefined : to(g.i, true); if (g.i < places.length - 1) to(g.i + 1); else done() }
 export function lastStop() { const g = getPage().guide; if (g && g.i > 0) to(g.stage === 'done' ? g.i : g.i - 1) }

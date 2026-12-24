@@ -21,9 +21,9 @@ window.SHADERS = SHADERS; window.quickLook = async (id) => { const f = await qui
 if (tier !== 'none') { const e = new Engine(document.querySelector('canvas'), tier); e.fixedScale = true; e.makers = MAKERS; window.S = { e, set, get, ready: false }
   e.load(PIECES, () => {}).then(() => { e.signs?.write((z) => ZONES.find((q) => q.id === z)?.name ?? z, 'Georgia, serif'); e.panels?.write({ lang: 'en', t: (k) => house[k], by: 'Presented by' }); /* the site writes them in the visitor's language */ set({ phase: 'walk' }); window.S.ready = true }).catch((x) => { window.S.err = String(x.stack) }) }`
 
-/** `before` runs in the page before anything else; `got` is filled with what was fetched; `slow`: a line of so many megabits. */
-export async function open(tier = 'medium', { before = null, got = null, slow = 0 } = {}) {
-  const js = buildSync({ stdin: { contents: ENTRY, resolveDir: ROOT, loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' }).outputFiles[0].text
+/** `before` runs in the page before anything else; `got` is filled with what was fetched; `slow`: a line of so many megabits; `page`: with what the page asks of the engine (session.ts), as S.page. */
+export async function open(tier = 'medium', { before = null, got = null, slow = 0, page = false } = {}) {
+  const js = buildSync({ stdin: { contents: page ? `import * as PAGE from './src/stone/ui/session.ts'\n${ENTRY.replace('window.S = { e,', 'window.S = { page: PAGE, e,').replace("set({ phase: 'walk' });", "set({ phase: 'walk' }); PAGE.attach(e); e.start();")}` : ENTRY, resolveDir: ROOT, loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' }).outputFiles[0].text
   const pub = path.join(ROOT, 'public') + path.sep
   const srv = http.createServer((q, r) => {
     const u = decodeURIComponent(q.url.split('?')[0])

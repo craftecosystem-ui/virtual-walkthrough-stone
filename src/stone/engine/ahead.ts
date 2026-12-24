@@ -27,8 +27,8 @@ export function rings(sight: Sight | undefined, x: number, y: number, here: Zone
 }
 /** The rooms that show from about a place where one arrives; `metres`: how far one may have gone from it. */
 export const shown = (sight: Sight | undefined, zone: { id: ZoneId; arrive: readonly number[] }, metres: number, sees: Record<ZoneId, ZoneId[]>): ZoneId[] => { const s = sight?.around(zone.arrive[0], zone.arrive[1], metres); return s ? (Object.keys(sees) as ZoneId[]).filter((z) => z === zone.id || s.has(z)) : sees[zone.id] }
-/** The rooms a picture waits for: those that show from about here. Where the table knows nothing, or there is none, the plan's neighbours: everything that is here is drawn all the same, but nobody stands in the dark for the whole museum. */
-export const awaited = (sight: Sight | undefined, x: number, z: number, here: ZoneId, sees: Record<ZoneId, ZoneId[]>): ZoneId[] => { const s = sight?.around(x, z, 4) ?? sight?.around(x, z, 8); return s ? (Object.keys(sees) as ZoneId[]).filter((q) => q === here || s.has(q)) : sees[here] }
+/** The rooms a picture waits for: those that show from about here. More than a crumb: what shows through a hair of a joint is waited for by nobody. Where the table knows nothing, or there is none, the plan's neighbours: everything that is here is drawn all the same, but nobody stands in the dark for the whole museum. */
+export const awaited = (sight: Sight | undefined, x: number, z: number, here: ZoneId, sees: Record<ZoneId, ZoneId[]>): ZoneId[] => { const s = sight?.around(x, z, 4, true) ?? sight?.around(x, z, 8, true); return s ? (Object.keys(sees) as ZoneId[]).filter((q) => q === here || s.has(q)) : sees[here] }
 /** Whether somebody at `eye`, looking along `look`, is on the way to a room: one of its doors is near and before them. */
 export const bound = (eye: { x: number; z: number }, look: { x: number; z: number }, zone: ZoneId, doors: readonly { a: string; b: string; p: readonly number[]; q: readonly number[] }[], metres = 45) => doors.some((d) => { if (d.a !== zone && d.b !== zone) return false; const at = d.a === zone ? d.q : d.p, x = at[0] - eye.x, z = at[1] - eye.z, m = Math.hypot(x, z), l = Math.hypot(look.x, look.z) || 1; return m < 6 || (m < metres && (x * look.x + z * look.z) / (m * l) > 0.5) })
 /** Metres about the arrival within which what shows is there before one may enter, and those from the Court for which the doors wait on a slow line. */
@@ -37,12 +37,29 @@ export const OUTSET = 12, ONWARD = 20
  * The smaller, the sooner: by the ring, then by the metres to it. A first or second step comes before every third one; works too far to show wait for the
  * stone of all that may be seen. `left`: millions of bytes a step has still to come. What has much to come is begun sooner than what is as near and light.
  */
-export function ahead(id: string, rings: Ring, metres: (z: ZoneId, step: string) => number, left: (step: string) => number = () => 0): number {
+export function ahead(id: string, rings: Ring, metres: (z: ZoneId, step: string) => number, left: (step: string) => number = () => 0, place?: ReadonlyMap<string, number>): number {
   const step = id.at(-1)!, early = step === ':' || step === '~', z = (early ? id.slice(0, -1) : id) as ZoneId, m = metres(z, id)
   let ring = rings(z)
   if (step === '~' && m > SIGHT + 30) ring = Math.max(ring, 2.5)
+  const l = early && ring > 2 ? place?.get(id) : undefined; if (l !== undefined) return (2.5 + l / 1e4) / 1e3 - 1 // farther off nobody knows where one goes next: the order that serves every jump
   const k = ring && ring + Math.min(9999, Math.max(0, 200 + m - 3 * left(id))) / 1e5; return early ? k / 1e3 - 1 : k
 }
+
+/**
+ * The first and second steps of all rooms in the order that keeps the longest wait of a jump shortest, wherever it goes: always something for the room that misses most, and of that what others wait for as well.
+ * `needs`: what each place needs to be shown whole; `mb`: what a step still weighs.
+ */
+export function levelled(needs: ReadonlyMap<string, readonly string[]>, mb: (step: string) => number): string[] {
+  const w = new Map<string, number>(); for (const l of needs.values()) for (const s of l) if (!w.has(s)) w.set(s, mb(s))
+  const out: string[] = [], miss = () => [...needs.values()].map((l) => [l.reduce((n, s) => n + (w.get(s) ?? 0), 0), l] as const)
+  for (;;) { const m = miss(), most = Math.max(0, ...m.map(([n]) => n)), left = [...w.keys()]; if (!left.length) return out
+    if (most <= 0) return [...out, ...left]
+    const worst = m.find(([n]) => n === most)![1], count = (s: string) => m.reduce((n, [k, l]) => n + (k > most * 0.8 && l.includes(s) ? 1 : 0), 0), s = worst.filter((q) => w.has(q)).sort((a, b) => count(b) - count(a) || w.get(b)! - w.get(a)!)[0]; out.push(s); w.delete(s) }
+}
+/** Milliseconds a jump may stay in the dark for what makes the place finer still, and at the very most. */
+export const BLINK = 450, DARK = 1700
+/** Milliseconds without a byte after which the visitor is told that the line is gone. */
+export const LINE = 20000
 
 /** Millions of bytes that may be fetched before one may enter, at the very most. */
 export const ENTER = 117

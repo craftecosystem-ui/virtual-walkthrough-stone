@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ahead, allowed, DUE, due, rings, shown, SIGHT, stands } from '../../src/stone/engine/ahead'
+import { ahead, allowed, DUE, due, levelled, rings, shown, SIGHT, stands } from '../../src/stone/engine/ahead'
 import { PIECES } from '../../src/stone/world/collection'
 import { SEES, SLOT_BY_ID, ZONES } from '../../src/stone/world/plan'
 
@@ -29,4 +29,11 @@ test('wherever one is set down, the picture waits only for works that may be fet
 test('the craftspeople set out as soon as one turns towards their door, and not when one turns away', async () => {
   const { bound } = await import('../../src/stone/engine/ahead.ts'), { LAYOUT } = await import('../../src/stone/world/plan.ts'), d = LAYOUT.doors.find((q) => q.a === 'ring' && q.b === 'workshop')!, [x, z] = d.p, [i, k] = [d.q[0] - x, d.q[1] - z], l = Math.hypot(i, k), eye = { x: x - (20 * i) / l, z: z - (20 * k) / l }
   assert.ok(bound(eye, { x: i, z: k }, 'workshop', LAYOUT.doors)); assert.ok(!bound(eye, { x: -i, z: -k }, 'workshop', LAYOUT.doors)); assert.ok(!bound({ x: 0, z: 118 }, { x: 0, z: -1 }, 'workshop', LAYOUT.doors))
+})
+
+test('farther off, the order serves whoever misses most, and what several places need comes before what one needs', () => {
+  const needs = new Map([['a', ['a:', 'x:']], ['b', ['b:', 'x:']], ['c', ['c:']]]), mb: Record<string, number> = { 'a:': 10, 'b:': 10, 'x:': 8, 'c:': 1 }
+  const order = levelled(needs, (s) => mb[s]); assert.equal(order[0], 'x:'); assert.equal(order.at(-1), 'c:'); assert.deepEqual([...order].sort(), ['a:', 'b:', 'c:', 'x:'])
+  const ring = rings(undefined, 0, 0, 'cleft', SEES), off = ZONES.filter((z) => ring(z.id) > 2).slice(0, 2).map((z) => stands(z.id)), k = (id: string) => ahead(id, ring, () => 50, () => 0, new Map([[off[1], 0], [off[0], 1]]))
+  assert.ok(k(off[1]) < k(off[0])); assert.ok(k('ring:') < k(off[1])); assert.ok(k(off[0]) < Math.min(...ZONES.map((z) => ahead(z.id, ring, () => 0))) || ZONES[0].id === 'cleft')
 })

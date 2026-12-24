@@ -10,6 +10,7 @@ type Fetch = (url: string, signal: AbortSignal) => Promise<ArrayBuffer>
 interface Coming { file: Promise<ArrayBuffer | null>; stop: AbortController; wanted: number }
 /** How long to wait before a file that could not be had is asked for once more, in the background: longer each time, up to a minute. */
 const LATER = 10000, LATEST = 60000
+export const NEVER = 1e9
 
 export class Rooms {
   /** Files still packed, by address. */
@@ -31,6 +32,10 @@ export class Rooms {
   /** Nothing more to wait for: here, or given up on for now (it is asked for again when the work is met, and now and then in the background). */
   private settled(u: string) { return this.had.has(u) || this.failed.has(u) }
   has(id: string) { return this.rooms.every((r) => r.id !== id || r.files.every((u) => this.settled(u))) }
+  /** Not to be had, now or later. */
+  hopeless(u: string) { return this.failed.get(u) === false }
+  /** Those of these that are on their way stay on it, whoever else turns away. */
+  hold(files: string[]) { for (const u of files) if (this.going.has(u)) void this.fetch(u) }
   /** These files, wherever they belong, are on this device. */
   here(files: string[]) { return files.every((u) => this.had.has(u)) }
   /** What each step has still to come, worked out anew only when a file has come or been given up: what is settled stays so. */
@@ -73,7 +78,7 @@ export class Rooms {
     })(), wait)
   }
   /** The nearest file given up for now that may be there another time. */
-  private lacks(): string | null { let best: string | null = null, at = Infinity; for (const r of this.rooms) for (const u of r.files) if (this.failed.get(u)) { const k = this.rank(r.id); if (k < at) { best = u; at = k } } return best }
+  private lacks(): string | null { const w = this.wish.find((u) => this.failed.get(u)); if (w) return w; let best: string | null = null, at = Infinity; for (const r of this.rooms) for (const u of r.files) if (this.failed.get(u)) { const k = this.rank(r.id); if (k < at) { best = u; at = k } } return best }
   /** Over the limit, the packed files of the farthest rooms go first; never those of the visitor's own room, nor the one just come. */
   private trim(just: string) {
     if (this.held <= this.limit) return
@@ -87,10 +92,14 @@ export class Rooms {
     const lane = async () => { while (i < list.length && !this.over && !signal?.aborted) { const u = list[i++]; if (!this.settled(u)) await this.fetch(u, signal); if (signal?.aborted) return; onProgress((done += weight(u)) / sum) } }
     await Promise.all(Array.from({ length: 8 }, lane)); if (!signal?.aborted) onProgress(1)
   }
-  /** The next file nobody has asked for: of the nearest room that is not yet whole. */
+  private wish: string[] = []
+  /** These come before all others, in this order; an empty list: nothing is wished for. */
+  prefer(files: string[]) { this.wish = files }
+  /** The next file nobody has asked for: one that is wished for, then of the nearest room that is not yet whole. A rank of `NEVER` is not fetched ahead at all. */
   next(): string | null {
     let best: string | null = null, at = Infinity
-    for (const r of this.rooms) { const u = this.rest(r).find((f) => !this.going.has(f)); if (!u) continue; const k = this.rank(r.id); if (k < at) { best = u; at = k } }
+    const w = this.wish.find((u) => !this.settled(u) && !this.going.has(u)); if (w) return w
+    for (const r of this.rooms) { const u = this.rest(r).find((f) => !this.going.has(f)); if (!u) continue; const k = this.rank(r.id); if (k < at && k < NEVER) { best = u; at = k } }
     return best
   }
   /** Bring the rest in the background. Asked again before every file, so it turns with the visitor. */

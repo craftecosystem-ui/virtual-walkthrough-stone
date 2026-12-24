@@ -26,6 +26,7 @@ export class Lost extends Error {
 const ended = (s: AbortSignal) => (s.reason instanceof Error ? s.reason : new DOMException('stopped', 'AbortError'))
 /** When the last byte of any download came. */
 let heard = 0
+export const lastByte = () => heard
 
 /** Runs once: the whole body and its kind, or an error. */
 async function once(url: string, o: Asking): Promise<{ body: ArrayBuffer; type: string }> {

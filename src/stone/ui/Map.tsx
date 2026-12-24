@@ -16,7 +16,7 @@ import { FLOORS, GROUND, namesOn, ROOMS, roomsOver, sheetAt, sheetOf, TERRACES, 
 import { LEAD, northOf } from './planNames'
 import { house } from '../i18n/more/house'
 import { setPrefs, usePrefs } from './prefs'
-import { current, setPage, visitPiece, visitRoom, visitStation } from './session'
+import { current, setPage, visitPiece, visitRoom, visitStation, wishRoom } from './session'
 import { useStamps } from './Todo'
 
 type Kind = 'whole' | 'round' | 'full'
@@ -80,7 +80,7 @@ function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot
       {over.map((r) => <path key={`over-${r.id}`} d={r.d} className={`ui-map__floor st-floor--${r.id}`} />)}
       {rooms.map((r) => { const name = room(r.id).name, on = zone === r.id; return (
         <path key={r.id} data-room={r.id} className={`ui-map__zone${on ? ' is-current' : ''}`} data-hot={hot === r.id || undefined} d={r.d} role="button" tabIndex={full ? -1 : 0} aria-label={t('map.goTo', { room: name })} aria-current={on ? 'location' : undefined}
-          onClick={() => go(r.id)} onPointerEnter={() => onHot?.(r.id)} onPointerLeave={() => onHot?.(null)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); go(r.id) } }}><title>{t('map.goTo', { room: name })}</title></path>) })}
+          onClick={() => go(r.id)} onPointerEnter={() => { onHot?.(r.id); wishRoom(r.id) }} onPointerLeave={() => { onHot?.(null); wishRoom(null) }} onFocus={() => wishRoom(r.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); go(r.id) } }}><title>{t('map.goTo', { room: name })}</title></path>) })}
       {works.filter((w) => w.sheet === sheet).map((w) => <circle key={w.key} cx={w.x} cy={w.z} r={(full ? 1.7 : 1.9) * (round ? 0.55 : 1)} className="st-dot" data-g={w.g} {...(full ? { onClick: () => visitPiece(w.id, true) } : {})}>{full && <title>{w.title}</title>}</circle>)}
       {STATIONS.filter((s) => sheetAt(s.x, s.z, s.y) === sheet).map((s) => { const r = (full ? 2.6 : 3.2) * (round ? 0.6 : 1); return <path key={s.id} d={`M${s.x} ${s.z - r}l${r} ${r}-${r} ${r}-${r}-${r}Z`} className="st-do" data-done={s.id in done || undefined} {...(full ? { onClick: () => visitStation(s.id) } : {})}>{full && <title>{station(s.id).name}</title>}</path> })}
       {names.map((n) => n.curve ? <g key={n.id}><path id={`st-arc-${kind}-${n.id}`} d={n.curve} fill="none" /><text dominantBaseline="middle" className={`ui-map__label st-name${zone === n.id ? ' is-current' : ''}`} style={{ fontSize: `${LETTERS[kind]}px` }}><textPath href={`#st-arc-${kind}-${n.id}`} startOffset="50%">{n.lines[0]}</textPath></text></g> : <text key={n.id} x={n.x} y={n.z - ((n.lines.length - 1) * LEAD * LETTERS[kind]) / 2} dominantBaseline="middle" className={`ui-map__label st-name${zone === n.id ? ' is-current' : ''}`} style={{ fontSize: `${LETTERS[kind]}px` }}>{n.lines.map((l, i) => <tspan key={i} x={n.x} dy={i ? LEAD * LETTERS[kind] : 0}>{l}</tspan>)}</text>)}
@@ -133,7 +133,7 @@ export function MapSheet() {
               const n = count[z.id] ?? 0, k = STATIONS.filter((s) => s.zone === z.id).length, w = room(z.id)
               const what = [n === 1 ? t('count.work') : n ? t('count.works', { n }) : '', k === 1 ? t('count.todo') : k ? t('count.todos', { n: k }) : ''].filter(Boolean).join(', ')
               return (
-                <li key={z.id}><button type="button" className="st-room" aria-current={zone === z.id ? 'location' : undefined} data-hot={hot === z.id || undefined} onClick={() => visitRoom(z.id)} onPointerEnter={() => setHot(z.id)} onPointerLeave={() => setHot(null)} onFocus={() => setHot(z.id)} onBlur={() => setHot(null)}>
+                <li key={z.id}><button type="button" className="st-room" aria-current={zone === z.id ? 'location' : undefined} data-hot={hot === z.id || undefined} onClick={() => visitRoom(z.id)} onPointerEnter={() => { setHot(z.id); wishRoom(z.id) }} onPointerLeave={() => { setHot(null); wishRoom(null) }} onFocus={() => { setHot(z.id); wishRoom(z.id) }} onBlur={() => setHot(null)}>
                   <span className="st-room__name">{w.name}</span><span className="st-room__line">{w.line}</span><span className="st-room__n">{zone === z.id ? t('plan.here') : what}</span>
                 </button></li>
               )

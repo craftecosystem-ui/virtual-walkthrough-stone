@@ -5,7 +5,7 @@ import { tr, type Key } from '../i18n'
 import { brush } from '../i18n/paint'
 import { FRAMES, lensFor, standFor } from '../world/frames'
 import { daylight, holdHour, recall, type Daylight } from './daylight'
-import { canPhotograph, current, cut, getPage, onPage, photoFailed, save, saveView, setPage, toast } from './session'
+import { canPhotograph, current, getPage, go, goalAt, onPage, photoFailed, save, saveView, setPage, toast } from './session'
 
 export const frameName = (id: string) => `frame.${id}` as Key
 /** What the visitor had before a view changed it. */
@@ -16,7 +16,7 @@ export function frame(id: string) {
   const e = current(), f = FRAMES.find((q) => q.id === id), at = e && f && standFor(f, get().pieces, e.obstacles()); if (!e || !f || !at || get().phase !== 'walk') return
   still(false); had ??= { light: daylight(), rain: get().rain, torch: get().torch }
   setPage({ shoot: true, view: id, sheet: null, station: null })
-  cut(() => { if (getPage().view !== id) return; holdHour(f.hour); set({ rain: !!f.rain, torch: !!f.lamp }); e.teleport(...at); e.fov = lensFor(f.lens, e.camera.aspect) })
+  go(goalAt(at), () => { if (getPage().view !== id) return; holdHour(f.hour); set({ rain: !!f.rain, torch: !!f.lamp }); e.teleport(...at); e.fov = lensFor(f.lens, e.camera.aspect) }, () => { if (getPage().view === id) unframe() })
 }
 /** The visitor's own light, weather and eyes again. */
 export function unframe() { still(false); const e = current(), h = had; had = null; if (getPage().view) setPage({ view: null }); if (!e || !h) return; e.resize(); set({ rain: h.rain, torch: h.torch }); recall(h.light) }
