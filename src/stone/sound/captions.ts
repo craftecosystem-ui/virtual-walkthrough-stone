@@ -6,7 +6,7 @@ import type { Moment } from '../engine/events'
 import type { Hour } from '../engine/state'
 import type { ZoneId } from '../world/plan'
 
-export const HEARD = ['falls', 'threads', 'wind', 'birds', 'crickets', 'rain', 'flame', 'quiet', 'splash', 'swim', 'wade', 'under', 'land', 'wings', 'find', 'tool'] as const
+export const HEARD = ['falls', 'threads', 'wind', 'birds', 'crickets', 'rain', 'thunder', 'flame', 'quiet', 'splash', 'swim', 'wade', 'under', 'land', 'wings', 'find', 'tool'] as const
 export type Heard = (typeof HEARD)[number]
 /** Rooms with the sky over them. */
 const OPEN: readonly ZoneId[] = ['cleft', 'court', 'stepwell', 'rim', 'colossus', 'dawn', 'moon', 'quarry', 'lotus'], ROOM: Partial<Record<ZoneId, Heard>> = { stepwell: 'falls', court: 'threads', cleft: 'wind', rim: 'wind', colossus: 'wind', dawn: 'wind', moon: 'wind', quarry: 'wind', lotus: 'wind', cells: 'falls', sanctum: 'flame', ring: 'threads', upper: 'threads' }
