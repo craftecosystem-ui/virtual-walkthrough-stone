@@ -74,6 +74,29 @@ for (const [name, o] of Object.entries(out)) {
   node.setName('near'); await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' })); const bin = Buffer.from(await io.writeBinary(doc)), file = `prop-${name}.${crypto.createHash('sha1').update(bin).digest('hex').slice(0, 8)}.glb`; fs.rmSync(path.join(OUT, o.file)); fs.writeFileSync(path.join(OUT, file), bin); o.file = file
 }
 /**
+ * A scan of a cliff is a shell: it ends where the camera saw no more, and seen from the side that end is thin as paper. Here each shell is closed into a block: from its open edge the rock
+ * goes on, first rounding back, then drawing together behind it, and there it is shut. It wears the picture from beside the edge, mirrored. The boulder that is open underneath is shut below.
+ */
+const BACK = { namaqualand_cliff_01: [0, -0.12, -1], namaqualand_cliff_02: [0, -0.12, -1], namaqualand_boulder_02: [0, -1, 0] }
+for (const [name, B] of Object.entries(BACK)) {
+  const { hash } = await import('./kit/vec.mjs'), o = out[name], doc = await io.read(path.join(OUT, o.file)), root = doc.getRoot(), nodes = root.listNodes().filter((n) => n.getMesh()), buffer = root.listBuffers()[0]; if (root.getAsset().generator === 'closed') continue
+  for (const node of nodes) {
+    const prim = node.getMesh().listPrimitives()[0], M = node.getWorldMatrix(), read = (k) => { const a = prim.getAttribute(k); return Array.from({ length: a.getCount() }, (_, i) => a.getElement(i, [])) }, I = Array.from(prim.getIndices().getArray()), U = read('TEXCOORD_0')
+    const V = read('POSITION').map(([x, y, z]) => [0, 1, 2].map((r) => M[r] * x + M[4 + r] * y + M[8 + r] * z + M[12 + r])), N = read('NORMAL').map(([x, y, z]) => { const q = [0, 1, 2].map((r) => M[r] * x + M[4 + r] * y + M[8 + r] * z), l = Math.hypot(...q) || 1; return q.map((v) => v / l) })
+    const at = new Map(), id = V.map((v) => { const k = v.map((q) => Math.round(q * 400)).join(); if (!at.has(k)) at.set(k, at.size); return at.get(k) }), sides = new Map(); for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) { const a = I[t + k], b = I[t + ((k + 1) % 3)]; if (id[a] !== id[b]) sides.set(id[a] * 1e6 + id[b], [a, b]) }
+    const open = [...sides].filter(([k]) => !sides.has((k % 1e6) * 1e6 + Math.floor(k / 1e6))).map(([, e]) => e); if (!open.length) continue
+    const span = [0, 1, 2].map((k) => { const l = V.map((v) => v[k]); return [Math.min(...l), Math.max(...l)] }), mid = span.map(([a, b]) => (a + b) / 2), size = Math.max(...span.map(([a, b]) => b - a)), um = [0, 1].map((k) => U.reduce((s, u) => s + u[k] / U.length, 0)), deep = B[1] === -1 ? 0.05 : 0.09
+    // how far back its end lies: behind all of it
+    const end = span[2][0] - 0.05 * size, ring = (v, j) => { const rough = 1 + 0.5 * (hash(id[v] * 1.7 + j) - 0.5), pull = [0.03, 0.2, 0.55][j], step = [1, 2.6, 4][j] * deep * size * rough, p = V[v].map((q, k) => q + (mid[k] - q) * pull * (B[k] === -1 ? 0 : 1) + B[k] * step); if (B[2] === -1 && j === 2) p[2] = Math.min(p[2], end); return p }
+    const add = (p, u, n) => { V.push(p); U.push(u); N.push(n); return V.length - 1 }, made = new Map(), get = (v, j) => { if (j < 0) return v; const k = id[v] * 4 + j; let q = made.get(k); if (q === undefined) { const t = [0.06, 0.16, 0.34][j]; made.set(k, (q = add(ring(v, j), U[v].map((x, i) => x + (um[i] - x) * t), [0, 0, 0]))) } return q }, first = I.length, last = add([...mid.map((q, k) => (B[k] === -1 ? (k === 2 ? end - 0.03 * size : span[k][0] - 4 * deep * size) : q))], um, [0, 0, 0])
+    for (const [a, b] of open) { for (let j = 0; j < 3; j++) { const p = get(a, j - 1), q = get(b, j - 1), r = get(a, j), s = get(b, j); I.push(q, p, r, q, r, s) } I.push(get(b, 2), get(a, 2), last) }
+    for (let t = first; t < I.length; t += 3) { const [a, b, d] = [I[t], I[t + 1], I[t + 2]], u = V[b].map((v, k) => v - V[a][k]), w = V[d].map((v, k) => v - V[a][k]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; for (const v of [a, b, d]) if (v >= last - 0 || made.size && v >= U.length - made.size - 1) for (let k = 0; k < 3; k++) N[v][k] += n[k] }
+    for (const n of N) { const l = Math.hypot(...n) || 1; for (let k = 0; k < 3; k++) n[k] /= l }
+    const acc = (type, A, T = Float32Array) => doc.createAccessor().setType(type).setArray(T.from(A)).setBuffer(buffer); prim.setIndices(acc('SCALAR', I, Uint32Array)).setAttribute('POSITION', acc('VEC3', V.flat())).setAttribute('NORMAL', acc('VEC3', N.flat())).setAttribute('TEXCOORD_0', acc('VEC2', U.flat())); node.setMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); console.log(name.padEnd(24), node.getName(), 'closed with', (I.length - first) / 3, 'faces')
+  }
+  root.getAsset().generator = 'closed'; doc.setLogger(new Logger(Logger.Verbosity.ERROR)); await doc.transform(prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium' })); const bin = Buffer.from(await io.writeBinary(doc)), file = `prop-${name}.${crypto.createHash('sha1').update(bin).digest('hex').slice(0, 8)}.glb`; fs.rmSync(path.join(OUT, o.file)); fs.writeFileSync(path.join(OUT, file), bin); o.file = file
+}
+/**
  * A tuft of dry grass, built blade by blade: the blades of many summers, the old ones lying outwards, the young ones upright, each narrowing to its tip and bent by its own weight; some
  * carry a seed head. Four tones of straw lie beside one another on its picture. Three finenesses like the others.
  */
@@ -146,7 +169,7 @@ for (const { pts } of edges()) for (const [x0, z0, a, b] of pts) { const q = rnd
     all.push({ x, y, z, n: [-a / s, -b / s], s: r() })
   }
   all.sort((p, q) => p.s - q.s)
-  for (const q of all) { const s = 1.15 + 0.85 * r(), R = 4.1 * s; if (set.some((o) => Math.hypot(o.x - q.x, 1.5 * (o.y - q.y), o.z - q.z) < 0.72 * (R + o.R)) || (q.y - 2.3 * s < 16 && P.underSky(q.x + q.n[0] * 1.5, q.z + q.n[1] * 1.5, 0.5))) continue; set.push({ ...q, R }); put('namaqualand_cliff_01', 'out', q.x + q.n[0] * 0.35 * s, q.y - 2.3 * s, q.z + q.n[1] * 0.35 * s, s, Math.atan2(q.n[0], q.n[1]) + 0.4 * (r() - 0.5), 0.1 * (r() - 0.6)) }
+  for (const q of all) { const s = 1.15 + 0.85 * r(), R = 4.1 * s; if (set.some((o) => Math.hypot(o.x - q.x, 1.5 * (o.y - q.y), o.z - q.z) < 0.72 * (R + o.R)) || (q.y - 2.3 * s < 16 && P.underSky(q.x + q.n[0] * 1.5, q.z + q.n[1] * 1.5, 0.5))) continue; set.push({ ...q, R }); put('namaqualand_cliff_01', 'out', q.x - q.n[0] * 0.3 * s, q.y - 2.3 * s, q.z - q.n[1] * 0.3 * s, s, Math.atan2(q.n[0], q.n[1]) + 0.4 * (r() - 0.5), 0.1 * (r() - 0.6)) }
   console.log('cliffs on the flanks of the crag', set.length, 'of', all.length) }
 // outcrops: the shoulders of the crag, and either side of the way in
 for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { const x = s * (41 + k * 13 + 4 * rnd()), z = W.zc - W.half - 3 - 48 * Math.min(1, k / 4.2) ** 1.3 - 3 * rnd(); put('namaqualand_cliff_02', 'out', x, landY(x, z + 6) - 2.5, z, 1.5 + 0.8 * rnd(), s * (-0.5 - 0.25 * rnd())) ; put('namaqualand_cliff_01', 'out', x + s * 7, landY(x + s * 7, z + 9) - 1, z + 5, 1.3 + 0.8 * rnd(), s * -0.6) }

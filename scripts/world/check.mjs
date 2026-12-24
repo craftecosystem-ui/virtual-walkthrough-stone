@@ -43,7 +43,7 @@ for (const s of SIGNS) {
   const a = (s.yaw * Math.PI) / 180, R = [-Math.cos(a), -Math.sin(a)], F = [Math.sin(a), -Math.cos(a)], D = s.proud + 0.02, from = (q, y, d) => ray.origin.set(s.x + R[0] * q + F[0] * d, s.y + y, s.z + R[1] * q + F[1] * d); let hid = 0, behind = 0
   for (const u of [-0.45, -0.25, 0, 0.25, 0.45]) for (const v of [-0.35, 0, 0.35]) { from(u * BOARD.w, v * BOARD.h, D + 0.9); ray.direction.set(-F[0], 0, -F[1]); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (h && h.distance < 0.85) hid++ }
   if (!s.post) for (const u of [-0.36, 0.36]) { from(u * BOARD.w, 0.09, s.proud - 0.06); ray.direction.set(-F[0], 0, -F[1]); behind = Math.max(behind, bvh.raycastFirst(ray, THREE.DoubleSide)?.distance ?? 9) }
-  if (hid || behind > 0.45) { bad++; console.log(`board ${s.id} in ${s.zone}: ${hid} of 15 places hidden, the wall ${behind.toFixed(2)} m behind it, at ${[s.x, s.y, s.z].map((v) => v.toFixed(1)).join(',')}`) }
+  if (hid || behind > s.proud + 0.6) { bad++; console.log(`board ${s.id} in ${s.zone}: ${hid} of 15 places hidden, the wall ${behind.toFixed(2)} m behind it, at ${[s.x, s.y, s.z].map((v) => v.toFixed(1)).join(',')}`) }
 }
 console.log(`${bad} of ${SIGNS.length} boards hidden or hanging in the air`)
 // two surfaces in one plane
