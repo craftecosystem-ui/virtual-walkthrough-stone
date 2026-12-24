@@ -404,7 +404,7 @@ export class Engine {
     const c = CUBES[zone as P.ZoneId]
     const u: U = { ...this.u, uLo: { value: new V(...lo) }, uExt: { value: ext }, uCube: { value: this.black }, uCubeOn: { value: 0 }, uCubeP: { value: new V(...(c?.at ?? [0, 0, 0])) }, uBoxLo: { value: new V(...(c?.lo ?? [-1, -1, -1])) }, uBoxHi: { value: new V(...(c?.hi ?? [1, 1, 1])) } }
     if (TRIM[zone as P.ZoneId]) for (const n of ['uGoldCol', 'uSky', 'uLampCol']) u[n] = { value: (this.u[n].value as THREE.Vector3).clone() }
-    u.uGlow = { value: new THREE.Vector4() }; if (DUSK[zone as P.ZoneId]) { u.uLampCol = { value: (this.u.uLampCol.value as THREE.Vector3).clone() }; u.uTorch = { value: new THREE.Vector4() } }
+    u.uGlow = { value: new THREE.Vector4(0, 0, 0, 0) } /* told: three's own begins with a strength of 1, and stood as a flame at the world's middle, in the Sanctum */; if (DUSK[zone as P.ZoneId]) { u.uLampCol = { value: (this.u.uLampCol.value as THREE.Vector3).clone() }; u.uTorch = { value: new THREE.Vector4() } }
     this.stoneU.set(zone, u)
     return u
   }
