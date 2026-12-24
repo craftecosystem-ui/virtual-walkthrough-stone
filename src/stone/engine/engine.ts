@@ -20,7 +20,7 @@ import { get, set, type Hour, type Tier } from './state'
 import { Visitor } from './visitor'
 import { Film } from './film'
 import { Post } from './post'
-import { ahead, awaited, held, ONWARD, OUTSET, type Ring, rings, shown, SIGHT, stands, works, allowed, due, DUE, FADE } from './ahead'
+import { ahead, awaited, bound, held, ONWARD, OUTSET, type Ring, rings, shown, SIGHT, stands, works, allowed, due, DUE, FADE } from './ahead'
 import { lean, Waker } from './lean'
 import { LAMP, lampColour } from './lamps'
 import { BREAKERS, FALL_FOOT, lip, LIP_BEDS, pour } from '../world/lip'
@@ -94,6 +94,8 @@ interface Patches { first: number; n: number; box: Float32Array; from: Uint32Arr
 /** A mesh drawn in strokes: several stretches of its list of faces at once, by the way three.js draws its batches. */
 type Strokes = THREE.Mesh & { isBatchedMesh: boolean; _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array; _multiDrawCount: number; _colorsTexture: null }
 const stroked = (m: THREE.Mesh, p: Patches, like?: Strokes) => { m.userData.patches = p; Object.assign(m, { isBatchedMesh: true, _multiDrawStarts: like?._multiDrawStarts ?? new Int32Array(p.n), _multiDrawCounts: like?._multiDrawCounts ?? new Int32Array(p.n), _multiDrawCount: like?._multiDrawCount ?? 0, _colorsTexture: null }) }
+/** What the craftspeople need, brought with their room's works. */
+const MADE: Record<string, string[]> = { 'making-figure': ['/making/figure.glb', '/making/figure-drawing.webp'], 'making-inlay': ['/making/inlay.webp'] }
 const raw = (vs: string, fs: string, uniforms: U, o: THREE.ShaderMaterialParameters = {}) => new THREE.RawShaderMaterial({ vertexShader: vs, fragmentShader: LITE ? fs : fs.replace('#define LITE 1', '#define LITE 0'), uniforms, glslVersion: THREE.GLSL3, ...o })
 export const kelvin = (k: number): THREE.Color => { const t = k / 100; return new THREE.Color(1, Math.min(1, Math.max(0, (99.47 * Math.log(t) - 161.12) / 255)), t >= 66 ? 1 : Math.min(1, Math.max(0, (138.52 * Math.log(t - 10) - 305.04) / 255))).convertSRGBToLinear() }
 
@@ -836,6 +838,7 @@ export class Engine {
     for (const [id, l] of this.late) add(first, id, l.files)
     for (const l of this.lits.values()) { add(first, l.id as P.ZoneId, l.files); add(then, l.id as P.ZoneId, l.fine) }
     for (const q of this.placed.values()) { add(second, q.slot.zone, [this.urlOf(q, 'far')]); if (!this.frugal) add(then, q.slot.zone, [this.urlOf(q, 'near')]) }
+    for (const s of P.STATIONS) if (this.makers[s.id]) add(second, s.zone, MADE[s.id] ?? [])
     this.rooms.set([...[...first].map(([id, f]) => ({ id: stands(id), files: [...new Set(f)] })), ...[...second].map(([id, f]) => ({ id: works(id), files: [...new Set(f)] })), ...[...then].map(([id, f]) => ({ id, files: [...new Set(f)] }))])
   }
   /** The works that can be seen before one has gone far from the cleft. */
@@ -938,6 +941,7 @@ export class Engine {
   onSound: (cue: string) => void = () => {}
   private liveU = new Map<string, U>()
   private asked = new Set<string>()
+  private unmade = 0
   private stationUniforms(s: P.Station): U {
     let u = this.liveU.get(s.id); if (u) return u
     const th = Math.PI - (s.yaw * Math.PI) / 180, up = new V(0, 1, 0), pr = this.man.probes[s.id] ?? []
@@ -955,7 +959,7 @@ export class Engine {
         return raw(vs, S.PIECE_FS, { ...base, ...o.uniforms, uMap: { value: o.map ?? null }, uNrm: { value: o.normalMap ?? null }, uHas: { value: new THREE.Vector4(o.map ? 1 : 0, o.normalMap ? 1 : 0, 0, o.color ? 1 : 0) }, uTint: { value: new V(c.r, c.g, c.b) }, uPolish: { value: o.polish ?? 0.08 } }, { defines: o.map || o.normalMap ? { USE_UV: '' } : {} })
       },
       contact: (hx, hz) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), raw(S.CONTACT_VS, S.CONTACT_FS, {}, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); m.scale.set(hx, 1, hz); m.position.y = 0.004; m.renderOrder = 4; return m },
-      load: async (url) => (await this.loader.loadAsync(url)).scene,
+      load: async (url) => (await this.loader.parseAsync(await this.rooms.take(url), url.slice(0, url.lastIndexOf('/') + 1))).scene,
       sound: (cue) => this.onSound(cue),
     }
   }
@@ -967,14 +971,18 @@ export class Engine {
       v.root.position.set(s.x, P.STATION_TOP[s.kind], s.z); v.root.rotation.y = Math.PI - (s.yaw * Math.PI) / 180; v.root.name = 'live-' + s.id; v.root.visible = false; v.root.updateMatrixWorld(true)
       await this.gl.compileAsync(v.root, this.camera, this.scene).catch(() => {}); if (this.dead) return v.dispose()
       this.scene.add(v.root); this.live.set(s.id, v)
-    } catch (e) { console.warn('[stone] demonstration failed', s.id, e) }
+    } catch (e) { this.unmade++; console.warn('[stone] demonstration failed', s.id, e) }
   }
   private liveStep(dt: number, zone: P.ZoneId) {
-    const e = this.camera.position, sees = this.seen(zone)
+    const e = this.camera.position, sees = this.seen(zone), look = this.camera.getWorldDirection(this.lo), to = new Map<P.ZoneId, boolean>(), on = (z: P.ZoneId) => { let k = to.get(z); if (k === undefined) to.set(z, (k = !this.film.aerial && bound(e, look, z, P.LAYOUT.doors))); return k }
     for (const s of P.STATIONS) {
       if (!this.makers[s.id]) continue
       const d = Math.hypot(s.x - e.x, s.z - e.z), v = this.live.get(s.id)
-      if (!v) { if (!this.asked.has(s.id) && this.busy < 2 && d < 48 && sees.includes(s.zone) && !this.film.aerial) void this.bring(s); continue }
+      if (!v) { // chosen on the map, all of them at once; on the way to their door one after another, so that no step falters; else when the room is near and nothing else is on its way
+        if (this.asked.has(s.id)) continue
+        if (this.flight === s.zone || zone === s.zone) void this.bring(s); else if ((on(s.zone) || (this.busy < 2 && d < 48 && sees.includes(s.zone))) && !this.film.aerial && this.asked.size === this.live.size + this.unmade) void this.bring(s)
+        continue
+      }
       const u = this.liveU.get(s.id)!, k = 2.3 / this.expoAt(s.zone), col = kelvin(4000); (u.uKey.value as THREE.Vector3).set(col.r, col.g, col.b).multiplyScalar(k); (u.uRim.value as THREE.Vector3).set(0.55, 0.72, 1).multiplyScalar(k * 0.2)
       if (v.root.visible) v.update(d < 30 ? dt : 0)
     }
