@@ -733,7 +733,7 @@ jobs:
     name: looks round, ${{ matrix.share }}
     runs-on: ${{ matrix.on }}
     timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { on: "${{ fromJSON(contains(github.ref_name, 'water') && !contains(github.ref_name, 'mac') && '[\"ubuntu-latest\"]' || '[\"macos-15\"]') }}", share: "${{ fromJSON(contains(github.ref_name, 'mac') && '[\"1/2\",\"2/2\"]' || contains(github.ref_name, 'try') && '[\"100/400\"]' || '[\"1/10\",\"2/10\",\"3/10\",\"4/10\",\"5/10\",\"6/10\",\"7/10\",\"8/10\",\"9/10\",\"10/10\"]') }}" } }
+    strategy: { fail-fast: false, matrix: { on: "${{ fromJSON(contains(github.ref_name, 'water') && !contains(github.ref_name, 'mac') && '[\"ubuntu-latest\"]' || '[\"macos-15\"]') }}", share: "${{ fromJSON(contains(github.ref_name, 'join') && '["1/1"]' || contains(github.ref_name, 'mac') && '[\"1/2\",\"2/2\"]' || contains(github.ref_name, 'try') && '[\"100/400\"]' || '[\"1/10\",\"2/10\",\"3/10\",\"4/10\",\"5/10\",\"6/10\",\"7/10\",\"8/10\",\"9/10\",\"10/10\"]') }}" } }
     env: { LOAD_MS: '1500000', SOFT: "${{ matrix.on == 'ubuntu-latest' && '1' || '' }}", ONLY: "${{ contains(github.ref_name, 'water') && 'water' || '' }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -745,7 +745,9 @@ jobs:
       - run: echo "PART=$(echo '${{ matrix.share }}' | cut -d/ -f1)" >> "$GITHUB_ENV"
       - if: matrix.on == 'macos-15'
         run: echo "CHROME_PATH=/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" >> "$GITHUB_ENV"
-      - run: npx tsx scripts/look/sees.mjs "out/sees-$PART.json" ${{ matrix.share }}
+      # "join": nothing is looked from anew; the table is made of the looks that are there, with whatever is seen round a pool counted as mirrored in it
+      - if: ${{ !contains(github.ref_name, 'join') }}
+        run: npx tsx scripts/look/sees.mjs "out/sees-$PART.json" ${{ matrix.share }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'sees-${{ matrix.on }}-${{ env.PART }}', path: out, if-no-files-found: ignore, retention-days: 7 }
@@ -770,7 +772,8 @@ jobs:
           gh run download "$run" --pattern 'sees-macos*' -D looks/floors
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { name: bare, path: public/world }
-      - run: npx tsx scripts/look/sees.mjs --table looks public/world && mkdir sight && cp public/world/sight.bin public/world/manifest.json sight/
+      - env: { WATER: "${{ contains(github.ref_name, 'join') && 'wide' || '' }}" }
+        run: npx tsx scripts/look/sees.mjs --table looks public/world && mkdir sight && cp public/world/sight.bin public/world/manifest.json sight/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: sight, path: sight, retention-days: 14 }
       # what is fetched, and how long anybody waits, by this table; the bare stone weighs nothing like the finished rooms
