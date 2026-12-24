@@ -70,7 +70,7 @@ export async function stones({ skin = true } = {}) {
     // points that lie together and face one way are one point: they share one light, and no tile shows
     for (const p of q) { const key = [...p.map((v) => Math.round(v * 200)), ...n.map((v) => Math.round((v / l) * 20)), m].join(); let v = seen.get(key); if (v === undefined) { v = c.verts; seen.set(key, v); c.p.push(...p); c.n.push(...n.map((x) => x / l)); c.m.push(m) } c.i.push(v) }
   }
-  if (skin) mountain(Z.terrain, hide)
+  if (skin) { if (globalThis.TRACE_STONE) (Z.terrain.from ??= []).push([Z.terrain.i.length, ["the mountain's skin"]]); mountain(Z.terrain, hide) }
   for (const z of PLACES) if (!Z[z]?.verts) throw new Error(`no stone for ${z}`) // a room must never be left out in silence
   Z.towerTop ??= P.MONO.h
   return placed(Z)

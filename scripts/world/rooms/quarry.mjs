@@ -2,6 +2,7 @@
  * The Quarry: where the stone of the palace came from, left as it was on the last day. The walls stop where the last blocks came off, the rock over them goes up in benches with wedge holes
  * along their edges; on the floor stand the blocks that were cut and never fetched, and in the western wall a dancer waits, half out of the rock.
  */
+import { outline } from '../../../src/stone/world/outline.ts'
 import * as P from '../../../src/stone/world/plan.ts'
 import { bent } from '../kit/curved.mjs'
 import { court, rock } from '../kit/open.mjs'
@@ -27,17 +28,18 @@ export function carve(Z) {
     const own = []; if (s.bow) own.push([s.l * 0.5 - 1.75, 0.5, s.l * 0.5 + 1.75, 5.15]) // where the dancer stands
     // the long side is only a wall between two rooms: nothing deep there
     const thin = doors.some((d) => (d.a === 'workshop' || d.b === 'workshop') && holes.some((h) => h[3] === d.h && h[2] - h[0] < 2.95)), deep = thin ? 0.4 : 0.85, most = thin ? 0.5 : 1.0
-    quarried(f, -0.02, 0, s.l + 0.02, 5.42, { ...rough, deep, most, seed: 11 + k * 17, holes: [...holes, ...own], still: [true, true] })
+    quarried(f, -0.02, 0, s.l + 0.02, 5.24, { ...rough, deep, most, seed: 11 + k * 17, holes: [...holes, ...own], still: [true, true] })
     for (const h of holes) new Face(c, S(s), { mat: sandstone, marks: 0 }).sweep([[h[0], 0], [h[0], h[3]], [h[2], h[3]], [h[2], 0]], worn([[0.004, -0.45], [0, 0.03], [0.03, 0.05], [0.18, 0.05], [0.2, 0.02], [0.22, -0.45]], 0.014))
     if (own.length) dancer(c, s, own[0]); wedged(c, S(s), 0.02, s.l - 0.02, 5.42, { mat: sandstone, seed: k * 7, back: 0.05, band: 0.2 })
     // chips where the hammer has been, and stones that rolled to the foot of the wall
     chips(c, Math.round(s.l * 9), (u, v) => { const a = u * s.l; if (holes.some((h) => a > h[0] - 0.4 && a < h[2] + 0.4)) return null; const [x, z] = s.at(a, 0.04 + 0.75 * v * v); return [x, 0, z] }, sandstone, k * 31, 0.1)
     for (let q = 0; q < s.l / 4; q++) { const a = s.l * hash(k * 7 + q * 3.1), r = 0.1 + 0.13 * hash(q * 5.3 + k); if (holes.some((h) => a > h[0] - 0.9 && a < h[2] + 0.9)) continue; const [x, z] = s.at(a, 0.16 + 0.1 * hash(q)); boulder(c, x, r * 0.35, z, [r * 1.4, r * 0.8, r], k * 9 + q, sandstone) }
   }
+  const shop = outline(P.LAYOUT.rooms.find((r) => r.id === 'workshop').shape), wall = (s) => { const [x, z] = W.place(s); return -shop.depth(x, z) < 1.7 } // on the long side the Workshop's own cut wall is not a metre and a half away
   /* over it the benches: the ledges of the plan with their wedge holes, blocks still lying on them, and the faces between as the mountain broke */
-  rock(c, W, { zone: 'quarry', from: 5.4, seed: 47, wild: () => 0.6, thick: [0.7, 2.2], mat: ashlar })
+  rock(c, W, { zone: 'quarry', from: 5.4, sole: () => 0.14, limit: (s, y) => (y < 17 && wall(s) ? 0.4 : y < 21 && wall(s) ? 0.4 + (y - 17) * 0.4 : 9), seed: 47, wild: () => 0.6, thick: [0.7, 2.2], mat: ashlar })
   // where a block came out just under the rim, the rock over it hangs free: its underside
-  for (const g of W.way.legs) { const n = Math.max(1, Math.round(g.l / 1.2)), q = (t, d) => { const [x, z] = [g.a[0] + g.T[0] * t + g.F[0] * d, g.a[1] + g.T[1] * t + g.F[1] * d]; return [x, 5.385, z] }; bent(c, (u, v) => q(g.l * u, 0.03 - 1.15 * v), n, 1, sandstone, q(g.l / 2, 0).map((v, k) => (k === 1 ? 0 : v)), { orn: (i, j) => [((g.s + (g.l * i) / n) / 6.4) % 1, 0.1 + 0.18 * j, 15, 1] }) }
+  for (const g of W.way.legs) { const n = Math.max(1, Math.round(g.l / 1.2)), q = (t, d) => { const [x, z] = [g.a[0] + g.T[0] * t + g.F[0] * d, g.a[1] + g.T[1] * t + g.F[1] * d]; return [x, 5.222, z] }; const under = (t, v) => { let d = 1.15 * v; while (d > 0.05) { const [x, , z] = q(t, -d); if (shop.depth(x, z) < -0.76) break; d -= 0.05 } return q(t, -d) } /* not into the Workshop's cut wall */; bent(c, (u, v) => under(g.l * u, v), n, 1, sandstone, q(g.l / 2, 0).map((v, k) => (k === 1 ? 0 : v)), { orn: (i, j) => [((g.s + (g.l * i) / n) / 6.4) % 1, 0.1 + 0.18 * j, 15, 1] }) }
   for (const b of P.BENCHED.filter((q) => q.zone === 'quarry')) { const [a, a1, k1, c1, c0, k] = b.p, below = P.BENCHED.filter((q) => q.zone === 'quarry' && q.from < b.from).at(-1), front = below ? [below.p[1], below.p[2], below.p[3]] : [a, k, c0], behind = [a1, k1, c1]
     for (const i of [0, 1]) { const p = [front[i], front[i + 1], behind[i + 1], behind[i]];
       const l = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]), w = Math.hypot(p[2][0] - p[1][0], p[2][1] - p[1][1]), n = Math.floor(l / 3.4); for (let j = 0; j < n; j++) { const e = (j + 0.3 + 0.4 * hash(j * 3 + b.from)) / n, m = [0, 1].map((q) => (p[0][q] + (p[1][q] - p[0][q]) * e) * 0.52 + (p[3][q] + (p[2][q] - p[3][q]) * e) * 0.48), r = Math.min(0.42, w * 0.26); if (hash(j * 7.7 + b.from + i) < 0.45) continue; block(c, m[0], b.from, m[1], 0.5 + 0.5 * hash(j * 5 + i), 0.45 + 0.5 * hash(j * 9 + i), r, -Math.atan2(p[1][1] - p[0][1], p[1][0] - p[0][0]) + 0.1 * (hash(j) - 0.5), sandstone, j * 3 + i + 1, { sheet: 15 }) } } }

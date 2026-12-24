@@ -33,11 +33,11 @@ export function quarried(f, a0, b0, a1, b1, { lift = 1.5, long = 3.4, deep = 0.2
     f.c.patch((_, __, i, j) => f.S(us[i], vs[j0 + j], D(us[i], vs[j0 + j])), us.length - 1, j1 - j0, mat, { flip, orn: (i, j) => [us[i] / TILE[15][0] + t * 3, Math.min(0.998, Math.max(0.002, v0 + (vs[j0 + j] - bs[r]) / TILE[15][1])), broken ? 15 : 14, flip ? -1 : 1], skip: (i, j) => open(i, j0 + j) })
   }
 }
-/** The edge of a bench with the halves of the wedge holes along it. path along the edge on the surface of its face (front: d proud, b up), top at b; the bench goes `back` metres in. */
-export function wedged(c, S, a0, a1, b, { mat = basalt, every = 0.21, tall = 0.17, bite = 0.05, wide = 0.085, seed = 0, band = 0.2, back = 0.2 } = {}) {
+/** The edge of a bench with the halves of the wedge holes along it. path along the edge on the surface of its face (front: d proud, b up), top at b; the bench goes `back` metres in; mitre: it meets another one at either end. */
+export function wedged(c, S, a0, a1, b, { mat = basalt, every = 0.21, tall = 0.17, bite = 0.05, wide = 0.085, seed = 0, band = 0.2, back = 0.2, mitre = false } = {}) {
   const cols = [[a0, 0]]; let a = a0 + 0.12, k = 0; while (a + wide < a1 - 0.05) { if (hash(seed + Math.floor(k / 7) * 3.1) > 0.3) cols.push([a, 0], [a + wide * 0.2, 1], [a + wide * 0.8, 1], [a + wide, 0]); a += every * (0.92 + 0.16 * hash(k + seed)); k++ } cols.push([a1, 0]); const n = cols.length - 1, r = 0.014
   const face = [[-band, 0], [-tall, 0], [-tall + 0.012, 1], [-r, 1], [0, 1]], at = (i, up, q, inn) => { const [x, o] = cols[i]; return S(x, b + up, -(o * q * bite) - inn) }
-  c.patch((_, __, i, j) => at(i, face[j][0], face[j][1], j === 4 ? r : 0), n, 4, mat, { flat: true, flip: turned(S, a0, b) }); c.patch((_, __, i, j) => (j === 0 ? at(i, 0, 1, r) : S(cols[i][0], b, -back)), n, 1, mat, { flip: turned(S, a0, b) })
+  c.patch((_, __, i, j) => at(i, face[j][0], face[j][1], j === 4 ? r : 0), n, 4, mat, { flat: true, flip: turned(S, a0, b) }); c.patch((_, __, i, j) => (j === 0 ? at(i, 0, 1, r) : S(mitre ? Math.max(a0 + back, Math.min(a1 - back, cols[i][0])) : cols[i][0], b, -back)), n, 1, mat, { flip: turned(S, a0, b) })
 }
 const turned = (S, a, b) => { const o = S(a, b, 0), A = S(a + 0.1, b, 0), B = S(a, b + 0.1, 0), D = S(a, b, 0.1), u = A.map((v, k) => v - o[k]), v = B.map((x, k) => x - o[k]), w = D.map((x, k) => x - o[k]); return (u[1] * v[2] - u[2] * v[1]) * w[0] + (u[2] * v[0] - u[0] * v[2]) * w[1] + (u[0] * v[1] - u[1] * v[0]) * w[2] < 0 }
 /** A rough block on the ground: split on some sides, a row of wedge holes along its top. x, z: middle, w, d: half its length and depth, a: its turn. */
@@ -53,10 +53,14 @@ export function block(c, x, y, z, w, h, d, a, mat = basalt, seed = 1, { broken =
   }
   const orn = (l, g, nu, nv, k) => (sheet ? (i, j) => [seed * 0.31 + k * 0.23 + (l * i) / nu / 6.4, 0.01 + ((seed * 0.37) % 0.45) + (g * j) / nv / 6.4, sheet, 1] : null)
   sides.forEach(([p, q], k) => {
-    const l = Math.hypot(q[0] - p[0], q[1] - p[1]), t = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], o = [-t[1], t[0]], S = (u, b, m) => { const [lp, lq, lb] = warp(p[0] + t[0] * u + o[0] * m, p[1] + t[1] * u + o[1] * m, b), r = put(lp, lq); return [r[0], low(r[0], y + lb, r[1]), r[1]] }, holes = k === (seed & 3) || hash(seed + k) > 0.6, top = holes ? h - 0.2 : h - e, nu = Math.max(3, Math.round(l / 0.13)), nv = Math.max(3, Math.round(h / 0.13))
-    c.patch((u, v) => S(l * u, top * v, -(wild ? 0.16 : 0.09) * Math.min(1, u / 0.12, (1 - u) / 0.12, v / 0.12, (1 - v) / 0.12) * split(u * l, v * h, seed + k, 0.4)), nu, nv, mat, { flip: turned(S, 0, 0), orn: orn(l, top, nu, nv, k) })
-    if (holes) wedged(c, S, 0, l, h, { mat, seed: seed + k, back: 0.12 }); else { c.patch((u, v) => S(l * u, top + e * v, -e * v), nu, 1, mat, { flip: turned(S, 0, 0) }); c.patch((u, v) => S(l * u, h, -e - (0.12 - e) * v), nu, 1, mat, { flip: turned(S, 0, 0) }) }
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]), t = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], o = [-t[1], t[0]], S = (u, b, m) => { const [lp, lq, lb] = warp(p[0] + t[0] * u + o[0] * m, p[1] + t[1] * u + o[1] * m, b), r = put(lp, lq); return [r[0], low(r[0], y + lb, r[1]), r[1]] }, holes = k === (seed & 3) || hash(seed + k) > 0.6, low0 = h - 0.2, top = holes ? low0 : h - e, nu = Math.max(3, Math.round(l / 0.13)), nv = Math.max(3, Math.round(h / 0.13))
+    // two sides share the heights of their points, so that they meet in one line at the corner; under a row of wedge holes the face goes on a finger's breadth behind it
+    const rows = [...Array(nv + 1)].map((_, j) => (low0 * j) / nv).concat(holes ? [low0 + 0.028] : [h - 0.17, h - 0.158, h - e]), paint = sheet ? (i, j) => [seed * 0.31 + k * 0.23 + (l * i) / nu / 6.4, 0.01 + ((seed * 0.37) % 0.45) + rows[j] / 6.4, sheet, 1] : null
+    c.patch((u, _, i, j) => { const v = rows[j] / top; return v > 1.001 ? S(l * u, rows[j], -0.045 * Math.min(1, i, nu - i)) : S(l * u, rows[j], -(wild ? 0.16 : 0.09) * Math.max(0, Math.min(1, u / 0.12, (1 - u) / 0.12, v / 0.12, (1 - v) / 0.12)) * split(u * l, v * h, seed + k, 0.4)) }, nu, rows.length - 1, mat, { flip: turned(S, 0, 0), orn: paint })
+    const inn = (u, m) => m + (l - 2 * m) * u; if (holes) wedged(c, S, 0, l, h, { mat, seed: seed + k, back: 0.12, mitre: true }); else { c.patch((u, v) => S(inn(u, e * v), top + e * v, -e * v), nu, 1, mat, { flip: turned(S, 0, 0) }); c.patch((u, v) => { const m = e + (0.12 - e) * v; return S(inn(u, m), h, -m) }, nu, 1, mat, { flip: turned(S, 0, 0) }) }
   })
+  // one that lies on a ledge is seen from below
+  if (y > 0.05) c.patch((u, v) => { const [lp, lq] = warp((1 - u * 2) * w, (1 - v * 2) * d, 0), p = put(lp, lq); return [p[0], y, p[1]] }, Math.max(3, Math.round((2 * w) / 0.13)), Math.max(3, Math.round((2 * d) / 0.13)), mat)
   const mu = Math.max(3, Math.round(w / 0.16)), mv = Math.max(3, Math.round(d / 0.16)); c.patch((u, v) => { const [lp, lq, lb] = warp((u * 2 - 1) * (w - 0.1), (1 - v * 2) * (d - 0.1), h), p = put(lp, lq); return [p[0], low(p[0], y + lb - 0.05 * split(u * w * 2, v * d * 2, seed, 0.4) * Math.min(1, u * 6, (1 - u) * 6, v * 6, (1 - v) * 6), p[1]), p[1]] }, mu, mv, mat, { orn: orn(2 * w, 2 * d, mu, mv, 5) })
 }
 /**
