@@ -609,8 +609,8 @@ export class Engine {
       const { path, add, arc } = road(), wide: number[] = [], as = (h: number) => { while (wide.length < path.length) wide.push(h) }
       add(FALL_FOOT + 0.1, -0.05); as(1.3); add(zc - P.WELL.pit - 0.4, 0.03); as(1)
       noses.forEach(([z0, h], t) => {
-        const last = t === P.WELL.tiers - 1, z = z0 + (Math.abs(x) / 1.3) * h; add(z - 1.1, -t * 3 + 0.05); as(last ? 1 : Math.max(0.5, h * 1.3)); add(z, -t * 3 + 0.05); as(h)
-        arc(z + 0.1, -t * 3, last ? F.foot : -(t + 1) * 3 + 0.02, last ? 0.45 : 0.8, 8); as(h * 1.1); if (!last) { add(z + 1.5, -(t + 1) * 3 + 0.05); as(0.8) }
+        const last = t === P.WELL.tiers - 1, z = z0 + (Math.abs(x) / 1.3) * h; add(z - (last ? 0.4 : 1.1), -t * 3 + 0.05); as(last ? 1 : Math.max(0.5, h * 1.3)); add(z, -t * 3 + 0.05); as(h)
+        arc(z + 0.1, -t * 3, last ? F.foot : -(t + 1) * 3 + 0.02, last ? 0.45 : 0.8, 8); as(h * 1.1); if (!last) { add(z + 1.5, -(t + 1) * 3 + 0.05); as(Math.min(0.8, h * 1.9)) }
       })
       return path.map(([a, b, c, d], k): Way[number] => [a, b, c, d, wide[k]!])
     }
