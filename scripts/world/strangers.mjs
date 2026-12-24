@@ -1,6 +1,6 @@
 /**
  * Stone of one room over the floor of another: a bench or a margin that was drawn on past its own room's wall stands knee-high in the room next door.
- * Looks straight up from every place one can walk on, as far as a head reaches. Used by check.mjs and by tests/unit/stone-strangers.test.ts.
+ * Looks straight up from every place of every floor, as far as a head reaches. Used by check.mjs and by tests/unit/stone-strangers.test.ts.
  */
 import * as THREE from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
@@ -8,12 +8,16 @@ import * as P from '../../src/stone/world/plan.ts'
 
 /** From a step's height over the floor to over the head. */
 export const FROM = 0.2, TO = 2.2
-/** Every place one can walk on whose neighbours a stride away all belong to the same room: in a doorway the two rooms' stones meet. [x, floor, z, room] */
-export function inside(step = 0.4, round = 0.5) {
-  const out = []
-  for (let x = Math.floor(P.REACH.x0) + 0.013; x <= P.REACH.x1; x += step) for (let z = Math.floor(P.REACH.z0) + 0.017; z <= P.REACH.z1; z += step) for (const y of P.floorsAt(x, z)) if (P.MUSEUM.walkable(x, z, y)) {
-    const zone = P.zoneAt(x, z, y + 1); if ([[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => P.MUSEUM.walkable(x + a * round, z + b * round, y) && P.zoneAt(x + a * round, z + b * round, y + 1) === zone)) out.push([x, y, z, zone])
-  }
+/** As near a wall as one can walk; how far behind a room's wall still counts as its own, for its rock steps back in places; and how far any other room's stone may reach out behind its own. */
+const PAD = 0.45, BEHIND = 1, OWN = 0.6
+/** Every place within a room's own outline, whether something stands there or not, and those just behind its walls that belong to no other room; not the doorways, where the stones of two rooms meet. [x, floor, z, room] */
+export function inside(step = 0.4) {
+  const out = [], rooms = P.MUSEUM.spaces.filter((s) => s.kind === 'room'), others = P.MUSEUM.spaces.filter((s) => s.kind !== 'room')
+  for (const r of rooms) { const { x0, z0, x1, z1 } = r.out.box; if ((x1 - x0) * (z1 - z0) > 40000) continue // the open mountain
+    for (let x = Math.max(x0 - BEHIND, P.REACH.x0) + 0.013; x <= Math.min(x1 + BEHIND, P.REACH.x1); x += step) for (let z = Math.max(z0 - BEHIND, P.REACH.z0) + 0.017; z <= Math.min(z1 + BEHIND, P.REACH.z1); z += step) if (r.out.holds(x, z, -BEHIND)) for (const y of r.floors(x, z)) {
+      if (others.some((s) => s.out.holds(x, z, -0.3) && s.floors(x, z).some((v) => Math.abs(v - y) < TO))) continue
+      if (r.out.holds(x, z, Math.max(PAD, r.pad)) ? P.zoneAt(x, z, y + 1) === r.zone : !rooms.some((s) => s !== r && s.out.holds(x, z, -OWN) && s.floors(x, z).some((v) => Math.abs(v - y) < TO))) out.push([x, y, z, r.zone])
+    } }
   return out
 }
 /** chunks: { name: { p, i, from? } }; spots as `inside` gives them; rooms: the names that are rooms, all others (water, plants, the land) belong everywhere. Returns [{ zone, of, n, low, high, at }], the most places first. */
