@@ -47,6 +47,7 @@ test('every flame of the two galleries has its bowl, and every ring of flames it
   }
 })
 test('the oil bowls of the Morning court stand on stone, out of the way, clear of what is carved and of each other', async () => {
+  // @ts-expect-error a script without types
   const { carve } = (await import('../../scripts/world/rooms/dawn.mjs')) as { carve: (Z: object) => void }, Z = cut(); carve(Z); const c = Z.dawn, off: string[] = []
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(c.p, 3)); g.setIndex(c.i); const bvh = new MeshBVH(g, { indirect: true }), ray = new THREE.Ray()
   for (const [k, [x, y, z]] of P.DAWN_BOWLS.entries()) {
