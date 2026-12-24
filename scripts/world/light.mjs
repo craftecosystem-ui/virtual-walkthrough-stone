@@ -1,7 +1,7 @@
 /**
  * Lights one room after another point by point: public/world/<room>* and their entries in manifest.json. Runs after bake.mjs, which lights every room at the
  * corners of its stone: that light shines in from the other rooms here, so rooms can be made in any order and on different machines.
- *   npx tsx scripts/world/light.mjs hall [star …] [--texel 7] [--rays 192]        needs python (numpy, scipy, pillow) and Khronos' ktx on the path
+ *   npx tsx scripts/world/light.mjs hall [star …] [--texel 7] [--rays 384]        needs python (numpy, scipy, pillow) and Khronos' ktx on the path
  *   … --rays 0        no light is worked out: the map is filled from the stone's corners, to see in a minute how a room is laid out and what it will weigh
  *   npx tsx scripts/world/light.mjs --weigh [room …]        no light and no files: what every room of the plan will weigh, from its layout
  *   npx tsx scripts/world/light.mjs [room …] --plan 75        which machine bakes what, none for longer than so many minutes (for light.yml)
@@ -30,8 +30,8 @@ import { clean } from './soot.mjs'
 import { TURNS, turned } from './turns.mjs'
 import * as P from '../../src/stone/world/plan.ts'
 
-/** Minutes of looking round for a million points of each room, 192 looks from each, on a machine of four threads: measured on a fortieth of every room. A room not named takes 100. */
-const COST = {}
+/** Minutes of looking round for a million points of each room, 192 looks from each, on a machine of four threads: measured on a fortieth of every room. A room not named takes 6. */
+const COST = { star: 8, lotus: 8, hall: 6 }
 const CH = 13, OUTS = 20, FR = 128, AIR = 0.02 // 13: open sky, then sky, day, evening, lamps in three colours; and near stone, clear distance, two leanings of two
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l) }
 
@@ -77,7 +77,7 @@ if (!isMainThread) {
   parentPort.on('message', ({ job, a, b, pass }) => { if (!job) process.exit(0); jobs[job](a, b, pass); parentPort.postMessage(0) }); parentPort.postMessage(0)
 } else {
   const { NodeIO } = await import('@gltf-transform/core'), { ALL_EXTENSIONS } = await import('@gltf-transform/extensions'), { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } = await import('meshoptimizer'), sharp = (await import('sharp')).default
-  const argv = process.argv.slice(2), arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? Number(argv[i + 1]) : d }, asked = argv.slice(0, (argv.findIndex((a) => a.startsWith('--')) + 1 || argv.length + 1) - 1), word = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null }, slice = word('--slice')?.split('/').map(Number), join = word('--join'), texel = arg('--texel', 7) / 100, rays = arg('--rays', 192), t0 = Date.now(), said = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(5)} s  ${s}`)
+  const argv = process.argv.slice(2), arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? Number(argv[i + 1]) : d }, asked = argv.slice(0, (argv.findIndex((a) => a.startsWith('--')) + 1 || argv.length + 1) - 1), word = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null }, slice = word('--slice')?.split('/').map(Number), join = word('--join'), texel = arg('--texel', 7) / 100, rays = arg('--rays', 384), t0 = Date.now(), said = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(5)} s  ${s}`)
   const OUT = path.resolve(import.meta.dirname, '../../public/world'), TMP = path.resolve(import.meta.dirname, '../out/relief'), MAN = path.join(OUT, 'manifest.json'), man = JSON.parse(fs.readFileSync(MAN, 'utf8')); fs.mkdirSync(TMP, { recursive: true })
   if (argv[0] === '--gather') { gather(argv.slice(1)); process.exit(0) }
   const { ALBEDO } = await import('./geometry.mjs'), { chunksOf, repeatsOf, standIn, stones } = await import('./stones.mjs'), { charted } = await import('./charts.mjs'), { drawn, MARKS, SLAB, swung } = await import('./pillar.mjs'), px = (m) => Math.max(2, Math.ceil(m / texel) + 1), up4 = (x) => (x + 3) & ~3
@@ -95,7 +95,7 @@ if (!isMainThread) {
   }
   if (argv.includes('--plan')) { // who bakes what: every room alone, the heavy ones in slices, none longer than so many minutes
     const most = arg('--plan', 75), rooms = asked.length ? asked : ROOMS, points = [], joins = []; let all = 0
-    for (const k of rooms) { const c = charted(cast[k], levels(k)), n = c.map.charts.reduce((n, [a, b]) => n + px(a) * px(b), 0) + repeatsOf(cast, k).reduce((n, r) => n + r.standing.length * px(r.chart.w) * px(r.chart.h), 0), own = (n / 1e6) * (COST[k] ?? 100) * (rays / 192), fixed = 8 + (c.i.length / 3e6) * 5, of = Math.max(1, Math.ceil(own / Math.max(20, most - fixed)))
+    for (const k of rooms) { const c = charted(cast[k], levels(k)), n = c.map.charts.reduce((n, [a, b]) => n + px(a) * px(b), 0) + repeatsOf(cast, k).reduce((n, r) => n + r.standing.length * px(r.chart.w) * px(r.chart.h), 0), own = (n / 1e6) * (COST[k] ?? 6) * (rays / 192), fixed = 10 + (c.i.length / 3e6) * 6, of = Math.max(1, Math.ceil(own / Math.max(20, most - fixed)))
       for (let q = 1; q <= of; q++) points.push({ room: k, slice: of > 1 ? `${q}/${of}` : '' }); if (of > 1) joins.push(k); all += own + fixed * of; console.error(`${k.padEnd(9)} ${(n / 1e6).toFixed(2).padStart(6)} million points, ${own.toFixed(0).padStart(4)} min of looking round, ${of} slice${of > 1 ? 's' : ''} of ${(own / of + fixed).toFixed(0)} min`) }
     console.error(`${points.length} machines, ${(all / 60).toFixed(1)} hours in all`); console.log(JSON.stringify({ points, joins })); process.exit(0)
   }
