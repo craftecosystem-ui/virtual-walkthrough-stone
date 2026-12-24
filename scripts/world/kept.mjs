@@ -1,6 +1,6 @@
 /**
  * Which rooms keep the light they were given in an earlier bake? A room's light is a matter of its own stone, of the stone it can see, and of the light that falls on that stone. So it is kept when
- * all of these are as they were: the fingerprint of the room and of every room that can be seen from it, the way of baking and the lamps, and, within one in a hundred, the light at the corners
+ * all of these are as they were: the mountain's skin, the fingerprint of the room and of every room that can be seen from it, the way of baking and the lamps, and, within one in a hundred, the light at the corners
  * of all those rooms, which is worked out anew for the whole mountain each time. By the last one a change further off is noticed too, when it matters.
  *   npx tsx scripts/world/kept.mjs <manifest of the new corners> <folder with the earlier part-…> '<the plan of light.mjs --plan>'        prints { points, joins, kept }
  */
@@ -20,6 +20,8 @@ export function stale(room, was, now, made = way()) {
   if (!was?.rooms?.[room] || !was.stone || !was.light) return 'it has no light to keep'
   if (was.made !== made) return 'light is worked out in another way'
   if (JSON.stringify(was.albedo) !== JSON.stringify(now.albedo)) return 'stone is of another shade'
+  // the mountain's skin says for every room which looks end in rock and which in the sky: when it is another anywhere, all rooms are lit again
+  if (!now.stone.terrain || was.stone.terrain !== now.stone.terrain) return "the mountain's skin has changed"
   for (const k of around(room)) if (was.stone[k] !== now.stone[k]) return `the stone of ${k} has changed`
   for (const k of around(room)) { const a = was.light[k], b = now.light[k]; if (!a && !b) continue; if (!a || !b) return `${k} had no light`; const top = Math.max(...a.map(Math.abs)); for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 0.01 * Math.max(Math.abs(a[i]), 0.02 * top)) return `the light in ${k} has changed, ${a[i]} to ${b[i]}` }
   return ''
