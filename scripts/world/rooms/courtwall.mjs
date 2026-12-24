@@ -6,14 +6,14 @@ import { FACES } from '../../../src/stone/world/atlas.ts'
 import { outline } from '../../../src/stone/world/outline.ts'
 import * as P from '../../../src/stone/world/plan.ts'
 
-import { Face, bracket, finer, pilaster, shrineNiche, shut, sunk } from '../kit/face.mjs'
+import { Face, bracket, finer, pilaster, shrineNiche, shut, sunk, trellis } from '../kit/face.mjs'
 import { chhatri } from '../kit/balconies.mjs'
 import { cusp } from '../kit/arches.mjs'
 import { boulder } from './rim.mjs'
 import { floor } from '../kit/floors.mjs'
 import { lotus, pillar } from '../kit/pillars.mjs'
 import { round, run, Way, worn } from '../kit/lines.mjs'
-import { SEATED, STANDING_ONES, STORIES, figure, heightOf, vine } from '../kit/scans.mjs'
+import { SEATED, STANDING_ONES, STORIES, figure, heightOf } from '../kit/scans.mjs'
 import { ashlar, paving, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
 
@@ -46,7 +46,7 @@ export function walls(c, H) {
   const around = (y0, y1, line, o = {}) => { for (const [a, b] of stretches(y0, y1)) run(c, ring, line, { from: a, to: b, ...o }) }
   const S = RISE
   /* ---- foot: a plinth; elephants; over them horses led by grooms, bulls and lions between; a narrow row of geese; a lip. On either side of the court they walk towards the tower's bridge */
-  const plain = (pts) => worn(pts, 0.008, 2), rows = [[[0, -0.03], [0.17, -0.03], [0.17, 0.115], [0.12, 0.135], [0.12, 0.15], [0.05, 0.155]], [[0.05, 0.495], [0.105, 0.5], [0.105, 0.522], [0.045, 0.53]], [[0.045, 0.79], [0.09, 0.795], [0.09, 0.812], [0.05, 0.82]], [[0.05, 0.945], [0.13, 0.955], [0.13, 0.995], [0, 1.02]]], BACK = -0.05
+  const plain = (pts) => worn(pts, 0.008, 2), rows = [[[0, -0.03], [0.17, -0.03], [0.17, 0.115], [0.12, 0.135], [0.12, 0.15], [0.05, 0.155]], [[0.05, 0.495], [0.105, 0.5], [0.105, 0.522], [0.045, 0.53]], [[0.045, 0.79], [0.09, 0.795], [0.09, 0.808], [0.064, 0.82]], [[0.064, 0.945], [0.082, 0.95], [0.082, 0.985], [0, 1.02]]], BACK = -0.05
   const TUSKERS = [...Array(12).keys()].map((k) => `tusker-${k}`), OLD = [0, 1, 2, 3].map((k) => `angkor-${k}`), RIDERS = [...Array(12).keys()].map((k) => `rider-${k}`), WILD = [0, 1, 2, 3].flatMap((k) => [`bull-${k}`, `lion-${k}`]), wide = (n, tall) => { const { w, h } = heightOf(n); return (w * tall) / h }
   /** Who walks along `long` metres: of many orders drawn by lot the one that leaves the least bare stone. Nobody comes again before `rest` others have passed; every third or fourth is one of `odd`. */
   const train = (long, tall, most, odd, rest, seed, last) => {
@@ -62,13 +62,13 @@ export function walls(c, H) {
     const a = Math.max(A, g.s), b = Math.min(B, g.s + g.l); if (b - a < 0.002) continue; const ends = [a === A, b === B], mirror = g.s > ring.legs[14].s && g.s < ring.legs[31].s - 1
     for (const [j, l] of rows.entries()) run(c, ring, plain(l), { from: a, to: b, step: 1.2, rough: j ? 0.004 : 0.01, seed: 1 + j, ends, back: BACK })
     for (const [y, d, most, odd, rest, last, thin] of [[EL, 0.05, TUSKERS, OLD, 6, 'a', 0.007], [HO, 0.045, RIDERS, WILD, 7, 'b', 0.006]]) {
-      const { who, left } = train(b - a, y[1] - y[0], most, odd, rest, n * 7.7 + a, seen[last]), line = level(d, y, Math.round((y[1] - y[0]) / 0.028)), bare = level(d, y, 1); let s = a + left / 2; seen[last].push(...who)
+      const { who, left } = train(b - a, y[1] - y[0], most, odd, rest, n * 7.7 + a, seen[last]), line = [[d, y[0] - 0.012, 1, 0], ...level(d, y, Math.round((y[1] - y[0]) / 0.028))], bare = level(d, y, 1); let s = a + left / 2; seen[last].push(...who)
       if (!who.length) { run(c, ring, bare, { from: a, to: b, ends, back: BACK }); continue }
       if (left > 0.004) { run(c, ring, bare, { from: a, to: s, ends: [ends[0], false], back: BACK }); run(c, ring, bare, { from: b - left / 2, to: b, ends: [false, ends[1]], back: BACK }) }
-      for (const [i, name] of who.entries()) { const e = i === who.length - 1 && left <= 0.004 ? b : s + wide(name, y[1] - y[0]), first = i === 0 && left <= 0.004 ? a : s; run(c, ring, line, { from: first, to: e, step: 0.035, thin, ends: [i === 0 && left <= 0.004 && ends[0], i === who.length - 1 && left <= 0.004 && ends[1]], back: BACK, band: { name, y0: y[0] - 1e-6, y1: y[1] + 1e-6, at: -s, mirror } }); s = e }
+      for (const [i, name] of who.entries()) { const e = i === who.length - 1 && left <= 0.004 ? b : s + wide(name, y[1] - y[0]), first = i === 0 && left <= 0.004 ? a : s; run(c, ring, line, { from: first, to: e, step: 0.035, thin, ends: [i === 0 && left <= 0.004 && ends[0], i === who.length - 1 && left <= 0.004 && ends[1]], back: BACK, band: { name, y0: y[0] - 1e-6, y1: y[1] + 1e-6, at: -s, mirror, sink: 0.012 } }); s = e }
     }
     // a goose every sixteen centimetres, whole birds from corner to corner
-    const bird = wide('geese-a', GE[1] - GE[0]) / 10, many = Math.max(1, Math.round((b - a) / bird)), step = (b - a) / many; for (let k = 0; k < many;) { const from = k ? 0 : Math.floor(hash(n * 2.9 + a) * 7), m = Math.min(many - k, 10 - from), s = a + k * step; run(c, ring, level(0.05, GE, 1), { from: s, to: k + m === many ? b : s + m * step, ends: [k === 0 && ends[0], k + m === many && ends[1]], back: BACK, band: { name: hash(n * 5.3 + k) < 0.5 ? 'geese-a' : 'geese-b', y0: GE[0] - 1e-6, y1: GE[1] + 1e-6, at: from * step - s, mirror, raise: 0, long: 10 * step } }); k += m }
+    const bird = wide('geese-a', GE[1] - GE[0]) / 10, many = Math.max(1, Math.round((b - a) / bird)), step = (b - a) / many; for (let k = 0; k < many;) { const from = k ? 0 : Math.floor(hash(n * 2.9 + a) * 7), m = Math.min(many - k, 10 - from), s = a + k * step; run(c, ring, level(0.064, GE, 1), { from: s, to: k + m === many ? b : s + m * step, ends: [k === 0 && ends[0], k + m === many && ends[1]], back: BACK, band: { name: hash(n * 5.3 + k) < 0.5 ? 'geese-a' : 'geese-b', y0: GE[0] - 1e-6, y1: GE[1] + 1e-6, at: from * step - s, mirror, raise: 0, long: 10 * step } }); k += m }
   }
   around(4.86, 5.5, worn([[0, 4.86], [0.07, 4.9], [0.07, 4.95], [0.03, 4.97], [0.03, 5.33], [0.09, 5.36], [0.09, 5.43], [0, 5.48]], 0.014, 1), { step: 1.6, rough: 0.008, band: { name: 'scroll-c', y0: 4.975, y1: 5.325, raise: 0 } })
   /* ---- the first eave: a row of sitting figures, a rolled eave with its windows, a creeper under the walk's floor */
@@ -91,14 +91,14 @@ export function walls(c, H) {
       if (sort === 3 && half > 2.2) { // a story in a frame, as wide as somebody's two arms
         const w = big ? 2.55 : 1.9, y = big ? 1.62 : 1.75, d = 0.3, a = mid - w / 2, b = mid + w / 2; f.hole(a, y, b, y + w); shut(c, f, a, y, b, y + w, d); figure(c, STORIES[Math.floor(k / 4) % 4], f.at(mid, y, -d), f.R, f.F, w, sandstone, { fine: 0.024, error: 0.005 })
         c.quad(f.at(a, y, 0), f.at(a, y, -d), f.at(a, y + w, -d), f.at(a, y + w, 0), sandstone); c.quad(f.at(b, y, -d), f.at(b, y, 0), f.at(b, y + w, 0), f.at(b, y + w, -d), sandstone); c.quad(f.at(a, y, 0), f.at(b, y, 0), f.at(b, y, -d), f.at(a, y, -d), sandstone); c.quad(f.at(a, y + w, -d), f.at(b, y + w, -d), f.at(b, y + w, 0), f.at(a, y + w, 0), sandstone)
-        for (const s of [-1, 1]) pilaster(c, f, mid + s * (w / 2 + 0.17), y - 0.1, y + w + 0.12, 0.26, 0.12, { kind: 1, seed: k + s })
+        for (const s of [-1, 1]) pilaster(c, f, mid + s * (w / 2 + 0.17), y - 0.1, y + w + 0.12, 0.26, 0.12, { kind: 1, seed: k + s, deep: true })
         for (const [y0, y1, d1] of [[y - 0.42, y - 0.08, 0.2], [y + w + 0.1, y + w + 0.5, 0.26]]) run(c, f.round(mid - w / 2 - 0.42, mid + w / 2 + 0.42, 0), finer(worn([[0, y0], [d1 * 0.6, y0 + 0.02], [d1 * 0.6, y1 - 0.12], [d1, y1 - 0.09], [d1, y1], [0, y1]], 0.015, 2), y0 + 0.04, y1 - 0.13, 0.07), { step: 0.16, rough: 0.006, seed: k, ends: false, band: { name: y0 < y ? 'creeper' : 'scroll-a', y0: y0 + 0.03, y1: y1 - 0.12 }, thin: 0.008 })
-      } else if (sort === 1) shrineNiche(c, f, mid, 1.62, 1.5, SEATED[(k * 5 + 1) % 8], { deep: 0.5, seed: k + 1, head: 'cusp', frame: 3 }) // somebody sitting, broad, in a border of creepers
+      } else if (sort === 1) shrineNiche(c, f, mid, 1.62, 1.5, SEATED[(k * 5 + 1) % 8], { deep: 0.5, seed: k + 1, head: 'cusp', frame: 3, drawn: true }) // somebody sitting, broad, in a border of creepers
       else if (sort === 2) for (const s of [-1, 1]) shrineNiche(c, f, mid + s * 0.86, 1.56 + 0.1 * r(s + 6), 0.8 + 0.08 * r(s + 8), STANDING_ONES[(k * 5 + 3 + s) % 8], { deep: 0.4, seed: k + s, head: s > 0 ? 'cusp' : 'flat', frame: s > 0 ? 2 : 0 }) // two side by side
       else shrineNiche(c, f, mid, 1.42, 0.96 + 0.16 * r(9), STANDING_ONES[(k * 5 + 2) % 8], { deep: 0.46, seed: k + 1, head: k % 3 ? 'cusp' : 'flat', frame: k % 8 < 4 ? 0 : 1 })
       // either side of it, smaller and flatter, an attendant in a frame of creepers; under the eave a belt of leaves
-      const room = half - 0.75, side = big ? 2.3 : sort === 3 ? 1.9 : sort ? 1.95 : 1.55; if (room > side + 0.3) for (const s of [-1, 1]) { const q = mid + s * ((side - 0.35 + room) / 2 + 0.12), w = 0.72; figure(c, STANDING_ONES[(k * 3 + (s > 0 ? 5 : 1)) % 8], f.at(q, 1.75, 0.004), f.R, f.F, w, sandstone, { fine: 0.05, error: 0.012, deep: 0.8 }); for (const e of [-1, 1]) vine(c, f, q + e * (w / 2 + 0.09), 1.6, 3.5, 0.13, 0.0, e > 0 ? 'vine-a' : 'vine-b', sandstone, r(e + s * 2 + 5)); run(c, f.round(q - w / 2 - 0.2, q + w / 2 + 0.2, 0), worn([[0, 3.46], [0.07, 3.5], [0.07, 3.6], [0.16, 3.68], [0.05, 3.86], [0, 3.88]], 0.014, 1), { step: 9, rough: 0.006, ends: false }); run(c, f.round(q - w / 2 - 0.2, q + w / 2 + 0.2, 0), worn([[0, 1.5], [0.1, 1.56], [0.1, 1.68], [0, 1.72]], 0.014, 1), { step: 9, rough: 0.006, ends: false }) }
-      for (const s of [-1, 1]) { const w = 0.56 + 0.08 * r(s + 3), q = mid + s * (half - w / 2 - 0.05); pilaster(c, f, q, S.foot - 0.02, S.first + 0.04, w, 0.24, { kind: (k + (s > 0 ? 1 : 0)) % 3, seed: k * 3 + s }) }
+      const room = half - 0.75, side = big ? 2.3 : sort === 3 ? 1.9 : sort ? 1.95 : 1.55; if (room > side + 0.3) for (const s of [-1, 1]) { const q = mid + s * ((side - 0.35 + room) / 2 + 0.12), w = 0.72; figure(c, STANDING_ONES[(k * 3 + (s > 0 ? 5 : 1)) % 8], f.at(q, 1.75, 0.004), f.R, f.F, w, sandstone, { fine: 0.05, error: 0.012, deep: 0.8 }); for (const e of [-1, 1]) trellis(c, f, q + e * (w / 2 + 0.1), 1.7, 3.47, 0.13, sandstone, { seed: k * 3 + s + e / 2, edge: 0.018 }); run(c, f.round(q - w / 2 - 0.2, q + w / 2 + 0.2, 0), worn([[0, 3.46], [0.07, 3.5], [0.07, 3.6], [0.16, 3.68], [0.05, 3.86], [0, 3.88]], 0.014, 1), { step: 9, rough: 0.006, ends: false }); run(c, f.round(q - w / 2 - 0.2, q + w / 2 + 0.2, 0), worn([[0, 1.5], [0.1, 1.56], [0.1, 1.68], [0, 1.72]], 0.014, 1), { step: 9, rough: 0.006, ends: false }) }
+      for (const s of [-1, 1]) { const w = 0.56 + 0.08 * r(s + 3), q = mid + s * (half - w / 2 - 0.05); pilaster(c, f, q, S.foot - 0.02, S.first + 0.04, w, 0.24, { kind: (k + (s > 0 ? 1 : 0)) % 3, seed: k * 3 + s, deep: true, plant: 'tiers' }) }
     }
     /* ---- beside the openings of the walk: a post at each free edge, and where the wall is whole a pair of slim figures */
     { const cut = [f.upper, f.bay, f.window].filter(Boolean).map((h) => [h[0], h[1]]); for (const [i, [a, b]] of gap(cut, f.l).entries()) {
@@ -154,7 +154,7 @@ function portal(c, az) {
   const m = at(r0 + 0.02, 0), wide = big ? 0.86 : 0.88; cusp(c, [m[0], 0, m[1]], T, [-D[0], -D[1]], w, h, w * wide, h - (big ? 2.05 : 1.45), 0.34, sandstone, { foils: big ? 9 : 7, rim: sandstone, both: true, y0: 2.4 })
   for (const s of [-1, 1]) {
     const f = s < 0 ? new Face(at(r0, -w / 2), at(r1, -w / 2)) : new Face(at(r1, w / 2), at(r0, w / 2)), long = f.l, mid = long / 2 + (s < 0 ? 0.1 : -0.1)
-    shrineNiche(c, f, mid, 1.3, big ? 1.15 : 0.95, SEATED[(n * 2 + (s > 0 ? 1 : 0)) % 8], { deep: 0.34, gable: false, head: 'flat', seed: n * 2 + s, near: true, fine: 0.03 }); for (const e of [0.24, long - 0.24]) pilaster(c, f, e, 0, h, 0.4, 0.1, { kind: n % 3, seed: n + s })
+    shrineNiche(c, f, mid, 1.3, big ? 1.15 : 0.95, SEATED[(n * 2 + (s > 0 ? 1 : 0)) % 8], { deep: 0.34, gable: false, head: 'flat', seed: n * 2 + s, near: true, fine: 0.03 }); for (const e of [0.24, long - 0.24]) pilaster(c, f, e, 0, h, 0.4, 0.1, { kind: n % 3, seed: n + s, deep: true, plant: 'tiers' })
     run(c, new Way([f.xz(long), f.xz(0)]), worn([[0, 0], [0.09, 0], [0.09, 0.3], [0.05, 0.36], [0.05, 0.62], [0.08, 0.66], [0, 0.74]], 0.015, 1), { step: 1.2, rough: 0.01, seed: n, ends: false, band: { name: 'creeper', y0: 0.36, y1: 0.62, raise: 0 } })
     run(c, new Way([f.xz(long), f.xz(0)]), worn([[0, h - 0.95], [0.07, h - 0.92], [0.07, h - 0.5], [0.14, h - 0.44], [0.14, h - 0.1], [0.04, h]], 0.015, 1), { step: 1.2, rough: 0.008, seed: n, ends: false, band: { name: 'scroll-b', y0: h - 0.91, y1: h - 0.51, raise: 0 } })
     f.wall(c, 0, h, sandstone, { step: 2 })

@@ -66,10 +66,10 @@ export function run(c, way, line, { from = 0, to = way.long, step = 1.2, mat = s
     if (ends) for (const [t, s, on] of [[a, 1, a > 1e-6 || (!way.closed && g === way.legs[0])], [b, -1, b < g.l - 1e-6 || (!way.closed && g === way.legs.at(-1))]]) if (on && ends[s > 0 ? 0 : 1] !== false) { for (const [y0, y1, a0, b0, a1, b1] of section(line, back ?? Math.min(...line.map((q) => q[0])) - 0.02)) c.quad(way.at(g, t, a0, y0), way.at(g, t, b0, y0), way.at(g, t, b1, y1), way.at(g, t, a1, y1), mat, s > 0) }
   }
 }
-/** Where a band of a scan lies on a moulding: its place on the sheet, and how far the stone comes forward there. A way goes to the left of who looks at it, so the pictures of a band stand mirrored; `mirror` turns them back. `long`: metres for its whole length instead of its own. */
-export function where({ name, y0, y1, at = 0, raise = 1, mirror = false, long = 0 }) {
+/** Where a band of a scan lies on a moulding: its place on the sheet, and how far the stone comes forward there. A way goes to the left of who looks at it, so the pictures of a band stand mirrored; `mirror` turns them back. `long`: metres for its whole length instead of its own. `sink`: so far its lowest row goes on down, into the ledge its feet stand on. */
+export function where({ name, y0, y1, at = 0, raise = 1, mirror = false, long = 0, sink = 0 }) {
   const { k, u0, v0, u1, v1, w, h, lift } = heightOf(name), tall = y1 - y0, across = long || (w * tall) / h, u = (s) => (mirror ? u1 - ((s + at) / across) * (u1 - u0) : u0 + ((s + at) / across) * (u1 - u0)), v = (y) => v0 + ((y - y0) / tall) * (v1 - v0)
-  return { y0, y1, raise, mirror, lift: (s, y) => lift(u(s), v(y), 0.02) * (tall / h) * raise, orn: (s, y, side = mirror ? 1 : -1) => [u(s), Math.max(v0 - 0.004, Math.min(v1 + 0.004, v(y))), k, side] }
+  return { y0: y0 - sink, y1, raise, mirror, lift: (s, y) => lift(u(s), sink ? Math.max(v0, v(y)) : v(y), 0.02) * (tall / h) * raise, orn: (s, y, side = mirror ? 1 : -1) => [u(s), Math.max(v0 - 0.004, Math.min(v1 + 0.004, v(y))), k, side] }
 }
 /** A band of a scan laid flat along a way, `d0` to `d1` from its line (outward counted plus), on a floor (up 1) or under a ledge (up -1): mitred at the corners. */
 export function flat(c, way, y, d0, d1, name, { up = 1, mat = sandstone } = {}) {
