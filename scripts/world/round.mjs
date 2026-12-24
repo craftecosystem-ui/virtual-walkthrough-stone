@@ -1,6 +1,7 @@
 /**
  * The onion domes of the kiosks (kit/balconies.mjs, onion) were carved in eight rings: against the sky one saw their corners. Here they are rounded in the finished file, in height and round the
- * axis: new points on the curve the rings mean, each with the light of the two between which it lies. The lowest and the highest ring, where other stone begins, stay as they are.
+ * axis: new points on the curve the rings mean, each with the light of the two between which it lies. Twelve faint ribs, too shallow to be read as ribs, made the outline lumpy: above the lotus the dome is truly round, so the rings' own
+ * points move there by up to a fiftieth of its radius. The lowest and the highest ring, where other stone begins, stay as they are.
  * New faces stay in the block and the patch of the one they divide, so every table that counts patches holds. Asked again it finds nothing more to do. For settle.mjs; with the next stone the kit gives them round.
  */
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
@@ -8,13 +9,13 @@ import * as P from '../../src/stone/world/plan.ts'
 import { glbOf, pad, X } from './corners.mjs'
 import { MAT } from './kit/stone.mjs'
 
-/** The rings, in parts of the dome's radius: how far out, how high. The twelve soft ribs: LOBE. */
+/** The rings, in parts of the dome's radius: how far out, how high. LOBE: the ribs as they were carved; SOFT: what is left of them, at the foot under the lotus and at the neck in its collar. */
 export const RINGS = [[1.0, 0], [1.06, 0.1], [1.04, 0.35], [0.95, 0.62], [0.76, 0.9], [0.5, 1.12], [0.24, 1.28], [0.1, 1.38]], TOP = 2.05
-const LAST = RINGS.length - 1, LOBE = (a) => 1 + 0.018 * Math.cos(a * 12), gap = RINGS.slice(1).map((q, k) => Math.hypot(q[0] - RINGS[k][0], q[1] - RINGS[k][1]))
+const LAST = RINGS.length - 1, LOBE = (a) => 1 + 0.018 * Math.cos(a * 12), ease = (s) => { const q = Math.max(0, Math.min(1, s)); return q * q * (3 - 2 * q) }, SOFT = (a, t) => 1 + 0.018 * Math.cos(a * 12) * (ease(2 - t) + ease(t - LAST + 1)), gap = RINGS.slice(1).map((q, k) => Math.hypot(q[0] - RINGS[k][0], q[1] - RINGS[k][1]))
 const lean = RINGS.map((q, k) => { const a = k ? [0, 1].map((i) => (q[i] - RINGS[k - 1][i]) / gap[k - 1]) : null, b = k < LAST ? [0, 1].map((i) => (RINGS[k + 1][i] - q[i]) / gap[k]) : null; return a && b ? [0, 1].map((i) => (a[i] * gap[k] + b[i] * gap[k - 1]) / (gap[k - 1] + gap[k])) : a ?? b })
 /** The curve through all the rings, t counted in rings. */
 export const curve = (t) => { const k = Math.min(LAST - 1, Math.max(0, Math.floor(t))), s = t - k, h = gap[k]; return [0, 1].map((i) => (2 * s ** 3 - 3 * s * s + 1) * RINGS[k][i] + (s ** 3 - 2 * s * s + s) * h * lean[k][i] + (3 * s * s - 2 * s ** 3) * RINGS[k + 1][i] + (s ** 3 - s * s) * h * lean[k + 1][i]) }
-const spot = (d, a, t) => { const [r, y] = curve(t), q = r * d.r * LOBE(a); return [d.x + Math.sin(a) * q, d.y + y * d.r, d.z + Math.cos(a) * q] }
+const spot = (d, a, t) => { const [r, y] = curve(t), q = r * d.r * SOFT(a, t); return [d.x + Math.sin(a) * q, d.y + y * d.r, d.z + Math.cos(a) * q] }
 const facing = (d, a, t) => { const e = 1e-3, A = spot(d, a - e, t), B = spot(d, a + e, t), C = spot(d, a, t - e), D = spot(d, a, t + e), u = B.map((v, k) => v - A[k]), w = D.map((v, k) => v - C[k]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) * Math.sign(n[0] * Math.sin(a) + n[2] * Math.cos(a) || 1); return n.map((v) => v / l) }
 
 /** Every dome of that make: x, z, its radius, and by how much a side may leave the curve, in metres; its height is read from the stone, at the tip of its finial. */
@@ -37,8 +38,10 @@ export function rounded(file, chunk, domes) {
   const here = domes.flatMap((d, i) => (tips[i] < -1e8 ? [] : [{ ...d, y: tips[i] - TOP * d.r }])); out.found = here.length; if (!here.length) return out
   for (let v = 0; v < count; v++) { if (stone(v) === MAT.gold) continue; const p = pos(v); for (const d of here) { const x = p[0] - d.x, z = p[2] - d.z, q = Math.hypot(x, z); if (q > 1.2 * d.r) continue; const a = Math.atan2(x, z), t = RINGS.findIndex(([r, y]) => Math.abs(d.y + y * d.r - p[1]) < 2.5 * STEP && Math.abs(r * d.r * LOBE(a) - q) < 2.5 * STEP); if (t >= 0) where.set(v, { d, a, t, p }) } }
   // one that has points on the curve between its rings is round already
-  const between = new Map(); for (let v = 0; v < count; v++) { if (stone(v) === MAT.gold) continue; const p = pos(v); for (const d of here) { const q = Math.hypot(p[0] - d.x, p[2] - d.z); if (q > 1.1 * d.r || where.has(v)) continue; for (let k = 2; k < 6; k++) { const [r, y] = curve(k + 0.5); if (Math.abs(d.y + y * d.r - p[1]) < 2 * STEP && Math.abs(r * d.r * LOBE(Math.atan2(p[0] - d.x, p[2] - d.z)) - q) < 2 * STEP) between.set(d, (between.get(d) ?? 0) + 1) } } }
+  const between = new Map(); for (let v = 0; v < count; v++) { if (stone(v) === MAT.gold) continue; const p = pos(v); for (const d of here) { const q = Math.hypot(p[0] - d.x, p[2] - d.z); if (q > 1.1 * d.r || where.has(v)) continue; for (let k = 2; k < 6; k++) { const [r, y] = curve(k + 0.5); if (Math.abs(d.y + y * d.r - p[1]) < 2 * STEP && Math.abs(r * d.r - q) < 2 * STEP) between.set(d, (between.get(d) ?? 0) + 1) } } }
   for (const [v, q] of where) if (between.get(q.d) >= 12) where.delete(v)
+  const own = new Set(); for (const l of lists) for (let t = 0; t < l.length; t += 3) { const w = [0, 1, 2].map((k) => where.get(l[t + k])); if (w.every((q) => q && q.d === w[0].d)) for (let k = 0; k < 3; k++) own.add(l[t + k]) }
+  for (const [v, q] of where) { if (!own.has(v)) where.delete(v); else if (q.t > 0 && q.t < LAST) q.p = spot(q.d, q.a, q.t) }
   const more = [], half = new Map(), bent = new Set(), get = (v) => (v < count ? { d: old, o: v * S } : { d: more[v - count].view, o: 0 }), F = 2 ** -20
   const middle = (u, w) => { const key = u < w ? u * 4194304 + w : w * 4194304 + u; let m = half.get(key); if (m !== undefined) return m; const [A, B] = u < w ? [where.get(u), where.get(w)] : [where.get(w), where.get(u)]
     let turn = B.a - A.a; while (turn > Math.PI + F) turn -= 2 * Math.PI; while (turn < -Math.PI - F) turn += 2 * Math.PI; const a = A.a + turn / 2, t = (A.t + B.t) / 2, p = spot(A.d, a, t), off = Math.hypot(...p.map((q, k) => q - (A.p[k] + B.p[k]) / 2)); m = { d: A.d, a, t, p, off, id: -1, u, w }; if ((A.t === 0 && B.t === 0) || (A.t === LAST && B.t === LAST)) m.off = 0; half.set(key, m); return m }
@@ -62,7 +65,7 @@ export function rounded(file, chunk, domes) {
     copy(done, l.length); return Uint32Array.from(to) })
   if (!out.split) return out
   out.verts = count + more.length; out.indices = fresh[0].length; if (chunk.cells) out.cells = cells; if (patches) out.patches = patches; const all = new Uint8Array(out.verts * S), dw = new DataView(all.buffer); all.set(raw); more.forEach((q, k) => all.set(new Uint8Array(q.view.buffer), (count + k) * S))
-  for (const [v, q] of where) if (v < count && bent.has(v) && q.t > 0 && q.t < LAST) facing(q.d, q.a, q.t).forEach((x, k) => dw[`set${oN.kind}`](v * S + oN.off + k * oN.size, oN.full ? Math.round(x * oN.full) : x, true))
+  for (const [v, q] of where) if (v < count && bent.has(v) && q.t > 0 && q.t < LAST) { q.p.forEach((x, k) => dw.setUint16(v * S + oP + k * 2, Math.max(0, Math.min(65535, Math.round((x - chunk.lo[k]) / STEP))), true)); facing(q.d, q.a, q.t).forEach((x, k) => dw[`set${oN.kind}`](v * S + oN.off + k * oN.size, oN.full ? Math.round(x * oN.full) : x, true)) }
   const code = [Buffer.from(MeshoptEncoder.encodeGltfBuffer(all, out.verts, S, 'ATTRIBUTES')), ...fresh.map((l) => Buffer.from(MeshoptEncoder.encodeGltfBuffer(new Uint8Array(l.buffer), l.length, 4, 'TRIANGLES')))]; let to = 0, lies = 0
   const views = j.bufferViews.map((v, k) => { const e = v.extensions[X], n = k ? fresh[k - 1].length : out.verts, q = { ...v, byteLength: n * e.byteStride, ...(k ? { byteOffset: lies } : {}), extensions: { [X]: { ...e, byteOffset: to, byteLength: code[k].length, count: n } } }; lies += n * e.byteStride; to += pad(code[k]).length; return q }), body = Buffer.concat(code.map((c) => pad(c)))
   out.file = glbOf(pad(Buffer.from(JSON.stringify({ ...j, accessors: j.accessors.map((a) => (a.bufferView === 0 ? { ...a, count: out.verts } : a.bufferView > 0 ? { ...a, count: fresh[a.bufferView - 1].length } : a)), bufferViews: views, buffers: [{ byteLength: body.length }, { ...j.buffers[1], byteLength: lies }] })), 32), body); return out
