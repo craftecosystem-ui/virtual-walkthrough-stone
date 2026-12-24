@@ -119,14 +119,14 @@ function bay(c, f, x, w, kind, k, who) {
   }
 }
 
-/** A shell behind a head, drawn and not from a scan: nine shallow flutes that widen and rise to a scalloped edge. How far it lifts the ground at a, b. */
-const shell = (x, y, r) => (a, b) => { const p = a - x, q = b - y, l = Math.hypot(p, q), t = Math.atan2(q, p), soft = (v, w) => { const u = Math.max(0, Math.min(1, v / w)); return u * u * (3 - 2 * u) }; if (q <= 0) return 0; const flute = Math.sqrt(Math.abs(Math.sin(9 * t))), edge = r * (0.93 + 0.07 * flute); return soft(edge - l, 0.035) * soft(q, 0.05) * (0.012 + 0.03 * (l / r) * flute) }
+/** A shell behind a head, drawn and not from a scan: seven shallow flutes that widen and rise to a scalloped edge. How far it lifts the ground at a, b. */
+const shell = (x, y, r) => (a, b) => { const p = a - x, q = b - y, l = Math.hypot(p, q), t = Math.atan2(q, p), soft = (v, w) => { const u = Math.max(0, Math.min(1, v / w)); return u * u * (3 - 2 * u) }; if (q <= 0) return 0; const flute = 1 - Math.cos(7 * t) ** 4, edge = r * (0.93 + 0.07 * flute); return soft(edge - l, 0.06) * soft(q, 0.05) * (0.012 + 0.03 * (l / r) * flute) }
 /** Over the low door of a cell a niche half a metre deep under a horseshoe, and in it one figure as tall as a person, free of the wall but for its back. */
 function niche(c, f, x, w, k, who) {
   const v0 = 2.24, deep = -0.56, arch = shoe(x, 3.62, 0.67, 26, 0.5), path = [[arch[0][0], v0], ...arch, [arch.at(-1)[0], v0]], B = new Face(c, f.S, { marks: 0 })
   f.spandrel(path, x - 0.72, x + 0.72, 4.46, { d: 0, rows: 2 }); f.sweep(path, worn([[0, deep - 0.01], [0, 0.02], [0.03, 0.06], [0.08, 0.06], [0.1, 0.03]], 0.012), { step: 0.3 })
   f.sweep(arch, worn([[0.1, 0.02], [0.13, 0.03], [0.25, 0.03], [0.27, 0.09], [0.33, 0.09], [0.35, -0.02]], 0.012), { step: 0.7, caps: true, cut: { band: 'leaves', from: 0.135, to: 0.245, shift: k } })
-  if (who === 'mother' || who === 'bearer') { B.field(x - 0.74, v0 - 0.02, x + 0.74, 3.36, { d: deep, n: [48, 2] }); B.field(x - 0.74, 3.36, x + 0.74, 4.48, { d: deep, n: [48, 38], lift: shell(x, 3.4, 0.55) }) } else B.field(x - 0.74, v0 - 0.02, x + 0.74, 4.48, { d: deep, step: 0.4 })
+  if (who === 'mother' || who === 'bearer') { B.field(x - 0.74, v0 - 0.02, x + 0.74, 3.36, { d: deep, n: [60, 2] }); B.field(x - 0.74, 3.36, x + 0.74, 4.48, { d: deep, n: [60, 46], lift: shell(x, 3.4, 0.55) }) } else B.field(x - 0.74, v0 - 0.02, x + 0.74, 4.48, { d: deep, step: 0.4 })
   f.sweep([[x - 0.84, v0], [x + 0.84, v0]], worn([[-0.2, -0.02], [-0.17, 0.05], [-0.08, 0.13], [-0.02, 0.13], [0, 0.11], [0, deep - 0.01]], 0.014), { step: 0.4 })
   const up = PLINTH[who] ?? 0, broad = who === 'queen' ? 0.55 : 0.45; if (up) f.sweep([[x - broad, v0], [x + broad, v0]], worn([[-0.01, deep + 0.45], [0.03, deep + 0.45], [0.045, deep + 0.42], [up - 0.04, deep + 0.42], [up - 0.03, deep + 0.44], [up, deep + 0.44], [up, deep - 0.01]], 0.008), { step: 0.3, caps: true }) // some stand on a low plinth of their own
   // drawn by the museum, no scan: a low halo behind Queen Maya's head, and a shell behind two others (above, in the ground itself)
