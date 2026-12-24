@@ -25,6 +25,24 @@ function pond(c, f, q, y0, w, k, { tall = true, mirror = false, deep = 0.055, fi
   for (const [p, s] of [[[a, y0], [a, y1]], [[b, y1], [b, y0]], [[b, y0], [a, y0]], [[a, y1], [b, y1]]]) c.quad(f.at(...p, 0), f.at(...p, -deep), f.at(...s, -deep), f.at(...s, 0), mat)
   sunk(c, f, a - 0.02, y0 - 0.02, b + 0.02, y1 + 0.02, 0, mat, { w: 0.036, out: 0.03 }); return h
 }
+/**
+ * The frame of a field, seen from before from [x0, y0] to [x1, y1]: one flat band, one round moulding inside it, mitred at the corners. Its edges are rubbed, and bitten here and there, more where hands reach.
+ */
+const RIM = 0.28, LINE = worn([[-0.01, 0], [0.09, 0], [0.09, 0.135], [0.052, 0.145], [0.052, 0.165], ...round(0.04, 0.21, 0.04, -75, 75, 6), [0.03, 0.262], [0.03, 0.272], [-0.01, RIM]], 0.011, 2)
+function rim(c, f, x0, y0, x1, y1, seed, mat) {
+  const C = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], m = LINE.length - 1
+  for (let k = 0; k < 4; k++) {
+    const [A, B] = [C[k], C[(k + 1) % 4]], l = Math.hypot(B[0] - A[0], B[1] - A[1]), T = [(B[0] - A[0]) / l, (B[1] - A[1]) / l], I = [-T[1], T[0]], n = Math.round(l / 0.08), id = seed * 17 + k * 5.3
+    const blow = (t, j) => { const y = A[1] + T[1] * t, low = y < 2.3 ? 1.5 : 1, g = t / 0.27 + hash(id) * 3, cell = Math.floor(g), deep = hash(cell * 3.7 + id + (j < m / 2 ? 0 : 40)) > 0.86 - 0.08 * low ? Math.sin(Math.PI * (g - cell)) * (0.010 + 0.014 * hash(cell * 5.1 + id)) : 0; return low * (0.0022 * (1 + Math.sin(t * 4.1 + id) * 0.6 + Math.sin(t * 11.3 + j) * 0.4) + deep) }
+    c.patch((_, __, i, j) => { const [d, o, nd, no] = LINE[j], t = o + ((l - 2 * o) * i) / n, e = i === 0 || i === n || j === 0 || j === m ? 0 : blow(t, j) * Math.max(0, nd), w = o - no * e; return f.at(A[0] + T[0] * t + I[0] * w, A[1] + T[1] * t + I[1] * w, d - nd * e) }, n, m, mat, { thin: 0.0035, normal: (_, j) => { const [, , nd, no] = LINE[j]; return [f.F[0] * nd + f.R[0] * I[0] * no, I[1] * no, f.F[1] * nd + f.R[1] * I[0] * no] } })
+  }
+}
+/** The great lotus. Where it is wider than its field it stands before the frame, whole, on a drum of its own. */
+function rosette(c, f, q, y, r, room, seed, mat) {
+  if (r * 1.18 <= room + 0.002) return medal(c, f, q, y, r, seed, mat)
+  const up = 0.1, g = Object.assign(Object.create(Object.getPrototypeOf(f)), f, { at: (a, b, d = 0) => f.at(a, b, d + up) }); medal(c, g, q, y, r, seed, mat)
+  c.patch((u, v) => { const a = Math.PI * 2 * u; return f.at(q + Math.sin(a) * r * 1.18, y + Math.cos(a) * r * 1.18, (up - 0.01) * v) }, 48, 1, mat, { normal: (i) => { const a = (Math.PI * 2 * i) / 48; return [f.R[0] * Math.sin(a), Math.cos(a), f.R[1] * Math.sin(a)] } })
+}
 export function carve(Z) {
   const c = Z.moon.mapped(), on = (r, a) => [cx + r * Math.sin((a * Math.PI) / 180), cz - r * Math.cos((a * Math.PI) / 180)], R = P.HALL.r + 3
   // before the screens lies a month: a field for each of fourteen nights, and in it the moon as it stands then, from the first thin sickle to the full one and back
@@ -62,10 +80,10 @@ export function carve(Z) {
     if (l < 2.4) continue
     if (k % 5 === 2) { shrineNiche(c, f, m, 1.35, 1.25, ['half', 'mother', 'dancer-g', 'harihara', 'vishnu'][(k * 3) % 5], { deep: 0.7, seed: k, mat, frame: 3, head: 'flat', posts: turned }); continue }
     // a smooth field sunk by a hand between two creepers, and in its middle a lotus as wide as one's arms
-    const a = 0.62, b = l - 0.62, y0 = 1.3, y1 = 5.7; for (const [i, [w, d]] of [[0, 0.09], [0.16, 0.05]].entries()) { const o = { r: 0.012, step: 1, seed: k + i }; f.block(c, a + w, y0 + w, a + w + 0.16, y1 - w, d, mat, o); f.block(c, b - w - 0.16, y0 + w, b - w, y1 - w, d, mat, o); f.block(c, a + w + 0.014, y1 - w - 0.16, b - w - 0.014, y1 - w - 0.014, d + 0.004, mat, o); f.block(c, a + w + 0.014, y0 + w + 0.014, b - w - 0.014, y0 + w + 0.16, d + 0.004, mat, o) }
+    const a = 0.58, y0 = 1.05, y1 = 6.05, room = m - a - RIM; rim(c, f, a, y0, l - a, y1, k, mat)
     // in one field the pond at night between the creepers, the moon over it; in the next the great lotus, and under it the water's edge
-    const free = l - 1.88
-    if (k % 5 === 0 || k % 5 === 4) { const at = under.indexOf(f), w = Math.min(1.42, free - 0.14); medal(c, f, m, 3.8, k % 5 ? 0.72 : 0.92, k, mat); pond(c, f, m, 1.74, w, at % 12, { tall: false, mirror: at >= 12, mat }) } else { const w = Math.min(0.94, free - 0.60), h = (w / 0.94) * 3.4, x = Math.min(0.63, free / 2 - 0.14); pond(c, f, m, 1.72, w, Math.round((nightsOn.indexOf(f) * 14) / (nightsOn.length - 1)), { mat }); for (const s of [-1, 1]) vine(c, f, m + s * x, 1.8, 5.2, 0.2, 0, s > 0 ? 'vine-a' : 'vine-b', mat, hash(k + s)) }
+    if (k % 5 === 0 || k % 5 === 4) { const at = under.indexOf(f); rosette(c, f, m, 3.85, k % 5 ? 0.72 : Math.min(0.92, (m - 0.62) / 1.18), room, k, mat); pond(c, f, m, 1.47, Math.min(1.56, 2 * room - 0.12), at % 12, { tall: false, mirror: at >= 12, mat }) }
+    else { const w = Math.min(1.16, 2 * room - 0.54), h = (w / 0.94) * 3.4, x = w / 2 + 0.148; pond(c, f, m, (y0 + y1 - h) / 2, w, Math.round((nightsOn.indexOf(f) * 14) / (nightsOn.length - 1)), { mat }); for (const s of [-1, 1]) vine(c, f, m + s * x, y0 + RIM + 0.06, y1 - RIM - 0.06, 0.2, 0, s > 0 ? 'vine-a' : 'vine-b', mat, hash(k + s)) }
   }
   frames(c, W, (d) => { const o = d.a === 'moon' ? d.b : d.a; return { mat, near: true, ...{ hall: { k: 7, big: 1.3, crown: 9, lord: 'uma' }, ring: { k: 0, crown: 9, lord: 'yogini' }, dome: { k: 4, crown: 0, lord: 'teacher' }, star: { k: 1, crown: 1, lord: 'earth' } }[o] } })
   W.walls(c, mat)

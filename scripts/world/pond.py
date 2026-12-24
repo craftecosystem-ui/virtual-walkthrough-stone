@@ -197,15 +197,14 @@ def dressed(s, seed):
     n = gf(r.standard_normal((ny, nx)).astype('float32'), .0015); acc = n.copy()
     for d in range(-4, 5): acc += nd.map_coordinates(n, [J + d * vy * .0030 / s.my, I + d * vx * .0030 / s.mx], order=0, mode='nearest')
     worn = np.clip(ss(.1, 1.2, norm(small(.10))) + .25 * hand, 0, 1); old = gf(H, .0055); H = gf(H, .0010); H = H * (1 - .6 * worn) + old * .6 * worn
-    rough = norm(gf(r.standard_normal((ny, nx)), .003))
-    # tips of petals, a beak, the ends of a wing: broken off, each with its own slanting face
+    # tips of petals, a beak, the ends of a wing: broken off clean, each with one slanting face and a soft rim; few, and large enough to be read as breaks
     for (x, y), p in s.tips:
-        if r.random() > p * (1.5 if s.h < 2 or y < 1.1 else .8): continue
-        m = r.uniform(.009, .021) * s.chip; a = r.uniform(0, TAU); i0, i1 = int(max(0, (x - 2 * m) / s.mx)), int(min(nx, (x + 2 * m) / s.mx)); j0, j1 = int(max(0, (y - 2 * m) / s.my)), int(min(ny, (y + 2 * m) / s.my))
+        if r.random() > p * (.60 if s.h < 2 or y < 1.1 else .35): continue
+        m = r.uniform(.017, .030) * s.chip; a = r.uniform(0, TAU); i0, i1 = int(max(0, (x - 2 * m) / s.mx)), int(min(nx, (x + 2 * m) / s.mx)); j0, j1 = int(max(0, (y - 2 * m) / s.my)), int(min(ny, (y + 2 * m) / s.my))
         if i1 - i0 < 3 or j1 - j0 < 3: continue
-        u, v = X[j0:j1, i0:i1] - x, Y[j0:j1, i0:i1] - y; t = np.arctan2(v, u); g = np.hypot(u, v) / (m * (1 + .22 * np.sin(3 * t + a) + .12 * np.sin(7 * t + 2 * a))); part = H[j0:j1, i0:i1]
+        u, v = X[j0:j1, i0:i1] - x, Y[j0:j1, i0:i1] - y; t = np.arctan2(v, u); g = np.hypot(u, v) / (m * (1 + .16 * np.sin(2 * t + a) + .08 * np.sin(5 * t + 2 * a))); part = H[j0:j1, i0:i1]
         if (part < .3 * part.max()).mean() < .30: continue # it does not stand at an edge: another petal covers it
-        face = part.max() * .30 + .30 * (u * np.cos(a) + v * np.sin(a)) + .0006 * rough[j0:j1, i0:i1]; H[j0:j1, i0:i1] = np.minimum(part, np.maximum(face, .0015) + np.clip(g - .8, 0, None) * .10)
+        low = np.clip(part.max() * .26 + .22 * (u * np.cos(a) + v * np.sin(a)), .002, None); gone = np.where(part > low, low + (part - low) * .06, part); H[j0:j1, i0:i1] = gf(gone, .0012) * (1 - ss(.82, 1, g)) + part * ss(.82, 1, g)
     return H + .00012 * norm(acc) * (1 - on) * (1 - .93 * worn) + .00006 * norm(acc) * on + .0010 * norm(small(.07)) * (1 - on)
 def cut(job): kind, k, nx, ny, seed = job; return dressed((upright if kind else broad)(k, nx, ny), seed)
 def sheet(k, n):

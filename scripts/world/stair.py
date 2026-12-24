@@ -27,7 +27,7 @@ def band(nx, ny, seed, turn, eyes, way):
         leaf(3, q[2], head[4] + s_ * .10, .092, .042, -s_ * .5); far = np.array([(k + 1.0) * step, mid + up * .125]); leaf(1, np.array([(k + .80) * step, mid + up * .080]), s_ * .62, .150, .076, -s_ * .95, True, 7); leaf(1, np.array([(k + .84) * step, mid + up * .070]), s_ * 1.35, .112, .058, s_ * .7); leaf(1, np.array([(k + .20) * step, mid + up * .070]), np.pi - s_ * .75, .118, .062, s_ * .8, k % 2 == 0)
         for f, a, l in ((.36, 2.5, .098), (.44, .75, .108), (.60, 2.3, .088), (.66, .55, .100)): leaf(1, np.array([(k + f) * step, mid + up * (high[k] + .004)]), up * a, l, l * .50, up * (.8 if a < 1.5 else -.8), f > .5) # over the wave's back
         todo.append((4, 'eye', c, eyes[k], k))
-    s.deep = .9; s.chip = .55
+    s.deep = .9; s.chip = .8
     for e in sorted(todo, key=lambda e: e[0]):
         for go in (-L, 0, L):
             o = np.array([M + go, 0]); s.up = .003 + .0035 * e[0]
