@@ -381,7 +381,7 @@ jobs:
 
   look:
     needs: bake
-    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'shade') && !contains(github.ref_name, 'layers') && !contains(github.ref_name, 'lots') && !contains(github.ref_name, 'sees') && !contains(github.ref_name, 'filled') && !contains(github.ref_name, 'jumps') && !contains(github.ref_name, 'who-') && !contains(github.ref_name, 'waste') && !contains(github.ref_name, 'voids') && !contains(github.ref_name, 'chips') && !contains(github.ref_name, 'dark') && !contains(github.ref_name, 'fro') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'versus') && !contains(github.ref_name, 'where') && !contains(github.ref_name, 'unseen') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'sizes') && !contains(github.ref_name, 'few') && !contains(github.ref_name, 'places') && !contains(github.ref_name, 'weigh') && !contains(github.ref_name, 'steps') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'shade') && !contains(github.ref_name, 'layers') && !contains(github.ref_name, 'lots') && !contains(github.ref_name, 'sees') && !contains(github.ref_name, 'filled') && !contains(github.ref_name, 'jumps') && !contains(github.ref_name, 'who-') && !contains(github.ref_name, 'waste') && !contains(github.ref_name, 'voids') && !contains(github.ref_name, 'spots') && !contains(github.ref_name, 'chips') && !contains(github.ref_name, 'dark') && !contains(github.ref_name, 'fro') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'versus') && !contains(github.ref_name, 'where') && !contains(github.ref_name, 'unseen') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'sizes') && !contains(github.ref_name, 'few') && !contains(github.ref_name, 'places') && !contains(github.ref_name, 'weigh') && !contains(github.ref_name, 'steps') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
     name: ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 90
@@ -823,6 +823,58 @@ jobs:
       - run: npx tsx scripts/world/waste.mjs out/waste.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: waste, path: out, retention-days: 7 }
+
+  # "spots", with "again": which of the places of "voids" can be seen by somebody who walks, and a picture of the largest; "soft": the first three eighths of the search for black faces, on machines without a card
+  spots:
+    if: ${{ contains(github.ref_name, 'spots') }}
+    name: what of it can be seen
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: { GH_TOKEN: '${{ github.token }}', NODE_OPTIONS: '--max-old-space-size=11000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && mkdir -p out
+      - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && gh run download "$(cat .github/light-voids)" -n voids -D ../voids
+      - run: npx tsx scripts/world/seen.mjs ../baked ../voids/voids.json 25 9 && mv voids-*.* out/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'spots', path: out, if-no-files-found: ignore, retention-days: 7 }
+  spot:
+    needs: spots
+    name: spot ${{ matrix.line }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { line: [1, 2, 3, 4, 5, 6, 7, 8, 9] } }
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && mkdir -p out
+      - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && cp -R ../baked/. public/world/ && gh run download "$GITHUB_RUN_ID" -n spots -D ../spots
+      - run: SOFT=1 LOAD_MS=1500000 npx tsx scripts/look/peek.mjs out medium $(sed -n ${{ matrix.line }}p ../spots/voids-views.txt)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'spot-${{ matrix.line }}', path: out, if-no-files-found: ignore, retention-days: 7 }
+  soft:
+    if: ${{ contains(github.ref_name, 'soft') }}
+    name: dark faces, ${{ matrix.part }}/48
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] } }
+    env: { GH_TOKEN: '${{ github.token }}', SOFT: '1', LOAD_MS: '1500000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && mkdir -p out
+      - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && cp -R ../baked/. public/world/
+      - run: npx tsx scripts/look/dark.mjs out medium 1.6 ${{ matrix.part }}/48
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'soft-${{ matrix.part }}', path: out, if-no-files-found: ignore, retention-days: 7 }
 
   # "voids", with "again": where a room's fine light breaks off though its rough light, which knows no stands, finds plenty (scripts/world/voids.mjs)
   voids:
