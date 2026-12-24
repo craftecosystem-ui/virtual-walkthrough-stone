@@ -20,7 +20,7 @@ import { ahead, held, SIGHT, stands, works } from './ahead'
 import { LAMP, lampColour } from './lamps'
 import { BREAKERS, FALL_FOOT, lip, LIP_BEDS, pour } from '../world/lip'
 import { Rooms } from './rooms'
-import { type Sight, sightOf } from './sight'
+import { type Sight, sightOf, stoneName } from './sight'
 import { thinned, unpackSteps, type Steps } from './steps'
 import { Pixels } from './pixels'
 import { Carved, type Lit } from './carved'
@@ -192,7 +192,7 @@ export class Engine {
     performance.mark('stone:building here'); if (this.dead) return
     this.u.uPanel.value = this.array(new Uint8Array(4 * 4 * 4 * 4).map((_, i) => (i % 4 === 3 ? 255 : 128)), 4, 4, 4, 1); this.u.uRock.value = col; this.u.uRockN.value = nrm; this.u.uSkyT.value = sky
     for (const [k, b] of bins) { if (k === 'plinth') this.plinth = b; else this.addChunk(k as Chunk['zone'], b) }
-    this.sight = await fetch('/world/sight.bin', { signal: AbortSignal.timeout?.(8000) }).then(async (r) => (r.ok ? sightOf(await r.arrayBuffer()) : undefined)).catch(() => undefined)
+    this.sight = await fetch('/world/sight.bin', { signal: AbortSignal.timeout?.(8000) }).then(async (r) => (r.ok ? sightOf(await r.arrayBuffer()) : undefined)).then((s) => { if (!s || s.stone === stoneName(man.chunks)) return s; console.warn('sight.bin was worked out for another stone: everything is drawn'); return undefined }).catch(() => undefined)
     ;[this.fullSize, this.stepped] = await Promise.all(['full', 'steps'].map((f) => fetch(`/pieces/${f}.json`, { signal: AbortSignal.timeout?.(8000) }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))))
     { // without the packed kinds of picture a light map would lie there four times as large, so such a machine has the lighter ones
       const x = this.gl.extensions, small = this.tier === 'low' || this.gl.capabilities.maxTextureSize < 8192 || !(x.has('EXT_texture_compression_bptc') || x.has('WEBGL_compressed_texture_astc')), sheets = new Map<string, THREE.IUniform<THREE.Texture>>()
@@ -946,11 +946,12 @@ export class Engine {
   twice = false
   /** Off, a room is drawn as soon as its doorway lies in the picture, wall before it or not: for measuring. */
   walls = true
+  /** Off, a room that shows is drawn whole, whatever of it lies out of sight: for measuring. */
+  cuts = true
   /** The rooms that show in this picture. */
   private sighted(zone: P.ZoneId, cam: THREE.Camera, doors: boolean) {
-    const through = this.doorways(zone, cam, doors); if (!through) return this.seen(zone)
+    const through = this.doorways(zone, cam, doors), p = cam.position, may = this.walls && doors && cam === this.camera ? this.sight?.may(p.x, p.y, p.z) : undefined; if (!through) return may ? this.seen(zone).filter(may) : this.seen(zone)
     this.frustum.setFromProjectionMatrix(this.seenP.multiplyMatrices(cam.projectionMatrix, this.vp2.copy(cam.matrixWorld).invert()))
-    const p = cam.position, may = this.walls && cam === this.camera ? this.sight?.may(p.x, p.y, p.z) : undefined
     return this.seen(zone).filter((z) => { const b = through[z]; return !b || ((!may || may(z)) && this.frustum.intersectsBox(this.box.set(this.lo.set(b[0], b[1], b[2]), this.hi.set(b[3], b[4], b[5])))) })
   }
   /** Its light is still on the way, and its corners have none. */
@@ -959,10 +960,10 @@ export class Engine {
   private show(zone: P.ZoneId, cam: THREE.Camera, all = false, doors = false) {
     const through = this.doorways(zone, cam, doors && !all), sees = this.sighted(zone, cam, doors && !all), indoor = INDOOR.includes(zone)
     for (const c of this.chunks) c.mesh.visible = (all || (c.zone === 'terrain' ? !indoor : c.zone === 'land' ? zone === 'cleft' || zone === 'rim' : sees.includes(roomOf(c.zone)))) && !this.unlit(c)
-    const p = cam.position, row = this.walls && !all && doors && cam === this.camera ? this.sight?.patches(p.x, p.y, p.z) : undefined
+    const p = cam.position, row = this.walls && this.cuts && !all && doors && cam === this.camera ? this.sight?.patches(p.x, p.y, p.z) : undefined
     for (const l of this.lits.values()) l.show(all || sees.includes(l.id as P.ZoneId), cam, undefined, this.pillar(l.id, row))
     if (!this.first) for (const l of this.lits.values()) l.first.visible = false
-    this.fineness(cam); this.patches(doors && !all ? cam : null, row, !this.first)
+    this.fineness(cam); this.patches(doors ? cam : null, row, !this.first)
     for (const q of this.placed.values()) q.root.visible = !!q.far && (all || sees.includes(q.slot.zone)) && Math.hypot(q.slot.x - p.x, q.slot.z - p.z) < SIGHT
     this.worksFor(cam)
     for (const [id, v] of this.live) { const s = P.STATION_BY_ID[id]; v.root.visible = !all && sees.includes(s.zone) && Math.hypot(s.x - p.x, s.z - p.z) < 42 }
@@ -1001,8 +1002,9 @@ export class Engine {
       this.extras(false); for (const o of this.props) for (const q of o.meshes) q.visible = false; if (this.tier !== 'high') for (const o of this.placed.values()) if (Math.hypot(o.slot.x - c.position.x, o.slot.z - c.position.z) > 28) o.root.visible = false
       // nor does it show what no look from its surface reaches
       if (this.walls && this.sight) { const no = (id: string) => !this.sight!.mirrors(w.id, id); for (const k of this.chunks) if (no(roomOf(k.zone))) k.mesh.visible = false; for (const l of this.lits.values()) if (no(l.id)) l.group.visible = l.first.visible = false; for (const q of this.placed.values()) if (no(q.slot.zone)) q.root.visible = false }
-      { const part = TIERS[this.tier].mirror; this.fineness(m, part * 0.6); this.patches(m, this.walls ? this.sight?.mirrored(w.id) : undefined, !this.twice); this.worksFor(m, part) } // the water's picture has fewer rows and stands farther off, and its ripples move every edge by more than a point
-      for (const l of this.lits.values()) if (l.group.visible) { l.show(true, m, c.projectionMatrix, this.pillar(l.id, this.walls ? this.sight?.mirrored(w.id) : undefined)); l.first.visible = this.twice } // the pillars the water sees, not those the visitor sees
+      const seen = this.walls && this.cuts ? this.sight?.mirrored(w.id) : undefined
+      { const part = TIERS[this.tier].mirror; this.fineness(m, part * 0.6); this.patches(m, seen, !this.twice); this.worksFor(m, part) } // the water's picture has fewer rows and stands farther off, and its ripples move every edge by more than a point
+      for (const l of this.lits.values()) if (l.group.visible) { l.show(true, m, c.projectionMatrix, this.pillar(l.id, seen)); l.first.visible = this.twice } // the pillars the water sees, not those the visitor sees
       this.gl.setRenderTarget(this.mirror); this.gl.clear(); this.gl.render(this.scene, m); this.gl.setRenderTarget(null); this.extras(true)
       this.show(get().zone, c, this.film.aerial, c === this.camera && !this.eyes); w.u.uMirrorOn.value = 1
       break

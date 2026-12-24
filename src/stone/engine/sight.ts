@@ -7,9 +7,11 @@ export class Sight {
   private words: number
   /** Where a room's patches begin in the count of all. */
   readonly first: Record<string, number>
+  /** The stone it was worked out for. */
+  readonly stone: string
   /** `b`: unpacked. */
   constructor(b: ArrayBuffer) {
-    const v = new DataView(b), n = v.getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { rooms: string[]; cells: number; water: Record<string, number>; first: Record<string, number>; patches: number; rows: number }; this.water = h.water; this.first = h.first
+    const v = new DataView(b), n = v.getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { stone: string; rooms: string[]; cells: number; water: Record<string, number>; first: Record<string, number>; patches: number; rows: number }; this.water = h.water; this.first = h.first; this.stone = h.stone
     h.rooms.forEach((r, k) => this.bit.set(r, 1 << k))
     let o = 4 + n; for (let k = 0; k < h.cells; k++, o += 12) { const q = v.getInt16(o, true) * 4096 + v.getInt16(o + 2, true), l = this.at.get(q), one: [number, number, number] = [v.getInt16(o + 4, true) / 100, v.getUint32(o + 6, true), v.getUint16(o + 10, true)]; if (l) l.push(one); else this.at.set(q, [one]) }
     this.words = Math.ceil(h.patches / 32); this.rows = new Uint32Array(b.slice(o, o + h.rows * this.words * 4)); for (let k = this.words; k < this.rows.length; k++) this.rows[k] ^= this.rows[k - this.words] // each was written as what differs from the one before
@@ -29,6 +31,9 @@ export class Sight {
   /** Those a water may mirror. */
   mirrored(water: string) { const k = Object.keys(this.water).indexOf(water); return k < 0 ? undefined : this.row(k) }
 }
+
+/** The stone of the rooms by the names of its files, which change with what is in them: the table serves no other, for a new wall or a closed gap changes what is seen. */
+export const stoneName = (chunks: Record<string, { file: string }>) => Object.entries(chunks).filter(([k]) => k !== 'land' && k !== 'plinth' && k !== 'terrain').map(([, c]) => c.file).sort().join(' ')
 
 /** As it comes over the line. */
 export const sightOf = async (b: ArrayBuffer) => new Sight(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
