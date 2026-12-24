@@ -11,8 +11,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 EDGE = .005; TAU = 2 * np.pi
-STONE = dict(carnelian=(.45, .085, .026), flame=(.52, .170, .055), jasper=(.19, .027, .018), lapis=(.020, .042, .205), sky=(.065, .125, .36), jade=(.080, .165, .080), leaf=(.165, .270, .140), moss=(.032, .080, .048),
-             onyx=(.013, .013, .015), agate=(.50, .300, .085), brown=(.21, .105, .042), turquoise=(.065, .270, .260), violet=(.135, .055, .215), rose=(.44, .200, .160), gold=(.84, .520, .130))
+STONE = dict(carnelian=(.330, .040, .013), flame=(.400, .092, .028), jasper=(.19, .027, .018), lapis=(.020, .042, .205), sky=(.065, .125, .36), jade=(.080, .165, .080), leaf=(.165, .270, .140), moss=(.032, .080, .048),
+             onyx=(.013, .013, .015), agate=(.50, .300, .085), brown=(.21, .105, .042), turquoise=(.065, .270, .260), violet=(.135, .055, .215), rose=(.42, .165, .125), gold=(.84, .520, .130))
 NAMES = list(STONE); COLOUR = np.array([STONE[k] for k in NAMES]); GOLD = NAMES.index('gold')
 rot = lambda a: np.array([np.cos(a), np.sin(a)])
 class Sheet:
@@ -20,7 +20,7 @@ class Sheet:
     def __init__(s, n, w, h, seed, over=2, wrap=False):
         s.n, s.w, s.h, s.N, s.wrap = n, w, h, n * over, wrap; s.r = np.random.default_rng(seed); s.im = Image.new('I', (s.N, s.N), 0); s.d = ImageDraw.Draw(s.im); s.kind = [0]; s.shade = [1.]; s.turn = [0.]
     def piece(s, pts, stone, shade=1., turn=None):
-        pts = np.asarray(pts, float); s.kind.append(NAMES.index(stone)); s.shade.append(shade * s.r.uniform(.86, 1.14)); s.turn.append(s.r.uniform(0, TAU) if turn is None else turn); k = len(s.kind) - 1
+        pts = np.asarray(pts, float); s.kind.append(NAMES.index(stone)); s.shade.append(shade * s.r.uniform(.80, 1.20)); s.turn.append(s.r.uniform(0, TAU) if turn is None else turn); k = len(s.kind) - 1
         for dx in ((-s.w, 0, s.w) if s.wrap else (0,)):
             q = np.stack([(pts[:, 0] + dx) / s.w * s.N, (1 - pts[:, 1] / s.h) * s.N], 1)
             if q[:, 0].max() >= 0 and q[:, 0].min() < s.N: s.d.polygon([tuple(p) for p in q], fill=k)
@@ -92,10 +92,11 @@ def curve(pts, n=80):
     p = np.asarray(pts, float); t = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; from_ = np.linspace(0, t[-1], n)
     from scipy.interpolate import CubicSpline
     return CubicSpline(t, p, axis=0)(from_)
-def edges(s, y0, y1, gold=True):
+def edges(s, y0, y1, dark=False):
+    """The lines a border runs between: gold alone beside flowers, onyx and gold beside the chain."""
     for y, e in ((y0, 1), (y1, -1)):
-        x = np.linspace(-.02, s.w + .02, 3); s.line(np.stack([x, np.full(3, y + e * .0050)], 1), .0030, 'onyx')
-        if gold: s.line(np.stack([x, np.full(3, y + e * .0100)], 1), .0011, 'gold')
+        x = np.linspace(-.02, s.w + .02, 3); s.line(np.stack([x, np.full(3, y + e * .0050)], 1), .0030 if dark else .0022, 'onyx' if dark else 'gold')
+        if dark: s.line(np.stack([x, np.full(3, y + e * .0100)], 1), .0011, 'gold')
 def borders(n):
     s = Sheet(n, .72, .36, 32, wrap=True); H = s.h
     # the great one: a stem that winds from flower to flower
@@ -120,7 +121,7 @@ def borders(n):
         for i in range(4): s.piece([o, P[i], P[(i + 1) % 4]], c[i % 2], 1.1 if i in (0, 1) else .85)
         s.piece([o + (p - o) * .36 for p in P], 'gold'); s.piece([o + (p - o) * .28 for p in P], 'agate' if k % 2 else 'lapis'); s.star((x + .045, m), .0125, ('lapis', 'sky'), 4, 0)
         for dy in (-1, 1): s.piece([(x + .045 - .010, m + dy * .0235), (x + .045 + .010, m + dy * .0235), (x + .045, m + dy * .0145)], 'onyx')
-    edges(s, y0, y1, False); return s
+    edges(s, y0, y1, True); return s
 def spray(n):
     """p to the right of the corner, q down from it; the arch leaves about .88 at p .2, .5 at .5, .37 at .8, .2 at 1.1."""
     s = Sheet(n, 1.42, 1.60, 33); at = lambda p, q: np.array([p, s.h - q]); go = lambda *l: [at(*v) for v in l]; heart = at(.27, .30)

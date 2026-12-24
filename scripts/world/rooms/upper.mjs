@@ -13,11 +13,14 @@ import { bowl, lamp, lotus } from '../kit/pillars.mjs'
 import { azOf, meets, on, rib, RoundWall, strip } from '../kit/ringed.mjs'
 import { SEATED, STANDING_ONES, vine } from '../kit/scans.mjs'
 import { ashlar, limestone, paving, sandstone } from '../kit/stone.mjs'
+import { Face as Slab, worn as edged } from '../kit/surface.mjs'
 import { hash } from '../kit/vec.mjs'
 import { coffers, dress, ribs } from './ring.mjs'
 
 const R = P.RING, Y = R.up, TOP = Y + R.uh, STAIR = 2.41176, C1 = P.C1
 const pair = (a, b) => { const p = azOf(a), q = azOf(b); return (((q - p) % 360) + 360) % 360 < 180 ? [p, q] : [q, p] }
+/** Where the Nave's great round window opens in the outer wall: it looks due west, and the wall stands aslant to it. */
+const EYE = (() => { const a = (Math.acos((C1[1] - P.WINDOW.z) / R.r1) * 180) / Math.PI; return { az: a, half: ((P.WINDOW.r / Math.sin((a * Math.PI) / 180) + 0.42) / R.r1) * 57.296 } })()
 /** The last two corners of a bay lie inside the gallery; its cheeks end where they meet the gallery's wall. */
 const hits = (shape) => { const q = shape.p, n = q.length; return [meets(q[0], q[n - 1], R.r0), meets(q[n - 3], q[n - 2], R.r0)] }
 
@@ -27,10 +30,10 @@ export function carve(Z) {
   const heads = P.STAIRS.filter((s) => s.b === 'upper').map((s) => ({ span: strip({ p: on(41, s.head), q: on(45, s.head), w: 1.5 }, R.r0), y1: STAIR, whole: true, theirs: true }))
   const inner = new RoundWall({ r: R.r0, y0: Y, y1: TOP, out: false, piece: 2.6, gaps: [...bays.map((b) => ({ span: pair(...b.hits), y1: b.h, bay: b, theirs: true })), ...heads] })
   const feet = P.STAIRS.filter((s) => s.a === 'upper'), outs = feet.map((s) => ({ span: strip({ p: s.c, q: [s.c[0] + 5 * Math.sin((s.foot * Math.PI) / 180), s.c[1] - 5 * Math.cos((s.foot * Math.PI) / 180)], w: 1.51 /* its cheeks a hair behind the stair's own */ }, R.r1), y1: STAIR, whole: true }))
-  const stands = P.SLOTS.filter((s) => s.zone === 'upper').map((s) => { const lord = s.id === 'upper-5'; return { az: azOf([s.x, s.z]), half: lord ? 2.2 : 1.75, lord } }), outer = new RoundWall({ r: R.r1, y0: Y, y1: TOP, out: true, piece: 3.2, gaps: outs, marks: stands.map(({ az, half, lord }) => ({ lord, span: [az - (half / R.r1) * 57.296, az + (half / R.r1) * 57.296], stand: true, whole: true })) })
+  const stands = P.SLOTS.filter((s) => s.zone === 'upper').map((s) => { const lord = s.id === 'upper-5'; return { az: azOf([s.x, s.z]), half: lord ? 2.2 : 1.75, lord } }), outer = new RoundWall({ r: R.r1, y0: Y, y1: TOP, out: true, piece: 3.2, gaps: [...outs, { span: [EYE.az - EYE.half, EYE.az + EYE.half], y1: R.uh, whole: true, theirs: true, eye: true }], marks: stands.map(({ az, half, lord }) => ({ lord, span: [az - (half / R.r1) * 57.296, az + (half / R.r1) * 57.296], stand: true, whole: true })) })
   floor(c, outer.corners(), [inner.corners()], Y, limestone, 1, true); floor(c, outer.corners(), [inner.corners(), ...coffers(c, inner, R.r1, TOP)], TOP, ashlar, -1)
   dress(c, inner, { y0: Y, y1: TOP, small: SEATED, tall: STANDING_ONES, frieze: 'scroll-b' })
-  for (const f of outer.pieces) if (f.stand) alcove(c, f)
+  for (const f of outer.pieces) if (f.stand) alcove(c, f); else if (f.eye) eye(c, f)
   dress(c, outer, { y0: Y, y1: TOP, small: SEATED, tall: STANDING_ONES, frieze: 'scroll-c' })
   ribs(c, inner, R.r1, TOP, 0.42)
   for (const az of P.POINTS) if (az % 45 === 0) { const [x, z] = on((R.r0 + R.r1) / 2, az); lotus(c, x, TOP, z, 0.8, sandstone) }
@@ -39,6 +42,25 @@ export function carve(Z) {
   P.WALK_BOWLS.forEach((b) => bowl(c, b, limestone))
   c.leave = (x, y, z) => { const r = Math.hypot(x - C1[0], z - C1[1]), a = azOf([x, z]); return (r > R.r1 + 0.03 && y < P.RIM.y + 0.02) || (r < 9.6 && r > 6.4 && Math.abs(x) < 0.8 && z < C1[1] && !(Math.abs(y - P.BRIDGE.y1) < 0.01 && z < P.MONO.z - 8)) /* there the tower's own floor lies */ || (r < R.r0 - 0.03 && r > 30 && P.STAIRS.some((s) => s.b === 'upper' && s.a === 'ring' && Math.abs(((a - s.head + 540) % 360) - 180) < 4 && r < R.r0 - 0.03)) }
   c.sector = (x, y, z) => (Math.hypot(x - C1[0], z - C1[1]) < 36 && Math.abs(x) < 3 && z < C1[1] ? 8 : Math.floor(azOf([x, z]) / 45))
+}
+/**
+ * The Nave's great window, from the Walk's side. The round of it is higher than the Walk, so here it is cut off by a lintel and by a parapet as high as a rail, over which one looks down
+ * the whole Nave; from these the throat widens to the full round. The parapet is the wall itself, on both sides of it the foot of the gallery goes through.
+ */
+function eye(c, f) {
+  const { x, y, z, r } = P.WINDOW, sill = Y + 1.04, head = TOP - 0.46 /* the ribs of the ceiling end over it */, back = x - 0.05, S = (q, b, d) => f.at(q, b, d), w = new Slab(c, S, { step: 0.9 }), q0 = (z - f.left[1]) / f.R[1], n = 72
+  const turns = [...Array(n)].map((_, k) => (k / n) * 2 * Math.PI), corner = (h) => { const a = Math.asin((h - y) / r); return [a, Math.PI - a].map((t) => (t + 2 * Math.PI) % (2 * Math.PI)) }; turns.push(...corner(sill), ...corner(head)); turns.sort((a, b) => a - b)
+  const far = (t) => { const s = Math.sin(t); return Math.min(r, s > 1e-6 ? (head - y) / s : 9, s < -1e-6 ? (sill - y) / s : 9) }, at = (t) => { const k = far(t); return [q0 + (k * Math.cos(t)) / f.R[1], y + k * Math.sin(t)] } // seen along the window's own way, which the wall crosses aslant
+  const line = turns.map(at), loop = [...line, line[0]], T = [...turns, turns[0]], m = line.length
+  // the throat, from the opening in this wall to the round one the Nave begins with
+  c.patch((_, __, i, j) => { const p = S(...loop[i], 0), e = [Math.max(back, p[0] + 0.03), y + r * Math.sin(T[i]), z + r * Math.cos(T[i])], deep = Math.min(0.34, (e[0] - p[0]) * 0.45), v = [0, 0, 0.5, 1][j]; if (j === 1) return [p[0] + deep, p[1], p[2]] /* the wall's own thickness first */; return p.map((a, k) => a + (j && !k ? deep : 0) + (e[k] - a - (j && !k ? deep : 0)) * v) }, m, 3, ashlar, { normal: (i) => [0, -Math.sin(T[i]), -Math.cos(T[i])], orn: (i, j) => [(i / m) * 3.3, 0.02 + j * 0.05, 14, 1] })
+  // the wall round it, out to its four edges
+  const box = [[0, Y], [f.l, Y], [f.l, TOP], [0, TOP]], rim = ([a, b]) => { const u = a - q0, v = b - y; return Math.min(u > 0 ? (f.l - q0) / u : u < 0 ? -q0 / u : 9e9, v > 0 ? (TOP - y) / v : v < 0 ? (Y - y) / v : 9e9) }, ways = [...line.map((p) => [Math.atan2(p[1] - y, p[0] - q0), p]), ...box.map((e) => { const a = Math.atan2(e[1] - y, e[0] - q0); let k = 0; for (let i = 0; i < m; i++) { const u = loop[i], v = loop[i + 1], cross = (p) => (p[0] - q0) * Math.sin(a) - (p[1] - y) * Math.cos(a), g = cross(u), h = cross(v), t = g / (g - h); if (g * h <= 0 && t >= 0 && t <= 1) { const p = [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t]; if ((p[0] - q0) * Math.cos(a) + (p[1] - y) * Math.sin(a) > 0) k = p } } return [a, k] })].sort((a, b) => a[0] - b[0]).map((e) => e[1]), all = [...ways, ways[0]], along = (f.left[0] + f.left[1] * 1.7) / 6.4
+  const wall = (i, v) => { const p = all[i], k = rim(p); return [q0 + (p[0] - q0) * (1 + (k - 1) * v), y + (p[1] - y) * (1 + (k - 1) * v)] }
+  c.patch((_, v, i) => S(...wall(i, v), 0), all.length - 1, 3, ashlar, { normal: () => [f.F[0], 0, f.F[1]], orn: (i, j) => { const [q, h] = wall(i, j / 3); return [along + q / 6.4, Math.min(0.998, Math.max(0.002, (h - Y) / R.uh)), 14, 1] } })
+  // its frame: leaves between two rounds, as on the Nave's side, and the gallery's foot under it
+  const round_ = [...line].reverse(); w.sweep(round_, edged([[0, -0.03], [0, 0.05], [0.03, 0.08], [0.06, 0.08], [0.08, 0.04], [0.185, 0.04], [0.205, 0.08], [0.225, 0.08], [0.236, -0.02]], 0.01), { closed: true, step: 9, sharp: 1.2, cut: { band: 'creeper', from: 0.085, to: 0.18 } })
+  run(c, new Way([f.xz(f.l), f.xz(0)]), worn([[0, Y - 0.03], [0.12, Y - 0.03], [0.12, Y + 0.2], ...round(0.05, Y + 0.32, 0.08, -80, 80, 3), [0.04, Y + 0.44], [0.07, Y + 0.47], [0.07, Y + 0.74], [0, Y + 0.8]], 0.016, 1), { step: 1.5, rough: 0.01, ends: false, band: { name: 'blocks', y0: Y + 0.46, y1: Y + 0.75, raise: 0 } })
 }
 /**
  * A shrine for one of the nine who stand along the outer wall: hollowed like a shell so that the figure has shadow behind it, a rayed halo at the height of the head, a cusped arch
@@ -106,11 +128,11 @@ function seat(c, way, seed) {
 function balusters(c, way, seed, y0 = () => Y, step = 0.27) {
   for (const g of way.legs) { if (g.l < 0.15) continue; const n = Math.max(1, Math.round(g.l / step)), kind = seed % 3
     for (let k = 0; k < n; k++) { const t = ((k + 0.5) / n) * g.l, p = way.at(g, t, -0.085, 0), y = y0(p[0], p[2]) + 0.13, L = [[[0.055, 0], [0.055, 0.05], [0.03, 0.08], [0.062, 0.24], [0.035, 0.4], [0.05, 0.44], [0.035, 0.48], [0.055, 0.6], [0.055, 0.68]], [[0.06, 0], [0.06, 0.08], [0.035, 0.12], [0.035, 0.28], [0.06, 0.34], [0.035, 0.4], [0.035, 0.56], [0.06, 0.6], [0.06, 0.68]], [[0.05, 0], [0.065, 0.14], [0.03, 0.31], [0.055, 0.34], [0.03, 0.37], [0.065, 0.54], [0.05, 0.68]]][kind]; c.lathe(p[0], p[2], L.map(([r, h]) => [r, y + h]), 6, sandstone) }
-    for (const [lo, hi, d] of [[-0.02, 0.144, 0.004], [0.8, 0.954, 0.042]]) { const a = way.at(g, 0, 0, 0), b = way.at(g, g.l, 0, 0), leg = new Way([[a[0], a[2]], [b[0], b[2]]]), ya = y0(a[0], a[2]), yb = y0(b[0], b[2]); sloped(c, leg, [[-0.17 - d, lo], [-0.17 - d, hi], [d, hi], [d, lo]], ya, yb, lo > 0.5, g) } }
+    for (const [lo, hi, d] of [[-0.02, 0.144, 0.004], [0.8, 0.954, 0.042]]) { const a = way.at(g, 0, 0, 0), b = way.at(g, g.l, 0, 0), leg = new Way([[a[0], a[2]], [b[0], b[2]]]), ya = y0(a[0], a[2]), yb = y0(b[0], b[2]); sloped(c, leg, [[-0.17 - d, lo], [-0.17 - d, hi], [d, hi], [d, lo]], ya, yb, g) } }
 }
-/** A square rail between two heights: outer side, top, inner side, and its under side if it hangs free. */
-function sloped(c, way, q, ya, yb, under, g) {
-  const f = way.legs[0], at = (i, t) => { const [d, y] = q[i], u = t ? f.l + d * g.k1 : -d * g.k0; return way.at(f, u, d, (t ? yb : ya) + y) }, side = (i, j) => c.quad(at(i, 0), at(j, 0), at(j, 1), at(i, 1), sandstone); side(3, 2); side(2, 1); side(1, 0); if (under) side(0, 3)
+/** A square rail between two heights: outer side, top, inner side, and its under side, for it may stand out over the edge of its floor. */
+function sloped(c, way, q, ya, yb, g) {
+  const f = way.legs[0], at = (i, t) => { const [d, y] = q[i], u = t ? f.l + d * g.k1 : -d * g.k0; return way.at(f, u, d, (t ? yb : ya) + y) }, side = (i, j) => c.quad(at(i, 0), at(j, 0), at(j, 1), at(i, 1), sandstone); side(3, 2); side(2, 1); side(1, 0); side(0, 3)
 }
 /** What hangs over the court in a point of the star: a floor on a rolled corbel, two posts or three, a sloping eave of thin stone. */
 function balcony(c, b, i, great, top) {
