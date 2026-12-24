@@ -47,11 +47,19 @@ export function figures({ k, u0, v0, w, h }, step, { under = 0.045, sink = 0.012
   for (const [a, b] of edge) { const p = back(a), q = back(b); for (let r = 0; r < 2; r++) rims.push(p + r, p + r + 1, q + r, q + r, p + r + 1, q + r + 1) }
   if (round) { // sunk from the outline in five steps: a quarter turn, then the neck
     const form = blur(M, 0.01 / px), mass = blur(H, 0.01 / px), top = (x, y) => { const a = spot(form, x, y); return a > 0.02 ? spot(mass, x, y) / a : 0 }, rough = (x, y) => Math.sin(x * 71 + Math.sin(y * 53) * 2) * Math.sin(y * 67 + Math.sin(x * 41) * 2)
+    // the outline runs even, and what the ribs do changes slowly along it: neighbours on the outline are averaged, over about 3 cm
+    const next = new Map(), calm = (A, times) => { for (let t = 0; t < times; t++) { const old = new Map(A); for (const [v, near] of next) { const a = old.get(v); A.set(v, a.map((o, i) => o * 0.5 + (near.reduce((q, u) => q + old.get(u)[i], 0) / near.length) * 0.5)) } } return A }
+    for (const [a, b] of edge) { next.set(a, [...(next.get(a) ?? []), b]); next.set(b, [...(next.get(b) ?? []), a]) }
+    for (const [v, p] of calm(new Map([...next.keys()].map((v) => [v, [...front[v]]])), 2)) front[v] = p
+    const way = calm(new Map([...next.keys()].map((v) => {
+      const [x, y] = front[v], e = 0.012; let gx = spot(wide, x + e, y) - spot(wide, x - e, y), gy = spot(wide, x, y + e) - spot(wide, x, y - e); const l = Math.hypot(gx, gy) || 1; gx /= l; gy /= l
+      let thick = 0.008; while (thick < round * 2 && spot(M, x + gx * thick, y + gy * thick) > 0.5) thick += 0.004
+      return [v, [gx, gy, thick / 2]]
+    })), Math.max(3, Math.round((0.03 / step) ** 2)))
     const n = front.map(([x, y]) => { const e = 0.005, a = (top(x + e, y) - top(x - e, y)) / (2 * e), b = (top(x, y + e) - top(x, y - e)) / (2 * e), l = Math.hypot(a, b, 1); return [-a / l, -b / l, 1 / l] }), ring = [], tris = [], first = new Map(), R = 5
     const rib = (v) => {
-      if (first.has(v)) return first.get(v); const [x, y, z] = front[v], e = 0.012; let gx = spot(wide, x + e, y) - spot(wide, x - e, y), gy = spot(wide, x, y + e) - spot(wide, x, y - e); const l = Math.hypot(gx, gy) || 1; gx /= l; gy /= l
-      let thick = 0.008; while (thick < round * 2 && spot(M, x + gx * thick, y + gy * thick) > 0.5) thick += 0.004
-      const r = thick / 2, down = Math.min(r, (z + sink) * 0.6), wild = 1 + 0.28 * rough(x, y), P = [[0, z], [r * 0.13, z - down * 0.5], [r * 0.42, z - down * 0.87], [r * 0.74, z - down], [r * 0.62 * wild, -sink]], b = ring.length
+      if (first.has(v)) return first.get(v); const [x, y, z] = front[v], [ax, ay, r] = way.get(v), l = Math.max(0.3, Math.hypot(ax, ay)), gx = ax / l, gy = ay / l
+      const down = Math.min(r, (z + sink) * 0.6), wild = 1 + 0.12 * rough(x, y), P = [[0, z], [r * 0.13, z - down * 0.5], [r * 0.42, z - down * 0.87], [r * 0.74, z - down], [r * 0.62 * wild, -sink]], b = ring.length
       // the ways it faces: straight out at the outline, then ever more to the back, and out again at the neck
       const N = [[1, 0.12], [0.87, -0.5], [0.45, -0.89], [0.55, -0.83], [0.98, 0.2]], sky = [0.72, 0.5, 0.28, 0.12, 0.03]; P.forEach(([i, d], q) => { const [o, k] = N[q], t = Math.hypot(o, k); ring.push({ p: [x + gx * i, y + gy * i, d], n: [(-gx * o) / t, (-gy * o) / t, k / t], sky: sky[q] }) }); n[v] = ring[b].n; first.set(v, b); return b }
     for (const [a, b] of edge) { const p = rib(a), q = rib(b); for (let r = 0; r < R - 1; r++) tris.push(p + r, p + r + 1, q + r, q + r, p + r + 1, q + r + 1) }
