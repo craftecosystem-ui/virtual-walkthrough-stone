@@ -207,7 +207,8 @@ for (const dialect of DIALECTS) {
       const insertsOf = (s: string[]) => s.filter((sql) => /INSERT INTO content_items/.test(sql)).length
       assert.equal(insertsOf(original.statements), Math.ceil(items(seed) / 200), original.statements.join('\n'))
       assert.equal(insertsOf(big.statements), Math.ceil(items(grown) / 200))
-      assert.ok(big.statements.length <= original.statements.length + 2, `${big.statements.length} vs ${original.statements.length}`)
+      // two hundred items go into one statement, so only the number of such statements may differ
+      assert.ok(big.statements.length <= original.statements.length + insertsOf(big.statements) - insertsOf(original.statements), `${big.statements.length} vs ${original.statements.length}`)
 
       // The stored content is the seed, in order.
       for (const k of ['artworks', 'exhibits', 'infographics', 'videos', 'objects'] as const) {

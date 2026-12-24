@@ -56,6 +56,12 @@ export class Carved {
   refined = false
   refining: Promise<void> | null = null
   private own: U = {}
+  /** The coarser light, which stays at hand while the finest points are not. */
+  private base: THREE.CompressedArrayTexture | null = null
+  /** Nobody can come to see this room soon: its light is off the graphics chip. */
+  asleep = false
+  /** When it was put back. */
+  woke = -1e9
 
   /** Unpacks the files and hands them to the graphics chip one at a time, between frames. Gives back what the room's own walls need besides. */
   async load(gl: THREE.WebGLRenderer, glb: GLTFLoader, take: (url: string) => Promise<ArrayBuffer>, u: U, material: (u: U) => THREE.Material): Promise<U> {
@@ -64,7 +70,7 @@ export class Carved {
       const [light, cut, ...stones] = await Promise.all([unpack(ktx, take, this.files[0]), b ? this.sheets.get(b) ?? unpack(ktx, take, b).then((value) => ({ value })) : null, ...more.map(async (f) => glb.parseAsync(await take(f), '/world/'))])
       const fresh = b && !this.sheets.has(b) ? [light, cut!.value] : [light]; this.dress(light, false); if (fresh.length > 1) { this.dress(cut!.value, true); this.sheets.set(b!, cut!) }
       for (const t of fresh) { await new Promise((k) => setTimeout(k, 30)); gl.initTexture(t) }
-      const own: U = { uLit: { value: light }, ...(cut ? { uCut: cut } : {}), uMost: { value: new THREE.Vector4().fromArray(r.most) } }; this.own = own
+      const own: U = { uLit: { value: light }, ...(cut ? { uCut: cut } : {}), uMost: { value: new THREE.Vector4().fromArray(r.most) } }; this.own = own; this.base = light
       this.kinds = r.repeats.map((kind) => ({ kind, copies: [] })); const each = r.repeats.flatMap((kind, i) => kind.copies.map((c) => ({ kind, c, to: this.kinds[i].copies })))
       stones.forEach((s, k) => {
         const { kind, c, to } = each[k]
@@ -86,7 +92,7 @@ export class Carved {
         for (const [f, k] of this.fine.map((f, i) => [f, i ? 'uCut' : 'uLit'] as const)) {
           const at = this.own[k] as THREE.IUniform<THREE.CompressedArrayTexture>; if (at.value.userData.fine) continue
           const top = await unpack(ktx, take, f), was = at.value; if (was.userData.fine) { top.dispose(); continue }
-          top.mipmaps = [...top.mipmaps!, ...was.mipmaps!] as typeof top.mipmaps; top.userData.fine = true; this.dress(top, k === 'uCut'); await new Promise((r) => setTimeout(r, 30)); gl.initTexture(top); at.value = top; was.dispose()
+          top.mipmaps = [...top.mipmaps!, ...was.mipmaps!] as typeof top.mipmaps; top.userData.fine = true; this.dress(top, k === 'uCut'); await new Promise((r) => setTimeout(r, 30)); gl.initTexture(top); at.value = top; was.dispose(); top.mipmaps![0] = { ...top.mipmaps![0], data: null as never } // the chip has them; give the memory back
         }
         this.refined = true
       } finally { ktx.dispose() }
@@ -94,13 +100,22 @@ export class Carved {
     return (this.refining ??= go().catch((e) => { console.warn(`[stone] ${this.id} keeps its coarser light for now`, e); setTimeout(() => (this.refining = null), AGAIN) }))
   }
 
-  /** Chooses for this eye which pillars are drawn and how fine, nearest first. A mirror gives the lens it had before the water cut it. */
-  show(on: boolean, cam: THREE.Camera, lens = cam.projectionMatrix) {
+  /** Takes the room's light off the graphics chip. The coarser copies stay in memory; the finest points come again out of the browser's own store. */
+  rest() {
+    if (!this.ready || !this.base || (this.refining && !this.refined)) return
+    this.asleep = true; const at = this.own.uLit as THREE.IUniform<THREE.Texture>, fine = at.value; if (fine !== this.base) { at.value = this.base; fine.dispose() } this.base.dispose(); this.refined = false; this.refining = null
+  }
+  /** And puts it back, before anybody can see it. */
+  wake(gl: THREE.WebGLRenderer) { if (!this.asleep) return; this.asleep = false; this.woke = performance.now(); gl.initTexture(this.base!) }
+
+  /** Chooses for this eye which pillars are drawn and how fine, nearest first. A mirror gives the lens it had before the water cut it. `may`: whether a pillar can be seen from here at all, in the order of the list. */
+  show(on: boolean, cam: THREE.Camera, lens = cam.projectionMatrix, may?: (pillar: number) => boolean) {
     this.group.visible = this.first.visible = on && this.ready; if (!this.group.visible) return
     this.f.setFromProjectionMatrix(this.m.copy(cam.matrixWorld).invert().premultiply(lens)); const e = cam.matrixWorld.elements, [a, b] = this.step
+    let count = 0
     for (const { kind, copies } of this.kinds) {
-      const n = copies.map(() => 0), w = kind.wide, [y0, y1] = kind.tall
-      const seen = kind.standing.map((s) => ({ s, d: Math.hypot(s[0] - e[12], s[1] - e[14]) })).filter(({ s }) => { this.box.min.set(s[0] - w, y0, s[1] - w); this.box.max.set(s[0] + w, y1, s[1] + w); return this.f.intersectsBox(this.box) }).sort((x, y) => x.d - y.d)
+      const from = count; count += kind.standing.length; const n = copies.map(() => 0), w = kind.wide, [y0, y1] = kind.tall
+      const seen = kind.standing.map((s, i) => ({ s, i, d: Math.hypot(s[0] - e[12], s[1] - e[14]) })).filter(({ s, i }) => { if (may && !may(from + i)) return false; this.box.min.set(s[0] - w, y0, s[1] - w); this.box.max.set(s[0] + w, y1, s[1] + w); return this.f.intersectsBox(this.box) }).sort((x, y) => x.d - y.d)
       for (const { s, d } of seen) { const k = d < a ? 0 : d < b ? 1 : 2, c = copies[k]; c.at.setXYZW(n[k], s[0], s[1], s[2], s[3]); c.off.setXY(n[k]++, s[4], s[5]) }
       copies.forEach((c, k) => { c.g.instanceCount = n[k]; c.mesh.visible = n[k] > 0; c.at.needsUpdate = c.off.needsUpdate = true })
     }

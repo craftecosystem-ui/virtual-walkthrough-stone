@@ -5,6 +5,9 @@
 @font-face { font-family: 'Stone Beng Cut'; src: url('./fonts/tiro-bangla-400.woff2') format('woff2'); font-weight: 400; font-display: swap; unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+200C-200D, U+20B9, U+25CC; }
 @font-face { font-family: 'Stone Beng'; src: url('./fonts/hind-siliguri-bengali-400.woff2') format('woff2'); font-weight: 400; font-display: swap; unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+200C-200D, U+20B9, U+25CC; }
 @font-face { font-family: 'Stone Beng'; src: url('./fonts/hind-siliguri-bengali-500.woff2') format('woff2'); font-weight: 500 700; font-display: swap; unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+200C-200D, U+20B9, U+25CC; }
+/* Only the few letters of the names of the two languages, for the switch between them (cut from the two above) */
+@font-face { font-family: 'Stone Names'; src: url('./fonts/names-hindi-500.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0900-097F; }
+@font-face { font-family: 'Stone Names'; src: url('./fonts/names-bangla-500.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0980-09FE; }
 /* As in the museum of clay: the Latin faces first, then the device's own Indic letters (a11y.css), and these where it has none. */
 :is(.st, .st dialog, .st-tongue):lang(hi) { --cut: 'Cormorant Garamond', var(--font-indic-serif), 'Stone Deva Cut', serif; --read: 'Inter', var(--font-indic-sans), 'Stone Deva', system-ui, sans-serif; --font-display: var(--cut); --font-ui: var(--read); }
 :is(.st, .st dialog, .st-tongue):lang(bn) { --cut: 'Cormorant Garamond', var(--font-indic-serif), 'Stone Beng Cut', serif; --read: 'Inter', var(--font-indic-sans), 'Stone Beng', system-ui, sans-serif; --font-display: var(--cut); --font-ui: var(--read); }

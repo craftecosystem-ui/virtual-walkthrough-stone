@@ -15,9 +15,9 @@ export class Face {
   hole(q0, y0, q1, y1) { this.holes.push([q0, y0, q1, y1]) }
   /**
    * The wall itself, cut round its holes. `disp(q, y)` pushes the stone back. It is dressed with sheet 14: picked in courses that run level through all walls of a room, worn at the
-   * height of hands, stained under what stands out above (`foot` and `head`: the heights between which the sheet lies once). `dress: 0` leaves it plain.
+   * height of hands, stained under what stands out above (`foot` and `head`: the heights between which the sheet lies once). `dress: 0` leaves it plain; a face that has a `dress` of its own takes that sheet instead.
    */
-  wall(c, y0, y1, mat, { step = 1.2, disp = null, top = null, from = 0, to = this.l, dress = 14, foot = y0, head = Math.max(y1, y0 + 5) } = {}) {
+  wall(c, y0, y1, mat, { step = 1.2, disp = null, top = null, from = 0, to = this.l, dress = this.dress ?? 14, foot = y0, head = Math.max(y1, y0 + 5) } = {}) {
     const along = (this.left[0] + this.left[1] * 1.7) / 6.4
     c.plane(this.at(from, y0), [this.R[0] * (to - from), 0, this.R[1] * (to - from)], [0, y1 - y0, 0], mat, step, { holes: this.holes.map(([a, b, e, f]) => [a - from, b - y0, e - from, f - y0]).filter((h) => h[2] > 0 && h[0] < to - from && h[3] > 0 && h[1] < y1 - y0), disp, top, orn: dress ? (u, v) => [along + (from + u) / 6.4, Math.min(0.998, Math.max(0.002, (y0 + v - foot) / (head - foot))), dress, 1] : null })
   }

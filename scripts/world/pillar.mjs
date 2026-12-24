@@ -22,6 +22,8 @@ export const TILE = [[1.84, 2.6], [1.84, 2.6], [1.84, 2.6], [1.38, 2.3], [1.38, 
 ;[[3.2, 3.2], [3.6, 3.6]].forEach((s, k) => { TILE[35 + k] = [...s, 'cuts.py'] })
 // scroll.py: the White Gallery's fine creeper, two bands that go on one from the other
 TILE[37] = [0.5, 0.332, 'scroll.py']; TILE[41] = [0.5, 0.332, 'scroll.py'] // and its leaves and irises, as fine
+// scans.py again: two sheets of the great court's floor, slabs of all sizes fitted into one another, and the walls of the Upper Walk, dressed blow by blow
+TILE[38] = [6.4, 6.4, 'scans.py']; TILE[39] = [6.4, 6.4, 'scans.py']; TILE[40] = [6.4, 6.4, 'scans.py']
 /** In place of a sheet: a slab laid by itself, and the marks of the tools (shaders.ts says what the place on it means then). */
 export const SLAB = 1000, MARKS = 1001
 /** Draws those of these sheets that are not there yet: python <script> <folder> 1024 <numbers>. For whoever needs their heights or their pictures. With `BARE_STONE` set nothing is drawn and what is not there is flat: for checks of the stone's large faces. */
@@ -38,7 +40,7 @@ export function proud(k, u, v, r = 0) {
 }
 /** The same at one point. A sheet that is not there yet is drawn first: a machine that lays the stone for the first time must lay the same stone as one that has done it before. Nought only where `BARE_STONE` is asked for. */
 function spot(k, u, v) {
-  if (!sheets.has(k)) { const f = path.join(RELIEFS, `relief-${k}.u16`); if (!fs.existsSync(f)) drawn([k]); sheets.set(k, fs.existsSync(f) ? new Uint16Array(new Uint8Array(fs.readFileSync(f)).buffer) : null) }
+  if (!sheets.has(k)) { const f = path.join(RELIEFS, `relief-${k}.u16`); if (!fs.existsSync(f)) drawn([k]); const here = fs.existsSync(f); if (!here && !globalThis.BARE_STONE) throw new Error(`sheet ${k} of the carving is missing: the stone would lie flat where it should be raised`); sheets.set(k, here ? new Uint16Array(new Uint8Array(fs.readFileSync(f)).buffer) : null) }
   const d = sheets.get(k); if (!d) return 0
   const x = (((u % 1) + 1) % 1) * N - 0.5, y = Math.min(N - 1.001, Math.max(0, (1 - v) * N - 0.5)), i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, g = (p, q) => d[(j + q) * N + ((i + p + N) % N)]
   return LOW + (((g(0, 0) * (1 - a) + g(1, 0) * a) * (1 - b) + (g(0, 1) * (1 - a) + g(1, 1) * a) * b) / 65535) * (HIGH - LOW)

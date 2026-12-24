@@ -10,6 +10,7 @@ stone back its free pointer and its floor ring. If a `feel:` file is not on your
 1. **The pointer is always free.** Never call pointer lock. Never put a dot in the middle of the screen.
 2. **Drag turns the head.** A click never does.
 3. **A click on the floor walks there.** A ring lies under the pointer before the click. A ripple marks the goal after it.
+   One sets off within 0.3 s, to the farthest room too: a helper thread looks for the way and tells its beginning as soon as that is certain (`stone:src/stone/engine/router.ts`; `scripts/look/setoff.mjs` measures it).
 4. **A click on a work walks up to it, turns to it and opens it.** A second click skips the walk.
 5. **Every input gets an answer at once:** a ring, a cursor, a label, a sound or a short tremor. A click that does nothing is a fault.
 

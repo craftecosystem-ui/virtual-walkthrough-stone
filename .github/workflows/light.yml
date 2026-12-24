@@ -4,9 +4,11 @@
 # "few" lights the rooms named in .github/light-rooms and pictures every room before and after;
 # "patch", with "few": lights the rooms named in .github/light-rooms by the corners of the run named in .github/light-gather, for a room that stumbled there;
 # "again-weigh" says what every room will weigh, from its layout alone;
+# "halves", with "few": every room in two slices at least, to try how they are put together;
 # "only" leaves the bake out and measures what is committed; "draft" bakes with few rays;
 # "again" bakes nothing and takes the light of the run named in .github/light-run, to look at a change of the shader alone;
 # "again-gather" gathers the parts that the run named in .github/light-gather baked, should that run have stumbled after the bake;
+# "again-sight" works out anew what can be seen from where, for the light of the run named in .github/light-run;
 # "again-parts" takes the hall's stone and its frame apart, to see what crawls and what costs; "again-rooms" watches the files come, "arrive" the stone of one room after another, counts the triangles at every stand and door and looks at the lamps on the works.
 name: light
 
@@ -25,6 +27,7 @@ concurrency:
 jobs:
   # the light by the corners of the stone, all rooms at once: what shines from one room into the next. Only with "whole" or "corners"; else the committed one serves
   corners:
+    needs: share
     if: ${{ (contains(github.ref_name, 'whole') || contains(github.ref_name, 'corners')) && !contains(github.ref_name, 'only') && !contains(github.ref_name, 'again') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -34,6 +37,8 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: pip install --quiet numpy scipy pillow
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: sheets, path: scripts/out/relief }
       - run: npx tsx scripts/world/bake.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: corners, path: "public/world/manifest.json\npublic/world/*.glb", retention-days: 7 }
@@ -50,7 +55,6 @@ jobs:
       - run: npm ci
       - run: pip install --quiet numpy scipy pillow
       - run: node --max-old-space-size=9000 --import tsx scripts/world/light.mjs --weigh
-      - run: node --max-old-space-size=9000 --import tsx scripts/world/sight.mjs
       - if: always()
         run: npm run typecheck && npm run lint
       - if: always()
@@ -72,11 +76,12 @@ jobs:
         with: { name: steps, path: "public/pieces/*.steps\npublic/pieces/steps.json", retention-days: 14 }
 
   # which machine lights which rooms: with "whole" or "sizes" all of the plan's, shared out evenly; else those named in .github/light-rooms, one line to a machine
+  # which machine bakes what: every room by itself, and the heavy ones in slices, so that none takes two hours and any can be run again alone
   share:
     if: ${{ !contains(github.ref_name, 'only') && !contains(github.ref_name, 'again') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    outputs: { sets: '${{ steps.sets.outputs.sets }}' }
+    timeout-minutes: 20
+    outputs: { points: '${{ steps.sets.outputs.points }}', joins: '${{ steps.sets.outputs.joins }}' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -85,16 +90,20 @@ jobs:
       - run: pip install --quiet numpy scipy pillow
       - id: sets
         run: |
-          if ${{ contains(github.ref_name, 'whole') || contains(github.ref_name, 'sizes') }}; then sets="$(npx tsx scripts/world/light.mjs --groups 8 | tail -1)"; else sets="$(jq -Rnc '[inputs | select(length > 0)]' .github/light-rooms)"; fi
-          echo "$sets"; echo "sets=$sets" >> "$GITHUB_OUTPUT"
+          rooms="$(${{ contains(github.ref_name, 'whole') || contains(github.ref_name, 'sizes') }} || tr '\n' ' ' < .github/light-rooms)"
+          plan="$(npx tsx scripts/world/light.mjs $rooms --plan 75 ${{ contains(github.ref_name, 'halves') && '--least 2' || '' }} ${{ contains(github.ref_name, 'sizes') && '--rays 0' || contains(github.ref_name, 'draft') && '--rays 48' || '' }} | tail -1)"
+          echo "$plan"; echo "points=$(jq -c .points <<< "$plan")" >> "$GITHUB_OUTPUT"; echo "joins=$(jq -c .joins <<< "$plan")" >> "$GITHUB_OUTPUT"
+      # the sheets of carving that the stone is raised by: every machine lays the same stone, and none need draw them again
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: sheets, path: scripts/out/relief, retention-days: 7 }
 
   points:
     needs: [corners, share]
     if: ${{ !cancelled() && needs.share.result == 'success' && needs.corners.result != 'failure' }}
-    name: ${{ matrix.rooms }}
+    name: ${{ matrix.of.room }} ${{ matrix.of.slice }}
     runs-on: ubuntu-latest
-    timeout-minutes: 330
-    strategy: { fail-fast: false, matrix: { rooms: '${{ fromJSON(needs.share.outputs.sets) }}' } }
+    timeout-minutes: 180
+    strategy: { fail-fast: false, matrix: { of: '${{ fromJSON(needs.share.outputs.points) }}' } }
     env: { NODE_OPTIONS: '--max-old-space-size=11000' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -115,38 +124,89 @@ jobs:
         run: gh run download "$(cat .github/light-gather)" -n corners -D corners
       - if: needs.corners.result == 'success' || contains(github.ref_name, 'patch')
         run: rm -f $(node -p "Object.values(require('./public/world/manifest.json').chunks).map((c) => 'public/world/' + c.file).join(' ')") && cp -R corners/. public/world/
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: sheets, path: scripts/out/relief }
       # "draft": few rays; "sizes": none, only how the rooms are laid out and what they weigh
-      - run: npx tsx scripts/world/light.mjs ${{ matrix.rooms }} --texel 7 ${{ contains(github.ref_name, 'sizes') && '--rays 0' || contains(github.ref_name, 'draft') && '--rays 48' || '' }}
-      - id: part
+      - run: npx tsx scripts/world/light.mjs ${{ matrix.of.room }} --texel 7 ${{ matrix.of.slice && format('--slice {0}', matrix.of.slice) || '' }} ${{ contains(github.ref_name, 'sizes') && '--rays 0' || contains(github.ref_name, 'draft') && '--rays 48' || '' }}
+      - if: matrix.of.slice
+        run: echo "SLICE=$(echo '${{ matrix.of.slice }}' | cut -d/ -f1)" >> "$GITHUB_ENV"
+      - if: matrix.of.slice
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'slice-${{ matrix.of.room }}-${{ env.SLICE }}', path: out, retention-days: 7, overwrite: true }
+      - if: ${{ !matrix.of.slice }}
         run: |
           node -e "const fs=require('fs'),w='public/world/',m=JSON.parse(fs.readFileSync(w+'manifest.json'));fs.mkdirSync('part');fs.copyFileSync(w+'manifest.json','part/manifest.json');for(const r of Object.values(m.rooms))for(const f of r.files)fs.copyFileSync(w+f.file,'part/'+f.file)"
-          echo "name=$(echo '${{ matrix.rooms }}' | tr ' ' '-')" >> "$GITHUB_OUTPUT"
+      - if: ${{ !matrix.of.slice }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'part-${{ matrix.of.room }}', path: part, retention-days: 7, overwrite: true }
+
+  # the slices of a heavy room put together again
+  join:
+    needs: [corners, share, points]
+    if: ${{ !cancelled() && needs.points.result == 'success' && needs.share.outputs.joins != '[]' }}
+    name: ${{ matrix.room }} in one
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { room: '${{ fromJSON(needs.share.outputs.joins) }}' } }
+    env: { NODE_OPTIONS: '--max-old-space-size=11000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      # the packer of textures for the graphics chip, kept outside the repository
+      - run: |
+          curl -fsSL -o /tmp/ktx.deb https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.deb
+          echo "$(curl -fsSL https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.deb.sha1 | cut -c1-40)  /tmp/ktx.deb" | sha1sum -c
+          sudo dpkg -i /tmp/ktx.deb && ktx --version
+      - run: pip install --quiet numpy scipy pillow
+      - if: needs.corners.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: corners, path: corners }
+      - if: contains(github.ref_name, 'patch')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh run download "$(cat .github/light-gather)" -n corners -D corners
+      - if: needs.corners.result == 'success' || contains(github.ref_name, 'patch')
+        run: rm -f $(node -p "Object.values(require('./public/world/manifest.json').chunks).map((c) => 'public/world/' + c.file).join(' ')") && cp -R corners/. public/world/
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { pattern: 'slice-${{ matrix.room }}-*', path: slices }
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: sheets, path: scripts/out/relief }
+      - run: npx tsx scripts/world/light.mjs ${{ matrix.room }} --texel 7 --join slices ${{ contains(github.ref_name, 'sizes') && '--rays 0' || contains(github.ref_name, 'draft') && '--rays 48' || '' }}
+      - run: |
+          node -e "const fs=require('fs'),w='public/world/',m=JSON.parse(fs.readFileSync(w+'manifest.json'));fs.mkdirSync('part');fs.copyFileSync(w+'manifest.json','part/manifest.json');for(const r of Object.values(m.rooms))for(const f of r.files)fs.copyFileSync(w+f.file,'part/'+f.file)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: 'part-${{ steps.part.outputs.name }}', path: part, retention-days: 7 }
+        with: { name: 'part-${{ matrix.room }}', path: part, retention-days: 7, overwrite: true }
 
   # all rooms together again, with what each weighs beside the plan's limit
   bake:
-    needs: [corners, points]
-    if: ${{ !cancelled() && (needs.points.result == 'success' || contains(github.ref_name, 'gather')) }}
+    needs: [corners, points, join]
+    if: ${{ !cancelled() && (needs.points.result == 'success' && (needs.join.result == 'success' || needs.join.result == 'skipped') || contains(github.ref_name, 'gather') || contains(github.ref_name, 'sight')) }}
     name: gathered
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: pip install --quiet numpy scipy pillow # walls, touch and sight are worked out from the rooms' own stone
-      - if: ${{ !contains(github.ref_name, 'gather') }}
+      - if: ${{ !contains(github.ref_name, 'gather') && !contains(github.ref_name, 'sight') }}
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with: { path: parts }
+        with: { path: parts, pattern: '{corners,part-*}' }
       - if: contains(github.ref_name, 'gather')
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh run download "$(cat .github/light-gather)" -D parts -p corners -p 'part-*'
-      - run: |
+        run: for r in $(cat .github/light-gather); do rm -rf new; gh run download "$r" -D new -p corners -p 'part-*'; mkdir -p parts; for d in new/*; do rm -rf "parts/$(basename "$d")"; mv "$d" parts/; done; done # a later run's room takes the place of an earlier one's
+      - if: contains(github.ref_name, 'sight')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && cp -R ../baked/. public/world/ && npx tsx scripts/world/settle.mjs && NODE_OPTIONS=--max-old-space-size=11000 npx tsx scripts/world/sight.mjs
+      - if: ${{ !contains(github.ref_name, 'sight') }}
+        run: |
           if [ -d parts/corners ]; then rm -f $(node -p "Object.values(require('./public/world/manifest.json').chunks).map((c) => 'public/world/' + c.file).join(' ')"); cp -R parts/corners/. public/world/; fi
-          npx tsx scripts/world/light.mjs --gather parts/part-* && npx tsx scripts/world/corners.mjs
+          if [ -f parts/manifest.json ]; then mkdir parts/part-one; mv parts/*.* parts/part-one/; fi # a single artifact comes without its folder
+          npx tsx scripts/world/light.mjs --gather parts/part-* && npx tsx scripts/world/settle.mjs
           export NODE_OPTIONS=--max-old-space-size=11000; npx tsx scripts/world/collide.mjs && npx tsx scripts/world/sight.mjs
+      - run: |
           mkdir world-7 && node -e "const fs=require('fs'),w='public/world/',m=JSON.parse(fs.readFileSync(w+'manifest.json'));for(const f of new Set(['manifest.json','touch.bin','sight.bin',...Object.values(m.chunks).flatMap(c=>[c.file,c.corners??c.file]),...Object.values(m.rooms).flatMap(r=>r.files.map(f=>f.file))]))fs.copyFileSync(w+f,'world-7/'+f)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: world-7, path: world-7, retention-days: 7 }
@@ -192,7 +252,7 @@ jobs:
 
   look:
     needs: bake
-    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'sizes') && !contains(github.ref_name, 'few') && !contains(github.ref_name, 'places') && !contains(github.ref_name, 'weigh') && !contains(github.ref_name, 'steps') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'shade') && !contains(github.ref_name, 'layers') && !contains(github.ref_name, 'lots') && !contains(github.ref_name, 'dark') && !contains(github.ref_name, 'fro') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'versus') && !contains(github.ref_name, 'where') && !contains(github.ref_name, 'unseen') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'sizes') && !contains(github.ref_name, 'few') && !contains(github.ref_name, 'places') && !contains(github.ref_name, 'weigh') && !contains(github.ref_name, 'steps') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
     name: ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 90
@@ -372,7 +432,7 @@ jobs:
       - run: npm ci
       - run: pip3 install --quiet --break-system-packages numpy scipy pillow
       - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
-        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/ && npx tsx scripts/world/collide.mjs && npx tsx scripts/world/sight.mjs # what can be touched goes by this branch's walls, not by the run's
+        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/ && npx tsx scripts/world/settle.mjs && npx tsx scripts/world/collide.mjs && npx tsx scripts/world/sight.mjs # what can be touched goes by this branch's walls, not by the run's
       - run: npm run build
       - run: |
           nohup npm run start -- -p 3000 > next-start.log 2>&1 &
@@ -410,11 +470,140 @@ jobs:
         if: always()
         with: { name: 'arrive-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
 
+  # "versus": how long a picture takes in every room beside the museum that is live, on the same machine; "unseen": whether anything seen is left out
+  versus:
+    needs: bake
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && (contains(github.ref_name, 'versus') || contains(github.ref_name, 'unseen') || contains(github.ref_name, 'fro') || contains(github.ref_name, 'where')) }}
+    name: ${{ matrix.what }}, ${{ matrix.tier }}
+    runs-on: macos-15
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { tier: [low, medium, high], what: "${{ fromJSON(contains(github.ref_name, 'where') && '[\"where\"]' || contains(github.ref_name, 'fro') && contains(github.ref_name, 'unseen') && '[\"fro\",\"unseen\"]' || contains(github.ref_name, 'fro') && '[\"fro\"]' || contains(github.ref_name, 'versus') && contains(github.ref_name, 'unseen') && '[\"versus\",\"unseen\"]' || contains(github.ref_name, 'versus') && '[\"versus\"]' || '[\"unseen\"]') }}"} }
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
+        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && rm -f public/world/*.glb public/world/hall* && git checkout -- $(git ls-files 'public/world/prop-*.glb') && cp -R ../baked/. public/world/
+      - if: matrix.what == 'versus'
+        run: |
+          mkdir -p out && git worktree add ../live origin/main && ln -s "$PWD/node_modules" ../live/node_modules && cp scripts/look/versus.mjs ../live/scripts/look/
+          (cd ../live && npx tsx scripts/look/versus.mjs "$GITHUB_WORKSPACE/out/live.json" ${{ matrix.tier }})
+          npx tsx scripts/look/versus.mjs out/now.json ${{ matrix.tier }} parts
+          (cd ../live && npx tsx scripts/look/versus.mjs "$GITHUB_WORKSPACE/out/live2.json" ${{ matrix.tier }})
+          npx tsx scripts/look/versus.mjs --table out/live.json out/now.json out/live2.json
+      - if: matrix.what == 'where' && always()
+        run: |
+          mkdir -p out && git worktree add ../live origin/main && ln -s "$PWD/node_modules" ../live/node_modules && cp scripts/look/chip*.mjs scripts/look/why.mjs scripts/look/browser.mjs ../live/scripts/look/
+          npx tsx scripts/look/chip.mjs out/chip.json ${{ matrix.tier }}; (cd ../live && npx tsx scripts/look/chip.mjs "$GITHUB_WORKSPACE/out/chip-live.json" ${{ matrix.tier }})
+      - if: matrix.what == 'where' && always()
+        run: |
+          (cd ../live && npx tsx scripts/look/why.mjs "$GITHUB_WORKSPACE/out/why-live.json" ${{ matrix.tier }}); npx tsx scripts/look/why.mjs out/why.json ${{ matrix.tier }}
+      - if: matrix.what == 'where' && always()
+        env: { LOAD_MS: '1500000' }
+        run: npx tsx scripts/look/where.mjs out ${{ matrix.tier }}
+      # to and fro between rooms, and what the graphics chip holds after a walk through them all, here and in the museum that is live
+      - if: matrix.what == 'fro'
+        run: |
+          mkdir -p out && git worktree add ../live origin/main && ln -s "$PWD/node_modules" ../live/node_modules && cp scripts/look/chip*.mjs scripts/look/browser.mjs ../live/scripts/look/
+          npx tsx scripts/look/chip.mjs out/chip.json ${{ matrix.tier }}; (cd ../live && npx tsx scripts/look/chip.mjs "$GITHUB_WORKSPACE/out/chip-live.json" ${{ matrix.tier }})
+      - if: matrix.what == 'fro' && always()
+        env: { LOAD_MS: '900000' }
+        run: npx tsx scripts/look/fro.mjs out/fro.json ${{ matrix.tier }}
+      - if: matrix.what == 'unseen'
+        run: npx tsx scripts/look/unseen.mjs out ${{ matrix.tier }} ${{ matrix.tier == 'low' && 1200 || matrix.tier == 'medium' && 400 || 250 }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: '${{ matrix.what }}-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  # "dark", and always with a bake: names every face with next to no light that can be seen from where one walks
+  dark:
+    needs: bake
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && (contains(github.ref_name, 'dark') || needs.bake.result == 'success') }}
+    name: dark faces, ${{ matrix.part }}
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { part: ["1/3", "2/3", "3/3"] } }
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome, LOAD_MS: '900000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && mkdir -p out
+      - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
+        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && rm -f public/world/*.glb public/world/hall* && git checkout -- $(git ls-files 'public/world/prop-*.glb') && cp -R ../baked/. public/world/
+      - run: npx tsx scripts/look/dark.mjs out medium 1.6 ${{ matrix.part }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'dark-${{ strategy.job-index }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  # "lots": the same question as "unseen", asked of 300 places on each kind of machine, in shares short enough for one runner; "shade": what each part of the stone's shading costs, three times over
+  lots:
+    needs: bake
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && (contains(github.ref_name, 'lots') || contains(github.ref_name, 'shade') || contains(github.ref_name, 'layers')) }}
+    name: ${{ matrix.what }}, ${{ matrix.tier }}, ${{ matrix.part }}
+    runs-on: macos-15
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        what: ["${{ contains(github.ref_name, 'layers') && 'layers' || contains(github.ref_name, 'shade') && 'shade' || 'lots' }}"]
+        tier: "${{ fromJSON((contains(github.ref_name, 'shade-low') || contains(github.ref_name, 'layers-low')) && '[\"low\"]' || '[\"low\",\"medium\",\"high\"]') }}"
+        part: ["1", "2", "3"]
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome, LOAD_MS: '1500000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && mkdir -p out
+      - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
+        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && rm -f public/world/*.glb public/world/hall* && git checkout -- $(git ls-files 'public/world/prop-*.glb') && cp -R ../baked/. public/world/
+      - if: matrix.what == 'lots'
+        run: npx tsx scripts/look/unseen.mjs out ${{ matrix.tier }} 100 77${{ matrix.part }}31
+      - if: matrix.what == 'layers' && contains(github.ref_name, 'bent')
+        run: npx tsx scripts/look/bent.mjs out ${{ matrix.tier }} 16 7${{ matrix.part }}31
+      # what a picture is made of, here and in the museum that is live; then what each layer costs
+      - if: matrix.what == 'layers' && !cancelled()
+        run: |
+          git worktree add ../live origin/main && ln -s "$PWD/node_modules" ../live/node_modules && cp scripts/look/passes.mjs scripts/look/browser.mjs ../live/scripts/look/
+          export LOAD_MS=600000; npx tsx scripts/look/passes.mjs out/passes.json ${{ matrix.tier }}; (cd ../live && npx tsx scripts/look/passes.mjs "$GITHUB_WORKSPACE/out/passes-live.json" ${{ matrix.tier }})
+      - if: matrix.what == 'layers' && !cancelled()
+        run: npx tsx scripts/look/layers.mjs out/layers.json ${{ matrix.tier }} ${{ contains(github.ref_name, 'bent') && '9b1ebd7 court:0,hall:180 15' || '' }}
+      - if: matrix.what == 'shade'
+        run: npx tsx scripts/look/shade.mjs out/shade.json ${{ matrix.tier }} ${{ contains(github.ref_name, 'shade-low') && 'court,ring,sanctum,hall' || 'court,ring,sanctum,hall,dawn,moon,nave,stepwell,rim,marble,upper' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: '${{ matrix.what }}-${{ matrix.tier }}-${{ matrix.part }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  # "eyes" (and "arrive"): how every room is lit where one arrives, with weaker and stronger lamps, and the great fall
+  eyes:
+    needs: bake
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && (contains(github.ref_name, 'arrive') || contains(github.ref_name, 'eyes')) }}
+    name: the light of every room
+    runs-on: macos-15
+    timeout-minutes: 90
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
+        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && rm -f public/world/*.glb public/world/hall* && git checkout -- $(git ls-files 'public/world/prop-*.glb') && cp -R ../baked/. public/world/
+      - run: npx tsx scripts/look/eyes.mjs out high
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: eyes, path: out, if-no-files-found: ignore, retention-days: 14 }
+
   # "peek", with "again": a few pictures drawn without a graphics card, on a runner that is free at once
   peek:
     if: ${{ contains(github.ref_name, 'peek') }}
+    strategy: { fail-fast: false, matrix: { part: "${{ fromJSON(contains(github.ref_name, 'walls') && '[1,2,3,4]' || '[1]') }}" } }
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -422,10 +611,13 @@ jobs:
       - run: npm ci
       - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
         run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && cp -R ../baked/. public/world/
-      - run: SOFT=1 LOAD_MS=1500000 npx tsx scripts/look/peek.mjs out medium
+      - if: ${{ contains(github.ref_name, 'walls') }}
+        run: SOFT=1 LOAD_MS=1500000 npx tsx scripts/look/walls.mjs out low $(sed -n ${{ matrix.part }}p scripts/look/walls.txt) # the places are set down there, a line for each runner
+      - if: ${{ !contains(github.ref_name, 'walls') }}
+        run: SOFT=1 LOAD_MS=1500000 npx tsx scripts/look/peek.mjs out medium ${{ contains(github.ref_name, 'marble') && '-66.25,1.5,-20.1,-66.57,1.49,-20.18:day -65.3,1.5,-19.9,-66.57,1.49,-20.18:day -56.9,1.7,-17.9,-66.56,2.2,-20.2:day -59.8,1.7,12.37,-66.93,2.6,-13.67:day -59.8,1.7,12.37,-66.93,2.6,-13.67:gold' || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: peek, path: out, if-no-files-found: ignore, retention-days: 7 }
+        with: { name: 'peek-${{ matrix.part }}', path: out, if-no-files-found: ignore, retention-days: 7 }
 
   walk:
     needs: bake

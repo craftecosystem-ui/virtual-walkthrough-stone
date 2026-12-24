@@ -2,9 +2,10 @@
  * Every sound in the museum, made here: no recordings, so nothing to license and almost nothing to download.
  * Heavy filtering runs in OfflineAudioContext (the browser's audio thread); loops written by hand yield every 4 ms.
  */
+import { given } from '../world/hush'
 import { BANDS, BIN, type Answer } from './rooms'
 
-export const rest = () => new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r() }; c.port2.postMessage(0) })
+export const rest = () => new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r() }; c.port2.postMessage(0) }).then(given)
 const off = (ch: number, n: number, rate: number) => new OfflineAudioContext(ch, Math.max(1, Math.ceil(n)), rate)
 const R = Math.random, between = (a: number, b: number) => a + (b - a) * R()
 

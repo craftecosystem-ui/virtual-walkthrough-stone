@@ -24,8 +24,8 @@ const handed = (S, a, b) => { const o = S(a, b, 0), u = S(a + 0.1, b, 0).map((v,
  */
 export function lifts(f, a0, b0, a1, b1, { at = [b0, b1], back = [0], long = 7, finish = null, pockets = true, free = [], cracks = [], holes = [], still = [false, false], border = false, step = 0.17, coarse = 0.34, high = 5, most = 0.46, rough = 0.15, seed = 1, mat = sandstone } = {}) {
   const n = at.length - 1, flip = handed(f.S, a0, b0), cut = Array.from({ length: n }, (_, r) => { const out = [a0]; let v = a0, i = 0; while (a1 - v > long * 1.4) { v += long * (0.75 + 0.5 * hash(seed * 3.1 + r * 17 + i++ * 5)); out.push(v) } out.push(a1); return out })
-  const kind = (r, k) => finish?.(r, k) ?? ((h) => (h < 0.56 ? 'pick' : h < 0.86 ? 'broken' : 'sawn'))(hash(seed * 1.7 + r * 5.9 + k * 3.3)), base = (r) => -Math.min(most, back[Math.min(r, back.length - 1)])
-  const from = holes.flatMap((h) => [h[0], h[2]]), trench = free.flatMap(([p, , q, , w]) => [p - w - E, p - w + E, p - E, p + E, q - E, q + E, q + w - E, q + w + E]), rift = cracks.flatMap(([a]) => [a - 0.03, a, a + 0.03])
+  const upper = (r) => at[r] - b0 > 2.9 /* over the men's heads whole beds came off in one long cut */, kind = (r, k) => finish?.(r, k) ?? ((h) => (h < (upper(r) ? 0.72 : 0.56) ? 'pick' : h < 0.86 ? 'broken' : 'sawn'))(hash(seed * 1.7 + r * 5.9 + k * 3.3)), base = (r) => -Math.min(most, back[Math.min(r, back.length - 1)])
+  const from = holes.flatMap((h) => [h[0], h[2]]), trench = free.flatMap(([p, , q, , w]) => [p - w - E, p - w + E, p - E, p + E, p + 0.055, p + 0.11, q - 0.11, q - 0.055, q - E, q + E, q + w - E, q + w + E]), rift = cracks.flatMap(([a]) => [a - 0.03, a, a + 0.03])
   const lift = (b) => { let r = 0; while (r < n - 1 && b > at[r + 1] + 1e-9) r++; return r }
   // a crack leans, and the lines of the net lean with it, dying out a stride to either side
   const lean = (a, b) => { let x = a; for (const [c, s] of cracks) x += Math.max(0, 1 - Math.abs(a - c) / 1.5) * (s * (b - (b0 + b1) / 2) + 0.05 * Math.sin(b * 2.3 + c) + 0.03 * Math.sin(b * 5.9 + c * 2)); return Math.min(a1, Math.max(a0, x)) }
@@ -38,15 +38,15 @@ export function lifts(f, a0, b0, a1, b1, { at = [b0, b1], back = [0], long = 7, 
   const holed = (r) => pockets && r < n - 1 && base(r + 1) < base(r) - 0.05
   const D = (a, b, r) => {
     const c = cut[r]; let k = 0; while (k < c.length - 2 && a > c[k + 1]) k++
-    const way = kind(r, k), other = Math.min(1, k > 0 ? (a - c[k]) / 0.2 : 1, k < c.length - 2 ? (c[k + 1] - a) / 0.2 : 1), edge = holed(r) ? soft(0, 0.3, at[r + 1] - BAND - b) : soft(0, 0.12, at[r + 1] - b), foot = soft(-0.05, 0.25, b - at[r])
-    let d = base(r) - soft(0, 1, other) * edge * (way === 'broken' ? Math.min(rough, Math.max(0, -proud(skin(r, k).sheet, ...skin(r, k).on(a, b), 0.07)) * (0.4 + 0.6 * foot)) : way === 'pick' ? 0.022 * (1 + Math.sin(a * 0.9 + r * 2 + seed) * Math.sin(b * 1.4 + k)) : 0.004)
-    for (const [p, q, u, v, w] of free) { const inside = q >= 0.1 && a > p && a < u && b < v, near = a > p - w && a < u + w && b < (q < 0.1 ? v : v + w) && b > q - 1e-6; if (inside && b > q - 1e-6) d = Math.max(d, -0.02 - 0.05 * broken(a, b, seed + 50, 0.7)); else if (near) d = -(q < 0.1 ? 0.12 + (most - 0.12) * soft(b0 + 0.25, b0 + 1.05, b) : most) + 0.07 * broken(a, b, seed + 9, 0.3) } // round a pillar the trench is not down to its foot yet
+    const way = kind(r, k), other = Math.min(1, k > 0 ? (a - c[k]) / 0.2 : 1, k < c.length - 2 ? (c[k + 1] - a) / 0.2 : 1), crisp = upper(r) && !border, edge = holed(r) ? soft(0, crisp ? 0.09 : 0.3, at[r + 1] - BAND - b) : soft(0, crisp ? 0.05 : 0.12, at[r + 1] - b), foot = soft(-0.05, crisp ? 0.03 : 0.25, b - at[r]), shell = crisp ? rough * 0.55 : rough
+    let d = base(r) - soft(0, 1, other) * edge * (way === 'broken' ? Math.min(shell, Math.max(0, -proud(skin(r, k).sheet, ...skin(r, k).on(a, b), 0.07)) * (0.4 + 0.6 * foot)) : way === 'pick' ? (crisp ? 0.008 : 0.022) * (1 + Math.sin(a * 0.9 + r * 2 + seed) * Math.sin(b * 1.4 + k)) : 0.004)
+    for (const [p, q, u, v, w] of free) { const inside = q >= 0.1 && a > p && a < u && b < v, near = a > p - w && a < u + w && b < (q < 0.1 ? v : v + w) && b > q - 1e-6; if (inside && b > q - 1e-6) d = Math.max(d, -0.02 - 0.05 * broken(a, b, seed + 50, 0.7)) - (0.035 + 0.2 * Math.max(0, broken(a, b, seed + 60, 0.21) - 0.25)) * (1 - soft(0, 0.13, Math.min(a - p, u - a, v - b))) /* its edges have chipped */; else if (near) d = -(q < 0.1 ? 0.12 + (most - 0.12) * soft(b0 + 0.25, b0 + 1.05, b) : most) + 0.07 * broken(a, b, seed + 9, 0.3) } // round a pillar the trench is not down to its foot yet
     for (const [c0] of cracks) if (Math.abs(a - c0) < 0.01) d -= 0.08 * edge; else if (a > c0 && a < c0 + 1.2) d -= 0.028 * edge * (1 - (a - c0) / 1.2)
     const m = away(a, b); return Math.max(-most, -0.7 * m, d) * Math.min(1, m / 0.05) // near an edge never deeper than it is far from it, or two faces would cut through one another
   }
   const open = (a, b) => holes.some((h) => a > h[0] && a < h[2] && b > h[1] && b < h[3])
   for (let r = 0; r < n; r++) {
-    const lo = at[r], hi = at[r + 1], band = holed(r), top = band ? hi - BAND : hi, tall = free.flatMap(([, q, , v, w]) => [q, v - E, v + E, v + w - E, v + w + E]).filter((v) => v > lo && v < top), gap = lo - b0 > high ? coarse : step
+    const lo = at[r], hi = at[r + 1], band = holed(r), top = band ? hi - BAND : hi, tall = free.flatMap(([, q, , v, w]) => [q, ...(q < 0.1 ? [] : [v - 0.11, v - 0.055]), v - E, v + E, v + w - E, v + w + E]).filter((v) => v > lo && v < top), gap = lo - b0 > high ? coarse : step
     const us = lines(a0, a1, [...from, ...trench, ...rift, ...cut[r]], gap), vs = lines(lo, top, [...holes.flatMap((h) => [h[1], h[3]]).filter((v) => v > lo && v < top), ...tall], gap)
     // each stretch shows a part of its sheet of its own
     for (let k = 0; k + 1 < cut[r].length; k++) {

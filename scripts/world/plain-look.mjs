@@ -14,6 +14,7 @@ import { MeshBVH } from 'three-mesh-bvh'
 import { KIND, plain } from './plain.ts'
 import * as P from '../../src/stone/world/plan.ts'
 import { dye, rind } from './kit/skin.mjs'
+import { SHOTS } from '../../docs/tools/landing-shots.ts'
 
 const on = (r, az) => [P.C1[0] + r * Math.sin((az * Math.PI) / 180), P.C1[1] - r * Math.cos((az * Math.PI) / 180)], onH = (r, az) => [P.CH[0] + r * Math.sin((az * Math.PI) / 180), P.CH[1] - r * Math.cos((az * Math.PI) / 180)], on2 = (r, az) => [P.C2[0] + r * Math.sin((az * Math.PI) / 180), P.C2[1] - r * Math.cos((az * Math.PI) / 180)], [WX, WZ] = P.inWing('workshop', 54.5), [BX, BZ] = P.inWing('bazaar', 54.5)
 /** From one place towards another: x, z, compass yaw, and then pitch and floor. */
@@ -112,6 +113,8 @@ export const VIEWS = {
   'section-long': { flat: 330, mid: [30, -52], cut: ['x', 0], size: [3300, 1000] },
   'section-cross': { flat: 250, mid: [30, 0], cut: ['z', P.C1[1]], size: [2500, 1000] },
 }
+// the pictures of the home page, to see before the light is made whether each shows what it should: home-f-sledge …
+for (const { name, at: [x, z, yaw, pitch, y], lens, hour } of SHOTS) VIEWS[`home-${name}`] = { at: [x, z, yaw, pitch, y > 40 ? y + P.EYE : y], lens, sun: hour === 'gold' ? 'gold' : undefined }
 const COLOUR = { [KIND.rock]: [0.72, 0.58, 0.43], [KIND.floor]: [0.76, 0.67, 0.54], [KIND.pillar]: [0.79, 0.62, 0.45], [KIND.skin]: [0.6, 0.48, 0.36], [KIND.tower]: [0.62, 0.45, 0.33], [KIND.bridge]: [0.84, 0.72, 0.54], [KIND.stand]: [0.42, 0.43, 0.45], [KIND.work]: [0.3, 0.46, 0.52], [KIND.bench]: [0.5, 0.33, 0.2] }
 const WHITE = 20, MAN = 21, LEAF = 22, CUT = [0.13, 0.11, 0.1], SKYLIGHT = (y) => [0.42 + 0.22 * (1 - y), 0.58 + 0.16 * (1 - y), 0.86]
 COLOUR[WHITE] = [0.86, 0.85, 0.82]; COLOUR[MAN] = [0.1, 0.09, 0.11]; COLOUR[LEAF] = [0.2, 0.27, 0.11]
@@ -216,7 +219,7 @@ if (!isMainThread) parentPort.postMessage(trace(workerData))
 else {
   const args = process.argv.slice(2), take = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args.splice(i, 2)[1] }
   if (args.includes('--list')) { console.log(Object.keys(VIEWS).join('\n')); process.exit() }
-  const only = take('--only', '')?.split(',').filter(Boolean), carved = args.includes('--stone') && args.splice(args.indexOf('--stone'), 1).length > 0, width = +take('--w', 1600), spp = +take('--spp', 16), dir = take('--out', 'plain-look'), want = args.length ? args : Object.keys(VIEWS), sharp = (await import('sharp')).default; fs.mkdirSync(dir, { recursive: true })
+  const only = take('--only', '')?.split(',').filter(Boolean), carved = args.includes('--stone') && args.splice(args.indexOf('--stone'), 1).length > 0, width = +take('--w', 1600), spp = +take('--spp', 16), dir = take('--out', 'plain-look'), want = args.length ? args : Object.keys(VIEWS).filter((n) => !n.startsWith('home-')), sharp = (await import('sharp')).default; fs.mkdirSync(dir, { recursive: true })
   let t = Date.now(); const b = await body(carved, only.length ? only : null); console.log(`${b.kind.length} triangles in ${((Date.now() - t) / 1000).toFixed(0)} s`)
   for (const name of want) {
     const v = VIEWS[name]; if (!v) throw new Error(`no view ${name}`); t = Date.now()

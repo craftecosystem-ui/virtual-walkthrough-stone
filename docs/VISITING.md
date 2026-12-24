@@ -118,7 +118,7 @@ The button appears where the browser offers a headset. See [src/stone/xr/README.
 `window.__museum` holds `gl`, `store`, `teleport(x, z, yaw, pitch)` and `engine`. `store.getState().phase` is `entered`
 once the visitor is inside, as the `walkthrough-performance` scripts expect; the page's own phase is `stage`.
 
-`node docs/tools/capture-landing.mjs http://localhost:3100` photographs the museum again for the landing page. Run it
+`npx tsx docs/tools/capture-landing.mjs http://localhost:3100` photographs the museum again for the landing page. Run it
 after any change to the look of the rooms.
 
 ## Access
