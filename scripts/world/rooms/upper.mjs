@@ -136,11 +136,13 @@ function seat(c, way, seed) {
 function balusters(c, way, seed, y0 = () => Y, step = 0.27) {
   for (const g of way.legs) { if (g.l < 0.15) continue; const n = Math.max(1, Math.round(g.l / step)), kind = seed % 3
     for (let k = 0; k < n; k++) { const t = ((k + 0.5) / n) * g.l, p = way.at(g, t, -0.085, 0), y = y0(p[0], p[2]) + 0.13, L = [[[0.055, 0], [0.055, 0.05], [0.03, 0.08], [0.062, 0.24], [0.035, 0.4], [0.05, 0.44], [0.035, 0.48], [0.055, 0.6], [0.055, 0.68]], [[0.06, 0], [0.06, 0.08], [0.035, 0.12], [0.035, 0.28], [0.06, 0.34], [0.035, 0.4], [0.035, 0.56], [0.06, 0.6], [0.06, 0.68]], [[0.05, 0], [0.065, 0.14], [0.03, 0.31], [0.055, 0.34], [0.03, 0.37], [0.065, 0.54], [0.05, 0.68]]][kind]; c.lathe(p[0], p[2], L.map(([r, h]) => [r, y + h]), 6, sandstone) }
-    for (const [lo, hi, d] of [[-0.02, 0.144, 0.004], [0.8, 0.954, 0.042]]) { const a = way.at(g, 0, 0, 0), b = way.at(g, g.l, 0, 0), leg = new Way([[a[0], a[2]], [b[0], b[2]]]), ya = y0(a[0], a[2]), yb = y0(b[0], b[2]); sloped(c, leg, [[-0.17 - d, lo], [-0.17 - d, hi], [d, hi], [d, lo]], ya, yb, g) } }
+    for (const [lo, hi, d] of [[-0.02, 0.144, 0.004], [0.8, 0.954, 0.042]]) { const a = way.at(g, 0, 0, 0), b = way.at(g, g.l, 0, 0), leg = new Way([[a[0], a[2]], [b[0], b[2]]]), ya = y0(a[0], a[2]), yb = y0(b[0], b[2]); sloped(c, leg, [[-0.17 - d, lo], [-0.17 - d, hi], [d, hi], [d, lo]], ya, yb, g, [g === way.legs[0] && !g.k0, g === way.legs.at(-1) && !g.k1]) } }
 }
 /** A square rail between two heights: outer side, top, inner side, and its under side, for it may stand out over the edge of its floor. */
-function sloped(c, way, q, ya, yb, g) {
+function sloped(c, way, q, ya, yb, g, open) {
   const f = way.legs[0], at = (i, t) => { const [d, y] = q[i], u = t ? f.l + d * g.k1 : -d * g.k0; return way.at(f, u, d, (t ? yb : ya) + y) }, side = (i, j) => c.quad(at(i, 0), at(j, 0), at(j, 1), at(i, 1), sandstone); side(3, 2); side(2, 1); side(1, 0); side(0, 3)
+  // where the rail ends one would look into it
+  const cap = (o, t) => c.quad(...o.map((i) => { const [d, y] = q[i]; return way.at(f, t ? f.l - 0.003 : 0.003, d, (t ? yb : ya) + y) }), sandstone); if (open?.[0]) cap([2, 3, 0, 1], 0); if (open?.[1]) cap([3, 2, 1, 0], 1)
 }
 /** What hangs over the court in a point of the star: a floor on a rolled corbel, two posts or three, a sloping eave of thin stone. */
 function balcony(c, b, i, great, top) {
