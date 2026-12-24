@@ -44,15 +44,25 @@
   "url": "https://sketchfab.com/3d-models/amaravati-double-sided-relief-8a89ae6e67174286a29eb3fd33546743",
   "pieces": [
    "panel 9",
-   "sheet 65",
    "stupa"
   ],
   "rooms": [
    "ante",
    "colossus",
-   "court",
    "frieze",
    "hall"
+  ]
+ },
+ "angkor-elephant": {
+  "title": "Elephant : Angkor Temples",
+  "author": "Nicolasparizeau",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/elephant-angkor-temples-2f37c0c718e94a3197fe1be75f927d7e",
+  "pieces": [
+   "sheet 65"
+  ],
+  "rooms": [
+   "court"
   ]
  },
  "ardhanarishvara": {
@@ -77,8 +87,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/baphuon-bas-relief-22fc260f81f24922adc95053bac52b0a",
   "pieces": [
-   "fight",
-   "sheet 65"
+   "fight"
   ],
   "rooms": [
    "court"
@@ -266,6 +275,19 @@
    "frieze"
   ]
  },
+ "hazara-rama-wall": {
+  "title": "Hazara Rama temple wall at Hampi",
+  "author": "renderman47",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/hazara-rama-temple-wall-at-hampi-b81a410d1f52428485da4136bf21eaf1",
+  "pieces": [
+   "sheet 65",
+   "sheet 67"
+  ],
+  "rooms": [
+   "court"
+  ]
+ },
  "hoysala-ganesha": {
   "title": "Free 3D Scan - 12th Century Ganesh",
   "author": "Akhanda Setu",
@@ -393,18 +415,6 @@
    "ring",
    "stepwell",
    "upper"
-  ]
- },
- "parthenon-cavalcade": {
-  "title": "Cavalcade, Parthenon marbles",
-  "author": "danielpett",
-  "license": "CC BY 4.0",
-  "url": "https://sketchfab.com/3d-models/cavalcade-parthenon-marbles-ad5cebb387134ff6b73a7697294a3149",
-  "pieces": [
-   "sheet 65"
-  ],
-  "rooms": [
-   "court"
   ]
  },
  "rahu": {

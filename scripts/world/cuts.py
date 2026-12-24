@@ -7,7 +7,6 @@ maker and licence stand with it in src/stone/world/collection*.ts, and only work
 a temple door; 26 the wheel of the law in its pillared house; 27 four upright creepers for square pillars; 28 a quarry's
 face as the pick left it, course under course of long slanting strokes; 29 a whole drum slab with its stupa; 30 four stories one above the other,
 a creeper beside them; 31 two crowded scenes, the riding out by night below, a birth under a tree above;
-65 two bands of beasts for the foot of a wall, riders, humped bulls and sitting lions, no two stretches alike, rubbed by legs and hands;
 35 and 36 rock as it breaks, from the photographed and measured rock of Poly Haven (CC0; textures.mjs): shells and sharp flats with a crack, and beds with square breaks.
 """
 import sys, os, subprocess
@@ -16,7 +15,7 @@ from PIL import Image
 from scipy import ndimage as nd
 out = sys.argv[1]; n = int(sys.argv[2]) if len(sys.argv) > 2 else 1024; only = [int(k) for k in sys.argv[3].split(',')] if len(sys.argv) > 3 else None
 here = os.path.dirname(os.path.abspath(__file__)); cache = os.path.join(here, '../out/depth'); LOW, HIGH = -.12, .06
-GRID = {'aihole-door': 5600, 'temple-wall': 4200, 'temple-column': 4200, 'mughal-irises': 4200, 'bharhut-rail': 2800, 'amaravati': 4200, 'baphuon-relief': 4200, 'great-departure': 3000, 'birth-of-buddha': 3000, 'parthenon-cavalcade': 3000}
+GRID = {'aihole-door': 5600, 'temple-wall': 4200, 'temple-column': 4200, 'mughal-irises': 4200, 'bharhut-rail': 2800, 'amaravati': 4200, 'baphuon-relief': 4200, 'great-departure': 3000, 'birth-of-buddha': 3000}
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); held = {}
 def depth(name):
     """How far each point of a scan stands out; one is the scan's own height. What the scanner missed takes the depth of what lies nearest."""
@@ -49,10 +48,10 @@ def noise(f, seed, octaves=4):
         if c > n // 2: break
         q = nd.zoom(np.pad(r.random((c, c)).astype('float32'), 3, mode='wrap'), n / c, order=3, mode='grid-wrap', grid_mode=True); p = int(round(3 * n / c)); o += a * q[p:p + n, p:p + n]; t += a; a *= .5
     return o / t
-def rows(parts, meet=True):
+def rows(parts):
     """Bands one above the other, the first at the foot: [from, to, picture]. Between them a little plain stone."""
     H = np.full((n, n), -.004, 'float32')
-    for a, b, f in parts: j0, j1 = int(round((1 - b) * n)), int(round((1 - a) * n)); z = f(n, j1 - j0); z = seam(z) if meet else z; e = np.minimum(np.arange(j1 - j0) + .5, j1 - j0 - np.arange(j1 - j0) - .5)[:, None] / n; H[j0:j1] = z * ss(0, .006, e) - .004 * (1 - ss(0, .006, e))
+    for a, b, f in parts: j0, j1 = int(round((1 - b) * n)), int(round((1 - a) * n)); z = seam(f(n, j1 - j0)); e = np.minimum(np.arange(j1 - j0) + .5, j1 - j0 - np.arange(j1 - j0) - .5)[:, None] / n; H[j0:j1] = z * ss(0, .006, e) - .004 * (1 - ss(0, .006, e))
     return H
 def beside(parts):
     H = np.zeros((n, n), 'float32'); w = n // len(parts)
@@ -77,15 +76,6 @@ def strokes(tall=3.2, wide=3.2, courses=7):
 def rock(layer, deep):
     """Measured rock: how far each point stands out, from the picture of heights that the stones of the palace are painted with. Its highest places lie level with the wall."""
     a = np.asarray(Image.open(os.path.join(here, f'../../public/world/s{layer}h.2k.webp')).convert('RGB'))[..., 0].astype('float32') / 255; a = nd.gaussian_filter(a, 1.4, mode='wrap'); s = a.shape[0] // n; a = a.reshape(n, s, n, s).mean((1, 3)); return (a - np.percentile(a, 93)) * deep
-def train(parts, long, tall, seed):
-    """A procession: [metres wide, share of the height, picture] one behind the other on one line of ground, the gaps never the same. Whoever passes brushes it with legs and hands: its high places are rubbed away, here more, there less. Its end is plain, so that the next one may follow it."""
-    def make(w, h):
-        r = np.random.default_rng(seed); Z = np.full((h, w), -.004, 'float32'); free = long - .18 - sum(q[0] for q in parts); gaps = r.uniform(.6, 1.4, len(parts)); gaps *= free / gaps.sum(); x = 0.
-        for (wide, share, f), g in zip(parts, gaps):
-            i0, i1 = int((x + g / 2) / long * w), int((x + g / 2 + wide) / long * w); k = int(h * share); z = f(i1 - i0, k); e = np.minimum(np.arange(i1 - i0) + .5, i1 - i0 - np.arange(i1 - i0) - .5)[None, :] * long / w; Z[h - k:, i0:i1] += z * ss(0, .012, e); x += wide + g
-        px = (.010 / tall * h, .010 / long * w); old = nd.gaussian_filter(Z, px, mode=('nearest', 'wrap')); rub = nd.zoom(noise(5, 900 + seed), (h / n, w / n), order=1)[:h, :w]; rub = ss(.35, .7, rub) * .75 + .15; return Z * (1 - rub) + np.minimum(old, .030) * rub
-    return make
-RIDERS = lambda x0, x1, g=1.25: (lambda w, h: cut('parthenon-cavalcade', x0, .372, x1, .632, w, h, grow=g, broad=.2)); BULL = lambda w, h: cut('baphuon-relief', .6265, .396, .692, .4665, w, h, grow=5.2, broad=.25, soft=2.); LION = lambda *q: (lambda w, h: cut('amaravati', *q, w, h, grow=2.2, broad=.3))
 SHEETS = { # metres across, metres up, what lies on it
   20: (2.56, .64, lambda: rows([(0, .26, lambda w, h: cut(A, .5695, .062, .6085, .700, w, h, True, grow=4.2, broad=.2)), (.27, .47, lambda w, h: cut(A, .3785, .150, .4055, .690, w, h, True, grow=4.7, broad=.2)), (.48, .72, lambda w, h: cut('temple-wall', .335, .329, .900, .3635, w, h, grow=2.2, broad=.3)), (.73, .86, lambda w, h: cut('mughal-irises', .2420, .050, .2715, .945, w, h, True, grow=3.0, broad=.1)), (.87, 1, lambda w, h: cut('mughal-irises', .7320, .050, .7615, .945, w, h, True, grow=3.0, broad=.1))])),
   21: (1.32, 1.10, lambda: beside([(lambda w, h, q=q: cut(A, *q, w, h, grow=6.0, broad=.45, soft=5.)) for q in DANCE])),
@@ -99,8 +89,6 @@ SHEETS = { # metres across, metres up, what lies on it
   29: (1.60, 2.28, lambda: cut('amaravati', .186, .030, .806, .930, n, n, grow=2.4, broad=.5)),
   30: (1.55, 2.30, lambda: cut('baphuon-relief', .235, .070, .680, .900, n, n, grow=3.4, broad=.2)),
   31: (2.00, 2.95, lambda: rows([(0, .592, lambda w, h: cut('great-departure', .050, .082, .930, .830, w, h, grow=1.5, broad=.2) - .035), (.602, 1, lambda w, h: cut('birth-of-buddha', .052, .208, .950, .736, w, h, grow=1.5, broad=.2) - .035)])),
-  65: (3.20, .76, lambda: rows([(0, .49, train([(.82, .98, RIDERS(.392, .985)), (.32, .90, BULL), (.29, .92, LION(.356, .650, .434, .752)), (.66, .98, RIDERS(.505, .985)), (.28, .94, LION(.566, .550, .642, .650)), (.30, .84, BULL)], 3.2, .372, 1)),
-    (.51, 1, train([(.29, .92, LION(.582, .654, .666, .750)), (.70, .98, RIDERS(.420, .930)), (.33, .93, BULL), (.36, .98, RIDERS(.405, .668)), (.28, .90, LION(.356, .650, .434, .752)), (.31, .87, BULL), (.41, .98, RIDERS(.685, .985))], 3.2, .372, 2))], False)),
   35: (3.20, 3.20, lambda: rock(1, .20)),
   36: (3.60, 3.60, lambda: rock(0, .20)),
 }

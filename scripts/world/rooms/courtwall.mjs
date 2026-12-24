@@ -13,7 +13,7 @@ import { boulder } from './rim.mjs'
 import { floor } from '../kit/floors.mjs'
 import { lotus, pillar } from '../kit/pillars.mjs'
 import { round, run, Way, worn } from '../kit/lines.mjs'
-import { SEATED, STANDING_ONES, STORIES, figure, vine } from '../kit/scans.mjs'
+import { SEATED, STANDING_ONES, STORIES, figure, heightOf, vine } from '../kit/scans.mjs'
 import { ashlar, paving, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
 
@@ -45,11 +45,30 @@ const stretches = (y0, y1) => { const cut = []; for (const g of ring.legs) { con
 export function walls(c, H) {
   const around = (y0, y1, line, o = {}) => { for (const [a, b] of stretches(y0, y1)) run(c, ring, line, { from: a, to: b, ...o }) }
   const S = RISE
-  /* ---- foot: a plinth, a round, at the height of the knee riders, bulls and lions in a procession about the court, a lip. On every face it begins anew, now with the one band, now with the other */
-  const foot = finer(worn([[0, -0.03], [0.15, -0.03], [0.15, 0.2], [0.11, 0.24], ...round(0.06, 0.34, 0.09, -80, 80, 4), [0.04, 0.45], [0.07, 0.47], [0.07, 0.86], [0.13, 0.89], [0.13, 0.97], [0, 1.02]], 0.02, 2), 0.48, 0.85, 0.03), [LOW, HIGH] = [0.478, 0.852], PART = (3.2 * (HIGH - LOW)) / 0.3724
+  /* ---- foot: a plinth; elephants; over them horses led by grooms, bulls and lions between; a narrow row of geese; a lip. On either side of the court they walk towards the tower's bridge */
+  const plain = (pts) => worn(pts, 0.008, 2), rows = [[[0, -0.03], [0.17, -0.03], [0.17, 0.115], [0.12, 0.135], [0.12, 0.15], [0.05, 0.155]], [[0.05, 0.495], [0.105, 0.5], [0.105, 0.522], [0.045, 0.53]], [[0.045, 0.79], [0.09, 0.795], [0.09, 0.812], [0.05, 0.82]], [[0.05, 0.945], [0.13, 0.955], [0.13, 0.995], [0, 1.02]]], BACK = -0.05
+  const TUSKERS = [...Array(12).keys()].map((k) => `tusker-${k}`), OLD = [0, 1, 2, 3].map((k) => `angkor-${k}`), RIDERS = [...Array(12).keys()].map((k) => `rider-${k}`), WILD = [0, 1, 2, 3].flatMap((k) => [`bull-${k}`, `lion-${k}`]), wide = (n, tall) => { const { w, h } = heightOf(n); return (w * tall) / h }
+  /** Who walks along `long` metres: of many orders drawn by lot the one that leaves the least bare stone. Nobody comes again before `rest` others have passed; every third or fourth is one of `odd`. */
+  const train = (long, tall, most, odd, rest, seed, last) => {
+    let best = null; for (let go = 0; go < 60 && !(best && best.left < 0.012); go++) {
+      const who = [], seen = [...last]; let left = long, k = Math.floor(hash(seed * 3.1 + go) * 4), n = 0
+      while (n++ < 60) { const from = (k++ % (hash(seed + go * 7 + n) < 0.5 ? 4 : 3) === 2 ? odd : most).filter((q) => !seen.slice(-rest).includes(q) && wide(q, tall) <= left); if (!from.length) break; const q = from[Math.floor(hash(seed * 1.7 + go * 13.3 + n * 5.9) * from.length)]; who.push(q); seen.push(q); left -= wide(q, tall) }
+      if (!best || left < best.left) best = { who, left }
+    }
+    return best
+  }
+  const EL = [0.155, 0.495], HO = [0.53, 0.79], GE = [0.82, 0.945], level = (d, [y0, y1], n) => Array.from({ length: n + 1 }, (_, j) => [d, y0 + ((y1 - y0) * j) / n, 1, 0]), seen = { a: [], b: [] }
   for (const [A, B] of stretches(0, 1)) for (const [n, g] of ring.legs.entries()) {
-    const a = Math.max(A, g.s), b = Math.min(B, g.s + g.l), first = hash(n * 3.7 + 2) < 0.5 ? 0 : 1; if (b - a < 0.002) continue
-    for (let s = a, k = 0; s < b - 0.002; k++) { const e = b - s - PART < 0.25 ? b : s + PART; run(c, ring, foot, { from: s, to: e, step: 0.055, rough: 0.012, seed: 1, thin: 0.004, ends: [s === A, e === B], band: { name: (first + k) % 2 ? 'beasts-b' : 'beasts-a', y0: LOW, y1: HIGH, at: -s } }); s = e }
+    const a = Math.max(A, g.s), b = Math.min(B, g.s + g.l); if (b - a < 0.002) continue; const ends = [a === A, b === B], mirror = g.s > ring.legs[14].s && g.s < ring.legs[31].s - 1
+    for (const [j, l] of rows.entries()) run(c, ring, plain(l), { from: a, to: b, step: 1.2, rough: j ? 0.004 : 0.01, seed: 1 + j, ends, back: BACK })
+    for (const [y, d, most, odd, rest, last, thin] of [[EL, 0.05, TUSKERS, OLD, 6, 'a', 0.0035], [HO, 0.045, RIDERS, WILD, 7, 'b', 0.003]]) {
+      const { who, left } = train(b - a, y[1] - y[0], most, odd, rest, n * 7.7 + a, seen[last]), line = level(d, y, Math.round((y[1] - y[0]) / 0.028)), bare = level(d, y, 1); let s = a + left / 2; seen[last].push(...who)
+      if (!who.length) { run(c, ring, bare, { from: a, to: b, ends, back: BACK }); continue }
+      if (left > 0.004) { run(c, ring, bare, { from: a, to: s, ends: [ends[0], false], back: BACK }); run(c, ring, bare, { from: b - left / 2, to: b, ends: [false, ends[1]], back: BACK }) }
+      for (const [i, name] of who.entries()) { const e = i === who.length - 1 && left <= 0.004 ? b : s + wide(name, y[1] - y[0]), first = i === 0 && left <= 0.004 ? a : s; run(c, ring, line, { from: first, to: e, step: 0.035, thin, ends: [i === 0 && left <= 0.004 && ends[0], i === who.length - 1 && left <= 0.004 && ends[1]], back: BACK, band: { name, y0: y[0] - 1e-6, y1: y[1] + 1e-6, at: -s, mirror } }); s = e }
+    }
+    // a goose every sixteen centimetres, whole birds from corner to corner
+    const bird = wide('geese-a', GE[1] - GE[0]) / 10, many = Math.max(1, Math.round((b - a) / bird)), step = (b - a) / many; for (let k = 0; k < many;) { const from = k ? 0 : Math.floor(hash(n * 2.9 + a) * 7), m = Math.min(many - k, 10 - from), s = a + k * step; run(c, ring, level(0.05, GE, 1), { from: s, to: k + m === many ? b : s + m * step, ends: [k === 0 && ends[0], k + m === many && ends[1]], back: BACK, band: { name: hash(n * 5.3 + k) < 0.5 ? 'geese-a' : 'geese-b', y0: GE[0] - 1e-6, y1: GE[1] + 1e-6, at: from * step - s, mirror, raise: 0, long: 10 * step } }); k += m }
   }
   around(4.86, 5.5, worn([[0, 4.86], [0.07, 4.9], [0.07, 4.95], [0.03, 4.97], [0.03, 5.33], [0.09, 5.36], [0.09, 5.43], [0, 5.48]], 0.014, 1), { step: 1.6, rough: 0.008, band: { name: 'scroll-c', y0: 4.975, y1: 5.325, raise: 0 } })
   /* ---- the first eave: a row of sitting figures, a rolled eave with its windows, a creeper under the walk's floor */

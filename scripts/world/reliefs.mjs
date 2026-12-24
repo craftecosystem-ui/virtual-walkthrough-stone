@@ -1,6 +1,7 @@
 /**
  * Stage one of the Gallery of Reliefs: how far each sculpture stands out, seen square from the front.
  *   node scripts/world/reliefs.mjs <out folder> <size> <id,id,…>        writes <id>.f32: size × size, metres of the scan's own height = 1; -1 is empty
+ * A scan that is no work of the museum and stands outside of it is given as <id>=<file>@<degrees to turn it about the upright>.
  * Stage two is reliefs.py, which turns these depths into carving: the forms of a relief are the scan's, and nothing is drawn in.
  */
 import fs from 'node:fs'
@@ -10,9 +11,10 @@ import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder } from 'meshoptimizer'
 const DIR = path.resolve(import.meta.dirname, '../../public/pieces')
-async function depth(id, S, out) {
-  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }), f = [`${id}.full.glb`, `${id}.glb`].map((n) => path.join(DIR, n)).find((n) => fs.existsSync(n)), doc = await io.read(f), P = [], I = []
-  for (const node of doc.getRoot().listNodes()) { const m = node.getMesh(); if (!m) continue; const M = node.getWorldMatrix(); for (const p of m.listPrimitives()) { const a = p.getAttribute('POSITION'), ix = p.getIndices(), b = P.length / 3, v = []; for (let i = 0; i < a.getCount(); i++) { a.getElement(i, v); const [x, y, z] = v; P.push(M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14]) } for (let i = 0; i < ix.getCount(); i++) I.push(b + ix.getScalar(i)) } }
+async function depth(name, S, out) {
+  const [, id, file, turn] = name.match(/^([\w-]+)(?:=(.+)@(-?[\d.]+))?$/), co = Math.cos(((turn ?? 0) * Math.PI) / 180), si = Math.sin(((turn ?? 0) * Math.PI) / 180)
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }), f = file ?? [`${id}.full.glb`, `${id}.glb`].map((n) => path.join(DIR, n)).find((n) => fs.existsSync(n)), doc = await io.read(f), P = [], I = []
+  for (const node of doc.getRoot().listNodes()) { const m = node.getMesh(); if (!m) continue; const M = node.getWorldMatrix(); for (const p of m.listPrimitives()) { const a = p.getAttribute('POSITION'), ix = p.getIndices(), b = P.length / 3, v = []; for (let i = 0; i < a.getCount(); i++) { a.getElement(i, v); const [x, y, z] = v, X = M[0] * x + M[4] * y + M[8] * z + M[12], Z = M[2] * x + M[6] * y + M[10] * z + M[14]; P.push(X * co + Z * si, M[1] * x + M[5] * y + M[9] * z + M[13], Z * co - X * si) } for (let i = 0; i < ix.getCount(); i++) I.push(b + ix.getScalar(i)) } }
   const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < P.length; i++) { const q = i % 3; if (P[i] < lo[q]) lo[q] = P[i]; if (P[i] > hi[q]) hi[q] = P[i] }
   const H = Math.max(hi[1] - lo[1], hi[0] - lo[0]), k = (S - 2) / H, cx = (lo[0] + hi[0]) / 2, cy = (lo[1] + hi[1]) / 2, D = new Float32Array(S * S).fill(-1)
   const X = (i) => S / 2 + (P[i * 3] - cx) * k, Y = (i) => S / 2 - (P[i * 3 + 1] - cy) * k, Q = (i) => (P[i * 3 + 2] - lo[2]) / H
