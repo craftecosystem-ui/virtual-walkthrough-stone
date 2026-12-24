@@ -11,18 +11,20 @@ type U = Record<string, THREE.IUniform>
 /** `words`: what it needs of the stone's own lines; `is`: the value, from nought to one, at place vW on a face that looks along n. */
 const PICTURES = { uRained: { words: STONE_FS.match(/uniform sampler2D uMapR;[^]*?(?=float gWet;)/)![0], is: 'rained(vW,n)' } }
 export type Picture = keyof typeof PICTURES
-/** Faces drawn in one frame: few enough that nobody notices. */
-const FACES = 150000
+/** Faces drawn in one frame, each of them BY.length times: few enough that nobody notices. */
+const FACES = 100000
+/** Where in a point of the chart its faces are asked: four rows and four columns, so that a ledge a quarter of a point thin is met as well. */
+const BY = [[-0.375, -0.125], [0.125, -0.375], [0.375, 0.125], [-0.125, 0.375]]
 /** Points of the chart filled in one frame, in whole rows, for the same reason. */
 const POINTS = 400000
 
-const FLAT_VS = STONE_VS.replace('#define MAPPED 0', '#define MAPPED 1').replace(/gl_Position=projectionMatrix[^;]*;/, 'gl_Position=vec4(vLit*2.-1.,0.,1.);gl_PointSize=1.;')
-const flat = (p: Picture) => `${HEAD}in vec3 vW;in vec3 vN;out vec4 o;\n${PICTURES[p].words}\nvoid main(){vec3 n=normalize(vN);float k=${PICTURES[p].is};o=vec4(k,1.-k,1.,1.);}`
+const FLAT_VS = STONE_VS.replace('#define MAPPED 0', '#define MAPPED 1').replace(/gl_Position=projectionMatrix[^;]*;/, 'gl_Position=vec4((vLit+uBy)*2.-1.,0.,1.);gl_PointSize=1.;').replace('void main(', 'uniform vec2 uBy;void main(')
+const flat = (p: Picture) => `${HEAD}in vec3 vW;in vec3 vN;out vec4 o;\n${PICTURES[p].words}\nvoid main(){vec3 n=normalize(vN);float k=${PICTURES[p].is};o=vec4(k,1.-k,0.,1.);}`
 /**
  * Drawn with the greater of two values kept, a point of the chart knows the most and the least that any face in it answers, however thin the face. Where it or a neighbour is of two minds it becomes a half: there the
  * stone's program asks for itself. Where no stone lies on the chart the nearest that does goes on, or an edge would show as a line.
  */
-const FILL = `${HEAD}uniform sampler2D uT;out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy),m=textureSize(uT,0)-1;vec3 q=vec3(0.);for(int r=0;r<4&&(r<2||q.b<.5);r++)for(int y=-r;y<=r;y++)for(int x=-r;x<=r;x++)if(max(abs(x),abs(y))==r)q=max(q,texelFetch(uT,clamp(p+ivec2(x,y),ivec2(0),m),0).rgb);o=vec4(q.r+q.g>1.02?.5:q.r,0.,0.,1.);}`
+const FILL = `${HEAD}uniform sampler2D uT;out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy),m=textureSize(uT,0)-1;vec2 q=vec2(0.);for(int r=0;r<4&&(r<2||q.r+q.g<.5);r++)for(int y=-r;y<=r;y++)for(int x=-r;x<=r;x++)if(max(abs(x),abs(y))==r)q=max(q,texelFetch(uT,clamp(p+ivec2(x,y),ivec2(0),m),0).rg);o=vec4(q.r+q.g>1.02?.5:q.r,0.,0.,1.);}`
 const raw = (vertexShader: string, fragmentShader: string, uniforms: U, more: THREE.ShaderMaterialParameters = {}) => new THREE.RawShaderMaterial({ vertexShader, fragmentShader, uniforms, glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NoBlending, ...more })
 const MOST: THREE.ShaderMaterialParameters = { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }
 
@@ -55,12 +57,12 @@ export class Charted {
     for (const [k, a] of Object.entries(of.attributes)) g.setAttribute(k, a); if (many) (g as THREE.InstancedBufferGeometry).instanceCount = (of as THREE.InstancedBufferGeometry).instanceCount; this.dots.set(of, g); return g
   }
   private async once(gl: THREE.WebGLRenderer, step: Pace, dead: () => boolean) {
-    const rough = new THREE.WebGLRenderTarget(this.wide, this.high, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), made: { dispose(): void }[] = [rough], jobs: THREE.Object3D[][] = []
+    const rough = new THREE.WebGLRenderTarget(this.wide, this.high, { format: THREE.RGFormat, depthBuffer: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), made: { dispose(): void }[] = [rough], jobs: THREE.Object3D[][] = []
     const add = (o: THREE.Object3D) => { o.frustumCulled = false; return o }, dots: THREE.Object3D[] = []
     for (const s of this.stones) {
-      const m = raw(FLAT_VS, flat(this.p), s.u, MOST); made.push(m)
+      const [m, ...ms] = [[0, 0], ...BY].map(([x, y]) => raw(FLAT_VS, flat(this.p), { ...s.u, uBy: { value: new THREE.Vector2(x / this.wide, y / this.high) } }, MOST)); made.push(m, ...ms)
       dots.push(add(new THREE.Points(this.points(s.corners), m)))
-      let n = Infinity; for (const q of s.pieces) { const f = ((q.index?.count ?? 0) / 3) * ((q as THREE.InstancedBufferGeometry).isInstancedBufferGeometry ? (q as THREE.InstancedBufferGeometry).instanceCount : 1); if (n + f > FACES) { jobs.push([]); n = 0 } jobs[jobs.length - 1].push(add(new THREE.Mesh(q, m))); n += f }
+      let n = Infinity; for (const q of s.pieces) { const f = ((q.index?.count ?? 0) / 3) * ((q as THREE.InstancedBufferGeometry).isInstancedBufferGeometry ? (q as THREE.InstancedBufferGeometry).instanceCount : 1); if (n + f > FACES) { jobs.push([]); n = 0 } jobs[jobs.length - 1].push(...ms.map((w) => add(new THREE.Mesh(q, w)))); n += f }
     }
     const fill = raw(`${HEAD}in vec3 position;void main(){gl_Position=vec4(position.xy,0.,1.);}`, FILL, { uT: { value: rough.texture } }), sheet = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), last = add(new THREE.Mesh(sheet, fill)); made.push(fill, sheet)
     const paint = (list: THREE.Object3D[], to: THREE.WebGLRenderTarget, clean: boolean) => { const sc = new THREE.Scene(), auto = gl.autoClear, was = gl.getRenderTarget(); sc.add(...list); gl.autoClear = false; gl.setRenderTarget(to); if (clean) { const c = gl.getClearColor(new THREE.Color()), a = gl.getClearAlpha(); gl.setClearColor(0, 0); gl.clear(true, false, false); gl.setClearColor(c, a) } gl.render(sc, this.cam); gl.setRenderTarget(was); gl.autoClear = auto }
