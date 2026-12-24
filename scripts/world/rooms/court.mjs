@@ -8,7 +8,7 @@ import { corbel } from '../kit/balconies.mjs'
 import { Face, finer, shrineNiche } from '../kit/face.mjs'
 import { floor } from '../kit/floors.mjs'
 import { flat, run, Way, worn } from '../kit/lines.mjs'
-import { lamp } from '../kit/pillars.mjs'
+import { bowl, lamp } from '../kit/pillars.mjs'
 import { basalt, gold, granite, inlay, marble, paving, sandstone } from '../kit/stone.mjs'
 import { walls } from './courtwall.mjs'
 import { carve as sanctum } from './sanctum.mjs'
@@ -29,7 +29,7 @@ export function carve(Z) {
       for (const p of pts) { c.p.push(...onWall(p.x, p.y, MAP.relief)); c.n.push(0, 0, -1); c.m.push(sandstone) } c.trace(); for (const t of ShapeUtils.triangulateShape(flat(o), h.map(flat))) c.i.push(...t.map((i) => base + i)); side(o, false); for (const r of h) side(r, false) }
     for (const p of PLACES) { const [x, y] = project(...p.at), tip = onWall(x, y, MAP.relief + 0.055), n = 12, at = (k) => { const a = (k / n) * Math.PI * 2; return onWall(x + Math.cos(a) * 0.042, y + Math.sin(a) * 0.042, MAP.relief - 0.002) }; for (let k = 0; k < n; k++) c.quad(at(k), at(k + 1), tip, tip, gold) } }
   for (const f of P.COURT_FALLS) { c.lathe(f.x, f.z, [[f.r + 0.3, 0], [f.r + 0.3, 0.12], [f.r + 0.1, 0.2], [f.r - 0.1, 0.5], [f.r + 0.12, 0.62], [f.r + 0.12, 0.74], [f.r - 0.08, 0.76], [f.r - 0.16, 0.6], [f.r - 0.3, 0.25], [0, 0.2]], 40, granite, { rad: (a) => 1 + 0.02 * Math.cos(a * 16) }) }
-  P.lampsIn('court').forEach((l) => lamp(c, l))
+  P.lampsIn('court').forEach((l) => lamp(c, l)); for (const d of P.DIYAS) if (d[1] === 0 && Math.hypot(d[0] - P.C1[0], d[2] - P.C1[1]) < P.MONO.moatOut * Math.SQRT2) bowl(c, d, sandstone)
   sanctum(Z)
 }
 /** The floor, the moat cut into it, its bed, and the way over it on the south. */

@@ -30,5 +30,10 @@ test('every flame of the two galleries has its bowl, and every ring of flames it
     const { carve } = (await import(`../../scripts/world/rooms/${room}.mjs`)) as { carve: (Z: object) => void }, Z = cut(); carve(Z); const c = Z[room], bare: string[] = []
     for (const l of P.lampsIn(room)) { const [x, y, z] = l.p, r = l.hang ? P.CHANDELIER_R : 0; let near = 9; for (let v = 0; v < c.p.length; v += 3) near = Math.min(near, Math.hypot(c.p[v] - x, c.p[v + 1] - y + 0.08, c.p[v + 2] - z - r)); if (near > 0.22) bare.push(`${x.toFixed(1)}, ${z.toFixed(1)}: ${near.toFixed(2)} m`) }
     assert.deepEqual(bare, [], room)
+    if (room === 'upper') { // an oil bowl stands on the sill of a niche, not in the air and not in the stone
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(c.p, 3)); g.setIndex(c.i); const bvh = new MeshBVH(g, { indirect: true }), ray = new THREE.Ray(), off: string[] = []
+      for (const [x, y, z] of P.WALK_BOWLS) { let on = 0; for (const [a, b] of [[0.12, 0], [-0.12, 0], [0, 0.12], [0, -0.12]]) { ray.origin.set(x + a, y + 0.05, z + b); ray.direction.set(0, -1, 0); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (h && Math.abs(h.distance - 0.05) < 0.02 && h.face!.normal.y > 0.9) on++ } if (on < 2) off.push(`${x}, ${y}, ${z}: ${on}`) }
+      assert.deepEqual(off, [])
+    }
   }
 })

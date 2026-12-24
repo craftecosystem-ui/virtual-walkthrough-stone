@@ -23,6 +23,7 @@ import { blocks, coarseness, SKIN, skinned } from './kit/blocks.mjs'
 import { rind } from './kit/skin.mjs'
 import { fine } from './pillar.mjs'
 import { beneath, BULBS, bvhOf, frame, G, inWindow, jaliAt, skinOf } from './rays.mjs'
+import { clean } from './soot.mjs'
 import { TURNS, turned } from './turns.mjs'
 import * as P from '../../src/stone/world/plan.ts'
 
@@ -60,7 +61,7 @@ if (!isMainThread) {
         const zz = Math.max(z, 0.25); sw += w; s0 += (w * x) / zz; s1 += (w * y) / zz; lw += l; l0 += (l * x) / zz; l1 += (l * y) / zz }
       if (bad / rays > 0.22) { near[v] = -1; continue } // inside other stone: borrows from its neighbours
       const into = [0, 0], L = lamps(O, N, T, U, 4, into); near[v] = rays / inv
-      for (let c = 0; c < CH; c++) out[o + c] = e[c] / rays; out[o + 13] = L; out[o + 14] = 1 - ao / rays; out[o + 15] = s0 / sw; out[o + 16] = s1 / sw; const all = L + lw / rays; out[o + 17] = (into[0] + l0 / rays) / all; out[o + 18] = (into[1] + l1 / rays) / all
+      for (let c = 0; c < CH; c++) out[o + c] = e[c] / rays; out[o + 13] = L; out[o + 14] = 1 - ao / rays; out[o + 15] = s0 / sw; out[o + 16] = s1 / sw; const all = L + lw / rays; out[o + 17] = (into[0] + l0 / rays) / all; out[o + 18] = (into[1] + l1 / rays) / all; const soot = clean(at[i], at[i + 1], at[i + 2]); if (soot < 1) for (let c = 0; c < 14; c++) out[o + c] *= soot
     } },
     /** A few hundred looks leave a mottle. Neighbours on the same stone facing the same way share, the less the nearer other stone stands. */
     calm(a, b, pass) { const src = buf[pass & 1], dst = buf[1 - (pass & 1)], st = pass + 1, w = W.w, n = at.length / 9, s = new Float64Array(OUTS), K = [1, 0.66, 0.18]
