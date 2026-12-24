@@ -44,10 +44,44 @@ test('every sculpture can be walked up to from the middle of its room', () => {
   for (const s of P.SLOTS) { const z = P.ZONES.find((q) => q.id === s.zone)!.arrive, from = at(z[0], z[1], P.ZONES.find((q) => q.id === s.zone)!.floor), a = (s.yaw * Math.PI) / 180, y = P.groundY(s.x, s.z, s.y), r = way.find(from, { x: s.x + Math.sin(a) * (s.r * 1.15 + 1), y, z: s.z - Math.cos(a) * (s.r * 1.15 + 1) }); if (!r?.whole) bad.push(s.id) }
   assert.deepEqual(bad, [])
 })
+test('from beside the work in every cell one gets out again', () => {
+  const bad: string[] = []; let n = 0
+  for (const s of P.SLOTS.filter((q) => q.zone === 'cells')) {
+    const a = (s.yaw * Math.PI) / 180, y = P.groundY(s.x, s.z, s.y), by = (f: number, r: number): Spot => ({ x: s.x + Math.sin(a) * f + Math.cos(a) * r, y, z: s.z - Math.cos(a) * f + Math.sin(a) * r })
+    for (const r of [-1.3, -1.1, -0.95, -0.8, 0, 0.8, 0.95, 1.1, 1.3]) for (const f of [-1.1, -0.85, -0.6, -0.3, 0, 0.3]) { const p = by(f, r); if (!c.free(p.x, y, p.z, STEP, TALL, WIDE)) continue; n++; const q = walk(p, by(1.6, 0)); if (q.bad || !q.r?.whole) bad.push(`${s.id} ${say(p)}: ${q.bad || 'no whole way'}`) }
+  }
+  assert.ok(n > 90, String(n)); assert.deepEqual(bad, [])
+})
 test('a search never holds a frame up for long', () => {
   const worst = [[at(24, 6), at(-24, -4)], [at(0, 34), { x: 20, y: 43, z: 50 }], [at(0, 120), at(0, 60)], [at(0, -124), at(-29, -176)]].map(([a, b]) => { const s = new Way(c).search(a, b); let most = 0, all = 0; for (;;) { const t = performance.now(), r = s.next(), d = performance.now() - t; most = Math.max(most, d); all += d; if (r.done) return [most, all] } })
   console.log(worst.map(([m, a]) => `${m.toFixed(1)} of ${a.toFixed(0)} ms`).join(', ')); assert.ok(worst.every(([m]) => m < 60))
 })
+/** From the middle of every room to one next to it, one some way off and two far ones. */
+const far = () => P.ZONES.flatMap((z, i) => [1, 4, 9, 14].map((k) => [z, P.ZONES[(i + k) % P.ZONES.length]] as const)).map(([a, b]) => [at(a.arrive[0], a.arrive[1], a.floor), at(b.arrive[0], b.arrive[1], b.floor), `${a.id} to ${b.id}`] as const)
+test('what one sets off along is the beginning of the way, wherever one goes, and what was learned before changes nothing', () => {
+  const bad: string[] = [], old = new Way(c); let early = 0
+  for (const [a, b, n] of far()) { const heads: Spot[][] = [], s = old.search(a, b); let r = s.next(); for (; !r.done; r = s.next()) if (r.value) heads.push(r.value); const way = r.value; if (heads.length) early++; if (!way?.whole || heads.some((h) => JSON.stringify(h) !== JSON.stringify(way.path.slice(0, h.length)))) bad.push(n); if (JSON.stringify(new Way(c).find(a, b)) !== JSON.stringify(way)) bad.push(n + ', another way') }
+  assert.deepEqual(bad, []); assert.ok(early > 60, String(early))
+})
+test('one sets off within three tenths of a second, to the farthest room too', () => {
+  const late: string[] = [], all: number[] = []; let w = new Way(c), was = ''
+  // the helper has learned the floor round the visitor by then (engine/router.worker.ts); the best of three, as other work on the machine is not what is judged
+  for (const [a, b, n] of far()) { if (was !== n.split(' ')[0]) { was = n.split(' ')[0]; w = new Way(c); for (const s = w.learn(a); !s.next().done; ); } let ms = Infinity
+    for (let k = 0; k < 3 && ms > 150; k++) { const t = performance.now(), s = w.search(a, b); for (;;) { const r = s.next(); if (r.done || r.value) break } ms = Math.min(ms, performance.now() - t) } all.push(ms); if (ms > 300) late.push(`${n}: ${ms.toFixed(0)} ms`) }
+  all.sort((p, q) => p - q); console.log(`first step: half within ${all[all.length >> 1].toFixed(0)} ms, the longest ${all.at(-1)!.toFixed(0)} ms`); assert.deepEqual(late, [])
+})
+test('a way that grows while it is walked is walked like one known from the start', () => {
+  const bad: string[] = []; for (const [a, b, n] of far().filter((_, i) => i % 5 === 0)) {
+    const s = new Way(c).search(a, b), heads: Spot[][] = []; let r = s.next(); for (; !r.done; r = s.next()) if (r.value) heads.push(r.value); if (!r.value?.whole) { bad.push(n); continue }
+    const body = new Body(c); body.place(a.x, a.y, a.z); const parts = [...heads, r.value.path], l = new Stroll(parts.shift()!, body.p); let t = 0, is = 'go'; for (; t < 240; t += 1 / 30) { if (parts.length && (is === 'there' || t > 6)) { l.extend(parts.shift()!) } const ask = { ...REST }; is = l.step(body, 1 / 30, ask); if (is === 'stuck' || body.fell || body.lost || (is === 'there' && !parts.length)) break; if (is === 'go') body.step(1 / 30, ask) }
+    if (is !== 'there' || Math.hypot(body.p.x - b.x, body.p.z - b.z) > 0.5) bad.push(`${n}: ${is} at ${say(body.p)}`) }
+  assert.deepEqual(bad, [])
+})
 test('from the hall into the tower, whose door is on its far side beyond the moat', () => {
-  for (const [a, b] of [[at(11, -61), at(-2.8, -3.4)], [at(-14, -60), at(2.4, -6.3)], [at(0, -57), at(0, -2)]]) { const w = walk(a, b); assert.equal(w.bad, ''); assert.ok(w.r!.whole && Math.hypot(w.b.p.x - b.x, w.b.p.z - b.z) < 0.5, say(w.b.p)) }
+  for (const [a, b] of [[at(11, -61), at(-2.8, -3.4)], [at(-12.5, -61.5), at(2.4, -6.3)], [at(0, -57), at(0, -2)]]) { const w = walk(a, b); assert.equal(w.bad, ''); assert.ok(w.r!.whole && Math.hypot(w.b.p.x - b.x, w.b.p.z - b.z) < 0.5, say(w.b.p)) }
+})
+test('when other sculptures arrive only the floor round them is forgotten, and every way is the one a fresh search finds', () => {
+  const all = c.posts, w = new Way(c), here = P.ZONES.map((z) => ({ x: z.arrive[0], y: z.floor, z: z.arrive[1] })), pick = <T,>(l: readonly T[]) => l[Math.floor(rnd() * l.length)], bad: string[] = []
+  try { for (let k = 0; k < 16; k++) { c.posts = all.filter(() => rnd() < (k % 3 ? 0.97 : 0.6)).map((p) => (rnd() < 0.05 ? { ...p, r: p.r * 1.5 } : { ...p })); const a = pick(here), b = pick(here); if (JSON.stringify(w.find(a, b)) !== JSON.stringify(new Way(c).find(a, b))) bad.push(`${say(a)} to ${say(b)}`) } } finally { c.posts = all }
+  assert.deepEqual(bad, [])
 })

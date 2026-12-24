@@ -6,6 +6,9 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { placesOf, plainId, twinId } from '../world/twins'
+import { bedOf } from '../world/beds'
+import { copyOf } from '../world/copy'
+import { given } from '../world/hush'
 import { rounds, standOf } from '../world/stand'
 import { outline, polar, type Shape } from '../world/outline'
 import * as P from '../world/plan'
@@ -49,7 +52,7 @@ const OPEN: P.ZoneId[] = [...FIRST, 'stepwell']
 const stoneOf = (scene: THREE.Object3D) => { const g = lean((scene.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry), far = scene.getObjectByName('far') as THREE.Mesh | undefined; if (far) g.userData.far = far.geometry.index; return g }
 const roomOf = (z: Chunk['zone']) => (z === 'pillars' ? 'hall' : z.replace('+', '')) as P.ZoneId
 interface Manifest { chunks: Record<string, { file: string; /** the light of its corners, where the room has a map instead (scripts/world/corners.mjs) */ corners?: string; verts: number; indices: number; lo: number[]; hi: number[]; ext: number; /** how far off the coarser lists of faces are, in metres, and every block's place in the fine list and in each of those (none: 0, 0) */ far?: number[]; cells?: number[][]; /** and how many corners of faces each patch of a block has in each of those lists (scripts/world/patches.mjs) */ patches?: (number[] | null)[][] }>; /** rooms lit point by point */ rooms?: Record<string, Lit>; probes: Record<string, number[][]>; albedo: number[][] }
-export interface Placed { piece: Piece; slot: P.Slot; root: THREE.Group; far: THREE.Object3D | null; near: THREE.Object3D | null; full: THREE.Object3D | null; uniforms: U; state: 0 | 1 | 2 | 3; radius: number; /** what touches the stand, as shown: centre x and z, half-width, half-depth */ foot: [number, number, number, number] | null; height: number; fade: number; used: number; /** when its files last could not be had */ lost: number }
+export interface Placed { piece: Piece; slot: P.Slot; root: THREE.Group; far: THREE.Object3D | null; near: THREE.Object3D | null; full: THREE.Object3D | null; /** the same work at true size, at the front edge of its stand; it shares the far file */ copy?: THREE.Object3D | null; size?: { w: number; h: number; d: number }; uniforms: U; state: 0 | 1 | 2 | 3; radius: number; /** what touches the stand, as shown: centre x and z, half-width, half-depth */ foot: [number, number, number, number] | null; height: number; fade: number; used: number; /** when its files last could not be had */ lost: number }
 
 /** Meshes are unpacked by two helpers off the main thread, called once for the whole visit. */
 let aside = false
@@ -256,7 +259,7 @@ export class Engine {
     const build = async () => {
       const got = await Promise.all(l.files.map(async (f) => stoneOf((await this.loader.parseAsync(await this.rooms.take(f), '/world/')).scene)))
       await (this.raising = this.raising.catch(() => {}).then(async () => {
-        await new Promise((r) => setTimeout(r, 0)); if (this.dead || !this.late.has(id)) return
+        await new Promise((r) => setTimeout(r, 0)); if (!this.needed(this.flight || get().zone).includes(id)) await given(); if (this.dead || !this.late.has(id)) return
         const was = this.chunks.length; l.names.forEach((k, i) => this.addChunk(k, got[i])); this.sunMaps(this.chunks.slice(was)); this.late.delete(id); this.rooms.spent(l.files); this.mirrored = null
         for (const z of Object.keys(CUBES) as P.ZoneId[]) if (P.SEES[z].includes(id) && !this.cubeJobs.some((j) => j[0] === z && j[1] === 0)) { this.cubeJobs = this.cubeJobs.filter((j) => j[0] !== z); this.queueCube(z) }
       }))
@@ -276,7 +279,7 @@ export class Engine {
   private bare(zone: P.ZoneId) {
     if (this.hung) return false
     const sees = this.needed(zone), p = this.camera.position, now = performance.now(); let lack = false, more = false
-    for (const q of this.placed.values()) if (!q.far && now - q.lost >= LOST && this.near(q)) { more = true; if (sees.includes(q.slot.zone) && Math.hypot(q.slot.x - p.x, q.slot.z - p.z) < SIGHT) lack = true }
+    for (const q of this.placed.values()) if (!q.far && now - q.lost >= LOST && this.near(q)) { more = true; if (q.lost < 0 /* one that failed is tried again in the light */ && sees.includes(q.slot.zone) && Math.hypot(q.slot.x - p.x, q.slot.z - p.z) < SIGHT) lack = true }
     this.hung = !more; return lack
   }
   private dark = 0
@@ -428,7 +431,7 @@ export class Engine {
       for (const [set, v] of Object.entries(d.at)) { const many = Math.floor(v.length / 7); if (!many) continue
         const n = set === 'out' && this.tier !== 'high' && !name.startsWith('namaqualand_cliff') ? Math.ceil(many * (this.tier === 'low' ? 0.3 : 0.6)) : many, A = new Float32Array(n * 4), B = new Float32Array(n * 3); for (let i = 0; i < n; i++) { A.set(v.slice(i * 7, i * 7 + 4), i * 4); B.set(v.slice(i * 7 + 4, i * 7 + 7), i * 3) }
         const make = (m: THREE.Mesh, a: Float32Array, b: Float32Array, use: THREE.Usage) => { const G = new THREE.InstancedBufferGeometry(); G.index = m.geometry.index; for (const k of ['position', 'normal', 'uv']) G.setAttribute(k, m.geometry.getAttribute(k)); G.setAttribute('aA', new THREE.InstancedBufferAttribute(a, 4).setUsage(use)); G.setAttribute('aB', new THREE.InstancedBufferAttribute(b, 3).setUsage(use)); return G }
-        const own = (m: THREE.Mesh): U => ({ uMap: { value: std.map }, uNrm: { value: std.normalMap }, uPlant: { value: d.plant ? 1 : 0 }, uBase: { value: m.matrixWorld.clone() }, uOpen: { value: set === 'out' ? 0.95 : set === 'well' ? 0.42 : 0.2 }, uTint: { value: d.plant ? new V(1, 1, 1) : new V(1.16, 0.80, 0.60) } }), side = { side: d.plant ? THREE.DoubleSide : THREE.FrontSide }
+        const own = (m: THREE.Mesh): U => ({ uMap: { value: std.map }, uNrm: { value: std.normalMap }, uPlant: { value: d.plant ? 1 : 0 }, uRaw: { value: name === 'sledge' ? 1 : 0 }, uBase: { value: m.matrixWorld.clone() }, uOpen: { value: set === 'out' ? 0.95 : set === 'quarry' || set === 'courts' ? 0.6 : set === 'well' ? 0.42 : 0.2 }, uTint: { value: d.plant || name === 'sledge' ? new V(1, 1, 1) : new V(1.16, 0.80, 0.60) } }), side = { side: d.plant ? THREE.DoubleSide : THREE.FrontSide }
         const meshes = all.map((m) => { const G = make(m, new Float32Array(n * 4), new Float32Array(n * 3), THREE.DynamicDrawUsage), mesh = new THREE.Mesh(G, raw(S.PROP_VS, S.PROP_FS, { ...this.u, ...own(m), uVP: this.vp }, side)); G.instanceCount = 0
           mesh.onBeforeRender = (_, __, cam) => { this.vp.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); (mesh.material as THREE.RawShaderMaterial).uniformsNeedUpdate = true }
           mesh.name = 'prop-' + name; mesh.frustumCulled = false; this.scene.add(mesh); return mesh })
@@ -662,11 +665,19 @@ export class Engine {
       const r = pc.mount, g = new THREE.LatheGeometry([[0.001, 0.012], [r * 0.8, 0.012], [r * 0.95, 0.09], [r * 1.02, 0.1], [r * 1.08, 0.09], [r * 0.98, 0.03], [r * 1.5, 0.014], [r * 1.6, 0.0]].map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 40).scale(1 / k, 1 / k, 1 / k); g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(g.getAttribute('position').count * 4).fill(255), 4, true))
       const m = new THREE.Mesh(g, raw(S.PIECE_VS, S.PIECE_FS, { ...u, uHas: { value: new THREE.Vector4() }, uTint: { value: new V(0.16, 0.105, 0.05) }, uPolish: { value: 0.6 } }, { defines: { USE_UV: '' } })); m.name = 'mount'; if (q.foot && !pc.turn && Math.hypot(q.foot[0], q.foot[1]) < r) m.position.set(q.foot[0] / k, 0, q.foot[1] / k); root.add(m); m.updateMatrixWorld(true)
     }
+    this.settleCopy(q)
+  }
+
+  /** Beside a work shown larger than life stands a copy at its true size. */
+  private settleCopy(q: Placed) {
+    q.copy?.removeFromParent(); q.copy = null; const { piece: p, slot: s } = q, c = q.far && q.size ? copyOf(p, s, q.radius, q.foot, q.size) : null; if (!c) return
+    const o = new THREE.Group(), th = Math.PI - (s.yaw * Math.PI) / 180, m = q.far!.clone(); m.visible = true; o.add(m); o.name = 'copy'; o.visible = q.root.visible
+    o.position.set(s.x + c.x * Math.cos(th) + c.z * Math.sin(th), s.y, s.z - c.x * Math.sin(th) + c.z * Math.cos(th)); o.rotation.y = q.root.rotation.y; o.scale.setScalar(p.real! / q.size!.h); this.scene.add(o); o.updateMatrixWorld(true); q.copy = o
   }
 
   private drop(q: Placed) {
     for (const o of [q.far, q.near, q.full]) if (o) this.free(o)
-    this.scene.remove(q.root)
+    this.scene.remove(q.root); q.copy?.removeFromParent()
   }
   private free(o: THREE.Object3D) {
     o.traverse((m) => { const x = m as THREE.Mesh; if (!x.isMesh) return; for (const g of new Set([x.geometry, ...((x.userData.steps as [number, THREE.BufferGeometry][] | undefined) ?? []).map((q) => q[1])])) g.dispose(); const u = (x.material as THREE.RawShaderMaterial).uniforms; (u.uMap.value as THREE.Texture | null)?.dispose(); (u.uNrm.value as THREE.Texture | null)?.dispose(); (u.uMR?.value as THREE.Texture | null)?.dispose(); (x.material as THREE.Material).dispose() }); o.removeFromParent()
@@ -691,6 +702,7 @@ export class Engine {
   }
 
   private fitStand(g: THREE.BufferGeometry, q: Placed, k: number) {
+    if (bedOf(q.slot.id)) { const n = this.plinth.getAttribute('position').count * 3; (g.getAttribute('position').array as Float32Array).fill(0, k * n, (k + 1) * n); return } // it lies on a bed carved with the room
     const T = this.plinth, tp = T.getAttribute('position'), tn = T.getAttribute('normal'), ts = T.getAttribute('_surface'), m = this.man.chunks.plinth, nv = tp.count, sq = (x: number) => Math.min(255, Math.sqrt(Math.max(0, x)) * 255)
     const [pos, nor, sur, lig, tin] = ['position', 'normal', '_surface', '_light', '_tint'].map((n) => (g.getAttribute(n) as THREE.BufferAttribute).array as Float32Array)
     const s = q.slot, pr = this.man.probes[s.id] ?? [], th = Math.PI - (s.yaw * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th), { along, across: r } = standOf(s, q.radius, q.foot ?? null), more = along - r, stone = s.zone === 'marble' ? 3 : s.zone === 'stepwell' ? 6 : s.zone === 'court' || s.zone === 'cleft' ? 1 : 5, y0 = P.groundY(s.x, s.z, s.y)
@@ -733,7 +745,7 @@ export class Engine {
       if (!a || a.stone.has(id)) { if (c.asleep) { c.asleep = false; this.waker.add(c.mesh.children.map((m) => (m as THREE.Mesh).geometry)) } } else if (!a.stay.has(id)) { c.asleep = true; const l = all(); this.waker.drop(l); for (const g of l) g.dispose() } }
     for (const l of this.lits.values()) if (!a || a.fine.has(l.id)) l.wake(this.gl); else if (!a.stayFine.has(l.id)) l.rest()
     const wide = TIERS[this.tier].near * 1.5, now = performance.now(); for (const q of this.placed.values()) if (q.near && q.state !== 3 && this.inspect?.piece !== q && now - q.used > 12000 && (!this.close(q) || Math.hypot(q.slot.x - p.x, q.slot.z - p.z) > wide)) { if (q.full) this.free(q.full); this.free(q.near); q.near = q.full = null; q.state = 1; if (q.far) q.far.visible = true }
-    if (a) for (const q of this.placed.values()) if (q.far && q.state !== 3 && this.inspect?.piece !== q && (!a.stayWorks.has(q.slot.zone) || Math.hypot(q.slot.x - p.x, q.slot.z - p.z) > SIGHT + 40)) { for (const o of [q.far, q.near, q.full]) if (o) this.free(o); q.far = q.near = q.full = null; q.state = 0 }
+    if (a) for (const q of this.placed.values()) if (q.far && q.state !== 3 && this.inspect?.piece !== q && (!a.stayWorks.has(q.slot.zone) || Math.hypot(q.slot.x - p.x, q.slot.z - p.z) > SIGHT + 40)) { for (const o of [q.far, q.near, q.full]) if (o) this.free(o); q.far = q.near = q.full = null; q.state = 0; this.settleCopy(q) }
   }
   private stream() {
     this.keep()
@@ -845,7 +857,7 @@ export class Engine {
       for (const t of maps) (t.source.data as { close?: () => void } | null)?.close?.() // the chip has them; give the memory back
       await this.gl.compileAsync(scene, this.camera).catch(() => {}) // scans with and without a texture are two programs: neither may be built in the middle of a frame
       if (this.dead || this.placed.get(q.piece.id) !== q) { this.free(scene); return }
-      if (lod === 'far') { const h = bb.max.y - bb.min.y, own = q.piece.model.startsWith('/pieces/') && !q.piece.model.endsWith('.glb'); q.radius = Math.min(3, Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2); q.height = own ? h : h || 1; if (!own) { const s = q.piece.height / h; q.radius *= s; scene.position.set(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2) } q.far = scene; q.root.add(scene); q.foot = own ? footOf(scene, bb, q.piece.height / (q.height || 1), q.piece.turn ?? 0) : null; this.style(q); this.refitStand(q); this.settlePosts() }
+      if (lod === 'far') { const h = bb.max.y - bb.min.y, own = q.piece.model.startsWith('/pieces/') && !q.piece.model.endsWith('.glb'); q.radius = Math.min(3, Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2); q.height = own ? h : h || 1; if (!own) { const s = q.piece.height / h; q.radius *= s; scene.position.set(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2) } q.far = scene; q.root.add(scene); q.foot = own ? footOf(scene, bb, q.piece.height / (q.height || 1), q.piece.turn ?? 0) : null; q.size = own ? { w: bb.max.x - bb.min.x, h, d: bb.max.z - bb.min.z } : undefined; this.style(q); this.refitStand(q); this.settlePosts() }
       else if (lod === 'full') { q.full = scene; q.root.add(scene); scene.updateMatrixWorld(true); if (q.near) q.near.visible = false; if (q.far) q.far.visible = false; q.used = performance.now() }
       else { q.near = scene; q.root.add(scene); scene.updateMatrixWorld(true); if (q.far) q.far.visible = false; q.used = performance.now() }
       q.root.updateMatrixWorld(true)
@@ -855,7 +867,7 @@ export class Engine {
   }
 
 /** The floor a work's stand takes. */
-  floorOf(q: Placed) { const s = q.slot, y0 = P.groundY(s.x, s.z, s.y) - 0.2, y1 = s.y + q.piece.height; return rounds(s, standOf(s, q.radius, q.foot ?? null)).map((o) => ({ ...o, y0, y1 })) }
+  floorOf(q: Placed) { const s = q.slot, y0 = P.groundY(s.x, s.z, s.y) - 0.2, y1 = s.y + q.piece.height; return (bedOf(s.id)?.rounds ?? rounds(s, standOf(s, q.radius, q.foot ?? null))).map((o) => ({ ...o, y0, y1 })) }
   obstacles() { return [...this.placed.values()].flatMap((q) => this.floorOf(q)) }
 
   /** The piece a ray (or the visitor's gaze) lands on. */
@@ -1017,8 +1029,9 @@ export class Engine {
     this.fineness(cam); this.patches(doors ? cam : null, row, !this.first, through)
     for (const q of this.placed.values()) q.root.visible = !!q.far && (all || sees.includes(q.slot.zone)) && Math.hypot(q.slot.x - p.x, q.slot.z - p.z) < SIGHT
     this.worksFor(cam)
+    for (const q of this.placed.values()) if (q.copy) q.copy.visible = q.root.visible && Math.hypot(q.slot.x - p.x, q.slot.z - p.z) < 14 // further off it is a few points
     for (const [id, v] of this.live) { const s = P.STATION_BY_ID[id]; v.root.visible = !all && sees.includes(s.zone) && Math.hypot(s.x - p.x, s.z - p.z) < 42 }
-    for (const q of this.props) q.on = all || (q.set === 'out' ? zone === 'rim' || (zone === 'stepwell' && !q.plant) || (zone === 'cleft' && p.z > 118) : q.set === 'well' ? zone === 'stepwell' : zone === 'cleft' || zone === 'court')
+    for (const q of this.props) q.on = all || (q.set === 'out' ? zone === 'rim' || (zone === 'stepwell' && !q.plant) || (zone === 'cleft' && p.z > 118) : q.set === 'well' ? zone === 'stepwell' : q.set === 'quarry' ? sees.includes('quarry') : q.set === 'courts' ? sees.includes('dawn') || sees.includes('moon') || sees.includes('lotus') : zone === 'cleft' || zone === 'court')
     this.strew(cam, all)
     // a pool in the next room is seen only through the doorway, as that room is; what it mirrors is the whole scene once more
     for (const w of this.water) w.mesh.visible = all || (w.zones.includes(zone) && (!through?.[w.home] || sees.includes(w.home)))
@@ -1177,7 +1190,7 @@ export class Engine {
         swaps.push([x, old]); pairs.push([x, m[0], m[1]]); x.material = m[0]
       }, pairs: [THREE.Mesh, THREE.Material, THREE.Material][] = []
       for (const c of this.chunks) if (c.zone !== 'land') c.mesh.children.forEach((x) => swap(x as THREE.Mesh, true)); for (const l of this.lits.values()) l.group.children.forEach((x) => swap(x as THREE.Mesh, true)); if (this.stands) swap(this.stands, true)
-      for (const q of this.placed.values()) for (const x of [q.far, q.near, q.full]) x?.traverse((n) => { if ((n as THREE.Mesh).isMesh) swap(n as THREE.Mesh, false) })
+      for (const q of this.placed.values()) for (const x of [q.far, q.near, q.full, q.copy]) x?.traverse((n) => { if ((n as THREE.Mesh).isMesh) swap(n as THREE.Mesh, false) })
       for (const [x, m] of swaps) x.material = m; this.show(zone, cam, this.film.aerial); this.mirrored = null; this.reflect(); for (const [x, m] of pairs) x.material = m // the pools mirror the walking view: their picture is taken before the walls change over
       const solid = new Set<THREE.Object3D>(pairs.map((p) => p[0]))
       const done = async () => { const f = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0); ctx.flush(); if (f) { for (;;) { const st = ctx.clientWaitSync(f, 0, 0); if (st !== ctx.TIMEOUT_EXPIRED) break; await rest() } ctx.deleteSync(f) } alive(); if (ctx.isContextLost()) throw new Error('The graphics card ran out of time') }

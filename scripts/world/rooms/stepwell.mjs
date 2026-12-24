@@ -9,15 +9,16 @@ import { chhatri } from '../kit/balconies.mjs'
 import { benches } from '../kit/benches.mjs'
 import { doorFrame, kudu } from '../kit/doors.mjs'
 import { bracket, Face, finer, pilaster, shrineNiche, shut } from '../kit/face.mjs'
-import { floor } from '../kit/floors.mjs'
+import { floor, inlaid } from '../kit/floors.mjs'
 import { arcWay, flat, round, run, Way, worn } from '../kit/lines.mjs'
 import { lamp, lotus } from '../kit/pillars.mjs'
 import { post } from '../kit/posts.mjs'
 import { about, rib } from '../kit/ringed.mjs'
 import { crag } from '../kit/rock.mjs'
 import { figure, heightOf, SEATED, STANDING_ONES, vine } from '../kit/scans.mjs'
-import { ashlar, basalt, cliff, gold, granite, inlay, land, limestone, paving, sandstone } from '../kit/stone.mjs'
+import { ashlar, basalt, cliff, gold, granite, inlay, land, limestone, marble, paving, sandstone } from '../kit/stone.mjs'
 import { hash, smooth } from '../kit/vec.mjs'
+import { BREAKERS } from '../../../src/stone/world/lip.ts'
 import { boulder } from './rim.mjs'
 
 const W = P.WELL, F = P.FALL, C = P.C2, H = P.mountainY, S = P.WELL_STAIR, w = W.stair, A = about(C), { on, azOf } = A, DEG = Math.PI / 180
@@ -38,12 +39,27 @@ export function carve(Z) {
 }
 const LS = P.STAIRS.find((s) => s.id === 'ledge'), lsAz = LS.foot * DEG, inLedgeStair = (x, z) => { const a = x - LS.c[0], b = z - LS.c[1], l = a * Math.sin(lsAz) - b * Math.cos(lsAz); return Math.hypot(a, b) < LS.r + 0.35 || (l > 0 && l < 4 && Math.abs(a * Math.cos(lsAz) + b * Math.sin(lsAz)) < 0.85) || (b > 0 && z < F.z - F.back + 0.4 && x > 7 && x < 11.5) }
 
+/* ------------------------------------------------------------------ where one comes out of the hall */
+/** The floor before the first step: a carpet of stone from the cloister to the head of the great flight. In a border of dark stone a lotus whose leaves open towards the water, on either side a field of pavement with a star in it, and at the edge a sill of granite. */
+const ARRIVE = (() => { const z0 = S.z0 + 0.62, z1 = S.z0 + 6.6, x = 6.4, box = (a, b, p, q) => [[a, p], [b, p], [b, q], [a, q]]; return { z0, z1, x, box, out: box(-x, x, z0, z1) } })()
+function arrive(c) {
+  const { z0, z1, x, box, out } = ARRIVE, m = [0, (z0 + z1) / 2 + 0.05], R = 2.62, put = (r, a, o = m) => [o[0] + r * Math.sin(a), o[1] - r * Math.cos(a)], disc = (r, n = 48, o = m) => [...Array(n)].map((_, i) => put(r, (i / n) * 2 * Math.PI, o))
+  const leaf = (a, r0, r1, w) => { const n = 9, side = (g) => [...Array(n)].map((_, i) => { const t = i / n; return put(r0 + (r1 - r0) * t, a + (g * w * Math.sin(Math.PI * (0.16 + 0.84 * t)) ** 0.7) / (r0 + (r1 - r0) * t)) }); return [...side(-1), put(r1, a), ...side(1).reverse()] }, N = 16
+  const big = [...Array(N)].map((_, k) => ({ p: leaf(((k + 0.5) / N) * 2 * Math.PI, 1.22, 2.42, 0.3), mat: k % 2 ? sandstone : marble })), small = [...Array(8)].map((_, k) => ({ p: leaf((k / 8) * 2 * Math.PI, 0.42, 1.04, 0.19), mat: marble }))
+  const star = (o, r, n = 8) => [...Array(n * 2)].map((_, i) => put(i % 2 ? r * 0.72 : r, (i / (n * 2)) * 2 * Math.PI, o))
+  const lotus1 = { p: disc(R, 64), mat: marble, in: [{ p: disc(R - 0.09, 64), mat: granite, in: [...big, { p: disc(1.16), mat: marble, in: [{ p: disc(1.1), mat: basalt, in: [...small, { p: disc(0.36, 24), mat: inlay }] }] }] }] }
+  const side = (g) => { const a = g > 0 ? 2.95 : -x + 0.62, b = g > 0 ? x - 0.62 : -2.95, o = [(a + b) / 2, m[1]]; return { p: box(a, b, z0 + 0.62, z1 - 0.62), mat: marble, in: [{ p: box(a + 0.07, b - 0.07, z0 + 0.69, z1 - 0.69), mat: paving, slabs: true, in: [{ p: star(o, 1.02), mat: marble, in: [{ p: star(o, 0.93), mat: sandstone, in: [{ p: star(o, 0.5), mat: granite, in: [{ p: disc(0.2, 16, o), mat: inlay }] }] }] }] }] } }
+  inlaid(c, out, 0, granite, [{ p: box(-x + 0.2, x - 0.2, z0 + 0.2, z1 - 0.2), mat: marble, in: [{ p: box(-x + 0.28, x - 0.28, z0 + 0.28, z1 - 0.28), mat: limestone, slabs: true, in: [lotus1, side(-1), side(1)] }] }])
+  const B = new Way([[x - 0.45, z1 - 0.45], [-x + 0.45, z1 - 0.45], [-x + 0.45, z0 + 0.45], [x - 0.45, z0 + 0.45]], true); flat(c, B, 0.003, -0.1, 0.1, 'creeper', { mat: basalt })
+  // the sill, hollowed where all go down, with a hand's breadth of dark stone let in on either side of the way
+  inlaid(c, box(-w, w, S.z0, S.z0 + 0.6), 0.003, granite, [-1, 1].map((g) => ({ p: box(g > 0 ? w - 0.62 : -w + 0.2, g > 0 ? w - 0.2 : -w + 0.62, S.z0 + 0.09, S.z0 + 0.51), mat: marble, in: [{ p: [[g * (w - 0.41), S.z0 + 0.13], [g * (w - 0.41) + 0.17, S.z0 + 0.3], [g * (w - 0.41), S.z0 + 0.47], [g * (w - 0.41) - 0.17, S.z0 + 0.3]], mat: basalt }] })))
+}
 /* ------------------------------------------------------------------ the cloister */
 function cloister(c) {
   const gaps = P.LAYOUT.doors.filter((d) => d.a === 'stepwell' || d.b === 'stepwell').map((d) => ({ span: A.strip(d, W.r1), y1: d.h, whole: true, door: d, cell: /^cell/.test(d.b) ? +d.b.slice(4) : 0 }))
   gaps.push({ span: A.strip({ p: on(40, azOf(LS.c)), q: on(43, azOf(LS.c)), w: 1.5 }, W.r1), y1: 2.6, whole: true, stair: true })
   const wall = new A.RoundWall({ r: W.r1, y0: 0, y1: W.h, out: true, piece: 3.2, gaps }), n = wall.pieces.length, basin = outline(P.WATERS.find((q) => q.zone === 'stepwell').shape(0)).rings()[0]
-  const ring = (r) => [...Array(96)].map((_, k) => on(r, k * 3.75)); floor(c, wall.corners(), [ring(39.7)], 0, limestone, 1, true); floor(c, ring(39.7), [ring(37.3)], 0, paving, 1, true); floor(c, ring(37.3), [[...edges[0], [-w, S.z0], [w, S.z0]], basin], 0, limestone, 1, true) // the way round it is of darker, harder slabs, and worn
+  const ring = (r) => [...Array(96)].map((_, k) => on(r, k * 3.75)); floor(c, wall.corners(), [ring(39.7)], 0, limestone, 1, true); floor(c, ring(39.7), [ring(37.3)], 0, paving, 1, true); floor(c, ring(37.3), [[...edges[0], [-w, S.z0], [w, S.z0]], basin, ARRIVE.out], 0, limestone, 1, true); arrive(c) // the way round it is of darker, harder slabs, and worn
   flat(c, new Way(edges[0]), 0.003, -0.62, -0.2, 'scroll-c', { mat: granite }); flat(c, new Way(edges[0]), 0.003, -0.72, -0.63, 'creeper', { mat: basalt }); for (const r of [39.7, 37.3]) flat(c, new Way(ring(r)), 0.003, -0.07, 0.07, 'creeper', { mat: basalt }); floor(c, wall.corners(), [[...Array(96)].map((_, k) => on(W.half - 0.02, k * 3.75))], W.h, ashlar, -1)
   const near = (f, m) => [...P.SLOTS, ...P.STATIONS].some((s) => { const r = Math.hypot(s.x - C[0], s.z - C[1]); return r > 38 && r < 41 && Math.abs(((azOf([s.x, s.z]) - f.mid + 540) % 360) - 180) * DEG * W.r1 < m })
   /* foot and frieze */
@@ -109,10 +125,28 @@ function steps(c) {
   for (const [i, x] of P.CROSSINGS.entries()) {
     const n = 13, l = Math.hypot(x.q[0] - x.p[0], x.q[1] - x.p[1]), stone = x.tier === W.tiers - 1 ? basalt : limestone, D = [(x.q[0] - x.p[0]) / l, (x.q[1] - x.p[1]) / l], R = [-D[1], D[0]], d = l / n, h = (x.y0 - x.y1) / n, hw = x.w / 2, top = (k) => x.y0 - (k + 0.5) * h - (i % 2) * 0.002, at = (s, u, y) => [x.p[0] + D[0] * s + R[0] * u * hw, y, x.p[1] + D[1] * s + R[1] * u * hw], foot = x.y1 - 0.01
     for (let k = 0; k < n; k++) { const s = (k + 1) * d; step(c, (u, e, y) => at(s + e, u, y), top(k), k === n - 1 ? h / 2 : h, d, i * 13 + k, 3, stone); for (const u of [-1, 1]) { const a = at(k * d, u, 0), b = at(s, u, 0), [p, q] = u > 0 ? [b, a] : [a, b], g = new Face([p[0], p[2]], [q[0], q[2]]), S0 = u > 0 ? -s : k * d; c.patch((e, v) => [p[0] + (q[0] - p[0]) * e, foot + (top(k) - foot) * v, p[2] + (q[2] - p[2]) * e], 1, 1, stone, { normal: () => [-g.F[0], 0, -g.F[1]], orn: (e, v) => [(S0 + d * e + i * 1.7) / 6.4, 0.01 + (x.tier * 0.17 + ((top(k) - foot) * v) / 6.4) % 0.98, 14, 1] }) } }
+    // on both sides a raking kerb, a hand above the noses of the steps, so that nobody looks past the edge into the depth; it ends two steps above the terrace, where one may leave sideways, and on the lowest tier halfway down, a little above the water: where two of its stairs meet at their feet a swimmer has to step over their lowest steps to get out from between them
+    for (const u of [-1, 1]) {
+      const s1 = x.tier === W.tiers - 1 ? 7 * d : 11 * d, m = Math.max(2, Math.round((s1 / d) * 0.8)), nose = (s) => x.y0 - (s / d - 0.5) * h, high = (s) => nose(s) + 0.2 + 0.008 * Math.sin(s * 3.1 + i), on = (s, o, y) => [x.p[0] + D[0] * s + R[0] * u * (hw + o), y, x.p[1] + D[1] * s + R[1] * u * (hw + o)]
+      const line = (s) => [[0.12, foot], [0.12, high(s) - 0.03], [0.095, high(s)], [0.02, high(s)], [-0.008, high(s) - 0.03], [-0.008, nose(s) - h * 1.7]], side = (q) => line(q * s1 / m).map(([o, y]) => on(q * s1 / m, o, Math.max(foot, y)))
+      const rows = [...Array(m + 1)].map((_, q) => side(q)); c.patch((_, __, q, j) => rows[q][j], m, 5, stone, { flat: true, flip: u < 0, orn: (q, j) => [((q * s1) / m + i * 1.7 + u) / 6.4, 0.02 + (x.tier * 0.17) % 0.5 + (j < 1 ? 0 : 0.3 + 0.02 * j), 14, 1] })
+      for (const q of [0, m]) { const r = rows[q], f = q === 0 === u > 0; for (let j = 1; j < 4; j++) { c.quad(...(f ? [r[0], r[j], r[j + 1], r[j + 1]] : [r[0], r[j + 1], r[j], r[j]]).map((p) => [...p]), stone) } c.quad(...(f ? [r[0], r[4], r[5], r[5]] : [r[0], r[5], r[4], r[4]]).map((p) => [...p]), stone) }
+    }
     // the landing it starts from
     const q = x.top.filter((p, k, l) => Math.hypot(p[0] - l[(k + 1) % l.length][0], p[1] - l[(k + 1) % l.length][1]) > 0.03), area = q.reduce((s, a, k) => { const b = q[(k + 1) % q.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0), o = area > 0 ? [...q].reverse() : q, y = x.y0 - 0.004
     floor(c, o, [], y, limestone); for (let k = 0; k < o.length; k++) { const a = o[k], b = o[(k + 1) % o.length]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.02) continue; c.quad([a[0], foot, a[1]], [b[0], foot, b[1]], [b[0], y, b[1]], [a[0], y, a[1]], stone) }
   }
+}
+/**
+ * A stone the water has rolled and rubbed for longer than the palace stands: one round form with a flatter side or two, shallow hollows, no edge and no joint. b is half its height, the
+ * same as a boulder's of the desert (rim.mjs), so that the water finds its top where it looks for it.
+ */
+function rolled(c, x, y, z, [a, b, d], seed, turn = hash(seed) * 6.28) {
+  const C = Math.cos(turn), N = Math.sin(turn), nu = Math.max(24, Math.min(56, Math.round(Math.max(a, d) * 44))), nv = Math.round(nu * 0.6), flats = [0, 1, 2, 3, 4].map((k) => { const t = hash(seed * 1.7 + k * 3.1) * 6.283, up = hash(seed * 2.3 + k * 5.7) * 1.1 - 0.35, r = Math.sqrt(1 - up * up); return [r * Math.sin(t), up, r * Math.cos(t), 0.8 + 0.12 * hash(seed * 4.1 + k * 2.9)] })
+  c.patch((u, v) => {
+    const p = (u % 1) * Math.PI * 2, t = (v - 0.5) * Math.PI, D = [Math.cos(t) * Math.sin(p), Math.sin(t), Math.cos(t) * Math.cos(p)]; let sum = 1; for (const [i, j, k, e] of flats) { const q = i * D[0] + j * D[1] + k * D[2]; if (q > 0.1) sum += (q / e) ** 9 }
+    const r = sum ** (-1 / 9) * (1.03 + 0.035 * Math.sin(D[0] * 3.1 + seed) * Math.sin(D[1] * 3.7 + seed * 1.3) + 0.03 * Math.sin(D[2] * 4.3 + D[0] * 2.1 + seed * 2.1) + 0.008 * Math.sin(D[0] * 11 + D[1] * 7 + seed)), X = D[0] * a * r, Q = D[2] * d * r; return [x + X * C - Q * N, y + D[1] * b * r, z + X * N + Q * C]
+  }, nu, nv, sandstone, { thin: 0.006, orn: (i, j) => [seed * 0.37 + (i / nu) * Math.max(1, Math.round((2 * Math.PI * a) / 6.4 * 4) / 4), 0.02 + ((seed * 0.29) % 0.5) + (0.45 * j) / nv, 17, 1] })
 }
 /* ------------------------------------------------------------------ what the water keeps, and the rock the fall breaks on */
 function water(c) {
@@ -120,9 +154,11 @@ function water(c) {
     c.lathe(0, z, [[1.7, y], [1.7, y + 0.2], [1.5, y + 0.3], [1.35, y + 0.55], [1.75, y + 0.95], [1.62, y + 1.1], [1.2, y + 1.06], [0.9, y + 1.02], [0.05, y + 1.02]], 64, granite, { rad: (a) => 1 + 0.05 * Math.cos(a * 16) })
     for (let k = 0; k < 8; k++) { const a = (k * 45 + 22.5) * DEG; post(c, Math.sin(a) * 6.2, z + Math.cos(a) * 6.2, y, y + 3.1, 0.26, a, k % 4, { seed: k, cap: 0.4, arms: [0.5, 0.35] }) } }
   // boulders the fall brought down, in its basin and beside the stream on the terraces
-  for (const [k, [x, z, r]] of [[-5.6, -187.2, 1.0], [5.9, -187.4, 0.85], [-3.6, -187.9, 0.7], [3.4, -187.7, 0.75], [-7.4, -186.4, 0.8], [7.5, -186.6, 0.7], [-1.9, -188.1, 0.5], [2.0, -188.2, 0.45]].entries()) boulder(c, x, -0.35, z, [r * 1.2, r * 0.95, r], k * 7 + 3, ashlar)
+  for (const [k, [x, z, r]] of [[-5.6, -187.2, 1.0], [5.9, -187.4, 0.85], [-3.6, -187.9, 0.7], [3.4, -187.7, 0.75], [-7.4, -186.4, 0.8], [7.5, -186.6, 0.7], [-1.9, -188.1, 0.5], [2.0, -188.2, 0.45]].entries()) rolled(c, x, -0.35, z, [r * 1.2, r * 0.95, r], k * 7 + 3)
+  // and those on which what falls from the ledge breaks: worn round, their tops a hand or two out of the water, flat enough from front to back to stay behind the basin's edge
+  for (const [k, [x, z, r]] of BREAKERS.entries()) rolled(c, x, 0.05 + 0.5 * r - r * 0.95, z, [r * 1.15, r * 0.95, r * 0.75], k * 9 + 5, 0.22 * (k % 2 ? 1 : -1))
   // greater blocks that broke from the cliff: at the feet of the two piers, and on the corners of the ledge, out of the diver's way
-  for (const [k, [x, y, z, r]] of [[-9.5, -0.2, -187.3, 0.95], [9.4, -0.25, -187.1, 1.05], [-8.7, -0.15, -186.2, 0.5], [8.5, 9.35, -186.5, 0.5], [-8.35, 9.3, -186.6, 0.62], [-7.5, 9.4, -186.2, 0.3], [7.7, 9.4, -186.1, 0.28]].entries()) boulder(c, x, y, z, [r * 1.15, r * 1.1, r * 0.95], k * 11 + 40, ashlar)
+  for (const [k, [x, y, z, r]] of [[-9.5, -0.2, -187.3, 0.95], [9.4, -0.25, -187.1, 1.05], [-8.7, -0.15, -186.2, 0.5], [8.5, 9.35, -186.5, 0.5], [-8.35, 9.3, -186.6, 0.62], [-7.5, 9.4, -186.2, 0.3], [7.7, 9.4, -186.1, 0.28]].entries()) rolled(c, x, y, z, [r * 1.15, r * 1.1, r * 0.95], k * 11 + 40)
   for (const s of [-1, 1]) pier(c, s * 7.6, F.z + 1.1, -0.1, F.ledgeY - 1.05, 1.22, 5 + s)
 }
 /* ------------------------------------------------------------------ the mountain over it */
@@ -132,7 +168,7 @@ function pier(c, x, z, y0, y1, r, seed) {
   const how = ({ cuts }, y) => { let e = cuts[0][1]; for (let i = 1; i < cuts.length; i++) { const t = Math.max(0, Math.min(1, (y - cuts[i][0]) / 0.09 + 0.5)); e = e * (1 - t) + cuts[i][1] * t } return e }
   const rows = 64, cols = 56, foot = (y) => 0.26 * Math.max(0, 1 - (y - y0) / 1.1) ** 2 + 0.55 * Math.max(0, 1 - (y1 - y) / 1.5) ** 2
   const R = (a, y) => { let sum = 0; for (const s of side) { const q = Math.cos(a - s.a - 0.05 * Math.sin(y * 0.8 + s.a * 3)); if (q > 0.08) sum += (how(s, y) / q) ** -30 } const cleft = side.reduce((m, s, k) => { const b = side[(k + 1) % N].a + (k === N - 1 ? 2 * Math.PI : 0), e = (s.a + b) / 2 + 0.09 * Math.sin(y * 0.9 + k * 2), d = Math.abs(((a - e + 3 * Math.PI) % (2 * Math.PI)) - Math.PI); return Math.max(m, (k % 2 ? 0.2 : 0.09) * Math.max(0, 1 - d / 0.13)) }, 0); return r * (sum ** (-1 / 30) - cleft + foot(y) + 0.018 * Math.sin(a * 9 + y * 5) * Math.sin(y * 7.3 - a * 4)) }
-  c.patch((u, v) => { const a = u * 2 * Math.PI, y = y0 + (y1 - y0) * v, d = R(a, y); return [x + Math.sin(a) * d, y, z + Math.cos(a) * d] }, cols, rows, ashlar, { thin: 0.012, orn: (i, j) => [(i / cols) * 1.25, 0.003 + 0.99 * (j / rows), 15, 1] })
+  c.patch((u, v) => { const a = u * 2 * Math.PI, y = y0 + (y1 - y0) * v, d = R(a, y); return [x + Math.sin(a) * d, y, z + Math.cos(a) * d] }, cols, rows, sandstone, { thin: 0.012, orn: (i, j) => [(i / cols) * 1.25, 0.003 + 0.99 * (j / rows), 15, 1] })
 }
 /* ------------------------------------------------------------------ the ledge from which one dives */
 function ledge(c) {
@@ -173,7 +209,7 @@ function above(c) {
   const pale = (s) => { const y = head(s); return y < 13 || !north(s) ? 0 : Math.min(9, (y - 13) * 0.45) * (X(s) < F.half + 0.6 ? 0.45 : 1) + 24 * smooth(9.5, 17, X(s)) * smooth(16, 30, y) }
   // the river has worn its lip: a notch here, a harder block there, nowhere one level line; to either side it goes over into the brow
   const mouth = (s) => { const x = R * Math.sin(az(s)); if (!north(s) || X(s) > F.half + 1.4) return null; const cut = (n, wide) => { const t = x / wide + 0.5 * Math.sin(x * 0.8 + n), i = Math.floor(t), u = smooth(0.7, 1, t - i); return hash(i * 5.3 + n) * (1 - u) + hash((i + 1) * 5.3 + n) * u }, k = smooth(F.half + 1.4, F.half - 0.6, X(s)); return [0.5 + k * (1.25 * cut(3, 2.6) + 0.55 * cut(11, 1.1)), 0.35 + k * (0.75 * cut(17, 1.9) - 0.3 * cut(23, 0.9) - 0.1)] }
-  crag(c, (s, d, y) => { const a = az(s), r = R - d + lies(s, y) - juts(s, y); return [C[0] + r * Math.sin(a), y, C[1] - r * Math.cos(a)] }, 0, per, { y0: 7.5, step: 0.5, seed: 3, closed: true, top: head, from: (s) => (north(s) && X(s) < F.wide + 0.1 ? F.ledgeY + F.h - 0.05 : north(s) && X(s) < 11.9 ? 7.5 : RISE.last + 0.22), wild: (s) => (north(s) && X(s) < 16 ? 1.25 : north(s) && X(s) < 26 ? 0.9 : 0.62), thick: [0.6, 2.9], cap: { mat: land, deep: pale }, lip: mouth })
+  crag(c, (s, d, y) => { const a = az(s), r = R - d + lies(s, y) - juts(s, y); return [C[0] + r * Math.sin(a), y, C[1] - r * Math.cos(a)] }, 0, per, { y0: 7.5, step: 0.5, seed: 3, closed: true, top: head, from: (s) => (north(s) && X(s) < F.wide + 0.1 ? F.ledgeY + F.h - 0.05 : north(s) && X(s) < 11.9 ? 7.5 : RISE.last + 0.22), wild: (s) => (north(s) && X(s) < 16 ? 1.25 : north(s) && X(s) < 26 ? 0.9 : 0.62), thick: [0.6, 2.9], cap: { mat: land, deep: pale }, lip: mouth, sole: (s) => (north(s) && X(s) < 11.9 ? 1.2 : 0) })
   // stones too hard for the river, still standing in its lip: the water parts round them
   for (const [k, [x, y, d, r]] of [[-4.9, 45.5, 0.2, 0.85], [-2.1, 45.5, 0.5, 0.5], [1.2, 45.6, 0.2, 0.66], [3.3, 45.3, 0.7, 0.42], [5.6, 45.45, 0.2, 1.0]].entries()) boulder(c, x, y, F.z - d + 0.6, [r * 1.25, r * 0.8, r], k * 13 + 80, land)
   // kiosks on the brow, where nobody stands

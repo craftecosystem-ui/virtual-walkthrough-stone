@@ -11,6 +11,7 @@ import { lamp } from '../kit/pillars.mjs'
 import { lay, standing } from '../kit/post.mjs'
 import { benches as seats } from '../kit/benches.mjs'
 import { Chunk } from '../kit/chunk.mjs'
+import { skinAt } from '../kit/skin.mjs'
 import { hash } from '../kit/vec.mjs'
 import { lined, threshold } from '../kit/ways.mjs'
 import { ashlar, basalt, gold, inlay, limestone, marble, paving, sandstone } from '../kit/stone.mjs'
@@ -61,6 +62,7 @@ function floors(c) {
   let laid = 0; const span = (x0, x1, z0, z1, m) => (m === inlay ? f.field(x0, z0, x1, z1, { mat: m }) : f.slabs(x0, z0, x1, z1, { w: 1.25, h: 0.78, bond: true, seed: laid++ * 13 }))
   for (const [a, b] of [[X0, MID - o], [MID + o, X1]]) { for (const s of SIDES) { span(a, b, Math.min(s * W, s * (T.half + g)), Math.max(s * W, s * (T.half + g)), paving); span(a, b, Math.min(s * (T.half + g), s * (T.half - g)), Math.max(s * (T.half + g), s * (T.half - g)), inlay) } span(a, b, g - T.half, T.half - g, paving) }
   for (const s of SIDES) { span(MID - o, MID + o, Math.min(s * W, s * o), Math.max(s * W, s * o), paving); for (const x of BAYS) { const to = open(s, x) ? deep(s) : W + 0.31; span(x - T.shop, x + T.shop, s > 0 ? W : -to, s > 0 ? to : -W, paving) } }
+  f.field(X0, -W, X1, W, { d: -0.005 }) // a bed under all of it: where slabs, bands and rings end on one another no hair of daylight shows
   const q = o / Math.cos(Math.PI / 8), rim = Array.from({ length: 9 }, (_, k) => [MID + q * Math.cos(((k + 0.5) * Math.PI) / 4), q * Math.sin(((k + 0.5) * Math.PI) / 4)])
   // under the dome a star of eight points, stone let into stone, one star within the other: [half the side of its two squares, stone inside it]
   const STAR = [[0.62, marble], [0.7, basalt], [1.25, limestone], [1.36, marble], [2.3, sandstone], [2.42, basalt], [2.62, marble], [2.74, basalt], [3.9, limestone], [4.02, marble], [4.72, paving], [4.86, basalt]], n = 64, far = (p, t) => { const m = (((t + Math.PI / 8) % (Math.PI / 4)) + Math.PI / 4) % (Math.PI / 4) - Math.PI / 8; return p / Math.cos(Math.PI / 4 - Math.abs(m)) }, edge = (t) => { const m = (((t + Math.PI / 8) % (Math.PI / 4)) + Math.PI / 4) % (Math.PI / 4) - Math.PI / 8; return o / Math.cos(m) }, put = (t, r) => [MID + r * Math.cos(t), 0, r * Math.sin(t)], band = (a, b, m, rows = 1) => c.patch((_, v, i) => { const t = (i / n) * 2 * Math.PI, p = a(t), q = b(t); return put(t, p + (q - p) * v) }, n, rows, m, { normal: () => [0, 1, 0] })
@@ -189,7 +191,7 @@ function street(c) {
     const lines = [X0, X1].includes(x0) ? [x0, dir < 0 ? slot[0] : slot[1]] : []; void lines; const flat = dir < 0 ? slot[1] : slot[0] // the slot ends where the crossing begins
     for (const q of [-1, 1]) c.patch((u, v) => { const b = q * (inner + (LONG + 0.05 - inner) * v), e = edge(b); return vault(x0 + (e - x0) * u, b, v > 0.99 ? -0.17 : -CUT) }, 26, 16, sandstone, { normal: (i, j) => { const b = q * (inner + ((LONG + 0.05 - inner) * j) / 16); return f.faces([x0, Math.max(-LONG + 0.01, Math.min(LONG - 0.01, b)), -CUT], [0, 0, 1]) } })
     const far = dir < 0 ? slot[0] : slot[1]; f.field(Math.min(x0, far), -inner, Math.max(x0, far), inner, { d: -CUT }); if (Math.abs(flat - (MID + dir * T.cross)) > 0.02) f.field(Math.min(flat, MID + dir * T.cross), -inner, Math.max(flat, MID + dir * T.cross), inner, { d: -CUT })
-    f.sweep(box(slot[0] - 0.0, -inner, slot[1], inner).reverse(), worn([[0, -CUT - 0.3], [0, 0.0], [0.05, 0.02], [0.2, 0.02], [0.22, -0.02], [0.3, -0.05], [0.3, -CUT - 0.02]], 0.012), { closed: true, step: 0.8 })
+    f.sweep(box(slot[0] - 0.0, -inner, slot[1], inner).reverse(), worn([[-0.09, -CUT - 0.3] /* leaning in till it meets the shaft's wall */, [0, 0.0], [0.05, 0.02], [0.2, 0.02], [0.22, -0.02], [0.3, -0.05], [0.3, -CUT - 0.02]], 0.012), { closed: true, step: 0.8 })
     const last = [0, 1.25, 2.6, 3.95, 5.3].map((v) => v * 0.95 + slot[2] + 0.42), wallRib = x0 - dir * 0.26
     for (const q of [-1, 1]) {
       for (const x of [wallRib, ...ribs]) f.sweep(q > 0 ? [[x, inner + 0.28], [x, LONG - 0.02]] : [[x, -LONG + 0.02], [x, -inner - 0.28]], RIB, { step: 0.45, cut: { band: 'creeper', from: -0.115, to: 0.115, shift: x * 0.77 + q } })
@@ -204,7 +206,7 @@ function street(c) {
           f.sweep(box(lo, v0, hi, v1), worn([[0, -0.11], [0.08, -0.13], [0.1, -0.18], [0.16, -CUT - 0.01]], 0.01), { closed: true, step: 1 }); const m = Math.min(hi - lo, v1 - v0) / 2 - 0.17, cx = (lo + hi) / 2, cy = (v0 + v1) / 2; if (m > 0.2) f.field(cx - m, cy - m, cx + m, cy + m, { d: -CUT + 0.02, step: 0.22, cut: { sheet: 6, deep: 1 } }) }
       }
     }
-    shaft(c, [[slot[0], -slot[2]], [slot[1], -slot[2]], [slot[1], slot[2]], [slot[0], slot[2]]], (x, z) => P.marketTop(x, z) + CUT - 0.05 + (x > MID - T.cross - 0.01 && x < MID + T.cross + 0.01 ? -0.02 : 0), H, sandstone)
+    shaft(c, [[slot[0], -slot[2]], [slot[1], -slot[2]], [slot[1], slot[2]], [slot[0], slot[2]]], (x, z) => P.marketTop(x, z) + 0.01 /* down to the edge of the frame: from far along the street one looks up between the two */ + (x > MID - T.cross - 0.01 && x < MID + T.cross + 0.01 ? -0.02 : 0), H, sandstone)
     kerb(c, [[slot[0], -slot[2]], [slot[1], -slot[2]], [slot[1], slot[2]], [slot[0], slot[2]]], H)
   }
   // from pillar to pillar
@@ -234,8 +236,9 @@ function crossing(c) {
   const lowAt = (k, a) => { const t = (k * Math.PI) / 4, C = Math.cos(t), N = Math.sin(t), y = P.marketTop(MID + C * (R + 0.02) - N * a, Math.sign(N * (R + 0.02) + C * a) * Math.min(W, Math.abs(N * (R + 0.02) + C * a))); return y > 12 ? S.h : y }
   for (let k = 0; k < 8; k++) {
     const t = (k * Math.PI) / 4, C = Math.cos(t), N = Math.sin(t), f = new Face(c, (a, b, d) => [MID + C * (R - d) - N * a, b, N * (R - d) + C * a], { step: 0.6 }), low = (a) => { const x = MID + C * (R + 0.02) - N * a, z = N * (R + 0.02) + C * a, y = P.marketTop(x, Math.sign(z) * Math.min(W, Math.abs(z))); return y > 12 ? S.h : y }, n = 28, pts = [...Array(n + 1)].map((_, i) => [-half + (2 * half * i) / n, 0]).map(([a]) => [a, low(a)]), FR = 11.78
-    c.patch((u, v, i) => { const [a, y] = pts[i]; return f.S(a, y + (top - y) * v, 0) }, n, 8, sandstone, { normal: () => [-C, 0, -N] })
-    const hem = pts.reduce((l, p) => { const q = l.at(-1); if (q && Math.abs(q[1] - p[1]) > 0.35) l.push([(q[0] + p[0]) / 2 - 1e-3, q[1]], [(q[0] + p[0]) / 2 + 1e-3, p[1]]); l.push(p); return l }, []); f.sweep(hem, worn([[0, -0.05], [0, 0.07], [0.03, 0.1], [0.14, 0.1], [0.16, 0.06], [0.24, 0.06], [0.27, 0.03], [0.3, -0.01]], 0.012), { step: 0.6, sharp: 0.6 })
+    const hem = pts.reduce((l, p) => { const q = l.at(-1); if (q && Math.abs(q[1] - p[1]) > 0.35) l.push([(q[0] + p[0]) / 2 - 1e-3, q[1]], [(q[0] + p[0]) / 2 + 1e-3, p[1]]); l.push(p); return l }, []); c.patch((u, v, i) => { const [a, y] = hem[i]; return f.S(a, y + (top - y) * v, 0) }, hem.length - 1, 8, sandstone, { normal: () => [-C, 0, -N] })
+    c.patch((u, v, i) => { const [a, y] = hem[i]; return f.S(a, y + 0.5 * v, -0.004) }, hem.length - 1, 1, sandstone, { flip: true, normal: () => [C, 0, N], skip: (i) => hem[i][1] > S.h + 0.01 || hem[i + 1][1] > S.h + 0.01 }) // the same wall for whoever stands in the bays: their ceilings are sunk between beams and end on it
+    f.sweep(hem, worn([[0, -0.05], [0, 0.07], [0.03, 0.1], [0.14, 0.1], [0.16, 0.06], [0.24, 0.06], [0.27, 0.03], [0.3, -0.01]], 0.012), { step: 0.6, sharp: 0.6 })
     f.sweep([[-half, FR], [half, FR]], worn([[-0.16, -0.01], [-0.14, 0.05], [-0.06, 0.08], [0, 0.05], [0.02, 0.03], [0.52, 0.03], [0.54, 0.07], [0.62, 0.17], [0.7, 0.2], [0.8, 0.2], [0.81, -0.05]], 0.014), { cut: { band: 'dwarfs', from: 0.03, to: 0.51, shift: k * 0.83 }, step: 0.6 })
     if (k % 2 === 0 && k % 4 !== 0) { const m = 3, w = (2 * half - 0.5) / m; for (let i = 0; i < m; i++) { const x = -half + 0.25 + (i + 0.5) * w, q = [x - 0.62, 9.35, x + 0.62, 11.3], arch = foiled({ x, w: 1.08, y0: q[1] + 0.06, spring: 10.55, rise: 0.62, foils: 7, deep: 0.08, fine: 4 }); f.field(x - 0.31 * 1.6, q[1] + 0.05, x + 0.31 * 1.6, q[1] + 0.05 + 1.66, { d: 0.04, step: 0.07, cut: { sheet: 21, u0: (i + k) % 4 / 4, u1: (i + k) % 4 / 4 + 0.5, deep: 0.9 } }); f.sweep(arch, worn([[0, 0.0], [0, 0.12], [0.02, 0.15], [0.07, 0.15], [0.1, 0.1], [0.13, 0.0]], 0.01)); f.sweep([[q[0], q[1] - 0.14], [q[2], q[1] - 0.14]], worn([[0, -0.01], [0.04, 0.08], [0.1, 0.16], [0.18, 0.16], [0.19, -0.01]], 0.01)) } }
     if (k % 2) { const y = 10.42, w = 0.62; f.field(-w, y, w, 11.5, { d: 0.004, step: 0.08, cut: { sheet: 26, deep: 0.8 } }); f.sweep(box(-w, y, w, 11.5).reverse(), worn([[0, -0.01], [0, 0.06], [0.05, 0.06], [0.07, 0.03], [0.12, 0.03], [0.14, -0.01]], 0.01), { closed: true }) }
@@ -261,7 +264,7 @@ function crossing(c) {
   const e = P.WING_SKY.bazaar.find(([x]) => x === MID), y = tops.at(-1), last = RS.length - 1, h = Math.hypot(e[2], e[3]) + 0.01 /* the square the plan asks for lies within it */, m = 96, lobe = (t) => h + 0.13 * Math.abs(Math.sin(t * 8)) ** 0.7, on = (r) => Array.from({ length: m }, (_, k) => { const t = (k / m) * 2 * Math.PI, q = r(t); return [MID + q * Math.cos(t), q * Math.sin(t)] })
   c.patch((u, v) => { const t = u * 2 * Math.PI, r1 = lobe(t); return ring(t, RS[last] + (r1 - RS[last]) * v, y) }, m, 2, sandstone, { normal: () => [0, -1, 0] })
   const eye = on(lobe), square = [[MID - e[2], -e[3]], [MID + e[2], -e[3]], [MID + e[2], e[3]], [MID - e[2], e[3]]]
-  { const top = H(MID, 0) - 0.02, n = 24, q = (k) => { const s = Math.floor(k / n), t = (k % n) / n, a = square[s % 4], b = square[(s + 1) % 4]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] }; c.patch((_, v, i) => { const p = q(i), l = Math.hypot(p[0] - MID, p[1]), k = 1 + v * ((h + 0.16) / l - 1); return [MID + (p[0] - MID) * k, top, p[1] * k] }, 4 * n, 1, sandstone, { normal: () => [0, -1, 0] }) } // the mountain is cut square, the eye is round: its four corners from below
+  { const n = 24, q = (k) => { const s = Math.floor(k / n), t = (k % n) / n, a = square[s % 4], b = square[(s + 1) % 4]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] }; c.patch((_, v, i) => { const p = q(i), l = Math.hypot(p[0] - MID, p[1]), k = 1 + v * ((h + 0.16) / l - 1), x = MID + (p[0] - MID) * k, z = p[1] * k; return [x, v ? Math.min(H(x, z), skinAt(...P.inWing('bazaar', x, z))) - 0.04 : H(x, z) + 0.02, z] }, 4 * n, 5, sandstone, { normal: () => [0, -1, 0] }) } // the mountain is cut square, the eye is round: its four corners from below, close under the weathered rock, and a little under the upper edge of the eye's own wall: over it one would see the sky all round
   shaft(c, eye, () => y - 0.02, H, sandstone, { step: 9 }); kerb(c, eye.filter((_, k) => k % 6 === 0), H); const f = new Face(c, (a, b, d) => [a, y - d, b]); f.sweep(eye.slice().reverse(), worn([[0, -0.3], [0, 0.05], [0.04, 0.09], [0.1, 0.09], [0.13, 0.03], [0.17, -0.01]], 0.01), { closed: true, step: 9, sharp: 1.2 })
 }
 

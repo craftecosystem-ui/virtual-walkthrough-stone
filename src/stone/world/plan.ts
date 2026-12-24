@@ -48,7 +48,7 @@ export const RELIEFS = ['harihara', 'durga', 'uma-maheshvara', 'shiva', 'pala-vi
 export const EYE = 1.66
 
 export const ZONES: Zone[] = [
-  { id: 'cleft', name: 'The Cleft', line: 'The mountain opens', arrive: [0, 122, 0], floor: 5.9 },
+  { id: 'cleft', name: 'The Cleft', line: 'The mountain opens', arrive: [3.2, 129, 358], floor: 6 },
   { id: 'court', name: 'Court of the Monolith', line: 'A tower with no foundations, because it was never put there', arrive: [0, 31, 0], floor: 0 },
   { id: 'sanctum', name: 'The Sanctum', line: 'One flame, one figure', arrive: [0, 0.6, 0], floor: 0 },
   { id: 'ring', name: 'The Ambulatory', line: 'Once round the tower, always turning', arrive: stood(on1(46.5, 197), 287), floor: 0 },
@@ -198,7 +198,7 @@ export const SUN_GOLD = sunDir(270, 19.1)
 const high = ([x, z]: Pt, y: number): Vec3 => [x, y, z]
 /** Between the works and the doors of the Ambulatory. */
 const RING_LAMPS = [20.5, 46, 73, 97, 118, 163, 197, 222.5, 247.5, 260, 292, 312, 339]
-export interface Lamp { p: Vec3; power: number; /** standing lamp, or a hanging ring of flames */ hang?: number; /** a bowl on an arm: where the arm goes into the wall */ wall?: Pt }
+export interface Lamp { p: Vec3; power: number; /** standing lamp, or a hanging ring of flames */ hang?: number; /** a bowl on an arm: where the arm goes into the wall */ wall?: Pt; /** a small bowl standing on a ledge: how high the ledge is */ ledge?: number }
 /** Lamps on the walls of the two side rooms, a hand's breadth beside what is carved there, so that the light grazes it: [out, to the left, height, the wall's direction from there]. */
 type Bracket = [number, number, number, 'end'?]
 const BRACKETS: Record<'workshop' | 'bazaar', Bracket[]> = {
@@ -208,7 +208,9 @@ const BRACKETS: Record<'workshop' | 'bazaar', Bracket[]> = {
 export const LAMPS: Lamp[] = [
   { p: [1.95, 2.6, M.z - 1.5], power: 13 }, { p: [-2.35, 0.55, M.z - 2.2], power: 5 }, // the second a low bowl, for the fields between the pilasters and the lotus overhead
   ...[-29.1, -20.4, 22.7, 26.9].map((x) => ({ p: [x, 2.6, 24.1] as Vec3, power: 12 })), // before the map wall and the partners' slab
-  ...[-1, 1].flatMap((s) => [10, 24.8, 39.6].map((x) => ({ p: [NAVE.x0 + x, 3.2, NAVE.zc + s * 6.4] as Vec3, power: 11 }))),
+  ...[-1, 1].flatMap((s) => [10.9, 25.7, s < 0 ? 40.5 : 39.85].map((x) => ({ p: [NAVE.x0 + x, 3.2, NAVE.zc + s * 6.6] as Vec3, power: 11, wall: [NAVE.x0 + x, NAVE.zc + s * (NAVE.half - 0.16)] as Pt }))), // on arms from the half pillars of the aisles, clear of every work
+  // on the ledge at the foot of the Nave's vault, whose stone would else lie in the dark; set down by hand, no two alike
+  ...[-1, 1].flatMap((s) => Array.from({ length: 10 }, (_, k): Lamp => { const a = Math.sin(k * 2.3 + s * 1.9), b = Math.sin(k * 3.7 + s * 0.8); return { p: [56.4 + 4.4 * k + 0.55 * a, 10.33 + 0.02 * b, NAVE.zc + s * (4.225 + 0.012 * a)], power: 5.5 + 1.7 * b, ledge: 10.12 } })),
   { p: [NAVE.x1 - 7.5, 5.6, NAVE.zc], power: 18, hang: 14.4 },
   ...[257, 273, 289].map((az) => ({ p: high(on1(62, az), 5.6), power: 22, hang: 10 })),
   { p: [MARBLE.domeX, 8.2, MARBLE.domeZ], power: 40, hang: 16.4 },
@@ -224,7 +226,7 @@ export const LAMPS: Lamp[] = [
 export const FLAMES: [number, number, number, number][] = []
 export const CHANDELIER_R = 0.95
 for (const l of LAMPS) {
-  if (!l.hang) FLAMES.push([...l.p, 1])
+  if (!l.hang) FLAMES.push([...l.p, l.ledge ? 0.05 + 0.085 * l.power : 1])
   else for (let k = 0; k < 12; k++) FLAMES.push([l.p[0] + Math.sin((k * Math.PI) / 6) * CHANDELIER_R, l.p[1], l.p[2] + Math.cos((k * Math.PI) / 6) * CHANDELIER_R, 0.62])
 }
 /** Oil bowls on the sills of some niches of the Upper Walk: on the wall of a bay that sees no sunlit stone, and here and there along the gallery. Each a little to one side of its figure; what stands under them is tests/unit/stone-closed.test.ts's to watch. */
@@ -425,6 +427,18 @@ export const MARKET_POSTS = POSTS.flatMap((out) => [-1, 1].map((k) => inWing('ba
 export const LOWEST = SIDE.h
 export const CUTS = [[52, 58.4, -13, 12, LOWEST], [84.6, 90, -13, 12, LOWEST], [58.4, 66.8, -3, 12, 10.8], [66.8, 74.4, -13, 3.4, 13], [66.8, 74.4, 3.4, 12, 9.8], [74.4, 84.6, -2.2, 12, 11.8], [74.4, 84.6, -13, -2.2, 9], [58.4, 66.8, -13, -3, 9.4]] as const
 export const quarryTop = (out: number, left: number) => { for (const [a, b, l, r, h] of CUTS) if (out >= a && out < b && left >= l && left < r) return h; return LOWEST }
+/**
+ * The quarry's shafts widen on their way up, or their mouths would show no sky: `wide`, how much wider on every side one of them (WING_SKY) is where it comes out of the mountain, `rate`, how much a metre, and `foot`, where that begins: above the highest bed of ceiling beside it, or it would come out in the air of that bed.
+ * Never more than 15 cm a metre, and nowhere less than 1.2 m of rock between two of them.
+ */
+const flared = new Map<number, { wide: number; rate: number; foot: number }>()
+export const skyTop = ([out, left, a, b]: readonly [number, number, number, number]) => {
+  let v = flared.get(out); if (v) return v
+  const room = Math.min(...WING_SKY.workshop.filter(([o]) => o !== out).map(([o, l, p, q]) => (Math.max(Math.abs(o - out) - a - p, Math.abs(l - left) - b - q) - 1.2) / 2)), h = quarryTop(out, left)
+  let low = Infinity; for (const p of [-1, -0.5, 0, 0.5, 1]) for (const q of [-1, -0.5, 0, 0.5, 1]) low = Math.min(low, mountainY(...inWing('workshop', out + p * (a + 3), left + q * (b + 3))))
+  const wider = (foot: number) => Math.min(room, 0.15 * (low - foot - 0.5)), w = wider(h) + 0.4, beside = Math.max(...CUTS.filter(([x0, x1, l, r]) => x0 < out + a + w && x1 > out - a - w && l < left + b + w && r > left - b - w).map((q) => q[4])), foot = beside > h ? beside + 0.4 : h, wide = wider(foot)
+  flared.set(out, (v = { wide, rate: wide / (low - foot - 0.5), foot })); return v
+}
 export const marketTop = (out: number, left: number) => {
   const { half, niche, rise, mid, cross, drum } = STREET, x = Math.abs(out - mid), z = Math.abs(left)
   if (x < cross && z < cross && x + z < cross * Math.SQRT2) return drum + (SIDE.top.bazaar - drum) * Math.sqrt(Math.max(0, 1 - ((out - mid) ** 2 + left ** 2) / (cross * 1.0824) ** 2))
@@ -562,7 +576,7 @@ export const LEVELS: number[] = [...new Set(LAYOUT.rooms.flatMap((r) => (r.level
 /** Holes in the mountain's skin, seen from above: no boulder lies and no bush grows there, nor within `grow` times the margin asked for. */
 const SKIES: { shape: Shape; grow: number }[] = [
   { shape: COURTYARD, grow: 1 }, { shape: cleft(CLEFT.end - 3, CLEFT.z0 + 4), grow: 0.6 },
-  ...(['workshop', 'bazaar'] as const).flatMap((w) => WING_SKY[w].map(([out, left, a, b]) => ({ shape: { k: 'strip', p: inWing(w, out - a - 1, left), q: inWing(w, out + a + 1, left), w: b * 2 + 2 } as const, grow: 1 }))), ...NORTH_SKIES, { shape: { k: 'sector', c: C1, r0: 57, r1: 67, a0: MARBLE.a0, a1: MARBLE.a1 }, grow: 1 }, { shape: disc(MARBLE.domeX, MARBLE.domeZ, 4.8), grow: 1 },
+  ...(['workshop', 'bazaar'] as const).flatMap((w) => WING_SKY[w].map((s) => { const [out, left, a, b] = s, f = 1 + (w === 'workshop' ? skyTop(s).wide : 0); return { shape: { k: 'strip', p: inWing(w, out - a - f, left), q: inWing(w, out + a + f, left), w: b * 2 + 2 * f } as const, grow: 1 } })), ...NORTH_SKIES, { shape: { k: 'sector', c: C1, r0: 57, r1: 67, a0: MARBLE.a0, a1: MARBLE.a1 }, grow: 1 }, { shape: disc(MARBLE.domeX, MARBLE.domeZ, 4.8), grow: 1 },
 ]
 /** The openings so large that one sees their upper edge as rock: their lips are broken (scripts/world/kit/lip.mjs). */
 export const GREAT_CUTS: Shape[] = [COURTYARD, cleft(CLEFT.end, CLEFT.z0), ...NORTH_SKIES.slice(0, 6 + BENCHED.filter((b) => b.from > 12).length).map((s) => s.shape)]

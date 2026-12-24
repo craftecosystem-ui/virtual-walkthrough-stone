@@ -1,6 +1,6 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme-kit/assets/hero-dark.svg">
-  <img src="docs/readme-kit/assets/hero-light.svg" width="100%" alt="The Carved Mountain: walk through a palace cut out of one mountain, in the browser, among 146 scanned works of stone">
+  <img src="docs/readme-kit/assets/hero-light.svg" width="100%" alt="The Carved Mountain: walk through a palace cut out of one mountain, in the browser, among 186 scanned works of stone">
 </picture>
 
 <p align="center">
@@ -21,7 +21,7 @@
 
 A museum of stone that you walk through in the browser, with no install and no plug-in: a palace cut out of one
 mountain, with a tower standing in its court, a hall of sixty-four pillars, a vaulted nave, a white marble gallery
-and a stepwell under a waterfall. It shows 146 scanned works: the workshop's own fifteen pieces, and 131 from India and
+and a stepwell under a waterfall. It shows 186 scanned works: the workshop's own fifteen pieces, and 171 from India and
 the world whose scans are shared openly or shown by permission. Any of them can be opened and turned in the light of its
 own room. Visitors can also watch six ways of working stone, play five games, swim, and ask the workshop
 about a piece in the Bazaar. The museum shares one database and one set of accounts with the hand block printing
@@ -29,7 +29,7 @@ museum and the clay pavilion.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme-kit/assets/stats-dark.svg">
-  <img src="docs/readme-kit/assets/stats-light.svg" width="100%" alt="At a glance: fifteen places, sixty-four pillars, a tower 31 metres high, three languages">
+  <img src="docs/readme-kit/assets/stats-light.svg" width="100%" alt="At a glance: twenty-one places, sixty-four pillars, a tower 31 metres high, three languages">
 </picture>
 
 <picture>
@@ -47,7 +47,7 @@ museum and the clay pavilion.
 | Feature | For | Where it lives | Read more |
 |---|---|---|---|
 | Walk by click, keys, touch or gamepad; run, climb, swim, dive | visitors | `src/stone/engine/visitor.ts`, `src/stone/world/body.ts` | [Museum guide](docs/MUSEUM.md#controls-and-url-parameters) |
-| 146 works to open, turn and light with a lamp | visitors | `src/stone/world/collection.ts`, `src/stone/ui/Inspect.tsx` | [The works](docs/MUSEUM.md#the-works) |
+| 186 works to open, turn and light with a lamp | visitors | `src/stone/world/collection.ts`, `src/stone/ui/Inspect.tsx` | [The works](docs/MUSEUM.md#the-works) |
 | The sun of the visitor's own clock, rain, a lamp to carry | visitors | `src/stone/sky`, `src/stone/engine/rain.ts` | [Light and graphics](docs/MUSEUM.md#light-and-graphics) |
 | A path-traced photograph of the view | visitors | `src/stone/engine/photo.ts` | [Design](docs/DESIGN.md#light) |
 | Six demonstrations, five games, masons' marks, passport | visitors | `src/stone/making`, `src/stone/games`, `src/stone/ui/passport.ts` | [Things to do](docs/MUSEUM.md#demonstrations-games-and-the-passport) |
@@ -162,9 +162,9 @@ then follows the frame time. A level the visitor picks stays as picked: nothing 
 of older frames. Bounced light is worked out beforehand and stored, so the walking view is not real-time ray tracing. The
 photograph is a path tracer: it holds the view still and follows the light through 48 passes, or 96 on High.
 
-The sculptures come room by room. While the entry screen shows, the museum downloads a light copy of every work, about 20 MB, and the close copies of the
+The sculptures come room by room. While the entry screen shows, the museum downloads a light copy of every work, about 33 MB, and the close copies of the
 first rooms. The other rooms follow by themselves, the nearest to the visitor first, and a jump stays dark until its room is whole. On Low, and with the browser's data saver
-on, close copies come as one walks. The whole scans, about 750 MB in all, arrive as one walks up to a work or opens it.
+on, close copies come as one walks. The whole scans, about 1,050 MB in all, arrive as one walks up to a work or opens it.
 
 ## <img src="docs/readme-kit/assets/icons/layers.svg" width="32" align="top" alt="">&nbsp; Built with
 
@@ -188,7 +188,8 @@ Every scan, texture, sky and survey is credited on [`/credits`](https://carved-m
 
 ## <img src="docs/readme-kit/assets/icons/rocket.svg" width="32" align="top" alt="">&nbsp; Quick start
 
-1. Install Node.js 24 and the dependencies. The sculptures are in the repository, so a clone is large: they are about 875 MB.
+1. Install Node.js 24 and the dependencies. The sculptures are in the repository, so a clone is large: they are about 1.5 GB, and
+   the earlier versions in the history come on top. `git clone --depth 1` leaves those out.
 
    ```bash
    npm install
@@ -322,7 +323,7 @@ flowchart LR
 
 | Workflow | Runs on | Does |
 |---|---|---|
-| `deploy.yml` | push to `main`, pull requests, by hand | typecheck, lint, tests and build, and the Bazaar's tests on Postgres 17; on `main` also the sculptures to the CDN, the migrations, Vercel's build through a deploy hook, and a check that the live site reports this commit. Every push to `main` is a full release, documentation too |
+| `deploy.yml` | push to `main`, pull requests, by hand | typecheck, lint, tests and build, the Bazaar's tests on Postgres 17, and the built museum opened in Chrome at low, medium and high, which fails on a shader that does not compile, an error in the console or a black room; on `main` also the sculptures to the CDN, the migrations, Vercel's build through a deploy hook, and a check that the live site reports this commit. Every push to `main` is a full release, documentation too |
 | `play.yml` | after a release, by hand | walks, swims and opens works on the live site with a real mouse, in the engines of Chrome, Safari and Firefox, and sends robots through the mountain |
 | `trace.yml` | after a release, branches `check/…`, by hand | reads the brightness of every frame, to find blinks |
 | `ci.yml` | pull requests, by hand | the query-count tests against Postgres 17 |
@@ -361,7 +362,7 @@ never values.
 </picture>
 
 Production is [carved-mountain.vercel.app](https://carved-mountain.vercel.app), deployed from `main` by `deploy.yml`. All
-146 works are on show. Of the workshop's fifteen pieces, twelve still say that the workshop has not confirmed them, and none has a
+186 works are on show. Of the workshop's fifteen pieces, twelve still say that the workshop has not confirmed them, and none has a
 known size, maker or place. The Bazaar takes enquiries; its fifteen prices are the museum's own estimates and nobody can
 pay one. Payment is built for Razorpay, Stripe and PayPal and is off until their keys are set. The Hindi and Bengali
 are drafts by a machine that no native speaker has read, and no real phone or headset has been tried by hand. The list

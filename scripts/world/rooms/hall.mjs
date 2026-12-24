@@ -47,7 +47,7 @@ function walls(c) {
     const k = f.i, next = W.pieces[(k + 1) % n], m = f.l / 2
     if (!f.gap && !next.gap) pilaster(c, f, f.l - 0.02, 0, 9.55, 0.62, 0.26, { kind: k % 3, seed: k })
     if (f.gap) continue
-    if (f.jali) { const q0 = m - J.half, q1 = m + J.half; f.hole(q0, J.y0, q1, J.y1); reveal(c, f, q0, q1, J.y0, J.y1, deep, ashlar); screen(c, f, q0, q1, J.y0, J.y1, -0.35, J); frame(c, f, q0, q1, J.y0, J.y1, { seed: k, band: ['creeper', 'scroll-a'][k % 2] }); for (const s of [-1, 0, 1]) kudu(c, f, m + s * 1.05, 7.72, s ? 0.4 : 0.62, { seed: k + s, name: s ? null : SEATED[(k * 3) % 8] }); continue }
+    if (f.jali) { const q0 = m - J.half, q1 = m + J.half; f.hole(q0, J.y0, q1, J.y1); reveal(c, f, q0, q1, J.y0, J.y1, deep + 0.05, ashlar); screen(c, f, q0, q1, J.y0, J.y1, -0.35, J); frame(c, f, q0, q1, J.y0, J.y1, { seed: k, band: ['creeper', 'scroll-a'][k % 2] }); for (const s of [-1, 0, 1]) kudu(c, f, m + s * 1.05, 7.72, s ? 0.4 : 0.62, { seed: k + s, name: s ? null : SEATED[(k * 3) % 8] }); continue }
     if (f.l < 2.4) continue
     const kind = (k * 5 + (k >> 2)) % 4, q = near(f)
     if (q) { // behind a work: a quiet field between two slim posts, a creeper either side, and over it a horseshoe

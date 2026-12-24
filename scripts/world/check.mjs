@@ -16,9 +16,11 @@ for (const [k, c] of Object.entries(chunks)) {
 }
 const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1))
 const all = new Set((process.argv.find((a) => a.startsWith('--all=')) ?? '--all=').slice(6).split(',')) /* rooms of which every look behind the stone is told, not three of each place */, spots = [], bvh = new MeshBVH(g, { indirect: true }), cells = {}, ray = new THREE.Ray(), found = new Map(), front = new Map(), seen = {}
-for (let x = Math.floor(P.REACH.x0); x <= P.REACH.x1; x += 0.4) for (let z = Math.floor(P.REACH.z0); z <= P.REACH.z1; z += 0.4) for (const y of P.floorsAt(x, z)) if (P.MUSEUM.walkable(x, z, y)) (cells[P.zoneAt(x, z, y + 1)] ??= []).push([x, y, z])
+for (let x = Math.floor(P.REACH.x0); x <= P.REACH.x1; x += 0.4) for (let z = Math.floor(P.REACH.z0); z <= P.REACH.z1; z += 0.4) for (const y of P.floorsAt(x, z)) if (P.MUSEUM.walkable(x, z, y) && !P.SHARED.some((s) => s.rounds.some((o) => Math.hypot(o.x - x, o.z - z) < o.r))) /* nobody's eye is within the slab or on the sill that several works share */ (cells[P.zoneAt(x, z, y + 1)] ??= []).push([x, y, z])
 // no eye comes closer to stone than the body that carries it: the engine pushes whoever walks out of walls and posts
 { const body = new Collider(bvh); for (const [zone, cs] of Object.entries(cells)) { const open = cs.filter(([x, y, z]) => body.free(x, y, z, STEP, TALL, WIDE * 0.95)); console.log(`${zone}: ${open.length} of ${cs.length} places have room for a body`); if (open.length) cells[zone] = open } }
+// what a visitor sees there instead, since backs are not drawn: the next stone that faces the eye and how far behind, or the sky
+const instead = (from) => { let d = 0; for (let k = 0; k < 24; k++) { ray.origin.copy(from).addScaledVector(ray.direction, d + 1e-3); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h) return 'SKY'; d += h.distance + 1e-3; if (h.face.normal.dot(ray.direction) <= 0) return `${own[h.faceIndex][0]} ${d.toFixed(2)} m on` } return 'SKY' }
 let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
 for (const [zone, cs] of Object.entries(cells)) for (let n = 0; n < rays; n++) {
   const [x, f, z] = cs[Math.floor(rnd() * cs.length)], y = rnd() * 1.4 - 0.45, a = rnd() * Math.PI * 2, c = Math.sqrt(Math.max(0, 1 - y * y))
@@ -26,23 +28,37 @@ for (const [zone, cs] of Object.entries(cells)) for (let n = 0; n < rays; n++) {
   const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h) continue
   const [k, lines] = own[h.faceIndex], key = `${k} line ${lines.join(' < ')}`; if (h.face.normal.dot(ray.direction) <= 0.02) { front.set(key, (front.get(key) ?? 0) + 1); continue }
   const e = found.get(key) ?? { n: 0, from: {}, at: h.point.toArray().map((v) => +v.toFixed(1)), eyes: [] }
-  if (e.eyes.length < (all.has(k) ? 400 : 3)) e.eyes.push(`${zone} ${[x, f + P.EYE, z].map((v) => v.toFixed(1)).join(',')} to ${h.point.toArray().map((v) => v.toFixed(1)).join(',')}`)
+  if (e.eyes.length < (all.has(k) ? 400 : 3)) e.eyes.push(`${zone} ${[x, f + P.EYE, z].map((v) => v.toFixed(1)).join(',')} to ${h.point.toArray().map((v) => v.toFixed(1)).join(',')} showing ${instead(h.point)}`); if (instead(h.point) === 'SKY') e.sky = (e.sky ?? 0) + 1
   if (k === 'terrain') spots.push(zone + ' ' + h.point.toArray().map((v) => Math.round(v)).join(',')); e.n++; e.from[zone] = (e.from[zone] ?? 0) + 1; found.set(key, e); seen[zone] = (seen[zone] ?? 0) + 1
 }
 for (const [k, e] of [...found].sort((a, b) => b[1].n - a[1].n).slice(0, 60)) console.log(String(e.n).padStart(5), 'behind,', String(front.get(k) ?? 0).padStart(5), 'in front:', k, JSON.stringify(e.from), 'e.g.', e.at.join(','))
 // the same by the room whose stone it is, for whoever carves it: every place where more than one look goes behind it, from where to where
 if (process.argv.includes('--rooms')) { const rooms = {}; for (const [k, e] of found) (rooms[k.split(' line ')[0]] ??= []).push([k.split(' line ')[1], e])
-  for (const [k, list] of Object.entries(rooms).sort()) { console.log(`ROOM ${k}: ${list.reduce((n, [, e]) => n + e.n, 0)} looks behind its stone, ${list.length} places`); for (const [line, e] of list.sort((a, b) => b[1].n - a[1].n)) if (e.n > 1) console.log(`  ${e.n} ${line} | ${e.eyes.join(' | ')}`) } }
+  for (const [k, list] of Object.entries(rooms).sort()) { console.log(`ROOM ${k}: ${list.reduce((n, [, e]) => n + e.n, 0)} looks behind its stone, ${list.reduce((n, [, e]) => n + (e.sky ?? 0), 0)} of them into the sky, ${list.length} places`); for (const [line, e] of list.sort((a, b) => b[1].n - a[1].n)) if (e.n > 1 || e.sky) console.log(`  ${e.n} (sky ${e.sky ?? 0}) ${line} | ${e.eyes.join(' | ')}`) } }
 if (process.argv.includes('--terrain')) console.log(spots.slice(0, 40).join(' | '))
 // a floor under every place one can walk: a look straight down that meets nothing, or only something far below, goes through a hole
-{ const lost = {}; let n = 0
+{ const lost = {}, brink = []; let n = 0
   for (const [zone, cs] of Object.entries(cells)) for (const [x, f, z] of cs) {
     // at a brink one of five looks may pass the edge by a finger's breadth: only where most of them fall is the floor missing
     const five = [[0.013, 0.017], [0.06, 0.01], [-0.06, 0.01], [0.01, 0.06], [0.01, -0.06]].map(([a, b]) => { ray.origin.set(x + a, f + P.EYE, z + b); ray.direction.set(0, -1, 0); const h = bvh.raycastFirst(ray, THREE.DoubleSide); return [h ? h.distance - P.EYE : Infinity, h] }).sort((a, b) => a[0] - b[0]), [deep, h] = five[2]
-    if (deep > 0.35) { n++; (lost[zone] ??= []).push([x, f, z].map((v) => v.toFixed(1)).join(',') + (h ? ` ${deep.toFixed(1)} down to ${own[h.faceIndex][0]}` : ' nothing')) }
+    // where the stone under the very spot is there, at its height, and only the looks beside it fall, one stands on the side of a stair, nearer to its edge than those looks go: counted by itself
+    if (deep > 0.35) { ray.origin.set(x, f + P.EYE, z); ray.direction.set(0, -1, 0); const under = bvh.raycastFirst(ray, THREE.DoubleSide); if (under && Math.abs(under.distance - P.EYE) < 0.35) { brink.push(`${zone} ${[x, f, z].map((v) => v.toFixed(1)).join(',')}`); continue }
+      n++; (lost[zone] ??= []).push([x, f, z].map((v) => v.toFixed(1)).join(',') + (h ? ` ${deep.toFixed(1)} down to ${own[h.faceIndex][0]}` : ' nothing')) }
   }
   for (const [zone, all] of Object.entries(lost)) console.log(`no floor in ${zone}: ${all.length} of ${cells[zone].length} places, e.g.`, all.filter((_, i) => i % Math.ceil(all.length / 12) === 0).join(' | '))
-  console.log(`${n} places without a floor`) }
+  console.log(`${n} places without a floor; ${brink.length} more with floor under them and a fall within six centimetres`, brink.slice(0, 6).join(' | ')) }
+// hairline cracks: a look that goes on for more than a hand's breadth while the four beside it, a few millimetres off, all meet stone. On the screen each is a dot that comes and goes
+const MORE = process.argv.find((a) => a.startsWith('--cracks')) /* --cracks=50: fifty times as many looks as elsewhere, four without a number */, looks = rays * (+MORE?.split('=')[1] || 4)
+if (MORE) for (const [zone, cs] of Object.entries(cells)) {
+  const o = new THREE.Vector3(), side = new THREE.Vector3(), up = new THREE.Vector3(), by = new Map(); let n = 0, sky = 0
+  for (let k = 0; k < looks; k++) {
+    const [x, f, z] = cs[Math.floor(rnd() * cs.length)], y = rnd() * 1.4 - 0.45, a = rnd() * Math.PI * 2, c = Math.sqrt(Math.max(0, 1 - y * y)); ray.origin.copy(o.set(x, f + P.EYE, z)); ray.direction.set(Math.cos(a) * c, y, Math.sin(a) * c).normalize()
+    const h = bvh.raycastFirst(ray, THREE.FrontSide), d = h ? h.distance : 1e4; if (d < 2) continue; side.set(-Math.sin(a), 0, Math.cos(a)); up.crossVectors(side, ray.direction); const who = new Set(); let at = null, near = 0
+    for (const [p, q] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ray.origin.copy(o).addScaledVector(side, p * 0.004).addScaledVector(up, q * 0.004); const g = bvh.raycastFirst(ray, THREE.FrontSide); if (!g || g.distance > d - 0.12) break; near++; at = g.point; const [zoneOf, lines] = own[g.faceIndex]; who.add(`${zoneOf} ${lines.slice(0, 3).join(' < ')}`) }
+    if (near < 4) continue; n++; if (!h) sky++; const key = [...who].sort().join(' / '), e = by.get(key) ?? { n: 0, sky: 0, at: [] }; e.n++; if (!h) e.sky++; if (e.at.length < 3) e.at.push(at.toArray().map((v) => v.toFixed(2)).join(',') + (h ? ` ${(d - at.distanceTo(o)).toFixed(2)} m on` : ' SKY')); by.set(key, e)
+  }
+  console.log(`CRACKS from ${zone}: ${n} of ${looks}, ${sky} into the sky`); for (const [k, e] of [...by].sort((a, b) => b[1].sky - a[1].sky || b[1].n - a[1].n).slice(0, 12)) console.log(`  ${e.n} (sky ${e.sky}) ${k} | ${e.at.join(' | ')}`)
+}
 const total = Object.values(seen).reduce((a, b) => a + b, 0); console.log(`${total} of ${rays * Object.keys(cells).length} looks meet the back of a surface`)
 // the boards beside doors and stairs: nothing before a plate, and the wall its pegs go into not far behind
 const { BOARD, SIGNS } = await import('../../src/stone/world/signs.ts'); let bad = 0

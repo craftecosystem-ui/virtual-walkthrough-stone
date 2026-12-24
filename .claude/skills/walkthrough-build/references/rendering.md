@@ -57,9 +57,9 @@ A scan is a mesh and its pictures. The pictures carry most of what the eye sees 
 - The public scan library used for stone offers several downloads. The `glb` is a cut-down copy. **Its pictures are 1024 pixels.**
 - The `gltf` archive holds the pictures as uploaded. In the archives opened so far they were 4096 to 8192 pixels.
 - **Always take the `gltf` archive.** Print the size of every picture before you go on.
-- Beware: `stone:scripts/pieces/fetch/download.mjs` asked for the `glb` when this was written. Check it and change it to `gltf`, which is a zip.
+- `stone:scripts/pieces/fetch/download.mjs` asks for the `gltf`, which is a zip.
 - The scripts after it read `.glb`. How to repack: part C of `start.md`.
-- Because of that, 145 of stone's 146 whole models had 1024 pixel pictures. Beating this is the easiest way to be better than stone.
+- Stone learned it late: 145 of its first 146 whole models had 1024 pixel pictures, and every one had to be fetched and built again. Now 154 of 186 have 4096.
 
 Some scans are uploaded with small pictures. Then no download helps. Choose another scan, or show the work smaller and further away.
 
@@ -67,14 +67,14 @@ Some scans are uploaded with small pictures. Then no download helps. Choose anot
 
 | Copy | Triangles in stone, middle value | Picture | Made by |
 |---|---|---|---|
-| `.far.glb` | 5,800 | 256 | `stone:scripts/pieces/reduce.mjs`, then `stone:scripts/pieces/finish.mjs` |
-| `.glb` near | 48,000 | 1024 | the same |
-| `.full.glb` | 210,000, the largest 2.5 million | as downloaded | `stone:scripts/pieces/full.mjs` |
+| `.far.glb` | 10,000 | 512 | `stone:scripts/pieces/reduce.mjs`, then `stone:scripts/pieces/finish.mjs` |
+| `.glb` near | 120,000 | 2048 | the same |
+| `.full.glb` | 237,000, the largest 3.3 million | as downloaded | `stone:scripts/pieces/full.mjs` |
 
 - Full keeps every triangle and the pictures untouched.
 - Swap copies only when the new one is parsed, its pictures are on the graphics chip and its shader is built.
 - Fade between them with a still pattern. Use a wider distance for leaving than for coming, so they do not flip back and forth.
-- 146 works weigh about 750 MB whole, 104 MB near and 20 MB far. Near and far come down on the loading screen, eight at a time. The bar moves by weight.
+- 186 works weigh 1,054 MB whole, 312 MB near and 33 MB far, and 86 MB for the steps in between. They come room by room, ahead of the visitor; the loading screen waits only for what is seen first. The bar moves by weight.
 - With larger pictures the whole files grow a lot. Compress to a graphics format (KTX2, which none of the three uses yet) or load the whole copy only for the nearest works. Measure
   graphics memory on a laptop first.
 

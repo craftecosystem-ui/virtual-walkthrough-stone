@@ -3,7 +3,7 @@
     "eyebrow": "DC Handicrafts · IIT Kharagpur",
     "name": "The Carved Mountain",
     "titleWrap": 17,
-    "tagline": "Walk through a palace cut out of one mountain, in the browser: sixty-four pillars, a pool to swim in, and 146 scanned works of stone.",
+    "tagline": "Walk through a palace cut out of one mountain, in the browser: sixty-four pillars, a pool to swim in, and 186 scanned works of stone.",
     "chips": [
       "Next.js 16",
       "Three.js r188",
@@ -12,7 +12,7 @@
       "Vercel"
     ],
     "motifCaption": "quarry · chisel · polish · light",
-    "label": "The Carved Mountain: walk through a palace cut out of one mountain, in the browser, among 146 scanned works of stone"
+    "label": "The Carved Mountain: walk through a palace cut out of one mountain, in the browser, among 186 scanned works of stone"
   },
   "cards": {
     "label": "What the museum does: walk, works, light, workshop, bazaar and curation",
@@ -21,14 +21,14 @@
       {
         "icon": "map",
         "tag": "Walk",
-        "title": "Fifteen places, one rock",
+        "title": "Twenty-one places, one rock",
         "body": "A canyon, a court with a tower, halls and galleries, a stepwell and the rim. Run, climb, swim and dive."
       },
       {
         "icon": "landmark",
         "tag": "Works",
-        "title": "146 scans to open and turn",
-        "body": "The workshop's fifteen pieces and 131 works from India and the world, each with its credit and licence."
+        "title": "186 scans to open and turn",
+        "body": "The workshop's fifteen pieces and 171 works from India and the world, each with its credit and licence."
       },
       {
         "icon": "sparkles",
@@ -40,7 +40,7 @@
         "icon": "wrench",
         "tag": "Workshop",
         "title": "See it made, then try",
-        "body": "Six animated demonstrations, five games, twelve masons' marks to find and a passport of 25 seals."
+        "body": "Six animated demonstrations, five games, twelve masons' marks to find and a passport of 33 seals."
       },
       {
         "icon": "send",
@@ -123,12 +123,12 @@
     ]
   },
   "stats": {
-    "label": "At a glance: fifteen places, sixty-four pillars, a tower 31 metres high, three languages",
+    "label": "At a glance: twenty-one places, sixty-four pillars, a tower 31 metres high, three languages",
     "tiles": [
       {
         "icon": "building-2",
         "kicker": "Places",
-        "value": "15",
+        "value": "21",
         "label": "From the Cleft to the Rim"
       },
       {

@@ -15,7 +15,7 @@ Paths are those of `stone:`. Examples use the id `metal`.
 ## B. Copy and rename
 
 1. Copy tracked files only, with `git archive main`. Start a fresh history.
-2. **DANGER: rights.** The copy holds about 835 MB of stone's works in `public/pieces`. Three are shown by permission only (`BY_PERMISSION` in
+2. **DANGER: rights.** The copy holds about 1.5 GB of stone's works in `public/pieces`. Three are shown by permission only (`BY_PERMISSION` in
    `src/stone/world/collection.ts`), and others belong to the workshop. Take those out **before the first commit**. Keep the repository private and local until all of stone's works are replaced.
    A file in the history of a public repository stays public.
 3. **DANGER: settings.** `scripts/deploy/settings.mjs` has stone's store path (`PATH`), repository (`REPO`) and project name written into it. It

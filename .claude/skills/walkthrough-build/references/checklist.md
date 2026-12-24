@@ -29,8 +29,8 @@ Numbers were counted in the code in December 2026. Count again when you start: t
 | Largest shadow map | 4096 | 4096 | 4096 | 4096, no noise | |
 | Edge smoothing | SMAA filter, 0 samples; none on Low: `cloth:src/museum/effects/PostFX.tsx` | same: `clay:src/museum/effects/PostFX.tsx` | 4 samples; 2 on Low | 4 samples | |
 | Old frames blended | no | no | tried and removed | never | |
-| Work pictures, pixels | photographs with deep zoom | 1024 cap: `clay:scripts/optimize-sourced.mjs` | 1024 in 145 of 146 whole models | **4096 where the source has it** | |
-| Triangles near the visitor | simple shapes and photographs | thinned copies | whole scan; middle value 210,000 | whole scan | |
+| Work pictures, pixels | photographs with deep zoom | 1024 cap: `clay:scripts/optimize-sourced.mjs` | 4096 in 154 of 186 whole models, 2048 near by, 1024 in the workshop's 15 and one more | **4096 where the source has it** | |
+| Triangles near the visitor | simple shapes and photographs | thinned copies | whole scan; middle value 237,000, the largest 3.3 million | whole scan | |
 | Light | real-time, probes | real-time, probes | baked bounce, one sun map an hour | baked bounce, and a probe at each shiny work | |
 | Frame time on a weak laptop | measure | measure | court 27 ms after its fix | target 17 ms on Medium; never above 27. Not by a worse picture | |
 | Start on Windows | measure | 43 s, was 220 to 300 | measure with `start.yml` | under 20 s | |
@@ -39,20 +39,20 @@ Numbers were counted in the code in December 2026. Count again when you start: t
 
 | Area | Cloth | Clay | Stone | Bar | Yours |
 |---|---|---|---|---|---|
-| Works on show | 41 textiles | 21 traditions, 16 workshop pieces, 65 scans | 146 | **150 or more, or fewer and far better** | |
-| Real scans, not simple shapes | few | about half | all 146 | all | |
+| Works on show | 41 textiles | 21 traditions, 16 workshop pieces, 65 scans | 186 | **190 or more, or fewer and far better** | |
+| Real scans, not simple shapes | few | about half | all 186 | all | |
 | Workshop's own | 20 | 16 | 15 | 20 | |
 | Unconfirmed or placeholder | some | the 21 traditions | 12 of the 15 workshop pieces | none on opening day | |
 | Credits complete and tested | yes | yes | yes, by test | yes, by test | |
 | Lamp on a work | no | no | yes | yes | |
-| Deep zoom with scale bar | yes | yes | **no** | yes | |
-| Works' text in Hindi and Bengali | yes | yes | **no** | yes, checked by a native reader | |
+| Deep zoom with scale bar | yes | yes | a close look with a scale bar | yes | |
+| Works' text in Hindi and Bengali | yes | yes | yes, as drafts until a native reader has seen them | yes, checked by a native reader | |
 
 ## Place
 
 | Area | Cloth | Clay | Stone | Bar | Yours |
 |---|---|---|---|---|---|
-| Spaces | five wings, 62 × 53 m | 15 | 13 | by the plan skill | |
+| Spaces | five wings, 62 × 53 m | 15 | 21 | by the plan skill | |
 | Hours of the day | 5 | 5 | 3 | 3 real suns, or more | |
 | Weather | no | rain | rain | one that suits the craft | |
 | Sounds | synthesised | synthesised, music | 28 files and synthesised | recorded in a real workshop | |
@@ -66,9 +66,9 @@ Numbers were counted in the code in December 2026. Count again when you start: t
 |---|---|---|---|---|---|
 | Demonstrations of the craft | workshop scene | wheel scene | 6 | every stage of the craft | |
 | Things to do by hand | print studio | wheel, switched off | 5 games | 5, true to the craft | |
-| Passport | no; trail | 16 stamps | 25 seals, 12 marks | 25 | |
-| Guided tour on foot | yes | yes, 6 chapters | **no**; film of 382 s | tour and film | |
-| Moments to play again | no | 13 | 5 | 10 | |
+| Passport | no; trail | 16 stamps | 33 seals, 12 marks | 33 | |
+| Guided tour on foot | yes | yes, 6 chapters | 35 stops on foot, and a film | tour and film | |
+| Moments to play again | no | 13 | 7 | 10 | |
 | Visitors' own works on a wall | yes | off, with the wheel | **no** | yes, approved first | |
 | Theatre | yes | yes | **no** | yes, with real film | |
 
@@ -89,7 +89,7 @@ Numbers were counted in the code in December 2026. Count again when you start: t
 | Languages of the interface | 3 | 3 | 3 | 3, checked by native readers | |
 | Contrast, large text, reduced motion | yes | yes | yes | yes | |
 | Sound captions | no | yes | film only | yes | |
-| Unit test files | 18 | 30 | 37 | 40, and every rule here that can be tested | |
+| Unit test files | 18 | 30 | 65 | 65, and every rule here that can be tested | |
 | Robot walk and play after release | no | no | yes | yes | |
 | Pictures compared in checks | code ready, no baselines | same | none | baselines committed | |
 | Home page: every room and feature has a real picture | check | 15 rooms | 13 rooms | a test proves it | |

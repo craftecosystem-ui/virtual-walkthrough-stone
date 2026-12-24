@@ -30,6 +30,7 @@
    "nave",
    "quarry",
    "ring",
+   "sanctum",
    "star",
    "stepwell",
    "upper",
@@ -42,11 +43,14 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/amaravati-double-sided-relief-8a89ae6e67174286a29eb3fd33546743",
   "pieces": [
+   "panel 9",
    "stupa"
   ],
   "rooms": [
    "ante",
-   "colossus"
+   "colossus",
+   "frieze",
+   "hall"
   ]
  },
  "ardhanarishvara": {
@@ -61,6 +65,7 @@
    "court",
    "dawn",
    "hall",
+   "sanctum",
    "stepwell"
   ]
  },
@@ -90,6 +95,7 @@
    "bazaar",
    "court",
    "dawn",
+   "hall",
    "nave"
   ]
  },
@@ -100,14 +106,26 @@
   "url": "https://sketchfab.com/3d-models/the-birth-of-the-buddha-c5652dbf6e0a4989ab390c5b5e9a75b5",
   "pieces": [
    "birth",
-   "sheet 13"
+   "panel 13"
   ],
   "rooms": [
    "ante",
    "colossus",
    "court",
    "dawn",
-   "nave"
+   "frieze",
+   "hall"
+  ]
+ },
+ "buddha-earth": {
+  "title": "Buddha Touching the Earth",
+  "author": "The workshop",
+  "license": "Workshop",
+  "pieces": [
+   "panel 12"
+  ],
+  "rooms": [
+   "frieze"
   ]
  },
  "column-base": {
@@ -116,6 +134,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/column-base-gujurat-western-india-937a401d910b43f99d906c37661ac42f",
   "pieces": [
+   "dancer",
    "dancer-a",
    "dancer-b"
   ],
@@ -126,8 +145,10 @@
    "hall",
    "quarry",
    "ring",
+   "sanctum",
    "stepwell",
-   "upper"
+   "upper",
+   "workshop"
   ]
  },
  "dancing-ganesha": {
@@ -146,6 +167,17 @@
    "stepwell"
   ]
  },
+ "durga": {
+  "title": "Durga Slaying Mahisha",
+  "author": "The workshop",
+  "license": "Workshop",
+  "pieces": [
+   "panel 2"
+  ],
+  "rooms": [
+   "frieze"
+  ]
+ },
  "empty-throne": {
   "title": "The Adoration Of The Empty Throne",
   "author": "artfletch",
@@ -157,7 +189,31 @@
   "rooms": [
    "ante",
    "colossus",
+   "hall",
    "upper"
+  ]
+ },
+ "gandhara-buddha": {
+  "title": "Gandharan sculpture fragments: Seated Buddha",
+  "author": "The University of Edinburgh Open.Ed",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/gandharan-sculpture-fragments-seated-buddha-583c20553cc242c690ba31ef0dc47d46",
+  "pieces": [
+   "the figure"
+  ],
+  "rooms": [
+   "colossus"
+  ]
+ },
+ "ganesha-arch": {
+  "title": "Ganesha under an Arch",
+  "author": "The workshop",
+  "license": "Workshop",
+  "pieces": [
+   "panel 6"
+  ],
+  "rooms": [
+   "frieze"
   ]
  },
  "great-departure": {
@@ -167,14 +223,15 @@
   "url": "https://sketchfab.com/3d-models/great-departure-of-the-buddha-229b2f23987c4fe48643a622c5bea542",
   "pieces": [
    "departure",
-   "sheet 13"
+   "panel 11"
   ],
   "rooms": [
    "ante",
    "colossus",
    "court",
    "dawn",
-   "nave"
+   "frieze",
+   "hall"
   ]
  },
  "harihara": {
@@ -183,14 +240,29 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/arca-harihara-74f92ebe2bb3422b9be124ee0b847f04",
   "pieces": [
-   "harihara"
+   "harihara",
+   "panel 1"
   ],
   "rooms": [
    "cleft",
    "court",
    "dawn",
+   "frieze",
    "hall",
+   "sanctum",
    "stepwell"
+  ]
+ },
+ "harihara-slab": {
+  "title": "Harihara Carving",
+  "author": "artfletch",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/harihara-carving-c59d57d280de458f9603e2730aa5c00d",
+  "pieces": [
+   "panel 8"
+  ],
+  "rooms": [
+   "frieze"
   ]
  },
  "hoysala-ganesha": {
@@ -207,6 +279,7 @@
    "hall",
    "lotus",
    "ring",
+   "sanctum",
    "stepwell",
    "upper"
   ]
@@ -243,11 +316,12 @@
    "dawn",
    "hall",
    "moon",
+   "sanctum",
    "stepwell"
   ]
  },
  "mughal-irises": {
-  "title": "Relief with Irises",
+  "title": "Relief with a Floral Decoration, c. 1700",
   "author": "Minneapolis Institute of Art",
   "license": "CC0",
   "url": "https://sketchfab.com/3d-models/relief-with-a-floral-decoration-c-1700-f00af376b5214281b66b848fc4978d5f",
@@ -258,7 +332,9 @@
   "rooms": [
    "bazaar",
    "marble",
-   "nave",
+   "ring",
+   "sanctum",
+   "upper",
    "workshop"
   ]
  },
@@ -272,6 +348,7 @@
   ],
   "rooms": [
    "court",
+   "hall",
    "stepwell"
   ]
  },
@@ -281,13 +358,15 @@
   "license": "CC0",
   "url": "https://sketchfab.com/3d-models/1935146-buddha-calling-on-earth-to-witness-e33fc223cece454bb85f7c8756c3ac37",
   "pieces": [
-   "earth"
+   "earth",
+   "panel 10"
   ],
   "rooms": [
    "ante",
    "colossus",
    "court",
    "dawn",
+   "frieze",
    "hall",
    "lotus",
    "moon",
@@ -302,11 +381,13 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/statue-of-vishnu-art2907-8d61f9c8a7b14ab893edecaf835ce485",
   "pieces": [
+   "panel 5",
    "vishnu"
   ],
   "rooms": [
    "court",
    "dawn",
+   "frieze",
    "hall",
    "ring",
    "stepwell",
@@ -319,17 +400,31 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/rahu-5d5cceed7ca441bfac062e0ed50ce3fe",
   "pieces": [
+   "panel 16",
    "rahu"
   ],
   "rooms": [
    "colossus",
    "court",
    "dawn",
+   "frieze",
    "hall",
    "lotus",
    "star",
    "stepwell",
    "upper"
+  ]
+ },
+ "ravana-kailasa": {
+  "title": "1971.173 Ravana",
+  "author": "Cleveland Museum of Art",
+  "license": "CC0",
+  "url": "https://sketchfab.com/3d-models/1971173-ravana-8007d485d2de4b709f86579028f9539b",
+  "pieces": [
+   "panel 7"
+  ],
+  "rooms": [
+   "frieze"
   ]
  },
  "sarnath-buddha": {
@@ -349,8 +444,20 @@
    "lotus",
    "moon",
    "ring",
+   "sanctum",
    "stepwell",
    "upper"
+  ]
+ },
+ "shiva": {
+  "title": "Dancing Shiva",
+  "author": "The workshop",
+  "license": "Workshop",
+  "pieces": [
+   "panel 4"
+  ],
+  "rooms": [
+   "frieze"
   ]
  },
  "shiva-tribhanga": {
@@ -371,9 +478,21 @@
    "upper"
   ]
  },
+ "tang-stele": {
+  "title": "Votive stele - Buddha and two Bodhisattvas",
+  "author": "Minneapolis Institute of Art",
+  "license": "CC0",
+  "url": "https://sketchfab.com/3d-models/votive-stele-buddha-and-two-bodhisattvas-e97f95d5781a4359b5a744b0cf0328fa",
+  "pieces": [
+   "panel 14"
+  ],
+  "rooms": [
+   "frieze"
+  ]
+ },
  "temple-column": {
-  "title": "Pillar, perhaps from a Jain Temple",
-  "author": "Scan by artfletch; British Museum, 1994,1215.1",
+  "title": "India Marble Temple Pillar",
+  "author": "artfletch",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/india-marble-temple-pillar-ff71713f803d4fa68d2aa6d0f5b6e4b9",
   "pieces": [
@@ -411,6 +530,7 @@
    "nave",
    "quarry",
    "ring",
+   "sanctum",
    "star",
    "stepwell",
    "upper",
@@ -441,17 +561,31 @@
   "license": "CC0",
   "url": "https://sketchfab.com/3d-models/uma-maheshvara-10th-11th-c-ce-892b7917f41346ceb4cf9bc0bb7d9c33",
   "pieces": [
+   "panel 3",
    "uma"
   ],
   "rooms": [
    "cleft",
    "court",
    "dawn",
+   "frieze",
    "hall",
    "lotus",
    "moon",
    "stepwell",
    "upper"
+  ]
+ },
+ "yaxchilan-lintel": {
+  "title": "Yaxchilan Lintel 24",
+  "author": "danielpett",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/yaxchilan-lintel-24-9af8e4ddd9c642e69504cad782b43714",
+  "pieces": [
+   "panel 15"
+  ],
+  "rooms": [
+   "frieze"
   ]
  },
  "yogini": {

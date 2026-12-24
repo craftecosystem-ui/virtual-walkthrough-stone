@@ -2,6 +2,7 @@
 import { SITE } from '../../site'
 import type { Piece } from '../world/collection'
 import type { Tongue } from '../i18n/core'
+import { larger } from '../world/copy'
 import { scaleNote } from '../ui/content'
 
 export const CARD = { w: 1024, h: 1152, metres: 0.86 }
@@ -17,8 +18,9 @@ export async function drawCard(work: Piece, w: Tongue): Promise<HTMLCanvasElemen
   }
   put(p.title, `400 64px ${cut}`, '#f3ece0', 72); y += 4
   const facts = [p.place, p.date, p.material].filter(Boolean).join(', '); if (facts) put(facts, `400 38px ${read}`, '#f2ac5c', 48)
+  const scale = () => { y += 12; put(scaleNote(p, w), `400 34px ${read}`, '#c9bca9', 44) }, first = larger(p); if (first) scale()
   y += 18; if (p.text) put(p.text, `400 41px ${read}`, '#f3ece0', 54); else if (!p.confirmed) put(w.t('work.unconfirmed'), `400 41px ${read}`, '#f3ece0', 54)
-  y += 12; put(scaleNote(p, w), `400 34px ${read}`, '#c9bca9', 44)
+  if (!first) scale()
   g.fillStyle = '#c9bca9'; g.font = `400 28px ${read}`; const credit = p.license && p.license !== 'Workshop' ? `${p.credit}, ${p.license}` : p.credit || SITE.shortName
   let size = 28; while (size > 17 && g.measureText(credit).width > c.width - 2 * M) g.font = `400 ${--size}px ${read}`
   g.fillText(credit, M, c.height - 118); g.fillStyle = '#f2ac5c'; g.font = `500 34px ${read}`; g.fillText(w.t('vr.close'), M, c.height - 60)

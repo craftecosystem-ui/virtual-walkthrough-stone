@@ -67,6 +67,7 @@ async function laid({ skin = true } = {}) {
   const plain = plainOnes(), Z = build(plain); if (!plain.size && !Object.values(Z).some((c) => c?.leave)) return placed(Z)
   const file = path.join(import.meta.dirname, 'plain.ts'); if (!fs.existsSync(file)) throw new Error(`the plan gives a new shape to ${[...plain].join(', ')}, and there is no plain.ts to build it from`)
   const { plain: volumes, KIND } = await import(pathToFileURL(file).href), V = volumes(), hide = [], lying = new Map(), a = (t, k) => V.idx[t * 3 + k] * 3, by = new Map(), risen = []
+  const floors = new Set(); for (let t = 0; t < V.idx.length / 3; t++) if (V.kind[t] === KIND.floor) floors.add(`${V.own[t]},${Math.round(V.pos[a(t, 0) + 1] * 500)}`)
   for (let t = 0; t < V.idx.length / 3; t++) {
     const zone = V.own[t] === 'rim' ? 'terrain' : V.own[t]; if (!plain.has(zone) && !Z[zone]?.leave) continue
     if (V.kind[t] === KIND.water) continue
@@ -84,6 +85,8 @@ async function laid({ skin = true } = {}) {
       const low = under + (plain.has(zone) ? 0 : 1) // and under the floor a carved room has laid itself
       if (low) for (const p of q) p[1] -= 0.003 * low
     }
+    // so an upright that stands on such a floor goes a little way into it, or one would see daylight between them
+    else if (Math.abs(n[1] / l) < 0.02 && !plain.has(zone)) { const y = Math.min(...q.map((p) => p[1])); if (floors.has(`${V.own[t]},${Math.round(y * 500)}`)) for (const p of q) if (p[1] - y < 1e-4) p[1] -= 0.012 }
     const c = Z[zone] ?? (Z[zone] = new Chunk(zone)); if (globalThis.TRACE_STONE && !by.has(zone)) (c.from ??= []).push([c.i.length, ['the plan']]); const m = (OF[zone] ?? [1, 4])[V.kind[t] === KIND.floor ? 1 : 0]; let seen = by.get(zone); if (!seen) by.set(zone, (seen = new Map()))
     // points that lie together and face one way are one point: they share one light, and no tile shows
     for (const p of q) { const key = [...p.map((v) => Math.round(v * 200)), ...n.map((v) => Math.round((v / l) * 20)), m].join(); let v = seen.get(key); if (v === undefined) { v = c.verts; seen.set(key, v); c.p.push(...p); c.n.push(...n.map((x) => x / l)); c.m.push(m) } c.i.push(v) }

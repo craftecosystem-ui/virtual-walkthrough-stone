@@ -4,7 +4,7 @@
  * the doorways; each room answers with an echo worked out from its own size and stone (rooms.ts).
  */
 import type { Moment, Surface } from '../engine/events'
-import { CH, COURT_FALLS, FALL, HALL, LAMPS, MONO, POOLS, WATERS, WELL, parted, zoneUnder, type Vec3, type ZoneId } from '../world/plan'
+import { CH, COURT_FALLS, FALL, HALL, LAMPS, MONO, POOLS, WATERS, WELL, parted, zoneUnder, ZONES, type Vec3, type ZoneId } from '../world/plan'
 import { AIR, hear, roomAt, rooms, trace, type Room, type RoomId } from './rooms'
 import { recorded, type Takes } from './recorded'
 import { LOOPS, impulse, rest, singles, slices, tools, type Cue, type LoopId, type Work } from './synth'
@@ -81,7 +81,7 @@ export class Soundscape {
       V('pool', 'lap', [0, FALL.foot, WELL.zc + 9], 'stepwell', 0.9, 4, 45), V('moat', 'lap', [0, -0.4, MONO.z + MONO.moatOut + 3], 'court', 0.35, 1.5, 22),
       V('cricket-w', 'crickets', [-26, 9, 18], 'court', 1.6, 2, 130, { day: 0, gold: 0.25, night: 1 }), V('cricket-e', 'crickets', [6, 9, 96], 'cleft', 1.2, 2, 130, { day: 0, gold: 0.2, night: 1 }), V('cricket-n', 'crickets', [25, 4, WELL.zc + 20], 'stepwell', 1.4, 2, 130, { day: 0, gold: 0.2, night: 1 }),
       ...WATERS.map((w): Voice => { const p = POOLS.find((q) => q.id === w.id)!, m: Vec3 = w.id === 'dawn' || w.id === 'moon' ? [Math.sign(p.x) * (HALL.r + 14), 0.1, CH[1]] : [p.x, 0.1, p.z]; return V(`lap-${w.id}`, 'lap', m, w.zone, 0.4, 3, 26) }),
-      ...LAMPS.map((l, i) => V(`lamp-${i}`, 'flame', l.p, roomAt(zoneUnder(l.p[0], l.p[2], l.p[1]), l.p[0], l.p[2]), l.hang ? 0.34 : Math.abs(l.p[0]) < 1 ? 0.06 : 0.24, 0.5, 11) /* the sanctum's one flame is small, and the room should be almost silent */),
+      ...LAMPS.filter((l) => !l.ledge).map((l, i) => V(`lamp-${i}`, 'flame', l.p, roomAt(zoneUnder(l.p[0], l.p[2], l.p[1]), l.p[0], l.p[2]), l.hang ? 0.34 : Math.abs(l.p[0]) < 1 ? 0.06 : 0.24, 0.5, 11) /* the sanctum's one flame is small, and the room should be almost silent */),
     ]
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.seen)
   }
@@ -95,7 +95,7 @@ export class Soundscape {
       try { this.ctx = this.o.context ?? (AC ? new AC({ latencyHint: 'playback' }) : null) } catch { this.ctx = null }
       if (!this.ctx) return
       this.build(this.ctx)
-      this.ready = this.prepare(this.last ?? { x: 0, y: 8, z: 122, yaw: 0, zone: 'cleft', hour: 'day', speed: 0, dt: 0 }).catch(() => {})
+      this.ready = this.prepare(this.last ?? { x: ZONES[0].arrive[0], y: 8, z: ZONES[0].arrive[1], yaw: 0, zone: 'cleft', hour: 'day', speed: 0, dt: 0 }).catch(() => {})
     }
     if (!this.o.context && !this.quiet) await (this.ctx as AudioContext).resume().catch(() => {})
   }

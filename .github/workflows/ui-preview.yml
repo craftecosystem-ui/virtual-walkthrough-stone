@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ${{ fromJSON(startsWith(github.ref_name, 'ui/engines') && '["engines"]' || startsWith(github.ref_name, 'ui/rooms') && '["rooms"]' || '["desk", "phone", "engines", "play", "panels", "rooms"]') }} # a branch ui/engines… or ui/rooms… runs that part alone
+        what: ${{ fromJSON(startsWith(github.ref_name, 'ui/engines') && '["engines"]' || startsWith(github.ref_name, 'ui/rooms') && '["rooms"]' || startsWith(github.ref_name, 'ui/home') && '["home"]' || '["desk", "phone", "engines", "play", "panels", "rooms"]') }} # a branch ui/engines… or ui/rooms… runs that part alone
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -40,6 +40,8 @@ jobs:
         run: node scripts/look/ui.mjs http://localhost:3000 out stone ${{ matrix.what }}
       - if: matrix.what == 'rooms'
         run: node scripts/look/start.mjs http://localhost:3000 && node scripts/look/rooms.mjs http://localhost:3000 out
+      - if: matrix.what == 'home' # the home page in three languages, on a desk and on a phone
+        run: node scripts/look/home.mjs http://localhost:3000 out
       - if: matrix.what == 'play'
         run: node scripts/look/play.mjs http://localhost:3000 out
       - if: matrix.what == 'engines'
@@ -51,7 +53,7 @@ jobs:
       # the landing page's pictures that show the interface, to be looked at before they are committed
       - if: matrix.what == 'panels'
         run: |
-          node docs/tools/capture-landing.mjs http://localhost:3000 f-walk,f-piece,f-hindi,f-making,f-game,f-passport,f-swim,f-film
+          npx tsx docs/tools/capture-landing.mjs http://localhost:3000 panels-a,panels-b
           mkdir -p out && find public/brand/landing -newer package-lock.json -name 'f-*.webp' -exec cp {} out/ \;
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

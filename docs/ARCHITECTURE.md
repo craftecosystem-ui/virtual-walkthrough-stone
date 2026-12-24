@@ -49,6 +49,8 @@ How they were counted: routes are the guided tour's stops (clay), the film's sto
 (proposed), each measured in straight pieces. Clay's upper places are ridden to, not walked. Its doors were read by hand from its layout file. The
 nine cells, 3 m deep, are counted as alcoves and not as dead ends. Clay still has slightly more curve in its walls.
 
+The table is the proposal as it was approved. The collection has grown since: there are 201 stands now, and 186 works on them (`tests/unit/stone-collection.test.ts` counts them); fifteen stands are left free.
+
 ## Plan and sections
 
 Metres; x east, z south, y up. All three centres lie on x = 0.
@@ -153,6 +155,8 @@ the studio's records go on working.
 | Pigeons, flocks, fish, plants, rain, wet stone, sun and hour, lamp, photograph, tours, presence, VR, AR, guest book, studio | no feature depends on the shape of a room except where [listed below](#what-assumes-rectangles) |
 
 ### The 161 stands and twelve stations
+
+This is the move from the old rooms to the new ones, as it was approved. The forty stands that came later are not in the list; `src/stone/world/collection.ts` says what stands where today.
 
 Same names, same number, none closer to a neighbour than 1.7 m, clear of walls, doors, pillars and water. Twenty-nine new stands: nine cells, five in
 the Quarry, six in the two moon courts, nine on the Upper Walk. The list was written by `npx tsx scripts/architecture/places.mjs`. The names of works are those the museum opens with; the studio may since have moved some.
@@ -359,7 +363,7 @@ identical copies side by side. None of the five is cured by a new plan. They are
 
 ### 1. Carving as geometry and relief
 
-- **Source.** Bands for pillars, brackets, door frames and ceilings are taken from scans we already show and may use: a [9th-century pillar](https://sketchfab.com/3d-models/free-3dscan-9th-century-pillar-f16d9708a3d84c0d8c36376dc176a9af), a [9th-century temple wall](https://sketchfab.com/3d-models/free-3d-scan-of-9th-century-temple-outer-wall-7ad2f66af45544deaa9465b678bc9f56) and a [6th-century entrance](https://sketchfab.com/3d-models/free-3d-scan-6th-century-entrance-carving-3564f6ae12d440f28195fe7792fdad44) (all Akhanda Setu), a [column base from Gujarat](https://sketchfab.com/3d-models/column-base-gujurat-western-india-937a401d910b43f99d906c37661ac42f) (Thomas Flynn), a [marble temple pillar](https://sketchfab.com/3d-models/india-marble-temple-pillar-ff71713f803d4fa68d2aa6d0f5b6e4b9) (artfletch), all CC BY 4.0 and credited on `/credits`; and, CC0, a [rail from Bharhut](https://sketchfab.com/3d-models/a-fence-rail-from-bharhut-3d4642b8f12d4b10a2bcd9717506a98c) and a [relief of irises](https://sketchfab.com/3d-models/relief-with-a-floral-decoration-c-1700-f00af376b5214281b66b848fc4978d5f). `reliefs.mjs` and `reliefs.py` already turn a scan into heights for the sixteen panels; the same tool cuts the bands. Works shown by permission only are never used for this.
+- **Source.** Bands for pillars, brackets, door frames and ceilings are taken from scans we already show and may use: a [9th-century pillar](https://sketchfab.com/3d-models/free-3dscan-9th-century-pillar-f16d9708a3d84c0d8c36376dc176a9af), a [9th-century temple wall](https://sketchfab.com/3d-models/free-3d-scan-of-9th-century-temple-outer-wall-7ad2f66af45544deaa9465b678bc9f56) and a [6th-century entrance](https://sketchfab.com/3d-models/free-3d-scan-6th-century-entrance-carving-3564f6ae12d440f28195fe7792fdad44) (all Akhanda Setu), a [column base from Gujarat](https://sketchfab.com/3d-models/column-base-gujurat-western-india-937a401d910b43f99d906c37661ac42f) (Thomas Flynn), a [marble temple pillar](https://sketchfab.com/3d-models/india-marble-temple-pillar-ff71713f803d4fa68d2aa6d0f5b6e4b9) (artfletch), all CC BY 4.0 and credited on `/credits`; and, CC0, a [rail from Bharhut](https://sketchfab.com/3d-models/a-fence-rail-from-bharhut-3d4642b8f12d4b10a2bcd9717506a98c) and a [relief of irises](https://sketchfab.com/3d-models/relief-with-a-floral-decoration-c-1700-f00af376b5214281b66b848fc4978d5f). `reliefs.mjs` and `reliefs.py` already turn a scan into heights for the sixteen panels; the same tool cuts the bands. The dancer of the Workshop, half freed from the end wall and shown at four stages of the work, comes from the column base too (`scans.py --free`, `kit/dancer.mjs`); her foot, broken off the original, was made good. Works shown by permission only are never used for this.
 - **Mouldings** have real profiles (foot, torus, neck, cushion, bracket), swept round each pillar's own plan.
 - **Wear.** Every free edge is rounded, 6 to 20 mm, more at hand height and on steps, and chipped by noise that depends on the place, not on the object. Flat faces are uneven by 2 to 5 mm over half a metre, as hand-dressed stone is.
 - **No two alike.** Eight pillar types and twenty-four band pieces, dealt so that neighbours differ, with wear made after placing. A mirrored door frame gets two different sides.

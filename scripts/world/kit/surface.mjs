@@ -8,7 +8,7 @@ import { inlay, sandstone } from './stone.mjs'
 import { cross, hash, len, norm } from './vec.mjs'
 
 /** The bands of sheets 20 and 24: [sheet, from, to, metres tall as cut]. */
-export const BAND = { creeper: [20, 0.005, 0.255, 0.166], leaves: [20, 0.275, 0.465, 0.128], dwarfs: [20, 0.485, 0.715, 0.154], iris: [20, 0.735, 0.855, 0.083], sprigs: [20, 0.875, 0.995, 0.083], rail: [24, 0.01, 0.48, 0.216], railing: [24, 0.52, 0.99, 0.216], petals: [7, 0, 0.21, 0.168], scroll: [7, 0.34, 0.74, 0.32], moulding: [7, 0, 1, 0.8], /* coloured stones (inlay.py), for mat: inlay */ flowers: [32, 0, 0.4707, 0.1695], posies: [32, 0.4707, 0.796, 0.117], chain: [32, 0.796, 1, 0.0735] }
+export const BAND = { creeper: [20, 0.005, 0.255, 0.166], leaves: [20, 0.275, 0.465, 0.128], dwarfs: [20, 0.485, 0.715, 0.154], iris: [20, 0.735, 0.855, 0.083], sprigs: [20, 0.875, 0.995, 0.083], rail: [24, 0.01, 0.48, 0.216], railing: [24, 0.52, 0.99, 0.216], petals: [7, 0, 0.21, 0.168], scroll: [7, 0.34, 0.74, 0.32], moulding: [7, 0, 1, 0.8], /* two bands by turns: from and to of the second at the end */ arabesque: [37, 0.003, 0.497, 0.164, 0.503, 0.997], /* coloured stones (inlay.py), for mat: inlay */ flowers: [32, 0, 0.4707, 0.1695], posies: [32, 0.4707, 0.796, 0.117], chain: [32, 0.796, 1, 0.0735] }
 
 /** A line of [across, proud] points, its corners worn round by r: [across, proud, and the way the stone faces]. A line that goes from low `across` to high faces outward. */
 export const worn = (pts, r = 0.02) => {
@@ -60,13 +60,18 @@ export class Face {
       for (let j = 1; j < parts; j++) { const f = j / parts; cols.push({ p: [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f], m: [C.m[0] * (1 - f) + D.m[0] * f, C.m[1] * (1 - f) + D.m[1] * f], t: way[k], s: s + long[k] * f, slide: true }) } s += long[k]
     }
     const at = (o, q) => [o.p[0] + o.m[0] * q[0], o.p[1] + o.m[1] * q[0], q[1] + d], by = cut?.by ?? 0, B = cut?.band ? BAND[cut.band] : null, sheet = B ? B[0] : cut?.sheet, v0 = B ? B[1] : (cut?.v0 ?? 0), v1 = B ? B[2] : (cut?.v1 ?? 1), tall = cut ? (cut.tall ?? Math.abs(cut.to - cut.from)) : 1, scale = cut ? tall / ((v1 - v0) * TILE[sheet][1]) : 1
+    if (B?.[4]) { // a creeper in two bands: where the first ends the second goes on, so the line is parted there
+      const one = TILE[sheet][0] * scale, shift = cut.shift ?? 0, u = (o) => (o.s + shift) / one
+      for (let k = 1; k < cols.length; k++) { const a = cols[k - 1], b = cols[k]; if (b.jump || b.s - a.s < 1e-6) continue; const new_ = []; for (let e = Math.floor(u(a) + 1e-6) + 1; e < u(b) - 1e-6; e++) { const f = (e * one - shift - a.s) / (b.s - a.s), mix = (p, q) => p.map((v, i) => v + (q[i] - v) * f), o = { p: mix(a.p, b.p), m: mix(a.m, b.m), t: norm([...mix(a.t, b.t), 0]), s: e * one - shift }; new_.push(o, { ...o, jump: true }) } cols.splice(k, 0, ...new_); k += new_.length }
+      for (let k = 0; k < cols.length; k++) { const a = cols[k], b = cols[k + 1]; a.turn = Math.floor(u(b && !b.jump ? { s: (a.s + b.s) / 2 } : { s: (a.s + cols[k - 1].s) / 2 })) & 1 }
+    }
     const pieces = []; if (!cut) pieces.push([line, false]); else { const lo = Math.min(cut.from, cut.to) - 1e-4, hi = Math.max(cut.from, cut.to) + 1e-4, on = line.map((q) => q[by] >= lo && q[by] <= hi && (!cut.face || q[by === 0 ? 3 : 2] * cut.face > 0.3)); let k = 0; while (k < line.length - 1) { const w = on[k] && on[k + 1]; let j = k + 1; while (j < line.length - 1 && (on[j] && on[j + 1]) === w) j++; pieces.push([line.slice(k, j + 1), w]); k = j } }
     if (caps && !closed) for (const [o, k] of [[cols[0], -1], [cols.at(-1), 1]]) { const low = Math.min(...line.map((q) => q[1])) - 0.02; this.c.patch((_, v, i) => this.S(...at(o, [line[i][0], low + (line[i][1] - low) * v])), line.length - 1, 2, mat, { normal: () => this.faces(at(o, [line[0][0], low]), [k * o.t[0], k * o.t[1], 0]) }) } // a line that ends in the open shows its section
     for (const [L, carved] of pieces) {
       if (L.length < 2) continue; const whole = cols
       this.c.patch((_, __, i, j) => this.S(...at(whole[i], L[j])), whole.length - 1, L.length - 1, mat, {
         skip: (i) => !!whole[i + 1].jump, normal: (i, j) => { const o = whole[i], q = L[j], r = left(o.t); return this.faces(at(o, q), [r[0] * q[2], r[1] * q[2], q[3]]) },
-        orn: carved ? (i, j) => { const o = whole[i], f = (L[j][by] - cut.from) / (cut.to - cut.from), r = left(o.t), [Aa, Bb, Dd] = this.ways(...at(o, L[j])), T = [0, 1, 2].map((k) => Aa[k] * o.t[0] + Bb[k] * o.t[1]), N = this.faces(at(o, L[j]), [r[0] * L[j][2], r[1] * L[j][2], L[j][3]]), U = cross(N, T), up = by === 0 ? [0, 1, 2].map((k) => (Aa[k] * r[0] + Bb[k] * r[1]) * Math.sign(cut.to - cut.from)) : Dd.map((v) => v * Math.sign(cut.to - cut.from)); return [(o.s + (cut.shift ?? 0)) / (TILE[sheet][0] * scale), v0 + (v1 - v0) * f, sheet, U[0] * up[0] + U[1] * up[1] + U[2] * up[2] < 0 ? -1 : 1] } : this.bare,
+        orn: carved ? (i, j) => { const o = whole[i], f = (L[j][by] - cut.from) / (cut.to - cut.from), r = left(o.t), [Aa, Bb, Dd] = this.ways(...at(o, L[j])), T = [0, 1, 2].map((k) => Aa[k] * o.t[0] + Bb[k] * o.t[1]), N = this.faces(at(o, L[j]), [r[0] * L[j][2], r[1] * L[j][2], L[j][3]]), U = cross(N, T), up = by === 0 ? [0, 1, 2].map((k) => (Aa[k] * r[0] + Bb[k] * r[1]) * Math.sign(cut.to - cut.from)) : Dd.map((v) => v * Math.sign(cut.to - cut.from)); return [(o.s + (cut.shift ?? 0)) / (TILE[sheet][0] * scale), o.turn ? B[4] + (B[5] - B[4]) * f : v0 + (v1 - v0) * f, sheet, U[0] * up[0] + U[1] * up[1] + U[2] * up[2] < 0 ? -1 : 1] } : this.bare,
       })
     }
   }
@@ -89,7 +94,7 @@ export class Face {
       const x = (A[i] + A[i - 1]) / 2, y = (B[j] + B[j - 1]) / 2; if (holes.some((q) => x > q[0] && x < q[2] && y > q[1] && y < q[3])) continue
       const nx = Math.max(1, Math.round((A[i] - A[i - 1]) / w)), ny = Math.max(1, Math.round((B[j] - B[j - 1]) / h)), pa = (A[i] - A[i - 1]) / nx, pb = (B[j] - B[j - 1]) / ny
       for (let q = 0; q < ny; q++) { const half = bond && q % 2 && nx > 1, at = half ? [0, ...Array.from({ length: nx }, (_, p) => p + 0.5), nx] : Array.from({ length: nx + 1 }, (_, p) => p)
-        for (let p = 1; p < at.length; p++) { const u = A[i - 1] + at[p - 1] * pa, W = (at[p] - at[p - 1]) * pa, v = B[j - 1] + q * pb, n = Math.floor(31 * hash(seed + i * 3.1 + j * 7.7 + p * 1.7 + q * 5.3)); this.c.patch((s, t) => this.S(u + W * s, v + pb * t, d), 1, 1, mat, { normal: (s, t) => this.faces([u + W * s, v + pb * t, d], [0, 0, 1]), orn: (s, t) => [n + 0.05 + 0.9 * s, t, SLAB, 1] }) } }
+        for (let p = 1; p < at.length; p++) { const u = A[i - 1] + at[p - 1] * pa, W = (at[p] - at[p - 1]) * pa, v = B[j - 1] + q * pb, n = Math.floor(31 * hash(seed + i * 3.1 + j * 7.7 + p * 1.7 + q * 5.3)); this.c.patch((s, t) => this.S(u + W * s, v + pb * t, d), bond && at[p] - at[p - 1] === 1 ? 2 : 1 /* a point where the joints of the rows beside it end, or daylight comes through there */, 1, mat, { normal: (s, t) => this.faces([u + W * s, v + pb * t, d], [0, 0, 1]), orn: (s, t) => [n + 0.05 + 0.9 * s, t, SLAB, 1] }) } }
     }
   }
   /** The stone between a line (an arch, from its left foot to its right) and the four sides round it: a0, a1, top. */

@@ -5,7 +5,7 @@ import { kudu } from '../kit/doors.mjs'
 import { eave, Face, pilaster } from '../kit/face.mjs'
 import { floor } from '../kit/floors.mjs'
 import { round, run, Way, worn } from '../kit/lines.mjs'
-import { lamp, lotus } from '../kit/pillars.mjs'
+import { lamp, lotus, turnedPost } from '../kit/pillars.mjs'
 import { about } from '../kit/ringed.mjs'
 import { vine } from '../kit/scans.mjs'
 import { ashlar, limestone, sandstone } from '../kit/stone.mjs'
@@ -23,10 +23,12 @@ export function carve(Z) {
     const run1 = (line, o) => { const l = way.legs[2], s = l.s + l.l / 2; run(c, way, line, { from: 0, to: s - D.door / 2 - 0.02, step: 0.8, rough: 0.008, seed: i, ...o }); run(c, way, line, { from: s + D.door / 2 + 0.02, to: way.long, step: 0.8, rough: 0.008, seed: i, ...o }) }
     run1(worn([[0, -0.02], [0.07, -0.02], [0.07, 0.16], ...round(0.03, 0.24, 0.05, -80, 80, 3), [0.02, 0.32], [0.05, 0.34], [0.05, 0.52], [0, 0.56]], 0.012, 1), { band: { name: ['blocks', 'creeper', 'scroll-c'][i % 3], y0: 0.345, y1: 0.515, raise: 0 } })
     run(c, way, worn([[0, h - 0.5], [0.05, h - 0.48], [0.05, h - 0.2], [0.14, h - 0.14], [0.14, h - 0.04], [0.05, h]], 0.012, 1), { step: 0.8, rough: 0.006, band: { name: ['ganas', 'scroll-a', 'scroll-b'][i % 3], y0: h - 0.47, y1: h - 0.21, raise: 0 } })
-    for (const [k, f] of all.entries()) for (const q of [0.17, f.l - 0.17]) pilaster(c, f, q, 0, h - 0.46, 0.3, 0.09, { kind: (i + k) % 3, seed: i * 9 + k })
+    for (const [k, f] of all.entries()) for (const q of [0.17, f.l - 0.17]) pilaster(c, f, q, 0, h - 0.46, 0.3, 0.09, { kind: (i + k) % 3, seed: i * 9 + k, fine: true })
     /* the frame behind the work: posts, an eave or a horseshoe, never twice the same beside each other */
-    const q = back.l / 2, w = 0.78, top = 2.25; for (const s of [-1, 1]) { pilaster(c, back, q + s * (w + 0.1), 0.55, top, 0.2, 0.14, { kind: (i + 1) % 3, seed: i + s }); vine(c, back, q + s * (w - 0.1), 0.62, top - 0.06, 0.15, 0, s > 0 ? 'vine-a' : 'vine-b', sandstone, hash(i * 5 + s)) }
+    const q = back.l / 2, w = 0.78, top = 2.25; for (const s of [-1, 1]) { const m = q + s * (w + 0.1), r = 0.105, [px, , pz] = back.at(m, 0, 0.135); for (const [a, b] of [[0.53, 0.64], [top - 0.07, top + 0.01]]) back.block(c, m - r * 1.22, a, m + r * 1.22, b, 0.135 + r * 1.22, sandstone, { r: 0.014, back: -0.02, foot: false }); turnedPost(c, px, pz, 0.635, top - 0.066, r, sandstone, (i + 1) % 3); vine(c, back, q + s * (w - 0.1), 0.62, top - 0.06, 0.15, 0, s > 0 ? 'vine-a' : 'vine-b', sandstone, hash(i * 5 + s)) }
     if (i % 2) eave(c, back, q - w - 0.3, q + w + 0.3, top + 0.28, 0.4, { seed: i }); else { run(c, back.round(q - w - 0.28, q + w + 0.28, 0), worn([[0, top - 0.02], [0.18, top], [0.18, top + 0.16], [0.24, top + 0.2], [0, top + 0.24]], 0.012, 1), { step: 0.8, rough: 0.006, ends: false, band: { name: 'creeper', y0: top + 0.01, y1: top + 0.15, raise: 0 } }); kudu(c, back, q, top + 0.2, 0.3, { seed: i }) }
+    // the shelf it stands on, for lamps and flowers, with a creeper along its edge
+    { const deep = D.r1 - D.shelf; back.block(c, 0.012, -0.02, back.l - 0.012, D.shelfH, deep, limestone, { r: 0.03, back: -0.02, foot: false }); run(c, back.round(0.34, back.l - 0.34, deep), worn([[-0.01, 0.1], [0.03, 0.12], [0.03, 0.42], [-0.01, 0.44]], 0.01, 1), { step: 0.8, rough: 0.006, mat: limestone, seed: i, band: { name: ['creeper', 'scroll-c', 'blocks'][i % 3], y0: 0.13, y1: 0.41, raise: 0 } }) }
     /* where the lamp stands: a small hollow in the side wall it is nearest to */
     const L = P.LAMPS.filter((l) => Math.hypot(l.p[0] - mid[0], l.p[2] - mid[1]) < 2.2); for (const l of L) { const f = [left, right].reduce((m, g) => (Math.abs((l.p[0] - g.left[0]) * g.F[0] + (l.p[2] - g.left[1]) * g.F[1]) < Math.abs((l.p[0] - m.left[0]) * m.F[0] + (l.p[2] - m.left[1]) * m.F[1]) ? g : m)), s = (l.p[0] - f.left[0]) * f.R[0] + (l.p[2] - f.left[1]) * f.R[1]; f.block(c, s - 0.24, 1.5, s + 0.24, 1.62, 0.2, sandstone); kudu(c, f, s, 1.62, 0.34, { seed: i }) }
     // the short way in, cut through the rock from the cloister

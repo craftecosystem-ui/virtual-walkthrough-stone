@@ -9,13 +9,16 @@ import { round, run, worn } from '../kit/lines.mjs'
 import { court, frames, medal, pedestal, rock } from '../kit/open.mjs'
 import { SEATED, STANDING_ONES, STORIES, vine } from '../kit/scans.mjs'
 import { frame } from '../kit/screens.mjs'
-import { ashlar, sandstone } from '../kit/stone.mjs'
+import { ashlar, granite, marble, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
 
 const [cx, cz] = P.CH, J = P.JALI, TOP = 10.7, S = P.FRIEZE_SILL, far = { near: false }
 export function carve(Z) {
   const c = Z.dawn.mapped(), on = (r, a) => [cx + r * Math.sin((a * Math.PI) / 180), cz - r * Math.cos((a * Math.PI) / 180)], R = P.HALL.r + 3
-  const { W } = court(c, 'dawn', { y1: TOP, piece: 3.05, marks: [{ at: on(50, 90), w: 5.6, sill: true }, ...P.JALIS.filter((j) => j.az > 0).map((j) => ({ at: on(R, j.az), w: 2 * J.half + 1.1, jali: j }))] })
+  // the hall is the sun of this court: from its foot the rays go out over the floor, a straight one and a flickering one in turn, each a dart of red stone in a pale edge, the longest to the water
+  const ray = (a, k, m) => { const wavy = k % 2, r0 = 31.05 + m * 1.6, r1 = (wavy ? 35.4 : 36.9) - m * (wavy ? 14 : 7), w = (wavy ? 0.42 : 0.5) - m, n = wavy ? 12 : 1, side = (g) => [...Array(n)].map((_, i) => { const t = i / n, r = r0 + (r1 - r0) * t, d = g * w * (1 - t) ** (wavy ? 0.8 : 1) + (wavy ? 0.13 * Math.sin((r - 31.05) * 2.16) * Math.min(1, (r - 31.05) * 1.15) : 0); return on(r, a + ((d / r) * 180) / Math.PI) }); return [...side(-1), on(r1, a), ...side(1).reverse()] }
+  const rays = [...Array(29)].map((_, k) => { const a = 48 + k * 3; return { p: ray(a, k, 0), mat: marble, in: [{ p: ray(a, k, 0.07), mat: k % 2 ? sandstone : granite }] } }), band = (r0, r1, m = 0) => { const n = 60, l = (r) => [...Array(n + 1)].map((_, i) => on(r, 46 + m + ((88 - 2 * m) * i) / n)); return [...l(r1), ...l(r0).reverse()] }
+  const { W } = court(c, 'dawn', { inlays: [...rays, { p: band(30.62, 30.92), mat: marble, in: [{ p: band(30.7, 30.84, 0.15), mat: granite }] }], y1: TOP, piece: 3.05, marks: [{ at: on(50, 90), w: 5.6, sill: true }, ...P.JALIS.filter((j) => j.az > 0).map((j) => ({ at: on(R, j.az), w: 2 * J.half + 1.1, jali: j }))] })
   const drum = (f) => Math.hypot(f.mid[0] - cx, f.mid[1] - cz) < R + 1.5, outer = (f) => !drum(f), n = W.pieces.length
   let k = 0; for (const f of W.pieces) { f.k = k++; f.great = outer(f) && !f.gap && !f.sill && f.l > 2.7 && f.k % 4 === 1 }
   /* the drum: a high foot, a field of dressed stone, one frieze and an eave */
@@ -44,7 +47,7 @@ export function carve(Z) {
     // second storey: houses for one, for two, for three
     if (!f.great) { const g = Math.min(l > 2.4 ? 1 + ((k * 7) % 3) : 1, 3), w = Math.min([0.95, 0.72, 0.52][g - 1], (l - 0.5) / g / 1.52); for (let i = 0; i < g; i++) shrineNiche(c, f, m + (i - (g - 1) / 2) * (l - 0.5) / g, 5.62 + (i % 2) * 0.012, w, SEATED[(k * 3 + i * 2) % 8], { ...far, fore: (i % 2) * 0.03 /* where two eaves meet, one stands before the other */, deep: 0.34, seed: k + i, gable: false, head: 'flat', fine: 0.036, error: 0.01 }) }
     // third: horseshoe windows, and little houses between them
-    const three = k % 2; for (const s of [-1, 0, 1]) { if (Math.abs(s) * 1.0 > m - 0.45) continue; if ((s === 0) === !!three) kudu(c, f, m + s * 0.95, 8.06, s ? 0.4 : 0.56, { ...far, seed: k * 3 + s, name: s ? null : SEATED[(k * 5 + 3) % 8] }); else { const [x, z] = f.xz(m + s * 0.95, 0.03); house(c, x, z, 8.06, 0.74, f.F, s ? 1 : 1.25) } }
+    const three = k % 2; for (const s of [-1, 0, 1]) { if (Math.abs(s) * 1.0 > m - 0.45) continue; if ((s === 0) === !!three) kudu(c, f, m + s * 0.95, 8.06, s ? 0.4 : 0.56, { ...far, seed: k * 3 + s, name: s ? null : SEATED[(k * 5 + 3) % 8] }); else { const [x, z] = f.xz(m + s * 0.95, 0.03), wide = s ? 0.45 : 0.54; f.block(c, m + s * 0.95 - wide, 7.83, m + s * 0.95 + wide, 8.085, 0.36, sandstone, { r: 0.03, step: 1 }); house(c, x, z, 8.06, 0.74, f.F, s ? 1 : 1.25) } }
   }
   frames(c, W, (d) => { const o = d.a === 'dawn' ? d.b : d.a; return { hall: { k: 6, big: 1.35, crown: 1, lord: 'uma' }, ring: { k: 2, crown: 2, lord: 'ganesha-h' }, ante: { k: 5, crown: 0, lord: 'earth' }, colossus: { k: 3, crown: 1, lord: 'teacher', into: 0.03 } }[o] })
   W.walls(c, ashlar)
