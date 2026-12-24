@@ -84,7 +84,7 @@ export function shrineNiche(c, f, q, foot, w, name, { deep = 0.5, near = true, g
       const r1 = w * 0.46, r0 = r1 * 0.66, n = near ? 14 : 9, m = up + r1 * 0.72, A = (u) => -0.72 + (Math.PI + 1.44) * u, p = (r, a, d) => f.at(q + Math.cos(a) * r, m + Math.sin(a) * r, d); c.patch((u, _, __, k) => p([r1 * 1.04, r1, (r0 + r1) / 2, r0, r0][k], A(u), [-0.02, 0.13, 0.17, 0.13, -0.02][k]), n, 4, mat)
       c.patch((u, v) => { const a = Math.PI * 2 * u, t = r0 * 0.86 * v * (0.84 + 0.16 * Math.abs(Math.cos(a * 4))); return f.at(q + Math.sin(a) * t, m + Math.cos(a) * t, [0.09, 0.075, 0.1, 0.085, -0.01][Math.round(v * 4)]) }, near ? 32 : 16, 4, mat, { flip: false }); c.patch((u, v) => p(r1 * (1 + 0.5 * v * Math.sin(Math.PI * u)), Math.PI / 2 - 0.22 + 0.44 * u, 0.1 - 0.05 * v), 4, 2, mat, { flip: true }); return up + r1 * 2.2
     }
-    if (frame === 2) { const s = w * 0.5; for (const k of [-1, 0, 1]) { const [x, z] = f.xz(q + k * w * 0.46, 0.02); house(c, x, z, up - 0.02, k ? s * 0.72 : s, f.F) } return up + s * 1.45 } // three little houses
+    if (frame === 2) { const s = w * 0.5; for (const k of [-1, 0, 1]) { const [x, z] = f.xz(q + k * w * 0.46, 0.02); house(c, x, z, up - 0.02, k ? s * 0.72 : s, f.F, 1, mat) } return up + s * 1.45 } // three little houses
     for (const s of [-1, 1]) vine(c, f, q + s * (e + 0.16), foot - 0.1, up - 0.1, 0.24, 0, s > 0 ? 'vine-a' : 'vine-b', mat, hash(seed + s)); run(c, f.round(q - e - 0.3, q + e + 0.3, 0), worn([[0, up - 0.02], [0.18, up], [0.3, up + 0.12], [0.3, up + 0.2], [0.1, up + 0.27], [0, up + 0.28]], 0.014, 1), { ...coarse, rough: near ? 0.006 : 0 }); return up + 0.28 // a broad flat border
   }
   eave(c, f, q - e, q + e, y1 + 0.3, (near ? 0.36 : 0.42) + fore, { near, seed, mat, brackets: near })
@@ -93,12 +93,12 @@ export function shrineNiche(c, f, q, foot, w, name, { deep = 0.5, near = true, g
 }
 
 /** A little house on an eave: walls, a rolled roof with a window in it, a vase. */
-export function house(c, x, z, y, s, F, long = 1) {
+export function house(c, x, z, y, s, F, long = 1, mat = sandstone) {
   const R = [-F[1], F[0]], at = (q, d) => [x + R[0] * q + F[0] * d, z + R[1] * q + F[1] * d], w = 0.5 * s * long, d = 0.42 * s, way = new Way([at(-w, -d), at(-w, d), at(w, d), at(w, -d)], true), h = s
-  run(c, way, worn([[0.06 * s, y], [0.06 * s, y + 0.08 * h], [0, y + 0.1 * h], [0, y + 0.42 * h], [0.05 * s, y + 0.44 * h], [0.2 * s, y + 0.4 * h], [0.21 * s, y + 0.45 * h], [0.02 * s, y + 0.58 * h], [-0.03 * s, y + 0.6 * h], [-0.03 * s, y + 0.68 * h], [0.06 * s, y + 0.7 * h], ...round(-0.12 * s, y + 0.84 * h, 0.17 * s, -20, 78, 3), [-0.36 * s, y + 1.12 * h]], 0.01, 1), { step: 9 })
-  c.lathe(x, z, [[0.12, 1.06], [0.16, 1.14], [0.07, 1.2], [0.1, 1.27], [0.004, 1.42]].map(([r, t]) => [r * s, y + t * h]), 8, sandstone)
+  run(c, way, worn([[0.06 * s, y], [0.06 * s, y + 0.08 * h], [0, y + 0.1 * h], [0, y + 0.42 * h], [0.05 * s, y + 0.44 * h], [0.2 * s, y + 0.4 * h], [0.21 * s, y + 0.45 * h], [0.02 * s, y + 0.58 * h], [-0.03 * s, y + 0.6 * h], [-0.03 * s, y + 0.68 * h], [0.06 * s, y + 0.7 * h], ...round(-0.12 * s, y + 0.84 * h, 0.17 * s, -20, 78, 3), [-0.36 * s, y + 1.12 * h]], 0.01, 1), { mat, step: 9 })
+  c.lathe(x, z, [[0.12, 1.06], [0.16, 1.14], [0.07, 1.2], [0.1, 1.27], [0.004, 1.42]].map(([r, t]) => [r * s, y + t * h]), 8, mat)
   // the window in the roof's front: a horseshoe standing on the eave
   const o = [x + F[0] * d, z + F[1] * d], n = 10, p = (r, a, e) => { const q = Math.cos(a) * r, t = Math.sin(a) * r; return [o[0] + R[0] * q + F[0] * e, y + 0.72 * h + t, o[1] + R[1] * q + F[1] * e] }, r0 = 0.12 * s, r1 = 0.24 * s, A = (i) => -0.5 + ((Math.PI + 1) * i) / n
-  c.patch((_, __, i, j) => p([r1, r1, r0, r0][j], A(i), [-0.05, 0.12, 0.1, -0.02][j] * s), n, 3, sandstone, { flip: true })
+  c.patch((_, __, i, j) => p([r1, r1, r0, r0][j], A(i), [-0.05, 0.12, 0.1, -0.02][j] * s), n, 3, mat, { flip: true })
 }
 
