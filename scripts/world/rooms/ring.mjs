@@ -5,7 +5,7 @@ import { coffer } from '../kit/ceilings.mjs'
 import { field, finer, pilaster, shrineNiche, sunk } from '../kit/face.mjs'
 import { floor } from '../kit/floors.mjs'
 import { round, worn } from '../kit/lines.mjs'
-import { lotus } from '../kit/pillars.mjs'
+import { lamp, lotus } from '../kit/pillars.mjs'
 import { azOf, on, rib, RoundWall, strip } from '../kit/ringed.mjs'
 import { SEATED, STANDING_ONES, vine } from '../kit/scans.mjs'
 import { ashlar, paving, sandstone } from '../kit/stone.mjs'
@@ -23,7 +23,7 @@ export function carve(Z) {
   const IN = R.r1 - 0.05, ground = outer.pieces.flatMap((f) => { const d = f.door, a = on(R.r1, f.a); if (!d || ![d.a, d.b].some((z) => z === 'nave' || z === 'marble')) return [a]; const b = on(R.r1, f.b), side = Math.sign(a[0] - P.C1[0]), p = (z) => [P.C1[0] + side * Math.sqrt(IN * IN - (z - P.C1[1]) ** 2), z]; return [a, ...[0, 1, 2, 3, 4].map((k) => p(a[1] + ((b[1] - a[1]) * k) / 4))] })
   floor(c, ground, [inner.corners()], 0, paving, 1, true); const fields = coffers(c, inner, R.r1, R.h); floor(c, outer.corners(), [inner.corners(), ...fields], R.h, ashlar, -1)
   dress(c, inner, { y0: 0, y1: R.h, small: SEATED, tall: STANDING_ONES }); dress(c, outer, { y0: 0, y1: R.h, small: SEATED, tall: STANDING_ONES })
-  ribs(c, inner, R.r1, R.h, 0.5); benches(c, 'ring')
+  ribs(c, inner, R.r1, R.h, 0.5); benches(c, 'ring'); P.lampsIn('ring').forEach((l) => lamp(c, l))
   for (const az of P.OPEN_POINTS) if (az % 45 === 0) { const [x, z] = on((R.r0 + R.r1) / 2, az); lotus(c, x, R.h, z, 0.95, sandstone) }
   // what the plan's own volumes still give here: the turning stairs, and the ways to rooms that do not line them yet
   c.leave = (x, y, z, plain) => { const r = Math.hypot(x - P.C1[0], z - P.C1[1]); return r < R.r0 - 0.03 ? P.STAIRS.some((s) => s.a === 'ring' && Math.hypot(x - s.c[0], z - s.c[1]) < 5.2 && Math.abs(((azOf([x, z]) - s.foot + 540) % 360) - 180) < 4) : r > R.r1 + 0.03 && !(x > 0 && z < 0 && z > -30 ? !plain.has('nave') : x < 0 && z < 5 && z > -12 ? !plain.has('marble') : z > 10 && Math.abs(x) > 20 ? !plain.has(x > 0 ? 'workshop' : 'bazaar') : false) }

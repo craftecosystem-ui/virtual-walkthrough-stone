@@ -227,7 +227,15 @@ for (const l of LAMPS) {
   if (!l.hang) FLAMES.push([...l.p, 1])
   else for (let k = 0; k < 12; k++) FLAMES.push([l.p[0] + Math.sin((k * Math.PI) / 6) * CHANDELIER_R, l.p[1], l.p[2] + Math.cos((k * Math.PI) / 6) * CHANDELIER_R, 0.62])
 }
-export const DIYAS: Vec3[] = [...TIER_DIYAS]
+/** Oil bowls on the sills of some niches of the Upper Walk: on the wall of a bay that sees no sunlit stone, and here and there along the gallery. Each a little to one side of its figure; what stands under them is tests/unit/stone-closed.test.ts's to watch. */
+export const WALK_BOWLS: Vec3[] = [
+  [27.25, 9.45, -45.43], [39.6, 9.45, -17.48], [48.7, 9.45, -13.32], [49.49, 9.7, -7.03], [41, 9.45, -6.81], [40.26, 9.45, 0.18], [33.3, 9.45, 32.74],
+  [18.12, 9.7, 42.16], [13.48, 9.45, 35.6], [4.06, 9.45, 39.19], [2.81, 9.45, 37.72], [1.2, 9.45, 45.56], [-4.18, 9.45, 36.26], [-6.02, 9.7, 45.21],
+  [-13.7, 9.45, 43.66], [-24.87, 9.45, 38.9], [-28.19, 9.45, 28.96], [-39.64, 9.7, 25.79], [-43.13, 9.45, 20.47], [-36.89, 9.45, 14.15], [-49.14, 9.7, 2.67],
+  [-39.6, 9.45, -17.48], [-30.88, 9.45, -31.14], [-25.45, 9.7, -39.12], [-22.19, 9.45, -41.27],
+]
+/** Rows of small oil lamps. The fourth number is a lamp's strength, 1.5 where there is none. */
+export const DIYAS: [number, number, number, number?][] = [...TIER_DIYAS, ...WALK_BOWLS.map(([x, y, z]): [number, number, number, number] => [x, y, z, 0.2])]
 /** Along the inner edge of the moat, a hand's breadth from the water and clear of the bridge. */
 { const q = moat(MONO.moatIn - 0.3), L = q.map((a, i) => { const b = q[(i + 1) % q.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]) }), all = L.reduce((a, b) => a + b, 0), n = 38
   for (let k = 0; k < n; k++) { let d = ((k + 0.5) / n) * all, i = 0; while (d > L[i]) d -= L[i++]; const a = q[i], b = q[(i + 1) % q.length], x = a[0] + ((b[0] - a[0]) * d) / L[i], z = a[1] + ((b[1] - a[1]) * d) / L[i]; if (z < MONO.z || Math.abs(x) > MONO.bridge + 0.4) DIYAS.push([x, 0, z]) } }
