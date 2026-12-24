@@ -343,6 +343,8 @@ export class Engine {
       sets.forEach((set, l) => { if (!set) { from.push(from[l - 1]); return } const at = new Uint32Array(n + 1), ix = all[l].index!.array; set.forEach((k, q) => { at[q + 1] = at[q] + k; for (let i = at[q]; i < at[q + 1]; i++) { const e = ix[i], o = q * 6, x = m.lo[0] + p.getX(e) * m.ext, y = m.lo[1] + p.getY(e) * m.ext, z = m.lo[2] + p.getZ(e) * m.ext; if (x < box[o]) box[o] = x; if (y < box[o + 1]) box[o + 1] = y; if (z < box[o + 2]) box[o + 2] = z; if (x > box[o + 3]) box[o + 3] = x; if (y > box[o + 4]) box[o + 4] = y; if (z > box[o + 5]) box[o + 5] = z } }); from.push(at) })
       first += n; return [all[0], mid, all, { first: first - n, n, box, from }] })
   }
+  /** Whether a pillar can be seen from here, by the same table; nothing known: undefined. */
+  private pillar(id: string, seen?: Uint32Array) { const first = this.sight?.first[`${id}'s pillars`]; return seen && first !== undefined ? (k: number) => (seen[(first + k) >> 5] & (1 << ((first + k) & 31))) !== 0 : undefined }
   /** Of the walls only what lies in the picture and, where `seen` says so (sight.ts), can be seen from here: in as few strokes as it takes. No lens: all of it. */
   private patches(cam: THREE.Camera | null, seen?: Uint32Array) {
     if (cam) this.frustum.setFromProjectionMatrix(this.seenP.multiplyMatrices(cam.projectionMatrix, this.vp2.copy(cam.matrixWorld).invert())); const F = this.frustum.planes
@@ -929,8 +931,9 @@ export class Engine {
   private show(zone: P.ZoneId, cam: THREE.Camera, all = false, doors = false) {
     const through = this.doorways(zone, cam, doors && !all), sees = this.sighted(zone, cam, doors && !all), indoor = INDOOR.includes(zone)
     for (const c of this.chunks) c.mesh.visible = (all || (c.zone === 'terrain' ? !indoor : c.zone === 'land' ? zone === 'cleft' || zone === 'rim' : sees.includes(roomOf(c.zone)))) && !this.unlit(c)
-    for (const l of this.lits.values()) l.show(all || sees.includes(l.id as P.ZoneId), cam)
-    const p = cam.position; this.fineness(cam); this.patches(doors && !all ? cam : null, this.walls && cam === this.camera ? this.sight?.patches(p.x, p.y, p.z) : undefined)
+    const p = cam.position, row = this.walls && !all && doors && cam === this.camera ? this.sight?.patches(p.x, p.y, p.z) : undefined
+    for (const l of this.lits.values()) l.show(all || sees.includes(l.id as P.ZoneId), cam, undefined, this.pillar(l.id, row))
+    this.fineness(cam); this.patches(doors && !all ? cam : null, row)
     for (const q of this.placed.values()) q.root.visible = !!q.far && (all || sees.includes(q.slot.zone)) && Math.hypot(q.slot.x - p.x, q.slot.z - p.z) < SIGHT
     this.worksFor(cam)
     for (const [id, v] of this.live) { const s = P.STATION_BY_ID[id]; v.root.visible = !all && sees.includes(s.zone) && Math.hypot(s.x - p.x, s.z - p.z) < 42 }
@@ -970,7 +973,7 @@ export class Engine {
       // nor does it show what no look from its surface reaches
       if (this.walls && this.sight) { const no = (id: string) => !this.sight!.mirrors(w.id, id); for (const k of this.chunks) if (no(roomOf(k.zone))) k.mesh.visible = false; for (const l of this.lits.values()) if (no(l.id)) l.group.visible = l.first.visible = false; for (const q of this.placed.values()) if (no(q.slot.zone)) q.root.visible = false }
       { const part = TIERS[this.tier].mirror; this.fineness(m, part); this.patches(m, this.walls ? this.sight?.mirrored(w.id) : undefined); this.worksFor(m, part) } // the water's picture has fewer rows, and stands farther off
-      for (const l of this.lits.values()) if (l.group.visible) { l.show(true, m, c.projectionMatrix); if (!this.twice) l.first.visible = false } // the pillars the water sees, not those the visitor sees
+      for (const l of this.lits.values()) if (l.group.visible) { l.show(true, m, c.projectionMatrix, this.pillar(l.id, this.walls ? this.sight?.mirrored(w.id) : undefined)); if (!this.twice) l.first.visible = false } // the pillars the water sees, not those the visitor sees
       this.gl.setRenderTarget(this.mirror); this.gl.clear(); this.gl.render(this.scene, m); this.gl.setRenderTarget(null); this.extras(true)
       this.show(get().zone, c, this.film.aerial, c === this.camera && !this.eyes); w.u.uMirrorOn.value = 1
       break

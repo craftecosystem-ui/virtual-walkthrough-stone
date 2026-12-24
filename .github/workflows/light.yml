@@ -7,6 +7,7 @@
 # "only" leaves the bake out and measures what is committed; "draft" bakes with few rays;
 # "again" bakes nothing and takes the light of the run named in .github/light-run, to look at a change of the shader alone;
 # "again-gather" gathers the parts that the run named in .github/light-gather baked, should that run have stumbled after the bake;
+# "again-sight" works out anew what can be seen from where, for the light of the run named in .github/light-run;
 # "again-parts" takes the hall's stone and its frame apart, to see what crawls and what costs; "again-rooms" watches the files come, "arrive" the stone of one room after another, counts the triangles at every stand and door and looks at the lamps on the works.
 name: light
 
@@ -126,7 +127,7 @@ jobs:
   # all rooms together again, with what each weighs beside the plan's limit
   bake:
     needs: [corners, points]
-    if: ${{ !cancelled() && (needs.points.result == 'success' || contains(github.ref_name, 'gather')) }}
+    if: ${{ !cancelled() && (needs.points.result == 'success' || contains(github.ref_name, 'gather') || contains(github.ref_name, 'sight')) }}
     name: gathered
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -136,16 +137,21 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: pip install --quiet numpy scipy pillow # walls, touch and sight are worked out from the rooms' own stone
-      - if: ${{ !contains(github.ref_name, 'gather') }}
+      - if: ${{ !contains(github.ref_name, 'gather') && !contains(github.ref_name, 'sight') }}
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { path: parts }
       - if: contains(github.ref_name, 'gather')
         env: { GH_TOKEN: '${{ github.token }}' }
         run: gh run download "$(cat .github/light-gather)" -D parts -p corners -p 'part-*'
-      - run: |
+      - if: contains(github.ref_name, 'sight')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && cp -R ../baked/. public/world/ && npx tsx scripts/world/settle.mjs && NODE_OPTIONS=--max-old-space-size=11000 npx tsx scripts/world/sight.mjs
+      - if: ${{ !contains(github.ref_name, 'sight') }}
+        run: |
           if [ -d parts/corners ]; then rm -f $(node -p "Object.values(require('./public/world/manifest.json').chunks).map((c) => 'public/world/' + c.file).join(' ')"); cp -R parts/corners/. public/world/; fi
           npx tsx scripts/world/light.mjs --gather parts/part-* && npx tsx scripts/world/settle.mjs
           export NODE_OPTIONS=--max-old-space-size=11000; npx tsx scripts/world/collide.mjs && npx tsx scripts/world/sight.mjs
+      - run: |
           mkdir world-7 && node -e "const fs=require('fs'),w='public/world/',m=JSON.parse(fs.readFileSync(w+'manifest.json'));for(const f of new Set(['manifest.json','touch.bin','sight.bin',...Object.values(m.chunks).flatMap(c=>[c.file,c.corners??c.file]),...Object.values(m.rooms).flatMap(r=>r.files.map(f=>f.file))]))fs.copyFileSync(w+f,'world-7/'+f)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: world-7, path: world-7, retention-days: 7 }

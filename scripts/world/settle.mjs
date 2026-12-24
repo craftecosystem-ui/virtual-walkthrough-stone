@@ -8,10 +8,11 @@ import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { parted } from './corners.mjs'
-import { patched } from './patches.mjs'
+import { patched, SKIN } from './patches.mjs'
 
 await MeshoptDecoder.ready; await MeshoptEncoder.ready
 const dir = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, '../../public/world')), MAN = path.join(dir, 'manifest.json'), man = JSON.parse(fs.readFileSync(MAN, 'utf8')), sum = [0, 0, 0, 0], sha = (b) => createHash('sha1').update(b).digest('hex').slice(0, 8)
+{ const c = man.chunks.terrain; if (!c.cells) { const f = path.join(dir, c.file), r = patched(fs.readFileSync(f), { ...c, cells: [[0, c.indices]] }, SKIN); Object.assign(c, { cells: [[0, c.indices]], patches: r.patches }); fs.unlinkSync(f); c.file = `terrain.${sha(r.file)}.glb`; fs.writeFileSync(path.join(dir, c.file), r.file); console.log(`the mountain's skin: ${r.patches[0][0].length} patches`) } }
 for (const [k, c] of Object.entries(man.chunks)) { const room = man.rooms[k === 'pillars' ? 'hall' : k.replace('+', '')]; if (!room) continue
   let now = fs.readFileSync(path.join(dir, c.file)); const was = now.length; if (c.cells && !c.patches) { const r = patched(now, c); now = r.file; c.patches = r.patches; sum[3] += r.patches.reduce((n, p) => n + p[0].length, 0) }
   const r = parted(now), stem = c.file.split('.')[0], old = [c.file, c.corners], files = [[(c.file = `${stem}.${sha(r?.walls ?? now)}.glb`), r?.walls ?? now]]; if (r) files.push([(c.corners = `${stem}-corners.${sha(r.corners)}.bin`), r.corners])

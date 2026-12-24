@@ -5,8 +5,8 @@
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { glbOf, pad, X } from './corners.mjs'
 
-/** Metres along the side of a patch. */
-export const SIDE = 5
+/** Metres along the side of a patch: of the rooms, and of the mountain's skin. */
+export const SIDE = 5, SKIN = 15
 const read = (v, bin) => { const e = v.extensions[X], out = new Uint8Array(e.count * e.byteStride); MeshoptDecoder.decodeGltfBuffer(out, e.count, e.byteStride, bin.subarray(e.byteOffset, e.byteOffset + e.byteLength), e.mode, e.filter); return out }
 /** A walls' file taken apart: its places on the metre and its lists of faces. */
 export function opened(file, chunk) {
@@ -15,8 +15,8 @@ export function opened(file, chunk) {
   return { j, bin, pos, lists: j.bufferViews.slice(1).map((v) => new Uint32Array(read(v, bin).buffer)) }
 }
 /** Gives back the file with its lists in order, and for every block how many corners of faces each patch has: in the fine list, then in every coarser one (none: the list before serves). */
-export function patched(file, chunk) {
-  const { j, bin, pos, lists: [near, far] } = opened(file, chunk), out = [], key = (l, t) => [0, 1, 2].map((a) => Math.floor((pos[l[t] * 3 + a] + pos[l[t + 1] * 3 + a] + pos[l[t + 2] * 3 + a]) / 3 / SIDE)).join()
+export function patched(file, chunk, side = SIDE) {
+  const { j, bin, pos, lists: [near, far] } = opened(file, chunk), out = [], key = (l, t) => [0, 1, 2].map((a) => Math.floor((pos[l[t] * 3 + a] + pos[l[t + 1] * 3 + a] + pos[l[t + 2] * 3 + a]) / 3 / side)).join()
   for (const c of chunk.cells) { const sets = [], names = new Set()
     for (let k = 0; k < c.length; k += 2) { const l = k ? far : near, m = new Map(); if (!c[k + 1]) { sets.push(null); continue } for (let t = c[k]; t < c[k] + c[k + 1]; t += 3) { const q = key(l, t); let b = m.get(q); if (!b) { m.set(q, (b = [])); names.add(q) } b.push(l[t], l[t + 1], l[t + 2]) } sets.push(m) }
     // neighbours after one another: what is seen together is then drawn in few strokes
