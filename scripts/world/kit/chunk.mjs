@@ -57,8 +57,8 @@ export class Chunk {
       const a = vert(i, j), b = vert(i + 1, j), c = vert(i + 1, j + 1), d = vert(i, j + 1)
       flip ? this.i.push(a, c, b, a, d, c) : this.i.push(a, b, c, a, c, d)
     }
-    if (orn) this.lit(base, first)
     if (thin) this.thin(base, first, thin, keepEdge); if (sound) this.sound(base, first)
+    if (orn) this.lit(base, first) // last of all: it goes by the way the points face, and `sound` turns some of them round
   }
   /**
    * Carving is lit by the directions on its sheet, and those need to know how the picture lies on the stone (engine/shaders.ts, gT and gB). The stone tells it, whoever laid it and whatever sign was given:

@@ -6,7 +6,7 @@
 import * as P from '../../../src/stone/world/plan.ts'
 import { finer, pilaster, shrineNiche, shut, sunk, turned } from '../kit/face.mjs'
 import { round, run, worn } from '../kit/lines.mjs'
-import { court, frames, medal, pedestal, rock } from '../kit/open.mjs'
+import { court, frames, medal, pedestal, rock, trough } from '../kit/open.mjs'
 import { bowl } from '../kit/pillars.mjs'
 import { vine } from '../kit/scans.mjs'
 import { frame, reveal, screen } from '../kit/screens.mjs'
@@ -56,7 +56,7 @@ export function carve(Z) {
     const phase = (k + 0.5) / NIGHTS, grow = phase < 0.5, e = -Math.cos(phase * 2 * Math.PI), r = 1.02, lit = [...Array(49)].map((_, i) => { const q = (i / 24) * Math.PI, z = r * Math.cos(q), x = i <= 24 ? r * Math.sin(q) : -e * r * Math.abs(Math.sin(q)); return [m[0] + (grow ? 1 : -1) * t[0] * x + u[0] * z, m[1] + (grow ? 1 : -1) * t[1] * x + u[1] * z] }).slice(0, 48)
     const g = (0.13 / M) * (180 / Math.PI); return { p: field(31.35, 36.35, a + STEP / 2 + g, a - STEP / 2 - g), mat: marble, slabs: true, in: [{ p: disc(1.36), mat: limestone, in: [{ p: disc(1.2), mat: granite, in: [{ p: lit, mat: marble }] }] }] }
   })
-  const { W } = court(c, 'moon', { inlays: [{ p: field(31.1, 36.6, FROM + 0.4, FROM - 86 - 0.4, 60), mat: limestone, slabs: true, in: nights }], y1: HIGH, piece: 3.35, stone: marble, line: paving, bench: mat, marks: P.JALIS.filter((j) => j.az < 0).map((j) => ({ at: on(R, j.az), w: 2 * J.half + 0.5, jali: j })) })
+  trough(c, P.WATERS.find((q) => q.id === 'moon'), 6 /* the stone the plan's steps are of */); const { W } = court(c, 'moon', { inlays: [{ p: field(31.1, 36.6, FROM + 0.4, FROM - 86 - 0.4, 60), mat: limestone, slabs: true, in: nights }], y1: HIGH, piece: 3.35, stone: marble, line: paving, bench: mat, marks: P.JALIS.filter((j) => j.az < 0).map((j) => ({ at: on(R, j.az), w: 2 * J.half + 0.5, jali: j })) })
   const drum = (f) => Math.hypot(f.mid[0] - cx, f.mid[1] - cz) < R + 1.5, outer = (f) => !drum(f), n = W.pieces.length
   /* the drum: a smooth foot, screens from post to post, a beam and one long eave over all of them */
   W.around(c, worn([[0, -0.03], [0.26, -0.03], [0.26, 0.36], [0.2, 0.42], [0.2, 0.98], [0.26, 1.04], [0.26, 1.16], [0.12, 1.26], [0, 1.28]], 0.022, 1), { only: drum, mat, step: 1, rough: 0.012, band: { name: 'creeper', y0: 0.5, y1: 0.9, raise: 0 } })

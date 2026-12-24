@@ -18,7 +18,7 @@ export function table(pub = PUBLIC) { const f = path.join(pub, 'world/sight.bin'
 
 /** Every address a machine of this kind asks for: `before` the doors open, then room by room `first` (what it needs to stand complete) and `then` (what shows from near by), and what is brought only as one walks up to a work: `close`. */
 export function lists(kind, pub = PUBLIC, sight = table(pub)) {
-  const man = JSON.parse(fs.readFileSync(path.join(pub, 'world/manifest.json'), 'utf8')), scatter = JSON.parse(fs.readFileSync(path.join(pub, 'world/scatter.json'), 'utf8')), has = (u) => fs.existsSync(path.join(pub, u)), FIRST = shown(sight, P.ZONES.find((z) => z.id === 'cleft'), OUTSET, P.SEES), small = kind === 'low', first = {}, works = {}, then = {}, close = [], put = (m, z, ...f) => (m[z] ??= []).push(...f)
+  const man = JSON.parse(fs.readFileSync(path.join(pub, 'world/manifest.json'), 'utf8')), scatter = JSON.parse(fs.readFileSync(path.join(fs.existsSync(path.join(pub, 'world/scatter.json')) ? pub : HERE, 'world/scatter.json'), 'utf8')), has = (u) => fs.existsSync(path.join(pub, u)) || fs.existsSync(path.join(HERE, u)), FIRST = shown(sight, P.ZONES.find((z) => z.id === 'cleft'), OUTSET, P.SEES), small = kind === 'low', first = {}, works = {}, then = {}, close = [], put = (m, z, ...f) => (m[z] ??= []).push(...f)
   const before = ['/world/manifest.json', '/world/touch.bin', '/world/sight.bin', '/world/scatter.json', '/pieces/full.json', '/pieces/steps.json', ...Object.values(scatter).map((d) => '/world/' + d.file)].filter(has)
   for (let k = 0; k < 9; k++) for (const m of 'chn') before.push(`/world/s${k}${m}.${kind === 'high' ? '2k' : '1k'}.webp`)
   for (const h of ['day', 'gold', 'night']) before.push(`/world/sky-${h}.${kind === 'high' ? '4k' : '2k'}.webp`)
@@ -29,8 +29,10 @@ export function lists(kind, pub = PUBLIC, sight = table(pub)) {
   put(then, 'frieze', ...[4, 5, 6, 7].map((k) => `/world/carve${k}.webp`))
   return { before: [...new Set(before)], first, works, then, close: [...new Set(close)] }
 }
+/** Of a world that lies elsewhere (PUBLIC_DIR) its manifest and table are enough: what a room's files weigh stands in the manifest, and the rest is taken from the committed one. */
+const HERE = path.resolve(import.meta.dirname, '../../public'), told = new Map(), bytes = (u, pub) => { const f = path.join(pub, u); if (fs.existsSync(f)) return fs.statSync(f).size; let m = told.get(pub); if (!m) told.set(pub, (m = new Map(Object.values(JSON.parse(fs.readFileSync(path.join(pub, 'world/manifest.json'), 'utf8')).rooms ?? {}).flatMap((q) => q.files.map((x) => ['/world/' + x.file, x.bytes]))))); return m.get(u) ?? (fs.existsSync(path.join(HERE, u)) ? fs.statSync(path.join(HERE, u)).size : fs.statSync(path.join(HERE, 'world', fs.readdirSync(path.join(HERE, 'world')).find((n) => n.split('.')[0] === path.basename(u).split('.')[0]) ?? u)).size) }
 /** What a file weighs on the way, in millions of bytes. */
-export const weight = (u, pub = PUBLIC) => (fs.statSync(path.join(pub, u)).size / 1e6) * (/^\/world\/(?!prop-).*\.glb$/.test(u) ? HOST : 1)
+export const weight = (u, pub = PUBLIC) => (bytes(u, pub) / 1e6) * (/^\/world\/(?!prop-).*\.glb$/.test(u) ? HOST : 1)
 export const sum = (files, pub = PUBLIC) => [...new Set(files)].reduce((n, u) => n + weight(u, pub), 0)
 /** Everything one machine can come to fetch on a visit that walks up to every work. */
 export const visit = ({ before, first, works, then, close }) => [...new Set([...before, ...[first, works].flatMap((m) => Object.values(m)).flat(), ...Object.values(then).flat(), ...close])]

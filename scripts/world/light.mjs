@@ -27,7 +27,7 @@ import { quick } from './kit/quick.mjs'
 import { around, split, way } from './kept.mjs'
 import { rind } from './kit/skin.mjs'
 import { fine } from './pillar.mjs'
-import { aim, beneath, BULBS, bvhOf, fades, frame, G, inWindow, jaliAt, mouths, skinOf, through, worth } from './rays.mjs'
+import { across, aim, beneath, BULBS, bvhOf, fades, frame, G, inWindow, jaliAt, mouths, skinOf, through, worth } from './rays.mjs'
 import { clean } from './soot.mjs'
 import { TURNS, turned } from './turns.mjs'
 import * as P from '../../src/stone/world/plan.ts'
@@ -74,7 +74,7 @@ if (!isMainThread) {
       for (let k = 0; k < FM * FA; k++) { const h = (k / FA) | 0, i = f * FS + FR + k; H[i] = -3; if (h >= to.length) continue; const { d: e, m } = aim(to[h], O, k % FA, FA, rot), z = e[0] * N[0] + e[1] * N[1] + e[2] * N[2]; if (z <= 0) continue; org.set(...O); d.set(...e); if (to.some((o, i) => i < h && through(o, O, d))) continue; HW[f * FM * FA + k] = m * z * FR; H[i] = look() }
     } },
     points(a, b) { const out = buf[0], e = new Float64Array(CH); for (let v = a; v < b; v++) {
-      if (chart[v] < 0) continue; const i = v * 9, o = v * OUTS, N = [at[i + 3], at[i + 4], at[i + 5]], T = [at[i + 6], at[i + 7], at[i + 8]], U = cross(N, T), O = [at[i] + N[0] * AIR, at[i + 1] + N[1] * AIR, at[i + 2] + N[2] * AIR], px = v % W.w, py = (v / W.w) | 0
+      if (chart[v] < 0) continue; const i = v * 9, o = v * OUTS, N = [at[i + 3], at[i + 4], at[i + 5]], own = [at[i + 6], at[i + 7], at[i + 8]], T = across(own, N), U = cross(N, T), O = [at[i] + N[0] * AIR, at[i + 1] + N[1] * AIR, at[i + 2] + N[2] * AIR], px = v % W.w, py = (v / W.w) | 0
       const rot = ((px * 0.7548776662 + py * 0.569840291) % 1) * 2 * Math.PI; let ao = 0, inv = 0, bad = 0, s0 = 0, s1 = 0, l0 = 0, l1 = 0, sw = 1e-6, lw = 1e-6; e.fill(0)
       // a window far off fills a hundredth of what a stone sees: looks all round would find it by luck, in blotches. Such a mouth gets looks of its own, and those that go its way by chance are left out, so that nothing counts twice
       const to = small(O).slice(0, 5)
@@ -85,7 +85,7 @@ if (!isMainThread) {
         const zz = Math.max(z, 0.25); sw += w; s0 += (w * x) / zz; s1 += (w * y) / zz; lw += l; l0 += (l * x) / zz; l1 += (l * y) / zz }
       if (bad / rays > 0.22) { near[v] = -1; continue } // inside other stone: borrows from its neighbours
       const into = [0, 0], L = lamps(O, N, T, U, 4, into); near[v] = rays / inv
-      for (let c = 0; c < CH; c++) out[o + c] = e[c] / rays; out[o + 13] = L; out[o + 14] = 1 - ao / rays; out[o + 15] = s0 / sw; out[o + 16] = s1 / sw; const all = L + lw / rays; out[o + 17] = (into[0] + l0 / rays) / all; out[o + 18] = (into[1] + l1 / rays) / all; const soot = clean(at[i], at[i + 1], at[i + 2]); if (soot < 1) for (let c = 0; c < 14; c++) out[o + c] *= soot
+      for (let c = 0; c < CH; c++) out[o + c] = e[c] / rays; out[o + 13] = L; out[o + 14] = 1 - ao / rays; out[o + 15] = s0 / sw; out[o + 16] = s1 / sw; const all = L + lw / rays; out[o + 17] = (into[0] + l0 / rays) / all; out[o + 18] = (into[1] + l1 / rays) / all; if (T !== own) out.fill(0, o + 15, o + 19); /* no way across, so the light leans no way */ const soot = clean(at[i], at[i + 1], at[i + 2]); if (soot < 1) for (let c = 0; c < 14; c++) out[o + c] *= soot
     } },
     /** A few hundred looks leave a mottle. Neighbours on the same stone facing the same way share, the less the nearer other stone stands. */
     calm(a, b, pass) { const src = buf[pass & 1], dst = buf[1 - (pass & 1)], st = pass + 1, w = W.w, n = at.length / 9, s = new Float64Array(OUTS), K = [1, 0.66, 0.18]

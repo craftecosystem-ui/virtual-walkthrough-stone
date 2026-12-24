@@ -49,8 +49,13 @@ function deepNiche(c, f, m, name, i) {
   // the seat: a lotus on a block
   back.block(c, l - 1.12, y0, l + 1.12, seat - 0.34, 0.5, sandstone, { step: 0.8, rough: 0.006 }); back.block(c, l - 1.02, seat - 0.34, l + 1.02, seat, 0.36, sandstone, { step: 0.8 }); petals(c, back, l - 1.02, l + 1.02, seat - 0.33, seat - 0.02, 0.26, { d: 0.09, at: 0.36, fine: 3 })
   for (const s of [-1, 1]) { pilaster(c, back, l + s * (fw / 2 + 0.17), seat, seat + fh + 0.06, 0.2, 0.16, { kind: i % 3, seed: i + s, soft: true }); pilaster(c, f, m + s * (w + 0.26), 1.1, y1 + 0.1, 0.46, 0.34, { kind: (i + 1) % 3, seed: i * 3 + s, soft: true, deep: true }); bracket(c, f, m + s * (w + 0.26), y1 + 0.12, 0.16, 0.72, 0.5) }
-  run(c, back.round(l - fw / 2 - 0.36, l + fw / 2 + 0.36, 0), worn([[0, seat + fh + 0.04], [0.2, seat + fh + 0.06], [0.2, seat + fh + 0.24], [0.28, seat + fh + 0.29], [0, seat + fh + 0.4]], 0.012, 1), { step: 0.8, rough: 0.005, ends: false, band: { name: 'creeper', y0: seat + fh + 0.07, y1: seat + fh + 0.235, raise: 0 } }); if (seat + fh + 1.0 < y1) kudu(c, back, l, seat + fh + 0.38, 0.4, { seed: i })
+  run(c, back.round(l - fw / 2 - 0.36, l + fw / 2 + 0.36, 0), worn([[0, seat + fh + 0.04], [0.2, seat + fh + 0.06], [0.2, seat + fh + 0.24], [0.28, seat + fh + 0.29], [0, seat + fh + 0.4]], 0.012, 1), { step: 0.8, rough: 0.005, ends: false, band: { name: 'creeper', y0: seat + fh + 0.07, y1: seat + fh + 0.235, raise: 0 } }); if (seat + fh + 1.0 < y1) { kudu(c, back, l, seat + fh + 0.38, 0.4, { seed: i }); hoodEnds(c, back, l, seat + fh + 0.38, 0.4) }
   run(c, f.round(m - w - 0.66, m + w + 0.66, 0), worn([[0, y1 + 0.08], [0.4, y1 + 0.1], [0.4, y1 + 0.5], [0, y1 + 0.52]], 0.018, 1), { step: 0.8, rough: 0.01, ends: false, band: { name: i % 2 ? 'scroll-a' : 'scroll-b', y0: y1 + 0.11, y1: y1 + 0.49, raise: 0 } }); eave(c, f, m - w - 0.9, m + w + 0.9, y1 + 0.98, 1.05, { seed: i, tall: 0.6 }); if (i % 2 === 0) kudu(c, f, m, y1 + 1.0, 0.52, { seed: i + 3 })
+}
+/** The two sawn ends of the hood of a kudu(), which stand open: from under it one looked along inside the hood. */
+function hoodEnds(c, f, q, y, r) {
+  const m = y + r * 0.74, k = Math.min(1, r * 1.6), S = [[1.04, -0.03], [1.03, 0.16], [0.97, 0.2], [0.9, 0.17], [0.88, 0.13], [0.8, 0.13], [0.78, 0.17], [0.72, 0.15], [0.7, -0.03]]
+  for (const s of [-1, 1]) { const a = s > 0 ? -0.76 : Math.PI + 0.76, X = Math.cos(a), Y = Math.sin(a); bent(c, (u, _, __, j) => f.at(q + X * r * S[j][0], m + Y * r * S[j][0], -0.05 + (S[j][1] * k + 0.05) * u), 1, S.length - 1, sandstone, f.at(q + X * r + s * Y * 9, m + Y * r - s * X * 9, 0.05)) }
 }
 /** The great niche: its wall, its vault of ribs and purlins, the arch before it on two giant pilasters. */
 function niche(c) {
@@ -69,6 +74,9 @@ function niche(c) {
     c.patch((_, v, i) => at(i, a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v), T, 1, sandstone, { flip: true, orn: B ? (i, v) => [B.u0 + (len[i] / long) * (B.u1 - B.u0), v ? B.v1 : B.v0, B.k, 1] : null }) }
   for (let k = 1; k < 34; k++) { const i = (k / 34) * T, o = at(i, -0.16, 0.3), p = at(i, 0.2, 0.3), l = Math.hypot(p[1] - o[1], p[2] - o[2]), r = [0, (p[1] - o[1]) / l, (p[2] - o[2]) / l]; brick(c, o, [0.62, 0, 0], r.map((v) => v * 0.15), [0, -r[2] * 0.13, r[1] * 0.13]) }
   const crown = at(T / 2, 1.2, 0); bent(c, (u, v) => { const s = u * 2 - 1, w = 1.7 * (1 - v) ** 1.5 * (1 + 0.35 * Math.sin(v * 7)) + 0.02; return [g.x1 - 1.02 - 0.16 * (1 - s * s) * (1 - v), crown[1] + 1.75 * v, g.zc + s * w] }, 10, 14, sandstone, [60, 20, g.zc]); bent(c, (u, v) => { const s = u * 2 - 1, w = 1.7 * (1 - v) ** 1.5 * (1 + 0.35 * Math.sin(v * 7)) + 0.02; return [g.x1 - 0.7, crown[1] + 1.75 * v, g.zc + s * w] }, 10, 14, sandstone, [99, 20, g.zc])
+  // its edge and its foot: between its front and its back one looked in from below and out again
+  for (const s of [-1, 1]) bent(c, (u, v) => [g.x1 - 1.02 + 0.32 * u, crown[1] + 1.75 * v, g.zc + s * (1.7 * (1 - v) ** 1.5 * (1 + 0.35 * Math.sin(v * 7)) + 0.02)], 1, 14, sandstone, [g.x1 - 0.86, crown[1] + 1, g.zc + s * 60])
+  bent(c, (u, v) => { const s = u * 2 - 1, q = g.x1 - 1.02 - 0.16 * (1 - s * s); return [q + (g.x1 - 0.7 - q) * v, crown[1], g.zc + s * 1.72] }, 10, 1, sandstone, [g.x1 - 0.86, 0, g.zc])
   // the giant pilasters
   const E = new Face([g.x1, zN], [g.x1, zS]), PW = 1.62, D = 1.02; for (const s of [-1, 1]) {
     const q = g.half + s * (g.niche + 0.84), R = E.round(q - PW / 2, q + PW / 2, D, -0.6, 0.12)

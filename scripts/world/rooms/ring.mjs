@@ -6,7 +6,7 @@ import { field, finer, pilaster, shrineNiche, sunk } from '../kit/face.mjs'
 import { floor } from '../kit/floors.mjs'
 import { round, worn } from '../kit/lines.mjs'
 import { bowl, lamp, lotus } from '../kit/pillars.mjs'
-import { azOf, on, rib, RoundWall, strip } from '../kit/ringed.mjs'
+import { behindJambs, azOf, on, rib, RoundWall, strip } from '../kit/ringed.mjs'
 import { SEATED, STANDING_ONES, vine } from '../kit/scans.mjs'
 import { ashlar, paving, sandstone } from '../kit/stone.mjs'
 import { beside } from '../kit/ways.mjs'
@@ -24,7 +24,9 @@ export function carve(Z) {
   const IN = R.r1 - 0.05, ground = outer.pieces.flatMap((f) => { const d = f.door, a = on(R.r1, f.a); if (!d || ![d.a, d.b].some((z) => z === 'nave' || z === 'marble')) return [a]; const b = on(R.r1, f.b), side = Math.sign(a[0] - P.C1[0]), p = (z) => [P.C1[0] + side * Math.sqrt(IN * IN - (z - P.C1[1]) ** 2), z]; return [a, ...[0, 1, 2, 3, 4].map((k) => p(a[1] + ((b[1] - a[1]) * k) / 4))] })
   floor(c, ground, [inner.corners()], 0, paving, 1, true); const fields = coffers(c, inner, R.r1, R.h); floor(c, outer.corners(), [inner.corners(), ...fields], R.h, ashlar, -1)
   // at the foot of each turning stair the plan's floor and this one do not share their edge: a plate a finger under both, or daylight comes up through the gaps
-  for (const s of P.STAIRS.filter((s) => s.a === 'ring')) { const w = (1.7 / R.r0) * (180 / Math.PI); floor(c, [on(R.r0 + 0.08, s.foot - w), on(R.r0 + 0.08, s.foot + w), on(R.r0 - 1.3, s.foot + w), on(R.r0 - 1.3, s.foot - w)], [], -0.01, paving, 1) }
+  for (const s of P.STAIRS.filter((s) => s.a === 'ring')) { const w = (1.7 / R.r0) * (180 / Math.PI); floor(c, [on(R.r0 + 0.7, s.foot - w), on(R.r0 + 0.7, s.foot + w), on(R.r0 - 1.3, s.foot + w), on(R.r0 - 1.3, s.foot - w)], [], -0.01, paving, 1); behindJambs(c, on(R.r0, s.foot), s.foot, 0, STAIR) }
+  // and where a way as high as the Ambulatory opens in the outer wall, the two ceilings meet along lines that are not quite the same: a plate a finger over both, or one looks out through the slit
+  for (const g of outs) if (g.door.h > R.h - 0.01) { const [p, q] = g.span, m = (0.05 / R.r1) * (180 / Math.PI); floor(c, [on(R.r1 - 0.2, p - m), on(R.r1 - 0.2, q + m), on(R.r1 + 0.2, q + m), on(R.r1 + 0.2, p - m)], [], R.h + 0.01, ashlar, -1) }
   dress(c, inner, { y0: 0, y1: R.h, small: SEATED, tall: STANDING_ONES, ends: true }); dress(c, outer, { y0: 0, y1: R.h, small: SEATED, tall: STANDING_ONES, ends: true })
   ribs(c, inner, R.r1, R.h, 0.5); benches(c, 'ring'); P.lampsIn('ring').forEach((l) => (l.reach ? bowl(c, [l.wall[0], l.ledge, l.wall[1]], sandstone) : lamp(c, l)))
   for (const az of P.OPEN_POINTS) if (az % 45 === 0) { const [x, z] = on((R.r0 + R.r1) / 2, az); lotus(c, x, R.h, z, 0.95, sandstone) }

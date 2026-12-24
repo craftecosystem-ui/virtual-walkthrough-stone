@@ -26,6 +26,8 @@ export function skinOf(p, idx, deep = -60) {
 }
 export const G = (1 + Math.sqrt(5)) / 2
 export function frame(n) { const s = Math.abs(n[1]) < 0.95 ? [0, 1, 0] : [1, 0, 0], t = [s[1] * n[2] - s[2] * n[1], s[2] * n[0] - s[0] * n[2], s[0] * n[1] - s[1] * n[0]], l = Math.hypot(...t); t[0] /= l; t[1] /= l; t[2] /= l; return [t, [n[1] * t[2] - n[2] * t[1], n[2] * t[0] - n[0] * t[2], n[0] * t[1] - n[1] * t[0]]] }
+/** The way across at a point: the picture's own; where a whole row runs together in one point (the middle of a flagstone, the crown of a dome) there is none, and any that lies in the stone serves. Without it every look goes straight along the normal: at the bottom of the Cleft, up into the open sky. */
+export const across = (T, N) => (T[0] * T[0] + T[1] * T[1] + T[2] * T[2] > 0.25 ? T : frame(N)[0])
 /** A hanging ring is six flames, not one point inside its own stem. */
 /** How much of a lamp's light arrives this many metres away, beside the square of the way: all of it, unless the lamp is one of many small ones with a `reach`; those fade softly and are at an end there, so that no looks go out to them from half the museum. */
 export const fades = (l, q) => (!l.reach ? 1 : q >= l.reach ? 0 : (1 - (q / l.reach) ** 4) ** 2)

@@ -10,7 +10,7 @@ export const PLATE = 0.45
 /** The board itself, metres: width, height, how deep the field with the letters lies, and the foot of one that stands on the floor, from its middle. */
 export const BOARD = { w: 2 * PLATE, h: 0.28, sunk: 0.008, foot: -1.6 }
 /** Held out past the pilasters of the carved rooms, further where a shrine stands behind it. */
-const PROUD = 0.34, OUT: Record<string, number> = { 'court-ring': 0.62, 'ring-nave': 0.5, 'ring-court': 0.38, 'cleft-ring': 0.22, 'court-sanctum': 0.06, 'sanctum-court': 0.24, 'tower.foot': 0.24, 'ante-colossus': 0.68, 'frieze-stepwell': 0.5, 'quarry-nave': -0.04 }
+const PROUD = 0.34, OUT: Record<string, number> = { 'court-ring': 0.62, 'ring-nave': 0.5, 'ring-court': 0.38, 'cleft-ring': 0.22, 'court-sanctum': 0.06, 'sanctum-court': 0.24, 'tower.foot': 0.24, 'ante-colossus': 0.78, 'frieze-stepwell': 0.5, 'quarry-nave': 0.06, 'dawn-hall': 0.44, 'moon-hall': 0.44, 'ring-cleft': 0.44, 'ledge.head': 0.44 }
 /** Where a room ends in the open air. */
 const OPEN = new Set(['tower.head', 'rim-up.head', 'rim-down.head'])
 const RAISE = 1.6, BESIDE = 0.35
@@ -41,5 +41,5 @@ export const SIGNS: Sign[] = (() => {
     add(`${d.a}-${d.b}`, B.zone, beside(d.a, d.p, u, d.w, y(A, d.p))); add(`${d.b}-${d.a}`, A.zone, beside(d.b, d.q, back, d.w, y(B, d.q)))
   }
   for (const s of LAYOUT.stairs ?? []) for (const [end, here, to, y] of [['foot', s.a, s.b, s.y0], ['head', s.b, s.a, s.y1]] as const) { const w = MUSEUM.spaces.find((q) => q.id === `${s.id}.${end}`)!.out.shape; if (w.k === 'strip') add(`${s.id}.${end}`, ROOM.get(to)!.zone, beside(here, w.q, unit(w.q, w.p), w.w, y)) }
-  return l.map((s) => ({ ...s, proud: OPEN.has(s.id) ? 0.5 : (OUT[s.id] ?? PROUD), ...(OPEN.has(s.id) ? { post: true } : {}) }))
+  return l.map((s) => ({ ...s, proud: OPEN.has(s.id) ? 0.5 : (OUT[s.id] ?? (s.zone === 'cells' ? 0.44 : PROUD)), ...(OPEN.has(s.id) ? { post: true } : {}) }))
 })()

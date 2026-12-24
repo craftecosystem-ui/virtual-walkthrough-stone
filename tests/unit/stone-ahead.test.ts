@@ -25,3 +25,8 @@ test('wherever one is set down, the picture waits only for works that may be fet
   }
   assert.ok(waited > 100); assert.ok(DUE < SIGHT)
 })
+
+test('the craftspeople set out as soon as one turns towards their door, and not when one turns away', async () => {
+  const { bound } = await import('../../src/stone/engine/ahead.ts'), { LAYOUT } = await import('../../src/stone/world/plan.ts'), d = LAYOUT.doors.find((q) => q.a === 'ring' && q.b === 'workshop')!, [x, z] = d.p, [i, k] = [d.q[0] - x, d.q[1] - z], l = Math.hypot(i, k), eye = { x: x - (20 * i) / l, z: z - (20 * k) / l }
+  assert.ok(bound(eye, { x: i, z: k }, 'workshop', LAYOUT.doors)); assert.ok(!bound(eye, { x: -i, z: -k }, 'workshop', LAYOUT.doors)); assert.ok(!bound({ x: 0, z: 118 }, { x: 0, z: -1 }, 'workshop', LAYOUT.doors))
+})
