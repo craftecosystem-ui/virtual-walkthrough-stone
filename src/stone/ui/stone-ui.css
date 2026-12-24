@@ -120,6 +120,7 @@ html:not(:lang(en)) .st-where p { line-height: 1.4; }
 @media (min-width: 900px) { .st-hop { bottom: calc(var(--edge) + var(--safe-b) + 164px); inset-inline-end: calc(var(--edge) + var(--safe-r) + 40px); } }
 /* on a phone they stand in one column: the room's name, without its line while the hints are open, then the hints, then what one stands before */
 @media (max-width: 640px) { .st { --column: max(calc(var(--edge) + var(--safe-t) + 112px), var(--under, 0px)); } .ui-hint { top: var(--column); } .ui-prompt { top: calc(var(--column) + var(--hint-h, 0px)); } .st:has(.ui-hint.is-visible) .st-where__line { display: none; } }
+@media (max-width: 640px) and (max-height: 720px) { .ui-prompt { max-width: calc(100vw - 2 * var(--edge) - var(--safe-l) - var(--safe-r)); } } /* a low window: the whole width, so that a long title ends above the jump */
 @media (pointer: coarse) { .ui-hint .ui-icon-btn { width: 44px; height: 44px; } .ui-map__toggle { min-height: 44px; } }
 
 /* the map */
