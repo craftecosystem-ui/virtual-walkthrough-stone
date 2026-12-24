@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import fs from 'node:fs'
 import { Sight, sightFor, sightOf, stoneName } from '../../src/stone/engine/sight.ts'
-import { awaited, OUTSET, shown } from '../../src/stone/engine/ahead.ts'
+import { awaited, missed, Onward, OUTSET, shown, stands, works } from '../../src/stone/engine/ahead.ts'
 import { SEES, ZONES, type ZoneId } from '../../src/stone/world/plan.ts'
 
 test('what shows from a few steps beside counts too, and a place nobody looked from is not known', () => {
@@ -30,4 +30,19 @@ test('a table that is missing, late, broken or of other stone keeps nobody waiti
   assert.equal(first, undefined); assert.ok(performance.now() - t < 280, 'it was waited for'); assert.equal((await after).stone, stoneName(man))
   for (const z of ZONES) { const w = awaited(undefined, z.arrive[0], z.arrive[1], z.id, SEES); assert.ok(w.includes(z.id)); assert.ok(w.length < ZONES.length, `${z.id} waits for every room`) }
   const cleft = ZONES.find((z) => z.id === 'cleft')!; assert.deepEqual(shown(undefined, cleft, OUTSET, SEES), SEES.cleft); assert.deepEqual(awaited(undefined, cleft.arrive[0], cleft.arrive[1], 'cleft' as ZoneId, SEES), SEES.cleft); assert.ok(SEES.cleft.length <= 6)
+})
+
+test('rooms are fetched by how far one walks until they are missed, round the walls, and nobody waits below for what shows from high above', () => {
+  // a passage of twenty metres from the cleft, a corner, ten more; a wall between its two arms; a gallery forty metres over its beginning
+  const cells: [x: number, z: number, y: number, seen: number][] = []; for (let x = 0; x <= 20; x++) cells.push([x, 0, 0, x < 20 ? 0b0001 : 0b0011]); for (let z = 1; z <= 10; z++) cells.push([20, z, 0, z < 10 ? 0b0010 : 0b0110]); for (let x = 0; x < 4; x++) cells.push([x, 1, 40, 0b1000])
+  const head = Buffer.from(JSON.stringify({ stone: 'x', rooms: ['cleft', 'court', 'hall', 'star'], cells: cells.length })), n = 4 + head.length, b = Buffer.alloc(n + cells.length * 14); b.writeUInt32LE(head.length); head.copy(b, 4)
+  cells.forEach(([x, z, y, seen], k) => { const o = n + k * 14; b.writeInt16LE(x, o); b.writeInt16LE(z, o + 2); b.writeInt16LE(y * 100, o + 4); b.writeUInt32LE(seen, o + 6); b.writeUInt32LE(seen, o + 10) })
+  const s = new Sight(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer), way = new Onward(), soon = way.from(s, 0.5, 0.5, 0)
+  assert.deepEqual([...soon], [['cleft', 0], ['court', 20], ['hall', 29.4]]) // the star shows from the gallery alone, which nobody walks to
+  assert.equal(way.from(s, 2, 0.5, 0), soon); assert.equal(way.from(s, 10.5, 0.5, 0).get('hall'), 19.4)
+  const rank = (id: string, left = 0) => missed(id, 'cleft', soon, () => 0, () => left)
+  assert.ok(rank(stands('cleft'))! < rank(stands('court'))!); assert.ok(rank(stands('court'))! < rank(stands('hall'))!); assert.ok(rank(stands('hall'), 20)! < rank(stands('court'))!, 'what is heavy is begun sooner')
+  assert.equal(rank(stands('star')), undefined); assert.equal(rank('hall'), undefined); assert.equal(missed(works('hall'), 'cleft', new Map(), () => 0), undefined)
+  assert.ok(missed(works('court'), 'cleft', soon, () => 300)! > rank(works('hall'))!, 'works too far to show wait for the stone of all that is met before')
+  const waits = (y?: number) => awaited(s, 1.5, 0.5, 'cleft', SEES, y); assert.deepEqual(waits(0), ['cleft']); assert.ok(waits().includes('star')); assert.ok(waits(40).includes('star'))
 })
