@@ -1,4 +1,5 @@
 /** One room’s stone while it is being carved: points, the way they face, what they are cut from, and the patches they are made of. */
+import { righted, turnedOnes } from '../folds.mjs'
 import { MeshoptSimplifier } from 'meshoptimizer'
 import { fine } from '../pillar.mjs'
 import { add, cross, len, norm } from './vec.mjs'
@@ -22,7 +23,7 @@ export class Chunk {
   pad() { const M = this.map; if (M && !this.laying) while (M.of.length < this.verts) { M.of.push(-1); M.uv.push(0, 0); M.tan.push(0, 0, 0); M.orn.push(0, 0, -1, 1) } }
   /** For check.mjs: which lines of which file made the triangles that follow. */
   trace() { if (globalThis.TRACE_STONE) (this.from ??= []).push([this.i.length, [...new Error().stack.matchAll(/((?:kit|rooms)\/\w+)\.mjs:(\d+)/g)].filter((m) => m[1] !== 'kit/chunk').map((m) => `${m[1]}:${m[2]}`)]) }
-  patch(f, nu, nv, mat, { flip = false, skip = null, flat = false, normal = null, orn = null, thin = 0, keepEdge = true, ring = false } = {}) { // ring: its last column stands on its first, and the light must not show where
+  patch(f, nu, nv, mat, { flip = false, skip = null, flat = false, normal = null, orn = null, thin = 0, keepEdge = true, ring = false, even = false /* a point faces halfway between the two faces it joins, however unequal they are: in a narrow groove nothing is lit as if it were its back */, sound = false /* where thinning leaves a face that looks away from its own points, they are turned to it (folds.mjs) */ } = {}) { // ring: its last column stands on its first, and the light must not show where
     const g = []; this.trace(); this.pad()
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) g.push(f(i / nu, j / nv, i, j))
     const at = (i, j) => g[j * (nu + 1) + i], ch = this.map ? this.chart(at, nu, nv) : null, dir = (i, j) => { const d = add(at(Math.min(nu, i + 1), j), at(Math.max(0, i - 1), j), -1); return len(d) > 1e-6 ? norm(d) : norm(add(at(nu, j), at(0, j), -1)) }
@@ -41,6 +42,7 @@ export class Chunk {
       if (used[k] >= 0) return used[k]
       const i0 = i ? i - 1 : ring ? nu - 1 : 0, i1 = i < nu ? i + 1 : ring ? 1 : nu, a = at(i0, j), b = at(i1, j), c = at(i, Math.max(0, j - 1)), d = at(i, Math.min(nv, j + 1))
       let across = add(b, a, -1), up = add(d, c, -1)
+      if (even) { const o = at(i, j), half = (p, q) => { const x = add(o, p, -1), y = add(q, o, -1), l = len(x), m = len(y), s = l < 1e-6 ? y : m < 1e-6 ? x : add(x.map((v) => v / l), y.map((v) => v / m)); return len(s) > 1e-3 ? s : null }; across = half(a, b) ?? across; up = half(c, d) ?? up }
       if (len(across) < 1e-6) { const q = j ? j - 1 : j + 1; across = add(at(i1, q), at(i0, q), -1) } // where a whole row runs together in one point, it faces as the next row does
       if (len(up) < 1e-6) { const q = i ? i - 1 : i + 1; up = add(at(q, Math.min(nv, j + 1)), at(q, Math.max(0, j - 1)), -1) }
       let n = norm(cross(across, up))
@@ -56,7 +58,7 @@ export class Chunk {
       flip ? this.i.push(a, c, b, a, d, c) : this.i.push(a, b, c, a, c, d)
     }
     if (orn) this.lit(base, first)
-    if (thin) this.thin(base, first, thin, keepEdge)
+    if (thin) this.thin(base, first, thin, keepEdge); if (sound) this.sound(base, first)
   }
   /**
    * Carving is lit by the directions on its sheet, and those need to know how the picture lies on the stone (engine/shaders.ts, gT and gB). The stone tells it, whoever laid it and whatever sign was given:
@@ -76,10 +78,19 @@ export class Chunk {
   /** Leaves out every point of the last patch without which its surface strays no more than `error` metres. */
   thin(base, first, error, keepEdge = true) {
     const n = this.verts - base; if (n < 12) return
-    const [J] = MeshoptSimplifier.simplify(Uint32Array.from(this.i.slice(first), (v) => v - base), Float32Array.from(this.p.slice(base * 3)), 3, 0, error, keepEdge ? ['ErrorAbsolute', 'LockBorder'] : ['ErrorAbsolute'])
+    const all = Uint32Array.from(this.i.slice(first), (v) => v - base), P = Float32Array.from(this.p.slice(base * 3)), [J] = MeshoptSimplifier.simplify(all, P, 3, 0, error, keepEdge ? ['ErrorAbsolute', 'LockBorder'] : ['ErrorAbsolute'])
     const to = new Int32Array(n).fill(-1), M = this.map, cut = (a, w) => { const src = a.slice(base * w); a.length = base * w; return src }, put = (a, src, w, v) => { for (let c = 0; c < w; c++) a.push(src[v * w + c]) }
     const parts = [[this.p, 3], [this.n, 3], [this.m, 1], ...(M ? [[M.of, 1], [M.uv, 2], [M.tan, 3], [M.orn, 4]] : [])].map(([a, w]) => [a, cut(a, w), w]); this.i.length = first; let m = 0
     for (const v of J) { if (to[v] < 0) { to[v] = m++; for (const [a, src, w] of parts) put(a, src, w, v) } this.i.push(base + to[v]) }
+  }
+  /** Points from `base` on that look away from their own faces are turned to them. */
+  sound(base, first) {
+    const N = this.n.slice(base * 3); righted({ p: this.p.slice(base * 3), n: N, i: this.i.slice(first).map((v) => v - base) }); for (let q = 0; q < N.length; q++) this.n[base * 3 + q] = N[q]; this.apart(first)
+  }
+  /** A face that still looks away from its points, from the triangle at `first` on, gets three of its own, which face as it does. */
+  apart(first) {
+    const own = []; turnedOnes({ p: this.p, n: this.n, i: this.i.slice(first) }, (t) => own.push(first + t)); const M = this.map, lists = [[this.p, 3], [this.m, 1], ...(M ? [[M.of, 1], [M.uv, 2], [M.tan, 3], [M.orn, 4]] : [])]
+    for (const t of own) { const [a, b, d] = [0, 1, 2].map((e) => this.p.slice(this.i[t + e] * 3, this.i[t + e] * 3 + 3)), n = norm(cross(add(b, a, -1), add(d, a, -1))); for (let e = 0; e < 3; e++) { const v = this.i[t + e]; for (const [l, w] of lists) for (let q = 0; q < w; q++) l.push(l[v * w + q]); this.n.push(...n); this.i[t + e] = this.verts - 1 } }
   }
   quad(a, b, c, d, mat, flip = false) {
     this.trace(); this.pad()

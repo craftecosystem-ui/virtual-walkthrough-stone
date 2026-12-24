@@ -134,6 +134,13 @@ Rock lerp(Rock a,Rock b,float t){return Rock(mix(a.c,b.c,t),mix(a.h,b.h,t),mix(a
 /** Close to, true size; far off, the same stone read larger, so a cliff is never wallpaper. */
 Rock rockLod(vec3 w,vec3 N,int L,float sc,bool m,float dist){float k=log2(max(dist,1.)/14.)/2.2;float i=floor(max(k,0.)),t=smoothstep(LITE==1?.80:.55,1.,max(k,0.)-i);Rock a=rock(w,N,L,sc*pow(.31,i),m);if(t>0.)a=lerp(a,rock(w,N,L,sc*pow(.31,i+1.),m),t);return a;}
 float broad(vec2 u){return textureLod(uRock,vec3(u,6.),0.).a;}
+uniform sampler2D uMapR;uniform mat4 uShR; // the museum seen from straight above (engine.ts, sunMaps; rain.ts ends its drops by it)
+/** Whether nothing stands over a place: 1 under the open sky, nought under a roof, soft between. */
+float bare(vec3 p){vec4 a=uShR*vec4(p,1.);vec2 q=(a.xy*.5+.5)*vec2(textureSize(uMapR,0))-.5,f=fract(q);ivec2 i=ivec2(floor(q)),m=textureSize(uMapR,0)-1;if(any(lessThan(i,ivec2(0)))||any(greaterThanEqual(i,m)))return 1.;
+vec4 d=step(vec4(a.z*.5+.5-.002),vec4(texelFetch(uMapR,i,0).r,texelFetch(uMapR,i+ivec2(1,0),0).r,texelFetch(uMapR,i+ivec2(0,1),0).r,texelFetch(uMapR,i+1,0).r));return mix(mix(d.x,d.y,f.x),mix(d.z,d.w,f.x),f.y);}
+/** Whether rain comes to a face: straight down before it, or slanting in by 25 degrees with nothing in its way. Sky seen through a door or a window brings none. */
+float rained(vec3 w,vec3 n){float up=abs(n.y),side=length(n.xz),t=240./float(textureSize(uMapR,0).x);if(up>.8)return n.y<0.?0.:bare(w);vec2 h=n.xz/max(side,1e-3);w.xz+=h*(.12+1.5*t);float r=bare(w);if(r>.99)return r;
+float k=1.;for(int i=0;i<4&&k>0.;i++){float s=i==0?.45:i==1?1.1:i==2?2.4:5.;k=min(k,bare(w+vec3(h.x*s,s*2.14,h.y*s)));}return max(r,k);}
 /** One mountain, one stone: red-brown beds inside; outside what sun and rain made of them, paler and greyer on top, varnish running dark down the faces, sand where it is hollow. d: the grain of the scan about 1; st: how upright; r: how much of the old crust is left (scripts/world/kit/skin.mjs, rind). */
 vec3 crusted(vec3 inner,float d,float st,float r,float ao,vec2 wall){
 float band=broad(vec2(vW.y*.031,.5+vW.y*.0047+vW.x*.00003)),b2=broad(vec2(vW.y*.0071,.2+vW.z*.00005));vec3 bed=mix(vec3(.265,.112,.060),vec3(.43,.215,.125),smoothstep(.35,.72,band))*(.74+.5*b2);
@@ -223,7 +230,7 @@ A*=(old6?.70+.56*id:mix(1.,.74+.46*id,.8))*mix(vec3(1.),mix(vec3(1.07,.96,.90),v
 if(M==2||M==4)A*=.75+.5*m1;
 if(!sheets&&M==2&&star<${f(STAR.r + 0.3)}&&vW.y>5.)A=vec3(.030,.062,.20)*(.55+.9*R.h)*(.7+.6*m2); // the Star Chamber's sky, in lapis
 if(M<3||M==6||M==7||M==12){ // rain has run down these walls for centuries
-float ex=star<${f(STAR.r + 0.3)}||reliefs?0.:smoothstep(.02,.22,open)*smoothstep(.55,.15,abs(N.y));if(ex>0.){float s=broad(vec2(wall.x*.21,wall.y*.012+.3)),s2=broad(vec2(wall.x*.63,wall.y*.02));A*=mix(vec3(1.),vec3(.42,.42,.44),ex*smoothstep(.46,.76,s*.7+s2*.35)*.85);}
+float ex=star<${f(STAR.r + 0.3)}||reliefs?0.:smoothstep(.02,.22,open)*smoothstep(.55,.15,abs(N.y));if(ex>0.){float s=broad(vec2(wall.x*.21,wall.y*.012+.3)),s2=broad(vec2(wall.x*.63,wall.y*.02));ex*=smoothstep(.46,.76,s*.7+s2*.35);if(ex>.01)A*=mix(vec3(1.),vec3(.42,.42,.44),ex*rained(vW,gN)*.85);}
 A=mix(A,A*.5+vec3(.115,.088,.062)*.6,smoothstep(.75,1.,N.y)*.35);A*=mix(mapped?.92:.70,1.,smoothstep(.15,.75,pAO));}}
 if(vRind>.004&&(M==0||M==12)){float d=clamp(pow(dot(R.c,vec3(.3,.55,.15))/.12,.85),.35,1.9);A=crusted(A,d*mix(.8,1.,pAO),smoothstep(.86,.62,N.y),smoothstep(.12,.88,vRind+(R.h-.5)*.45),pAO,wall);} // a wall under the open sky, near its upper edge
 #if SHEETS
@@ -270,8 +277,8 @@ cut=1.;cutN=(t*n.x+vec3(0.,1.,0.)*n.y)/max(.3,sqrt(max(0.,1.-dot(n,n))));A*=mix(
 // the gallery is lit from the slot in its roof: what turns up and outward catches it, and what lies deeper than its surroundings loses it
 vec3 pn=normalize(N+cutN),pl=normalize(vec3(N.x*.60,.80,N.z*.60));float deep=s.b-textureLod(uPanel,at,5.).b;R.ao*=clamp(mix(1.,max(dot(pn,pl),0.)/.60,.85),.22,1.75)*clamp(1.+deep*4.5,.35,1.3);}}
 if(gilt>0.){float g=smoothstep(.50,.66,broad(vW.xy*.31+vW.zy*.23)*.6+R.h*.45);A=mix(A,vec3(.30,.19,.075)*(.7+.5*R.h),g*.55);R.r=mix(R.r,.42,g*.6);}
-bool old=!sheets&&M==3&&open>.02&&vW.y>20.;if(old){float s=broad(vec2(vW.x+vW.z,vW.y*.16)*.17),d=broad(vW.xz*.09+vW.y*.05);A*=mix(vec3(.80,.77,.71),vec3(.34,.33,.31),clamp(smoothstep(.42,.74,s*.7+d*.4)*(1.25-.5*N.y),0.,1.));} // old marble under open sky is never white
-if(sheets&&M==3&&N.y>.7){float yard=smoothstep(.22,.40,open);if(yard>0.)A*=mix(vec3(1.),mix(vec3(.74,.70,.63),vec3(.47,.44,.385),smoothstep(.42,.70,broad(vW.xz*.043)*.6+broad(vW.xz*.21)*.4)),yard);} // nor is a floor of it in a courtyard: rain, dust and feet have been over it
+bool old=!sheets&&M==3&&open>.02&&vW.y>20.&&rained(vW,gN)>.5;if(old){float s=broad(vec2(vW.x+vW.z,vW.y*.16)*.17),d=broad(vW.xz*.09+vW.y*.05);A*=mix(vec3(.80,.77,.71),vec3(.34,.33,.31),clamp(smoothstep(.42,.74,s*.7+d*.4)*(1.25-.5*N.y),0.,1.));} // old marble under open sky is never white
+if(sheets&&M==3&&N.y>.7){float yard=smoothstep(.22,.40,open);if(yard>0.)yard*=rained(vW,gN);if(yard>0.)A*=mix(vec3(1.),mix(vec3(.74,.70,.63),vec3(.47,.44,.385),smoothstep(.42,.70,broad(vW.xz*.043)*.6+broad(vW.xz*.21)*.4)),yard);} // nor is a floor of it in a courtyard: rain, dust and feet have been over it
 float rough=clamp(R.r,.05,1.);
 if(old)rough=.85;else if(M==3)rough=mix(.34,.55,m1)*(.7+.6*R.r);else if(M==8||M==5)rough=.09+.16*m1+.10*R.r;else if(M==4)rough=clamp(R.r*.8,.2,1.);else if(M==9)rough=.30+.25*R.h+.2*m1;
 // the middle of the market street, rubbed smooth by those who walk it
@@ -280,7 +287,7 @@ if(M==4&&gN.y>.7&&inNave(vW)){float way=smoothstep(2.6,1.,abs(vW.z-(${f(NAVE.zc)
 if(M==1&&gN.y>.9&&vW.y>-.03&&vW.y<.01){vec2 q=vW.xz-vec2(${QUARRY.c.map(f).join()});float out_=dot(q,vec2(${QUARRY.out.map(f).join()})),off=abs(dot(q,vec2(${QUARRY.side.map(f).join()})));if(out_>${f(SIDE.x0 - 0.7)}&&out_<91.&&off<10.5)A*=mix(1.14,.74,smoothstep(3.,1.1,off+1.2*broad(vW.xz*.31)-.6))*(.86+.28*broad(vW.xz*.9));} // the Workshop's floor: dark where people walk, pale with dust beside it
 if(M==1&&gN.y>.72&&vW.y>${f(RIM.y + 0.35)}&&vW.y<${f(RIM.y + 1.2)})rough=mix(rough,min(rough,.44),smoothstep(.72,.95,gN.y)*smoothstep(.30,.62,broad(vW.xz*.8))); // the terrace's coping, where every hand lies: rubbed to a dull shine, here more, there less
 if(inlaid)rough=mix(mix(.34,.55,m1)*(.7+.6*R.r),mix(.13+.08*R.h,.26,leaf),gem); // the stones take a higher polish than the marble
-float wet=wetness(vW),foot=splashed(vW);if(M==11)wet=uRain*.45;else if(uRain>.0)wet=max(wet,uRain*smoothstep(.22,.6,open)*(.3+.7*max(gN.y,0.)));if(wet>0.){wet=max(wet*(.55+.45*broad(vW.xz*.05)),foot);A*=mix(1.,.45,wet);rough=mix(rough,mix(.14,.07,foot*max(gN.y,0.)),wet*.9);relief*=1.-.5*wet;}
+float wet=wetness(vW),foot=splashed(vW);if(M==11)wet=uRain*.45;else if(uRain>.0){float k=uRain*smoothstep(.22,.6,open)*(.3+.7*max(gN.y,0.));if(k>wet)wet=max(wet,k*(M==10?1.:rained(vW,gN)));}if(wet>0.){wet=max(wet*(.55+.45*broad(vW.xz*.05)),foot);A*=mix(1.,.45,wet);rough=mix(rough,mix(.14,.07,foot*max(gN.y,0.)),wet*.9);relief*=1.-.5*wet;}
 float th=tide(vW);if(th<2.){float ra=(R.h-.5)*.12,line=smoothstep(1.02,1.12,th+ra)*smoothstep(1.44,1.30,th-ra)*(.45+.55*broad(wall*.13)); // what the water leaves behind: a pale line, and moss under it
 A=mix(A,vec3(.42,.39,.33),line*.5);float moss=smoothstep(.47,.60,broad(wall*.09+.4)*.65+(1.-R.h)*.35)*smoothstep(1.0,.7,th+ra)*smoothstep(-3.,-.4,th);A=mix(A,vec3(.030,.044,.014)*(.6+.9*R.h),moss*.7);rough=mix(rough,.7,moss*.7);}
 float grit=mapped?1.-.6*smoothstep(.003,.009,fw):1.; // where a pixel is wider than the stone's grit, the grit would only crawl as the head turns: it lies lower there, the carving stays

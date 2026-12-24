@@ -95,7 +95,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
 
   // the language: a link's wins, then the one chosen before; the words arrive a moment later
   useEffect(() => { const l = langInLink(); if (l && l !== getPrefs().lang) setPrefs({ lang: l }) }, [])
-  useEffect(() => onMoment((m) => { if (m.k === 'noway') toast(tr().t(m.nearer ? 'way.nearest' : 'way.none'), 4200) }), [])
+  useEffect(() => onMoment((m) => { if (m.k === 'noway') toast(tr().t(m.nearer ? 'way.nearest' : 'way.none'), 4200); if (m.k === 'looking') toast(tr().t('way.looking'), 2600) }), [])
   useEffect(() => { let on = true; void speakIn(prefs.lang).then((ok) => { if (on && !ok) setPrefs({ lang: tr().lang }) }); return () => { on = false } }, [prefs.lang])
   useEffect(() => { host.current?.querySelector('canvas')?.setAttribute('aria-label', t('canvas.label')) }, [t, trouble, tier, round])
   useEffect(() => { if (!hush && !shots) void openDesk() }, [hush, shots])

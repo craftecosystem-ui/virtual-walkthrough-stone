@@ -26,13 +26,23 @@ TILE[65] = [1.7, 1.36, 'beasts.py']; TILE[67] = [1.8, 1.04, 'beasts.py']; TILE[6
 TILE[42] = [2.85, 2.86, 'scroll.py'] // six plants, three beside one another in each half
 // scans.py again: two sheets of the great court's floor, slabs of all sizes fitted into one another, and the walls of the Upper Walk, dressed blow by blow
 TILE[38] = [6.4, 6.4, 'scans.py']; TILE[39] = [6.4, 6.4, 'scans.py']; TILE[40] = [6.4, 6.4, 'scans.py']
+// leaves.py: the creepers in the sunk fields of the Sanctum, two fields on each
+TILE[70] = [1.6, 2.4, 'leaves.py']; TILE[71] = [1.6, 2.4, 'leaves.py']
+// the pond at night, for the Court of the Moon: five sheets of three upright fields, two of six broad ones
+for (let k = 50; k < 57; k++) TILE[k] = k < 55 ? [2.82, 3.4, 'pond.py'] : [2.94, 2.85, 'pond.py']
+// the creeper beside the great stair of the Descent, two bands
+TILE[49] = [1.6, 0.8, 'stair.py']
+// creepers that climb posts and pilasters: two broad ones, four narrow ones
+TILE[75] = [0.96, 1.6, 'climb.py']; TILE[76] = [0.8, 1.6, 'climb.py']; TILE[77] = [2.4, 2.4, 'hewn.py'] // and a face of rock in rows of the pick
 /** In place of a sheet: a slab laid by itself, and the marks of the tools (shaders.ts says what the place on it means then). */
 export const SLAB = 1000, MARKS = 1001
+/** The newest processors reckon a sine by another way, which differs in the last place; one sheet in some thousand points then differs too, and the stone raised by it is other stone. All reckon the old way. */
+export const ALIKE = { ...process.env, NPY_DISABLE_CPU_FEATURES: 'X86_V4 AVX512F AVX512CD AVX512_SKX AVX512_CLX AVX512_CNL AVX512_ICL AVX512_SPR', OPENBLAS_CORETYPE: 'Haswell' }
 /** Draws those of these sheets that are not there yet: python <script> <folder> 1024 <numbers>. For whoever needs their heights or their pictures. With `BARE_STONE` set nothing is drawn and what is not there is flat: for checks of the stone's large faces. */
 export function drawn(list) {
   if (globalThis.BARE_STONE) return
   const by = new Map(); for (const k of list) if (!['png', 'u16'].every((e) => fs.existsSync(path.join(RELIEFS, `relief-${k}.${e}`)))) { const f = TILE[k][2] ?? 'relief.py'; by.set(f, [...(by.get(f) ?? []), k]) }
-  fs.mkdirSync(RELIEFS, { recursive: true }); for (const [f, ks] of by) execFileSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(import.meta.dirname, f), RELIEFS, '1024', ks.join()], { stdio: 'inherit' })
+  fs.mkdirSync(RELIEFS, { recursive: true }); for (const [f, ks] of by) execFileSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(import.meta.dirname, f), RELIEFS, '1024', ks.join()], { stdio: 'inherit', env: ALIKE })
 }
 const LOW = -0.12, HIGH = 0.06, N = 512, sheets = new Map()
 /** Metres the stone stands proud at a place of a sheet (u to the right, v up, 0..1), averaged over r metres either way, so that a mesh is only asked for what its points can follow. */

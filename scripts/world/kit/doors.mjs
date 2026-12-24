@@ -5,8 +5,29 @@ import { figure, heightOf, vine } from './scans.mjs'
 import { sandstone } from './stone.mjs'
 import { hash } from './vec.mjs'
 
+/**
+ * The same horseshoe for a place where one stands an arm's length from it: a fringe of small leaves round the arch, a string of beads in its hollow, feet that roll outward, a ribbed
+ * leaf for a crest, and in the middle a lotus of three rings of petals that lie over one another, or a figure from a scan.
+ */
+function fineKudu(c, f, q, y, r, { mat, name, seed }) {
+  const m = y + r * 0.74, lift = Math.min(1, r * 1.6), A = (u) => -0.76 + (Math.PI + 1.52) * u, at = (d, a, e) => f.at(q + Math.cos(a) * d, m + Math.sin(a) * d, e), beads = 27, n = beads * 6, leaves = 19
+  const S = [[1.05, -0.03], [1.05, 0.1], [1.035, 0.145], [1.005, 0.172], [0.975, 0.18], [0.955, 0.172], [0.945, 0.15], [0.93, 0.135], [0.905, 0.13], [0.885, 0.13], [0.865, 0.13], [0.845, 0.13], [0.825, 0.13], [0.805, 0.132], [0.79, 0.148], [0.77, 0.16], [0.745, 0.158], [0.725, 0.142], [0.715, 0.115], [0.7, -0.03]]
+  c.patch((u, _, __, k) => { const [d, e] = S[k], w = (u * beads) % 1, x = (w - 0.5) * 2, b = (d - 0.865) / 0.043, dome = Math.max(0, 1 - x * x * 1.15 - b * b), leaf = k < 5 ? 0.05 * Math.sqrt(Math.abs(Math.sin(u * leaves * Math.PI))) * (1 - k / 5) : 0; return at(r * (d + leaf), A(u), (e + 0.042 * Math.sqrt(dome) * (k > 7 && k < 14 ? 1 : 0)) * lift) }, n, S.length - 1, mat, { thin: 0.0012, even: true, sound: true })
+  // the feet: a scroll cut into a round boss, two turns from its rim to its eye
+  for (const s of [-1, 1]) { const a = A(s > 0 ? 0 : 1), cx = q + Math.cos(a) * r * 0.94 + s * r * 0.13, cy = m + Math.sin(a) * r * 0.9; c.patch((u, v) => { const t = 2 * Math.PI * u, w = ((v * 2.1 - s * u + 2) % 1 + 1) % 1, ridge = Math.sin(Math.PI * w) ** 0.6; return f.at(cx + Math.cos(t) * r * 0.27 * v, cy + Math.sin(t) * r * 0.27 * v, v === 1 ? -0.02 : (v < 0.16 ? 0.215 : v > 0.93 ? 0.13 : 0.135 + 0.055 * ridge + 0.02 * (1 - v)) * lift) }, 60, 30, mat, { flip: true, thin: 0.0012, even: true, sound: true }) }
+  c.patch((u, v) => at(r * 0.76 * v, 2 * Math.PI * u, 0.004), 48, 1, mat, { flip: true })
+  if (name) { const { w: W, h: H } = heightOf(name), h = r * 1.12, w = Math.min(r * 1.06, (h * W) / H); figure(c, name, f.at(q, m - r * 0.56, 0.01), f.R, f.F, w, mat, { fine: 0.014, error: 0.0022 }) }
+  else {
+    for (const [N, R, d, turn] of [[16, 0.67, 0.018, 0], [16, 0.51, 0.042, 0.5], [8, 0.35, 0.066, 0]]) c.patch((u, v) => { const a = 2 * Math.PI * u, g = Math.abs((((u * N + turn) % 1) + 1) % 1 - 0.5) * 2 /* 0 on a petal's rib, 1 between two */, out = 1 - 0.2 * g ** 2.4, e = v * v * (3 - 2 * v); return at(r * R * out * v, a, r * 3 * (d + (v > 0.99 ? -0.022 : 0.022 * Math.sin(Math.PI * Math.min(1, 0.25 + 0.65 * e)) * (1 - 0.75 * g ** 3) + 0.006 * Math.max(0, 1 - g * 6)))) }, N * 8, 9, mat, { flip: true, thin: 0.0011 })
+    const seeds = 9; c.patch((u, v) => { const a = 2 * Math.PI * u, g = Math.abs(((u * seeds) % 1) - 0.5) * 2, k = Math.max(0, 1 - g * g * 1.4 - ((v - 0.62) / 0.24) ** 2); return at(r * 0.17 * v, a, r * 3 * (v > 0.99 ? 0.06 : 0.094 - 0.008 * v ** 3 + 0.012 * Math.sqrt(k))) }, seeds * 8, 12, mat, { flip: true, thin: 0.0008 })
+  }
+  // the crest: a leaf with a rib and five lobes
+  c.patch((u, v) => { const x = (u - 0.5) * 2, lobe = 1 - 0.2 * (1 - Math.abs(Math.sin(u * 5 * Math.PI)) ** 0.7) * v, top = (0.46 + 0.05 * hash(seed)) * (0.75 * Math.sqrt(Math.max(0, 1 - x * x)) + 0.25 * (1 - Math.abs(x)) ** 2) * lobe; const edge = u === 0 || u === 1 || v === 1; return at(r * (1 + top * v), Math.PI / 2 - 0.31 * x * (1 + 0.25 * Math.sin(Math.PI * v)), edge ? -0.01 : (0.135 - 0.05 * v + 0.022 * Math.exp(-((x / 0.12) ** 2)) + 0.014 * -Math.cos(u * 10 * Math.PI) * v * (1 - v) * 4) * lift) }, 40, 9, mat, { thin: 0.0012, even: true, sound: true })
+  return m + r * 1.44
+}
 /** A horseshoe window of a cave front, standing on height y: a ribbed hood, somebody or an open lotus in it, a leaf on its crown. Returns how high it reaches. */
-export function kudu(c, f, q, y, r, { mat = sandstone, name = null, near = true, seed = 1 } = {}) {
+export function kudu(c, f, q, y, r, { mat = sandstone, name = null, near = true, seed = 1, rich = false } = {}) {
+  if (rich) return fineKudu(c, f, q, y, r, { mat, name, seed })
   const m = y + r * 0.74, n = near ? 26 : 12, A = (u) => -0.76 + (Math.PI + 1.52) * u, p = (d, a, e) => f.at(q + Math.cos(a) * d, m + Math.sin(a) * d, e), S = [[1.04, -0.03], [1.03, 0.16], [0.97, 0.2], [0.9, 0.17], [0.88, 0.13], [0.8, 0.13], [0.78, 0.17], [0.72, 0.15], [0.7, -0.03]]
   c.patch((u, _, __, k) => p(r * S[k][0], A(u), S[k][1] * Math.min(1, r * 1.6)), n, S.length - 1, mat)
   for (const s of [-1, 1]) c.patch((u, v) => { const a = A(s > 0 ? 0 : 1), x = Math.cos(a) * r, w = r * 0.42 * u; return f.at(q + x * 0.86 + s * w * (1 - 0.3 * v), m + Math.sin(a) * r * 0.86 - r * 0.02 + r * 0.26 * v * (1 - u * u * 0.6), 0.13 - 0.05 * u) }, 4, 3, mat, { flip: s < 0 }) // its feet curl outward

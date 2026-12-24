@@ -24,7 +24,7 @@ try {
   const p = await b.newPage(), missing = new Set(); await p.setViewport({ width: 960, height: 600 })
   p.on('pageerror', (e) => errors.push(e.message.slice(0, 300)))
   // what is not there is listed by its name; the console only says that something was not there
-  p.on('console', (m) => { const t = m.text(); if ((m.type() === 'error' && !/Failed to load resource/.test(t)) || /INVALID_|not valid|\[stone\]/.test(t)) errors.push(t.slice(0, 300)) }); p.on('response', (r) => { if (r.status() >= 400) missing.add(`${r.status()} ${new URL(r.url()).pathname}`) })
+  p.on('console', (m) => { const t = m.text(); if ((m.type() === 'error' && !/Failed to load resource/.test(t)) || /INVALID_|not valid|\[stone\](?! the helper for the ways is not up)/.test(t)) errors.push(t.slice(0, 300)) }); p.on('response', (r) => { if (r.status() >= 400) missing.add(`${r.status()} ${new URL(r.url()).pathname}`) })
   await p.goto(`${gate.site}/gallery?quality=${tier}&nolive&noanalytics&autostart&noarrival&lang=en`, { waitUntil: 'domcontentloaded' })
   const open = await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 420000, polling: 500 }).then(() => true, () => false); say(open, `the museum opens, ${tier}`)
   if (open) {

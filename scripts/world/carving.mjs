@@ -38,7 +38,7 @@ async function write() {
   const Z = build(plainOnes()), name = (zone) => ({ terrain: 'rim', pillars: 'hall' })[zone] ?? zone.replace('+', '')
   for (const [zone, c] of Object.entries(Z)) if (c?.map) look(c, name(zone))
   for (const room of P.ZONES.map((z) => z.id)) for (const r of repeatsOf(Z, room)) { const c = await r.make({ col: 0.3, row: 0.4, error: 0.01, carve: false }); look(c, room, c.orn, 3, c.orn.length / 3) }
-  P.RELIEFS.forEach((work, k) => put(work, `panel ${k + 1}`, 'frieze')); put('gandhara-buddha', 'the figure', 'colossus')
+  P.RELIEFS.forEach((work, k) => put(work, `panel ${k + 1}`, 'frieze')); put('gandhara-buddha', 'the figure', 'colossus'); put('column-base', 'dancer', 'workshop') // the dancer is cut free by herself, on no sheet (kit/dancer.mjs)
   const lost = cutScans().filter((id) => !out[id]); if (lost.length) throw new Error(`cut from, and on no wall: ${lost}`)
   const sorted = Object.fromEntries(Object.keys(out).sort().map((k) => [k, { ...out[k], pieces: out[k].pieces.sort(), rooms: out[k].rooms.sort() }]))
   fs.writeFileSync(path.join(here, '../../src/stone/world/carving.json'), JSON.stringify(sorted, null, 1) + '\n'); for (const [k, o] of Object.entries(sorted)) console.log(k, o.license, o.pieces.join(), '|', o.rooms.join())

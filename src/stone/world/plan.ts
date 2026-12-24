@@ -209,6 +209,8 @@ export const LAMPS: Lamp[] = [
   { p: [2.35, 1.6, M.z - 0.9], power: 11 }, { p: [-2.3, 0.55, M.z - 0.9], power: 8 }, // low, one before each of the two lords: light from beside and below brings their relief out, and still reaches the lotus overhead
   ...[-29.1, -20.4, 22.7, 26.9].map((x) => ({ p: [x, 2.6, 24.1] as Vec3, power: 12 })), // before the map wall and the partners' slab
   ...[-1, 1].flatMap((s) => [10.9, 25.7, s < 0 ? 40.5 : 39.85].map((x) => ({ p: [NAVE.x0 + x, 3.2, NAVE.zc + s * 6.6] as Vec3, power: 11, wall: [NAVE.x0 + x, NAVE.zc + s * (NAVE.half - 0.16)] as Pt }))), // on arms from the half pillars of the aisles, clear of every work
+  // on the ledge at the foot of the Nave's vault, whose stone would else lie in the dark; set down by hand, no two alike
+  ...[-1, 1].flatMap((s) => Array.from({ length: 10 }, (_, k): Lamp => { const a = Math.sin(k * 2.3 + s * 1.9), b = Math.sin(k * 3.7 + s * 0.8); return { p: [56.4 + 4.4 * k + 0.55 * a, 10.33 + 0.02 * b, NAVE.zc + s * (4.225 + 0.012 * a)], power: 5.5 + 1.7 * b, ledge: 10.12 } })),
   { p: [NAVE.x1 - 7.5, 5.6, NAVE.zc], power: 18, hang: 14.4 },
   ...[257, 273, 289].map((az) => ({ p: high(on1(62, az), 5.6), power: 22, hang: 10 })),
   { p: [MARBLE.domeX, 8.2, MARBLE.domeZ], power: 40, hang: 16.4 },

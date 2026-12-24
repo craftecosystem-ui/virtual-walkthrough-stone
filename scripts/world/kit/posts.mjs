@@ -1,6 +1,6 @@
 /** Free-standing posts of the cloister and the halls: a moulded foot, a shaft that goes from square to eight sides to round in more than one way, and a bracket capital that carries flat beams. */
-import { bracket, Face, sunk } from './face.mjs'
-import { vine } from './scans.mjs'
+import { bracket, Face, sunk, wear } from './face.mjs'
+import { climb, vine } from './scans.mjs'
 import { limestone } from './stone.mjs'
 import { hash } from './vec.mjs'
 
@@ -24,13 +24,16 @@ const TURNS = (() => { const o = []; for (let q = 0; q < 4; q++) for (const d of
  * x, z: its axis; y0 to y1: from the floor to under the beam; r: half the width of the shaft; turn: the way one side faces, radians sunwise from north. arms: how far the brackets reach
  * along the beam (to the sides of that way) and across it; strips: the carving on a square shaft.
  */
-export function post(c, x, z, y0, y1, r, turn, kind, { seed = 1, mat = limestone, arms = [1.05, 0.55], cap = 0.72, error = 0.006, strips = true } = {}) {
+export function post(c, x, z, y0, y1, r, turn, kind, { seed = 1, mat = limestone, arms = [1.05, 0.55], cap = 0.72, error = 0.006, strips = true, deep = 0 /* its creepers and dancers carved into the stone, for a post that people stand beside */ } = {}) {
   const K = KINDS[kind % KINDS.length], h = y1 - y0 - cap, F = [Math.sin(turn), -Math.cos(turn)], R = [Math.cos(turn), Math.sin(turn)], n = TURNS.length - 1, lean = 0.004 * (hash(seed) - 0.5)
   // every bend twice: a hair before and after it, so that light breaks there and not over half a metre
   const rows = []; for (let j = 0; j < K.length; j++) { const [t, w, f] = K[j], was = K[j - 1], next = K[j + 1]; if (was && (t - was[0]) * h > 0.12) rows.push([t * h - 0.035, w + (was[1] - w) * (0.035 / ((t - was[0]) * h)), was[2]]); rows.push([t * h, w, f]); if (next && (next[0] - t) * h > 0.12) { rows.push([t * h + 0.035, w + (next[1] - w) * (0.035 / ((next[0] - t) * h)), next[2] === f ? f : next[2]]) } }
-  c.patch((_, __, i, j) => { const a = TURNS[i], [y, w, f] = rows[j], chip = y < 2.2 ? 0.006 * (hash(Math.floor(y * 9) * 13 + (i % n) * 7 + seed) - 0.6) : 0, d = r * w * form(f, a) + chip, s = Math.sin(a) * d, t = Math.cos(a) * d; return [x + R[0] * s + F[0] * t + lean * y, y0 + y, z + R[1] * s + F[1] * t] }, n, rows.length - 1, mat, { thin: error, flip: true })
+  // one that people stand beside is no ruler: its arrises wander, a chip is gone here and there, and where hands have been they are rubbed round
+  if (deep) for (let j = rows.length - 1; j > 0; j--) { const [a, u, f] = rows[j - 1], [b, v, g] = rows[j], m = b < 3.4 && f === 4 && g === 4 ? Math.floor((b - a) / 0.055) : 0; for (let k = m - 1; k > 0; k--) rows.splice(j, 0, [a + ((b - a) * k) / m, u + ((v - u) * k) / m, f]) }
+  const old = (y, i) => { const q = i % 12, e = q === 0 || q === 1 || q === 11 ? 1 : q === 2 || q === 10 ? 0.35 : 0; return deep && e && y < 3.4 ? -e * wear(y, Math.round(i / 12) % 4 + seed * 4) : 0 }
+  c.patch((_, __, i, j) => { const a = TURNS[i], [y, w, f] = rows[j], chip = old(y, i) + y < 2.2 ? 0.006 * (hash(Math.floor(y * 9) * 13 + (i % n) * 7 + seed) - 0.6) : 0, d = r * w * form(f, a) + chip, s = Math.sin(a) * d, t = Math.cos(a) * d; return [x + R[0] * s + F[0] * t + lean * y, y0 + y, z + R[1] * s + F[1] * t] }, n, rows.length - 1, mat, { thin: deep ? 0.0015 : error, flip: true })
   const face = (k, w) => { const a = turn + k * 2 * Q, f = [Math.sin(a), -Math.cos(a)], u = [f[1], -f[0]], m = [x + f[0] * w, z + f[1] * w]; return new Face([m[0] + u[0] * -r, m[1] + u[1] * -r].map((v) => v), [m[0] + u[0] * r, m[1] + u[1] * r]) }
-  if (strips) { const [lo, hi, w] = [[0.14, 0.45, 0.985], null, [0.145, 0.585, 1], null][kind % 4] ?? []; if (hi) for (let k = 0; k < 4; k++) { const f = face(k, r * w); vine(c, f, r, y0 + lo * h, y0 + hi * h, r * 1.3, 0.012, ['dancers', 'vine-a', 'dancers', 'vine-b'][(k + seed) % 4], mat, hash(seed * 5 + k)); sunk(c, f, r * 0.35, y0 + lo * h, r * 1.65, y0 + hi * h, 0, mat, { w: r * 0.09, out: r * 0.1 }) } }
+  if (strips) { const [lo, hi, w] = [[0.14, 0.45, 0.985], null, [0.145, 0.585, 1], null][kind % 4] ?? []; if (hi) for (let k = 0; k < 4; k++) { const f = face(k, r * w); if (deep) climb(c, f, r, y0 + lo * h, y0 + hi * h, r * 1.3, 0.009 /* clear of the shaft, which is stouter at its foot */, mat, { seed: seed * 7 + k / 2 }); else vine(c, f, r, y0 + lo * h, y0 + hi * h, r * 1.3, 0.012, ['dancers', 'vine-a', 'dancers', 'vine-b'][(k + seed) % 4], mat, hash(seed * 5 + k)); sunk(c, f, r * 0.35, y0 + lo * h, r * 1.65, y0 + hi * h, 0, mat, { w: r * 0.09, out: r * 0.1, old: deep ? { y0, seed: seed * 4 + k } : null }) } }
   // four arms of rolled stone from one block
   const b = r * 1.18, y2 = y1 - cap; for (let k = 0; k < 4; k++) { const f = face(k, b); bracket(c, f, r, y1, r * 0.92, arms[k % 2 ? 0 : 1], cap, { mat }); c.quad(f.at(r - b, y2, 0), f.at(r + b, y2, 0), f.at(r + b, y1, 0), f.at(r - b, y1, 0), mat) }
 }

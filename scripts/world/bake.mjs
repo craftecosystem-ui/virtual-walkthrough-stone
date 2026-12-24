@@ -25,8 +25,11 @@ const OUT = path.resolve(import.meta.dirname, '../../public/world')
 const argv = process.argv.slice(2), arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? Number(argv[i + 1]) : d }
 const DRAFT = argv.includes('--draft')
 
+/** The corners go to threads and machines by turns, a strip each, so that all have as much to do: lane [k, of] gets every of-th strip from the k-th on. */
+const STRIP = 2048, strips = function* (start, end, [k, of]) { for (let a = start + k * STRIP; a < end; a += of * STRIP) yield [a, Math.min(end, a + STRIP)] }
+
 if (!isMainThread) {
-  const { pos, nor, idx, rays, start, end, hit, dir, slots, lidx, land, tidx, own, first, faces } = workerData
+  const { pos, nor, idx, rays, start, end, hit, dir, slots, lidx, land, tidx, own, first, faces, lane } = workerData
   const bvh = bvhOf(new Float32Array(pos), new Uint32Array(idx)), p = new Float32Array(pos), n = new Float32Array(nor), H = new Int32Array(hit), D = new Float32Array(dir), I = new Uint32Array(idx)
   const under = beneath(skinOf(new Float32Array(pos), new Uint32Array(tidx))) // the skin's own points stand on it, not beneath
   const lb = bvhOf(new Float32Array(pos), new Uint32Array(lidx))
@@ -40,7 +43,7 @@ if (!isMainThread) {
     for (let i = F0[v]; i < F0[v + 1]; i++) { const f = F1[i] * 3, k = [0, 1, 2].find((q) => I[f + q] === v), P1 = at(I[f + ((k + 1) % 3)]), P2 = at(I[f + ((k + 2) % 3)]), e = P1.map((x, q) => x - V[q]), g = P2.map((x, q) => x - V[q]), m = [e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]], len = Math.hypot(...m); if (len < 1e-10 || Math.abs(m[0] * N[0] + m[1] * N[1] + m[2] * N[2]) < 0.6 * len) continue
       for (const t of [0.03, 0.08, 0.16, 0.28, 0.42, 0.58, 0.76, 0.95]) for (const u of [0.06, 0.28, 0.5, 0.72, 0.94]) { const q = V.map((x, c) => x + e[c] * t * (1 - u) + g[c] * t * u); l.push([Math.hypot(q[0] - V[0], q[1] - V[1], q[2] - V[2]), q.map((x, c) => x + N[c] * 0.03)]) } }
     l.sort((a, b) => a[0] - b[0]); for (const [, O] of l) if (!shut(O, N, T, B)) return O; return null }
-  for (let v = start; v < end; v++) {
+  for (const [from, to] of strips(start, end, lane)) for (let v = from; v < to; v++) {
     const N = [n[v * 3], n[v * 3 + 1], n[v * 3 + 2]], [T, B] = frame(N); let O = [p[v * 3] + N[0] * 0.03, p[v * 3 + 1] + N[1] * 0.03, p[v * 3 + 2] + N[2] * 0.03]
     if (v >= land[0] && v < land[1]) { let open = 0; O[1] += 1; for (let k = 0; k < 12; k++) { const u = (k + 0.5) / 12, a = 2 * Math.PI * k * G, r = Math.sqrt(u), z = Math.sqrt(1 - u), x = Math.cos(a) * r, y = Math.sin(a) * r; org.set(...O); d.set(T[0] * x + B[0] * y + N[0] * z, T[1] * x + B[1] * y + N[1] * z, T[2] * x + B[2] * y + N[2] * z); if (!lb.raycastFirst(ray, THREE.DoubleSide)) open++; H[v * rays + k] = -2 } for (let k = 12; k < rays; k++) H[v * rays + k] = -2
       for (let q = 0; q < 2; q++) { let l = 0; for (let k = 0; k < 4; k++) { org.set(...O); d.set(suns[q][0] + (k & 1 ? 0.01 : -0.01), suns[q][1] + (k & 2 ? 0.01 : -0.01), suns[q][2]).normalize(); if (!lb.raycastFirst(ray, THREE.DoubleSide)) l += 0.25 } D[v * 6 + q] = l } D[v * 6 + 5] = open / 12; continue }
@@ -75,7 +78,7 @@ if (!isMainThread) {
   }
   parentPort.postMessage('done')
 } else {
-  const t0 = Date.now(), rays = arg('--rays', DRAFT ? 32 : 128), { chunksOf, printOf, stones } = await import('./stones.mjs'), Z = await stones(), stone = printOf(Z), some = argv.includes('--only') ? argv[argv.indexOf('--only') + 1].split(',') : null, mine = chunksOf(Z).filter((k) => !some || some.includes(k)), names = [...mine, ...chunksOf(Z).filter((k) => !mine.includes(k))]
+  const t0 = Date.now(), rays = arg('--rays', DRAFT ? 32 : 128), { chunksOf, printed, printOf, stones } = await import('./stones.mjs'), Z = await stones(), stone = printOf(Z), some = argv.includes('--only') ? argv[argv.indexOf('--only') + 1].split(',') : null, mine = chunksOf(Z).filter((k) => !some || some.includes(k)), names = [...mine, ...chunksOf(Z).filter((k) => !mine.includes(k))]
   if (some) for (const k of some) if (!mine.includes(k)) throw new Error(`the plan has no ${k}`)
   // the mountain's skin casts nothing, rooms are closed by their own rock; it only tells who looks out from inside the rock (rays.mjs, beneath)
   let nv = 0, ni = 0; for (const k of names) { nv += Z[k].verts; ni += Z[k].i.length }
@@ -84,9 +87,13 @@ if (!isMainThread) {
   const idx = sab(cast.length * 4); new Uint32Array(idx).set(cast)
   const lc = [...Z.land.i.map((i) => i + range.land[0]), ...Z.terrain.i.map((i) => i + range.terrain[0])], lidx = sab(lc.length * 4), tidx = sab(Z.terrain.i.length * 4), land = [range.land[0], range.land[0] + range.land[1]]; new Uint32Array(lidx).set(lc); new Uint32Array(tidx).set(Array.from(Z.terrain.i, (i) => i + range.terrain[0]))
   const first = sab((nv + 1) * 4), faces = sab(cast.length * 4); { const a = new Uint32Array(first), b = new Uint32Array(faces); for (const v of cast) a[v + 1]++; for (let v = 0; v < nv; v++) a[v + 1] += a[v]; const to = a.slice(); for (let i = 0; i < cast.length; i++) b[to[cast[i]]++] = (i / 3) | 0 } // which faces meet in a corner
-  const hit = sab(nv * rays * 4), dir = sab(nv * 24), threads = os.availableParallelism() > 6 ? Math.min(8, os.availableParallelism() - 2) : os.availableParallelism(), nl = mine.reduce((n, k) => n + range[k][1], 0), step = Math.ceil(nl / threads); let done = 0, slotRows
+  const hit = sab(nv * rays * 4), dir = sab(nv * 24), threads = os.availableParallelism() > 6 ? Math.min(8, os.availableParallelism() - 2) : os.availableParallelism(), nl = mine.reduce((n, k) => n + range[k][1], 0); let done = 0, slotRows
+  // --slice 2/8: only looks round, for an eighth of all corners, and writes what it met to out/corners-2.bin; --join <folder>: takes what all slices met, and goes on as if one machine had looked
+  const word = (k) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : null), slice = word('--slice')?.split('/').map(Number) ?? null, joined = word('--join'), mark = `${printed(stone)} ${nv} ${nl} ${rays}`
   const spots = [...P.SLOTS.map((s) => [s.id, s.x, s.y + 0.7, s.z]), ...P.STATIONS.map((s) => [s.id, s.x, s.y + P.STATION_TOP[s.kind] + (s.kind === 'making' ? 1.1 : 0.5), s.z])], probes = spots.map((s) => s.slice(1))
-  await Promise.all([...Array(threads)].map((_, t) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { pos, nor, idx, lidx, land, tidx, own: [range.terrain[0], range.terrain[0] + range.terrain[1]], first, faces, rays, hit, dir, start: t * step, end: Math.min(nl, (t + 1) * step), slots: t === 0 ? probes : null } }); w.on('message', (m) => { if (m === 'done') ok(); else if (m.slots) slotRows = m.slots; else done += m }); w.on('error', no) })))
+  if (joined) slotRows = collect(joined, mark, nl, rays, hit, dir)
+  else await Promise.all([...Array(threads)].map((_, t) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { pos, nor, idx, lidx, land, tidx, own: [range.terrain[0], range.terrain[0] + range.terrain[1]], first, faces, rays, hit, dir, start: 0, end: nl, lane: slice ? [(slice[0] - 1) * threads + t, slice[1] * threads] : [t, threads], slots: t === 0 && (!slice || slice[0] === 1) ? probes : null } }); w.on('message', (m) => { if (m === 'done') ok(); else if (m.slots) slotRows = m.slots; else done += m }); w.on('error', no) })))
+  if (slice) { keep(slice, mark, nl, rays, hit, dir, threads, slotRows); console.log(`slice ${slice.join(' of ')}: ${((Date.now() - t0) / 1000).toFixed(0)} s`); process.exit(0) }
   const tTrace = Date.now() - t0, H = new Int32Array(hit).fill(-2, nl * rays), D = new Float32Array(dir)
   // gather in colour: 0 open sky; 1-3 sky light bounced; 4-6 day sun; 7-9 evening sun; 10-12 lamps. radiosity B = albedo * (direct + gathered)
   const CH = 13; let E = new Float32Array(nv * CH), prev = new Float32Array(nv * CH); const open = new Float32Array(nv)
@@ -139,7 +146,9 @@ if (!isMainThread) {
   if (argv.includes('--probes')) { const f = path.join(OUT, 'manifest.json'), m = JSON.parse(fs.readFileSync(f, 'utf8')), was = Object.keys(m.probes).length; m.probes = { ...Object.fromEntries(spots.map((s, i) => [s[0], probeOut[i]])), ...m.probes }; fs.writeFileSync(f, JSON.stringify(m)); console.log(`${was} places had light, ${Object.keys(m.probes).length} have it now, ${((Date.now() - t0) / 1000).toFixed(0)} s`); process.exit(0) }
   // write one GLB per room: 16-bit positions, 8-bit normals, _SURFACE = stone and near occlusion, _LIGHT = the four transports (square-root coded)
   await MeshoptEncoder.ready; fs.mkdirSync(OUT, { recursive: true })
-  const sqrt8 = (x) => Math.min(255, Math.max(0, Math.round(Math.sqrt(x) * 255))), man = { version: 3, stone, albedo: ALBEDO.map((a) => a.map((x) => +x.toFixed(4))), tower: Z.towerTop, chunks: {}, probes: Object.fromEntries(spots.map((s, i) => [s[0], probeOut[i]])) }; let bytes = 0
+  // how much light a room has on the whole: by this kept.mjs tells whether a room's finer light still holds
+  const mean = Object.fromEntries(mine.map((k) => { const [b, n] = range[k], a = new Float64Array(5); for (let v = b; v < b + n; v++) { const o = v * CH; a[0] += open[v]; for (let c = 0; c < 4; c++) a[c + 1] += lum(E, o + 1 + c * 3); a[4] += D[v * 6 + 2] } return [k, [...a].map((x) => +(x / n).toPrecision(5))] }))
+  const sqrt8 = (x) => Math.min(255, Math.max(0, Math.round(Math.sqrt(x) * 255))), man = { version: 3, stone, light: mean, albedo: ALBEDO.map((a) => a.map((x) => +x.toFixed(4))), tower: Z.towerTop, chunks: {}, probes: Object.fromEntries(spots.map((s, i) => [s[0], probeOut[i]])) }; let bytes = 0
   const write = (k, n, px, nx, mt, ao, lt, index, far) => { // far: blocks and their coarser faces (kit/blocks.mjs); lt -> [bounced sky, open sky, day, gold, lamp, r, g, b] as bytes
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let v = 0; v < n; v++) for (let q = 0; q < 3; q++) { lo[q] = Math.min(lo[q], px(v, q)); hi[q] = Math.max(hi[q], px(v, q)) }
     const ext = Math.max(...hi.map((x, q) => x - lo[q])), S = 24, raw = new Uint8Array(n * S), dv = new DataView(raw.buffer)
@@ -164,4 +173,23 @@ if (!isMainThread) {
   fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(man))
   for (const k of mine) { const [b, n] = range[k], a = new Float32Array(CH); for (let v = b; v < b + n; v++) for (let c = 0; c < CH; c++) a[c] += (c ? E[v * CH + c] : open[v]) / n; console.log(k.padEnd(9), 'open', a[0].toFixed(3), 'bounced', [...a.slice(1, 4)].map((x) => x.toFixed(3)).join(), 'day', lum(a, 4).toFixed(4), 'gold', lum(a, 7).toFixed(4), 'lamp', lum(a, 10).toFixed(4)) }
   console.log(`${nl} vertices, ${rays} rays, ${threads} threads: trace ${(tTrace / 1000).toFixed(1)} s, total ${((Date.now() - t0) / 1000).toFixed(1)} s, ${(bytes / 1e6).toFixed(2)} MB`)
+}
+
+/** What one slice met: a line that says of what stone, then strip by strip which corner each look ended on and the six numbers of each corner. */
+function keep([k, of], mark, nl, rays, hit, dir, threads, slots) {
+  fs.mkdirSync('out', { recursive: true }); const f = fs.openSync(`out/corners-${k}.bin`, 'w'), head = Buffer.from(JSON.stringify({ mark, slice: [k, of], threads, slots: slots ?? null })), len = Buffer.alloc(4); len.writeUInt32LE(head.length); fs.writeSync(f, len); fs.writeSync(f, head)
+  const all = (b) => { for (let o = 0; o < b.length; ) o += fs.writeSync(f, b, o) }
+  for (let t = 0; t < threads; t++) for (const [a, b] of strips(0, nl, [(k - 1) * threads + t, of * threads])) { all(new Uint8Array(hit, a * rays * 4, (b - a) * rays * 4)); all(new Uint8Array(dir, a * 24, (b - a) * 24)) }
+  fs.closeSync(f)
+}
+/** All slices together; stops when one is missing, was made for other stone, or is short. */
+function collect(folder, mark, nl, rays, hit, dir) {
+  const files = fs.readdirSync(folder, { recursive: true }).map(String).filter((f) => /corners-\d+\.bin$/.test(f)), had = new Set(); let slots = null, met = 0
+  for (const name of files) {
+    const f = fs.openSync(path.join(folder, name), 'r'), into = (b) => { for (let o = 0; o < b.length; ) { const n = fs.readSync(f, b, o, b.length - o); if (!n) throw new Error(`${name} is short`); o += n } return b }
+    const h = JSON.parse(into(Buffer.alloc(into(Buffer.alloc(4)).readUInt32LE(0))).toString('utf8')), [k, of] = h.slice; if (h.mark !== mark) throw new Error(`${name} was made for other stone: ${h.mark}, not ${mark}`); if (of !== files.length || had.has(k)) throw new Error(`${files.length} slices of ${of} are there`); had.add(k); slots ??= h.slots
+    for (let t = 0; t < h.threads; t++) for (const [a, b] of strips(0, nl, [(k - 1) * h.threads + t, of * h.threads])) { into(new Uint8Array(hit, a * rays * 4, (b - a) * rays * 4)); into(new Uint8Array(dir, a * 24, (b - a) * 24)); met += b - a }
+    fs.closeSync(f)
+  }
+  if (met !== nl || !slots) throw new Error(`${met} of ${nl} corners have looked round`); console.log(`${files.length} slices put together`); return slots
 }

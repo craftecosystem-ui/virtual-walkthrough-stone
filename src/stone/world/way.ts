@@ -17,6 +17,8 @@ const NONE: Post[] = [], G = 0.4, STOREY = 1.2
 const MOST = 30000, VAIN = 14000
 const CLEAR = 0.34, ROUND: [number, number][] = [[0.28, 0], [-0.28, 0], [0, 0.28], [0, -0.28]]
 const EIGHT: [number, number, number][] = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]]
+/** How many squares a squeeze may look at in vain, and its steps: past a corner, and like a knight at chess. */
+const SMALL = 1500, PAST: [number, number][] = [[1, 1], [1, -1], [-1, 1], [-1, -1], [2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [1, -2], [-1, 2], [-1, -2]]
 /** Runs something that yields to its end at once. */
 const whole = <T>(s: Generator<unknown, T>): T => { for (;;) { const r = s.next(); if (r.done) return r.value } }
 const away = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z) + 1.5 * Math.abs(a.y - b.y)
@@ -83,6 +85,17 @@ export class Way {
     for (let i = 1; i <= n; i++) { const f = this.stand(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n, y); if (!(Math.abs(f - y) <= STEP)) return false; y = f; if (this.due()) yield }
     return Math.abs(y - b.y) < 0.8
   }
+  /** As far as one can go straight from `a` towards `b` on open floor, `most` metres at the most: what to set off along before the way is known. Null if that is hardly a step. */
+  straight(a: Spot, b: Spot, most = 3): Spot | null {
+    const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.floor(Math.min(d, most) / 0.2); let y = a.y, to: Spot | null = null
+    for (let i = 1; i <= n; i++) { const x = a.x + ((b.x - a.x) / d) * i * 0.2, z = a.z + ((b.z - a.z) / d) * i * 0.2, f = this.stand(x, z, y); if (!(Math.abs(f - y) <= STEP)) break; y = f; to = { x, y, z } }
+    return to && Math.hypot(to.x - a.x, to.z - a.z) >= 0.5 ? to : null
+  }
+  /** Somebody has gone straight on from `from` and stands `here` when the beginning of the way from there is found: where to join it. First `pre`, then the way from its place `k` on. */
+  join(here: Spot, from: Spot, path: Spot[]): { pre: Spot[]; k: number } {
+    for (let k = Math.min(path.length - 1, 3); k >= 0; k--) if (away(here, path[k]) < 10 && this.clear(here, path[k])) return { pre: [], k }
+    return { pre: [{ ...from }], k: 0 }
+  }
   /** The nearest place to a point where one can stand, no farther off than `far`: beside the plinth, not in it. */
   beside(p: Spot, far = 1.6): Spot | null { return whole(this.aside(p, far)) }
   private *aside(p: Spot, far = 1.6): Generator<void, Spot | null> {
@@ -139,10 +152,14 @@ export class Way {
   /** From here to there; and if that finds no way, from there to here: out of a small room with its door on the far side the way is short, into it long. */
   private *either(from: Spot, asked: Spot): Generator<Spot[] | void, Route | null> {
     const r = yield* this.across(from, asked, true), goal = r && !r.whole ? yield* this.aside(asked) : null; if (!goal) return r
-    const back = yield* this.across(goal, from); if (!back?.whole) return r
-    const last = back.path[back.path.length - 1]; return Math.hypot(last.x - from.x, last.z - from.z) > 0.7 ? r : { path: [...back.path.slice(0, -1).reverse(), goal], whole: true }
+    const turned = (b: Route | null): Route | null => { const last = b?.whole && b.path[b.path.length - 1]; return last && Math.hypot(last.x - from.x, last.z - from.z) <= 0.7 ? { path: [...b.path.slice(0, -1).reverse(), goal], whole: true } : null }
+    // no row of squares leads there, but between a carved jamb and a sculpture there may be room for a body all the same: looked for first where it is near, as it is soon known
+    const tight = away(from, asked) < 12, squeezed = tight ? yield* this.across(from, asked, true, true) : null; if (squeezed?.whole) return squeezed
+    const back = turned(yield* this.across(goal, from)); if (back) return back
+    const other = turned(yield* this.across(goal, from, false, true)) ?? (tight ? null : yield* this.across(from, asked, true, true)); return other?.whole ? other : r
   }
-  private *across(from: Spot, asked: Spot, first = false): Generator<Spot[] | void, Route | null> {
+  /** `squeeze`: also straight between two squares that are not side by side, or past a corner, if a body goes through there; this one gives up sooner. */
+  private *across(from: Spot, asked: Spot, first = false, squeeze = false): Generator<Spot[] | void, Route | null> {
     this.around(from.x, from.z); const goal = (yield* this.aside(asked)) ?? asked, whole = goal !== asked || !Number.isNaN(this.stand(asked.x, asked.z, asked.y))
     if (whole && (yield* this.look(from, goal))) return { path: [goal], whole }
     yield
@@ -165,7 +182,7 @@ export class Way {
     const i0 = Math.round(from.x / G), j0 = Math.round(from.z / G); for (const R of [1, 3]) { for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { if (due()) yield; const y = cell(i0 + i, j0 + j, from.y); if (Math.abs(y - from.y) <= 2 * STEP && (R > 1 || (yield* open(from, { x: (i0 + i) * G, y, z: (j0 + j) * G })))) meet(i0 + i, j0 + j, y, Math.hypot((i0 + i) * G - from.x, (j0 + j) * G - from.z), -1) } if (heap.length) break }
     if (!heap.length) return null
     let best = heap[0], near = Infinity, last = 0, end = -1
-    for (let seen = 0; heap.length && seen < MOST && seen - last < VAIN; ) {
+    const vain = squeeze ? SMALL : VAIN; for (let seen = 0; heap.length && seen < MOST && seen - last < vain; ) {
       const n = take(); if (done[n]) continue; done[n] = true; seen++; const p = spot(n), d = away(p, goal)
       if (d < near - 0.05) { near = d; best = n; last = seen }
       if (whole && Math.abs(p.x - goal.x) < G * 1.5 && Math.abs(p.z - goal.z) < G * 1.5 && Math.abs(p.y - goal.y) < 0.8 && (yield* open(p, goal))) { end = n; break }
@@ -175,6 +192,7 @@ export class Way {
       const on: number[] = []; for (let k = 0; k < 8; k++) { const [a, b] = EIGHT[k]; if (due()) yield; const y = cell(X[n] + a, Z[n] + b, p.y), h = Math.abs(y - p.y); on.push(h <= STEP || (h < 2.4 * STEP * Math.max(1, Math.hypot(a, b)) && (yield* steep(X[n], Z[n], p.y, k, { x: (X[n] + a) * G, y, z: (Z[n] + b) * G }))) /* steep steps, taken one by one */ ? y : NaN) } const wide = on.some(Number.isNaN) ? 1.25 : 1
       if (seen % 8 === 0) yield
       for (let q = 0; q < 8; q++) { const [a, b, l] = EIGHT[q], y = on[q]; if (Number.isNaN(y) || (q > 3 && (Number.isNaN(on[a > 0 ? 0 : 1]) || Number.isNaN(on[b > 0 ? 2 : 3])))) continue; meet(X[n] + a, Z[n] + b, y, cost[n] + l * G * wide, n) } // a little way off from walls and edges where there is room
+      if (squeeze && wide > 1) for (const [a, b] of PAST) { const y = cell(X[n] + a, Z[n] + b, p.y), q = { x: (X[n] + a) * G, y, z: (Z[n] + b) * G }; if (due()) yield; if (Math.abs(y - p.y) <= STEP && (yield* open(p, q))) meet(X[n] + a, Z[n] + b, y, cost[n] + 1.5 * far(p, q), n) }
     }
     const raw: Spot[] = end >= 0 ? [goal] : []; for (let n = end >= 0 ? end : best; n >= 0; n = back[n]) raw.push(spot(n)); raw.reverse()
     // pull the string tight: only the corners stay

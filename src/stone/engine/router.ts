@@ -20,6 +20,46 @@ export class Quest {
     for (const t0 = performance.now(); ; ) { const r = this.s.next(); if (r.done) { this.way = r.value; return } if (r.value) { if (r.value.length > this.head.length) this.head = r.value; if (far) return } if (performance.now() - t0 > ms) return }
   }
 }
+/** Seconds after which a helper that is not up is spoken of in the console. */
+const LONG = 5
+/**
+ * The helper thread. It is started before anything else is fetched and is handed the stone by the page, which has it already: its own file and a
+ * second copy of the stone would otherwise wait in one line behind hundreds of sculptures.
+ */
+export class Helper {
+  /** Up, and with the stone in hand. */
+  ready = false
+  /** What became of it, in milliseconds since it was started. */
+  readonly times: { file?: number; stone?: number; ready?: number } = {}
+  hear: ((m: Said) => void) | null = null
+  gone: ((why: string) => void) | null = null
+  /** Why there is none. */
+  why = ''
+  private w: Worker | null = null
+  private stone: ArrayBuffer | null = null
+  private t0 = performance.now()
+  private late: ReturnType<typeof setTimeout> | undefined
+  constructor() {
+    if (typeof Worker === 'undefined') { this.why = 'this browser has none'; return }
+    try {
+      const w = (this.w = new Worker(new URL('./router.worker.ts', import.meta.url), { type: 'module' })); w.onerror = (e) => this.lost(e.message || 'it did not start')
+      w.onmessage = ({ data: m }: MessageEvent<Said>) => {
+        if (m.k === 'up') { this.times.file = this.now(); return this.give() } if (m.k === 'lost') return this.lost(m.why)
+        if (m.k === 'ready') { this.ready = true; this.times.ready = this.now(); clearTimeout(this.late) } this.hear?.(m)
+      }
+    } catch (e) { this.lost(String(e)) }
+  }
+  private now() { return Math.round(performance.now() - this.t0) }
+  /** The stone it walks on; a copy, as the page keeps its own. */
+  open(stone: ArrayBuffer) {
+    if (!this.w) return; this.stone = stone.slice(0); this.times.stone = this.now(); this.give()
+    this.late = setTimeout(() => { if (this.w && !this.ready) console.warn(`[stone] the helper for the ways is not up after ${LONG} s, till then they are looked for here:`, this.times.file === undefined ? 'its file has not come' : 'it is still reading the stone') }, LONG * 1000)
+  }
+  private give() { if (!this.stone || this.times.file === undefined) return; this.w?.postMessage({ k: 'open', stone: this.stone } satisfies Asked, [this.stone]); this.stone = null }
+  say(m: Asked) { this.w?.postMessage(m) }
+  private lost(why: string) { console.warn('[stone] no helper for the ways, they are looked for here:', why); this.why = why; this.stop(); this.gone?.(why) }
+  stop() { clearTimeout(this.late); this.ready = false; this.w?.terminate(); this.w = null; this.stone = null }
+}
 /** Metres one goes before the floor further on is learned. */
 const ON = 12
 export class Router {
@@ -27,24 +67,21 @@ export class Router {
   readonly near: Way
   /** Whether the helper is at work. */
   there = false
-  private w: Worker | null = null
   private quests = new Map<number, Quest>()
   private n = 0
   private posts: unknown = null
   private last: Spot | null = null
   /** `first`: where one will stand when the doors open; the floor there is learned as soon as the helper is up. */
-  constructor(private c: Collider, first?: Spot, url = '/world/touch.bin') {
-    this.near = new Way(c); if (typeof Worker === 'undefined') return
-    try {
-      const w = (this.w = new Worker(new URL('./router.worker.ts', import.meta.url), { type: 'module' })); w.onerror = (e) => this.stop(e.message || 'it did not start')
-      w.onmessage = ({ data: m }: MessageEvent<Said>) => {
-        if (m.k === 'up') return this.say({ k: 'open', url: new URL(url, location.href).href }) // on a slow machine this may take a minute: till then the ways are looked for here
-        if (m.k === 'ready') { this.there = true; if (first && !this.last) this.at(first); return } if (m.k === 'lost') return this.stop(m.why)
-        const q = this.quests.get(m.id); if (!q) return; if (m.k === 'head') { if (m.head.length > q.head.length) q.head = m.head } else { q.way = m.way; this.quests.delete(m.id) }
-      }
-    } catch (e) { this.stop(String(e)) }
+  constructor(private c: Collider, first?: Spot, readonly helper: Helper | null = null) {
+    this.near = new Way(c); if (!helper) return; const up = () => { this.there = true; if (first && !this.last) this.at(first) }
+    helper.gone = () => this.stop()
+    helper.hear = (m) => {
+      if (m.k === 'ready') return up(); if (m.k !== 'head' && m.k !== 'way') return
+      const q = this.quests.get(m.id); if (!q) return; if (m.k === 'head') { if (m.head.length > q.head.length) q.head = m.head } else { q.way = m.way; this.quests.delete(m.id) }
+    }
+    if (helper.ready) up()
   }
-  private say(m: Asked) { this.w?.postMessage(m) }
+  private say(m: Asked) { this.helper?.say(m) }
   /** The sculptures as they stand now. */
   private tell() { if (this.posts !== this.c.posts) { this.posts = this.c.posts; this.last = null; this.say({ k: 'posts', posts: this.c.posts.map(({ x, z, r, y0, y1 }) => ({ x, z, r, y0, y1 })) }) } }
   ask(from: Spot, to: Spot): Quest {
@@ -61,5 +98,5 @@ export class Router {
   /** Where the visitor is, now and then: the helper learns the floor from there on. `idle`: nobody is on the way anywhere. */
   at(p: Spot, idle = true, ms = 3) { if (!this.there) { if (idle) this.self(p, ms); return } this.lesson = null; this.tell(); if (this.last && Math.hypot(p.x - this.last.x, p.z - this.last.z) + 3 * Math.abs(p.y - this.last.y) < ON) return; this.last = { ...p }; this.say({ k: 'learn', at: this.last }) }
   /** Whoever was waiting for the helper is served here. */
-  stop(why = '') { if (why) console.warn('[stone] no helper for the ways, they are looked for here:', why); this.there = false; this.w?.terminate(); this.w = null; this.quests.clear() }
+  stop() { this.there = false; this.helper?.stop(); this.quests.clear() }
 }

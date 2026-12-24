@@ -53,7 +53,7 @@ export function rock(c, W, { from, zone = '', ...o } = {}) {
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], back = (p, i) => { const [a, a1, k1, c1, c0, k] = levels[i].p, t = along(p, a, k); if (t !== null) return mix(a1, k1, t); const u = along(p, k, c0); return u === null ? p : mix(k1, c1, u) }
   const at = (s, d, y) => { const [x, , z] = W.at(s, d, y); if (!far) return [x, y, z]; const p = W.place(s); let q = p; for (let i = 0; i < far; i++) { const t = Math.max(0, Math.min(1, (y - levels[i].from) / 0.16)); if (t > 0) q = mix(q, back(p, i), t) } return [x + q[0] - p[0], y, z + q[1] - p[1]] }
   const top = (s) => { const p = W.place(s), q = far ? back(p, far - 1) : p; return P.mountainY(q[0], q[1]) }
-  crag(c, at, 0, W.long, { y0: Math.min(...[...Array(200)].map((_, i) => lo((W.long * i) / 200))), from: lo, top, closed: true, step: 0.6, mat: ashlar, ...o })
+  crag(c, at, 0, W.long, { y0: Math.min(...[...Array(200)].map((_, i) => lo((W.long * i) / 200))), from: lo, top, closed: true, step: 0.6, mat: ashlar, even: true, ...o })
 }
 /** An open lotus on the wall: three rounds of petals, each lying over the next. */
 export function medal(c, f, q, y, r, seed = 1, stone = sandstone) {
