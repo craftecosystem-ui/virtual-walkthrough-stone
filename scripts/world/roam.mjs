@@ -35,6 +35,8 @@ const HEWN = 6.2
 /** The benches high in the open courts' walls, whose rough backs go up to a metre further in. */
 const BENCHES = BENCHED.map((b) => outline({ k: 'poly', p: b.p }))
 
+/** The plan's skin, the lowest within a stride: on the cliffs it falls three metres in one, and the weathered stone may stand that much further in. */
+const lowest = (x, z) => Math.min(...[[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].map(([a, b]) => P.mountainY(x + a, z + b)))
 function walk(seed) {
   let s = seed * 48271 % 2147483647 || 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, b = new Body(c), S = STARTS[seed % STARTS.length], sky = S[1] > 14 && !P.LEVELS.includes(S[1])
   b.place(S[0], sky ? P.mountainY(S[0], S[2]) + 0.5 : S[1], S[2]); const count = {}; b.tell = (m) => { count[m.k] = (count[m.k] ?? 0) + 1 }
@@ -46,7 +48,7 @@ function walk(seed) {
     const { p } = b
     if (p.y < -21 || !Number.isFinite(p.y)) { bad.push(['fell through', at(b.safePlace) + ' from ' + px]); break }
     // under the mountain's skin, with stone overhead, but in no room
-    if (b.onFloor && Math.abs(p.x) < 145 && p.z < 130 && p.y < P.mountainY(p.x, p.z) - 3 && P.MUSEUM.spaces.every((s) => !s.out.holds(p.x, p.z, -HEWN)) && !BENCHES.some((o) => o.holds(p.x, p.z, -1)) && c.floor(p.x, 150, p.z, 200) > p.y + 1) { bad.push(['inside the rock', at(p)]); break }
+    if (b.onFloor && Math.abs(p.x) < 145 && p.z < 130 && p.y < lowest(p.x, p.z) - 3 && P.MUSEUM.spaces.every((s) => !s.out.holds(p.x, p.z, -HEWN)) && !BENCHES.some((o) => o.holds(p.x, p.z, -1)) && c.floor(p.x, 150, p.z, 200) > p.y + 1) { bad.push(['inside the rock', at(p)]); break }
     wetFor = b.wet === 'swim' || b.wet === 'under' ? wetFor + 1 / 30 : 0
     if (Math.hypot(p.x - hx, p.y - hy, p.z - hz) > 0.8) { hx = p.x; hy = p.y; hz = p.z; tried = 0 } else if ((tried += 1 / 30) > 14) { // no way out in any direction?
       const keep = p.clone(); let out = 0

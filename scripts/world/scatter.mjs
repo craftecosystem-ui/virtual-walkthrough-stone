@@ -165,6 +165,13 @@ for (const [seed, FAR, NEAR, name] of [[9241, 42, 9, 'the terrace'], [6007, 34, 
     for (let k = 0, m = 1 + Math.floor((q.d < 14 ? 5 : q.d < 26 ? 2.5 : 1) * r()); k < m; k++) { const o = 0.75 + 0.6 * s + 1.3 * r() ** 1.6, t = (r() - 0.5) * wide * 1.6, x = q.x + q.n[0] * o - q.n[1] * t, z = q.z + q.n[1] * o + q.n[0] * t, g = 0.09 + 0.34 * r() ** 2.6 * (0.5 + s); if (P.underSky(x, z, 0.6) || wild(x, z) < 0.3 || trodden(x, z, 0.4)) continue; put(rocks[Math.floor(r() * 3)], 'out', x, Math.min(skinAt(x, z), skinAt(x + 0.2, z), skinAt(x, z + 0.2), skinAt(x - 0.2, z), skinAt(x, z - 0.2)) - 0.1 * g, z, g, r() * 6.283, (r() - 0.5) * 1.1) }
   }
   console.log('faces of rock by', name, set.length, [0, 1, 2, 3].map((k) => set.filter((o) => o.kind === k).length).join(' ')) }
+// beside the first steps of all the rock is within reach: measured boulders lie bedded in both sides of the path, never further out of them than anybody's shoulder keeps off
+{ let own = 1709; const r = () => { own = (own * 16807) % 2147483647; return own / 2147483647 }, SIZE = [[1.0, 0.8], [1.35, 1.46], [1.25, 1.87]] /* half across, height */; let last = -1, n = 0
+  for (const s of [-1, 1]) for (let z = 114.5; z < P.CLEFT.z0 + 6; ) {
+    const zz = Math.min(z, P.CLEFT.z0), x0 = P.cleftX(z) + s * P.cleftHalf(zz), y = P.MEANT.groundY(P.cleftX(z), z), top = Math.max(skinAt(x0 + s * 0.9, z), skinAt(x0 + s * 1.5, z)) - y; let k = Math.floor(r() * 3); if (k === last) k = (k + 1) % 3; last = k
+    const tall = Math.max(0.7, Math.min(2.3, top * (0.75 + 0.5 * r()))), t = Math.min(1.35, (tall + 0.25) / SIZE[k][1]), wide = SIZE[k][0] * t; put(rocks[k], 'out', x0 + s * (wide * 0.86 - 0.26), y - 0.22 * t, z, t, r() * 6.283, 0.3 * (r() - 0.5)); n++; z += wide * (1.25 + 0.7 * r())
+  }
+  console.log('boulders beside the path', n) }
 // the flanks of the crag either side of the fall, seen from all over the stepwell: so steep that the skin hangs there like a curtain, and beds of real cliff stand out of it, one over another
 { let own = 3307; const r = () => { own = (own * 16807) % 2147483647; return own / 2147483647 }, F = P.FALL, e = 0.8, all = [], set = []
   for (let x = -78; x <= 78; x += 0.6) for (let z = F.z - 34; z <= F.z + 26; z += 0.6) {
