@@ -462,11 +462,11 @@ jobs:
   # "versus": how long a picture takes in every room beside the museum that is live, on the same machine; "unseen": whether anything seen is left out
   versus:
     needs: bake
-    if: ${{ !cancelled() && needs.bake.result != 'failure' && (contains(github.ref_name, 'versus') || contains(github.ref_name, 'unseen') || contains(github.ref_name, 'where')) }}
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && (contains(github.ref_name, 'versus') || contains(github.ref_name, 'unseen') || contains(github.ref_name, 'fro') || contains(github.ref_name, 'where')) }}
     name: ${{ matrix.what }}, ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { tier: [low, medium, high], what: "${{ fromJSON(contains(github.ref_name, 'where') && '[\"where\"]' || contains(github.ref_name, 'versus') && contains(github.ref_name, 'unseen') && '[\"versus\",\"unseen\"]' || contains(github.ref_name, 'versus') && '[\"versus\"]' || '[\"unseen\"]') }}" } }
+    strategy: { fail-fast: false, matrix: { tier: [low, medium, high], what: "${{ fromJSON(contains(github.ref_name, 'where') && '[\"where\"]' || contains(github.ref_name, 'fro') && contains(github.ref_name, 'unseen') && '[\"fro\",\"unseen\"]' || contains(github.ref_name, 'fro') && '[\"fro\"]' || contains(github.ref_name, 'versus') && contains(github.ref_name, 'unseen') && '[\"versus\",\"unseen\"]' || contains(github.ref_name, 'versus') && '[\"versus\"]' || '[\"unseen\"]') }}"} }
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -493,8 +493,16 @@ jobs:
       - if: matrix.what == 'where' && always()
         env: { LOAD_MS: '1500000' }
         run: npx tsx scripts/look/where.mjs out ${{ matrix.tier }}
+      # to and fro between rooms, and what the graphics chip holds after a walk through them all, here and in the museum that is live
+      - if: matrix.what == 'fro'
+        run: |
+          mkdir -p out && git worktree add ../live origin/main && ln -s "$PWD/node_modules" ../live/node_modules && cp scripts/look/chip*.mjs scripts/look/browser.mjs ../live/scripts/look/
+          npx tsx scripts/look/chip.mjs out/chip.json ${{ matrix.tier }}; (cd ../live && npx tsx scripts/look/chip.mjs "$GITHUB_WORKSPACE/out/chip-live.json" ${{ matrix.tier }})
+      - if: matrix.what == 'fro' && always()
+        env: { LOAD_MS: '900000' }
+        run: npx tsx scripts/look/fro.mjs out/fro.json ${{ matrix.tier }}
       - if: matrix.what == 'unseen'
-        run: npx tsx scripts/look/unseen.mjs out ${{ matrix.tier }} ${{ matrix.tier == 'low' && 1200 || 400 }}
+        run: npx tsx scripts/look/unseen.mjs out ${{ matrix.tier }} ${{ matrix.tier == 'low' && 1200 || matrix.tier == 'medium' && 400 || 250 }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: '${{ matrix.what }}-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }

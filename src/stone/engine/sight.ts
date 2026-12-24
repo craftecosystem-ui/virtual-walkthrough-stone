@@ -19,6 +19,11 @@ export class Sight {
   private place(x: number, y: number, z: number) {
     let best = 9, found: [number, number, number] | undefined; for (const c of this.at.get(Math.floor(x) * 4096 + Math.floor(z)) ?? []) { const up = y - c[0]; if (up > 0.9 && up < 2.7 && up < best) { best = up; found = c } } return found
   }
+  /** The rooms that show from anywhere within so many metres, on whatever floor. Nothing known there: undefined. */
+  around(x: number, z: number, metres: number): Set<string> | undefined {
+    let bits = 0; const n = Math.ceil(metres), x0 = Math.floor(x), z0 = Math.floor(z); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) if (i * i + j * j <= metres * metres) for (const c of this.at.get((x0 + i) * 4096 + z0 + j) ?? []) bits |= c[1]
+    return bits ? new Set([...this.bit].filter(([, b]) => (bits & b) !== 0).map(([r]) => r)) : undefined
+  }
   private row(k: number) { return this.rows.subarray(k * this.words, (k + 1) * this.words) }
   /** Whether a water may mirror a room. */
   mirrors(water: string, room: string) { const m = this.water[water], b = this.bit.get(room); return m === undefined || b === undefined || (m & b) !== 0 }
