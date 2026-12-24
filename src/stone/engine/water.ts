@@ -43,6 +43,7 @@ export class Shown {
   private query: WebGLQuery | null = null
   private waits = false
   private none = false
+  private seen = -1e9
   private asked = new THREE.Vector4()
   private way = new THREE.Quaternion()
   private at = new THREE.Vector4(1e9, 0, 0, 0)
@@ -55,12 +56,12 @@ export class Shown {
     this.mesh.onBeforeRender = (gl, _, cam) => { if (cam !== eye || this.waits) return; const g = gl.getContext() as WebGL2RenderingContext; this.query ??= g.createQuery(); if (!this.query) return; g.beginQuery(g.ANY_SAMPLES_PASSED, this.query); on = true; cam.getWorldQuaternion(this.way); const e = cam.matrixWorld.elements; this.asked.set(e[12]!, e[13]!, e[14]!, (cam as THREE.PerspectiveCamera).projectionMatrix.elements[5]!) }
     this.mesh.onAfterRender = (gl) => { if (!on) return; on = false; const g = gl.getContext() as WebGL2RenderingContext; g.endQuery(g.ANY_SAMPLES_PASSED); this.waits = true }
   }
-  /** True only if the last answer said that nothing is seen, and was asked from where this eye still is: within .6 m and about six degrees, with the same lens. */
+  /** True only if the last answer said that nothing is seen, half a second has gone since one that said otherwise, and it was asked from where this eye still is: within .6 m and about six degrees, with the same lens. */
   hidden(gl: THREE.WebGLRenderer, eye: THREE.PerspectiveCamera) {
     const g = gl.getContext() as WebGL2RenderingContext
-    if (this.waits && this.query && g.getQueryParameter(this.query, g.QUERY_RESULT_AVAILABLE)) { this.none = !g.getQueryParameter(this.query, g.QUERY_RESULT); this.at.copy(this.asked); this.turned.copy(this.way); this.waits = false }
+    if (this.waits && this.query && g.getQueryParameter(this.query, g.QUERY_RESULT_AVAILABLE)) { this.none = !g.getQueryParameter(this.query, g.QUERY_RESULT); if (!this.none) this.seen = performance.now(); this.at.copy(this.asked); this.turned.copy(this.way); this.waits = false }
     const { x, y, z } = eye.position
-    return this.none && Math.hypot(x - this.at.x, y - this.at.y, z - this.at.z) < 0.6 && Math.abs(eye.projectionMatrix.elements[5]! - this.at.w) < 1e-3 && eye.quaternion.angleTo(this.turned) < 0.105
+    return this.none && performance.now() - this.seen > 500 && Math.hypot(x - this.at.x, y - this.at.y, z - this.at.z) < 0.6 && Math.abs(eye.projectionMatrix.elements[5]! - this.at.w) < 1e-3 && eye.quaternion.angleTo(this.turned) < 0.105
   }
 }
 
