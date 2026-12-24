@@ -17,6 +17,7 @@ Local runs use SQLite and a folder, both in `.data/`. No settings are needed. Ne
 | Check | Asks | File |
 |---|---|---|
 | Unit tests | rules, sums, plan, words, credits | `stone:tests/unit` |
+| `scripts/look/opens.mjs` in Chrome, each quality | does every shader compile, is the console clean, is no room black? Tests, types and lint see none of this | `stone:.github/workflows/deploy.yml` |
 | Same tests on Postgres | does it work on the database that is live? | `stone:.github/workflows/deploy.yml` |
 | Holes | can one see through the building? | `stone:scripts/world/check.mjs` |
 | Sun leaks | does sun come through solid wall? | `stone:scripts/world/sun.mjs` |
