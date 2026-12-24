@@ -15,7 +15,7 @@ export function corners(glb, bin) {
   const n = glb.readUInt32LE(12), j = JSON.parse(glb.subarray(20, 20 + n)), body = glb.subarray(28 + n), at = j.meshes[0].primitives[0].attributes, a = j.accessors[at.POSITION], c = j.bufferViews[a.bufferView].extensions[X], S = c.byteStride, all = new Uint8Array(c.count * S), light = new Uint8Array(c.count * 12)
   MeshoptDecoder.decodeGltfBuffer(all, c.count, S, body.subarray(c.byteOffset, c.byteOffset + c.byteLength), c.mode, c.filter); MeshoptDecoder.decodeVertexBuffer(light, c.count, 12, bin)
   if (a.componentType !== 5123 || !a.normalized) throw new Error('corners are not written as expected'); const { translation: lo, scale: [ext] } = j.nodes.find((q) => q.mesh === 0), v = new DataView(all.buffer), P = new Float32Array(c.count * 3), L = new Float32Array(c.count * 4), sq = (x) => (x / 255) ** 2
-  for (let i = 0; i < c.count; i++) { for (let k = 0; k < 3; k++) P[i * 3 + k] = lo[k] + (v.getUint16(i * S + (a.byteOffset ?? 0) + k * 2, true) / 65535) * ext; const o = i * 12; L.set([sq(light[o + 4]) + sq(light[o + 3 + 8]), sq(light[o + 5]) * 0.5, sq(light[o + 6]) * 0.5, sq(light[o + 7]) * 1.6], i * 4) }
+  for (let i = 0; i < c.count; i++) { for (let k = 0; k < 3; k++) P[i * 3 + k] = lo[k] + (v.getUint16(i * S + (a.byteOffset ?? 0) + k * 2, true) / 65535) * ext; const o = i * 12; L.set([sq(light[o + 4]) + sq(light[o + 2]), sq(light[o + 5]) * 0.5, sq(light[o + 6]) * 0.5, sq(light[o + 7]) * 1.6], i * 4) }
   return { P, L, count: c.count }
 }
 /** The light at each of these feet; null where no stone is near, or only stone that no light reaches. */

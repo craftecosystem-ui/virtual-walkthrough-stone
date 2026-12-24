@@ -1,26 +1,29 @@
 /**
- * Places where the stored light breaks off though nothing stands there: corners of the finished stone that have next to no light of any kind, while those round them that face the same way have plenty.
- * True shade in a corner fades towards its edge and lies in a fold; a block that the bake believed in and the museum does not have leaves a whole piece of open wall or floor dark.
- *   npx tsx scripts/world/voids.mjs [folder] [out.json]
+ * Places where the stored light of a room breaks off though nothing stands there. Every room is lit twice: roughly, at the corners of its stone, with nothing in the way but stone (bake.mjs), and finely,
+ * point by point, with the works' stands in the way (light.mjs). Where the first finds plenty and the second next to nothing, the second believed in something. True shade is dark in both.
+ *   npx tsx scripts/world/voids.mjs <world folder> <folder of the run's artifact "corners"> [out.json]
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { NodeIO } from '@gltf-transform/core'
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder } from 'meshoptimizer'
 import { bedOf } from '../../src/stone/world/beds.ts'
 import * as P from '../../src/stone/world/plan.ts'
 import { X } from './corners.mjs'
 import { corners } from './stand.mjs'
 await MeshoptDecoder.ready
-const dir = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, '../../public/world')), man = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')), out = {}, Q = 0.4, FAR = 2.4
-for (const [k, c] of Object.entries(man.chunks)) { if (!c.corners || k === 'pillars' || !fs.existsSync(path.join(dir, c.file))) continue; const glb = fs.readFileSync(path.join(dir, c.file)), { P: at, L, count } = corners(glb, fs.readFileSync(path.join(dir, c.corners)))
-  const n = glb.readUInt32LE(12), j = JSON.parse(glb.subarray(20, 20 + n)), a = j.accessors[j.meshes[0].primitives[0].attributes.NORMAL], e = j.bufferViews[a.bufferView].extensions[X], S = e.byteStride, raw = new Uint8Array(e.count * S), body = glb.subarray(28 + n); MeshoptDecoder.decodeGltfBuffer(raw, e.count, S, body.subarray(e.byteOffset, e.byteOffset + e.byteLength), e.mode, e.filter); const v8 = new Int8Array(raw.buffer)
-  const face = (v) => { const o = v * S + (a.byteOffset ?? 0), l = [v8[o], v8[o + 1], v8[o + 2]], m = l.map(Math.abs), q = m.indexOf(Math.max(...m)); return q * 2 + (l[q] < 0 ? 1 : 0) }
-  // the light of each handbreadth of stone that faces one way, its middle value; walked on or within reach of the eye only
-  const cell = new Map(); for (let v = 0; v < count; v++) { const [x, y, z] = [0, 1, 2].map((q) => at[v * 3 + q]), id = `${Math.floor(x / Q)},${Math.floor(y / Q)},${Math.floor(z / Q)},${face(v)}`, t = L[v * 4] * 0.8 + L[v * 4 + 1] + L[v * 4 + 2] + L[v * 4 + 3] * 4; const l = cell.get(id); if (l) l.push(t); else cell.set(id, [t]) }
-  const mid = new Map([...cell].map(([id, l]) => [id, l.sort((a, b) => a - b)[Math.floor(l.length * 0.6)]])), bad = new Set()
-  for (const [id, t] of mid) { const [x, y, z, f] = id.split(',').map(Number), near = [], R = Math.round(FAR / Q); for (let i = -R; i <= R; i++) for (let u = -R; u <= R; u++) for (let w = -1; w <= 1; w++) { const d = f < 2 ? [w, i, u] : f < 4 ? [i, w, u] : [i, u, w]; if (Math.hypot(...d) < 2) continue; const q = mid.get(`${x + d[0]},${y + d[1]},${z + d[2]},${f}`); if (q !== undefined) near.push(q) } if (near.length < 8) continue; near.sort((a, b) => a - b); if (near[near.length >> 1] > 0.03 && t < near[near.length >> 1] / 8) bad.add(id) }
+const [dir, rough, file] = process.argv.slice(2), read = (d) => JSON.parse(fs.readFileSync(path.join(d, 'manifest.json'), 'utf8')), man = read(dir), old = read(rough), out = {}, Q = 0.4, io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
+const axis = (l) => { const m = l.map(Math.abs), q = m.indexOf(Math.max(...m)); return q * 2 + (l[q] < 0 ? 1 : 0) }, sum = (a, b, c, d) => a * 0.8 + b + c + d * 4, into = (m, x, y, z, f, t) => { const id = `${Math.floor(x / Q)},${Math.floor(y / Q)},${Math.floor(z / Q)},${f}`, l = m.get(id); if (l) l.push(t); else m.set(id, [t]) }, middle = (m) => new Map([...m].map(([id, l]) => [id, l.sort((a, b) => a - b)[l.length >> 1]]))
+for (const [k, c] of Object.entries(man.chunks)) { if (!c.corners || k === 'pillars' || !fs.existsSync(path.join(dir, c.file)) || !old.chunks[k]) continue
+  const fine = new Map(), glb = fs.readFileSync(path.join(dir, c.file)), { P: at, L, count } = corners(glb, fs.readFileSync(path.join(dir, c.corners))), n = glb.readUInt32LE(12), j = JSON.parse(glb.subarray(20, 20 + n)), a = j.accessors[j.meshes[0].primitives[0].attributes.NORMAL], e = j.bufferViews[a.bufferView].extensions[X], S = e.byteStride, raw = new Uint8Array(e.count * S), body = glb.subarray(28 + n)
+  MeshoptDecoder.decodeGltfBuffer(raw, e.count, S, body.subarray(e.byteOffset, e.byteOffset + e.byteLength), e.mode, e.filter); const v8 = new Int8Array(raw.buffer)
+  for (let v = 0; v < count; v++) { const o = v * S + (a.byteOffset ?? 0); into(fine, at[v * 3], at[v * 3 + 1], at[v * 3 + 2], axis([v8[o], v8[o + 1], v8[o + 2]]), sum(...L.subarray(v * 4, v * 4 + 4))) }
+  const first = new Map(), pr = (await io.read(path.join(rough, old.chunks[k].file))).getRoot().listMeshes()[0], node = pr.listPrimitives()[0], A = (n) => node.getAttribute(n), p = A('POSITION'), N = A('NORMAL'), G = A('_LIGHT').getArray(), O = old.chunks[k], sq = (x) => (x / 255) ** 2, u = [], w = []
+  for (let v = 0; v < p.getCount(); v++) { p.getElement(v, u); N.getElement(v, w); into(first, O.lo[0] + u[0] * O.ext, O.lo[1] + u[1] * O.ext, O.lo[2] + u[2] * O.ext, axis(w), sum(sq(G[v * 4]), sq(G[v * 4 + 1]) * 0.5, sq(G[v * 4 + 2]) * 0.5, sq(G[v * 4 + 3]) * 1.6)) }
+  const now = middle(fine), was = middle(first), bad = [...now].filter(([id, t]) => was.get(id) > 0.03 && t < was.get(id) / 8).map(([id]) => id), both = [...now.keys()].filter((id) => was.has(id)), left = new Set(bad), places = []
   // what hangs together counts as one place
-  const left = new Set(bad), places = []; for (const id of bad) { if (!left.delete(id)) continue; const own = [id]; for (let q = 0; q < own.length; q++) { const [x, y, z, f] = own[q].split(',').map(Number); for (let i = -1; i < 2; i++) for (let u = -1; u < 2; u++) for (let w = -1; w < 2; w++) for (let g = 0; g < 6; g++) { const o = `${x + i},${y + u},${z + w},${g}`; if (left.delete(o)) own.push(o) } void f } if (own.length < 5) continue
+  for (const id of bad) { if (!left.delete(id)) continue; const own = [id]; for (let q = 0; q < own.length; q++) { const [x, y, z, f] = own[q].split(',').map(Number); for (let i = -1; i < 2; i++) for (let u = -1; u < 2; u++) for (let w = -1; w < 2; w++) for (let g = 0; g < 6; g++) { const o = `${x + i},${y + u},${z + w},${g}`; if (left.delete(o)) own.push(o) } void f } if (own.length < 5) continue
     const m = [0, 1, 2].map((q) => own.reduce((s, o) => s + Number(o.split(',')[q]), 0) / own.length * Q + Q / 2), slot = P.SLOTS.filter((s) => Math.hypot(s.x - m[0], s.z - m[2]) < s.r + 0.8 && Math.abs(s.y - m[1]) < 2)[0]; places.push({ at: m.map((x) => +x.toFixed(1)), cells: own.length, floor: own.filter((o) => o.endsWith(',2')).length, slot: slot ? slot.id + (bedOf(slot.id) ? ' (no stand)' : '') : '' }) }
-  places.sort((a, b) => b.cells - a.cells); out[k] = places; console.log(`${k}: ${places.length} places, ${bad.size} of ${mid.size} pieces`); for (const p of places.slice(0, 12)) console.log(`   ${p.at.join(',')}  ${p.cells} pieces (${p.floor} of floor) ${p.slot}`) }
-if (process.argv[3]) fs.writeFileSync(process.argv[3], JSON.stringify(out))
+  places.sort((a, b) => b.cells - a.cells); out[k] = places; console.log(`${k}: ${places.length} places, ${bad.length} of ${both.length} pieces`); for (const p of places.slice(0, 12)) console.log(`   ${p.at.join(',')}  ${p.cells} pieces (${p.floor} of floor) ${p.slot}`) }
+if (file) fs.writeFileSync(file, JSON.stringify(out))
