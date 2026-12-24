@@ -13,12 +13,18 @@ const PICTURES = { uRained: { words: STONE_FS.match(/uniform sampler2D uMapR;[^]
 export type Picture = keyof typeof PICTURES
 /** Faces drawn in one frame: few enough that nobody notices. */
 const FACES = 150000
+/** Points of the chart filled in one frame, in whole rows, for the same reason. */
+const POINTS = 400000
 
 const FLAT_VS = STONE_VS.replace('#define MAPPED 0', '#define MAPPED 1').replace(/gl_Position=projectionMatrix[^;]*;/, 'gl_Position=vec4(vLit*2.-1.,0.,1.);gl_PointSize=1.;')
-const flat = (p: Picture) => `${HEAD}in vec3 vW;in vec3 vN;out vec4 o;\n${PICTURES[p].words}\nvoid main(){vec3 n=normalize(vN);o=vec4(${PICTURES[p].is},1.,0.,1.);}`
-/** Where no stone lies on the chart the nearest that does goes on, or an edge would show as a line. */
-const FILL = `${HEAD}uniform sampler2D uT;out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy),m=textureSize(uT,0)-1;vec2 q=texelFetch(uT,p,0).rg;for(int r=1;r<4&&q.g<.5;r++){vec2 s=vec2(0.);for(int y=-r;y<=r;y++)for(int x=-r;x<=r;x++){if(max(abs(x),abs(y))!=r)continue;vec2 t=texelFetch(uT,clamp(p+ivec2(x,y),ivec2(0),m),0).rg;s+=vec2(t.r*t.g,t.g);}if(s.y>0.)q=vec2(s.x/s.y,1.);}o=vec4(q.r,0.,0.,1.);}`
-const raw = (vertexShader: string, fragmentShader: string, uniforms: U) => new THREE.RawShaderMaterial({ vertexShader, fragmentShader, uniforms, glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NoBlending })
+const flat = (p: Picture) => `${HEAD}in vec3 vW;in vec3 vN;out vec4 o;\n${PICTURES[p].words}\nvoid main(){vec3 n=normalize(vN);float k=${PICTURES[p].is};o=vec4(k,1.-k,1.,1.);}`
+/**
+ * Drawn with the greater of two values kept, a point of the chart knows the most and the least that any face in it answers, however thin the face. Where it or a neighbour is of two minds it becomes a half: there the
+ * stone's program asks for itself. Where no stone lies on the chart the nearest that does goes on, or an edge would show as a line.
+ */
+const FILL = `${HEAD}uniform sampler2D uT;out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy),m=textureSize(uT,0)-1;vec3 q=vec3(0.);for(int r=0;r<4&&(r<2||q.b<.5);r++)for(int y=-r;y<=r;y++)for(int x=-r;x<=r;x++)if(max(abs(x),abs(y))==r)q=max(q,texelFetch(uT,clamp(p+ivec2(x,y),ivec2(0),m),0).rgb);o=vec4(q.r+q.g>1.02?.5:q.r,0.,0.,1.);}`
+const raw = (vertexShader: string, fragmentShader: string, uniforms: U, more: THREE.ShaderMaterialParameters = {}) => new THREE.RawShaderMaterial({ vertexShader, fragmentShader, uniforms, glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NoBlending, ...more })
+const MOST: THREE.ShaderMaterialParameters = { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }
 
 /** For a room that no rain reaches, and until its own picture is there: nought everywhere. */
 export const NOWHERE = Object.assign(new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat), { needsUpdate: true })
@@ -37,22 +43,22 @@ export class Charted {
   stale = false
   /** Bytes on the graphics chip. */
   get bytes() { return this.wide * this.high }
-  /** Draws it, a piece in a frame; the picture that is there stays until the new one is whole. Asked for while it is at work it does it once more afterwards. */
+  /** Draws it, a piece in a frame; the picture that is there stays, and gives way to the new one row by row once every face is drawn. Asked for while it is at work it does it once more afterwards. */
   draw(gl: THREE.WebGLRenderer, step: Pace, dead: () => boolean): Promise<void> {
     if (this.busy) { this.again = true; return this.busy }
     return (this.busy = (async () => { do { this.again = false; await this.once(gl, step, dead) } while (this.again && !dead()) })().finally(() => { this.busy = null }))
   }
-  /** Every corner as a point, drawn before the faces: a moulding thinner than a point of the chart would else be left out. Kept, and never disposed of: that would take the corners themselves off the chip. */
+  /** Every corner as a point, beside the faces: a moulding thinner than a point of the chart would else be left out. Kept, and never disposed of: that would take the corners themselves off the chip. */
   private dots = new Map<THREE.BufferGeometry, THREE.BufferGeometry>()
   private points(of: THREE.BufferGeometry) {
     const had = this.dots.get(of); if (had) return had; const many = (of as THREE.InstancedBufferGeometry).isInstancedBufferGeometry, g = many ? new THREE.InstancedBufferGeometry() : new THREE.BufferGeometry()
     for (const [k, a] of Object.entries(of.attributes)) g.setAttribute(k, a); if (many) (g as THREE.InstancedBufferGeometry).instanceCount = (of as THREE.InstancedBufferGeometry).instanceCount; this.dots.set(of, g); return g
   }
   private async once(gl: THREE.WebGLRenderer, step: Pace, dead: () => boolean) {
-    const rough = new THREE.WebGLRenderTarget(this.wide, this.high, { format: THREE.RGFormat, depthBuffer: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), made: { dispose(): void }[] = [rough], jobs: THREE.Object3D[][] = []
+    const rough = new THREE.WebGLRenderTarget(this.wide, this.high, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), made: { dispose(): void }[] = [rough], jobs: THREE.Object3D[][] = []
     const add = (o: THREE.Object3D) => { o.frustumCulled = false; return o }, dots: THREE.Object3D[] = []
     for (const s of this.stones) {
-      const m = raw(FLAT_VS, flat(this.p), s.u); made.push(m)
+      const m = raw(FLAT_VS, flat(this.p), s.u, MOST); made.push(m)
       dots.push(add(new THREE.Points(this.points(s.corners), m)))
       let n = Infinity; for (const q of s.pieces) { const f = ((q.index?.count ?? 0) / 3) * ((q as THREE.InstancedBufferGeometry).isInstancedBufferGeometry ? (q as THREE.InstancedBufferGeometry).instanceCount : 1); if (n + f > FACES) { jobs.push([]); n = 0 } jobs[jobs.length - 1].push(add(new THREE.Mesh(q, m))); n += f }
     }
@@ -61,7 +67,9 @@ export class Charted {
     try {
       { const sc = new THREE.Scene(); sc.add(...dots, ...jobs.flat(), last); await gl.compileAsync(sc, this.cam); sc.clear() }
       for (const [i, l] of [dots, ...jobs].entries()) { await step(true); if (dead()) return; paint(l, rough, i === 0) }
-      await step(true); if (dead()) return; paint([last], this.to, true); this.at.value = this.to.texture
+      const rows = Math.max(1, Math.ceil(POINTS / this.wide)); this.to.scissorTest = true
+      for (let y = 0; y < this.high; y += rows) { await step(true); if (dead()) return; this.to.scissor.set(0, y, this.wide, Math.min(rows, this.high - y)); paint([last], this.to, false) }
+      this.at.value = this.to.texture
     } finally { for (const m of made) m.dispose() }
   }
   dispose() { this.to.dispose() }
