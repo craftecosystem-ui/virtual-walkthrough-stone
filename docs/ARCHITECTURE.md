@@ -494,5 +494,5 @@ the square one.) Rooms with one way in go from eight today to five, five, two an
 3. **The evening beam in the Nave** is painted at 7.2°, not the sun's 19.1°. Keep? *Recommended: yes. It is the room's identity.*
 4. **194 steps to the Rim** on foot, or the present instant door? *Recommended: both.*
 5. **Where is it baked?** *Recommended: on GitHub's machines, one job for each group of rooms, so that no laptop is needed.*
-6. **A larger download**, up to about 170 MB in all, room by room (about 130 at 7 cm). *Recommended: accept, with a smaller set of light maps on the lightest setting.*
+6. **A larger download**, room by room. The figure of 170 MB first named here was for a smaller plan; what counts now are the four promises of `scripts/world/budget.mjs`. *Recommended: accept, with a smaller set of light maps on the lightest setting.*
 7. **A film already published from the studio** would fly through rock after stage 3. *Recommended: re-route the built-in film with each stage and set a published one aside, not delete it, until a curator has checked it.*

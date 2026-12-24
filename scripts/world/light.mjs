@@ -1,10 +1,12 @@
 /**
  * Lights one room after another point by point: public/world/<room>* and their entries in manifest.json. Runs after bake.mjs, which lights every room at the
  * corners of its stone: that light shines in from the other rooms here, so rooms can be made in any order and on different machines.
- *   npx tsx scripts/world/light.mjs hall [star …] [--texel 7] [--rays 192]        needs python (numpy, scipy, pillow) and Khronos' ktx on the path
+ *   npx tsx scripts/world/light.mjs hall [star …] [--texel 7] [--rays 384]        needs python (numpy, scipy, pillow) and Khronos' ktx on the path
  *   … --rays 0        no light is worked out: the map is filled from the stone's corners, to see in a minute how a room is laid out and what it will weigh
  *   npx tsx scripts/world/light.mjs --weigh [room …]        no light and no files: what every room of the plan will weigh, from its layout
- *   npx tsx scripts/world/light.mjs --groups 6        the rooms of the plan shared out among six machines, evenly by their work (for light.yml)
+ *   npx tsx scripts/world/light.mjs [room …] --plan 75        which machine bakes what, none for longer than so many minutes (for light.yml)
+ *   npx tsx scripts/world/light.mjs hall --slice 2/5        every fifth strip of the room's points, from the second on, written to out/slice-hall-2.bin: for a room that is too much for one machine
+ *   npx tsx scripts/world/light.mjs hall --join <folder>        all its slices put together, and the room finished as if one machine had made it
  *   npx tsx scripts/world/light.mjs --gather <folder …>        puts together what several machines made, and says what each room weighs
  * First the room is cut into small faces and light goes round among them until it settles; the other rooms shine in with the light they already have.
  * Then every point of the light map, a few centimetres apart, looks out once more. Kept apart as before: sky, day sun, evening sun, lamps; new is from
@@ -18,8 +20,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import * as THREE from 'three'
-import { MeshBVH } from 'three-mesh-bvh'
+import { MeshBVH, SAH } from 'three-mesh-bvh'
 import { blocks, coarseness, SKIN, skinned } from './kit/blocks.mjs'
+import { quick } from './kit/quick.mjs'
 import { rind } from './kit/skin.mjs'
 import { fine } from './pillar.mjs'
 import { beneath, BULBS, bvhOf, frame, G, inWindow, jaliAt, skinOf } from './rays.mjs'
@@ -27,20 +30,22 @@ import { clean } from './soot.mjs'
 import { TURNS, turned } from './turns.mjs'
 import * as P from '../../src/stone/world/plan.ts'
 
+/** Minutes of looking round for a million points of each room, 192 looks from each, on a machine of four threads: measured on a fortieth of every room. A room not named takes 6. */
+const COST = { star: 8, lotus: 8, hall: 6 }
 const CH = 13, OUTS = 20, FR = 128, AIR = 0.02 // 13: open sky, then sky, day, evening, lamps in three colours; and near stone, clear distance, two leanings of two
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l) }
 
 if (!isMainThread) {
   const W = workerData, pos = new Float32Array(W.pos), fn = new Float32Array(W.fn), fc = new Float32Array(W.fc), D = new Float32Array(W.D), H = new Int32Array(W.H), B = new Float32Array(W.B), at = new Float32Array(W.at), near = new Float32Array(W.near), chart = new Int32Array(W.chart), buf = [new Float32Array(W.out), new Float32Array(W.tmp)], rays = W.rays
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const bvh = MeshBVH.deserialize(W.tree, g, { setIndex: true }), under = beneath(skinOf(new Float32Array(W.skin.p), new Uint32Array(W.skin.i)))
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const bvh = quick(MeshBVH.deserialize(W.tree, g, { setIndex: true })), under = beneath(skinOf(new Float32Array(W.skin.p), new Uint32Array(W.skin.i)))
   const ray = new THREE.Ray(), org = ray.origin, d = ray.direction, suns = [P.SUN_DAY, P.SUN_GOLD]
   /** The first stone in the way: its face, or -1 for none, -2 for the back of something. A skin just behind the point is passed through. */
   let far = 0; const look = () => { let gone = 0; for (let k = 0; k < 3; k++) { const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h) { const u = d.y > -0.02 ? under(ray) : 0; far = u ? gone + Math.min(u, 800) : 1e3; return d.y > -0.02 && !u ? -1 : -2 } const f = h.faceIndex; far = gone + h.distance; if (fn[f * 3] * d.x + fn[f * 3 + 1] * d.y + fn[f * 3 + 2] * d.z <= 0) return f; if (far > 0.1) return -2; gone = far + 1e-3; org.addScaledVector(d, h.distance + 1e-3) } return -2 }
-  const clear = (q) => { const h = bvh.raycastFirst(ray, THREE.DoubleSide); return !h || h.distance > q }
+  const clear = (q) => !bvh.raycastFirst(ray, THREE.DoubleSide, 0, q) // stone behind the lamp need not be looked for
   /** Lamps and the rows of small flames, straight; `into` gathers from which side. */
   const lamps = (O, N, T, U, soft, into) => { let L = 0
     for (const lp of BULBS) for (let j = 0; j < soft; j++) { const a = j * 2.4, e = [lp.p[0] - O[0] + (soft > 1 ? 0.09 * Math.cos(a) : 0), lp.p[1] - O[1] + (soft > 1 ? 0.09 * (j / (soft - 1) - 0.5) * 2 : 0), lp.p[2] - O[2] + (soft > 1 ? 0.09 * Math.sin(a) : 0)], q = Math.hypot(...e); if (q > 26) break; const c = (N[0] * e[0] + N[1] * e[1] + N[2] * e[2]) / q; if (c <= 0) continue; org.set(...O); d.set(e[0] / q, e[1] / q, e[2] / q); if (clear(q - 0.25)) { const w = (lp.power * c) / (4 * Math.PI * (q * q + 0.3)) / soft; L += w; if (into) { const i = w / Math.max(c, 0.25) / q; into[0] += i * (T[0] * e[0] + T[1] * e[1] + T[2] * e[2]); into[1] += i * (U[0] * e[0] + U[1] * e[1] + U[2] * e[2]) } } }
-    for (const y of P.DIYAS) { const ez = y[2] - O[2]; if (ez > 3.5 || ez < -3.5) continue; const ex = y[0] - O[0], ey = y[1] + 0.2 - O[1], q2 = ex * ex + ey * ey + ez * ez; if (q2 > 12) continue; const c = (N[0] * ex + N[1] * ey + N[2] * ez) / Math.sqrt(q2); if (c > 0) L += (1.5 * c) / (4 * Math.PI * (q2 + 0.12)) * (1 - q2 / 12) }
+    for (const y of P.DIYAS) { const ez = y[2] - O[2]; if (ez > 3.5 || ez < -3.5) continue; const ex = y[0] - O[0], ey = y[1] + 0.2 - O[1], q2 = ex * ex + ey * ey + ez * ez; if (q2 > 12) continue; const c = (N[0] * ex + N[1] * ey + N[2] * ez) / Math.sqrt(q2); if (c > 0) L += ((y[3] ?? 1.5) * c) / (4 * Math.PI * (q2 + 0.12)) * (1 - q2 / 12) }
     return L }
   const jobs = {
     faces(a, b) { for (let f = a; f < b; f++) {
@@ -72,7 +77,7 @@ if (!isMainThread) {
   parentPort.on('message', ({ job, a, b, pass }) => { if (!job) process.exit(0); jobs[job](a, b, pass); parentPort.postMessage(0) }); parentPort.postMessage(0)
 } else {
   const { NodeIO } = await import('@gltf-transform/core'), { ALL_EXTENSIONS } = await import('@gltf-transform/extensions'), { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } = await import('meshoptimizer'), sharp = (await import('sharp')).default
-  const argv = process.argv.slice(2), arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? Number(argv[i + 1]) : d }, asked = argv.slice(0, (argv.findIndex((a) => a.startsWith('--')) + 1 || argv.length + 1) - 1), texel = arg('--texel', 7) / 100, rays = arg('--rays', 192), t0 = Date.now(), said = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(5)} s  ${s}`)
+  const argv = process.argv.slice(2), arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? Number(argv[i + 1]) : d }, asked = argv.slice(0, (argv.findIndex((a) => a.startsWith('--')) + 1 || argv.length + 1) - 1), word = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null }, slice = word('--slice')?.split('/').map(Number), join = word('--join'), texel = arg('--texel', 7) / 100, rays = arg('--rays', 384), t0 = Date.now(), said = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(5)} s  ${s}`)
   const OUT = path.resolve(import.meta.dirname, '../../public/world'), TMP = path.resolve(import.meta.dirname, '../out/relief'), MAN = path.join(OUT, 'manifest.json'), man = JSON.parse(fs.readFileSync(MAN, 'utf8')); fs.mkdirSync(TMP, { recursive: true })
   if (argv[0] === '--gather') { gather(argv.slice(1)); process.exit(0) }
   const { ALBEDO } = await import('./geometry.mjs'), { chunksOf, repeatsOf, standIn, stones } = await import('./stones.mjs'), { charted } = await import('./charts.mjs'), { drawn, MARKS, SLAB, swung } = await import('./pillar.mjs'), px = (m) => Math.max(2, Math.ceil(m / texel) + 1), up4 = (x) => (x + 3) & ~3
@@ -82,14 +87,17 @@ if (!isMainThread) {
   // tallest first, each set down where the ground built so far is lowest
   const lay = (spots, w) => { let foot = 0; const where = [], sky = new Int32Array(w / 4); for (const s of [...spots].sort((a, b) => b.h - a.h || b.w - a.w)) { const e = room4(s), a = up4(s.w + e) / 4, b = up4(s.h + e); let bx = 0, by = 1e9; for (let x = 0; x + a <= sky.length; x++) { let y = 0; for (let k = x; k < x + a && y < by; k++) y = Math.max(y, sky[k]); if (y < by) { by = y; bx = x } } sky.fill(by + b, bx, bx + a); foot = Math.max(foot, by + b); where[s.id] = { x: bx * 4 + e / 2, y: by + e / 2, w: s.w, h: s.h } } return { w, h: (foot + 15) & ~15, where } }
   /** Every piece's place on a map no side of which is longer than 8192: chips that take less have the small maps, half as long. */
-  const laidOut = (spots) => { const map = lay(spots, 2048); return map.h > 4096 ? lay(spots, 4096) : map }
+  /** No sheet is higher than 4,096: many graphics chips take no more; a room too big for that gets a wider one. */
+  const laidOut = (spots) => { let map; for (const w of [2048, 4096, 5120, 6144, 7168, 8192]) { map = lay(spots, w); if (map.h <= 4096) break } return map }
   if (argv.includes('--weigh')) { // what every room will come to, from its layout alone: 1.74 bytes a point, and 0.66 for the coarser copies, as measured on five rooms
     const sum = [0, 0, 0], mb = (x) => x.toFixed(2).padStart(8); console.log('room        light   small   stone   map          pieces  thousand faces'); for (const k of asked.length ? asked : ROOMS) { const c = charted(cast[k], levels(k)), spots = [...c.map.charts.map(([a, b], id) => ({ id, w: px(a), h: px(b) })), ...repeatsOf(cast, k).flatMap((r) => r.standing.map((_, q) => ({ id: `${r.name}${q}`, w: px(r.chart.w), h: px(r.chart.h) })))], m = laidOut(spots), full = spots.reduce((n, q) => n + q.w * q.h, 0) / (m.w * m.h), [wide, tall] = spots.reduce((x, q) => [Math.max(x[0], q.w), Math.max(x[1], q.h)], [0, 0]), n = (m.w * m.h) / 1e6, e = [n * 1.74, n * 0.66, (c.verts * 19) / 1e6 + repeatsOf(cast, k).length * 0.42 /* three copies of one that stands many times */]; e.forEach((x, q) => (sum[q] += x)); console.log(k.padEnd(9) + e.map(mb).join('') + `   ${m.w} x ${m.h}`.padEnd(15) + String(c.map.charts.length).padStart(7) + String(Math.round(c.i.length / 3000)).padStart(8) + `   ${(full * 100).toFixed(0)} % full, widest ${wide}, tallest ${tall}`) }
     console.log('in all   ' + sum.map(mb).join('')); console.log(`folder ${(sum[0] + sum[1] + sum[2]).toFixed(0)} MB. Over the net the stone is packed once more, to about half: ${(sum[0] + sum[1] + sum[2] * 0.52).toFixed(0)} MB for whoever walks through every room, ${(sum[1] + sum[2] * 0.52).toFixed(0)} on the lightest setting. On the graphics chip the maps take ${((sum[0] / 1.74) * 3 * 1.3125).toFixed(0)} MB, on the lightest ${((sum[0] / 1.74 / 4) * 3 * 1.25).toFixed(0)}`); { await MeshoptEncoder.ready; await MeshoptSimplifier.ready; const c = cast.terrain; console.log(`the mountain's skin: ${c.verts} corners, ${c.i.length / 3} faces`); for (const loose of [false, true]) for (const weight of [0.1, 0.03]) { const r = skinned(c, { weight, loose }); console.log(`  in ${r.cells.length} blocks, creases ${loose ? 'may close' : 'stay'}, facing counts ${weight}: ${coarseness(r, SKIN).join(', ')} faces at ${SKIN.join(', ')} m`) } }; process.exit(0)
   }
-  if (argv[0] === '--groups') {
-    const work = ROOMS.map((k) => { const c = charted(cast[k], levels(k)); return { k, n: c.map.charts.reduce((n, [a, b]) => n + px(a) * px(b), 0) + repeatsOf(cast, k).reduce((n, r) => n + r.standing.length * px(r.chart.w) * px(r.chart.h), 0) + 4e5 } }).sort((a, b) => b.n - a.n), sets = Array.from({ length: arg('--groups', 6) }, () => ({ n: 0, k: [] }))
-    for (const q of work) { const s = sets.reduce((a, b) => (b.n < a.n ? b : a)); s.n += q.n; s.k.push(q.k) } console.log(JSON.stringify(sets.filter((s) => s.k.length).map((s) => s.k.join(' ')))); process.exit(0)
+  if (argv.includes('--plan')) { // who bakes what: every room alone, the heavy ones in slices, none longer than so many minutes
+    const most = arg('--plan', 75), rooms = asked.length ? asked : ROOMS, points = [], joins = []; let all = 0
+    for (const k of rooms) { const c = charted(cast[k], levels(k)), n = c.map.charts.reduce((n, [a, b]) => n + px(a) * px(b), 0) + repeatsOf(cast, k).reduce((n, r) => n + r.standing.length * px(r.chart.w) * px(r.chart.h), 0), own = (n / 1e6) * (COST[k] ?? 6) * (rays / 192), fixed = 10 + (c.i.length / 3e6) * 6, of = Math.max(1, Math.ceil(own / Math.max(20, most - fixed)))
+      for (let q = 1; q <= of; q++) points.push({ room: k, slice: of > 1 ? `${q}/${of}` : '' }); if (of > 1) joins.push(k); all += own + fixed * of; console.error(`${k.padEnd(9)} ${(n / 1e6).toFixed(2).padStart(6)} million points, ${own.toFixed(0).padStart(4)} min of looking round, ${of} slice${of > 1 ? 's' : ''} of ${(own / of + fixed).toFixed(0)} min`) }
+    console.error(`${points.length} machines, ${(all / 60).toFixed(1)} hours in all`); console.log(JSON.stringify({ points, joins })); process.exit(0)
   }
   for (const k of asked) if (!ROOMS.includes(k)) throw new Error(`the plan has no ${k}`)
   if (!asked.length) throw new Error('which room?')
@@ -113,11 +121,11 @@ if (!isMainThread) {
       for (let t = 0; t < I.length; t += 3) { const e = new Float32Array(CH); for (let v = 0; v < 3; v++) { const i = I[t + v]; tri.push(c.lo[0] + (p[i * 3] / 65535) * c.ext, c.lo[1] + (p[i * 3 + 1] / 65535) * c.ext, c.lo[2] + (p[i * 3 + 2] / 65535) * c.ext); e[0] += sq(L[i * 4]) / 3; const s = [sq(S[i * 4 + 2]), sq(L[i * 4 + 1]) / 2, sq(L[i * 4 + 2]) / 2, sq(L[i * 4 + 3]) * 1.6]; for (let q = 0; q < 4; q++) for (let r = 0; r < 3; r++) e[1 + q * 3 + r] += (s[q] * sq(T[i * 4 + r])) / 3 } alb.push(ALBEDO[S[I[t] * 4]] ?? ALBEDO[0]); given.push(e) } } }
   const nf = alb.length, sab = (n) => new SharedArrayBuffer(n), pos = sab(nf * 36), PP = new Float32Array(pos), fn = sab(nf * 12), FN = new Float32Array(fn), fc = sab(nf * 12), FC = new Float32Array(fc); for (let i = 0; i < tri.length; i++) PP[i] = tri[i]; tri.length = 0
   for (let f = 0; f < nf; f++) { const o = f * 9, a = [PP[o], PP[o + 1], PP[o + 2]], b = [PP[o + 3], PP[o + 4], PP[o + 5]], c = [PP[o + 6], PP[o + 7], PP[o + 8]], n = unit(cross(b.map((x, k) => x - a[k]), c.map((x, k) => x - a[k]))); for (let k = 0; k < 3; k++) { FN[f * 3 + k] = n[k]; FC[f * 3 + k] = (a[k] + b[k] + c[k]) / 3 } }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(PP, 3)); geo.setIndex(new THREE.BufferAttribute(new Uint32Array(nf * 3).map((_, i) => i), 1)); const tree = MeshBVH.serialize(new MeshBVH(geo, { maxLeafTris: 6, indirect: true })); said(`${own} faces of its own, ${nf - own} of other rooms`)
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(PP, 3)); geo.setIndex(new THREE.BufferAttribute(new Uint32Array(nf * 3).map((_, i) => i), 1)); const tree = MeshBVH.serialize(new MeshBVH(geo, { targetLeafSize: 4, indirect: true, strategy: SAH, useSharedArrayBuffer: true })); said(`${own} faces of its own, ${nf - own} of other rooms`)
   /* ------------------------------------------------ where every patch lies on the map */
   const spots = M.charts.map(([a, b], id) => ({ id, w: px(a), h: px(b) })); for (let k = 0; k < standing.length; k++) spots.push({ id: M.charts.length + k, w: px(standing[k].r.chart.w), h: px(standing[k].r.chart.h) })
   const map = laidOut(spots)
-  const { w, h, where } = map, n = w * h, at = sab(n * 36), AT = new Float32Array(at), chart = sab(n * 4), CT = new Int32Array(chart).fill(-1), near = sab(n * 4), NR = new Float32Array(near); if (h > 8192) throw new Error(`the map of ${room} is ${h} high: give it its own, coarser texel`)
+  const { w, h, where } = map, n = w * h, at = sab(n * 36), AT = new Float32Array(at), chart = sab(n * 4), CT = new Int32Array(chart).fill(-1), near = sab(n * 4), NR = new Float32Array(near); if (h > 4096) throw new Error(`the map of ${room} is ${h} high: give it its own, coarser texel`)
   /** Fills the points under one triangle; q: its corners on the map, V: place, facing and way across, nine numbers each. */
   const fill = (id, q, V, put) => { const [[ax, ay], [bx, by], [cx, cy]] = q, D = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (Math.abs(D) < 1e-9) return; const e = -1e-3; for (let y = Math.ceil(Math.min(ay, by, cy) - 1e-3); y <= Math.max(ay, by, cy) + 1e-3; y++) for (let x = Math.ceil(Math.min(ax, bx, cx) - 1e-3); x <= Math.max(ax, bx, cx) + 1e-3; x++) { const b = ((x - ax) * (cy - ay) - (cx - ax) * (y - ay)) / D, c = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / D, a = 1 - b - c; if (a < e || b < e || c < e) continue; put(id, x, y, V[0].map((_, k) => V[0][k] * a + V[1][k] * b + V[2][k] * c)) } }
   let twice = 0; const store = (v, id, a) => { if (CT[v] === id && Math.hypot(a[0] - AT[v * 9], a[1] - AT[v * 9 + 1], a[2] - AT[v * 9 + 2]) > 0.3) twice++; const N = unit(a.slice(3, 6)); let T = a.slice(6, 9); const c = T[0] * N[0] + T[1] * N[1] + T[2] * N[2]; T = unit(T.map((x, k) => x - N[k] * c)); AT.set([a[0], a[1], a[2], ...N, ...T], v * 9); CT[v] = id }
@@ -137,14 +145,20 @@ if (!isMainThread) {
   const D = sab(nf * 12), H = sab(own * FR * 4), B = sab(nf * CH * 4), out = sab(n * OUTS * 4), tmp = sab(n * OUTS * 4), crew = [...Array(os.availableParallelism())].map(() => new Worker(new URL(import.meta.url), { workerData: { skin, pos, fn, fc, D, H, B, at, chart, near, out, tmp, tree, own, w, rays } }))
   await Promise.all(crew.map((c) => new Promise((ok, no) => { c.once('message', ok); c.once('error', no) })))
   if (!rays) { crew.forEach((c) => c.postMessage({})); await corners() } else {
-  const all = (job, count, step, pass) => { let next = 0; return Promise.all(crew.map((c) => new Promise((ok, no) => { const give = () => { if (next >= count) { c.off('message', give); return ok() } const a = next; next = Math.min(count, a + step); c.postMessage({ job, a, b: next, pass }) }; c.on('message', give); c.once('error', no); give() }))) }
+  const STRIP = 4096, all = (job, count, step, pass, mine) => { let next = 0; const on = () => { if (mine) while (next < count && Math.floor(next / step) % mine[1] !== mine[0] - 1) next += step }; return Promise.all(crew.map((c) => new Promise((ok, no) => { const give = () => { on(); if (next >= count) { c.off('message', give); return ok() } const a = next; next = Math.min(count, a + step); c.postMessage({ job, a, b: next, pass }) }; c.on('message', give); c.once('error', no); give() }))) }
+  /** The points one slice has worked out, one after another as they lie on the map; `mark` says for which stone, laid out how. */
+  const mark = createHash('sha1').update(new Uint8Array(at)).update(`${w} ${h} ${rays} ${texel}`).digest('hex'), points = function* ([k, of]) { for (let a = (k - 1) * STRIP; a < n; a += of * STRIP) for (let v = a; v < Math.min(n, a + STRIP); v++) if (CT[v] >= 0) yield v }, FO = new Float32Array(out)
+  if (join) { const files = fs.readdirSync(join, { recursive: true }).map(String).filter((f) => path.basename(f).startsWith(`slice-${room}-`)), had = new Set(); for (const f of files) { const b = fs.readFileSync(path.join(join, f)), len = b.readUInt32LE(0), { slice: of, mark: m } = JSON.parse(b.toString('utf8', 4, 4 + len)); if (m !== mark) throw new Error(`${f} was made for other stone`); if (of[1] !== files.length) throw new Error(`${files.length} slices of ${of[1]} are there`); had.add(of[0]); const d = new Float32Array(b.buffer.slice(b.byteOffset + 4 + len, b.byteOffset + b.length)); let i = 0; for (const v of points(of)) { NR[v] = d[i++]; for (let c = 0; c < OUTS; c++) FO[v * OUTS + c] = d[i++] } if (i !== d.length) throw new Error(`${f} is not whole`) }
+    if (!files.length || had.size !== files.length) throw new Error(`the slices of ${room} are not all there`); said(`${files.length} slices put together`) } else {
   await all('faces', nf, 4000); said('faces have looked round')
   { const d = new Float32Array(D), hit = new Int32Array(H), b = new Float32Array(B); let E = new Float32Array(own * CH); const open = new Float32Array(own); for (let f = 0; f < own; f++) { let s = 0; for (let k = 0; k < FR; k++) if (hit[f * FR + k] === -1) s++; open[f] = s / FR }
     const shine = (f, e, o, op) => { for (let c = 0; c < 3; c++) { const r = alb[f][c]; b[f * CH + 1 + c] = r * (op + e[o + 1 + c]); b[f * CH + 4 + c] = r * (d[f * 3] + e[o + 4 + c]); b[f * CH + 7 + c] = r * (d[f * 3 + 1] + e[o + 7 + c]); b[f * CH + 10 + c] = r * (d[f * 3 + 2] + e[o + 10 + c]) } }
     for (let f = own; f < nf; f++) shine(f, given[f - own], 0, given[f - own][0])
     for (let it = 0; it < 8; it++) { for (let f = 0; f < own; f++) shine(f, E, f * CH, open[f]); const F = new Float32Array(own * CH); for (let f = 0; f < own; f++) { const o = f * CH; for (let k = f * FR; k < f * FR + FR; k++) { const q = hit[k] * CH; if (q >= 0) for (let c = 1; c < CH; c++) F[o + c] += b[q + c] } for (let c = 1; c < CH; c++) F[o + c] /= FR } E = F }
     for (let f = 0; f < own; f++) shine(f, E, f * CH, open[f]) }
-  said('light has settled'); const t1 = Date.now(); await all('points', n, 4096); said(`points have looked round, ${rays} rays each, in ${((Date.now() - t1) / 60000).toFixed(1)} min on ${crew.length} threads`)
+  said('light has settled'); const t1 = Date.now(); await all('points', n, STRIP, 0, slice); said(`points have looked round, ${rays} rays each, in ${((Date.now() - t1) / 60000).toFixed(1)} min on ${crew.length} threads`)
+  if (slice) { let k = 0; for (const v of points(slice)) k += CT[v] >= 0; const d = new Float32Array(k * (OUTS + 1)); let i = 0; for (const v of points(slice)) { d[i++] = NR[v]; for (let c = 0; c < OUTS; c++) d[i++] = FO[v * OUTS + c] }
+    const head = Buffer.from(JSON.stringify({ room, slice, mark })), full = Buffer.concat([head, Buffer.alloc((4 - (head.length % 4)) % 4, 32)]), len = Buffer.alloc(4); len.writeUInt32LE(full.length); fs.mkdirSync('out', { recursive: true }); const f = path.join('out', `slice-${room}-${slice[0]}.bin`); fs.writeFileSync(f, Buffer.concat([len, full, Buffer.from(d.buffer)])); crew.forEach((c) => c.postMessage({})); said(`${f}: ${k} points of slice ${slice.join(' of ')}`); return } }
   await all('calm', n, 16384, 0); await all('calm', n, 16384, 1); crew.forEach((c) => c.postMessage({})) }
   /** The light bake.mjs gave the corners of the same stone, spread over the map. */
   async function corners() {

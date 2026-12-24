@@ -4,6 +4,7 @@
  * whose own sun and brightness light the stone. The number of compiled programs is fixed, so nothing stalls on a walk.
  */
 import { C2, COURT, FALL, FRIEZE, HALL, JALI, JALIS, MARBLE, MONO, NAVE, NAVE_BEAM, inWing, PANELS, SIDE, STAR, SUN_DAY, SUN_GOLD, WELL, WINDOW } from '../world/plan'
+import { FALL_FOOT } from '../world/lip'
 import skies from '../world/skies.json'
 
 const f = (n: number) => (Number.isInteger(n) ? `${n}.` : n.toFixed(5))
@@ -76,6 +77,8 @@ if(L<40.)return c;d/=L;float k=1.-exp(-(L-40.)*uHaze);vec3 h=skyAt(normalize(vec
 float ggx(vec3 n,vec3 v,vec3 l,float r){vec3 h=normalize(v+l);float a=r*r,a2=a*a,nh=max(dot(n,h),0.),nl=max(dot(n,l),0.),nv=max(dot(n,v),.05),d=nh*nh*(a2-1.)+1.;float k=(r+1.)*(r+1.)*.125;float vis=.25/((nl*(1.-k)+k)*(nv*(1.-k)+k));float fr=.04+.96*pow(1.-max(dot(v,h),0.),5.);return min(a2/(PI*d*d)*vis*fr*nl*PI,24.);}
 /** How high over the well's water this stands, along a ragged line; far from the well, very high. */
 float tide(vec3 w){return length(w.xz-vec2(0.,${f(WELL.zc)}))<${f(WELL.half + 0.9)}?w.y-(${f(WELL.water)})+.13*sin(w.x*.8+1.7*sin(w.z*.31))+.07*sin(w.z*2.3+w.x*1.9):99.;}
+/** Drenched all the time by the great fall: the floor and the foot of the walls about its basin. */
+float splashed(vec3 w){return w.y<-.6||w.y>3.?0.:smoothstep(6.6,2.4,length(vec2(max(abs(w.x)-7.4,0.),w.z-(${f(FALL_FOOT)})))+.8*sin(w.x*1.9)*sin(w.z*1.3+w.x*.7))*smoothstep(3.,.9,w.y);}
 float wetness(vec3 w){float wl=tide(w);wl=max(smoothstep(1.05,.55,wl),.38*smoothstep(4.,1.3,wl));float a=smoothstep(15.,5.,length(vec2(max(abs(w.x)-${f(FALL.half)},0.),max(abs(w.z-(${f(FALL.z + 11)}))-11.,0.))));vec2 c=abs(vec2(w.x,w.z-(${f(MONO.z)})));float m=min(max(c.x,c.y),(c.x+c.y)*.70711),out_=abs(m-${f((MONO.moatIn + MONO.moatOut) / 2)})-${f((MONO.moatOut - MONO.moatIn) / 2)},rag=.30*sin(w.x*1.7+w.z*.9)+.22*sin(w.z*3.1-w.x*2.3)+.12*sin(w.x*7.3+w.z*5.9);return clamp(a+step(out_,.3)*smoothstep(.1,-.15,w.y)+.55*smoothstep(1.15+rag,.1,out_)*step(abs(w.y),.12)+wl,0.,1.);}
 `
 
@@ -268,7 +271,7 @@ if(old)rough=.85;else if(M==3)rough=mix(.34,.55,m1)*(.7+.6*R.r);else if(M==8||M=
 // the middle of the market street, rubbed smooth by those who walk it
 if(M==4&&gN.y>.7){vec2 q=vW.xz-vec2(${MARKET.c.map(f).join()});float out_=dot(q,vec2(${MARKET.out.map(f).join()})),off=abs(dot(q,vec2(${MARKET.side.map(f).join()}))),way=smoothstep(1.9,1.1,off+.5*broad(vW.xz*.7)-.25)*step(${f(SIDE.x0 - 1)},out_)*step(out_,${f(SIDE.x1)});rough=mix(rough,rough*.5+.03,way);R.nd*=1.-.5*way;}
 if(inlaid)rough=mix(mix(.34,.55,m1)*(.7+.6*R.r),mix(.13+.08*R.h,.26,leaf),gem); // the stones take a higher polish than the marble
-float wet=wetness(vW);if(M==11)wet=uRain*.45;else if(uRain>.0)wet=max(wet,uRain*smoothstep(.22,.6,open)*(.3+.7*max(gN.y,0.)));if(wet>0.){wet*=.55+.45*broad(vW.xz*.05);A*=mix(1.,.45,wet);rough=mix(rough,.14,wet*.9);relief*=1.-.5*wet;}
+float wet=wetness(vW),foot=splashed(vW);if(M==11)wet=uRain*.45;else if(uRain>.0)wet=max(wet,uRain*smoothstep(.22,.6,open)*(.3+.7*max(gN.y,0.)));if(wet>0.){wet=max(wet*(.55+.45*broad(vW.xz*.05)),foot);A*=mix(1.,.45,wet);rough=mix(rough,mix(.14,.07,foot*max(gN.y,0.)),wet*.9);relief*=1.-.5*wet;}
 float th=tide(vW);if(th<2.){float ra=(R.h-.5)*.12,line=smoothstep(1.02,1.12,th+ra)*smoothstep(1.44,1.30,th-ra)*(.45+.55*broad(wall*.13)); // what the water leaves behind: a pale line, and moss under it
 A=mix(A,vec3(.42,.39,.33),line*.5);float moss=smoothstep(.47,.60,broad(wall*.09+.4)*.65+(1.-R.h)*.35)*smoothstep(1.0,.7,th+ra)*smoothstep(-3.,-.4,th);A=mix(A,vec3(.030,.044,.014)*(.6+.9*R.h),moss*.7);rough=mix(rough,.7,moss*.7);}
 float grit=mapped?1.-.6*smoothstep(.003,.009,fw):1.; // where a pixel is wider than the stone's grit, the grit would only crawl as the head turns: it lies lower there, the carving stays
@@ -431,7 +434,7 @@ float hgt(vec2 p){float t=uTime;return fbm(p*.9+vec2(t*.13,t*.09))*.55+fbm(p*2.3
 vec2 rings(vec2 p){vec2 g=vec2(0.);for(int i=0;i<2;i++){p=p*1.7+3.7;vec2 c=floor(p),f=fract(p)-.5;float h=h2(c+float(i)*5.),t=uTime*(1.1+h)+h*9.,k=fract(t);vec2 d=f-(vec2(h2(c+floor(t)),h2(c+floor(t)+31.))-.5)*.5;float l=max(length(d),.001),r=k*.42;g+=d/l*sin((l-r)*60.)*exp(-abs(l-r)*24.)*(1.-k);}return g;}
 float far(vec2 u){return uProj.y/(textureLod(uBehindZ,u,0.).r*2.-1.+uProj.x);}
 void main(){vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;float e=.03+dist*.002;float hit=0.,ring=0.;
-if(vW.z<${f(WELL.zc + 24)}){float d=length(vec2(max(abs(vW.x)-${f(FALL.half - 1)},0.),vW.z-(${f(FALL.z + 21)})));hit=exp(-d*.30);ring=sin(d*3.2-uTime*5.)*exp(-d*.18)*.25;}
+if(vW.z<${f(WELL.zc + 24)}){bool basin=vW.y>-1.;float d=basin?length(vec2(max(abs(vW.x)-7.2,0.),vW.z-(${f(FALL_FOOT)}))):length(vec2(max(abs(vW.x)-1.2,0.),vW.z-(${f(FALL.z + 21)})));hit=basin?exp(-d*.55)*.66:exp(-d*.42);ring=basin?(sin(d*5.5-uTime*7.+2.*n2(vW.xz*.9))*exp(-d*.45)*.16):sin(d*3.2-uTime*5.)*exp(-d*.18)*.25;}
 float a=mix(.05,.55,hit),h0=hgt(vW.xz)+ring;vec2 g=vec2(hgt(vW.xz+vec2(e,0.))+ring-h0,hgt(vW.xz+vec2(0.,e))+ring-h0)/e*a;float churn=0.;
 if(uSimBox.z>0.&&abs(vW.y-uSimBox.w)<.1){vec2 u=(vW.xz-uSimBox.xy)/(2.*uSimBox.z)+.5;float q=1./${'256.'},w=4.*uSimBox.z*q;vec3 c=textureLod(uSim,u,0.).rgb;g+=vec2(textureLod(uSim,u+vec2(q,0.),0.).r-textureLod(uSim,u-vec2(q,0.),0.).r,textureLod(uSim,u+vec2(0.,q),0.).r-textureLod(uSim,u-vec2(0.,q),0.).r)/w*1.6;churn=c.b;}
 if(uRain>.01&&dist<30.)g+=rings(vW.xz*2.1)*uRain*.55*smoothstep(30.,8.,dist);g*=min(1.,2.2/max(length(g),.001));vec3 N=normalize(vec3(-g.x,1.,-g.y));
@@ -460,33 +463,68 @@ export const PRINT_FS = /* glsl */ `${HEAD}in vec2 v;flat in float vK;out vec4 o
 void main(){float d=min(b(vec2(.02,-.62),vec2(.50,.32)),min(b(vec2(-.02,.32),vec2(.78,.34)),b(vec2(.30,-.15),vec2(.30,.5))));for(int i=0;i<5;i++){float f=float(i);d=min(d,b(vec2(-.58+f*.29,.88-f*f*.028),vec2(.16-f*.012+(i==0?.05:0.),.10)));}float k=smoothstep(1.08,.82,d)*vK*.62;o=vec4(vec3(1.-k),1.);}`
 
 /** Falling water. aT is the seconds since it left the lip, so the pattern speeds up and tears apart as real water does. */
-export const FALL_VS = /* glsl */ `${HEAD}in vec3 position;in vec3 normal;in vec4 aF;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;uniform float uTime;out vec3 vW;out vec3 vN;out vec4 vF;uniform float uHalf;void main(){vF=aF;vec3 p=position;p.z+=sin(aF.x*2.1+aF.y*3.-uTime*3.)*.10*aF.z;vW=p;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`
-export const FALL_FS = /* glsl */ `${HEAD}in vec3 vW;in vec3 vN;in vec4 vF;out vec4 o;
+/**
+ * Falling water. At the lip a thin sheet; on the way down it parts into strands that wander, thicken and thin, torn into rags by the air, with the stone seen between
+ * them. In each it comes in gushes with a sharp front and a long tail. aF: metres across, seconds of falling so far, how far down (0 at the lip, 1 at the foot), which of
+ * the two layers; aUp: metres above the stone it will strike next, where it breaks up into spray, and how much of the river comes over there.
+ */
+export const FALL_VS = /* glsl */ `${HEAD}in vec3 position;in vec3 normal;in vec4 aF;in vec2 aUp;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;uniform float uTime;out vec3 vW;out vec3 vN;out vec4 vF;out vec2 vUp;void main(){vF=aF;vUp=aUp;vec3 p=position;p.z+=sin(aF.x*2.1+aF.y*3.-uTime*3.)*.10*min(aF.z,1.);vW=p;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`
+export const FALL_FS = /* glsl */ `${HEAD}in vec3 vW;in vec3 vN;in vec4 vF;in vec2 vUp;out vec4 o;
 ${LIGHT}${NOISE}
 uniform vec3 cameraPosition;uniform float uHalf;
-void main(){float x=vF.x+vF.w*3.7,t=vF.y-uTime*.82,br=vF.z;float wob=n2(vec2(x*.7,t*1.6))*1.1;
-float a=fbm(vec2(x*1.25+wob,t*2.4)),b=fbm(vec2(x*4.6+wob*2.,t*5.2+3.)),c=n2(vec2(x*17.,t*9.));
-float body=a*.62+b*.34+c*.10;float edge=smoothstep(0.,min(.9,uHalf*.6),uHalf-abs(vF.x)+(a-.5)*min(2.2,uHalf*1.5));
-float k=smoothstep(mix(.20,.47,br),mix(.55,.70,br),body)*edge;if(k<.01)discard;
-float white=mix(.35,1.,smoothstep(.40,.68,body)*.6+br*.5);vec3 V=normalize(cameraPosition-vW);
+float gush(float x,float T,float f,float r){float c=x*f,i=floor(c),k=c-i;k=k*k*(3.-2.*k);float a=0.;for(float j=0.;j<2.;j++){float q=h2(vec2(i+j,f)),p=fract(T*r*(.8+.5*q)+q*7.+1.6*n2(vec2(T*.9+q*31.,(i+j)*3.7)));a+=(j<.5?1.-k:k)*p*p*smoothstep(1.,.80,p);}return a*1.35;}
+/** Threads finer than the picture's points are left out, or they would glitter from afar. */
+float thread(float w,float U,vec2 f,float px){return mix(.5,n2(vec2(w,U)*f),clamp(1.6-px*f.x*1.3,0.,1.));}
+void main(){float fine=uHalf>3.?1.:2.6,x=vF.x*fine+vF.w*23.7,s=min(vF.z,1.),low=clamp(vF.z-1.,0.,1.),T=vF.y-uTime,wide=uHalf*fine,px=fwidth(vF.x*fine),apart=smoothstep(.02,.45,s);
+float w=x+s*(4.5*(n2(vec2(s*2.1+3.,x*.16))-.5)+.35*sin(T*2.1+x*.7));
+vec2 air=vec2(fbm(vec2(w*2.3+5.,T*3.1))-.5,fbm(vec2(w*2.7,T*2.6+9.))-.5);w+=air.x*mix(.25,1.1,apart);float U=T+air.y*mix(.10,.42,apart);
+float mid=n2(vec2(w*1.25,s*2.3+5.)),S=mix(.72+.2*mid,smoothstep(.16,.78,n2(vec2(w*.42+11.,s*.9+2.))*.62+mid*.38),apart)*mix(vUp.y,1.,.55*smoothstep(.15,.9,s));
+// past the ledge the strands have run together: denser and whiter the nearer the pool, with few gaps, but clear ones that wander
+float gap=smoothstep(.30,.50,n2(vec2(w*.75+uTime*.06,low*1.1-uTime*.10+9.))+.10*low),join=smoothstep(.0,.55,low);S=mix(S,(.58+.42*mid)*gap,join);
+float g=gush(w,U,.8,1.05)*.5+gush(w+3.7,U,2.1,1.7)*.5,fib=thread(w,U,vec2(7.,4.4),px)*.5+thread(w,U,vec2(15.,9.),px)*.3+thread(w,U,vec2(31.,17.),px)*.2;
+float body=(S*(.46+.95*g*mix(.35,1.,apart)+.75*(fbm(vec2(w*1.5,U*2.6))-.45))+(fib-.5)*mix(.30,.38,apart))*(1.-smoothstep(wide*.62,wide*(.92+.75*s*mid),abs(vF.x*fine)))-.16*vF.w;
+if(vF.z>1.)body*=smoothstep(.0,.9,abs(vW.x)-1.45+1.1*low*n2(vec2(low*2.3,4.+uTime*.2))+.9*(n2(vec2(T*2.2,step(0.,vW.x)*7.))-.5)); // the tongue of the ledge parts the water, which draws together again below it
+float rag=(fbm(vec2(x*.8,uTime*.9))*3.2+n2(vec2(x*3.7,uTime*3.+4.))*.7)*(uHalf>3.?mix(.45,.30,low):.3);body*=smoothstep(rag*.2,rag+mix(1.2,.35,join),vUp.x);
+float k=smoothstep(.10,.66,body);if(k<.01)discard;float white=smoothstep(.2,.85,body);vec3 V=normalize(cameraPosition-vW);
 float sD=shadowOf(uMapD,uShD,vW+vec3(0.,0.,.5),vec3(0.,.6,.8),SUN_D),sG=uW.y>.01?shadowOf(uMapG,uShG,vW+vec3(0.,0.,.5),vec3(0.,.6,.8),SUN_G):0.;
 vec3 E=uSky*mix(.45,1.,smoothstep(-14.,20.,vW.y))+uSunCol*sD*(.55+.6*pow(max(dot(-V,SUN_D),0.),3.))+uGoldCol*sG*(.55+.9*pow(max(dot(-V,SUN_G),0.),3.))+uLampCol*.02*smoothstep(8.,-10.,vW.y);
-vec3 col=E*vec3(.86,.92,.95)*(.42+.62*body)*white;
-float al=k*mix(.62,.93,white);o=vec4(haze(col,vW,cameraPosition)*al,al);}`
+vec3 col=E*vec3(.86,.92,.95)*(.42+.36*white+.22*fib+.25*(g-.3));
+float al=k*mix(mix(.35,.72,join),mix(.93,.98,join),white);o=vec4(haze(max(col,0.),vW,cameraPosition)*al,al);}`
 
 /** Mist: soft billows born where water strikes, rising and thinning. In them, at 42 degrees from the shadow of your own head, the bow. */
-export const MIST_VS = /* glsl */ `${HEAD}in vec3 position;in vec4 aB;in vec4 aR;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;uniform float uTime;out vec2 vU;out vec3 vW;out vec3 vK;
-void main(){float life=fract(uTime/aR.y+aR.x);float r=aB.w*(.45+1.35*life);vec3 p=aB.xyz+vec3(sin(aR.z*6.28+life*2.)*2.2*life+life*aR.w*2.,life*(5.+9.*aR.z),(1.5+5.*aR.x)*life);vec4 v=viewMatrix*vec4(p,1.);float an=aR.z*6.28+uTime*.05*(aR.x-.5);vec2 q=position.xy;v.xy+=vec2(cos(an)*q.x-sin(an)*q.y,sin(an)*q.x+cos(an)*q.y)*r;vU=q;vW=p+vec3(0.,position.y*r,0.);vK=vec3(smoothstep(0.,.18,life)*pow(1.-life,1.4)*smoothstep(1.,6.,-v.z),aR.z,life);gl_Position=projectionMatrix*v;}`
-export const MIST_FS = /* glsl */ `${HEAD}in vec2 vU;in vec3 vW;in vec3 vK;out vec4 o;
+export const MIST_VS = /* glsl */ `${HEAD}in vec3 position;in vec4 aB;in vec4 aR;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;uniform float uTime;out vec2 vU;out vec3 vW;out vec4 vK;
+void main(){float life=fract(uTime/aR.y+aR.x);float r=aB.w*(.5+1.1*life);vec3 p=aB.xyz+vec3(sin(aR.z*6.28+life*2.)*1.6*life+life*aR.w*5.,life*(.5+1.9*aR.z*aR.z)*aB.w*.55,(.8+4.2*aR.x)*life);vec4 v=viewMatrix*vec4(p,1.);float an=aR.z*6.28+uTime*.05*(aR.x-.5);vec2 q=position.xy;v.xy+=vec2(cos(an)*q.x-sin(an)*q.y,sin(an)*q.x+cos(an)*q.y)*r;vU=q;vec3 up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]),side=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);vW=p+(side*(cos(an)*q.x-sin(an)*q.y)+up*(sin(an)*q.x+cos(an)*q.y))*r;vK=vec4(smoothstep(0.,.15,life)*pow(1.-life,1.3)*smoothstep(.6,3.5,-v.z),aR.z,life,aB.y);gl_Position=projectionMatrix*v;}`
+export const MIST_FS = /* glsl */ `${HEAD}in vec2 vU;in vec3 vW;in vec4 vK;out vec4 o;
 ${LIGHT}${NOISE}
 uniform vec3 cameraPosition;
 vec3 bow(float t){return clamp(vec3(smoothstep(.40,1.,t),1.-abs(t-.52)*3.,smoothstep(.58,.1,t)),0.,1.);}
-void main(){float r=length(vU);if(r>1.)discard;float n=fbm(vU*1.7+vK.y*31.+vec2(0.,-uTime*.10));float a=smoothstep(1.,.15,r)*smoothstep(.22,.75,n)*vK.x*.20;
+void main(){float r=length(vU);if(r>1.)discard;float h=max(vW.y-vK.w,0.);
+// drifts: one slow pattern goes through all the billows, so that they gather and open as a whole; thick at the foot, gone a few metres up
+float drift=smoothstep(.34,.68,fbm(vec2(vW.x*.33-uTime*.16,vW.y*.55-uTime*.22)+vW.z*.21)),n=fbm(vU*1.7+vK.y*31.+vec2(0.,-uTime*.10));float a=smoothstep(1.,.15,r)*smoothstep(.22,.75,n)*vK.x*.44*drift*exp(-h*.42)*smoothstep(.0,.7,h);if(a<.002)discard;
 vec3 V=normalize(vW-cameraPosition);float sD=shadowOf(uMapD,uShD,vW,vec3(0.,1.,0.),SUN_D),sG=uW.y>.01?shadowOf(uMapG,uShG,vW,vec3(0.,1.,0.),SUN_G):0.;float pd=max(dot(V,SUN_D),0.),pg=max(dot(V,SUN_G),0.);
-vec3 c=uSky*.95+uSunCol*sD*(.38+1.6*pow(pd,5.))+uGoldCol*sG*(.38+2.2*pow(pg,5.))+uLampCol*.035*smoothstep(6.,-12.,vW.y);
+vec3 c=uSky*.62+uSunCol*sD*(.55+1.6*pow(pd,5.))+uGoldCol*sG*(.55+2.2*pow(pg,5.))+uLampCol*.035*smoothstep(6.,-12.,vW.y);
 float ad=degrees(acos(clamp(dot(V,-SUN_D),-1.,1.))),ag=degrees(acos(clamp(dot(V,-SUN_G),-1.,1.)));float td=(ad-40.4)/2.2,tg=(ag-40.4)/2.2;
 if(td>0.&&td<1.)c+=bow(td)*uSunCol*sD*uW.x*1.6;if(tg>0.&&tg<1.)c+=bow(tg)*uGoldCol*sG*1.6;
 o=vec4(c*a,a);}`
+
+/**
+ * Water thrown up where the fall strikes: bursts that leave the pool or a boulder, open like a hand and fall back, no two of one height. aB: place and height in
+ * metres; aR: when, how long, its own number, which way it leans.
+ */
+export const SPLASH_VS = /* glsl */ `${HEAD}in vec3 position;in vec4 aB;in vec4 aR;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;uniform float uTime;uniform vec3 cameraPosition;out vec2 vU;out vec3 vW;flat out vec3 vK;
+float h1(float n){return fract(sin(n*12.9898)*43758.5453);}
+void main(){float t=uTime/aR.y+aR.x,n=floor(t),k=t-n,q=h1(n*1.7+aR.z*57.),H=aB.w*(.45+.95*q*q);vec3 p=aB.xyz+vec3((h1(n+aR.z*91.)-.5)*.7,0.,(h1(n*2.3+aR.z*13.)-.5)*.3);
+vec3 side=normalize(cross(vec3(0.,1.,0.),cameraPosition-p));vec2 c=vec2(position.x,position.y*.5+.5);vW=p+side*(c.x*H*.75+aR.w*c.y*c.y*H*.32)+vec3(0.,c.y*H*1.05-.05,0.);vU=c;vK=vec3(k,n*3.1+aR.z*37.,H);gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`
+export const SPLASH_FS = /* glsl */ `${HEAD}in vec2 vU;in vec3 vW;flat in vec3 vK;out vec4 o;
+${LIGHT}${NOISE}
+uniform vec3 cameraPosition;
+void main(){float k=vK.x,y=vU.y,rise=1.-(1.-1.6*k)*(1.-1.6*k),x=vU.x/(.30+.75*y*sqrt(k)+.25*k); // it opens as it climbs
+float ray=n2(vec2(x*4.+vK.y,1.7)),tip=max(rise,0.)*(.35+.75*ray)*(1.-.45*x*x); // each finger as high as it was thrown
+float fall=smoothstep(.55,1.,k),bits=n2(vec2(x*11.+vK.y*3.,y*13.-k*9.))*.6+n2(vec2(x*23.+vK.y,y*27.-k*15.))*.4;
+float body=smoothstep(tip+.03,tip-.22,y)*smoothstep(1.05,.55,abs(x))*mix(.95,.55,y/max(tip,.05));body*=smoothstep(mix(.12,.42,max(fall,y*.9)),mix(.40,.72,max(fall,y*.9)),bits+.22*(1.-y));
+float a=clamp(body,0.,1.)*(1.-fall*fall)*smoothstep(0.,.08,k)*smoothstep(0.,.10,y+.04);if(a<.01)discard;
+float sD=shadowOf(uMapD,uShD,vW+vec3(0.,.1,.2),vec3(0.,1.,0.),SUN_D),sG=uW.y>.01?shadowOf(uMapG,uShG,vW+vec3(0.,.1,.2),vec3(0.,1.,0.),SUN_G):0.;vec3 V=normalize(cameraPosition-vW);
+vec3 c=(uSky*.62+uSunCol*sD*(.55+.6*pow(max(dot(-V,SUN_D),0.),3.))+uGoldCol*sG*(.55+.9*pow(max(dot(-V,SUN_G),0.),3.))+uLampCol*.02)*vec3(.86,.92,.95)*(.55+.35*bits);a*=.88;o=vec4(haze(c,vW,cameraPosition)*a,a);}`
 
 /** Shafts of light: hollow prisms, brightest face-on, with slow dust in them. */
 export const SHAFT_VS = /* glsl */ `${HEAD}in vec3 position;in vec3 normal;in vec2 uv;in vec2 aKind;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;out vec3 vW;out vec3 vN;out vec2 vU;flat out vec2 vK;void main(){vW=position;vN=normal;vU=uv;vK=aKind;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`
