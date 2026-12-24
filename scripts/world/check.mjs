@@ -72,3 +72,7 @@ console.log(`${bad} of ${SIGNS.length} boards hidden or hanging in the air`)
 // two surfaces in one plane
 const { twins, walked } = await import('./twins.mjs'), pairs = twins(chunks, walked()); for (const t of pairs.slice(0, 80)) console.log(String(t.n).padStart(5), 'twins:', t.a, '|', t.b, 'e.g.', t.at.join(','))
 console.log(`${pairs.length} pairs of surfaces in one plane`)
+// faces of the carving that show their back or look away from their own points: pale torn slivers for whoever stands beside them. None in what is cut after a sheet, in no room
+const { folds } = await import('./folds.mjs'); let carved = 0
+for (const [k, c] of Object.entries(chunks)) { if (!Array.isArray(c?.p) || k === 'land' || k === 'plinth') continue; const all = folds(c), cut = all.filter((f) => /kit\/(scans|doors)/.test(f.from.split(' < ')[0])); carved += cut.reduce((n, f) => n + f.n, 0); if (all.length) console.log(`FOLDS ${k}: ${all.reduce((n, f) => n + f.n, 0)} turned faces in ${all.length} places, ${cut.length} of them carved after a sheet`); for (const f of all.slice(0, 8)) console.log(`  ${f.n} (${(f.area * 1e4).toFixed(1)} cm2) ${f.from} e.g. ${f.at.join(',')}`) }
+console.log(`${carved} turned faces in the carving`); if (carved) process.exitCode = 1

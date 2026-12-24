@@ -8,7 +8,7 @@ import * as P from '../../../src/stone/world/plan.ts'
 import { chhatri } from '../kit/balconies.mjs'
 import { benches } from '../kit/benches.mjs'
 import { doorFrame, kudu } from '../kit/doors.mjs'
-import { bracket, Face, finer, pilaster, shrineNiche, shut } from '../kit/face.mjs'
+import { bracket, Face, finer, pilaster, shrineNiche, shut, turned } from '../kit/face.mjs'
 import { floor, inlaid } from '../kit/floors.mjs'
 import { arcWay, flat, round, run, Way, worn } from '../kit/lines.mjs'
 import { lamp, lotus } from '../kit/pillars.mjs'
@@ -72,9 +72,9 @@ function cloister(c) {
     const m = f.l / 2, wild = (k * 7 + (k >> 2)) % 5, cells = wall.pieces[(k + 1) % n].cell || wall.pieces[(k + n - 1) % n].cell
     if (cells) { shrineNiche(c, f, m, 4.7, 0.62, SEATED[(k * 3) % 8], { deep: 0.3, seed: k, near: false, head: 'flat', gable: false, fine: 0.04, error: 0.01 }); continue }
     if (near(f, 1.7)) { // behind a work the wall is quiet: a smooth field in a frame, with a small gable high over it
-      const a = m - 0.85, b = m + 0.85; for (const s of [-1, 1]) pilaster(c, f, m + s * 0.98, 0.92, 4.3, 0.24, 0.13, { kind: (k + 1) % 3, seed: k + s }); run(c, f.round(a - 0.3, b + 0.3, 0), worn([[0, 4.28], [0.2, 4.3], [0.2, 4.56], [0.26, 4.6], [0.26, 4.68], [0, 4.72]], 0.014, 1), { step: 0.9, rough: 0.006, ends: false, band: { name: 'creeper', y0: 4.32, y1: 4.55, raise: 0 } }); kudu(c, f, m, 4.7, 0.52, { seed: k, name: k % 2 ? null : 'yogini' }); continue }
-    if (wild < 2) shrineNiche(c, f, m, 1.45, 0.98, STANDING_ONES[(k * 3 + 1) % 8], { deep: 0.42, seed: k, head: wild ? 'flat' : 'cusp', fine: 0.036, error: 0.012 })
-    else if (wild < 4) { shrineNiche(c, f, m, 1.6, 0.92, SEATED[(k * 5 + 2) % 8], { deep: 0.36, seed: k + 3, head: 'flat', fine: 0.034, error: 0.011 }) }
+      const a = m - 0.85, b = m + 0.85; for (const s of [-1, 1]) pilaster(c, f, m + s * 0.98, 0.92, 4.3, 0.24, 0.13, { kind: (k + 1) % 3, seed: k + s, fine: true }); run(c, f.round(a - 0.3, b + 0.3, 0), worn([[0, 4.28], [0.2, 4.3], [0.2, 4.56], [0.26, 4.6], [0.26, 4.68], [0, 4.72]], 0.014, 1), { step: 0.9, rough: 0.006, ends: false, band: { name: 'creeper', y0: 4.32, y1: 4.55, raise: 0 } }); kudu(c, f, m, 4.7, 0.52, { seed: k, name: k % 2 ? null : 'yogini' }); continue }
+    if (wild < 2) shrineNiche(c, f, m, 1.45, 0.98, STANDING_ONES[(k * 3 + 1) % 8], { deep: 0.42, seed: k, head: wild ? 'flat' : 'cusp', fine: 0.036, error: 0.012, posts: turned })
+    else if (wild < 4) { shrineNiche(c, f, m, 1.6, 0.92, SEATED[(k * 5 + 2) % 8], { deep: 0.36, seed: k + 3, head: 'flat', fine: 0.034, error: 0.011, posts: turned }) }
     else for (const s of [-1, 0, 1]) vine(c, f, m + s * f.l * 0.23, 1.1, 6.8, 0.42 + 0.06 * hash(k + s), 0, s ? 'vine-b' : 'vine-a', sandstone, hash(k * 3 + s))
   }
   /* the frames of the doors: nine for the cells, each its own; larger ones for the rooms */
@@ -104,11 +104,19 @@ function front(c) {
   }
 }
 /* ------------------------------------------------------------------ the five tiers */
+/** Where, going down the main flight, one comes below the terrace over tier t: from there to its edge it stands beside the steps as a wall. */
+const headOf = (t) => S.z0 - ((t * W.tierH) / S.drop) * (S.z0 - S.z1)
 function tiers(c) {
   for (let t = 0; t < W.tiers; t++) {
     const y1 = -t * W.tierH, y0 = y1 - W.tierH, way = new Way(edges[t]), q = edges[t + 1], wet = t === W.tiers - 1
     if (!wet) floor(c, [...edges[t], ...[...q].reverse()], [], y0, limestone, 1, true)
-    run(c, way, finer(worn([[0, y0 - 0.02], [0.09, y0 - 0.02], [0.09, y0 + 0.2], [0.03, y0 + 0.27], [0, y0 + 0.3], [0, y1 - 0.98], [0.05, y1 - 0.95], [0.05, y1 - 0.88], [0.015, y1 - 0.86], [0.015, y1 - 0.46], [0.05, y1 - 0.43], [0.05, y1 - 0.36], [0, y1 - 0.33], [0, y1 - 0.24], [0.07, y1 - 0.18], [0.07, y1 - 0.035], [0, y1 - 0.004]], 0.022, 2), y1 - 0.85, y1 - 0.47, 0.1), { step: 0.4, rough: 0.016, mat: wet ? basalt : limestone, thin: 0.01, seed: t, band: { name: ['scroll-a', 'blocks', 'scroll-c', 'creeper', 'blocks'][t], y0: y1 - 0.855, y1: y1 - 0.465, raise: 0.6 } })
+    const all = new Way([[w, headOf(t)], ...edges[t], [-w, headOf(t)]]), cheek = all.legs[0].l, wall = finer(worn([[0, y0 - 0.02], [0.09, y0 - 0.02], [0.09, y0 + 0.2], [0.03, y0 + 0.27], [0, y0 + 0.3], [0, y1 - 0.98], [0.05, y1 - 0.95], [0.05, y1 - 0.88], [0.015, y1 - 0.86], [0.015, y1 - 0.46], [0.05, y1 - 0.43], [0.05, y1 - 0.36], [0, y1 - 0.33], [0, y1 - 0.24], [0.07, y1 - 0.18], [0.07, y1 - 0.035], [0, y1]], 0.022, 2), y1 - 0.85, y1 - 0.47, 0.1), how = { rough: 0.016, mat: wet ? basalt : limestone, thin: 0.01, seed: t, band: { name: ['scroll-a', 'blocks', 'scroll-c', 'creeper', 'blocks'][t], y0: y1 - 0.855, y1: y1 - 0.465, raise: 0.6 } }
+    // where one goes past a step away, the wall is another: its edges are knocked about, and on the first tier and the third a creeper cut deep and fine, with its flowers, stands in the place of the
+    // calm one. It goes round the corner and on beside the main flight until the steps have risen over it. The two kinds meet behind the landing of the next stair, where nobody sees it
+    const meet = (g, last) => { const l = P.CROSSINGS.filter((x) => x.tier === t).flatMap((x) => { const on = x.top.map((p) => [(p[0] - g.a[0]) * g.T[0] + (p[1] - g.a[1]) * g.T[1], (p[0] - g.a[0]) * g.F[0] + (p[1] - g.a[1]) * g.F[1]]).filter(([e, d]) => Math.abs(d) < 0.3 && e > -0.1 && e < g.l + 0.1).map(([e]) => (last ? g.l - e : e)); return on.length > 1 ? [(Math.min(...on) + Math.max(...on)) / 2] : [] }); return l.length ? Math.min(...l) : 0 }
+    const own = t === 0 || t === 2, hard = finer((own ? wall.map(([d, y, p, q]) => [y > y1 - 0.87 && y < y1 - 0.45 && d < 0.03 ? d - 0.026 : d, y, p, q]) : wall), y1 - 0.85, y1 - 0.47, own ? 0.035 : 0.1).map(([d, y, p, q]) => [d, y, d < 0.012 ? p * 0.2 : p, q]) // what lies back in the wall is not knocked about: only what stands forward gets the blows
+    const a = cheek + meet(all.legs[1], false), b = cheek + meet(all.legs.at(-2), true); run(c, all, wall, { ...how, from: a + (a > cheek ? 0.03 : 0), to: all.long - b - (b > cheek ? 0.03 : 0), step: 0.4 })
+    for (const [k, [from, to]] of [[0, a], [all.long - b, all.long]].entries()) run(c, all, hard, { ...how, from, to, step: wet ? 0.3 : own ? 0.032 : 0.07, rough: 0.024, flakes: true, thin: own ? 0.0025 : 0.004, seed: t * 2 + k + 20, band: own ? { ...how.band, name: k === (t ? 0 : 1) ? 'stair-a' : 'stair-b', at: 0.7 * k + 0.45 * t, raise: 1 } : { ...how.band, at: 0.7 * k + 0.4 * t, raise: 1 } })
     // in the hollow between two flights somebody sits and looks at the water
     for (const [i, g] of way.legs.entries()) { const f = new Face(g.b, g.a), m = f.l / 2, wide = 0.7; if (f.l < 5) continue; const p = f.at(m, 0, 0.3); if (Math.abs(p[0]) < 4.4 && p[2] < C[1]) continue; nook(c, f, m, y0 + 0.62, wide, SEATED[(i * 3 + t * 5) % 8], wet ? basalt : limestone, i + t * 9) }
   }
@@ -119,8 +127,9 @@ function step(c, at, y, rise, tread, seed, n = 6, mat = limestone) { const dip =
 function steps(c) {
   /* the main flight: seventy-two steps */
   { const n = 72, d = (S.z0 - S.z1) / n, h = S.drop / n; for (let k = 0; k < n; k++) { const z = S.z0 - (k + 1) * d, y = -(k + 0.5) * h; step(c, (u, e, v) => [u * (w + 0.02), v, z - e], y, h, d, k, 10)
-    // its flanks: the terraces lie now lower, now higher than the step
-    for (const s of [-1, 1]) { const g = P.groundY(s * (w + 0.06), z + d / 2, 0.5) ?? 0, low = Math.min(g, y), high = Math.max(g, y), a = [s * w, z], b = [s * w, z + d]; if (high - low < 0.004) continue; const out = y > g ? s : -s, [p, q] = out > 0 ? [b, a] : [a, b], lo = low < W.shelf + 0.1 && y > g ? W.bed : low; c.quad([p[0], lo, p[1]], [q[0], lo, q[1]], [q[0], high, q[1]], [p[0], high, p[1]], limestone) } } }
+    // its flanks where it lies over a terrace; where a terrace lies over it, the terrace's own wall comes round the corner (tiers)
+    const cuts = [z, ...edges.slice(0, W.tiers).map((e) => e[0][1]).filter((q) => q > z + 1e-4 && q < z + d - 1e-4).sort((p, q) => p - q), z + d]
+    for (const s of [-1, 1]) for (let q = 1; q < cuts.length; q++) { const [n0, n1] = [cuts[q - 1], cuts[q]], m = (n0 + n1) / 2, t = edges.slice(0, W.tiers).filter((e) => e[0][1] > m).length, g = t < W.tiers ? -t * W.tierH : P.groundY(s * (w + 0.06), m, 0.5) ?? 0; if (y - g < 0.004) continue; const a = [s * w, n0], b = [s * w, n1], [p, r] = s > 0 ? [b, a] : [a, b], lo = g < W.shelf + 0.1 ? W.bed : g; c.quad([p[0], lo, p[1]], [r[0], lo, r[1]], [r[0], y, r[1]], [p[0], y, p[1]], limestone) } } }
   /* the crossing stairs, thirteen steps each, on a body of their own that reaches the terrace below */
   for (const [i, x] of P.CROSSINGS.entries()) {
     const n = 13, l = Math.hypot(x.q[0] - x.p[0], x.q[1] - x.p[1]), stone = x.tier === W.tiers - 1 ? basalt : limestone, D = [(x.q[0] - x.p[0]) / l, (x.q[1] - x.p[1]) / l], R = [-D[1], D[0]], d = l / n, h = (x.y0 - x.y1) / n, hw = x.w / 2, top = (k) => x.y0 - (k + 0.5) * h - (i % 2) * 0.002, at = (s, u, y) => [x.p[0] + D[0] * s + R[0] * u * hw, y, x.p[1] + D[1] * s + R[1] * u * hw], foot = x.y1 - 0.01
@@ -134,8 +143,52 @@ function steps(c) {
     }
     // the landing it starts from
     const q = x.top.filter((p, k, l) => Math.hypot(p[0] - l[(k + 1) % l.length][0], p[1] - l[(k + 1) % l.length][1]) > 0.03), area = q.reduce((s, a, k) => { const b = q[(k + 1) % q.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0), o = area > 0 ? [...q].reverse() : q, y = x.y0 - 0.004
-    floor(c, o, [], y, limestone); for (let k = 0; k < o.length; k++) { const a = o[k], b = o[(k + 1) % o.length]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.02) continue; c.quad([a[0], foot, a[1]], [b[0], foot, b[1]], [b[0], y, b[1]], [a[0], y, a[1]], stone) }
+    floor(c, o, [], y, limestone); const told = cheekOf(x, o); if (told) beside(c, x, told, foot, y, D, R, i); for (let k = 0; k < o.length; k++) { const a = o[k], b = o[(k + 1) % o.length]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.02 || told?.of.includes(k)) continue; c.quad([a[0], foot, a[1]], [b[0], foot, b[1]], [b[0], y, b[1]], [a[0], y, a[1]], stone) }
   }
+}
+/**
+ * The landings one passes on the way down the main flight: the side of each that faces the flight, and the narrow one round its corner. `line`: its corners from the reader's left to the
+ * right; `of`: which sides of the landing they are; `big`: which of the two is the broad one.
+ */
+function cheekOf(x, o) {
+  if (x.tier > 3 || o.some((p) => p[1] < C[1])) return null; const n = o.length, l = (k) => { const a = o[(k + n) % n], b = o[(k + 1 + n) % n]; return [b[0] - a[0], b[1] - a[1], Math.hypot(b[0] - a[0], b[1] - a[1])] }, m = o.reduce((s, p) => s + p[0], 0) / n
+  const k = o.findIndex((_, i) => { const [u, v, d] = l(i); return Math.abs(m) < 6 && d > 1 && Math.abs((o[i][0] + o[(i + 1) % n][0]) / 2) < 5.5 && (-v / d) * -Math.sign(m) > 0.6 && Math.abs(u * x.out[0] + v * x.out[1]) > 0.8 * d }); if (k < 0) return null
+  const next = l(k + 1)[2] < 0.4, j = (next ? k + 1 : k - 1 + n) % n, at = (i) => o[(i + n) % n]; return { of: [k, j], line: next ? [at(k), at(k + 1), at(k + 2)] : [at(k - 1), at(k), at(k + 1)], big: next ? 0 : 1 }
+}
+/** Who stands in them, as in the queen's well at Patan: somebody great between two who dance. Never the same beside each other or across the way. */
+const COMPANY = { 0: [['dancer-a', 'vishnu', 'dancer-b'], ['dancer-g', 'mother', 'dancer-a']], 1: [['dancer-b', 'harihara', 'dancer-g'], ['dancer-a', 'shiva', 'dancer-b']], 3: [['dancer-g', 'half', 'dancer-a'], ['dancer-b', 'mother', 'dancer-g']] }
+/**
+ * One band of carving on such a landing, at the height at which the walls of the terraces have theirs: three small niches between posts, a sill under them, a creeper over them that goes on down
+ * the side of its stair. Everything else is dressed stone, its corner worn and here and there a piece gone.
+ */
+function beside(c, x, { line, big }, y0, y1, D, R, seed) {
+  const way = new Way([...line].reverse()), faces = [new Face(line[0], line[1]), new Face(line[1], line[2])], f = faces[big], e = 0.06, side = line[1][0] > 0 ? 1 : 0, mat = limestone, o = { mat, step: 0.06, rough: 0.016, flakes: true, seed, thin: 0.003 }
+  run(c, way, worn([[0, y0], [0.08, y0], [0.08, y0 + 0.21], [0.03, y0 + 0.28], [0, y0 + 0.31]], 0.02, 1), { ...o, rough: 0.022 })
+  run(c, way, worn([[0, y1 - 1.46], [0.035, y1 - 1.43], [0.035, y1 - 1.38], [0.075, y1 - 1.34], [0.075, y1 - 1.27], [0, y1 - 1.25]], 0.012, 1), o)
+  run(c, way, finer(worn([[0, y1 - 0.45], [0.055, y1 - 0.43], [0.055, y1 - 0.245], [0.09, y1 - 0.2], [0.09, y1 - 0.04], [0, y1]], 0.016, 2), y1 - 0.415, y1 - 0.255, 0.04), { ...o, step: 0.05, rough: 0.02, band: { name: 'creeper', y0: y1 - 0.42, y1: y1 - 0.25, at: seed * 0.31, raise: 0.8 } })
+  // the niches, reckoned from the free corner
+  const free = big ? 0 : f.l, s = big ? 1 : -1, foot = y1 - 1.25, who = COMPANY[x.tier][side], at = (q) => free + s * q
+  for (const [i, [q, wide]] of [[0.25, 0.28], [0.67, 0.4], [1.09, 0.28]].entries()) {
+    const h = stood(c, f, at(q), foot, wide, who[big ? i : 2 - i], mat), top = foot + h
+    if (i !== 1) for (const [k, t] of [[0, 0.03], [1, 0.075], [2, 0.12]]) f.block(c, at(q) - wide * (0.5 - k * 0.13), top + t - 0.02, at(q) + wide * (0.5 - k * 0.13), top + t + 0.03, 0.045 - k * 0.012, mat, { r: 0.008, step: 9 }) // a roof of three beds over the lower ones
+  }
+  for (const [i, q] of [0.075, 0.43, 0.91, 1.26].entries()) if (q + 0.035 < f.l) turned(c, f, at(q), foot - 0.01, y1 - 0.43, 0.078, 0.056, { kind: (seed + i) % 3, seed: seed + i, mat })
+  for (const [k, g] of faces.entries()) g.wall(c, y0, y1, mat, { from: k ? e : 0, to: k ? g.l : g.l - e, step: 3, foot: y0, head: y0 + 6.4 })
+  chipped(c, line[1], [-faces[0].R[0], -faces[0].R[1]], faces[1].R, y0, y1, e, seed, mat)
+  // and down the side of the stair, under its kerb, the same creeper
+  const d = Math.hypot(x.q[0] - x.p[0], x.q[1] - x.p[1]), hw = x.w / 2 + 0.12, u = Math.sign(-R[0] * line[1][0]) || 1, high = (t) => x.y0 - (t / d) * (x.y0 - x.y1) + 0.31, t0 = 0.1, t1 = d * (1 - 0.62 / (x.y0 - x.y1)) - 0.25, n = Math.round((t1 - t0) / 0.07), B = heightOf('creeper'), tall = 0.17, long = (B.w * tall) / B.h
+  const rows = [[-0.01, 0.4], [0.022, 0.39], [0.022, 0.37], [0.004, 0.36], [0.004, 0.318], [0.004, 0.275], [0.004, 0.232], [0.004, 0.19], [0.022, 0.18], [0.022, 0.16], [-0.01, 0.15]], uv = (t, r) => [B.u0 + ((t / Math.SQRT1_2 + seed) / long) * (B.u1 - B.u0), B.v0 + (B.v1 - B.v0) * Math.max(0, Math.min(1, (0.36 - r) / tall))]
+  for (const [j0, j1] of [[0, 3], [3, 7], [7, 10]]) c.patch((_, __, i, k) => { const j = k + j0, t = t0 + ((t1 - t0) * i) / n, [q, r] = rows[j], b = j > 3 && j < 7 ? B.lift(...uv(t, r), 0.02) * (tall / B.h) * 0.8 : 0, a = hw + (i === 0 || i === n ? -0.01 : q + b - (j === 1 || j === 9 ? 0.012 * hash(seed + i * 1.7 + j) : 0)); return [x.p[0] + D[0] * t + R[0] * u * a, high(t) - r, x.p[1] + D[1] * t + R[1] * u * a] }, n, j1 - j0, mat, { flip: u < 0, thin: 0.003, orn: j0 === 3 ? (i, k) => [...uv(t0 + ((t1 - t0) * i) / n, rows[k + 3][1]), B.k, 1] : null })
+}
+/** Somebody standing in a hollow as deep as a hand is long, cut as deep as the hollow. Says how high it is. */
+function stood(c, f, q, foot, wide, name, mat, d = 0.13) {
+  const { w: a, h: b } = heightOf(name), h = (wide * b) / a, x0 = q - wide / 2, x1 = q + wide / 2, y1 = foot + h; f.hole(x0, foot, x1, y1); shut(c, f, x0, foot, x1, y1, d); figure(c, name, f.at(q, foot, -d), f.R, f.F, wide, mat, { fine: 0.018, error: 0.003, deep: 1.5 })
+  c.quad(f.at(x0, foot, 0), f.at(x0, foot, -d), f.at(x0, y1, -d), f.at(x0, y1, 0), mat); c.quad(f.at(x1, foot, -d), f.at(x1, foot, 0), f.at(x1, y1, 0), f.at(x1, y1, -d), mat); c.quad(f.at(x0, foot, 0), f.at(x1, foot, 0), f.at(x1, foot, -d), f.at(x0, foot, -d), mat); c.quad(f.at(x0, y1, -d), f.at(x1, y1, -d), f.at(x1, y1, 0), f.at(x0, y1, 0), mat); return h
+}
+/** An upright corner between two walls that end `e` short of it (A, B: the ways they go from it): rubbed off by hands and shoulders, and now and then a flake is gone. */
+function chipped(c, p, A, B, y0, y1, e, seed, mat) {
+  const n = Math.round((y1 - y0) / 0.055), off = (j) => { const y = y0 + ((y1 - y0) * j) / n, k = Math.floor(y / 0.31 + hash(seed) * 5), gone = hash(k * 3.7 + seed * 1.9) > 0.62 ? Math.max(0, Math.sin(Math.PI * (y / 0.31 + hash(seed) * 5 - k))) ** 0.6 * (0.018 + 0.026 * hash(k * 5.3 + seed)) : 0; return Math.min(e - 0.006, 0.011 + 0.006 * hash(seed + j * 2.3) + gone) }
+  const l = Math.hypot(A[0] + B[0], A[1] + B[1]) || 1, N = [-(A[0] + B[0]) / l, 0, -(A[1] + B[1]) / l]; c.patch((_, __, i, j) => { const [W0, a] = i < 2 ? [A, i ? off(j) : e] : [B, i === 2 ? off(j + 0.4) : e]; return [p[0] + W0[0] * a, y0 + ((y1 - y0) * j) / n, p[1] + W0[1] * a] }, 3, n, mat, { flat: true, normal: () => N })
 }
 /**
  * A stone the water has rolled and rubbed for longer than the palace stands: one round form with a flatter side or two, shallow hollows, no edge and no joint. b is half its height, the
@@ -209,7 +262,7 @@ function above(c) {
   const pale = (s) => { const y = head(s); return y < 13 || !north(s) ? 0 : Math.min(9, (y - 13) * 0.45) * (X(s) < F.half + 0.6 ? 0.45 : 1) + 24 * smooth(9.5, 17, X(s)) * smooth(16, 30, y) }
   // the river has worn its lip: a notch here, a harder block there, nowhere one level line; to either side it goes over into the brow
   const mouth = (s) => { const x = R * Math.sin(az(s)); if (!north(s) || X(s) > F.half + 1.4) return null; const cut = (n, wide) => { const t = x / wide + 0.5 * Math.sin(x * 0.8 + n), i = Math.floor(t), u = smooth(0.7, 1, t - i); return hash(i * 5.3 + n) * (1 - u) + hash((i + 1) * 5.3 + n) * u }, k = smooth(F.half + 1.4, F.half - 0.6, X(s)); return [0.5 + k * (1.25 * cut(3, 2.6) + 0.55 * cut(11, 1.1)), 0.35 + k * (0.75 * cut(17, 1.9) - 0.3 * cut(23, 0.9) - 0.1)] }
-  crag(c, (s, d, y) => { const a = az(s), r = R - d + lies(s, y) - juts(s, y); return [C[0] + r * Math.sin(a), y, C[1] - r * Math.cos(a)] }, 0, per, { y0: 7.5, step: 0.5, seed: 3, closed: true, top: head, from: (s) => (north(s) && X(s) < F.wide + 0.1 ? F.ledgeY + F.h - 0.05 : north(s) && X(s) < 11.9 ? 7.5 : RISE.last + 0.22), wild: (s) => (north(s) && X(s) < 16 ? 1.25 : north(s) && X(s) < 26 ? 0.9 : 0.62), thick: [0.6, 2.9], cap: { mat: land, deep: pale }, lip: mouth, sole: (s) => (north(s) && X(s) < 11.9 ? 1.2 : 0) })
+  crag(c, (s, d, y) => { const a = az(s), r = R - d + lies(s, y) - juts(s, y); return [C[0] + r * Math.sin(a), y, C[1] - r * Math.cos(a)] }, 0, per, { y0: 7.5, step: 0.5, even: true, seed: 3, closed: true, top: head, from: (s) => (north(s) && X(s) < F.wide + 0.1 ? F.ledgeY + F.h - 0.05 : north(s) && X(s) < 11.9 ? 7.5 : RISE.last + 0.22), wild: (s) => (north(s) && X(s) < 16 ? 1.25 : north(s) && X(s) < 26 ? 0.9 : 0.62), thick: [0.6, 2.9], cap: { mat: land, deep: pale }, lip: mouth, sole: (s) => (north(s) && X(s) < 11.9 ? 1.2 : 0) })
   // stones too hard for the river, still standing in its lip: the water parts round them
   for (const [k, [x, y, d, r]] of [[-4.9, 45.5, 0.2, 0.85], [-2.1, 45.5, 0.5, 0.5], [1.2, 45.6, 0.2, 0.66], [3.3, 45.3, 0.7, 0.42], [5.6, 45.45, 0.2, 1.0]].entries()) boulder(c, x, y, F.z - d + 0.6, [r * 1.25, r * 0.8, r], k * 13 + 80, land)
   // kiosks on the brow, where nobody stands

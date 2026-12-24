@@ -17,7 +17,7 @@ export function carve(Z) {
   for (const [i, az] of P.CELLS.entries()) {
     const room = P.LAYOUT.rooms.find((r) => r.id === `cell${i + 1}`), ring = outline(room.shape).rings()[0], mid = [0, 1].map((k) => ring.reduce((s, p) => s + p[k], 0) / ring.length), a = (az * Math.PI) / 180, F = [Math.sin(a), -Math.cos(a)], R = [-F[1], F[0]], h = D.h, at = (u, v) => [mid[0] + R[0] * u + F[0] * v, mid[1] + R[1] * u + F[1] * v]
     const u = D.w / 2, v = Math.max(...ring.map((p) => (p[0] - mid[0]) * F[0] + (p[1] - mid[1]) * F[1])), box = [at(-u, -v), at(u, -v), at(u, v), at(-u, v)]
-    floor(c, box, [], 0, limestone, 1, true); floor(c, box, [], h, ashlar, -1); lotus(c, ...((p) => [p[0], h, p[1]])(at(0, 0)), 0.9 + 0.1 * hash(i), sandstone)
+    floor(c, box, [], 0, limestone, 1, true); floor(c, [at(-u - 0.03, -v - 0.03), at(u + 0.03, -v - 0.03), at(u + 0.03, v + 0.03), at(-u - 0.03, v + 0.03)], [], h, ashlar, -1) /* it reaches into the walls, or a hairline of light would run round it */; lotus(c, ...((p) => [p[0], h, p[1]])(at(0, 0)), 0.9 + 0.1 * hash(i), sandstone)
     const back = new Face(at(-u, v), at(u, v)), left = new Face(at(-u, -v), at(-u, v)), right = new Face(at(u, v), at(u, -v)), front = new Face(at(u, -v), at(-u, -v)), all = [back, right, front, left], way = new Way([at(u, v), at(-u, v), at(-u, -v), at(u, -v)], true)
     front.hole(u - D.door / 2, -1, u + D.door / 2, D.doorH)
     const run1 = (line, o) => { const l = way.legs[2], s = l.s + l.l / 2; run(c, way, line, { from: 0, to: s - D.door / 2 - 0.02, step: 0.8, rough: 0.008, seed: i, ...o }); run(c, way, line, { from: s + D.door / 2 + 0.02, to: way.long, step: 0.8, rough: 0.008, seed: i, ...o }) }

@@ -22,6 +22,12 @@ export const TILE = [[1.84, 2.6], [1.84, 2.6], [1.84, 2.6], [1.38, 2.3], [1.38, 
 ;[[3.2, 3.2], [3.6, 3.6]].forEach((s, k) => { TILE[35 + k] = [...s, 'cuts.py'] })
 // scroll.py: the White Gallery's fine creeper, two bands that go on one from the other
 TILE[37] = [0.5, 0.332, 'scroll.py']
+// the pond at night, for the Court of the Moon: five sheets of three upright fields, two of six broad ones
+for (let k = 50; k < 57; k++) TILE[k] = k < 55 ? [2.82, 3.4, 'pond.py'] : [2.94, 2.85, 'pond.py']
+// the creeper beside the great stair of the Descent, two bands
+TILE[49] = [1.6, 0.8, 'stair.py']
+// creepers that climb posts and pilasters: two broad ones, four narrow ones
+TILE[75] = [0.96, 1.6, 'climb.py']; TILE[76] = [0.8, 1.6, 'climb.py']; TILE[77] = [2.4, 2.4, 'hewn.py'] // and a face of rock in rows of the pick
 /** In place of a sheet: a slab laid by itself, and the marks of the tools (shaders.ts says what the place on it means then). */
 export const SLAB = 1000, MARKS = 1001
 /** The newest processors reckon a sine by another way, which differs in the last place; one sheet in some thousand points then differs too, and the stone raised by it is other stone. All reckon the old way. */
