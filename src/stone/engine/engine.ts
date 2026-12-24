@@ -591,7 +591,7 @@ export class Engine {
           pos.push(x, py + (dz / l) * 0.14 * layer, pz + (-dy / l) * (great ? 0.3 - 0.12 * low : 0.12) * layer + (great ? 0.2 : 0.05) * Math.sin(u * 9 + 1) * br * (1 - low)); nor.push(0, dz / l, -dy / l); af.push(u * w, pt, br + low, layer); au.push(up, much(x)) }) }
         for (let i = 0; i < nx; i++) for (let j = 0; j < n - 1; j++) { const a = st + i * n + j; idx.push(a, a + 1, a + n, a + n, a + 1, a + n + 1) } }
       const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); G.setAttribute('aF', new THREE.Float32BufferAttribute(af, 4)); G.setAttribute('aUp', new THREE.Float32BufferAttribute(au, 2)); G.setIndex(idx)
-      const m = new THREE.Mesh(G, raw(S.FALL_VS, S.FALL_FS, { ...this.u, uHalf: { value: half } }, blend)); m.frustumCulled = false; m.renderOrder = 10; m.name = 'fall'; this.scene.add(m)
+      const m = new THREE.Mesh(G, raw(S.FALL_VS, S.FALL_FS, { ...this.u, uHalf: { value: half } }, blend)); m.frustumCulled = false; m.renderOrder = 10; m.name = 'fall'; m.onBeforeRender = (gl, _, cam) => this.wet.spray(gl, cam); this.scene.add(m)
     }
     sheet(way, pour, F.x, F.half, F.top, F.ledgeY, true); sheet(stream, () => 0.9, 0, 1.3, 0, -3, false)
     for (const f of P.COURT_FALLS) { const q: Way = []; let y = P.COURT.wall - 0.6, z = f.z - 1.9, t = 0.4, v = 0.8; q.push([z, y, 0, 9]); q.push([z + 0.6, y - 0.02, 0.4, 9]); z += 0.6; while (y > 0.6) { v += g * 0.05; y = Math.max(0.6, y - v * 0.05); z += 0.024; t += 0.05; q.push([z, y, t, y - 0.6]) } sheet(() => q, () => 0.8, f.x, 0.55, P.COURT.wall, 0.6, false) }
@@ -600,7 +600,7 @@ export class Engine {
       const q = new THREE.InstancedBufferGeometry(), aB = new Float32Array(n * 4), aR = new Float32Array(n * 4); q.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); q.setIndex([0, 1, 2, 0, 2, 3])
       for (let k = 0; k < n; k++) { const [a, b] = set(k); aB.set(a, k * 4); aR.set(b, k * 4) }
       q.setAttribute('aB', new THREE.InstancedBufferAttribute(aB, 4)); q.setAttribute('aR', new THREE.InstancedBufferAttribute(aR, 4)); q.instanceCount = n
-      const m = new THREE.Mesh(q, raw(vs, fs, this.u, blend)); m.frustumCulled = false; m.renderOrder = order; m.name = name; this.scene.add(m)
+      const m = new THREE.Mesh(q, raw(vs, fs, this.u, blend)); m.frustumCulled = false; m.renderOrder = order; m.name = name; m.onBeforeRender = (gl, _, cam) => this.wet.spray(gl, cam); this.scene.add(m)
     }
     // thrown up all along the foot, higher on the boulders, on the ledge, a little at every step of the well
     const T = this.tier === 'low' ? 0.5 : 1, shelf = Math.round(26 * T), line = Math.round(56 * T), stones = Math.round(9 * T)

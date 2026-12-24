@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three'
 import { FALL_FOOT } from '../world/lip'
-import { poolAt, POOLS, WELL, type Pool } from '../world/plan'
+import { COURT_FALLS, FALL, poolAt, POOLS, WELL, type Pool } from '../world/plan'
 import { onMoment, type Moment } from './events'
 import { DROP_FS, DROP_VS, PRINT_FS, PRINT_VS } from './shaders'
 import type { Engine } from './engine'
@@ -25,6 +25,9 @@ export function spread(g: THREE.BufferGeometry, M: THREE.Matrix4, cam: THREE.Per
 }
 /** As far beyond its own edge as it looks (WATER_FS: a wave never leans more than 2.2, the bed counts for two and a half metres at most, and less the farther off it is; from below, a flat .09), and two points for the smoothing. */
 export function grown({ b, near }: { b: Box; near: number }, W: number, H: number): Box { const lean = 2.2 / Math.hypot(1, 2.2), k = Math.max((2.5 * 0.055) / (1 + near * 0.12), 0.09 / 1.4), x = Math.ceil(Math.max(k, 0.09) * lean * W) + 2, y = Math.ceil(Math.max(k * 1.4, 0.09) * lean * H) + 2; return [Math.max(0, b[0] - x), Math.max(0, b[1] - y), Math.min(W, b[2] + x), Math.min(H, b[3] + y)] }
+
+/** Where spray stands: on the ledge of the great fall and round its basin, down the corner of the well to the pool, and at the two thin falls of the court. */
+const SPRAY = ([[-12, -0.4, -190, 12, 17, -177], [-3.5, FALL.foot - 0.3, WELL.zc - WELL.pit - 1, 3.5, 1, WELL.zc - WELL.pit + 24], ...COURT_FALLS.map((f) => [f.x - 3, -0.2, f.z - 4, f.x + 3, 4, f.z + 5])] as number[][]).map(([a, b, c, d, e, f]) => { const g = new THREE.BufferGeometry(); g.boundingBox = new THREE.Box3(new THREE.Vector3(a, b, c), new THREE.Vector3(d, e, f)); return g }), still = new THREE.Matrix4()
 
 type U = Record<string, THREE.IUniform>
 const N = 256, DROPS = 10, BITS = 420, PRINTS = 40, STEP = 1 / 60
@@ -98,6 +101,23 @@ export class Water {
     c.bindFramebuffer(c.READ_FRAMEBUFFER, from); c.bindFramebuffer(c.DRAW_FRAMEBUFFER, from); if (cut) c.enable(c.SCISSOR_TEST)
   }
 
+  private sprayed: { n: number; cam: THREE.Camera | null } = { n: -1, cam: null }
+  /** Called right before falling water, splashes and mist are drawn, stone and pools being in the picture: copies the depth behind them, once a picture and only where they stand, so that they end softly on what they touch. Not on low, not in mirrors, and not from afar, where it cannot be seen. */
+  spray = (gl: THREE.WebGLRenderer, cam: THREE.Camera) => {
+    const src = this.e.post.scene, u = this.u, n = gl.info.render.frame; if (this.sprayed.n === n && this.sprayed.cam === cam) return; this.sprayed = { n, cam }; u.uSoft.value = 0
+    if (this.e.tier === 'low' || gl.getRenderTarget() !== src) return
+    const W = src.width, H = src.height, dst = this.behind; let want: Box | null = null, k = 0
+    for (const g of SPRAY) { const d = g.boundingBox!.distanceToPoint(cam.position), near = 1 - THREE.MathUtils.smoothstep(d, 26, 38); if (!near) continue
+      const s = spread(g, still, cam as THREE.PerspectiveCamera, W, H), b: Box = s ? s.b : [0, 0, W, H]; if (b[2] <= b[0] || b[3] <= b[1]) continue; want = want ? over(want, b) : b; k = Math.max(k, near) }
+    if (!want) return
+    const P = (cam as THREE.PerspectiveCamera).projectionMatrix.elements, pr = gl.properties, fbo = (t: THREE.WebGLRenderTarget) => pr.get(t) as { __webglFramebuffer?: WebGLFramebuffer; __webglMultisampledFramebuffer?: WebGLFramebuffer }
+    if (dst.width !== W || dst.height !== H) dst.setSize(W, H); gl.initRenderTarget(dst); const from = fbo(src).__webglMultisampledFramebuffer ?? fbo(src).__webglFramebuffer, to = fbo(dst).__webglFramebuffer; if (!from || !to) return
+    const [x0, y0, x1, y1] = want, c = gl.getContext() as WebGL2RenderingContext, cut = c.isEnabled(c.SCISSOR_TEST); if (cut) c.disable(c.SCISSOR_TEST)
+    c.bindFramebuffer(c.READ_FRAMEBUFFER, from); c.bindFramebuffer(c.DRAW_FRAMEBUFFER, to); c.blitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, c.DEPTH_BUFFER_BIT, c.NEAREST)
+    c.bindFramebuffer(c.READ_FRAMEBUFFER, from); c.bindFramebuffer(c.DRAW_FRAMEBUFFER, from); if (cut) c.enable(c.SCISSOR_TEST)
+    ;(u.uProj.value as THREE.Vector4).set(P[10], P[14], 1 / W, 1 / H); (u.uSoftBox.value as THREE.Vector4).set(x0, y0, x1, y1); u.uSoft.value = k
+  }
+
   /** Something meets the water at x, z: `r` metres wide, pushing it `h` metres. */
   drop(x: number, z: number, r: number, h: number) { const p = this.pool; if (!p || this.queue.length > 60) return; this.queue.push(new THREE.Vector4((x - p.x) / (2 * p.half) + 0.5, (z - p.z) / (2 * p.half) + 0.5, r / (2 * p.half), h)); this.quiet = 0 }
 
@@ -158,4 +178,4 @@ export class Water {
   }
   dispose() { this.off(); for (const t of [this.a, this.b, this.behind]) t.dispose(); this.behind.depthTexture?.dispose(); this.mat.dispose(); this.quad.geometry.dispose(); for (const m of [this.bitMesh, this.prints]) { m.geometry.dispose(); (m.material as THREE.Material).dispose() } }
 }
-export const waterUniforms = (): U => ({ uWater: { value: new THREE.Vector4() }, uSim: { value: null }, uSimBox: { value: new THREE.Vector4(0, 0, 0, -999) }, uBehindOn: { value: 0 }, uBehind: { value: null }, uBehindZ: { value: null }, uProj: { value: new THREE.Vector4() } })
+export const waterUniforms = (): U => ({ uWater: { value: new THREE.Vector4() }, uSim: { value: null }, uSimBox: { value: new THREE.Vector4(0, 0, 0, -999) }, uBehindOn: { value: 0 }, uBehind: { value: null }, uBehindZ: { value: null }, uProj: { value: new THREE.Vector4() }, uSoft: { value: 0 }, uSoftBox: { value: new THREE.Vector4() } })
