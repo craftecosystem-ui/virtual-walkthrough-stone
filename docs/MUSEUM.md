@@ -161,7 +161,7 @@ Every picture lies there in two files: its finest points, and all the coarser co
 A stone that stands many times in a room (the hall's pillars) is one model, drawn finer the nearer it is: a room's file exports `REPEATS`
 (`scripts/world/pillar.mjs` says what each kind must bring). The hall has eight kinds, dealt so that no two neighbours are alike (`KINDS`, `STANDING`). Sheets of carving are numbered in `TILE` there; each room packs only those its stone names.
 Sheets 0 to 7 are worked out (`relief.py`), 8 to 17 come from scans or stand for bare stone (`scans.py`: 14 a dressed wall, 15 broken rock, 16 worn slabs, 17 rock worn by water),
-20 to 27 are cut from scans whole (`cuts.py`; 27 has the four creepers of the pilasters), 32 to 34 are coloured stones let into marble (`inlay.py`: colours, not heights) and 37 the White Gallery's fine creeper (`scroll.py`). They are drawn when first asked for, which needs python. After using a scan anywhere new, run
+20 to 27 are cut from scans whole (`cuts.py`; 27 has the four creepers of the pilasters), 32 to 34 are coloured stones let into marble (`inlay.py`: colours, not heights) and 37 the White Gallery's fine creeper (`scroll.py`). 38 to 40 hold the couples and riders on the heads of the Nave's pillars (`figures.py`, cut out of the scans once and kept in `scripts/world/data/figures`); their heights go by a scale of their own, and `kit/round.mjs` makes bodies of them whose edges go back under themselves. They are drawn when first asked for, which needs python. After using a scan anywhere new, run
 `npx tsx scripts/world/carving.mjs`: it writes `src/stone/world/carving.json`, the list of scans, makers and rooms that the credits page names: the sheets, the sixteen panels of the
 Gallery of Reliefs and the colossus. `tests/unit/stone-credits.test.ts` fails when a scan that the carvers' scripts read is not on it.
 
@@ -358,6 +358,7 @@ The scripts in `scripts/look` need Chrome (`CHROME_PATH`) and a graphics chip. F
 - The palace is imagined. It borrows ideas from rock-cut architecture, and copies no real place.
 - The land beyond the rim is a real survey of canyon country; the credits name it.
 - The great panels and the colossus are carved from the forms of scans in the collection; nothing is drawn in. Each opens the work it was carved after.
+- The figures on the heads of the Nave's pillars are cut from scans of reliefs too. A relief has no sides or back, so three things there are the museum's own: the depth is stretched, the outlines are turned back, and the figures are put together and some mirrored. The surfaces were rubbed down to one wear.
 - Nothing about the workshop's pieces is claimed until the workshop says it.
 - Holes in two scans were closed with plain stone, and this is recorded as the museum's own repair ([AUDIT.md](AUDIT.md)).
 

@@ -6,6 +6,7 @@
   "url": "https://sketchfab.com/3d-models/free-3d-scan-6th-century-entrance-carving-3564f6ae12d440f28195fe7792fdad44",
   "pieces": [
    "court-four",
+   "figure lovers",
    "jamb",
    "scroll-a",
    "scroll-b",
@@ -53,6 +54,19 @@
    "hall"
   ]
  },
+ "amaravati-drum-frieze": {
+  "title": "Drum-frieze from Amaravati",
+  "author": "danielpett",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/drum-frieze-from-amaravati-63ea41533ffa46c4a925a448d294a3f8",
+  "pieces": [
+   "figure mirror",
+   "figure palm"
+  ],
+  "rooms": [
+   "nave"
+  ]
+ },
  "ardhanarishvara": {
   "title": "Free - 3D Scan of 6th century - Ardanareeshwara",
   "author": "Akhanda Setu",
@@ -67,6 +81,21 @@
    "hall",
    "sanctum",
    "stepwell"
+  ]
+ },
+ "bacchanalian-scene": {
+  "title": "1930.328.2 Bacchanalian Scene",
+  "author": "Cleveland Museum of Art",
+  "license": "CC0",
+  "url": "https://sketchfab.com/3d-models/19303282-bacchanalian-scene-bd3bbbb7d9234e379a69290c724a02c8",
+  "pieces": [
+   "figure bearer",
+   "figure cup",
+   "figure drum",
+   "figure jar"
+  ],
+  "rooms": [
+   "nave"
   ]
  },
  "baphuon-relief": {
@@ -106,6 +135,8 @@
   "url": "https://sketchfab.com/3d-models/the-birth-of-the-buddha-c5652dbf6e0a4989ab390c5b5e9a75b5",
   "pieces": [
    "birth",
+   "figure jug",
+   "figure queen",
    "panel 13"
   ],
   "rooms": [
@@ -114,7 +145,8 @@
    "court",
    "dawn",
    "frieze",
-   "hall"
+   "hall",
+   "nave"
   ]
  },
  "buddha-earth": {
@@ -221,6 +253,7 @@
   "url": "https://sketchfab.com/3d-models/great-departure-of-the-buddha-229b2f23987c4fe48643a622c5bea542",
   "pieces": [
    "departure",
+   "figure rider",
    "panel 11"
   ],
   "rooms": [
@@ -229,7 +262,8 @@
    "court",
    "dawn",
    "frieze",
-   "hall"
+   "hall",
+   "nave"
   ]
  },
  "harihara": {
@@ -306,6 +340,7 @@
   "license": "CC0",
   "url": "https://sketchfab.com/3d-models/197012-mother-goddess-78133a22b04c44a1bfcfcb9fcd63f3b6",
   "pieces": [
+   "figure mother",
    "mother"
   ],
   "rooms": [
@@ -314,6 +349,7 @@
    "dawn",
    "hall",
    "moon",
+   "nave",
    "sanctum",
    "stepwell"
   ]
@@ -390,6 +426,19 @@
    "ring",
    "stepwell",
    "upper"
+  ]
+ },
+ "phrygian-dancers": {
+  "title": "1930.328.1 Dancers and Musicians from Phrygia",
+  "author": "Cleveland Museum of Art",
+  "license": "CC0",
+  "url": "https://sketchfab.com/3d-models/19303281-dancers-and-musicians-from-phrygia-012c7aea159b4d53808d55ae2b637ac7",
+  "pieces": [
+   "figure dancer",
+   "figure dancers"
+  ],
+  "rooms": [
+   "nave"
   ]
  },
  "rahu": {

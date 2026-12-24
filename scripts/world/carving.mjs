@@ -9,9 +9,11 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = import.meta.dirname, read = (f) => fs.readFileSync(path.join(here, f), 'utf8')
-/** Every scan that carving was cut from: the sheets of scans.py and cuts.py, the sixteen panels of the Gallery of Reliefs, and the colossus. */
+/** A line of figures.py that cuts a figure free: its name and the scan it is from. */
+const CUT_FREE = /^    '([\w-]+)': \('([\w-]+)', \[/gm
+/** Every scan that carving was cut from: the sheets of scans.py, cuts.py and figures.py, the sixteen panels of the Gallery of Reliefs, and the colossus. */
 export function cutScans() {
-  const list = [...read('scans.py').matchAll(/'[\w-]+': \('([\w-]+)', \d/g), ...read('cuts.py').match(/GRID = \{([^}]*)\}/)[1].matchAll(/'([\w-]+)':/g), ...read('cuts.py').matchAll(/\bcut\('([\w-]+)'/g),
+  const list = [...read('scans.py').matchAll(/'[\w-]+': \('([\w-]+)', \d/g), ...read('cuts.py').match(/GRID = \{([^}]*)\}/)[1].matchAll(/'([\w-]+)':/g), ...read('cuts.py').matchAll(/\bcut\('([\w-]+)'/g), ...read('figures.py').matchAll(CUT_FREE).map((m) => [m[0], m[2]]),
     ...read('../../src/stone/world/plan.ts').match(/RELIEFS = \[([^\]]*)\]/)[1].matchAll(/'([\w-]+)'/g), ...read('colossus.mjs').matchAll(/pieces\/([\w-]+?)\.(?:full\.)?glb/g)]
   return [...new Set(list.map((m) => m[1]))].sort()
 }
@@ -22,6 +24,9 @@ async function write() {
   const { build } = await import('./geometry.mjs'), { plainOnes, repeatsOf } = await import('./stones.mjs'), P = await import('../../src/stone/world/plan.ts'), { bundledPieces } = await import('../../src/stone/content/seed.ts')
   const WHERE = JSON.parse(read('data/scans/where.json')), SOURCES = JSON.parse(read('../../src/stone/world/sources.json')), OURS = Object.fromEntries(bundledPieces().filter((p) => p.license === 'Workshop').map((p) => [p.id, p])), out = {}
   const FROM = Object.fromEntries([...read('scans.py').matchAll(/'([\w-]+)': \('([\w-]+)', \d/g)].map((m) => [m[1], m[2]]))
+  // the sheets of figures.py: sixteen faces of the pillar heads, six to a sheet from 38 on
+  const FREE = Object.fromEntries([...read('figures.py').matchAll(CUT_FREE)].map((m) => [m[1], m[2]])), HEADS = read('figures.py').match(/^FACES = \[([\s\S]*?)^\]/m)[1].match(/\[\('.*?\)\]/g).map((l) => [...l.matchAll(/\('([\w-]+)'/g)].map((m) => m[1]))
+  const free = (k, u, w) => HEADS[(k - 38) * 6 + Math.min(2, Math.floor(((1 - w) * 1024 - 34) / 330)) * 2 + (u < 0.5 ? 0 : 1)] ?? []
   const put = (work, name, room) => {
     const s = SOURCES[work] ?? (OURS[work] && { title: OURS[work].title, author: 'The workshop', license: 'Workshop' }); if (!s) throw new Error(`no source for ${work}`); if (!/^(CC(0| BY 4\.0)|Workshop)$/.test(s.license)) throw new Error(`${work}: ${s.license}`)
     const o = (out[work] ??= { title: s.title, author: s.author, license: s.license, ...(s.url ? { url: s.url } : {}), pieces: [], rooms: [] }); if (!o.pieces.includes(name)) o.pieces.push(name); if (!o.rooms.includes(room)) o.rooms.push(room)
@@ -30,7 +35,8 @@ async function write() {
   const look = (c, room, O = c.map.orn, W = 4, of = c.map.of.length) => {
     const seen = new Set()
     for (let t = 0; t < c.i.length; t += 3) {
-      const v = c.i[t]; if (v >= of) continue; const k = O[v * W + 2]; if (k < 8 || k > 27) continue; let u = 0, w = 0; for (const e of [0, 1, 2]) { u += O[c.i[t + e] * W] / 3; w += O[c.i[t + e] * W + 1] / 3 } u -= Math.floor(u)
+      const v = c.i[t]; if (v >= of) continue; const k = O[v * W + 2]; if (k < 8 || (k > 27 && (k < 38 || k > 40))) continue; let u = 0, w = 0; for (const e of [0, 1, 2]) { u += O[c.i[t + e] * W] / 3; w += O[c.i[t + e] * W + 1] / 3 } u -= Math.floor(u)
+      if (k >= 38) { for (const n of free(k, u, w)) seen.add(`${FREE[n]}|figure ${n}`); continue }
       if (k >= 20) { for (const [work, s, v0, v1] of CUTS) if (s === k && w >= v0 && w < v1 + 1e-6) seen.add(`${work}|sheet ${k}`) } else for (const [name, [s, u0, v0, u1, v1]] of Object.entries(WHERE)) if (s === k && u >= u0 && u <= u1 && w >= v0 && w <= v1) seen.add(`${FROM[name]}|${name}`)
     }
     for (const q of seen) put(...q.split('|'), room)
