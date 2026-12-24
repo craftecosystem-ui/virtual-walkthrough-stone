@@ -24,12 +24,14 @@ export function carve(Z) {
   const c = Z.cleft.mapped(), edge = (z, s) => P.cleftX(z) + s * P.cleftHalf(z)
   // ---- the rock: points a hand apart where one passes, wider apart above
   const tall = 38, V = (() => { const o = [0]; let st = 0.11; while (o.at(-1) + st < tall) { o.push(o.at(-1) + st); if (o.at(-1) > 4.6) st = Math.min(1.1, st * 1.14) } return o.map((y) => y / o.at(-1)) })()
+  /** Where the hill climbs like a stair the mountain's skin, laid over corners a metre apart, runs above or below its true height: there the wall reaches up to the highest ground within that metre. */
+  const crown = (x, z) => { const h = H(x, z), d = 0.6, near = [[d, 0], [-d, 0], [0, d], [0, -d], [d, d], [-d, d], [d, -d], [-d, -d]].map(([a, b]) => H(x + a, z + b)); return h + (Math.max(h, ...near) - h) * smooth(0.9, 1.6, (Math.max(...near) - Math.min(...near)) / (2 * d)) }
   /** The rows shared out among as many heights of sheet 17, rock that water wore, as the wall is high. */
   const parts = (h) => { const n = Math.max(1, Math.round(h / 7)), at = [...Array(n + 1)].map((_, k) => V.findIndex((v) => v >= k / n - 1e-9)); return at.slice(1).map((b, k) => [at[k], b]) }
   for (const s of [-1, 1]) for (const [za, zb, near] of [[end, DRESSED, true], [DRESSED, 88, false], [88, z0, false]]) for (const [j0, j1] of parts(H(edge((za + zb) / 2, s), (za + zb) / 2) - (near ? HIGH : ground(edge((za + zb) / 2, s), (za + zb) / 2)))) {
     const n = Math.max(8, Math.round((zb - za) / (near ? 0.4 : 0.17))), rows = j1 - j0, pts = [], at = (i, j) => pts[j * (n + 1) + i]
     for (let j = 0; j <= rows; j++) for (let i = 0; i <= n; i++) {
-      const z = za + ((zb - za) * i) / n, e = edge(z, s), top = H(e, z), foot = near ? HIGH - 0.1 : ground(e, z) - 0.1, y = foot + (top - foot) * V[j0 + j], full = Math.min(1, (z - end) / 3) * smooth(0, 5, top - y) * smooth(0, 3, Math.abs(z - DRESSED) + (y > HIGH ? (y - HIGH) * 0.8 : 0)), low = smooth(3, 6, y - foot)
+      const z = za + ((zb - za) * i) / n, e = edge(z, s), top = crown(e, z), foot = near ? HIGH - 0.1 : ground(e, z) - 0.1, y = foot + (top - foot) * V[j0 + j], full = Math.min(1, (z - end) / 3) * smooth(0, 5, top - y) * smooth(0, 3, Math.abs(z - DRESSED) + (y > HIGH ? (y - HIGH) * 0.8 : 0)), low = smooth(3, 6, y - foot)
       pts.push([e + s * full * Math.max(-0.05 - 0.3 * low, Math.min(2.2, hollow(z, y, s) * (0.62 + 0.38 * low))), y, z])
     }
     // the sheet lies along the surface as it runs, not along its height, so that nothing on it is drawn out
