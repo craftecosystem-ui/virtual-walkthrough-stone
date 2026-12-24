@@ -24,6 +24,7 @@ export interface Lit {
 /** Metres from the eye at which the next coarser copy takes over; the difference is about a pixel there. */
 const STEP: Record<Tier, [number, number]> = { low: [3.5, 9], medium: [6, 13], high: [7.5, 16] }
 
+const FINE = 1
 /** Milliseconds before what went wrong is tried again. */
 const AGAIN = 20000
 
@@ -51,8 +52,8 @@ export class Carved {
   ready = false
   /** Where rain comes to its stone, on the chart of its light. */
   rain: Charted | null = null
-  /** The chart's size in points, as fine as its light is there at the finest (the coarser copies are half as fine), and the pillars all where they stand, for what is drawn onto it once. */
-  get chart(): [number, number] { const i = this.base!.image as { width: number; height: number }; const k = this.base!.userData.fine ? 1 : 2; return [i.width * k, i.height * k] }
+  /** The chart's size in points, FINE times as fine as the coarser copy of its light, and the pillars all where they stand, for what is drawn onto it once. */
+  get chart(): [number, number] { const i = this.base!.image as { width: number; height: number }; return [i.width * FINE, i.height * FINE] }
   get stones(): Stone[] {
     return this.kinds.map(({ kind, copies: [{ g, mesh }] }) => { const n = kind.standing.length, all = new THREE.InstancedBufferGeometry(); all.index = g.index; for (const [k, a] of Object.entries(g.attributes)) all.setAttribute(k, a)
       all.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(kind.standing.flatMap((s) => s.slice(0, 4))), 4)); all.setAttribute('aOff', new THREE.InstancedBufferAttribute(new Float32Array(kind.standing.flatMap((s) => s.slice(4, 6))), 2)); all.instanceCount = n

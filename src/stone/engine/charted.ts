@@ -1,6 +1,6 @@
 /**
  * What about a room's stone depends on its place alone is worked out once, on the graphics chip, and kept: the room is drawn flat onto the chart of its own light map (`_map`, scripts/world/light.mjs),
- * with the very lines of shaders.ts, and from then on a point of the picture reads it with one look. Nothing is fetched for it. So far one such picture: where rain comes to a face (`rained`).
+ * with the very lines of shaders.ts, and from then on a point of the picture reads it with one look (and asks for itself only where the chart is too coarse to say). Nothing is fetched for it. So far one such picture: where rain comes to a face (`rained`).
  * Another is one more entry in PICTURES, a sampler of that name in shaders.ts, and the look in place of the sum. It must hold nothing that moves, and nothing finer than the chart.
  */
 import * as THREE from 'three'

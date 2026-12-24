@@ -158,7 +158,7 @@ float rained(vec3 w,vec3 n){float up=abs(n.y),side=length(n.xz),t=240./float(tex
 float k=1.;for(int i=0;i<4&&k>r;i++){float s=i==0?.45:i==1?1.1:i==2?2.4:5.;k=min(k,bare(w+vec3(h.x*s,s*2.14,h.y*s)));}return max(r,k);}
 float gWet;
 #if MAPPED
-uniform sampler2D uRained;float raining(vec3 w,vec3 n){return textureLod(uRained,vLit,0.).r;} // worked out once with rained, for every place on the room's chart (charted.ts)
+uniform sampler2D uRained;float raining(vec3 w,vec3 n){float k=textureLod(uRained,vLit,0.).r;if(k>.002&&k<.998){if(gWet<0.)gWet=rained(w,n);k=gWet;}return k;} // worked out once with rained, for every place on the room's chart (charted.ts); only in the seam between wet and dry, which is finer than the chart, at the point itself
 #else
 float raining(vec3 w,vec3 n){if(gWet<0.)gWet=rained(w,n);return gWet;} // asked at most once for a point
 #endif
@@ -262,7 +262,7 @@ if(!sheets&&IS(2)&&AT(256)&&star<${f(STAR.r + 0.3)}&&vW.y>5.)A=vec3(.030,.062,.2
 if(M<3||IS(6)||IS(7)||IS(12)){ // rain has run down these walls for centuries
 float ex=AT(256)&&star<${f(STAR.r + 0.3)}||reliefs?0.:smoothstep(.02,.22,open)*smoothstep(.55,.15,abs(N.y));float wash=1.;
 #if MAPPED
-if(ex>0.){wash=raining(vW,gN);if(wash<=0.)ex=0.;} // one look here, so it is asked first: where no rain comes the streaks need not be looked up
+if(ex>0.){wash=raining(vW,gN);if(wash<=0.)ex=0.;} // mostly one look here, so it is asked first: where no rain comes the streaks need not be looked up
 #endif
 if(ex>0.){float s=broad(vec2(wall.x*.21,wall.y*.012+.3),.05),s2=broad(vec2(wall.x*.63,wall.y*.02),.11);ex*=smoothstep(.46,.76,s*.7+s2*.35);if(ex>.01)A*=mix(vec3(1.),vec3(.42,.42,.44),ex*(mapped?wash:raining(vW,gN))*.85);}
 A=mix(A,A*.5+vec3(.115,.088,.062)*.6,smoothstep(.75,1.,N.y)*.35);A*=mix(mapped?.92:.70,1.,smoothstep(.15,.75,pAO));}}
