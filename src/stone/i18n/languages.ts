@@ -8,7 +8,7 @@ export const LANGUAGES = [
   { id: 'as', name: 'Assamese', native: 'অসমীয়া', tag: 'as-IN', script: 'Beng', digits: 'beng', dir: 'ltr', draft: true, shown: true },
   { id: 'bn', name: 'Bengali', native: 'বাংলা', tag: 'bn-IN', script: 'Beng', digits: 'beng', dir: 'ltr', draft: true, shown: true },
   { id: 'brx', name: 'Bodo', native: 'बर’', tag: 'brx-IN', script: 'Deva', digits: 'latn', dir: 'ltr', draft: true, shown: true },
-  { id: 'doi', name: 'Dogri', native: 'डोगरी', tag: 'doi-IN', script: 'Deva', digits: 'latn', dir: 'ltr', draft: true, shown: false },
+  { id: 'doi', name: 'Dogri', native: 'डोगरी', tag: 'doi-IN', script: 'Deva', digits: 'latn', dir: 'ltr', draft: true, shown: true },
   { id: 'gu', name: 'Gujarati', native: 'ગુજરાતી', tag: 'gu-IN', script: 'Gujr', digits: 'latn', dir: 'ltr', draft: true, shown: true },
   { id: 'hi', name: 'Hindi', native: 'हिन्दी', tag: 'hi-IN', script: 'Deva', digits: 'latn', dir: 'ltr', draft: true, shown: true },
   { id: 'kn', name: 'Kannada', native: 'ಕನ್ನಡ', tag: 'kn-IN', script: 'Knda', digits: 'latn', dir: 'ltr', draft: true, shown: true },
