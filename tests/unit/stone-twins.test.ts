@@ -42,14 +42,15 @@ test('from the water no look leaves the stone: under water where one can dive, a
   for (const w of P.POOLS) {
     // eyes: in open water, a hand and more from any wall; where it is too shallow to swim, at the height of one who wades
     const eyes: number[][] = [], S = Math.max(0.4, w.half / 12), deep = w.y - w.bed > 1.28; let looks = 0; const out = new Map<string, { n: number; lo: number; hi: number; eg: string }>()
-    for (let x = w.x - w.half; x <= w.x + w.half; x += S) for (let z = w.z - w.half; z <= w.z + w.half; z += S) { if (![[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].every(([a, b]) => w.inside(x + a, z + b))) continue; const bed = P.groundY(x, z, w.y) ?? w.y; if (bed > w.y - 0.15) continue
-      for (const y of deep ? [w.y - 0.25, w.y - 1.2, w.y - 2.6, w.y - 4.2] : [bed + P.EYE, bed + 1.1]) if (y > bed + 0.3) eyes.push([x, y, z]) }
+    for (let x = w.x - w.half; x <= w.x + w.half; x += S) for (let z = w.z - w.half; z <= w.z + w.half; z += S) { if (![[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].every(([a, b]) => w.inside(x + a, z + b))) continue; ray.origin.set(x, w.y + 0.04, z); ray.direction.set(0, -1, 0); const under = bvh.raycastFirst(ray, THREE.DoubleSide), bed = under ? under.point.y : w.y; if (bed > w.y - 0.2) continue // the bed as it is carved: the plan has no floor under most waters
+      for (const y of deep ? [w.y - 0.25, w.y - 1.2, w.y - 2.6, w.y - 4.2] : [bed + P.EYE, bed + 1.1, w.y + 0.12, w.y - 0.1]) if (y > bed + 0.08) eyes.push([x, y, z]) }
     // a look that is not under a stone roof may end in the sky: only those count that go level or down, or stay under the water until they are past the pool
-    for (const e of eyes) for (let k = 0; k < 260; k++) {
+    for (const e of eyes) for (let k = 0; k < (deep ? 260 : 400); k++) {
       const a = rnd() * 2 * Math.PI, up = deep ? Math.asin(-1 + 1.35 * rnd()) : -Math.asin(0.02 + 0.6 * rnd()); ray.origin.set(e[0], e[1], e[2]); ray.direction.set(Math.sin(a) * Math.cos(up), Math.sin(up), -Math.cos(a) * Math.cos(up)); looks++; const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (h) continue
       let r = 0; while (r < 90 && w.inside(e[0] + ray.direction.x * r, e[2] + ray.direction.z * r)) r += 0.05; const y = e[1] + ray.direction.y * r; if (y > w.y - 0.02 && ray.direction.y >= 0) continue
       const x = e[0] + ray.direction.x * r, z = e[2] + ray.direction.z * r, key = `${Math.round(x / 2) * 2},${Math.round(z / 2) * 2}`, m = out.get(key) ?? { n: 0, lo: Infinity, hi: -Infinity, eg: `${e.map((v) => v.toFixed(2)).join()} to ${[x, y, z].map((v) => v.toFixed(2)).join()}` }; m.n++; m.lo = Math.min(m.lo, y); m.hi = Math.max(m.hi, y); out.set(key, m) }
     for (const [k, m] of [...out].sort((a, b) => b[1].n - a[1].n).slice(0, 5)) if (m.n > 3) report.push(`${w.id}: ${m.n} of ${looks} looks leave the stone at ${k}, y ${m.lo.toFixed(2)} to ${m.hi.toFixed(2)}, e.g. ${m.eg}`)
+    if (eyes.length < 8) report.push(`${w.id}: ${eyes.length} eyes only`)
     console.log(`${w.id}: ${eyes.length} eyes, ${looks} looks, ${[...out.values()].reduce((q, m) => q + m.n, 0)} out`)
   }
   assert.deepEqual(report, [])
