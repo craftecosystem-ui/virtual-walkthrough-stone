@@ -88,6 +88,7 @@ export const VIEWS = {
   colossus: { at: [59.4, -113, 90, 14, 0], lens: 74, sun: 'gold', people: [[70, -118, 0], [84, -109, 0]] },
   'colossus-side': { at: [64, -101.4, 122, 14, 0], lens: 74, sun: 'gold', people: [[82, -107, 0], [74, -103, 0]] },
   stars: { at: [...[P.STAR.x + 9.8, P.STAR.zc - 4.4], 246, 14, 0], lens: 80, people: [[P.STAR.x - 3, P.STAR.zc + 2.4, 0]] },
+  'quarry-row': { at: [P.BEDS[7].c[0] - 3.4, P.BEDS[7].c[1] - 2.4, 122, 2, 0], lens: 74 },
   quarry: { at: [94.6, 5.6, 222, 4, 0], lens: 74, people: [[85, 14, 0], [78, 24, 0]] },
   'quarry-long': { at: [...P.inWing('workshop', 60.4, 15.4), 112, 6, 0], lens: 74, people: [[...P.inWing('workshop', 69, 16), 0]] },
   lotus: { at: [...P.inWing('bazaar', 78.5, 13.6), 318, 4, 0], lens: 78, people: [[-84, 21, 0], [-74.5, 11, 0]] },

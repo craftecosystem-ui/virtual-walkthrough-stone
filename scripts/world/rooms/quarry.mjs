@@ -56,7 +56,7 @@ export function carve(Z) {
 function work(c) {
   const B = P.BEDS, G = P.SLEDGE, turn = (90 - 125) * RAD, C = Math.cos(turn), N = Math.sin(turn), put = (b, p, q) => [b.c[0] + p * C + q * N, b.c[1] - p * N + q * C], mat = sandstone
   // a stone within the place of bed b: from p0 to p1 along the room, q0 to q1 across it, y0 to y1; a little out of true
-  const part = (b, p0, p1, q0, q1, y0, y1, seed, o = {}) => { const [x, z] = put(b, (p0 + p1) / 2, (q0 + q1) / 2); block(c, x, y0, z, (p1 - p0) / 2, y1 - y0, (q1 - q0) / 2, turn + (o.skew ?? 0), o.mat ?? mat, seed, { sheet: o.sheet ?? (seed % 3 ? 15 : 14), broken: o.broken ?? 0 }) }
+  const part = (b, p0, p1, q0, q1, y0, y1, seed, o = {}) => { const [x, z] = put(b, (p0 + p1) / 2, (q0 + q1) / 2); block(c, x, y0, z, (p1 - p0) / 2, y1 - y0, (q1 - q0) / 2, turn + (o.skew ?? 0), o.mat ?? mat, seed, { sheet: o.sheet ?? (seed % 3 ? 15 : 14), broken: o.broken ?? 0, wild: o.wild ?? 1 }) }
   const near = (b) => { // what the hammers threw down: a slope of chips against its foot, larger pieces lowest
     chips(c, 150, (u, v, k) => { const t = u * 6.283, x = Math.cos(t), z = Math.sin(t), m = Math.max(Math.abs(x) / b.hx, Math.abs(z) / b.hz), e = 1 + (0.03 + 0.3 * v * v) / 1.5, h = Math.max(0, 0.16 * (1 - v * 1.4)) * (0.5 + 0.5 * Math.sin(t * 3 + b.c[0])); void k; const [X, Z] = put(b, (x / m) * e, (z / m) * e); return [X, h, Z] }, mat, b.c[0] * 7 + b.c[1], 0.11) }
   B.forEach((b, k) => { if (k !== 15) near(b) })
@@ -67,7 +67,7 @@ function work(c) {
     for (const [t, w] of [[-2.0, 0.36], [1.9, 0.3]]) block(c, m[0] + t * C, 0, m[1] - t * N, w, 0.35, 0.78, turn, mat, 5 + w * 10, { sheet: 15 }); chips(c, 420, (u, v) => { const [x, z] = put(B[16], (u * 2 - 1) * 3.2, (v * 2 - 1) * 1.05); return [x, 0, z] }, mat, 41, 0.11) }
   // a stone marked out, its first cut begun; and three dressed ones waiting for the next sledge
   part(B[17], -1.8, 0.7, -1.05, 1.05, 0, 1.0, 26); part(B[17], 0.76, 1.8, -1.0, 1.05, 0, 0.8, 29, { broken: 0.4 })
-  part(B[18], -1.15, 0.05, -0.9, -0.05, 0, 0.44, 45, { sheet: 14 }); part(B[18], 0.1, 1.15, -0.85, 0.85, 0, 0.42, 50, { sheet: 14 }); part(B[18], -1.1, 0.02, 0.02, 0.9, 0, 0.45, 55, { sheet: 14 }); part(B[18], -0.7, 0.55, -0.45, 0.4, 0.44, 0.84, 60, { sheet: 14, skew: 0.12 })
+  part(B[18], -1.15, 0.05, -0.9, -0.05, 0, 0.44, 45, { sheet: 14, wild: 0.2 }); part(B[18], 0.1, 1.15, -0.85, 0.85, 0, 0.42, 50, { sheet: 14, wild: 0.2 }); part(B[18], -1.1, 0.02, 0.02, 0.9, 0, 0.45, 55, { sheet: 14, wild: 0.2 }); part(B[18], -0.7, 0.55, -0.45, 0.4, 0.44, 0.84, 60, { sheet: 14, wild: 0.2, skew: 0.12 })
   // 0 to 2: the bed itself, taken down to its last lift: one length still fast, one loosened, one lifted out by a corner
   part(B[0], -1.6, 1.6, -1.45, 1.45, 0, 1.15, 32); part(B[1], -1.6, 0.2, -1.45, 1.45, 0, 1.15, 34, { broken: 0.3 }); part(B[1], 0.3, 1.6, -1.4, 1.3, 0, 0.7, 36); part(B[2], -1.6, 1.6, -1.45, -0.1, 0, 1.15, 38); part(B[2], -1.45, 1.35, 0.05, 1.4, 0, 0.95, 31, { skew: -0.06, broken: 0.5 })
   // 3 to 5: taken down in steps; in the middle a shaft that was to be cut free where it stands
@@ -80,7 +80,7 @@ function work(c) {
   part(B[8], -1.6, -0.1, -1.45, 1.45, 0, 2.3, 18, { broken: 0.35 }); part(B[8], -0.02, 1.6, -1.45, 1.45, 0, 1.4, 11)
   // 9 to 11: nearly building stone. A great drum with the hole for its pin; two courses of squared stones; a stone that broke at the last blow and was left
   { const [x, z] = put(B[9], 0, 0), rad = (a, j) => 1 + 0.012 * Math.sin(a * 9 + j) + 0.008 * Math.sin(a * 23 + j * 2); c.lathe(x, z, [[1.36, 0], [1.38, 0.3], [1.36, 0.62], [1.4, 0.68], [1.4, 0.98], [1.34, 1.1], [1.24, 1.15], [0.56, 1.13], [0.54, 1.09], [0.17, 1.09], [0.16, 0.92], [0.01, 0.92]], 72, mat, { rad }) }
-  for (const [i, [p0, p1, q0, q1, y0, y1]] of [[-1.6, 0.0, -1.45, -0.05, 0, 0.58], [0.04, 1.58, -1.42, -0.02, 0, 0.58], [-1.55, -0.1, 0.02, 1.42, 0, 0.58], [-0.02, 1.6, 0.04, 1.45, 0, 0.58], [-1.35, 0.12, -1.2, 0.1, 0.575, 1.15], [0.2, 1.3, -0.3, 1.1, 0.575, 1.12]].entries()) part(B[10], p0, p1, q0, q1, y0, y1, 40 + i * 5, { sheet: 14, skew: i > 3 ? 0.06 * (i - 4.4) : 0 })
+  for (const [i, [p0, p1, q0, q1, y0, y1]] of [[-1.6, 0.0, -1.45, -0.05, 0, 0.58], [0.04, 1.58, -1.42, -0.02, 0, 0.58], [-1.55, -0.1, 0.02, 1.42, 0, 0.58], [-0.02, 1.6, 0.04, 1.45, 0, 0.58], [-1.35, 0.12, -1.2, 0.1, 0.575, 1.15], [0.2, 1.3, -0.3, 1.1, 0.575, 1.12]].entries()) part(B[10], p0, p1, q0, q1, y0, y1, 40 + i * 5, { sheet: 14, wild: 0.2, skew: i > 3 ? 0.06 * (i - 4.4) : 0 })
   part(B[11], -1.6, -0.15, -1.45, 1.45, 0, 1.15, 25, { broken: 0.3 }); part(B[11], 0.1, 1.6, -1.35, 1.3, 0, 0.95, 28, { skew: 0.07, broken: 0.55 })
   // 12 to 14: hardly begun
   part(B[12], -1.6, 1.6, -1.45, 1.45, 0, 3.1, 16, { broken: 0.25 }); part(B[13], -1.6, 1.6, -1.45, 1.45, 0, 1.7, 23); part(B[13], -1.6, 0.6, -0.4, 1.45, 1.65, 3.1, 14, { broken: 0.3 }); part(B[14], -1.6, 1.6, -1.45, 1.45, 0, 0.9, 3); part(B[14], -0.3, 1.6, -1.45, 1.45, 0.85, 2.0, 19); part(B[14], 0.6, 1.6, -1.45, 0.6, 1.95, 3.1, 24, { broken: 0.4 })

@@ -197,7 +197,7 @@ const cheeks: Solid[] = CROSSINGS.flatMap((c): Solid[] => {
   return [{ in: 'stepwell', shape: closed({ k: 'strip', p: c.p, q: on(1 - 0.42 / WELL.tierH), w: c.w }), gap: 0.3, but }, { in: 'stepwell', shape: top, gap: 0.3, but }]
 })
 export const NORTH_SOLIDS: Solid[] = [
-  ...lips, ...cheeks, ...CELLS.map((a): Solid => ({ in: 'cells', shape: closed({ k: 'strip', p: on2(CELL.shelf, a), q: on2(CELL.r1 + 0.1, a), w: CELL.w }), gap: 0.3 })),
+  ...lips, ...cheeks, ...CELLS.map((a, k): Solid => ({ in: `cell${k + 1}`, shape: closed({ k: 'strip', p: on2(CELL.shelf, a), q: on2(CELL.r1 + 0.1, a), w: CELL.w }), gap: 0.3 })),
   // the deep water; the main flight is a floor of its own, and one crosses it where a tier comes level with it
   { in: 'stepwell', shape: DEEP, gap: PAD }, { in: 'stepwell', shape: LANE, gap: 0.2 },
   { in: 'stepwell', shape: box(-WELL.stair, WELL_STAIR.z1, WELL.stair, WELL_STAIR.z0 + 0.1), gap: 0.3 },
