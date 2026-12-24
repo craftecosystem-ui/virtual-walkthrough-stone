@@ -5,6 +5,7 @@
  *   from here   { type: 'ready', museum }                      once the page listens, and in answer to 'hello'
  *               { type: 'look' | 'point', id?, museum, at }    `at` = View below; 'look' answers a request, 'point' is the
  *                                                              button "Point at this" in the page
+ *               { type: 'escape', museum }                     Escape was pressed and the museum had nothing to close
  *   to here     { type: 'hello' }   { type: 'look', id? }
  */
 import { SITE } from '../../site'
@@ -68,7 +69,22 @@ export function viewOf(e: Engine | null, s: Now): View | null {
   }
 }
 
-function review(origin: string, here: () => [Engine | null, Now]) {
+/** Has the museum something of its own that Escape closes? Asked before its own listeners have closed it. */
+const HOLDS = 'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"]'
+export function holdsEscape(d: Document): boolean {
+  return !!(d.pointerLockElement || d.fullscreenElement) || [...d.querySelectorAll(HOLDS)].some((x) => x.getClientRects().length > 0)
+}
+const typesIn = (x: EventTarget | null) => x instanceof Element && !!x.closest('input, textarea, select, [contenteditable]')
+/** Escape with nothing left to close here is for the page around: it makes its window small again. */
+function escapes(say: (m: object) => void, busy: () => boolean) {
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.repeat || typesIn(e.target) || busy() || holdsEscape(document)) return
+    // the museum's own listeners come after this one; those that used the key say so
+    setTimeout(() => { if (!e.defaultPrevented) say({ type: 'escape' }) }, 0)
+  }, true)
+}
+
+function review(origin: string, here: () => [Engine | null, Now], busy: () => boolean) {
   const say = (m: object) => window.parent.postMessage({ sutradhar: 1, museum: SITE.id, ...m }, origin)
   const send = (type: 'look' | 'point', id?: unknown) => say({ type, ...(typeof id === 'string' ? { id: id.slice(0, 100) } : {}), at: viewOf(...here()) })
   window.addEventListener('message', (e) => {
@@ -83,6 +99,7 @@ function review(origin: string, here: () => [Engine | null, Now]) {
   // the museum's own style sheet speaks for its own buttons, not for this one
   b.style.cssText = 'flex:none;min-height:36px;padding:6px 12px;border:0;border-radius:4px;background:#fff;color:#15171c;font:inherit;white-space:nowrap;cursor:pointer'
   bar().append(b)
+  escapes(say, () => here()[1].phase !== 'walk' || busy())
   say({ type: 'ready' })
 }
 
@@ -118,11 +135,11 @@ function bar(): HTMLElement {
 
 let begun = false
 /** Before the content is asked for; the museum may be loaded again in the same page, and this is done once. */
-export function begin(s: Switches, here: () => [Engine | null, Now]) {
+export function begin(s: Switches, here: () => [Engine | null, Now], busy: () => boolean = () => false) {
   if (begun) return
   begun = true
   if (s.preview) refuseWrites(window)
-  if (s.review) review(s.origin, here)
+  if (s.review) review(s.origin, here, busy)
 }
 let told = false
 /** Asks for the content with the drafts in it, and says which of the two one looks at; never drafts taken for the museum, nor the museum for drafts. */

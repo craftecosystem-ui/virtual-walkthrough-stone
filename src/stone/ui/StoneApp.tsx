@@ -84,7 +84,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
 
   useEffect(() => {
     if (trouble !== 'none') return
-    const box = host.current!; let dead = false, engine: Engine | null = null, off = () => {}, uncount = () => {}, noise: Sound | null = null
+    const box = host.current!; let dead = false, engine: Engine | null = null, off = () => {}, uncount = () => {}, unpace = () => {}, noise: Sound | null = null
     const canvas = document.createElement('canvas'); canvas.tabIndex = 0; canvas.setAttribute('role', 'application'); canvas.setAttribute('aria-label', tr().t('canvas.label'))
     box.append(canvas)
     const lost = (ev: Event) => {
@@ -100,7 +100,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     void (async () => {
       try {
         // a page Sutradhar opened with ?review or a signed ?preview; null for every visitor
-        const asked = switches(), office = asked && (await import('../../museum/sutradhar/page')); if (asked) office?.begin(asked, () => [current(), get()])
+        const asked = switches(), office = asked && (await import('../../museum/sutradhar/page')); if (asked) office?.begin(asked, () => [current(), get()], /* what Escape closes here */ () => { const p = getPage(); return covered() || p.shoot || !!p.station || !!p.guide })
         const [{ Engine: E }, { KEYS }, content] = await Promise.all([brought(() => import('../engine/engine'), () => dead), brought(() => import('../engine/film'), () => dead), loadStoneContent({ exhibition, preview: q.has('preview') && !asked?.preview, ...(asked && office ? { fetch: office.asking(asked) } : {}) })])
         if (dead) return
         const e = (engine = new E(canvas, tier)); e.fixedScale = hold.current
@@ -117,13 +117,15 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         if (goal) { await awaitGoal(back ? goalAt([back.x, back.z, 0, 0, back.y]) : goalOf(l), (k) => { if (!dead) set({ progress: 0.6 + 0.4 * k }) }); if (dead) return }
         studio.send({ stone: 'ready' })
         if (!hush && !shots) void import('../visits').then((v) => { if (!dead) uncount = v.countVisit(e) }).catch((x) => report(x, 'visits'))
+        // how fast the rooms run, for the museums' office: numbers only, from one visit in ten
+        if (!hush && !shots) void import('../../museum/sutradhar/pace').then((m) => { if (!dead) unpace = m.startPace(() => { const s = get(); return s.phase === 'walk' && s.zone ? { room: s.zone, tier: s.tier } : null }) }).catch(() => {})
         if (!hush) void openSound(e).then((s) => { if (dead) s.dispose(); else { noise = s; onCue(s.cue); setSound(s) } }).catch((x) => report(x, 'sound'))
         if (back) { const b = back; back = null; set({ phase: 'walk' }); e.teleport(b.x, b.z, b.yaw, b.pitch, b.y); if (b.rain) e.already = 300; e.start(); setAgain(false) }
         else { backdrop(); e.start(); if (q.has('autostart') && q.has('guided')) startGuide(+(q.get('guided') || 1) - 1); else if (q.has('autostart')) { enter({ arrival: !q.has('noarrival') && !shots && !q.has('tour') }); if (q.has('tour')) playFilm() } }
         if (returning) { returning = false; Regain.stands(Date.now()) }
       } catch (x) { if (!dead) { console.error(x); report(x, 'load'); setTrouble('load') } }
     })()
-    return () => { dead = true; canvas.removeEventListener('webglcontextlost', lost); uncount(); off(); onCue(null); noise?.dispose(); setSound(null); if (engine) { engine.dispose(); engine.gl.forceContextLoss() } canvas.remove(); delete window.__museum }
+    return () => { dead = true; canvas.removeEventListener('webglcontextlost', lost); uncount(); unpace(); off(); onCue(null); noise?.dispose(); setSound(null); if (engine) { engine.dispose(); engine.gl.forceContextLoss() } canvas.remove(); delete window.__museum }
   }, [tier, trouble, round, exhibition, forced, q, shots, hush])
 
   // the language: a link's wins, then the one chosen before; the words arrive a moment later
