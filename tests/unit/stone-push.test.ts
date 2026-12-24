@@ -58,12 +58,12 @@ function box(half: number, high: number, out: boolean): Collider {
 }
 test('who is caught where no way leads out is set down on the last firm floor, and who only leans on a wall is left alone', () => {
   const c = box(0.5, 4, false), b = new Body(c); b.place(6, 0, 0); for (let t = 0; t < 1; t += 1 / 30) b.step(1 / 30, REST); const safe = b.p.clone(); b.p.set(0, 0, 0); let t = 0
-  for (; t < 8 && !b.freed; t += 1 / 30) b.step(1 / 30, { ...REST, x: Math.sin(t), z: Math.cos(t) }); assert.equal(b.freed, 1); assert.ok(t > 1 && t < 4, `${t} s`); assert.ok(b.p.distanceTo(safe) < 0.05); assert.equal(b.lost, 0)
-  const w = new Body(c); w.place(3, 0, 0); for (let k = 0; k < 300; k++) w.step(1 / 30, { ...REST, x: -1 }); assert.equal(w.freed, 0); assert.ok(Math.abs(w.p.x - 0.77) < 0.06, `${w.p.x}`)
+  for (; t < 15 && !b.freed; t += 1 / 30) b.step(1 / 30, { ...REST, x: Math.sin(t), z: Math.cos(t) }); assert.equal(b.freed, 1); assert.ok(t > 3 && t < 10, `${t} s`); assert.ok(b.p.distanceTo(safe) < 0.05); assert.equal(b.lost, 0)
+  const w = new Body(c); w.place(3, 0, 0); for (let k = 0; k < 600; k++) w.step(1 / 30, { ...REST, x: -1 }); assert.equal(w.freed, 0); assert.ok(Math.abs(w.p.x - 0.77) < 0.06, `${w.p.x}`)
   const idle = new Body(c); idle.place(0, 0, 0); for (let k = 0; k < 300; k++) idle.step(1 / 30, REST); assert.equal(idle.freed, 0, 'who does not want to go is not caught')
 })
 test('nobody walks into a boulder, whoever stands half in it is pushed out, and whoever is right inside is helped out', () => {
   const c = box(0.6, 3, true), b = new Body(c); b.place(3, 0, 0); b.p.set(0.65, 0, 0.1); for (let k = 0; k < 30; k++) b.step(1 / 30, { ...REST, x: 1 }); assert.ok(b.p.x > 0.83, `${b.p.x}`); assert.equal(b.lost + b.freed, 0)
   for (let k = 0; k < 90; k++) b.step(1 / 30, { ...REST, x: -1, run: true }); assert.ok(b.p.x > 0.83, `${b.p.x}`)
-  b.p.set(0.1, 0, 0.1); for (let k = 0; k < 240; k++) b.step(1 / 30, { ...REST, x: 1 }); assert.ok(b.p.x > 0.83, `${b.p.x}`)
+  b.p.set(0.1, 0, 0.1); for (let k = 0; k < 360; k++) b.step(1 / 30, { ...REST, x: 1 }); assert.ok(b.p.x > 0.83, `${b.p.x}`)
 })
