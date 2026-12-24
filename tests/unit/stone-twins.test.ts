@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
+import { BOARD, SIGNS } from '../../src/stone/world/signs'
 import * as P from '../../src/stone/world/plan'
 // @ts-expect-error a script without types
 import { ORDER, WAYS } from '../../scripts/world/kit/ways.mjs'
@@ -77,6 +78,17 @@ test('from the water no look leaves the stone: under water where one can dive, a
     console.log(`${w.id}: ${eyes.length} eyes, ${looks} looks, ${[...out.values()].reduce((q, m) => q + m.n, 0)} out`)
   }
   assert.deepEqual(report, [])
+})
+test('no stone stands before a board: all of its face can be read from straight before it and from either side', async () => {
+  const Z = await bare(), p: number[] = [], idx: number[] = []; for (const [k, c] of Object.entries(Z)) { if (!Array.isArray(c?.p) || k === 'land' || k === 'plinth') continue; const base = p.length / 3; for (const v of c.p) p.push(v); for (const v of c.i) idx.push(v + base) }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1))
+  const bvh = new MeshBVH(g, { indirect: true }), ray = new THREE.Ray(), bad: string[] = []
+  for (const s of SIGNS) { // eyes 1.3 m before it, as high as it hangs, in its middle and 0.7 m to either side
+    const a = (s.yaw * Math.PI) / 180, at = (q: number, y: number, d: number) => new THREE.Vector3(s.x - Math.cos(a) * q + Math.sin(a) * d, s.y + y, s.z - Math.sin(a) * q - Math.cos(a) * d); let hid = 0
+    for (const eye of [0, -0.7, 0.7]) for (let u = -4; u <= 4; u++) for (const v of [-0.45, 0, 0.45]) { ray.origin.copy(at(eye, 0, s.proud + 1.3)); ray.direction.copy(at(u * 0.12 * BOARD.w, v * BOARD.h, s.proud + 0.012)).sub(ray.origin); const far = ray.direction.length(); ray.direction.normalize(); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (h && h.distance < far) hid++ }
+    if (hid) bad.push(`${s.id}: ${hid} of 81 looks`)
+  }
+  assert.deepEqual(bad, [])
 })
 test('the great stair of the Descent is closed all round, under water too: no look from its steps, the landings or the pool goes through it', async () => {
   const Z = await bare(), p: number[] = [], idx: number[] = [], own: string[] = []
