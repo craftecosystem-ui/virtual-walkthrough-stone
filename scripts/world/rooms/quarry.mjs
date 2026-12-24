@@ -37,7 +37,7 @@ export function carve(Z) {
   }
   /* over it the benches: the ledges of the plan with their wedge holes, blocks still lying on them, and the faces between as the mountain broke */
   const shop = outline(P.LAYOUT.rooms.find((r) => r.id === 'workshop').shape), wall = (s) => { const [x, z] = W.place(s); return -shop.depth(x, z) < 1.7 } // on the long side the Workshop's own cut wall is not a metre and a half away
-  rock(c, W, { zone: 'quarry', from: 5.4, limit: (s, y) => (y < 17 && wall(s) ? 0.4 : y < 21 && wall(s) ? 0.4 + (y - 17) * 0.4 : 9), seed: 47, wild: () => 0.6, thick: [0.7, 2.2], mat: ashlar })
+  rock(c, W, { zone: 'quarry', from: 5.4, sole: () => 0.14, limit: (s, y) => (y < 17 && wall(s) ? 0.4 : y < 21 && wall(s) ? 0.4 + (y - 17) * 0.4 : 9), seed: 47, wild: () => 0.6, thick: [0.7, 2.2], mat: ashlar })
   // where a block came out just under the rim, the rock over it hangs free: its underside
   for (const g of W.way.legs) { const n = Math.max(1, Math.round(g.l / 1.2)), q = (t, d) => { const [x, z] = [g.a[0] + g.T[0] * t + g.F[0] * d, g.a[1] + g.T[1] * t + g.F[1] * d]; return [x, 5.222, z] }; bent(c, (u, v) => q(g.l * u, -1.15 * v), n, 1, sandstone, q(g.l / 2, 0).map((v, k) => (k === 1 ? 0 : v)), { orn: (i, j) => [((g.s + (g.l * i) / n) / 6.4) % 1, 0.1 + 0.18 * j, 15, 1] }) }
   for (const b of P.BENCHED.filter((q) => q.zone === 'quarry')) { const [a, a1, k1, c1, c0, k] = b.p, below = P.BENCHED.filter((q) => q.zone === 'quarry' && q.from < b.from).at(-1), front = below ? [below.p[1], below.p[2], below.p[3]] : [a, k, c0], behind = [a1, k1, c1]
