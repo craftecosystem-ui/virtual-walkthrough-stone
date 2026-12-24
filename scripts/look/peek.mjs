@@ -5,15 +5,17 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { jpeg, open } from './browser.mjs'
+import * as P from '../../src/stone/world/plan.ts'
 import { VIEWS } from './views-room.mjs'
 const [out = 'out', tier = 'medium', ...want] = process.argv.slice(2), { page, close } = await open(tier); fs.mkdirSync(out, { recursive: true })
 await page.setViewport({ width: 1280, height: 720, deviceScaleFactor: 1 })
-const at = (v) => { if (VIEWS[v]) return VIEWS[v]; const n = v.split(',').map(Number); return [n.slice(0, 3), n.slice(3)] } // or x,y,z of the eye and x,y,z of what it looks at
+const at = (v) => { if (VIEWS[v]) return VIEWS[v]; const m = /^([a-z]+)@(-?\d+)(?:\^(-?\d+))?$/.exec(v); if (m) { const z = P.ZONES.find((q) => q.id === m[1]), a = (m[2] * Math.PI) / 180, [x, w] = z.arrive, y = (z.floor ?? 0) + P.EYE; return [[x, y, w], [x + Math.sin(a) * 10, y + Math.tan(((m[3] ?? 0) * Math.PI) / 180) * 10, w - Math.cos(a) * 10]] }
+  const n = v.split(',').map(Number); return [n.slice(0, 3), n.slice(3)] } // or room@degrees^up from where one arrives in it, or x,y,z of the eye and x,y,z of what it looks at
 try {
   for (const w of want.length ? want : ['corner:day', 'close:day', 'foot:day', 'up:day', 'wall:day', 'aisle:day', 'side:gold', 'corner:night', 'close:night']) {
     const [v, hour, air = ''] = w.split(':'), t0 = Date.now()
     const url = await page.evaluate(async (hour, [pos, look], air) => {
-      const { e, set } = window.S; await e.kindle?.(); e.scale = 1; e.resize(); set({ rain: air === 'rain', torch: air === 'torch' }); e.setHour(hour); e.mix = 0.999; e.visitor.update = () => {}; e.film.update = () => {}
+      const { e, set } = window.S; await e.kindle?.(); e.scale = 1; e.resize(); set({ rain: air === 'rain', torch: air === 'torch' }); e.setHour(hour); e.mix = 0.999; /* 'before': rain marks wherever some sky is seen, as they once were */ if (air === 'before') { e.peekR ??= e.u.uMapR.value; e.u.uMapR.value = new e.peekR.constructor(1, 1) } else if (e.peekR) e.u.uMapR.value = e.peekR; e.visitor.update = () => {}; e.film.update = () => {}
       e.camera.position.set(...pos); e.camera.up.set(0, 1, 0); e.camera.lookAt(...look); e.camera.updateMatrixWorld(); e.frame(0.1)
       for (let k = 0; k < 400; k++) { e.stream(); await new Promise((r) => setTimeout(r, 40)); if (k > 25 && !e.busy) break }
       for (let k = 0; k < 3; k++) { await new Promise((r) => setTimeout(r)); e.frame(1 / 60) } return e.canvas.toDataURL('image/jpeg', 0.92)
