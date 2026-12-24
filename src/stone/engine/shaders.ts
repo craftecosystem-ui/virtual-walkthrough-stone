@@ -236,7 +236,8 @@ A*=.86+.26*id;A*=1.-.62*jn*near;float ed=(1.-smoothstep(0.,.014,d))*smoothstep(0
 R.nd+=(e.y<e.x?vec3(0.,fract(cy)<.5?-1.:1.,0.):(fract(cx)<.5?-1.:1.)*vec3(way.x,0.,way.y))*ed*.55;}
 if(dist<5.){Rock g=rock(vW+3.7,gN,LAY[1],K.x*4.6,false);float k=smoothstep(5.,2.,dist);R.nd+=g.nd*.55*k;A*=mix(1.,.72+.56*g.h,k*.7);}} // the grain itself, for a face within reach
 if(inlaid){if(vMap.w>0.&&vMap.w<1.){vec4 s=textureGrad(uCut,vec3(vMap.z,1.-vMap.w,vCut.x),vec2(du.x,-du.y),vec2(du.z,-du.w)); // scripts/world/inlay.py: the root of the stone's colour, and how far it is to the marble, so that the edge stays sharp however near one comes
-gem=clamp((s.a-.5)/clamp(fw*85.,.02,1.)+.5,0.,1.);vec3 g=s.rgb*s.rgb;leaf=gem*smoothstep(.60,.72,g.r)*smoothstep(.30,.20,g.b);A=mix(A,g*mix(.86+.28*R.h,1.,leaf),gem);A=mix(A,A*.45,leaf);}}
+gem=clamp((s.a-.5)/clamp(fw*85.,.02,1.)+.5,0.,1.);float wide=max(1.,.009/max(max(length(du.xz),length(du.yw)),1e-5));vec3 g=s.rgb*s.rgb,d=textureGrad(uCut,vec3(vMap.z,1.-vMap.w,vCut.x),vec2(du.x,-du.y)*wide,vec2(du.z,-du.w)*wide).rgb;g=mix(g,d*d,g.r>.6?0.:.24); // a little of the light goes through the thin stones and comes out beside
+leaf=gem*smoothstep(.60,.72,g.r)*smoothstep(.30,.20,g.b);A=mix(A,g*mix(.86+.28*R.h,1.,leaf),gem);A=mix(A,A*.45,leaf);}}
 else if(vCut.x>-.5&&vCut.x<21.5&&vMap.w>-.02&&vMap.w<1.02){vec4 s=textureGrad(uCut,vec3(vMap.z,1.-vMap.w,vCut.x),vec2(du.x,-du.y),vec2(du.z,-du.w));
 // which way the carving leans is read an octave coarser than how deep it lies: a chisel's edge a pixel wide would flash as the head turns
 vec2 n=textureGrad(uCut,vec3(vMap.z,1.-vMap.w,vCut.x),vec2(du.x,-du.y)*2.,vec2(du.z,-du.w)*2.).rg*2.-1.;float in_=smoothstep(-.02,.0,vMap.w)*smoothstep(1.02,1.,vMap.w);cutN=(gT*n.x+gB*vCut.y*n.y)/max(.45,sqrt(max(0.,1.-dot(n,n))))*in_;R.ao*=mix(1.,.30+.70*s.a,in_);

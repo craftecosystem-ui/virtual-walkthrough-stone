@@ -276,7 +276,7 @@ function passages(c) {
     // the frame on the gallery's side: the ring leaves it to us
     new Face(c, (a, b, d) => [from - d, b, a], { step: 0.9 }).sweep([[-dw, 0], [-dw, h], [dw, h], [dw, 0]], worn([[0, 0.045], [0.025, 0.055], [0.055, 0.055], [0.07, 0.03], [0.185, 0.03], [0.2, 0.055], [0.225, 0.055], [0.24, -0.06]], 0.012), { cut: { band: 'creeper', from: 0.075, to: 0.18 } }) }
   { const [m, w, g] = DOOR, tan = Math.tan((P.MARBLE.a0 - S.bazaar) * (Math.PI / 180)), end = (x) => x * tan - 0.025; c.patch((u, v) => { const x = m - w + 2 * w * u; return [x, 0, W - 0.01 + (end(x) + 0.035 - W) * (1 - v)] }, 3, 10, paving, { normal: () => [0, 1, 0] })
-    lined(c, [[m - w, W + 0.02], [m - w, end(m - w)], [m + w, end(m + w)], [m + w, W + 0.02]], g, 9) }
+    const n = w - 0.012, far = (x) => end(x) + 0.04 /* a finger narrower than the frame of the White Gallery and a little into it: no slit stays open between them */; lined(c, [[m - n, W + 0.02], [m - n, far(m - n)], [m + n, far(m + n)], [m + n, W + 0.02]], g - 0.006, 9) }
 }
 /** A panel of flowers let into a wall. */
 function reveal(f, b, s) {
