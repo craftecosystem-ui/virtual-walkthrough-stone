@@ -18,7 +18,7 @@ import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 import { ALBEDO } from './geometry.mjs'
 import { SKIN, skinned } from './kit/blocks.mjs'
 import { rind } from './kit/skin.mjs'
-import { beneath, BULBS, bvhOf, frame, G, inWindow, jaliAt } from './rays.mjs'
+import { beneath, BULBS, bvhOf, frame, G, inWindow, jaliAt, skinOf } from './rays.mjs'
 import * as P from '../../src/stone/world/plan.ts'
 
 const OUT = path.resolve(import.meta.dirname, '../../public/world')
@@ -28,7 +28,7 @@ const DRAFT = argv.includes('--draft')
 if (!isMainThread) {
   const { pos, nor, idx, rays, start, end, hit, dir, slots, lidx, land, tidx, own } = workerData
   const bvh = bvhOf(new Float32Array(pos), new Uint32Array(idx)), p = new Float32Array(pos), n = new Float32Array(nor), H = new Int32Array(hit), D = new Float32Array(dir), I = new Uint32Array(idx)
-  const under = beneath(bvhOf(new Float32Array(pos), new Uint32Array(tidx))) // the skin's own points stand on it, not beneath
+  const under = beneath(skinOf(new Float32Array(pos), new Uint32Array(tidx))) // the skin's own points stand on it, not beneath
   const lb = bvhOf(new Float32Array(pos), new Uint32Array(lidx))
   const ray = new THREE.Ray(), org = ray.origin, d = ray.direction
   const nearest = (h) => { let b = 0, bd = 1e9; for (let k = 0; k < 3; k++) { const v = I[h.faceIndex * 3 + k] * 3, q = (p[v] - h.point.x) ** 2 + (p[v + 1] - h.point.y) ** 2 + (p[v + 2] - h.point.z) ** 2; if (q < bd) { bd = q; b = v / 3 } } return b }

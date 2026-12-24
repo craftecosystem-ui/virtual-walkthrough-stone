@@ -21,7 +21,7 @@ test('every way behind the court is carved by exactly one of its two rooms', () 
   for (const w of WAYS as { d: (typeof ids)[number]; zone: string }[]) assert.ok(w.zone === w.d.a || w.zone === w.d.b, `${w.d.a} to ${w.d.b}`)
 })
 test('nowhere on the walk do two surfaces lie in one plane', async () => {
-  (globalThis as { TRACE_STONE?: boolean }).TRACE_STONE = true
+  Object.assign(globalThis, { TRACE_STONE: true, BARE_STONE: true })
   // @ts-expect-error a script without types
   const { stones } = await import('../../scripts/world/stones.mjs')
   const found = twins(await stones({ skin: false }), walked()) as Twin[]

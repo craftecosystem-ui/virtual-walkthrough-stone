@@ -16,7 +16,7 @@ for (const [k, c] of Object.entries(chunks)) {
 }
 const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1))
 const spots = [], bvh = new MeshBVH(g, { indirect: true }), cells = {}, ray = new THREE.Ray(), found = new Map(), front = new Map(), seen = {}
-for (let x = Math.floor(P.REACH.x0); x <= P.REACH.x1; x += 0.4) for (let z = Math.floor(P.REACH.z0); z <= P.REACH.z1; z += 0.4) for (const y of P.floorsAt(x, z)) (cells[P.zoneAt(x, z, y + 1)] ??= []).push([x, y, z])
+for (let x = Math.floor(P.REACH.x0); x <= P.REACH.x1; x += 0.4) for (let z = Math.floor(P.REACH.z0); z <= P.REACH.z1; z += 0.4) for (const y of P.floorsAt(x, z)) if (P.MUSEUM.walkable(x, z, y)) (cells[P.zoneAt(x, z, y + 1)] ??= []).push([x, y, z])
 let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
 for (const [zone, cs] of Object.entries(cells)) for (let n = 0; n < rays; n++) {
   const [x, f, z] = cs[Math.floor(rnd() * cs.length)], y = rnd() * 1.4 - 0.45, a = rnd() * Math.PI * 2, c = Math.sqrt(Math.max(0, 1 - y * y))
@@ -28,6 +28,15 @@ for (const [zone, cs] of Object.entries(cells)) for (let n = 0; n < rays; n++) {
 }
 for (const [k, e] of [...found].sort((a, b) => b[1].n - a[1].n).slice(0, 60)) console.log(String(e.n).padStart(5), 'behind,', String(front.get(k) ?? 0).padStart(5), 'in front:', k, JSON.stringify(e.from), 'e.g.', e.at.join(','))
 if (process.argv.includes('--terrain')) console.log(spots.slice(0, 40).join(' | '))
+// a floor under every place one can walk: a look straight down that meets nothing, or only something far below, goes through a hole
+{ const lost = {}; let n = 0
+  for (const [zone, cs] of Object.entries(cells)) for (const [x, f, z] of cs) {
+    // at a brink one of five looks may pass the edge by a finger's breadth: only where most of them fall is the floor missing
+    const five = [[0.013, 0.017], [0.06, 0.01], [-0.06, 0.01], [0.01, 0.06], [0.01, -0.06]].map(([a, b]) => { ray.origin.set(x + a, f + P.EYE, z + b); ray.direction.set(0, -1, 0); const h = bvh.raycastFirst(ray, THREE.DoubleSide); return [h ? h.distance - P.EYE : Infinity, h] }).sort((a, b) => a[0] - b[0]), [deep, h] = five[2]
+    if (deep > 0.35) { n++; (lost[zone] ??= []).push([x, f, z].map((v) => v.toFixed(1)).join(',') + (h ? ` ${deep.toFixed(1)} down to ${own[h.faceIndex][0]}` : ' nothing')) }
+  }
+  for (const [zone, all] of Object.entries(lost)) console.log(`no floor in ${zone}: ${all.length} of ${cells[zone].length} places, e.g.`, all.filter((_, i) => i % Math.ceil(all.length / 12) === 0).join(' | '))
+  console.log(`${n} places without a floor`) }
 const total = Object.values(seen).reduce((a, b) => a + b, 0); console.log(`${total} of ${rays * Object.keys(cells).length} looks meet the back of a surface`)
 // the boards beside doors and stairs: nothing before a plate, and the wall its pegs go into not far behind
 const { BOARD, SIGNS } = await import('../../src/stone/world/signs.ts'); let bad = 0
@@ -35,6 +44,9 @@ for (const s of SIGNS) {
   const a = (s.yaw * Math.PI) / 180, R = [-Math.cos(a), -Math.sin(a)], F = [Math.sin(a), -Math.cos(a)], D = s.proud + 0.02, from = (q, y, d) => ray.origin.set(s.x + R[0] * q + F[0] * d, s.y + y, s.z + R[1] * q + F[1] * d); let hid = 0, behind = 0
   for (const u of [-0.45, -0.25, 0, 0.25, 0.45]) for (const v of [-0.35, 0, 0.35]) { from(u * BOARD.w, v * BOARD.h, D + 0.9); ray.direction.set(-F[0], 0, -F[1]); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (h && h.distance < 0.85) hid++ }
   if (!s.post) for (const u of [-0.36, 0.36]) { from(u * BOARD.w, 0.09, s.proud - 0.06); ray.direction.set(-F[0], 0, -F[1]); behind = Math.max(behind, bvh.raycastFirst(ray, THREE.DoubleSide)?.distance ?? 9) }
-  if (hid || behind > 0.45) { bad++; console.log(`board ${s.id} in ${s.zone}: ${hid} of 15 places hidden, the wall ${behind.toFixed(2)} m behind it, at ${[s.x, s.y, s.z].map((v) => v.toFixed(1)).join(',')}`) }
+  if (hid || behind > s.proud + 0.9) { bad++; console.log(`board ${s.id} in ${s.zone}: ${hid} of 15 places hidden, the wall ${behind.toFixed(2)} m behind it, at ${[s.x, s.y, s.z].map((v) => v.toFixed(1)).join(',')}`) }
 }
 console.log(`${bad} of ${SIGNS.length} boards hidden or hanging in the air`)
+// two surfaces in one plane
+const { twins, walked } = await import('./twins.mjs'), pairs = twins(chunks, walked()); for (const t of pairs.slice(0, 80)) console.log(String(t.n).padStart(5), 'twins:', t.a, '|', t.b, 'e.g.', t.at.join(','))
+console.log(`${pairs.length} pairs of surfaces in one plane`)

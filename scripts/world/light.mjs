@@ -22,7 +22,9 @@ import { MeshBVH } from 'three-mesh-bvh'
 import { blocks, coarseness, SKIN, skinned } from './kit/blocks.mjs'
 import { rind } from './kit/skin.mjs'
 import { fine } from './pillar.mjs'
-import { beneath, BULBS, bvhOf, frame, G, inWindow, jaliAt } from './rays.mjs'
+import { beneath, BULBS, bvhOf, frame, G, inWindow, jaliAt, skinOf } from './rays.mjs'
+import { clean } from './soot.mjs'
+import { TURNS, turned } from './turns.mjs'
 import * as P from '../../src/stone/world/plan.ts'
 
 const CH = 13, OUTS = 20, FR = 128, AIR = 0.02 // 13: open sky, then sky, day, evening, lamps in three colours; and near stone, clear distance, two leanings of two
@@ -30,7 +32,7 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 
 if (!isMainThread) {
   const W = workerData, pos = new Float32Array(W.pos), fn = new Float32Array(W.fn), fc = new Float32Array(W.fc), D = new Float32Array(W.D), H = new Int32Array(W.H), B = new Float32Array(W.B), at = new Float32Array(W.at), near = new Float32Array(W.near), chart = new Int32Array(W.chart), buf = [new Float32Array(W.out), new Float32Array(W.tmp)], rays = W.rays
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const bvh = MeshBVH.deserialize(W.tree, g, { setIndex: true }), under = beneath(bvhOf(new Float32Array(W.skin.p), new Uint32Array(W.skin.i)))
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const bvh = MeshBVH.deserialize(W.tree, g, { setIndex: true }), under = beneath(skinOf(new Float32Array(W.skin.p), new Uint32Array(W.skin.i)))
   const ray = new THREE.Ray(), org = ray.origin, d = ray.direction, suns = [P.SUN_DAY, P.SUN_GOLD]
   /** The first stone in the way: its face, or -1 for none, -2 for the back of something. A skin just behind the point is passed through. */
   let far = 0; const look = () => { let gone = 0; for (let k = 0; k < 3; k++) { const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h) { const u = d.y > -0.02 ? under(ray) : 0; far = u ? gone + Math.min(u, 800) : 1e3; return d.y > -0.02 && !u ? -1 : -2 } const f = h.faceIndex; far = gone + h.distance; if (fn[f * 3] * d.x + fn[f * 3 + 1] * d.y + fn[f * 3 + 2] * d.z <= 0) return f; if (far > 0.1) return -2; gone = far + 1e-3; org.addScaledVector(d, h.distance + 1e-3) } return -2 }
@@ -59,7 +61,7 @@ if (!isMainThread) {
         const zz = Math.max(z, 0.25); sw += w; s0 += (w * x) / zz; s1 += (w * y) / zz; lw += l; l0 += (l * x) / zz; l1 += (l * y) / zz }
       if (bad / rays > 0.22) { near[v] = -1; continue } // inside other stone: borrows from its neighbours
       const into = [0, 0], L = lamps(O, N, T, U, 4, into); near[v] = rays / inv
-      for (let c = 0; c < CH; c++) out[o + c] = e[c] / rays; out[o + 13] = L; out[o + 14] = 1 - ao / rays; out[o + 15] = s0 / sw; out[o + 16] = s1 / sw; const all = L + lw / rays; out[o + 17] = (into[0] + l0 / rays) / all; out[o + 18] = (into[1] + l1 / rays) / all
+      for (let c = 0; c < CH; c++) out[o + c] = e[c] / rays; out[o + 13] = L; out[o + 14] = 1 - ao / rays; out[o + 15] = s0 / sw; out[o + 16] = s1 / sw; const all = L + lw / rays; out[o + 17] = (into[0] + l0 / rays) / all; out[o + 18] = (into[1] + l1 / rays) / all; const soot = clean(at[i], at[i + 1], at[i + 2]); if (soot < 1) for (let c = 0; c < 14; c++) out[o + c] *= soot
     } },
     /** A few hundred looks leave a mottle. Neighbours on the same stone facing the same way share, the less the nearer other stone stands. */
     calm(a, b, pass) { const src = buf[pass & 1], dst = buf[1 - (pass & 1)], st = pass + 1, w = W.w, n = at.length / 9, s = new Float64Array(OUTS), K = [1, 0.66, 0.18]
@@ -79,7 +81,7 @@ if (!isMainThread) {
   const cast = await stones(), ROOMS = chunksOf(cast).filter((k) => !['terrain', 'land', 'pillars'].includes(k) && !k.endsWith('+')), levels = (id) => [0, ...P.LAYOUT.rooms.filter((r) => r.zone === id && typeof r.y === 'number').map((r) => r.y)]
   // tallest first, each set down where the ground built so far is lowest
   const lay = (spots, w) => { let foot = 0; const where = [], sky = new Int32Array(w / 4); for (const s of [...spots].sort((a, b) => b.h - a.h || b.w - a.w)) { const e = room4(s), a = up4(s.w + e) / 4, b = up4(s.h + e); let bx = 0, by = 1e9; for (let x = 0; x + a <= sky.length; x++) { let y = 0; for (let k = x; k < x + a && y < by; k++) y = Math.max(y, sky[k]); if (y < by) { by = y; bx = x } } sky.fill(by + b, bx, bx + a); foot = Math.max(foot, by + b); where[s.id] = { x: bx * 4 + e / 2, y: by + e / 2, w: s.w, h: s.h } } return { w, h: (foot + 15) & ~15, where } }
-  /** Every piece's place on a map no side of which is longer than any graphics chip takes. */
+  /** Every piece's place on a map no side of which is longer than 8192: chips that take less have the small maps, half as long. */
   const laidOut = (spots) => { const map = lay(spots, 2048); return map.h > 4096 ? lay(spots, 4096) : map }
   if (argv.includes('--weigh')) { // what every room will come to, from its layout alone: 1.74 bytes a point, and 0.66 for the coarser copies, as measured on five rooms
     const sum = [0, 0, 0], mb = (x) => x.toFixed(2).padStart(8); console.log('room        light   small   stone   map          pieces  thousand faces'); for (const k of asked.length ? asked : ROOMS) { const c = charted(cast[k], levels(k)), spots = [...c.map.charts.map(([a, b], id) => ({ id, w: px(a), h: px(b) })), ...repeatsOf(cast, k).flatMap((r) => r.standing.map((_, q) => ({ id: `${r.name}${q}`, w: px(r.chart.w), h: px(r.chart.h) })))], m = laidOut(spots), full = spots.reduce((n, q) => n + q.w * q.h, 0) / (m.w * m.h), [wide, tall] = spots.reduce((x, q) => [Math.max(x[0], q.w), Math.max(x[1], q.h)], [0, 0]), n = (m.w * m.h) / 1e6, e = [n * 1.74, n * 0.66, (c.verts * 19) / 1e6 + repeatsOf(cast, k).length * 0.42 /* three copies of one that stands many times */]; e.forEach((x, q) => (sum[q] += x)); console.log(k.padEnd(9) + e.map(mb).join('') + `   ${m.w} x ${m.h}`.padEnd(15) + String(c.map.charts.length).padStart(7) + String(Math.round(c.i.length / 3000)).padStart(8) + `   ${(full * 100).toFixed(0)} % full, widest ${wide}, tallest ${tall}`) }
@@ -94,7 +96,7 @@ if (!isMainThread) {
   for (const room of asked) await light(room)
 
   async function light(room) {
-  const kinds = repeatsOf(cast, room), standing = kinds.flatMap((r) => r.standing.map((s) => ({ r, s }))), chartOf = (v) => (M.charts.length <= v ? standing[v - M.charts.length].r.chart : null), shell = charted(cast[room], levels(room)), M = shell.map; said(`${room}: ${M.charts.length} pieces`)
+  const kinds = repeatsOf(cast, room), standing = kinds.flatMap((r) => r.standing.map((s) => ({ r, s }))), chartOf = (v) => (M.charts.length <= v ? standing[v - M.charts.length].r.chart : null), shell = turned(charted(cast[room], levels(room))), M = shell.map; said(`${room}: ${M.charts.length} pieces`)
   // the sheets of carving this room lays on, out of all there are, and how its points and repeated stones name them from here on
   const laid = new Set(); for (let v = 2; v < M.orn.length; v += 4) if (M.orn[v] >= 0) laid.add(M.orn[v]); for (const r of kinds) for (const k of r.sheets) laid.add(k)
   const list = [...laid].filter((k) => k < SLAB).sort((a, b) => a - b), marked = laid.size > 0, local = (k) => (k < 0 ? -1 : k === SLAB ? 22 : k === MARKS ? 23 : list.indexOf(k)); if (list.length > 22) throw new Error(`${room} lays on ${list.length} sheets of carving; 22 go together`)
@@ -115,7 +117,7 @@ if (!isMainThread) {
   /* ------------------------------------------------ where every patch lies on the map */
   const spots = M.charts.map(([a, b], id) => ({ id, w: px(a), h: px(b) })); for (let k = 0; k < standing.length; k++) spots.push({ id: M.charts.length + k, w: px(standing[k].r.chart.w), h: px(standing[k].r.chart.h) })
   const map = laidOut(spots)
-  const { w, h, where } = map, n = w * h, at = sab(n * 36), AT = new Float32Array(at), chart = sab(n * 4), CT = new Int32Array(chart).fill(-1), near = sab(n * 4), NR = new Float32Array(near); if (h > 4096) throw new Error(`the map of ${room} is ${h} high: give it its own, coarser texel`)
+  const { w, h, where } = map, n = w * h, at = sab(n * 36), AT = new Float32Array(at), chart = sab(n * 4), CT = new Int32Array(chart).fill(-1), near = sab(n * 4), NR = new Float32Array(near); if (h > 8192) throw new Error(`the map of ${room} is ${h} high: give it its own, coarser texel`)
   /** Fills the points under one triangle; q: its corners on the map, V: place, facing and way across, nine numbers each. */
   const fill = (id, q, V, put) => { const [[ax, ay], [bx, by], [cx, cy]] = q, D = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (Math.abs(D) < 1e-9) return; const e = -1e-3; for (let y = Math.ceil(Math.min(ay, by, cy) - 1e-3); y <= Math.max(ay, by, cy) + 1e-3; y++) for (let x = Math.ceil(Math.min(ax, bx, cx) - 1e-3); x <= Math.max(ax, bx, cx) + 1e-3; x++) { const b = ((x - ax) * (cy - ay) - (cx - ax) * (y - ay)) / D, c = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / D, a = 1 - b - c; if (a < e || b < e || c < e) continue; put(id, x, y, V[0].map((_, k) => V[0][k] * a + V[1][k] * b + V[2][k] * c)) } }
   let twice = 0; const store = (v, id, a) => { if (CT[v] === id && Math.hypot(a[0] - AT[v * 9], a[1] - AT[v * 9 + 1], a[2] - AT[v * 9 + 2]) > 0.3) twice++; const N = unit(a.slice(3, 6)); let T = a.slice(6, 9); const c = T[0] * N[0] + T[1] * N[1] + T[2] * N[2]; T = unit(T.map((x, k) => x - N[k] * c)); AT.set([a[0], a[1], a[2], ...N, ...T], v * 9); CT[v] = id }
@@ -198,7 +200,7 @@ if (!isMainThread) {
   const FAR = [0.01, 0.02, 0.04], inBlocks = (o, sector) => { const A = new Float32Array((o.p.length / 3) * 5); for (let v = 0; v < o.p.length / 3; v++) A.set([o.n[v * 3], o.n[v * 3 + 1], o.n[v * 3 + 2], o.uv[v * 2] * w * texel * 0.5, o.uv[v * 2 + 1] * h * texel * 0.5], v * 5); return blocks(o, { far: FAR, sector, like: A, weights: [0.1, 0.1, 0.1, 0.1, 0.1] }) }
   /** o: places, facings, ways across, place on the map (0..1) and on the carving, stone, faces. `lit` gives a vertex the light of its point, for the photograph's rays. */
   const glb = (o, box, lit, far) => { const n = o.p.length / 3, [lo, hi] = box, ext = Math.max(...hi.map((x, q) => x - lo[q])), raw = new Uint8Array(n * STRIDE), dv = new DataView(raw.buffer), u16 = (x) => Math.max(0, Math.min(65535, Math.round(x * 65535)))
-    for (let v = 0; v < n; v++) { const s = v * STRIDE; for (let q = 0; q < 3; q++) { dv.setUint16(s + q * 2, u16((o.p[v * 3 + q] - lo[q]) / ext), true); dv.setInt8(s + 8 + q, Math.round(o.n[v * 3 + q] * 127)); dv.setInt8(s + 32 + q, Math.round(o.tan[v * 3 + q] * 127)) } dv.setInt8(s + 35, o.orn[v * 4 + 3] * (local(o.orn[v * 4 + 2]) + 1) * 5); raw.set(lit(v), s + 12); raw[s + 15] = Math.round(255 * rind(raw[s + 12], o.p[v * 3], o.p[v * 3 + 1], o.p[v * 3 + 2])); dv.setUint16(s + 24, u16(o.uv[v * 2]), true); dv.setUint16(s + 26, u16(o.uv[v * 2 + 1]), true); dv.setUint16(s + 28, u16(o.orn[v * 4] / 32), true); dv.setUint16(s + 30, u16((o.orn[v * 4 + 1] + 1) / 3), true) }
+    for (let v = 0; v < n; v++) { const s = v * STRIDE; for (let q = 0; q < 3; q++) { dv.setUint16(s + q * 2, u16((o.p[v * 3 + q] - lo[q]) / ext), true); dv.setInt8(s + 8 + q, Math.round(o.n[v * 3 + q] * 127)); dv.setInt8(s + 32 + q, Math.round(o.tan[v * 3 + q] * 127)) } dv.setInt8(s + 35, o.orn[v * 4 + 3] * (local(o.orn[v * 4 + 2]) + 1) * 5); raw.set(lit(v), s + 12); raw[s + 15] = Math.round(255 * rind(raw[s + 12], o.p[v * 3], o.p[v * 3 + 1], o.p[v * 3 + 2])); dv.setUint16(s + 24, u16(o.uv[v * 2]), true); dv.setUint16(s + 26, u16(o.uv[v * 2 + 1]), true); dv.setUint16(s + 28, u16(o.orn[v * 4] / TURNS), true); dv.setUint16(s + 30, u16((o.orn[v * 4 + 1] + 1) / 3), true) }
     let ix = new Uint32Array(o.i), remap, uniq = 0; if (far) { remap = new Uint32Array(n).fill(0xffffffff); ix = Uint32Array.from(far.near, (v) => (remap[v] === 0xffffffff ? (remap[v] = uniq++) : remap[v])) } else [remap, uniq] = MeshoptEncoder.reorderMesh(ix, true, true)
     const fx = far?.far.length ? Uint32Array.from(far.far, (v) => remap[v]) : null, sorted = new Uint8Array(uniq * STRIDE); for (let v = 0; v < n; v++) if (remap[v] !== 0xffffffff) sorted.set(raw.subarray(v * STRIDE, v * STRIDE + STRIDE), remap[v] * STRIDE)
     const pad = (u) => { const x = Buffer.alloc((u.length + 3) & ~3); x.set(u); return x }, vb = MeshoptEncoder.encodeGltfBuffer(sorted, uniq, STRIDE, 'ATTRIBUTES'), ib = MeshoptEncoder.encodeGltfBuffer(new Uint8Array(ix.buffer), ix.length, 4, 'TRIANGLES'), vp = pad(vb), ip = pad(ib), fb = fx && MeshoptEncoder.encodeGltfBuffer(new Uint8Array(fx.buffer), fx.length, 4, 'TRIANGLES'), bin = Buffer.concat([vp, ip, ...(fb ? [pad(fb)] : [])]), X = 'EXT_meshopt_compression', rel = (q) => Math.round(((hi[q] - lo[q]) / ext) * 65535), acc = (byteOffset, componentType, type, normalized, extra = {}) => ({ bufferView: 0, byteOffset, componentType, count: uniq, type, ...(normalized ? { normalized } : {}), ...extra })
@@ -235,5 +237,5 @@ function gather(dirs) {
   fs.writeFileSync(MAN, JSON.stringify(man)); const mb = (n) => (n / 1e6).toFixed(2).padStart(8), sum = [0, 0, 0], size = (f) => fs.statSync(path.join(OUT, f)).size
   console.log('room        light   small   stone   map'); for (const [k, r] of Object.entries(man.rooms)) { const a = size(r.light), b = size(r.lightSmall), c = r.files.reduce((n, f) => n + (/light|relief/.test(f.file) ? 0 : f.bytes), 0); sum[0] += a; sum[1] += b; sum[2] += c; console.log(k.padEnd(9) + mb(a) + mb(b) + mb(c) + '   ' + r.size.join(' x ')) }
   console.log('in all   ' + sum.map(mb).join('')); const all = fs.readdirSync(OUT).reduce((n, f) => n + size(f), 0), small = [...new Set(Object.values(man.rooms).flatMap((r) => [r.lightSmall, r.reliefSmall ?? []].flat()))].reduce((n, f) => n + size(f), 0)
-  console.log(`the folder: ${mb(all)} MB, of which ${mb(small)} MB are the small set, fetched by nobody who fetches the large one`); if (all / 1e6 > 170) { console.error('over the plan\'s 170 MB'); process.exitCode = 1 }
+  console.log(`the folder: ${mb(all)} MB, of which ${mb(small)} MB are the coarser copies of the light: all that a small machine fetches of it, and for a large one the rest beside the finest points. What a visit may weigh is watched by budget.mjs`)
 }

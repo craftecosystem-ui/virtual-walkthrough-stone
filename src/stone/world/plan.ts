@@ -68,7 +68,7 @@ export const ZONES: Zone[] = [
   { id: 'lotus', name: 'The Lotus Court', line: 'A star of water, and one flower of stone', arrive: stood(inWing('bazaar', 78.5, 13.6), 325), floor: 0 },
   { id: 'cells', name: 'The Nine Cells', line: 'Nine small rooms, each for one thing', arrive: stood(polar([0, -154], 43.2, 300), 300), floor: 0 },
   { id: 'ante', name: 'The Dark Room', line: 'Wait here until you can see', arrive: [49, -115, 30], floor: 0 },
-  { id: 'rim', name: 'The Rim', line: 'The whole mountain, and the country it was cut from', arrive: [20, 45, 332], floor: 43 },
+  { id: 'rim', name: 'The Rim', line: 'The whole mountain, and the country it was cut from', arrive: [13.1, 35.94, 340], floor: 43 },
 ]
 
 /** Winding centre line and half-width of the cleft. */
@@ -87,6 +87,8 @@ const smooth = (a: number, b: number, x: number) => {
 
 /** A paved terrace on the mountain's skin, above the court's south-east. Two turning stairs climb to it from the Upper Walk; the door in the Ambulatory below takes one there at once. */
 export const RIM = { x0: 9, x1: 33, z0: 40.4, z1: 58, y: 43, door: [...tenth(on1(48.2, 149.5))] as [number, number] }
+/** The look-out: from the terrace a tongue of stone runs out towards the brink of the court. From its prow the court lies open at one's feet, the tower stands in it, and the great fall behind. */
+export const LOOKOUT = { x: 12.5, half: 2.3, z: 35.3, shape: { k: 'poly', p: [[10.2, 41], [10.2, 37], [11.5, 35.3], [13.5, 35.3], [14.8, 37], [14.8, 41]] } as const }
 
 /* ------------------------------------------------------------------ what stands in the rooms */
 
@@ -204,7 +206,7 @@ const BRACKETS: Record<'workshop' | 'bazaar', Bracket[]> = {
   bazaar: [66.5, 72.5, 84].flatMap((x): Bracket[] => [[x + (x < 71 ? -0.84 : 0.84), 7.68, 2.9], [x + (x < 71 ? 0.84 : -0.84), -7.68, 2.9]]).concat([[60.5 + 0.84, -7.68, 2.9], [78.5 - 0.84, -7.68, 2.9]]),
 }
 export const LAMPS: Lamp[] = [
-  { p: [1.95, 2.6, M.z - 1.5], power: 9 },
+  { p: [1.95, 2.6, M.z - 1.5], power: 13 }, { p: [-2.35, 0.55, M.z - 2.2], power: 5 }, // the second a low bowl, for the fields between the pilasters and the lotus overhead
   ...[-29.1, -20.4, 22.7, 26.9].map((x) => ({ p: [x, 2.6, 24.1] as Vec3, power: 12 })), // before the map wall and the partners' slab
   ...[-1, 1].flatMap((s) => [10, 24.8, 39.6].map((x) => ({ p: [NAVE.x0 + x, 3.2, NAVE.zc + s * 6.4] as Vec3, power: 11 }))),
   { p: [NAVE.x1 - 7.5, 5.6, NAVE.zc], power: 18, hang: 14.4 },
@@ -212,7 +214,7 @@ export const LAMPS: Lamp[] = [
   { p: [MARBLE.domeX, 8.2, MARBLE.domeZ], power: 40, hang: 16.4 },
   // both galleries round the court: on the outer wall below, over the way above
   ...RING_LAMPS.map((az) => ({ p: high(on1(RING.r1 - 0.8, az), 3.2), power: 16 })),
-  ...[0, 45, 90, 135, 180, 225, 270, 315].map((az) => ({ p: high(on1(47, az + 11.25), RING.up + 3.4), power: 16, hang: RING.up + RING.uh })),
+  ...[0, 45, 90, 135, 180, 225, 270, 315].map((az) => ({ p: high(on1(47, az + 11.25), RING.up + 3.4), power: 34, hang: RING.up + RING.uh })),
   ...(['workshop', 'bazaar'] as const).flatMap((w) => ([[66.5, 10.7, 14.4], [75.5, 11.7, 14.8]] as const).map(([out, quarry, dome]) => ({ p: high(inWing(w, out), 5), power: 24, hang: w === 'workshop' ? quarry : dome }))),
   ...(['workshop', 'bazaar'] as const).flatMap((w) => BRACKETS[w].map(([out, left, y, end]) => ({ p: high(inWing(w, out, left), y), power: 15, wall: end ? inWing(w, out + 0.8, left) : inWing(w, out, left + Math.sign(left) * 0.8) }))),
   ...NORTH_LAMPS,
@@ -225,7 +227,15 @@ for (const l of LAMPS) {
   if (!l.hang) FLAMES.push([...l.p, 1])
   else for (let k = 0; k < 12; k++) FLAMES.push([l.p[0] + Math.sin((k * Math.PI) / 6) * CHANDELIER_R, l.p[1], l.p[2] + Math.cos((k * Math.PI) / 6) * CHANDELIER_R, 0.62])
 }
-export const DIYAS: Vec3[] = [...TIER_DIYAS]
+/** Oil bowls on the sills of some niches of the Upper Walk: on the wall of a bay that sees no sunlit stone, and here and there along the gallery. Each a little to one side of its figure; what stands under them is tests/unit/stone-closed.test.ts's to watch. */
+export const WALK_BOWLS: Vec3[] = [
+  [27.25, 9.45, -45.43], [39.6, 9.45, -17.48], [48.7, 9.45, -13.32], [49.49, 9.7, -7.03], [41, 9.45, -6.81], [40.26, 9.45, 0.18], [33.3, 9.45, 32.74],
+  [18.12, 9.7, 42.16], [13.48, 9.45, 35.6], [4.06, 9.45, 39.19], [2.81, 9.45, 37.72], [1.2, 9.45, 45.56], [-4.18, 9.45, 36.26], [-6.02, 9.7, 45.21],
+  [-13.7, 9.45, 43.66], [-24.87, 9.45, 38.9], [-28.19, 9.45, 28.96], [-39.64, 9.7, 25.79], [-43.13, 9.45, 20.47], [-36.89, 9.45, 14.15], [-49.14, 9.7, 2.67],
+  [-39.6, 9.45, -17.48], [-30.88, 9.45, -31.14], [-25.45, 9.7, -39.12], [-22.19, 9.45, -41.27],
+]
+/** Rows of small oil lamps. The fourth number is a lamp's strength, 1.5 where there is none. */
+export const DIYAS: [number, number, number, number?][] = [...TIER_DIYAS, ...WALK_BOWLS.map(([x, y, z]): [number, number, number, number] => [x, y, z, 0.2])]
 /** Along the inner edge of the moat, a hand's breadth from the water and clear of the bridge. */
 { const q = moat(MONO.moatIn - 0.3), L = q.map((a, i) => { const b = q[(i + 1) % q.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]) }), all = L.reduce((a, b) => a + b, 0), n = 38
   for (let k = 0; k < n; k++) { let d = ((k + 0.5) / n) * all, i = 0; while (d > L[i]) d -= L[i++]; const a = q[i], b = q[(i + 1) % q.length], x = a[0] + ((b[0] - a[0]) * d) / L[i], z = a[1] + ((b[1] - a[1]) * d) / L[i]; if (z < MONO.z || Math.abs(x) > MONO.bridge + 0.4) DIYAS.push([x, 0, z]) } }
@@ -452,7 +462,7 @@ export const BENCHES: Bench[] = [
   bench('marble-3', 'marble', polar(DOME, 9.4, 90), 270), bench('marble-4', 'marble', polar(DOME, 9.4, 30), 210),
   ...(['workshop', 'bazaar'] as const).flatMap((w) => [bench(`${w}-1`, w, inWing(w, SIDE.x0 + 0.4, -5), SIDE[w])]), bench('bazaar-2', 'bazaar', inWing('bazaar', SIDE.x0 + 0.4, 5), SIDE.bazaar), bench('workshop-2', 'workshop', inWing('workshop', 71.6, 0), SIDE.workshop - 90),
   ...NORTH_BENCHES.map((b) => bench(b.id, b.zone, b.at, b.yaw)),
-  bench('rim-1', 'rim', [16, RIM.z0 + 1], 0, 0.9, RIM.y), bench('rim-2', 'rim', [RIM.x1 - 1, 47], 90, 0.9, RIM.y),
+  bench('rim-1', 'rim', [18.4, RIM.z0 + 1], 0, 0.9, RIM.y), bench('rim-2', 'rim', [RIM.x1 - 1, 47], 90, 0.9, RIM.y),
 ]
 const seat = (b: Bench): Shape => { const a = rad(b.yaw), u = Math.cos(a), v = Math.sin(a), at = (l: number, d: number): Pt => [b.x + u * l - v * -d, b.z + v * l - u * d]; return { k: 'poly', p: [at(-b.along, -BENCH.deep), at(b.along, -BENCH.deep), at(b.along, BENCH.deep), at(-b.along, BENCH.deep)] } }
 
@@ -473,6 +483,7 @@ export const LAYOUT: Layout<ZoneId> = {
     ...OPEN_POINTS.map((az): Room<ZoneId> => ({ id: `balcony-${az}`, zone: 'upper', level: 'upper', within: 'court', shape: balcony(az).shape, y: RING.up, h: portal(az).up, pad: 0.4, drawn: balcony(az).shape })),
     { id: 'terrace', zone: 'upper', level: 'upper', within: 'court', shape: { k: 'frame', c: C1, r0: MONO.half, r1: BRIDGE.ledge }, y: BRIDGE.y1, pad: 0.3, drawn: { k: 'frame', c: C1, r0: MONO.half, r1: BRIDGE.ledge } },
     { id: 'rim', zone: 'rim', level: 'rim', shape: box(RIM.x0, RIM.z0, RIM.x1, RIM.z1), y: RIM.y },
+    { id: 'rim-lookout', zone: 'rim', level: 'rim', shape: { k: 'poly', p: LOOKOUT.shape.p.map(([x, z]): Pt => [x, z > RIM.z0 ? RIM.z0 + 1.6 : z]) } /* its floor runs a step into the terrace's, so that one can walk from the one to the other */, y: RIM.y, drawn: LOOKOUT.shape },
     { id: 'sanctum', zone: 'sanctum', shape: block(0, MONO.z, MONO.cella), h: MONO.cellaH, within: 'court', drawn: block(0, MONO.z, MONO.half) },
     { id: 'bridge', zone: 'court', shape: box(-MONO.bridge, MONO.z + MONO.half, MONO.bridge, MONO.z + MONO.moatOut * Math.SQRT2 + 1), within: 'court' },
     ...NORTH_ROOMS,
@@ -491,7 +502,7 @@ export const LAYOUT: Layout<ZoneId> = {
     way('balcony-0', 'terrace', [0, C1[1] - BRIDGE.from], [0, C1[1] - BRIDGE.ledge], BRIDGE.w, 4.4, { y: [BRIDGE.y0, BRIDGE.y1] }),
   ],
   stairs: STAIRS,
-  meets: [...WINDOWS.map(({ id }) => ['upper', id] as const), ...FOLDS.map((az) => ['upper', `fold-${az}`] as const), ...OPEN_POINTS.map((az) => ['upper', `balcony-${az}`] as const), ['bridge', 'court'], ['flight', 'stepwell'], ['ledge', 'stepwell'], ['marble', 'dome']],
+  meets: [['rim', 'rim-lookout'], ...WINDOWS.map(({ id }) => ['upper', id] as const), ...FOLDS.map((az) => ['upper', `fold-${az}`] as const), ...OPEN_POINTS.map((az) => ['upper', `balcony-${az}`] as const), ['bridge', 'court'], ['flight', 'stepwell'], ['ledge', 'stepwell'], ['marble', 'dome']],
   solids: [
     // the monolith and its moat; the bridge and the cella are floors of their own
     { in: 'court', shape: { k: 'star', c: C1, r: MONO.moatOut * Math.SQRT2, turns: MONO.moatTurns }, gap: PAD, but: [[{ k: 'star', c: C1, r: MONO.moatIn * Math.SQRT2, turns: MONO.moatTurns }, 0.3]] },
@@ -514,6 +525,7 @@ export const LAYOUT: Layout<ZoneId> = {
   ],
   lands: [
     { zone: 'rim', shape: box(RIM.x0 - 0.5, RIM.z0 - 0.5, RIM.x1 + 0.5, RIM.z1 + 0.5), y: RIM.y, over: RIM.y - 2 },
+    { zone: 'rim', shape: box(LOOKOUT.x - LOOKOUT.half - 0.4, LOOKOUT.z - 0.4, LOOKOUT.x + LOOKOUT.half + 0.4, RIM.z0), y: RIM.y, over: RIM.y - 2 },
     { zone: 'upper', shape: { k: 'ring', c: C1, r0: RING.r0 - 0.5, r1: RING.r1 + 0.8 }, y: RING.up, over: RING.up - 0.9, aloft: true },
     ...WINDOWS.map(({ shape }): Land<ZoneId> => ({ zone: 'upper', shape, y: RING.up, over: RING.up - 0.9, aloft: true })), ...FOLDS.map((az): Land<ZoneId> => ({ zone: 'upper', shape: fold(az).shape, y: RING.up, over: RING.up - 0.9, aloft: true })), ...OPEN_POINTS.map((az): Land<ZoneId> => ({ zone: 'upper', shape: balcony(az).shape, y: RING.up, over: RING.up - 0.9, aloft: true })),
     { zone: 'ring', shape: { k: 'ring', c: C1, r0: 42.2, r1: 50.9 } },

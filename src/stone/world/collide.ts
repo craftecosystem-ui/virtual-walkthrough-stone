@@ -4,6 +4,7 @@
  * here, so the robot that walks the museum before every release (scripts/world/roam.mjs) meets exactly the same stone.
  */
 import * as THREE from 'three'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { ExtendedTriangle, MeshBVH, type SerializedBVH } from 'three-mesh-bvh'
 
 const V = THREE.Vector3
@@ -12,11 +13,41 @@ export interface Touch { /** out of the stone, unit length */ n: THREE.Vector3; 
 /** Steeper than this is a wall, not a floor (cosine of about 50 degrees). */
 export const FLOOR = 0.64
 
+/**
+ * The search tree is not sent whole. Its shape is one byte a box, in the order the tree is walked (which way it was cut, or 4 and the number of
+ * triangles in it); the boxes themselves follow from the triangles, which lie in the tree's own order. A tenth of a millimetre wider than the triangles, so that no rounding lets a ray slip past the edge of a flat floor.
+ */
+const WIDER = 1e-4
+export function grown(shape: Uint8Array, idx: Uint32Array, pos: Float32Array): ArrayBuffer {
+  const n = shape.length, out = new ArrayBuffer(n * 32), f = new Float32Array(out), u = new Uint32Array(out), s = new Uint16Array(out), open: number[] = []
+  // a box's first half is the next one; where its second half begins is known once the first is through
+  for (let k = 0, at = 0; k < n; k++) {
+    if (shape[k] < 4) { u[k * 8 + 7] = shape[k]; open.push(k); continue }
+    u[k * 8 + 6] = at; s[k * 16 + 14] = shape[k] - 4; s[k * 16 + 15] = 0xffff; at += shape[k] - 4; const up = open.pop(); if (up !== undefined) u[up * 8 + 6] = k + 1 - up
+  }
+  for (let k = n - 1; k >= 0; k--) { const o = k * 8
+    for (let a = 0; a < 3; a++) { let lo = Infinity, hi = -Infinity
+      if (shape[k] < 4) { const l = o + 8 + a, r = o + u[o + 6] * 8 + a; lo = Math.min(f[l], f[r]); hi = Math.max(f[l + 3], f[r + 3]) }
+      else { for (let i = u[o + 6] * 3, e = i + (shape[k] - 4) * 3; i < e; i++) { const v = pos[idx[i] * 3 + a]; if (v < lo) lo = v; if (v > hi) hi = v }
+        lo -= WIDER; hi += WIDER }
+      f[o + a] = lo; f[o + a + 3] = hi } }
+  return out
+}
+
+interface Head { lo: number[]; ext: number; verts: number; tris: number; nodes: number; version: number; /** packed: the bytes of the triangles and of the places */ idx?: number; pos?: number }
 export async function openCollider(buf: ArrayBuffer): Promise<Collider> {
   const raw = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-  const n = new DataView(raw).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, n))) as { lo: number[]; ext: number; verts: number; tris: number; nodes: number; version: number }
-  let o = 4 + n; const idx = new Uint32Array(raw, o, h.tris * 3); o += idx.byteLength; const root = raw.slice(o, o + h.nodes); o += h.nodes
-  const q = new Uint16Array(raw, o, h.verts * 3), pos = new Float32Array(h.verts * 3); for (let i = 0; i < pos.length; i++) pos[i] = h.lo[i % 3] + (q[i] / 65535) * h.ext
+  const n = new DataView(raw).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, n))) as Head, pos = new Float32Array(h.verts * 3)
+  let o = 4 + n, idx: Uint32Array, root: ArrayBuffer
+  if (h.idx) {
+    await MeshoptDecoder.ready; idx = new Uint32Array(h.tris * 3); const at = new Uint8Array(h.verts * 8), q = new Uint16Array(at.buffer)
+    MeshoptDecoder.decodeIndexBuffer(new Uint8Array(idx.buffer), h.tris * 3, 4, new Uint8Array(raw, o, h.idx)); o += h.idx!; MeshoptDecoder.decodeVertexBuffer(at, h.verts, 8, new Uint8Array(raw, o, h.pos)); o += h.pos!
+    for (let i = 0; i < h.verts; i++) for (let a = 0; a < 3; a++) pos[i * 3 + a] = h.lo[a] + (q[i * 4 + a] / 65535) * h.ext
+    root = grown(new Uint8Array(raw, o, h.nodes), idx, pos)
+  } else { // as it was written before the tree was packed
+    idx = new Uint32Array(raw, o, h.tris * 3); o += idx.byteLength; root = raw.slice(o, o + h.nodes); o += h.nodes
+    const q = new Uint16Array(raw, o, h.verts * 3); for (let i = 0; i < pos.length; i++) pos[i] = h.lo[i % 3] + (q[i] / 65535) * h.ext
+  }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1))
   return new Collider(MeshBVH.deserialize({ version: h.version, roots: [root], index: idx, indirectBuffer: null } as unknown as SerializedBVH, g))
 }

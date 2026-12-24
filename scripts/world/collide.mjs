@@ -5,13 +5,13 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import zlib from 'node:zlib'
 import * as THREE from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 import { MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { stones } from './stones.mjs'
+import { packed } from './touch.mjs'
 import { COLOSSUS, LEVELS, STAIRS } from '../../src/stone/world/plan.ts'
 const OUT = path.resolve(import.meta.dirname, '../../public/world'), t0 = Date.now(); await MeshoptSimplifier.ready; await MeshoptDecoder.ready
 const pos = [], idx = []
@@ -58,9 +58,8 @@ for (const [name, d] of Object.entries(S)) {
 const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < pos.length; i++) { const a = i % 3; if (pos[i] < lo[a]) lo[a] = pos[i]; if (pos[i] > hi[a]) hi[a] = pos[i] }
 const ext = Math.max(...hi.map((v, a) => v - lo[a])), q = Uint16Array.from(pos, (v, i) => Math.round(((v - lo[i % 3]) / ext) * 65535)), P = Float32Array.from(q, (v, i) => lo[i % 3] + (v / 65535) * ext)
 const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1))
-const bvh = new MeshBVH(g, { maxLeafTris: 8 }), s = MeshBVH.serialize(bvh, { cloneBuffers: false }), I = new Uint32Array(s.index), root = Buffer.from(s.roots[0])
+const bvh = new MeshBVH(g, { maxLeafTris: 8 }), s = MeshBVH.serialize(bvh, { cloneBuffers: false }), I = new Uint32Array(s.index)
 if (s.roots.length !== 1) throw new Error('expected one tree')
-let head = JSON.stringify({ lo, ext, verts: q.length / 3, tris: I.length / 3, nodes: root.length, version: s.version }); while ((Buffer.byteLength(head) + 4) % 4) head += ' '
-const n = Buffer.alloc(4); n.writeUInt32LE(Buffer.byteLength(head)); const z = zlib.gzipSync(Buffer.concat([n, Buffer.from(head), Buffer.from(I.buffer, I.byteOffset, I.byteLength), root, Buffer.from(q.buffer)]), { level: 9 })
+const z = await packed({ lo, ext, version: s.version }, q, I, s.roots[0])
 fs.writeFileSync(path.join(OUT, 'touch.bin'), z)
 console.log(log.join('  ')); console.log(`${I.length / 3} triangles, ${rocks} rocks, ${(z.length / 1e6).toFixed(2)} MB, ${((Date.now() - t0) / 1000).toFixed(1)} s`)

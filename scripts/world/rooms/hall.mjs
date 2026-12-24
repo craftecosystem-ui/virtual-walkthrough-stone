@@ -12,7 +12,7 @@ import { lamp, lotus, plainPillar } from '../kit/pillars.mjs'
 import { about, rib } from '../kit/ringed.mjs'
 import { figure, SEATED, STANDING_ONES, vine } from '../kit/scans.mjs'
 import { frame, reveal, screen } from '../kit/screens.mjs'
-import { ashlar, granite, inlay, marble, paving, sandstone } from '../kit/stone.mjs'
+import { ashlar, basalt, granite, inlay, marble, paving, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
 import { swung } from '../pillar.mjs'
 
@@ -27,9 +27,11 @@ export function carve(Z) {
 /* ------------------------------------------------------------------ the floor */
 function ground(c) {
   // round the work in the middle a lotus of sixteen leaves, a ring of pale stone, and from it a band to each great door
-  const r0 = 6.9, r1 = 7.5, R = circle(H.r + 0.02, 96), bands = [0, 180].map((a) => { const s = 1.5, u = [Math.cos(a * DEG), Math.sin(a * DEG)], e = (q, r) => [C[0] + u[0] * q + Math.sin(a * DEG) * r, C[1] + u[1] * q - Math.cos(a * DEG) * r], n = Math.sqrt(r1 * r1 - s * s); return [e(-s, n), e(-s, H.r - 0.3), e(s, H.r - 0.3), e(s, n)] })
-  floor(c, R, [circle(r1), ...bands], 0, paving, 1, true); for (const b of bands) floor(c, b, [], 0, inlay)
-  floor(c, circle(r1), [circle(r0)], 0, inlay)
+  const r0 = 6.9, r1 = 7.5, half = 1.5, R = circle(H.r + 0.02, 96), a0 = Math.asin(half / r1) / DEG, side = (a) => [...Array(33)].map((_, k) => on(r1, a + a0 + ((180 - 2 * a0) * k) / 32)), at = (x, z) => [C[0] + x, C[1] + z], far = H.r - 0.3
+  const inlaid = [at(half, -far), ...side(0), at(half, far), at(-half, far), ...side(180), at(-half, -far)] // the ring and both bands are one piece
+  floor(c, R, [inlaid], 0, paving, 1, true); floor(c, inlaid, [circle(r0)], 0, inlay, 1, true)
+  // a creeper of dark stone along both edges of each band, and a string of lozenges down its middle, dark and red in turn
+  for (const g of [-1, 1]) { for (const x of [-1.28, 1.28]) flat(c, new Way([at(x, g * (r1 + 0.1)), at(x, g * (far - 0.12))]), 0.004, -0.11, 0.11, 'creeper', { mat: basalt }); for (let z = r1 + 1.2, k = 0; z < far - 0.8; z += 1.45, k++) { const e = k % 2 ? 0.34 : 0.52; floor(c, [at(0, g * z - e), at(e * 0.8, g * z), at(0, g * z + e), at(-e * 0.8, g * z)], [], 0.004, k % 2 ? sandstone : basalt) } }
   const N = 16, leaf = (k, a, b, w) => { const m = (k * 360) / N, p = []; for (let i = 0; i <= 8; i++) { const t = i / 8; p.push([a + (b - a) * t, w * Math.sin(Math.PI * Math.min(1, t * 0.86 + 0.14)) ** 0.7 * (t === 1 ? 0 : 1)]) } return [...p.map(([r, d]) => on(r, m - d)), ...p.slice(0, -1).reverse().map(([r, d]) => on(r, m + d))] }, leaves = [...Array(N)].map((_, k) => leaf(k, 2.6, 6.55, 10.2))
   floor(c, circle(r0), [...leaves, circle(2.2, 32)], 0, paving); leaves.forEach((p, k) => floor(c, p, [], 0, k % 2 ? granite : marble)); floor(c, circle(2.2, 32), [circle(1.9, 32)], 0, inlay); floor(c, circle(1.9, 32), [], 0, granite)
 }
@@ -54,7 +56,7 @@ function walls(c) {
     // the upper storey, a little smaller and in its own order
     if (kind === 0) shrineNiche(c, f, m, 7.95, 0.92, SEATED[(k * 3 + 5) % 8], { near: false, deep: 0.36, seed: k, gable: false, head: 'flat', fine: 0.045 }); else if (kind === 2) for (const s of [-1, 1]) kudu(c, f, m + s * 0.78, 7.72, 0.55, { near: false, seed: k + s }); else for (const s of [-1, 0, 1]) figure(c, STANDING_ONES[(k + s * 3 + 9) % 8], f.at(m + s * 0.92, 7.72, 0.004), f.R, f.F, 0.62, sandstone, { fine: 0.05, error: 0.012, deep: 0.8 })
   }
-  for (const g of doors) { const a = (g.span[0] + g.span[1]) / 2, f = new Face(on(H.r - 0.01, a - 9), on(H.r - 0.01, a + 9)), p = on(H.r, a); f.left = [p[0] - (f.R[0] * f.l) / 2, p[1] - (f.R[1] * f.l) / 2]; const big = g.door.w > 5; doorFrame(c, f, f.l / 2, g.door.w, g.door.h, a < 45 || a > 315 ? 1 : a < 135 ? 4 : a < 225 ? 3 : 6, { big: big ? 1.35 : 1.2, crown: big ? 1 : 2, lord: big ? 'ganesha-h' : a < 180 ? 'earth' : 'uma' }) }
+  for (const g of doors) { const a = (g.span[0] + (((g.span[1] - g.span[0]) % 360) + 360) % 360 / 2) % 360 /* the northern one lies across the zero */, f = new Face(on(H.r - 0.01, a - 9), on(H.r - 0.01, a + 9)), p = on(H.r, a); f.left = [p[0] - (f.R[0] * f.l) / 2, p[1] - (f.R[1] * f.l) / 2]; const big = g.door.w > 5; doorFrame(c, f, f.l / 2, g.door.w, g.door.h, a < 45 || a > 315 ? 1 : a < 135 ? 4 : a < 225 ? 3 : 6, { big: big ? 1.35 : 1.2, crown: big ? 1 : 2, lord: big ? 'ganesha-h' : a < 180 ? 'earth' : 'uma' }) }
   W.walls(c, ashlar)
 }
 /* ------------------------------------------------------------------ beams from ring to ring, and what lies between them */

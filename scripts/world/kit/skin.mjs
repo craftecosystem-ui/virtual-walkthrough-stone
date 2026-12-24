@@ -33,17 +33,23 @@ function block(x, z, size, k) {
   const wx = x + 2.2 * (noise(x * 0.09, z * 0.09, k) - 0.5) * size * 0.4, wz = z + 2.2 * (noise(x * 0.09 + 7, z * 0.09, k) - 0.5) * size * 0.4, u = (wx * 0.89 + wz * 0.45) / size, v0 = (wz * 0.93 - wx * 0.37) / (size * 0.72), i = Math.floor(u), v = v0 + 0.6 * h2(i, 3, k), j = Math.floor(v)
   return [h2(i, j, k), Math.min(u - i, i + 1 - u) * size, Math.min(v - j, j + 1 - v) * size * 0.72]
 }
+/** Before the look-out and along the terrace's side towards the court no rock rises into the view: how high it may stand there. */
+export function brink(x, z) {
+  const L = P.LOOKOUT; if (x < -8 || x > T.x1 || z < 20 || z > T.z0 + 0.4) return 1e9
+  const a = Math.max(Math.abs(x - L.x) - L.half, 0), b = Math.max(L.z - z, 0); return a < 0.9 && b === 0 ? T.y - 0.4 : Math.abs(x - L.x) < L.half + 1.7 * b ? T.y + 0.1 - 0.9 * b : T.y - 0.05
+}
 /** How much higher (or lower) than the plan's skin the weathered one lies. Never more than 0.75 m into the rock: there are rooms beneath. */
-export function skin(x, z) {
+export function skin(x, z) { const s = weathered(x, z), top = brink(x, z); return top > 1e8 ? s : Math.min(s, Math.max(-0.75, top - H(x, z))) }
+function weathered(x, z) {
   const m = wild(x, z); if (m === 0) return 0
   const h = H(x, z), e = 1.4, s = Math.hypot(H(x + e, z) - H(x - e, z), H(x, z + e) - H(x, z - e)) / (2 * e), big = noise(x * 0.021 + 60, z * 0.021, 17), split = smooth(0.5, 0.68, noise(x * 0.05 + 80, z * 0.05, 19)), [b1, e1, e2] = big > 0.5 ? block(x, z, 9.5, 1) : block(x, z, 5.6, 3), [b2, e3, e4] = block(x, z, 2.3, 2), dip = 0.022 * x - 0.014 * z + 2.4 * (noise(x * 0.012, z * 0.012, 5) - 0.5)
   // the bed it lies in, as each block has it: one still has the next bed on it, its neighbour has lost it
   // on a steep side a block stands out or back by up to a metre and a half, which there is a matter of height too; and whole buttresses do
-  const steep = smooth(0.8, 2, s) * Math.min(s, 6), rough = noise(x * 0.5, z * 0.5, 9) - 0.5, y = h + dip + steep * (2.2 * (b1 - 0.45) + 2.6 * (noise(x * 0.085, z * 0.085, 23) - 0.45)) + 1.3 * (b1 - 0.5) + 0.6 * split * (b2 - 0.5) + 0.3 * rough, k = bedOf(y), b = BEDS[k], t = BEDS[k + 1] - b, f = (y - b) / t
+  const steep = smooth(0.8, 2, s) * Math.min(s, 6), rough = noise(x * 0.5, z * 0.5, 9) - 0.5, y = h + dip + steep * (2.2 * (b1 - 0.45) + 2.6 * (noise(x * 0.085, z * 0.085, 23) - 0.45)) + 1.3 * (b1 - 0.5) + 0.2 * split * (b2 - 0.5) + 0.3 * rough, k = bedOf(y), b = BEDS[k], t = BEDS[k + 1] - b, f = (y - b) / t
   // a tread, an upright face, the next tread; here a bed stands clean, there it has gone to rubble and only slopes
   const crisp = Math.max(0.75 * smooth(0.6, 1.1, s), smooth(0.3, 0.5, noise(x * 0.04 + 3, z * 0.04, 11) + 0.2 * (hash(k * 9.1) - 0.5))), w = clamp((0.3 * Math.max(s, 0.05)) / t, 0.02, 0.3), at = 0.28, up = f < at ? 0.07 * (f / at) : f > at + w ? 0.93 + (0.07 * (f - at - w)) / (1 - at - w) : 0.07 + 0.86 * ((f - at) / w)
-  const deep = noise(x * 0.03 + 40, z * 0.03, 13), cleft = Math.exp(-((Math.min(e1, e2) / (0.22 + 0.5 * smooth(0.55, 0.8, deep))) ** 2)) * (0.3 * split + 1.7 * smooth(0.55, 0.8, deep)) + 0.14 * split * Math.exp(-((Math.min(e3, e4) / 0.16) ** 2))
-  const bed = b - dip + up * t, rubble = y - dip + 0.25 + 0.7 * split * (b2 - 0.5) + 0.5 * rough
+  const deep = noise(x * 0.03 + 40, z * 0.03, 13), cleft = Math.exp(-((Math.min(e1, e2) / (0.5 + 0.5 * smooth(0.55, 0.8, deep))) ** 2)) * (0.3 * split + 0.95 * smooth(0.55, 0.8, deep)) + 0.1 * split * Math.exp(-((Math.min(e3, e4) / 0.3) ** 2))
+  const bed = b - dip + up * t, rubble = y - dip + 0.25 + 0.35 * split * (b2 - 0.5) + 0.5 * rough
   // no needles: nothing rises much over the ground a few steps uphill
   const crest = steep ? Math.max(h, H(x + 2.6, z), H(x - 2.6, z), H(x, z + 2.6), H(x, z - 2.6)) + 1.6 + 1.2 * b1 : 1e9
   return Math.max(-0.75 - 0.8 * steep, Math.min(crest, mix(rubble, bed, crisp)) + 0.14 * (noise(x * 1.7, z * 1.7, 15) - 0.5) - cleft - h) * m
@@ -59,8 +65,8 @@ export function rind(m, x, y, z) {
 }
 /** The colour of rock with so much crust as the engine draws it (shaders.ts, `crusted`), for pictures without it. ny: how level it lies. */
 export function dye(c, r, ny, x, y, z, land) {
-  const st = smooth(0.9, 0.62, ny), w = x + z, band = noise(y * 0.9, 3, 75), run = smooth(0.5, 0.8, noise(w * 0.55, y * 0.05, 77) * 0.65 + noise(w * 1.7, y * 0.08, 79) * 0.35) * st, sand = (1 - st) * smooth(0.45, 0.65, noise(x * 0.16, z * 0.16, 81)), o = [[0.27, 0.37, 0.33, 0.37, 0.08], [0.118, 0.178, 0.19, 0.198, 0.05], [0.064, 0.1, 0.125, 0.11, 0.042]]
-  return c.map((v, k) => { const [a, b, bleach, dust, dark] = o[k]; let q = mix(mix(bleach, dust, sand), mix(a, b, band), st); q = mix(q, dark, run * 0.72); return mix(land ? a : v, q, r) })
+  const st = smooth(0.9, 0.62, ny), w = x + z, band = noise(y * 0.9, 3, 75), run = smooth(0.46, 0.74, noise(w * 0.55, y * 0.05, 77) * 0.65 + noise(w * 1.7, y * 0.08, 79) * 0.35) * st, sand = (1 - st) * smooth(0.45, 0.65, noise(x * 0.16, z * 0.16, 81)), o = [[0.26, 0.35, 0.255, 0.31, 0.07], [0.116, 0.176, 0.168, 0.186, 0.047], [0.066, 0.104, 0.122, 0.116, 0.042]]
+  return c.map((v, k) => { const [a, b, bleach, dust, dark] = o[k]; let q = mix(mix(bleach, dust, sand), mix(a, b, band), st); q = mix(q, dark, run * 0.82); return mix(land ? a : v, q, r) })
 }
 /** How high the weathered skin lies over a place, for what stands on it. */
 export const skinAt = (x, z) => H(x, z) + skin(x, z)

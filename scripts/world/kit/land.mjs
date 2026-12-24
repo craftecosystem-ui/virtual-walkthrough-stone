@@ -6,14 +6,63 @@ import { MeshoptSimplifier } from 'meshoptimizer'
 import * as P from '../../../src/stone/world/plan.ts'
 import { land } from './stone.mjs'
 import { skin, wild } from './skin.mjs'
-import { add, cross, norm, smooth } from './vec.mjs'
+import { add, cross, h2, hash, noise, norm, smooth } from './vec.mjs'
 
 const SURVEY = new Int16Array(zlib.gunzipSync(fs.readFileSync(path.join(import.meta.dirname, '../data/land.i16'))).buffer.slice(0)), SN = 1121, SP = 15.2
 function survey(x, z) { const u = Math.min(SN - 2, Math.max(0, x / SP + 560)), v = Math.min(SN - 2, Math.max(0, (z + 60) / SP + 560)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, g = (p, q) => SURVEY[(j + q) * SN + i + p] / 20; return (g(0, 0) * (1 - a) + g(1, 0) * a) * (1 - b) + (g(0, 1) * (1 - a) + g(1, 1) * a) * b }
 /** Where the skin over the rooms ends and the wide country takes over: past the last step anybody can take. */
 export const SEAM = { x: 150, z0: P.COUNTRY.z0 - 8, z1: 160 }
+/** The cliff bands of the wide country, from below upwards: each a slope of scree with an upright face over it. */
+const BANDS = (() => { const o = [-1600]; for (let k = 0; o.at(-1) < 1600; k++) o.push(o.at(-1) + 20 + 38 * hash(k * 5.7 + 2)); return o })()
+/** What weather made of a hillside the survey, one height every fifteen metres, only knows as smooth: cliffs that break off over scree, ledges some have lost, gullies running down into the valleys. Metres higher or lower. `out`: how far beyond the palace's own mountain. */
+function broken(x, z, h, out) {
+  const m = smooth(70, 210, out) * (1 - smooth(4000, 5600, out)); if (m === 0) return 0
+  const e = 26, gx = survey(x + e, z) - survey(x - e, z), gz = survey(x, z + e) - survey(x, z - e), s = Math.hypot(gx, gz) / (2 * e), steep = smooth(0.12, 0.42, s); if (steep === 0) return 0
+  // where water runs: along lines on which a broad noise passes its middle, deep ones far apart and small ones between them, wandering
+  const wx = x + 30 * (noise(x * 0.013, z * 0.013, 201) - 0.5), wz = z + 30 * (noise(x * 0.013 + 9, z * 0.013, 202) - 0.5), line = (f, k, w) => Math.max(0, 1 - Math.abs(noise(wx * f, wz * f, k) - 0.5) / w) ** 1.5
+  const tall = 1 + 0.9 * Math.min(1.8, s) /* on a steep side the same bite is a matter of height */, cut = tall * (24 * line(0.0062, 203, 0.13) + 11 * line(0.0165, 204, 0.16) + 3.5 * line(0.05, 205, 0.2))
+  // the beds lie nearly level, but no block ends at just the height of its neighbour
+  const block = 22 * (noise(x * 0.009, z * 0.009, 206) - 0.5) + 9 * (h2(Math.floor(wx / 46), Math.floor(wz / 38), 207) - 0.5), y = h - cut * 0.55 + block, q = Math.max(0, BANDS.findIndex((b) => b > y) - 1), t = BANDS[q + 1] - BANDS[q], f = (y - BANDS[q]) / t
+  const keeps = smooth(0.3, 0.62, noise(x * 0.004 + 4, z * 0.004, 208 + (q % 5))), up = f < 0.62 ? 0.3 * (f / 0.62) ** 1.2 : f < 0.74 ? 0.3 + 0.64 * ((f - 0.62) / 0.12) : 0.94 + 0.06 * ((f - 0.74) / 0.26)
+  return steep * m * (keeps * 0.95 * tall * (up - f) * t - cut + 2.2 * (noise(x * 0.06, z * 0.06, 209) - 0.5) + 1.1 * (noise(x * 0.16, z * 0.16, 210) - 0.5))
+}
+const beyond = (x, z) => Math.max(Math.abs(x) - 130, z - 135, -z - 214, 0)
 /** The mountain near the palace, the surveyed canyon country beyond it. */
-export function landY(x, z) { const out = Math.max(Math.abs(x) - 130, z - 135, -z - 214, 0), k = smooth(0, 150, out); return k === 0 ? P.mountainY(x, z) : P.mountainY(x, z) * (1 - k) + (survey(x, z) + 14 + 0.6 * Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.13)) * k }
+export function landY(x, z) {
+  const out = beyond(x, z), k = smooth(0, 150, out); if (k === 0) return P.mountainY(x, z)
+  const h = survey(x, z), far = h + broken(x, z, h, out) + 14 + 0.6 * Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.13); return k === 1 ? far : P.mountainY(x, z) * (1 - k) + far * k
+}
+/** Whether anybody on the mountain can see a place of the wide country: for every half degree round the Rim, how high the land before it has risen, mile by mile. A little hidden still counts, since one does not stand at one spot only. */
+const inSight = (() => {
+  let up = null; const E = [P.LOOKOUT.x, P.RIM.y + 2, P.LOOKOUT.z], N = 720, S = 40, M = 120
+  return (x, z, y) => {
+    if (!up) { up = new Float32Array(N * M); for (let a = 0; a < N; a++) { const t = (a * Math.PI * 2) / N; let top = -9; for (let k = 0; k < M; k++) { up[a * M + k] = top; const d = (k + 1) * S, X = E[0] + Math.sin(t) * d, Z = E[2] - Math.cos(t) * d; top = Math.max(top, ((beyond(X, Z) > 0 ? survey(X, Z) + 14 : P.mountainY(X, Z)) - 12 - E[1]) / d) } } }
+    const dx = x - E[0], dz = z - E[2], d = Math.hypot(dx, dz), a = Math.round((Math.atan2(dx, -dz) / (Math.PI * 2) + 1) * N) % N, k = Math.min(M - 1, Math.floor(d / S)); return (y + 25 - E[1]) / d > up[a * M + k] - 0.012
+  }
+})()
+/** The country's mesh, finer where it is broken: a side whose middle lies elsewhere than its ends say is halved, for both its neighbours alike, so that no crack opens. Its light needs no more. */
+function refine(c, from) {
+  const own = Array.from(c.i.slice(from * 3)), at = (v) => [c.p[v * 3], c.p[v * 3 + 1], c.p[v * 3 + 2]], uses = new Map(), key = (a, b) => (a < b ? `${a},${b}` : `${b},${a}`); let tri = []
+  for (let t = 0; t < own.length; t += 3) tri.push([own[t], own[t + 1], own[t + 2]])
+  const slope = (x, z, e) => norm([landY(x - e, z) - landY(x + e, z), 2 * e, landY(x, z - e) - landY(x, z + e)])
+  for (let round = 0; round < 6; round++) {
+    uses.clear(); for (const t of tri) for (let k = 0; k < 3; k++) { const q = key(t[k], t[(k + 1) % 3]); uses.set(q, (uses.get(q) ?? 0) + 1) }
+    const cut = new Map(), half = (a, b) => { const q = key(a, b); let m = cut.get(q); if (m !== undefined) return m; m = -1; const A = at(a), B = at(b), x = (A[0] + B[0]) / 2, z = (A[2] + B[2]) / 2, out = beyond(x, z), l = Math.hypot(A[0] - B[0], A[2] - B[2]), seen = out + 90; if (uses.get(q) > 1 && out > 60 && out < 4600 && l > 9 + seen * 0.016 && inSight(x, z, Math.max(A[1], B[1]))) { const y = landY(x, z), e = l / 4, miss = Math.max(Math.abs(y - (A[1] + B[1]) / 2), 0.7 * Math.abs(landY(x + e, z + e) + landY(x - e, z - e) - 2 * y)); if (miss > 1 + seen * 0.0048) { m = c.verts; c.p.push(x, y, z); c.n.push(0, 1, 0); c.m.push(land) } } cut.set(q, m); return m }
+    const next = split(tri, half); if (next.length === tri.length) break; tri = next
+  }
+  const done = new Set(); for (const v of tri.flat()) if (!done.has(v)) { done.add(v); const [x, , z] = at(v), out = beyond(x, z); if (out > 60) { const n = slope(x, z, Math.max(2.5, Math.min(12, (out + 90) * 0.012))); for (let k = 0; k < 3; k++) c.n[v * 3 + k] = n[k] } }
+  c.i.length = from * 3; for (const t of tri) c.i.push(...t)
+}
+/** Triangles with their sides halved where `half` gives a point for them. */
+function split(tri, half) {
+  const next = []; for (const t of tri) {
+    const m = [half(t[0], t[1]), half(t[1], t[2]), half(t[2], t[0])], n = m.filter((v) => v >= 0).length; if (!n) { next.push(t); continue }
+    if (n === 3) { next.push([t[0], m[0], m[2]], [m[0], t[1], m[1]], [m[2], m[1], t[2]], m); continue }
+    const r = n === 1 ? m.findIndex((v) => v >= 0) : (m.findIndex((v) => v < 0) + 1) % 3, [a, b, d] = [t[r], t[(r + 1) % 3], t[(r + 2) % 3]], x = m[r], y = m[(r + 1) % 3] // one side is cut: two pieces; two: three
+    if (n === 1) next.push([a, x, d], [x, b, d]); else next.push([x, b, y], [a, x, y], [a, y, d])
+  }
+  return next
+}
 export function terrain(c, H, far) {
   const C = P.COURT, h = P.HALL, g = P.MARBLE, w = P.WELL, ch = P.cleftHalf(C.z), xe = g.domeX + Math.sqrt(g.domeR ** 2 - g.half ** 2)
   const holes = [[-C.x, -C.z, C.x, C.z], [-ch, C.z, ch, P.CLEFT.z0], [-w.half, w.zc - w.half, w.half, w.zc + w.half], ...h.wells.map(([x, z]) => [x - 3.2, z - 3.2, x + 3.2, z + 3.2]), [xe + 2.5, g.zc - 3.4, g.x0 - 3, g.zc + 3.4], [g.domeX - 3.3, g.zc - 3.3, g.domeX + 3.3, g.zc + 3.3], ...[-1, 1].map((s) => { const [x, l, , w] = P.SIDE.sky; return [s * x - l - 0.5, P.SIDE.zc - w, s * x + l + 0.5, P.SIDE.zc + w] }), [P.FRIEZE.sky[0] - P.FRIEZE.sky[1] - 0.6, P.FRIEZE.zc - P.FRIEZE.sky[3], P.FRIEZE.sky[0] + P.FRIEZE.sky[1] + 0.6, P.FRIEZE.zc + P.FRIEZE.sky[3]], [P.COLOSSUS.x0, P.COLOSSUS.zc - P.COLOSSUS.half, P.COLOSSUS.x1, P.COLOSSUS.zc + P.COLOSSUS.half], [P.STAR.x - P.STAR.sky[0], P.STAR.zc - P.STAR.sky[2], P.STAR.x + P.STAR.sky[1], P.STAR.zc + P.STAR.sky[3]]]
@@ -21,11 +70,13 @@ export function terrain(c, H, far) {
   const core = (a, b, cuts) => lines(a, b, cuts), grow = (v, end) => { const o = [], s = Math.sign(end - v); let st = 4.5; while ((end - v) * s > 0) { v += s * st; st = Math.max(st, Math.min(st * 1.07, 160)); o.push(v) } return o }
   const x0 = core(-150, 150, [-130, 130, ...[...Array(59)].map((_, k) => -w.half + (2 * w.half * k) / 58), ...holes.flatMap((q) => [q[0], q[2]])]), z0 = core(SEAM.z0, 160, [-190, -171.2, -172.6, -174, -176, -178, 150, ...holes.flatMap((q) => [q[1], q[3]])]), xs = [...grow(-150, -8200).reverse(), ...x0, ...grow(150, 8200)], zs = [...grow(SEAM.z0, -8200).reverse(), ...z0, ...grow(160, 8000)]
   const near = (i, j) => xs[i] > -151 && xs[i + 1] < 151 && zs[zs.length - 2 - j] > SEAM.z0 - 1 && zs[zs.length - 1 - j] < 161
+  const from = c.i.length / 3
   c.patch((_, __, i, j) => {
     const s = xs[i], z = zs[zs.length - 1 - j]; let x = s
     if (z > C.z && z <= P.CLEFT.z0 + 1e-6 && Math.abs(s) >= ch - 1e-6) { const sg = Math.sign(s), edge = P.cleftX(z) + sg * P.cleftHalf(z), f = Math.max(0, 1 - (Math.abs(s) - ch) / 30); x = s + (edge - sg * ch) * f * f * (3 - 2 * f) }
     return [x, landY(x, z), z]
   }, xs.length - 1, zs.length - 1, land, { skip: (i, j) => { if (near(i, j) === far) return true; const x = (xs[i] + xs[i + 1]) / 2, z = (zs[zs.length - 1 - j] + zs[zs.length - 2 - j]) / 2; return holes.some((q) => x > q[0] && x < q[2] && z > q[1] && z < q[3]) } })
+  if (far) refine(c, from)
   // an apron under the seam, seen from either side, so that no crack of sky opens between two meshes that do not share their points
   if (far) for (const [a, b] of [[[-150, SEAM.z0], [150, SEAM.z0]], [[150, SEAM.z0], [150, 160]], [[150, 160], [-150, 160]], [[-150, 160], [-150, SEAM.z0]]]) for (const flip of [false, true]) c.patch((u, v) => { const x = a[0] + (b[0] - a[0]) * u, z = a[1] + (b[1] - a[1]) * u; return [x, landY(x, z) - 0.03 - 1.5 * v, z] }, 100, 1, land, { flip })
 }
@@ -39,27 +90,28 @@ export function mountain(c, triangles, { error = 0.075, climb = 0.45, rounds = 3
   for (const t of triangles) { const k = t.map((q) => point(...q)); if (k[0] !== k[1] && k[1] !== k[2] && k[2] !== k[0]) tri.push(k) }
   for (let round = 0; round < rounds; round++) {
     const cut = new Map(), half = (a, b) => { const k = a < b ? a * 4194304 + b : b * 4194304 + a; let m = cut.get(k); if (m === undefined) { const A = src[a], B = src[b], ya = p[a * 3 + 1], yb = p[b * 3 + 1]; m = -1; if (A[3] || B[3]) { const x = (A[0] + B[0]) / 2, z = (A[2] + B[2]) / 2, y = (A[1] + B[1]) / 2; if (Math.hypot(A[0] - B[0], A[2] - B[2]) > 0.3 && (Math.abs(ya - yb) > climb + Math.abs(A[1] - B[1]) || Math.abs(y + skin(x, z) - (ya + yb) / 2) > 0.12)) m = point(x, y, z) } cut.set(k, m) } return m }
-    const next = []; let did = 0
-    for (const t of tri) {
-      const m = [half(t[0], t[1]), half(t[1], t[2]), half(t[2], t[0])], n = m.filter((v) => v >= 0).length; if (!n) { next.push(t); continue } did++
-      if (n === 3) { next.push([t[0], m[0], m[2]], [m[0], t[1], m[1]], [m[2], m[1], t[2]], m); continue }
-      const r = n === 1 ? m.findIndex((v) => v >= 0) : (m.findIndex((v) => v < 0) + 1) % 3, [a, b, d] = [t[r], t[(r + 1) % 3], t[(r + 2) % 3]], x = m[r], y = m[(r + 1) % 3] // one side is cut: two pieces; two: three
-      if (n === 1) next.push([a, x, d], [x, b, d]); else next.push([x, b, y], [a, x, y], [a, y, d])
-    }
-    tri = next; if (!did) break
+    const next = split(tri, half); if (next.length === tri.length) break; tri = next
   }
   // round the terrace, where one stands and looks down on it, the rock stays finest; far from it and from the cliff over the well it may be coarser
   const T = P.RIM, A = Float32Array.from(p), off = src.map(([x, , z]) => Math.min(Math.hypot(Math.max(T.x0 - x, x - T.x1, 0), Math.max(T.z0 - z, z - T.z1, 0)), Math.abs(x) < 60 && z < P.FALL.z + 6 ? 20 : 99)), loose = (ix, within, e) => MeshoptSimplifier.simplifyWithAttributes(ix, A, 3, new Float32Array(A.length / 3), 1, [0], Uint8Array.from(off, (d) => (d < within ? 1 : 0)), 0, e, ['ErrorAbsolute', 'LockBorder'])[0]
   const rest = loose(loose(Uint32Array.from(tri.flat()), 42, error * 2.1), 13, error)
-  const [J] = MeshoptSimplifier.simplify(rest, A, 3, 0, error * 0.4, ['ErrorAbsolute', 'LockBorder']), pos = (v) => [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]]
-  // each point takes the mean of the faces round it that look much the same way as the one it is asked for
+  const [thin] = MeshoptSimplifier.simplify(rest, A, 3, 0, error * 0.4, ['ErrorAbsolute', 'LockBorder']); let plates = []; for (let t = 0; t < thin.length; t += 3) plates.push([thin[t], thin[t + 1], thin[t + 2]])
+  // near the terrace no plate as clean as a cut one: long sides of what stands upright are broken in the middle and pushed out or in there, for both neighbours alike
+  for (const long of [2.6, 1.7]) {
+    const q3 = (v) => [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]], key = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a), sides = new Map(), cut = new Map(); for (const t of plates) { const n = norm(cross(add(q3(t[1]), q3(t[0]), -1), add(q3(t[2]), q3(t[0]), -1))); for (let k = 0; k < 3; k++) { const q = key(t[k], t[(k + 1) % 3]); if (!sides.has(q)) sides.set(q, []); sides.get(q).push(n) } }
+    plates = split(plates, (a, b) => { const q = key(a, b); let m = cut.get(q); if (m !== undefined) return m; m = -1; const n = sides.get(q), A = q3(a), B = q3(b), l = Math.hypot(...add(A, B, -1)), near = Math.max(T.x0 - A[0], A[0] - T.x1, T.z0 - A[2], A[2] - T.z1) < 42; if (n.length === 2 && near && src[a][3] === 1 && src[b][3] === 1 && l > long && Math.min(n[0][1], n[1][1]) < 0.72) { const e = norm(add(n[0], n[1])), w = l * 0.13 * (noise(A[0] + B[0], A[2] + B[2] + A[1], 31) * 1.6 - 0.9), g = A.map((v, k) => (v + B[k]) / 2 + e[k] * w); m = src.length; src.push([g[0], g[1], g[2], 1]); p.push(...g) } cut.set(q, m); return m })
+  }
+  const J = plates.flat(), pos = (v) => [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]]
+  // each point takes the mean of the faces round it that go over into one another without a sharp edge between: face against mean instead would now and then leave one face alone with a normal of its own, and it would lie in the bank as a clean triangle of another stone
   const faces = new Map(), face = [], CREASE = 0.74; for (let t = 0; t < J.length; t += 3) { const [a, b, d] = [pos(J[t]), pos(J[t + 1]), pos(J[t + 2])]; face.push(cross(add(b, a, -1), add(d, a, -1))); for (let k = 0; k < 3; k++) { const v = J[t + k]; if (!faces.has(v)) faces.set(v, []); faces.get(v).push(t / 3) } }
   const unit = face.map(norm), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], corner = new Map()
   for (const [v, fs] of faces) {
     const [x, y, z] = pos(v), put = (n) => { c.p.push(x, y, z); c.n.push(...n); c.m.push(land); return c.verts - 1 }
     if (!src[v][3]) { const a = P.mountainY(x - e, z) - P.mountainY(x + e, z), b = P.mountainY(x, z - e) - P.mountainY(x, z + e), k = put(norm([a, 2 * e, b])); for (const f of fs) corner.set(f * 4194304 + v, k); continue }
-    const sets = []; for (const f of [...fs].sort((a, b) => dot(face[b], face[b]) - dot(face[a], face[a]))) { const s = sets.find((q) => dot(norm(q.n), unit[f]) > CREASE); if (s) { s.n = add(s.n, face[f]); s.f.push(f) } else sets.push({ n: face[f], f: [f] }) }
-    for (const s of sets) { const k = put(norm(s.n)); for (const f of s.f) corner.set(f * 4194304 + v, k) }
+    const group = new Map(fs.map((f) => [f, f])), root = (f) => { while (group.get(f) !== f) f = group.get(f); return f }, over = new Map()
+    for (const f of fs) for (let k = 0; k < 3; k++) { const o = J[f * 3 + k]; if (o === v) continue; const g = over.get(o); if (g === undefined) over.set(o, f); else if (dot(unit[g], unit[f]) > CREASE) group.set(root(f), root(g)) }
+    const sets = new Map(); for (const f of fs) { const r = root(f), s = sets.get(r); if (s) { s.n = add(s.n, face[f]); s.f.push(f) } else sets.set(r, { n: face[f], f: [f] }) }
+    for (const s of sets.values()) { const k = put(norm(s.n)); for (const f of s.f) corner.set(f * 4194304 + v, k) }
   }
   for (let t = 0; t < J.length; t++) c.i.push(corner.get(Math.floor(t / 3) * 4194304 + J[t]))
 }

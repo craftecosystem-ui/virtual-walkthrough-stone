@@ -36,14 +36,14 @@ export function carve(Z) {
     const t = [0]; for (let j = 1; j <= rows; j++) { let l = 0; for (let i = 0; i <= n; i++) l += Math.hypot(...at(i, j).map((v, q) => v - at(i, j - 1)[q])) / (n + 1); t.push(t[j - 1] + l) }
     c.patch((_, __, i, j) => at(i, j), n, rows, cliff, { flip: s < 0, thin: near ? 0.02 : 0.009, orn: (i, j) => [(za + ((zb - za) * i) / n) / 6.4 + (s > 0 ? 0.43 : 0) + j0 * 0.137, 0.003 + 0.994 * (t[j] / t[rows]), 17, s] })
   }
-  // ---- the ground: sand the wind carried in, banked against the walls, and in it the old flagstones, trodden and half covered
-  const far = z0 + 14, bed = (x, z) => { const q = Math.min(z, z0), g = ground(0, q), d = P.cleftHalf(q) - Math.abs(x - P.cleftX(q)), calm = smooth(end + 0.4, end + 3, z) * smooth(z0 + 4, z0 - 4, z); return g + calm * (0.15 * smooth(0.42, -0.1, d) * (0.4 + noise(z * 0.5, Math.sign(x - P.cleftX(q)) * 3, 51)) + 0.044 * (noise(x * 0.9, z * 0.7, 53) - 0.86) + 0.006 * Math.sin(z * 34 + x * 9 + 7 * noise(x * 0.8, z * 0.8, 55)) * smooth(0.45, 0.65, noise(x * 0.35, z * 0.35, 57))) }
-  for (const [a, b, step] of [[far, z0, 1.4], [z0, DRESSED, 0.09], [DRESSED, end, 0.12]]) c.patch((u, v) => { const z = a - (a - b) * v, q = Math.min(z, z0), x = P.cleftX(q) + (u * 2 - 1) * (P.cleftHalf(q) + 1.5 + (z > z0 ? 8 * ((z - z0) / 14) : 0)); return [x, bed(x, z), z] }, step > 1 ? 8 : 34, Math.round((a - b) / step), sandstone, { thin: 0.004 })
+  // ---- the ground: sand the wind carried in, banked against the walls, and in it the old flagstones, trodden: a path of slabs close to one another, half under the sand
+  const far = z0 + 14, bed = (x, z) => { const q = Math.min(z, z0), g = ground(0, q), d = P.cleftHalf(q) - Math.abs(x - P.cleftX(q)), calm = smooth(end + 0.4, end + 3, z) * smooth(z0 + 4, z0 - 4, z); return g + calm * (0.15 * smooth(0.42, -0.1, d) * (0.4 + noise(z * 0.5, Math.sign(x - P.cleftX(q)) * 3, 51)) + 0.02 * (noise(x * 0.9, z * 0.7, 53) - 1.1) /* in the joints */ + 0.042 * smooth(0.6, 0.84, noise(x * 0.42, z * 0.3, 63)) /* a drift that hides half a slab */ + 0.006 * Math.sin(z * 34 + x * 9 + 7 * noise(x * 0.8, z * 0.8, 55)) * smooth(0.45, 0.65, noise(x * 0.35, z * 0.35, 57))) }
+  for (const [a, b, step] of [[far, z0, 1.4], [z0, DRESSED, 0.09], [DRESSED, end, 0.12]]) c.patch((u, v) => { const z = a - (a - b) * v, q = Math.min(z, z0), x = P.cleftX(q) + (u * 2 - 1) * (P.cleftHalf(q) + 1.5 + (z > z0 ? 8 * ((z - z0) / 14) : 0)); return [x, bed(x, z) - 0.02 * smooth(z0 + 0.5, z0 + 3, z) /* outside it goes under the mountain's own ground */, z] }, step > 1 ? 8 : 34, Math.round((a - b) / step), sandstone, { thin: 0.004 })
   for (let z = end + 0.5, row = 0; z < z0 - 1; row++) {
-    const d = 0.55 + 0.55 * hash(row * 3.3 + 1), m = z + d / 2, half = P.cleftHalf(m) - 0.25, lost = noise(m * 0.16, 2, 61); for (let x = P.cleftX(m) - half - 0.4 * hash(row * 5.1), k = 0; x < P.cleftX(m) + half; k++) {
-      const n = row * 23 + k, w = 0.6 + 0.95 * hash(n * 1.7 + 3), p = x + w / 2; x += w; if (p - w / 2 < P.cleftX(m) - half || p + w / 2 > P.cleftX(m) + half) continue
-      if (hash(n * 5.9) < 0.05 + 0.7 * smooth(0.56, 0.78, lost)) continue
-      flag(c, [p, m], w, d, n + 900, (a, b) => ground(0, Math.min(b, z0)) + 0.002, hash(n * 13.7) < 0.35 ? sandstone : paving, { sunk: 0.014 * hash(n * 9.1), turn: 0.09 * (hash(n * 3.9) - 0.5), lean: 0.02, deep: 0.04 })
+    const d = 0.55 + 0.55 * hash(row * 3.3 + 1), m = z + d / 2, half = Math.min(P.cleftHalf(m) - 0.22, 1.35 + 0.8 * (noise(m * 0.3, 2, 61) - 0.3)); for (let x = P.cleftX(m) - half + 0.16 * hash(row * 5.1), k = 0; x < P.cleftX(m) + half; k++) {
+      const n = row * 23 + k, left = P.cleftX(m) + half - x, one = 0.55 + 0.75 * hash(n * 1.7 + 3), w = left - one < 0.42 ? Math.min(left, 1.45) : one, p = x + w / 2; x += w; if (w < 0.4) continue
+      if (hash(n * 5.9) < 0.03 + 0.3 * smooth(half - 0.7, half, Math.abs(p - P.cleftX(m)))) continue // the path frays at its sides
+      flag(c, [p, m], w, d, n + 900, (a, b) => ground(0, Math.min(b, z0)) + 0.002, hash(n * 13.7) < 0.6 ? sandstone : paving, { sunk: 0.014 * hash(n * 9.1) + 0.014 * smooth(end + 5, end + 2.5, m) /* by the door, where the sand is swept flat, they stand clear of it */, turn: 0.09 * (hash(n * 3.9) - 0.5), lean: 0.026, deep: 0.05 })
     }
     z += d
   }
