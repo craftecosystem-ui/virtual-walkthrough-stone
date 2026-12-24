@@ -10,6 +10,7 @@ import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { parted } from './corners.mjs'
 import { mixed, patched, SKIN } from './patches.mjs'
 import { plucked, SURPLUS } from './pluck.mjs'
+import { tucked, TUCKS } from './tuck.mjs'
 import { sided } from './sides.mjs'
 
 await MeshoptDecoder.ready; await MeshoptEncoder.ready
@@ -24,6 +25,7 @@ for (const [k, c] of Object.entries(man.chunks)) { const room = man.rooms[k === 
   if (turn.other) throw new Error(`${k}: ${turn.other} faces of two stones`); if (turn.both) { now = turn.file; c.verts = turn.verts; console.log(`${k}: ${turn.both} faces stood where both sides of the carving meet; ${turn.twice} corners given for each side; of ${turn.sure} others that can be told, ${turn.against} say another side than the stone`) }
   if (c.cells && !c.patches) { const r = patched(now, c); now = r.file; c.patches = r.patches; sum[3] += r.patches.reduce((n, p) => n + p[0].length, 0) }
   now = clean(k, c, now)
+  for (const q of TUCKS.filter((q) => q.chunk === k)) { const r = tucked(now, c, q); now = r.file; if (r.left) console.log(`LEFT OUT, ${q.what}: ${r.left} corners instead of at most ${q.most}`); if (r.up) console.log(`${k}: ${r.up} corners of the walls lifted a hair into ${q.what}`) }
   const r = parted(now), stem = c.file.split('.')[0], old = [c.file, c.corners], files = [[(c.file = `${stem}.${sha(r?.walls ?? now)}.glb`), r?.walls ?? now]]; if (r) files.push([(c.corners = `${stem}-corners.${sha(r.corners)}.bin`), r.corners])
   if (old[0] !== c.file) fs.unlinkSync(path.join(dir, old[0])); for (const [f, b] of files) fs.writeFileSync(path.join(dir, f), b)
   room.files = [...room.files.filter((f) => !old.includes(f.file)), ...files.map(([file, b]) => ({ file, bytes: b.length })), ...(!r && c.corners ? room.files.filter((f) => f.file === c.corners) : [])]; sum[0] += was; sum[1] += files[0][1].length; sum[2] += r?.corners.length ?? 0 }
