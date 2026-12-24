@@ -144,7 +144,7 @@ function balcony(c, b, i, great, top) {
   const { edge, posts, az } = b, L = [...edge].reverse(), way = new Way(L), y = Y, kind = i % 3, deep = great ? 1.5 : 1.15, inset = great ? 0.9 : 0.42
   const under = worn([[-inset, y - deep], [-inset * 0.82, y - deep + 0.05], ...round(-inset * 0.72, y - deep * 0.8, 0.12, -70, 80, 3), [-inset * 0.5, y - deep * 0.62], ...round(-inset * 0.42, y - deep * 0.5, 0.14, -70, 80, 3), [-0.12, y - 0.36], [0.02, y - 0.34], [0.02, y - 0.1], [0.06, y - 0.08], [0.06, y], [-0.1, y - 0.006]], 0.014, 1)
   run(c, way, under, { step: 0.8, rough: 0.008, seed: i, ends: false, band: { name: ['creeper', 'scroll-c', 'scroll-a'][kind], y0: y - 0.335, y1: y - 0.105, raise: 0 } })
-  floor(c, corners(way, -inset + 0.001), [], y - deep, sandstone, -1)
+  floor(c, [...corners(way, -inset + 0.001), L.at(-1), on(P.COURT.r + 0.06, az), L[0]], [], y - deep, sandstone, -1) // back into the point of the star, or whoever stands in the portal below looks up through the floor
   const line = new Way(L.map((p) => inward(p, 0.05))); if (az === 0) { const g = P.BRIDGE.w / 2 + 0.1, z = line.legs[2].a[1], q = line.pts; balusters(c, new Way([...q.slice(0, 3), [q[2][0] > 0 ? g : -g, z]]), i); balusters(c, new Way([[q[2][0] > 0 ? -g : g, z], ...q.slice(3)]), i) } else if (kind === 1) seat(c, line, i); else balusters(c, line, i)
   const y1 = top - 0.5; for (const p of posts) post(c, p, y, y1 + 0.06, 0.12, i, az)
   // the roof: a flat stone, its eave drawn out thin and low, a crest on it
