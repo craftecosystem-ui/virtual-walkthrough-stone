@@ -14,7 +14,7 @@ const own = (room) => [room, room === 'hall' ? 'pillars' : room + '+']
 /** The chunks of stone a room's light depends on. */
 export const around = (room) => new Set([room, ...(P.SEES[room] ?? [])].flatMap(own))
 /** One number for how light is worked out: the scripts, the lamps, the suns. */
-export const way = () => { const h = createHash('sha1'); for (const f of ['light.mjs', 'rays.mjs', 'charts.mjs']) h.update(fs.readFileSync(path.join(import.meta.dirname, f), 'utf8').replaceAll('\r\n', '\n')); return h.update(JSON.stringify([P.LAMPS, P.DIYAS, P.SUN_DAY, P.SUN_GOLD, P.NAVE_BEAM, P.WINDOW])).digest('hex').slice(0, 12) }
+export const way = () => { const h = createHash('sha1'); for (const f of ['light.mjs', 'rays.mjs', 'charts.mjs', 'pillar.mjs', 'soot.mjs']) h.update(fs.readFileSync(path.join(import.meta.dirname, f), 'utf8').replaceAll('\r\n', '\n')); return h.update(JSON.stringify([P.LAMPS, P.DIYAS, P.SUN_DAY, P.SUN_GOLD, P.NAVE_BEAM, P.WINDOW])).digest('hex').slice(0, 12) }
 /** Who lights what: every room alone, the heavy ones in slices, the longest first. most: minutes a machine may take; jobs: no more machines than that, and then the shortest time they can do it in. */
 export function split(plan, { most = 75, jobs = 0, least = 1 } = {}) {
   const cut = (most) => plan.map((p) => Math.max(least, Math.ceil(p.own / Math.max(jobs ? 1 : 20, most - p.fixed)))); let limit = most
