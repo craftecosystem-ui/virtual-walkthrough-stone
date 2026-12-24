@@ -4,6 +4,7 @@
  */
 import * as P from '../../../src/stone/world/plan.ts'
 import { beyondDoors } from '../kit/beyond.mjs'
+import { floor as laid } from '../kit/floors.mjs'
 import { near } from '../kit/near.mjs'
 import { threshold } from '../kit/ways.mjs'
 import { benches as seats } from '../kit/benches.mjs'
@@ -63,9 +64,8 @@ function closeBy(c) {
 }
 
 function floor(c) {
-  // slabs laid across the way: wide ones down the middle, where everybody walks, smaller ones in the aisles
-  const f = new Face(c, (a, b, d) => [a, d, b], { mat: paving, step: 1.5 }), m = N.col - 0.62; for (const s of SIDES) f.slabs(X0, s > 0 ? N.col + 0.62 : -N.half - 0.32, X1, s > 0 ? N.half + 0.32 : -N.col - 0.62, { w: 1.5, h: 0.95, bond: true, seed: 40 + s }); f.slabs(X0, -m, X1, -1.5, { w: 1.7, h: 1.3, bond: true, seed: 7 }); f.slabs(X0, 1.5, X1, m, { w: 1.7, h: 1.3, bond: true, seed: 9 }); f.slabs(X0, -1.5, X1, 1.5, { w: 1.55, h: 3, seed: 3 })
-  for (const z of [-1.5, 1.5]) f.field(X0, z - 0.05, X1, z + 0.05, { d: -0.006, step: 3 }); for (let z = -m + 1.0; z < m; z += 1) f.field(X0, z - 0.02, X1, z + 0.02, { d: -0.008, step: 6 })
+  // slabs worn by feet, from wall to wall; under every joint of the floor a strip of stone
+  const m = N.col - 0.62, w = N.half + 0.32; for (const [a, b] of [[-w, -N.col - 0.62], [-m, m], [N.col + 0.62, w]]) laid(c, [[X0, a], [X1, a], [X1, b], [X0, b]], [], 0, paving, 1, true)
   const k = new Face(c, (a, b, d) => [a, d, b], { step: 1.85, marks: 0 }); for (const s of SIDES) { k.field(X0, s * N.col - 0.62, X1, s * N.col + 0.62); for (const e of [-0.62, 0.62]) k.field(X0, s * N.col + e - 0.05, X1, s * N.col + e + 0.05, { d: -0.006, step: 3 }) } // under both joints a strip of stone, or the light of the rock's inside shows through them in dots
 }
 
