@@ -23,7 +23,7 @@ export const LANGUAGES = [
   { id: 'pa', name: 'Punjabi', native: 'ਪੰਜਾਬੀ', tag: 'pa-Guru-IN', script: 'Guru', digits: 'latn', dir: 'ltr', draft: true, shown: true },
   { id: 'sa', name: 'Sanskrit', native: 'संस्कृतम्', tag: 'sa-IN', script: 'Deva', digits: 'deva', dir: 'ltr', draft: true, shown: true },
   { id: 'sat', name: 'Santali', native: 'ᱥᱟᱱᱛᱟᱲᱤ', tag: 'sat-Olck-IN', script: 'Olck', digits: 'olck', dir: 'ltr', draft: true, shown: false },
-  { id: 'sd', name: 'Sindhi', native: 'سنڌي', tag: 'sd-Arab-IN', script: 'Arab', digits: 'latn', dir: 'rtl', draft: true, shown: false },
+  { id: 'sd', name: 'Sindhi', native: 'سنڌي', tag: 'sd-Arab-IN', script: 'Arab', digits: 'latn', dir: 'rtl', draft: true, shown: true },
   { id: 'ta', name: 'Tamil', native: 'தமிழ்', tag: 'ta-IN', script: 'Taml', digits: 'latn', dir: 'ltr', draft: true, shown: true },
   { id: 'te', name: 'Telugu', native: 'తెలుగు', tag: 'te-IN', script: 'Telu', digits: 'latn', dir: 'ltr', draft: true, shown: true },
   { id: 'ur', name: 'Urdu', native: 'اردو', tag: 'ur-IN', script: 'Arab', digits: 'latn', dir: 'rtl', draft: true, shown: true },
