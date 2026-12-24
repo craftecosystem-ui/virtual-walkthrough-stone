@@ -733,7 +733,7 @@ jobs:
     name: looks round, ${{ matrix.share }}
     runs-on: ${{ matrix.on }}
     timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { on: "${{ fromJSON(contains(github.ref_name, 'water') && '[\"ubuntu-latest\"]' || '[\"macos-15\"]') }}", share: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"100/400\"]' || '[\"1/10\",\"2/10\",\"3/10\",\"4/10\",\"5/10\",\"6/10\",\"7/10\",\"8/10\",\"9/10\",\"10/10\"]') }}" } }
+    strategy: { fail-fast: false, matrix: { on: "${{ fromJSON(contains(github.ref_name, 'water') && !contains(github.ref_name, 'mac') && '[\"ubuntu-latest\"]' || '[\"macos-15\"]') }}", share: "${{ fromJSON(contains(github.ref_name, 'mac') && '[\"1/2\",\"2/2\"]' || contains(github.ref_name, 'try') && '[\"100/400\"]' || '[\"1/10\",\"2/10\",\"3/10\",\"4/10\",\"5/10\",\"6/10\",\"7/10\",\"8/10\",\"9/10\",\"10/10\"]') }}" } }
     env: { LOAD_MS: '1500000', SOFT: "${{ matrix.on == 'ubuntu-latest' && '1' || '' }}", ONLY: "${{ contains(github.ref_name, 'water') && 'water' || '' }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
