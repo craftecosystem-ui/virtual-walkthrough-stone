@@ -11,10 +11,11 @@ import skies from '../world/skies.json'
 export type Hour = 'day' | 'gold' | 'night'
 export interface Light { w: number[]; sun: number[]; gold: number[]; sky: number[]; /** strengths of the three skies, and the haze */ fog: number[] }
 export const HOURS: Record<Hour, Light> = {
-  // the sun's and sky's own measured light (skies.json); evening warmed a little, moonlight a hundredth of the photograph's long exposure
+  // the sun's and sky's own measured light (skies.json); evening warmed, in the shade too, where a wall sees more of the glow along the horizon than of the blue overhead; moonlight
+  // a fortieth of the photograph's long exposure and cooler, as eyes see it: strong enough beside the lamps to silver what it falls on
   day: { w: [1, 0, 0], sun: skies.day.sun.map((v) => (v / Math.PI) * 1.25), gold: [0, 0, 0], sky: skies.day.sky, fog: [1, 0.75, 0.012, 0.00006] },
-  gold: { w: [0, 1, 0], sun: [0, 0, 0], gold: skies.gold.sun.map((v, i) => (v / Math.PI) * [1.12, 0.92, 0.72][i]), sky: skies.gold.sky.map((v) => v * 0.75), fog: [1, 0.75, 0.012, 0.0001] },
-  night: { w: [0, 0, 1], sun: skies.night.sun.map((v, i) => (v / Math.PI) * [0.010, 0.0125, 0.017][i]), gold: [0, 0, 0], sky: skies.night.sky.map((v) => v * 0.012), fog: [1, 0.75, 0.012, 0.00009] },
+  gold: { w: [0, 1, 0], sun: [0, 0, 0], gold: skies.gold.sun.map((v, i) => (v / Math.PI) * [1.12, 0.92, 0.72][i]), sky: skies.gold.sky.map((v, i) => v * [0.83, 0.667, 0.49][i]), fog: [1, 0.75, 0.012, 0.0001] },
+  night: { w: [0, 0, 1], sun: skies.night.sun.map((v, i) => (v / Math.PI) * [0.022, 0.030, 0.041][i]), gold: [0, 0, 0], sky: skies.night.sky.map((v) => v * 0.030), fog: [1, 0.75, 0.022, 0.00009] },
 }
 const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 const mix = (a: readonly number[], b: readonly number[], k: number) => a.map((v, i) => v + (b[i] - v) * k)

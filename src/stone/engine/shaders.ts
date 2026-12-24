@@ -184,6 +184,9 @@ const bool mapped=MAPPED==1,sheets=SHEETS==1;bool unlaid=true;vec2 cp=vW.xz-vec2
 unlaid=vCut.x<-.5;vec4 du=vec4(dFdx(vMap.zw),dFdy(vMap.zw));{vec4 a=texture(uLit,vec3(vLit,0.)),b=texture(uLit,vec3(vLit,1.));lean=(texture(uLit,vec3(vLit,2.))-.5)*4.;pL=vec4(a.r,a.b*sqrt(uMost.y*2.),a.a*sqrt(uMost.z*2.),b.b*sqrt(uMost.w/1.6));vec3 c=max(vec3(b.rg,1.-b.r-b.g),0.);pT=vec4(sqrt(c/max(c.r,max(c.g,c.b))),a.g*sqrt(uMost.x));pAO=b.a;}
 #endif
 vec3 gN=normalize(vN),N=gN,V=cameraPosition-vW;float dist=length(V);V/=dist;
+#if SHEETS
+float turns=(dot(dFdx(gN),gX)+dot(dFdy(gN),gY))/max(dot(gX,gX)+dot(gY,gY),1e-8); // how sharply the stone turns, in one over metres: above nought on an edge, below it in a fold
+#endif
 // (a room whose carving is laid on point by point says itself where its gold is; the hall's rule holds for its pillars)
 // gold leaf laid on open-air arches four hundred monsoons ago: stone again, with a little left in the hollows
 if(!sheets&&vM==9&&abs(vW.x)<${f(COURT.x + 0.6)}&&abs(vW.z)<${f(COURT.z + 1)}&&vW.y>1.6&&vW.y<34.5&&max(abs(vW.x),abs(vW.z-(${f(MONO.z)})))>1.2){M=1;gilt=1.;}
@@ -265,8 +268,22 @@ A=veined(A,(vW.xz+vec2(vW.y,-vW.y)*.7)*mat2(cos(one),-sin(one),sin(one),cos(one)
 else if(vCut.x>22.5){ // tool marks, along the way the stone's tangent points: below .5 the flat chisel's strokes, above it the pick's pits and the bright faces where a wedge split the bed; above 1.5 no tool but red ochre
 if(vMap.w>1.5)A=mix(A,vec3(.20,.038,.018)*(.75+.5*R.h),.88); // a line drawn in red ochre
 else if(vMap.w>1.){vec2 q=vec2(dot(vW,gT),dot(vW,gB));A=vec3(.188,.098,.05)*(.55+.55*R.h+.5*broad(vec2(q.x*.11,q.y*2.3)));} // the ribs of the Nave's vault, cut after beams of teak: a darker, warmer bed, its grain along the rib
+else if(vMap.w>.5&&vMap.w<.99){ // the claw chisel's teeth, five millimetres apart: planes laid slantwise through the figure, so that its lines go round thigh and arm, and where the mason turned round the one set crosses the other; towards .97 rubbed smooth
+vec3 side=vec3(${QUARRY.side.map(f).join(',0.,')}),out_=vec3(${QUARRY.out.map(f).join(',0.,')});float k=smoothstep(.0030,.0010,fw)*smoothstep(.95,.80,vMap.w),turn=broad(vec2(dot(vW,side)*1.9,vW.y*1.6)),deep=0.;
+for(int e=0;e<2;e++){vec3 d=e==0?normalize(vec3(0.,.86,0.)+side*.42+out_*.55):normalize(vec3(0.,.62,0.)-side*.74+out_*.35);float on=e==0?smoothstep(.56,.49,turn):smoothstep(.45,.52,turn),t=dot(vW,d),l=t/.0052+.35*broad(vW.xy*2.3),row=broad(vec2(dot(vW,cross(d,out_))*5.,floor(l)*.37)),w=abs(fract(l)-.5)*2.,bite=on*smoothstep(.30,.46,row);cutN+=(d-gN*dot(d,gN))*(fract(l)<.5?-1.:1.)*.52*k*bite*smoothstep(.12,.6,w);deep=max(deep,bite*(1.-w));}
+A*=1.-.17*deep*k;A*=mix(1.05,1.,smoothstep(.95,.80,vMap.w));}
 else{vec2 q=vec2(dot(vW,gT),dot(vW,gB));float k=smoothstep(.012,.002,fw);if(k>0.){if(vMap.w<.5){float row=floor(q.y/.085),l=q.x/.014+broad(q*.6)*3.+fract(sin(row*17.3)*43.7)*9.,w=abs(fract(l)-.5)*2.,end=smoothstep(0.,.12,abs(fract(q.y/.085)-.5)*2.);cutN=gT*(fract(l)<.5?-1.:1.)*.20*k*smoothstep(.05,.5,w)*(1.-.5*end);A*=1.-.10*k*(1.-w);}
 else{vec2 c=q/vec2(.055,.042),i=floor(c),j=vec2(fract(sin(dot(i,vec2(12.98,78.2)))*437.5),fract(sin(dot(i,vec2(39.3,11.1)))*917.3)),p=fract(c)-.5-(j-.5)*.5;float r=length(p*vec2(1.,.7)),deep=smoothstep(.34,.08,r)*step(.25,j.x);cutN=-(gT*p.x+gB*p.y)*deep*1.1*k;A*=1.+k*(.22*deep-.05);R.ao*=1.-.25*deep*k;}}}}
+if(M==1&&inNave(vW)&&!(vCut.x>22.5&&vMap.w>1.)){ // the oldest hall was painted once: what is left of a wash of ochre, whole in hollows and high up, gone from every edge and from as far as hands reach; the foot of its walls dark from shoulders, the upper stone brown from the lamps
+vec2 q=vec2(vW.x+vW.z,vW.y+vW.x*.31);float hi=smoothstep(1.2,3.4,vW.y),bend=clamp(turns/26.,-1.,1.)*smoothstep(.012,.004,fw), // how sharply the stone turns: above nought on an edge, below it in a fold
+near=smoothstep(.006,.0015,fw),hollow=clamp(1.15*(1.-R.ao)+.55*(1.-pAO)-.16,0.,.75);
+float cover=.62*(broad(q*.19)-.5)+.34*(broad(q*.83+3.1)-.5)+.34*(broad(q*3.1+1.7)-.5)+.36*(broad(q*8.3+5.2)-.5)*smoothstep(.03,.008,fw)+.34*(broad(q*23.+2.9)-.5)*near+.16*(.5-R.h)+.95*hollow-.42*bend+.46*hi+.30*(vCut.z>.001?fract(vCut.z*11.3)-.5:0.)-.30,
+crack=near*smoothstep(.010,.004,abs(broad(q*5.3+9.1)-.5)*.35)*smoothstep(.20,.05,cover),paint=smoothstep(-.012-3.*fw,.012+3.*fw,cover)*(1.-.8*crack)*(gN.y>.6?.25:gN.y<-.6?.5:1.); // paint goes in flakes: first from edges and from where hands and shoulders pass, last from hollows, folds and the ground of the carving; no two pillars have kept the same share of it, and overhead it is quieter
+A=mix(A,vec3(.355,.180,.066)*(.72+.56*R.h),.5*paint);
+float sill=vW.y-4.69;if(abs(sill)<.14&&(vCut.x<-.5||vCut.x>22.5)&&abs(gN.z)>.9&&abs(abs(vW.z-(${f(NAVE.zc)}))-${f(NAVE.half)})<.05){ // drawn, after no one pattern: under the string course of the aisles, where nothing touches the wall, a trace of a painted creeper between two lines
+float a=vW.x/.44*6.28318,wave=abs(sill-.05*sin(a))-.006,half_=floor(a/3.14159)+.5,leaf_=length(vec2((a-half_*3.14159)*.07,sill+.022*(fract(half_*.5+.25)<.5?1.:-1.)))-.026,line_=abs(abs(sill)-.105)-.006,ink=min(min(wave,leaf_),line_);
+float left=smoothstep(.50,.60,broad(vec2(vW.x*.13+7.3,vW.z))*.8+.35*broad(q*1.7)-.30*(R.h-.5)-.06);A=mix(A,vec3(.215,.058,.032)*(.7+.6*R.h),.5*left*smoothstep(fw,-fw,ink));}
+vec3 worn=mix(vec3(1.),vec3(.52,.47,.43),gN.y<.75?smoothstep(1.5,.2,vW.y+.9*broad(q*.4)-.45)*(.55+.45*R.h):0.),smoke=mix(vec3(1.),vec3(.50,.44,.38),smoothstep(5.,11.5,vW.y+2.8*broad(q*.13)-1.4)*(.75+.25*max(0.,-gN.y)));A*=worn*worn*smoke*smoke;}
 #endif
 if((M==3||M==8)&&fw<.0011){vec4 c=crystal(vW);float k=smoothstep(.0011,.0004,fw)*(1.-gem);A*=1.+.075*k*c.w;R.nd+=c.xyz*.22*k;}
 // the great panels, each after one sculpture (scripts/world/reliefs.py): the mesh gives the masses, the sheet the chisel's last inch. Seven stand on the gallery's inner wall and nine on its outer (PANELS)
