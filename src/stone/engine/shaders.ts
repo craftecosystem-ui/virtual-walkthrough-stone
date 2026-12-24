@@ -183,9 +183,9 @@ float raked(vec3 n,vec3 l){return smoothstep(0.,.14,dot(n,l));}
 #define raked(n,l) 1.
 #endif
 void main(){int M=vM;float gilt=0.;gX=dFdx(vW);gY=dFdy(vW);float fw=max(length(gX),length(gY));
-// The back of the mountain's skin (engine.ts, addChunk). Through a joint one meets it from within: there it stays dark, and as much darker as the hour is, or an eye opened wide
-// for the night would see a pale line. Out on the rock a thin flake can show its back by accident: that is stone like its front, in the shade
-vec3 within=vec3(.010,.006,.004)*min(1.,dot(uSky,vec3(.3,.55,.15))*${f(1 / (0.3 * skies.day.sky[0]! + 0.55 * skies.day.sky[1]! + 0.15 * skies.day.sky[2]!))});bool back=!gl_FrontFacing;if(back&&uOnRock<.01){o=vec4(within,1.);return;}
+// The back of the mountain's skin (engine.ts, addChunk). Through a joint one meets it from within: there it is darker than any dark corner, and as much darker again as the hour is,
+// or a hair of a joint under a ceiling is a row of bright dots to an eye opened wide. Out on the rock a thin flake can show its back by accident: that is stone like its front, in the shade
+vec3 within=vec3(.0004,.00024,.00016)*min(1.,dot(uSky,vec3(.3,.55,.15))*${f(1 / (0.3 * skies.day.sky[0]! + 0.55 * skies.day.sky[1]! + 0.15 * skies.day.sky[2]!))});bool back=!gl_FrontFacing;if(back&&uOnRock<.01){o=vec4(within,1.);return;}
 // in a room lit point by point the light comes from its map, with the side it leans from; everywhere else from the stone's corners
 const bool mapped=MAPPED==1,sheets=SHEETS==1;bool unlaid=true;vec2 cp=vW.xz-vec2(${C2.map(f).join()});float cr=length(cp),az=degrees(atan(cp.x,-cp.y)),star=length(vW.xz-vec2(${f(STAR.x)},${f(STAR.zc)}));bool reliefs=cr>${f(FRIEZE.r0 - 0.7)}&&cr<${f(FRIEZE.r1 + 0.7)}&&az>${f(FRIEZE.a0)}&&az<${f(FRIEZE.a1)};float pAO=vAO;vec4 pL=vL,pT=vT,lean=vec4(0.);vec3 gT=vec3(1.,0.,0.),gB=vec3(0.,1.,0.);
 #if MAPPED
