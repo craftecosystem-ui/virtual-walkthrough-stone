@@ -8,6 +8,12 @@ import type { Sight } from './sight'
 
 /** Metres from the eye beyond which no work is drawn. */
 export const SIGHT = 95
+/** Metres within which a work has to stand before a picture may be shown; those from there to SIGHT come in later, out of nothing within FADE milliseconds. */
+export const DUE = 45, FADE = 700
+/** Whether a work's far copy may be on the graphics chip at all: `rooms` whose works are wanted here, none for all of them. */
+export const allowed = (zone: string, metres: number, rooms?: ReadonlySet<string>) => !rooms || (rooms.has(zone) && metres < SIGHT + 25)
+/** Whether the picture waits for it. Whatever is waited for must be allowed, or the dark never ends. */
+export const due = (zone: string, metres: number, sees: readonly string[], rooms?: ReadonlySet<string>) => metres < DUE && sees.includes(zone) && allowed(zone, metres, rooms)
 /** The names of a room's first and second step. */
 export const stands = (id: ZoneId) => `${id}:`
 export const works = (id: ZoneId) => `${id}~`

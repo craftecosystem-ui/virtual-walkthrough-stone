@@ -6,12 +6,12 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { ahead, held, ONWARD, rings, shown as about, SIGHT, stands, works as shown } from '../../src/stone/engine/ahead.ts'
+import { ahead, DUE, held, ONWARD, rings, shown as about, stands, works as shown } from '../../src/stone/engine/ahead.ts'
 import { Rooms } from '../../src/stone/engine/rooms.ts'
 import * as P from '../../src/stone/world/plan.ts'
 import { PIECES } from '../../src/stone/world/collection.ts'
 import { lists, PUBLIC, sum, table, weight } from '../world/fetched.mjs'
-/** Where the works stand: one is drawn, and waited for, within SIGHT of the eye (engine.bare). */
+/** Where the works stand: one is drawn, and waited for, within DUE of the eye (engine.bare). */
 const stand = new Map(); for (const p of PIECES) { const s = P.SLOT_BY_ID[p.slot], f = p.model + '.far.glb'; if (s) stand.set(f, [...(stand.get(f) ?? []), [s.x, s.z]]) }
 /** Reached by stairs alone, which the plan's doors do not know; what stands there is seen from the Court and is here before the doors open. */
 const UP = ['upper', 'rim'], RUN = 5.9, STEP = 0.05, turn = () => new Promise((r) => setImmediate(r))
@@ -46,7 +46,7 @@ export async function walks(l, mbit, wait, sight = table(), kind = 'run') { cons
       if (t < wait) continue
       if (t < wait + (w.after ?? 0)) continue; early = false
       const { z, u, e } = spot(), round = sight?.around(...e, 4), shows = (q) => { const b = box[q]; if (q === z || !b || kind !== 'run') return true; const x = Math.max(b[0], Math.min(b[2], e[0])), y = Math.max(b[1], Math.min(b[3], e[1])); if (Math.hypot(x - e[0], y - e[1]) < 0.5) return true; return [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]], [x, y]].some(([X, Y]) => { const d = [X - e[0], Y - e[1]], n = Math.hypot(...d); return (d[0] * u[0] + d[1] * u[1]) / n > 0.57 }) }
-      const short = (round ? P.ZONES.map((q) => q.id).filter((q) => q === z || round.has(q)) : P.SEES[z]).filter(shows).filter((q) => [...(first[q] ?? []), ...(works[q] ?? [])].some((f) => !had.has(f) && !(stand.get(f)?.every(([a, b]) => Math.hypot(a - e[0], b - e[1]) > SIGHT)))); if (short.length) { dark += STEP; const n = spots.at(-1); if (n && n.m === here.m) n.s += STEP; else spots.push({ m: here.m, s: STEP, z, for: short.join(' ') }); for (const q of short) if (!where.includes(q)) where += ' ' + q } else { if (!w.len) break; here.m += fast * STEP }
+      const short = (round ? P.ZONES.map((q) => q.id).filter((q) => q === z || round.has(q)) : P.SEES[z]).filter(shows).filter((q) => [...(first[q] ?? []), ...(works[q] ?? [])].some((f) => !had.has(f) && !(stand.get(f)?.every(([a, b]) => Math.hypot(a - e[0], b - e[1]) > DUE)))); if (short.length) { dark += STEP; const n = spots.at(-1); if (n && n.m === here.m) n.s += STEP; else spots.push({ m: here.m, s: STEP, z, for: short.join(' ') }); for (const q of short) if (!where.includes(q)) where += ' ' + q } else { if (!w.len) break; here.m += fast * STEP }
     }
     r.stop(); out.push({ goal, len: w.len, dark: dark < STEP / 2 ? 0 : dark, where, after: w.after, spots }) }
   return out.sort((a, b) => b.dark - a.dark)

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ahead, rings, shown, stands } from '../../src/stone/engine/ahead'
-import { SEES, ZONES } from '../../src/stone/world/plan'
+import { ahead, allowed, DUE, due, rings, shown, SIGHT, stands } from '../../src/stone/engine/ahead'
+import { PIECES } from '../../src/stone/world/collection'
+import { SEES, SLOT_BY_ID, ZONES } from '../../src/stone/world/plan'
 
 const rank = (id: string, m = 50) => ahead(id, rings(undefined, 0, 0, 'cleft', SEES), () => m)
 test('every room is to stand before the fine points of any are fetched, and the visitor’s own is never let go of', () => {
@@ -14,4 +15,13 @@ test('what is seen from here comes first, then what will be seen from there, the
 test('with a table of what is seen from where, the rooms follow it and not the plan’s list', () => {
   const table = { around: (_x: number, _z: number, m: number) => new Set(m < 10 ? ['cleft', 'moon'] : ['cleft', 'moon', 'star']) } as never, ring = rings(table, 0, 0, 'cleft', SEES)
   assert.deepEqual(['cleft', 'moon', 'star', 'court'].map((z) => ring(z as never)), [0, 1, 2, 3]); assert.deepEqual(shown(table, ZONES.find((z) => z.id === 'cleft')!, 5, SEES).sort(), ['cleft', 'moon'])
+})
+
+test('wherever one is set down, the picture waits only for works that may be fetched from there', () => {
+  let waited = 0
+  for (const z of ZONES) for (const rooms of [undefined, new Set<string>(SEES[z.id]), new Set<string>([z.id]), new Set<string>()]) for (const p of PIECES) {
+    const s = SLOT_BY_ID[p.slot]; if (!s) continue
+    const d = Math.hypot(s.x - z.arrive[0], s.z - z.arrive[1]); if (due(s.zone, d, ZONES.map((q) => q.id), rooms)) { waited++; assert.ok(allowed(s.zone, d, rooms), `${p.id} is waited for in ${z.id}, ${d.toFixed(0)} m away, and never fetched`) }
+  }
+  assert.ok(waited > 100); assert.ok(DUE < SIGHT)
 })
