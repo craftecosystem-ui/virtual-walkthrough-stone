@@ -13,9 +13,14 @@ import { plucked, SURPLUS } from './pluck.mjs'
 import { tucked, TUCKS } from './tuck.mjs'
 import { met, MEETS } from './meet.mjs'
 import { sided } from './sides.mjs'
+import { DOMES, rounded } from './round.mjs'
 
 await MeshoptDecoder.ready; await MeshoptEncoder.ready
 const dir = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, '../../public/world')), MAN = path.join(dir, 'manifest.json'), man = JSON.parse(fs.readFileSync(MAN, 'utf8')), sum = [0, 0, 0, 0], sha = (b) => createHash('sha1').update(b).digest('hex').slice(0, 8)
+/** The kiosks' domes on the curve their rings mean (round.mjs), before the walls are cut into patches: those of a file that is cut already are cut anew. A room whose light lies in a file of its own stays as it is. */
+const curved = (k, c, file) => { const domes = DOMES.filter((d) => d.chunk === k); if (!domes.length) return file; if (c.corners) { console.log(`LEFT OUT, ${k}: its domes, for the light of its corners lies apart already`); return file }
+  const r = rounded(file, c, domes); if (!r.split) return file; Object.assign(c, { verts: r.verts, indices: r.indices, ...(r.cells ? { cells: r.cells } : {}) }); if (c.patches) delete c.patches; console.log(`${k}: ${r.found} domes of kiosks rounded, ${r.split} faces divided, ${r.more} more than before`); return r.file }
+{ const c = man.chunks.terrain, f = path.join(dir, c.file), old = fs.readFileSync(f), now = curved('terrain', c, old); if (now !== old) { fs.unlinkSync(f); let r = now; if (c.cells) { const q = patched(now, c, SKIN); c.patches = q.patches; r = q.file } c.file = `terrain.${sha(r)}.glb`; fs.writeFileSync(path.join(dir, c.file), r) } }
 { const c = man.chunks.terrain; if (!c.cells) { const f = path.join(dir, c.file), r = patched(fs.readFileSync(f), { ...c, cells: [[0, c.indices]] }, SKIN); Object.assign(c, { cells: [[0, c.indices]], patches: r.patches }); fs.unlinkSync(f); c.file = `terrain.${sha(r.file)}.glb`; fs.writeFileSync(path.join(dir, c.file), r.file); console.log(`the mountain's skin: ${r.patches[0][0].length} patches`) } }
 /** Without the surplus faces, and the coarser ones with their front outside: see pluck.mjs. Lengths stay, so blocks and patches stay valid. */
 const clean = (k, c, file) => { const rules = SURPLUS.filter((r) => r.chunk === k), r = plucked(file, c, rules), most = rules.reduce((n, q) => n + q.most, 0); if (r.sum[0] > most) throw new Error(`${k}: ${r.sum[0]} faces would go, and no more than ${most} are surplus`)
@@ -24,6 +29,7 @@ for (const k of ['terrain', 'land']) { const c = man.chunks[k]; if (!c) continue
 for (const [k, c] of Object.entries(man.chunks)) { const room = man.rooms[k === 'pillars' ? 'hall' : k.replace('+', '')]; if (!room) continue
   let now = fs.readFileSync(path.join(dir, c.file)); const was = now.length, turn = sided(now)
   if (turn.other) throw new Error(`${k}: ${turn.other} faces of two stones`); if (turn.both) { now = turn.file; c.verts = turn.verts; console.log(`${k}: ${turn.both} faces stood where both sides of the carving meet; ${turn.twice} corners given for each side; of ${turn.sure} others that can be told, ${turn.against} say another side than the stone`) }
+  now = curved(k, c, now)
   if (c.cells && !c.patches) { const r = patched(now, c); now = r.file; c.patches = r.patches; sum[3] += r.patches.reduce((n, p) => n + p[0].length, 0) }
   now = clean(k, c, now); const still = now
   for (const q of TUCKS.filter((q) => q.chunk === k)) { const r = tucked(now, c, q); now = r.file; if (r.left) console.log(`LEFT OUT, ${q.what}: ${r.left} corners instead of at most ${q.most}`); if (r.up) console.log(`${k}: ${r.up} corners of the walls moved a hair into ${q.what}`) }
