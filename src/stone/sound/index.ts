@@ -237,7 +237,7 @@ export class Soundscape {
   }
   private carry(q: { g: GainNode; f: BiquadFilterNode; e: GainNode; p: PannerNode; loud: number; yaw: number; wide: number }, l: Listener, room: RoomId, tau: number) {
     const [part, hertz] = through(room), t = this.ctx!.currentTime, a = q.loud * part * (l.told || this.spoken ? HUSH : 1), d = 1.4 - 0.7 * q.wide // the farther, the wider it lies along the sky
-    q.g.gain.setTargetAtTime(a, t, tau); q.e.gain.setTargetAtTime(a * (part === 1 ? 0.35 : 0.2), t, tau); q.f.frequency.setTargetAtTime(hertz, t, tau); this.place(q.p, [l.x + Math.sin(q.yaw) * d, l.y + 0.4 * d, l.z - Math.cos(q.yaw) * d], l, tau)
+    q.g.gain.setTargetAtTime(a, t, tau); q.e.gain.setTargetAtTime(a * (part >= 1 ? 0.35 : 0.2), t, tau); q.f.frequency.setTargetAtTime(hertz, t, tau); this.place(q.p, [l.x + Math.sin(q.yaw) * d, l.y + 0.4 * d, l.z - Math.cos(q.yaw) * d], l, tau)
   }
   /** Silent voices are unplugged, so they cost nothing. */
   private wire(q: Live, on: boolean) { q.on = on; if (on) { q.src.connect(q.shelf); q.pan.connect(this.dry); q.send.connect(this.sendBus) } else { q.src.disconnect(); q.pan.disconnect(); q.send.disconnect() } }
