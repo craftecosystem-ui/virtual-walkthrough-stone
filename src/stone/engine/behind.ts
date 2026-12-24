@@ -52,7 +52,7 @@ export function nearest({ g, lo, ext }: Own, [x, y, z]: number[], way: number[],
  * And the upright edges of the narrow chains beside the niches, where many short stones meet one tall one: a band stands behind each, three centimetres wider to either side.
  */
 function* slabsBehind({ g, lo, ext }: Own): Finding {
-  const FROM = 6.075, TO = 6.925, TOP = 7.6, BACK = 0.01 /* the shading of the corners (post.ts) sees no step under twelve millimetres: further back, each joint would get a dark smudge that comes and goes */, I = g.index!.array, P = g.getAttribute('position'), N = g.getAttribute('normal'), of = new Map<number, number>(), corners: Corner[] = [], index: number[] = [], up = (i: number) => lo[1]! + P.getY(i) * ext
+  const FROM = 6.075, TO = 6.925, TOP = 7.6, BACK = 0.01, I = g.index!.array, P = g.getAttribute('position'), N = g.getAttribute('normal'), of = new Map<number, number>(), corners: Corner[] = [], index: number[] = [], up = (i: number) => lo[1]! + P.getY(i) * ext
   // of its half a million corners few lie so high: they are told by their bare numbers, as the file has them
   const A = P.array as Uint16Array, bare = P as unknown as THREE.InterleavedBufferAttribute, stride = bare.isInterleavedBufferAttribute ? bare.data.stride : 3, first = (bare.isInterleavedBufferAttribute ? bare.offset : 0) + 1, one = P.normalized ? THREE.MathUtils.normalize(1, A) : 1
   const low = ((FROM - lo[1]!) / ext) * one, high = ((TOP - lo[1]!) / ext) * one, near = new Uint8Array(P.count); for (let i = 0, k = first; i < near.length; i++, k += stride) { if (A[k]! >= low && A[k]! <= high) near[i] = 1; if (i % 3e4 === 29999) yield }
@@ -86,6 +86,8 @@ function* slabsBehind({ g, lo, ext }: Own): Finding {
   return { corners, index }
 }
 
+/** Rooms where that stone only stands behind hairs. It is drawn last and leaves no depth: the shading of the corners (post.ts), which reads the depth, would else lay a smudge round each joint that comes and goes. */
+const HAIRS = new Set(['marble'])
 /** What each room gets besides. */
 const EXTRA: Partial<Record<string, (own: Own) => Finding>> = { marble: slabsBehind }
-export function* extra(zone: string, own: Own): Generator<undefined, ReturnType<typeof laid> | null> { const s = EXTRA[zone] ? yield* EXTRA[zone](own) : null; return s?.index.length ? laid(own, s) : null }
+export function* extra(zone: string, own: Own): Generator<undefined, ReturnType<typeof laid> | null> { const s = EXTRA[zone] ? yield* EXTRA[zone](own) : null; if (!s?.index.length) return null; const l = laid(own, s); l.geometry.userData.hair = HAIRS.has(zone); return l }

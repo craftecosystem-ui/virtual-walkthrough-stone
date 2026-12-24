@@ -359,7 +359,7 @@ export class Engine {
     // the first pass lies a hair behind the picture's own: two programs may work out one place with another last digit (Apple's chips did, on the Nave's great floor stones), and stone that is
     // found behind itself is not drawn at all, but leaves black blocks. The picture writes the true depth over it
     const far = raw(S.FIRST_VS, S.FIRST_FS, { ...u, ...more }, { colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }), lit = mat({ ...u, ...more })
-    for (const c of walls) for (const m of c.mesh.children) { const x = new THREE.Mesh((m as THREE.Mesh).geometry, far); x.matrixAutoUpdate = false; x.matrix.copy(m.matrixWorld); x.renderOrder = -5; x.frustumCulled = m.frustumCulled; m.userData.first = x; if (m.userData.patches) stroked(x, m.userData.patches, m as Strokes); l.first.add(x) }
+    for (const c of walls) for (const m of c.mesh.children) { if ((m as THREE.Mesh).geometry.userData.hair) continue; const x = new THREE.Mesh((m as THREE.Mesh).geometry, far); x.matrixAutoUpdate = false; x.matrix.copy(m.matrixWorld); x.renderOrder = -5; x.frustumCulled = m.frustumCulled; m.userData.first = x; if (m.userData.patches) stroked(x, m.userData.patches, m as Strokes); l.first.add(x) }
     // the walls' own program is ready before they change over: a room with no pillars would else have the page wait for it
     const trial = new THREE.Group(); { const w = walls[0]?.mesh.children[0] as THREE.Mesh | undefined; if (w) { const t = new THREE.Mesh(w.geometry, lit); if (w.userData.patches) stroked(t, w.userData.patches); trial.add(t) } }
     await Promise.all([l.group, l.first, trial].map((g) => this.gl.compileAsync(g, this.camera))).catch(() => {}); if (this.dead) return
@@ -457,7 +457,8 @@ export class Engine {
     // drawn from the same lists of faces as the room itself, which so lie on the chip once
     const cast = raw(S.DEPTH_VS, S.DEPTH_FS, { uLo: sunk, uExt: u.uExt, uVP: { value: null } }, { side: THREE.DoubleSide }), depth = zone === 'land' ? null : Object.assign(new THREE.Group(), { material: cast })
     if (depth) for (const c of mesh.children) { const x = new THREE.Mesh((c.userData.all as THREE.BufferGeometry[] | undefined)?.[0] ?? (c as THREE.Mesh).geometry, cast); x.frustumCulled = false; depth.add(x) }
-    { const more = yield* extra(zone, { g, lo: m.lo, ext: m.ext }); if (more) { const c = new THREE.Mesh(more.geometry, mat); c.name = 'behind'; c.position.copy(more.at); c.updateMatrixWorld(); c.matrixAutoUpdate = false; mesh.add(c) } } // stone behind joints that stand open: it casts nothing
+    { const more = yield* extra(zone, { g, lo: m.lo, ext: m.ext }); if (more) { const c = new THREE.Mesh(more.geometry, mat); c.name = 'behind'; c.position.copy(more.at); c.updateMatrixWorld(); c.matrixAutoUpdate = false; mesh.add(c)
+      if (more.geometry.userData.hair) { c.renderOrder = 6 /* after the sky, over which it goes */; c.onBeforeRender = (_r, _s, _c, _g, m) => { m.depthWrite = false }; c.onAfterRender = (_r, _s, _c, _g, m) => { m.depthWrite = true } } } } // stone behind joints that stand open: it casts nothing
     return { zone, mesh, depth, source: g }
   }
 
