@@ -60,7 +60,7 @@ export class Body {
   private near = new V()
   private aim = new V()
   private tug = 0
-  private trial: { b: Body; k: number; i: number } | null = null
+  private trial: { b: Body; o: THREE.Vector3; k: number; i: number } | null = null
   private only = false
   private t: Touch[] = []
   private n = new V()
@@ -84,18 +84,19 @@ export class Body {
     this.guard(dt); if (!this.only) this.caught(dt, a)
   }
   /**
-   * Caught between rocks: who has wanted to go for a second and is still on the spot is tried out in secret, by a body like theirs, eight ways round, with a jump and without. A wall in front of
-   * one is no trap: the way back is tried first. Where no way leads out they are set down on the last firm floor they came from.
+   * Caught between rocks: who has wanted to go for three seconds and is still on the spot is tried out in secret, by a body like theirs, sixteen ways round, with a jump and without, each for long
+   * enough to get round a rock. Who leans into a corner to look at the carving is in no trap: one way out is enough, and the way back is tried first. Only where none leads out are they set
+   * down on the last firm floor they came from.
    */
   private caught(dt: number, a: Ask) {
-    const { p } = this; if (this.climb >= 0 || this.wet === 'swim' || this.wet === 'under' || p.distanceToSquared(this.near) > 0.64) { this.near.copy(p); this.tug = 0; this.trial = null; return }
-    if (Math.hypot(a.x, a.z) > 0.5) this.tug += dt; if (this.tug < 1) return
-    const t = (this.trial ??= { b: new Body(this.c), k: 0, i: 0 }), b = t.b, back = Math.atan2(-a.x, -a.z); b.only = true
-    for (let n = 0; n < 8; n++) {
-      if (!t.i) { b.place(p.x, p.y, p.z); b.p.copy(p); b.onFloor = this.onFloor; b.lost = 0 }
-      const w = (t.k ? 0 : back) + t.k * 0.7854; b.step(1 / 30, { x: Math.sin(w), z: Math.cos(w), run: false, jump: t.k < 8 && t.i % 24 < 6, down: false, pitch: 0 }); t.i++
-      if (!b.lost && (Math.hypot(b.p.x - p.x, b.p.z - p.z) > 1 || (b.onFloor && b.p.distanceToSquared(p) > 1.44))) { this.tug = 0; this.trial = null; return }
-      if (b.lost || t.i >= 36) { t.i = 0; if (++t.k >= 17) { this.trial = null; this.tug = 0; const s = this.spots, q = s.filter((o) => o.distanceTo(p) > 1.5).pop(); if (q) { const rest = s.slice(0, s.indexOf(q) + 1); this.freed++; this.place(q.x, q.y, q.z); this.spots = rest; this.near.copy(this.p) } return } }
+    const { p } = this; if (this.climb >= 0 || this.wet === 'swim' || this.wet === 'under' || p.distanceToSquared(this.near) > 1.44) { this.near.copy(p); this.tug = 0; this.trial = null; return }
+    if (Math.hypot(a.x, a.z) <= 0.5) { this.tug = Math.max(0, this.tug - dt); return } this.tug += dt; if (this.tug < 3) return
+    const t = (this.trial ??= { b: new Body(this.c), o: p.clone(), k: 0, i: 0 }), { b, o } = t, back = Math.atan2(-a.x, -a.z); b.only = true
+    for (let n = Math.min(16, Math.ceil(dt * 480)); n > 0; n--) {
+      if (!t.i) { b.place(o.x, o.y, o.z); b.p.copy(o); b.onFloor = this.onFloor; b.lost = 0 }
+      const w = (t.k ? 0 : back) + t.k * 0.3927; b.step(1 / 30, { x: Math.sin(w), z: Math.cos(w), run: false, jump: t.k < 16 && t.i % 24 < 6, down: false, pitch: 0 }); t.i++
+      if (!b.lost && (Math.hypot(b.p.x - o.x, b.p.z - o.z) > 1.6 || (b.onFloor && b.p.distanceToSquared(o) > 2.56))) { this.tug = 0; this.trial = null; return }
+      if (b.lost || t.i >= 75) { t.i = 0; if (++t.k >= 33) { this.trial = null; this.tug = 0; const s = this.spots, q = s.filter((m) => m.distanceTo(o) > 1.5).pop(); if (q) { const rest = s.slice(0, s.indexOf(q) + 1); this.freed++; this.place(q.x, q.y, q.z); this.spots = rest; this.near.copy(this.p) } return } }
     }
   }
 
