@@ -210,6 +210,8 @@ function street(c) {
     }
     const [s0, s1] = dir < 0 ? [slot[0], slot[1] - 0.03] : [slot[0] + 0.03, slot[1]] // a little before the crossing's own wall, or that one's back would show
     shaft(c, [[s0, -slot[2]], [s1, -slot[2]], [s1, slot[2]], [s0, slot[2]]], (x, z) => P.marketTop(x, z) + 0.04 /* behind the leaning side of the frame, above its worn edge */, H, sandstone)
+    // the lowest hand's breadths of the shaft once more, from outside: whoever looks up over the frame's edge from the side meets stone there and not the sky
+    { const q = [[s0, -slot[2]], [s0, slot[2]], [s1, slot[2]], [s1, -slot[2]]], e = 0.004, m = [(s0 + s1) / 2, 0], o = q.map(([x, z]) => [x + Math.sign(x - m[0]) * e, z + Math.sign(z) * e]); for (const [i, a] of o.entries()) { const b = o[(i + 1) % 4], l = Math.hypot(b[0] - a[0], b[1] - a[1]); c.patch((u, v) => { const x = a[0] + (b[0] - a[0]) * u, z = a[1] + (b[1] - a[1]) * u; return [x, P.marketTop(x, z) + 0.54 * v, z] }, Math.max(1, Math.round(l / 0.6)), 1, sandstone, { normal: () => [-(b[1] - a[1]) / l, 0, (b[0] - a[0]) / l] }) } }
     kerb(c, [[slot[0], -slot[2]], [slot[1], -slot[2]], [slot[1], slot[2]], [slot[0], slot[2]]], H)
   }
   // from pillar to pillar
@@ -282,7 +284,9 @@ function passages(c) {
     // the frame on the gallery's side: the ring leaves it to us
     new Face(c, (a, b, d) => [from - d, b, a], { step: 0.9 }).sweep([[-dw, 0], [-dw, h], [dw, h], [dw, 0]], worn([[0, 0.045], [0.025, 0.055], [0.055, 0.055], [0.07, 0.03], [0.185, 0.03], [0.2, 0.055], [0.225, 0.055], [0.24, -0.06]], 0.012), { cut: { band: 'creeper', from: 0.075, to: 0.18 } }) }
   { const [m, w, g] = DOOR, tan = Math.tan((P.MARBLE.a0 - S.bazaar) * (Math.PI / 180)), end = (x) => x * tan - 0.025; c.patch((u, v) => { const x = m - w + 2 * w * u; return [x, 0, W - 0.01 + (end(x) + 0.035 - W) * (1 - v)] }, 3, 10, paving, { normal: () => [0, 1, 0] })
-    const n = w - 0.012, far = (x) => end(x) + 0.04 /* a finger narrower than the frame of the White Gallery and a little into it: no slit stays open between them */; lined(c, [[m - n, W + 0.02], [m - n, far(m - n)], [m + n, far(m + n)], [m + n, W + 0.02]], g - 0.006, 9) }
+    const n = w - 0.012, far = (x) => end(x) + 0.04 /* a finger narrower than the frame of the White Gallery and a little into it: no slit stays open between them */; lined(c, [[m - n, W + 0.02], [m - n, far(m - n)], [m + n, far(m + n)], [m + n, W + 0.02]], g - 0.006, 9)
+    // behind the edge of the hall's own wall the rock goes on, or one would look between that wall and the way's sides into the Lotus Court's rock
+    const z = W + 0.024 /* a little behind their beginning */, k = 0.2, piece = (x0, x1, y0, y1) => c.patch((u, v) => [x0 + (x1 - x0) * u, y0 + (y1 - y0) * v, z], 1, 1, sandstone, { normal: () => [0, 0, -1] }); piece(m - n - k, m - n, -0.05, g + k); piece(m + n, m + n + k, -0.05, g + k); piece(m - n, m + n, g - 0.006, g + k) }
 }
 /** A panel of flowers let into a wall. */
 function reveal(f, b, s) {
