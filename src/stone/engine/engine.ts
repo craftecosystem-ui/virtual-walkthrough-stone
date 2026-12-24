@@ -793,14 +793,17 @@ export class Engine {
   private async rehearse(a: { x: number; z: number; zone: P.ZoneId; sees: P.ZoneId[] }) {
     const floors = P.floorsAt(a.x, a.z), y = floors.find((q) => P.zoneIn(a.x, q + P.EYE, a.z) === a.zone) ?? floors[0] ?? 0, cam = new THREE.PerspectiveCamera(95, 1, 0.05, 900), spot = new THREE.WebGLRenderTarget(16, 16)
     try {
-      cam.position.set(a.x, y + P.EYE, a.z); await this.gl.compileAsync(this.scene, cam)
-      for (const [dx, dz] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
-        await this.step(true); if (this.dead || this.shot || !this.aimed) return
-        cam.lookAt(a.x + dx, y + P.EYE, a.z + dz); cam.updateMatrixWorld(); const was: [THREE.Object3D, boolean][] = [], up = (o: THREE.Object3D) => { was.push([o, o.visible]); o.visible = true }
-        for (const c of this.chunks) if (a.sees.includes(roomOf(c.zone) as P.ZoneId) && !this.unlit(c)) up(c.mesh)
-        for (const l of this.lits.values()) if (l.ready && a.sees.includes(l.id as P.ZoneId)) up(l.group)
-        for (const q of this.placed.values()) if (q.far && a.sees.includes(q.slot.zone)) { up(q.root); if (!q.near?.visible && !q.full?.visible) up(q.far) }
-        try { this.gl.setRenderTarget(spot); this.gl.render(this.scene, cam) } finally { this.gl.setRenderTarget(null); for (const [o, v] of was) o.visible = v }
+      cam.position.set(a.x, y + P.EYE, a.z); cam.updateMatrixWorld(); await this.gl.compileAsync(this.scene, cam)
+      // one thing at a time, whole and wherever it lies, so that the picture somebody still looks at does not stand still for it
+      const up = (z: string) => a.sees.includes(z as P.ZoneId), all: THREE.Object3D[][] = [
+        ...this.chunks.filter((c) => up(roomOf(c.zone)) && !this.unlit(c)).flatMap((c) => c.mesh.children.map((o) => [c.mesh, o])),
+        ...[...this.lits.values()].filter((l) => l.ready && up(l.id)).flatMap((l) => l.group.children.map((o) => [l.group, o])),
+        ...[...this.placed.values()].filter((q) => q.far && up(q.slot.zone)).map((q) => [q.root, q.far!])]
+      for (const way of all) {
+        await this.step(); if (this.dead || this.shot || !this.aimed) return
+        const was: [THREE.Object3D, boolean, boolean][] = [], put = (o: THREE.Object3D, v: boolean) => { was.push([o, o.visible, o.frustumCulled]); o.visible = v }
+        for (const o of this.scene.children) put(o, o === way[0] || way[0].parent === o); for (const o of way[0].children) put(o, o === way[1]); put(way[0], true); way[1].traverse((o) => { put(o, o.visible || o === way[1]); o.frustumCulled = false })
+        try { this.gl.setRenderTarget(spot); this.gl.render(this.scene, cam) } finally { this.gl.setRenderTarget(null); for (const [o, v, f] of was.reverse()) { o.visible = v; o.frustumCulled = f } }
       }
     } catch (e) { console.warn('[stone] not rehearsed', e) } finally { spot.dispose() }
   }

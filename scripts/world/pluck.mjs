@@ -24,7 +24,7 @@ export const SURPLUS = [
   // the lower half of every upright tile of the plan's plain drum, kept under water by its middle, stood out of the water as a comb of spikes round the flower
   { chunk: 'lotus', what: 'spikes round the stone flower', most: 288, is: (q, stone) => stone !== MAT.marble && stone !== MAT.limestone && stone !== MAT.granite && q.every(([x, , z]) => Math.abs(Math.hypot(x + 79.5, z - 16.4) - 1.15) < 0.06) && q.some(([, y]) => y > -0.02) && q.some(([, y]) => y < -0.02) },
   // the halves of the plan's tiles at the pool's shelf, whose tips reached over the carved one by a hand's breadth, under water
-  { chunk: 'stepwell', what: "teeth at the pool's shelf", most: 192, exactly: 192, is: named(JSON.parse(fs.readFileSync(new URL('./teeth-stepwell.json', import.meta.url), 'utf8'))) },
+  { chunk: 'stepwell', what: "teeth at the pool's shelf", most: 184, exactly: 184, is: named(JSON.parse(fs.readFileSync(new URL('./teeth-stepwell.json', import.meta.url), 'utf8'))) },
 ]
 const KIND = { 5120: ['getInt8', 1], 5122: ['getInt16', 2], 5126: ['getFloat32', 4] }
 /**

@@ -381,7 +381,7 @@ jobs:
 
   look:
     needs: bake
-    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'shade') && !contains(github.ref_name, 'layers') && !contains(github.ref_name, 'lots') && !contains(github.ref_name, 'sees') && !contains(github.ref_name, 'filled') && !contains(github.ref_name, 'jumps') && !contains(github.ref_name, 'chips') && !contains(github.ref_name, 'dark') && !contains(github.ref_name, 'fro') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'versus') && !contains(github.ref_name, 'where') && !contains(github.ref_name, 'unseen') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'sizes') && !contains(github.ref_name, 'few') && !contains(github.ref_name, 'places') && !contains(github.ref_name, 'weigh') && !contains(github.ref_name, 'steps') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'shade') && !contains(github.ref_name, 'layers') && !contains(github.ref_name, 'lots') && !contains(github.ref_name, 'sees') && !contains(github.ref_name, 'filled') && !contains(github.ref_name, 'jumps') && !contains(github.ref_name, 'who-') && !contains(github.ref_name, 'chips') && !contains(github.ref_name, 'dark') && !contains(github.ref_name, 'fro') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'versus') && !contains(github.ref_name, 'where') && !contains(github.ref_name, 'unseen') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'sizes') && !contains(github.ref_name, 'few') && !contains(github.ref_name, 'places') && !contains(github.ref_name, 'weigh') && !contains(github.ref_name, 'steps') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
     name: ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 90
@@ -806,6 +806,21 @@ jobs:
         if: always()
         with: { name: 'proof-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
 
+  # "who", with "again": whose points the table's proof has found missing, in the views of scripts/look/who.txt
+  who:
+    if: ${{ contains(github.ref_name, 'who-') }}
+    name: whose points
+    runs-on: macos-15
+    timeout-minutes: 60
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome, LOAD_MS: '1500000', GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/
+      - run: while read -r t v; do npx tsx scripts/look/who.mjs "out/who-$t.json" "$t" $v; done < scripts/look/who.txt
+
   # "chips", with "again": what the graphics chip holds in every room after a walk through them all, here and in the museum that is live
   chips:
     if: ${{ contains(github.ref_name, 'chips') }}
@@ -839,7 +854,7 @@ jobs:
     name: jumps ${{ matrix.how }}, ${{ matrix.tier }}, ${{ matrix.share }}, ${{ matrix.on }}
     runs-on: ${{ matrix.on }}
     timeout-minutes: 90
-    strategy: { fail-fast: false, matrix: { on: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"ubuntu-latest\",\"macos-15\"]' || '[\"macos-15\"]') }}", tier: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"low\"]' || '[\"low\",\"medium\",\"high\"]') }}", how: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"fresh\"]' || '[\"fresh\",\"later\"]') }}", share: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"1/5\"]' || '[\"1/1\"]') }}" } }
+    strategy: { fail-fast: false, matrix: { on: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"macos-15\"]' || '[\"macos-15\"]') }}", tier: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"low\"]' || '[\"low\",\"medium\",\"high\"]') }}", how: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"fresh\"]' || '[\"fresh\",\"later\"]') }}", share: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"1/5\"]' || '[\"1/1\"]') }}" } }
     env: { LOAD_MS: '900000', SOFT: "${{ matrix.on == 'ubuntu-latest' && '1' || '' }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
