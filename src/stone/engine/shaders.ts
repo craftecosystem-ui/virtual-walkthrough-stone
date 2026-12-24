@@ -133,7 +133,7 @@ float broad(vec2 u){return textureLod(uRock,vec3(u,6.),0.).a;}
 /** One mountain, one stone: red-brown beds inside; outside what sun and rain made of them, paler and greyer on top, varnish running dark down the faces, sand where it is hollow. d: the grain of the scan about 1; st: how upright; r: how much of the old crust is left (scripts/world/kit/skin.mjs, rind). */
 vec3 crusted(vec3 inner,float d,float st,float r,float ao,vec2 wall){
 float band=broad(vec2(vW.y*.031,.5+vW.x*.00003)),b2=broad(vec2(vW.y*.0071,.2+vW.z*.00005));vec3 bed=mix(vec3(.265,.112,.060),vec3(.43,.215,.125),smoothstep(.35,.72,band))*(.74+.5*b2);
-float s=broad(vec2(wall.x*.047,wall.y*.004+.3)),s2=broad(vec2(wall.x*.19,wall.y*.009));bed=mix(bed,vec3(.070,.049,.044),smoothstep(.44,.70,s*.62+s2*.42)*.82);
+float s=broad(vec2(wall.x*.047,wall.y*.004+.3)),s2=broad(vec2(wall.x*.19,wall.y*.009));bed=mix(bed,vec3(.070,.049,.044),smoothstep(.44,.70,s*.62+s2*.42)*.82*smoothstep(.82,.48,abs(vN.y))*smoothstep(.36,.58,broad(vec2(wall.x*.011+.6,wall.y*.006)))); // only on what stands upright, and in some places more than in others
 float big=broad(vW.xz*.013+.13),sand=smoothstep(.46,.66,broad(vW.xz*.052)*.55+big*.3+(1.-ao)*.45);vec3 top=mix(mix(vec3(.272,.184,.136),vec3(.232,.136,.093),smoothstep(.40,.70,big)),vec3(.330,.200,.126),sand*.8);
 return mix(inner,mix(top,bed,st)*d,r);}
 /** White marble's veins, long, grey and mostly one way, coming and going: the line, and the shade it lies in. gap: metres between two, wide: how thick one is. */
@@ -186,7 +186,8 @@ bool land=!sheets&&(M==11||M==10),on;int oL=1;float oS=.31,oD=dist,ow=0.;on=fals
 if(land){ow=(.90-N.y)*3.4+(m1-.47)*2.3+(broad(vW.zx*.0023+.7)-.5)*1.3;on=ow>-.9;oL=0;oS=.15;oD=dist*.65;}
 else if(!sheets&&M==0){ow=smoothstep(LITE==1?.50:.42,LITE==1?.60:.66,m1*.7+m2*.35);on=ow>0.;}
 else if(M==1||M==7||M==6||M==12||M==2&&vW.z>${f(HALL.z0)}){ow=smoothstep(LITE==1?.57:.50,LITE==1?.67:.72,m1*.65+m2*.45+(1.-pAO)*.25);on=ow>0.;oL=M==6?6:1;oS=.37;}
-R=rockLod(vW,N,land?7:LAY[M],land?.5:K.x,land||K.w>.5,land||K.w>.5?dist:0.);Rock over=R;if(on)over=rockLod(vW,N,oL,oS,true,oD);
+bool flags=M==4&&(sheets||vW.y>30.);if(flags){K.x=.71;K.w=1.;} // slabs that are carved or laid one by one: the scan of a pavement has joints of its own, so they are cut from a stone without any, in the pavement's colour
+R=rockLod(vW,N,land?7:flags?2:LAY[M],land?.5:K.x,land||K.w>.5,land||K.w>.5?dist:0.);if(flags)R.c*=vec3(.616,1.,1.178);Rock over=R;if(on)over=rockLod(vW,N,oL,oS,true,oD);
 if(land){ // country rock: scree and desert floor where it lies flat, banded cliff where it stands
 float st=on?smoothstep(-.12,.18,ow+(over.h-R.h)*.9):0.,grain=mix(pow(dot(R.c,vec3(.3,.55,.15))/.222,.85),pow(dot(over.c,vec3(.3,.55,.15))/.118,.8),st);R=lerp(R,over,st);
 grain=clamp(grain,.35,1.9);A=crusted(vec3(.300,.136,.080)*grain*(.80+.42*m2),grain,st,smoothstep(.12,.88,vRind+(R.h-.5)*.45),pAO,wall);
