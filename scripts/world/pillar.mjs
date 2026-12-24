@@ -23,9 +23,9 @@ export const TILE = [[1.84, 2.6], [1.84, 2.6], [1.84, 2.6], [1.38, 2.3], [1.38, 
 // scroll.py: the White Gallery's fine creeper, two bands that go on one from the other
 TILE[37] = [0.5, 0.332, 'scroll.py']
 // figures.py: sixteen faces of couples and riders for the heads of the Nave's pillars. Their heights go by a scale of their own, and kit/round.mjs reads them
-for (const k of [38, 39, 40, 45]) TILE[k] = [3, 1024 / 495, 'figures.py']
+for (const k of [60, 61, 62, 45]) TILE[k] = [3, 1024 / 495, 'figures.py']
 // and seven figures as tall as a person, for the niches of its aisles
-for (const k of [41, 42]) TILE[k] = [3.2, (1.72 * 1024) / 990, 'figures.py']
+for (const k of [63, 64]) TILE[k] = [3.2, (1.72 * 1024) / 990, 'figures.py']
 // tales.py: the chief persons of the Nave's stories, laid out as on sheets 31 and 26; kit/tales.mjs reads their heights, which go by a scale of their own
 ;[[2, 2.95], [1.5, 1.4]].forEach((s, k) => { TILE[43 + k] = [...s, 'tales.py'] })
 /** In place of a sheet: a slab laid by itself, and the marks of the tools (shaders.ts says what the place on it means then). */
