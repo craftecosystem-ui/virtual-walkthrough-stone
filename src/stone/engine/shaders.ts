@@ -78,7 +78,7 @@ float ggx(vec3 n,vec3 v,vec3 l,float r){vec3 h=normalize(v+l);float a=r*r,a2=a*a
 /** How high over the well's water this stands, along a ragged line; far from the well, very high. */
 float tide(vec3 w){return length(w.xz-vec2(0.,${f(WELL.zc)}))<${f(WELL.half + 0.9)}?w.y-(${f(WELL.water)})+.13*sin(w.x*.8+1.7*sin(w.z*.31))+.07*sin(w.z*2.3+w.x*1.9):99.;}
 /** Drenched all the time by the great fall: the floor and the foot of the walls about its basin. */
-float splashed(vec3 w){return w.y<-.6||w.y>3.?0.:smoothstep(4.2,1.2,length(vec2(max(abs(w.x)-7.4,0.),w.z-(${f(FALL_FOOT)})))+.8*sin(w.x*1.9)*sin(w.z*1.3+w.x*.7))*smoothstep(3.,.9,w.y);}
+float splashed(vec3 w){return w.y<-.6||w.y>3.?0.:smoothstep(6.6,2.4,length(vec2(max(abs(w.x)-7.4,0.),w.z-(${f(FALL_FOOT)})))+.8*sin(w.x*1.9)*sin(w.z*1.3+w.x*.7))*smoothstep(3.,.9,w.y);}
 float wetness(vec3 w){float wl=tide(w);wl=max(smoothstep(1.05,.55,wl),.38*smoothstep(4.,1.3,wl));float a=smoothstep(15.,5.,length(vec2(max(abs(w.x)-${f(FALL.half)},0.),max(abs(w.z-(${f(FALL.z + 11)}))-11.,0.))));vec2 c=abs(vec2(w.x,w.z-(${f(MONO.z)})));float m=min(max(c.x,c.y),(c.x+c.y)*.70711),out_=abs(m-${f((MONO.moatIn + MONO.moatOut) / 2)})-${f((MONO.moatOut - MONO.moatIn) / 2)},rag=.30*sin(w.x*1.7+w.z*.9)+.22*sin(w.z*3.1-w.x*2.3)+.12*sin(w.x*7.3+w.z*5.9);return clamp(a+step(out_,.3)*smoothstep(.1,-.15,w.y)+.55*smoothstep(1.15+rag,.1,out_)*step(abs(w.y),.12)+wl,0.,1.);}
 `
 
@@ -509,7 +509,7 @@ o=vec4(c*a,a);}`
 export const SPLASH_VS = /* glsl */ `${HEAD}in vec3 position;in vec4 aB;in vec4 aR;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;uniform float uTime;uniform vec3 cameraPosition;out vec2 vU;out vec3 vW;flat out vec3 vK;
 float h1(float n){return fract(sin(n*12.9898)*43758.5453);}
 void main(){float t=uTime/aR.y+aR.x,n=floor(t),k=t-n,q=h1(n*1.7+aR.z*57.),H=aB.w*(.45+.95*q*q);vec3 p=aB.xyz+vec3((h1(n+aR.z*91.)-.5)*.7,0.,(h1(n*2.3+aR.z*13.)-.5)*.3);
-vec3 side=normalize(cross(vec3(0.,1.,0.),cameraPosition-p));vec2 c=vec2(position.x,position.y*.5+.5);vW=p+side*(c.x*H*.75+aR.w*c.y*H*.5)+vec3(0.,c.y*H*1.05-.05,0.);vU=c;vK=vec3(k,n*3.1+aR.z*37.,H);gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`
+vec3 side=normalize(cross(vec3(0.,1.,0.),cameraPosition-p));vec2 c=vec2(position.x,position.y*.5+.5);vW=p+side*(c.x*H*.75+aR.w*c.y*c.y*H*.32)+vec3(0.,c.y*H*1.05-.05,0.);vU=c;vK=vec3(k,n*3.1+aR.z*37.,H);gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`
 export const SPLASH_FS = /* glsl */ `${HEAD}in vec2 vU;in vec3 vW;flat in vec3 vK;out vec4 o;
 ${LIGHT}${NOISE}
 uniform vec3 cameraPosition;
