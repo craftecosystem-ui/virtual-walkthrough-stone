@@ -13,7 +13,7 @@ import { vine } from '../kit/scans.mjs'
 import { basalt, gold, granite } from '../kit/stone.mjs'
 import { torana } from '../kit/torana.mjs'
 import { turningStair } from '../kit/turn.mjs'
-import { noise, smooth } from '../kit/vec.mjs'
+import { hash, noise, smooth } from '../kit/vec.mjs'
 import { proud } from '../pillar.mjs'
 
 const M = P.MONO, A = M.cella, H = M.cellaH, Z0 = M.z - A, Z1 = M.z + A, W = M.doorW, T = M.doorH, FRONT = M.z + M.half * 0.965, mat = basalt, STAIR = [0.75, 2.60714]
@@ -56,10 +56,10 @@ function relief(c, f, q, y0, w, h, sheet, { deep = 0.085, out = 0.078, part = [0
 function threshold(c) {
   const z0 = Z1 + 0.03, z1 = Z1 + 0.47, X = W + 0.02, wear = (x) => Math.exp(-(((x - 0.06) / 0.46) ** 2)), high = (x, z) => 0.036 - 0.026 * wear(x) - 0.003 * noise(x * 3, z * 5, 7), off = [[0, -0.03], [0, -0.008], [0.004, -0.002], [0.014, 0], ...[1, 2, 3, 4, 5, 6, 7].map((k) => [0.014 + (k * (z1 - z0 - 0.028)) / 8, 0]), [z1 - z0 - 0.014, 0], [z1 - z0 - 0.004, -0.002], [z1 - z0, -0.008], [z1 - z0, -0.03]]
   c.patch((u, _, __, j) => { const x = -X + 2 * X * u, [d, y] = off[j], z = z1 - d + (d ? 0 : 0.006 * noise(x * 4, 3, 9)); return [x, y < -0.02 ? y : high(x, z) + y, z] }, 60, off.length - 1, mat)
-  const m = z1 + 0.045, R = 0.94, nr = 46, na = 132, n = 11; c.patch((u, _, i, j) => {
-    const a = Math.PI * (1 - u), r = j === nr ? R : (R * j) / (nr - 1), x = r * Math.cos(a), z = m + r * Math.sin(a), keep = 1 - 0.82 * Math.exp(-(((x - 0.04) / 0.34) ** 2)); let d = 0
-    for (const [r0, r1, turn] of [[0.3, 0.6, 0], [0.62, 0.86, 0.5]]) if (r > r0 && r < r1) { const q = (a / Math.PI) * n + turn, w = Math.abs(q - Math.floor(q) - 0.5), t = (r - r0) / (r1 - r0), half = 0.47 * (t < 0.55 ? 0.8 + 0.2 * Math.sin((t / 0.55) * Math.PI * 0.5) : Math.sqrt(1 - ((t - 0.55) / 0.45) ** 2)), g = w / Math.max(0.01, half); if (g < 1) d = (0.007 + 0.004 * g * g) * smooth(1, 0.86, g) + 0.0025 * smooth(0.12, 0, g) }
-    if (r < 0.27) d = 0.006 + 0.004 * Math.sqrt(1 - (r / 0.27) ** 2); if (r > 0.88) d = 0.008; return [x, j === nr ? -0.02 : 0.009 + d * keep - (j === nr - 1 ? 0.004 : 0), z] }, na, nr, mat, { flip: true, thin: 0.0009 })
+  const m = z1 + 0.045, R = 0.94, nr = 124, na = 300, n = 11; c.patch((u, _, i, j) => {
+    const a = Math.PI * (1 - Math.max(0, Math.min(1, (i - 1) / (na - 2)))), r = j === nr ? R : (R * j) / (nr - 1), x = r * Math.cos(a), z = m + r * Math.sin(a), keep = 1 - 0.82 * Math.exp(-(((x - 0.04) / 0.34) ** 2)); let d = 0
+    for (const [r0, r1, turn] of [[0.3, 0.6, 0], [0.62, 0.86, 0.5]]) if (r > r0 && r < r1) { const q = (a / Math.PI) * n + turn, k = Math.floor(q) * 2.7 + r0 * 31, w = Math.abs(q - Math.floor(q) - 0.5 - 0.05 * (hash(k) - 0.5)), t = Math.min(1, ((r - r0) / (r1 - r0)) * (0.98 + 0.09 * hash(k + 5))), half = 0.47 * (t < 0.55 ? 0.8 + 0.2 * Math.sin((t / 0.55) * Math.PI * 0.5) : Math.sqrt(1 - ((t - 0.55) / 0.45) ** 2)), g = w / Math.max(0.01, half); if (g < 1) d = ((0.0065 + 0.0045 * g * g) * smooth(1, 0.7, g) + 0.0022 * smooth(0.16, 0, g)) * (0.75 + 0.4 * hash(k + 9)) }
+    if (r < 0.27) d = 0.006 + 0.004 * Math.sqrt(1 - (r / 0.27) ** 2); if (r > 0.88) d = 0.008; return [x, j === nr || !i || i === na ? -0.02 : 0.009 + d * keep - (j === nr - 1 ? 0.004 : 0), z] }, na, nr, mat, { flip: true, thin: 0.0006 })
 }
 /** A small hollow for a lamp, as every old shrine has them, with a cusped head, a lip worn by oil, and a bowl left in it. */
 function hollow(c, f, q, y) {
