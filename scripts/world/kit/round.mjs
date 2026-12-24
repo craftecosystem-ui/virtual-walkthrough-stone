@@ -7,16 +7,20 @@ import path from 'node:path'
 import { drawn, fine, RELIEFS, TILE } from '../pillar.mjs'
 
 const DEEP = 0.4, N = 512, read = new Map(), lerp = (a, b, t) => a + (b - a) * t
-/** Where the sheets of heads hold their faces: six on each, two beside each other, under a strip of bare stone that grows darker to the right (figures.py). */
-const RAMP = 34, ROW = (1024 - RAMP) / 3, FACE = { w: 1.5, h: 1 }
+/** Where the sheets of heads hold their faces: four on each, two beside each other, under a strip of bare stone that grows darker to the right (figures.py). */
+const RAMP = 34, ROW = (1024 - RAMP) / 2, FACE = { w: 1.5, h: 1 }
 export const DARK = (sky) => [Math.min(0.985, Math.max(0.015, (1 - sky) / 0.97)), 1 - 14 / 1024]
-export const headFace = (q) => { const k = 38 + Math.floor(q / 6), c = (q % 6) % 2, r = Math.floor((q % 6) / 2); return { k, u0: c / 2, v0: 1 - (RAMP + (r + 1) * ROW) / 1024, ...FACE } }
+export const headFace = (q) => { const k = [38, 39, 40, 45][q >> 2], c = q % 2, r = (q % 4) >> 1; return { k, u0: c / 2, v0: 1 - (RAMP + (r + 1) * ROW) / 1024, ...FACE } }
 function heights(k) {
   if (!read.has(k)) { const f = path.join(RELIEFS, `relief-${k}.u16`); if (!fs.existsSync(f)) drawn([k]); const here = fs.existsSync(f); if (!here && !globalThis.BARE_STONE) throw new Error(`sheet ${k} of the figures is missing`); read.set(k, here ? new Uint16Array(new Uint8Array(fs.readFileSync(f)).buffer) : null) }
   return read.get(k)
 }
+/**
+ * round: metres, the thickest a limb is taken for. Then every front point has its own way of facing (`n`, of the form without its fine cutting), and the edge does not go straight back: it turns under the figure as
+ * a limb turns, by the limb's own thickness, and from there a narrow, rough neck goes into the ground. For sheets whose heights are `rounded` and whose lean is only the fine cutting (figures.py, SOFT). `rings` points to a rib.
+ */
 /** The figures of one window as a net: front [x, y, z], and the edge that goes back under them. x from the window's middle, y from its foot, z from the ground. */
-export function figures({ k, u0, v0, w, h }, step, { under = 0.045, sink = 0.012 } = {}) {
+export function figures({ k, u0, v0, w, h }, step, { under = 0.045, sink = 0.012, round = 0 } = {}) {
   const d = heights(k); if (!d) return null
   const [W, T] = TILE[k], px = W / N, py = T / N, nx = Math.round(w / px), ny = Math.round(h / py), i0 = Math.round(u0 * N), foot = Math.round((1 - v0) * N), M = new Float32Array(nx * ny), H = new Float32Array(nx * ny)
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const v = d[(foot - 1 - j) * N + i0 + i]; if (v) { M[j * nx + i] = 1; H[j * nx + i] = (v / 65535) * DEEP } }
@@ -41,19 +45,33 @@ export function figures({ k, u0, v0, w, h }, step, { under = 0.045, sink = 0.012
     let thick = 0.012; while (thick < 0.16 && spot(M, x + gx * thick, y + gy * thick) > 0.5) thick += 0.006; const deep = Math.min(under, thick * 0.3, top * 0.5), b = rim.length, l2 = Math.hypot(deep, top)
     for (const [f, sky] of [[0, 0.5], [0.5, 0.22], [1, 0.04]]) { const q = f * f * 0.4 + f * 0.6; rim.push({ p: [x + gx * deep * q, y + gy * deep * q, lerp(top, -sink, f)], n: [(-gx * top) / l2, (-gy * top) / l2, -deep / l2], sky }) } at.set(v, b); return b }
   for (const [a, b] of edge) { const p = back(a), q = back(b); for (let r = 0; r < 2; r++) rims.push(p + r, p + r + 1, q + r, q + r, p + r + 1, q + r + 1) }
+  if (round) { // sunk from the outline in five steps: a quarter turn, then the neck
+    const form = blur(M, 0.01 / px), mass = blur(H, 0.01 / px), top = (x, y) => { const a = spot(form, x, y); return a > 0.02 ? spot(mass, x, y) / a : 0 }, rough = (x, y) => Math.sin(x * 71 + Math.sin(y * 53) * 2) * Math.sin(y * 67 + Math.sin(x * 41) * 2)
+    const n = front.map(([x, y]) => { const e = 0.005, a = (top(x + e, y) - top(x - e, y)) / (2 * e), b = (top(x, y + e) - top(x, y - e)) / (2 * e), l = Math.hypot(a, b, 1); return [-a / l, -b / l, 1 / l] }), ring = [], tris = [], first = new Map(), R = 5
+    const rib = (v) => {
+      if (first.has(v)) return first.get(v); const [x, y, z] = front[v], e = 0.012; let gx = spot(wide, x + e, y) - spot(wide, x - e, y), gy = spot(wide, x, y + e) - spot(wide, x, y - e); const l = Math.hypot(gx, gy) || 1; gx /= l; gy /= l
+      let thick = 0.008; while (thick < round * 2 && spot(M, x + gx * thick, y + gy * thick) > 0.5) thick += 0.004
+      const r = thick / 2, down = Math.min(r, (z + sink) * 0.6), wild = 1 + 0.28 * rough(x, y), P = [[0, z], [r * 0.13, z - down * 0.5], [r * 0.42, z - down * 0.87], [r * 0.74, z - down], [r * 0.62 * wild, -sink]], b = ring.length
+      // the ways it faces: straight out at the outline, then ever more to the back, and out again at the neck
+      const N = [[1, 0.12], [0.87, -0.5], [0.45, -0.89], [0.55, -0.83], [0.98, 0.2]], sky = [0.72, 0.5, 0.28, 0.12, 0.03]; P.forEach(([i, d], q) => { const [o, k] = N[q], t = Math.hypot(o, k); ring.push({ p: [x + gx * i, y + gy * i, d], n: [(-gx * o) / t, (-gy * o) / t, k / t], sky: sky[q] }) }); n[v] = ring[b].n; first.set(v, b); return b }
+    for (const [a, b] of edge) { const p = rib(a), q = rib(b); for (let r = 0; r < R - 1; r++) tris.push(p + r, p + r + 1, q + r, q + r, p + r + 1, q + r + 1) }
+    return { front, n, tri, rim: ring, rims: tris, behind: front.map(([x, y], v) => (first.has(v) ? [...ring[first.get(v) + R - 1].p] : [x, y, -sink])), edge, at: first, rings: R }
+  }
   // the back: the same net without its relief, closed on the edge's inner line, for figures that stand out past a corner
   const behind = front.map(([x, y], v) => (at.has(v) ? [...rim[at.get(v) + 2].p] : [x, y, -sink]))
-  return { front, tri, rim, rims, behind, edge, at }
+  return { front, tri, rim, rims, behind, edge, at, n: null, rings: 3 }
 }
-/** The window of a single figure (figures.py, ALONE): four on the first sheet, three on the second. */
-export const aloneAt = (q) => { const n = q < 4 ? 4 : 3, i = q < 4 ? q : q - 4; return { k: q < 4 ? 41 : 42, u0: i / n, v0: 0, w: 3.2 / n, h: 1.72 } }
+/** The window of a single figure, by its name (data/figures/alone.json, which figures.py reads too). */
+const ALONE = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../data/figures/alone.json'), 'utf8'))
+export const aloneAt = (name) => { const o = ALONE[name]; return { k: o.sheet, u0: o.from / 3.2, v0: 0, w: o.to - o.from, h: 1.72 } }
 /** Sets the figures of a window before a wall (a Face): the middle of their feet at a, b, their ground at depth d. The front has one place on the light map, the edge its own strips. */
 export function stand(f, win, [a, b, d], step, { thin = 0.0025, turned = false, ...o } = {}) {
-  const g = figures(win, step, { sink: 0.03, ...o }), c = f.c, M = c.map; if (!g) return
+  const g = figures(win, step, { sink: 0.03, round: 0.09, ...o }), c = f.c, M = c.map; if (!g) return
   const s = turned ? -1 : 1, at = ([x, y, z]) => f.S(a + s * x, b + y, d + z), face = (p, m) => f.faces([a + s * p[0], b + p[1], d + p[2]], [s * m[0], m[1], m[2]]), [A, B, D] = f.ways(a, b, d), T = A.map((v) => v * s), hand = (T[1] * B[2] - T[2] * B[1]) * D[0] + (T[2] * B[0] - T[0] * B[2]) * D[1] + (T[0] * B[1] - T[1] * B[0]) * D[2] < 0 ? -1 : 1, tl = Math.hypot(...T), tan = T.map((v) => v / tl), scale = fine(b + 1 - (c.floor ?? 0))
   const put = (p, m, t, uv, orn, id) => { c.p.push(...at(p)); c.n.push(...face(p, m)); c.m.push(f.mat); M.of.push(id); M.uv.push(uv[0] * scale, uv[1] * scale); M.tan.push(...t); M.orn.push(...orn, hand) }, tris = (l, base) => { for (let k = 0; k < l.length; k += 3) c.i.push(base + l[k], base + l[k + (hand > 0 ? 1 : 2)], base + l[k + (hand > 0 ? 2 : 1)]) }
+  const along = (p, m) => { const l = Math.hypot(m[2], m[0]) || 1; return face(p, [m[2] / l, 0, -m[0] / l]) } // to the right on a surface that turns
   c.trace(); c.pad(); let base = c.verts, first = c.i.length, id = M.charts.push([win.w * scale, win.h * scale]) - 1
-  for (const p of g.front) put(p, [0, 0, 1], tan, [p[0] + win.w / 2, p[1]], [win.u0 + (p[0] + win.w / 2) / TILE[win.k][0], win.v0 + p[1] / TILE[win.k][1], win.k], id); tris(g.tri, base); if (thin) c.thin(base, first, thin)
+  g.front.forEach((p, v) => put(p, g.n ? g.n[v] : [0, 0, 1], g.n ? along(p, g.n[v]) : tan, [p[0] + win.w / 2, p[1]], [win.u0 + (p[0] + win.w / 2) / TILE[win.k][0], win.v0 + p[1] / TILE[win.k][1], win.k], id)); tris(g.tri, base); if (thin) c.thin(base, first, thin)
   // the edge, followed along the outline and laid in strips of a metre and a half
   const next = new Map(g.edge), ends = new Set(g.edge.map((e) => e[1])), left = new Set(next.keys()), begin = [...left].filter((v) => !ends.has(v))
   while (left.size) {
@@ -61,8 +79,8 @@ export function stand(f, win, [a, b, d], step, { thin = 0.0025, turned = false, 
     while (v !== undefined && left.has(v)) {
       const run = [[v, 0]]; let l = 0; while (left.has(v) && l < 1.5) { left.delete(v); const w = next.get(v), p = g.front[v], q = g.front[w]; l += Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); run.push([w, l]); v = w }
       const deep = Math.max(...run.map(([w]) => g.front[w][2])) + 0.03; id = M.charts.push([l * scale, deep * scale]) - 1; base = c.verts; const list = []
-      for (const [w, x] of run) { const r = g.at.get(w); for (let e = 0; e < 3; e++) { const { p, n, sky } = g.rim[r + e], q = face(p, n), h = face(p, [-n[1], n[0], 0]); put(p, n, h, [x, (deep * (2 - e)) / 2], [...DARK(sky * 0.6 + 0.4), win.k], id); void q } }
-      for (let k = 0; k < run.length - 1; k++) for (let e = 0; e < 2; e++) { const p = k * 3 + e, q = p + 3; list.push(p, p + 1, q, q, p + 1, q + 1) } tris(list, base)
+      for (const [w, x] of run) { const r = g.at.get(w); for (let e = 0; e < g.rings; e++) { const { p, n, sky } = g.rim[r + e], h = face(p, [-n[1], n[0], 0]); put(p, n, h, [x, (deep * (g.rings - 1 - e)) / (g.rings - 1)], [...DARK(sky), win.k], id) } }
+      for (let k = 0; k < run.length - 1; k++) for (let e = 0; e < g.rings - 1; e++) { const p = k * g.rings + e, q = p + g.rings; list.push(p, p + 1, q, q, p + 1, q + 1) } tris(list, base)
     }
   }
 }
@@ -77,17 +95,17 @@ export function crowned(stone, { from, to, box, core, below, above, faces }) {
     // how light lies along the box: two of its points tell it for every height
     const low = { y: 1e9 }, high = { y: -1e9 }; for (let v = 0; v < s.p.length / 3; v++) if (own.has(s.orn[v * 3 + 2])) { const y = s.p[v * 3 + 1]; if (y < low.y) { low.y = y; low.v = s.uv[v * 2 + 1] } if (y > high.y) { high.y = y; high.v = s.uv[v * 2 + 1] } }
     const up = (y) => lerp(low.v, high.v, Math.min(1, Math.max(0, (y - low.y) / (high.y - low.y)))), i = []; for (let t = 0; t < s.i.length; t += 3) if (!own.has(s.orn[s.i[t] * 3 + 2])) i.push(s.i[t], s.i[t + 1], s.i[t + 2])
-    const p = [], n = [], tan = [], uv = [], orn = [], I = [], step = o.col <= 0.02 ? 0.017 : o.col <= 0.04 ? 0.034 : 0.056
+    const p = [], n = [], tan = [], uv = [], orn = [], I = [], step = o.col <= 0.02 ? 0.013 : o.col <= 0.04 ? 0.028 : 0.05
     faces.forEach((q, f) => {
       const win = headFace(q), a = f * 2 * Q, c = Math.cos(a), S = Math.sin(a), turn = ([x, y, z]) => [c * x + S * z, y, c * z - S * x], base = () => p.length / 3
       const put = (P, m, t, [u, v]) => { p.push(...turn([P[0], P[1], P[2]])); n.push(...turn(m)); tan.push(...turn(t)); uv.push(((across(P[0]) + 0.5 + f) / 4) * stone.chart.w, up(P[1])); orn.push(u, v, win.k) }, place = (x, y) => [win.u0 + (x + win.w / 2) / TILE[win.k][0], win.v0 + y / TILE[win.k][1]]
-      const g = figures(win, step), e = to - from; let b = base(); for (const [x, y, z] of g.front) put([x, from + y, core + z], [0, 0, 1], [1, 0, 0], place(x, y)); for (const v of g.tri) I.push(b + v)
+      const g = figures(win, step, { round: 0.055 }), e = to - from; let b = base(); g.front.forEach(([x, y, z], v) => { const m = g.n[v], l = Math.hypot(m[0], m[2]) || 1; put([x, from + y, core + z], m, [m[2] / l, 0, -m[0] / l], place(x, y)) }); for (const v of g.tri) I.push(b + v)
       b = base(); for (const r of g.rim) { const [x, y, z] = r.p, l = Math.hypot(r.n[0], r.n[1]) || 1; put([x, from + y, core + z], r.n, [-r.n[1] / l, r.n[0] / l, 0], DARK(r.sky)) } for (const v of g.rims) I.push(b + v)
       b = base(); for (const [x, y, z] of g.behind) put([x, from + y, core + z], [0, 0, -1], [1, 0, 0], DARK(0.12)); for (let t = 0; t < g.tri.length; t += 3) { const [q0, q1, q2] = [g.tri[t], g.tri[t + 1], g.tri[t + 2]]; if ([q0, q1, q2].some((v) => Math.abs(g.behind[v][0]) > core - 0.03)) I.push(b + q0, b + q2, b + q1) }
       b = base(); for (const y of [0, e]) for (const x of [-core, core]) put([x, from + y, core], [0, 0, 1], [1, 0, 0], place(x, Math.min(y, win.h - 0.004))); I.push(b, b + 1, b + 3, b, b + 3, b + 2)
       for (const [y, r, m] of [[from, below, 1], [to, above, -1]]) { b = base(); for (const [x, z, sky] of [[-r, r, 0.8], [r, r, 0.8], [core, core, 0.15], [-core, core, 0.15]]) put([x, y, z], [0, m, 0], [1, 0, 0], DARK(sky)); I.push(...(m > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).map((v) => b + v)) }
     })
-    let J = new Uint32Array(I); const { MeshoptSimplifier: M } = await import('meshoptimizer'); await M.ready; [J] = M.simplifyWithAttributes(J, new Float32Array(p), 3, new Float32Array(orn), 3, [0.02, 0.02, 0], null, 0, Math.min(0.012, o.error * 0.6), ['ErrorAbsolute'])
+    let J = new Uint32Array(I); const { MeshoptSimplifier: M } = await import('meshoptimizer'); await M.ready; [J] = M.simplifyWithAttributes(J, new Float32Array(p), 3, new Float32Array(n), 3, [0.004, 0.004, 0.004], null, 0, o.error * 0.5, ['ErrorAbsolute'])
     const out = { p: [], n: [], tan: [], uv: [], orn: [], i: [] }, map = new Map(), take = (src, v, id) => { let w = map.get(id); if (w === undefined) { map.set(id, (w = out.p.length / 3)); for (const [key, z] of [['p', 3], ['n', 3], ['tan', 3], ['uv', 2], ['orn', 3]]) for (let e = 0; e < z; e++) out[key].push(src[key][v * z + e]) } out.i.push(w) }
     for (const v of i) take(s, v, v); for (const v of J) take({ p, n, tan, uv, orn }, v, `f${v}`); return out
   }

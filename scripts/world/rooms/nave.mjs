@@ -22,7 +22,7 @@ const N = P.NAVE, X0 = N.x0, X1 = N.x1, R = N.col, AISLE = 7.2, IN = N.col - 0.3
 const BELL = [[4.72, 0.33, 0], [4.76, 0.36, 0], [4.8, 0.37, 0], [4.84, 0.35, 0], [4.88, 0.335, 0], [4.94, 0.4, 0, 0.05], [5.04, 0.49, 0, 0.08], [5.18, 0.55, 0, 0.09], [5.34, 0.575, 0, 0.09], [5.46, 0.56, 0, 0.07], [5.54, 0.5, 0, 0.04], [5.58, 0.44, 0]]
 const CAP = [[5.6, 0.46, 4], [5.63, 0.5, 4], [5.83, 0.5, 4], [5.85, 0.46, 4], [5.86, 0.58, 4], [5.91, 0.58, 4], [5.92, 0.68, 4], [5.97, 0.68, 4], [5.98, 0.78, 4], [6.03, 0.78, 4], [6.04, 0.88, 4], [6.1, 0.88, 4], [6.105, 0.78, 4], [7.095, 0.78, 4], [7.1, 0.85, 4], [7.24, 0.85, 4]]
 /** On the heads couples and riders in the round, as at Karla: sixteen faces from the scans, four to a head. The fourth head is one workshop's of Gandhara, and stands five times among the others; none stands beside or across from its like. */
-const HEADS = [[0, 1, 2, 3], [5, 4, 7, 6], [11, 8, 9, 10], [12, 13, 14, 15]], ORDER = ['abcadbcabdc', 'cdabcabdacb'], onHead = (q) => { const w = headFace(q); return [w.u0 - 0.01, w.v0, w.u0 + 0.51, w.v0 + 0.315] }
+const HEADS = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], [12, 13, 14, 15]], ORDER = ['abcadbcabdc', 'cdabcabdacb'], onHead = (q) => { const w = headFace(q); return [w.u0 - 0.01, w.v0, w.u0 + 0.51, w.v0 + 0.315] }
 const pillar = (faces) => crowned(standing({
   line: [[0, 0.6, 4], [0.13, 0.6, 4], [0.14, 0.54, 4], [0.25, 0.54, 4], [0.26, 0.48, 4], [0.36, 0.48, 4], [0.37, 0.43, 4], [0.45, 0.43, 4], [0.46, 0.36, 0], [0.5, 0.4, 0], [0.58, 0.48, 0], [0.7, 0.535, 0], [0.84, 0.55, 0], [0.98, 0.52, 0], [1.1, 0.45, 0], [1.17, 0.4, 0], [1.2, 0.385, 0], [1.23, 0.41, 0], [1.28, 0.43, 0], [1.32, 0.41, 0], [1.35, 0.36, 8], [2.9, 0.345, 8], [2.92, 0.36, 8], [3.36, 0.357, 8], [3.38, 0.342, 8], [4.7, 0.325, 8], ...BELL, ...CAP],
   carved: [[0.58, 0.98, 7, [0, 0.005, 5 / 30, 0.205], 0, 0.6], [2.92, 3.36, 20, [0, 0.485, 0.24, 0.715], 0.27, 0.35], [5.63, 5.83, 24, [0, 0.01, 0.42, 0.32], 0.21, 0.5], [6.105, 7.095, faces.map((q) => headFace(q).k), faces.map(onHead), 0, 0]], flutes: 24, round: 0.014,
@@ -90,8 +90,8 @@ function aisles(c) {
 }
 /** A block round a half pillar: middle, foot, height, how far it stands out, half its width. */
 function capped(f, x, y, h, o, u) { f.sweep([[x - u, y], [x + u, y]], worn([[0, -0.02], [0, o - 0.02], [0.02, o], [h - 0.02, o], [h, o - 0.02], [h, -0.02]], 0.01), { step: 1 }); for (const q of SIDES) f.c.patch((p, v) => f.S(x + q * u, y + h * v, o * p), 1, 1, sandstone, { normal: () => f.faces([x, y, 0], [q, 0, 0]) }) }
-/** Whose cell doors carry a niche with a figure as tall as a person (figures.py, ALONE), by the number of the bay. On the north Indian figures, on the south the company of one workshop of Gandhara. The first on the south keeps its high door: the tallest relief of the room stands before it. */
-const NICHES = { north: { 3: 0, 7: 1, 11: 2 }, south: { 5: 3, 9: 5, 11: 4, 13: 6 } }
+/** Whose cell doors carry a niche with a figure as tall as a person (data/figures/alone.json), by the number of the bay. On the north Indian figures, on the south the company of one workshop of Gandhara. The first on the south keeps its high door: the tallest relief of the room stands before it. */
+const NICHES = { north: { 3: 'jug', 7: 'mother', 11: 'queen' }, south: { 5: 'drinker', 9: 'drum', 11: 'bearer', 13: 'bowl' } }, PLINTH = { jug: 0.13, queen: 0.16, drinker: 0.1, bowl: 0.15 }
 /** One bay of an aisle wall: what is cut into it changes from bay to bay. */
 function bay(c, f, x, w, kind, k, who) {
   const a = x - w / 2, b = x + w / 2, y0 = 1.02, r = 1.02, hole = kind === 4 ? [WAY.x - WAY.w, 0, WAY.x + WAY.w, WAY.h] : kind === 1 ? [x - 1.0, y0, x + 1.0, 3.6] : who !== undefined ? [x - 0.68, 0, x + 0.68, 1.7] : kind === 3 ? [x - 0.86, 0, x + 0.86, 3.3] : [x - 1.12, y0, x + 1.12, 4.15], dir = [0, 1, 0, 1, 0][kind], holes = who === undefined ? [hole] : [hole, [x - 0.72, 2.24, x + 0.72, 4.46]]
@@ -125,7 +125,8 @@ function niche(c, f, x, w, k, who) {
   f.spandrel(path, x - 0.72, x + 0.72, 4.46, { d: 0, rows: 2 }); f.sweep(path, worn([[0, deep - 0.01], [0, 0.02], [0.03, 0.06], [0.08, 0.06], [0.1, 0.03]], 0.012), { step: 0.3 })
   f.sweep(arch, worn([[0.1, 0.02], [0.13, 0.03], [0.25, 0.03], [0.27, 0.09], [0.33, 0.09], [0.35, -0.02]], 0.012), { step: 0.7, caps: true, cut: { band: 'leaves', from: 0.135, to: 0.245, shift: k } })
   B.field(x - 0.74, v0 - 0.02, x + 0.74, 4.48, { d: deep, step: 0.4 }); f.sweep([[x - 0.84, v0], [x + 0.84, v0]], worn([[-0.2, -0.02], [-0.17, 0.05], [-0.08, 0.13], [-0.02, 0.13], [0, 0.11], [0, deep - 0.01]], 0.014), { step: 0.4 })
-  stand(f, aloneAt(who), [x, v0 - 0.01, deep], 0.016)
+  const up = PLINTH[who] ?? 0; if (up) f.sweep([[x - 0.45, v0], [x + 0.45, v0]], worn([[-0.01, deep + 0.45], [0.03, deep + 0.45], [0.045, deep + 0.42], [up - 0.04, deep + 0.42], [up - 0.03, deep + 0.44], [up, deep + 0.44], [up, deep - 0.01]], 0.008), { step: 0.3, caps: true }) // some stand on a low plinth of their own
+  stand(f, aloneAt(who), [x, v0 + up - 0.01, deep], 0.012)
   for (const q of SIDES) { const g = x + q * (w > 3.4 ? 1.12 : 0.97), y = 2.86, r = w > 3.4 ? 0.23 : 0.18; f.sweep(round(g, y, r + 0.03, r + 0.03, 0, Math.PI * 2, 20), worn([[-0.03, 0.0], [0, 0.04], [0.04, 0.04], [0.06, -0.02]], 0.01), { closed: true, step: 1 }); f.field(g - r, y - r, g + r, y + r, { d: 0.008, step: 0.05, n: [10, 10], skip: (i, j) => Math.hypot(i - 4.5, j - 4.5) > 5.9, cut: { sheet: 6, deep: 0.45 } }) } // the lotus that was in the gable, now one on either hand
 }
 
