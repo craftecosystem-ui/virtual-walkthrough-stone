@@ -13,7 +13,7 @@ import sys, os, subprocess
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
-out = sys.argv[1]; n = int(sys.argv[2]) if len(sys.argv) > 2 else 1024; only = [int(k) for k in sys.argv[3].split(',')] if len(sys.argv) > 3 else range(20, 34)
+out = sys.argv[1]; n = int(sys.argv[2]) if len(sys.argv) > 2 else 1024; only = [int(k) for k in sys.argv[3].split(',')] if len(sys.argv) > 3 else None
 here = os.path.dirname(os.path.abspath(__file__)); cache = os.path.join(here, '../out/depth'); LOW, HIGH = -.12, .06
 GRID = {'aihole-door': 5600, 'temple-wall': 4200, 'temple-column': 4200, 'mughal-irises': 4200, 'bharhut-rail': 2800, 'amaravati': 4200, 'baphuon-relief': 4200, 'great-departure': 3000, 'birth-of-buddha': 3000}
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); held = {}
@@ -107,4 +107,4 @@ def sheet(k):
     (v.reshape(512, n // 512, 512, n // 512).mean((1, 3)) * 65535 + .5).astype('<u2').tofile(os.path.join(out, f'relief-{k}.u16')); print(k, 'heights', H.min().round(3), H.max().round(3), 'sky', ao.min().round(2), ao.mean().round(2), flush=True)
 if __name__ == '__main__':
     os.makedirs(out, exist_ok=True)
-    for k in only: sheet(k)
+    for k in only or SHEETS: sheet(k)
