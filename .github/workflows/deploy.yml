@@ -35,6 +35,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - if: matrix.run == 'test' # the sheets of carving that the stone is raised by are drawn when they are first needed
+        run: pip install --quiet --break-system-packages numpy scipy pillow
       - run: npm run ${{ matrix.run }}
 
   test-postgres:

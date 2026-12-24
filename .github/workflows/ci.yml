@@ -51,4 +51,5 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: pip install --quiet --break-system-packages numpy scipy pillow # for the sheets of carving
       - run: npm test
