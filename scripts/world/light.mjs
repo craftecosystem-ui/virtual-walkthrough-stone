@@ -34,6 +34,7 @@ import * as P from '../../src/stone/world/plan.ts'
 
 /** Minutes of looking round for a million points of each room, 192 looks from each, on a machine of four threads: measured on a fortieth of every room. A room not named takes 6. */
 const COST = { star: 8, lotus: 8, hall: 6 }
+const FLAME = 0.09, EDGE = 48 // half a flame with its bowl, metres; and looks at each lamp from a point that a shadow's edge runs through
 const CH = 13, OUTS = 20, FR = 128, FM = 2, FA = 12, FS = FR + FM * FA, AIR = 0.02 // the first round's looks from each face, and for how many small mouths it has how many more. 13: open sky, then sky, day, evening, lamps in three colours; and near stone, clear distance, two leanings of two
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l) }
 
@@ -46,7 +47,17 @@ if (!isMainThread) {
   const clear = (q) => !bvh.raycastFirst(ray, THREE.DoubleSide, 0, q) // stone behind the lamp need not be looked for
   /** Lamps and the rows of small flames, straight; `into` gathers from which side. */
   const lamps = (O, N, T, U, soft, into) => { let L = 0
-    for (const lp of BULBS) for (let j = 0; j < soft; j++) { const a = j * 2.4, e = [lp.p[0] - O[0] + (soft > 1 ? 0.09 * Math.cos(a) : 0), lp.p[1] - O[1] + (soft > 1 ? 0.09 * (j / (soft - 1) - 0.5) * 2 : 0), lp.p[2] - O[2] + (soft > 1 ? 0.09 * Math.sin(a) : 0)], q = Math.hypot(...e); if (q > 26) break; const c = (N[0] * e[0] + N[1] * e[1] + N[2] * e[2]) / q; if (c <= 0) continue; org.set(...O); d.set(e[0] / q, e[1] / q, e[2] / q); if (clear(q - 0.25)) { const w = (lp.power * c) / (4 * Math.PI * (q * q + 0.3)) / soft; L += w; if (into) { const i = w / Math.max(c, 0.25) / q; into[0] += i * (T[0] * e[0] + T[1] * e[1] + T[2] * e[2]); into[1] += i * (U[0] * e[0] + U[1] * e[1] + U[2] * e[2]) } } }
+    const step = W.texel / fine(O[1]); for (const lp of BULBS) { const b = lp.p, far = Math.hypot(b[0] - O[0], b[1] - O[1], b[2] - O[2]); if (far > 26.1) continue
+      // one look: from a place on the point's own patch of stone (a, b in its breadths) to a place on the flame. Nothing: it does not count, for that place lies behind other stone
+      const from = [0, 0, 0], one = (a, c, x, y, z, sure) => { for (let k = 0; k < 3; k++) from[k] = O[k] + (T[k] * a + U[k] * c) * step
+        if (!sure && (a || c)) { const l = Math.hypot(a, c) * step; org.set(...O); d.set(...from.map((v, k) => (v - O[k]) / l)); if (!clear(l + 0.005)) return -1 }
+        const e = [b[0] - from[0] + x, b[1] - from[1] + y, b[2] - from[2] + z], q = Math.hypot(...e); if (q > 26) return 0; const n = (N[0] * e[0] + N[1] * e[1] + N[2] * e[2]) / q; if (n <= 0) return 0; org.set(...from); d.set(e[0] / q, e[1] / q, e[2] / q); if (!clear(q - 0.25)) return 0
+        const w = (lp.power * n) / (4 * Math.PI * (q * q + 0.3)); if (into) { const i = w / Math.max(n, 0.25) / q; lean[0] += i * (T[0] * e[0] + T[1] * e[1] + T[2] * e[2]); lean[1] += i * (U[0] * e[0] + U[1] * e[1] + U[2] * e[2]) } return w }
+      const lean = [0, 0]; if (soft === 1) { L += one(0, 0, 0, 0, 0, true); continue }
+      let sum = 0, lit = 0; for (let j = 0; j < 4; j++) { const a = j * 2.4, w = one(j & 1 ? 0.6 : -0.6, j & 2 ? 0.6 : -0.6, FLAME * Math.cos(a), FLAME * (j / 3 - 0.5) * 2, FLAME * Math.sin(a), true); sum += w; if (w > 0) lit++ }
+      let n = 4; if (lit && lit < 4) { // the edge of a shadow runs through here: how much of the patch sees how much of the flame, so that the edge is as soft as a flame's and not a stair
+        sum = n = 0; lean[0] = lean[1] = 0; for (let j = 0; j < EDGE; j++) { const t = (k) => { const u = (0.5 + (j + 1) * k) % 1; return u < 0.5 ? Math.sqrt(2 * u) - 1 : 1 - Math.sqrt(2 - 2 * u) }, a = 2 * Math.PI * (((j + 1) * 0.6710436067) % 1), r = FLAME * Math.sqrt(((j + 1) * 0.5497004779) % 1), w = one(t(0.8191725134), t(0.4503071557), r * Math.cos(a), FLAME * (((j * 0.3688) % 1) * 2 - 1), r * Math.sin(a), false); if (w < 0) continue; n++; sum += w } if (!n) continue }
+      L += sum / n; if (into) { into[0] += lean[0] / n; into[1] += lean[1] / n } }
     for (const y of P.DIYAS) { const ez = y[2] - O[2]; if (ez > 3.5 || ez < -3.5) continue; const ex = y[0] - O[0], ey = y[1] + 0.2 - O[1], q2 = ex * ex + ey * ey + ez * ez; if (q2 > 12) continue; const c = (N[0] * ex + N[1] * ey + N[2] * ez) / Math.sqrt(q2); if (c > 0) L += ((y[3] ?? 1.5) * c) / (4 * Math.PI * (q2 + 0.12)) * (1 - q2 / 12) }
     return L }
   const holes = W.aim ? mouths(W.room) : [], AIM = W.aim, small = (O) => holes.map((m) => [worth(m, O), m]).filter(([w]) => w).sort((a, b) => b[0] - a[0]).map(([, m]) => m) // each small mouth in sight gets so many looks of its own, the largest first
@@ -151,7 +162,7 @@ if (!isMainThread) {
   let used = 0; for (let v = 0; v < n; v++) if (CT[v] >= 0) used++; said(`map ${w} x ${h}, ${(used / 1e6).toFixed(2)} million points, ${((used / n) * 100).toFixed(0)} % in use`); if (twice) console.log(`      ${twice} points stand for two places at once: a piece folds over itself (charts.mjs)`)
   /* ------------------------------------------------ light */
   const skin = { p: sab(cast.terrain.p.length * 4), i: sab(cast.terrain.i.length * 4) }; new Float32Array(skin.p).set(cast.terrain.p); new Uint32Array(skin.i).set(cast.terrain.i)
-  const D = sab(nf * 12), H = sab(own * FS * 4), HW = sab(own * FM * FA * 4), B = sab(nf * CH * 4), out = sab(n * OUTS * 4), tmp = sab(n * OUTS * 4), crew = [...Array(os.availableParallelism())].map(() => new Worker(new URL(import.meta.url), { workerData: { skin, pos, fn, fc, D, H, HW, B, at, chart, near, out, tmp, tree, own, w, rays, room, aim: arg('--aim', 32) } }))
+  const D = sab(nf * 12), H = sab(own * FS * 4), HW = sab(own * FM * FA * 4), B = sab(nf * CH * 4), out = sab(n * OUTS * 4), tmp = sab(n * OUTS * 4), crew = [...Array(os.availableParallelism())].map(() => new Worker(new URL(import.meta.url), { workerData: { skin, pos, fn, fc, D, H, HW, B, at, chart, near, out, tmp, tree, own, w, rays, room, texel, aim: arg('--aim', 32) } }))
   await Promise.all(crew.map((c) => new Promise((ok, no) => { c.once('message', ok); c.once('error', no) })))
   if (!rays) { crew.forEach((c) => c.postMessage({})); await corners() } else {
   const STRIP = 4096, all = (job, count, step, pass, mine) => { let next = 0; const on = () => { if (mine) while (next < count && Math.floor(next / step) % mine[1] !== mine[0] - 1) next += step }; return Promise.all(crew.map((c) => new Promise((ok, no) => { const give = () => { on(); if (next >= count) { c.off('message', give); return ok() } const a = next; next = Math.min(count, a + step); c.postMessage({ job, a, b: next, pass }) }; c.on('message', give); c.once('error', no); give() }))) }
