@@ -62,6 +62,16 @@ A laptop with weak graphics cannot take the high pictures. GitHub's `macos-15` r
 
 Ubuntu runners have no graphics chip. Their pictures are drawn by the processor: fine for comparing, wrong for judging speed.
 
+## From the last bake to the release
+
+1. Write the number of the finished `light` run into `.github/light-run` and push the tree as a branch `after/<name>`. `stone:.github/workflows/after.yml` puts the bake
+   in place and does everything that follows from it at once: tests as for `main`, robots, what a visit fetches, the opening on low, medium and high, triangles from
+   every room, the first step, every page, the landing page's pictures, and a rehearsal of the sculptures' way to the file store. It publishes nothing.
+2. Look at the `landing-*` pictures. Copy the good ones to `public/brand/landing` and `app`, and list them in `app/landing/captured.json`.
+3. `gh run download <light run> -n world-7 -D ../baked`, then `npx tsx scripts/world/land.mjs ../baked`: the same bake in the repository, and from then on the tests walk on
+   the carved stone. It stops if the bake is of another stone than the tree lays. Commit both, delete the branch.
+4. `npx tsx scripts/world/budget.mjs --says` prints the figures that `README.md`, `docs/MUSEUM.md` and `docs/ARCHITECTURE.md` name. Then the release, below.
+
 ## The release, step by step
 
 The first release of a new museum needs more: part E of `start.md`.
