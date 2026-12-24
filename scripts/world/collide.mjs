@@ -11,7 +11,7 @@ import { MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { agree, printOf, stones } from './stones.mjs'
-import { packed } from './touch.mjs'
+import { nameOf, packed } from './touch.mjs'
 import { COLOSSUS, LEVELS, STAIRS } from '../../src/stone/world/plan.ts'
 const OUT = path.resolve(import.meta.dirname, '../../public/world'), t0 = Date.now(); await MeshoptSimplifier.ready; await MeshoptDecoder.ready
 const pos = [], idx = []
@@ -62,6 +62,6 @@ const ext = Math.max(...hi.map((v, a) => v - lo[a])), q = Uint16Array.from(pos, 
 const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1))
 const bvh = new MeshBVH(g, { maxLeafTris: 8 }), s = MeshBVH.serialize(bvh, { cloneBuffers: false }), I = new Uint32Array(s.index)
 if (s.roots.length !== 1) throw new Error('expected one tree')
-const z = await packed({ lo, ext, version: s.version }, q, I, s.roots[0])
+const z = await packed({ lo, ext, version: s.version, stone: nameOf(printOf(Z)) }, q, I, s.roots[0])
 fs.writeFileSync(path.join(OUT, 'touch.bin'), z)
 console.log(log.join('  ')); console.log(`${I.length / 3} triangles, ${rocks} rocks, ${(z.length / 1e6).toFixed(2)} MB, ${((Date.now() - t0) / 1000).toFixed(1)} s`)

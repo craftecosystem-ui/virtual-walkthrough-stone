@@ -1,0 +1,38 @@
+/** What is sent to the visitor, as it lies in public/world: the walls one sees, the floor one walks on and the table of what is seen are of one stone, and there is a floor under every start and before every work. */
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import test from 'node:test'
+import zlib from 'node:zlib'
+// @ts-expect-error a script without types
+import { nameOf } from '../../scripts/world/touch.mjs'
+import { sightOf, stoneName } from '../../src/stone/engine/sight'
+import { bundledContent } from '../../src/stone/content/seed'
+import { standing } from '../../src/stone/content/fit'
+import { placesOf } from '../../src/stone/world/twins'
+import { arrival, beforeStation, beforeWork, type Pose } from '../../src/stone/world/before'
+import { Body, REST } from '../../src/stone/world/body'
+import { openCollider } from '../../src/stone/world/collide'
+import * as P from '../../src/stone/world/plan'
+import { CARVED } from './stone'
+
+const W = 'public/world/', skip = !CARVED && process.env.GITHUB_REF !== 'refs/heads/main' && process.env.GITHUB_BASE_REF !== 'main' && 'a new plan waits for its light'
+const bytes = (f: string) => { const b = fs.readFileSync(W + f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer }
+interface Man { stone?: Record<string, string>; chunks: Record<string, { file: string; corners?: string }>; rooms?: Record<string, { files: { file: string }[] }> }
+const man = () => JSON.parse(fs.readFileSync(W + 'manifest.json', 'utf8')) as Man
+
+test('walls, light, floor and the table of what is seen are of one stone', { skip }, async () => {
+  const m = man(), raw = zlib.gunzipSync(new Uint8Array(bytes('touch.bin'))), head = JSON.parse(raw.subarray(4, 4 + raw.readUInt32LE(0)).toString()) as { stone?: string }
+  assert.ok(m.stone, 'manifest.json does not say of which stone the light is'); assert.equal(head.stone, nameOf(m.stone), 'touch.bin is of another stone than the light: npx tsx scripts/world/collide.mjs')
+  assert.equal((await sightOf(bytes('sight.bin'))).stone, stoneName(m.chunks), 'sight.bin is of another stone: npx tsx scripts/world/sight.mjs')
+  const all = [...Object.values(m.chunks).flatMap((c) => [c.file, c.corners ?? c.file]), ...Object.values(m.rooms ?? {}).flatMap((r) => r.files.map((f) => f.file))]; assert.deepEqual(all.filter((f) => !fs.existsSync(W + f)), [])
+  assert.deepEqual(P.ZONES.filter((z) => z.id !== 'rim' && !m.rooms?.[z.id]).map((z) => z.id), [], 'rooms without light')
+})
+test('a floor holds the visitor at every start, before every work and at every place of making', { skip }, async () => {
+  const pieces = bundledContent().pieces, obs = standing(pieces), c = await openCollider(bytes('touch.bin')); c.posts = [...obs, ...P.STATIONS.filter((s) => s.kind === 'making').map((s) => ({ x: s.x, z: s.z, r: s.r, y0: -0.2, y1: 2.6 }))]
+  const at: [string, Pose | null][] = [...P.ZONES.map((z): [string, Pose | null] => [`start of ${z.id}`, arrival(z.id)]), ...pieces.flatMap((p) => placesOf(p, pieces).map((s): [string, Pose | null] => [`before ${p.id} on ${s.id}`, beforeWork(obs, s, p.height)])), ...P.STATIONS.map((s): [string, Pose | null] => [`at ${s.id}`, beforeStation(obs, s.id)])]
+  assert.ok(at.length > 60, String(at.length)); const bad: string[] = []
+  for (const [what, pose] of at) { if (!pose) { bad.push(`${what}: nowhere to stand`); continue }
+    const b = new Body(c); b.place(pose[0], pose[4], pose[1]); for (let t = 0; t < 60; t++) b.step(1 / 30, { ...REST })
+    if (b.fell || b.lost || Math.abs(b.p.y - pose[4]) > 0.6) bad.push(`${what}: ${b.p.y.toFixed(1)} instead of ${pose[4].toFixed(1)}`) }
+  assert.deepEqual(bad, [])
+})
