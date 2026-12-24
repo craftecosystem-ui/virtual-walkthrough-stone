@@ -68,7 +68,7 @@ export class Post {
   constructor(private gl: THREE.WebGLRenderer, private tier: Tier, samples = 4) {
     this.samples = samples
     const T = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false } as const
-    this.scene = new THREE.WebGLRenderTarget(4, 4, { ...T, depthBuffer: true, samples: this.samples, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) })
+    this.scene = new THREE.WebGLRenderTarget(4, 4, { ...T, depthBuffer: true, samples: this.samples, resolveDepthBuffer: tier !== 'low' /* only the hollows' shade reads it, which low has not */, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) })
     this.ao = new THREE.WebGLRenderTarget(4, 4, { ...T, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })
     for (let i = 0; i < 2; i++) this.eyes.push(new THREE.WebGLRenderTarget(1, 1, { ...T, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }))
     for (let i = 0; i < 6; i++) { this.mips.push(new THREE.WebGLRenderTarget(4, 4, T)); if (i < 5) this.ups.push(new THREE.WebGLRenderTarget(4, 4, T)) }

@@ -8,7 +8,7 @@ import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { parted } from './corners.mjs'
-import { patched, SKIN } from './patches.mjs'
+import { mixed, patched, SKIN } from './patches.mjs'
 
 await MeshoptDecoder.ready; await MeshoptEncoder.ready
 const dir = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, '../../public/world')), MAN = path.join(dir, 'manifest.json'), man = JSON.parse(fs.readFileSync(MAN, 'utf8')), sum = [0, 0, 0, 0], sha = (b) => createHash('sha1').update(b).digest('hex').slice(0, 8)
@@ -18,4 +18,6 @@ for (const [k, c] of Object.entries(man.chunks)) { const room = man.rooms[k === 
   const r = parted(now), stem = c.file.split('.')[0], old = [c.file, c.corners], files = [[(c.file = `${stem}.${sha(r?.walls ?? now)}.glb`), r?.walls ?? now]]; if (r) files.push([(c.corners = `${stem}-corners.${sha(r.corners)}.bin`), r.corners])
   if (old[0] !== c.file) fs.unlinkSync(path.join(dir, old[0])); for (const [f, b] of files) fs.writeFileSync(path.join(dir, f), b)
   room.files = [...room.files.filter((f) => !old.includes(f.file)), ...files.map(([file, b]) => ({ file, bytes: b.length })), ...(!r && c.corners ? room.files.filter((f) => f.file === c.corners) : [])]; sum[0] += was; sum[1] += files[0][1].length; sum[2] += r?.corners.length ?? 0 }
+{ const wrong = []; let faces = 0; for (const f of fs.readdirSync(dir)) if (f.endsWith('.glb') && !f.startsWith('prop-')) { const r = mixed(fs.readFileSync(path.join(dir, f))); faces += r.faces; if (r.bad) wrong.push(`${f} ${r.bad}`) }
+  console.log(`${faces} faces, ${wrong.length ? 'WITH TWO STONES IN ONE: ' + wrong.join(', ') : 'every one of a single stone and cut'}`); if (wrong.length) throw new Error('faces of two stones') }
 fs.writeFileSync(MAN, JSON.stringify(man)); console.log(`walls ${(sum[0] / 1e6).toFixed(1)} > ${(sum[1] / 1e6).toFixed(1)} MB, and ${(sum[2] / 1e6).toFixed(1)} beside them for the photograph; ${sum[3]} patches; the list ${(fs.statSync(MAN).size / 1e3).toFixed(0)} kB`)

@@ -40,6 +40,7 @@ import { Panels } from './panels'
 import { Rain, rainUniforms } from './rain'
 import type { Live, LiveKit, LiveMaker } from './live'
 import { HOURS, type Light } from '../sky/sun'
+import { NORTH_DOORS } from '../world/north'
 
 const V = THREE.Vector3
 type U = Record<string, THREE.IUniform>
@@ -96,6 +97,19 @@ type Strokes = THREE.Mesh & { isBatchedMesh: boolean; _multiDrawStarts: Int32Arr
 const stroked = (m: THREE.Mesh, p: Patches, like?: Strokes) => { m.userData.patches = p; Object.assign(m, { isBatchedMesh: true, _multiDrawStarts: like?._multiDrawStarts ?? new Int32Array(p.n), _multiDrawCounts: like?._multiDrawCounts ?? new Int32Array(p.n), _multiDrawCount: like?._multiDrawCount ?? 0, _colorsTexture: null }) }
 const raw = (vs: string, fs: string, uniforms: U, o: THREE.ShaderMaterialParameters = {}) => new THREE.RawShaderMaterial({ vertexShader: vs, fragmentShader: LITE ? fs : fs.replace('#define LITE 1', '#define LITE 0'), uniforms, glslVersion: THREE.GLSL3, ...o })
 export const kelvin = (k: number): THREE.Color => { const t = k / 100; return new THREE.Color(1, Math.min(1, Math.max(0, (99.47 * Math.log(t) - 161.12) / 255)), t >= 66 ? 1 : Math.min(1, Math.max(0, (138.52 * Math.log(t - 10) - 305.04) / 255))).convertSRGBToLinear() }
+
+type Box6 = readonly [number, number, number, number, number, number]
+/**
+ * Doorways through which a room is seen where the plan's list says only that it can be seen: whoever stands in a room cut into the rock looks out by its doors, and into one by its doors.
+ * Several doors stay several, for one box around them all would hold most of the picture.
+ */
+const O = P.OPENINGS as Record<string, Record<string, Box6>>, FALLS = NORTH_DOORS.filter((d) => d.a === 'colossus' && d.b === 'dawn').map(({ p, q, w, h }): Box6 => { const m = w / 2 + 1.6; return [Math.min(p[0], q[0]) - m, -1, Math.min(p[1], q[1]) - m, Math.max(p[0], q[0]) + m, h! + 1.2, Math.max(p[1], q[1]) + m] }), WAYS: Partial<Record<P.ZoneId, Partial<Record<P.ZoneId, readonly Box6[]>>>> = {
+  marble: { hall: [O.marble.court, O.marble.bazaar, O.marble.moon, O.marble.lotus] },
+  moon: { hall: [O.ring.moon, O.star.moon], marble: [O.marble.moon, O.ring.moon], star: [O.star.moon, O.ring.moon] },
+  dawn: { hall: [O.ring.dawn], ante: [O.ante.dawn, ...FALLS], frieze: [O.ante.dawn, ...FALLS] },
+  ante: { hall: [O.ante.dawn, O.ante.frieze, O.ante.colossus], stepwell: [O.ante.dawn, O.ante.frieze, O.ante.colossus] },
+}
+const waysTo = (from: P.ZoneId, to: P.ZoneId): readonly Box6[] | undefined => { const one = P.OPENINGS[from]?.[to]; return one ? [one] : WAYS[from]?.[to] }
 
 /** The patch of stand a piece really covers, from the lowest twentieth of it: a figure on one foot shades less than its shoulders would. */
 function footOf(o: THREE.Object3D, bb: THREE.Box3, k: number, turn: number): [number, number, number, number] {
@@ -165,6 +179,9 @@ export class Engine {
 
   constructor(public canvas: HTMLCanvasElement, public tier: Tier) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, alpha: false })
+    // what a face carries unchanged (`flat`) comes from its first corner, not its last: all three corners say the same (scripts/world/settle.mjs stops where they do not), and on
+    // Windows, whose Direct3D knows only the first, Chrome would else put a program of its own before every face, which cost half of the whole frame on a small chip
+    { const first = this.gl.getContext().getExtension('WEBGL_provoking_vertex') as { provokingVertexWEBGL(mode: number): void; FIRST_VERTEX_CONVENTION_WEBGL: number } | null; first?.provokingVertexWEBGL(first.FIRST_VERTEX_CONVENTION_WEBGL) }
     this.gl.debug.checkShaderErrors = process.env.NODE_ENV !== 'production' // asking each program for its log makes the page wait for the compiler
     this.gl.outputColorSpace = THREE.LinearSRGBColorSpace // the shaders tone-map and encode themselves
     this.gl.toneMapping = THREE.NoToneMapping
@@ -354,12 +371,12 @@ export class Engine {
   /** Whether a pillar can be seen from here, by the same table; nothing known: undefined. */
   private pillar(id: string, seen?: Uint32Array) { const first = this.sight?.first[`${id}'s pillars`]; return seen && first !== undefined ? (k: number) => (seen[(first + k) >> 5] & (1 << ((first + k) & 31))) !== 0 : undefined }
   /** Of the walls only what lies in the picture and, where `seen` says so (sight.ts), can be seen from here: in as few strokes as it takes, or the `nearest` first, so that what stands behind them is not lit for nothing. No lens: all of it. */
-  private patches(cam: THREE.Camera | null, seen?: Uint32Array, nearest = false, through?: (typeof P.OPENINGS)[P.ZoneId]) {
+  private patches(cam: THREE.Camera | null, seen?: Uint32Array, nearest = false, from?: P.ZoneId) {
     if (cam) this.frustum.setFromProjectionMatrix(this.seenP.multiplyMatrices(cam.projectionMatrix, this.vp2.copy(cam.matrixWorld).invert()))
-    for (const c of this.chunks) { if (!c.mesh.visible) continue; const base = this.sight?.first[c.zone], door = this.narrow && c.zone !== 'terrain' && c.zone !== 'land' ? through?.[roomOf(c.zone)] : undefined, F = (door && this.slit(door)) || this.frustum.planes
+    for (const c of this.chunks) { if (!c.mesh.visible) continue; const base = this.sight?.first[c.zone], doors = from && this.narrow && c.zone !== 'terrain' && c.zone !== 'land' ? waysTo(from, roomOf(c.zone)) : undefined, lenses = this.slitsOf(doors)
       for (const o of c.mesh.children) { const t = o.userData.patches as Patches | undefined; if (!t) continue; const m = o as Strokes, at = t.from[(o.userData.all as THREE.BufferGeometry[]).indexOf(m.geometry)], b = t.box, f = o.userData.first as Strokes | undefined; let n = 0, end = -1; const line: [number, number][] = []
         for (let q = 0; q < t.n; q++) { if (at[q] === at[q + 1]) continue; const id = (base ?? 0) + t.first + q; let on = !(cam && seen && base !== undefined) || (seen[id >> 5] & (1 << (id & 31))) !== 0
-          if (on && cam) for (let k = 0, i = q * 6; on && k < 6; k++) { const { normal: v, constant: d } = F[k]; on = v.x * b[v.x > 0 ? i + 3 : i] + v.y * b[v.y > 0 ? i + 4 : i + 1] + v.z * b[v.z > 0 ? i + 5 : i + 2] + d >= 0 }
+          if (on && cam) { on = false; for (const F of lenses) { let is = true; for (let k = 0, i = q * 6; is && k < 6; k++) { const { normal: v, constant: d } = F[k]; is = v.x * b[v.x > 0 ? i + 3 : i] + v.y * b[v.y > 0 ? i + 4 : i + 1] + v.z * b[v.z > 0 ? i + 5 : i + 2] + d >= 0 } if (is) { on = true; break } } }
           if (!on) continue; if (nearest && cam) { const e = cam.matrixWorld.elements, i = q * 6; let d = 0; for (let a = 0; a < 3; a++) d += Math.max(b[i + a] - e[12 + a], e[12 + a] - b[i + a + 3], 0) ** 2; line.push([d, q]); continue }
           if (end === at[q]) m._multiDrawCounts[n - 1] += at[q + 1] - at[q]; else { m._multiDrawStarts[n] = at[q] * 4; m._multiDrawCounts[n++] = at[q + 1] - at[q] } end = at[q + 1] }
         for (const [, q] of line.sort((x, y) => x[0] - y[0])) { m._multiDrawStarts[n] = at[q] * 4; m._multiDrawCounts[n++] = at[q + 1] - at[q] }
@@ -367,16 +384,22 @@ export class Engine {
   }
   /** On, of a room that is seen only through a doorway (P.OPENINGS, by which it is left out altogether when the doorway is not in the picture) only what lies in line with the doorway is drawn. */
   narrow = true
-  private slits = [0, 1, 2, 3, 4, 5].map(() => new THREE.Plane())
+  private slits = [0, 1, 2, 3].map(() => [0, 1, 2, 3, 4, 5].map(() => new THREE.Plane()))
+  /** The parts of the lens that look through these doorways: a doorway outside the picture gives none, one at which the eye stands the whole lens. */
+  private slitsOf(doors: readonly Box6[] | undefined): THREE.Plane[][] {
+    if (!doors) return [this.frustum.planes]; const out: THREE.Plane[][] = []
+    for (const [k, b] of doors.entries()) { if (!this.frustum.intersectsBox(this.box.set(this.lo.set(b[0], b[1], b[2]), this.hi.set(b[3], b[4], b[5])))) continue; const F = this.slit(b, this.slits[k]); if (!F) return [this.frustum.planes]; out.push(F) }
+    return out
+  }
   /** The part of the lens that looks through this box, a hand's breadth of the picture wider on every side; nothing when the box reaches beside or behind the eye. Needs `seenP` of the lens. */
-  private slit(b: readonly number[]) {
+  private slit(b: readonly number[], F: THREE.Plane[]) {
     const e = this.seenP.elements, s = [1, -1, 1, -1]
     for (let k = 0; k < 8; k++) {
       const x = b[k & 1 ? 3 : 0], y = b[k & 2 ? 4 : 1], z = b[k & 4 ? 5 : 2], w = e[3] * x + e[7] * y + e[11] * z + e[15]; if (w < 0.3) return undefined
       const u = (e[0] * x + e[4] * y + e[8] * z + e[12]) / w, v = (e[1] * x + e[5] * y + e[9] * z + e[13]) / w; s[0] = Math.min(s[0], u); s[1] = Math.max(s[1], u); s[2] = Math.min(s[2], v); s[3] = Math.max(s[3], v)
     }
-    for (let k = 0; k < 4; k++) { const a = k >> 1, m = k & 1 ? -1 : 1, at = m * Math.max(-1, m * s[k] - 0.05); this.slits[k].normal.set(m * (e[a] - at * e[3]), m * (e[4 + a] - at * e[7]), m * (e[8 + a] - at * e[11])); this.slits[k].constant = m * (e[12 + a] - at * e[15]) }
-    this.slits[4].copy(this.frustum.planes[4]); this.slits[5].copy(this.frustum.planes[5]); return this.slits
+    for (let k = 0; k < 4; k++) { const a = k >> 1, m = k & 1 ? -1 : 1, at = m * Math.max(-1, m * s[k] - 0.05); F[k].normal.set(m * (e[a] - at * e[3]), m * (e[4 + a] - at * e[7]), m * (e[8 + a] - at * e[11])); F[k].constant = m * (e[12 + a] - at * e[15]) }
+    F[4].copy(this.frustum.planes[4]); F[5].copy(this.frustum.planes[5]); return F
   }
   /** Off, every block is drawn in full: for measuring. */
   coarse = true
@@ -1026,7 +1049,7 @@ export class Engine {
     const p = cam.position, row = this.walls && this.cuts && !all && doors && cam === this.camera ? this.sight?.patches(p.x, p.y, p.z) : undefined
     for (const l of this.lits.values()) l.show(all || sees.includes(l.id as P.ZoneId), cam, undefined, this.pillar(l.id, row))
     if (!this.first) for (const l of this.lits.values()) l.first.visible = false
-    this.fineness(cam); this.patches(doors ? cam : null, row, !this.first, through)
+    this.fineness(cam); this.patches(doors ? cam : null, row, !this.first, doors && !all && cam.position.y < 12 ? zone : undefined)
     for (const q of this.placed.values()) q.root.visible = !!q.far && (all || sees.includes(q.slot.zone)) && Math.hypot(q.slot.x - p.x, q.slot.z - p.z) < SIGHT
     this.worksFor(cam)
     for (const q of this.placed.values()) if (q.copy) q.copy.visible = q.root.visible && Math.hypot(q.slot.x - p.x, q.slot.z - p.z) < 14 // further off it is a few points
