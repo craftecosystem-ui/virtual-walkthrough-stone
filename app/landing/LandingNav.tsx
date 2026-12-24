@@ -1,10 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { LANGS, type Lang } from '../../src/stone/i18n/core'
+import type { Lang } from '../../src/stone/i18n/core'
+import { languageOf } from '../../src/stone/i18n/languages'
+import { LangMenu } from './LangMenu'
 import type { PageWords } from './words'
-
-const SHORT: Record<Lang, string> = { en: 'En', hi: 'हि', bn: 'বা' }
 
 /**
  * The landing page's top bar. Transparent over the hero, it solidifies once the page scrolls,
@@ -16,9 +16,9 @@ const SHORT: Record<Lang, string> = { en: 'En', hi: 'हि', bn: 'বা' }
  * every scroll listener / observer here is rooted on that element.
  */
 export function LandingNav({ lang, w, title, gallery, tour, guide }: { lang: Lang; w: PageWords; title: string; gallery: string; tour: string; guide: string }) {
-  const links = useMemo(() => [{ href: '#about', label: w.nav.about }, { href: '#spaces', label: w.nav.spaces }, { href: '#experience', label: w.nav.experience }, { href: '#visit', label: w.nav.visit }, { href: '#access', label: w.nav.access }, { href: '/bazaar', label: w.nav.bazaar }], [w])
+  const links = useMemo(() => [{ href: '#about', label: w.nav.about }, { href: '#spaces', label: w.nav.spaces }, { href: '#experience', label: w.nav.experience }, { href: '#visit', label: w.nav.visit }, { href: '#access', label: w.nav.access }, { href: lang === 'en' ? '/bazaar' : `/bazaar?lang=${lang}`, label: w.nav.bazaar }], [w, lang])
   // the layout, which writes <html>, does not see the address
-  useEffect(() => { document.documentElement.lang = lang; return () => { document.documentElement.lang = 'en' } }, [lang])
+  useEffect(() => { const h = document.documentElement, l = languageOf(lang); h.lang = l.tag; h.dir = l.dir; return () => { h.lang = 'en'; h.removeAttribute('dir') } }, [lang])
   const barRef = useRef<HTMLElement>(null)
   const menuBtnRef = useRef<HTMLButtonElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
@@ -140,7 +140,7 @@ export function LandingNav({ lang, w, title, gallery, tour, guide }: { lang: Lan
     <header ref={barRef} className={cls}>
       <div className="lp-nav__bar">
         <a className="lp-nav__brand lp-plaque" href="#top" aria-label={`${title}. ${w.top}`} onClick={() => open && close(false)}>
-          <img src="/brand/dc-handicrafts.png" width={642} height={240} alt="DC Handicrafts: Indian Handicrafts, continuing tradition" />
+          <img src="/brand/dc-handicrafts.png" width={642} height={240} alt="DC Handicrafts" />
         </a>
 
         <nav className="lp-nav__links" aria-label={w.sections}>
@@ -152,9 +152,7 @@ export function LandingNav({ lang, w, title, gallery, tour, guide }: { lang: Lan
         </nav>
 
         <div className="lp-nav__end">
-          <nav className="lp-tongues" aria-label={w.language}>
-            {LANGS.map((l) => <a key={l.id} href={`/?lang=${l.id}`} lang={l.id} hrefLang={l.id} aria-current={l.id === lang ? 'true' : undefined} title={l.native}><span aria-hidden="true">{SHORT[l.id]}</span><span className="lp-tongues__full">{l.native}</span></a>)}
-          </nav>
+          <LangMenu lang={lang} label={w.language} />
           <a className="lp-nav__cta" href={gallery}>
             {w.enter}
           </a>

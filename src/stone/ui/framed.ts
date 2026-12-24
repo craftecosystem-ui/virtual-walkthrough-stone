@@ -2,9 +2,10 @@
 import { SITE } from '../../site'
 import { get, set } from '../engine/state'
 import { tr, type Key } from '../i18n'
+import { brush } from '../i18n/paint'
 import { FRAMES, lensFor, standFor } from '../world/frames'
 import { daylight, holdHour, recall, type Daylight } from './daylight'
-import { canPhotograph, current, cut, getPage, onPage, save, saveView, setPage, toast } from './session'
+import { canPhotograph, current, cut, getPage, onPage, photoFailed, save, saveView, setPage, toast } from './session'
 
 export const frameName = (id: string) => `frame.${id}` as Key
 /** What the visitor had before a view changed it. */
@@ -22,11 +23,11 @@ export function unframe() { still(false); const e = current(), h = had; had = nu
 
 /** The museum's name, and what the picture shows, in the corner of it. */
 export async function named(from: HTMLCanvasElement | ImageBitmap): Promise<HTMLCanvasElement> {
-  const w = tr(), p = getPage().view, s = get(), what = p ? w.t(frameName(p)) : s.open ? s.pieces.filter((q) => q.id === s.open).map((q) => w.work(q).title).join() : w.room(s.zone).name, text = what && what !== SITE.shortName ? `${SITE.shortName} · ${what}` : SITE.shortName
-  const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = from.width; c.height = from.height; g.drawImage(from, 0, 0) // at once: the picture is gone after this frame
+  const w = tr(), p = getPage().view, s = get(), what = p ? w.t(frameName(p)) : s.open ? s.pieces.filter((q) => q.id === s.open).map((q) => w.work(q).title).join() : w.room(s.zone).name, text = what && what !== w.site ? `${w.site} · ${what}` : w.site
+  const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = from.width; c.height = from.height; const { from: at } = brush(g, w.lang); g.drawImage(from, 0, 0) // at once: the picture is gone after this frame
   const k = Math.max(0.5, Math.min(c.width, c.height * 1.6) / 1600), face = getComputedStyle(document.querySelector('.st')!).getPropertyValue('--read') || 'serif', font = `500 ${Math.round(24 * k)}px ${face}`
-  await document.fonts.load(font, text).catch(() => {}); g.font = font; const pad = 20 * k, wide = g.measureText(text).width + 34 * k + 2 * pad, x = 26 * k, y = c.height - 72 * k
-  g.fillStyle = 'rgba(245, 241, 232, .82)'; g.beginPath(); g.roundRect(x, y, wide, 46 * k, 6 * k); g.fill(); g.fillStyle = '#8f3520'; g.fillRect(x + pad, y + 22.25 * k, 22 * k, Math.max(1, 1.5 * k)); g.fillStyle = '#2b2621'; g.textBaseline = 'middle'; g.fillText(text, x + pad + 34 * k, y + 24 * k)
+  await document.fonts.load(font, text).catch(() => {}); g.font = font; const pad = 20 * k, wide = g.measureText(text).width + 34 * k + 2 * pad, x = at(26 * k, c.width) - (at(0, 1) ? wide : 0), y = c.height - 72 * k, own = (d: number) => (at(0, 1) ? x + wide - d : x + d)
+  g.fillStyle = 'rgba(245, 241, 232, .82)'; g.beginPath(); g.roundRect(x, y, wide, 46 * k, 6 * k); g.fill(); g.fillStyle = '#8f3520'; g.fillRect(own(pad) - (at(0, 1) ? 22 * k : 0), y + 22.25 * k, 22 * k, Math.max(1, 1.5 * k)); g.fillStyle = '#2b2621'; g.textBaseline = 'middle'; g.fillText(text, own(pad + 34 * k), y + 24 * k)
   return c
 }
 
@@ -58,5 +59,5 @@ async function begin() {
   try {
     const b = await e.photograph({ signal: mine.signal, onProgress: (k) => { if (!mine.signal.aborted && on) { if (k >= 1) e.hold(true); setPage({ live: { k } }) } } })
     if (mine.signal.aborted || !on) e.hold(false); else shown = b
-  } catch (x) { e.hold(false); if (mine.signal.aborted || (x instanceof Error && /cancelled|already/.test(x.message)) /* the last one is still being put away */) { if (on && !mine.signal.aborted) wait(); return } console.warn('live trace', x); still(false); toast(tr().t('photo.failed', { why: x instanceof Error ? x.message : String(x) })) }
+  } catch (x) { e.hold(false); if (mine.signal.aborted || (x instanceof Error && /cancelled|already/.test(x.message)) /* the last one is still being put away */) { if (on && !mine.signal.aborted) wait(); return } console.warn('live trace', x); still(false); toast(photoFailed(x)) }
 }

@@ -7,8 +7,9 @@
  * reloaded once it has. In development any previously installed worker is unregistered so
  * stale caches never mask code changes.
  */
-import { useEffect, useState } from 'react'
-import '../amenities/amenities.css'
+import { lazy, Suspense, useEffect, useState } from 'react'
+
+const UpdateToast = lazy(() => import('./UpdateToast'))
 
 export function ServiceWorkerRegistration() {
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null)
@@ -53,27 +54,14 @@ export function ServiceWorkerRegistration() {
   }, [])
 
   if (!waiting) return null
-  return (
-    <div className="ui-sw-toast" role="status">
-      <span>A new version of the museum is available.</span>
-      <button
-        type="button"
-        className="ui-btn"
-        onClick={() => {
-          let reloaded = false
-          navigator.serviceWorker.addEventListener('controllerchange', () => {
-            if (reloaded) return
-            reloaded = true
-            window.location.reload()
-          })
-          waiting.postMessage('SKIP_WAITING')
-        }}
-      >
-        Reload
-      </button>
-      <button type="button" className="ui-btn ui-btn--ghost" onClick={() => setWaiting(null)}>
-        Later
-      </button>
-    </div>
-  )
+  const now = () => {
+    let reloaded = false
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloaded) return
+      reloaded = true
+      window.location.reload()
+    })
+    waiting.postMessage('SKIP_WAITING')
+  }
+  return <Suspense fallback={null}><UpdateToast onNow={now} onLater={() => setWaiting(null)} /></Suspense>
 }

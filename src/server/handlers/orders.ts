@@ -14,6 +14,7 @@ import 'server-only'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { clean, LISTING_ID } from '../../stone/market/form'
 import { LINES, PROVIDERS, total, type Line, type OrderState, type Provider, type PublicOrder, type StudioOrder } from '../../stone/market/pay'
+import { tell } from '../tell'
 import { CURRENCIES, type Currency, type Listing } from '../../stone/market/types'
 import { audit } from '../audit'
 import { type Db, nowIso, parseJson, type Queryable } from '../db'
@@ -74,28 +75,27 @@ const toPublic = (o: Row): PublicOrder => {
   return { ref: o.ref, state: o.state, currency: o.currency, amount: Number(o.amount), lines: parseJson<Line[]>(o.lines), providers, test: providers.some((p) => SERVICES[p].test()), paidAt: o.paid_at }
 }
 const byToken = (db: Db, token: string) => (/^[A-Za-z0-9_-]{32}$/.test(token) ? db.one<Row>('SELECT * FROM market_orders WHERE site = $1 AND token = $2', [siteId(), token]) : Promise.resolve(undefined))
-const GONE = 'This payment link does not exist. Please check that the whole address was copied.'
 /** For the pay page. */
 export async function orderFor(db: Db, token: string): Promise<PublicOrder | null> { const o = await byToken(db, token); if (!o) return null; await refresh(db, o.id); return toPublic((await byToken(db, token))!) }
 
 const looks = createRateLimiter(60, 10 * 60_000), pays = createRateLimiter(12, 10 * 60_000)
 /** GET /api/market/orders/:token */
 export const getOrder = route<{ token: string }>(async (c) => {
-  if (!looks(c.ip)) return fail(429, 'Please wait a few minutes.')
-  return (await orderFor(c.db, c.params.token)) ?? fail(404, GONE)
+  if (!looks(c.ip)) return tell(429, 'pay.no.wait')
+  return (await orderFor(c.db, c.params.token)) ?? tell(404, 'pay.no.link')
 })
 
 /** POST /api/market/orders/:token/pay */
 export const payOrder = route<{ token: string }>(async (c) => {
-  if (!pays(c.ip)) return fail(429, 'That was a lot of tries. Please wait a few minutes.')
+  if (!pays(c.ip)) return tell(429, 'form.no.tries')
   const b = await c.json({ maxBytes: 1024 }), provider = isRecord(b) ? PROVIDERS.find((p) => p.id === b.provider)?.id : undefined
-  if (!(await byToken(c.db, c.params.token))) return fail(404, GONE)
+  if (!(await byToken(c.db, c.params.token))) return tell(404, 'pay.no.link')
   // someone may have paid already and come back by the browser's own button
   await orderFor(c.db, c.params.token); const o = (await byToken(c.db, c.params.token))!
-  if (o.state !== 'open') return fail(409, o.state === 'paid' ? 'This has been paid already. Thank you.' : 'This can no longer be paid. Please write to the workshop.')
-  if (!provider || !providersFor(o.currency).includes(provider)) return fail(400, 'Choose one of the ways to pay.', 'provider')
+  if (o.state !== 'open') return tell(409, o.state === 'paid' ? 'pay.no.already' : 'pay.no.closed')
+  if (!provider || !providersFor(o.currency).includes(provider)) return tell(400, 'pay.no.way', { field: 'provider' })
   const lines = parseJson<Line[]>(o.lines)
-  for (const l of lines) { const r = l.id ? await c.db.one<{ live: unknown }>('SELECT live FROM market_listings WHERE site = $1 AND id = $2', [siteId(), l.id]) : undefined; if (r?.live != null && parseJson<Listing>(r.live).availability === 'sold') return fail(409, `“${l.title}” has been sold meanwhile, so it cannot be paid for. Please write to the workshop.`) }
+  for (const l of lines) { const r = l.id ? await c.db.one<{ live: unknown }>('SELECT live FROM market_listings WHERE site = $1 AND id = $2', [siteId(), l.id]) : undefined; if (r?.live != null && parseJson<Listing>(r.live).availability === 'sold') return tell(409, 'pay.no.sold', { vars: { title: l.title } }) }
   const old = (await attemptsOf(c.db, o.id)).reverse().find((a) => a.provider === provider && a.state === 'open' && Date.now() - Date.parse(a.created_at) < 40 * 60_000)
   if (old) return { url: old.url }
   const s = SERVICES[provider], amount = Number(o.amount), site = process.env.NEXT_PUBLIC_SITE_URL || c.url.origin
@@ -104,7 +104,7 @@ export const payOrder = route<{ token: string }>(async (c) => {
     if (!p.ref || !/^https:\/\//.test(p.url)) throw new PaymentError(`${provider} sent no page`)
     await c.db.run('INSERT INTO market_attempts (site, provider, provider_ref, order_id, test, currency, amount, url, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)', [siteId(), provider, p.ref, o.id, s.test() ? 1 : 0, o.currency, amount, p.url, nowIso()])
     return { url: p.url }
-  } catch (e) { console.error('[museum] a payment page could not be opened:', e instanceof PaymentError ? e.message : 'database'); return fail(502, 'That way of paying does not answer at the moment. Nothing was paid. Please try again, or choose another.') }
+  } catch (e) { console.error('[museum] a payment page could not be opened:', e instanceof PaymentError ? e.message : 'database'); return tell(502, 'pay.no.answer') }
 })
 
 /** POST /api/market/hooks/:provider. 200 for anything properly signed, so that the provider stops repeating it. */

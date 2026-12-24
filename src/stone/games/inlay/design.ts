@@ -64,18 +64,19 @@ export function border(d: Design): Bit[] {
 const at = (r: number, deg: number): P => [Math.sin((deg * Math.PI) / 180) * r, Math.cos((deg * Math.PI) / 180) * r]
 const b = (k: Shape, a: P, e: P, s: Stone, w = 0.5, c = 0): Bit => ({ k, a, b: e, s, w, c })
 /** Drawn here, after the manner of three traditions. None copies a real table. */
-export const STARTS: { v: string; name: string; note: string; d: Design }[] = [
-  { v: 'mughal', name: 'Mughal flower', note: 'In the manner of the inlay of Mughal India: flowers on white marble.', d: { turn: 'eight', ground: 'white', border: 'beads', edge: ['lapis', 'carnelian'], bits: [
+/** Their names and notes: inlay.start.* in src/stone/i18n/more/games.ts. */
+export const STARTS: { v: 'mughal' | 'florence' | 'rome'; d: Design }[] = [
+  { v: 'mughal', d: { turn: 'eight', ground: 'white', border: 'beads', edge: ['lapis', 'carnelian'], bits: [
     b('stem', at(0.3, 22.5), at(0.92, 22.5), 'malachite', 0.1), b('leaf', at(0.42, 22.5), at(0.62, 41), 'jade', 0.42, 0.5), b('leaf', at(0.62, 22.5), at(0.79, 36), 'malachite', 0.4, 0.5), b('ogee', at(0.8, 22.5), at(0.99, 22.5), 'lapis', 0.72), b('drop', at(0.83, 22.5), at(0.94, 22.5), 'turquoise', 0.5),
     b('petal', at(0.1, 0), at(0.56, 0), 'carnelian', 0.6), b('petal', at(0.16, 0), at(0.42, 0), 'agate', 0.42), b('leaf', at(0.13, 22.5), at(0.38, 22.5), 'jade', 0.42), b('drop', at(0.63, 0), at(0.8, 0), 'carnelian', 0.52), b('round', at(0.84, 0), at(0.89, 0), 'honey'), b('round', at(-0.13, 0), at(0.13, 0), 'honey'), b('round', at(-0.06, 0), at(0.06, 0), 'lapis')] } },
-  { v: 'florence', name: 'Florentine spray', note: 'In the manner of the Florentine workshops: a spray of flowers on black.', d: { turn: 'mirror', ground: 'jet', border: 'line', edge: ['honey', 'agate'], bits: [
+  { v: 'florence', d: { turn: 'mirror', ground: 'jet', border: 'line', edge: ['honey', 'agate'], bits: [
     b('stem', [0, -0.86], [0, 0.32], 'malachite', 0.1), b('stem', [0, -0.62], [0.5, 0.06], 'malachite', 0.1, -0.7), b('stem', [0, -0.42], [0.32, 0.5], 'malachite', 0.1, -0.6), b('stem', [0, -0.7], [0.64, -0.46], 'malachite', 0.1, -0.6),
     b('leaf', [0.03, -0.72], [0.4, -0.86], 'jade', 0.36, 0.5), b('leaf', [0.2, -0.46], [0.56, -0.24], 'malachite', 0.34, -0.5), b('leaf', [0.08, -0.26], [0.3, -0.02], 'jade', 0.4, 0.6), b('leaf', [0.24, 0.12], [0.5, 0.3], 'jade', 0.36, -0.6),
     ...[0, 72, 144, 216, 288].map((g) => { const c: P = [0.56, 0.12], r = ((g + 40) * Math.PI) / 180; return b('petal', c, [c[0] + Math.sin(r) * 0.2, c[1] + Math.cos(r) * 0.2], g % 144 ? 'pearl' : 'white', 0.78) }), b('round', [0.525, 0.12], [0.595, 0.12], 'honey'),
     b('ogee', [0.31, 0.46], [0.4, 0.8], 'lapis', 0.62), b('petal', [0.31, 0.47], [0.52, 0.64], 'turquoise', 0.4, -0.4), b('petal', [0.31, 0.47], [0.2, 0.7], 'turquoise', 0.4, 0.4),
     ...[-62, 62, -31, 31, 0].map((g) => { const c: P = [0, 0.3], r = (g * Math.PI) / 180; return b('petal', c, [c[0] + Math.sin(r) * 0.4, c[1] + Math.cos(r) * (g ? 0.42 : 0.5)], Math.abs(g) === 31 ? 'agate' : 'carnelian', 0.56) }), b('drop', [0, 0.24], [0, 0.46], 'honey', 0.5),
     b('round', [0.62, -0.5], [0.73, -0.42], 'carnelian'), b('round', [0.68, -0.37], [0.77, -0.31], 'carnelian'), b('round', [0.52, -0.44], [0.6, -0.38], 'carnelian')] } },
-  { v: 'rome', name: 'Roman floor', note: 'In the manner of Roman floors of cut marble: plain shapes, strong colours.', d: { turn: 'eight', ground: 'red', border: 'teeth', edge: ['white', 'malachite'], bits: [
+  { v: 'rome', d: { turn: 'eight', ground: 'red', border: 'teeth', edge: ['white', 'malachite'], bits: [
     b('lozenge', at(0.5, 22.5), at(0.99, 22.5), 'honey', 0.62), b('lozenge', at(0.6, 22.5), at(0.89, 22.5), 'malachite', 0.62), b('wedge', at(0.97, 0), at(0.55, 0), 'white', 0.92), b('wedge', at(0.93, 0), at(0.68, 0), 'jet', 0.86),
     b('lozenge', at(0, 0), at(0.7, 0), 'white', 0.4), b('lozenge', at(0.1, 0), at(0.58, 0), 'malachite', 0.36), b('round', at(-0.2, 0), at(0.2, 0), 'white'), b('round', at(-0.165, 0), at(0.165, 0), 'honey'), b('wedge', at(0.02, 0), at(0.16, 0), 'jet', 0.5)] } },
 ]

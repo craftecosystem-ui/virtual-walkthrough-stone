@@ -11,20 +11,15 @@
 import { bn } from './bn'
 import { en, type Dict, type DictKey } from './en'
 import { hi } from './hi'
+import { LANGUAGES, type AltLang, type Lang } from '../../stone/i18n/languages'
 
-export type Lang = 'en' | 'hi' | 'bn'
-/** Languages other than the default English (keys of content `i18n` overrides). */
-export type AltLang = Exclude<Lang, 'en'>
+export type { AltLang, Lang } from '../../stone/i18n/languages'
 
-export const LANGS: { value: Lang; native: string; english: string; bcp47: string }[] = [
-  { value: 'en', native: 'English', english: 'English', bcp47: 'en-IN' },
-  { value: 'hi', native: 'हिन्दी', english: 'Hindi', bcp47: 'hi-IN' },
-  { value: 'bn', native: 'বাংলা', english: 'Bengali', bcp47: 'bn-IN' },
-]
+export const LANGS: { value: Lang; native: string; english: string; bcp47: string }[] = LANGUAGES.filter((l) => l.shown).map((l) => ({ value: l.id, native: l.native, english: l.name, bcp47: l.tag }))
 
-export const DICTS: Record<Lang, Dict> = { en, hi, bn }
+export const DICTS: Partial<Record<Lang, Dict>> = { en, hi, bn }
 
-export const isLang = (v: unknown): v is Lang => v === 'en' || v === 'hi' || v === 'bn'
+export const isLang = (v: unknown): v is Lang => LANGS.some((l) => l.value === v)
 
 export const bcp47 = (lang: Lang) => LANGS.find((l) => l.value === lang)?.bcp47 ?? 'en'
 

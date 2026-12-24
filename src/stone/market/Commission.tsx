@@ -1,9 +1,12 @@
 'use client'
 /** Something made for the visitor: a kind, a stone, a size next to a person, a finish and words. It fills the enquiry; it promises nothing. */
 import { useId, useState } from 'react'
+import { useT } from '../i18n'
+import { market } from '../i18n/more/market'
 import { Go, useHost } from './parts'
 import { setWish, useBasket } from './store'
-import { FINISHES, KINDS, LIMITS, STONES, TALL, tallText, type Wish } from './types'
+import { FINISHES, KINDS, LIMITS, STONES, TALL, type Wish } from './types'
+import { tallIn, type MarketKey } from './words'
 
 /** Each drawn 100 high on a base line at y = 100; `w` is its width. */
 const SHAPE: Record<Wish['kind'], { w: number; d: string }> = {
@@ -19,9 +22,10 @@ const TINT: Record<Wish['stone'], [string, string]> = { sandstone: ['#b97c50', '
 const ROUGH: Record<Wish['finish'], number> = { tooled: 5, smooth: 1.4, polished: 0.5, advise: 2 }
 const PERSON = 170
 function Scale({ w }: { w: Wish }) {
+  const lang = useT()
   const id = useId().replace(/[^\w-]/g, ''), s = SHAPE[w.kind], k = w.height / 100, wide = s.w * k, high = Math.max(PERSON, w.height) * 1.1, span = Math.max(high * 0.95, wide + 130), left = -(span - wide - 88) / 2 - 80, [tint, freq] = TINT[w.stone]
   return (
-    <svg className="mk-scale" viewBox={`${left} ${-high} ${span} ${high * 1.06}`} role="img" aria-label={`A piece ${tallText(w.height)} tall, next to a person ${tallText(PERSON)} tall`}>
+    <svg className="mk-scale" viewBox={`${left} ${-high} ${span} ${high * 1.06}`} role="img" aria-label={lang.part(market)('wish.scale', { height: tallIn(lang, w.height), person: tallIn(lang, PERSON) })}>
       <defs>
         <filter id={`s${id}`} x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
           <feTurbulence type="fractalNoise" baseFrequency={freq} numOctaves="4" seed="7" result="n" />
@@ -38,27 +42,28 @@ function Scale({ w }: { w: Wish }) {
 }
 
 const START: Wish = { kind: 'figure', stone: 'sandstone', height: 60, finish: 'smooth', inscription: '' }
-function Choice<T extends string>({ name, label, list, value, set, note }: { name: string; label: string; list: readonly { id: T; label: string }[]; value: T; set: (v: T) => void; note?: string }) {
-  return <fieldset className="mk-choice"><legend>{label}</legend>{list.map((o) => <label key={o.id}><input type="radio" name={name} checked={value === o.id} onChange={() => set(o.id)} /><span>{o.label}</span></label>)}{note && <p className="mk-soft">{note}</p>}</fieldset>
+function Choice<T extends string>({ name, label, list, value, set, note }: { name: string; label: string; list: readonly { id: T; key: MarketKey }[]; value: T; set: (v: T) => void; note?: string }) {
+  const g = useT().part(market)
+  return <fieldset className="mk-choice"><legend>{label}</legend>{list.map((o) => <label key={o.id}><input type="radio" name={name} checked={value === o.id} onChange={() => set(o.id)} /><span>{g(o.key)}</span></label>)}{note && <p className="mk-soft">{note}</p>}</fieldset>
 }
 export function Commission({ heading: H = 'h1' }: { heading?: 'h1' | 'h2' | 'h3' }) {
-  const saved = useBasket().wish, [edit, setEdit] = useState<Wish | null>(null), w = edit ?? saved ?? START, put = (p: Partial<Wish>) => setEdit({ ...w, ...p }), host = useHost(), id = useId()
+  const lang = useT(), g = lang.part(market), saved = useBasket().wish, [edit, setEdit] = useState<Wish | null>(null), w = edit ?? saved ?? START, put = (p: Partial<Wish>) => setEdit({ ...w, ...p }), host = useHost(), id = useId()
   const [tint] = TINT[w.stone]
   return (
     <form className="mk-make" onSubmit={(e) => { e.preventDefault(); setWish({ ...w, inscription: w.inscription.trim() }); if (host.go) host.go({ at: 'basket' }); else location.assign(host.href({ at: 'basket' })) }}>
       <div className="mk-make__see"><div className="mk-niche mk-niche--wide"><Scale w={w} /></div>
-        <label className="mk-range" htmlFor={`${id}-h`}><span>Height <b>{tallText(w.height)}</b></span><input id={`${id}-h`} type="range" min={TALL.min} max={TALL.max} step={5} value={w.height} aria-valuetext={tallText(w.height)} onChange={(e) => put({ height: +e.target.value })} /></label>
-        <p className="mk-soft">The person is {tallText(PERSON)} tall. The shape is only a sketch of the size.</p>
+        <label className="mk-range" htmlFor={`${id}-h`}><span>{g('wish.height')} <b>{tallIn(lang, w.height)}</b></span><input id={`${id}-h`} type="range" min={TALL.min} max={TALL.max} step={5} value={w.height} aria-valuetext={tallIn(lang, w.height)} onChange={(e) => put({ height: +e.target.value })} /></label>
+        <p className="mk-soft">{g('wish.person', { person: tallIn(lang, PERSON) })}</p>
       </div>
       <div className="mk-make__say">
-        <H tabIndex={-1} data-head>Have something made</H>
-        <p className="mk-lead">Say what you have in mind. The workshop answers whether it can be done, and what it would cost.</p>
-        <Choice name="mk-kind" label="What is it?" list={KINDS} value={w.kind} set={(kind) => put({ kind })} />
-        <Choice name="mk-stone" label="Which stone would you like?" list={STONES} value={w.stone} set={(stone) => put({ stone })} note="This is your wish, not a list of what the workshop has." />
-        <Choice name="mk-finish" label="How should it feel?" list={FINISHES} value={w.finish} set={(finish) => put({ finish })} />
-        <label className="mk-field"><span>Words to carve (you may leave this empty)</span><input maxLength={LIMITS.inscription} value={w.inscription} onChange={(e) => put({ inscription: e.target.value })} /></label>
+        <H tabIndex={-1} data-head>{g('market.make')}</H>
+        <p className="mk-lead">{g('wish.lead')}</p>
+        <Choice name="mk-kind" label={g('wish.what')} list={KINDS} value={w.kind} set={(kind) => put({ kind })} />
+        <Choice name="mk-stone" label={g('wish.which')} list={STONES} value={w.stone} set={(stone) => put({ stone })} note={g('wish.which.note')} />
+        <Choice name="mk-finish" label={g('wish.feel')} list={FINISHES} value={w.finish} set={(finish) => put({ finish })} />
+        <label className="mk-field"><span>{g('wish.words')}</span><input maxLength={LIMITS.inscription} value={w.inscription} onChange={(e) => put({ inscription: e.target.value })} /></label>
         {w.inscription.trim() && <p className="mk-cut" style={{ backgroundColor: tint }} aria-hidden="true">{w.inscription}</p>}
-        <p className="mk-row"><button type="submit" className="mk-go">{saved ? 'Keep these changes' : 'Put it in my basket'}</button><Go to={{ at: 'browse' }} className="mk-btn">Back</Go></p>
+        <p className="mk-row"><button type="submit" className="mk-go">{saved ? g('wish.keep') : g('wish.put')}</button><Go to={{ at: 'browse' }} className="mk-btn">{lang.t('shared.back')}</Go></p>
       </div>
     </form>
   )

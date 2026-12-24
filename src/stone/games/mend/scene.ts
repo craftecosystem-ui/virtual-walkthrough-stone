@@ -1,3 +1,5 @@
+import { tr } from '../../i18n'
+import { games } from '../../i18n/more/games'
 import * as THREE from 'three'
 import { clamp, model, noise, Stage, still, stone, studio, wall } from '../kit'
 import { about, answer, away, muddle, mul, neighbours, STEP, type Answer, type Level, type Quat } from './rules'
@@ -11,7 +13,7 @@ export class MendScene {
   stage: Stage; level: Level = 'gentle'; held = -1; onChange: () => void = () => {}; onSay: (a: Answer | 'back') => void = () => {}
   private bits: Bit[] = []; private near: boolean[][] = []; private table = new THREE.Group(); private figure = new THREE.Group(); private key: THREE.DirectionalLight; private orbit = { a: 0, e: 0.3, ta: 0, te: 0.3 }; private drag: { id: number; mode: 'move' | 'turn' | 'orbit'; x: number; y: number; off: THREE.Vector3 } | null = null; private flash = 0; private dead = false; private round = 0; private spin = 0; private done = false; private second: { x: number; y: number } | null = null
   constructor(host: HTMLElement) {
-    const s = (this.stage = new Stage(host, { shadows: true, label: 'A figure in pieces on a table. Drag a piece to its place. With the keyboard: N takes the next piece, arrow keys move it, Q and E turn it, R and F tip it, Enter sets it, H shows where it goes.' })), sc = s.scene
+    const s = (this.stage = new Stage(host, { shadows: true, label: tr().part(games)('mend.canvas') })), sc = s.scene
     sc.background = wall(); sc.environment = studio(s.renderer); sc.environmentIntensity = 0.55
     this.key = new THREE.DirectionalLight('#ffe3c0', 3); this.key.position.set(-2.4, 3.6, 2.4); this.key.castShadow = true; this.key.shadow.mapSize.set(2048, 2048); const k = this.key.shadow.camera; k.left = k.bottom = -1.9; k.right = k.top = 1.9; k.near = 1; k.far = 9; this.key.shadow.bias = -0.0005; this.key.shadow.normalBias = 0.006; this.key.shadow.radius = 3; sc.add(this.key)
     const back = new THREE.DirectionalLight('#aac4ff', 0.9); back.position.set(2.5, 2, -3); sc.add(back); sc.add(this.table); this.table.add(this.figure)

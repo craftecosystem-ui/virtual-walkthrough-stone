@@ -6,9 +6,12 @@ import { PIECES } from '../src/stone/world/collection'
 import { PIECES_3 } from '../src/stone/world/collection-3'
 import { FRAMES } from '../src/stone/world/frames'
 import { ZONES, type ZoneId } from '../src/stone/world/plan'
-import { bcp47, fill, isLang, load, type Vars } from '../src/stone/i18n/core'
+import { fill, isLang, LANGS, load, type Vars } from '../src/stone/i18n/core'
+import { languageOf } from '../src/stone/i18n/languages'
+import { house } from '../src/stone/i18n/more/house'
+import { linkIn } from '../src/stone/i18n/link'
+import { alternates, spoken, type Search } from '../src/stone/i18n/page'
 import '../src/stone/i18n/fonts.css'
-import { SITE } from '../src/site'
 import { publishedContent } from './content'
 import captured from './landing/captured.json'
 import { FEATURE_GROUPS, ROOM_GROUPS, UNTIL } from './landing/cards'
@@ -16,11 +19,13 @@ import { HeroMedia } from './landing/HeroMedia'
 import { LandingNav } from './landing/LandingNav'
 import { Letters } from './landing/Letters'
 import { Shot } from './landing/Shot'
-import { WORDS } from './landing/words'
+import { pageWords } from './landing/words'
 import './landing/landing.css'
 
-type Search = Promise<Record<string, string | string[] | undefined>>
-export const metadata: Metadata = { title: { absolute: SITE.name }, alternates: { languages: { en: '/', hi: '/?lang=hi', bn: '/?lang=bn' } } }
+export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> {
+  const { w } = await spoken(searchParams), h = w.part(house), title = h('site.title'), description = h('site.about')
+  return { title: { absolute: title }, description, alternates: alternates('/'), openGraph: { type: 'website', siteName: h('site.name'), title, description }, twitter: { card: 'summary_large_image', title, description } }
+}
 
 /** Every picture here is a frame of the museum itself, taken by docs/tools/capture-landing.mjs, which also writes captured.json. */
 const HAVE = new Set<string>(captured.files), shot = (n: string) => (HAVE.has(`${n}.webp`) ? `/brand/landing/${n}.webp` : null), img = (n: string) => shot(n) ?? (UNTIL[n] ? shot(UNTIL[n]) : null)
@@ -36,13 +41,13 @@ function Head({ num, eyebrow, title, lede, id }: { num: string; eyebrow: string;
 export default async function Landing({ searchParams }: { searchParams: Search }) {
   const sp = await searchParams // the diagnostics open "/" with the museum's own switches
   if ('autostart' in sp) redirect(`/gallery?${new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => (Array.isArray(v) ? v : [v ?? '']).map((x) => [k, x]))).toString()}`)
-  const lang = isLang(sp.lang) ? sp.lang : 'en', w = WORDS[lang], tongue = await load(lang), say = (s: string, v?: Vars) => fill(s, v, lang), num = (n: number, two = false) => n.toLocaleString(bcp47(lang), two ? { minimumIntegerDigits: 2 } : undefined)
+  const lang = isLang(sp.lang) ? sp.lang : 'en', w = await pageWords(lang), tongue = await load(lang), h = tongue.part(house), say = (s: string, v?: Vars) => fill(s, v, lang), num = (n: number, two = false) => tongue.num(n, two ? { minimumIntegerDigits: 2 } : undefined)
   /** A way into the museum, or its page to read, in the language chosen here; unchosen, the museum opens in the one it remembers. */
-  const to = (href: string) => { if (!isLang(sp.lang)) return href; const [path, hash] = href.split('#'); return `${path}${path.includes('?') ? '&' : '?'}lang=${lang}${hash ? `#${hash}` : ''}` }
+  const to = linkIn(sp.lang)
   const { pieces, texts } = await publishedContent(), works = onView(pieces), n = (z: ZoneId) => works.filter((p) => placesOf(p, works).some((s) => s.zone === z)).length
-  const ours = lang === 'en' ? texts : undefined, title = w.title ?? (ours?.title || SITE.shortName), fresh = works.filter((p) => NEW.has(p.id)).length, value: Partial<Record<string, string>> = lang === 'en' ? { new: capital(spelt(fresh)), views: capital(spelt(FRAMES.length)) } : { new: num(fresh), views: num(FRAMES.length) }, film = HAVE.has('hero.webm') ? '/brand/landing/hero' : null, closing = img('stepwell')
+  const ours = lang === 'en' ? texts : undefined, title = w.title ?? (ours?.title || h('site.name')), fresh = works.filter((p) => NEW.has(p.id)).length, value: Partial<Record<string, string>> = lang === 'en' ? { new: capital(spelt(fresh)), views: capital(spelt(FRAMES.length)) } : { new: num(fresh), views: num(FRAMES.length) }, film = HAVE.has('hero.webm') ? '/brand/landing/hero' : null, closing = img('stepwell')
   return (
-    <div className="lp st-tongue" id="top" lang={lang}>
+    <div className="lp st-tongue" id="top" lang={lang} dir={tongue.dir}>
       <Letters lang={lang} />
       <a className="lp-skip" href="#main">{w.skip}</a>
       <LandingNav lang={lang} w={w} title={title} gallery={to('/gallery')} tour={to('/gallery?autostart&tour')} guide={to('/guide')} />
@@ -62,7 +67,7 @@ export default async function Landing({ searchParams }: { searchParams: Search }
             </div>
             <dl className="lp-hero__facts">
               <div><dt>{w.facts.works}</dt><dd>{say(w.facts.scanned, { n: works.length })}</dd></div>
-              <div><dt>{w.facts.languages}</dt><dd><span lang="en">English</span> · <span lang="hi">हिन्दी</span> · <span lang="bn">বাংলা</span></dd></div>
+              <div><dt>{w.facts.languages}</dt><dd>{LANGS.length > 4 ? h('language.count', { n: LANGS.length - 1 }) : LANGS.map((l, i) => <span key={l.id}>{i > 0 && ' · '}<span lang={l.id}>{l.native}</span></span>)}</dd></div>
               <div><dt>{w.facts.admission}</dt><dd>{w.facts.free}</dd></div>
             </dl>
           </div>
@@ -135,34 +140,34 @@ export default async function Landing({ searchParams }: { searchParams: Search }
             <div className="lp-split__media" data-reveal><Shot src={img('f-hindi')} alt={w.access.alt} label={w.access.alt} className="lp-split__img" /></div>
             <div className="lp-split__text" data-reveal>
               <p className="lp-eyebrow"><span>{num(5, true)}</span>{w.access.eyebrow}</p><h2 id="access" className="lp-h2">{w.access.title}</h2>
-              <p className="lp-langs" aria-label={w.facts.languages}><span lang="en">English</span><span lang="hi">हिन्दी</span><span lang="bn">বাংলা</span></p>
+              <p className="lp-langs" aria-label={w.facts.languages}>{LANGS.map((l) => <span key={l.id} lang={l.id} dir={l.dir}>{l.native}</span>)}</p>
               <p className="lp-body">{w.access.body}</p>
               <ul className="lp-checks">{w.access.list.map((a) => <li key={a}>{a}</li>)}</ul>
               <a className="lp-link" href={to('/guide')}>{w.access.read}<Arrow /></a>
-              {w.access.draft && <p className="lp-small">{w.access.draft}</p>}
+              {languageOf(lang).draft && <p className="lp-small">{w.access.draft || h('language.draft')}</p>}
             </div>
           </div>
         </section>
 
         <section className="lp-partners" aria-labelledby="lp-partners">
           <div className="lp-wrap" data-reveal><h2 id="lp-partners" className="lp-eyebrow lp-eyebrow--center">{w.close.partners}</h2>
-            <ul className="lp-partners__logos"><li><img src="/brand/dc-handicrafts.png" width={642} height={240} alt="DC Handicrafts: Indian Handicrafts, continuing tradition" loading="lazy" /><span>DC Handicrafts</span></li><li aria-hidden="true" className="lp-partners__rule" /><li><img src="/brand/iit-kharagpur.svg" width={268} height={300} alt="Indian Institute of Technology Kharagpur" loading="lazy" /><span>IIT Kharagpur</span></li></ul></div>
+            <ul className="lp-partners__logos"><li><img src="/brand/dc-handicrafts.png" width={642} height={240} alt={h('site.dc')} loading="lazy" /><span>DC Handicrafts</span></li><li aria-hidden="true" className="lp-partners__rule" /><li><img src="/brand/iit-kharagpur.svg" width={268} height={300} alt={tongue.t('entry.logoIit')} loading="lazy" /><span>{h('site.iit')}</span></li></ul></div>
         </section>
 
         <section className="lp-closing" aria-labelledby="lp-closing">
           {closing && <img className="lp-closing__img" src={closing} alt="" loading="lazy" decoding="async" />}
           <div className="lp-closing__scrim" aria-hidden="true" />
           <div className="lp-wrap lp-closing__inner" data-reveal><p className="lp-hero__kicker">{w.close.kicker}</p><h2 id="lp-closing" className="lp-closing__title">{w.close.title}</h2>
-            <div className="lp-cta lp-cta--center"><a className="lp-btn lp-btn--primary lp-btn--lg" href={to('/gallery')}>{w.enter}<Arrow c="lp-btn__arrow" /></a><a className="lp-btn lp-btn--glass lp-btn--lg" href="/bazaar">{w.close.shop}</a></div></div>
+            <div className="lp-cta lp-cta--center"><a className="lp-btn lp-btn--primary lp-btn--lg" href={to('/gallery')}>{w.enter}<Arrow c="lp-btn__arrow" /></a><a className="lp-btn lp-btn--glass lp-btn--lg" href={to('/bazaar')}>{w.close.shop}</a></div></div>
         </section>
       </main>
       <footer className="lp-foot">
         <div className="lp-wrap lp-foot__grid">
           <div className="lp-foot__brand"><p className="lp-foot__title">{title}</p><p>{w.foot.line}</p></div>
-          <nav className="lp-foot__col" aria-label={w.foot.visit}><p className="lp-foot__label">{w.foot.visit}</p><a href={to('/gallery')}>{w.foot.museum}</a><a href={to('/gallery?autostart&tour')}>{w.foot.film}</a><a href={to('/guide')}>{w.access.read}</a><a href="/bazaar">{w.nav.bazaar}</a></nav>
-          <nav className="lp-foot__col" aria-label={w.foot.about}><p className="lp-foot__label">{w.foot.about}</p><a href="#about">{w.nav.about}</a><a href="/credits">{w.foot.credits}</a><a href="/privacy">{w.foot.privacy}</a><a href="/admin">{w.foot.curators}</a></nav>
+          <nav className="lp-foot__col" aria-label={w.foot.visit}><p className="lp-foot__label">{w.foot.visit}</p><a href={to('/gallery')}>{w.foot.museum}</a><a href={to('/gallery?autostart&tour')}>{w.foot.film}</a><a href={to('/guide')}>{w.access.read}</a><a href={to('/bazaar')}>{w.nav.bazaar}</a></nav>
+          <nav className="lp-foot__col" aria-label={w.foot.about}><p className="lp-foot__label">{w.foot.about}</p><a href="#about">{w.nav.about}</a><a href={to('/credits')}>{w.foot.credits}</a><a href={to('/privacy')}>{w.foot.privacy}</a><a href="/admin">{w.foot.curators}</a></nav>
         </div>
-        <div className="lp-wrap lp-foot__base"><span>© {new Date().getFullYear()} {SITE.shortName}</span><a href="#top">{w.top} ↑</a></div>
+        <div className="lp-wrap lp-foot__base"><span>© {tongue.figures(String(new Date().getFullYear()))} {h('site.name')}</span><a href="#top">{w.top} ↑</a></div>
       </footer>
     </div>
   )

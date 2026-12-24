@@ -1,16 +1,17 @@
 /**
- * Photographs the home page in three languages, on a desk, a small laptop and a phone, and says what does not fit: lines that are cut, boxes wider than the
+ * Photographs the home page in every language shown, on a desk, a small laptop and a phone, and says what does not fit: lines that are cut, boxes wider than the
  * page, letters without a font, pictures fetched before one comes near them, and anything that moves while it loads.
  *   node scripts/look/home.mjs http://localhost:3000 <out folder>
  */
 import fs from 'node:fs'
 import puppeteer from 'puppeteer-core'
 import sharp from 'sharp'
+import { LANGUAGES } from '../../src/stone/i18n/languages.ts'
 
 const base = process.argv[2], out = process.argv[3] ?? 'out', SIZES = { desk: [1440, 900], small: [1100, 700], phone: [390, 844] }
 fs.mkdirSync(out, { recursive: true }); let wrong = 0; const say = (...a) => { wrong++; console.log('WRONG', ...a) }
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH, headless: true })
-for (const lang of ['en', 'hi', 'bn']) for (const [size, [width, height]] of Object.entries(SIZES)) {
+for (const lang of LANGUAGES.filter((l) => l.shown).map((l) => l.id)) for (const [size, [width, height]] of Object.entries(SIZES)) {
   const page = await browser.newPage(), name = `${lang}-${size}`, got = []; await page.setViewport({ width, height, deviceScaleFactor: size === 'phone' ? 2 : 1, isMobile: size === 'phone', hasTouch: size === 'phone' })
   page.on('pageerror', (e) => say(name, 'page error', e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/favicon|vercel/i.test(m.text())) say(name, 'console', m.text().slice(0, 200)) }); page.on('response', (r) => { if (/brand\/landing/.test(r.url())) got.push(r.url().split('/').pop()) })
   await page.evaluateOnNewDocument(() => { window.moved = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.moved += e.value }).observe({ type: 'layout-shift', buffered: true }) })

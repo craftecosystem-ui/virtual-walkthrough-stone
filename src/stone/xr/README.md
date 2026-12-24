@@ -24,7 +24,7 @@ Layer 1 (`OWN_LAYER`) holds what only the visitor sees: hands, slab and the othe
 
 - Stick forward: an arc; let go to stand where the ring is. The ring shows only where `walkable()` allows.
 - Stick sideways: 30 degrees, about one's own head.
-- Trigger on a work: its slab. Trigger on the slab, or the same work again: away.
+- Trigger on a work: its slab. Trigger on the slab, or the same work again: away. The end of its last line, with the globe, turns it over to the languages; a name there turns it back in that language.
 - Trigger on the floor: go there. This is how hands without a stick move.
 - Steps taken at home count too. A head put through a wall sees almost nothing.
 

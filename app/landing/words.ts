@@ -1,8 +1,9 @@
 /**
- * Every word of the home page, in the three languages of the museum. The rooms' names come from src/stone/i18n.
- * Hindi and Bengali are machine-made drafts, to be read by a native speaker (docs/VISITING.md).
+ * Every word of the home page. The rooms' names come from src/stone/i18n.
+ * Every language but English is a machine-made draft, to be read by a native speaker (docs/VISITING.md).
  */
 import type { Lang } from '../../src/stone/i18n/core'
+import { over } from '../../src/stone/i18n/over'
 import type { ZoneId } from '../../src/stone/world/plan'
 
 export type FeatureId = 'lookout' | 'stairs' | 'dive' | 'floors' | 'sledge' | 'pattern' | 'inlay' | 'window' | 'beam' | 'film' | 'guide' | 'aloft' | 'body' | 'headset' | 'piece' | 'new' | 'closer' | 'making' | 'game' | 'trail' | 'india' | 'passport' | 'light' | 'rain' | 'lamp' | 'views' | 'photo'
@@ -263,4 +264,10 @@ const bn: PageWords = {
   close: { partners: 'উপস্থাপনায়', kicker: 'পাহাড় খোলা', title: 'ভিতরে আসুন', shop: 'বাজারে যান' },
   foot: { line: 'পাথরের এক ভার্চুয়াল জাদুঘর, DC Handicrafts ও IIT Kharagpur-এর উপস্থাপনা।', visit: 'আসুন', museum: 'জাদুঘর', film: 'ছবি', about: 'পরিচয়', credits: 'কৃতজ্ঞতা ও লাইসেন্স', privacy: 'আমরা কী রাখি', curators: 'সংগ্রহশালার কর্মী' },
 }
-export const WORDS: Record<Lang, PageWords> = { en, hi, bn }
+/** The three that were here first. The others, and whatever is newer for these, lie in home/<language>.json as scripts/words/take-in.mjs writes it. */
+export const WORDS = { en, hi, bn }
+export async function pageWords(lang: Lang): Promise<PageWords> {
+  if (lang === 'en') return en
+  const file = ((await import(`./home/${lang}.json`)) as { default: Partial<PageWords> }).default
+  return over<PageWords>(lang === 'hi' ? hi : lang === 'bn' ? bn : en, file)
+}

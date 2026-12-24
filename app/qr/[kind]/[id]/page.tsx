@@ -1,8 +1,11 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
-import { SITE } from '../../../../src/site'
-import { ZONES } from '../../../../src/stone/world/plan'
+import { house } from '../../../../src/stone/i18n/more/house'
+import { pages } from '../../../../src/stone/i18n/more/pages'
+import { spoken, titled, type Search } from '../../../../src/stone/i18n/page'
+import type { Tongue } from '../../../../src/stone/i18n/core'
+import { ZONES, type ZoneId } from '../../../../src/stone/world/plan'
 import { deepLinkUrl, type LinkKind } from '../../../../src/museum/share/deepLink'
 import { encodeQR, qrSvgPath } from '../../../../src/museum/share/qr'
 import { publishedContent } from '../../../content'
@@ -16,9 +19,7 @@ import '../../qr.css'
  */
 export const dynamic = 'force-dynamic'
 
-type Props = { params: Promise<{ kind: string; id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }
-
-const KIND_LABEL: Partial<Record<LinkKind, string>> = { object: 'Work', zone: 'Room' }
+type Props = { params: Promise<{ kind: string; id: string }>; searchParams: Search }
 
 async function origin(): Promise<string> {
   const env = process.env.NEXT_PUBLIC_SITE_URL
@@ -36,41 +37,44 @@ async function resolve(kindRaw: string, idRaw: string) {
   return title ? { kind, id, title } : null
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+const named = (w: Tongue, it: { kind: LinkKind; id: string; title: string }) => (it.kind === 'zone' ? w.room(it.id as ZoneId).name : w.line(it.title))
+
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const { w } = await spoken(searchParams), p = w.part(pages)
   const { kind, id } = await params
   const it = await resolve(kind, id)
-  return { title: it ? `Label for ${it.title}` : 'QR label', robots: { index: false, follow: false } }
+  return { title: titled(w, it ? p('label.page', { title: named(w, it) }) : p('label.none')), robots: { index: false, follow: false } }
 }
 
 export default async function QrLabelPage({ params, searchParams }: Props) {
   const { kind, id } = await params
   const it = await resolve(kind, id)
   if (!it) notFound()
-  const sp = await searchParams
+  const sp = await searchParams, { w } = await spoken(searchParams), p = w.part(pages), title = named(w, it)
   const size = sp.size === 'large' ? 'large' : 'small'
-  const url = deepLinkUrl(it.kind, it.id, await origin())
+  const url = deepLinkUrl(it.kind, it.id, await origin()), lang = w.lang === 'en' ? '' : `&lang=${w.lang}`
   const qr = encodeQR(url)
   const n = qr.size + 8
   return (
-    <main className={`qr-page qr-page--${size}`}>
+    <main className={`qr-page qr-page--${size} st-tongue`} lang={p.lang} dir={w.dir}>
       <div className="qr-tools">
-        <PrintButton label="Print label" />
-        <a className="qr-tool" href={`?size=${size === 'large' ? 'small' : 'large'}`}>
-          {size === 'large' ? 'Small label' : 'Large label'}
+        <PrintButton label={p('label.print')} />
+        <a className="qr-tool" href={`?size=${size === 'large' ? 'small' : 'large'}${lang}`}>
+          {size === 'large' ? p('label.small') : p('label.large')}
         </a>
         <a className="qr-tool" href={url}>
-          Open in the museum
+          {p('label.open')}
         </a>
       </div>
-      <article className="qr-label" aria-label={`QR label for ${it.title}`}>
-        <svg className="qr-label__code" viewBox={`0 0 ${n} ${n}`} shapeRendering="crispEdges" role="img" aria-label={`QR code: ${it.title} in the museum`}>
+      <article className="qr-label" aria-label={p('label.of', { title })}>
+        <svg className="qr-label__code" viewBox={`0 0 ${n} ${n}`} shapeRendering="crispEdges" role="img" aria-label={p('label.code', { title })}>
           <rect width={n} height={n} fill="#fff" />
           <path d={qrSvgPath(qr)} fill="#1f1b17" />
         </svg>
         <div className="qr-label__text">
-          <div className="qr-label__kicker">{KIND_LABEL[it.kind]}, {SITE.shortName}</div>
-          <h1 className="qr-label__title">{it.title}</h1>
-          <p className="qr-label__cta">Scan to see this in {SITE.shortName}.</p>
+          <div className="qr-label__kicker">{p(it.kind === 'zone' ? 'label.room' : 'label.work')} · {w.part(house)('site.name')}</div>
+          <h1 className="qr-label__title">{title}</h1>
+          <p className="qr-label__cta">{p('label.scan')}</p>
           <p className="qr-label__url">{url.replace(/^https?:\/\//, '')}</p>
         </div>
       </article>

@@ -17,9 +17,10 @@ export function choose(pieces: readonly Piece[], seed: string, n = FIVE): string
 }
 
 export const roomOf = (p: Piece) => { const s = SLOT_BY_ID[p.slot]; return ZONES.find((z) => z.id === s?.zone) }
+type Way = 'hunt.here' | 'hunt.ahead' | 'hunt.behind' | 'hunt.left' | 'hunt.right.way' | `hunt.${'ahead' | 'behind'}.${'left' | 'right'}`
 /** Which way and how far, from where the visitor stands and looks. yaw in radians, 0 north, clockwise. */
 export function bearing(from: { x: number; z: number; yaw: number }, to: { x: number; z: number }) {
   const dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz); let a = Math.atan2(dx, -dz) - from.yaw; a = Math.atan2(Math.sin(a), Math.cos(a))
-  const k = Math.abs(a), way = k < 0.4 ? 'straight ahead' : k > 2.6 ? 'behind you' : `${k < 1.1 ? 'ahead and to' : k > 2 ? 'behind and to' : 'to'} the ${a > 0 ? 'right' : 'left'}`
-  return { a, d, words: d < 3 ? 'right here' : `${way}, about ${Math.max(1, Math.round(d / 0.75 / 5) * 5)} steps` }
+  const k = Math.abs(a), right = a > 0, way: Way = d < 3 ? 'hunt.here' : k < 0.4 ? 'hunt.ahead' : k > 2.6 ? 'hunt.behind' : k < 1.1 ? (right ? 'hunt.ahead.right' : 'hunt.ahead.left') : k > 2 ? (right ? 'hunt.behind.right' : 'hunt.behind.left') : right ? 'hunt.right.way' : 'hunt.left'
+  return { a, d, way, steps: Math.max(1, Math.round(d / 0.75 / 5) * 5) }
 }

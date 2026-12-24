@@ -9,6 +9,7 @@ import path from 'node:path'
 import pp from 'puppeteer-core'
 import { door } from './door.mjs'
 import { brokenPrograms } from './programs.mjs'
+import { LANGUAGES } from '../../src/stone/i18n/languages.ts'
 const [base = 'http://localhost:3000', out = 'out', part = 'pages', folder = '/models/'] = process.argv.slice(2), wrong = [], T0 = Date.now()
 fs.mkdirSync(out, { recursive: true })
 const gate = await door(base, 3999), site = gate.site, asked = gate.asked
@@ -21,7 +22,7 @@ async function open(link, name = link) {
 }
 const picture = (p, name) => p.screenshot({ path: path.join(out, `whole-${name}.jpg`), type: 'jpeg', quality: 80 })
 const down = (p) => p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight && y < 60000; y += 600) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)) } })
-const LANGS = ['en', 'hi', 'bn'], SCRIPT = { en: /[a-z]/i, hi: /[\u0900-\u097f]/, bn: /[\u0980-\u09ff]/ }
+const LANGS = LANGUAGES.filter((l) => l.shown).map((l) => l.id), SCRIPT = Object.fromEntries(LANGUAGES.map((l) => [l.id, new RegExp(`\\p{Script=${l.script}}`, 'u')]))
 
 if (part === 'pages') {
   const seen = new Set(), links = new Set()

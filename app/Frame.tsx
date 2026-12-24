@@ -1,14 +1,18 @@
-import { SITE } from '../src/site'
+import { house } from '../src/stone/i18n/more/house'
+import { pages } from '../src/stone/i18n/more/pages'
+import type { Spoken } from '../src/stone/i18n/page'
 
 /** The head and foot shared by the pages that are read rather than walked. */
-export function Head() {
+export function Head({ s: { w, to } }: { s: Spoken }) {
+  const p = w.part(pages)
   return (
     <>
-      <a className="pg-skip" href="#main">Skip to the page</a>
-      <header className="pg-head"><a className="pg-name" href="/">{SITE.shortName}</a><nav aria-label="Site"><a href="/guide">All the works</a><a href="/bazaar">Bazaar</a><a href="/credits">Credits</a><a className="pg-enter" href="/gallery">Enter</a></nav></header>
+      <a className="pg-skip" href="#main">{p('page.skip')}</a>
+      <header className="pg-head"><a className="pg-name" href={to('/')}>{w.part(house)('site.name')}</a><nav aria-label={p('page.site')}><a href={to('/guide')}>{p('page.works')}</a><a href={to('/bazaar')}>{w.t('map.short.bazaar')}</a><a href={to('/credits')}>{p('page.credits')}</a><a className="pg-enter" href={to('/gallery')}>{w.t('door.enter')}</a></nav></header>
     </>
   )
 }
-export function Foot() {
-  return <footer className="pg-foot"><p>{SITE.shortName}</p><nav aria-label="Footer"><a href="/gallery">Enter</a><a href="/guide">Read it as a page</a><a href="/bazaar">The Bazaar</a><a href="/credits">Credits and licences</a><a href="/privacy">What we keep</a><a href="/admin">For curators</a></nav></footer>
+export function Foot({ s: { w, to } }: { s: Spoken }) {
+  const p = w.part(pages)
+  return <footer className="pg-foot"><p>{w.part(house)('site.name')}</p><nav aria-label={p('page.footer')}><a href={to('/gallery')}>{w.t('door.enter')}</a><a href={to('/guide')}>{p('page.read')}</a><a href={to('/bazaar')}>{w.room('bazaar').name}</a><a href={to('/credits')}>{w.t('more.credits')}</a><a href={to('/privacy')}>{p('page.privacy')}</a><a href="/admin">{p('page.curators')}</a></nav></footer>
 }

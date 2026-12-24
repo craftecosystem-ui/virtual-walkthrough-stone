@@ -1,3 +1,5 @@
+import { tr } from '../../i18n'
+import { games } from '../../i18n/more/games'
 import * as THREE from 'three'
 import { clamp, Stage, still, stone, studio, wall } from '../kit'
 import { get } from '../../engine/state'
@@ -48,7 +50,7 @@ export class AtlasScene {
   private ball: THREE.Mesh; private mat: THREE.ShaderMaterial; private root = new THREE.Group(); private pin = this.nail('#f2ac5c'); private home = this.nail('#f7e6c0'); private arc: THREE.Mesh | null = null; private arcT = 0; private at = { lon: 40, lat: 24 }; private to = { lon: 40, lat: 24 }; private near = 1; private nearTo = 1; private fingers = new Map<number, { x: number; y: number }>(); private moved = 0; private spread = 0; private dead = false; private aim: THREE.Mesh; private sun = new THREE.DirectionalLight('#ffe2bd', 3)
   private drop = 0
   constructor(host: HTMLElement) {
-    const s = (this.stage = new Stage(host, { label: 'A globe carved in stone. Drag to turn it, tap to put your pin. With the keyboard: arrow keys turn it under the ring in the middle, Enter puts the pin there, plus and minus come nearer and go back.' })), r = s.renderer, size = Math.min(get().tier === 'low' ? 2048 : 4096, r.capabilities.maxTextureSize)
+    const s = (this.stage = new Stage(host, { label: tr().part(games)('atlas.canvas') })), r = s.renderer, size = Math.min(get().tier === 'low' ? 2048 : 4096, r.capabilities.maxTextureSize)
     const blank = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); blank.needsUpdate = true
     this.mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uMap: { value: blank }, uC: { value: blank }, uS: { value: blank }, uN: { value: blank }, uL: { value: new THREE.Vector3(-0.62, 0.55, 0.62) }, uR: { value: new THREE.Matrix3() }, uHint: { value: new THREE.Vector4() }, uSize: { value: size } } })
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(1, 192, 128), this.mat); this.ball.visible = false; this.root.add(this.ball, this.pin, this.home); this.pin.visible = this.home.visible = false; s.scene.add(this.root); s.scene.background = wall(0.3, 0.42); s.scene.environment = studio(r); this.sun.position.set(-3, 2.7, 3); s.scene.add(this.sun)

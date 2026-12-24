@@ -1,12 +1,15 @@
 import type { Metadata } from 'next'
+import { market } from '../../src/stone/i18n/more/market'
+import { alternates, spoken, titled, type Search } from '../../src/stone/i18n/page'
 import { BasketLink, Browse } from '../../src/stone/market/parts'
-import { PROMISE } from '../../src/stone/market/types'
+import { linesOf } from '../../src/stone/market/words'
 import { shelves } from './data'
 import { Shell, Shut } from './Shell'
 
-export const metadata: Metadata = { title: 'The Bazaar', description: 'Carved stone from the workshop. Turn a piece in 3D, gather what you like, or have something made, and send one enquiry.', alternates: { canonical: '/bazaar' } }
+type Props = { searchParams: Search }
 export const dynamic = 'force-dynamic'
-export default async function BazaarPage() {
-  const list = await shelves()
-  return <Shell>{list ? <><header><div><h1>The Bazaar</h1><p className="mk-lead">Carved stone from the workshop. {PROMISE}</p></div><BasketLink /></header><Browse listings={list} /></> : <Shut />}</Shell>
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> { const { w } = await spoken(searchParams); return { title: titled(w, w.room('bazaar').name), description: w.part(market)('market.about'), alternates: alternates('/bazaar') } }
+export default async function BazaarPage({ searchParams }: Props) {
+  const s = await spoken(searchParams), g = s.w.part(market), list = await shelves()
+  return <Shell s={s} lines={list ? linesOf(list) : []}>{list ? <><header><div><h1>{s.w.room('bazaar').name}</h1><p className="mk-lead">{g('market.lead')} {g('market.promise')}</p></div><BasketLink /></header><Browse listings={list} /></> : <Shut s={s} />}</Shell>
 }

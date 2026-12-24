@@ -34,15 +34,15 @@ export function Help({ live }: { live?: ReactNode }) {
   return (
     <SheetFrame title={t('help.title')} kicker={t('help.kicker')}>
       <div className="ui-help__cols">{touch ? [thumbs, desk] : [desk, thumbs]}</div>
-      <p className="ui-help__foot">{t('help.foot')}</p><p className="ui-help__foot"><a href="/credits">{t('more.credits')} →</a></p>
+      <p className="ui-help__foot">{t('help.foot')}</p><p className="ui-help__foot"><a href="/credits">{t('more.credits')} <span className="st-onward">→</span></a></p>
       <MomentsPart />
       <section className="ui-a11y" aria-labelledby="st-h-a"><h3 id="st-h-a" className="ui-kicker">{t('help.settings')}</h3>
         <ul className="ui-a11y__list">
           {flag('still', 'more.still', 'more.still.note')}{flag('contrast', 'help.contrast', 'help.contrast.note')}{flag('large', 'help.large', 'help.large.note')}{flag('captions', 'more.captions')}{flag('heard', 'heard.title', 'heard.note')}{flag('labels', 'more.labels')}
           <Slide name={t('more.sense')} min={0.3} max={2.5} step={0.1} value={p.sense} onChange={(sense) => setPrefs({ sense })} />{canBuzz() && flag('buzz', 'more.buzz', 'more.buzz.note')}
-          <li className="ui-a11y__row"><span className="ui-a11y__text"><span>{t('more.language')}</span></span><LanguageSwitch /></li>
+          <li className="ui-a11y__row st-langrow"><span className="ui-a11y__text"><span>{t('more.language')}</span></span><LanguageSwitch within /></li>
         </ul>
-        <p className="ui-a11y__guide"><a href={lang === 'en' ? '/guide' : `/guide?lang=${lang}`}>{t('trouble.read')} →</a></p></section>
+        <p className="ui-a11y__guide"><a href={lang === 'en' ? '/guide' : `/guide?lang=${lang}`}>{t('trouble.read')} <span className="st-onward">→</span></a></p></section>
       <section className="ui-a11y" aria-labelledby="st-h-s"><h3 id="st-h-s" className="ui-kicker">{t('more.sound')}</h3>
         <ul className="ui-a11y__list">{flag('sound', 'more.rooms', 'more.rooms.note')}<Slide name={t('more.volume')} min={0} max={1} step={0.05} value={p.volume} disabled={!p.sound} onChange={(volume) => setPrefs({ volume })} />
           {Speaker.available && <Toggle id="voice" on={p.voice} set={(v) => setPrefs({ voice: v })} name={t('more.voice')} note={t(voice ? 'more.voice.note' : 'more.voice.none')} />}</ul></section>

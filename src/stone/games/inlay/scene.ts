@@ -1,3 +1,5 @@
+import { tr } from '../../i18n'
+import { games } from '../../i18n/more/games'
 import * as THREE from 'three'
 import { clamp, noise, Stage, still, stone } from '../kit'
 import { border, copies, empty, MOST, outline, REACH, snap, STONES, under, type Bit, type Design, type Ground, type P, type Shape, type Stone } from './design'
@@ -73,7 +75,7 @@ export class InlayScene {
   stage: Stage; design: Design = empty(); shape: Shape = 'petal'; stone: Stone = 'carnelian'; mode: Mode = 'set'; at: Stagey = 'lay'; rubbed = 0; onChange: () => void = () => {}
   private past: Design[] = []; private mat: THREE.ShaderMaterial; private ghostMat: THREE.ShaderMaterial; private work: THREE.Mesh; private ghost: THREE.Mesh; private slab: THREE.Mesh; private pad: THREE.Mesh; private rub = document.createElement('canvas'); private rubT: THREE.CanvasTexture; private from: P | null = null; private cur: { a: P; b: P } = { a: [0, 0.25], b: [0, 0.6] }; private keyed = false; private view = { k: 0, a: 0, e: 0 }; private want = { k: 0, a: 0, e: 0 }; private hand: { x: number; y: number } | null = null; private all = 0; private dead = false; private lastRub = 0; private turns = 0
   constructor(host: HTMLElement) {
-    const s = (this.stage = new Stage(host, { label: 'A round table top seen from above. Drag from the foot of a stone to its tip to cut and set it. With the keyboard: arrow keys move the stone, Q and E turn it, plus and minus change its size, Enter sets it, Delete lifts the last one.' })); s.camera.fov = 30; s.renderer.setClearColor('#14110e'); this.rub.width = this.rub.height = 256; this.rubT = new THREE.CanvasTexture(this.rub)
+    const s = (this.stage = new Stage(host, { label: tr().part(games)('inlay.canvas') })); s.camera.fov = 30; s.renderer.setClearColor('#14110e'); this.rub.width = this.rub.height = 256; this.rubT = new THREE.CanvasTexture(this.rub)
     const blank = new THREE.DataTexture(new Uint8Array([200, 196, 190, 255]), 1, 1); blank.needsUpdate = true
     const U = { uSky: { value: blank as THREE.Texture }, uMarble: { value: blank as THREE.Texture }, uRub: { value: this.rubT }, uAll: { value: 0 }, uGhost: { value: 0 }, uJoint: { value: 0 }, uTime: { value: 0 }, uLamp: { value: new THREE.Vector3(-1.9, 2.6, 0.9) } }
     this.mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide }); this.ghostMat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { ...U, uGhost: { value: 1 } }, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide })

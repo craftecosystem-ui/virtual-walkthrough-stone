@@ -42,7 +42,7 @@ test('the hunt follows what is opened', () => {
     const out = []; set({ pieces: PIECES, open: null }); start('x'); const [a, b] = getHunt().ids; set({ open: b }); out.push(getHunt().miss === b, !getHunt().got); set({ open: null }); set({ open: a }); out.push(getHunt().got, getHunt().found.length === 1); opened(a); out.push(getHunt().found.length === 1); stop(); out.push(!getHunt().on); console.log(JSON.stringify(out))`
   const env = { ...process.env, NODE_OPTIONS: '' }; assert.deepEqual(JSON.parse(execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', code], { env, encoding: 'utf8' }).trim().split('\n').pop()!), Array(6).fill(true))
 })
-test('directions are as the visitor sees them', () => { const o = { x: 0, z: 0, yaw: 0 }; assert.match(bearing(o, { x: 0, z: -10 }).words, /^straight ahead/); assert.match(bearing(o, { x: 10, z: 0 }).words, /^to the right/); assert.match(bearing(o, { x: 0, z: 10 }).words, /^behind you/); assert.match(bearing({ ...o, yaw: Math.PI / 2 }, { x: 0, z: -10 }).words, /^to the left/); assert.equal(bearing(o, { x: 1, z: 1 }).words, 'right here') })
+test('directions are as the visitor sees them', () => { const o = { x: 0, z: 0, yaw: 0 }; assert.match(bearing(o, { x: 0, z: -10 }).way, /^hunt.ahead$/); assert.match(bearing(o, { x: 10, z: 0 }).way, /^hunt.right.way$/); assert.match(bearing(o, { x: 0, z: 10 }).way, /^hunt.behind$/); assert.match(bearing({ ...o, yaw: Math.PI / 2 }, { x: 0, z: -10 }).way, /^hunt.left$/); assert.equal(bearing(o, { x: 1, z: 1 }).way, 'hunt.here') })
 
 test('any muddle can be undone with the buttons', () => {
   for (const level of ['steady', 'patient'] as const) for (let i = 0; i < 40; i++) {

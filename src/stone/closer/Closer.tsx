@@ -6,13 +6,13 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { Raycaster, Vector2, Vector3 } from 'three'
 import { useStone } from '../engine/state'
-import { bcp47, tr, useT } from '../i18n'
+import { tr, useT } from '../i18n'
 import { coarse } from '../ui/Hud'
 import { Keys } from '../ui/Frame'
 import { IconClose, IconMinus, IconReset } from '../ui/icons'
 import { IconPlus, IconTurn } from '../ui/stoneIcons'
 import { current, detailComing, setPage } from '../ui/session'
-import { about, bar, offset, perCentimetre, slid, written, type Part } from './scale'
+import { about, bar, offset, perCentimetre, slid, inUnits, type Part } from './scale'
 
 const START: Part = { z: 2.2, x: 0.5, y: 0.5 }, WHOLE: Part = { z: 1, x: 0.5, y: 0.5 }, STEP = 1.5
 const ray = new Raycaster(), MID = new Vector2(0, 0), look = new Vector3()
@@ -38,9 +38,9 @@ export function Closer() {
       // nearer by even steps for the eye: the powers of the lens are eased, not the lens
       const z = a.z * Math.pow(b.z / a.z, k); now.current = { z, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }; e.camera.setViewOffset(...offset(now.current, W, H)); e.camera.updateMatrixWorld()
       if (at - felt > 200) { felt = at; depth = depthOf(p.id) }
-      if (times.current) times.current.textContent = `${z.toLocaleString(bcp47(tr().lang), { maximumFractionDigits: 1, minimumFractionDigits: 1 })}×`
+      if (times.current) times.current.textContent = `${tr().num(z, { maximumFractionDigits: 1, minimumFractionDigits: 1 })}×`
       const per = perCentimetre({ fov: e.camera.fov, tall: H, z, depth, height: p.height, real: p.real }), b2 = per && bar(per, Math.min(190, W * 0.3)), r = ruler.current
-      if (r) { r.style.visibility = b2 ? '' : 'hidden'; if (b2) { r.style.width = `${b2.px.toFixed(1)}px`; if (label.current) label.current.textContent = written(b2.cm, bcp47(tr().lang)) } }
+      if (r) { r.style.visibility = b2 ? '' : 'hidden'; if (b2) { r.style.width = `${b2.px.toFixed(1)}px`; if (label.current) label.current.textContent = tr().length(...inUnits(b2.cm), { maximumFractionDigits: 1 }) } }
     }
     raf = requestAnimationFrame(tick)
     return () => { cancelAnimationFrame(raf); e.camera.clearViewOffset() }

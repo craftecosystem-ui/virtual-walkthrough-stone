@@ -32,3 +32,4 @@ tests/visual/diff/
 # Deep-zoom tiles are served from S3/CloudFront (aws s3 sync public/deepzoom s3://<bucket>/deepzoom/)
 public/deepzoom/
 /assets.json
+__pycache__/

@@ -15,18 +15,18 @@ import '../src/styles.css'
 import '../src/stone/ui/a11y.css'
 import './stone.css'
 import { ServiceWorkerRegistration } from '../src/museum/pwa/ServiceWorkerRegistration'
-import { SITE } from '../src/site'
+import { house } from '../src/stone/i18n/more/house'
 
-const DESCRIPTION = 'Walk through a palace carved out of one mountain. Climb it, swim in it, and turn sculpture in stone from the workshop and from museums across the world. In your browser, nothing to install.'
-
+/** In English; the pages that know their visitor's language say it themselves (generateMetadata). */
+const NAME = house['site.name'], TITLE = house['site.title'], DESCRIPTION = house['site.about']
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
-  title: { default: SITE.name, template: `%s · ${SITE.shortName}` },
+  title: { default: TITLE, template: `%s · ${NAME}` },
   description: DESCRIPTION,
   icons: { icon: '/favicon.svg', apple: '/brand/icon-512.png' },
   manifest: '/manifest.webmanifest',
-  openGraph: { type: 'website', siteName: SITE.shortName, title: SITE.name, description: DESCRIPTION },
-  twitter: { card: 'summary_large_image', title: SITE.name, description: DESCRIPTION },
+  openGraph: { type: 'website', siteName: NAME, title: TITLE, description: DESCRIPTION },
+  twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION },
 }
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#15120f' }
 

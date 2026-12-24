@@ -3,6 +3,8 @@ import * as THREE from 'three'
 import type { ZoneId } from '../world/plan'
 import { BOARD, SIGNS } from '../world/signs'
 import { HEAD } from './shaders'
+import { brush } from '../i18n/paint'
+import type { Lang } from '../i18n/languages'
 
 const WIDE = 512, HIGH = 128, COLS = 2, ROWS = Math.ceil(SIGNS.length / COLS)
 const VS = /* glsl */ `${HEAD}in vec3 position;in vec2 uv;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;out vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`
@@ -26,13 +28,15 @@ export class Signs {
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; this.mesh.name = 'signs'; scene.add(this.mesh)
   }
   /** Writes them all; `name` in the language of the moment, `font` one that is loaded and has its letters. */
-  write(name: (z: ZoneId) => string, font: string) {
+  write(name: (z: ZoneId) => string, font: string, lang: Lang = 'en') {
     const g = this.canvas.getContext('2d'); if (!g) return
+    brush(g, lang)
     g.fillStyle = '#000'; g.fillRect(0, 0, this.canvas.width, this.canvas.height); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'
     for (const [i, s] of SIGNS.entries()) {
       const x = ((i % COLS) + 0.5) * WIDE, y = (Math.floor(i / COLS) + 0.5) * HIGH, up = s.id.endsWith('.foot') ? '↑ ' : s.id.endsWith('.head') ? '↓ ' : '', said = up + name(s.to); let size = 66
-      do g.font = `600 ${size}px ${font}`; while (g.measureText(said).width > WIDE - 36 && (size -= 3) > 24)
-      g.fillText(said, x, y + 3)
+      let m: TextMetrics; do { g.font = `600 ${size}px ${font}`; m = g.measureText(said) } while ((m.width > WIDE - 36 || m.actualBoundingBoxAscent + m.actualBoundingBoxDescent > HIGH - 14) && (size -= 3) > 24)
+      // the letters themselves in the middle of the board: scripts hang and rise by very different heights
+      g.fillText(said, x, lang === 'en' ? y + 3 : y + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2)
     }
     this.map.needsUpdate = true
   }

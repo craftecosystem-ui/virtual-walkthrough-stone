@@ -1,3 +1,5 @@
+import { tr } from '../../i18n'
+import { games } from '../../i18n/more/games'
 import * as THREE from 'three'
 import { cueTool } from './sounds'
 import { clamp, Stage, still, stone, studio } from '../kit'
@@ -90,7 +92,7 @@ export class CarveScene {
   private dirty: Rect | null = null; private cur = { x: W / 2, y: H / 2, on: false }; private aim = { x: W / 2, y: H / 2 }; private down = false; private wait = 0; private dir = { x: 0, y: -1 }; private shown = 0; private hit = 0
   private chips: THREE.InstancedMesh; private bits: { p: THREE.Vector3; v: THREE.Vector3; r: THREE.Euler; s: number; life: number }[] = []; private dust: THREE.Points; private puffs: Float32Array; private puffV: THREE.Vector3[] = []; private next = 0; private nextP = 0; private hand = new THREE.Group(); private key = new THREE.DirectionalLight('#ffe0b8', 3.2); private wall: THREE.ShaderMaterial; private dead = false; private turnNow = 0
   constructor(host: HTMLElement) {
-    const s = (this.stage = new Stage(host, { label: 'A block of stone. Drag over it to carve. With the keyboard: arrow keys move the tool, hold Space to strike, 1 to 4 choose a tool, plus and minus change its size, Z takes back the last stroke.' })), r = s.renderer, gl = r.getContext() as WebGL2RenderingContext, linear = !!gl.getExtension('OES_texture_float_linear')
+    const s = (this.stage = new Stage(host, { label: tr().part(games)('carve.canvas') })), r = s.renderer, gl = r.getContext() as WebGL2RenderingContext, linear = !!gl.getExtension('OES_texture_float_linear')
     const f32 = (a: Float32Array) => { const t = new THREE.DataTexture(a, W, H, THREE.RedFormat, THREE.FloatType); t.minFilter = t.magFilter = linear ? THREE.LinearFilter : THREE.NearestFilter; t.needsUpdate = true; return t }
     this.dT = f32(this.block.d); this.gT = f32(new Float32Array(W * H).fill(0.5)); this.fT = new THREE.DataTexture(this.block.f, W, H); this.fT.minFilter = this.fT.magFilter = THREE.LinearFilter; this.fT.needsUpdate = true
     this.sT = new THREE.DataTexture(this.softH, SW, SH, THREE.RGBAFormat, THREE.HalfFloatType); this.sT.minFilter = this.sT.magFilter = THREE.LinearFilter; this.blur({ x0: 0, y0: 0, x1: W, y1: H })
