@@ -15,7 +15,7 @@ Every entry in `src/museum/config/objects.ts` (`SCENE_OBJECTS`) has a procedural
 
 ```ts
 { id: 'workshop-stool-1', kind: 'stool',
-  model: '/models/cc0/wooden_stool_01/wooden_stool_01_1k.gltf',
+  model: '/models/opt/cc0/wooden_stool_01.glb',
   modelScale: 1,            // omit → scaled so its height = `height`
   position: [22.6, 0, 14.8], rotationDeg: 15,
   footprint: [0.45, 0.45],  // collision + procedural sizing (m, before rotation)
@@ -43,21 +43,10 @@ water channel, information desk, planter, theatre seating, garden bench, column,
 loads and whenever it is missing or fails** (ErrorBoundary + Suspense), so the museum never
 shows a hole. Procedural models are built to the entry's `footprint` / `height` / `props`.
 
-## 3. CC0 library (`cc0/`)
+## 3. CC0 library
 
-`cc0/<id>/` holds CC0 models from [Poly Haven](https://polyhaven.com) at 1k textures, downloaded by
-
-```sh
-node scripts/download-cc0-models.mjs            # fetch any missing (md5-verified)
-node scripts/download-cc0-models.mjs --force    # re-download all
-node scripts/download-cc0-models.mjs jug_01     # fetch specific ids (add them to CURATED first)
-```
-
-Attribution (id, name, authors, licence, source URL, real-world dimensions) is recorded in
-**`cc0/CREDITS.json`** and mirrored in each scene object's `credit` field (shown in the 3D
-viewer). CC0 requires no attribution; it is kept as good practice. To add another model,
-append its Poly Haven id to `CURATED` in the script, run it, then add a `SCENE_OBJECTS` entry
-pointing at `/models/cc0/<id>/<id>_1k.gltf`.
+The untouched Poly Haven models that once lay in `cc0/` (24 MB, from the clay museum) were taken out in December 2026: nothing in this museum
+names or loads them. They are in the repository's history.
 
 ## 4. Optimised copies (`opt/`) — what the museum actually loads
 

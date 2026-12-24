@@ -249,7 +249,7 @@ export interface SceneObjectConfig {
   id: string
   title: string
   kind: ProceduralModelId
-  /** Optional GLB/glTF path (e.g. '/models/cc0/potted_plant_01/potted_plant_01_1k.gltf'); `kind` is the fallback. */
+  /** Optional GLB/glTF path (e.g. '/models/opt/cc0/potted_plant_01.glb'); `kind` is the fallback. */
   model?: string
   /** Uniform GLB scale. Omitted → the GLB is scaled so its height equals `height`. */
   modelScale?: number
