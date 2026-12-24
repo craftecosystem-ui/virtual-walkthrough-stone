@@ -19,7 +19,7 @@ const facing = (d, a, t) => { const e = 1e-3, A = spot(d, a - e, t), B = spot(d,
 
 /** Every dome of that make: x, z, its radius, and by how much a side may leave the curve, in metres; its height is read from the stone, at the tip of its finial. */
 export const DOMES = [
-  { chunk: 'terrain', x: (P.RIM.x0 + P.RIM.x1) / 2, z: P.RIM.z1 - 5, r: 2.7 * 0.92 * 0.9, off: 0.009 },
+  { chunk: 'terrain', x: (P.RIM.x0 + P.RIM.x1) / 2, z: P.RIM.z1 - 5, r: 2.7 * 0.92 * 0.9, off: 0.004 },
   ...[-1, 1].map((s) => ({ chunk: 'cleft', x: P.cleftX(P.CLEFT.z0) + s * 8.6, z: P.CLEFT.z0 - 0.7, r: 1.9 * 0.98, off: 0.012 })),
   ...[...Array(8)].map((_, i) => { const a = ((11.25 + 45 * i) * Math.PI) / 180; return { chunk: 'court', x: P.C1[0] + Math.sin(a) * 38.2, z: P.C1[1] - Math.cos(a) * 38.2, r: 1.15 * 0.98, off: 0.014 } }),
   ...[...Array(24).keys()].filter((k) => k * 15 >= 26 && k * 15 <= 334 && !(k % 2 && k % 3)).map((k) => { const a = (k * 15 * Math.PI) / 180; return { chunk: 'stepwell', x: P.C2[0] + Math.sin(a) * 38.4, z: P.C2[1] - Math.cos(a) * 38.4, r: (k % 3 ? 1.1 : 1.5) * 0.98, off: 0.014 } }),
