@@ -129,7 +129,7 @@ export default async function Landing({ searchParams }: { searchParams: Search }
             <div className="lp-split__media" data-reveal><Shot src={img('f-walk')} alt={w.visit.alt} label={w.visit.alt} className="lp-split__img" /></div>
             <div className="lp-split__text" data-reveal>
               <p className="lp-eyebrow"><span>{num(4, true)}</span>{w.visit.eyebrow}</p><h2 id="visit" className="lp-h2">{w.visit.title}</h2>
-              <ol className="lp-steps">{w.visit.steps.map(([name, about]) => <li key={name}><h3>{name}</h3><p>{about}</p></li>)}</ol>
+              <ol className="lp-steps">{w.visit.steps.map(([name, about], i) => <li key={name} data-n={num(i + 1, true)}><h3>{name}</h3><p>{about}</p></li>)}</ol>
               <p className="lp-small">{w.visit.best}</p>
             </div>
           </div>
