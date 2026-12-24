@@ -54,7 +54,14 @@ export class Body {
   private safe = new V()
   private calm = 0
   private jam = 0
-  private shut = 0
+  /** How often somebody who could not get away from a place whatever they tried was helped out of it. */
+  freed = 0
+  private spots: THREE.Vector3[] = []
+  private near = new V()
+  private aim = new V()
+  private tug = 0
+  private trial: { b: Body; k: number; i: number } | null = null
+  private only = false
   private t: Touch[] = []
   private n = new V()
   private o = new V()
@@ -63,10 +70,10 @@ export class Body {
 
   /** Stand somewhere. The floor is looked for from a little above `y`. */
   place(x: number, y: number, z: number) {
-    const f = this.c.floor(x, y + 1.2, z, 6); this.p.set(x, f > -Infinity ? f : y, z); this.v.set(0, 0, 0); this.climb = -1; this.fell = 0; this.air = 0; this.calm = 0; this.jam = 0; this.shut = 0; this.onFloor = f > -Infinity; this.wind.set(0, 0, 0); this.safe.copy(this.p); this.water()
+    const f = this.c.floor(x, y + 1.2, z, 6); this.p.set(x, f > -Infinity ? f : y, z); this.v.set(0, 0, 0); this.climb = -1; this.fell = 0; this.air = 0; this.calm = 0; this.jam = 0; this.tug = 0; this.trial = null; this.onFloor = f > -Infinity; this.wind.set(0, 0, 0); this.safe.copy(this.p); this.spots = [this.p.clone()]; this.water()
   }
   /** Back to the last place that was firm and dry. */
-  recover() { this.lost++; this.lostAt.copy(this.p); this.place(this.safe.x, this.safe.y, this.safe.z) }
+  recover() { const s = this.spots; this.lost++; this.lostAt.copy(this.p); this.place(this.safe.x, this.safe.y, this.safe.z); this.spots = s }
   get safePlace(): Readonly<THREE.Vector3> { return this.safe }
 
   step(dt: number, a: Ask) {
@@ -74,7 +81,22 @@ export class Body {
     if (a.jump && !this.held) this.ask = 0.14
     this.held = a.jump
     for (let k = 0; k < n; k++) this.sub(h, a)
-    this.guard(dt)
+    this.guard(dt); if (!this.only) this.caught(dt, a)
+  }
+  /**
+   * Caught between rocks: who has wanted to go for a second and is still on the spot is tried out in secret, by a body like theirs, eight ways round, with a jump and without. A wall in front of
+   * one is no trap: the way back is tried first. Where no way leads out they are set down on the last firm floor they came from.
+   */
+  private caught(dt: number, a: Ask) {
+    const { p } = this; if (this.climb >= 0 || this.wet === 'swim' || this.wet === 'under' || p.distanceToSquared(this.near) > 0.64) { this.near.copy(p); this.tug = 0; this.trial = null; return }
+    if (Math.hypot(a.x, a.z) > 0.5) this.tug += dt; if (this.tug < 1) return
+    const t = (this.trial ??= { b: new Body(this.c), k: 0, i: 0 }), b = t.b, back = Math.atan2(-a.x, -a.z); b.only = true
+    for (let n = 0; n < 8; n++) {
+      if (!t.i) { b.place(p.x, p.y, p.z); b.p.copy(p); b.onFloor = this.onFloor; b.lost = 0 }
+      const w = (t.k ? 0 : back) + t.k * 0.7854; b.step(1 / 30, { x: Math.sin(w), z: Math.cos(w), run: false, jump: t.k < 8 && t.i % 24 < 6, down: false, pitch: 0 }); t.i++
+      if (!b.lost && (Math.hypot(b.p.x - p.x, b.p.z - p.z) > 1 || (b.onFloor && b.p.distanceToSquared(p) > 1.44))) { this.tug = 0; this.trial = null; return }
+      if (b.lost || t.i >= 36) { t.i = 0; if (++t.k >= 17) { this.trial = null; this.tug = 0; const s = this.spots, q = s.filter((o) => o.distanceTo(p) > 1.5).pop(); if (q) { const rest = s.slice(0, s.indexOf(q) + 1); this.freed++; this.place(q.x, q.y, q.z); this.spots = rest; this.near.copy(this.p) } return } }
+    }
   }
 
   private water() {
@@ -101,20 +123,13 @@ export class Body {
       if (this.ask > 0 && (was || this.air < 0.12) && v.y < 2) { this.ask = 0; v.y = JUMP * (this.wet === 'wade' ? 0.8 : 1); this.onFloor = false; this.air = 1; this.tell({ k: 'jump', surface: this.surface(p.x, p.y, p.z), depth: this.depth }) }
     }
     v.addScaledVector(this.wind, h)
-    const x0 = p.x, z0 = p.z, y0 = p.y; p.addScaledVector(v, h)
+    const x0 = p.x, z0 = p.z, y0 = p.y; p.addScaledVector(v, h); this.aim.copy(p)
     // walls, ceilings, sculptures: the body above knee height is a capsule, and the legs below find the floor
-    t.length = 0; const lo = swim ? 0.1 : STEP, own = Math.hypot(p.x - x0, p.y - y0, p.z - z0), y1 = p.y
-    let deep = c.push(p, lo, TALL, WIDE, t, 4, own + OFF * h)
-    if (t.length) {
-      // no push takes the body's middle through stone, or further than its own width: then it only falls, and if that is no way either it stays where it was
-      const through = () => c.parted(x0, y0, z0, p, lo, TALL, WIDE) || p.distanceTo(this.d.set(x0, y0, z0)) > own * 2 + WIDE + OFF * h
-      if (through()) {
-        v.x = v.z = 0; t.length = 0; p.set(x0, y1, z0); deep = c.push(p, lo, TALL, WIDE, t, 4, OFF * h)
-        if (through()) { t.length = 0; deep = 0; p.set(x0, y0, z0); v.set(0, 0, 0); this.shut += h } else this.shut = 0
-      } else this.shut = 0
-    } else this.shut = 0
+    t.length = 0; const lo = swim ? 0.1 : STEP, own = Math.hypot(p.x - x0, p.y - y0, p.z - z0), deep = c.push(p, lo, TALL, WIDE, t, 4, own + OFF * h)
+    // no push takes the body's middle into stone, or much further than its own width: it is cut short there. Where nothing is left of it, between two rocks, the visitor's own step counts
+    let borne = false; if (t.length) { const l = p.distanceTo(this.d.set(x0, y0, z0)), k = Math.min(c.open(x0, y0, z0, p, lo, TALL, WIDE), (own * 2 + WIDE + OFF * h) / l); if (k < 1) { if (k * l > own * 0.3) p.lerpVectors(this.d, p, k); else p.lerpVectors(this.d, this.aim, c.open(x0, y0, z0, this.aim, lo, TALL, WIDE)); borne = true } }
     // come down on a sculpture: one does not sink into it, but slides off its top
-    let borne = this.shut > 0; if (deep > 0.02 && !swim && v.y < 0 && !c.posts.some((q) => q.y1 - p.y > 0.5 && p.y + TALL >= q.y0 && q.r + WIDE - Math.hypot(p.x - q.x, p.z - q.z) > 0.02)) { v.y = 0; p.y = Math.max(p.y, y0); borne = true }
+    if (deep > 0.02 && !swim && v.y < 0 && !c.posts.some((q) => q.y1 - p.y > 0.5 && p.y + TALL >= q.y0 && q.r + WIDE - Math.hypot(p.x - q.x, p.z - q.z) > 0.02)) { v.y = 0; p.y = Math.max(p.y, y0); borne = true }
     let wall: THREE.Vector3 | null = null, hill = false
     for (const q of t) { if (q.n.y > 0.05) borne = true; const s = v.dot(q.n); if (s < 0) { v.addScaledVector(q.n, -s) } if (q.n.y > FLOOR) hill = true; if (Math.abs(q.n.y) < 0.5 && q.n.x * a.x + q.n.z * a.z < -0.25) wall = q.n }
     // the floor: under the middle and four places round it, so an edge holds until the last toe leaves it
@@ -167,10 +182,10 @@ export class Body {
     const { p, v } = this
     for (const [k, lo, hi] of [['x', -COUNTRY.x, COUNTRY.x], ['z', COUNTRY.z0, COUNTRY.z1]] as const) { if (p[k] < lo) { p[k] = lo; v[k] = Math.max(0, v[k]) } if (p[k] > hi) { p[k] = hi; v[k] = Math.min(0, v[k]) } }
     if (!Number.isFinite(p.x + p.y + p.z) || p.y < -24 || p.y > 120) return this.recover()
-    // held by stone on every side, or falling where the stone has no floor: back to the last firm place, and not after the whole fall
-    if (this.shut > 0.6 || this.buried()) return this.recover()
+    // falling where the stone has no floor: back to the last firm place, and not after the whole fall
+    if (this.buried()) return this.recover()
     // slid off the mountain's skin into the solid: nothing below, nothing around
-    if (this.onFloor && this.wet === 'dry' && Math.abs(v.y) < 0.1) { this.calm += dt; if (this.calm > 0.4 && this.c.free(p.x, p.y, p.z, STEP, TALL, WIDE)) { this.safe.copy(p); this.calm = 0 } } else this.calm = 0
+    if (this.onFloor && this.wet === 'dry' && Math.abs(v.y) < 0.1) { this.calm += dt; if (this.calm > 0.4 && this.c.free(p.x, p.y, p.z, STEP, TALL, WIDE)) { this.safe.copy(p); this.calm = 0; const s = this.spots; if (!this.only && (!s.length || s[s.length - 1].distanceTo(p) > 2) && this.c.floor(p.x, p.y + 0.3, p.z, 0.5) > -Infinity) { s.push(p.clone()); if (s.length > 12) s.shift() } } } else this.calm = 0
     if (this.air > 9) this.recover()
   }
   /** Falling inside the stone: walls all round, and nothing at all under the feet. Over a pool one is only on the way into the water. */

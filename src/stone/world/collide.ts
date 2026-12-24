@@ -127,11 +127,17 @@ export class Collider {
     for (const y of [low, (low + high) / 2, high]) { const q = this.cast(this.a.set(p.x, p.y + y, p.z), this.way, want + r, this.fn) - r; if (q < go) { go = Math.max(0, q); w.copy(this.fn) } }
     this.fn.copy(w); return go
   }
-  /** Whether stone lies between two places of an upright body: between its middle here and there, at the knees, the waist and the head. */
-  parted(x: number, y: number, z: number, to: THREE.Vector3, lo: number, hi: number, r: number): boolean {
-    this.way.set(to.x - x, to.y - y, to.z - z); const l = this.way.length(); if (l < 1e-6) return false
-    this.way.divideScalar(l); for (const h of [lo + r, (lo + hi) / 2, hi - r]) if (this.cast(this.a.set(x, y + h, z), this.way, l) !== Infinity) return true
-    return false
+  /**
+   * How much of the way from one place to another an upright body may go, 0 to 1, before its middle would enter stone: looked at the knees, the waist and the head. Only the front of a
+   * face shuts the way. Who stands with the middle in a boulder meets the backs of its faces, and that is the way out.
+   */
+  open(x: number, y: number, z: number, to: THREE.Vector3, lo: number, hi: number, r: number): number {
+    const d = this.way.set(to.x - x, to.y - y, to.z - z), l = d.length(); if (l < 1e-6) return 1
+    d.divideScalar(l); let far = l; for (const h of [lo + r, (lo + hi) / 2, hi - r]) for (let at = 0, k = 0; k < 6 && at < far; k++) {
+      this.ray.origin.set(x + d.x * at, y + h + d.y * at, z + d.z * at); this.ray.direction.copy(d); const q = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, far - at); if (!q || !q.face) break
+      if (q.face.normal.dot(d) < 0) { far = Math.max(0, at + q.distance - 0.02); break } at += q.distance + 1e-3
+    }
+    return far / l
   }
   /**
    * Whether a capsule standing there would touch anything by more than a hair: what `push` would say, but done at the first thing that is deep
