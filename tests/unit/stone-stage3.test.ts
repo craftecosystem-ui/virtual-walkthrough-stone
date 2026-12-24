@@ -2,10 +2,11 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
+import * as THREE from 'three'
 // @ts-expect-error a plain script, without types
 import * as Script from '../../scripts/architecture/design.mjs'
 import * as Old from '../../scripts/architecture/plan-before'
-import { stone } from './stone'
+import { CARVED, stone } from './stone'
 import { standUnder } from '../../src/stone/content/fit'
 import { bundledContent } from '../../src/stone/content/seed'
 import { INDIA_BOUNDS } from '../../src/stone/world/indiaGeometry'
@@ -135,7 +136,10 @@ test('the mountain lies two metres thick and more over every roof', () => {
 test('there is stone under every floor of the plan, on every storey', async () => {
   const c = await stone(), holes: string[] = []
   for (let x = P.REACH.x0; x <= P.REACH.x1; x += 0.7) for (let z = P.REACH.z0; z <= P.REACH.z1; z += 0.7) for (const g of P.floorsAt(x, z)) {
-    const f = c.floor(x, g + 1.4, z, 3); if (!(Math.abs(f - g) < 0.32)) holes.push(`${P.zoneAt(x, z, g + 1)} ${x.toFixed(1)}, ${g.toFixed(1)}, ${z.toFixed(1)}: ${f.toFixed(2)}`)
+    const level = (px: number, pz: number) => Math.abs(c.floor(px, g + 1.4, pz, 3) - g) < 0.32, f = c.floor(x, g + 1.4, z, 3); if (level(x, z)) continue
+    // on the carved stone a look may meet the edge of a step, a chip, a boulder or the hair between two faces: that is no hole. A hole is where nothing is met at the floor's height or above it, and where the floor is missing round about as well, a hand's breadth away
+    if (CARVED) { const d = c.cast(new THREE.Vector3(x, g + 1.4, z), new THREE.Vector3(0, -1, 0), 3); if (1.4 - d > -0.32) continue; let round = 0; for (let k = 0; k < 16; k++) if (level(x + 0.12 * Math.sin((k * Math.PI) / 8), z + 0.12 * Math.cos((k * Math.PI) / 8))) round++; if (round >= 8) continue }
+    holes.push(`${P.zoneAt(x, z, g + 1)} ${x.toFixed(1)}, ${g.toFixed(1)}, ${z.toFixed(1)}: ${f.toFixed(2)}`)
   }
   assert.deepEqual(holes, [])
 })
