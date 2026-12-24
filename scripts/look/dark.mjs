@@ -28,7 +28,8 @@ const fresh = async () => { await close?.(); ({ page, close } = await open(tier)
       return { dim: [...dim.values()].filter((c) => c.size > 0.001), some } }
     window.see = (v, k) => { turn(v, k, false); for (let i = 0; i < 40; i++) e.frame(1 / 60); return e.canvas.toDataURL('image/jpeg', 0.9) } }) }
 try {
-  for (const [i, v] of here.entries()) { if (i % 300 === 0) await fresh(); const { dim, expo } = await page.evaluate((v) => { const expo = S.e.expoAt(v.zone); return dark(v, 0.016 / expo).then((d) => ({ ...d, expo })) }, v)
+  for (const [i, v] of here.entries()) { if (i % 300 === 0) await fresh(); let got; for (let tries = 0; !got; tries++) try { got = await page.evaluate((v) => { const expo = S.e.expoAt(v.zone); return dark(v, 0.016 / expo).then((d) => ({ ...d, expo })) }, v) } catch (e) { if (tries > 3) throw e; console.log(`place ${i}: ${String(e.message).split('\n')[0]}; once more on a new page`); await fresh() }
+    const { dim, expo } = got
     for (const { at, k, size, light: a } of dim) { const key = at.join(), c = cells.get(key) ?? cells.set(key, { at, room: P.zoneIn(at[0], at[1], at[2]) ?? v.zone, from: 0, black: 0, best: { size: 0 } }).get(key), shown = a * expo; if (shown < 0.004) c.black++; c.from++; if (c.black ? shown < 0.004 && (c.best.shown >= 0.004 || size > c.best.size) || !c.best.size : size > c.best.size) c.best = { v, k, size, light: a, shown } }
     if (i % 200 === 199) console.log(`${i + 1} of ${here.length} places, ${cells.size} dim spots`) }
   // half metres of black that touch are one patch
