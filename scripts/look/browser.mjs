@@ -1,3 +1,5 @@
+import zlib from 'node:zlib'
+import { promisify } from 'node:util'
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
@@ -11,7 +13,7 @@ const TYPE = { '.glb': 'model/gltf-binary', '.json': 'application/json', '.webp'
 const ENTRY = `import { Engine } from './src/stone/engine/engine.ts'
 import { PIECES } from './src/stone/world/collection.ts'
 import { ZONES } from './src/stone/world/plan.ts'
-import { house } from './src/stone/i18n/more/house.ts'
+${fs.existsSync(path.join(ROOT, 'src/stone/i18n/more/house.ts')) ? "import { house } from './src/stone/i18n/more/house.ts'" : 'const house = {}' /* the museum that is live has none yet */}
 import { set, get } from './src/stone/engine/state.ts'
 import { quickLookFile } from './src/stone/xr/ar.ts'
 import { MAKERS } from './src/stone/making/index.ts'
@@ -21,17 +23,19 @@ window.SHADERS = SHADERS; window.quickLook = async (id) => { const f = await qui
 if (tier !== 'none') { const e = new Engine(document.querySelector('canvas'), tier); e.fixedScale = true; e.makers = MAKERS; window.S = { e, set, get, ready: false }
   e.load(PIECES, () => {}).then(() => { e.signs?.write((z) => ZONES.find((q) => q.id === z)?.name ?? z, 'Georgia, serif'); e.panels?.write({ lang: 'en', t: (k) => house[k], by: 'Presented by' }); /* the site writes them in the visitor's language */ set({ phase: 'walk' }); window.S.ready = true }).catch((x) => { window.S.err = String(x.stack) }) }`
 
-/** `before` runs in the page before anything else; `got` is filled with what was fetched; `slow`: a line of so many megabits. */
-export async function open(tier = 'medium', { before = null, got = null, slow = 0 } = {}) {
-  const js = buildSync({ stdin: { contents: ENTRY, resolveDir: ROOT, loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' }).outputFiles[0].text
+/** `before` runs in the page before anything else; `got` is filled with what was fetched; `slow`: a line of so many megabits; `page`: with what the page asks of the engine (session.ts), as S.page. */
+export async function open(tier = 'medium', { before = null, got = null, slow = 0, page = false } = {}) {
+  const js = buildSync({ stdin: { contents: page ? `import * as PAGE from './src/stone/ui/session.ts'\n${ENTRY.replace('window.S = { e,', 'window.S = { page: PAGE, e,').replace("set({ phase: 'walk' });", "set({ phase: 'walk' }); PAGE.attach(e); e.start();")}` : ENTRY, resolveDir: ROOT, loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' }).outputFiles[0].text
   const pub = path.join(ROOT, 'public') + path.sep
-  const srv = http.createServer((q, r) => {
+  const packed = new Map(), squeeze = promisify(zlib.brotliCompress), srv = http.createServer((q, r) => {
     const u = decodeURIComponent(q.url.split('?')[0])
     if (u === '/') { r.setHeader('content-type', 'text/html'); return r.end('<body style="margin:0"><div style="width:100vw;height:100vh"><canvas style="width:100%;height:100%"></canvas></div><script type=module src=/main.js></script>') }
     if (u === '/main.js') { r.setHeader('content-type', 'text/javascript'); return r.end(js) }
     const f = path.join(pub, u); if (!f.startsWith(pub) || !fs.existsSync(f)) { r.statusCode = 404; return r.end() }
     if (got) { const n = fs.statSync(f).size; got.bytes = (got.bytes ?? 0) + n; (got.files ??= {})[u] = n; (got.at ??= {})[u] ??= Date.now() }
-    r.setHeader('content-type', TYPE[path.extname(f)] ?? 'application/octet-stream'); fs.createReadStream(f).pipe(r)
+    r.setHeader('content-type', TYPE[path.extname(f)] ?? 'application/octet-stream')
+    if (slow && /\.(glb|bin|json)$/.test(f)) { r.setHeader('content-encoding', 'br'); let z = packed.get(f); if (!z) packed.set(f, (z = squeeze(fs.readFileSync(f), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } }))); return z.then((b) => { r.setHeader('content-length', b.length); r.end(b) }) } // as the net sends them
+    fs.createReadStream(f).pipe(r)
   })
   await new Promise((k) => srv.listen(0, '127.0.0.1', k))
   const win = process.platform === 'win32', b = await pp.launch({ executablePath: CHROME, headless: true, protocolTimeout: Number(process.env.LOAD_MS ?? 300000), args: [...(win ? ['--use-angle=d3d11'] : []), ...(process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-shader-disk-cache'], defaultViewport: { width: 1440, height: 810 } })

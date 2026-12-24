@@ -3,14 +3,16 @@
  * asked, so no opening can be forgotten. It says what is fetched first and what may leave the graphics chip.
  */
 export class Sight {
-  private at = new Map<number, [y: number, seen: number, plain: number][]>()
+  private at = new Map<number, [y: number, seen: number, plain: number, eye: number][]>()
+  /** Whether it also says what the eye itself sees, without what only water shows it. */
+  private eyes = false
   private rooms: string[]
   /** The stone it was worked out for. */
   readonly stone: string
   /** `b`: unpacked. */
   constructor(b: ArrayBuffer) {
-    const v = new DataView(b), n = v.getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { stone: string; rooms: string[]; cells: number }; this.stone = h.stone; this.rooms = h.rooms
-    for (let k = 0, o = 4 + n; k < h.cells; k++, o += 14) { const q = v.getInt16(o, true) * 4096 + v.getInt16(o + 2, true), one: [number, number, number] = [v.getInt16(o + 4, true) / 100, v.getUint32(o + 6, true), v.getUint32(o + 10, true)], l = this.at.get(q); if (l) l.push(one); else this.at.set(q, [one]) }
+    const v = new DataView(b), n = v.getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { stone: string; rooms: string[]; cells: number; eye?: boolean }; this.eyes = !!h.eye; this.stone = h.stone; this.rooms = h.rooms
+    for (let k = 0, o = 4 + n; k < h.cells; k++, o += h.eye ? 18 : 14) { const q = v.getInt16(o, true) * 4096 + v.getInt16(o + 2, true), one: [number, number, number, number] = [v.getInt16(o + 4, true) / 100, v.getUint32(o + 6, true), v.getUint32(o + 10, true), h.eye ? v.getUint32(o + 14, true) : 0], l = this.at.get(q); if (l) l.push(one); else this.at.set(q, [one]) }
   }
   /** Whether an eye here is one of a visitor on a floor that was looked from: from a child's, seated, to the top of a jump. */
   knows(x: number, y: number, z: number) { return (this.at.get(Math.floor(x) * 4096 + Math.floor(z)) ?? []).some(([f]) => y - f > 0.35 && y - f < 2.8) }
@@ -40,6 +42,12 @@ export class Sight {
   around(x: number, z: number, metres: number, plain = false, y?: number): Set<string> | undefined {
     let bits = 0; const n = Math.ceil(metres), x0 = Math.floor(x), z0 = Math.floor(z); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) if (i * i + j * j <= metres * metres) for (const c of this.at.get((x0 + i) * 4096 + z0 + j) ?? []) if (y === undefined || Math.abs(c[0] - y) < 2.5) bits |= c[plain ? 2 : 1]
     return bits ? new Set(this.rooms.filter((_, k) => bits & (1 << k))) : undefined
+  }
+  /** The rooms of which the eye itself meets no point of stone from anywhere within so many metres, on the floors at this height: they stand wholly behind walls and need not be drawn, except for water, which sees round them (`around`). Nothing known there: none. */
+  behind(x: number, y: number, z: number, metres: number): Set<string> {
+    if (!this.eyes || !this.knows(x, y, z)) return new Set()
+    let bits = 0; const n = Math.ceil(metres), x0 = Math.floor(x), z0 = Math.floor(z); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) if (i * i + j * j <= metres * metres) for (const c of this.at.get((x0 + i) * 4096 + z0 + j) ?? []) if (y - c[0] > -2 && y - c[0] < 5) bits |= c[3]
+    return new Set(bits ? this.rooms.filter((_, k) => !(bits & (1 << k))) : [])
   }
 }
 

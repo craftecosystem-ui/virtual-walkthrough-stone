@@ -26,6 +26,7 @@ export class Waker {
   private cam = new THREE.OrthographicCamera()
   private to = new THREE.WebGLRenderTarget(1, 1)
   constructor() { this.mesh.frustumCulled = false; this.scene.add(this.mesh) }
+  get busy() { return this.list.length > 0 }
   add(l: THREE.BufferGeometry[]) { this.list.push(...l) }
   drop(l: THREE.BufferGeometry[]) { if (this.list.length) { const s = new Set(l); this.list = this.list.filter((g) => !s.has(g)) } }
   step(gl: THREE.WebGLRenderer, most = 2) {

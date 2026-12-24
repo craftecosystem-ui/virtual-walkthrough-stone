@@ -33,9 +33,18 @@ export function stale(room, was, now, made = way()) {
   for (const k of around(room)) { const a = was.light[k], b = now.light[k]; if (!a && !b) continue; if (!a || !b) return `${k} had no light`; const top = Math.max(...a.map(Math.abs)); for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 0.01 * Math.max(Math.abs(a[i]), 0.02 * top)) return `the light in ${k} has changed, ${a[i]} to ${b[i]}` }
   return ''
 }
+/** By how much the light at the corners of a room and of each it sees is another than before, the largest first, in per cent. */
+export const moved = (room, was, now) => [...around(room)].map((k) => { const a = was.light[k], b = now.light[k]; if (!a || !b) return [k, a || b ? 100 : 0]; const top = Math.max(...a.map(Math.abs)); return [k, Math.max(...a.map((x, i) => (Math.abs(x - b[i]) / Math.max(Math.abs(x), 0.02 * top)) * 100))] }).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, d]) => `${k} ${d.toFixed(1)} %`).join(', ')
+/** The rooms lit anew by name while the others keep their light (.github/light-anew); none if there is no such order. */
+export const ANEW = () => { const f = path.resolve(import.meta.dirname, '../../.github/light-anew'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split(/\s+/).filter(Boolean) : [] }
+/** Chunks of other stone than a room was lit beside, allowed because it keeps its light by that order: only those of the rooms lit anew, never its own. */
+export const keepsBy = (room, was, now, anew = ANEW()) => (anew.includes(room) || !was || !now ? [] : anew.flatMap(own).filter((k) => !own(room).includes(k) && was[k] !== now[k]))
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [file, folder, given] = process.argv.slice(2), now = JSON.parse(fs.readFileSync(file, 'utf8')), { plan } = JSON.parse(given), kept = []
-  for (const { k: room } of plan) { const f = path.join(folder, `part-${room}`, 'manifest.json'), why = fs.existsSync(f) ? stale(room, JSON.parse(fs.readFileSync(f, 'utf8')), now) : 'it was not lit before'; console.error(room.padEnd(10), why ? `anew: ${why}` : 'keeps its light'); if (!why) kept.push(room) }
+  const [file, folder, given, ...only] = process.argv.slice(2), now = JSON.parse(fs.readFileSync(file, 'utf8')), { plan } = JSON.parse(given), kept = []
+  for (const { k: room } of plan) { const f = path.join(folder, `part-${room}`, 'manifest.json'), was = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null, why = was ? stale(room, was, now) : 'it was not lit before'
+    // only the rooms asked for by name: the others keep theirs, though a neighbour is new, as long as their own stone is the same; what has changed round them is said, to be judged
+    if (only.length) { const own_ = own(room).some((k) => was?.stone?.[k] !== now.stone[k]), asked = only.includes(room); if (own_ && !asked) throw new Error(`${room} is of other stone and must be lit too`); console.error(room.padEnd(10), asked ? 'anew: asked for' : 'keeps its light', was ? moved(room, was, now) : ''); if (!asked) kept.push(room); continue }
+    console.error(room.padEnd(10), why ? `anew: ${why}` : 'keeps its light'); if (!why) kept.push(room) }
   // the machines are shared out anew among the rooms that are left
   const { points, joins } = split(plan.filter((p) => !kept.includes(p.k)), { jobs: 40 }); console.log(JSON.stringify({ points, joins, kept }))
 }

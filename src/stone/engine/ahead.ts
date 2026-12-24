@@ -37,13 +37,29 @@ export const OUTSET = 12, ONWARD = 20
  * The smaller, the sooner: by the ring, then by the metres to it. A first or second step comes before every third one; works too far to show wait for the
  * stone of all that may be seen. `left`: millions of bytes a step has still to come. What has much to come is begun sooner than what is as near and light.
  */
-export function ahead(id: string, rings: Ring, metres: (z: ZoneId, step: string) => number, left: (step: string) => number = () => 0): number {
+export function ahead(id: string, rings: Ring, metres: (z: ZoneId, step: string) => number, left: (step: string) => number = () => 0, place?: ReadonlyMap<string, number>): number {
   const step = id.at(-1)!, early = step === ':' || step === '~', z = (early ? id.slice(0, -1) : id) as ZoneId, m = metres(z, id)
   let ring = rings(z)
   if (step === '~' && m > SIGHT + 30) ring = Math.max(ring, 2.5)
+  const l = early && ring > 2 ? place?.get(id) : undefined; if (l !== undefined) return (2.5 + l / 1e4) / 1e3 - 1 // farther off nobody knows where one goes next: the order that serves every jump
   const k = ring && ring + Math.min(9999, Math.max(0, 200 + m - 3 * left(id))) / 1e5; return early ? k / 1e3 - 1 : k
 }
 
+/**
+ * The first and second steps of all rooms in the order that keeps the longest wait of a jump shortest, wherever it goes: always something for the room that misses most, and of that what others wait for as well.
+ * `needs`: what each place needs to be shown whole; `mb`: what a step still weighs.
+ */
+export function levelled(needs: ReadonlyMap<string, readonly string[]>, mb: (step: string) => number): string[] {
+  const w = new Map<string, number>(); for (const l of needs.values()) for (const s of l) if (!w.has(s)) w.set(s, mb(s))
+  const out: string[] = [], miss = () => [...needs.values()].map((l) => [l.reduce((n, s) => n + (w.get(s) ?? 0), 0), l] as const)
+  for (;;) { const m = miss(), most = Math.max(0, ...m.map(([n]) => n)), left = [...w.keys()]; if (!left.length) return out
+    if (most <= 0) return [...out, ...left]
+    const worst = m.find(([n]) => n === most)![1], count = (s: string) => m.reduce((n, [k, l]) => n + (k > most * 0.8 && l.includes(s) ? 1 : 0), 0), s = worst.filter((q) => w.has(q)).sort((a, b) => count(b) - count(a) || w.get(b)! - w.get(a)!)[0]; out.push(s); w.delete(s) }
+}
+/** Milliseconds a jump may stay in the dark for what makes the place finer still, and at the very most. */
+export const BLINK = 450, DARK = 1700
+/** Milliseconds without a byte after which the visitor is told that the line is gone. */
+export const LINE = 20000
 /** Metres walked before the ways are reckoned anew; and how many metres sooner a step is begun for every million of bytes it has still to come, up to so many millions. A room one walks away from is not needed soon:
  * for every metre it lies farther off than it once did, it stands so many metres farther back in the queue, up to so many; and a room's works are begun so many metres before they would show. */
 const PACE = 3, SOONER = 1.5, MOST = 30, AWAY = 3, BACK = 200, WORKS = 20

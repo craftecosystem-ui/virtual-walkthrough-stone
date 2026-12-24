@@ -28,7 +28,7 @@ import { loadStoneContent } from '../content/load'
 import { brought } from './brought'
 import { applyFilm, connectStudio } from '../content/preview'
 import { hourAt, lightAt } from '../sky/sun'
-import { attach, backdrop, closePiece, closeStation, covered, current, enter, getPage, leaveFilm, nearest, onCue, openPiece, openStation, playFilm, playFrom, readLink, setHour, skipFlight, setPage, stairs, takeStairs, toast, visitPiece } from './session'
+import { attach, awaitGoal, backdrop, closePiece, closeStation, covered, current, enter, getPage, goalAt, goalOf, leaveFilm, nearest, onCue, openPiece, openStation, playFilm, playFrom, readLink, setHour, skipFlight, setPage, stairs, stay, takeStairs, toast, visitPiece } from './session'
 import { Photo, PhotoMode } from './Photo'
 import { Aloft } from '../aloft/Aloft'
 import { lift } from '../aloft/lift'
@@ -43,8 +43,19 @@ import { StationPanel } from './StationPanel'
 import { openSound, type Sound } from './sound'
 import { Applying, Threshold, Trouble } from './Threshold'
 
-/** Said over the dark when a jump has to wait for its room to arrive. */
-function Bringing() { const on = useStone((s) => s.bringing), { t } = useT(); return <p className="st-bringing" role="status">{on && <span>{t('room.coming')}</span>}</p> }
+/** Said over the dark when a room is met before it is here; and, in the full picture, while one that was asked for is on its way. */
+function Bringing() {
+  const on = useStone((s) => s.bringing), c = useStone((s) => s.coming), { t, room, figures } = useT()
+  if (!c) return <p className="st-bringing" role="status">{on && <span>{t('room.coming')}</span>}</p>
+  return (
+    <div className="st-coming ui-panel ui-interactive" data-silent={c.silent || undefined}>
+      <p role="status"><b>{room(c.zone).name}</b><span>{t(c.silent ? 'live.lost' : 'room.coming')}</span></p>
+      <span className="st-coming__k" aria-hidden="true">{figures(`${Math.round(c.k * 100)}%`)}</span>
+      <button type="button" className="ui-atmos__chip" onClick={stay}>{t('photo.cancel')}</button>
+      <i aria-hidden="true" style={{ transform: `scaleX(${c.k})` }} />
+    </div>
+  )
+}
 type Handle = { gl?: unknown; store: { getState: () => Record<string, unknown>; setState: typeof set; subscribe: typeof subscribe }; teleport: (x: number, z: number, yaw?: number, pitch?: number, y?: number) => void; engine?: Engine; /** the light with the sun this many degrees up */ sky?: (el: number) => void }
 /** The hook the performance and screenshot tools drive (walkthrough-performance, references/harness.md). */
 const handle = (e: Engine): Handle => ({
@@ -85,8 +96,10 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         // the curator's studio shows this page in a frame and sends every edit
         const studio = connectStudio({ onContent: (c) => { applyFilm(KEYS, c.film); set({ pieces: c.pieces }); e.setPieces(c.pieces) }, onShow: (id) => { if (get().phase !== 'loading') visitPiece(id) }, onFilm: (t) => { if (get().phase !== 'loading') playFrom(t) } })
         const dusk = openDaylight(e, back ? 'keep' : readLink().hour ?? (content.opening === 'local' ? null : content.opening)); off = () => { detach(); studio.close(); dusk() }; set({ pieces }); window.__museum = handle(e) as never
-        await e.load(pieces, (n) => { if (!dead) set({ progress: n }) })
+        const l = readLink(), goal = !!back || !!(l.at || l.piece || l.zone || l.station) // a link into a room: that room comes before all others, behind the opening page
+        await e.load(pieces, (n) => { if (!dead) set({ progress: goal ? n * 0.6 : n }) }, goal)
         if (dead) return
+        if (goal) { await awaitGoal(back ? goalAt([back.x, back.z, 0, 0, back.y]) : goalOf(l), (k) => { if (!dead) set({ progress: 0.6 + 0.4 * k }) }); if (dead) return }
         studio.send({ stone: 'ready' })
         if (!hush && !shots) void import('../visits').then((v) => { if (!dead) uncount = v.countVisit(e) }).catch((x) => report(x, 'visits'))
         if (!hush) void openSound(e).then((s) => { if (dead) s.dispose(); else { noise = s; onCue(s.cue); setSound(s) } }).catch((x) => report(x, 'sound'))

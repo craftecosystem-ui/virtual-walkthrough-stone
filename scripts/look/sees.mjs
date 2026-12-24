@@ -14,9 +14,12 @@ import { open } from './browser.mjs'
 const PLAIN = 150
 /** How far off a sheet of water still mirrors more than its own edge for somebody who sees its room, in metres. */
 const MIRROR = 75
-/** Water shows what its own places see to whoever sees the water: rooms that hide behind a wall from the eye, but not from below. They count as seen, though never as more than a crumb. */
-export function mirrored(floors, waters) {
-  const pools = P.POOLS.map((p) => { const l = waters.filter((w) => w[4] === `water ${p.id}`), rooms = new Set(l.flatMap((w) => Object.keys(w[5]))); return { l, rooms, home: new Set(l.map((w) => P.zoneIn(w[0], w[2] + 0.06, w[1]))) } }).filter((p) => p.l.length)
+/** What stands on the Rim stands against the sky, above all stone: the looks know stone alone and miss it. So whoever sees the mountain from outside, be it by one point, counts as seeing the Rim. */
+export const crowned = (floors) => floors.map((f) => (f[5].rim || !(f[5].terrain || f[5].land) ? f : [...f.slice(0, 5), { ...f[5], rim: 1 }, ...f.slice(6)]))
+/** Water shows what its own places see to whoever sees the water: rooms that hide behind a wall from the eye, but not from below. They count as seen, though never as more than a crumb.
+ * `wide`: too few places on the water were looked from, so whatever is seen from any floor of the pool's own rooms counts as seen from the water too. */
+export function mirrored(floors, waters, wide = false) {
+  const pools = P.POOLS.map((p) => { const l = waters.filter((w) => w[4] === `water ${p.id}`), home = new Set(l.map((w) => P.zoneIn(w[0], w[2] + 0.06, w[1]))), rooms = new Set([...l, ...(wide ? floors.filter((f) => home.has(f[4])) : [])].flatMap((w) => Object.keys(w[5]))); return { l, rooms, home } }).filter((p) => p.l.length)
   return floors.map((f) => { const near = pools.filter((p) => [...p.home].some((h) => f[5][h]) && p.l.some((w) => Math.hypot(w[0] - f[0], w[1] - f[1]) < MIRROR)); if (!near.length) return f; const seen = { ...f[5] }; for (const p of near) for (const r of p.rooms) seen[r] ??= 1; return [...f.slice(0, 5), seen] })
 }
 const [file = 'sees.json', second = '1/1', world] = process.argv.slice(2), ROOMS = [...P.ZONES.map((z) => z.id), 'terrain', 'land']
@@ -29,8 +32,8 @@ if (file === '--table') { // every file of the folder together: room by room wha
     console.log(`${zone.padEnd(13)} ${places} places; sees ${Object.entries(got).sort((a, b) => b[1].places - a[1].places).map(([r, c]) => `${r} ${((c.places / places) * 100).toFixed(0)}`).join(', ')} %`); for (const [r, c] of more) console.log(`   NOT IN THE LIST: ${r}, from ${c.places} places, at most ${c.most} points, from ${c.at.map((n) => n.toFixed(2)).join(',')}`); if (idle.length) console.log(`   in the list, but never seen: ${idle.join(', ')}`) }
   console.log(`${all.length} looks round; ${gaps} pairs of rooms are missing in the plan's list`)
   if (world) { const f = path.join(world, 'manifest.json'), man = JSON.parse(fs.readFileSync(f, 'utf8')), stone = stoneName(man); if (stone !== parts[0].stone) throw new Error('the world there is of another stone')
-    const bits = (seen, least) => ROOMS.reduce((b, r, k) => ((seen[r] ?? 0) >= least ? b | (1 << k) : b), 0) >>> 0, floors = mirrored(all.filter((p) => !p[4].startsWith('water ')), all.filter((p) => p[4].startsWith('water '))), head = Buffer.from(JSON.stringify({ stone, rooms: ROOMS, cells: floors.length })), len = Buffer.alloc(4), body = Buffer.alloc(floors.length * 14); len.writeUInt32LE(head.length)
-    floors.forEach(([x, z, y, , , seen], k) => { body.writeInt16LE(Math.floor(x), k * 14); body.writeInt16LE(Math.floor(z), k * 14 + 2); body.writeInt16LE(Math.round(y * 100), k * 14 + 4); body.writeUInt32LE(bits(seen, 1), k * 14 + 6); body.writeUInt32LE(bits(seen, PLAIN), k * 14 + 10) })
+    const bits = (seen, least) => ROOMS.reduce((b, r, k) => ((seen[r] ?? 0) >= least ? b | (1 << k) : b), 0) >>> 0, floors = mirrored(crowned(all.filter((p) => !p[4].startsWith('water '))), all.filter((p) => p[4].startsWith('water ')), process.env.WATER === 'wide'), head = Buffer.from(JSON.stringify({ stone, rooms: ROOMS, cells: floors.length, eye: true })), len = Buffer.alloc(4), body = Buffer.alloc(floors.length * 18), eye = crowned(all.filter((p) => !p[4].startsWith('water '))); len.writeUInt32LE(head.length)
+    floors.forEach(([x, z, y, , , seen], k) => { const o = k * 18; body.writeInt16LE(Math.floor(x), o); body.writeInt16LE(Math.floor(z), o + 2); body.writeInt16LE(Math.round(y * 100), o + 4); body.writeUInt32LE(bits(seen, 1), o + 6); body.writeUInt32LE(bits(seen, PLAIN), o + 10); body.writeUInt32LE(bits(eye[k][5], 1), o + 14) })
     const out = zlib.gzipSync(Buffer.concat([len, head, body]), { level: 9 }); fs.writeFileSync(path.join(world, 'sight.bin'), out); fs.writeFileSync(f, JSON.stringify({ ...man, sight: true })); console.log(`sight.bin: ${floors.length} places, ${(out.length / 1e3).toFixed(0)} kB`) }
   process.exit(0) }
 if (file === '--beside') { // a table made earlier, put to a world of the same stone, however it is lit

@@ -24,12 +24,13 @@ import * as THREE from 'three'
 import { MeshBVH, SAH } from 'three-mesh-bvh'
 import { blocks, coarseness, SKIN, skinned } from './kit/blocks.mjs'
 import { quick } from './kit/quick.mjs'
-import { around, split, way } from './kept.mjs'
+import { around, keepsBy, split, way } from './kept.mjs'
 import { rind } from './kit/skin.mjs'
 import { fine } from './pillar.mjs'
 import { across, aim, beneath, BULBS, bvhOf, fades, frame, G, inWindow, jaliAt, mouths, skinOf, through, worth } from './rays.mjs'
 import { clean } from './soot.mjs'
 import { TURNS, turned } from './turns.mjs'
+import { bedOf } from '../../src/stone/world/beds.ts'
 import * as P from '../../src/stone/world/plan.ts'
 
 /** Minutes of looking round for a million points of each room, 192 looks from each, on a machine of four threads: measured on a fortieth of every room. A room not named takes 6. */
@@ -134,7 +135,8 @@ if (!isMainThread) {
   const cut = (a, b, c, m) => { const l = [Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), Math.hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2]), Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2])], k = l.indexOf(Math.max(...l)); if (l[k] < 0.7) { tri.push(...a, ...b, ...c); alb.push(m); return } const [p, q, r] = k === 0 ? [a, b, c] : k === 1 ? [b, c, a] : [c, a, b], h = [0, 1, 2].map((i) => (p[i] + q[i]) / 2); cut(p, h, r, m); cut(h, q, r, m) }
   for (let t = 0; t < shell.i.length; t += 3) { const v = [0, 1, 2].map((k) => shell.i[t + k]); cut(...v.map((i) => shell.p.slice(i * 3, i * 3 + 3)), ALBEDO[shell.m[v[0]]]) }
   for (const r of kinds) { const body = await r.make({ col: 0.12, row: 0.1, error: 0.004, carve: false }); for (const [x, z, q] of r.standing) for (let t = 0; t < body.i.length; t += 3) cut(...[0, 1, 2].map((k) => { const i = body.i[t + k] * 3, [a, b] = swung(body.p[i], body.p[i + 2], q); return [a + x, body.p[i + 1], b + z] }), ALBEDO[1]) }
-  for (const s of P.SLOTS) if (s.zone === room) { const r = s.r * 0.97, a = (-s.yaw * Math.PI) / 180, C = [[-r, -r], [r, -r], [r, r], [-r, r]].map(([x, z]) => [s.x + x * Math.cos(a) + z * Math.sin(a), s.z - x * Math.sin(a) + z * Math.cos(a)]), m = ALBEDO[5], foot = P.groundY(s.x, s.z, s.y), pt = (k, y) => [C[k % 4][0], y, C[k % 4][1]]; for (let k = 0; k < 4; k++) { cut(pt(k + 1, foot), pt(k, foot), pt(k, s.y), m); cut(pt(k + 1, foot), pt(k, s.y), pt(k + 1, s.y), m) } cut(pt(0, s.y), pt(2, s.y), pt(1, s.y), m); cut(pt(0, s.y), pt(3, s.y), pt(2, s.y), m) }
+  // the works' stands; none for a work that rests on a sill or slab carved with the room: a block that is not there kept the light from the wall under it
+  for (const s of P.SLOTS) if (s.zone === room && !bedOf(s.id)) { const r = s.r * 0.97, a = (-s.yaw * Math.PI) / 180, C = [[-r, -r], [r, -r], [r, r], [-r, r]].map(([x, z]) => [s.x + x * Math.cos(a) + z * Math.sin(a), s.z - x * Math.sin(a) + z * Math.cos(a)]), m = ALBEDO[5], foot = P.groundY(s.x, s.z, s.y), pt = (k, y) => [C[k % 4][0], y, C[k % 4][1]]; for (let k = 0; k < 4; k++) { cut(pt(k + 1, foot), pt(k, foot), pt(k, s.y), m); cut(pt(k + 1, foot), pt(k, s.y), pt(k + 1, s.y), m) } cut(pt(0, s.y), pt(2, s.y), pt(1, s.y), m); cut(pt(0, s.y), pt(3, s.y), pt(2, s.y), m) }
   own = alb.length
   { await MeshoptDecoder.ready; const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }), sq = (x) => (x / 255) ** 2
     for (const [k, c] of Object.entries(man.chunks)) { if ([room, 'plinth', 'terrain', 'land'].includes(k) || (k === standIn(room) && standing.length)) continue; const pr = (await io.read(path.join(OUT, c.file))).getRoot().listMeshes()[0].listPrimitives()[0], A = (n) => pr.getAttribute(n).getArray(), p = A('POSITION'), S = A('_SURFACE'), L = A('_LIGHT'), T = A('_TINT'), I = pr.getIndices().getArray()
@@ -262,7 +264,7 @@ if (!isMainThread) {
 /** Every folder holds the manifest of one machine and the rooms it made. */
 function gather(dirs, agree) {
   const OUT = path.resolve(import.meta.dirname, '../../public/world'), MAN = path.join(OUT, 'manifest.json'), man = JSON.parse(fs.readFileSync(MAN, 'utf8')); man.rooms = {}
-  for (const d of dirs) { const m = JSON.parse(fs.readFileSync(path.join(d, 'manifest.json'), 'utf8')); if (m.stone) { const room = path.basename(d).replace(/^part-/, ''), of = (s) => s && P.SEES[room] ? Object.fromEntries(Object.entries(s).filter(([k]) => k === 'terrain' || around(room).has(k))) : s; agree(of(m.stone), of(man.stone), path.basename(d)); man.stone ??= m.stone } /* a room may have been lit before others far from it were cut anew: kept.mjs */ else console.log(`${path.basename(d)}: no fingerprint of its stone`)
+  for (const d of dirs) { const m = JSON.parse(fs.readFileSync(path.join(d, 'manifest.json'), 'utf8')); if (m.stone) { const room = path.basename(d).replace(/^part-/, ''), of = (s) => s && P.SEES[room] ? Object.fromEntries(Object.entries(s).filter(([k]) => k === 'terrain' || around(room).has(k))) : s; const by = keepsBy(room, m.stone, man.stone); if (by.length) console.log(`${path.basename(d)}: keeps its light beside new stone in ${by.filter((k) => around(room).has(k)).join(', ') || 'no room it sees'}`); const but = (s) => s && Object.fromEntries(Object.entries(s).filter(([k]) => !by.includes(k))); agree(but(of(m.stone)), but(of(man.stone)), path.basename(d)); man.stone ??= m.stone } /* a room may have been lit before others far from it were cut anew: kept.mjs */ else console.log(`${path.basename(d)}: no fingerprint of its stone`)
     for (const [room, r] of Object.entries(m.rooms ?? {})) {
     const names = r.files.map((f) => f.file); if (!names.every((f) => fs.existsSync(path.join(d, f)))) continue // made elsewhere
     man.rooms[room] = r; for (const k of [room, room === 'hall' ? 'pillars' : room + '+']) if (m.chunks[k] && r.files.some((f) => f.file === m.chunks[k].file)) man.chunks[k] = m.chunks[k]
