@@ -34,9 +34,9 @@ export function proud(k, u, v, r = 0) {
   if (!r) return spot(k, u, v)
   const n = 3, [w, h] = TILE[k]; let s = 0, t = 0; for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const g = Math.exp(-(i * i + j * j) / (n * n) * 2); s += g * spot(k, u + (i / n) * (r / w), Math.min(1, Math.max(0, v + (j / n) * (r / h)))); t += g } return s / t
 }
-/** The same at one point; nought when the sheets have not been drawn. */
+/** The same at one point. A sheet that is not there yet is drawn first: a machine that lays the stone for the first time must lay the same stone as one that has done it before. Nought only where `BARE_STONE` is asked for. */
 function spot(k, u, v) {
-  if (!sheets.has(k)) { const f = path.join(RELIEFS, `relief-${k}.u16`); sheets.set(k, fs.existsSync(f) ? new Uint16Array(new Uint8Array(fs.readFileSync(f)).buffer) : null) }
+  if (!sheets.has(k)) { const f = path.join(RELIEFS, `relief-${k}.u16`); if (!fs.existsSync(f)) drawn([k]); sheets.set(k, fs.existsSync(f) ? new Uint16Array(new Uint8Array(fs.readFileSync(f)).buffer) : null) }
   const d = sheets.get(k); if (!d) return 0
   const x = (((u % 1) + 1) % 1) * N - 0.5, y = Math.min(N - 1.001, Math.max(0, (1 - v) * N - 0.5)), i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, g = (p, q) => d[(j + q) * N + ((i + p + N) % N)]
   return LOW + (((g(0, 0) * (1 - a) + g(1, 0) * a) * (1 - b) + (g(0, 1) * (1 - a) + g(1, 1) * a) * b) / 65535) * (HIGH - LOW)

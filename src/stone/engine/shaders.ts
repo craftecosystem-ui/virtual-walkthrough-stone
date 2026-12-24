@@ -10,7 +10,7 @@ import skies from '../world/skies.json'
 const f = (n: number) => (Number.isInteger(n) ? `${n}.` : n.toFixed(5))
 const v3 = (v: readonly number[]) => `vec3(${v.map(f).join(',')})`
 /** The Bazaar's own axes: from the middle of the court out along the street, and across it. */
-const MARKET = (() => { const c = inWing('bazaar', 0), a = inWing('bazaar', 1), b = inWing('bazaar', 0, 1); return { c, out: [a[0] - c[0], a[1] - c[1]], side: [b[0] - c[0], b[1] - c[1]] } })()
+const axes = (w: 'bazaar' | 'workshop') => { const c = inWing(w, 0), a = inWing(w, 1), b = inWing(w, 0, 1); return { c, out: [a[0] - c[0], a[1] - c[1]], side: [b[0] - c[0], b[1] - c[1]] } }, MARKET = axes('bazaar'), QUARRY = axes('workshop')
 /** The middle of the round hall, and the way out through the two screens of one quarter of it. */
 const HC = `vec2(${HALL.c.map(f).join()})`, SCREENS = JALIS.filter((j) => j.out[0] > 0 && j.out[1] > 0).map((j) => `vec2(${j.out.map(f).join()})`).join()
 const BAY = (FRIEZE.a1 - FRIEZE.a0) / FRIEZE.bays, CHORD = Math.cos((BAY * Math.PI) / 360)
@@ -56,7 +56,7 @@ s+=w0.x*w2.y*textureLod(m,vec3(b+vec2(u0.x,u2.y),p.z),0.)+7.*w2.y*textureLod(m,v
 float shadowOf(sampler2DShadow m,mat4 M,vec3 w,vec3 n,vec3 l){float c=dot(n,l);if(c<=0.)return 0.;vec4 q=M*vec4(w+n*(.07+.15*(1.-c)),1.);vec3 p=q.xyz*.5+.5;if(any(lessThan(p,vec3(0.)))||any(greaterThan(p,vec3(1.))))return 1.;
 float s=soft(m,p);return s>0.?s*gather(w,l):0.;}
 /** Evening light through the nave's horseshoe window, worked out exactly rather than from a map. */
-float naveBeam(vec3 w){if(w.x<${f(WINDOW.x + 1)})return 0.;vec2 a=w.yz+BEAM.yz*(${f(WINDOW.x)}-w.x)/BEAM.x,b=w.yz+BEAM.yz*(${f(NAVE.x0)}-w.x)/BEAM.x,c=vec2(${f(WINDOW.y)},${f(WINDOW.z)});float q=max(length(a-c),w.x>${f(NAVE.x0)}?length(b-c):0.);return .12*smoothstep(${f(WINDOW.r + 0.5)},${f(WINDOW.r - 1.1)},q);}
+float naveBeam(vec3 w){if(w.x<${f(WINDOW.x + 1)})return 0.;vec2 a=w.yz+BEAM.yz*(${f(WINDOW.x)}-w.x)/BEAM.x,b=w.yz+BEAM.yz*(${f(NAVE.x0)}-w.x)/BEAM.x,c=vec2(${f(WINDOW.y)},${f(WINDOW.z)});float q=max(length(a-c),w.x>${f(NAVE.x0)}?length(b-c):0.);float s=smoothstep(${f(WINDOW.r + 1.3)},${f(WINDOW.r * 0.1)},q);return .13*s*s;}
 /** In the nave and its window: there the evening comes in by that alone. */
 bool inNave(vec3 w){return w.x>${f(WINDOW.x + 1.5)}&&w.x<${f(NAVE.x1 + 3)}&&abs(w.z-(${f(NAVE.zc)}))<${f(NAVE.half + 2.6)}&&w.y<14.5;}
 /** Daylight through the hall's carved screens: the lattice itself is the mask, softer the further it has fallen. Each quarter of the hall has two, and the light of one never crosses into the next quarter. */
@@ -76,10 +76,10 @@ if(uWater.x>.5&&eye.y<uWater.y){vec3 n=d/max(L,1e-4);float q=n.y>1e-3?min(L,(uWa
 if(L<40.)return c;d/=L;float k=1.-exp(-(L-40.)*uHaze);vec3 h=skyAt(normalize(vec3(d.x,max(d.y,.03),d.z)),5.);float s=max(dot(d,SUN_G),0.);return mix(c,h*(1.+uW.y*pow(s,8.)*.8),k);}
 float ggx(vec3 n,vec3 v,vec3 l,float r){vec3 h=normalize(v+l);float a=r*r,a2=a*a,nh=max(dot(n,h),0.),nl=max(dot(n,l),0.),nv=max(dot(n,v),.05),d=nh*nh*(a2-1.)+1.;float k=(r+1.)*(r+1.)*.125;float vis=.25/((nl*(1.-k)+k)*(nv*(1.-k)+k));float fr=.04+.96*pow(1.-max(dot(v,h),0.),5.);return min(a2/(PI*d*d)*vis*fr*nl*PI,24.);}
 /** How high over the well's water this stands, along a ragged line; far from the well, very high. */
-float tide(vec3 w){float up=w.y-(${f(WELL.water)});if(up>4.3||length(w.xz-vec2(0.,${f(WELL.zc)}))>=${f(WELL.half + 0.9)})return 99.;return up+.13*sin(w.x*.8+1.7*sin(w.z*.31))+.07*sin(w.z*2.3+w.x*1.9);} // nobody asks for more than four metres
+float tide(vec3 w){return length(w.xz-vec2(0.,${f(WELL.zc)}))<${f(WELL.half + 0.9)}?w.y-(${f(WELL.water)})+.13*sin(w.x*.8+1.7*sin(w.z*.31))+.07*sin(w.z*2.3+w.x*1.9):99.;}
 /** Drenched all the time by the great fall: the floor and the foot of the walls about its basin. */
-float splashed(vec3 w){if(w.y<-.6||w.y>3.)return 0.;float d=length(vec2(max(abs(w.x)-7.4,0.),w.z-(${f(FALL_FOOT)})));return d>7.4?0.:smoothstep(6.6,2.4,d+.8*sin(w.x*1.9)*sin(w.z*1.3+w.x*.7))*smoothstep(3.,.9,w.y);}
-float wetness(vec3 w){float wl=tide(w);wl=max(smoothstep(1.05,.55,wl),.38*smoothstep(4.,1.3,wl));float a=smoothstep(15.,5.,length(vec2(max(abs(w.x)-${f(FALL.half)},0.),max(abs(w.z-(${f(FALL.z + 11)}))-11.,0.))));vec2 c=abs(vec2(w.x,w.z-(${f(MONO.z)})));float m=min(max(c.x,c.y),(c.x+c.y)*.70711),out_=abs(m-${f((MONO.moatIn + MONO.moatOut) / 2)})-${f((MONO.moatOut - MONO.moatIn) / 2)};if(out_<1.8&&w.y<.13){float rag=.30*sin(w.x*1.7+w.z*.9)+.22*sin(w.z*3.1-w.x*2.3)+.12*sin(w.x*7.3+w.z*5.9);a+=step(out_,.3)*smoothstep(.1,-.15,w.y)+.55*smoothstep(1.15+rag,.1,out_)*step(abs(w.y),.12);}return clamp(a+wl,0.,1.);}
+float splashed(vec3 w){return w.y<-.6||w.y>3.?0.:smoothstep(6.6,2.4,length(vec2(max(abs(w.x)-7.4,0.),w.z-(${f(FALL_FOOT)})))+.8*sin(w.x*1.9)*sin(w.z*1.3+w.x*.7))*smoothstep(3.,.9,w.y);}
+float wetness(vec3 w){float wl=tide(w);wl=max(smoothstep(1.05,.55,wl),.38*smoothstep(4.,1.3,wl));float a=smoothstep(15.,5.,length(vec2(max(abs(w.x)-${f(FALL.half)},0.),max(abs(w.z-(${f(FALL.z + 11)}))-11.,0.))));vec2 c=abs(vec2(w.x,w.z-(${f(MONO.z)})));float m=min(max(c.x,c.y),(c.x+c.y)*.70711),out_=abs(m-${f((MONO.moatIn + MONO.moatOut) / 2)})-${f((MONO.moatOut - MONO.moatIn) / 2)},rag=.30*sin(w.x*1.7+w.z*.9)+.22*sin(w.z*3.1-w.x*2.3)+.12*sin(w.x*7.3+w.z*5.9);return clamp(a+step(out_,.3)*smoothstep(.1,-.15,w.y)+.55*smoothstep(1.15+rag,.1,out_)*step(abs(w.y),.12)+wl,0.,1.);}
 `
 
 export const STONE_VS = /* glsl */ `${HEAD}
@@ -270,6 +270,8 @@ float rough=clamp(R.r,.05,1.);
 if(old)rough=.85;else if(M==3)rough=mix(.34,.55,m1)*(.7+.6*R.r);else if(M==8||M==5)rough=.09+.16*m1+.10*R.r;else if(M==4)rough=clamp(R.r*.8,.2,1.);else if(M==9)rough=.30+.25*R.h+.2*m1;
 // the middle of the market street, rubbed smooth by those who walk it
 if(M==4&&gN.y>.7){vec2 q=vW.xz-vec2(${MARKET.c.map(f).join()});float out_=dot(q,vec2(${MARKET.out.map(f).join()})),off=abs(dot(q,vec2(${MARKET.side.map(f).join()}))),way=smoothstep(1.9,1.1,off+.5*broad(vW.xz*.7)-.25)*step(${f(SIDE.x0 - 1)},out_)*step(out_,${f(SIDE.x1)});rough=mix(rough,rough*.5+.03,way);R.nd*=1.-.5*way;}
+if(M==4&&gN.y>.7&&inNave(vW)){float way=smoothstep(2.6,1.,abs(vW.z-(${f(NAVE.zc)}))+.6*broad(vW.xz*.7)-.3);rough=mix(min(1.,rough*1.2+.08),rough*.6+.04,way);R.nd*=1.-.4*way;} // feet have polished the middle of the Nave
+if(M==1&&gN.y>.9&&vW.y>-.03&&vW.y<.01){vec2 q=vW.xz-vec2(${QUARRY.c.map(f).join()});float out_=dot(q,vec2(${QUARRY.out.map(f).join()})),off=abs(dot(q,vec2(${QUARRY.side.map(f).join()})));if(out_>${f(SIDE.x0 - 0.7)}&&out_<91.&&off<10.5)A*=mix(1.14,.74,smoothstep(3.,1.1,off+1.2*broad(vW.xz*.31)-.6))*(.86+.28*broad(vW.xz*.9));} // the Workshop's floor: dark where people walk, pale with dust beside it
 if(inlaid)rough=mix(mix(.34,.55,m1)*(.7+.6*R.r),mix(.13+.08*R.h,.26,leaf),gem); // the stones take a higher polish than the marble
 float wet=wetness(vW),foot=splashed(vW);if(M==11)wet=uRain*.45;else if(uRain>.0)wet=max(wet,uRain*smoothstep(.22,.6,open)*(.3+.7*max(gN.y,0.)));if(wet>0.){wet=max(wet*(.55+.45*broad(vW.xz*.05)),foot);A*=mix(1.,.45,wet);rough=mix(rough,mix(.14,.07,foot*max(gN.y,0.)),wet*.9);relief*=1.-.5*wet;}
 float th=tide(vW);if(th<2.){float ra=(R.h-.5)*.12,line=smoothstep(1.02,1.12,th+ra)*smoothstep(1.44,1.30,th-ra)*(.45+.55*broad(wall*.13)); // what the water leaves behind: a pale line, and moss under it

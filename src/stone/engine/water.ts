@@ -12,6 +12,20 @@ import type { Engine } from './engine'
 /** Water wide enough for its sheet to move with whoever is in it; the two bowls under the falls are not. */
 const WIDE = POOLS.filter((p) => !p.id.startsWith('bowl'))
 
+/** Points of the picture: left, bottom, right, top. */
+type Box = [number, number, number, number]
+const over = (a: Box, b: Box): Box => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], meet = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3], within = (a: Box, b: Box) => a[0] >= b[0] && a[1] >= b[1] && a[2] <= b[2] && a[3] <= b[3]
+const tip = new THREE.Vector4(), all = new THREE.Matrix4()
+/** What part of the picture a flat sheet of water can cover, and how near it comes to the eye; nothing if it reaches past the eye, an empty part if all of it lies behind. */
+export function spread(g: THREE.BufferGeometry, M: THREE.Matrix4, cam: THREE.PerspectiveCamera, W: number, H: number): { b: Box; near: number } | null {
+  if (!g.boundingBox) g.computeBoundingBox(); const { min, max } = g.boundingBox!; all.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(M); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, near = Infinity, back = 0
+  for (let i = 0; i < 8; i++) { tip.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z, 1).applyMatrix4(all); if (tip.w < cam.near) { back++; continue } const x = (tip.x / tip.w) * 0.5 + 0.5, y = (tip.y / tip.w) * 0.5 + 0.5; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); near = Math.min(near, tip.w) }
+  if (back) return back < 8 ? null : { b: [0, 0, 0, 0], near: cam.near }
+  return { b: [Math.max(0, Math.floor(x0 * W) - 1), Math.max(0, Math.floor(y0 * H) - 1), Math.min(W, Math.ceil(x1 * W) + 1), Math.min(H, Math.ceil(y1 * H) + 1)], near }
+}
+/** As far beyond its own edge as it looks (WATER_FS: a wave never leans more than 2.2, the bed counts for two and a half metres at most, and less the farther off it is; from below, a flat .09), and two points for the smoothing. */
+export function grown({ b, near }: { b: Box; near: number }, W: number, H: number): Box { const lean = 2.2 / Math.hypot(1, 2.2), k = Math.max((2.5 * 0.055) / (1 + near * 0.12), 0.09 / 1.4), x = Math.ceil(Math.max(k, 0.09) * lean * W) + 2, y = Math.ceil(Math.max(k * 1.4, 0.09) * lean * H) + 2; return [Math.max(0, b[0] - x), Math.max(0, b[1] - y), Math.min(W, b[2] + x), Math.min(H, b[3] + y)] }
+
 type U = Record<string, THREE.IUniform>
 const N = 256, DROPS = 10, BITS = 420, PRINTS = 40, STEP = 1 / 60
 const VS = `precision highp float;in vec3 position;out vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`
@@ -63,17 +77,24 @@ export class Water {
   }
   size(w: number, h: number) { this.behind.setSize(Math.max(4, w), Math.max(4, h)) }
 
+  /** The picture under the water as it was last taken: in which drawing, how much of it, and what water has been laid over it since. */
+  private copied: { n: number; cam: THREE.Camera | null; box: Box; drawn: Box[] } = { n: -1, cam: null, box: [0, 0, 0, 0], drawn: [] }
   /** How much of the bed one sees: all of it close by, and nothing past thirty metres, where the surface is a mirror and the copy is saved. */
   private near(p: THREE.Vector3) { let d = 1e9; for (const q of POOLS) d = Math.min(d, Math.hypot(Math.max(0, Math.abs(p.x - q.x) - q.half), Math.max(0, Math.abs(p.z - q.z) - q.half), Math.max(0, p.y - q.y) * 0.7)); return 1 - THREE.MathUtils.smoothstep(d, 12, 22) }
   /** Called by three.js right before a pool's surface is drawn, when everything solid is already in the picture. */
-  look = (gl: THREE.WebGLRenderer, _: THREE.Scene, cam: THREE.Camera) => {
+  look = (gl: THREE.WebGLRenderer, _: THREE.Scene, cam: THREE.Camera, g: THREE.BufferGeometry, __: THREE.Material, self: THREE.Object3D) => {
     const src = this.e.post.scene, u = this.u, on = gl.getRenderTarget() === src, near = on ? this.near(cam.position) : 0; u.uBehindOn.value = near; if (!near) return
     const P = (cam as THREE.PerspectiveCamera).projectionMatrix.elements, dst = this.behind
     ;(u.uProj.value as THREE.Vector4).set(P[10], P[14], 1 / src.width, 1 / src.height); if (dst.width !== src.width || dst.height !== src.height) dst.setSize(src.width, src.height)
     const pr = gl.properties, fbo = (t: THREE.WebGLRenderTarget) => pr.get(t) as { __webglFramebuffer?: WebGLFramebuffer; __webglMultisampledFramebuffer?: WebGLFramebuffer }
     gl.initRenderTarget(dst); const from = fbo(src).__webglMultisampledFramebuffer ?? fbo(src).__webglFramebuffer, to = fbo(dst).__webglFramebuffer; if (!from || !to) { u.uBehindOn.value = 0; return }
-    const c = gl.getContext() as WebGL2RenderingContext, cut = c.isEnabled(c.SCISSOR_TEST); if (cut) c.disable(c.SCISSOR_TEST)
-    c.bindFramebuffer(c.READ_FRAMEBUFFER, from); c.bindFramebuffer(c.DRAW_FRAMEBUFFER, to); c.blitFramebuffer(0, 0, src.width, src.height, 0, 0, src.width, src.height, c.COLOR_BUFFER_BIT | c.DEPTH_BUFFER_BIT, c.NEAREST)
+    // the picture is copied once for all the water in it, and only as far as that water can bend it into view; again only where water drawn since lies in what this one looks at
+    const W = src.width, H = src.height, mine = spread(g, self.matrixWorld, cam as THREE.PerspectiveCamera, W, H), sees = mine && grown(mine, W, H), n = gl.info.render.frame; let want: Box | null = null
+    if (this.copied.n !== n || this.copied.cam !== cam || !sees) { this.copied = { n, cam, box: [0, 0, 0, 0], drawn: [] }; want = [0, 0, W, H]; if (sees) { want = sees; for (const w of this.e.water) if (w.mesh !== self && w.mesh.visible) { const o = spread(w.mesh.geometry, w.mesh.matrixWorld, cam as THREE.PerspectiveCamera, W, H); if (!o) { want = [0, 0, W, H]; break } if (o.b[2] > o.b[0] && o.b[3] > o.b[1]) want = over(want, grown(o, W, H)) } } this.copied.box = want }
+    else if (!within(sees, this.copied.box) || this.copied.drawn.some((b) => meet(b, sees))) want = sees
+    this.copied.drawn.push(mine ? mine.b : [0, 0, W, H]); if (!want || want[2] <= want[0] || want[3] <= want[1]) return
+    const [x0, y0, x1, y1] = want, c = gl.getContext() as WebGL2RenderingContext, cut = c.isEnabled(c.SCISSOR_TEST); if (cut) c.disable(c.SCISSOR_TEST)
+    c.bindFramebuffer(c.READ_FRAMEBUFFER, from); c.bindFramebuffer(c.DRAW_FRAMEBUFFER, to); c.blitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, c.COLOR_BUFFER_BIT | c.DEPTH_BUFFER_BIT, c.NEAREST)
     c.bindFramebuffer(c.READ_FRAMEBUFFER, from); c.bindFramebuffer(c.DRAW_FRAMEBUFFER, from); if (cut) c.enable(c.SCISSOR_TEST)
   }
 
