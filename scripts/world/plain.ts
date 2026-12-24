@@ -18,6 +18,17 @@ export const KIND = { rock: 0, floor: 1, pillar: 2, skin: 3, tower: 4, bridge: 5
 interface Cut { zone: P.ZoneId; out: Outline; lo: High; /** Infinity: open to the sky */ hi: High; /** inside the tower, where the solids of the court do not count */ inner?: boolean; bent?: boolean; /** its ceilings are laid by themselves: the walls go up to the highest and stop where each begins */ bare?: number; /** one of those ceilings, in this room: no walls where the room has its own */ under?: Outline; kind?: number }
 interface Mass { zone: P.ZoneId; out: Outline; lo: High; hi: High; kind: number; bent?: boolean }
 
+type P2 = readonly [number, number]
+const middle = (t: P2[]): P2 => [t.reduce((n, p) => n + p[0], 0) / t.length, t.reduce((n, p) => n + p[1], 0) / t.length]
+/** A piece without hollows parted along the line through a and b, if what lies between them runs through it. */
+function parted(t: P2[], a: P2, b: P2): P2[][] {
+  const ex = b[0] - a[0], ez = b[1] - a[1], l = Math.hypot(ex, ez), d = t.map(([x, z]) => { const v = (ex * (z - a[1]) - ez * (x - a[0])) / l; return Math.abs(v) < 1e-6 ? 0 : v }); if (!d.some((v) => v > 0) || !d.some((v) => v < 0)) return [t]
+  const left: P2[] = [], right: P2[] = [], on: number[] = []; t.forEach((p, k) => { const q = t[(k + 1) % t.length], u = d[k], v = d[(k + 1) % t.length]; if (u >= 0) left.push(p); if (u <= 0) right.push(p); if (u === 0) on.push(((p[0] - a[0]) * ex + (p[1] - a[1]) * ez) / l); if (u * v < 0) { const f = u / (u - v), m: P2 = [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]; left.push(m); right.push(m); on.push(((m[0] - a[0]) * ex + (m[1] - a[1]) * ez) / l) } })
+  return Math.min(l, Math.max(...on)) - Math.max(0, Math.min(...on)) > 1e-5 ? [left, right] : [t]
+}
+/** The same piece with every one of these points that lies on one of its sides. */
+const joined = (t: P2[], all: P2[]): P2[] => t.flatMap((a, k) => { const b = t[(k + 1) % t.length], ex = b[0] - a[0], ez = b[1] - a[1], l = Math.hypot(ex, ez); if (l < 1e-9) return [a]; const on: [number, P2][] = []; for (const p of all) { const s = ((p[0] - a[0]) * ex + (p[1] - a[1]) * ez) / l; if (s < 1e-5 || s > l - 1e-5 || Math.abs((ex * (p[1] - a[1]) - ez * (p[0] - a[0])) / l) > 1e-5 || on.some(([q]) => Math.abs(q - s) < 1e-5)) continue; on.push([s, p]) } return [a, ...on.sort((p, q) => p[0] - q[0]).map(([, p]) => p)] })
+
 const flat = (v: number): High => () => v, SKY = 400, { C1 } = P
 export function plain({ leaf = 0.05, only }: { /** the finest tile, metres */ leaf?: number; /** lay the tiles of these rooms alone; the air is that of the whole plan */ only?: ReadonlySet<string> } = {}): Plain {
   const cuts: Cut[] = [], mass: Mass[] = [], L = P.LAYOUT
@@ -175,7 +186,20 @@ export function plain({ leaf = 0.05, only }: { /** the finest tile, metres */ le
   }
 
   /* ----------------------------------------------------------- the mountain */
-  if (!only || only.has('rim')) { const open = cuts.filter((c) => { const b = c.out.box; return c.hi((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) >= SKY }), x0 = -190, x1 = 210, z0 = P.COUNTRY.z0 - 8, z1 = 190; lay(x1 - x0, z1 - z0, x1 - x0, z1 - z0, (u, v) => { const x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * v; return [x, skin(x, z), z] }, ([x, y, z]) => !open.some((c) => c.out.holds(x, z)) && !inStair(x, y - 0.2, z), () => UP, 'terrain', KIND.skin, ([x,, z], r) => open.some((c) => c.out.depth(x, z) > r + 0.05)) }
+  if (!only || only.has('rim')) { const open = cuts.filter((c) => { const b = c.out.box; return c.hi((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) >= SKY }), x0 = -190, x1 = 210, z0 = P.COUNTRY.z0 - 8, z1 = 190, kept = (x: number, z: number) => !open.some((c) => c.out.holds(x, z)) && !inStair(x, skin(x, z) - 0.2, z)
+    // tiles a metre wide, each of two triangles, cut along the very lines the openings are drawn with: an edge laid of small squares would be a comb
+    const N = x1 - x0, lines = new Map<number, [P2, P2][]>(), mouths = stairs.filter(({ s }) => s.b === 'rim'), stair = (i: number, j: number) => mouths.some(({ s }) => Math.hypot(i + 0.5 - s.c[0], j + 0.5 - s.c[1]) < s.r + 0.9), id = (i: number, j: number) => (j - z0) * N + i - x0
+    for (const c of open) for (const ring of c.out.rings()) ring.forEach((a, k) => { const b = ring[(k + 1) % ring.length], ex = b[0] - a[0], ez = b[1] - a[1], l = Math.hypot(ex, ez); if (l < 1e-6) return; const to = (lo: number, hi: number, v: number) => Math.max(lo, Math.min(hi, Math.floor(v)))
+      for (let i = to(x0, x1 - 1, Math.min(a[0], b[0]) - 0.01); i <= to(x0, x1 - 1, Math.max(a[0], b[0]) + 0.01); i++) for (let j = to(z0, z1 - 1, Math.min(a[1], b[1]) - 0.01); j <= to(z0, z1 - 1, Math.max(a[1], b[1]) + 0.01); j++) { const d = [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]].map(([x, z]) => (ex * (z - a[1]) - ez * (x - a[0])) / l); if (Math.min(...d) > 1e-6 || Math.max(...d) < -1e-6) continue; const q = id(i, j); if (!lines.has(q)) lines.set(q, []); lines.get(q)!.push([a, b]) } })
+    const pieces = new Map<number, P2[][]>(); for (const [q, list] of lines) { const i = (q % N) + x0, j = Math.floor(q / N) + z0; if (stair(i, j)) continue; let all: P2[][] = [[[i, j], [i + 1, j], [i + 1, j + 1]], [[i, j], [i + 1, j + 1], [i, j + 1]]]; for (const [a, b] of list) all = all.flatMap((t) => parted(t, a, b)); pieces.set(q, all.filter((t) => { const [x, z] = middle(t); return kept(x, z) })) }
+    const put3 = (t: P2[]) => { for (const [x, z] of [t[0], t[2], t[1]]) pos.push(x, skin(x, z), z); own.push('terrain'); kinds.push(KIND.skin) }
+    for (let j = z0; j < z1; j++) for (let i = x0; i < x1; i++) {
+      if (stair(i, j)) { lay(1, 1, 1, 1, (u, v) => [i + u, skin(i + u, j + v), j + v], ([x, , z]) => kept(x, z), () => UP, 'terrain', KIND.skin); continue }
+      const q = id(i, j), mine = pieces.get(q) ?? (kept(i + 0.5, j + 0.5) ? [[[i, j], [i + 1, j], [i + 1, j + 1]], [[i, j], [i + 1, j + 1], [i, j + 1]]] as P2[][] : []); if (!mine.length) continue
+      // a point of one piece that lies on the side of the next belongs to that one too, so that they stay together wherever they are pushed
+      const about: P2[] = []; for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) for (const t of pieces.get(id(i + a, j + b)) ?? []) about.push(...t)
+      for (const t of mine) { const o = about.length ? joined(t, about) : t; if (o.length === 3) put3(o); else if (o.length === t.length) for (let k = 2; k < o.length; k++) put3([o[0], o[k - 1], o[k]]); else { const m = middle(o); o.forEach((a, k) => put3([m, a, o[(k + 1) % o.length]])) } }
+    } }
   return { air, pos: new Float32Array(pos), idx: new Uint32Array(pos.length / 3).map((_, i) => i), own, kind: Uint8Array.from(kinds) }
 }
 const near = (p: readonly Pt[], x: number, z: number) => p.length === 4 && Math.hypot((p[0][0] + p[2][0]) / 2 - x, (p[0][1] + p[2][1]) / 2 - z) < 0.05

@@ -16,7 +16,7 @@ import { MeshBVH } from 'three-mesh-bvh'
 import * as P from '../../src/stone/world/plan.ts'
 import { landY } from './geometry.mjs'
 import { edges } from './kit/lip.mjs'
-import { brink, skinAt, wild } from './kit/skin.mjs'
+import { brink, fromWay, skinAt, wild } from './kit/skin.mjs'
 import { tubs } from './kit/tubs.mjs'
 import { smooth } from './kit/vec.mjs'
 
@@ -148,23 +148,23 @@ for (let k = 0, stones = 0, green = 0, straw = 0; k < 90000 && (stones < 620 || 
 // along the great cuts: what fell from their lips, shrubs in the cracks and grass
 for (const { pts } of edges()) for (const [x0, z0, a, b] of pts) { const q = rnd(), d = 0.35 + 2.6 * rnd() ** 1.4, x = x0 + a * d, z = z0 + b * d; if (P.underSky(x, z, 0.15) || q > 0.62) continue; const y = Math.min(skinAt(x, z), skinAt(x + 0.3, z), skinAt(x, z + 0.3), skinAt(x - 0.3, z)); if (Math.abs(skinAt(x + 0.5, z) - skinAt(x - 0.5, z)) + Math.abs(skinAt(x, z + 0.5) - skinAt(x, z - 0.5)) > 1.6) continue
   if (q < 0.2) { const s = 0.14 + 0.5 * rnd() ** 2.2; if (d > s * 1.1) put(rocks[Math.floor(q * 15)], 'out', x, y - 0.1 * s, z, s, undefined, (rnd() - 0.5) * 1.1) } else if (q < 0.3) put(q < 0.285 ? 'wild_rooibos_bush' : 'searsia_lucida', 'out', x, y - 0.04, z, 0.45 + 0.9 * rnd()); else put('tussock', 'out', x, y - 0.02, z, 0.6 + 0.8 * rnd()) }
-// what one looks down on from the terrace's low wall: every upright break of the mountain's skin within 42 m gets a face of real rock as high as it is, and at its foot lies what fell from it
-{ let own = 9241; const r = () => { own = (own * 16807) % 2147483647; return own / 2147483647 }, T = P.RIM, FAR = 42, e = 0.45, all = [], set = []
-  for (let x = T.x0 - FAR; x <= T.x1 + FAR; x += 0.5) for (let z = T.z0 - FAR; z <= T.z1 + FAR; z += 0.5) {
-    const d = Math.hypot(Math.max(T.x0 - x, x - T.x1, 0), Math.max(T.z0 - z, z - T.z1, 0)); if (d > FAR || d < 9 /* nearer than that a scan is coarser than the mountain's own stone */ || wild(x, z) < 0.5) continue
+// what one looks down on from the terrace's low wall, and what one walks by on the way in: every upright break of the mountain's skin within 42 m gets a face of real rock as high as it is, and at its foot lies what fell from it
+for (const [seed, FAR, NEAR, name] of [[9241, 42, 9, 'the terrace'], [6007, 34, 0.8, 'the way in']]) { let own = seed; const r = () => { own = (own * 16807) % 2147483647; return own / 2147483647 }, T = P.RIM, way = NEAR < 1, [x0, x1, z0, z1] = way ? [-46, 46, 66, 154] : [T.x0 - FAR, T.x1 + FAR, T.z0 - FAR, T.z1 + FAR], e = 0.45, all = [], set = [], trodden = (x, z, w) => way && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => P.floorsAt(x + a * w, z + b * w).some((y) => P.MUSEUM.walkable(x + a * w, z + b * w, y) && y < skinAt(x, z) + 3))
+  for (let x = x0; x <= x1; x += 0.5) for (let z = z0; z <= z1; z += 0.5) {
+    const d = way ? fromWay(x, z) : Math.hypot(Math.max(T.x0 - x, x - T.x1, 0), Math.max(T.z0 - z, z - T.z1, 0)); if (d > FAR || d < NEAR /* nearer to the terrace than that a scan is coarser than the mountain's own stone */ || wild(x, z) < 0.5) continue
     const a = (skinAt(x + e, z) - skinAt(x - e, z)) / (2 * e), b = (skinAt(x, z + e) - skinAt(x, z - e)) / (2 * e), s = Math.hypot(a, b); if (s < 0.9) continue
     const n = [-a / s, -b / s], lo = skinAt(x + n[0], z + n[1]), hi = skinAt(x - n[0] * 0.9, z - n[1] * 0.9); if (hi - lo > 0.75 + 0.75 * smooth(10, 30, d)) all.push({ x, z, n, lo, hi, d, size: Math.min(1.15, (hi - lo + 0.3) / 4.4) })
   }
   all.sort((p, q) => q.size / (1 + q.d / 30) - p.size / (1 + p.d / 30))
   for (const q of all) {
-    const s = q.size * (0.92 + 0.3 * r()), wide = 3.1 * s; if (set.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < (0.55 + 0.5 * smooth(8, 26, q.d)) * (wide + o.wide) + 0.15) || P.underSky(q.x, q.z, wide + 0.4)) continue; // never the same rock as the nearest two, and what is the same kind near by is turned or sized otherwise: the cliff has one front, a boulder may lie any way round
+    const s = q.size * (0.92 + 0.3 * r()), wide = 3.1 * s; if (set.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < (0.55 + 0.5 * smooth(8, 26, q.d)) * (wide + o.wide) + 0.15) || P.underSky(q.x, q.z, wide + 0.4) || trodden(q.x, q.z, wide + 0.5)) continue; // never the same rock as the nearest two, and what is the same kind near by is turned or sized otherwise: the cliff has one front, a boulder may lie any way round
     const by = set.map((o) => [Math.hypot(o.x - q.x, o.z - q.z), o]).sort((a, b) => a[0] - b[0]), kinds = [0, 1, 2, 3].filter((k) => !by.slice(0, 2).some(([d, o]) => d < 9 && o.kind === k)), kind = q.size > 0.75 && kinds.includes(0) ? 0 : kinds[Math.floor(r() * kinds.length)], face = Math.atan2(q.n[0], q.n[1])
     let turn = kind ? r() * 6.283 : face + 0.9 * (r() - 0.5); for (let k = 0; k < 12 && by.some(([d, o]) => d < 14 && o.kind === kind && Math.abs(Math.sin((o.turn - turn) / 2)) < 0.14 && Math.abs(o.s / s - 1) < 0.25); k++) turn = kind ? r() * 6.283 : face + 0.9 * (r() - 0.5)
     set.push({ ...q, wide, kind, turn, s }); if (kind) { const t = (s * 4.4) / [0, 1.0, 1.55, 1.9][kind]; put(rocks[kind - 1], 'out', q.x - q.n[0] * 0.45 * t, q.lo - 0.14 * t, q.z - q.n[1] * 0.45 * t, Math.min(t, 2.3), turn, 0.5 * (r() - 0.5)) }
     else put('namaqualand_cliff_01', 'out', q.x - q.n[0] * 0.15 * s, q.lo - 0.25 * s - 0.1, q.z - q.n[1] * 0.15 * s, s, turn, 0.24 * (r() - 0.5))
-    for (let k = 0, m = 1 + Math.floor((q.d < 14 ? 5 : q.d < 26 ? 2.5 : 1) * r()); k < m; k++) { const o = 0.75 + 0.6 * s + 1.3 * r() ** 1.6, t = (r() - 0.5) * wide * 1.6, x = q.x + q.n[0] * o - q.n[1] * t, z = q.z + q.n[1] * o + q.n[0] * t, g = 0.09 + 0.34 * r() ** 2.6 * (0.5 + s); if (P.underSky(x, z, 0.6) || wild(x, z) < 0.3) continue; put(rocks[Math.floor(r() * 3)], 'out', x, Math.min(skinAt(x, z), skinAt(x + 0.2, z), skinAt(x, z + 0.2), skinAt(x - 0.2, z), skinAt(x, z - 0.2)) - 0.1 * g, z, g, r() * 6.283, (r() - 0.5) * 1.1) }
+    for (let k = 0, m = 1 + Math.floor((q.d < 14 ? 5 : q.d < 26 ? 2.5 : 1) * r()); k < m; k++) { const o = 0.75 + 0.6 * s + 1.3 * r() ** 1.6, t = (r() - 0.5) * wide * 1.6, x = q.x + q.n[0] * o - q.n[1] * t, z = q.z + q.n[1] * o + q.n[0] * t, g = 0.09 + 0.34 * r() ** 2.6 * (0.5 + s); if (P.underSky(x, z, 0.6) || wild(x, z) < 0.3 || trodden(x, z, 0.4)) continue; put(rocks[Math.floor(r() * 3)], 'out', x, Math.min(skinAt(x, z), skinAt(x + 0.2, z), skinAt(x, z + 0.2), skinAt(x - 0.2, z), skinAt(x, z - 0.2)) - 0.1 * g, z, g, r() * 6.283, (r() - 0.5) * 1.1) }
   }
-  console.log('faces of rock round the terrace', set.length, [0, 1, 2, 3].map((k) => set.filter((o) => o.kind === k).length).join(' ')) }
+  console.log('faces of rock by', name, set.length, [0, 1, 2, 3].map((k) => set.filter((o) => o.kind === k).length).join(' ')) }
 // the flanks of the crag either side of the fall, seen from all over the stepwell: so steep that the skin hangs there like a curtain, and beds of real cliff stand out of it, one over another
 { let own = 3307; const r = () => { own = (own * 16807) % 2147483647; return own / 2147483647 }, F = P.FALL, e = 0.8, all = [], set = []
   for (let x = -78; x <= 78; x += 0.6) for (let z = F.z - 34; z <= F.z + 26; z += 0.6) {

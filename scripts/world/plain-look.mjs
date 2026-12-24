@@ -48,7 +48,7 @@ export const VIEWS = {
   'sanctum-way': { at: [0.5, 4.4, 344, 6, 0], lens: 82 },
   terrace: { at: [-9.9, 5.6, 18, 8, 7.3], lens: 72, people: [[-9.8, -3, 7.3]] },
   ring: { at: [...on(46.5, 197), 287, 1, 0], lens: 68, people: [[...on(47, 212), 0], [...on(46, 222), 0]] },
-  'upper-eye': { at: [...on(44.2, 66), 96, 8, P.RING.up], lens: 78, people: [] }, 'cleft-lip': { at: see([0.8, 127.8], [-1.9, 122.9], -3, 6.1), lens: 74, people: [] }, 'nave-eye': { at: [70, -18.4, 270, 14, 0], lens: 60, people: [] },
+  'upper-eye': { at: [...on(44.2, 66), 96, 8, P.RING.up], lens: 78, people: [] }, 'cleft-first': { at: see([0, 122], [P.cleftX(104), 104], 4, 5.9), lens: 70, people: [] }, 'cleft-lip': { at: see([0.8, 127.8], [-1.9, 122.9], -3, 6.1), lens: 74, people: [] }, 'nave-eye': { at: [70, -18.4, 270, 14, 0], lens: 60, people: [] },
   'upper-walk': { at: [...on(47.6, 238), 338, 0, P.RING.up], lens: 74, people: [[...on(47.2, 251), P.RING.up], [...on(44.5, 258), P.RING.up]] },
   'upper-bay': { at: [...on(48, 246), 48, -1, P.RING.up], lens: 74, people: [[...on(38.6, 258.75), P.RING.up], [...on(46, 262), P.RING.up]] },
   'upper-lord': { at: [...on(44.3, 187.5), 214, 6, P.RING.up], lens: 78, people: [[...on(47, 183), P.RING.up]] },

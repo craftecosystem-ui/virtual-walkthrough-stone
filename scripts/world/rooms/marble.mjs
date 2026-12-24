@@ -57,7 +57,7 @@ function bay(f, x, w, k, { tall = 5.75, slab = 1.15 } = {}) {
   const m = 0.284, t = Math.max(0.042, Math.min(0.0735, w / 2 - hw - 0.175 - m)), over_ = [x - hw + 0.06, y0 + tall + 0.5, x + hw - 0.06, y0 + tall + 0.82] // how far off the chain runs and how broad it is, and the flowers over the bay
   f.slabs(a, 0, b, 9.3, { holes: [q, high, over_, [q[0] - m - t, y0 + 0.02, q[0] - m, q[3] + m + t], [q[2] + m, y0 + 0.02, q[2] + m + t, q[3] + m + t], [q[0] - m, q[3] + m, q[2] + m, q[3] + m + t]], seed: k * 7, w: slab }); f.sweep([[a, 0], [b, 0]], PLINTH)
   const B = q[3] - (kind === 1 ? 0.16 : 0.1), arch = foiled({ x, w: 2 * hw - 0.02, y0, spring: B - hw * (kind === 1 ? 0.95 : 1.12), rise: hw * (kind === 1 ? 0.92 : 1.08), foils: [9, 5, 7][kind], deep: [0.075, 0.1, 0.09][kind], fine: 5 })
-  if (kind === 2) { f.sweep([[q[0], q[1]], [q[0], q[3]], [q[2], q[3]], [q[2], q[1]]], worn([[0, -deep - 0.02], [0, -0.0]], 0.01)) } else { f.spandrel(arch, q[0], q[2], q[3], { d: 0, spray: [hw, 1.6 * (hw / 1.42)] }); f.sweep(arch, worn([[0, -deep - 0.02], [0, -0.03], [0.018, 0.015], [0.045, 0.028], [0.07, 0.028], [0.09, 0.0]], 0.01)) }
+  if (kind === 2) { f.sweep([[q[0], q[1]], [q[0], q[3]], [q[2], q[3]], [q[2], q[1]]], worn([[0, -deep - 0.02], [0, -0.0]], 0.01)) } else { f.spandrel(arch, q[0], q[2], q[3], { d: 0, spray: [hw, 1.6 * (hw / 1.42)] }); f.sweep([[q[0], q[3]], [q[2], q[3]]], [[0, 0, 0.29, 0.96], [0.03, -0.009, 0.29, 0.96]], { step: Math.min(slab * 0.67, 0.9) }); f.sweep(arch, worn([[0, -deep - 0.02], [0, -0.03], [0.018, 0.015], [0.045, 0.028], [0.07, 0.028], [0.09, 0.0]], 0.01)) }
   sill(f, q[0], q[2], y0, deep + 0.02); sill(f, high[0], high[2], high[1], 0.21)
   const up = [x - hw + 0.06, x + hw - 0.06], rail = 2.02, lines = kind === 2 ? [] : [[up[0], 0, up[0] + 0.1695, 99], [up[1] - 0.1695, 0, up[1], 99], [up[0] + 0.1695, rail, up[1] - 0.1695, rail + 0.117]]
   f.slabs(q[0] - 0.01, q[1] - 0.01, q[2] + 0.01, q[3] + 0.01, { d: -deep, w: Math.min(slab, 0.95), h: 1.0, seed: k * 11 + 3, holes: lines })
@@ -75,7 +75,7 @@ function bay(f, x, w, k, { tall = 5.75, slab = 1.15 } = {}) {
   border(f, [[q[0] - m, y0 + 0.02], [q[0] - m, q[3] + m], [q[2] + m, q[3] + m], [q[2] + m, y0 + 0.02]], 'chain', { step: slab * 0.67, wide: t })
 }
 /** Coloured stones let in along a line, level with the marble round them (inlay.py): to the left hand of the path, `wide` metres broad. */
-function border(f, path, band, { d = 0, step = 0.9, shift = 0, wide = BAND[band][3] } = {}) { f.sweep(path, [[0, 0, 0, 1], [wide, 0, 0, 1]], { mat: inlay, d, step, cut: { band, from: 0, to: wide, shift: shift * (wide / BAND[band][3]) } }) }
+function border(f, path, band, { d = 0, step = 0.9, shift = 0, wide = BAND[band][3] } = {}) { for (const line of [[[-0.03, -0.009, -0.29, 0.96], [0, 0, -0.29, 0.96]], [[wide, 0, 0.29, 0.96], [wide + 0.03, -0.009, 0.29, 0.96]]]) f.sweep(path, line, { d, step }) /* it goes on a little under the slabs beside it: on a bent wall they are not bent at the same places */; f.sweep(path, [[0, 0, 0, 1], [wide, 0, 0, 1]], { mat: inlay, d, step, cut: { band, from: 0, to: wide, shift: shift * (wide / BAND[band][3]) } }) }
 /** Over a bay or a door: a ledge, and a row of small arches with screens or flowers in them. */
 function over(f, a, b, high, k, slab) {
   f.sweep([[a, TOP], [b, TOP]], LEDGE); const n = 3, W = (high[2] - high[0]) / n

@@ -4,13 +4,13 @@
  */
 import * as P from '../../../src/stone/world/plan.ts'
 import { outline } from '../../../src/stone/world/outline.ts'
-import { skinAt } from './skin.mjs'
+import { fromWay, skinAt } from './skin.mjs'
 import { land } from './stone.mjs'
 import { h2, noise, smooth } from './vec.mjs'
 
 const STEP = 0.42, H = P.mountainY, T = P.RIM
 /** Whether somebody walks close by an edge, and not deep under it. */
-const passed = (x, z) => { const y = H(x, z); for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) if (a * a + b * b < 26) for (const f of P.floorsAt(x + a, z + b)) if (Math.abs(f - y) < 6.5 && P.MUSEUM.walkable(x + a, z + b, f)) return true; return false }
+const passed = (x, z) => { if (z > 88 && fromWay(x, z) < 12) return true /* everybody comes in here, and looks up */; const y = H(x, z); for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) if (a * a + b * b < 26) for (const f of P.floorsAt(x + a, z + b)) if (Math.abs(f - y) < 6.5 && P.MUSEUM.walkable(x + a, z + b, f)) return true; return false }
 /** Lengths of edge under the open sky, point by point: [x, z, outward x, outward z, metres along]. Where two cuts run into one another there is none, nor on the cliff under the fall. */
 export function edges() {
   const outs = P.GREAT_CUTS.map((s) => outline(s)), runs = []
