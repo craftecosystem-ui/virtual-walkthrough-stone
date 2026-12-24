@@ -15,6 +15,13 @@ const own = (room) => [room, room === 'hall' ? 'pillars' : room + '+']
 export const around = (room) => new Set([room, ...(P.SEES[room] ?? [])].flatMap(own))
 /** One number for how light is worked out: the scripts, the lamps, the suns. */
 export const way = () => { const h = createHash('sha1'); for (const f of ['light.mjs', 'rays.mjs', 'charts.mjs']) h.update(fs.readFileSync(path.join(import.meta.dirname, f), 'utf8').replaceAll('\r\n', '\n')); return h.update(JSON.stringify([P.LAMPS, P.DIYAS, P.SUN_DAY, P.SUN_GOLD, P.NAVE_BEAM, P.WINDOW])).digest('hex').slice(0, 12) }
+/** Who lights what: every room alone, the heavy ones in slices, the longest first. most: minutes a machine may take; jobs: no more machines than that, and then the shortest time they can do it in. */
+export function split(plan, { most = 75, jobs = 0, least = 1 } = {}) {
+  const cut = (most) => plan.map((p) => Math.max(least, Math.ceil(p.own / Math.max(jobs ? 1 : 20, most - p.fixed)))); let limit = most
+  if (jobs) { limit = 18; while (limit < 170 && (cut(limit).reduce((a, b) => a + b, 0) > jobs || plan.some((p) => p.fixed + 1 > limit))) limit++ }
+  const ofs = cut(limit), parts = plan.map((p, i) => ({ ...p, of: ofs[i] })).sort((a, b) => b.own / b.of + b.fixed - a.own / a.of - a.fixed)
+  return { parts, points: parts.flatMap(({ k, of }) => Array.from({ length: of }, (_, q) => ({ room: k, slice: of > 1 ? `${q + 1}/${of}` : '' }))), joins: parts.filter((p) => p.of > 1).map((p) => p.k) }
+}
 /** Why a room must be lit again; nothing when it need not. `was`: the manifest that came with its light. */
 export function stale(room, was, now, made = way()) {
   if (!was?.rooms?.[room] || !was.stone || !was.light) return 'it has no light to keep'
@@ -27,7 +34,8 @@ export function stale(room, was, now, made = way()) {
   return ''
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [file, folder, plan] = process.argv.slice(2), now = JSON.parse(fs.readFileSync(file, 'utf8')), { points, joins } = JSON.parse(plan), kept = []
-  for (const room of new Set(points.map((p) => p.room))) { const f = path.join(folder, `part-${room}`, 'manifest.json'), why = fs.existsSync(f) ? stale(room, JSON.parse(fs.readFileSync(f, 'utf8')), now) : 'it was not lit before'; console.error(room.padEnd(10), why ? `anew: ${why}` : 'keeps its light'); if (!why) kept.push(room) }
-  console.log(JSON.stringify({ points: points.filter((p) => !kept.includes(p.room)), joins: joins.filter((r) => !kept.includes(r)), kept }))
+  const [file, folder, given] = process.argv.slice(2), now = JSON.parse(fs.readFileSync(file, 'utf8')), { plan } = JSON.parse(given), kept = []
+  for (const { k: room } of plan) { const f = path.join(folder, `part-${room}`, 'manifest.json'), why = fs.existsSync(f) ? stale(room, JSON.parse(fs.readFileSync(f, 'utf8')), now) : 'it was not lit before'; console.error(room.padEnd(10), why ? `anew: ${why}` : 'keeps its light'); if (!why) kept.push(room) }
+  // the machines are shared out anew among the rooms that are left
+  const { points, joins } = split(plan.filter((p) => !kept.includes(p.k)), { jobs: 40 }); console.log(JSON.stringify({ points, joins, kept }))
 }

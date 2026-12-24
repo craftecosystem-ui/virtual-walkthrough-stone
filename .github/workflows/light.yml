@@ -103,7 +103,7 @@ jobs:
     if: ${{ !contains(github.ref_name, 'only') && !contains(github.ref_name, 'again') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    outputs: { points: '${{ steps.sets.outputs.points }}', joins: '${{ steps.sets.outputs.joins }}' }
+    outputs: { points: '${{ steps.sets.outputs.points }}', joins: '${{ steps.sets.outputs.joins }}', plan: '${{ steps.sets.outputs.plan }}' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -113,8 +113,8 @@ jobs:
       - id: sets
         run: |
           rooms="$(${{ contains(github.ref_name, 'whole') || contains(github.ref_name, 'sizes') }} || tr '\n' ' ' < .github/light-rooms)"
-          plan="$(npx tsx scripts/world/light.mjs $rooms --plan 75 ${{ contains(github.ref_name, 'whole') && '--jobs 40' || '' }} ${{ contains(github.ref_name, 'halves') && '--least 2' || '' }} ${{ contains(github.ref_name, 'sizes') && '--rays 0' || contains(github.ref_name, 'draft') && '--rays 48' || '' }} | tail -1)"
-          echo "$plan"; echo "points=$(jq -c .points <<< "$plan")" >> "$GITHUB_OUTPUT"; echo "joins=$(jq -c .joins <<< "$plan")" >> "$GITHUB_OUTPUT"
+          plan="$(npx tsx scripts/world/light.mjs $rooms --plan 75 ${{ (contains(github.ref_name, 'whole') || contains(github.ref_name, 'round')) && '--jobs 40' || '' }} ${{ contains(github.ref_name, 'halves') && '--least 2' || '' }} ${{ contains(github.ref_name, 'sizes') && '--rays 0' || contains(github.ref_name, 'draft') && '--rays 48' || '' }} | tail -1)"
+          echo "$plan"; echo "points=$(jq -c .points <<< "$plan")" >> "$GITHUB_OUTPUT"; echo "joins=$(jq -c .joins <<< "$plan")" >> "$GITHUB_OUTPUT"; echo "plan=$(jq -c .plan <<< "$plan")" >> "$GITHUB_OUTPUT"
       # the sheets of carving that the stone is raised by: every machine lays the same stone, and none need draw them again
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: sheets, path: scripts/out/relief, retention-days: 7 }
@@ -139,7 +139,7 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: for r in $(cat .github/light-kept); do rm -rf new; gh run download "$r" -D new -p 'part-*'; mkdir -p had; for d in new/*; do rm -rf "had/$(basename "$d")"; mv "$d" had/; done; done
       - id: sets
-        env: { PLAN: '{"points":${{ needs.share.outputs.points }},"joins":${{ needs.share.outputs.joins }}}' }
+        env: { PLAN: '{"points":${{ needs.share.outputs.points }},"joins":${{ needs.share.outputs.joins }},"plan":${{ needs.share.outputs.plan }}}' }
         run: |
           if [ -d had ]; then PLAN="$(npx tsx scripts/world/kept.mjs corners/manifest.json had "$PLAN" | tail -1)"; fi; echo "$PLAN"
           for k in points joins kept; do echo "$k=$(jq -c ".$k // []" <<< "$PLAN")" >> "$GITHUB_OUTPUT"; done

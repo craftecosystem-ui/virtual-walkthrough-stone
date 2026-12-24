@@ -24,7 +24,7 @@ import * as THREE from 'three'
 import { MeshBVH, SAH } from 'three-mesh-bvh'
 import { blocks, coarseness, SKIN, skinned } from './kit/blocks.mjs'
 import { quick } from './kit/quick.mjs'
-import { around, way } from './kept.mjs'
+import { around, split, way } from './kept.mjs'
 import { rind } from './kit/skin.mjs'
 import { fine } from './pillar.mjs'
 import { aim, beneath, BULBS, bvhOf, frame, G, inWindow, jaliAt, mouths, skinOf, through, worth } from './rays.mjs'
@@ -103,14 +103,10 @@ if (!isMainThread) {
     console.log('in all   ' + sum.map(mb).join('')); console.log(`folder ${(sum[0] + sum[1] + sum[2]).toFixed(0)} MB. Over the net the stone is packed once more, to about half: ${(sum[0] + sum[1] + sum[2] * 0.52).toFixed(0)} MB for whoever walks through every room, ${(sum[1] + sum[2] * 0.52).toFixed(0)} on the lightest setting. On the graphics chip the maps take ${((sum[0] / 1.74) * 3 * 1.3125).toFixed(0)} MB, on the lightest ${((sum[0] / 1.74 / 4) * 3 * 1.25).toFixed(0)}`); { await MeshoptEncoder.ready; await MeshoptSimplifier.ready; const c = cast.terrain; console.log(`the mountain's skin: ${c.verts} corners, ${c.i.length / 3} faces`); for (const loose of [false, true]) for (const weight of [0.1, 0.03]) { const r = skinned(c, { weight, loose }); console.log(`  in ${r.cells.length} blocks, creases ${loose ? 'may close' : 'stay'}, facing counts ${weight}: ${coarseness(r, SKIN).join(', ')} faces at ${SKIN.join(', ')} m`) } }; process.exit(0)
   }
   if (argv.includes('--plan')) { // who bakes what: every room alone, the heavy ones in slices, none longer than so many minutes
-    const most = arg('--plan', 75), rooms = asked.length ? asked : ROOMS, points = [], joins = [], plan = []; let all = 0
+    const most = arg('--plan', 75), rooms = asked.length ? asked : ROOMS, plan = []; let all = 0
     for (const k of rooms) { const c = charted(cast[k], levels(k)), n = c.map.charts.reduce((n, [a, b]) => n + px(a) * px(b), 0) + repeatsOf(cast, k).reduce((n, r) => n + r.standing.length * px(r.chart.w) * px(r.chart.h), 0), own = (n / 1e6) * (COST[k] ?? 6) * (rays / 192), fixed = 10 + (c.i.length / 3e6) * 6; plan.push({ k, n, own, fixed }) }
-    // --jobs 40: no more machines than that, and the shortest time that they can do it in
-    const cut = (most) => plan.map((p) => Math.max(arg('--least', 1), Math.ceil(p.own / Math.max(jobs ? 1 : 20, most - p.fixed)))), jobs = arg('--jobs', 0); let limit = most; if (jobs) { limit = 12; while (limit < 170 && (cut(limit).reduce((a, b) => a + b, 0) > jobs || plan.some((p) => p.fixed + 1 > limit))) limit++ }
-    const ofs = cut(limit), order = plan.map((p, i) => ({ ...p, of: ofs[i] })).sort((a, b) => b.own / b.of + b.fixed - a.own / a.of - a.fixed)
-    for (const { k, n, own, fixed, of } of order) {
-      for (let q = 1; q <= of; q++) points.push({ room: k, slice: of > 1 ? `${q}/${of}` : '' }); if (of > 1) joins.push(k); all += own + fixed * of; console.error(`${k.padEnd(9)} ${(n / 1e6).toFixed(2).padStart(6)} million points, ${own.toFixed(0).padStart(4)} min of looking round, ${of} slice${of > 1 ? 's' : ''} of ${(own / of + fixed).toFixed(0)} min`) }
-    console.error(`${points.length} machines, ${(all / 60).toFixed(1)} hours in all`); console.log(JSON.stringify({ points, joins })); process.exit(0)
+    const { points, joins, parts } = split(plan, { most, jobs: arg('--jobs', 0), least: arg('--least', 1) }); for (const { k, n, own, fixed, of } of parts) { all += own + fixed * of; console.error(`${k.padEnd(9)} ${(n / 1e6).toFixed(2).padStart(6)} million points, ${own.toFixed(0).padStart(4)} min of looking round, ${of} slice${of > 1 ? 's' : ''} of ${(own / of + fixed).toFixed(0)} min`) }
+    console.error(`${points.length} machines, ${(all / 60).toFixed(1)} hours in all`); console.log(JSON.stringify({ points, joins, plan: plan.map(({ k, own, fixed }) => ({ k, own: +own.toFixed(2), fixed: +fixed.toFixed(2) })) })); process.exit(0)
   }
   for (const k of asked) if (!ROOMS.includes(k)) throw new Error(`the plan has no ${k}`)
   if (!asked.length) throw new Error('which room?')
