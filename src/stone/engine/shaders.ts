@@ -15,6 +15,10 @@ const axes = (w: 'bazaar' | 'workshop') => { const c = inWing(w, 0), a = inWing(
 /** The middle of the round hall, and the way out through the two screens of one quarter of it. */
 const HC = `vec2(${HALL.c.map(f).join()})`, SCREENS = JALIS.filter((j) => j.out[0] > 0 && j.out[1] > 0).map((j) => `vec2(${j.out.map(f).join()})`).join()
 const BAY = (FRIEZE.a1 - FRIEZE.a0) / FRIEZE.bays, CHORD = Math.cos((BAY * Math.PI) / 360)
+/** Where the White Gallery is, as the shader reckons it (and tests/unit/stone-outline.test.ts over every floor): the ring's piece as far as the passages out of it, but not beyond the inner door, where the Bazaar begins, and the round under the dome. */
+const [GU, GV, GM, GN] = [SIDE.bazaar, MARBLE.a1].flatMap((a) => [Math.sin((a * Math.PI) / 180), -Math.cos((a * Math.PI) / 180)]), R0 = `length(vec2(w.x-(${f(C1[0])}),w.z-(${f(C1[1])})))`
+export const IN_NAVE = `w.x>${f(WINDOW.x + 1.5)}&&w.x<${f(NAVE.x1 + 3)}&&abs(w.z-(${f(NAVE.zc)}))<${f(NAVE.half + 2.6)}&&w.y<14.5`
+export const GALLERY = `(1.-smoothstep(17.,19.,w.y))*max(smoothstep(${f(MARBLE.r0 - 1.6)},${f(MARBLE.r0 - 0.4)},${R0})*(1.-smoothstep(${f(MARBLE.r1 + 0.4)},${f(MARBLE.r1 + 1.6)},${R0}))*smoothstep(11.5,14.2,(w.z-(${f(C1[1])}))*(${f(GU)})-(w.x-(${f(C1[0])}))*(${f(GV)}))*(1.-smoothstep(3.,8.,(w.x-(${f(C1[0])}))*(${f(-GN)})+(w.z-(${f(C1[1])}))*(${f(GM)})))*step(w.x,${f(MARBLE.x0 + 14)}),1.-smoothstep(${f(MARBLE.domeR + 0.6)},${f(MARBLE.domeR + 1.8)},length(vec2(w.x-(${f(MARBLE.domeX)}),w.z-(${f(MARBLE.domeZ)})))))`
 export const HEAD = `precision highp float;precision highp int;precision highp sampler2DArray;precision highp sampler2DShadow;\n#define LITE 1\n#define PHOTO 0\n#define MAPPED 0\n#define SHEETS 0\n`
 
 /** Light shared by stone, sculpture and water. uW = weights of day, evening, night (they sum to 1). */
@@ -59,9 +63,9 @@ float s=soft(m,p);return s>0.?s*gather(w,l):0.;}
 /** Evening light through the nave's horseshoe window, worked out exactly rather than from a map. */
 float naveBeam(vec3 w){if(w.x<${f(WINDOW.x + 1)})return 0.;vec2 a=w.yz+BEAM.yz*(${f(WINDOW.x)}-w.x)/BEAM.x,b=w.yz+BEAM.yz*(${f(NAVE.x0)}-w.x)/BEAM.x,c=vec2(${f(WINDOW.y)},${f(WINDOW.z)});float q=max(length(a-c),w.x>${f(NAVE.x0)}?length(b-c):0.);float s=smoothstep(${f(WINDOW.r + 1.3)},${f(WINDOW.r * 0.1)},q);return .13*s*s;}
 /** In the nave and its window: there the evening comes in by that alone. */
-bool inNave(vec3 w){return w.x>${f(WINDOW.x + 1.5)}&&w.x<${f(NAVE.x1 + 3)}&&abs(w.z-(${f(NAVE.zc)}))<${f(NAVE.half + 2.6)}&&w.y<14.5;}
-/** In the White Gallery and under its dome. */
-bool inMarble(vec3 w){float r=length(w.xz-vec2(${C1.map(f).join()}));return w.x<${f(MARBLE.x0 + 14)}&&w.y<19.&&(r>${f(MARBLE.r0 - 0.4)}&&r<${f(MARBLE.r1 + 0.4)}&&abs(w.z-(${f(MARBLE.zc)}))<${f(MARBLE.half + 9)}||length(w.xz-vec2(${f(MARBLE.domeX)},${f(MARBLE.domeZ)}))<${f(MARBLE.domeR + 0.6)});}
+bool inNave(vec3 w){return ${IN_NAVE};}
+/** How far one is in the White Gallery and under its dome: 1 inside, 0 in every other room, running out in the doorways between. */
+float gallery(vec3 w){return ${GALLERY};}
 /** Daylight through the hall's carved screens: the lattice itself is the mask, softer the further it has fallen. Each quarter of the hall has two, and the light of one never crosses into the next quarter. */
 const vec2 OUT[2]=vec2[2](${SCREENS});
 float jali(vec3 w,out vec3 l){l=vec3(0.,1.,0.);vec2 p=w.xz-${HC};if(w.y>${f(JALI.y1 + 0.2)}||dot(p,p)>${f((HALL.r + 0.4) ** 2)}||dot(p,p)<${f((HALL.r - 14.5) ** 2)})return 0.;vec2 g=vec2(p.x<0.?-1.:1.,p.y<0.?-1.:1.),q=p*g;float all=0.;vec3 m=vec3(0.);
@@ -338,7 +342,7 @@ ivec2 rtP=ivec2(gl_FragCoord.xy);vec3 rtR=texelFetch(uRtR,rtP,0).rgb;float rtS=t
 #endif
 E*=leanA;vec4 L2=L;float lamp=M==11?0.:pL.w*pL.w*1.6;
 // white walls hand the light on until every corner has the same: by night, when nothing but the lamps is left, the eye sees them warm near the flames and dusk between
-float late=uW.z+.5*uW.y;if(late>.01&&inMarble(vW)){lampF=mix(lampF,uLampCol,.75*late);lamp*=mix(1.,clamp(pow(lamp/.2,1.1),.2,1.3),late);}E+=lamp*leanL*lampF*mix(vec3(1.),T,.25);
+float late=uW.z+.5*uW.y;if(late>.01){float inG=late*gallery(vW);if(inG>0.){lampF=mix(lampF,uLampCol,.75*inG);lamp*=mix(1.,clamp(pow(lamp/.2,1.1),.2,1.3),inG);}}E+=lamp*leanL*lampF*mix(vec3(1.),T,.25);
 vec3 col=A*E*mao*(M==11?1.:mix(mapped?1.:mix(.82,1.,pAO),1.,rimK));vec3 sp=vec3(0.);
 if(M==11){col+=A*(uSunCol*L2.y*0.+uSunCol*pL.y*max(dot(N,SUN_D),0.)+uGoldCol*pL.z*max(dot(N,SUN_G),0.))*mao;}
 else{
