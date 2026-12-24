@@ -3,6 +3,8 @@ import fs from 'node:fs'
 import { test } from 'node:test'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 // @ts-expect-error a script without types
+import { twice } from '../../scripts/world/kit/twice.mjs'
+// @ts-expect-error a script without types
 import { opened } from '../../scripts/world/patches.mjs'
 // @ts-expect-error a script without types
 import { named, plucked, SURPLUS } from '../../scripts/world/pluck.mjs'
@@ -23,4 +25,12 @@ test('round the stone flower only the spikes are surplus, not the marble ring, i
 test('a face named corner by corner is found in any order and a centimetre off, and none beside it', () => {
   const is = named([[0, 0, 0, 1, 0, 0, 0, 1, 0]]) as (q: P3[]) => boolean
   assert.ok(is([[0, 1.005, 0], [0.004, 0, 0], [1, 0, 0.006]])); assert.ok(!is([[0, 1.03, 0], [0, 0, 0], [1, 0, 0]])); assert.ok(!is([[0, 0, 0], [0, 0, 0], [1, 0, 0]]))
+})
+test('a second face that lies in the plane of built stone goes; one safely behind it, the mountain\'s own and the front stay', () => {
+  const pos: number[] = [], mat: number[] = [], list: number[] = [], face = (x: number, d: number, stone: number, back: boolean) => { const v = mat.length; for (const [y, z] of [[0, 0], [0, 0.2], [0.06, 0]]) { pos.push(x + d, y, z); mat.push(stone) } list.push(...(back ? [v, v + 2, v + 1] : [v, v + 1, v + 2])); return list.length - 3 }
+  // y to z to x: the front looks to -x, so further on in x is behind it
+  const front = face(0, 0, 1, false), flat = face(0, 0, 10, true), far = face(1, 0, 1, false), behind = face(1, 0.006, 10, true), rock = face(2, 0, 10, false), own = face(2, 0, 10, true), alone = face(3, 0, 10, true)
+  const go = twice({ pos: Float32Array.from(pos), lists: [Uint32Array.from(list), Uint32Array.from(list)], stone: (v: number) => mat[v] }) as (k: number, t: number) => boolean
+  assert.deepEqual([front, flat, far, behind, rock, own, alone].map((t) => go(0, t)), [false, true, false, false, false, false, false])
+  assert.deepEqual([front, flat, far, behind, rock, own, alone].map((t) => go(1, t)), [false, true, false, true, false, false, false]) // the coarser lists have moved their fronts: there none of them is safe
 })

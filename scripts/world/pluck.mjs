@@ -7,6 +7,7 @@ import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { glbOf, pad, X } from './corners.mjs'
 import { opened } from './patches.mjs'
 import { MAT } from './kit/stone.mjs'
+import { twice } from './kit/twice.mjs'
 
 /** Faces named corner by corner: a list of rows, each three corners in metres; each corner may lie 1.2 cm off, in any order. */
 export const named = (rows) => {
@@ -25,6 +26,8 @@ export const SURPLUS = [
   { chunk: 'lotus', what: 'spikes round the stone flower', most: 288, is: (q, stone) => stone !== MAT.marble && stone !== MAT.limestone && stone !== MAT.granite && q.every(([x, , z]) => Math.abs(Math.hypot(x + 79.5, z - 16.4) - 1.15) < 0.06) && q.some(([, y]) => y > -0.02) && q.some(([, y]) => y < -0.02) },
   // the halves of the plan's tiles at the pool's shelf, whose tips reached over the carved one by a hand's breadth, under water
   { chunk: 'stepwell', what: "teeth at the pool's shelf", most: 192, exactly: 192, is: named(JSON.parse(fs.readFileSync(new URL('./teeth-stepwell.json', import.meta.url), 'utf8'))) },
+  // second faces the mountain got against dark backs, on built stone, pressed into the plane of their fronts: dark rags under the edge of the terrace's bench, the kiosk's and the pavement's
+  { chunk: 'terrain', what: 'second faces on built stone of the terrace', most: 450, find: twice },
 ]
 const KIND = { 5120: ['getInt8', 1], 5122: ['getInt16', 2], 5126: ['getFloat32', 4] }
 /**
