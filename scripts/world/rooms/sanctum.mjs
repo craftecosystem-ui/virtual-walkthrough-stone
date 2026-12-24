@@ -16,7 +16,7 @@ import { turningStair } from '../kit/turn.mjs'
 import { hash, noise, smooth } from '../kit/vec.mjs'
 import { proud } from '../pillar.mjs'
 
-const M = P.MONO, A = M.cella, H = M.cellaH, Z0 = M.z - A, Z1 = M.z + A, W = M.doorW, T = M.doorH, FRONT = M.z + M.half * 0.965, mat = basalt, STAIR = [0.75, 2.60714]
+const M = P.MONO, A = M.cella, H = M.cellaH, Z0 = M.z - A, Z1 = M.z + A, W = M.doorW, T = M.doorH, FRONT = M.z + M.half * 0.965, mat = basalt, STAIR = [0.75, 2.60714], LEFT = [0, 0, 0.5, 1], RIGHT = [0.5, 0, 1, 1]
 const box = (x, z, a, b = a) => [[x - a, z - b], [x + a, z - b], [x + a, z + b], [x - a, z + b]]
 
 export function carve(Z) {
@@ -34,14 +34,14 @@ export function carve(Z) {
   /* ---- a lord on either side between two fields of creepers */
   for (const [f, who, k] of [[west, 'half', 0], [east, 'harihara', 1]]) {
     shrineNiche(c, f, A, 1.46, 1.16, who, { deep: 0.5, seed: 210 + k, frame: 1, fine: 0.013, error: 0.0022, mat })
-    for (const s of [-1, 1]) { pilaster(c, f, A + s * 1.22, 0, 5.34, 0.34, 0.12, { kind: 1, seed: 220 + k * 4 + s, mat }); relief(c, f, A + s * 2.14, 1.42, 0.8, 2.4, 27, { part: (s > 0) === !k ? [0, 0.03, 0.714, 0.97] : [0.286, 0.03, 1, 0.97] }) }
+    for (const s of [-1, 1]) { pilaster(c, f, A + s * 1.22, 0, 5.34, 0.34, 0.12, { kind: 1, seed: 220 + k * 4 + s, mat }); relief(c, f, A + s * 2.14, 1.42, 0.8, 2.4, 70 + k, { part: s < 0 ? LEFT : RIGHT, out: 0.066, fine: 0.011 }) }
   }
   /* ---- behind the altar the small door to the stair, a short post on a corbel on either side of it, and on their beam half an open lotus among flames: from the way in it stands round her head */
   frame(c, north, A, STAIR[0], STAIR[1], 1, 41, 0.028); torana(c, north, A, STAIR[1] + 0.53, { mat }); for (const s of [-1, 1]) { const q = A + s * 1.17; pilaster(c, north, q, 1.98, 2.8, 0.24, 0.1, { kind: 1, seed: 44 + s, mat }); run(c, north.round(q - 0.15, q + 0.15, 0), worn([[0, 1.8], [0.05, 1.82], [0.09, 1.86], [0.12, 1.92], [0.17, 1.94], [0.17, 1.99], [0, 2]], 0.01, 2), { ...o, step: 0.05, ends: false }) }
   for (const [s, who] of [[-1, 'ganesha-h'], [1, 'teacher']]) shrineNiche(c, north, A + s * 2.12, 2.42, 0.82, who, { deep: 0.36, seed: 230 + s, frame: s < 0 ? 0 : 2, fine: 0.012, error: 0.002, mat })
   hollow(c, north, A - 2.12, 1.36)
   /* ---- the way out, seen from within */
-  frame(c, south, A, W, T, 2, 42); for (const s of [-1, 1]) relief(c, south, A + s * 2.3, 1.9, 0.62, 2.4, 27, { part: s < 0 ? [0, 0.97, 0.553, 0.03] : [0.447, 0.97, 1, 0.03] })
+  frame(c, south, A, W, T, 2, 42); for (const s of [-1, 1]) relief(c, south, A + s * 2.27, 1.9, 0.8, 2.4, s < 0 ? 70 : 71, { part: s < 0 ? [1, 0, 0.5, 1] : [0.5, 0, 0, 1], out: 0.066, fine: 0.011 })
   for (const [i, f] of [north, east, south, west].entries()) { for (const s of [-1, 1]) pilaster(c, f, A + s * (A - 0.5), 0, 5.34, 0.44, 0.16, { kind: 2, seed: 240 + i * 2 + s, mat }); f.wall(c, 0, 5.4, mat, { step: 2, head: 6.4 }) }
   ceiling(c); passage(c); for (const l of P.lampsIn('sanctum')) if (l.ledge) bowl(c, [l.p[0], l.ledge, l.p[2]], mat); else lamp(c, l)
   offering(c); for (const b of P.ALTAR_BOWLS) bowl(c, b, b[1] > 1 ? mat : gold)
