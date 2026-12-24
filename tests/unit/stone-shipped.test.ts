@@ -17,13 +17,13 @@ import { CARVED } from './stone'
 
 const W = 'public/world/', skip = !CARVED && process.env.GITHUB_REF !== 'refs/heads/main' && process.env.GITHUB_BASE_REF !== 'main' && 'a new plan waits for its light'
 const bytes = (f: string) => { const b = fs.readFileSync(W + f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer }
-interface Man { stone?: Record<string, string>; chunks: Record<string, { file: string; corners?: string }>; rooms?: Record<string, { files: { file: string }[] }> }
+interface Man { sight?: boolean; stone?: Record<string, string>; chunks: Record<string, { file: string; corners?: string }>; rooms?: Record<string, { files: { file: string }[] }> }
 const man = () => JSON.parse(fs.readFileSync(W + 'manifest.json', 'utf8')) as Man
 
 test('walls, light, floor and the table of what is seen are of one stone', { skip }, async () => {
   const m = man(), raw = zlib.gunzipSync(new Uint8Array(bytes('touch.bin'))), head = JSON.parse(raw.subarray(4, 4 + raw.readUInt32LE(0)).toString()) as { stone?: string }
   assert.ok(m.stone, 'manifest.json does not say of which stone the light is'); assert.equal(head.stone, nameOf(m.stone), 'touch.bin is of another stone than the light: npx tsx scripts/world/collide.mjs')
-  assert.equal((await sightOf(bytes('sight.bin'))).stone, stoneName(m.chunks), 'sight.bin is of another stone: npx tsx scripts/world/sight.mjs')
+  assert.equal((await sightOf(bytes('sight.bin'))).stone, stoneName(m), 'sight.bin is of another stone: scripts/look/sees.mjs'); assert.ok(m.sight, 'manifest.json does not name sight.bin, so nobody would fetch it')
   const all = [...Object.values(m.chunks).flatMap((c) => [c.file, c.corners ?? c.file]), ...Object.values(m.rooms ?? {}).flatMap((r) => r.files.map((f) => f.file))]; assert.deepEqual(all.filter((f) => !fs.existsSync(W + f)), [])
   assert.deepEqual(P.ZONES.filter((z) => z.id !== 'rim' && !m.rooms?.[z.id]).map((z) => z.id), [], 'rooms without light')
 })
