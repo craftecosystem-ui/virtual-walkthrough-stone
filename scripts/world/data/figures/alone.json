@@ -1,9 +1,9 @@
 {
- "queen": { "sheet": 41, "from": 0, "to": 1.04, "tall": 1.28 },
- "jug": { "sheet": 41, "from": 1.2, "to": 2, "tall": 1.7 },
- "mother": { "sheet": 41, "from": 2.1, "to": 3.1, "tall": 1.7 },
- "drinker": { "sheet": 42, "from": 0, "to": 0.74, "tall": 1.62 },
- "bearer": { "sheet": 42, "from": 0.74, "to": 1.64, "tall": 1.62 },
- "drum": { "sheet": 42, "from": 1.64, "to": 2.38, "tall": 1.62 },
- "bowl": { "sheet": 42, "from": 2.38, "to": 3.2, "tall": 1.62 }
+ "queen": { "sheet": 63, "from": 0, "to": 1.04, "tall": 1.28 },
+ "jug": { "sheet": 63, "from": 1.2, "to": 2, "tall": 1.7 },
+ "mother": { "sheet": 63, "from": 2.1, "to": 3.1, "tall": 1.7 },
+ "drinker": { "sheet": 64, "from": 0, "to": 0.74, "tall": 1.62 },
+ "bearer": { "sheet": 64, "from": 0.74, "to": 1.64, "tall": 1.62 },
+ "drum": { "sheet": 64, "from": 1.64, "to": 2.38, "tall": 1.62 },
+ "bowl": { "sheet": 64, "from": 2.38, "to": 3.2, "tall": 1.62 }
 }

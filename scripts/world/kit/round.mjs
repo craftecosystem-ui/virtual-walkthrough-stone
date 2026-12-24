@@ -10,7 +10,7 @@ const DEEP = 0.4, N = 512, read = new Map(), lerp = (a, b, t) => a + (b - a) * t
 /** Where the sheets of heads hold their faces: four on each, two beside each other, under a strip of bare stone that grows darker to the right (figures.py). */
 const RAMP = 34, ROW = (1024 - RAMP) / 2, FACE = { w: 1.5, h: 1 }
 export const DARK = (sky) => [Math.min(0.985, Math.max(0.015, (1 - sky) / 0.97)), 1 - 14 / 1024]
-export const headFace = (q) => { const k = [38, 39, 40, 45][q >> 2], c = q % 2, r = (q % 4) >> 1; return { k, u0: c / 2, v0: 1 - (RAMP + (r + 1) * ROW) / 1024, ...FACE } }
+export const headFace = (q) => { const k = [60, 61, 62, 45][q >> 2], c = q % 2, r = (q % 4) >> 1; return { k, u0: c / 2, v0: 1 - (RAMP + (r + 1) * ROW) / 1024, ...FACE } }
 function heights(k) {
   if (!read.has(k)) { const f = path.join(RELIEFS, `relief-${k}.u16`); if (!fs.existsSync(f)) drawn([k]); const here = fs.existsSync(f); if (!here && !globalThis.BARE_STONE) throw new Error(`sheet ${k} of the figures is missing`); read.set(k, here ? new Uint16Array(new Uint8Array(fs.readFileSync(f)).buffer) : null) }
   return read.get(k)
@@ -59,7 +59,9 @@ export function figures({ k, u0, v0, w, h }, step, { under = 0.045, sink = 0.012
       let thick = 0.008; while (thick < round * 2 && spot(M, x + gx * thick, y + gy * thick) > 0.5) thick += 0.004
       return [v, [gx, gy, thick / 2]]
     })), Math.max(3, Math.round((0.03 / step) ** 2)))
-    const n = front.map(([x, y]) => { const e = 0.005, a = (top(x + e, y) - top(x - e, y)) / (2 * e), b = (top(x, y + e) - top(x, y - e)) / (2 * e), l = Math.hypot(a, b, 1); return [-a / l, -b / l, 1 / l] }), ring = [], tris = [], first = new Map(), R = 5
+    const n = front.map(([x, y]) => { const e = 0.005, a = (top(x + e, y) - top(x - e, y)) / (2 * e), b = (top(x, y + e) - top(x, y - e)) / (2 * e), l = Math.hypot(a, b, 1); 
+      // towards the outline a point faces ever more outward, over about 2 cm: were it left to the last row of triangles, that row would show
+      const h = 0.012, gx = (spot(wide, x + h, y) - spot(wide, x - h, y)) / (2 * h), gy = (spot(wide, x, y + h) - spot(wide, x, y - h)) / (2 * h), g = Math.hypot(gx, gy), w = Math.min(1, (g * 0.022) / 0.38) ** 3, m = [(-a / l) * (1 - w) - (gx / (g || 1)) * w, (-b / l) * (1 - w) - (gy / (g || 1)) * w, (1 - w) / l + w * 0.12], q = Math.hypot(...m); return m.map((o) => o / q) }), ring = [], tris = [], first = new Map(), R = 5
     const rib = (v) => {
       if (first.has(v)) return first.get(v); const [x, y, z] = front[v], [ax, ay, r] = way.get(v), l = Math.max(0.3, Math.hypot(ax, ay)), gx = ax / l, gy = ay / l
       const down = Math.min(r, (z + sink) * 0.6), wild = 1 + 0.12 * rough(x, y), P = [[0, z], [r * 0.13, z - down * 0.5], [r * 0.42, z - down * 0.87], [r * 0.74, z - down], [r * 0.62 * wild, -sink]], b = ring.length

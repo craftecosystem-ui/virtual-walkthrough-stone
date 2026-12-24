@@ -1,6 +1,6 @@
 """
 Figures cut free of the scans in the collection: couples and riders for the pillar heads of the Nave, single figures for its niches, the chief persons of its stories.
-  python scripts/world/figures.py <out folder> [points to a side, always 1024] [only these, 38,39]     draws the sheets from data/figures/*.png
+  python scripts/world/figures.py <out folder> [points to a side, always 1024] [only these, 60,61]     draws the sheets from data/figures/*.png
   python scripts/world/figures.py --take <depth folder> [only these names]                              cuts the figures out of reliefs.mjs's depths
 Writes relief-<k>.png as relief.py does (which way the stone leans, how proud it stands, how much sky a hollow sees), and relief-<k>.u16 with heights from nought to DEEP metres:
 nought is the ground, and every figure stands well before it. kit/round.mjs makes of that a body with an edge that goes back under itself. The forms are the scans' own (CC BY 4.0 and
@@ -95,13 +95,14 @@ def alone(k):
         if o['sheet'] != k: continue
         z, m = body(name, o['tall'], mx, my, edge=.12, deep=.27, reach=.085); h, w = z.shape; a, b = o['from'] / mx + 3, o['to'] / mx - 3; assert w <= b - a, name; l = int(round(np.clip((a + b) / 2 - np.average(np.arange(w), weights=m.sum(0)), a, b - w))); H[N - h:, l:l + w] = np.where(m, z, 0); M[N - h:, l:l + w] = m   # its weight over the middle
     return W, T, H, M
-SHEETS = {38: lambda: heads(0), 39: lambda: heads(4), 40: lambda: heads(8), 45: lambda: heads(12), 41: lambda: alone(41), 42: lambda: alone(42)}
+SHEETS = {60: lambda: heads(0), 61: lambda: heads(4), 62: lambda: heads(8), 45: lambda: heads(12), 63: lambda: alone(63), 64: lambda: alone(64)}
+CHANCE = {60: 38, 61: 39, 62: 40, 63: 41, 64: 42} # the numbers these sheets had first: their wear goes by them, so that it stays as it was
 # how far the round form and the fine cutting are told apart on these sheets, in metres: the form is the net's (kit/round.mjs), the sheet holds only what is finer; then how wide the wear is, and the least and the most of it
-SOFT = {38: (.010, .004, .05, .3), 39: (.010, .004, .05, .3), 40: (.010, .004, .05, .3), 45: (.010, .004, .05, .3), 41: (.010, .003, .0, .2), 42: (.010, .003, .0, .2)}
+SOFT = {60: (.010, .004, .05, .3), 61: (.010, .004, .05, .3), 62: (.010, .004, .05, .3), 45: (.010, .004, .05, .3), 63: (.010, .003, .0, .2), 64: (.010, .003, .0, .2)}
 def sheet(k, out):
     W, T, H, M = SHEETS[k](); mx, my = W / N, T / N; blur = lambda a, m: nd.gaussian_filter(a, (m / my, m / mx), mode='nearest')
     # worn, but not smooth: what stands foremost has been rubbed, the ground was left from the point
-    i = nd.distance_transform_edt(~M, return_distances=False, return_indices=True); full = H[tuple(i)]; soft, rub, w0, w1 = SOFT.get(k, (0, .007, .15, .7)); old = blur(full, rub); w = w0 + (w1 - w0) * ss(.5, .75, noise(5, 300 + k)); full = full * (1 - w) + old * w; full += (noise(90, 310 + k, 3) - .5) * .0022; ground = (noise(40, 320 + k) - .5) * .012 + (noise(9, 330 + k) - .5) * .02
+    i = nd.distance_transform_edt(~M, return_distances=False, return_indices=True); full = H[tuple(i)]; c = CHANCE.get(k, k); soft, rub, w0, w1 = SOFT.get(k, (0, .007, .15, .7)); old = blur(full, rub); w = w0 + (w1 - w0) * ss(.5, .75, noise(5, 300 + c)); full = full * (1 - w) + old * w; full += (noise(90, 310 + c, 3) - .5) * .0022; ground = (noise(40, 320 + c) - .5) * .012 + (noise(9, 330 + c) - .5) * .02
     def lean(a): gx = np.gradient(a, axis=1) / mx; gy = -np.gradient(a, axis=0) / my; return gx, gy
     (ax, ay), (bx, by) = lean(full), lean(ground)
     if soft: part = blur(M.astype('float32'), soft); (cx, cy) = lean(np.where(part > .02, blur(np.where(M, full, 0), soft) / np.maximum(part, .02), 0)); c = 1 / (1 + cx * cx + cy * cy); near = ss(0, .006, nd.distance_transform_edt(M, sampling=(my, mx))); ax, ay = (ax - cx) * c * near, (ay - cy) * c * near

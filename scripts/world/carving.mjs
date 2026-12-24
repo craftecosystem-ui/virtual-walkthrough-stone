@@ -27,7 +27,8 @@ async function write() {
   // the sheets of figures.py: sixteen faces of the pillar heads, four to a sheet, and the single figures of the niches
   const FREE = Object.fromEntries([...read('figures.py').matchAll(CUT_FREE)].map((m) => [m[1], m[2]])), HEADS = read('figures.py').match(/^FACES = \[([\s\S]*?)^\]/m)[1].match(/\[\('.*?\)\]/g).map((l) => [...l.matchAll(/\('([\w-]+)'/g)].map((m) => m[1]))
   const ALONE = Object.entries(JSON.parse(read('data/figures/alone.json')))
-  const free = (k, u, w) => k === 41 || k === 42 ? ALONE.filter(([, o]) => o.sheet === k && u * 3.2 >= o.from && u * 3.2 <= o.to).map(([n]) => n) : HEADS[[38, 39, 40, 45].indexOf(k) * 4 + Math.min(1, Math.floor(((1 - w) * 1024 - 34) / 495)) * 2 + (u < 0.5 ? 0 : 1)] ?? []
+  const ALIVE = new Set([45, 60, 61, 62, 63, 64]) // the sheets of figures.py
+  const free = (k, u, w) => k === 63 || k === 64 ? ALONE.filter(([, o]) => o.sheet === k && u * 3.2 >= o.from && u * 3.2 <= o.to).map(([n]) => n) : HEADS[[60, 61, 62, 45].indexOf(k) * 4 + Math.min(1, Math.floor(((1 - w) * 1024 - 34) / 495)) * 2 + (u < 0.5 ? 0 : 1)] ?? []
   const put = (work, name, room) => {
     const s = SOURCES[work] ?? (OURS[work] && { title: OURS[work].title, author: 'The workshop', license: 'Workshop' }); if (!s) throw new Error(`no source for ${work}`); if (!/^(CC(0| BY 4\.0)|Workshop)$/.test(s.license)) throw new Error(`${work}: ${s.license}`)
     const o = (out[work] ??= { title: s.title, author: s.author, license: s.license, ...(s.url ? { url: s.url } : {}), pieces: [], rooms: [] }); if (!o.pieces.includes(name)) o.pieces.push(name); if (!o.rooms.includes(room)) o.rooms.push(room)
@@ -36,8 +37,8 @@ async function write() {
   const look = (c, room, O = c.map.orn, W = 4, of = c.map.of.length) => {
     const seen = new Set()
     for (let t = 0; t < c.i.length; t += 3) {
-      const v = c.i[t]; if (v >= of) continue; const k = O[v * W + 2]; if (k < 8 || (k > 27 && (k < 38 || (k > 42 && k !== 45)))) continue; let u = 0, w = 0; for (const e of [0, 1, 2]) { u += O[c.i[t + e] * W] / 3; w += O[c.i[t + e] * W + 1] / 3 } u -= Math.floor(u)
-      if (k >= 38) { for (const n of free(k, u, w)) seen.add(`${FREE[n]}|figure ${n}`); continue }
+      const v = c.i[t]; if (v >= of) continue; const k = O[v * W + 2]; if (k < 8 || (k > 27 && !ALIVE.has(k))) continue; let u = 0, w = 0; for (const e of [0, 1, 2]) { u += O[c.i[t + e] * W] / 3; w += O[c.i[t + e] * W + 1] / 3 } u -= Math.floor(u)
+      if (ALIVE.has(k)) { for (const n of free(k, u, w)) seen.add(`${FREE[n]}|figure ${n === 'queen' ? 'Queen Maya' : n}`); continue }
       if (k >= 20) { for (const [work, s, v0, v1] of CUTS) if (s === k && w >= v0 && w < v1 + 1e-6) seen.add(`${work}|sheet ${k}`) } else for (const [name, [s, u0, v0, u1, v1]] of Object.entries(WHERE)) if (s === k && u >= u0 && u <= u1 && w >= v0 && w <= v1) seen.add(`${FROM[name]}|${name}`)
     }
     for (const q of seen) put(...q.split('|'), room)
