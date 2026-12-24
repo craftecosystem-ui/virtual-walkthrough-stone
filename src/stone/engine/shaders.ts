@@ -3,7 +3,7 @@
  * There are no engine lights: two sun maps drawn once, bounced light traced offline into the vertices, the sky a photograph
  * whose own sun and brightness light the stone. The number of compiled programs is fixed, so nothing stalls on a walk.
  */
-import { C2, COURT, FALL, FRIEZE, HALL, JALI, JALIS, MARBLE, MONO, NAVE, NAVE_BEAM, inWing, PANELS, RIM, SIDE, STAR, SUN_DAY, SUN_GOLD, WELL, WINDOW } from '../world/plan'
+import { C1, C2, COURT, FALL, FRIEZE, HALL, JALI, JALIS, MARBLE, MONO, NAVE, NAVE_BEAM, inWing, PANELS, RIM, SIDE, STAR, STATIONS, SUN_DAY, SUN_GOLD, WELL, WINDOW } from '../world/plan'
 import { FALL_FOOT } from '../world/lip'
 import skies from '../world/skies.json'
 
@@ -59,6 +59,8 @@ float s=soft(m,p);return s>0.?s*gather(w,l):0.;}
 float naveBeam(vec3 w){if(w.x<${f(WINDOW.x + 1)})return 0.;vec2 a=w.yz+BEAM.yz*(${f(WINDOW.x)}-w.x)/BEAM.x,b=w.yz+BEAM.yz*(${f(NAVE.x0)}-w.x)/BEAM.x,c=vec2(${f(WINDOW.y)},${f(WINDOW.z)});float q=max(length(a-c),w.x>${f(NAVE.x0)}?length(b-c):0.);float s=smoothstep(${f(WINDOW.r + 1.3)},${f(WINDOW.r * 0.1)},q);return .13*s*s;}
 /** In the nave and its window: there the evening comes in by that alone. */
 bool inNave(vec3 w){return w.x>${f(WINDOW.x + 1.5)}&&w.x<${f(NAVE.x1 + 3)}&&abs(w.z-(${f(NAVE.zc)}))<${f(NAVE.half + 2.6)}&&w.y<14.5;}
+/** In the White Gallery and under its dome. */
+bool inMarble(vec3 w){float r=length(w.xz-vec2(${C1.map(f).join()}));return w.x<${f(MARBLE.x0 + 14)}&&w.y<19.&&(r>${f(MARBLE.r0 - 0.4)}&&r<${f(MARBLE.r1 + 0.4)}&&abs(w.z-(${f(MARBLE.zc)}))<${f(MARBLE.half + 9)}||length(w.xz-vec2(${f(MARBLE.domeX)},${f(MARBLE.domeZ)}))<${f(MARBLE.domeR + 0.6)});}
 /** Daylight through the hall's carved screens: the lattice itself is the mask, softer the further it has fallen. Each quarter of the hall has two, and the light of one never crosses into the next quarter. */
 const vec2 OUT[2]=vec2[2](${SCREENS});
 float jali(vec3 w,out vec3 l){l=vec3(0.,1.,0.);vec2 p=w.xz-${HC};if(w.y>${f(JALI.y1 + 0.2)}||dot(p,p)>${f((HALL.r + 0.4) ** 2)}||dot(p,p)<${f((HALL.r - 14.5) ** 2)})return 0.;vec2 g=vec2(p.x<0.?-1.:1.,p.y<0.?-1.:1.),q=p*g;float all=0.;vec3 m=vec3(0.);
@@ -184,6 +186,9 @@ const bool mapped=MAPPED==1,sheets=SHEETS==1;bool unlaid=true;vec2 cp=vW.xz-vec2
 unlaid=vCut.x<-.5;vec4 du=vec4(dFdx(vMap.zw),dFdy(vMap.zw));{vec4 a=texture(uLit,vec3(vLit,0.)),b=texture(uLit,vec3(vLit,1.));lean=(texture(uLit,vec3(vLit,2.))-.5)*4.;pL=vec4(a.r,a.b*sqrt(uMost.y*2.),a.a*sqrt(uMost.z*2.),b.b*sqrt(uMost.w/1.6));vec3 c=max(vec3(b.rg,1.-b.r-b.g),0.);pT=vec4(sqrt(c/max(c.r,max(c.g,c.b))),a.g*sqrt(uMost.x));pAO=b.a;}
 #endif
 vec3 gN=normalize(vN),N=gN,V=cameraPosition-vW;float dist=length(V);V/=dist;
+#if SHEETS
+float turns=(dot(dFdx(gN),gX)+dot(dFdy(gN),gY))/max(dot(gX,gX)+dot(gY,gY),1e-8); // how sharply the stone turns, in one over metres: above nought on an edge, below it in a fold
+#endif
 // (a room whose carving is laid on point by point says itself where its gold is; the hall's rule holds for its pillars)
 // gold leaf laid on open-air arches four hundred monsoons ago: stone again, with a little left in the hollows
 if(!sheets&&vM==9&&abs(vW.x)<${f(COURT.x + 0.6)}&&abs(vW.z)<${f(COURT.z + 1)}&&vW.y>1.6&&vW.y<34.5&&max(abs(vW.x),abs(vW.z-(${f(MONO.z)})))>1.2){M=1;gilt=1.;}
@@ -219,7 +224,7 @@ if(!sheets&&M==0)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,.68)*mix(vec3(1.),mix(vec
 bool old6=M==6&&length(vW.xz-vec2(0.,${f(WELL.zc)}))<${f(WELL.r1 + 6)}; // the well's stone has stood there longest: quieter, and greyer where people walk
 if(M==6)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,old6?mix(.4,.16,smoothstep(.75,.95,N.y)*smoothstep(.30,.62,m1*.5+pAO*.35)):.6)*vec3(1.32,1.18,1.02)*(old6?.8:1.);
 #if SHEETS
-bool raw=abs(vCut.x-14.)>.5&&!(old6&&vCut.x<-.5); // pilasters, mouldings and figures are cut from one piece
+bool raw=vCut.x>-.5||!old6; // no blocks are drawn over a sheet of carving: a dressed wall has joints of its own, and pilasters, mouldings and figures are cut from one piece
 #else
 const bool raw=false;
 #endif
@@ -264,8 +269,23 @@ A*=.93+.13*one;A=mix(A,A*mix(vec3(1.03,.99,.95),vec3(.97,1.,1.03),fract(one*7.1)
 A=veined(A,(vW.xz+vec2(vW.y,-vW.y)*.7)*mat2(cos(one),-sin(one),sin(one),cos(one))+one*17.,one,fw);} // its veins are its own and end at the joint
 else if(vCut.x>22.5){ // tool marks, along the way the stone's tangent points: below .5 the flat chisel's strokes, above it the pick's pits and the bright faces where a wedge split the bed; above 1.5 no tool but red ochre
 if(vMap.w>1.5)A=mix(A,vec3(.20,.038,.018)*(.75+.5*R.h),.88); // a line drawn in red ochre
+else if(vMap.w>1.){vec2 q=vec2(dot(vW,gT),dot(vW,gB));A=vec3(.188,.098,.05)*(.55+.55*R.h+.5*broad(vec2(q.x*.11,q.y*2.3)));} // the ribs of the Nave's vault, cut after beams of teak: a darker, warmer bed, its grain along the rib
+else if(vMap.w>.5&&vMap.w<.99){ // the claw chisel's teeth, five millimetres apart: planes laid slantwise through the figure, so that its lines go round thigh and arm, and where the mason turned round the one set crosses the other; towards .97 rubbed smooth
+vec3 side=vec3(${QUARRY.side.map(f).join(',0.,')}),out_=vec3(${QUARRY.out.map(f).join(',0.,')});float k=smoothstep(.0030,.0010,fw)*smoothstep(.95,.80,vMap.w),turn=broad(vec2(dot(vW,side)*1.9,vW.y*1.6)),deep=0.;
+for(int e=0;e<2;e++){vec3 d=e==0?normalize(vec3(0.,.86,0.)+side*.42+out_*.55):normalize(vec3(0.,.62,0.)-side*.74+out_*.35);float on=e==0?smoothstep(.56,.49,turn):smoothstep(.45,.52,turn),t=dot(vW,d),l=t/.0052+.35*broad(vW.xy*2.3),row=broad(vec2(dot(vW,cross(d,out_))*5.,floor(l)*.37)),w=abs(fract(l)-.5)*2.,bite=on*smoothstep(.30,.46,row);cutN+=(d-gN*dot(d,gN))*(fract(l)<.5?-1.:1.)*.52*k*bite*smoothstep(.12,.6,w);deep=max(deep,bite*(1.-w));}
+A*=1.-.17*deep*k;A*=mix(1.05,1.,smoothstep(.95,.80,vMap.w));}
 else{vec2 q=vec2(dot(vW,gT),dot(vW,gB));float k=smoothstep(.012,.002,fw);if(k>0.){if(vMap.w<.5){float row=floor(q.y/.085),l=q.x/.014+broad(q*.6)*3.+fract(sin(row*17.3)*43.7)*9.,w=abs(fract(l)-.5)*2.,end=smoothstep(0.,.12,abs(fract(q.y/.085)-.5)*2.);cutN=gT*(fract(l)<.5?-1.:1.)*.20*k*smoothstep(.05,.5,w)*(1.-.5*end);A*=1.-.10*k*(1.-w);}
 else{vec2 c=q/vec2(.055,.042),i=floor(c),j=vec2(fract(sin(dot(i,vec2(12.98,78.2)))*437.5),fract(sin(dot(i,vec2(39.3,11.1)))*917.3)),p=fract(c)-.5-(j-.5)*.5;float r=length(p*vec2(1.,.7)),deep=smoothstep(.34,.08,r)*step(.25,j.x);cutN=-(gT*p.x+gB*p.y)*deep*1.1*k;A*=1.+k*(.22*deep-.05);R.ao*=1.-.25*deep*k;}}}}
+if(M==1&&inNave(vW)&&!(vCut.x>22.5&&vMap.w>1.)){ // the oldest hall was painted once: what is left of a wash of ochre, whole in hollows and high up, gone from every edge and from as far as hands reach; the foot of its walls dark from shoulders, the upper stone brown from the lamps
+vec2 q=vec2(vW.x+vW.z,vW.y+vW.x*.31);float hi=smoothstep(1.2,3.4,vW.y),bend=clamp(turns/26.,-1.,1.)*smoothstep(.012,.004,fw), // how sharply the stone turns: above nought on an edge, below it in a fold
+near=smoothstep(.006,.0015,fw),hollow=clamp(1.15*(1.-R.ao)+.55*(1.-pAO)-.16,0.,.75);
+float cover=.62*(broad(q*.19)-.5)+.34*(broad(q*.83+3.1)-.5)+.34*(broad(q*3.1+1.7)-.5)+.36*(broad(q*8.3+5.2)-.5)*smoothstep(.03,.008,fw)+.34*(broad(q*23.+2.9)-.5)*near+.16*(.5-R.h)+.95*hollow-.42*bend+.46*hi+.30*(vCut.z>.001?fract(vCut.z*11.3)-.5:0.)-.30,
+crack=near*smoothstep(.010,.004,abs(broad(q*5.3+9.1)-.5)*.35)*smoothstep(.20,.05,cover),paint=smoothstep(-.012-3.*fw,.012+3.*fw,cover)*(1.-.8*crack)*(gN.y>.6?.25:gN.y<-.6?.5:1.); // paint goes in flakes: first from edges and from where hands and shoulders pass, last from hollows, folds and the ground of the carving; no two pillars have kept the same share of it, and overhead it is quieter
+A=mix(A,vec3(.355,.180,.066)*(.72+.56*R.h),.5*paint);
+float sill=vW.y-4.69;if(abs(sill)<.14&&(vCut.x<-.5||vCut.x>22.5)&&abs(gN.z)>.9&&abs(abs(vW.z-(${f(NAVE.zc)}))-${f(NAVE.half)})<.05){ // drawn, after no one pattern: under the string course of the aisles, where nothing touches the wall, a trace of a painted creeper between two lines
+float a=vW.x/.44*6.28318,wave=abs(sill-.05*sin(a))-.006,half_=floor(a/3.14159)+.5,leaf_=length(vec2((a-half_*3.14159)*.07,sill+.022*(fract(half_*.5+.25)<.5?1.:-1.)))-.026,line_=abs(abs(sill)-.105)-.006,ink=min(min(wave,leaf_),line_);
+float left=smoothstep(.50,.60,broad(vec2(vW.x*.13+7.3,vW.z))*.8+.35*broad(q*1.7)-.30*(R.h-.5)-.06);A=mix(A,vec3(.215,.058,.032)*(.7+.6*R.h),.5*left*smoothstep(fw,-fw,ink));}
+vec3 worn=mix(vec3(1.),vec3(.52,.47,.43),gN.y<.75?smoothstep(1.5,.2,vW.y+.9*broad(q*.4)-.45)*(.55+.45*R.h):0.),smoke=mix(vec3(1.),vec3(.50,.44,.38),smoothstep(5.,11.5,vW.y+2.8*broad(q*.13)-1.4)*(.75+.25*max(0.,-gN.y)));A*=worn*worn*smoke*smoke;}
 #endif
 if((M==3||M==8)&&fw<.0011){vec4 c=crystal(vW);float k=smoothstep(.0011,.0004,fw)*(1.-gem);A*=1.+.075*k*c.w;R.nd+=c.xyz*.22*k;}
 // the great panels, each after one sculpture (scripts/world/reliefs.py): the mesh gives the masses, the sheet the chisel's last inch. Seven stand on the gallery's inner wall and nine on its outer (PANELS)
@@ -284,7 +304,7 @@ if(old)rough=.85;else if(M==3)rough=mix(.34,.55,m1)*(.7+.6*R.r);else if(M==8||M=
 // the middle of the market street, rubbed smooth by those who walk it
 if(M==4&&gN.y>.7){vec2 q=vW.xz-vec2(${MARKET.c.map(f).join()});float out_=dot(q,vec2(${MARKET.out.map(f).join()})),off=abs(dot(q,vec2(${MARKET.side.map(f).join()}))),way=smoothstep(1.9,1.1,off+.5*broad(vW.xz*.7)-.25)*step(${f(SIDE.x0 - 1)},out_)*step(out_,${f(SIDE.x1)});rough=mix(rough,rough*.5+.03,way);R.nd*=1.-.5*way;}
 if(M==4&&gN.y>.7&&inNave(vW)){float way=smoothstep(2.6,1.,abs(vW.z-(${f(NAVE.zc)}))+.6*broad(vW.xz*.7)-.3);rough=mix(min(1.,rough*1.2+.08),rough*.6+.04,way);R.nd*=1.-.4*way;} // feet have polished the middle of the Nave
-if(M==1&&gN.y>.9&&vW.y>-.03&&vW.y<.01){vec2 q=vW.xz-vec2(${QUARRY.c.map(f).join()});float out_=dot(q,vec2(${QUARRY.out.map(f).join()})),off=abs(dot(q,vec2(${QUARRY.side.map(f).join()})));if(out_>${f(SIDE.x0 - 0.7)}&&out_<91.&&off<10.5)A*=mix(1.14,.74,smoothstep(3.,1.1,off+1.2*broad(vW.xz*.31)-.6))*(.86+.28*broad(vW.xz*.9));} // the Workshop's floor: dark where people walk, pale with dust beside it
+if(M==1&&gN.y>.9&&vW.y>-.03&&vW.y<.01){vec2 q=vW.xz-vec2(${QUARRY.c.map(f).join()});float out_=dot(q,vec2(${QUARRY.out.map(f).join()})),off=abs(dot(q,vec2(${QUARRY.side.map(f).join()})));if(out_>${f(SIDE.x0 - 0.7)}&&out_<91.&&off<10.5){float b=broad(vW.xz*.31),near=9.;${STATIONS.filter((s) => s.zone === 'workshop' && s.kind === 'making').map((s) => `near=min(near,distance(vW.xz,vec2(${f(s.x)},${f(s.z)})));`).join('')}float walk=smoothstep(3.,1.1,off+1.2*b-.6)*smoothstep(1.7,2.8,near),dusty=clamp((1.-walk)*.35+.75*smoothstep(4.4,1.7,near+1.6*b-.8),0.,1.)*(.45+1.1*broad(vW.xz*.9));A=mix(A*mix(1.,.74,walk),vec3(.40,.345,.27)*(.7+.6*R.h),clamp(.7*dusty,0.,.8));}} // the Workshop's floor: dark where people walk, pale with the dust of the stone round every place of work and thinner towards the walls
 if(M==1&&gN.y>.72&&vW.y>${f(RIM.y + 0.35)}&&vW.y<${f(RIM.y + 1.2)})rough=mix(rough,min(rough,.44),smoothstep(.72,.95,gN.y)*smoothstep(.30,.62,broad(vW.xz*.8))); // the terrace's coping, where every hand lies: rubbed to a dull shine, here more, there less
 if(inlaid)rough=mix(mix(.34,.55,m1)*(.7+.6*R.r),mix(.13+.08*R.h,.26,leaf),gem); // the stones take a higher polish than the marble
 float wet=wetness(vW),foot=splashed(vW);if(M==11)wet=uRain*.45;else if(uRain>.0){float k=uRain*smoothstep(.22,.6,open)*(.3+.7*max(gN.y,0.));if(k>wet)wet=max(wet,k*(M==10?1.:rained(vW,gN)));}if(wet>0.){wet=max(wet*(.55+.45*broad(vW.xz*.05)),foot);A*=mix(1.,.45,wet);rough=mix(rough,mix(.14,.07,foot*max(gN.y,0.)),wet*.9);relief*=1.-.5*wet;}
@@ -302,13 +322,16 @@ float mao=mix(1.,R.ao,relief>.3?1.:0.),cav=mix(.35+.65*mao,1.,.35);
 float leanA=1.,leanL=1.;if(mapped){vec3 q=vec3(dot(N,gT),dot(N,gB),dot(N,gN));leanA=clamp(.45+.55*q.z+dot(q.xy,lean.xy),.22,2.);leanL=clamp(.2+.8*q.z+dot(q.xy,lean.zw),.15,2.2);}
 vec3 hemi=mix(vec3(.80,.84,.92),vec3(1.06,1.03,1.),N.y*.5+.5);float tilt=mapped?1.:1.+.45*dot(N-gN,vec3(0.,1.,0.));
 vec3 lampF=mix(vec3(dot(uLampCol,vec3(.3,.55,.15))),uLampCol,.46)*(.96+.04*sin(uTime*7.3+vW.x*.7+sin(uTime*3.1+vW.z)));
-vec3 E=M==11?uSky*open*hemi:open*uSky*hemi*tilt+T*(bsky*uSky+L.y*.5*uSunCol+L.z*.5*uGoldCol)+mix(vec3(1.),T,.35)*0.;
+vec3 skyC=uSky;if(uW.y>.01&&inNave(vW))skyC=mix(uSky,vec3(1.45,.93,.50)*dot(uSky,vec3(.3,.55,.15)),.85*uW.y); // the Nave's one window looks west: of an evening what comes in is the glow round the setting sun, not the blue overhead
+vec3 E=M==11?uSky*open*hemi:open*skyC*hemi*tilt+T*(bsky*skyC+L.y*.5*uSunCol+L.z*.5*uGoldCol)+mix(vec3(1.),T,.35)*0.;
 float rimK=M==10?smoothstep(112.,148.,max(abs(vW.x),max(vW.z-10.,-vW.z-75.))):0.;E=mix(E,uSky*open*hemi,rimK); // near ground hands over to the far survey
 
 #if PHOTO
 ivec2 rtP=ivec2(gl_FragCoord.xy);vec3 rtR=texelFetch(uRtR,rtP,0).rgb;float rtS=texelFetch(uRtS,rtP,0).r;if(M!=11)E=texelFetch(uRtE,rtP,0).rgb;
 #endif
-E*=leanA;vec4 L2=L;float lamp=M==11?0.:pL.w*pL.w*1.6;E+=lamp*leanL*lampF*mix(vec3(1.),T,.25);
+E*=leanA;vec4 L2=L;float lamp=M==11?0.:pL.w*pL.w*1.6;
+// white walls hand the light on until every corner has the same: by night, when nothing but the lamps is left, the eye sees them warm near the flames and dusk between
+if(uW.z>.01&&inMarble(vW)){lampF=mix(lampF,uLampCol,.75*uW.z);lamp*=mix(1.,clamp(pow(lamp/.07,.7),.28,1.5),uW.z);}E+=lamp*leanL*lampF*mix(vec3(1.),T,.25);
 vec3 col=A*E*mao*(M==11?1.:mix(mapped?1.:mix(.82,1.,pAO),1.,rimK));vec3 sp=vec3(0.);
 if(M==11){col+=A*(uSunCol*L2.y*0.+uSunCol*pL.y*max(dot(N,SUN_D),0.)+uGoldCol*pL.z*max(dot(N,SUN_G),0.))*mao;}
 else{
@@ -508,7 +531,11 @@ float g=gush(w,U,.8,1.05)*.5+gush(w+3.7,U,2.1,1.7)*.5,fib=thread(w,U,vec2(7.,4.4
 float body=(S*(.46+.95*g*mix(.35,1.,apart)+.75*(fbm(vec2(w*1.5,U*2.6))-.45))+(fib-.5)*mix(.30,.38,apart))*(1.-smoothstep(wide*.62,wide*(.92+.75*s*mid),abs(vF.x*fine)))-.16*vF.w;
 if(vF.z>1.)body*=smoothstep(.0,.9,abs(vW.x)-1.45+1.1*low*n2(vec2(low*2.3,4.+uTime*.2))+.9*(n2(vec2(T*2.2,step(0.,vW.x)*7.))-.5)); // the tongue of the ledge parts the water, which draws together again below it
 float rag=(fbm(vec2(x*.8,uTime*.9))*3.2+n2(vec2(x*3.7,uTime*3.+4.))*.7)*(uHalf>3.?mix(.45,.30,low):.3);body*=smoothstep(rag*.2,rag+mix(1.2,.35,join),vUp.x);
-float k=smoothstep(.10,.66,body);if(k<.01)discard;float white=smoothstep(.2,.85,body);vec3 V=normalize(cameraPosition-vW);
+float k=smoothstep(.10,.66,body);
+float thin=uHalf<1.?1.:0.;if(thin>0.){ // the two thin falls of the court: a rope at the lip, then the air combs it apart; lower down more air than water, in gusts one can follow from the rim
+float drop=smoothstep(.03,.75,s),edge=abs(vF.x)/(uHalf*mix(.55,1.9,s)),gust=n2(vec2(T*2.3,vW.x*.3+4.)),comb=n2(vec2(vF.x*5.+1.4*sin(T*1.7),T*3.1));
+k*=smoothstep(1.,mix(.55,.05,drop),edge+.5*drop*(comb-.4))*mix(1.,.16+.62*smoothstep(.22,.80,gust)*(.45+.75*comb),drop);}
+if(k<.01)discard;float white=smoothstep(.2,.85,body)*(1.-.6*thin*smoothstep(.03,.75,s));vec3 V=normalize(cameraPosition-vW);
 float sD=shadowOf(uMapD,uShD,vW+vec3(0.,0.,.5),vec3(0.,.6,.8),SUN_D),sG=uW.y>.01?shadowOf(uMapG,uShG,vW+vec3(0.,0.,.5),vec3(0.,.6,.8),SUN_G):0.;
 vec3 E=uSky*mix(.45,1.,smoothstep(-14.,20.,vW.y))+uSunCol*sD*(.55+.6*pow(max(dot(-V,SUN_D),0.),3.))+uGoldCol*sG*(.55+.9*pow(max(dot(-V,SUN_G),0.),3.))+uLampCol*.02*smoothstep(8.,-10.,vW.y);
 vec3 col=E*vec3(.86,.92,.95)*(.42+.36*white+.22*fib+.25*(g-.3));

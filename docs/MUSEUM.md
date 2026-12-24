@@ -124,8 +124,8 @@ npx tsx scripts/world/light.mjs hall court star --texel 7   # rooms again, light
 npx tsx scripts/world/scatter.mjs <folder of downloaded glTFs>
 npx tsx scripts/world/collide.mjs
 npx tsx scripts/world/settle.mjs         # cuts the gathered rooms' walls into patches, and puts the light of their corners aside; after light.mjs --gather
-npx tsx scripts/world/sight.mjs          # which rooms and patches of wall can be seen at all from each place on the floor; after settle.mjs, and again whenever the stone has changed: a table made for other stone is not used, and a unit test fails
-npx tsx scripts/look/unseen.mjs out low   # on a runner: 1,200 views from places drawn by lot; nothing that shows may be left out
+npx tsx scripts/look/sees.mjs out/sees.json && npx tsx scripts/look/sees.mjs --table out public/world   # which rooms can be seen from each square metre of floor, looked up in the stone itself; on runners ("sees" in the branch's name), after settle.mjs and again whenever the stone has changed: land.mjs stops at a table made for other stone
+npx tsx scripts/look/unseen.mjs out low   # on a runner: 1,200 views from places drawn by lot; no room may show that the table does not name
 npx tsx scripts/world/check.mjs
 npx tsx scripts/world/roam.mjs 280
 ```
@@ -165,8 +165,9 @@ Sheets 0 to 7 are worked out (`relief.py`), 8 to 17 come from scans or stand for
 `npx tsx scripts/world/carving.mjs`: it writes `src/stone/world/carving.json`, the list of scans, makers and rooms that the credits page names: the sheets, the sixteen panels of the
 Gallery of Reliefs and the colossus. `tests/unit/stone-credits.test.ts` fails when a scan that the carvers' scripts read is not on it.
 
-What is not drawn, because it would not be seen: rooms and pools behind walls (`SEES`) or whose doorway is not in the picture (`OPENINGS`), blocks of a
-room outside the picture, and stone hidden by other stone (the walls' distance is drawn first). Works behind stone are drawn: asking the graphics chip
+Everything that stands is drawn, room or hill, and only what lies outside the picture is not: every list of rooms and doorways tried before forgot an opening, a lattice or a dome over a wall.
+Stone hidden by other stone is not lit (the walls' distance is drawn first). A table worked out from the stone (`sight.bin`, `sees.mjs`) says which rooms are fetched first and which may
+leave a small machine's graphics chip; `unseen.mjs` proves it from other places. Works behind stone are drawn: asking the graphics chip
 which are hidden gave its answer a picture late, and a work showed a moment after the pillar before it had gone. Every block also has lists of fewer faces over the same
 corners, at most 1, 2 and 4 cm off, and takes the coarsest that is less than half a point of the screen away from the true one. A room's file may cut its
 own blocks: `Z.<room>.sector = (x, y, z) => number`, best above 30,000 faces each. `scripts/look/turn.mjs` (`same`, `cost`) and `scripts/look/places.mjs`

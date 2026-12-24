@@ -66,20 +66,22 @@ const holds = (r, x, z) => { const s = [0, 1, 2].map((k) => { const u = r[k], v 
 async function laid({ skin = true } = {}) {
   const plain = plainOnes(), Z = build(plain); if (!plain.size && !Object.values(Z).some((c) => c?.leave)) return placed(Z)
   const file = path.join(import.meta.dirname, 'plain.ts'); if (!fs.existsSync(file)) throw new Error(`the plan gives a new shape to ${[...plain].join(', ')}, and there is no plain.ts to build it from`)
-  const { plain: volumes, KIND } = await import(pathToFileURL(file).href), V = volumes(), hide = [], lying = new Map(), a = (t, k) => V.idx[t * 3 + k] * 3, by = new Map()
+  const { plain: volumes, KIND } = await import(pathToFileURL(file).href), V = volumes(), hide = [], lying = new Map(), a = (t, k) => V.idx[t * 3 + k] * 3, by = new Map(), risen = []
   const floors = new Set(); for (let t = 0; t < V.idx.length / 3; t++) if (V.kind[t] === KIND.floor) floors.add(`${V.own[t]},${Math.round(V.pos[a(t, 0) + 1] * 500)}`)
   for (let t = 0; t < V.idx.length / 3; t++) {
     const zone = V.own[t] === 'rim' ? 'terrain' : V.own[t]; if (!plain.has(zone) && !Z[zone]?.leave) continue
     if (V.kind[t] === KIND.water) continue
-    if (V.kind[t] === KIND.skin) { const q = [0, 1, 2].map((k) => { const i = a(t, k); const [x, y, z] = V.pos.slice(i, i + 3); return [x, y + landY(x, z) - P.mountainY(x, z), z] }); if (!q.every((p) => Math.abs(p[0]) > SEAM.x || p[2] > SEAM.z1 || p[2] < SEAM.z0)) hide.push(q); continue } // from there on the wide country takes over
+    if (V.kind[t] === KIND.skin) { const q = [0, 1, 2].map((k) => { const i = a(t, k); return (risen[i / 3] ??= ((x, y, z) => [x, y + landY(x, z) - P.mountainY(x, z), z])(V.pos[i], V.pos[i + 1], V.pos[i + 2])) }); if (!q.every((p) => Math.abs(p[0]) > SEAM.x || p[2] > SEAM.z1 || p[2] < SEAM.z0)) hide.push(q); continue } // from there on the wide country takes over
     const q = [0, 1, 2].map((k) => { const i = a(t, k); return [V.pos[i], V.pos[i + 1], V.pos[i + 2]] })
     if (!plain.has(zone) && !Z[zone].leave(...[0, 1, 2].map((k) => (q[0][k] + q[1][k] + q[2][k]) / 3), plain)) continue // a carved room may leave its stairs and the ways out of it to the plan
     const e = [0, 1, 2].map((k) => q[1][k] - q[0][k]), f = [0, 1, 2].map((k) => q[2][k] - q[0][k]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n); if (l < 1e-9) continue
     // where the plan lays a floor twice, under a stair's head and foot, the second goes a hair under the first, or the two would flicker
     if (n[1] / l > 0.9999) {
-      const y = q[0][1], cell = (x, z) => `${Math.floor(x)},${Math.floor(z)},${Math.round(y * 50)}`, tests = spread(q)
-      const met = new Set([...new Set(tests.flatMap(([x, z]) => lying.get(cell(x, z)) ?? []))].filter((r) => tests.some(([x, z]) => holds(r, x, z)) || spread(r).some(([x, z]) => holds(q, x, z))).map((r) => r.low)); let under = 0; while (met.has(under)) under++
-      const own = Object.assign(q.map((p) => [...p]), { low: under }); for (let x = Math.floor(Math.min(...q.map((p) => p[0]))); x <= Math.max(...q.map((p) => p[0])); x++) for (let z = Math.floor(Math.min(...q.map((p) => p[2]))); z <= Math.max(...q.map((p) => p[2])); z++) { const k = cell(x, z); lying.set(k, [...(lying.get(k) ?? []), own]) }
+      const y = Math.round(q[0][1] * 50), cell = (x, z) => `${Math.floor(x)},${Math.floor(z)},${y}`, tests = spread(q), box = [0, 2].flatMap((k) => [Math.min(...q.map((p) => p[k])), Math.max(...q.map((p) => p[k]))])
+      const near = new Set(), met = new Set(); for (const k of new Set(tests.map(([x, z]) => cell(x, z)))) for (const r of lying.get(k) ?? []) near.add(r)
+      for (const r of near) if (!met.has(r.low) && r.box[0] < box[1] && r.box[1] > box[0] && r.box[2] < box[3] && r.box[3] > box[2] && (tests.some(([x, z]) => holds(r, x, z)) || r.tests.some(([x, z]) => holds(q, x, z)))) met.add(r.low)
+      let under = 0; while (met.has(under)) under++
+      const own = Object.assign(q.map((p) => [...p]), { low: under, box, tests }); for (let x = Math.floor(Math.min(...q.map((p) => p[0]))); x <= Math.max(...q.map((p) => p[0])); x++) for (let z = Math.floor(Math.min(...q.map((p) => p[2]))); z <= Math.max(...q.map((p) => p[2])); z++) { const k = cell(x, z), l = lying.get(k); if (l) l.push(own); else lying.set(k, [own]) }
       const low = under + (plain.has(zone) ? 0 : 1) // and under the floor a carved room has laid itself
       if (low) for (const p of q) p[1] -= 0.003 * low
     }

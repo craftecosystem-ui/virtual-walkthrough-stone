@@ -33,7 +33,7 @@ import { TURNS, turned } from './turns.mjs'
 import * as P from '../../src/stone/world/plan.ts'
 
 /** Minutes of looking round for a million points of each room, 192 looks from each, on a machine of four threads: measured on a fortieth of every room. A room not named takes 6. */
-const COST = { star: 8, lotus: 8, hall: 6 }
+const COST = { bazaar: 10, marble: 8, hall: 8, star: 6.5, upper: 4.5, lotus: 4.5, stepwell: 4, ring: 4, quarry: 3.5, dawn: 3.5, moon: 3.5, colossus: 3.5 }
 const FLAME = 0.09, EDGE = 48 // half a flame with its bowl, metres; and looks at each lamp from a point that a shadow's edge runs through
 const CH = 13, OUTS = 20, FR = 128, FM = 2, FA = 12, FS = FR + FM * FA, AIR = 0.02 // the first round's looks from each face, and for how many small mouths it has how many more. 13: open sky, then sky, day, evening, lamps in three colours; and near stone, clear distance, two leanings of two
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l) }

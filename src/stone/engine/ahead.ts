@@ -4,20 +4,38 @@
  * near copies). Pure, so that scripts/look/lead.mjs can walk through the plan against a slow line.
  */
 import type { ZoneId } from '../world/plan'
+import type { Sight } from './sight'
 
 /** Metres from the eye beyond which no work is drawn. */
 export const SIGHT = 95
+/** Metres within which a work has to stand before a picture may be shown; those from there to SIGHT come in later, out of nothing within FADE milliseconds. */
+export const DUE = 45, FADE = 700
+/** Whether a work's far copy may be on the graphics chip at all: `rooms` whose works are wanted here, none for all of them. */
+export const allowed = (zone: string, metres: number, rooms?: ReadonlySet<string>) => !rooms || (rooms.has(zone) && metres < SIGHT + 25)
+/** Whether the picture waits for it. Whatever is waited for must be allowed, or the dark never ends. */
+export const due = (zone: string, metres: number, sees: readonly string[], rooms?: ReadonlySet<string>) => metres < DUE && sees.includes(zone) && allowed(zone, metres, rooms)
 /** The names of a room's first and second step. */
 export const stands = (id: ZoneId) => `${id}:`
 export const works = (id: ZoneId) => `${id}~`
+/** How soon each room will be seen: 0 the visitor's own, 1 what shows from within a few steps, 2 from within a short walk, 3 the rest; what shows only as a crumb comes half a ring later. */
+export type Ring = (z: ZoneId) => number
+/** By the table worked out from the stone; without one, by the plan's list. */
+export function rings(sight: Sight | undefined, x: number, y: number, here: ZoneId, sees: Record<ZoneId, ZoneId[]>): Ring {
+  const l = [[8, true], [8, false], [25, true], [25, false]].map(([m, plain]) => sight?.around(x, y, m as number, plain as boolean))
+  if (l[1]) return (z) => { const k = l.findIndex((s) => s?.has(z)); return z === here ? 0 : k < 0 ? 3 : 1 + k / 2 }
+  return (z) => (z === here ? 0 : sees[here].includes(z) ? 1 : sees[here].some((q) => q !== 'rim' && sees[q].includes(z)) ? 2 : 3)
+}
+/** The rooms that show from about a place where one arrives; `metres`: how far one may have gone from it. */
+export const shown = (sight: Sight | undefined, zone: { id: ZoneId; arrive: readonly number[] }, metres: number, sees: Record<ZoneId, ZoneId[]>): ZoneId[] => { const s = sight?.around(zone.arrive[0], zone.arrive[1], metres); return s ? (Object.keys(sees) as ZoneId[]).filter((z) => z === zone.id || s.has(z)) : sees[zone.id] }
+/** Metres about the arrival within which what shows is there before one may enter, and those from the Court for which the doors wait on a slow line. */
+export const OUTSET = 12, ONWARD = 20
 /**
- * The smaller, the sooner: 0 for the room the visitor is in, 1 for what is seen from it, 2 for what will be seen from there, then by the metres to it. A
- * first or second step comes before every third one; works too far to show wait for the stone of all that may be seen. `left`: millions of bytes a
- * step has still to come. What has much to come is begun sooner than what is as near and light.
+ * The smaller, the sooner: by the ring, then by the metres to it. A first or second step comes before every third one; works too far to show wait for the
+ * stone of all that may be seen. `left`: millions of bytes a step has still to come. What has much to come is begun sooner than what is as near and light.
  */
-export function ahead(id: string, here: ZoneId, sees: Record<ZoneId, ZoneId[]>, metres: (z: ZoneId, step: string) => number, left: (step: string) => number = () => 0): number {
+export function ahead(id: string, rings: Ring, metres: (z: ZoneId, step: string) => number, left: (step: string) => number = () => 0): number {
   const step = id.at(-1)!, early = step === ':' || step === '~', z = (early ? id.slice(0, -1) : id) as ZoneId, m = metres(z, id)
-  let ring = z === here ? 0 : sees[here].includes(z) ? 1 : sees[here].some((q) => q !== 'rim' && sees[q].includes(z)) ? 2 : 3
+  let ring = rings(z)
   if (step === '~' && m > SIGHT + 30) ring = Math.max(ring, 2.5)
   const k = ring && ring + Math.min(9999, Math.max(0, 200 + m - 3 * left(id))) / 1e5; return early ? k / 1e3 - 1 : k
 }

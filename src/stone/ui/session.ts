@@ -102,7 +102,7 @@ function travel(change: () => void, then?: () => void) {
   const from = { x: e.visitor.pos.x, z: e.visitor.pos.z }, walking = get().phase === 'walk' && !e.eyes
   cut(() => {
     land(); walk(); change(); const to = { x: e.visitor.pos.x, z: e.visitor.pos.z }, far = Math.hypot(to.x - from.x, to.z - from.z)
-    if (!walking || get().still || far < 34 || document.hidden) { then?.(); return }
+    if (!walking || get().still || far < 34 || document.hidden || !e.skyward) { then?.(); return }
     const T = Math.min(3.4, 1.9 + far / 110), up = 34 + far * 0.28, V = e.camera.position.clone(), L = V.clone(); let t = 0
     const down = () => { if (!pending) cut(() => { land(); then?.() }) } // somewhere else chosen on the way: that is where one goes
     e.flight = zoneAt(to.x, to.z, e.visitor.pos.y); landing = down

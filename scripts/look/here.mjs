@@ -5,6 +5,10 @@
  *   npx tsx scripts/look/here.mjs table [tier] [turns]   this museum beside the one that is live, turn by turn, into scripts/out/here/table
  *   npx tsx scripts/look/here.mjs dark [tier]            every face that light forgot, in three parts one after another, into scripts/out/here/dark
  *   npx tsx scripts/look/here.mjs opens [tier]           the built site, every room, on low, medium and high or only one of them, into scripts/out/here/opens
+ *   npx tsx scripts/look/here.mjs apart [tier] [room:degrees,…] [turns]   what a picture's time goes into, thing by thing and then part by part of the stone's shader, into scripts/out/here/apart
+ *   npx tsx scripts/look/here.mjs lost [tier] [views]    whether what is left out of the picture could be seen: anywhere, by the doorways, and by the doorways on a very wide screen, into scripts/out/here/lost
+ *   npx tsx scripts/look/here.mjs rules [tier] [rooms] [turns]   what each rule for leaving rooms out saves, and what it loses, against everything in the lens, into scripts/out/here/rules
+ *   npx tsx scripts/look/here.mjs sees                    which rooms can be seen from where, from the stone itself, beside the plan's list, into scripts/out/here/sees
  * CHIP=RTX or CHIP=Radeon must be given: it stops when Chrome draws with another chip. Which one Chrome gets is chosen outside; no setting of the computer is changed here.
  */
 import { execFileSync, spawn } from 'node:child_process'
@@ -39,4 +43,12 @@ else if (what === 'dark') {
   fs.copyFileSync(path.join(ROOT, 'scripts/look/versus.mjs'), path.join(live, 'scripts/look/versus.mjs')); for (const f of fs.readdirSync(out)) if (f.endsWith('.json')) fs.rmSync(path.join(out, f))
   for (let k = 0; k < Number(b ?? 3); k++) for (const w of k % 2 ? ['now', 'live'] : ['live', 'now']) run(w === 'live' ? live : ROOT, 'scripts/look/versus.mjs', path.join(out, `${w}-${tier}-${k + 1}.json`), tier)
   fs.writeFileSync(path.join(out, 'table.txt'), execFileSync(process.execPath, [path.join(ROOT, 'node_modules/tsx/dist/cli.mjs'), 'scripts/look/versus.mjs', '--turns', out], { cwd: ROOT })); console.log(fs.readFileSync(path.join(out, 'table.txt'), 'utf8'))
-} else throw new Error('light, pictures, dark, opens or table')
+} else if (what === 'apart') {
+  await chipIs(); const views = b ?? 'marble:0,court:0,hall:180,bazaar:0,stepwell:0', turns = process.argv[5] ?? '5', tier = a ?? 'low'
+  // one place at a time, so that what is done can be read while the rest runs
+  for (const v of views.split(',')) { const [room] = v.split(':'); run(ROOT, 'scripts/look/layers.mjs', path.join(out, `layers-${tier}-${room}.json`), tier, '9b1ebd7', v, turns); run(ROOT, 'scripts/look/shade.mjs', path.join(out, `shade-${tier}-${room}.json`), tier, room, turns) }
+} else if (what === 'lost') {
+  await chipIs(); let bad = 0; for (const [name, env] of Object.entries({ screen: {}, again: {}, wide: { SHAPE: '2520x810' } })) { Object.assign(process.env, { SHAPE: '' }, env); try { run(ROOT, 'scripts/look/unseen.mjs', path.join(out, name), a ?? 'low', b ?? '400') } catch { bad++ } } process.exitCode = bad ? 1 : 0
+} else if (what === 'rules') { await chipIs(); run(ROOT, 'scripts/look/rules.mjs', path.join(out, `rules-${a ?? 'low'}.json`), a ?? 'low', b ?? 'marble,court,hall,stepwell,moon,dawn', process.argv[5] ?? '3')
+} else if (what === 'sees') { await chipIs(); fs.rmSync(path.join(out, 'sees.json'), { force: true }); run(ROOT, 'scripts/look/sees.mjs', path.join(out, 'sees.json')); fs.copyFileSync(path.join(ROOT, 'public/world/manifest.json'), path.join(out, 'manifest.json')); run(ROOT, 'scripts/look/sees.mjs', '--table', out, out) // the world itself stays as it is
+} else throw new Error('light, pictures, dark, opens, table, apart, lost, rules or sees')

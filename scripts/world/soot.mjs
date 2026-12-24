@@ -21,7 +21,7 @@ export function clean(x, y, z) {
   for (const [bx, by, bz] of CELLS) { const t = y - by; if (t < 0.7 || t > 2.2 || Math.abs(x - bx) > 1.2 || Math.abs(z - bz) > 1.2) continue
     const r = Math.hypot(x - bx, z - bz) / (0.42 + 0.14 * noise(x * 3 + bz, z * 3 + bx, 17)); k *= 1 - 0.62 * Math.exp(-r * r) * smooth(0.7, 1.1, t) }
   // under the vault the smoke goes up the curve of it: broad and ragged, thickest within half a metre of the bowl, gone after a metre and a half
-  for (const { p: b, ledge, reach } of P.LAMPS) { if (!ledge || reach) continue; const t = Math.hypot(y - b[1], z - b[2]); if (y < b[1] - 0.05 || t > 1.6 || Math.abs(x - b[0]) > 1.1) continue
+  for (const { p: b, ledge, reach } of P.LAMPS) { if (!ledge || reach) continue; /* the stairs' bowls blacken their own niches */ const t = Math.hypot(y - b[1], z - b[2]); if (y < b[1] - 0.05 || t > 1.6 || Math.abs(x - b[0]) > 1.1) continue
     const seed = b[0] * 3.1 + b[2], sway = 0.22 * t * (noise(y * 2.3, seed, 17) - 0.5), w = (0.2 + 0.24 * t) * (0.75 + 0.5 * noise(x * 5, y * 4 + z * 3, seed)), r = (x - b[0] - sway) / w, tall = 1.5 * (0.7 + 0.3 * noise(x * 6, seed, 41)); k *= 1 - 0.6 * Math.exp(-r * r) * (1 - smooth(0.3 * tall, tall, t)) * (0.8 + 0.2 * noise(x * 13, y * 11, z * 11)) }
   // over each bowl of the turning stairs, out of its niche and up the wall as far as the steps overhead
   for (const [bx, by, bz] of STAIRS) { const t = y - by; if (t < 0.08 || t > 0.95 || Math.abs(x - bx) > 0.5 || Math.abs(z - bz) > 0.5) continue

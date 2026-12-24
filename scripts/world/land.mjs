@@ -16,7 +16,7 @@ const lack = [...mine, 'touch.bin', 'sight.bin'].filter((f) => !fs.existsSync(pa
 const dark = P.ZONES.filter((z) => !now.rooms?.[z.id] && z.id !== 'rim').map((z) => z.id); if (dark.length) throw new Error(`not lit point by point: ${dark.join(', ')}`)
 if (!now.stone) throw new Error('the bake does not say which stone it is of')
 agree(printOf(await stones()), now.stone, 'landing')
-{ const b = fs.readFileSync(path.join(from, 'sight.bin')); if ((await sightOf(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))).stone !== stoneName(now.chunks)) throw new Error('sight.bin was worked out for another stone') }
+{ const b = fs.readFileSync(path.join(from, 'sight.bin')); if ((await sightOf(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))).stone !== stoneName(now)) throw new Error('sight.bin was worked out for another stone') }
 if (only === '--try') { console.log('all of it is here'); process.exit(0) }
 for (const f of files(was)) if (!mine.has(f)) fs.rmSync(path.join(TO, f), { force: true })
 for (const f of [...mine, 'touch.bin', 'sight.bin', 'manifest.json']) fs.copyFileSync(path.join(from, f), path.join(TO, f))
