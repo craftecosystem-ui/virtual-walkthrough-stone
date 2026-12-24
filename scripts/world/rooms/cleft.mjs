@@ -7,7 +7,7 @@ import { flag, floor } from '../kit/floors.mjs'
 import { meets } from '../kit/ringed.mjs'
 import { figure, heightOf, STANDING_ONES, vine } from '../kit/scans.mjs'
 import { skinAt } from '../kit/skin.mjs'
-import { cliff, land, paving, sandstone } from '../kit/stone.mjs'
+import { cliff, land, limestone, paving, sandstone } from '../kit/stone.mjs'
 import { hash, noise, smooth, strata } from '../kit/vec.mjs'
 
 const H = P.mountainY, { z0, end } = P.CLEFT, DRESSED = 54.5, HIGH = 9.4, ground = (x, z) => P.MEANT.groundY(x, z)
@@ -60,7 +60,7 @@ export function carve(Z) {
       const n = row * 23 + k, left = P.cleftX(m) + half - x, one = 0.55 + 0.75 * hash(n * 1.7 + 3), w = left - one < 0.42 ? Math.min(left, 1.45) : one, p = x + w / 2; x += w; if (w < 0.4) continue
       if (hash(n * 5.9) < 0.03 + 0.3 * smooth(half - 0.7, half, Math.abs(p - P.cleftX(m)))) continue // the path frays at its sides
       const sunk = 0.028 + 0.03 * hash(n * 9.1), turn = 0.09 * (hash(n * 3.9) - 0.5); slabs.push([p, m, w / 2 - 0.018, d / 2 - 0.018, Math.cos(turn), Math.sin(turn), sunk, n])
-      flag(c, [p, m], w, d, n + 900, (a, b) => ground(0, Math.min(b, z0)) + 0.002, hash(n * 13.7) < 0.6 ? sandstone : paving, { sunk, turn, lean: 0.026, deep: 0.13 })
+      flag(c, [p, m], w, d, n + 900, (a, b) => ground(0, Math.min(b, z0)) + 0.002, hash(n * 13.7) < 0.82 ? sandstone : limestone, { sunk, turn, lean: 0.026, deep: 0.13 })
     }
     z += d
   }

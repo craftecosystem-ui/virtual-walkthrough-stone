@@ -39,7 +39,10 @@ export function brink(x, z) {
   const a = Math.max(Math.abs(x - L.x) - L.half, 0), b = Math.max(L.z - z, 0); return a < 0.9 && b === 0 ? T.y - 0.4 : Math.abs(x - L.x) < L.half + 1.7 * b ? T.y + 0.1 - 0.9 * b : T.y - 0.05
 }
 /** How much higher (or lower) than the plan's skin the weathered one lies. Never more than 0.75 m into the rock: there are rooms beneath. */
-export function skin(x, z) { const s = firm(x, z), top = brink(x, z); return top > 1e8 ? s : Math.min(s, Math.max(-0.75, top - H(x, z))) }
+export function skin(x, z) { const s = whole(x, z), w = dug(x, z); return w ? s + (Math.min(s, 0.12) - s) * w : s }
+/** To the right of the first steps a block would hang there like a cloth, folded and hollow, just where everybody begins: it has long broken up, and what is left of it lies there in measured boulders (scatter.mjs). 0 to 1. */
+export const dug = (x, z) => smooth(3.5, 2.3, Math.hypot((x - 8.3) / 1.25, z - 124.4))
+function whole(x, z) { const s = firm(x, z), top = brink(x, z); return top > 1e8 ? s : Math.min(s, Math.max(-0.75, top - H(x, z))) }
 /** The weathered skin without what no rock holds: a blade or a needle thinner than some seventy centimetres has fallen long ago. On a grid as fine as a hand's length and a half each place takes the highest of the lowest round it, which leaves broad blocks and beds as they are, with their edges sat off. */
 const FINE = 0.34, raws = new Map(), firms = new Map(), kept = (map, i, j, f) => { const k = (i + 4096) * 8192 + j + 4096; let y = map.get(k); if (y === undefined) map.set(k, (y = f())); return y }
 const around = (i, j, f, pick) => { let o = f(i, j); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (a || b) o = pick(o, f(i + a, j + b)); return o }
@@ -87,3 +90,5 @@ export function dye(c, r, ny, x, y, z, land) {
 }
 /** How high the weathered skin lies over a place, for what stands on it. */
 export const skinAt = (x, z) => H(x, z) + skin(x, z)
+/** The same before the block by the first steps broke up. */
+export const skinWas = (x, z) => H(x, z) + whole(x, z)

@@ -109,13 +109,15 @@ function crown(c, H) {
   const back = (s, b, lip) => 0.05 + b * 0.075 + 0.42 * soft(s, 64, b * 31) + 0.34 * step(s, 150, b * 17 + 3) + 0.16 * step(s, 330, b * 23 + 5) + lip
   const inner = (f, i, d) => { const o = faces[wrap(f.k + (i ? 1 : -1), N)], p = f.xz(i ? f.l : 0), det = f.F[0] * o.F[1] - f.F[1] * o.F[0]; return [p[0] + (d * (o.F[1] - f.F[1])) / det, p[1] + (d * (f.F[0] - o.F[0])) / det] } // on the edge between two faces both stand back alike
   for (const f of faces) {
-    const m = rows.length + 2, at = (i, j) => {
+    const m = rows.length + 2, lies = (i, j) => {
       const s = (f.k + i / NQ) * L, q = (i / NQ) * f.l, end = i === 0 || i === NQ, foot = f.at(q, 0, 0), top = H(foot[0], foot[2]), y0 = S.rock - 0.12
       if (j === m) return [foot[0], top, foot[2]]
       const brow = j >= rows.length, [h, b, lip] = brow ? [all, beds.length, 0] : rows[j], cap = 0.12 + 0.55 * soft(s, 90, 71) + 0.3 * step(s, 210, 73), d = brow ? cap - (j === m - 1 ? 0.1 : 0) : j === 0 ? 0.08 : -back(s, b, lip)
       const y = brow ? top - (j === m - 1 ? 0.06 + 0.1 * soft(s, 170, 77) : 0.42 + 0.5 * soft(s, 120, 79)) : y0 + (h / all) * (top - 0.95 - y0) + (j ? 0.3 * (soft(s, 48, b * 13 + 1) - 0.5) * Math.sin((h / all) * Math.PI) : 0)
       const [x, z] = end ? inner(f, i, d) : f.xz(q, d); return [x, y, z]
     }
+    // no bed dips under the edge of the one below it, or the rock would fold over there and show its back
+    const cols = [...Array(NQ + 1)].map((_, i) => { const col = [...Array(m + 1)].map((_, j) => lies(i, j)); for (let j = 1; j < m; j++) col[j][1] = Math.min(col[m][1] - 0.012 * (m - j), Math.max(col[j][1], col[j - 1][1] + 0.012)); return col }), at = (i, j) => cols[i][j]
     c.patch((_, __, i, j) => at(i, j), NQ, m, ashlar, { orn: (i, j) => [((f.k + i / NQ) * L) / 6.4, 0.003 + 0.994 * Math.min(1, Math.max(0, (at(i, j)[1] - S.rock + 0.12) / Math.max(6.4, at(i, 0)[1] * 0 + H(...f.xz((i / NQ) * f.l)) - S.rock + 0.2))), 15, 1] })
     for (let i = 0; i < 4; i++) { const q = f.l * (0.08 + 0.84 * hash(f.k * 9 + i * 3)), e = -0.15 - 1.5 * hash(f.k * 5 + i * 7) ** 2, [x, z] = f.xz(q, e), t = 0.22 + 0.55 * hash(f.k * 3 + i * 11) ** 2; boulder(c, x, H(x, z) + t * 0.1, z, [t * 1.5, t * 0.7, t], f.k * 7 + i, ashlar, i, 9) }
   }
