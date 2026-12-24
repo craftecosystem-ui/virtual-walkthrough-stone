@@ -1,5 +1,6 @@
 /** Everything the page asks of the renderer. React components call these; none of them touches three.js. */
 import { MOMENTS, type MomentId } from '../world/moments'
+import { turnedAway } from '../world/backs'
 import { placesOf, plainId } from '../world/twins'
 import { daylight, holdHour, shine } from './daylight'
 import { Vector3 } from 'three'
@@ -247,12 +248,13 @@ export const detailComing = (id: string) => { const e = engine, q = e?.stood(id)
 const eye = new Vector3(), dir = new Vector3()
 export function facing(): string | null {
   const e = engine, c = e?.visitor.body?.c; if (!e || !c || get().phase !== 'walk') return null
-  const v = e.visitor, fx = Math.sin(v.yaw), fz = -Math.cos(v.yaw); let best: string | null = null, score = Infinity
+  const v = e.visitor, fx = Math.sin(v.yaw), fz = -Math.cos(v.yaw); let best: string | null = null, score = Infinity; const slots = [...e.placed.values()].map((q) => q.slot)
   for (const q of e.placed.values()) {
     if (q.slot.zone !== get().zone) continue
     const dx = q.slot.x - v.pos.x, dz = q.slot.z - v.pos.z, d = Math.hypot(dx, dz), gap = d - q.radius; if (gap > 3.4 || d < 0.2) continue
     const ahead = (dx * fx + dz * fz) / d; if (ahead < 0.55) continue
     const k = Math.max(0.2, gap) * (2 - ahead); if (k >= score) continue
+    if (turnedAway(q.slot, slots, v.pos.x, v.pos.z)) continue
     eye.set(v.pos.x, v.pos.y + 1.66, v.pos.z); dir.set(q.slot.x, q.slot.y + q.piece.height / 2, q.slot.z).sub(eye); const l = dir.length(); if (c.cast(eye, dir.divideScalar(l), Math.max(0.1, l - q.radius - 0.2)) !== Infinity) continue
     score = k; best = plainId(q.piece.id)
   }
