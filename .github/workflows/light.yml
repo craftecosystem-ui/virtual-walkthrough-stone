@@ -686,7 +686,7 @@ jobs:
         if: always()
         with: { name: eyes, path: out, if-no-files-found: ignore, retention-days: 14 }
 
-  # "sees": which rooms can be seen from where, looked up in the finished stone from every square metre of floor (scripts/look/sees.mjs), without a graphics card; for the light of the round itself,
+  # "sees": which rooms can be seen from where, looked up in the finished stone from every square metre of floor (scripts/look/sees.mjs), 0.4 seconds a place; for the light of the round itself,
   # or with "again" of the run in .github/light-run. "try": only a few places, for the time they take. The table is the artifact `sight`, and belongs to that stone alone (land.mjs)
   sees:
     needs: bake
@@ -694,7 +694,7 @@ jobs:
     name: looks round, ${{ matrix.share }}
     runs-on: ${{ matrix.on }}
     timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { on: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"ubuntu-latest\",\"macos-15\"]' || '[\"ubuntu-latest\"]') }}", share: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"100/400\"]' || '[\"1/36\",\"2/36\",\"3/36\",\"4/36\",\"5/36\",\"6/36\",\"7/36\",\"8/36\",\"9/36\",\"10/36\",\"11/36\",\"12/36\",\"13/36\",\"14/36\",\"15/36\",\"16/36\",\"17/36\",\"18/36\",\"19/36\",\"20/36\",\"21/36\",\"22/36\",\"23/36\",\"24/36\",\"25/36\",\"26/36\",\"27/36\",\"28/36\",\"29/36\",\"30/36\",\"31/36\",\"32/36\",\"33/36\",\"34/36\",\"35/36\",\"36/36\"]') }}" } }
+    strategy: { fail-fast: false, matrix: { on: ["macos-15"], share: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"100/400\"]' || '[\"1/10\",\"2/10\",\"3/10\",\"4/10\",\"5/10\",\"6/10\",\"7/10\",\"8/10\",\"9/10\",\"10/10\"]') }}" } }
     env: { LOAD_MS: '1500000', SOFT: "${{ matrix.on == 'ubuntu-latest' && '1' || '' }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

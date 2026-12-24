@@ -11,12 +11,12 @@ export const SIGHT = 95
 /** The names of a room's first and second step. */
 export const stands = (id: ZoneId) => `${id}:`
 export const works = (id: ZoneId) => `${id}~`
-/** How soon each room will be seen: 0 the visitor's own, 1 what shows from within a few steps, 2 from within a short walk, 3 the rest. */
+/** How soon each room will be seen: 0 the visitor's own, 1 what shows from within a few steps, 2 from within a short walk, 3 the rest; what shows only as a crumb comes half a ring later. */
 export type Ring = (z: ZoneId) => number
 /** By the table worked out from the stone; without one, by the plan's list. */
 export function rings(sight: Sight | undefined, x: number, y: number, here: ZoneId, sees: Record<ZoneId, ZoneId[]>): Ring {
-  const near = sight?.around(x, y, 8), next = sight?.around(x, y, 25)
-  if (near && next) return (z) => (z === here ? 0 : near.has(z) ? 1 : next.has(z) ? 2 : 3)
+  const l = [[8, true], [8, false], [25, true], [25, false]].map(([m, plain]) => sight?.around(x, y, m as number, plain as boolean))
+  if (l[1]) return (z) => { const k = l.findIndex((s) => s?.has(z)); return z === here ? 0 : k < 0 ? 3 : 1 + k / 2 }
   return (z) => (z === here ? 0 : sees[here].includes(z) ? 1 : sees[here].some((q) => q !== 'rim' && sees[q].includes(z)) ? 2 : 3)
 }
 /** The rooms that show from about a place where one arrives; `metres`: how far one may have gone from it. */

@@ -10,6 +10,8 @@ import zlib from 'node:zlib'
 import * as P from '../../src/stone/world/plan.ts'
 import { stoneName } from '../../src/stone/engine/sight.ts'
 import { open } from './browser.mjs'
+/** Points of the six pictures from which on a room shows as more than a crumb: about twenty by twenty points of a screen. */
+const PLAIN = 150
 const [file = 'sees.json', second = '1/1', world] = process.argv.slice(2), ROOMS = [...P.ZONES.map((z) => z.id), 'terrain', 'land']
 if (file === '--table') { // every file of the folder together: room by room what is seen, beside the plan's own list
   const parts = fs.readdirSync(second, { recursive: true }).filter((f) => /sees[^\\/]*\.json$/.test(f)).map((f) => JSON.parse(fs.readFileSync(path.join(second, f), 'utf8'))), all = parts.flatMap((q) => q.places), from = {}; let gaps = 0
@@ -19,8 +21,8 @@ if (file === '--table') { // every file of the folder together: room by room wha
     console.log(`${zone.padEnd(13)} ${places} places; sees ${Object.entries(got).sort((a, b) => b[1].places - a[1].places).map(([r, c]) => `${r} ${((c.places / places) * 100).toFixed(0)}`).join(', ')} %`); for (const [r, c] of more) console.log(`   NOT IN THE LIST: ${r}, from ${c.places} places, at most ${c.most} points, from ${c.at.map((n) => n.toFixed(2)).join(',')}`); if (idle.length) console.log(`   in the list, but never seen: ${idle.join(', ')}`) }
   console.log(`${all.length} looks round; ${gaps} pairs of rooms are missing in the plan's list`)
   if (world) { const f = path.join(world, 'manifest.json'), man = JSON.parse(fs.readFileSync(f, 'utf8')), stone = stoneName(man.chunks); if (stone !== parts[0].stone) throw new Error('the world there is of another stone')
-    const bits = (seen) => ROOMS.reduce((b, r, k) => (seen[r] ? b | (1 << k) : b), 0) >>> 0, floors = all.filter((p) => !p[4].startsWith('water ')), head = Buffer.from(JSON.stringify({ stone, rooms: ROOMS, cells: floors.length })), len = Buffer.alloc(4), body = Buffer.alloc(floors.length * 10); len.writeUInt32LE(head.length)
-    floors.forEach(([x, z, y, , , seen], k) => { body.writeInt16LE(Math.floor(x), k * 10); body.writeInt16LE(Math.floor(z), k * 10 + 2); body.writeInt16LE(Math.round(y * 100), k * 10 + 4); body.writeUInt32LE(bits(seen), k * 10 + 6) })
+    const bits = (seen, least) => ROOMS.reduce((b, r, k) => ((seen[r] ?? 0) >= least ? b | (1 << k) : b), 0) >>> 0, floors = all.filter((p) => !p[4].startsWith('water ')), head = Buffer.from(JSON.stringify({ stone, rooms: ROOMS, cells: floors.length })), len = Buffer.alloc(4), body = Buffer.alloc(floors.length * 14); len.writeUInt32LE(head.length)
+    floors.forEach(([x, z, y, , , seen], k) => { body.writeInt16LE(Math.floor(x), k * 14); body.writeInt16LE(Math.floor(z), k * 14 + 2); body.writeInt16LE(Math.round(y * 100), k * 14 + 4); body.writeUInt32LE(bits(seen, 1), k * 14 + 6); body.writeUInt32LE(bits(seen, PLAIN), k * 14 + 10) })
     const out = zlib.gzipSync(Buffer.concat([len, head, body]), { level: 9 }); fs.writeFileSync(path.join(world, 'sight.bin'), out); fs.writeFileSync(f, JSON.stringify({ ...man, sight: true })); console.log(`sight.bin: ${floors.length} places, ${(out.length / 1e3).toFixed(0)} kB`) }
   process.exit(0) }
 // one place in every square metre of every floor that can be walked, the eye in turn as low as a child's in a headset, seated, standing and at the top of a jump; and places on every water, for what it mirrors
