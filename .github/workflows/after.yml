@@ -30,7 +30,16 @@ jobs:
       - run: pip install --quiet --break-system-packages numpy scipy pillow opencv-python-headless
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked
-      - run: npx tsx scripts/world/collide.mjs --unbaked && cp public/world/touch.bin ../baked/ # the walls go by this branch's collide.mjs, not by the one the bake began with
+      # the walls go by this branch's collide.mjs, not by the one the bake began with: worked out here, or beforehand in the run named in .github/touch-run, if everything they hang on is still the same
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          is="$(cat scripts/world/collide.mjs scripts/world/touch.mjs src/stone/world/signs.ts public/world/scatter.json | sha1sum | cut -c1-40)"
+          if [ -f .github/touch-run ] && gh run download "$(cat .github/touch-run)" -n touch -D ../touch && [ "$(cat ../touch/from.txt)" = "$is" ]; then cp ../touch/touch.bin ../baked/; echo "the walls of run $(cat .github/touch-run)"
+          else npx tsx scripts/world/collide.mjs --unbaked && cp public/world/touch.bin ../baked/; fi
+      # the table of what is seen, made on the same stone in the run named in .github/sight-run, takes the place of the bake's own
+      - if: ${{ hashFiles('.github/sight-run') != '' }}
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh run download "$(cat .github/sight-run)" -n sight -D ../sight && npx tsx scripts/look/sees.mjs --beside ../sight/sight.bin ../baked
       - run: npx tsx scripts/world/land.mjs ../baked
       - run: npx tsx scripts/world/budget.mjs
         if: always()
