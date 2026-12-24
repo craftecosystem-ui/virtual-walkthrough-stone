@@ -3,7 +3,7 @@
  * It is carved in its own axes, x out from the tower, z to the north side, as the plan measures it (STREET, MARKET), and then set in its place.
  */
 import * as P from '../../../src/stone/world/plan.ts'
-import { beds, beyondDoors } from '../kit/beyond.mjs'
+import { beyondDoors } from '../kit/beyond.mjs'
 import { bayHalf, bayKind, RAIL, RAILS } from '../../../src/stone/world/rails.ts'
 import { box, Face, foiled, settle, worn } from '../kit/surface.mjs'
 import { kerb, shaft } from '../kit/light.mjs'
@@ -12,6 +12,7 @@ import { lay, standing } from '../kit/post.mjs'
 import { benches as seats } from '../kit/benches.mjs'
 import { Chunk } from '../kit/chunk.mjs'
 import { hash } from '../kit/vec.mjs'
+import { threshold } from '../kit/ways.mjs'
 import { basalt, gold, inlay, limestone, marble, paving, sandstone } from '../kit/stone.mjs'
 
 const S = P.SIDE, T = P.STREET, W = S.half, X0 = S.x0, X1 = S.x1, MID = T.mid, at = (x, z) => P.inWing('bazaar', x, z), H = (x, z) => P.mountainY(...at(x, z)), YAW = Math.atan2(at(0, 1)[0] - P.C1[0], at(0, 1)[1] - P.C1[1])
@@ -49,7 +50,7 @@ export function carve(Z) {
   const c = new Chunk('bazaar').mapped()
   floors(c); for (const s of SIDES) side(c, s); ends(c); street(c); crossing(c); passages(c); hung(c)
   settle(c, Z.bazaar.mapped(), at); seats(Z.bazaar, 'bazaar')
-  Z.bazaar.leave = beyondDoors('bazaar'); beds(Z.bazaar, 'bazaar', paving); Z['bazaar+'] = STAND; (Z.repeats ??= {}).bazaar = REPEATS
+  Z.bazaar.leave = beyondDoors('bazaar'); Z['bazaar+'] = STAND; (Z.repeats ??= {}).bazaar = REPEATS
 }
 
 /* ------------------------------------------------------------------ the floor: slabs along the street, a band at the pillars' feet, the crossing laid in rings */
@@ -255,9 +256,12 @@ function crossing(c) {
 /* ------------------------------------------------------------------ the ways in */
 function passages(c) {
   const dw = S.door, h = S.doorH, r = P.RING.r1 - 0.05
-  { const x = (z) => Math.sqrt(r * r - z * z); c.patch((u, v) => { const z = dw - 2 * dw * v; return [x(z) + (X0 - x(z)) * u, 0, z] }, 4, 4, paving, { normal: () => [0, 1, 0] }); c.patch((u, v) => { const z = dw - 2 * dw * v; return [x(z) + (X0 + 0.02 - x(z)) * u, h, z] }, 4, 4, sandstone, { normal: () => [0, -1, 0] })
+  // sills over the joints of the floors: at the ring, at the street's end, and at both ends of the way to the White Gallery
+  { const a = Math.sqrt(P.RING.r1 ** 2 - dw * dw); threshold(c, [a, -dw], [a, dw], [a - 1, 0], { out: 0.24 }); threshold(c, [X0, -dw], [X0, dw], [X0 + 1, 0]) }
+  { const [m, w] = DOOR, tan = Math.tan((P.MARBLE.a0 - S.bazaar) * (Math.PI / 180)), at = (s) => [m + s * w, (m + s * w) * tan]; threshold(c, [m - w, W], [m + w, W], [m, W - 1]); threshold(c, at(-1), at(1), [m, m * tan + 1], { mat: marble }) }
+  { const x = (z) => Math.sqrt(r * r - z * z); const from = Math.sqrt(P.RING.r1 ** 2 - dw * dw); c.patch((u, v) => [from + (X0 - from) * u, 0, dw - 2 * dw * v], 4, 4, paving, { normal: () => [0, 1, 0] }); c.patch((u, v) => { const z = dw - 2 * dw * v; return [x(z) + (X0 + 0.02 - x(z)) * u, h, z] }, 4, 4, sandstone, { normal: () => [0, -1, 0] })
     for (const s of SIDES) { const f = new Face(c, (a, b, d) => [a, b, s * (dw - d)]), a = x(dw); f.wall(a, 0, X0, h, [[a + 1.1, 0.9, X0 - 1.1, 3.3]], { step: 0.7 }); reveal(f, [a + 1.1, 0.9, X0 - 1.1, 3.3], s) ; f.sweep([[a, 0], [X0, 0]], worn([[0, 0.05], [0.3, 0.05], [0.34, 0.03], [0.4, 0.03], [0.44, -0.01]], 0.012)); f.sweep([[a, 3.7], [X0, 3.7]], worn(STRING.map(([p, q]) => [p, q * 0.6]).filter((_, k) => k % 2 === 0), 0.004)) } }
-  { const [m, w, g] = DOOR, tan = Math.tan((P.MARBLE.a0 - S.bazaar) * (Math.PI / 180)), end = (x) => x * tan + 0.05; c.patch((u, v) => { const x = m - w + 2 * w * u; return [x, 0, W + (end(x) - W) * (1 - v)] }, 3, 10, paving, { normal: () => [0, 1, 0] }); c.patch((u, v) => { const x = m - w + 2 * w * u; return [x, g, W - 0.02 + (end(x) - W + 0.02) * v] }, 3, 10, sandstone, { normal: () => [0, -1, 0] })
+  { const [m, w, g] = DOOR, tan = Math.tan((P.MARBLE.a0 - S.bazaar) * (Math.PI / 180)), end = (x) => x * tan + 0.05; c.patch((u, v) => { const x = m - w + 2 * w * u; return [x, 0, W - 0.01 + (end(x) - 0.04 - W) * (1 - v)] }, 3, 10, paving, { normal: () => [0, 1, 0] }); c.patch((u, v) => { const x = m - w + 2 * w * u; return [x, g, W - 0.02 + (end(x) - W + 0.02) * v] }, 3, 10, sandstone, { normal: () => [0, -1, 0] })
     for (const s of SIDES) { const l = end(m + s * w), f = new Face(c, (a, b, d) => [m + s * (w - d), b, a]), holes = [0, 1].map((k) => { const p = W + 1 + k * ((l - W - 1) / 2); return [p + 0.3, 0.9, p + (l - W - 1) / 2 - 0.5, 3.3] }); f.wall(W, 0, l, g, holes, { step: 0.8 }); for (const q of holes) reveal(f, q, s); f.sweep([[W, 0], [l, 0]], worn([[0, 0.05], [0.3, 0.05], [0.34, 0.03], [0.4, 0.03], [0.44, -0.01]], 0.012)) } }
 }
 /** A panel of flowers let into a wall. */

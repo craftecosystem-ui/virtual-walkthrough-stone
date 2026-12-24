@@ -56,10 +56,11 @@ export function eave(c, f, q0, q1, y, d, { near = true, seed = 1, mat = sandston
   run(c, f.round(q0, q1, 0.02), worn([[0, y - tall * 0.55], [d * 0.35, y - tall * 0.5], [d * 0.92, y - tall * 0.86], [d, y - tall * 0.92, 0.012], [d * 1.02, y - tall * 0.72, 0.012], [d * 0.62, y - tall * 0.22], [d * 0.3, y], [d * 0.3, y + 0.05], [d * 0.18, y + 0.07], [d * 0.18, y + 0.14], [0, y + 0.14]], 0.015, 1), { mat, step: near ? 0.8 : 9, rough: near ? 0.007 : 0, seed, ends: false })
   if (brackets) { const n = Math.max(2, Math.round((q1 - q0) / (near ? 0.55 : 0.8))); for (let i = 0; i <= n; i++) bracket(c, f, q0 + 0.08 + ((q1 - q0 - 0.16) * i) / n, y - tall * 0.5, 0.05, d * 0.62, tall * 0.62, { mat, near }) }
 }
-/** A bracket whose side is a double roll, `hw` half its width, reaching `d` out at its top y, `h` high. */
-export function bracket(c, f, q, y, hw, d, h, { mat = sandstone, near = true } = {}) {
+/** A bracket whose side is a double roll, `hw` half its width, reaching `d` out at its top y, `h` high, `back` of it in the wall: more where the wall behind steps back. */
+export function bracket(c, f, q, y, hw, d, h, { mat = sandstone, near = true, back = 0.04 } = {}) {
   const S = near ? [[0.1, -1], [0.22, -0.97], [0.3, -0.86], [0.27, -0.72], [0.33, -0.58], [0.5, -0.52], [0.62, -0.42], [0.62, -0.3], [0.7, -0.2], [0.88, -0.17], [0.98, -0.09], [1, 0]] : [[0.1, -1], [0.3, -0.85], [0.35, -0.55], [0.62, -0.4], [0.72, -0.18], [1, -0.06], [1, 0]], m = S.length - 1, p = (j, x) => f.at(q + x, y + S[j][1] * h, S[j][0] * d)
-  c.patch((_, __, i, j) => p(j, i ? hw : -hw), 1, m, mat); for (const s of [-1, 1]) c.patch((_, __, i, j) => (i === (s > 0 ? 0 : 1) ? p(j, s * hw) : f.at(q + s * hw, y + S[j][1] * h, -0.04)), 1, m, mat)
+  c.patch((_, __, i, j) => p(j, i ? hw : -hw), 1, m, mat); for (const s of [-1, 1]) c.patch((_, __, i, j) => (i === (s > 0 ? 0 : 1) ? p(j, s * hw) : f.at(q + s * hw, y + S[j][1] * h, -back)), 1, m, mat)
+  if (back !== 0.04) c.quad(f.at(q - hw, y - h, -back), f.at(q + hw, y - h, -back), f.at(q + hw, y - h, 0.1 * d), f.at(q - hw, y - h, 0.1 * d), mat)
 }
 /** Told to collide.mjs: this opening is no place for a body. What lies in it is not felt, a plate closes it, and who jumps at it slides off instead of being wedged beside the figure. */
 export const shut = (c, f, a, y0, b, y1, deep) => (c.shut ??= []).push({ at: f.at(a, y0, 0), R: f.R, F: f.F, w: b - a, h: y1 - y0, deep })
@@ -96,6 +97,7 @@ export function shrineNiche(c, f, q, foot, w, name, { deep = 0.5, near = true, g
 export function house(c, x, z, y, s, F, long = 1, mat = sandstone) {
   const R = [-F[1], F[0]], at = (q, d) => [x + R[0] * q + F[0] * d, z + R[1] * q + F[1] * d], w = 0.5 * s * long, d = 0.42 * s, way = new Way([at(-w, -d), at(-w, d), at(w, d), at(w, -d)], true), h = s
   run(c, way, worn([[0.06 * s, y], [0.06 * s, y + 0.08 * h], [0, y + 0.1 * h], [0, y + 0.42 * h], [0.05 * s, y + 0.44 * h], [0.2 * s, y + 0.4 * h], [0.21 * s, y + 0.45 * h], [0.02 * s, y + 0.58 * h], [-0.03 * s, y + 0.6 * h], [-0.03 * s, y + 0.68 * h], [0.06 * s, y + 0.7 * h], ...round(-0.12 * s, y + 0.84 * h, 0.17 * s, -20, 78, 3), [-0.36 * s, y + 1.12 * h]], 0.01, 1), { mat, step: 9 })
+  { const u = w - 0.35 * s, v = d - 0.35 * s, p = (q, e) => { const [a, b] = at(q, e); return [a, y + 1.118 * h, b] }; c.quad(p(-u, v), p(u, v), p(u, -v), p(-u, -v), mat) } // the ridge is closed
   c.lathe(x, z, [[0.12, 1.06], [0.16, 1.14], [0.07, 1.2], [0.1, 1.27], [0.004, 1.42]].map(([r, t]) => [r * s, y + t * h]), 8, mat)
   // the window in the roof's front: a horseshoe standing on the eave
   const o = [x + F[0] * d, z + F[1] * d], n = 10, p = (r, a, e) => { const q = Math.cos(a) * r, t = Math.sin(a) * r; return [o[0] + R[0] * q + F[0] * e, y + 0.72 * h + t, o[1] + R[1] * q + F[1] * e] }, r0 = 0.12 * s, r1 = 0.24 * s, A = (i) => -0.5 + ((Math.PI + 1) * i) / n

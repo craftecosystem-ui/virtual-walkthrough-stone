@@ -4,12 +4,13 @@
  * The rotunda beyond is round, sixteen bays wide, under a dome of lotus leaves that hang free of it, one row over the other, up to a bud at the top.
  */
 import * as P from '../../../src/stone/world/plan.ts'
-import { beds, beyondDoors } from '../kit/beyond.mjs'
+import { beyondDoors } from '../kit/beyond.mjs'
 import { benches } from '../kit/benches.mjs'
 import { kerb, shaft } from '../kit/light.mjs'
 import { lamp } from '../kit/pillars.mjs'
 import { basalt, gold, inlay, limestone, marble, sandstone } from '../kit/stone.mjs'
 import { box, Face, foiled, worn } from '../kit/surface.mjs'
+import { threshold } from '../kit/ways.mjs'
 
 const G = P.MARBLE, [CX, CZ] = P.C1, RAD = Math.PI / 180, H = P.mountainY, pol = (r, az) => [CX + r * Math.sin(az * RAD), CZ - r * Math.cos(az * RAD)], MID = (G.r0 + G.r1) / 2, WIDE = G.r1 - G.r0, RISE = 1.55, SLOT = [G.a0 + 3, G.a1 - 12], SIDES = [-1, 1]
 const D = [G.domeX, G.domeZ], R = G.domeR
@@ -36,7 +37,7 @@ function column(f, x, y0, y1, r = 0.17) {
 const hand = (f, a, b) => { const [A, B, N] = f.ways(a, b, 0); return (A[1] * B[2] - A[2] * B[1]) * N[0] + (A[2] * B[0] - A[0] * B[2]) * N[1] + (A[0] * B[1] - A[1] * B[0]) * N[2] < 0 }
 
 export function carve(Z) {
-  const c = Z.marble.mapped(); c.leave = beyondDoors('marble'); beds(c, 'marble', inlay)
+  const c = Z.marble.mapped(); c.leave = beyondDoors('marble')
   floors(c); outer(c); inner(c); ends(c); vault(c); passage(c); rotunda(c); dome(c)
   for (const l of P.lampsIn('marble')) lamp(c, l); benches(c, 'marble', marble)
 }
@@ -154,6 +155,7 @@ function vault(c) {
 /* ------------------------------------------------------------------ in from the Ambulatory */
 function passage(c) {
   const w = front.w / 2, h = front.h, z0 = front.p[1], IN = P.RING.r1 - 0.05, x = (r, z) => CX - Math.sqrt(r * r - (z - CZ) ** 2), put = (y, up, mat) => c.patch((u, v) => { const z = z0 - w + 2 * w * v; return [x(IN, z) + (x(G.r0 + 0.02, z) - x(IN, z)) * u, y, z] }, 4, 4, mat, { normal: () => [0, up, 0] }); put(0, 1, inlay); put(h, -1, marble)
+  for (const [r, s] of [[IN, 1], [G.r0, -1]]) { const a = [x(r, z0 - w), z0 - w], b = [x(r, z0 + w), z0 + w]; threshold(c, a, b, [a[0] + s, z0], { mat: marble, out: s > 0 ? 0.1 : 0.12, back: 0.34 }) } // over the joints of the floors
   for (const s of SIDES) { const f = new Face(c, (a, b, d) => [-a, b, z0 + s * (w - d)], { mat: marble, step: 0.9 }), a0 = -x(IN, z0 + s * w), a1 = -x(G.r0 + 0.02, z0 + s * w), l = a1 - a0, q = [a0 + 0.5, 0.75, a1 - 0.6, 5.4], m = (q[0] + q[2]) / 2, W = q[2] - q[0]; f.slabs(a0, 0, a1, h + 0.01, { holes: [q], seed: 60 + s }); f.slabs(q[0] - 0.01, q[1] - 0.01, q[2] + 0.01, q[3] + 0.01, { d: -0.14, seed: 70 + s }); f.sweep(box(...q).reverse(), FRAME.map(([p, d, ...n]) => [p, d < 0 && p < 0.01 ? -0.15 : d, ...n]), { closed: true, cut: { band: 'creeper', ...FRAMED } }); f.sweep([[a0, 0], [a1, 0]], PLINTH); const g = new Face(c, (a, b, d) => f.S(a, b, d - 0.14), { mat: marble }); for (let i = 0; i < 4; i++) iris(g, m + (i - 1.5) * (W / 4), 0.95, Math.min(0.92, W / 4 - 0.18), i); g.jali(q[0] + 0.12, 3.5, q[2] - 0.12, 5.28, { d: 0.05, thick: 0.045, pitch: 0.25, bar: 0.055, points: 8 }); g.sweep([[q[0], 3.36], [q[2], 3.36]], worn([[-0.06, -0.012], [-0.03, 0.06], [0.05, 0.09], [0.1, 0.09], [0.13, -0.012]], 0.01)); void l }
 }
 

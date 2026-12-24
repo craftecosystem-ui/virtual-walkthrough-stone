@@ -1,16 +1,17 @@
 """
-Carving for the Bazaar, the White Gallery and the Nave, cut out of the scans themselves: nothing in it is drawn.
+Carving for the Bazaar, the White Gallery and the Nave, cut out of the scans themselves. Only sheet 28 is made here: the strokes of a pick, which are no carving.
   python scripts/world/cuts.py <out folder> [points to a side, default 1024] [only these, 20,23]
 Writes relief-<k>.png and relief-<k>.u16 as relief.py does. The depths come from reliefs.mjs, which reads the scans in public/pieces; each piece's
 maker and licence stand with it in src/stone/world/collection*.ts, and only works given to everybody (CC0) or with credit (CC BY) are used.
 20 five bands to run along mouldings; 21 four dancers; 22 the irises; 23 a quarter of a round shaft; 24 two railings; 25 the company at the foot of
-a temple door; 26 the wheel of the law in its pillared house; 27 four upright creepers for square pillars.
+a temple door; 26 the wheel of the law in its pillared house; 27 four upright creepers for square pillars; 28 a quarry's
+face as the pick left it, course under course of long slanting strokes.
 """
 import sys, os, subprocess
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
-out = sys.argv[1]; n = int(sys.argv[2]) if len(sys.argv) > 2 else 1024; only = [int(k) for k in sys.argv[3].split(',')] if len(sys.argv) > 3 else range(20, 28)
+out = sys.argv[1]; n = int(sys.argv[2]) if len(sys.argv) > 2 else 1024; only = [int(k) for k in sys.argv[3].split(',')] if len(sys.argv) > 3 else range(20, 29)
 here = os.path.dirname(os.path.abspath(__file__)); cache = os.path.join(here, '../out/depth'); LOW, HIGH = -.12, .06
 GRID = {'aihole-door': 5600, 'temple-wall': 4200, 'temple-column': 4200, 'mughal-irises': 4200, 'bharhut-rail': 2800}
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); held = {}
@@ -56,6 +57,20 @@ def beside(parts):
     return H
 A = 'aihole-door'
 DANCE = [(.4965, .0700, .5375, .2045), (.4965, .2165, .5375, .3530), (.4965, .3700, .5400, .5060), (.4965, .5170, .5375, .6710)]
+def strokes(tall=3.2, wide=3.2, courses=7):
+    """A man stands before the rock and strikes down and to one side: grooves a hand's width long to an arm's length, side by side, a little fanned, each course begun anew under the last."""
+    r = np.random.default_rng(28); H = np.zeros((n, n), 'float32'); mx = wide / n; edge = np.cumsum(np.r_[0, r.uniform(.8, 1.2, courses)]); edge = edge / edge[-1] * tall
+    X, Y = np.meshgrid((np.arange(n) + .5) * mx, tall - (np.arange(n) + .5) * tall / n)
+    for c in range(courses):
+        lean = .62 + .12 * r.random(); x = 0.
+        while x < wide:
+            y1 = edge[c + 1] + r.uniform(-.03, .05); long = (edge[c + 1] - edge[c]) * r.uniform(.8, 1.12); w = r.uniform(.017, .027); deep = r.uniform(.007, .016); lie = lean + r.uniform(-.07, .07)
+            d = (y1 - Y) # how far down the stroke; it starts sharp and runs out
+            for turn in (-wide, 0, wide):
+                a = X - x - turn - d * lie; near = (np.abs(a) < w) & (d > 0) & (d < long)
+                if near.any(): t = d[near] / long; f = deep * np.minimum(1, t / .08) * (1 - t ** 3) * (1 - (np.abs(a[near]) / w) ** 1.5); H[near] = np.maximum(H[near], f)
+            x += w * r.uniform(1.25, 1.9)
+    slow = noise(3, 270, 3); flake = noise(11, 271, 5); return -H * (.45 + .75 * ss(.35, .6, slow)) + .016 * (slow - .5) - .009 * ss(.70, .78, flake)
 SHEETS = { # metres across, metres up, what lies on it
   20: (2.56, .64, lambda: rows([(0, .26, lambda w, h: cut(A, .5695, .062, .6085, .700, w, h, True, grow=4.2, broad=.2)), (.27, .47, lambda w, h: cut(A, .3785, .150, .4055, .690, w, h, True, grow=4.7, broad=.2)), (.48, .72, lambda w, h: cut('temple-wall', .335, .329, .900, .3635, w, h, grow=2.2, broad=.3)), (.73, .86, lambda w, h: cut('mughal-irises', .2420, .050, .2715, .945, w, h, True, grow=3.0, broad=.1)), (.87, 1, lambda w, h: cut('mughal-irises', .7320, .050, .7615, .945, w, h, True, grow=3.0, broad=.1))])),
   21: (1.32, 1.10, lambda: beside([(lambda w, h, q=q: cut(A, *q, w, h, grow=6.0, broad=.45, soft=5.)) for q in DANCE])),
@@ -65,6 +80,7 @@ SHEETS = { # metres across, metres up, what lies on it
   25: (1.50, 1.70, lambda: cut(A, .3640, .7060, .6170, .9930, n, n, grow=3.4, broad=.6)),
   26: (1.50, 1.40, lambda: cut('bharhut-rail', .045, .075, .965, .925, n, n, grow=1.5, broad=.5)),
   27: (1.12, 2.40, lambda: beside([(lambda w, h, q=q, g=g: cut(A, *q, w, h, grow=g, broad=.15)) for q, g in [((.5695, .062, .6085, .396), 7.0), ((.3785, .150, .4055, .420), 8.4), ((.5695, .366, .6085, .700), 7.0), ((.3785, .420, .4055, .690), 8.4)]])),
+  28: (3.20, 3.20, strokes),
 }
 def sheet(k):
     W, T, make = SHEETS[k]; H = make().astype('float32'); mx, my = W / n, T / n; mode = ('nearest', 'wrap'); blur = lambda a, m: nd.gaussian_filter(a, (m / my, m / mx), mode=mode)
