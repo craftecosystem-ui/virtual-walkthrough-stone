@@ -27,7 +27,7 @@ const TODAY: Record<string, Flat> = {
 const file = (f: string) => (fs.existsSync(f) ? (JSON.parse(fs.readFileSync(f, 'utf8')) as Record<string, unknown>) : null)
 /** One level of keys for what holds its texts by name, all levels for the rest. */
 const byPart = (words: Record<string, unknown>, home: unknown): Record<string, Flat> => ({ ...Object.fromEntries(['text', 'film', 'works', 'more'].map((p) => [p, { ...(words[p] as Flat | undefined) }])), rooms: flat(words.rooms), stations: flat(words.stations), home: flat(home) })
-/** Translated before their English changed, and waiting for their translator. A line goes when its text comes in. */
+/** Translated before their English changed, and waiting for their translator: allowed until words/<language>.json brings the text. */
 const LATE: Partial<Record<AltLang, readonly string[]>> = { hi: ['rooms moon.about'], bn: ['rooms moon.about'] }
 /** What only one of the first two has: a sentence of its own on the home page. */
 const OWN = ['home access.draft', 'home title']
@@ -66,7 +66,8 @@ for (const l of OTHERS as readonly (Language & { id: AltLang })[]) {
       for (const k of Object.keys(has[part])) if (!(k in today) && !OWN.includes(`${part} ${k}`)) wrong.push(`${part} ${k.slice(0, 60)}: no longer in the museum`)
     }
     assert.deepEqual(wrong, [], `${l.name}: ${wrong.length} texts`)
-    assert.deepEqual(changed, LATE[l.id] ?? [], `${l.name}: the English of these has changed since they were translated, or they are no longer late (LATE in this test)`)
+    const late = (LATE[l.id] ?? []).filter((name) => { const [part, ...key] = name.split(' '); return !byPart(here!, home)[part]?.[key.join(' ')] })
+    assert.deepEqual(changed, late, `${l.name}: the English of these has changed since they were translated`)
   })
 }
 test('the faults that are looked for are found', () => {

@@ -4,6 +4,7 @@ import { STATIONS, ZONES, type ZoneId } from '../world/plan'
 import { en, type Dict, type Key } from './en'
 import { LANGUAGES, languageOf, type AltLang, type Lang, type Language } from './languages'
 import { house } from './more/house'
+import { over } from './over'
 
 export type { AltLang, Lang, Language } from './languages'
 export interface Words {
@@ -117,7 +118,7 @@ const FIRST: Partial<Record<Lang, () => Promise<Words>>> = { hi: () => import('.
 /** words/<language>.json, as scripts/words/take-in.mjs writes it. */
 async function read(id: AltLang): Promise<Words> {
   const [file, first] = await Promise.all([import(`./words/${id}.json`) as Promise<{ default: Partial<Words> }>, FIRST[id]?.()]), w = file.default
-  return { text: { ...first?.text, ...w.text } as Dict, rooms: { ...first?.rooms, ...w.rooms } as Words['rooms'], stations: { ...first?.stations, ...w.stations }, film: { ...first?.film, ...w.film }, works: { ...first?.works, ...w.works }, ...(w.more ? { more: w.more } : {}) }
+  return over({ text: {}, rooms: {}, stations: {}, film: {}, works: {}, ...first } as Words, w)
 }
 /** Only the languages that are shown. */
 export const WORDS = Object.fromEntries(LANGS.flatMap((l) => (l.id === 'en' ? [] : [[l.id, () => read(l.id as AltLang)]]))) as Record<AltLang, () => Promise<Words>>

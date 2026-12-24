@@ -3,6 +3,7 @@
  * Every language but English is a machine-made draft, to be read by a native speaker (docs/VISITING.md).
  */
 import type { Lang } from '../../src/stone/i18n/core'
+import { over } from '../../src/stone/i18n/over'
 import type { ZoneId } from '../../src/stone/world/plan'
 
 export type FeatureId = 'lookout' | 'stairs' | 'dive' | 'floors' | 'sledge' | 'pattern' | 'inlay' | 'window' | 'beam' | 'film' | 'guide' | 'aloft' | 'body' | 'headset' | 'piece' | 'new' | 'closer' | 'making' | 'game' | 'trail' | 'india' | 'passport' | 'light' | 'rain' | 'lamp' | 'views' | 'photo'
@@ -268,5 +269,5 @@ export const WORDS = { en, hi, bn }
 export async function pageWords(lang: Lang): Promise<PageWords> {
   if (lang === 'en') return en
   const file = ((await import(`./home/${lang}.json`)) as { default: Partial<PageWords> }).default
-  return { ...(lang === 'hi' ? hi : lang === 'bn' ? bn : en), ...file }
+  return over<PageWords>(lang === 'hi' ? hi : lang === 'bn' ? bn : en, file)
 }
