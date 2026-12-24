@@ -11,10 +11,12 @@ export type Heard = (typeof HEARD)[number]
 /** Rooms with the sky over them. */
 const OPEN: readonly ZoneId[] = ['cleft', 'court', 'stepwell', 'rim', 'colossus', 'dawn', 'moon', 'quarry', 'lotus'], ROOM: Partial<Record<ZoneId, Heard>> = { stepwell: 'falls', court: 'threads', cleft: 'wind', rim: 'wind', colossus: 'wind', dawn: 'wind', moon: 'wind', quarry: 'wind', lotus: 'wind', cells: 'falls', sanctum: 'flame', ring: 'threads', upper: 'threads' }
 const CHIRP: readonly ZoneId[] = ['cleft', 'court', 'stepwell', 'upper', 'dawn', 'moon', 'quarry', 'lotus']
+/** Where the crickets of the night are heard: wherever there is sky, and in the two galleries and the Nave, which open on the Court. */
+const CRICKETS: readonly ZoneId[] = [...OPEN, 'ring', 'upper', 'nave']
 /** What a room sounds like as one comes in. */
 export function ofRoom(zone: ZoneId, hour: Hour, rain: boolean): Heard[] {
   const open = OPEN.includes(zone), out: Heard[] = [ROOM[zone] ?? 'quiet']
-  if (rain && open) out.push('rain'); else if (CHIRP.includes(zone)) out.push(hour === 'night' ? 'crickets' : 'birds')
+  if (rain && open) out.push('rain'); else if (hour === 'night') { if (CRICKETS.includes(zone)) out.push('crickets') } else if (CHIRP.includes(zone)) out.push('birds')
   return out
 }
 /** What a moment sounds like, or null when it is not worth a line. */

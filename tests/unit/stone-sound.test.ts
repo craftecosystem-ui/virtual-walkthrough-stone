@@ -1,10 +1,12 @@
 import { captionAt, FILM_STOPS } from '../../src/stone/content/film'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { COURT_FALLS, RIM, mountainY, LAMPS, PILLARS, ZONES, FALL, COURT, HALL, zoneAt, zoneUnder } from '../../src/stone/world/plan'
+import { COURT_FALLS, EYE, groundY, RIM, mountainY, LAMPS, PILLARS, ZONES, FALL, COURT, HALL, zoneAt, zoneUnder } from '../../src/stone/world/plan'
 import { BANDS, hear, images, roomAt, rooms, trace, way, decay, AIR, ABSORB, type RoomId } from '../../src/stone/sound/rooms'
 import { NARRATION, Narrator } from '../../src/stone/sound/narration'
 import { Soundscape } from '../../src/stone/sound'
+import { CRICKETS, cricketsAt, singing, swell } from '../../src/stone/sound/crickets'
+import { ofRoom } from '../../src/stone/sound/captions'
 
 const all = await Promise.all(rooms().map(async (r) => ({ r, a: await trace(r) }))), mid = (id: RoomId) => all.find((q) => q.r.id === id)!.a.t60[2]
 
@@ -41,6 +43,21 @@ test('no jump in loudness across a doorway', () => {
   for (const z of [HALL.z1 - 1, -COURT.z - 1]) assert.ok(Math.abs(L(z + 0.05) - L(z - 0.05)) < 2.5, `z ${z}: ${L(z + 0.05)} ${L(z - 0.05)}`)
 })
 test('lamps burn in rooms that exist', () => { for (const l of LAMPS) assert.ok(all.some((q) => q.r.id === roomAt(zoneUnder(l.p[0], l.p[2], l.p[1]), l.p[0], l.p[2]))) })
+
+const SKY = ['cleft', 'rim', 'court', 'stepwell', 'colossus', 'quarry', 'lotus', 'dawn', 'moon'] as const
+const there = (id: string, hour: 'day' | 'gold' | 'night') => { const z = ZONES.find((q) => q.id === id)!; return cricketsAt([z.arrive[0], groundY(z.arrive[0], z.arrive[1], z.floor) + EYE, z.arrive[1]], z.id, hour) }
+test('by night crickets sing in every place with the sky over it, more softly indoors, a few at dusk and none by day', () => {
+  for (const id of SKY) { assert.ok(CRICKETS.filter((q) => q.room === id).length >= 2, id); assert.ok(there(id, 'night') > there(id, 'gold') + 1.5 && there(id, 'gold') > -Infinity, id); assert.equal(there(id, 'day'), -Infinity) }
+  // what opens on a place hears less of it, and the innermost rooms next to nothing
+  for (const [id, by, less] of [['ring', 'court', 4], ['upper', 'court', 10], ['nave', 'court', 10], ['sanctum', 'court', 18], ['cells', 'stepwell', 15], ['ante', 'colossus', 10], ['hall', 'court', 18]] as const) assert.ok(there(id, 'night') < there(by, 'night') - less, `${id} ${there(id, 'night')} / ${by} ${there(by, 'night')}`)
+  for (const id of SKY) { assert.ok(ofRoom(id, 'night', false).includes('crickets'), id); for (const h of ['day', 'gold'] as const) assert.ok(!ofRoom(id, h, false).includes('crickets')); assert.ok(!ofRoom(id, 'night', true).includes('crickets')) }
+  for (const id of ['ring', 'upper', 'nave'] as const) assert.ok(ofRoom(id, 'night', false).includes('crickets'), id)
+  for (const id of ['sanctum', 'cells', 'ante', 'hall'] as const) assert.ok(!ofRoom(id, 'night', false).includes('crickets'), id)
+})
+test('no two crickets of a place keep step, and none ever sings evenly', () => {
+  for (const id of SKY) { const l = CRICKETS.filter((q) => q.room === id); assert.equal(new Set(l.map((q) => q.rate)).size, l.length, id); assert.ok(l.every((q) => q.rate > 0.9 && q.rate < 1.1)); assert.equal(l.filter((q) => singing(q, 'gold') > 0).length, 1, id) }
+  CRICKETS.forEach((q, k) => { const v = Array.from({ length: 1800 }, (_, i) => swell(k, i / 5)); assert.ok(Math.min(...v) > 0.05 && Math.max(...v) <= 1 && Math.max(...v) / Math.min(...v) > 3, q.id) })
+})
 
 const keys = FILM_STOPS
 test('captions do not overlap, fit the film, and leave time to read or speak them', () => {

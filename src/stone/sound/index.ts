@@ -5,22 +5,23 @@
  */
 import type { Moment, Surface } from '../engine/events'
 import { CH, COURT_FALLS, FALL, HALL, LAMPS, MONO, POOLS, WATERS, WELL, parted, zoneUnder, ZONES, type Vec3, type ZoneId } from '../world/plan'
+import { BACK, CRICKETS, letIn, SHY, single, singing, STILL, swell } from './crickets'
 import { AIR, hear, roomAt, rooms, trace, type Room, type RoomId } from './rooms'
-import { recorded, type Takes } from './recorded'
+import { events, recorded, type Takes } from './recorded'
 import { LOOPS, impulse, rest, singles, slices, tools, type Cue, type LoopId, type Work } from './synth'
 
 export { WORK } from './synth'
 export { NARRATION, Narrator } from './narration'
 export type { Cue, Work } from './synth'
 type Hour = 'day' | 'gold' | 'night'
-export interface Listener { x: number; y: number; z: number; /** radians, 0 north, clockwise, as Visitor.yaw */ yaw: number; zone: ZoneId; hour: Hour; /** metres a second over the floor; 0 while the film plays */ speed: number; dt: number; /** how hard it rains, 0 to 1 */ rain?: number }
+export interface Listener { x: number; y: number; z: number; /** radians, 0 north, clockwise, as Visitor.yaw */ yaw: number; zone: ZoneId; hour: Hour; /** metres a second over the floor; 0 while the film plays */ speed: number; dt: number; /** how hard it rains, 0 to 1 */ rain?: number; /** a work and its story are open, or the film plays: the crickets keep back */ told?: boolean }
 export interface Options {
   /** 'low' shortens the echoes and drops head-related panning, for phones. */
   quality?: 'low' | 'high'
   /** An OfflineAudioContext, to render a visit to a file for checking. */
   context?: BaseAudioContext
 }
-interface Voice { id: string; loop: LoopId; at: Vec3; room: RoomId; /** loudness at one metre */ level: number; /** half-width of a broad source: no louder than this from close by */ wide: number; hours?: Partial<Record<Hour, number>>; reach: number }
+interface Voice { id: string; loop: LoopId; at: Vec3; room: RoomId; /** loudness at one metre */ level: number; /** half-width of a broad source: no louder than this from close by */ wide: number; hours?: Partial<Record<Hour, number>>; reach: number; /** at this speed; or at one by chance */ rate?: number; /** a living thing: its number, it swells, and falls silent when somebody comes near */ alive?: number }
 interface Live { v: Voice; src: AudioBufferSourceNode; dry: GainNode; send: GainNode; shelf: BiquadFilterNode; pan: PannerNode; on: boolean }
 interface Echo { room: RoomId; input: GainNode; nodes: AudioNode[]; out: GainNode; until: number }
 
@@ -62,6 +63,13 @@ export class Soundscape {
   private wait = 0
   private lastTake: Record<string, number> = {}
   private nextBird = 0
+  private nextChirp = 0
+  private chirpAt = 0
+  /** Somebody is speaking. */
+  private spoken = false
+  private chirps: AudioBuffer[] | null = null
+  /** Until when each cricket that was walked up to stays silent. */
+  private still = new Map<number, number>()
   private gust = 0
   private clock = 0
   private vol = 0.8
@@ -79,7 +87,7 @@ export class Soundscape {
       V('fall-spray', 'spray', [0, 1.5, z + 7], 'stepwell', 4.2, 6, 160), V('fall-pool', 'plunge', [0, FALL.foot, z + 21], 'stepwell', 7, 5, 120),
       ...COURT_FALLS.flatMap(({ x, z: q }, i) => [V(`court-${i}`, 'thread', [x, 0.9, q], 'court', 2.4, 1, 130), V(`court-spray-${i}`, 'spray', [x, 1.4, q], 'court', 0.9, 1.6, 90)]),
       V('pool', 'lap', [0, FALL.foot, WELL.zc + 9], 'stepwell', 0.9, 4, 45), V('moat', 'lap', [0, -0.4, MONO.z + MONO.moatOut + 3], 'court', 0.35, 1.5, 22),
-      V('cricket-w', 'crickets', [-26, 9, 18], 'court', 1.6, 2, 130, { day: 0, gold: 0.25, night: 1 }), V('cricket-e', 'crickets', [6, 9, 96], 'cleft', 1.2, 2, 130, { day: 0, gold: 0.2, night: 1 }), V('cricket-n', 'crickets', [25, 4, WELL.zc + 20], 'stepwell', 1.4, 2, 130, { day: 0, gold: 0.2, night: 1 }),
+...CRICKETS.map((q, k): Voice => ({ ...V(q.id, q.loop, q.at, q.room, q.level, 2, 90, { day: 0, gold: singing(q, 'gold'), night: 1 }), rate: q.rate, alive: k })),
       ...WATERS.map((w): Voice => { const p = POOLS.find((q) => q.id === w.id)!, m: Vec3 = w.id === 'dawn' || w.id === 'moon' ? [Math.sign(p.x) * (HALL.r + 14), 0.1, CH[1]] : [p.x, 0.1, p.z]; return V(`lap-${w.id}`, 'lap', m, w.zone, 0.4, 3, 26) }),
       ...LAMPS.filter((l) => !l.ledge).map((l, i) => V(`lamp-${i}`, 'flame', l.p, roomAt(zoneUnder(l.p[0], l.p[2], l.p[1]), l.p[0], l.p[2]), l.hang ? 0.34 : Math.abs(l.p[0]) < 1 ? 0.06 : 0.24, 0.5, 11) /* the sanctum's one flame is small, and the room should be almost silent */),
     ]
@@ -120,7 +128,7 @@ export class Soundscape {
     for (const v of [...this.voices].sort((a, b) => this.gap(a, l) - this.gap(b, l))) {
       const buffer = await this.loop(v.loop); if (this.dead) return
       const src = c.createBufferSource(), dry = c.createGain(), send = c.createGain(), shelf = c.createBiquadFilter(), pan = c.createPanner()
-      src.buffer = buffer; src.loop = true; src.playbackRate.value = 0.96 + 0.08 * Math.random(); shelf.type = 'highshelf'; shelf.frequency.value = 1400; dry.gain.value = 0; send.gain.value = 0
+      src.buffer = buffer; src.loop = true; src.playbackRate.value = v.rate ?? 0.96 + 0.08 * Math.random(); shelf.type = 'highshelf'; shelf.frequency.value = 1400; dry.gain.value = 0; send.gain.value = 0
       pan.panningModel = this.o.quality === 'low' || v.wide >= 1.5 ? 'equalpower' : 'HRTF' // a broad source has no single point for the ear to place
       pan.rolloffFactor = 0 // distance is worked out here, along the path the sound really takes
       shelf.connect(dry).connect(pan); shelf.connect(send)
@@ -165,6 +173,7 @@ export class Soundscape {
       const { v } = q, h = hear(me, room, v.at, v.room), hr = v.hours?.[l.hour] ?? 1
       if (!h || h.dist > v.reach || hr === 0) { if (q.on) { q.dry.gain.setTargetAtTime(0, t, 0.3); q.send.gain.setTargetAtTime(0, t, 0.3); if (q.dry.gain.value < 1e-4) this.wire(q, false) } continue }
       if (!q.on) this.wire(q, true)
+      if (v.alive !== undefined) { const amp = v.level * LIFT[v.room] * hr * db(-h.low) * this.alive(v, l, h.dist) * letIn(room), near = Math.hypot(h.dist, v.wide), slow = Math.max(tau, amp ? 0.7 : 0.12); q.dry.gain.setTargetAtTime((amp / near) * Math.min(1, (v.reach - h.dist) / (v.reach * 0.25)), t, slow); q.send.gain.setTargetAtTime(amp * h.send, t, slow); q.shelf.gain.setTargetAtTime(Math.max(-40, h.low - h.high - 4.34 * AIR[5] * h.dist), t, tau); this.place(q.pan, h.at, l, tau); continue }
       const amp = v.level * LIFT[v.room] * hr * db(-h.low), near = Math.hypot(h.dist, v.wide), edge = Math.min(1, (v.reach - h.dist) / (v.reach * 0.25))
       q.dry.gain.setTargetAtTime((amp / near) * edge, t, tau); q.send.gain.setTargetAtTime(amp * h.send * edge, t, tau)
       q.shelf.gain.setTargetAtTime(Math.max(-40, h.low - h.high - 4.34 * AIR[5] * h.dist), t, tau)
@@ -176,6 +185,19 @@ export class Soundscape {
     this.pour(l.rain ?? 0, room, t)
     this.wind.forEach((q, k) => { q.g.gain.setTargetAtTime(0.30 * AIR_IN[room] * w * (k ? 0.92 : 1), t, 0.5); q.f.frequency.setTargetAtTime(260 + 900 * w, t, 0.5) })
     if (this.one && l.hour !== 'night' && t > this.nextBird) { this.nextBird = t + (l.hour === 'day' ? 9 : 16) + Math.random() * 24; if (SKY[room] > 0.03 && this.running !== false) this.bird(l, room) }
+    if (this.one && l.hour !== 'day' && t > this.nextChirp) { this.nextChirp = t + (l.hour === 'night' ? 5 : 20) + Math.random() * (l.hour === 'night' ? 11 : 30); if (single(room) && !(l.rain && l.rain > 0.2) && this.running !== false) void this.chirp(l, room) }
+  }
+  /** How loud a cricket is just now, 0 to 1. */
+  private alive(v: Voice, l: Listener, dist: number) {
+    const k = v.alive!; if (l.speed > 0.4 && dist < SHY) this.still.set(k, this.clock + STILL + 5 * Math.random())
+    return this.clock < (this.still.get(k) ?? 0) ? 0 : swell(k, this.clock) * (l.told || this.spoken ? BACK : 1) * (1 - Math.min(1, 1.4 * (l.rain ?? 0)))
+  }
+  /** A single one, not far, from another side than the last. */
+  private async chirp(l: Listener, room: RoomId) {
+    if (!this.chirps) { const c = this.ctx!, b = await this.loop('chirps'), r = b.sampleRate, d = b.getChannelData(0), list: AudioBuffer[] = [], one = events(d, r); for (let k = 0; k + 3 < one.length && list.length < 8; k += 3) { const m = 1 + (list.length % 3), from = Math.floor(one[k][0] * r), n = Math.min(d.length, Math.ceil(one[k + m - 1][1] * r)) - from; if (n > r * 2.2) continue; const q = c.createBuffer(1, n, r); q.getChannelData(0).set(d.subarray(from, from + n)); list.push(q); await rest() } this.chirps = list /* one, two or three chirps of the same cricket */ }
+    if (this.dead || this.quiet || !this.chirps.length) return
+    this.chirpAt += Math.PI * (0.55 + 0.9 * Math.random()); const d = 9 + 10 * Math.random(), at: Vec3 = [l.x + Math.sin(this.chirpAt) * d, l.y - 1 + 3 * Math.random(), l.z - Math.cos(this.chirpAt) * d], a = single(room) * LIFT[room] * (l.told || this.spoken ? BACK : 1) * (0.6 + 0.4 * Math.random())
+    this.play(this.chirps[Math.floor(Math.random() * this.chirps.length)], a / d, a * 0.5, 0.96 + 0.09 * Math.random(), at, l)
   }
   /** Rain: loud under open sky, and only its low part through the rock. Made when it first rains. */
   private pour(rain: number, room: RoomId, t: number) {
@@ -232,7 +254,7 @@ export class Soundscape {
   /** 0 to 1. */
   setVolume(v: number) { this.vol = Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0)); if (this.ctx && !this.quiet) this.master.gain.setTargetAtTime(this.vol, this.ctx.currentTime, 0.08) }
   /** Lower everything under a speaking voice. */
-  duck(on: boolean) { if (this.ctx) this.duckNode.gain.setTargetAtTime(on ? 0.42 : 1, this.ctx.currentTime, on ? 0.15 : 0.6) }
+  duck(on: boolean) { this.spoken = on; if (this.ctx) this.duckNode.gain.setTargetAtTime(on ? 0.42 : 1, this.ctx.currentTime, on ? 0.15 : 0.6) }
   mute(on = true) {
     this.quiet = on; const c = this.ctx; if (!c) return; if (this.stopTimer) clearTimeout(this.stopTimer); this.stopTimer = 0
     if (on) { this.master.gain.setTargetAtTime(0, c.currentTime, 0.12); this.stopTimer = setTimeout(() => this.sleep(), 900) } else { this.wake(); this.master.gain.setTargetAtTime(this.vol, c.currentTime, 0.25) }
