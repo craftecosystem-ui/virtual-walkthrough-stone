@@ -12,7 +12,7 @@ import { ZONES } from '../../src/stone/world/plan'
 import SOURCES from '../../src/stone/world/sources.json'
 
 process.env.DB_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'credits-')), 'stone.sqlite'); for (const k of ['DATABASE_URL', 'USE_REMOTE', 'S3_BUCKET', 'VERCEL']) delete process.env[k] // read when the page is first asked for
-const cutScans = cutFrom as () => string[], page = async () => (await (await import('../../app/credits/page')).default()) as Node
+const cutScans = cutFrom as () => string[], page = async () => (await (await import('../../app/credits/page')).default({ searchParams: Promise.resolve({}) })) as Node
 type Carved = { title: string; author: string; license: string; url?: string; pieces: string[]; rooms: string[] }
 const LIST = CARVING as Record<string, Carved>, sources = SOURCES as Record<string, { title: string; url: string; license: string }>
 type Node = { type?: unknown; props?: Record<string, unknown> } | string | number | boolean | null | undefined | Node[]

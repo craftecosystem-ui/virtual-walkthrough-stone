@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from 'react'
 import { LISTING_ID, normalizeWish } from './form'
 import type { Next } from './checkout'
+import { inEnglish, type MarketKey, type Vars } from './words'
 import { LIMITS, type EnquiryInput, type PublicListing, type Wish } from './types'
 
 export interface Basket { items: { id: string; qty: number }[]; wish: Wish | null }
@@ -46,15 +47,16 @@ export const getTyped = () => typed
 export const setTyped = (t: typeof BLANK) => { typed = t }
 
 /* ---- the server */
-export class SendError extends Error { constructor(message: string, readonly field = '', readonly gone: string[] = []) { super(message) } }
+export class SendError extends Error { constructor(message: string, readonly field = '', readonly gone: string[] = [], readonly key?: string, readonly vars?: Vars) { super(message) } }
+const broken = (key: MarketKey) => new SendError(inEnglish(key), '', [], key)
 export async function fetchListings(): Promise<PublicListing[]> {
   const r = await fetch('/api/market'); if (!r.ok) throw new Error('market')
   return ((await r.json()) as { listings: PublicListing[] }).listings
 }
 export async function send(e: EnquiryInput & { website: string }): Promise<{ ref: string; next: Next }> {
   let r: Response
-  try { r = await fetch('/api/market/enquiries', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(e) }) } catch { throw new SendError('The museum could not be reached, so nothing was sent. Check the connection and try again.') }
-  const b = (await r.json().catch(() => null)) as { ref?: string; next?: Next; error?: string; field?: string; gone?: string[] } | null
-  if (!r.ok || !b?.ref || !b.next) throw new SendError(b?.error ?? 'Something went wrong and nothing was sent. Please try again.', b?.field, b?.gone)
+  try { r = await fetch('/api/market/enquiries', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(e) }) } catch { throw broken('form.unreached') }
+  const b = (await r.json().catch(() => null)) as { ref?: string; next?: Next; error?: string; field?: string; gone?: string[]; key?: string; vars?: Vars } | null
+  if (!r.ok || !b?.ref || !b.next) throw b?.error ? new SendError(b.error, b.field, b.gone, b.key, b.vars) : broken('form.failed')
   return { ref: b.ref, next: b.next }
 }

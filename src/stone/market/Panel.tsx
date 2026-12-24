@@ -1,17 +1,19 @@
 'use client'
 /** The bazaar inside the museum, at the market desk. It is its own dialog; StationPanel holds the museum still meanwhile. */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useT } from '../i18n'
+import { market } from '../i18n/more/market'
 import { stamp } from '../ui/passport'
 import { visitPiece } from '../ui/session'
 import type { Station } from '../world/plan'
 import { Commission } from './Commission'
 import { BasketLink, BasketView, Browse, Go, HostProvider, ItemView, type Host, type View } from './parts'
 import { fetchListings } from './store'
-import { PROMISE, type PublicListing } from './types'
+import type { PublicListing } from './types'
 import './market.css'
 
 export default function Panel({ station, onClose }: { station: Station; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null), body = useRef<HTMLDivElement>(null), [view, setView] = useState<View>({ at: 'browse' }), [listings, setListings] = useState<PublicListing[] | null>(null), [failed, setFailed] = useState(false), scroll = useRef(0), was = useRef<View>(view)
+  const w = useT(), g = w.part(market), ref = useRef<HTMLDialogElement>(null), body = useRef<HTMLDivElement>(null), [view, setView] = useState<View>({ at: 'browse' }), [listings, setListings] = useState<PublicListing[] | null>(null), [failed, setFailed] = useState(false), scroll = useRef(0), was = useRef<View>(view)
   useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); return () => d?.close() }, [])
   const load = useCallback(() => { fetchListings().then((l) => { setFailed(false); setListings(l) }, () => setFailed(true)) }, [])
   useEffect(load, [load])
@@ -29,15 +31,15 @@ export default function Panel({ station, onClose }: { station: Station; onClose:
   const host: Host = { href: () => '', go, see: (piece) => { onClose(); visitPiece(piece) } }, item = view.at === 'item' ? listings?.find((l) => l.id === view.id) : undefined
   return (
     <HostProvider value={host}>
-      <dialog ref={ref} data-ui className="st-sheet st-sheet--wide mk mk--dark mk-panel" aria-labelledby="mk-title" onCancel={(e) => { if (e.target === ref.current) { e.preventDefault(); onClose() } }} onClose={(e) => { if (e.target === ref.current && !ref.current?.open) onClose() }} onClick={(e) => { if (e.target === ref.current) onClose() }}>
-        <header className="mk-panel__head"><h2 id="mk-title">{station.name}</h2><p className="mk-row">{view.at !== 'browse' && <Go to={{ at: 'browse' }} className="mk-btn">All pieces</Go>}{view.at !== 'basket' && <BasketLink />}<button type="button" className="mk-btn" onClick={onClose}>Close</button></p></header>
+      <dialog ref={ref} data-ui lang={g.lang} className="st-sheet st-sheet--wide mk mk--dark mk-panel" aria-labelledby="mk-title" onCancel={(e) => { if (e.target === ref.current) { e.preventDefault(); onClose() } }} onClose={(e) => { if (e.target === ref.current && !ref.current?.open) onClose() }} onClick={(e) => { if (e.target === ref.current) onClose() }}>
+        <header className="mk-panel__head"><h2 id="mk-title">{w.station(station.id).name}</h2><p className="mk-row">{view.at !== 'browse' && <Go to={{ at: 'browse' }} className="mk-btn">{g('market.all')}</Go>}{view.at !== 'basket' && <BasketLink />}<button type="button" className="mk-btn" onClick={onClose}>{w.t('sheet.close')}</button></p></header>
         <div ref={body} className="mk-panel__in" tabIndex={-1}>
           {view.at === 'commission' ? <Commission heading="h3" />
-            : failed ? <div className="mk-none"><p role="alert">The bazaar could not be reached.</p><p className="mk-row"><button type="button" className="mk-btn" onClick={load}>Try again</button></p></div>
-            : !listings ? <p className="mk-none" role="status">Laying out the pieces…</p>
+            : failed ? <div className="mk-none"><p role="alert">{g('market.unreached')}</p><p className="mk-row"><button type="button" className="mk-btn" onClick={load}>{g('market.retry')}</button></p></div>
+            : !listings ? <p className="mk-none" role="status">{g('market.loading')}</p>
             : view.at === 'basket' ? <BasketView listings={listings} heading="h3" />
             : item ? <ItemView key={item.id} l={item} heading="h3" />
-            : <><p className="mk-lead mk-panel__say">{PROMISE}</p><Browse listings={listings} /></>}
+            : <><p className="mk-lead mk-panel__say">{g('market.promise')}</p><Browse listings={listings} /></>}
         </div>
       </dialog>
     </HostProvider>

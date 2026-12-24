@@ -26,6 +26,7 @@ import type { Next } from '../../stone/market/checkout'
 import { clean, FieldError, LISTING_ID, normalizeEnquiry } from '../../stone/market/form'
 import { buyRefusal, normalizeListing, pieceRefusal, problems, saysIvory } from '../../stone/market/rules'
 import { GUIDES, seedListings } from '../../stone/market/seed'
+import { tell } from '../tell'
 import { ENQUIRY_STATES, labelOf, LIMITS, minorDigits, PURPOSES, wishText, type Enquiry, type EnquiryState, type Listing, type PublicListing, type Purpose } from '../../stone/market/types'
 import { SITE } from '../../site'
 import { type Actor, audit } from '../audit'
@@ -42,7 +43,7 @@ import { createRateLimiter, decodeParam, fail, HttpError, inList, isRecord } fro
 interface Row { id: string; draft: unknown; live: unknown; archived: number; sort: number; updated_at: string; updated_by: string | null; published_at: string | null }
 
 /** A refused value becomes a 400 that names its field. */
-const asField = <T>(fn: () => T): T => { try { return fn() } catch (e) { if (e instanceof FieldError) throw new HttpError(400, e.message, { field: e.field }); throw e } }
+const asField = <T>(fn: () => T): T => { try { return fn() } catch (e) { if (e instanceof FieldError) throw new HttpError(400, e.message, { field: e.field, ...(e.key ? { key: e.key, vars: e.vars } : {}) }); throw e } }
 /** Strictly after `prev`, so two saves in one millisecond still differ. */
 const stampAfter = (prev?: string | null) => new Date(Math.max(Date.now(), prev ? Date.parse(prev) + 1 : 0)).toISOString()
 
@@ -241,19 +242,19 @@ const newRef = () => { let s = ''; while (s.length < 6) for (const b of randomBy
 
 /** POST /api/market/enquiries */
 export const sendEnquiry = route(async (c) => {
-  if (!triesPerIp(c.ip)) return fail(429, 'That was a lot of tries. Please wait a few minutes.')
+  if (!triesPerIp(c.ip)) return tell(429, 'form.no.tries')
   const b = await c.json({ maxBytes: ENQUIRY_MAX_BYTES })
   const answer = (ref: string, next: Next) => { c.status = 201; return { ref, next } }
   // `website` is a field no person sees. A robot that fills it in is thanked, and nothing is kept.
   if (isRecord(b) && b.website) return answer(newRef(), { kind: 'reply' })
   const e = asField(() => normalizeEnquiry(b))
   const on = new Map((await publicListings(c.db)).map((l) => [l.id, l])), gone = e.items.filter((i) => !on.has(i.id)).map((i) => i.id)
-  if (gone.length) throw new HttpError(400, 'Something in your basket is no longer offered. It has been taken out; please look again before sending.', { field: 'items', gone })
+  if (gone.length) return tell(400, 'form.no.gone', { field: 'items', gone })
   const items = e.items.map(({ id, qty }): Enquiry['items'][number] => { const l = on.get(id)!; return { id, title: l.title, qty, ...(l.price ? { price: l.price, ...(l.guide ? { guide: true } : {}) } : {}) } })
-  if (e.purpose === 'buy') for (const i of e.items) { const l = on.get(i.id)!, why = buyRefusal(l.title, l.availability); if (why) return fail(400, why, 'purpose') }
-  if (!perIp(c.ip)) return fail(429, 'You have sent several enquiries already. Please wait a few minutes.')
+  if (e.purpose === 'buy') for (const i of e.items) { const l = on.get(i.id)!, why = buyRefusal(l.availability); if (why) return tell(400, why, { field: 'purpose', vars: { title: l.title } }) }
+  if (!perIp(c.ip)) return tell(429, 'form.no.several')
   const open = await c.db.one<{ n: number }>("SELECT COUNT(*) AS n FROM market_enquiries WHERE site = $1 AND state = 'new'", [siteId()])
-  if (Number(open?.n ?? 0) >= MAX_NEW) return fail(503, 'The workshop has more enquiries than it can answer at the moment. Please try again another day.')
+  if (Number(open?.n ?? 0) >= MAX_NEW) return tell(503, 'form.no.room')
   const id = randomUUID(), at = nowIso(), firm = items.map((i) => ({ i, l: on.get(i.id)! }))
   // a piece there is one of cannot be bought twice over
   const pay = e.purpose === 'buy' && !e.wish && firm.length > 0 && firm.every(({ i, l }) => l.payNow && l.price!.currency === firm[0].l.price!.currency && (l.availability === 'order' || i.qty === 1))
@@ -265,13 +266,13 @@ export const sendEnquiry = route(async (c) => {
     } catch (err) {
       // a database error may quote the row it refused, so only its code goes to the log
       console.error('[museum] an enquiry could not be stored:', (err as { code?: string }).code ?? 'unknown')
-      return fail(500, 'Your enquiry could not be kept. Nothing was sent. Please try again.')
+      return tell(500, 'form.no.kept')
     }
     if (n && pay) {
       try { const o = await createOrder(c.db, { ref, enquiry: id, currency: firm[0].l.price!.currency, lines: firm.map(({ i, l }) => ({ id: i.id, title: i.title, qty: i.qty, minor: l.price!.minor })) }); return answer(ref, { kind: 'pay', url: `/bazaar/pay/${o.token}` }) } catch (err) { console.error('[museum] an order could not be made:', (err as { code?: string }).code ?? 'unknown') }
     }
     if (n) return answer(ref, { kind: 'reply' })
-    if (tries > 4) return fail(500, 'Your enquiry could not be kept. Nothing was sent. Please try again.')
+    if (tries > 4) return tell(500, 'form.no.kept')
   }
 })
 

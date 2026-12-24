@@ -69,4 +69,5 @@ export function problems(l: Listing): { field: string; message: string }[] {
   return out
 }
 
-export const buyRefusal = (title: string, a: Availability) => (canBuy(a) ? null : `“${title}” ${a === 'sold' ? 'has been sold' : 'is not for sale'}. You can still ask about it: choose “I have a question” or “I would like something made”.`)
+/** Why a visitor cannot ask to buy it, as the key of what is said. */
+export const buyRefusal = (a: Availability) => (canBuy(a) ? null : a === 'sold' ? 'form.no.sold' as const : 'form.no.sale' as const)

@@ -1,7 +1,9 @@
 /** Paying in the Bazaar: what the pay page, the studio and the server share. How it works: docs/PAYMENTS.md. */
+import { market } from '../i18n/more/market'
 import type { Currency } from './types'
 
-export const PROVIDERS = [{ id: 'razorpay', label: 'Razorpay', line: 'UPI, Indian cards and net banking' }, { id: 'stripe', label: 'Stripe', line: 'Cards from anywhere' }, { id: 'paypal', label: 'PayPal', line: 'A PayPal account or a card' }] as const
+const way = <T extends 'razorpay' | 'stripe' | 'paypal'>(id: T, label: string) => ({ id, label, key: `pay.${id}` as const, line: market[`pay.${id}`] })
+export const PROVIDERS = [way('razorpay', 'Razorpay'), way('stripe', 'Stripe'), way('paypal', 'PayPal')] as const
 export type Provider = (typeof PROVIDERS)[number]['id']
 export const ORDER_STATES = ['open', 'paid', 'refunded', 'cancelled'] as const
 export type OrderState = (typeof ORDER_STATES)[number]

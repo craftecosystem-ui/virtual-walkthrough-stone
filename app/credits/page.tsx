@@ -2,11 +2,16 @@ import type { Metadata } from 'next'
 import type { Piece } from '../../src/stone/world/collection'
 import { licenceUrl, onView, sourceLink } from '../../src/stone/ui/content'
 import CARVING from '../../src/stone/world/carving.json'
-import { ZONES } from '../../src/stone/world/plan'
+import { ZONES, type ZoneId } from '../../src/stone/world/plan'
+import { pages } from '../../src/stone/i18n/more/pages'
+import { alternates, spoken, titled, type Search } from '../../src/stone/i18n/page'
+import { rich } from '../../src/stone/i18n/rich'
 import { publishedContent } from '../content'
 import { Foot, Head } from '../Frame'
 
-export const metadata: Metadata = { title: 'Credits and licences', description: 'Who scanned the sculpture, photographed the stone and the sky, and surveyed the land that this museum is made from.' }
+type Props = { searchParams: Search }
+const CARVING_SAYS = 'The figures, stories and creepers on the walls, pillars and ceilings are taken from scans of real carving. They were flattened, joined end to end and worn, and cut anew into the stone of this museum. Sixteen of them are the great panels of the Gallery of Reliefs, and the colossus is one of them made large. The dancer who comes out of the rock in the Workshop is one of those on the column base from Gujarat; her broken foot was made good. The White Gallery’s creeper in white marble and its flowers and borders of coloured stone come from no scan: they were drawn for this museum after Mughal work.'
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> { const { w } = await spoken(searchParams); return { title: titled(w, w.t('more.credits')), description: w.part(pages)('credits.about'), alternates: alternates('/credits') } }
 export const dynamic = 'force-dynamic'
 
 const PH = 'https://polyhaven.com/a/', ACG = 'https://ambientcg.com/view?id='
@@ -23,34 +28,42 @@ const WILD: [string, string, string][] = [
   ['Namaqualand Cliff 01', 'Jenelle van Heerden, Rico Cilliers', PH + 'namaqualand_cliff_01'], ['Namaqualand Cliff 02', 'Dario Barresi, Rico Cilliers', PH + 'namaqualand_cliff_02'], ['Quiver Tree 02', 'Dario Barresi, Rico Cilliers', PH + 'quiver_tree_02'],
   ['Fern 02', 'Rob Tuytel, Rico Cilliers', PH + 'fern_02'], ['Searsia Lucida', 'James Ray Cock, Jenelle van Heerden', PH + 'searsia_lucida'], ['Wild Rooibos Bush', 'James Ray Cock, Jenelle van Heerden', PH + 'wild_rooibos_bush'],
 ]
-const List = ({ rows }: { rows: [string, string, string][] }) => <ul className="pg-credits">{rows.map(([t, by, url]) => <li key={t}><a href={url}>{t}</a><span>{by}</span><span>CC0</span></li>)}</ul>
+const List = ({ rows }: { rows: [string, string, string][] }) => <ul className="pg-credits" lang="en" dir="ltr">{rows.map(([t, by, url]) => <li key={t}><a href={url}>{t}</a><span>{by}</span><span>CC0</span></li>)}</ul>
 
 /** Whose scans the walls, pillars and ceilings are carved from (scripts/world/carving.mjs), and where. The workshop's own have no page to link to. */
-const CARVED = Object.values(CARVING as Record<string, { title: string; author: string; license: string; url?: string; rooms: string[] }>).map((q) => ({ ...q, license: q.license as Piece['license'], rooms: ZONES.filter((z) => q.rooms.includes(z.id)).map((z) => z.name.replace(/^The /, '')) }))
+const CARVED = Object.values(CARVING as Record<string, { title: string; author: string; license: string; url?: string; rooms: string[] }>).map((q) => ({ ...q, license: q.license as Piece['license'], rooms: ZONES.filter((z) => q.rooms.includes(z.id)).map((z) => z.id) }))
+const A = ({ to, children }: { to: string; children: string }) => <a href={to} lang="en" dir="ltr">{children}</a>
+/** The faces the scripts of India are set in: name, maker, address. */
+const FACES: [string, string, string][] = [['Tiro Devanagari Hindi', 'Tiro Typeworks', 'Tiro+Devanagari+Hindi'], ['Tiro Bangla', 'Tiro Typeworks', 'Tiro+Bangla'], ['Mukta', 'Ek Type', 'Mukta'], ['Hind Siliguri', 'Indian Type Foundry', 'Hind+Siliguri']]
 
-export default async function CreditsPage() {
-  const pieces = onView((await publishedContent()).pieces), world = pieces.filter((p) => p.license !== 'Workshop'), own = pieces.filter((p) => p.license === 'Workshop')
+export default async function CreditsPage({ searchParams }: Props) {
+  const s = await spoken(searchParams), { w } = s, p = w.part(pages), pieces = onView((await publishedContent()).pieces), world = pieces.filter((q) => q.license !== 'Workshop'), own = pieces.filter((q) => q.license === 'Workshop')
+  const room = (z: ZoneId) => (w.lang === 'en' ? w.room(z).name.replace(/^The /, '') : w.room(z).name), list = (a: ZoneId[]) => a.map(room).join(', ')
   return (
-    <div className="pg">
-      <Head />
+    <div className="pg st-tongue" lang={p.lang} dir={w.dir}>
+      <Head s={s} />
       <main id="main" className="pg-doc">
-        <header><h1>Credits and licences</h1><p className="pg-lead">The mountain was made for this museum. The sculpture in it, the surface of its stone, its skies and the land around it were scanned, photographed and surveyed by the people named here, who chose to share them.</p></header>
-        <section aria-labelledby="c1"><h2 id="c1">Sculpture</h2>
-          <p>Each scan was turned upright, set on a stand and lit. Lighter copies were made for lighter devices, with fewer triangles and smaller pictures. Where a scan also held things that are not part of the work, such as a scale bar, a backdrop, a display wall or open sky, they were cut away, and the gaps this left at the back or underneath were closed in plain colour. The carving itself was not altered. Works marked CC BY 4.0 ask to be credited, and these lines are their credit.</p>
-          <ul className="pg-credits">{world.map((p) => { const s = sourceLink(p), l = licenceUrl(p.license); return <li key={p.id}>{s ? <a href={s}>{p.title}</a> : <b>{p.title}</b>}<span>{p.credit}</span><span>{l ? <a href={l}>{p.license}</a> : p.license}</span></li> })}</ul></section>
-        {own.length > 0 && <section aria-labelledby="c2"><h2 id="c2">The workshop’s own pieces</h2><p>{own.length} scans supplied by the workshop: {own.map((p) => p.title).join(', ')}.</p></section>}
-        <section aria-labelledby="c10"><h2 id="c10">The carving of the rooms</h2><p>The figures, stories and creepers on the walls, pillars and ceilings are taken from scans of real carving. They were flattened, joined end to end and worn, and cut anew into the stone of this museum. Sixteen of them are the great panels of the Gallery of Reliefs, and the colossus is one of them made large. The dancer who comes out of the rock in the Workshop is one of those on the column base from Gujarat; her broken foot was made good. The White Gallery’s creeper in white marble and its flowers and borders of coloured stone come from no scan: they were drawn for this museum after Mughal work.</p>
-          <ul className="pg-credits">{CARVED.map((q) => <li key={q.url ?? q.title}>{q.url ? <a href={q.url}>{q.title}</a> : <b>{q.title}</b>}<span>{q.author}. {q.rooms.length > 4 ? `${q.rooms.slice(0, 3).join(', ')} and ${q.rooms.length - 3} more rooms` : q.rooms.join(', ')}</span><span>{licenceUrl(q.license) ? <a href={licenceUrl(q.license)!}>{q.license}</a> : q.license}</span></li>)}</ul></section>
-        <section aria-labelledby="c3"><h2 id="c3">Stone and timber</h2><List rows={STONE} /></section>
-        <section aria-labelledby="c11"><h2 id="c11">Boulders and plants</h2><List rows={WILD} /></section>
-        <section aria-labelledby="c4"><h2 id="c4">Skies</h2><List rows={SKY} /></section>
-        <section aria-labelledby="c5"><h2 id="c5">The land</h2><p>The canyon country around the palace is a real place: seventeen kilometres of the Zion area in Utah, from the 3D Elevation Program. 3DEP data courtesy of the U.S. Geological Survey, read through the <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> open data set.</p></section>
-        <section aria-labelledby="c7"><h2 id="c7">The games</h2><p>The world map is made with <a href="https://www.naturalearthdata.com">Natural Earth</a>, which is in the public domain. Most of its places come from <a href="https://www.wikidata.org">Wikidata</a>, CC0. The fragments in Mend were cut on a computer from scans released under CC0. The works themselves are not broken this way.</p></section>
-        <section aria-labelledby="c6"><h2 id="c6">Lettering and software</h2><p><a href="https://fonts.google.com/specimen/Cormorant+Garamond">Cormorant Garamond</a> by Christian Thalmann, <a href="https://fonts.google.com/specimen/Inter">Inter</a> by Rasmus Andersson and <a href="https://fonts.google.com/specimen/Marcellus">Marcellus</a> by Brian J. Bonislawsky, all under the SIL Open Font License. Hindi and Bengali are set in your device’s own letters, or where it has none in <a href="https://fonts.google.com/specimen/Tiro+Devanagari+Hindi">Tiro Devanagari Hindi</a> and <a href="https://fonts.google.com/specimen/Tiro+Bangla">Tiro Bangla</a> by Tiro Typeworks, <a href="https://fonts.google.com/specimen/Mukta">Mukta</a> by Ek Type and <a href="https://fonts.google.com/specimen/Hind+Siliguri">Hind Siliguri</a> by Indian Type Foundry, under the same licence. Drawn with <a href="https://threejs.org">three.js</a> and decoded with <a href="https://meshoptimizer.org">meshoptimizer</a>, both under the MIT licence.</p></section>
-        <section aria-labelledby="c9"><h2 id="c9">The demonstrations</h2><p>What is said about Agra’s marble inlay comes from <a href="https://www.gia.edu/gems-gemology/fall-2019-era-of-the-taj-mahal-and-mughals">Gems &amp; Gemology</a>, <a href="https://artsandculture.google.com/story/HgUhBzMmLJ-aKQ">Stone Crafts of Agra</a> on Google Arts &amp; Culture, <a href="https://www.core77.com/posts/25995/Ancient-Crafts-The-Stone-Inlays-of-the-Taj-Mahal">Core77</a>, <a href="https://agramarblecrafts.com/how-marble-inlay-products-are-made-marble-inlay-technique/">Agra Marble Crafts</a> and <a href="https://www.outlooktraveller.com/explore/culture/parchin-kari-mughals-gem-studded-legacy-in-agra">Outlook Traveller</a>. Gold set in jade follows <a href="https://collections.vam.ac.uk/item/O94134/">an object in the Victoria and Albert Museum</a>. The tools and hands are simplified.</p></section>
-        <section aria-labelledby="c8"><h2 id="c8">Sound</h2><p>The water, wind, footsteps, birds and bell were generated with <a href="https://elevenlabs.io">ElevenLabs</a> for this museum. None of them was recorded at a real place. The remaining tools are made by the browser as you listen.</p></section>
+        <header><h1>{w.t('more.credits')}</h1><p className="pg-lead">{p('credits.lead')}</p></header>
+        <section aria-labelledby="c1"><h2 id="c1">{p('credits.sculpture')}</h2>
+          <p>{p('credits.sculpture.text')}</p>
+          <ul className="pg-credits">{world.map((q) => { const from = sourceLink(q), l = licenceUrl(q.license), title = w.line(q.title); return <li key={q.id}>{from ? <a href={from} lang={w.reads(q.title)}>{title}</a> : <b lang={w.reads(q.title)}>{title}</b>}<span lang="en" dir="ltr">{q.credit}</span><span dir="ltr">{l ? <a href={l}>{q.license}</a> : q.license}</span></li> })}</ul></section>
+        {own.length > 0 && <section aria-labelledby="c2"><h2 id="c2">{p('credits.own')}</h2><p>{p('credits.own.text', { n: own.length, titles: own.map((q) => w.line(q.title)).join(', ') })}</p></section>}
+        {/* its wording is not settled yet, so it is not given to the translators: see WAITS in tests/unit/stone-words.test.ts */}
+        <section aria-labelledby="c10"><h2 id="c10">{p('credits.carving')}</h2><p lang="en" dir="ltr">{CARVING_SAYS}</p>
+          <ul className="pg-credits">{CARVED.map((q) => <li key={q.url ?? q.title}>{q.url ? <a href={q.url} lang={w.reads(q.title)}>{w.line(q.title)}</a> : <b lang={w.reads(q.title)}>{w.line(q.title)}</b>}<span><span lang="en">{q.author}</span>. {q.rooms.length > 4 ? p('credits.rooms', { rooms: list(q.rooms.slice(0, 3)), n: q.rooms.length - 3 }) : list(q.rooms)}</span><span dir="ltr">{licenceUrl(q.license) ? <a href={licenceUrl(q.license)!}>{q.license}</a> : q.license}</span></li>)}</ul></section>
+        <section aria-labelledby="c3"><h2 id="c3">{p('credits.stone')}</h2><List rows={STONE} /></section>
+        <section aria-labelledby="c11"><h2 id="c11">{p('credits.wild')}</h2><List rows={WILD} /></section>
+        <section aria-labelledby="c4"><h2 id="c4">{p('credits.sky')}</h2><List rows={SKY} /></section>
+        <section aria-labelledby="c5"><h2 id="c5">{p('credits.land')}</h2><p>{rich(p('credits.land.text'), { tiles: <A to="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</A> })}</p></section>
+        <section aria-labelledby="c7"><h2 id="c7">{p('credits.games')}</h2><p>{rich(p('credits.games.text'), { earth: <A to="https://www.naturalearthdata.com">Natural Earth</A>, data: <A to="https://www.wikidata.org">Wikidata</A> })}</p></section>
+        <section aria-labelledby="c6"><h2 id="c6">{p('credits.type')}</h2>
+          <p>{rich(p('credits.type.latin'), { cormorant: <A to="https://fonts.google.com/specimen/Cormorant+Garamond">Cormorant Garamond</A>, inter: <A to="https://fonts.google.com/specimen/Inter">Inter</A>, marcellus: <A to="https://fonts.google.com/specimen/Marcellus">Marcellus</A> })} {p('credits.type.india')}</p>
+          <ul className="pg-credits" lang="en" dir="ltr">{FACES.map(([name, by, at]) => <li key={name}><a href={`https://fonts.google.com/specimen/${at}`}>{name}</a><span>{by}</span><span>SIL OFL</span></li>)}</ul>
+          <p>{rich(p('credits.type.code'), { three: <A to="https://threejs.org">three.js</A>, mesh: <A to="https://meshoptimizer.org">meshoptimizer</A> })}</p></section>
+        <section aria-labelledby="c9"><h2 id="c9">{p('credits.making')}</h2><p>{rich(p('credits.making.text'), { gems: <A to="https://www.gia.edu/gems-gemology/fall-2019-era-of-the-taj-mahal-and-mughals">Gems & Gemology</A>, stone: <A to="https://artsandculture.google.com/story/HgUhBzMmLJ-aKQ">Stone Crafts of Agra</A>, core: <A to="https://www.core77.com/posts/25995/Ancient-Crafts-The-Stone-Inlays-of-the-Taj-Mahal">Core77</A>, agra: <A to="https://agramarblecrafts.com/how-marble-inlay-products-are-made-marble-inlay-technique/">Agra Marble Crafts</A>, outlook: <A to="https://www.outlooktraveller.com/explore/culture/parchin-kari-mughals-gem-studded-legacy-in-agra">Outlook Traveller</A>, cup: <a href="https://collections.vam.ac.uk/item/O94134/">{p('credits.making.cup')}</a> })}</p></section>
+        <section aria-labelledby="c8"><h2 id="c8">{w.t('more.sound')}</h2><p>{rich(p('credits.sound.text'), { eleven: <A to="https://elevenlabs.io">ElevenLabs</A> })}</p></section>
       </main>
-      <Foot />
+      <Foot s={s} />
     </div>
   )
 }
