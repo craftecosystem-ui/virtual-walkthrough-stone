@@ -727,7 +727,7 @@ jobs:
       - run: npx tsx scripts/look/sees.mjs --table looks public/world && mkdir sight && cp public/world/sight.bin public/world/manifest.json sight/
       # what is fetched, and how long anybody waits, by this table
       - if: always()
-        run: npx tsx scripts/world/budget.mjs --says
+        run: npx tsx scripts/world/budget.mjs --says; for k in low medium high; do npx tsx scripts/look/lead.mjs $k 10,25,50; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: sight, path: sight, retention-days: 14 }
 

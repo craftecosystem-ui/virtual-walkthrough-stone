@@ -28,8 +28,12 @@ export class Rooms {
   has(id: string) { return this.rooms.every((r) => r.id !== id || r.files.every((u) => this.settled(u))) }
   /** These files, wherever they belong, are on this device. */
   here(files: string[]) { return files.every((u) => this.had.has(u)) }
+  /** What each step has still to come, worked out anew only when a file has come or been given up: what is settled stays so. */
+  private due = new WeakMap<Room, { news: number; files: string[] }>()
+  private news = 0
+  private rest(r: Room) { let d = this.due.get(r); if (d?.news !== this.news) this.due.set(r, (d = { news: this.news, files: (d?.files ?? r.files).filter((u) => !this.settled(u)) })); return d.files }
   /** What a room's step has still to come. */
-  owing(id: string) { return this.rooms.flatMap((r) => (r.id === id ? r.files : [])).filter((u) => !this.settled(u)) }
+  owing(id: string) { return this.rooms.flatMap((r) => (r.id === id ? this.rest(r) : [])) }
   /** What is still to come. */
   get coming() { return [...new Set(this.rooms.flatMap((r) => r.files))].filter((u) => !this.had.has(u)) }
   get left() { return this.coming.length }
@@ -42,7 +46,7 @@ export class Rooms {
 
   private fetch(u: string): Promise<ArrayBuffer | null> {
     const on = this.going.get(u); if (on) return on
-    const p = this.get(u).then((b) => { this.had.add(u); this.failed.delete(u); if (!this.over && !this.kept.has(u)) { this.kept.set(u, b); this.held += b.byteLength; this.trim(u) } return b }, () => { this.failed.set(u, (this.failed.get(u) ?? 0) + 1); return null }).finally(() => this.going.delete(u))
+    const p = this.get(u).then((b) => { this.had.add(u); this.failed.delete(u); this.news++; if (!this.over && !this.kept.has(u)) { this.kept.set(u, b); this.held += b.byteLength; this.trim(u) } return b }, () => { this.failed.set(u, (this.failed.get(u) ?? 0) + 1); this.news++; return null }).finally(() => this.going.delete(u))
     this.going.set(u, p); return p
   }
   /** Over the limit, the packed files of the farthest rooms go first; never those of the visitor's own room, nor the one just come. */
@@ -61,7 +65,7 @@ export class Rooms {
   /** The next file nobody has asked for: of the nearest room that is not yet whole. */
   next(): string | null {
     let best: string | null = null, at = Infinity
-    for (const r of this.rooms) { const k = this.rank(r.id); if (k >= at) continue; const u = r.files.find((f) => !this.settled(f) && !this.going.has(f)); if (u) { best = u; at = k } }
+    for (const r of this.rooms) { const u = this.rest(r).find((f) => !this.going.has(f)); if (!u) continue; const k = this.rank(r.id); if (k < at) { best = u; at = k } }
     return best
   }
   /** Bring the rest in the background. Asked again before every file, so it turns with the visitor. */
