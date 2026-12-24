@@ -1,8 +1,10 @@
 /** Every file each kind of machine fetches on a visit, as the engine asks for them; for the promises of budget.mjs and the walks of scripts/look/lead.mjs. */
 import fs from 'node:fs'
 import path from 'node:path'
+import zlib from 'node:zlib'
 import { PIECES } from '../../src/stone/world/collection.ts'
-import { SIGHT } from '../../src/stone/engine/ahead.ts'
+import { OUTSET, shown, SIGHT } from '../../src/stone/engine/ahead.ts'
+import { Sight, stoneName } from '../../src/stone/engine/sight.ts'
 import * as P from '../../src/stone/world/plan.ts'
 
 export const KINDS = ['low', 'medium', 'high']
@@ -11,9 +13,12 @@ const HOST = 0.45, roomOf = (k) => (k === 'pillars' ? 'hall' : k.replace('+', ''
 /** The files as they are served; another world than the committed one is looked at with PUBLIC_DIR. */
 export const PUBLIC = path.resolve(process.env.PUBLIC_DIR ?? path.join(import.meta.dirname, '../../public'))
 
+/** The table of what is seen from where; none, if it was not worked out for the stone that lies there. */
+export function table(pub = PUBLIC) { const f = path.join(pub, 'world/sight.bin'); if (!fs.existsSync(f)) return undefined; const b = zlib.gunzipSync(fs.readFileSync(f)), s = new Sight(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), man = JSON.parse(fs.readFileSync(path.join(pub, 'world/manifest.json'), 'utf8')); return man.sight && s.stone === stoneName(man.chunks) ? s : undefined }
+
 /** Every address a machine of this kind asks for: `before` the doors open, then room by room `first` (what it needs to stand complete) and `then` (what shows from near by), and what is brought only as one walks up to a work: `close`. */
-export function lists(kind, pub = PUBLIC) {
-  const man = JSON.parse(fs.readFileSync(path.join(pub, 'world/manifest.json'), 'utf8')), scatter = JSON.parse(fs.readFileSync(path.join(pub, 'world/scatter.json'), 'utf8')), has = (u) => fs.existsSync(path.join(pub, u)), FIRST = P.SEES.cleft, small = kind === 'low', first = {}, works = {}, then = {}, close = [], put = (m, z, ...f) => (m[z] ??= []).push(...f)
+export function lists(kind, pub = PUBLIC, sight = table(pub)) {
+  const man = JSON.parse(fs.readFileSync(path.join(pub, 'world/manifest.json'), 'utf8')), scatter = JSON.parse(fs.readFileSync(path.join(pub, 'world/scatter.json'), 'utf8')), has = (u) => fs.existsSync(path.join(pub, u)), FIRST = shown(sight, P.ZONES.find((z) => z.id === 'cleft'), OUTSET, P.SEES), small = kind === 'low', first = {}, works = {}, then = {}, close = [], put = (m, z, ...f) => (m[z] ??= []).push(...f)
   const before = ['/world/manifest.json', '/world/touch.bin', '/world/sight.bin', '/world/scatter.json', '/pieces/full.json', '/pieces/steps.json', ...Object.values(scatter).map((d) => '/world/' + d.file)].filter(has)
   for (let k = 0; k < 9; k++) for (const m of 'chn') before.push(`/world/s${k}${m}.${kind === 'high' ? '2k' : '1k'}.webp`)
   for (const h of ['day', 'gold', 'night']) before.push(`/world/sky-${h}.${kind === 'high' ? '4k' : '2k'}.webp`)

@@ -1,6 +1,6 @@
 /**
- * Cuts the blocks of a room's walls into patches of a few metres, so that only those are drawn that lie in the picture and can be seen from where one stands
- * (sight.mjs). A block is still drawn as fine or as coarse as a whole, in one draw; its lists of faces are only put in order, patch after patch. For settle.mjs.
+ * Cuts the blocks of a room's walls into patches of a few metres, so that only those are drawn that lie in the picture.
+ * A block is still drawn as fine or as coarse as a whole, in one draw; its lists of faces are only put in order, patch after patch. For settle.mjs.
  */
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { glbOf, pad, X } from './corners.mjs'

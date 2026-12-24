@@ -1,16 +1,15 @@
 /**
  * Whether a room is complete before anybody can see into it: the fastest runner takes the shortest way from the cleft to every room, looking where they
- * run and needing what shows through the doorways ahead (engine.needed), while the files come over a line of so many megabits, in the order the engine asks for them (rooms.ts, ahead.ts). No browser.
+ * run and needing every room that shows from there and lies ahead (engine.needed), while the files come over a line of so many megabits, in the order the engine asks for them (rooms.ts, ahead.ts). No browser.
  *   npx tsx scripts/look/lead.mjs [low|medium|high] [megabits,…] [seconds spent before the first step, …]        on the files in public/
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { ahead, held, SIGHT, stands, works as shown } from '../../src/stone/engine/ahead.ts'
+import { ahead, held, ONWARD, rings, shown as about, SIGHT, stands, works as shown } from '../../src/stone/engine/ahead.ts'
 import { Rooms } from '../../src/stone/engine/rooms.ts'
-import { sightOf } from '../../src/stone/engine/sight.ts'
 import * as P from '../../src/stone/world/plan.ts'
 import { PIECES } from '../../src/stone/world/collection.ts'
-import { lists, PUBLIC, sum, weight } from '../world/fetched.mjs'
+import { lists, PUBLIC, sum, table, weight } from '../world/fetched.mjs'
 /** Where the works stand: one is drawn, and waited for, within SIGHT of the eye (engine.bare). */
 const stand = new Map(); for (const p of PIECES) { const s = P.SLOT_BY_ID[p.slot], f = p.model + '.far.glb'; if (s) stand.set(f, [...(stand.get(f) ?? []), [s.x, s.z]]) }
 /** Reached by stairs alone, which the plan's doors do not know; what stands there is seen from the Court and is here before the doors open. */
@@ -23,21 +22,23 @@ function ways() {
   return best
 }
 /** Seconds the doors wait on such a line (engine.abreast). */
-export const hold = ({ before, first, works }, mbit) => { const b = new Set(before); return held(sum(P.SEES.court.flatMap((z) => [...(first[z] ?? []), ...(works[z] ?? [])]).filter((u) => !b.has(u))), mbit / 8, sum(before)) }
+export const hold = ({ before, first, works }, mbit, sight = table()) => { const b = new Set(before); return held(sum(about(sight, P.ZONES.find((z) => z.id === 'court'), ONWARD, P.SEES).flatMap((z) => [...(first[z] ?? []), ...(works[z] ?? [])]).filter((u) => !b.has(u))), mbit / 8, sum(before)) }
 /** Every room's walk over such a line, the one that waits longest first: { goal, len, dark, where }. `files`: of fetched.mjs. */
-export async function walks({ before, first, works, then }, mbit, wait = hold({ before, first, works }, mbit)) {
-  const speed = mbit / 8, W = ways(), out = [], size = new Map([...before, ...[first, works, then].flatMap((m) => Object.values(m)).flat()].map((u) => [u, weight(u)])), table = path.join(PUBLIC, 'world/sight.bin'), sight = fs.existsSync(table) ? await sightOf(fs.readFileSync(table)) : null
+export async function walks({ before, first, works, then }, mbit, wait, sight = table()) { wait ??= hold({ before, first, works }, mbit, sight)
+  const box = {}; for (const [k, c] of Object.entries(JSON.parse(fs.readFileSync(path.join(PUBLIC, 'world/manifest.json'), 'utf8')).chunks)) { const z = k === 'pillars' ? 'hall' : k.replace('+', ''), b = (box[z] ??= [1e9, 1e9, -1e9, -1e9]); b[0] = Math.min(b[0], c.lo[0]); b[1] = Math.min(b[1], c.lo[2]); b[2] = Math.max(b[2], c.lo[0] + c.ext); b[3] = Math.max(b[3], c.lo[2] + c.ext) }
+  const speed = mbit / 8, W = ways(), out = [], size = new Map([...before, ...[first, works, then].flatMap((m) => Object.values(m)).flat()].map((u) => [u, weight(u)]))
   for (const z of P.ZONES) if (!W.has(z.id) && !UP.includes(z.id)) throw new Error('no way found to ' + z.id)
   for (const [goal, w] of W) { if (goal === 'cleft') continue
     const legs = [...w.way, { len: w.len, from: w.at, zone: goal }], at = (m) => legs.findLast((l) => l.len <= m) ?? legs[0], here = { m: 0 }, step = new Map([...Object.entries(first).map(([z, f]) => [stands(z), f]), ...Object.entries(works).map(([z, f]) => [shown(z), f]), ...Object.entries(then)]), near = (z, s) => { const e = at(here.m).from; if (s === shown(z)) return Math.min(...works[z].flatMap((f) => stand.get(f) ?? []).map(([a, b]) => Math.hypot(a - e[0], b - e[1]))); const q = P.ZONES.find((x) => x.id === z).arrive; return Math.hypot(q[0] - e[0], q[1] - e[1]) }, going = [], had = new Set(before), owing = (l) => l.reduce((n, u) => n + (had.has(u) ? 0 : size.get(u)), 0)
-    const r = new Rooms(1e12, (id) => ahead(id, at(here.m).zone, P.SEES, near, (s) => owing(step.get(s) ?? [])), (u) => new Promise((ok) => (had.has(u) ? ok(new ArrayBuffer(1)) : going.push({ u, left: size.get(u), ok }))))
+    /** Where they are, and which way they run. */
+    const spot = () => { const l = at(here.m), z = l.zone, next = legs[legs.indexOf(l) + 1], to = next?.from ?? P.ZONES.find((q) => q.id === z).arrive, len = Math.hypot(to[0] - l.from[0], to[1] - l.from[1]) || 1, u = [(to[0] - l.from[0]) / len, (to[1] - l.from[1]) / len]; return { z, u, e: [l.from[0] + u[0] * (here.m - l.len), l.from[1] + u[1] * (here.m - l.len)] } }
+    const r = new Rooms(1e12, (id) => ahead(id, rings(sight, ...spot().e, at(here.m).zone, P.SEES), near, (s) => owing(step.get(s) ?? [])), (u) => new Promise((ok) => (had.has(u) ? ok(new ArrayBuffer(1)) : going.push({ u, left: size.get(u), ok }))))
     r.set([...step].map(([id, files]) => ({ id, files })));  await r.bring(before); r.follow()
     let dark = 0, where = ''; await turn(); for (let t = 0; here.m <= w.len && t < 900; t += STEP) {
       let give = speed * STEP; while (give > 1e-9 && going.length) { const each = give / going.length; give = 0; for (const g of [...going]) { const k = Math.min(each, g.left); g.left -= k; give += each - k; if (g.left <= 1e-9) { going.splice(going.indexOf(g), 1); had.add(g.u); g.ok(new ArrayBuffer(1)) } } await turn(); await turn() }
       if (t < wait) continue
-      const z = at(here.m).zone, l = at(here.m), next = legs[legs.indexOf(l) + 1], to = next?.from ?? P.ZONES.find((q) => q.id === z).arrive, len = Math.hypot(to[0] - l.from[0], to[1] - l.from[1]) || 1, u = [(to[0] - l.from[0]) / len, (to[1] - l.from[1]) / len], e = [l.from[0] + u[0] * (here.m - l.len), l.from[1] + u[1] * (here.m - l.len)]
-      const may = sight?.may(e[0], (P.ZONES.find((q) => q.id === z).floor ?? 0) + P.EYE, e[1]) ?? (() => true), shows = (q) => { const b = P.OPENINGS[z]?.[q]; if (!b || q === z) return true; if (!may(q)) return false; const x = Math.max(b[0], Math.min(b[3], e[0])), y = Math.max(b[2], Math.min(b[5], e[1])); if (Math.hypot(x - e[0], y - e[1]) < 0.5) return true; return [[b[0], b[2]], [b[3], b[2]], [b[0], b[5]], [b[3], b[5]], [x, y]].some(([X, Y]) => { const d = [X - e[0], Y - e[1]], n = Math.hypot(...d); return (d[0] * u[0] + d[1] * u[1]) / n > 0.57 }) }
-      const short = P.SEES[z].filter(shows).filter((q) => [...(first[q] ?? []), ...(works[q] ?? [])].some((f) => !had.has(f) && !(stand.get(f)?.every(([a, b]) => Math.hypot(a - e[0], b - e[1]) > SIGHT)))); if (short.length) { dark += STEP; for (const q of short) if (!where.includes(q)) where += ' ' + q } else here.m += RUN * STEP
+      const { z, u, e } = spot(), round = sight?.around(...e, 4), shows = (q) => { const b = box[q]; if (q === z || !b) return true; const x = Math.max(b[0], Math.min(b[2], e[0])), y = Math.max(b[1], Math.min(b[3], e[1])); if (Math.hypot(x - e[0], y - e[1]) < 0.5) return true; return [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]], [x, y]].some(([X, Y]) => { const d = [X - e[0], Y - e[1]], n = Math.hypot(...d); return (d[0] * u[0] + d[1] * u[1]) / n > 0.57 }) }
+      const short = (round ? P.ZONES.map((q) => q.id).filter((q) => q === z || round.has(q)) : P.SEES[z]).filter(shows).filter((q) => [...(first[q] ?? []), ...(works[q] ?? [])].some((f) => !had.has(f) && !(stand.get(f)?.every(([a, b]) => Math.hypot(a - e[0], b - e[1]) > SIGHT)))); if (short.length) { dark += STEP; for (const q of short) if (!where.includes(q)) where += ' ' + q } else here.m += RUN * STEP
     }
     r.stop(); out.push({ goal, len: w.len, dark: dark < STEP / 2 ? 0 : dark, where }) }
   return out.sort((a, b) => b.dark - a.dark)

@@ -4,20 +4,32 @@
  * near copies). Pure, so that scripts/look/lead.mjs can walk through the plan against a slow line.
  */
 import type { ZoneId } from '../world/plan'
+import type { Sight } from './sight'
 
 /** Metres from the eye beyond which no work is drawn. */
 export const SIGHT = 95
 /** The names of a room's first and second step. */
 export const stands = (id: ZoneId) => `${id}:`
 export const works = (id: ZoneId) => `${id}~`
+/** How soon each room will be seen: 0 the visitor's own, 1 what shows from within a few steps, 2 from within a short walk, 3 the rest. */
+export type Ring = (z: ZoneId) => number
+/** By the table worked out from the stone; without one, by the plan's list. */
+export function rings(sight: Sight | undefined, x: number, y: number, here: ZoneId, sees: Record<ZoneId, ZoneId[]>): Ring {
+  const near = sight?.around(x, y, 8), next = sight?.around(x, y, 25)
+  if (near && next) return (z) => (z === here ? 0 : near.has(z) ? 1 : next.has(z) ? 2 : 3)
+  return (z) => (z === here ? 0 : sees[here].includes(z) ? 1 : sees[here].some((q) => q !== 'rim' && sees[q].includes(z)) ? 2 : 3)
+}
+/** The rooms that show from about a place where one arrives; `metres`: how far one may have gone from it. */
+export const shown = (sight: Sight | undefined, zone: { id: ZoneId; arrive: readonly number[] }, metres: number, sees: Record<ZoneId, ZoneId[]>): ZoneId[] => { const s = sight?.around(zone.arrive[0], zone.arrive[1], metres); return s ? (Object.keys(sees) as ZoneId[]).filter((z) => z === zone.id || s.has(z)) : sees[zone.id] }
+/** Metres about the arrival within which what shows is there before one may enter, and those from the Court for which the doors wait on a slow line. */
+export const OUTSET = 12, ONWARD = 20
 /**
- * The smaller, the sooner: 0 for the room the visitor is in, 1 for what is seen from it, 2 for what will be seen from there, then by the metres to it. A
- * first or second step comes before every third one; works too far to show wait for the stone of all that may be seen. `left`: millions of bytes a
- * step has still to come. What has much to come is begun sooner than what is as near and light.
+ * The smaller, the sooner: by the ring, then by the metres to it. A first or second step comes before every third one; works too far to show wait for the
+ * stone of all that may be seen. `left`: millions of bytes a step has still to come. What has much to come is begun sooner than what is as near and light.
  */
-export function ahead(id: string, here: ZoneId, sees: Record<ZoneId, ZoneId[]>, metres: (z: ZoneId, step: string) => number, left: (step: string) => number = () => 0): number {
+export function ahead(id: string, rings: Ring, metres: (z: ZoneId, step: string) => number, left: (step: string) => number = () => 0): number {
   const step = id.at(-1)!, early = step === ':' || step === '~', z = (early ? id.slice(0, -1) : id) as ZoneId, m = metres(z, id)
-  let ring = z === here ? 0 : sees[here].includes(z) ? 1 : sees[here].some((q) => q !== 'rim' && sees[q].includes(z)) ? 2 : 3
+  let ring = rings(z)
   if (step === '~' && m > SIGHT + 30) ring = Math.max(ring, 2.5)
   const k = ring && ring + Math.min(9999, Math.max(0, 200 + m - 3 * left(id))) / 1e5; return early ? k / 1e3 - 1 : k
 }
