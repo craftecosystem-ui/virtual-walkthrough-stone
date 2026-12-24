@@ -20,6 +20,17 @@ export function lotus(c, x, y, z, r, mat) {
 export const bowl = (c, [x, y, z], mat) => c.lathe(x, z, [[0.034, y], [0.05, y + 0.012], [0.082, y + 0.05], [0.09, y + 0.075], [0.08, y + 0.078], [0.05, y + 0.045], [0.004, y + 0.036]], 12, mat)
 /** A line of a turned thing, its bends drawn as a hand would draw them: three points between every two, but a corner stays where two points lie within 6 mm. */
 const eased = (l, n = 3) => { const out = [l[0]]; for (let k = 1; k < l.length; k++) { const A = l[Math.max(0, k - 2)], B = l[k - 1], C = l[k], D = l[Math.min(l.length - 1, k + 1)], far = Math.hypot(C[0] - B[0], C[1] - B[1]), near = far < 0.006, m = near ? 1 : n, slope = (P, Q) => { const e = [Q[0] - P[0], Q[1] - P[1]], w = far / (Math.hypot(...e) || 1); return e.map((q) => q * w) }, U = slope(A, C), V = slope(B, D); for (let i = 1; i <= m; i++) { const t = i / m; out.push(near ? C : [0, 1].map((q) => { const u = U[q], v = V[q], d = C[q] - B[q]; return B[q] + u * t + (3 * d - 2 * u - v) * t * t + (u + v - 2 * d) * t ** 3 })) } } return out }
+/**
+ * A small pillar turned on the lathe, for the frame of a shrine: a pot with leaves round its belly for a foot, a shaft with ribs, a girdle, a cushion under the capital.
+ * Three kinds, which differ in shaft and girdle.
+ */
+export function turnedPost(c, x, z, y0, y1, r, mat, kind = 0) {
+  const t = y1 - y0, h = (q) => y0 + q, mid = t * 0.55, girdle = kind === 1 ? [[0.62, mid - 0.09], [0.86, mid - 0.075], [0.9, mid - 0.055], [0.8, mid - 0.035], [0.98, mid], [0.8, mid + 0.035], [0.9, mid + 0.055], [0.86, mid + 0.075], [0.6, mid + 0.09]] : [[0.63, mid - 0.05], [0.8, mid - 0.034], [0.84, mid - 0.018], [0.7, mid], [0.84, mid + 0.018], [0.8, mid + 0.034], [0.61, mid + 0.05]]
+  const line = eased([[1.0, 0], [1.04, 0.014], [1.0, 0.03], [0.8, 0.045], [0.86, 0.07], [1.02, 0.12], [1.08, 0.17], [1.0, 0.22], [0.78, 0.262], [0.66, 0.285], [0.84, 0.3], [0.88, 0.315], [0.82, 0.33], [0.68, 0.35], [0.66, 0.4], ...girdle, [0.58, t - 0.36], [0.74, t - 0.345], [0.78, t - 0.33], [0.72, t - 0.315], [0.58, t - 0.3], [0.7, t - 0.27], [0.98, t - 0.225], [1.1, t - 0.18], [1.02, t - 0.135], [0.76, t - 0.108], [0.72, t - 0.098], [0.9, t - 0.085], [1.12, t - 0.05], [1.16, t - 0.03], [1.16, t]].map(([a, y]) => [a * r, h(y)]), 2)
+  // ribs on the cushion, leaves on the pot, and on two of the three kinds channels down the shaft
+  const cut = line.map(([, y]) => { const q = y - y0, near = (a, b) => Math.max(0, Math.min(1, (q - a) / 0.03, (b - q) / 0.03)); return [near(0.08, 0.25), near(t - 0.265, t - 0.115), kind === 2 ? 0 : Math.max(near(0.36, mid - 0.1), near(mid + 0.1, t - 0.365))] })
+  c.lathe(x, z, line, 48, mat, { rad: (a, j) => 1 - 0.09 * cut[j][0] * (1 - Math.abs(Math.cos(a * 4))) - 0.08 * cut[j][1] * (1 - Math.abs(Math.cos(a * 8))) - 0.07 * cut[j][2] * (1 - Math.abs(Math.sin(a * 8))) })
+}
 /** The bowl of a lamp, its lip at Y - 0.07, and the ring it sits in. */
 const cup = (Y) => [[0.03, Y - 0.32], [0.046, Y - 0.306], [0.05, Y - 0.294], [0.043, Y - 0.281], [0.07, Y - 0.266], [0.118, Y - 0.234], [0.158, Y - 0.188], [0.182, Y - 0.138], [0.19, Y - 0.1], [0.197, Y - 0.086], [0.194, Y - 0.073], [0.182, Y - 0.071], [0.166, Y - 0.092], [0.12, Y - 0.124], [0.02, Y - 0.14]]
 /** Cast and turned brass: a stand with its foot and rings, an arm out of the wall, or a crown of twelve lights on a chain. */
