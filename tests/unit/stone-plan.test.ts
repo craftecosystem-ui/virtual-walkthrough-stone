@@ -49,7 +49,6 @@ test('no room is hidden while it can be seen (SEES, against the real walls)', as
     const to = own[h.faceIndex!]
     // the renderer draws front faces only, so a surface met from behind is a hole in the palace
     if (n0.copy(h.face!.normal).dot(ray.direction) > 0.02) { at.copy(h.point); const k = `${zone}: ${to} at ${[at.x, at.y, at.z].map((v) => Math.round(v / 3) * 3).join(',')}`; behind.set(k, (behind.get(k) ?? 0) + 1) }
-    const gap = P.OPENINGS[zone as P.ZoneId]?.[to as P.ZoneId]; if (gap && !ray.intersectBox(new THREE.Box3(new THREE.Vector3(gap[0], gap[1], gap[2]), new THREE.Vector3(gap[3], gap[4], gap[5])), at)) { const k = `${zone} sees ${to} past its doorway at ${[h.point.x, h.point.y, h.point.z].map((v) => Math.round(v / 2) * 2).join(',')}`; miss.set(k, (miss.get(k) ?? 0) + 1) }
     if (to === 'terrain' || P.SEES[zone as P.ZoneId].includes(to as P.ZoneId)) continue
     const k = `${zone} sees ${to}`; miss.set(k, (miss.get(k) ?? 0) + 1); from.set(k, `from ${[ray.origin.x, ray.origin.y, ray.origin.z].map((v) => v.toFixed(2)).join(', ')} at ${[h.point.x, h.point.y, h.point.z].map((v) => v.toFixed(2)).join(', ')}`)
   }

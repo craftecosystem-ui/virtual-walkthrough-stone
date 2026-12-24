@@ -27,8 +27,8 @@ export function rings(sight: Sight | undefined, x: number, y: number, here: Zone
 }
 /** The rooms that show from about a place where one arrives; `metres`: how far one may have gone from it. */
 export const shown = (sight: Sight | undefined, zone: { id: ZoneId; arrive: readonly number[] }, metres: number, sees: Record<ZoneId, ZoneId[]>): ZoneId[] => { const s = sight?.around(zone.arrive[0], zone.arrive[1], metres); return s ? (Object.keys(sees) as ZoneId[]).filter((z) => z === zone.id || s.has(z)) : sees[zone.id] }
-/** The rooms a picture waits for: those that show from about here. More than a crumb: what shows through a hair of a joint is waited for by nobody. Where the table knows nothing, or there is none, the plan's neighbours: everything that is here is drawn all the same, but nobody stands in the dark for the whole museum. */
-export const awaited = (sight: Sight | undefined, x: number, z: number, here: ZoneId, sees: Record<ZoneId, ZoneId[]>): ZoneId[] => { const s = sight?.around(x, z, 4, true) ?? sight?.around(x, z, 8, true); return s ? (Object.keys(sees) as ZoneId[]).filter((q) => q === here || s.has(q)) : sees[here] }
+/** The rooms a picture waits for: those that show from about here. More than a crumb: what shows through a hair of a joint is waited for by nobody. Where the table knows nothing, or there is none, the plan's neighbours: everything that is here is drawn all the same, but nobody stands in the dark for the whole museum. `y`: the floor one stands on, or what shows from the tower's top is waited for at its foot. */
+export const awaited = (sight: Sight | undefined, x: number, z: number, here: ZoneId, sees: Record<ZoneId, ZoneId[]>, y?: number): ZoneId[] => { const s = sight?.around(x, z, 4, true, y) ?? sight?.around(x, z, 8, true, y) ?? sight?.around(x, z, 4, true) ?? sight?.around(x, z, 8, true); return s ? (Object.keys(sees) as ZoneId[]).filter((q) => q === here || s.has(q)) : sees[here] }
 /** Whether somebody at `eye`, looking along `look`, is on the way to a room: one of its doors is near and before them. */
 export const bound = (eye: { x: number; z: number }, look: { x: number; z: number }, zone: ZoneId, doors: readonly { a: string; b: string; p: readonly number[]; q: readonly number[] }[], metres = 45) => doors.some((d) => { if (d.a !== zone && d.b !== zone) return false; const at = d.a === zone ? d.q : d.p, x = at[0] - eye.x, z = at[1] - eye.z, m = Math.hypot(x, z), l = Math.hypot(look.x, look.z) || 1; return m < 6 || (m < metres && (x * look.x + z * look.z) / (m * l) > 0.5) })
 /** Metres about the arrival within which what shows is there before one may enter, and those from the Court for which the doors wait on a slow line. */
@@ -60,6 +60,27 @@ export function levelled(needs: ReadonlyMap<string, readonly string[]>, mb: (ste
 export const BLINK = 450, DARK = 1700
 /** Milliseconds without a byte after which the visitor is told that the line is gone. */
 export const LINE = 20000
+/** Metres walked before the ways are reckoned anew; and how many metres sooner a step is begun for every million of bytes it has still to come, up to so many millions. */
+const PACE = 3, SOONER = 1.5, MOST = 30
+/** How far one walks from where one is until each room shows (sight.ts), kept for a few steps. */
+export class Onward {
+  private at: [x: number, z: number, y: number] = [1e9, 1e9, 0]
+  private far: ReadonlyMap<string, number> = new Map()
+  from(sight: Sight | undefined, x: number, z: number, y: number): ReadonlyMap<string, number> {
+    if (sight && (Math.hypot(x - this.at[0], z - this.at[1]) > PACE || Math.abs(y - this.at[2]) > 2)) { this.at = [x, z, y]; this.far = sight.soon(x, z, y) } return this.far
+  }
+  /** Another table came. */
+  anew() { this.at = [1e9, 1e9, 0]; this.far = new Map() }
+}
+/**
+ * The place in the queue of a room's first or second step by how far one walks until it is missed: the soonest missed comes first, wherever one turns, and what is heavy a little sooner. `soon`: of `Onward`;
+ * `metres`: from here to its nearest work, which is not missed before it is within DUE; `left`: millions of bytes still to come. These stand before every other step; undefined for what the table cannot tell: that goes by `ahead`.
+ */
+export function missed(id: string, here: ZoneId, soon: ReadonlyMap<string, number>, metres: (z: ZoneId, step: string) => number, left: (step: string) => number = () => 0): number | undefined {
+  const step = id.at(-1)!, z = id.slice(0, -1) as ZoneId; if ((step !== ':' && step !== '~') || !soon.size) return undefined
+  const m = z === here ? 0 : soon.get(z); if (m === undefined) return undefined
+  return (100 + Math.min(800, (step === ':' ? m : Math.max(m, metres(z, id) - DUE)) - SOONER * Math.min(MOST, left(id)))) / 1e6 - 1
+}
 
 /** Millions of bytes that may be fetched before one may enter, at the very most. */
 export const ENTER = 117

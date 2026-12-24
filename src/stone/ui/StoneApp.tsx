@@ -25,6 +25,7 @@ import { MapCard, planShown } from './Map'
 import { getPrefs, gradeOf, setPrefs, usePrefs } from './prefs'
 import { openDaylight } from './daylight'
 import { loadStoneContent } from '../content/load'
+import { brought } from './brought'
 import { applyFilm, connectStudio } from '../content/preview'
 import { hourAt, lightAt } from '../sky/sun'
 import { attach, awaitGoal, backdrop, closePiece, closeStation, covered, current, enter, getPage, goalAt, goalOf, leaveFilm, nearest, onCue, openPiece, openStation, playFilm, playFrom, readLink, setHour, skipFlight, setPage, stairs, stay, takeStairs, toast, visitPiece } from './session'
@@ -85,7 +86,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     set({ phase: 'loading', bringing: false, progress: 0, tier, still: getPrefs().still, error: '', open: null, near: null })
     void (async () => {
       try {
-        const [{ Engine: E }, { KEYS }, content] = await Promise.all([import('../engine/engine'), import('../engine/film'), loadStoneContent({ exhibition, preview: q.has('preview') })])
+        const [{ Engine: E }, { KEYS }, content] = await Promise.all([brought(() => import('../engine/engine'), () => dead), brought(() => import('../engine/film'), () => dead), loadStoneContent({ exhibition, preview: q.has('preview') })])
         if (dead) return
         const e = (engine = new E(canvas, tier)); e.fixedScale = hold.current
         e.onSound = (c) => { atWork(); noise?.work(c) }

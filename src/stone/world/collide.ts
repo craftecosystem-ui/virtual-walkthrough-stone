@@ -62,6 +62,7 @@ export class Collider {
   private a = new V()
   private b = new V()
   private fn = new V()
+  private way = new V()
   constructor(readonly bvh: MeshBVH) {}
 
   /** First stone from `o` along `d`: how far, and which way its face looks (turned towards the ray). */
@@ -76,10 +77,11 @@ export class Collider {
   }
   /**
    * Push an upright capsule (feet at p, from `lo` to `hi` above them, radius r) out of whatever it stands in.
-   * Says what it touched. `p` is moved.
+   * Says what it touched. `p` is moved. `slide`: how far the sculptures may move it at most. What is returned: how deep it still stands in one of them.
+   * The stone comes last, so that it has the last word.
    */
-  push(p: THREE.Vector3, lo: number, hi: number, r: number, out: Touch[], turns = 4): void {
-    const s = this.seg, bx = this.box
+  push(p: THREE.Vector3, lo: number, hi: number, r: number, out: Touch[], turns = 4, slide = Infinity): number {
+    const s = this.seg, bx = this.box, deep = this.aside(p, lo, hi, r, out, turns, slide)
     for (let k = 0; k < turns; k++) {
       s.start.set(p.x, p.y + lo + r, p.z); s.end.set(p.x, p.y + hi - r, p.z); bx.makeEmpty(); bx.expandByPoint(s.start); bx.expandByPoint(s.end); bx.expandByScalar(r)
       let best = 1e-4, nx = 0, ny = 0, nz = 0
@@ -92,13 +94,50 @@ export class Collider {
           best = dep; return false
         },
       })
-      for (const c of this.posts) { // nobody stands on a sculpture: its cylinder only ever pushes sideways
-        if (p.y + hi < c.y0 || p.y > c.y1) continue
-        const dx = p.x - c.x, dz = p.z - c.z, q = Math.hypot(dx, dz), dep = c.r + r - q; if (dep > best) { best = dep; if (q > 1e-4) { nx = dx / q; nz = dz / q } else { nx = 1; nz = 0 } ny = 0 }
-      }
-      if (best <= 1e-4) return
+      if (best <= 1e-4) return deep
       p.x += nx * best; p.y += ny * best; p.z += nz * best; out.push({ n: new V(nx, ny, nz), depth: best })
     }
+    return deep
+  }
+  /**
+   * Nobody stands on a sculpture: its cylinders only ever push sideways, no further than `left` in all, and never through stone. Many stand for one large work, and whoever
+   * came down on top of the winged lion beside the Ambulatory's wall was once pushed out of all ten in one step, into the inside of that wall. Where stone is in the way one slides along it.
+   */
+  private aside(p: THREE.Vector3, lo: number, hi: number, r: number, out: Touch[], turns: number, left: number): number {
+    let nx = 0, nz = 0, sx = 0, sz = 0
+    const deepest = () => { let best = 1e-4; sx = sz = 0; for (const c of this.posts) {
+      if (p.y + hi < c.y0 || p.y > c.y1) continue
+      const dx = p.x - c.x, dz = p.z - c.z, q = Math.hypot(dx, dz), dep = c.r + r - q; if (dep <= 1e-4) continue
+      const x = q > 1e-4 ? dx / q : 1, z = q > 1e-4 ? dz / q : 0; sx += x * dep; sz += z * dep; if (dep > best) { best = dep; nx = x; nz = z }
+    } return best > 1e-4 ? best : 0 }
+    let deep = deepest()
+    for (let k = 0; k < turns && deep && left > 1e-5; k++) {
+      const want = Math.min(deep, left), go = this.room(p, nx, nz, want, lo + r, hi - r, r), wx = this.fn.x, wz = this.fn.z; p.x += nx * go; p.z += nz * go; left -= go; out.push({ n: new V(nx, 0, nz), depth: deep })
+      if (go < want - 1e-4) { // along the stone, to the side where less of the work stands
+        const l = Math.hypot(wx, wz); if (l > 0.2) { const side = -wz * sx + wx * sz < 0 ? -1 : 1, tx = (-wz / l) * side, tz = (wx / l) * side, on = this.room(p, tx, tz, Math.min(left, want - go), lo + r, hi - r, r); p.x += tx * on; p.z += tz * on }
+        return deepest()
+      }
+      deep = deepest()
+    }
+    return deep
+  }
+  /** How far of `want` an upright body can go that way before it touches stone; the face it would meet is left in `fn`. */
+  private room(p: THREE.Vector3, dx: number, dz: number, want: number, low: number, high: number, r: number): number {
+    let go = want; const w = this.b.set(0, 0, 0); this.way.set(dx, 0, dz)
+    for (const y of [low, (low + high) / 2, high]) { const q = this.cast(this.a.set(p.x, p.y + y, p.z), this.way, want + r, this.fn) - r; if (q < go) { go = Math.max(0, q); w.copy(this.fn) } }
+    this.fn.copy(w); return go
+  }
+  /**
+   * How much of the way from one place to another an upright body may go, 0 to 1, before its middle would enter stone: looked at the knees, the waist and the head. Only the front of a
+   * face shuts the way. Who stands with the middle in a boulder meets the backs of its faces, and that is the way out.
+   */
+  open(x: number, y: number, z: number, to: THREE.Vector3, lo: number, hi: number, r: number): number {
+    const d = this.way.set(to.x - x, to.y - y, to.z - z), l = d.length(); if (l < 1e-6) return 1
+    d.divideScalar(l); let far = l; for (const h of [lo + r, (lo + hi) / 2, hi - r]) for (let at = 0, k = 0; k < 6 && at < far; k++) {
+      this.ray.origin.set(x + d.x * at, y + h + d.y * at, z + d.z * at); this.ray.direction.copy(d); const q = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, far - at); if (!q || !q.face) break
+      if (q.face.normal.dot(d) < 0) { far = Math.max(0, at + q.distance - 0.02); break } at += q.distance + 1e-3
+    }
+    return far / l
   }
   /**
    * Whether a capsule standing there would touch anything by more than a hair: what `push` would say, but done at the first thing that is deep

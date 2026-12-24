@@ -42,7 +42,8 @@ export function aimAt(e: Engine, ndc: THREE.Vector2): Aim | null {
 
 const VS = /* glsl */ `${HEAD}in vec3 position;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;uniform vec3 cameraPosition;uniform vec3 uAt;uniform vec3 uN;uniform vec4 uK;out vec2 vP;
 void main(){if(uK.x+uK.y+uK.z<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
-vec3 t=normalize(cross(uN,vec3(0.,0.,1.)+uN.zxy*.01)),b=cross(t,uN);float far=distance(cameraPosition,uAt),s=clamp(far/9.,1.,2.4);vP=position.xy*1.15;
+vec3 t=normalize(cross(uN,vec3(0.,0.,1.)+uN.zxy*.01)),b=cross(t,uN);float far=distance(cameraPosition,uAt),s=min(clamp(far/9.,1.,2.4),far*.46/projectionMatrix[0][0]); // never wider than a tenth of the picture, however near the eye: a swimmer's is a hand above the water
+vP=position.xy*1.15;
 vec4 v=viewMatrix*vec4(uAt+(t*vP.x+b*vP.y)*s,1.);float l=length(v.xyz);v.xyz*=1.-min(.25,.08+.02*l)/max(l,.3); // a little nearer the eye, along the line of sight: it stays where it is in the picture and never sinks into uneven stone
 gl_Position=projectionMatrix*v;}`
 /** uK: the ring; the ripples; the cross of a place one cannot go to; and how far the ripples have run, 0 to 1. The ring has the size and colour of the one in the museum of clay. */

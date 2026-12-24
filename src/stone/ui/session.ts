@@ -1,5 +1,6 @@
 /** Everything the page asks of the renderer. React components call these; none of them touches three.js. */
 import { MOMENTS, type MomentId } from '../world/moments'
+import { faced, wayAt } from '../world/faced'
 import { placesOf, plainId } from '../world/twins'
 import { daylight, holdHour, shine } from './daylight'
 import { Vector3 } from 'three'
@@ -186,12 +187,8 @@ export function visitRoom(z: ZoneId) { travel(goalOf({ zone: z }), () => goRoom(
 /** A place with no room or work of its own. */
 export function visitSpot(...at: Pose) { travel(goalAt(at), () => engine?.teleport(...at)); setPage({ sheet: null }) }
 
-/** The door in the Ambulatory's south-east leads to the terrace above it at once. */
-export function stairs(): 'up' | 'down' | null {
-  const e = engine; if (!e || get().phase !== 'walk') return null
-  if (get().zone === 'rim') return 'down'
-  return Math.hypot(e.visitor.pos.x - RIM.door[0], e.visitor.pos.z - RIM.door[1]) < 1.2 && !parted(e.visitor.pos, { x: RIM.door[0], y: 0, z: RIM.door[1] }) ? 'up' : null
-}
+/** The way up or down that E takes here. */
+export function stairs(): 'up' | 'down' | null { const e = engine; return e && get().phase === 'walk' ? wayAt(e.visitor.pos, get().zone, !!nearest()) : null }
 export function takeStairs() {
   const way = stairs(); if (!way) return
   go(goalOf({ zone: way === 'up' ? 'rim' : 'ring' }), () => {
@@ -282,16 +279,9 @@ export const detailComing = (id: string) => { const e = engine, q = e?.stood(id)
 const eye = new Vector3(), dir = new Vector3()
 export function facing(): string | null {
   const e = engine, c = e?.visitor.body?.c; if (!e || !c || get().phase !== 'walk') return null
-  const v = e.visitor, fx = Math.sin(v.yaw), fz = -Math.cos(v.yaw); let best: string | null = null, score = Infinity
-  for (const q of e.placed.values()) {
-    if (q.slot.zone !== get().zone) continue
-    const dx = q.slot.x - v.pos.x, dz = q.slot.z - v.pos.z, d = Math.hypot(dx, dz), gap = d - q.radius; if (gap > 3.4 || d < 0.2) continue
-    const ahead = (dx * fx + dz * fz) / d; if (ahead < 0.55) continue
-    const k = Math.max(0.2, gap) * (2 - ahead); if (k >= score) continue
-    eye.set(v.pos.x, v.pos.y + 1.66, v.pos.z); dir.set(q.slot.x, q.slot.y + q.piece.height / 2, q.slot.z).sub(eye); const l = dir.length(); if (c.cast(eye, dir.divideScalar(l), Math.max(0.1, l - q.radius - 0.2)) !== Infinity) continue
-    score = k; best = plainId(q.piece.id)
-  }
-  return best
+  const v = e.visitor, works = [...e.placed.values()].map((q) => ({ id: q.piece.id, slot: q.slot, height: q.piece.height, radius: q.radius }))
+  const q = faced({ x: v.pos.x, z: v.pos.z, yaw: v.yaw }, get().zone, works, (o) => { eye.set(v.pos.x, v.pos.y + 1.66, v.pos.z); dir.set(o.slot.x, o.slot.y + o.height / 2, o.slot.z).sub(eye); const l = dir.length(); return c.cast(eye, dir.divideScalar(l), Math.max(0.1, l - o.radius - 0.2)) === Infinity })
+  return q && plainId(q.id)
 }
 
 /* ---- taking something home */

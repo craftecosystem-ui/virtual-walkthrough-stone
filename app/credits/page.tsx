@@ -12,7 +12,6 @@ import { publishedContent } from '../content'
 import { Foot, Head } from '../Frame'
 
 type Props = { searchParams: Search }
-const CARVING_SAYS = 'The figures, stories and creepers on the walls, pillars and ceilings are taken from scans of real carving. They were flattened, joined end to end and worn, and cut anew into the stone of this museum. Sixteen of them are the great panels of the Gallery of Reliefs, and the colossus is one of them made large. The dancer who comes out of the rock in the Workshop is one of those on the column base from Gujarat; her broken foot was made good. These come from no scan and were drawn for this museum: after Mughal work, the White Gallery’s creeper, leaves, irises and garden plants in white marble and its flowers and borders of coloured stone; after no single model, the half lotus, the flames and the makaras behind the goddess in the Sanctum, the climbing creepers and the lotuses in its sunk fields and the worn petals before its threshold; the creeper with flowers beside the great stair of the Descent and the pond at night, with its lilies, lotuses and geese, on the outer wall of the Court of the Moon; and the climbing creepers on the posts round the pool, in the Star Chamber, the Court of the Colossus, the Gallery of Reliefs and the Court of the Morning. The elephants, horses and grooms that walk round the foot of the Court’s wall follow the wall at Hampi, their details drawn for this museum; the bulls, lions and geese among them were drawn too, after the plinths of old temples.'
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> { const { w } = await spoken(searchParams); return { title: titled(w, w.t('more.credits')), description: w.part(pages)('credits.about'), alternates: alternates('/credits') } }
 export const dynamic = 'force-dynamic'
 
@@ -47,11 +46,10 @@ export default async function CreditsPage({ searchParams }: Props) {
       <main id="main" className="pg-doc">
         <header><h1>{w.t('more.credits')}</h1><p className="pg-lead">{p('credits.lead')}</p></header>
         <section aria-labelledby="c1"><h2 id="c1">{p('credits.sculpture')}</h2>
-          <p>{p('credits.sculpture.text')}</p>
+          <p>{p('credits.sculpture.text')} {p('credits.sculpture.backs')}</p>
           <ul className="pg-credits">{world.map((q) => { const from = sourceLink(q), l = licenceUrl(q.license), title = w.line(q.title); return <li key={q.id}>{from ? <a href={from} lang={w.reads(q.title)}>{title}</a> : <b lang={w.reads(q.title)}>{title}</b>}<span lang="en" dir="ltr">{q.credit}</span><span dir="ltr">{l ? <a href={l}>{q.license}</a> : q.license}</span></li> })}</ul></section>
         {own.length > 0 && <section aria-labelledby="c2"><h2 id="c2">{p('credits.own')}</h2><p>{p('credits.own.text', { n: own.length, titles: own.map((q) => w.line(q.title)).join(', ') })}</p></section>}
-        {/* its wording is not settled yet, so it is not given to the translators: see CARVING in scripts/words/loose.mjs */}
-        <section aria-labelledby="c10"><h2 id="c10">{p('credits.carving')}</h2><p lang="en" dir="ltr">{CARVING_SAYS}</p>
+        <section aria-labelledby="c10"><h2 id="c10">{p('credits.carving')}</h2><p>{p('credits.carving.scans')} {p('credits.carving.drawn')} {p('credits.carving.beasts')}</p>
           <ul className="pg-credits">{CARVED.map((q) => <li key={q.url ?? q.title}>{q.url ? <a href={q.url} lang={w.reads(q.title)}>{w.line(q.title)}</a> : <b lang={w.reads(q.title)}>{w.line(q.title)}</b>}<span><span lang="en">{q.author}. </span>{q.rooms.length > 4 ? p('credits.rooms', { rooms: list(q.rooms.slice(0, 3)), n: q.rooms.length - 3 }) : list(q.rooms)}</span><span dir="ltr">{licenceUrl(q.license) ? <a href={licenceUrl(q.license)!}>{q.license}</a> : q.license}</span></li>)}</ul></section>
         <section aria-labelledby="c3"><h2 id="c3">{p('credits.stone')}</h2><List rows={STONE} /></section>
         <section aria-labelledby="c11"><h2 id="c11">{p('credits.wild')}</h2><List rows={WILD} /></section>

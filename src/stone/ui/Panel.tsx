@@ -29,7 +29,7 @@ import { useStamps } from './Todo'
 
 /** What an entry may ask about before it shows itself. */
 interface Now { online: boolean; user: boolean; company: boolean; hunting: boolean; touring: boolean; kept: number; seals: number; near: boolean; /** found of all, while the family trail is on */ trail: string; staff: boolean; expos: boolean }
-interface Entry { id: string; in: Key; name: Key; icon?: ComponentType; key?: string; note?: (n: Now) => ReactNode; go?: () => void; body?: ComponentType; when?: (n: Now) => boolean }
+interface Entry { id: string; in: Key; name: Key; icon?: ComponentType; key?: string; note?: (n: Now) => string | number; go?: () => void; body?: ComponentType; when?: (n: Now) => boolean }
 const open = (sheet: Sheet) => () => setPage({ sheet, kept: false }), away = (f: () => void) => () => { setPage({ sheet: null }); f() }
 /** The order here is the order in the panel; a new `in` makes a new section. */
 export const ENTRIES: Entry[] = [
@@ -81,7 +81,7 @@ function ExhibitionsPart() {
   return <ul className="ui-favs">{list.map((e) => <li key={e.id} className="ui-favs__item"><a className="ui-favs__main st-work" href={e.path} aria-current={e.path === here ? 'page' : undefined}><span className="ui-favs__text">{e.subtitle && <span className="ui-favs__label">{e.subtitle}</span>}<span className="ui-favs__title">{e.title}</span></span></a></li>)}</ul>
 }
 export function MenuDrawer({ company }: { company: boolean }) {
-  const { t, room, num } = useT(), zone = useStone((s) => s.zone), { online, user, kept } = useDesk(), v = useLive(), hunt = useHunt(), trail = useTrail(), all = present(useStone((s) => s.pieces)), near = useStone((s) => !!s.near && s.phase === 'walk')
+  const { t, room, num, figures } = useT(), zone = useStone((s) => s.zone), { online, user, kept } = useDesk(), v = useLive(), hunt = useHunt(), trail = useTrail(), all = present(useStone((s) => s.pieces)), near = useStone((s) => !!s.near && s.phase === 'walk')
   const now: Now = { online: !!online, user: !!user, company, hunting: hunt.on, touring: touring(v), kept: kept.size, seals: Object.keys(useStamps()).length, near, trail: trail.on ? `${all.filter((id) => trail.found.includes(id)).length}/${all.length}` : '', staff: isStaff(user?.role), expos: useExhibitions().length > 1 }
   const parts = new Map<Key, Entry[]>(); for (const e of ENTRIES) if (!e.when || e.when(now)) parts.set(e.in, [...(parts.get(e.in) ?? []), e])
   const rooms = <section key="rooms" className="st-part" aria-labelledby="st-p-rooms"><h3 id="st-p-rooms" className="ui-kicker">{t('pass.rooms')}</h3><ul className="ui-favs">{ZONES.map((z, i) => <Row key={z.id} id={`room-${z.id}`} mark={num(i + 1, { minimumIntegerDigits: 2 })} title={room(z.id).name} current={zone === z.id} label={zone === z.id ? t('plan.here') : undefined} onClick={() => visitRoom(z.id)} onPoint={(on) => wishRoom(on ? z.id : null)} />)}</ul></section>
@@ -90,7 +90,7 @@ export function MenuDrawer({ company }: { company: boolean }) {
       {[...parts].flatMap(([k, list]) => {
         const rows = list.filter((e) => e.go), part = <section key={k} className="st-part" aria-labelledby={`st-p-${k}`}><h3 id={`st-p-${k}`} className="ui-kicker">{t(k)}</h3>
           {list.map((e) => e.body && <e.body key={e.id} />)}
-          {rows.length > 0 && <ul className="ui-favs">{rows.map((e) => <Row key={e.id} id={e.id} icon={e.icon} title={t(e.name)} note={e.note ? e.note(now) : e.key && e.key.split(' ').map((q) => <kbd key={q} className="ui-kbd">{q}</kbd>)} onClick={e.go!} />)}</ul>}</section>
+          {rows.length > 0 && <ul className="ui-favs">{rows.map((e) => <Row key={e.id} id={e.id} icon={e.icon} title={t(e.name)} note={e.note ? figures(String(e.note(now))) : e.key && e.key.split(' ').map((q) => <kbd key={q} className="ui-kbd">{q}</kbd>)} onClick={e.go!} />)}</ul>}</section>
         return k === 'panel.see' ? [part, rooms] : [part]
       })}
     </Drawer>

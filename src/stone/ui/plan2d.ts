@@ -1,5 +1,5 @@
 /** The plan as drawings, from the same outlines the visitor walks in (LAYOUT in world/plan.ts). Units are metres; north is up. */
-import { arcOf, placeNames, type Box } from './planNames'
+import { arcOf, placeNames, stepAside, survey, type Box, type Wanted } from './planNames'
 import type { Door, Ground, Layout, Room } from '../world/layout'
 import { longer } from '../world/layout'
 import { outline } from '../world/outline'
@@ -52,4 +52,15 @@ export const VIEW = `${WEST} ${NORTH} ${EAST - WEST} ${SOUTH - NORTH}`
 /** Where a name is written by hand, for rooms with something standing in the middle. The others are placed by planNames.ts. */
 const AT: Partial<Record<ZoneId, [number, number]>> = { cleft: [22, 98], court: [0, -28], sanctum: [0, -4], hall: [0, -83], dawn: [44, -90], moon: [-44, -90], cells: [-46, -184], ante: [46, -124], nave: [80, -20], workshop: [58, 36.7], bazaar: [-58, 36.7], stepwell: [0, -154], rim: [21, 49.4] }
 /** The names on one drawing. In a round gallery the name follows the wall. */
-export const namesOn = (size: number, name: (id: ZoneId) => string, sheet = GROUND) => placeNames(ZONES.flatMap((z) => { const r = sheet === sheetOf(z.id) ? ALL.find((q) => q.id === z.id && q.sheet === sheet) : undefined /* a storey of a room, such as the ledge over the Descent, does not carry its name again */, at = sheet === sheetOf(z.id) ? AT[z.id] : undefined; return r ? [{ id: z.id, name: name(z.id), at, box: at ? undefined : r.box, arc: at ? undefined : arcOf(r.room.shape) }] : [] }), size, { x0: WEST, x1: EAST, z0: NORTH, z1: SOUTH })
+const wanted = (name: (id: ZoneId) => string, sheet: string): Wanted[] => ZONES.flatMap((z) => { const r = sheet === sheetOf(z.id) ? ALL.find((q) => q.id === z.id && q.sheet === sheet) : undefined /* a storey of a room, such as the ledge over the Descent, does not carry its name again */, at = sheet === sheetOf(z.id) ? AT[z.id] : undefined; return r ? [{ id: z.id, name: name(z.id), at, box: at ? undefined : r.box, arc: at ? undefined : arcOf(r.room.shape) }] : [] })
+const FRAME: Box = { x0: WEST, x1: EAST, z0: NORTH, z1: SOUTH }
+/** Every room and every drawn doorway of a drawing, each with the zone it belongs to. */
+export const wallsOn = (sheet: string) => { const of = sheets(LAYOUT), here = LAYOUT.rooms.filter((r) => (!r.within || r.drawn) && of.get(r.level ?? GROUND) === sheet)
+  return [...here.map((r) => ({ id: r.zone, out: outline(r.drawn ?? r.shape) })), ...LAYOUT.doors.flatMap((d) => { const s = d.seen || {}, r = d.seen === false ? undefined : here.find((q) => q.id === (d.seen && d.seen.by === 'a' ? d.a : d.b)); return r ? [{ id: r.zone, out: outline(longer(d.p, d.q, s.w ?? d.w, s.over ?? [0, 0])) }] : [] })] }
+const SURVEYS = new Map<string, ReturnType<typeof survey>>()
+export const surveyed = (sheet: string) => { if (!SURVEYS.has(sheet)) SURVEYS.set(sheet, survey(FRAME, wallsOn(sheet))); return SURVEYS.get(sheet)! }
+/** Where the arrow to the north stands, with the word under it. */
+export const ARROW: Box = { x0: WEST + 1, x1: WEST + 25, z0: NORTH + 5, z1: NORTH + 31 }
+export const namesOn = (size: number, name: (id: ZoneId) => string, sheet = GROUND) => placeNames(wanted(name, sheet), size, FRAME)
+/** The names of the small map: some step aside, and one without a place stays out until the map is opened large. */
+export const fewNamesOn = (size: number, name: (id: ZoneId) => string, sheet = GROUND) => stepAside(wanted(name, sheet), size, FRAME, surveyed(sheet), [ARROW])

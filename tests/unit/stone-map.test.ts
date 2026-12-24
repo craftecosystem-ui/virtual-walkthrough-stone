@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { en } from '../../src/stone/i18n/en'
 import { LANGS, load } from '../../src/stone/i18n/core'
-import { drawPlan, FLOORS, namesOn, ROOMS, roomsOver, sheetAt, sheetOf, VIEW } from '../../src/stone/ui/plan2d'
-import { meet, placeNames } from '../../src/stone/ui/planNames'
+import { drawPlan, fewNamesOn, FLOORS, namesOn, ROOMS, roomsOver, sheetAt, sheetOf, VIEW, wallsOn } from '../../src/stone/ui/plan2d'
+import { LEAD, meet, placeNames, widthOf } from '../../src/stone/ui/planNames'
 import { ZONES, type ZoneId } from '../../src/stone/world/plan'
 
 test('every zone of the plan is on the map, inside its frame', () => {
@@ -42,5 +42,23 @@ test('no two names on the plan touch and none leaves its frame, in every languag
       }
     }
   }
+  assert.deepEqual(wrong, [])
+})
+const toEdge = (rings: readonly (readonly (readonly [number, number])[])[], x: number, z: number) => Math.min(...rings.flatMap((q) => q.map((a, i) => { const b = q[(i + 1) % q.length], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) })))
+test('on the small map a name lies on no other and across no wall, stands nearer to its own room than to any other, and only few stay out', async () => {
+  const wrong: string[] = []
+  for (const { id: lang } of LANGS) { const v = await load(lang); for (const size of [8.6, 4.6]) for (const sheet of FLOORS) {
+    const all = fewNamesOn(size, (id) => v.t(`map.short.${id}` as never), sheet), here = wallsOn(sheet), few = ZONES.filter((q) => sheetOf(q.id) === sheet && !all.some((n) => n.id === q.id)).map((q) => q.id)
+    // a script with broad letters has fewer places; three of nineteen stay out in English, all of them small or narrow rooms
+    if (few.length > (lang === 'en' ? (size > 8 && sheet === 'ground' ? 3 : 0) : size > 8 ? 6 : 2)) wrong.push(`${lang} ${size}: ${few} stay out`)
+    all.forEach((a, i) => {
+      for (const b of all.slice(i + 1)) if ((a.parts ?? [a.box]).some((p) => (b.parts ?? [b.box]).some((q) => meet(p, q)))) wrong.push(`${lang} ${size}: ${a.id} on ${b.id}`)
+      if (a.curve) return
+      // the letters themselves, looked at every metre: all of them in their own room, or all out on the rock
+      const lies = new Set<string>(); let own = Infinity, other = Infinity
+      a.lines.forEach((l, k) => { const w = widthOf(l, size) / 2, z = a.box.z0 + (k + 0.5) * LEAD * size; for (let x = a.x - w + 0.5; x <= a.x + w - 0.5; x++) for (const dz of [-0.35, 0, 0.35]) { const on = here.filter((r) => r.out.holds(x, z + dz * size)).map((r) => r.id); lies.add(on.includes(a.id) ? 'own' : on.length ? on[0] : 'rock'); if (!on.length) for (const r of here.filter(({ out: { box: o } }) => x > o.x0 - 20 && x < o.x1 + 20 && z > o.z0 - 20 && z < o.z1 + 20)) { const d = toEdge(r.out.rings(), x, z + dz * size); if (r.id === a.id) own = Math.min(own, d); else other = Math.min(other, d) } } })
+      if (lies.size > 1 || !(lies.has('own') || lies.has('rock'))) wrong.push(`${lang} ${size}: ${a.id} lies on ${[...lies]}`); else if (lies.has('rock') && own > other + 1.5) wrong.push(`${lang} ${size}: ${a.id} is ${own.toFixed(1)} m from its own room and ${other.toFixed(1)} m from another`)
+    })
+  } }
   assert.deepEqual(wrong, [])
 })
