@@ -2217,6 +2217,7 @@
   "credits.lead": "The mountain was made for this museum. The sculpture in it, the surface of its stone, its skies and the land around it were scanned, photographed and surveyed by the people named here, who chose to share them.",
   "credits.sculpture": "Sculpture",
   "credits.sculpture.text": "Each scan was turned upright, set on a stand and lit. Lighter copies were made for lighter devices, with fewer triangles and smaller pictures. Where a scan also held things that are not part of the work, such as a scale bar, a backdrop, a display wall or open sky, they were cut away, and the gaps this left at the back or underneath were closed in plain colour. The carving itself was not altered. Works marked CC BY 4.0 ask to be credited, and these lines are their credit.",
+  "credits.sculpture.backs": "Twenty-five works were scanned without their backs. There this museum has put plain stone, so that one can walk round them.",
   "credits.own": "The workshop’s own pieces",
   "credits.own.text": "{n} scans supplied by the workshop: {titles}.",
   "credits.carving": "The carving of the rooms",
