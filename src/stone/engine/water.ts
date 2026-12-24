@@ -82,14 +82,14 @@ export class Water {
   /** How much of the bed one sees: all of it close by, and nothing past thirty metres, where the surface is a mirror and the copy is saved. */
   private near(p: THREE.Vector3) { let d = 1e9; for (const q of POOLS) d = Math.min(d, Math.hypot(Math.max(0, Math.abs(p.x - q.x) - q.half), Math.max(0, Math.abs(p.z - q.z) - q.half), Math.max(0, p.y - q.y) * 0.7)); return 1 - THREE.MathUtils.smoothstep(d, 12, 22) }
   /** Called by three.js right before a pool's surface is drawn, when everything solid is already in the picture. */
-  look = (gl: THREE.WebGLRenderer, _: THREE.Scene, cam: THREE.Camera, g: THREE.BufferGeometry, __: THREE.Material, self: THREE.Object3D) => {
+  look = (gl: THREE.WebGLRenderer, cam: THREE.Camera, self: THREE.Mesh) => {
     const src = this.e.post.scene, u = this.u, on = gl.getRenderTarget() === src, near = on ? this.near(cam.position) : 0; u.uBehindOn.value = near; if (!near) return
     const P = (cam as THREE.PerspectiveCamera).projectionMatrix.elements, dst = this.behind
     ;(u.uProj.value as THREE.Vector4).set(P[10], P[14], 1 / src.width, 1 / src.height); if (dst.width !== src.width || dst.height !== src.height) dst.setSize(src.width, src.height)
     const pr = gl.properties, fbo = (t: THREE.WebGLRenderTarget) => pr.get(t) as { __webglFramebuffer?: WebGLFramebuffer; __webglMultisampledFramebuffer?: WebGLFramebuffer }
     gl.initRenderTarget(dst); const from = fbo(src).__webglMultisampledFramebuffer ?? fbo(src).__webglFramebuffer, to = fbo(dst).__webglFramebuffer; if (!from || !to) { u.uBehindOn.value = 0; return }
     // the picture is copied once for all the water in it, and only as far as that water can bend it into view; again only where water drawn since lies in what this one looks at
-    const W = src.width, H = src.height, mine = spread(g, self.matrixWorld, cam as THREE.PerspectiveCamera, W, H), sees = mine && grown(mine, W, H), n = gl.info.render.frame; let want: Box | null = null
+    const W = src.width, H = src.height, mine = spread(self.geometry, self.matrixWorld, cam as THREE.PerspectiveCamera, W, H), sees = mine && grown(mine, W, H), n = gl.info.render.frame; let want: Box | null = null
     if (this.copied.n !== n || this.copied.cam !== cam || !sees) { this.copied = { n, cam, box: [0, 0, 0, 0], drawn: [] }; want = [0, 0, W, H]; if (sees) { want = sees; for (const w of this.e.water) if (w.mesh !== self && w.mesh.visible) { const o = spread(w.mesh.geometry, w.mesh.matrixWorld, cam as THREE.PerspectiveCamera, W, H); if (!o) { want = [0, 0, W, H]; break } if (o.b[2] > o.b[0] && o.b[3] > o.b[1]) want = over(want, grown(o, W, H)) } } this.copied.box = want }
     else if (!within(sees, this.copied.box) || this.copied.drawn.some((b) => meet(b, sees))) want = sees
     this.copied.drawn.push(mine ? mine.b : [0, 0, W, H]); if (!want || want[2] <= want[0] || want[3] <= want[1]) return

@@ -75,7 +75,7 @@ if (!isMainThread) {
   }
   parentPort.postMessage('done')
 } else {
-  const t0 = Date.now(), rays = arg('--rays', DRAFT ? 32 : 128), { chunksOf, stones } = await import('./stones.mjs'), Z = await stones(), some = argv.includes('--only') ? argv[argv.indexOf('--only') + 1].split(',') : null, mine = chunksOf(Z).filter((k) => !some || some.includes(k)), names = [...mine, ...chunksOf(Z).filter((k) => !mine.includes(k))]
+  const t0 = Date.now(), rays = arg('--rays', DRAFT ? 32 : 128), { chunksOf, printOf, stones } = await import('./stones.mjs'), Z = await stones(), stone = printOf(Z), some = argv.includes('--only') ? argv[argv.indexOf('--only') + 1].split(',') : null, mine = chunksOf(Z).filter((k) => !some || some.includes(k)), names = [...mine, ...chunksOf(Z).filter((k) => !mine.includes(k))]
   if (some) for (const k of some) if (!mine.includes(k)) throw new Error(`the plan has no ${k}`)
   // the mountain's skin casts nothing, rooms are closed by their own rock; it only tells who looks out from inside the rock (rays.mjs, beneath)
   let nv = 0, ni = 0; for (const k of names) { nv += Z[k].verts; ni += Z[k].i.length }
@@ -139,7 +139,7 @@ if (!isMainThread) {
   if (argv.includes('--probes')) { const f = path.join(OUT, 'manifest.json'), m = JSON.parse(fs.readFileSync(f, 'utf8')), was = Object.keys(m.probes).length; m.probes = { ...Object.fromEntries(spots.map((s, i) => [s[0], probeOut[i]])), ...m.probes }; fs.writeFileSync(f, JSON.stringify(m)); console.log(`${was} places had light, ${Object.keys(m.probes).length} have it now, ${((Date.now() - t0) / 1000).toFixed(0)} s`); process.exit(0) }
   // write one GLB per room: 16-bit positions, 8-bit normals, _SURFACE = stone and near occlusion, _LIGHT = the four transports (square-root coded)
   await MeshoptEncoder.ready; fs.mkdirSync(OUT, { recursive: true })
-  const sqrt8 = (x) => Math.min(255, Math.max(0, Math.round(Math.sqrt(x) * 255))), man = { version: 3, albedo: ALBEDO.map((a) => a.map((x) => +x.toFixed(4))), tower: Z.towerTop, chunks: {}, probes: Object.fromEntries(spots.map((s, i) => [s[0], probeOut[i]])) }; let bytes = 0
+  const sqrt8 = (x) => Math.min(255, Math.max(0, Math.round(Math.sqrt(x) * 255))), man = { version: 3, stone, albedo: ALBEDO.map((a) => a.map((x) => +x.toFixed(4))), tower: Z.towerTop, chunks: {}, probes: Object.fromEntries(spots.map((s, i) => [s[0], probeOut[i]])) }; let bytes = 0
   const write = (k, n, px, nx, mt, ao, lt, index, far) => { // far: blocks and their coarser faces (kit/blocks.mjs); lt -> [bounced sky, open sky, day, gold, lamp, r, g, b] as bytes
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let v = 0; v < n; v++) for (let q = 0; q < 3; q++) { lo[q] = Math.min(lo[q], px(v, q)); hi[q] = Math.max(hi[q], px(v, q)) }
     const ext = Math.max(...hi.map((x, q) => x - lo[q])), S = 24, raw = new Uint8Array(n * S), dv = new DataView(raw.buffer)

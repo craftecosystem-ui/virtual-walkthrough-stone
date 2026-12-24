@@ -27,6 +27,7 @@ concurrency:
 jobs:
   # the light by the corners of the stone, all rooms at once: what shines from one room into the next. Only with "whole" or "corners"; else the committed one serves
   corners:
+    needs: share
     if: ${{ (contains(github.ref_name, 'whole') || contains(github.ref_name, 'corners')) && !contains(github.ref_name, 'only') && !contains(github.ref_name, 'again') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -36,6 +37,8 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: pip install --quiet numpy scipy pillow
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: sheets, path: scripts/out/relief }
       - run: npx tsx scripts/world/bake.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: corners, path: "public/world/manifest.json\npublic/world/*.glb", retention-days: 7 }
@@ -566,9 +569,9 @@ jobs:
       - if: matrix.what == 'layers' && !cancelled()
         run: |
           git worktree add ../live origin/main && ln -s "$PWD/node_modules" ../live/node_modules && cp scripts/look/passes.mjs scripts/look/browser.mjs ../live/scripts/look/
-          npx tsx scripts/look/passes.mjs out/passes.json ${{ matrix.tier }}; (cd ../live && npx tsx scripts/look/passes.mjs "$GITHUB_WORKSPACE/out/passes-live.json" ${{ matrix.tier }})
+          export LOAD_MS=600000; npx tsx scripts/look/passes.mjs out/passes.json ${{ matrix.tier }}; (cd ../live && npx tsx scripts/look/passes.mjs "$GITHUB_WORKSPACE/out/passes-live.json" ${{ matrix.tier }})
       - if: matrix.what == 'layers' && !cancelled()
-        run: npx tsx scripts/look/layers.mjs out/layers.json ${{ matrix.tier }}
+        run: npx tsx scripts/look/layers.mjs out/layers.json ${{ matrix.tier }} ${{ contains(github.ref_name, 'bent') && '9b1ebd7 court:0,hall:180 15' || '' }}
       - if: matrix.what == 'shade'
         run: npx tsx scripts/look/shade.mjs out/shade.json ${{ matrix.tier }} ${{ contains(github.ref_name, 'shade-low') && 'court,ring,sanctum,hall' || 'court,ring,sanctum,hall,dawn,moon,nave,stepwell,rim,marble,upper' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -611,7 +614,7 @@ jobs:
       - if: ${{ contains(github.ref_name, 'walls') }}
         run: SOFT=1 LOAD_MS=1500000 npx tsx scripts/look/walls.mjs out low $(sed -n ${{ matrix.part }}p scripts/look/walls.txt) # the places are set down there, a line for each runner
       - if: ${{ !contains(github.ref_name, 'walls') }}
-        run: SOFT=1 LOAD_MS=1500000 npx tsx scripts/look/peek.mjs out medium
+        run: SOFT=1 LOAD_MS=1500000 npx tsx scripts/look/peek.mjs out medium ${{ contains(github.ref_name, 'marble') && '-66.25,1.5,-20.1,-66.57,1.49,-20.18:day -65.3,1.5,-19.9,-66.57,1.49,-20.18:day -56.9,1.7,-17.9,-66.56,2.2,-20.2:day -59.8,1.7,12.37,-66.93,2.6,-13.67:day -59.8,1.7,12.37,-66.93,2.6,-13.67:gold' || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'peek-${{ matrix.part }}', path: out, if-no-files-found: ignore, retention-days: 7 }
