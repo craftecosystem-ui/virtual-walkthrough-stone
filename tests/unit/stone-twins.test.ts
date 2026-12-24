@@ -84,6 +84,28 @@ test('from the water no look leaves the stone: under water where one can dive, a
   }
   assert.deepEqual(report, [])
 })
+test('no half tile of the plan stands free: where a carved room takes the plan’s stone in, no tooth of it is seen from where one walks', async () => {
+  const Z = await bare(), p: number[] = [], idx: number[] = []; for (const [k, c] of Object.entries(Z)) { if (!Array.isArray(c?.p) || k === 'land' || k === 'plinth') continue; const base = p.length / 3; for (const v of c.p) p.push(v); for (const v of c.i) idx.push(v + base) }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1))
+  const bvh = new MeshBVH(g, { indirect: true }), ray = new THREE.Ray(), eyes = new Map<string, number[][]>(), found = new Map<string, { n: number; at: string }>(); let plan = 0, halves = 0
+  for (const [x, y, z] of walked(0.8) as number[][]) { const k = `${Math.floor(x / 8)},${Math.floor(z / 8)}`, l = eyes.get(k); if (l) l.push([x, y + P.EYE, z]); else eyes.set(k, [[x, y + P.EYE, z]]) }
+  for (const [zone, c] of Object.entries(Z)) {
+    const F = c.from ?? [], tiles: number[][][] = [], met = new Map<string, number>(), name = (a: number[], b: number[]) => [a, b].map((q) => q.map((v) => Math.round(v * 200)).join()).sort().join('|')
+    F.forEach(([at, lines], k) => { if (lines[0] !== 'the plan') return; for (let t = at; t < (F[k + 1]?.[0] ?? c.i.length); t += 3) { const q = [0, 1, 2].map((e) => [0, 1, 2].map((a) => c.p[c.i[t + e] * 3 + a])); tiles.push(q); for (let e = 0; e < 3; e++) { const n = name(q[e], q[(e + 1) % 3]); met.set(n, (met.get(n) ?? 0) + 1) } } }); plan += tiles.length
+    // half a tile: upright, and its slanting side has no neighbour
+    for (const q of tiles) {
+      const u = q[1].map((v, a) => v - q[0][a]), w = q[2].map((v, a) => v - q[0][a]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1; if (Math.abs(n[1] / l) > 0.3) continue
+      const e = [0, 1, 2].find((e) => { const a = q[e], b = q[(e + 1) % 3]; return Math.abs(a[1] - b[1]) > 0.03 && Math.hypot(a[0] - b[0], a[2] - b[2]) > 0.01 && met.get(name(a, b)) === 1 }); if (e === undefined) continue; halves++
+      const top = q.reduce((m, v) => (v[1] > m[1] ? v : m)), mid = [0, 1, 2].map((a) => (q[0][a] + q[1][a] + q[2][a]) / 3), near: number[][] = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) near.push(...(eyes.get(`${Math.floor(mid[0] / 8) + a},${Math.floor(mid[2] / 8) + b}`) ?? []))
+      // where stone stands right behind the half that is missing, nobody sees that it is missing
+      const lone = q[(e + 2) % 3], gap = [0, 1, 2].map((a) => (2 * q[e][a] + 2 * q[(e + 1) % 3][a] - lone[a]) / 3); if ([1, -1].some((s) => { ray.origin.set(gap[0] + (n[0] / l) * s * 0.03, gap[1], gap[2] + (n[2] / l) * s * 0.03); ray.direction.set((-n[0] / l) * s, 0, (-n[2] / l) * s).normalize(); const h = bvh.raycastFirst(ray, THREE.DoubleSide); return !!h && h.distance < 0.06 })) continue
+      let seen = 0; for (let k = 0; k < near.length && !seen; k += Math.ceil(near.length / 60)) for (const s of [0.8, 0.4]) { const o = top.map((v, a) => v * s + mid[a] * (1 - s)); ray.origin.set(near[k][0], near[k][1], near[k][2]); ray.direction.set(o[0], o[1], o[2]).sub(ray.origin); const far = ray.direction.length(); ray.direction.normalize(); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (h && Math.abs(h.distance - far) < 0.002) seen++ }
+      if (seen) { const k = `${zone}, up to ${top[1].toFixed(2)}`, m = found.get(k) ?? { n: 0, at: top.map((v) => v.toFixed(2)).join() }; m.n++; found.set(k, m) }
+    }
+  }
+  assert.ok(plan > 1000, `${plan} tiles of the plan`); console.log(`${plan} tiles of the plan in carved rooms, ${halves} of them halves`)
+  assert.deepEqual([...found].sort((a, b) => b[1].n - a[1].n).map(([k, m]) => `${m.n} teeth in ${k}, e.g. ${m.at}`), [])
+})
 test('no stone stands before a board: all of its face can be read from straight before it and from either side', async () => {
   const Z = await bare(), p: number[] = [], idx: number[] = []; for (const [k, c] of Object.entries(Z)) { if (!Array.isArray(c?.p) || k === 'land' || k === 'plinth') continue; const base = p.length / 3; for (const v of c.p) p.push(v); for (const v of c.i) idx.push(v + base) }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1))

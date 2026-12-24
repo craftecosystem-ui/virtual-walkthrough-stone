@@ -2,6 +2,7 @@
  * Names every face of the museum's stone that has next to no light and can be seen from where one walks. The engine draws the whole museum from places all over its floors, six ways round
  * from each; instead of its colour every point of stone tells where it is and how much light the bake has given it. The last bake does not start, nor is it shipped, before this finds nothing.
  *   npx tsx scripts/look/dark.mjs <out folder> [tier] [metres between places] [share k/n] [least size in square metres, 0.01]
+ *   ROOMS=dawn,frieze: only from places in these rooms
  * Black: the bake's light times the exposure of the room one stands in is under 0.004, about three of 255 on red stone. Up to four times that it is deep shade: counted room by room, and no fault.
  */
 import fs from 'node:fs'

@@ -74,7 +74,7 @@ jobs:
   # With "again" it is the stone of the finished run named in .github/light-run.
   bare:
     needs: sheets
-    if: ${{ !cancelled() && (contains(github.ref_name, 'sees') || contains(github.ref_name, 'whole')) && (needs.sheets.result == 'success' || contains(github.ref_name, 'again')) }}
+    if: ${{ !cancelled() && (contains(github.ref_name, 'sees') || contains(github.ref_name, 'whole')) && !contains(github.ref_name, 'gather') && (needs.sheets.result == 'success' || contains(github.ref_name, 'again')) }}
     name: the bare stone
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -208,7 +208,7 @@ jobs:
       - id: sets
         env: { PLAN: '{"points":${{ needs.share.outputs.points }},"joins":${{ needs.share.outputs.joins }},"plan":${{ needs.share.outputs.plan }}}' }
         run: |
-          if [ -d had ]; then PLAN="$(npx tsx scripts/world/kept.mjs corners/manifest.json had "$PLAN" | tail -1)"; fi; echo "$PLAN"
+          if [ -d had ]; then PLAN="$(npx tsx scripts/world/kept.mjs corners/manifest.json had "$PLAN" $([ ! -s .github/light-anew ] || tr '\n' ' ' < .github/light-anew) | tail -1)"; fi; echo "$PLAN"
           for k in points joins kept; do echo "$k=$(jq -c ".$k // []" <<< "$PLAN")" >> "$GITHUB_OUTPUT"; done
       - if: contains(github.ref_name, 'since')
         run: mkdir kept; for r in $(jq -r '.[]' <<< '${{ steps.sets.outputs.kept }}'); do mv "had/part-$r" kept/; done; touch kept/none
@@ -320,12 +320,15 @@ jobs:
         run: rm kept/none; for d in kept/*; do [ -d "$d" ] && rm -rf "parts/$(basename "$d")" && mv "$d" parts/ || true; done
       - if: contains(github.ref_name, 'gather')
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: for r in $(cat .github/light-gather); do rm -rf new; gh run download "$r" -D new -p corners -p 'part-*'; mkdir -p parts; for d in new/*; do rm -rf "parts/$(basename "$d")"; mv "$d" parts/; done; done # a later run's room takes the place of an earlier one's
+        run: for r in $(cat .github/light-gather); do rm -rf new; gh run download "$r" -D new -p corners -p 'part-*' -p walls; mkdir -p parts; for d in new/*; do rm -rf "parts/$(basename "$d")"; mv "$d" parts/; done; done # a later run's room takes the place of an earlier one's
       - run: |
           if [ -d parts/corners ]; then rm -f $(node -p "Object.values(require('./public/world/manifest.json').chunks).map((c) => 'public/world/' + c.file).join(' ')"); cp -R parts/corners/. public/world/; fi
           if [ -f parts/manifest.json ]; then mkdir parts/part-one; mv parts/*.* parts/part-one/; fi # a single artifact comes without its folder
-          npx tsx scripts/world/light.mjs --gather parts/part-* && npx tsx scripts/world/settle.mjs
+          npx tsx scripts/world/light.mjs --gather parts/part-* && npx tsx scripts/world/settle.mjs && npx tsx scripts/world/stand.mjs
           if [ -d parts/walls ]; then npx tsx scripts/world/collide.mjs --same parts/walls && cp parts/walls/touch.bin public/world/; else NODE_OPTIONS=--max-old-space-size=11000 npx tsx scripts/world/collide.mjs; fi
+      - if: ${{ contains(github.ref_name, 'gather') }}
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: if [ -s .github/light-table ]; then gh run download "$(cat .github/light-table)" -n sight -D sight; fi
       - if: ${{ !contains(github.ref_name, 'gather') }}
         continue-on-error: true
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
@@ -378,7 +381,7 @@ jobs:
 
   look:
     needs: bake
-    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'shade') && !contains(github.ref_name, 'layers') && !contains(github.ref_name, 'lots') && !contains(github.ref_name, 'sees') && !contains(github.ref_name, 'filled') && !contains(github.ref_name, 'chips') && !contains(github.ref_name, 'dark') && !contains(github.ref_name, 'fro') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'versus') && !contains(github.ref_name, 'where') && !contains(github.ref_name, 'unseen') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'sizes') && !contains(github.ref_name, 'few') && !contains(github.ref_name, 'places') && !contains(github.ref_name, 'weigh') && !contains(github.ref_name, 'steps') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'shade') && !contains(github.ref_name, 'layers') && !contains(github.ref_name, 'lots') && !contains(github.ref_name, 'sees') && !contains(github.ref_name, 'filled') && !contains(github.ref_name, 'jumps') && !contains(github.ref_name, 'who-') && !contains(github.ref_name, 'waste') && !contains(github.ref_name, 'voids') && !contains(github.ref_name, 'finer') && !contains(github.ref_name, 'spots') && !contains(github.ref_name, 'chips') && !contains(github.ref_name, 'dark') && !contains(github.ref_name, 'fro') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'versus') && !contains(github.ref_name, 'where') && !contains(github.ref_name, 'unseen') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'sizes') && !contains(github.ref_name, 'few') && !contains(github.ref_name, 'places') && !contains(github.ref_name, 'weigh') && !contains(github.ref_name, 'steps') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
     name: ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 90
@@ -733,7 +736,7 @@ jobs:
     name: looks round, ${{ matrix.share }}
     runs-on: ${{ matrix.on }}
     timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { on: "${{ fromJSON(contains(github.ref_name, 'water') && '[\"ubuntu-latest\"]' || '[\"macos-15\"]') }}", share: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"100/400\"]' || '[\"1/10\",\"2/10\",\"3/10\",\"4/10\",\"5/10\",\"6/10\",\"7/10\",\"8/10\",\"9/10\",\"10/10\"]') }}" } }
+    strategy: { fail-fast: false, matrix: { on: "${{ fromJSON(contains(github.ref_name, 'water') && !contains(github.ref_name, 'mac') && '[\"ubuntu-latest\"]' || '[\"macos-15\"]') }}", share: "${{ fromJSON(contains(github.ref_name, 'join') && '[\"1/1\"]' || contains(github.ref_name, 'mac') && '[\"1/2\",\"2/2\"]' || contains(github.ref_name, 'try') && '[\"100/400\"]' || '[\"1/10\",\"2/10\",\"3/10\",\"4/10\",\"5/10\",\"6/10\",\"7/10\",\"8/10\",\"9/10\",\"10/10\"]') }}" } }
     env: { LOAD_MS: '1500000', SOFT: "${{ matrix.on == 'ubuntu-latest' && '1' || '' }}", ONLY: "${{ contains(github.ref_name, 'water') && 'water' || '' }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -745,7 +748,9 @@ jobs:
       - run: echo "PART=$(echo '${{ matrix.share }}' | cut -d/ -f1)" >> "$GITHUB_ENV"
       - if: matrix.on == 'macos-15'
         run: echo "CHROME_PATH=/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" >> "$GITHUB_ENV"
-      - run: npx tsx scripts/look/sees.mjs "out/sees-$PART.json" ${{ matrix.share }}
+      # "join": nothing is looked from anew; the table is made of the looks that are there, with whatever is seen round a pool counted as mirrored in it
+      - if: ${{ !contains(github.ref_name, 'join') }}
+        run: npx tsx scripts/look/sees.mjs "out/sees-$PART.json" ${{ matrix.share }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'sees-${{ matrix.on }}-${{ env.PART }}', path: out, if-no-files-found: ignore, retention-days: 7 }
@@ -768,6 +773,8 @@ jobs:
         run: |
           run="$(cat .github/light-bare)"; for k in $(seq 30); do n="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" --jq '[.artifacts[]|select(.name|startswith("sees-macos"))]|length')"; echo "$n of 10"; [ "$n" = 10 ] && break; sleep 120; done
           gh run download "$run" --pattern 'sees-macos*' -D looks/floors
+          # "join": and the pools' looks of the run in .github/light-table; without one, whatever is seen round a pool counts as mirrored in it
+          if ${{ contains(github.ref_name, 'join') }}; then if [ -s .github/light-table ]; then gh run download "$(cat .github/light-table)" --pattern 'sees-macos*' -D looks/water; else echo "WATER=wide" >> "$GITHUB_ENV"; fi; fi
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { name: bare, path: public/world }
       - run: npx tsx scripts/look/sees.mjs --table looks public/world && mkdir sight && cp public/world/sight.bin public/world/manifest.json sight/
@@ -800,6 +807,132 @@ jobs:
         if: always()
         with: { name: 'proof-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
 
+  # "waste", with "again": what the files weigh by kind, and what of it is there twice or could be packed tighter without loss
+  waste:
+    if: ${{ contains(github.ref_name, 'waste') }}
+    name: what is there for nothing
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && mkdir -p out
+      - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/
+      - run: npx tsx scripts/world/waste.mjs out/waste.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: waste, path: out, retention-days: 7 }
+
+  # "spots", with "again": which of the places of "voids" can be seen by somebody who walks, and a picture of the largest; "soft": the first three eighths of the search for black faces, on machines without a card
+  spots:
+    if: ${{ contains(github.ref_name, 'spots') }}
+    name: what of it can be seen
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: { GH_TOKEN: '${{ github.token }}', NODE_OPTIONS: '--max-old-space-size=11000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && mkdir -p out
+      - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && gh run download "$(cat .github/light-voids)" -n voids -D ../voids
+      - env: { ROOMS: 'stepwell,lotus,dawn,frieze,sanctum,ring' }
+        run: npx tsx scripts/world/seen.mjs ../baked ../voids/voids.json 25 9 && mv voids-*.* out/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'spots', path: out, if-no-files-found: ignore, retention-days: 7 }
+  spot:
+    needs: spots
+    name: spot ${{ matrix.line }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { line: [1, 2, 3, 4, 5, 6, 7, 8, 9] } }
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && mkdir -p out
+      - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && cp -R ../baked/. public/world/ && gh run download "$GITHUB_RUN_ID" -n spots -D ../spots
+      - run: SOFT=1 LOAD_MS=1500000 npx tsx scripts/look/peek.mjs out medium $(sed -n ${{ matrix.line }}p ../spots/voids-views.txt)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'spot-${{ matrix.line }}', path: out, if-no-files-found: ignore, retention-days: 7 }
+  soft:
+    if: ${{ contains(github.ref_name, 'soft') }}
+    name: dark faces from the rooms asked for, ${{ matrix.part }}/6
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4, 5, 6] } }
+    env: { GH_TOKEN: '${{ github.token }}', ROOMS: 'dawn,frieze', SOFT: '1', LOAD_MS: '1500000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && mkdir -p out
+      - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && cp -R ../baked/. public/world/
+      - run: npx tsx scripts/look/dark.mjs out medium 1.6 ${{ matrix.part }}/6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'soft-${{ matrix.part }}', path: out, if-no-files-found: ignore, retention-days: 7 }
+
+  # "finer", with "again": what the coarser lists of faces change in the picture, standing and walking, by blocks and then by patches (scripts/world/pieces.mjs), and how many faces they save
+  finer:
+    if: ${{ contains(github.ref_name, 'finer') }}
+    name: coarser lists, ${{ matrix.tier }}, ${{ matrix.on }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { include: [{ tier: low, on: ubuntu-latest, many: 60 }, { tier: low, on: macos-15, many: 150 }, { tier: high, on: macos-15, many: 100 }] } }
+    env: { GH_TOKEN: '${{ github.token }}', SOFT: "${{ matrix.on == 'ubuntu-latest' && '1' || '' }}", LOAD_MS: '1500000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && mkdir -p out
+      - if: matrix.on == 'macos-15'
+        run: echo "CHROME_PATH=/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" >> "$GITHUB_ENV"
+      - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && rm -f public/world/*.glb public/world/hall* && git checkout -- $(git ls-files 'public/world/prop-*.glb') && cp -R ../baked/. public/world/
+      - run: npx tsx scripts/world/pieces.mjs
+      - run: npx tsx scripts/look/finer.mjs out/pieces ${{ matrix.tier }} ${{ matrix.many }}
+      - run: rm -f public/world/*-stone.*.glb && cp -R ../baked/. public/world/
+      - run: npx tsx scripts/look/finer.mjs out/blocks ${{ matrix.tier }} ${{ matrix.many }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'finer-${{ matrix.tier }}-${{ matrix.on }}', path: out, if-no-files-found: ignore, retention-days: 7 }
+
+  # "voids", with "again": where a room's fine light breaks off though its rough light, which knows no stands, finds plenty (scripts/world/voids.mjs)
+  voids:
+    if: ${{ contains(github.ref_name, 'voids') }}
+    name: light that breaks off
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: { GH_TOKEN: '${{ github.token }}', NODE_OPTIONS: '--max-old-space-size=11000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && mkdir -p out
+      - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && gh run download "$(cat .github/light-gather)" -n corners -D ../rough
+      - run: npx tsx scripts/world/voids.mjs ../baked ../rough out/voids.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: voids, path: out, retention-days: 7 }
+
+  # "who", with "again": whose points the table's proof has found missing, in the views of scripts/look/who.txt
+  who:
+    if: ${{ contains(github.ref_name, 'who-') }}
+    name: whose points
+    runs-on: macos-15
+    timeout-minutes: 60
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome, LOAD_MS: '1500000', GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/
+      - run: while read -r t v; do npx tsx scripts/look/who.mjs "out/who-$t.json" "$t" $v; done < scripts/look/who.txt
+
   # "chips", with "again": what the graphics chip holds in every room after a walk through them all, here and in the museum that is live
   chips:
     if: ${{ contains(github.ref_name, 'chips') }}
@@ -825,6 +958,29 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'chip-${{ matrix.tier }}-${{ matrix.tree }}', path: out, if-no-files-found: ignore, retention-days: 7 }
+
+  # "jumps": how long a jump by the map takes over 25 megabits, room by room, straight after entering and later in the visit. "jumps-try": on the trial world, a few rooms on both kinds of machine
+  jumps:
+    needs: bake
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && contains(github.ref_name, 'jumps') }}
+    name: jumps ${{ matrix.how }}, ${{ matrix.tier }}, ${{ matrix.share }}, ${{ matrix.on }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { on: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"macos-15\"]' || '[\"macos-15\"]') }}", tier: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"low\"]' || '[\"low\",\"medium\",\"high\"]') }}", how: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"fresh\"]' || '[\"fresh\",\"later\"]') }}", share: "${{ fromJSON(contains(github.ref_name, 'try') && '[\"1/5\"]' || '[\"1/1\"]') }}" } }
+    env: { LOAD_MS: '900000', SOFT: "${{ matrix.on == 'ubuntu-latest' && '1' || '' }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && mkdir -p out
+      - if: matrix.on == 'macos-15'
+        run: echo "CHROME_PATH=/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" >> "$GITHUB_ENV"
+      - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
+        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && cp -R ../baked/. public/world/ && { [ -n "$BAKED" ] || [ ! -s .github/light-sight ] || { gh run download "$(cat .github/light-sight)" -n sight -D ../sight && cp ../sight/* public/world/; }; }
+      - run: npx tsx scripts/look/jumps.mjs "out/jumps-${{ matrix.tier }}-${{ matrix.how }}-${{ matrix.on }}.json" ${{ matrix.tier }} 25 ${{ matrix.how }} ${{ matrix.share }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'jumps-${{ matrix.tier }}-${{ matrix.how }}-${{ matrix.on }}', path: out, if-no-files-found: ignore, retention-days: 7 }
 
   # "filled": goes by the map through all rooms over a line of 25 megabits and names every stand without its work
   filled:

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Rooms } from '../../src/stone/engine/rooms'
+import { NEVER, Rooms } from '../../src/stone/engine/rooms'
 
 const tick = () => new Promise((r) => setTimeout(r, 5))
 const make = (at: { room: string }, limit = 1e9, fail: Record<string, number> = {}) => {
@@ -37,4 +37,24 @@ test('over the limit the farthest room is let go of, never the visitor’s own, 
 test('it can be told whether a room’s own files are here, and what is still to come', async () => {
   const { r } = make({ room: 'a' }); assert.ok(!r.here(['a.glb'])); assert.equal(r.coming.length, 6)
   await r.bring(['a.glb', 'a.far.glb']); assert.ok(r.here(['a.glb', 'a.far.glb'])); assert.ok(!r.here(['a.glb', 'b.glb'])); assert.deepEqual(r.coming, ['b.far.glb', 'b.glb', 'c.far.glb', 'c.glb'])
+})
+test('what is wished for comes before the visitor’s own room, and afterwards the old order goes on', async () => {
+  const { r, asked } = make({ room: 'a' }); r.prefer(['c.glb', 'c.far.glb']); r.follow(1); while (r.left) await tick()
+  assert.deepEqual(asked, ['c.glb', 'c.far.glb', 'a.far.glb', 'a.glb', 'b.far.glb', 'b.glb'])
+})
+test('for a jump the other rooms’ downloads end, those it needs itself go on, and nothing is lost by it', async () => {
+  const asked: string[] = [], ended: string[] = [], go = new AbortController(), r = new Rooms(1e9, () => 0, (u, signal) => new Promise((ok, no) => { asked.push(u); signal.addEventListener('abort', () => { ended.push(u); no(new Error('stopped')) }); setTimeout(() => ok(new ArrayBuffer(1)), 30) }))
+  r.set([{ id: 'a', files: ['a1', 'a2', 'a3', 'a4'] }, { id: 'b', files: ['b1'] }]); r.follow(3, go.signal); await tick()
+  r.prefer(['a2', 'b1']); r.hold(['a2', 'b1']); go.abort(); await tick(); assert.deepEqual(ended.sort(), ['a1', 'a3'])
+  r.follow(3, new AbortController().signal); while (r.left) await tick()
+  assert.equal(asked[3], 'b1'); assert.equal(asked.filter((u) => u === 'a2').length, 1); assert.equal(asked.filter((u) => u === 'a1').length, 2)
+})
+test('a room of no rank is not fetched ahead, but can be had', async () => {
+  const asked: string[] = [], r = new Rooms(1e9, (id) => (id === 'far' ? NEVER : 0), async (u) => { asked.push(u); return new ArrayBuffer(1) }); r.set([{ id: 'near', files: ['n'] }, { id: 'far', files: ['f'] }])
+  r.follow(2); await tick(); assert.deepEqual(asked, ['n']); r.prefer(['f']); r.follow(2); await tick(); assert.deepEqual(asked, ['n', 'f'])
+})
+test('while a place is waited for alone nothing else is begun, and the rest goes on by itself afterwards', async () => {
+  const asked: string[] = [], open = new Map<string, () => void>(), r = new Rooms(1e9, () => 1, (u) => new Promise((ok) => { asked.push(u); open.set(u, () => ok(new ArrayBuffer(1))) })), soon = () => new Promise((k) => setTimeout(k, 5))
+  r.set([{ id: 'a', files: ['a1', 'a2', 'a3'] }]); r.prefer(['x', 'y'], true); r.follow(6); await soon(); assert.deepEqual(asked, ['x', 'y'])
+  open.get('x')!(); await soon(); assert.deepEqual(asked, ['x', 'y']); open.get('y')!(); await soon(); assert.deepEqual(asked, ['x', 'y', 'a1', 'a2', 'a3'])
 })

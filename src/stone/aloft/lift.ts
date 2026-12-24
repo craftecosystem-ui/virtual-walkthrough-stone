@@ -1,7 +1,7 @@
 /** Lifts the visitor into the air over a room and sets them down again where they stood. The body stays on the floor; only the eyes go up. */
 import { get } from '../engine/state'
 import { stopGuide } from '../tour/guide'
-import { current, cut, getPage, setPage } from '../ui/session'
+import { current, cut, getPage, go, setPage } from '../ui/session'
 import { eye, held, perchFor, PERCHES, type Air, type PerchId } from './perch'
 
 let want: Air = { yaw: 0, down: 50, far: 80 }, now: Air = want, touched = false
@@ -10,7 +10,7 @@ export function lift(id: PerchId = perchFor(get().zone)) {
   const e = current(); if (!e || get().phase !== 'walk' || e.eyes) return
   if (getPage().guide) stopGuide()
   setPage({ sheet: null, station: null })
-  cut(() => {
+  go({ zone: perch(id).zone, x: perch(id).mid[0], z: perch(id).mid[2] }, () => {
     const p = perch(id); want = held(p, { yaw: p.yaw, down: p.down, far: p.far[1] }); now = get().still ? want : { yaw: want.yaw - 24, down: want.down, far: p.far[0] }; touched = false; e.flight = p.zone; setPage({ aloft: id })
     e.rig = (dt) => {
       const still = get().still; if (!touched && !still) want = { ...want, yaw: want.yaw + dt * 1.4 } // a slow turn until one takes hold of it

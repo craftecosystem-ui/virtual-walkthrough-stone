@@ -2,11 +2,11 @@
  * Whether a room is complete before anybody can see into it: the fastest runner takes the shortest way from the cleft to every room, looking where they
  * run and needing every room that shows from there and lies ahead (engine.needed), while the files come over a line of so many megabits, in the order the engine asks for them (rooms.ts, ahead.ts). No browser.
  * Then one ordinary walk through several rooms, and jumps by the map: how often the picture is dark, how long and where.
- *   npx tsx scripts/look/lead.mjs [low|medium|high] [megabits,…] [seconds spent before the first step, …]        on the files in public/. LEAD_PACE=3.1: at a walk instead of a run; GOALS=hall,star: only the ways to these; ORDER=before: the order before `missed`
+ *   npx tsx scripts/look/lead.mjs [low|medium|high] [megabits,…] [seconds spent before the first step, …]        on the files in public/; LEAD_PACE=3.1: at a walk instead of a run; GOALS=hall,star: only the ways to these; ORDER=before: the order before `missed`
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { ahead, awaited, DUE, held, missed, ONWARD, Onward, rings, shown as about, stands, works as shown } from '../../src/stone/engine/ahead.ts'
+import { ahead, awaited, DUE, held, levelled, missed, ONWARD, Onward, rings, shown as about, stands, works as shown } from '../../src/stone/engine/ahead.ts'
 import { Rooms } from '../../src/stone/engine/rooms.ts'
 import * as P from '../../src/stone/world/plan.ts'
 import { PIECES } from '../../src/stone/world/collection.ts'
@@ -44,16 +44,19 @@ export async function walks(l, mbit, wait, sight = table(), kind = 'run') { cons
   for (const [goal, straight] of tours) { const w = bent(straight, kind === 'stroll' ? STROLL.at(-1) : goal); if (process.env.GOALS && !process.env.GOALS.split(',').includes(goal)) continue; const spots = []
     const legs = w.legs, at = (m) => legs.findLast((l) => l.len <= m) ?? legs[0], here = { m: 0 }, step = new Map([...Object.entries(first).map(([z, f]) => [stands(z), f]), ...Object.entries(works).map(([z, f]) => [shown(z), f]), ...Object.entries(then)]), near = (z, s) => { const e = spot().e; if (s === shown(z)) return Math.min(...works[z].flatMap((f) => stand.get(f) ?? []).map(([a, b]) => Math.hypot(a - e[0], b - e[1]))); const q = P.ZONES.find((x) => x.id === z).arrive; return Math.hypot(q[0] - e[0], q[1] - e[1]) }, going = [], had = new Set(before), owing = (l) => l.reduce((n, u) => n + (had.has(u) ? 0 : size.get(u)), 0)
     /** Where they are, and which way they run. */
-    let early = !!w.after; const spot = () => { if (early) return { z: 'court', u: [0, -1], e: C.arrive.slice(0, 2) }; const l = at(here.m), z = l.zone, next = legs[legs.indexOf(l) + 1], to = next?.from ?? P.ZONES.find((q) => q.id === z).arrive, len = Math.hypot(to[0] - l.from[0], to[1] - l.from[1]) || 1, u = [(to[0] - l.from[0]) / len, (to[1] - l.from[1]) / len]; return { z, u, e: [l.from[0] + u[0] * (here.m - l.len), l.from[1] + u[1] * (here.m - l.len)] } }
+    let early = w.after !== undefined; const spot = () => { if (early) return { z: 'court', u: [0, -1], e: C.arrive.slice(0, 2) }; const l = at(here.m), z = l.zone, next = legs[legs.indexOf(l) + 1], to = next?.from ?? P.ZONES.find((q) => q.id === z).arrive, len = Math.hypot(to[0] - l.from[0], to[1] - l.from[1]) || 1, u = [(to[0] - l.from[0]) / len, (to[1] - l.from[1]) / len]; return { z, u, e: [l.from[0] + u[0] * (here.m - l.len), l.from[1] + u[1] * (here.m - l.len)] } }
     const floor = () => { const { e, z } = spot(); return z === 'cleft' ? P.groundY(e[0], e[1], 6) : (P.ZONES.find((q) => q.id === z).floor ?? 0) }
     let ringAt = ['']; const ring = () => { const { e, z } = spot(), k = `${z} ${Math.floor(e[0])} ${Math.floor(e[1])}`; if (ringAt[0] !== k) ringAt = [k, rings(sight, ...e, z, P.SEES)]; return ringAt[1] } // as engine.hops
+    const needs = new Map(P.ZONES.filter((q) => q.id !== 'cleft').map((q) => [q.id, awaited(sight, q.arrive[0], q.arrive[1], q.id, P.SEES, q.floor ?? 0).flatMap((k) => [stands(k), shown(k)])])), of = (q) => [...(first[q] ?? []), ...(works[q] ?? [])], place = new Map(levelled(needs, (k) => (step.get(k) ?? []).reduce((n, u) => n + (before.includes(u) ? 0 : size.get(u)), 0)).map((k, i) => [k, i]))
+    let pull = new AbortController()
     const onward = new Onward(), soon = () => onward.from(sight, ...spot().e, floor())
-    const r = new Rooms(1e12, (id) => (process.env.ORDER === 'before' ? undefined : missed(id, spot().z, soon(), near, (s) => owing(step.get(s) ?? []))) ?? ahead(id, ring(), near, (s) => owing(step.get(s) ?? [])), (u) => new Promise((ok) => (had.has(u) ? ok(new ArrayBuffer(1)) : going.push({ u, left: size.get(u), ok }))))
-    r.set([...step].map(([id, files]) => ({ id, files })));  await r.bring(before); r.follow()
+    const r = new Rooms(1e12, (id) => (process.env.ORDER === 'before' ? undefined : missed(id, spot().z, soon(), near, (s) => owing(step.get(s) ?? []))) ?? ahead(id, ring(), near, (s) => owing(step.get(s) ?? []), process.env.PLACE === 'no' ? undefined : place), (u, signal) => new Promise((ok, no) => { if (had.has(u)) return ok(new ArrayBuffer(1)); const g = { u, left: size.get(u), ok }; going.push(g); signal.addEventListener('abort', () => { const k = going.indexOf(g); if (k >= 0) { going.splice(k, 1); no(new Error('stopped')) } }) }))
+    r.set([...step].map(([id, files]) => ({ id, files })));  await r.bring(before); r.follow(3, pull.signal)
     let dark = 0, where = ''; await turn(); for (let t = 0; here.m <= w.len && t < 900; t += STEP) {
       let give = speed * STEP; while (give > 1e-9 && going.length) { const each = give / going.length; give = 0; for (const g of [...going]) { const k = Math.min(each, g.left); g.left -= k; give += each - k; if (g.left <= 1e-9) { going.splice(going.indexOf(g), 1); had.add(g.u); g.ok(new ArrayBuffer(1)) } } await turn(); await turn() }
       if (t < wait) continue
-      if (t < wait + (w.after ?? 0)) continue; early = false
+      if (t < wait + (w.after ?? 0)) continue
+      if (early) { early = false; const l = awaited(sight, ...w.legs[0].from, goal, P.SEES, P.ZONES.find((q) => q.id === goal)?.floor ?? 0).sort((a, b) => (a === goal ? -1 : b === goal ? 1 : 0)).flatMap(of); r.prefer(l); r.hold(l); pull.abort(); pull = new AbortController(); await turn(); r.follow(3, pull.signal) } // engine.aim
       const { z, u, e } = spot(), round = awaited(sight, ...e, z, P.SEES, floor()), shows = (q) => { const b = box[q]; if (q === z || !b || kind !== 'run') return true; const x = Math.max(b[0], Math.min(b[2], e[0])), y = Math.max(b[1], Math.min(b[3], e[1])); if (Math.hypot(x - e[0], y - e[1]) < 0.5) return true; return [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]], [x, y]].some(([X, Y]) => { const d = [X - e[0], Y - e[1]], n = Math.hypot(...d); return (d[0] * u[0] + d[1] * u[1]) / n > 0.57 }) }
       const short = round.filter(shows).filter((q) => [...(first[q] ?? []), ...(works[q] ?? [])].some((f) => !had.has(f) && !(stand.get(f)?.every(([a, b]) => Math.hypot(a - e[0], b - e[1]) > DUE)))); if (short.length) { dark += STEP; const n = spots.at(-1); if (n && n.m === here.m) n.s += STEP; else spots.push({ m: here.m, s: STEP, z, for: short.join(' ') }); for (const q of short) if (!where.includes(q)) where += ' ' + q } else { if (!w.len) break; here.m += fast * STEP }
     }
