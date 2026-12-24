@@ -104,7 +104,7 @@ function seat(c, way, seed) {
 function balusters(c, way, seed, y0 = () => Y, step = 0.27) {
   for (const g of way.legs) { if (g.l < 0.15) continue; const n = Math.max(1, Math.round(g.l / step)), kind = seed % 3
     for (let k = 0; k < n; k++) { const t = ((k + 0.5) / n) * g.l, p = way.at(g, t, -0.085, 0), y = y0(p[0], p[2]) + 0.13, L = [[[0.055, 0], [0.055, 0.05], [0.03, 0.08], [0.062, 0.24], [0.035, 0.4], [0.05, 0.44], [0.035, 0.48], [0.055, 0.6], [0.055, 0.68]], [[0.06, 0], [0.06, 0.08], [0.035, 0.12], [0.035, 0.28], [0.06, 0.34], [0.035, 0.4], [0.035, 0.56], [0.06, 0.6], [0.06, 0.68]], [[0.05, 0], [0.065, 0.14], [0.03, 0.31], [0.055, 0.34], [0.03, 0.37], [0.065, 0.54], [0.05, 0.68]]][kind]; c.lathe(p[0], p[2], L.map(([r, h]) => [r, y + h]), 6, sandstone) }
-    for (const [lo, hi, d] of [[-0.02, 0.14, 0], [0.8, 0.95, 0.03]]) { const a = way.at(g, 0, 0, 0), b = way.at(g, g.l, 0, 0), leg = new Way([[a[0], a[2]], [b[0], b[2]]]), ya = y0(a[0], a[2]), yb = y0(b[0], b[2]); sloped(c, leg, [[-0.17 - d, lo], [-0.17 - d, hi], [d, hi], [d, lo]], ya, yb, lo > 0.5, g) } }
+    for (const [lo, hi, d] of [[-0.02, 0.144, 0.004], [0.8, 0.954, 0.034]]) { const a = way.at(g, 0, 0, 0), b = way.at(g, g.l, 0, 0), leg = new Way([[a[0], a[2]], [b[0], b[2]]]), ya = y0(a[0], a[2]), yb = y0(b[0], b[2]); sloped(c, leg, [[-0.17 - d, lo], [-0.17 - d, hi], [d, hi], [d, lo]], ya, yb, lo > 0.5, g) } }
 }
 /** A square rail between two heights: outer side, top, inner side, and its under side if it hangs free. */
 function sloped(c, way, q, ya, yb, under, g) {

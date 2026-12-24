@@ -33,7 +33,7 @@ export function carve(Z) {
   }
   W.walls(c, mat, { d: -0.72 }) // the doors are wider than a side of the room, so their cheeks reach farther back
   // the ceiling: seven courses, each a hand's breadth in over the last, a row of petals under every edge
-  const R = [5, 4.62, 4.12, 3.62, 3.12, 2.62, 2.12, 1.5, A.eye], Y = [A.h, 5.34, 5.66, 6.0, 6.32, 6.66, 7.0, 7.3]; for (let k = 0; k < Y.length; k++) {
+  const R = [5, 4.62, 4.12, 3.62, 3.12, 2.62, 2.12, 1.5, A.eye], Y = [A.h - 0.004 /* clear of the doors' lintels */, 5.34, 5.66, 6.0, 6.32, 6.66, 7.0, 7.3]; for (let k = 0; k < Y.length; k++) {
     const p = ring(R[k]), q = ring(R[k + 1]); floor(c, p, [q], Y[k], mat, -1); const up = Y[k + 1]; if (up === undefined) break
     for (let e = 0; e < 8; e++) { let f = new Face(q[(e + 7) % 8], q[e]); if ((A.c[0] - q[e][0]) * f.F[0] + (A.c[1] - q[e][1]) * f.F[1] < 0) f = new Face(q[e], q[(e + 7) % 8]); f.wall(c, Y[k], up, mat, { step: 2, dress: 0 }); if (k % 2) petals(c, f, 0.02, f.l - 0.02, up - 0.03, Y[k] - 0.1, 0.3, { d: 0.05, at: 0.012, mat, fine: 3 }); else run(c, new Way([f.xz(f.l, 0), f.xz(0, 0)]), worn([[0, Y[k] + 0.02], [0.03, Y[k] + 0.03], [0.03, up - 0.05], [0, up - 0.04]], 0.006, 1), { mat, step: 9, band: { name: 'creeper', y0: Y[k] + 0.04, y1: up - 0.06, raise: 0 } }) }
   }
