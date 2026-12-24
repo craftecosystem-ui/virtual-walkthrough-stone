@@ -87,29 +87,29 @@ names are in `ZONES`, the stands in `SLOTS`, the things to do in `STATIONS`.
 | Id | Place | Size and character | Works |
 |---|---|---|---:|
 | `cleft` | The Cleft | a winding canyon, from z 134 to 47 | · |
-| `court` | Court of the Monolith | a star of sixteen points, 84 m from point to point, walls 36 m; a tower 31 m high in a moat of the same shape | 7 |
+| `court` | Court of the Monolith | a star of sixteen points, 84 m from point to point, walls 36 m; a tower 31 m high in a moat of the same shape | 8 |
 | `sanctum` | The Sanctum | a cell inside the tower, with one flame and one figure | 1 |
-| `ring` | The Ambulatory | a gallery 6 m wide and 6.4 m high all round the court, 292 m along its middle; fourteen doors to the court, five to the rooms, four turning stairs | 15 |
-| `upper` | The Upper Walk | the same circle at 8.2 m, open to the court through bays and fourteen balconies, nine stands along its outer wall, a bridge on two slender piers to a terrace on the tower; two stairs on to the Rim | · |
+| `ring` | The Ambulatory | a gallery 6 m wide and 6.4 m high all round the court, 292 m along its middle; fourteen doors to the court, five to the rooms, four turning stairs | 17 |
+| `upper` | The Upper Walk | the same circle at 8.2 m, open to the court through bays and fourteen balconies, nine stands along its outer wall, a bridge on two slender piers to a terrace on the tower; two stairs on to the Rim | 9 |
 | `hall` | Hall of Pillars | a drum 54 m across and 11 m high, sixty-four pillars in rings of 12, 20 and 32 under a corbelled dome that rises to 17.6 m, eight light wells, eight pierced screens | 31 |
-| `dawn` | Court of the Morning | a moon-shaped garden court east of the hall, open to the sky, with a crescent of water and trees; three stands still free | · |
-| `moon` | Court of the Moon | its twin to the west; three stands still free | · |
+| `dawn` | Court of the Morning | a moon-shaped garden court east of the hall, open to the sky, with a crescent of water and trees | 6 |
+| `moon` | Court of the Moon | its twin to the west | 4 |
 | `nave` | The Nave | 56 m long, ribbed vault, west window | 17 |
-| `marble` | The White Gallery | a crescent of white marble, 13 m wide, that bends round the court and ends in a rotunda under a dome | 30 |
+| `marble` | The White Gallery | a crescent of white marble, 13 m wide, that bends round the court and ends in a rotunda under a dome | 31 |
 | `workshop` | The Workshop | a quarry inside the mountain, 36 × 16 m and more, turned to the tower: benches of uncut rock, ceilings at many heights, a shaft of light over each of the six demonstrations | 6 |
 | `bazaar` | The Bazaar | a market street, 36 × 16 m and more, turned to the tower: pillars and arches, a dome over its crossing, dyed cloth between them, the workshop's own pieces | 15 again |
 | `stepwell` | The Descent | a star of sixteen points, 60 m from point to point, five tiers of 3 m with crossing stairs down to a pool 5.8 m deep; a terrace and a cloister of 82 m across round it, the great fall, a way behind it, and a stair to a ledge from which one can dive | 24 |
-| `cells` | The Nine Cells | nine small rooms for one work each, cut into the cloister's west and north-west wall; still free | · |
-| `frieze` | The Gallery of Reliefs | a crescent 12 m wide and 8.6 m high round the well, nine flat bays a side, sixteen great panels carved after works of the collection | 3 |
+| `cells` | The Nine Cells | nine small rooms for one work each, cut into the cloister's west and north-west wall | 9 |
+| `frieze` | The Gallery of Reliefs | a crescent 12 m wide and 8.6 m high round the well, nine flat bays a side, sixteen great panels carved after works of the collection | 5 |
 | `ante` | The Dark Room | eight sides, 10 m across, almost no light, so that the eye opens before the Colossus | · |
 | `colossus` | Court of the Colossus | 34 × 28 m under the sky, blind arcades and a channel of water; a Buddha 15 m high, after a Gandharan figure in the collection, in a niche of 19 m | · |
 | `star` | The Star Chamber | 24 m across, gold stars on a blue dome of eleven courses, 12.6 m high, a midday beam on the sun god | 9 |
-| `quarry` | The Quarry | an open wedge between the Nave and the Workshop, blocks cut and never fetched; five stands still free | · |
-| `lotus` | The Lotus Court | an open wedge between the Bazaar and the White Gallery, a star of water with a lotus of stone | · |
+| `quarry` | The Quarry | an open wedge between the Nave and the Workshop, blocks cut and never fetched | 5 |
+| `lotus` | The Lotus Court | an open wedge between the Bazaar and the White Gallery, a star of water with a lotus of stone | 1 |
 | `rim` | The Rim | a terrace 43 m up, over the whole palace | 3 |
 
 The numbers count each work once, in the room of its own stand. The workshop's fifteen pieces stand twice: in the
-Bazaar, where they are offered, and in a gallery (`src/stone/world/twins.ts`). There are 201 stands in all. New are the nine on the Upper Walk and twenty-seven in the north: nine in the cells, six in the Court of the Morning, five in the Quarry, four in the Court of the Moon, two in the Gallery of Reliefs and one in the Lotus Court (`EMPTY_NORTH` in `plan.ts` names them until their works come). The Cleft ends in the Ambulatory, and so does every room round the court: the hall to the
+Bazaar, where they are offered, and in a gallery (`src/stone/world/twins.ts`). There are 201 stands in all, and every one is taken. New are the nine on the Upper Walk and twenty-seven in the north: nine in the cells, six in the Court of the Morning, five in the Quarry, four in the Court of the Moon, two in the Gallery of Reliefs and one in the Lotus Court. The Cleft ends in the Ambulatory, and so does every room round the court: the hall to the
 north, the Nave and the Workshop on the east, the White Gallery and the Bazaar on the west, with a door between those two; the hall opens to the Descent and to a moon court on either side, and the Descent to
 the Star Chamber, the nine cells and the Gallery of Reliefs, which leads through the Dark Room to the Colossus. The courts and the wedges join these again
 (the Court of the Morning with the Ambulatory, the Dark Room and the Colossus; the Court of the Moon with the Ambulatory, the White Gallery and the Star Chamber;
@@ -123,7 +123,9 @@ node --max-old-space-size=9000 scripts/world/bake.mjs --rays 64
 npx tsx scripts/world/light.mjs hall court star --texel 7   # rooms again, light by the point; needs python (numpy, scipy, pillow) and Khronos' ktx
 npx tsx scripts/world/scatter.mjs <folder of downloaded glTFs>
 npx tsx scripts/world/collide.mjs
-npx tsx scripts/world/sight.mjs          # which rooms can be seen at all from each square metre of floor; after any change of the plan or the rooms
+npx tsx scripts/world/settle.mjs         # cuts the gathered rooms' walls into patches, and puts the light of their corners aside; after light.mjs --gather
+npx tsx scripts/world/sight.mjs          # which rooms and patches of wall can be seen at all from each place on the floor; after settle.mjs, and again whenever the stone has changed: a table made for other stone is not used, and a unit test fails
+npx tsx scripts/look/unseen.mjs out low   # on a runner: 1,200 views from places drawn by lot; nothing that shows may be left out
 npx tsx scripts/world/check.mjs
 npx tsx scripts/world/roam.mjs 280
 ```
@@ -159,8 +161,9 @@ Every picture lies there in two files: its finest points, and all the coarser co
 A stone that stands many times in a room (the hall's pillars) is one model, drawn finer the nearer it is: a room's file exports `REPEATS`
 (`scripts/world/pillar.mjs` says what each kind must bring). The hall has eight kinds, dealt so that no two neighbours are alike (`KINDS`, `STANDING`). Sheets of carving are numbered in `TILE` there; each room packs only those its stone names.
 Sheets 0 to 7 are worked out (`relief.py`), 8 to 17 come from scans or stand for bare stone (`scans.py`: 14 a dressed wall, 15 broken rock, 16 worn slabs, 17 rock worn by water),
-20 to 27 are cut from scans whole (`cuts.py`; 27 has the four creepers of the pilasters). They are drawn when first asked for, which needs python. After using a scan anywhere new, run
-`npx tsx scripts/world/carving.mjs`: it writes `src/stone/world/carving.json`, the list of scans, makers and rooms that the credits page names.
+20 to 27 are cut from scans whole (`cuts.py`; 27 has the four creepers of the pilasters), 32 to 34 are coloured stones let into marble (`inlay.py`: colours, not heights) and 37 the White Gallery's fine creeper (`scroll.py`). 38 to 40 hold the couples and riders on the heads of the Nave's pillars (`figures.py`, cut out of the scans once and kept in `scripts/world/data/figures`); their heights go by a scale of their own, and `kit/round.mjs` makes bodies of them whose edges go back under themselves. They are drawn when first asked for, which needs python. After using a scan anywhere new, run
+`npx tsx scripts/world/carving.mjs`: it writes `src/stone/world/carving.json`, the list of scans, makers and rooms that the credits page names: the sheets, the sixteen panels of the
+Gallery of Reliefs and the colossus. `tests/unit/stone-credits.test.ts` fails when a scan that the carvers' scripts read is not on it.
 
 What is not drawn, because it would not be seen: rooms and pools behind walls (`SEES`) or whose doorway is not in the picture (`OPENINGS`), blocks of a
 room outside the picture, and stone hidden by other stone (the walls' distance is drawn first). Works behind stone are drawn: asking the graphics chip
@@ -171,18 +174,18 @@ show that the picture stays the same, and what each of these saves.
 
 ## The works
 
-`src/stone/world/collection.ts`, with `collection-2.ts` and `collection-3.ts`, holds the 146 works the museum opens with. Each says
+`src/stone/world/collection.ts`, with `collection-2.ts`, `collection-3.ts` and `collection-4.ts`, holds the 186 works the museum opens with. Each says
 where it stands, how tall it is shown, who scanned it and under which licence. Curators' published edits win over these files.
 
 | Gathering | Works | Rule |
 |---|---|---|
 | The workshop | 15 | described only by what can be seen. Twelve are `confirmed: false` and say so; the elephant, the owl and the peacock are confirmed as stone |
-| India and its neighbours, the world | 131 | title, place, date and material as their own museum or scanner states them |
+| India and its neighbours, the world | 171 | title, place, date and material as their own museum or scanner states them |
 
 | Licence | Works | What it asks |
 |---|---:|---|
-| CC BY 4.0 | 89 | credit wherever the work is shown; three of them are shown by permission |
-| CC0 | 42 | nothing; credited all the same |
+| CC BY 4.0 | 117 | credit wherever the work is shown; three of them are shown by permission |
+| CC0 | 54 | nothing; credited all the same |
 | Workshop | 15 | the workshop's own |
 
 Three Egyptian statues have pages that say CC BY and a text that asks for study use only. The museum's owner states that they have
@@ -202,6 +205,8 @@ To add a work, follow [CONTENT_CAPTURE.md](CONTENT_CAPTURE.md).
 | `confirmed` | `false` shows the note that the workshop has not confirmed it |
 | `held` | keeps it out of the public museum |
 | `mount` | a bronze cup for a work that ends in a point or an uneven break |
+
+A work shown larger than life says so in the first line of its label, with its true height. From three times its true size on, a copy at true size stands at the front corner of its stand, if there is a free place that hides next to nothing of the work (`src/stone/world/copy.ts`). Works that rest on a sill or a slab carved with the room get no stand of their own (`src/stone/world/beds.ts`).
 
 ## Project structure
 
@@ -255,9 +260,10 @@ What is downloaded, and when:
 
 | File | All works | When |
 |---|---:|---|
-| `<id>.far.glb`, light copy | 20 MB | on the loading screen |
-| `<id>.glb`, close copy | 104 MB | the first rooms on the loading screen, the others in the background, nearest room first; on Low, as one walks |
-| `<id>.full.glb`, every triangle of the scan | 750 MB | as one comes near on Medium and High, and when a work is opened |
+| `<id>.far.glb`, light copy | 33 MB | on the loading screen |
+| `<id>.glb`, close copy | 312 MB | the first rooms on the loading screen, the others in the background, nearest room first; on Low, as one walks |
+| `<id>.full.glb`, every triangle of the scan | 1,054 MB | as one comes near on Medium and High, and when a work is opened |
+| `<id>.steps`, `<id>.full.steps`, coarser faces over the same corners | 86 MB | each with its close copy or whole scan |
 
 The order is kept by `engine/rooms.ts`: it is asked again before every file, so it turns with the visitor. Only the order differs; no file is made smaller. A jump to
 another room stays dark until all that is seen from there stands in it (`whole` in `engine.ts`, `cut()` in `ui/session.ts`), for 25 seconds at most. With the browser's data
@@ -288,7 +294,7 @@ museum rests until it is closed. Each is downloaded only when someone comes to i
 - **Moments.** Seven that can be had again, each in its best light: the arrival, the pigeons, the Nave, the fall, the dive, the Colossus, the Rim (`src/stone/world/moments.ts`).
 - **The guided tour.** On foot through every room, in `src/stone/tour`. Its stops are ids of rooms, works and demonstrations; where one stands is worked out from the plan, and what is said is the room's description or the work's own label, so it follows the studio and the plan by itself. A work that is put away is passed over. The way is found as for a click on the floor. A test walks the whole tour.
 - **Seen from above, the family trail, sounds in words, curators' tools.** `src/stone/aloft`, `trail`, `sound/captions.ts`, `staff`; test: `tests/unit/stone-options.test.ts`, in a browser `scripts/look/more.mjs` on a branch `more/…`.
-- **Photo mode.** `P`. Twelve framed views, *Live light*, and *Ray-trace* for one picture. A view is an id of a room, a work or a moment, an angle and a lens; test: `tests/unit/stone-frames.test.ts`.
+- **Photo mode.** `P`. Eighteen framed views, *Live light*, and *Ray-trace* for one picture. A view is an id of a room, a work or a moment, an angle and a lens; test: `tests/unit/stone-frames.test.ts`.
 - **The film.** 67 stops in 6 minutes 22 seconds, from day to night; the first 58 seconds are the arrival. It can be paused, moved along and read aloud. Curators can replace it in the studio.
 - **Demonstrations, games and the Bazaar are in English only.** The Hindi and Bengali of everything else, the works' labels included, are machine drafts that a native reader must check.
 
@@ -343,7 +349,7 @@ How a tour proves who leads it is in [API.md](API.md#live-guided-tours--presence
 | `node scripts/look/shoot.mjs <folder>` | pictures from fixed places, with the graphics time of each |
 | `node scripts/look/trace.mjs <base> <folder>` | how bright every frame is, to find blinks |
 | `node scripts/look/cost.mjs <base>` | what each part of a frame costs |
-| `node docs/tools/capture-landing.mjs <base>` | takes the landing page's pictures again |
+| `npx tsx docs/tools/capture-landing.mjs <base>` | takes the landing page's pictures again |
 
 The scripts in `scripts/look` need Chrome (`CHROME_PATH`) and a graphics chip. Frame times on an ordinary laptop have not been measured.
 
@@ -352,6 +358,7 @@ The scripts in `scripts/look` need Chrome (`CHROME_PATH`) and a graphics chip. F
 - The palace is imagined. It borrows ideas from rock-cut architecture, and copies no real place.
 - The land beyond the rim is a real survey of canyon country; the credits name it.
 - The great panels and the colossus are carved from the forms of scans in the collection; nothing is drawn in. Each opens the work it was carved after.
+- The figures on the heads of the Nave's pillars are cut from scans of reliefs too. A relief has no sides or back, so three things there are the museum's own: the depth is stretched, the outlines are turned back, and the figures are put together and some mirrored. The surfaces were rubbed down to one wear.
 - Nothing about the workshop's pieces is claimed until the workshop says it.
 - Holes in two scans were closed with plain stone, and this is recorded as the museum's own repair ([AUDIT.md](AUDIT.md)).
 

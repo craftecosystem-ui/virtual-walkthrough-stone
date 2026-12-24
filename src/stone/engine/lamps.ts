@@ -6,9 +6,9 @@ import type { ZoneId } from '../world/plan'
 
 export const LAMP: Record<ZoneId, number> = {
   rim: 0.22, cleft: 0.22, court: 0.22, stepwell: 0.26, // open to the sky
-  upper: 0.5, ring: 0.9, dawn: 0.45, moon: 0.45, quarry: 0.6, lotus: 0.5, colossus: 0.8, // under a roof with the day coming in
-  marble: 0.55, // white stone needs little
-  sanctum: 1.6, hall: 1.6, nave: 1.6, workshop: 1.6, bazaar: 1.6, frieze: 1.6, star: 1.6, cells: 1.2, ante: 1.6,
+  upper: 0.34, ring: 0.6, dawn: 0.45, moon: 0.45, quarry: 0.55, lotus: 0.45, colossus: 0.6, // under a roof with the day coming in
+  marble: 0.45, // white stone needs little
+  sanctum: 1.3, hall: 1.2, nave: 1.2, workshop: 1.2, bazaar: 1.1, frieze: 1.2, star: 1.3, cells: 0.7, ante: 1.2,
 }
 type RGB = [number, number, number]
 const lum = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]

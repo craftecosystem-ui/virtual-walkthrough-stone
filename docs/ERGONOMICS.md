@@ -7,7 +7,7 @@
 
 Every input and every answer to it, in the museum of cloth, the museum of clay and here. *Before* is this museum until the pointer was set
 free; *now* is what the code does. Constants of the older two are kept unless a reason is given. **Bold** marks what had gone wrong here.
-Code: `src/stone/engine/visitor.ts` (hands and head), `walkto.ts` (ring and ripple), `buzz.ts`, `pad.ts`, `src/stone/world/way.ts` (the way).
+Code: `src/stone/engine/visitor.ts` (hands and head), `walkto.ts` (ring and ripple), `buzz.ts`, `pad.ts`, `src/stone/world/way.ts` (the way), `router.ts` and `router.worker.ts` (a helper off the main thread that looks for it).
 
 ## Moving
 

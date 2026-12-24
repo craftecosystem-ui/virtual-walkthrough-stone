@@ -12,6 +12,7 @@ import { Chunk } from '../kit/chunk.mjs'
 import { lamp } from '../kit/pillars.mjs'
 import { lay, standing } from '../kit/post.mjs'
 import { gold, paving, sandstone } from '../kit/stone.mjs'
+import { crowned, headFace } from '../kit/round.mjs'
 import { box, Face, foiled, round, settle, worn } from '../kit/surface.mjs'
 import { hash } from '../kit/vec.mjs'
 
@@ -19,15 +20,18 @@ const N = P.NAVE, X0 = N.x0, X1 = N.x1, R = N.col, AISLE = 7.2, IN = N.col - 0.3
 
 /* ------------------------------------------------------------------ what stands many times */
 const BELL = [[4.72, 0.33, 0], [4.76, 0.36, 0], [4.8, 0.37, 0], [4.84, 0.35, 0], [4.88, 0.335, 0], [4.94, 0.4, 0, 0.05], [5.04, 0.49, 0, 0.08], [5.18, 0.55, 0, 0.09], [5.34, 0.575, 0, 0.09], [5.46, 0.56, 0, 0.07], [5.54, 0.5, 0, 0.04], [5.58, 0.44, 0]]
-const CAP = [[5.6, 0.46, 4], [5.64, 0.5, 4], [5.94, 0.5, 4], [5.97, 0.46, 4], [5.98, 0.53, 4], [6.07, 0.53, 4], [6.08, 0.6, 4], [6.17, 0.6, 4], [6.18, 0.67, 4], [6.27, 0.67, 4], [6.28, 0.72, 4], [6.36, 0.72, 4], [6.38, 0.66, 4], [6.4, 0.64, 4], [7.1, 0.64, 4], [7.12, 0.7, 4], [7.24, 0.7, 4]]
-const pillar = standing({
+const CAP = [[5.6, 0.46, 4], [5.63, 0.5, 4], [5.83, 0.5, 4], [5.85, 0.46, 4], [5.86, 0.58, 4], [5.91, 0.58, 4], [5.92, 0.68, 4], [5.97, 0.68, 4], [5.98, 0.78, 4], [6.03, 0.78, 4], [6.04, 0.88, 4], [6.1, 0.88, 4], [6.105, 0.78, 4], [7.095, 0.78, 4], [7.1, 0.85, 4], [7.24, 0.85, 4]]
+/** On the heads couples and riders in the round, as at Karla: sixteen faces from the scans, four to a head. The fourth head is one workshop's of Gandhara, and stands five times among the others; none stands beside or across from its like. */
+const HEADS = [[0, 1, 2, 3], [5, 4, 7, 6], [11, 8, 9, 10], [12, 13, 14, 15]], ORDER = ['abcadbcabdc', 'cdabcabdacb'], onHead = (q) => { const w = headFace(q); return [w.u0 - 0.01, w.v0, w.u0 + 0.51, w.v0 + 0.315] }
+const pillar = (faces) => crowned(standing({
   line: [[0, 0.6, 4], [0.13, 0.6, 4], [0.14, 0.54, 4], [0.25, 0.54, 4], [0.26, 0.48, 4], [0.36, 0.48, 4], [0.37, 0.43, 4], [0.45, 0.43, 4], [0.46, 0.36, 0], [0.5, 0.4, 0], [0.58, 0.48, 0], [0.7, 0.535, 0], [0.84, 0.55, 0], [0.98, 0.52, 0], [1.1, 0.45, 0], [1.17, 0.4, 0], [1.2, 0.385, 0], [1.23, 0.41, 0], [1.28, 0.43, 0], [1.32, 0.41, 0], [1.35, 0.36, 8], [2.9, 0.345, 8], [2.92, 0.36, 8], [3.36, 0.357, 8], [3.38, 0.342, 8], [4.7, 0.325, 8], ...BELL, ...CAP],
-  carved: [[0.58, 0.98, 7, [0, 0.005, 5 / 30, 0.205], 0, 0.6], [2.92, 3.36, 20, [0, 0.485, 0.24, 0.715], 0.27, 0.35], [5.64, 5.94, 24, [0, 0.01, 0.42, 0.48], 0.21, 0.5], [6.4, 7.1, 21, [[0, 0.3, 1, 1], [0.25, 0.3, 1.25, 1], [0.5, 0.3, 1.5, 1], [0.75, 0.3, 1.75, 1]], 0, 0.9]], flutes: 24, round: 0.014,
-})
+  carved: [[0.58, 0.98, 7, [0, 0.005, 5 / 30, 0.205], 0, 0.6], [2.92, 3.36, 20, [0, 0.485, 0.24, 0.715], 0.27, 0.35], [5.63, 5.83, 24, [0, 0.01, 0.42, 0.32], 0.21, 0.5], [6.105, 7.095, faces.map((q) => headFace(q).k), faces.map(onHead), 0, 0]], flutes: 24, round: 0.014,
+}), { from: 6.1, to: 7.1, box: 0.78, core: 0.57, below: 0.88, above: 0.85, faces })
 /** Round the stupa the pillars are eight-sided from floor to beam, as they are at Karla. */
 const plainer = standing({ line: [[0, 0.42, 8], [0.1, 0.42, 8], [0.11, 0.4, 8], [3.0, 0.375, 8], [3.02, 0.39, 8], [3.4, 0.388, 8], [3.42, 0.37, 8], [6.2, 0.355, 8], [6.22, 0.38, 8], [6.5, 0.39, 8], [6.52, 0.42, 4], [6.8, 0.44, 4], [6.82, 0.52, 4], [7.24, 0.52, 4]], carved: [[3.02, 3.4, 20, [0, 0.005, 0.2, 0.255], 0.27, 0.35], [6.82, 7.24, 24, [0, 0.52, 0.5, 0.99], 0.3, 0.5]], round: 0.016 })
 const put = (xs) => xs.flatMap((x) => SIDES.map((s) => [x, s * N.col])).map(([x, z], k) => [...at(x, z), ((k * 7 + (k >> 2)) % 4) * (Math.PI / 2)])
-export const REPEATS = [{ name: 'pillar', ...pillar, standing: put(COLS.slice(0, 11)) }, { name: 'eight', ...plainer, standing: put(COLS.slice(11)) }]
+const ROW = put(COLS.slice(0, 11))
+export const REPEATS = [...HEADS.map((faces, q) => ({ name: `pillar${'abcd'[q]}`, ...pillar(faces), standing: ROW.filter((_, k) => ORDER[k & 1][k >> 1] === 'abcd'[q]) })), { name: 'eight', ...plainer, standing: put(COLS.slice(11)) }]
 const STAND = await lay(new Chunk('nave+'), REPEATS, sandstone)
 
 /** Two stories cut from reliefs of Gandhara (kit/scans.mjs): the prince rides out of his palace; the prince is born. */

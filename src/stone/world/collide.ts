@@ -52,6 +52,8 @@ export async function openCollider(buf: ArrayBuffer): Promise<Collider> {
   return new Collider(MeshBVH.deserialize({ version: h.version, roots: [root], index: idx, indirectBuffer: null } as unknown as SerializedBVH, g))
 }
 
+/** Less than this is no touch. */
+const HAIR = 0.02
 export class Collider {
   posts: Post[] = []
   private ray = new THREE.Ray()
@@ -98,8 +100,20 @@ export class Collider {
       p.x += nx * best; p.y += ny * best; p.z += nz * best; out.push({ n: new V(nx, ny, nz), depth: best })
     }
   }
-  /** Whether a capsule standing there would touch anything by more than a hair. */
-  free(x: number, y: number, z: number, lo: number, hi: number, r: number): boolean { const t: Touch[] = []; this.push(this.fnp.set(x, y, z), lo, hi, r, t, 1); return !t.length || t[0].depth < 0.02 }
-  private fnp = new V()
+  /**
+   * Whether a capsule standing there would touch anything by more than a hair: what `push` would say, but done at the first thing that is deep
+   * enough, and without measuring triangles that lie beside the capsule's box. `posts`: those near enough to matter, if one knows them. The search for a way asks this tens of thousands of times.
+   */
+  free(x: number, y: number, z: number, lo: number, hi: number, r: number, posts: readonly Post[] = this.posts): boolean {
+    for (const c of posts) if (y + hi >= c.y0 && y <= c.y1 && c.r + r - Math.hypot(x - c.x, z - c.z) >= HAIR) return false
+    const s = this.seg, bx = this.box; s.start.set(x, y + lo + r, z); s.end.set(x, y + hi - r, z); bx.makeEmpty(); bx.expandByPoint(s.start); bx.expandByPoint(s.end); bx.expandByScalar(r); const { min, max } = bx
+    return !this.bvh.shapecast({
+      intersectsBounds: (q) => q.intersectsBox(bx),
+      intersectsTriangle: (t: ExtendedTriangle) => { const { a, b, c } = t
+        if ((a.x < min.x && b.x < min.x && c.x < min.x) || (a.x > max.x && b.x > max.x && c.x > max.x) || (a.z < min.z && b.z < min.z && c.z < min.z) || (a.z > max.z && b.z > max.z && c.z > max.z) || (a.y < min.y && b.y < min.y && c.y < min.y) || (a.y > max.y && b.y > max.y && c.y > max.y)) return false
+        return r - t.closestPointToSegment(s, this.a, this.b) >= HAIR
+      },
+    })
+  }
 }
 const DOWN = new V(0, -1, 0)

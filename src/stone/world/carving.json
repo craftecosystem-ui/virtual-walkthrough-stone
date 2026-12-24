@@ -6,6 +6,7 @@
   "url": "https://sketchfab.com/3d-models/free-3d-scan-6th-century-entrance-carving-3564f6ae12d440f28195fe7792fdad44",
   "pieces": [
    "court-four",
+   "figure lovers",
    "jamb",
    "scroll-a",
    "scroll-b",
@@ -43,12 +44,26 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/amaravati-double-sided-relief-8a89ae6e67174286a29eb3fd33546743",
   "pieces": [
-   "sheet 29",
+   "panel 9",
    "stupa"
   ],
   "rooms": [
    "ante",
    "colossus",
+   "frieze",
+   "hall"
+  ]
+ },
+ "amaravati-drum-frieze": {
+  "title": "Drum-frieze from Amaravati",
+  "author": "danielpett",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/drum-frieze-from-amaravati-63ea41533ffa46c4a925a448d294a3f8",
+  "pieces": [
+   "figure mirror",
+   "figure palm"
+  ],
+  "rooms": [
    "nave"
   ]
  },
@@ -68,18 +83,31 @@
    "stepwell"
   ]
  },
+ "bacchanalian-scene": {
+  "title": "1930.328.2 Bacchanalian Scene",
+  "author": "Cleveland Museum of Art",
+  "license": "CC0",
+  "url": "https://sketchfab.com/3d-models/19303282-bacchanalian-scene-bd3bbbb7d9234e379a69290c724a02c8",
+  "pieces": [
+   "figure bearer",
+   "figure cup",
+   "figure drum",
+   "figure jar"
+  ],
+  "rooms": [
+   "nave"
+  ]
+ },
  "baphuon-relief": {
   "title": "Baphuon Bas relief",
   "author": "Nicolas.Josso",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/baphuon-bas-relief-22fc260f81f24922adc95053bac52b0a",
   "pieces": [
-   "fight",
-   "sheet 30"
+   "fight"
   ],
   "rooms": [
-   "court",
-   "nave"
+   "court"
   ]
  },
  "bharhut-rail": {
@@ -96,6 +124,7 @@
    "bazaar",
    "court",
    "dawn",
+   "hall",
    "nave"
   ]
  },
@@ -106,14 +135,29 @@
   "url": "https://sketchfab.com/3d-models/the-birth-of-the-buddha-c5652dbf6e0a4989ab390c5b5e9a75b5",
   "pieces": [
    "birth",
-   "sheet 31"
+   "figure jug",
+   "figure queen",
+   "panel 13"
   ],
   "rooms": [
    "ante",
    "colossus",
    "court",
    "dawn",
+   "frieze",
+   "hall",
    "nave"
+  ]
+ },
+ "buddha-earth": {
+  "title": "Buddha Touching the Earth",
+  "author": "The workshop",
+  "license": "Workshop",
+  "pieces": [
+   "panel 12"
+  ],
+  "rooms": [
+   "frieze"
   ]
  },
  "column-base": {
@@ -155,6 +199,17 @@
    "stepwell"
   ]
  },
+ "durga": {
+  "title": "Durga Slaying Mahisha",
+  "author": "The workshop",
+  "license": "Workshop",
+  "pieces": [
+   "panel 2"
+  ],
+  "rooms": [
+   "frieze"
+  ]
+ },
  "empty-throne": {
   "title": "The Adoration Of The Empty Throne",
   "author": "artfletch",
@@ -166,7 +221,31 @@
   "rooms": [
    "ante",
    "colossus",
+   "hall",
    "upper"
+  ]
+ },
+ "gandhara-buddha": {
+  "title": "Gandharan sculpture fragments: Seated Buddha",
+  "author": "The University of Edinburgh Open.Ed",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/gandharan-sculpture-fragments-seated-buddha-583c20553cc242c690ba31ef0dc47d46",
+  "pieces": [
+   "the figure"
+  ],
+  "rooms": [
+   "colossus"
+  ]
+ },
+ "ganesha-arch": {
+  "title": "Ganesha under an Arch",
+  "author": "The workshop",
+  "license": "Workshop",
+  "pieces": [
+   "panel 6"
+  ],
+  "rooms": [
+   "frieze"
   ]
  },
  "great-departure": {
@@ -176,13 +255,16 @@
   "url": "https://sketchfab.com/3d-models/great-departure-of-the-buddha-229b2f23987c4fe48643a622c5bea542",
   "pieces": [
    "departure",
-   "sheet 31"
+   "figure rider",
+   "panel 11"
   ],
   "rooms": [
    "ante",
    "colossus",
    "court",
    "dawn",
+   "frieze",
+   "hall",
    "nave"
   ]
  },
@@ -192,15 +274,29 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/arca-harihara-74f92ebe2bb3422b9be124ee0b847f04",
   "pieces": [
-   "harihara"
+   "harihara",
+   "panel 1"
   ],
   "rooms": [
    "cleft",
    "court",
    "dawn",
+   "frieze",
    "hall",
    "sanctum",
    "stepwell"
+  ]
+ },
+ "harihara-slab": {
+  "title": "Harihara Carving",
+  "author": "artfletch",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/harihara-carving-c59d57d280de458f9603e2730aa5c00d",
+  "pieces": [
+   "panel 8"
+  ],
+  "rooms": [
+   "frieze"
   ]
  },
  "hoysala-ganesha": {
@@ -246,6 +342,7 @@
   "license": "CC0",
   "url": "https://sketchfab.com/3d-models/197012-mother-goddess-78133a22b04c44a1bfcfcb9fcd63f3b6",
   "pieces": [
+   "figure mother",
    "mother"
   ],
   "rooms": [
@@ -254,12 +351,13 @@
    "dawn",
    "hall",
    "moon",
+   "nave",
    "sanctum",
    "stepwell"
   ]
  },
  "mughal-irises": {
-  "title": "Relief with Irises",
+  "title": "Relief with a Floral Decoration, c. 1700",
   "author": "Minneapolis Institute of Art",
   "license": "CC0",
   "url": "https://sketchfab.com/3d-models/relief-with-a-floral-decoration-c-1700-f00af376b5214281b66b848fc4978d5f",
@@ -270,7 +368,9 @@
   "rooms": [
    "bazaar",
    "marble",
-   "nave",
+   "ring",
+   "sanctum",
+   "upper",
    "workshop"
   ]
  },
@@ -284,6 +384,7 @@
   ],
   "rooms": [
    "court",
+   "hall",
    "stepwell"
   ]
  },
@@ -293,13 +394,15 @@
   "license": "CC0",
   "url": "https://sketchfab.com/3d-models/1935146-buddha-calling-on-earth-to-witness-e33fc223cece454bb85f7c8756c3ac37",
   "pieces": [
-   "earth"
+   "earth",
+   "panel 10"
   ],
   "rooms": [
    "ante",
    "colossus",
    "court",
    "dawn",
+   "frieze",
    "hall",
    "lotus",
    "moon",
@@ -314,15 +417,30 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/statue-of-vishnu-art2907-8d61f9c8a7b14ab893edecaf835ce485",
   "pieces": [
+   "panel 5",
    "vishnu"
   ],
   "rooms": [
    "court",
    "dawn",
+   "frieze",
    "hall",
    "ring",
    "stepwell",
    "upper"
+  ]
+ },
+ "phrygian-dancers": {
+  "title": "1930.328.1 Dancers and Musicians from Phrygia",
+  "author": "Cleveland Museum of Art",
+  "license": "CC0",
+  "url": "https://sketchfab.com/3d-models/19303281-dancers-and-musicians-from-phrygia-012c7aea159b4d53808d55ae2b637ac7",
+  "pieces": [
+   "figure dancer",
+   "figure dancers"
+  ],
+  "rooms": [
+   "nave"
   ]
  },
  "rahu": {
@@ -331,17 +449,31 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/rahu-5d5cceed7ca441bfac062e0ed50ce3fe",
   "pieces": [
+   "panel 16",
    "rahu"
   ],
   "rooms": [
    "colossus",
    "court",
    "dawn",
+   "frieze",
    "hall",
    "lotus",
    "star",
    "stepwell",
    "upper"
+  ]
+ },
+ "ravana-kailasa": {
+  "title": "1971.173 Ravana",
+  "author": "Cleveland Museum of Art",
+  "license": "CC0",
+  "url": "https://sketchfab.com/3d-models/1971173-ravana-8007d485d2de4b709f86579028f9539b",
+  "pieces": [
+   "panel 7"
+  ],
+  "rooms": [
+   "frieze"
   ]
  },
  "sarnath-buddha": {
@@ -366,6 +498,17 @@
    "upper"
   ]
  },
+ "shiva": {
+  "title": "Dancing Shiva",
+  "author": "The workshop",
+  "license": "Workshop",
+  "pieces": [
+   "panel 4"
+  ],
+  "rooms": [
+   "frieze"
+  ]
+ },
  "shiva-tribhanga": {
   "title": "Shiva, late 10th C CE",
   "author": "Minneapolis Institute of Art",
@@ -384,9 +527,21 @@
    "upper"
   ]
  },
+ "tang-stele": {
+  "title": "Votive stele - Buddha and two Bodhisattvas",
+  "author": "Minneapolis Institute of Art",
+  "license": "CC0",
+  "url": "https://sketchfab.com/3d-models/votive-stele-buddha-and-two-bodhisattvas-e97f95d5781a4359b5a744b0cf0328fa",
+  "pieces": [
+   "panel 14"
+  ],
+  "rooms": [
+   "frieze"
+  ]
+ },
  "temple-column": {
-  "title": "Pillar, perhaps from a Jain Temple",
-  "author": "Scan by artfletch; British Museum, 1994,1215.1",
+  "title": "India Marble Temple Pillar",
+  "author": "artfletch",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/india-marble-temple-pillar-ff71713f803d4fa68d2aa6d0f5b6e4b9",
   "pieces": [
@@ -455,17 +610,31 @@
   "license": "CC0",
   "url": "https://sketchfab.com/3d-models/uma-maheshvara-10th-11th-c-ce-892b7917f41346ceb4cf9bc0bb7d9c33",
   "pieces": [
+   "panel 3",
    "uma"
   ],
   "rooms": [
    "cleft",
    "court",
    "dawn",
+   "frieze",
    "hall",
    "lotus",
    "moon",
    "stepwell",
    "upper"
+  ]
+ },
+ "yaxchilan-lintel": {
+  "title": "Yaxchilan Lintel 24",
+  "author": "danielpett",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/yaxchilan-lintel-24-9af8e4ddd9c642e69504cad782b43714",
+  "pieces": [
+   "panel 15"
+  ],
+  "rooms": [
+   "frieze"
   ]
  },
  "yogini": {

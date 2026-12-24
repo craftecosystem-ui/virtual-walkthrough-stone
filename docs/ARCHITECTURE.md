@@ -49,6 +49,8 @@ How they were counted: routes are the guided tour's stops (clay), the film's sto
 (proposed), each measured in straight pieces. Clay's upper places are ridden to, not walked. Its doors were read by hand from its layout file. The
 nine cells, 3 m deep, are counted as alcoves and not as dead ends. Clay still has slightly more curve in its walls.
 
+The table is the proposal as it was approved. The collection has grown since: there are 201 stands now, and 186 works on them (`tests/unit/stone-collection.test.ts` counts them); fifteen stands are left free.
+
 ## Plan and sections
 
 Metres; x east, z south, y up. All three centres lie on x = 0.
@@ -153,6 +155,8 @@ the studio's records go on working.
 | Pigeons, flocks, fish, plants, rain, wet stone, sun and hour, lamp, photograph, tours, presence, VR, AR, guest book, studio | no feature depends on the shape of a room except where [listed below](#what-assumes-rectangles) |
 
 ### The 161 stands and twelve stations
+
+This is the move from the old rooms to the new ones, as it was approved. The forty stands that came later are not in the list; `src/stone/world/collection.ts` says what stands where today.
 
 Same names, same number, none closer to a neighbour than 1.7 m, clear of walls, doors, pillars and water. Twenty-nine new stands: nine cells, five in
 the Quarry, six in the two moon courts, nine on the Upper Walk. The list was written by `npx tsx scripts/architecture/places.mjs`. The names of works are those the museum opens with; the studio may since have moved some.
@@ -490,5 +494,5 @@ the square one.) Rooms with one way in go from eight today to five, five, two an
 3. **The evening beam in the Nave** is painted at 7.2°, not the sun's 19.1°. Keep? *Recommended: yes. It is the room's identity.*
 4. **194 steps to the Rim** on foot, or the present instant door? *Recommended: both.*
 5. **Where is it baked?** *Recommended: on GitHub's machines, one job for each group of rooms, so that no laptop is needed.*
-6. **A larger download**, up to about 170 MB in all, room by room (about 130 at 7 cm). *Recommended: accept, with a smaller set of light maps on the lightest setting.*
+6. **A larger download**, room by room. The figure of 170 MB first named here was for a smaller plan; what counts now are the four promises of `scripts/world/budget.mjs`. *Recommended: accept, with a smaller set of light maps on the lightest setting.*
 7. **A film already published from the studio** would fly through rock after stage 3. *Recommended: re-route the built-in film with each stage and set a published one aside, not delete it, until a curator has checked it.*

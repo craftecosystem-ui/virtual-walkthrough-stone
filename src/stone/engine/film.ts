@@ -35,7 +35,7 @@ export class Film {
     const v = filmAt(KEYS, t); p.fromArray(v.p); l.fromArray(v.l); return v.i
   }
   update(dt: number) {
-    this.t = Math.min(this.end, this.t + dt); const c = this.e.camera, l = new THREE.Vector3(), i = this.at(this.t, c.position, l)
+    this.e.visitor.expect(); this.t = Math.min(this.end, this.t + dt); const c = this.e.camera, l = new THREE.Vector3(), i = this.at(this.t, c.position, l)
     if (c.position.y < 14) c.position.y = Math.max(c.position.y, groundY(c.position.x, c.position.z, c.position.y - NEAR) + 0.9)
     c.up.set(0, 1, 0); c.lookAt(l); c.updateMatrixWorld()
     let hr: Hour = 'day'; for (let k = 0; k <= i; k++) if (KEYS[k].hour) hr = KEYS[k].hour!

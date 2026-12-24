@@ -7,11 +7,12 @@ import type { Engine } from '../engine/engine'
 import { get, set } from '../engine/state'
 import { tr } from '../i18n'
 import { MUSEUM } from '../world/plan'
-import { Way, type Route, type Spot } from '../world/way'
+import type { Spot } from '../world/way'
+import type { Quest } from '../engine/router'
 import { getPrefs } from '../ui/prefs'
 import { current, covered, cut, getPage, setPage } from '../ui/session'
 import { talk } from '../ui/voice'
-import { by, Lead, think } from './lead'
+import { by, Lead } from './lead'
 import { placesFor, staying, wordsAt, type Place } from './stops'
 
 export interface Guide { i: number; n: number; stage: 'walk' | 'look' | 'done'; /** why it waits: asked to, or the visitor walked off */ held: 'asked' | 'strayed' | null; place: Place; /** seconds this stop lasts, for the bar */ stay: number }
@@ -21,19 +22,18 @@ const THINK = 4, EVERY = 0.12, THERE = 0.3
 const DRIFT = 0.6
 const around = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), RAD = Math.PI / 180
 
-let places: Place[] = [], raf = 0, last = 0, way: Way | null = null, search: Generator<void, Route | null> | null = null, lead: Lead | null = null, asked = 0, stuck = 0, tries = 0, seen: Spot = { x: 0, y: 0, z: 0 }
+let places: Place[] = [], raf = 0, last = 0, search: Quest | null = null, /** the way to the next stop, looked for while this one is told */ early: Quest | null = null, lead: Lead | null = null, asked = 0, stuck = 0, tries = 0, seen: Spot = { x: 0, y: 0, z: 0 }
 /** Being set down by a cut; the point last asked for; the head has turned to the stop; how long one has been here, and what is being said. */
 let jumping = false, goal: Spot | null = null, turned = false, spent = 0, hush: (() => void) | null = null, talking = false, said = -1, off: (() => void) | null = null
 
 const put = (g: Partial<Guide>) => { const was = getPage().guide; if (was) setPage({ guide: { ...was, ...g } }) }
 const quiet = () => { hush?.(); hush = null; talking = false }
-const drop = () => { search = null; lead = null; goal = null }
+const drop = () => { for (const q of [search, early]) if (q) current()?.visitor.router?.drop(q); search = early = null; lead = null; goal = null }
 export const guiding = () => !!getPage().guide
 
 export function startGuide(from = 0) {
   const e = current(); if (!e?.visitor.body) return
   stopGuide(); places = placesFor(get().pieces, e.obstacles()); if (!places.length) return
-  way = new Way(e.visitor.body.c)
   const i = Math.max(0, Math.min(places.length - 1, from)), begin = () => {
     setPage({ sheet: null, station: null, guide: { i, n: places.length, stage: 'walk', held: null, place: places[i], stay: 9 } })
     const c = e.canvas, touch = () => { turned = true }; c.addEventListener('pointerdown', touch); off = () => c.removeEventListener('pointerdown', touch) // a hand on the picture: the head is the visitor's own
@@ -47,11 +47,11 @@ export function stopGuide() { cancelAnimationFrame(raf); raf = 0; off?.(); off =
 /** To stop number `i`: on foot, or at once. */
 function to(i: number, now = false) {
   const e = current(), p = places[i]; if (!e || !p) return
-  quiet(); drop(); if (get().phase === 'inspect') e.closePiece(); setPage({ station: null }); put({ i, place: p, stage: 'walk', held: null }); tries = stuck = 0
-  if (now || get().still || p.zone === 'rim' || get().zone === 'rim') jump(p); else look(e, p)
+  const ready = early; early = null; quiet(); drop(); if (get().phase === 'inspect') e.closePiece(); setPage({ station: null }); put({ i, place: p, stage: 'walk', held: null }); tries = stuck = 0
+  if (now || get().still || p.zone === 'rim' || get().zone === 'rim') jump(p); else { const b = e.visitor.body!.p; if (ready && Math.hypot(ready.from.x - b.x, ready.from.z - b.z) < 0.05 && Math.hypot(ready.to.x - p.pose[0], ready.to.z - p.pose[1]) < 0.01 && Math.abs(ready.to.y - p.pose[4]) < 0.01) { seen = { ...ready.from }; search = ready } else { if (ready) e.visitor.router?.drop(ready); look(e, p) } }
 }
 const foot = (p: Place): Spot => ({ x: p.pose[0], y: p.pose[4], z: p.pose[1] })
-function look(e: Engine, p: Place) { const b = e.visitor.body!.p; seen = { x: b.x, y: b.y, z: b.z }; search = way!.search(seen, foot(p)) }
+function look(e: Engine, p: Place) { const b = e.visitor.body!.p; seen = { x: b.x, y: b.y, z: b.z }; search = e.visitor.router!.ask(seen, foot(p)) }
 function jump(p: Place) { drop(); jumping = true; cut(() => { if (getPage().guide?.place !== p) return; current()?.teleport(...p.pose); jumping = false; arrive() }) }
 function arrive() { const g = getPage().guide; if (!g) return; drop(); turned = false; spent = 0; said = -1; put({ stage: 'look', stay: staying(wordsAt(g.place, get().pieces, tr()).text) }) }
 
@@ -81,7 +81,7 @@ function tick(t: number) {
   const at = v.body!.p
   if (g.stage === 'walk') {
     if (v.stick.x || v.stick.y) return stray()
-    if (search) { const r = think(search, THINK); if (r === undefined) return; search = null; if (!r?.whole) return jump(p); lead = new Lead(way!, r.path); asked = 0; stuck = 0 }
+    if (search) { search.look(THINK); const r = search.way; if (r === undefined) return; search = null; if (!r?.whole) return jump(p); lead = new Lead(v.router!.near, r.path); asked = 0; stuck = 0 }
     if (!lead) return look(e, p) // the page was in the way for a while: from here, then
     if (by(at, lead.end, THERE, MUSEUM)) return arrive()
     // the legs went elsewhere, or stood still because the visitor asked
@@ -96,6 +96,7 @@ function tick(t: number) {
   if (!turned) turned = get().still ? (face(e, p.pose[2] * RAD, p.pose[3] * RAD, 1, 99), true) : face(e, p.pose[2] * RAD, p.pose[3] * RAD, dt, 3.2)
   if (e.post.fade < 0.6) return // the eyes are still shut
   if (said !== g.i) { said = g.i; const w = wordsAt(p, s.pieces, tr()); quiet(); if (getPrefs().voice && getPrefs().sound) { hush = talk(`${w.title}. ${w.text}`, tr().lang, () => { talking = false; spent = Math.max(spent, getPage().guide!.stay - 1.6) }); talking = !!hush } }
+  const next = places[g.i + 1]; if (next && next.zone !== 'rim' && !get().still && spent > 1 && v.body!.onFloor && Math.hypot(v.body!.v.x, v.body!.v.z) < 0.01) { early ??= v.router!.ask(at, foot(next)); early.look(THINK / 2) }
   spent += dt; if (!talking && spent >= g.stay) { if (g.i < places.length - 1) to(g.i + 1); else done() }
 }
 /** The voice was turned on or off: say this stop again from its start, or fall silent. */

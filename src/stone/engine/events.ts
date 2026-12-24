@@ -17,6 +17,8 @@ export type Moment =
   /** One of the masons' marks found. */
   | { k: 'mark'; id: string }
   | { k: 'flock'; x: number; y: number; z: number }
+  /** Asked to go where no way leads on foot; `nearer`: one goes as near as one can, else one is there already. */
+  | { k: 'noway'; nearer: boolean }
 const subs = new Set<(m: Moment) => void>()
 export const onMoment = (f: (m: Moment) => void) => { subs.add(f); return () => { subs.delete(f) } }
 export const tell = (m: Moment) => { for (const f of subs) f(m) }
