@@ -1,0 +1,27 @@
+/**
+ * What the finer levels draw besides the stone itself, and what each costs: the water's mirror, the shade in the hollows, the works, plants and loose things, the finer edges. By turns with the picture as it is, in one browser.
+ * "mirror behind walls too" is the picture before Engine.shy: it must be the same to the point, and what it "saves" is below nought by what shy saves.
+ *   npx tsx scripts/look/high.mjs <file> <tier> [room:degrees,…] [turns]
+ */
+import fs from 'node:fs'
+import * as P from '../../src/stone/world/plan.ts'
+import { open, stand } from './browser.mjs'
+const [file = 'high.json', tier = 'high', some = 'hall:0,hall:150,dawn:0,dawn:180,moon:270,moon:150,sanctum:0,sanctum:180,court:0', turns = '5'] = process.argv.slice(2), { page, close } = await open(tier), all = {}
+try {
+  await page.evaluate(() => { const { e } = S, g = e.gl.getContext(), X = g.drawingBufferWidth, Y = g.drawingBufferHeight, one = new Uint8Array(4), rt = e.post.scene
+    const after = (f) => { const show = e.show; e.show = function (...q) { show.apply(this, q); f() }; return () => { delete e.show } }
+    const HOW = { 'no mirror at all': () => { const was = e.strain; e.strain = 2; return () => { e.strain = was } }, 'mirror behind walls too': () => { e.shy = false; return () => { e.shy = true } }, 'mirror without other rooms': () => { const back = e.reflect; e.reflect = function (...q) { const show = this.gl.render, own = P0(); this.gl.render = function (sc, cam) { const l = []; if (cam === e.mcam) for (const c of [...e.chunks.map((k) => [k.zone, k.mesh]), ...[...e.lits.values()].flatMap((k) => [[k.id, k.group], [k.id, k.first]])]) if (c[0].replace('+', '') !== own && c[1].visible) { c[1].visible = false; l.push(c[1]) } show.call(this, sc, cam); for (const m of l) m.visible = true }; try { return back.apply(this, q) } finally { delete this.gl.render; if (this.gl.render !== show) this.gl.render = show } }; return () => { delete e.reflect } },
+      'no shade in the hollows': () => { const was = e.post.tier; e.post.tier = 'low'; return () => { e.post.tier = was } }, 'no works': () => after(() => { for (const q of e.placed.values()) q.root.visible = false }), 'no loose things or plants': () => after(() => { for (const o of e.props) for (const m of o.meshes) m.visible = false }),
+      'edges with two looks, not four': () => { const n = rt.samples; rt.samples = 2; rt.dispose(); return () => { rt.samples = n; rt.dispose() } }, 'no stone': () => after(() => { for (const c of e.chunks) c.mesh.visible = false; for (const l of e.lits.values()) l.group.visible = l.first.visible = false }) }, P0 = () => window.HERE
+    const frame = () => { e.mirrored = null; e.frame(0) }, done = () => { g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, one) }, time = () => { frame(); done(); const t = []; for (let k = 0; k < 3; k++) { const a = performance.now(); frame(); done(); t.push(performance.now() - a) } return t.sort((a, b) => a - b)[1] }, q = (l, k) => +[...l].sort((a, b) => a - b)[Math.floor(k * (l.length - 1))].toFixed(2)
+    const take = () => { frame(); const p = new Uint8Array(X * Y * 4); g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(0, 0, X, Y, g.RGBA, g.UNSIGNED_BYTE, p); return p }
+    window.go = async (turns, home) => { window.HERE = home; const names = Object.keys(HOW), l = Object.fromEntries(names.map((n) => [n, []])), base = [], was = take(), own = new Set(), changed = {}; { const p = take(); for (let i = 0; i < p.length; i++) if (p[i] !== was[i]) own.add(i >> 2) }
+      for (const n of names) { const off = HOW[n](); frame(); const p = take(); off(); let k = 0, most = 0; for (let i = 0; i < p.length; i += 4) { if (own.has(i >> 2)) continue; const d = Math.max(Math.abs(p[i] - was[i]), Math.abs(p[i + 1] - was[i + 1]), Math.abs(p[i + 2] - was[i + 2])); if (d) { k++; most = Math.max(most, d) } } changed[n] = [k, most]; frame(); await new Promise((r) => setTimeout(r)) }
+      for (let r = 0; r < turns; r++) for (const n of r & 1 ? [...names].reverse() : names) { const a = time(), off = HOW[n](), t = time(); off(); const b = time(); base.push(a); l[n].push((a + b) / 2 - t); await new Promise((k) => setTimeout(k)) }
+      frame(); return { ms: q(base, 0.5), faces: +(e.stats.triangles / 1e6).toFixed(2), mirror: e.water.filter((w) => w.u.uMirrorOn.value > 0.5).map((w) => w.id), saves: Object.fromEntries(names.map((n) => [n, [q(l[n], 0.25), q(l[n], 0.5), q(l[n], 0.75), ...changed[n]]])) } } })
+  let bad = 0
+  for (const s of some.split(',')) { const [id, deg] = s.split(':'), z = P.ZONES.find((v) => v.id === id), a = (Number(deg) * Math.PI) / 180, [x, w] = z.arrive, y = (z.floor ?? 0) + P.EYE; await stand(page, 'day', [x, y, w], [x + Math.sin(a) * 10, y, w - Math.cos(a) * 10])
+    const r = (all[s] = await page.evaluate((n, home) => { S.e.film.playing = false; return go(n, home) }, Number(turns), id)); console.log(`${tier} ${s}: ${r.ms} ms, ${r.faces} million faces; mirrored: ${r.mirror.join(', ') || 'nothing'}`)
+    for (const [n, v] of Object.entries(r.saves)) { console.log(`${tier} ${s.padEnd(12)} ${n.padEnd(32)} saves ${v.slice(0, 3).join(' / ')} ms; ${v[3]} points change, by ${v[4]} at most`); if (n.startsWith('mirror behind') && v[3]) bad++ } }
+  if (bad) { console.log(`${bad} views in which the mirror behind walls was seen after all`); process.exitCode = 1 }
+} finally { fs.writeFileSync(file, JSON.stringify(all, null, 1)); await close() }

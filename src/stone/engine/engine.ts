@@ -1221,6 +1221,8 @@ export class Engine {
   private mirrored: unknown = null
   /** 0: nothing given up. 1: the mirror is drawn every third frame. 2: pools show the room's stored reflection. */
   strain = 0
+  /** Whether water behind walls goes without its mirror; look/high.mjs switches it. */
+  shy = true
   private slow = 0
   private turn = 0
   private mirrorM = new THREE.Matrix4()
@@ -1228,8 +1230,11 @@ export class Engine {
     const last = this.mirrored; this.mirrored = null
     if (!this.mirror || (this.strain > 1 && c === this.camera)) { for (const w of this.water) w.u.uMirrorOn.value = 0; return }
     const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse))
+    // a pool in a room that lies wholly behind walls is not drawn (veil), and needs no mirror: without this the Hall drew the whole museum once more for the moon pools beside it
+    const p = c.position, away = this.shy && c === this.camera && this.hiding() ? this.sight?.behind(p.x, p.y, p.z, HIDE) : undefined
     for (const w of this.water) {
       w.u.uMirrorOn.value = 0
+      if (w.home !== get().zone && away?.has(w.home)) continue
       if (w.small || !w.mesh.visible || !w.zones.includes(get().zone) || c.position.y < w.y + 0.05 || !fr.intersectsObject(w.mesh)) continue
       const d = c.position.distanceTo(w.mesh.position); if (d > (get().zone === 'rim' ? 30 : 75)) continue
       const m = this.mcam; m.copy(c, false); m.position.y = 2 * w.y - c.position.y

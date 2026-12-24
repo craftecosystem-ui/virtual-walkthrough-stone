@@ -21,11 +21,12 @@ export function places([a, b]: Box): number {
   const wing = (w: 'bazaar' | 'workshop', out0: number, out1: number, off: number, v0 = -1e9, v1 = 1e9) => { const p = [out0, out1].flatMap((o) => [-off, off].map((s) => inWing(w, o, s))), xs = p.map((q) => q[0]), zs = p.map((q) => q[1]); return meets(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), v0, v1) }
   /** The evening's beam through the Nave's window: a slanting round shaft from there on. */
   const beam = () => { const from = Math.max(x0, WINDOW.x + 1); if (from > x1) return false; const r = WINDOW.r + 1.3, at = (x: number, k: 1 | 2, w: number) => w - (NAVE_BEAM[k] * (WINDOW.x - x)) / NAVE_BEAM[0], y = [at(from, 1, WINDOW.y), at(x1, 1, WINDOW.y)], z = [at(from, 2, WINDOW.z), at(x1, 2, WINDOW.z)]; return meets(from, x1, Math.min(...z) - r, Math.max(...z) + r, Math.min(...y) - r, Math.max(...y) + r) }
+  const star = Math.SQRT2 * (MONO.moatOut + 2) // the damp round the moat is measured by the smaller of two squares, and so reaches farthest along the axes
   const tower = STAIRS.find((s) => s.id === 'tower')!, on: Record<keyof typeof PLACE, boolean> = {
     nave: meets(WINDOW.x + 1.5, NAVE.x1 + 3, NAVE.zc - NAVE.half - 2.6, NAVE.zc + NAVE.half + 2.6, -1e9, 14.5), beam: beam(),
     gallery: y0 < 19 && (ring(MARBLE.domeX, MARBLE.domeZ, MARBLE.domeR + 1.8) || (x0 < MARBLE.x0 + 14 && ring(C1[0], C1[1], MARBLE.r1 + 1.6, MARBLE.r0 - 1.6))),
     jali: ring(HALL.c[0]!, HALL.c[1]!, HALL.r + 0.4), reliefs: ring(C2[0], C2[1], FRIEZE.r1 + 0.7, FRIEZE.r0 - 0.7),
-    wet: meets(-FALL.half - 15, FALL.half + 15, FALL.z - 15, FALL.z + 37) || meets(-MONO.moatOut - 2, MONO.moatOut + 2, MONO.z - MONO.moatOut - 2, MONO.z + MONO.moatOut + 2, -1e9, 0.12) || ring(0, WELL.zc, WELL.half + 0.9) || meets(-14, 14, FALL_FOOT - 7.4, FALL_FOOT + 7.4, -0.6, 3),
+    wet: meets(-FALL.half - 15, FALL.half + 15, FALL.z - 15, FALL.z + 37) || meets(-star, star, MONO.z - star, MONO.z + star, -1e9, 0.12) || ring(0, WELL.zc, WELL.half + 0.9) || meets(-14.9, 14.9, FALL_FOOT - 7.4, FALL_FOOT + 7.4, -0.6, 3),
     market: wing('bazaar', SIDE.x0 - 1, SIDE.x1, 2.2), quarry: wing('workshop', SIDE.x0 - 0.7, 91, 10.5, -0.03, 0.01), rim: y1 > RIM.y + 0.35 && y0 < RIM.y + 1.2,
     star: ring(STAR.x, STAR.zc, STAR.r + 1), path: y0 < 12 && z1 > C1[1] + RING.r1 + 0.4, tower: y0 < tower.y1 && ring(tower.c[0]!, tower.c[1]!, tower.r! + 0.25),
   }
