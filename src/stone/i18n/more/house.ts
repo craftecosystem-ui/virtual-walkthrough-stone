@@ -10,6 +10,10 @@ export const house = {
   'language.choose': 'Choose a language',
   'language.draft': 'This translation is a draft. No fluent reader has gone through it yet.',
   'language.count': 'English and {n} languages of India',
+  // a newer museum has arrived while this one was open
+  'update.here': 'A new version of the museum is available.',
+  'update.now': 'Reload',
+  'update.later': 'Later',
   // why a photograph could not be made
   'photo.why.time': 'The graphics card ran out of time.',
   'photo.why.save': 'The browser could not save the picture.',

@@ -10,6 +10,8 @@ import ts from 'typescript'
 
 /** Not for visitors, or given to the translators in another way. */
 const OUT = [/^src\/stone\/i18n\//, /^src\/stone\/world\//, /^src\/stone\/engine\/film\.ts$/, /^src\/stone\/staff\//, /^src\/stone\/content\//, /^app\/(admin|api|media)\//, /^app\/landing\/words\.ts$/, /^src\/stone\/market\/rules\.ts$/]
+/** The older parts a visitor of this museum still meets. */
+const MORE = ['src/museum/pwa/ServiceWorkerRegistration.tsx', 'src/museum/pwa/UpdateToast.tsx']
 /** Waits for its final wording, and is given to the translators then. */
 const CARVING = /^The figures, stories and creepers on the walls/
 /** Words that stay, by file: names, and what only the workshop or a machine reads. */
@@ -31,7 +33,7 @@ const files = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((f) 
 
 export function loose(root) {
   const found = [], at = (p) => path.join(root, p)
-  for (const file of ['src/stone', 'app'].flatMap((d) => files(at(d).replaceAll('\\', '/'))).map((f) => path.relative(root, f).replaceAll('\\', '/'))) {
+  for (const file of [...['src/stone', 'app'].flatMap((d) => files(at(d).replaceAll('\\', '/'))).map((f) => path.relative(root, f).replaceAll('\\', '/')), ...MORE]) {
     if (OUT.some((r) => r.test(file))) continue
     const src = ts.createSourceFile(file, fs.readFileSync(at(file), 'utf8'), ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS), stays = STAYS[file] ?? []
     const tell = (node, text) => { const s = text.replace(/\s+/g, ' ').trim(); if (!stays.some((x) => (typeof x === 'string' ? x === s : x.test(s)))) found.push({ file, line: src.getLineAndCharacterOfPosition(node.getStart()).line + 1, text: s }) }

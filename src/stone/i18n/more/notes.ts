@@ -3,6 +3,7 @@ export const NOTES: Record<string, string> = {
   'site.name': 'the name of the museum: a mountain that has been carved. It also stands on the home page',
   'site.dc': 'words of a logo: the name DC Handicrafts stays, the rest is its motto',
   'site.iit': 'the short name of the Indian Institute of Technology Kharagpur, as your newspapers write it',
+  'update.now': 'a button: fetch the page again', 'update.later': 'a button: not now',
   'language.draft': 'said of the text the visitor is reading', 'photo.why.time': 'stands after: The photograph could not be made', 'photo.why.save': 'stands after: The photograph could not be made', 'photo.why.other': 'stands after: The photograph could not be made', 'city.kolkata': 'stands after the word near: near Kolkata',
   'wall.kicker': 'painted in capitals over the map in the first court: this is the wall with the map',
   'wall.title': 'painted heading of the map: a map of where things are made by hand',

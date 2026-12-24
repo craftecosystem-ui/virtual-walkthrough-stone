@@ -50,7 +50,7 @@ export interface TourStop {
   item?: { kind: SelectionKind; id: string }
   /** Seconds to linger before moving on (default TOUR.dwellSec). */
   dwellSec?: number
-  /** Optional Hindi / Bengali captions (else src/museum/i18n/tourText.ts, else English). */
+  /** Optional captions in other languages (else src/museum/i18n/tourText.ts, else English). */
   i18n?: ContentI18n<'place' | 'title' | 'text'>
   /**
    * Optional recorded audio-guide narration per language (e.g. { en: '/audio/tour/en/atrium.mp3' }).
