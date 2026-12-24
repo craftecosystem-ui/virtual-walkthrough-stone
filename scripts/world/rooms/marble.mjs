@@ -25,6 +25,8 @@ const CROWN = worn([[0, -0.012], [0.03, 0.05], [0.09, 0.05], [0.11, 0.03], [0.41
 
 /** A pot with irises growing from it, in a frame: the dado of the palaces. */
 function iris(f, x, y, w, k, d = 0, far = false) { const h = w * 2.32; f.field(x - w / 2, y, x + w / 2, y + h, { d: d + 0.016, step: far ? 0.14 : 0.075, cut: { sheet: 22, u0: k % 2, u1: 1 - (k % 2), deep: far ? 0.8 : 1 } }); f.sweep(box(x - w / 2, y, x + w / 2, y + h).reverse(), worn([[0, -0.0], [0, 0.034], [0.02, 0.046], [0.05, 0.046], [0.07, -0.012]], 0.006), { closed: true, d }); return h }
+/** One of six plants of sheet 42 in a fine frame, as they stand along the walls of the Taj: shallow, white on white. w: its breadth. */
+function plant(f, x, y, w, k, d = 0) { const h = (w * 1.43) / 0.95, col = k % 3, row = Math.floor(k / 3) % 2, turned = Math.floor(k / 6) % 2, u = [col / 3 + 0.004, (col + 1) / 3 - 0.004]; if (turned) u.reverse(); f.field(x - w / 2, y, x + w / 2, y + h, { d: d + 0.012, step: 0.075, cut: { sheet: 42, u0: u[0], u1: u[1], v0: row / 2 + 0.003, v1: row / 2 + 0.497, deep: 1 } }); f.sweep(box(x - w / 2, y, x + w / 2, y + h).reverse(), worn([[0, -0.0], [0, 0.022], [0.012, 0.031], [0.03, 0.031], [0.036, 0.022], [0.052, 0.018], [0.06, -0.012]], 0.004), { closed: true, d }) }
 /** Whether a place lies under an arch, or so near it that a hole there would show. */
 const under = (arch, near) => (a, b) => { for (let i = 1; i < arch.length; i++) { const [p, q] = [arch[i - 1], arch[i]]; if (a >= p[0] && a < q[0]) return b < Math.max(p[1], q[1]) + near } return a > arch[0][0] - near && a < arch.at(-1)[0] + near && b < arch[1][1] }
 /** The sill of a recess: the stone one sees at its foot. */
@@ -52,7 +54,7 @@ const bent = (c, r, way) => new Face(c, (a, b, d) => { const [x, z] = pol(r - wa
 
 /* ------------------------------------------------------------------ one bay: a niche of its own kind behind each work, and what stands above it */
 const TOP = 7.15
-function bay(f, x, w, k, { tall = 5.75, slab = 1.15 } = {}) {
+function bay(f, x, w, k, { tall = 5.75, slab = 1.15, grows = -1 /* which plant stands in its field; -1: none, a work stands before it */ } = {}) {
   const kind = k % 3, deep = 0.3, hw = Math.min(1.42, w / 2 - 0.5), y0 = 0.34, q = [x - hw, y0, x + hw, y0 + tall], a = x - w / 2, b = x + w / 2, high = [x - hw - 0.1, TOP + 0.42, x + hw + 0.1, 9.0]
   const m = 0.284, t = Math.max(0.042, Math.min(0.0735, w / 2 - hw - 0.175 - m)), over_ = [x - hw + 0.06, y0 + tall + 0.5, x + hw - 0.06, y0 + tall + 0.82] // how far off the chain runs and how broad it is, and the flowers over the bay
   f.slabs(a, 0, b, 9.3, { holes: [q, high, over_, [q[0] - m - t, y0 + 0.02, q[0] - m, q[3] + m + t], [q[2] + m, y0 + 0.02, q[2] + m + t, q[3] + m + t], [q[0] - m, q[3] + m, q[2] + m, q[3] + m + t]], seed: k * 7, w: slab }); f.sweep([[a, 0], [b, 0]], PLINTH)
@@ -68,7 +70,7 @@ function bay(f, x, w, k, { tall = 5.75, slab = 1.15 } = {}) {
   const g = new Face(f.c, (p, r, d) => f.S(p, r, d - deep), { mat: marble, step: 1.1 })
   if (kind === 2) { // a screen in the upper part, on a sill over three flowers
     const s = y0 + 2.45, n = 3, W = (2 * hw - 0.2) / n; for (let i = 0; i < n; i++) iris(g, q[0] + 0.1 + W * (i + 0.5), y0 + 0.2, Math.min(0.86, W - 0.14), k + i); g.sweep([[q[0], s], [q[2], s]], worn([[-0.1, -0.012], [-0.07, 0.05], [0, 0.09], [0.05, 0.09], [0.08, -0.012]], 0.01)); const arch2 = foiled({ x, w: 2 * hw - 0.22, y0: s + 0.12, spring: q[3] - 1.35, rise: 1.2, foils: 7, deep: 0.08, fine: 5 }); g.spandrel(arch2, q[0], q[2], q[3], { d: 0.12, spray: [hw, 1.6 * (hw / 1.42)] }); for (const e of SIDES) g.field(e < 0 ? q[0] : x + hw - 0.11, s + 0.05, e < 0 ? x - hw + 0.11 : q[2], s + 0.12, { d: 0.12 }); g.sweep(arch2, worn([[0, -0.0], [0, 0.11], [0.018, 0.15], [0.05, 0.15], [0.07, 0.115]], 0.008)); g.lattice(q[0] + 0.1, s + 0.08, q[2] - 0.1, q[3] - 0.08, { d: 0.055, thick: 0.05, pitch: 0.36, bar: 0.05, khatam: k % 2 === 0, inside: under(arch2, 0.3) })
-  } else for (const s of SIDES) iris(g, x + s * (hw - 0.6), y0 + 0.14, 0.62, k + (s > 0 ? 1 : 0))
+  } else { for (const s of SIDES) iris(g, x + s * (hw - 0.6), y0 + 0.14, 0.62, k + (s > 0 ? 1 : 0)); if (grows >= 0) plant(g, x, rail + 0.26, Math.min(1.05, 2 * hw - 1.3), grows) }
   over(f, a, b, high, k, slab)
   border(f, [[over_[0], over_[1]], [over_[2], over_[1]]], 'flowers', { step: slab * 0.67, wide: 0.32, shift: k * 0.34 })
   // a chain of lozenges and small flowers let in round the bay, as the inlayers of Agra draw it
@@ -170,12 +172,14 @@ function rotunda(c) {
   const f = new Face(c, (a, b, d) => { const t = a / R; return [D[0] + (R - d) * Math.sin(t), b, D[1] + (R - d) * Math.cos(t)] }, { mat: marble, step: 0.6 }), t = GATE.hit.map(turnOf), g0 = t[0], g1 = t[0] + wrap(t[1] - t[0]), [lo, hi] = g0 < g1 ? [g0, g1] : [g1, g0], from = hi * R, to = (lo + 2 * Math.PI) * R, wide = 4.3
   // as many bays as fit on either side of the way out to the court of the moon
   const door = sidesOf(MOON, 'a', D, R).map((p) => { let a = turnOf(p); while (a < hi) a += 2 * Math.PI; return a * R }).sort((p, q) => p - q), m = (door[0] + door[1]) / 2, at = [from]; for (const [p, q] of [[from, m - wide / 2], [m + wide / 2, to]]) { const n = Math.max(1, Math.round((q - p) / 3.75)); if (p !== from) at.push(p); for (let i = 1; i <= n; i++) at.push(p + ((q - p) * i) / n) }
-  at.slice(1).forEach((b, k) => { const a = at[k]; if (a < m && b > m) doorBay(f, a, b, door[0], door[1], MOON.h, k, 0.6); else roundBay(f, (a + b) / 2, b - a, k); if (k) column(f, a, 0.02, TOP + 0.03, 0.2) })
+  const plants = { n: 0 }; at.slice(1).forEach((b, k) => { const a = at[k]; if (a < m && b > m) doorBay(f, a, b, door[0], door[1], MOON.h, k, 0.6); else roundBay(f, (a + b) / 2, b - a, k, plants); if (k) column(f, a, 0.02, TOP + 0.03, 0.2) })
   f.slabs(lo * R, gate.h, hi * R, 9.3, { seed: 40, w: 0.6 }); f.sweep(arcs(from - (hi - lo) * R, from, gate, 14), worn([[0, -0.012], [0, 0.03], [0.02, 0.06], [0.05, 0.06], [0.065, 0.02], [0.24, 0.02], [0.255, 0.05], [0.28, -0.012]], 0.01), { cut: { band: 'arabesque', from: 0.07, to: 0.235 }, step: 0.6 })
   crown(f, from, from + 2 * Math.PI * R)
 }
 const arcs = (a, b, g) => [[a, 0], [a, g.h], [b, g.h], [b, 0]]
-function roundBay(f, x, w, k) { bay(f, x, w, k % 2 ? (k % 4 === 1 ? 2 : 0) : 1, { slab: 0.6 }) }
+function roundBay(f, x, w, k, plants) {
+  const kind = k % 2 ? (k % 4 === 1 ? 2 : 0) : 1, p = f.S(x, 0, 1.1), behind = P.SLOTS.some((s) => s.zone === 'marble' && Math.hypot(s.x - p[0], s.z - p[2]) < 1.25); bay(f, x, w, kind, { slab: 0.6, grows: kind === 2 || behind ? -1 : plants.n++ })
+}
 
 /** The dome stands clear of the line the plan asks for; six rows of leaves hang in from it, their points free, each row over the next one down. */
 function dome(c) {
