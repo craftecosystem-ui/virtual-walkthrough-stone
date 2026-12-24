@@ -830,7 +830,9 @@ jobs:
       - run: npm ci && mkdir -p out
       - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
         run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && cp -R ../baked/. public/world/
-      - run: npx tsx scripts/look/full.mjs out/full-${{ matrix.tier }}.json ${{ matrix.tier }} 25
+      - run: npx tsx scripts/look/full.mjs out/anew-${{ matrix.tier }}.json ${{ matrix.tier }} 25 60 anew
+      - if: always()
+        run: npx tsx scripts/look/full.mjs out/full-${{ matrix.tier }}.json ${{ matrix.tier }} 25
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'filled-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 7 }
