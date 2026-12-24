@@ -6,8 +6,9 @@ import { placed, PLACES, plainOnes, shapeOf } from '../../scripts/world/stones.m
 
 test('every room of the plan has its place in the bake', () => {
   for (const r of P.LAYOUT.rooms) assert.ok(PLACES.includes(r.zone) || r.zone === 'rim', `${r.id} in ${r.zone}`)
-  assert.ok([...plainOnes()].every((z: string) => PLACES.includes(z)))
 })
+// a change of the plan takes a room's carving away without a word, and its picture shows bare stone: look at the carving, then `npx tsx scripts/world/stones.mjs --carved <room>`
+test('every room is built from its carving, none from the plan alone', () => { assert.deepEqual([...plainOnes()], []) })
 test('a carving goes with its room when that is moved, and is given up when its outline changes', () => {
   const L = P.LAYOUT, hall = L.rooms.find((r) => r.zone === 'hall')!, was = shapeOf('hall')
   const shift = <T extends object>(o: T): T => JSON.parse(JSON.stringify(o)) as T
