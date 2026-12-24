@@ -66,7 +66,7 @@ test('everything with a place of its own is on a floor of its own room, at the h
   for (const s of P.STATIONS) is(s.id, s.zone, s.x, s.z, s.y); for (const s of P.SLOTS) is(s.id, s.zone, s.x, s.z, s.y, P.SHARED[0].ids.includes(s.id) ? P.FRIEZE_SILL.y + 0.01 : 1.2) // three lie on a sill in the wall
   const room = { arrival: '', pigeons: 'court', nave: 'nave', fall: 'stepwell', dive: 'stepwell', colossus: 'colossus', rim: 'rim' }; for (const m of MOMENTS) if (m.at) is(m.id, room[m.id], m.at[0], m.at[1], m.at[4])
   for (const m of MARKS) if (!m.wet) assert.ok(P.walkable(m.at[0], m.at[2], m.at[1] - 1.35), m.id)
-  for (const l of P.LAMPS) assert.ok(P.lampsIn(P.zoneUnder(l.p[0], l.p[2], l.p[1])).includes(l)); assert.equal(P.ZONES.reduce((n, z) => n + P.lampsIn(z.id).length, 0), P.LAMPS.length)
+  for (const l of P.LAMPS) assert.ok(P.lampsIn(l.room ?? P.zoneUnder(l.p[0], l.p[2], l.p[1])).includes(l)); assert.equal(P.ZONES.reduce((n, z) => n + P.lampsIn(z.id).length, 0), P.LAMPS.length)
   assert.deepEqual(bad, [])
 })
 

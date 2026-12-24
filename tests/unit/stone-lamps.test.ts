@@ -15,9 +15,9 @@ test('grey stone under a work’s lamp looks grey, whatever white balance the ro
   const c = lampColour([0.87, 1, 1.3]); assert.ok(Math.abs(0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] - 1) < 1e-9)
 })
 
-test('the turning stairs round the court and the one to the ledge have a lamp every half turn, in a niche that fits, and daylight where only a wall parts them from the court', () => {
+test('all turning stairs, the hidden one in the tower too, have a lamp every half turn, in a niche that fits, and daylight where only a wall parts them from the court', () => {
   const bad: string[] = [], off = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180)
-  for (const s of P.STAIRS.filter((q) => q.id !== 'tower')) {
+  for (const s of P.STAIRS) {
     const t = turning(s), q = P.course(s), niches = P.NICHES.filter((n) => n.stair === s.id), slits = P.SLITS.filter((n) => n.stair === s.id), bowls = P.LAMPS.filter((l) => l.reach && Math.hypot(l.p[0] - s.c[0], l.p[2] - s.c[1]) < s.r)
     assert.equal(bowls.length, niches.length); assert.ok(niches.length >= 5, s.id); if (s.a === 'ring') assert.ok(slits.length >= 2, s.id)
     for (const n of [...niches, ...slits]) {

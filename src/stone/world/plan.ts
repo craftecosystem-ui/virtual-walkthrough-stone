@@ -198,7 +198,7 @@ export const SUN_GOLD = sunDir(270, 19.1)
 const high = ([x, z]: Pt, y: number): Vec3 => [x, y, z]
 /** Between the works and the doors of the Ambulatory. */
 const RING_LAMPS = [20.5, 46, 73, 97, 118, 163, 197, 222.5, 247.5, 260, 292, 312, 339]
-export interface Lamp { p: Vec3; power: number; /** standing lamp, or a hanging ring of flames */ hang?: number; /** a bowl on an arm: where the arm goes into the wall */ wall?: Pt; /** a small bowl standing on a ledge: how high the ledge is */ ledge?: number; /** its light ends there, metres: for the many small bowls of the turning stairs. `wall` is then where the bowl stands, its flame at the lip */ reach?: number }
+export interface Lamp { p: Vec3; power: number; /** standing lamp, or a hanging ring of flames */ hang?: number; /** a bowl on an arm: where the arm goes into the wall */ wall?: Pt; /** a small bowl standing on a ledge: how high the ledge is */ ledge?: number; /** its light ends there, metres: for the many small bowls of the turning stairs. `wall` is then where the bowl stands, its flame at the lip */ reach?: number; /** whose lamp it is, where the height would say another room: the hidden stair goes up past the floor of the Upper Walk and is the Sanctum's to its head */ room?: ZoneId }
 /** Lamps on the walls of the two side rooms, a hand's breadth beside what is carved there, so that the light grazes it: [out, to the left, height, the wall's direction from there]. */
 type Bracket = [number, number, number, 'end'?]
 const BRACKETS: Record<'workshop' | 'bazaar', Bracket[]> = {
@@ -485,14 +485,14 @@ export const STAIRS: Stair[] = [
 /** The wall round a turning stair is laid in courses, each cut in four: how high such a quarter is. What is cut into the wall begins and ends on them, and on a multiple of 7.5 degrees, so that no stone has to be broken for it. */
 export const COURSE = 7.5
 export const course = (s: Stair) => { const tall = s.y1 - s.y0 + 2.35; return tall / Math.ceil(tall / 1.2) / 4 }
-/** Niches for an oil bowl in the outer wall of the six stairs round the court and of the one to the ledge over the Descent, breast high, one about every half turn and none straight over the one before the last. `az`: seen from the stair's middle; two columns wide. */
+/** Niches for an oil bowl in the outer wall of the six stairs round the court of the one to the ledge over the Descent and of the hidden one in the tower, breast high, one about every half turn and none straight over the one before the last; in the tower a little closer, so that one burns by either door. `az`: seen from the stair's middle; two columns wide. */
 export interface Hollow { stair: string; az: number; y0: number; y1: number }
-export const NICHES: Hollow[] = STAIRS.filter((s) => s.id !== 'tower').flatMap((s) => {
-  const t = turning(s), q = course(s), l: Hollow[] = [], top = s.b === 'rim' ? s.y1 - 3.5 : Infinity // from there up daylight comes down the steps
-  for (let u = 90; u < t.sweep - 60 && t.y(u) < top; u += 172.5) { const up = (t.y(u) - s.y0 + 1.17) / q, k = s.id === 'ledge' ? Math.ceil(up + 0.1) /* clear of the rail in its wall */ : Math.round(up); l.push({ stair: s.id, az: (((Math.round((s.foot + t.dir * u) / COURSE) * COURSE) % 360) + 360) % 360, y0: s.y0 + k * q, y1: s.y0 + (k + 2) * q }) }
+export const NICHES: Hollow[] = [...STAIRS.filter((s) => s.id !== 'tower'), ...STAIRS.filter((s) => s.id === 'tower')].flatMap((s) => {
+  const [from, on] = s.id === 'tower' ? [75, 150] : [90, 172.5], t = turning(s), q = course(s), l: Hollow[] = [], top = s.b === 'rim' ? s.y1 - 3.5 : Infinity // from there up daylight comes down the steps
+  for (let u = from; u < t.sweep - 60 && t.y(u) < top; u += on) { const up = (t.y(u) - s.y0 + 1.17) / q, k = s.id === 'ledge' || s.id === 'tower' ? Math.ceil(up + 0.1) /* clear of the rail in its wall */ : Math.round(up); l.push({ stair: s.id, az: (((Math.round((s.foot + t.dir * u) / COURSE) * COURSE) % 360) + 360) % 360, y0: s.y0 + k * q, y1: s.y0 + (k + 2) * q }) }
   return l
 })
-for (const n of NICHES) { const s = STAIRS.find((q) => q.id === n.stair)!, l: Lamp = { p: high(polar(s.c, s.r - 0.02, n.az), n.y0 + 0.135), power: 2, wall: polar(s.c, s.r + 0.08, n.az), ledge: n.y0 + 0.004, reach: 6 }; LAMPS.push(l); flame(l) }
+for (const n of NICHES) { const s = STAIRS.find((q) => q.id === n.stair)!, l: Lamp = { p: high(polar(s.c, s.r - 0.02, n.az), n.y0 + 0.135), power: 2, wall: polar(s.c, s.r + 0.08, n.az), ledge: n.y0 + 0.004, reach: 6, ...(s.id === 'tower' ? { room: s.a as ZoneId } : {}) }; LAMPS.push(l); flame(l) }
 /** Slits through the wall between a stair and the court, where only a metre and a half of rock stands between them: wide on the steps, a hand wide outside, in the plain courses between what is carved there. `at`: the middle of its mouth on the court's wall, `along` that wall, `out` its mouth's foot and head. None through the walls that carry the map and the partners' slab. */
 export interface Slit extends Hollow { at: Pt; along: Pt; out: readonly [number, number] }
 export const SLIT = 0.16
@@ -608,7 +608,7 @@ export const { walkable, groundY, zoneAt, zoneUnder, parted, floorsAt } = MUSEUM
 /** The same without a height, for the one floor the plan means there. Who may ask is written down in tests/unit/stone-heights.test.ts. */
 export const MEANT = MUSEUM.meant
 /** The lamps that hang or stand in a room. */
-export const lampsIn = (zone: ZoneId) => LAMPS.filter((l) => zoneUnder(l.p[0], l.p[2], l.p[1]) === zone)
+export const lampsIn = (zone: ZoneId) => LAMPS.filter((l) => (l.room ?? zoneUnder(l.p[0], l.p[2], l.p[1])) === zone)
 /** What the rooms take up together, and the heights of the floors above the ground: how far the robots look, and where they climb. */
 /** The way down each crossing stair, for whoever looks for a way: from the terrace over the lip on to the landing, and to a stride beyond the last step. Without the two beside the dive's lane, whose landings are too small to be sent to. */
 export const FLIGHTS: { x: number; y: number; z: number }[][] = CROSSINGS.flatMap((c) => {
