@@ -260,6 +260,8 @@ export class Visitor {
     if (act && this.mouse && !this.drag) this.point(aimAt(this.e, this.mouse)); else if (this.aim) this.point(null)
     this.marks?.update(dt)
   }
+  /** While the doors are still shut, and during the film: the helper learns the floor where one will stand, so that the first click finds it ready. */
+  expect() { const [x, z, , , y] = arrival('cleft'); this.router?.at({ x, y, z }) }
   /** The body's news, on its way to the ears, the water and the page. */
   attach(b: Body) {
     this.body = b; this.router?.stop(); this.router = new Router(b.c); this.marks ??= new FloorMarks(this.e); b.surface = (x, y, z) => { const s = surfaceAt(x, y, z); return this.wetFeet > 0 && s !== 'earth' && s !== 'grit' ? 'wet' : s }

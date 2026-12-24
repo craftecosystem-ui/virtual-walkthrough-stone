@@ -11,7 +11,7 @@ export type Said = { k: 'up' } | { k: 'ready' } | { k: 'lost'; why: string } | {
 /** Milliseconds between two looks at the post, and the rest after each while only learning: a good third of a thread, no more. */
 const SPELL = 8, REST = 12
 const me = self as unknown as { postMessage(m: Said): void; onmessage: ((e: MessageEvent<Asked>) => void) | null }
-let way: Way | null = null, posts: Post[] = [], learn: Generator<void, void> | null = null, going = false, resting: ReturnType<typeof setTimeout> | undefined
+let way: Way | null = null, posts: Post[] = [], learn: Generator<void, void> | null = null, going = false, resting: ReturnType<typeof setTimeout> | undefined, here: Spot | null = null
 const jobs: { id: number; run: () => Generator<Spot[] | void, Route | null>; s?: Generator<Spot[] | void, Route | null> }[] = []
 
 function spell() {
@@ -28,10 +28,10 @@ function on(ms = 0) { if (!way || (!jobs.length && !learn) || (going && !resting
 
 me.onmessage = async ({ data: m }) => {
   if (m.k === 'open') { try { const r = await fetch(m.url); if (!r.ok) throw new Error(String(r.status)); const c = await openCollider(await r.arrayBuffer()); c.posts = posts; way = new Way(c); me.postMessage({ k: 'ready' }) } catch (e) { me.postMessage({ k: 'lost', why: String(e) }) } }
-  else if (m.k === 'posts') { posts = m.posts; if (way) way.stone.posts = posts }
+  else if (m.k === 'posts') { posts = m.posts; if (way) { way.stone.posts = posts; if (here) learn = way.learn(here) /* what was learned was the floor between the old ones */ } }
   else if (m.k === 'ask') { const { id, from, to } = m; jobs.push({ id, run: () => way!.search(from, to) }) }
   else if (m.k === 'drop') { const n = jobs.findIndex((j) => j.id === m.id); if (n >= 0) jobs.splice(n, 1) }
-  else if (way) learn = way.learn(m.at)
+  else if (way) learn = way.learn((here = m.at))
   on()
 }
 // what was said before this file had loaded would have been said to nobody

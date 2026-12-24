@@ -32,18 +32,15 @@ export class Router {
   private n = 0
   private posts: unknown = null
   private last: Spot | null = null
-  /** A helper that cannot load says nothing at all. */
-  private late: ReturnType<typeof setTimeout> | undefined
   constructor(private c: Collider, url = '/world/touch.bin') {
     this.near = new Way(c); if (typeof Worker === 'undefined') return
     try {
       const w = (this.w = new Worker(new URL('./router.worker.ts', import.meta.url), { type: 'module' })); w.onerror = (e) => this.stop(e.message || 'it did not start')
       w.onmessage = ({ data: m }: MessageEvent<Said>) => {
-        if (m.k === 'up') { clearTimeout(this.late); return this.say({ k: 'open', url: new URL(url, location.href).href }) }
+        if (m.k === 'up') return this.say({ k: 'open', url: new URL(url, location.href).href }) // on a slow machine this may take a minute: till then the ways are looked for here
         if (m.k === 'ready') { this.there = true; return } if (m.k === 'lost') return this.stop(m.why)
         const q = this.quests.get(m.id); if (!q) return; if (m.k === 'head') { if (m.head.length > q.head.length) q.head = m.head } else { q.way = m.way; this.quests.delete(m.id) }
       }
-      this.late = setTimeout(() => this.stop('nothing was heard of it'), 30000)
     } catch (e) { this.stop(String(e)) }
   }
   private say(m: Asked) { this.w?.postMessage(m) }
@@ -56,5 +53,5 @@ export class Router {
   /** Where the visitor is, now and then: the helper learns the floor from there on. */
   at(p: Spot) { if (!this.there) return; this.tell(); if (this.last && Math.hypot(p.x - this.last.x, p.z - this.last.z) + 3 * Math.abs(p.y - this.last.y) < ON) return; this.last = { ...p }; this.say({ k: 'learn', at: this.last }) }
   /** Whoever was waiting for the helper is served here. */
-  stop(why = '') { if (why) console.warn('[stone] no helper for the ways, they are looked for here:', why); this.there = false; clearTimeout(this.late); this.w?.terminate(); this.w = null; this.quests.clear() }
+  stop(why = '') { if (why) console.warn('[stone] no helper for the ways, they are looked for here:', why); this.there = false; this.w?.terminate(); this.w = null; this.quests.clear() }
 }
