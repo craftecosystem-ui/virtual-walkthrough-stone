@@ -493,6 +493,8 @@ export const NICHES: Hollow[] = [...STAIRS.filter((s) => s.id !== 'tower'), ...S
   return l
 })
 for (const n of NICHES) { const s = STAIRS.find((q) => q.id === n.stair)!, l: Lamp = { p: high(polar(s.c, s.r - 0.02, n.az), n.y0 + 0.135), power: 2, wall: polar(s.c, s.r + 0.08, n.az), ledge: n.y0 + 0.004, reach: 6, ...(s.id === 'tower' ? { room: s.a as ZoneId } : {}) }; LAMPS.push(l); flame(l) }
+// the lamp of the Ambulatory across from the one at 222.5: without it thirty metres of the gallery lay in the dark. At the end, for others are known by their number
+{ const l: Lamp = { p: high(on1(RING.r1 - 0.8, 137.5), 3.2), power: 16 }; LAMPS.push(l); flame(l) }
 /** Slits through the wall between a stair and the court, where only a metre and a half of rock stands between them: wide on the steps, a hand wide outside, in the plain courses between what is carved there. `at`: the middle of its mouth on the court's wall, `along` that wall, `out` its mouth's foot and head. None through the walls that carry the map and the partners' slab. */
 export interface Slit extends Hollow { at: Pt; along: Pt; out: readonly [number, number] }
 export const SLIT = 0.16
