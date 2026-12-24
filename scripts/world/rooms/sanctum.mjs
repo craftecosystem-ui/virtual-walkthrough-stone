@@ -36,7 +36,7 @@ export function carve(Z) {
   /* ---- the way out, seen from within */
   frame(c, south, A, W, T, 2, 42); for (const s of [-1, 1]) field(c, south, A + s * 2.3, 1.9, 0.62, 2.4, 27, { part: s < 0 ? [0, 0.97, 0.553, 0.03] : [0.447, 0.97, 1, 0.03], mat })
   for (const [i, f] of [north, east, south, west].entries()) { for (const s of [-1, 1]) pilaster(c, f, A + s * (A - 0.5), 0, 5.34, 0.44, 0.16, { kind: 2, seed: 240 + i * 2 + s, mat }); f.wall(c, 0, 5.4, mat, { step: 2, head: 6.4 }) }
-  ceiling(c); passage(c); lamp(c, P.LAMPS[0])
+  ceiling(c); passage(c); lamp(c, P.LAMPS[0]); lamp(c, P.LAMPS[1])
 }
 /** Jamb within jamb round a door, creepers on them, and a lintel over it. Low enough that a board beside the door hangs before it. */
 function frame(c, f, q, half, h, n, seed) {

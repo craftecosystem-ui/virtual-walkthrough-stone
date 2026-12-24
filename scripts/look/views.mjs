@@ -39,7 +39,7 @@ fs.mkdirSync(out, { recursive: true })
 for (const [tier, scale] of [['medium', 1], ['high', 1]].filter(([t]) => !TIER || t === TIER)) {
   const { page, close } = await open(tier)
   try {
-    await page.setViewport({ width: 1536, height: 864, deviceScaleFactor: 1.25 })
+    await page.setViewport(process.env.WIDE ? { width: 1280, height: 720, deviceScaleFactor: 2 } : { width: 1536, height: 864, deviceScaleFactor: 1.25 }) // WIDE: 2560 across, for the home page
     for (const [name, [eye, look, hour, air]] of Object.entries(VIEWS).filter(([k]) => !process.env.ONLY || process.env.ONLY.split(',').includes(k))) { await page.evaluate((s) => { S.e.scale = s; S.e.resize() }, scale); fs.writeFileSync(path.join(out, `${name}-${tier}.jpg`), jpeg(await stand(page, hour, eye, look, air))); console.log(name, tier) }
   } finally { await close() }
 }

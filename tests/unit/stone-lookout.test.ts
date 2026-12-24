@@ -7,6 +7,7 @@ import * as P from '../../src/stone/world/plan'
 import { Chunk } from '../../scripts/world/kit/chunk.mjs'
 
 test('who arrives on the Rim sees the whole tower, from its foot to its top: no post, sill or rail of the look-out before it', async () => {
+  (globalThis as { BARE_STONE?: boolean }).BARE_STONE = true // its outlines are enough, without the scans' reliefs
   // @ts-expect-error a script without types
   const { carve } = (await import('../../scripts/world/rooms/rim.mjs')) as { carve: (Z: object) => void }
   const c = new Chunk('terrain') as { p: number[]; i: number[] }; carve({ terrain: c })

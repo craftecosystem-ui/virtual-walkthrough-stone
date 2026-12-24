@@ -57,9 +57,16 @@ function lookout(c) {
   // low enough that one looks over it down into the court. The Rim's stone lies in the open and wears no sheets of relief (its chunk has no map): what is carved here must stand out of the stone itself
   const under = [[-0.35, y - 8], [-0.35, y - 1.75], [-0.2, y - 1.62], [-0.2, y - 1.25], ...round(-0.14, y - 1.05, 0.13, -80, 80, 4), [0.03, y - 0.72], [0.06, y - 0.6], [0.06, y - 0.4], [0, y - 0.36], [0, y + 0.02], [0.05, y + 0.05], [0.05, y + 0.1]], leaf = { name: 'creeper', y0: y - 0.34, y1: y + 0.0 }
   const fine = (line, w, a, b, step) => finer(worn(line, w, a > y ? 2 : 1), a, b, step), O = open(pts, true), I = open(inner, false), sides = (w, line, q) => { for (const [from, to] of [[0, w.legs[1].s], [w.legs[4].s, w.long]]) run(c, w, line, { ...q, from, to }) }, prow = (w, line, q) => run(c, w, line, { ...q, from: w.legs[1].s, to: w.legs[4].s, ends: false })
-  // the two long sides: a wall of creepers
-  sides(O, finer(fine([...under, [0.05, y + 0.12], [0, y + 0.15], [0, y + 0.61], [0.05, y + 0.65], [0.07, y + 0.75], [0, y + 0.81], [-0.12, y + 0.82]], 0.018, y - 0.33, y - 0.01, 0.06), y + 0.17, y + 0.59, 0.06), { ...o, step: 0.12, seed: 91, thin: 0.004, band: [leaf, { name: 'scroll-a', y0: y + 0.16, y1: y + 0.6 }] })
-  sides(I, finer(fine([[0.04, y - 0.05], [0.04, y + 0.08], [0, y + 0.12], [0, y + 0.61], [0.035, y + 0.64], [0.05, y + 0.66], [0.05, y + 0.76], [-0.02, y + 0.81], [-0.12, y + 0.822]], 0.016, y + 0.14, y + 0.59, 0.03), y + 0.665, y + 0.755, 0.03), { ...o, step: 0.035, seed: 92, thin: 0.003, band: [{ name: 'scroll-b', y0: y + 0.13, y1: y + 0.6, raise: 1.5 }, { name: 'creeper', y0: y + 0.662, y1: y + 0.758 }] })
+  // the two long sides: a wall in framed fields, an open lotus in each
+  sides(O, fine([...under, [0.05, y + 0.12], [0, y + 0.15], [0, y + 0.61], [0.05, y + 0.65], [0.07, y + 0.75], [0, y + 0.81], [-0.15, y + 0.82]], 0.018, y - 0.33, y - 0.01, 0.1), { ...o, step: 0.3, seed: 91 })
+  sides(I, worn([[0.04, y - 0.05], [0.04, y + 0.07], [0.028, y + 0.085], [0, y + 0.1], [0, y + 0.62], [0.022, y + 0.632], [0.03, y + 0.65], [0.055, y + 0.668], [0.055, y + 0.74], [0.03, y + 0.775], [-0.02, y + 0.81], [-0.15, y + 0.822]], 0.012, 2), { ...o, step: 0.12, rough: 0.006, seed: 92 })
+  for (const [w, out] of [[I, false], [O, true]]) for (const g of [w.legs[0], w.legs[4]]) {
+    const f = { at: (q, h, d) => w.at(g, q, d, h), round: (a, b, d, back = -0.1) => new Way([[a, back], [a, d], [b, d], [b, back]].map(([t, e]) => { const p = w.at(g, t, e, 0); return [p[0], p[2]] })) }
+    const a = 0.27, n = 4, wide = (g.l - 2 * a) / n; for (let k = 0; k < n; k++) { const q = a + (k + 0.5) * wide, h = wide / 2 - 0.045, e = 0.026, bar = (q0, q1, y0, y1) => { const P4 = [[q0, y0], [q1, y0], [q1, y1], [q0, y1]], u = [(q0 + q1) / 2, (y0 + y1) / 2], top = P4.map(([t, v]) => f.at(t + Math.sign(u[0] - t) * 0.007, v + Math.sign(u[1] - v) * 0.007, e)), low = P4.map(([t, v]) => f.at(t, v, -0.01)); quadOut(c, top, g.F); for (let i = 0; i < 4; i++) quadOut(c, [low[i], low[(i + 1) % 4], top[(i + 1) % 4], top[i]], g.F, f.at(...u, -0.01)) }
+      for (const s of [-1, 1]) bar(q + s * h - 0.018, q + s * h + 0.018, y + 0.135, y + 0.585); for (const v of [y + 0.135, y + 0.549]) bar(q - h + 0.018, q + h - 0.018, v, v + 0.036)
+      if (!out) { medal(c, { at: (u, v, d) => f.at(2 * q - u, v, d * 0.42) }, q, y + 0.36, 0.148, k + (g.s > 1 ? 5 : 1)); for (const s of [-1, 1]) for (const t of [-1, 1]) bead(c, f, q + s * (h - 0.07), y + 0.36 + t * 0.152, 0.024) }
+    }
+  }
   // the three bays of the prow: a sill, turned balusters and a rail, so that one sees the court between them and the tower down to its foot
   prow(O, fine([...under.slice(0, -2), [0.03, y + 0.04], [0.02, y + 0.07], [-0.13, y + 0.075]], 0.016, y - 0.33, y - 0.01, 0.06), { ...o, step: 0.12, seed: 91, thin: 0.004, band: leaf }); prow(I, worn([[0.04, y - 0.05], [0.04, y + 0.045], [0.02, y + 0.07], [-0.13, y + 0.077]], 0.014, 2), { ...o, step: 0.12, rough: 0.006, seed: 93 })
   // the rail is slim: a broad one would lie just before the tower's lower half
@@ -71,12 +78,19 @@ function lookout(c) {
   for (const [i, [a0, b0]] of pts.entries()) { // the posts
     const [u, v] = inner[i], m = [(a0 + u) / 2, (b0 + v) / 2 - (i === 0 || i === 5 ? 0.09 : 0)], r = 0.17, sq = [[-r, -r], [r, -r], [r, r], [-r, r]].map(([p, q]) => [m[0] + p, m[1] + q]), w = new Way(sq, true), way = w.legs[0].F[0] * (w.legs[0].a[0] - m[0]) + w.legs[0].F[1] * (w.legs[0].a[1] - m[1]) > 0 ? w : new Way([...sq].reverse(), true)
     run(c, way, worn([[0, y - 0.4], [0, y + 0.8], [0.02, y + 0.82], [0.045, y + 0.85], [0.045, y + 0.89], [0, y + 0.92], [-0.05, y + 0.93], [-0.16, y + 0.935]], 0.012, 2), { ...o, step: 0.12, rough: 0.005, seed: 95 + i })
-    for (const [k, p] of sq.entries()) { const q = sq[(k + 1) % 4], a = new Face(p, q), f = a.F[0] * (p[0] + q[0] - 2 * m[0]) + a.F[1] * (p[1] + q[1] - 2 * m[1]) > 0 ? a : new Face(q, p); if ([pts[i - 1], pts[i + 1]].some((n) => n && ((n[0] - a0) * f.F[0] + (n[1] - b0) * f.F[1]) / Math.hypot(n[0] - a0, n[1] - b0) > 0.6)) continue /* there the parapet runs into it */; medal(c, { at: (u, v, d) => f.at(u, v, d * 0.3) }, r, y + 0.44, 0.095, i + k); sunk(c, f, r - 0.115, y + 0.1, r + 0.115, y + 0.77, 0, sandstone, { w: 0.02, out: 0.02 }) }
+    for (const [k, p] of sq.entries()) { const q = sq[(k + 1) % 4], a = new Face(p, q), f = a.F[0] * (p[0] + q[0] - 2 * m[0]) + a.F[1] * (p[1] + q[1] - 2 * m[1]) > 0 ? a : new Face(q, p); if ([pts[i - 1], pts[i + 1]].some((n) => n && ((n[0] - a0) * f.F[0] + (n[1] - b0) * f.F[1]) / Math.hypot(n[0] - a0, n[1] - b0) > 0.85)) continue /* there the parapet runs into it */; medal(c, { at: (u, v, d) => f.at(u, v, d * 0.3) }, r, y + 0.44, 0.095, i + k); sunk(c, f, r - 0.115, y + 0.1, r + 0.115, y + 0.77, 0, sandstone, { w: 0.02, out: 0.02 }) }
     // a closed lotus: a ring of beads, eight petals lying close, their tips drawn together
     const line = [[0.085, 0.925], [0.105, 0.935], [0.105, 0.955], [0.07, 0.968], [0.066, 0.978], [0.088, 0.995], [0.104, 1.02], [0.108, 1.045], [0.1, 1.075], [0.082, 1.105], [0.056, 1.132], [0.03, 1.152], [0.012, 1.168], [0.003, 1.18]]
     c.lathe(m[0], m[1], line.map(([e, h]) => [e, y + h]), 48, sandstone, { rad: (a, j) => (j < 4 ? 1 : 0.86 + 0.16 * Math.abs(Math.cos(a * 4)) ** 0.55 + 0.02 * Math.cos(a * 8)) })
   }
 }
+/** Four corners as one face, turned so that it looks along F, or away from `mid`. */
+function quadOut(c, q, F, mid) {
+  const [a, b, d] = q, u = b.map((v, k) => v - a[k]), w = d.map((v, k) => v - a[k]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], m = [0, 1, 2].map((k) => (q[0][k] + q[1][k] + q[2][k] + q[3][k]) / 4), way = mid ? m.map((v, k) => v - mid[k]) : [F[0], 0, F[1]]
+  c.quad(...(n[0] * way[0] + n[1] * way[1] + n[2] * way[2] > 0 ? q : [q[1], q[0], q[3], q[2]]), sandstone)
+}
+/** A round bead lying half in the stone. */
+const bead = (c, f, q, h, r) => c.patch((u, v) => { const a = u * Math.PI * 2, t = (v * Math.PI) / 2; return f.at(q + Math.sin(a) * r * Math.cos(t), h + Math.cos(a) * r * Math.cos(t), r * 0.8 * Math.sin(t) - 0.002) }, 14, 4, sandstone)
 /**
  * The ground of the terrace: flagstones laid in rows, every joint over the middle of a stone in the row before. In the middle and on the ways the bond is whole; towards the edges stones have
  * sunk, cracked across or gone, and there and in the joints lie sand and grit on the shoulder's own rock.
