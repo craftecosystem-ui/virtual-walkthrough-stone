@@ -20,6 +20,8 @@ const flat = (p: Picture) => `${HEAD}in vec3 vW;in vec3 vN;out vec4 o;\n${PICTUR
 const FILL = `${HEAD}uniform sampler2D uT;out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy),m=textureSize(uT,0)-1;vec2 q=texelFetch(uT,p,0).rg;for(int r=1;r<4&&q.g<.5;r++){vec2 s=vec2(0.);for(int y=-r;y<=r;y++)for(int x=-r;x<=r;x++){if(max(abs(x),abs(y))!=r)continue;vec2 t=texelFetch(uT,clamp(p+ivec2(x,y),ivec2(0),m),0).rg;s+=vec2(t.r*t.g,t.g);}if(s.y>0.)q=vec2(s.x/s.y,1.);}o=vec4(q.r,0.,0.,1.);}`
 const raw = (vertexShader: string, fragmentShader: string, uniforms: U) => new THREE.RawShaderMaterial({ vertexShader, fragmentShader, uniforms, glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NoBlending })
 
+/** For a room that no rain reaches, and until its own picture is there: nought everywhere. */
+export const NOWHERE = Object.assign(new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat), { needsUpdate: true })
 /** A stone of the room: its corners, its faces in pieces that lie on the chip already, and what its program asks for. */
 export interface Stone { corners: THREE.BufferGeometry; pieces: THREE.BufferGeometry[]; u: U }
 
@@ -28,8 +30,8 @@ export class Charted {
   private cam = new THREE.Camera()
   private again = false
   private busy: Promise<void> | null = null
-  constructor(private p: Picture, at: THREE.IUniform, private wide: number, private high: number, private stones: Stone[]) {
-    this.to = new THREE.WebGLRenderTarget(wide, high, { format: THREE.RedFormat, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); at.value = this.to.texture
+  constructor(private p: Picture, private at: THREE.IUniform, private wide: number, private high: number, private stones: Stone[]) {
+    this.to = new THREE.WebGLRenderTarget(wide, high, { format: THREE.RedFormat, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   }
   /** Its room was off the chip, or away, when what it is made of changed: to be drawn again before it is seen. */
   stale = false
@@ -59,7 +61,7 @@ export class Charted {
     try {
       { const sc = new THREE.Scene(); sc.add(...dots, ...jobs.flat(), last); await gl.compileAsync(sc, this.cam); sc.clear() }
       for (const [i, l] of [dots, ...jobs].entries()) { await step(true); if (dead()) return; paint(l, rough, i === 0) }
-      await step(true); if (dead()) return; paint([last], this.to, true)
+      await step(true); if (dead()) return; paint([last], this.to, true); this.at.value = this.to.texture
     } finally { for (const m of made) m.dispose() }
   }
   dispose() { this.to.dispose() }

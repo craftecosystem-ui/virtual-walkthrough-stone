@@ -29,7 +29,7 @@ import { Rooms, NEVER } from './rooms'
 import { type Sight, sightFor, stoneName } from './sight'
 import { thinned, unpackSteps, type Steps } from './steps'
 import { Pixels } from './pixels'
-import { Charted } from './charted'
+import { Charted, NOWHERE } from './charted'
 import { kinds, places, worded } from './parts'
 import { raysIn, shone } from './rays'
 import { borrowed, extra } from './behind'
@@ -376,7 +376,7 @@ export class Engine {
     await this.raise(l.id as P.ZoneId); if (this.late.has(l.id as P.ZoneId)) throw new Error('its stone is not here')
     const u = this.stoneU.get(l.id)!, own = (s: string) => s.replace('#define MAPPED 0', '#define MAPPED 1').replace('#define SHEETS 0', `#define SHEETS ${l.sheeted ? 1 : 0}`), walls = this.chunks.filter((c) => c.zone === l.id), plain = this.chunks.find((c) => c.zone !== l.id && roomOf(c.zone) === l.id)
     const m = this.man.chunks[l.id], reach = places([m.lo, m.hi]), rays = raysIn(l.id, stoneName(this.man)), mat = (u: U, g: THREE.BufferGeometry) => raw(own(S.STONE_VS), shone(worded(own(S.STONE_FS), { ...kinds(g), places: reach }), rays), u) // only what this stone can ask for
-    const wet: U = { uRained: { value: null } }, more = { ...wet, ...(await l.load(this.gl, this.loader, (f) => this.rooms.take(f), { ...u, ...wet }, mat, this.step)) }; if (this.dead) return
+    const wet: U = { uRained: { value: NOWHERE } }, more = { ...wet, ...(await l.load(this.gl, this.loader, (f) => this.rooms.take(f), { ...u, ...wet }, mat, this.step)) }; if (this.dead) return
     if (!rays || rays.rain.length) { l.rain = new Charted('uRained', wet.uRained, ...l.chart, [...walls.map((c) => ({ corners: c.source, pieces: (c.depth?.children ?? []).map((x) => (x as THREE.Mesh).geometry), u: { ...u, ...more } })), ...l.stones]); await l.rain.draw(this.gl, this.step, () => this.dead); if (this.dead) return }
     // the first pass lies a hair behind the picture's own: two programs may work out one place with another last digit (Apple's chips did, on the Nave's great floor stones), and stone that is
     // found behind itself is not drawn at all, but leaves black blocks. The picture writes the true depth over it
