@@ -125,7 +125,7 @@ function backed(c) {
   if (globalThis.BARE_STONE && !globalThis.TRACE_STONE) return // it takes half a minute, and changes no form
   const CUTS = P.GREAT_CUTS.map((s) => outline(s))
   // eyes, each with how finely it looks round (degrees) and from where to where: finest where a visit begins
-  const eyes = [], T = P.RIM, L = P.LOOKOUT, [X0, Z0] = P.ZONES[0].arrive; eyes.push([X0, 7.66, Z0, 0.1, 115, 245, -12, 38])
+  const eyes = [], T = P.RIM, L = P.LOOKOUT, [X0, Z0] = P.ZONES[0].arrive; eyes.push([X0, 7.66, Z0, 0.1, 80, 280, -12, 38])
   for (let z = 126; z > 98; z -= 4) eyes.push([P.cleftX(z) + 0.3 * (z % 8 ? 1 : -1), (P.floorsAt(P.cleftX(z), z)[0] ?? 6) + 1.66, z, 0.3, 90, 270, -10, 55])
   for (const x of [T.x0 + 0.5, T.x1 - 0.5]) for (const z of [T.z0 + 0.5, (T.z0 + T.z1) / 2, T.z1 - 0.5]) eyes.push([x, T.y + 1.66, z, 0.45, 0, 360, -45, 6]); eyes.push([L.x, T.y + 1.66, L.z + 1, 0.4, 0, 360, -45, 6])
   const g = new BufferGeometry(), at = (v) => [c.p[v * 3], c.p[v * 3 + 1], c.p[v * 3 + 2]], n = c.i.length / 3; g.setAttribute('position', new BufferAttribute(Float32Array.from(c.p), 3)); g.setIndex(Array.from(c.i)); const bvh = new MeshBVH(g, { indirect: true }), ray = new Ray(), seen = new Set(), R = Math.PI / 180
