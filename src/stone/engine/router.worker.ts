@@ -1,0 +1,33 @@
+/**
+ * Finds the ways away from the frame loop: the same search over the same stone (world/way.ts), with the thread to itself. While nobody asks it
+ * gets to know the floor round the visitor, so that the next search is short. In: Asked. Out: Said.
+ */
+import { openCollider, type Post } from '../world/collide'
+import { Way, type Route, type Spot } from '../world/way'
+
+export type Asked = { k: 'open'; url: string } | { k: 'posts'; posts: Post[] } | { k: 'ask'; id: number; from: Spot; to: Spot } | { k: 'drop'; id: number } | { k: 'learn'; at: Spot }
+export type Said = { k: 'ready' } | { k: 'lost' } | { k: 'head'; id: number; head: Spot[] } | { k: 'way'; id: number; way: Route | null }
+/** Milliseconds between two looks at the post, and the rest after each while only learning: a quarter of a thread, no more. */
+const SPELL = 8, REST = 24
+const me = self as unknown as { postMessage(m: Said): void; onmessage: ((e: MessageEvent<Asked>) => void) | null }
+let way: Way | null = null, posts: Post[] = [], learn: Generator<void, void> | null = null, going = false
+const jobs: { id: number; run: () => Generator<Spot[] | void, Route | null>; s?: Generator<Spot[] | void, Route | null> }[] = []
+
+function spell() {
+  going = false; if (!way) return; const job = jobs.at(-1), t0 = performance.now() // who asked last waits now
+  if (job) {
+    job.s ??= job.run()
+    while (performance.now() - t0 < SPELL) { const r = job.s.next(); if (r.done) { jobs.splice(jobs.indexOf(job), 1); me.postMessage({ k: 'way', id: job.id, way: r.value }); break } if (r.value) me.postMessage({ k: 'head', id: job.id, head: r.value }) }
+  } else if (learn) { while (performance.now() - t0 < SPELL) if (learn.next().done) { learn = null; break } }
+  on(job ? 0 : REST)
+}
+function on(ms = 0) { if (going || !way || (!jobs.length && !learn)) return; going = true; setTimeout(spell, ms) }
+
+me.onmessage = async ({ data: m }) => {
+  if (m.k === 'open') { try { const r = await fetch(m.url); if (!r.ok) throw new Error(String(r.status)); const c = await openCollider(await r.arrayBuffer()); c.posts = posts; way = new Way(c); me.postMessage({ k: 'ready' }) } catch { me.postMessage({ k: 'lost' }) } }
+  else if (m.k === 'posts') { posts = m.posts; if (way) way.stone.posts = posts }
+  else if (m.k === 'ask') { const { id, from, to } = m; jobs.push({ id, run: () => way!.search(from, to) }) }
+  else if (m.k === 'drop') { const n = jobs.findIndex((j) => j.id === m.id); if (n >= 0) jobs.splice(n, 1) }
+  else if (way) learn = way.learn(m.at)
+  on()
+}

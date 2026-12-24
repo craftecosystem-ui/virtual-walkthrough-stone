@@ -18,17 +18,33 @@ const MOST = 30000, VAIN = 14000
 const CLEAR = 0.34, ROUND: [number, number][] = [[0.28, 0], [-0.28, 0], [0, 0.28], [0, -0.28]]
 const EIGHT: [number, number, number][] = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]]
 /** Runs something that yields to its end at once. */
-const whole = <T>(s: Generator<void, T>): T => { for (;;) { const r = s.next(); if (r.done) return r.value } }
+const whole = <T>(s: Generator<unknown, T>): T => { for (;;) { const r = s.next(); if (r.done) return r.value } }
 const away = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z) + 1.5 * Math.abs(a.y - b.y)
 
 export class Way {
-  /** Floor heights already found, by square and storey; NaN where nobody can stand. Emptied when the sculptures are placed anew. */
-  private known = new Map<number, number>()
+  /**
+   * Floor heights found, by square and storey, NaN where nobody can stand: which search last asked and what it was told, then each height it was
+   * ever asked from with its floor. Within one search a square has one floor, the first; from one search to the next only the same question
+   * gets the same answer without a look, so that a way never depends on what was asked before. Emptied when the sculptures are placed anew.
+   */
+  private facts = new Map<number, number[]>()
+  private run = 0
+  private runs = 0
+  /** Steep steps already tried, by square, storey and way: from this height to that one, and whether it went. */
+  private tried = new Map<number, [number, number, boolean]>()
   private posts: unknown = null
   /** The stands by the four metres square they reach into, so that a step asks two or three of them and not all. */
   private near = new Map<number, Post[]>()
   /** `flights`: stairs too narrow and too steep for the squares, walked from end to end along their middle. */
-  constructor(private c: Collider, private plan: Pick<Ground, 'groundY' | 'walkable' | 'ways'> = MUSEUM, private flights: readonly (readonly Spot[])[] = plan === MUSEUM ? FLIGHTS : []) {}
+  constructor(private c: Collider, private plan: Pick<Ground, 'groundY' | 'walkable' | 'ways'> = MUSEUM, private flights: readonly (readonly Spot[])[] = plan === MUSEUM ? FLIGHTS : []) {
+    for (const f of flights) for (const up of [false, true]) { const a = f[up ? f.length - 1 : 0]; for (let i = Math.floor((a.x - 1.1) / 4); i <= Math.floor((a.x + 1.1) / 4); i++) for (let j = Math.floor((a.z - 1.1) / 4); j <= Math.floor((a.z + 1.1) / 4); j++) { const k = i * 1000 + j, l = this.ends.get(k); if (l) l.push([f, up, a]); else this.ends.set(k, [[f, up, a]]) } }
+  }
+  /** The stone it walks on. */
+  get stone() { return this.c }
+  /** What is certain of the way from the stretches before this one. */
+  private head: Spot[] = []
+  /** Both ends of every flight, by the four metres square they are within a step of: the flight, whether it is its far end, and the place. */
+  private ends = new Map<number, (readonly [readonly Spot[], boolean, Spot])[]>()
   /** Feels of the floor since the search last stopped for breath. */
   private felt = 0
   private due() { if (this.felt < 4) return false; this.felt = 0; return true }
@@ -37,19 +53,19 @@ export class Way {
     for (const f of this.flights) { const a = f[f.length - 2], b = f[f.length - 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz, t = ((p.x - a.x) * dx + (p.z - a.z) * dz) / l2; if (t > 0 && t < 1 && Math.abs((p.x - a.x) * dz - (p.z - a.z) * dx) / Math.sqrt(l2) < 0.6 && Math.abs(a.y + (b.y - a.y) * t - p.y) < 0.6) return f } return null
   }
   private around(x: number, z: number): Post[] {
-    if (this.posts !== this.c.posts) { this.posts = this.c.posts; this.known.clear(); this.near.clear(); for (const p of this.c.posts) for (let i = Math.floor((p.x - p.r - 0.7) / 4); i <= Math.floor((p.x + p.r + 0.7) / 4); i++) for (let j = Math.floor((p.z - p.r - 0.7) / 4); j <= Math.floor((p.z + p.r + 0.7) / 4); j++) { const k = i * 1000 + j, l = this.near.get(k); if (l) l.push(p); else this.near.set(k, [p]) } }
+    if (this.posts !== this.c.posts) { this.posts = this.c.posts; this.facts.clear(); this.tried.clear(); this.near.clear(); for (const p of this.c.posts) for (let i = Math.floor((p.x - p.r - 0.7) / 4); i <= Math.floor((p.x + p.r + 0.7) / 4); i++) for (let j = Math.floor((p.z - p.r - 0.7) / 4); j <= Math.floor((p.z + p.r + 0.7) / 4); j++) { const k = i * 1000 + j, l = this.near.get(k); if (l) l.push(p); else this.near.set(k, [p]) } }
     return this.near.get(Math.floor(x / 4) * 1000 + Math.floor(z / 4)) ?? NONE
   }
 
   /** The floor at a point for somebody whose feet are at about `y`, or NaN if one cannot stand there dry and upright. */
   stand(x: number, z: number, y: number): number {
     this.felt++
-    const { plan } = this, g = plan.groundY(x, z, y), o = this.around(x, z); if (Math.abs(g - y) < 0.9 && plan.walkable(x, z, g, o) && ROUND.every(([a, b]) => plan.walkable(x + a, z + b, g, o)) && this.c.free(x, g, z, STEP, TALL, CLEAR)) return g // the stone has the last word: some of it stands where the plan has open floor
+    const { plan } = this, g = plan.groundY(x, z, y), o = this.around(x, z); if (Math.abs(g - y) < 0.9 && plan.walkable(x, z, g, o) && ROUND.every(([a, b]) => plan.walkable(x + a, z + b, g, o)) && this.c.free(x, g, z, STEP, TALL, CLEAR, o)) return g // the stone has the last word: some of it stands where the plan has open floor
     for (const s of STATIONS) if (y < s.y + 3 && y > s.y - 1 && Math.hypot(x - s.x, z - s.z) < s.r + 0.3) return NaN
     const f = this.c.floor(x, y + 0.95, z, 1.9); if (f === -Infinity) return NaN
     const w = poolAt(x, z, y); if (w && f < w.y - 0.02) return NaN
     for (const [a, b] of ROUND) if (this.c.floor(x + a, f + STEP, z + b, 2 * STEP + 0.05) === -Infinity) return NaN
-    return this.c.free(x, f, z, STEP, TALL, CLEAR) ? f : NaN
+    return this.c.free(x, f, z, STEP, TALL, CLEAR, o) ? f : NaN
   }
   /** Whether one can walk straight from `a` to `b`. */
   clear(a: Spot, b: Spot): boolean { return whole(this.look(a, b)) }
@@ -65,33 +81,60 @@ export class Way {
     for (let r = 0; r <= far; r += 0.2) for (let k = 0, n = r ? Math.ceil(r * 16) : 1; k < n; k++) { const x = p.x + Math.sin((k / n) * 6.2832) * r, z = p.z + Math.cos((k / n) * 6.2832) * r, y = this.stand(x, z, p.y); if (Math.abs(y - p.y) < 0.7) return { x, y, z }; if (this.due()) yield }
     return null
   }
-  private cell(i: number, j: number, y: number) {
-    const k = ((i + 1024) * 2048 + j + 1024) * 128 + Math.round(y / STOREY) + 40; let f = this.known.get(k)
-    if (f === undefined) { f = this.stand(i * G, j * G, y); if (this.known.size > 120000) this.known.clear(); this.known.set(k, f) } return f
+  private fact(k: number, i: number, j: number, y: number): number[] {
+    let l = this.facts.get(k); if (!l) { if (this.facts.size > 160000) { this.facts.clear(); this.tried.clear() } this.facts.set(k, l = [0, NaN]) }
+    if (this.run && l[0] === this.run) return l
+    let n = 2; while (n < l.length && l[n] !== y) n += 2; if (n >= l.length) l.push(y, this.stand(i * G, j * G, y)); l[0] = this.run; l[1] = l[n + 1]; return l
   }
+  private cell(i: number, j: number, y: number) { return this.fact(((i + 1024) * 2048 + j + 1024) * 128 + Math.round(y / STOREY) + 40, i, j, y)[1] }
 
+  /** Several may be under way by turns: each keeps to its own answers and its own beginning. */
+  private *alone<Y, R>(s: Generator<Y, R>, run: number): Generator<Y, R> { let head: Spot[] = []; for (;;) { this.run = run; this.head = head; const r = s.next(); head = this.head; if (r.done) return r.value; yield r.value } }
+  /** One steep step, from a square to one beside it. */
+  private *steep(i: number, j: number, y: number, k: number, to: Spot): Generator<void, boolean> {
+    const key = (((i + 1024) * 2048 + j + 1024) * 128 + Math.round(y / STOREY) + 40) * 8 + k, t = this.tried.get(key); if (t && t[0] === y && t[1] === to.y) return t[2]
+    const ok = yield* this.look({ x: i * G, y, z: j * G }, to); this.tried.set(key, [y, to.y, ok]); return ok
+  }
+  /**
+   * Gets to know the floor round a place before anybody asks for a way across it, the nearest first, storey by storey and up the stairs: every
+   * square one could walk to from there, and every steep step. A search over known floor takes a small part of the time.
+   */
+  *learn(from: Spot, most = 25000): Generator<void, void> { yield* this.alone(this.study(from, most), 0) }
+  private *study(from: Spot, most: number): Generator<void, void> {
+    this.around(from.x, from.z); const posts = this.posts, i0 = Math.round(from.x / G), j0 = Math.round(from.z / G), seen = new Set<number>(), I: number[] = [], J: number[] = [], Y: number[] = []
+    const add = (i: number, j: number, y: number) => { const k = ((i + 1024) * 2048 + j + 1024) * 128 + Math.round(y / STOREY) + 40; if (Number.isNaN(y) || seen.has(k)) return; seen.add(k); I.push(i); J.push(j); Y.push(y) }
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) add(i0 + i, j0 + j, this.cell(i0 + i, j0 + j, from.y))
+    for (let n = 0; n < I.length && n < most && this.facts.size < 150000 && this.posts === posts; n++) {
+      for (const [k, [a, b]] of EIGHT.entries()) { if (this.due()) yield; const y = this.cell(I[n] + a, J[n] + b, Y[n]), h = Math.abs(y - Y[n]); if (h <= STEP || (h < 2.4 * STEP * Math.max(1, Math.hypot(a, b)) && (yield* this.steep(I[n], J[n], Y[n], k, { x: (I[n] + a) * G, y, z: (J[n] + b) * G })))) add(I[n] + a, J[n] + b, y) }
+      for (const f of this.flights) for (const [p, q] of [[f[0], f[f.length - 1]], [f[f.length - 1], f[0]]]) if (Math.abs(p.x - I[n] * G) < 0.6 && Math.abs(p.z - J[n] * G) < 0.6 && Math.abs(p.y - Y[n]) < STEP) { const i = Math.round(q.x / G), j = Math.round(q.z / G); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) add(i + a, j + b, this.cell(i + a, j + b, q.y)) }
+      if (n % 8 === 7) yield
+    }
+  }
   /**
    * Looks for a way a little at a time: run it for as many milliseconds as the frame can spare, until it is done. It stops for breath after
    * every few feels of the floor, about a millisecond: counted in squares of the grid it did so far too seldom among steep steps, where one square is eighty of them.
+   * What it yields now and then is the beginning of the way, as far as it is certain: whatever else is found, the answer begins with just these
+   * places, so one can set off along them at once.
    */
-  *search(from: Spot, asked: Spot): Generator<void, Route | null> {
+  *search(from: Spot, asked: Spot): Generator<Spot[] | void, Route | null> { return yield* this.alone(this.seek(from, asked), ++this.runs) }
+  private *seek(from: Spot, asked: Spot): Generator<Spot[] | void, Route | null> {
     // to another storey, or far round: from door to door and stair to stair as the plan has them, finding the way across each floor between
     const legs = this.plan.ways(from, asked), path: Spot[] = []; let a = from
     if (!legs.length || away(from, asked) < 25) { const r = yield* this.either(from, asked); if (!legs.length || r?.whole) return r }
     for (const { path: steps } of legs) {
       if (away(a, steps[0]) > 0.8) { const leg = yield* this.either(a, steps[0]); if (!leg?.whole) return leg ? { path: [...path, ...leg.path], whole: false } : path.length ? { path, whole: false } : null; path.push(...leg.path, ...steps.slice(1)) } else path.push(...steps)
-      a = path[path.length - 1]
+      a = path[path.length - 1]; this.head = path; yield [...path]
     }
     if (away(a, asked) < 0.05) return { path, whole: true }
     const last = yield* this.either(a, asked); return last ? { path: [...path, ...last.path], whole: last.whole } : { path, whole: false }
   }
   /** From here to there; and if that finds no way, from there to here: out of a small room with its door on the far side the way is short, into it long. */
-  private *either(from: Spot, asked: Spot): Generator<void, Route | null> {
-    const r = yield* this.across(from, asked), goal = r && !r.whole ? yield* this.aside(asked) : null; if (!goal) return r
+  private *either(from: Spot, asked: Spot): Generator<Spot[] | void, Route | null> {
+    const r = yield* this.across(from, asked, true), goal = r && !r.whole ? yield* this.aside(asked) : null; if (!goal) return r
     const back = yield* this.across(goal, from); if (!back?.whole) return r
     const last = back.path[back.path.length - 1]; return Math.hypot(last.x - from.x, last.z - from.z) > 0.7 ? r : { path: [...back.path.slice(0, -1).reverse(), goal], whole: true }
   }
-  private *across(from: Spot, asked: Spot): Generator<void, Route | null> {
+  private *across(from: Spot, asked: Spot, first = false): Generator<Spot[] | void, Route | null> {
     this.around(from.x, from.z); const goal = (yield* this.aside(asked)) ?? asked, whole = goal !== asked || !Number.isNaN(this.stand(asked.x, asked.z, asked.y))
     if (whole && (yield* this.look(from, goal))) return { path: [goal], whole }
     yield
@@ -107,7 +150,7 @@ export class Way {
     }
     const put = (p: Spot, g: number, from: number) => { X.push(p.x / G); Z.push(p.z / G); Y.push(p.y); cost.push(g); back.push(from); done.push(true); return X.length - 1 }, far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z)
     /** On from a place that is on no square: to the squares round it. */
-    const cell = this.cell.bind(this), open = this.look.bind(this), due = this.due.bind(this)
+    const cell = this.cell.bind(this), steep = this.steep.bind(this), open = this.look.bind(this), due = this.due.bind(this)
     const off = function* (p: Spot, n: number): Generator<void, void> { const i = Math.round(p.x / G), j = Math.round(p.z / G); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { if (due()) yield; const y = cell(i + a, j + b, p.y), q = { x: (i + a) * G, y, z: (j + b) * G }; if (Math.abs(y - p.y) <= STEP && (yield* open(p, q))) meet(i + a, j + b, y, cost[n] + far(p, q), n) } }
     const target = this.on(goal), here = this.on(from), used = new Set<readonly Spot[]>(); if (here && here !== target) for (const l of [here, [...here].reverse()]) { let n = -1, p = from, g = 0; for (const q of l === here ? l.slice(-1) : l.slice(1)) { g += far(p, q); n = put(q, g, n); p = q } yield* off(p, n) }
     // the squares round one's feet
@@ -118,17 +161,17 @@ export class Way {
       const n = take(); if (done[n]) continue; done[n] = true; seen++; const p = spot(n), d = away(p, goal)
       if (d < near - 0.05) { near = d; best = n; last = seen }
       if (whole && Math.abs(p.x - goal.x) < G * 1.5 && Math.abs(p.z - goal.z) < G * 1.5 && Math.abs(p.y - goal.y) < 0.8 && (yield* open(p, goal))) { end = n; break }
-      for (const f of this.flights) for (const up of [false, true]) { const a = f[up ? f.length - 1 : 0]; if (Math.abs(a.x - p.x) > 1 || Math.abs(a.z - p.z) > 1 || Math.abs(a.y - p.y) > STEP || used.has(f)) continue
+      const ends = this.ends.get(Math.floor(p.x / 4) * 1000 + Math.floor(p.z / 4)); if (ends) for (const [f, up, a] of ends) { if (Math.abs(a.x - p.x) > 1 || Math.abs(a.z - p.z) > 1 || Math.abs(a.y - p.y) > STEP || used.has(f)) continue
         const l = up ? [...f].reverse() : f; if (!(yield* open(p, a))) continue; used.add(f); let q = p, m = n, g = cost[n]; for (const s of target === f ? l.slice(0, up ? 1 : 2) : l) { g += far(q, s); m = put(s, g, m); q = s } if (target === f) end = m; else yield* off(q, m) }
       if (end >= 0) break
-      const on: number[] = []; for (const [a, b] of EIGHT) { if (due()) yield; const y = cell(X[n] + a, Z[n] + b, p.y), h = Math.abs(y - p.y); on.push(h <= STEP || (h < 2.4 * STEP * Math.max(1, Math.hypot(a, b)) && (yield* open(p, { x: (X[n] + a) * G, y, z: (Z[n] + b) * G }))) /* steep steps, taken one by one */ ? y : NaN) }
+      const on: number[] = []; for (let k = 0; k < 8; k++) { const [a, b] = EIGHT[k]; if (due()) yield; const y = cell(X[n] + a, Z[n] + b, p.y), h = Math.abs(y - p.y); on.push(h <= STEP || (h < 2.4 * STEP * Math.max(1, Math.hypot(a, b)) && (yield* steep(X[n], Z[n], p.y, k, { x: (X[n] + a) * G, y, z: (Z[n] + b) * G }))) /* steep steps, taken one by one */ ? y : NaN) } const wide = on.some(Number.isNaN) ? 1.25 : 1
       if (seen % 8 === 0) yield
-      EIGHT.forEach(([a, b, l], q) => { const y = on[q]; if (Number.isNaN(y) || (q > 3 && (Number.isNaN(on[a > 0 ? 0 : 1]) || Number.isNaN(on[b > 0 ? 2 : 3])))) return; meet(X[n] + a, Z[n] + b, y, cost[n] + l * G * (on.some(Number.isNaN) ? 1.25 : 1), n) }) // a little way off from walls and edges where there is room
+      for (let q = 0; q < 8; q++) { const [a, b, l] = EIGHT[q], y = on[q]; if (Number.isNaN(y) || (q > 3 && (Number.isNaN(on[a > 0 ? 0 : 1]) || Number.isNaN(on[b > 0 ? 2 : 3])))) continue; meet(X[n] + a, Z[n] + b, y, cost[n] + l * G * wide, n) } // a little way off from walls and edges where there is room
     }
     const raw: Spot[] = end >= 0 ? [goal] : []; for (let n = end >= 0 ? end : best; n >= 0; n = back[n]) raw.push(spot(n)); raw.reverse()
     // pull the string tight: only the corners stay
     const path: Spot[] = []; let a = from
-    for (let i = 0; i < raw.length; ) { let k = i; for (let j = i + 1; j < Math.min(raw.length, i + 70); j += 1 + ((j - i) >> 3)) { yield; if (!(yield* open(a, raw[j]))) break; k = j } path.push(raw[k]); a = raw[k]; i = k + 1 }
+    for (let i = 0; i < raw.length; ) { let k = i; for (let j = i + 1; j < Math.min(raw.length, i + 70); j += 1 + ((j - i) >> 3)) { yield; if (!(yield* open(a, raw[j]))) break; k = j } path.push(raw[k]); a = raw[k]; i = k + 1; if (first && end >= 0) yield [...this.head, ...path] }
     return { path, whole: end >= 0 }
   }
   /** All at once: for tests, and wherever nobody waits. */
@@ -142,10 +185,15 @@ export class Stroll {
   private i = 0
   private least = Infinity
   private still = 0
-  private rest: number[]
-  readonly long: number
+  private rest: number[] = []
+  private from: Spot
+  path: Spot[] = []
+  long = 0
   /** `t`: seconds already on the way, when the goal only moves: then there is no new start. */
-  constructor(readonly path: Spot[], from: Spot, private t = 0) {
+  constructor(path: Spot[], from: Spot, private t = 0) { this.from = { x: from.x, y: from.y, z: from.z }; this.extend(path) }
+  /** The way goes on: `path` begins with the places it had. */
+  extend(path: Spot[]) {
+    this.path = path; this.least = Infinity; this.still = 0; const { from } = this
     this.rest = path.map(() => 0); for (let k = path.length - 2; k >= 0; k--) this.rest[k] = this.rest[k + 1] + Math.hypot(path[k + 1].x - path[k].x, path[k + 1].z - path[k].z)
     this.long = this.rest[0] + Math.hypot(path[0].x - from.x, path[0].z - from.z)
   }

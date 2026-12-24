@@ -1,0 +1,57 @@
+/**
+ * Whom the legs ask for the way. A helper thread looks for it; where there is none, or before it is ready, the search is done here, a few
+ * milliseconds a frame. Either way the beginning is told as soon as it is certain, so that one sets off at once.
+ */
+import type { Collider } from '../world/collide'
+import { Way, type Route, type Spot } from '../world/way'
+import type { Asked, Said } from './router.worker'
+
+export class Quest {
+  /** The beginning of the way, as far as it is certain: the way begins with just these places. */
+  head: Spot[] = []
+  /** The whole of it, null if there is none, and undefined while it is being looked for. */
+  way: Route | null | undefined = undefined
+  private s: Generator<Spot[] | void, Route | null> | null = null
+  constructor(readonly from: Spot, readonly to: Spot, private r: Router, private far: boolean) {}
+  /** Called once a frame, with the milliseconds it may take if the search is done here. */
+  look(ms: number): void {
+    if (this.way !== undefined || (this.far && this.r.there)) return
+    this.s ??= this.r.near.search(this.from, this.to)
+    for (const t0 = performance.now(); ; ) { const r = this.s.next(); if (r.done) { this.way = r.value; return } if (r.value) this.head = r.value; if (performance.now() - t0 > ms) return }
+  }
+}
+/** Metres one goes before the floor further on is learned. */
+const ON = 12
+export class Router {
+  /** The search on this thread; the guide's steps ask it too. */
+  readonly near: Way
+  /** Whether the helper is at work. */
+  there = false
+  private w: Worker | null = null
+  private quests = new Map<number, Quest>()
+  private n = 0
+  private posts: unknown = null
+  private last: Spot | null = null
+  constructor(private c: Collider, url = '/world/touch.bin') {
+    this.near = new Way(c); if (typeof Worker === 'undefined') return
+    try {
+      const w = (this.w = new Worker(new URL('./router.worker.ts', import.meta.url), { type: 'module' })); w.onerror = () => this.stop()
+      w.onmessage = ({ data: m }: MessageEvent<Said>) => {
+        if (m.k === 'ready') { this.there = true; return } if (m.k === 'lost') return this.stop()
+        const q = this.quests.get(m.id); if (!q) return; if (m.k === 'head') q.head = m.head; else { q.way = m.way; this.quests.delete(m.id) }
+      }
+      this.say({ k: 'open', url: new URL(url, location.href).href })
+    } catch { this.stop() }
+  }
+  private say(m: Asked) { this.w?.postMessage(m) }
+  /** The sculptures as they stand now. */
+  private tell() { if (this.posts !== this.c.posts) { this.posts = this.c.posts; this.last = null; this.say({ k: 'posts', posts: this.c.posts.map(({ x, z, r, y0, y1 }) => ({ x, z, r, y0, y1 })) }) } }
+  ask(from: Spot, to: Spot): Quest {
+    const q = new Quest({ ...from }, { ...to }, this, this.there); if (this.there) { this.tell(); this.quests.set(++this.n, q); this.say({ k: 'ask', id: this.n, from: q.from, to: q.to }) } return q
+  }
+  drop(q: Quest) { for (const [id, k] of this.quests) if (k === q) { this.quests.delete(id); this.say({ k: 'drop', id }) } }
+  /** Where the visitor is, now and then: the helper learns the floor from there on. */
+  at(p: Spot) { if (!this.there) return; this.tell(); if (this.last && Math.hypot(p.x - this.last.x, p.z - this.last.z) + 3 * Math.abs(p.y - this.last.y) < ON) return; this.last = { ...p }; this.say({ k: 'learn', at: this.last }) }
+  /** Whoever was waiting for the helper is served here. */
+  stop() { this.there = false; this.w?.terminate(); this.w = null; this.quests.clear() }
+}

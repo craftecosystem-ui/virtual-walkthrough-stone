@@ -3,7 +3,7 @@
  * straight line; as they go the point runs on along the way, so that corners are rounded and nobody stops at each.
  */
 import type { Ground } from '../world/layout'
-import type { Route, Spot, Way } from '../world/way'
+import type { Spot, Way } from '../world/way'
 
 const AHEAD = 3.2
 const flat = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -28,8 +28,4 @@ export class Lead {
     this.home = d < 1.2; return p
   }
   left(at: Spot) { return flat(at, this.path[this.i]) + lengthOf(this.path[this.i], this.path.slice(this.i + 1)) }
-}
-/** Looks for the way as long as `ms` allows, and gives it back when it is found: undefined while it is still looking. */
-export function think(search: Generator<void, Route | null>, ms: number): Route | null | undefined {
-  const t0 = performance.now(); for (;;) { const r = search.next(); if (r.done) return r.value; if (performance.now() - t0 > ms) return undefined }
 }

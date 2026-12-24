@@ -102,10 +102,10 @@ export class Collider {
   }
   /**
    * Whether a capsule standing there would touch anything by more than a hair: what `push` would say, but done at the first thing that is deep
-   * enough, and without measuring triangles that lie beside the capsule's box. The search for a way asks this tens of thousands of times.
+   * enough, and without measuring triangles that lie beside the capsule's box. `posts`: those near enough to matter, if one knows them. The search for a way asks this tens of thousands of times.
    */
-  free(x: number, y: number, z: number, lo: number, hi: number, r: number): boolean {
-    for (const c of this.posts) if (y + hi >= c.y0 && y <= c.y1 && c.r + r - Math.hypot(x - c.x, z - c.z) >= HAIR) return false
+  free(x: number, y: number, z: number, lo: number, hi: number, r: number, posts: readonly Post[] = this.posts): boolean {
+    for (const c of posts) if (y + hi >= c.y0 && y <= c.y1 && c.r + r - Math.hypot(x - c.x, z - c.z) >= HAIR) return false
     const s = this.seg, bx = this.box; s.start.set(x, y + lo + r, z); s.end.set(x, y + hi - r, z); bx.makeEmpty(); bx.expandByPoint(s.start); bx.expandByPoint(s.end); bx.expandByScalar(r); const { min, max } = bx
     return !this.bvh.shapecast({
       intersectsBounds: (q) => q.intersectsBox(bx),
