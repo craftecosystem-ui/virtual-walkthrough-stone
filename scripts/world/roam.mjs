@@ -56,6 +56,7 @@ function walk(seed) {
       for (let k = 0; k < 16 && !out; k++) for (const j of [false, true]) { const q = new Body(c); q.place(keep.x, keep.y, keep.z); q.p.copy(keep); for (let i = 0; i < 90; i++) q.step(1 / 30, { x: Math.sin(k * 0.3927), z: -Math.cos(k * 0.3927), run: false, jump: j && i % 24 < 6, down: false, pitch: 0 }); if (q.p.distanceTo(keep) > 1.2) out++ }
       if (!out) { bad.push(['stuck', at(keep)]); break } tried = 0 }
   }
+  if (b.freed) { count.freed = b.freed; console.log(`   walk ${seed}: helped out of a trap ${b.freed} times`) }
   for (const q of bad) q[1] += ` (walk ${seed})`
   return { bad, zones: [...zones], count, wetFor, end: at(b.p) }
 }
