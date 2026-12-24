@@ -20,7 +20,7 @@ function heights(k) {
  * a limb turns, by the limb's own thickness, and from there a narrow, rough neck goes into the ground. For sheets whose heights are `rounded` and whose lean is only the fine cutting (figures.py, SOFT). `rings` points to a rib.
  */
 /** The figures of one window as a net: front [x, y, z], and the edge that goes back under them. x from the window's middle, y from its foot, z from the ground. */
-export function figures({ k, u0, v0, w, h }, step, { under = 0.045, sink = 0.012, round = 0 } = {}) {
+export function figures({ k, u0, v0, w, h }, step, { under = 0.045, sink = 0.012, round = 0, form: fine_ = 0.01 /* what is finer than this is the sheet's to show, not the net's: the first number of SOFT in figures.py */ } = {}) {
   const d = heights(k); if (!d) return null
   const [W, T] = TILE[k], px = W / N, py = T / N, nx = Math.round(w / px), ny = Math.round(h / py), i0 = Math.round(u0 * N), foot = Math.round((1 - v0) * N), M = new Float32Array(nx * ny), H = new Float32Array(nx * ny)
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const v = d[(foot - 1 - j) * N + i0 + i]; if (v) { M[j * nx + i] = 1; H[j * nx + i] = (v / 65535) * DEEP } }
@@ -46,7 +46,7 @@ export function figures({ k, u0, v0, w, h }, step, { under = 0.045, sink = 0.012
     for (const [f, sky] of [[0, 0.5], [0.5, 0.22], [1, 0.04]]) { const q = f * f * 0.4 + f * 0.6; rim.push({ p: [x + gx * deep * q, y + gy * deep * q, lerp(top, -sink, f)], n: [(-gx * top) / l2, (-gy * top) / l2, -deep / l2], sky }) } at.set(v, b); return b }
   for (const [a, b] of edge) { const p = back(a), q = back(b); for (let r = 0; r < 2; r++) rims.push(p + r, p + r + 1, q + r, q + r, p + r + 1, q + r + 1) }
   if (round) { // sunk from the outline in five steps: a quarter turn, then the neck
-    const form = blur(M, 0.01 / px), mass = blur(H, 0.01 / px), top = (x, y) => { const a = spot(form, x, y); return a > 0.02 ? spot(mass, x, y) / a : 0 }, rough = (x, y) => Math.sin(x * 71 + Math.sin(y * 53) * 2) * Math.sin(y * 67 + Math.sin(x * 41) * 2)
+    const form = blur(M, fine_ / px), mass = blur(H, fine_ / px), top = (x, y) => { const a = spot(form, x, y); return a > 0.02 ? spot(mass, x, y) / a : 0 }, rough = (x, y) => Math.sin(x * 71 + Math.sin(y * 53) * 2) * Math.sin(y * 67 + Math.sin(x * 41) * 2)
     // the outline runs even, and what the ribs do changes slowly along it: neighbours on the outline are averaged, over about 3 cm
     const next = new Map(), calm = (A, times) => { for (let t = 0; t < times; t++) { const old = new Map(A); for (const [v, near] of next) { const a = old.get(v); A.set(v, a.map((o, i) => o * 0.5 + (near.reduce((q, u) => q + old.get(u)[i], 0) / near.length) * 0.5)) } } return A }
     for (const [a, b] of edge) { next.set(a, [...(next.get(a) ?? []), b]); next.set(b, [...(next.get(b) ?? []), a]) }

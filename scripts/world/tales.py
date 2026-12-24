@@ -36,5 +36,6 @@ def tales(STORIES=STORIES, TILE=TILE):
             i = nd.distance_transform_edt(~m, return_distances=False, return_indices=True); q = np.clip(own / tall, 0, 1.05)[tuple(i)]; v = F.rounded(np.where(m, edge + deep * q, 0), m, mx, my, reach=min(.085, .5 * (edge + deep)), low=.03); s = slice(r0, r1); up = m & (v > H[s]); H[s] = np.where(up, v, H[s]); M[s] |= m
     # those who stand on the lower edge of their story go down into it; at the sides nothing is cut off square
     return W, T, H, M
-F.SOFT[43] = F.SOFT[44] = F.SOFT[38]; F.SHEETS[43] = tales; F.SHEETS[44] = lambda: tales(LAW, (1.5, 1.4))
+F.SOFT[43] = F.SOFT[44] = (.026, .003, 0, .2) # their nets are coarser than those of the pillar heads: folds and faces are the sheet's to show
+F.SHEETS[43] = tales; F.SHEETS[44] = lambda: tales(LAW, (1.5, 1.4))
 if __name__ == '__main__': os.makedirs(sys.argv[1], exist_ok=True); [F.sheet(int(k), sys.argv[1]) for k in (sys.argv[3] if len(sys.argv) > 3 else '43,44').split(',')]

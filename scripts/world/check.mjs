@@ -6,7 +6,7 @@
 import * as THREE from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 globalThis.TRACE_STONE = true
-const { stones } = await import('./stones.mjs'), P = await import('../../src/stone/world/plan.ts'), { Collider } = await import('../../src/stone/world/collide.ts'), { STEP, TALL, WIDE } = await import('../../src/stone/world/body.ts')
+const { stones } = await import('./stones.mjs'), { strangers } = await import('./strangers.mjs'), P = await import('../../src/stone/world/plan.ts'), { Collider } = await import('../../src/stone/world/collide.ts'), { STEP, TALL, WIDE } = await import('../../src/stone/world/body.ts')
 const rays = +(process.argv[2] ?? 60000), Z = await stones(), chunks = Z.Z ?? Z, pos = [], idx = [], own = []
 for (const [k, c] of Object.entries(chunks)) {
   if (!Array.isArray(c?.p)) continue
@@ -47,6 +47,7 @@ if (process.argv.includes('--terrain')) console.log(spots.slice(0, 40).join(' | 
   }
   for (const [zone, all] of Object.entries(lost)) console.log(`no floor in ${zone}: ${all.length} of ${cells[zone].length} places, e.g.`, all.filter((_, i) => i % Math.ceil(all.length / 12) === 0).join(' | '))
   console.log(`${n} places without a floor; ${brink.length} more with floor under them and a fall within six centimetres`, brink.slice(0, 6).join(' | ')) }
+for (const e of strangers(chunks)) console.log(`STRANGER ${e.zone}: ${e.n} places have stone of ${e.of} over their floor, ${e.low.toFixed(2)} to ${e.high.toFixed(2)} m up, e.g. ${e.at.join(' | ')}`)
 // hairline cracks: a look that goes on for more than a hand's breadth while the four beside it, a few millimetres off, all meet stone. On the screen each is a dot that comes and goes
 const MORE = process.argv.find((a) => a.startsWith('--cracks')) /* --cracks=50: fifty times as many looks as elsewhere, four without a number */, looks = rays * (+MORE?.split('=')[1] || 4)
 if (MORE) for (const [zone, cs] of Object.entries(cells)) {
