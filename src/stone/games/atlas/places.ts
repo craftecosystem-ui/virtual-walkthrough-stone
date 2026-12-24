@@ -22,7 +22,7 @@ const R = Math.PI / 180
 export function km(a: { lat: number; lon: number }, b: { lat: number; lon: number }) { const h = Math.sin(((b.lat - a.lat) * R) / 2) ** 2 + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.sin(((b.lon - a.lon) * R) / 2) ** 2; return 12742 * Math.asin(Math.min(1, Math.sqrt(h))) }
 /** A hundred at the place itself, about half at 1,200 km, a little for the right side of the world. */
 export const points = (d: number) => Math.round(100 * Math.exp(-Math.max(0, d - 60) / 1700))
-/** The label's own way of saying how far. */
-export const say = (d: number) => (d < 60 ? 'On the spot' : `${(d < 1000 ? Math.round(d / 10) * 10 : Math.round(d / 100) * 100).toLocaleString('en')} km away`)
+/** How far, as one would say it: null for on the spot. */
+export const about = (d: number) => (d < 60 ? null : d < 1000 ? Math.round(d / 10) * 10 : Math.round(d / 100) * 100)
 /** `n` works for a round, never two from one site. */
 export function deal(ids: readonly string[], n: number, rnd: () => number): string[] { const o = ids.filter((i) => PLACES[i]); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [o[i], o[j]] = [o[j], o[i]] } const seen = new Set<string>(); return o.filter((i) => !seen.has(PLACES[i].site) && seen.add(PLACES[i].site)).slice(0, n) }
