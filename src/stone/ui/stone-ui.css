@@ -285,7 +285,9 @@ html.a11y-large .st-sheet__in { zoom: 1.2; max-height: calc(min(860px, 100dvh - 
 .ui-account { z-index: 2; }
 .st-part .ui-atmos__panel + .st-lamp { margin-top: 12px; padding-top: 6px; border-top: 1px solid var(--hairline); }
 /* phones: the first hint and the unfolded buttons have the place of the seal's notice */
-@media (max-width: 720px) { .st:has(.ui-hint.is-visible) .st-newseal { top: max(calc(var(--edge) + var(--safe-t) + 178px), calc(var(--under, 0px) + var(--hint-h, 0px))); } .st:has(.ui-hud__fold.is-open) .st-newseal { visibility: hidden; } }
+@media (min-width: 641px) and (max-width: 720px) { .st:has(.ui-hint.is-visible) .st-newseal { top: max(calc(var(--edge) + var(--safe-t) + 178px), calc(var(--under, 0px) + var(--hint-h, 0px))); } }
+@media (max-width: 640px) { /* in the column under the name and the hints; what one stands before waits the few seconds until it has gone */ .st .st-newseal { top: calc(var(--column) + var(--hint-h, 0px)); } .st:has(.st-newseal p) .ui-prompt { visibility: hidden; } }
+@media (max-width: 720px) { .st:has(.ui-hud__fold.is-open) .st-newseal { visibility: hidden; } }
 /* the strip that says how to move stands in the room the open map leaves */
 @media (min-width: 641px) and (max-width: 1560px) { .st:has(.ui-map:not([hidden]) .ui-map__card) .ui-hint { --clear: calc(var(--edge) + var(--safe-l) + min(350px, max(27vw, min(250px, 34vw))) + 36px); left: calc((100vw + var(--clear) - var(--edge)) / 2); width: max-content; box-sizing: border-box; max-width: calc(100vw - var(--clear) - var(--edge)); } }
 /* the label of what one stands before keeps to the middle until its words would run under the open map: there it begins beside it */
