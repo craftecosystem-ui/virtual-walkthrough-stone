@@ -3,12 +3,13 @@
  * dark, in one piece at the most and in all, on the way and in the ten seconds after. As the page does it (ui/session.ts), with nothing kept from an earlier visit.
  * `fresh`: every room in a visit of its own, the moment one stands in the Cleft; `later`: one visit, a minute after the doors opened, from room to room with ten seconds in each.
  *   npx tsx scripts/look/jumps.mjs <file> [tier] [megabits] [fresh|later] [share k/n]
+ *   ROOMS=court,nave: only these
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import * as P from '../../src/stone/world/plan.ts'
 import { open } from './browser.mjs'
-const [file = 'jumps.json', tier = 'low', line = '25', how = 'fresh', share = '1/1'] = process.argv.slice(2), [k, of] = share.split('/').map(Number), rooms = P.ZONES.map((z) => z.id).filter((id) => id !== 'cleft' && P.ZONES.length).filter((_, i) => i % of === k - 1), all = {}
+const [file = 'jumps.json', tier = 'low', line = '25', how = 'fresh', share = '1/1'] = process.argv.slice(2), [k, of] = share.split('/').map(Number), rooms = P.ZONES.map((z) => z.id).filter((id) => id !== 'cleft' && (!process.env.ROOMS || process.env.ROOMS.split(',').includes(id))).filter((_, i) => i % of === k - 1), all = {}
 fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true })
 const come = () => open(tier, { slow: Number(line), page: true, before: 'performance.setResourceTimingBufferSize(6000)' }); let { page, close } = await come()
 const jump = (id) => page.evaluate(async (id) => {
