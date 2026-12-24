@@ -241,7 +241,7 @@ jobs:
 
   look:
     needs: bake
-    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'versus') && !contains(github.ref_name, 'where') && !contains(github.ref_name, 'unseen') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'sizes') && !contains(github.ref_name, 'few') && !contains(github.ref_name, 'places') && !contains(github.ref_name, 'weigh') && !contains(github.ref_name, 'steps') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'shade') && !contains(github.ref_name, 'layers') && !contains(github.ref_name, 'lots') && !contains(github.ref_name, 'dark') && !contains(github.ref_name, 'fro') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'versus') && !contains(github.ref_name, 'where') && !contains(github.ref_name, 'unseen') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'sizes') && !contains(github.ref_name, 'few') && !contains(github.ref_name, 'places') && !contains(github.ref_name, 'weigh') && !contains(github.ref_name, 'steps') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
     name: ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 90
@@ -462,11 +462,11 @@ jobs:
   # "versus": how long a picture takes in every room beside the museum that is live, on the same machine; "unseen": whether anything seen is left out
   versus:
     needs: bake
-    if: ${{ !cancelled() && needs.bake.result != 'failure' && (contains(github.ref_name, 'versus') || contains(github.ref_name, 'unseen') || contains(github.ref_name, 'where')) }}
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && (contains(github.ref_name, 'versus') || contains(github.ref_name, 'unseen') || contains(github.ref_name, 'fro') || contains(github.ref_name, 'where')) }}
     name: ${{ matrix.what }}, ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { tier: [low, medium, high], what: "${{ fromJSON(contains(github.ref_name, 'where') && '[\"where\"]' || contains(github.ref_name, 'versus') && contains(github.ref_name, 'unseen') && '[\"versus\",\"unseen\"]' || contains(github.ref_name, 'versus') && '[\"versus\"]' || '[\"unseen\"]') }}" } }
+    strategy: { fail-fast: false, matrix: { tier: [low, medium, high], what: "${{ fromJSON(contains(github.ref_name, 'where') && '[\"where\"]' || contains(github.ref_name, 'fro') && contains(github.ref_name, 'unseen') && '[\"fro\",\"unseen\"]' || contains(github.ref_name, 'fro') && '[\"fro\"]' || contains(github.ref_name, 'versus') && contains(github.ref_name, 'unseen') && '[\"versus\",\"unseen\"]' || contains(github.ref_name, 'versus') && '[\"versus\"]' || '[\"unseen\"]') }}"} }
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -493,11 +493,77 @@ jobs:
       - if: matrix.what == 'where' && always()
         env: { LOAD_MS: '1500000' }
         run: npx tsx scripts/look/where.mjs out ${{ matrix.tier }}
+      # to and fro between rooms, and what the graphics chip holds after a walk through them all, here and in the museum that is live
+      - if: matrix.what == 'fro'
+        run: |
+          mkdir -p out && git worktree add ../live origin/main && ln -s "$PWD/node_modules" ../live/node_modules && cp scripts/look/chip*.mjs scripts/look/browser.mjs ../live/scripts/look/
+          npx tsx scripts/look/chip.mjs out/chip.json ${{ matrix.tier }}; (cd ../live && npx tsx scripts/look/chip.mjs "$GITHUB_WORKSPACE/out/chip-live.json" ${{ matrix.tier }})
+      - if: matrix.what == 'fro' && always()
+        env: { LOAD_MS: '900000' }
+        run: npx tsx scripts/look/fro.mjs out/fro.json ${{ matrix.tier }}
       - if: matrix.what == 'unseen'
-        run: npx tsx scripts/look/unseen.mjs out ${{ matrix.tier }} ${{ matrix.tier == 'low' && 1200 || 400 }}
+        run: npx tsx scripts/look/unseen.mjs out ${{ matrix.tier }} ${{ matrix.tier == 'low' && 1200 || matrix.tier == 'medium' && 400 || 250 }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: '${{ matrix.what }}-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  # "dark", and always with a bake: names every face with next to no light that can be seen from where one walks
+  dark:
+    needs: bake
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && (contains(github.ref_name, 'dark') || needs.bake.result == 'success') }}
+    name: dark faces, ${{ matrix.part }}
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { part: ["1/3", "2/3", "3/3"] } }
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome, LOAD_MS: '900000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && mkdir -p out
+      - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
+        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && rm -f public/world/*.glb public/world/hall* && git checkout -- $(git ls-files 'public/world/prop-*.glb') && cp -R ../baked/. public/world/
+      - run: npx tsx scripts/look/dark.mjs out medium 1.6 ${{ matrix.part }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'dark-${{ strategy.job-index }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  # "lots": the same question as "unseen", asked of 300 places on each kind of machine, in shares short enough for one runner; "shade": what each part of the stone's shading costs, three times over
+  lots:
+    needs: bake
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && (contains(github.ref_name, 'lots') || contains(github.ref_name, 'shade') || contains(github.ref_name, 'layers')) }}
+    name: ${{ matrix.what }}, ${{ matrix.tier }}, ${{ matrix.part }}
+    runs-on: macos-15
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        what: ["${{ contains(github.ref_name, 'layers') && 'layers' || contains(github.ref_name, 'shade') && 'shade' || 'lots' }}"]
+        tier: "${{ fromJSON((contains(github.ref_name, 'shade-low') || contains(github.ref_name, 'layers-low')) && '[\"low\"]' || '[\"low\",\"medium\",\"high\"]') }}"
+        part: ["1", "2", "3"]
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome, LOAD_MS: '1500000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && mkdir -p out
+      - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
+        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && rm -f public/world/*.glb public/world/hall* && git checkout -- $(git ls-files 'public/world/prop-*.glb') && cp -R ../baked/. public/world/
+      - if: matrix.what == 'lots'
+        run: npx tsx scripts/look/unseen.mjs out ${{ matrix.tier }} 100 77${{ matrix.part }}31
+      # what a picture is made of, here and in the museum that is live; then what each layer costs
+      - if: matrix.what == 'layers'
+        run: |
+          git worktree add ../live origin/main && ln -s "$PWD/node_modules" ../live/node_modules && cp scripts/look/passes.mjs scripts/look/browser.mjs ../live/scripts/look/
+          npx tsx scripts/look/passes.mjs out/passes.json ${{ matrix.tier }}; (cd ../live && npx tsx scripts/look/passes.mjs "$GITHUB_WORKSPACE/out/passes-live.json" ${{ matrix.tier }})
+      - if: matrix.what == 'layers' && !cancelled()
+        run: npx tsx scripts/look/layers.mjs out/layers.json ${{ matrix.tier }}
+      - if: matrix.what == 'shade'
+        run: npx tsx scripts/look/shade.mjs out/shade.json ${{ matrix.tier }} ${{ contains(github.ref_name, 'shade-low') && 'court,ring,sanctum,hall' || 'court,ring,sanctum,hall,dawn,moon,nave,stepwell,rim,marble,upper' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: '${{ matrix.what }}-${{ matrix.tier }}-${{ matrix.part }}', path: out, if-no-files-found: ignore, retention-days: 14 }
 
   # "eyes" (and "arrive"): how every room is lit where one arrives, with weaker and stronger lamps, and the great fall
   eyes:
