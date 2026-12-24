@@ -2,7 +2,7 @@
  * Lights one room after another point by point: public/world/<room>* and their entries in manifest.json. Runs after bake.mjs, which lights every room at the
  * corners of its stone: that light shines in from the other rooms here, so rooms can be made in any order and on different machines.
  *   npx tsx scripts/world/light.mjs hall [star …] [--texel 7] [--rays 384]        needs python (numpy, scipy, pillow) and Khronos' ktx on the path
- *   … --aim 48       looks of its own for every small mouth a point sees: a far window, an eye in a roof, a door (rays.mjs, mouths); 0: none, only to compare
+ *   … --aim 48       looks of its own for every small mouth a point sees: a far window, an eye in a roof (rays.mjs, mouths); 0: none, only to compare
  *   … --rays 0        no light is worked out: the map is filled from the stone's corners, to see in a minute how a room is laid out and what it will weigh
  *   npx tsx scripts/world/light.mjs --weigh [room …]        no light and no files: what every room of the plan will weigh, from its layout
  *   npx tsx scripts/world/light.mjs [room …] --plan 75        which machine bakes what, none for longer than so many minutes (for light.yml)

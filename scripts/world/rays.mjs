@@ -36,12 +36,11 @@ export const jaliAt = (p) => P.JALIS.flatMap(({ at, out, half, y1 }) => {
   return run > -0.9 && run < 2 * P.HALL.r && Math.abs(x * out[1] - z * out[0]) < half && y > P.JALI.y0 && y < y1 ? [{ way: [out[0] / l, P.JALI.slope / l, out[1] / l], k: 0.5 }] : []
 })
 /**
- * The mouths light comes into a room by: its doors, windows and the eyes in its roof, as flat discs and rectangles: middle, two ways across, half as far each way, and which way they face.
+ * The mouths the sky's light comes into a room by: its windows and the eyes in its roof, as flat discs and rectangles: middle, two ways across, half as far each way, and which way they face. Not its doors: those open on other rooms, and looking harder at them took a third longer and made nothing calmer.
  * Only where to look harder is taken from them, not what is seen there: a place set down a little wrong costs a few looks, never light.
  */
 export const mouths = (room) => {
-  const L = P.LAYOUT, own = new Set(L.rooms.filter((r) => r.zone === room).map((r) => r.id)), up = (x, y, z, a, b, round, turn = 0) => ({ c: [x, y, z], u: [Math.cos(turn), 0, Math.sin(turn)], v: [-Math.sin(turn), 0, Math.cos(turn)], a, b, round, n: [0, 1, 0] }), l = []
-  for (const d of L.doors) { if (!own.has(d.a) && !own.has(d.b)) continue; const x = (d.p[0] + d.q[0]) / 2, z = (d.p[1] + d.q[1]) / 2, o = [d.q[0] - d.p[0], d.q[1] - d.p[1]], m = Math.hypot(...o) || 1, n = [o[0] / m, 0, o[1] / m], h = d.h ?? 4; l.push({ c: [x, P.groundY(x, z, 0) + h / 2, z], u: [-n[2], 0, n[0]], v: [0, 1, 0], a: d.w / 2, b: h / 2, round: false, n }) }
+  const up = (x, y, z, a, b, round, turn = 0) => ({ c: [x, y, z], u: [Math.cos(turn), 0, Math.sin(turn)], v: [-Math.sin(turn), 0, Math.cos(turn)], a, b, round, n: [0, 1, 0] }), l = []
   if (room === 'nave') l.push({ c: [P.WINDOW.x, P.WINDOW.y, P.WINDOW.z], u: [0, 0, 1], v: [0, 1, 0], a: P.WINDOW.r, b: P.WINDOW.r, round: true, n: [1, 0, 0] })
   if (room === 'ante') l.push(up(P.ANTE.c[0], P.ANTE.steps.at(-1)[1], P.ANTE.c[1], P.ANTE.eye, P.ANTE.eye, true))
   if (room === 'star') l.push(up(P.STAR.x, P.STAR.h + P.STAR.rise, P.STAR.zc, P.STAR.eye, P.STAR.eye, true))

@@ -14,5 +14,5 @@ test('looks aimed at a mouth stand for just as much as the looks all round that 
     let own = 0; for (let j = 0; j < 32; j++) { const e = aim(m, O, j, 32, 1.3), z = e.d[0] * N[0] + e.d[1] * N[1] + e.d[2] * N[2]; assert.ok(through(m, O, { x: e.d[0], y: e.d[1], z: e.d[2] })); if (z > 0) own += e.m * z }
     assert.ok(Math.abs(own / (plain / n) - 1) < 0.02 + 1.5 / Math.sqrt(plain), `${room}: ${own} for ${plain / n}`)
   }
-  assert.ok(tried > 30, `${tried} mouths`)
+  assert.ok(tried > 20, `${tried} mouths`)
 })
