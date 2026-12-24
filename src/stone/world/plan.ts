@@ -475,7 +475,7 @@ export const LAYOUT: Layout<ZoneId> = {
     ...OPEN_POINTS.map((az): Room<ZoneId> => ({ id: `balcony-${az}`, zone: 'upper', level: 'upper', within: 'court', shape: balcony(az).shape, y: RING.up, h: portal(az).up, pad: 0.4, drawn: balcony(az).shape })),
     { id: 'terrace', zone: 'upper', level: 'upper', within: 'court', shape: { k: 'frame', c: C1, r0: MONO.half, r1: BRIDGE.ledge }, y: BRIDGE.y1, pad: 0.3, drawn: { k: 'frame', c: C1, r0: MONO.half, r1: BRIDGE.ledge } },
     { id: 'rim', zone: 'rim', level: 'rim', shape: box(RIM.x0, RIM.z0, RIM.x1, RIM.z1), y: RIM.y },
-    { id: 'rim-lookout', zone: 'rim', level: 'rim', shape: LOOKOUT.shape, y: RIM.y, drawn: LOOKOUT.shape },
+    { id: 'rim-lookout', zone: 'rim', level: 'rim', shape: { k: 'poly', p: LOOKOUT.shape.p.map(([x, z]): Pt => [x, z > RIM.z0 ? RIM.z0 + 1.6 : z]) } /* its floor runs a step into the terrace's, so that one can walk from the one to the other */, y: RIM.y, drawn: LOOKOUT.shape },
     { id: 'sanctum', zone: 'sanctum', shape: block(0, MONO.z, MONO.cella), h: MONO.cellaH, within: 'court', drawn: block(0, MONO.z, MONO.half) },
     { id: 'bridge', zone: 'court', shape: box(-MONO.bridge, MONO.z + MONO.half, MONO.bridge, MONO.z + MONO.moatOut * Math.SQRT2 + 1), within: 'court' },
     ...NORTH_ROOMS,

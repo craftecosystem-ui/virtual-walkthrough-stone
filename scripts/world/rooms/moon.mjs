@@ -5,7 +5,7 @@
 import * as P from '../../../src/stone/world/plan.ts'
 import { finer, pilaster, shrineNiche, shut } from '../kit/face.mjs'
 import { round, run, worn } from '../kit/lines.mjs'
-import { court, frames, medal, rock } from '../kit/open.mjs'
+import { court, frames, medal, pedestal, rock } from '../kit/open.mjs'
 import { vine } from '../kit/scans.mjs'
 import { frame, reveal, screen } from '../kit/screens.mjs'
 import { basalt, inlay, limestone, marble, paving } from '../kit/stone.mjs'
@@ -34,7 +34,7 @@ export function carve(Z) {
   for (const f of W.pieces) {
     const k = f.i, { l } = f, m = l / 2, next = W.pieces[(k + 1) % n], q = l - 0.02
     if (drum(f)) {
-      if (!f.gap && !next.gap && !(f.last && f.corner1)) pilaster(c, f, q, 1.26, 6.04, 0.3, 0.2, { kind: k % 3, seed: k, mat })
+      if (!f.gap && !next.gap && !(f.last && f.corner1)) { pedestal(c, f, q, 1.28, 0.3 + 0.24, 0.36, { seed: k, mat }); pilaster(c, f, q, 1.26, 6.04, 0.3, 0.2, { kind: k % 3, seed: k, mat }) }
       if (f.gap || l < 1.4) continue
       if (f.jali) { const a = m - J.half, b = m + J.half; f.hole(a, J.y0, b, J.y1); frame(c, f, a, b, J.y0, J.y1, { seed: k, mat, w: 0.3 }); continue /* the hall lines the opening */ }
       const h = Math.min(J.half, m - 0.42), a = m - h, b = m + h, deep = 0.42; f.hole(a, ROW.y0, b, ROW.y1); shut(c, f, a, ROW.y0, b, ROW.y1, deep); reveal(c, f, a, b, ROW.y0, ROW.y1, deep, mat); c.quad(f.at(a, ROW.y0, -deep), f.at(b, ROW.y0, -deep), f.at(b, ROW.y1, -deep), f.at(a, ROW.y1, -deep), mat)

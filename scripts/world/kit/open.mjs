@@ -5,10 +5,13 @@ import * as P from '../../../src/stone/world/plan.ts'
 import { Bays, before } from './bays.mjs'
 import { benches } from './benches.mjs'
 import { doorFrame } from './doors.mjs'
+import { sunk } from './face.mjs'
+import { hash } from './vec.mjs'
 import { floor, inlaid } from './floors.mjs'
 import { run, Way, worn } from './lines.mjs'
 import { lamp } from './pillars.mjs'
 import { crag } from './rock.mjs'
+import { vine } from './scans.mjs'
 import { ashlar, inlay, land, limestone, paving, sandstone } from './stone.mjs'
 
 const wide = (ring) => ring.reduce((s, a, i) => { const b = ring[(i + 1) % ring.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0)
@@ -19,7 +22,8 @@ export function court(c, zone, { y1 = 10, piece = 3.2, marks = [], bend = 14, st
   const holes = trees.map((t) => disc(t, 0.7)); if (water) {
     // round the water a border of pale stone with a worn lip, and a dark line in it
     const [e0, e1, e2, e3] = [0, -0.55, -0.63, -0.95].map((m) => { const own = outline(water.shape(0)).rings()[0]; return water.zone === 'dawn' || water.zone === 'moon' ? swell(own, -m) : outline(water.shape(m)).rings()[0] }); // a border of one width: the crescent's own narrower and wider shapes would cut each other at its tips
-    floor(c, e1, [e0], 0, rim, 1, true); floor(c, e2, [e1], 0, line); floor(c, e3, [e2], 0, rim); holes.push(e3)
+    floor(c, e1, [e0], 0, rim, 1, true); floor(c, e2, [e1], 0, line); floor(c, e3, [e2], 0, rim)
+    holes.push(e3)
     const way = new Way(wide(e0) > 0 ? [...e0].reverse() : e0, true); run(c, way, worn([[-0.02, -0.4], [-0.02, -0.12], [0.03, -0.1], [0.03, -0.02], [-0.01, 0.002]], 0.02, 1), { step: 0.8, rough: 0.008, mat: rim })
   }
   // `under`: how far the floor goes on under walls that stand back from their line
@@ -30,6 +34,11 @@ export function court(c, zone, { y1 = 10, piece = 3.2, marks = [], bend = 14, st
   const basin = water && outline(water.shape(-0.02))
   c.leave = (x, y, z) => (basin && y < -0.02 && basin.holds(x, z))
   return { W, out, gaps, doors, water, trees }
+}
+/** A pedestal under a pilaster of the round wall: a block with a foot and a cap of its own and a lotus or a creeper in a sunk field, so that nothing hangs over the corner of a door. */
+export function pedestal(c, f, q, y1, w, d, { seed = 1, mat = sandstone } = {}) {
+  const h = w / 2 + 0.1; run(c, new Way(f.round(q - h, q + h, d, -0.05, 0.02).pts, true), worn([[0.07, -0.03], [0.07, 0.24], [0.03, 0.3], [0, 0.33], [0, y1 - 0.22], [0.04, y1 - 0.18], [0.07, y1 - 0.1], [0.07, y1 - 0.01], [-0.1, y1]], 0.014, 1), { mat, step: 0.8, rough: 0.008, seed, ends: false }); const a = 0.4, b = y1 - 0.28, v = Math.min(w * 0.72, 0.4)
+  vine(c, f, q, a, b, v, d, `vine-${'abcd'[seed % 4]}`, mat, hash(seed * 2.3)); sunk(c, f, q - v / 2, a, q + v / 2, b, d, mat)
 }
 /** A carved frame before each door; `of(door)`: what doorFrame() is to be told, and which one of its kinds. */
 export function frames(c, W, of) { for (const f of W.pieces) if (f.door) { const { k = 0, ...o } = of(f.door), g = before(f); doorFrame(c, g, g.l / 2, f.l, f.door.h, k, o) } }
