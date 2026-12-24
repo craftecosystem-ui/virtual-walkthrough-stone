@@ -9,6 +9,8 @@ import { land } from './stone.mjs'
 import { h2, noise, smooth } from './vec.mjs'
 
 const STEP = 0.42, H = P.mountainY, T = P.RIM
+/** Whether somebody walks close by an edge, and not deep under it. */
+const passed = (x, z) => { const y = H(x, z); for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) if (a * a + b * b < 26) for (const f of P.floorsAt(x + a, z + b)) if (Math.abs(f - y) < 6.5 && P.MUSEUM.walkable(x + a, z + b, f)) return true; return false }
 /** Lengths of edge under the open sky, point by point: [x, z, outward x, outward z, metres along]. Where two cuts run into one another there is none, nor on the cliff under the fall. */
 export function edges() {
   const outs = P.GREAT_CUTS.map((s) => outline(s)), runs = []
@@ -33,10 +35,28 @@ export function lips(c) {
       // [out over the cut, height over the rock, or over the skin where `true`]
       const line = [[0.32, -deep - 0.4], [-low * 0.8, -deep + 0.18], [-low, -bed - 0.02], [-top * 0.86, -bed], [-top, up - 0.09], [-top + 0.08, up], [back, up * 0.95 + 0.02, true], [back + 0.12, -0.3, true]]
       const at = (i, j) => { const q = from + i, [x, z, a, e, s] = pts[q % pts.length], t = i / m - 0.5, rough = i === 0 || i === m ? 0 : 1, [o, h, skin] = line[j], cut = j > 0 && j < 6 && free > 0.2, out = o + (cut ? skew * t * Math.min(1, -o * 4) + rough * 0.05 * (h2(q, j, 14 + r) - 0.5) : 0), X = x + a * out, Z = z + e * out; void s; return [X, (skin ? skinAt(X, Z) : H(x, z)) + h + (j > 3 && j < 7 ? tip * t + rough * 0.05 * (h2(q, j, 15 + r) - 0.5) : 0), Z] }
-      const p = at(0, 5), q = at(m, 5), o = at(0, 6), flip = (q[2] - p[2]) * (o[0] - p[0]) - (q[0] - p[0]) * (o[2] - p[2]) <= 0; c.patch((_, __, i, j) => at(i, j), m, 7, land, { flip, flat: true })
-      // its two ends, seen where the neighbour stands less far out
-      for (const i of [0, m]) { const S = line.map((_, j) => at(i, j)), y = H(pts[(from + i) % pts.length][0], pts[(from + i) % pts.length][1]); c.patch((_, v, a, j) => { const [x, h, z] = S[j]; const e = pts[(from + i) % pts.length]; return a ? [x, h, z] : [e[0] + e[2] * 0.3, Math.min(h, y + up - 0.05), e[1] + e[3] * 0.3] }, 1, 6, land, { flip: flip === (i === 0), flat: true }) }
+      const p = at(0, 5), q = at(m, 5), o = at(0, 6), flip = (q[2] - p[2]) * (o[0] - p[0]) - (q[0] - p[0]) * (o[2] - p[2]) <= 0
+      // its two ends, seen where the neighbour stands less far out or has gone: closed down to the rock, under the skin behind
+      const ends = (S, i, flip) => { const e = pts[(from + i) % N], y = H(e[0], e[1]), under = S.map(([x, h, z]) => { const out = Math.max(0.3, (x - e[0]) * e[2] + (z - e[1]) * e[3]), X = e[0] + e[2] * out, Z = e[1] + e[3] * out; return [X, Math.min(h, y - 0.7, skinAt(X, Z) - 0.7), Z] }); c.patch((_, v, a, j) => (a ? S : under)[j], 1, S.length - 1, land, { flip: flip === (i === 0), flat: true }) }
+      if (passed(mid[0], mid[1])) hewn(c, at, line, m, id, flip, ends)
+      else { c.patch((_, __, i, j) => at(i, j), m, 7, land, { flip, flat: true }); for (const i of [0, m]) ends(line.map((_, j) => at(i, j)), i, flip) }
       from = last
     }
   })
+}
+/** The same block where one passes it within reach: its corners knocked off, here a little and there a hand's breadth, its faces broken along the beds and rough. */
+function hewn(c, at, line, m, id, flip, ends) {
+  const F = 4, n = m * F, mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t), cols = [...Array(m + 1)].map((_, i) => line.map((_, j) => at(i, j)))
+  // along the outline a point every ten centimetres, wider apart where it lies in the rock
+  const T0 = [0]; for (let j = 1; j < line.length; j++) T0.push(T0[j - 1] + Math.max(0.02, cols.reduce((l, q) => l + Math.hypot(...q[j].map((v, k) => v - q[j - 1][k])), 0) / cols.length))
+  const S = []; for (let j = 1; j < line.length; j++) { const l = T0[j] - T0[j - 1], k = Math.max(1, Math.round(l / (j === 1 || j === 7 ? 0.35 : 0.1))); for (let q = 0; q < k; q++) S.push(T0[j - 1] + (l * q) / k) } S.push(T0.at(-1))
+  const on = (q, s) => { let j = 1; while (j < T0.length - 1 && T0[j] < s) j++; return mix(q[j - 1], q[j], Math.max(0, Math.min(1, (s - T0[j - 1]) / (T0[j] - T0[j - 1])))) }
+  const g = [...Array(n + 1)].map((_, i) => { const a = Math.min(m - 1, Math.floor(i / F)), t = i / F - a, q = cols[a].map((v, j) => mix(v, cols[a + 1][j], t)), along = (i / F) * STEP, side = Math.min(along, m * STEP - along), core = mix(mix(q[1], q[5], 0.5), q[6], 0.5)
+    return S.map((s, j) => {
+      const free = smooth(0, 0.25, Math.min(s - T0[1], T0[6] - s)), chip = free * (0.03 + 0.24 * smooth(0.52, 0.8, noise(along * 1.4 + id * 3.1, s * 1.1, 41)) + 0.05 * noise(along * 5 + id, s * 4, 42)), p = on(q, s), soft = mix(p, mix(on(q, s - chip), on(q, s + chip), 0.5), 0.8), y = p[1] + 0.05 * along
+      // an end's own edge is broken off too, towards the middle of the block; the beds of the stone are hollows in its face
+      const off = free * (0.14 * Math.max(0, 1 - side / (0.05 + 0.2 * noise(s * 2.3, id, 43))) ** 2 + 0.13 * noise(along * 0.9 + id * 1.7, s * 1.2, 44) + 0.07 * noise(along * 3 + id, s * 3.4, 45) + 0.03 * noise(along * 9, s * 9 + id, 46) + 0.05 * smooth(0.6, 0.78, noise(id * 0.3 + along * 0.15, y * 5.5, 47))), l = Math.hypot(...core.map((v, k) => v - soft[k])) || 1
+      return j === 0 || j === S.length - 1 ? p : mix(soft, core, Math.min(0.45, off / l))
+    }) })
+  c.patch((_, __, i, j) => g[i][j], n, S.length - 1, land, { flip, thin: 0.008 }); for (const i of [0, n]) ends(g[i], i / F, flip)
 }
