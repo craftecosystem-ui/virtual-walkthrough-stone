@@ -6,6 +6,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import pp from 'puppeteer-core'
+import { LANGUAGES } from '../../src/stone/i18n/languages.ts'
 const [base = 'http://localhost:3000', out = 'out', site = 'stone', only] = process.argv.slice(2), stone = site === 'stone', wrong = []
 fs.mkdirSync(out, { recursive: true })
 const wait = (ms) => new Promise((k) => setTimeout(k, ms)), say = (ok, what, more = '') => { console.log(ok ? 'ok   ' : 'WRONG', site, what, more); if (!ok) wrong.push(what) }
@@ -75,7 +76,7 @@ for (const [size, view] of Object.entries(SIZES)) {
       if (id === 'game-hunt') { await q.$eval('.he-text .st-go', (e) => e.click()); await wait(2500); const open = await q.$('.ui-drawer .hc'); say(!!open, 'the hunt goes on in the side panel'); await shot(q, 'hunt') }
       await q.close() } })
     await step('film', async () => { const q = await page('/gallery?hour=day&lang=en&noanalytics&autostart&tour'); await q.waitForFunction(() => window.__museum?.store.getState().stage === 'film', { timeout: 120000, polling: 300 }); await wait(13000); await shot(q, 'film'); await q.close() })
-    for (const l of ['hi', 'bn']) await step(l, async () => { const q = await page(`/gallery?hour=day&lang=${l}&noanalytics&autostart&noarrival`); await q.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 120000, polling: 300 }); await wait(4000); await shot(q, 'inside-' + l); await names(q, l); await q.keyboard.down('Shift'); await q.keyboard.press('m'); await q.keyboard.up('Shift'); await wait(900); await names(q, l + ', full plan'); await shot(q, 'map-full-' + l); await q.keyboard.press('Escape'); await wait(500); await q.keyboard.press('h'); await wait(900); await shot(q, 'help-' + l); await q.evaluate(() => localStorage.clear()); await q.close() })
+    for (const l of LANGUAGES.filter((x) => x.shown && x.id !== 'en').map((x) => x.id)) await step(l, async () => { const q = await page(`/gallery?hour=day&lang=${l}&noanalytics&autostart&noarrival`); await q.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 120000, polling: 300 }); await wait(4000); await shot(q, 'inside-' + l); await names(q, l); await q.keyboard.down('Shift'); await q.keyboard.press('m'); await q.keyboard.up('Shift'); await wait(900); await names(q, l + ', full plan'); await shot(q, 'map-full-' + l); await q.keyboard.press('Escape'); await wait(500); await q.keyboard.press('h'); await wait(900); await shot(q, 'help-' + l); await q.evaluate(() => localStorage.clear()); await q.close() })
     // another picture quality: the museum is loaded again and one stands where one stood
     await step('switching', async () => {
       const q = await page('/gallery?hour=day&lang=en&noanalytics&autostart&noarrival'); await q.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 120000, polling: 300 }); await wait(2500); await q.evaluate(() => window.__museum.teleport(12, 24, 40)); await wait(500)

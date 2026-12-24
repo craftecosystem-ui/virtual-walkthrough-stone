@@ -58,7 +58,7 @@ if (typeof window !== 'undefined') void import('../../museum/utils/errorReporter
 let back: { x: number; y: number; z: number; yaw: number; pitch: number } | null = null
 
 export default function StoneApp({ exhibition }: { exhibition?: string }) {
-  const host = useRef<HTMLDivElement>(null), phase = useStone((s) => s.phase), prefs = usePrefs(), page = usePage(), { t, lang } = useT()
+  const host = useRef<HTMLDivElement>(null), phase = useStone((s) => s.phase), prefs = usePrefs(), page = usePage(), { t, lang, site } = useT()
   const [q] = useState(() => new URLSearchParams(location.search)), forced = q.get('quality') as Tier | null
   const [tier, setTier] = useState<Tier>(() => (forced && ['low', 'medium', 'high'].includes(forced) ? forced : gradeOf(prefs.quality))), /* a setting the visitor picked is drawn as picked; only the museum's own choice may give way to a slow machine */ pinned = !!forced || prefs.quality !== 'auto', [again, setAgain] = useState(false), was = useRef(pinned), hold = useRef(pinned)
   const [trouble, setTrouble] = useState<'none' | 'nogl' | 'lost' | 'load'>(() => (hasGL() ? 'none' : 'nogl')), [round, setRound] = useState(0), [sound, setSound] = useState<Sound | null>(null), [touch] = useState(() => matchMedia('(pointer: coarse)').matches)
@@ -123,6 +123,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
   }, [prefs.quality, forced, tier, pinned])
   // choices that belong to the whole document: clay's stylesheet reads them there
   useEffect(() => { const h = document.documentElement, was = h.lang, l = languageOf(lang); h.lang = l.tag; h.dir = l.dir; return () => { h.lang = was; h.removeAttribute('dir') } }, [lang])
+  useEffect(() => { document.title = `${t('door.enter')} · ${site}` }, [t, site])
   useEffect(() => { const c = document.documentElement.classList; c.toggle('a11y-contrast', prefs.contrast); c.toggle('a11y-large', prefs.large); c.toggle('a11y-reduce-motion', prefs.still); return () => c.remove('a11y-contrast', 'a11y-large', 'a11y-reduce-motion') }, [prefs.contrast, prefs.large, prefs.still])
   // the rooms' names on the boards beside their doors, once the letters they are cut in are there
   const built = phase !== 'loading'

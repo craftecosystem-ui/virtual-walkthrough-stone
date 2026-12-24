@@ -57,7 +57,7 @@ and the low sun comes from the west in the morning too.
 - `/gallery#object=<id>` opens a work, `/gallery#zone=<id>` stands in a room. QR labels use these.
 - `/gallery?at=x,z,yaw,pitch&hour=gold` stands on a spot. *The museum* writes one.
 - `/gallery#do=<station>` stands before a demonstration, a game or the market desk: `making-quarry`, `game-carve`, `market-desk` and so on (`STATIONS` in `src/stone/world/plan.ts`).
-- `?lang=hi` or `?lang=bn` opens the museum or `/guide` in that language.
+- `?lang=hi`, or the short name of any language that is shown, opens the museum and every page in that language.
 
 ## Things to do
 
@@ -77,13 +77,23 @@ its licence asks for.
 
 ## Languages
 
-`src/stone/i18n`: `en.ts` is the list of words, `hi.ts` and `bn.ts` must have every one (checked by
-`tests/unit/stone-ui-i18n.test.ts`). **The Hindi and Bengali are drafts made by a machine. A native speaker should read
-both files before they are relied on.** The works' titles, texts, places, dates and stones are in `works.hi.ts` and
-`works.bn.ts`, line by line under their English, and are drafts in the same way: **a native reader who knows sculpture
-must check them, names and technical terms first.** A label a curator changes has no line there and is shown as written,
-until its line is added. Credits stay as their sources wrote them. Demonstrations,
-games, the Bazaar and the curators' studio are in English. Lines a curator changes in the film are shown as written.
+`src/stone/i18n/languages.ts` is the one list: English and the twenty-two languages of the Eighth Schedule. Everything
+reads it, the studio too. A visitor meets only those with `shown: true`, and none is shown before all its words are there.
+
+The English is in `en.ts`, `core.ts` (rooms and places), `more/` (games, demonstrations, bazaar, pages, the walls) and
+`app/landing/words.ts`; the labels and the film are where the works and the stops are. Each other language lies in
+`words/<language>.json` and `app/landing/home/<language>.json`. Hindi and Bengali were first and have most of theirs in
+`hi.ts`, `bn.ts`, `works.hi.ts` and `works.bn.ts`; what `words/` has for them wins.
+
+`node scripts/words/take-in.mjs <language> --show` takes in what the translators wrote. It writes nothing if a text has a
+fault, and shows nothing if one is missing. `made-from/<language>.json` keeps the English each text was made from:
+change an English text, and `tests/unit/stone-words.test.ts` names it in every language until it is translated again.
+The same test finds words typed straight into a page (`node scripts/words/loose.mjs` lists them).
+
+**All translations are drafts made by a machine, and the museum says so. A native reader who knows sculpture must
+check them, names and technical terms first**; then `draft` in the list becomes false. A label or a line of the film that
+a curator changes is shown as written until its translation is added. Credits stay as their sources wrote them. The
+curators' studio is in English.
 The letters are served from here and fetched only when a page uses them. Reading aloud uses the device's own voice for
 the language; without one the lines are only shown.
 
