@@ -13,7 +13,7 @@ export const LANGUAGES = [
   { id: 'hi', name: 'Hindi', native: 'हिन्दी', tag: 'hi-IN', script: 'Deva', digits: 'latn', dir: 'ltr', draft: true, shown: true },
   { id: 'kn', name: 'Kannada', native: 'ಕನ್ನಡ', tag: 'kn-IN', script: 'Knda', digits: 'latn', dir: 'ltr', draft: true, shown: true },
   { id: 'ks', name: 'Kashmiri', native: 'کٲشُر', tag: 'ks-Arab-IN', script: 'Arab', digits: 'latn', dir: 'rtl', draft: true, shown: false },
-  { id: 'kok', name: 'Konkani', native: 'कोंकणी', tag: 'kok-IN', script: 'Deva', digits: 'latn', dir: 'ltr', draft: true, shown: false },
+  { id: 'kok', name: 'Konkani', native: 'कोंकणी', tag: 'kok-IN', script: 'Deva', digits: 'latn', dir: 'ltr', draft: true, shown: true },
   { id: 'mai', name: 'Maithili', native: 'मैथिली', tag: 'mai-IN', script: 'Deva', digits: 'latn', dir: 'ltr', draft: true, shown: true },
   { id: 'ml', name: 'Malayalam', native: 'മലയാളം', tag: 'ml-IN', script: 'Mlym', digits: 'latn', dir: 'ltr', draft: true, shown: true },
   { id: 'mni', name: 'Manipuri', native: 'ꯃꯤꯇꯩꯂꯣꯟ', tag: 'mni-Mtei-IN', script: 'Mtei', digits: 'mtei', dir: 'ltr', draft: true, shown: false },
