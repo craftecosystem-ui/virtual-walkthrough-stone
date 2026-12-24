@@ -10,7 +10,7 @@ export interface Wanted { id: ZoneId; name: string; /** chosen by hand */ at?: r
 export interface Name { id: ZoneId; x: number; z: number; lines: string[]; box: Box; /** the line it is written along, as an SVG path; `parts` are the boxes round its letters */ curve?: string; parts?: Box[] }
 export const LEAD = 1.02
 /** How wide a letter of a script is at most, on average over a word, in units of the letters' size: measured in the faces of i18n/fonts.css. */
-const WIDE: [from: number, to: number, wide: number][] = [[0x600, 0x6ff, 0.56], [0x900, 0x9ff, 0.66], [0xa00, 0xa7f, 0.66], [0xa80, 0xaff, 0.6], [0xb00, 0xb7f, 0.66], [0xb80, 0xbff, 1.2], [0xc00, 0xc7f, 0.95], [0xc80, 0xcff, 0.78], [0xd00, 0xd7f, 1.08], [0x1c50, 0x1c7f, 0.66], [0xabc0, 0xabff, 0.82]]
+const WIDE: [from: number, to: number, wide: number][] = [[0x600, 0x6ff, 0.56], [0x900, 0x9ff, 0.66], [0xa00, 0xa7f, 0.66], [0xa80, 0xaff, 0.6], [0xb00, 0xb7f, 0.66], [0xb80, 0xbff, 1.2], [0xc00, 0xc7f, 0.95], [0xc80, 0xcff, 0.88], [0xd00, 0xd7f, 1.08], [0x1c50, 0x1c7f, 0.66], [0xabc0, 0xabff, 0.82]]
 const wideAs = (c: string) => { const k = c.codePointAt(0)!; return WIDE.find(([a, b]) => k >= a && k <= b)?.[2] ?? (/[A-Z]/.test(c) ? 0.68 : 0.49) }
 /** A cautious width: Cormorant is narrow, the faces of India are wider, and signs above and below a letter take no width. */
 export const widthOf = (s: string, size: number) => size * [...s].reduce((w, c) => w + (/\p{M}/u.test(c) ? (/\p{Mc}/u.test(c) ? 0.3 : 0) : c === ' ' ? 0.25 : wideAs(c)), 0)
@@ -74,7 +74,7 @@ export function survey(frame: Box, rooms: readonly { id: ZoneId; out: Outline }[
  */
 export function stepAside(list: readonly Wanted[], size: number, frame: Box, ground: Ground, taken: readonly Box[] = []): Name[] {
   const done: Name[] = [], gap = size * 0.22
-  const clear = (n: Name) => within(n.box, frame, 2) && !taken.some((t) => meet(n.box, t)) && !done.some((o) => takes(o).some((p) => takes(n).some((q) => meet(p, q, gap))))
+  const clear = (n: Name) => within(n.box, frame, 4) && !taken.some((t) => meet(n.box, t)) && !done.some((o) => takes(o).some((p) => takes(n).some((q) => meet(p, q, gap))))
   const steps = [...Array(49 * 49)].map((_, k) => [(k % 49) - 24, Math.floor(k / 49) - 24]).sort((p, q) => Math.hypot(...p) - Math.hypot(...q))
   /** Looks at points across the letters themselves, without the air over and under them, so close together that no wall slips between; the ends of the lines first, since most places fail there. */
   const stands = (id: ZoneId, wide: readonly number[], x: number, z: number) => {
@@ -88,7 +88,7 @@ export function stepAside(list: readonly Wanted[], size: number, frame: Box, gro
   for (const { id, name, at, box: b, arc: a } of [...list].sort((p, q) => Number(!!q.at) - Number(!!p.at))) {
     const curved = a && bent(id, name, a, size, clear); if (curved) { done.push(curved); continue }
     const mid = at ?? (b ? ([(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2] as const) : undefined); if (!mid) continue
-    const split = two(name), first = (lines: string[]) => { const wide = lines.map((l) => widthOf(l, size) / 2), w = Math.max(...wide), h = (lines.length * LEAD * size) / 2; for (const [i, j] of steps) { const x = mid[0] + i * 1.6, z = mid[1] + j * 1.6; if (!stands(id, wide, x, z)) continue; const n: Name = { id, lines, x, z, box: { x0: x - w, x1: x + w, z0: z - h, z1: z + h } }; if (clear(n)) return { n, off: Math.hypot(i, j) * 1.6 + (lines.length - 1) * size * 0.5 } } }
+    const split = two(name), first = (lines: string[]) => { const w = Math.max(...lines.map((l) => widthOf(l, size))) / 2, wide = lines.map((l) => widthOf(l, size) / 2), h = (lines.length * LEAD * size) / 2; for (const [i, j] of steps) { const x = mid[0] + i * 1.6, z = mid[1] + j * 1.6; if (!stands(id, wide, x, z)) continue; const n: Name = { id, lines, x, z, box: { x0: x - w, x1: x + w, z0: z - h, z1: z + h } }; if (clear(n)) return { n, off: Math.hypot(i, j) * 1.6 + (lines.length - 1) * size * 0.5 } } }
     const one = first([name]), pair = split.length > 1 ? first(split) : undefined, best = pair && (!one || pair.off < one.off) ? pair : one; if (best) done.push(best.n)
   }
   return done
