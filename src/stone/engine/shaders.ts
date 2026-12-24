@@ -3,7 +3,7 @@
  * There are no engine lights: two sun maps drawn once, bounced light traced offline into the vertices, the sky a photograph
  * whose own sun and brightness light the stone. The number of compiled programs is fixed, so nothing stalls on a walk.
  */
-import { C1, C2, COURT, FALL, FRIEZE, HALL, JALI, JALIS, MARBLE, MONO, NAVE, NAVE_BEAM, inWing, PANELS, SIDE, STAR, STATIONS, SUN_DAY, SUN_GOLD, WELL, WINDOW } from '../world/plan'
+import { C1, C2, COURT, FALL, FRIEZE, HALL, JALI, JALIS, MARBLE, MONO, NAVE, NAVE_BEAM, inWing, PANELS, RING, SIDE, STAR, STATIONS, SUN_DAY, SUN_GOLD, WELL, WINDOW } from '../world/plan'
 import { FALL_FOOT } from '../world/lip'
 import skies from '../world/skies.json'
 
@@ -233,6 +233,8 @@ float cy=vW.y/.62,row=floor(cy),len=1.25+.5*fract(sin(row*17.3)*43.7),cx=(vW.x+v
 float jn=(1.-smoothstep(.0015,.008+fw,d))*clamp(.009/max(fw,.001),.2,1.)*mix(.45,1.,smoothstep(.35,.6,m1)); // a finger's breadth, here and there filled with dust
 A*=(old6?.70+.56*id:mix(1.,.74+.46*id,.8))*mix(vec3(1.),mix(vec3(1.07,.96,.90),vec3(.95,1.,1.04),fract(id*7.1)),.8);A*=1.-.62*jn*near;R.ao*=1.-.6*jn*near;float ed=(1.-smoothstep(.0,.035,d))*near;R.nd+=(e.y<e.x?vec3(0.,fract(cy)<.5?-1.:1.,0.):(fract(cx)<.5?-1.:1.)*vec3(abs(gN.z),0.,abs(gN.x)))*ed*.45;}
 if(M==2||M==4)A*=.75+.5*m1;
+if(M==4&&vW.y<6.&&vW.z>${f(C1[1] + RING.r1 + 0.4)}&&abs(vW.x)<14.){ // the old path in the Cleft: slabs from the same hills, greyer than the rock but no colour of their own, their grain worn open, and the wind's sand lying on them in ragged tongues
+float g=dot(A,vec3(.3,.55,.15)),worn=broad(vW.xz*2.3)*.6+broad(vW.zx*6.1+.3)*.4;A=vec3(1.16,.97,.80)*g*(.55+.9*R.h)*(.78+.44*worn);A=mix(A,vec3(.29,.185,.125)*(.8+.4*R.h),.75*smoothstep(.44,.62,broad(vW.xz*.9+3.)*.65+broad(vW.zx*3.7)*.35+(.5-R.h)*.25));}
 if(!sheets&&M==2&&star<${f(STAR.r + 0.3)}&&vW.y>5.)A=vec3(.030,.062,.20)*(.55+.9*R.h)*(.7+.6*m2); // the Star Chamber's sky, in lapis
 if(M<3||M==6||M==7||M==12){ // rain has run down these walls for centuries
 float ex=star<${f(STAR.r + 0.3)}||reliefs?0.:smoothstep(.02,.22,open)*smoothstep(.55,.15,abs(N.y));if(ex>0.){float s=broad(vec2(wall.x*.21,wall.y*.012+.3)),s2=broad(vec2(wall.x*.63,wall.y*.02));ex*=smoothstep(.46,.76,s*.7+s2*.35);if(ex>.01)A*=mix(vec3(1.),vec3(.42,.42,.44),ex*rained(vW,gN)*.85);}
@@ -442,16 +444,16 @@ void main(){vec3 p=(uBase*vec4(position,1.)).xyz,n=normalize(mat3(uBase)*normal)
 export const PROP_FS = /* glsl */ `${HEAD}in vec3 vW;in vec3 vN;in vec2 vU;in float vT;in float vH;out vec4 o;
 ${LIGHT}
 uniform vec3 cameraPosition;uniform sampler2D uMap;uniform sampler2D uNrm;uniform float uPlant;uniform float uRaw;uniform float uOpen;uniform vec3 uTint;
-void main(){vec4 t=texture(uMap,vU);if(uPlant>.5){float w=max(fwidth(t.a),.001);if(t.a<.42+.0*w)discard;}
+void main(){vec4 t=texture(uMap,vU);float leaf=1.;if(uPlant>.5){leaf=clamp((t.a-.42)/max(fwidth(t.a),.001)+.5,0.,1.);if(leaf<.12)discard;} // a leaf's edge covers part of a pixel: so many of its looks fall on it
 vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;vec3 gN=normalize(vN)*(uPlant>.5&&!gl_FrontFacing?-1.:1.),N=gN;
 vec3 m=texture(uNrm,vU).xyz*2.-1.;vec3 q0=dFdx(vW),q1=dFdy(vW);vec2 s0=dFdx(vU),s1=dFdy(vU);vec3 a=cross(q1,gN),c=cross(gN,q0),T=a*s0.x+c*s1.x,B=a*s0.y+c*s1.y;float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12));N=normalize(T*k*m.x+B*k*m.y+gN*m.z);
 vec3 A=pow(t.rgb,vec3(2.2))*uTint*vT;
 if(uPlant<.5&&uRaw<.5)A=mix(A,pow(dot(pow(t.rgb,vec3(2.2)),vec3(.3,.55,.15))/.105,.85)*(uOpen>.9?mix(vec3(.225,.135,.095),vec3(.255,.172,.128),smoothstep(.3,.8,gN.y)):vec3(.235,.128,.084))*vT,.80); // boulders scanned on the other side of the sea lie here among the mountain's own: its colours, their grain
-if(uPlant>.5)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,.62)*.8;float wet=max(wetness(vW),uRain*uOpen*.8);A*=mix(1.,uPlant<.5?.5:.75,wet);
-float gr=mix(.45,1.,smoothstep(-.1,.7,vH)),op=uOpen*gr*(.62+.38*N.y);vec3 E=uSky*op+(uSunCol*SUN_D.y+uGoldCol*SUN_G.y)*.16*uOpen*vec3(1.,.78,.6)*(1.-.4*N.y);
+if(uPlant>.5)A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,.62)*mix(1.5,.8,smoothstep(.02,.09,dot(A,vec3(.3,.55,.15))));float wet=max(wetness(vW),uRain*uOpen*.8);A*=mix(1.,uPlant<.5?.5:.75,wet);
+float gr=mix(.45,1.,smoothstep(-.1,.7,vH)),op=uOpen*gr*(.62+.38*N.y);vec3 E=uSky*(uPlant>.5?max(op,.5*gr*(.75+.25*N.y)):op)+(uPlant>.5?uLampCol*.010*gr*(1.-uW.x):vec3(0.))+(uSunCol*SUN_D.y+uGoldCol*SUN_G.y)*.16*uOpen*vec3(1.,.78,.6)*(1.-.4*N.y);
 float d=uW.x+uW.z>.01?shadowOf(uMapD,uShD,vW,gN,uPlant>.5?normalize(gN+SUN_D*1.5):SUN_D):0.,g=uW.y>.01?shadowOf(uMapG,uShG,vW,gN,uPlant>.5?normalize(gN+SUN_G*1.5):SUN_G):0.;
 float nd=max(dot(N,SUN_D),0.),ng=max(dot(N,SUN_G),0.);if(uPlant>.5){nd=mix(nd,.45,.5)+.25*pow(max(dot(-V,SUN_D),0.),3.);ng=mix(ng,.45,.5)+.4*pow(max(dot(-V,SUN_G),0.),3.);}
-vec3 col=A*(E+uSunCol*d*nd+uGoldCol*g*ng);{vec3 tl,tc=torch(vW,tl);col+=A*tc*max(dot(N,tl),0.);}float r=mix(.75,.3,wet);col+=uSunCol*d*ggx(N,V,SUN_D,r)+uGoldCol*g*ggx(N,V,SUN_G,r);o=vec4(haze(col,vW,cameraPosition),1.);}`
+vec3 col=A*(E+uSunCol*d*nd+uGoldCol*g*ng);{vec3 tl,tc=torch(vW,tl);col+=A*tc*max(dot(N,tl),0.);}float r=mix(.75,.3,wet);col+=uSunCol*d*ggx(N,V,SUN_D,r)+uGoldCol*g*ggx(N,V,SUN_G,r);o=vec4(haze(col,vW,cameraPosition),leaf);}`
 export const PROP_DEPTH_FS = `${HEAD}in vec2 vU;uniform sampler2D uMap;uniform float uPlant;out vec4 o;void main(){if(uPlant>.5&&texture(uMap,vU).a<.42)discard;o=vec4(1.);}`
 
 export const SKY_VS = /* glsl */ `${HEAD}in vec3 position;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;out vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}`
