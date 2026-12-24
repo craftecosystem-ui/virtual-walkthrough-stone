@@ -85,6 +85,17 @@ export class Way {
     for (let i = 1; i <= n; i++) { const f = this.stand(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n, y); if (!(Math.abs(f - y) <= STEP)) return false; y = f; if (this.due()) yield }
     return Math.abs(y - b.y) < 0.8
   }
+  /** As far as one can go straight from `a` towards `b` on open floor, `most` metres at the most: what to set off along before the way is known. Null if that is hardly a step. */
+  straight(a: Spot, b: Spot, most = 3): Spot | null {
+    const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.floor(Math.min(d, most) / 0.2); let y = a.y, to: Spot | null = null
+    for (let i = 1; i <= n; i++) { const x = a.x + ((b.x - a.x) / d) * i * 0.2, z = a.z + ((b.z - a.z) / d) * i * 0.2, f = this.stand(x, z, y); if (!(Math.abs(f - y) <= STEP)) break; y = f; to = { x, y, z } }
+    return to && Math.hypot(to.x - a.x, to.z - a.z) >= 0.5 ? to : null
+  }
+  /** Somebody has gone straight on from `from` and stands `here` when the beginning of the way from there is found: where to join it. First `pre`, then the way from its place `k` on. */
+  join(here: Spot, from: Spot, path: Spot[]): { pre: Spot[]; k: number } {
+    for (let k = Math.min(path.length - 1, 3); k >= 0; k--) if (away(here, path[k]) < 10 && this.clear(here, path[k])) return { pre: [], k }
+    return { pre: [{ ...from }], k: 0 }
+  }
   /** The nearest place to a point where one can stand, no farther off than `far`: beside the plinth, not in it. */
   beside(p: Spot, far = 1.6): Spot | null { return whole(this.aside(p, far)) }
   private *aside(p: Spot, far = 1.6): Generator<void, Spot | null> {

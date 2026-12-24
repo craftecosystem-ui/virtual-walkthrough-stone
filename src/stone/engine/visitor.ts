@@ -7,7 +7,7 @@ import * as THREE from 'three'
 import { EYE, FALL, groundY, ofWing, parted, STATION_BY_ID, zoneAt, zoneIn, ZONES, type ZoneId } from '../world/plan'
 import { Stroll, type Spot } from '../world/way'
 import { hush } from '../world/hush'
-import { Router, type Quest } from './router'
+import { Router, type Helper, type Quest } from './router'
 import { Body, HARD, type Ask } from '../world/body'
 import type { Engine } from './engine'
 import { tell, type Surface } from './events'
@@ -27,9 +27,13 @@ const STEADY = 6, FINGERTIP = 12
 const REACH = 2.6
 /** Milliseconds of a frame that finding the way may take where no helper does it: while one walks or looks round, and while one stands and waits. */
 const THINK = 4, WAIT = 6
+/** Milliseconds after a click when one sets off straight towards the place, as far as the floor is open, though the way is not known yet: with the helper up and without; and when it is said that the way is still being looked for. */
+const SOON = 200, NOW = 90, LONG = 2500
 const upright = (aspect: number, own: number) => Math.min(aspect < 0.7 ? 96 : 80, Math.max(own, (2 * Math.atan(Math.tan((WIDTH * Math.PI) / 360) / aspect) * 180) / Math.PI))
 /** On the way somewhere by oneself. */
-interface Trip { to: Spot; /** as clicked */ hit: THREE.Vector3 | null; n: THREE.Vector3 | null; search: Quest | null; walk: Stroll | null; /** off every plan: straight on, and stop at an edge */ blind: boolean; face: { yaw: number; pitch: number } | null; then: (() => void) | null; id: string; tries: number; quiet: boolean; /** told already that it leads no farther than the edge */ told: boolean }
+interface Trip { to: Spot; /** as clicked */ hit: THREE.Vector3 | null; n: THREE.Vector3 | null; search: Quest | null; walk: Stroll | null; /** off every plan: straight on, and stop at an edge */ blind: boolean; face: { yaw: number; pitch: number } | null; then: (() => void) | null; id: string; tries: number; quiet: boolean; /** told already that it leads no farther than the edge */ told: boolean
+  /** when the way was asked for; whether one went straight on meanwhile, or tried to; where the way was then joined; and whether it was said that it takes long */ since: number; loose: boolean; fit: { pre: Spot[]; k: number } | null; long: boolean }
+const fresh = () => ({ since: performance.now(), loose: false, fit: null, long: false })
 /** What is underfoot, for the ear. */
 export function surfaceAt(x: number, y: number, z: number): Surface {
   const zone = zoneIn(x, y + EYE, z)
@@ -150,10 +154,10 @@ export class Visitor {
     }
   }
   private set(t: Pick<Trip, 'to'> & Partial<Trip>) {
-    const b = this.body; if (!b) return; const u: Trip = { hit: null, n: null, search: null, walk: null, blind: false, face: null, then: null, id: '', tries: 0, quiet: false, told: false, ...t }
+    const b = this.body; if (!b) return; const u: Trip = { hit: null, n: null, search: null, walk: null, blind: false, face: null, then: null, id: '', tries: 0, quiet: false, told: false, ...fresh(), ...t }
     this.forget(this.trip); this.trip = u; if (!u.quiet) this.marks?.go(u.to, u.n ?? undefined); if (b.wet === 'dry') this.think(u)
   }
-  private think(t: Trip) { const p = this.body!.p; t.walk = null; this.forget(t); t.search = this.router!.ask({ x: p.x, y: p.y, z: p.z }, t.to); hush(true) }
+  private think(t: Trip) { const p = this.body!.p, { since, loose, fit } = fresh(); t.walk = null; Object.assign(t, { since, loose, fit }); this.forget(t); t.search = this.router!.ask({ x: p.x, y: p.y, z: p.z }, t.to); hush(true) }
   private forget(t: Trip | null) { if (t?.search) this.router?.drop(t.search); if (t) t.search = null }
   /** Stay where one is after all. */
   halt() { if (this.trip) { this.forget(this.trip); this.trip = null; this.marks?.end() } }
@@ -177,7 +181,7 @@ export class Visitor {
     this.set({ to: { x, y, z }, face: { yaw: (yaw * Math.PI) / 180, pitch: (pitch * Math.PI) / 180 }, then, id })
   }
   /** Walk along with somebody: called again and again as they move, so the pace is kept and no mark is made. */
-  walkTo(to: Spot) { const p = this.body?.p; if (!p) return; const on = this.trip?.quiet ? this.trip.walk?.time ?? 0 : 0; this.trip = { to, hit: null, n: null, search: null, walk: new Stroll([to], p, on), blind: false, face: null, then: null, id: '', tries: 1, quiet: true, told: false } }
+  walkTo(to: Spot) { const p = this.body?.p; if (!p) return; const on = this.trip?.quiet ? this.trip.walk?.time ?? 0 : 0; this.trip = { to, hit: null, n: null, search: null, walk: new Stroll([to], p, on), blind: false, face: null, then: null, id: '', tries: 1, quiet: true, told: false, ...fresh() } }
   /** One frame of a trip: think, walk, turn. */
   private travel(t: Trip, dt: number, ask: Ask) {
     const b = this.body!, p = b.p
@@ -189,16 +193,28 @@ export class Visitor {
     if (t.search) {
       const s = t.search, looks = !!this.drag || Math.abs(around(this.to.yaw - this.yaw)) > 0.01; s.look(t.walk || looks ? THINK : WAIT); const way = s.way
       // the beginning of the way is certain long before its end: one sets off along it, and the rest is added as it is found
-      if (way === undefined) { if (s.head.length > (t.walk?.path.length ?? 0)) { if (t.walk) t.walk.extend(s.head); else { t.walk = new Stroll(s.head, p); hush(false) } } if (!t.walk) return }
+      const known = t.fit ? t.fit.k + t.walk!.path.length - t.fit.pre.length : t.loose ? 0 : t.walk?.path.length ?? 0
+      const take = (path: Spot[]) => {
+        let time = 0; if (t.loose && !t.fit) { t.fit = this.router!.near.join(p, s.from, path); time = t.walk?.time ?? 0; t.walk = null } const l = t.fit ? [...t.fit.pre, ...path.slice(t.fit.k)] : path
+        if (t.walk) t.walk.extend(l); else t.walk = new Stroll(l, p, time)
+      }
+      if (way === undefined) {
+        const waited = performance.now() - t.since
+        if (s.head.length > known) { take(s.head); hush(false) }
+        else if (!t.walk && !t.loose && !t.quiet && waited > (this.router!.there ? SOON : NOW)) { t.loose = true; const on = this.router!.near.straight(p, t.to); if (on) t.walk = new Stroll([on], p) }
+        if (!known && !t.long && !t.quiet && !t.told && waited > LONG) { t.long = true; tell({ k: 'looking' }) }
+        if (!t.walk) return
+      }
       else if (t.search = null, hush(false), !way) { if (!t.quiet && !t.told) { buzz('no'); tell({ k: 'noway', nearer: true }) } t.walk = new Stroll([t.to], p); t.blind = true }
       else {
         const end = way.path[way.path.length - 1], off = (q: Spot) => Math.hypot(q.x - t.to.x, q.z - t.to.z) + Math.abs(q.y - t.to.y)
         if (!way.whole && !t.tries && !t.quiet) { const nearer = off(p) - off(end) >= 0.6; if (!t.told) { if (t.hit && t.n) this.marks?.no(t.hit, t.n); buzz('no'); tell({ k: 'noway', nearer }) } if (!nearer) return this.halt() }
-        if (!t.quiet && (!way.whole || Math.hypot(end.x - t.to.x, end.z - t.to.z) > 0.05)) this.marks?.shift(end); if (t.walk) t.walk.extend(way.path); else t.walk = new Stroll(way.path, p)
+        if (!t.quiet && (!way.whole || Math.hypot(end.x - t.to.x, end.z - t.to.z) > 0.05)) this.marks?.shift(end); take(way.path)
       }
     }
     const w = t.walk!; if (t.blind && b.onFloor && w.left(b) > 0.9) { const q = w.end, d = Math.hypot(q.x - p.x, q.z - p.z); if (b.c.floor(p.x + ((q.x - p.x) / d) * 0.8, p.y + 0.9, p.z + ((q.z - p.z) / d) * 0.8, 2.1) === -Infinity) return this.halt() }
     const is = w.step(b, dt, ask)
+    if (is === 'stuck' && t.loose && !t.fit && t.search) { t.walk = null; return }
     if (is === 'stuck') { if (t.tries++ || t.blind) this.halt(); else this.think(t); return }
     if (is === 'there' && t.search) return // as far as is known yet
     // straight across a floor the head stays where it is; round a corner it turns to see where one goes; before a work it turns to the work
@@ -265,8 +281,8 @@ export class Visitor {
   expect(ms = 3) { this.router?.at(this.door, true, ms) }
   private get door() { const [x, z, , , y] = arrival('cleft'); return { x, y, z } }
   /** The body's news, on its way to the ears, the water and the page. */
-  attach(b: Body) {
-    this.body = b; this.router?.stop(); this.router = new Router(b.c, this.door); { const mine = this.router, early = () => { if (this.router !== mine || mine.there || get().phase !== 'loading') return; this.expect(8); setTimeout(early, 24) }; early() } /* the works are still coming down the line: a quarter of the wait, in pieces nobody notices */ this.marks ??= new FloorMarks(this.e); b.surface = (x, y, z) => { const s = surfaceAt(x, y, z); return this.wetFeet > 0 && s !== 'earth' && s !== 'grit' ? 'wet' : s }
+  attach(b: Body, helper: Helper | null = null) {
+    this.body = b; this.router?.stop(); this.router = new Router(b.c, this.door, helper); { const mine = this.router, early = () => { if (this.router !== mine || mine.there || get().phase !== 'loading') return; this.expect(8); setTimeout(early, 24) }; early() } /* the works are still coming down the line: a quarter of the wait, in pieces nobody notices */ this.marks ??= new FloorMarks(this.e); b.surface = (x, y, z) => { const s = surfaceAt(x, y, z); return this.wetFeet > 0 && s !== 'earth' && s !== 'grit' ? 'wet' : s }
     b.tell = (m) => {
       if (m.k === 'land') { this.dipV -= Math.min(3.4, m.speed * 0.17); if (m.speed > 6) buzz('land', Math.min(3, m.speed / 8)); if (m.speed > HARD && m.depth < 0.7) { this.to.yaw = this.yaw; this.to.pitch = this.pitch } }
       if (m.k === 'splash' && !m.out) { this.dipV -= Math.min(1.6, m.speed * 0.06); buzz('splash', 1 + Math.min(1.5, m.speed / 10)) }

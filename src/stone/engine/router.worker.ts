@@ -6,7 +6,7 @@ import './worker-window'
 import { openCollider, type Post } from '../world/collide'
 import { Way, type Route, type Spot } from '../world/way'
 
-export type Asked = { k: 'open'; url: string } | { k: 'posts'; posts: Post[] } | { k: 'ask'; id: number; from: Spot; to: Spot } | { k: 'drop'; id: number } | { k: 'learn'; at: Spot }
+export type Asked = { k: 'open'; stone: ArrayBuffer } | { k: 'posts'; posts: Post[] } | { k: 'ask'; id: number; from: Spot; to: Spot } | { k: 'drop'; id: number } | { k: 'learn'; at: Spot }
 export type Said = { k: 'up' } | { k: 'ready' } | { k: 'lost'; why: string } | { k: 'head'; id: number; head: Spot[] } | { k: 'way'; id: number; way: Route | null }
 /** Milliseconds between two looks at the post, and the rest after each while only learning: a good third of a thread, no more. */
 const SPELL = 8, REST = 12
@@ -27,7 +27,7 @@ const again = new MessageChannel(); again.port1.onmessage = () => { if (going) s
 function on(ms = 0) { if (!way || (!jobs.length && !learn) || (going && !resting)) return; if (going && !jobs.length) return; clearTimeout(resting); resting = undefined; going = true; if (ms) resting = setTimeout(spell, ms); else again.port2.postMessage(0) }
 
 me.onmessage = async ({ data: m }) => {
-  if (m.k === 'open') { try { const r = await fetch(m.url); if (!r.ok) throw new Error(String(r.status)); const c = await openCollider(await r.arrayBuffer()); c.posts = posts; way = new Way(c); me.postMessage({ k: 'ready' }) } catch (e) { me.postMessage({ k: 'lost', why: String(e) }) } }
+  if (m.k === 'open') { try { const c = await openCollider(m.stone); c.posts = posts; way = new Way(c); me.postMessage({ k: 'ready' }) } catch (e) { me.postMessage({ k: 'lost', why: String(e) }) } }
   else if (m.k === 'posts') { posts = m.posts; if (way) { way.stone.posts = posts; if (here) learn = way.learn(here) /* what was learned was the floor between the old ones */ } }
   else if (m.k === 'ask') { const { id, from, to } = m; jobs.push({ id, run: () => way!.search(from, to) }) }
   else if (m.k === 'drop') { const n = jobs.findIndex((j) => j.id === m.id); if (n >= 0) jobs.splice(n, 1) }
