@@ -246,9 +246,10 @@ float id=floor(vMap.z);vec2 s=clamp(vec2((fract(vMap.z)-.05)/.9,vMap.w),0.,1.),s
 vec2 e=min(s,1.-s)*abs(size);float d=min(e.x,e.y),one=fract(sin(id*12.9898+.37)*437.585),near=smoothstep(.03,.004,fw),jn=1.-smoothstep(.0007,.0012+fw,d);
 A*=.93+.13*one;A=mix(A,A*mix(vec3(1.03,.99,.95),vec3(.97,1.,1.03),fract(one*7.1)),.7);A*=1.-.55*jn*near;
 A=veined(A,(vW.xz+vec2(vW.y,-vW.y)*.7)*mat2(cos(one),-sin(one),sin(one),cos(one))+one*17.,one,fw);} // its veins are its own and end at the joint
-else if(vCut.x>22.5){ // tool marks, along the way the stone's tangent points: below .5 the flat chisel's strokes, above it the pick's pits and the bright faces where a wedge split the bed
-vec2 q=vec2(dot(vW,gT),dot(vW,gB));float k=smoothstep(.012,.002,fw);if(k>0.){if(vMap.w<.5){float row=floor(q.y/.085),l=q.x/.014+broad(q*.6)*3.+fract(sin(row*17.3)*43.7)*9.,w=abs(fract(l)-.5)*2.,end=smoothstep(0.,.12,abs(fract(q.y/.085)-.5)*2.);cutN=gT*(fract(l)<.5?-1.:1.)*.20*k*smoothstep(.05,.5,w)*(1.-.5*end);A*=1.-.10*k*(1.-w);}
-else{vec2 c=q/vec2(.055,.042),i=floor(c),j=vec2(fract(sin(dot(i,vec2(12.98,78.2)))*437.5),fract(sin(dot(i,vec2(39.3,11.1)))*917.3)),p=fract(c)-.5-(j-.5)*.5;float r=length(p*vec2(1.,.7)),deep=smoothstep(.34,.08,r)*step(.25,j.x);cutN=-(gT*p.x+gB*p.y)*deep*1.1*k;A*=1.+k*(.22*deep-.05);R.ao*=1.-.25*deep*k;}}}
+else if(vCut.x>22.5){ // tool marks, along the way the stone's tangent points: below .5 the flat chisel's strokes, above it the pick's pits and the bright faces where a wedge split the bed; above 1.5 no tool but red ochre
+if(vMap.w>1.5)A=mix(A,vec3(.20,.038,.018)*(.75+.5*R.h),.88); // a line drawn in red ochre
+else{vec2 q=vec2(dot(vW,gT),dot(vW,gB));float k=smoothstep(.012,.002,fw);if(k>0.){if(vMap.w<.5){float row=floor(q.y/.085),l=q.x/.014+broad(q*.6)*3.+fract(sin(row*17.3)*43.7)*9.,w=abs(fract(l)-.5)*2.,end=smoothstep(0.,.12,abs(fract(q.y/.085)-.5)*2.);cutN=gT*(fract(l)<.5?-1.:1.)*.20*k*smoothstep(.05,.5,w)*(1.-.5*end);A*=1.-.10*k*(1.-w);}
+else{vec2 c=q/vec2(.055,.042),i=floor(c),j=vec2(fract(sin(dot(i,vec2(12.98,78.2)))*437.5),fract(sin(dot(i,vec2(39.3,11.1)))*917.3)),p=fract(c)-.5-(j-.5)*.5;float r=length(p*vec2(1.,.7)),deep=smoothstep(.34,.08,r)*step(.25,j.x);cutN=-(gT*p.x+gB*p.y)*deep*1.1*k;A*=1.+k*(.22*deep-.05);R.ao*=1.-.25*deep*k;}}}}
 #endif
 // the great panels, each after one sculpture (scripts/world/reliefs.py): the mesh gives the masses, the sheet the chisel's last inch. Seven stand on the gallery's inner wall and nine on its outer (PANELS)
 if(reliefs&&M==1&&unlaid&&vW.y>${f(FRIEZE.panel[1] + 0.004)}&&vW.y<${f(FRIEZE.panel[2] - 0.004)}){float b=floor((az-${f(FRIEZE.a0)})/${f(BAY)}),mid=radians(${f(FRIEZE.a0)}+${f(BAY)}*(b+.5));bool inner=cr<${f((FRIEZE.r0 + FRIEZE.r1) / 2)};vec2 u=vec2(sin(mid),-cos(mid));
