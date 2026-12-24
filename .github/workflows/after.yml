@@ -1,0 +1,201 @@
+# Everything that follows the last bake, in one go: a branch after/<anything>, with the number of the light run in .github/light-run.
+# The bake is put in place (land.mjs), and on it: all tests as on the way to main, the robots, what a visit fetches, the opening on every kind of
+# machine, triangles from every room, the first step after a click, the pictures of the landing page, and a rehearsal of the sculptures' way to the CDN.
+# Nothing is published here and nothing committed: the pictures (landing-*) and the figures are looked at first. See the skill walkthrough-build, release.md.
+name: after the bake
+
+on:
+  push:
+    branches: ['after/**']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: after-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  land:
+    name: put in place
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: { NEXT_TELEMETRY_DISABLED: 1, NODE_OPTIONS: '--max-old-space-size=11000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: pip install --quiet --break-system-packages numpy scipy pillow opencv-python-headless
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked
+      - run: npx tsx scripts/world/land.mjs ../baked
+      - run: npx tsx scripts/world/budget.mjs
+        if: always()
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'landed', path: "public/world\ntests/unit/stone.ts", if-no-files-found: ignore, retention-days: 7 }
+
+  tests:
+    needs: land
+    name: tests, as for main
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    env: { NEXT_TELEMETRY_DISABLED: 1, NODE_OPTIONS: '--max-old-space-size=11000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)')
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: landed, path: . }
+      - run: pip install --quiet --break-system-packages numpy scipy pillow opencv-python-headless
+      - run: npm run typecheck && npm run lint
+      # deploy.yml sets this on the way to main: every room on foot on the shown stone
+      - run: GITHUB_REF=refs/heads/main npx tsx --test tests/unit/stone-everywhere.test.ts
+        if: always()
+      - run: npm test
+        if: always()
+
+  robots:
+    needs: land
+    name: robots ${{ matrix.seed }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { seed: [0, 1, 2, 3] } }
+    env: { NEXT_TELEMETRY_DISABLED: 1, NODE_OPTIONS: '--max-old-space-size=11000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)')
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: landed, path: . }
+      - run: npx tsx scripts/world/roam.mjs 600 --seed ${{ matrix.seed }}
+
+  visit:
+    needs: land
+    name: every page
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env: { NEXT_TELEMETRY_DISABLED: 1, NODE_OPTIONS: '--max-old-space-size=11000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)')
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: landed, path: . }
+      - run: npm run build
+      - run: |
+          nohup npm run start -- -p 3000 > next-start.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:3000/ >/dev/null && exit 0; sleep 2; done
+          cat next-start.log; exit 1
+      - run: node scripts/look/visit.mjs http://localhost:3000 out pages
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'pages', path: out, if-no-files-found: ignore, retention-days: 7 }
+
+  cdn:
+    name: the sculptures, rehearsed
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { NEXT_TELEMETRY_DISABLED: 1, NODE_OPTIONS: '--max-old-space-size=11000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: node scripts/deploy/pieces.mjs dry
+
+  opens:
+    needs: land
+    name: the museum opens, ${{ matrix.quality }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { quality: [low, medium, high] } }
+    env: { NEXT_TELEMETRY_DISABLED: 1, CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)')
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: landed, path: . }
+      - run: npm run build
+      - run: |
+          nohup npm run start -- -p 3000 > next-start.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:3000/ >/dev/null && exit 0; sleep 2; done
+          cat next-start.log; exit 1
+      - run: node scripts/look/opens.mjs http://localhost:3000 out ${{ matrix.quality }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'opens-${{ matrix.quality }}', path: out, if-no-files-found: ignore, retention-days: 7 }
+
+  views:
+    needs: land
+    name: triangles and the first step
+    runs-on: macos-15
+    timeout-minutes: 90
+    env: { NEXT_TELEMETRY_DISABLED: 1, CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)')
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: landed, path: . }
+      - run: npm run build
+      - run: |
+          nohup npm run start -- -p 3000 > next-start.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:3000/ >/dev/null && exit 0; sleep 2; done
+          cat next-start.log; exit 1
+      - run: npx tsx scripts/look/heavy.mjs out/heavy high 3
+      - run: node scripts/look/setoff.mjs http://localhost:3000 medium all 10
+        if: always()
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'views', path: out, if-no-files-found: ignore, retention-days: 7 }
+
+  pictures:
+    needs: land
+    name: landing page, ${{ matrix.part }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: outside, only: 'hero-day,hero-gold,hero-night,hero-day-tall,hero-gold-tall,hero-night-tall,cleft,court,rim,ring,upper,stepwell,colossus,f-rain,f-lamp,f-india,f-photo' }
+          - { part: inside, only: 'sanctum,hall,nave,marble,workshop,bazaar,frieze,star,dawn,moon,quarry,lotus,cells,ante' }
+          - { part: panels, only: 'f-walk,f-piece,f-hindi,f-making,f-game,f-passport,f-swim,f-film,f-guide,f-closer,f-views,f-aloft,f-trail' }
+          - { part: film, only: film }
+    env: { NEXT_TELEMETRY_DISABLED: 1, CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)')
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: landed, path: . }
+      - run: npm run build
+      - run: |
+          nohup npm run start -- -p 3000 > next-start.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:3000/ >/dev/null && exit 0; sleep 2; done
+          cat next-start.log; exit 1
+      - if: matrix.part == 'film'
+        run: brew install ffmpeg
+      - run: npx tsx docs/tools/capture-landing.mjs http://localhost:3000 "${{ matrix.only }}"
+        env: { TIER: high }
+      - run: mkdir -p new && find public/brand/landing app -newer package-lock.json -type f \( -name '*.webp' -o -name '*.webm' -o -name '*.mp4' -o -name '*-image.jpg' \) -exec cp {} new/ \;
+        if: always()
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'landing-${{ matrix.part }}', path: new, if-no-files-found: ignore, retention-days: 14 }

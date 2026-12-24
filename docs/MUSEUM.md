@@ -349,7 +349,7 @@ How a tour proves who leads it is in [API.md](API.md#live-guided-tours--presence
 | `node scripts/look/shoot.mjs <folder>` | pictures from fixed places, with the graphics time of each |
 | `node scripts/look/trace.mjs <base> <folder>` | how bright every frame is, to find blinks |
 | `node scripts/look/cost.mjs <base>` | what each part of a frame costs |
-| `node docs/tools/capture-landing.mjs <base>` | takes the landing page's pictures again |
+| `npx tsx docs/tools/capture-landing.mjs <base>` | takes the landing page's pictures again |
 
 The scripts in `scripts/look` need Chrome (`CHROME_PATH`) and a graphics chip. Frame times on an ordinary laptop have not been measured.
 

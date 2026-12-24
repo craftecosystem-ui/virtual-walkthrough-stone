@@ -30,7 +30,7 @@ jobs:
       - run: npm ci
       - if: matrix.part == 'film'
         run: brew install ffmpeg
-      - run: node docs/tools/capture-landing.mjs "${{ inputs.base }}" "${{ matrix.only }}"
+      - run: npx tsx docs/tools/capture-landing.mjs "${{ inputs.base }}" "${{ matrix.only }}"
         env:
           CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
       - run: mkdir -p new && find public/brand/landing app -newer package-lock.json -type f \( -name '*.webp' -o -name '*.webm' -o -name '*.mp4' -o -name '*-image.jpg' \) -exec cp {} new/ \;
