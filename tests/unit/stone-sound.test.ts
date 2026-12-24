@@ -7,6 +7,7 @@ import { NARRATION, Narrator } from '../../src/stone/sound/narration'
 import { Soundscape } from '../../src/stone/sound'
 import { CRICKETS, cricketsAt, singing, swell } from '../../src/stone/sound/crickets'
 import { ofRoom } from '../../src/stone/sound/captions'
+import { after, blown, clap, driven, falls, filled, GUTTERS, through } from '../../src/stone/sound/storm'
 
 const all = await Promise.all(rooms().map(async (r) => ({ r, a: await trace(r) }))), mid = (id: RoomId) => all.find((q) => q.r.id === id)!.a.t60[2]
 
@@ -57,6 +58,21 @@ test('by night crickets sing in every place with the sky over it, more softly in
 test('no two crickets of a place keep step, and none ever sings evenly', () => {
   for (const id of SKY) { const l = CRICKETS.filter((q) => q.room === id); assert.equal(new Set(l.map((q) => q.rate)).size, l.length, id); assert.ok(l.every((q) => q.rate > 0.9 && q.rate < 1.1)); assert.equal(l.filter((q) => singing(q, 'gold') > 0).length, 1, id) }
   CRICKETS.forEach((q, k) => { const v = Array.from({ length: 1800 }, (_, i) => swell(k, i / 5)); assert.ok(Math.min(...v) > 0.05 && Math.max(...v) <= 1 && Math.max(...v) / Math.min(...v) > 3, q.id) })
+})
+
+test('thunder comes after its flash as sound does, softer from afar, and lower and softer through rock', () => {
+  assert.ok(Math.abs(after(343) - 1) < 1e-9 && after(2700) > 7.5 && after(2700) < 8.5)
+  let last = Infinity; for (const d of [340, 700, 1300, 2000, 2700]) { const a = clap(d, 0.8); assert.ok(a < last && a > 0.2, `${d}: ${a}`); last = a }
+  for (const id of SKY) { const [part, hertz] = through(id); assert.ok(part >= 1 && part <= 1.3 && hertz === 16000, id) } // nothing held back; a little more where the walls throw it back
+  for (const { id } of ZONES) if (!SKY.includes(id as (typeof SKY)[number])) { const [part, hertz] = through(id); assert.ok(part < 0.9 && part >= 0.15 && hertz < 3000, id) }
+  assert.ok(through('sanctum')[1] < through('hall')[1] && through('hall')[1] < through('ring')[1])
+})
+test('rain is heard by what it falls on: water where there is water, and from within only under a roof', () => {
+  for (const { id } of ZONES) { const [water, leaves, within] = falls(id), open = SKY.includes(id as (typeof SKY)[number]); assert.equal(within > 0, !open, id); if (!open && id !== 'ring' && id !== 'upper') assert.equal(water + leaves, 0, id) }
+  assert.ok(falls('stepwell')[0] > falls('court')[0] && falls('lotus')[0] > falls('quarry')[0] && falls('sanctum')[2] < falls('hall')[2])
+  for (const q of GUTTERS) assert.equal(zoneUnder(q.at[0], q.at[2], 1), q.room, q.id)
+  let f = 0; for (let t = 0; t < 30; t++) f = filled(f, 1, 1, 1); assert.ok(f > 0.95); const wet = f; f = filled(f, 0, 0, 5); assert.ok(f > wet * 0.6); for (let t = 0; t < 90; t++) f = filled(f, 0, 0, 1); assert.ok(f < 0.02)
+  assert.equal(driven(0, 1), 1); assert.equal(blown(0, 1), 1); assert.ok(blown(1, 1) > 2 * blown(1, 0) - 0.6)
 })
 
 const keys = FILM_STOPS
