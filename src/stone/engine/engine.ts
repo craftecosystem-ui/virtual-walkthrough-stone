@@ -57,7 +57,7 @@ const unpackAside = () => { if (aside) return; aside = true; try { MeshoptDecode
 /** A work whose files could not be had is asked for again after this long, in milliseconds. */
 const LOST = 15000
 /** Metres round the visitor within which what can be seen has its stone, its works and its finest light on the graphics chip: some three, four and five seconds of running. */
-const REACH = { stone: 18, works: 26, fine: 32 }
+const REACH = { /** works in their near copy */ close: 9, stone: 18, works: 26, fine: 32 }
 /** How many pixels tall a work may stand on the screen before its next finer copy takes over. The light copy's picture is 512 pixels round the whole work and the
  * close one's 2048, of which about a third is seen from one side; both change well before the coarser one could be told from the finer. */
 const TALL = { near: 110, full: 340 }
@@ -692,9 +692,11 @@ export class Engine {
 
   /** Nearest first, two at a time; far versions of everything in the rooms around, near versions only close by, old ones let go. */
   /** What is within a run of the visitor: rooms whose stone, whose works and whose finest light have to be on the graphics chip. None: all of them, as for the film's flight and the views from above. */
-  private about: { stone: Set<string>; works: Set<string>; fine: Set<string>; /** a little wider, so that nothing comes and goes for somebody walking to and fro */ stay: Set<string>; stayWorks: Set<string>; stayFine: Set<string> } | undefined
+  private about: { close: Set<string>; stone: Set<string>; works: Set<string>; fine: Set<string>; /** a little wider, so that nothing comes and goes for somebody walking to and fro */ stay: Set<string>; stayWorks: Set<string>; stayFine: Set<string> } | undefined
   private aboutAt = [1e9, 1e9, 0]
   private near(q: Placed) { return !this.about || (this.about.works.has(q.slot.zone) && Math.hypot(q.slot.x - this.camera.position.x, q.slot.z - this.camera.position.z) < SIGHT + 25) }
+  /** Whether its near copy is wanted: behind a wall, only once a few steps lead to where the work shows. */
+  private close(q: Placed) { return !this.about || this.about.close.has(q.slot.zone) }
   private waker = new Waker()
   /** Off, everything that has come stays on the graphics chip: for measuring. */
   sparing = true
@@ -703,8 +705,8 @@ export class Engine {
     const p = this.camera.position, now = performance.now(), [x, z, t] = this.aboutAt
     if (now - t > 1500 || Math.hypot(p.x - x, p.z - z) > 2) {
       this.aboutAt = [p.x, p.z, now]; const far = p.y > ALOFT || this.film.aerial || !!this.rig || !!this.shot || !this.stocked || !this.sparing, here = this.seen(get().zone), more = [...(this.flight ? P.SEES[this.flight] : []), ...(this.film.playing ? this.filmed() : [])]
-      const round = (m: number) => { const s = this.sight?.around(p.x, p.z, m); return s && new Set([...s, ...here, ...more]) }, sets = far ? [] : [REACH.stone, REACH.works, REACH.fine, REACH.stone + 12, REACH.works + 12, REACH.fine + 12].map(round)
-      this.about = sets.length && sets.every(Boolean) ? (([stone, works, fine, stay, stayWorks, stayFine]) => ({ stone, works, fine, stay, stayWorks, stayFine }))(sets as Set<string>[]) : undefined; this.hung = false
+      const round = (m: number) => { const s = this.sight?.around(p.x, p.z, m); return s && new Set([...s, ...here, ...more]) }, sets = far ? [] : [REACH.close, REACH.stone, REACH.works, REACH.fine, REACH.stone + 12, REACH.works + 12, REACH.fine + 12].map(round)
+      this.about = sets.length && sets.every(Boolean) ? (([close, stone, works, fine, stay, stayWorks, stayFine]) => ({ close, stone, works, fine, stay, stayWorks, stayFine }))(sets as Set<string>[]) : undefined; this.hung = false
       if (!this.shot) this.tidy()
     }
     this.waker.step(this.gl)
@@ -716,7 +718,7 @@ export class Engine {
     for (const c of this.chunks) { const id = roomOf(c.zone); if (!(id in P.SEES)) continue; const all = () => c.mesh.children.flatMap((m) => (m.userData.all as THREE.BufferGeometry[] | undefined) ?? [(m as THREE.Mesh).geometry])
       if (!a || a.stone.has(id)) { if (c.asleep) { c.asleep = false; this.waker.add(c.mesh.children.map((m) => (m as THREE.Mesh).geometry)) } } else if (!a.stay.has(id)) { c.asleep = true; const l = all(); this.waker.drop(l); for (const g of l) g.dispose() } }
     for (const l of this.lits.values()) if (!a || a.fine.has(l.id)) l.wake(this.gl); else if (!a.stayFine.has(l.id)) l.rest()
-    const wide = TIERS[this.tier].near * 1.5, now = performance.now(); for (const q of this.placed.values()) if (q.near && q.state !== 3 && this.inspect?.piece !== q && now - q.used > 12000 && Math.hypot(q.slot.x - p.x, q.slot.z - p.z) > wide) { if (q.full) this.free(q.full); this.free(q.near); q.near = q.full = null; q.state = 1; if (q.far) q.far.visible = true }
+    const wide = TIERS[this.tier].near * 1.5, now = performance.now(); for (const q of this.placed.values()) if (q.near && q.state !== 3 && this.inspect?.piece !== q && now - q.used > 12000 && (!this.close(q) || Math.hypot(q.slot.x - p.x, q.slot.z - p.z) > wide)) { if (q.full) this.free(q.full); this.free(q.near); q.near = q.full = null; q.state = 1; if (q.far) q.far.visible = true }
     if (a) for (const q of this.placed.values()) if (q.far && q.state !== 3 && this.inspect?.piece !== q && (!a.stayWorks.has(q.slot.zone) || Math.hypot(q.slot.x - p.x, q.slot.z - p.z) > SIGHT + 40)) { for (const o of [q.far, q.near, q.full]) if (o) this.free(o); q.far = q.near = q.full = null; q.state = 0 }
   }
   private stream() {
@@ -729,10 +731,10 @@ export class Engine {
     let best: Placed | null = null, bs = 1e9, want: 'far' | 'near' = 'far', nearCount = 0, oldest: Placed | null = null
     for (const q of this.placed.values()) {
       const d = Math.hypot(q.slot.x - e.x, q.slot.z - e.z), room = sees.includes(q.slot.zone)
-      if (q.near) { nearCount++; if (d < T.near * 1.5 && this.tall(q, d) > TALL.near * 0.7) q.used = now; else if (!oldest || q.used < oldest.used) oldest = q }
+      if (q.near) { nearCount++; if (d < T.near * 1.5 && this.tall(q, d) > TALL.near * 0.7 && this.close(q)) q.used = now; else if (!oldest || q.used < oldest.used) oldest = q }
       if (q.state === 3 || now - q.lost < LOST) continue
       if (!q.far) { if (!this.near(q)) continue; const s = d + (room ? 0 : 200) + 60; if (s < bs) { bs = s; best = q; want = 'far' } }
-      else if (!q.near && ((d < T.near && this.tall(q, d) > TALL.near) || this.inspect?.piece === q)) { if (d < bs) { bs = d; best = q; want = 'near' } }
+      else if (!q.near && ((d < T.near && this.tall(q, d) > TALL.near && this.close(q)) || this.inspect?.piece === q)) { if (d < bs) { bs = d; best = q; want = 'near' } }
     }
     if (oldest && nearCount > (this.tier === 'high' ? 30 : 18)) { if (oldest.full) { this.free(oldest.full); oldest.full = null } this.free(oldest.near!); oldest.near = null; if (oldest.far) oldest.far.visible = true; oldest.state = 1 }
     if (best) void this.fetchPiece(best, want)
