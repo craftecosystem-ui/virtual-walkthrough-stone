@@ -53,7 +53,7 @@ interface Chunk { zone: P.ZoneId | 'terrain' | 'land' | 'pillars' | `${string}+`
 const EVERY = P.ZONES.map((z) => z.id), CLEFT = P.ZONES.find((z) => z.id === 'cleft')!, COURT = P.ZONES.find((z) => z.id === 'court')!
 const stoneOf = (scene: THREE.Object3D) => { const g = lean((scene.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry), far = scene.getObjectByName('far') as THREE.Mesh | undefined; if (far) g.userData.far = far.geometry.index; return g }
 const roomOf = (z: Chunk['zone']) => (z === 'pillars' ? 'hall' : z.replace('+', '')) as P.ZoneId
-interface Manifest { /** fingerprint of every room's stone (scripts/world/stones.mjs) */ stone?: Record<string, string>; chunks: Record<string, { file: string; /** the light of its corners, where the room has a map instead (scripts/world/corners.mjs) */ corners?: string; verts: number; indices: number; lo: number[]; hi: number[]; ext: number; /** how far off the coarser lists of faces are, in metres, and every block's place in the fine list and in each of those (none: 0, 0) */ far?: number[]; cells?: number[][]; /** and how many corners of faces each patch of a block has in each of those lists (scripts/world/patches.mjs) */ patches?: (number[] | null)[][] }>; /** rooms lit point by point */ rooms?: Record<string, Lit>; probes: Record<string, number[][]>; albedo: number[][] }
+interface Manifest { /** fingerprint of every room's stone (scripts/world/stones.mjs) */ stone?: Record<string, string>; chunks: Record<string, { file: string; /** the light of its corners, where the room has a map instead (scripts/world/corners.mjs) */ corners?: string; verts: number; indices: number; lo: number[]; hi: number[]; ext: number; /** how far off the coarser lists of faces are, in metres, and every block's place in the fine list and in each of those (none: 0, 0) */ far?: number[]; cells?: number[][]; /** and how many corners of faces each patch of a block has in each of those lists (scripts/world/patches.mjs) */ patches?: (number[] | null)[][] }>; /** rooms lit point by point */ rooms?: Record<string, Lit>; probes: Record<string, number[][]>; /** the light where each loose thing stands: sky, bounced day and evening sun, lamps (scripts/world/stand.mjs); -1: none was found */ stands?: Record<string, Record<string, number[]>>; albedo: number[][] }
 export interface Placed { piece: Piece; slot: P.Slot; root: THREE.Group; far: THREE.Object3D | null; near: THREE.Object3D | null; full: THREE.Object3D | null; /** the same work at true size, at the front edge of its stand; it shares the far file */ copy?: THREE.Object3D | null; size?: { w: number; h: number; d: number }; uniforms: U; state: 0 | 1 | 2 | 3; radius: number; /** what touches the stand, as shown: centre x and z, half-width, half-depth */ foot: [number, number, number, number] | null; height: number; fade: number; used: number; /** when its files last could not be had */ lost: number }
 
 /** Meshes are unpacked by two helpers off the main thread, called once for the whole visit. */
@@ -461,7 +461,7 @@ export class Engine {
   }
 
   /** Both suns, once. Nothing in the building moves, so these are never drawn again. */
-  private props: { meshes: THREE.Mesh[]; depth: THREE.Mesh; set: string; plant: boolean; r: number; a: Float32Array; b: Float32Array; was: Uint8Array; on?: boolean; drawn?: number[] }[] = []
+  private props: { meshes: THREE.Mesh[]; depth: THREE.Mesh; set: string; plant: boolean; r: number; a: Float32Array; b: Float32Array; l: Float32Array; was: Uint8Array; on?: boolean; drawn?: number[] }[] = []
   private ball = new THREE.Sphere()
   private vp = { value: new THREE.Matrix4() }
   private suns: { rt: THREE.WebGLRenderTarget; cam: THREE.Camera; vp: THREE.Matrix4 }[] = []
@@ -473,13 +473,14 @@ export class Engine {
       for (const t of [std.map, std.normalMap]) if (t) { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true }
       for (const [set, v] of Object.entries(d.at)) { const many = Math.floor(v.length / 7); if (!many) continue
         const n = set === 'out' && this.tier !== 'high' && !name.startsWith('namaqualand_cliff') ? Math.ceil(many * (this.tier === 'low' ? 0.3 : 0.6)) : many, A = new Float32Array(n * 4), B = new Float32Array(n * 3); for (let i = 0; i < n; i++) { A.set(v.slice(i * 7, i * 7 + 4), i * 4); B.set(v.slice(i * 7 + 4, i * 7 + 7), i * 3) }
-        const make = (m: THREE.Mesh, a: Float32Array, b: Float32Array, use: THREE.Usage) => { const G = new THREE.InstancedBufferGeometry(); G.index = m.geometry.index; for (const k of ['position', 'normal', 'uv']) G.setAttribute(k, m.geometry.getAttribute(k)); G.setAttribute('aA', new THREE.InstancedBufferAttribute(a, 4).setUsage(use)); G.setAttribute('aB', new THREE.InstancedBufferAttribute(b, 3).setUsage(use)); return G }
+        const lights = this.man.stands?.[name]?.[set], C = new Float32Array(n * 4); if (lights?.length === many * 4) C.set(lights.slice(0, n * 4)); else for (let i = 0; i < n; i++) C[i * 4] = -1
+        const make = (m: THREE.Mesh, a: Float32Array, b: Float32Array, c: Float32Array, use: THREE.Usage) => { const G = new THREE.InstancedBufferGeometry(); G.index = m.geometry.index; for (const k of ['position', 'normal', 'uv']) G.setAttribute(k, m.geometry.getAttribute(k)); G.setAttribute('aA', new THREE.InstancedBufferAttribute(a, 4).setUsage(use)); G.setAttribute('aB', new THREE.InstancedBufferAttribute(b, 3).setUsage(use)); G.setAttribute('aL', new THREE.InstancedBufferAttribute(c, 4).setUsage(use)); return G }
         const own = (m: THREE.Mesh): U => ({ uMap: { value: std.map }, uNrm: { value: std.normalMap }, uPlant: { value: d.plant ? 1 : 0 }, uRaw: { value: name === 'sledge' ? 1 : 0 }, uBase: { value: m.matrixWorld.clone() }, uOpen: { value: set === 'out' ? 0.95 : set === 'quarry' || set === 'courts' ? 0.6 : set === 'well' ? 0.42 : 0.2 }, uTint: { value: d.plant || name === 'sledge' ? new V(1, 1, 1) : new V(1.16, 0.80, 0.60) } }), side = { side: d.plant ? THREE.DoubleSide : THREE.FrontSide, alphaToCoverage: d.plant }
-        const meshes = all.map((m) => { const G = make(m, new Float32Array(n * 4), new Float32Array(n * 3), THREE.DynamicDrawUsage), mesh = new THREE.Mesh(G, raw(S.PROP_VS, S.PROP_FS, { ...this.u, ...own(m), uVP: this.vp }, side)); G.instanceCount = 0
+        const meshes = all.map((m) => { const G = make(m, new Float32Array(n * 4), new Float32Array(n * 3), new Float32Array(n * 4), THREE.DynamicDrawUsage), mesh = new THREE.Mesh(G, raw(S.PROP_VS, S.PROP_FS, { ...this.u, ...own(m), uVP: this.vp }, side)); G.instanceCount = 0
           mesh.onBeforeRender = (_, __, cam) => { this.vp.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); (mesh.material as THREE.RawShaderMaterial).uniformsNeedUpdate = true }
           mesh.name = 'prop-' + name; mesh.frustumCulled = false; this.scene.add(mesh); return mesh })
-        const G = make(all[0], A, B, THREE.StaticDrawUsage), depth = new THREE.Mesh(G, raw(S.PROP_VS, S.PROP_DEPTH_FS, { ...own(all[0]), uTime: { value: 0 }, uVP: { value: null } }, { side: THREE.DoubleSide })); G.instanceCount = n; depth.frustumCulled = false
-        this.props.push({ meshes, depth, set, plant: d.plant || name === 'quiver_tree_02', r: d.r, a: A, b: B, was: new Uint8Array(n).fill(9) }) }
+        const G = make(all[0], A, B, C, THREE.StaticDrawUsage), depth = new THREE.Mesh(G, raw(S.PROP_VS, S.PROP_DEPTH_FS, { ...own(all[0]), uTime: { value: 0 }, uVP: { value: null } }, { side: THREE.DoubleSide })); G.instanceCount = n; depth.frustumCulled = false
+        this.props.push({ meshes, depth, set, plant: d.plant || name === 'quiver_tree_02', r: d.r, a: A, b: B, l: C, was: new Uint8Array(n).fill(9) }) }
     }))
   }
   private propsAt = new THREE.Matrix4()
@@ -491,14 +492,14 @@ export class Engine {
     for (const q of this.props) {
       if (!q.on) { q.drawn = undefined; for (const o of q.meshes) o.visible = false; continue }
       if (!moved && q.drawn) { q.meshes.forEach((o, k) => (o.visible = q.drawn![k] > 0)); continue }
-      const n = (q.drawn = [0, 0, 0]), G = q.meshes.map((o) => o.geometry as THREE.InstancedBufferGeometry), a = G.map((g) => g.getAttribute('aA') as THREE.InstancedBufferAttribute), b = G.map((g) => g.getAttribute('aB') as THREE.InstancedBufferAttribute)
+      const n = (q.drawn = [0, 0, 0]), G = q.meshes.map((o) => o.geometry as THREE.InstancedBufferGeometry), a = G.map((g) => g.getAttribute('aA') as THREE.InstancedBufferAttribute), b = G.map((g) => g.getAttribute('aB') as THREE.InstancedBufferAttribute), l = G.map((g) => g.getAttribute('aL') as THREE.InstancedBufferAttribute)
       for (let i = 0; i < q.was.length; i++) {
         const s = q.a[i * 4 + 3] * q.r; ball.center.set(q.a[i * 4], q.a[i * 4 + 1] + s * 0.5, q.a[i * 4 + 2]); ball.radius = s * 1.6; if (!all && !this.frustum.intersectsSphere(ball)) continue
         // a copy in use is kept a little longer, so that nobody standing on the line sees it go to and fro
         const d = ball.center.distanceTo(p) / s, was = q.was[i], k = d > D2 * (was === 2 ? 0.92 : 1) ? 2 : d > D1 * (was === 1 || was === 2 ? 0.92 : 1) ? 1 : 0, j = n[k]++; q.was[i] = k
-        for (let c = 0; c < 4; c++) a[k].array[j * 4 + c] = q.a[i * 4 + c]; for (let c = 0; c < 3; c++) b[k].array[j * 3 + c] = q.b[i * 3 + c]
+        for (let c = 0; c < 4; c++) { a[k].array[j * 4 + c] = q.a[i * 4 + c]; l[k].array[j * 4 + c] = q.l[i * 4 + c] } for (let c = 0; c < 3; c++) b[k].array[j * 3 + c] = q.b[i * 3 + c]
       }
-      for (let k = 0; k < 3; k++) { G[k].instanceCount = n[k]; q.meshes[k].visible = n[k] > 0; if (n[k]) for (const t of [a[k], b[k]]) { t.clearUpdateRanges(); t.addUpdateRange(0, n[k] * t.itemSize); t.needsUpdate = true } }
+      for (let k = 0; k < 3; k++) { G[k].instanceCount = n[k]; q.meshes[k].visible = n[k] > 0; if (n[k]) for (const t of [a[k], b[k], l[k]]) { t.clearUpdateRanges(); t.addUpdateRange(0, n[k] * t.itemSize); t.needsUpdate = true } }
     }
   }
 
