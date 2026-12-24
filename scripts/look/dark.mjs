@@ -9,7 +9,10 @@ import path from 'node:path'
 import * as P from '../../src/stone/world/plan.ts'
 import { jpeg, open } from './browser.mjs'
 const [out = 'out', tier = 'medium', apart = '1.6', share = '1/1', least = '0.01'] = process.argv.slice(2), A = Number(apart), [mine, of] = share.split('/').map(Number); fs.mkdirSync(out, { recursive: true })
-const at = [], { x0, x1, z0, z1 } = P.REACH; for (let x = x0 + A / 2; x < x1; x += A) for (let z = z0 + A / 2; z < z1; z += A) for (const y of P.floorsAt(x, z)) if (P.walkable(x, z, y)) at.push({ x, y: y + P.EYE, z, zone: P.zoneIn(x, y + P.EYE, z) })
+/** ROOMS=stepwell,lotus: when only these were lit anew. All places in them and up to 6 m before them, and every ninth place of all rooms that see into one of them: nearly the whole museum does. */
+const anew = process.env.ROOMS?.split(','); for (const r of anew ?? []) if (!P.ZONES.some((z) => z.id === r)) throw new Error(`no room is called ${r}`)
+const wanted = (x, y, z, i, j) => { if (!anew) return true; const at = P.zoneIn(x, y, z); for (const r of [0, 3, 6]) for (let k = 0; k < 8; k++) if (anew.includes(P.zoneIn(x + r * Math.cos((k * Math.PI) / 4), y, z + r * Math.sin((k * Math.PI) / 4)))) return true; return i % 3 === 0 && j % 3 === 0 && (P.SEES[at] ?? []).some((q) => anew.includes(q)) }
+const at = [], { x0, x1, z0, z1 } = P.REACH; for (let x = x0 + A / 2; x < x1; x += A) for (let z = z0 + A / 2; z < z1; z += A) for (const y of P.floorsAt(x, z)) if (P.walkable(x, z, y) && wanted(x, y + P.EYE, z, Math.round((x - x0) / A - 0.5), Math.round((z - z0) / A - 0.5))) at.push({ x, y: y + P.EYE, z, zone: P.zoneIn(x, y + P.EYE, z) })
 at.sort((a, b) => (a.zone < b.zone ? -1 : a.zone > b.zone ? 1 : a.x - b.x || a.z - b.z)); const here = at.slice(Math.floor(((mine - 1) * at.length) / of), Math.floor((mine * at.length) / of)), cells = new Map()
 let page, close
 /** A page of its own for every few hundred places: after some thousand pictures the graphics card gave up, and drew nothing. */
