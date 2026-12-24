@@ -40,7 +40,7 @@ export function court(c, zone, { y1 = 10, piece = 3.2, marks = [], bend = 14, st
  * do pass it, and under the rim a hair stayed open. Behind them there is stone now and not the sky.
  */
 export function trough(c, water, mat) {
-  const ring = outline(water.shape(-0.02)).rings()[0], turn = Math.sign(ring.reduce((q, p, i) => { const n = ring[(i + 1) % ring.length]; return q + p[0] * n[1] - n[0] * p[1] }, 0)), y0 = water.y - 0.02 + Math.min(...water.steps.map((q) => q[1])), y1 = -0.006
+  const ring = outline(water.shape(-0.02)).rings()[0], turn = Math.sign(ring.reduce((q, p, i) => { const n = ring[(i + 1) % ring.length]; return q + p[0] * n[1] - n[0] * p[1] }, 0)), y0 = water.y - 0.02 + Math.min(...water.steps.map((q) => q[1])), y1 = -0.002
   for (const [i, p] of ring.entries()) { const n = ring[(i + 1) % ring.length], [a, b] = turn > 0 ? [p, n] : [n, p]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 1e-4) c.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], mat) }
   floor(c, ring, [], y0, mat)
 }
