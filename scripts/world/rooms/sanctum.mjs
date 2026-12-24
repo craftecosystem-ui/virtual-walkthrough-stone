@@ -31,12 +31,12 @@ export function carve(Z) {
   run(c, way, finer(finer(worn([[0, 5.3], [0.1, 5.33], [0.1, 5.43], [0.06, 5.46], [0.06, 5.86], [0.18, 5.92], [0.18, 6.27], [0.3, 6.33], [0.3, 6.44], [0.26, H]], 0.014, 2), 5.47, 5.85, 0.05), 5.93, 6.26, 0.045), { ...o, step: 0.13, rough: 0.006, thin: 0.004, band: [{ name: 'scroll-a', y0: 5.465, y1: 5.855 }, { name: 'ganas', y0: 5.93, y1: 6.265 }] })
   /* ---- a lord on either side between two fields of creepers */
   for (const [f, who, k] of [[west, 'half', 0], [east, 'harihara', 1]]) {
-    shrineNiche(c, f, A, 1.46, 1.16, who, { deep: 0.5, seed: 210 + k, frame: 1, fine: 0.022, error: 0.004, mat })
+    shrineNiche(c, f, A, 1.46, 1.16, who, { deep: 0.5, seed: 210 + k, frame: 1, fine: 0.013, error: 0.0022, mat })
     for (const s of [-1, 1]) { pilaster(c, f, A + s * 1.22, 0, 5.34, 0.34, 0.12, { kind: 1, seed: 220 + k * 4 + s, mat }); relief(c, f, A + s * 2.14, 1.42, 0.8, 2.4, 27, { part: (s > 0) === !k ? [0, 0.03, 0.714, 0.97] : [0.286, 0.03, 1, 0.97] }) }
   }
   /* ---- behind the altar the small door to the stair, a slim post on either side of it, and on their beam half an open lotus among flames: from the way in it stands round her head */
   frame(c, north, A, STAIR[0], STAIR[1], 1, 41); torana(c, north, A, STAIR[1] + 0.53, { mat }); for (const s of [-1, 1]) pilaster(c, north, A + s * 1.17, 0, 2.8, 0.24, 0.1, { kind: 1, seed: 44 + s, mat })
-  for (const [s, who] of [[-1, 'ganesha-h'], [1, 'teacher']]) shrineNiche(c, north, A + s * 2.12, 2.42, 0.82, who, { deep: 0.36, seed: 230 + s, frame: s < 0 ? 0 : 2, fine: 0.022, error: 0.004, mat })
+  for (const [s, who] of [[-1, 'ganesha-h'], [1, 'teacher']]) shrineNiche(c, north, A + s * 2.12, 2.42, 0.82, who, { deep: 0.36, seed: 230 + s, frame: s < 0 ? 0 : 2, fine: 0.012, error: 0.002, mat })
   hollow(c, north, A - 2.12, 1.36)
   /* ---- the way out, seen from within */
   frame(c, south, A, W, T, 2, 42); for (const s of [-1, 1]) relief(c, south, A + s * 2.3, 1.9, 0.62, 2.4, 27, { part: s < 0 ? [0, 0.97, 0.553, 0.03] : [0.447, 0.97, 1, 0.03] })
@@ -100,7 +100,7 @@ function passage(c) {
     const along = new Way([f.xz(f.l), f.xz(0)]), o = { mat, seed: 60 + k, rough: 0.006 }, near = k ? f.l * 0.27 : f.l * 0.73, far = f.l - near
     run(c, along, worn([[0, -0.01], [0.1, -0.01], [0.1, 0.2], ...round(0.03, 0.31, 0.07, -80, 80, 4), [0.02, 0.42], [0.02, 0.7], [0.08, 0.74], [0.08, 0.82], [0, 0.86]], 0.014, 2), { ...o, step: 0.8, band: { name: 'blocks', y0: 0.43, y1: 0.69, raise: 0 } })
     run(c, along, finer(worn([[0, T - 0.6], [0.06, T - 0.57], [0.06, T - 0.27], [0.15, T - 0.2], [0.18, T - 0.09], [0.18, T]], 0.014, 2), T - 0.56, T - 0.28, 0.045), { ...o, step: 0.13, thin: 0.004, band: { name: 'scroll-b', y0: T - 0.565, y1: T - 0.275 } })
-    shrineNiche(c, f, near, 1.24, 0.84, who, { deep: 0.36, seed: 250 + k, frame: 3, fine: 0.018, error: 0.004, mat }); relief(c, f, far, 1.2, 0.9, 2.1, 22)
+    shrineNiche(c, f, near, 1.24, 0.84, who, { deep: 0.36, seed: 250 + k, frame: 3, fine: 0.012, error: 0.002, mat }); relief(c, f, far, 1.2, 0.9, 2.1, 22)
     for (const q of [0.3, f.l / 2, f.l - 0.3]) pilaster(c, f, q, 0, T - 0.56, 0.32, 0.09, { kind: 2, seed: 260 + k + Math.round(q), mat }); f.wall(c, 0, T, mat, { step: 2, head: 6.4 })
   }
 }
