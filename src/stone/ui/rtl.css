@@ -5,7 +5,7 @@
 html[dir='rtl'] { --safe-r: env(safe-area-inset-left, 0px); --safe-l: env(safe-area-inset-right, 0px); }
 
 /* stays as it is */
-html[dir='rtl'] :is(.ui-daydial, .st-planbox, .st-disc, .st-round, .st-place, .ui-help__keys, .st-rownote, .ui-joy) { direction: ltr; }
+html[dir='rtl'] :is(.ui-daydial, .st-planbox, .st-disc, .st-round, .st-place, .ui-help__keys, .st-rownote) { direction: ltr; }
 html[dir='rtl'] :is(.ui-daydial small, .ui-help__gesture, .st-floors, .st-place > *) { direction: rtl; }
 html[dir='rtl'] .st-place > input { direction: ltr; }
 html[dir='rtl'] :is(kbd, .ui-kbd) { unicode-bidi: isolate; }
@@ -26,6 +26,7 @@ html[dir='rtl'] .ui-hud [data-panel] svg { transform: scaleX(-1); }
 @media (max-width: 720px) { html[dir='rtl'] .st-heard { left: auto; } }
 @media (min-width: 761px) { html[dir='rtl'] .gm-card { transform: translateX(50%); } }
 /* what stands in the middle between the open map and an open panel: these have changed sides */
+@media (min-width: 641px) { html[dir='rtl'] .st:has(.ui-map:not([hidden]) .ui-map__card) .ui-prompt.is-visible { transform: translate(min(-50%, calc(50vw - var(--clear) - 100%)), 0); } }
 @media (min-width: 641px) and (max-width: 1560px) { html[dir='rtl'] .st:has(.ui-map:not([hidden]) .ui-map__card) .ui-hint { left: calc((100vw - var(--clear) + var(--edge)) / 2); } }
 @media (min-width: 721px) { html[dir='rtl'] .st .st-heard, html[dir='rtl'] .st:has(.ui-drawer, .ui-info.is-open) :is(.st-toast, .st-newseal) { left: calc(100vw - var(--mid)); } }
 

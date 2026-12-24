@@ -9,6 +9,7 @@ import { MARKS } from '../world/marks'
 import { onMoment } from '../engine/events'
 import { findMark, foundMarks, onMarks } from '../games/marks'
 import { IconCamera, IconClose, IconFullscreen, IconFullscreenExit, IconHelp, IconInfo, IconMap, IconMore, IconReset, IconSoundOff, IconSoundOn, IconTour } from './icons'
+import { useHintHeight, useNameBox } from './column'
 import { Keys } from './Frame'
 import { planShown } from './Map'
 import { AccountMenu, AtmosphereMenu, LanguageMenu, QualityMenu } from './Menus'
@@ -26,8 +27,8 @@ export const coarse = () => matchMedia('(pointer: coarse)').matches
 
 /** The room's name and its line: the one place where the museum's own letters are used. */
 function RoomName() {
-  const id = useStone((s) => s.zone), z = useT().room(id)
-  return <div className="ui-hud__title st-where" role="status"><p className="st-where__name" key={id}>{z.name}</p><p className="st-where__line" key={id + '-line'}>{z.line}</p></div>
+  const id = useStone((s) => s.zone), z = useT().room(id), ref = useRef<HTMLDivElement>(null); useNameBox(ref)
+  return <div ref={ref} className="ui-hud__title st-where" role="status"><p className="st-where__name" key={id}>{z.name}</p><p className="st-where__line" key={id + '-line'}>{z.line}</p></div>
 }
 
 function useFullscreen() {
@@ -122,8 +123,9 @@ export function Hint() {
   useEffect(() => { if (seen) return; const a = setTimeout(() => setFirst(true), 1300), b = setTimeout(() => setPrefs({ seen: true }), 14000); return () => { clearTimeout(a); clearTimeout(b) } }, [seen])
   const line = touch ? null : wet ? t('swim.hint') : null, start = !seen && first && !line
   const items: [string, string, boolean][] = touch ? [[t('help.drag'), t('hint.look'), false], [t('hint.tapFloor'), t('hint.there'), false], [t('help.joystick'), t('hint.walk'), false], [t('hint.tapWork'), t('hint.work'), false]] : [[t('help.drag'), t('hint.look'), false], [t('hint.clickFloor'), t('hint.there'), false], ['W A S D', t('hint.walk'), true], [t('hint.clickWork'), t('hint.work'), false], ['H', t('hint.help'), true]]
+  const ref = useRef<HTMLDivElement>(null); useHintHeight(ref, !!(line || start))
   return (
-    <div className={`ui-hint ui-panel${line || start ? ' is-visible' : ''}`} role="status" aria-hidden={!(line || start) || undefined}>
+    <div ref={ref} className={`ui-hint ui-panel${line || start ? ' is-visible' : ''}`} role="status" aria-hidden={!(line || start) || undefined}>
       <div className="ui-hint__items">{line ? <span><Keys text={line} /></span> : start && items.map(([k, v, key]) => <span key={k}>{key ? <kbd className="ui-kbd">{k}</kbd> : <strong>{k}</strong>}{v}</span>)}</div>
       {start && <button type="button" className="ui-icon-btn" aria-label={t('hint.dismiss')} onClick={() => setPrefs({ seen: true })}><IconClose /></button>}
     </div>
