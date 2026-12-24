@@ -45,13 +45,15 @@
   "url": "https://sketchfab.com/3d-models/amaravati-double-sided-relief-8a89ae6e67174286a29eb3fd33546743",
   "pieces": [
    "panel 9",
+   "sheet 29",
    "stupa"
   ],
   "rooms": [
    "ante",
    "colossus",
    "frieze",
-   "hall"
+   "hall",
+   "nave"
   ]
  },
  "amaravati-drum-frieze": {
@@ -106,10 +108,12 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/baphuon-bas-relief-22fc260f81f24922adc95053bac52b0a",
   "pieces": [
-   "fight"
+   "fight",
+   "sheet 30"
   ],
   "rooms": [
-   "court"
+   "court",
+   "nave"
   ]
  },
  "bharhut-rail": {
@@ -120,7 +124,8 @@
   "pieces": [
    "rail",
    "sheet 24",
-   "sheet 26"
+   "sheet 26",
+   "sheet 44"
   ],
   "rooms": [
    "bazaar",
@@ -139,7 +144,9 @@
    "birth",
    "figure Queen Maya",
    "figure jug",
-   "panel 13"
+   "panel 13",
+   "sheet 31",
+   "sheet 43"
   ],
   "rooms": [
    "ante",
@@ -258,7 +265,9 @@
   "pieces": [
    "departure",
    "figure rider",
-   "panel 11"
+   "panel 11",
+   "sheet 31",
+   "sheet 43"
   ],
   "rooms": [
    "ante",
