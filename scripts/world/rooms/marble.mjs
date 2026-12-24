@@ -161,8 +161,14 @@ function vault(c) {
 }
 
 /* ------------------------------------------------------------------ in from the Ambulatory */
+/** Which way four corners [low left, low right], [high left, high right] face, against a direction. */
+const cross3 = ([[a, b], [d]], n) => { const u = a.map((v, k) => b[k] - v), w = a.map((v, k) => d[k] - v); return (u[1] * w[2] - u[2] * w[1]) * n[0] + (u[2] * w[0] - u[0] * w[2]) * n[1] + (u[0] * w[1] - u[1] * w[0]) * n[2] }
 function passage(c) {
   const w = front.w / 2, h = front.h, z0 = front.p[1], IN = P.RING.r1 - 0.05, x = (r, z) => CX - Math.sqrt(r * r - (z - CZ) ** 2), put = (y, up, mat) => c.patch((u, v) => { const z = z0 - w + 2 * w * v; return [x(IN, z) + (x(G.r0 - 0.018, z) - x(IN, z)) * u, y, z] }, 4, 4, mat, { normal: () => [0, up, 0] }); put(0, 1, inlay); put(h, -1, marble)
+  // the gallery's wall ends two fingers beside this way and above it: behind that joint stands an angle of stone on either side and overhead, or one looks through it from top to bottom
+  { const e = 0.012, X = x(G.r0, z0 + w) + 0.004, B = X + 0.04, L = (q, n) => c.patch((u, v, i, j) => q[j][i], 1, 1, marble, { normal: () => n, flip: cross3(q, n) < 0 })
+    for (const s of SIDES) { const z = z0 + s * (w + e), Z = z0 + s * (w + 0.3); L([[[X, -0.02, z], [B, -0.02, z]], [[X, h + e, z], [B, h + e, z]]], [0, 0, -s]); L([[[B, -0.02, z0 + s * w], [B, -0.02, Z]], [[B, h + 0.3, z0 + s * w], [B, h + 0.3, Z]]], [-1, 0, 0]) }
+    L([[[X, h + e, z0 - w - e], [X, h + e, z0 + w + e]], [[B, h + e, z0 - w - e], [B, h + e, z0 + w + e]]], [0, -1, 0]); L([[[B, h, z0 - w], [B, h, z0 + w]], [[B, h + 0.3, z0 - w], [B, h + 0.3, z0 + w]]], [-1, 0, 0]) }
   for (const [r, s] of [[IN, 1], [G.r0, -1]]) { const a = [x(r, z0 - w), z0 - w], b = [x(r, z0 + w), z0 + w]; threshold(c, a, b, [a[0] + s, z0], { mat: marble, out: s > 0 ? 0.1 : 0.12, back: 0.34 }) } // over the joints of the floors
   for (const s of SIDES) { const f = new Face(c, (a, b, d) => [-a, b, z0 + s * (w - d)], { mat: marble, step: 0.9 }), a0 = -x(IN, z0 + s * w), a1 = -x(G.r0 - 0.018, z0 + s * w), l = a1 - a0, q = [a0 + 0.3, 0.75, a1 - 0.34, 5.4], m = (q[0] + q[2]) / 2, W = q[2] - q[0]; f.slabs(a0, 0, a1, h + 0.01, { holes: [q], seed: 60 + s }); f.slabs(q[0] - 0.01, q[1] - 0.01, q[2] + 0.01, q[3] + 0.01, { d: -0.14, seed: 70 + s }); f.sweep(box(...q).reverse(), FRAME.map(([p, d, ...n]) => [p, d < 0 && p < 0.01 ? -0.15 : d, ...n]), { closed: true, cut: { band: 'arabesque', ...FRAMED } }); f.sweep([[a0, 0], [a1, 0]], PLINTH); const g = new Face(c, (a, b, d) => f.S(a, b, d - 0.14), { mat: marble }); for (let i = 0; i < 4; i++) iris(g, m + (i - 1.5) * (W / 4), 0.95, Math.min(0.92, W / 4 - 0.18), i); g.lattice(q[0] + 0.12, 3.5, q[2] - 0.12, 5.28, { d: 0.05, thick: 0.045, pitch: 0.36, bar: 0.05, khatam: s > 0 }); g.sweep([[q[0], 3.36], [q[2], 3.36]], worn([[-0.06, -0.012], [-0.03, 0.06], [0.05, 0.09], [0.1, 0.09], [0.13, -0.012]], 0.01)); void l }
 }
