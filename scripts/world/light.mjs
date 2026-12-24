@@ -27,7 +27,7 @@ import { quick } from './kit/quick.mjs'
 import { around, split, way } from './kept.mjs'
 import { rind } from './kit/skin.mjs'
 import { fine } from './pillar.mjs'
-import { aim, beneath, BULBS, bvhOf, frame, G, inWindow, jaliAt, mouths, skinOf, through, worth } from './rays.mjs'
+import { aim, beneath, BULBS, bvhOf, fades, frame, G, inWindow, jaliAt, mouths, skinOf, through, worth } from './rays.mjs'
 import { clean } from './soot.mjs'
 import { TURNS, turned } from './turns.mjs'
 import * as P from '../../src/stone/world/plan.ts'
@@ -47,12 +47,12 @@ if (!isMainThread) {
   const clear = (q) => !bvh.raycastFirst(ray, THREE.DoubleSide, 0, q) // stone behind the lamp need not be looked for
   /** Lamps and the rows of small flames, straight; `into` gathers from which side. */
   const lamps = (O, N, T, U, soft, into) => { let L = 0
-    const step = W.texel / fine(O[1]); for (const lp of BULBS) { const b = lp.p, far = Math.hypot(b[0] - O[0], b[1] - O[1], b[2] - O[2]); if (far > 26.1) continue
+    const step = W.texel / fine(O[1]); for (const lp of BULBS) { const b = lp.p, far = Math.hypot(b[0] - O[0], b[1] - O[1], b[2] - O[2]); if (far > (lp.reach ?? 26) + 0.1) continue
       // one look: from a place on the point's own patch of stone (a, b in its breadths) to a place on the flame. Nothing: it does not count, for that place lies behind other stone
       const from = [0, 0, 0], one = (a, c, x, y, z, sure) => { for (let k = 0; k < 3; k++) from[k] = O[k] + (T[k] * a + U[k] * c) * step
         if (!sure && (a || c)) { const l = Math.hypot(a, c) * step; org.set(...O); d.set(...from.map((v, k) => (v - O[k]) / l)); if (!clear(l + 0.005)) return -1 }
         const e = [b[0] - from[0] + x, b[1] - from[1] + y, b[2] - from[2] + z], q = Math.hypot(...e); if (q > 26) return 0; const n = (N[0] * e[0] + N[1] * e[1] + N[2] * e[2]) / q; if (n <= 0) return 0; org.set(...from); d.set(e[0] / q, e[1] / q, e[2] / q); if (!clear(q - 0.25)) return 0
-        const w = (lp.power * n) / (4 * Math.PI * (q * q + 0.3)); if (into) { const i = w / Math.max(n, 0.25) / q; lean[0] += i * (T[0] * e[0] + T[1] * e[1] + T[2] * e[2]); lean[1] += i * (U[0] * e[0] + U[1] * e[1] + U[2] * e[2]) } return w }
+        const w = ((lp.power * n) / (4 * Math.PI * (q * q + 0.3))) * fades(lp, q); if (into) { const i = w / Math.max(n, 0.25) / q; lean[0] += i * (T[0] * e[0] + T[1] * e[1] + T[2] * e[2]); lean[1] += i * (U[0] * e[0] + U[1] * e[1] + U[2] * e[2]) } return w }
       const lean = [0, 0]; if (soft === 1) { L += one(0, 0, 0, 0, 0, true); continue }
       let sum = 0, lit = 0; for (let j = 0; j < 4; j++) { const a = j * 2.4, w = one(j & 1 ? 0.6 : -0.6, j & 2 ? 0.6 : -0.6, FLAME * Math.cos(a), FLAME * (j / 3 - 0.5) * 2, FLAME * Math.sin(a), true); sum += w; if (w > 0) lit++ }
       let n = 4; if (lit && lit < 4) { // the edge of a shadow runs through here: how much of the patch sees how much of the flame, so that the edge is as soft as a flame's and not a stair
