@@ -28,7 +28,7 @@ const REACH = 2.6
 /** Milliseconds of a frame that finding the way may take where no helper does it: while one walks or looks round, and while one stands and waits. */
 const THINK = 4, WAIT = 6
 /** Milliseconds after a click when one sets off straight towards the place, as far as the floor is open, though the way is not known yet: with the helper up and without; and when it is said that the way is still being looked for. */
-const SOON = 200, NOW = 90, LONG = 2500
+const SOON = 110, NOW = 90, LONG = 2500
 const upright = (aspect: number, own: number) => Math.min(aspect < 0.7 ? 96 : 80, Math.max(own, (2 * Math.atan(Math.tan((WIDTH * Math.PI) / 360) / aspect) * 180) / Math.PI))
 /** On the way somewhere by oneself. */
 interface Trip { to: Spot; /** as clicked */ hit: THREE.Vector3 | null; n: THREE.Vector3 | null; search: Quest | null; walk: Stroll | null; /** off every plan: straight on, and stop at an edge */ blind: boolean; face: { yaw: number; pitch: number } | null; then: (() => void) | null; id: string; tries: number; quiet: boolean; /** told already that it leads no farther than the edge */ told: boolean
