@@ -114,4 +114,12 @@ export function mountain(c, triangles, { error = 0.075, climb = 0.45, rounds = 3
     for (const s of sets.values()) { const k = put(norm(s.n)); for (const f of s.f) corner.set(f * 4194304 + v, k) }
   }
   for (let t = 0; t < J.length; t++) c.i.push(corner.get(Math.floor(t / 3) * 4194304 + J[t]))
+  // round every opening the skin is turned down a hand's breadth into the rock, further where it climbs: a wall never ends on it to the hair, and between the two one would see the sky
+  const seen = new Set(), key = (a, b) => a * 4194304 + b; for (let t = 0; t < J.length; t += 3) for (let k = 0; k < 3; k++) seen.add(key(J[t + k], J[t + ((k + 1) % 3)]))
+  for (let t = 0; t < J.length; t += 3) for (let k = 0; k < 3; k++) {
+    const a = J[t + k], b = J[t + ((k + 1) % 3)]; if (seen.has(key(b, a))) continue
+    const A = pos(a), B = pos(b), l = Math.hypot(B[0] - A[0], B[2] - A[2]); if (l < 1e-4 || Math.abs(A[0]) > SEAM.x - 1 || A[2] > SEAM.z1 - 1 || A[2] < SEAM.z0 + 1) continue
+    const o = [-(B[2] - A[2]) / l, 0, (B[0] - A[0]) / l], down = 0.12 + Math.min(0.5, (0.5 * Math.abs(B[1] - A[1])) / l), low = ([x, y, z]) => [x - o[0] * 0.03, y - down, z - o[2] * 0.03], v = c.verts
+    for (const p of [A, B, low(B), low(A)]) { c.p.push(...p); c.n.push(...o); c.m.push(land) } c.i.push(v, v + 2, v + 1, v, v + 3, v + 2)
+  }
 }
