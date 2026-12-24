@@ -16,6 +16,7 @@ import { hemmed, HEMS } from './hems.mjs'
 import { aproned } from './aprons.mjs'
 import { seamed, SEAMS } from './seams.mjs'
 import { BANDS, closed } from './bands.mjs'
+import { LIPS, sunk } from './lips.mjs'
 import { sided } from './sides.mjs'
 import { DOMES, rounded } from './round.mjs'
 
@@ -50,6 +51,7 @@ for (const [k, c] of Object.entries(man.chunks)) { const room = man.rooms[k === 
   for (const q of MEETS.filter((q) => q.chunk === k)) { const r = met(now, c, q); now = r.file; if (r.left) console.log(`LEFT OUT, ${q.what}: ${r.left} corners instead of at most ${q.most}`); if (r.met) console.log(`${k}: ${r.met} corners of ${q.what} put on the lining's`) }
   for (const q of HEMS.filter((q) => q.chunk === k)) { const r = hemmed(now, c, q); now = r.file; if (r.left) console.log(`LEFT OUT, ${q.what}: ${r.left} corners instead of at most ${q.most.join(' and ')}`); if (r.down || r.up) console.log(`${k}: ${r.down} corners lowered and ${r.up} lifted a hair in ${q.what}`) }
   if (now !== still) now = clean(k, c, now) // a moved corner can turn a sliver of a coarser list over
+  for (const q of LIPS.filter((q) => q.chunk === k)) { const r = sunk(now, c, q); now = r.file; if (r.left) console.log(`LEFT OUT, ${q.what}: ${r.left} corners instead of at most ${q.most}`); if (r.moved) console.log(`${k}: ${q.what}, the innermost row of ${r.seen} frames set through the relief behind it, ${r.moved} corners`) }
   for (const q of BANDS.filter((q) => q.chunk === k)) { const r = closed(now, c, q); now = r.file; if (r.left) console.log(`LEFT OUT, ${q.what}: ${r.left} corners instead of at most ${q.most}`); if (r.moved) console.log(`${k}: ${q.what} closed on themselves, ${r.moved} corners' places on the sheet (${r.told.join('; ')})`) }
   { const was = now; now = joined(k, c, now); if (now !== was) now = clean(k, c, now) } // the smallest of the new faces can lie the other way round once their corners stand on the file's steps
   const r = parted(now), stem = c.file.split('.')[0], old = [c.file, c.corners], files = [[(c.file = `${stem}.${sha(r?.walls ?? now)}.glb`), r?.walls ?? now]]; if (r) files.push([(c.corners = `${stem}-corners.${sha(r.corners)}.bin`), r.corners])
