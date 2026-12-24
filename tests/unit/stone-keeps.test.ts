@@ -35,7 +35,7 @@ after(async () => { await db.close(); fs.rmSync(dir, { recursive: true, force: t
 describe('a work that is saved', () => {
   it('keeps every field, for every work of the collection', () => {
     assert.equal(all.length + missingModels().length, PIECES.length)
-    for (const p of all) for (const before of [null, plain(p)]) assert.deepEqual(plain(guardPiece(before, plain(p) as never, false)), plain(p), p.id)
+    for (const p of all) for (const before of [null, plain(p) as unknown]) assert.deepEqual(plain(guardPiece(before as Record<string, unknown> | null, plain(p) as never, false)), plain(p), p.id)
     // the two that used to go: what holds a work that cannot stand by itself, and the colour of a scan without one
     assert.ok(all.some((p) => p.mount) && all.some((p) => p.grey))
   })
