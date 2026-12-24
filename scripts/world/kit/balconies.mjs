@@ -8,11 +8,11 @@ export function onion(c, x, y, z, r, mat, seg = 24) {
   c.lathe(x, z, [[0.1, 1.36], [0.2, 1.44], [0.09, 1.52], [0.14, 1.62], [0.05, 1.72], [0.008, 2.05]].map(([a, b]) => [a * r, y + b * r]), 10, gold)
 }
 /** Domed kiosk on slender pillars. */
-export function chhatri(c, x, y, z, r, mat, dome = marble, sides = 4) {
+export function chhatri(c, x, y, z, r, mat, dome = marble, sides = 4, even = false) {
   c.lathe(x, z, [[r * 1.32, y], [r * 1.32, y + 0.25], [r * 1.22, y + 0.3], [0, y + 0.3]], sides === 4 ? 4 : sides, mat, { flat: true, a0: Math.PI / sides, a1: Math.PI * 2 + Math.PI / sides, rad: () => (sides === 4 ? 1.35 : 1.05) })
   const h = r * 2.1
   for (let k = 0; k < sides; k++) { const a = (k / sides) * Math.PI * 2 + Math.PI / sides, R = r * (sides === 4 ? 1.34 : 1); c.lathe(x + Math.sin(a) * R, z + Math.cos(a) * R, [[0.14, 0.3], [0.14, 0.5], [0.09, 0.56], [0.08, h * 0.8], [0.13, h * 0.86], [0.16, h]].map(([q, b]) => [q * r * 0.75, y + b]), 8, mat) }
-  for (let k = 0; k < sides; k++) { const a = ((k + 0.5) / sides) * Math.PI * 2 + Math.PI / sides, R = r * (sides === 4 ? 1.34 : 1), half = R * Math.sin(Math.PI / sides), ap = R * Math.cos(Math.PI / sides) + 0.05 * r, F = [Math.sin(a), Math.cos(a)], T = [F[1], -F[0]]; cusp(c, [x + F[0] * ap, y, z + F[1] * ap], T, F, half * 2, h, half * 2 - r * 0.3, h * 0.6, r * 0.1, mat, { foils: 5, rim: -1, y0: h * 0.52, both: true }) }
+  for (let k = 0; k < sides; k++) { const a = ((k + 0.5) / sides) * Math.PI * 2 + Math.PI / sides, R = r * (sides === 4 ? 1.34 : 1), half = R * Math.sin(Math.PI / sides), ap = R * Math.cos(Math.PI / sides) + 0.05 * r, F = [Math.sin(a), Math.cos(a)], T = [F[1], -F[0]]; cusp(c, [x + F[0] * ap, y, z + F[1] * ap], T, F, half * 2, h, half * 2 - r * 0.3, h * 0.6, r * 0.1, mat, { foils: 5, rim: -1, y0: h * 0.52, both: true, even }) }
   c.patch((u, v) => { const a = u * Math.PI * 2, q = r * (sides === 4 ? 1.9 : 1.46) * v; return [x + Math.sin(a) * q, y + h - r * 0.1 * v, z + Math.cos(a) * q] }, sides === 4 ? 8 : 16, 3, mat) // ceiling
   c.lathe(x, z, [[r * 0.98, y + h + r * 0.4], [r * 1.05, y + h + r * 0.46], [r * 0.98, y + h + r * 0.52]], 24, gold)
   c.lathe(x, z, [[r * 0.9, y + h], [r * 1.45, y + h - r * 0.12], [r * 1.5, y + h - r * 0.04], [r * 1.05, y + h + r * 0.2], [r * 1.0, y + h + r * 0.45]], sides === 4 ? 4 : sides * 2, mat, { flat: true, a0: Math.PI / 4, a1: Math.PI * 2.25, rad: () => (sides === 4 ? 1.3 : 1) })
