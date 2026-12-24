@@ -360,7 +360,7 @@ export class Engine {
   private addChunk(zone: Chunk['zone'], g: THREE.BufferGeometry) {
     const m = this.man.chunks[zone]
     g.boundingBox = new THREE.Box3(new V(...m.lo), new V(...m.hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere())
-    const u = this.stoneUniforms(zone, m.lo, m.ext), mat = raw(S.STONE_VS, S.STONE_FS, u), mesh = new THREE.Group()
+    const u = this.stoneUniforms(zone, m.lo, m.ext), mat = raw(S.STONE_VS, S.STONE_FS, u, zone === 'terrain' ? { side: THREE.DoubleSide } : {}) /* where two stones meet a hair of a joint may stay open: behind it lies the dark inside of the mountain, not the sky */, mesh = new THREE.Group()
     for (const [geo, at, all] of m.cells ? this.blocks(g, m) : this.cells(g, m.lo, m.ext, zone === 'land' ? 1500 : zone === 'terrain' ? 90 : 26)) { const c = new THREE.Mesh(geo, mat); if (all) c.userData.all = all; c.position.copy(at); c.updateMatrixWorld(); c.matrixAutoUpdate = false; mesh.add(c); }
     this.scene.add(mesh)
     // the mountain casts too, sunk a little so that it never shades its own face: without it the sun leaks in above thin ceilings
