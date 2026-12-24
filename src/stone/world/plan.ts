@@ -48,7 +48,7 @@ export const RELIEFS = ['harihara', 'durga', 'uma-maheshvara', 'shiva', 'pala-vi
 export const EYE = 1.66
 
 export const ZONES: Zone[] = [
-  { id: 'cleft', name: 'The Cleft', line: 'The mountain opens', arrive: [3.2, 129, 358], floor: 5.9 },
+  { id: 'cleft', name: 'The Cleft', line: 'The mountain opens', arrive: [3.2, 129, 358], floor: 6 },
   { id: 'court', name: 'Court of the Monolith', line: 'A tower with no foundations, because it was never put there', arrive: [0, 31, 0], floor: 0 },
   { id: 'sanctum', name: 'The Sanctum', line: 'One flame, one figure', arrive: [0, 0.6, 0], floor: 0 },
   { id: 'ring', name: 'The Ambulatory', line: 'Once round the tower, always turning', arrive: stood(on1(46.5, 197), 287), floor: 0 },
