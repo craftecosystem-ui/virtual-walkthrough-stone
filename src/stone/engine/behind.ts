@@ -48,11 +48,11 @@ export function nearest({ g, lo, ext }: Own, [x, y, z]: number[], way: number[],
 
 /**
  * The White Gallery and its rotunda: their walls are bent, and the slabs over the niches and over the bands of flowers are not broken at the same places as what lies under them. From below one looks
- * past a slab's lower edge, up behind it and out into the sky, and there a white point blinks. The very slabs along those lines stand here once more, two centimetres further back.
+ * past a slab's lower edge, up behind it and out into the sky, and there a white point blinks. The very slabs along those lines stand here once more, a centimetre further back.
  * And the upright edges of the narrow chains beside the niches, where many short stones meet one tall one: a band stands behind each, three centimetres wider to either side.
  */
 function* slabsBehind({ g, lo, ext }: Own): Finding {
-  const FROM = 6.075, TO = 6.925, TOP = 7.6, BACK = 0.02, I = g.index!.array, P = g.getAttribute('position'), N = g.getAttribute('normal'), of = new Map<number, number>(), corners: Corner[] = [], index: number[] = [], up = (i: number) => lo[1]! + P.getY(i) * ext
+  const FROM = 6.075, TO = 6.925, TOP = 7.6, BACK = 0.01 /* the shading of the corners (post.ts) sees no step under twelve millimetres: further back, each joint would get a dark smudge that comes and goes */, I = g.index!.array, P = g.getAttribute('position'), N = g.getAttribute('normal'), of = new Map<number, number>(), corners: Corner[] = [], index: number[] = [], up = (i: number) => lo[1]! + P.getY(i) * ext
   // of its half a million corners few lie so high: they are told by their bare numbers, as the file has them
   const A = P.array as Uint16Array, bare = P as unknown as THREE.InterleavedBufferAttribute, stride = bare.isInterleavedBufferAttribute ? bare.data.stride : 3, first = (bare.isInterleavedBufferAttribute ? bare.offset : 0) + 1, one = P.normalized ? THREE.MathUtils.normalize(1, A) : 1
   const low = ((FROM - lo[1]!) / ext) * one, high = ((TOP - lo[1]!) / ext) * one, near = new Uint8Array(P.count); for (let i = 0, k = first; i < near.length; i++, k += stride) { if (A[k]! >= low && A[k]! <= high) near[i] = 1; if (i % 3e4 === 29999) yield }
@@ -76,8 +76,8 @@ function* slabsBehind({ g, lo, ext }: Own): Finding {
     const w = on[I[t]!]!; if (!w || on[I[t + 1]!] !== w || on[I[t + 2]!] !== w) continue
     const v = [I[t]!, I[t + 1]!, I[t + 2]!], p = v.map(at), h = p.map((q) => q[1]), foot = Math.min(...h), head = Math.max(...h); if (head - foot < 0.3 || v.some((i) => Math.abs(N.getY(i)) > 0.02)) continue
     const [cx, cz, far] = walls[w - 1]!, turn = p.map((q) => Math.atan2(q[0] - cx, cz - q[2])), from = Math.min(...turn), to = Math.max(...turn), wide = (to - from) * far; if (wide < 0.03 || wide > 0.09) continue
-    // only what is let in with coloured stone, and only its upright oblongs: a narrow slab beside a door, or a splinter of the stone over an arch, would show its band in the opening
-    if (!kind || v.some((i) => kind.getX(i) !== INLAY) || turn.some((q) => Math.min(q - from, to - q) * far > 0.003) || h.some((y) => Math.min(y - foot, head - y) > 0.003)) continue
+    // only what is let in with coloured stone, and only what is as good as an oblong: a narrow slab beside a door, or a splinter of the stone over an arch, would show its band in the opening
+    if (!kind || v.some((i) => kind.getX(i) !== INLAY) || ![[0, 1], [1, 2], [2, 0]].some(([a, b]) => Math.abs(turn[a!]! - turn[b!]!) * far < 0.004 && Math.abs(h[a!]! - h[b!]!) > 0.3) || h.some((y) => Math.min(y - foot, head - y) > 0.05)) continue
     v.forEach((i, k) => {
       const a = turn[k]! + (turn[k]! - from < to - turn[k]! ? -0.03 : 0.03) / far, d = far + (w === 2 ? -BACK : BACK) // the inner wall is seen from without, the others from within
       index.push(corners.length); corners.push([cx + Math.sin(a) * d, h[k]! + (h[k]! - foot < head - h[k]! ? -0.02 : 0.02), cz - Math.cos(a) * d, i])
