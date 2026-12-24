@@ -47,7 +47,7 @@ export function carve(Z) {
   c.leave = (x, yy, z) => !P.BENCHES.some((b) => b.zone === 'rim' && Math.hypot(x - b.x, z - b.z) < b.along + 0.3 && yy < y + P.BENCH.h + 0.05 && yy > y - 0.3) && !(x > T.x0 && x < T.x1 && z > T.z0 && z < T.z1 && Math.abs(yy - y) < 0.12) && !(Math.abs(x - L.x) < L.half + 0.1 && z > L.z - 0.1 && z < T.z0 + 0.1 && yy > y - 0.12)
 }
 /**
- * The look-out over the court: a tongue of stone with a prow, carried out over the brink on mouldings, its parapet as high as one's hip, creepers on either side of it, a lotus bud on every
+ * The look-out over the court: a tongue of stone with a prow, carried out over the brink on mouldings, its parapet as high as one's hip, creepers on its sides and turned balusters before the court, a lotus bud on every
  * corner. One leans over it and has the whole court under one.
  */
 function lookout(c) {
@@ -55,8 +55,18 @@ function lookout(c) {
   // a way has the open air to its left hand
   const open = (list, out) => { const w = new Way(list), g = w.legs[0], away = (g.F[0] * (g.a[0] - L.x) > 0) === out; return away ? w : new Way([...list].reverse()) }, o = { mat: sandstone, step: 0.6, rough: 0.012 }
   // low enough that one looks over it down into the court. The Rim's stone lies in the open and wears no sheets of relief (its chunk has no map): what is carved here must stand out of the stone itself
-  run(c, open(pts, true), finer(finer(worn([[-0.35, y - 8], [-0.35, y - 1.75], [-0.2, y - 1.62], [-0.2, y - 1.25], ...round(-0.14, y - 1.05, 0.13, -80, 80, 4), [0.03, y - 0.72], [0.06, y - 0.6], [0.06, y - 0.4], [0, y - 0.36], [0, y + 0.02], [0.05, y + 0.05], [0.05, y + 0.12], [0, y + 0.15], [0, y + 0.61], [0.05, y + 0.65], [0.07, y + 0.75], [0, y + 0.81], [-0.12, y + 0.82]], 0.018, 1), y - 0.33, y - 0.01, 0.06), y + 0.17, y + 0.59, 0.06), { ...o, step: 0.12, seed: 91, thin: 0.004, band: [{ name: 'creeper', y0: y - 0.34, y1: y + 0.0 }, { name: 'scroll-a', y0: y + 0.16, y1: y + 0.6 }] })
-  run(c, open(inner, false), finer(finer(worn([[0.04, y - 0.05], [0.04, y + 0.08], [0, y + 0.12], [0, y + 0.61], [0.035, y + 0.64], [0.05, y + 0.66], [0.05, y + 0.76], [-0.02, y + 0.81], [-0.12, y + 0.822]], 0.016, 2), y + 0.14, y + 0.59, 0.03), y + 0.665, y + 0.755, 0.03), { ...o, step: 0.035, seed: 92, thin: 0.003, band: [{ name: 'scroll-b', y0: y + 0.13, y1: y + 0.6, raise: 1.5 }, { name: 'creeper', y0: y + 0.662, y1: y + 0.758 }] })
+  const under = [[-0.35, y - 8], [-0.35, y - 1.75], [-0.2, y - 1.62], [-0.2, y - 1.25], ...round(-0.14, y - 1.05, 0.13, -80, 80, 4), [0.03, y - 0.72], [0.06, y - 0.6], [0.06, y - 0.4], [0, y - 0.36], [0, y + 0.02], [0.05, y + 0.05], [0.05, y + 0.1]], leaf = { name: 'creeper', y0: y - 0.34, y1: y + 0.0 }
+  const fine = (line, w, a, b, step) => finer(worn(line, w, a > y ? 2 : 1), a, b, step), O = open(pts, true), I = open(inner, false), sides = (w, line, q) => { for (const [from, to] of [[0, w.legs[1].s], [w.legs[4].s, w.long]]) run(c, w, line, { ...q, from, to }) }, prow = (w, line, q) => run(c, w, line, { ...q, from: w.legs[1].s, to: w.legs[4].s, ends: false })
+  // the two long sides: a wall of creepers
+  sides(O, finer(fine([...under, [0.05, y + 0.12], [0, y + 0.15], [0, y + 0.61], [0.05, y + 0.65], [0.07, y + 0.75], [0, y + 0.81], [-0.12, y + 0.82]], 0.018, y - 0.33, y - 0.01, 0.06), y + 0.17, y + 0.59, 0.06), { ...o, step: 0.12, seed: 91, thin: 0.004, band: [leaf, { name: 'scroll-a', y0: y + 0.16, y1: y + 0.6 }] })
+  sides(I, finer(fine([[0.04, y - 0.05], [0.04, y + 0.08], [0, y + 0.12], [0, y + 0.61], [0.035, y + 0.64], [0.05, y + 0.66], [0.05, y + 0.76], [-0.02, y + 0.81], [-0.12, y + 0.822]], 0.016, y + 0.14, y + 0.59, 0.03), y + 0.665, y + 0.755, 0.03), { ...o, step: 0.035, seed: 92, thin: 0.003, band: [{ name: 'scroll-b', y0: y + 0.13, y1: y + 0.6, raise: 1.5 }, { name: 'creeper', y0: y + 0.662, y1: y + 0.758 }] })
+  // the three bays of the prow: a sill, turned balusters and a rail, so that one sees the court between them and the tower down to its foot
+  prow(O, fine([...under.slice(0, -2), [0.03, y + 0.04], [0.02, y + 0.07], [-0.13, y + 0.075]], 0.016, y - 0.33, y - 0.01, 0.06), { ...o, step: 0.12, seed: 91, thin: 0.004, band: leaf }); prow(I, worn([[0.04, y - 0.05], [0.04, y + 0.045], [0.02, y + 0.07], [-0.13, y + 0.077]], 0.014, 2), { ...o, step: 0.12, rough: 0.006, seed: 93 })
+  // the rail is slim: a broad one would lie just before the tower's lower half
+  const mid = pts.map(([a, b], i) => [(a + inner[i][0]) / 2, (b + inner[i][1]) / 2]), M = open(mid.slice(1, 5), true), rail = [[0, 0.735], [0.04, 0.735], [0.065, 0.748], [0.07, 0.768], [0.06, 0.795], [0.03, 0.815], [0, 0.82], [-0.03, 0.815], [-0.06, 0.795], [-0.07, 0.768], [-0.065, 0.748], [-0.04, 0.735], [0, 0.735]]
+  run(c, M, worn(rail.map(([d, h]) => [d, y + h]), 0.008, 2), { ...o, step: 0.12, rough: 0.004, seed: 94, ends: false })
+  const turned = [[0.05, 0.06], [0.05, 0.15], [0.044, 0.158], [0.03, 0.17], [0.026, 0.182], [0.034, 0.192], [0.034, 0.204], [0.027, 0.214], [0.036, 0.245], [0.045, 0.285], [0.047, 0.32], [0.042, 0.37], [0.032, 0.43], [0.025, 0.49], [0.022, 0.535], [0.031, 0.548], [0.033, 0.562], [0.026, 0.576], [0.024, 0.6], [0.036, 0.624], [0.045, 0.644], [0.05, 0.655], [0.05, 0.672], [0.036, 0.686], [0.034, 0.7], [0.048, 0.716], [0.048, 0.745]]
+  for (const [k, g] of M.legs.entries()) { const a = 0.24, n = Math.round((g.l - 2 * a) / 0.165); for (let i = 0; i < n; i++) { const p = M.at(g, a + ((i + 0.5) * (g.l - 2 * a)) / n, 0, 0), size = 0.96 + 0.07 * hash(k * 17 + i * 3.1); c.lathe(p[0], p[2], turned.map(([r, h]) => [r * size, y + h]), 14, sandstone) } }
   floor(c, pts, [], y + 0.004, paving, 1, true)
   for (const [i, [a0, b0]] of pts.entries()) { // the posts
     const [u, v] = inner[i], m = [(a0 + u) / 2, (b0 + v) / 2 - (i === 0 || i === 5 ? 0.09 : 0)], r = 0.17, sq = [[-r, -r], [r, -r], [r, r], [-r, r]].map(([p, q]) => [m[0] + p, m[1] + q]), w = new Way(sq, true), way = w.legs[0].F[0] * (w.legs[0].a[0] - m[0]) + w.legs[0].F[1] * (w.legs[0].a[1] - m[1]) > 0 ? w : new Way([...sq].reverse(), true)
@@ -77,7 +87,8 @@ function rock(c, rag, mouths, holes) {
   const free = ([x, z], r) => holes.every(([a, b]) => Math.hypot(x - a, z - b) > 2.45 + r) && Math.hypot(x - K[0], z - K[1]) > 3.72 + r, edge = ([x, z]) => Math.min(x - T.x0, T.x1 - x, z - T.z0, T.z1 - z), level = () => y, W0 = 1.18, D0 = 0.82
   // sand and grit between the stones, blown into low ridges; it ends under the outer row
   const nx = Math.round((T.x1 - T.x0 - 0.3) / 0.24), nz = Math.round((T.z1 - T.z0 - 0.3) / 0.24), X = (i) => T.x0 + 0.15 + ((T.x1 - T.x0 - 0.3) * i) / nx, Z = (j) => T.z0 + 0.15 + ((T.z1 - T.z0 - 0.3) * j) / nz
-  c.patch((_, __, i, j) => [X(i), y - 0.036 + 0.026 * noise(X(i) * 0.9, Z(j) * 0.9, 45) + 0.008 * noise(X(i) * 3.7, Z(j) * 3.7, 46), Z(j)], nx, nz, land, { flip: true, skip: (i, j) => holes.some(([a, b]) => Math.hypot(X(i + 0.5) - a, Z(j + 0.5) - b) < 2.4) })
+  const out = (x, z) => { const t = Math.max(0, Math.min(1, (Math.min(...holes.map(([a, b]) => Math.hypot(x - a, z - b))) - 2.72) / 0.5)); return t * t * (3 - 2 * t) } // round the mouth of a stair it runs out on the rock, or its edge would stand there as a step
+  c.patch((_, __, i, j) => [X(i), y - 0.052 + out(X(i), Z(j)) * (0.016 + 0.026 * noise(X(i) * 0.9, Z(j) * 0.9, 45) + 0.008 * noise(X(i) * 3.7, Z(j) * 3.7, 46)), Z(j)], nx, nz, land, { flip: true, skip: (i, j) => holes.some(([a, b]) => Math.hypot(X(i + 0.5) - a, Z(j + 0.5) - b) < 2.4) })
   for (let z = T.z0 + 0.02, row = 0; z < T.z1 - 0.25; row++) {
     const d = Math.min(T.z1 - z - 0.02, D0 * (0.86 + 0.28 * hash(row * 3.3))); let x = T.x0 + 0.02, k = 0; while (x < T.x1 - 0.2) {
       const n = row * 41 + k, w = Math.min(T.x1 - 0.02 - x, k === 0 && row % 2 ? W0 / 2 : W0 * (0.84 + 0.32 * hash(n * 1.7))), m = [x + w / 2, z + d / 2]; x += w; k++; if (w < 0.25 || !free(m, Math.min(w, d) / 2)) continue
