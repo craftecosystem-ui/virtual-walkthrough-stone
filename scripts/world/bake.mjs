@@ -18,7 +18,7 @@ import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 import { ALBEDO } from './geometry.mjs'
 import { SKIN, skinned } from './kit/blocks.mjs'
 import { rind } from './kit/skin.mjs'
-import { beneath, BULBS, bvhOf, frame, G, inWindow, jaliAt, skinOf } from './rays.mjs'
+import { beneath, BULBS, bvhOf, fades, frame, G, inWindow, jaliAt, skinOf } from './rays.mjs'
 import * as P from '../../src/stone/world/plan.ts'
 
 const OUT = path.resolve(import.meta.dirname, '../../public/world')
@@ -64,7 +64,7 @@ if (!isMainThread) {
     { const S = P.NAVE_BEAM, c = N[0] * S[0] + N[1] * S[1] + N[2] * S[2]; if (c > 0 && O[0] > P.NAVE.x0 && inWindow(O, S)) D[v * 6 + 1] += c }
     for (const { way, k } of jaliAt(O)) { const c = N[0] * way[0] + N[1] * way[1] + N[2] * way[2]; if (c > 0) { D[v * 6] += k * c; D[v * 6 + 1] += k * c * 0.7 } }
     let L = 0
-    for (const lp of BULBS) { const e = [lp.p[0] - O[0], lp.p[1] - O[1], lp.p[2] - O[2]], q = Math.hypot(...e); if (q > 26) continue; const c = (N[0] * e[0] + N[1] * e[1] + N[2] * e[2]) / q; if (c <= 0) continue; org.set(...O); d.set(e[0] / q, e[1] / q, e[2] / q); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h || h.distance > q - 0.25) L += (lp.power * c) / (4 * Math.PI * (q * q + 0.3)) }
+    for (const lp of BULBS) { const e = [lp.p[0] - O[0], lp.p[1] - O[1], lp.p[2] - O[2]], q = Math.hypot(...e); if (q > (lp.reach ?? 26)) continue; const c = (N[0] * e[0] + N[1] * e[1] + N[2] * e[2]) / q; if (c <= 0) continue; org.set(...O); d.set(e[0] / q, e[1] / q, e[2] / q); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h || h.distance > q - 0.25) L += ((lp.power * c) / (4 * Math.PI * (q * q + 0.3))) * fades(lp, q) }
     for (const y of P.DIYAS) { const ez = y[2] - O[2]; if (ez > 3.5 || ez < -3.5) continue; const ex = y[0] - O[0], ey = y[1] + 0.2 - O[1], q2 = ex * ex + ey * ey + ez * ez; if (q2 > 12) continue; const c = (N[0] * ex + N[1] * ey + N[2] * ez) / Math.sqrt(q2); if (c > 0) L += ((y[3] ?? 1.5) * c) / (4 * Math.PI * (q2 + 0.12)) * (1 - q2 / 12) }
     D[v * 6 + 2] = L
     if (v % 4000 === 0) parentPort.postMessage(4000)
@@ -72,7 +72,7 @@ if (!isMainThread) {
   if (slots) { // light probes where pieces stand: six directions each
     const out = []
     for (const s of slots) { const row = []; for (const N of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const [T, B] = frame(N), hs = []; for (let k = 0; k < 192; k++) { const u = (k + 0.5) / 192, a = 2 * Math.PI * k * G, r = Math.sqrt(u), z = Math.sqrt(1 - u), x = Math.cos(a) * r, y = Math.sin(a) * r; org.set(...s); d.set(T[0] * x + B[0] * y + N[0] * z, T[1] * x + B[1] * y + N[1] * z, T[2] * x + B[2] * y + N[2] * z); const h = bvh.raycastFirst(ray, THREE.DoubleSide); hs.push(h ? nearest(h) : d.y > -0.02 ? -1 : -2) }
-      let L = 0; for (const lp of BULBS) { const e = [lp.p[0] - s[0], lp.p[1] - s[1], lp.p[2] - s[2]], q = Math.hypot(...e); const c = (N[0] * e[0] + N[1] * e[1] + N[2] * e[2]) / q; if (q > 26 || c <= 0) continue; org.set(...s); d.set(e[0] / q, e[1] / q, e[2] / q); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h || h.distance > q - 0.25) L += (lp.power * c) / (4 * Math.PI * (q * q + 0.3)) }
+      let L = 0; for (const lp of BULBS) { const e = [lp.p[0] - s[0], lp.p[1] - s[1], lp.p[2] - s[2]], q = Math.hypot(...e); const c = (N[0] * e[0] + N[1] * e[1] + N[2] * e[2]) / q; if (q > (lp.reach ?? 26) || c <= 0) continue; org.set(...s); d.set(e[0] / q, e[1] / q, e[2] / q); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h || h.distance > q - 0.25) L += ((lp.power * c) / (4 * Math.PI * (q * q + 0.3))) * fades(lp, q) }
       row.push({ hs, L }) } out.push(row) }
     parentPort.postMessage({ slots: out })
   }
