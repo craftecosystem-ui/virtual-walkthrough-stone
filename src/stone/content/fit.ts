@@ -2,6 +2,7 @@
  * Does a sculpture fit where the curator wants it? Measured against the same plan that carves the rooms (world/plan.ts):
  * ceiling, walls, pillars, its neighbours, and whether a visitor can still walk to every room afterwards.
  */
+import { bedOf } from '../world/beds'
 import { flood, type Disc } from '../world/layout'
 import { outline, roomLeft } from '../world/outline'
 import { groundY, LAYOUT, MUSEUM, NAVE_COLS, PILLARS, RIM, SLOTS, SLOT_BY_ID, STUPA, ZONES, type Slot } from '../world/plan'
@@ -33,12 +34,12 @@ export function footOf(p: Sized): Foot | null {
 /** Half the length and half the depth of the stand's top under it. */
 export const standUnder = (p: Sized, s: Slot) => standOf(s, footprint(p, s)?.r ?? s.r, footOf(p))
 /** The circles visitors walk round (the same rule as engine.obstacles): one, or a row of them under a long work. */
-export const obstacles = (p: Sized, s: Slot): Disc[] => rounds(s, standUnder(p, s)).map((o) => ({ ...o, /** from its foot to its top: another floor may lie over it */ y0: s.y - 1.2, y1: s.y + p.height }))
+export const obstacles = (p: Sized, s: Slot): Disc[] => (bedOf(s.id)?.rounds ?? rounds(s, standUnder(p, s))).map((o) => ({ ...o, /** from its foot to its top: another floor may lie over it */ y0: s.y - 1.2, y1: s.y + p.height }))
 
 /** The stands of a whole collection, second places too, as a body meets them; an empty slot keeps the room of a plain stand. For robots and tests. */
 export function standing(pieces: readonly (Sized & { id: string; slot: string })[]): (Disc & { y0: number; y1: number })[] {
   const used = pieces.flatMap((p) => placesOf(p, pieces).map((s) => ({ s, on: obstacles(p, s), top: s.y + p.height }))), taken = new Set(used.map((u) => u.s.id)), foot = (s: Slot) => groundY(s.x, s.z, s.y) - 0.2
-  return [...used.flatMap((u) => u.on.map(({ x, z, r }) => ({ x, z, r, y0: foot(u.s), y1: u.top }))), ...SLOTS.filter((s) => !taken.has(s.id)).map((s) => ({ x: s.x, z: s.z, r: s.r * 1.15, y0: foot(s), y1: s.y + 2 }))]
+  return [...used.flatMap((u) => u.on.map(({ x, z, r }) => ({ x, z, r, y0: foot(u.s), y1: u.top }))), ...SLOTS.filter((s) => !taken.has(s.id)).flatMap((s) => (bedOf(s.id)?.rounds ?? [{ x: s.x, z: s.z, r: s.r * 1.15 }]).map((o) => ({ ...o, y0: foot(s), y1: s.y + 2 })))]
 }
 
 const ROOMS = LAYOUT.rooms.map((room) => ({ ...room, out: outline(room.shape) }))

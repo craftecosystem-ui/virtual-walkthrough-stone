@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { placesOf, plainId, twinId } from '../world/twins'
+import { bedOf } from '../world/beds'
 import { copyOf } from '../world/copy'
 import { rounds, standOf } from '../world/stand'
 import { outline, polar, type Shape } from '../world/outline'
@@ -606,6 +607,7 @@ export class Engine {
   }
 
   private fitStand(g: THREE.BufferGeometry, q: Placed, k: number) {
+    if (bedOf(q.slot.id)) { const n = this.plinth.getAttribute('position').count * 3; (g.getAttribute('position').array as Float32Array).fill(0, k * n, (k + 1) * n); return } // it lies on a bed carved with the room
     const T = this.plinth, tp = T.getAttribute('position'), tn = T.getAttribute('normal'), ts = T.getAttribute('_surface'), m = this.man.chunks.plinth, nv = tp.count, sq = (x: number) => Math.min(255, Math.sqrt(Math.max(0, x)) * 255)
     const [pos, nor, sur, lig, tin] = ['position', 'normal', '_surface', '_light', '_tint'].map((n) => (g.getAttribute(n) as THREE.BufferAttribute).array as Float32Array)
     const s = q.slot, pr = this.man.probes[s.id] ?? [], th = Math.PI - (s.yaw * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th), { along, across: r } = standOf(s, q.radius, q.foot ?? null), more = along - r, stone = s.zone === 'marble' ? 3 : s.zone === 'stepwell' ? 6 : s.zone === 'court' || s.zone === 'cleft' ? 1 : 5, y0 = P.groundY(s.x, s.z, s.y)
@@ -727,7 +729,7 @@ export class Engine {
   }
 
 /** The floor a work's stand takes. */
-  floorOf(q: Placed) { const s = q.slot, y0 = P.groundY(s.x, s.z, s.y) - 0.2, y1 = s.y + q.piece.height; return rounds(s, standOf(s, q.radius, q.foot ?? null)).map((o) => ({ ...o, y0, y1 })) }
+  floorOf(q: Placed) { const s = q.slot, y0 = P.groundY(s.x, s.z, s.y) - 0.2, y1 = s.y + q.piece.height; return (bedOf(s.id)?.rounds ?? rounds(s, standOf(s, q.radius, q.foot ?? null))).map((o) => ({ ...o, y0, y1 })) }
   obstacles() { return [...this.placed.values()].flatMap((q) => this.floorOf(q)) }
 
   /** The piece a ray (or the visitor's gaze) lands on. */
