@@ -1239,17 +1239,15 @@
   padding-top: 0;
 }
 .lp-steps {
-  counter-reset: step;
   display: grid;
   gap: 22px;
 }
 .lp-steps li {
-  counter-increment: step;
   position: relative;
   padding-inline-start: 52px;
 }
 .lp-steps li::before {
-  content: counter(step, decimal-leading-zero);
+  content: attr(data-n);
   position: absolute;
   inset-inline-start: 0;
   top: 2px;
@@ -1681,7 +1679,7 @@
   line-height: 1.5;
 }
 
-.lp:not(:lang(en)) p.lp-eyebrow {
+.lp:not(:lang(en)) :is(p.lp-eyebrow, p.lp-hero__kicker) {
   margin-bottom: 12px;
 }
 
