@@ -6,6 +6,7 @@
 import * as THREE from 'three'
 import { EYE, FALL, groundY, ofWing, parted, STATION_BY_ID, zoneAt, zoneIn, type ZoneId } from '../world/plan'
 import { Stroll, type Spot } from '../world/way'
+import { hush } from '../world/hush'
 import { Router, type Quest } from './router'
 import { Body, HARD, type Ask } from '../world/body'
 import type { Engine } from './engine'
@@ -152,7 +153,7 @@ export class Visitor {
     const b = this.body; if (!b) return; const u: Trip = { hit: null, n: null, search: null, walk: null, blind: false, face: null, then: null, id: '', tries: 0, quiet: false, told: false, ...t }
     this.forget(this.trip); this.trip = u; if (!u.quiet) this.marks?.go(u.to, u.n ?? undefined); if (b.wet === 'dry') this.think(u)
   }
-  private think(t: Trip) { const p = this.body!.p; t.walk = null; this.forget(t); t.search = this.router!.ask({ x: p.x, y: p.y, z: p.z }, t.to) }
+  private think(t: Trip) { const p = this.body!.p; t.walk = null; this.forget(t); t.search = this.router!.ask({ x: p.x, y: p.y, z: p.z }, t.to); hush(true) }
   private forget(t: Trip | null) { if (t?.search) this.router?.drop(t.search); if (t) t.search = null }
   /** Stay where one is after all. */
   halt() { if (this.trip) { this.forget(this.trip); this.trip = null; this.marks?.end() } }
@@ -188,8 +189,8 @@ export class Visitor {
     if (t.search) {
       const s = t.search, looks = !!this.drag || Math.abs(around(this.to.yaw - this.yaw)) > 0.01; s.look(t.walk || looks ? THINK : WAIT); const way = s.way
       // the beginning of the way is certain long before its end: one sets off along it, and the rest is added as it is found
-      if (way === undefined) { if (s.head.length > (t.walk?.path.length ?? 0)) { if (t.walk) t.walk.extend(s.head); else t.walk = new Stroll(s.head, p) } if (!t.walk) return }
-      else if (t.search = null, !way) { if (!t.quiet && !t.told) { buzz('no'); tell({ k: 'noway', nearer: true }) } t.walk = new Stroll([t.to], p); t.blind = true }
+      if (way === undefined) { if (s.head.length > (t.walk?.path.length ?? 0)) { if (t.walk) t.walk.extend(s.head); else { t.walk = new Stroll(s.head, p); hush(false) } } if (!t.walk) return }
+      else if (t.search = null, hush(false), !way) { if (!t.quiet && !t.told) { buzz('no'); tell({ k: 'noway', nearer: true }) } t.walk = new Stroll([t.to], p); t.blind = true }
       else {
         const end = way.path[way.path.length - 1], off = (q: Spot) => Math.hypot(q.x - t.to.x, q.z - t.to.z) + Math.abs(q.y - t.to.y)
         if (!way.whole && !t.tries && !t.quiet) { const nearer = off(p) - off(end) >= 0.6; if (!t.told) { if (t.hit && t.n) this.marks?.no(t.hit, t.n); buzz('no'); tell({ k: 'noway', nearer }) } if (!nearer) return this.halt() }

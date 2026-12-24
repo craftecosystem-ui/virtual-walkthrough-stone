@@ -3,13 +3,14 @@
  * loudness, and, when a take holds many single events, cut into them. What is missing the museum makes itself.
  * All of it together is seconds of arithmetic, just when the museum has opened: it is done a few milliseconds at a time, so that no frame waits.
  */
+import { given } from '../world/hush'
 export type Takes = Partial<Record<string, AudioBuffer[]>>
 type Kind = 'cut' | 'loop' | 'one'
 
 /** Milliseconds of work before the frames have their turn, and how many samples are done between two looks at the clock. */
 const SPELL = 3, LOT = 16384
 let began = 0
-async function rest() { if (performance.now() - began < SPELL) return; await new Promise((r) => setTimeout(r)); began = performance.now() }
+async function rest() { if (performance.now() - began < SPELL) return; await new Promise((r) => setTimeout(r)); await given(); began = performance.now() }
 /** f(i) for every i below n, with rests. */
 async function each(n: number, f: (from: number, to: number) => void) { for (let i = 0; i < n; i += LOT) { await rest(); f(i, Math.min(n, i + LOT)) } }
 /** One recording at a time: many at once would each take their spell in the same frame. */
