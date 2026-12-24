@@ -10,6 +10,11 @@ export const LAMP: Record<ZoneId, number> = {
   marble: 0.45, // white stone needs little
   sanctum: 1.3, hall: 1.2, nave: 1.2, workshop: 1.2, bazaar: 1.1, frieze: 1.2, star: 1.3, cells: 0.7, ante: 1.2,
 }
+/**
+ * Where the stone of one room takes the common light otherwise than the rest, by day and at evening: the low sun on the Colossus is held back until folds and face read in it, and the shade of the
+ * Upper Walk is lifted for its reliefs while the tower outside stays as it is. Settings of the room's own stone; night is not touched.
+ */
+export const TRIM: Partial<Record<ZoneId, { gold: number; shade: number }>> = { colossus: { gold: 0.62, shade: 1 }, upper: { gold: 1, shade: 1.5 } }
 type RGB = [number, number, number]
 const lum = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 /**
