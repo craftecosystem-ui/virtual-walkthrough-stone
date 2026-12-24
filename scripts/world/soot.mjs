@@ -3,7 +3,7 @@ import * as P from '../../src/stone/world/plan.ts'
 import { noise, smooth } from './kit/vec.mjs'
 
 const HIGH = 1.5, CELLS = P.lampsIn('cells').map((l) => l.p), STAIRS = P.LAMPS.filter((l) => l.reach).map((l) => l.p)
-const S = P.MONO, SMOKE = [...P.ALTAR_BOWLS.filter((b) => b[1] > 1).map(([x, y, z]) => [x, y, z, 0.55, 1]), ...P.lampsIn('sanctum').filter((l) => l.ledge).map((l) => [l.p[0], l.ledge, l.p[2], 0.66, 1.4]), [-2.09, 1.36, S.z - S.cella + 0.02, 0.8, 1.1]], OIL = P.ALTAR_BOWLS.filter((b) => b[1] < 1)
+const S = P.MONO, SMOKE = [...P.ALTAR_BOWLS.filter((b) => b[1] > 1).map(([x, y, z]) => [x, y, z, Math.abs(x) > 3 ? 0.15 : 0.55, 1]) /* little before the two lords, who are to be seen */, ...P.lampsIn('sanctum').filter((l) => l.ledge).map((l) => [l.p[0], l.ledge, l.p[2], 0.66, 1.4]), [-2.09, 1.36, S.z - S.cella + 0.02, 0.8, 1.1]], OIL = P.ALTAR_BOWLS.filter((b) => b[1] < 1)
 /** The Sanctum and the way into it. */
 function shrine(x, y, z) {
   let k = 1; for (const [bx, by, bz, dark, high] of SMOKE) { const t = y - by; if (t < -0.02 || t > high) continue; const w = 0.12 + 0.13 * t, r = Math.hypot(x - bx, z - bz) / w, tall = high * (0.65 + 0.35 * noise(x * 7 + z * 5, by * 3, 41)); k *= 1 - dark * Math.exp(-r * r) * smooth(-0.02, 0.2, t) * (1 - smooth(0.3 * tall, tall, t)) }
