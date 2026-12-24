@@ -7,7 +7,7 @@
  */
 import { lay, turning, type Air, type Door, type Land, type Layout, type Room, type Stair } from './layout'
 import { C1, COURT, DOME, inWing, MARBLE, NAVE, ofWing, RING, SIDE, type Vec3, type Wing, type ZoneId } from './base'
-import { CROSSINGS, BENCHED, eveningGate, FALL, NORTH_BENCHES, NORTH_DOORS, NORTH_LAMPS, NORTH_LANDS, NORTH_LANDS_LAST, NORTH_ROOMS, NORTH_SKIES, NORTH_SLOTS, NORTH_SOLIDS, NORTH_STAIRS, NORTH_WAYS, northCalm, northRoof, reliefGap, STAR, TIER_DIYAS, TIERS, WATERS, WELL } from './north'
+import { CROSSINGS, BENCHED, eveningGate, FALL, NORTH_BENCHES, NORTH_DOORS, NORTH_LAMPS, NORTH_LANDS, NORTH_LANDS_LAST, NORTH_ROOMS, NORTH_SKIES, NORTH_SLOTS, NORTH_SOLIDS, NORTH_STAIRS, NORTH_WAYS, northCalm, northRoof, reliefGap, STAR, swell, TIER_DIYAS, TIERS, WATERS, WELL } from './north'
 import { azimuth, block, box, disc, outline, polar, rad, starPoints, type Pt, type Shape } from './outline'
 
 export * from './base'
@@ -222,6 +222,7 @@ export const LAMPS: Lamp[] = [
   ...NORTH_LAMPS,
   // small bowls on the sills of the two guardians in the way into the Sanctum; at the end, for others are known by their number
   ...[-1, 1].map((s): Lamp => ({ p: [s * (MONO.doorW - 0.1), 1.35, 1.29], power: 0.8, ledge: 1.22 })),
+  ...[-1, 1].map((s) => ({ p: [s * 3.75, 2.4, -59] as Vec3, power: 9 })), // beside the great reliefs that one meets on coming into the Hall, so that their light grazes them
 ]
 
 /** Every flame: the lamps, the rings of the chandeliers, and the oil lamps set along the stepwell's terraces. [x, y, z, size] */
@@ -239,10 +240,23 @@ export const WALK_BOWLS: Vec3[] = [
   [-13.66, 9.7, 43.63], [-24.88, 9.7, 38.91], [-28.19, 9.45, 28.96], [-39.53, 9.45, 25.88], [-43.2, 9.7, 20.46], [-36.89, 9.45, 14.15], [-49.22, 9.45, 2.54],
   [-39.6, 9.45, -17.48], [-30.88, 9.45, -31.14], [-25.45, 9.7, -39.12], [-22.19, 9.45, -41.27],
 ]
+/**
+ * Oil bowls in the Court of the Morning: along its water, a hand's breadth inside the pale border and nearer to it than anybody walks, now close together and now far apart; and on the sills of some of the
+ * lower shrines, each to one side of its figure. [x, y, z, strength]
+ */
+export const DAWN_RIM: [number, number, number, number][] = (() => {
+  const q = swell(outline(WATERS.find((w) => w.id === 'dawn')!.shape(0)).rings()[0], 0.26), long = q.map((a, i) => { const b = q[(i + 1) % q.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]) }), all = long.reduce((a, b) => a + b, 0)
+  return [0.03, 0.075, 0.16, 0.19, 0.27, 0.345, 0.37, 0.45, 0.53, 0.56, 0.655, 0.7, 0.73, 0.82, 0.9, 0.955].map((t, k) => { let d = t * all, i = 0; while (d > long[i]) d -= long[i++]; const a = q[i], b = q[(i + 1) % q.length], f = d / long[i]; return [a[0] + (b[0] - a[0]) * f, 0, a[1] + (b[1] - a[1]) * f, 1 + 0.4 * ((k * 0.618) % 1)] })
+})()
+export const DAWN_SILLS: [number, number, number, number][] = [
+  [25.05, 1.32, -51.1, 0.7], [36.86, 1.28, -49.41, 0.8], [40.21, 1.32, -53.49, 0.6], [45.1, 1.32, -61.71, 0.7], [47.14, 1.32, -66.72, 0.65], [49.38, 1.32, -76.02, 0.75],
+  [49.32, 1.32, -90.4, 0.65], [48.32, 1.28, -95.36, 0.8], [45.13, 1.32, -104.23, 0.7], [39.02, 1.32, -114.05, 0.6], [28.49, 1.28, -119.3, 0.75],
+]
+export const DAWN_BOWLS = [...DAWN_RIM, ...DAWN_SILLS]
 /** Oil bowls in the Sanctum: five on a low sill at the foot of the altar, where nobody's feet come, two over the little door behind it, under the halo, and one at the feet of each lord in the side walls, not on the same side of both. The fourth number is the strength. */
 export const ALTAR_BOWLS: [number, number, number, number][] = [[-0.78, 0.06, -4.8, 0.5], [-0.41, 0.06, -4.71, 0.6], [0.02, 0.06, -4.68, 0.6], [0.4, 0.06, -4.7, 0.6], [0.79, 0.06, -4.79, 0.5], [-0.88, 3.087, M.z - MONO.cella + 0.18, 0.5], [0.88, 3.087, M.z - MONO.cella + 0.18, 0.5], [-3.655, 1.46, M.z - 0.215, 0.6], [3.655, 1.46, M.z + 0.22, 0.6]]
 /** Rows of small oil lamps. The fourth number is a lamp's strength, 1.5 where there is none. */
-export const DIYAS: [number, number, number, number?][] = [...TIER_DIYAS, ...ALTAR_BOWLS, ...WALK_BOWLS.map(([x, y, z]): [number, number, number, number] => [x, y, z, 0.2])]
+export const DIYAS: [number, number, number, number?][] = [...TIER_DIYAS, ...ALTAR_BOWLS, ...WALK_BOWLS.map(([x, y, z]): [number, number, number, number] => [x, y, z, 0.2]), ...DAWN_BOWLS]
 /** Along the inner edge of the moat, a hand's breadth from the water and clear of the bridge. */
 { const q = moat(MONO.moatIn - 0.3), L = q.map((a, i) => { const b = q[(i + 1) % q.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]) }), all = L.reduce((a, b) => a + b, 0), n = 38
   for (let k = 0; k < n; k++) { let d = ((k + 0.5) / n) * all, i = 0; while (d > L[i]) d -= L[i++]; const a = q[i], b = q[(i + 1) % q.length], x = a[0] + ((b[0] - a[0]) * d) / L[i], z = a[1] + ((b[1] - a[1]) * d) / L[i]; if (z < MONO.z || Math.abs(x) > MONO.bridge + 0.4) DIYAS.push([x, 0, z]) } }

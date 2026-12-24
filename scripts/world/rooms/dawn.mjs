@@ -7,6 +7,7 @@ import { kudu } from '../kit/doors.mjs'
 import { bracket, eave, finer, house, pilaster, shrineNiche } from '../kit/face.mjs'
 import { round, run, worn } from '../kit/lines.mjs'
 import { court, frames, medal, pedestal, rock } from '../kit/open.mjs'
+import { bowl } from '../kit/pillars.mjs'
 import { climb, SEATED, STANDING_ONES, STORIES, vine } from '../kit/scans.mjs'
 import { frame } from '../kit/screens.mjs'
 import { ashlar, granite, marble, sandstone } from '../kit/stone.mjs'
@@ -50,7 +51,7 @@ export function carve(Z) {
     const three = k % 2; for (const s of [-1, 0, 1]) { if (Math.abs(s) * 1.0 > m - 0.45) continue; if ((s === 0) === !!three) kudu(c, f, m + s * 0.95, 8.06, s ? 0.4 : 0.56, { ...far, seed: k * 3 + s, name: s ? null : SEATED[(k * 5 + 3) % 8] }); else { const [x, z] = f.xz(m + s * 0.95, 0.03), wide = s ? 0.45 : 0.54; f.block(c, m + s * 0.95 - wide, 7.83, m + s * 0.95 + wide, 8.085, 0.36, sandstone, { r: 0.03, step: 1 }); house(c, x, z, 8.06, 0.74, f.F, s ? 1 : 1.25) } }
   }
   frames(c, W, (d) => { const o = d.a === 'dawn' ? d.b : d.a; return { hall: { k: 6, big: 1.35, crown: 1, lord: 'uma' }, ring: { k: 2, crown: 2, lord: 'ganesha-h' }, ante: { k: 5, crown: 0, lord: 'earth' }, colossus: { k: 3, crown: 1, lord: 'teacher', into: 0.03 } }[o] })
-  W.walls(c, ashlar)
+  P.DAWN_BOWLS.forEach((b) => bowl(c, b, sandstone)); W.walls(c, ashlar)
   const high = (s) => { const p = W.place(s); return Math.hypot(p[0] - cx, p[1] - cz) < R + 1.5 ? 9.4 : TOP - 0.02 }; rock(c, W, { from: high, seed: 11, wild: () => 0.8 })
   c.sector = (x, y, z) => Math.floor((Math.atan2(x - cx, -(z - cz)) * 180) / Math.PI / 24) + (Math.hypot(x - cx, z - cz) < 38 ? 10 : 0)
 }
