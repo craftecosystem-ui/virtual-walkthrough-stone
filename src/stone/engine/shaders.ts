@@ -3,7 +3,7 @@
  * There are no engine lights: two sun maps drawn once, bounced light traced offline into the vertices, the sky a photograph
  * whose own sun and brightness light the stone. The number of compiled programs is fixed, so nothing stalls on a walk.
  */
-import { C2, COURT, FALL, FRIEZE, HALL, JALI, JALIS, MARBLE, MONO, NAVE, NAVE_BEAM, inWing, PANELS, SIDE, STAR, STATIONS, SUN_DAY, SUN_GOLD, WELL, WINDOW } from '../world/plan'
+import { C1, C2, COURT, FALL, FRIEZE, HALL, JALI, JALIS, MARBLE, MONO, NAVE, NAVE_BEAM, inWing, PANELS, SIDE, STAR, STATIONS, SUN_DAY, SUN_GOLD, WELL, WINDOW } from '../world/plan'
 import { FALL_FOOT } from '../world/lip'
 import skies from '../world/skies.json'
 
@@ -59,6 +59,8 @@ float s=soft(m,p);return s>0.?s*gather(w,l):0.;}
 float naveBeam(vec3 w){if(w.x<${f(WINDOW.x + 1)})return 0.;vec2 a=w.yz+BEAM.yz*(${f(WINDOW.x)}-w.x)/BEAM.x,b=w.yz+BEAM.yz*(${f(NAVE.x0)}-w.x)/BEAM.x,c=vec2(${f(WINDOW.y)},${f(WINDOW.z)});float q=max(length(a-c),w.x>${f(NAVE.x0)}?length(b-c):0.);float s=smoothstep(${f(WINDOW.r + 1.3)},${f(WINDOW.r * 0.1)},q);return .13*s*s;}
 /** In the nave and its window: there the evening comes in by that alone. */
 bool inNave(vec3 w){return w.x>${f(WINDOW.x + 1.5)}&&w.x<${f(NAVE.x1 + 3)}&&abs(w.z-(${f(NAVE.zc)}))<${f(NAVE.half + 2.6)}&&w.y<14.5;}
+/** In the White Gallery and under its dome. */
+bool inMarble(vec3 w){float r=length(w.xz-vec2(${C1.map(f).join()}));return w.x<${f(MARBLE.x0 + 14)}&&w.y<19.&&(r>${f(MARBLE.r0 - 0.4)}&&r<${f(MARBLE.r1 + 0.4)}&&abs(w.z-(${f(MARBLE.zc)}))<${f(MARBLE.half + 9)}||length(w.xz-vec2(${f(MARBLE.domeX)},${f(MARBLE.domeZ)}))<${f(MARBLE.domeR + 0.6)});}
 /** Daylight through the hall's carved screens: the lattice itself is the mask, softer the further it has fallen. Each quarter of the hall has two, and the light of one never crosses into the next quarter. */
 const vec2 OUT[2]=vec2[2](${SCREENS});
 float jali(vec3 w,out vec3 l){l=vec3(0.,1.,0.);vec2 p=w.xz-${HC};if(w.y>${f(JALI.y1 + 0.2)}||dot(p,p)>${f((HALL.r + 0.4) ** 2)}||dot(p,p)<${f((HALL.r - 14.5) ** 2)})return 0.;vec2 g=vec2(p.x<0.?-1.:1.,p.y<0.?-1.:1.),q=p*g;float all=0.;vec3 m=vec3(0.);
@@ -326,7 +328,9 @@ float rimK=M==10?smoothstep(112.,148.,max(abs(vW.x),max(vW.z-10.,-vW.z-75.))):0.
 #if PHOTO
 ivec2 rtP=ivec2(gl_FragCoord.xy);vec3 rtR=texelFetch(uRtR,rtP,0).rgb;float rtS=texelFetch(uRtS,rtP,0).r;if(M!=11)E=texelFetch(uRtE,rtP,0).rgb;
 #endif
-E*=leanA;vec4 L2=L;float lamp=M==11?0.:pL.w*pL.w*1.6;E+=lamp*leanL*lampF*mix(vec3(1.),T,.25);
+E*=leanA;vec4 L2=L;float lamp=M==11?0.:pL.w*pL.w*1.6;
+// white walls hand the light on until every corner has the same: by night, when nothing but the lamps is left, the eye sees them warm near the flames and dusk between
+if(uW.z>.01&&inMarble(vW)){lampF=mix(lampF,uLampCol,.75*uW.z);lamp*=mix(1.,clamp(pow(lamp/.07,.7),.28,1.5),uW.z);}E+=lamp*leanL*lampF*mix(vec3(1.),T,.25);
 vec3 col=A*E*mao*(M==11?1.:mix(mapped?1.:mix(.82,1.,pAO),1.,rimK));vec3 sp=vec3(0.);
 if(M==11){col+=A*(uSunCol*L2.y*0.+uSunCol*pL.y*max(dot(N,SUN_D),0.)+uGoldCol*pL.z*max(dot(N,SUN_G),0.))*mao;}
 else{
@@ -522,7 +526,11 @@ float g=gush(w,U,.8,1.05)*.5+gush(w+3.7,U,2.1,1.7)*.5,fib=thread(w,U,vec2(7.,4.4
 float body=(S*(.46+.95*g*mix(.35,1.,apart)+.75*(fbm(vec2(w*1.5,U*2.6))-.45))+(fib-.5)*mix(.30,.38,apart))*(1.-smoothstep(wide*.62,wide*(.92+.75*s*mid),abs(vF.x*fine)))-.16*vF.w;
 if(vF.z>1.)body*=smoothstep(.0,.9,abs(vW.x)-1.45+1.1*low*n2(vec2(low*2.3,4.+uTime*.2))+.9*(n2(vec2(T*2.2,step(0.,vW.x)*7.))-.5)); // the tongue of the ledge parts the water, which draws together again below it
 float rag=(fbm(vec2(x*.8,uTime*.9))*3.2+n2(vec2(x*3.7,uTime*3.+4.))*.7)*(uHalf>3.?mix(.45,.30,low):.3);body*=smoothstep(rag*.2,rag+mix(1.2,.35,join),vUp.x);
-float k=smoothstep(.10,.66,body);if(k<.01)discard;float white=smoothstep(.2,.85,body);vec3 V=normalize(cameraPosition-vW);
+float k=smoothstep(.10,.66,body);
+float thin=uHalf<1.?1.:0.;if(thin>0.){ // the two thin falls of the court: a rope at the lip, then the air combs it apart; lower down more air than water, in gusts one can follow from the rim
+float drop=smoothstep(.03,.75,s),edge=abs(vF.x)/(uHalf*mix(.55,1.9,s)),gust=n2(vec2(T*2.3,vW.x*.3+4.)),comb=n2(vec2(vF.x*5.+1.4*sin(T*1.7),T*3.1));
+k*=smoothstep(1.,mix(.55,.05,drop),edge+.5*drop*(comb-.4))*mix(1.,.16+.62*smoothstep(.22,.80,gust)*(.45+.75*comb),drop);}
+if(k<.01)discard;float white=smoothstep(.2,.85,body)*(1.-.6*thin*smoothstep(.03,.75,s));vec3 V=normalize(cameraPosition-vW);
 float sD=shadowOf(uMapD,uShD,vW+vec3(0.,0.,.5),vec3(0.,.6,.8),SUN_D),sG=uW.y>.01?shadowOf(uMapG,uShG,vW+vec3(0.,0.,.5),vec3(0.,.6,.8),SUN_G):0.;
 vec3 E=uSky*mix(.45,1.,smoothstep(-14.,20.,vW.y))+uSunCol*sD*(.55+.6*pow(max(dot(-V,SUN_D),0.),3.))+uGoldCol*sG*(.55+.9*pow(max(dot(-V,SUN_G),0.),3.))+uLampCol*.02*smoothstep(8.,-10.,vW.y);
 vec3 col=E*vec3(.86,.92,.95)*(.42+.36*white+.22*fib+.25*(g-.3));
