@@ -86,7 +86,7 @@ async function laid({ skin = true } = {}) {
     // so an upright that stands on such a floor goes a little way into it, or one would see daylight between them
     else if (Math.abs(n[1] / l) < 0.02 && !plain.has(zone)) { const y = Math.min(...q.map((p) => p[1])); if (floors.has(`${V.own[t]},${Math.round(y * 500)}`)) for (const p of q) if (p[1] - y < 1e-4) p[1] -= 0.012 
       // and where a room names the height of a floor that ends over it (`rims`), its head goes down with that floor, or its back would show over the floor's edge
-      if (Z[zone].rims) for (const p of q) if (Z[zone].rims.some((r) => Math.abs(p[1] - r) < 1e-4)) p[1] -= 0.003 }
+      if (Z[zone].rims) for (const p of q) for (const r of Z[zone].rims) if (p[1] > r - 0.004 && p[1] < r + 0.03) p[1] = r - 0.004 }
     const c = Z[zone] ?? (Z[zone] = new Chunk(zone)); if (globalThis.TRACE_STONE && !by.has(zone)) (c.from ??= []).push([c.i.length, ['the plan']]); const m = (OF[zone] ?? [1, 4])[V.kind[t] === KIND.floor ? 1 : 0]; let seen = by.get(zone); if (!seen) by.set(zone, (seen = new Map()))
     // points that lie together and face one way are one point: they share one light, and no tile shows
     for (const p of q) { const key = [...p.map((v) => Math.round(v * 200)), ...n.map((v) => Math.round((v / l) * 20)), m].join(); let v = seen.get(key); if (v === undefined) { v = c.verts; seen.set(key, v); c.p.push(...p); c.n.push(...n.map((x) => x / l)); c.m.push(m) } c.i.push(v) }
