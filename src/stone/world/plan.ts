@@ -198,7 +198,7 @@ export const SUN_GOLD = sunDir(270, 19.1)
 const high = ([x, z]: Pt, y: number): Vec3 => [x, y, z]
 /** Between the works and the doors of the Ambulatory. */
 const RING_LAMPS = [20.5, 46, 73, 97, 118, 163, 197, 222.5, 247.5, 260, 292, 312, 339]
-export interface Lamp { p: Vec3; power: number; /** standing lamp, or a hanging ring of flames */ hang?: number; /** a bowl on an arm: where the arm goes into the wall */ wall?: Pt }
+export interface Lamp { p: Vec3; power: number; /** standing lamp, or a hanging ring of flames */ hang?: number; /** a bowl on an arm: where the arm goes into the wall */ wall?: Pt; /** a small bowl standing on a ledge: how high the ledge is */ ledge?: number }
 /** Lamps on the walls of the two side rooms, a hand's breadth beside what is carved there, so that the light grazes it: [out, to the left, height, the wall's direction from there]. */
 type Bracket = [number, number, number, 'end'?]
 const BRACKETS: Record<'workshop' | 'bazaar', Bracket[]> = {
@@ -206,7 +206,7 @@ const BRACKETS: Record<'workshop' | 'bazaar', Bracket[]> = {
   bazaar: [66.5, 72.5, 84].flatMap((x): Bracket[] => [[x + (x < 71 ? -0.84 : 0.84), 7.68, 2.9], [x + (x < 71 ? 0.84 : -0.84), -7.68, 2.9]]).concat([[60.5 + 0.84, -7.68, 2.9], [78.5 - 0.84, -7.68, 2.9]]),
 }
 export const LAMPS: Lamp[] = [
-  { p: [1.95, 2.6, M.z - 1.5], power: 13 }, { p: [-2.35, 0.55, M.z - 2.2], power: 5 }, // the second a low bowl, for the fields between the pilasters and the lotus overhead
+  { p: [2.35, 1.6, M.z - 0.9], power: 11 }, { p: [-2.3, 0.55, M.z - 0.9], power: 8 }, // low, one before each of the two lords: light from beside and below brings their relief out, and still reaches the lotus overhead
   ...[-29.1, -20.4, 22.7, 26.9].map((x) => ({ p: [x, 2.6, 24.1] as Vec3, power: 12 })), // before the map wall and the partners' slab
   ...[-1, 1].flatMap((s) => [10.9, 25.7, s < 0 ? 40.5 : 39.85].map((x) => ({ p: [NAVE.x0 + x, 3.2, NAVE.zc + s * 6.6] as Vec3, power: 11, wall: [NAVE.x0 + x, NAVE.zc + s * (NAVE.half - 0.16)] as Pt }))), // on arms from the half pillars of the aisles, clear of every work
   { p: [NAVE.x1 - 7.5, 5.6, NAVE.zc], power: 18, hang: 14.4 },
@@ -218,13 +218,15 @@ export const LAMPS: Lamp[] = [
   ...(['workshop', 'bazaar'] as const).flatMap((w) => ([[66.5, 10.7, 14.4], [75.5, 11.7, 14.8]] as const).map(([out, quarry, dome]) => ({ p: high(inWing(w, out), 5), power: 24, hang: w === 'workshop' ? quarry : dome }))),
   ...(['workshop', 'bazaar'] as const).flatMap((w) => BRACKETS[w].map(([out, left, y, end]) => ({ p: high(inWing(w, out, left), y), power: 15, wall: end ? inWing(w, out + 0.8, left) : inWing(w, out, left + Math.sign(left) * 0.8) }))),
   ...NORTH_LAMPS,
+  // small bowls on the sills of the two guardians in the way into the Sanctum; at the end, for others are known by their number
+  ...[-1, 1].map((s): Lamp => ({ p: [s * (MONO.doorW - 0.1), 1.35, 1.29], power: 0.8, ledge: 1.22 })),
 ]
 
 /** Every flame: the lamps, the rings of the chandeliers, and the oil lamps set along the stepwell's terraces. [x, y, z, size] */
 export const FLAMES: [number, number, number, number][] = []
 export const CHANDELIER_R = 0.95
 for (const l of LAMPS) {
-  if (!l.hang) FLAMES.push([...l.p, 1])
+  if (!l.hang) FLAMES.push([...l.p, l.ledge ? Math.max(0.36, 0.05 + 0.085 * l.power) : 1])
   else for (let k = 0; k < 12; k++) FLAMES.push([l.p[0] + Math.sin((k * Math.PI) / 6) * CHANDELIER_R, l.p[1], l.p[2] + Math.cos((k * Math.PI) / 6) * CHANDELIER_R, 0.62])
 }
 /** Oil bowls on the sills of some niches of the Upper Walk: on the wall of a bay that sees no sunlit stone, and here and there along the gallery. Each a little to one side of its figure; what stands under them is tests/unit/stone-closed.test.ts's to watch. */
@@ -234,8 +236,10 @@ export const WALK_BOWLS: Vec3[] = [
   [-13.66, 9.7, 43.63], [-24.88, 9.7, 38.91], [-28.19, 9.45, 28.96], [-39.53, 9.45, 25.88], [-43.2, 9.7, 20.46], [-36.89, 9.45, 14.15], [-49.22, 9.45, 2.54],
   [-39.6, 9.45, -17.48], [-30.88, 9.45, -31.14], [-25.45, 9.7, -39.12], [-22.19, 9.45, -41.27],
 ]
+/** Oil bowls in the Sanctum: five on a low sill at the foot of the altar, where nobody's feet come, and two over the little door behind it, under the halo. The fourth number is the strength. */
+export const ALTAR_BOWLS: [number, number, number, number][] = [[-0.78, 0.06, -4.8, 0.5], [-0.41, 0.06, -4.71, 0.6], [0.02, 0.06, -4.68, 0.6], [0.4, 0.06, -4.7, 0.6], [0.79, 0.06, -4.79, 0.5], [-0.88, 3.087, M.z - MONO.cella + 0.18, 0.5], [0.88, 3.087, M.z - MONO.cella + 0.18, 0.5]]
 /** Rows of small oil lamps. The fourth number is a lamp's strength, 1.5 where there is none. */
-export const DIYAS: [number, number, number, number?][] = [...TIER_DIYAS, ...WALK_BOWLS.map(([x, y, z]): [number, number, number, number] => [x, y, z, 0.2])]
+export const DIYAS: [number, number, number, number?][] = [...TIER_DIYAS, ...ALTAR_BOWLS, ...WALK_BOWLS.map(([x, y, z]): [number, number, number, number] => [x, y, z, 0.2])]
 /** Along the inner edge of the moat, a hand's breadth from the water and clear of the bridge. */
 { const q = moat(MONO.moatIn - 0.3), L = q.map((a, i) => { const b = q[(i + 1) % q.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]) }), all = L.reduce((a, b) => a + b, 0), n = 38
   for (let k = 0; k < n; k++) { let d = ((k + 0.5) / n) * all, i = 0; while (d > L[i]) d -= L[i++]; const a = q[i], b = q[(i + 1) % q.length], x = a[0] + ((b[0] - a[0]) * d) / L[i], z = a[1] + ((b[1] - a[1]) * d) / L[i]; if (z < MONO.z || Math.abs(x) > MONO.bridge + 0.4) DIYAS.push([x, 0, z]) } }
