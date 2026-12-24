@@ -86,21 +86,23 @@ export function terrain(c, H, far) {
  */
 function weatheredFaces(plates, p, src) {
   const reach = 46, at = (v) => [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]], key = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a), way = (v) => fromWay(p[v * 3], p[v * 3 + 2])
-  const upright = (t) => { const [a, b, d] = t.map(at); return norm(cross(add(b, a, -1), add(d, a, -1)))[1] < 0.8 }
+  // fine only where somebody on the way in sees it: what is turned from the path stays as it is
+  const eyes = [[1.6, 7.7, 129], [1.3, 7.7, 121], [-1.3, 7.2, 112]], upright = (t) => { const [a, b, d] = t.map(at), n = norm(cross(add(b, a, -1), add(d, a, -1))); return n[1] < 0.86 && eyes.some((e) => { const v = add(e, a, -1); return v[0] * n[0] + v[1] * n[1] + v[2] * n[2] > -0.2 * Math.hypot(...v) }) }
   for (let round = 0; round < 6; round++) {
     const steep = new Set(), cut = new Map(); for (const t of plates) if (Math.min(...t.map(way)) < reach && upright(t)) for (let k = 0; k < 3; k++) steep.add(key(t[k], t[(k + 1) % 3]))
-    const next = split(plates, (a, b) => { const q = key(a, b); let m = cut.get(q); if (m !== undefined) return m; m = -1; const A = at(a), B = at(b), l = Math.hypot(...add(A, B, -1)); if (steep.has(q) && src[a][3] > 0 && src[b][3] > 0 && l > 0.42 + 0.016 * Math.min(way(a), way(b))) { m = src.length; const s = src[a].map((v, k) => (v + src[b][k]) / 2); src.push(s); p.push(...A.map((v, k) => (v + B[k]) / 2)) } cut.set(q, m); return m })
+    const next = split(plates, (a, b) => { const q = key(a, b); let m = cut.get(q); if (m !== undefined) return m; m = -1; const A = at(a), B = at(b), l = Math.hypot(...add(A, B, -1)); if (steep.has(q) && src[a][3] > 0 && src[b][3] > 0 && l > 0.3 + 0.013 * Math.min(way(a), way(b))) { m = src.length; const s = src[a].map((v, k) => (v + src[b][k]) / 2); src.push(s); p.push(...A.map((v, k) => (v + B[k]) / 2)) } cut.set(q, m); return m })
     if (next.length === plates.length) break; plates = next
   }
   const uses = new Map(), by = new Map(), near = plates.filter((t) => Math.min(...t.map(way)) < reach + 3)
   for (const t of near) for (let k = 0; k < 3; k++) { const a = t[k], b = t[(k + 1) % 3], q = key(a, b); uses.set(q, (uses.get(q) ?? 0) + 1); for (const [u, v] of [[a, b], [b, a]]) { if (!by.has(u)) by.set(u, new Set()); by.get(u).add(v) } }
   const held = new Set(); for (const t of near) for (let k = 0; k < 3; k++) if (uses.get(key(t[k], t[(k + 1) % 3])) === 1) { held.add(t[k]); held.add(t[(k + 1) % 3]) }
   const normals = () => { const n = new Map(); for (const t of near) { const [a, b, d] = t.map(at), f = cross(add(b, a, -1), add(d, a, -1)); for (const v of t) n.set(v, add(n.get(v) ?? [0, 0, 0], f)) } for (const [v, f] of n) n.set(v, norm(f)); return n }
-  const free = [...by.keys()].filter((v) => !held.has(v) && src[v][3] > 0), much = (v, n) => src[v][3] * smooth(reach, reach - 10, way(v)) * smooth(0.9, 0.6, n[1])
-  for (let round = 0; round < 7; round++) { const n = normals(), to = free.map((v) => { const o = [0, 0, 0], l = by.get(v); for (const w of l) for (let k = 0; k < 3; k++) o[k] += p[w * 3 + k] / l.size; return [v, o, 0.6 * much(v, n.get(v))] }); for (const [v, o, w] of to) for (let k = 0; k < 3; k++) p[v * 3 + k] += (o[k] - p[v * 3 + k]) * w }
-  // which way is out: the mean over a stride, or a bed would lean with every small face
-  let n = normals(); for (let round = 0; round < 3; round++) { const m = new Map(); for (const [v, f] of n) { let o = f; for (const w of by.get(v)) o = add(o, n.get(w)); m.set(v, norm(o)) } n = m }
+  const free = [...by.keys()].filter((v) => !held.has(v) && src[v][3] > 0), much = (v, n) => src[v][3] * smooth(reach, reach - 10, way(v)) * smooth(0.95, 0.55, n[1])
+  for (let round = 0; round < 4; round++) { const n = normals(), to = free.map((v) => { const o = [0, 0, 0], l = by.get(v); for (const w of l) for (let k = 0; k < 3; k++) o[k] += p[w * 3 + k] / l.size; return [v, o, 0.6 * much(v, n.get(v))] }); for (const [v, o, w] of to) for (let k = 0; k < 3; k++) p[v * 3 + k] += (o[k] - p[v * 3 + k]) * w }
+  // which way is out, and how upright the whole face is: the mean over a stride or two, or a bed would lean with every small face, and a step no higher than a hand be torn as far as a cliff
+  let n = normals(); for (let round = 0; round < 6; round++) { const m = new Map(); for (const [v, f] of n) { let o = f; for (const w of by.get(v)) o = add(o, n.get(w)); m.set(v, norm(o)) } n = m }
   for (const v of free) { const f = n.get(v), w = much(v, f); if (w <= 0) continue; const [x, y, z] = at(v), l = Math.hypot(f[0], f[2]) || 1, d = standing(x, y, z) * w; p[v * 3] += (f[0] / l) * d; p[v * 3 + 2] += (f[2] / l) * d }
+  for (const [v, o, w] of (() => { const n = normals(); return free.map((v) => { const o = [0, 0, 0], l = by.get(v); for (const w of l) for (let k = 0; k < 3; k++) o[k] += p[w * 3 + k] / l.size; return [v, o, 0.22 * much(v, n.get(v))] }) })()) for (let k = 0; k < 3; k++) p[v * 3 + k] += (o[k] - p[v * 3 + k]) * w
   return plates
 }
 /**

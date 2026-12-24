@@ -28,7 +28,7 @@ const STANDS: Stood[] = [
   ...P.STATIONS.map((s) => ({ id: s.id, x: s.x, z: s.z, r: s.r, zone: s.zone, y: s.y })),
   ...P.BENCHES.map((b) => ({ id: `bench ${b.id}`, x: b.x, z: b.z, r: P.BENCH.deep, zone: b.zone, y: b.y, rounds: [-1, 0, 1].map((k) => { const a = (b.yaw * Math.PI) / 180, l = k * (b.along - P.BENCH.deep); return { x: b.x + Math.cos(a) * l, z: b.z + Math.sin(a) * l, r: P.BENCH.deep * 1.15 } }) })),
 ]
-export const DOOR = { x: 0, y: P.MEANT.groundY(0, 122), z: 122 }
+export const DOOR = (([x, z]) => ({ x, y: P.MEANT.groundY(x, z), z }))(P.ZONES[0].arrive)
 
 test('the plan holds: rock between the rooms, every door at its rooms, every floor and every work within reach', () => {
   // these two keep the distance they had before: nobody walks between them, both have their backs to the wall
