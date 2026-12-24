@@ -29,8 +29,9 @@ const read = (a, u, v) => { const x = (u + 0.5) * W - 0.5, y = (1 - v) * H - 0.5
  * x: the middle; b0, h, w: the block's foot, height and width; foot, tall: where she stands in it and how tall she is; back: where the block meets the rock behind, base: the ground behind her, deep: how far
  * the block stands before that ground. done(t): at a height from her feet, 0, to her hand, 1: 0 the block, 1 the point's planes, 2 the claw chisel's, 3 finished. raw: how rough the block is. drawn: her outline in red ochre on it.
  * rubbed: [u, t, r]: on a finished body that still shows the claw chisel, the one place already smooth. picked: the block over and under her carries the pick's rows.
+ * draft: how many metres her sides fall for one metre outward at the steepest: without it they drop within one step of the net, and its long splinters show as a comb along her.
  */
-export function dancer(f, { x, b0, w, h, foot, tall, back, base, deep, done, raw = 0.004, step = 0.014, error = 0.002, seed = 1, drawn = false, mat = sandstone, open = true, rubbed = null, picked = false }) {
+export function dancer(f, { x, b0, w, h, foot, tall, back, base, deep, done, raw = 0.004, step = 0.014, error = 0.002, seed = 1, drawn = false, mat = sandstone, open = true, rubbed = null, picked = false, draft = 0 }) {
   const { fine, claw, point, line } = forms(), nu = Math.round(w / step), nv = Math.round(h / step), edge = [0, 0, 0.012], U = [...edge.map((e) => -w / 2 + e), ...Array.from({ length: nu - 1 }, (_, i) => -w / 2 + (w * (i + 1)) / nu).filter((a) => Math.abs(a) < w / 2 - 0.018), ...edge.map((e) => w / 2 - e).reverse()]
   const V = [0, ...Array.from({ length: nv - 1 }, (_, j) => (h * (j + 1)) / nv).filter((b) => b < h - 0.018), ...(open ? [h - 0.012, h, h] : [h])], I = U.length - 1, J = V.length - 1
   const level = (a, b) => { const t = (b - foot) / tall; return Math.max(0, Math.min(3, done(t + 0.05 * (noise(a * 9, b * 9, seed) - 0.5)))) }
@@ -42,7 +43,14 @@ export function dancer(f, { x, b0, w, h, foot, tall, back, base, deep, done, raw
     const rows = Math.round((b + a * 0.5) / 0.085), cell = hash(rows * 3.7 + Math.round((a + (rows % 2) * 0.04) / 0.1) * 9.1 + seed), p = read(point, u, t) * 1.04, planes = Math.min(0.99, Math.max(0.1, (Math.floor(p * 5) + smooth(0.35, 0.75, (p * 5) % 1)) / 5 + 0.09) + 0.05 * (cell - 0.5)), floor = 0.03 + 0.03 * noise(a * 15, b * 15, seed + 8), teeth = Math.min(1, Math.max(0.03 + floor, read(claw, u, t) + 0.035)) + 0.006 * Math.sin((a + b * 0.45) * 420), skin = Math.max(floor, read(fine, u, t)), of = [block, planes, teeth, skin], k = Math.min(2, Math.floor(L)), s = smooth(0.25, 0.75, L - k)
     return of[k] * (1 - s) + of[k + 1] * s
   }
-  const S = (i, j) => { const side = i === 0 || i === I || (open && j === J), worn = (i === 1 || i === I - 1 || (open && j === J - 1) ? 0.012 : 0) + 0.02 * Math.max(0, noise(V[j] * 6, i ? 3 : 8, seed) - 0.6) * (i < 3 || i > I - 3 ? 1 : 0); return f.S(x + U[i], b0 + V[j], side ? back : Math.max(back + 0.01, base + deep * at(U[i], V[j]) - worn)) }
+  const G = Array.from({ length: J + 1 }, (_, j) => Float64Array.from(U, (a) => at(a, V[j])))
+  if (draft) {
+    const k = draft / deep, was = G.map((g) => g.slice()), reach = (i, j, a, b) => { if (a < 0 || a > I || b < 0 || b > J) return; const h = G[b][a] - k * Math.hypot(U[a] - U[i], V[b] - V[j]); if (h > G[j][i]) G[j][i] = h }
+    for (let j = 0; j <= J; j++) for (let i = 0; i <= I; i++) for (const [a, b] of [[-1, 0], [-1, -1], [0, -1], [1, -1], [-2, -1], [-1, -2], [1, -2], [2, -1]]) reach(i, j, i + a, j + b)
+    for (let j = J; j >= 0; j--) for (let i = I; i >= 0; i--) for (const [a, b] of [[1, 0], [1, 1], [0, 1], [-1, 1], [2, 1], [1, 2], [-1, 2], [-2, 1]]) reach(i, j, i + a, j + b)
+    for (let n = 0; n < 2; n++) { const src = G.map((g) => g.slice()); for (let j = 1; j < J; j++) for (let i = 1; i < I; i++) if (src[j][i] > was[j][i] + 0.01) G[j][i] = Math.max(was[j][i], (4 * src[j][i] + 2 * (src[j][i - 1] + src[j][i + 1] + src[j - 1][i] + src[j + 1][i]) + src[j - 1][i - 1] + src[j - 1][i + 1] + src[j + 1][i - 1] + src[j + 1][i + 1]) / 16) }
+  }
+  const S = (i, j) => { const side = i === 0 || i === I || (open && j === J), worn = (i === 1 || i === I - 1 || (open && j === J - 1) ? 0.012 : 0) + 0.02 * Math.max(0, noise(V[j] * 6, i ? 3 : 8, seed) - 0.6) * (i < 3 || i > I - 3 ? 1 : 0); return f.S(x + U[i], b0 + V[j], side ? back : Math.max(back + 0.01, base + deep * G[j][i] - worn)) }
   // which tool shows: the pick in the rough, then the claw chisel (shaders.ts: from .5 to 1, smooth at .97), then nothing
   const tool = (a, b) => { const L = level(a, b); if (L < 1.4) return 1; if (L < 2.4) return 0.75; if (!rubbed) return 0.97; const [u, t, r] = rubbed, l = Math.hypot(a / tall - u, ((b - foot) / tall - t) * 0.8) / r; return 0.97 - 0.22 * smooth(0.75, 1.1, l) }
   const rows = picked ? [0, V.findIndex((b) => b > foot - 0.06), V.findIndex((b) => b > foot + 1.07 * tall), J].filter((v, k, l) => !k || v > l[k - 1]) : [0, J], [PW, PH] = TILE[28]
