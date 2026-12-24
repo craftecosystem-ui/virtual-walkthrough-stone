@@ -5,7 +5,7 @@ import zlib from 'node:zlib'
 import { MeshoptSimplifier } from 'meshoptimizer'
 import * as P from '../../../src/stone/world/plan.ts'
 import { land } from './stone.mjs'
-import { fromWay, skin, wild } from './skin.mjs'
+import { fromWay, skin, standing, wild } from './skin.mjs'
 import { add, cross, h2, hash, noise, norm, smooth } from './vec.mjs'
 
 const SURVEY = new Int16Array(zlib.gunzipSync(fs.readFileSync(path.join(import.meta.dirname, '../data/land.i16'))).buffer.slice(0)), SN = 1121, SP = 15.2
@@ -81,6 +81,29 @@ export function terrain(c, H, far) {
   if (far) for (const [a, b] of [[[-150, SEAM.z0], [150, SEAM.z0]], [[150, SEAM.z0], [150, 160]], [[150, 160], [-150, 160]], [[-150, 160], [-150, SEAM.z0]]]) for (const flip of [false, true]) c.patch((u, v) => { const x = a[0] + (b[0] - a[0]) * u, z = a[1] + (b[1] - a[1]) * u; return [x, landY(x, z) - 0.03 - 1.5 * v, z] }, 100, 1, land, { flip })
 }
 /**
+ * The upright faces round the way in as sandstone stands: the folds a height for every place leaves in them are smoothed away, and then each bed stands out or back with an edge
+ * of its own, blocks between the joints have broken off it, and the soft seams between two beds are hollowed. Only from here does one see the mountain so near and so long.
+ */
+function weatheredFaces(plates, p, src) {
+  const reach = 46, at = (v) => [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]], key = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a), way = (v) => fromWay(p[v * 3], p[v * 3 + 2])
+  const upright = (t) => { const [a, b, d] = t.map(at); return norm(cross(add(b, a, -1), add(d, a, -1)))[1] < 0.8 }
+  for (let round = 0; round < 6; round++) {
+    const steep = new Set(), cut = new Map(); for (const t of plates) if (Math.min(...t.map(way)) < reach && upright(t)) for (let k = 0; k < 3; k++) steep.add(key(t[k], t[(k + 1) % 3]))
+    const next = split(plates, (a, b) => { const q = key(a, b); let m = cut.get(q); if (m !== undefined) return m; m = -1; const A = at(a), B = at(b), l = Math.hypot(...add(A, B, -1)); if (steep.has(q) && src[a][3] > 0 && src[b][3] > 0 && l > 0.42 + 0.016 * Math.min(way(a), way(b))) { m = src.length; const s = src[a].map((v, k) => (v + src[b][k]) / 2); src.push(s); p.push(...A.map((v, k) => (v + B[k]) / 2)) } cut.set(q, m); return m })
+    if (next.length === plates.length) break; plates = next
+  }
+  const uses = new Map(), by = new Map(), near = plates.filter((t) => Math.min(...t.map(way)) < reach + 3)
+  for (const t of near) for (let k = 0; k < 3; k++) { const a = t[k], b = t[(k + 1) % 3], q = key(a, b); uses.set(q, (uses.get(q) ?? 0) + 1); for (const [u, v] of [[a, b], [b, a]]) { if (!by.has(u)) by.set(u, new Set()); by.get(u).add(v) } }
+  const held = new Set(); for (const t of near) for (let k = 0; k < 3; k++) if (uses.get(key(t[k], t[(k + 1) % 3])) === 1) { held.add(t[k]); held.add(t[(k + 1) % 3]) }
+  const normals = () => { const n = new Map(); for (const t of near) { const [a, b, d] = t.map(at), f = cross(add(b, a, -1), add(d, a, -1)); for (const v of t) n.set(v, add(n.get(v) ?? [0, 0, 0], f)) } for (const [v, f] of n) n.set(v, norm(f)); return n }
+  const free = [...by.keys()].filter((v) => !held.has(v) && src[v][3] > 0), much = (v, n) => src[v][3] * smooth(reach, reach - 10, way(v)) * smooth(0.9, 0.6, n[1])
+  for (let round = 0; round < 7; round++) { const n = normals(), to = free.map((v) => { const o = [0, 0, 0], l = by.get(v); for (const w of l) for (let k = 0; k < 3; k++) o[k] += p[w * 3 + k] / l.size; return [v, o, 0.6 * much(v, n.get(v))] }); for (const [v, o, w] of to) for (let k = 0; k < 3; k++) p[v * 3 + k] += (o[k] - p[v * 3 + k]) * w }
+  // which way is out: the mean over a stride, or a bed would lean with every small face
+  let n = normals(); for (let round = 0; round < 3; round++) { const m = new Map(); for (const [v, f] of n) { let o = f; for (const w of by.get(v)) o = add(o, n.get(w)); m.set(v, norm(o)) } n = m }
+  for (const v of free) { const f = n.get(v), w = much(v, f); if (w <= 0) continue; const [x, y, z] = at(v), l = Math.hypot(f[0], f[2]) || 1, d = standing(x, y, z) * w; p[v * 3] += (f[0] / l) * d; p[v * 3 + 2] += (f[2] / l) * d }
+  return plates
+}
+/**
  * The mountain's skin over the rooms, from the plan's own triangles (plain.ts), a metre apart and finer along every opening: raised to the weather's (skin.mjs) and split
  * where a side climbs more than `climb` or its middle is not where its ends say, then rid of the points that only repeat what their neighbours say. None that lies on an edge moves or goes. An edge sharper than some 40 degrees stays one.
  */
@@ -96,11 +119,12 @@ export function mountain(c, triangles, { error = 0.075, climb = 0.45, rounds = 3
   const T = P.RIM, A = Float32Array.from(p), off = src.map(([x, , z]) => Math.min(fromWay(x, z), Math.hypot(Math.max(T.x0 - x, x - T.x1, 0), Math.max(T.z0 - z, z - T.z1, 0)), Math.abs(x) < 60 && z < P.FALL.z + 6 ? 20 : 99)), loose = (ix, within, e) => MeshoptSimplifier.simplifyWithAttributes(ix, A, 3, new Float32Array(A.length / 3), 1, [0], Uint8Array.from(off, (d) => (d < within ? 1 : 0)), 0, e, ['ErrorAbsolute', 'LockBorder'])[0]
   const rest = loose(loose(Uint32Array.from(tri.flat()), 42, error * 2.1), 13, error)
   const [thin] = MeshoptSimplifier.simplify(rest, A, 3, 0, error * 0.4, ['ErrorAbsolute', 'LockBorder']); let plates = []; for (let t = 0; t < thin.length; t += 3) plates.push([thin[t], thin[t + 1], thin[t + 2]])
-  // near the terrace and the way in no plate as clean as a cut one: long sides of what stands upright are broken in the middle and pushed out or in there, for both neighbours alike
-  for (const long of [2.6, 1.7, 1, 0.65]) {
+  // near the terrace no plate as clean as a cut one: long sides of what stands upright are broken in the middle and pushed out or in there, for both neighbours alike
+  for (const long of [2.6, 1.7]) {
     const q3 = (v) => [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]], key = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a), sides = new Map(), cut = new Map(); for (const t of plates) { const n = norm(cross(add(q3(t[1]), q3(t[0]), -1), add(q3(t[2]), q3(t[0]), -1))); for (let k = 0; k < 3; k++) { const q = key(t[k], t[(k + 1) % 3]); if (!sides.has(q)) sides.set(q, []); sides.get(q).push(n) } }
-    plates = split(plates, (a, b) => { const q = key(a, b); let m = cut.get(q); if (m !== undefined) return m; m = -1; const n = sides.get(q), A = q3(a), B = q3(b), l = Math.hypot(...add(A, B, -1)), way = fromWay(A[0], A[2]), near = long < 1.5 ? way < 13 * long : way < 36 || Math.max(T.x0 - A[0], A[0] - T.x1, T.z0 - A[2], A[2] - T.z1) < 42; if (n.length === 2 && near && src[a][3] === 1 && src[b][3] === 1 && l > long && Math.min(n[0][1], n[1][1]) < 0.72) { const e = norm(add(n[0], n[1])), w = l * 0.13 * (noise(A[0] + B[0], A[2] + B[2] + A[1], 31) * 1.6 - 0.9), g = A.map((v, k) => (v + B[k]) / 2 + e[k] * w); m = src.length; src.push([g[0], g[1], g[2], 1]); p.push(...g) } cut.set(q, m); return m })
+    plates = split(plates, (a, b) => { const q = key(a, b); let m = cut.get(q); if (m !== undefined) return m; m = -1; const n = sides.get(q), A = q3(a), B = q3(b), l = Math.hypot(...add(A, B, -1)), way = fromWay(A[0], A[2]), near = way > 40 && Math.max(T.x0 - A[0], A[0] - T.x1, T.z0 - A[2], A[2] - T.z1) < 42; if (n.length === 2 && near && src[a][3] === 1 && src[b][3] === 1 && l > long && Math.min(n[0][1], n[1][1]) < 0.72) { const e = norm(add(n[0], n[1])), w = l * 0.13 * (noise(A[0] + B[0], A[2] + B[2] + A[1], 31) * 1.6 - 0.9), g = A.map((v, k) => (v + B[k]) / 2 + e[k] * w); m = src.length; src.push([g[0], g[1], g[2], 1]); p.push(...g) } cut.set(q, m); return m })
   }
+  plates = weatheredFaces(plates, p, src)
   const J = plates.flat(), pos = (v) => [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]]
   // each point takes the mean of the faces round it that go over into one another without a sharp edge between: face against mean instead would now and then leave one face alone with a normal of its own, and it would lie in the bank as a clean triangle of another stone
   const faces = new Map(), face = [], CREASE = 0.74; for (let t = 0; t < J.length; t += 3) { const [a, b, d] = [pos(J[t]), pos(J[t + 1]), pos(J[t + 2])]; face.push(cross(add(b, a, -1), add(d, a, -1))); for (let k = 0; k < 3; k++) { const v = J[t + k]; if (!faces.has(v)) faces.set(v, []); faces.get(v).push(t / 3) } }

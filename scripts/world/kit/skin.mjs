@@ -50,6 +50,13 @@ function firm(x, z) {
 }
 /** Metres from the way in: the path in the sand and the first of the Cleft, which everybody walks and sees first. */
 export function fromWay(x, z) { const q = clamp(z, 100, 146); return Math.max(0, Math.hypot(x - P.cleftX(q), z - q) - P.cleftHalf(Math.min(q, P.CLEFT.z0))) }
+/** How far the stone of an upright face stands out at a place, in metres: bed for bed, block for block, with hollowed seams between the beds. */
+export function standing(x, y, z) {
+  const l = y + 0.022 * x - 0.014 * z + 2.4 * (noise(x * 0.012, z * 0.012, 5) - 0.5) + 0.25 * (noise(x * 0.22, z * 0.22, 27) - 0.5), k = bedOf(l), t = BEDS[k + 1] - BEDS[k], f = (l - BEDS[k]) / t, edge = Math.min(f, 1 - f) * t
+  const [b, e1, e2] = block(x + 3.1 * hash(k * 2.3), z + 2.7 * hash(k * 4.9), 1.6 + 1.6 * t, 40 + (k % 7)), joint = Math.exp(-((Math.min(e1, e2) / 0.22) ** 2)), worn = smooth(0.35, 0.65, noise(x * 0.09 + 11, (z + y) * 0.09, 28))
+  // a bed bulges a little and its upper edge is worn; here and there a block of it is gone
+  return 0.75 * (hash(k * 6.7 + 1) - 0.5) + 0.34 * (b - 0.5) - (b > 0.86 ? 0.45 : 0) - 0.3 * Math.exp(-((edge / 0.17) ** 2)) - 0.22 * joint * (1 - 0.6 * worn) - 0.22 * worn * smooth(0.6, 1, f) + 0.34 * (noise(x * 0.42 + z * 0.17, y * 0.6 + z * 0.4, 29) - 0.5) + 0.14 * (noise(x * 1.3 + z * 0.7, y * 1.9 - z * 0.6, 30) - 0.5)
+}
 function weathered(x, z) {
   const m = wild(x, z); if (m === 0) return 0
   const h = H(x, z), e = 1.4, s = Math.hypot(H(x + e, z) - H(x - e, z), H(x, z + e) - H(x, z - e)) / (2 * e), big = noise(x * 0.021 + 60, z * 0.021, 17), split = smooth(0.5, 0.68, noise(x * 0.05 + 80, z * 0.05, 19)), [b1, e1, e2] = big > 0.5 ? block(x, z, 9.5, 1) : block(x, z, 5.6, 3), [b2, e3, e4] = block(x, z, 2.3, 2), dip = 0.022 * x - 0.014 * z + 2.4 * (noise(x * 0.012, z * 0.012, 5) - 0.5)
