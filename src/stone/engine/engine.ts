@@ -981,8 +981,8 @@ export class Engine {
   /** Whether the walls are drawn first, for their depth alone, so that no point is lit for nothing; and whether for the water's picture as well, where drawing the nearest first does better. */
   first = true
   twice = false
-  /** Off, a room is drawn as soon as its doorway lies in the picture, wall before it or not: for measuring. */
-  walls = true
+  /** On, a room is left out too where the table (sight.ts) says that walls hide it. Off for good: it spared a quarter of a millisecond, and now and then a hair-thin look between two pillars was missed. The table still says what may leave the graphics chip. */
+  walls = false
   /** On, only those patches of a room are drawn that the table has found in sight. Off for good: over a thousand places drawn by lot lost specks of stone that way, and nothing that can be seen may ever be missing. */
   cuts = false
   /** The rooms that show in this picture. */
