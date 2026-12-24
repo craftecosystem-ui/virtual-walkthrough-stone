@@ -12,7 +12,7 @@ import { onView } from './content'
 import { SheetFrame } from './Frame'
 import { IconMap, IconMinus } from './icons'
 import { outline } from '../world/outline'
-import { FLOORS, GROUND, namesOn, ROOMS, roomsOver, sheetAt, sheetOf, TERRACES, VIEW } from './plan2d'
+import { FLOORS, GROUND, fewNamesOn, namesOn, ROOMS, roomsOver, sheetAt, sheetOf, TERRACES, VIEW } from './plan2d'
 import { LEAD, northOf } from './planNames'
 import { house } from '../i18n/more/house'
 import { setPrefs, usePrefs } from './prefs'
@@ -61,7 +61,7 @@ function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot
   const works = useMemo(() => onView(pieces).flatMap((p) => placesOf(p, pieces).map((s) => ({ key: p.id + s.id, id: p.id, title: work(p).title, x: s.x, z: s.z, g: gatheringOf(p), sheet: sheetAt(s.x, s.z, s.y) }))), [pieces, work])
   // on a level that lies over other rooms, its own drawing is laid over theirs
   const over = roomsOver(sheet), rooms = over.length ? over : ROOMS
-  const names = useMemo(() => namesOn(LETTERS[kind], (id) => (full || !hasShort(id) ? room(id).name : t(SHORT(id))), sheet), [kind, full, room, t, sheet])
+  const names = useMemo(() => (full ? namesOn : fewNamesOn)(LETTERS[kind], (id) => (full || !hasShort(id) ? room(id).name : t(SHORT(id))), sheet), [kind, full, room, t, sheet])
   const fixed = useMemo(() => <>
     <rect x={VX - SPAN} y={VZ - SPAN} width={VW + SPAN * 2} height={VH + SPAN * 2} fill={`url(#st-rock-${kind})`} />
     {ROOMS.map((r) => <path key={r.id} d={r.d} className={`ui-map__floor st-floor--${r.id}`} />)}
