@@ -50,6 +50,8 @@ export class Charted {
     if (this.busy) { this.again = true; return this.busy }
     return (this.busy = (async () => { do { this.again = false; await this.once(gl, step, dead) } while (this.again && !dead()) })().finally(() => { this.busy = null }))
   }
+  /** One for all rooms and kept: a chip makes a program ready when it first draws with it, which can take longer than a frame. */
+  private static fill = raw(`${HEAD}in vec3 position;void main(){gl_Position=vec4(position.xy,0.,1.);}`, FILL, { uT: { value: null } })
   /** Every corner as a point, beside the faces: a moulding thinner than a point of the chart would else be left out. Kept, and never disposed of: that would take the corners themselves off the chip. */
   private dots = new Map<THREE.BufferGeometry, THREE.BufferGeometry>()
   private points(of: THREE.BufferGeometry) {
@@ -64,13 +66,13 @@ export class Charted {
       dots.push(add(new THREE.Points(this.points(s.corners), m)))
       let n = Infinity; for (const q of s.pieces) { const f = ((q.index?.count ?? 0) / 3) * ((q as THREE.InstancedBufferGeometry).isInstancedBufferGeometry ? (q as THREE.InstancedBufferGeometry).instanceCount : 1); if (n + f > FACES) { jobs.push([]); n = 0 } jobs[jobs.length - 1].push(...ms.map((w) => add(new THREE.Mesh(q, w)))); n += f }
     }
-    const fill = raw(`${HEAD}in vec3 position;void main(){gl_Position=vec4(position.xy,0.,1.);}`, FILL, { uT: { value: rough.texture } }), sheet = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), last = add(new THREE.Mesh(sheet, fill)); made.push(fill, sheet)
+    const { fill } = Charted, sheet = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), last = add(new THREE.Mesh(sheet, fill)); made.push(sheet); const from = fill.uniforms.uT
     const paint = (list: THREE.Object3D[], to: THREE.WebGLRenderTarget, clean: boolean) => { const sc = new THREE.Scene(), auto = gl.autoClear, was = gl.getRenderTarget(); sc.add(...list); gl.autoClear = false; gl.setRenderTarget(to); if (clean) { const c = gl.getClearColor(new THREE.Color()), a = gl.getClearAlpha(); gl.setClearColor(0, 0); gl.clear(true, false, false); gl.setClearColor(c, a) } gl.render(sc, this.cam); gl.setRenderTarget(was); gl.autoClear = auto }
     try {
       { const sc = new THREE.Scene(); sc.add(...dots, ...jobs.flat(), last); await gl.compileAsync(sc, this.cam); sc.clear() }
       for (const [i, l] of [dots, ...jobs].entries()) { await step(true); if (dead()) return; paint(l, rough, i === 0) }
       const rows = Math.max(1, Math.ceil(POINTS / this.wide)); this.to.scissorTest = true
-      for (let y = 0; y < this.high; y += rows) { await step(true); if (dead()) return; this.to.scissor.set(0, y, this.wide, Math.min(rows, this.high - y)); paint([last], this.to, false) }
+      for (let y = 0; y < this.high; y += rows) { await step(true); if (dead()) return; this.to.scissor.set(0, y, this.wide, Math.min(rows, this.high - y)); from.value = rough.texture; paint([last], this.to, false); from.value = null }
       this.at.value = this.to.texture
     } finally { for (const m of made) m.dispose() }
   }
