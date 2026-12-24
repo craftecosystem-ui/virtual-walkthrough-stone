@@ -53,6 +53,12 @@ test('the great stair of the Descent is closed all round, under water too: no lo
     const at = h ? h.point.toArray() : to; if (h && h.distance <= reach && (Math.abs(at[0]) > w + 0.1 || at[2] < S.z1 - 0.15 || at[2] > S.z0 + 0.02)) return // an eye within a post or a bowl of the pool, before it comes to the stair
     const key = !h ? 'through, to nothing at all' : `${back ? 'behind' : 'through, to'} ${own[h.faceIndex!]}`, e = through.get(key) ?? { n: 0, at: `${eye.map((v) => v.toFixed(2)).join()} to ${at.map((v) => v.toFixed(2)).join()}` }; e.n++; through.set(key, e)
   }
+  // the rim of the pool, where one swims over it: no look from the steps, the landings or the water meets a wall of the pool from behind
+  const rim = (z: number, dx: number) => { let x = 0; while (x < 30 && (P.groundY(dx * x, z, 0.5) ?? 0) < W.shelf - 1) x += 0.02; return dx * x }, afloat = [...round, ...wet.filter((q) => q[1] >= W.water - 0.5)]
+  for (let k = 0; k < 120000; k++) {
+    const z = S.z1 - 2.5 - 14 * rnd(), x = rim(z, k % 2 ? 1 : -1), eye = afloat[Math.floor(rnd() * afloat.length)]; ray.origin.set(eye[0], eye[1], eye[2]); ray.direction.set(x + (rnd() - 0.5) * 0.12, W.shelf - 0.03 * rnd(), z).sub(ray.origin).normalize(); const h = bvh.raycastFirst(ray, THREE.DoubleSide)
+    if (h && Math.abs(h.point.y - W.shelf) < 0.05 && h.face!.normal.dot(ray.direction) > 0.02) { const key = `at the rim, behind ${own[h.faceIndex!]}`, e = through.get(key) ?? { n: 0, at: `${eye.map((v) => v.toFixed(2)).join()} to ${h.point.toArray().map((v) => v.toFixed(3)).join()}` }; e.n++; through.set(key, e) }
+  }
   // to where: anywhere on the stair, its steps, its sides and what lies under it down to the bed
   for (const eyes of [steps, round, wet]) for (let k = 0; k < 120000; k++) { const z = S.z1 + 0.04 + (S.z0 - S.z1 - 0.08) * rnd(), top = -S.drop * ((S.z0 - z) / (S.z0 - S.z1)); look(eyes[Math.floor(rnd() * eyes.length)], [(rnd() * 2 - 1) * (w - 0.01), k % 3 ? top - 0.17 - 0.1 * rnd() : W.bed + (top - 0.17 - W.bed) * rnd(), z]) }
   // and the views in which the rooms beyond showed through its steps (outbox 11): heading, pitch
