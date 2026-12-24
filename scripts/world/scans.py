@@ -55,8 +55,8 @@ def panel(name, w, h, m1, deep, fill=False):
 # sheet: metres across and up, and what lies on it: [piece, left, top, width, height in shares of the sheet, metres deep]
 STAND = ['shiva', 'mother', 'dancer-a', 'harihara', 'vishnu', 'half', 'dancer-b', 'dancer-g']; SIT = ['yogini', 'ganesha-h', 'uma', 'teacher', 'ganesha-j', 'earth', 'rahu', 'steles', 'nandi', 'stupa', 'throne', 'court-four']; TELL = ['departure', 'birth', 'rail', 'fight']
 BANDS = [('scroll-a', 132, .030), ('scroll-b', 132, .030), ('scroll-c', 88, .024), ('ganas', 100, .055), ('cornice', 184, .070), ('blocks', 148, .040), ('creeper', 96, .022)]; GAP = 20       # points high, of 1024
-# 14 a dressed wall, 15 broken rock, 16 worn slabs, 17 rock that water wore smooth: not from scans but what tools, water and feet do to them; the fourth layer is darkened too where water ran or dirt lies
-SHEETS = {14: (6.4, 6.4), 15: (6.4, 6.4), 16: (6.4, 6.4), 17: (6.4, 6.4), 8: (3.2, 3.2), 9: (3.2, 3.2), 10: (3.2, 3.2), 11: (1.52, 5.65), 12: (1.2, 3.7), 13: (3.2, 3.2)}
+# 38 and 39 the floor of a great court, slabs of every size fitted into one another; 14 a dressed wall, 15 broken rock, 16 worn slabs, 17 rock that water wore smooth: not from scans but what tools, water and feet do to them; the fourth layer is darkened too where water ran or dirt lies
+SHEETS = {38: (6.4, 6.4), 39: (6.4, 6.4), 14: (6.4, 6.4), 15: (6.4, 6.4), 16: (6.4, 6.4), 17: (6.4, 6.4), 8: (3.2, 3.2), 9: (3.2, 3.2), 10: (3.2, 3.2), 11: (1.52, 5.65), 12: (1.2, 3.7), 13: (3.2, 3.2)}
 def strokes(n, seed, ang, long, wide):
     g = np.random.default_rng(seed).standard_normal((n, n)).astype('float32'); y, x = np.mgrid[-24:25, -24:25]; c, s = np.cos(ang), np.sin(ang); u, v = x * c + y * s, -x * s + y * c; K = np.exp(-(u / long) ** 2 - (v / wide) ** 2); K /= K.sum(); from_ = np.fft.rfft2(g); pad = np.zeros((n, n)); pad[:49, :49] = K; pad = np.roll(pad, (-24, -24), (0, 1)); r = np.fft.irfft2(from_ * np.fft.rfft2(pad), (n, n)); return (r / r.std()).astype('float32')
 def runs(n, seed, reach):
@@ -94,6 +94,7 @@ def made(k, n):
         soft = ss(.52, .40, hard) * ss(.50, .62, noise(n, 4, 94)); cell = noise(n, 34, 95, 2); H -= .034 * soft * ss(.47, .82, cell + .10 * (noise(n, 80, 100, 3) - .5)); H += (noise(n, 90, 96, 3) - .5) * .008 * (1 - .6 * ss(.4, .7, noise(n, 4, 97)))
         wet = nd.map_coordinates(nd.gaussian_filter(runs(n, 15, 1.6), (0, 5), mode='wrap'), [np.arange(n)[:, None] * np.ones((1, n)), np.arange(n)[None, :] + (noise(n, 6, 98) - .5) * 90 + (noise(n, 30, 99) - .5) * 14], order=1, mode='grid-wrap')
         return H + .04, (.80 + .30 * (at(one(70, 5)) - .5)) * (1 - .38 * wet) * (.84 + .28 * noise(n, 4, 33)) * (1 - .25 * soft)
+    if k in (38, 39): return court(n, k, m, x, y, R)
     # the floor: slabs as the quarry gave them. No joint runs as if along a ruler, no two lie quite level, corners have been knocked off, some have cracked across, and sand has settled in the joints and in the hollows
     row = [0, 1.05, 1.95, 3.15, 4.0, 5.3, 6.4]; H += .05; tone = np.ones((n, n), 'float32'); chip = noise(n, 34, 6, 3); keep = ss(0, .30, np.minimum(y, 6.4 - y)) # where the sheet is cut the joint lies straight
     gx, gy = x + (noise(n, 13, 26) - .5) * .045, y + (noise(n, 13, 27) - .5) * .045 * keep; sand = ss(.40, .66, noise(n, 4, 28) * .7 + noise(n, 17, 29) * .3)
@@ -110,10 +111,34 @@ def made(k, n):
             if R.random() < .3: k0 = R.uniform(-.25, .25); w = np.abs((s * np.cos(k0 * 3) - k0) * L + t * R.uniform(-.5, .5) * L + (noise(n, 9, int(100 * a) + i) - .5) * .30); H[q] -= (.006 * np.exp(-(w / .006) ** 2))[q]; tone[q] *= (1 - .35 * np.exp(-(w / .010) ** 2))[q]
     low = nd.gaussian_filter(H, .05 / m, mode='wrap'); fill = sand * ss(.000, .010, low - H); H += fill * np.maximum(0, low - H - .003) * .8; tone = tone * (1 - .8 * fill) + .95 * .8 * fill
     H += strokes(n, 4, .5, 5, 1.2) * .0008 * ss(.40, .6, noise(n, 5, 7)) + (noise(n, 14, 9) - .5) * .007 - .004 * ss(.76, .94, noise(n, 60, 30, 2)); return H, tone * (.80 + .34 * noise(n, 6, 35))
+def court(n, k, m, x, y, R):
+    """The floor of the great court: slabs of all sizes laid as they came, each fitted to its neighbours, so that no joint runs through. Some have sunk, some tip, some broke across and
+    settled in two halves; feet have hollowed them and rubbed their edges round; small stones fill the gaps, and sand lies where the feet do not come. Goes on without end from west to east."""
+    N = 26; line = lambda: (lambda w: np.concatenate([[0], np.cumsum(w / w.sum() * 6.4)]))(R.uniform(.7, 1.35, N)); X, Y = line(), line(); own = -np.ones((N, N), int); slabs = []
+    for j in range(N):
+        for i in range(N):
+            if own[j, i] >= 0: continue
+            small = R.random() < .13; w, h = (int(R.integers(1, 3)), int(R.integers(1, 3))) if small else (int(R.integers(3, 9)), int(R.integers(2, 5))); a = b = 0
+            while a < w and own[j, (i + a) % N] < 0: a += 1
+            while b < h and j + b < N and all(own[j + b, (i + q) % N] < 0 for q in range(a)): b += 1
+            for q in range(b): own[j + q, [(i + e) % N for e in range(a)]] = len(slabs)
+            slabs.append((i, j, a, b))
+    keep = ss(0, .30, np.minimum(y, 6.4 - y)); gx = x + (noise(n, 9, 26 + k) - .5) * .075 + (noise(n, 40, 126 + k) - .5) * .018; gy = np.clip(y + ((noise(n, 9, 27 + k) - .5) * .075 + (noise(n, 40, 127 + k) - .5) * .018) * keep, 0, 6.3999)
+    chip = noise(n, 30, 6 + k, 3); sand = ss(.44, .66, noise(n, 3, 28 + k) * .7 + noise(n, 15, 29 + k) * .3); H = np.full((n, n), .05, 'float32')
+    # what each slab is, one line of numbers for each, and then every point of the sheet asks its own slab
+    S = len(slabs); I, J, a, b = np.array(slabs).T; x0, y0 = X[I], Y[J]; L = np.array([sum(X[(i + e) % N + 1] - X[(i + e) % N] for e in range(c)) for i, c in zip(I, a)]); W = Y[J + b] - y0
+    at = own[np.minimum(np.searchsorted(Y, gy, 'right') - 1, N - 1), np.minimum(np.searchsorted(X, gx % 6.4, 'right') - 1, N - 1)]; of = lambda q: np.asarray(q, 'float32')[at]
+    u, v, l, w = (gx - of(x0)) % 6.4, gy - of(y0), of(L), of(W); s, t = u / l - .5, v / w - .5; e, g = np.minimum(u, l - u), np.minimum(v, w - v)
+    off = np.where(R.random((S, 4)) < .35, R.uniform(.03, .16, (S, 4)), .012).astype('float32')[at, (s > 0) * 2 + (t > 0)]; d = np.minimum(np.minimum(e, g), (e + g - off * (.6 + .8 * chip)) * .75) # corners knocked off
+    one = lambda lo, hi: of(R.uniform(lo, hi, S)); top = one(-.008, .008) + one(-.016, .016) * s + one(-.013, .013) * t - one(.002, .014) * np.exp(-(s * s + t * t) / .10); tone = of(R.choice([.56, .66, .76, .85, .93, 1.], S, p=[.08, .16, .24, .24, .18, .08 + .02]) * R.uniform(.95, 1., S))
+    broke = of((L * W > .45) & (R.random(S) < .34)); f = (s - one(-.22, .22)) * l + t * w * one(-.7, .7) + (noise(n, 11, 300 + k) - .5) * .30; top -= broke * (ss(-.004, .004, f) * one(.002, .007) + .009 * np.exp(-(f / .008) ** 2)); tone *= 1 - broke * .45 * np.exp(-(f / .009) ** 2) # broken across, and one half has gone down
+    H += top - .020 * (1 - ss(.002, one(.016, .034) + .05 * ss(.50, .76, chip), d)); tone *= .58 + .42 * ss(.002, .026, d); joint = d
+    low = nd.gaussian_filter(H, .06 / m, mode='wrap'); fill = np.clip(sand * ss(.000, .010, low - H) + .75 * ss(.45, .7, sand) * ss(.05, .0, joint), 0, 1); H += fill * np.maximum(0, low - H - .003) * .85; tone = tone * (1 - .7 * fill) + .92 * .7 * fill
+    pull = np.stack([strokes(n, 4 + k + q, g, 5, 1.4) for q, g in enumerate([.35, 1.15, 1.9, 2.75])]); way = R.integers(0, 4, S)[at]; H += np.take_along_axis(pull, way[None], 0)[0] * one(.0, .0010) * ss(.40, .62, noise(n, 5, 7 + k)) + (noise(n, 14, 9 + k) - .5) * .009 - .005 * ss(.74, .93, noise(n, 60, 30 + k, 2)); return H, tone * (.76 + .42 * noise(n, 5, 35 + k))
 def sheet(k, n, out):
     W, T = SHEETS[k]; H = np.zeros((n, n), 'float32'); mx, my = W / n, T / n; s = n / 1024
     stain = 1
-    if k in (14, 15, 16, 17): H, stain = made(k, n)
+    if k in (14, 15, 16, 17, 38, 39): H, stain = made(k, n)
     elif k == 8:
         y = GAP // 2
         for name, h, d in BANDS: a, b = int(y * s), int((y + h) * s); H[a:b] = band(name, n, b - a, d); y += h + GAP
