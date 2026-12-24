@@ -1,5 +1,6 @@
 /** The first moment after a click, before the way is known: one goes straight on where the floor is open, and joins the way when it is found, on foot and dry. */
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import test from 'node:test'
 import { Body, REST } from '../../src/stone/world/body'
 import { standing } from '../../src/stone/content/fit'
@@ -22,4 +23,8 @@ test('one sets off straight before the way is known, and joins it wherever one i
 })
 test('straight on goes nowhere a foot cannot', () => {
   const m = P.MONO, a = { x: m.moatOut + 1, y: 0, z: m.z }, on = way.straight(a, { x: 0, y: 0, z: m.z }, 20); assert.ok(!on || on.x > m.moatOut, JSON.stringify(on))
+})
+test('all helpers begin with one file, or the browser may hand one the work of another', () => {
+  const dir = 'src/stone/engine', files = fs.readdirSync(dir).flatMap((f) => [...fs.readFileSync(`${dir}/${f}`, 'utf8').matchAll(/new Worker\(\s*new URL\('([^']+)'/g)].map((m) => m[1]))
+  assert.ok(files.length >= 2); assert.deepEqual([...new Set(files)], ['./helper.worker.ts'])
 })

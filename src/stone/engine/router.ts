@@ -42,7 +42,7 @@ export class Helper {
   constructor() {
     if (typeof Worker === 'undefined') { this.why = 'this browser has none'; return }
     try {
-      const w = (this.w = new Worker(new URL('./router.worker.ts', import.meta.url), { type: 'module' })); w.onerror = (e) => this.lost(e.message || 'it did not start')
+      const w = (this.w = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module', name: 'ways' })); w.onerror = (e) => this.lost(e.message || 'it did not start')
       w.onmessage = ({ data: m }: MessageEvent<Said>) => {
         if (m.k === 'up') { this.times.file = this.now(); return this.give() } if (m.k === 'lost') return this.lost(m.why)
         if (m.k === 'ready') { this.ready = true; this.times.ready = this.now(); clearTimeout(this.late) } this.hear?.(m)

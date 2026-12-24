@@ -1,0 +1,23 @@
+/**
+ * The one file every helper off the frame loop begins with; its name says what it is for. One file for all, because the bundler tells a helper what to load
+ * in the part of its address after the #, and Chrome may hand a second helper the address of the first one it has in store: a helper of another file
+ * then loaded the first one's work and never said a word.
+ *
+ * `ways`: finds the ways (router.worker.ts). Any other: turns a picture file into its pixels, as unpacking and reading back a sheet of 2048 × 2048 holds a
+ * thread for tens of milliseconds, which would be a visible hitch while someone walks. In: { id, url, w, h }. Out: { id, data }, or { id } when it could not be read.
+ */
+const picture = async (e: MessageEvent<{ id: number; url: string; w: number; h: number }>) => {
+  const { id, url, w, h } = e.data
+  try {
+    const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status)
+    const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }), x = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })!
+    x.drawImage(b, 0, 0, w, h); b.close(); const data = x.getImageData(0, 0, w, h).data
+    ;(self as unknown as Worker).postMessage({ id, data }, [data.buffer])
+  } catch { (self as unknown as Worker).postMessage({ id }) }
+}
+const me = self as unknown as { name: string; onmessage: ((e: MessageEvent) => void) | null; postMessage(m: unknown): void }
+if (me.name === 'ways') {
+  // what is said while its own part is still on the way is kept for it
+  const early: MessageEvent[] = []; me.onmessage = (e) => { early.push(e) }
+  import('./router.worker').then(() => { for (const e of early) me.onmessage?.(e) }, (e) => me.postMessage({ k: 'lost', why: String(e) }))
+} else me.onmessage = picture

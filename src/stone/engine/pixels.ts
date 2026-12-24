@@ -7,7 +7,7 @@ export class Pixels {
   private n = 0
   private over = false
   constructor() {
-    try { for (let k = 0; k < 2; k++) { const w = new Worker(new URL('./pixels.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e: MessageEvent<{ id: number; data?: Uint8ClampedArray }>) => { const q = this.waiting.get(e.data.id); this.waiting.delete(e.data.id); if (e.data.data) q?.done(e.data.data); else q?.fail() }; w.onerror = () => this.dismiss(); this.hands.push(w) } } catch { this.dismiss() }
+    try { for (let k = 0; k < 2; k++) { const w = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module', name: 'pictures' }); w.onmessage = (e: MessageEvent<{ id: number; data?: Uint8ClampedArray }>) => { const q = this.waiting.get(e.data.id); this.waiting.delete(e.data.id); if (e.data.data) q?.done(e.data.data); else q?.fail() }; w.onerror = () => this.dismiss(); this.hands.push(w) } } catch { this.dismiss() }
   }
   /** Without helpers the work is done here; whoever was waiting is served the same way. */
   private dismiss() { for (const w of this.hands) w.terminate(); this.hands = []; const q = [...this.waiting.values()]; this.waiting.clear(); for (const k of q) k.fail() }

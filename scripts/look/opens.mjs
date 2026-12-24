@@ -70,6 +70,7 @@ try {
       const r = await p.evaluate((BLACK) => { if (window.drawn !== null) window.drawn = 0; const s = window.side(BLACK); return { ...s, drawn: window.drawn } }, BLACK)
       judge(`shore-${id}`, [r]); say(!!rest, `shore-${id} is ready`); shown(r.drawn === null || r.drawn > 0, `${id}: its water is drawn`, `from ${went.toFixed(1)} m`)
     }
+    say(await p.waitForFunction(() => window.__museum.engine.visitor.router?.there, { timeout: 120000, polling: 500 }).then(() => true, () => false), 'the helper for the ways is up', await p.evaluate(() => JSON.stringify(window.__museum.engine.visitor.router?.helper?.times ?? 'none')))
     say(await p.waitForFunction(() => window.__museum.engine.rooms.left === 0 && !window.__museum.engine.busy, { timeout: 300000, polling: 500 }).then(() => true, () => false), 'every room is here to its last file', await p.evaluate(() => `${window.__museum.engine.rooms.left} left`))
     const g = await brokenPrograms(p); say(g.n > 0 && !g.bad.length, `every shader compiles, ${tier}`, `${g.n} programs ${g.bad.join(' | ')}`)
   }
