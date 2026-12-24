@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
 import { checkFit, dimsOf, footOf, obstacles, standUnder } from '../../src/stone/content/fit'
+import { FILM_STOPS, filmAt } from '../../src/stone/content/film'
 import { bundledContent } from '../../src/stone/content/seed'
 import { stone } from './stone'
 import { groundY, MUSEUM, SLOT_BY_ID } from '../../src/stone/world/plan'
@@ -53,4 +54,12 @@ test('no work and no stand stands in a wall, a pillar or a doorway, and none tou
 test('the foot in dims.json carries every bundled work: nothing hangs over its stand', () => {
   for (const { p, s, st } of all) { const f = footOf(p); assert.ok(f, p.id); if (st.along > st.across + 0.01) assert.ok(Math.abs(f[0]) + f[2] < st.along && Math.abs(f[1]) + f[3] <= st.across + 0.02, `${p.id} in ${s.id}`) }
   const relief = all.find((a) => a.p.id === 'bayon-relief')!; assert.ok(relief.on.length > 5 && relief.st.along > 2.2); assert.deepEqual(checkFit(relief.p, shown).filter((q) => /hang/.test(q.message)), [])
+})
+
+test('the film’s camera goes round every work, not through it', () => {
+  const near = new Map<string, { d: number; t: number }>(), works = bundledContent().pieces.filter((p) => SLOT_BY_ID[p.slot]).map((p) => ({ p, s: SLOT_BY_ID[p.slot], foot: footOf(p) ?? [0, 0, p.height * 0.3, p.height * 0.3] }))
+  for (let t = 0; t <= FILM_STOPS.at(-1)!.t; t += 0.05) { const [x, y, z] = filmAt(FILM_STOPS, t).p
+    for (const { p, s, foot: [cu, cw, hu, hw] } of works) { const a = (s.yaw * Math.PI) / 180, dx = x - s.x, dz = z - s.z, u = dx * Math.cos(a) + dz * Math.sin(a) - cu, w = dx * Math.sin(a) - dz * Math.cos(a) - cw
+      const d = Math.hypot(Math.max(0, Math.abs(u) - hu), Math.max(0, Math.abs(w) - hw), Math.max(0, y - s.y - p.height, s.y - y)); if (d < (near.get(p.id)?.d ?? Infinity)) near.set(p.id, { d, t }) } }
+  assert.ok(near.size > 100); assert.deepEqual([...near].filter(([, n]) => n.d < 0.45).map(([id, n]) => `${id}: ${n.d.toFixed(2)} m at ${n.t.toFixed(1)} s`), [])
 })
