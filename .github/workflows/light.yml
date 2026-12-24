@@ -773,10 +773,11 @@ jobs:
         run: |
           run="$(cat .github/light-bare)"; for k in $(seq 30); do n="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" --jq '[.artifacts[]|select(.name|startswith("sees-macos"))]|length')"; echo "$n of 10"; [ "$n" = 10 ] && break; sleep 120; done
           gh run download "$run" --pattern 'sees-macos*' -D looks/floors
+          # "join": and the pools' looks of the run in .github/light-table; without one, whatever is seen round a pool counts as mirrored in it
+          if ${{ contains(github.ref_name, 'join') }}; then if [ -s .github/light-table ]; then gh run download "$(cat .github/light-table)" --pattern 'sees-macos*' -D looks/water; else echo "WATER=wide" >> "$GITHUB_ENV"; fi; fi
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { name: bare, path: public/world }
-      - env: { WATER: "${{ contains(github.ref_name, 'join') && 'wide' || '' }}" }
-        run: npx tsx scripts/look/sees.mjs --table looks public/world && mkdir sight && cp public/world/sight.bin public/world/manifest.json sight/
+      - run: npx tsx scripts/look/sees.mjs --table looks public/world && mkdir sight && cp public/world/sight.bin public/world/manifest.json sight/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: sight, path: sight, retention-days: 14 }
       # what is fetched, and how long anybody waits, by this table; the bare stone weighs nothing like the finished rooms

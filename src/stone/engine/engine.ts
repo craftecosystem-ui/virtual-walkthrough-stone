@@ -795,13 +795,13 @@ export class Engine {
     const floors = P.floorsAt(a.x, a.z), y = floors.find((q) => P.zoneIn(a.x, q + P.EYE, a.z) === a.zone) ?? floors[0] ?? 0, cam = new THREE.PerspectiveCamera(95, 1, 0.05, 900), spot = new THREE.WebGLRenderTarget(16, 16)
     try {
       cam.position.set(a.x, y + P.EYE, a.z); cam.updateMatrixWorld(); await this.gl.compileAsync(this.scene, cam)
-      // one thing at a time, whole and wherever it lies, so that the picture somebody still looks at does not stand still for it
+      // thing by thing, each whole and wherever it lies, a few thousandths of a second in each picture, so that the picture somebody still looks at does not stand still for it
       const up = (z: string) => a.sees.includes(z as P.ZoneId), all: THREE.Object3D[][] = [
         ...this.chunks.filter((c) => up(roomOf(c.zone)) && !this.unlit(c)).flatMap((c) => c.mesh.children.map((o) => [c.mesh, o])),
         ...[...this.lits.values()].filter((l) => l.ready && up(l.id)).flatMap((l) => l.group.children.map((o) => [l.group, o])),
         ...[...this.placed.values()].filter((q) => q.far && up(q.slot.zone)).map((q) => [q.root, q.far!])]
-      for (const way of all) {
-        await this.step(); if (this.dead || this.shot || !this.aimed) return
+      let begun = 0; for (const way of all) {
+        if (performance.now() - begun > 7) { await this.step(); begun = performance.now() } if (this.dead || this.shot || !this.aimed) return
         const was: [THREE.Object3D, boolean, boolean][] = [], put = (o: THREE.Object3D, v: boolean) => { was.push([o, o.visible, o.frustumCulled]); o.visible = v }
         for (const o of this.scene.children) put(o, o === way[0] || way[0].parent === o); for (const o of way[0].children) put(o, o === way[1]); put(way[0], true); way[1].traverse((o) => { put(o, o.visible || o === way[1]); o.frustumCulled = false })
         try { this.gl.setRenderTarget(spot); this.gl.render(this.scene, cam) } finally { this.gl.setRenderTarget(null); for (const [o, v, f] of was.reverse()) { o.visible = v; o.frustumCulled = f } }

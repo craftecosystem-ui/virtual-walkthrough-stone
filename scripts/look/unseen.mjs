@@ -24,6 +24,8 @@ for (const [kind, part] of Object.entries(kinds)) for (let n = Math.round(Number
   if (kind === 'rail' && !(near.some(([u, w]) => !P.walkable(u, w, y)) && y > 2)) continue
   if (kind === 'stair' && !near.some(([u, w]) => { const g = P.groundY(u, w, y); return Math.abs(g - y) > 0.12 && Math.abs(g - y) < 1 })) continue
   const h = rnd(), up = h < 0.55 ? P.EYE : h < 0.65 ? 0.6 + rnd() * 0.5 : h < 0.8 ? 1.15 + rnd() * 0.5 : P.EYE + rnd() * 0.95; at.push({ kind, x, y: y + up, z, zone: P.zoneIn(x, y + up, z), up, turn: rnd() * 360, pitch: (rnd() - 0.5) * 80 }); n-- }
+// where something was missing once is looked at every time: works on the Rim over the edge of the mountain, from the rail of the cleft
+for (const [x, y, z, turn, pitch] of [[-1.3134, 7.65995, 127.8614, 11.975, 4.632], [-2.27, 7.66, 129.97, 67, 7]]) at.push({ kind: 'known', x, y, z, zone: P.zoneIn(x, y, z), up: 1.66, turn, pitch })
 at.sort((a, b) => (a.zone < b.zone ? -1 : a.zone > b.zone ? 1 : a.x - b.x)); const { page, close } = await open(tier), bad = []; if (SHAPE) { const [width, height] = SHAPE.split('x').map(Number); await page.setViewport({ width, height }) }
 try {
   await page.evaluate((ids) => { const { e } = S; window.ZONES = ids; e.sparing = false; e.setHour('day'); e.mix = 0.999; e.visitor.update = () => {}; e.film.update = () => {}; e.film.playing = false; e.scale = 1; e.resize(); e.frame(0.1)
