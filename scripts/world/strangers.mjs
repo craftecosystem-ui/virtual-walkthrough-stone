@@ -10,8 +10,11 @@ import * as P from '../../src/stone/world/plan.ts'
 export const FROM = 0.2, TO = 2.2
 /** As near a wall as one can walk; how far behind a room's wall still counts as its own, for its rock steps back in places; and how far any other room's stone may reach out behind its own. */
 const PAD = 0.45, BEHIND = 1, OWN = 0.6
-/** What does stand in the wall between two rooms, by the room that looks at it and the lines that build it. */
-const BETWEEN = [['dawn', 'kit/screens'], ['moon', 'kit/screens']] // the pierced screens in the Hall's windows on the two courts beside it
+/**
+ * What does belong in or behind a room's wall although another room's carver made it, by the room that looks at it and the lines that build it: the pierced screens in the Hall's windows on the two courts
+ * beside it; the tower itself, round which its terrace runs, with the parapet at the terrace's edge; and the heads of the Court's pillars behind the gallery upstairs.
+ */
+const BETWEEN = [['dawn', 'kit/screens'], ['moon', 'kit/screens'], ['upper', 'rooms/tower'], ['upper', 'rooms/courtwall']]
 /** Every place where one can walk within a room, and those just behind its walls that belong to no other room; not the doorways, where the stones of two rooms meet. [x, floor, z, room, whether it is behind the wall] */
 export function inside(step = 0.4) {
   const out = [], rooms = P.MUSEUM.spaces.filter((s) => s.kind === 'room'), others = P.MUSEUM.spaces.filter((s) => s.kind !== 'room')
