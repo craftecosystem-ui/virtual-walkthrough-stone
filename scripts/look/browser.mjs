@@ -20,8 +20,8 @@ window.SHADERS = SHADERS; window.quickLook = async (id) => { const f = await qui
 if (tier !== 'none') { const e = new Engine(document.querySelector('canvas'), tier); e.fixedScale = true; e.makers = MAKERS; window.S = { e, set, get, ready: false }
   e.load(PIECES, () => {}).then(() => { e.signs?.write((z) => ZONES.find((q) => q.id === z)?.name ?? z, 'Georgia, serif'); /* the site writes them in the visitor's language */ set({ phase: 'walk' }); window.S.ready = true }).catch((x) => { window.S.err = String(x.stack) }) }`
 
-/** `before` runs in the page before anything else; `got` is filled with what was fetched. */
-export async function open(tier = 'medium', { before = null, got = null } = {}) {
+/** `before` runs in the page before anything else; `got` is filled with what was fetched; `slow`: a line of so many megabits. */
+export async function open(tier = 'medium', { before = null, got = null, slow = 0 } = {}) {
   const js = buildSync({ stdin: { contents: ENTRY, resolveDir: ROOT, loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' }).outputFiles[0].text
   const pub = path.join(ROOT, 'public') + path.sep
   const srv = http.createServer((q, r) => {
@@ -37,6 +37,7 @@ export async function open(tier = 'medium', { before = null, got = null } = {}) 
   const p = await b.newPage(), close = async () => { await b.close(); srv.close() }
   p.on('console', (m) => { if (/Shader Error|not compiled/.test(m.text())) { console.log(m.text().slice(0, 900)); process.exitCode = 1 } }); p.on('pageerror', (x) => console.log('page error', x.message.slice(0, 400)))
   if (before) await p.evaluateOnNewDocument(before)
+  if (slow) await p.emulateNetworkConditions({ download: (slow * 1e6) / 8, upload: 1e6, latency: 30 })
   await p.goto(`http://127.0.0.1:${srv.address().port}/?tier=${tier}`)
   if (tier !== 'none') { await p.waitForFunction('window.S&&(S.ready||S.err)', { timeout: Number(process.env.LOAD_MS ?? 120000), polling: 100 }); const err = await p.evaluate('S.err'); if (err) { await close(); throw new Error(err) } }
   return { page: p, close }
