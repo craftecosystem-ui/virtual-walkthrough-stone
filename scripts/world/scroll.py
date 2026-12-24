@@ -1,9 +1,9 @@
 """
 The White Gallery's own creeper, leaves and irises, in low relief as the marble cutters of Agra had it: flat ground, upright edges, every leaf with its veins, every petal hollowed. Drawn for
 this museum after Mughal work, from no scan and no one building: no scan we may use shows such a border finer than a finger, and one stands with one's nose at it.
-  python scripts/world/scroll.py <out folder> [points to a side, default 1024] [only these, 37,38]
-Writes relief-37.png and relief-37.u16, and 38, as cuts.py does, on the same scale of heights. 37 two bands of creeper, one above the other; either goes on where the other ends (surface.mjs takes them by turns).
-38 a row of cut leaves, and over it irises and poppies: the borders round the frames and under the vault.
+  python scripts/world/scroll.py <out folder> [points to a side, default 1024] [only these, 37,41]
+Writes relief-37.png and relief-37.u16, and 41, as cuts.py does, on the same scale of heights. 37 two bands of creeper, one above the other; either goes on where the other ends (surface.mjs takes them by turns).
+41 a row of cut leaves, and over it irises and poppies: the borders round the frames and under the vault.
 """
 import sys, os
 import numpy as np
@@ -133,7 +133,7 @@ def irises(w, h, seed, n=4):
         s.blade((x + side * .004, .052), up - side * .8, .036, .012, side * .5, high=.0098, veins=5, curl=.001)
     y = (np.arange(h) + .5) * s.k; s.H *= (ss(0, .0030, y) * ss(H, H - .0030, y))[:, None]; return s.H
 def sheet(n, k=37):
-    N = n * OVER; h = N // 2; H = np.vstack([leafage(N, h, 381), irises(N, h, 382)])[::-1] if k == 38 else np.vstack([creeper(N, h, 371, [('rosette', .029), ('lily', .032), ('poppy', .032), ('lily', .032)]), creeper(N, h, 372, [('poppy', .032), ('rosette', .028), ('lily', .032), ('rosette', .029)])])[::-1] # the first lies at the foot
+    N = n * OVER; h = N // 2; H = np.vstack([leafage(N, h, 381), irises(N, h, 382)])[::-1] if k == 41 else np.vstack([creeper(N, h, 371, [('rosette', .029), ('lily', .032), ('poppy', .032), ('lily', .032)]), creeper(N, h, 372, [('poppy', .032), ('rosette', .028), ('lily', .032), ('rosette', .029)])])[::-1] # the first lies at the foot
     mx, my = W / N, T / N; r = np.random.default_rng(k); ground = nd.gaussian_filter(r.standard_normal((N, N)), (.0016 / my, .0010 / mx), mode='wrap'); ground /= ground.std(); H = H + .00005 * ground * ss(.004, .0, H) # the flat ground keeps the last strokes of a small chisel
     H = nd.gaussian_filter(H, (.00022 / my, .00022 / mx), mode=('nearest', 'wrap')); return H.astype('float32') # the ways its points face are reckoned from this, three times as fine as the sheet, and their mean taken: an edge that runs aslant shows no steps
 def write(out, n, k):
@@ -147,4 +147,4 @@ def write(out, n, k):
     (v.reshape(512, n // 512, 512, n // 512).mean((1, 3)) * 65535 + .5).astype('<u2').tofile(os.path.join(out, f'relief-{k}.u16')); print(k, 'heights', H.min().round(4), H.max().round(4), 'sky', ao.min().round(2), ao.mean().round(2), flush=True)
 if __name__ == '__main__':
     os.makedirs(sys.argv[1], exist_ok=True)
-    for k in [int(v) for v in sys.argv[3].split(',')] if len(sys.argv) > 3 else (37, 38): write(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 1024, k)
+    for k in [int(v) for v in sys.argv[3].split(',')] if len(sys.argv) > 3 else (37, 41): write(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 1024, k)
