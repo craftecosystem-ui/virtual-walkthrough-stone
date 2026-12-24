@@ -22,7 +22,7 @@ export class Chunk {
   pad() { const M = this.map; if (M && !this.laying) while (M.of.length < this.verts) { M.of.push(-1); M.uv.push(0, 0); M.tan.push(0, 0, 0); M.orn.push(0, 0, -1, 1) } }
   /** For check.mjs: which lines of which file made the triangles that follow. */
   trace() { if (globalThis.TRACE_STONE) (this.from ??= []).push([this.i.length, [...new Error().stack.matchAll(/((?:kit|rooms)\/\w+)\.mjs:(\d+)/g)].filter((m) => m[1] !== 'kit/chunk').map((m) => `${m[1]}:${m[2]}`)]) }
-  patch(f, nu, nv, mat, { flip = false, skip = null, flat = false, normal = null, orn = null, thin = 0, keepEdge = true } = {}) {
+  patch(f, nu, nv, mat, { flip = false, skip = null, flat = false, normal = null, orn = null, thin = 0, keepEdge = true, ring = false } = {}) { // ring: its last column stands on its first, and the light must not show where
     const g = []; this.trace(); this.pad()
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) g.push(f(i / nu, j / nv, i, j))
     const at = (i, j) => g[j * (nu + 1) + i], ch = this.map ? this.chart(at, nu, nv) : null, dir = (i, j) => { const d = add(at(Math.min(nu, i + 1), j), at(Math.max(0, i - 1), j), -1); return len(d) > 1e-6 ? norm(d) : norm(add(at(nu, j), at(0, j), -1)) }
@@ -39,9 +39,9 @@ export class Chunk {
     const vert = (i, j) => {
       const k = j * (nu + 1) + i
       if (used[k] >= 0) return used[k]
-      const a = at(Math.max(0, i - 1), j), b = at(Math.min(nu, i + 1), j), c = at(i, Math.max(0, j - 1)), d = at(i, Math.min(nv, j + 1))
+      const i0 = i ? i - 1 : ring ? nu - 1 : 0, i1 = i < nu ? i + 1 : ring ? 1 : nu, a = at(i0, j), b = at(i1, j), c = at(i, Math.max(0, j - 1)), d = at(i, Math.min(nv, j + 1))
       let across = add(b, a, -1), up = add(d, c, -1)
-      if (len(across) < 1e-6) { const q = j ? j - 1 : j + 1; across = add(at(Math.min(nu, i + 1), q), at(Math.max(0, i - 1), q), -1) } // where a whole row runs together in one point, it faces as the next row does
+      if (len(across) < 1e-6) { const q = j ? j - 1 : j + 1; across = add(at(i1, q), at(i0, q), -1) } // where a whole row runs together in one point, it faces as the next row does
       if (len(up) < 1e-6) { const q = i ? i - 1 : i + 1; up = add(at(q, Math.min(nv, j + 1)), at(q, Math.max(0, j - 1)), -1) }
       let n = norm(cross(across, up))
       if (flip) n = n.map((v) => -v)
@@ -107,7 +107,7 @@ export class Chunk {
     this.patch((u, _, __, j) => {
       const a = a0 + (a1 - a0) * u, [r, y] = profile[j], k = r * (rad ? rad(a, j) : 1)
       return [cx + Math.sin(a) * k, y, cz + Math.cos(a) * k]
-    }, seg, profile.length - 1, mat, { flat, flip })
+    }, seg, profile.length - 1, mat, { flat, flip, ring: Math.abs(a1 - a0 - Math.PI * 2) < 1e-6 })
   }
   /** Extruded polygon (counter-clockwise seen from above, x/z) through [scale, y] rings, crisp edges. */
   poly(cx, cz, pts, rings, mat, step = 1.4, { skipEdge = null, cap = true } = {}) {

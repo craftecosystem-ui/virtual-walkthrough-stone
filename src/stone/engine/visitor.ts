@@ -4,7 +4,7 @@
  * itself, its weight and what it meets, is world/body.ts; finding the way is world/way.ts.
  */
 import * as THREE from 'three'
-import { EYE, FALL, groundY, ofWing, parted, STATION_BY_ID, zoneAt, zoneIn, type ZoneId } from '../world/plan'
+import { EYE, FALL, groundY, ofWing, parted, STATION_BY_ID, zoneAt, zoneIn, ZONES, type ZoneId } from '../world/plan'
 import { Stroll, type Spot } from '../world/way'
 import { hush } from '../world/hush'
 import { Router, type Quest } from './router'
@@ -42,7 +42,7 @@ export function surfaceAt(x: number, y: number, z: number): Surface {
 
 export class Visitor {
   /** Feet. */
-  pos = new THREE.Vector3(0, 0, 122)
+  pos = new THREE.Vector3(ZONES[0].arrive[0], 0, ZONES[0].arrive[1])
   yaw = 0
   pitch = 0
   stick = { x: 0, y: 0 }

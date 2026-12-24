@@ -1,24 +1,40 @@
 /**
- * Where the landing page's pictures are taken from. The rooms' come from the plan and from photo mode's own views (frames.ts), so that a room that moves
- * takes its camera along; tests/unit/landing-shots.test.ts looks that every one stands on a floor of its own room.
+ * Every picture of the home page: what is photographed, from where, in which light. docs/tools/capture-landing.mjs takes them, app/page.tsx
+ * shows them, and tests/unit/stone-landing.test.ts holds the two together. The places are reckoned from the plan, so that a room that moves takes its picture along.
  */
-import { arrival, type Pose } from '../../src/stone/world/before'
-import { FRAMES } from '../../src/stone/world/frames'
-import { EYE, ZONES, type ZoneId } from '../../src/stone/world/plan'
+import { MAP } from '../../src/stone/world/atlas.ts'
+import * as P from '../../src/stone/world/plan.ts'
 
-export type Spot = [number, number, number]
-export interface Shot { name: string; hour: 'day' | 'gold' | 'night'; eye: Spot; look: Spot; /** the camera's upright angle; the walk's own if not said */ lens?: number; air?: 'rain' | 'torch'; w: number; h: number }
-const from = ([x, z, yaw, pitch, y]: Readonly<Pose>): { eye: Spot; look: Spot } => { const a = (yaw * Math.PI) / 180, b = (pitch * Math.PI) / 180, e: Spot = [x, y + EYE, z]; return { eye: e, look: [x + Math.sin(a) * Math.cos(b) * 10, e[1] + Math.sin(b) * 10, z - Math.cos(a) * Math.cos(b) * 10] } }
-/** Rooms with no view in photo mode: how far one looks up, the lens and the hour. */
-const REST: Partial<Record<ZoneId, [up: number, lens: number, hour: Shot['hour']]>> = { workshop: [3, 64, 'day'], bazaar: [3, 64, 'day'], frieze: [4, 64, 'day'], cells: [2, 64, 'day'], ante: [2, 64, 'night'], sanctum: [2, 58, 'day'] }
-export const ROOM_SHOTS: readonly Shot[] = ZONES.map((z) => {
-  const f = FRAMES.find((q) => 'room' in q.from && q.from.room === z.id && !q.rain) ?? FRAMES.find((q) => 'moment' in q.from && q.from.moment === z.id), [up, lens, hour] = f ? [f.up, f.lens, f.hour] as const : REST[z.id] ?? [3, 64, 'day']
-  return { name: z.id, hour, lens, ...from(arrival(z.id, up)), w: 1600, h: 900 }
-})
-const HERO = { eye: [-15, 2.0, 35] as Spot, look: [4, 12.5, -6] as Spot }, TALL = { eye: [-9, 2.0, 37] as Spot, look: [1, 14.5, -5] as Spot }
-export const SHOTS: readonly Shot[] = [
-  ...(['day', 'gold', 'night'] as const).flatMap((hour): Shot[] => [{ name: `hero-${hour}`, hour, ...HERO, w: 1920, h: 1080 }, { name: `hero-${hour}-tall`, hour, ...TALL, w: 900, h: 1400 }]),
-  ...ROOM_SHOTS,
-  { name: 'f-rain', hour: 'day', lens: 60, ...from(arrival('court', 9)), air: 'rain', w: 1600, h: 1000 }, { name: 'f-lamp', hour: 'night', eye: [5, 1.7, -72], look: [12, 2.4, -76], air: 'torch', w: 1600, h: 1000 },
-  { name: 'f-india', hour: 'day', eye: [-14.5, 1.7, 29], look: [-15.6, 3.6, 40], w: 1600, h: 1000 }, { name: 'f-photo', hour: 'gold', eye: [-7, 0.6, 24.5], look: [6, 9, -10], w: 1600, h: 1000 },
+type Pt = readonly number[]
+type Hour = 'day' | 'gold' | 'night'
+/** x, z, the way one looks (compass), up or down, the floor, the lens, and how far the eye is above the floor. */
+interface Shot { name: string; hour: Hour; at: readonly [number, number, number, number, number]; lens: number; eye?: number; air?: 'rain' | 'torch'; w: number; h: number }
+const round = (c: Pt) => (r: number, az: number): [number, number] => [c[0] + r * Math.sin((az * Math.PI) / 180), c[1] - r * Math.cos((az * Math.PI) / 180)]
+const on = round(P.C1), onH = round(P.CH), on2 = round(P.C2), wk = (a: number, b: number) => P.inWing('workshop', a, b), bz = (a: number, b: number) => P.inWing('bazaar', a, b)
+/** From one place towards another. */
+const see = ([x, z]: Pt, [X, Z]: Pt, pitch: number, floor = 0): Shot['at'] => [x, z, (Math.atan2(X - x, z - Z) * 180) / Math.PI, pitch, floor]
+const room = (name: string, hour: Hour, at: Shot['at'], lens = 58, o: Partial<Shot> = {}): Shot => ({ name, hour, at, lens, w: 1600, h: 900, ...o }), card = (name: string, hour: Hour, at: Shot['at'], lens = 58, o: Partial<Shot> = {}) => room(name, hour, at, lens, { h: 1000, ...o })
+const L = P.LOOKOUT, OUT: Shot['at'] = [L.x + 0.3, L.z + 0.62, 340, -23, P.RIM.y], F = P.FALL, up = P.RING.up
+
+export const SHOTS: Shot[] = [
+  // the first picture: evening from the look-out; and the same place at night
+  ...(['gold', 'night'] as const).flatMap((h) => [room(`hero-${h}`, h, OUT, 56, { w: 1920, h: 1080 }), room(`hero-${h}-tall`, h, [OUT[0], OUT[1], 340, -20, OUT[4]], 74, { w: 900, h: 1400 })]),
+  // the rooms
+  room('cleft', 'day', [P.cleftX(66), 66, 12, 9, 1]), room('court', 'gold', [17, 24, 328, 21, 0], 62), room('ring', 'day', [...on(46.5, 197), 287, 1, 0]), room('upper', 'day', [...on(48, 246), 48, -1, up], 64),
+  room('sanctum', 'day', [0, 1.9, 0, 6, 0]), room('rim', 'gold', [13.5, 44, 128, -7, P.RIM.y], 62),
+  room('hall', 'day', [0, -58.6, 0, 7, 0], 62), room('nave', 'gold', [55, P.NAVE.zc, 90, 6, 0]), room('marble', 'day', [...on(61, 267.5), 4, 4, 0]), room('workshop', 'day', [...wk(54.5, 0), P.SIDE.workshop, 4, 0]), room('bazaar', 'day', [...bz(54.5, 0), P.SIDE.bazaar, 4, 0]),
+  room('stepwell', 'day', [0, -124, 0, -4, P.groundY(0, -124, 0)], 66), room('cells', 'day', [...on2(37.4, 294), 316, 4, 0], 62), room('frieze', 'day', [...on2(51, 45), 132, 5, 0]), room('ante', 'day', [45.6, -115, 62, 8, 0], 70), room('star', 'day', [P.STAR.x + 9.8, P.STAR.zc - 4.4, 246, 16, 0], 70),
+  room('colossus', 'gold', [59.4, -113, 90, 14, 0], 62), room('dawn', 'day', [...onH(33, 45), 138, 6, 0], 62), room('moon', 'gold', [...onH(34, 318), 208, 5, 0], 62), room('quarry', 'day', [94.6, 5.6, 222, 4, 0], 62), room('lotus', 'day', [...bz(78.5, 13.6), 318, 2, 0], 66),
+  // places to look for
+  card('f-lookout', 'gold', see([L.x + L.half - 0.7, P.RIM.z0 - 0.4], [-3, 4], -13, P.RIM.y), 74), card('f-stairs', 'day', [-1.4, -143.2, 168, 14, -13], 74), card('f-dive', 'day', see([2.4, F.z + 1.7], [-0.4, F.z + F.ledge + F.tongue], -19, F.ledgeY), 66),
+  card('f-floor-dawn', 'day', see(onH(38, 92), onH(32, 84), -16), 66), card('f-floor-moon', 'gold', see(onH(37, 296), onH(33.8, 292), -19), 66), card('f-sledge', 'day', see([P.SLEDGE.c[0] + 4.4, P.SLEDGE.c[1] - 3.6], P.SLEDGE.c, -7), 50),
+  card('f-window', 'gold', see(on(47.4, 77), [P.WINDOW.x + 30, P.WINDOW.z], -2, up), 62), card('f-beam', 'day', [P.STAR.x + 7.5, P.STAR.zc + 5.4, 300, 14, 0], 72),
+  card('f-pattern', 'day', see(wk(84.6, 0.7), wk(90, 0), 6), 54), card('f-inlay', 'day', see([-64.4, -20.5], [-66.7, -21.3], 3), 46), card('f-headset', 'day', [0, -45.5, 180, 6, up], 72), card('f-india', 'day', see([MAP.x + 1.2, MAP.z - 9.4], [MAP.x, MAP.z], 9), 56),
+  // light and weather
+  card('f-rain', 'day', [9, 33, 344, 15, 0], 58, { air: 'rain' }), card('f-lamp', 'night', [5, -72, 120, 5, 0], 50, { air: 'torch' }), card('f-photo', 'gold', [-7, 24.5, 21, 14, 0], 58, { eye: 0.6 }),
+]
+/** With the museum's own panels over the picture: how the museum is opened, and what is done there. */
+export const PANELS: [name: string, link: string, act?: string][] = [
+  ['f-walk', '?at=9,33,-22,6&hour=gold&lang=en'], ['f-piece', '?hour=day&lang=en#object=marcus-aurelius', 'lit'], ['f-new', '?hour=day&lang=en#object=rama', 'lit'], ['f-hindi', '?hour=day&lang=hi#object=durga'], ['f-making', '?hour=day&lang=en#do=making-figure', 'e'], ['f-game', '?hour=day&lang=en#do=game-inlay', 'inlay'], ['f-passport', '?hour=day&lang=en#zone=court', 'k'], ['f-swim', '?hour=day&lang=en#zone=stepwell', 'swim'], ['f-film', '?hour=day&lang=en&tour', 'film'],
+  ['f-guide', '?hour=day&lang=en&guided=3', 'stop'], ['f-closer', '?hour=day&lang=en#object=cosmic-buddha', 'closer'], ['f-views', '?hour=day&lang=en#zone=court', 'views'], ['f-aloft', '?hour=gold&lang=en#zone=court', 'aloft'], ['f-trail', '?hour=day&lang=en#object=lamassu', 'trail'],
 ]

@@ -118,7 +118,7 @@ def borders(n):
     y0, y1 = .797 * H, 1 * H - .002; m = (y0 + y1) / 2; r = .0215
     for k in range(8):
         x = .045 + k * .09; c = [('carnelian', 'jasper'), ('jade', 'moss')][k % 2]; P = [np.array([x + dx * .030, m + dy * r]) for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1))]; o = np.array([x, m]); s.piece([o + (p - o) * 1.10 for p in P], 'gold')
-        for i in range(4): s.piece([o, P[i], P[(i + 1) % 4]], c[i % 2], 1.1 if i in (0, 1) else .85)
+        for i in range(4): s.piece([o, P[i], P[(i + 1) % 4]], c[i % 2], (1., .95, 1.04, .98)[(i + k) % 4]) # set level: quartered in two tones, not lit like the sides of a pyramid
         s.piece([o + (p - o) * .36 for p in P], 'gold'); s.piece([o + (p - o) * .28 for p in P], 'agate' if k % 2 else 'lapis'); s.star((x + .045, m), .0125, ('lapis', 'sky'), 4, 0)
         for dy in (-1, 1): s.piece([(x + .045 - .010, m + dy * .0235), (x + .045 + .010, m + dy * .0235), (x + .045, m + dy * .0145)], 'onyx')
     edges(s, y0, y1, True); return s

@@ -161,7 +161,7 @@ Every picture lies there in two files: its finest points, and all the coarser co
 A stone that stands many times in a room (the hall's pillars) is one model, drawn finer the nearer it is: a room's file exports `REPEATS`
 (`scripts/world/pillar.mjs` says what each kind must bring). The hall has eight kinds, dealt so that no two neighbours are alike (`KINDS`, `STANDING`). Sheets of carving are numbered in `TILE` there; each room packs only those its stone names.
 Sheets 0 to 7 are worked out (`relief.py`), 8 to 17 come from scans or stand for bare stone (`scans.py`: 14 a dressed wall, 15 broken rock, 16 worn slabs, 17 rock worn by water),
-20 to 27 are cut from scans whole (`cuts.py`; 27 has the four creepers of the pilasters). They are drawn when first asked for, which needs python. After using a scan anywhere new, run
+20 to 27 are cut from scans whole (`cuts.py`; 27 has the four creepers of the pilasters), 32 to 34 are coloured stones let into marble (`inlay.py`: colours, not heights) and 37 the White Gallery's fine creeper (`scroll.py`). They are drawn when first asked for, which needs python. After using a scan anywhere new, run
 `npx tsx scripts/world/carving.mjs`: it writes `src/stone/world/carving.json`, the list of scans, makers and rooms that the credits page names: the sheets, the sixteen panels of the
 Gallery of Reliefs and the colossus. `tests/unit/stone-credits.test.ts` fails when a scan that the carvers' scripts read is not on it.
 

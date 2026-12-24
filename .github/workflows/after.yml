@@ -1,7 +1,7 @@
 # Everything that follows the last bake, in one go: a branch after/<anything>, with the number of the light run in .github/light-run.
 # The bake is put in place (land.mjs), and on it: all tests as on the way to main, the robots, what a visit fetches, the opening on every kind of
 # machine, triangles from every room, the first step after a click, the pictures of the landing page, and a rehearsal of the sculptures' way to the CDN.
-# Nothing is published here and nothing committed: the pictures (landing-*) and the figures are looked at first. See the skill walkthrough-build, release.md.
+# Nothing is published here and nothing committed: the pictures (landing) and the figures are looked at first. See the skill walkthrough-build, release.md.
 name: after the bake
 
 on:
@@ -170,12 +170,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { part: outside, only: 'hero-day,hero-gold,hero-night,hero-day-tall,hero-gold-tall,hero-night-tall,cleft,court,rim,ring,upper,stepwell,colossus,f-rain,f-lamp,f-india,f-photo' }
-          - { part: inside, only: 'sanctum,hall,nave,marble,workshop,bazaar,frieze,star,dawn,moon,quarry,lotus,cells,ante' }
-          - { part: panels, only: 'f-walk,f-piece,f-hindi,f-making,f-game,f-passport,f-swim,f-film,f-guide,f-closer,f-views,f-aloft,f-trail' }
-          - { part: film, only: film }
+      matrix: { part: [rooms, features, panels-a, panels-b, film] }
     env: { NEXT_TELEMETRY_DISABLED: 1, CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -192,10 +187,28 @@ jobs:
           cat next-start.log; exit 1
       - if: matrix.part == 'film'
         run: brew install ffmpeg
-      - run: npx tsx docs/tools/capture-landing.mjs http://localhost:3000 "${{ matrix.only }}"
+      - run: touch before && npx tsx docs/tools/capture-landing.mjs http://localhost:3000 "${{ matrix.part }}"
         env: { TIER: high }
-      - run: mkdir -p new && find public/brand/landing app -newer package-lock.json -type f \( -name '*.webp' -o -name '*.webm' -o -name '*.mp4' -o -name '*-image.jpg' \) -exec cp {} new/ \;
+      - run: mkdir -p new && find public/brand/landing app -newer before -type f \( -name '*.webp' -o -name '*.webm' -o -name '*.mp4' -o -name '*-image.jpg' \) -exec cp {} new/ \;
         if: always()
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: 'landing-${{ matrix.part }}', path: new, if-no-files-found: ignore, retention-days: 14 }
+        with: { name: 'part-${{ matrix.part }}', path: new, if-no-files-found: ignore, retention-days: 14 }
+
+  gather:
+    needs: pictures
+    name: landing page, gathered
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { pattern: 'part-*', path: new, merge-multiple: true }
+      - run: npx tsx docs/tools/gather-landing.mjs new landing
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: landing, path: landing, retention-days: 14 }
