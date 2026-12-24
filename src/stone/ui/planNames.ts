@@ -14,6 +14,8 @@ const WIDE: [from: number, to: number, wide: number][] = [[0x600, 0x6ff, 0.56], 
 const wideAs = (c: string) => { const k = c.codePointAt(0)!; return WIDE.find(([a, b]) => k >= a && k <= b)?.[2] ?? (/[A-Z]/.test(c) ? 0.68 : 0.49) }
 /** A cautious width: Cormorant is narrow, the faces of India are wider, and signs above and below a letter take no width. */
 export const widthOf = (s: string, size: number) => size * [...s].reduce((w, c) => w + (/\p{M}/u.test(c) ? (/\p{Mc}/u.test(c) ? 0.3 : 0) : c === ' ' ? 0.25 : wideAs(c)), 0)
+/** How large the word for north stands under the arrow, which is thirteen units from the plan's edge; 0 where the arrow has to do alone. */
+export const northOf = (word: string) => { const size = Math.min(6.5, 23 / widthOf(word, 1)); return size < 4.5 ? 0 : size }
 const two = (s: string) => { const w = s.split(' '); let best = [s]; for (let i = 1; i < w.length; i++) { const l = [w.slice(0, i).join(' '), w.slice(i).join(' ')]; if (Math.max(l[0].length, l[1].length) < Math.max(...best.map((x) => x.length))) best = l } return best }
 export const meet = (a: Box, b: Box, gap = 0) => a.x0 < b.x1 + gap && b.x0 < a.x1 + gap && a.z0 < b.z1 + gap && b.z0 < a.z1 + gap
 const within = (a: Box, b: Box, m: number) => a.x0 >= b.x0 + m && a.x1 <= b.x1 - m && a.z0 >= b.z0 + m && a.z1 <= b.z1 - m
@@ -44,7 +46,9 @@ export function placeNames(list: readonly Wanted[], size: number, frame: Box): N
     const beside = [one, split].flatMap((l) => [put(id, l, near(l), b.z1 + off(l)), put(id, l, near(l), b.z0 - off(l))]), free = clear
     // beside the room it may be as wide as it likes, but a short pair of lines sits better than a long one past the walls
     const wide = (n: Name) => Math.max(0, n.box.x1 - n.box.x0 - (b.x1 - b.x0))
-    done.push([...inside, ...beside.sort((p, q) => wide(p) - wide(q))].find(free) ?? put(id, split, x, z))
+    // no place is free: moved out of the middle by as little as clears the neighbour
+    const moved = [split, one].flatMap((l) => [1, 2, 3, 4, 5, 6].flatMap((k) => [put(id, l, x + k * size * 0.25, z), put(id, l, x - k * size * 0.25, z)]))
+    done.push([...inside, ...beside.sort((p, q) => wide(p) - wide(q)), ...moved].find(free) ?? put(id, split, x, z))
   }
   return done
 }

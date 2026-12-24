@@ -34,3 +34,5 @@ html:is(:lang(ur), :lang(ks)) .st :is(.ui-favs__title, .ui-prompt__title, .st-ne
 html:is(:lang(ur), :lang(ks)) .st :is(.ui-entry__title, .ui-entry__subtitle, .ui-info__title, .ui-drawer__title, .ui-tour__title, .ui-arrival__title, .ui-arrival__sub, .ui-arrival__say span, .st-sheet__head h2, .st-closer__head h2, .st-where p) { line-height: 1.95; }
 html:is(:lang(ur), :lang(ks)) .st .ui-info__text { line-height: 2.1; }
 html:is(:lang(ur), :lang(ks)) .st :is(.ui-info__title, .ui-drawer__title, .st-sheet__head h2) { font-size: 24px; margin-top: 0; }
+/* a small line over such a heading stands clear of its tall letters */
+html:is(:lang(ur), :lang(ks)) .st .ui-kicker + :is(h1, h2, .ui-info__title, .ui-drawer__title, .ui-arrival__title), html:is(:lang(ur), :lang(ks)) .st :is(.ui-tour__title, .ui-arrival__title) { padding-top: .42em; }
