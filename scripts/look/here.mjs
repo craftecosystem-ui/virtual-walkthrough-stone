@@ -8,7 +8,7 @@
  *   npx tsx scripts/look/here.mjs apart [tier] [room:degrees,…] [turns]   what a picture's time goes into, thing by thing and then part by part of the stone's shader, into scripts/out/here/apart
  *   npx tsx scripts/look/here.mjs lost [tier] [views]    whether what is left out of the picture could be seen: anywhere, by the doorways, and by the doorways on a very wide screen, into scripts/out/here/lost
  *   npx tsx scripts/look/here.mjs rules [tier] [rooms] [turns]   what each rule for leaving rooms out saves, and what it loses, against everything in the lens, into scripts/out/here/rules
- *   npx tsx scripts/look/here.mjs sees [metres]           which rooms can be seen from where, from the stone itself, beside the plan's list, into scripts/out/here/sees
+ *   npx tsx scripts/look/here.mjs sees                    which rooms can be seen from where, from the stone itself, beside the plan's list, into scripts/out/here/sees
  * CHIP=RTX or CHIP=Radeon must be given: it stops when Chrome draws with another chip. Which one Chrome gets is chosen outside; no setting of the computer is changed here.
  */
 import { execFileSync, spawn } from 'node:child_process'
@@ -50,5 +50,5 @@ else if (what === 'dark') {
 } else if (what === 'lost') {
   await chipIs(); let bad = 0; for (const [name, env] of Object.entries({ anywhere: {}, doors: { DOORS: '1' }, wide: { DOORS: '1', SHAPE: '2520x810' } })) { Object.assign(process.env, { DOORS: '', SHAPE: '' }, env); try { run(ROOT, 'scripts/look/unseen.mjs', path.join(out, name), a ?? 'low', b ?? '400', String(9000 + name.length)) } catch { bad++ } } process.exitCode = bad ? 1 : 0
 } else if (what === 'rules') { await chipIs(); run(ROOT, 'scripts/look/rules.mjs', path.join(out, `rules-${a ?? 'low'}.json`), a ?? 'low', b ?? 'marble,court,hall,stepwell,moon,dawn', process.argv[5] ?? '3')
-} else if (what === 'sees') { await chipIs(); run(ROOT, 'scripts/look/sees.mjs', path.join(out, 'sees.json'), 'low', a ?? '1'); run(ROOT, 'scripts/look/sees.mjs', '--table', out)
+} else if (what === 'sees') { await chipIs(); fs.rmSync(path.join(out, 'sees.json'), { force: true }); run(ROOT, 'scripts/look/sees.mjs', path.join(out, 'sees.json')); run(ROOT, 'scripts/look/sees.mjs', '--table', out, path.join(ROOT, 'public/world'))
 } else throw new Error('light, pictures, dark, opens, table, apart, lost, rules or sees')
