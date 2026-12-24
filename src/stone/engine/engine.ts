@@ -132,6 +132,8 @@ const white = (z: P.ZoneId, night: boolean) => (!night ? WHITE[z] ?? [1, 1, 1] :
 
 /** Corners of stone sent to the graphics chip in one picture, at most, while somebody still looks at another room; one thing may be more. */
 const PORTION = 150e3
+/** Metres round the eye from anywhere within which nothing of a room may show for it to be left out of the picture. */
+const HIDE = 8
 export class Engine {
   gl: THREE.WebGLRenderer
   scene = new THREE.Scene()
@@ -1160,6 +1162,16 @@ export class Engine {
   /** Its light is still on the way, and its corners have none. */
   private unlit(c: Chunk) { return !!this.man.chunks[c.zone].corners && !this.lits.get(roomOf(c.zone))?.ready && !c.source.getAttribute('_light') }
   /** Rooms the eye can reach from `zone`; everything else is not submitted at all. */
+  /** Whether rooms wholly behind walls are left out of the visitor's own picture. */
+  hiding() { return this.sparing && !this.eyes && !this.shot && !this.film.aerial && !this.rig }
+  /** After the water has had its picture and before the visitor's is drawn: the stone of rooms of which nothing meets the eye from anywhere within eight metres of here. What has not been on the graphics chip yet is drawn as ever, so that it goes there as it comes and not in the picture in which it is first seen. */
+  private veil(zone: P.ZoneId) {
+    const p = this.camera.position; if (!this.hiding()) return
+    const off = this.sight?.behind(p.x, p.y, p.z, HIDE); if (!off?.size) return
+    const sent = (g: THREE.Object3D) => { let is = true; g.traverse((o) => { const m = o as THREE.Mesh; if (is && m.isMesh) is = !!(m.geometry as unknown as { _listeners?: Record<string, unknown[]> })._listeners?.dispose?.length }); return is }
+    for (const c of this.chunks) { const id = roomOf(c.zone); if (c.mesh.visible && id !== zone && off.has(id) && sent(c.mesh)) c.mesh.visible = false }
+    for (const l of this.lits.values()) if (l.group.visible && l.id !== zone && off.has(l.id) && sent(l.group) && sent(l.first)) l.group.visible = l.first.visible = false
+  }
   private show(zone: P.ZoneId, cam: THREE.Camera, all = false, doors = false) {
     // everything that stands is drawn, and only the edges of the picture leave anything out: no list of rooms or doorways, for each of them forgot an opening. What the table lets go to sleep is woken before it can show
     const p = cam.position, near = this.seen(zone)
@@ -1388,7 +1400,7 @@ export class Engine {
     if (this.seen(zone).includes('frieze')) void this.panelling()
     if (this.stocked && step === undefined && (this.late.size || !this.hung || [...this.lits.values()].some((l) => !l.ready)) && [this.lacking(zone), this.bare(zone)].includes(true)) this.post.shut = 0 // the head has turned to it in this very picture
     this.show(zone, c, air, !this.eyes); this.panels?.update(this.expo, 0.7 - 0.3 * (this.u.uW.value as THREE.Vector3).z - 0.12 * (this.u.uRain.value as number), this.post.wb, this.post.seen, this.seen(zone).includes('court'))
-    const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.gl.render(this.scene, cam); this.post.lid = this.visitor.lid; this.post.settled = !!this.inspect && this.inHand > 1.5; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
+    const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); if (cam === this.camera) this.veil(zone); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.gl.render(this.scene, cam); this.post.lid = this.visitor.lid; this.post.settled = !!this.inspect && this.inHand > 1.5; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
     if (this.eyes) for (const e of this.eyes) draw(e.cam, e.to); else draw(c, null)
     this.stats = { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, programs: this.gl.info.programs?.length ?? 0, ms: performance.now() - t0, scale: this.scale }
     this.seenOnce = true
