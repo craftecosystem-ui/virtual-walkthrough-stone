@@ -7,7 +7,7 @@ import { floor } from './floors.mjs'
 import { round, run, Way, worn } from './lines.mjs'
 import { medal } from './open.mjs'
 import { vine } from './scans.mjs'
-import { paving, sandstone } from './stone.mjs'
+import { granite, marble, paving, sandstone } from './stone.mjs'
 import { hash } from './vec.mjs'
 
 export const ORDER = ['ante', 'star', 'frieze', 'lotus', 'quarry', 'moon', 'dawn', 'colossus', 'hall'], room = (id) => P.LAYOUT.rooms.find((r) => r.id === id), INTO = 0.05, IN = 0.012
@@ -24,6 +24,11 @@ export const WAYS = P.LAYOUT.doors.filter((d) => !d.b.startsWith('cell')).flatMa
 })
 /** Whether a place lies in a way that a carved room cuts itself: there the plan's own stone goes. */
 export const taken = (x, y, z, plain) => WAYS.some((w) => { if (plain?.has(w.zone) || y > w.d.h + 0.1) return false; const a = (x - w.d.p[0]) * w.u[0] + (z - w.d.p[1]) * w.u[1], b = Math.abs((x - w.d.p[0]) * w.v[0] + (z - w.d.p[1]) * w.v[1]); return a > -2 && a < w.l + 2 && b < w.d.w / 2 + 0.1 })
+/** The sill of a doorway: one stone from side to side over the joint of two floors, a little hollow where people step, its edges worn. p, q: its ends, `into`: a place in the room it looks to. */
+export function threshold(c, p, q, into, { mat = granite, out = 0.06, back = 0.32, high = 0.02 } = {}) {
+  const f = new Way([p, q]).legs[0], way = f.F[0] * (into[0] - p[0]) + f.F[1] * (into[1] - p[1]) > 0 ? new Way([p, q]) : new Way([q, p])
+  run(c, way, worn([[out, -0.03], [out, high - 0.008], [out - 0.014, high], [out - 0.1, high - 0.003], [0.1 - back, high - 0.003], [0.014 - back, high], [-back, high - 0.008], [-back, -0.03]], 0.004, 1), { mat, step: 0.3, rough: 0.003, seed: Math.round(p[0] * 7 + p[1] * 3) })
+}
 /** All ways of one room. */
 export function ways(c, zone, { mat = sandstone, ground = paving } = {}) {
   for (const [i, w] of WAYS.filter((w) => w.zone === zone).entries()) {
@@ -34,6 +39,7 @@ export function ways(c, zone, { mat = sandstone, ground = paving } = {}) {
     for (const [i, side] of w.corner.entries()) for (const [k, p] of side.entries()) { const q = w.wings[i][k], n = [w.u[0] * (k ? 1 : -1), w.u[1] * (k ? 1 : -1)], e = [q[0] - p[0], q[1] - p[1]], y1 = h + 0.3, P4 = [[...p, -0.05], [...q, -0.05], [...q, y1], [...p, y1]].map(([x, z, y]) => [x, y, z]); c.quad(...(-e[1] * n[0] + e[0] * n[1] > 0 ? P4 : [P4[1], P4[0], P4[3], P4[2]]), mat) }
     for (const k of [0, 1]) { const [p, q] = [w.corner[0][k], w.corner[1][k]], n = [w.u[0] * (k ? 1 : -1), w.u[1] * (k ? 1 : -1)], e = [q[0] - p[0], q[1] - p[1]], P4 = [[...p, h], [...q, h], [...q, h + 0.3], [...p, h + 0.3]].map(([x, z, y]) => [x, y, z]); c.quad(...(-e[1] * n[0] + e[0] * n[1] > 0 ? P4 : [P4[1], P4[0], P4[3], P4[2]]), mat) }
     const flat = [a0, a1, b1, b0], m = [0, 1].map((k) => flat.reduce((s, p) => s + p[k] / 4, 0)); floor(c, flat, [], h, mat, -1); const n = Math.max(1, Math.floor(long / 3)), r = Math.min(w.half * 0.55, long * 0.36); if (long > 1.2) for (let k = 0; k < n; k++) { const t = ((k + 0.5) / n - 0.5) * long; flower(c, [m[0] + w.u[0] * t, m[1] + w.u[1] * t], h, Math.min(r, (long / n) * 0.42), { mat }) }
+    for (const k of [0, 1]) { const p = w.corner[0][k], q = w.corner[1][k], s = k ? 1 : -1; threshold(c, p, q, [p[0] + w.u[0] * s, p[1] + w.u[1] * s], { mat: [w.d.a, w.d.b].some((r) => r === 'marble' || r === 'dome') ? marble : granite, back: Math.min(0.32, long / 2 - 0.02) }) }
     for (const [p, q] of [[a0, a1], [b0, b1]]) {
       const f0 = new Face(p, q), into = (f0.F[0] * (m[0] - p[0]) + f0.F[1] * (m[1] - p[1])) > 0, f = into ? f0 : new Face(q, p), o = { mat, ends: false, step: 1.2 }, along = new Way([f.xz(f.l, 0), f.xz(0, 0)])
       f.wall(c, -0.01, h, mat, { step: 2, foot: 0, head: 6.4 }); if (f.l < 0.5) continue
