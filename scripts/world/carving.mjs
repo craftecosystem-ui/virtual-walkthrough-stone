@@ -20,7 +20,7 @@ const CUTS = [['aihole-door', 20, 0, 0.475], ['temple-wall', 20, 0.475, 0.725], 
 
 async function write() {
   const { build } = await import('./geometry.mjs'), { plainOnes, repeatsOf } = await import('./stones.mjs'), P = await import('../../src/stone/world/plan.ts'), { bundledPieces } = await import('../../src/stone/content/seed.ts')
-  const WHERE = JSON.parse(read('data/scans/where.json')), SOURCES = JSON.parse(read('../../src/stone/world/sources.json')), OURS = Object.fromEntries(bundledPieces().filter((p) => p.license === 'Workshop').map((p) => [p.id, p])), out = {}
+  const WHERE = JSON.parse(read('data/scans/where.json')), SOURCES = { ...JSON.parse(read('../../src/stone/world/sources.json')), ...JSON.parse(read('../../src/stone/world/carved-from.json')) } /* the second: scans that no work of the museum shows */, OURS = Object.fromEntries(bundledPieces().filter((p) => p.license === 'Workshop').map((p) => [p.id, p])), out = {}
   const FROM = Object.fromEntries([...read('scans.py').matchAll(/'([\w-]+)': \('([\w-]+)', \d/g)].map((m) => [m[1], m[2]]))
   const put = (work, name, room) => {
     const s = SOURCES[work] ?? (OURS[work] && { title: OURS[work].title, author: 'The workshop', license: 'Workshop' }); if (!s) throw new Error(`no source for ${work}`); if (!/^(CC(0| BY 4\.0)|Workshop)$/.test(s.license)) throw new Error(`${work}: ${s.license}`)
