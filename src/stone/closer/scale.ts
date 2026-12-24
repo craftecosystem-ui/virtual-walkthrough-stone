@@ -27,5 +27,5 @@ export function bar(perCm: number, room: number): { cm: number; px: number } | n
   let cm = 0; for (const c of NICE) if (c * perCm <= room) cm = c
   return cm ? { cm, px: cm * perCm } : null
 }
-/** 5 mm, 2 cm, 1 m, in the visitor's own figures. */
-export const written = (cm: number, tag: string) => { const [v, unit] = cm < 1 ? [cm * 10, 'millimeter'] : cm < 100 ? [cm, 'centimeter'] : [cm / 100, 'meter']; return v.toLocaleString(tag, { style: 'unit', unit, maximumFractionDigits: 1 }) }
+/** 5 mm, 2 cm, 1 m: the number and its unit. */
+export const inUnits = (cm: number): [number, 'mm' | 'cm' | 'm'] => (cm < 1 ? [cm * 10, 'mm'] : cm < 100 ? [cm, 'cm'] : [cm / 100, 'm'])

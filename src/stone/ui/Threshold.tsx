@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Key } from '../i18n/en'
 import { useStone } from '../engine/state'
-import { SITE } from '../../site'
 import { useFit } from '../../museum/ui/useFit'
 import { useT } from '../i18n'
 import { languageOf } from '../i18n/languages'
@@ -36,20 +35,20 @@ function Frame({ state = '', children, label = 'ui-entry-title' }: { state?: str
 const STEPS: Key[] = ['entry.step.rooms', 'entry.step.light', 'entry.step.ready']
 /** The door. Server-rendered first, so there is something to read while the mountain loads. */
 export function Shell({ progress, children, leaving }: { progress: number; children?: ReactNode; leaving?: boolean }) {
-  const { t, lang } = useT(), pct = Math.round(progress * 100), step = progress >= 1 ? 2 : progress > 0.9 ? 1 : 0, label = t(progress >= 1 ? 'entry.step.ready' : step ? 'entry.light' : progress > 0.3 ? 'entry.works' : 'door.opening'), { still } = usePrefs(), [touch, setTouch] = useState(false), [slow, setSlow] = useState(0), open = progress >= 1
+  const { t, lang, site, num } = useT(), pct = Math.round(progress * 100), step = progress >= 1 ? 2 : progress > 0.9 ? 1 : 0, label = t(progress >= 1 ? 'entry.step.ready' : step ? 'entry.light' : progress > 0.3 ? 'entry.works' : 'door.opening'), { still } = usePrefs(), [touch, setTouch] = useState(false), [slow, setSlow] = useState(0), open = progress >= 1
   useEffect(() => { const a = setTimeout(() => setTouch(matchMedia('(pointer: coarse)').matches), 0), b = setTimeout(() => setSlow(1), 9000), c = setTimeout(() => setSlow(2), 22000); return () => { clearTimeout(a); clearTimeout(b); clearTimeout(c) } }, [])
   return (
     <Frame state={`${leaving ? ' is-leaving' : ''}${open ? ' is-ready' : ''}${still ? ' is-still' : ''}`}>
       <Motif />
       <div className="ui-kicker">{t('entry.kicker')}</div>
-      <h1 id="ui-entry-title" className="ui-entry__title">{SITE.shortName}</h1>
+      <h1 id="ui-entry-title" className="ui-entry__title">{site}</h1>
       <p className="ui-entry__subtitle">{t('door.line')}</p>
       <div className="ui-entry__rule" />
       <div className="ui-entry__status">
         <p className="ui-sr-live" aria-live="polite" aria-atomic="true">{label}</p>
         <div className="ui-entry__stage">{children ?? <div className="ui-entry__loading">
-          <div className="ui-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={`${label} ${pct}%`} aria-label={t('door.opening')}>
-            <div className="ui-progress__meta" aria-hidden="true"><span className="ui-progress__label">{label}</span><span className="ui-progress__pct">{pct}%</span></div>
+          <div className="ui-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={`${label} ${num(pct)}%`} aria-label={t('door.opening')}>
+            <div className="ui-progress__meta" aria-hidden="true"><span className="ui-progress__label">{label}</span><span className="ui-progress__pct">{num(pct)}%</span></div>
             <div className="ui-progress__track"><div className="ui-progress__bar" style={{ transform: `scaleX(${Math.max(0.02, progress)})`, transition: 'transform .4s' }} /></div>
             <ol className="ui-progress__steps" aria-hidden="true">{STEPS.map((k, i) => <li key={k} className={i < step ? 'is-done' : i === step ? 'is-current' : undefined}>{t(k)}</li>)}</ol>
           </div>
@@ -89,10 +88,10 @@ export function Threshold({ leaving }: { leaving: boolean }) {
 export const Applying = () => { const { t } = useT(); return <div className="ui-boot st-applying" role="status"><p>{t('hud.applying')}</p></div> }
 /** When the rooms cannot be drawn, the works can still be read. */
 export function Trouble({ kind, retry }: { kind: 'nogl' | 'lost' | 'load'; retry: () => void }) {
-  const { t, lang } = useT()
+  const { t, lang, site } = useT()
   return (
     <main className="st" lang={languageOf(lang).tag} dir={languageOf(lang).dir}><div className="ui-root"><Frame state=" is-ready" label="st-trouble">
-      <div className="ui-kicker">{SITE.shortName}</div><div role="alert"><h1 id="st-trouble" className="ui-entry__title st-trouble">{t(`trouble.${kind}`)}</h1><p className="st-trouble__text">{t(`trouble.${kind}.text`)}</p></div><div className="ui-entry__rule" />
+      <div className="ui-kicker">{site}</div><div role="alert"><h1 id="st-trouble" className="ui-entry__title st-trouble">{t(`trouble.${kind}`)}</h1><p className="st-trouble__text">{t(`trouble.${kind}.text`)}</p></div><div className="ui-entry__rule" />
       <div className="ui-entry__actions"><a className="ui-btn" href={lang === 'en' ? '/guide' : `/guide?lang=${lang}`}>{t('trouble.read')}</a><button type="button" className="ui-btn ui-btn--ghost" onClick={retry}>{t(kind === 'nogl' ? 'trouble.check' : 'trouble.again')}</button></div>
     </Frame></div></main>
   )

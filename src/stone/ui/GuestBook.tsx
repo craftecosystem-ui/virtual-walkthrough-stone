@@ -5,14 +5,14 @@
  */
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { api, ApiError, type Comment } from '../../museum/api/client'
-import { bcp47, useT, type Key } from '../i18n'
+import { useT, type Key } from '../i18n'
 import { signOut, useDesk } from './desk'
 import { Drawer } from './Drawer'
 import { setPage } from './session'
 
 const MAX = 1000
 export function Thread({ work }: { work?: string }) {
-  const { t, lang } = useT(), { user, online } = useDesk(), [list, setList] = useState<Comment[] | null>(null), [shut, setShut] = useState(false), [text, setText] = useState(''), [said, setSaid] = useState<Key | null>(null), [busy, setBusy] = useState(false), id = useId()
+  const { t, day } = useT(), { user, online } = useDesk(), [list, setList] = useState<Comment[] | null>(null), [shut, setShut] = useState(false), [text, setText] = useState(''), [said, setSaid] = useState<Key | null>(null), [busy, setBusy] = useState(false), id = useId()
   useEffect(() => {
     if (!online) return
     let on = true; setList(null); setShut(false); setSaid(null)
@@ -37,7 +37,7 @@ export function Thread({ work }: { work?: string }) {
       </form> : <p><button type="button" className="st-btn" onClick={() => setPage({ sheet: 'account' })}>{t('book.signin')}</button></p>}
       <p role="status" className="st-book__said">{said && t(said)}</p>
       {list === null ? <p className="st-hint">{t('book.loading')}</p> : list.length === 0 ? <p className="st-hint">{t('book.empty')}</p>
-        : <ol>{list.map((c) => <li key={c.id}><p>{c.body}</p><small>{c.displayName || t('live.visitor')}, <time dateTime={c.createdAt}>{new Date(c.createdAt).toLocaleDateString(bcp47(lang), { day: 'numeric', month: 'long', year: 'numeric' })}</time></small></li>)}</ol>}
+        : <ol>{list.map((c) => <li key={c.id}><p>{c.body}</p><small>{c.displayName || t('live.visitor')}, <time dateTime={c.createdAt}>{day(new Date(c.createdAt))}</time></small></li>)}</ol>}
     </div>
   )
 }

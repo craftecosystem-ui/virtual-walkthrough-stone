@@ -1,7 +1,6 @@
 'use client'
 /** The film's own controls: between dark bars on the way in, as a caption card on the tour. Both are laid out as in the museum of clay. */
 import { useEffect, useState } from 'react'
-import { SITE } from '../../site'
 import { useStone } from '../engine/state'
 import { useT } from '../i18n'
 import { usePage } from './Hud'
@@ -10,12 +9,12 @@ import { usePrefs } from './prefs'
 import { clock, filmEnd, leaveFilm, seekFilm, setPage } from './session'
 
 export function Film() {
-  const line = useStone((s) => s.caption), at = useStone((s) => Math.round(s.filmT * filmEnd())), { captions } = usePrefs(), { film, paused } = usePage(), { t, say } = useT(), end = Math.round(filmEnd()), words = line && say(line), [on, setOn] = useState(false)
+  const line = useStone((s) => s.caption), at = useStone((s) => Math.round(s.filmT * filmEnd())), { captions } = usePrefs(), { film, paused } = usePage(), { t, say, site } = useT(), end = Math.round(filmEnd()), words = line && say(line), [on, setOn] = useState(false)
   useEffect(() => { const k = requestAnimationFrame(() => setOn(true)); return () => cancelAnimationFrame(k) }, [])
   if (film === 'arrival') return (
     <div className={`ui-arrival${on ? ' is-on' : ''}`}>
       <div className="ui-arrival__bar ui-arrival__bar--top" /><div className="ui-arrival__bar ui-arrival__bar--bottom" />
-      <div className={`ui-arrival__card${at >= 1 && at < 7 ? ' is-shown' : ''}`} aria-hidden={!(at >= 1 && at < 7)}><div className="ui-arrival__kicker">{t('entry.kicker')}</div><div className="ui-arrival__title">{SITE.shortName}</div><div className="ui-arrival__rule" /><div className="ui-arrival__sub">{t('entry.footer')}</div></div>
+      <div className={`ui-arrival__card${at >= 1 && at < 7 ? ' is-shown' : ''}`} aria-hidden={!(at >= 1 && at < 7)}><div className="ui-arrival__kicker">{t('entry.kicker')}</div><div className="ui-arrival__title">{site}</div><div className="ui-arrival__rule" /><div className="ui-arrival__sub">{t('entry.footer')}</div></div>
       <p className={captions ? 'ui-arrival__say' : 'st-vh'} aria-live="polite">{words && at >= 7 && <span key={words}>{words}</span>}</p>
       <button type="button" className="ui-arrival__skip" onClick={leaveFilm}>{t('film.skip')} <span className="st-onward">›</span></button>
     </div>

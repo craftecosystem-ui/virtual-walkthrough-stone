@@ -27,7 +27,7 @@ export async function makeCard() {
     put(title, `400 60px ${cut}`, '#f3ece0', 64 * airy(w.lang)); y -= 8
     const facts = p ? [p.place, p.date].filter(Boolean).join(', ') : w.room(s.zone).line; if (facts) put(facts, `400 32px ${readFace}`, '#c9bca9', 42, 1)
     if (p) put(apart(p.license && p.license !== 'Workshop' ? `${p.credit}, ${p.license}` : p.credit), `400 26px ${readFace}`, '#c9bca9', 34, 2) // whole, or the licence is not kept
-    g.font = `400 34px ${cut}`; g.fillStyle = '#f2ac5c'; g.fillText(SITE.shortName, from(64, W), H - 44); g.font = `400 26px ${readFace}`; g.fillStyle = '#c9bca9'; g.textAlign = 'end'; g.fillText(location.host, from(W - 64, W), H - 44)
+    g.font = `400 34px ${cut}`; g.fillStyle = '#f2ac5c'; g.fillText(w.site, from(64, W), H - 44); g.font = `400 26px ${readFace}`; g.fillStyle = '#c9bca9'; g.textAlign = 'end'; g.fillText(location.host, from(W - 64, W), H - 44)
     const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/jpeg', 0.92)); if (!blob) throw new Error('no picture')
     setPage({ sheet: null, card: { blob, url: URL.createObjectURL(blob), title, link, name: `${SITE.fileStem}-${s.open ?? s.zone}-card.jpg` } })
   } catch (x) { console.warn('card', x); toast(w.t('card.failed')) }
@@ -38,7 +38,7 @@ export function CardSheet() {
   const { card } = usePage(), { t } = useT(), [can, setCan] = useState(false)
   useEffect(() => { if (!card) return; const f = new File([card.blob], card.name, { type: 'image/jpeg' }); setCan(!!navigator.canShare?.({ files: [f] })) }, [card])
   if (!card) return null
-  const share = async () => { try { await navigator.share({ title: `${card.title}, ${SITE.shortName}`, url: card.link, files: [new File([card.blob], card.name, { type: 'image/jpeg' })] }) } catch { /* the visitor changed their mind */ } }
+  const share = async () => { try { await navigator.share({ title: `${card.title}, ${tr().site}`, url: card.link, files: [new File([card.blob], card.name, { type: 'image/jpeg' })] }) } catch { /* the visitor changed their mind */ } }
   return (
     <SheetFrame title={t('card.title')} onClose={close}>
       <img className="st-card" src={card.url} alt={t('card.alt', { title: card.title })} width={W} height={H} />

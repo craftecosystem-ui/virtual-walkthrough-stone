@@ -161,7 +161,7 @@ function EnquiryForm({ usual, paying, heading: H, onDone }: { paying: boolean; u
       </div>
       <label className="mk-field"><span>{purpose === 'ask' ? g('form.question') : g('form.message')}</span><textarea {...at('message')} rows={5} maxLength={LIMITS.message} value={v.message} onChange={(e) => put({ message: e.target.value })} />{say('message')}</label>
       <div className="mk-trap" aria-hidden="true"><label>Leave this empty<input ref={trap} name="website" tabIndex={-1} autoComplete="off" /></label></div>
-      <label className="mk-tick"><input {...at('consent')} type="checkbox" checked={v.consent} onChange={(e) => put({ consent: e.target.checked })} /><span>The museum may keep my name, contact details and message so that the workshop can answer me. They are used for nothing else, and are deleted if I ask.{say('consent')}</span></label>
+      <label className="mk-tick"><input {...at('consent')} type="checkbox" checked={v.consent} onChange={(e) => put({ consent: e.target.checked })} /><span>{g('form.consent')}{say('consent')}</span></label>
       {err && !own.includes(err.field) && <p className="mk-err" role="alert" data-error tabIndex={-1}>{toldIn(w, err)}</p>}
       <p className="mk-row"><button type="submit" className="mk-go" aria-disabled={busy}>{busy ? g('form.sending') : paying && purpose === 'buy' ? g('form.pay') : g('form.send')}</button></p>
     </form>

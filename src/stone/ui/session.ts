@@ -14,6 +14,7 @@ import { SITE } from '../../site'
 import { getPrefs } from './prefs'
 import type { Cue } from '../sound'
 import { tr } from '../i18n'
+import { house } from '../i18n/more/house'
 import type { Guide } from '../tour/guide'
 import type { PerchId } from '../aloft/perch'
 
@@ -21,7 +22,9 @@ let engine: Engine | null = null
 export const current = () => engine
 /** Seconds; curators can change the film, so it is read when needed. */
 export const filmEnd = () => KEYS[KEYS.length - 1].t
-export const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
+/** Why a photograph could not be made. The engine's own words stay in the console. */
+export function photoFailed(x: unknown) { const m = x instanceof Error ? x.message : '', h = tr().part(house); return tr().t('photo.failed', { why: h(/ran out of time/.test(m) ? 'photo.why.time' : /could not save/.test(m) ? 'photo.why.save' : 'photo.why.other') }) }
+export const clock = (t: number) => tr().figures(`${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`)
 /** The arrival is the film's first leg: from the air, through the cleft, into the court. */
 const ARRIVED = 58
 
@@ -286,7 +289,7 @@ export async function photograph() {
     const why = x instanceof Error ? x.message : String(x)
     if (stop.signal.aborted) return
     if (why === 'cancelled') toast(tr().t('photo.resized')) // the engine stops by itself when its picture changes size
-    else { console.warn('photograph', x); toast(tr().t('photo.failed', { why })) }
+    else { console.warn('photograph', x); toast(photoFailed(x)) }
   } finally { if (shutter === stop) shutter = null }
 }
 export function stopPhoto() { if (!shutter || !page.photo) return; shutter.abort(); setPage({ photo: { ...page.photo, stage: 'stopping' } }) }

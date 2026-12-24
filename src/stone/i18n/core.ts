@@ -68,6 +68,8 @@ export type Part<D> = ((k: keyof D & string, vars?: Vars) => string) & { lang: L
 export interface Tongue {
   lang: Lang
   dir: 'ltr' | 'rtl'
+  /** The museum's name. */
+  site: string
   t: (k: Key, vars?: Vars) => string
   /** Whoever shows a part brings its English along: `const g = part(games)`, then `g('atlas.how')`. */
   part: <D extends Record<string, string>>(english: D) => Part<D>
@@ -91,7 +93,7 @@ const UNIT = { mm: 'millimeter', cm: 'centimeter', m: 'meter' } as const
 export const tongue = (lang: Lang, w: Words): Tongue => {
   const line = (s: string) => w.works[s] ?? s, own = (k: keyof typeof house) => (lang === 'en' ? house[k] : w.more?.[k]), parts = new Map<object, unknown>(), num = (n: number, o?: Intl.NumberFormatOptions) => numberIn(lang, n, o)
   return {
-    lang, dir: languageOf(lang).dir, t: (k, vars) => fill(w.text[k] ?? en[k] ?? k, vars, lang), room: (id) => w.rooms[id] ?? ENGLISH.rooms[id],
+    lang, dir: languageOf(lang).dir, site: own('site.name') ?? house['site.name'], t: (k, vars) => fill(w.text[k] ?? en[k] ?? k, vars, lang), room: (id) => w.rooms[id] ?? ENGLISH.rooms[id],
     part: <D extends Record<string, string>>(english: D) => {
       let p = parts.get(english) as Part<D> | undefined
       if (!p) { const more = w.more; p = Object.assign((k: keyof D & string, vars?: Vars) => (more?.[k] ? fill(more[k], vars, lang) : fill(english[k] ?? k, vars, 'en')), { lang: more && Object.keys(english).some((k) => more[k]) ? lang : 'en' as Lang }); parts.set(english, p) }

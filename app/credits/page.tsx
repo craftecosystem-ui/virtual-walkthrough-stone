@@ -3,8 +3,10 @@ import type { Piece } from '../../src/stone/world/collection'
 import { licenceUrl, onView, sourceLink } from '../../src/stone/ui/content'
 import CARVING from '../../src/stone/world/carving.json'
 import { ZONES, type ZoneId } from '../../src/stone/world/plan'
+import { isLang } from '../../src/stone/i18n/core'
 import { pages } from '../../src/stone/i18n/more/pages'
 import { alternates, spoken, titled, type Search } from '../../src/stone/i18n/page'
+import { TYPEFACES } from '../../src/stone/i18n/typefaces'
 import { rich } from '../../src/stone/i18n/rich'
 import { publishedContent } from '../content'
 import { Foot, Head } from '../Frame'
@@ -19,7 +21,7 @@ const PH = 'https://polyhaven.com/a/', ACG = 'https://ambientcg.com/view?id='
 const STONE: [string, string, string][] = [
   ['Cliff Side', 'James Ray Cock, Jenelle van Heerden, Dario Barresi', PH + 'cliff_side'], ['Rock Face 03', 'Dario Barresi, Rico Cilliers', PH + 'rock_face_03'], ['Red Sand', 'Rohit Seervi', PH + 'red_sand'],
   ['Marble 012', 'ambientCG', ACG + 'Marble012'], ['Marble 016', 'ambientCG', ACG + 'Marble016'], ['Red Sandstone Pavement', 'Amal Kumar', PH + 'red_sandstone_pavement'], ['Worn Rock Natural 01', 'Rob Tuytel, Dimitrios Savva', PH + 'worn_rock_natural_01'],
-  ['Rocky Trail', 'Amal Kumar', PH + 'rocky_trail'], ['Quarry Wall 02', 'Dimitrios Savva', PH + 'quarry_wall_02'], ['Rough Wood, on the sledge in the Quarry', 'Rob Tuytel', PH + 'rough_wood'],
+  ['Rocky Trail', 'Amal Kumar', PH + 'rocky_trail'], ['Quarry Wall 02', 'Dimitrios Savva', PH + 'quarry_wall_02'], ['Rough Wood', 'Rob Tuytel', PH + 'rough_wood'],
 ]
 const SKY: [string, string, string][] = [['Kloofendal 48d Partly Cloudy, pure sky', 'Greg Zaal, Jarod Guest', PH + 'kloofendal_48d_partly_cloudy_puresky'], ['Qwantani Late Afternoon, pure sky', 'Greg Zaal, Jarod Guest', PH + 'qwantani_late_afternoon_puresky'], ['Qwantani Moon Noon, pure sky', 'Greg Zaal, Jarod Guest', PH + 'qwantani_moon_noon_puresky']]
 /** Boulders, cliffs and plants, as made lighter and set out by scripts/world/scatter.mjs. All CC0. */
@@ -33,8 +35,8 @@ const List = ({ rows }: { rows: [string, string, string][] }) => <ul className="
 /** Whose scans the walls, pillars and ceilings are carved from (scripts/world/carving.mjs), and where. The workshop's own have no page to link to. */
 const CARVED = Object.values(CARVING as Record<string, { title: string; author: string; license: string; url?: string; rooms: string[] }>).map((q) => ({ ...q, license: q.license as Piece['license'], rooms: ZONES.filter((z) => q.rooms.includes(z.id)).map((z) => z.id) }))
 const A = ({ to, children }: { to: string; children: string }) => <a href={to} lang="en" dir="ltr">{children}</a>
-/** The faces the scripts of India are set in: name, maker, address. */
-const FACES: [string, string, string][] = [['Tiro Devanagari Hindi', 'Tiro Typeworks', 'Tiro+Devanagari+Hindi'], ['Tiro Bangla', 'Tiro Typeworks', 'Tiro+Bangla'], ['Mukta', 'Ek Type', 'Mukta'], ['Hind Siliguri', 'Indian Type Foundry', 'Hind+Siliguri']]
+/** Those of the languages one can choose. */
+const FACES = TYPEFACES.filter((f) => f.for.some(isLang))
 
 export default async function CreditsPage({ searchParams }: Props) {
   const s = await spoken(searchParams), { w } = s, p = w.part(pages), pieces = onView((await publishedContent()).pieces), world = pieces.filter((q) => q.license !== 'Workshop'), own = pieces.filter((q) => q.license === 'Workshop')
@@ -58,7 +60,7 @@ export default async function CreditsPage({ searchParams }: Props) {
         <section aria-labelledby="c7"><h2 id="c7">{p('credits.games')}</h2><p>{rich(p('credits.games.text'), { earth: <A to="https://www.naturalearthdata.com">Natural Earth</A>, data: <A to="https://www.wikidata.org">Wikidata</A> })}</p></section>
         <section aria-labelledby="c6"><h2 id="c6">{p('credits.type')}</h2>
           <p>{rich(p('credits.type.latin'), { cormorant: <A to="https://fonts.google.com/specimen/Cormorant+Garamond">Cormorant Garamond</A>, inter: <A to="https://fonts.google.com/specimen/Inter">Inter</A>, marcellus: <A to="https://fonts.google.com/specimen/Marcellus">Marcellus</A> })} {p('credits.type.india')}</p>
-          <ul className="pg-credits" lang="en" dir="ltr">{FACES.map(([name, by, at]) => <li key={name}><a href={`https://fonts.google.com/specimen/${at}`}>{name}</a><span>{by}</span><span>SIL OFL</span></li>)}</ul>
+          <ul className="pg-credits" lang="en" dir="ltr">{FACES.map(({ name, by, href }) => <li key={name}><a href={href}>{name}</a><span>{by}</span><span>SIL OFL</span></li>)}</ul>
           <p>{rich(p('credits.type.code'), { three: <A to="https://threejs.org">three.js</A>, mesh: <A to="https://meshoptimizer.org">meshoptimizer</A> })}</p></section>
         <section aria-labelledby="c9"><h2 id="c9">{p('credits.making')}</h2><p>{rich(p('credits.making.text'), { gems: <A to="https://www.gia.edu/gems-gemology/fall-2019-era-of-the-taj-mahal-and-mughals">Gems & Gemology</A>, stone: <A to="https://artsandculture.google.com/story/HgUhBzMmLJ-aKQ">Stone Crafts of Agra</A>, core: <A to="https://www.core77.com/posts/25995/Ancient-Crafts-The-Stone-Inlays-of-the-Taj-Mahal">Core77</A>, agra: <A to="https://agramarblecrafts.com/how-marble-inlay-products-are-made-marble-inlay-technique/">Agra Marble Crafts</A>, outlook: <A to="https://www.outlooktraveller.com/explore/culture/parchin-kari-mughals-gem-studded-legacy-in-agra">Outlook Traveller</A>, cup: <a href="https://collections.vam.ac.uk/item/O94134/">{p('credits.making.cup')}</a> })}</p></section>
         <section aria-labelledby="c8"><h2 id="c8">{w.t('more.sound')}</h2><p>{rich(p('credits.sound.text'), { eleven: <A to="https://elevenlabs.io">ElevenLabs</A> })}</p></section>

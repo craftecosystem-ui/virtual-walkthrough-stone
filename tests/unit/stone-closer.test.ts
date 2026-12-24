@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PerspectiveCamera, Vector3 } from 'three'
-import { about, bar, NEAREST, offset, perCentimetre, slid, within, written, type Part } from '../../src/stone/closer/scale'
+import { ENGLISH, tongue } from '../../src/stone/i18n/core'
+import { about, bar, NEAREST, offset, perCentimetre, slid, inUnits, within, type Part } from '../../src/stone/closer/scale'
 
 const W = 1200, H = 800, near = (a: number, b: number, d = 1e-6) => assert.ok(Math.abs(a - b) < d, `${a} is not ${b}`)
 test('going nearer keeps still what is under the pointer', () => {
@@ -19,5 +20,5 @@ test('the measure agrees with the camera itself', () => {
 test('no true size, no measure', () => { assert.equal(perCentimetre({ fov: 60, tall: H, z: 3, depth: 2, height: 1.7 }), null); assert.equal(perCentimetre({ fov: 60, tall: H, z: 3, depth: 2, height: 1.7, real: 0 }), null) })
 test('the bar is a round length that fits', () => {
   assert.deepEqual(bar(30, 160), { cm: 5, px: 150 }); assert.deepEqual(bar(300, 160), { cm: 0.5, px: 150 }); assert.equal(bar(1e6, 160), null)
-  assert.equal(written(0.5, 'en-IN'), '5 mm'); assert.equal(written(5, 'en-IN'), '5 cm'); assert.equal(written(100, 'en-IN'), '1 m'); assert.match(written(5, 'hi-IN'), /5/)
+  const w = tongue('en', ENGLISH), said = (cm: number) => w.length(...inUnits(cm)); assert.deepEqual([0.5, 5, 100].map(said), ['5 mm', '5 cm', '1 m'])
 })
