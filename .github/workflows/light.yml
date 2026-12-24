@@ -25,6 +25,9 @@ concurrency:
   group: light-${{ github.ref }}
   cancel-in-progress: true
 
+# laying the whole stone takes more than the 4 GB node allows itself
+env: { NODE_OPTIONS: '--max-old-space-size=11000' }
+
 jobs:
   # the light by the corners of the stone, all rooms at once: what shines from one room into the next. Only with "whole" or "corners"; else the committed one serves
   # the sheets of carving that the stone is raised by: drawn once, for every machine lays the same stone
