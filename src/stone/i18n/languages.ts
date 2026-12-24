@@ -25,7 +25,7 @@ export const LANGUAGES = [
   { id: 'sat', name: 'Santali', native: 'ᱥᱟᱱᱛᱟᱲᱤ', tag: 'sat-Olck-IN', script: 'Olck', digits: 'olck', dir: 'ltr', draft: true, shown: false },
   { id: 'sd', name: 'Sindhi', native: 'سنڌي', tag: 'sd-Arab-IN', script: 'Arab', digits: 'latn', dir: 'rtl', draft: true, shown: false },
   { id: 'ta', name: 'Tamil', native: 'தமிழ்', tag: 'ta-IN', script: 'Taml', digits: 'latn', dir: 'ltr', draft: true, shown: false },
-  { id: 'te', name: 'Telugu', native: 'తెలుగు', tag: 'te-IN', script: 'Telu', digits: 'latn', dir: 'ltr', draft: true, shown: false },
+  { id: 'te', name: 'Telugu', native: 'తెలుగు', tag: 'te-IN', script: 'Telu', digits: 'latn', dir: 'ltr', draft: true, shown: true },
   { id: 'ur', name: 'Urdu', native: 'اردو', tag: 'ur-IN', script: 'Arab', digits: 'latn', dir: 'rtl', draft: true, shown: false },
 ] as const satisfies readonly Language[]
 export interface Language { id: string; /** in English */ name: string; /** in itself */ native: string; /** for lang attributes, dates and voices */ tag: string; script: string; digits: string; dir: 'ltr' | 'rtl'; draft: boolean; shown: boolean }
