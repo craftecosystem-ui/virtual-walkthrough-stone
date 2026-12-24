@@ -25,7 +25,8 @@ concurrency:
   cancel-in-progress: true
 
 # laying the whole stone takes more than the 4 GB node allows itself
-env: { NODE_OPTIONS: '--max-old-space-size=11000' }
+# BASH_ENV: a question GitHub refuses is asked again in every step, never taken for an answer (scripts/world/again.sh)
+env: { NODE_OPTIONS: '--max-old-space-size=11000', BASH_ENV: scripts/world/again.sh }
 
 jobs:
   # the light by the corners of the stone, all rooms at once: what shines from one room into the next. Only with "whole" or "corners"; else the committed one serves
@@ -762,11 +763,11 @@ jobs:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { name: bare, path: public/world }
       - run: npx tsx scripts/look/sees.mjs --table looks public/world && mkdir sight && cp public/world/sight.bin public/world/manifest.json sight/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: sight, path: sight, retention-days: 14 }
       # what is fetched, and how long anybody waits, by this table; the bare stone weighs nothing like the finished rooms
       - if: ${{ always() && contains(github.ref_name, 'again') }}
         run: npx tsx scripts/world/budget.mjs --says; for k in low medium high; do npx tsx scripts/look/lead.mjs $k 10,25,50; done
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: sight, path: sight, retention-days: 14 }
 
   # the table put to the proof, from places drawn by lot, most of them others than its own
   proof:
@@ -807,7 +808,10 @@ jobs:
       - run: npm ci && mkdir -p out
       - if: matrix.tree == 'now'
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && cp -R ../baked/. public/world/ && npx tsx scripts/look/chip.mjs out/chip-${{ matrix.tier }}.json ${{ matrix.tier }}
+        run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && cp -R ../baked/. public/world/ && { [ ! -s .github/light-sight ] || { gh run download "$(cat .github/light-sight)" -n sight -D ../sight && cp ../sight/* public/world/; }; } && npx tsx scripts/look/chip.mjs out/chip-${{ matrix.tier }}.json ${{ matrix.tier }}
+      # what has left the chip is back before it is seen, at a run and at a walk, and no picture falters over it
+      - if: matrix.tree == 'now' && !cancelled()
+        run: bad=0; npx tsx scripts/look/fro.mjs out/fro-run-${{ matrix.tier }}.json ${{ matrix.tier }} || bad=1; npx tsx scripts/look/fro.mjs out/fro-walk-${{ matrix.tier }}.json ${{ matrix.tier }} hall-stepwell,ring-marble,cleft-hall 1.6 || bad=1; exit $bad
       - if: matrix.tree == 'live'
         run: git worktree add ../live origin/main && ln -s "$PWD/node_modules" ../live/node_modules && cp scripts/look/chip*.mjs scripts/look/browser.mjs ../live/scripts/look/ && cd ../live && npx tsx scripts/look/chip.mjs "$GITHUB_WORKSPACE/out/chip-${{ matrix.tier }}-live.json" ${{ matrix.tier }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -829,8 +833,10 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci && mkdir -p out
       - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
-        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && cp -R ../baked/. public/world/
-      - run: npx tsx scripts/look/full.mjs out/full-${{ matrix.tier }}.json ${{ matrix.tier }} 25
+        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && cp -R ../baked/. public/world/ && { [ -n "$BAKED" ] || [ ! -s .github/light-sight ] || { gh run download "$(cat .github/light-sight)" -n sight -D ../sight && cp ../sight/* public/world/; }; }
+      - run: npx tsx scripts/look/full.mjs out/anew-${{ matrix.tier }}.json ${{ matrix.tier }} 25 60 anew
+      - if: always()
+        run: npx tsx scripts/look/full.mjs out/full-${{ matrix.tier }}.json ${{ matrix.tier }} 25
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'filled-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 7 }

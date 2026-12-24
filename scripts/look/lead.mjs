@@ -14,7 +14,7 @@ import { lists, PUBLIC, sum, table, weight } from '../world/fetched.mjs'
 /** Where the works stand: one is drawn, and waited for, within DUE of the eye (engine.bare). */
 const stand = new Map(); for (const p of PIECES) { const s = P.SLOT_BY_ID[p.slot], f = p.model + '.far.glb'; if (s) stand.set(f, [...(stand.get(f) ?? []), [s.x, s.z]]) }
 /** Reached by stairs alone, which the plan's doors do not know; what stands there is seen from the Court and is here before the doors open. */
-const UP = ['upper', 'rim'], RUN = 5.9, STEP = 0.05, turn = () => new Promise((r) => setImmediate(r))
+const UP = ['upper', 'rim'], RUN = 5.9, STEP = Number(process.env.LEAD_STEP ?? 0.05), turn = () => new Promise((r) => setImmediate(r))
 /** The shortest way over the thresholds, as the crow flies between them: never longer than the real one. */
 function ways(from = 'cleft') {
   const L = P.LAYOUT, zone = new Map(L.rooms.map((r) => [r.id, r.zone])), D = L.doors.map((d) => ({ p: d.p, a: d.a, b: d.b })), start = P.ZONES.find((z) => z.id === from).arrive, best = new Map(), open = [{ at: [start[0], start[1]], room: L.rooms.find((r) => r.zone === from).id, len: 0, way: [] }], seen = new Set()

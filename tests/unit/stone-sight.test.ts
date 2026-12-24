@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import fs from 'node:fs'
-import { Sight, sightOf, stoneName } from '../../src/stone/engine/sight.ts'
+import { Sight, sightFor, sightOf, stoneName } from '../../src/stone/engine/sight.ts'
+import { awaited, OUTSET, shown } from '../../src/stone/engine/ahead.ts'
+import { SEES, ZONES, type ZoneId } from '../../src/stone/world/plan.ts'
 
 test('what shows from a few steps beside counts too, and a place nobody looked from is not known', () => {
   const head = Buffer.from(JSON.stringify({ stone: 'x', rooms: ['a', 'b', 'c'], cells: 4 })), n = 4 + head.length, b = Buffer.alloc(n + 56); b.writeUInt32LE(head.length); head.copy(b, 4)
@@ -16,4 +18,16 @@ test('the table of what is seen from where was worked out for the stone that is 
   const man = JSON.parse(fs.readFileSync('public/world/manifest.json', 'utf8')) as { stone?: Record<string, string>; chunks: Record<string, { file: string; patches?: unknown }> }, file = 'public/world/sight.bin'
   if (!fs.existsSync(file)) return assert.ok(!Object.values(man.chunks).some((c) => c.patches), 'the stone lies there in patches, and no table with it: scripts/look/sees.mjs')
   const b = fs.readFileSync(file); assert.equal((await sightOf(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer)).stone, stoneName(man), 'the stone has changed since: scripts/look/sees.mjs')
+})
+
+test('a table that is missing, late, broken or of other stone keeps nobody waiting: the museum opens on the first room and its neighbours', async () => {
+  const man = { sight: true, stone: { a: '1' } }, table = async (stone: string) => { const h = Buffer.from(JSON.stringify({ stone, rooms: ['cleft', 'court'], cells: 1 })), b = Buffer.alloc(4 + h.length + 14); b.writeUInt32LE(h.length); h.copy(b, 4); b.writeUInt32LE(3, 4 + h.length + 6); return new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer() }
+  const good = await table(stoneName(man)), none: [string, () => Promise<Response>][] = [['not there', async () => new Response('', { status: 404 })], ['no line', () => Promise.reject(new Error('offline'))], ['cut short', async () => new Response(good.slice(0, good.byteLength >> 1))], ['not a table', async () => new Response('<html>')], ['of other stone', async () => new Response(await table('b 2'))]]
+  const warn = console.warn; console.warn = () => {}
+  for (const [what, bring] of none) assert.equal(await sightFor(man, bring, 2000, () => assert.fail(what)), undefined, what)
+  console.warn = warn; assert.ok(await sightFor(man, async () => new Response(good), 2000, () => assert.fail('in time')))
+  let came: (s: Sight) => void; const after = new Promise<Sight>((k) => (came = k)), t = performance.now(), first = await sightFor(man, () => new Promise((k) => setTimeout(() => k(new Response(good)), 300)), 50, (s) => came(s))
+  assert.equal(first, undefined); assert.ok(performance.now() - t < 280, 'it was waited for'); assert.equal((await after).stone, stoneName(man))
+  for (const z of ZONES) { const w = awaited(undefined, z.arrive[0], z.arrive[1], z.id, SEES); assert.ok(w.includes(z.id)); assert.ok(w.length < ZONES.length, `${z.id} waits for every room`) }
+  const cleft = ZONES.find((z) => z.id === 'cleft')!; assert.deepEqual(shown(undefined, cleft, OUTSET, SEES), SEES.cleft); assert.deepEqual(awaited(undefined, cleft.arrive[0], cleft.arrive[1], 'cleft' as ZoneId, SEES), SEES.cleft); assert.ok(SEES.cleft.length <= 6)
 })
