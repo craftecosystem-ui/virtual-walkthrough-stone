@@ -99,7 +99,7 @@ function bay(c, f, x, w, kind, k) {
   const [h0, v0, h1, v1] = hole
   if (kind === 4) return f.sweep([[h0, 0], [h0, v1], [h1, v1], [h1, 0]], worn([[0.004, -0.06], [0, 0.02], [0.02, 0.05], [0.05, 0.03], [0.17, 0.03], [0.185, 0.07], [0.22, 0.07], [0.235, -0.02]], 0.012), { cut: { band: 'leaves', from: 0.055, to: 0.165, shift: k } }) // the way out to the quarry
   if (kind === 0 || kind === 2) { // a horseshoe niche: the wheel in its house, or one of the two stories
-    const arch = shoe(x, 2.95, r, 26, 0.5), path = [[arch[0][0], v0], ...arch, [arch.at(-1)[0], v0]]; f.spandrel(path, h0, h1, v1, { d: 0, rows: 2 }); f.sweep(path, worn([[0, -0.3], [0, 0.02], [0.03, 0.06], [0.08, 0.06], [0.1, 0.03]], 0.012), { step: 0.7 })
+    const arch = shoe(x, 2.95, r, 26, 0.5), path = [[arch[0][0], v0], ...arch, [arch.at(-1)[0], v0]]; f.spandrel(path, h0, h1, v1, { d: 0, rows: 2 }); f.sweep(path, worn([[0, -0.3], [0, 0.02], [0.03, 0.06], [0.08, 0.06], [0.1, 0.015]], 0.012), { step: 0.7 })
     f.sweep(arch, worn([[0.1, 0.02], [0.13, 0.03], [0.27, 0.03], [0.29, 0.09], [0.35, 0.09], [0.37, -0.02]], 0.012), { step: 0.7, caps: true, cut: { band: 'leaves', from: 0.135, to: 0.265, shift: k } }); const B = new Face(c, f.S, { marks: 0 }); B.field(h0, v0 - 0.02, h1, v1 + 0.02, { d: -0.29 })
     if (kind === 0) B.field(x - 0.93, v0 + 0.55, x + 0.93, v0 + 0.55 + 1.74, { d: -0.27, step: 0.075, cut: { sheet: 26, deep: 1.2 } }); else B.field(x - 1.1, v0, x + 1.1, v0 + 3.13, { d: -0.235, step: 0.055, cut: { sheet: (k >> 2) % 2 ? 29 : 31, u0: 0.004, u1: 0.996, v0: 0.004, v1: 0.996, deep: 1 } })
     f.sweep([[h0 - 0.12, v0], [h1 + 0.12, v0]], worn([[-0.24, -0.02], [-0.2, 0.05], [-0.08, 0.12], [-0.02, 0.12], [0, 0.1], [0, -0.3]], 0.014))
@@ -129,13 +129,13 @@ function gallery(c) {
 /* ------------------------------------------------------------------ the vault and its ribs */
 /** The barrel of the roof, cut to look as if it were built of bent timber, as at Karla: ribs as deep as a forearm, close together, the rock between them a good span further back and dark. */
 function vault(c) {
-  const S = (a, b, d) => { const t = b / R; return [a, N.spring + (R - d) * Math.cos(t), (R - d) * Math.sin(t)] }, f = new Face(c, S, { marks: 0 }), end = R * Math.asin(IN / R) + 0.03, n = Math.round((X1 - X0) / (PITCH / 6)), p = (X1 - X0) / n, BACK = -0.1
+  const S = (a, b, d) => { const t = b / R; return [a, N.spring + (R - d) * Math.cos(t), (R - d) * Math.sin(t)] }, f = new Face(c, S, { marks: 0 }), wood = new Face(c, S, { marks: 1.25 }) /* the ribs: a darker, warmer bed of stone, after the teak at Karla */, end = R * Math.asin(IN / R) + 0.03, n = Math.round((X1 - X0) / (PITCH / 6)), p = (X1 - X0) / n, BACK = -0.1
   f.field(X0, -end, X1, end, { d: BACK, n: [30, 26] })
   for (const x of [X0, X1]) f.sweep(x === X0 ? [[x, end], [x, -end]] : [[x, -end], [x, end]], worn([[0, 0.02], [0, BACK - 0.01]], 0.002), { step: 1 }) // the ends of the deeper part
   for (let k = 0; k <= n; k++) { // each a little its own width and a little out of line, the foot squared where it meets the wall
-    const x = Math.min(X1 - 0.09, Math.max(X0 + 0.09, X0 + k * p)), w = 0.068 + 0.012 * (hash(k) - 0.5), d = 0.31 + 0.02 * hash(k + 9), l = []; for (let j = 0; j <= 20; j++) l.push([x + 0.01 * Math.sin(j * 1.6 + k * 2.1), -end - 0.35 + ((2 * end + 0.7) * j) / 20]); f.sweep(l, worn([[-w - 0.014, BACK - 0.02], [-w, d], [w, d], [w + 0.014, BACK - 0.02]], 0.016), { step: 9, caps: true })
+    const x = Math.min(X1 - 0.09, Math.max(X0 + 0.09, X0 + k * p)), w = 0.068 + 0.012 * (hash(k) - 0.5), d = 0.31 + 0.02 * hash(k + 9), l = []; for (let j = 0; j <= 20; j++) l.push([x + 0.01 * Math.sin(j * 1.6 + k * 2.1), -end - 0.35 + ((2 * end + 0.7) * j) / 20]); wood.sweep(l, worn([[-w - 0.014, BACK - 0.02], [-w, d], [w, d], [w + 0.014, BACK - 0.02]], 0.016), { step: 9, caps: true })
   }
-  for (const b of [-0.84, 0.84]) f.sweep([[X0, b * end], [X1, b * end]], worn([[-0.07, BACK - 0.01], [-0.07, 0.2], [0.07, 0.2], [0.07, BACK - 0.01]], 0.014), { step: 60 }) // one beam on either side runs along behind the ribs and ties them
+  for (const b of [-0.84, 0.84]) wood.sweep([[X0, b * end], [X1, b * end]], worn([[-0.07, BACK - 0.01], [-0.07, 0.2], [0.07, 0.2], [0.07, BACK - 0.01]], 0.014), { step: 60 }) // one beam on either side runs along behind the ribs and ties them
 }
 
 /* ------------------------------------------------------------------ the wall one comes in by: the door, a story in stone on either side, the great window */
