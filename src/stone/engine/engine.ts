@@ -597,8 +597,8 @@ export class Engine {
   /** The great fall: two torn sheets from the lip to the ledge and from its edge into the basin; what runs over from there, down the corner of the well; and the spray and mist they raise. */
   private fall() {
     const F = P.FALL, zc = P.WELL.zc, g = 9.8, rnd = (k: number) => { const x = Math.sin(k * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x) }
-    /** Along the water's way: z, height, seconds since it set out, metres above the stone it will strike (9 where it runs along stone). */
-    type Way = [number, number, number, number][]
+    /** Along the water's way: z, height, seconds since it set out, metres above the stone it will strike (9 where it runs along stone), and half its width where the way itself says it. */
+    type Way = [number, number, number, number, number?][]
     const road = () => {
       const path: Way = [], add = (z: number, y: number, up = 9) => { const l = path[path.length - 1]; let t = 0; if (l) { const ds = Math.hypot(z - l[0], y - l[1]), v = Math.max(2.2, Math.sqrt(Math.max(0, 2 * g * (l[1] - y)) + 5)); t = l[2] + ds / Math.min(24, v) } path.push([z, y, t, up]) }
       return { path, add, arc: (z: number, y: number, to: number, vz: number, n: number) => { const end = (Math.sqrt(0.36 + 2 * g * (y - to)) - 0.6) / g; for (let k = 1; k <= n; k++) { const t = (end * k) / n, h = y - 0.6 * t - (g * t * t) / 2; add(z + vz * t, h, Math.max(0, h - to)) } } }
@@ -609,19 +609,25 @@ export class Engine {
       arc(ez + 0.12, ey + 0.1, F.ledgeY + 0.05, 0.55, 22); const z = F.z + F.ledge + 0.2; add(z - 0.12, F.ledgeY + 0.12); arc(z, F.ledgeY + 0.05, -0.08, 0.3 + 0.12 * Math.sin(x * 1.7) + 0.1 * Math.sin(x * 4.3 + 1), 16)
       return path
     }
+    /** Where it leaves each tier: the landings fill the corners of the star, so it runs on over the stone and falls from the landing's own edge, between the two stairs that go down there. The lowest corner is open. z, and half the width that is free. */
+    const noses = Array.from({ length: P.WELL.tiers }, (_, t): [number, number] => { const c = P.CROSSINGS.find((q) => q.tier === t && q.face === 0)!.top, open = t === P.WELL.tiers - 1; return open ? [zc - P.WELL.pit + t * P.WELL.inset, 0.9] : [c[3]![1], c[2]![0]] })
     /** From the basin over the terrace into the corner of the well that points to it, and there from step to step. */
     const stream = (x: number) => {
-      const { path, add, arc } = road(), side = Math.abs(x) * 0.65; add(FALL_FOOT + 0.1, -0.05); add(zc - P.WELL.pit - 0.4, 0.03)
-      for (let t = 0; t < P.WELL.tiers; t++) { const z = zc - P.WELL.pit + t * P.WELL.inset + side; add(z, -t * 3 + 0.05); arc(z + 0.05, -t * 3, t === P.WELL.tiers - 1 ? F.foot : -(t + 1) * 3 + 0.02, 0.45, 8) }
-      return path
+      const { path, add, arc } = road(), wide: number[] = [], as = (h: number) => { while (wide.length < path.length) wide.push(h) }
+      add(FALL_FOOT + 0.1, -0.05); as(1.3); add(zc - P.WELL.pit - 0.4, 0.03); as(1)
+      noses.forEach(([z0, h], t) => {
+        const last = t === P.WELL.tiers - 1, z = z0 + (Math.abs(x) / 1.3) * h; add(z - (last ? 0.4 : 1.1), -t * 3 + 0.05); as(last ? 1 : Math.max(0.5, h * 1.3)); add(z, -t * 3 + 0.05); as(h)
+        arc(z + 0.1, -t * 3, last ? F.foot : -(t + 1) * 3 + 0.02, last ? 0.45 : 0.8, 8); as(h * 1.1); if (!last) { add(z + 1.5, -(t + 1) * 3 + 0.05); as(Math.min(0.8, h * 1.9)) }
+      })
+      return path.map(([a, b, c, d], k): Way[number] => [a, b, c, d, wide[k]!])
     }
     const blend = { transparent: true, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, depthWrite: false, side: THREE.DoubleSide } as const
     /** `foot`: where the first long drop ends. What falls on from there (`edge`) counts on from 1 to 2. */
     const sheet = (wayAt: (x: number) => Way, much: (x: number) => number, X: number, half: number, top: number, foot: number, edge: boolean) => {
       const great = half > 3, nx = great ? 48 : 8, pos: number[] = [], nor: number[] = [], af: number[] = [], au: number[] = [], idx: number[] = [], n = wayAt(X).length
       for (let layer = 0; layer < 2; layer++) { const st = pos.length / 3; for (let i = 0; i <= nx; i++) { const u = i / nx - 0.5, path = wayAt(X + u * half * 2)
-        path.forEach(([pz, py, pt, up], j) => { const a = path[Math.max(0, j - 1)], b = path[Math.min(n - 1, j + 1)], dz = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dz, dy) || 1, br = Math.min(1, Math.max(0, (top - py) / Math.max(4, top - foot))), low = edge && py < foot + 0.2 && j > 8 ? Math.min(1, Math.max(0, (foot - py) / foot)) : 0, w = half * 2 * (great ? 1 + 0.65 * br - 0.35 * low : half < 1 ? 0.55 + 1.35 * br : 1 - 0.35 * Math.sqrt(br)), x = X + u * w
-          pos.push(x, py + (dz / l) * 0.14 * layer, pz + (-dy / l) * (great ? 0.3 - 0.12 * low : 0.12) * layer + (great ? 0.2 : 0.05) * Math.sin(u * 9 + 1) * br * (1 - low)); nor.push(0, dz / l, -dy / l); af.push(u * w, pt, br + low, layer); au.push(up, much(x)) }) }
+        path.forEach(([pz, py, pt, up, own], j) => { const a = path[Math.max(0, j - 1)], b = path[Math.min(n - 1, j + 1)], dz = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dz, dy) || 1, br = Math.min(1, Math.max(0, (top - py) / Math.max(4, top - foot))), low = edge && py < foot + 0.2 && j > 8 ? Math.min(1, Math.max(0, (foot - py) / foot)) : 0, w = own !== undefined ? own * 2 : half * 2 * (great ? 1 + 0.65 * br - 0.35 * low : half < 1 ? 0.55 + 1.35 * br : 1 - 0.35 * Math.sqrt(br)), x = X + u * w
+          pos.push(x, py + (dz / l) * 0.14 * layer, pz + (-dy / l) * (great ? 0.3 - 0.12 * low : 0.12) * layer + (great ? 0.2 : 0.05) * Math.sin(u * 9 + 1) * br * (1 - low)); nor.push(0, dz / l, -dy / l); af.push(own !== undefined ? u * half * 2 : u * w, pt, br + low, layer); au.push(up, much(x)) }) }
         for (let i = 0; i < nx; i++) for (let j = 0; j < n - 1; j++) { const a = st + i * n + j; idx.push(a, a + 1, a + n, a + n, a + 1, a + n + 1) } }
       const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); G.setAttribute('aF', new THREE.Float32BufferAttribute(af, 4)); G.setAttribute('aUp', new THREE.Float32BufferAttribute(au, 2)); G.setIndex(idx)
       const m = new THREE.Mesh(G, raw(S.FALL_VS, S.FALL_FS, { ...this.u, uHalf: { value: half } }, blend)); m.frustumCulled = false; m.renderOrder = 10; m.name = 'fall'; m.onBeforeRender = (gl, _, cam) => this.wet.spray(gl, cam); this.scene.add(m)
@@ -642,7 +648,7 @@ export class Engine {
       if (k < line) { const u = ((k + rnd(k * 2.9)) / line) * 2 - 1, x = Math.sign(u) * (1.4 + Math.abs(u) * 6.6); return [[x, -0.08, FALL_FOOT - 0.25 + 0.5 * rnd(k * 3.1), 0.45 + 1.15 * rnd(k * 4.7) ** 2], by] }
       k -= line; if (k < BREAKERS.length * stones) { const [x, z, r] = BREAKERS[k % BREAKERS.length], a = (rnd(k * 9.7) - 0.5) * 2.4; return [[x + Math.sin(a) * r, r * 0.45, z + Math.cos(a) * r * 0.6, 0.8 + 1.3 * rnd(k * 4.7)], [by[0], by[1], by[2], Math.sin(a) * 0.9]] }
       k -= BREAKERS.length * stones; if (k < shelf) return [[(rnd(k * 2.7) - 0.5) * F.half * 2.4, F.ledgeY, F.z + 1.7 + 1.2 * rnd(k * 3.3), 0.7 + 1.1 * rnd(k * 4.7)], by]
-      k -= shelf; const t = k % P.WELL.tiers; return [[(rnd(k * 2.3) - 0.5) * 1.3, t === P.WELL.tiers - 1 ? F.foot : -(t + 1) * 3, zc - P.WELL.pit + t * P.WELL.inset + 0.7, 0.3 + 0.3 * rnd(k * 4.7)], by]
+      k -= shelf; const t = k % P.WELL.tiers; return [[(rnd(k * 2.3) - 0.5) * 1.4 * noses[t]![1], t === P.WELL.tiers - 1 ? F.foot : -(t + 1) * 3, noses[t]![0] + 0.7, 0.3 + 0.3 * rnd(k * 4.7)], by]
     })
     // mist: low over the basin and out over the terrace, a little on the ledge, where the stream meets the pool, and where strands brush the cliff on the way down
     const n = this.tier === 'low' ? 44 : this.tier === 'medium' ? 100 : 170, small = this.tier === 'low' ? 0 : 14
