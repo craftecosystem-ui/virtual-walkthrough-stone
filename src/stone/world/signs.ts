@@ -10,7 +10,7 @@ export const PLATE = 0.45
 /** The board itself, metres: width, height, how deep the field with the letters lies, and the foot of one that stands on the floor, from its middle. */
 export const BOARD = { w: 2 * PLATE, h: 0.28, sunk: 0.008, foot: -1.6 }
 /** Held out past the pilasters of the carved rooms, further where a shrine stands behind it. */
-const PROUD = 0.34, OUT: Record<string, number> = { 'court-ring': 0.62, 'ring-nave': 0.5, 'ring-court': 0.38, 'cleft-ring': 0.22, 'court-sanctum': 0.06, 'sanctum-court': 0.24, 'tower.foot': 0.24, 'quarry-nave': 0.62, 'ante-colossus': 0.55, 'ledge.head': 0.6 }
+const PROUD = 0.34, OUT: Record<string, number> = { 'court-ring': 0.62, 'ring-nave': 0.5, 'ring-court': 0.38, 'cleft-ring': 0.22, 'court-sanctum': 0.06, 'sanctum-court': 0.24, 'tower.foot': 0.24, 'ante-colossus': 0.55 }
 /** Where a room ends in the open air. */
 const OPEN = new Set(['tower.head', 'rim-up.head', 'rim-down.head'])
 const RAISE = 1.6, BESIDE = 0.35
@@ -18,10 +18,12 @@ const ROOM = new Map(LAYOUT.rooms.map((r) => [r.id, { ...r, out: outline(r.shape
 /** Beside a way out of a room: from inside it, `u` leads through the door. The right hand first, then the left. */
 function beside(room: string, [x, z]: Pt, [u, v]: Pt, w: number, floor: number): Omit<Bare, 'id' | 'to'> | null {
   const r = ROOM.get(room)!, doors = MUSEUM.spaces.filter((s) => s.kind === 'door')
-  for (const side of [1, -1]) for (const more of [0, 0.4, 0.8, 1.4]) {
+  for (const free of [true, false]) for (const side of [1, -1]) for (const more of [0, 0.4, 0.8, 1.4]) {
     const d = side * (w / 2 + BESIDE + PLATE + more), a: Pt = [x - v * d, z + u * d]; let t = -3.2; while (t < 4 && !r.out.holds(a[0] + u * t, a[1] + v * t, 0.02)) t += 0.1
     if (t >= 4) continue; while (t < 6 && r.out.holds(a[0] + u * t, a[1] + v * t, 0.02)) t += 0.02
     const X = a[0] + u * t, Z = a[1] + v * t
+    // not into a corner, where the next wall comes forward and swallows half of it
+    if (free && t < 6 && ![-1, 0, 1].every((k) => r.out.holds(X - v * k * (PLATE + 0.05) - u * 0.7, Z + u * k * (PLATE + 0.05) - v * 0.7, 0.02))) continue
     // not behind a stand, nor over another opening
     if (SLOTS.some((s) => Math.abs(s.y - floor) < 2.5 && Math.hypot(s.x - X, s.z - Z) < s.r + 0.45)) continue
     if (t < 6 && ![-1, 0, 1].some((k) => doors.some((s) => s.out.holds(X - v * k * PLATE + u * 0.05, Z + u * k * PLATE + v * 0.05) && Math.abs(s.floors(X, Z)[0] - floor) < 2))) return { zone: r.zone, x: X, y: floor + RAISE, z: Z, yaw: (Math.atan2(-u, v) * 180) / Math.PI }

@@ -31,7 +31,8 @@ if (process.argv.includes('--terrain')) console.log(spots.slice(0, 40).join(' | 
 // a floor under every place one can walk: a look straight down that meets nothing, or only something far below, goes through a hole
 { const lost = {}; let n = 0
   for (const [zone, cs] of Object.entries(cells)) for (const [x, f, z] of cs) {
-    ray.origin.set(x + 0.013, f + P.EYE, z + 0.017); ray.direction.set(0, -1, 0); const h = bvh.raycastFirst(ray, THREE.DoubleSide), deep = h ? h.distance - P.EYE : Infinity
+    // at a brink one of five looks may pass the edge by a finger's breadth: only where most of them fall is the floor missing
+    const five = [[0.013, 0.017], [0.06, 0.01], [-0.06, 0.01], [0.01, 0.06], [0.01, -0.06]].map(([a, b]) => { ray.origin.set(x + a, f + P.EYE, z + b); ray.direction.set(0, -1, 0); const h = bvh.raycastFirst(ray, THREE.DoubleSide); return [h ? h.distance - P.EYE : Infinity, h] }).sort((a, b) => a[0] - b[0]), [deep, h] = five[2]
     if (deep > 0.35) { n++; (lost[zone] ??= []).push([x, f, z].map((v) => v.toFixed(1)).join(',') + (h ? ` ${deep.toFixed(1)} down to ${own[h.faceIndex][0]}` : ' nothing')) }
   }
   for (const [zone, all] of Object.entries(lost)) console.log(`no floor in ${zone}: ${all.length} of ${cells[zone].length} places, e.g.`, all.filter((_, i) => i % Math.ceil(all.length / 12) === 0).join(' | '))
