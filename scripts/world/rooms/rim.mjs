@@ -165,7 +165,7 @@ function rock(c, rag, mouths, holes) {
       const o = { turn: (0.012 + 0.09 * Math.max(0, hurt - 0.35)) * (hash(n * 3.9) - 0.5), gap: 0.007 + 0.012 * hash(n * 2.9), lean: 0.006 + 0.03 * Math.max(0, hurt - 0.3), whole: hurt < 0.5 }
       if (one < (hurt - 0.52) * 1.25) continue // gone
       if (one < (hurt - 0.18) * 0.9 && w > 0.8) { // cracked across, its halves apart
-        const t = 0.36 + 0.28 * hash(n * 4.7), g = 0.02 + 0.03 * hash(n * 6.3); put([x - w + (w * t) / 2, m[1]], w * t - g, d, n + 7000, mat, { ...o, lean: Math.max(0.018, o.lean), sunk: 0.003 + 0.009 * hash(n * 9.1), whole: false }); put([x - (w * (1 - t)) / 2, m[1] + 0.03 * (hash(n) - 0.5)], w * (1 - t) - g, d, n + 9000, mat, { ...o, lean: Math.max(0.018, o.lean), sunk: -0.002 + 0.012 * hash(n * 2.3), whole: false }); continue
+        const t = 0.36 + 0.28 * hash(n * 4.7), g = 0.02 + 0.03 * hash(n * 6.3); put([x - w + (w * t) / 2, m[1]], w * t - g, d, n + 7000, mat, { ...o, lean: Math.max(0.018, o.lean), sunk: 0.003 + 0.009 * hash(n * 9.1), whole: false }); put([x - (w * (1 - t)) / 2, m[1] + 0.03 * (hash(n) - 0.5)], w * (1 - t) - g, d, n + 9000, mat, { ...o, lean: Math.max(0.018, o.lean), sunk: 0.003 + 0.008 * hash(n * 2.3), whole: false }); continue
       }
       put(m, w, d, n, mat, { ...o, sunk: 0.006 + 0.008 * hash(n * 9.1) })
     }
@@ -175,7 +175,7 @@ function rock(c, rag, mouths, holes) {
   const nx = Math.round((T.x1 - T.x0 - 0.3) / 0.12), nz = Math.round((T.z1 - T.z0 - 0.3) / 0.12), X = (i) => T.x0 + 0.15 + ((T.x1 - T.x0 - 0.3) * i) / nx, Z = (j) => T.z0 + 0.15 + ((T.z1 - T.z0 - 0.3) * j) / nz
   const out = (x, z) => { const t = Math.max(0, Math.min(1, (Math.min(...holes.map(([a, b]) => Math.hypot(x - a, z - b))) - 2.72) / 0.5)); return t * t * (3 - 2 * t) } // round the mouth of a stair it runs out on the rock, or its edge would stand there as a step
   const bed = (x, z) => { let d = 9; for (const [m, a, b] of slabs) { const u = Math.abs(x - m[0]) - a, v = Math.abs(z - m[1]) - b; if (u < d && v < d) d = Math.max(u, v) } const s = (a, b, t) => { t = Math.max(0, Math.min(1, (t - a) / (b - a))); return t * t * (3 - 2 * t) }
-    const e = s(0.15, 0.8, edge([x, z])); return 0.02 + 0.026 * e - 0.026 * e * s(0.02, 0.4, d) + 0.03 * e * s(0.56, 0.78, noise(x * 0.55, z * 0.55, 45)) * (0.35 + 0.65 * s(0.42, 0.6, noise(x * 1.6, z * 1.6, 47))) + 0.007 * (noise(x * 3.7, z * 3.7, 46) - 0.5) }
+    const e = s(0.15, 0.8, edge([x, z])); return 0.018 + 0.02 * e - 0.024 * e * s(0.02, 0.4, d) + 0.038 * e * s(0.6, 0.76, noise(x * 0.55, z * 0.55, 45)) * (0.35 + 0.65 * s(0.42, 0.6, noise(x * 1.6, z * 1.6, 47))) + 0.007 * (noise(x * 3.7, z * 3.7, 46) - 0.5) }
   c.patch((_, __, i, j) => [X(i), y - 0.052 + out(X(i), Z(j)) * bed(X(i), Z(j)), Z(j)], nx, nz, land, { flip: true, thin: 0.004, skip: (i, j) => holes.some(([a, b]) => Math.hypot(X(i + 0.5) - a, Z(j + 0.5) - b) < 2.4) })
 }
 /**
