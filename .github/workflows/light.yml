@@ -41,6 +41,8 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: pip install --quiet numpy scipy pillow
+      # nothing is lit before the bake itself has lit a slab and a dome's crown rightly, and no sheet stands twice in the list
+      - run: npx tsx --conditions=react-server --test tests/unit/stone-across.test.ts tests/unit/stone-numbers.test.ts
       # drawn already by the run named in .github/light-sheets, if nothing they are drawn from has changed since; what is missing is drawn
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
