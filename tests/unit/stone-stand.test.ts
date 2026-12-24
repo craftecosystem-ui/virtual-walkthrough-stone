@@ -5,7 +5,7 @@ import { checkFit, dimsOf, footOf, obstacles, standUnder } from '../../src/stone
 import { FILM_STOPS, filmAt } from '../../src/stone/content/film'
 import { bundledContent } from '../../src/stone/content/seed'
 import { CARVED, stone } from './stone'
-import { groundY, MUSEUM, SLOT_BY_ID } from '../../src/stone/world/plan'
+import { groundY, MUSEUM, SLOT_BY_ID, SLOTS } from '../../src/stone/world/plan'
 import { bedOf } from '../../src/stone/world/beds'
 import { placesOf } from '../../src/stone/world/twins'
 import { rounds, standOf, wallBehind, type Foot } from '../../src/stone/world/stand'
@@ -52,6 +52,11 @@ test('no work and no stand stands in a wall, a pillar or a doorway, and none tou
     for (const o of all) if (o.s.id > s.id && !(bed && bed === bedOf(o.s.id)) && on.some((a) => o.on.some((b) => Math.abs(o.s.y - s.y) < 3 && Math.hypot(a.x - b.x, a.z - b.z) < (a.r + b.r) / 1.15))) bad.push(`${p.id} touches ${o.p.id}`)
   }
   assert.deepEqual(bad, [])
+})
+/** Stands let into a step of their room on purpose. Every other one keeps clear of all stone from its floor up. */
+const SUNK = { 'rim-2': 'the peacock on the Rim stands half on the moulded floor of the kiosk, 0.30 m high: a plain block goes through the steps, and its foot stands whole on that floor' }
+test('no stand is let into the stone but those named here with their reason', () => {
+  assert.deepEqual(SLOTS.filter((s) => s.sunk).map((s) => s.id), Object.keys(SUNK)); assert.deepEqual(placesOf(shown.find((p) => p.id === 'peacock')!, shown).filter((s) => s.sunk).map((s) => s.id), ['rim-2'])
 })
 test('the foot in dims.json carries every bundled work: nothing hangs over its stand', () => {
   for (const { p, s, st } of all) { const f = footOf(p); assert.ok(f, p.id); if (st.along > st.across + 0.01) assert.ok(Math.abs(f[0]) + f[2] < st.along && Math.abs(f[1]) + f[3] <= st.across + 0.02, `${p.id} in ${s.id}`) }
