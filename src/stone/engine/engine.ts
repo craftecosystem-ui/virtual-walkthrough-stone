@@ -19,7 +19,7 @@ import { Post } from './post'
 import { ahead, held, SIGHT, stands, works } from './ahead'
 import { LAMP, lampColour } from './lamps'
 import { Rooms } from './rooms'
-import { Sight } from './sight'
+import { type Sight, sightOf } from './sight'
 import { thinned, unpackSteps, type Steps } from './steps'
 import { Pixels } from './pixels'
 import { Carved, type Lit } from './carved'
@@ -46,7 +46,7 @@ const FIRST = P.SEES.cleft
 const OPEN: P.ZoneId[] = [...FIRST, 'stepwell']
 const stoneOf = (scene: THREE.Object3D) => { const g = (scene.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry, far = scene.getObjectByName('far') as THREE.Mesh | undefined; if (far) g.userData.far = far.geometry.index; return g }
 const roomOf = (z: Chunk['zone']) => (z === 'pillars' ? 'hall' : z.replace('+', '')) as P.ZoneId
-interface Manifest { chunks: Record<string, { file: string; /** the light of its corners, where the room has a map instead (scripts/world/corners.mjs) */ corners?: string; verts: number; indices: number; lo: number[]; hi: number[]; ext: number; /** how far off the coarser lists of faces are, in metres, and every block's place in the fine list and in each of those (none: 0, 0) */ far?: number[]; cells?: number[][] }>; /** rooms lit point by point */ rooms?: Record<string, Lit>; probes: Record<string, number[][]>; albedo: number[][] }
+interface Manifest { chunks: Record<string, { file: string; /** the light of its corners, where the room has a map instead (scripts/world/corners.mjs) */ corners?: string; verts: number; indices: number; lo: number[]; hi: number[]; ext: number; /** how far off the coarser lists of faces are, in metres, and every block's place in the fine list and in each of those (none: 0, 0) */ far?: number[]; cells?: number[][]; /** and how many corners of faces each patch of a block has in each of those lists (scripts/world/patches.mjs) */ patches?: (number[] | null)[][] }>; /** rooms lit point by point */ rooms?: Record<string, Lit>; probes: Record<string, number[][]>; albedo: number[][] }
 export interface Placed { piece: Piece; slot: P.Slot; root: THREE.Group; far: THREE.Object3D | null; near: THREE.Object3D | null; full: THREE.Object3D | null; uniforms: U; state: 0 | 1 | 2 | 3; radius: number; /** what touches the stand, as shown: centre x and z, half-width, half-depth */ foot: [number, number, number, number] | null; height: number; fade: number; used: number; /** when its files last could not be had */ lost: number }
 
 /** Meshes are unpacked by two helpers off the main thread, called once for the whole visit. */
@@ -80,6 +80,11 @@ const CUBES: Partial<Record<P.ZoneId, { at: number[]; lo: number[]; hi: number[]
   sanctum: { at: [0, 2.6, P.MONO.z], lo: [-3.6, 0, P.MONO.z - 3.6], hi: [3.6, 6.5, P.MONO.z + 3.6] },
 }
 let LITE = true
+/** A block's patches: where they begin in the count of the room's, how many, the box round each, and where each begins in every list of faces. */
+interface Patches { first: number; n: number; box: Float32Array; from: Uint32Array[] }
+/** A mesh drawn in strokes: several stretches of its list of faces at once, by the way three.js draws its batches. */
+type Strokes = THREE.Mesh & { isBatchedMesh: boolean; _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array; _multiDrawCount: number; _colorsTexture: null }
+const stroked = (m: THREE.Mesh, p: Patches, like?: Strokes) => { m.userData.patches = p; Object.assign(m, { isBatchedMesh: true, _multiDrawStarts: like?._multiDrawStarts ?? new Int32Array(p.n), _multiDrawCounts: like?._multiDrawCounts ?? new Int32Array(p.n), _multiDrawCount: like?._multiDrawCount ?? 0, _colorsTexture: null }) }
 const raw = (vs: string, fs: string, uniforms: U, o: THREE.ShaderMaterialParameters = {}) => new THREE.RawShaderMaterial({ vertexShader: vs, fragmentShader: LITE ? fs : fs.replace('#define LITE 1', '#define LITE 0'), uniforms, glslVersion: THREE.GLSL3, ...o })
 export const kelvin = (k: number): THREE.Color => { const t = k / 100; return new THREE.Color(1, Math.min(1, Math.max(0, (99.47 * Math.log(t) - 161.12) / 255)), t >= 66 ? 1 : Math.min(1, Math.max(0, (138.52 * Math.log(t - 10) - 305.04) / 255))).convertSRGBToLinear() }
 
@@ -184,7 +189,7 @@ export class Engine {
     performance.mark('stone:building here'); if (this.dead) return
     this.u.uPanel.value = this.array(new Uint8Array(4 * 4 * 4 * 4).map((_, i) => (i % 4 === 3 ? 255 : 128)), 4, 4, 4, 1); this.u.uRock.value = col; this.u.uRockN.value = nrm; this.u.uSkyT.value = sky
     for (const [k, b] of bins) { if (k === 'plinth') this.plinth = b; else this.addChunk(k as Chunk['zone'], b) }
-    this.sight = await fetch('/world/sight.bin', { signal: AbortSignal.timeout?.(8000) }).then(async (r) => (r.ok ? new Sight(await r.arrayBuffer()) : undefined)).catch(() => undefined)
+    this.sight = await fetch('/world/sight.bin', { signal: AbortSignal.timeout?.(8000) }).then(async (r) => (r.ok ? sightOf(await r.arrayBuffer()) : undefined)).catch(() => undefined)
     ;[this.fullSize, this.stepped] = await Promise.all(['full', 'steps'].map((f) => fetch(`/pieces/${f}.json`, { signal: AbortSignal.timeout?.(8000) }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))))
     { // without the packed kinds of picture a light map would lie there four times as large, so such a machine has the lighter ones
       const x = this.gl.extensions, small = this.tier === 'low' || this.gl.capabilities.maxTextureSize < 8192 || !(x.has('EXT_texture_compression_bptc') || x.has('WEBGL_compressed_texture_astc')), sheets = new Map<string, THREE.IUniform<THREE.Texture>>()
@@ -289,9 +294,9 @@ export class Engine {
     const u = this.stoneU.get(l.id)!, own = (s: string) => s.replace('#define MAPPED 0', '#define MAPPED 1').replace('#define SHEETS 0', `#define SHEETS ${l.sheeted ? 1 : 0}`), mat = (u: U) => raw(own(S.STONE_VS), own(S.STONE_FS), u), walls = this.chunks.filter((c) => c.zone === l.id), plain = this.chunks.find((c) => c.zone !== l.id && roomOf(c.zone) === l.id)
     const more = await l.load(this.gl, this.loader, (f) => this.rooms.take(f), u, mat); if (this.dead) return
     const far = raw(own(S.STONE_VS), S.FIRST_FS, { ...u, ...more }, { colorWrite: false }), lit = mat({ ...u, ...more })
-    for (const c of walls) for (const m of c.mesh.children) { const x = new THREE.Mesh((m as THREE.Mesh).geometry, far); x.matrixAutoUpdate = false; x.matrix.copy(m.matrixWorld); x.renderOrder = -5; x.frustumCulled = m.frustumCulled; m.userData.first = x; l.first.add(x) }
+    for (const c of walls) for (const m of c.mesh.children) { const x = new THREE.Mesh((m as THREE.Mesh).geometry, far); x.matrixAutoUpdate = false; x.matrix.copy(m.matrixWorld); x.renderOrder = -5; x.frustumCulled = m.frustumCulled; m.userData.first = x; if (m.userData.patches) stroked(x, m.userData.patches, m as Strokes); l.first.add(x) }
     // the walls' own program is ready before they change over: a room with no pillars would else have the page wait for it
-    const trial = new THREE.Group(); if (walls[0]?.mesh.children[0]) trial.add(new THREE.Mesh((walls[0].mesh.children[0] as THREE.Mesh).geometry, lit))
+    const trial = new THREE.Group(); { const w = walls[0]?.mesh.children[0] as THREE.Mesh | undefined; if (w) { const t = new THREE.Mesh(w.geometry, lit); if (w.userData.patches) stroked(t, w.userData.patches); trial.add(t) } }
     await Promise.all([l.group, l.first, trial].map((g) => this.gl.compileAsync(g, this.camera))).catch(() => {}); if (this.dead) return
     // from here on in one go: the plain pillars, one of each where it stands, go on casting shadows and bouncing the photograph's rays, but are not looked at any more
     for (const c of walls) for (const m of c.mesh.children) (m as THREE.Mesh).material = lit; if (l.group.children.length && plain) this.scene.remove(plain.mesh)
@@ -326,11 +331,26 @@ export class Engine {
     return sets.map((b) => { const c = new THREE.BufferGeometry(), bb = new THREE.Box3(); for (const [n, a] of Object.entries(g.attributes)) c.setAttribute(n, a); for (const i of b) bb.expandByPoint(at(i)); c.setIndex(b); const mid = bb.getCenter(new V()); bb.translate(mid.clone().negate()); c.boundingBox = bb; c.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); return [c, mid] })
   }
   /** The same from the file, where every block has coarser lists of faces besides, over the same corners. */
-  private blocks(g: THREE.BufferGeometry, m: Manifest['chunks'][string]): [THREE.BufferGeometry, THREE.Vector3, THREE.BufferGeometry[]][] {
+  private blocks(g: THREE.BufferGeometry, m: Manifest['chunks'][string]): [THREE.BufferGeometry, THREE.Vector3, THREE.BufferGeometry[], Patches?][] {
     const near = g.index!.array as Uint32Array, far = (g.userData.far as THREE.BufferAttribute | undefined)?.array as Uint32Array | undefined, p = g.getAttribute('position'), v = new V()
-    return m.cells!.map((c) => { const bb = new THREE.Box3(), mine = near.subarray(c[0], c[0] + c[1]); for (const i of mine) bb.expandByPoint(v.set(m.lo[0] + p.getX(i) * m.ext, m.lo[1] + p.getY(i) * m.ext, m.lo[2] + p.getZ(i) * m.ext)); const mid = bb.getCenter(new V()); bb.translate(mid.clone().negate()); const ball = bb.getBoundingSphere(new THREE.Sphere())
+    let first = 0
+    return m.cells!.map((c, block) => { const bb = new THREE.Box3(), mine = near.subarray(c[0], c[0] + c[1]); for (const i of mine) bb.expandByPoint(v.set(m.lo[0] + p.getX(i) * m.ext, m.lo[1] + p.getY(i) * m.ext, m.lo[2] + p.getZ(i) * m.ext)); const mid = bb.getCenter(new V()); bb.translate(mid.clone().negate()); const ball = bb.getBoundingSphere(new THREE.Sphere())
       const make = (ix: Uint32Array) => { const x = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) x.setAttribute(n, a); x.setIndex(new THREE.BufferAttribute(ix.slice(), 1)); x.boundingBox = bb; x.boundingSphere = ball; return x }
-      const all = [make(mine)]; for (let k = 2; k < c.length; k += 2) all.push(c[k + 1] && far ? make(far.subarray(c[k], c[k] + c[k + 1])) : all[all.length - 1]); return [all[0], mid, all] })
+      const all = [make(mine)]; for (let k = 2; k < c.length; k += 2) all.push(c[k + 1] && far ? make(far.subarray(c[k], c[k] + c[k + 1])) : all[all.length - 1])
+      const sets = m.patches?.[block]; if (!sets) return [all[0], mid, all]
+      const n = sets[0]!.length, box = new Float32Array(n * 6).map((_, i) => (i % 6 < 3 ? Infinity : -Infinity)), from: Uint32Array[] = []
+      sets.forEach((set, l) => { if (!set) { from.push(from[l - 1]); return } const at = new Uint32Array(n + 1), ix = all[l].index!.array; set.forEach((k, q) => { at[q + 1] = at[q] + k; for (let i = at[q]; i < at[q + 1]; i++) { const e = ix[i], o = q * 6, x = m.lo[0] + p.getX(e) * m.ext, y = m.lo[1] + p.getY(e) * m.ext, z = m.lo[2] + p.getZ(e) * m.ext; if (x < box[o]) box[o] = x; if (y < box[o + 1]) box[o + 1] = y; if (z < box[o + 2]) box[o + 2] = z; if (x > box[o + 3]) box[o + 3] = x; if (y > box[o + 4]) box[o + 4] = y; if (z > box[o + 5]) box[o + 5] = z } }); from.push(at) })
+      first += n; return [all[0], mid, all, { first: first - n, n, box, from }] })
+  }
+  /** Of the walls only what lies in the picture and, where `seen` says so (sight.ts), can be seen from here: in as few strokes as it takes. No lens: all of it. */
+  private patches(cam: THREE.Camera | null, seen?: Uint32Array) {
+    if (cam) this.frustum.setFromProjectionMatrix(this.seenP.multiplyMatrices(cam.projectionMatrix, this.vp2.copy(cam.matrixWorld).invert())); const F = this.frustum.planes
+    for (const c of this.chunks) { if (!c.mesh.visible) continue; const base = this.sight?.first[c.zone]
+      for (const o of c.mesh.children) { const t = o.userData.patches as Patches | undefined; if (!t) continue; const m = o as Strokes, at = t.from[(o.userData.all as THREE.BufferGeometry[]).indexOf(m.geometry)], b = t.box, f = o.userData.first as Strokes | undefined; let n = 0, end = -1
+        for (let q = 0; q < t.n; q++) { if (at[q] === at[q + 1]) continue; const id = (base ?? 0) + t.first + q; let on = !(cam && seen && base !== undefined) || (seen[id >> 5] & (1 << (id & 31))) !== 0
+          if (on && cam) for (let k = 0, i = q * 6; on && k < 6; k++) { const { normal: v, constant: d } = F[k]; on = v.x * b[v.x > 0 ? i + 3 : i] + v.y * b[v.y > 0 ? i + 4 : i + 1] + v.z * b[v.z > 0 ? i + 5 : i + 2] + d >= 0 }
+          if (!on) continue; if (end === at[q]) m._multiDrawCounts[n - 1] += at[q + 1] - at[q]; else { m._multiDrawStarts[n] = at[q] * 4; m._multiDrawCounts[n++] = at[q + 1] - at[q] } end = at[q + 1] }
+        m._multiDrawCount = n; if (f) f._multiDrawCount = n } }
   }
   /** Off, every block is drawn in full: for measuring. */
   coarse = true
@@ -361,7 +381,7 @@ export class Engine {
     const m = this.man.chunks[zone]
     g.boundingBox = new THREE.Box3(new V(...m.lo), new V(...m.hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere())
     const u = this.stoneUniforms(zone, m.lo, m.ext), mat = raw(S.STONE_VS, S.STONE_FS, u), mesh = new THREE.Group()
-    for (const [geo, at, all] of m.cells ? this.blocks(g, m) : this.cells(g, m.lo, m.ext, zone === 'land' ? 1500 : zone === 'terrain' ? 90 : 26)) { const c = new THREE.Mesh(geo, mat); if (all) c.userData.all = all; c.position.copy(at); c.updateMatrixWorld(); c.matrixAutoUpdate = false; mesh.add(c); }
+    for (const [geo, at, all, parts] of (m.cells ? this.blocks(g, m) : this.cells(g, m.lo, m.ext, zone === 'land' ? 1500 : zone === 'terrain' ? 90 : 26)) as [THREE.BufferGeometry, THREE.Vector3, THREE.BufferGeometry[]?, Patches?][]) { const c = new THREE.Mesh(geo, mat); if (all) c.userData.all = all; if (parts) stroked(c, parts); c.position.copy(at); c.updateMatrixWorld(); c.matrixAutoUpdate = false; mesh.add(c); }
     this.scene.add(mesh)
     // the mountain casts too, sunk a little so that it never shades its own face: without it the sun leaks in above thin ceilings
     const sunk = zone === 'terrain' ? { value: (u.uLo.value as THREE.Vector3).clone().setY((u.uLo.value as THREE.Vector3).y - 0.6) } : u.uLo
@@ -861,8 +881,11 @@ export class Engine {
     const cam = new THREE.PerspectiveCamera(-90, 1, 0.1, 9000), D = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]][f], UP = [[0, 1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [0, 1, 0], [0, 1, 0]][f]
     cam.up.set(UP[0], UP[1], UP[2]); cam.position.set(c.at[0], c.at[1], c.at[2]); cam.lookAt(c.at[0] + D[0], c.at[1] + D[1], c.at[2] + D[2]); cam.updateMatrixWorld()
     // nothing may read a reflection while it is drawn: not the walls, the works, the demonstrations, nor the water
-    this.show(z, cam); const st = [...this.stoneU.values(), ...[...this.placed.values()].map((q) => q.uniforms), ...this.liveU.values(), ...this.water.map((w) => w.u)], on = st.map((u) => [u.uCube.value, u.uCubeOn?.value]); for (const u of st) { u.uCube.value = this.black; if (u.uCubeOn) u.uCubeOn.value = 0 } this.extras(false)
-    rt.texture.generateMipmaps = f === 5; this.gl.setRenderTarget(rt, f); this.gl.render(this.scene, cam); this.gl.setRenderTarget(null)
+    this.show(z, cam)
+    // what stands free in the room would be read as if it lay on the walls: far too large, and under the floor it stands on
+    for (const q of this.placed.values()) q.root.visible = false; if (this.stands) this.stands.visible = false
+    const st = [...this.stoneU.values(), ...[...this.placed.values()].map((q) => q.uniforms), ...this.liveU.values(), ...this.water.map((w) => w.u)], on = st.map((u) => [u.uCube.value, u.uCubeOn?.value]); for (const u of st) { u.uCube.value = this.black; if (u.uCubeOn) u.uCubeOn.value = 0 } this.extras(false)
+    rt.texture.generateMipmaps = f === 5; this.gl.setRenderTarget(rt, f); this.gl.render(this.scene, cam); this.gl.setRenderTarget(null); if (this.stands) this.stands.visible = true
     this.extras(true); st.forEach((u, i) => { u.uCube.value = on[i][0]; if (u.uCubeOn) u.uCubeOn.value = on[i][1] })
     if (f === 5) { for (const s of P.STATIONS) { const l = s.zone === z && this.makers[s.id] ? this.stationUniforms(s) : null; if (l) { l.uCube.value = rt.texture; l.uCubeOn.value = 1 } } const u = this.stoneU.get(z); if (u) { u.uCube.value = rt.texture; u.uCubeOn.value = 1 } for (const q of this.placed.values()) if (q.slot.zone === z) { q.uniforms.uCube.value = rt.texture; q.uniforms.uCubeOn.value = 1; q.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const x = (m.material as THREE.RawShaderMaterial).uniforms; x.uCube = q.uniforms.uCube; x.uCubeOn = q.uniforms.uCubeOn } }) } for (const w of this.water) if (w.zones.includes(z)) w.u.uCube.value = rt.texture }
   }
@@ -889,8 +912,7 @@ export class Engine {
     const through = this.doorways(zone, cam, doors && !all), sees = this.sighted(zone, cam, doors && !all), indoor = INDOOR.includes(zone)
     for (const c of this.chunks) c.mesh.visible = (all || (c.zone === 'terrain' ? !indoor : c.zone === 'land' ? zone === 'cleft' || zone === 'rim' : sees.includes(roomOf(c.zone)))) && !this.unlit(c)
     for (const l of this.lits.values()) l.show(all || sees.includes(l.id as P.ZoneId), cam)
-    this.fineness(cam)
-    const p = cam.position
+    const p = cam.position; this.fineness(cam); this.patches(doors && !all ? cam : null, this.walls && cam === this.camera ? this.sight?.patches(p.x, p.y, p.z) : undefined)
     for (const q of this.placed.values()) q.root.visible = !!q.far && (all || sees.includes(q.slot.zone)) && Math.hypot(q.slot.x - p.x, q.slot.z - p.z) < SIGHT
     this.worksFor(cam)
     for (const [id, v] of this.live) { const s = P.STATION_BY_ID[id]; v.root.visible = !all && sees.includes(s.zone) && Math.hypot(s.x - p.x, s.z - p.z) < 42 }
@@ -929,7 +951,7 @@ export class Engine {
       this.extras(false); for (const o of this.props) for (const q of o.meshes) q.visible = false; if (this.tier !== 'high') for (const o of this.placed.values()) if (Math.hypot(o.slot.x - c.position.x, o.slot.z - c.position.z) > 28) o.root.visible = false
       // nor does it show what no look from its surface reaches
       if (this.walls && this.sight) { const no = (id: string) => !this.sight!.mirrors(w.id, id); for (const k of this.chunks) if (no(roomOf(k.zone))) k.mesh.visible = false; for (const l of this.lits.values()) if (no(l.id)) l.group.visible = l.first.visible = false; for (const q of this.placed.values()) if (no(q.slot.zone)) q.root.visible = false }
-      { const part = TIERS[this.tier].mirror; this.fineness(m, part); this.worksFor(m, part) } // the water's picture has fewer rows, and stands farther off
+      { const part = TIERS[this.tier].mirror; this.fineness(m, part); this.patches(m, this.walls ? this.sight?.mirrored(w.id) : undefined); this.worksFor(m, part) } // the water's picture has fewer rows, and stands farther off
       for (const l of this.lits.values()) if (l.group.visible) { l.show(true, m, c.projectionMatrix); if (!this.twice) l.first.visible = false } // the pillars the water sees, not those the visitor sees
       this.gl.setRenderTarget(this.mirror); this.gl.clear(); this.gl.render(this.scene, m); this.gl.setRenderTarget(null); this.extras(true)
       this.show(get().zone, c, this.film.aerial, c === this.camera && !this.eyes); w.u.uMirrorOn.value = 1

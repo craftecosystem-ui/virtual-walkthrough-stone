@@ -123,7 +123,8 @@ node --max-old-space-size=9000 scripts/world/bake.mjs --rays 64
 npx tsx scripts/world/light.mjs hall court star --texel 7   # rooms again, light by the point; needs python (numpy, scipy, pillow) and Khronos' ktx
 npx tsx scripts/world/scatter.mjs <folder of downloaded glTFs>
 npx tsx scripts/world/collide.mjs
-npx tsx scripts/world/sight.mjs          # which rooms can be seen at all from each square metre of floor; after any change of the plan or the rooms
+npx tsx scripts/world/settle.mjs         # cuts the gathered rooms' walls into patches, and puts the light of their corners aside; after light.mjs --gather
+npx tsx scripts/world/sight.mjs          # which rooms and patches of wall can be seen at all from each place on the floor; after settle.mjs
 npx tsx scripts/world/check.mjs
 npx tsx scripts/world/roam.mjs 280
 ```

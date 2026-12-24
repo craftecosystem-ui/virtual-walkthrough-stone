@@ -1,0 +1,20 @@
+/**
+ * What is done once to the gathered rooms (light.mjs --gather) before they are looked at: the walls are cut into patches (patches.mjs), and the light of their
+ * corners goes into files of its own (corners.mjs).
+ *   npx tsx scripts/world/settle.mjs [folder]
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import { createHash } from 'node:crypto'
+import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
+import { parted } from './corners.mjs'
+import { patched } from './patches.mjs'
+
+await MeshoptDecoder.ready; await MeshoptEncoder.ready
+const dir = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, '../../public/world')), MAN = path.join(dir, 'manifest.json'), man = JSON.parse(fs.readFileSync(MAN, 'utf8')), sum = [0, 0, 0, 0], sha = (b) => createHash('sha1').update(b).digest('hex').slice(0, 8)
+for (const [k, c] of Object.entries(man.chunks)) { const room = man.rooms[k === 'pillars' ? 'hall' : k.replace('+', '')]; if (!room) continue
+  let now = fs.readFileSync(path.join(dir, c.file)); const was = now.length; if (c.cells && !c.patches) { const r = patched(now, c); now = r.file; c.patches = r.patches; sum[3] += r.patches.reduce((n, p) => n + p[0].length, 0) }
+  const r = parted(now), stem = c.file.split('.')[0], old = [c.file, c.corners], files = [[(c.file = `${stem}.${sha(r?.walls ?? now)}.glb`), r?.walls ?? now]]; if (r) files.push([(c.corners = `${stem}-corners.${sha(r.corners)}.bin`), r.corners])
+  if (old[0] !== c.file) fs.unlinkSync(path.join(dir, old[0])); for (const [f, b] of files) fs.writeFileSync(path.join(dir, f), b)
+  room.files = [...room.files.filter((f) => !old.includes(f.file)), ...files.map(([file, b]) => ({ file, bytes: b.length })), ...(!r && c.corners ? room.files.filter((f) => f.file === c.corners) : [])]; sum[0] += was; sum[1] += files[0][1].length; sum[2] += r?.corners.length ?? 0 }
+fs.writeFileSync(MAN, JSON.stringify(man)); console.log(`walls ${(sum[0] / 1e6).toFixed(1)} > ${(sum[1] / 1e6).toFixed(1)} MB, and ${(sum[2] / 1e6).toFixed(1)} beside them for the photograph; ${sum[3]} patches; the list ${(fs.statSync(MAN).size / 1e3).toFixed(0)} kB`)

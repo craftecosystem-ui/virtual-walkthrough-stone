@@ -1,24 +1,31 @@
 /**
  * Which other rooms can be seen at all from each square metre of floor -> public/world/sight.bin. A doorway may lie in the picture and yet behind a wall, a pillar or the
  * turn of a stair; the room behind it is then drawn for nobody. Asked of the graphics card, the answer comes one picture late, so it is worked out here once.
- *   npx tsx scripts/world/sight.mjs            after any change of the plan or the rooms
+ *   npx tsx scripts/world/sight.mjs            after settle.mjs: it reads the rooms' files as they are shipped
  * From five places over every metre, at the heights of a stooping, a standing and a jumping visitor, looks go out through every opening of plan.ts, eight hundred
- * to each and nine times that with its neighbours'; the same from sixty places on every water, for what its mirror may show. A room is seen if a look ends on its stone or passes through it. What one metre sees, the metres round it see as well: the answer errs to the side of drawing.
+ * to each and nine times that with its neighbours'; the same from sixty places on every water, for what its mirror may show. A room is seen if a look ends on its stone or passes through it. What one metre sees, the two metres round it see as well: the answer errs to the side of drawing.
+ * The same for every patch of the walls (patches.mjs), by looks all round: for places two metres wide, with what their neighbours see, and with the patches that touch a seen one.
  */
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import zlib from 'node:zlib'
 import * as THREE from 'three'
 import * as P from '../../src/stone/world/plan.ts'
+import { MeshoptDecoder } from 'meshoptimizer'
+import { opened } from './patches.mjs'
 import { bvhOf } from './rays.mjs'
 
-const ROOMS = P.ZONES.map((z) => z.id), bit = Object.fromEntries(ROOMS.map((z, i) => [z, 1 << i])), LOOKS = 160
+const ROOMS = P.ZONES.map((z) => z.id), bit = Object.fromEntries(ROOMS.map((z, i) => [z, 1 << i])), LOOKS = 160, ROUND = Number(process.env.ROUND ?? 2000)
+const OUT = path.resolve(process.env.PUBLIC_DIR ?? path.join(import.meta.dirname, '../../public'), 'world')
 const SPOTS = [[0, 1.66, 0], [0.42, 1.2, 0.42], [-0.42, 1.66, 0.42], [0.42, 2.6, -0.42], [-0.42, 2, -0.42]]
 
 if (!isMainThread) {
-  const { pos, idx, room, cells, pools, seed } = workerData, bvh = bvhOf(new Float32Array(pos), new Uint32Array(idx)), of = new Uint8Array(room), ray = new THREE.Ray(), out = []
+  const { pos, idx, room, patch, patches, cells, pools, seed } = workerData, part = new Int32Array(patch), words = Math.ceil(patches / 32), bvh = bvhOf(new Float32Array(pos), new Uint32Array(idx)), of = new Uint8Array(room), ray = new THREE.Ray(), out = []
   let s = seed; const rnd = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff)
+  /** Which patches are seen by looks all round, or over a water's face only upwards. */
+  const round = (o, n, set, up) => { ray.origin.set(...o); for (let k = 0; k < n; k++) { const u = up ? rnd() ** 2 : 2 * rnd() - 1, a = rnd() * 2 * Math.PI, r = Math.sqrt(1 - u * u); ray.direction.set(r * Math.cos(a), u, r * Math.sin(a)); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (h) { const p = part[h.faceIndex]; if (p >= 0) set[p >> 5] |= 1 << (p & 31) } } }
   const at = new THREE.Vector3(), known = new Map(), where = ({ x, y, z }) => { const k = (Math.floor(x) + 512) * 1048576 + (Math.floor(z) + 512) * 1024 + Math.floor(y / 1.5) + 64; let v = known.get(k); if (v === undefined) known.set(k, (v = bit[P.zoneIn(x, y, z)] ?? 0)); return v }
   const look = (o, zone, q, b, had) => { let seen = had; for (let k = 0; k < LOOKS && !(seen & bit[q]); k++) {
     ray.origin.set(...o); ray.direction.set(b[0] + rnd() * (b[3] - b[0]) - o[0], b[1] + rnd() * (b[4] - b[1]) - o[1], b[2] + rnd() * (b[5] - b[2]) - o[2]).normalize()
@@ -26,32 +33,48 @@ if (!isMainThread) {
     if (end < 255) { seen |= 1 << end; if (ROOMS[end] === zone) continue } // it never left the room
     for (let d = 1; d < far; d += 1.5) { ray.at(d, at); if (at.y > 30 || at.y < -20) break; seen |= where(at) } } return seen }
   // a water mirrors what is seen from its surface, through any opening and over any wall
-  if (pools) { const all = pools.map(({ zone, spots }) => { let seen = bit[zone]; for (const o of spots) { for (const [q, b] of Object.entries(P.OPENINGS[zone] ?? {})) seen = look(o, zone, q, b, seen); for (let k = 0; k < 4000; k++) { const u = 1 - rnd() ** 2, a = rnd() * 2 * Math.PI, r = Math.sqrt(1 - u * u); ray.origin.set(...o); ray.direction.set(r * Math.cos(a), u, r * Math.sin(a)); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (h) seen |= 1 << of[h.faceIndex] } } return seen >>> 0 }); parentPort.postMessage(all) }
+  if (pools) { const all = pools.map(({ zone, spots }) => { let seen = bit[zone]; for (const o of spots) { for (const [q, b] of Object.entries(P.OPENINGS[zone] ?? {})) seen = look(o, zone, q, b, seen); for (let k = 0; k < 4000; k++) { const u = 1 - rnd() ** 2, a = rnd() * 2 * Math.PI, r = Math.sqrt(1 - u * u); ray.origin.set(...o); ray.direction.set(r * Math.cos(a), u, r * Math.sin(a)); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (h) seen |= 1 << of[h.faceIndex] } } const set = new Uint32Array(words); for (const o of spots) round(o, 20000, set, true); return { seen: seen >>> 0, set } }); parentPort.postMessage(all) }
   else {
+  const sets = []
   for (const [x, z, y, zone] of cells) {
+    const set = new Uint32Array(words); sets.push(set)
     const boxes = P.OPENINGS[zone] ?? {}, ask = P.SEES[zone].filter((q) => boxes[q]), goal = ask.reduce((m, q) => m | bit[q], 0); let seen = 0
     for (const [dx, dy, dz] of SPOTS) { if ((seen & goal) === goal) break
       const o = [x + dx, y + dy, z + dz]; if (P.zoneIn(o[0], o[1], o[2]) !== zone && dx) continue // beyond the wall
       for (const q of ask) seen = look(o, zone, q, boxes[q], seen) }
+    for (const [dx, dy, dz] of SPOTS) { const o = [x + dx, y + dy, z + dz]; if (P.zoneIn(o[0], o[1], o[2]) === zone || !dx) round(o, ROUND, set) }
     out.push(seen | bit[zone])
   }
-  parentPort.postMessage(out) }
+  parentPort.postMessage({ out, sets }) }
 } else {
-  const { chunksOf, stones } = await import('./stones.mjs'), t0 = Date.now(), Z = await stones(), names = chunksOf(Z).filter((k) => k !== 'terrain' && k !== 'land'), nv = names.reduce((n, k) => n + Z[k].p.length, 0), ni = names.reduce((n, k) => n + Z[k].i.length, 0)
-  const pos = new SharedArrayBuffer(nv * 4), idx = new SharedArrayBuffer(ni * 4), room = new SharedArrayBuffer(ni / 3), A = new Float32Array(pos), I = new Uint32Array(idx), R = new Uint8Array(room); let a = 0, b = 0
-  for (const k of names) { const c = Z[k], r = ROOMS.indexOf(k === 'pillars' ? 'hall' : k.replace('+', '')); if (r < 0) throw new Error(`no room called ${k}`); A.set(c.p, a); for (const v of c.i) I[b++] = v + a / 3; R.fill(r, (b - c.i.length) / 3, b / 3); a += c.p.length }
+  await MeshoptDecoder.ready
+  const t0 = Date.now(), man = JSON.parse(fs.readFileSync(path.join(OUT, 'manifest.json'), 'utf8')), walls = Object.entries(man.chunks).filter(([k]) => k !== 'terrain' && k !== 'land' && k !== 'plinth'), files = walls.map(([k, c]) => ({ k, c, ...opened(fs.readFileSync(path.join(OUT, c.file)), c) }))
+  const nv = files.reduce((n, f) => n + f.pos.length, 0), ni = files.reduce((n, f) => n + f.lists[0].length, 0), pos = new SharedArrayBuffer(nv * 4), idx = new SharedArrayBuffer(ni * 4), room = new SharedArrayBuffer(ni / 3), patch = new SharedArrayBuffer((ni / 3) * 4), A = new Float32Array(pos), I = new Uint32Array(idx), R = new Uint8Array(room), T = new Int32Array(patch).fill(-1); let a = 0, b = 0
+  /** Patches of all rooms, numbered on through the rooms: the box round each in every fineness, and where a room's numbers begin. */
+  const boxes = [], first = {}, block = []
+  for (const { k, c, pos: p, lists: [near, far] } of files) { const r = ROOMS.indexOf(k === 'pillars' ? 'hall' : k.replace('+', '')); if (r < 0) throw new Error(`no room called ${k}`)
+    A.set(p, a); for (const v of near) I[b++] = v + a / 3; const from = (b - near.length) / 3; R.fill(r, from, b / 3); a += p.length; if (!c.patches) continue; first[k] = boxes.length
+    c.patches.forEach((sets, q) => { const base = boxes.length; for (let m = 0; m < sets[0].length; m++) { boxes.push([1e9, 1e9, 1e9, -1e9, -1e9, -1e9]); block.push(`${k} ${q}`) }
+      sets.forEach((set, l) => { if (!set) return; const list = l ? far : near; let t = c.cells[q][l * 2]; set.forEach((n, m) => { const x = boxes[base + m]; if (!l) T.fill(base + m, from + t / 3, from + (t + n) / 3); for (const e = t + n; t < e; t++) for (let d = 0; d < 3; d++) { const v = p[list[t] * 3 + d]; if (v < x[d]) x[d] = v; if (v > x[d + 3]) x[d + 3] = v } }) }) }) }
+  const kin = boxes.map((x, i) => { const l = []; for (let q = i; q >= 0 && block[q] === block[i]; q--) l.push(q); for (let q = i + 1; block[q] === block[i]; q++) l.push(q); return l.filter((q) => { const y = boxes[q]; return [0, 1, 2].every((d) => x[d] < y[d + 3] + 0.06 && y[d] < x[d + 3] + 0.06) }) })
   const cells = []; for (let x = Math.floor(P.REACH.x0); x <= P.REACH.x1; x++) for (let z = Math.floor(P.REACH.z0); z <= P.REACH.z1; z++) { const ys = new Map(); for (const [dx, dz] of [[0.5, 0.5], [0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]]) for (const y of P.floorsAt(x + dx, z + dz)) { const zone = P.zoneIn(x + dx, y + P.EYE, z + dz); if (P.OPENINGS[zone] && ![...ys.keys()].some((q) => Math.abs(q - y) < 0.5)) ys.set(y, zone) } for (const [y, zone] of ys) cells.push([x + 0.5, z + 0.5, y, zone]) }
   const n = os.availableParallelism(), size = Math.ceil(cells.length / n / 6), parts = []; for (let k = 0; k < cells.length; k += size) parts.push([k, cells.slice(k, k + size)])
-  const seen = new Uint32Array(cells.length); let next = 0
-  await Promise.all(Array.from({ length: n }, async () => { while (next < parts.length) { const [k, mine] = parts[next++]; await new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { pos, idx, room, cells: mine, seed: 7919 + k } }); w.once('message', (m) => { seen.set(m, k); ok() }); w.once('error', no) }) } }))
+  const seen = new Uint32Array(cells.length), sets = []; let next = 0
+  await Promise.all(Array.from({ length: n }, async () => { while (next < parts.length) { const [k, mine] = parts[next++]; await new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { pos, idx, room, patch, patches: boxes.length, cells: mine, seed: 7919 + k } }); w.once('message', (m) => { seen.set(m.out, k); m.sets.forEach((q, i) => (sets[k + i] = q)); ok() }); w.once('error', no) }) } }))
   const pools = Object.fromEntries(P.POOLS.map((p) => { const spots = []; for (let k = 1; spots.length < 60 && k < 40000; k++) { const x = p.x + (((k * 0.7548776662) % 1) - 0.5) * 80, z = p.z + (((k * 0.569840291) % 1) - 0.5) * 80; if (p.inside(x, z)) spots.push([x, p.y + 0.05, z]) } if (!spots.length) throw new Error(`no water found in ${p.id}`); return [p.id, { zone: P.zoneIn(spots[0][0], p.y + 1, spots[0][2]), spots }] }))
-  const water = await new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { pos, idx, room, pools: Object.values(pools), seed: 31 } }); w.once('message', (m) => ok(Object.fromEntries(Object.keys(pools).map((k, i) => [k, m[i]])))); w.once('error', no) })
-  for (const [k, m] of Object.entries(water)) console.log(`water ${k} mirrors: ${ROOMS.filter((z) => m & bit[z]).join(', ')}`)
-  // what one metre sees, those round it see as well
+  const water = await new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { pos, idx, room, patch, patches: boxes.length, pools: Object.values(pools), seed: 31 } }); w.once('message', (m) => ok(Object.fromEntries(Object.keys(pools).map((k, i) => [k, m[i]])))); w.once('error', no) })
+  for (const [k, { seen: m }] of Object.entries(water)) console.log(`water ${k} mirrors: ${ROOMS.filter((z) => m & bit[z]).join(', ')}`)
+  // what one metre sees, those two metres round it see as well: a sliver behind a pillar is easily missed from one
   const at = new Map(); cells.forEach(([x, z], k) => { const q = Math.floor(x) * 4096 + Math.floor(z); if (!at.has(q)) at.set(q, []); at.get(q).push(k) })
-  const wide = cells.map(([x, z, y], k) => { let m = seen[k]; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of at.get((Math.floor(x) + i) * 4096 + Math.floor(z) + j) ?? []) if (Math.abs(cells[q][2] - y) < 1.3) m |= seen[q]; return m >>> 0 })
-  const head = Buffer.from(JSON.stringify({ rooms: ROOMS, cells: cells.length, water })), len = Buffer.alloc(4), body = Buffer.alloc(cells.length * 10); len.writeUInt32LE(head.length); cells.forEach(([x, z, y], k) => { body.writeInt16LE(Math.floor(x), k * 10); body.writeInt16LE(Math.floor(z), k * 10 + 2); body.writeInt16LE(Math.round(y * 100), k * 10 + 4); body.writeUInt32LE(wide[k], k * 10 + 6) })
-  fs.writeFileSync(path.resolve(import.meta.dirname, '../../public/world/sight.bin'), Buffer.concat([len, head, body]))
+  const wide = cells.map(([x, z, y], k) => { let m = seen[k]; for (let i = -2; i < 3; i++) for (let j = -2; j < 3; j++) for (const q of at.get((Math.floor(x) + i) * 4096 + Math.floor(z) + j) ?? []) if (Math.abs(cells[q][2] - y) < 1.3) m |= seen[q]; return m >>> 0 })
+  // places two metres wide, each with what is seen from it and from those round it; written as what changes from one to the next
+  const words = Math.ceil(boxes.length / 32), group = new Map(), of = cells.map(([x, z, y], k) => { const q = `${Math.floor(x / 2)},${Math.floor(z / 2)}`, l = group.get(q) ?? []; if (!l.length) group.set(q, l); let g = l.find((e) => Math.abs(e.y - y) < 1.3); if (!g) l.push((g = { y, x: Math.floor(x / 2), z: Math.floor(z / 2), set: new Uint32Array(words) })); for (let w = 0; w < words; w++) g.set[w] |= sets[k][w]; return g })
+  const places = [...new Set(of)], spread = (from) => { const o = new Uint32Array(words); for (let p = 0; p < boxes.length; p++) if (from[p >> 5] & (1 << (p & 31))) for (const q of kin[p]) o[q >> 5] |= 1 << (q & 31); return o }, count = (u) => u.reduce((n, w) => { for (let v = w; v; v &= v - 1) n++; return n }, 0)
+  const full = places.map((g) => { const o = new Uint32Array(words); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const e of group.get(`${g.x + i},${g.z + j}`) ?? []) if (Math.abs(e.y - g.y) < 1.3) for (let w = 0; w < words; w++) o[w] |= e.set[w]; return spread(o) }), mirrors = Object.values(water).map((m) => spread(m.set)), rows = [...mirrors, ...full], bits = Buffer.alloc(rows.length * words * 4)
+  rows.forEach((u, i) => { for (let w = 0; w < words; w++) bits.writeUInt32LE((u[w] ^ (i ? rows[i - 1][w] : 0)) >>> 0, (i * words + w) * 4) }); const row = new Map(places.map((g, i) => [g, i + mirrors.length]))
+  const head = Buffer.from(JSON.stringify({ rooms: ROOMS, cells: cells.length, water: Object.fromEntries(Object.entries(water).map(([k, m]) => [k, m.seen])), first, patches: boxes.length, rows: rows.length })), len = Buffer.alloc(4), body = Buffer.alloc(cells.length * 12); len.writeUInt32LE(head.length); cells.forEach(([x, z, y], k) => { body.writeInt16LE(Math.floor(x), k * 12); body.writeInt16LE(Math.floor(z), k * 12 + 2); body.writeInt16LE(Math.round(y * 100), k * 12 + 4); body.writeUInt32LE(wide[k], k * 12 + 6); body.writeUInt16LE(row.get(of[k]), k * 12 + 10) })
+  const all = zlib.gzipSync(Buffer.concat([len, head, body, bits]), { level: 9 }); fs.writeFileSync(path.join(OUT, 'sight.bin'), all)
+  console.log(`${boxes.length} patches, seen from a place ${(full.reduce((n, u) => n + count(u), 0) / full.length).toFixed(0)} on the middle; mirrored ${mirrors.map(count).join(', ')}; ${places.length} places`)
   for (const z of ROOMS) { const mine = cells.flatMap((c, k) => (c[3] === z ? [k] : [])), ask = P.SEES[z].filter((q) => P.OPENINGS[z]?.[q]); if (mine.length) console.log(z.padEnd(9), `${mine.length} m²; out of sight from:`, ask.map((q) => `${q} ${Math.round((mine.filter((k) => !(wide[k] & bit[q])).length / mine.length) * 100)} %`).join(', ')) }
-  console.log(`${cells.length} places, ${((Date.now() - t0) / 1000).toFixed(0)} s, ${(body.length / 1e3).toFixed(0)} kB`)
+  console.log(`${cells.length} places, ${((Date.now() - t0) / 1000).toFixed(0)} s, ${(all.length / 1e3).toFixed(0)} kB`)
 }
