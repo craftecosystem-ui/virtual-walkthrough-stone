@@ -7,7 +7,7 @@ maker and licence stand with it in src/stone/world/collection*.ts, and only work
 a temple door; 26 the wheel of the law in its pillared house; 27 four upright creepers for square pillars; 28 a quarry's
 face as the pick left it, course under course of long slanting strokes; 29 a whole drum slab with its stupa; 30 four stories one above the other,
 a creeper beside them; 31 two crowded scenes, the riding out by night below, a birth under a tree above;
-32 and 33 rock as it breaks, from the photographed and measured rock of Poly Haven (CC0; textures.mjs): shells and sharp flats with a crack, and beds with square breaks.
+35 and 36 rock as it breaks, from the photographed and measured rock of Poly Haven (CC0; textures.mjs): shells and sharp flats with a crack, and beds with square breaks.
 """
 import sys, os, subprocess
 import numpy as np
@@ -89,8 +89,8 @@ SHEETS = { # metres across, metres up, what lies on it
   29: (1.60, 2.28, lambda: cut('amaravati', .186, .030, .806, .930, n, n, grow=2.4, broad=.5)),
   30: (1.55, 2.30, lambda: cut('baphuon-relief', .235, .070, .680, .900, n, n, grow=3.4, broad=.2)),
   31: (2.00, 2.95, lambda: rows([(0, .592, lambda w, h: cut('great-departure', .050, .082, .930, .830, w, h, grow=1.5, broad=.2) - .035), (.602, 1, lambda w, h: cut('birth-of-buddha', .052, .208, .950, .736, w, h, grow=1.5, broad=.2) - .035)])),
-  32: (3.20, 3.20, lambda: rock(1, .20)),
-  33: (3.60, 3.60, lambda: rock(0, .20)),
+  35: (3.20, 3.20, lambda: rock(1, .20)),
+  36: (3.60, 3.60, lambda: rock(0, .20)),
 }
 def sheet(k):
     W, T, make = SHEETS[k]; H = make().astype('float32'); mx, my = W / n, T / n; mode = ('nearest', 'wrap'); blur = lambda a, m: nd.gaussian_filter(a, (m / my, m / mx), mode=mode)

@@ -8,7 +8,7 @@ import { wedged } from './quarry.mjs'
 import { sandstone } from './stone.mjs'
 import { hash } from './vec.mjs'
 
-const PICK = 28, BROKEN = [32, 33], SAWN = 14, E = 0.014, BAND = 0.2
+const PICK = 28, BROKEN = [35, 36], SAWN = 14, E = 0.014, BAND = 0.2
 const soft = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 /** Rock that broke: broad shells and flats, each tilted its own way. 0 to about 1. */
 const broken = (a, b, k, size) => { const i = Math.floor(a / size), j = Math.floor(b / size); let near = 9, v = 0; for (let x = i - 1; x <= i + 1; x++) for (let y = j - 1; y <= j + 1; y++) { const h = hash(x * 7.13 + y * 3.71 + k), g = hash(h * 91.7 + 1), p = a / size - x - h, q = b / size - y - g, l = p * p + q * q * 1.5; if (l < near) { near = l; v = 0.5 + 0.7 * (hash(h * 13 + 2) - 0.5) + (h - 0.5) * p * 1.2 + (g - 0.5) * q * 1.2 } } return Math.min(1.1, Math.max(0, v)) }
@@ -33,7 +33,7 @@ export function lifts(f, a0, b0, a1, b1, { at = [b0, b1], back = [0], long = 7, 
   const jag = (a, b, r) => { let x = 0; for (const c of cut[r].slice(1, -1)) if (Math.abs(a - c) < 0.6) x += (1 - Math.abs(a - c) / 0.6) * 0.34 * (hash(Math.round(b * 5.9) * 3.1 + c) - 0.5) * soft(0.05, 0.3, b - at[r]) * soft(0.05, 0.3, at[r + 1] - BAND - b); return x * soft(0, 0.35, away(a, b)) }
   const uneven = (a, b, r) => { let x = a, y = b; for (const [p, q, u, v, w] of free) { const m = Math.min(1, Math.max(0, Math.min(a - p + w + 0.5, u + w + 0.5 - a) / 0.5)) * soft(0, 0.3, b - at[r]) * soft(0, 0.3, at[r + 1] - BAND - b) * soft(0, 0.35, away(a, b)); x += 0.045 * m * (Math.sin(b * 5.3 + p) + 0.7 * Math.sin(b * 11.7 + a * 2)); y += 0.035 * m * (Math.sin(a * 6.1 + q) + 0.6 * Math.sin(a * 13.3 + v)) } return [x, y] }
   const away = (a, b) => { let m = Math.min(still[0] || border ? a - a0 : 9, still[1] || border ? a1 - a : 9, border ? Math.min(b - b0, b1 - b) : 9); for (const h of holes) m = Math.min(m, Math.hypot(Math.max(h[0] - a, a - h[2], 0), Math.max(h[1] - b, b - h[3], 0))); return Math.max(0, m) }
-  // what lies on stretch k of lift r: its sheet, and where on it the stretch begins. Broken rock is the measured rock of sheets 32 and 33, and the net follows it
+  // what lies on stretch k of lift r: its sheet, and where on it the stretch begins. Broken rock is the measured rock of sheets 35 and 36, and the net follows it
   const skin = (r, k) => { const way = kind(r, k), t = hash(seed * 2.3 + r * 7.9 + k), sheet = way === 'pick' ? PICK : way === 'broken' ? BROKEN[Math.floor(hash(seed * 4.1 + r * 3.7 + k * 1.9) * 2)] : SAWN, [w, h] = TILE[sheet], mirror = way === 'pick' && hash(seed + r * 1.9) > 0.5 ? -1 : 1, v0 = t * Math.max(0, 1 - (at[r + 1] - at[r]) / h); return { way, sheet, on: (a, b) => [(mirror * a) / w + t * 3, Math.min(0.998, Math.max(0.002, v0 + (b - at[r]) / h))], turn: mirror } }
   const holed = (r) => pockets && r < n - 1 && base(r + 1) < base(r) - 0.05
   const D = (a, b, r) => {
