@@ -23,8 +23,9 @@ test('every way behind the court is carved by exactly one of its two rooms', () 
   for (const w of WAYS as { d: (typeof ids)[number]; zone: string }[]) assert.ok(w.zone === w.d.a || w.zone === w.d.b, `${w.d.a} to ${w.d.b}`)
 })
 /** All the stone, bare of the scans' reliefs, with the lines that built it: carved once for both tests. */
-let laid: Promise<Record<string, { p: number[]; i: number[]; from?: [number, string[]][] }>> | null = null
-const bare = () => (laid ??= (async () => {
+type Stones = Record<string, { p: number[]; i: number[]; from?: [number, string[]][] }>
+let laid: Promise<Stones> | null = null
+const bare = (): Promise<Stones> => (laid ??= (async () => {
   Object.assign(globalThis, { TRACE_STONE: true, BARE_STONE: true })
   // @ts-expect-error a script without types
   return (await import('../../scripts/world/stones.mjs')).stones({ skin: false })
@@ -44,17 +45,18 @@ test('the great stair of the Descent is closed all round, under water too: no lo
   for (let x = -7; x <= 7; x += 0.5) for (let z = S.z1 - 12; z < S.z1 - 0.3; z += 0.5) if ((P.groundY(x, z, 0.5) ?? 0) < W.shelf - 1) for (const y of [W.water + 0.1, W.water - 0.4, -16, -18, W.bed + 0.5]) wet.push([x, y, z])
   assert.ok(steps.length > 500 && round.length > 2000 && wet.length > 500, `${steps.length}, ${round.length}, ${wet.length} places`)
   const through = new Map<string, { n: number; at: string }>(); let met = 0
-  const look = (eye: number[], to: number[], aimed = true) => {
-    ray.origin.set(eye[0], eye[1], eye[2]); ray.direction.set(to[0], to[1], to[2]).sub(ray.origin).normalize(); const h = bvh.raycastFirst(ray, THREE.DoubleSide), [x, , z] = h ? h.point.toArray() : [0, 0, 0]
-    if (!h && !aimed) return
-    if (h && (Math.abs(x) > w + 0.1 || z < S.z1 - 0.1 || z > S.z0 + 0.1)) return; met++; if (h && h.face!.normal.dot(ray.direction) < 0.02) return
-    const key = h ? own[h.faceIndex!] : 'nothing at all', e = through.get(key) ?? { n: 0, at: `${eye.map((v) => v.toFixed(2)).join()} to ${(h ? h.point.toArray() : to).map((v) => v.toFixed(2)).join()}` }; e.n++; through.set(key, e)
+  // the stair without its steps' uneven faces: what no look may reach. And no stone of it may be met from behind
+  const under = (z: number) => -S.drop * ((S.z0 - z) / (S.z0 - S.z1)) - 0.13, inside = (x: number, y: number, z: number) => Math.abs(x) < w && z > S.z1 + 0.03 && z < S.z0 - 0.03 && y > W.bed && y < under(z)
+  const look = (eye: number[], to: number[]) => {
+    ray.origin.set(eye[0], eye[1], eye[2]); ray.direction.set(to[0], to[1], to[2]).sub(ray.origin); const far = ray.direction.length(); ray.direction.normalize(); let reach = 0; while (reach < far + 0.05 && !inside(eye[0] + ray.direction.x * reach, eye[1] + ray.direction.y * reach, eye[2] + ray.direction.z * reach)) reach += 0.02; if (reach >= far + 0.05) return
+    met++; const h = bvh.raycastFirst(ray, THREE.DoubleSide), back = h && h.face!.normal.dot(ray.direction) > 0.02; if (h && !back && h.distance <= reach + 0.001) return
+    const at = h ? h.point.toArray() : to, key = !h ? 'through, to nothing at all' : `${back ? 'behind' : 'through, to'} ${own[h.faceIndex!]}`, e = through.get(key) ?? { n: 0, at: `${eye.map((v) => v.toFixed(2)).join()} to ${at.map((v) => v.toFixed(2)).join()}` }; e.n++; through.set(key, e)
   }
   // to where: anywhere on the stair, its steps, its sides and what lies under it down to the bed
-  for (const eyes of [steps, round, wet]) for (let k = 0; k < 120000; k++) { const z = S.z1 + (S.z0 - S.z1) * rnd(), top = -S.drop * ((S.z0 - z) / (S.z0 - S.z1)); look(eyes[Math.floor(rnd() * eyes.length)], [(rnd() * 2 - 1) * (w + 0.02), k % 3 ? top - 0.15 * rnd() : W.bed + (top - W.bed) * rnd(), z]) }
+  for (const eyes of [steps, round, wet]) for (let k = 0; k < 120000; k++) { const z = S.z1 + 0.04 + (S.z0 - S.z1 - 0.08) * rnd(), top = -S.drop * ((S.z0 - z) / (S.z0 - S.z1)); look(eyes[Math.floor(rnd() * eyes.length)], [(rnd() * 2 - 1) * (w - 0.01), k % 3 ? top - 0.14 - 0.1 * rnd() : W.bed + (top - 0.14 - W.bed) * rnd(), z]) }
   // and the views in which the rooms beyond showed through its steps (outbox 11): heading, pitch
   for (const [x, y, z, turned, pitch] of [[1.13, -9.46, -140.21, 189, -18], [-2.96, -9.43, -140.98, 165, 26], [-4.86, -10.68, -142.46, 143, 3], [5.91, -7.35, -141.94, 236, 26], [-0.31, -2.89, -130.64, 209, -15]]) for (let k = 0; k < 20000; k++) {
-    const a = ((turned + (rnd() - 0.5) * 100) * Math.PI) / 180, b = ((pitch + (rnd() - 0.5) * 70) * Math.PI) / 180; ray.origin.set(x, y, z); ray.direction.set(Math.sin(a) * Math.cos(b), Math.sin(b), -Math.cos(a) * Math.cos(b)); look([x, y, z], ray.direction.clone().multiplyScalar(30).add(ray.origin).toArray(), false) }
+    const a = ((turned + (rnd() - 0.5) * 100) * Math.PI) / 180, b = ((pitch + (rnd() - 0.5) * 70) * Math.PI) / 180; ray.origin.set(x, y, z); ray.direction.set(Math.sin(a) * Math.cos(b), Math.sin(b), -Math.cos(a) * Math.cos(b)); look([x, y, z], ray.direction.clone().multiplyScalar(30).add(ray.origin).toArray()) }
   assert.ok(met > 150000, `${met} looks met the stair`)
-  assert.deepEqual([...through].sort((a, b) => b[1].n - a[1].n).map(([k, e]) => `${e.n} of ${met} behind ${k}: ${e.at}`), [])
+  assert.deepEqual([...through].sort((a, b) => b[1].n - a[1].n).map(([k, e]) => `${e.n} of ${met} ${k}: ${e.at}`), [])
 })
