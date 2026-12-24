@@ -11,10 +11,10 @@ const split = (a, b, k, size = 0.55) => {
 }
 /** Rock that broke is measured rock (cuts.py, sheets 35 and 36): how deep it lies at a place of its sheet, in metres. */
 const BROKEN = [35, 36], hollow = (sheet, u, v, r = 0.05) => Math.max(0, -proud(sheet, u, Math.min(0.998, Math.max(0.002, v)), r))
-/** Flakes gone from an edge: how deep at t metres along it. Each begins and ends somewhere and is deepest between; from most of the edge none has gone. */
-const flake = (t, k, size = 0.42) => { const i = Math.floor(t / size); let m = 0; for (let j = i - 1; j <= i + 1; j++) { const h = hash(j * 7.31 + k * 3.7); if (h < 0.42) continue; const c = (j + 0.3 + 0.4 * hash(h * 57 + k)) * size, L = 0.06 + 0.2 * hash(h * 91 + 1) ** 1.6, q = 1 - ((t - c) / L) ** 2; if (q > 0) m = Math.max(m, L * 0.5 * q ** 0.7) } return m }
+/** Flakes gone from an edge: how deep at t metres along it. Each begins and ends somewhere and is deepest between; one side steeper than the other; from most of the edge none has gone. */
+const flake = (t, k, size = 0.55) => { const i = Math.floor(t / size); let m = 0; for (let j = i - 1; j <= i + 1; j++) { const h = hash(j * 7.31 + k * 3.7); if (h < 0.66) continue; const g = hash(h * 91 + 1), c = (j + 0.1 + 0.8 * hash(h * 57 + k)) * size, L = 0.1 + 0.34 * g ** 2.2, x = (t - c) / (L * (t > c ? 1.35 : 0.75)), q = 1 - x * x; if (q > 0) m = Math.max(m, L * (0.22 + 0.3 * hash(h * 31 + 4)) * q ** 0.8) } return m }
 /** Places along l metres, `step` apart, close together at both ends, where the edges are worn. */
-const stops = (l, step = 0.11) => { const e = [0, 0.03, 0.08].filter((v) => v < l / 3), a = e.at(-1), n = Math.max(1, Math.round((l - 2 * a) / step)); return [...e.slice(0, -1), ...[...Array(n + 1)].map((_, k) => a + ((l - 2 * a) * k) / n), ...e.slice(0, -1).reverse().map((v) => l - v)] }
+const stops = (l, step = 0.09) => { const e = [0, 0.03, 0.08].filter((v) => v < l / 3), a = e.at(-1), n = Math.max(1, Math.round((l - 2 * a) / step)); return [...e.slice(0, -1), ...[...Array(n + 1)].map((_, k) => a + ((l - 2 * a) * k) / n), ...e.slice(0, -1).reverse().map((v) => l - v)] }
 /** Lines across a stretch: every edge that must be met, a pair of them where the rock steps, and between them not further apart than `gap(at)`. */
 const lines = (from, to, fixed, steps, gap) => { const e = 0.014, on = [...new Set([from, to, ...fixed, ...steps.flatMap((v) => [v - e, v + e])].filter((v) => v >= from && v <= to))].sort((x, y) => x - y).filter((v, k, l) => !k || v - l[k - 1] > 1e-6), out = [on[0]]; for (let k = 1; k < on.length; k++) { const w = on[k] - on[k - 1], n = Math.max(1, Math.round(w / gap((on[k] + on[k - 1]) / 2))); for (let q = 1; q <= n; q++) out.push(on[k - 1] + (w * q) / n) } return out }
 /**

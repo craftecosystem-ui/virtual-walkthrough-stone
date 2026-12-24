@@ -17,7 +17,7 @@ const RING = P.LAYOUT.rooms.find((r) => r.id === 'quarry').shape.p, RAD = Math.P
 /** The four sides, the air to the left hand of each one's way: the bow towards the Nave, the north, the far end, and the long side towards the Workshop. */
 const line = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), t = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], n = [t[1], -t[0]]; return { l, at: (a, d) => [p[0] + t[0] * a + n[0] * d, p[1] + t[1] * a + n[1] * d], p, t, n } }
 export function carve(Z) {
-  const c = Z.quarry.mapped(), room = court(c, 'quarry', { y1: 5.4, piece: 3.4, stone: sandstone, slabs: 15, under: 1.6 }), { W, doors } = room, turn = RING.reduce((s, a, i) => { const b = RING[(i + 1) % RING.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0) > 0, ring = turn ? [...RING].reverse() : RING
+  const c = Z.quarry.mapped(), room = court(c, 'quarry', { y1: 5.4, piece: 3.4, stone: sandstone, slabs: 17, under: 1.6 }), { W, doors } = room, turn = RING.reduce((s, a, i) => { const b = RING[(i + 1) % RING.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0) > 0, ring = turn ? [...RING].reverse() : RING
   // the straight sides are those longer than a chord of the bow
   const long = ring.map((a, i) => [a, ring[(i + 1) % ring.length]]).filter(([a, b]) => Math.hypot(a[0] - b[0], a[1] - b[1]) > 3).map(([a, b]) => line(a, b)), sweep = (A0 - A1) * RAD * R, polar = (r, a) => [cx + r * Math.sin(a), cz - r * Math.cos(a)]
   // the bow, seen from the court, whose air lies outside the circle
