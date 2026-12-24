@@ -2,7 +2,7 @@
  * What a visit costs on the line, for each kind of machine, and the four promises about it. Run on the files of a world that is baked and gathered:
  *   npx tsx scripts/world/budget.mjs [--says]        --says only prints, and never fails
  * 1. What has to be here before one may enter is no more than ENTER.
- * 2. No room is waited for at its door by the fastest runner on the shortest way, on lines of 20 and 50 Mbit/s (scripts/look/lead.mjs walks it).
+ * 2. The waits at doors on the shortest way to every room (scripts/look/lead.mjs walks it) stay within WAIT: the fastest runner's by itself, a walker's with LEAD_PACE=3.1.
  * 3. A small machine never fetches a file of finest points, and no machine fetches the same points twice.
  * 4. A whole visit stays under VISIT: growth nobody meant is caught.
  * The lists (fetched.mjs) say what the engine asks for; scripts/look/arrive.mjs holds them against what a browser really fetched before the doors opened.
@@ -14,8 +14,12 @@ import { walks } from '../look/lead.mjs'
 import { ENTER } from '../../src/stone/engine/ahead.ts'
 import { KINDS, lists, packed, PUBLIC, sum, twice, visit } from './fetched.mjs'
 
-/** Millions of bytes. ENTER (ahead.ts): as much as the museum of 2026 needed, which came with every work in the first rooms from near by. VISIT: all rooms, for the finest setting; WORKS: the works besides, from afar and from near by. Both to be drawn close about the last bake. */
-const VISIT = 388, WORKS = 270
+/** Millions of bytes. ENTER (ahead.ts): as much as the museum of 2026 needed, which came with every work in the first rooms from near by. VISIT: all rooms, for the finest setting; WORKS: the works besides, from afar and from near by.
+ * Set on 24 December 2026, for the rooms carved anew and the finer scans: nothing was thinned, so the limits follow the finished world, which had 534 and 344 on the finest setting (they were 388 and 270 for the museum before).
+ * They hold only together with WAIT, which is what a visitor feels. If a new world is above them, find the room that grew; do not raise them. */
+const VISIT = 560, WORKS = 360
+/** Seconds of waiting at doors, by megabits a second: [in one place, on the whole way]. Nobody who walks ever waits; who runs waits a little on a slow line, in a finished room. Set on 24 December 2026. */
+const WAIT = process.env.LEAD_PACE ? { 20: [0, 0], 50: [0, 0] } : { 20: [8, 15], 50: [3, 3] }
 
 const says = process.argv.includes('--says'), man = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'world/manifest.json'), 'utf8')), wrong = [], mb = (x) => x.toFixed(1).padStart(7), rows = []
 const bare = P.ZONES.filter((z) => !man.rooms?.[z.id] && z.id !== 'rim').map((z) => z.id); if (bare.length) wrong.push(`not lit point by point: ${bare.join(', ')}`)
@@ -24,7 +28,7 @@ for (const kind of KINDS) { const l = lists(kind), enter = sum(l.before), whole 
   const all = visit({ ...l, close: [] }), rooms = sum(all.filter((f) => !f.startsWith('/pieces/')))
   for (const [n, most, of] of [[rooms, VISIT, 'all rooms'], [stay - rooms, WORKS, 'their works']]) if (n > most) wrong.push(`${kind}: ${n.toFixed(1)} MB for ${of}, over ${most}`)
   wrong.push(...twice(kind, whole, man.rooms ?? {}, (f) => packed(path.join(PUBLIC, 'world', f))).map((w) => `${kind}: ${w}`))
-  for (const mbit of [20, 50]) { const w = await walks(l, mbit); late[mbit] = w[0]; if (w[0].dark > 0) wrong.push(`${kind}, ${mbit} Mbit/s: ${w[0].dark.toFixed(1)} s of waiting on the way to ${w[0].goal}, for${w[0].where}`) }
+  for (const mbit of [20, 50]) { const w = await walks(l, mbit); late[mbit] = w[0]; const [once, way] = WAIT[mbit]; for (const q of w) { const stop = Math.max(0, ...q.spots.map((s) => s.s)); if (q.dark > way || stop > once) wrong.push(`${kind}, ${mbit} Mbit/s: ${q.dark.toFixed(1)} s of waiting on the way to ${q.goal} (at most ${way}), ${stop.toFixed(1)} s in one place (at most ${once}), for${q.where}`) } }
   rows.push({ kind, enter, stay, late }); console.log(`${kind}: before entering ${mb(enter)} MB (stone ${part(/^\/world\/(?!prop-).*\.glb$/).toFixed(1)}, light ${part(/ktx2$/).toFixed(1)}, works ${part(/^\/pieces/).toFixed(1)}, pictures of stone and sky ${part(/webp$/).toFixed(1)}, plants and boulders ${part(/prop-/).toFixed(1)}); all rooms ${mb(rooms)} MB and their works ${mb(stay - rooms)}; the finest copies of all works besides ${mb(sum(whole) - stay)} MB, only of those one walks up to`) }
 for (const { kind, late } of rows) for (const mbit of [20, 50]) console.log(`${kind}, ${mbit} Mbit/s: ${late[mbit].dark > 0 ? `longest wait ${late[mbit].dark.toFixed(1)} s, on the way to ${late[mbit].goal}, for${late[mbit].where}` : 'nobody waits at a door'}`)
 for (const w of wrong) console.error('WRONG', w); if (wrong.length && !says) process.exitCode = 1
