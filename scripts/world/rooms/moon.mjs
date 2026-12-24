@@ -23,7 +23,7 @@ function pond(c, f, q, y0, w, k, { tall = true, mirror = false, deep = 0.055, fi
   const nu = Math.round(w / fine), nv = Math.round(h / fine), u = (i) => { const t = 0.004 + (0.992 * i) / nu; return U0 + (U1 - U0) * (mirror ? 1 - t : t) }, v = (j) => V0 + (V1 - V0) * (0.002 + (0.996 * j) / nv), edge = (i, j) => i === 0 || j === 0 || i === nu || j === nv
   f.hole(a, y0, b, y1); c.patch((_, __, i, j) => f.at(a + (w * i) / nu, y0 + (h * j) / nv, -deep + (edge(i, j) ? 0 : proud(sheet, u(i), v(j), fine * 0.45) * z)), nu, nv, mat, { thin: 0.0035, orn: (i, j) => [u(i), v(j), sheet, mirror ? -1 : 1] })
   for (const [p, s] of [[[a, y0], [a, y1]], [[b, y1], [b, y0]], [[b, y0], [a, y0]], [[a, y1], [b, y1]]]) c.quad(f.at(...p, 0), f.at(...p, -deep), f.at(...s, -deep), f.at(...s, 0), mat)
-  sunk(c, f, a - 0.02, y0 - 0.02, b + 0.02, y1 + 0.02, 0, mat, { w: 0.036, out: 0.03 }); return h
+  sunk(c, f, a - 0.026, y0 - 0.026, b + 0.026, y1 + 0.026, 0, mat, { w: 0.036, out: 0.03 }); return h
 }
 /**
  * The frame of a field, seen from before from [x0, y0] to [x1, y1]: one flat band, one round moulding inside it, mitred at the corners. Its edges are rubbed, and bitten here and there, more where hands reach.
@@ -87,6 +87,6 @@ export function carve(Z) {
   }
   frames(c, W, (d) => { const o = d.a === 'moon' ? d.b : d.a; return { mat, near: true, ...{ hall: { k: 7, big: 1.3, crown: 9, lord: 'uma' }, ring: { k: 0, crown: 9, lord: 'yogini' }, dome: { k: 4, crown: 0, lord: 'teacher' }, star: { k: 1, crown: 1, lord: 'earth' } }[o] } })
   W.walls(c, mat)
-  rock(c, W, { from: HIGH - 0.02, seed: 23, wild: () => 0.7 })
+  rock(c, W, { from: HIGH - 0.02, seed: 23, wild: () => 0.7, sole: () => 0.06 }) // its foot stands a little out over the wall: closed from below
   c.sector = (x, y, z) => Math.floor((Math.atan2(cx - x, -(z - cz)) * 180) / Math.PI / 24) + (Math.hypot(x - cx, z - cz) < 38 ? 10 : 0)
 }
