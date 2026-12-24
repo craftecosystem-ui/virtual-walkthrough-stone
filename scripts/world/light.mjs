@@ -38,7 +38,7 @@ if (!isMainThread) {
   /** Lamps and the rows of small flames, straight; `into` gathers from which side. */
   const lamps = (O, N, T, U, soft, into) => { let L = 0
     for (const lp of BULBS) for (let j = 0; j < soft; j++) { const a = j * 2.4, e = [lp.p[0] - O[0] + (soft > 1 ? 0.09 * Math.cos(a) : 0), lp.p[1] - O[1] + (soft > 1 ? 0.09 * (j / (soft - 1) - 0.5) * 2 : 0), lp.p[2] - O[2] + (soft > 1 ? 0.09 * Math.sin(a) : 0)], q = Math.hypot(...e); if (q > 26) break; const c = (N[0] * e[0] + N[1] * e[1] + N[2] * e[2]) / q; if (c <= 0) continue; org.set(...O); d.set(e[0] / q, e[1] / q, e[2] / q); if (clear(q - 0.25)) { const w = (lp.power * c) / (4 * Math.PI * (q * q + 0.3)) / soft; L += w; if (into) { const i = w / Math.max(c, 0.25) / q; into[0] += i * (T[0] * e[0] + T[1] * e[1] + T[2] * e[2]); into[1] += i * (U[0] * e[0] + U[1] * e[1] + U[2] * e[2]) } } }
-    for (const y of P.DIYAS) { const ez = y[2] - O[2]; if (ez > 3.5 || ez < -3.5) continue; const ex = y[0] - O[0], ey = y[1] + 0.2 - O[1], q2 = ex * ex + ey * ey + ez * ez; if (q2 > 12) continue; const c = (N[0] * ex + N[1] * ey + N[2] * ez) / Math.sqrt(q2); if (c > 0) L += (1.5 * c) / (4 * Math.PI * (q2 + 0.12)) * (1 - q2 / 12) }
+    for (const y of P.DIYAS) { const ez = y[2] - O[2]; if (ez > 3.5 || ez < -3.5) continue; const ex = y[0] - O[0], ey = y[1] + 0.2 - O[1], q2 = ex * ex + ey * ey + ez * ez; if (q2 > 12) continue; const c = (N[0] * ex + N[1] * ey + N[2] * ez) / Math.sqrt(q2); if (c > 0) L += ((y[3] ?? 1.5) * c) / (4 * Math.PI * (q2 + 0.12)) * (1 - q2 / 12) }
     return L }
   const jobs = {
     faces(a, b) { for (let f = a; f < b; f++) {

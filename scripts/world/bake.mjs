@@ -54,7 +54,7 @@ if (!isMainThread) {
     for (const { way, k } of jaliAt(O)) { const c = N[0] * way[0] + N[1] * way[1] + N[2] * way[2]; if (c > 0) { D[v * 6] += k * c; D[v * 6 + 1] += k * c * 0.7 } }
     let L = 0
     for (const lp of BULBS) { const e = [lp.p[0] - O[0], lp.p[1] - O[1], lp.p[2] - O[2]], q = Math.hypot(...e); if (q > 26) continue; const c = (N[0] * e[0] + N[1] * e[1] + N[2] * e[2]) / q; if (c <= 0) continue; org.set(...O); d.set(e[0] / q, e[1] / q, e[2] / q); const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h || h.distance > q - 0.25) L += (lp.power * c) / (4 * Math.PI * (q * q + 0.3)) }
-    for (const y of P.DIYAS) { const ez = y[2] - O[2]; if (ez > 3.5 || ez < -3.5) continue; const ex = y[0] - O[0], ey = y[1] + 0.2 - O[1], q2 = ex * ex + ey * ey + ez * ez; if (q2 > 12) continue; const c = (N[0] * ex + N[1] * ey + N[2] * ez) / Math.sqrt(q2); if (c > 0) L += (1.5 * c) / (4 * Math.PI * (q2 + 0.12)) * (1 - q2 / 12) }
+    for (const y of P.DIYAS) { const ez = y[2] - O[2]; if (ez > 3.5 || ez < -3.5) continue; const ex = y[0] - O[0], ey = y[1] + 0.2 - O[1], q2 = ex * ex + ey * ey + ez * ez; if (q2 > 12) continue; const c = (N[0] * ex + N[1] * ey + N[2] * ez) / Math.sqrt(q2); if (c > 0) L += ((y[3] ?? 1.5) * c) / (4 * Math.PI * (q2 + 0.12)) * (1 - q2 / 12) }
     D[v * 6 + 2] = L
     if (v % 4000 === 0) parentPort.postMessage(4000)
   }
