@@ -132,6 +132,8 @@ const white = (z: P.ZoneId, night: boolean) => (!night ? WHITE[z] ?? [1, 1, 1] :
 
 /** Corners of stone sent to the graphics chip in one picture, at most, while somebody still looks at another room; one thing may be more. */
 const PORTION = 150e3
+/** Whether a shape lies on the graphics chip: three.js listens for its end from the moment it has sent it there. */
+const onChip = (g: THREE.BufferGeometry) => !!(g as unknown as { _listeners?: Record<string, unknown[]> })._listeners?.dispose?.length
 /** Metres round the eye from anywhere within which nothing of a room may show for it to be left out of the picture. */
 const HIDE = 8
 export class Engine {
@@ -416,15 +418,17 @@ export class Engine {
   /** Of the walls only what lies in the picture: in as few strokes as it takes, or the `nearest` first, so that what stands behind them is not lit for nothing. No lens: all of it. */
   private patches(cam: THREE.Camera | null, nearest = false) {
     if (cam) this.frustum.setFromProjectionMatrix(this.seenP.multiplyMatrices(cam.projectionMatrix, this.vp2.copy(cam.matrixWorld).invert()))
-    const F = this.frustum.planes
+    const F = this.frustum.planes, late: [number, number][] = [], split = cam && !nearest && this.once < 1e9 ? this.once ** 2 : 0
     for (const c of this.chunks) { if (!c.mesh.visible) continue
-      for (const o of c.mesh.children) { const t = o.userData.patches as Patches | undefined; if (!t) continue; const m = o as Strokes, at = t.from[(o.userData.all as THREE.BufferGeometry[]).indexOf(m.geometry)], b = t.box, f = o.userData.first as Strokes | undefined; let n = 0, end = -1; const line: [number, number][] = []
+      for (const o of c.mesh.children) { const t = o.userData.patches as Patches | undefined; if (!t) continue; const m = o as Strokes, at = t.from[(o.userData.all as THREE.BufferGeometry[]).indexOf(m.geometry)], b = t.box, f = o.userData.first as Strokes | undefined; let n = 0, end = -1; const line: [number, number][] = []; late.length = 0; const go = (a: number, b: number) => { if (end === a) m._multiDrawCounts[n - 1] += b - a; else { m._multiDrawStarts[n] = a * 4; m._multiDrawCounts[n++] = b - a } end = b }
         for (let q = 0; q < t.n; q++) { if (at[q] === at[q + 1]) continue
           if (cam) { let is = true; for (let k = 0, i = q * 6; is && k < 6; k++) { const { normal: v, constant: d } = F[k]; is = v.x * b[v.x > 0 ? i + 3 : i] + v.y * b[v.y > 0 ? i + 4 : i + 1] + v.z * b[v.z > 0 ? i + 5 : i + 2] + d >= 0 } if (!is) continue }
           if (nearest && cam) { const e = cam.matrixWorld.elements, i = q * 6; let d = 0; for (let a = 0; a < 3; a++) d += Math.max(b[i + a] - e[12 + a], e[12 + a] - b[i + a + 3], 0) ** 2; line.push([d, q]); continue }
-          if (end === at[q]) m._multiDrawCounts[n - 1] += at[q + 1] - at[q]; else { m._multiDrawStarts[n] = at[q] * 4; m._multiDrawCounts[n++] = at[q + 1] - at[q] } end = at[q + 1] }
+          if (split) { const e = cam!.matrixWorld.elements, i = q * 6; let d = 0; for (let a = 0; a < 3; a++) d += Math.max(b[i + a] - e[12 + a], e[12 + a] - b[i + a + 3], 0) ** 2; if (d > split) { late.push([at[q], at[q + 1]]); continue } }
+          go(at[q], at[q + 1]) }
+        const both = n; end = -1; for (const [a, z] of late) go(a, z) // the near ones first, in both passes; the far ones after them, in one
         for (const [, q] of line.sort((x, y) => x[0] - y[0])) { m._multiDrawStarts[n] = at[q] * 4; m._multiDrawCounts[n++] = at[q + 1] - at[q] }
-        m._multiDrawCount = n; if (f) f._multiDrawCount = n } }
+        m._multiDrawCount = n; if (f) f._multiDrawCount = split ? both : n } }
   }
   /** Off, every block is drawn in full: for measuring. */
   coarse = true
@@ -809,7 +813,7 @@ export class Engine {
       const known = new Map<THREE.Material, boolean>(), todo = all.filter(([, o]) => !a.made.has(o!) && !this.lies(o!, known)); if (!todo.length) return true
       await Promise.all([...new Set(todo.map(([root]) => root!))].map((root) => this.gl.compileAsync(root, cam, this.scene)))
       let begun = 0, room = 7, sent = 0; for (const way of todo) { a.made.add(way[1]!)
-        let corners = 0; way[1]!.traverse((o) => { corners += (o as THREE.Mesh).geometry?.attributes.position?.count ?? 0 })
+        let corners = 0; way[1]!.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g && !onChip(g)) corners += g.attributes.position?.count ?? 0 })
         if (performance.now() - begun > room || (sent && sent + corners > PORTION)) { const t = performance.now(); await this.step(); begun = performance.now(); room = Math.min(25, Math.max(7, (begun - t) * 0.25)); sent = 0 } sent += corners; if (this.dead || this.shot || !this.aimed) return false
         const was: [THREE.Object3D, boolean, boolean][] = [], put = (o: THREE.Object3D, v: boolean) => { was.push([o, o.visible, o.frustumCulled]); o.visible = v }
         for (const o of this.scene.children) put(o, o === way[0] || way[0].parent === o); for (const o of way[0].children) put(o, o === way[1]); put(way[0], true); way[1].traverse((o) => { put(o, o.visible || o === way[1]); o.frustumCulled = false })
@@ -821,8 +825,8 @@ export class Engine {
   /** Whether a thing lies on the graphics chip as it is drawn: its shape, the program of its stone and every picture that takes. Three.js listens for the end of a shape from the moment it has sent it there. */
   private lies(thing: THREE.Object3D, known: Map<THREE.Material, boolean>) {
     const of = (x: unknown) => this.gl.properties.get(x) as { currentProgram?: unknown; __webglTexture?: unknown; __version?: number }, sent = (v: unknown): boolean => (Array.isArray(v) ? v.every(sent) : !(v as THREE.Texture | null)?.isTexture || (v as { isRenderTargetTexture?: boolean }).isRenderTargetTexture || !(v as THREE.Texture).version || (!!of(v).__webglTexture && of(v).__version === (v as THREE.Texture).version))
-    const ready = (m: THREE.Material) => { let k = known.get(m); if (k === undefined) known.set(m, (k = !!of(m).currentProgram && Object.values((m as THREE.ShaderMaterial).uniforms ?? m).every((u) => sent((m as THREE.ShaderMaterial).uniforms ? (u as THREE.IUniform).value : u)))); return k }
-    let all = true; thing.traverse((o) => { const m = o as THREE.Mesh; if (all && m.isMesh) all = !!(m.geometry as unknown as { _listeners?: Record<string, unknown[]> })._listeners?.dispose?.length && [m.material].flat().every(ready) }); return all
+    const ready = (m: THREE.Material) => { let k = known.get(m); if (k === undefined) { const p = of(m).currentProgram as { getUniforms(): { map: Record<string, unknown> } } | undefined, takes = p?.getUniforms().map, u = (m as THREE.ShaderMaterial).uniforms; known.set(m, (k = !!takes && Object.entries(u ?? m).every(([n, v]) => !(n in takes) /* the chip never gets what the program does not read */ || sent(u ? (v as THREE.IUniform).value : v)))) } return k }
+    let all = true; thing.traverse((o) => { const m = o as THREE.Mesh; if (all && m.isMesh) all = onChip(m.geometry) && [m.material].flat().every(ready) }); return all
   }
   /** Whether the eyes may open after a jump, which was made ready before: at its best within a blink, whole soon after, and never later than that. */
   opens(waited: number) { return waited > DARK || (waited > BLINK ? !this.lacking(get().zone) && !this.bare(get().zone) : this.whole) }
@@ -1162,15 +1166,18 @@ export class Engine {
   /** Its light is still on the way, and its corners have none. */
   private unlit(c: Chunk) { return !!this.man.chunks[c.zone].corners && !this.lits.get(roomOf(c.zone))?.ready && !c.source.getAttribute('_light') }
   /** Rooms the eye can reach from `zone`; everything else is not submitted at all. */
+  /** From how many metres on stone is drawn once only, without its depth first: beyond that so little hides behind other stone that its faces are not worth sending twice. The picture is the same. */
+  once = 1e9
   /** Whether rooms wholly behind walls are left out of the visitor's own picture. */
   hiding() { return this.sparing && !this.eyes && !this.shot && !this.film.aerial && !this.rig }
   /** After the water has had its picture and before the visitor's is drawn: the stone of rooms of which nothing meets the eye from anywhere within eight metres of here. What has not been on the graphics chip yet is drawn as ever, so that it goes there as it comes and not in the picture in which it is first seen. */
   private veil(zone: P.ZoneId) {
     const p = this.camera.position; if (!this.hiding()) return
     const off = this.sight?.behind(p.x, p.y, p.z, HIDE); if (!off?.size) return
-    const sent = (g: THREE.Object3D) => { let is = true; g.traverse((o) => { const m = o as THREE.Mesh; if (is && m.isMesh) is = !!(m.geometry as unknown as { _listeners?: Record<string, unknown[]> })._listeners?.dispose?.length }); return is }
+    const sent = (g: THREE.Object3D) => { let is = true; g.traverse((o) => { const m = o as THREE.Mesh; if (is && m.isMesh) is = onChip(m.geometry) }); return is }
     for (const c of this.chunks) { const id = roomOf(c.zone); if (c.mesh.visible && id !== zone && off.has(id) && sent(c.mesh)) c.mesh.visible = false }
     for (const l of this.lits.values()) if (l.group.visible && l.id !== zone && off.has(l.id) && sent(l.group) && sent(l.first)) l.group.visible = l.first.visible = false
+    for (const w of this.water) if (w.home !== zone && off.has(w.home)) w.mesh.visible = false // nor its water, which takes a copy of the picture for itself
   }
   private show(zone: P.ZoneId, cam: THREE.Camera, all = false, doors = false) {
     // everything that stands is drawn, and only the edges of the picture leave anything out: no list of rooms or doorways, for each of them forgot an opening. What the table lets go to sleep is woken before it can show
