@@ -18,6 +18,8 @@ const TOP = 5.42, L = P.LOTUS, HON = P.HONOUR, DEG = Math.PI / 180
 export function carve(Z) {
   const c = Z.lotus.mapped(), h = HON.yaw * DEG, wall = [HON.at[0] - Math.sin(h) * 0.95, HON.at[1] + Math.cos(h) * 0.95]
   const { W } = court(c, 'lotus', { y1: TOP, piece: 2.9, marks: [{ at: wall, w: 4.4, honour: true }] }), n = W.pieces.length
+  // of the plan's plain drum under the flower only what lies below the carved one stays: its upper tiles reach out of the water, and half of each would stand round the petals as a comb
+  { const water = c.leave; c.leave = (x, y, z) => water(x, y, z) && !(y > -0.3 && Math.hypot(x - L.c[0], z - L.c[1]) < L.flower + 0.02) }
   /* a foot all round, a beam over the posts, a frieze of dwarfs, a deep eave and over it a low string */
   W.around(c, finer(worn([[0, -0.03], [0.2, -0.03], [0.2, 0.2], ...round(0.1, 0.32, 0.09, -80, 80, 3), [0.08, 0.45]], 0.018, 1), 0.02, 0.19, 0.1), { step: 0.6, rough: 0.012 })
   W.around(c, finer(worn([[-0.05, 3.62], [0.42, 3.62], [0.42, 3.98], [0.36, 4.0], [0.36, 4.38], [0.5, 4.46], [1.05, 4.34], [1.5, 4.04, 0.012], [1.54, 4.13, 0.012], [1.36, 4.34], [0.9, 4.66], [0.42, 4.84], [0.42, 4.95], [0.2, 5.0], [0.2, 5.28], [0.28, 5.31], [0.28, TOP - 0.02], [0, TOP]], 0.018, 1), 4.01, 4.37, 0.11), { step: 0.5, rough: 0.01, thin: 0.012, band: [{ name: 'creeper', y0: 3.65, y1: 3.95, raise: 0 }, { name: 'ganas', y0: 4.005, y1: 4.375, raise: 0.8 }, { name: 'cornice', y0: 4.3, y1: 4.82, raise: 0 }, { name: 'scroll-c', y0: 5.01, y1: 5.27, raise: 0 }], only: (f) => !f.gap || f.top < 3.6 })

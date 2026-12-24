@@ -485,11 +485,11 @@ export const STAIRS: Stair[] = [
 /** The wall round a turning stair is laid in courses, each cut in four: how high such a quarter is. What is cut into the wall begins and ends on them, and on a multiple of 7.5 degrees, so that no stone has to be broken for it. */
 export const COURSE = 7.5
 export const course = (s: Stair) => { const tall = s.y1 - s.y0 + 2.35; return tall / Math.ceil(tall / 1.2) / 4 }
-/** Niches for an oil bowl in the outer wall of the six stairs round the court, breast high, one about every half turn and none straight over the one before the last. `az`: seen from the stair's middle; two columns wide. */
+/** Niches for an oil bowl in the outer wall of the six stairs round the court and of the one to the ledge over the Descent, breast high, one about every half turn and none straight over the one before the last. `az`: seen from the stair's middle; two columns wide. */
 export interface Hollow { stair: string; az: number; y0: number; y1: number }
-export const NICHES: Hollow[] = STAIRS.slice(0, 6).flatMap((s) => {
+export const NICHES: Hollow[] = STAIRS.filter((s) => s.id !== 'tower').flatMap((s) => {
   const t = turning(s), q = course(s), l: Hollow[] = [], top = s.b === 'rim' ? s.y1 - 3.5 : Infinity // from there up daylight comes down the steps
-  for (let u = 90; u < t.sweep - 60 && t.y(u) < top; u += 172.5) { const k = Math.round((t.y(u) - s.y0 + 1.17) / q); l.push({ stair: s.id, az: (((Math.round((s.foot + t.dir * u) / COURSE) * COURSE) % 360) + 360) % 360, y0: s.y0 + k * q, y1: s.y0 + (k + 2) * q }) }
+  for (let u = 90; u < t.sweep - 60 && t.y(u) < top; u += 172.5) { const up = (t.y(u) - s.y0 + 1.17) / q, k = s.id === 'ledge' ? Math.ceil(up + 0.1) /* clear of the rail in its wall */ : Math.round(up); l.push({ stair: s.id, az: (((Math.round((s.foot + t.dir * u) / COURSE) * COURSE) % 360) + 360) % 360, y0: s.y0 + k * q, y1: s.y0 + (k + 2) * q }) }
   return l
 })
 for (const n of NICHES) { const s = STAIRS.find((q) => q.id === n.stair)!, l: Lamp = { p: high(polar(s.c, s.r - 0.02, n.az), n.y0 + 0.135), power: 2, wall: polar(s.c, s.r + 0.08, n.az), ledge: n.y0 + 0.004, reach: 6 }; LAMPS.push(l); flame(l) }
