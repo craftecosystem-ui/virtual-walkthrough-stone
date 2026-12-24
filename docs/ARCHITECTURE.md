@@ -49,6 +49,8 @@ How they were counted: routes are the guided tour's stops (clay), the film's sto
 (proposed), each measured in straight pieces. Clay's upper places are ridden to, not walked. Its doors were read by hand from its layout file. The
 nine cells, 3 m deep, are counted as alcoves and not as dead ends. Clay still has slightly more curve in its walls.
 
+The table is the proposal as it was approved. The collection has grown since: there are 201 stands now, and 186 works on them (`tests/unit/stone-collection.test.ts` counts them); fifteen stands are left free.
+
 ## Plan and sections
 
 Metres; x east, z south, y up. All three centres lie on x = 0.
@@ -153,6 +155,8 @@ the studio's records go on working.
 | Pigeons, flocks, fish, plants, rain, wet stone, sun and hour, lamp, photograph, tours, presence, VR, AR, guest book, studio | no feature depends on the shape of a room except where [listed below](#what-assumes-rectangles) |
 
 ### The 161 stands and twelve stations
+
+This is the move from the old rooms to the new ones, as it was approved. The forty stands that came later are not in the list; `src/stone/world/collection.ts` says what stands where today.
 
 Same names, same number, none closer to a neighbour than 1.7 m, clear of walls, doors, pillars and water. Twenty-nine new stands: nine cells, five in
 the Quarry, six in the two moon courts, nine on the Upper Walk. The list was written by `npx tsx scripts/architecture/places.mjs`. The names of works are those the museum opens with; the studio may since have moved some.

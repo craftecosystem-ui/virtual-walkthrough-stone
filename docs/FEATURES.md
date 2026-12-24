@@ -11,7 +11,7 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 |---|---|---|---|---|
 | Walking and looking | Walk with keys, mouse, touch; click to walk | T C | Yes | `src/stone/engine/visitor.ts` |
 | Walking and looking | Mouse-look | T C | Yes, without the crosshair | `V`, or the mouse on the toolbar. By default the pointer is the visitor's own and a drag looks round; `docs/ERGONOMICS.md` |
-| Walking and looking | A mark and a ripple where one clicks, and a way found round obstacles | – | *New* | `src/stone/engine/walkto.ts`, `src/stone/world/way.ts` |
+| Walking and looking | A mark and a ripple where one clicks, and a way found round obstacles | – | *New* | `src/stone/engine/walkto.ts`, `src/stone/engine/router.ts`, `src/stone/world/way.ts` |
 | Walking and looking | Gamepad; pinch and wheel to look closer while walking | – | *New* | `src/stone/engine/pad.ts` |
 | Walking and looking | Minimap always on screen | T C | Yes | Bottom left, as the whole plan or as a round map that turns with the visitor, with rooms, works, things to do, pools and the way one faces. It also opens over the screen, and can be hidden |
 | Walking and looking | Travel from the map | T C | Yes | *Plan*, *Works*, *To do* |
