@@ -28,6 +28,14 @@ for (const [zone, cs] of Object.entries(cells)) for (let n = 0; n < rays; n++) {
 }
 for (const [k, e] of [...found].sort((a, b) => b[1].n - a[1].n).slice(0, 60)) console.log(String(e.n).padStart(5), 'behind,', String(front.get(k) ?? 0).padStart(5), 'in front:', k, JSON.stringify(e.from), 'e.g.', e.at.join(','))
 if (process.argv.includes('--terrain')) console.log(spots.slice(0, 40).join(' | '))
+// a floor under every place one can walk: a look straight down that meets nothing, or only something far below, goes through a hole
+{ const lost = {}; let n = 0
+  for (const [zone, cs] of Object.entries(cells)) for (const [x, f, z] of cs) {
+    ray.origin.set(x + 0.013, f + P.EYE, z + 0.017); ray.direction.set(0, -1, 0); const h = bvh.raycastFirst(ray, THREE.DoubleSide), deep = h ? h.distance - P.EYE : Infinity
+    if (deep > 0.35) { n++; (lost[zone] ??= []).push([x, f, z].map((v) => v.toFixed(1)).join(',') + (h ? ` ${deep.toFixed(1)} down to ${own[h.faceIndex][0]}` : ' nothing')) }
+  }
+  for (const [zone, all] of Object.entries(lost)) console.log(`no floor in ${zone}: ${all.length} of ${cells[zone].length} places, e.g.`, all.filter((_, i) => i % Math.ceil(all.length / 12) === 0).join(' | '))
+  console.log(`${n} places without a floor`) }
 const total = Object.values(seen).reduce((a, b) => a + b, 0); console.log(`${total} of ${rays * Object.keys(cells).length} looks meet the back of a surface`)
 // the boards beside doors and stairs: nothing before a plate, and the wall its pegs go into not far behind
 const { BOARD, SIGNS } = await import('../../src/stone/world/signs.ts'); let bad = 0
