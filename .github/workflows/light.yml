@@ -197,7 +197,7 @@ jobs:
 
   look:
     needs: bake
-    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'versus') && !contains(github.ref_name, 'unseen') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'sizes') && !contains(github.ref_name, 'few') && !contains(github.ref_name, 'places') && !contains(github.ref_name, 'weigh') && !contains(github.ref_name, 'steps') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && !contains(github.ref_name, 'trial') && !contains(github.ref_name, 'cures') && !contains(github.ref_name, 'peek') && !contains(github.ref_name, 'versus') && !contains(github.ref_name, 'where') && !contains(github.ref_name, 'unseen') && !contains(github.ref_name, 'parts') && !contains(github.ref_name, 'rooms') && !contains(github.ref_name, 'sizes') && !contains(github.ref_name, 'few') && !contains(github.ref_name, 'places') && !contains(github.ref_name, 'weigh') && !contains(github.ref_name, 'steps') && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'glint') && !contains(github.ref_name, 'pairs') }}
     name: ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 90
@@ -418,11 +418,11 @@ jobs:
   # "versus": how long a picture takes in every room beside the museum that is live, on the same machine; "unseen": whether anything seen is left out
   versus:
     needs: bake
-    if: ${{ !cancelled() && needs.bake.result != 'failure' && (contains(github.ref_name, 'versus') || contains(github.ref_name, 'unseen')) }}
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && (contains(github.ref_name, 'versus') || contains(github.ref_name, 'unseen') || contains(github.ref_name, 'where')) }}
     name: ${{ matrix.what }}, ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { tier: [low, medium, high], what: [versus, unseen] } }
+    strategy: { fail-fast: false, matrix: { tier: [low, medium, high], what: "${{ fromJSON(contains(github.ref_name, 'where') && '[\"where\"]' || contains(github.ref_name, 'versus') && contains(github.ref_name, 'unseen') && '[\"versus\",\"unseen\"]' || contains(github.ref_name, 'versus') && '[\"versus\"]' || '[\"unseen\"]') }}" } }
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -432,14 +432,16 @@ jobs:
       - run: npm ci
       - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
         run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && rm -f public/world/*.glb public/world/hall* && git checkout -- $(git ls-files 'public/world/prop-*.glb') && cp -R ../baked/. public/world/
-      - if: matrix.what == 'versus' && contains(github.ref_name, 'versus')
+      - if: matrix.what == 'versus'
         run: |
           mkdir -p out && git worktree add ../live origin/main && ln -s "$PWD/node_modules" ../live/node_modules && cp scripts/look/versus.mjs ../live/scripts/look/
           (cd ../live && npx tsx scripts/look/versus.mjs "$GITHUB_WORKSPACE/out/live.json" ${{ matrix.tier }})
           npx tsx scripts/look/versus.mjs out/now.json ${{ matrix.tier }} parts
           (cd ../live && npx tsx scripts/look/versus.mjs "$GITHUB_WORKSPACE/out/live2.json" ${{ matrix.tier }})
           npx tsx scripts/look/versus.mjs --table out/live.json out/now.json out/live2.json
-      - if: matrix.what == 'unseen' && contains(github.ref_name, 'unseen')
+      - if: matrix.what == 'where'
+        run: npx tsx scripts/look/where.mjs out ${{ matrix.tier }}
+      - if: matrix.what == 'unseen'
         run: npx tsx scripts/look/unseen.mjs out ${{ matrix.tier }} 1200
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
