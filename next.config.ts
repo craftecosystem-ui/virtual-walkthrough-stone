@@ -47,6 +47,9 @@ const nextConfig: NextConfig = {
       // Location is asked for only when a visitor presses the button for it, and never leaves their device (ui/daylight.ts).
       { key: 'Permissions-Policy', value: 'xr-spatial-tracking=(self), camera=(self), microphone=(), geolocation=(self)' },
     ]
+    // Sutradhar's own address may frame the gallery (and nothing else) when it is named at build time: src/museum/sutradhar/switches.ts
+    const viewer = process.env.NEXT_PUBLIC_SUTRADHAR_ORIGIN ?? ''
+    const framed = /^(https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?|http:\/\/localhost(:\d+)?)$/.test(viewer)
     const immutable = [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }]
     // Baked rooms carry a content hash in their name, so they never change; the manifest that names them always revalidates.
     const forever = [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }]
@@ -62,6 +65,8 @@ const nextConfig: NextConfig = {
       { source: '/games/:path*', headers: immutable },
       { source: '/making/:path*', headers: immutable },
       { source: '/admin/:path*', headers: [{ key: 'X-Frame-Options', value: 'DENY' }, { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" }] },
+      // browsers that know frame-ancestors do not look at X-Frame-Options
+      ...(framed ? [{ source: '/gallery/:path*', headers: [{ key: 'Content-Security-Policy', value: `frame-ancestors 'self' ${viewer}` }] }] : []),
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' }, { key: 'Service-Worker-Allowed', value: '/' }] },
       { source: '/deepzoom/:path*', headers: immutable },
       { source: '/models/:path*', headers: immutable },

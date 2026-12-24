@@ -9,6 +9,7 @@ import { speakIn, langInLink, tr, useT } from '../i18n'
 import { languageOf } from '../i18n/languages'
 import { en } from '../i18n/en'
 import { house } from '../i18n/more/house'
+import { switches } from '../../museum/sutradhar/switches'
 import { MEANT, STATION_BY_ID, ZONES, type ZoneId } from '../world/plan'
 import { liveExists, openLive } from '../live-visitors/live'
 import { HuntWatch } from '../games/hunt/HuntSection'
@@ -98,7 +99,9 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     set({ phase: 'loading', bringing: false, progress: 0, tier, still: getPrefs().still, error: '', open: null, near: null })
     void (async () => {
       try {
-        const [{ Engine: E }, { KEYS }, content] = await Promise.all([brought(() => import('../engine/engine'), () => dead), brought(() => import('../engine/film'), () => dead), loadStoneContent({ exhibition, preview: q.has('preview') })])
+        // a page Sutradhar opened with ?review or a signed ?preview; null for every visitor
+        const asked = switches(), office = asked && (await import('../../museum/sutradhar/page')); if (asked) office?.begin(asked, () => [current(), get()])
+        const [{ Engine: E }, { KEYS }, content] = await Promise.all([brought(() => import('../engine/engine'), () => dead), brought(() => import('../engine/film'), () => dead), loadStoneContent({ exhibition, preview: q.has('preview') && !asked?.preview, ...(asked && office ? { fetch: office.asking(asked) } : {}) })])
         if (dead) return
         const e = (engine = new E(canvas, tier)); e.fixedScale = hold.current
         e.onSound = (c) => { atWork(); noise?.work(c) }
