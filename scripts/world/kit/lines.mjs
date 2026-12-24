@@ -33,6 +33,16 @@ export class Way {
 /** A curve as a way of short straight legs whose stone shades as round. */
 export const arcWay = (pts) => Object.assign(new Way(pts), { bent: true })
 
+/** The section of a moulding in level strips, [y0, y1, d from and to below, d from and to above]: an eave that hangs over itself has stone, air and stone again at one height. */
+function section(line, back) {
+  const Y = [...new Set(line.map((q) => Math.round(q[1] * 1e5) / 1e5))].sort((a, b) => a - b), out = []
+  for (let k = 1; k < Y.length; k++) {
+    const [lo, hi] = [Y[k - 1], Y[k]], mid = (lo + hi) / 2, at = (p, q, y) => p[0] + ((q[0] - p[0]) * (y - p[1])) / (q[1] - p[1]), X = []
+    for (let j = 1; j < line.length; j++) { const p = line[j - 1], q = line[j]; if ((p[1] < mid) !== (q[1] < mid)) X.push([at(p, q, lo), at(p, q, hi)]) }
+    X.sort((a, b) => a[0] + a[1] - b[0] - b[1]); if (X.length % 2) X.unshift([back, back]); for (let j = 1; j < X.length; j += 2) out.push([lo, hi, X[j - 1][0], X[j][0], X[j - 1][1], X[j][1]])
+  }
+  return out
+}
 /**
  * Draws a worn line along a way from `from` to `to`, ending in the corners where it reaches them and cut square elsewhere. `step`: metres between its points; `rough`: how far
  * its edges are knocked about; `band`: { name, y0, y1, d?, scale? } a scan's carving laid between two heights, raised in the stone when `step` is fine enough to follow it.
@@ -50,7 +60,7 @@ export function run(c, way, line, { from = 0, to = way.long, step = 1.2, mat = s
       c.patch((_, __, i, j) => put(i, J(j)), n, j1 - j0, mat, { normal: way.bent ? (i, j) => { const h = way.legs[way.legs.indexOf(g) + (i ? 1 : -1)] ?? g, m = [g.F[0] + h.F[0], g.F[1] + h.F[1]], l = Math.hypot(...m), [, , x, y] = line[J(j)]; return norm([(m[0] / l) * x, y, (m[1] / l) * x]) } : (_, j) => N(J(j)), orn: B ? (i, j) => B.orn(g.s + (a + (b - a) * (i / n)), line[J(j)][1]) : null, thin }); j0 = j1
     }
     // a line cut short shows its section
-    if (ends) for (const [t, s, on] of [[a, 1, a > 1e-6 || (!way.closed && g === way.legs[0])], [b, -1, b < g.l - 1e-6 || (!way.closed && g === way.legs.at(-1))]]) if (on) { const back = Math.min(...line.map((q) => q[0])) - 0.02; for (let j = 0; j < many - 1; j++) { const [d0, y0] = line[j], [d1, y1] = line[j + 1]; if (Math.abs(y1 - y0) < 1e-5) continue; c.quad(way.at(g, t, back, y0), way.at(g, t, d0, y0), way.at(g, t, d1, y1), way.at(g, t, back, y1), mat, s > 0) } }
+    if (ends) for (const [t, s, on] of [[a, 1, a > 1e-6 || (!way.closed && g === way.legs[0])], [b, -1, b < g.l - 1e-6 || (!way.closed && g === way.legs.at(-1))]]) if (on) { const back = Math.min(...line.map((q) => q[0])) - 0.02; for (const [y0, y1, a0, b0, a1, b1] of section(line, back)) c.quad(way.at(g, t, a0, y0), way.at(g, t, b0, y0), way.at(g, t, b1, y1), way.at(g, t, a1, y1), mat, s > 0) }
   }
 }
 /** Where a band of a scan lies on a moulding: its place on the sheet, and how far the stone comes forward there. */
