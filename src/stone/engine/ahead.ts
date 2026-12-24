@@ -44,17 +44,22 @@ export function ahead(id: string, rings: Ring, metres: (z: ZoneId, step: string)
   const k = ring && ring + Math.min(9999, Math.max(0, 200 + m - 3 * left(id))) / 1e5; return early ? k / 1e3 - 1 : k
 }
 
-/** Metres walked before the ways are reckoned anew; and how many metres sooner a step is begun for every million of bytes it has still to come, up to so many millions. */
-const PACE = 3, SOONER = 1.5, MOST = 30
+/** Metres walked before the ways are reckoned anew; and how many metres sooner a step is begun for every million of bytes it has still to come, up to so many millions. A room one walks away from is not needed soon:
+ * for every metre it lies farther off than it once did, it stands so many metres farther back in the queue, up to so many; and a room's works are begun so many metres before they would show. */
+const PACE = 3, SOONER = 1.5, MOST = 30, AWAY = 3, BACK = 200, WORKS = 20
 /** How far one walks from where one is until each room shows (sight.ts), kept for a few steps. */
 export class Onward {
   private at: [x: number, z: number, y: number] = [1e9, 1e9, 0]
   private far: ReadonlyMap<string, number> = new Map()
+  private least = new Map<string, number>()
   from(sight: Sight | undefined, x: number, z: number, y: number): ReadonlyMap<string, number> {
-    if (sight && (Math.hypot(x - this.at[0], z - this.at[1]) > PACE || Math.abs(y - this.at[2]) > 2)) { this.at = [x, z, y]; this.far = sight.soon(x, z, y) } return this.far
+    if (sight && (Math.hypot(x - this.at[0], z - this.at[1]) > PACE || Math.abs(y - this.at[2]) > 2)) {
+      this.at = [x, z, y]; this.far = new Map([...sight.soon(x, z, y)].map(([id, m]) => { const least = Math.min(this.least.get(id) ?? 1e9, m); this.least.set(id, least); return [id, m + Math.min(BACK, AWAY * (m - least))] }))
+    }
+    return this.far
   }
   /** Another table came. */
-  anew() { this.at = [1e9, 1e9, 0]; this.far = new Map() }
+  anew() { this.at = [1e9, 1e9, 0]; this.far = new Map(); this.least.clear() }
 }
 /**
  * The place in the queue of a room's first or second step by how far one walks until it is missed: the soonest missed comes first, wherever one turns, and what is heavy a little sooner. `soon`: of `Onward`;
@@ -63,7 +68,7 @@ export class Onward {
 export function missed(id: string, here: ZoneId, soon: ReadonlyMap<string, number>, metres: (z: ZoneId, step: string) => number, left: (step: string) => number = () => 0): number | undefined {
   const step = id.at(-1)!, z = id.slice(0, -1) as ZoneId; if ((step !== ':' && step !== '~') || !soon.size) return undefined
   const m = z === here ? 0 : soon.get(z); if (m === undefined) return undefined
-  return (100 + Math.min(800, (step === ':' ? m : Math.max(m, metres(z, id) - DUE)) - SOONER * Math.min(MOST, left(id)))) / 1e6 - 1
+  return (100 + Math.min(800, (step === ':' ? m : Math.max(m, metres(z, id) - DUE) - WORKS) - SOONER * Math.min(MOST, left(id)))) / 1e6 - 1
 }
 
 /** Millions of bytes that may be fetched before one may enter, at the very most. */
