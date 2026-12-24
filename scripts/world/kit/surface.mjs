@@ -42,7 +42,7 @@ export class Face {
    * Draws a profile along a line on the surface. path: [a, b][]; line: worn([across, proud][]), `across` to the left of the path’s way: up from a line to the right, outward from an arch. cut: { band | sheet,
    * v0, v1, from, to, by }: carved where `across` (by 0) or `proud` (by 1) lies between from and to; `tall`: metres the band measures there, `shift` along it.
    */
-  sweep(path, line, { closed = false, mat = this.mat, step = this.step, cut = null, sharp = 0.5, d = 0 } = {}) {
+  sweep(path, line, { closed = false, mat = this.mat, step = this.step, cut = null, sharp = 0.5, d = 0, caps = false } = {}) {
     let P = path.filter((p, k) => k === 0 || Math.hypot(p[0] - path[k - 1][0], p[1] - path[k - 1][1]) > 1e-5); if (closed && Math.hypot(P[0][0] - P.at(-1)[0], P[0][1] - P.at(-1)[1]) < 1e-5) P = P.slice(0, -1)
     const n = P.length, seg = closed ? n : n - 1, way = [], long = []; for (let k = 0; k < seg; k++) { const a = P[k], b = P[(k + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]); way.push([(b[0] - a[0]) / l, (b[1] - a[1]) / l]); long.push(l) }
     const left = (t) => [-t[1], t[0]] /* the left hand */, cols = []; let s = 0
@@ -56,6 +56,7 @@ export class Face {
     }
     const at = (o, q) => [o.p[0] + o.m[0] * q[0], o.p[1] + o.m[1] * q[0], q[1] + d], by = cut?.by ?? 0, B = cut?.band ? BAND[cut.band] : null, sheet = B ? B[0] : cut?.sheet, v0 = B ? B[1] : (cut?.v0 ?? 0), v1 = B ? B[2] : (cut?.v1 ?? 1), tall = cut ? (cut.tall ?? Math.abs(cut.to - cut.from)) : 1, scale = cut ? tall / ((v1 - v0) * TILE[sheet][1]) : 1
     const pieces = []; if (!cut) pieces.push([line, false]); else { const lo = Math.min(cut.from, cut.to) - 1e-4, hi = Math.max(cut.from, cut.to) + 1e-4, on = line.map((q) => q[by] >= lo && q[by] <= hi && (!cut.face || q[by === 0 ? 3 : 2] * cut.face > 0.3)); let k = 0; while (k < line.length - 1) { const w = on[k] && on[k + 1]; let j = k + 1; while (j < line.length - 1 && (on[j] && on[j + 1]) === w) j++; pieces.push([line.slice(k, j + 1), w]); k = j } }
+    if (caps && !closed) for (const [o, k] of [[cols[0], -1], [cols.at(-1), 1]]) { const low = Math.min(...line.map((q) => q[1])) - 0.02; this.c.patch((_, v, i) => this.S(...at(o, [line[i][0], low + (line[i][1] - low) * v])), line.length - 1, 2, mat, { normal: () => this.faces(at(o, [line[0][0], low]), [k * o.t[0], k * o.t[1], 0]) }) } // a line that ends in the open shows its section
     for (const [L, carved] of pieces) {
       if (L.length < 2) continue; const whole = cols
       this.c.patch((_, __, i, j) => this.S(...at(whole[i], L[j])), whole.length - 1, L.length - 1, mat, {
