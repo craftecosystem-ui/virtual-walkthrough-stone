@@ -138,7 +138,7 @@ change to either, run `scatter.mjs` without a folder: it places stones, shrubs a
 
 The bake keeps every processor core busy, so it belongs on GitHub's machines: push to a branch named `look/light-whole…` for the whole mountain. One
 machine lights every room at the corners of its stone; then the rooms are shared out among eight, each lighting its own a point every 7 cm; a last job
-gathers them and prints what each room weighs beside the limit of 170 MB. `look/light-few…` lights only the rooms named in `.github/light-rooms`
+gathers them and prints what each room weighs; what a visit costs on each kind of machine, and what it may cost, says `scripts/world/budget.mjs`. `look/light-few…` lights only the rooms named in `.github/light-rooms`
 (one line to a machine) and pictures every room before and after. A new room needs the others' light as well: `look/light-few-corners…` lights all rooms by their corners first.
 `look/light-sizes…` works out no light at all: it lays every room out, fills the map from
 the corners and weighs it, in a few minutes. `look/light-again-weigh…` only counts: `light.mjs --weigh [rooms]` says from the layout what each room will weigh
