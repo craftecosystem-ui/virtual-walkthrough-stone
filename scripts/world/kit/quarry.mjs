@@ -1,6 +1,6 @@
 /** Rock as quarrymen leave it: faces in lifts and lengths, each block gone a little deeper than the next, rows of wedge holes along the edges, chips on the floor. */
 import { proud, TILE } from '../pillar.mjs'
-import { basalt } from './stone.mjs'
+import { basalt, limestone } from './stone.mjs'
 import { hash } from './vec.mjs'
 
 /** A split face is never flat: hollows and flats where flakes have sprung off, each tilted its own way, over slow swellings. 0 to about 1. */
@@ -10,7 +10,7 @@ const split = (a, b, k, size = 0.55) => {
   return Math.min(1.2, Math.max(0, 0.8 * v + 0.2 * (0.5 + 0.5 * Math.sin(a * 1.3 + k) * Math.sin(b * 1.7 + k * 2.3))))
 }
 /** Rock that broke is measured rock (cuts.py, sheets 35 and 36): how deep it lies at a place of its sheet, in metres. */
-const BROKEN = [35, 36], hollow = (sheet, u, v, r = 0.05) => Math.max(0, -proud(sheet, u, Math.min(0.998, Math.max(0.002, v)), r))
+const BROKEN = [35, 36], HEWN = 77 /* rows of the pick (hewn.py) */, hollow = (sheet, u, v, r = 0.05) => Math.max(0, -proud(sheet, u, Math.min(0.998, Math.max(0.002, v)), r))
 /** Flakes gone from an edge: how deep at t metres along it. Each begins and ends somewhere and is deepest between; one side steeper than the other; from most of the edge none has gone. */
 const flake = (t, k, size = 0.55) => { const i = Math.floor(t / size); let m = 0; for (let j = i - 1; j <= i + 1; j++) { const h = hash(j * 7.31 + k * 3.7); if (h < 0.66) continue; const g = hash(h * 91 + 1), c = (j + 0.1 + 0.8 * hash(h * 57 + k)) * size, L = 0.1 + 0.34 * g ** 2.2, x = (t - c) / (L * (t > c ? 1.35 : 0.75)), q = 1 - x * x; if (q > 0) m = Math.max(m, L * (0.22 + 0.3 * hash(h * 31 + 4)) * q ** 0.8) } return Math.min(m, 0.06) }
 /** Places along l metres, `step` apart, close together at both ends, where the edges are worn. */
@@ -55,6 +55,9 @@ export function block(c, x, y, z, w, h, d, a, mat = basalt, seed = 1, { broken =
   const ca = seed * 2.4, cu = [Math.cos(ca) > 0 ? 1 : -1, Math.sin(ca) > 0 ? 1 : -1], bed = 0.17 + 0.15 * hash(seed * 7.7)
   // how high the stone still stands at (p, q) from its middle. It breaks along its beds: flat treads, each of its own outline, with steep breaks between
   const left = (p, q) => { if (!broken) return h; const P = p / w, Q = q / d, t = P * cu[0] * 0.8 + Q * cu[1] - 0.55 + 0.12 * Math.sin(p * 2.1 + q * 1.3 + seed) + 0.07 * Math.sin(p * 5.3 - q * 4.1 + seed * 1.7) + 0.04 * Math.sin(p * 11 + q * 9 + seed * 2.9); if (t <= 0) return h; const s = (h * broken * Math.min(1, t * 1.05 + 0.12)) / bed, k = Math.floor(s), f = Math.min(1, Math.max(0, (s - k - 0.5) / 0.4)); return Math.max(h * (1 - broken), h - bed * (k + 0.12 * (s - k) + 0.88 * f * f * (3 - 2 * f))) }
+  // A great stone that broke was being worked: on two sides the pick has gone over it in rows, and there stands a line of wedge holes for the next cut, the last of them hardly begun.
+  // Where the corner came away the rock is fresh, and pale as no old face is
+  const great = broken > 0 && h > 0.9, line = h * (0.42 + 0.2 * hash(seed * 1.9)), worked = (k) => great && (k + seed) % 2 === 0, WEDGE = 0.045, slots = (l) => { const o = []; for (let u = 0.24, k = 0; u < l - 0.3; u += 0.19 + 0.05 * hash(seed + k * 3.1), k++) o.push([u, u + 0.085, 0.075 * Math.max(0.12, Math.min(1, (l - u) / l * 1.7 - 0.25))]); return o }
   // `wild`: no edge is ruled. The faces wander, flakes have sprung from the corners and from the upper edge, most where the bed is weak
   const warp = (p, q, b) => {
     if (!wild) return [p, q, b]; const c1 = Math.max(0, w - Math.abs(p)), c2 = Math.max(0, d - Math.abs(q)), c3 = Math.max(0, h - b), near = (u, v, r) => Math.max(0, 1 - (u + v) / r), k = (p > 0 ? 3 : 0) + (q > 0 ? 7 : 0) + seed
@@ -62,12 +65,12 @@ export function block(c, x, y, z, w, h, d, a, mat = basalt, seed = 1, { broken =
     return [p - wild * (Math.sign(p) * (up + over * 0.6 * (c1 < c2 ? 1 : 0)) + (Math.abs(p) / w) * sway(b + q, p)), q - wild * (Math.sign(q) * (up + over * 0.6 * (c2 <= c1 ? 1 : 0)) + (Math.abs(q) / d) * sway(b - p, q + 2)), b - wild * over]
   }
   sides.forEach(([p, q], k) => {
-    const l = Math.hypot(q[0] - p[0], q[1] - p[1]), t = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], o = [-t[1], t[0]], S = (u, b, m) => { const P = p[0] + t[0] * u + o[0] * m, Q = p[1] + t[1] * u + o[1] * m, [lp, lq, lb] = warp(P, Q, Math.min(b, left(P, Q))), r = put(lp, lq); return [r[0], y + lb, r[1]] }, gone = broken > 0 && [...Array(41)].some((_, i) => left(p[0] + (q[0] - p[0]) * i / 40, p[1] + (q[1] - p[1]) * i / 40) < h - 0.01) /* the break took the row of holes with it */, holes = !gone && h > 0.3 && (k === (seed & 3) || hash(seed + k) > 0.6), low0 = Math.max(h * 0.3, h - 0.2), top = holes ? low0 : h - e, us = stops(l), nu = us.length - 1, on = lay(k)
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]), t = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], o = [-t[1], t[0]], S = (u, b, m) => { const P = p[0] + t[0] * u + o[0] * m, Q = p[1] + t[1] * u + o[1] * m, [lp, lq, lb] = warp(P, Q, Math.min(b, left(P, Q))), r = put(lp, lq); return [r[0], y + lb, r[1]] }, gone = broken > 0 && [...Array(41)].some((_, i) => left(p[0] + (q[0] - p[0]) * i / 40, p[1] + (q[1] - p[1]) * i / 40) < h - 0.01) /* the break took the row of holes with it */, holes = !gone && h > 0.3 && (k === (seed & 3) || hash(seed + k) > 0.6), low0 = Math.max(h * 0.3, h - 0.2), top = holes ? low0 : h - e, cuts = worked(k) ? slots(l) : [], us = [...stops(l), ...cuts.flatMap(([a, b]) => [a, a + 0.008, b - 0.008, b])].sort((a, b) => a - b).filter((v, i, all) => !i || v - all[i - 1] > 0.004), nu = us.length - 1, hewn = cuts.length > 0, on = hewn ? (p, q) => [seed * 0.31 + k * 0.23 + p / TILE[HEWN][0], 0.004 + (0.992 * q) / Math.max(h * 1.01, TILE[HEWN][1])] : lay(k), side = hewn ? HEWN : sheet
     // two sides share the heights of their points, so that they meet in one line at the corner; under a row of wedge holes the face goes on a finger's breadth behind it
-    const rows = stops(low0).concat(holes ? [low0 + 0.028] : [h - 0.17, h - 0.158, h - e].filter((v) => v > low0 + 0.005)), paint = sheet ? (i, j) => [...on(us[i], rows[j]), sheet, 1] : null
+    const rows = [...stops(low0), ...(great ? [-WEDGE, -WEDGE + 0.01, WEDGE - 0.01, WEDGE].map((v) => line + v) : [])].sort((a, b) => a - b).filter((v, i, all) => !i || v - all[i - 1] > 0.004).concat(holes ? [low0 + 0.028] : [h - 0.17, h - 0.158, h - e].filter((v) => v > low0 + 0.005)), paint = side ? (i, j) => [...on(us[i], rows[j]), side, 1] : null
     // broken rock lies as deep as it was measured, right up to a hand from the edge; a hewn face is as flat as the pick can make it
-    const deep = (u, b) => { const m = Math.max(0, Math.min(1, u / 0.07, (l - u) / 0.07, b / 0.07, (Math.min(top, left(p[0] + t[0] * u, p[1] + t[1] * u)) - b) / 0.07)); return m * (raw ? Math.min(0.16, hollow(sheet, ...on(u, b))) : 0.018 * split(u, b, seed + k, 0.5)) }
-    c.patch((_, __, i, j) => (rows[j] > top + 0.001 ? S(us[i], rows[j], -0.045 * Math.min(1, i, nu - i)) : S(us[i], rows[j], -deep(us[i], rows[j]))), nu, rows.length - 1, mat, { flip: turned(S, 0, 0), orn: paint })
+    const deep = (u, b) => { const m = Math.max(0, Math.min(1, u / 0.07, (l - u) / 0.07, b / 0.07, (Math.min(top, left(p[0] + t[0] * u, p[1] + t[1] * u)) - b) / 0.07)); const slot = Math.abs(b - line) < WEDGE - 0.004 && cuts.find(([a, e]) => u > a + 0.004 && u < e - 0.004); return m * (raw && !hewn ? Math.min(0.16, hollow(sheet, ...on(u, b))) : 0.018 * split(u, b, seed + k, 0.5)) + (slot && m > 0.9 ? slot[2] : 0) }
+    c.patch((_, __, i, j) => (rows[j] > top + 0.001 ? S(us[i], rows[j], -0.045 * Math.min(1, i, nu - i)) : S(us[i], rows[j], -deep(us[i], rows[j]))), nu, rows.length - 1, mat, { flip: turned(S, 0, 0), orn: paint, sound: true })
     const inn = (u, m) => m + (l - 2 * m) * u; if (holes) wedged(c, S, 0, l, h, { mat, seed: seed + k, back: 0.12, mitre: true }); else { c.patch((_, v, i) => S(inn(us[i] / l, e * v), top + e * v, -e * v), nu, 1, mat, { flip: turned(S, 0, 0) }); c.patch((_, v, i) => { const m = e + (0.12 - e) * v; return S(inn(us[i] / l, m), h, -m) }, nu, 1, mat, { flip: turned(S, 0, 0) }) }
     // a lip that runs in under the top, so that no light falls between the two where their points do not lie side by side
     c.patch((_, v, i) => { const m = 0.12 + 0.14 * v; return S(inn(us[i] / l, m), h, -m).map((q, k) => (k === 1 ? q - 0.12 * v : q)) }, nu, 1, mat, { flip: turned(S, 0, 0) })
@@ -75,7 +78,8 @@ export function block(c, x, y, z, w, h, d, a, mat = basalt, seed = 1, { broken =
   })
   // one that lies on a ledge is seen from below
   if (y > 0.05) c.patch((u, v) => { const [lp, lq] = warp((1 - u * 2) * w, (1 - v * 2) * d, 0), p = put(lp, lq); return [p[0], y, p[1]] }, Math.max(3, Math.round((2 * w) / 0.13)), Math.max(3, Math.round((2 * d) / 0.13)), mat)
-  const close = broken || wild, cell = close ? 0.045 : 0.16, mu = Math.max(3, Math.round(w / cell)), mv = Math.max(3, Math.round(d / cell)); c.patch((u, v) => { const X = (u * 2 - 1) * (w - 0.1), Y = (1 - v * 2) * (d - 0.1), [lp, lq, lb] = warp(X, Y, left(X, Y)), p = put(lp, lq); return [p[0], y + lb - (raw ? Math.min(0.09, 0.6 * hollow(sheet, ...lay(5)(u * w * 2, v * d * 2))) : 0.012 * split(u * w * 2, v * d * 2, seed, 0.5)) * Math.min(1, u * 6, (1 - u) * 6, v * 6, (1 - v) * 6), p[1]] }, mu, mv, mat, { ...(close ? { thin: 0.006 } : {}), orn: sheet ? (i, j) => [...lay(5)((2 * w * i) / mu, (2 * d * j) / mv), sheet, 1] : null })
+  const close = broken || wild, cell = close ? 0.045 : 0.16, mu = Math.max(3, Math.round(w / cell)), mv = Math.max(3, Math.round(d / cell)), torn = (i, j) => great && left(((i + 0.5) / mu * 2 - 1) * (w - 0.1), (1 - (j + 0.5) / mv * 2) * (d - 0.1)) < h - 0.01, top = (stone, sheet, skip) => c.patch((u, v) => { const X = (u * 2 - 1) * (w - 0.1), Y = (1 - v * 2) * (d - 0.1), [lp, lq, lb] = warp(X, Y, left(X, Y)), p = put(lp, lq); return [p[0], y + lb - (raw ? Math.min(0.09, 0.6 * hollow(sheet, ...lay(5)(u * w * 2, v * d * 2))) : 0.012 * split(u * w * 2, v * d * 2, seed, 0.5)) * Math.min(1, u * 6, (1 - u) * 6, v * 6, (1 - v) * 6), p[1]] }, mu, mv, stone, { ...(close ? { thin: 0.006 } : {}), skip, orn: sheet ? (i, j) => [...lay(5)((2 * w * i) / mu, (2 * d * j) / mv), sheet, 1] : null })
+  if (great) { top(mat, sheet, torn); top(limestone, 35, (i, j) => !torn(i, j)) } else top(mat, sheet, () => false)
 }
 /**
  * A pillar on its way out of the block: square and split at one end, hewn to eight sides further on, then to sixteen, and at the far end round and rubbed, with a first collar. at(t, x, y): the

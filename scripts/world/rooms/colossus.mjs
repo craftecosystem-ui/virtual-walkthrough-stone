@@ -6,12 +6,12 @@ import * as P from '../../../src/stone/world/plan.ts'
 import { flower } from '../kit/ceilings.mjs'
 import { bent, brick, petals } from '../kit/curved.mjs'
 import { kudu } from '../kit/doors.mjs'
-import { bracket, eave, Face, finer, pilaster, shut } from '../kit/face.mjs'
+import { bracket, eave, Face, finer, pilaster, shut, sunk } from '../kit/face.mjs'
 import { floor } from '../kit/floors.mjs'
 import { arcWay, round, run, worn } from '../kit/lines.mjs'
 import { court, frames, rock } from '../kit/open.mjs'
 import { COLOSSUS_MESH } from '../kit/reliefs.mjs'
-import { figure, heightOf, vine } from '../kit/scans.mjs'
+import { climb, figure, heightOf } from '../kit/scans.mjs'
 import { ashlar, granite, inlay, limestone, paving, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
 import { medal } from '../kit/open.mjs'
@@ -28,8 +28,8 @@ export function carve(Z) {
   for (const f of W.pieces) {
     const m = f.l / 2, north = Math.abs(f.mid[1] - zN) < 0.1, south = Math.abs(f.mid[1] - zS) < 0.1, i = Math.round((f.mid[0] - g.x0) / 6.8 - 0.5)
     if (north || south) deepNiche(c, f, m, (north ? ['teacher', 'departure', 'stupa', 'birth', 'earth'] : ['earth', 'throne', 'teacher', 'departure', 'stupa'])[i], i)
-    else if (!f.gap && !f.apse && f.mid[0] < g.x0 + 1 && f.l > 3) { medal(c, f, m, 4.6, 1.15, i, sandstone); for (const s of [-1, 1]) if (m > 2) vine(c, f, m + s * 1.75, 1.7, 7.4, 0.4, 0, s > 0 ? 'vine-c' : 'vine-d', sandstone, hash(i + s)) }
-    if (f.corner1 && f.l > 2) pilaster(c, f, f.l - 0.5, 1.16, 8.02, 0.8, 0.22, { kind: 2, seed: f.i }); if (f.corner0 && f.l > 2) pilaster(c, f, 0.5, 1.16, 8.02, 0.8, 0.22, { kind: 2, seed: f.i + n })
+    else if (!f.gap && !f.apse && f.mid[0] < g.x0 + 1 && f.l > 3) { medal(c, f, m, 4.6, 1.15, i, sandstone); for (const s of [-1, 1]) if (m > 2) climb(c, f, m + s * 1.75, 1.7, 7.4, 0.4, 0, sandstone, { seed: i * 3 + s / 2, plant: 'pearls' }) }
+    if (f.corner1 && f.l > 2) pilaster(c, f, f.l - 0.5, 1.16, 8.02, 0.8, 0.22, { kind: 2, seed: f.i, soft: true, deep: true }); if (f.corner0 && f.l > 2) pilaster(c, f, 0.5, 1.16, 8.02, 0.8, 0.22, { kind: 2, seed: f.i + n, soft: true, deep: true })
   }
   frames(c, W, (d) => (d.a === 'ante' || d.b === 'ante' ? { k: 2, crown: 1, big: 1.2, lord: 'teacher' } : { k: 5, crown: 9, lord: 'rahu' }))
   W.pieces.find((f) => f.apse).hole(-1, -1, 2 * g.niche + 1, TOP + 1); W.walls(c, sandstone, { step: 2, foot: 0, head: TOP })
@@ -48,7 +48,7 @@ function deepNiche(c, f, m, name, i) {
   c.quad(f.at(a, y0, 0), f.at(b, y0, 0), f.at(b, y0, -deep), f.at(a, y0, -deep), granite); c.quad(f.at(a, y1, -deep), f.at(b, y1, -deep), f.at(b, y1, 0), f.at(a, y1, 0), sandstone); flower(c, f.xz(m, -deep / 2), y1, 0.55)
   // the seat: a lotus on a block
   back.block(c, l - 1.12, y0, l + 1.12, seat - 0.34, 0.5, sandstone, { step: 0.8, rough: 0.006 }); back.block(c, l - 1.02, seat - 0.34, l + 1.02, seat, 0.36, sandstone, { step: 0.8 }); petals(c, back, l - 1.02, l + 1.02, seat - 0.33, seat - 0.02, 0.26, { d: 0.09, at: 0.36, fine: 3 })
-  for (const s of [-1, 1]) { pilaster(c, back, l + s * (fw / 2 + 0.17), seat, seat + fh + 0.06, 0.2, 0.16, { kind: i % 3, seed: i + s }); pilaster(c, f, m + s * (w + 0.26), 1.1, y1 + 0.1, 0.46, 0.34, { kind: (i + 1) % 3, seed: i * 3 + s }); bracket(c, f, m + s * (w + 0.26), y1 + 0.12, 0.16, 0.72, 0.5) }
+  for (const s of [-1, 1]) { pilaster(c, back, l + s * (fw / 2 + 0.17), seat, seat + fh + 0.06, 0.2, 0.16, { kind: i % 3, seed: i + s, soft: true }); pilaster(c, f, m + s * (w + 0.26), 1.1, y1 + 0.1, 0.46, 0.34, { kind: (i + 1) % 3, seed: i * 3 + s, soft: true, deep: true }); bracket(c, f, m + s * (w + 0.26), y1 + 0.12, 0.16, 0.72, 0.5) }
   run(c, back.round(l - fw / 2 - 0.36, l + fw / 2 + 0.36, 0), worn([[0, seat + fh + 0.04], [0.2, seat + fh + 0.06], [0.2, seat + fh + 0.24], [0.28, seat + fh + 0.29], [0, seat + fh + 0.4]], 0.012, 1), { step: 0.8, rough: 0.005, ends: false, band: { name: 'creeper', y0: seat + fh + 0.07, y1: seat + fh + 0.235, raise: 0 } }); if (seat + fh + 1.0 < y1) kudu(c, back, l, seat + fh + 0.38, 0.4, { seed: i })
   run(c, f.round(m - w - 0.66, m + w + 0.66, 0), worn([[0, y1 + 0.08], [0.4, y1 + 0.1], [0.4, y1 + 0.5], [0, y1 + 0.52]], 0.018, 1), { step: 0.8, rough: 0.01, ends: false, band: { name: i % 2 ? 'scroll-a' : 'scroll-b', y0: y1 + 0.11, y1: y1 + 0.49, raise: 0 } }); eave(c, f, m - w - 0.9, m + w + 0.9, y1 + 0.98, 1.05, { seed: i, tall: 0.6 }); if (i % 2 === 0) kudu(c, f, m, y1 + 1.0, 0.52, { seed: i + 3 })
 }
@@ -73,7 +73,7 @@ function niche(c) {
   const E = new Face([g.x1, zN], [g.x1, zS]), PW = 1.62, D = 1.02; for (const s of [-1, 1]) {
     const q = g.half + s * (g.niche + 0.84), R = E.round(q - PW / 2, q + PW / 2, D, -0.6, 0.12)
     run(c, R, worn([[0, -0.03], [0.34, -0.03], [0.34, 0.7], [0.26, 0.78], ...round(0.12, 1.1, 0.24, -75, 80, 5), [0.08, 1.4], [0.08, 1.56], [0.16, 1.62], [0.16, 1.76], [0, 1.9], [0, 7.7], [0.1, 7.76], [0.1, 8.5], [0, 8.56], [0, 13.1], [0.07, 13.14], [0.07, 13.4], [0, 13.44], [0, 13.7], ...round(-0.02, 14.25, 0.42, -62, 66, 7), [0.06, 14.72], [0.42, 14.95], [0.42, 15.2], [0.24, 15.26], [0.5, YS - 0.06], [-0.2, YS]], 0.03, 1), { step: 9, rough: 0.012, ends: false, band: [{ name: 'ganas', y0: 7.8, y1: 8.47, raise: 0 }, { name: 'creeper', y0: 13.15, y1: 13.39, raise: 0 }] })
-    vine(c, E, q, 2.0, 7.6, 1.05, D, s > 0 ? 'vine-a' : 'vine-c', sandstone, 0.1); vine(c, E, q, 8.66, 13.0, 1.05, D, s > 0 ? 'vine-d' : 'vine-b', sandstone, 0.5); c.quad(E.at(q - PW / 2 - 0.3, YS, D + 0.3), E.at(q + PW / 2 + 0.3, YS, D + 0.3), E.at(q + PW / 2 + 0.3, YS, -0.5), E.at(q - PW / 2 - 0.3, YS, -0.5), sandstone)
+    for (const [y0, y1] of [[2.0, 7.6], [8.66, 13.0]]) { for (const e of [-1, 1]) climb(c, E, q + e * 0.275, y0, y1, 0.5, D, sandstone, { plant: 'pearls', seed: y0 + s * 2 + e / 4, step: y0 > 8 ? 0.02 : 0.013, error: y0 > 8 ? 0.005 : 0.0022 }); sunk(c, E, q - 0.55, y0 - 0.02, q + 0.55, y1 + 0.02, D, sandstone); run(c, E.round(q - 0.018, q + 0.018, D + 0.03, D - 0.01, 0.006), [[0, y0, 1, 0], [0, y1, 1, 0]], { step: 9, ends: false }) }  c.quad(E.at(q - PW / 2 - 0.3, YS, D + 0.3), E.at(q + PW / 2 + 0.3, YS, D + 0.3), E.at(q + PW / 2 + 0.3, YS, -0.5), E.at(q - PW / 2 - 0.3, YS, -0.5), sandstone)
   }
 }
 /** The seat: two rows of lotus petals over a band of creepers, a dark step before it. */
@@ -84,9 +84,9 @@ function throne(c) {
 }
 /** The figure, an open lotus behind its head, a parasol of stone over it. */
 function statue(c) {
-  const F = COLOSSUS_MESH, x = g.back - 1.0, b = c.verts, N = F.n; c.pad(); for (let i = 0; i < F.p.length; i += 3) { c.p.push(x - F.p[i + 2] * g.tall, g.baseH + F.p[i + 1] * g.tall - 0.05, g.zc + F.p[i] * g.tall); c.n.push(-N[i + 2], N[i + 1], N[i]); c.m.push(sandstone) } c.trace(); for (const i of F.i) c.i.push(b + i); c.pad()
+  const F = COLOSSUS_MESH, x = g.back - 1.0, b = c.verts, N = F.n; c.pad(); for (let i = 0; i < F.p.length; i += 3) { c.p.push(x - F.p[i + 2] * g.tall, g.baseH + F.p[i + 1] * g.tall - 0.05, g.zc + F.p[i] * g.tall); c.n.push(-N[i + 2], N[i + 1], N[i]); c.m.push(sandstone) } c.trace(); const first = c.i.length; for (const i of F.i) c.i.push(b + i); c.pad(); c.sound(b, first)
   medal(c, new Face([97.32, g.zc - 4], [97.32, g.zc + 4]), 4, 14.3, 2.7, 1, sandstone)
-  const X = 95.1, y = 17.75, r = 2.15; bent(c, (u, v) => { const a = u * 2 * Math.PI, q = r * v, k = Math.abs(Math.cos(a * 8)) ** 0.5; return [X + Math.sin(a) * q, y + 0.62 * (1 - v * v) - 0.09 * k * v, g.zc - Math.cos(a) * q] }, 96, 8, sandstone, [X, 10, g.zc]); c.lathe(X, g.zc, [[r, y - 0.09], [r + 0.03, y - 0.42], [r + 0.13, y - 0.44], [r + 0.15, y + 0.05], [r + 0.02, y + 0.16], [r * 0.7, y + 0.62], [0.5, y + 0.95], [0.2, y + 1.0], [0.2, y + 2.0], [0.42, y + 2.2], [0.3, y + 3.7]], 48, sandstone)
+  const X = 95.1, y = 17.75, r = 2.15; bent(c, (u, v) => { const a = u * 2 * Math.PI, q = r * v, k = Math.abs(Math.cos(a * 8)) ** 0.5; return [X + Math.sin(a) * q, y + 0.62 * (1 - v * v) - 0.09 * k * v, g.zc - Math.cos(a) * q] }, 96, 8, sandstone, [X, 10, g.zc], { sound: true }); c.lathe(X, g.zc, [[r, y - 0.09], [r + 0.03, y - 0.42], [r + 0.13, y - 0.44], [r + 0.15, y + 0.05], [r + 0.02, y + 0.16], [r * 0.7, y + 0.62], [0.5, y + 0.95], [0.2, y + 1.0], [0.2, y + 2.0], [0.42, y + 2.2], [0.3, y + 3.7]], 48, sandstone)
   flower(c, [X, g.zc], y + 0.62, 0.9)
   void ashlar
 }
