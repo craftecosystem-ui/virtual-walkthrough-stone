@@ -3,7 +3,9 @@ import { test } from 'node:test'
 import { Worker } from 'node:worker_threads'
 import * as THREE from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
+// @ts-expect-error a script without types
 import { Chunk } from '../../scripts/world/kit/chunk.mjs'
+// @ts-expect-error a script without types
 import { flag } from '../../scripts/world/kit/floors.mjs'
 
 /* Where a whole row of a patch runs together in one point (the middle of a flagstone, the crown of a dome) the stone knows no way across. The bake once sent every look
