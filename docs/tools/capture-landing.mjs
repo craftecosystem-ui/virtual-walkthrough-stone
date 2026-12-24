@@ -23,8 +23,9 @@ const tried = async (name, take) => { for (let k = 0; k < 2; k++) try { return a
 const began = Date.now(), fresh = (name) => { const f = `${out}/${name === 'film' ? 'hero.mp4' : `${name}.webp`}`; return fs.existsSync(f) && fs.statSync(f).mtimeMs >= began } // an old picture under the same name is not a new one
 /** While a room is still being brought in the museum is dark behind its panels: nothing is photographed before it stands whole, with the light come up again. */
 const whole = async (q) => { await q.bringToFront(); for (let k = 0; k < 2; k++) { await q.waitForFunction(() => { const m = window.__museum; return m.engine.whole && !m.store.getState().bringing }, { timeout: 6 * 60000, polling: 500 }).catch(async () => { throw new Error(`the room never came whole: ${await q.evaluate(() => { const { engine: e, store } = window.__museum, z = store.getState().zone; return JSON.stringify({ zone: z, bringing: store.getState().bringing, whole: e.whole, owing: e.rooms?.owing?.(z)?.slice(0, 4) }) }).catch(String)}`) }); await new Promise((r) => setTimeout(r, 2500)) } }
-/** And the finest points of an opened work, if they come within three minutes: the picture is good without them too. */
-const finest = async (q, name) => { const says = [en, hi, bn].map((x) => (x.text ?? x)['work.loading']).filter(Boolean); await q.waitForFunction((says) => !says.some((t) => document.body.innerText.includes(t)), { timeout: 3 * 60000, polling: 1000 }, says).catch(() => console.log(name, 'without its finest points')) }
+/** And the finest points of an opened work: no picture says that something is still loading. */
+const LOADING = [en, hi, bn].flatMap((x) => ['work.loading', 'room.coming'].map((k) => (x.text ?? x)[k])), still = (q) => q.evaluate((says) => says.find((t) => document.body.innerText.includes(t)), LOADING)
+const finest = async (q) => { await q.waitForFunction((says) => !says.some((t) => document.body.innerText.includes(t)), { timeout: 5 * 60000, polling: 1000 }, LOADING).catch(async () => { throw new Error(`it still says: ${await still(q)}`) }) }
 /** A picture that is all but black is a mistake, whatever the log says. */
 const seen = async (data, most) => { const { data: d, info } = await sharp(data).resize(160, 100, { fit: 'fill' }).removeAlpha().raw().toBuffer({ resolveWithObject: true }); let n = 0; for (let k = 0; k < d.length; k += info.channels) if (Math.max(d[k], d[k + 1], d[k + 2]) < 9) n++; const part = n / (160 * 100); if (part > most) throw new Error(`${Math.round(part * 100)} % of it is black`) }
 fs.mkdirSync(out, { recursive: true })
@@ -56,7 +57,7 @@ try {
     const q = await browser.newPage(); try {
     await q.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]); await q.setViewport({ width: 1440, height: 900 }); q.on('pageerror', (e) => console.log(name, 'page error', e.message))
     const [a, h = ''] = link.split('#'); await q.goto(`${base}/gallery${a}&autostart&noarrival&nolive&noanalytics&quality=${process.env.TIER ?? 'medium'}${h ? '#' + h : ''}`); await q.waitForFunction(() => window.__museum && ['entered', 'film'].includes(window.__museum.store.getState().phase), { timeout: 90000 })
-    await whole(q); await finest(q, name)
+    await whole(q); await finest(q)
     if (act === 'stop') await new Promise((r) => setTimeout(r, 5000))
     else if (act === 'closer') { await q.keyboard.press('KeyC'); await new Promise((r) => setTimeout(r, 9000)); for (let k = 0; k < 2; k++) { await q.keyboard.press('+'); await new Promise((r) => setTimeout(r, 400)) } await new Promise((r) => setTimeout(r, 4000)) }
     else if (act === 'aloft') { await q.keyboard.press('KeyU'); await new Promise((r) => setTimeout(r, 16000)) }
@@ -75,7 +76,7 @@ try {
     else if (act === 'film') await new Promise((r) => setTimeout(r, 9000))
     else if (act === 'lit') await new Promise((r) => setTimeout(r, 6000))
     else if (act) { await q.keyboard.press(`Key${act.toUpperCase()}`); await new Promise((r) => setTimeout(r, 7000)); if (name === 'f-making') { const ok = await q.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /Model with the claw/.test(x.textContent)); b?.click(); return !!b }); if (!ok) console.log('making: no such step'); await new Promise((r) => setTimeout(r, 4500)) } }
-    await whole(q); await finest(q, name); const shot = await q.screenshot({ type: 'png' }); await seen(shot, 0.4)
+    await whole(q); await finest(q); const shot = await q.screenshot({ type: 'png' }); await seen(shot, 0.4); { const line = await still(q); if (line) throw new Error(`it still says: ${line}`) }
     await sharp(shot).resize({ width: 1440 }).webp({ quality: 84 }).toFile(`${out}/${name}.webp`); console.log(name)
     } finally { await q.close().catch(() => {}) }
     })
