@@ -15,8 +15,9 @@ import { mixed, opened } from './patches.mjs'
 const tidy = (ix) => { const l = new Uint32Array(ix), [to] = MeshoptEncoder.reorderMesh(l, true, false), was = []; to.forEach((x, v) => { if (x !== 0xffffffff) was[x] = v }); return Array.from(l, (x) => was[x]) }
 /** Metres off at most, list by list. */
 export const FAR = [0.01, 0.02, 0.04, 0.08]
+const FLAGS = ['ErrorAbsolute', 'LockBorder', ...(process.env.FLAGS ? process.env.FLAGS.split(',') : [])]
 /** What a corner's facing and its place on the light map weigh, in metres: as light.mjs has it. */
-const WEIGHS = 0.1
+const WEIGHS = Number(process.env.WEIGHS ?? 0.1)
 /** The edges that only one face has, by the places of their ends: the rim, where another patch goes on. Places that lie together count as one. */
 export function rimOf(ix, P) {
   const same = new Map(), id = (v) => { const k = `${P[v * 3]},${P[v * 3 + 1]},${P[v * 3 + 2]}`; let n = same.get(k); if (n === undefined) same.set(k, (n = k)); return n }, edges = new Map()
@@ -35,7 +36,7 @@ export function pieces(file, chunk, errors = FAR) {
     for (let q = 0; q < n; q++) { const l = near.subarray(from, from + sets[0][q]); from += sets[0][q]; if (l.length < 90) continue
       const to = new Map(), back = [], ix = new Uint32Array(l.length); l.forEach((v, i) => { let k = to.get(v); if (k === undefined) { to.set(v, (k = back.length)); back.push(v) } ix[i] = k })
       const P = new Float32Array(back.length * 3), A = new Float32Array(back.length * 5); back.forEach((v, k) => { P.set(pos.subarray(v * 3, v * 3 + 3), k * 3); A.set(like(v), k * 5) }); let last = l.length, rim = null
-      errors.forEach((err, k) => { const [r] = MeshoptSimplifier.simplifyWithAttributes(ix, P, 3, A, 5, [WEIGHS, WEIGHS, WEIGHS, WEIGHS, WEIGHS], null, 0, err, ['ErrorAbsolute', 'LockBorder']); if (!r.length || r.length > last * 0.85) return; if (!rim) rim = rimOf(ix, P); const now = rimOf(r, P); if ([...rim].some((e) => !now.has(e))) { kept++; return } // its rim has changed, a crack could open there: the list before serves
+      errors.forEach((err, k) => { const [r] = MeshoptSimplifier.simplifyWithAttributes(ix, P, 3, A, 5, [WEIGHS, WEIGHS, WEIGHS, WEIGHS, WEIGHS], null, 0, err, FLAGS); if (!r.length || r.length > last * 0.85) return; if (!rim) rim = rimOf(ix, P); const now = rimOf(r, P); if ([...rim].some((e) => !now.has(e))) { kept++; return } // its rim has changed, a crack could open there: the list before serves
         const f = tidy(r).map((i) => back[i]); for (let t = 0; t < f.length; t += 3) for (let turn = 0; turn < 3 && !same(f[t], f[t + 2]); turn++) { const x = f[t]; f[t] = f[t + 1]; f[t + 1] = f[t + 2]; f[t + 2] = x; if (turn === 2) split++ }
         last = f.length; count[k][q] = f.length; for (const x of f) made[k].push(x) }) }
     const cell = [c[0], c[1]]; made.forEach((m) => { if (!m.length) return cell.push(0, 0); cell.push(far.length, m.length); for (const x of m) far.push(x) }); cells.push(cell); patches.push([sets[0], ...count.map((x, k) => (made[k].length ? x : null))]) })

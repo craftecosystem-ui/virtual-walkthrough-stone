@@ -24,7 +24,7 @@ import * as THREE from 'three'
 import { MeshBVH, SAH } from 'three-mesh-bvh'
 import { blocks, coarseness, SKIN, skinned } from './kit/blocks.mjs'
 import { quick } from './kit/quick.mjs'
-import { around, split, way } from './kept.mjs'
+import { around, keepsBy, split, way } from './kept.mjs'
 import { rind } from './kit/skin.mjs'
 import { fine } from './pillar.mjs'
 import { across, aim, beneath, BULBS, bvhOf, fades, frame, G, inWindow, jaliAt, mouths, skinOf, through, worth } from './rays.mjs'
@@ -264,7 +264,7 @@ if (!isMainThread) {
 /** Every folder holds the manifest of one machine and the rooms it made. */
 function gather(dirs, agree) {
   const OUT = path.resolve(import.meta.dirname, '../../public/world'), MAN = path.join(OUT, 'manifest.json'), man = JSON.parse(fs.readFileSync(MAN, 'utf8')); man.rooms = {}
-  for (const d of dirs) { const m = JSON.parse(fs.readFileSync(path.join(d, 'manifest.json'), 'utf8')); if (m.stone) { const room = path.basename(d).replace(/^part-/, ''), of = (s) => s && P.SEES[room] ? Object.fromEntries(Object.entries(s).filter(([k]) => k === 'terrain' || around(room).has(k))) : s; agree(of(m.stone), of(man.stone), path.basename(d)); man.stone ??= m.stone } /* a room may have been lit before others far from it were cut anew: kept.mjs */ else console.log(`${path.basename(d)}: no fingerprint of its stone`)
+  for (const d of dirs) { const m = JSON.parse(fs.readFileSync(path.join(d, 'manifest.json'), 'utf8')); if (m.stone) { const room = path.basename(d).replace(/^part-/, ''), of = (s) => s && P.SEES[room] ? Object.fromEntries(Object.entries(s).filter(([k]) => k === 'terrain' || around(room).has(k))) : s; const by = keepsBy(room, m.stone, man.stone); if (by.length) console.log(`${path.basename(d)}: keeps its light beside new stone in ${by.filter((k) => around(room).has(k)).join(', ') || 'no room it sees'}`); const but = (s) => s && Object.fromEntries(Object.entries(s).filter(([k]) => !by.includes(k))); agree(but(of(m.stone)), but(of(man.stone)), path.basename(d)); man.stone ??= m.stone } /* a room may have been lit before others far from it were cut anew: kept.mjs */ else console.log(`${path.basename(d)}: no fingerprint of its stone`)
     for (const [room, r] of Object.entries(m.rooms ?? {})) {
     const names = r.files.map((f) => f.file); if (!names.every((f) => fs.existsSync(path.join(d, f)))) continue // made elsewhere
     man.rooms[room] = r; for (const k of [room, room === 'hall' ? 'pillars' : room + '+']) if (m.chunks[k] && r.files.some((f) => f.file === m.chunks[k].file)) man.chunks[k] = m.chunks[k]

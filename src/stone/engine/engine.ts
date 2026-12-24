@@ -431,17 +431,15 @@ export class Engine {
   /** Of the walls only what lies in the picture: in as few strokes as it takes, or the `nearest` first, so that what stands behind them is not lit for nothing. No lens: all of it. */
   private patches(cam: THREE.Camera | null, nearest = false) {
     if (cam) this.frustum.setFromProjectionMatrix(this.seenP.multiplyMatrices(cam.projectionMatrix, this.vp2.copy(cam.matrixWorld).invert()))
-    const F = this.frustum.planes, late: [number, number][] = [], split = cam && !nearest && this.once < 1e9 ? this.once ** 2 : 0
+    const F = this.frustum.planes
     for (const c of this.chunks) { if (!c.mesh.visible) continue
-      for (const o of c.mesh.children) { const t = o.userData.patches as Patches | undefined; if (!t) continue; const m = o as Strokes, at = t.from[(o.userData.all as THREE.BufferGeometry[]).indexOf(m.geometry)], b = t.box, f = o.userData.first as Strokes | undefined; let n = 0, end = -1; const line: [number, number][] = []; late.length = 0; const go = (a: number, b: number) => { if (end === a) m._multiDrawCounts[n - 1] += b - a; else { m._multiDrawStarts[n] = a * 4; m._multiDrawCounts[n++] = b - a } end = b }
+      for (const o of c.mesh.children) { const t = o.userData.patches as Patches | undefined; if (!t) continue; const m = o as Strokes, at = t.from[(o.userData.all as THREE.BufferGeometry[]).indexOf(m.geometry)], b = t.box, f = o.userData.first as Strokes | undefined; let n = 0, end = -1; const line: [number, number][] = []; const go = (a: number, b: number) => { if (end === a) m._multiDrawCounts[n - 1] += b - a; else { m._multiDrawStarts[n] = a * 4; m._multiDrawCounts[n++] = b - a } end = b }
         for (let q = 0; q < t.n; q++) { if (at[q] === at[q + 1] || (t.own && t.own.pick[q] !== t.level)) continue
           if (cam) { let is = true; for (let k = 0, i = q * 6; is && k < 6; k++) { const { normal: v, constant: d } = F[k]; is = v.x * b[v.x > 0 ? i + 3 : i] + v.y * b[v.y > 0 ? i + 4 : i + 1] + v.z * b[v.z > 0 ? i + 5 : i + 2] + d >= 0 } if (!is) continue }
           if (nearest && cam) { const e = cam.matrixWorld.elements, i = q * 6; let d = 0; for (let a = 0; a < 3; a++) d += Math.max(b[i + a] - e[12 + a], e[12 + a] - b[i + a + 3], 0) ** 2; line.push([d, q]); continue }
-          if (split) { const e = cam!.matrixWorld.elements, i = q * 6; let d = 0; for (let a = 0; a < 3; a++) d += Math.max(b[i + a] - e[12 + a], e[12 + a] - b[i + a + 3], 0) ** 2; if (d > split) { late.push([at[q], at[q + 1]]); continue } }
           go(at[q], at[q + 1]) }
-        const both = n; end = -1; for (const [a, z] of late) go(a, z) // the near ones first, in both passes; the far ones after them, in one
         for (const [, q] of line.sort((x, y) => x[0] - y[0])) { m._multiDrawStarts[n] = at[q] * 4; m._multiDrawCounts[n++] = at[q + 1] - at[q] }
-        m._multiDrawCount = n; if (f) f._multiDrawCount = split ? both : n; if (t.own) { m.visible = n > 0; if (f) f.visible = n > 0 } } }
+        m._multiDrawCount = n; if (f) f._multiDrawCount = n; if (t.own) { m.visible = n > 0; if (f) f.visible = n > 0 } } }
   }
   /** Off, every block is drawn in full: for measuring. */
   coarse = true
@@ -1187,8 +1185,6 @@ export class Engine {
   /** Its light is still on the way, and its corners have none. */
   private unlit(c: Chunk) { return !!this.man.chunks[c.zone].corners && !this.lits.get(roomOf(c.zone))?.ready && !c.source.getAttribute('_light') }
   /** Rooms the eye can reach from `zone`; everything else is not submitted at all. */
-  /** From how many metres on stone is drawn once only, without its depth first: beyond that so little hides behind other stone that its faces are not worth sending twice. The picture is the same. */
-  once = 1e9
   /** Whether rooms wholly behind walls are left out of the visitor's own picture. */
   hiding() { return this.sparing && !this.eyes && !this.shot && !this.film.aerial && !this.rig }
   /** After the water has had its picture and before the visitor's is drawn: the stone of rooms of which nothing meets the eye from anywhere within eight metres of here. What has not been on the graphics chip yet is drawn as ever, so that it goes there as it comes and not in the picture in which it is first seen. */

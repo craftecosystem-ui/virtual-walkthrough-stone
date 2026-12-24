@@ -15,7 +15,6 @@ if (file === '--turns') { const read = (k) => fs.readdirSync(tier, { recursive: 
 const { page, close } = await open(tier), all = {}
 try {
   if (process.env.VEIL === 'off') await page.evaluate(() => { S.e.hiding = () => false }) // with what stands behind walls, as before
-  if (process.env.ONCE) await page.evaluate((m) => { S.e.once = m }, Number(process.env.ONCE)) // the stone of other rooms from so many metres on without its first pass
   for (const z of P.ZONES) { const [x, w] = z.arrive, y = (z.floor ?? 0) + P.EYE; await stand(page, 'day', [x, y, w], [x, y, w - 10]); all[z.id] = await page.evaluate(async (x, y, z) => { const { e } = S, g = e.gl.getContext(), px = new Uint8Array(4), ms = []; e.film.playing = false
       window.time ??= () => { const t = []; for (let k = 0; k < 7; k++) { const a = performance.now(); e.mirrored = null; e.frame(0); g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); if (k > 1) t.push(performance.now() - a) } return +t.sort((a, b) => a - b)[2].toFixed(1) }
       for (let k = 0; k < 12; k++) { const a = (k * Math.PI) / 6; e.camera.lookAt(x + Math.sin(a) * 10, y, z - Math.cos(a) * 10); e.camera.updateMatrixWorld(); for (let q = 0; q < 2000; q++) { e.stream(); e.frame(0); if (q > 2 && !e.busy && !e.lacking?.(S.get().zone)) break; await new Promise((r) => setTimeout(r, 12)) } ms.push(window.time()) }
