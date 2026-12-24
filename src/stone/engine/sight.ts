@@ -21,15 +21,22 @@ export class Sight {
   }
   /** The rooms that show from anywhere within so many metres, on whatever floor. Nothing known there: undefined. */
   around(x: number, z: number, metres: number): Set<string> | undefined {
+    const bits = this.bits(x, z, metres); return bits ? new Set([...this.bit].filter(([, b]) => (bits & b) !== 0).map(([r]) => r)) : undefined
+  }
+  private bits(x: number, z: number, metres: number) {
     let bits = 0; const n = Math.ceil(metres), x0 = Math.floor(x), z0 = Math.floor(z); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) if (i * i + j * j <= metres * metres) for (const c of this.at.get((x0 + i) * 4096 + z0 + j) ?? []) bits |= c[1]
-    return bits ? new Set([...this.bit].filter(([, b]) => (bits & b) !== 0).map(([r]) => r)) : undefined
+    return bits
   }
   private row(k: number) { return this.rows.subarray(k * this.words, (k + 1) * this.words) }
   /** Whether a water may mirror a room. */
   mirrors(water: string, room: string) { const m = this.water[water], b = this.bit.get(room); return m === undefined || b === undefined || (m & b) !== 0 }
-  /** Whether a room may show from here; true wherever nothing is known, as from a height nobody stands at. `x, y, z`: the eye. */
+  private last = { q: NaN, bits: 0 }
+  /** Whether a room may show from here; true wherever nothing is known, as from a height nobody stands at. `x, y, z`: the eye. What shows from anywhere within four metres counts, on whatever floor:
+      a table made from one place in every square metre misses the hair-thin look between two pillars that opens half a step beside it. */
   may(x: number, y: number, z: number): (room: string) => boolean {
-    const c = this.place(x, y, z); return c ? (room) => { const b = this.bit.get(room); return b === undefined || (c[1] & b) !== 0 } : () => true
+    if (!this.place(x, y, z)) return () => true
+    const q = Math.floor(x) * 4096 + Math.floor(z); if (this.last.q !== q) this.last = { q, bits: this.bits(x, z, 4) }
+    const all = this.last.bits; return (room) => { const b = this.bit.get(room); return b === undefined || (all & b) !== 0 }
   }
   /** The patches that may show from here, a bit for each; none known: undefined, and all may. */
   patches(x: number, y: number, z: number) { const c = this.place(x, y, z); return c && this.row(c[2]) }
