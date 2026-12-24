@@ -23,7 +23,7 @@ import { Film } from './film'
 import { Post } from './post'
 import { ahead, awaited, bound, held, missed, ONWARD, Onward, OUTSET, type Ring, rings, shown, SIGHT, stands, works, allowed, due, DUE, FADE } from './ahead'
 import { lean, Waker } from './lean'
-import { LAMP, lampColour } from './lamps'
+import { LAMP, lampColour, TRIM } from './lamps'
 import { BREAKERS, FALL_FOOT, lip, LIP_BEDS, pour } from '../world/lip'
 import { Rooms } from './rooms'
 import { type Sight, sightFor } from './sight'
@@ -386,6 +386,7 @@ export class Engine {
   private stoneUniforms(zone: string, lo: number[], ext: number): U {
     const c = CUBES[zone as P.ZoneId]
     const u: U = { ...this.u, uLo: { value: new V(...lo) }, uExt: { value: ext }, uCube: { value: this.black }, uCubeOn: { value: 0 }, uCubeP: { value: new V(...(c?.at ?? [0, 0, 0])) }, uBoxLo: { value: new V(...(c?.lo ?? [-1, -1, -1])) }, uBoxHi: { value: new V(...(c?.hi ?? [1, 1, 1])) } }
+    if (TRIM[zone as P.ZoneId]) for (const n of ['uGoldCol', 'uSky', 'uLampCol']) u[n] = { value: (this.u[n].value as THREE.Vector3).clone() }
     this.stoneU.set(zone, u)
     return u
   }
@@ -1302,6 +1303,7 @@ export class Engine {
     const air = this.film.aerial, filming = this.film.playing && !this.inspect, target = filming ? this.filmExpo() : air ? this.expoAt('rim') : this.expoFor(zone, c.position.z); this.expo *= Math.pow(target / this.expo, 1 - Math.exp(-dt * (filming ? 5 : target > this.expo ? 1.8 : 2.6))); if (step === 0 || this.flew !== !!this.flight) { this.expo = target; this.post.snap = true; this.flew = !!this.flight }
     { const b = this.u.uOnRock!, t = air || ROCK.includes(zone) ? 1 : 0; b.value = step === 0 ? t : (b.value as number) + (t - (b.value as number)) * (1 - Math.exp(-dt * 4)) }
     { const w = air && s.hour !== 'night' ? [1, 1, 1] : white(air ? 'rim' : zone, s.hour === 'night'), k = step === 0 ? 1 : 1 - Math.exp(-dt * 0.9); ['x', 'y', 'z'].forEach((a, i) => { const t = w[i]!, v = this.post.wb as unknown as Record<string, number>; v[a] += (t - v[a]) * k }) }
+    for (const [z, { gold, shade }] of Object.entries(TRIM)) { const u = this.stoneU.get(z), lift = shade + (1 - shade) * this.cur.w[2]; if (u) for (const [n, k] of [['uGoldCol', gold], ['uSky', lift], ['uLampCol', lift]] as const) (u[n].value as THREE.Vector3).copy(this.u[n].value as THREE.Vector3).multiplyScalar(k) }
     for (const q of this.placed.values()) { const z = q.slot.zone, own = q.piece.warmth ? kelvin(q.piece.warmth) : null, k = ((q.piece.light ?? 1) * LAMP[z] * (this.inspect?.piece === q ? 1 + 2.4 * this.inspect.more : 1)) / this.expoAt(z), c = lampColour(white(z, s.hour === 'night'), own ? [own.r, own.g, own.b] : undefined)
       ;(q.uniforms.uKey.value as THREE.Vector3).set(...c).multiplyScalar(k); (q.uniforms.uRim.value as THREE.Vector3).set(0.86 * c[0], 0.95 * c[1], 1.1 * c[2]).multiplyScalar(k * 0.15) }
     if (this.live.size || step === undefined || this.eyes) this.liveStep(dt, zone)
