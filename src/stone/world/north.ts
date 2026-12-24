@@ -206,6 +206,11 @@ export const NORTH_SOLIDS: Solid[] = [
   ...PILLARS.map(([x, z]): Solid => ({ in: 'hall', shape: disc(x, z, 1.16), gap: PAD * 0.7 })), ...WELL_COLS.map(([x, z]): Solid => ({ in: 'stepwell', shape: disc(x, z, 0.6), gap: PAD * 0.7 })),
   // the piers between two bays of the reliefs
   ...[...Array(FRIEZE.bays - 1)].flatMap((_, k) => [[FRIEZE.r0 - 0.1, FRIEZE.r0 + 0.4], [FRIEZE.r1 - 0.4, FRIEZE.r1 + 0.1]].map(([p, q]): Solid => ({ in: 'frieze', shape: closed({ k: 'strip', p: on2(p, FRIEZE.a0 + (k + 1) * BAY), q: on2(q, FRIEZE.a0 + (k + 1) * BAY), w: 0.62 }), gap: 0.3 }))),
+  // a lamp on its foot in the loggia of the Lotus Court
+  { in: 'lotus', shape: disc(...inWing('bazaar', 75, 12.2), 0.22), gap: 0.3 },
+  // the slab two carvings lean on, and the giant pilasters beside the niche of the Colossus
+  { in: 'frieze', shape: closed({ k: 'strip', p: on2(51 - 1.18, 94), q: on2(51 + 1.18, 94), w: 0.36 }), gap: 0.3 },
+  ...[-1, 1].map((s): Solid => ({ in: 'colossus', shape: box(COLOSSUS.x1 - 1.36, COLOSSUS.zc + s * (COLOSSUS.niche + 0.84) - 1.15, COLOSSUS.x1 + 0.1, COLOSSUS.zc + s * (COLOSSUS.niche + 0.84) + 1.15), gap: 0.3 })),
   { in: 'colossus', shape: box(COLOSSUS.base, COLOSSUS.zc - COLOSSUS.baseHalf, COLOSSUS.back + 0.5, COLOSSUS.zc + COLOSSUS.baseHalf), gap: PAD },
   ...BEDS.map((b): Solid => ({ in: 'quarry', shape: bedShape(b), gap: PAD * 0.8 })), ...TREES.map((t): Solid => ({ in: t.zone, shape: disc(t.x, t.z, 0.75), gap: 0.35 })),
 ]

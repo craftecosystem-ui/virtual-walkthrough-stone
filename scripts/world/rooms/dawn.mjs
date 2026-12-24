@@ -47,7 +47,7 @@ export function carve(Z) {
     // second storey: houses for one, for two, for three
     if (!f.great) { const g = Math.min(l > 2.4 ? 1 + ((k * 7) % 3) : 1, 3), w = Math.min([0.95, 0.72, 0.52][g - 1], (l - 0.5) / g / 1.52); for (let i = 0; i < g; i++) shrineNiche(c, f, m + (i - (g - 1) / 2) * (l - 0.5) / g, 5.62 + (i % 2) * 0.012, w, SEATED[(k * 3 + i * 2) % 8], { ...far, fore: (i % 2) * 0.03 /* where two eaves meet, one stands before the other */, deep: 0.34, seed: k + i, gable: false, head: 'flat', fine: 0.036, error: 0.01 }) }
     // third: horseshoe windows, and little houses between them
-    const three = k % 2; for (const s of [-1, 0, 1]) { if (Math.abs(s) * 1.0 > m - 0.45) continue; if ((s === 0) === !!three) kudu(c, f, m + s * 0.95, 8.06, s ? 0.4 : 0.56, { ...far, seed: k * 3 + s, name: s ? null : SEATED[(k * 5 + 3) % 8] }); else { const [x, z] = f.xz(m + s * 0.95, 0.03); house(c, x, z, 8.06, 0.74, f.F, s ? 1 : 1.25) } }
+    const three = k % 2; for (const s of [-1, 0, 1]) { if (Math.abs(s) * 1.0 > m - 0.45) continue; if ((s === 0) === !!three) kudu(c, f, m + s * 0.95, 8.06, s ? 0.4 : 0.56, { ...far, seed: k * 3 + s, name: s ? null : SEATED[(k * 5 + 3) % 8] }); else { const [x, z] = f.xz(m + s * 0.95, 0.03), wide = s ? 0.45 : 0.54; f.block(c, m + s * 0.95 - wide, 7.83, m + s * 0.95 + wide, 8.065, 0.36, sandstone, { r: 0.03, step: 1 }); house(c, x, z, 8.06, 0.74, f.F, s ? 1 : 1.25) } }
   }
   frames(c, W, (d) => { const o = d.a === 'dawn' ? d.b : d.a; return { hall: { k: 6, big: 1.35, crown: 1, lord: 'uma' }, ring: { k: 2, crown: 2, lord: 'ganesha-h' }, ante: { k: 5, crown: 0, lord: 'earth' }, colossus: { k: 3, crown: 1, lord: 'teacher', into: 0.03 } }[o] })
   W.walls(c, ashlar)

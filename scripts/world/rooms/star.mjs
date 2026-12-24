@@ -42,7 +42,7 @@ function sky(c) {
     const r2 = K[k + 1]?.[0] ?? g.eye, m = Math.max(12, Math.round((2 * Math.PI * r) / (r > 6 ? 1.05 : 0.8) / 12) * 12)
     bent(c, (u, v) => pt(r, turn(u), y0 + (up - y0) * v), 96, 1, mat, eyeAt); if (r - r2 > 0.05) bent(c, (u, v) => pt(r + (r2 - r) * v, turn(u), up), 96, 1, mat, eyeAt)
     // the edge over it: petals that hang free, and a line of gold on every third
-    for (let q = 0; q < m; q++) { const a0 = turn((q + 0.5) / m), half = Math.PI / m; bent(c, (u, v) => { const s = u * 2 - 1, w = half * Math.min(1, 1.8 * (1 - v) ** 0.5) * 0.96; return pt(r - 0.03 - (0.07 + 0.1 * Math.sin(Math.PI * Math.min(1, v + 0.1))) * (1 - 0.7 * s * s), a0 + s * w, up - 0.02 - (up - y0 + 0.12) * v * 0.86) }, 4, 5, mat, eyeAt) }
+    for (let q = 0; q < m; q++) { const a0 = turn((q + 0.5) / m), half = Math.PI / m; const leaf = (back) => (u, v) => { const s = u * 2 - 1, w = half * Math.min(1, 1.8 * (1 - v) ** 0.5) * 0.96; return pt(r - 0.03 + back - (0.07 + 0.1 * Math.sin(Math.PI * Math.min(1, v + 0.1))) * (1 - 0.7 * s * s), a0 + s * w, up - 0.02 - (up - y0 + 0.12) * v * 0.86) }; bent(c, leaf(0), 4, 5, mat, eyeAt); bent(c, leaf(0.018), 4, 5, mat, pt(60, a0, up)) } // free in the air: whoever stands beyond sees its back
     if (k % 3 === 1) c.lathe(g.x, g.zc, [[r - 0.02, up - 0.06], [r - 0.2, up - 0.05], [r - 0.2, up - 0.01], [r - 0.02, up]], 96, gold, { flip: true })
     if (r - r2 > 0.32) { const e = (r + r2) / 2 - 0.05, w = Math.min(0.17, (r - r2) * 0.24); for (let q = 0; q < N; q++) star(c, pt(e, turn((q + 0.5) / N), up - 0.05), w) }
     y0 = up

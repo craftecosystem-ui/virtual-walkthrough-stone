@@ -49,7 +49,7 @@ function shrine(c, f, m) {
 }
 /** The lotus that never closes: four rounds of petals over the water, the seed head with its pits, and on the water flat leaves of green stone. */
 function lily(c) {
-  const [x, z] = L.c, y = -0.1; c.lathe(x, z, [[0.5, -0.82], [0.34, -0.5], [0.4, -0.2], [0.55, y]], 16, marble)
+  const [x, z] = L.c, y = -0.1; c.lathe(x, z, [[0.5, -0.82], [0.34, -0.5], [0.4, -0.2], [0.55, y]], 16, marble); c.lathe(x, z, [[L.flower, -0.03], [L.flower - 0.03, -0.016], [0.3, -0.016]], 32, marble)
   for (const [i, [n, r0, r1, y0, y1, bend]] of [[12, 0.42, 1.15, 0.0, 0.2, 0.28], [12, 0.38, 0.98, 0.06, 0.42, 0.24], [8, 0.32, 0.76, 0.12, 0.62, 0.16], [8, 0.26, 0.5, 0.2, 0.75, 0.08]].entries()) for (let k = 0; k < n; k++) { const a0 = ((k + (i % 2) / 2) / n) * 2 * Math.PI, half = (Math.PI / n) * 1.18
     for (const under of [0, 1]) c.patch((u, v) => { const s = (u - 0.5) * 2, wide = Math.sin(Math.PI * (0.16 + 0.84 * v)) ** 0.62, a = a0 + s * half * wide, r = r0 + (r1 - r0) * v, cup = 0.13 * s * s * (1 - v * 0.5); return [x + Math.sin(a) * r, y + 0.05 + y0 + (y1 - y0) * v ** 1.5 + cup - bend * 0.25 * v ** 6 - under * 0.018, z - Math.cos(a) * r] }, 6, 8, marble, { flip: !!under }) }
   c.lathe(x, z, [[0.12, y + 0.1], [0.2, y + 0.42], [0.25, y + 0.56], [0.24, y + 0.6], [0.02, y + 0.61]], 20, limestone)
