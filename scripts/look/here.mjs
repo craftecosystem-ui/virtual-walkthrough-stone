@@ -7,6 +7,7 @@
  *   npx tsx scripts/look/here.mjs opens [tier]           the built site, every room, on low, medium and high or only one of them, into scripts/out/here/opens
  *   npx tsx scripts/look/here.mjs apart [tier] [room:degrees,…] [turns]   what a picture's time goes into, thing by thing and then part by part of the stone's shader, into scripts/out/here/apart
  *   npx tsx scripts/look/here.mjs lost [tier] [views]    whether what is left out of the picture could be seen: anywhere, by the doorways, and by the doorways on a very wide screen, into scripts/out/here/lost
+ *   npx tsx scripts/look/here.mjs rules [tier] [rooms] [turns]   what each rule for leaving rooms out saves, and what it loses, against everything in the lens, into scripts/out/here/rules
  * CHIP=RTX or CHIP=Radeon must be given: it stops when Chrome draws with another chip. Which one Chrome gets is chosen outside; no setting of the computer is changed here.
  */
 import { execFileSync, spawn } from 'node:child_process'
@@ -47,4 +48,5 @@ else if (what === 'dark') {
   for (const v of views.split(',')) { const [room] = v.split(':'); run(ROOT, 'scripts/look/layers.mjs', path.join(out, `layers-${tier}-${room}.json`), tier, '9b1ebd7', v, turns); run(ROOT, 'scripts/look/shade.mjs', path.join(out, `shade-${tier}-${room}.json`), tier, room, turns) }
 } else if (what === 'lost') {
   await chipIs(); let bad = 0; for (const [name, env] of Object.entries({ anywhere: {}, doors: { DOORS: '1' }, wide: { DOORS: '1', SHAPE: '2520x810' } })) { Object.assign(process.env, { DOORS: '', SHAPE: '' }, env); try { run(ROOT, 'scripts/look/unseen.mjs', path.join(out, name), a ?? 'low', b ?? '400', String(9000 + name.length)) } catch { bad++ } } process.exitCode = bad ? 1 : 0
-} else throw new Error('light, pictures, dark, opens, table, apart or lost')
+} else if (what === 'rules') { await chipIs(); run(ROOT, 'scripts/look/rules.mjs', path.join(out, `rules-${a ?? 'low'}.json`), a ?? 'low', b ?? 'marble,court,hall,stepwell,moon,dawn', process.argv[5] ?? '3')
+} else throw new Error('light, pictures, dark, opens, table, apart, lost or rules')
