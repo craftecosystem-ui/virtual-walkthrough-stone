@@ -92,6 +92,7 @@ if (!isMainThread) {
   const word = (k) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : null), slice = word('--slice')?.split('/').map(Number) ?? null, joined = word('--join'), mark = `${printed(stone)} ${nv} ${nl} ${rays}`
   const spots = [...P.SLOTS.map((s) => [s.id, s.x, s.y + 0.7, s.z]), ...P.STATIONS.map((s) => [s.id, s.x, s.y + P.STATION_TOP[s.kind] + (s.kind === 'making' ? 1.1 : 0.5), s.z])], probes = spots.map((s) => s.slice(1))
   if (joined) slotRows = collect(joined, mark, nl, rays, hit, dir)
+  else if (argv.includes('--bare')) { new Int32Array(hit).fill(-1); slotRows = spots.map(() => []) } // only the shape of the stone, for the table of what can be seen: nobody looks round, all is under open sky
   else await Promise.all([...Array(threads)].map((_, t) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { pos, nor, idx, lidx, land, tidx, own: [range.terrain[0], range.terrain[0] + range.terrain[1]], first, faces, rays, hit, dir, start: 0, end: nl, lane: slice ? [(slice[0] - 1) * threads + t, slice[1] * threads] : [t, threads], slots: t === 0 && (!slice || slice[0] === 1) ? probes : null } }); w.on('message', (m) => { if (m === 'done') ok(); else if (m.slots) slotRows = m.slots; else done += m }); w.on('error', no) })))
   if (slice) { keep(slice, mark, nl, rays, hit, dir, threads, slotRows); console.log(`slice ${slice.join(' of ')}: ${((Date.now() - t0) / 1000).toFixed(0)} s`); process.exit(0) }
   const tTrace = Date.now() - t0, H = new Int32Array(hit).fill(-2, nl * rays), D = new Float32Array(dir)
