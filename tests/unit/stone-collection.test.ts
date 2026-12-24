@@ -79,3 +79,13 @@ test('the workshop’s pieces claim nothing the workshop has not confirmed', () 
 test('every piece has its near and far models', () => {
   for (const p of PIECES) for (const e of ['.glb', '.far.glb']) assert.ok(fs.existsSync(path.join(root, 'public', p.model + e)), p.model + e)
 })
+
+test('README and the museum guide give the numbers of works, licences and sizes as they are', () => {
+  const all = PIECES, n = (l: string) => all.filter((p) => p.license === l).length, read = (f: string) => fs.readFileSync(f, 'utf8'), guide = read('docs/MUSEUM.md'), kit = read('docs/readme-kit/kit.json'), readme = read('README.md')
+  for (const t of [`among ${all.length} scanned works`, `It shows ${all.length} scanned works`, `| ${all.length} works to open`]) assert.ok(readme.includes(t), t)
+  for (const t of [`${all.length} scanned works`, `${all.length} scans to open`, `${all.length - n('Workshop')} works from India`]) assert.ok(kit.includes(t), t)
+  for (const t of [`the ${all.length} works`, `| CC BY 4.0 | ${n('CC BY 4.0')} |`, `| CC0 | ${n('CC0')} |`, `| Workshop | ${n('Workshop')} |`]) assert.ok(guide.includes(t), t)
+  const said = [...guide.matchAll(/^\| `(\w+)` \|.*\| (\d+) \|$/gm)].reduce((s, m) => s + Number(m[2]), 0); assert.equal(said, all.length, 'the works of all rooms together')
+  const mb = (end: RegExp) => fs.readdirSync('public/pieces').filter((f) => end.test(f)).reduce((s, f) => s + fs.statSync(`public/pieces/${f}`).size, 0) / 1e6
+  for (const [end, row] of [[/\.far\.glb$/, /far\.glb`, light copy \| ([\d,]+) MB/], [/^[^.]+\.glb$/, /<id>\.glb`, close copy \| ([\d,]+) MB/], [/\.full\.glb$/, /every triangle of the scan \| ([\d,]+) MB/]] as const) { const is = Number(row.exec(guide)?.[1].replace(',', '')); assert.ok(Math.abs(is - mb(end)) < 0.05 * mb(end), `${row}: ${is}, on disk ${mb(end).toFixed(0)}`) }
+})
