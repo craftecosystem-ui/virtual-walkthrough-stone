@@ -38,11 +38,15 @@ try {
     if (!asked(name, name.startsWith('f-') ? 'features' : 'rooms')) continue
     await tried(name, async () => {
     await page.setViewport({ width: w, height: h }); const t = Date.now()
-    const data = await page.evaluate(async (cam) => {
+    await page.evaluate(async (cam) => {
       const { engine: e, store, teleport } = window.__museum, [x, z, yaw, pitch, y] = cam.at, a = (yaw * Math.PI) / 180, b = (pitch * Math.PI) / 180, eye = [x, y + (cam.eye ?? 1.65), z]
       store.getState().setTimeOfDay(cam.hour); store.setState({ rain: cam.air === 'rain' || cam.air === 'storm', storm: cam.air === 'storm', torch: cam.air === 'torch' }); await new Promise((r) => setTimeout(r, 600))
       teleport(x, z, yaw, pitch, y); await new Promise((r) => setTimeout(r, 1500)) // the room is fetched before it is photographed
       e.resize(); e.visitor.update = () => { e.camera.position.set(...eye); e.camera.up.set(0, 1, 0); e.camera.lookAt(eye[0] + Math.sin(a) * Math.cos(b), eye[1] + Math.sin(b), eye[2] - Math.cos(a) * Math.cos(b)); e.camera.fov = e.fov = cam.lens; e.camera.updateProjectionMatrix(); e.camera.updateMatrixWorld() }
+    }, cam)
+    await whole(page) // every room in sight from there, too: from the look-out one sees into all the galleries round the court, and they come last
+    const data = await page.evaluate(async (cam) => {
+      const { engine: e, store } = window.__museum, a = (cam.at[2] * Math.PI) / 180
       for (let k = 0; k < 40; k++) e.frame(0.1)
       await e.settle(); for (let k = 0; k < 4; k++) e.frame(0.02); e.frame(0)
       if (cam.air === 'storm') { for (let k = 0; k < 600 && e.u.uStorm.value.x < 1; k++) { e.frame(0.05); if (k % 8 === 7) await new Promise((r) => setTimeout(r)) } if (e.u.uStorm.value.x < 1) throw new Error('the storm has not come up'); e.storm.hold(a + 0.12); for (let k = 0; k < 3; k++) e.frame(0.02) } // one flash, held at its brightest a little beside the middle
