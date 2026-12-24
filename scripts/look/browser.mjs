@@ -6,6 +6,7 @@ import pp from 'puppeteer-core'
 
 /** The engine alone in headless Chrome, without the site around it: `window.S` is { e: Engine, get, set }. */
 export const ROOT = path.resolve(import.meta.dirname, '../..')
+export const CHROME = process.env.CHROME_PATH ?? (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome')
 const TYPE = { '.glb': 'model/gltf-binary', '.json': 'application/json', '.webp': 'image/webp', '.svg': 'image/svg+xml' }
 const ENTRY = `import { Engine } from './src/stone/engine/engine.ts'
 import { PIECES } from './src/stone/world/collection.ts'
@@ -32,7 +33,7 @@ export async function open(tier = 'medium', { before = null, got = null } = {}) 
     r.setHeader('content-type', TYPE[path.extname(f)] ?? 'application/octet-stream'); fs.createReadStream(f).pipe(r)
   })
   await new Promise((k) => srv.listen(0, '127.0.0.1', k))
-  const win = process.platform === 'win32', b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, protocolTimeout: Number(process.env.LOAD_MS ?? 300000), args: [...(win ? ['--use-angle=d3d11'] : []), ...(process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-shader-disk-cache'], defaultViewport: { width: 1440, height: 810 } })
+  const win = process.platform === 'win32', b = await pp.launch({ executablePath: CHROME, headless: true, protocolTimeout: Number(process.env.LOAD_MS ?? 300000), args: [...(win ? ['--use-angle=d3d11'] : []), ...(process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-shader-disk-cache'], defaultViewport: { width: 1440, height: 810 } })
   const p = await b.newPage(), close = async () => { await b.close(); srv.close() }
   p.on('console', (m) => { if (/Shader Error|not compiled/.test(m.text())) { console.log(m.text().slice(0, 900)); process.exitCode = 1 } }); p.on('pageerror', (x) => console.log('page error', x.message.slice(0, 400)))
   if (before) await p.evaluateOnNewDocument(before)

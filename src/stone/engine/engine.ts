@@ -568,7 +568,7 @@ export class Engine {
     const prism = (top: THREE.Vector3[], dir: readonly number[], len: number, k: number, s: number) => {
       const d = new V(...dir).multiplyScalar(-len), n = top.length, mid = top.reduce((a, b) => a.add(b), new V()).divideScalar(n), axis = d.clone().normalize()
       for (let i = 0; i < n; i++) { const a = top[i], b = top[(i + 1) % n], c = b.clone().add(d), e = a.clone().add(d); const sm = (p: THREE.Vector3) => { const r = p.clone().sub(mid); r.addScaledVector(axis, -r.dot(axis)); return r.normalize() }, fn = new V().crossVectors(b.clone().sub(a), d).normalize(), na = n > 6 ? sm(a) : fn, nb = n > 6 ? sm(b) : fn
-        for (const [p, q, v, u] of [[a, na, 0, 0], [b, nb, 0, 1], [c, nb, 1, 1], [a, na, 0, 0], [c, nb, 1, 1], [e, na, 1, 0]] as [THREE.Vector3, THREE.Vector3, number, number][]) { pos.push(p.x, p.y, p.z); nor.push(q.x, q.y, q.z); uv.push(u, v); kind.push(k, s) } }
+        for (const [p, q, v, u] of [[a, na, 0, 0], [b, nb, 0, 1], [c, nb, 1, 1], [a, na, 0, 0], [c, nb, 1, 1], [e, na, 1, 0]] as [THREE.Vector3, THREE.Vector3, number, number][]) { pos.push(p.x, p.y, p.z); nor.push(q.x, q.y, q.z); uv.push(n > 6 ? 0.5 : u, v); kind.push(k, n > 6 ? s * 0.65 : s) } } // a round beam is one beam: it fades by the turn of its side, not once for every face of it; as strong as before on the whole
     }
     const h = P.HALL.wellHalf, y = P.HALL.h
     for (const [x, z] of P.HALL.wells) { const t = Math.atan2(x - P.CH[0], P.CH[1] - z), c = Math.cos(t), s = Math.sin(t); prism([[-h, -h], [h, -h], [h, h], [-h, h]].map(([a, b]) => new V(x + a * c - b * s, y + 1.5, z + a * s + b * c)), P.SUN_DAY, 15, 0, 0.034) }

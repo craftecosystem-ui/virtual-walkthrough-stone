@@ -78,7 +78,7 @@ test('a way that grows while it is walked is walked like one known from the star
   assert.deepEqual(bad, [])
 })
 test('from the hall into the tower, whose door is on its far side beyond the moat', () => {
-  for (const [a, b] of [[at(11, -61), at(-2.8, -3.4)], [at(-14, -60), at(2.4, -6.3)], [at(0, -57), at(0, -2)]]) { const w = walk(a, b); assert.equal(w.bad, ''); assert.ok(w.r!.whole && Math.hypot(w.b.p.x - b.x, w.b.p.z - b.z) < 0.5, say(w.b.p)) }
+  for (const [a, b] of [[at(11, -61), at(-2.8, -3.4)], [at(-12.5, -61.5), at(2.4, -6.3)], [at(0, -57), at(0, -2)]]) { const w = walk(a, b); assert.equal(w.bad, ''); assert.ok(w.r!.whole && Math.hypot(w.b.p.x - b.x, w.b.p.z - b.z) < 0.5, say(w.b.p)) }
 })
 test('when other sculptures arrive only the floor round them is forgotten, and every way is the one a fresh search finds', () => {
   const all = c.posts, w = new Way(c), here = P.ZONES.map((z) => ({ x: z.arrive[0], y: z.floor, z: z.arrive[1] })), pick = <T,>(l: readonly T[]) => l[Math.floor(rnd() * l.length)], bad: string[] = []
