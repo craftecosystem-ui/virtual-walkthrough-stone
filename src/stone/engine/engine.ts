@@ -29,6 +29,7 @@ import { Rooms } from './rooms'
 import { type Sight, sightFor } from './sight'
 import { thinned, unpackSteps, type Steps } from './steps'
 import { Pixels } from './pixels'
+import { borrowed, extra } from './behind'
 import { Carved, type Lit } from './carved'
 import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, type Traceable } from './photo'
 import { openCollider } from '../world/collide'
@@ -347,7 +348,7 @@ export class Engine {
   private async cornered(c: Chunk) {
     const m = this.man.chunks[c.zone]; if (!m.corners || c.source.getAttribute('_light')) return
     const b = await bytes('/world/' + m.corners, this.asking), n = c.source.getAttribute('position').count, to = new Uint8Array(n * 12); MeshoptDecoder.decodeVertexBuffer(to, n, 12, new Uint8Array(b)); const all = new THREE.InterleavedBuffer(to, 12)
-    for (const g of [c.source, ...c.mesh.children.flatMap((x) => (x.userData.all as THREE.BufferGeometry[] | undefined) ?? [(x as THREE.Mesh).geometry])]) { g.setAttribute('_surface', new THREE.InterleavedBufferAttribute(all, 4, 0)); g.setAttribute('_light', new THREE.InterleavedBufferAttribute(all, 4, 4, true)); g.setAttribute('_tint', new THREE.InterleavedBufferAttribute(all, 4, 8, true)) }
+    for (const g of [c.source, ...c.mesh.children.flatMap((x) => (x.userData.all as THREE.BufferGeometry[] | undefined) ?? [(x as THREE.Mesh).geometry])]) { const own = g.userData.borrows as Uint32Array | undefined, put = (name: string, at: number, whole: boolean) => { const a = new THREE.InterleavedBufferAttribute(all, 4, at, whole); g.setAttribute(name, own ? borrowed(a as unknown as THREE.BufferAttribute, own) : a) }; put('_surface', 0, false); put('_light', 4, true); put('_tint', 8, true) }
   }
   /** The finest points of a room's light and carving. */
   private async refine(id: string) { const l = this.lits.get(id); if (!l?.ready || l.refined) return; await l.refine(this.gl, (f) => this.rooms.take(f), this.step); if (l.refined) this.rooms.spent(l.fine) }
@@ -456,6 +457,7 @@ export class Engine {
     // drawn from the same lists of faces as the room itself, which so lie on the chip once
     const cast = raw(S.DEPTH_VS, S.DEPTH_FS, { uLo: sunk, uExt: u.uExt, uVP: { value: null } }, { side: THREE.DoubleSide }), depth = zone === 'land' ? null : Object.assign(new THREE.Group(), { material: cast })
     if (depth) for (const c of mesh.children) { const x = new THREE.Mesh((c.userData.all as THREE.BufferGeometry[] | undefined)?.[0] ?? (c as THREE.Mesh).geometry, cast); x.frustumCulled = false; depth.add(x) }
+    { const more = extra(zone, { g, lo: m.lo, ext: m.ext }); if (more) { const c = new THREE.Mesh(more.geometry, mat); c.name = 'behind'; c.position.copy(more.at); c.updateMatrixWorld(); c.matrixAutoUpdate = false; mesh.add(c) } } // stone behind joints that stand open: it casts nothing
     return { zone, mesh, depth, source: g }
   }
 
