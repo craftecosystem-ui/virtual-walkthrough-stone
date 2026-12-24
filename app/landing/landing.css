@@ -1690,7 +1690,7 @@
   line-height: 1.95;
 }
 .lp:is(:lang(ur), :lang(ks)) :is(.lp-eyebrow, .lp-hero__kicker) {
-  margin-bottom: 24px !important;
+  margin-bottom: clamp(26px, 3.6vw, 52px) !important;
 }
 /* scripts with wide letters: one long word fits a phone */
 @media (max-width: 640px) {
