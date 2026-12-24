@@ -122,6 +122,9 @@ const BACKDROP: P.ZoneId[] = [...P.SEES.cleft, 'stepwell']
 
 /** How far the eye has adapted to each room's light: sky-lit marble reads white, lamp-lit rock keeps its warmth. */
 const WHITE: Partial<Record<P.ZoneId, number[]>> = { ring: [0.90, 1, 1.22], upper: [0.86, 1.02, 1.18], hall: [0.84, 1, 1.38], nave: [0.88, 1, 1.30], workshop: [0.84, 1, 1.42], bazaar: [0.96, 1, 1.08], frieze: [0.95, 1, 1.12], star: [0.96, 1, 1.12], ante: [0.93, 1, 1.18], cells: [0.98, 1, 1.02], colossus: [1.03, 1, 0.96], marble: [1.06, 1.0, 0.92], cleft: [1.06, 1, 0.93], court: [1.03, 1, 0.96] }
+/** Under the open sky by night the eye hardly sees red: stone the moon falls on is silver, and only what a flame lights keeps its warmth. The Colossus's court is lit by its lamps and keeps their light. */
+const MOONLIT = [0.80, 1, 1.30]
+const white = (z: P.ZoneId, night: boolean) => (!night ? WHITE[z] ?? [1, 1, 1] : INDOOR.includes(z) || z === 'ring' || z === 'upper' || z === 'colossus' ? (WHITE[z] ?? [1, 1, 1]).map((v) => 1 + (v - 1) * 0.4) : MOONLIT)
 
 export class Engine {
   gl: THREE.WebGLRenderer
@@ -1272,8 +1275,8 @@ export class Engine {
     const c = this.camera, zone = this.inspect ? this.inspect.piece.slot.zone : this.flight ? this.flight : this.film.playing ? P.zoneUnder(c.position.x, c.position.z, c.position.y) : P.zoneIn(c.position.x, c.position.y, c.position.z); set({ zone })
     for (const [q, k] of this.unwind) { const n = Math.abs(k) < 0.004 ? 0 : k * Math.exp(-dt * 5); this.turnWork(q, n); if (n) this.unwind.set(q, n); else this.unwind.delete(q) }
     const air = this.film.aerial, filming = this.film.playing && !this.inspect, target = filming ? this.filmExpo() : air ? this.expoAt('rim') : this.expoFor(zone, c.position.z); this.expo *= Math.pow(target / this.expo, 1 - Math.exp(-dt * (filming ? 5 : target > this.expo ? 1.8 : 2.6))); if (step === 0 || this.flew !== !!this.flight) { this.expo = target; this.post.snap = true; this.flew = !!this.flight }
-    { const w = air ? undefined : WHITE[zone], k = step === 0 ? 1 : 1 - Math.exp(-dt * 0.9), n = s.hour === 'night' ? 0.4 : 1; ['x', 'y', 'z'].forEach((a, i) => { const t = 1 + ((w?.[i] ?? 1) - 1) * n, v = this.post.wb as unknown as Record<string, number>; v[a] += (t - v[a]) * k }) }
-    for (const q of this.placed.values()) { const z = q.slot.zone, n = s.hour === 'night' ? 0.4 : 1, own = q.piece.warmth ? kelvin(q.piece.warmth) : null, k = ((q.piece.light ?? 1) * LAMP[z] * (this.inspect?.piece === q ? 1 + 2.4 * this.inspect.more : 1)) / this.expoAt(z), c = lampColour([0, 1, 2].map((i) => 1 + ((WHITE[z]?.[i] ?? 1) - 1) * n), own ? [own.r, own.g, own.b] : undefined)
+    { const w = air && s.hour !== 'night' ? [1, 1, 1] : white(air ? 'rim' : zone, s.hour === 'night'), k = step === 0 ? 1 : 1 - Math.exp(-dt * 0.9); ['x', 'y', 'z'].forEach((a, i) => { const t = w[i]!, v = this.post.wb as unknown as Record<string, number>; v[a] += (t - v[a]) * k }) }
+    for (const q of this.placed.values()) { const z = q.slot.zone, own = q.piece.warmth ? kelvin(q.piece.warmth) : null, k = ((q.piece.light ?? 1) * LAMP[z] * (this.inspect?.piece === q ? 1 + 2.4 * this.inspect.more : 1)) / this.expoAt(z), c = lampColour(white(z, s.hour === 'night'), own ? [own.r, own.g, own.b] : undefined)
       ;(q.uniforms.uKey.value as THREE.Vector3).set(...c).multiplyScalar(k); (q.uniforms.uRim.value as THREE.Vector3).set(0.86 * c[0], 0.95 * c[1], 1.1 * c[2]).multiplyScalar(k * 0.15) }
     if (this.live.size || step === undefined || this.eyes) this.liveStep(dt, zone)
     const dust = this.scene.getObjectByName('dust') as THREE.Points | undefined
