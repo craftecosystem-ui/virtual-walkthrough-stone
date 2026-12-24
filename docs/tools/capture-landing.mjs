@@ -40,11 +40,13 @@ try {
     await page.setViewport({ width: w, height: h }); const t = Date.now()
     const data = await page.evaluate(async (cam) => {
       const { engine: e, store, teleport } = window.__museum, [x, z, yaw, pitch, y] = cam.at, a = (yaw * Math.PI) / 180, b = (pitch * Math.PI) / 180, eye = [x, y + (cam.eye ?? 1.65), z]
-      store.getState().setTimeOfDay(cam.hour); store.setState({ rain: cam.air === 'rain', torch: cam.air === 'torch' }); await new Promise((r) => setTimeout(r, 600))
+      store.getState().setTimeOfDay(cam.hour); store.setState({ rain: cam.air === 'rain' || cam.air === 'storm', storm: cam.air === 'storm', torch: cam.air === 'torch' }); await new Promise((r) => setTimeout(r, 600))
       teleport(x, z, yaw, pitch, y); await new Promise((r) => setTimeout(r, 1500)) // the room is fetched before it is photographed
       e.resize(); e.visitor.update = () => { e.camera.position.set(...eye); e.camera.up.set(0, 1, 0); e.camera.lookAt(eye[0] + Math.sin(a) * Math.cos(b), eye[1] + Math.sin(b), eye[2] - Math.cos(a) * Math.cos(b)); e.camera.fov = e.fov = cam.lens; e.camera.updateProjectionMatrix(); e.camera.updateMatrixWorld() }
       for (let k = 0; k < 40; k++) e.frame(0.1)
-      await e.settle(); for (let k = 0; k < 4; k++) e.frame(0.02); e.frame(0); if (store.getState().hour !== cam.hour) throw new Error(`the light is ${store.getState().hour}, not ${cam.hour}`); return e.canvas.toDataURL('image/png')
+      await e.settle(); for (let k = 0; k < 4; k++) e.frame(0.02); e.frame(0)
+      if (cam.air === 'storm') { for (let k = 0; k < 600 && e.u.uStorm.value.x < 1; k++) { e.frame(0.05); if (k % 8 === 7) await new Promise((r) => setTimeout(r)) } if (e.u.uStorm.value.x < 1) throw new Error('the storm has not come up'); e.storm.hold(a + 0.12); for (let k = 0; k < 3; k++) e.frame(0.02) } // one flash, held at its brightest a little beside the middle
+      if (store.getState().hour !== cam.hour) throw new Error(`the light is ${store.getState().hour}, not ${cam.hour}`); const got = e.canvas.toDataURL('image/png'); if (cam.air === 'storm') { e.storm.hush(); store.setState({ rain: false, storm: false }) } return got
     }, cam)
     await seen(Buffer.from(data.split(',')[1], 'base64'), 0.8); const raw = await save(name, data, w); console.log(name, Date.now() - t, 'ms')
     if (name === 'hero-gold') { await sharp(raw).resize(1200, 630, { fit: 'cover', position: 'top' }).jpeg({ quality: 86 }).toFile('app/opengraph-image.jpg'); fs.copyFileSync('app/opengraph-image.jpg', 'app/twitter-image.jpg') }

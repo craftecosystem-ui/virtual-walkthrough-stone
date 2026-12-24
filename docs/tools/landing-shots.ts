@@ -8,7 +8,7 @@ import * as P from '../../src/stone/world/plan.ts'
 type Pt = readonly number[]
 type Hour = 'day' | 'gold' | 'night'
 /** x, z, the way one looks (compass), up or down, the floor, the lens, and how far the eye is above the floor. */
-interface Shot { name: string; hour: Hour; at: readonly [number, number, number, number, number]; lens: number; eye?: number; air?: 'rain' | 'torch'; w: number; h: number }
+interface Shot { name: string; hour: Hour; at: readonly [number, number, number, number, number]; lens: number; eye?: number; air?: 'rain' | 'storm' | 'torch'; w: number; h: number }
 const round = (c: Pt) => (r: number, az: number): [number, number] => [c[0] + r * Math.sin((az * Math.PI) / 180), c[1] - r * Math.cos((az * Math.PI) / 180)]
 const on = round(P.C1), onH = round(P.CH), on2 = round(P.C2), wk = (a: number, b: number) => P.inWing('workshop', a, b), bz = (a: number, b: number) => P.inWing('bazaar', a, b)
 /** From one place towards another. */
@@ -31,7 +31,9 @@ export const SHOTS: Shot[] = [
   card('f-window', 'gold', see(on(47.4, 77), [P.WINDOW.x + 30, P.WINDOW.z], -2, up), 62), card('f-beam', 'day', [P.STAR.x + 7.5, P.STAR.zc + 5.4, 300, 14, 0], 72),
   card('f-pattern', 'day', see(wk(84.6, 0.7), wk(90, 0), 6), 54), card('f-inlay', 'day', see([-64.4, -20.5], [-66.7, -21.3], 3), 46), card('f-headset', 'day', [0, -45.5, 180, 6, up], 72), card('f-india', 'day', see([MAP.x + 1.2, MAP.z - 9.4], [MAP.x, MAP.z], 9), 56),
   // light and weather
-  card('f-rain', 'day', [9, 33, 344, 15, 0], 58, { air: 'rain' }), card('f-lamp', 'night', [5, -72, 120, 5, 0], 50, { air: 'torch' }), card('f-photo', 'gold', [-7, 24.5, 21, 14, 0], 58, { eye: 0.6 }),
+  card('f-rain', 'day', [9, 33, 344, 15, 0], 58, { air: 'rain' }),
+  card('f-storm', 'night', [13.1, 35.94, 340, 7, P.RIM.y], 62, { air: 'storm' }), card('f-moon', 'night', [...on(26, 15), 202, 31, 0], 74), // a bolt over the mountain, from the Rim; and the moon beside the tower, where the night's shadows say it stands
+  card('f-lamp', 'night', [5, -72, 120, 5, 0], 50, { air: 'torch' }), card('f-photo', 'gold', [-7, 24.5, 21, 14, 0], 58, { eye: 0.6 }),
 ]
 /** With the museum's own panels over the picture: how the museum is opened, and what is done there. */
 export const PANELS: [name: string, link: string, act?: string][] = [
