@@ -16,6 +16,7 @@ import { MeshBVH } from 'three-mesh-bvh'
 import * as P from '../../src/stone/world/plan.ts'
 import { landY } from './geometry.mjs'
 import { edges } from './kit/lip.mjs'
+import { foremost } from './kit/strewn.mjs'
 import { brink, dug, fromWay, skinAt as skinNow, skinWas as skinAt, wild } from './kit/skin.mjs'
 import { tubs } from './kit/tubs.mjs'
 import { smooth } from './kit/vec.mjs'
@@ -123,9 +124,9 @@ await tussock()
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
 // x, y, z, scale, turn, lean, tint
 const TALL = { namaqualand_cliff_01: 4.5, namaqualand_cliff_02: 7, namaqualand_boulder_02: 0.8, namaqualand_boulder_03: 1.2, namaqualand_boulder_04: 1.4 }
-const put = (n, set, x, y, z, s, turn = rnd() * 6.283, lean = 0) => {
+const put = (n, set, x, y, z, s, turn = rnd() * 6.283, lean = 0, to = null) => {
   const one = [x, y, z, s, turn, lean, 0.82 + rnd() * 0.36], L = P.LOOKOUT; if (set === 'out' && (y + (TALL[n] ?? 0) * s > brink(x, z) + 0.35 || (Math.abs(x - L.x) < L.half + 0.5 + (TALL[n] ?? 0.4) * s * 0.7 && z > L.z - 0.4 && z < P.RIM.z0))) return // nothing before the look-out
-  out[n].at[set].push(...one.map((v) => +v.toFixed(3)))
+  const q = one.map((v) => +v.toFixed(3)); if (to) (to[n] ??= []).push(q); else out[n].at[set].push(...q)
 }
 const W = P.WELL
 const slope = (x, z) => Math.hypot(landY(x + 1, z) - landY(x - 1, z), landY(x, z + 1) - landY(x, z - 1)) / 2
@@ -213,11 +214,14 @@ for (let z = P.CLEFT.z1 + 6; z < P.CLEFT.z0 - 3; z += 0.75) { const s = rnd() < 
 // the sledge in the Quarry (sledge.mjs) under its block, and what grows in the tree beds of the open courts (kit/tubs.mjs). Nothing here takes a number from rnd() before all others have theirs
 { const f = fs.readdirSync(OUT).find((q) => q.startsWith('prop-sledge.')), G = P.SLEDGE; if (!f) throw new Error('no sledge: run scripts/world/sledge.mjs first'); out.sledge = { file: f, plant: false, r: 4.02, at: { quarry: [G.c[0], 0, G.c[1], 1, +G.turn.toFixed(3), 0, 1] } }
   tubs(P.TREES, out) }
+/** Set by hand to cover something: these come first in their lists (kit/strewn.mjs), and are drawn on every machine. */
+const cover = {}
 const FOLDS = [[1, 4.37, 6.74, 123.88, 0.25, 0.6, 0.15, 0.98], [2, 3.65, 8.68, 112.85, 1.1, 1.9, 0.06, 1.02], [2, 9.45, 14.3, 103.8, 0.8, 0.5, 0.1, 1], [2, -4.95, 10.95, 110.05, 0.82, 2.6, 0.08, 1], [2, 9.95, 15.55, 103.95, 0.42, 2.2, 0.1, 1.02], [0, -7.05, 13.76, 108.2, 0.4, 0.15, 0.12, 1]]
 // to the right of the first steps, where a block of the skin has broken up (skin.mjs, dug): what lay on it goes, and its pieces lie there as measured boulders, the greatest against the break, the small ones before them
 for (const [name, o] of Object.entries(out)) if (o.at.out) { const l = []; for (let k = 0; k < o.at.out.length; k += 7) { const q = o.at.out.slice(k, k + 7), d = dug(q[0], q[2]); if (d > 0.02 && !o.plant && name !== 'tussock') continue; if (d) q[1] = +(q[1] + skinNow(q[0], q[2]) - skinAt(q[0], q[2])).toFixed(3); l.push(...q) } o.at.out = l }
-for (const [k, x, z, s, turn, lean] of [[2, 8.9, 122.6, 1.75, 0.7, 0.12], [1, 7.05, 125.1, 1.3, 2.3, -0.1], [0, 10.9, 124.9, 1.7, 4.1, 0.1], [1, 6.5, 122.5, 0.95, 5.2, 0.16], [2, 9.5, 126.6, 0.8, 3.3, -0.2], [0, 6.2, 127.0, 0.72, 1.2, 0.14], [1, 8.2, 126.9, 0.42, 0.4, 0.3], [2, 7.3, 127.3, 0.27, 2.9, -0.3], [0, 5.7, 125.9, 0.34, 3.8, 0.2], [1, 10.7, 127.2, 0.36, 5.9, 0.1], [2, 5.9, 123.9, 0.3, 1.9, 0.4]]) put(rocks[k], 'out', x, Math.min(...[[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].map(([a, b]) => skinNow(x + a * s, z + b * s))) - 0.16 * s, z, s, turn, lean)
+for (const [k, x, z, s, turn, lean] of [[2, 8.9, 122.6, 1.75, 0.7, 0.12], [1, 7.05, 125.1, 1.3, 2.3, -0.1], [0, 10.9, 124.9, 1.7, 4.1, 0.1], [1, 6.5, 122.5, 0.95, 5.2, 0.16], [2, 9.5, 126.6, 0.8, 3.3, -0.2], [0, 6.2, 127.0, 0.72, 1.2, 0.14], [1, 8.2, 126.9, 0.42, 0.4, 0.3], [2, 7.3, 127.3, 0.27, 2.9, -0.3], [0, 5.7, 125.9, 0.34, 3.8, 0.2], [1, 10.7, 127.2, 0.36, 5.9, 0.1], [2, 5.9, 123.9, 0.3, 1.9, 0.4]]) put(rocks[k], 'out', x, Math.min(...[[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].map(([a, b]) => skinNow(x + a * s, z + b * s))) - 0.16 * s, z, s, turn, lean, cover)
 // where the skin of the rock folds sharply in the very first view, a boulder is wedged into the fold: beside the way, four up the slope, and beside the Cleft. x, y, z of its foot, measured on the baked stone; none takes a number from rnd()
-for (const [k, ...q] of FOLDS.toReversed()) out[rocks[k]].at.out.unshift(...q) // first in their lists, of which the engine draws only the beginning on medium and low
+for (const [k, ...q] of FOLDS) (cover[rocks[k]] ??= []).push(q)
+foremost(out, cover)
 fs.writeFileSync(path.join(OUT, 'scatter.json'), JSON.stringify(out))
 for (const [n, o] of Object.entries(out)) console.log(n.padEnd(24), Object.entries(o.at).map(([k, v]) => `${k} ${v.length / 7}`).join('  '))
