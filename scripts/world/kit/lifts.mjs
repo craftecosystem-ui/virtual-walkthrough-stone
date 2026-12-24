@@ -80,7 +80,7 @@ export function emerging(f, a, b0, b1, r, sunk, mat = sandstone) {
   const sq = (t) => 1 / Math.max(Math.abs(Math.cos(t)), Math.abs(Math.sin(t))), oct = (t) => 1 / Math.cos((((t + side / 2) % side) + side) % side - side / 2)
   const R = (t, y) => {
     const eight = soft(0.2, 0.27, y) * (1 - soft(0.84, 0.88, y)), q = (((t + side / 2) % side) + side) % side - side / 2, corner = Math.max(0, Math.abs(q) / (side / 2) - 0.72) / 0.28
-    const flat = 0.9 * oct(t) * (1 - corner * (0.015 + 0.07 * hash(Math.floor(y * T * 6.5) * 3.3 + Math.round(t / side) * 7.7))) + 0.012 * Math.sin(y * T * 21 + Math.round(t / side) * 2 + q * 7), raw = Math.min(1.24, sq(t)) * (0.93 + 0.07 * broken(t * 1.3, y * T, 5, 0.5))
+    const flat = 0.9 * oct(t) * (1 - corner * (0.006 + 0.075 * Math.max(0, hash(Math.floor(y * T * 6.5) * 3.3 + Math.round((t + (q > 0 ? side : 0)) / side) * 7.7) - 0.6) / 0.4)) /* the corner stands, but for a chip here and there */ + 0.012 * Math.sin(y * T * 21 + Math.round(t / side) * 2 + q * 7), raw = Math.min(1.24, sq(t)) * (0.93 + 0.07 * broken(t * 1.3, y * T, 5, 0.5))
     return raw * (1 - eight) + flat * eight
   }
   f.c.patch((_, __, i, j) => { const t = (i / n) * 2 * Math.PI, q = r * R(t % (2 * Math.PI), j / nv); return f.S(a - q * Math.sin(t), b0 + (j / nv) * T, -sunk - q * Math.cos(t)) }, n, nv, mat, { flip, orn: (i, j) => [((i / n) * 2 * Math.PI * r) / 3.2, Math.min(0.99, ((j / nv) * T) / 4.3), PICK, 1] })
