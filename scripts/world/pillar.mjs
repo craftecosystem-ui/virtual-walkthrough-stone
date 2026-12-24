@@ -38,9 +38,6 @@ TILE[49] = [1.6, 0.8, 'stair.py']
 TILE[75] = [0.96, 1.6, 'climb.py']; TILE[76] = [0.8, 1.6, 'climb.py']; TILE[77] = [2.4, 2.4, 'hewn.py'] // and a face of rock in rows of the pick
 // leaves.py: the creepers in the sunk fields of the Sanctum and the lotuses in the passage that leads in, two fields on each
 TILE[72] = [1.8, 2.1, 'leaves.py']
-TILE[41] = [0.5, 0.332, 'scroll.py'] // and its leaves and irises, as fine
-TILE[65] = [1.7, 1.36, 'beasts.py']; TILE[67] = [1.8, 1.04, 'beasts.py']; TILE[66] = [1.89, 0.3, 'geese.py'] // elephants, horses with bulls and lions, geese: the procession round the foot of the Court's wall
-TILE[42] = [2.85, 2.86, 'scroll.py'] // six plants, three beside one another in each half
 // scans.py again: two sheets of the great court's floor, slabs of all sizes fitted into one another, and the walls of the Upper Walk, dressed blow by blow
 // figures.py: sixteen faces of couples and riders for the heads of the Nave's pillars. Their heights go by a scale of their own, and kit/round.mjs reads them
 for (const k of [60, 61, 62, 45]) TILE[k] = [3, 1024 / 495, 'figures.py']
