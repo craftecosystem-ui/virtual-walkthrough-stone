@@ -234,7 +234,7 @@ float jn=(1.-smoothstep(.0015,.008+fw,d))*clamp(.009/max(fw,.001),.2,1.)*mix(.45
 A*=(old6?.70+.56*id:mix(1.,.74+.46*id,.8))*mix(vec3(1.),mix(vec3(1.07,.96,.90),vec3(.95,1.,1.04),fract(id*7.1)),.8);A*=1.-.62*jn*near;R.ao*=1.-.6*jn*near;float ed=(1.-smoothstep(.0,.035,d))*near;R.nd+=(e.y<e.x?vec3(0.,fract(cy)<.5?-1.:1.,0.):(fract(cx)<.5?-1.:1.)*vec3(abs(gN.z),0.,abs(gN.x)))*ed*.45;}
 if(M==2||M==4)A*=.75+.5*m1;
 if(path){ // the old path in the Cleft: slabs from the same hills, greyer than the rock but no colour of their own, their grain worn open, and the wind's sand lying on them in ragged tongues
-float g=dot(A,vec3(.3,.55,.15)),worn=broad(vW.xz*2.3)*.6+broad(vW.zx*6.1+.3)*.4;A=vec3(1.16,.97,.80)*g*(.55+.9*R.h)*(.78+.44*worn);A=mix(A,vec3(.29,.185,.125)*(.8+.4*R.h),.75*smoothstep(.44,.62,broad(vW.xz*.9+3.)*.65+broad(vW.zx*3.7)*.35+(.5-R.h)*.25));}
+float g=dot(A,vec3(.3,.55,.15)),worn=broad(vW.xz*2.3)*.6+broad(vW.zx*6.1+.3)*.4;A=vec3(1.52,.90,.62)*g*(.35+1.3*R.h)*(.62+.76*worn);A=mix(A,vec3(.29,.165,.105)*(.7+.6*R.h),.85*smoothstep(.36,.56,broad(vW.xz*.9+3.)*.65+broad(vW.zx*3.7)*.35+(.5-R.h)*.25));}
 if(!sheets&&M==2&&star<${f(STAR.r + 0.3)}&&vW.y>5.)A=vec3(.030,.062,.20)*(.55+.9*R.h)*(.7+.6*m2); // the Star Chamber's sky, in lapis
 if(M<3||M==6||M==7||M==12){ // rain has run down these walls for centuries
 float ex=star<${f(STAR.r + 0.3)}||reliefs?0.:smoothstep(.02,.22,open)*smoothstep(.55,.15,abs(N.y));if(ex>0.){float s=broad(vec2(wall.x*.21,wall.y*.012+.3)),s2=broad(vec2(wall.x*.63,wall.y*.02));ex*=smoothstep(.46,.76,s*.7+s2*.35);if(ex>.01)A*=mix(vec3(1.),vec3(.42,.42,.44),ex*rained(vW,gN)*.85);}
