@@ -380,11 +380,12 @@ if(!back){vec3 jl;float j=jali(vW,jl);j*=raked(gN,jl);if(j>0.&&dot(gN,jl)>0.)col
 if(uTorch.w>0.&&M!=11){vec3 tl,tc=torch(vW,tl);col+=A*tc*max(dot(N,tl),0.)*cav;sp+=tc*ggx(G,V,tl,rough);}
 if(uGlow.w>0.){vec3 d=uGlow.xyz-vW;float q=dot(d,d);if(q<200.){d/=sqrt(max(q,1e-4));vec3 tc=vec3(1.,.66,.36)*uGlow.w/(q+.5)*smoothstep(200.,40.,q);col+=A*tc*max(dot(N,d),0.)*cav;sp+=tc*ggx(G,V,d,rough);}} // a second lamp of a room's own, in its farthest corner (alight.ts, DUSK)
 float fr=.04+.96*pow(1.-max(dot(G,V),0.),5.);bool own=!worked&&(IS(3)&&!old||IS(5)||IS(8)||IS(9)||IS(4)&&!path),shiny=own||wet>.02;
-if(shiny&&uCubeOn>.5){float part=IS(5)||IS(8)?.5:mix(.8,.2,dry);vec3 n2=normalize(mix(gN,N,part)),Q=reflect(-V,n2);fr=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(n2,V),0.),5.);
+if(shiny&&uCubeOn>.5){float feet=IS(4)&&gN.y>.7?1.-smoothstep(.0,.25,wet):0.,part=IS(5)||IS(8)?.5:mix(.8,.2,feet); // on a dry floor the fine relief does not turn the mirrored room grain by grain, it softens it
+vec3 n2=normalize(mix(gN,N,part)),Q=reflect(-V,n2);fr=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(n2,V),0.),5.);
 #if PHOTO
 vec3 e=rtR;
 #else
-float sweep=1.8*part*max(length(nx),length(ny)); // how far the mirrored direction turns within one point: the room is read that softly, or an opening's sky would stand in the relief as hard single points
+float sweep=max(1.8*part*max(length(nx),length(ny)),feet*.16); // how far the mirrored direction turns within one point, or among the grains of a dry floor: the room is read that softly, or an opening's sky would stand in the relief as hard single points
 vec3 e=textureLod(uCube,boxed(vW,Q),max(rough*6.,log2(max(sweep*float(textureSize(uCube,0).x),1.)))).rgb;
 #endif
 if(!own){float sky_=smoothstep(.01,.30,bsky);e=mix(E*vec3(.42,.30,.22),e,sky_);} // rough stone that is wet: under a roof it mirrors the walls about it and not the sky that the middle of the room sees
