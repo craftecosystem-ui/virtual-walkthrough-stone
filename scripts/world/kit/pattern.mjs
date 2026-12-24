@@ -1,14 +1,17 @@
 /** The pattern wall of a workshop: a smooth pale ground on which the master sets out the work. Lines in red ochre, a first sketch, a lotus carved to the half beside one that is finished. */
 import { limestone, sandstone } from './stone.mjs'
+import { MARKS } from '../pillar.mjs'
 import { hash } from './vec.mjs'
 
 const handed = (S, a, b) => { const o = S(a, b, 0), u = S(a + 0.1, b, 0).map((v, k) => v - o[k]), v = S(a, b + 0.1, 0).map((x, k) => x - o[k]), w = S(a, b, 0.1).map((x, k) => x - o[k]); return (u[1] * v[2] - u[2] * v[1]) * w[0] + (u[2] * v[0] - u[0] * v[2]) * w[1] + (u[0] * v[1] - u[1] * v[0]) * w[2] < 0 }
 const arc = (x, y, r, a0, a1, n = 40, tall = 1) => Array.from({ length: n + 1 }, (_, i) => { const t = a0 + ((a1 - a0) * i) / n; return [x + r * Math.sin(t), y + r * tall * Math.cos(t)] })
+/** Its place on the sheet of tool marks: above the pick's, where shaders.ts paints red ochre. */
+const OCHRE = [0.5, 1.8, MARKS, 1]
 /** A line of ochre drawn by hand: a little unsteady, thicker and thinner, worn away here and there. */
 function ink(f, line, d, wide = 0.009, seed = 0, gone = 0.08) {
   const P = line.length > 2 ? line : Array.from({ length: 13 }, (_, i) => [0, 1].map((k) => line[0][k] + ((line[1][k] - line[0][k]) * i) / 12)), n = P.length - 1
   const side = (i) => { const p = P[Math.max(0, i - 1)], q = P[Math.min(n, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [-(q[1] - p[1]) / l, (q[0] - p[0]) / l] }
-  f.c.patch((_, __, i, j) => { const s = side(i), w = (j - 0.5) * 1.5 * Math.max(0.0062, wide) * (0.65 + 0.6 * hash(i * 1.7 + seed)) + 0.0022 * Math.sin(i * 1.3 + seed * 5); return f.S(P[i][0] + s[0] * w, P[i][1] + s[1] * w, d) }, n, 1, sandstone, { normal: () => f.faces([P[0][0], P[0][1], d], [0, 0, 1]), skip: (i) => hash(i * 3.3 + seed * 7.1) < gone })
+  f.c.patch((_, __, i, j) => { const s = side(i), w = (j - 0.5) * 1.5 * Math.max(0.0062, wide) * (0.65 + 0.6 * hash(i * 1.7 + seed)) + 0.0022 * Math.sin(i * 1.3 + seed * 5); return f.S(P[i][0] + s[0] * w, P[i][1] + s[1] * w, d) }, n, 1, sandstone, { orn: () => OCHRE, normal: () => f.faces([P[0][0], P[0][1], d], [0, 0, 1]), skip: (i) => hash(i * 3.3 + seed * 7.1) < gone })
 }
 /** The three rows of an open lotus: from, to (shares of its radius), how far out, how many. */
 const ROWS = [[0.62, 1, 0.006, 12], [0.34, 0.7, 0.036, 12], [0.12, 0.42, 0.062, 8]]
