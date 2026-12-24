@@ -2,6 +2,7 @@
  * Lights one room after another point by point: public/world/<room>* and their entries in manifest.json. Runs after bake.mjs, which lights every room at the
  * corners of its stone: that light shines in from the other rooms here, so rooms can be made in any order and on different machines.
  *   npx tsx scripts/world/light.mjs hall [star …] [--texel 7] [--rays 384]        needs python (numpy, scipy, pillow) and Khronos' ktx on the path
+ *   … --aim 32       looks of its own for every small mouth a point sees: a far window, an eye in a roof, a door (rays.mjs, mouths); 0: none, only to compare
  *   … --rays 0        no light is worked out: the map is filled from the stone's corners, to see in a minute how a room is laid out and what it will weigh
  *   npx tsx scripts/world/light.mjs --weigh [room …]        no light and no files: what every room of the plan will weigh, from its layout
  *   npx tsx scripts/world/light.mjs [room …] --plan 75        which machine bakes what, none for longer than so many minutes (for light.yml)
@@ -25,7 +26,7 @@ import { blocks, coarseness, SKIN, skinned } from './kit/blocks.mjs'
 import { quick } from './kit/quick.mjs'
 import { rind } from './kit/skin.mjs'
 import { fine } from './pillar.mjs'
-import { beneath, BULBS, bvhOf, frame, G, inWindow, jaliAt, skinOf } from './rays.mjs'
+import { aim, beneath, BULBS, bvhOf, frame, G, inWindow, jaliAt, mouths, skinOf, through, worth } from './rays.mjs'
 import { clean } from './soot.mjs'
 import { TURNS, turned } from './turns.mjs'
 import * as P from '../../src/stone/world/plan.ts'
@@ -47,6 +48,7 @@ if (!isMainThread) {
     for (const lp of BULBS) for (let j = 0; j < soft; j++) { const a = j * 2.4, e = [lp.p[0] - O[0] + (soft > 1 ? 0.09 * Math.cos(a) : 0), lp.p[1] - O[1] + (soft > 1 ? 0.09 * (j / (soft - 1) - 0.5) * 2 : 0), lp.p[2] - O[2] + (soft > 1 ? 0.09 * Math.sin(a) : 0)], q = Math.hypot(...e); if (q > 26) break; const c = (N[0] * e[0] + N[1] * e[1] + N[2] * e[2]) / q; if (c <= 0) continue; org.set(...O); d.set(e[0] / q, e[1] / q, e[2] / q); if (clear(q - 0.25)) { const w = (lp.power * c) / (4 * Math.PI * (q * q + 0.3)) / soft; L += w; if (into) { const i = w / Math.max(c, 0.25) / q; into[0] += i * (T[0] * e[0] + T[1] * e[1] + T[2] * e[2]); into[1] += i * (U[0] * e[0] + U[1] * e[1] + U[2] * e[2]) } } }
     for (const y of P.DIYAS) { const ez = y[2] - O[2]; if (ez > 3.5 || ez < -3.5) continue; const ex = y[0] - O[0], ey = y[1] + 0.2 - O[1], q2 = ex * ex + ey * ey + ez * ez; if (q2 > 12) continue; const c = (N[0] * ex + N[1] * ey + N[2] * ez) / Math.sqrt(q2); if (c > 0) L += ((y[3] ?? 1.5) * c) / (4 * Math.PI * (q2 + 0.12)) * (1 - q2 / 12) }
     return L }
+  const holes = W.aim ? mouths(W.room) : [], AIM = W.aim // each small mouth in sight gets so many looks of its own
   const jobs = {
     faces(a, b) { for (let f = a; f < b; f++) {
       const N = [fn[f * 3], fn[f * 3 + 1], fn[f * 3 + 2]], O = [0, 1, 2].map((k) => fc[f * 3 + k] + N[k] * AIR)
@@ -60,9 +62,12 @@ if (!isMainThread) {
     points(a, b) { const out = buf[0], e = new Float64Array(CH); for (let v = a; v < b; v++) {
       if (chart[v] < 0) continue; const i = v * 9, o = v * OUTS, N = [at[i + 3], at[i + 4], at[i + 5]], T = [at[i + 6], at[i + 7], at[i + 8]], U = cross(N, T), O = [at[i] + N[0] * AIR, at[i + 1] + N[1] * AIR, at[i + 2] + N[2] * AIR], px = v % W.w, py = (v / W.w) | 0
       const rot = ((px * 0.7548776662 + py * 0.569840291) % 1) * 2 * Math.PI; let ao = 0, inv = 0, bad = 0, s0 = 0, s1 = 0, l0 = 0, l1 = 0, sw = 1e-6, lw = 1e-6; e.fill(0)
-      for (let k = 0; k < rays; k++) { const u = (k + 0.5) / rays, a2 = 2 * Math.PI * k * G + rot, r = Math.sqrt(u), z = Math.sqrt(1 - u), x = Math.cos(a2) * r, y = Math.sin(a2) * r; org.set(...O); d.set(T[0] * x + U[0] * y + N[0] * z, T[1] * x + U[1] * y + N[1] * z, T[2] * x + U[2] * y + N[2] * z)
-        const f = look(); inv += 1 / Math.max(far, 0.05); if (far < 1.4) ao += 1 - far / 1.4; let w = 0, l = 0
-        if (f === -1) { e[0]++; w = 1 } else if (f === -2) { if (far < 900) bad++ } else { const q = f * CH; for (let c = 1; c < CH; c++) e[c] += B[q + c]; w = 0.6 * (B[q + 1] * 0.3 + B[q + 2] * 0.55 + B[q + 3] * 0.15) + 4 * (B[q + 4] * 0.3 + B[q + 5] * 0.55 + B[q + 6] * 0.15) + 4 * (B[q + 7] * 0.3 + B[q + 8] * 0.55 + B[q + 9] * 0.15); l = B[q + 10] * 0.3 + B[q + 11] * 0.55 + B[q + 12] * 0.15 }
+      // a window far off fills a hundredth of what a stone sees: looks all round would find it by luck, in blotches. Such a mouth gets looks of its own, and those that go its way by chance are left out, so that nothing counts twice
+      const to = holes.map((m) => [worth(m, O), m]).filter(([w]) => w).sort((a, b) => b[0] - a[0]).slice(0, 5).map(([, m]) => m)
+      for (let k = 0; k < rays + AIM * to.length; k++) { let x, y, z, m = 1; if (k < rays) { const u = (k + 0.5) / rays, a2 = 2 * Math.PI * k * G + rot, r = Math.sqrt(u); z = Math.sqrt(1 - u); x = Math.cos(a2) * r; y = Math.sin(a2) * r; d.set(T[0] * x + U[0] * y + N[0] * z, T[1] * x + U[1] * y + N[1] * z, T[2] * x + U[2] * y + N[2] * z); if (to.some((q) => through(q, O, d))) continue }
+        else { const h = ((k - rays) / AIM) | 0, q = aim(to[h], O, (k - rays) % AIM, AIM, rot), e = q.d; z = e[0] * N[0] + e[1] * N[1] + e[2] * N[2]; if (z <= 0) continue; d.set(...e); if (to.some((o, i) => i < h && through(o, O, d))) continue; x = e[0] * T[0] + e[1] * T[1] + e[2] * T[2]; y = e[0] * U[0] + e[1] * U[1] + e[2] * U[2]; m = q.m * z * rays }
+        org.set(...O); const f = look(); inv += m / Math.max(far, 0.05); if (far < 1.4) ao += m * (1 - far / 1.4); let w = 0, l = 0
+        if (f === -1) { e[0] += m; w = m } else if (f === -2) { if (far < 900) bad += m } else { const q = f * CH; for (let c = 1; c < CH; c++) e[c] += m * B[q + c]; w = m * (0.6 * (B[q + 1] * 0.3 + B[q + 2] * 0.55 + B[q + 3] * 0.15) + 4 * (B[q + 4] * 0.3 + B[q + 5] * 0.55 + B[q + 6] * 0.15) + 4 * (B[q + 7] * 0.3 + B[q + 8] * 0.55 + B[q + 9] * 0.15)); l = m * (B[q + 10] * 0.3 + B[q + 11] * 0.55 + B[q + 12] * 0.15) }
         const zz = Math.max(z, 0.25); sw += w; s0 += (w * x) / zz; s1 += (w * y) / zz; lw += l; l0 += (l * x) / zz; l1 += (l * y) / zz }
       if (bad / rays > 0.22) { near[v] = -1; continue } // inside other stone: borrows from its neighbours
       const into = [0, 0], L = lamps(O, N, T, U, 4, into); near[v] = rays / inv
@@ -142,12 +147,12 @@ if (!isMainThread) {
   let used = 0; for (let v = 0; v < n; v++) if (CT[v] >= 0) used++; said(`map ${w} x ${h}, ${(used / 1e6).toFixed(2)} million points, ${((used / n) * 100).toFixed(0)} % in use`); if (twice) console.log(`      ${twice} points stand for two places at once: a piece folds over itself (charts.mjs)`)
   /* ------------------------------------------------ light */
   const skin = { p: sab(cast.terrain.p.length * 4), i: sab(cast.terrain.i.length * 4) }; new Float32Array(skin.p).set(cast.terrain.p); new Uint32Array(skin.i).set(cast.terrain.i)
-  const D = sab(nf * 12), H = sab(own * FR * 4), B = sab(nf * CH * 4), out = sab(n * OUTS * 4), tmp = sab(n * OUTS * 4), crew = [...Array(os.availableParallelism())].map(() => new Worker(new URL(import.meta.url), { workerData: { skin, pos, fn, fc, D, H, B, at, chart, near, out, tmp, tree, own, w, rays } }))
+  const D = sab(nf * 12), H = sab(own * FR * 4), B = sab(nf * CH * 4), out = sab(n * OUTS * 4), tmp = sab(n * OUTS * 4), crew = [...Array(os.availableParallelism())].map(() => new Worker(new URL(import.meta.url), { workerData: { skin, pos, fn, fc, D, H, B, at, chart, near, out, tmp, tree, own, w, rays, room, aim: arg('--aim', 32) } }))
   await Promise.all(crew.map((c) => new Promise((ok, no) => { c.once('message', ok); c.once('error', no) })))
   if (!rays) { crew.forEach((c) => c.postMessage({})); await corners() } else {
   const STRIP = 4096, all = (job, count, step, pass, mine) => { let next = 0; const on = () => { if (mine) while (next < count && Math.floor(next / step) % mine[1] !== mine[0] - 1) next += step }; return Promise.all(crew.map((c) => new Promise((ok, no) => { const give = () => { on(); if (next >= count) { c.off('message', give); return ok() } const a = next; next = Math.min(count, a + step); c.postMessage({ job, a, b: next, pass }) }; c.on('message', give); c.once('error', no); give() }))) }
   /** The points one slice has worked out, one after another as they lie on the map; `mark` says for which stone, laid out how. */
-  const mark = createHash('sha1').update(new Uint8Array(at)).update(`${w} ${h} ${rays} ${texel}`).digest('hex'), points = function* ([k, of]) { for (let a = (k - 1) * STRIP; a < n; a += of * STRIP) for (let v = a; v < Math.min(n, a + STRIP); v++) if (CT[v] >= 0) yield v }, FO = new Float32Array(out)
+  const mark = createHash('sha1').update(new Uint8Array(at)).update(`${w} ${h} ${rays} ${texel} ${arg('--aim', 32)}`).digest('hex'), points = function* ([k, of]) { for (let a = (k - 1) * STRIP; a < n; a += of * STRIP) for (let v = a; v < Math.min(n, a + STRIP); v++) if (CT[v] >= 0) yield v }, FO = new Float32Array(out)
   if (join) { const files = fs.readdirSync(join, { recursive: true }).map(String).filter((f) => path.basename(f).startsWith(`slice-${room}-`)), had = new Set(); for (const f of files) { const b = fs.readFileSync(path.join(join, f)), len = b.readUInt32LE(0), { slice: of, mark: m } = JSON.parse(b.toString('utf8', 4, 4 + len)); if (m !== mark) throw new Error(`${f} was made for other stone`); if (of[1] !== files.length) throw new Error(`${files.length} slices of ${of[1]} are there`); had.add(of[0]); const d = new Float32Array(b.buffer.slice(b.byteOffset + 4 + len, b.byteOffset + b.length)); let i = 0; for (const v of points(of)) { NR[v] = d[i++]; for (let c = 0; c < OUTS; c++) FO[v * OUTS + c] = d[i++] } if (i !== d.length) throw new Error(`${f} is not whole`) }
     if (!files.length || had.size !== files.length) throw new Error(`the slices of ${room} are not all there`); said(`${files.length} slices put together`) } else {
   await all('faces', nf, 4000); said('faces have looked round')
