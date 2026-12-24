@@ -111,7 +111,7 @@ of rock to every neighbour; and it prints what is still due, by stage. Where sta
 | The Cleft's walls and floor | a smooth crack | walls the water has hollowed, in true relief where the shoulder passes; sand banked against them and a path of old flagstones lying close, half under it | one passes them a hand away |
 | Where a visit begins | at the mouth of the Cleft, x 0, z 122, looking straight in | seven metres back and three to the right, x 3.2, z 129 | path, Cleft, golden wall and dome lie in one line, and the mountain is seen before one is inside it |
 | Upper Walk and Nave | rock between them | the Nave's round window opens on the walk, with a frame and a parapet (`WINDOW`) | one looks down the Nave from above |
-| White Gallery | bare white marble | borders, two sprays over every arch and flowering plants of coloured stones let into it (`inlay.py`), a creeper in low relief round its doors and panels (`scroll.py`); both drawn for this museum after Mughal work, from no scan | marble work as at Agra; no scan we may use is fine enough for the nearest look |
+| White Gallery | bare white marble | borders, two sprays over every arch and flowering plants of coloured stones let into it (`inlay.py`), a creeper, leaves and irises in low relief round its doors and panels and under the vault (`scroll.py`); both drawn for this museum after Mughal work, from no scan | marble work as at Agra; no scan we may use is fine enough for the nearest look |
 | Bays of the Upper Walk | a flat ceiling | ribs across and along each bay, a sunk field in every square of them | the largest bare stone up there |
 | Doors | the Cleft's 7 high | 6.4 | the ceiling of the Ambulatory, 6.4 in the drawing too |
 
