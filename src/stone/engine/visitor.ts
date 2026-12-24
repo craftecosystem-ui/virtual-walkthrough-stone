@@ -225,7 +225,7 @@ export class Visitor {
     if (len > 0.05) { const a = Math.min(1, len) / len; this.halt(); this.lean2 = 1; ask.x = (Math.cos(this.yaw) * fx + Math.sin(this.yaw) * fz) * a; ask.z = (Math.sin(this.yaw) * fx - Math.cos(this.yaw) * fz) * a; if (fz < 0) ask.pitch = -ask.pitch }
     else if (ask.jump) this.halt()
     else if (this.trip) { this.lean2 = 1; this.travel(this.trip, dt, ask) }
-    if (this.body?.onFloor && this.body.wet === 'dry') this.router?.at(this.body.p)
+    if (this.body?.onFloor && this.body.wet === 'dry') this.router?.at(this.body.p, !this.trip)
     return ask
   }
 
@@ -261,11 +261,11 @@ export class Visitor {
     this.marks?.update(dt)
   }
   /** While the doors are still shut, and during the film: the helper learns the floor where one will stand, so that the first click finds it ready. */
-  expect() { this.router?.at(this.door) }
+  expect(ms = 3) { this.router?.at(this.door, true, ms) }
   private get door() { const [x, z, , , y] = arrival('cleft'); return { x, y, z } }
   /** The body's news, on its way to the ears, the water and the page. */
   attach(b: Body) {
-    this.body = b; this.router?.stop(); this.router = new Router(b.c, this.door); this.marks ??= new FloorMarks(this.e); b.surface = (x, y, z) => { const s = surfaceAt(x, y, z); return this.wetFeet > 0 && s !== 'earth' && s !== 'grit' ? 'wet' : s }
+    this.body = b; this.router?.stop(); this.router = new Router(b.c, this.door); { const mine = this.router, early = () => { if (this.router !== mine || mine.there || get().phase !== 'loading') return; this.expect(8); setTimeout(early, 24) }; early() } /* the works are still coming down the line: a quarter of the wait, in pieces nobody notices */ this.marks ??= new FloorMarks(this.e); b.surface = (x, y, z) => { const s = surfaceAt(x, y, z); return this.wetFeet > 0 && s !== 'earth' && s !== 'grit' ? 'wet' : s }
     b.tell = (m) => {
       if (m.k === 'land') { this.dipV -= Math.min(3.4, m.speed * 0.17); if (m.speed > 6) buzz('land', Math.min(3, m.speed / 8)); if (m.speed > HARD && m.depth < 0.7) { this.to.yaw = this.yaw; this.to.pitch = this.pitch } }
       if (m.k === 'splash' && !m.out) { this.dipV -= Math.min(1.6, m.speed * 0.06); buzz('splash', 1 + Math.min(1.5, m.speed / 10)) }

@@ -51,8 +51,15 @@ export class Router {
     const q = new Quest({ ...from }, { ...to }, this, this.there); if (this.there) { this.tell(); this.quests.set(++this.n, q); this.say({ k: 'ask', id: this.n, from: q.from, to: q.to }) } return q
   }
   drop(q: Quest) { for (const [id, k] of this.quests) if (k === q) { this.quests.delete(id); this.say({ k: 'drop', id }) } }
-  /** Where the visitor is, now and then: the helper learns the floor from there on. */
-  at(p: Spot) { if (!this.there) return; this.tell(); if (this.last && Math.hypot(p.x - this.last.x, p.z - this.last.z) + 3 * Math.abs(p.y - this.last.y) < ON) return; this.last = { ...p }; this.say({ k: 'learn', at: this.last }) }
+  /** The floor round `p` is learned here, `ms` a frame, as long as the helper is not up: whoever clicks as soon as the doors are open sets off along ground that is known. */
+  private self(p: Spot, ms: number) {
+    const far = !this.round || Math.hypot(p.x - this.round.x, p.z - this.round.z) + 3 * Math.abs(p.y - this.round.y) >= ON; if (far) { this.round = { ...p }; this.lesson = this.near.learn(this.round) }
+    for (const t0 = performance.now(); this.lesson && performance.now() - t0 < ms; ) if (this.lesson.next().done) this.lesson = null
+  }
+  private lesson: Generator<void, void> | null = null
+  private round: Spot | null = null
+  /** Where the visitor is, now and then: the helper learns the floor from there on. `idle`: nobody is on the way anywhere. */
+  at(p: Spot, idle = true, ms = 3) { if (!this.there) { if (idle) this.self(p, ms); return } this.lesson = null; this.tell(); if (this.last && Math.hypot(p.x - this.last.x, p.z - this.last.z) + 3 * Math.abs(p.y - this.last.y) < ON) return; this.last = { ...p }; this.say({ k: 'learn', at: this.last }) }
   /** Whoever was waiting for the helper is served here. */
   stop(why = '') { if (why) console.warn('[stone] no helper for the ways, they are looked for here:', why); this.there = false; this.w?.terminate(); this.w = null; this.quests.clear() }
 }

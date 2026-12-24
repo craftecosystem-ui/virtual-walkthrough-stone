@@ -26,7 +26,7 @@ try {
   const zones = new Map(); for (const v of here) zones.set(v.zone, [...(zones.get(v.zone) ?? []), v])
   for (const [z, l] of zones) { const a = []; for (let k = 0; k < 8; k++) a.push(...(await page.evaluate((v) => dark(v, 0), l[Math.floor(((k + 0.5) * l.length) / 8)])).some); a.sort((x, y) => x - y); light[z] = a[a.length >> 1] ?? 0 }
   for (const [i, v] of here.entries()) { const { dim } = await page.evaluate((v, under) => dark(v, under), v, Math.min(0.02, light[v.zone] * Number(part)))
-    for (const { at, k, size, light: a } of dim) { const key = at.join(), c = cells.get(key) ?? cells.set(key, { at, room: P.zoneIn(...at) ?? v.zone, from: 0, best: { size: 0 } }).get(key); c.from++; if (size > c.best.size) c.best = { v, k, size, light: a } }
+    for (const { at, k, size, light: a } of dim) { const key = at.join(), c = cells.get(key) ?? cells.set(key, { at, room: P.zoneIn(at[0], at[1], at[2]) ?? v.zone, from: 0, best: { size: 0 } }).get(key); c.from++; if (size > c.best.size) c.best = { v, k, size, light: a } }
     if (i % 200 === 199) console.log(`${i + 1} of ${here.length} places, ${cells.size} dim spots`) }
   const bad = [...cells.values()].filter((c) => c.best.size >= Number(least)).sort((a, b) => b.best.size - a.best.size)
   console.log('middling light:', Object.entries(light).map(([z, l]) => `${z} ${l.toFixed(3)}`).join(', ')); console.log(`${here.length} places (share ${share}); ${bad.length} spots of half a metre with next to no light`)

@@ -33,7 +33,7 @@ async function visit(helper, errors) {
 }
 const errors = [], N = Number(times)
 if (!only || only === 'all') { // the first click after opening, whether the helper is ready or not
-  const runs = []; for (let k = 0; k < N; k++) { const p = await visit(true, errors); runs.push(await p.evaluate(setOff, 'the door', FAR[k % 2 ? 1 : 0][1])); await p.close() } judge('just after opening', runs, true)
+  const runs = []; for (let k = 0; k < 2 * N; k++) { const p = await visit(true, errors); runs.push(await p.evaluate(setOff, 'the door', FAR[k % 2 ? 1 : 0][1])); await p.close() } judge('just after opening', runs, true)
 }
 for (const helper of only === 'ready' ? [true] : [true, false]) {
   const p = await visit(helper, errors); if (helper) say(await p.waitForFunction(() => window.__museum.engine.visitor.router.there, { timeout: 60000 }).then(() => true, () => false), 'the helper is ready')
