@@ -94,6 +94,14 @@ export const LOOPS = {
   wind: (r: number) => loop(r, 13.1, (c, s) => { const g = c.createGain(); wander(g.gain, 13.1 + TAIL, 1, 0.3, [2, 5, 9]); const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.8; wander(f.frequency, 13.1 + TAIL, 330, 0.35, [3, 7]); s.connect(f); const l = chain(c, s, [['lowpass', 190, 0.5], ['highpass', 45, 0.6]]), k = c.createGain(); k.gain.value = 0.5; f.connect(k).connect(g); l.connect(g); return g }, 0.9),
   // steady rain on open stone: a fine hiss with single drops in front of it
   rain: async (r: number) => { const a = await bubbles(r, 9.7, 1500, 1400, 5200, 0.12), b = await loop(r, 9.7, (c, s) => { const g = c.createGain(); wander(g.gain, 9.7 + TAIL, 1, 0.16, [3, 8, 21]); chain(c, s, [['highpass', 900, 0.5], ['peaking', 3400, 0.6, 3], ['lowpass', 9500, 0.5]]).connect(g); return g }); const x = a.getChannelData(0), y = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = x[i] * 0.4 + y[i]; return level(a, 0.09) },
+  // the same rain on a pool: every drop shuts a bubble in, and the many of them make a soft, bright chatter over a low wash
+  'rain-water': async (r: number) => { const a = await bubbles(r, 8.7, 2600, 900, 6500, 0.16), b = await loop(r, 8.7, (c, s) => { const g = c.createGain(); wander(g.gain, 8.7 + TAIL, 1, 0.14, [3, 7, 19]); chain(c, s, [['highpass', 350, 0.5], ['peaking', 1100, 0.6, 3], ['lowpass', 4200, 0.5]]).connect(g); return g }); const x = a.getChannelData(0), y = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] += y[i] * 0.6; return level(a, 0.09) },
+  // and on leaves: dull pats, each leaf with a note of its own, over a rustle
+  'rain-leaves': async (r: number) => { const b = await loop(r, 9.1, (c, s) => { const g = c.createGain(); wander(g.gain, 9.1 + TAIL, 1, 0.3, [4, 11, 27]); chain(c, s, [['highpass', 1300, 0.5], ['lowpass', 5200, 0.5]]).connect(g); return g }), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] *= 0.45; for (let k = 0; k < 900; k++) { const at = Math.floor(R() * d.length), a = between(0.05, 0.3) * R(), w = between(0.0015, 0.005) * r, f = between(260, 1500); let y = 0; for (let i = 0; i < w * 6; i++) { y += (R() * 2 - 1 - y) * 0.3; d[(at + i) % d.length] += (y * 0.8 + Math.sin((6.28318 * f * i) / r) * 0.5) * a * Math.exp(-i / w) * Math.min(1, i / 12) } if (k % 64 === 0) await rest() } return level(b, 0.09) },
+  // from within the mountain: a far, low rush, and now and then a drop that has found its way in
+  'rain-within': async (r: number) => { const b = await loop(r, 12.3, (c, s) => { const g = c.createGain(); wander(g.gain, 12.3 + TAIL, 1, 0.3, [2, 5, 11]); chain(c, s, [['highpass', 90, 0.6], ['lowpass', 420, 0.5], ['lowpass', 700, 0.5]]).connect(g); return g }), d = b.getChannelData(0); level(b, 0.09); for (let k = 0; k < 5; k++) { const at = Math.floor(((k + between(0.1, 0.9)) / 5) * d.length), f = between(700, 1500), a = between(0.05, 0.12); for (let i = 0; i < 0.09 * r; i++) { const t = i / r; d[(at + i) % d.length] += Math.sin(6.28318 * f * (1 + 2.4 * t) * t) * a * Math.exp(-t * 55) * Math.min(1, i / 30) } } return b },
+  // water coming down a wall from a full gutter and breaking on the floor
+  gutter: async (r: number) => { const a = await bubbles(r, 7.3, 1500, 380, 2600, 0.14), b = await loop(r, 7.3, (c, s) => { const g = c.createGain(); wander(g.gain, 7.3 + TAIL, 1, 0.28, [5, 13, 23]); chain(c, s, [['highpass', 500, 0.6], ['peaking', 1500, 0.8, 4], ['lowpass', 6000, 0.5]]).connect(g); return g }); const x = a.getChannelData(0), y = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] += y[i] * 0.7; return level(a, 0.09) },
   // field crickets: three or four wing strokes to a chirp, near 4.5 kHz, several insects not quite together
   crickets: async (r: number) => {
     const T = 8.4, n = Math.ceil(T * r), b = new AudioBuffer({ numberOfChannels: 1, length: n, sampleRate: r }), d = b.getChannelData(0)
@@ -112,6 +120,31 @@ export const LOOPS = {
   },
 } satisfies Record<string, (rate: number) => Promise<AudioBuffer>>
 export type LoopId = keyof typeof LOOPS
+
+/**
+ * One clap of thunder, `away` metres off, never the same twice. A flash is kilometres of crooked channel, and all of it sounds at once; what is nearest is heard first and the rest comes after,
+ * softer and duller by the way it has gone. So a near one tears and then rolls, and of a far one only the roll is left. The mountain answers a second or two later.
+ */
+export async function thunder(rate: number, away: number, power: number, pause: () => Promise<void> = rest): Promise<AudioBuffer> {
+  const S = 28, at: { r: number; a: number }[] = [], walk = (x: number, y: number, z: number, n: number, up: number, side: number, loud: number) => {
+    let dx = side, dy = up, dz = 0; for (let k = 0; k < n; k++) { dx = 0.86 * dx + 0.14 * side + between(-0.42, 0.42); dy = 0.86 * dy + 0.14 * up + between(-0.3, 0.3); dz = 0.86 * dz + between(-0.42, 0.42); const l = Math.hypot(dx, dy, dz) || 1, r = Math.max(40, Math.hypot(x, y, z)); x += (dx / l) * S; y = Math.max(2, y + (dy / l) * S); z += (dz / l) * S
+      const along = Math.abs((dx * x + dy * y + dz * z) / (l * r)); at.push({ r, a: loud * (1.15 - along) ** 1.5 * Math.exp(between(-0.9, 0.9)) }) } return [x, y, z] as const } // a stretch that lies square to the ear is heard as one blow, one that runs away from it is drawn out
+  const top = walk(away, 0, 0, Math.round(90 + 40 * power), 1, 0, 1); walk(...top, Math.round(50 + 90 * power), 0.05, R() < 0.5 ? 1 : -1, 0.8); walk(away, 900, 0, 25, 0.4, 0.8, 0.5)
+  const near = Math.min(...at.map((q) => q.r)), long = Math.min(13, (Math.max(...at.map((q) => q.r)) - near) / 343 + 4.5), n = Math.ceil(long * rate), CUTS = [9000, 4200, 2100, 1100], parts = CUTS.map(() => new Float32Array(n))
+  for (const [k, q] of at.entries()) {
+    const o = Math.floor(((q.r - near) / 343) * rate), m = Math.floor(between(0.007, 0.012) * (1 + q.r / 1800) * rate), hz = 3.4e6 / q.r, band = parts[hz > 4200 ? 0 : hz > 1700 ? 1 : hz > 750 ? 2 : 3], a = (q.a * near) / q.r
+    for (let i = 0; i < m && o + i < n; i++) band[o + i] += (1 - (2 * i) / m) * a * (0.35 + 1.3 * R()) // the shock: up at once, down through nought, and back
+    if (k % 60 === 0) await pause()
+  }
+  const c = off(1, n, rate), sum = c.createGain(), back = c.createGain(); sum.connect(c.destination); back.gain.value = 0.45
+  parts.forEach((d, i) => { const b = new AudioBuffer({ numberOfChannels: 1, length: n, sampleRate: rate }); b.getChannelData(0).set(d); const s = c.createBufferSource(); s.buffer = b; const w = chain(c, s, [['lowpass', CUTS[i], 0.5], ['highpass', 55, 0.6], ['peaking', 420, 0.5, 11], ['highshelf', 1500, undefined, 5]]); w.connect(sum); w.connect(back); s.start() })
+  // what the cliffs round about send back, duller each time, and the ground's own rumble under it all
+  for (const [t, g, hz] of [[0.42, 0.5, 900], [0.97, 0.42, 600], [1.7, 0.34, 420], [2.6, 0.24, 320]]) { const d = c.createDelay(4), v = c.createGain(); d.delayTime.value = t * between(0.85, 1.15); v.gain.value = g; chain(c, back.connect(d), [['lowpass', hz, 0.5]]).connect(v).connect(sum) }
+  const rum = c.createBufferSource(), rg = c.createGain(); rum.buffer = await noise(rate, long); chain(c, rum, [['lowpass', 300, 0.5], ['highpass', 60, 0.6]]).connect(rg).connect(sum); rum.start()
+  { const N = Math.ceil(long * 20), e = new Float32Array(N); let y = 0; for (let i = 0; i < N; i++) { let s = 0; const from = Math.floor((i / 20) * rate); for (const d of parts) for (let j = from; j < Math.min(n, from + rate / 20); j += 7) s += Math.abs(d[j]); y = Math.max(s / (rate / 140), y * 0.9); e[i] = y } const m = Math.max(...e) || 1; for (let i = 0; i < N; i++) e[i] = 0.9 * Math.sqrt(e[i] / m) * near ** -0.1; e[0] = 0; rg.gain.setValueCurveAtTime(e, 0, long) }
+  const b = await c.startRendering(), d = b.getChannelData(0); const w = Math.round(0.3 * rate); let p = 1e-6; for (let i = 0; i < n; i += w >> 1) { let s = 0; const m = Math.min(n, i + w); for (let j = i; j < m; j++) s += d[j] * d[j]; p = Math.max(p, Math.sqrt(s / w)) } const tail = Math.min(n, Math.round(1.6 * rate)); for (let i = 0; i < n; i++) d[i] = Math.tanh((d[i] / p) * 0.7) * Math.min(1, (n - 1 - i) / tail)
+  return b
+}
 
 /* ------------------------------------------------------------------ single sounds */
 

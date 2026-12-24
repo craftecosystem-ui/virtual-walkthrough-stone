@@ -554,6 +554,7 @@ export const bn: Words = {
     'heard.birds': 'পাখির ডাক',
     'heard.crickets': 'ঝিঁঝিঁর ডাক',
     'heard.rain': 'বৃষ্টি',
+    'heard.thunder': 'মেঘের ডাক',
     'heard.flame': 'প্রায় নিস্তব্ধ, আর ছোট একটি শিখা',
     'heard.quiet': 'শান্ত ঘর; পায়ের শব্দের প্রতিধ্বনি',
     'heard.splash': 'ঝপাং',

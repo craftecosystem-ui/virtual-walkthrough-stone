@@ -554,6 +554,7 @@ export const hi: Words = {
     'heard.birds': 'पक्षी',
     'heard.crickets': 'झींगुर',
     'heard.rain': 'बारिश',
+    'heard.thunder': 'बादलों की गरज',
     'heard.flame': 'लगभग सन्नाटा, और एक छोटी लौ',
     'heard.quiet': 'शांत कक्ष; क़दमों की गूँज',
     'heard.splash': 'छपाक',

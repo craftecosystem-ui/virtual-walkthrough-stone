@@ -565,6 +565,7 @@ export const en = {
   'heard.birds': 'birds',
   'heard.crickets': 'crickets',
   'heard.rain': 'rain',
+  'heard.thunder': 'thunder',
   'heard.flame': 'almost silence, and a small flame',
   'heard.quiet': 'a quiet room; footsteps echo',
   'heard.splash': 'a splash',
