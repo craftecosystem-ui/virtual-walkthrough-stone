@@ -22,6 +22,8 @@ export class Quest {
 }
 /** Seconds after which a helper that is not up is spoken of in the console. */
 const LONG = 5
+/** Milliseconds before a helper whose file was lost is started for the second and the third time. */
+const AGAIN = [400, 1200]
 /**
  * The helper thread. It is started before anything else is fetched and is handed the stone by the page, which has it already: its own file and a
  * second copy of the stone would otherwise wait in one line behind hundreds of sculptures.
@@ -39,26 +41,36 @@ export class Helper {
   private stone: ArrayBuffer | null = null
   private t0 = performance.now()
   private late: ReturnType<typeof setTimeout> | undefined
-  constructor() {
+  private soon: ReturnType<typeof setTimeout> | undefined
+  private tries = 0
+  private over = false
+  constructor() { this.start() }
+  private start() {
     if (typeof Worker === 'undefined') { this.why = 'this browser has none'; return }
+    this.tries++
     try {
-      const w = (this.w = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module', name: 'ways' })); w.onerror = (e) => this.lost(e.message || 'it did not start')
+      const w = (this.w = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module', name: 'ways' })); w.onerror = (e) => this.lost(e.message || 'its file did not come')
       w.onmessage = ({ data: m }: MessageEvent<Said>) => {
         if (m.k === 'up') { this.times.file = this.now(); return this.give() } if (m.k === 'lost') return this.lost(m.why)
-        if (m.k === 'ready') { this.ready = true; this.times.ready = this.now(); clearTimeout(this.late) } this.hear?.(m)
+        if (m.k === 'ready') { this.ready = true; this.stone = null; this.times.ready = this.now(); clearTimeout(this.late) } this.hear?.(m)
       }
     } catch (e) { this.lost(String(e)) }
   }
   private now() { return Math.round(performance.now() - this.t0) }
   /** The stone it walks on; a copy, as the page keeps its own. */
   open(stone: ArrayBuffer) {
-    if (!this.w) return; this.stone = stone.slice(0); this.times.stone = this.now(); this.give()
+    if (this.over || (!this.w && !this.soon)) return; this.stone = stone.slice(0); this.times.stone = this.now(); this.give()
     this.late = setTimeout(() => { if (this.w && !this.ready) console.warn(`[stone] the helper for the ways is not up after ${LONG} s, till then they are looked for here:`, this.times.file === undefined ? 'its file has not come' : 'it is still reading the stone') }, LONG * 1000)
   }
-  private give() { if (!this.stone || this.times.file === undefined) return; this.w?.postMessage({ k: 'open', stone: this.stone } satisfies Asked, [this.stone]); this.stone = null }
+  private give() { if (!this.stone || this.times.file === undefined || !this.w) return; const b = this.stone.slice(0); this.w.postMessage({ k: 'open', stone: b } satisfies Asked, [b]) }
   say(m: Asked) { this.w?.postMessage(m) }
-  private lost(why: string) { console.warn('[stone] no helper for the ways, they are looked for here:', why); this.why = why; this.stop(); this.gone?.(why) }
-  stop() { clearTimeout(this.late); this.ready = false; this.w?.terminate(); this.w = null; this.stone = null }
+  /** One that did not come up is started again, twice at most: on a bad line its file may have been lost on the way. */
+  private lost(why: string) {
+    if (this.over) return; this.w?.terminate(); this.w = null; this.why = why
+    if (!this.ready && this.tries <= AGAIN.length) { delete this.times.file; this.soon = setTimeout(() => { this.soon = undefined; this.start() }, AGAIN[this.tries - 1]); return }
+    console.warn('[stone] no helper for the ways, they are looked for here:', why); this.stop(); this.gone?.(why)
+  }
+  stop() { this.over = true; clearTimeout(this.late); clearTimeout(this.soon); this.ready = false; this.w?.terminate(); this.w = null; this.stone = null }
 }
 /** Metres one goes before the floor further on is learned. */
 const ON = 12
