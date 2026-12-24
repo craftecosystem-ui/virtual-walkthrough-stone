@@ -3,7 +3,7 @@
  * There are no engine lights: two sun maps drawn once, bounced light traced offline into the vertices, the sky a photograph
  * whose own sun and brightness light the stone. The number of compiled programs is fixed, so nothing stalls on a walk.
  */
-import { C2, COURT, FALL, FRIEZE, HALL, JALI, JALIS, MARBLE, MONO, NAVE, NAVE_BEAM, inWing, PANELS, SIDE, STAR, SUN_DAY, SUN_GOLD, WELL, WINDOW } from '../world/plan'
+import { C2, COURT, FALL, FRIEZE, HALL, JALI, JALIS, MARBLE, MONO, NAVE, NAVE_BEAM, inWing, PANELS, SIDE, STAR, STATIONS, SUN_DAY, SUN_GOLD, WELL, WINDOW } from '../world/plan'
 import { FALL_FOOT } from '../world/lip'
 import skies from '../world/skies.json'
 
@@ -264,6 +264,7 @@ A*=.93+.13*one;A=mix(A,A*mix(vec3(1.03,.99,.95),vec3(.97,1.,1.03),fract(one*7.1)
 A=veined(A,(vW.xz+vec2(vW.y,-vW.y)*.7)*mat2(cos(one),-sin(one),sin(one),cos(one))+one*17.,one,fw);} // its veins are its own and end at the joint
 else if(vCut.x>22.5){ // tool marks, along the way the stone's tangent points: below .5 the flat chisel's strokes, above it the pick's pits and the bright faces where a wedge split the bed; above 1.5 no tool but red ochre
 if(vMap.w>1.5)A=mix(A,vec3(.20,.038,.018)*(.75+.5*R.h),.88); // a line drawn in red ochre
+else if(vMap.w>1.){vec2 q=vec2(dot(vW,gT),dot(vW,gB));A=vec3(.188,.098,.05)*(.55+.55*R.h+.5*broad(vec2(q.x*.11,q.y*2.3)));} // the ribs of the Nave's vault, cut after beams of teak: a darker, warmer bed, its grain along the rib
 else{vec2 q=vec2(dot(vW,gT),dot(vW,gB));float k=smoothstep(.012,.002,fw);if(k>0.){if(vMap.w<.5){float row=floor(q.y/.085),l=q.x/.014+broad(q*.6)*3.+fract(sin(row*17.3)*43.7)*9.,w=abs(fract(l)-.5)*2.,end=smoothstep(0.,.12,abs(fract(q.y/.085)-.5)*2.);cutN=gT*(fract(l)<.5?-1.:1.)*.20*k*smoothstep(.05,.5,w)*(1.-.5*end);A*=1.-.10*k*(1.-w);}
 else{vec2 c=q/vec2(.055,.042),i=floor(c),j=vec2(fract(sin(dot(i,vec2(12.98,78.2)))*437.5),fract(sin(dot(i,vec2(39.3,11.1)))*917.3)),p=fract(c)-.5-(j-.5)*.5;float r=length(p*vec2(1.,.7)),deep=smoothstep(.34,.08,r)*step(.25,j.x);cutN=-(gT*p.x+gB*p.y)*deep*1.1*k;A*=1.+k*(.22*deep-.05);R.ao*=1.-.25*deep*k;}}}}
 #endif
@@ -284,7 +285,7 @@ if(old)rough=.85;else if(M==3)rough=mix(.34,.55,m1)*(.7+.6*R.r);else if(M==8||M=
 // the middle of the market street, rubbed smooth by those who walk it
 if(M==4&&gN.y>.7){vec2 q=vW.xz-vec2(${MARKET.c.map(f).join()});float out_=dot(q,vec2(${MARKET.out.map(f).join()})),off=abs(dot(q,vec2(${MARKET.side.map(f).join()}))),way=smoothstep(1.9,1.1,off+.5*broad(vW.xz*.7)-.25)*step(${f(SIDE.x0 - 1)},out_)*step(out_,${f(SIDE.x1)});rough=mix(rough,rough*.5+.03,way);R.nd*=1.-.5*way;}
 if(M==4&&gN.y>.7&&inNave(vW)){float way=smoothstep(2.6,1.,abs(vW.z-(${f(NAVE.zc)}))+.6*broad(vW.xz*.7)-.3);rough=mix(min(1.,rough*1.2+.08),rough*.6+.04,way);R.nd*=1.-.4*way;} // feet have polished the middle of the Nave
-if(M==1&&gN.y>.9&&vW.y>-.03&&vW.y<.01){vec2 q=vW.xz-vec2(${QUARRY.c.map(f).join()});float out_=dot(q,vec2(${QUARRY.out.map(f).join()})),off=abs(dot(q,vec2(${QUARRY.side.map(f).join()})));if(out_>${f(SIDE.x0 - 0.7)}&&out_<91.&&off<10.5)A*=mix(1.14,.74,smoothstep(3.,1.1,off+1.2*broad(vW.xz*.31)-.6))*(.86+.28*broad(vW.xz*.9));} // the Workshop's floor: dark where people walk, pale with dust beside it
+if(M==1&&gN.y>.9&&vW.y>-.03&&vW.y<.01){vec2 q=vW.xz-vec2(${QUARRY.c.map(f).join()});float out_=dot(q,vec2(${QUARRY.out.map(f).join()})),off=abs(dot(q,vec2(${QUARRY.side.map(f).join()})));if(out_>${f(SIDE.x0 - 0.7)}&&out_<91.&&off<10.5){float b=broad(vW.xz*.31),near=9.;${STATIONS.filter((s) => s.zone === 'workshop' && s.kind === 'making').map((s) => `near=min(near,distance(vW.xz,vec2(${f(s.x)},${f(s.z)})));`).join('')}float walk=smoothstep(3.,1.1,off+1.2*b-.6)*smoothstep(1.7,2.8,near),dusty=clamp((1.-walk)*.35+.75*smoothstep(4.4,1.7,near+1.6*b-.8),0.,1.)*(.45+1.1*broad(vW.xz*.9));A=mix(A*mix(1.,.74,walk),vec3(.40,.345,.27)*(.7+.6*R.h),clamp(.7*dusty,0.,.8));}} // the Workshop's floor: dark where people walk, pale with the dust of the stone round every place of work and thinner towards the walls
 if(inlaid)rough=mix(mix(.34,.55,m1)*(.7+.6*R.r),mix(.13+.08*R.h,.26,leaf),gem); // the stones take a higher polish than the marble
 float wet=wetness(vW),foot=splashed(vW);if(M==11)wet=uRain*.45;else if(uRain>.0){float k=uRain*smoothstep(.22,.6,open)*(.3+.7*max(gN.y,0.));if(k>wet)wet=max(wet,k*(M==10?1.:rained(vW,gN)));}if(wet>0.){wet=max(wet*(.55+.45*broad(vW.xz*.05)),foot);A*=mix(1.,.45,wet);rough=mix(rough,mix(.14,.07,foot*max(gN.y,0.)),wet*.9);relief*=1.-.5*wet;}
 float th=tide(vW);if(th<2.){float ra=(R.h-.5)*.12,line=smoothstep(1.02,1.12,th+ra)*smoothstep(1.44,1.30,th-ra)*(.45+.55*broad(wall*.13)); // what the water leaves behind: a pale line, and moss under it
@@ -301,7 +302,8 @@ float mao=mix(1.,R.ao,relief>.3?1.:0.),cav=mix(.35+.65*mao,1.,.35);
 float leanA=1.,leanL=1.;if(mapped){vec3 q=vec3(dot(N,gT),dot(N,gB),dot(N,gN));leanA=clamp(.45+.55*q.z+dot(q.xy,lean.xy),.22,2.);leanL=clamp(.2+.8*q.z+dot(q.xy,lean.zw),.15,2.2);}
 vec3 hemi=mix(vec3(.80,.84,.92),vec3(1.06,1.03,1.),N.y*.5+.5);float tilt=mapped?1.:1.+.45*dot(N-gN,vec3(0.,1.,0.));
 vec3 lampF=mix(vec3(dot(uLampCol,vec3(.3,.55,.15))),uLampCol,.46)*(.96+.04*sin(uTime*7.3+vW.x*.7+sin(uTime*3.1+vW.z)));
-vec3 E=M==11?uSky*open*hemi:open*uSky*hemi*tilt+T*(bsky*uSky+L.y*.5*uSunCol+L.z*.5*uGoldCol)+mix(vec3(1.),T,.35)*0.;
+vec3 skyC=uSky;if(uW.y>.01&&inNave(vW))skyC=mix(uSky,vec3(1.45,.93,.50)*dot(uSky,vec3(.3,.55,.15)),.85*uW.y); // the Nave's one window looks west: of an evening what comes in is the glow round the setting sun, not the blue overhead
+vec3 E=M==11?uSky*open*hemi:open*skyC*hemi*tilt+T*(bsky*skyC+L.y*.5*uSunCol+L.z*.5*uGoldCol)+mix(vec3(1.),T,.35)*0.;
 float rimK=M==10?smoothstep(112.,148.,max(abs(vW.x),max(vW.z-10.,-vW.z-75.))):0.;E=mix(E,uSky*open*hemi,rimK); // near ground hands over to the far survey
 
 #if PHOTO

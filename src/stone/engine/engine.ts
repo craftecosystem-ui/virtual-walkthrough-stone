@@ -103,13 +103,17 @@ type Box6 = readonly [number, number, number, number, number, number]
  * Doorways through which a room is seen where the plan's list says only that it can be seen: whoever stands in a room cut into the rock looks out by its doors, and into one by its doors.
  * Several doors stay several, for one box around them all would hold most of the picture.
  */
-const O = P.OPENINGS as Record<string, Record<string, Box6>>, FALLS = NORTH_DOORS.filter((d) => d.a === 'colossus' && d.b === 'dawn').map(({ p, q, w, h }): Box6 => { const m = w / 2 + 1.6; return [Math.min(p[0], q[0]) - m, -1, Math.min(p[1], q[1]) - m, Math.max(p[0], q[0]) + m, h! + 1.2, Math.max(p[1], q[1]) + m] }), WAYS: Partial<Record<P.ZoneId, Partial<Record<P.ZoneId, readonly Box6[]>>>> = {
+const O = P.OPENINGS as Record<string, Record<string, Box6>>, FALLS = NORTH_DOORS.filter((d) => d.a === 'colossus' && d.b === 'dawn').map(({ p, q, w, h }): Box6 => { const m = w / 2 + 1.6; return [Math.min(p[0], q[0]) - m, -1, Math.min(p[1], q[1]) - m, Math.max(p[0], q[0]) + m, h! + 1.2, Math.max(p[1], q[1]) + m] }),
+  /** The Nave's door and, above it, its round window: the plan's one box holds the wall between them too. */
+  EAST = O.court.nave, NAVES = [[EAST[0], EAST[1], P.NAVE.zc - 3.8, EAST[3], 6.6, P.NAVE.zc + 3.8], [EAST[0], P.NAVE.windowY - P.NAVE.windowR - 1.2, EAST[2], ...EAST.slice(3)]] as unknown as Box6[],
+  WAYS: Partial<Record<P.ZoneId, Partial<Record<P.ZoneId, readonly Box6[]>>>> = {
+  nave: { ring: NAVES, court: NAVES, upper: NAVES }, ring: { nave: NAVES }, court: { nave: NAVES }, upper: { nave: NAVES },
   marble: { hall: [O.marble.court, O.marble.bazaar, O.marble.moon, O.marble.lotus] },
   moon: { hall: [O.ring.moon, O.star.moon], marble: [O.marble.moon, O.ring.moon], star: [O.star.moon, O.ring.moon] },
   dawn: { hall: [O.ring.dawn], ante: [O.ante.dawn, ...FALLS], frieze: [O.ante.dawn, ...FALLS] },
   ante: { hall: [O.ante.dawn, O.ante.frieze, O.ante.colossus], stepwell: [O.ante.dawn, O.ante.frieze, O.ante.colossus] },
 }
-const waysTo = (from: P.ZoneId, to: P.ZoneId): readonly Box6[] | undefined => { const one = P.OPENINGS[from]?.[to]; return one ? [one] : WAYS[from]?.[to] }
+const waysTo = (from: P.ZoneId, to: P.ZoneId): readonly Box6[] | undefined => { const one = P.OPENINGS[from]?.[to]; return WAYS[from]?.[to] ?? (one ? [one] : undefined) }
 
 /** The patch of stand a piece really covers, from the lowest twentieth of it: a figure on one foot shades less than its shoulders would. */
 function footOf(o: THREE.Object3D, bb: THREE.Box3, k: number, turn: number): [number, number, number, number] {
@@ -616,7 +620,7 @@ export class Engine {
     const circle = (r: number, f: (a: number, b: number) => THREE.Vector3) => [...Array(28)].map((_, i) => { const a = (i / 28) * Math.PI * 2; return f(Math.cos(a) * r, Math.sin(a) * r) })
     prism(circle(2.5, (a, b) => new V(g.domeX + a, 16.6, g.domeZ + b)), P.SUN_DAY, 20, 0, 0.034)
     prism(circle(P.STAR.eye - 0.16, (a, b) => new V(P.STAR.x + a, P.STAR.h + P.STAR.rise + 0.1, P.STAR.zc + b)), P.SUN_DAY, 16.5, 0, 0.034)
-    prism(circle(P.NAVE.windowR, (a, b) => new V(P.NAVE.x0, P.NAVE.windowY + a, P.NAVE.zc + b)), P.NAVE_BEAM, 58, 1, 0.026)
+    prism(circle(P.NAVE.windowR, (a, b) => new V(P.NAVE.x0, P.NAVE.windowY + a, P.NAVE.zc + b)), P.NAVE_BEAM, 58, 1, 0.014)
     for (const { at: [x,, z], out: [u, v], half: w, y1 } of P.JALIS) for (const k of [0, 1]) { const l = Math.hypot(1, P.JALI.slope); prism([[P.JALI.y0, -w], [y1, -w], [y1, w], [P.JALI.y0, w]].map(([a, b]) => new V(x - v * b, a, z + u * b)), [u / l, P.JALI.slope / l, v / l], 9, k, 0.012) }
     const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); G.setAttribute('aKind', new THREE.Float32BufferAttribute(kind, 2))
     const m = new THREE.Mesh(G, raw(S.SHAFT_VS, S.SHAFT_FS, { ...this.u, uShaft: { value: 0.22 } }, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthWrite: false, side: THREE.DoubleSide }))
