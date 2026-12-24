@@ -1,6 +1,7 @@
 /**
  * Hard single points in the mirrored room on polished and wet floors: each view as it was, with the softness that follows the relief, and without any mirrored room, still and in a slow step.
  *   npx tsx scripts/look/floors.mjs <out folder> <tier> [room@degrees:hour[:rain] …]        those views, all pictures kept
+ *   STEP=.0008 before it: a step under one point, in which a vein that only slides by hardly counts, and what flickers does
  *   ROOMS=nave,ring npx tsx scripts/look/floors.mjs <out folder> <tier>                     places spread over the rooms, at evening and in rain; pictures kept where many points stand out
  */
 import fs from 'node:fs'
@@ -21,12 +22,12 @@ try {
     const image = (p) => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = X; c.height = Y; const d = x.createImageData(X, Y); for (let y = 0; y < Y; y++) d.data.set(p.subarray((Y - 1 - y) * X * 4, (Y - y) * X * 4), y * X * 4); for (let i = 3; i < d.data.length; i += 4) d.data[i] = 255; x.putImageData(d, 0, 0); return c.toDataURL('image/png') }
     /** Points far lighter than most of those two away from them: hard ones in the mirrored room, but also a lit edge; what counts is the difference between the forms. */
     const hard = (l) => { let n = 0; const r = new Float32Array(8); for (let y = 2; y < Y - 2; y++) for (let x = 2; x < X - 2; x++) { const i = y * X + x; r[0] = l[i - 2]; r[1] = l[i + 2]; r[2] = l[i - 2 * X]; r[3] = l[i + 2 * X]; r[4] = l[i - 2 - 2 * X]; r[5] = l[i + 2 - 2 * X]; r[6] = l[i - 2 + 2 * X]; r[7] = l[i + 2 + 2 * X]; r.sort(); if (l[i] - r[4] > 25) n++ } return n }
-    window.go = (names) => { const c = e.camera, from = c.position.clone(), side = from.clone().set(1, 0, 0).applyQuaternion(c.quaternion), o = {}
-      for (const n of names) { const back = as(n); c.position.copy(from); c.updateMatrixWorld(); take(); const a = take(), l = [a.l]; for (let k = 1; k < 8; k++) { c.position.copy(from).addScaledVector(side, 0.005 * k); c.updateMatrixWorld(); l.push(take().l) } let twinkle = 0; for (let i = 0; i < X * Y; i++) for (let k = 1; k < 7; k++) if (Math.abs(l[k - 1][i] - 2 * l[k][i] + l[k + 1][i]) > 30) { twinkle++; break }
+    window.go = (names, step) => { const c = e.camera, from = c.position.clone(), side = from.clone().set(1, 0, 0).applyQuaternion(c.quaternion), o = {}
+      for (const n of names) { const back = as(n); c.position.copy(from); c.updateMatrixWorld(); take(); const a = take(), l = [a.l]; for (let k = 1; k < 8; k++) { c.position.copy(from).addScaledVector(side, step * k); c.updateMatrixWorld(); l.push(take().l) } let twinkle = 0; for (let i = 0; i < X * Y; i++) for (let k = 1; k < 7; k++) if (Math.abs(l[k - 1][i] - 2 * l[k][i] + l[k + 1][i]) > 30) { twinkle++; break }
         let sum = 0; for (const v of a.l) sum += v; o[n] = { hard: hard(a.l), twinkle, mean: +(sum / a.l.length).toFixed(2), pic: image(a.p) }; back(); c.position.copy(from); c.updateMatrixWorld() }
       const broken = (e.gl.info.programs ?? []).filter((p) => p.diagnostics && !p.diagnostics.runnable).length; return { o, broken } } })
   for (const [id, x, w, floor, deg, hour, air, keep] of views) { const a = (deg * Math.PI) / 180, y = floor + P.EYE; await stand(page, hour, [x, y, w], [x + Math.sin(a) * 10, y - 3, w - Math.cos(a) * 10], air)
-    const { o, broken } = await page.evaluate((n) => { S.e.film.playing = false; return go(n) }, keep ? ['was', 'now', 'softer', 'none'] : ['was', 'now']); if (broken) throw new Error(`${broken} programs do not compile`)
+    const { o, broken } = await page.evaluate((n, step) => { S.e.film.playing = false; return go(n, step) }, keep ? ['was', 'now', 'softer', 'none'] : ['was', 'now'], Number(process.env.STEP ?? 0.005)); if (broken) throw new Error(`${broken} programs do not compile`)
     const name = `${tier}-${id}-${x.toFixed(1)}_${w.toFixed(1)}-${deg}-${hour}${air && '-' + air}`, stands = keep || o.was.hard - o.now.hard > 60 || o.now.hard > 400; for (const [n, r] of Object.entries(o)) { if (stands) fs.writeFileSync(path.join(out, `${name}-${n}.png`), Buffer.from(r.pic.split(',')[1], 'base64')); delete r.pic } all.push({ name, ...o })
     console.log(`${name}: ${Object.entries(o).map(([n, r]) => `${n} ${r.hard} hard, ${r.twinkle} twinkle, mean ${r.mean}`).join('; ')}`) }
 } finally { fs.writeFileSync(path.join(out, 'floors.json'), JSON.stringify(all, null, 1)); await close() }
