@@ -457,7 +457,7 @@ export class Engine {
     // drawn from the same lists of faces as the room itself, which so lie on the chip once
     const cast = raw(S.DEPTH_VS, S.DEPTH_FS, { uLo: sunk, uExt: u.uExt, uVP: { value: null } }, { side: THREE.DoubleSide }), depth = zone === 'land' ? null : Object.assign(new THREE.Group(), { material: cast })
     if (depth) for (const c of mesh.children) { const x = new THREE.Mesh((c.userData.all as THREE.BufferGeometry[] | undefined)?.[0] ?? (c as THREE.Mesh).geometry, cast); x.frustumCulled = false; depth.add(x) }
-    { const more = extra(zone, { g, lo: m.lo, ext: m.ext }); if (more) { const c = new THREE.Mesh(more.geometry, mat); c.name = 'behind'; c.position.copy(more.at); c.updateMatrixWorld(); c.matrixAutoUpdate = false; mesh.add(c) } } // stone behind joints that stand open: it casts nothing
+    { const more = yield* extra(zone, { g, lo: m.lo, ext: m.ext }); if (more) { const c = new THREE.Mesh(more.geometry, mat); c.name = 'behind'; c.position.copy(more.at); c.updateMatrixWorld(); c.matrixAutoUpdate = false; mesh.add(c) } } // stone behind joints that stand open: it casts nothing
     return { zone, mesh, depth, source: g }
   }
 

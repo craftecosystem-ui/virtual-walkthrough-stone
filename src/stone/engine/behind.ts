@@ -10,6 +10,9 @@ export interface Stones { corners: Corner[]; index: number[] }
 /** A room's own stone: its corners as they lie in its file, and where those numbers lie in the world. */
 export interface Own { g: THREE.BufferGeometry; lo: number[]; ext: number }
 
+/** Looking for the places pauses often, so that no picture waits for it: the engine goes on with it between two frames. */
+export type Finding = Generator<undefined, Stones>
+
 /** A list for the graphics chip that takes from the room's corners `from` what `a` says of them. */
 export function borrowed(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, from: ArrayLike<number>): THREE.BufferAttribute {
   const kind = a.array.constructor as new (n: number) => THREE.TypedArray, b = new THREE.BufferAttribute(new kind(from.length * a.itemSize), a.itemSize, a.normalized)
@@ -43,12 +46,13 @@ export function nearest({ g, lo, ext }: Own, [x, y, z]: number[], way: number[],
  * The White Gallery and its rotunda: their walls are bent, and the slabs over the niches and over the bands of flowers are not broken at the same places as what lies under them. From below one looks
  * past a slab's lower edge, up behind it and out into the sky, and there a white point blinks. The very slabs along those lines stand here once more, two centimetres further back.
  */
-function slabsBehind({ g, lo, ext }: Own): Stones {
+function* slabsBehind({ g, lo, ext }: Own): Finding {
   const FROM = 6.075, TO = 6.925, TOP = 7.6, BACK = 0.02, I = g.index!.array, P = g.getAttribute('position'), N = g.getAttribute('normal'), of = new Map<number, number>(), corners: Corner[] = [], index: number[] = [], up = (i: number) => lo[1]! + P.getY(i) * ext
-  // of its half a million corners few lie so high: they are told by their bare numbers, as the file has them, in a few thousandths of a second
-  const A = P.array, bare = P as unknown as THREE.InterleavedBufferAttribute, stride = bare.isInterleavedBufferAttribute ? bare.data.stride : 3, first = (bare.isInterleavedBufferAttribute ? bare.offset : 0) + 1, one = P.normalized ? THREE.MathUtils.normalize(1, A) : 1
-  const low = ((FROM - lo[1]!) / ext) * one, high = ((TOP - lo[1]!) / ext) * one, near = new Uint8Array(P.count); for (let i = 0, k = first; i < near.length; i++, k += stride) if (A[k]! >= low && A[k]! <= high) near[i] = 1
+  // of its half a million corners few lie so high: they are told by their bare numbers, as the file has them
+  const A = P.array as Uint16Array, bare = P as unknown as THREE.InterleavedBufferAttribute, stride = bare.isInterleavedBufferAttribute ? bare.data.stride : 3, first = (bare.isInterleavedBufferAttribute ? bare.offset : 0) + 1, one = P.normalized ? THREE.MathUtils.normalize(1, A) : 1
+  const low = ((FROM - lo[1]!) / ext) * one, high = ((TOP - lo[1]!) / ext) * one, near = new Uint8Array(P.count); for (let i = 0, k = first; i < near.length; i++, k += stride) { if (A[k]! >= low && A[k]! <= high) near[i] = 1; if (i % 1e5 === 99999) yield }
   for (let t = 0; t < I.length; t += 3) {
+    if (t % 1.5e5 === 0) yield
     if (!near[I[t]!] || !near[I[t + 1]!] || !near[I[t + 2]!]) continue
     const v = [I[t]!, I[t + 1]!, I[t + 2]!], h = v.map(up), foot = Math.min(...h), head = Math.max(...h)
     if (foot > TO || head - foot < 0.12 || v.some((i) => Math.abs(N.getY(i)) > 0.02)) continue
@@ -62,5 +66,5 @@ function slabsBehind({ g, lo, ext }: Own): Stones {
 }
 
 /** What each room gets besides. */
-const EXTRA: Partial<Record<string, (own: Own) => Stones>> = { marble: slabsBehind }
-export function extra(zone: string, own: Own) { const s = EXTRA[zone]?.(own); return s?.index.length ? laid(own, s) : null }
+const EXTRA: Partial<Record<string, (own: Own) => Finding>> = { marble: slabsBehind }
+export function* extra(zone: string, own: Own): Generator<undefined, ReturnType<typeof laid> | null> { const s = EXTRA[zone] ? yield* EXTRA[zone](own) : null; return s?.index.length ? laid(own, s) : null }
