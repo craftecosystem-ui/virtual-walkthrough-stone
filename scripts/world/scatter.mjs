@@ -16,7 +16,7 @@ import { MeshBVH } from 'three-mesh-bvh'
 import * as P from '../../src/stone/world/plan.ts'
 import { landY } from './geometry.mjs'
 import { edges } from './kit/lip.mjs'
-import { skinAt, wild } from './kit/skin.mjs'
+import { brink, skinAt, wild } from './kit/skin.mjs'
 import { smooth } from './kit/vec.mjs'
 
 const src = process.argv[2], OUT = path.join(import.meta.dirname, '../../public/world')
@@ -119,7 +119,11 @@ async function tussock() {
 await tussock()
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
 // x, y, z, scale, turn, lean, tint
-const put = (n, set, x, y, z, s, turn = rnd() * 6.283, lean = 0) => out[n].at[set].push(...[x, y, z, s, turn, lean, 0.82 + rnd() * 0.36].map((v) => +v.toFixed(3)))
+const TALL = { namaqualand_cliff_01: 4.5, namaqualand_cliff_02: 7, namaqualand_boulder_02: 0.8, namaqualand_boulder_03: 1.2, namaqualand_boulder_04: 1.4 }
+const put = (n, set, x, y, z, s, turn = rnd() * 6.283, lean = 0) => {
+  const one = [x, y, z, s, turn, lean, 0.82 + rnd() * 0.36], L = P.LOOKOUT; if (set === 'out' && (y + (TALL[n] ?? 0) * s > brink(x, z) + 0.35 || (Math.abs(x - L.x) < L.half + 0.5 + (TALL[n] ?? 0.4) * s * 0.7 && z > L.z - 0.4 && z < P.RIM.z0))) return // nothing before the look-out
+  out[n].at[set].push(...one.map((v) => +v.toFixed(3)))
+}
 const W = P.WELL
 const slope = (x, z) => Math.hypot(landY(x + 1, z) - landY(x - 1, z), landY(x, z + 1) - landY(x, z - 1)) / 2
 const clump = (x, z) => 0.5 + 0.5 * Math.sin(x * 0.061 + 2 * Math.sin(z * 0.037)) * Math.cos(z * 0.071 + 1.6 * Math.sin(x * 0.043))

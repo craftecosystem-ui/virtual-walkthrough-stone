@@ -90,7 +90,7 @@ test('the open courts keep 1.2 metres of rock to every room and way but their ow
 })
 
 test('ten loops and no dead end: two rooms joined count once, a cell is an alcove, the court’s balconies are the walk they belong to', () => {
-  const one = (id: string) => (id.startsWith('balcony') ? 'upper' : id === 'terrace' || id === 'bridge' ? 'sanctum' : id), V = [...new Set(P.LAYOUT.rooms.filter((r) => !r.within || r.id === 'ledge' || r.id === 'sanctum').map((r) => one(r.id)))], ways = [...P.LAYOUT.doors, ...P.LAYOUT.stairs!, { a: 'ledge', b: 'stepwell' } /* the dive */].map((d) => [one(d.a), one(d.b)].sort().join()).filter((e) => e.split(',')[0] !== e.split(',')[1]), E = new Set(ways)
+  const one = (id: string) => (id.startsWith('balcony') ? 'upper' : id === 'terrace' || id === 'bridge' ? 'sanctum' : id === 'rim-lookout' ? 'rim' : id), V = [...new Set(P.LAYOUT.rooms.filter((r) => !r.within || r.id === 'ledge' || r.id === 'sanctum').map((r) => one(r.id)))], ways = [...P.LAYOUT.doors, ...P.LAYOUT.stairs!, { a: 'ledge', b: 'stepwell' } /* the dive */].map((d) => [one(d.a), one(d.b)].sort().join()).filter((e) => e.split(',')[0] !== e.split(',')[1]), E = new Set(ways)
   const all = [...E].map((e) => e.split(',')), degree = (id: string) => ways.filter((e) => e.split(',').includes(id)).length, loops = all.length - V.length + 1
   const reached = new Set(['cleft']); for (let more = true; more; ) { more = false; for (const [a, b] of all) if (reached.has(a) !== reached.has(b)) { reached.add(a).add(b); more = true } }
   console.log(`${V.length} spaces, ${all.length} joins, ${loops} loops`); assert.deepEqual(V.filter((v) => !reached.has(v)), [])

@@ -22,7 +22,7 @@ const SEEN = {
   ...Object.fromEntries([320, 50, 140, 230].map((yaw) => [`air-${yaw}`, ['day', eye(m, { yaw, down: m.down, far: m.far[1] }), m.mid]])), 'air-steep': ['day', eye(m, { yaw: 320, down: 75, far: m.far[1] }), m.mid],
   // over and under every opening in the roof, and in every room from where one arrives: all as the plan has them
   ...Object.fromEntries(openings().flatMap(([x, z], i) => [[`over-${i}`, ['day', ...over(x, z, Math.min(P.mountainY(x, z), 40) - 4, 26, 44, 32)]], [`under-${i}`, below(x, z)]])),
-  ...Object.fromEntries(P.ZONES.flatMap((q) => { const [x, z, yaw] = q.arrive, y = (q.floor ?? 0) + P.EYE; return [0, 120].map((t) => { const a = ((yaw + t) * Math.PI) / 180; return [`in-${q.id}-${t}`, ['day', [x, y, z], [x + Math.sin(a) * 10, y + 0.6, z - Math.cos(a) * 10]]] }) })),
+  ...Object.fromEntries(P.ZONES.flatMap((q) => { const [x, z, yaw] = q.arrive, y = (q.floor ?? 0) + P.EYE; return [0, 120].map((t) => { const a = ((yaw + t) * Math.PI) / 180; return [`in-${q.id}-${t}`, ['day', [x, y, z], [x + Math.sin(a) * 10, y + (q.id === 'rim' && !t ? -2.1 : 0.6), z - Math.cos(a) * 10]]] }) })),
   'mirror-moat': ['day', [12.8, 1.7, 13], [2, 0, H.z0]], 'mirror-moat-low': ['night', [12.6, 0.9, -2], [2, 0.6, H.z0]], 'mirror-well': ['day', [0, P.WELL.water + 2.7, P.WELL.zc - 12], [0, -4, H.z1 + 4]],
   petals: ['day', [4.75, 1.65, H.z0 - 14.6], [3.9, 1.62, H.z0 - 12.4]], 'petals-up': ['day', ...VIEWS.up], foot: ['day', ...VIEWS.foot], corner: ['day', ...VIEWS.corner], 'corner-night': ['night', ...VIEWS.corner],
 }

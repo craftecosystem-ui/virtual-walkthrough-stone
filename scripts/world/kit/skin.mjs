@@ -33,8 +33,14 @@ function block(x, z, size, k) {
   const wx = x + 2.2 * (noise(x * 0.09, z * 0.09, k) - 0.5) * size * 0.4, wz = z + 2.2 * (noise(x * 0.09 + 7, z * 0.09, k) - 0.5) * size * 0.4, u = (wx * 0.89 + wz * 0.45) / size, v0 = (wz * 0.93 - wx * 0.37) / (size * 0.72), i = Math.floor(u), v = v0 + 0.6 * h2(i, 3, k), j = Math.floor(v)
   return [h2(i, j, k), Math.min(u - i, i + 1 - u) * size, Math.min(v - j, j + 1 - v) * size * 0.72]
 }
+/** Before the look-out and along the terrace's side towards the court no rock rises into the view: how high it may stand there. */
+export function brink(x, z) {
+  const L = P.LOOKOUT; if (x < -8 || x > T.x1 || z < 20 || z > T.z0 + 0.4) return 1e9
+  const a = Math.max(Math.abs(x - L.x) - L.half, 0), b = Math.max(L.z - z, 0); return a < 0.9 && b === 0 ? T.y - 0.4 : Math.abs(x - L.x) < L.half + 1.7 * b ? T.y + 0.1 - 0.9 * b : T.y - 0.05
+}
 /** How much higher (or lower) than the plan's skin the weathered one lies. Never more than 0.75 m into the rock: there are rooms beneath. */
-export function skin(x, z) {
+export function skin(x, z) { const s = weathered(x, z), top = brink(x, z); return top > 1e8 ? s : Math.min(s, Math.max(-0.75, top - H(x, z))) }
+function weathered(x, z) {
   const m = wild(x, z); if (m === 0) return 0
   const h = H(x, z), e = 1.4, s = Math.hypot(H(x + e, z) - H(x - e, z), H(x, z + e) - H(x, z - e)) / (2 * e), big = noise(x * 0.021 + 60, z * 0.021, 17), split = smooth(0.5, 0.68, noise(x * 0.05 + 80, z * 0.05, 19)), [b1, e1, e2] = big > 0.5 ? block(x, z, 9.5, 1) : block(x, z, 5.6, 3), [b2, e3, e4] = block(x, z, 2.3, 2), dip = 0.022 * x - 0.014 * z + 2.4 * (noise(x * 0.012, z * 0.012, 5) - 0.5)
   // the bed it lies in, as each block has it: one still has the next bed on it, its neighbour has lost it

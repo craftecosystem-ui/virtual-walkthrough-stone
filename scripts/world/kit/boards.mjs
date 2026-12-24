@@ -19,6 +19,6 @@ export function boards(Z, plain) {
       c.patch((u, v) => at((u - 0.5) * 0.03 * (1 + 0.6 * v) + 0.05 * Math.sin(v * 5), m - 0.26 - v * 0.62, D2 - 0.014 * Math.sin(u * Math.PI)), 4, 10, marble, { normal: N }); for (const k of [-1, 1]) c.patch((u, v) => { const w = 0.075 * Math.sin(Math.PI * v) ** 0.7 * (1 - 0.3 * v); return at(k * (0.02 + 0.26 * v) + (u - 0.5) * w * 0.4, m - 0.72 + 0.2 * v + (u - 0.5) * w * 2 - (k > 0 ? 0.14 : 0), D2 - 0.016 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v)) }, 6, 8, marble, { normal: N })
     }
     // two pegs hold it to the wall
-    if (!s.post) for (const q of [-W * 0.72, W * 0.72]) c.patch((u, v) => { const t = u * Math.PI * 2; return at(q + Math.cos(t) * 0.028, Math.sin(t) * 0.028, B + 0.01 - v * (s.proud + 0.7)) }, 8, 1, marble)
+    if (!s.post) for (const q of [-W * 0.72, W * 0.72]) c.patch((u, v) => { const t = u * Math.PI * 2; return at(q + Math.cos(t) * 0.028, Math.sin(t) * 0.028, B + 0.01 - v * (s.proud + 0.95)) }, 8, 1, marble)
   }
 }
