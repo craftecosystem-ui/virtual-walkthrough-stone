@@ -91,7 +91,7 @@ export const WELL_COLS: [number, number][] = [...Array(48)].map((_, k) => [...on
 /** The great fall: from the lip of the crag, past a ledge, into the pool. The ledge lies in a hollow over the cloister, `back` deep and `h` high; from its middle a tongue of rock parts the water, `tongue` metres farther out, and from its end one can dive. */
 export const FALL = { x: 0, half: 6.5, top: 46, z: C2[1] - WELL.half, ledgeY: 9.5, ledge: 3.2, wide: 9, back: 3, h: 4, tongue: 8, foot: WELL.water }
 /** Nine cells for one work each, cut into the cloister's wall. */
-export const CELLS = [...Array(9)].map((_, k) => 275 + k * 6.25), CELL = { w: 3.2, r0: 42.4, r1: 45.6, h: 3.4, door: 1.5, doorH: 2.4 }
+export const CELLS = [...Array(9)].map((_, k) => 275 + k * 6.25), CELL = { w: 3.2, r0: 42.4, r1: 45.6, h: 3.4, door: 1.5, doorH: 2.4, /** the shelf along the back wall, on which its frame stands: from how far out, how high. With it nobody gets caught behind the work */ shelf: 44.92, shelfH: 0.54 }
 
 /* --------------------------------------------- reliefs, dark, colossus, stars */
 
@@ -197,7 +197,7 @@ const cheeks: Solid[] = CROSSINGS.flatMap((c): Solid[] => {
   return [{ in: 'stepwell', shape: closed({ k: 'strip', p: c.p, q: on(1 - 0.42 / WELL.tierH), w: c.w }), gap: 0.3, but }, { in: 'stepwell', shape: top, gap: 0.3, but }]
 })
 export const NORTH_SOLIDS: Solid[] = [
-  ...lips, ...cheeks,
+  ...lips, ...cheeks, ...CELLS.map((a): Solid => ({ in: 'cells', shape: closed({ k: 'strip', p: on2(CELL.shelf, a), q: on2(CELL.r1 + 0.1, a), w: CELL.w }), gap: 0.3 })),
   // the deep water; the main flight is a floor of its own, and one crosses it where a tier comes level with it
   { in: 'stepwell', shape: DEEP, gap: PAD }, { in: 'stepwell', shape: LANE, gap: 0.2 },
   { in: 'stepwell', shape: box(-WELL.stair, WELL_STAIR.z1, WELL.stair, WELL_STAIR.z0 + 0.1), gap: 0.3 },
@@ -278,7 +278,7 @@ export const NORTH_SLOTS: Placed[] = (() => {
   of(/^star-\d/).forEach((s, i) => { const a = [28, 138, 354, 186, 306, 234, 282, 258][i]; out.push(put(s, 'star', polar(sky, STAR.r - (i ? 1.7 : 2), a), a + 180)) }) // the first, the sun god, stands where the midday sun comes down
   // new, and empty: one in each cell, five blocks of the Quarry, three under the open sky in either moon court
   const more = (id: string, zone: ZoneId, p: Pt, yaw: number, r: number, stand: Placed['stand'] = 'plinth', y?: number) => out.push({ ...put({ id, stand: stand === 'wall' ? 'low' : stand, r }, zone, p, yaw), stand, ...(y === undefined ? {} : { y }) })
-  CELLS.forEach((a, k) => more(`cell-${k + 1}`, 'cells', on2(45, a), a + 180, 0.45)); [54, 58, 62, 66, 74].forEach((t, i) => more(`quarry-${i + 1}`, 'quarry', inWing('workshop', t + 6, 13.4), 35, i < 3 ? 1 : 0.8, i === 3 ? 'floor' : 'low'))
+  CELLS.forEach((a, k) => more(`cell-${k + 1}`, 'cells', on2(44.4, a), a + 180, 0.45)); [54, 58, 62, 66, 74].forEach((t, i) => more(`quarry-${i + 1}`, 'quarry', inWing('workshop', t + 6, 13.4), 35, i < 3 ? 1 : 0.8, i === 3 ? 'floor' : 'low'))
   for (const s of [1, -1] as const) [52, 76, 104].forEach((a, i) => more(`${s > 0 ? 'dawn' : 'moon'}-${i + 1}`, s > 0 ? 'dawn' : 'moon', onH(32, s * a), s * a, 0.7, 'low'))
   // three friezes on one sill in the wall of shrines of the morning; a drum's slab and its frieze back to back; one before the deep niche of the Lotus Court; an old stone under the sky
   FRIEZE_ROW.forEach((d, i) => more(`dawn-${i + 4}`, 'dawn', onH(FRIEZE_SILL.r, 90 + (d / FRIEZE_SILL.r) * (180 / Math.PI)), 270, 0.55, 'wall', FRIEZE_SILL.y))
