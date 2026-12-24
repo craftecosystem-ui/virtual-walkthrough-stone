@@ -260,7 +260,11 @@ if(path){ // the old path in the Cleft: slabs from the same hills, greyer than t
 float g=dot(A,vec3(.3,.55,.15)),worn=broad(vW.xz*2.3,2.3)*.6+broad(vW.zx*6.1+.3,6.1)*.4;A=vec3(1.52,.90,.62)*g*(.35+1.3*R.h)*(.62+.76*worn);A=mix(A,vec3(.29,.165,.105)*(.7+.6*R.h),.85*smoothstep(.36,.56,broad(vW.xz*.9+3.,.9)*.65+broad(vW.zx*3.7,3.7)*.35+(.5-R.h)*.25));}
 if(!sheets&&IS(2)&&AT(256)&&star<${f(STAR.r + 0.3)}&&vW.y>5.)A=vec3(.030,.062,.20)*(.55+.9*R.h)*(.7+.6*m2); // the Star Chamber's sky, in lapis
 if(M<3||IS(6)||IS(7)||IS(12)){ // rain has run down these walls for centuries
-float ex=AT(256)&&star<${f(STAR.r + 0.3)}||reliefs?0.:smoothstep(.02,.22,open)*smoothstep(.55,.15,abs(N.y));if(ex>0.){float s=broad(vec2(wall.x*.21,wall.y*.012+.3),.05),s2=broad(vec2(wall.x*.63,wall.y*.02),.11);ex*=smoothstep(.46,.76,s*.7+s2*.35);if(ex>.01)A*=mix(vec3(1.),vec3(.42,.42,.44),ex*raining(vW,gN)*.85);}
+float ex=AT(256)&&star<${f(STAR.r + 0.3)}||reliefs?0.:smoothstep(.02,.22,open)*smoothstep(.55,.15,abs(N.y));float wash=1.;
+#if MAPPED
+if(ex>0.){wash=raining(vW,gN);if(wash<=0.)ex=0.;} // one look here, so it is asked first: where no rain comes the streaks need not be looked up
+#endif
+if(ex>0.){float s=broad(vec2(wall.x*.21,wall.y*.012+.3),.05),s2=broad(vec2(wall.x*.63,wall.y*.02),.11);ex*=smoothstep(.46,.76,s*.7+s2*.35);if(ex>.01)A*=mix(vec3(1.),vec3(.42,.42,.44),ex*(mapped?wash:raining(vW,gN))*.85);}
 A=mix(A,A*.5+vec3(.115,.088,.062)*.6,smoothstep(.75,1.,N.y)*.35);A*=mix(mapped?.92:.70,1.,smoothstep(.15,.75,pAO));}}
 if(RIND==1&&vRind>.004&&(IS(0)||IS(12))){float left=smoothstep(.12,.88,vRind+(R.h-.5)*.45);if(left>0.){float d=clamp(pow(dot(R.c,vec3(.3,.55,.15))/.12,.85),.35,1.9);A=crusted(A,d*mix(.8,1.,pAO),smoothstep(.86,.62,N.y),left,pAO,wall);}} // a wall under the open sky, near its upper edge
 #if SHEETS
