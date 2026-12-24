@@ -1,0 +1,31 @@
+/**
+ * Which rooms keep the light they were given in an earlier bake? A room's light is a matter of its own stone, of the stone it can see, and of the light that falls on that stone. So it is kept when
+ * all of these are as they were: the fingerprint of the room and of every room that can be seen from it, the way of baking and the lamps, and, within one in a hundred, the light at the corners
+ * of all those rooms, which is worked out anew for the whole mountain each time. By the last one a change further off is noticed too, when it matters.
+ *   npx tsx scripts/world/kept.mjs <manifest of the new corners> <folder with the earlier part-…> '<the plan of light.mjs --plan>'        prints { points, joins, kept }
+ */
+import { createHash } from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import * as P from '../../src/stone/world/plan.ts'
+
+const own = (room) => [room, room === 'hall' ? 'pillars' : room + '+']
+/** The chunks of stone a room's light depends on. */
+export const around = (room) => new Set([room, ...(P.SEES[room] ?? [])].flatMap(own))
+/** One number for how light is worked out: the scripts, the lamps, the suns. */
+export const way = () => { const h = createHash('sha1'); for (const f of ['light.mjs', 'rays.mjs', 'charts.mjs']) h.update(fs.readFileSync(path.join(import.meta.dirname, f), 'utf8').replaceAll('\r\n', '\n')); return h.update(JSON.stringify([P.LAMPS, P.DIYAS, P.SUN_DAY, P.SUN_GOLD, P.NAVE_BEAM, P.WINDOW])).digest('hex').slice(0, 12) }
+/** Why a room must be lit again; nothing when it need not. `was`: the manifest that came with its light. */
+export function stale(room, was, now, made = way()) {
+  if (!was?.rooms?.[room] || !was.stone || !was.light) return 'it has no light to keep'
+  if (was.made !== made) return 'light is worked out in another way'
+  if (JSON.stringify(was.albedo) !== JSON.stringify(now.albedo)) return 'stone is of another shade'
+  for (const k of around(room)) if (was.stone[k] !== now.stone[k]) return `the stone of ${k} has changed`
+  for (const k of around(room)) { const a = was.light[k], b = now.light[k]; if (!a && !b) continue; if (!a || !b) return `${k} had no light`; const top = Math.max(...a.map(Math.abs)); for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 0.01 * Math.max(Math.abs(a[i]), 0.02 * top)) return `the light in ${k} has changed, ${a[i]} to ${b[i]}` }
+  return ''
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [file, folder, plan] = process.argv.slice(2), now = JSON.parse(fs.readFileSync(file, 'utf8')), { points, joins } = JSON.parse(plan), kept = []
+  for (const room of new Set(points.map((p) => p.room))) { const f = path.join(folder, `part-${room}`, 'manifest.json'), why = fs.existsSync(f) ? stale(room, JSON.parse(fs.readFileSync(f, 'utf8')), now) : 'it was not lit before'; console.error(room.padEnd(10), why ? `anew: ${why}` : 'keeps its light'); if (!why) kept.push(room) }
+  console.log(JSON.stringify({ points: points.filter((p) => !kept.includes(p.room)), joins: joins.filter((r) => !kept.includes(r)), kept }))
+}

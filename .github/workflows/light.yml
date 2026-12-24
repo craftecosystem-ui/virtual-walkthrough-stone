@@ -4,6 +4,7 @@
 # "few" lights the rooms named in .github/light-rooms and pictures every room before and after;
 # "patch", with "few": lights the rooms named in .github/light-rooms by the corners of the run named in .github/light-gather, for a room that stumbled there;
 # "again-weigh" says what every room will weigh, from its layout alone;
+# "since", with "whole": rooms whose stone, and whose neighbours' stone and light, are as they were keep their light from the runs named in .github/light-kept;
 # "halves", with "few": every room in two slices at least, to try how they are put together;
 # "only" leaves the bake out and measures what is committed; "draft" bakes with few rays;
 # "again" bakes nothing and takes the light of the run named in .github/light-run, to look at a change of the shader alone;
@@ -26,8 +27,27 @@ concurrency:
 
 jobs:
   # the light by the corners of the stone, all rooms at once: what shines from one room into the next. Only with "whole" or "corners"; else the committed one serves
-  corners:
+  looks:
     needs: share
+    if: ${{ (contains(github.ref_name, 'whole') || contains(github.ref_name, 'corners')) && !contains(github.ref_name, 'only') && !contains(github.ref_name, 'again') }}
+    name: corners look round, ${{ matrix.slice }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy: { matrix: { slice: ["1/12", "2/12", "3/12", "4/12", "5/12", "6/12", "7/12", "8/12", "9/12", "10/12", "11/12", "12/12"] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: pip install --quiet numpy scipy pillow
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: sheets, path: scripts/out/relief }
+      - run: npx tsx scripts/world/bake.mjs --slice ${{ matrix.slice }} && echo "SLICE=$(echo '${{ matrix.slice }}' | cut -d/ -f1)" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'looks-${{ env.SLICE }}', path: 'out/corners-*.bin', retention-days: 2, compression-level: 1, overwrite: true }
+
+  corners:
+    needs: [share, looks]
     if: ${{ (contains(github.ref_name, 'whole') || contains(github.ref_name, 'corners')) && !contains(github.ref_name, 'only') && !contains(github.ref_name, 'again') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -39,7 +59,9 @@ jobs:
       - run: pip install --quiet numpy scipy pillow
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { name: sheets, path: scripts/out/relief }
-      - run: npx tsx scripts/world/bake.mjs
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { pattern: 'looks-*', path: looks }
+      - run: npx tsx scripts/world/bake.mjs --join looks
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: corners, path: "public/world/manifest.json\npublic/world/*.glb", retention-days: 7 }
 
@@ -91,19 +113,49 @@ jobs:
       - id: sets
         run: |
           rooms="$(${{ contains(github.ref_name, 'whole') || contains(github.ref_name, 'sizes') }} || tr '\n' ' ' < .github/light-rooms)"
-          plan="$(npx tsx scripts/world/light.mjs $rooms --plan 75 ${{ contains(github.ref_name, 'halves') && '--least 2' || '' }} ${{ contains(github.ref_name, 'sizes') && '--rays 0' || contains(github.ref_name, 'draft') && '--rays 48' || '' }} | tail -1)"
+          plan="$(npx tsx scripts/world/light.mjs $rooms --plan 75 ${{ contains(github.ref_name, 'whole') && '--jobs 40' || '' }} ${{ contains(github.ref_name, 'halves') && '--least 2' || '' }} ${{ contains(github.ref_name, 'sizes') && '--rays 0' || contains(github.ref_name, 'draft') && '--rays 48' || '' }} | tail -1)"
           echo "$plan"; echo "points=$(jq -c .points <<< "$plan")" >> "$GITHUB_OUTPUT"; echo "joins=$(jq -c .joins <<< "$plan")" >> "$GITHUB_OUTPUT"
       # the sheets of carving that the stone is raised by: every machine lays the same stone, and none need draw them again
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: sheets, path: scripts/out/relief, retention-days: 7 }
 
-  points:
+  # "since": only rooms whose stone or light has changed since the runs named in .github/light-kept are lit again, the others keep what they were given there (scripts/world/kept.mjs)
+  which:
     needs: [corners, share]
-    if: ${{ !cancelled() && needs.share.result == 'success' && needs.corners.result != 'failure' }}
+    if: ${{ !cancelled() && needs.share.result == 'success' && (needs.corners.result == 'success' || needs.corners.result == 'skipped' && !contains(github.ref_name, 'whole') && !contains(github.ref_name, 'corners')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs: { points: '${{ steps.sets.outputs.points }}', joins: '${{ steps.sets.outputs.joins }}', kept: '${{ steps.sets.outputs.kept }}' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - if: contains(github.ref_name, 'since')
+        run: npm ci
+      - if: contains(github.ref_name, 'since')
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: corners, path: corners }
+      - if: contains(github.ref_name, 'since')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: for r in $(cat .github/light-kept); do rm -rf new; gh run download "$r" -D new -p 'part-*'; mkdir -p had; for d in new/*; do rm -rf "had/$(basename "$d")"; mv "$d" had/; done; done
+      - id: sets
+        env: { PLAN: '{"points":${{ needs.share.outputs.points }},"joins":${{ needs.share.outputs.joins }}}' }
+        run: |
+          if [ -d had ]; then PLAN="$(npx tsx scripts/world/kept.mjs corners/manifest.json had "$PLAN" | tail -1)"; fi; echo "$PLAN"
+          for k in points joins kept; do echo "$k=$(jq -c ".$k // []" <<< "$PLAN")" >> "$GITHUB_OUTPUT"; done
+      - if: contains(github.ref_name, 'since')
+        run: mkdir kept; for r in $(jq -r '.[]' <<< '${{ steps.sets.outputs.kept }}'); do mv "had/part-$r" kept/; done; touch kept/none
+      - if: contains(github.ref_name, 'since')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: kept, path: kept, retention-days: 7 }
+
+  points:
+    needs: [corners, share, which]
+    if: ${{ !cancelled() && needs.which.result == 'success' && needs.which.outputs.points != '[]' }}
     name: ${{ matrix.of.room }} ${{ matrix.of.slice }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
-    strategy: { fail-fast: false, matrix: { of: '${{ fromJSON(needs.share.outputs.points) }}' } }
+    strategy: { fail-fast: false, matrix: { of: '${{ fromJSON(needs.which.outputs.points) }}' } }
     env: { NODE_OPTIONS: '--max-old-space-size=11000' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -142,12 +194,12 @@ jobs:
 
   # the slices of a heavy room put together again
   join:
-    needs: [corners, share, points]
-    if: ${{ !cancelled() && needs.points.result == 'success' && needs.share.outputs.joins != '[]' }}
+    needs: [corners, share, which, points]
+    if: ${{ !cancelled() && needs.points.result == 'success' && needs.which.outputs.joins != '[]' }}
     name: ${{ matrix.room }} in one
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    strategy: { fail-fast: false, matrix: { room: '${{ fromJSON(needs.share.outputs.joins) }}' } }
+    strategy: { fail-fast: false, matrix: { room: '${{ fromJSON(needs.which.outputs.joins) }}' } }
     env: { NODE_OPTIONS: '--max-old-space-size=11000' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -180,8 +232,8 @@ jobs:
 
   # all rooms together again, with what each weighs beside the plan's limit
   bake:
-    needs: [corners, points, join]
-    if: ${{ !cancelled() && (needs.points.result == 'success' && (needs.join.result == 'success' || needs.join.result == 'skipped') || contains(github.ref_name, 'gather') || contains(github.ref_name, 'sight')) }}
+    needs: [corners, which, points, join]
+    if: ${{ !cancelled() && ((needs.points.result == 'success' || needs.which.result == 'success' && needs.which.outputs.points == '[]') && (needs.join.result == 'success' || needs.join.result == 'skipped') || contains(github.ref_name, 'gather') || contains(github.ref_name, 'sight')) }}
     name: gathered
     runs-on: ubuntu-latest
     timeout-minutes: 180
@@ -194,6 +246,11 @@ jobs:
       - if: ${{ !contains(github.ref_name, 'gather') && !contains(github.ref_name, 'sight') }}
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { path: parts, pattern: '{corners,part-*}' }
+      - if: contains(github.ref_name, 'since')
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: kept, path: kept }
+      - if: contains(github.ref_name, 'since')
+        run: rm kept/none; for d in kept/*; do [ -d "$d" ] && rm -rf "parts/$(basename "$d")" && mv "$d" parts/ || true; done
       - if: contains(github.ref_name, 'gather')
         env: { GH_TOKEN: '${{ github.token }}' }
         run: for r in $(cat .github/light-gather); do rm -rf new; gh run download "$r" -D new -p corners -p 'part-*'; mkdir -p parts; for d in new/*; do rm -rf "parts/$(basename "$d")"; mv "$d" parts/; done; done # a later run's room takes the place of an earlier one's
