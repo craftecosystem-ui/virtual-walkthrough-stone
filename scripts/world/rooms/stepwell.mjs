@@ -34,7 +34,7 @@ export function carve(Z) {
   { const u = [Math.sin(lsAz), -Math.cos(lsAz)], v = [-u[1], u[0]], side = (e) => { const o = [LS.c[0] + v[0] * e, LS.c[1] + v[1] * e]; let l = 1.5; while (Math.hypot(o[0] + u[0] * l - C[0], o[1] + u[1] * l - C[1]) > W.r1 + 0.16) l += 0.005; return [o[0] + u[0] * l, o[1] + u[1] * l] }, z = F.z - F.back; turningStair(c, LS, [{ left: side(-0.75), right: side(0.75), h: 2.6 }, { left: [F.wide, z], right: [7.72, z], h: 2.36 }]) }
   benches(c, 'stepwell', limestone); P.lampsIn('stepwell').forEach((l) => lamp(c, l)); for (const d of P.TIER_DIYAS) c.lathe(d[0], d[2], [[0.03, d[1]], [0.05, d[1] + 0.02], [0.09, d[1] + 0.08], [0.02, d[1] + 0.05]], 6, limestone)
   const basin = outline(P.WATERS.find((q) => q.zone === 'stepwell').shape(-0.02))
-  c.rims = [W.shelf]
+  { const deep = [P.DEEP, P.LANE].map(outline); c.rims = [{ y: W.shelf, on: (x, z) => Math.abs(Math.max(...deep.map((o) => o.depth(x, z)))) < 0.03 }] }
   c.leave = (x, y, z) => { const r = Math.hypot(x - C[0], z - C[1]); if (inLedgeStair(x, z)) return false; return y < W.shelf + 0.04 || (basin.holds(x, z) && y < -0.02) }
   c.sector = (x, y, z) => (Math.hypot(x - C[0], z - C[1]) > 34 ? Math.floor(azOf([x, z]) / 45) : 8 + Math.floor(azOf([x, z]) / 90))
 }
