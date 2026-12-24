@@ -124,7 +124,8 @@ npx tsx scripts/world/light.mjs hall court star --texel 7   # rooms again, light
 npx tsx scripts/world/scatter.mjs <folder of downloaded glTFs>
 npx tsx scripts/world/collide.mjs
 npx tsx scripts/world/settle.mjs         # cuts the gathered rooms' walls into patches, and puts the light of their corners aside; after light.mjs --gather
-npx tsx scripts/world/sight.mjs          # which rooms and patches of wall can be seen at all from each place on the floor; after settle.mjs
+npx tsx scripts/world/sight.mjs          # which rooms and patches of wall can be seen at all from each place on the floor; after settle.mjs, and again whenever the stone has changed: a table made for other stone is not used, and a unit test fails
+npx tsx scripts/look/unseen.mjs out low   # on a runner: 1,200 views from places drawn by lot; nothing that shows may be left out
 npx tsx scripts/world/check.mjs
 npx tsx scripts/world/roam.mjs 280
 ```
