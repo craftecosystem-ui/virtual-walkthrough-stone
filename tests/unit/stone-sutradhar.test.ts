@@ -65,3 +65,12 @@ it('says where one stands and looks, and hands the signed link on', async () => 
   try { await page.asking({ origin: ORIGIN, review: false, preview: 'v1.a.b' }, async (u) => { asked.push(String(u)); return new Response('{"preview":"ended"}') })('/api/stone/content?exhibition=x') } finally { delete g.document }
   assert.deepEqual(asked, ['/api/stone/content?exhibition=x&preview=v1.a.b']); assert.match(words[0], /cannot be shown/)
 })
+it('leaves Escape to the museum while something of it is open, and not for a panel that is closed but in the page', async () => {
+  const { holdsEscape } = await import('../../src/museum/sutradhar/page')
+  const el = (closed: boolean, shown = true) => ({ closest: () => (closed ? {} : null), getClientRects: () => (shown ? [1] : []) })
+  const d = (l: object[], more = {}) => ({ querySelectorAll: () => l, ...more }) as unknown as Document
+  assert.equal(holdsEscape(d([el(true)])), false)
+  assert.equal(holdsEscape(d([el(false, false)])), false)
+  assert.equal(holdsEscape(d([el(true), el(false)])), true)
+  assert.equal(holdsEscape(d([], { pointerLockElement: {} })), true)
+})

@@ -69,10 +69,10 @@ export function viewOf(e: Engine | null, s: Now): View | null {
   }
 }
 
-/** Has the museum something of its own that Escape closes? Asked before its own listeners have closed it. */
+/** Has the museum something of its own that Escape closes? Asked before its own listeners have closed it. A closed panel may stay in the page, inert. */
 const HOLDS = 'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"]'
 export function holdsEscape(d: Document): boolean {
-  return !!(d.pointerLockElement || d.fullscreenElement) || [...d.querySelectorAll(HOLDS)].some((x) => x.getClientRects().length > 0)
+  return !!(d.pointerLockElement || d.fullscreenElement) || [...d.querySelectorAll(HOLDS)].some((x) => !x.closest('[inert], [aria-hidden="true"]') && x.getClientRects().length > 0)
 }
 const typesIn = (x: EventTarget | null) => x instanceof Element && !!x.closest('input, textarea, select, [contenteditable]')
 /** Escape with nothing left to close here is for the page around: it makes its window small again. */
