@@ -24,11 +24,13 @@ export const TILE = [[1.84, 2.6], [1.84, 2.6], [1.84, 2.6], [1.38, 2.3], [1.38, 
 TILE[37] = [0.5, 0.332, 'scroll.py']
 /** In place of a sheet: a slab laid by itself, and the marks of the tools (shaders.ts says what the place on it means then). */
 export const SLAB = 1000, MARKS = 1001
+/** The newest processors reckon a sine by another way, which differs in the last place; one sheet in some thousand points then differs too, and the stone raised by it is other stone. All reckon the old way. */
+export const ALIKE = { ...process.env, NPY_DISABLE_CPU_FEATURES: 'X86_V4 AVX512F AVX512CD AVX512_SKX AVX512_CLX AVX512_CNL AVX512_ICL AVX512_SPR', OPENBLAS_CORETYPE: 'Haswell' }
 /** Draws those of these sheets that are not there yet: python <script> <folder> 1024 <numbers>. For whoever needs their heights or their pictures. With `BARE_STONE` set nothing is drawn and what is not there is flat: for checks of the stone's large faces. */
 export function drawn(list) {
   if (globalThis.BARE_STONE) return
   const by = new Map(); for (const k of list) if (!['png', 'u16'].every((e) => fs.existsSync(path.join(RELIEFS, `relief-${k}.${e}`)))) { const f = TILE[k][2] ?? 'relief.py'; by.set(f, [...(by.get(f) ?? []), k]) }
-  fs.mkdirSync(RELIEFS, { recursive: true }); for (const [f, ks] of by) execFileSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(import.meta.dirname, f), RELIEFS, '1024', ks.join()], { stdio: 'inherit' })
+  fs.mkdirSync(RELIEFS, { recursive: true }); for (const [f, ks] of by) execFileSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(import.meta.dirname, f), RELIEFS, '1024', ks.join()], { stdio: 'inherit', env: ALIKE })
 }
 const LOW = -0.12, HIGH = 0.06, N = 512, sheets = new Map()
 /** Metres the stone stands proud at a place of a sheet (u to the right, v up, 0..1), averaged over r metres either way, so that a mesh is only asked for what its points can follow. */
