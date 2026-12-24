@@ -819,7 +819,8 @@ export class Engine {
     this.keep()
     const most = this.post.fade <= 0 ? 6 : 2 // behind closed eyes there is nothing to disturb
     if (this.busy >= most || !this.placed.size) return
-    if (most === 2) this.streamFull()
+    const first = !!this.aimed && this.weight(this.aimed.files) > 0 // somebody waits for another place: the line is its own, but for what is here already and what they stand right before
+    if (most === 2 && !first) this.streamFull()
     if (this.busy >= most) return
     const e = this.camera.position, zone = get().zone, sees = this.seen(zone), T = TIERS[this.tier], now = performance.now()
     let best: Placed | null = null, bs = 1e9, want: 'far' | 'near' = 'far', nearCount = 0, oldest: Placed | null = null
@@ -827,8 +828,8 @@ export class Engine {
       const d = Math.hypot(q.slot.x - e.x, q.slot.z - e.z), room = sees.includes(q.slot.zone)
       if (q.near) { nearCount++; if (d < T.near * 1.5 && this.tall(q, d) > TALL.near * 0.7 && this.close(q)) q.used = now; else if (!oldest || q.used < oldest.used) oldest = q }
       if (q.state === 3 || now - q.lost < LOST) continue
-      if (!q.far) { if (!this.near(q)) continue; const s = (this.aimed?.sees.includes(q.slot.zone) ? this.off(q) : d + (room ? 0 : 200)) + 60; if (s < bs) { bs = s; best = q; want = 'far' } }
-      else if (!q.near && ((d < T.near && this.tall(q, d) > TALL.near && this.close(q)) || this.inspect?.piece === q)) { if (d < bs) { bs = d; best = q; want = 'near' } }
+      if (!q.far) { if (!this.near(q) || (first && !this.aimed!.sees.includes(q.slot.zone) && !this.rooms.here([this.urlOf(q, 'far')]))) continue; const s = (this.aimed?.sees.includes(q.slot.zone) ? this.off(q) : d + (room ? 0 : 200)) + 60; if (s < bs) { bs = s; best = q; want = 'far' } }
+      else if (!q.near && (!first || d < 3 || this.inspect?.piece === q || this.rooms.here([this.urlOf(q, 'near')])) && ((d < T.near && this.tall(q, d) > TALL.near && this.close(q)) || this.inspect?.piece === q)) { if (d < bs) { bs = d; best = q; want = 'near' } }
     }
     if (oldest && nearCount > (this.tier === 'high' ? 30 : 18)) { if (oldest.full) { this.free(oldest.full); oldest.full = null } this.free(oldest.near!); oldest.near = null; if (oldest.far) oldest.far.visible = true; oldest.state = 1 }
     if (best) void this.fetchPiece(best, want)
@@ -1316,7 +1317,7 @@ export class Engine {
     this.clock.update(); const real = this.clock.getDelta(), t0 = performance.now(), s = get()
     // on a very slow line somebody may come to a room before its stone: until it stands the picture is dark and time waits
     const at = this.flight || s.zone, lack = this.stocked && step === undefined && [this.lacking(at), this.bare(at)].includes(true), dt = step ?? (lack ? 0 : Math.min(0.05, real))
-    if (lack) { this.post.shut = 0; this.dark ||= t0; if (t0 - this.dark > 600 && !s.bringing) set({ bringing: true }) } else { if (this.dark) { this.dark = 0; if (s.bringing) set({ bringing: false }) } this.post.shut = step === undefined ? Math.min(1, this.post.shut + dt * 3) : 1 }
+    if (lack) { this.post.shut = 0; this.dark ||= t0; if (t0 - this.dark > 600 && !s.bringing) set({ bringing: true }) } else { if (this.dark) { this.dark = 0; if (s.bringing) set({ bringing: false }) } this.post.shut = step === undefined ? Math.min(1, this.post.shut + Math.min(0.25, real) * 3) : 1 }
     this.gl.info.reset(); this.u.uTime.value = (this.u.uTime.value as number) + (s.still ? dt * 0.25 : dt)
     if (this.mix < 1) { this.mix = Math.min(1, this.mix + dt / 3.2); this.applyHour(this.to, this.mix); if (this.mix === 1) this.redoCubes(s.zone) }
     else if (this.stale && t0 - this.stale > 600) this.redoCubes(s.zone)

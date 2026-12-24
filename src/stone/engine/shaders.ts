@@ -324,7 +324,7 @@ G=normalize(mix(N,gN,.7*smoothstep(.55,.9,1.-dot(gN,V)))); // edge on, the grit 
 // highlights that would sparkle are widened instead
 vec3 nx=dFdx(N),ny=dFdy(N);rough=min(1.,sqrt(rough*rough+min(.25,.35*(dot(nx,nx)+dot(ny,ny)))));
 // dry slabs are matt, near as far: close by their grit shows grain by grain, and each grain that leans the right way would shine by itself as if the floor were wet and scratched
-float slab=M==4&&gN.y>.7?(1.-trodden)*(1.-smoothstep(.0,.25,wet)):0.;if(slab>0.){float nv=max(dot(gN,V),0.);rough=mix(rough,min(1.,sqrt(rough*rough+.30+1.5*(1.-max(dot(gN,N),0.))+.15*(1.-nv)*(1.-nv))),slab);G=normalize(mix(G,gN,.75*slab));}
+float dry=M==4&&gN.y>.7?(1.-trodden)*(1.-smoothstep(.0,.25,wet)):0.;if(dry>0.){float nv=max(dot(gN,V),0.);rough=mix(rough,min(1.,sqrt(rough*rough+.30+1.5*(1.-max(dot(gN,N),0.))+.15*(1.-nv)*(1.-nv))),dry);G=normalize(mix(G,gN,.75*dry));}
 float mao=mix(1.,R.ao,relief>.3?1.:0.),cav=mix(.35+.65*mao,1.,.35);
 float leanA=1.,leanL=1.;if(mapped){vec3 q=vec3(dot(N,gT),dot(N,gB),dot(N,gN));leanA=clamp(.45+.55*q.z+dot(q.xy,lean.xy),.22,2.);leanL=clamp(.2+.8*q.z+dot(q.xy,lean.zw),.15,2.2);}
 vec3 hemi=mix(vec3(.80,.84,.92),vec3(1.06,1.03,1.),N.y*.5+.5);float tilt=mapped?1.:1.+.45*dot(N-gN,vec3(0.,1.,0.));
@@ -360,7 +360,7 @@ float bm=naveBeam(vW)*max(dot(N,BEAM),0.);if(bm>0.&&dot(gN,BEAM)>0.){col+=A*uGol
 vec3 jl;float j=jali(vW,jl);j*=raked(gN,jl);if(j>0.&&dot(gN,jl)>0.)col+=A*j*max(dot(N,jl),0.)*(uSunCol*.55+uGoldCol*.9+uSky*.4);}
 if(uTorch.w>0.&&M!=11){vec3 tl,tc=torch(vW,tl);col+=A*tc*max(dot(N,tl),0.)*cav;sp+=tc*ggx(G,V,tl,rough);}
 float fr=.04+.96*pow(1.-max(dot(G,V),0.),5.);bool own=!worked&&(M==3&&!old||M==5||M==8||M==9||M==4&&!path),shiny=own||wet>.02;
-if(shiny&&uCubeOn>.5){vec3 n2=normalize(mix(gN,N,M==5||M==8?.5:mix(.8,.2,slab))),Q=reflect(-V,n2);fr=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(n2,V),0.),5.);
+if(shiny&&uCubeOn>.5){vec3 n2=normalize(mix(gN,N,M==5||M==8?.5:mix(.8,.2,dry))),Q=reflect(-V,n2);fr=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(n2,V),0.),5.);
 #if PHOTO
 vec3 e=rtR;
 #else
