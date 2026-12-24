@@ -1,0 +1,13 @@
+/** Runs in the page before anything else: adds up every byte asked of the graphics chip, in `window.MEM`. */
+export const HOOK = () => { // every byte asked of the graphics chip
+  const G = WebGL2RenderingContext.prototype, mem = (window.MEM = { tex: 0, comp: 0, buf: 0, rb: 0, live: new Map() }), bpp = { 0x8058: 4, 0x8c43: 4, 0x881a: 8, 0x8814: 16, 0x81a6: 4, 0x81a5: 2, 0x8cac: 4, 0x1908: 4, 0x8229: 1, 0x822b: 2, 0x8236: 4, 0x823c: 8, 0x8d70: 16, 0x822e: 4, 0x8230: 8, 0x8c3a: 4, 0x8c3d: 4, 0x8d8e: 4 }, bound = new Map()
+  const put = (k, o, n) => { if (!o) return; const was = mem.live.get(o) ?? 0; mem.live.set(o, n); mem[k] += n - was }
+  const bt = G.bindTexture; G.bindTexture = function (t, x) { bound.set(t >= 0x8515 && t <= 0x851a ? 0x8513 : t, x); return bt.call(this, t, x) }
+  const chain = (w, h, d, l) => { let s = 0; for (let i = 0; i < l; i++) s += Math.max(1, w >> i) * Math.max(1, h >> i) * d; return s }, blk = (f) => (f >= 0x8e8c && f <= 0x8e8f) || f === 0x93b0 || f === 0x93d0 || f === 0x9278 || f === 0x9279 || f === 0x83f3 ? 1 : f === 0x9274 || f === 0x83f0 ? 0.5 : 0
+  const s2 = G.texStorage2D; G.texStorage2D = function (t, l, f, w, h) { put(blk(f) ? 'comp' : 'tex', bound.get(t), chain(w, h, t === 0x8513 ? 6 : 1, l) * (blk(f) || bpp[f] || 4)); return s2.call(this, t, l, f, w, h) }
+  const s3 = G.texStorage3D; G.texStorage3D = function (t, l, f, w, h, d) { put(blk(f) ? 'comp' : 'tex', bound.get(t), chain(w, h, d, l) * (blk(f) || bpp[f] || 4)); return s3.call(this, t, l, f, w, h, d) }
+  const i2 = G.texImage2D; G.texImage2D = function (...a) { if (a.length === 9 && a[1] === 0) put('tex', bound.get(a[0] >= 0x8515 ? 0x8513 : a[0]), a[3] * a[4] * (bpp[a[2]] || 4) * (a[0] >= 0x8515 ? 6 : 1)); return i2.apply(this, a) }
+  const dt = G.deleteTexture; G.deleteTexture = function (x) { const n = mem.live.get(x); if (n) { mem.tex -= n; mem.live.delete(x) } return dt.call(this, x) }
+  let ab = {}; const bb = G.bindBuffer; G.bindBuffer = function (t, x) { ab[t] = x; return bb.call(this, t, x) }; const bd = G.bufferData; G.bufferData = function (t, d, ...r) { put('buf', ab[t], typeof d === 'number' ? d : (d?.byteLength ?? 0)); return bd.call(this, t, d, ...r) }; const db = G.deleteBuffer; G.deleteBuffer = function (x) { const n = mem.live.get(x); if (n) { mem.buf -= n; mem.live.delete(x) } return db.call(this, x) }
+  let rb; const br = G.bindRenderbuffer; G.bindRenderbuffer = function (t, x) { rb = x; return br.call(this, t, x) }; const rs = G.renderbufferStorageMultisample; G.renderbufferStorageMultisample = function (t, s, f, w, h) { put('rb', rb, w * h * Math.max(1, s) * (bpp[f] || 4)); return rs.call(this, t, s, f, w, h) }
+}
