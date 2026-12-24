@@ -7,11 +7,12 @@ import { plainId } from '../world/twins'
 import * as THREE from 'three'
 import type { Engine } from '../engine/engine'
 import { get } from '../engine/state'
-import { tr } from '../i18n'
+import { LANGS, speakIn, tr } from '../i18n'
 import { OWN_LAYER } from '../live-visitors/lights'
 import { groundY, walkable } from '../world/plan'
 import { arc, pointedAt, SNAP, standOn, toMuseum, turnBy, type Floor, type V3 } from './aim'
-import { CARD, drawCard } from './card'
+import { setPrefs } from '../ui/prefs'
+import { CARD, drawCard, drawTongues, tongueAt, turns } from './card'
 
 const VS = `precision highp float;uniform mat4 projectionMatrix,viewMatrix,modelMatrix;in vec3 position;in vec2 uv;out vec2 v;void main(){v=uv;gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}`
 const FS = `precision highp float;uniform vec3 uCol;uniform sampler2D uMap;uniform float uHas,uK;in vec2 v;out vec4 o;void main(){vec3 c=uHas>.5?pow(texture(uMap,v).rgb,vec3(2.2)):uCol;o=vec4(c*uK,1.);}`
@@ -32,16 +33,26 @@ export async function runHeadset(e: Engine, session: XRSession, onEnd: () => voi
   all.add(...dots, ring, slab); all.traverse((o) => { o.layers.set(OWN_LAYER); o.frustumCulled = false; o.visible = o === all }); e.camera.layers.enable(OWN_LAYER); e.scene.add(all)
   const hands = new Map<XRInputSource, Hand>(), handOf = (src: XRInputSource) => { let h = hands.get(src); if (!h) { const ray = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.003, 1.2, 6).rotateX(-Math.PI / 2).translate(0, 0, -0.62), rayMat); ray.layers.set(OWN_LAYER); ray.frustumCulled = false; all.add(ray); hands.set(src, (h = { src, ray, aiming: false, turned: false })) } return h }
 
-  let floor: Floor = { x: v.pos.x, y: groundY(v.pos.x, v.pos.z, v.pos.y), z: v.pos.z, turn: -v.yaw }, head = { x: 0, y: 1.6, z: 0 }, first = true, last = 0, shade = 0, goal: { to: V3 } | { turn: number } | null = null, story = '', gone = false, size = 0
+  let floor: Floor = { x: v.pos.x, y: groundY(v.pos.x, v.pos.z, v.pos.y), z: v.pos.z, turn: -v.yaw }, head = { x: 0, y: 1.6, z: 0 }, first = true, last = 0, shade = 0, goal: { to: V3 } | { turn: number } | null = null, story = '', choosing = false, gone = false, size = 0
   const pos = new THREE.Vector3(), q = new THREE.Quaternion(), turnQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0)
   const place = (o: THREE.Object3D, t: XRRigidTransform) => { o.position.set(...toMuseum(floor, t.position)); o.quaternion.copy(turnQ.setFromAxisAngle(UP, floor.turn)).multiply(q.set(t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w)); o.updateMatrixWorld() }
   const pointing = (o: THREE.Object3D): [V3, V3] => { pos.set(0, 0, -1).applyQuaternion(o.quaternion); return [o.position.toArray(), pos.toArray()] }
   const go = (to: V3) => { goal ??= { to } }
-  const close = () => { story = ''; slab.visible = false }
+  const close = () => { story = ''; choosing = false; slab.visible = false }
+  const print = (c: HTMLCanvasElement) => { slabMat.uniforms.uMap.value?.dispose(); const t = new THREE.CanvasTexture(c); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; slabMat.uniforms.uMap.value = t; slabMat.uniforms.uHas.value = 1 }
+  /** The slab is pressed at (u, v): its last line turns it over to the languages, a name there turns it back in that language, anything else puts it away. */
+  const touch = async (u: number, v: number) => {
+    const id = story
+    if (choosing) {
+      const i = tongueAt(u, v); if (i === null) return close()
+      const l = LANGS[i].id; if (await speakIn(l)) setPrefs({ lang: l }); const p = get().pieces.find((k) => k.id === id); if (!p || story !== id || gone) return
+      const c = await drawCard(p, tr()); if (story === id && !gone) { print(c); choosing = false }
+    } else if (turns(u, v, tr().dir === 'rtl')) { const c = await drawTongues(tr().lang); if (story === id && !gone) { print(c); choosing = true } } else close()
+  }
   const tell = async (id: string) => {
     const p = get().pieces.find((k) => k.id === id && !k.held); if (!p) return
-    story = id; const c = await drawCard(p, tr()); if (story !== id || gone) return
-    slabMat.uniforms.uMap.value?.dispose(); const t = new THREE.CanvasTexture(c); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; slabMat.uniforms.uMap.value = t; slabMat.uniforms.uHas.value = 1
+    story = id; choosing = false; const c = await drawCard(p, tr()); if (story !== id || gone) return
+    print(c)
     // at arm's length and a little to the right, so that the work itself stays in view
     const f = pos.set(0, 0, -1).applyQuaternion(e.camera.quaternion).setY(0).normalize().clone(), r = f.clone().cross(UP), h = e.camera.position
     slab.position.copy(h).addScaledVector(f, 1.3).addScaledVector(r, 0.5); slab.position.y = Math.max(floor.y + 0.75, h.y - 0.12); slab.lookAt(h.x, slab.position.y, h.z); slab.updateMatrixWorld(); slab.visible = true
@@ -50,7 +61,7 @@ export async function runHeadset(e: Engine, session: XRSession, onEnd: () => voi
   const press = (ev: XRInputSourceEvent) => {
     const t = ev.frame.getPose(ev.inputSource.targetRaySpace, space)?.transform; if (!t) return
     const o = new THREE.Object3D(); place(o, t); const [from, dir] = pointing(o); ray.set(new THREE.Vector3(...from), new THREE.Vector3(...dir))
-    if (slab.visible && ray.intersectObject(slab).length) return close()
+    const hit = slab.visible ? ray.intersectObject(slab)[0]?.uv : undefined; if (hit) return void touch(hit.x, hit.y)
     const id = pointedAt(from, dir, [...e.placed.values()].filter((k) => k.far && !k.piece.held).map((k) => ({ id: plainId(k.piece.id), slot: k.slot.id, height: k.piece.height, radius: k.radius })))
     if (id) { if (id === story) close(); else void tell(id) } else { const a = arc(from, dir, e.obstacles(), 11); if (a.land) go(a.land) } // hands and gaze have no stick to push
   }

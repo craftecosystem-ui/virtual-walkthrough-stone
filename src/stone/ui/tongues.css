@@ -9,11 +9,14 @@
 .ui-lang .ui-tongues, .ui-langpick .ui-tongues { direction: ltr; }
 
 /* the button on the door and in the settings */
-.ui-langpick { position: relative; pointer-events: auto; }
+.ui-langpick { pointer-events: auto; } .ui-langpick:not(.ui-entry__lang) { position: relative; }
 .ui-langpick__btn { appearance: none; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid var(--hairline-strong); border-radius: 999px; background: rgba(251, 247, 240, .7); color: var(--ink); cursor: pointer; font: 500 14px/1.45 'Inter', 'Stone Names', var(--font-indic-sans), system-ui, sans-serif; }
 .ui-langpick__btn:hover, .ui-langpick__btn[aria-expanded='true'] { border-color: var(--ink); } .ui-langpick__btn svg { width: 17px; height: 17px; flex: none; } .ui-langpick__btn svg:last-child { width: 11px; height: 11px; }
 .ui-langpick__list { position: absolute; z-index: 3; inset-inline-end: 0; bottom: calc(100% + 8px); width: min(344px, calc(100vw - 2 * var(--edge))); box-sizing: border-box; padding: 8px; background: var(--panel-solid); text-align: start; animation: ui-drop .22s var(--ease) both; }
 .st-langrow { grid-column: 1 / -1; flex-wrap: wrap; } .ui-langpick--in:has(.ui-langpick__list) { flex: 1 1 100%; } .ui-langpick--in .ui-langpick__list { position: static; width: 100%; margin-top: 10px; animation: none; } .ui-langpick--in .ui-tongues { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); max-height: none; }
 .ui-entry__draft { margin: 8px auto 0; max-width: 46ch; font-size: 11.5px; line-height: 1.5; color: rgba(111, 102, 92, .9); }
-@media (max-width: 640px) { .ui-entry__lang.ui-langpick { inset-inline: 0; margin: auto; width: fit-content; transform: none; bottom: calc(var(--edge) + var(--safe-b) + 18px); } .ui-entry__lang .ui-langpick__list { inset-inline-end: auto; left: 50%; translate: -50% 0; } }
+/* letters that hang below the line are not cut by a name's own box */
+html:not(:lang(en)) .ui-favs__title { line-height: 1.6; }
+html:not(:lang(en)) .ui-drawer .ui-favs__title { white-space: normal; overflow-wrap: anywhere; line-height: 1.45; padding-block: .15em; }
+@media (max-width: 640px) { .ui-lang .ui-tongues { max-height: max(200px, calc(100dvh - 392px)); } .ui-entry__lang.ui-langpick { inset-inline: 0; margin: auto; width: fit-content; transform: none; bottom: calc(var(--edge) + var(--safe-b) + 34px); } .ui-entry__lang .ui-langpick__list { inset-inline-end: auto; left: 50%; translate: -50% 0; } }
 @media (max-height: 440px) { .ui-entry .ui-entry__lang.ui-langpick { margin: 0; inset-inline: auto calc(var(--edge) + var(--safe-r)); } .ui-tongues { max-height: calc(100dvh - 90px); } }

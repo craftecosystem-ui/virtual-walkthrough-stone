@@ -294,6 +294,13 @@
 .lp-btn:hover .lp-btn__arrow {
   transform: translateX(3px);
 }
+.lp[dir='rtl'] .lp-btn__arrow,
+.lp[dir='rtl'] .lp-link svg {
+  transform: scaleX(-1);
+}
+.lp[dir='rtl'] .lp-btn:hover .lp-btn__arrow {
+  transform: translateX(-3px) scaleX(-1);
+}
 .lp-hero .lp-btn:focus-visible,
 .lp-closing .lp-btn:focus-visible {
   outline-color: var(--lp-light);
@@ -1279,6 +1286,7 @@
   margin-bottom: 22px !important;
 }
 .lp-langs span {
+  font-family: Inter, 'Stone Names', var(--font-indic-sans), system-ui, sans-serif;
   padding: 8px 18px;
   border: 1px solid rgba(143, 53, 32, 0.35);
   border-radius: 999px;
@@ -1671,4 +1679,9 @@
 .lp:not(:lang(en)) :is(.lp-eyebrow, .lp-hero__kicker, .lp-hero__facts dt, .lp-foot__label, .lp-scroll) {
   font-size: 13.5px;
   line-height: 1.5;
+}
+
+/* Urdu and Kashmiri in Nastaliq: every word stands on a slope and needs the room */
+.lp:is(:lang(ur), :lang(ks)) :is(h1, h2, h3, .lp-hero__sub, .lp-lede) {
+  line-height: 1.95;
 }

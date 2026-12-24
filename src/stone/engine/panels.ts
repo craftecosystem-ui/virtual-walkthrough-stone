@@ -6,7 +6,12 @@
 import * as THREE from 'three'
 import { MAP, PARTNERS, PLACES, project } from '../world/atlas'
 import { indiaRings } from '../world/indiaGeometry'
+import { airy, brush } from '../i18n/paint'
+import type { Lang } from '../i18n/languages'
 import { HEAD } from './shaders'
+
+/** What the wall says, in the language of the moment: `t` by the keys of i18n/more/house.ts, and who presents the museum. */
+export interface WallWords { lang: Lang; t: (k: string) => string; by: string }
 
 type Raw = (vs: string, fs: string, u: Record<string, THREE.IUniform>, o?: THREE.ShaderMaterialParameters) => THREE.RawShaderMaterial
 const curve = (x: number) => { const a = x * x, b = a * a; return 15.5 * b * a - 40.14 * b * x + 31.96 * b - 6.868 * a * x + 0.4298 * a + 0.1191 * x - 0.00232 }
@@ -25,10 +30,12 @@ float adapt=clamp(pow(.17/max(exp2(texture(uEye,vec2(.5)).r)*uExpo,1e-4),.55),1.
 o=vec4(c/(uExpo*adapt*uWB),t.a);}`
 
 const INK = '#2b2621', RED = '#8a4a32', BLUE = '#2c3f6b', PAPER = '#efeae0', GROUND = '#efece5'
+const placeKey = (name: string) => `place.${name.toLowerCase()}`
 /** The faces the earlier museums' walls are lettered in, by whatever name this page loaded them. */
-async function faces() {
+async function faces(w: WallWords) {
+  const said = [w.by, ...['kicker', 'title', 'line', 'text', 'outline', 'north', 'together'].map((k) => w.t(`wall.${k}`)), ...PLACES.map((p) => w.t(placeKey(p.name)))].join(' ')
   const css = getComputedStyle(document.documentElement), one = (k: string, d: string) => (css.getPropertyValue(k).trim() ? `${css.getPropertyValue(k).trim()}, ${d}` : d), serif = one('--font-display', '"Cormorant Garamond", Georgia, serif'), sans = one('--font-ui', 'Inter, "Helvetica Neue", Arial, sans-serif')
-  await Promise.race([Promise.all([`400 64px ${serif}`, `italic 400 40px ${serif}`, `500 32px ${sans}`, `400 32px ${sans}`].map((f) => document.fonts.load(f).catch(() => []))), new Promise((r) => setTimeout(r, 4000))])
+  await Promise.race([Promise.all([`400 64px ${serif}`, `italic 400 40px ${serif}`, `500 32px ${sans}`, `400 32px ${sans}`].map((f) => document.fonts.load(f, said).catch(() => []))), new Promise((r) => setTimeout(r, 4000))])
   return { serif, sans }
 }
 const sheet = (w: number, h: number, px: number) => { const c = document.createElement('canvas'); c.width = px; c.height = Math.round((px * h) / w); const g = c.getContext('2d')!; return { c, g, s: px / w } }
@@ -37,8 +44,8 @@ const picture = (src: string) => new Promise<HTMLImageElement | null>((ok) => { 
 
 /** The official outline, whole, as one path. */
 const coast = (X: (x: number) => number, Y: (y: number) => number) => { const land = new Path2D(); for (const poly of indiaRings()) for (const ring of poly) { ring.forEach(([lon, lat], i) => { const [x, y] = project(lon, lat); if (i) land.lineTo(X(x), Y(y)); else land.moveTo(X(x), Y(y)) }); land.closePath() } return land }
-async function mapFace(px: number) {
-  const { serif, sans } = await faces(), { c, g, s } = sheet(MAP.w, MAP.h, px), X = (x: number) => (x + MAP.w / 2) * s, Y = (y: number) => (MAP.h / 2 - y) * s
+async function mapFace(px: number, w: WallWords) {
+  const { serif, sans } = await faces(w), { c, g, s } = sheet(MAP.w, MAP.h, px), X = (x: number) => (x + MAP.w / 2) * s, Y = (y: number) => (MAP.h / 2 - y) * s
   g.fillStyle = PAPER; g.fillRect(0, 0, c.width, c.height)
   // veins of the marble it is written on
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -49,37 +56,54 @@ async function mapFace(px: number) {
   const land = coast(X, Y)
   g.lineJoin = 'round'; for (let i = 5; i >= 1; i--) { g.strokeStyle = `rgba(44,63,107,${0.07 + (5 - i) * 0.02})`; g.lineWidth = s * 0.034 * i; g.stroke(land); g.strokeStyle = PAPER; g.lineWidth = s * 0.034 * i - s * 0.008; g.stroke(land) }
   g.fillStyle = '#9a5b42'; g.fill(land, 'evenodd')
-  const left = X(-MAP.w / 2 + 0.55), wide = X(project(68.2, 0)[0] - 0.5) - left; let y = Y(MAP.h / 2 - 0.78); g.textBaseline = 'alphabetic'; const spaced = (v: string) => { if ('letterSpacing' in g) (g as unknown as { letterSpacing: string }).letterSpacing = v }
-  g.fillStyle = RED; g.font = `500 ${s * 0.062}px ${sans}`; spaced(`${s * 0.014}px`); g.fillText('FIRST COURT  ·  MAP WALL', left, y); spaced('0px'); y += s * 0.42
-  g.fillStyle = INK; g.font = `400 ${s * 0.36}px ${serif}`; for (const l of wrap(g, 'A Map of Making', wide)) { g.fillText(l, left, y); y += s * 0.36 }
-  g.fillStyle = 'rgba(43,38,33,.78)'; g.font = `italic 400 ${s * 0.13}px ${serif}`; for (const l of wrap(g, 'Stone carving, and where it was found', wide)) { g.fillText(l, left, y); y += s * 0.15 }
-  g.fillStyle = RED; g.fillRect(left, y - s * 0.02, s * 0.48, s * 0.006); y += s * 0.24; g.fillStyle = INK; g.font = `400 ${s * 0.088}px ${sans}`; for (const l of wrap(g, 'Stone is worked in many places across India. The raised studs mark places that a label in this museum names.', wide)) { g.fillText(l, left, y); y += s * 0.138 }
-  g.fillStyle = 'rgba(43,38,33,.6)'; g.font = `400 ${s * 0.046}px ${sans}`; let q = c.height - s * 0.42; for (const l of wrap(g, 'Outline of India: official Government of India depiction (DataMeet, india-osm). Not to scale for navigation.', wide)) { g.fillText(l, left, q); q += s * 0.066 }
-  const [nx, ny] = [MAP.w / 2 - 0.62, MAP.h / 2 - 0.6]; g.fillStyle = INK; g.beginPath(); g.moveTo(X(nx), Y(ny + 0.14)); g.lineTo(X(nx + 0.055), Y(ny - 0.05)); g.lineTo(X(nx), Y(ny)); g.lineTo(X(nx - 0.055), Y(ny - 0.05)); g.closePath(); g.fill(); g.font = `500 ${s * 0.07}px ${sans}`; g.textAlign = 'center'; g.fillText('N', X(nx), Y(ny - 0.15)); void BLUE
+  const left = X(-MAP.w / 2 + 0.55), wide = X(project(68.2, 0)[0] - 0.5) - left, y = Y(MAP.h / 2 - 0.78); g.textBaseline = 'alphabetic'; const spaced = (v: string) => { if ('letterSpacing' in g) (g as unknown as { letterSpacing: string }).letterSpacing = v }
+  const en = w.lang === 'en', tall = airy(w.lang), { rtl } = brush(g, w.lang), at = rtl ? left + wide : left; g.textAlign = 'start'
+  g.font = `400 ${s * 0.046}px ${sans}`; const foot = wrap(g, w.t('wall.outline'), wide), low = s * 0.066 * tall, end = c.height - s * 0.42 - Math.max(0, foot.length - 3) * low
+  /** The column from the kicker down to the text, its letters `k` times their size; how far down it comes. */
+  const column = (k: number, ink: boolean) => {
+    let v = y; const put = (text: string, font: string, step: number) => { g.font = font; for (const l of wrap(g, text, wide)) { if (ink) g.fillText(l, at, v); v += step } }
+    g.fillStyle = RED; g.font = `500 ${s * 0.062 * (en ? 1 : 1.25)}px ${sans}`; if (en) spaced(`${s * 0.014}px`); if (ink) g.fillText(w.t('wall.kicker'), at, v); spaced('0px'); v += s * 0.42 * (rtl ? 1.3 : 1)
+    g.fillStyle = INK; put(w.t('wall.title'), `400 ${s * 0.36 * k}px ${serif}`, s * 0.36 * k * tall)
+    g.fillStyle = 'rgba(43,38,33,.78)'; put(w.t('wall.line'), `${en ? 'italic ' : ''}400 ${s * 0.13 * k}px ${serif}`, s * 0.15 * k * tall)
+    if (ink) { g.fillStyle = RED; g.fillRect(rtl ? at - s * 0.48 : at, v - s * 0.02, s * 0.48, s * 0.006) } v += s * 0.24
+    g.fillStyle = INK; put(w.t('wall.text'), `400 ${s * 0.088 * k}px ${sans}`, s * 0.138 * k * tall); return v
+  }
+  let k = 1; while (!en && k > 0.55 && column(k, false) > end - s * 0.2) k -= 0.05
+  column(k, true)
+  g.fillStyle = 'rgba(43,38,33,.6)'; g.font = `400 ${s * 0.046}px ${sans}`; let q = end; for (const l of foot) { g.fillText(l, at, q); q += low }
+  const [nx, ny] = [MAP.w / 2 - 0.62, MAP.h / 2 - 0.6]; g.fillStyle = INK; g.beginPath(); g.moveTo(X(nx), Y(ny + 0.14)); g.lineTo(X(nx + 0.055), Y(ny - 0.05)); g.lineTo(X(nx), Y(ny)); g.lineTo(X(nx - 0.055), Y(ny - 0.05)); g.closePath(); g.fill(); g.font = `500 ${s * 0.07}px ${sans}`; g.textAlign = 'center'; g.fillText(w.t('wall.north'), X(nx), Y(ny - 0.15)); void BLUE
   return c
 }
-async function names(px: number) {
-  const { sans } = await faces(), { c, g, s } = sheet(MAP.w, MAP.h, px); g.globalAlpha = 0.72; g.fillStyle = '#a8603f'; g.fill(coast((x) => (x + MAP.w / 2) * s, (y) => (MAP.h / 2 - y) * s), 'evenodd'); g.globalAlpha = 1 // a wash of red earth over the raised stone, which lies in shade all day
-  g.font = `500 ${s * 0.078}px ${sans}`; g.textBaseline = 'middle'; g.fillStyle = '#fff6e6'; g.strokeStyle = '#3a1e12'; g.lineWidth = s * 0.03; g.lineJoin = 'round'
-  for (const p of PLACES) { const [x, y] = project(...p.at), l = p.side === 'l'; g.textAlign = l ? 'right' : 'left'; for (const draw of ['strokeText', 'fillText'] as const) g[draw](p.name, (x + MAP.w / 2 + (l ? -0.075 : 0.075)) * s, (MAP.h / 2 - y) * s) }
+async function names(px: number, w: WallWords) {
+  const { sans } = await faces(w), { c, g, s } = sheet(MAP.w, MAP.h, px); g.globalAlpha = 0.72; g.fillStyle = '#a8603f'; g.fill(coast((x) => (x + MAP.w / 2) * s, (y) => (MAP.h / 2 - y) * s), 'evenodd'); g.globalAlpha = 1 // a wash of red earth over the raised stone, which lies in shade all day
+  g.font = `500 ${s * 0.078}px ${sans}`; g.textBaseline = 'middle'; g.fillStyle = '#fff6e6'; g.strokeStyle = '#3a1e12'; g.lineWidth = s * 0.03; g.lineJoin = 'round'; brush(g, w.lang)
+  for (const p of PLACES) { const [x, y] = project(...p.at), l = p.side === 'l'; g.textAlign = l ? 'right' : 'left'; for (const draw of ['strokeText', 'fillText'] as const) g[draw](w.t(placeKey(p.name)), (x + MAP.w / 2 + (l ? -0.075 : 0.075)) * s, (MAP.h / 2 - y) * s) }
   return c
 }
-async function partners(px: number) {
-  const [{ sans }, dc, iit] = await Promise.all([faces(), picture('/brand/dc-handicrafts.png'), picture('/brand/iit-kharagpur.svg')]), { c, g, s } = sheet(PARTNERS.w, PARTNERS.h, px); g.fillStyle = GROUND; g.fillRect(0, 0, c.width, c.height); g.textAlign = 'center'; g.imageSmoothingQuality = 'high'
-  const head = (t: string, y: number) => { g.fillStyle = 'rgba(43,38,33,.8)'; g.font = `500 ${s * 0.078}px ${sans}`; g.fillText(t, c.width / 2, y * s) }, logo = (i: HTMLImageElement | null, a: number, w: number, y: number) => { if (i) g.drawImage(i, ((PARTNERS.w - w) / 2) * s, y * s, w * s, (w / a) * s) }
-  head('Presented by', 0.36); logo(dc, 642 / 240, 1.76, 0.56); g.fillStyle = 'rgba(43,38,33,.25)'; g.fillRect(c.width / 2 - s * 0.24, s * 1.5, s * 0.48, s * 0.004); head('In collaboration with', 1.76); logo(iit, 268 / 300, 1.28, 1.94)
+async function partners(px: number, w: WallWords) {
+  const [{ sans }, dc, iit] = await Promise.all([faces(w), picture('/brand/dc-handicrafts.png'), picture('/brand/iit-kharagpur.svg')]), { c, g, s } = sheet(PARTNERS.w, PARTNERS.h, px); g.fillStyle = GROUND; g.fillRect(0, 0, c.width, c.height); g.textAlign = 'center'; g.imageSmoothingQuality = 'high'; brush(g, w.lang)
+  const head = (t: string, y: number) => { g.fillStyle = 'rgba(43,38,33,.8)'; g.font = `500 ${s * 0.078}px ${sans}`; g.fillText(t, c.width / 2, y * s) }, logo = (i: HTMLImageElement | null, a: number, wide: number, y: number) => { if (i) g.drawImage(i, ((PARTNERS.w - wide) / 2) * s, y * s, wide * s, (wide / a) * s) }
+  head(w.by, 0.36); logo(dc, 642 / 240, 1.76, 0.56); g.fillStyle = 'rgba(43,38,33,.25)'; g.fillRect(c.width / 2 - s * 0.24, s * 1.5, s * 0.48, s * 0.004); head(w.t('wall.together'), 1.76); logo(iit, 268 / 300, 1.28, 1.94)
   return c
 }
 
 export class Panels {
   private u = { uEye: { value: null as THREE.Texture | null }, uExpo: { value: 1 }, uLit: { value: 1 }, uWB: { value: new THREE.Vector3(1, 1, 1) }, uBack: { value: BACK } }
   readonly group = new THREE.Group()
-  constructor(scene: THREE.Scene, private raw: Raw, low: boolean, private sharp: number) {
-    this.group.name = 'panels'; scene.add(this.group); const k = low ? 0.5 : 1
-    void Promise.all([this.put(mapFace(3072 * k), MAP, 0), this.put(names(3072 * k), MAP, MAP.relief + 0.004), this.put(partners(1024 * k), PARTNERS, 0)]).catch(() => {}) // a wall without print is still a wall
+  private turn = 0
+  constructor(scene: THREE.Scene, private raw: Raw, private low: boolean, private sharp: number) { this.group.name = 'panels'; scene.add(this.group) }
+  /** Prints all three; called again when the visitor changes the language. */
+  write(w: WallWords) {
+    const k = this.low ? 0.5 : 1, turn = ++this.turn
+    void Promise.all([mapFace(3072 * k, w), names(3072 * k, w), partners(1024 * k, w)]).then((c) => {
+      if (turn !== this.turn) return
+      this.clear(); this.put(c[0], MAP, 0); this.put(c[1], MAP, MAP.relief + 0.004); this.put(c[2], PARTNERS, 0)
+    }).catch(() => {}) // a wall without print is still a wall
   }
-  private async put(draw: Promise<HTMLCanvasElement>, p: { x: number; w: number; h: number; bottom: number; z: number }, out: number) {
-    const c = await draw, t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.premultiplyAlpha = true; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = this.sharp
+  private clear() { for (const m of [...this.group.children] as THREE.Mesh<THREE.BufferGeometry, THREE.RawShaderMaterial>[]) { this.group.remove(m); m.geometry.dispose(); (m.material.uniforms.uT.value as THREE.Texture).dispose(); m.material.dispose() } }
+  dispose() { this.turn++; this.clear() }
+  private put(c: HTMLCanvasElement, p: { x: number; w: number; h: number; bottom: number; z: number }, out: number) {
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.premultiplyAlpha = true; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = this.sharp
     const g = new THREE.BufferGeometry(), a = p.x + p.w / 2, b = p.x - p.w / 2, z = p.z - out; g.setAttribute('position', new THREE.Float32BufferAttribute([a, p.bottom, z, b, p.bottom, z, b, p.bottom + p.h, z, a, p.bottom + p.h, z], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3])
     this.group.add(new THREE.Mesh(g, this.raw(VS, FS, { uT: { value: t }, ...this.u }, out ? { transparent: true, depthWrite: false } : {})))
   }

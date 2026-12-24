@@ -7,6 +7,8 @@ import { onMoment } from '../engine/events'
 import { get, set, subscribe, useStone, type Tier } from '../engine/state'
 import { speakIn, langInLink, tr, useT } from '../i18n'
 import { languageOf } from '../i18n/languages'
+import { en } from '../i18n/en'
+import { house } from '../i18n/more/house'
 import { MEANT, STATION_BY_ID, ZONES, type ZoneId } from '../world/plan'
 import { liveExists, openLive } from '../live-visitors/live'
 import { HuntWatch } from '../games/hunt/HuntSection'
@@ -126,6 +128,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
   const built = phase !== 'loading'
   useEffect(() => {
     const el = host.current, signs = current()?.signs; if (!built || !el || !signs) return
+    const wall = tr(), h = wall.part(house); current()?.panels?.write({ lang: h.lang === 'en' ? 'en' : wall.lang, t: (k) => h(k as keyof typeof house), by: h.lang === 'en' ? en['entry.presentedBy'] : wall.t('entry.presentedBy') })
     let on = true; const w = tr(), cut = getComputedStyle(el).getPropertyValue('--cut').trim() || 'serif', name = (z: ZoneId) => w.room(z).name
     void document.fonts.load(`600 60px ${cut}`, ZONES.map((z) => name(z.id)).join(' ')).catch(() => []).then(() => { if (on) signs.write(name, cut, w.lang) })
     return () => { on = false }

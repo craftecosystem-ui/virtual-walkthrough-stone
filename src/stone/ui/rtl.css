@@ -14,7 +14,8 @@ html[dir='rtl'] .st [lang|='en'], [dir='rtl'].st-tongue [lang|='en'] { direction
 html[dir='rtl'] :is(input[type='email'], input[type='password'], input[type='url'], input[type='tel']) { direction: ltr; text-align: right; }
 
 /* turns round */
-html[dir='rtl'] :is(.ui-switch.is-on .ui-switch__knob, .st-switch input:checked + span::after) { transform: translateX(-16px); }
+html[dir='rtl'] .ui-switch.is-on .ui-switch__knob, html[dir='rtl'] .st-switch input:checked + span::after { transform: translateX(-16px); }
+html[dir='rtl'] .ui-atmos__switch[aria-checked='true'] .ui-atmos__knob::after { transform: translateX(-14px); }
 html[dir='rtl'] :is(.ui-progress__bar, .ui-tour__bar-fill, .gm-meter i) { transform-origin: 100% 50%; }
 html[dir='rtl'] .ui-progress__bar::after { animation-direction: reverse; }
 :is(html[dir='rtl'], [dir='rtl'].st-tongue) .st-onward { display: inline-block; transform: scaleX(-1); }
@@ -31,4 +32,5 @@ html[dir='rtl'] .ui-hud [data-panel] svg { transform: scaleX(-1); }
 /* Urdu and Kashmiri: Nastaliq for the headings that have room for it, the plain hand where a line is low, on the plan and in lists */
 html:is(:lang(ur), :lang(ks)) .st :is(.ui-favs__title, .ui-prompt__title, .st-next .st-btn, .st-todo b, .ui-map__label.st-name, .ui-daydial__time) { font-family: var(--font-ui); }
 html:is(:lang(ur), :lang(ks)) .st :is(.ui-entry__title, .ui-entry__subtitle, .ui-info__title, .ui-drawer__title, .ui-tour__title, .ui-arrival__title, .ui-arrival__sub, .ui-arrival__say span, .st-sheet__head h2, .st-closer__head h2, .st-where p) { line-height: 1.95; }
+html:is(:lang(ur), :lang(ks)) .st .ui-info__text { line-height: 2.1; }
 html:is(:lang(ur), :lang(ks)) .st :is(.ui-info__title, .ui-drawer__title, .st-sheet__head h2) { font-size: 24px; margin-top: 0; }
