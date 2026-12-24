@@ -1681,12 +1681,16 @@
   line-height: 1.5;
 }
 
+.lp:not(:lang(en)) p.lp-eyebrow {
+  margin-bottom: 12px;
+}
+
 /* Urdu and Kashmiri in Nastaliq: every word stands on a slope and needs the room */
-.lp:is(:lang(ur), :lang(ks)) :is(h1, h2, h3, .lp-hero__sub, .lp-lede) {
+.lp:is(:lang(ur), :lang(ks)) :is(h1, h2, h3, h4, .lp-hero__sub, .lp-lede, .lp-intro__lead, .lp-space__name, .lp-exh__title, .lp-group__name, .lp-closing__title, .lp-foot__title, .lp-menu__links a) {
   line-height: 1.95;
 }
 .lp:is(:lang(ur), :lang(ks)) :is(.lp-eyebrow, .lp-hero__kicker) {
-  margin-bottom: 14px !important;
+  margin-bottom: 24px !important;
 }
 /* scripts with wide letters: one long word fits a phone */
 @media (max-width: 640px) {
