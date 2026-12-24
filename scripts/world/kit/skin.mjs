@@ -39,11 +39,11 @@ export function skin(x, z) {
   const h = H(x, z), e = 1.4, s = Math.hypot(H(x + e, z) - H(x - e, z), H(x, z + e) - H(x, z - e)) / (2 * e), big = noise(x * 0.021 + 60, z * 0.021, 17), split = smooth(0.5, 0.68, noise(x * 0.05 + 80, z * 0.05, 19)), [b1, e1, e2] = big > 0.5 ? block(x, z, 9.5, 1) : block(x, z, 5.6, 3), [b2, e3, e4] = block(x, z, 2.3, 2), dip = 0.022 * x - 0.014 * z + 2.4 * (noise(x * 0.012, z * 0.012, 5) - 0.5)
   // the bed it lies in, as each block has it: one still has the next bed on it, its neighbour has lost it
   // on a steep side a block stands out or back by up to a metre and a half, which there is a matter of height too; and whole buttresses do
-  const steep = smooth(0.8, 2, s) * Math.min(s, 6), rough = noise(x * 0.5, z * 0.5, 9) - 0.5, y = h + dip + steep * (2.2 * (b1 - 0.45) + 2.6 * (noise(x * 0.085, z * 0.085, 23) - 0.45)) + 1.3 * (b1 - 0.5) + 0.6 * split * (b2 - 0.5) + 0.3 * rough, k = bedOf(y), b = BEDS[k], t = BEDS[k + 1] - b, f = (y - b) / t
+  const steep = smooth(0.8, 2, s) * Math.min(s, 6), rough = noise(x * 0.5, z * 0.5, 9) - 0.5, y = h + dip + steep * (2.2 * (b1 - 0.45) + 2.6 * (noise(x * 0.085, z * 0.085, 23) - 0.45)) + 1.3 * (b1 - 0.5) + 0.2 * split * (b2 - 0.5) + 0.3 * rough, k = bedOf(y), b = BEDS[k], t = BEDS[k + 1] - b, f = (y - b) / t
   // a tread, an upright face, the next tread; here a bed stands clean, there it has gone to rubble and only slopes
   const crisp = Math.max(0.75 * smooth(0.6, 1.1, s), smooth(0.3, 0.5, noise(x * 0.04 + 3, z * 0.04, 11) + 0.2 * (hash(k * 9.1) - 0.5))), w = clamp((0.3 * Math.max(s, 0.05)) / t, 0.02, 0.3), at = 0.28, up = f < at ? 0.07 * (f / at) : f > at + w ? 0.93 + (0.07 * (f - at - w)) / (1 - at - w) : 0.07 + 0.86 * ((f - at) / w)
-  const deep = noise(x * 0.03 + 40, z * 0.03, 13), cleft = Math.exp(-((Math.min(e1, e2) / (0.22 + 0.5 * smooth(0.55, 0.8, deep))) ** 2)) * (0.3 * split + 1.7 * smooth(0.55, 0.8, deep)) + 0.14 * split * Math.exp(-((Math.min(e3, e4) / 0.16) ** 2))
-  const bed = b - dip + up * t, rubble = y - dip + 0.25 + 0.7 * split * (b2 - 0.5) + 0.5 * rough
+  const deep = noise(x * 0.03 + 40, z * 0.03, 13), cleft = Math.exp(-((Math.min(e1, e2) / (0.5 + 0.5 * smooth(0.55, 0.8, deep))) ** 2)) * (0.3 * split + 0.95 * smooth(0.55, 0.8, deep)) + 0.1 * split * Math.exp(-((Math.min(e3, e4) / 0.3) ** 2))
+  const bed = b - dip + up * t, rubble = y - dip + 0.25 + 0.35 * split * (b2 - 0.5) + 0.5 * rough
   // no needles: nothing rises much over the ground a few steps uphill
   const crest = steep ? Math.max(h, H(x + 2.6, z), H(x - 2.6, z), H(x, z + 2.6), H(x, z - 2.6)) + 1.6 + 1.2 * b1 : 1e9
   return Math.max(-0.75 - 0.8 * steep, Math.min(crest, mix(rubble, bed, crisp)) + 0.14 * (noise(x * 1.7, z * 1.7, 15) - 0.5) - cleft - h) * m

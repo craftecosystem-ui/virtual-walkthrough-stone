@@ -9,7 +9,7 @@ import { floor } from './floors.mjs'
 import { run, Way, worn } from './lines.mjs'
 import { lamp } from './pillars.mjs'
 import { crag } from './rock.mjs'
-import { ashlar, inlay, land, limestone, paving } from './stone.mjs'
+import { ashlar, inlay, land, limestone, paving, sandstone } from './stone.mjs'
 
 const wide = (ring) => ring.reduce((s, a, i) => { const b = ring[(i + 1) % ring.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0)
 export function court(c, zone, { y1 = 10, piece = 3.2, marks = [], bend = 14, stone = paving, rim = limestone, line = inlay, bench = undefined, ring: own = null, slabs = true, under = 0 } = {}) {
@@ -45,4 +45,11 @@ export function rock(c, W, { from, zone = '', ...o } = {}) {
   const at = (s, d, y) => { const [x, , z] = W.at(s, d, y); if (!far) return [x, y, z]; const p = W.place(s); let q = p; for (let i = 0; i < far; i++) { const t = Math.max(0, Math.min(1, (y - levels[i].from) / 0.16)); if (t > 0) q = mix(q, back(p, i), t) } return [x + q[0] - p[0], y, z + q[1] - p[1]] }
   const top = (s) => { const p = W.place(s), q = far ? back(p, far - 1) : p; return P.mountainY(q[0], q[1]) }
   crag(c, at, 0, W.long, { y0: Math.min(...[...Array(200)].map((_, i) => lo((W.long * i) / 200))), from: lo, top, closed: true, step: 0.6, mat: ashlar, ...o })
+}
+/** An open lotus on the wall: three rounds of petals, each lying over the next. */
+export function medal(c, f, q, y, r, seed = 1, stone = sandstone) {
+  c.patch((u, v) => { const a = Math.PI * 2 * u; return f.at(q + Math.sin(a) * r * [1.18, 1.14, 1.06, 1.03][Math.round(v * 3)], y + Math.cos(a) * r * [1.18, 1.14, 1.06, 1.03][Math.round(v * 3)], [-0.01, 0.07, 0.07, 0.01][Math.round(v * 3)]) }, 48, 3, stone, { flip: true })
+  for (const [i, [a0, a1, d, n]] of [[0.62, 1, 0.02, 12], [0.34, 0.7, 0.055, 12], [0.12, 0.42, 0.09, 8]].entries()) for (let k = 0; k < n; k++) { const mid = ((k + (i % 2) / 2 + (seed % 3) / 3) / n) * 2 * Math.PI, half = Math.PI / n; c.patch((u, v) => { const t = v, s = (u - 0.5) * 2, w = Math.sin(Math.PI * Math.min(1, 0.22 + t * 0.78)) ** 0.6 * 0.96, a = mid + s * half * w, R = r * (a0 + (a1 - a0) * t); return f.at(q + Math.sin(a) * R, y + Math.cos(a) * R, d + 0.075 * r * (1 - s * s) * (0.5 + t * 0.5) - (t === 1 ? 0.03 : 0)) }, 4, 5, stone, { flip: false }) }
+  c.patch((u, v) => { const a = Math.PI * 2 * u, t = 1 - v; return f.at(q + Math.sin(a) * r * 0.17 * t, y + Math.cos(a) * r * 0.17 * t, 0.1 + 0.07 * r * Math.sqrt(Math.max(0, 1 - t * t))) }, 20, 4, stone, { flip: true })
+  c.patch((u, v) => { const a = Math.PI * 2 * u; return f.at(q + Math.sin(a) * r * 1.05 * v, y + Math.cos(a) * r * 1.05 * v, 0.006) }, 40, 1, stone, { flip: false })
 }

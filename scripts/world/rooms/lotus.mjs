@@ -12,7 +12,7 @@ import { post } from '../kit/posts.mjs'
 import { SEATED, vine } from '../kit/scans.mjs'
 import { ashlar, granite, limestone, marble, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
-import { medal } from './moon.mjs'
+import { medal } from '../kit/open.mjs'
 
 const TOP = 5.42, L = P.LOTUS, HON = P.HONOUR, DEG = Math.PI / 180
 export function carve(Z) {

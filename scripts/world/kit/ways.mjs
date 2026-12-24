@@ -2,9 +2,11 @@
 import * as P from '../../../src/stone/world/plan.ts'
 import { outline } from '../../../src/stone/world/outline.ts'
 import { flower } from './ceilings.mjs'
-import { Face, pilaster } from './face.mjs'
+import { Face, pilaster, sunk } from './face.mjs'
 import { floor } from './floors.mjs'
 import { round, run, Way, worn } from './lines.mjs'
+import { medal } from './open.mjs'
+import { vine } from './scans.mjs'
 import { paving, sandstone } from './stone.mjs'
 import { hash } from './vec.mjs'
 
@@ -31,7 +33,18 @@ export function ways(c, zone, { mat = sandstone, ground = paving } = {}) {
       const f0 = new Face(p, q), into = (f0.F[0] * (m[0] - p[0]) + f0.F[1] * (m[1] - p[1])) > 0, f = into ? f0 : new Face(q, p), o = { mat, ends: false, step: 1.2 }, along = new Way([f.xz(f.l, 0), f.xz(0, 0)])
       f.wall(c, -0.01, h, mat, { step: 2, foot: 0, head: 6.4 }); if (f.l < 0.5) continue
       run(c, along, worn([[0, -0.01], [0.09, -0.01], [0.09, 0.2], ...round(0.03, 0.31, 0.06, -80, 80, 3), [0, 0.42]], 0.014, 1), { ...o, rough: 0.008, ends: true }); run(c, along, worn([[0, h - 0.62], [0.07, h - 0.6], [0.07, h - 0.3], [0.16, h - 0.22], [0.2, h - 0.1], [0.2, h + 0.01]], 0.014, 1), { ...o, rough: 0.006, ends: true, band: { name: seed % 2 ? 'creeper' : 'scroll-b', y0: h - 0.59, y1: h - 0.31, raise: 0 } })
-      if (f.l > 2.2) for (let k = 0, e = Math.max(1, Math.round(f.l / 2.6)); k < e; k++) pilaster(c, f, ((k + 0.5) * f.l) / e, 0, h - 0.58, 0.4, 0.09, { kind: Math.floor(hash(seed + k) * 3), seed: seed + k, mat })
+      // pilasters, and between them carving: nobody passes a wall as closely as here
+      const e = f.l > 2.2 ? Math.max(1, Math.round(f.l / 2.6)) : 0, posts = [...Array(e)].map((_, k) => ((k + 0.5) * f.l) / e), side = p === a0 ? 0 : 1; for (const [k, q0] of posts.entries()) pilaster(c, f, q0, 0, h - 0.58, 0.4, 0.09, { kind: Math.floor(hash(seed + k) * 3), seed: seed + k, mat })
+      const stops = [-0.2, ...posts, f.l + 0.2]; for (let k = 0; k + 1 < stops.length; k++) beside(c, f, stops[k] + 0.2, stops[k + 1] - 0.2, 0.56, h - 0.74, seed * 5 + k * 3 + side, mat)
     }
   }
+}
+/** What is carved on a stretch a..b of a door's side: narrow, one creeper; wider, two of them with an open lotus between, or three abreast; no two alike. */
+function beside(c, f, a, b, y0, y1, seed, mat) {
+  const w = b - a, m = (a + b) / 2, r = (k) => hash(seed * 1.7 + k), name = (k) => `vine-${'abcd'[Math.floor(r(k) * 4)]}`, strip = (q, v, u0, u1, k) => { vine(c, f, q, u0, u1, v, 0, name(k), mat, r(k + 9)); sunk(c, f, q - v / 2, u0, q + v / 2, u1, 0, mat) }
+  if (w < 0.42) return
+  if (w < 0.85) return strip(m, Math.min(0.34, w - 0.2), y0, y1, 1)
+  if (w < 1.15 || seed % 3 === 0) { const n = w < 1.15 ? 2 : 3, v = Math.min(0.42, (w - 0.16 * (n + 1)) / n), t = (w - n * v) / (n + 1); for (let k = 0; k < n; k++) strip(a + t + v / 2 + k * (v + t), v, y0, y1, k); return }
+  const v = 0.2, R = Math.min(0.46, (w - 0.84) / 2), y = y0 + 0.95 + 0.25 * r(4), top = y + R * 1.2 + 0.14, low = y - R * 1.2 - 0.14; for (const s of [-1, 1]) strip(m + s * (w / 2 - 0.1 - v / 2), v, y0, y1, 5 + s)
+  const g = Math.min(0.42, w - 0.72); if (R > 0.15) medal(c, f, m, y, R, seed, mat); if (low - y0 > 0.4) strip(m, g, y0, low, 7); if (y1 - top > 0.4) strip(m, g, top, y1, 8)
 }

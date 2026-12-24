@@ -11,7 +11,7 @@ import { SEATED, STANDING_ONES, STORIES, vine } from '../kit/scans.mjs'
 import { frame } from '../kit/screens.mjs'
 import { ashlar, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
-import { medal } from './moon.mjs'
+import { medal } from '../kit/open.mjs'
 
 const [cx, cz] = P.CH, J = P.JALI, TOP = 10.7, S = P.FRIEZE_SILL, far = { near: false }
 export function carve(Z) {
