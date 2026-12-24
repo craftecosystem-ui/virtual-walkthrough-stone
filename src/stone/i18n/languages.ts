@@ -5,7 +5,7 @@
  */
 export const LANGUAGES = [
   { id: 'en', name: 'English', native: 'English', tag: 'en-IN', script: 'Latn', digits: 'latn', dir: 'ltr', draft: false, shown: true },
-  { id: 'as', name: 'Assamese', native: 'অসমীয়া', tag: 'as-IN', script: 'Beng', digits: 'beng', dir: 'ltr', draft: true, shown: false },
+  { id: 'as', name: 'Assamese', native: 'অসমীয়া', tag: 'as-IN', script: 'Beng', digits: 'beng', dir: 'ltr', draft: true, shown: true },
   { id: 'bn', name: 'Bengali', native: 'বাংলা', tag: 'bn-IN', script: 'Beng', digits: 'beng', dir: 'ltr', draft: true, shown: true },
   { id: 'brx', name: 'Bodo', native: 'बर’', tag: 'brx-IN', script: 'Deva', digits: 'latn', dir: 'ltr', draft: true, shown: false },
   { id: 'doi', name: 'Dogri', native: 'डोगरी', tag: 'doi-IN', script: 'Deva', digits: 'latn', dir: 'ltr', draft: true, shown: false },
