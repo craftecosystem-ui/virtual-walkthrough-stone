@@ -61,7 +61,7 @@ function walls(c) {
       // at the far end the work stopped halfway: a pillar still in the rock to one side, a block with a trench round it to the other
       lifts(f, a0, b0, a1, T, { mat: rock, at: [b0, ...levels.map(([y]) => y), T], back: [low, ...levels.map(([, d]) => d)], most: end ? 0.86 : DEEP - 0.04, seed: k * 13 + i, still: [i > 1 || jut[0], i < cuts.length - 1 || jut[1]], holes: own.filter((o) => o[0] >= a0 - 0.01 && o[2] <= a1 + 0.01 || o[4] === 'door'),
         free: end ? [[m - 4.9, b0, m - 4.88, 4.3, 0.78], [m + 3.3, 0.62, m + 5.2, 2.0, 0.42]] : [], cracks: a1 - a0 > 9 && !end ? [[a0 + (a1 - a0) * (0.12 + 0.1 * (k % 3)), (k % 2 ? 1 : -1) * 0.22]].filter(([a]) => own.every((o) => a < o[0] - 1.6 || a > o[2] + 1.6)) : [], finish: end ? (q) => (q === 1 ? 'broken' : 'pick') : null })
-      if (end) { emerging(f, m - 4.89, b0, 4.2, 0.37, 0.44, rock); wedges(f, m + 3.4, m + 5.1, 0.6); chips(c, 90, (u, v, q) => { const a = q % 3 ? m + 3 + 2.6 * u : m - 5.8 + 1.8 * u, g = f.S(a, 0, 0.04 + 0.5 * v * v); return [g[0], 0, g[2]] }, rock, 77, 0.075) }
+      if (end) { emerging(f, m - 4.89, b0, 4.32, 0.4, 0.44, rock); wedges(f, m + 3.4, m + 5.1, 0.6); chips(c, 90, (u, v, q) => { const a = q % 3 ? m + 3 + 2.6 * u : m - 5.8 + 1.8 * u, g = f.S(a, 0, 0.04 + 0.5 * v * v); return [g[0], 0, g[2]] }, rock, 77, 0.075) }
     }
     for (const o of own) if (o[4] !== 'door') front(c, f, o)
     if (along) chips(c, 40, (u, v) => { const a = u * e.l, y = bench(e.p[1] + e.t[1] * a), p = f.S(a, y, 0.05 + 0.5 * v * v); return y > 0 && bench(p[2]) === y ? p : null }, rock, k * 7, 0.13)

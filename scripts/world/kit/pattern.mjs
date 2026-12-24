@@ -8,7 +8,7 @@ const arc = (x, y, r, a0, a1, n = 40, tall = 1) => Array.from({ length: n + 1 },
 function ink(f, line, d, wide = 0.009, seed = 0, gone = 0.08) {
   const P = line.length > 2 ? line : Array.from({ length: 13 }, (_, i) => [0, 1].map((k) => line[0][k] + ((line[1][k] - line[0][k]) * i) / 12)), n = P.length - 1
   const side = (i) => { const p = P[Math.max(0, i - 1)], q = P[Math.min(n, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [-(q[1] - p[1]) / l, (q[0] - p[0]) / l] }
-  f.c.patch((_, __, i, j) => { const s = side(i), w = (j - 0.5) * 1.5 * wide * (0.65 + 0.6 * hash(i * 1.7 + seed)) + 0.0022 * Math.sin(i * 1.3 + seed * 5); return f.S(P[i][0] + s[0] * w, P[i][1] + s[1] * w, d) }, n, 1, sandstone, { normal: () => f.faces([P[0][0], P[0][1], d], [0, 0, 1]), skip: (i) => hash(i * 3.3 + seed * 7.1) < gone })
+  f.c.patch((_, __, i, j) => { const s = side(i), w = (j - 0.5) * 1.5 * Math.max(0.0062, wide) * (0.65 + 0.6 * hash(i * 1.7 + seed)) + 0.0022 * Math.sin(i * 1.3 + seed * 5); return f.S(P[i][0] + s[0] * w, P[i][1] + s[1] * w, d) }, n, 1, sandstone, { normal: () => f.faces([P[0][0], P[0][1], d], [0, 0, 1]), skip: (i) => hash(i * 3.3 + seed * 7.1) < gone })
 }
 /** The three rows of an open lotus: from, to (shares of its radius), how far out, how many. */
 const ROWS = [[0.62, 1, 0.006, 12], [0.34, 0.7, 0.036, 12], [0.12, 0.42, 0.062, 8]]
@@ -17,16 +17,24 @@ function lotus(f, x, y, R, d, { done = () => true, boss = false, seed = 0 } = {}
   const flip = handed(f.S, x, y), c = f.c
   for (const [i, [a0, a1, e, n]] of ROWS.entries()) for (let k = 0; k < n; k++) {
     const mid = ((k + (i % 2) / 2 + 0.25) / n) * 2 * Math.PI, half = Math.PI / n, w = (t) => Math.sin(Math.PI * Math.min(1, 0.22 + t * 0.78)) ** 0.6 * 0.96
-    if (done(mid)) c.patch((u, v) => { const s = (u - 0.5) * 2, a = mid + s * half * w(v), r = R * (a0 + (a1 - a0) * v); return f.S(x + Math.sin(a) * r, y + Math.cos(a) * r, d + e + 0.075 * R * (1 - s * s) * (0.5 + v * 0.5) - (v === 1 ? 0.02 : 0)) }, 6, 6, limestone, { flip })
+    if (done(mid)) c.patch((u, v) => { const s = (u - 0.5) * 2, a = mid + s * half * w(v), r = R * (a0 + (a1 - a0) * v); return f.S(x + Math.sin(a) * r, y + Math.cos(a) * r, d + e + 0.075 * R * (1 - s * s) * (0.5 + v * 0.5) - (v === 1 ? 0.02 : 0)) }, 6, 6, sandstone, { flip })
     else if (!boss || i === 0) ink(f, Array.from({ length: 17 }, (_, q) => { const s = q < 9 ? -1 : 1, v = q < 9 ? q / 8 : (16 - q) / 8, a = mid + s * half * w(v), r = R * (a0 + (a1 - a0) * v); return [x + Math.sin(a) * r, y + Math.cos(a) * r] }), d + 0.008 + i * 0.003, 0.007, seed + i * 20 + k, 0.05)
   }
-  if (done(1) || done(-1)) c.patch((u, v) => { const a = 2 * Math.PI * u, t = v; return f.S(x + Math.sin(a) * R * 0.17 * t, y + Math.cos(a) * R * 0.17 * t, d + 0.09 + 0.05 * R * Math.sqrt(Math.max(0, 1 - t * t)) - (t === 1 ? 0.09 : 0)) }, 20, 5, limestone, { flip })
-  if (boss) c.patch((u, v) => { const a = Math.PI + Math.PI * u, r = R * 0.72 * v; return f.S(x + Math.sin(a) * r, y + Math.cos(a) * r, d - 0.004 + (v > 0.98 ? 0 : (0.03 + 0.012 * hash(Math.round(u * 14) * 3 + Math.round(v * 6))))) }, 14, 6, limestone, { flip })
+  if (done(1) || done(-1)) c.patch((u, v) => { const a = 2 * Math.PI * u, t = v; return f.S(x + Math.sin(a) * R * 0.17 * t, y + Math.cos(a) * R * 0.17 * t, d + 0.09 + 0.05 * R * Math.sqrt(Math.max(0, 1 - t * t)) - (t === 1 ? 0.09 : 0)) }, 20, 5, sandstone, { flip })
+  if (boss) c.patch((u, v) => { const a = Math.PI + Math.PI * u, r = R * 0.72 * v; return f.S(x + Math.sin(a) * r, y + Math.cos(a) * r, d - 0.004 + (v > 0.98 ? 0 : (0.03 + 0.012 * hash(Math.round(u * 14) * 3 + Math.round(v * 6))))) }, 14, 6, sandstone, { flip })
   for (const r of [0.34, 0.7, 1.06]) ink(f, arc(x, y, R * r, 0, 2 * Math.PI, 48), d + (done(1) && done(-1) ? (r > 1 ? 0.005 : -0.02) : 0.005), 0.005, seed + r * 9, 0.12)
+}
+const mist = (x, y, k) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v), h = (p, q) => hash((i + p) * 7.31 + (j + q) * 3.17 + k); return (h(0, 0) * (1 - s) + h(1, 0) * s) * (1 - t) + (h(0, 1) * (1 - s) + h(1, 1) * s) * t }
+/** A thin wash of lime over the picked stone: gone along the borders, where hands and tools reached, and in spots; the strokes of the pick show through it. */
+function wash(f, a0, b0, a1, b1, d) {
+  const nu = Math.round((a1 - a0) / 0.05), nv = Math.round((b1 - b0) / 0.05), flip = handed(f.S, a0, b0), gone = new Set()
+  const at = (i, j) => { const e = i && j && i < nu && j < nv ? 0.034 : 0; return [a0 + ((a1 - a0) * i) / nu + e * (hash(i * 3.7 + j * 11.3) - 0.5), b0 + ((b1 - b0) * j) / nv + e * (hash(i * 5.9 + j * 2.3 + 4) - 0.5)] }
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const [x, y] = at(i, j), m = Math.min(x - a0, a1 - x, (y - b0) * 0.7, b1 - y), hand = Math.max(0, 1 - Math.abs(y - b0 - 0.75) / 0.55) * 0.2; if (0.6 * mist(x * 3.1, y * 2.7, 1) + 0.4 * mist(x * 9, y * 8, 5) > 0.72 - hand - 0.5 * Math.max(0, 1 - m / 0.32)) gone.add(i * 1000 + j) }
+  for (const [mat, bare] of [[limestone, false], [sandstone, true]]) f.c.patch((_, __, i, j) => f.S(...at(i, j), d), nu, nv, mat, { flip, skip: (i, j) => gone.has(i * 1000 + j) !== bare, orn: (i, j) => { const [x, y] = at(i, j); return [x / 3.2, Math.min(0.998, Math.max(0.002, (y - b0) / (b1 - b0))), 28, flip ? -1 : 1] } })
 }
 /** The whole wall between a0, b0 and a1, b1, its ground at depth d. */
 export function patternWall(f, a0, b0, a1, b1, d) {
-  const x = (a0 + a1) / 2, w = a1 - a0, g = d + 0.005, h = d + 0.008, q = d + 0.011; f.field(a0 - 0.02, b0 - 0.02, a1 + 0.02, b1 + 0.02, { d, step: 0.5, mat: limestone })
+  const x = (a0 + a1) / 2, w = a1 - a0, g = d + 0.005, h = d + 0.008, q = d + 0.011; wash(f, a0 - 0.02, b0 - 0.02, a1 + 0.02, b1 + 0.02, d)
   // below: drawn, carved to the half, finished
   const R = Math.min(0.46, w / 6 - 0.06), y = b0 + R + 0.22; lotus(f, x - w / 3, y, R, d, { done: () => false, seed: 1 }); lotus(f, x, y, R, d, { done: (a) => Math.sin(a) > -0.05, boss: true, seed: 2 }); lotus(f, x + w / 3, y, R, d, { seed: 3 })
   // above: a window like those of the great hall set out with cord and compass, a pillar to either side, the second hardly begun

@@ -19,7 +19,7 @@ const handed = (S, a, b) => { const o = S(a, b, 0), u = S(a + 0.1, b, 0).map((v,
 /**
  * f: the surface (surface.mjs). at: the heights where one lift ends and the next begins, from b0 to b1; back: how far each lift lies behind the surface.
  * long: about how long one man's stretch is, after which the finish changes; finish(r, k): 'pick' | 'broken' | 'sawn'. pockets: wedge holes along the lifts' upper
- * edges. free: blocks half freed [a0, b0, a1, b1, wide]: a trench cut round them on both sides and above; the block itself keeps its place. One that begins at the floor is a pillar: its foot is still in the rock. cracks: [a, lean] through the whole
+ * edges. free: blocks half freed [a0, b0, a1, b1, wide]: a trench cut round them on both sides and above; the block itself keeps its place. One that begins at the floor is a pillar: its foot and its head are still in the rock. cracks: [a, lean] through the whole
  * face. holes: [a0, b0, a1, b1] left open. still: ends that keep their place. most: as deep as anything may go. Nothing stands proud of the surface.
  */
 export function lifts(f, a0, b0, a1, b1, { at = [b0, b1], back = [0], long = 7, finish = null, pockets = true, free = [], cracks = [], holes = [], still = [false, false], border = false, step = 0.17, coarse = 0.34, high = 5, most = 0.46, rough = 0.15, seed = 1, mat = sandstone } = {}) {
@@ -40,7 +40,7 @@ export function lifts(f, a0, b0, a1, b1, { at = [b0, b1], back = [0], long = 7, 
     const c = cut[r]; let k = 0; while (k < c.length - 2 && a > c[k + 1]) k++
     const way = kind(r, k), other = Math.min(1, k > 0 ? (a - c[k]) / 0.2 : 1, k < c.length - 2 ? (c[k + 1] - a) / 0.2 : 1), edge = holed(r) ? soft(0, 0.3, at[r + 1] - BAND - b) : soft(0, 0.12, at[r + 1] - b), foot = soft(-0.05, 0.25, b - at[r])
     let d = base(r) - soft(0, 1, other) * edge * (way === 'broken' ? Math.min(rough, Math.max(0, -proud(skin(r, k).sheet, ...skin(r, k).on(a, b), 0.07)) * (0.4 + 0.6 * foot)) : way === 'pick' ? 0.022 * (1 + Math.sin(a * 0.9 + r * 2 + seed) * Math.sin(b * 1.4 + k)) : 0.004)
-    for (const [p, q, u, v, w] of free) { const inside = q >= 0.1 && a > p && a < u && b < v, near = a > p - w && a < u + w && b < v + w && b > q - 1e-6; if (inside && b > q - 1e-6) d = Math.max(d, -0.02 - 0.05 * broken(a, b, seed + 50, 0.7)); else if (near) d = -(q < 0.1 ? 0.12 + (most - 0.12) * soft(b0 + 0.25, b0 + 1.05, b) : most) + 0.07 * broken(a, b, seed + 9, 0.3) } // round a pillar the trench is not down to its foot yet
+    for (const [p, q, u, v, w] of free) { const inside = q >= 0.1 && a > p && a < u && b < v, near = a > p - w && a < u + w && b < (q < 0.1 ? v : v + w) && b > q - 1e-6; if (inside && b > q - 1e-6) d = Math.max(d, -0.02 - 0.05 * broken(a, b, seed + 50, 0.7)); else if (near) d = -(q < 0.1 ? 0.12 + (most - 0.12) * soft(b0 + 0.25, b0 + 1.05, b) : most) + 0.07 * broken(a, b, seed + 9, 0.3) } // round a pillar the trench is not down to its foot yet
     for (const [c0] of cracks) if (Math.abs(a - c0) < 0.01) d -= 0.08 * edge; else if (a > c0 && a < c0 + 1.2) d -= 0.028 * edge * (1 - (a - c0) / 1.2)
     const m = away(a, b); return Math.max(-most, -0.7 * m, d) * Math.min(1, m / 0.05) // near an edge never deeper than it is far from it, or two faces would cut through one another
   }
@@ -70,10 +70,17 @@ export function lifts(f, a0, b0, a1, b1, { at = [b0, b1], back = [0], long = 7, 
   }
 }
 
-/** A pillar on the way out of the rock: a trench has been cut round it down to its foot; its head is finished, its shaft fluted as far as the masons came, below that it is squared, and at the bottom still the raw block. a: middle, b0 to b1, r: half its thickness, sunk: how far its middle lies in. */
+/**
+ * A pillar on the way out of the rock: a trench has been cut round it down to its foot. Its shaft has eight sides so far, their faces flattened with the point, the
+ * corners between them still raw; its head and its foot are the square block. a: middle, b0 to b1, r: half its thickness, sunk: how far its middle lies in.
+ */
 export function emerging(f, a, b0, b1, r, sunk, mat = sandstone) {
-  const T = b1 - b0, head = [[0.74, 0.86], [0.755, 0.93], [0.775, 0.93], [0.79, 0.8], [0.82, 0.8], [0.85, 0.96], [0.885, 1.06], [0.915, 0.98], [0.93, 0.84], [0.935, 1.1], [1, 1.12]], rows = [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.29, 0.3, 0.34, 0.39, 0.44, 0.47, 0.48, 0.52, 0.56, 0.6, 0.64, 0.68, 0.72], ys = [...rows, ...head.map((q) => q[0])], n = 64, flip = handed(f.S, a, b0)
-  const sq = (t) => 1 / Math.max(Math.abs(Math.cos(t)), Math.abs(Math.sin(t))), oct = (t) => { const q = ((t % (Math.PI / 4)) + Math.PI / 4) % (Math.PI / 4) - Math.PI / 8; return 0.96 / Math.cos(q) }
-  const R = (t, y) => { if (y < 0.295) return Math.min(1.25, sq(t)) * (1.02 + 0.09 * broken(t * 1.6, y * T, 5, 0.42) - 0.06); if (y < 0.475) return oct(t) * (0.95 + 0.02 * broken(t * 2, y * T, 8, 0.3)); if (y <= 0.73) { const deep = 0.055 * soft(0.475, 0.62, y); return 0.88 - deep * Math.abs(Math.cos(t * 8)) ** 0.7 } const k = head.findIndex((q) => Math.abs(q[0] - y) < 1e-6), v = head[k][1]; return k > 8 ? v * Math.min(1.22, sq(t)) : k > 4 && k < 8 ? v * (1 - 0.05 * Math.abs(Math.sin(t * 8))) : v }
-  f.c.patch((u, _, i, j) => { const t = (i / n) * 2 * Math.PI, q = r * R(t, ys[j]); return f.S(a - q * Math.sin(t), b0 + ys[j] * T, -sunk - q * Math.cos(t)) }, n, ys.length - 1, mat, { flip, orn: (i, j) => [(i / n) * 0.7, Math.min(0.99, (ys[j] * T) / 3.3), ys[j] < 0.29 ? PICK : SAWN, 1] })
+  const T = b1 - b0, nv = Math.round(T / 0.075), n = 72, flip = handed(f.S, a, b0), side = Math.PI / 4
+  const sq = (t) => 1 / Math.max(Math.abs(Math.cos(t)), Math.abs(Math.sin(t))), oct = (t) => 1 / Math.cos((((t + side / 2) % side) + side) % side - side / 2)
+  const R = (t, y) => {
+    const eight = soft(0.2, 0.27, y) * (1 - soft(0.84, 0.88, y)), q = (((t + side / 2) % side) + side) % side - side / 2, corner = Math.max(0, Math.abs(q) / (side / 2) - 0.72) / 0.28
+    const flat = 0.9 * oct(t) * (1 - corner * (0.015 + 0.07 * hash(Math.floor(y * T * 6.5) * 3.3 + Math.round(t / side) * 7.7))) + 0.012 * Math.sin(y * T * 21 + Math.round(t / side) * 2 + q * 7), raw = Math.min(1.24, sq(t)) * (0.93 + 0.07 * broken(t * 1.3, y * T, 5, 0.5))
+    return raw * (1 - eight) + flat * eight
+  }
+  f.c.patch((_, __, i, j) => { const t = (i / n) * 2 * Math.PI, q = r * R(t % (2 * Math.PI), j / nv); return f.S(a - q * Math.sin(t), b0 + (j / nv) * T, -sunk - q * Math.cos(t)) }, n, nv, mat, { flip, orn: (i, j) => [((i / n) * 2 * Math.PI * r) / 3.2, Math.min(0.99, ((j / nv) * T) / 4.3), PICK, 1] })
 }
