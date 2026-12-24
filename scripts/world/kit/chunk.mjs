@@ -29,12 +29,12 @@ export class Chunk {
     const at = (i, j) => g[j * (nu + 1) + i], ch = this.map ? this.chart(at, nu, nv) : null, dir = (i, j) => { const d = add(at(Math.min(nu, i + 1), j), at(Math.max(0, i - 1), j), -1); return len(d) > 1e-6 ? norm(d) : norm(add(at(nu, j), at(0, j), -1)) }
     if (normal) { const a = at(0, 0), n = normal(0, 0); let w = 0; for (let j = 0; j < nv && !w; j++) { const c = cross(add(at(1, j), at(0, j), -1), add(at(0, j + 1), at(0, j), -1)), m = normal(0, j); w = c[0] * m[0] + c[1] * m[1] + c[2] * m[2] } void a; void n; flip = w < 0 }
     if (flat) {
-      this.laying = true
+      const base = this.verts, first = this.i.length; this.laying = true
       for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
         if (skip?.(i, j)) continue
         const was = this.verts; this.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), mat, flip); if (ch && this.verts > was) for (const [a, b] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]) this.keep(ch, a, b, dir(a, b), orn?.(a, b, g[b * (nu + 1) + a]))
       }
-      this.laying = false; return
+      this.laying = false; if (orn) this.lit(base, first); return
     }
     const base = this.verts, first = this.i.length, used = new Int32Array(g.length).fill(-1)
     const vert = (i, j) => {
@@ -57,7 +57,23 @@ export class Chunk {
       const a = vert(i, j), b = vert(i + 1, j), c = vert(i + 1, j + 1), d = vert(i, j + 1)
       flip ? this.i.push(a, c, b, a, d, c) : this.i.push(a, b, c, a, c, d)
     }
+    if (orn) this.lit(base, first)
     if (thin) this.thin(base, first, thin, keepEdge); if (sound) this.sound(base, first)
+  }
+  /**
+   * Carving is lit by the directions on its sheet, and those need to know how the picture lies on the stone (engine/shaders.ts, gT and gB). The stone tells it, whoever laid it and whatever sign was given:
+   * the tangent of a patch runs along its picture, and each point knows whether the picture's height goes to the left of that or, mirrored, to the right.
+   */
+  lit(base, first) {
+    const M = this.map; if (!M || this.verts === base) return
+    const O = M.orn, p = this.p, n = this.n, sub = (a, b) => [p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]], dot = (a, l, v) => a[0] * l[v * 3] + a[1] * l[v * 3 + 1] + a[2] * l[v * 3 + 2], up = new Float64Array(this.verts - base); let along = 0
+    for (let t = first; t < this.i.length; t += 3) {
+      const f = [this.i[t], this.i[t + 1], this.i[t + 2]], [a, b, c] = f, k = O[a * 4 + 2]; if (k < 0 || k >= 1000) continue
+      const u1 = O[b * 4] - O[a * 4], v1 = O[b * 4 + 1] - O[a * 4 + 1], u2 = O[c * 4] - O[a * 4], v2 = O[c * 4 + 1] - O[a * 4 + 1], D = u1 * v2 - u2 * v1; if (Math.abs(D) < 1e-10) continue
+      const e = sub(b, a), g = sub(c, a), s = Math.sign(D), U = e.map((x, q) => (x * v2 - g[q] * v1) * s), W = g.map((x, q) => (x * u1 - e[q] * u2) * s)
+      for (const v of f) { along += dot(U, M.tan, v); up[v - base] += dot(cross([n[v * 3], n[v * 3 + 1], n[v * 3 + 2]], [M.tan[v * 3], M.tan[v * 3 + 1], M.tan[v * 3 + 2]]), W, 0) }
+    }
+    const turn = along < 0 ? -1 : 1; for (let v = base; v < this.verts; v++) { if (turn < 0) for (let q = 0; q < 3; q++) M.tan[v * 3 + q] *= -1; if (up[v - base]) O[v * 4 + 3] = Math.sign(up[v - base]) * turn }
   }
   /** Leaves out every point of the last patch without which its surface strays no more than `error` metres. */
   thin(base, first, error, keepEdge = true) {

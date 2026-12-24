@@ -16,15 +16,15 @@ import { MeshBVH } from 'three-mesh-bvh'
 import * as P from '../../src/stone/world/plan.ts'
 import { landY } from './geometry.mjs'
 import { edges } from './kit/lip.mjs'
-import { brink, fromWay, skinAt, wild } from './kit/skin.mjs'
+import { brink, dug, fromWay, skinAt as skinNow, skinWas as skinAt, wild } from './kit/skin.mjs'
 import { tubs } from './kit/tubs.mjs'
 import { smooth } from './kit/vec.mjs'
 
-const src = process.argv[2], OUT = path.join(import.meta.dirname, '../../public/world')
+const src = process.argv[2] === '--pictures' ? undefined : process.argv[2], OUT = path.join(import.meta.dirname, '../../public/world')
 await MeshoptDecoder.ready; await MeshoptEncoder.ready; await MeshoptSimplifier.ready
 const io = new NodeIO().registerExtensions([EXTMeshoptCompression, EXTTextureWebP, KHRMeshQuantization]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder })
 // name: [triangles, picture size, which mesh of a set, plant?]
-const PROPS = { namaqualand_boulder_02: [1800, 512], namaqualand_boulder_03: [2200, 512], namaqualand_boulder_04: [2200, 512], namaqualand_cliff_01: [6000, 1024], namaqualand_cliff_02: [12000, 1024], quiver_tree_02: [9000, 512], fern_02: [0, 512, 3, true], searsia_lucida: [0, 512, 6, true], wild_rooibos_bush: [0, 512, 3, true] }
+const PROPS = { namaqualand_boulder_02: [1800, 1024], namaqualand_boulder_03: [2200, 1024], namaqualand_boulder_04: [2200, 1024], namaqualand_cliff_01: [6000, 1024], namaqualand_cliff_02: [12000, 1024], quiver_tree_02: [9000, 512], fern_02: [0, 512, 3, true], searsia_lucida: [0, 512, 6, true], wild_rooibos_bush: [0, 512, 3, true] }
 const out = {}
 if (!src) for (const [n, o] of Object.entries(JSON.parse(fs.readFileSync(path.join(OUT, 'scatter.json'), 'utf8')))) if (PROPS[n]) out[n] = { ...o, at: { out: [], well: [], cleft: [] } }
 else for (const f of fs.readdirSync(OUT)) if (f.startsWith('prop-') && ![...Object.keys(PROPS), 'tussock', 'sledge'].some((n) => f.startsWith(`prop-${n}.`))) fs.rmSync(path.join(OUT, f))
@@ -48,6 +48,10 @@ await Promise.all(Object.entries(src ? PROPS : {}).map(async ([name, [tris, px, 
   fs.writeFileSync(path.join(OUT, file), bin); out[name] = { file, plant: !!plant, at: { out: [], well: [], cleft: [] } }
   console.log(name.padEnd(24), root.listMeshes().flatMap((m) => m.listPrimitives()).reduce((a, p) => a + p.getIndices().getCount() / 3, 0), 'tris', (bin.length / 1024) | 0, 'KB')
 }))
+/** `--pictures <folder>`: only the pictures of the boulders anew, for one lies beside the path within everybody's reach; their shapes and places stay. */
+if (process.argv[2] === '--pictures') { for (const name of Object.keys(PROPS).filter((n) => n.includes('boulder'))) { const o = JSON.parse(fs.readFileSync(path.join(OUT, 'scatter.json'), 'utf8')), file = path.join(OUT, o[name].file), doc = await io.read(file), m = doc.getRoot().listMaterials()[0], dir = path.join(process.argv[3], name, 'textures'), find = (k) => path.join(dir, fs.readdirSync(dir).find((f) => f.includes(k))), px = PROPS[name][1]
+  for (const [t, k] of [[m.getBaseColorTexture(), '_diff_'], [m.getNormalTexture(), '_nor_']]) t.setImage(await sharp(find(k)).resize(px, px).removeAlpha().webp({ quality: 86 }).toBuffer()).setMimeType('image/webp')
+  doc.setLogger(new Logger(Logger.Verbosity.ERROR)); await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' })); const bin = Buffer.from(await io.writeBinary(doc)); fs.rmSync(file); o[name].file = `prop-${name}.${crypto.createHash('sha1').update(bin).digest('hex').slice(0, 8)}.glb`; fs.writeFileSync(path.join(OUT, o[name].file), bin); fs.writeFileSync(path.join(OUT, 'scatter.json'), JSON.stringify(o)); console.log(name, (bin.length / 1024) | 0, 'KB') } process.exit() }
 /**
  * Every one of them once more for a little way off and for far away: `far1` with a quarter of the faces, `far2` with a twentieth. Of a boulder the faces that matter least go; of a shrub
  * whole leaves go, and those that stay grow, so that it stays as thick and as green.
@@ -209,5 +213,8 @@ for (let z = P.CLEFT.z1 + 6; z < P.CLEFT.z0 - 3; z += 0.75) { const s = rnd() < 
 // the sledge in the Quarry (sledge.mjs) under its block, and what grows in the tree beds of the open courts (kit/tubs.mjs). Nothing here takes a number from rnd() before all others have theirs
 { const f = fs.readdirSync(OUT).find((q) => q.startsWith('prop-sledge.')), G = P.SLEDGE; if (!f) throw new Error('no sledge: run scripts/world/sledge.mjs first'); out.sledge = { file: f, plant: false, r: 4.02, at: { quarry: [G.c[0], 0, G.c[1], 1, +G.turn.toFixed(3), 0, 1] } }
   tubs(P.TREES, out) }
+// to the right of the first steps, where a block of the skin has broken up (skin.mjs, dug): what lay on it goes, and its pieces lie there as measured boulders, the greatest against the break, the small ones before them
+for (const [name, o] of Object.entries(out)) if (o.at.out) { const l = []; for (let k = 0; k < o.at.out.length; k += 7) { const q = o.at.out.slice(k, k + 7), d = dug(q[0], q[2]); if (d > 0.02 && !o.plant && name !== 'tussock') continue; if (d) q[1] = +(q[1] + skinNow(q[0], q[2]) - skinAt(q[0], q[2])).toFixed(3); l.push(...q) } o.at.out = l }
+for (const [k, x, z, s, turn, lean] of [[2, 8.9, 122.6, 1.75, 0.7, 0.12], [1, 7.05, 125.1, 1.3, 2.3, -0.1], [0, 10.9, 124.9, 1.7, 4.1, 0.1], [1, 6.5, 122.5, 0.95, 5.2, 0.16], [2, 9.5, 126.6, 0.8, 3.3, -0.2], [0, 6.2, 127.0, 0.72, 1.2, 0.14], [1, 8.2, 126.9, 0.42, 0.4, 0.3], [2, 7.3, 127.3, 0.27, 2.9, -0.3], [0, 5.7, 125.9, 0.34, 3.8, 0.2], [1, 10.7, 127.2, 0.36, 5.9, 0.1], [2, 5.9, 123.9, 0.3, 1.9, 0.4]]) put(rocks[k], 'out', x, Math.min(...[[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].map(([a, b]) => skinNow(x + a * s, z + b * s))) - 0.16 * s, z, s, turn, lean)
 fs.writeFileSync(path.join(OUT, 'scatter.json'), JSON.stringify(out))
 for (const [n, o] of Object.entries(out)) console.log(n.padEnd(24), Object.entries(o.at).map(([k, v]) => `${k} ${v.length / 7}`).join('  '))

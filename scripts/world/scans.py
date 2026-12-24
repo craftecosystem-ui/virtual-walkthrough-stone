@@ -169,7 +169,7 @@ def court(n, k, m, x, y, R):
     H += (field(14, 9) - .5) * .009 * amp - .005 * ss(.74, .93, field(60, 30, 2)) * amp; return H, tone * (.78 + .40 * field(5, 35))
 def blows(n, k, x, up, R):
     """A wall of squared blocks as the masons left it. Every blow of the point is a short trough of its own, deep where the iron went in and running out; they stand in beds a hand high, and each bed
-    leans against the last one, as on the walls of the caves. No blow is as long as a plank's grain: that is what tells stone from wood. Some blocks are only pecked, some rubbed smooth."""
+    leans against the last one, as on the walls of the caves. No blow is as long as a plank's grain: that is what tells stone from wood. Some blocks are only pecked, more are rubbed smooth: a third shows the beds, and those rubbed away in patches."""
     cuts = [0]
     while cuts[-1] < 6.4: cuts.append(cuts[-1] + R.uniform(.34, .72))
     lift = up + (noise(n, 3, 70 + k) - .5) * .03 + (noise(n, 24, 23 + k) - .5) * .012; along = x + (noise(n, 20, 24 + k) - .5) * .016; row = np.clip(np.searchsorted(cuts, lift, 'right') - 1, 0, len(cuts) - 2); at = np.zeros((n, n), int); left, wide, foot, high = [], [], [], []
@@ -182,9 +182,9 @@ def blows(n, k, x, up, R):
     chip = noise(n, 30, 6 + k, 3); e, g = np.minimum(u, l - u), np.minimum(v, h - v); d = np.minimum(np.minimum(e, g), (e + g - .012 - .05 * ss(.58, .8, chip)) * .8)
     def blow(a, b, long, pitch, seed): # a: along the blows, b: across them; no two alike, none in line with the next
         T = np.random.default_rng(seed).random((4, 199, 211)).astype('float32'); b = b / pitch + (noise(n, 40, seed + 5) - .5) * .9; j = np.floor(b).astype(int); a = a / long + T[0][j % 199, at % 211] * 7; i = np.floor(a).astype(int); c, w = (j + at * 7) % 199, i % 211; f, q = a - i, b - j - .5 + (T[1][c, w] - .5) * .5
-        return np.where(T[2][c, w] < .12, 0, .35 + .65 * T[2][c, w]) * np.clip(1 - (q / (.34 + .16 * T[3][c, w])) ** 2, 0, 1) * ss(0, .10, f) * (1 - ss(.35 + .3 * T[3][c, w], .97, f))
+        return np.where(T[2][c, w] < .12, 0, .35 + .65 * T[2][c, w]) * np.clip(1 - (q / (.34 + .16 * T[3][c, w])) ** 2, 0, 1) * ss(0, .10, f) * (1 - ss(.10 + .62 * T[3][(c + 71) % 199, w], .40 + .57 * T[3][(c + 71) % 199, w], f)) # some hardly begun, some as long as the bed is high
     tall = one(.105, .165); bed = np.floor(v / tall + one(0, 1)).astype(int); lean = one(.62, .95) * np.where((bed + at) % 2, 1, -1); C, N = np.cos(lean), np.sin(lean); bones = blow(u * C + v * N, -u * N + v * C + bed * 3.17, .105, .027, 11 + k); peck = blow(u * .5 + v * .86, -u * .86 + v * .5, .036, .031, 31 + k)
-    kind = R.random(S); full, dots = of(np.where(kind < .52, R.uniform(.45, 1.1, S), 0)), of(np.where((kind >= .52) & (kind < .78), R.uniform(.7, 1.1, S), 0)); worn = .25 + .75 * ss(.30, .52, noise(n, 6, 22 + k)); hand = np.exp(-((up - 1.35) / .42) ** 2) * ss(.35, .6, noise(n, 5, 12 + k)); edge = ss(.012, .040, d) # a drafted margin, smooth, round every block
+    kind = R.random(S); full, dots = of(np.where(kind < .34, .28 + .80 * R.random(S) ** 1.5, 0)), of(np.where((kind >= .34) & (kind < .60), R.uniform(.45, 1.1, S), 0)); worn = .04 + .96 * ss(.34, .60, noise(n, 7, 22 + k)); hand = np.exp(-((up - 1.35) / .42) ** 2) * ss(.35, .6, noise(n, 5, 12 + k)); edge = ss(.010, .050, d - .045 * ss(.45, .8, noise(n, 34, 14 + k, 2))) # a drafted margin, smooth, round every block; the blows run out before it, here sooner, there later
     H = .05 - (bones * full * .0054 + dots * peck * .0044) * worn * edge * (1 - .85 * hand) + one(-.006, .006) + one(-.006, .006) * s + one(-.004, .004) * t - .011 * (1 - ss(.001, .011 + .03 * ss(.6, .8, chip), d)) + (noise(n, 6, 5 + k) - .5) * .020 + (noise(n, 45, 8 + k) - .5) * .004 - .003 * ss(.76, .93, noise(n, 70, 9 + k, 2))
     tone = of(R.choice([.70, .80, .88, .95, 1.], S, p=[.12, .22, .28, .24, .14]) * R.uniform(.96, 1., S)) * (.62 + .38 * ss(.001, .014, d)) * (1 - .10 * bones * full); return H, tone * (1 - .45 * runs(n, 3 + k, .34)) * (1 - .30 * np.exp(-up / .22)) * (.80 + .32 * noise(n, 5, 31 + k)) + .05 * hand
 def sheet(k, n, out):
@@ -217,6 +217,8 @@ def where():
         r = len(L) // c
         for i, name in enumerate(L): o[name] = [k, i % c / c, 1 - (i // c + 1) / r, (i % c + 1) / c, 1 - i // c / r, 3.2 / c, 3.2 / r]
     for k, name in ((11, 'jamb'), (12, 'shaft')): o[name] = [k, 0, 0, 1, 1, *SHEETS[k]]
+    for i, name in enumerate(('geese-a', 'geese-b')): o[name] = [66, 0, i / 2, 1, (i + 1) / 2, 1.89, .15] # geese.py
+    from beasts import places; o.update(places())
     json.dump({n: [round(v, 5) for v in q] for n, q in o.items()}, open(os.path.join(DATA, 'where.json'), 'w'), indent=0)
 if sys.argv[1] == '--take': take(sys.argv[2]); where(); free()
 elif sys.argv[1] == '--free': free()

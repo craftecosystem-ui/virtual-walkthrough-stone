@@ -108,13 +108,15 @@ function weatheredFaces(plates, p, src) {
   for (const v of free) { const f = n.get(v), w = much(v, f); if (w <= 0) continue; const [x, y, z] = at(v), l = Math.hypot(f[0], f[2]) || 1, d = standing(x, y, z) * w; p[v * 3] += (f[0] / l) * d; p[v * 3 + 2] += (f[2] / l) * d }
   for (const [v, o, w] of (() => { const n = normals(); return free.map((v) => { const o = [0, 0, 0], l = by.get(v); for (const w of l) for (let k = 0; k < 3; k++) o[k] += p[w * 3 + k] / l.size; return [v, o, 0.08 * much(v, n.get(v))] }) })()) for (let k = 0; k < 3; k++) p[v * 3 + k] += (o[k] - p[v * 3 + k]) * w
   // where the stone was pushed so far that it folded over itself one would look at its back, and through it: there it is drawn back towards where it lay, until no face is turned over
-  const loose_ = new Set(free); let turned = 0
+  // nor may it run out thin, for rock breaks in beds and not in sheets: where a face and its neighbour lie nearly back to back both are drawn back too
+  const loose_ = new Set(free), pairs = (() => { const one = new Map(), o = []; near.forEach((t, i) => { for (let k = 0; k < 3; k++) { const q = key(t[k], t[(k + 1) % 3]); if (one.has(q)) o.push([one.get(q), i]); else one.set(q, i) } }); return o })(), BLADE = -0.12; let turned = 0, thin = 0
   for (let round = 0; round < 40; round++) {
-    const bad = new Set(); turned = 0; near.forEach((t, i) => { const f = face(t, at), w = were[i]; if (f[0] * w[0] + f[1] * w[1] + f[2] * w[2] < 0.03 * Math.hypot(...f) * Math.hypot(...w)) { turned++; for (const v of t) if (loose_.has(v)) bad.add(v) } }); if (!bad.size) break
+    const bad = new Set(), now = near.map((t) => face(t, at)), ones = now.map(norm); turned = thin = 0; for (const [i, j] of pairs) if (ones[i][0] * ones[j][0] + ones[i][1] * ones[j][1] + ones[i][2] * ones[j][2] < BLADE) { thin++; for (const v of [...near[i], ...near[j]]) if (loose_.has(v)) bad.add(v) }
+    near.forEach((t, i) => { const f = now[i], w = were[i]; if (f[0] * w[0] + f[1] * w[1] + f[2] * w[2] < 0.2 * Math.hypot(...f) * Math.hypot(...w)) { turned++; for (const v of t) if (loose_.has(v)) bad.add(v) } }); if (!bad.size) break
     const to = [...bad].map((v) => { const l = by.get(v), q = old.get(v), o = [0, 0, 0]; for (const w of l) { const b = old.get(w); for (let k = 0; k < 3; k++) o[k] += (p[w * 3 + k] - b[k]) / l.size } return [v, q, o] })
     for (const [v, q, o] of to) for (let k = 0; k < 3; k++) p[v * 3 + k] = q[k] + 0.94 * (0.3 * (p[v * 3 + k] - q[k]) + 0.7 * o[k])
   }
-  if (turned && globalThis.TRACE_STONE) console.log('faces of the way in still turned over', turned)
+  if (globalThis.TRACE_STONE) console.log('faces of the way in still turned over', turned, 'thin as a blade', thin, 'of', pairs.length)
   return plates
 }
 /**
@@ -128,13 +130,15 @@ function backed(c) {
   const eyes = [], T = P.RIM, L = P.LOOKOUT, [X0, Z0] = P.ZONES[0].arrive; eyes.push([X0, 7.66, Z0, 0.1, 80, 280, -12, 38])
   for (let z = 126; z > 98; z -= 4) eyes.push([P.cleftX(z) + 0.3 * (z % 8 ? 1 : -1), (P.floorsAt(P.cleftX(z), z)[0] ?? 6) + 1.66, z, 0.3, 90, 270, -10, 55])
   for (const x of [T.x0 + 0.5, T.x1 - 0.5]) for (const z of [T.z0 + 0.5, (T.z0 + T.z1) / 2, T.z1 - 0.5]) eyes.push([x, T.y + 1.66, z, 0.45, 0, 360, -45, 6]); eyes.push([L.x, T.y + 1.66, L.z + 1, 0.4, 0, 360, -45, 6])
+  // from the White Gallery and the Moon Room, up through their openings, past the edge of the rock into the sky: a small round about each such look
+  for (const [x, y, z, X, Y, Z] of [[-53.6, 1.7, -37.4, -84.8, 16.8, -17.2], [-29.2, 1.7, -70.6, -19.3, 18.3, -66.2], [-28.8, 1.7, -97, -25.7, 18.2, -83.3]]) { const way = (Math.atan2(X - x, Z - z) * 180) / Math.PI, up = (Math.atan2(Y - y, Math.hypot(X - x, Z - z)) * 180) / Math.PI; eyes.push([x, y, z, 0.2, way - 6, way + 6, up - 4, up + 4, true]) }
   const g = new BufferGeometry(), at = (v) => [c.p[v * 3], c.p[v * 3 + 1], c.p[v * 3 + 2]], n = c.i.length / 3; g.setAttribute('position', new BufferAttribute(Float32Array.from(c.p), 3)); g.setIndex(Array.from(c.i)); const bvh = new MeshBVH(g, { indirect: true }), ray = new Ray(), seen = new Set(), R = Math.PI / 180
   // under ground: what one would see there is other rooms' stone; and from the terrace, whatever lies down in a cut. Kept for every half metre
   const ground = new Map(), lies = (x, z) => { const i = Math.round(x * 2), j = Math.round(z * 2), k = (i + 5000) * 10000 + j + 5000; let g = ground.get(k); if (!g) ground.set(k, (g = [Math.min(...[[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].map(([a, b]) => P.mountainY(i / 2 + a, j / 2 + b))) - 1, CUTS.some((s) => s.holds(i / 2, j / 2))])); return g }
   const deep = (x, y, z, high) => { const [g, cut] = lies(x, z); return y < g && (high || !cut) }, vain = new Map()
-  for (const [x, y, z, fine_, from, to, low, high] of eyes) for (let up = low; up < high; up += fine_) for (let way = from; way < to; way += fine_ / Math.cos(up * R)) {
+  for (const [x, y, z, fine_, from, to, low, high, through] of eyes) for (let up = low; up < high; up += fine_) for (let way = from; way < to; way += fine_ / Math.cos(up * R)) {
     ray.origin.set(x, y, z); ray.direction.set(Math.sin(way * R) * Math.cos(up * R), Math.sin(up * R), Math.cos(way * R) * Math.cos(up * R)); const h = bvh.raycastFirst(ray, DoubleSide, 0, 110); if (!h || h.face.normal.dot(ray.direction) <= 0 || seen.has(h.faceIndex) || (vain.get(h.faceIndex) ?? 0) > 12) continue
-    let free = true; for (let r = 1; r < h.distance - 4 && free; r += 1) free = !deep(x + ray.direction.x * r, y + ray.direction.y * r, z + ray.direction.z * r, y > 30); if (free) seen.add(h.faceIndex); else vain.set(h.faceIndex, (vain.get(h.faceIndex) ?? 0) + 1)
+    let free = true; for (let r = 1; !through && r < h.distance - 4 && free; r += 1) free = !deep(x + ray.direction.x * r, y + ray.direction.y * r, z + ray.direction.z * r, y > 30); if (free) seen.add(h.faceIndex); else vain.set(h.faceIndex, (vain.get(h.faceIndex) ?? 0) + 1)
   }
   // and those that share an edge with them, for between two looks lies a hand's breadth
   const at_ = new Map(), id = (v) => { const k = at(v).map((q) => Math.round(q * 500)).join(); let i = at_.get(k); if (i === undefined) at_.set(k, (i = at_.size)); return i }, ids = Array.from({ length: c.verts }, (_, v) => id(v)), edge = (t, k) => { const a = ids[c.i[t * 3 + k]], b = ids[c.i[t * 3 + ((k + 1) % 3)]]; return a < b ? a * 4194304 + b : b * 4194304 + a }, first = seen.size

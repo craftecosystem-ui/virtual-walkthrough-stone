@@ -25,6 +25,8 @@ const CROWN = worn([[0, -0.012], [0.03, 0.05], [0.09, 0.05], [0.11, 0.03], [0.41
 
 /** A pot with irises growing from it, in a frame: the dado of the palaces. */
 function iris(f, x, y, w, k, d = 0, far = false) { const h = w * 2.32; f.field(x - w / 2, y, x + w / 2, y + h, { d: d + 0.016, step: far ? 0.14 : 0.075, cut: { sheet: 22, u0: k % 2, u1: 1 - (k % 2), deep: far ? 0.8 : 1 } }); f.sweep(box(x - w / 2, y, x + w / 2, y + h).reverse(), worn([[0, -0.0], [0, 0.034], [0.02, 0.046], [0.05, 0.046], [0.07, -0.012]], 0.006), { closed: true, d }); return h }
+/** One of six plants of sheet 42 in a fine frame, as they stand along the walls of the Taj: shallow, white on white. w: its breadth. */
+function plant(f, x, y, w, k, d = 0) { const h = (w * 1.43) / 0.95, col = k % 3, row = Math.floor(k / 3) % 2, turned = Math.floor(k / 6) % 2, u = [col / 3 + 0.004, (col + 1) / 3 - 0.004]; if (turned) u.reverse(); f.field(x - w / 2, y, x + w / 2, y + h, { d: d + 0.012, step: 0.075, cut: { sheet: 42, u0: u[0], u1: u[1], v0: row / 2 + 0.003, v1: row / 2 + 0.497, deep: 1 } }); f.sweep(box(x - w / 2, y, x + w / 2, y + h).reverse(), worn([[0, -0.0], [0, 0.022], [0.012, 0.031], [0.03, 0.031], [0.036, 0.022], [0.052, 0.018], [0.06, -0.012]], 0.004), { closed: true, d }) }
 /** Whether a place lies under an arch, or so near it that a hole there would show. */
 const under = (arch, near) => (a, b) => { for (let i = 1; i < arch.length; i++) { const [p, q] = [arch[i - 1], arch[i]]; if (a >= p[0] && a < q[0]) return b < Math.max(p[1], q[1]) + near } return a > arch[0][0] - near && a < arch.at(-1)[0] + near && b < arch[1][1] }
 /** The sill of a recess: the stone one sees at its foot. */
@@ -52,7 +54,7 @@ const bent = (c, r, way) => new Face(c, (a, b, d) => { const [x, z] = pol(r - wa
 
 /* ------------------------------------------------------------------ one bay: a niche of its own kind behind each work, and what stands above it */
 const TOP = 7.15
-function bay(f, x, w, k, { tall = 5.75, slab = 1.15 } = {}) {
+function bay(f, x, w, k, { tall = 5.75, slab = 1.15, grows = -1 /* which plant stands in its field; -1: none, a work stands before it */ } = {}) {
   const kind = k % 3, deep = 0.3, hw = Math.min(1.42, w / 2 - 0.5), y0 = 0.34, q = [x - hw, y0, x + hw, y0 + tall], a = x - w / 2, b = x + w / 2, high = [x - hw - 0.1, TOP + 0.42, x + hw + 0.1, 9.0]
   const m = 0.284, t = Math.max(0.042, Math.min(0.0735, w / 2 - hw - 0.175 - m)), over_ = [x - hw + 0.06, y0 + tall + 0.5, x + hw - 0.06, y0 + tall + 0.82] // how far off the chain runs and how broad it is, and the flowers over the bay
   f.slabs(a, 0, b, 9.3, { holes: [q, high, over_, [q[0] - m - t, y0 + 0.02, q[0] - m, q[3] + m + t], [q[2] + m, y0 + 0.02, q[2] + m + t, q[3] + m + t], [q[0] - m, q[3] + m, q[2] + m, q[3] + m + t]], seed: k * 7, w: slab }); f.sweep([[a, 0], [b, 0]], PLINTH)
@@ -64,11 +66,11 @@ function bay(f, x, w, k, { tall = 5.75, slab = 1.15 } = {}) {
   // a border of flowers in coloured stone up either side of the field and across it over the irises; between them it stays quiet, for a work stands before it
   if (kind !== 2) { const o = { d: -deep, step: 0.9 }; border(f, [[up[0] + 0.1695, y0 - 0.01], [up[0] + 0.1695, q[3] + 0.01]], 'flowers', { ...o, shift: k * 0.18 }); border(f, [[up[1], y0 - 0.01], [up[1], q[3] + 0.01]], 'flowers', { ...o, shift: k * 0.18 + 0.36 }); border(f, [[up[0] + 0.1695, rail], [up[1] - 0.1695, rail]], 'posies', { ...o, step: Math.min(slab, 0.9), shift: k * 0.12 }) }
   // the frame round it, flowers running up one side and down the other
-  f.sweep([[q[0] - 0.02, y0], [q[0] - 0.02, q[3] + 0.02], [q[2] + 0.02, q[3] + 0.02], [q[2] + 0.02, y0]], FRAME, { cut: { band: ['arabesque', 'leaves', 'arabesque'][kind], ...FRAMED, shift: k * 0.7 }, step: Math.min(0.9, slab / 1.5) })
+  f.sweep([[q[0] - 0.02, y0], [q[0] - 0.02, q[3] + 0.02], [q[2] + 0.02, q[3] + 0.02], [q[2] + 0.02, y0]], FRAME, { cut: { band: ['arabesque', 'foliage', 'arabesque'][kind], ...FRAMED, shift: k * 0.7 }, step: Math.min(0.9, slab / 1.5) })
   const g = new Face(f.c, (p, r, d) => f.S(p, r, d - deep), { mat: marble, step: 1.1 })
   if (kind === 2) { // a screen in the upper part, on a sill over three flowers
     const s = y0 + 2.45, n = 3, W = (2 * hw - 0.2) / n; for (let i = 0; i < n; i++) iris(g, q[0] + 0.1 + W * (i + 0.5), y0 + 0.2, Math.min(0.86, W - 0.14), k + i); g.sweep([[q[0], s], [q[2], s]], worn([[-0.1, -0.012], [-0.07, 0.05], [0, 0.09], [0.05, 0.09], [0.08, -0.012]], 0.01)); const arch2 = foiled({ x, w: 2 * hw - 0.22, y0: s + 0.12, spring: q[3] - 1.35, rise: 1.2, foils: 7, deep: 0.08, fine: 5 }); g.spandrel(arch2, q[0], q[2], q[3], { d: 0.12, spray: [hw, 1.6 * (hw / 1.42)] }); for (const e of SIDES) g.field(e < 0 ? q[0] : x + hw - 0.11, s + 0.05, e < 0 ? x - hw + 0.11 : q[2], s + 0.12, { d: 0.12 }); g.sweep(arch2, worn([[0, -0.0], [0, 0.11], [0.018, 0.15], [0.05, 0.15], [0.07, 0.115]], 0.008)); g.lattice(q[0] + 0.1, s + 0.08, q[2] - 0.1, q[3] - 0.08, { d: 0.055, thick: 0.05, pitch: 0.36, bar: 0.05, khatam: k % 2 === 0, inside: under(arch2, 0.3) })
-  } else for (const s of SIDES) iris(g, x + s * (hw - 0.6), y0 + 0.14, 0.62, k + (s > 0 ? 1 : 0))
+  } else { for (const s of SIDES) iris(g, x + s * (hw - 0.6), y0 + 0.14, 0.62, k + (s > 0 ? 1 : 0)); if (grows >= 0) plant(g, x, rail + 0.26, Math.min(1.05, 2 * hw - 1.3), grows) }
   over(f, a, b, high, k, slab)
   border(f, [[over_[0], over_[1]], [over_[2], over_[1]]], 'flowers', { step: slab * 0.67, wide: 0.32, shift: k * 0.34 })
   // a chain of lozenges and small flowers let in round the bay, as the inlayers of Agra draw it
@@ -96,7 +98,7 @@ const sidesOf = (d, own, [mx, mz], r) => { const [p, q] = own === 'a' ? [d.p, d.
 const LOTUS = P.LAYOUT.doors.find((d) => d.b === 'marble' && d.a === 'lotus'), MOON = P.LAYOUT.doors.find((d) => d.a === 'dome' && d.b === 'moon')
 
 /** The bare stretches between bays, closed with slabs; the crown of the whole wall, carved, with a thread of gold. */
-function crown(f, a0, a1, y = G.h - 0.72) { f.sweep([[a0, y], [a1, y]], CROWN, { cut: { band: 'iris', ...CROWNED }, step: 1.1 }); f.sweep([[a0, y + 0.415], [a1, y + 0.415]], worn([[-0.006, 0.02], [-0.004, 0.036], [0.006, 0.036], [0.008, 0.03]], 0.002), { mat: gold, step: 1.1 }); f.field(a0, y + 0.7, a1, G.h + 0.12, { step: 1.1 }) }
+function crown(f, a0, a1, y = G.h - 0.72) { f.sweep([[a0, y], [a1, y]], CROWN, { cut: { band: 'irises', ...CROWNED }, step: 1.1 }); f.sweep([[a0, y + 0.415], [a1, y + 0.415]], worn([[-0.006, 0.02], [-0.004, 0.036], [0.006, 0.036], [0.008, 0.03]], 0.002), { mat: gold, step: 1.1 }); f.field(a0, y + 0.7, a1, G.h + 0.12, { step: 1.1 }) }
 
 function outer(c) {
   const f = bent(c, G.r1, 1), x = (az) => along(G.r1, az), way = sidesOf(LOTUS, 'b', [CX, CZ], G.r1).map(([X, Z]) => ((Math.atan2(X - CX, CZ - Z) / RAD) + 360) % 360).sort((p, q) => p - q), m = (way[0] + way[1]) / 2, first = [250, m - 2.1, m + 2.1], at = [...first, ...Array.from({ length: 11 }, (_, k) => 262.4 + k * 3.6), G.a1]; at.slice(1).forEach((az, k) => { const p = x(at[k]) - (k ? 0 : 0.02), q = x(az) + (k === at.length - 2 ? 0.02 : 0), w = q - p; if (k === 1) doorBay(f, p, q, x(way[0]), x(way[1]), LOTUS.h, k); else if (w > 3) bay(f, (p + q) / 2, w, k); else plain(f, p, q, k); if (k) column(f, p, 0.02, TOP + 0.03) }); crown(f, x(G.a0) - 0.02, x(G.a1) + 0.02)
@@ -126,7 +128,7 @@ const across = (c, az, way) => { const u = [Math.sin(az * RAD), -Math.cos(az * R
 /** Where a side of a doorway in the plan crosses the end at an azimuth: how far out. */
 const crossing = (d, az, side) => { const l = Math.hypot(d.q[0] - d.p[0], d.q[1] - d.p[1]), t = [(d.q[0] - d.p[0]) / l, (d.q[1] - d.p[1]) / l], o = [d.p[0] - t[1] * side * d.w / 2 - CX, d.p[1] + t[0] * side * d.w / 2 - CZ], u = [Math.sin(az * RAD), -Math.cos(az * RAD)], k = t[0] * u[1] - t[1] * u[0]; return { r: (t[0] * o[1] - t[1] * o[0]) / k, o: [o[0] + CX, o[1] + CZ], t } }
 const vaultAt = (r) => G.h + RISE * Math.sin((Math.PI * Math.min(1, Math.max(0, (r - G.r0) / WIDE)))) ** 0.8
-function lunette(f, k) { const n = 30; f.c.patch((u, v) => { const r = G.r0 - 0.02 + (WIDE + 0.04) * u; return f.S(r, 9.28 + (vaultAt(r) + 0.05 - 9.28) * v, 0) }, n, 2, marble, { normal: () => f.faces([MID, 5, 0], [0, 0, 1]) }); f.sweep([[G.r0, 9.28], [G.r1, 9.28]], CROWN.map(([a, d, ...n]) => [a * 0.72, d * 0.8, ...n]), { cut: { band: 'iris', from: 0.115 * 0.72, to: 0.405 * 0.72 } }); f.field(MID - 0.6, 10.05, MID + 0.6, 11.25, { d: 0.005, step: 0.1, cut: { sheet: 6, deep: 1 } }); void k }
+function lunette(f, k) { const n = 30; f.c.patch((u, v) => { const r = G.r0 - 0.02 + (WIDE + 0.04) * u; return f.S(r, 9.28 + (vaultAt(r) + 0.05 - 9.28) * v, 0) }, n, 2, marble, { normal: () => f.faces([MID, 5, 0], [0, 0, 1]) }); f.sweep([[G.r0, 9.28], [G.r1, 9.28]], CROWN.map(([a, d, ...n]) => [a * 0.72, d * 0.8, ...n]), { cut: { band: 'irises', from: 0.115 * 0.72, to: 0.405 * 0.72 } }); f.field(MID - 0.6, 10.05, MID + 0.6, 11.25, { d: 0.005, step: 0.1, cut: { sheet: 6, deep: 1 } }); void k }
 function ends(c) {
   { const f = across(c, G.a0, 1), d = P.LAYOUT.doors.find((e) => e.a === 'bazaar' && e.b === 'marble'), rs = SIDES.map((s) => crossing(d, G.a0, s).r).sort((a, b) => a - b), h = d.h, e = [G.r0 - 0.02, rs[0] - 0.62, rs[1] + 0.62, G.r1 + 0.02]
     f.slabs(e[1], 0, e[2], 9.3, { holes: [[rs[0], 0, rs[1], h]], seed: 5 }); f.sweep([[rs[0], 0], [rs[0], h], [rs[1], h], [rs[1], 0]], worn([[0, -0.022], [0, 0.03], [0.02, 0.06], [0.05, 0.06], [0.065, 0.02], [0.3, 0.02], [0.32, 0.07], [0.38, 0.09], [0.43, 0.09], [0.46, -0.012]], 0.01), { cut: { band: 'arabesque', from: 0.07, to: 0.295 }, step: 0.8 }); for (let i = -1; i <= 1; i++) iris(f, (rs[0] + rs[1]) / 2 + i * 1.2, h + 0.72, 0.72, i + 1); f.sweep([[e[1], TOP], [e[2], TOP]], LEDGE)
@@ -149,10 +151,10 @@ function vault(c) {
   const az = [...new Set([...Array.from({ length: 81 }, (_, i) => G.a0 + ((G.a1 - G.a0) * i) / 80), ...SLOT])].sort((p, q) => p - q), bs = [...Array.from({ length: 9 }, (_, i) => (lo * i) / 8), ...Array.from({ length: 4 }, (_, i) => lo + ((hi - lo) * (i + 1)) / 4), ...Array.from({ length: 8 }, (_, i) => hi + ((WIDE - hi) * (i + 1)) / 8)]
   c.patch((_, __, i, j) => S(az[i], bs[j], 0), az.length - 1, bs.length - 1, marble, { normal: (i, j) => f.faces([az[i] / k, bs[j], 0], [0, 0, 1]), skip: (i, j) => open((az[i] + az[i + 1]) / 2) && bs[j] >= lo - 1e-6 && bs[j + 1] <= hi + 1e-6 })
   const BAND_ = worn([[-0.26, -0.02], [-0.25, 0.05], [-0.17, 0.09], [-0.14, 0.06], [0.14, 0.06], [0.17, 0.09], [0.25, 0.05], [0.26, -0.02]], 0.012), EDGE = worn([[0, -0.03], [0, 0.07], [0.04, 0.1], [0.1, 0.1], [0.13, 0.05], [0.3, 0.05], [0.33, 0.08], [0.38, 0.06], [0.4, -0.02]], 0.012)
-  for (let i = 0; i <= n; i++) { const a = G.a0 + 0.24 + ((G.a1 - G.a0 - 0.48) * i) / n, cut = { band: i % 2 ? 'arabesque' : 'leaves', from: -0.135, to: 0.135, shift: i * 0.4 }; const parts = open(a) || open(a - 0.3) || open(a + 0.3) ? [[0.02, lo - 0.36], [hi + 0.36, WIDE - 0.02]] : [[0.02, WIDE - 0.02]]; for (const [p, q] of parts) f.sweep(Array.from({ length: 9 }, (_, j) => [A(a), p + ((q - p) * j) / 8]), BAND_, { step: 9, cut })
+  for (let i = 0; i <= n; i++) { const a = G.a0 + 0.24 + ((G.a1 - G.a0 - 0.48) * i) / n, cut = { band: i % 2 ? 'arabesque' : 'foliage', from: -0.135, to: 0.135, shift: i * 0.4 }; const parts = open(a) || open(a - 0.3) || open(a + 0.3) ? [[0.02, lo - 0.36], [hi + 0.36, WIDE - 0.02]] : [[0.02, WIDE - 0.02]]; for (const [p, q] of parts) f.sweep(Array.from({ length: 9 }, (_, j) => [A(a), p + ((q - p) * j) / 8]), BAND_, { step: 9, cut })
     if (i === n) break; const m = G.a0 + 0.24 + ((G.a1 - G.a0 - 0.48) * (i + 0.5)) / n; const beds = open(m) ? [[0.55, lo - 0.6], [hi + 0.6, WIDE - 0.55]] : [[0.55, 4.6], [5.2, 7.8], [WIDE - 4.6, WIDE - 0.55]]
     for (const [p, q] of beds) { const w = 0.86; f.sweep(box(A(m) - w, p, A(m) + w, q).reverse(), worn([[0, -0.012], [0, 0.03], [0.03, 0.05], [0.07, 0.05], [0.1, -0.012]], 0.01), { closed: true, step: 0.8 }); const y = (p + q) / 2, g = 0.62; f.field(A(m) - g, y - g, A(m) + g, y + g, { d: 0.012, step: 0.13, cut: { sheet: 6, deep: 1 } }) } }
-  const ring = [[A(SLOT[0]), lo], [A(SLOT[1]), lo], [A(SLOT[1]), hi], [A(SLOT[0]), hi]]; f.sweep(ring.slice().reverse(), EDGE, { closed: true, cut: { band: 'iris', from: 0.135, to: 0.295 }, step: 0.9 })
+  const ring = [[A(SLOT[0]), lo], [A(SLOT[1]), lo], [A(SLOT[1]), hi], [A(SLOT[0]), hi]]; f.sweep(ring.slice().reverse(), EDGE, { closed: true, cut: { band: 'irises', from: 0.135, to: 0.295 }, step: 0.9 })
   // up through the rock to the day, six cusped beams of marble across it
   const edge = az.filter((a) => a >= SLOT[0] && a <= SLOT[1]) /* bent where the vault is */, pts = [...edge.map((a) => pol(MID - G.slot, a)), ...edge.toReversed().map((a) => pol(MID + G.slot, a))]; shaft(c, pts, (x, z) => vaultAt(Math.hypot(x - CX, z - CZ)) - 0.02, H, marble, { step: 1.4 }); kerb(c, pts, H)
   for (let i = 1; i < 7; i++) { const a = SLOT[0] + ((SLOT[1] - SLOT[0]) * i) / 7, g = across(c, a, 1), t = 0.17, y = vaultAt(MID) + 0.35, arch = [...Array(17)].map((_, j) => { const u = j / 16; return [MID - G.slot - 0.02 + (2 * G.slot + 0.04) * u, y + 0.42 * Math.sin(Math.PI * u) ** 0.7 - 0.06 * Math.abs(Math.sin(Math.PI * u * 5))] }); for (const s of SIDES) c.patch((_, v, j) => g.S(arch[j][0], arch[j][1] + (y + 0.75 - arch[j][1]) * v, s * t), 16, 1, marble, { normal: () => g.faces([MID, y, 0], [0, 0, s]) }); c.patch((_, v, j) => g.S(arch[j][0], arch[j][1], t - 2 * t * v), 16, 1, marble, { normal: () => [0, -1, 0] }); c.patch((u, v) => g.S(MID - G.slot + 2 * G.slot * u, y + 0.75, t - 2 * t * v), 1, 1, marble, { normal: () => [0, 1, 0] }) }
@@ -170,12 +172,14 @@ function rotunda(c) {
   const f = new Face(c, (a, b, d) => { const t = a / R; return [D[0] + (R - d) * Math.sin(t), b, D[1] + (R - d) * Math.cos(t)] }, { mat: marble, step: 0.6 }), t = GATE.hit.map(turnOf), g0 = t[0], g1 = t[0] + wrap(t[1] - t[0]), [lo, hi] = g0 < g1 ? [g0, g1] : [g1, g0], from = hi * R, to = (lo + 2 * Math.PI) * R, wide = 4.3
   // as many bays as fit on either side of the way out to the court of the moon
   const door = sidesOf(MOON, 'a', D, R).map((p) => { let a = turnOf(p); while (a < hi) a += 2 * Math.PI; return a * R }).sort((p, q) => p - q), m = (door[0] + door[1]) / 2, at = [from]; for (const [p, q] of [[from, m - wide / 2], [m + wide / 2, to]]) { const n = Math.max(1, Math.round((q - p) / 3.75)); if (p !== from) at.push(p); for (let i = 1; i <= n; i++) at.push(p + ((q - p) * i) / n) }
-  at.slice(1).forEach((b, k) => { const a = at[k]; if (a < m && b > m) doorBay(f, a, b, door[0], door[1], MOON.h, k, 0.6); else roundBay(f, (a + b) / 2, b - a, k); if (k) column(f, a, 0.02, TOP + 0.03, 0.2) })
+  const plants = { n: 0 }; at.slice(1).forEach((b, k) => { const a = at[k]; if (a < m && b > m) doorBay(f, a, b, door[0], door[1], MOON.h, k, 0.6); else roundBay(f, (a + b) / 2, b - a, k, plants); if (k) column(f, a, 0.02, TOP + 0.03, 0.2) })
   f.slabs(lo * R, gate.h, hi * R, 9.3, { seed: 40, w: 0.6 }); f.sweep(arcs(from - (hi - lo) * R, from, gate, 14), worn([[0, -0.012], [0, 0.03], [0.02, 0.06], [0.05, 0.06], [0.065, 0.02], [0.24, 0.02], [0.255, 0.05], [0.28, -0.012]], 0.01), { cut: { band: 'arabesque', from: 0.07, to: 0.235 }, step: 0.6 })
   crown(f, from, from + 2 * Math.PI * R)
 }
 const arcs = (a, b, g) => [[a, 0], [a, g.h], [b, g.h], [b, 0]]
-function roundBay(f, x, w, k) { bay(f, x, w, k % 2 ? (k % 4 === 1 ? 2 : 0) : 1, { slab: 0.6 }) }
+function roundBay(f, x, w, k, plants) {
+  const kind = k % 2 ? (k % 4 === 1 ? 2 : 0) : 1, p = f.S(x, 0, 1.1), behind = P.SLOTS.some((s) => s.zone === 'marble' && Math.hypot(s.x - p[0], s.z - p[2]) < 1.25); bay(f, x, w, kind, { slab: 0.6, grows: kind === 2 || behind ? -1 : plants.n++ })
+}
 
 /** The dome stands clear of the line the plan asks for; six rows of leaves hang in from it, their points free, each row over the next one down. */
 function dome(c) {

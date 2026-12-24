@@ -20,7 +20,7 @@ export function coffer(c, q, y, { kind = 0, step = 0.13, mat = sandstone, r = nu
   let at = y; for (const [i, p] of rings.entries()) {
     const up = at + step * (i ? 1 : 1.35); let s = 0; for (const [k, a] of p.entries()) {
       const b = p[(k + 1) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]), b[0] - a[0]], [e, g] = n[0] * (m[0] - a[0]) + n[1] * (m[1] - a[1]) > 0 ? [a, b] : [b, a], from = s; s += l
-      if (i) c.quad([e[0], at, e[1]], [g[0], at, g[1]], [g[0], up, g[1]], [e[0], up, e[1]], mat); else c.patch((u, v) => { const o = mix(e, g, u); return [o[0], at + (up - at) * v, o[1]] }, 1, 1, mat, { orn: (u, v) => B.orn(from + (u ? l : 0), v ? up - at - 0.02 : 0.02) })
+      if (i) c.quad([e[0], at, e[1]], [g[0], at, g[1]], [g[0], up, g[1]], [e[0], up, e[1]], mat); else c.patch((u, v) => { const o = mix(e, g, u); return [o[0], at + (up - at) * v, o[1]] }, 1, 1, mat, { orn: (u, v) => B.orn(from + (u ? l : 0), v ? up - at - 0.02 : 0.02, 1) })
     }
     floor(c, p, rings[i + 1] ? [rings[i + 1]] : [], up, mat, -1); at = up
   }

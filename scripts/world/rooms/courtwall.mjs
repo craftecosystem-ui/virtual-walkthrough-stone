@@ -13,7 +13,7 @@ import { boulder } from './rim.mjs'
 import { floor } from '../kit/floors.mjs'
 import { lotus, pillar } from '../kit/pillars.mjs'
 import { round, run, Way, worn } from '../kit/lines.mjs'
-import { SEATED, STANDING_ONES, STORIES, figure, vine } from '../kit/scans.mjs'
+import { SEATED, STANDING_ONES, STORIES, figure, heightOf, vine } from '../kit/scans.mjs'
 import { ashlar, paving, sandstone } from '../kit/stone.mjs'
 import { hash } from '../kit/vec.mjs'
 
@@ -45,8 +45,31 @@ const stretches = (y0, y1) => { const cut = []; for (const g of ring.legs) { con
 export function walls(c, H) {
   const around = (y0, y1, line, o = {}) => { for (const [a, b] of stretches(y0, y1)) run(c, ring, line, { from: a, to: b, ...o }) }
   const S = RISE
-  /* ---- foot: a plinth, a round, a band of blocks, a lip */
-  around(0, 1, finer(worn([[0, -0.03], [0.15, -0.03], [0.15, 0.2], [0.11, 0.24], ...round(0.06, 0.34, 0.09, -80, 80, 4), [0.04, 0.45], [0.07, 0.47], [0.07, 0.86], [0.13, 0.89], [0.13, 0.97], [0, 1.02]], 0.02, 2), 0.48, 0.85, 0.06), { step: 0.2, rough: 0.012, band: { name: 'blocks', y0: 0.48, y1: 0.85 }, thin: 0.008 })
+  /* ---- foot: a plinth; elephants; over them horses led by grooms, bulls and lions between; a narrow row of geese; a lip. On either side of the court they walk towards the tower's bridge */
+  const plain = (pts) => worn(pts, 0.008, 2), rows = [[[0, -0.03], [0.17, -0.03], [0.17, 0.115], [0.12, 0.135], [0.12, 0.15], [0.05, 0.155]], [[0.05, 0.495], [0.105, 0.5], [0.105, 0.522], [0.045, 0.53]], [[0.045, 0.79], [0.09, 0.795], [0.09, 0.812], [0.05, 0.82]], [[0.05, 0.945], [0.13, 0.955], [0.13, 0.995], [0, 1.02]]], BACK = -0.05
+  const TUSKERS = [...Array(12).keys()].map((k) => `tusker-${k}`), OLD = [0, 1, 2, 3].map((k) => `angkor-${k}`), RIDERS = [...Array(12).keys()].map((k) => `rider-${k}`), WILD = [0, 1, 2, 3].flatMap((k) => [`bull-${k}`, `lion-${k}`]), wide = (n, tall) => { const { w, h } = heightOf(n); return (w * tall) / h }
+  /** Who walks along `long` metres: of many orders drawn by lot the one that leaves the least bare stone. Nobody comes again before `rest` others have passed; every third or fourth is one of `odd`. */
+  const train = (long, tall, most, odd, rest, seed, last) => {
+    let best = null; for (let go = 0; go < 60 && !(best && best.left < 0.012); go++) {
+      const who = [], seen = [...last]; let left = long, k = Math.floor(hash(seed * 3.1 + go) * 4), n = 0
+      while (n++ < 60) { const from = (k++ % (hash(seed + go * 7 + n) < 0.5 ? 4 : 3) === 2 ? odd : most).filter((q) => !seen.slice(-rest).includes(q) && wide(q, tall) <= left); if (!from.length) break; const q = from[Math.floor(hash(seed * 1.7 + go * 13.3 + n * 5.9) * from.length)]; who.push(q); seen.push(q); left -= wide(q, tall) }
+      if (!best || left < best.left) best = { who, left }
+    }
+    return best
+  }
+  const EL = [0.155, 0.495], HO = [0.53, 0.79], GE = [0.82, 0.945], level = (d, [y0, y1], n) => Array.from({ length: n + 1 }, (_, j) => [d, y0 + ((y1 - y0) * j) / n, 1, 0]), seen = { a: [], b: [] }
+  for (const [A, B] of stretches(0, 1)) for (const [n, g] of ring.legs.entries()) {
+    const a = Math.max(A, g.s), b = Math.min(B, g.s + g.l); if (b - a < 0.002) continue; const ends = [a === A, b === B], mirror = g.s > ring.legs[14].s && g.s < ring.legs[31].s - 1
+    for (const [j, l] of rows.entries()) run(c, ring, plain(l), { from: a, to: b, step: 1.2, rough: j ? 0.004 : 0.01, seed: 1 + j, ends, back: BACK })
+    for (const [y, d, most, odd, rest, last, thin] of [[EL, 0.05, TUSKERS, OLD, 6, 'a', 0.007], [HO, 0.045, RIDERS, WILD, 7, 'b', 0.006]]) {
+      const { who, left } = train(b - a, y[1] - y[0], most, odd, rest, n * 7.7 + a, seen[last]), line = level(d, y, Math.round((y[1] - y[0]) / 0.028)), bare = level(d, y, 1); let s = a + left / 2; seen[last].push(...who)
+      if (!who.length) { run(c, ring, bare, { from: a, to: b, ends, back: BACK }); continue }
+      if (left > 0.004) { run(c, ring, bare, { from: a, to: s, ends: [ends[0], false], back: BACK }); run(c, ring, bare, { from: b - left / 2, to: b, ends: [false, ends[1]], back: BACK }) }
+      for (const [i, name] of who.entries()) { const e = i === who.length - 1 && left <= 0.004 ? b : s + wide(name, y[1] - y[0]), first = i === 0 && left <= 0.004 ? a : s; run(c, ring, line, { from: first, to: e, step: 0.035, thin, ends: [i === 0 && left <= 0.004 && ends[0], i === who.length - 1 && left <= 0.004 && ends[1]], back: BACK, band: { name, y0: y[0] - 1e-6, y1: y[1] + 1e-6, at: -s, mirror } }); s = e }
+    }
+    // a goose every sixteen centimetres, whole birds from corner to corner
+    const bird = wide('geese-a', GE[1] - GE[0]) / 10, many = Math.max(1, Math.round((b - a) / bird)), step = (b - a) / many; for (let k = 0; k < many;) { const from = k ? 0 : Math.floor(hash(n * 2.9 + a) * 7), m = Math.min(many - k, 10 - from), s = a + k * step; run(c, ring, level(0.05, GE, 1), { from: s, to: k + m === many ? b : s + m * step, ends: [k === 0 && ends[0], k + m === many && ends[1]], back: BACK, band: { name: hash(n * 5.3 + k) < 0.5 ? 'geese-a' : 'geese-b', y0: GE[0] - 1e-6, y1: GE[1] + 1e-6, at: from * step - s, mirror, raise: 0, long: 10 * step } }); k += m }
+  }
   around(4.86, 5.5, worn([[0, 4.86], [0.07, 4.9], [0.07, 4.95], [0.03, 4.97], [0.03, 5.33], [0.09, 5.36], [0.09, 5.43], [0, 5.48]], 0.014, 1), { step: 1.6, rough: 0.008, band: { name: 'scroll-c', y0: 4.975, y1: 5.325, raise: 0 } })
   /* ---- the first eave: a row of sitting figures, a rolled eave with its windows, a creeper under the walk's floor */
   around(S.first, S.open, finer(finer(worn([[0, S.first], [0.1, S.first + 0.02], [0.1, S.first + 0.36], [0.16, S.first + 0.38], [0.3, S.first + 0.36], [0.62, S.first + 0.3, 0.012], [0.64, S.first + 0.36, 0.012], [0.56, S.first + 0.62], [0.36, S.first + 0.84], [0.2, S.first + 0.9], [0.2, S.first + 0.96], [0.12, S.first + 0.98], [0.12, S.first + 1.24], [0.2, S.first + 1.27], [0.2, S.open], [0, S.open + 0.02]], 0.018, 1), S.first + 0.04, S.first + 0.34, 0.075), S.first + 0.4, S.first + 0.86, 0.12), { step: 0.22, rough: 0.01, band: [{ name: 'ganas', y0: S.first + 0.04, y1: S.first + 0.34 }, { name: 'cornice', y0: S.first + 0.38, y1: S.first + 0.88 }, { name: 'scroll-a', y0: S.first + 0.99, y1: S.first + 1.23, raise: 0 }], thin: 0.01 })
@@ -111,13 +134,15 @@ function crown(c, H) {
   const back = (s, b, lip) => 0.05 + b * 0.075 + 0.42 * soft(s, 64, b * 31) + 0.34 * step(s, 150, b * 17 + 3) + 0.16 * step(s, 330, b * 23 + 5) + lip
   const inner = (f, i, d) => { const o = faces[wrap(f.k + (i ? 1 : -1), N)], p = f.xz(i ? f.l : 0), det = f.F[0] * o.F[1] - f.F[1] * o.F[0]; return [p[0] + (d * (o.F[1] - f.F[1])) / det, p[1] + (d * (f.F[0] - o.F[0])) / det] } // on the edge between two faces both stand back alike
   for (const f of faces) {
-    const m = rows.length + 2, at = (i, j) => {
+    const m = rows.length + 2, lies = (i, j) => {
       const s = (f.k + i / NQ) * L, q = (i / NQ) * f.l, end = i === 0 || i === NQ, foot = f.at(q, 0, 0), top = H(foot[0], foot[2]), y0 = S.rock - 0.12
       if (j === m) return [foot[0], top, foot[2]]
       const brow = j >= rows.length, [h, b, lip] = brow ? [all, beds.length, 0] : rows[j], cap = 0.12 + 0.55 * soft(s, 90, 71) + 0.3 * step(s, 210, 73), d = brow ? cap - (j === m - 1 ? 0.1 : 0) : j === 0 ? 0.08 : -back(s, b, lip)
       const y = brow ? top - (j === m - 1 ? 0.06 + 0.1 * soft(s, 170, 77) : 0.42 + 0.5 * soft(s, 120, 79)) : y0 + (h / all) * (top - 0.95 - y0) + (j ? 0.3 * (soft(s, 48, b * 13 + 1) - 0.5) * Math.sin((h / all) * Math.PI) : 0)
       const [x, z] = end ? inner(f, i, d) : f.xz(q, d); return [x, y, z]
     }
+    // no bed dips under the edge of the one below it, or the rock would fold over there and show its back
+    const cols = [...Array(NQ + 1)].map((_, i) => { const col = [...Array(m + 1)].map((_, j) => lies(i, j)); for (let j = 1; j < m; j++) col[j][1] = Math.min(col[m][1] - 0.012 * (m - j), Math.max(col[j][1], col[j - 1][1] + 0.012)); return col }), at = (i, j) => cols[i][j]
     c.patch((_, __, i, j) => at(i, j), NQ, m, ashlar, { orn: (i, j) => [((f.k + i / NQ) * L) / 6.4, 0.003 + 0.994 * Math.min(1, Math.max(0, (at(i, j)[1] - S.rock + 0.12) / Math.max(6.4, at(i, 0)[1] * 0 + H(...f.xz((i / NQ) * f.l)) - S.rock + 0.2))), 15, 1] })
     for (let i = 0; i < 4; i++) { const q = f.l * (0.08 + 0.84 * hash(f.k * 9 + i * 3)), e = -0.15 - 1.5 * hash(f.k * 5 + i * 7) ** 2, [x, z] = f.xz(q, e), t = 0.22 + 0.55 * hash(f.k * 3 + i * 11) ** 2; boulder(c, x, H(x, z) + t * 0.1, z, [t * 1.5, t * 0.7, t], f.k * 7 + i, ashlar, i, 9) }
   }

@@ -7,7 +7,7 @@ import { flag, floor } from '../kit/floors.mjs'
 import { meets } from '../kit/ringed.mjs'
 import { figure, heightOf, STANDING_ONES, vine } from '../kit/scans.mjs'
 import { skinAt } from '../kit/skin.mjs'
-import { cliff, land, paving, sandstone } from '../kit/stone.mjs'
+import { cliff, land, limestone, paving, sandstone } from '../kit/stone.mjs'
 import { hash, noise, smooth, strata } from '../kit/vec.mjs'
 
 const H = P.mountainY, { z0, end } = P.CLEFT, DRESSED = 54.5, HIGH = 9.4, ground = (x, z) => P.MEANT.groundY(x, z)
@@ -35,45 +35,51 @@ export function carve(Z) {
       const z = za + ((zb - za) * i) / n, e = edge(z, s), top = crown(e, z), foot = near ? HIGH - 0.1 : ground(e, z) - 0.1, y = foot + (top - foot) * V[j0 + j], full = Math.min(1, (z - end) / 3) * smooth(0, 5, top - y) * smooth(0, 3, Math.abs(z - DRESSED) + (y > HIGH ? (y - HIGH) * 0.8 : 0)), low = smooth(3, 6, y - foot)
       pts.push([e + s * full * Math.max(-0.05 - 0.3 * low, Math.min(2.2, hollow(z, y, s) * (0.62 + 0.38 * low))), y, z])
     }
-    // the sheet lies along the surface as it runs, not along its height, so that nothing on it is drawn out
+    // the sheet lies along the surface as it runs, not along its height or the way, so that nothing on it is drawn out: counted from the seam the two long pieces share
+    const w = [0]; for (let i = 1; i <= n; i++) { let l = 0; for (let j = 0; j <= rows; j++) l += Math.hypot(...at(i, j).map((v, q) => v - at(i - 1, j)[q])) / (rows + 1); w.push(w[i - 1] + l) }
+    const along = za === 88 ? (i) => 88 + w[i] : (i) => zb - (w[n] - w[i])
     const t = [0]; for (let j = 1; j <= rows; j++) { let l = 0; for (let i = 0; i <= n; i++) l += Math.hypot(...at(i, j).map((v, q) => v - at(i, j - 1)[q])) / (n + 1); t.push(t[j - 1] + l) }
-    c.patch((_, __, i, j) => at(i, j), n, rows, cliff, { flip: s < 0, thin: near ? 0.02 : 0.009, orn: (i, j) => [(za + ((zb - za) * i) / n) / 6.4 + (s > 0 ? 0.43 : 0) + j0 * 0.137, 0.003 + 0.994 * (t[j] / t[rows]), 17, s] })
+    c.patch((_, __, i, j) => at(i, j), n, rows, cliff, { flip: s < 0, thin: near ? 0.02 : 0.009, orn: (i, j) => [along(i) / 6.4 + (s > 0 ? 0.43 : 0) + j0 * 0.137, 0.003 + 0.994 * (t[j] / t[rows]), 17, s] })
   }
   // ---- where the mountain climbs over the way in its edge is no clean cut: bed over bed, blocks stand out into the gap, lean, or have fallen, and none over anybody's head by less than twice their height
   for (const s of [-1, 1]) {
-    const Za = 89, Zb = 118, n = 116, m = 34, ps = [], lay = (i, j) => ps[j * (n + 1) + i]
+    const Za = 89, Zb = 118, n = 210, m = 40, ps = [], lay = (i, j) => ps[j * (n + 1) + i]
     for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) {
-      const z = Za + ((Zb - Za) * i) / n, e = edge(z, s), top = crown(e, z), low = Math.min(top - 0.5, Math.max(ground(e, z) + 3.4, top - 5.6)), end_ = smooth(Za, Za + 2.5, z) * smooth(Zb, Zb - 3, z)
+      const z = Za + ((Zb - Za) * i) / n, e = edge(z, s), top = crown(e, z), torn = 1.5 * noise(z * 0.55 + s * 5, 3, 88) + 0.9 * hash(Math.floor(z / 1.35 + 0.5 * noise(z * 0.7, s, 90)) * 3.3 + s) /* its lower edge has broken off here more, there less */, low = Math.min(top - 0.5, Math.max(ground(e, z) + 3.4 + 0.45 * torn, top - 5.6 + torn)), end_ = smooth(Za, Za + 2.5, z) * smooth(Zb, Zb - 3, z)
       if (j > m - 4) { const q = m - j, back = [1.7, 1.2, 0.6, 0.12][q], X = e + s * back; ps.push([X, skinAt(X, z) + (q ? 0.12 + end_ * (0.7 * hash(Math.floor(z / 1.7 + 0.4 * q) * 5.3 + q + s * 3) ** 2 + 0.3 * noise(z * 1.3 + s * 9, back * 2, 83)) : -0.35) - 0.75 * (1 - end_), z]); continue } // over the edge and down into the rock behind it
-      const f = j / (m - 4), y = low + (top + 0.12 - low) * f, L = y + 0.05 * z + 0.5 * noise(z * 0.16, s * 7, 84), bed = Math.floor(L / 1.15 + 0.35 * Math.sin(L * 0.8)), at = z / (1.5 + 1.3 * hash(bed * 3.7 + s)) + 5 * hash(bed * 1.9 + s * 2), cell = Math.floor(at), w = at - cell, h = hash(cell * 7.3 + bed * 3.1 + s * 11)
+      const f = j / (m - 4), y = low + (top + 0.12 - low) * f, L = y + 0.05 * z + 0.5 * noise(z * 0.16, s * 7, 84), bed = Math.floor(L / 1.15 + 0.35 * Math.sin(L * 0.8)), at = z / (1.5 + 1.3 * hash(bed * 3.7 + s)) + 5 * hash(bed * 1.9 + s * 2), cell = Math.floor(at), w = at - cell
       // a third of the blocks has gone; the others stand out as far as an arm is long, and the whole edge leans a little here and gives way there
-      const block = h < 0.34 ? -0.5 : 0.12 + 0.62 * (h - 0.34) / 0.66, worn_ = 0.12 * smooth(0.16, 0, Math.min(w, 1 - w)), lean = 0.55 * (noise(z * 0.21 + s * 4, y * 0.12, 85) - 0.42) * smooth(0, 0.6, f)
-      const under = smooth(0, 0.14, f) /* its underside goes back to where the water has eaten the wall away */, out = -2.7 * (1 - under) - 0.45 * under + under * end_ * (0.45 + block - worn_ + lean + 0.16 * (noise(z * 1.7, y * 1.9 + s * 3, 86) - 0.5) + 0.07 * (noise(z * 4.3, y * 4.7 + s, 87) - 0.5))
+      const stands = (k) => { const h = hash(k * 7.3 + bed * 3.1 + s * 11); return h < 0.34 ? -0.5 : 0.12 + (0.62 * (h - 0.34)) / 0.66 }, side = w < 0.5 ? -1 : 1, near_ = Math.min(w, 1 - w), t_ = 0.5 * smooth(0.17, 0, near_), block = stands(cell) * (1 - t_) + stands(cell + side) * t_ /* no corner is square: one block goes over into the next within a hand or two */, worn_ = 0.1 * smooth(0.1, 0, near_), lean = 0.55 * (noise(z * 0.21 + s * 4, y * 0.12, 85) - 0.42) * smooth(0, 0.6, f)
+      const under = smooth(0, 0.24, f + 0.05 * (noise(z * 2.3, s * 5, 89) - 0.5)) /* its underside goes back to where the water has eaten the wall away */, out = -2.7 * (1 - under) - 0.45 * under + under * end_ * (0.45 + block - worn_ + lean + 0.16 * (noise(z * 1.7, y * 1.9 + s * 3, 86) - 0.5) + 0.07 * (noise(z * 4.3, y * 4.7 + s, 87) - 0.5))
       ps.push([e - s * Math.min(0.85, out), y - 0.75 * (1 - end_) * f, z]) // its two ends go down into the rock
     }
     Z.terrain.patch((_, __, i, j) => lay(i, j), n, m, land, { flip: s < 0, thin: 0.012 })
   }
   // ---- the ground: sand the wind carried in, banked against the walls, and in it the old flagstones, trodden: a path of slabs close to one another, half under the sand
+  /** The ground as feet have worn it: a hollow three fingers deep along the middle, wandering a little. */
+  const trodden = (x, z) => ground(0, z) - 0.045 * Math.exp(-(((x - P.cleftX(z) - 0.35 * Math.sin(z * 0.31)) / 0.75) ** 2)) * smooth(end + 0.4, end + 3, z)
   const slabs = []
   for (let z = end + 0.5, row = 0; z < z0 - 1; row++) {
     const d = 0.55 + 0.55 * hash(row * 3.3 + 1), m = z + d / 2, half = Math.min(P.cleftHalf(m) - 0.22, 1.35 + 0.8 * (noise(m * 0.3, 2, 61) - 0.3)); for (let x = P.cleftX(m) - half + 0.16 * hash(row * 5.1), k = 0; x < P.cleftX(m) + half; k++) {
       const n = row * 23 + k, left = P.cleftX(m) + half - x, one = 0.55 + 0.75 * hash(n * 1.7 + 3), w = left - one < 0.42 ? Math.min(left, 1.45) : one, p = x + w / 2; x += w; if (w < 0.4) continue
       if (hash(n * 5.9) < 0.03 + 0.3 * smooth(half - 0.7, half, Math.abs(p - P.cleftX(m)))) continue // the path frays at its sides
-      const sunk = 0.028 + 0.03 * hash(n * 9.1), turn = 0.09 * (hash(n * 3.9) - 0.5); slabs.push([p, m, w / 2 - 0.018, d / 2 - 0.018, Math.cos(turn), Math.sin(turn), sunk, n])
-      flag(c, [p, m], w, d, n + 900, (a, b) => ground(0, Math.min(b, z0)) + 0.002, hash(n * 13.7) < 0.6 ? sandstone : paving, { sunk, turn, lean: 0.026, deep: 0.13 })
+      // they lie as deep as the sand that has come over them: hardly proud, some tipped by a root or a flood, some broken in two under a cart, their halves a finger apart
+      const sunk = 0.004 + 0.016 * hash(n * 9.1), turn = 0.09 * (hash(n * 3.9) - 0.5), tipped = hash(n * 4.3) < 0.2, broken = w > 0.75 && hash(n * 6.7) < 0.24, mat = hash(n * 13.7) < 0.82 ? sandstone : limestone
+      const lay = (q, wide, id, low) => { slabs.push([q, m, wide / 2 - 0.018, d / 2 - 0.018, Math.cos(turn), Math.sin(turn), sunk - low, n]); flag(c, [q, m], wide, d, id, (a, b) => trodden(a, Math.min(b, z0)), mat, { sunk: sunk - low, turn, lean: tipped || low ? 0.055 : 0.02, deep: 0.13, laid: true }) }
+      if (broken) { const t = w * (0.34 + 0.32 * hash(n * 8.3)); lay(p - w / 2 + t / 2 - 0.006, t - 0.012, n + 900, 0.008); lay(p + t / 2 + 0.006, w - t - 0.012, n + 5900, 0) } else lay(p, w, n + 900, 0)
     }
     z += d
   }
-  /** Sand against the slabs, which stand two fingers' breadth proud of it: banked up to their rims on the side the wind comes from and here and there over a corner, scoured low on the other. */
+  /** Sand against the slabs: banked up to their rims nearly everywhere and over many an edge and corner, scoured low only here and there on the side away from the wind. */
   const drift = (x, z) => {
     let up = 0; for (const [p, m, a, b, C, S, sunk, n] of slabs) {
       const X = x - p, Z = z - m; if (Math.abs(Z) > b + 0.6 || Math.abs(X) > a + 0.6) continue
-      const u = X * C + Z * S, v = Z * C - X * S, out = Math.max(Math.abs(u) - a, Math.abs(v) - b), lee = smooth(-0.35, 0.5, (0.8 * u) / a + (0.6 * v) / b + 1.1 * (noise(x * 1.7 + n, z * 1.7, 71) - 0.5)), over = smooth(0.58, 0.8, noise(x * 1.1 + n * 3, z * 1.1, 72)) * lee
-      up = Math.max(up, out > 0 ? (sunk + 0.006) * lee * smooth(0.42, 0, out) : over * (sunk + 0.022) * smooth(-0.3 - 0.25 * over, -0.02, out))
+      const u = X * C + Z * S, v = Z * C - X * S, out = Math.max(Math.abs(u) - a, Math.abs(v) - b), lee = smooth(-0.35, 0.5, (0.8 * u) / a + (0.6 * v) / b + 1.1 * (noise(x * 1.7 + n, z * 1.7, 71) - 0.5)), over = smooth(0.42, 0.66, noise(x * 1.1 + n * 3, z * 1.1, 72)) * (0.35 + 0.65 * lee)
+      up = Math.max(up, out > 0 ? (Math.max(0, sunk) + 0.024) * (0.55 + 0.45 * lee) * smooth(0.42, 0, out) : over * (Math.max(0, sunk) + 0.034) * smooth(-0.2 - 0.3 * over, 0, out))
     } return up
   }
-  const far = z0 + 14, bed = (x, z) => { const q = Math.min(z, z0), g = ground(0, q), d = P.cleftHalf(q) - Math.abs(x - P.cleftX(q)), calm = smooth(end + 0.4, end + 3, z) * smooth(z0 + 4, z0 - 4, z); return g + calm * (0.15 * smooth(0.42, -0.1, d) * (0.4 + noise(z * 0.5, Math.sign(x - P.cleftX(q)) * 3, 51)) + 0.02 * (noise(x * 0.9, z * 0.7, 53) - 1.1) /* in the joints */ + 0.042 * smooth(0.6, 0.84, noise(x * 0.42, z * 0.3, 63)) /* a drift that hides half a slab */ + 0.006 * Math.sin(z * 34 + x * 9 + 7 * noise(x * 0.8, z * 0.8, 55)) * smooth(0.45, 0.65, noise(x * 0.35, z * 0.35, 57)) + drift(x, z)) }
-  for (const [a, b, step] of [[far, z0, 1.4], [z0, DRESSED, 0.09], [DRESSED, end, 0.12]]) c.patch((u, v) => { const z = a - (a - b) * v, q = Math.min(z, z0), x = P.cleftX(q) + (u * 2 - 1) * (P.cleftHalf(q) + 1.5 + (z > z0 ? 8 * ((z - z0) / 14) : 0)); return [x, bed(x, z) - 0.02 * smooth(z0 + 0.5, z0 + 3, z) /* outside it goes under the mountain's own ground */, z] }, step > 1 ? 8 : 58, Math.round((a - b) / step), sandstone, { thin: 0.004 })
+  const far = z0 + 14, bed = (x, z) => { const q = Math.min(z, z0), g = trodden(x, q), d = P.cleftHalf(q) - Math.abs(x - P.cleftX(q)), calm = smooth(end + 0.4, end + 3, z) * smooth(z0 + 4, z0 - 4, z); return g + calm * (0.15 * smooth(0.42, -0.1, d) * (0.4 + noise(z * 0.5, Math.sign(x - P.cleftX(q)) * 3, 51)) + 0.02 * (noise(x * 0.9, z * 0.7, 53) - 1.1) /* in the joints */ + 0.042 * smooth(0.6, 0.84, noise(x * 0.42, z * 0.3, 63)) /* a drift that hides half a slab */ + 0.006 * Math.sin(z * 34 + x * 9 + 7 * noise(x * 0.8, z * 0.8, 55)) * smooth(0.45, 0.65, noise(x * 0.35, z * 0.35, 57)) + drift(x, z)) }
+  for (const [a, b, step] of [[far, z0, 1.4], [z0, DRESSED, 0.09], [DRESSED, end, 0.12]]) c.patch((u, v) => { const z = a - (a - b) * v, q = Math.min(z, z0), x = P.cleftX(q) + (u * 2 - 1) * (P.cleftHalf(q) + 1.5 + (z > z0 ? 8 * ((z - z0) / 14) : 0)); return [x, bed(x, z) - 0.02 * smooth(z0 + 0.5, z0 + 3, z) /* outside it goes under the mountain's own ground */, z] }, step > 1 ? 8 : 92, Math.round((a - b) / step), sandstone, { thin: 0.004 })
   // ---- the two walls the masons made of it before the door
   for (const s of [-1, 1]) {
     const A = [edge(DRESSED, s), DRESSED], B = [edge(end, s), end], f = s < 0 ? new Face(A, B) : new Face(B, A), at = (q) => (s < 0 ? f.l - q : q), way = new Way([f.xz(f.l), f.xz(0)]), y0 = ground(0, DRESSED) - 0.3

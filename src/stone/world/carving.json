@@ -53,6 +53,18 @@
    "hall"
   ]
  },
+ "angkor-elephant": {
+  "title": "Elephant : Angkor Temples",
+  "author": "Nicolasparizeau",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/elephant-angkor-temples-2f37c0c718e94a3197fe1be75f927d7e",
+  "pieces": [
+   "sheet 65"
+  ],
+  "rooms": [
+   "court"
+  ]
+ },
  "ardhanarishvara": {
   "title": "Free - 3D Scan of 6th century - Ardanareeshwara",
   "author": "Akhanda Setu",
@@ -263,6 +275,19 @@
   ],
   "rooms": [
    "frieze"
+  ]
+ },
+ "hazara-rama-wall": {
+  "title": "Hazara Rama temple wall at Hampi",
+  "author": "renderman47",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/hazara-rama-temple-wall-at-hampi-b81a410d1f52428485da4136bf21eaf1",
+  "pieces": [
+   "sheet 65",
+   "sheet 67"
+  ],
+  "rooms": [
+   "court"
   ]
  },
  "hoysala-ganesha": {

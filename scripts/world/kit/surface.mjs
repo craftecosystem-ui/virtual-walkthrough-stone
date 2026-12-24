@@ -8,7 +8,7 @@ import { inlay, sandstone } from './stone.mjs'
 import { cross, hash, len, norm } from './vec.mjs'
 
 /** The bands of sheets 20 and 24: [sheet, from, to, metres tall as cut]. */
-export const BAND = { creeper: [20, 0.005, 0.255, 0.166], leaves: [20, 0.275, 0.465, 0.128], dwarfs: [20, 0.485, 0.715, 0.154], iris: [20, 0.735, 0.855, 0.083], sprigs: [20, 0.875, 0.995, 0.083], rail: [24, 0.01, 0.48, 0.216], railing: [24, 0.52, 0.99, 0.216], petals: [7, 0, 0.21, 0.168], scroll: [7, 0.34, 0.74, 0.32], moulding: [7, 0, 1, 0.8], /* two bands by turns: from and to of the second at the end */ arabesque: [37, 0.003, 0.497, 0.164, 0.503, 0.997], /* coloured stones (inlay.py), for mat: inlay */ flowers: [32, 0, 0.4707, 0.1695], posies: [32, 0.4707, 0.796, 0.117], chain: [32, 0.796, 1, 0.0735] }
+export const BAND = { creeper: [20, 0.005, 0.255, 0.166], leaves: [20, 0.275, 0.465, 0.128], dwarfs: [20, 0.485, 0.715, 0.154], iris: [20, 0.735, 0.855, 0.083], sprigs: [20, 0.875, 0.995, 0.083], rail: [24, 0.01, 0.48, 0.216], railing: [24, 0.52, 0.99, 0.216], petals: [7, 0, 0.21, 0.168], scroll: [7, 0.34, 0.74, 0.32], moulding: [7, 0, 1, 0.8], /* two bands by turns: from and to of the second at the end */ arabesque: [37, 0.003, 0.497, 0.164, 0.503, 0.997], foliage: [41, 0.003, 0.497, 0.164], irises: [41, 0.503, 0.997, 0.164], /* coloured stones (inlay.py), for mat: inlay */ flowers: [32, 0, 0.4707, 0.1695], posies: [32, 0.4707, 0.796, 0.117], chain: [32, 0.796, 1, 0.0735] }
 
 /** A line of [across, proud] points, its corners worn round by r: [across, proud, and the way the stone faces]. A line that goes from low `across` to high faces outward. */
 export const worn = (pts, r = 0.02) => {

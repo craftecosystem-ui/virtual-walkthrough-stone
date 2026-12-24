@@ -9,6 +9,7 @@ import { bowl, lamp, lotus } from '../kit/pillars.mjs'
 import { azOf, on, rib, RoundWall, strip } from '../kit/ringed.mjs'
 import { SEATED, STANDING_ONES, vine } from '../kit/scans.mjs'
 import { ashlar, paving, sandstone } from '../kit/stone.mjs'
+import { beside } from '../kit/ways.mjs'
 import { hash } from '../kit/vec.mjs'
 
 const R = P.RING, doors = P.LAYOUT.doors.filter((d) => d.a === 'ring' || d.b === 'ring'), STAIR = 2.41176
@@ -22,7 +23,9 @@ export function carve(Z) {
   // the ways of the Nave and the White Gallery bring their floor in as far as five centimetres before the wall, in four pieces: ours ends on the same points
   const IN = R.r1 - 0.05, ground = outer.pieces.flatMap((f) => { const d = f.door, a = on(R.r1, f.a); if (!d || ![d.a, d.b].some((z) => z === 'nave' || z === 'marble')) return [a]; const b = on(R.r1, f.b), side = Math.sign(a[0] - P.C1[0]), p = (z) => [P.C1[0] + side * Math.sqrt(IN * IN - (z - P.C1[1]) ** 2), z]; return [a, ...[0, 1, 2, 3, 4].map((k) => p(a[1] + ((b[1] - a[1]) * k) / 4))] })
   floor(c, ground, [inner.corners()], 0, paving, 1, true); const fields = coffers(c, inner, R.r1, R.h); floor(c, outer.corners(), [inner.corners(), ...fields], R.h, ashlar, -1)
-  dress(c, inner, { y0: 0, y1: R.h, small: SEATED, tall: STANDING_ONES }); dress(c, outer, { y0: 0, y1: R.h, small: SEATED, tall: STANDING_ONES })
+  // at the foot of each turning stair the plan's floor and this one do not share their edge: a plate a finger under both, or daylight comes up through the gaps
+  for (const s of P.STAIRS.filter((s) => s.a === 'ring')) { const w = (1.7 / R.r0) * (180 / Math.PI); floor(c, [on(R.r0 + 0.08, s.foot - w), on(R.r0 + 0.08, s.foot + w), on(R.r0 - 1.3, s.foot + w), on(R.r0 - 1.3, s.foot - w)], [], -0.01, paving, 1) }
+  dress(c, inner, { y0: 0, y1: R.h, small: SEATED, tall: STANDING_ONES, ends: true }); dress(c, outer, { y0: 0, y1: R.h, small: SEATED, tall: STANDING_ONES, ends: true })
   ribs(c, inner, R.r1, R.h, 0.5); benches(c, 'ring'); P.lampsIn('ring').forEach((l) => (l.reach ? bowl(c, [l.wall[0], l.ledge, l.wall[1]], sandstone) : lamp(c, l)))
   for (const az of P.OPEN_POINTS) if (az % 45 === 0) { const [x, z] = on((R.r0 + R.r1) / 2, az); lotus(c, x, R.h, z, 0.95, sandstone) }
   // what the plan's own volumes still give here: the turning stairs, and the ways to rooms that do not line them yet
@@ -30,7 +33,7 @@ export function carve(Z) {
   c.sector = (x, y, z) => Math.floor(azOf([x, z]) / 45)
 }
 /** What both galleries have in common: a foot, pilasters, figures and quiet wall by turns, a frieze under the ceiling. */
-export function dress(c, W, { y0, y1, small, tall, frieze = 'scroll-a', quiet = false }) {
+export function dress(c, W, { y0, y1, small, tall, frieze = 'scroll-a', quiet = false, ends = false /* creepers beside every way out, where one passes closest, and a field over the low ways of the stairs */ }) {
   const n = W.pieces.length, t = y1
   W.around(c, worn([[0, y0 - 0.03], [0.12, y0 - 0.03], [0.12, y0 + 0.2], ...round(0.05, y0 + 0.32, 0.08, -80, 80, 3), [0.04, y0 + 0.44], [0.07, y0 + 0.47], [0.07, y0 + 0.74], [0, y0 + 0.8]], 0.016, 1), { step: 1.5, rough: 0.01, band: { name: 'blocks', y0: y0 + 0.46, y1: y0 + 0.75, raise: 0 } })
   W.around(c, worn([[0, t - 0.86], [0.1, t - 0.82], [0.1, t - 0.76], [0.06, t - 0.74], [0.06, t - 0.4], [0.16, t - 0.34], [0.26, t - 0.3], [0.26, t - 0.16], [0.2, t - 0.12], [0.2, t]], 0.016, 1), { step: 1.6, rough: 0.008, band: { name: frieze, y0: t - 0.735, y1: t - 0.405, raise: 0 } })
@@ -38,12 +41,14 @@ export function dress(c, W, { y0, y1, small, tall, frieze = 'scroll-a', quiet = 
     const k = f.i, next = W.pieces[(k + 1) % n], q = W.out ? f.l : 0 // the end at the greater azimuth
     if (!f.gap && !next.gap) pilaster(c, f, q + (W.out ? -0.02 : 0.02), y0, y1 - 0.8, 0.44, 0.17, { kind: (k >> 1) % 3, seed: k })
     else for (const [g, s] of [[f, 1], [next, -1]]) if (!g.gap && !(s > 0 ? f : next).gap) pilaster(c, g, s > 0 === W.out ? g.l - 0.3 : 0.3, y0, y1 - 0.8, 0.56, 0.3, { kind: k % 3, seed: k + s })
-    if (f.gap) { if (f.top < y1 - 0.9) continue; continue }
+    if (f.gap) { if (ends && f.top < y1 - 3 && f.l > 1.4) { const y = f.top + 0.45, h = y1 - 1.15 - y; field(c, f, f.l / 2, y, Math.min(0.9, h / 2.33), h, 22, { part: k % 2 ? [0, 0, 1, 1] : [1, 0, 0, 1] }) } continue }
     if (f.stand || f.l < 1.7 || quiet) continue
-    const m = f.l / 2 + (hash(k * 7 + (W.out ? 3 : 0)) - 0.5) * 0.12, kind = (k * 5 + (W.out ? 2 : 0)) % 4
+    const kind = (k * 5 + (W.out ? 2 : 0)) % 4, wide = hash(k * 1.31 + 0.7) >= 0.75 /* shrineNiche's broad border of creepers */, lie = [wide ? 1.02 : 0.92, 0.98, wide ? 0.95 : 0.76, 0.7][kind], ways = ends ? [[W.pieces[(k + n - 1) % n], W.out ? -1 : 1], [next, W.out ? 1 : -1]].filter(([g]) => g.gap).map(([, e]) => e) : [], M = ways.length !== 1 ? f.l / 2 : f.l / 2 - ways[0] * Math.min(Math.max(0, 1.22 + lie - f.l / 2), Math.max(0, f.l / 2 - 0.22 - lie)) // beside a way out it moves over, so that a creeper has its place at the end of the wall
+    const m = M + (ways.length ? 0 : (hash(k * 7 + (W.out ? 3 : 0)) - 0.5) * 0.12)
     if (kind === 0) shrineNiche(c, f, m, y0 + 1.25, 1.0, tall[(k * 3) % tall.length], { deep: 0.42, seed: k, head: k % 2 ? 'cusp' : 'flat', fine: 0.036, error: 0.013, gable: y1 - y0 > 6 }); else if (kind === 2) shrineNiche(c, f, m, y0 + 1.5, 0.9, small[(k * 5 + 1) % 8], { deep: 0.34, seed: k, head: k % 3 ? 'flat' : 'cusp', fine: 0.036, error: 0.012 })
-    else if (kind === 1) { field(c, f, f.l / 2, y0 + 1.15, 0.76, 1.77, 22); for (const e of [-1, 1]) { const q = f.l / 2 + e * 0.78; vine(c, f, q, y0 + 1.12, y0 + 2.95, 0.3, 0, `vine-${'abcd'[(k + e + 4) % 4]}`, sandstone, hash(k + e)); sunk(c, f, q - 0.17, y0 + 1.09, q + 0.17, y0 + 2.98, 0) } } // irises between two creepers
-    else field(c, f, f.l / 2, y0 + 1.05, 1.12, Math.min(2.4, y1 - y0 - 2.5), 27, { part: [0, 0.06, 1, 0.06 + Math.min(2.4, y1 - y0 - 2.5) / 2.56] })
+    else if (kind === 1) { field(c, f, M, y0 + 1.15, 0.76, 1.77, 22); for (const e of [-1, 1]) { const q = M + e * 0.78; vine(c, f, q, y0 + 1.12, y0 + 2.95, 0.3, 0, `vine-${'abcd'[(k + e + 4) % 4]}`, sandstone, hash(k + e)); sunk(c, f, q - 0.17, y0 + 1.09, q + 0.17, y0 + 2.98, 0) } } // irises between two creepers
+    else field(c, f, M, y0 + 1.05, 1.12, Math.min(2.4, y1 - y0 - 2.5), 27, { part: [0, 0.06, 1, 0.06 + Math.min(2.4, y1 - y0 - 2.5) / 2.56] })
+    for (const e of ways) { const [a, b] = e > 0 ? [m + lie, f.l - 0.66] : [0.66, m - lie]; if (b - a > 0.42) beside(c, f, a, b, y0 + 0.98, y1 - 1.02, k * 7 + (e > 0 ? 3 : 0), sandstone) }
   }
   W.walls(c, ashlar)
 }

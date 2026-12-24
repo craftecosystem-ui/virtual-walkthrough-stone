@@ -7,6 +7,7 @@ import { test } from 'node:test'
 // @ts-expect-error a plain script
 import { cutScans as cutFrom } from '../../scripts/world/carving.mjs'
 import { bundledPieces } from '../../src/stone/content/seed'
+import CARVED_FROM from '../../src/stone/world/carved-from.json'
 import CARVING from '../../src/stone/world/carving.json'
 import { ZONES } from '../../src/stone/world/plan'
 import SOURCES from '../../src/stone/world/sources.json'
@@ -14,7 +15,7 @@ import SOURCES from '../../src/stone/world/sources.json'
 process.env.DB_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'credits-')), 'stone.sqlite'); for (const k of ['DATABASE_URL', 'USE_REMOTE', 'S3_BUCKET', 'VERCEL']) delete process.env[k] // read when the page is first asked for
 const cutScans = cutFrom as () => string[], page = async () => (await (await import('../../app/credits/page')).default({ searchParams: Promise.resolve({}) })) as Node
 type Carved = { title: string; author: string; license: string; url?: string; pieces: string[]; rooms: string[] }
-const LIST = CARVING as Record<string, Carved>, sources = SOURCES as Record<string, { title: string; url: string; license: string }>
+const LIST = CARVING as Record<string, Carved>, sources = { ...SOURCES, ...CARVED_FROM } as Record<string, { title: string; url: string; license: string }>
 type Node = { type?: unknown; props?: Record<string, unknown> } | string | number | boolean | null | undefined | Node[]
 /** All rows of a page's lists: their words and their links. */
 function rows(n: Node, out: { words: string; links: string[] }[] = []) {

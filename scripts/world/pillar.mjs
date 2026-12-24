@@ -34,6 +34,10 @@ TILE[49] = [1.6, 0.8, 'stair.py']
 TILE[75] = [0.96, 1.6, 'climb.py']; TILE[76] = [0.8, 1.6, 'climb.py']; TILE[77] = [2.4, 2.4, 'hewn.py'] // and a face of rock in rows of the pick
 // leaves.py: the creepers in the sunk fields of the Sanctum and the lotuses in the passage that leads in, two fields on each
 TILE[72] = [1.8, 2.1, 'leaves.py']
+TILE[41] = [0.5, 0.332, 'scroll.py'] // and its leaves and irises, as fine
+TILE[65] = [1.7, 1.36, 'beasts.py']; TILE[67] = [1.8, 1.04, 'beasts.py']; TILE[66] = [1.89, 0.3, 'geese.py'] // elephants, horses with bulls and lions, geese: the procession round the foot of the Court's wall
+TILE[42] = [2.85, 2.86, 'scroll.py'] // six plants, three beside one another in each half
+// scans.py again: two sheets of the great court's floor, slabs of all sizes fitted into one another, and the walls of the Upper Walk, dressed blow by blow
 /** In place of a sheet: a slab laid by itself, and the marks of the tools (shaders.ts says what the place on it means then). */
 export const SLAB = 1000, MARKS = 1001
 /** The newest processors reckon a sine by another way, which differs in the last place; one sheet in some thousand points then differs too, and the stone raised by it is other stone. All reckon the old way. */
