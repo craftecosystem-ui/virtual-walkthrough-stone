@@ -11,18 +11,20 @@ import fs from 'node:fs'
 import path from 'node:path'
 import * as P from '../../src/stone/world/plan.ts'
 import { walks } from '../look/lead.mjs'
+import { ENTER } from '../../src/stone/engine/ahead.ts'
 import { KINDS, lists, packed, PUBLIC, sum, twice, visit } from './fetched.mjs'
 
-/** Millions of bytes. ENTER: as much as the museum of 2026 needed, which came with every work in the first rooms from near by. VISIT is accepted for the finest setting; to be drawn close about the last bake. */
-const ENTER = 117, VISIT = 388
+/** Millions of bytes. ENTER (ahead.ts): as much as the museum of 2026 needed, which came with every work in the first rooms from near by. VISIT: all rooms, for the finest setting; WORKS: the works besides, from afar and from near by. Both to be drawn close about the last bake. */
+const VISIT = 388, WORKS = 270
 
 const says = process.argv.includes('--says'), man = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'world/manifest.json'), 'utf8')), wrong = [], mb = (x) => x.toFixed(1).padStart(7), rows = []
 const bare = P.ZONES.filter((z) => !man.rooms?.[z.id] && z.id !== 'rim').map((z) => z.id); if (bare.length) wrong.push(`not lit point by point: ${bare.join(', ')}`)
-for (const kind of KINDS) { const l = lists(kind), enter = sum(l.before), whole = visit(l), stay = sum([...l.before, ...Object.values(l.first).flat(), ...Object.values(l.then).flat()]), part = (r) => sum(l.before.filter((f) => r.test(f))), late = {}
+for (const kind of KINDS) { const l = lists(kind), enter = sum(l.before), whole = visit(l), stay = sum(visit({ ...l, close: [] })), part = (r) => sum(l.before.filter((f) => r.test(f))), late = {}
   if (enter > ENTER) wrong.push(`${kind}: ${enter.toFixed(1)} MB before one may enter, over ${ENTER}`)
-  if (stay > VISIT) wrong.push(`${kind}: ${stay.toFixed(1)} MB for a whole visit, over ${VISIT}`)
+  const all = visit({ ...l, close: [] }), rooms = sum(all.filter((f) => !f.startsWith('/pieces/')))
+  for (const [n, most, of] of [[rooms, VISIT, 'all rooms'], [stay - rooms, WORKS, 'their works']]) if (n > most) wrong.push(`${kind}: ${n.toFixed(1)} MB for ${of}, over ${most}`)
   wrong.push(...twice(kind, whole, man.rooms ?? {}, (f) => packed(path.join(PUBLIC, 'world', f))).map((w) => `${kind}: ${w}`))
   for (const mbit of [20, 50]) { const w = await walks(l, mbit); late[mbit] = w[0]; if (w[0].dark > 0) wrong.push(`${kind}, ${mbit} Mbit/s: ${w[0].dark.toFixed(1)} s of waiting on the way to ${w[0].goal}, for${w[0].where}`) }
-  rows.push({ kind, enter, stay, late }); console.log(`${kind}: before entering ${mb(enter)} MB (stone ${part(/^\/world\/(?!prop-).*\.glb$/).toFixed(1)}, light ${part(/ktx2$/).toFixed(1)}, works ${part(/^\/pieces/).toFixed(1)}, pictures of stone and sky ${part(/webp$/).toFixed(1)}, plants and boulders ${part(/prop-/).toFixed(1)}); all rooms ${mb(stay)} MB; the finest copies of all works besides ${mb(sum(whole) - stay)} MB, only of those one walks up to`) }
+  rows.push({ kind, enter, stay, late }); console.log(`${kind}: before entering ${mb(enter)} MB (stone ${part(/^\/world\/(?!prop-).*\.glb$/).toFixed(1)}, light ${part(/ktx2$/).toFixed(1)}, works ${part(/^\/pieces/).toFixed(1)}, pictures of stone and sky ${part(/webp$/).toFixed(1)}, plants and boulders ${part(/prop-/).toFixed(1)}); all rooms ${mb(rooms)} MB and their works ${mb(stay - rooms)}; the finest copies of all works besides ${mb(sum(whole) - stay)} MB, only of those one walks up to`) }
 for (const { kind, late } of rows) for (const mbit of [20, 50]) console.log(`${kind}, ${mbit} Mbit/s: ${late[mbit].dark > 0 ? `longest wait ${late[mbit].dark.toFixed(1)} s, on the way to ${late[mbit].goal}, for${late[mbit].where}` : 'nobody waits at a door'}`)
 for (const w of wrong) console.error('WRONG', w); if (wrong.length && !says) process.exitCode = 1

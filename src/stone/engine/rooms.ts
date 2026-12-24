@@ -28,6 +28,8 @@ export class Rooms {
   has(id: string) { return this.rooms.every((r) => r.id !== id || r.files.every((u) => this.settled(u))) }
   /** These files, wherever they belong, are on this device. */
   here(files: string[]) { return files.every((u) => this.had.has(u)) }
+  /** What a room's step has still to come. */
+  owing(id: string) { return this.rooms.flatMap((r) => (r.id === id ? r.files : [])).filter((u) => !this.settled(u)) }
   /** What is still to come. */
   get coming() { return [...new Set(this.rooms.flatMap((r) => r.files))].filter((u) => !this.had.has(u)) }
   get left() { return new Set(this.rooms.flatMap((r) => r.files)).size - this.had.size }

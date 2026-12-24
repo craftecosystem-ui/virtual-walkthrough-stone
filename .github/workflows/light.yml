@@ -141,9 +141,9 @@ jobs:
         run: gh run download "$(cat .github/light-gather)" -D parts -p corners -p 'part-*'
       - run: |
           if [ -d parts/corners ]; then rm -f $(node -p "Object.values(require('./public/world/manifest.json').chunks).map((c) => 'public/world/' + c.file).join(' ')"); cp -R parts/corners/. public/world/; fi
-          npx tsx scripts/world/light.mjs --gather parts/part-*
+          npx tsx scripts/world/light.mjs --gather parts/part-* && npx tsx scripts/world/corners.mjs
           export NODE_OPTIONS=--max-old-space-size=11000; npx tsx scripts/world/collide.mjs && npx tsx scripts/world/sight.mjs
-          mkdir world-7 && node -e "const fs=require('fs'),w='public/world/',m=JSON.parse(fs.readFileSync(w+'manifest.json'));for(const f of new Set(['manifest.json','touch.bin','sight.bin',...Object.values(m.chunks).map(c=>c.file),...Object.values(m.rooms).flatMap(r=>r.files.map(f=>f.file))]))fs.copyFileSync(w+f,'world-7/'+f)"
+          mkdir world-7 && node -e "const fs=require('fs'),w='public/world/',m=JSON.parse(fs.readFileSync(w+'manifest.json'));for(const f of new Set(['manifest.json','touch.bin','sight.bin',...Object.values(m.chunks).flatMap(c=>[c.file,c.corners??c.file]),...Object.values(m.rooms).flatMap(r=>r.files.map(f=>f.file))]))fs.copyFileSync(w+f,'world-7/'+f)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: world-7, path: world-7, retention-days: 7 }
 
