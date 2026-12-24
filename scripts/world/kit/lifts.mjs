@@ -56,7 +56,8 @@ export function lifts(f, a0, b0, a1, b1, { at = [b0, b1], back = [0], long = 7, 
     for (let i = 1; i < stop.length; i++) { const [p, q] = [stop[i - 1], stop[i]], m = (p + q) / 2; if (q - p < 0.02) continue; const inside = free.some(([x, y, X, Y, w]) => m > x - w && m < X + w && hi > y && hi - BAND < Y + w)
       if (open(m, hi - 0.05)) continue; if (inside) { const at_ = us.filter((u) => u >= p - 1e-6 && u <= q + 1e-6); f.c.patch((_, v, i_) => f.S(at_[i_], hi - BAND + BAND * v, D(at_[i_], hi - BAND + BAND * v, r)), at_.length - 1, 1, mat, { flip }); f.c.patch((_, v, i_) => { const d0 = D(at_[i_], hi, r), d1 = D(at_[i_], hi, r + 1); return f.S(at_[i_], hi, d0 + (d1 - d0) * v) }, at_.length - 1, 1, mat, { flip }); continue }
       f.c.patch((u, v) => { const x = p + (q - p) * u, y = hi - BAND - 0.03 + 0.06 * v; return f.S(x, y, Math.max(-0.7 * away(x, hi - BAND), base(r)) - 0.006) }, Math.max(2, Math.round((q - p) / step)), 1, mat, { flip }) // a strip behind the joint: the points of the one do not lie on those of the other
-      wedged(f.c, (a, b, d) => f.S(a, b, d + Math.max(-0.7 * away(a, b), base(r))), p, q, hi, { mat, seed: seed + r, band: BAND, back: base(r) - base(r + 1) + rough + 0.06 }) }
+      // its shelf goes no further in at a corner than the lift above, or it comes out round it
+      wedged(f.c, (a, b, d) => f.S(a, b, d + Math.max(-0.7 * away(a, b), base(r))), p, q, hi, { mat, seed: seed + r, band: BAND, back: (a) => { const s = (b) => Math.max(-0.7 * away(a, hi), b); return Math.max(0.02, s(base(r)) - s(base(r + 1) - rough) + 0.03) } }) }
   }
 }
 
@@ -65,5 +66,5 @@ export function emerging(f, a, b0, b1, r, sunk, mat = sandstone) {
   const T = b1 - b0, head = [[0.74, 0.86], [0.755, 0.93], [0.775, 0.93], [0.79, 0.8], [0.82, 0.8], [0.85, 0.96], [0.885, 1.06], [0.915, 0.98], [0.93, 0.84], [0.935, 1.1], [1, 1.12]], rows = [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.29, 0.3, 0.34, 0.39, 0.44, 0.47, 0.48, 0.52, 0.56, 0.6, 0.64, 0.68, 0.72], ys = [...rows, ...head.map((q) => q[0])], n = 64, flip = handed(f.S, a, b0)
   const sq = (t) => 1 / Math.max(Math.abs(Math.cos(t)), Math.abs(Math.sin(t))), oct = (t) => { const q = ((t % (Math.PI / 4)) + Math.PI / 4) % (Math.PI / 4) - Math.PI / 8; return 0.96 / Math.cos(q) }
   const R = (t, y) => { if (y < 0.295) return Math.min(1.25, sq(t)) * (1.02 + 0.09 * broken(t * 1.6, y * T, 5, 0.42) - 0.06); if (y < 0.475) return oct(t) * (0.95 + 0.02 * broken(t * 2, y * T, 8, 0.3)); if (y <= 0.73) { const deep = 0.055 * soft(0.475, 0.62, y); return 0.88 - deep * Math.abs(Math.cos(t * 8)) ** 0.7 } const k = head.findIndex((q) => Math.abs(q[0] - y) < 1e-6), v = head[k][1]; return k > 8 ? v * Math.min(1.22, sq(t)) : k > 4 && k < 8 ? v * (1 - 0.05 * Math.abs(Math.sin(t * 8))) : v }
-  f.c.patch((u, _, i, j) => { const t = (i / n) * 2 * Math.PI, q = r * R(t, ys[j]); return f.S(a - q * Math.sin(t), b0 + ys[j] * T, -sunk - q * Math.cos(t)) }, n, ys.length - 1, mat, { flip: !flip, orn: (i, j) => [(i / n) * 0.7, Math.min(0.99, (ys[j] * T) / 3.3), ys[j] < 0.29 ? PICK : SAWN, 1] })
+  f.c.patch((u, _, i, j) => { const t = (i / n) * 2 * Math.PI, q = r * R(t, ys[j]); return f.S(a - q * Math.sin(t), b0 + ys[j] * T, -sunk - q * Math.cos(t)) }, n, ys.length - 1, mat, { flip, orn: (i, j) => [(i / n) * 0.7, Math.min(0.99, (ys[j] * T) / 3.3), ys[j] < 0.29 ? PICK : SAWN, 1] })
 }
