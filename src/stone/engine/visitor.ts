@@ -261,10 +261,11 @@ export class Visitor {
     this.marks?.update(dt)
   }
   /** While the doors are still shut, and during the film: the helper learns the floor where one will stand, so that the first click finds it ready. */
-  expect() { const [x, z, , , y] = arrival('cleft'); this.router?.at({ x, y, z }) }
+  expect() { this.router?.at(this.door) }
+  private get door() { const [x, z, , , y] = arrival('cleft'); return { x, y, z } }
   /** The body's news, on its way to the ears, the water and the page. */
   attach(b: Body) {
-    this.body = b; this.router?.stop(); this.router = new Router(b.c); this.marks ??= new FloorMarks(this.e); b.surface = (x, y, z) => { const s = surfaceAt(x, y, z); return this.wetFeet > 0 && s !== 'earth' && s !== 'grit' ? 'wet' : s }
+    this.body = b; this.router?.stop(); this.router = new Router(b.c, this.door); this.marks ??= new FloorMarks(this.e); b.surface = (x, y, z) => { const s = surfaceAt(x, y, z); return this.wetFeet > 0 && s !== 'earth' && s !== 'grit' ? 'wet' : s }
     b.tell = (m) => {
       if (m.k === 'land') { this.dipV -= Math.min(3.4, m.speed * 0.17); if (m.speed > 6) buzz('land', Math.min(3, m.speed / 8)); if (m.speed > HARD && m.depth < 0.7) { this.to.yaw = this.yaw; this.to.pitch = this.pitch } }
       if (m.k === 'splash' && !m.out) { this.dipV -= Math.min(1.6, m.speed * 0.06); buzz('splash', 1 + Math.min(1.5, m.speed / 10)) }

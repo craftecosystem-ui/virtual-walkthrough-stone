@@ -32,13 +32,14 @@ export class Router {
   private n = 0
   private posts: unknown = null
   private last: Spot | null = null
-  constructor(private c: Collider, url = '/world/touch.bin') {
+  /** `first`: where one will stand when the doors open; the floor there is learned as soon as the helper is up. */
+  constructor(private c: Collider, first?: Spot, url = '/world/touch.bin') {
     this.near = new Way(c); if (typeof Worker === 'undefined') return
     try {
       const w = (this.w = new Worker(new URL('./router.worker.ts', import.meta.url), { type: 'module' })); w.onerror = (e) => this.stop(e.message || 'it did not start')
       w.onmessage = ({ data: m }: MessageEvent<Said>) => {
         if (m.k === 'up') return this.say({ k: 'open', url: new URL(url, location.href).href }) // on a slow machine this may take a minute: till then the ways are looked for here
-        if (m.k === 'ready') { this.there = true; return } if (m.k === 'lost') return this.stop(m.why)
+        if (m.k === 'ready') { this.there = true; if (first && !this.last) this.at(first); return } if (m.k === 'lost') return this.stop(m.why)
         const q = this.quests.get(m.id); if (!q) return; if (m.k === 'head') { if (m.head.length > q.head.length) q.head = m.head } else { q.way = m.way; this.quests.delete(m.id) }
       }
     } catch (e) { this.stop(String(e)) }

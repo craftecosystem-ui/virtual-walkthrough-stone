@@ -53,10 +53,18 @@ export class Way {
     for (const f of this.flights) { const a = f[f.length - 2], b = f[f.length - 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz, t = ((p.x - a.x) * dx + (p.z - a.z) * dz) / l2; if (t > 0 && t < 1 && Math.abs((p.x - a.x) * dz - (p.z - a.z) * dx) / Math.sqrt(l2) < 0.6 && Math.abs(a.y + (b.y - a.y) * t - p.y) < 0.6) return f } return null
   }
   private around(x: number, z: number): Post[] {
-    if (this.posts !== this.c.posts) { this.posts = this.c.posts; this.facts.clear(); this.tried.clear(); this.near.clear(); for (const p of this.c.posts) for (let i = Math.floor((p.x - p.r - 0.7) / 4); i <= Math.floor((p.x + p.r + 0.7) / 4); i++) for (let j = Math.floor((p.z - p.r - 0.7) / 4); j <= Math.floor((p.z + p.r + 0.7) / 4); j++) { const k = i * 1000 + j, l = this.near.get(k); if (l) l.push(p); else this.near.set(k, [p]) } }
+    if (this.posts !== this.c.posts) { const was = this.near; this.near = new Map(); this.posts = this.c.posts; for (const p of this.c.posts) for (let i = Math.floor((p.x - p.r - 0.7) / 4); i <= Math.floor((p.x + p.r + 0.7) / 4); i++) for (let j = Math.floor((p.z - p.r - 0.7) / 4); j <= Math.floor((p.z + p.r + 0.7) / 4); j++) { const k = i * 1000 + j, l = this.near.get(k); if (l) l.push(p); else this.near.set(k, [p]) } this.forget(was) }
     return this.near.get(Math.floor(x / 4) * 1000 + Math.floor(z / 4)) ?? NONE
   }
 
+  /** Other sculptures stand here now: what was known of the floor is forgotten where they changed, and only there. They arrive one by one for minutes. */
+  private forget(was: Map<number, Post[]>) {
+    if (!this.facts.size && !this.tried.size) return; const same = (a: Post[] = NONE, b: Post[] = NONE) => a.length === b.length && a.every((p, n) => { const q = b[n]; return p.x === q.x && p.z === q.z && p.r === q.r && p.y0 === q.y0 && p.y1 === q.y1 })
+    const other = new Set<number>(); for (const k of new Set([...was.keys(), ...this.near.keys()])) if (!same(was.get(k), this.near.get(k))) other.add(k); if (!other.size) return
+    const hit = (key: number, more: number) => { const s = Math.floor(key / 128), i = Math.floor(s / 2048) - 1024, j = (s % 2048) - 1024; for (const a of more ? [-more, 0, more] : [0]) for (const b of more ? [-more, 0, more] : [0]) if (other.has(Math.floor(((i + a) * G) / 4) * 1000 + Math.floor(((j + b) * G) / 4))) return true; return false }
+    for (const k of this.facts.keys()) if (hit(k, 0)) this.facts.delete(k)
+    for (const k of this.tried.keys()) if (hit(Math.floor(k / 8), 1)) this.tried.delete(k)
+  }
   /** The floor at a point for somebody whose feet are at about `y`, or NaN if one cannot stand there dry and upright. */
   stand(x: number, z: number, y: number): number {
     this.felt++
@@ -82,7 +90,7 @@ export class Way {
     return null
   }
   private fact(k: number, i: number, j: number, y: number): number[] {
-    let l = this.facts.get(k); if (!l) { if (this.facts.size > 160000) { this.facts.clear(); this.tried.clear() } this.facts.set(k, l = [0, NaN]) }
+    let l = this.facts.get(k); if (!l) { if (this.facts.size > 250000) { this.facts.clear(); this.tried.clear() } this.facts.set(k, l = [0, NaN]) }
     if (this.run && l[0] === this.run) return l
     let n = 2; while (n < l.length && l[n] !== y) n += 2; if (n >= l.length) l.push(y, this.stand(i * G, j * G, y)); l[0] = this.run; l[1] = l[n + 1]; return l
   }
