@@ -6,6 +6,7 @@ import { round, run, Way, worn } from '../kit/lines.mjs'
 import { flag, floor } from '../kit/floors.mjs'
 import { meets } from '../kit/ringed.mjs'
 import { figure, heightOf, STANDING_ONES, vine } from '../kit/scans.mjs'
+import { skinAt } from '../kit/skin.mjs'
 import { cliff, paving, sandstone } from '../kit/stone.mjs'
 import { hash, noise, smooth, strata } from '../kit/vec.mjs'
 
@@ -24,8 +25,8 @@ export function carve(Z) {
   const c = Z.cleft.mapped(), edge = (z, s) => P.cleftX(z) + s * P.cleftHalf(z)
   // ---- the rock: points a hand apart where one passes, wider apart above
   const tall = 38, V = (() => { const o = [0]; let st = 0.11; while (o.at(-1) + st < tall) { o.push(o.at(-1) + st); if (o.at(-1) > 4.6) st = Math.min(1.1, st * 1.14) } return o.map((y) => y / o.at(-1)) })()
-  /** Where the hill climbs like a stair the mountain's skin, laid over corners a metre apart, runs above or below its true height: there the wall reaches up to the highest ground within that metre. */
-  const crown = (x, z) => { const h = H(x, z), d = 0.6, near = [[d, 0], [-d, 0], [0, d], [0, -d], [d, d], [-d, d], [d, -d], [-d, -d]].map(([a, b]) => H(x + a, z + b)); return h + (Math.max(h, ...near) - h) * smooth(0.9, 1.6, (Math.max(...near) - Math.min(...near)) / (2 * d)) }
+  /** The wall ends where the mountain's skin, laid over corners a metre apart, begins: higher than that it would stand over the edge as a blade. */
+  const crown = (x, z) => skinAt(x, z) + 0.01
   /** The rows shared out among as many heights of sheet 17, rock that water wore, as the wall is high. */
   const parts = (h) => { const n = Math.max(1, Math.round(h / 7)), at = [...Array(n + 1)].map((_, k) => V.findIndex((v) => v >= k / n - 1e-9)); return at.slice(1).map((b, k) => [at[k], b]) }
   for (const s of [-1, 1]) for (const [za, zb, near] of [[end, DRESSED, true], [DRESSED, 88, false], [88, z0, false]]) for (const [j0, j1] of parts(H(edge((za + zb) / 2, s), (za + zb) / 2) - (near ? HIGH : ground(edge((za + zb) / 2, s), (za + zb) / 2)))) {
@@ -53,7 +54,7 @@ export function carve(Z) {
   const drift = (x, z) => {
     let up = 0; for (const [p, m, a, b, C, S, sunk, n] of slabs) {
       const X = x - p, Z = z - m; if (Math.abs(Z) > b + 0.6 || Math.abs(X) > a + 0.6) continue
-      const u = X * C + Z * S, v = Z * C - X * S, out = Math.max(Math.abs(u) - a, Math.abs(v) - b), lee = smooth(-0.35, 0.5, (0.8 * u) / a + (0.6 * v) / b + 1.1 * (noise(x * 1.7 + n, z * 1.7, 71) - 0.5)), over = smooth(0.5, 0.72, noise(x * 1.1 + n * 3, z * 1.1, 72)) * lee
+      const u = X * C + Z * S, v = Z * C - X * S, out = Math.max(Math.abs(u) - a, Math.abs(v) - b), lee = smooth(-0.35, 0.5, (0.8 * u) / a + (0.6 * v) / b + 1.1 * (noise(x * 1.7 + n, z * 1.7, 71) - 0.5)), over = smooth(0.58, 0.8, noise(x * 1.1 + n * 3, z * 1.1, 72)) * lee
       up = Math.max(up, out > 0 ? (sunk + 0.006) * lee * smooth(0.42, 0, out) : over * (sunk + 0.022) * smooth(-0.3 - 0.25 * over, -0.02, out))
     } return up
   }
