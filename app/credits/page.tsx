@@ -22,14 +22,15 @@ const STONE: [string, string, string][] = [
   ['Marble 012', 'ambientCG', ACG + 'Marble012'], ['Marble 016', 'ambientCG', ACG + 'Marble016'], ['Red Sandstone Pavement', 'Amal Kumar', PH + 'red_sandstone_pavement'], ['Worn Rock Natural 01', 'Rob Tuytel, Dimitrios Savva', PH + 'worn_rock_natural_01'],
   ['Rocky Trail', 'Amal Kumar', PH + 'rocky_trail'], ['Quarry Wall 02', 'Dimitrios Savva', PH + 'quarry_wall_02'], ['Rough Wood', 'Rob Tuytel', PH + 'rough_wood'],
 ]
-const SKY: [string, string, string][] = [['Kloofendal 48d Partly Cloudy, pure sky', 'Greg Zaal, Jarod Guest', PH + 'kloofendal_48d_partly_cloudy_puresky'], ['Qwantani Late Afternoon, pure sky', 'Greg Zaal, Jarod Guest', PH + 'qwantani_late_afternoon_puresky'], ['Qwantani Moon Noon, pure sky', 'Greg Zaal, Jarod Guest', PH + 'qwantani_moon_noon_puresky']]
+const SKY: [string, string, string, string?][] = [['Kloofendal 48d Partly Cloudy, pure sky', 'Greg Zaal, Jarod Guest', PH + 'kloofendal_48d_partly_cloudy_puresky'], ['Qwantani Late Afternoon, pure sky', 'Greg Zaal, Jarod Guest', PH + 'qwantani_late_afternoon_puresky'], ['Qwantani Moon Noon, pure sky', 'Greg Zaal, Jarod Guest', PH + 'qwantani_moon_noon_puresky'],
+  ['CGI Moon Kit, NASA SVS', 'Ernie Wright, Noah Petro, NASA', 'https://svs.gsfc.nasa.gov/4720', 'Public domain']]
 /** Boulders, cliffs and plants, as made lighter and set out by scripts/world/scatter.mjs. All CC0. */
 const WILD: [string, string, string][] = [
   ['Namaqualand Boulder 02', 'Greg Zaal, Rico Cilliers', PH + 'namaqualand_boulder_02'], ['Namaqualand Boulder 03', 'Jenelle van Heerden, Dario Barresi', PH + 'namaqualand_boulder_03'], ['Namaqualand Boulder 04', 'Jenelle van Heerden', PH + 'namaqualand_boulder_04'],
   ['Namaqualand Cliff 01', 'Jenelle van Heerden, Rico Cilliers', PH + 'namaqualand_cliff_01'], ['Namaqualand Cliff 02', 'Dario Barresi, Rico Cilliers', PH + 'namaqualand_cliff_02'], ['Quiver Tree 02', 'Dario Barresi, Rico Cilliers', PH + 'quiver_tree_02'],
   ['Fern 02', 'Rob Tuytel, Rico Cilliers', PH + 'fern_02'], ['Searsia Lucida', 'James Ray Cock, Jenelle van Heerden', PH + 'searsia_lucida'], ['Wild Rooibos Bush', 'James Ray Cock, Jenelle van Heerden', PH + 'wild_rooibos_bush'],
 ]
-const List = ({ rows }: { rows: [string, string, string][] }) => <ul className="pg-credits" lang="en" dir="ltr">{rows.map(([t, by, url]) => <li key={t}><a href={url}>{t}</a><span>{by}</span><span>CC0</span></li>)}</ul>
+const List = ({ rows }: { rows: [string, string, string, string?][] }) => <ul className="pg-credits" lang="en" dir="ltr">{rows.map(([t, by, url, free = 'CC0']) => <li key={t}><a href={url}>{t}</a><span>{by}</span><span>{free}</span></li>)}</ul>
 
 /** Whose scans the walls, pillars and ceilings are carved from (scripts/world/carving.mjs), and where. The workshop's own have no page to link to. */
 const CARVED = Object.values(CARVING as Record<string, { title: string; author: string; license: string; url?: string; rooms: string[] }>).map((q) => ({ ...q, license: q.license as Piece['license'], rooms: ZONES.filter((z) => q.rooms.includes(z.id)).map((z) => z.id) }))
