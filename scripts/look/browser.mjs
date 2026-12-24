@@ -27,7 +27,7 @@ export async function open(tier = 'medium', { before = null, got = null } = {}) 
     if (u === '/') { r.setHeader('content-type', 'text/html'); return r.end('<body style="margin:0"><div style="width:100vw;height:100vh"><canvas style="width:100%;height:100%"></canvas></div><script type=module src=/main.js></script>') }
     if (u === '/main.js') { r.setHeader('content-type', 'text/javascript'); return r.end(js) }
     const f = path.join(pub, u); if (!f.startsWith(pub) || !fs.existsSync(f)) { r.statusCode = 404; return r.end() }
-    if (got) { const n = fs.statSync(f).size; got.bytes = (got.bytes ?? 0) + n; (got.files ??= {})[u] = n }
+    if (got) { const n = fs.statSync(f).size; got.bytes = (got.bytes ?? 0) + n; (got.files ??= {})[u] = n; (got.at ??= {})[u] ??= Date.now() }
     r.setHeader('content-type', TYPE[path.extname(f)] ?? 'application/octet-stream'); fs.createReadStream(f).pipe(r)
   })
   await new Promise((k) => srv.listen(0, '127.0.0.1', k))

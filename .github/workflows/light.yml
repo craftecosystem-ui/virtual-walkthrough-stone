@@ -147,6 +147,22 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: world-7, path: world-7, retention-days: 7 }
 
+  # what a visit fetches on each kind of machine, and whether that keeps the four promises
+  budget:
+    needs: bake
+    if: ${{ !cancelled() && needs.bake.result == 'success' }}
+    name: what a visit fetches
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: world-7, path: public/world }
+      - run: npx tsx scripts/world/budget.mjs
+
   # "trial", with "again": a few rooms (.github/light-trial) baked as the plan has them, the hall's light point by point, and pictures of both
   trial:
     if: ${{ contains(github.ref_name, 'trial') }}

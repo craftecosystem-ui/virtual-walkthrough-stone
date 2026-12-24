@@ -235,5 +235,5 @@ function gather(dirs) {
   fs.writeFileSync(MAN, JSON.stringify(man)); const mb = (n) => (n / 1e6).toFixed(2).padStart(8), sum = [0, 0, 0], size = (f) => fs.statSync(path.join(OUT, f)).size
   console.log('room        light   small   stone   map'); for (const [k, r] of Object.entries(man.rooms)) { const a = size(r.light), b = size(r.lightSmall), c = r.files.reduce((n, f) => n + (/light|relief/.test(f.file) ? 0 : f.bytes), 0); sum[0] += a; sum[1] += b; sum[2] += c; console.log(k.padEnd(9) + mb(a) + mb(b) + mb(c) + '   ' + r.size.join(' x ')) }
   console.log('in all   ' + sum.map(mb).join('')); const all = fs.readdirSync(OUT).reduce((n, f) => n + size(f), 0), small = [...new Set(Object.values(man.rooms).flatMap((r) => [r.lightSmall, r.reliefSmall ?? []].flat()))].reduce((n, f) => n + size(f), 0)
-  console.log(`the folder: ${mb(all)} MB, of which ${mb(small)} MB are the small set, fetched by nobody who fetches the large one`); if (all / 1e6 > 170) { console.error('over the plan\'s 170 MB'); process.exitCode = 1 }
+  console.log(`the folder: ${mb(all)} MB, of which ${mb(small)} MB are the coarser copies of the light: all that a small machine fetches of it, and for a large one the rest beside the finest points. What a visit may weigh is watched by budget.mjs`)
 }
