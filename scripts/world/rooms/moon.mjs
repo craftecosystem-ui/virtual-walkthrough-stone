@@ -31,7 +31,7 @@ export function carve(Z) {
       if (f.jali) { const a = m - J.half, b = m + J.half; f.hole(a, J.y0, b, J.y1); frame(c, f, a, b, J.y0, J.y1, { seed: k, mat, w: 0.3 }); continue /* the hall lines the opening */ }
       const h = Math.min(J.half, m - 0.42), a = m - h, b = m + h, deep = 0.42; f.hole(a, ROW.y0, b, ROW.y1); shut(c, f, a, ROW.y0, b, ROW.y1, deep); reveal(c, f, a, b, ROW.y0, ROW.y1, deep, mat); c.quad(f.at(a, ROW.y0, -deep), f.at(b, ROW.y0, -deep), f.at(b, ROW.y1, -deep), f.at(a, ROW.y1, -deep), mat)
       // three screens in one frame at every second place, one great one at the others
-      if (k % 2) screen(c, f, a, b, ROW.y0, ROW.y1, -0.2, { pitch: 0.62, bar: 0.15, deep: 0.13, mat }); else { const y = ROW.y0 + 1.5; f.block(c, a, y, b, y + 0.2, -0.04, mat, { r: 0.012, step: 0.8 }); screen(c, f, a, b, ROW.y0, y, -0.2, { pitch: 0.42, bar: 0.11, deep: 0.13, mat }); screen(c, f, a, b, y + 0.2, ROW.y1, -0.2, { pitch: 0.7, bar: 0.17, deep: 0.13, mat }) }
+      if (k % 2) screen(c, f, a, b, ROW.y0, ROW.y1, -0.2, { pitch: 0.62, bar: 0.15, thick: 0.13, mat }); else { const y = ROW.y0 + 1.5; f.block(c, a, y, b, y + 0.2, -0.04, mat, { r: 0.012, step: 0.8 }); screen(c, f, a, b, ROW.y0, y, -0.2, { pitch: 0.42, bar: 0.11, thick: 0.13, mat }); screen(c, f, a, b, y + 0.2, ROW.y1, -0.2, { pitch: 0.7, bar: 0.17, thick: 0.13, mat }) }
       frame(c, f, a, b, ROW.y0, ROW.y1, { seed: k, mat, w: 0.24, band: k % 2 ? 'creeper' : 'scroll-b' }); continue
     }
     if (f.gap) continue

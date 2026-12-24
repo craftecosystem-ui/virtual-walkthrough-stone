@@ -223,13 +223,13 @@ A=mix(A,A*.5+vec3(.115,.088,.062)*.6,smoothstep(.75,1.,N.y)*.35);A*=mix(mapped?.
 if(vRind>.004&&(M==0||M==12)){float d=clamp(pow(dot(R.c,vec3(.3,.55,.15))/.12,.85),.35,1.9);A=crusted(A,d*mix(.8,1.,pAO),smoothstep(.86,.62,N.y),smoothstep(.12,.88,vRind+(R.h-.5)*.45),pAO,wall);} // a wall under the open sky, near its upper edge
 if(M==3||M==8){float l=dot(A,vec3(.3,.55,.15));A*=pow(.84/max(l,.12),.72);A=min(mix(vec3(dot(A,vec3(.3,.55,.15))),A,.38)*vec3(1.02,1.,.965),vec3(.86)); // the scan's dark blots would look like mould on a wall: they stay as a breath, and the veins are drawn
 #if SHEETS
-bool slab=vCut.x>21.5&&vCut.x<22.5;
+bool slab=vCut.x>21.5&&vCut.x<22.5,inlaid=M==8&&vCut.x>-.5&&vCut.x<21.5;
 #else
-const bool slab=false;
+const bool slab=false,inlaid=false;
 #endif
-if(M==3&&!slab)A=veined(A,vW.xz+vec2(vW.y,-vW.y)*.7,.37,fw);}
+if(M==3&&!slab||inlaid)A=veined(A,vW.xz+vec2(vW.y,-vW.y)*.7,.37,fw);}
 if(M==8&&abs(N.y)>.7){vec2 iu=vW.xz*.55;A=inlay(iu,A,fw*.55);}
-float cut=0.;vec3 cutN=vec3(0.);
+float cut=0.,gem=0.,leaf=0.;vec3 cutN=vec3(0.); // gem: coloured stone let into the marble; leaf: gold among it
 #if SHEETS
 if(M==1){A*=1.02+.18*vCut.z;A=mix(A,A*mix(vec3(1.10,.94,.84),vec3(.93,1.02,1.08),fract(vCut.z*7.3)),.6); // every pillar is its own block from the quarry
 vec2 hp=vW.xz-${HC};float hr=length(hp);
@@ -238,7 +238,10 @@ vec2 hu=hp/max(hr,1e-3);bool round_=abs(dot(gN.xz,hu))>.7;vec2 way=round_?vec2(-
 A*=.86+.26*id;A*=1.-.62*jn*near;float ed=(1.-smoothstep(0.,.014,d))*smoothstep(0.,.002+fw,min(e.x,e.y))*near; // the two rounded edges meet softly in the joint
 R.nd+=(e.y<e.x?vec3(0.,fract(cy)<.5?-1.:1.,0.):(fract(cx)<.5?-1.:1.)*vec3(way.x,0.,way.y))*ed*.55;}
 if(dist<5.){Rock g=rock(vW+3.7,gN,LAY[1],K.x*4.6,false);float k=smoothstep(5.,2.,dist);R.nd+=g.nd*.55*k;A*=mix(1.,.72+.56*g.h,k*.7);}} // the grain itself, for a face within reach
-if(vCut.x>-.5&&vCut.x<21.5&&vMap.w>-.02&&vMap.w<1.02){vec4 s=textureGrad(uCut,vec3(vMap.z,1.-vMap.w,vCut.x),vec2(du.x,-du.y),vec2(du.z,-du.w));
+if(inlaid){if(vMap.w>0.&&vMap.w<1.){vec4 s=textureGrad(uCut,vec3(vMap.z,1.-vMap.w,vCut.x),vec2(du.x,-du.y),vec2(du.z,-du.w)); // scripts/world/inlay.py: the root of the stone's colour, and how far it is to the marble, so that the edge stays sharp however near one comes
+gem=clamp((s.a-.5)/clamp(fw*85.,.02,1.)+.5,0.,1.);float wide=max(1.,.009/max(max(length(du.xz),length(du.yw)),1e-5));vec3 g=s.rgb*s.rgb,d=textureGrad(uCut,vec3(vMap.z,1.-vMap.w,vCut.x),vec2(du.x,-du.y)*wide,vec2(du.z,-du.w)*wide).rgb;g=mix(g,d*d,g.r>.6?0.:.24); // a little of the light goes through the thin stones and comes out beside
+leaf=gem*smoothstep(.60,.72,g.r)*smoothstep(.30,.20,g.b);A=mix(A,g*mix(.86+.28*R.h,1.,leaf),gem);A=mix(A,A*.45,leaf);}}
+else if(vCut.x>-.5&&vCut.x<21.5&&vMap.w>-.02&&vMap.w<1.02){vec4 s=textureGrad(uCut,vec3(vMap.z,1.-vMap.w,vCut.x),vec2(du.x,-du.y),vec2(du.z,-du.w));
 // which way the carving leans is read an octave coarser than how deep it lies: a chisel's edge a pixel wide would flash as the head turns
 vec2 n=textureGrad(uCut,vec3(vMap.z,1.-vMap.w,vCut.x),vec2(du.x,-du.y)*2.,vec2(du.z,-du.w)*2.).rg*2.-1.;float in_=smoothstep(-.02,.0,vMap.w)*smoothstep(1.02,1.,vMap.w);cutN=(gT*n.x+gB*vCut.y*n.y)/max(.45,sqrt(max(0.,1.-dot(n,n))))*in_;R.ao*=mix(1.,.30+.70*s.a,in_);
 A*=mix(1.,mix(.90,1.06,smoothstep(.15,.8,s.a)),in_);A=mix(A,A*1.10+.008,smoothstep(.70,.86,s.b)*in_*.6);} // dust lies in the hollows, hands have paled what stands proud
@@ -267,6 +270,7 @@ float rough=clamp(R.r,.05,1.);
 if(old)rough=.85;else if(M==3)rough=mix(.34,.55,m1)*(.7+.6*R.r);else if(M==8||M==5)rough=.09+.16*m1+.10*R.r;else if(M==4)rough=clamp(R.r*.8,.2,1.);else if(M==9)rough=.30+.25*R.h+.2*m1;
 // the middle of the market street, rubbed smooth by those who walk it
 if(M==4&&gN.y>.7){vec2 q=vW.xz-vec2(${MARKET.c.map(f).join()});float out_=dot(q,vec2(${MARKET.out.map(f).join()})),off=abs(dot(q,vec2(${MARKET.side.map(f).join()}))),way=smoothstep(1.9,1.1,off+.5*broad(vW.xz*.7)-.25)*step(${f(SIDE.x0 - 1)},out_)*step(out_,${f(SIDE.x1)});rough=mix(rough,rough*.5+.03,way);R.nd*=1.-.5*way;}
+if(inlaid)rough=mix(mix(.34,.55,m1)*(.7+.6*R.r),mix(.13+.08*R.h,.26,leaf),gem); // the stones take a higher polish than the marble
 float wet=wetness(vW),foot=splashed(vW);if(M==11)wet=uRain*.45;else if(uRain>.0)wet=max(wet,uRain*smoothstep(.22,.6,open)*(.3+.7*max(gN.y,0.)));if(wet>0.){wet=max(wet*(.55+.45*broad(vW.xz*.05)),foot);A*=mix(1.,.45,wet);rough=mix(rough,mix(.14,.07,foot*max(gN.y,0.)),wet*.9);relief*=1.-.5*wet;}
 float th=tide(vW);if(th<2.){float ra=(R.h-.5)*.12,line=smoothstep(1.02,1.12,th+ra)*smoothstep(1.44,1.30,th-ra)*(.45+.55*broad(wall*.13)); // what the water leaves behind: a pale line, and moss under it
 A=mix(A,vec3(.42,.39,.33),line*.5);float moss=smoothstep(.47,.60,broad(wall*.09+.4)*.65+(1.-R.h)*.35)*smoothstep(1.0,.7,th+ra)*smoothstep(-3.,-.4,th);A=mix(A,vec3(.030,.044,.014)*(.6+.9*R.h),moss*.7);rough=mix(rough,.7,moss*.7);}
@@ -316,7 +320,7 @@ vec3 e=rtR;
 #else
 vec3 e=textureLod(uCube,boxed(vW,Q),rough*6.).rgb;
 #endif
-sp+=(M==9?e*mix(vec3(1.,.70,.30),vec3(1.),fr):e*fr)*mix(.45,1.,pAO);}
+sp+=(M==9?e*mix(vec3(1.,.70,.30),vec3(1.),fr):e*mix(vec3(fr),vec3(.95,.66,.27),leaf))*mix(.45,1.,pAO);}
 else sp+=E*fr*(1.-rough)*.6;
 if(M==9){float worn=smoothstep(.40,.72,broad(vW.xy*.63+vW.zy*.41)*.55+R.h*.5);col=mix(sp*vec3(.80,.72,.62)+E*vec3(.62,.40,.17)*.26*pAO,E*vec3(.105,.062,.036)*pAO+sp*.18,worn*.75);}else col+=sp*mao;
 o=vec4(clamp(haze(col,vW,cameraPosition),0.,60.),1.);}`

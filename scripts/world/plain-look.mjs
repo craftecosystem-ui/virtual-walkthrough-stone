@@ -16,6 +16,8 @@ import * as P from '../../src/stone/world/plan.ts'
 import { dye, rind } from './kit/skin.mjs'
 
 const on = (r, az) => [P.C1[0] + r * Math.sin((az * Math.PI) / 180), P.C1[1] - r * Math.cos((az * Math.PI) / 180)], onH = (r, az) => [P.CH[0] + r * Math.sin((az * Math.PI) / 180), P.CH[1] - r * Math.cos((az * Math.PI) / 180)], on2 = (r, az) => [P.C2[0] + r * Math.sin((az * Math.PI) / 180), P.C2[1] - r * Math.cos((az * Math.PI) / 180)], [WX, WZ] = P.inWing('workshop', 54.5), [BX, BZ] = P.inWing('bazaar', 54.5)
+/** From one place towards another: x, z, compass yaw, and then pitch and floor. */
+const see = ([x, z], [X, Z], pitch, floor = 0) => [x, z, (Math.atan2(X - x, z - Z) * 180) / Math.PI, pitch, floor], bz = (x, z) => P.inWing('bazaar', x, z), mg = (r, az) => [P.C1[0] + r * Math.sin((az * Math.PI) / 180), P.C1[1] - r * Math.cos((az * Math.PI) / 180)]
 /** at: x, z, compass yaw, pitch and floor, as everywhere; seen from the eye of a visitor. light: the eye settled on what is brighter. people: x, z, floor. cut: the stone beyond a plane taken away, [axis, place]; flat: drawn to scale, `flat` metres wide. */
 export const VIEWS = {
   approach: { at: [P.cleftX(66), 66, 12, 9, 1], lens: 70, people: [[P.cleftX(57), 57, 0]] },
@@ -25,6 +27,9 @@ export const VIEWS = {
   portal: { at: [P.cleftX(63), 63, 356, 9, 0], lens: 70, people: [[P.cleftX(54) - 0.6, 54, 0]] },
   rim: { at: [13.5, 44, 128, -7, P.RIM.y + 1.65], lens: 74, people: [[24, 50, P.RIM.y], [30, 56, P.RIM.y]] },
   lookout: { at: [12.5, 35.92, 342, -20, P.RIM.y + P.EYE], lens: 60 },
+  'bazaar-street': { at: see(bz(54, 0), bz(80, 0), 7), lens: 74 }, 'bazaar-bay': { at: see(bz(67, 1.5), bz(66.5, -9), 8), lens: 72 }, 'bazaar-end': { at: see(bz(60.5, 0.5), bz(52, -1.5), 5), lens: 74 }, 'bazaar-far': { at: see(bz(82, 0), bz(89, 0.5), 8), lens: 76 }, 'bazaar-ring': { at: see([-38.4, 23], bz(56, 0), 3), lens: 70 },
+  'bazaar-marble': { at: see(bz(61.4, 4.2), bz(60.5, 10), 4), lens: 74 }, 'bazaar-lotus': { at: see([-67.3, 34], [-71.5, 30.7], 4), lens: 74 }, 'lotus-marble': { at: see([-69.6, 12], [-62, 10], -8), lens: 74 }, 'marble-bazaar': { at: see([-60.4, 14], [-55, 22.5], 3), lens: 74 },
+  'marble-long': { at: see(mg(62, 296), mg(62, 268), 8), lens: 74 }, 'marble-bay': { at: see(mg(62.5, 283), mg(68.5, 281), 12), lens: 70 }, 'marble-near': { at: see(mg(66.6, 283), mg(68.5, 281.6), 0), lens: 50 }, 'marble-inlay': { at: see(mg(67.5, 283.75), mg(68.8, 283.0), 2), lens: 62 }, 'marble-spray': { at: see(mg(64.6, 284), mg(68.8, 282.4), 42), lens: 54 }, 'marble-screen': { at: see(mg(66.2, 279.8), mg(68.8, 278.6), 22), lens: 66 }, 'marble-ring': { at: see([-48.2, -3.2], [-55, -6], 6), lens: 74 }, 'marble-dome': { at: see([-49.7, -40], [-49.7, -54], 18), lens: 80 }, 'marble-floor': { at: see(mg(61, 281), mg(62, 276), -30), lens: 66 },
   'lookout-stone': { at: [12.9, 38.6, 335, -24, P.RIM.y + 1.5], lens: 50 },
   'lookout-court': { at: [1, 14, 160, 38, P.EYE], lens: 60 },
   collars: { at: [32.4, 46.4, 62, -15, P.RIM.y + P.EYE], lens: 60 },
@@ -42,6 +47,7 @@ export const VIEWS = {
   'sanctum-way': { at: [0.5, 4.4, 344, 6, 0], lens: 82 },
   terrace: { at: [-9.9, 5.6, 18, 8, 7.3], lens: 72, people: [[-9.8, -3, 7.3]] },
   ring: { at: [...on(46.5, 197), 287, 1, 0], lens: 68, people: [[...on(47, 212), 0], [...on(46, 222), 0]] },
+  'upper-eye': { at: [...on(44.2, 66), 96, 8, P.RING.up], lens: 78, people: [] }, 'nave-eye': { at: [84, -19, 272, 14, 0], lens: 50, people: [] },
   'upper-walk': { at: [...on(47.6, 238), 338, 0, P.RING.up], lens: 74, people: [[...on(47.2, 251), P.RING.up], [...on(44.5, 258), P.RING.up]] },
   'upper-bay': { at: [...on(48, 246), 48, -1, P.RING.up], lens: 74, people: [[...on(38.6, 258.75), P.RING.up], [...on(46, 262), P.RING.up]] },
   'upper-lord': { at: [...on(44.3, 187.5), 214, 6, P.RING.up], lens: 78, people: [[...on(47, 183), P.RING.up]] },
@@ -147,6 +153,7 @@ function trace({ pos, kind, skin, name, W, H, spp, from, step }) {
     const t = ix ? Math.floor(ix[hit.faceIndex * 3] / 3) : hit.faceIndex, n = hit.face.normal.clone(); if (n.dot(dir) > 0) n.negate(); if (!skin || t >= skin.n0) return { n, c: COLOUR[kind[t]] }
     V.forEach((v, k) => v.fromArray(pos, t * 9 + k * 3)); THREE.Triangle.getBarycoord(hit.point, ...V, bary); const b = [bary.x, bary.y, bary.z], mix = (A, w, e) => b[0] * A[(t * 3) * w + e] + b[1] * A[(t * 3 + 1) * w + e] + b[2] * A[(t * 3 + 2) * w + e], g = n.clone()
     n.set(mix(skin.nor, 3, 0), mix(skin.nor, 3, 1), mix(skin.nor, 3, 2)).normalize(); if (n.dot(g) < 0) n.negate(); let dark = 1; const k = skin.orn[t * 12 + 2]
+    if (k >= 32 && k < 35) { const u = mix(skin.orn, 4, 0), v = mix(skin.orn, 4, 1), q = (k * 1024 * 1024 + Math.min(1023, Math.floor((1 - v) * 1024)) * 1024 + Math.floor((((u % 1) + 1) % 1) * 1024)) * 4; return { n, c: v > 0 && v < 1 && skin.sheets[q + 3] > 127 ? [0, 1, 2].map((e) => (skin.sheets[q + e] / 255) ** 2) : skin.tint[3] } } // coloured stones let into marble
     if (k >= 0 && k < 100) {
       const u = mix(skin.orn, 4, 0), v = mix(skin.orn, 4, 1), T = new THREE.Vector3(mix(skin.tan, 3, 0), mix(skin.tan, 3, 1), mix(skin.tan, 3, 2)).normalize(), side = skin.orn[t * 12 + 3], B2 = new THREE.Vector3().crossVectors(n, T)
       if (v > 0 && v < 1 && T.lengthSq() > 0.5) { const px = Math.floor((((u % 1) + 1) % 1) * 1024), py = Math.min(1023, Math.floor((1 - v) * 1024)), q = (k * 1024 * 1024 + py * 1024 + px) * 4, x = skin.sheets[q] / 127.5 - 1, y = skin.sheets[q + 1] / 127.5 - 1; dark = 0.35 + 0.65 * (skin.sheets[q + 3] / 255); n.multiplyScalar(Math.sqrt(Math.max(0.05, 1 - x * x - y * y))).addScaledVector(T, x).addScaledVector(B2, y * side).normalize() }
