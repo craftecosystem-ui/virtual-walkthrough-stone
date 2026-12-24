@@ -9,6 +9,8 @@ import { ORDER, WAYS } from '../../scripts/world/kit/ways.mjs'
 // @ts-expect-error a script without types
 import { NEAR, twins, walked } from '../../scripts/world/twins.mjs'
 // @ts-expect-error a script without types
+import { MEETS, meeting } from '../../scripts/world/meet.mjs'
+// @ts-expect-error a script without types
 import { strangers } from '../../scripts/world/strangers.mjs'
 
 type Stranger = { zone: string; of: string; n: number; low: number; high: number; at: string[] }
@@ -50,7 +52,10 @@ let laid: Promise<Stones> | null = null
 const bare = (): Promise<Stones> => (laid ??= (async () => {
   Object.assign(globalThis, { TRACE_STONE: true, BARE_STONE: true })
   // @ts-expect-error a script without types
-  return (await import('../../scripts/world/stones.mjs')).stones({ skin: false })
+  const Z = (await (await import('../../scripts/world/stones.mjs')).stones({ skin: false })) as Stones
+  // as the visitor gets it: what settle.mjs moves in the finished files is moved here by the same rule
+  for (const q of MEETS) { const { p } = Z[q.chunk], go = meeting(p, q, 0.0016); assert.ok(go.length > 0 && go.length <= q.most, `${q.what}: ${go.length} corners`); for (const [v, w] of go) for (const k of [0, 1, 2]) p[v * 3 + k] = p[w * 3 + k] }
+  return Z
 })())
 test('nowhere on the walk do two surfaces lie in one plane, and no room has stone over the next room’s floor or just behind its walls', async () => {
   const Z = await bare(), found = twins(Z, walked()) as Twin[]
