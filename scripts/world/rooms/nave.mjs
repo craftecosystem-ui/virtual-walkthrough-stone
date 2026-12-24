@@ -3,7 +3,7 @@
  * bells under their caps, aisles whose walls are left from the flat chisel, no two bays alike, and over the door the horseshoe window the evening comes through.
  */
 import * as P from '../../../src/stone/world/plan.ts'
-import { beds, beyondDoors } from '../kit/beyond.mjs'
+import { beyondDoors } from '../kit/beyond.mjs'
 import { benches as seats } from '../kit/benches.mjs'
 import { Chunk } from '../kit/chunk.mjs'
 import { lamp } from '../kit/pillars.mjs'
@@ -41,7 +41,7 @@ export function carve(Z) {
   const c = new Chunk('nave').mapped()
   way(c); floor(c); aisles(c); gallery(c); vault(c); front(c); apse(c); stupa(c)
   for (const l of P.lampsIn('nave')) lamp(c, { ...l, p: [l.p[0], l.p[1], l.p[2] - N.zc] })
-  settle(c, Z.nave.mapped(), at); seats(Z.nave, 'nave'); Z['nave+'] = STAND; Z.nave.leave = beyondDoors('nave'); beds(Z.nave, 'nave', paving); (Z.repeats ??= {}).nave = REPEATS
+  settle(c, Z.nave.mapped(), at); seats(Z.nave, 'nave'); Z['nave+'] = STAND; Z.nave.leave = beyondDoors('nave'); (Z.repeats ??= {}).nave = REPEATS
 }
 
 /** In from the Ambulatory: cut square through the rock, a couple of dancers in a sunk panel on either hand. */
@@ -118,13 +118,15 @@ function gallery(c) {
 }
 
 /* ------------------------------------------------------------------ the vault and its ribs */
+/** The barrel of the roof, cut to look as if it were built of bent timber, as at Karla: ribs as deep as a forearm, close together, the rock between them a good span further back and dark. */
 function vault(c) {
-  const S = (a, b, d) => { const t = b / R; return [a, N.spring + (R - d) * Math.cos(t), (R - d) * Math.sin(t)] }, f = new Face(c, S, { marks: 0 }), end = R * Math.asin(IN / R) + 0.03, gap = PITCH / 4, n = Math.round((X1 - X0) / gap), p = (X1 - X0) / n
-  f.field(X0, -end, X1, end, { n: [30, 26] })
-  for (let k = 0; k <= n; k++) { // cut to look like bent timber, each a little its own width, the foot squared where it meets the wall
-    const x = Math.min(X1 - 0.09, Math.max(X0 + 0.09, X0 + k * p)), w = 0.085 + 0.012 * (hash(k) - 0.5), d = 0.31 + 0.02 * hash(k + 9), l = []; for (let j = 0; j <= 24; j++) l.push([x + 0.012 * Math.sin(j * 1.3 + k * 2.1), -end - 0.35 + ((2 * end + 0.7) * j) / 24]); f.sweep(l, worn([[-w, -0.02], [-w, d], [w, d], [w, -0.02]], 0.014), { step: 9 })
+  const S = (a, b, d) => { const t = b / R; return [a, N.spring + (R - d) * Math.cos(t), (R - d) * Math.sin(t)] }, f = new Face(c, S, { marks: 0 }), end = R * Math.asin(IN / R) + 0.03, n = Math.round((X1 - X0) / (PITCH / 6)), p = (X1 - X0) / n, BACK = -0.1
+  f.field(X0, -end, X1, end, { d: BACK, n: [30, 26] })
+  for (const x of [X0, X1]) f.sweep(x === X0 ? [[x, end], [x, -end]] : [[x, -end], [x, end]], worn([[0, 0.02], [0, BACK - 0.01]], 0.002), { step: 1 }) // the ends of the deeper part
+  for (let k = 0; k <= n; k++) { // each a little its own width and a little out of line, the foot squared where it meets the wall
+    const x = Math.min(X1 - 0.09, Math.max(X0 + 0.09, X0 + k * p)), w = 0.068 + 0.012 * (hash(k) - 0.5), d = 0.31 + 0.02 * hash(k + 9), l = []; for (let j = 0; j <= 20; j++) l.push([x + 0.01 * Math.sin(j * 1.6 + k * 2.1), -end - 0.35 + ((2 * end + 0.7) * j) / 20]); f.sweep(l, worn([[-w, BACK - 0.02], [-w, d], [w, d], [w, BACK - 0.02]], 0.016), { step: 9 })
   }
-  for (const b of [-0.78, -0.52, -0.26, 0, 0.26, 0.52, 0.78]) f.sweep([[X0, b * end], [X1, b * end]], worn([[-0.05, -0.01], [-0.05, 0.1], [0.05, 0.1], [0.05, -0.01]], 0.01), { step: 60 }) // the laths that run along between them
+  for (const b of [-0.84, 0.84]) f.sweep([[X0, b * end], [X1, b * end]], worn([[-0.07, BACK - 0.01], [-0.07, 0.2], [0.07, 0.2], [0.07, BACK - 0.01]], 0.014), { step: 60 }) // one beam on either side runs along behind the ribs and ties them
 }
 
 /* ------------------------------------------------------------------ the wall one comes in by: the door, a story in stone on either side, the great window */
