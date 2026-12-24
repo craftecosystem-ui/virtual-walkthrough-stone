@@ -23,7 +23,7 @@ import { Drawer } from './Drawer'
 import { IconBook, IconCamera, IconCube, IconHeart, IconHelp, IconMap, IconTour, IconUser } from './icons'
 import { AtmospherePart, LampPart, MapPart, MomentsPart, QualityPart, SoundPart } from './Menus'
 import { SEALS } from './passport'
-import { copyLink, lookClosely, playFilm, saveView, setPage, visitRoom, visitSpot, visitStation, type Sheet } from './session'
+import { copyLink, lookClosely, playFilm, saveView, setPage, visitRoom, visitSpot, visitStation, wishRoom, type Sheet } from './session'
 import { IconEye, IconFilm, IconLens, IconLink, IconPassport, IconPaw, IconPeople, IconPicture, IconPin, IconTodo, IconUp, IconVR, IconWorks } from './stoneIcons'
 import { useStamps } from './Todo'
 
@@ -66,9 +66,9 @@ export const ENTRIES: Entry[] = [
   { id: 'help', in: 'panel.people', name: 'panel.help', icon: IconHelp, key: 'H', go: open('options') },
 ]
 
-export function Row({ icon: Icon, mark, label, title, note, onClick, current, id }: { icon?: ComponentType; mark?: ReactNode; label?: ReactNode; title: string; note?: ReactNode; onClick: () => void; current?: boolean; id?: string }) {
+export function Row({ icon: Icon, mark, label, title, note, onClick, onPoint, current, id }: { icon?: ComponentType; mark?: ReactNode; label?: ReactNode; title: string; note?: ReactNode; onClick: () => void; /** pointed at, or no longer */ onPoint?: (on: boolean) => void; current?: boolean; id?: string }) {
   return (
-    <li className="ui-favs__item"><button type="button" className="ui-favs__main" data-entry={id} aria-current={current ? 'location' : undefined} onClick={onClick}>
+    <li className="ui-favs__item"><button type="button" className="ui-favs__main" data-entry={id} aria-current={current ? 'location' : undefined} onClick={onClick} onPointerEnter={() => onPoint?.(true)} onPointerLeave={() => onPoint?.(false)} onFocus={() => onPoint?.(true)}>
       <span className="ui-favs__thumb" aria-hidden="true">{Icon ? <Icon /> : mark}</span>
       <span className="ui-favs__text">{label && <span className="ui-favs__label">{label}</span>}<span className="ui-favs__title">{title}</span></span>
       {note != null && note !== '' && <span className="st-rownote">{note}</span>}
@@ -84,7 +84,7 @@ export function MenuDrawer({ company }: { company: boolean }) {
   const { t, room, num } = useT(), zone = useStone((s) => s.zone), { online, user, kept } = useDesk(), v = useLive(), hunt = useHunt(), trail = useTrail(), all = present(useStone((s) => s.pieces)), near = useStone((s) => !!s.near && s.phase === 'walk')
   const now: Now = { online: !!online, user: !!user, company, hunting: hunt.on, touring: touring(v), kept: kept.size, seals: Object.keys(useStamps()).length, near, trail: trail.on ? `${all.filter((id) => trail.found.includes(id)).length}/${all.length}` : '', staff: isStaff(user?.role), expos: useExhibitions().length > 1 }
   const parts = new Map<Key, Entry[]>(); for (const e of ENTRIES) if (!e.when || e.when(now)) parts.set(e.in, [...(parts.get(e.in) ?? []), e])
-  const rooms = <section key="rooms" className="st-part" aria-labelledby="st-p-rooms"><h3 id="st-p-rooms" className="ui-kicker">{t('pass.rooms')}</h3><ul className="ui-favs">{ZONES.map((z, i) => <Row key={z.id} id={`room-${z.id}`} mark={num(i + 1, { minimumIntegerDigits: 2 })} title={room(z.id).name} current={zone === z.id} label={zone === z.id ? t('plan.here') : undefined} onClick={() => visitRoom(z.id)} />)}</ul></section>
+  const rooms = <section key="rooms" className="st-part" aria-labelledby="st-p-rooms"><h3 id="st-p-rooms" className="ui-kicker">{t('pass.rooms')}</h3><ul className="ui-favs">{ZONES.map((z, i) => <Row key={z.id} id={`room-${z.id}`} mark={num(i + 1, { minimumIntegerDigits: 2 })} title={room(z.id).name} current={zone === z.id} label={zone === z.id ? t('plan.here') : undefined} onClick={() => visitRoom(z.id)} onPoint={(on) => wishRoom(on ? z.id : null)} />)}</ul></section>
   return (
     <Drawer title={t('panel.title')} kicker={t('panel.kicker')} back={false}>
       {[...parts].flatMap(([k, list]) => {
