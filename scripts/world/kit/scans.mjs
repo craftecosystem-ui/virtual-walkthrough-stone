@@ -16,7 +16,7 @@ export function vine(c, f, q, y0, y1, w, d, name, mat, from = 0) {
   const [k, u0, v0, u1, v1, W, H] = STRIPS[name], long = H * (w / W), n = Math.max(1, Math.ceil((y1 - y0) / long)), t = (y1 - y0) / n, part = Math.min(1, t / long), s = from * (1 - part)
   // its two long edges go into the stone, so that no slit is left behind it
   const e = Math.min(0.2, 0.014 / w), A = [0, e, 1 - e, 1]
-  for (let i = 0; i < n; i++) c.patch((_, v, a) => f.at(q + (A[a] - 0.5) * w, y0 + t * (i + v), d + (a % 3 ? 0.012 : -0.02)), 3, 1, mat, { orn: (a, b) => [u0 + (u1 - u0) * A[a], v0 + (v1 - v0) * (s + part * (i % 2 ? 1 - b : b)), k, i % 2 ? -1 : 1] })
+  for (let i = 0; i < n; i++) c.patch((_, v, a) => f.at(q + (A[a] - 0.5) * w, y0 + t * (i + v), d + (a % 3 ? 0.016 : -0.02)), 3, 1, mat, { orn: (a, b) => [u0 + (u1 - u0) * A[a], v0 + (v1 - v0) * (s + part * (i % 2 ? 1 - b : b)), k, i % 2 ? -1 : 1] })
 }
 /**
  * A scan's figure or story in the back of a niche. o: middle of its foot; T: to the right as one looks at it; F: the way it faces; w: how wide it is made.
