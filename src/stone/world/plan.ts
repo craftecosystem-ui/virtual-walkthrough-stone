@@ -268,10 +268,10 @@ for (const d of DIYAS) FLAMES.push([d[0], d[1] + 0.13, d[2], 0.42])
 /* ------------------------------------------------------------------ where pieces stand */
 
 export type Stand = 'plinth' | 'low' | 'floor' | 'wall' | 'altar'
-export interface Slot { id: string; zone: ZoneId; x: number; z: number; yaw: number; stand: Stand; /** top of the stand */ y: number; /** half-width of the stand */ r: number }
+export interface Slot { id: string; zone: ZoneId; x: number; z: number; yaw: number; stand: Stand; /** top of the stand */ y: number; /** half-width of the stand */ r: number; /** metres of plain block under its moulded foot, where the stand is let into a step of the room */ sunk?: number }
 export const SLOTS: Slot[] = []
-const slot = (id: string, zone: ZoneId, x: number, z: number, yaw: number, stand: Stand = 'plinth', r = 0.42, y = stand === 'plinth' ? 1.0 : stand === 'low' ? 0.45 : stand === 'altar' ? 1.1 : stand === 'wall' ? 1.15 : 0.12) =>
-  SLOTS.push({ id, zone, x, z, yaw, stand, y, r })
+const slot = (id: string, zone: ZoneId, x: number, z: number, yaw: number, stand: Stand = 'plinth', r = 0.42, y = stand === 'plinth' ? 1.0 : stand === 'low' ? 0.45 : stand === 'altar' ? 1.1 : stand === 'wall' ? 1.15 : 0.12, sunk = 0) =>
+  SLOTS.push({ id, zone, x, z, yaw, stand, y, r, ...(sunk && { sunk }) })
 // yaw = the way the piece faces: 0 north, 90 east, 180 south, 270 west
 slot('sanctum-1', 'sanctum', 0, M.z - 1.9, 180, 'altar', 0.8)
 slot('court-axis', 'court', 0, 24, 0, 'low', 1.5)
@@ -323,7 +323,7 @@ slot('court-n', 'court', ...on1(29.4, 287), 140, 'low', 1.05, 0.14) // in the op
 // fifth: the workshop's own pieces stand in the galleries too, as well as on their stands in the Bazaar (twins.ts)
 for (const [i, out] of [56.9, 66, 76].entries()) inside(`workshop-n${i + 1}`, 'workshop', out, SHELF, 180)
 for (const [i, out] of [61.5, 70.5, 81.5].entries()) inside(`workshop-s${i + 1}`, 'workshop', out, -SHELF, 0)
-for (const [i, x] of [12.5, 21, 29.5].entries()) slot(`rim-${i + 1}`, 'rim', x, RIM.z1 - 2, i < 2 ? 90 : 0, 'plinth', 0.5, RIM.y + 1) // the elephant and the peacock show their long side
+for (const [i, x] of [12.5, 21, 29.5].entries()) slot(`rim-${i + 1}`, 'rim', x, RIM.z1 - 2, i < 2 ? 90 : 0, 'plinth', 0.5, RIM.y + 1, i === 1 ? 0.3 : 0) // the elephant and the peacock show their long side; the peacock's stand is let into the floor of the kiosk
 inside('bazaar-c3', 'bazaar', 71.5, 0, 90, 0.6)
 // the northern half: what stood in the hall, round the well, among the reliefs and under the stars, and the twenty new stands there (north.ts)
 for (const q of NORTH_SLOTS) slot(q.id, q.zone, q.x, q.z, q.yaw, q.stand, q.r, q.y)

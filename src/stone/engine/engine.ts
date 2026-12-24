@@ -752,7 +752,7 @@ export class Engine {
     const s = q.slot, pr = this.man.probes[s.id] ?? [], th = Math.PI - (s.yaw * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th), { along, across: r } = standOf(s, q.radius, q.foot ?? null), more = along - r, stone = s.zone === 'marble' ? 3 : s.zone === 'stepwell' ? 6 : s.zone === 'court' || s.zone === 'cleft' ? 1 : 5, y0 = P.groundY(s.x, s.z, s.y)
     for (let i = 0; i < nv; i++) {
       const j = k * nv + i, x0 = m.lo[0] + tp.getX(i) * m.ext, x = x0 * r + Math.max(-1, Math.min(1, x0 / 0.6)) * more, y = m.lo[1] + tp.getY(i) * m.ext, z = (m.lo[2] + tp.getZ(i) * m.ext) * r, nx = tn.getX(i), ny = tn.getY(i), nz = tn.getZ(i), N = [nx * c + nz * sn, ny, -nx * sn + nz * c], o = [0, 0, 0, 0, 0, 0, 0, 0], mt = ts.getX(i)
-      pos[j * 3] = s.x + x * c + z * sn; pos[j * 3 + 1] = y0 + y * (s.y - y0); pos[j * 3 + 2] = s.z - x * sn + z * c; nor.set(N, j * 3)
+      pos[j * 3] = s.x + x * c + z * sn; pos[j * 3 + 1] = y0 + (y > 1e-3 ? (s.sunk ?? 0) + y * (s.y - y0 - (s.sunk ?? 0)) : 0); pos[j * 3 + 2] = s.z - x * sn + z * c; nor.set(N, j * 3)
       N.forEach((v, a) => { const f = pr[a * 2 + (v < 0 ? 1 : 0)]; if (f) for (let e = 0; e < 8; e++) o[e] += f[e] * v * v })
       const F = q.foot, d = F ? Math.max(Math.abs(x - F[0]) / (F[2] + 0.03), Math.abs(z - F[1]) / (F[3] + 0.03)) - 0.25 : Math.hypot(x, z) / Math.max(0.1, q.radius), top = ny > 0.9 && y > 0.98
       sur[j * 4 + 2] = sq(o[1]); for (let e = 0; e < 3; e++) tin[j * 4 + e] = sq(o[5 + e]); sur[j * 4] = mt === 5 ? stone : mt; sur[j * 4 + 1] = 255 * (top ? 0.2 + 0.8 * Math.min(1, Math.max(0, (d - 0.5) / 0.6)) : Math.min(1, 0.45 + y * 1.4))
