@@ -30,7 +30,7 @@ export function carve(Z) {
   W.around(c, finer(worn([[0, 7.42], [0.1, 7.46], [0.1, 7.54], [0.06, 7.56], [0.06, 7.94], [0.22, 8.0], [0.5, 8.1], [0.54, 8.2], [0.36, 8.28], [0.28, 8.46], [0.34, F.h], [0, F.h + 0.01]], 0.016, 1), 7.565, 7.935, 0.1), { step: 0.45, rough: 0.008, thin: 0.01, band: { name: 'scroll-a', y0: 7.56, y1: 7.94, raise: 0.8 } })
   for (const f of W.pieces) {
     const k = f.i, m = f.l / 2, p = P.PANELS.findIndex((q) => Math.hypot(q.at[0] - f.mid[0], q.at[1] - f.mid[1]) < 0.4)
-    if (p >= 0) panel(c, f, p); else if (!f.gap && f.l > 1.5) { const n = Math.max(1, Math.round(f.l / 1.5)); for (let i = 0; i < n; i++) climb(c, f, ((i + 0.5) * f.l) / n, 1.2, 7.1, 0.5, 0, sandstone, { seed: i * 3 + k }) }
+    if (p >= 0) panel(c, f, p); else if (!f.gap && f.l > 1.5) { const n = Math.max(1, Math.round(f.l / 1.5)); for (let i = 0; i < n; i++) climb(c, f, ((i + 0.5) * f.l) / n, 1.2, 7.1, 0.5, 0, sandstone, { seed: (i * 3 + k) / 2, plant: 'pearls2' }) }
     if (f.gap && f.top < 5) for (const s of [-1, 0, 1]) kudu(c, f, m + s * 1.05, f.top + 0.72, s ? 0.4 : 0.56, { seed: k + s })
     if (f.gap) { const g = new Face([f.xz(m)[0] - f.R[0] * (m + 1), f.xz(m)[1] - f.R[1] * (m + 1)], [f.xz(m)[0] + f.R[0] * (m + 1), f.xz(m)[1] + f.R[1] * (m + 1)]); for (const s of [-1, 1]) pilaster(c, g, m + 1 + s * (m + 0.25), 0, f.top + 0.06, 0.42, 0.2, { kind: 2, seed: k + s, soft: true }); run(c, g.round(0.5, g.l - 0.5, 0), worn([[0, f.top + 0.02], [0.24, f.top + 0.04], [0.24, f.top + 0.42], [0.36, f.top + 0.5], [0.36, f.top + 0.58], [0, f.top + 0.68]], 0.014, 1), { step: 0.8, rough: 0.006, ends: false, band: { name: 'scroll-b', y0: f.top + 0.05, y1: f.top + 0.41, raise: 0 } }) }
   }

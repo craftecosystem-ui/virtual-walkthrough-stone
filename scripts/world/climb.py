@@ -22,7 +22,7 @@ class Plant:
     def roll(s, root, way, c, R, turn, what, kind, seed):
         """A shoot from `root`, setting out the way `way`, that rolls up round c. `turn`: 1 against the clock. `kind`: which leaves it bears."""
         r, k = s.r, R / .10; n = 150; u = np.linspace(0, 1, n); a0 = np.arctan2(root[1] - c[1], root[0] - c[0]) + turn * .95; an = a0 + turn * u * 1.42 * TAU * .86; rad = R * ((1 - u) ** .62 * .62 + .38); q = c + np.stack([np.cos(an), np.sin(an)], 1) * rad[:, None]
-        q = np.vstack([curve(root, root + rot(way) * R * .42 + (q[0] - root) * .18, q[0], n=36)[:-1], q]); W = np.interp(np.linspace(0, 1, len(q)), [0, .25, 1], [.0165, .0150, .0075]) * k; s.stem(2, q, W); D = np.gradient(q, axis=0); head = np.arctan2(D[:, 1], D[:, 0])
+        q = np.vstack([curve(root, root + rot(way) * R * .42 + (q[0] - root) * .18, q[0], n=36)[:-1], q]); W = np.interp(np.linspace(0, 1, len(q)), [0, .25, 1], [.0165, .0150, .0075]) * k; f_ = np.linspace(0, 1, len(q)); W = W * (1 + sum(.34 * np.exp(-((f_ - g) / .020) ** 2) for g in (.10, .20, .31, .43, .55))); s.stem(2, q, W); D = np.gradient(q, axis=0); head = np.arctan2(D[:, 1], D[:, 0])
         long, wide = ((1., .52), (.86, .60), (1.12, .40))[kind]
         for i, f in enumerate((.10, .20, .31, .43, .55)): j = int(f * len(q)); l = (.066, .080, .078, .066, .052)[i] * k * r.uniform(.92, 1.10) * long; s.leaf(1 if i % 2 else 2, q[j], head[j] - turn * r.uniform(.50, .80), l, l * wide, turn * r.uniform(.7, 1.25), i % 3 == 1, 5 + i % 2)
         for i, f in enumerate((.26, .40, .53, .66, .78)): j = int(f * len(q)); l = (.040, .043, .038, .032, .026)[i] * k * long; s.leaf(3, q[j], head[j] + turn * r.uniform(.55, .85), l, l * (wide + .04), -turn * .9, i % 2 == 0, 4)
@@ -34,7 +34,7 @@ class Plant:
                 o = np.array([0, M + go]); f.up = (.0015 + .0022 * e[0]) * flat
                 if e[1] == 'stem':
                     q = e[2] + o
-                    if q[:, 1].max() > -.1 and q[:, 1].min() < f.h + .1: f.stem(q, e[3], .72)
+                    if q[:, 1].max() > -.1 and q[:, 1].min() < f.h + .1: f.stem(q, e[3], .80)
                     continue
                 p = e[2] + o
                 if not -.12 < p[1] < f.h + .12: continue
@@ -48,9 +48,12 @@ class Plant:
                 else:
                     for i in (-2, 2, -1, 1, 0): f.blade(p - rot(a) * z * .40, a + i * .52, z * (1.15 - .15 * abs(i)), z * .50, -i * .25, (.0125 + .002 * (2 - abs(i))) * flat, inner=False, veins=5, full=.48, tip=1.2)
         H = dressed(f, s.seed + 1); out = H[pad:pad + ny].copy(); m = pad // 2; g = ss(0, 1, (np.arange(m) + .5) / m)[:, None]; out[ny - m:] = out[ny - m:] * (1 - g) + H[pad - m:pad] * g; return out # its top runs into its foot
+def knots(y, d, at, wide=.016):
+    """Where something grows from a stem it is thicker: 1 there, `at` of every length d, and nothing a finger further on."""
+    return np.exp(-(((y / d - at + .5) % 1 - .5) * d / wide) ** 2)
 def tiers(seed):
     """One stem in the middle, and from it a roll to either side, seven times, the right one a little after the left."""
-    s = Plant(.48, seed, 1.); y = np.linspace(0, T, 400); X = lambda v: .24 + .010 * np.sin(TAU * v / T * 7 + .6); s.stem(3, np.stack([X(y), y], 1), .022 + .003 * np.sin(TAU * y / T * 14)); n = 7; d = T / n
+    s = Plant(.48, seed, 1.); y = np.linspace(0, T, 400); X = lambda v: .24 + .010 * np.sin(TAU * v / T * 7 + .6); n = 7; d = T / n; s.stem(3, np.stack([X(y), y], 1), .0225 * (1 + .38 * knots(y, d, .05) + .20 * knots(y, d, .60)))
     eyes = [('open', 'bud'), ('leaf', 'half'), ('lotus', 'open'), ('half', 'leaf'), ('bud', 'lotus'), ('open', 'half'), ('leaf', 'bud')]
     for i in range(n):
         for side in (-1, 1): y0 = (i + (.10 if side > 0 else 0)) * d; R = s.r.uniform(.094, .100); c = np.array([.24 + side * .118, y0 + d * .60 + s.r.uniform(-.004, .004)]); s.roll(np.array([X(y0), y0]), UP - side * .55, c, R, side, eyes[i][side > 0], (i + (side > 0)) % 3, 3 + i * 2 + (side > 0))
@@ -60,7 +63,7 @@ def tiers(seed):
 def crossed(seed):
     """Two stems that cross five times; in the eyes between them flowers and geese, in the corners outside small rolls."""
     s = Plant(.48, seed, 1.); n = 5; d = T / n; y = np.linspace(0, T, 500); b = .140
-    for side in (-1, 1): s.stem(3 if side > 0 else 2, np.stack([.24 + side * b * np.sin(np.pi * y / d), y], 1), .0185 + .002 * np.sin(TAU * y / d * 2))
+    for side in (-1, 1): s.stem(3 if side > 0 else 2, np.stack([.24 + side * b * np.sin(np.pi * y / d), y], 1), .0190 * (1 + .34 * knots(y, d, .17, .014) + .22 * knots(y, d, .46, .012) + .22 * knots(y, d, .67, .012)))
     for i in range(n):
         m = (i + .5) * d; what = ('goose', 'lotus', 'open', 'goose', 'half')[i]; s.eye((.24, m - (.016 if what == 'goose' else 0)), UP + .12 * (-1) ** i, what, .132 if what == 'goose' else .108, 4 + i, (-1) ** (i // 2))
         for side in (-1, 1):
@@ -71,7 +74,7 @@ def crossed(seed):
     return s
 def waves(seed, n, eyes, kind):
     """One narrow strip: a stem in n waves, a roll in every hollow."""
-    s = Plant(.20, seed, .80); y = np.linspace(0, T, 500); d = T / n; X = lambda v: .10 + .052 * np.sin(np.pi * v / d); s.stem(3, np.stack([X(y), y], 1), .0150 + .002 * np.sin(TAU * y / d))
+    s = Plant(.20, seed, .80); y = np.linspace(0, T, 500); d = T / n; X = lambda v: .10 + .052 * np.sin(np.pi * v / d); s.stem(3, np.stack([X(y), y], 1), .0152 * (1 + .36 * knots(y, d, .04, .012) + .22 * knots(y, d, .42, .010) + .22 * knots(y, d, .78, .010)))
     for i in range(n):
         side = 1 if i % 2 == 0 else -1; y0 = i * d; R = min(.074, d * .40) * s.r.uniform(.96, 1.03); c = np.array([.10 - side * .026, y0 + d * .56]); s.roll(np.array([X(y0 + d * .06), y0 + d * .06]), UP + side * .25, c, R, -side, eyes[i % len(eyes)], (kind + i) % 3, seed + i)
         for f, a, l in ((.24, .60, .060), (.42, .30, .070), (.60, .62, .068), (.78, 1.0, .058), (.93, 1.5, .046)): s.leaf(1, (X(y0 + f * d), y0 + f * d), UP - side * a, l, l * .54, side * .6, f > .5, 6)

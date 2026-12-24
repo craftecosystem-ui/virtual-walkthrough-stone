@@ -77,8 +77,11 @@ export function turned(c, f, q, y0, y1, w, d, { kind = 0, seed = 1, mat = sandst
   const [x, z] = f.xz(q, out); c.pad(); const base = c.verts, first = c.i.length; c.lathe(x, z, line, 12, mat, { a0: turn - 1.95, a1: turn + 1.95 }); c.sound(base, first)
   for (const [a, b, k] of [[y0, y0 + pad, 1.16], [y1 - cap, y1, 1.2]]) f.block(c, q - r * k, a, q + r * k, b, out + r * k, mat, { r: 0.008, step: 9, seed })
 }
+/** How much of an arris is gone `y` metres over the floor: it wanders, is rubbed most where hands reach it, and has a few chips. */
+export const wear = (y, k) => { const s = y + k * 7.3, hand = Math.exp(-(((y - 1.25) / 0.38) ** 2)), cell = Math.floor(s / 0.31), h = hash(cell * 3.7 + k), t = (s / 0.31 - cell - 0.2 - 0.6 * hash(h * 71)) / (0.10 + 0.14 * hash(h * 37)), chip = h > 0.72 && Math.abs(t) < 1 ? (0.006 + 0.012 * hash(h * 53)) * (1 - t * t) ** 0.7 : 0; return 0.002 * (1 + 0.6 * Math.sin(s * 5.1) + 0.4 * Math.sin(s * 13.7 + 1)) + 0.006 * hand * (0.8 + 0.2 * Math.sin(s * 9)) + chip }
 /** A raised edge round carving that lies on a wall or a pilaster, so that it is seen to lie deep. */
-export function sunk(c, f, q0, y0, q1, y1, d, mat = sandstone, { w = 0.026, out = 0.032 } = {}) {
+export function sunk(c, f, q0, y0, q1, y1, d, mat = sandstone, { w = 0.026, out = 0.032, old = null /* { y0: the floor, seed }: rubbed and chipped by those who stand beside it */ } = {}) {
+  if (old) { const n = Math.max(1, Math.round((y1 - y0) / 0.045)); for (const [e, q] of [q0, q1].entries()) c.patch((_, __, i, j) => { const y = y0 + ((y1 - y0) * j) / n, g = Math.min(out * 0.8, wear(y - old.y0, old.seed * 2 + e + 0.5) * 0.9), [a, b] = [[-w / 2, -0.01], [-w / 2, out * 0.55 - g * 0.5], [-w / 2 + 0.004 + g * 0.4, out - g], [w / 2 - 0.004 - g * 0.4, out - g], [w / 2, out * 0.55 - g * 0.5], [w / 2, -0.01]][i]; return f.at(q + a, y, d + b) }, 5, n, mat, { thin: 0.0009, sound: true }) } else
   for (const q of [q0, q1]) run(c, f.round(q - w / 2, q + w / 2, d + out, d - 0.01, 0.006), [[0, y0, 1, 0], [0, y1, 1, 0]], { mat, step: 9, ends: false })
   for (const [y, s] of [[y0, -1], [y1, 1]]) run(c, f.round(q0 - w / 2, q1 + w / 2, d + out, d - 0.01), worn([[-out, y + (s < 0 ? -w : 0)], [0.002, y + (s < 0 ? -w : 0)], [0.002, y + (s < 0 ? 0 : w)], [-out, y + (s < 0 ? 0 : w)]], 0.006, 1), { mat, step: 9, ends: false })
 }

@@ -28,7 +28,7 @@ export function carve(Z) {
   for (const f of W.pieces) {
     const m = f.l / 2, north = Math.abs(f.mid[1] - zN) < 0.1, south = Math.abs(f.mid[1] - zS) < 0.1, i = Math.round((f.mid[0] - g.x0) / 6.8 - 0.5)
     if (north || south) deepNiche(c, f, m, (north ? ['teacher', 'departure', 'stupa', 'birth', 'earth'] : ['earth', 'throne', 'teacher', 'departure', 'stupa'])[i], i)
-    else if (!f.gap && !f.apse && f.mid[0] < g.x0 + 1 && f.l > 3) { medal(c, f, m, 4.6, 1.15, i, sandstone); for (const s of [-1, 1]) if (m > 2) climb(c, f, m + s * 1.75, 1.7, 7.4, 0.4, 0, sandstone, { seed: i * 3 + s }) }
+    else if (!f.gap && !f.apse && f.mid[0] < g.x0 + 1 && f.l > 3) { medal(c, f, m, 4.6, 1.15, i, sandstone); for (const s of [-1, 1]) if (m > 2) climb(c, f, m + s * 1.75, 1.7, 7.4, 0.4, 0, sandstone, { seed: i * 3 + s / 2, plant: 'pearls' }) }
     if (f.corner1 && f.l > 2) pilaster(c, f, f.l - 0.5, 1.16, 8.02, 0.8, 0.22, { kind: 2, seed: f.i, soft: true, deep: true }); if (f.corner0 && f.l > 2) pilaster(c, f, 0.5, 1.16, 8.02, 0.8, 0.22, { kind: 2, seed: f.i + n, soft: true, deep: true })
   }
   frames(c, W, (d) => (d.a === 'ante' || d.b === 'ante' ? { k: 2, crown: 1, big: 1.2, lord: 'teacher' } : { k: 5, crown: 9, lord: 'rahu' }))
@@ -73,7 +73,7 @@ function niche(c) {
   const E = new Face([g.x1, zN], [g.x1, zS]), PW = 1.62, D = 1.02; for (const s of [-1, 1]) {
     const q = g.half + s * (g.niche + 0.84), R = E.round(q - PW / 2, q + PW / 2, D, -0.6, 0.12)
     run(c, R, worn([[0, -0.03], [0.34, -0.03], [0.34, 0.7], [0.26, 0.78], ...round(0.12, 1.1, 0.24, -75, 80, 5), [0.08, 1.4], [0.08, 1.56], [0.16, 1.62], [0.16, 1.76], [0, 1.9], [0, 7.7], [0.1, 7.76], [0.1, 8.5], [0, 8.56], [0, 13.1], [0.07, 13.14], [0.07, 13.4], [0, 13.44], [0, 13.7], ...round(-0.02, 14.25, 0.42, -62, 66, 7), [0.06, 14.72], [0.42, 14.95], [0.42, 15.2], [0.24, 15.26], [0.5, YS - 0.06], [-0.2, YS]], 0.03, 1), { step: 9, rough: 0.012, ends: false, band: [{ name: 'ganas', y0: 7.8, y1: 8.47, raise: 0 }, { name: 'creeper', y0: 13.15, y1: 13.39, raise: 0 }] })
-    for (const [y0, y1] of [[2.0, 7.6], [8.66, 13.0]]) { for (const e of [-1, 1]) climb(c, E, q + e * 0.275, y0, y1, 0.5, D, sandstone, { seed: y0 + s * 2 + e, step: y0 > 8 ? 0.02 : 0.013, error: y0 > 8 ? 0.005 : 0.0022 }); sunk(c, E, q - 0.55, y0 - 0.02, q + 0.55, y1 + 0.02, D, sandstone); run(c, E.round(q - 0.018, q + 0.018, D + 0.03, D - 0.01, 0.006), [[0, y0, 1, 0], [0, y1, 1, 0]], { step: 9, ends: false }) }  c.quad(E.at(q - PW / 2 - 0.3, YS, D + 0.3), E.at(q + PW / 2 + 0.3, YS, D + 0.3), E.at(q + PW / 2 + 0.3, YS, -0.5), E.at(q - PW / 2 - 0.3, YS, -0.5), sandstone)
+    for (const [y0, y1] of [[2.0, 7.6], [8.66, 13.0]]) { for (const e of [-1, 1]) climb(c, E, q + e * 0.275, y0, y1, 0.5, D, sandstone, { plant: 'pearls', seed: y0 + s * 2 + e / 4, step: y0 > 8 ? 0.02 : 0.013, error: y0 > 8 ? 0.005 : 0.0022 }); sunk(c, E, q - 0.55, y0 - 0.02, q + 0.55, y1 + 0.02, D, sandstone); run(c, E.round(q - 0.018, q + 0.018, D + 0.03, D - 0.01, 0.006), [[0, y0, 1, 0], [0, y1, 1, 0]], { step: 9, ends: false }) }  c.quad(E.at(q - PW / 2 - 0.3, YS, D + 0.3), E.at(q + PW / 2 + 0.3, YS, D + 0.3), E.at(q + PW / 2 + 0.3, YS, -0.5), E.at(q - PW / 2 - 0.3, YS, -0.5), sandstone)
   }
 }
 /** The seat: two rows of lotus petals over a band of creepers, a dark step before it. */

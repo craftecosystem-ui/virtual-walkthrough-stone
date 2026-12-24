@@ -24,20 +24,20 @@ export function vine(c, f, q, y0, y1, w, d, name, mat, from = 0, { deep = 0, fin
     return }
   for (let i = 0; i < n; i++) c.patch((_, v, a) => f.at(q + (A[a] - 0.5) * w, y0 + t * (i + v), d + (a % 3 ? 0.016 : -0.02)), 3, 1, mat, { orn: (a, b) => [u0 + (u1 - u0) * A[a], v0 + (v1 - v0) * (s + part * (i % 2 ? 1 - b : b)), k, i % 2 ? -1 : 1] })
 }
-/** The creepers drawn to climb (climb.py): sheet, from and to across it, how wide in truth. Each runs on into itself after 1.6 m. */
-const CLIMB = { broad: [0, 1].map((i) => [75, (i + 0.004) / 2, (i + 0.996) / 2, 0.48]), slim: [0, 1, 2, 3].map((i) => [76, (i + 0.008) / 4, (i + 0.992) / 4, 0.2]) }
+/** The creepers drawn to climb: sheet, from and to across it, how wide and how long in truth. Each runs on into itself. `tiers`, `crossed` and `slim` are climb.py's; `pearls`, between strings of them, are the Sanctum's (leaves.py). */
+const strip = (k, n, i, W, T, o = 0.004) => [k, (i + o) / n, (i + 1 - o) / n, W, T], CLIMB = { tiers: [strip(75, 2, 0, 0.48, 1.6)], crossed: [strip(75, 2, 1, 0.48, 1.6)], slim: [0, 1, 2, 3].map((i) => strip(76, 4, i, 0.2, 1.6, 0.008)), pearls: [0, 1].map((i) => strip(70, 2, i, 0.8, 2.4)), pearls2: [0, 1].map((i) => strip(71, 2, i, 0.8, 2.4)) }
 /**
  * One of them on a face, `w` wide from y0 to y1, on stone that stands `d` out. Stem, leaf and flower are stone, a few millimetres to three centimetres high as they were drawn; veins and
- * strokes of the chisel are left to the sheet, so that shadow and drawing agree. Wider than a hand and a half it takes a broad one. `seed`: which, and where on it it begins.
+ * strokes of the chisel are left to the sheet, so that shadow and drawing agree. Wider than a hand and a half it takes a broad one, where no `plant` is named. `seed`: which, and where on it it begins.
  */
-export function climb(c, f, q, y0, y1, w, d, mat, { seed = 1, step = 0.013, error = 0.0022 } = {}) {
-  const of = w > 0.36 ? CLIMB.broad : CLIMB.slim, [k, u0, u1, W] = of[Math.abs(Math.round(seed * 2)) % of.length], z = w / W, long = 1.6 * z, from = hash(seed * 7.1 + 2), nu = Math.max(8, Math.round(w / (step * Math.max(0.6, Math.min(1.6, z))))), s = w / nu, ends = [y0]
+export function climb(c, f, q, y0, y1, w, d, mat, { seed = 1, step = 0.013, error = 0.0022, plant = w > 0.36 ? (Math.round(seed * 2) % 2 ? 'crossed' : 'tiers') : 'slim' } = {}) {
+  const of = CLIMB[plant], [k, u0, u1, W, T] = of[Math.abs(Math.round(seed * 2)) % of.length], z = w / W, long = T * z, from = hash(seed * 7.1 + 2), nu = Math.max(8, Math.round(w / (step * Math.max(0.6, Math.min(1.6, z))))), s = w / nu, ends = [y0]
   for (let y = y0 + (1 - from) * long; y < y1 - 1e-3; y += long) if (y > y0 + 1e-3) ends.push(y)
-  ends.push(y1); const out = (p, y) => { if (p <= 0 || p >= nu) return d - 0.012; const v = (((from + (y - y0) / long) % 1) + 1) % 1, e = Math.max(0, Math.min(1, (s * Math.min(p, nu - p)) / 0.02, (y - y0) / 0.02, (y1 - y) / 0.02)); return d + 0.006 + e * z * Math.max(0, proud(k, u0 + ((u1 - u0) * p) / nu, v > 0.9995 ? 0 : v, 0.003)) }
+  ends.push(y1); const out = (p, y) => { if (p <= 0 || p >= nu) return d - 0.012; const v = (((from + (y - y0) / long) % 1) + 1) % 1, e = Math.max(0, Math.min(1, (s * Math.min(p, nu - p)) / 0.02, (y - y0) / 0.02, (y1 - y) / 0.02)); return d + 0.006 + e * z * Math.max(0, proud(k, u0 + ((u1 - u0) * p) / nu, v > 0.9995 ? 0 : v, 0.007 * Math.min(1, 1 / z))) }
   // its pieces share the way their points face, so that no line is seen where one goes on from the other
   for (let i = 0; i < ends.length - 1; i++) {
     const a = ends[i], b = ends[i + 1], v0 = i ? 0 : from, nv = Math.max(1, Math.round((b - a) / s)), t = (b - a) / nv, dx = (p, y) => (p === 0 || p === nu ? 0 : (out(p + 1, y) - out(p - 1, y)) / (2 * s)), at = (o) => (o === nv ? b : a + t * o)
-    c.patch((_, __, p, o) => f.at(q + (p / nu - 0.5) * w, at(o), out(p, at(o))), nu, nv, mat, { thin: a > y0 + 1.3 ? error * 2 : error /* over the heads of people the stone needs fewer points: the sheet is the same */, sound: true, normal: (p, o) => { const y = at(o), g = -dx(p, y), h = -(out(p, Math.min(y1, y + s)) - out(p, Math.max(y0, y - s))) / (2 * s), l = Math.hypot(g, h, 1); return [(f.R[0] * g + f.F[0]) / l, h / l, (f.R[1] * g + f.F[1]) / l] }, orn: (p, o) => [u0 + ((u1 - u0) * p) / nu, Math.min(1, v0 + (at(o) - a) / long), k, 1] })
+    c.patch((_, __, p, o) => f.at(q + (p / nu - 0.5) * w, at(o), out(p, at(o))), nu, nv, mat, { thin: a > y0 + 1.3 ? error * 2 : error /* over the heads of people the stone needs fewer points: the sheet is the same */, sound: true, normal: (p, o) => { const y = at(o), few = 0.3 /* the sheet turns the light by the whole slope: the stone's own points add little, or the ground between the leaves would look faceted */, g = -few * dx(p, y), h = -few * (out(p, Math.min(y1, y + s)) - out(p, Math.max(y0, y - s))) / (2 * s), l = Math.hypot(g, h, 1); return [(f.R[0] * g + f.F[0]) / l, h / l, (f.R[1] * g + f.F[1]) / l] }, orn: (p, o) => [u0 + ((u1 - u0) * p) / nu, Math.min(1, v0 + (at(o) - a) / long), k, 1] })
   }
 }
 /**
