@@ -44,11 +44,13 @@
   "url": "https://sketchfab.com/3d-models/amaravati-double-sided-relief-8a89ae6e67174286a29eb3fd33546743",
   "pieces": [
    "panel 9",
+   "sheet 65",
    "stupa"
   ],
   "rooms": [
    "ante",
    "colossus",
+   "court",
    "frieze",
    "hall"
   ]
@@ -75,7 +77,8 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/baphuon-bas-relief-22fc260f81f24922adc95053bac52b0a",
   "pieces": [
-   "fight"
+   "fight",
+   "sheet 65"
   ],
   "rooms": [
    "court"
@@ -390,6 +393,18 @@
    "ring",
    "stepwell",
    "upper"
+  ]
+ },
+ "parthenon-cavalcade": {
+  "title": "Cavalcade, Parthenon marbles",
+  "author": "danielpett",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/cavalcade-parthenon-marbles-ad5cebb387134ff6b73a7697294a3149",
+  "pieces": [
+   "sheet 65"
+  ],
+  "rooms": [
+   "court"
   ]
  },
  "rahu": {

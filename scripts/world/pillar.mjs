@@ -22,6 +22,7 @@ export const TILE = [[1.84, 2.6], [1.84, 2.6], [1.84, 2.6], [1.38, 2.3], [1.38, 
 ;[[3.2, 3.2], [3.6, 3.6]].forEach((s, k) => { TILE[35 + k] = [...s, 'cuts.py'] })
 // scroll.py: the White Gallery's fine creeper, two bands that go on one from the other
 TILE[37] = [0.5, 0.332, 'scroll.py']; TILE[41] = [0.5, 0.332, 'scroll.py'] // and its leaves and irises, as fine
+TILE[65] = [3.2, 0.76, 'cuts.py'] // two bands of beasts for the foot of the Court's wall
 TILE[42] = [2.85, 2.86, 'scroll.py'] // six plants, three beside one another in each half
 // scans.py again: two sheets of the great court's floor, slabs of all sizes fitted into one another, and the walls of the Upper Walk, dressed blow by blow
 TILE[38] = [6.4, 6.4, 'scans.py']; TILE[39] = [6.4, 6.4, 'scans.py']; TILE[40] = [6.4, 6.4, 'scans.py']

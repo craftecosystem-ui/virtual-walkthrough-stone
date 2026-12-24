@@ -186,6 +186,7 @@ def where():
         r = len(L) // c
         for i, name in enumerate(L): o[name] = [k, i % c / c, 1 - (i // c + 1) / r, (i % c + 1) / c, 1 - i // c / r, 3.2 / c, 3.2 / r]
     for k, name in ((11, 'jamb'), (12, 'shaft')): o[name] = [k, 0, 0, 1, 1, *SHEETS[k]]
+    for i, name in enumerate(('beasts-a', 'beasts-b')): o[name] = [65, 0, (0, .51)[i], 1, (.49, 1)[i], 3.2, .3724] # cuts.py
     json.dump({n: [round(v, 5) for v in q] for n, q in o.items()}, open(os.path.join(DATA, 'where.json'), 'w'), indent=0)
 if sys.argv[1] == '--take': take(sys.argv[2]); where()
 else:

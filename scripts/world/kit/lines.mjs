@@ -60,7 +60,7 @@ export function run(c, way, line, { from = 0, to = way.long, step = 1.2, mat = s
       c.patch((_, __, i, j) => put(i, J(j)), n, j1 - j0, mat, { normal: way.bent ? (i, j) => { const h = way.legs[way.legs.indexOf(g) + (i ? 1 : -1)] ?? g, m = [g.F[0] + h.F[0], g.F[1] + h.F[1]], l = Math.hypot(...m), [, , x, y] = line[J(j)]; return norm([(m[0] / l) * x, y, (m[1] / l) * x]) } : (_, j) => N(J(j)), orn: B ? (i, j) => B.orn(g.s + (a + (b - a) * (i / n)), line[J(j)][1]) : null, thin }); j0 = j1
     }
     // a line cut short shows its section
-    if (ends) for (const [t, s, on] of [[a, 1, a > 1e-6 || (!way.closed && g === way.legs[0])], [b, -1, b < g.l - 1e-6 || (!way.closed && g === way.legs.at(-1))]]) if (on) { const back = Math.min(...line.map((q) => q[0])) - 0.02; for (const [y0, y1, a0, b0, a1, b1] of section(line, back)) c.quad(way.at(g, t, a0, y0), way.at(g, t, b0, y0), way.at(g, t, b1, y1), way.at(g, t, a1, y1), mat, s > 0) }
+    if (ends) for (const [t, s, on] of [[a, 1, a > 1e-6 || (!way.closed && g === way.legs[0])], [b, -1, b < g.l - 1e-6 || (!way.closed && g === way.legs.at(-1))]]) if (on && ends[s > 0 ? 0 : 1] !== false) { const back = Math.min(...line.map((q) => q[0])) - 0.02; for (const [y0, y1, a0, b0, a1, b1] of section(line, back)) c.quad(way.at(g, t, a0, y0), way.at(g, t, b0, y0), way.at(g, t, b1, y1), way.at(g, t, a1, y1), mat, s > 0) }
   }
 }
 /** Where a band of a scan lies on a moulding: its place on the sheet, and how far the stone comes forward there. */

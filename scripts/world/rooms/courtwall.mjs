@@ -45,8 +45,12 @@ const stretches = (y0, y1) => { const cut = []; for (const g of ring.legs) { con
 export function walls(c, H) {
   const around = (y0, y1, line, o = {}) => { for (const [a, b] of stretches(y0, y1)) run(c, ring, line, { from: a, to: b, ...o }) }
   const S = RISE
-  /* ---- foot: a plinth, a round, a band of blocks, a lip */
-  around(0, 1, finer(worn([[0, -0.03], [0.15, -0.03], [0.15, 0.2], [0.11, 0.24], ...round(0.06, 0.34, 0.09, -80, 80, 4), [0.04, 0.45], [0.07, 0.47], [0.07, 0.86], [0.13, 0.89], [0.13, 0.97], [0, 1.02]], 0.02, 2), 0.48, 0.85, 0.06), { step: 0.2, rough: 0.012, band: { name: 'blocks', y0: 0.48, y1: 0.85 }, thin: 0.008 })
+  /* ---- foot: a plinth, a round, at the height of the knee riders, bulls and lions in a procession about the court, a lip. On every face it begins anew, now with the one band, now with the other */
+  const foot = finer(worn([[0, -0.03], [0.15, -0.03], [0.15, 0.2], [0.11, 0.24], ...round(0.06, 0.34, 0.09, -80, 80, 4), [0.04, 0.45], [0.07, 0.47], [0.07, 0.86], [0.13, 0.89], [0.13, 0.97], [0, 1.02]], 0.02, 2), 0.48, 0.85, 0.03), [LOW, HIGH] = [0.478, 0.852], PART = (3.2 * (HIGH - LOW)) / 0.3724
+  for (const [A, B] of stretches(0, 1)) for (const [n, g] of ring.legs.entries()) {
+    const a = Math.max(A, g.s), b = Math.min(B, g.s + g.l), first = hash(n * 3.7 + 2) < 0.5 ? 0 : 1; if (b - a < 0.002) continue
+    for (let s = a, k = 0; s < b - 0.002; k++) { const e = b - s - PART < 0.25 ? b : s + PART; run(c, ring, foot, { from: s, to: e, step: 0.055, rough: 0.012, seed: 1, thin: 0.004, ends: [s === A, e === B], band: { name: (first + k) % 2 ? 'beasts-b' : 'beasts-a', y0: LOW, y1: HIGH, at: -s } }); s = e }
+  }
   around(4.86, 5.5, worn([[0, 4.86], [0.07, 4.9], [0.07, 4.95], [0.03, 4.97], [0.03, 5.33], [0.09, 5.36], [0.09, 5.43], [0, 5.48]], 0.014, 1), { step: 1.6, rough: 0.008, band: { name: 'scroll-c', y0: 4.975, y1: 5.325, raise: 0 } })
   /* ---- the first eave: a row of sitting figures, a rolled eave with its windows, a creeper under the walk's floor */
   around(S.first, S.open, finer(finer(worn([[0, S.first], [0.1, S.first + 0.02], [0.1, S.first + 0.36], [0.16, S.first + 0.38], [0.3, S.first + 0.36], [0.62, S.first + 0.3, 0.012], [0.64, S.first + 0.36, 0.012], [0.56, S.first + 0.62], [0.36, S.first + 0.84], [0.2, S.first + 0.9], [0.2, S.first + 0.96], [0.12, S.first + 0.98], [0.12, S.first + 1.24], [0.2, S.first + 1.27], [0.2, S.open], [0, S.open + 0.02]], 0.018, 1), S.first + 0.04, S.first + 0.34, 0.075), S.first + 0.4, S.first + 0.86, 0.12), { step: 0.22, rough: 0.01, band: [{ name: 'ganas', y0: S.first + 0.04, y1: S.first + 0.34 }, { name: 'cornice', y0: S.first + 0.38, y1: S.first + 0.88 }, { name: 'scroll-a', y0: S.first + 0.99, y1: S.first + 1.23, raise: 0 }], thin: 0.01 })
