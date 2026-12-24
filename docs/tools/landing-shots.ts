@@ -20,10 +20,10 @@ export const SHOTS: Shot[] = [
   // the first picture: evening from the look-out; and the same place at night
   ...(['gold', 'night'] as const).flatMap((h) => [room(`hero-${h}`, h, OUT, 56, { w: 1920, h: 1080 }), room(`hero-${h}-tall`, h, [OUT[0], OUT[1], 340, -20, OUT[4]], 74, { w: 900, h: 1400 })]),
   // the rooms
-  room('cleft', 'day', [P.cleftX(66), 66, 12, 9, 1]), room('court', 'gold', [17, 24, 328, 21, 0], 62), room('ring', 'day', [...on(46.5, 197), 287, 1, 0]), room('upper', 'day', [...on(48, 246), 48, -1, up], 64),
+  room('cleft', 'day', [P.cleftX(66), 66, 12, 9, 1]), room('court', 'gold', [17, 24, 328, 21, 0], 62), room('ring', 'day', [...on(46.5, 197), 287, 1, 0]), room('upper', 'day', [...on(45, 236), 60, -3, up], 62),
   room('sanctum', 'day', [0, 1.9, 0, 6, 0]), room('rim', 'gold', [13.5, 44, 128, -7, P.RIM.y], 62),
   room('hall', 'day', [0, -58.6, 0, 7, 0], 62), room('nave', 'gold', [55, P.NAVE.zc, 90, 6, 0]), room('marble', 'day', [...on(61, 267.5), 4, 4, 0]), room('workshop', 'day', [...wk(54.5, 0), P.SIDE.workshop, 4, 0]), room('bazaar', 'day', [...bz(54.5, 0), P.SIDE.bazaar, 4, 0]),
-  room('stepwell', 'day', [0, -124, 0, -4, P.groundY(0, -124, 0)], 66), room('cells', 'day', [...on2(37.4, 294), 316, 4, 0], 62), room('frieze', 'day', [...on2(51, 45), 132, 5, 0]), room('ante', 'day', [45.6, -115, 62, 8, 0], 70), room('star', 'day', [P.STAR.x + 9.8, P.STAR.zc - 4.4, 246, 16, 0], 70),
+  room('stepwell', 'day', [0, -124, 0, -4, P.groundY(0, -124, 0)], 66), room('cells', 'day', [...on2(37.4, 294), 316, 4, 0], 62), room('frieze', 'day', [...on2(51, 45), 132, 5, 0]), room('ante', 'day', [46.5, -113, 88, 12, 0], 66), room('star', 'day', [P.STAR.x + 9.8, P.STAR.zc - 4.4, 246, 16, 0], 70),
   room('colossus', 'gold', [59.4, -113, 90, 14, 0], 62), room('dawn', 'day', [...onH(33, 45), 138, 6, 0], 62), room('moon', 'gold', [...onH(34, 318), 208, 5, 0], 62), room('quarry', 'day', [94.6, 5.6, 222, 4, 0], 62), room('lotus', 'day', [...bz(78.5, 13.6), 318, 2, 0], 66),
   // places to look for
   card('f-lookout', 'gold', see([L.x + L.half - 0.7, P.RIM.z0 - 0.4], [-3, 4], -13, P.RIM.y), 74), card('f-stairs', 'day', [-1.4, -143.2, 168, 14, -13], 74), card('f-dive', 'day', see([2.4, F.z + 1.7], [-0.4, F.z + F.ledge + F.tongue], -19, F.ledgeY), 66),
