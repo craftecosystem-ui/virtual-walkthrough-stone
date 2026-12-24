@@ -40,7 +40,7 @@ export interface Door {
   seen?: { w?: number; over?: readonly [number, number]; by?: 'a' | 'b' } | false
 }
 /** A round stair in the rock. One enters at the azimuth `foot` and leaves at `head`, both seen from its own middle, and climbs sunwise unless told not to. */
-export interface Stair { id: string; a: string; b: string; c: Pt; r: number; /** the pillar it turns about */ core?: number; y0: number; y1: number; foot: number; head: number; /** whole turns beside the way from foot to head; as many as headroom allows if not said */ turns?: number; anti?: boolean; /** width of its two doors */ w?: number }
+export interface Stair { id: string; a: string; b: string; c: Pt; r: number; /** the pillar it turns about */ core?: number; y0: number; y1: number; foot: number; head: number; /** whole turns beside the way from foot to head; as many as headroom allows if not said */ turns?: number; anti?: boolean; /** width of its two doors */ w?: number; /** the height from which it belongs to the room it leads to; half way up if not said */ over?: number }
 /** Something nobody walks through. */
 export interface Solid { shape: Shape; /** kept clear round it */ gap?: number; /** the rooms and doors it stands in, by id; everywhere on the ground if not said */ in?: string | readonly string[]; /** ways through it, with the room left on either side */ but?: readonly (readonly [Shape, number])[] }
 /** Whose ground a spot is, walls and rock counted: the first that holds it. `over`: only from this height up; `aloft`: it lies over another room, and where no height is known that one is meant. */
@@ -182,7 +182,7 @@ export function lay<Z extends string>(layout: Layout<Z>): Ground<Z> {
   /** A door is half the one room's and half the other's; a stair changes hands half way up. */
   const zoneOf = (s: Space<Z>, x: number, z: number, f: number): Z => {
     if (!s.other || s.zone === s.other) return s.zone
-    if (s.kind === 'stair') { const t = layout.stairs!.find((q) => q.id === s.id)!; return f > (t.y0 + t.y1) / 2 ? s.other : s.zone }
+    if (s.kind === 'stair') { const t = layout.stairs!.find((q) => q.id === s.id)!; return f > (t.over ?? (t.y0 + t.y1) / 2) ? s.other : s.zone }
     const q = s.out.shape as Extract<Shape, { k: 'strip' }>, dx = q.q[0] - q.p[0], dz = q.q[1] - q.p[1]; return (x - q.p[0]) * dx + (z - q.p[1]) * dz > (dx * dx + dz * dz) / 2 ? s.other : s.zone
   }
   function zoneAt(x: number, z: number, y?: number): Z {

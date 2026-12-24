@@ -6,7 +6,7 @@ import { FACES } from '../../../src/stone/world/atlas.ts'
 import { outline } from '../../../src/stone/world/outline.ts'
 import * as P from '../../../src/stone/world/plan.ts'
 
-import { Face, bracket, finer, pilaster, shrineNiche, shut } from '../kit/face.mjs'
+import { Face, bracket, finer, pilaster, shrineNiche, shut, sunk } from '../kit/face.mjs'
 import { chhatri } from '../kit/balconies.mjs'
 import { cusp } from '../kit/arches.mjs'
 import { boulder } from './rim.mjs'
@@ -59,6 +59,8 @@ export function walls(c, H) {
   for (const f of faces) {
     const k = f.k, r = (n) => hash(k * 17.3 + n * 5.1), pick = (list, n) => list[Math.floor(hash((k * 7 + n * 13) % 211 + 3) * list.length)]
     for (const h of [f.lower, f.upper, f.bay, f.window]) if (h) f.hole(h[0] - (h[0] < 0.01 ? 1 : 0), h[2] - (h[2] < 0.01 ? 1 : 0), h[1] + (h[1] > f.l - 0.01 ? 1 : 0), h[3])
+    /* ---- slits that let the day in on the turning stairs behind, each in a plain frame */
+    for (const s of P.SLITS) { const x = s.at[0] - f.left[0], z = s.at[1] - f.left[1], q = x * f.R[0] + z * f.R[1]; if (Math.abs(x * f.F[0] + z * f.F[1]) > 0.02 || q < 0 || q > f.l) continue; f.hole(q - P.SLIT / 2, s.out[0], q + P.SLIT / 2, s.out[1]); sunk(c, f, q - P.SLIT / 2 - 0.03, s.out[0] - 0.03, q + P.SLIT / 2 + 0.03, s.out[1] + 0.03, 0, sandstone, { w: 0.06, out: 0.045 }) }
     /* ---- the storey one stands before: one shrine with a figure, or a story, between two pilasters */
     if (!f.map) {
       const free = [f.t(0.35), f.e(f.notch + 0.25)].sort((a, b) => a - b), mid = (free[0] + free[1]) / 2, half = (free[1] - free[0]) / 2, near = true

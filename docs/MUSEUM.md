@@ -89,7 +89,7 @@ names are in `ZONES`, the stands in `SLOTS`, the things to do in `STATIONS`.
 | `cleft` | The Cleft | a winding canyon, from z 134 to 47 | · |
 | `court` | Court of the Monolith | a star of sixteen points, 84 m from point to point, walls 36 m; a tower 31 m high in a moat of the same shape | 8 |
 | `sanctum` | The Sanctum | a cell inside the tower, with one flame and one figure | 1 |
-| `ring` | The Ambulatory | a gallery 6 m wide and 6.4 m high all round the court, 292 m along its middle; fourteen doors to the court, five to the rooms, four turning stairs | 17 |
+| `ring` | The Ambulatory | a gallery 6 m wide and 6.4 m high all round the court, 292 m along its middle; fourteen doors to the court, five to the rooms, four turning stairs, dim, with an oil bowl in a niche every half turn and slits to the court (as in the two that climb on to the terrace, which have no slits: ten metres of rock lie between) | 17 |
 | `upper` | The Upper Walk | the same circle at 8.2 m, open to the court through bays and fourteen balconies, nine stands along its outer wall, a bridge on two slender piers to a terrace on the tower; two stairs on to the Rim | 9 |
 | `hall` | Hall of Pillars | a drum 54 m across and 11 m high, sixty-four pillars in rings of 12, 20 and 32 under a corbelled dome that rises to 17.6 m, eight light wells, eight pierced screens | 31 |
 | `dawn` | Court of the Morning | a moon-shaped garden court east of the hall, open to the sky, with a crescent of water and trees | 6 |
@@ -160,7 +160,7 @@ Every picture lies there in two files: its finest points, and all the coarser co
 
 A stone that stands many times in a room (the hall's pillars) is one model, drawn finer the nearer it is: a room's file exports `REPEATS`
 (`scripts/world/pillar.mjs` says what each kind must bring). The hall has eight kinds, dealt so that no two neighbours are alike (`KINDS`, `STANDING`). Sheets of carving are numbered in `TILE` there; each room packs only those its stone names.
-Sheets 0 to 7 are worked out (`relief.py`), 8 to 17 come from scans or stand for bare stone (`scans.py`: 14 a dressed wall, 15 broken rock, 16 worn slabs, 17 rock worn by water),
+Sheets 0 to 7 are worked out (`relief.py`), 8 to 17 come from scans or stand for bare stone (`scans.py`: 14 a dressed wall, 15 broken rock, 16 worn slabs, 17 rock worn by water; 38 and 39 the court's slabs, 40 the Upper Walk's walls),
 20 to 27 are cut from scans whole (`cuts.py`; 27 has the four creepers of the pilasters), 32 to 34 are coloured stones let into marble (`inlay.py`: colours, not heights) and 37 the White Gallery's fine creeper (`scroll.py`); both are drawn for this museum after Mughal work, from no scan. They are drawn when first asked for, which needs python. After using a scan anywhere new, run
 `npx tsx scripts/world/carving.mjs`: it writes `src/stone/world/carving.json`, the list of scans, makers and rooms that the credits page names: the sheets, the sixteen panels of the
 Gallery of Reliefs and the colossus. `tests/unit/stone-credits.test.ts` fails when a scan that the carvers' scripts read is not on it.

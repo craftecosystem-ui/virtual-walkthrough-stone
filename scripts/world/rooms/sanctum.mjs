@@ -8,7 +8,7 @@ import { kudu } from '../kit/doors.mjs'
 import { Face, field, finer, pilaster, shrineNiche } from '../kit/face.mjs'
 import { floor } from '../kit/floors.mjs'
 import { round, run, Way, worn } from '../kit/lines.mjs'
-import { lamp } from '../kit/pillars.mjs'
+import { bowl, lamp } from '../kit/pillars.mjs'
 import { vine } from '../kit/scans.mjs'
 import { basalt, gold, granite } from '../kit/stone.mjs'
 
@@ -36,7 +36,13 @@ export function carve(Z) {
   /* ---- the way out, seen from within */
   frame(c, south, A, W, T, 2, 42); for (const s of [-1, 1]) field(c, south, A + s * 2.3, 1.9, 0.62, 2.4, 27, { part: s < 0 ? [0, 0.97, 0.553, 0.03] : [0.447, 0.97, 1, 0.03], mat })
   for (const [i, f] of [north, east, south, west].entries()) { for (const s of [-1, 1]) pilaster(c, f, A + s * (A - 0.5), 0, 5.34, 0.44, 0.16, { kind: 2, seed: 240 + i * 2 + s, mat }); f.wall(c, 0, 5.4, mat, { step: 2, head: 6.4 }) }
-  ceiling(c); passage(c); lamp(c, P.LAMPS[0]); lamp(c, P.LAMPS[1])
+  ceiling(c); passage(c); for (const l of P.lampsIn('sanctum')) if (l.ledge) bowl(c, [l.p[0], l.ledge, l.p[2]], mat); else lamp(c, l)
+  offering(c); for (const b of P.ALTAR_BOWLS) bowl(c, b, b[1] > 1 ? mat : gold)
+}
+/** The low sill before the altar on which the oil lamps stand: one stone, its corners cut, its edge rounded by hands and cloths. */
+function offering(c) {
+  const y = P.ALTAR_BOWLS[0][1], way = new Way([[0.94, -5.02], [0.94, -4.79], [0.82, -4.635], [0.4, -4.55], [-0.42, -4.555], [-0.8, -4.63], [-0.94, -4.8], [-0.94, -5.02]], true), top = way.legs.map((g) => way.at(g, 0.026 * g.k0, -0.026, 0)).map(([x, , z]) => [x, z])
+  run(c, way, worn([[0.004, -0.01], [0.004, y - 0.02], [-0.006, y - 0.005], [-0.026, y]], 0.006, 2), { mat: granite, step: 0.09, rough: 0.004, seed: 77 }); floor(c, top, [], y, granite)
 }
 /** Jamb within jamb round a door, creepers on them, and a lintel over it. Low enough that a board beside the door hangs before it. */
 function frame(c, f, q, half, h, n, seed) {

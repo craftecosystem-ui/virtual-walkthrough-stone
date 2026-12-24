@@ -5,7 +5,7 @@
  * 1 unit = 1 metre; +x east, +y up, -z north. The visitor enters from the south, facing north.
  * The rooms, their doors and what stands in them are written down as LAYOUT, near the end; layout.ts says what can be asked of it (docs/PLAN.md).
  */
-import { lay, type Air, type Door, type Land, type Layout, type Room, type Stair } from './layout'
+import { lay, turning, type Air, type Door, type Land, type Layout, type Room, type Stair } from './layout'
 import { C1, COURT, DOME, inWing, MARBLE, NAVE, ofWing, RING, SIDE, type Vec3, type Wing, type ZoneId } from './base'
 import { CROSSINGS, BENCHED, eveningGate, FALL, NORTH_BENCHES, NORTH_DOORS, NORTH_LAMPS, NORTH_LANDS, NORTH_LANDS_LAST, NORTH_ROOMS, NORTH_SKIES, NORTH_SLOTS, NORTH_SOLIDS, NORTH_STAIRS, NORTH_WAYS, northCalm, northRoof, reliefGap, STAR, TIER_DIYAS, TIERS, WATERS, WELL } from './north'
 import { azimuth, block, box, disc, outline, polar, rad, starPoints, type Pt, type Shape } from './outline'
@@ -198,7 +198,7 @@ export const SUN_GOLD = sunDir(270, 19.1)
 const high = ([x, z]: Pt, y: number): Vec3 => [x, y, z]
 /** Between the works and the doors of the Ambulatory. */
 const RING_LAMPS = [20.5, 46, 73, 97, 118, 163, 197, 222.5, 247.5, 260, 292, 312, 339]
-export interface Lamp { p: Vec3; power: number; /** standing lamp, or a hanging ring of flames */ hang?: number; /** a bowl on an arm: where the arm goes into the wall */ wall?: Pt; /** a small bowl standing on a ledge: how high the ledge is */ ledge?: number }
+export interface Lamp { p: Vec3; power: number; /** standing lamp, or a hanging ring of flames */ hang?: number; /** a bowl on an arm: where the arm goes into the wall */ wall?: Pt; /** a small bowl standing on a ledge: how high the ledge is */ ledge?: number; /** its light ends there, metres: for the many small bowls of the turning stairs. `wall` is then where the bowl stands, its flame at the lip */ reach?: number }
 /** Lamps on the walls of the two side rooms, a hand's breadth beside what is carved there, so that the light grazes it: [out, to the left, height, the wall's direction from there]. */
 type Bracket = [number, number, number, 'end'?]
 const BRACKETS: Record<'workshop' | 'bazaar', Bracket[]> = {
@@ -206,7 +206,7 @@ const BRACKETS: Record<'workshop' | 'bazaar', Bracket[]> = {
   bazaar: [66.5, 72.5, 84].flatMap((x): Bracket[] => [[x + (x < 71 ? -0.84 : 0.84), 7.68, 2.9], [x + (x < 71 ? 0.84 : -0.84), -7.68, 2.9]]).concat([[60.5 + 0.84, -7.68, 2.9], [78.5 - 0.84, -7.68, 2.9]]),
 }
 export const LAMPS: Lamp[] = [
-  { p: [1.95, 2.6, M.z - 1.5], power: 13 }, { p: [-2.35, 0.55, M.z - 2.2], power: 5 }, // the second a low bowl, for the fields between the pilasters and the lotus overhead
+  { p: [2.35, 1.6, M.z - 0.9], power: 11 }, { p: [-2.3, 0.55, M.z - 0.9], power: 8 }, // low, one before each of the two lords: light from beside and below brings their relief out, and still reaches the lotus overhead
   ...[-29.1, -20.4, 22.7, 26.9].map((x) => ({ p: [x, 2.6, 24.1] as Vec3, power: 12 })), // before the map wall and the partners' slab
   ...[-1, 1].flatMap((s) => [10.9, 25.7, s < 0 ? 40.5 : 39.85].map((x) => ({ p: [NAVE.x0 + x, 3.2, NAVE.zc + s * 6.6] as Vec3, power: 11, wall: [NAVE.x0 + x, NAVE.zc + s * (NAVE.half - 0.16)] as Pt }))), // on arms from the half pillars of the aisles, clear of every work
   // on the ledge at the foot of the Nave's vault, whose stone would else lie in the dark; set down by hand, no two alike
@@ -220,15 +220,18 @@ export const LAMPS: Lamp[] = [
   ...(['workshop', 'bazaar'] as const).flatMap((w) => ([[66.5, 10.7, 14.4], [75.5, 11.7, 14.8]] as const).map(([out, quarry, dome]) => ({ p: high(inWing(w, out), 5), power: 24, hang: w === 'workshop' ? quarry : dome }))),
   ...(['workshop', 'bazaar'] as const).flatMap((w) => BRACKETS[w].map(([out, left, y, end]) => ({ p: high(inWing(w, out, left), y), power: 15, wall: end ? inWing(w, out + 0.8, left) : inWing(w, out, left + Math.sign(left) * 0.8) }))),
   ...NORTH_LAMPS,
+  // small bowls on the sills of the two guardians in the way into the Sanctum; at the end, for others are known by their number
+  ...[-1, 1].map((s): Lamp => ({ p: [s * (MONO.doorW - 0.1), 1.35, 1.29], power: 0.8, ledge: 1.22 })),
 ]
 
 /** Every flame: the lamps, the rings of the chandeliers, and the oil lamps set along the stepwell's terraces. [x, y, z, size] */
 export const FLAMES: [number, number, number, number][] = []
 export const CHANDELIER_R = 0.95
-for (const l of LAMPS) {
-  if (!l.hang) FLAMES.push([...l.p, l.ledge ? 0.05 + 0.085 * l.power : 1])
+const flame = (l: Lamp) => {
+  if (!l.hang) FLAMES.push([...l.p, l.ledge ? Math.max(0.36, 0.05 + 0.085 * l.power) : 1])
   else for (let k = 0; k < 12; k++) FLAMES.push([l.p[0] + Math.sin((k * Math.PI) / 6) * CHANDELIER_R, l.p[1], l.p[2] + Math.cos((k * Math.PI) / 6) * CHANDELIER_R, 0.62])
 }
+LAMPS.forEach(flame)
 /** Oil bowls on the sills of some niches of the Upper Walk: on the wall of a bay that sees no sunlit stone, and here and there along the gallery. Each a little to one side of its figure; what stands under them is tests/unit/stone-closed.test.ts's to watch. */
 export const WALK_BOWLS: Vec3[] = [
   [27.25, 9.45, -45.43], [39.6, 9.45, -17.48], [48.53, 9.7, -14.25], [49.53, 9.45, -7.48], [41, 9.45, -6.81], [40.26, 9.45, 0.18], [33.28, 9.7, 32.71],
@@ -236,8 +239,10 @@ export const WALK_BOWLS: Vec3[] = [
   [-13.66, 9.7, 43.63], [-24.88, 9.7, 38.91], [-28.19, 9.45, 28.96], [-39.53, 9.45, 25.88], [-43.2, 9.7, 20.46], [-36.89, 9.45, 14.15], [-49.22, 9.45, 2.54],
   [-39.6, 9.45, -17.48], [-30.88, 9.45, -31.14], [-25.45, 9.7, -39.12], [-22.19, 9.45, -41.27],
 ]
+/** Oil bowls in the Sanctum: five on a low sill at the foot of the altar, where nobody's feet come, and two over the little door behind it, under the halo. The fourth number is the strength. */
+export const ALTAR_BOWLS: [number, number, number, number][] = [[-0.78, 0.06, -4.8, 0.5], [-0.41, 0.06, -4.71, 0.6], [0.02, 0.06, -4.68, 0.6], [0.4, 0.06, -4.7, 0.6], [0.79, 0.06, -4.79, 0.5], [-0.88, 3.087, M.z - MONO.cella + 0.18, 0.5], [0.88, 3.087, M.z - MONO.cella + 0.18, 0.5]]
 /** Rows of small oil lamps. The fourth number is a lamp's strength, 1.5 where there is none. */
-export const DIYAS: [number, number, number, number?][] = [...TIER_DIYAS, ...WALK_BOWLS.map(([x, y, z]): [number, number, number, number] => [x, y, z, 0.2])]
+export const DIYAS: [number, number, number, number?][] = [...TIER_DIYAS, ...ALTAR_BOWLS, ...WALK_BOWLS.map(([x, y, z]): [number, number, number, number] => [x, y, z, 0.2])]
 /** Along the inner edge of the moat, a hand's breadth from the water and clear of the bridge. */
 { const q = moat(MONO.moatIn - 0.3), L = q.map((a, i) => { const b = q[(i + 1) % q.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]) }), all = L.reduce((a, b) => a + b, 0), n = 38
   for (let k = 0; k < n; k++) { let d = ((k + 0.5) / n) * all, i = 0; while (d > L[i]) d -= L[i++]; const a = q[i], b = q[(i + 1) % q.length], x = a[0] + ((b[0] - a[0]) * d) / L[i], z = a[1] + ((b[1] - a[1]) * d) / L[i]; if (z < MONO.z || Math.abs(x) > MONO.bridge + 0.4) DIYAS.push([x, 0, z]) } }
@@ -456,10 +461,33 @@ const wide = (w: Wing, north: number, south = SIDE.half + 1.5): Shape => ({ k: '
 const turn = (id: string, a: string, b: string, c: Pt, r: number, y0: number, y1: number, foot: number, head: number): Stair => ({ id, a, b, c, r, y0, y1, foot, head })
 export const STAIRS: Stair[] = [
   ...[33.75, 146.25, 213.75, 326.25].map((az, k) => turn(`up${k + 1}`, 'ring', 'upper', on1(39.7, az), 2, 0, RING.up, az, az)),
-  ...([['rim-up', 152], ['rim-down', 168]] as const).map(([id, az]) => { const c = on1(53.6, az); return turn(id, 'upper', 'rim', c, 2.1, RING.up, RIM.y, azimuth(c, C1), azimuth(c, [21, 50])) }),
+  ...([['rim-up', 152], ['rim-down', 168]] as const).map(([id, az]) => { const c = on1(53.6, az); return { ...turn(id, 'upper', 'rim', c, 2.1, RING.up, RIM.y, azimuth(c, C1), azimuth(c, [21, 50])), over: RIM.y - 3 } }), // in the rock up to the last turn, which lies open to the sky: only there the eye has to be used to daylight
   turn('tower', 'sanctum', 'terrace', [0, C1[1] - 6.35], 1.5, 0, BRIDGE.y1, 180, 0),
   ...NORTH_STAIRS,
 ]
+/** The wall round a turning stair is laid in courses, each cut in four: how high such a quarter is. What is cut into the wall begins and ends on them, and on a multiple of 7.5 degrees, so that no stone has to be broken for it. */
+export const COURSE = 7.5
+export const course = (s: Stair) => { const tall = s.y1 - s.y0 + 2.35; return tall / Math.ceil(tall / 1.2) / 4 }
+/** Niches for an oil bowl in the outer wall of the six stairs round the court, breast high, one about every half turn and none straight over the one before the last. `az`: seen from the stair's middle; two columns wide. */
+export interface Hollow { stair: string; az: number; y0: number; y1: number }
+export const NICHES: Hollow[] = STAIRS.slice(0, 6).flatMap((s) => {
+  const t = turning(s), q = course(s), l: Hollow[] = [], top = s.b === 'rim' ? s.y1 - 3.5 : Infinity // from there up daylight comes down the steps
+  for (let u = 90; u < t.sweep - 60 && t.y(u) < top; u += 172.5) { const k = Math.round((t.y(u) - s.y0 + 1.17) / q); l.push({ stair: s.id, az: (((Math.round((s.foot + t.dir * u) / COURSE) * COURSE) % 360) + 360) % 360, y0: s.y0 + k * q, y1: s.y0 + (k + 2) * q }) }
+  return l
+})
+for (const n of NICHES) { const s = STAIRS.find((q) => q.id === n.stair)!, l: Lamp = { p: high(polar(s.c, s.r - 0.02, n.az), n.y0 + 0.135), power: 2, wall: polar(s.c, s.r + 0.08, n.az), ledge: n.y0 + 0.004, reach: 6 }; LAMPS.push(l); flame(l) }
+/** Slits through the wall between a stair and the court, where only a metre and a half of rock stands between them: wide on the steps, a hand wide outside, in the plain courses between what is carved there. `at`: the middle of its mouth on the court's wall, `along` that wall, `out` its mouth's foot and head. None through the walls that carry the map and the partners' slab. */
+export interface Slit extends Hollow { at: Pt; along: Pt; out: readonly [number, number] }
+export const SLIT = 0.16
+export const SLITS: Slit[] = (() => {
+  const wall = outline({ k: 'star', c: C1, r: COURT.r, turns: COURT.turns }).rings()[0]
+  return STAIRS.slice(0, 4).flatMap((s) => wall.flatMap((a, i): Slit[] => {
+    const b = wall[(i + 1) % wall.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), along: Pt = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], u = (s.c[0] - a[0]) * along[0] + (s.c[1] - a[1]) * along[1], at: Pt = [a[0] + along[0] * u, a[1] + along[1] * u]
+    if (u < 0 || u > l || Math.hypot(at[0] - s.c[0], at[1] - s.c[1]) > s.r + 2) return []
+    const az = (Math.round(azimuth(s.c, at) / COURSE) * COURSE) % 360, q = course(s), t = turning(s), first = t.y((((az - s.foot) * t.dir) % 360 + 360) % 360); if (az === 0) return []
+    return ([[1, 5.62, 6.5], [2, 7.94, 8.54]] as const).map(([n, lo, hi]) => { const k = Math.round((Math.min(first + (n * 360 * (s.y1 - s.y0)) / (t.sweep - 60) + 1.2, 8.2) - s.y0) / q); return { stair: s.id, az, y0: s.y0 + k * q, y1: s.y0 + (k + 3) * q, at, along, out: [lo, hi] as const } })
+  }))
+})()
 
 /** Somewhere to sit: a block of the same rock, left standing. `along` is half its length; it faces `yaw`. */
 export interface Bench { id: string; zone: ZoneId; x: number; z: number; /** height of the floor */ y: number; yaw: number; along: number }
