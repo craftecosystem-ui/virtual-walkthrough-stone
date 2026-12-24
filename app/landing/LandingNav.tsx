@@ -8,7 +8,7 @@ const SHORT: Record<Lang, string> = { en: 'En', hi: 'हि', bn: 'বা' }
 
 /**
  * The landing page's top bar. Transparent over the hero, it solidifies once the page scrolls,
- * tucks away while reading downwards and returns on the way back up. Below 1080 px the links
+ * tucks away while reading downwards and returns on the way back up. Below 1180 px the links
  * move into a full-height menu sheet. Also drives the page's scroll-reveal motion (skipped
  * entirely under prefers-reduced-motion).
  *
@@ -124,7 +124,7 @@ export function LandingNav({ lang, w, title, gallery, tour, guide }: { lang: Lan
       e.preventDefault()
       items[next]?.focus()
     }
-    const onResize = () => window.innerWidth > 1080 && close(false)
+    const onResize = () => window.innerWidth > 1180 && close(false)
     window.addEventListener('keydown', onKey)
     window.addEventListener('resize', onResize)
     return () => {

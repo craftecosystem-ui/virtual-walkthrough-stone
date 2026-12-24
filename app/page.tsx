@@ -14,6 +14,7 @@ import captured from './landing/captured.json'
 import { FEATURE_GROUPS, ROOM_GROUPS, UNTIL } from './landing/cards'
 import { HeroMedia } from './landing/HeroMedia'
 import { LandingNav } from './landing/LandingNav'
+import { Letters } from './landing/Letters'
 import { Shot } from './landing/Shot'
 import { WORDS } from './landing/words'
 import './landing/landing.css'
@@ -42,6 +43,7 @@ export default async function Landing({ searchParams }: { searchParams: Search }
   const ours = lang === 'en' ? texts : undefined, title = w.title ?? (ours?.title || SITE.shortName), fresh = works.filter((p) => NEW.has(p.id)).length, value: Partial<Record<string, string>> = lang === 'en' ? { new: capital(spelt(fresh)), views: capital(spelt(FRAMES.length)) } : { new: num(fresh), views: num(FRAMES.length) }, film = HAVE.has('hero.webm') ? '/brand/landing/hero' : null, closing = img('stepwell')
   return (
     <div className="lp st-tongue" id="top" lang={lang}>
+      <Letters lang={lang} />
       <a className="lp-skip" href="#main">{w.skip}</a>
       <LandingNav lang={lang} w={w} title={title} gallery={to('/gallery')} tour={to('/gallery?autostart&tour')} guide={to('/guide')} />
       <main id="main">

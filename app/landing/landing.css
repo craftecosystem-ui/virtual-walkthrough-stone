@@ -369,6 +369,9 @@
   height: 38px;
   width: auto;
 }
+.lp-nav__iit {
+  flex: none;
+}
 .lp-nav__iit img {
   height: 44px;
   width: auto;
@@ -488,7 +491,7 @@
   transform: rotate(-45deg);
 }
 
-/* menu sheet (≤ 1080 px) */
+/* menu sheet (≤ 1180 px) */
 .lp-menu {
   position: fixed;
   z-index: -1;
@@ -551,7 +554,7 @@
   }
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1180px) {
   .lp-nav__bar {
     grid-template-columns: auto 1fr;
   }
@@ -1610,6 +1613,11 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+/* the languages' own names are there in every language, also where the device has no such letters */
+.lp [lang='hi'],
+.lp [lang='bn'] {
+  font-family: Inter, 'Stone Names', var(--font-indic-sans), system-ui, sans-serif;
 }
 @media (max-width: 420px) {
   .lp-nav__iit {
