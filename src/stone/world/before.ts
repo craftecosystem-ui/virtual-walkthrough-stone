@@ -14,7 +14,7 @@ export function readPose([x, z, yaw, pitch = 0, h]: readonly number[], plan: Gro
   const y = h === undefined ? plan.meant.groundY(x, z) : plan.groundY(x, z, h); return plan.walkable(x, z, y) ? [x, z, yaw, pitch, y] : null
 }
 /** Where one stands at first in a room. */
-export const arrival = (zone: ZoneId, pitch = zone === 'rim' ? -17 : 0 /* there one looks down into the court */): Pose => { const { arrive: [x, z, yaw], floor } = ZONES.find((q) => q.id === zone)!; return [x, z, yaw, pitch, groundY(x, z, floor)] }
+export const arrival = (zone: ZoneId, pitch = zone === 'rim' ? -20 : 0 /* there one looks down into the court */): Pose => { const { arrive: [x, z, yaw], floor } = ZONES.find((q) => q.id === zone)!; return [x, z, yaw, pitch, groundY(x, z, floor)] }
 /** What stands about, with its foot and its top. */
 export type Round = readonly Disc[]
 /** `want` metres from it on the side it faces, or as near to that as the room allows, looking at `height` metres above its floor. */
