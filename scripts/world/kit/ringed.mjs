@@ -3,8 +3,10 @@
  * pilasters stand on the ends, and ribs go over the ceiling from one wall's pilasters to the other's.
  */
 import * as P from '../../../src/stone/world/plan.ts'
+import { bent } from './curved.mjs'
 import { Face } from './face.mjs'
 import { run, Way } from './lines.mjs'
+import { sandstone } from './stone.mjs'
 
 const DEG = Math.PI / 180, turnOf = (a) => ((a % 360) + 360) % 360
 /** Everything round one middle. */
@@ -58,4 +60,10 @@ const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6
 export function rib(c, a, b, half, mat, o = {}) {
   const way = new Way([a, b]), left = half.map(([d, y]) => [-d, y]), line = [...left, ...[...half].reverse().map(([d, y]) => [d, y])], n = line.map((p, k) => { const q = line[Math.max(0, k - 1)], s = line[Math.min(line.length - 1, k + 1)], x = s[1] - q[1], y = -(s[0] - q[0]), l = Math.hypot(x, y) || 1; return [...p, x / l, y / l] })
   run(c, way, n, { mat, ends: false, step: 1.6, ...o })
+}
+/** Where a turning stair opens into the round, the plan's cheeks and soffit end in steps of a tile before the carved wall: a cheek a finger behind either and a lid a finger over them, or one looks out beside the posts and over the lintel. `m`: the middle of the opening on the wall's line; `az`: which way one leaves the stair there. */
+export function behindJambs(c, m, az, y, high) {
+  const a = az * DEG, at = (d, q, h) => [m[0] + d * Math.sin(a) + q * Math.cos(a), y + h, m[1] - d * Math.cos(a) + q * Math.sin(a)], d0 = -0.7, d1 = -0.006, w = 0.767, top = high + 0.012, eye = at(-0.3, 0, high / 2)
+  for (const s of [-1, 1]) bent(c, (u, v) => at(d0 + (d1 - d0) * u, s * w, -0.02 + (top + 0.02) * v), 1, 1, sandstone, eye)
+  bent(c, (u, v) => at(d0 + (d1 - d0) * u, w * (2 * v - 1), top), 1, 1, sandstone, eye)
 }
