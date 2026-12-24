@@ -42,7 +42,7 @@ const shoe = (x, y, r, n = 22, low = 0.62) => Array.from({ length: n + 1 }, (_, 
 export function carve(Z) {
   const c = new Chunk('nave').mapped()
   way(c); floor(c); aisles(c); gallery(c); vault(c); front(c); apse(c); stupa(c)
-  for (const l of P.lampsIn('nave')) lamp(c, { ...l, p: [l.p[0], l.p[1], l.p[2] - N.zc] })
+  for (const l of P.lampsIn('nave')) lamp(c, { ...l, p: [l.p[0], l.p[1], l.p[2] - N.zc], wall: l.wall && [l.wall[0], l.wall[1] - N.zc] })
   settle(c, Z.nave.mapped(), at); seats(Z.nave, 'nave'); Z['nave+'] = STAND; Z.nave.leave = beyondDoors('nave'); closeBy(Z.nave); (Z.repeats ??= {}).nave = REPEATS
 }
 
