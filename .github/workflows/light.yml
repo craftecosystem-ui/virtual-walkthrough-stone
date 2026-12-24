@@ -807,7 +807,10 @@ jobs:
       - run: npm ci && mkdir -p out
       - if: matrix.tree == 'now'
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && cp -R ../baked/. public/world/ && npx tsx scripts/look/chip.mjs out/chip-${{ matrix.tier }}.json ${{ matrix.tier }}
+        run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && cp -R ../baked/. public/world/ && { [ ! -s .github/light-sight ] || { gh run download "$(cat .github/light-sight)" -n sight -D ../sight && cp ../sight/* public/world/; }; } && npx tsx scripts/look/chip.mjs out/chip-${{ matrix.tier }}.json ${{ matrix.tier }}
+      # what has left the chip is back before it is seen, at a run and at a walk, and no picture falters over it
+      - if: matrix.tree == 'now' && !cancelled()
+        run: bad=0; npx tsx scripts/look/fro.mjs out/fro-run-${{ matrix.tier }}.json ${{ matrix.tier }} || bad=1; npx tsx scripts/look/fro.mjs out/fro-walk-${{ matrix.tier }}.json ${{ matrix.tier }} hall-stepwell,ring-marble,cleft-hall 1.6 || bad=1; exit $bad
       - if: matrix.tree == 'live'
         run: git worktree add ../live origin/main && ln -s "$PWD/node_modules" ../live/node_modules && cp scripts/look/chip*.mjs scripts/look/browser.mjs ../live/scripts/look/ && cd ../live && npx tsx scripts/look/chip.mjs "$GITHUB_WORKSPACE/out/chip-${{ matrix.tier }}-live.json" ${{ matrix.tier }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -829,7 +832,7 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci && mkdir -p out
       - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
-        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && cp -R ../baked/. public/world/
+        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && cp -R ../baked/. public/world/ && { [ -n "$BAKED" ] || [ ! -s .github/light-sight ] || { gh run download "$(cat .github/light-sight)" -n sight -D ../sight && cp ../sight/* public/world/; }; }
       - run: npx tsx scripts/look/full.mjs out/anew-${{ matrix.tier }}.json ${{ matrix.tier }} 25 60 anew
       - if: always()
         run: npx tsx scripts/look/full.mjs out/full-${{ matrix.tier }}.json ${{ matrix.tier }} 25
