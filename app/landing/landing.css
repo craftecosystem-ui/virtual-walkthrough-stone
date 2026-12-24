@@ -1685,6 +1685,9 @@
 .lp:is(:lang(ur), :lang(ks)) :is(h1, h2, h3, .lp-hero__sub, .lp-lede) {
   line-height: 1.95;
 }
+.lp:is(:lang(ur), :lang(ks)) :is(.lp-eyebrow, .lp-hero__kicker) {
+  margin-bottom: 14px !important;
+}
 /* scripts with wide letters: one long word fits a phone */
 @media (max-width: 640px) {
   .lp:is(:lang(ml), :lang(ta), :lang(te), :lang(kn), :lang(sat), :lang(mni)) .lp-hero__title {

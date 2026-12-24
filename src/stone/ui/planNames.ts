@@ -14,6 +14,8 @@ const WIDE: [from: number, to: number, wide: number][] = [[0x600, 0x6ff, 0.56], 
 const wideAs = (c: string) => { const k = c.codePointAt(0)!; return WIDE.find(([a, b]) => k >= a && k <= b)?.[2] ?? (/[A-Z]/.test(c) ? 0.68 : 0.49) }
 /** A cautious width: Cormorant is narrow, the faces of India are wider, and signs above and below a letter take no width. */
 export const widthOf = (s: string, size: number) => size * [...s].reduce((w, c) => w + (/\p{M}/u.test(c) ? (/\p{Mc}/u.test(c) ? 0.3 : 0) : c === ' ' ? 0.25 : wideAs(c)), 0)
+/** How large the word for north stands under the arrow, which is thirteen units from the plan's edge; 0 where the arrow has to do alone. */
+export const northOf = (word: string) => { const size = Math.min(6.5, 23 / widthOf(word, 1)); return size < 4.5 ? 0 : size }
 const two = (s: string) => { const w = s.split(' '); let best = [s]; for (let i = 1; i < w.length; i++) { const l = [w.slice(0, i).join(' '), w.slice(i).join(' ')]; if (Math.max(l[0].length, l[1].length) < Math.max(...best.map((x) => x.length))) best = l } return best }
 export const meet = (a: Box, b: Box, gap = 0) => a.x0 < b.x1 + gap && b.x0 < a.x1 + gap && a.z0 < b.z1 + gap && b.z0 < a.z1 + gap
 const within = (a: Box, b: Box, m: number) => a.x0 >= b.x0 + m && a.x1 <= b.x1 - m && a.z0 >= b.z0 + m && a.z1 <= b.z1 - m

@@ -13,7 +13,8 @@ import { SheetFrame } from './Frame'
 import { IconMap, IconMinus } from './icons'
 import { outline } from '../world/outline'
 import { FLOORS, GROUND, namesOn, ROOMS, roomsOver, sheetAt, sheetOf, TERRACES, VIEW } from './plan2d'
-import { LEAD } from './planNames'
+import { LEAD, northOf } from './planNames'
+import { house } from '../i18n/more/house'
 import { setPrefs, usePrefs } from './prefs'
 import { current, setPage, visitPiece, visitRoom, visitStation } from './session'
 import { useStamps } from './Todo'
@@ -40,7 +41,7 @@ function useOthers(): Other[] {
 }
 
 function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot?: (z: ZoneId | null) => void; go: (z: ZoneId) => void }) {
-  const zone = useStone((s) => s.zone), pieces = useStone((s) => s.pieces), done = useStamps(), { t, room, station, work } = useT(), others = useOthers()
+  const zone = useStone((s) => s.zone), pieces = useStone((s) => s.pieces), done = useStamps(), w = useT(), { t, room, station, work } = w, others = useOthers(), north = northOf(w.part(house)('wall.north'))
   // the map follows the visitor from floor to floor; another floor can be looked at, until one walks to a new floor oneself. A room pointed at in the list shows its own
   const [here, setHere] = useState(() => { const p = current()?.visitor.pos; return p ? sheetAt(p.x, p.z, p.y) : GROUND }), [other, setOther] = useState<{ from: string; to: string } | null>(null)
   const sheet = hot ? (FLOORS.includes(sheetOf(hot)) ? sheetOf(hot) : here) : other?.from === here ? other.to : here
@@ -84,7 +85,7 @@ function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot
       {STATIONS.filter((s) => sheetAt(s.x, s.z, s.y) === sheet).map((s) => { const r = (full ? 2.6 : 3.2) * (round ? 0.6 : 1); return <path key={s.id} d={`M${s.x} ${s.z - r}l${r} ${r}-${r} ${r}-${r}-${r}Z`} className="st-do" data-done={s.id in done || undefined} {...(full ? { onClick: () => visitStation(s.id) } : {})}>{full && <title>{station(s.id).name}</title>}</path> })}
       {names.map((n) => n.curve ? <g key={n.id}><path id={`st-arc-${kind}-${n.id}`} d={n.curve} fill="none" /><text dominantBaseline="middle" className={`ui-map__label st-name${zone === n.id ? ' is-current' : ''}`} style={{ fontSize: `${LETTERS[kind]}px` }}><textPath href={`#st-arc-${kind}-${n.id}`} startOffset="50%">{n.lines[0]}</textPath></text></g> : <text key={n.id} x={n.x} y={n.z - ((n.lines.length - 1) * LEAD * LETTERS[kind]) / 2} dominantBaseline="middle" className={`ui-map__label st-name${zone === n.id ? ' is-current' : ''}`} style={{ fontSize: `${LETTERS[kind]}px` }}>{n.lines.map((l, i) => <tspan key={i} x={n.x} dy={i ? LEAD * LETTERS[kind] : 0}>{l}</tspan>)}</text>)}
       {others.filter((o) => sheetAt(o.x, o.z, o.y) === sheet).map((o) => <circle key={o.id} cx={o.x} cy={o.z} r={2.6 * k} className="st-other" data-docent={o.docent || undefined}><title>{t(o.docent ? 'live.guide' : 'live.visitor')}</title></circle>)}
-      {!round && <g transform={`translate(${VX + 13} ${VZ + 16})`} aria-hidden="true"><path d="M0 -9L4 3 0 .6 -4 3Z" fill="#6f665c" /><text className="ui-map__north" y="12">N</text></g>}
+      {!round && <g transform={`translate(${VX + 13} ${VZ + 16})`} aria-hidden="true"><path d="M0 -9L4 3 0 .6 -4 3Z" fill="#6f665c" />{north > 0 && <text className="ui-map__north" y="12" style={{ fontSize: `${north}px` }}>{w.part(house)('wall.north')}</text>}</g>}
     </svg>
     <svg ref={me} className={round ? 'st-me st-me--round' : 'st-me'} data-away={sheet !== here || undefined} viewBox={round ? `${-SPAN / 2} ${-SPAN / 2} ${SPAN} ${SPAN}` : `0 0 ${VW} ${VH}`} aria-hidden="true"><path d={cone(CONE * k)} fill={`url(#st-cone-${kind})`} /><circle className="ui-map__dot" r={3.6 * k} /></svg>
     {!round && FLOORS.length > 1 && <span className="st-mapseg st-floors" role="group" aria-label={t('map.floors')}>{[...FLOORS].reverse().map((f) => <button key={f} type="button" data-floor={f} data-here={f === here || undefined} aria-pressed={sheet === f} onClick={() => setOther(f === here ? null : { from: here, to: f })}>{t(`map.floor.${f}` as Key)}</button>)}</span>}
@@ -96,7 +97,7 @@ export const narrow = () => innerWidth <= 720
 /** Shown or not until the visitor says otherwise: open where there is room for it. */
 export const planShown = (plan: boolean | null) => plan ?? innerWidth > 900
 export function MapCard({ yields }: { yields: boolean }) {
-  const { plan, map } = usePrefs(), open = planShown(plan), { t } = useT(), [small, setSmall] = useState(narrow)
+  const { plan, map } = usePrefs(), open = planShown(plan), w = useT(), { t } = w, [small, setSmall] = useState(narrow)
   useEffect(() => { const f = () => setSmall(narrow()); addEventListener('resize', f); return () => removeEventListener('resize', f) }, [])
   const go = (z: ZoneId) => { visitRoom(z); if (small) setPrefs({ plan: false }) }
   return (
@@ -109,7 +110,7 @@ export function MapCard({ yields }: { yields: boolean }) {
             <button type="button" className="ui-icon-btn" data-map="full" aria-label={t('map.full')} title={t('map.full')} aria-keyshortcuts="Shift+M" onClick={() => setPage({ sheet: 'map' })}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" /></svg></button>
             <button type="button" className="ui-icon-btn" aria-label={t('hud.mapHide')} title={t('hud.mapHide')} onClick={() => setPrefs({ plan: false })}><IconMinus /></button>
           </div>
-          {map === 'round' ? <div className="st-round"><Plan kind="round" go={go} /><b aria-hidden="true">N</b></div> : <Plan kind="whole" go={go} />}
+          {map === 'round' ? <div className="st-round"><Plan kind="round" go={go} /><b aria-hidden="true">{w.part(house)('wall.north')}</b></div> : <Plan kind="whole" go={go} />}
         </div>
       ) : <button type="button" className="ui-map__toggle ui-panel" aria-label={t('hud.mapShow')} onClick={() => setPrefs({ plan: true })}><IconMap /><span>{t('map.button')}</span></button>}
     </div>
