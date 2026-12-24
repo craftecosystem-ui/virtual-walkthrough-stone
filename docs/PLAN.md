@@ -160,6 +160,7 @@ drawing, and `stone-least.test.ts` has nothing left that is still due. Where it 
 | Lotus Court | an open wedge | blind arches, small windows above, two trees, benches in the rock | the same |
 | Moon courts, Colossus | walls | blind arches and small upper arches | the same |
 | Descent, walls beside the great stair | bare | on the landings small niches with standing figures, and a creeper with flowers and veined leaves (`stair.py`), drawn for this place, not taken from a scan | one passes them a step away |
+| Court of the Moon | outer wall | a pond at night: lilies open, lotuses shut, geese, the moon growing from field to field among its twenty-seven mansions (`pond.py`); drawn for this room, not taken from scans | the friezes of geese and lotuses of old India |
 
 The stands of the northern rooms opened empty and have been filled since; `EMPTY_NORTH` still names them (`cell-1` to `cell-9`, `quarry-1` to `-5`, `dawn-1` to `-3`, `moon-1` to `-3`), and since then `dawn-4` to `-6` on one sill, `moon-4`, `lotus-1`, `frieze-c4` and `-c5` either side of one slab. Of the 201 stands fifteen are free today: six in the Workshop, three on the Rim, one in the Bazaar, five in the Hall of Pillars.
 The Hindi and Bengali names and lines of the six new places are drafts. Pictures for the home page need the carved rooms.
