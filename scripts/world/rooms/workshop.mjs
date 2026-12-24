@@ -15,6 +15,7 @@ import { patternWall } from '../kit/pattern.mjs'
 import { threshold } from '../kit/ways.mjs'
 import { dancer } from '../kit/dancer.mjs'
 import { lifts } from '../kit/lifts.mjs'
+import { begun, groove, mark, socket } from '../kit/traces.mjs'
 import { block, chips, quarried, wedged } from '../kit/quarry.mjs'
 import { basalt, gold, limestone, marble, paving, sandstone } from '../kit/stone.mjs'
 import { box, Face, foiled, settle, worn } from '../kit/surface.mjs'
@@ -80,9 +81,17 @@ function walls(c) {
     for (let i = 1; i < cuts.length; i++) {
       const a0 = cuts[i - 1] - (i === 1 ? ext[0] : 0), a1 = cuts[i] + (i === cuts.length - 1 ? ext[1] : 0), h = top(...place((cuts[i - 1] + cuts[i]) / 2)), b0 = Math.max(0, Math.min(bench(e.p[1]), bench(e.q[1])) - 0.05); const end = !along && e.p[0] > 89 && e.l > 10, m = e.l / 2, T = h + 0.36, levels = LEVELS.filter(([y]) => y > b0 + 0.9 && y < h - 1.1), low = LEVELS.filter(([y]) => y <= b0 + 0.9).at(-1)?.[1] ?? 0
       // at the far end the work stopped halfway: a dancer still in the rock to one side, her head and arms finished and her feet not begun, a block with a trench round it to the other
-      lifts(f, a0, b0, a1, T, { mat: rock, at: [b0, ...levels.map(([y]) => y), T], back: [low, ...levels.map(([, d]) => d)], most: end ? 0.86 : DEEP - 0.04, seed: k * 13 + i, still: [i > 1 || jut[0], i < cuts.length - 1 || jut[1]], holes: own.filter((o) => o[0] >= a0 - 0.01 && o[2] <= a1 + 0.01 || o[4] === 'door'),
+      // what the men left: a row of beam sockets over the second lift, ropes' grooves under an edge, one niche given up, and their marks
+      const clear = (p, q, u, v) => p > a0 + 0.7 && u < a1 - 0.7 && v < h - 0.35 && own.every((o) => u < o[0] - 0.25 || p > o[2] + 0.25 || v < o[1] - 0.2 || q > o[3] + 0.2), pits = []
+      if (along && a1 - a0 > 3) {
+        const given = k === GIVEN[0] && i === GIVEN[1] ? a0 + (a1 - a0) * GIVEN[2] : null; if (given !== null) pits.push(begun(given, 5.42, 1.15, 1.72, 0.2))
+        for (let x = a0 + 1.1, n = 0; x < a1 - 0.8; x += 1.95 + 0.1 * hash(n * 3 + k), n++) if (hash(n * 7.7 + k * 3.1) > 0.14 && clear(x - 0.2, 5.45, x + 0.2, 5.9) && (given === null || Math.abs(x - given) > 1.1)) pits.push(socket(x, 5.5 + 0.03 * hash(n + k * 5), 0.23, 0.27, 0.24))
+        for (const [n, q] of [0.31, 0.345, 0.72].entries()) { const x = a0 + (a1 - a0) * q; if (clear(x - 0.1, 3.4, x + 0.1, 4.9) && hash(k * 2.9 + n) > 0.25) pits.push(groove(x, 3.55 + 0.3 * hash(n + k), 4.86, 0.036, 0.034)) }
+      }
+      const face = lifts(f, a0, b0, a1, T, { pits, mat: rock, at: [b0, ...levels.map(([y]) => y), T], back: [low, ...levels.map(([, d]) => d)], most: end ? 0.86 : DEEP - 0.04, seed: k * 13 + i, still: [i > 1 || jut[0], i < cuts.length - 1 || jut[1]], holes: own.filter((o) => o[0] >= a0 - 0.01 && o[2] <= a1 + 0.01 || o[4] === 'door'),
         free: end ? [[m - 4.9, b0, m - 4.88, 4.3, 0.78], [m + 3.3, 0.62, m + 5.2, 2.0, 0.42]] : [], cracks: a1 - a0 > 9 && !end ? [[a0 + (a1 - a0) * (0.12 + 0.1 * (k % 3)), (k % 2 ? 1 : -1) * 0.22]].filter(([a]) => own.every((o) => a < o[0] - 1.6 || a > o[2] + 1.6)) : [], finish: end ? (q) => (q === 1 ? 'broken' : 'pick') : null })
-      if (end) { dancer(f, { x: m - 4.89, b0, w: 0.84, h: 4.33 - b0, foot: 0.66, tall: 2.6, back: -0.88, base: -0.4, deep: 0.38, raw: 0.03, step: 0.02, error: 0.003, seed: 31, mat: rock, open: false, done: (t) => (t > 1.02 ? 3 * (1 - smooth(1.02, 1.1, t)) : 3 * smooth(-0.04, 0.6, t)) });  wedges(f, m + 3.4, m + 5.1, 0.6); chips(c, 90, (u, v, q) => { const a = q % 3 ? m + 3 + 2.6 * u : m - 5.8 + 1.8 * u, g = f.S(a, 0, 0.04 + 0.5 * v * v); return [g[0], 0, g[2]] }, rock, 77, 0.075) }
+      if (end) { dancer(f, { x: m - 4.89, b0, w: 0.84, h: 4.33 - b0, foot: 0.66, tall: 2.6, back: -0.88, base: -0.4, deep: 0.38, raw: 0.03, step: 0.02, error: 0.003, seed: 31, mat: rock, open: false, done: (t) => (t > 1.02 ? 3 * (1 - smooth(1.02, 1.1, t)) : 3 * smooth(-0.04, 0.6, t)) }); wedges(f, m + 3.4, m + 5.1, 0.6); chips(c, 90, (u, v, q) => { const a = q % 3 ? m + 3 + 2.6 * u : m - 5.8 + 1.8 * u, g = f.S(a, 0, 0.04 + 0.5 * v * v); return [g[0], 0, g[2]] }, rock, 77, 0.075) }
+      if (a1 - a0 > 2) for (let n = 0, x = a0 + 0.9; x < a1 - 0.6; x += 1.7 + 1.9 * hash(n * 1.9 + k), n++) { const y = 3.35 + 0.95 * hash(n * 4.7 + k * 2.3); if (clear(x - 0.2, y - 0.25, x + 0.2, y + 0.25) && pits.every(({ on }) => x + 0.22 < on[0] || x - 0.22 > on[2] || y + 0.2 < on[1] || y - 0.2 > on[3])) mark(f, face, x, y, 0.2 + 0.06 * hash(n * 2.2 + k), k * 3 + n) }
     }
     for (const o of own) if (o[4] !== 'door') front(c, f, o)
     if (along) chips(c, 40, (u, v) => { const a = u * e.l, y = bench(e.p[1] + e.t[1] * a), p = f.S(a, y, 0.05 + 0.5 * v * v); return y > 0 && bench(p[2]) === y ? p : null }, rock, k * 7, 0.13)
@@ -90,6 +99,8 @@ function walls(c) {
 }
 /** Where one lift ends and the next begins, the same all round the room, and how far each lies behind the lowest. */
 const LEVELS = [[2.7, 0.15], [5.1, 0.27], [7.4, 0.36], [9.7, 0.44]]
+/** The wall whose niche was given up: which side of the outline, which part of it, how far along. */
+const GIVEN = [16, 2, 0.5]
 /** Whether the rock juts out between two sides of the outline. */
 const juts = (a, b) => a.t[0] * b.t[1] - a.t[1] * b.t[0] > 0.05
 
