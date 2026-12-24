@@ -17,7 +17,7 @@ const box = (x, z, a, b = a) => [[x - a, z - b], [x + a, z - b], [x + a, z + b],
 
 export function carve(Z) {
   const c = Z.sanctum.mapped(), north = new Face([-A, Z0], [A, Z0]), east = new Face([A, Z0], [A, Z1]), south = new Face([A, Z1], [-A, Z1]), west = new Face([-A, Z1], [-A, Z0]), o = { mat, seed: 5 }
-  c.leave = (x, y, z) => z < Z0 - 0.01 && y > 0.02 && (Math.abs(y - P.BRIDGE.y1) > 0.01 || z > M.z - 8) // the stair behind it is the plan's, up to its last step; from there on the tower's own terrace lies
+  c.leave = (x, y, z) => z < Z0 - 0.01 && y > 0.02 && !(Math.abs(x) < STAIR[0] - 0.002 && y < STAIR[1] && z > M.z - 5.07) /* the round of the stair's wall would stand out into its door */ && (Math.abs(y - P.BRIDGE.y1) > 0.01 || z > M.z - 8) // the stair behind it is the plan's, up to its last step; from there on the tower's own terrace lies
   c.plane([-A, 0, Z1], [2 * A, 0, 0], [0, 0, -2 * A], granite, 0.8); c.plane([-W, 0, M.z + M.half], [2 * W, 0, 0], [0, 0, A - M.half], granite, 0.8)
   south.hole(A - W, -1, A + W, T); north.hole(A - STAIR[0], -1, A + STAIR[0], STAIR[1])
   /* ---- foot and frieze, all the way round */

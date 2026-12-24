@@ -260,7 +260,9 @@ function crossing(c) {
   // the eye
   const e = P.WING_SKY.bazaar.find(([x]) => x === MID), y = tops.at(-1), last = RS.length - 1, h = Math.hypot(e[2], e[3]) + 0.01 /* the square the plan asks for lies within it */, m = 96, lobe = (t) => h + 0.13 * Math.abs(Math.sin(t * 8)) ** 0.7, on = (r) => Array.from({ length: m }, (_, k) => { const t = (k / m) * 2 * Math.PI, q = r(t); return [MID + q * Math.cos(t), q * Math.sin(t)] })
   c.patch((u, v) => { const t = u * 2 * Math.PI, r1 = lobe(t); return ring(t, RS[last] + (r1 - RS[last]) * v, y) }, m, 2, sandstone, { normal: () => [0, -1, 0] })
-  const eye = on(lobe); shaft(c, eye, () => y - 0.02, H, sandstone, { step: 9 }); kerb(c, eye.filter((_, k) => k % 6 === 0), H); const f = new Face(c, (a, b, d) => [a, y - d, b]); f.sweep(eye.slice().reverse(), worn([[0, -0.3], [0, 0.05], [0.04, 0.09], [0.1, 0.09], [0.13, 0.03], [0.17, -0.01]], 0.01), { closed: true, step: 9, sharp: 1.2 })
+  const eye = on(lobe), square = [[MID - e[2], -e[3]], [MID + e[2], -e[3]], [MID + e[2], e[3]], [MID - e[2], e[3]]]
+  { const top = H(MID, 0) - 0.02, n = 24, q = (k) => { const s = Math.floor(k / n), t = (k % n) / n, a = square[s % 4], b = square[(s + 1) % 4]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] }; c.patch((_, v, i) => { const p = q(i), l = Math.hypot(p[0] - MID, p[1]), k = 1 + v * ((h + 0.16) / l - 1); return [MID + (p[0] - MID) * k, top, p[1] * k] }, 4 * n, 1, sandstone, { normal: () => [0, -1, 0] }) } // the mountain is cut square, the eye is round: its four corners from below
+  shaft(c, eye, () => y - 0.02, H, sandstone, { step: 9 }); kerb(c, eye.filter((_, k) => k % 6 === 0), H); const f = new Face(c, (a, b, d) => [a, y - d, b]); f.sweep(eye.slice().reverse(), worn([[0, -0.3], [0, 0.05], [0.04, 0.09], [0.1, 0.09], [0.13, 0.03], [0.17, -0.01]], 0.01), { closed: true, step: 9, sharp: 1.2 })
 }
 
 /* ------------------------------------------------------------------ the ways in */
@@ -274,7 +276,7 @@ function passages(c) {
     // the frame on the gallery's side: the ring leaves it to us
     new Face(c, (a, b, d) => [from - d, b, a], { step: 0.9 }).sweep([[-dw, 0], [-dw, h], [dw, h], [dw, 0]], worn([[0, 0.045], [0.025, 0.055], [0.055, 0.055], [0.07, 0.03], [0.185, 0.03], [0.2, 0.055], [0.225, 0.055], [0.24, -0.06]], 0.012), { cut: { band: 'creeper', from: 0.075, to: 0.18 } }) }
   { const [m, w, g] = DOOR, tan = Math.tan((P.MARBLE.a0 - S.bazaar) * (Math.PI / 180)), end = (x) => x * tan - 0.025; c.patch((u, v) => { const x = m - w + 2 * w * u; return [x, 0, W - 0.01 + (end(x) + 0.035 - W) * (1 - v)] }, 3, 10, paving, { normal: () => [0, 1, 0] })
-    lined(c, [[m - w, W + 0.02], [m - w, end(m - w)], [m + w, end(m + w)], [m + w, W + 0.02]], g, 9) }
+    const n = w - 0.012, far = (x) => end(x) + 0.04 /* a finger narrower than the frame of the White Gallery and a little into it: no slit stays open between them */; lined(c, [[m - n, W + 0.02], [m - n, far(m - n)], [m + n, far(m + n)], [m + n, W + 0.02]], g - 0.006, 9) }
 }
 /** A panel of flowers let into a wall. */
 function reveal(f, b, s) {
