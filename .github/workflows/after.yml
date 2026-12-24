@@ -30,6 +30,8 @@ jobs:
       - run: pip install --quiet --break-system-packages numpy scipy pillow opencv-python-headless
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked
+      # what the settling has learned since the bake began goes over the finished files too: surplus faces go, by one list (pluck.mjs); done once, a second time changes nothing
+      - run: npx tsx scripts/world/settle.mjs ../baked
       # the walls go by this branch's collide.mjs, not by the one the bake began with: worked out here, or beforehand in the run named in .github/touch-run, if everything they hang on is still the same
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
