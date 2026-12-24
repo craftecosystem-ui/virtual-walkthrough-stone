@@ -13,6 +13,8 @@ const VIEWS = { seen: [[-42.9, -46.18], 45, 58.6] }; for (const az of [256, 266,
 const { page, close } = await open(tier); let bad = 0, errors = 0
 page.on('console', (m) => { if (m.type() === 'error' || /Shader Error|not compiled|stays in plain light/.test(m.text())) { errors++; console.log('ERROR on the page:', m.text().slice(0, 300)) } }); page.on('pageerror', () => { errors++ })
 try {
+  await stand(page, 'day', [G.domeX, P.EYE, G.domeZ], [G.domeX + 5, 6, G.domeZ]) // the rooms come one by one
+  await page.waitForFunction(() => S.e.chunks.some((c) => c.zone === 'marble') && S.e.lits.get('marble')?.ready && !S.e.busy, { timeout: 600000, polling: 500 })
   await page.evaluate((walls) => {
     const e = S.e, g = e.gl.getContext(), X = () => g.drawingBufferWidth, Y = () => g.drawingBufferHeight, laid = () => e.chunks.find((c) => c.zone === 'marble').mesh.children.find((c) => c.name === 'behind'), sky = e.scene.children.find((c) => c.geometry?.type === 'SphereGeometry' && c.renderOrder === 5)
     if (!laid() || !sky) throw new Error('no stone behind the joints, or no sky')
