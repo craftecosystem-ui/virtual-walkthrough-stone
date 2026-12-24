@@ -15,14 +15,18 @@ import { PANELS, SHOTS } from './landing-shots.ts'
 const base = process.argv[2] ?? 'http://localhost:3100', only = process.argv[3]?.split(','), out = 'public/brand/landing'
 const chrome = process.env.CHROME_PATH ?? ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((p) => fs.existsSync(p))
 const took = [], asked = (name, group) => { const yes = !only || only.includes(name) || only.includes(group); if (yes) took.push(name); return yes }
+/** One picture that cannot be had must not cost the others: it is tried twice, and named at the end if it is still missing. */
+const tried = async (name, take) => { for (let k = 0; k < 2; k++) try { return await take() } catch (e) { console.log(name, k ? 'given up:' : 'once more:', String(e).slice(0, 300)); } }
+const began = Date.now(), fresh = (name) => { const f = `${out}/${name === 'film' ? 'hero.mp4' : `${name}.webp`}`; return fs.existsSync(f) && fs.statSync(f).mtimeMs >= began } // an old picture under the same name is not a new one
 fs.mkdirSync(out, { recursive: true })
-const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: [...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist'], defaultViewport: { width: 1920, height: 1080 } })
+const browser = await puppeteer.launch({ executablePath: chrome, headless: true, protocolTimeout: 15 * 60000 /* a runner's Mac draws the largest courts slowly */, args: [...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist'], defaultViewport: { width: 1920, height: 1080 } })
 try {
   const page = await browser.newPage(); await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]); page.on('pageerror', (e) => console.log('page error', e.message))
   await page.goto(`${base}/gallery?autostart&noarrival&shots&quality=${process.env.TIER ?? 'medium'}`); await page.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 60000 })
   const save = async (name, data, w, q = 84) => { const b = Buffer.from(data.split(',')[1], 'base64'); await sharp(b).resize({ width: w }).webp({ quality: q }).toFile(`${out}/${name}.webp`); return b }
   for (const { name, w, h, ...cam } of SHOTS) {
     if (!asked(name, name.startsWith('f-') ? 'features' : 'rooms')) continue
+    await tried(name, async () => {
     await page.setViewport({ width: w, height: h }); const t = Date.now()
     const data = await page.evaluate(async (cam) => {
       const { engine: e, store, teleport } = window.__museum, [x, z, yaw, pitch, y] = cam.at, a = (yaw * Math.PI) / 180, b = (pitch * Math.PI) / 180, eye = [x, y + (cam.eye ?? 1.65), z]
@@ -34,11 +38,14 @@ try {
     }, cam)
     const raw = await save(name, data, w); console.log(name, Date.now() - t, 'ms')
     if (name === 'hero-gold') { await sharp(raw).resize(1200, 630, { fit: 'cover', position: 'top' }).jpeg({ quality: 86 }).toFile('app/opengraph-image.jpg'); fs.copyFileSync('app/opengraph-image.jpg', 'app/twitter-image.jpg') }
+    })
   }
   // with the museum's own panels over the picture
   for (const [name, link, act] of PANELS) {
     if (!asked(name, PANELS.findIndex(([n]) => n === name) % 2 ? 'panels-b' : 'panels-a')) continue
-    const q = await browser.newPage(); await q.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]); await q.setViewport({ width: 1440, height: 900 }); q.on('pageerror', (e) => console.log(name, 'page error', e.message))
+    await tried(name, async () => {
+    const q = await browser.newPage(); try {
+    await q.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]); await q.setViewport({ width: 1440, height: 900 }); q.on('pageerror', (e) => console.log(name, 'page error', e.message))
     const [a, h = ''] = link.split('#'); await q.goto(`${base}/gallery${a}&autostart&noarrival&nolive&noanalytics&quality=${process.env.TIER ?? 'medium'}${h ? '#' + h : ''}`); await q.waitForFunction(() => window.__museum && ['entered', 'film'].includes(window.__museum.store.getState().phase), { timeout: 90000 })
     await new Promise((r) => setTimeout(r, 6000))
     if (act === 'stop') await new Promise((r) => setTimeout(r, 5000))
@@ -59,7 +66,9 @@ try {
     else if (act === 'film') await new Promise((r) => setTimeout(r, 9000))
     else if (act === 'lit') await new Promise((r) => setTimeout(r, 6000))
     else if (act) { await q.keyboard.press(`Key${act.toUpperCase()}`); await new Promise((r) => setTimeout(r, 7000)); if (name === 'f-making') { const ok = await q.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /Model with the claw/.test(x.textContent)); b?.click(); return !!b }); if (!ok) console.log('making: no such step'); await new Promise((r) => setTimeout(r, 4500)) } }
-    await sharp(await q.screenshot({ type: 'png' })).resize({ width: 1440 }).webp({ quality: 84 }).toFile(`${out}/${name}.webp`); console.log(name); await q.close()
+    await sharp(await q.screenshot({ type: 'png' })).resize({ width: 1440 }).webp({ quality: 84 }).toFile(`${out}/${name}.webp`); console.log(name)
+    } finally { await q.close().catch(() => {}) }
+    })
   }
   if (asked('film')) {
     // one day from the look-out, sixteen seconds that begin and end in the evening light of the still picture under it
@@ -77,5 +86,5 @@ try {
     fs.rmSync(dir, { recursive: true }); console.log('film', (fs.statSync(`${out}/hero.webm`).size / 1e6).toFixed(1), (fs.statSync(`${out}/hero.mp4`).size / 1e6).toFixed(1), 'MB')
   }
 } finally { await browser.close() }
-for (const name of took) if (name !== 'film' && !fs.existsSync(`${out}/${name}.webp`)) { console.log('not taken:', name); process.exitCode = 1 }
+for (const name of took) if (!fresh(name)) { console.log('not taken:', name); process.exitCode = 1 }
 fs.writeFileSync('app/landing/captured.json', JSON.stringify({ note: 'Written by docs/tools/capture-landing.mjs: the pictures in public/brand/landing/.', files: fs.readdirSync(out).sort() }, null, 1) + '\n')
