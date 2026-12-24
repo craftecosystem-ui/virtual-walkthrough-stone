@@ -30,6 +30,7 @@ jobs:
       - run: pip install --quiet --break-system-packages numpy scipy pillow opencv-python-headless
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked
+      - run: npx tsx scripts/world/collide.mjs --unbaked && cp public/world/touch.bin ../baked/ # the walls go by this branch's collide.mjs, not by the one the bake began with
       - run: npx tsx scripts/world/land.mjs ../baked
       - run: npx tsx scripts/world/budget.mjs
         if: always()
