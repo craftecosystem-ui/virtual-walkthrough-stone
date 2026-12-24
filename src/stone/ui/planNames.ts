@@ -46,7 +46,9 @@ export function placeNames(list: readonly Wanted[], size: number, frame: Box): N
     const beside = [one, split].flatMap((l) => [put(id, l, near(l), b.z1 + off(l)), put(id, l, near(l), b.z0 - off(l))]), free = clear
     // beside the room it may be as wide as it likes, but a short pair of lines sits better than a long one past the walls
     const wide = (n: Name) => Math.max(0, n.box.x1 - n.box.x0 - (b.x1 - b.x0))
-    done.push([...inside, ...beside.sort((p, q) => wide(p) - wide(q))].find(free) ?? put(id, split, x, z))
+    // no place is free: moved out of the middle by as little as clears the neighbour
+    const moved = [split, one].flatMap((l) => [1, 2, 3, 4, 5, 6].flatMap((k) => [put(id, l, x + k * size * 0.25, z), put(id, l, x - k * size * 0.25, z)]))
+    done.push([...inside, ...beside.sort((p, q) => wide(p) - wide(q)), ...moved].find(free) ?? put(id, split, x, z))
   }
   return done
 }

@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bn } from '../../src/stone/i18n/bn'
 import { en } from '../../src/stone/i18n/en'
-import { hi } from '../../src/stone/i18n/hi'
-import { ENGLISH, tongue } from '../../src/stone/i18n/core'
+import { LANGS, load } from '../../src/stone/i18n/core'
 import { drawPlan, FLOORS, namesOn, ROOMS, roomsOver, sheetAt, sheetOf, VIEW } from '../../src/stone/ui/plan2d'
 import { meet, placeNames } from '../../src/stone/ui/planNames'
 import { ZONES, type ZoneId } from '../../src/stone/world/plan'
@@ -33,10 +31,10 @@ test('the name of a round gallery follows its wall, the right way up, clear of t
   for (const [a0, a1] of [[20, 90], [100, 260]]) { const [n] = placeNames([{ id: 'rim', name: 'Gallery', box, arc: { ...arc, a0, a1 } }], 5, frame), [x0, x1] = [n.curve!.slice(1).split(' ')[0], n.curve!.split(' ').at(-2)!].map(Number); assert.ok(x0 < x1, 'read from left to right') }
   assert.equal(placeNames([{ id: 'rim', name: 'Too long for so small a room', box, arc: { ...arc, a0: 0, a1: 20 } }], 5, frame)[0].curve, undefined)
 })
-test('no two names on the plan touch and none leaves its frame, in every language', () => {
+test('no two names on the plan touch and none leaves its frame, in every language', async () => {
   const [x, z, w, h] = VIEW.split(' ').map(Number), wrong: string[] = []
-  for (const [lang, words] of [['en', ENGLISH], ['hi', hi], ['bn', bn]] as const) {
-    const v = tongue(lang, words)
+  for (const { id: lang } of LANGS) {
+    const v = await load(lang)
     for (const [kind, size, name] of [['whole', 8.6, (id: ZoneId) => v.t(`map.short.${id}` as never)], ['full', 5.4, (id: ZoneId) => v.room(id).name]] as const) {
       for (const sheet of FLOORS) {
         const all = namesOn(size, name, sheet); assert.equal(all.length, ZONES.filter((q) => sheetOf(q.id) === sheet).length)
