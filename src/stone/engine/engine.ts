@@ -1249,8 +1249,10 @@ export class Engine {
     const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse))
     // a pool of which nothing is seen needs no mirror: without this the Hall drew the whole museum once more for the pools of Dawn, and the Sanctum for the moat below it
     const ask = this.shy && c === this.camera && !this.eyes && !this.shot && !this.film.aerial && !this.rig
+    const near = ask ? this.sight?.pools(c.position.x, c.position.y, c.position.z, 3) : undefined
     for (const w of this.water) {
       w.u.uMirrorOn.value = 0
+      if (near && !near.has(w.id)) continue // walls stand between, from wherever one gets with the next few steps
       if (ask && w.shown?.hidden(this.gl, c)) continue
       if (w.small || !w.mesh.visible || !w.zones.includes(get().zone) || c.position.y < w.y + 0.05 || !fr.intersectsObject(w.mesh)) continue
       const d = c.position.distanceTo(w.mesh.position); if (d > (get().zone === 'rim' ? 30 : 75)) continue
