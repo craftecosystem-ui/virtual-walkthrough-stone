@@ -11,7 +11,7 @@ export const LANGUAGES = [
   { id: 'doi', name: 'Dogri', native: 'डोगरी', tag: 'doi-IN', script: 'Deva', digits: 'latn', dir: 'ltr', draft: true, shown: false },
   { id: 'gu', name: 'Gujarati', native: 'ગુજરાતી', tag: 'gu-IN', script: 'Gujr', digits: 'latn', dir: 'ltr', draft: true, shown: true },
   { id: 'hi', name: 'Hindi', native: 'हिन्दी', tag: 'hi-IN', script: 'Deva', digits: 'latn', dir: 'ltr', draft: true, shown: true },
-  { id: 'kn', name: 'Kannada', native: 'ಕನ್ನಡ', tag: 'kn-IN', script: 'Knda', digits: 'latn', dir: 'ltr', draft: true, shown: false },
+  { id: 'kn', name: 'Kannada', native: 'ಕನ್ನಡ', tag: 'kn-IN', script: 'Knda', digits: 'latn', dir: 'ltr', draft: true, shown: true },
   { id: 'ks', name: 'Kashmiri', native: 'کٲشُر', tag: 'ks-Arab-IN', script: 'Arab', digits: 'latn', dir: 'rtl', draft: true, shown: false },
   { id: 'kok', name: 'Konkani', native: 'कोंकणी', tag: 'kok-IN', script: 'Deva', digits: 'latn', dir: 'ltr', draft: true, shown: false },
   { id: 'mai', name: 'Maithili', native: 'मैथिली', tag: 'mai-IN', script: 'Deva', digits: 'latn', dir: 'ltr', draft: true, shown: false },
