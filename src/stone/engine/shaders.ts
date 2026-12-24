@@ -246,7 +246,7 @@ float ex=star<${f(STAR.r + 0.3)}||reliefs?0.:smoothstep(.02,.22,open)*smoothstep
 A=mix(A,A*.5+vec3(.115,.088,.062)*.6,smoothstep(.75,1.,N.y)*.35);A*=mix(mapped?.92:.70,1.,smoothstep(.15,.75,pAO));}}
 if(vRind>.004&&(M==0||M==12)){float d=clamp(pow(dot(R.c,vec3(.3,.55,.15))/.12,.85),.35,1.9);A=crusted(A,d*mix(.8,1.,pAO),smoothstep(.86,.62,N.y),smoothstep(.12,.88,vRind+(R.h-.5)*.45),pAO,wall);} // a wall under the open sky, near its upper edge
 #if SHEETS
-bool slab=vCut.x>21.5&&vCut.x<22.5,inlaid=M==8&&vCut.x>-.5&&vCut.x<21.5;
+bool slab=vCut.x>21.5&&vCut.x<22.5,inlaid=M==8&&vCut.x>-.5&&vCut.x<21.5&&length(vW.xz-${HC})>${f(HALL.r + 0.4)}; // the Hall's pale band is laid in worn slabs: its sheet holds their relief, not flowers
 #else
 const bool slab=false,inlaid=false;
 #endif
