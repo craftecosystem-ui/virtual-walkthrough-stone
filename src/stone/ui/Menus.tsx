@@ -2,7 +2,8 @@
 /** The menus of the toolbar: picture quality, light, language and account. Their shapes are those of the museum of clay. */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { set, useStone, type Hour } from '../engine/state'
-import { bcp47, LANGS, tr, useT, type Key } from '../i18n'
+import { tr, useT, type Key } from '../i18n'
+import { languageOf } from '../i18n/languages'
 import { atHour, riseSet, sunHeight } from '../sky/sun'
 import { canLocate, followClock, forgetPlace, holdTime, locate, useDaylight } from './daylight'
 import { signOut, useDesk } from './desk'
@@ -10,6 +11,7 @@ import { IconBook, IconHeart, IconQuality, IconSignOut, IconUser } from './icons
 import { setPrefs, usePrefs, type Quality } from './prefs'
 import { relive, setHour, setPage, toast } from './session'
 import { MOMENTS } from '../world/moments'
+import { IconGlobe, Tongues } from './Tongues'
 
 /** Closes on a press outside and on Escape, and gives the focus back to its button. */
 export function usePopover() {
@@ -99,24 +101,25 @@ export function AtmosphereMenu() {
 }
 
 export function LanguageMenu() {
-  const { open, setOpen, root } = usePopover(), { lang } = usePrefs(), { t } = useT(), now = LANGS.find((l) => l.id === lang)!.native
-  useEffect(() => { if (open) root.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus({ preventScroll: true }) }, [open, root])
+  const { open, setOpen, root } = usePopover(), { lang } = usePrefs(), { t } = useT(), now = languageOf(lang).native
   return (
     <div className="ui-quality ui-lang" ref={root}>
-      <button type="button" className="ui-icon-btn" aria-haspopup="menu" aria-expanded={open} aria-label={`${t('more.language')}: ${now}`} data-tip={open ? undefined : `${t('more.language')} · ${now}`} onClick={() => setOpen(!open)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.4 2.6 3.6 5.4 3.6 8.5s-1.2 5.9-3.6 8.5c-2.4-2.6-3.6-5.4-3.6-8.5S9.6 6.1 12 3.5z" /></svg></button>
-      {open && <div className="ui-quality__menu ui-panel" role="menu" aria-label={t('more.language')} onKeyDown={walkMenu}>
+      <button type="button" className="ui-icon-btn" aria-haspopup="menu" aria-expanded={open} aria-label={`${t('more.language')}: ${now}`} data-tip={open ? undefined : `${t('more.language')} · ${now}`} onClick={() => setOpen(!open)}><IconGlobe /></button>
+      {open && <div className="ui-quality__menu ui-panel">
         <div className="ui-kicker ui-quality__menu-title">{t('more.language')}</div>
-        {LANGS.map((l) => <button key={l.id} type="button" role="menuitemradio" aria-checked={lang === l.id} className="ui-quality__opt" lang={bcp47(l.id)} onClick={() => { setPrefs({ lang: l.id }); setOpen(false) }}><span>{l.native}</span>{l.id !== 'en' && <small lang="en">{l.name}</small>}</button>)}
+        <Tongues onPick={() => { setOpen(false); root.current?.querySelector('button')?.focus({ preventScroll: true }) }} />
       </div>}
     </div>
   )
 }
-/** All three languages side by side: on the door and in Help. */
-export function LanguageSwitch({ className = '' }: { className?: string }) {
-  const { lang } = usePrefs(), { t } = useT()
+/** The language by its own name on a button that opens the list: on the door, and `within` the settings, where the list pushes the rest down. */
+export function LanguageSwitch({ className = '', within }: { className?: string; within?: boolean }) {
+  const { open, setOpen, root } = usePopover(), { lang } = usePrefs(), { t } = useT(), l = languageOf(lang)
   return (
-    <div className={`ui-langswitch ${className}`} role="radiogroup" aria-label={t('more.language')}>{LANGS.map((l, i) => <button key={l.id} type="button" role="radio" aria-checked={lang === l.id} lang={bcp47(l.id)} className={`ui-langswitch__opt${lang === l.id ? ' is-on' : ''}`} tabIndex={lang === l.id ? 0 : -1} onClick={() => setPrefs({ lang: l.id })}
-      onKeyDown={(e) => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; e.preventDefault(); e.stopPropagation(); const n = (i + (e.key === 'ArrowRight' ? 1 : -1) + LANGS.length) % LANGS.length; setPrefs({ lang: LANGS[n].id }); (e.currentTarget.parentElement?.children[n] as HTMLElement | undefined)?.focus() }}>{l.native}</button>)}</div>
+    <div className={`ui-langpick${within ? ' ui-langpick--in' : ''} ${className}`} ref={root}>
+      <button type="button" className="ui-langpick__btn" aria-haspopup="menu" aria-expanded={open} aria-label={`${t('more.language')}: ${l.native}`} onClick={() => setOpen(!open)}><IconGlobe /><span lang={l.tag} dir={l.dir}>{l.native}</span><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" /></svg></button>
+      {open && <div className="ui-langpick__list ui-panel"><Tongues onPick={() => { setOpen(false); root.current?.querySelector('button')?.focus({ preventScroll: true }) }} /></div>}
+    </div>
   )
 }
 

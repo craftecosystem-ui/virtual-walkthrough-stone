@@ -2,6 +2,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import { SITE } from '../../site'
 import { bcp47, tr, useT } from '../i18n'
+import { brush } from '../i18n/paint'
 import { Drawer } from './Drawer'
 import { clearPassport, SEALS, stamps } from './passport'
 import { Seal } from './Seal'
@@ -43,7 +44,7 @@ export function MarkSign({ lines }: { lines: number[][] }) { return <svg classNa
 
 /** The passport as a sheet of pale limestone with the seals pressed into it in red. */
 export async function drawPassport(): Promise<HTMLCanvasElement> {
-  const w = tr(), W = 1600, H = 1340, c = document.createElement('canvas'), g = c.getContext('2d')!, have = stamps(), css = getComputedStyle(document.querySelector('.st')!), cut = css.getPropertyValue('--cut'), readFace = css.getPropertyValue('--read'); c.width = W; c.height = H
+  const w = tr(), W = 1600, H = 1340, c = document.createElement('canvas'), g = c.getContext('2d')!, have = stamps(), css = getComputedStyle(document.querySelector('.st')!), cut = css.getPropertyValue('--cut'), readFace = css.getPropertyValue('--read'); c.width = W; c.height = H; brush(g, w.lang)
   await Promise.all([document.fonts.load(`64px ${cut}`, w.room('court').name), document.fonts.load(`26px ${readFace}`, w.room('court').name)]).catch(() => {})
   g.fillStyle = '#e4d8c4'; g.fillRect(0, 0, W, H)
   let h = 11; const rnd = () => (h = (h * 16807) % 2147483647) / 2147483647

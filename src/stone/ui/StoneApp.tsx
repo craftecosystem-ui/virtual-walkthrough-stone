@@ -6,6 +6,7 @@ import type { Engine } from '../engine/engine'
 import { onMoment } from '../engine/events'
 import { get, set, subscribe, useStone, type Tier } from '../engine/state'
 import { speakIn, langInLink, tr, useT } from '../i18n'
+import { languageOf } from '../i18n/languages'
 import { MEANT, STATION_BY_ID, ZONES, type ZoneId } from '../world/plan'
 import { liveExists, openLive } from '../live-visitors/live'
 import { HuntWatch } from '../games/hunt/HuntSection'
@@ -119,14 +120,14 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     setPage({ sheet: null }); setTier(want); if (want === tier) setRound((n) => n + 1)
   }, [prefs.quality, forced, tier, pinned])
   // choices that belong to the whole document: clay's stylesheet reads them there
-  useEffect(() => { const h = document.documentElement, was = h.lang; h.lang = lang; return () => { h.lang = was } }, [lang])
+  useEffect(() => { const h = document.documentElement, was = h.lang, l = languageOf(lang); h.lang = l.tag; h.dir = l.dir; return () => { h.lang = was; h.removeAttribute('dir') } }, [lang])
   useEffect(() => { const c = document.documentElement.classList; c.toggle('a11y-contrast', prefs.contrast); c.toggle('a11y-large', prefs.large); c.toggle('a11y-reduce-motion', prefs.still); return () => c.remove('a11y-contrast', 'a11y-large', 'a11y-reduce-motion') }, [prefs.contrast, prefs.large, prefs.still])
   // the rooms' names on the boards beside their doors, once the letters they are cut in are there
   const built = phase !== 'loading'
   useEffect(() => {
     const el = host.current, signs = current()?.signs; if (!built || !el || !signs) return
     let on = true; const w = tr(), cut = getComputedStyle(el).getPropertyValue('--cut').trim() || 'serif', name = (z: ZoneId) => w.room(z).name
-    void document.fonts.load(`600 60px ${cut}`, ZONES.map((z) => name(z.id)).join(' ')).catch(() => []).then(() => { if (on) signs.write(name, cut) })
+    void document.fonts.load(`600 60px ${cut}`, ZONES.map((z) => name(z.id)).join(' ')).catch(() => []).then(() => { if (on) signs.write(name, cut, w.lang) })
     return () => { on = false }
   }, [t, built, tier, round])
   // the door stays a moment longer than the wait for it, to fade
@@ -175,7 +176,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
   if (trouble !== 'none') return <Trouble kind={trouble} retry={() => { if (trouble === 'load' || trouble === 'lost') { if (trouble === 'lost' && tier !== 'low') { setPrefs({ quality: 'low' }); setTier('low'); toast(t('trouble.lighter')) } setTrouble('none'); setRound(round + 1) } else location.reload() }} />
   const inside = phase === 'walk' || phase === 'inspect'
   return (
-    <main className="st" lang={lang} data-phase={phase} data-shoot={page.shoot || undefined}>
+    <main className="st" lang={languageOf(lang).tag} dir={languageOf(lang).dir} data-phase={phase} data-shoot={page.shoot || undefined}>
       <div ref={host} className="st-canvas" onPointerDownCapture={(e) => { if (skipFlight()) e.stopPropagation() }} />
       {!shots && <>
         <div className={`ui-root${page.shoot ? ' is-photo' : page.closer ? ' is-closer' : ''}`} data-ui onClick={(e) => { if (e.detail && (e.target as Element).closest('.ui-hud__actions > .ui-icon-btn, .ui-hud__fold > .ui-icon-btn, .ui-map')) host.current?.querySelector('canvas')?.focus({ preventScroll: true }) }}>

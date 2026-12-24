@@ -5,8 +5,10 @@ import { useStone } from '../engine/state'
 import { SITE } from '../../site'
 import { useFit } from '../../museum/ui/useFit'
 import { useT } from '../i18n'
+import { languageOf } from '../i18n/languages'
 import { LanguageSwitch } from './Menus'
 import { setPrefs, usePrefs } from './prefs'
+import { DraftNote } from './Tongues'
 import { clock, enter, filmEnd, playFilm } from './session'
 import { startGuide } from '../tour/guide'
 
@@ -56,6 +58,7 @@ export function Shell({ progress, children, leaving }: { progress: number; child
         <p className="ui-entry__note">{t(touch ? 'entry.note.touch' : 'entry.note.desk')}</p>
         <p className="ui-entry__hint">{t(touch ? 'entry.hint.touch' : 'entry.hint.desk')}</p>
         <a className="ui-entry__guide" href={lang === 'en' ? '/guide' : `/guide?lang=${lang}`}>{t('trouble.read')}</a>
+        <DraftNote className="ui-entry__draft" />
       </div>
     </Frame>
   )
@@ -88,7 +91,7 @@ export const Applying = () => { const { t } = useT(); return <div className="ui-
 export function Trouble({ kind, retry }: { kind: 'nogl' | 'lost' | 'load'; retry: () => void }) {
   const { t, lang } = useT()
   return (
-    <main className="st" lang={lang}><div className="ui-root"><Frame state=" is-ready" label="st-trouble">
+    <main className="st" lang={languageOf(lang).tag} dir={languageOf(lang).dir}><div className="ui-root"><Frame state=" is-ready" label="st-trouble">
       <div className="ui-kicker">{SITE.shortName}</div><div role="alert"><h1 id="st-trouble" className="ui-entry__title st-trouble">{t(`trouble.${kind}`)}</h1><p className="st-trouble__text">{t(`trouble.${kind}.text`)}</p></div><div className="ui-entry__rule" />
       <div className="ui-entry__actions"><a className="ui-btn" href={lang === 'en' ? '/guide' : `/guide?lang=${lang}`}>{t('trouble.read')}</a><button type="button" className="ui-btn ui-btn--ghost" onClick={retry}>{t(kind === 'nogl' ? 'trouble.check' : 'trouble.again')}</button></div>
     </Frame></div></main>
