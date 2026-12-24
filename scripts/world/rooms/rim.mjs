@@ -34,7 +34,7 @@ export function carve(Z) {
     while (t < l - 0.6) {
       const near = k === 3 ? T.x1 - (L.x + L.half + 0.1) - t : 99; if (near < 0.4) break // there the look-out begins
       const w = Math.min(l - 0.4 - t, near, 2.2 + 2.6 * hash(++i * 2.9)), tall = 0.52 + 0.2 * hash(i * 7.1), d = 0.18
-      if (hash(i * 6.7) < 0.3) { const [x, z] = at(t + w / 2, 0.75 + 0.3 * hash(i)); boulder(c, x, y - 0.25, z, [w * 0.62, (0.95 + 0.4 * hash(i * 3)) * (k === 3 ? 0.62 : 1), 1.0 + 0.5 * hash(i * 8)], i * 5 + 3, land, -Math.atan2(u[1], u[0])) } else if (w > 1.2) run(c, new Way([at(t, d + 0.42), at(t, d), at(t + w, d), at(t + w, d + 0.42)], true), finer(worn([[0, y - 0.35], [0.05, y - 0.35], [0.05, y + 0.1], [0, y + 0.14], [0, y + tall - 0.16], [0.05, y + tall - 0.12], [0.04, y + tall - 0.02], [-0.21, y + tall + 0.03]], 0.03, 2), y + 0.15, y + tall - 0.17, 0.07), { step: 0.16, rough: 0.02, seed: i, thin: 0.008, band: { name: i % 2 ? 'creeper' : 'scroll-c', y0: y + 0.145, y1: y + tall - 0.165 } })
+      if (hash(i * 6.7) < 0.3) { const [x, z] = at(t + w / 2, 0.75 + 0.3 * hash(i)); boulder(c, x, y - 0.25, z, [w * 0.62, (0.95 + 0.4 * hash(i * 3)) * (k === 3 ? 0.62 : 1), 1.0 + 0.5 * hash(i * 8)], i * 5 + 3, land, -Math.atan2(u[1], u[0])) } else if (w > 1.2) low(c, [at(t, d), at(t + w, d), at(t + w, d + 0.42), at(t, d + 0.42)], y, tall, i)
       t += w + 0.15; const gap = 0.5 + 0.9 * hash(i * 4.3); if (t < l - 0.6 && near > w + gap) for (let q = 0; q < 2; q++) { const r = 0.24 + 0.2 * hash(i * 9 + q), [x, z] = at(t + gap * (0.25 + 0.5 * q), 0.42 + 0.1 * q); boulder(c, x, y + r * 0.35, z, [r * 1.25, r * 0.8, r], i * 5 + q) } t += gap
     }
     // further out the shoulder's own rock, lying where it broke
@@ -47,6 +47,53 @@ export function carve(Z) {
   lookout(c); kiosk(c, cx, y, T.z1 - 5, 2.7); benches(c, 'rim')
   // the mountain's skin itself, and the heads of the stairs, are the plan's; its flat floor is not needed under the pavement
   c.leave = (x, yy, z) => !P.BENCHES.some((b) => b.zone === 'rim' && Math.hypot(x - b.x, z - b.z) < b.along + 0.3 && yy < y + P.BENCH.h + 0.05 && yy > y - 0.3) && !(x > T.x0 && x < T.x1 && z > T.z0 && z < T.z1 && Math.abs(yy - y) < 0.12) && !(Math.abs(x - L.x) < L.half + 0.1 && z > L.z - 0.1 && z < T.z0 + 0.1 && yy > y - 0.12)
+}
+/**
+ * A length of the low wall, where every hand lies: its body with a foot and sunk fields, an open lotus in each; over it coping stones laid end to end, crowned so that rain runs off, their edge
+ * a roll rubbed flat where people lean, and under the edge a row of hanging lotus petals. No sheet of relief lies on the terrace's stone: all of it stands in the stone itself. q: its corners,
+ * the first two on the side towards the visitor.
+ */
+function low(c, q, y, tall, seed) {
+  const mid = [0, 1].map((k) => (q[0][k] + q[2][k]) / 2), top = y + tall - 0.15, long = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), wide = Math.hypot(q[2][0] - q[1][0], q[2][1] - q[1][1])
+  const faces = q.map((p, k) => { const r = q[(k + 1) % 4], f = new Face(p, r); return f.F[0] * (p[0] + r[0] - 2 * mid[0]) + f.F[1] * (p[1] + r[1] - 2 * mid[1]) > 0 ? f : new Face(r, p) }), ring = new Way(q, true), body = ring.legs[0].F[0] * (ring.legs[0].a[0] - mid[0]) + ring.legs[0].F[1] * (ring.legs[0].a[1] - mid[1]) > 0 ? ring : new Way([...q].reverse(), true)
+  run(c, body, worn([[0, y - 0.35], [0.05, y - 0.35], [0.05, y + 0.07], [0.035, y + 0.095], [0, y + 0.11], [0, top - 0.085], [0.012, top - 0.07], [0.03, top - 0.02], [0.03, top + 0.01], [-0.21, top + 0.01]], 0.014, 1), { step: 0.45, rough: 0.012, seed, thin: 0.004 })
+  // the fields: a raised frame, in it an open lotus; the side over the drop stays quiet
+  for (const [k, f] of faces.entries()) { if (k === 2) continue
+    const lo = y + 0.135, hi = top - 0.105, h = hi - lo, n = k ? 1 : Math.max(1, Math.round(f.l / 0.62)), each = (f.l - 0.12) / n; if (h < 0.14) continue
+    for (let e = 0; e < n; e++) { const m = 0.06 + each * (e + 0.5), g = each / 2 - 0.035, B = 0.022, D = 0.016; if (hash(seed * 3.7 + e * 1.9 + k) < 0.12) continue // here the front has scaled off long ago
+      const out = [[m - g, lo], [m + g, lo], [m + g, hi], [m - g, hi]], in_ = [[m - g + B, lo + B], [m + g - B, lo + B], [m + g - B, hi - B], [m - g + B, hi - B]], slope = (P, d) => P.map(([u, v]) => [u + Math.sign(m - u) * d, v + Math.sign((lo + hi) / 2 - v) * d])
+      const O1 = slope(out, 0.006), I1 = slope(in_, -0.005); for (let j = 0; j < 4; j++) { const r = (j + 1) % 4, at = ([u, v], d) => f.at(u, v, d); c.quad(at(out[j], -0.004), at(out[r], -0.004), at(O1[r], D), at(O1[j], D), sandstone); c.quad(at(O1[j], D), at(O1[r], D), at(I1[r], D), at(I1[j], D), sandstone); c.quad(at(I1[j], D), at(I1[r], D), at(in_[r], -0.004), at(in_[j], -0.004), sandstone) }
+      rosette(c, f, m, (lo + hi) / 2, Math.min(h / 2 - B - 0.02, g - B - 0.02, 0.15), seed + e * 3 + k)
+    }
+  }
+  // the petals under the edge, hanging, each hollowed along its middle; the odd one has gone
+  for (const [k, f] of faces.entries()) { if (k === 2) continue; const n = Math.round((f.l - 0.02) / 0.092), w = (f.l - 0.02) / n
+    for (let e = 0; e < n; e++) { if (hash(seed * 5.1 + e * 2.3 + k * 7) < 0.07) continue; const m = 0.01 + w * (e + 0.5), tip = 0.088 + 0.01 * hash(seed + e * 4.1)
+      c.patch((u, v) => { const x = u * 2 - 1, half = (w / 2 - 0.004) * Math.sqrt(Math.max(0, 1 - v ** 3)), bulge = 0.02 * (1 - x * x) * (0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, v * 1.1))) - 0.006 * Math.exp(-((x / 0.22) ** 2)) * (1 - v); return f.at(m + x * half, top - 0.004 - tip * v, 0.034 * (1 - v) ** 0.8 + 0.004 + bulge) }, 6, 4, sandstone, { flip: true }) } }
+  // the coping: stones two to four spans long, a hair of a joint between them, none quite level with its neighbour
+  const from = q[0], U = [(q[1][0] - q[0][0]) / long, (q[1][1] - q[0][1]) / long], V = [(q[3][0] - q[0][0]) / wide, (q[3][1] - q[0][1]) / wide], n = Math.max(1, Math.round(long / 0.95)), over = 0.06, cuts = [...Array(n + 1)].map((_, k) => (k === 0 ? -over : k === n ? long + over : (long * k) / n + 0.16 * (hash(seed * 2.7 + k) - 0.5)))
+  // round the section from under the near edge over the top to under the far edge: how far across, how high
+  const W = wide + over, S = [[0.05, 0], [-over + 0.012, 0], [-over, 0.018], [-over - 0.008, 0.045], [-over, 0.075], [-over + 0.02, 0.098], [-over + 0.055, 0.112], [wide * 0.28, 0.136], [wide * 0.5, 0.142], [wide * 0.72, 0.136], [W - 0.055, 0.112], [W - 0.02, 0.098], [W, 0.075], [W + 0.008, 0.045], [W, 0.018], [W - 0.012, 0], [wide - 0.05, 0]]
+  for (let k = 0; k < n; k++) {
+    const a = cuts[k] + (k ? 0.004 : 0), b = cuts[k + 1] - (k < n - 1 ? 0.004 : 0), m = Math.max(5, Math.round((b - a) / 0.13)), sit = 0.007 * (hash(seed * 1.9 + k * 3.3) - 0.5), lean = 0.012 * (hash(seed * 6.1 + k) - 0.5), gone = [0, 1].map((e) => (hash(seed * 8.3 + k * 2.1 + e) < 0.45 ? 0.02 + 0.035 * hash(seed + k * 5 + e) : 0.006)), side = [0, 1].map((e) => (hash(seed * 4.9 + k * 6.7 + e) < 0.5 ? -1 : 1))
+    const point = (i, j) => {
+      const along = (b - a) * (i / m), [x0, h0] = S[j], cross_ = (x0 / wide) * 2 - 1, near = [along, b - a - along], rise = h0 / 0.142
+      // corners broken off, a mouth knocked out of the edge here and there, the crown worn where one leans or sits
+      let bite = 0; for (const e of [0, 1]) bite = Math.max(bite, gone[e] * Math.max(0, 1 - near[e] / 0.16) * Math.max(0, 0.35 + 0.65 * side[e] * cross_))
+      const edge = Math.abs(cross_) > 0.8 ? 1 : 0, chip = edge * 0.016 * Math.max(0, noise((a + along) * 5 + seed * 7, cross_ * 2 + j * 0.15, 95) - 0.62) * 2.6, hand = 0.011 * Math.max(0, noise((a + along) * 1.4 + seed * 3, 0.5, 96) - 0.35) * (cross_ < 0.4 ? 1 : 0.3)
+      const x = x0 - Math.sign(cross_) * (bite * 0.9 + chip), h = h0 - rise * (bite * 0.9 + chip * 0.6 + hand) + 0.003 * (noise((a + along) * 9, x0 * 9 + seed, 97) - 0.5) * rise, t = a + along
+      return [from[0] + U[0] * t + V[0] * x, top + 0.004 + sit + lean * (along / (b - a) - 0.5) + h, from[1] + U[1] * t + V[1] * x]
+    }
+    const out = (i, j) => { const P = point(i, j), r = point(Math.min(m, i + 1), j), l = point(Math.max(0, i - 1), j), g = point(i, Math.min(S.length - 1, j + 1)), o = point(i, Math.max(0, j - 1)), D = [r[0] - l[0], r[1] - l[1], r[2] - l[2]], E = [g[0] - o[0], g[1] - o[1], g[2] - o[2]], N = [D[1] * E[2] - D[2] * E[1], D[2] * E[0] - D[0] * E[2], D[0] * E[1] - D[1] * E[0]], L_ = Math.hypot(...N) || 1, heart = [from[0] + U[0] * ((a + b) / 2) + V[0] * (wide / 2), top + 0.06, from[1] + U[1] * ((a + b) / 2) + V[1] * (wide / 2)], along = (P[0] - heart[0]) * U[0] + (P[2] - heart[2]) * U[1], R = [P[0] - heart[0] - U[0] * along, P[1] - heart[1], P[2] - heart[2] - U[1] * along], way = N[0] * R[0] + N[1] * R[1] + N[2] * R[2] < 0 ? -1 : 1; return N.map((v) => (v / L_) * way) }
+    c.patch((_, __, i, j) => point(i, j), m, S.length - 1, sandstone, { normal: out, thin: 0.0015 })
+    for (const [i, d] of [[0, -1], [m, 1]]) c.patch((_, v, j) => { const P = point(i, j), M = point(i, 8); return v ? [M[0], top + 0.05, M[2]] : P }, S.length - 1, 1, sandstone, { normal: () => [U[0] * d, 0, U[1] * d] })
+  }
+}
+/** An open lotus of two rows and a seed-head, light enough for a wall that has many: r its radius. */
+function rosette(c, f, q, h, r, seed) {
+  if (r < 0.04) return
+  for (const [n, r0, r1, d, k0] of [[10, 0.42, 1, 0.012, 0], [8, 0.2, 0.62, 0.026, 0.5]]) for (let k = 0; k < n; k++) { const mid = ((k + k0 + 0.3 * hash(seed)) / n) * 2 * Math.PI, half = Math.PI / n; c.patch((u, v) => { const x = u * 2 - 1, w = Math.sin(Math.PI * Math.min(1, 0.24 + v * 0.76)) ** 0.6 * 0.95, a = mid + x * half * w, R = r * (r0 + (r1 - r0) * v); return f.at(q + Math.sin(a) * R, h + Math.cos(a) * R, d * (1 - 0.75 * v * v) + 0.1 * r * (1 - x * x) * (0.6 + 0.4 * v) - (v === 1 ? 0.012 : 0)) }, 4, 3, sandstone, { flip: false }) }
+  c.patch((u, v) => { const a = u * Math.PI * 2, t = 1 - v; return f.at(q + Math.sin(a) * r * 0.24 * t, h + Math.cos(a) * r * 0.24 * t, 0.026 + 0.12 * r * Math.sqrt(Math.max(0, 1 - t * t))) }, 12, 3, sandstone, { flip: true })
 }
 /**
  * The look-out over the court: a tongue of stone with a prow, carried out over the brink on mouldings, its parapet as high as one's hip, creepers on its sides and turned balusters before the court, a lotus bud on every
