@@ -61,7 +61,7 @@ export function walls(c, H) {
   for (const [A, B] of stretches(0, 1)) for (const [n, g] of ring.legs.entries()) {
     const a = Math.max(A, g.s), b = Math.min(B, g.s + g.l); if (b - a < 0.002) continue; const ends = [a === A, b === B], mirror = g.s > ring.legs[14].s && g.s < ring.legs[31].s - 1
     for (const [j, l] of rows.entries()) run(c, ring, plain(l), { from: a, to: b, step: 1.2, rough: j ? 0.004 : 0.01, seed: 1 + j, ends, back: BACK })
-    for (const [y, d, most, odd, rest, last, thin] of [[EL, 0.05, TUSKERS, OLD, 6, 'a', 0.0035], [HO, 0.045, RIDERS, WILD, 7, 'b', 0.003]]) {
+    for (const [y, d, most, odd, rest, last, thin] of [[EL, 0.05, TUSKERS, OLD, 6, 'a', 0.007], [HO, 0.045, RIDERS, WILD, 7, 'b', 0.006]]) {
       const { who, left } = train(b - a, y[1] - y[0], most, odd, rest, n * 7.7 + a, seen[last]), line = level(d, y, Math.round((y[1] - y[0]) / 0.028)), bare = level(d, y, 1); let s = a + left / 2; seen[last].push(...who)
       if (!who.length) { run(c, ring, bare, { from: a, to: b, ends, back: BACK }); continue }
       if (left > 0.004) { run(c, ring, bare, { from: a, to: s, ends: [ends[0], false], back: BACK }); run(c, ring, bare, { from: b - left / 2, to: b, ends: [false, ends[1]], back: BACK }) }
