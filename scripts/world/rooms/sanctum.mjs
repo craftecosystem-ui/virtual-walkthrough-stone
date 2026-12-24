@@ -3,22 +3,26 @@
  * one lord on either side, a frieze of the merry host under the ceiling, and over all of it a ceiling of sunk fields and a dome in lobed courses with an open lotus. Between them the wall stays quiet.
  */
 import * as P from '../../../src/stone/world/plan.ts'
+import { cusp } from '../kit/arches.mjs'
 import { coffer, flower } from '../kit/ceilings.mjs'
-import { kudu } from '../kit/doors.mjs'
-import { Face, field, finer, pilaster, shrineNiche } from '../kit/face.mjs'
+import { Face, finer, pilaster, shrineNiche, sunk } from '../kit/face.mjs'
 import { floor } from '../kit/floors.mjs'
 import { round, run, Way, worn } from '../kit/lines.mjs'
 import { bowl, lamp } from '../kit/pillars.mjs'
 import { vine } from '../kit/scans.mjs'
 import { basalt, gold, granite } from '../kit/stone.mjs'
+import { torana } from '../kit/torana.mjs'
+import { turningStair } from '../kit/turn.mjs'
+import { noise, smooth } from '../kit/vec.mjs'
+import { proud } from '../pillar.mjs'
 
 const M = P.MONO, A = M.cella, H = M.cellaH, Z0 = M.z - A, Z1 = M.z + A, W = M.doorW, T = M.doorH, FRONT = M.z + M.half * 0.965, mat = basalt, STAIR = [0.75, 2.60714]
 const box = (x, z, a, b = a) => [[x - a, z - b], [x + a, z - b], [x + a, z + b], [x - a, z + b]]
 
 export function carve(Z) {
   const c = Z.sanctum.mapped(), north = new Face([-A, Z0], [A, Z0]), east = new Face([A, Z0], [A, Z1]), south = new Face([A, Z1], [-A, Z1]), west = new Face([-A, Z1], [-A, Z0]), o = { mat, seed: 5 }
-  c.leave = (x, y, z) => z < Z0 - 0.01 && y > 0.02 && !(Math.abs(x) < STAIR[0] - 0.002 && y < STAIR[1] && z > M.z - 5.07) /* the round of the stair's wall would stand out into its door */ && (Math.abs(y - P.BRIDGE.y1) > 0.01 || z > M.z - 8) // the stair behind it is the plan's, up to its last step; from there on the tower's own terrace lies
-  c.plane([-A, 0, Z1], [2 * A, 0, 0], [0, 0, -2 * A], granite, 0.8); c.plane([-W, 0, M.z + M.half], [2 * W, 0, 0], [0, 0, A - M.half], granite, 0.8)
+  floor(c, box(0, M.z, A), [], 0, granite, 1, true); floor(c, [[-W, Z1], [W, Z1], [W, M.z + M.half], [-W, M.z + M.half]], [], 0, granite, 1, true); threshold(c)
+  turningStair(c, P.STAIRS.find((s) => s.id === 'tower'), [{ left: [STAIR[0], Z0], right: [-STAIR[0], Z0], h: STAIR[1] }, { left: [-STAIR[0], M.z - 8.45], right: [STAIR[0], M.z - 8.45], h: 2.36 }], { mat, tread: mat }) // the hidden stair, whole: from the little door to the terrace of the tower
   south.hole(A - W, -1, A + W, T); north.hole(A - STAIR[0], -1, A + STAIR[0], STAIR[1])
   /* ---- foot and frieze, all the way round */
   const way = new Way([[-A, Z0], [-A, Z1], [A, Z1], [A, Z0]], true), L = 2 * A, door = [1.5 * L, W + 0.35], stair = [3.5 * L, STAIR[0] + 0.21]
@@ -28,16 +32,40 @@ export function carve(Z) {
   /* ---- a lord on either side between two fields of creepers */
   for (const [f, who, k] of [[west, 'half', 0], [east, 'harihara', 1]]) {
     shrineNiche(c, f, A, 1.46, 1.16, who, { deep: 0.5, seed: 210 + k, frame: 1, fine: 0.022, error: 0.004, mat })
-    for (const s of [-1, 1]) { pilaster(c, f, A + s * 1.22, 0, 5.34, 0.34, 0.12, { kind: 1, seed: 220 + k * 4 + s, mat }); field(c, f, A + s * 2.14, 1.42, 0.8, 2.4, 27, { part: (s > 0) === !k ? [0, 0.03, 0.714, 0.97] : [0.286, 0.03, 1, 0.97], mat }) }
+    for (const s of [-1, 1]) { pilaster(c, f, A + s * 1.22, 0, 5.34, 0.34, 0.12, { kind: 1, seed: 220 + k * 4 + s, mat }); relief(c, f, A + s * 2.14, 1.42, 0.8, 2.4, 27, { part: (s > 0) === !k ? [0, 0.03, 0.714, 0.97] : [0.286, 0.03, 1, 0.97] }) }
   }
-  /* ---- behind the altar the small door to the stair, and over it a great window of the cave fronts with an open lotus: it stands round her head like a halo */
-  frame(c, north, A, STAIR[0], STAIR[1], 1, 41); kudu(c, north, A, STAIR[1] + 0.42, 0.86, { mat, seed: 3 })
-  for (const [s, who] of [[-1, 'ganesha-h'], [1, 'teacher']]) shrineNiche(c, north, A + s * 2.02, 2.42, 0.82, who, { deep: 0.36, seed: 230 + s, frame: s < 0 ? 0 : 2, fine: 0.022, error: 0.004, mat })
+  /* ---- behind the altar the small door to the stair, a slim post on either side of it, and on their beam half an open lotus among flames: from the way in it stands round her head */
+  frame(c, north, A, STAIR[0], STAIR[1], 1, 41); torana(c, north, A, STAIR[1] + 0.53, { mat }); for (const s of [-1, 1]) pilaster(c, north, A + s * 1.17, 0, 2.8, 0.24, 0.1, { kind: 1, seed: 44 + s, mat })
+  for (const [s, who] of [[-1, 'ganesha-h'], [1, 'teacher']]) shrineNiche(c, north, A + s * 2.12, 2.42, 0.82, who, { deep: 0.36, seed: 230 + s, frame: s < 0 ? 0 : 2, fine: 0.022, error: 0.004, mat })
+  hollow(c, north, A - 2.12, 1.36)
   /* ---- the way out, seen from within */
-  frame(c, south, A, W, T, 2, 42); for (const s of [-1, 1]) field(c, south, A + s * 2.3, 1.9, 0.62, 2.4, 27, { part: s < 0 ? [0, 0.97, 0.553, 0.03] : [0.447, 0.97, 1, 0.03], mat })
+  frame(c, south, A, W, T, 2, 42); for (const s of [-1, 1]) relief(c, south, A + s * 2.3, 1.9, 0.62, 2.4, 27, { part: s < 0 ? [0, 0.97, 0.553, 0.03] : [0.447, 0.97, 1, 0.03] })
   for (const [i, f] of [north, east, south, west].entries()) { for (const s of [-1, 1]) pilaster(c, f, A + s * (A - 0.5), 0, 5.34, 0.44, 0.16, { kind: 2, seed: 240 + i * 2 + s, mat }); f.wall(c, 0, 5.4, mat, { step: 2, head: 6.4 }) }
   ceiling(c); passage(c); for (const l of P.lampsIn('sanctum')) if (l.ledge) bowl(c, [l.p[0], l.ledge, l.p[2]], mat); else lamp(c, l)
   offering(c); for (const b of P.ALTAR_BOWLS) bowl(c, b, b[1] > 1 ? mat : gold)
+}
+/** A field sunk into the wall and filled from edge to edge with a scan's carving, truly raised, so that a lamp beside it finds every leaf. `sheet` is one of the whole sheets, w x h metres large. The wall must be drawn after it. */
+function relief(c, f, q, y0, w, h, sheet, { deep = 0.085, out = 0.078, part = [0, 0, 1, 1], fine = 0.014 } = {}) {
+  const a = q - w / 2, b = q + w / 2, y1 = y0 + h, [u0, v0, u1, v1] = part, nu = Math.round(w / fine), nv = Math.round(h / fine), U = (i) => u0 + (u1 - u0) * (0.004 + 0.992 * (i / nu)), V = (j) => v0 + (v1 - v0) * (0.002 + 0.996 * (j / nv)), up = []; f.hole(a, y0, b, y1)
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) up.push(proud(sheet, U(i), V(j), 0.008)); const all = [...up].sort((p, q) => p - q), lo = all[Math.floor(all.length * 0.06)], hi = all[Math.floor(all.length * 0.98)], span = Math.max(1e-3, hi - lo)
+  c.patch((u, v, i, j) => f.at(a + w * u, y0 + h * v, -deep + (i && j && i < nu && j < nv ? out * Math.max(0, Math.min(1.08, (up[j * (nu + 1) + i] - lo) / span)) : 0)), nu, nv, mat, { thin: 0.0028, orn: (i, j) => [U(i), V(j), sheet, 1] })
+  c.quad(f.at(a, y0, 0), f.at(a, y0, -deep), f.at(a, y1, -deep), f.at(a, y1, 0), mat); c.quad(f.at(b, y0, -deep), f.at(b, y0, 0), f.at(b, y1, 0), f.at(b, y1, -deep), mat); c.quad(f.at(a, y0, 0), f.at(b, y0, 0), f.at(b, y0, -deep), f.at(a, y0, -deep), mat); c.quad(f.at(a, y1, -deep), f.at(b, y1, -deep), f.at(b, y1, 0), f.at(a, y1, 0), mat)
+  sunk(c, f, a - 0.035, y0 - 0.035, b + 0.035, y1 + 0.035, 0, mat, { w: 0.06, out: 0.045 })
+}
+/** The stone one steps over into the Sanctum, trodden hollow in the middle, and before it a half round of lotus petals, all but gone where everybody walks. */
+function threshold(c) {
+  const z0 = Z1 + 0.03, z1 = Z1 + 0.47, X = W + 0.02, wear = (x) => Math.exp(-(((x - 0.06) / 0.46) ** 2)), high = (x, z) => 0.036 - 0.026 * wear(x) - 0.003 * noise(x * 3, z * 5, 7), off = [[0, -0.03], [0, -0.008], [0.004, -0.002], [0.014, 0], ...[1, 2, 3, 4, 5, 6, 7].map((k) => [0.014 + (k * (z1 - z0 - 0.028)) / 8, 0]), [z1 - z0 - 0.014, 0], [z1 - z0 - 0.004, -0.002], [z1 - z0, -0.008], [z1 - z0, -0.03]]
+  c.patch((u, _, __, j) => { const x = -X + 2 * X * u, [d, y] = off[j], z = z1 - d + (d ? 0 : 0.006 * noise(x * 4, 3, 9)); return [x, y < -0.02 ? y : high(x, z) + y, z] }, 60, off.length - 1, mat)
+  const m = z1 + 0.045, R = 0.94, nr = 46, na = 132, n = 11; c.patch((u, _, i, j) => {
+    const a = Math.PI * (1 - u), r = j === nr ? R : (R * j) / (nr - 1), x = r * Math.cos(a), z = m + r * Math.sin(a), keep = 1 - 0.82 * Math.exp(-(((x - 0.04) / 0.34) ** 2)); let d = 0
+    for (const [r0, r1, turn] of [[0.3, 0.6, 0], [0.62, 0.86, 0.5]]) if (r > r0 && r < r1) { const q = (a / Math.PI) * n + turn, w = Math.abs(q - Math.floor(q) - 0.5), t = (r - r0) / (r1 - r0), half = 0.47 * (t < 0.55 ? 0.8 + 0.2 * Math.sin((t / 0.55) * Math.PI * 0.5) : Math.sqrt(1 - ((t - 0.55) / 0.45) ** 2)), g = w / Math.max(0.01, half); if (g < 1) d = (0.007 + 0.004 * g * g) * smooth(1, 0.86, g) + 0.0025 * smooth(0.12, 0, g) }
+    if (r < 0.27) d = 0.006 + 0.004 * Math.sqrt(1 - (r / 0.27) ** 2); if (r > 0.88) d = 0.008; return [x, j === nr ? -0.02 : 0.009 + d * keep - (j === nr - 1 ? 0.004 : 0), z] }, na, nr, mat, { flip: false, thin: 0.0009 })
+}
+/** A small hollow for a lamp, as every old shrine has them, with a cusped head, a lip worn by oil, and a bowl left in it. */
+function hollow(c, f, q, y) {
+  const w = 0.3, h = 0.4, deep = 0.2, a = q - w / 2, b = q + w / 2, y1 = y + h; f.hole(a, y, b, y1); c.quad(f.at(a, y, -deep), f.at(b, y, -deep), f.at(b, y1, -deep), f.at(a, y1, -deep), mat); c.quad(f.at(a, y, 0), f.at(a, y, -deep), f.at(a, y1, -deep), f.at(a, y1, 0), mat); c.quad(f.at(b, y, -deep), f.at(b, y, 0), f.at(b, y1, 0), f.at(b, y1, -deep), mat); c.quad(f.at(a, y, 0), f.at(b, y, 0), f.at(b, y, -deep), f.at(a, y, -deep), mat); c.quad(f.at(a, y1, -deep), f.at(b, y1, -deep), f.at(b, y1, 0), f.at(a, y1, 0), mat)
+  cusp(c, f.at(q, y, 0.03), f.R, f.F, w + 0.02, h + 0.01, w * 0.86, h - w * 0.52, 0.1, mat, { foils: 5, rim: mat, both: true }); sunk(c, f, a - 0.03, y - 0.005, b + 0.03, y1 + 0.03, 0, mat, { w: 0.05, out: 0.04 })
+  run(c, f.round(a - 0.07, b + 0.07, 0), worn([[0, y - 0.09], [0.05, y - 0.08], [0.08, y - 0.05], [0.08, y - 0.014], [0, y - 0.004]], 0.01, 2), { mat, step: 0.05, rough: 0.005, seed: 5, ends: false }); const [x, , z] = f.at(q + 0.03, y, -0.09); bowl(c, [x, y, z], mat)
 }
 /** The low sill before the altar on which the oil lamps stand: one stone, its corners cut, its edge rounded by hands and cloths. */
 function offering(c) {
@@ -72,7 +100,7 @@ function passage(c) {
     const along = new Way([f.xz(f.l), f.xz(0)]), o = { mat, seed: 60 + k, rough: 0.006 }, near = k ? f.l * 0.27 : f.l * 0.73, far = f.l - near
     run(c, along, worn([[0, -0.01], [0.1, -0.01], [0.1, 0.2], ...round(0.03, 0.31, 0.07, -80, 80, 4), [0.02, 0.42], [0.02, 0.7], [0.08, 0.74], [0.08, 0.82], [0, 0.86]], 0.014, 2), { ...o, step: 0.8, band: { name: 'blocks', y0: 0.43, y1: 0.69, raise: 0 } })
     run(c, along, finer(worn([[0, T - 0.6], [0.06, T - 0.57], [0.06, T - 0.27], [0.15, T - 0.2], [0.18, T - 0.09], [0.18, T]], 0.014, 2), T - 0.56, T - 0.28, 0.045), { ...o, step: 0.13, thin: 0.004, band: { name: 'scroll-b', y0: T - 0.565, y1: T - 0.275 } })
-    shrineNiche(c, f, near, 1.24, 0.84, who, { deep: 0.36, seed: 250 + k, gable: false, head: 'flat', fine: 0.022, error: 0.004, mat }); field(c, f, far, 1.2, 0.9, 2.1, 22, { mat })
+    shrineNiche(c, f, near, 1.24, 0.84, who, { deep: 0.36, seed: 250 + k, gable: false, head: 'flat', fine: 0.022, error: 0.004, mat }); relief(c, f, far, 1.2, 0.9, 2.1, 22)
     for (const q of [0.3, f.l / 2, f.l - 0.3]) pilaster(c, f, q, 0, T - 0.56, 0.32, 0.09, { kind: 2, seed: 260 + k + Math.round(q), mat }); f.wall(c, 0, T, mat, { step: 2, head: 6.4 })
   }
 }
