@@ -39,7 +39,17 @@ export function brink(x, z) {
   const a = Math.max(Math.abs(x - L.x) - L.half, 0), b = Math.max(L.z - z, 0); return a < 0.9 && b === 0 ? T.y - 0.4 : Math.abs(x - L.x) < L.half + 1.7 * b ? T.y + 0.1 - 0.9 * b : T.y - 0.05
 }
 /** How much higher (or lower) than the plan's skin the weathered one lies. Never more than 0.75 m into the rock: there are rooms beneath. */
-export function skin(x, z) { const s = weathered(x, z), top = brink(x, z); return top > 1e8 ? s : Math.min(s, Math.max(-0.75, top - H(x, z))) }
+export function skin(x, z) { const s = firm(x, z), top = brink(x, z); return top > 1e8 ? s : Math.min(s, Math.max(-0.75, top - H(x, z))) }
+/** The weathered skin without what no rock holds: a blade or a needle thinner than some seventy centimetres has fallen long ago. On a grid as fine as a hand's length and a half each place takes the highest of the lowest round it, which leaves broad blocks and beds as they are, with their edges sat off. */
+const FINE = 0.34, raws = new Map(), firms = new Map(), kept = (map, i, j, f) => { const k = (i + 4096) * 8192 + j + 4096; let y = map.get(k); if (y === undefined) map.set(k, (y = f())); return y }
+const around = (i, j, f, pick) => { let o = f(i, j); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (a || b) o = pick(o, f(i + a, j + b)); return o }
+const rawAt = (i, j) => kept(raws, i, j, () => H(i * FINE, j * FINE) + weathered(i * FINE, j * FINE)), least = new Map(), leastAt = (i, j) => kept(least, i, j, () => around(i, j, rawAt, Math.min)), firmAt = (i, j) => kept(firms, i, j, () => around(i, j, leastAt, Math.max))
+function firm(x, z) {
+  const m = wild(x, z); if (m === 0) return 0
+  const i = Math.floor(x / FINE), j = Math.floor(z / FINE), a = x / FINE - i, b = z / FINE - j; return (mix(mix(firmAt(i, j), firmAt(i + 1, j), a), mix(firmAt(i, j + 1), firmAt(i + 1, j + 1), a), b) - H(x, z)) * Math.min(1, m * 8)
+}
+/** Metres from the way in: the path in the sand and the first of the Cleft, which everybody walks and sees first. */
+export function fromWay(x, z) { const q = clamp(z, 100, 146); return Math.max(0, Math.hypot(x - P.cleftX(q), z - q) - P.cleftHalf(Math.min(q, P.CLEFT.z0))) }
 function weathered(x, z) {
   const m = wild(x, z); if (m === 0) return 0
   const h = H(x, z), e = 1.4, s = Math.hypot(H(x + e, z) - H(x - e, z), H(x, z + e) - H(x, z - e)) / (2 * e), big = noise(x * 0.021 + 60, z * 0.021, 17), split = smooth(0.5, 0.68, noise(x * 0.05 + 80, z * 0.05, 19)), [b1, e1, e2] = big > 0.5 ? block(x, z, 9.5, 1) : block(x, z, 5.6, 3), [b2, e3, e4] = block(x, z, 2.3, 2), dip = 0.022 * x - 0.014 * z + 2.4 * (noise(x * 0.012, z * 0.012, 5) - 0.5)

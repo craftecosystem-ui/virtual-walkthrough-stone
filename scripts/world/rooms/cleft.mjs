@@ -39,16 +39,26 @@ export function carve(Z) {
     c.patch((_, __, i, j) => at(i, j), n, rows, cliff, { flip: s < 0, thin: near ? 0.02 : 0.009, orn: (i, j) => [(za + ((zb - za) * i) / n) / 6.4 + (s > 0 ? 0.43 : 0) + j0 * 0.137, 0.003 + 0.994 * (t[j] / t[rows]), 17, s] })
   }
   // ---- the ground: sand the wind carried in, banked against the walls, and in it the old flagstones, trodden: a path of slabs close to one another, half under the sand
-  const far = z0 + 14, bed = (x, z) => { const q = Math.min(z, z0), g = ground(0, q), d = P.cleftHalf(q) - Math.abs(x - P.cleftX(q)), calm = smooth(end + 0.4, end + 3, z) * smooth(z0 + 4, z0 - 4, z); return g + calm * (0.15 * smooth(0.42, -0.1, d) * (0.4 + noise(z * 0.5, Math.sign(x - P.cleftX(q)) * 3, 51)) + 0.02 * (noise(x * 0.9, z * 0.7, 53) - 1.1) /* in the joints */ + 0.042 * smooth(0.6, 0.84, noise(x * 0.42, z * 0.3, 63)) /* a drift that hides half a slab */ + 0.006 * Math.sin(z * 34 + x * 9 + 7 * noise(x * 0.8, z * 0.8, 55)) * smooth(0.45, 0.65, noise(x * 0.35, z * 0.35, 57))) }
-  for (const [a, b, step] of [[far, z0, 1.4], [z0, DRESSED, 0.09], [DRESSED, end, 0.12]]) c.patch((u, v) => { const z = a - (a - b) * v, q = Math.min(z, z0), x = P.cleftX(q) + (u * 2 - 1) * (P.cleftHalf(q) + 1.5 + (z > z0 ? 8 * ((z - z0) / 14) : 0)); return [x, bed(x, z) - 0.02 * smooth(z0 + 0.5, z0 + 3, z) /* outside it goes under the mountain's own ground */, z] }, step > 1 ? 8 : 34, Math.round((a - b) / step), sandstone, { thin: 0.004 })
+  const slabs = []
   for (let z = end + 0.5, row = 0; z < z0 - 1; row++) {
     const d = 0.55 + 0.55 * hash(row * 3.3 + 1), m = z + d / 2, half = Math.min(P.cleftHalf(m) - 0.22, 1.35 + 0.8 * (noise(m * 0.3, 2, 61) - 0.3)); for (let x = P.cleftX(m) - half + 0.16 * hash(row * 5.1), k = 0; x < P.cleftX(m) + half; k++) {
       const n = row * 23 + k, left = P.cleftX(m) + half - x, one = 0.55 + 0.75 * hash(n * 1.7 + 3), w = left - one < 0.42 ? Math.min(left, 1.45) : one, p = x + w / 2; x += w; if (w < 0.4) continue
       if (hash(n * 5.9) < 0.03 + 0.3 * smooth(half - 0.7, half, Math.abs(p - P.cleftX(m)))) continue // the path frays at its sides
-      flag(c, [p, m], w, d, n + 900, (a, b) => ground(0, Math.min(b, z0)) + 0.002, hash(n * 13.7) < 0.6 ? sandstone : paving, { sunk: 0.014 * hash(n * 9.1) + 0.014 * smooth(end + 5, end + 2.5, m) /* by the door, where the sand is swept flat, they stand clear of it */, turn: 0.09 * (hash(n * 3.9) - 0.5), lean: 0.026, deep: 0.05 })
+      const sunk = 0.028 + 0.03 * hash(n * 9.1), turn = 0.09 * (hash(n * 3.9) - 0.5); slabs.push([p, m, w / 2 - 0.018, d / 2 - 0.018, Math.cos(turn), Math.sin(turn), sunk, n])
+      flag(c, [p, m], w, d, n + 900, (a, b) => ground(0, Math.min(b, z0)) + 0.002, hash(n * 13.7) < 0.6 ? sandstone : paving, { sunk, turn, lean: 0.026, deep: 0.13 })
     }
     z += d
   }
+  /** Sand against the slabs, which stand two fingers' breadth proud of it: banked up to their rims on the side the wind comes from and here and there over a corner, scoured low on the other. */
+  const drift = (x, z) => {
+    let up = 0; for (const [p, m, a, b, C, S, sunk, n] of slabs) {
+      const X = x - p, Z = z - m; if (Math.abs(Z) > b + 0.6 || Math.abs(X) > a + 0.6) continue
+      const u = X * C + Z * S, v = Z * C - X * S, out = Math.max(Math.abs(u) - a, Math.abs(v) - b), lee = smooth(-0.35, 0.5, (0.8 * u) / a + (0.6 * v) / b + 1.1 * (noise(x * 1.7 + n, z * 1.7, 71) - 0.5)), over = smooth(0.5, 0.72, noise(x * 1.1 + n * 3, z * 1.1, 72)) * lee
+      up = Math.max(up, out > 0 ? (sunk + 0.006) * lee * smooth(0.42, 0, out) : over * (sunk + 0.022) * smooth(-0.3 - 0.25 * over, -0.02, out))
+    } return up
+  }
+  const far = z0 + 14, bed = (x, z) => { const q = Math.min(z, z0), g = ground(0, q), d = P.cleftHalf(q) - Math.abs(x - P.cleftX(q)), calm = smooth(end + 0.4, end + 3, z) * smooth(z0 + 4, z0 - 4, z); return g + calm * (0.15 * smooth(0.42, -0.1, d) * (0.4 + noise(z * 0.5, Math.sign(x - P.cleftX(q)) * 3, 51)) + 0.02 * (noise(x * 0.9, z * 0.7, 53) - 1.1) /* in the joints */ + 0.042 * smooth(0.6, 0.84, noise(x * 0.42, z * 0.3, 63)) /* a drift that hides half a slab */ + 0.006 * Math.sin(z * 34 + x * 9 + 7 * noise(x * 0.8, z * 0.8, 55)) * smooth(0.45, 0.65, noise(x * 0.35, z * 0.35, 57)) + drift(x, z)) }
+  for (const [a, b, step] of [[far, z0, 1.4], [z0, DRESSED, 0.09], [DRESSED, end, 0.12]]) c.patch((u, v) => { const z = a - (a - b) * v, q = Math.min(z, z0), x = P.cleftX(q) + (u * 2 - 1) * (P.cleftHalf(q) + 1.5 + (z > z0 ? 8 * ((z - z0) / 14) : 0)); return [x, bed(x, z) - 0.02 * smooth(z0 + 0.5, z0 + 3, z) /* outside it goes under the mountain's own ground */, z] }, step > 1 ? 8 : 58, Math.round((a - b) / step), sandstone, { thin: 0.004 })
   // ---- the two walls the masons made of it before the door
   for (const s of [-1, 1]) {
     const A = [edge(DRESSED, s), DRESSED], B = [edge(end, s), end], f = s < 0 ? new Face(A, B) : new Face(B, A), at = (q) => (s < 0 ? f.l - q : q), way = new Way([f.xz(f.l), f.xz(0)]), y0 = ground(0, DRESSED) - 0.3

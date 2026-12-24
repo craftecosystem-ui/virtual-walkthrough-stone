@@ -5,7 +5,7 @@ import zlib from 'node:zlib'
 import { MeshoptSimplifier } from 'meshoptimizer'
 import * as P from '../../../src/stone/world/plan.ts'
 import { land } from './stone.mjs'
-import { skin, wild } from './skin.mjs'
+import { fromWay, skin, wild } from './skin.mjs'
 import { add, cross, h2, hash, noise, norm, smooth } from './vec.mjs'
 
 const SURVEY = new Int16Array(zlib.gunzipSync(fs.readFileSync(path.join(import.meta.dirname, '../data/land.i16'))).buffer.slice(0)), SN = 1121, SP = 15.2
@@ -93,13 +93,13 @@ export function mountain(c, triangles, { error = 0.075, climb = 0.45, rounds = 3
     const next = split(tri, half); if (next.length === tri.length) break; tri = next
   }
   // round the terrace, where one stands and looks down on it, the rock stays finest; far from it and from the cliff over the well it may be coarser
-  const T = P.RIM, A = Float32Array.from(p), off = src.map(([x, , z]) => Math.min(Math.hypot(Math.max(T.x0 - x, x - T.x1, 0), Math.max(T.z0 - z, z - T.z1, 0)), Math.abs(x) < 60 && z < P.FALL.z + 6 ? 20 : 99)), loose = (ix, within, e) => MeshoptSimplifier.simplifyWithAttributes(ix, A, 3, new Float32Array(A.length / 3), 1, [0], Uint8Array.from(off, (d) => (d < within ? 1 : 0)), 0, e, ['ErrorAbsolute', 'LockBorder'])[0]
+  const T = P.RIM, A = Float32Array.from(p), off = src.map(([x, , z]) => Math.min(fromWay(x, z), Math.hypot(Math.max(T.x0 - x, x - T.x1, 0), Math.max(T.z0 - z, z - T.z1, 0)), Math.abs(x) < 60 && z < P.FALL.z + 6 ? 20 : 99)), loose = (ix, within, e) => MeshoptSimplifier.simplifyWithAttributes(ix, A, 3, new Float32Array(A.length / 3), 1, [0], Uint8Array.from(off, (d) => (d < within ? 1 : 0)), 0, e, ['ErrorAbsolute', 'LockBorder'])[0]
   const rest = loose(loose(Uint32Array.from(tri.flat()), 42, error * 2.1), 13, error)
   const [thin] = MeshoptSimplifier.simplify(rest, A, 3, 0, error * 0.4, ['ErrorAbsolute', 'LockBorder']); let plates = []; for (let t = 0; t < thin.length; t += 3) plates.push([thin[t], thin[t + 1], thin[t + 2]])
-  // near the terrace no plate as clean as a cut one: long sides of what stands upright are broken in the middle and pushed out or in there, for both neighbours alike
-  for (const long of [2.6, 1.7]) {
+  // near the terrace and the way in no plate as clean as a cut one: long sides of what stands upright are broken in the middle and pushed out or in there, for both neighbours alike
+  for (const long of [2.6, 1.7, 1, 0.65]) {
     const q3 = (v) => [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]], key = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a), sides = new Map(), cut = new Map(); for (const t of plates) { const n = norm(cross(add(q3(t[1]), q3(t[0]), -1), add(q3(t[2]), q3(t[0]), -1))); for (let k = 0; k < 3; k++) { const q = key(t[k], t[(k + 1) % 3]); if (!sides.has(q)) sides.set(q, []); sides.get(q).push(n) } }
-    plates = split(plates, (a, b) => { const q = key(a, b); let m = cut.get(q); if (m !== undefined) return m; m = -1; const n = sides.get(q), A = q3(a), B = q3(b), l = Math.hypot(...add(A, B, -1)), near = Math.max(T.x0 - A[0], A[0] - T.x1, T.z0 - A[2], A[2] - T.z1) < 42; if (n.length === 2 && near && src[a][3] === 1 && src[b][3] === 1 && l > long && Math.min(n[0][1], n[1][1]) < 0.72) { const e = norm(add(n[0], n[1])), w = l * 0.13 * (noise(A[0] + B[0], A[2] + B[2] + A[1], 31) * 1.6 - 0.9), g = A.map((v, k) => (v + B[k]) / 2 + e[k] * w); m = src.length; src.push([g[0], g[1], g[2], 1]); p.push(...g) } cut.set(q, m); return m })
+    plates = split(plates, (a, b) => { const q = key(a, b); let m = cut.get(q); if (m !== undefined) return m; m = -1; const n = sides.get(q), A = q3(a), B = q3(b), l = Math.hypot(...add(A, B, -1)), way = fromWay(A[0], A[2]), near = long < 1.5 ? way < 13 * long : way < 36 || Math.max(T.x0 - A[0], A[0] - T.x1, T.z0 - A[2], A[2] - T.z1) < 42; if (n.length === 2 && near && src[a][3] === 1 && src[b][3] === 1 && l > long && Math.min(n[0][1], n[1][1]) < 0.72) { const e = norm(add(n[0], n[1])), w = l * 0.13 * (noise(A[0] + B[0], A[2] + B[2] + A[1], 31) * 1.6 - 0.9), g = A.map((v, k) => (v + B[k]) / 2 + e[k] * w); m = src.length; src.push([g[0], g[1], g[2], 1]); p.push(...g) } cut.set(q, m); return m })
   }
   const J = plates.flat(), pos = (v) => [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]]
   // each point takes the mean of the faces round it that go over into one another without a sharp edge between: face against mean instead would now and then leave one face alone with a normal of its own, and it would lie in the bank as a clean triangle of another stone
