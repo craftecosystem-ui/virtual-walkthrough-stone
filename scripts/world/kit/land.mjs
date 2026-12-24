@@ -102,14 +102,16 @@ export function mountain(c, triangles, { error = 0.075, climb = 0.45, rounds = 3
     plates = split(plates, (a, b) => { const q = key(a, b); let m = cut.get(q); if (m !== undefined) return m; m = -1; const n = sides.get(q), A = q3(a), B = q3(b), l = Math.hypot(...add(A, B, -1)), near = Math.max(T.x0 - A[0], A[0] - T.x1, T.z0 - A[2], A[2] - T.z1) < 42; if (n.length === 2 && near && src[a][3] === 1 && src[b][3] === 1 && l > long && Math.min(n[0][1], n[1][1]) < 0.72) { const e = norm(add(n[0], n[1])), w = l * 0.13 * (noise(A[0] + B[0], A[2] + B[2] + A[1], 31) * 1.6 - 0.9), g = A.map((v, k) => (v + B[k]) / 2 + e[k] * w); m = src.length; src.push([g[0], g[1], g[2], 1]); p.push(...g) } cut.set(q, m); return m })
   }
   const J = plates.flat(), pos = (v) => [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]]
-  // each point takes the mean of the faces round it that look much the same way as the one it is asked for
+  // each point takes the mean of the faces round it that go over into one another without a sharp edge between: face against mean instead would now and then leave one face alone with a normal of its own, and it would lie in the bank as a clean triangle of another stone
   const faces = new Map(), face = [], CREASE = 0.74; for (let t = 0; t < J.length; t += 3) { const [a, b, d] = [pos(J[t]), pos(J[t + 1]), pos(J[t + 2])]; face.push(cross(add(b, a, -1), add(d, a, -1))); for (let k = 0; k < 3; k++) { const v = J[t + k]; if (!faces.has(v)) faces.set(v, []); faces.get(v).push(t / 3) } }
   const unit = face.map(norm), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], corner = new Map()
   for (const [v, fs] of faces) {
     const [x, y, z] = pos(v), put = (n) => { c.p.push(x, y, z); c.n.push(...n); c.m.push(land); return c.verts - 1 }
     if (!src[v][3]) { const a = P.mountainY(x - e, z) - P.mountainY(x + e, z), b = P.mountainY(x, z - e) - P.mountainY(x, z + e), k = put(norm([a, 2 * e, b])); for (const f of fs) corner.set(f * 4194304 + v, k); continue }
-    const sets = []; for (const f of [...fs].sort((a, b) => dot(face[b], face[b]) - dot(face[a], face[a]))) { const s = sets.find((q) => dot(norm(q.n), unit[f]) > CREASE); if (s) { s.n = add(s.n, face[f]); s.f.push(f) } else sets.push({ n: face[f], f: [f] }) }
-    for (const s of sets) { const k = put(norm(s.n)); for (const f of s.f) corner.set(f * 4194304 + v, k) }
+    const group = new Map(fs.map((f) => [f, f])), root = (f) => { while (group.get(f) !== f) f = group.get(f); return f }, over = new Map()
+    for (const f of fs) for (let k = 0; k < 3; k++) { const o = J[f * 3 + k]; if (o === v) continue; const g = over.get(o); if (g === undefined) over.set(o, f); else if (dot(unit[g], unit[f]) > CREASE) group.set(root(f), root(g)) }
+    const sets = new Map(); for (const f of fs) { const r = root(f), s = sets.get(r); if (s) { s.n = add(s.n, face[f]); s.f.push(f) } else sets.set(r, { n: face[f], f: [f] }) }
+    for (const s of sets.values()) { const k = put(norm(s.n)); for (const f of s.f) corner.set(f * 4194304 + v, k) }
   }
   for (let t = 0; t < J.length; t++) c.i.push(corner.get(Math.floor(t / 3) * 4194304 + J[t]))
 }
