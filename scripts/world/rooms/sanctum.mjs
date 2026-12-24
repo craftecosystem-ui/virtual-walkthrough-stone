@@ -37,7 +37,7 @@ export function carve(Z) {
     for (const s of [-1, 1]) { pilaster(c, f, A + s * 1.22, 0, 5.34, 0.34, 0.12, { kind: 1, seed: 220 + k * 4 + s, mat }); relief(c, f, A + s * 2.14, 1.42, 0.8, 2.4, 27, { part: (s > 0) === !k ? [0, 0.03, 0.714, 0.97] : [0.286, 0.03, 1, 0.97] }) }
   }
   /* ---- behind the altar the small door to the stair, a short post on a corbel on either side of it, and on their beam half an open lotus among flames: from the way in it stands round her head */
-  frame(c, north, A, STAIR[0], STAIR[1], 1, 41); torana(c, north, A, STAIR[1] + 0.53, { mat }); for (const s of [-1, 1]) { const q = A + s * 1.17; pilaster(c, north, q, 1.98, 2.8, 0.24, 0.1, { kind: 1, seed: 44 + s, mat }); run(c, north.round(q - 0.15, q + 0.15, 0), worn([[0, 1.8], [0.05, 1.82], [0.09, 1.86], [0.12, 1.92], [0.17, 1.94], [0.17, 1.99], [0, 2]], 0.01, 2), { ...o, step: 0.05, ends: false }) }
+  frame(c, north, A, STAIR[0], STAIR[1], 1, 41, 0.028); torana(c, north, A, STAIR[1] + 0.53, { mat }); for (const s of [-1, 1]) { const q = A + s * 1.17; pilaster(c, north, q, 1.98, 2.8, 0.24, 0.1, { kind: 1, seed: 44 + s, mat }); run(c, north.round(q - 0.15, q + 0.15, 0), worn([[0, 1.8], [0.05, 1.82], [0.09, 1.86], [0.12, 1.92], [0.17, 1.94], [0.17, 1.99], [0, 2]], 0.01, 2), { ...o, step: 0.05, ends: false }) }
   for (const [s, who] of [[-1, 'ganesha-h'], [1, 'teacher']]) shrineNiche(c, north, A + s * 2.12, 2.42, 0.82, who, { deep: 0.36, seed: 230 + s, frame: s < 0 ? 0 : 2, fine: 0.012, error: 0.002, mat })
   hollow(c, north, A - 2.12, 1.36)
   /* ---- the way out, seen from within */
@@ -75,9 +75,9 @@ function offering(c) {
   run(c, way, worn([[0.004, -0.01], [0.004, y - 0.02], [-0.006, y - 0.005], [-0.026, y]], 0.006, 2), { mat: granite, step: 0.09, rough: 0.004, seed: 77 }); floor(c, top, [], y, granite)
 }
 /** Jamb within jamb round a door, creepers on them, and a lintel over it. Low enough that a board beside the door hangs before it. */
-function frame(c, f, q, half, h, n, seed) {
+function frame(c, f, q, half, h, n, seed, proud0 = 0.06) {
   const w = 0.17, o = { mat, ends: false, seed }
-  for (let i = 0; i < n; i++) { const lap = i ? 0 : 0.006, a = half + i * w - lap, d = 0.06 + 0.05 * i, lo = h + i * w - lap, e = a + w + lap
+  for (let i = 0; i < n; i++) { const lap = i ? 0 : 0.006, a = half + i * w - lap, d = proud0 + 0.05 * i, lo = h + i * w - lap, e = a + w + lap
     for (const s of [-1, 1]) { const m = q + s * (a + (w + lap) / 2); run(c, f.round(m - (w + lap) / 2, m + (w + lap) / 2, d, -0.1, 0.012), [[0, 0, 1, 0], [0.03, 0, 1, 0], [0.03, 0.3, 0.9, 0.44], [0, 0.36, 0.9, 0.44], [0, lo, 1, 0]], { ...o, step: 9 }); vine(c, f, m, 0.4, h - 0.02, w * 0.8, d, i ? 'vine-b' : 'vine-a', mat, 0.2 + 0.3 * i + 0.2 * s) }
     run(c, f.round(q - e, q + e, d, -0.1), worn([[0, lo], [0, h + (i + 1) * w - 0.02], [-0.02, h + (i + 1) * w]], 0.01, 1), { ...o, step: 0.8, rough: 0.004, band: { name: i ? 'scroll-c' : 'creeper', y0: h + i * w + 0.015, y1: h + (i + 1) * w - 0.02, raise: 0 } }); c.quad(f.at(q - a, lo, d), f.at(q - a, lo, -0.1), f.at(q + a, lo, -0.1), f.at(q + a, lo, d), mat) }
   const e = half + n * w, y = h + n * w; run(c, f.round(q - e - 0.08, q + e + 0.08, 0), worn([[0, y], [0.2, y + 0.02], [0.2, y + 0.2], [0.27, y + 0.24], [0.27, y + 0.3], [0, y + 0.33]], 0.012, 2), { ...o, step: 0.8, rough: 0.005, band: { name: n > 1 ? 'ganas' : 'scroll-b', y0: y + 0.03, y1: y + 0.19, raise: 0 } })
