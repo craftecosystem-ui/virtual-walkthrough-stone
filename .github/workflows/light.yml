@@ -507,6 +507,40 @@ jobs:
         if: always()
         with: { name: '${{ matrix.what }}-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
 
+  # "lots": the same question as "unseen", asked of 1,200 places on each kind of machine, in shares short enough for one runner; "shade": what each part of the stone's shading costs, three times over
+  lots:
+    needs: bake
+    if: ${{ !cancelled() && needs.bake.result != 'failure' && (contains(github.ref_name, 'lots') || contains(github.ref_name, 'shade')) }}
+    name: ${{ matrix.what }}, ${{ matrix.tier }}, ${{ matrix.part }}
+    runs-on: macos-15
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        what: ["${{ contains(github.ref_name, 'shade') && 'shade' || 'lots' }}"]
+        tier: [low, medium, high]
+        part: ["1", "2", "3", "4", "5"]
+        exclude:
+          - { tier: low, part: "4" }
+          - { tier: low, part: "5" }
+          - { what: shade, part: "4" }
+          - { what: shade, part: "5" }
+    env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome, LOAD_MS: '1500000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && mkdir -p out
+      - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
+        run: gh run download "${BAKED:-$(cat .github/light-run)}" -n world-7 -D ../baked && rm -f public/world/*.glb public/world/hall* && git checkout -- $(git ls-files 'public/world/prop-*.glb') && cp -R ../baked/. public/world/
+      - if: matrix.what == 'lots'
+        run: npx tsx scripts/look/unseen.mjs out ${{ matrix.tier }} ${{ matrix.tier == 'low' && 400 || 240 }} 77${{ matrix.part }}31
+      - if: matrix.what == 'shade'
+        run: npx tsx scripts/look/shade.mjs out/shade.json ${{ matrix.tier }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: '${{ matrix.what }}-${{ matrix.tier }}-${{ matrix.part }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
   # "eyes" (and "arrive"): how every room is lit where one arrives, with weaker and stronger lamps, and the great fall
   eyes:
     needs: bake
