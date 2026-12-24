@@ -43,7 +43,7 @@ export function carve(Z) {
   P.lampsIn('upper').forEach((l) => (l.reach ? bowl(c, [l.wall[0], l.ledge, l.wall[1]], sandstone) /* in the turning stairs */ : lamp(c, { ...l, hang: l.hang + 0.5 }))) // up into the sunk fields of the ceiling
   // at the head of each stair from the Ambulatory the plan's floor and this one do not share their edge: a plate of the same stone a finger under both
   for (const s of P.STAIRS.filter((s) => s.a === 'ring')) { const w = (1.7 / R.r0) * (180 / Math.PI); floor(c, [on(R.r0 + 0.7, s.head - w), on(R.r0 + 0.7, s.head + w), on(R.r0 - 1.3, s.head + w), on(R.r0 - 1.3, s.head - w)], [], Y - 0.01, limestone, 1); behindJambs(c, on(R.r0, s.head), s.head, Y, STAIR) }
-  for (const s of feet) behindJambs(c, on(R.r1, s.foot - 180), s.foot, Y, STAIR) // and the same where the two to the Rim begin
+  for (const s of feet) { const a = s.foot - 180, w = (1.7 / R.r1) * (180 / Math.PI); floor(c, [on(R.r1 + 1.3, a - w), on(R.r1 + 1.3, a + w), on(R.r1 - 0.7, a + w), on(R.r1 - 0.7, a - w)], [], Y - 0.01, limestone, 1); behindJambs(c, on(R.r1, a), s.foot, Y, STAIR) } // and the same where the two to the Rim begin
   P.WALK_BOWLS.forEach((b) => bowl(c, b, limestone))
   c.leave = (x, y, z) => { const r = Math.hypot(x - C1[0], z - C1[1]), a = azOf([x, z]); return (r > R.r1 + 0.03 && y < P.RIM.y + 0.02) || (r < R.r0 - 0.03 && r > 30 && P.STAIRS.some((s) => s.b === 'upper' && s.a === 'ring' && Math.abs(((a - s.head + 540) % 360) - 180) < 4 && r < R.r0 - 0.03)) }
   c.sector = (x, y, z) => (Math.hypot(x - C1[0], z - C1[1]) < 36 && Math.abs(x) < 3 && z < C1[1] ? 8 : Math.floor(azOf([x, z]) / 45))
