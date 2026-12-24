@@ -4,7 +4,7 @@
  *   npx tsx scripts/world/light.mjs hall [star …] [--texel 7] [--rays 192]        needs python (numpy, scipy, pillow) and Khronos' ktx on the path
  *   … --rays 0        no light is worked out: the map is filled from the stone's corners, to see in a minute how a room is laid out and what it will weigh
  *   npx tsx scripts/world/light.mjs --weigh [room …]        no light and no files: what every room of the plan will weigh, from its layout
- *   npx tsx scripts/world/light.mjs --groups 6        the rooms of the plan shared out among six machines, evenly by their work (for light.yml)
+ *   npx tsx scripts/world/light.mjs [room …] --plan 75        which machine bakes what, none for longer than so many minutes (for light.yml)
  *   npx tsx scripts/world/light.mjs hall --slice 2/5        every fifth strip of the room's points, from the second on, written to out/slice-hall-2.bin: for a room that is too much for one machine
  *   npx tsx scripts/world/light.mjs hall --join <folder>        all its slices put together, and the room finished as if one machine had made it
  *   npx tsx scripts/world/light.mjs --gather <folder …>        puts together what several machines made, and says what each room weighs
@@ -30,6 +30,8 @@ import { clean } from './soot.mjs'
 import { TURNS, turned } from './turns.mjs'
 import * as P from '../../src/stone/world/plan.ts'
 
+/** Minutes of looking round for a million points of each room, 192 looks from each, on a machine of four threads: measured on a fortieth of every room. A room not named takes 100. */
+const COST = {}
 const CH = 13, OUTS = 20, FR = 128, AIR = 0.02 // 13: open sky, then sky, day, evening, lamps in three colours; and near stone, clear distance, two leanings of two
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l) }
 
@@ -91,9 +93,11 @@ if (!isMainThread) {
     const sum = [0, 0, 0], mb = (x) => x.toFixed(2).padStart(8); console.log('room        light   small   stone   map          pieces  thousand faces'); for (const k of asked.length ? asked : ROOMS) { const c = charted(cast[k], levels(k)), spots = [...c.map.charts.map(([a, b], id) => ({ id, w: px(a), h: px(b) })), ...repeatsOf(cast, k).flatMap((r) => r.standing.map((_, q) => ({ id: `${r.name}${q}`, w: px(r.chart.w), h: px(r.chart.h) })))], m = laidOut(spots), full = spots.reduce((n, q) => n + q.w * q.h, 0) / (m.w * m.h), [wide, tall] = spots.reduce((x, q) => [Math.max(x[0], q.w), Math.max(x[1], q.h)], [0, 0]), n = (m.w * m.h) / 1e6, e = [n * 1.74, n * 0.66, (c.verts * 19) / 1e6 + repeatsOf(cast, k).length * 0.42 /* three copies of one that stands many times */]; e.forEach((x, q) => (sum[q] += x)); console.log(k.padEnd(9) + e.map(mb).join('') + `   ${m.w} x ${m.h}`.padEnd(15) + String(c.map.charts.length).padStart(7) + String(Math.round(c.i.length / 3000)).padStart(8) + `   ${(full * 100).toFixed(0)} % full, widest ${wide}, tallest ${tall}`) }
     console.log('in all   ' + sum.map(mb).join('')); console.log(`folder ${(sum[0] + sum[1] + sum[2]).toFixed(0)} MB. Over the net the stone is packed once more, to about half: ${(sum[0] + sum[1] + sum[2] * 0.52).toFixed(0)} MB for whoever walks through every room, ${(sum[1] + sum[2] * 0.52).toFixed(0)} on the lightest setting. On the graphics chip the maps take ${((sum[0] / 1.74) * 3 * 1.3125).toFixed(0)} MB, on the lightest ${((sum[0] / 1.74 / 4) * 3 * 1.25).toFixed(0)}`); { await MeshoptEncoder.ready; await MeshoptSimplifier.ready; const c = cast.terrain; console.log(`the mountain's skin: ${c.verts} corners, ${c.i.length / 3} faces`); for (const loose of [false, true]) for (const weight of [0.1, 0.03]) { const r = skinned(c, { weight, loose }); console.log(`  in ${r.cells.length} blocks, creases ${loose ? 'may close' : 'stay'}, facing counts ${weight}: ${coarseness(r, SKIN).join(', ')} faces at ${SKIN.join(', ')} m`) } }; process.exit(0)
   }
-  if (argv[0] === '--groups') {
-    const work = ROOMS.map((k) => { const c = charted(cast[k], levels(k)); return { k, n: c.map.charts.reduce((n, [a, b]) => n + px(a) * px(b), 0) + repeatsOf(cast, k).reduce((n, r) => n + r.standing.length * px(r.chart.w) * px(r.chart.h), 0) + 4e5 } }).sort((a, b) => b.n - a.n), sets = Array.from({ length: arg('--groups', 6) }, () => ({ n: 0, k: [] }))
-    for (const q of work) { const s = sets.reduce((a, b) => (b.n < a.n ? b : a)); s.n += q.n; s.k.push(q.k) } console.log(JSON.stringify(sets.filter((s) => s.k.length).map((s) => s.k.join(' ')))); process.exit(0)
+  if (argv.includes('--plan')) { // who bakes what: every room alone, the heavy ones in slices, none longer than so many minutes
+    const most = arg('--plan', 75), rooms = asked.length ? asked : ROOMS, points = [], joins = []; let all = 0
+    for (const k of rooms) { const c = charted(cast[k], levels(k)), n = c.map.charts.reduce((n, [a, b]) => n + px(a) * px(b), 0) + repeatsOf(cast, k).reduce((n, r) => n + r.standing.length * px(r.chart.w) * px(r.chart.h), 0), own = (n / 1e6) * (COST[k] ?? 100) * (rays / 192), fixed = 8 + (c.i.length / 3e6) * 5, of = Math.max(1, Math.ceil(own / Math.max(20, most - fixed)))
+      for (let q = 1; q <= of; q++) points.push({ room: k, slice: of > 1 ? `${q}/${of}` : '' }); if (of > 1) joins.push(k); all += own + fixed * of; console.error(`${k.padEnd(9)} ${(n / 1e6).toFixed(2).padStart(6)} million points, ${own.toFixed(0).padStart(4)} min of looking round, ${of} slice${of > 1 ? 's' : ''} of ${(own / of + fixed).toFixed(0)} min`) }
+    console.error(`${points.length} machines, ${(all / 60).toFixed(1)} hours in all`); console.log(JSON.stringify({ points, joins })); process.exit(0)
   }
   for (const k of asked) if (!ROOMS.includes(k)) throw new Error(`the plan has no ${k}`)
   if (!asked.length) throw new Error('which room?')
@@ -117,7 +121,7 @@ if (!isMainThread) {
       for (let t = 0; t < I.length; t += 3) { const e = new Float32Array(CH); for (let v = 0; v < 3; v++) { const i = I[t + v]; tri.push(c.lo[0] + (p[i * 3] / 65535) * c.ext, c.lo[1] + (p[i * 3 + 1] / 65535) * c.ext, c.lo[2] + (p[i * 3 + 2] / 65535) * c.ext); e[0] += sq(L[i * 4]) / 3; const s = [sq(S[i * 4 + 2]), sq(L[i * 4 + 1]) / 2, sq(L[i * 4 + 2]) / 2, sq(L[i * 4 + 3]) * 1.6]; for (let q = 0; q < 4; q++) for (let r = 0; r < 3; r++) e[1 + q * 3 + r] += (s[q] * sq(T[i * 4 + r])) / 3 } alb.push(ALBEDO[S[I[t] * 4]] ?? ALBEDO[0]); given.push(e) } } }
   const nf = alb.length, sab = (n) => new SharedArrayBuffer(n), pos = sab(nf * 36), PP = new Float32Array(pos), fn = sab(nf * 12), FN = new Float32Array(fn), fc = sab(nf * 12), FC = new Float32Array(fc); for (let i = 0; i < tri.length; i++) PP[i] = tri[i]; tri.length = 0
   for (let f = 0; f < nf; f++) { const o = f * 9, a = [PP[o], PP[o + 1], PP[o + 2]], b = [PP[o + 3], PP[o + 4], PP[o + 5]], c = [PP[o + 6], PP[o + 7], PP[o + 8]], n = unit(cross(b.map((x, k) => x - a[k]), c.map((x, k) => x - a[k]))); for (let k = 0; k < 3; k++) { FN[f * 3 + k] = n[k]; FC[f * 3 + k] = (a[k] + b[k] + c[k]) / 3 } }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(PP, 3)); geo.setIndex(new THREE.BufferAttribute(new Uint32Array(nf * 3).map((_, i) => i), 1)); const tree = MeshBVH.serialize(new MeshBVH(geo, { maxLeafTris: 6, indirect: true, strategy: SAH })); said(`${own} faces of its own, ${nf - own} of other rooms`)
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(PP, 3)); geo.setIndex(new THREE.BufferAttribute(new Uint32Array(nf * 3).map((_, i) => i), 1)); const tree = MeshBVH.serialize(new MeshBVH(geo, { targetLeafSize: 4, indirect: true, strategy: SAH, useSharedArrayBuffer: true })); said(`${own} faces of its own, ${nf - own} of other rooms`)
   /* ------------------------------------------------ where every patch lies on the map */
   const spots = M.charts.map(([a, b], id) => ({ id, w: px(a), h: px(b) })); for (let k = 0; k < standing.length; k++) spots.push({ id: M.charts.length + k, w: px(standing[k].r.chart.w), h: px(standing[k].r.chart.h) })
   const map = laidOut(spots)

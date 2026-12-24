@@ -9,7 +9,7 @@ import { quick } from '../../scripts/world/kit/quick.mjs'
 test('the quick look meets the same stone as the library', () => {
   let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
   const p = new Float32Array(6000 * 9); for (let t = 0; t < 6000; t++) { const o = [rnd() * 20, rnd() * 20, rnd() * 20], z = t % 9 ? 0.8 : 9; for (let k = 0; k < 9; k++) p[t * 9 + k] = o[k % 3] + (rnd() - 0.5) * z }
-  const make = (strategy?: number) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(18000).map((_, i) => i), 1)); return new MeshBVH(g, { maxLeafTris: 6, indirect: true, ...(strategy === undefined ? {} : { strategy }) }) }
+  const make = (strategy?: number) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(18000).map((_, i) => i), 1)); return new MeshBVH(g, { targetLeafSize: 6, indirect: true, ...(strategy === undefined ? {} : { strategy }) }) }
   const slow = make(), fast = quick(make(SAH)) as MeshBVH, ray = new THREE.Ray(); let met = 0
   for (let k = 0; k < 6000; k++) {
     ray.origin.set(rnd() * 24 - 2, rnd() * 24 - 2, rnd() * 24 - 2); ray.direction.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(); if (k % 10 === 0) ray.direction.set(0, 0, 0).setComponent(k % 3, k % 4 ? 1 : -1)
