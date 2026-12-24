@@ -5,15 +5,16 @@ Writes relief-<k>.png and relief-<k>.u16 as relief.py does. The depths come from
 maker and licence stand with it in src/stone/world/collection*.ts, and only works given to everybody (CC0) or with credit (CC BY) are used.
 20 five bands to run along mouldings; 21 four dancers; 22 the irises; 23 a quarter of a round shaft; 24 two railings; 25 the company at the foot of
 a temple door; 26 the wheel of the law in its pillared house; 27 four upright creepers for square pillars; 28 a quarry's
-face as the pick left it, course under course of long slanting strokes.
+face as the pick left it, course under course of long slanting strokes; 29 a whole drum slab with its stupa; 30 four stories one above the other,
+a creeper beside them; 31 two crowded scenes, the riding out by night below, a birth under a tree above.
 """
 import sys, os, subprocess
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
-out = sys.argv[1]; n = int(sys.argv[2]) if len(sys.argv) > 2 else 1024; only = [int(k) for k in sys.argv[3].split(',')] if len(sys.argv) > 3 else range(20, 29)
+out = sys.argv[1]; n = int(sys.argv[2]) if len(sys.argv) > 2 else 1024; only = [int(k) for k in sys.argv[3].split(',')] if len(sys.argv) > 3 else range(20, 32)
 here = os.path.dirname(os.path.abspath(__file__)); cache = os.path.join(here, '../out/depth'); LOW, HIGH = -.12, .06
-GRID = {'aihole-door': 5600, 'temple-wall': 4200, 'temple-column': 4200, 'mughal-irises': 4200, 'bharhut-rail': 2800}
+GRID = {'aihole-door': 5600, 'temple-wall': 4200, 'temple-column': 4200, 'mughal-irises': 4200, 'bharhut-rail': 2800, 'amaravati': 4200, 'baphuon-relief': 4200, 'great-departure': 3000, 'birth-of-buddha': 3000}
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); held = {}
 def depth(name):
     """How far each point of a scan stands out; one is the scan's own height. What the scanner missed takes the depth of what lies nearest."""
@@ -81,6 +82,9 @@ SHEETS = { # metres across, metres up, what lies on it
   26: (1.50, 1.40, lambda: cut('bharhut-rail', .045, .075, .965, .925, n, n, grow=1.5, broad=.5)),
   27: (1.12, 2.40, lambda: beside([(lambda w, h, q=q, g=g: cut(A, *q, w, h, grow=g, broad=.15)) for q, g in [((.5695, .062, .6085, .396), 7.0), ((.3785, .150, .4055, .420), 8.4), ((.5695, .366, .6085, .700), 7.0), ((.3785, .420, .4055, .690), 8.4)]])),
   28: (3.20, 3.20, strokes),
+  29: (1.60, 2.28, lambda: cut('amaravati', .186, .030, .806, .930, n, n, grow=2.4, broad=.5)),
+  30: (1.55, 2.30, lambda: cut('baphuon-relief', .235, .070, .680, .900, n, n, grow=3.4, broad=.2)),
+  31: (2.00, 2.95, lambda: rows([(0, .592, lambda w, h: cut('great-departure', .050, .082, .930, .830, w, h, grow=1.5, broad=.2) - .035), (.602, 1, lambda w, h: cut('birth-of-buddha', .052, .208, .950, .736, w, h, grow=1.5, broad=.2) - .035)])),
 }
 def sheet(k):
     W, T, make = SHEETS[k]; H = make().astype('float32'); mx, my = W / n, T / n; mode = ('nearest', 'wrap'); blur = lambda a, m: nd.gaussian_filter(a, (m / my, m / mx), mode=mode)
