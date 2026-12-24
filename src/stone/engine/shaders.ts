@@ -330,7 +330,7 @@ ivec2 rtP=ivec2(gl_FragCoord.xy);vec3 rtR=texelFetch(uRtR,rtP,0).rgb;float rtS=t
 #endif
 E*=leanA;vec4 L2=L;float lamp=M==11?0.:pL.w*pL.w*1.6;
 // white walls hand the light on until every corner has the same: by night, when nothing but the lamps is left, the eye sees them warm near the flames and dusk between
-if(uW.z>.01&&inMarble(vW)){lampF=mix(lampF,uLampCol,.75*uW.z);lamp*=mix(1.,clamp(pow(lamp/.2,1.1),.2,1.3),uW.z);}E+=lamp*leanL*lampF*mix(vec3(1.),T,.25);
+float late=uW.z+.5*uW.y;if(late>.01&&inMarble(vW)){lampF=mix(lampF,uLampCol,.75*late);lamp*=mix(1.,clamp(pow(lamp/.2,1.1),.2,1.3),late);}E+=lamp*leanL*lampF*mix(vec3(1.),T,.25);
 vec3 col=A*E*mao*(M==11?1.:mix(mapped?1.:mix(.82,1.,pAO),1.,rimK));vec3 sp=vec3(0.);
 if(M==11){col+=A*(uSunCol*L2.y*0.+uSunCol*pL.y*max(dot(N,SUN_D),0.)+uGoldCol*pL.z*max(dot(N,SUN_G),0.))*mao;}
 else{
@@ -528,7 +528,7 @@ if(vF.z>1.)body*=smoothstep(.0,.9,abs(vW.x)-1.45+1.1*low*n2(vec2(low*2.3,4.+uTim
 float rag=(fbm(vec2(x*.8,uTime*.9))*3.2+n2(vec2(x*3.7,uTime*3.+4.))*.7)*(uHalf>3.?mix(.45,.30,low):.3);body*=smoothstep(rag*.2,rag+mix(1.2,.35,join),vUp.x);
 float k=smoothstep(.10,.66,body);
 float thin=uHalf<1.?1.:0.;if(thin>0.){ // the two thin falls of the court: a rope at the lip, then the air combs it apart; lower down more air than water, in gusts one can follow from the rim
-float drop=smoothstep(.03,.75,s),edge=abs(vF.x)/(uHalf*mix(.55,1.9,s)),gust=n2(vec2(T*2.3,vW.x*.3+4.)),comb=n2(vec2(vF.x*5.+1.4*sin(T*1.7),T*3.1));
+float drop=smoothstep(.03,.75,s),sway=vF.x+uHalf*drop*1.3*(n2(vec2(T*.9,vW.z*.7))-.5),edge=abs(sway)/(uHalf*mix(.55,1.9,s))+drop*.9*(n2(vec2(T*2.7,sway<0.?3.:11.))-.5),gust=n2(vec2(T*2.3,vW.x*.3+4.)),comb=n2(vec2(vF.x*5.+1.4*sin(T*1.7),T*3.1));
 k*=smoothstep(1.,mix(.55,.05,drop),edge+.5*drop*(comb-.4))*mix(1.,.16+.62*smoothstep(.22,.80,gust)*(.45+.75*comb),drop);}
 if(k<.01)discard;float white=smoothstep(.2,.85,body)*(1.-.6*thin*smoothstep(.03,.75,s));vec3 V=normalize(cameraPosition-vW);
 float sD=shadowOf(uMapD,uShD,vW+vec3(0.,0.,.5),vec3(0.,.6,.8),SUN_D),sG=uW.y>.01?shadowOf(uMapG,uShG,vW+vec3(0.,0.,.5),vec3(0.,.6,.8),SUN_G):0.;
