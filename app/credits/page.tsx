@@ -46,7 +46,7 @@ export default async function CreditsPage({ searchParams }: Props) {
       <main id="main" className="pg-doc">
         <header><h1>{w.t('more.credits')}</h1><p className="pg-lead">{p('credits.lead')}</p></header>
         <section aria-labelledby="c1"><h2 id="c1">{p('credits.sculpture')}</h2>
-          <p>{p('credits.sculpture.text')} {p('credits.sculpture.backs')}</p>
+          <p>{p('credits.sculpture.text')}</p>
           <ul className="pg-credits">{world.map((q) => { const from = sourceLink(q), l = licenceUrl(q.license), title = w.line(q.title); return <li key={q.id}>{from ? <a href={from} lang={w.reads(q.title)}>{title}</a> : <b lang={w.reads(q.title)}>{title}</b>}<span lang="en" dir="ltr">{q.credit}</span><span dir="ltr">{l ? <a href={l}>{q.license}</a> : q.license}</span></li> })}</ul></section>
         {own.length > 0 && <section aria-labelledby="c2"><h2 id="c2">{p('credits.own')}</h2><p>{p('credits.own.text', { n: own.length, titles: own.map((q) => w.line(q.title)).join(', ') })}</p></section>}
         <section aria-labelledby="c10"><h2 id="c10">{p('credits.carving')}</h2><p>{p('credits.carving.scans')} {p('credits.carving.drawn')} {p('credits.carving.beasts')}</p>
