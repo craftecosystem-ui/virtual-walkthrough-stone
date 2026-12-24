@@ -7,6 +7,7 @@ import { PIECES_3 } from '../src/stone/world/collection-3'
 import { FRAMES } from '../src/stone/world/frames'
 import { ZONES, type ZoneId } from '../src/stone/world/plan'
 import { fill, isLang, LANGS, load, type Vars } from '../src/stone/i18n/core'
+import { languageOf } from '../src/stone/i18n/languages'
 import { house } from '../src/stone/i18n/more/house'
 import { linkIn } from '../src/stone/i18n/link'
 import { alternates, spoken, type Search } from '../src/stone/i18n/page'
@@ -144,7 +145,7 @@ export default async function Landing({ searchParams }: { searchParams: Search }
               <p className="lp-body">{w.access.body}</p>
               <ul className="lp-checks">{w.access.list.map((a) => <li key={a}>{a}</li>)}</ul>
               <a className="lp-link" href={to('/guide')}>{w.access.read}<Arrow /></a>
-              {w.access.draft && <p className="lp-small">{w.access.draft}</p>}
+              {languageOf(lang).draft && <p className="lp-small">{w.access.draft || h('language.draft')}</p>}
             </div>
           </div>
         </section>
