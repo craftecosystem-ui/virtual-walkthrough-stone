@@ -6,9 +6,11 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import zlib from 'node:zlib'
 import * as P from '../../src/stone/world/plan.ts'
 import { sightOf, stoneName } from '../../src/stone/engine/sight.ts'
 import { agree, printOf, stones } from './stones.mjs'
+import { madeBy, nameOf } from './touch.mjs'
 const [from, only] = process.argv.slice(2), ROOT = path.resolve(import.meta.dirname, '../..'), TO = path.join(ROOT, 'public/world'), read = (d) => JSON.parse(fs.readFileSync(path.join(d, 'manifest.json'), 'utf8'))
 if (!from) throw new Error('Name the folder with the bake')
 const now = read(from), was = read(TO), files = (m) => new Set([...Object.values(m.chunks).flatMap((c) => [c.file, c.corners].filter(Boolean)), ...Object.values(m.rooms ?? {}).flatMap((r) => r.files.map((f) => f.file))]), mine = files(now)
@@ -17,6 +19,8 @@ const dark = P.ZONES.filter((z) => !now.rooms?.[z.id] && z.id !== 'rim').map((z)
 if (!now.stone) throw new Error('the bake does not say which stone it is of')
 agree(printOf(await stones()), now.stone, 'landing')
 { const b = fs.readFileSync(path.join(from, 'sight.bin')); if ((await sightOf(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))).stone !== stoneName(now)) throw new Error('sight.bin was worked out for another stone') }
+{ const b = zlib.gunzipSync(fs.readFileSync(path.join(from, 'touch.bin'))), h = JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0))), by = madeBy()
+  if (h.stone !== nameOf(now.stone)) throw new Error('touch.bin was worked out for another stone'); if (h.by !== by) throw new Error(`the walls in ${from} are of an older collide.mjs (${h.by ?? 'without a name'}, this tree has ${by}): npx tsx scripts/world/collide.mjs --unbaked, and put public/world/touch.bin into ${from}`) }
 if (only === '--try') { console.log('all of it is here'); process.exit(0) }
 for (const f of files(was)) if (!mine.has(f)) fs.rmSync(path.join(TO, f), { force: true })
 for (const f of [...mine, 'touch.bin', 'sight.bin', 'manifest.json']) fs.copyFileSync(path.join(from, f), path.join(TO, f))

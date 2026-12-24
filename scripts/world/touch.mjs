@@ -12,8 +12,10 @@ import { grown } from '../../src/stone/world/collide.ts'
 /** One name for the stone of all rooms, out of their fingerprints (stones.mjs, printOf; `stone` in manifest.json): written into touch.bin, so that nobody walks on other stone than is shown. */
 export const nameOf = (prints) => createHash('sha1').update(JSON.stringify(Object.entries(prints).sort(([a], [b]) => (a < b ? -1 : 1)))).digest('hex').slice(0, 12)
 
+/** Which collide.mjs worked the walls out: the same stone can be walked on in two ways, and a bake brings the walls of the script it began with (land.mjs asks). */
+export const madeBy = () => createHash('sha1').update(fs.readFileSync(path.join(import.meta.dirname, 'collide.mjs'), 'utf8').replaceAll('\r\n', '\n')).digest('hex').slice(0, 12)
 /** `q`: places in 65535ths of `ext` from `lo`; `idx`: triangles in the order of the tree; `root`: the tree as three-mesh-bvh writes it. */
-export async function packed({ lo, ext, version, stone }, q, idx, root) {
+export async function packed({ lo, ext, version, stone, by }, q, idx, root) {
   await MeshoptEncoder.ready; const n = root.byteLength / 32, u = new Uint32Array(root), s = new Uint16Array(root), shape = new Uint8Array(n)
   for (let k = 0; k < n; k++) { const leaf = s[k * 16 + 15] === 0xffff, v = leaf ? s[k * 16 + 14] : u[k * 8 + 7]; if (v > (leaf ? 251 : 2)) throw new Error('a box that does not fit'); shape[k] = leaf ? 4 + v : v }
   // the places in the order the triangles ask for them, so that neighbours lie side by side
@@ -24,7 +26,7 @@ export async function packed({ lo, ext, version, stone }, q, idx, root) {
   const back = grown(shape, I, pos), f = new Float32Array(root), F = new Float32Array(back), U = new Uint32Array(back)
   for (let k = 0; k < n * 8; k++) { const m = k % 8, wider = m < 3 ? f[k] - F[k] : F[k] - f[k]; if (m < 6 ? !(wider >= 0 && wider < 3e-4) : U[k] !== u[k]) throw new Error(`the tree does not grow back as it was: ${k >> 3} ${m} ${wider}`) }
   const a = MeshoptEncoder.encodeIndexBuffer(new Uint8Array(I.buffer), I.length, 4), b = MeshoptEncoder.encodeVertexBuffer(new Uint8Array(at.buffer, 0, c * 8), c, 8)
-  const head = Buffer.from(JSON.stringify({ lo, ext, verts: c, tris: I.length / 3, nodes: n, version, stone, idx: a.length, pos: b.length })), len = Buffer.alloc(4); len.writeUInt32LE(head.length)
+  const head = Buffer.from(JSON.stringify({ lo, ext, verts: c, tris: I.length / 3, nodes: n, version, stone, by, idx: a.length, pos: b.length })), len = Buffer.alloc(4); len.writeUInt32LE(head.length)
   return zlib.gzipSync(Buffer.concat([len, head, a, b, shape]), { level: 9 })
 }
 
