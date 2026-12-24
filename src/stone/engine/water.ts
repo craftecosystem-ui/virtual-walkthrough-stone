@@ -36,7 +36,8 @@ export function framed(P: THREE.Matrix4, [x0, y0, x1, y1]: readonly [number, num
 
 /**
  * Whether anything of a pool meets the eye, asked of the graphics chip itself: with the stone drawn, three sheets just over the water, a metre wider all round, are held against its depth and only
- * counted, not drawn. The answer comes a picture or three later, so it holds only while the eye has hardly moved or turned since; with no answer that holds, the pool counts as seen.
+ * counted, not drawn. The answer comes a picture or three later. While one stands, and turns on the spot, it is exact; a step to the side may open a view past a door's jamb, so for whoever walks it
+ * says nothing. With no answer that holds, the pool counts as seen, and for half a second after it was.
  */
 export class Shown {
   readonly mesh: THREE.Mesh
@@ -44,26 +45,38 @@ export class Shown {
   private waits = false
   private none = false
   private seen = -1e9
-  private asked = new THREE.Vector4()
-  private way = new THREE.Quaternion()
-  private at = new THREE.Vector4(1e9, 0, 0, 0)
-  private turned = new THREE.Quaternion()
+  /** From where, and into what part of the world, the question now under way and the last answer looked. */
+  private asked = { at: new THREE.Vector3(1e9, 0, 0), into: new THREE.Matrix4() }
+  private held = { at: new THREE.Vector3(1e9, 0, 0), into: new THREE.Matrix4() }
+  private sheets: THREE.Vector3[][]
+  private now = new THREE.Matrix4()
+  private view = new THREE.Frustum()
+  private was = new THREE.Frustum()
   constructor(pool: THREE.Mesh, mat: THREE.Material, eye: THREE.Camera) {
-    const g = pool.geometry; if (!g.boundingBox) g.computeBoundingBox(); const { min, max } = g.boundingBox!, p: number[] = [], [x0, x1, z0, z1] = [min.x - 1, max.x + 1, min.z - 1, max.z + 1]
-    for (const y of [0.005, 0.08, 0.4]) p.push(x0, y, z0, x0, y, z1, x1, y, z1, x0, y, z0, x1, y, z1, x1, y, z0)
+    const g = pool.geometry; if (!g.boundingBox) g.computeBoundingBox(); const { min, max } = g.boundingBox!, p: number[] = [], [x0, x1, z0, z1] = [min.x - 1, max.x + 1, min.z - 1, max.z + 1], high = [0.005, 0.08, 0.4]
+    for (const y of high) p.push(x0, y, z0, x0, y, z1, x1, y, z1, x0, y, z0, x1, y, z1, x1, y, z0)
+    this.sheets = high.map((y) => [[x0, z0], [x0, z1], [x1, z1], [x1, z0]].map(([x, z]) => new THREE.Vector3(x, y, z).add(pool.position)))
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)), mat); this.mesh.position.copy(pool.position); this.mesh.updateMatrixWorld(); this.mesh.name = 'shown'; this.mesh.renderOrder = 0.5
     let on = false
-    this.mesh.onBeforeRender = (gl, _, cam) => { if (cam !== eye || this.waits) return; const g = gl.getContext() as WebGL2RenderingContext; this.query ??= g.createQuery(); if (!this.query) return; g.beginQuery(g.ANY_SAMPLES_PASSED, this.query); on = true; cam.getWorldQuaternion(this.way); const e = cam.matrixWorld.elements; this.asked.set(e[12]!, e[13]!, e[14]!, (cam as THREE.PerspectiveCamera).projectionMatrix.elements[5]!) }
+    this.mesh.onBeforeRender = (gl, _, cam) => { if (cam !== eye || this.waits) return; const g = gl.getContext() as WebGL2RenderingContext; this.query ??= g.createQuery(); if (!this.query) return; g.beginQuery(g.ANY_SAMPLES_PASSED, this.query); on = true; this.asked.at.setFromMatrixPosition(cam.matrixWorld); this.asked.into.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse) }
     this.mesh.onAfterRender = (gl) => { if (!on) return; on = false; const g = gl.getContext() as WebGL2RenderingContext; g.endQuery(g.ANY_SAMPLES_PASSED); this.waits = true }
   }
-  /** True only if the last answer said that nothing is seen, half a second has gone since one that said otherwise, and it was asked from where this eye still is: within .6 m and about six degrees, with the same lens. */
+  /** True only if the last answer said that nothing is seen, half a second has gone since one that said otherwise, the eye has not stirred since, and all of the pool that lies in its picture lay in that one too. */
   hidden(gl: THREE.WebGLRenderer, eye: THREE.PerspectiveCamera) {
     const g = gl.getContext() as WebGL2RenderingContext
-    if (this.waits && this.query && g.getQueryParameter(this.query, g.QUERY_RESULT_AVAILABLE)) { this.none = !g.getQueryParameter(this.query, g.QUERY_RESULT); if (!this.none) this.seen = performance.now(); this.at.copy(this.asked); this.turned.copy(this.way); this.waits = false }
-    const { x, y, z } = eye.position
-    return this.none && performance.now() - this.seen > 500 && Math.hypot(x - this.at.x, y - this.at.y, z - this.at.z) < 0.6 && Math.abs(eye.projectionMatrix.elements[5]! - this.at.w) < 1e-3 && eye.quaternion.angleTo(this.turned) < 0.105
+    if (this.waits && this.query && g.getQueryParameter(this.query, g.QUERY_RESULT_AVAILABLE)) { this.none = !g.getQueryParameter(this.query, g.QUERY_RESULT); if (!this.none) this.seen = performance.now(); this.held.at.copy(this.asked.at); this.held.into.copy(this.asked.into); this.waits = false }
+    if (!this.none || performance.now() - this.seen < 500 || eye.position.distanceTo(this.held.at) > 0.01) return false
+    this.now.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse); if (this.now.equals(this.held.into)) return true
+    this.view.setFromProjectionMatrix(this.now); this.was.setFromProjectionMatrix(this.held.into)
+    return this.sheets.every((s) => within4(clipped(s, this.view), this.was))
   }
 }
+/** The part of a flat piece that lies in a view, by its four sides and the plane before the eye. */
+function clipped(poly: THREE.Vector3[], view: THREE.Frustum) {
+  for (const k of [0, 1, 2, 3, 5]) { const q = view.planes[k]!, out: THREE.Vector3[] = []; poly.forEach((a, i) => { const b = poly[(i + 1) % poly.length]!, da = q.distanceToPoint(a), db = q.distanceToPoint(b); if (da >= 0) out.push(a); if (da >= 0 !== db >= 0) out.push(a.clone().lerp(b, da / (da - db))) }); poly = out }
+  return poly
+}
+const within4 = (poly: THREE.Vector3[], view: THREE.Frustum) => poly.every((p) => [0, 1, 2, 3].every((k) => view.planes[k]!.distanceToPoint(p) >= 0))
 
 type U = Record<string, THREE.IUniform>
 const N = 256, DROPS = 10, BITS = 420, PRINTS = 40, STEP = 1 / 60

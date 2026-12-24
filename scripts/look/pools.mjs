@@ -23,8 +23,9 @@ try {
       for (let k = 0; k <= n; k++) { const t = k / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; c.position.set(x, Y, z); c.up.set(0, 1, 0); c.lookAt(x + Math.sin(a + t * (spin ? 2 * Math.PI : 0)) * 10, Y, z - Math.cos(a + t * (spin ? 2 * Math.PI : 0)) * 10); c.updateMatrixWorld(); e.stream()
         await new Promise((r) => setTimeout(r, 30)); e.shy = true; const now = picture(), on = e.water.some((w) => w.u.uMirrorOn.value > 0.5), u1 = on ? null : e.canvas.toDataURL('image/jpeg', 0.92)
         if (on) { one.with++; continue } // it had its mirror
-        e.shy = false; const was = picture(), on2 = e.water.some((w) => w.u.uMirrorOn.value > 0.5); e.shy = true; if (!on2) continue
-        one.without++; let d = 0, m = 0; for (let i = 0; i < now.length; i += 4) { const q = Math.max(Math.abs(now[i] - was[i]), Math.abs(now[i + 1] - was[i + 1]), Math.abs(now[i + 2] - was[i + 2])); if (q > 2) { d++; m = Math.max(m, q) } }
+        e.shy = false; const was = picture(), on2 = e.water.some((w) => w.u.uMirrorOn.value > 0.5), off = e.reflect; if (!on2) { e.shy = true; continue }
+        e.reflect = function () { this.mirrored = null; for (const w of this.water) w.u.uMirrorOn.value = 0 }; const bare = picture(); e.reflect = off; e.shy = true // and once more without any, for a guide's mark may fade or a work grow finer meanwhile: only what the mirror itself changes counts
+        one.without++; let d = 0, m = 0; for (let i = 0; i < now.length; i += 4) { const by = (p) => Math.max(Math.abs(p[i] - was[i]), Math.abs(p[i + 1] - was[i + 1]), Math.abs(p[i + 2] - was[i + 2])), q = Math.min(by(now), by(bare)); if (q > 2) { d++; m = Math.max(m, q) } }
         if (d) { one.seen++; if (d > one.points) { e.shy = false; picture(); one.was = e.canvas.toDataURL('image/jpeg', 0.92); e.shy = true; Object.assign(one, { points: d, most: m, at: [+x.toFixed(1), +z.toFixed(1)], now: u1 }) } } }
       return one }, n, [x0, z0], [x1, z1], a, spin, Y)
     console.log(`${tier} ${name}: ${r.with} pictures with a mirror, ${r.without} spared it, ${r.seen} of them differ, at most in ${r.points} points by ${r.most}${r.at ? ` at ${r.at.join(', ')}` : ''}`); all += r.seen; spared += r.without; if (r.seen) bad++
