@@ -21,6 +21,8 @@ const EIGHT: [number, number, number][] = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0,
 const SMALL = 1500, PAST: [number, number][] = [[1, 1], [1, -1], [-1, 1], [-1, -1], [2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [1, -2], [-1, 2], [-1, -2]]
 /** Runs something that yields to its end at once. */
 const whole = <T>(s: Generator<unknown, T>): T => { for (;;) { const r = s.next(); if (r.done) return r.value } }
+/** Whether a flight begins with a few steps over a landing before it goes down. */
+const level = (f: readonly Spot[]) => f.length > 2 && Math.abs(f[0].y - f[1].y) < 0.05
 const away = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z) + 1.5 * Math.abs(a.y - b.y)
 
 export class Way {
@@ -39,14 +41,14 @@ export class Way {
   private near = new Map<number, Post[]>()
   /** `flights`: stairs too narrow and too steep for the squares, walked from end to end along their middle. */
   constructor(private c: Collider, private plan: Pick<Ground, 'groundY' | 'walkable' | 'ways'> = MUSEUM, private flights: readonly (readonly Spot[])[] = plan === MUSEUM ? FLIGHTS : []) {
-    for (const f of flights) for (const up of [false, true]) { const a = f[up ? f.length - 1 : 0]; for (let i = Math.floor((a.x - 1.1) / 4); i <= Math.floor((a.x + 1.1) / 4); i++) for (let j = Math.floor((a.z - 1.1) / 4); j <= Math.floor((a.z + 1.1) / 4); j++) { const k = i * 1000 + j, l = this.ends.get(k); if (l) l.push([f, up, a]); else this.ends.set(k, [[f, up, a]]) } }
+    for (const f of flights) for (const [up, a, bare] of [[false, f[0], false], [true, f[f.length - 1], false], ...(level(f) ? [[false, f[1], true] as const] : [])] as const) { for (let i = Math.floor((a.x - 1.1) / 4); i <= Math.floor((a.x + 1.1) / 4); i++) for (let j = Math.floor((a.z - 1.1) / 4); j <= Math.floor((a.z + 1.1) / 4); j++) { const k = i * 1000 + j, l = this.ends.get(k); if (l) l.push([f, up, a, bare]); else this.ends.set(k, [[f, up, a, bare]]) } }
   }
   /** The stone it walks on. */
   get stone() { return this.c }
   /** What is certain of the way from the stretches before this one. */
   private head: Spot[] = []
-  /** Both ends of every flight, by the four metres square they are within a step of: the flight, whether it is its far end, and the place. */
-  private ends = new Map<number, (readonly [readonly Spot[], boolean, Spot])[]>()
+  /** Both ends of every flight, by the four metres square they are within a step of: the flight, whether it is its far end, and the place; and the head of its steps, for whoever cannot come over its landing. */
+  private ends = new Map<number, (readonly [readonly Spot[], boolean, Spot, boolean])[]>()
   /** Feels of the floor since the search last stopped for breath. */
   private felt = 0
   private due() { if (this.felt < 4) return false; this.felt = 0; return true }
@@ -177,7 +179,7 @@ export class Way {
     /** On from a place that is on no square: to the squares round it. */
     const cell = this.cell.bind(this), steep = this.steep.bind(this), open = this.look.bind(this), due = this.due.bind(this)
     const off = function* (p: Spot, n: number): Generator<void, void> { const i = Math.round(p.x / G), j = Math.round(p.z / G); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { if (due()) yield; const y = cell(i + a, j + b, p.y), q = { x: (i + a) * G, y, z: (j + b) * G }; if (Math.abs(y - p.y) <= STEP && (yield* open(p, q))) meet(i + a, j + b, y, cost[n] + far(p, q), n) } }
-    const target = this.on(goal), here = this.on(from), used = new Set<readonly Spot[]>(); if (here && here !== target) for (const l of [here, [...here].reverse()]) { let n = -1, p = from, g = 0; for (const q of l === here ? l.slice(-1) : l.slice(1)) { g += far(p, q); n = put(q, g, n); p = q } yield* off(p, n) }
+    const target = this.on(goal), here = this.on(from), used = new Set<readonly Spot[]>(); if (here && here !== target) for (const l of [here, [...here].reverse()]) { let n = -1, p = from, g = 0; for (const q of l === here ? l.slice(-1) : l.slice(1, level(here) && !(yield* open(here[1], here[0])) ? -1 : undefined)) { g += far(p, q); n = put(q, g, n); p = q } yield* off(p, n) }
     // the squares round one's feet
     const i0 = Math.round(from.x / G), j0 = Math.round(from.z / G); for (const R of [1, 3]) { for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { if (due()) yield; const y = cell(i0 + i, j0 + j, from.y); if (Math.abs(y - from.y) <= 2 * STEP && (R > 1 || (yield* open(from, { x: (i0 + i) * G, y, z: (j0 + j) * G })))) meet(i0 + i, j0 + j, y, Math.hypot((i0 + i) * G - from.x, (j0 + j) * G - from.z), -1) } if (heap.length) break }
     if (!heap.length) return null
@@ -186,8 +188,10 @@ export class Way {
       const n = take(); if (done[n]) continue; done[n] = true; seen++; const p = spot(n), d = away(p, goal)
       if (d < near - 0.05) { near = d; best = n; last = seen }
       if (whole && Math.abs(p.x - goal.x) < G * 1.5 && Math.abs(p.z - goal.z) < G * 1.5 && Math.abs(p.y - goal.y) < 0.8 && (yield* open(p, goal))) { end = n; break }
-      const ends = this.ends.get(Math.floor(p.x / 4) * 1000 + Math.floor(p.z / 4)); if (ends) for (const [f, up, a] of ends) { if (Math.abs(a.x - p.x) > 1 || Math.abs(a.z - p.z) > 1 || Math.abs(a.y - p.y) > STEP || used.has(f)) continue
-        const l = up ? [...f].reverse() : f; if (!(yield* open(p, a))) continue; used.add(f); let q = p, m = n, g = cost[n]; for (const s of target === f ? l.slice(0, up ? 1 : 2) : l) { g += far(q, s); m = put(s, g, m); q = s } if (target === f) end = m; else yield* off(q, m) }
+      const ends = this.ends.get(Math.floor(p.x / 4) * 1000 + Math.floor(p.z / 4)); if (ends) for (const [f, up, a, bare] of ends) { if (Math.abs(a.x - p.x) > 1 || Math.abs(a.z - p.z) > 1 || Math.abs(a.y - p.y) > STEP || used.has(f)) continue
+        // the landing at its head as it was drawn may be taken by carved stone: then it is entered and left at the head of its steps
+        if (!(yield* open(p, a))) continue; const flat = level(f) && !(yield* open(f[1], f[0])); if (!up && flat !== bare) continue
+        const l = up ? [...(flat ? f.slice(1) : f)].reverse() : bare ? f.slice(1) : f; used.add(f); let q = p, m = n, g = cost[n]; for (const s of target === f ? l.slice(0, up || !level(f) || bare ? 1 : 2) : l) { g += far(q, s); m = put(s, g, m); q = s } if (target === f) end = m; else yield* off(q, m) }
       if (end >= 0) break
       const on: number[] = []; for (let k = 0; k < 8; k++) { const [a, b] = EIGHT[k]; if (due()) yield; const y = cell(X[n] + a, Z[n] + b, p.y), h = Math.abs(y - p.y); on.push(h <= STEP || (h < 2.4 * STEP * Math.max(1, Math.hypot(a, b)) && (yield* steep(X[n], Z[n], p.y, k, { x: (X[n] + a) * G, y, z: (Z[n] + b) * G }))) /* steep steps, taken one by one */ ? y : NaN) } const wide = on.some(Number.isNaN) ? 1.25 : 1
       if (seen % 8 === 0) yield
