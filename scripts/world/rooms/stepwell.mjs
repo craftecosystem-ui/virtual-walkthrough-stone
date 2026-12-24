@@ -34,8 +34,9 @@ export function carve(Z) {
   // the stair to the ledge: from the cloister behind the fall into the corner of the hollow
   { const u = [Math.sin(lsAz), -Math.cos(lsAz)], v = [-u[1], u[0]], side = (e) => { const o = [LS.c[0] + v[0] * e, LS.c[1] + v[1] * e]; let l = 1.5; while (Math.hypot(o[0] + u[0] * l - C[0], o[1] + u[1] * l - C[1]) > W.r1 + 0.16) l += 0.005; return [o[0] + u[0] * l, o[1] + u[1] * l] }, z = F.z - F.back; turningStair(c, LS, [{ left: side(-0.75), right: side(0.75), h: 2.6 }, { left: [F.wide, z], right: [7.72, z], h: 2.36 }]) }
   benches(c, 'stepwell', limestone); P.lampsIn('stepwell').forEach((l) => lamp(c, l)); for (const d of P.TIER_DIYAS) c.lathe(d[0], d[2], [[0.03, d[1]], [0.05, d[1] + 0.02], [0.09, d[1] + 0.08], [0.02, d[1] + 0.05]], 6, limestone)
-  const basin = outline(P.WATERS.find((q) => q.zone === 'stepwell').shape(-0.02)); trough(c, P.WATERS.find((q) => q.zone === 'stepwell'), limestone)
-  const deep = [P.DEEP, P.LANE].map(outline), brink = (x, z) => Math.abs(Math.max(...deep.map((o) => o.depth(x, z)))) < 0.03; c.rims = [{ y: W.shelf, on: brink }, { y: W.shelf - 0.036, up: 0.1, on: (x, z) => !brink(x, z) } /* what the plan leaves of its stairs under the carved ones ends in one line, behind their feet */]
+  const basin = outline(P.WATERS.find((q) => q.zone === 'stepwell').shape(-0.02)); trough(c, P.WATERS.find((q) => q.zone === 'stepwell'), ashlar)
+  const deep = [P.DEEP, P.LANE].map(outline), brink = (x, z) => Math.abs(Math.max(...deep.map((o) => o.depth(x, z)))) < 0.03; c.rims = [{ y: W.shelf, on: brink }, { y: W.shelf - 0.036, up: 0.1, on: (x, z) => !brink(x, z) } /* what the plan leaves of its stairs under the carved ones ends in one line, behind their feet */,
+    { y: -0.07, up: 0.12, on: ((edge) => (x, z) => Math.abs(edge.depth(x, z)) < 0.03)(outline(P.WATERS.find((q) => q.zone === 'stepwell').shape(0))) } /* the basin under the fall: the plan's tiles ended in saw teeth along its rim; now in one line below the water, and over it stands the trough */]
   c.leave = (x, y, z) => { const r = Math.hypot(x - C[0], z - C[1]); if (inLedgeStair(x, z)) return false; return y < W.shelf + 0.04 || (basin.holds(x, z) && y < -0.02) }
   c.sector = (x, y, z) => (Math.hypot(x - C[0], z - C[1]) > 34 ? Math.floor(azOf([x, z]) / 45) : 8 + Math.floor(azOf([x, z]) / 90))
 }
