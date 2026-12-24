@@ -14,10 +14,31 @@ export class Sight {
   }
   /** Whether an eye here is one of a visitor on a floor that was looked from: from a child's, seated, to the top of a jump. */
   knows(x: number, y: number, z: number) { return (this.at.get(Math.floor(x) * 4096 + Math.floor(z)) ?? []).some(([f]) => y - f > 0.35 && y - f < 2.8) }
+  /** Every place with those one steps to from it, laid out once: `to` holds them one after another, those of place k from `from[k]` on; `far`: tenths of a metre to each. */
+  private net: { x: number[]; z: number[]; y: number[]; sees: number[]; from: Int32Array; to: Int32Array; far: Uint8Array } | undefined
+  private laid() {
+    if (this.net) return this.net
+    const x: number[] = [], z: number[] = [], y: number[] = [], sees: number[] = [], first = new Map<number, number>()
+    for (const [q, l] of this.at) { first.set(q, x.length); for (const c of l) { const w = ((q % 4096) + 6144) % 4096 - 2048; x.push((q - w) / 4096); z.push(w); y.push(c[0]); sees.push(c[2]) } }
+    const from = new Int32Array(x.length + 1), to: number[] = [], far: number[] = []
+    for (let k = 0; k < x.length; k++) { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const q = (x[k] + i) * 4096 + z[k] + j, a = i || j ? first.get(q) : undefined; if (a !== undefined) for (let n = a; n < a + this.at.get(q)!.length; n++) if (Math.abs(y[n] - y[k]) < 1.2) { to.push(n); far.push(i && j ? 14 : 10) } } from[k + 1] = to.length }
+    return (this.net = { x, z, y, sees, from, to: Int32Array.from(to), far: Uint8Array.from(far) })
+  }
+  /** How many metres one walks from here until each room shows as more than a crumb: over the floors that were looked from, so round every wall. What cannot be walked to is not in it. */
+  soon(x: number, z: number, y?: number): Map<string, number> {
+    const { x: X, z: Z, y: Y, sees, from, to, far } = this.laid(), out = new Map<string, number>(), best = new Int32Array(X.length).fill(1e9), row: number[][] = []; let start = -1, d = Infinity
+    for (let k = 0; k < X.length; k++) { const a = Math.abs(X[k] + 0.5 - x), b = Math.abs(Z[k] + 0.5 - z); if (a < 5 && b < 5) { const e = Math.hypot(a, b) + (y === undefined ? 0 : 2 * Math.abs(y - Y[k])); if (e < d) { d = e; start = k } } }
+    if (start < 0) return out; best[start] = 0; row[0] = [start]; let miss = 2 ** this.rooms.length - 1
+    for (let m = 0; m < row.length && miss; m++) for (const k of row[m] ?? []) {
+      if (best[k] !== m) continue; const now = sees[k] & miss; if (now) { this.rooms.forEach((r, b) => { if (now & (1 << b)) out.set(r, m / 10) }); miss &= ~now }
+      for (let n = from[k]; n < from[k + 1]; n++) { const g = m + far[n], t = to[n]; if (g < best[t]) { best[t] = g; (row[g] ??= []).push(t) } }
+    }
+    return out
+  }
   /** The rooms that show from anywhere within so many metres, on whatever floor: a place in every square metre misses the hair-thin look that opens half a step beside it. One point is
-      enough; `plain`: only those that show as more than a crumb (sees.mjs), to know what is worth fetching sooner. Nothing known there: undefined. */
-  around(x: number, z: number, metres: number, plain = false): Set<string> | undefined {
-    let bits = 0; const n = Math.ceil(metres), x0 = Math.floor(x), z0 = Math.floor(z); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) if (i * i + j * j <= metres * metres) for (const c of this.at.get((x0 + i) * 4096 + z0 + j) ?? []) bits |= c[plain ? 2 : 1]
+      enough; `plain`: only those that show as more than a crumb (sees.mjs), to know what is worth fetching sooner; `y`: only from the floor at that height, not from one far over it. Nothing known there: undefined. */
+  around(x: number, z: number, metres: number, plain = false, y?: number): Set<string> | undefined {
+    let bits = 0; const n = Math.ceil(metres), x0 = Math.floor(x), z0 = Math.floor(z); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) if (i * i + j * j <= metres * metres) for (const c of this.at.get((x0 + i) * 4096 + z0 + j) ?? []) if (y === undefined || Math.abs(c[0] - y) < 2.5) bits |= c[plain ? 2 : 1]
     return bits ? new Set(this.rooms.filter((_, k) => bits & (1 << k))) : undefined
   }
 }

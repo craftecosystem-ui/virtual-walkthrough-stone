@@ -21,7 +21,7 @@ import { Helper } from './router'
 import { Visitor } from './visitor'
 import { Film } from './film'
 import { Post } from './post'
-import { ahead, awaited, bound, held, ONWARD, OUTSET, type Ring, rings, shown, SIGHT, stands, works, allowed, due, DUE, FADE } from './ahead'
+import { ahead, awaited, bound, held, missed, ONWARD, Onward, OUTSET, type Ring, rings, shown, SIGHT, stands, works, allowed, due, DUE, FADE } from './ahead'
 import { lean, Waker } from './lean'
 import { LAMP, lampColour } from './lamps'
 import { BREAKERS, FALL_FOOT, lip, LIP_BEDS, pour } from '../world/lip'
@@ -210,7 +210,7 @@ export class Engine {
     this.helper = new Helper() // before all that is large, or its file would wait in line behind it
     let done = 0, total = 20; const tick = <T,>(p: Promise<T>) => p.then((x) => { onProgress((++done / total) * 0.3); return x })
     const man = (this.man = await json<Manifest>('/world/manifest.json', this.asking))
-    this.sight = await sightFor(man, () => bytes('/world/sight.bin', this.asking).then((b) => new Response(b)), 2500, (t) => { this.sight = t; this.seenAt = ['', []]; this.ringAt[0] = ''; this.aboutAt = [1e9, 0, 0] })
+    this.sight = await sightFor(man, () => bytes('/world/sight.bin', this.asking).then((b) => new Response(b)), 2500, (t) => { this.sight = t; this.seenAt = ['', []]; this.ringAt[0] = ''; this.onward.anew(); this.aboutAt = [1e9, 0, 0] })
     const FIRST = (this.begin = shown(this.sight, CLEFT, OUTSET, P.SEES))
     await MeshoptDecoder.ready; unpackAside()
     // the stone that is seen on the way in comes now, the other rooms' as the works' do: by room, the nearest first
@@ -282,7 +282,9 @@ export class Engine {
     return this.inLens(all, zone)
   }
   /** Not all that is drawn (`seen`), which without a table is every room: nobody waits in the dark for those that only might show. */
-  private waitsFor(z: P.ZoneId) { const p = this.camera.position, [x, w] = z === get().zone ? [p.x, p.z] : P.ZONES.find((q) => q.id === z)!.arrive; return awaited(this.sight, x, w, z, P.SEES) }
+  private waitsFor(z: P.ZoneId) { const p = this.camera.position, [x, w] = z === get().zone ? [p.x, p.z] : P.ZONES.find((q) => q.id === z)!.arrive; return awaited(this.sight, x, w, z, P.SEES, this.floorAt(z)) }
+  /** The height of the floor one stands on, or of the one a room is entered by. */
+  private floorAt(z: P.ZoneId) { const q = P.ZONES.find((r) => r.id === z)!; return z === get().zone ? this.camera.position.y - P.EYE : P.groundY(q.arrive[0], q.arrive[1], q.floor ?? 0) }
   /** Those with stone in the picture. */
   private inLens(all: P.ZoneId[], zone: P.ZoneId) {
     this.frustum.setFromProjectionMatrix(this.seenP.multiplyMatrices(this.camera.projectionMatrix, this.vp2.copy(this.camera.matrixWorld).invert()))
@@ -835,9 +837,12 @@ export class Engine {
   }
   private byRoom() { return new Rooms({ low: 60e6, medium: 220e6, high: 380e6 }[this.tier], (id) => this.hops(id), (u, signal) => bytes(u, { signal })) }
   private ringAt: [string, Ring] = ['', () => 3]
+  private onward = new Onward()
   /** How near a room is: 0 the visitor's own, 1 those in sight of it, then by distance to its nearest work. */
   private hops(id: string) {
-    const e = this.visitor.pos; const here = this.flight || get().zone, to = this.flight && P.ZONES.find((q) => q.id === here)!.arrive, k = `${here} ${Math.floor(e.x)} ${Math.floor(e.z)}`; if (this.ringAt[0] !== k) this.ringAt = [k, rings(this.sight, to ? to[0] : e.x, to ? to[1] : e.z, here, P.SEES)]; return ahead(id, this.ringAt[1], (z, step) => { const [x, y] = P.ZONES.find((q) => q.id === z)!.arrive; let d = step === works(z) ? 9e3 : Math.hypot(x - e.x, y - e.z); for (const q of this.placed.values()) if (q.slot.zone === z) d = Math.min(d, Math.hypot(q.slot.x - e.x, q.slot.z - e.z)); return d }, (step) => this.rooms.owing(step).reduce((n, u) => n + this.weighs(u), 0))
+    const e = this.visitor.pos; const here = this.flight || get().zone, to = this.flight && P.ZONES.find((q) => q.id === here)!.arrive, k = `${here} ${Math.floor(e.x)} ${Math.floor(e.z)}`; if (this.ringAt[0] !== k) this.ringAt = [k, rings(this.sight, to ? to[0] : e.x, to ? to[1] : e.z, here, P.SEES)]
+    const metres = (z: P.ZoneId, step: string) => { const [x, y] = P.ZONES.find((q) => q.id === z)!.arrive; let d = step === works(z) ? 9e3 : Math.hypot(x - e.x, y - e.z); for (const q of this.placed.values()) if (q.slot.zone === z) d = Math.min(d, Math.hypot(q.slot.x - e.x, q.slot.z - e.z)); return d }, left = (step: string) => this.rooms.owing(step).reduce((n, u) => n + this.weighs(u), 0)
+    return missed(id, here, this.onward.from(this.sight, to ? to[0] : e.x, to ? to[1] : e.z, to ? this.floorAt(here) : P.groundY(e.x, e.z, e.y)), metres, left) ?? ahead(id, this.ringAt[1], metres, left)
   }
   /** Someone saving data, or a small device, is given the near copies as they walk. */
   private get frugal() { return this.tier === 'low' || !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData }
