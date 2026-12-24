@@ -20,8 +20,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import * as THREE from 'three'
-import { MeshBVH } from 'three-mesh-bvh'
+import { MeshBVH, SAH } from 'three-mesh-bvh'
 import { blocks, coarseness, SKIN, skinned } from './kit/blocks.mjs'
+import { quick } from './kit/quick.mjs'
 import { rind } from './kit/skin.mjs'
 import { fine } from './pillar.mjs'
 import { beneath, BULBS, bvhOf, frame, G, inWindow, jaliAt, skinOf } from './rays.mjs'
@@ -34,11 +35,11 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 
 if (!isMainThread) {
   const W = workerData, pos = new Float32Array(W.pos), fn = new Float32Array(W.fn), fc = new Float32Array(W.fc), D = new Float32Array(W.D), H = new Int32Array(W.H), B = new Float32Array(W.B), at = new Float32Array(W.at), near = new Float32Array(W.near), chart = new Int32Array(W.chart), buf = [new Float32Array(W.out), new Float32Array(W.tmp)], rays = W.rays
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const bvh = MeshBVH.deserialize(W.tree, g, { setIndex: true }), under = beneath(skinOf(new Float32Array(W.skin.p), new Uint32Array(W.skin.i)))
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const bvh = quick(MeshBVH.deserialize(W.tree, g, { setIndex: true })), under = beneath(skinOf(new Float32Array(W.skin.p), new Uint32Array(W.skin.i)))
   const ray = new THREE.Ray(), org = ray.origin, d = ray.direction, suns = [P.SUN_DAY, P.SUN_GOLD]
   /** The first stone in the way: its face, or -1 for none, -2 for the back of something. A skin just behind the point is passed through. */
   let far = 0; const look = () => { let gone = 0; for (let k = 0; k < 3; k++) { const h = bvh.raycastFirst(ray, THREE.DoubleSide); if (!h) { const u = d.y > -0.02 ? under(ray) : 0; far = u ? gone + Math.min(u, 800) : 1e3; return d.y > -0.02 && !u ? -1 : -2 } const f = h.faceIndex; far = gone + h.distance; if (fn[f * 3] * d.x + fn[f * 3 + 1] * d.y + fn[f * 3 + 2] * d.z <= 0) return f; if (far > 0.1) return -2; gone = far + 1e-3; org.addScaledVector(d, h.distance + 1e-3) } return -2 }
-  const clear = (q) => { const h = bvh.raycastFirst(ray, THREE.DoubleSide); return !h || h.distance > q }
+  const clear = (q) => !bvh.raycastFirst(ray, THREE.DoubleSide, 0, q) // stone behind the lamp need not be looked for
   /** Lamps and the rows of small flames, straight; `into` gathers from which side. */
   const lamps = (O, N, T, U, soft, into) => { let L = 0
     for (const lp of BULBS) for (let j = 0; j < soft; j++) { const a = j * 2.4, e = [lp.p[0] - O[0] + (soft > 1 ? 0.09 * Math.cos(a) : 0), lp.p[1] - O[1] + (soft > 1 ? 0.09 * (j / (soft - 1) - 0.5) * 2 : 0), lp.p[2] - O[2] + (soft > 1 ? 0.09 * Math.sin(a) : 0)], q = Math.hypot(...e); if (q > 26) break; const c = (N[0] * e[0] + N[1] * e[1] + N[2] * e[2]) / q; if (c <= 0) continue; org.set(...O); d.set(e[0] / q, e[1] / q, e[2] / q); if (clear(q - 0.25)) { const w = (lp.power * c) / (4 * Math.PI * (q * q + 0.3)) / soft; L += w; if (into) { const i = w / Math.max(c, 0.25) / q; into[0] += i * (T[0] * e[0] + T[1] * e[1] + T[2] * e[2]); into[1] += i * (U[0] * e[0] + U[1] * e[1] + U[2] * e[2]) } } }
@@ -116,7 +117,7 @@ if (!isMainThread) {
       for (let t = 0; t < I.length; t += 3) { const e = new Float32Array(CH); for (let v = 0; v < 3; v++) { const i = I[t + v]; tri.push(c.lo[0] + (p[i * 3] / 65535) * c.ext, c.lo[1] + (p[i * 3 + 1] / 65535) * c.ext, c.lo[2] + (p[i * 3 + 2] / 65535) * c.ext); e[0] += sq(L[i * 4]) / 3; const s = [sq(S[i * 4 + 2]), sq(L[i * 4 + 1]) / 2, sq(L[i * 4 + 2]) / 2, sq(L[i * 4 + 3]) * 1.6]; for (let q = 0; q < 4; q++) for (let r = 0; r < 3; r++) e[1 + q * 3 + r] += (s[q] * sq(T[i * 4 + r])) / 3 } alb.push(ALBEDO[S[I[t] * 4]] ?? ALBEDO[0]); given.push(e) } } }
   const nf = alb.length, sab = (n) => new SharedArrayBuffer(n), pos = sab(nf * 36), PP = new Float32Array(pos), fn = sab(nf * 12), FN = new Float32Array(fn), fc = sab(nf * 12), FC = new Float32Array(fc); for (let i = 0; i < tri.length; i++) PP[i] = tri[i]; tri.length = 0
   for (let f = 0; f < nf; f++) { const o = f * 9, a = [PP[o], PP[o + 1], PP[o + 2]], b = [PP[o + 3], PP[o + 4], PP[o + 5]], c = [PP[o + 6], PP[o + 7], PP[o + 8]], n = unit(cross(b.map((x, k) => x - a[k]), c.map((x, k) => x - a[k]))); for (let k = 0; k < 3; k++) { FN[f * 3 + k] = n[k]; FC[f * 3 + k] = (a[k] + b[k] + c[k]) / 3 } }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(PP, 3)); geo.setIndex(new THREE.BufferAttribute(new Uint32Array(nf * 3).map((_, i) => i), 1)); const tree = MeshBVH.serialize(new MeshBVH(geo, { maxLeafTris: 6, indirect: true })); said(`${own} faces of its own, ${nf - own} of other rooms`)
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(PP, 3)); geo.setIndex(new THREE.BufferAttribute(new Uint32Array(nf * 3).map((_, i) => i), 1)); const tree = MeshBVH.serialize(new MeshBVH(geo, { maxLeafTris: 6, indirect: true, strategy: SAH })); said(`${own} faces of its own, ${nf - own} of other rooms`)
   /* ------------------------------------------------ where every patch lies on the map */
   const spots = M.charts.map(([a, b], id) => ({ id, w: px(a), h: px(b) })); for (let k = 0; k < standing.length; k++) spots.push({ id: M.charts.length + k, w: px(standing[k].r.chart.w), h: px(standing[k].r.chart.h) })
   const map = laidOut(spots)

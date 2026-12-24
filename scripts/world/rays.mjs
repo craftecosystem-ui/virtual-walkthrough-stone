@@ -2,10 +2,11 @@
 import * as THREE from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 import * as P from '../../src/stone/world/plan.ts'
+import { quick } from './kit/quick.mjs'
 
 export function bvhOf(pos, idx) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1))
-  return new MeshBVH(g, { maxLeafTris: 6, indirect: true })
+  return quick(new MeshBVH(g, { maxLeafTris: 6, indirect: true }))
 }
 /**
  * Rooms are thin shells in a hollow mountain. A point at the rim of a piece sunk into a wall may look out behind that wall, past all stone, and would count the sky.
