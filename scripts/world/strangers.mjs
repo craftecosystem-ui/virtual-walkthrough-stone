@@ -26,20 +26,24 @@ export function inside(step = 0.4) {
     } }
   return out
 }
-/** chunks: { name: { p, i, from? } }; spots as `inside` gives them; rooms: the names that are rooms, all others (water, plants, the land) belong everywhere. Returns [{ zone, of, n, low, high, at }], the most places first. */
-export function strangers(chunks, spots = inside(), rooms = new Set(spots.map((s) => s[3]))) {
+/** The tree of the rooms' stones, and whose each triangle is. */
+function grown(chunks, rooms) {
   const pos = [], idx = [], own = []
   for (const [k, c] of Object.entries(chunks)) {
     if (!Array.isArray(c?.p) || !rooms.has(k)) continue
     const base = pos.length / 3, F = c.from ?? []; let f = 0; for (const v of c.p) pos.push(v)
-    for (let t = 0; t < c.i.length; t += 3) { while (f + 1 < F.length && F[f + 1][0] <= t) f++; idx.push(c.i[t] + base, c.i[t + 1] + base, c.i[t + 2] + base); own.push([k, (F[f]?.[1] ?? []).join(' < ')]) }
+    for (let t = 0; t < c.i.length; t += 3) { while (f + 1 < F.length && F[f + 1][0] <= t) f++; idx.push(c.i[t] + base, c.i[t + 1] + base, c.i[t + 2] + base); own.push([k, F[f]?.[1] ?? []]) }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1))
-  const bvh = new MeshBVH(g, { indirect: true }), ray = new THREE.Ray(), found = new Map()
+  return { bvh: new MeshBVH(g, { indirect: true }), own }
+}
+/** chunks: { name: { p, i, from? } }; spots as `inside` gives them; rooms: the names that are rooms, all others (water, plants, the land) belong everywhere. made: { bvh, own } of whoever has a tree of these stones already (own: the chunk's name and its lines, by triangle): a second one does not fit into a runner's memory beside it. Returns [{ zone, of, n, low, high, at }], the most places first. */
+export function strangers(chunks, spots = inside(), rooms = new Set(spots.map((s) => s[3])), made = grown(chunks, rooms)) {
+  const { bvh, own } = made, ray = new THREE.Ray(), found = new Map()
   for (const [x, f, z, zone, behind] of spots) {
     ray.origin.set(x, f, z); ray.direction.set(0.0007, 1, 0.0011).normalize(); const met = new Set()
     for (const h of bvh.raycast(ray, THREE.DoubleSide, FROM, TO)) {
-      const [k, lines] = own[h.faceIndex]; if (k === zone || (behind && (h.face.normal.y < 0.7 || BETWEEN.some(([a, b]) => a === zone && lines.includes(b))))) continue // behind a wall only what lies flat is a floor or a bench that ran on
+      const [k, from] = own[h.faceIndex], lines = from.join(' < '); if (k === zone || !rooms.has(k) || (behind && (h.face.normal.y < 0.7 || BETWEEN.some(([a, b]) => a === zone && lines.includes(b))))) continue // behind a wall only what lies flat is a floor or a bench that ran on
       const key = `${zone} ${k} ${lines} ${behind}`, e = found.get(key) ?? { zone, of: `${k} ${lines}${behind ? ' (behind the wall)' : ''}`.trim(), n: 0, low: Infinity, high: 0, at: [] }; e.low = Math.min(e.low, h.distance); e.high = Math.max(e.high, h.distance)
       if (!met.has(key)) { met.add(key); if (e.n % 25 === 0 && e.at.length < 5) e.at.push([x, f + h.distance, z].map((v) => v.toFixed(1)).join(',')); e.n++ } found.set(key, e)
     }
