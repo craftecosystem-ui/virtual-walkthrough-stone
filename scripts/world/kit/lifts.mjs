@@ -71,7 +71,7 @@ export function lifts(f, a0, b0, a1, b1, { at = [b0, b1], back = [0], long = 7, 
       { const m = Math.max(2, Math.round((q - p) / 0.17)); f.c.patch((u, v) => { const x = p + (q - p) * u, y = hi - 0.05 + 0.1 * v; return f.S(x, y, Math.min(D(x, hi, r + 1), D(x, y, y > hi ? r + 1 : r)) - 0.014) }, m, 2, mat, { flip }) } // and one behind the foot of the lift above
       // its shelf goes no further in at a corner than the lift above, or it comes out round it
       const step_ = (a) => Math.max(-0.7 * away(a, hi), base(r)) - Math.max(-0.7 * away(a, hi), base(r + 1))
-      wedged(f.c, (a, b, d) => f.S(a, b, d + Math.max(-0.7 * away(a, b), base(r))), p, q, hi, { mat, loose: true, seed: seed + r, band: BAND, ledge: (a) => Math.min(1, Math.max(0, (step_(a) - 0.01) / 0.07)), back: (a) => { const s = (b) => Math.max(-0.7 * away(a, hi), b); return Math.max(0.02, s(base(r)) - s(base(r + 1) - rough) + Math.min(0.12, 0.03 + 0.3 * Math.max(0, away(a, hi) - 0.3))) } }) }
+      wedged(f.c, (a, b, d) => f.S(a, b, d + Math.max(-0.7 * away(a, b), base(r))), p, q, hi, { mat, loose: true, skin: (a, b) => { let k = 0; while (k < cut[r].length - 2 && a > cut[r][k + 1]) k++; const { sheet, on, turn } = skin(r, k); return [...on(a, b), sheet, (flip ? -1 : 1) * turn] }, seed: seed + r, band: BAND, ledge: (a) => Math.min(1, Math.max(0, (step_(a) - 0.01) / 0.07)), back: (a) => { const s = (b) => Math.max(-0.7 * away(a, hi), b); return Math.max(0.02, s(base(r)) - s(base(r + 1) - rough) + Math.min(0.12, 0.03 + 0.3 * Math.max(0, away(a, hi) - 0.3))) } }) }
   }
   return (a, b) => D(a, b, lift(b))
 }
