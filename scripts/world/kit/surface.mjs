@@ -34,7 +34,12 @@ export const round = (a, b, ra, rb, t0 = 0, t1 = Math.PI * 2, n = 32) => Array.f
 
 export class Face {
   /** marks: whose tools the bare stone shows, 0 the flat chisel’s, 1 the pick’s (pillar.mjs, MARKS). */
-  constructor(c, S, { mat = sandstone, step = 0.8, marks = null } = {}) { this.bare = marks === null ? null : () => [0, marks, MARKS, 1]; this.c = c; this.S = S; this.mat = mat; this.step = step }
+  /**
+   * coursed: what stands bare between the carving is laid in courses and picked (sheet 14, as kit/face.mjs dresses its walls): { mat, foot, head: the heights between which the sheet lies once; shift: metres along, so that two walls differ }.
+   */
+  constructor(c, S, { mat = sandstone, step = 0.8, marks = null, coursed = null } = {}) { this.bare = marks === null ? null : () => [0, marks, MARKS, 1]; this.c = c; this.S = S; this.mat = mat; this.step = step; this.coursed = coursed }
+  /** Where a bare place of the wall lies on the sheet of courses. */
+  course(a, b) { const { foot = 0, head = 8, shift = 0 } = this.coursed, [A, B] = this.ways(a, b, 0), N = this.faces([a, b, 0], [0, 0, 1]), U = cross(N, A); return [(a + shift) / 6.4, Math.min(0.998, Math.max(0.002, (b - foot) / (head - foot))), 14, U[0] * B[0] + U[1] * B[1] + U[2] * B[2] < 0 ? -1 : 1] }
   /** The three ways at a place of the surface, and from them the way a stone faces that faces (na, nb, nd) in the surface’s own measure. */
   ways(a, b, d) { const e = 2e-3, S = this.S, w = (p, q) => [(p[0] - q[0]) / (2 * e), (p[1] - q[1]) / (2 * e), (p[2] - q[2]) / (2 * e)]; return [w(S(a + e, b, d), S(a - e, b, d)), w(S(a, b + e, d), S(a, b - e, d)), w(S(a, b, d + e), S(a, b, d - e))] }
   faces(p, n) { const [A, B, D] = this.ways(...p), x = cross(B, D), y = cross(D, A), z = cross(A, B), s = A[0] * x[0] + A[1] * x[1] + A[2] * x[2] < 0 ? -1 : 1; return norm([0, 1, 2].map((k) => s * (n[0] * x[k] + n[1] * y[k] + n[2] * z[k]))) }
@@ -42,7 +47,7 @@ export class Face {
    * Draws a profile along a line on the surface. path: [a, b][]; line: worn([across, proud][]), `across` to the left of the path’s way: up from a line to the right, outward from an arch. cut: { band | sheet,
    * v0, v1, from, to, by }: carved where `across` (by 0) or `proud` (by 1) lies between from and to; `tall`: metres the band measures there, `shift` along it.
    */
-  sweep(path, line, { closed = false, mat = this.mat, step = this.step, cut = null, sharp = 0.5, d = 0 } = {}) {
+  sweep(path, line, { closed = false, mat = this.mat, step = this.step, cut = null, sharp = 0.5, d = 0, caps = false } = {}) {
     let P = path.filter((p, k) => k === 0 || Math.hypot(p[0] - path[k - 1][0], p[1] - path[k - 1][1]) > 1e-5); if (closed && Math.hypot(P[0][0] - P.at(-1)[0], P[0][1] - P.at(-1)[1]) < 1e-5) P = P.slice(0, -1)
     const n = P.length, seg = closed ? n : n - 1, way = [], long = []; for (let k = 0; k < seg; k++) { const a = P[k], b = P[(k + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]); way.push([(b[0] - a[0]) / l, (b[1] - a[1]) / l]); long.push(l) }
     const left = (t) => [-t[1], t[0]] /* the left hand */, cols = []; let s = 0
@@ -56,6 +61,7 @@ export class Face {
     }
     const at = (o, q) => [o.p[0] + o.m[0] * q[0], o.p[1] + o.m[1] * q[0], q[1] + d], by = cut?.by ?? 0, B = cut?.band ? BAND[cut.band] : null, sheet = B ? B[0] : cut?.sheet, v0 = B ? B[1] : (cut?.v0 ?? 0), v1 = B ? B[2] : (cut?.v1 ?? 1), tall = cut ? (cut.tall ?? Math.abs(cut.to - cut.from)) : 1, scale = cut ? tall / ((v1 - v0) * TILE[sheet][1]) : 1
     const pieces = []; if (!cut) pieces.push([line, false]); else { const lo = Math.min(cut.from, cut.to) - 1e-4, hi = Math.max(cut.from, cut.to) + 1e-4, on = line.map((q) => q[by] >= lo && q[by] <= hi && (!cut.face || q[by === 0 ? 3 : 2] * cut.face > 0.3)); let k = 0; while (k < line.length - 1) { const w = on[k] && on[k + 1]; let j = k + 1; while (j < line.length - 1 && (on[j] && on[j + 1]) === w) j++; pieces.push([line.slice(k, j + 1), w]); k = j } }
+    if (caps && !closed) for (const [o, k] of [[cols[0], -1], [cols.at(-1), 1]]) { const low = Math.min(...line.map((q) => q[1])) - 0.02; this.c.patch((_, v, i) => this.S(...at(o, [line[i][0], low + (line[i][1] - low) * v])), line.length - 1, 2, mat, { normal: () => this.faces(at(o, [line[0][0], low]), [k * o.t[0], k * o.t[1], 0]) }) } // a line that ends in the open shows its section
     for (const [L, carved] of pieces) {
       if (L.length < 2) continue; const whole = cols
       this.c.patch((_, __, i, j) => this.S(...at(whole[i], L[j])), whole.length - 1, L.length - 1, mat, {
@@ -65,11 +71,11 @@ export class Face {
     }
   }
   /** Four-sided field of the surface at a depth, cut on `holes`; carved with a window of a sheet when there is one: { sheet, u0, v0, u1, v1, deep } or { band, tall, shift }. `lift(a, b)`: metres it stands proud besides. */
-  field(a0, b0, a1, b1, { d = 0, mat = this.mat, step = this.step, cut = null, lift = null, skip = null, bent = true, n = null } = {}) {
+  field(a0, b0, a1, b1, { d = 0, cut = null, mat = !cut && this.coursed ? this.coursed.mat : this.mat, step = this.step, lift = null, skip = null, bent = true, n = null } = {}) {
     const B = cut?.band ? BAND[cut.band] : null, k = B ? B[0] : cut?.sheet, w = a1 - a0, h = b1 - b0, v0 = B ? B[1] : (cut?.v0 ?? 0), v1 = B ? B[2] : (cut?.v1 ?? 1), scale = cut ? h / ((v1 - v0) * TILE[k][1]) : 1, u0 = cut?.u0 ?? (cut?.shift ?? 0), u1 = cut?.u1 ?? u0 + w / (TILE[k ?? 0][0] * scale), deep = cut?.deep ?? 0, low = k >= 8 && k <= 13 ? 0.114 : 0 // the ground of the sheets of scans.py lies that much lower
     const nu = n?.[0] ?? Math.max(1, Math.round(w / step)), nv = n?.[1] ?? Math.max(1, Math.round(h / step)), up = (u, v) => (lift ? lift(a0 + w * u, b0 + h * v) : 0) + (deep ? (low + proud(k, u0 + (u1 - u0) * u, v0 + (v1 - v0) * v, step * 0.8)) * scale * deep * Math.min(1, u / 0.03, (1 - u) / 0.03, v / 0.03, (1 - v) / 0.03) : 0)
     const at = (i, j) => { const u = i / nu, v = j / nv; return [a0 + w * u, b0 + h * v, d + up(u, v)] }, e = 1e-3
-    this.c.patch((_, __, i, j) => this.S(...at(i, j)), nu, nv, mat, { skip, normal: (i, j) => { const [a, b, D] = at(i, j); if (!lift || !bent) return this.faces([a, b, D], [0, 0, 1]); return this.faces([a, b, D], [-(lift(a + e, b) - lift(a - e, b)) / (2 * e), -(lift(a, b + e) - lift(a, b - e)) / (2 * e), 1]) }, orn: cut ? (i, j) => { const [A, Bb] = this.ways(...at(i, j)), N = this.faces(at(i, j), [0, 0, 1]), U = cross(N, A); return [u0 + ((u1 - u0) * i) / nu, v0 + ((v1 - v0) * j) / nv, k, U[0] * Bb[0] + U[1] * Bb[1] + U[2] * Bb[2] < 0 ? -1 : 1] } : this.bare })
+    this.c.patch((_, __, i, j) => this.S(...at(i, j)), nu, nv, mat, { skip, normal: (i, j) => { const [a, b, D] = at(i, j); if (!lift || !bent) return this.faces([a, b, D], [0, 0, 1]); return this.faces([a, b, D], [-(lift(a + e, b) - lift(a - e, b)) / (2 * e), -(lift(a, b + e) - lift(a, b - e)) / (2 * e), 1]) }, orn: cut ? (i, j) => { const [A, Bb] = this.ways(...at(i, j)), N = this.faces(at(i, j), [0, 0, 1]), U = cross(N, A); return [u0 + ((u1 - u0) * i) / nu, v0 + ((v1 - v0) * j) / nv, k, U[0] * Bb[0] + U[1] * Bb[1] + U[2] * Bb[2] < 0 ? -1 : 1] } : this.coursed && mat === this.coursed.mat ? (i, j) => this.course(...at(i, j)) : this.bare })
   }
   /** A field with openings: cut along the lines of its holes ([a0, b0, a1, b1]), so that every edge meets the next. */
   wall(a0, b0, a1, b1, holes = [], o = {}) {
@@ -87,12 +93,12 @@ export class Face {
     }
   }
   /** The stone between a line (an arch, from its left foot to its right) and the four sides round it: a0, a1, top. */
-  spandrel(path, a0, a1, top, { d = 0, mat = this.mat, foot = null, rows = 2 } = {}) {
+  spandrel(path, a0, a1, top, { d = 0, mat = this.coursed?.mat ?? this.mat, foot = null, rows = 2 } = {}) {
     const y0 = foot ?? path[0][1], c = [(path[0][0] + path.at(-1)[0]) / 2, Math.min(top - 0.05, Math.max(...path.map((p) => p[1])) * 0.35 + y0 * 0.65)], corners = [[a0, top], [a1, top]]
     const out = path.map(([a, b]) => { const x = a - c[0], y = b - c[1]; if (y <= 0) return [x < 0 ? a0 : a1, b]; const t = Math.min(Math.abs(x) > 1e-6 ? (x < 0 ? a0 - c[0] : a1 - c[0]) / x : 1e9, (top - c[1]) / y); return [c[0] + x * t, c[1] + y * t] })
     for (const q of corners) { let b = 0, m = 1e9; out.forEach((p, i) => { const l = Math.hypot(p[0] - q[0], p[1] - q[1]); if (l < m) { m = l; b = i } }); out[b] = q }
     while (path.length > 2 && [0, 1].every((i) => Math.hypot(out[i][0] - path[i][0], out[i][1] - path[i][1]) < 1e-4)) { path = path.slice(1); out.shift() } if (Math.hypot(out[0][0] - path[0][0], out[0][1] - path[0][1]) < 1e-4) out[0] = [out[0][0], out[0][1] + 2e-4] // nothing to fill beside an upright that is the side itself; a hair of it, so that the way it faces can be told
-    this.c.patch((_, v, i) => this.S(path[i][0] + (out[i][0] - path[i][0]) * v, path[i][1] + (out[i][1] - path[i][1]) * v, d), path.length - 1, rows, mat, { normal: (i, j) => { const v = j / rows; return this.faces([path[i][0] + (out[i][0] - path[i][0]) * v, path[i][1] + (out[i][1] - path[i][1]) * v, d], [0, 0, 1]) } })
+    this.c.patch((_, v, i) => this.S(path[i][0] + (out[i][0] - path[i][0]) * v, path[i][1] + (out[i][1] - path[i][1]) * v, d), path.length - 1, rows, mat, { normal: (i, j) => { const v = j / rows; return this.faces([path[i][0] + (out[i][0] - path[i][0]) * v, path[i][1] + (out[i][1] - path[i][1]) * v, d], [0, 0, 1]) }, orn: this.coursed && mat === this.coursed.mat ? (i, j) => { const v = j / rows; return this.course(path[i][0] + (out[i][0] - path[i][0]) * v, path[i][1] + (out[i][1] - path[i][1]) * v) } : null })
   }
   /** Pierced stone in an opening: eight-pointed stars between crossing bars, or squares set on their corners. It has a front and all its edges; `points` 8 for screens high up. */
   jali(a0, b0, a1, b1, { d = -0.12, thick = 0.07, pitch = 0.22, bar = 0.045, mat = this.mat, inside = null, points = 16 } = {}) {
