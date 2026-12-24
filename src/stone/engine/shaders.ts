@@ -330,7 +330,7 @@ ivec2 rtP=ivec2(gl_FragCoord.xy);vec3 rtR=texelFetch(uRtR,rtP,0).rgb;float rtS=t
 #endif
 E*=leanA;vec4 L2=L;float lamp=M==11?0.:pL.w*pL.w*1.6;
 // white walls hand the light on until every corner has the same: by night, when nothing but the lamps is left, the eye sees them warm near the flames and dusk between
-if(uW.z>.01&&inMarble(vW)){lampF=mix(lampF,uLampCol,.75*uW.z);lamp*=mix(1.,clamp(pow(lamp/.07,.7),.28,1.5),uW.z);}E+=lamp*leanL*lampF*mix(vec3(1.),T,.25);
+if(uW.z>.01&&inMarble(vW)){lampF=mix(lampF,uLampCol,.75*uW.z);lamp*=mix(1.,clamp(pow(lamp/.2,1.1),.2,1.3),uW.z);}E+=lamp*leanL*lampF*mix(vec3(1.),T,.25);
 vec3 col=A*E*mao*(M==11?1.:mix(mapped?1.:mix(.82,1.,pAO),1.,rimK));vec3 sp=vec3(0.);
 if(M==11){col+=A*(uSunCol*L2.y*0.+uSunCol*pL.y*max(dot(N,SUN_D),0.)+uGoldCol*pL.z*max(dot(N,SUN_G),0.))*mao;}
 else{
