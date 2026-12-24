@@ -34,6 +34,8 @@ function hollow(shut) {
   const cells = new Map(); for (const s of shut) { const X = [0, s.w], D = [0, -s.deep - 0.05], xs = [], zs = []; for (const q of X) for (const d of D) { xs.push(s.at[0] + s.R[0] * q + s.F[0] * d); zs.push(s.at[2] + s.R[1] * q + s.F[1] * d) } for (let i = Math.floor(Math.min(...xs)); i <= Math.max(...xs); i++) for (let j = Math.floor(Math.min(...zs)); j <= Math.max(...zs); j++) { const k = i * 10000 + j; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(s) } }
   return (c, t) => { const m = [0, 1, 2].map((e) => (c.p[c.i[t] * 3 + e] + c.p[c.i[t + 1] * 3 + e] + c.p[c.i[t + 2] * 3 + e]) / 3), near = cells.get(Math.floor(m[0]) * 10000 + Math.floor(m[2])); return !!near?.some((s) => { const x = m[0] - s.at[0], y = m[1] - s.at[1], z = m[2] - s.at[2], q = x * s.R[0] + z * s.R[1], d = x * s.F[0] + z * s.F[1]; return y > -0.001 && y < s.h + 0.001 && q > -0.001 && q < s.w + 0.001 && d < -0.004 && d > -s.deep - 0.05 }) }
 }
+// `--same <folder>`: the walls were made on another machine, beside the light: only whether they are of the stone that was baked
+if (process.argv.includes('--same')) { agree(JSON.parse(fs.readFileSync(path.join(process.argv[process.argv.indexOf('--same') + 1], 'stone.json'), 'utf8')), JSON.parse(fs.readFileSync(path.join(OUT, 'manifest.json'), 'utf8')).stone, 'walls'); process.exit(0) }
 const Z = await stones(), log = []
 // one must walk on the stone one sees; `--unbaked`: to walk on new stone before it has been lit
 if (!process.argv.includes('--unbaked')) agree(printOf(Z), JSON.parse(fs.readFileSync(path.join(OUT, 'manifest.json'), 'utf8')).stone, 'walls')
@@ -63,5 +65,5 @@ const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Buffe
 const bvh = new MeshBVH(g, { maxLeafTris: 8 }), s = MeshBVH.serialize(bvh, { cloneBuffers: false }), I = new Uint32Array(s.index)
 if (s.roots.length !== 1) throw new Error('expected one tree')
 const z = await packed({ lo, ext, version: s.version }, q, I, s.roots[0])
-fs.writeFileSync(path.join(OUT, 'touch.bin'), z)
+fs.writeFileSync(path.join(OUT, 'touch.bin'), z); if (process.argv.includes('--unbaked')) { const f = path.resolve(import.meta.dirname, '../../out'); fs.mkdirSync(f, { recursive: true }); fs.writeFileSync(path.join(f, 'stone.json'), JSON.stringify(printOf(Z))) }
 console.log(log.join('  ')); console.log(`${I.length / 3} triangles, ${rocks} rocks, ${(z.length / 1e6).toFixed(2)} MB, ${((Date.now() - t0) / 1000).toFixed(1)} s`)

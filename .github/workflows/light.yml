@@ -27,13 +27,46 @@ concurrency:
 
 jobs:
   # the light by the corners of the stone, all rooms at once: what shines from one room into the next. Only with "whole" or "corners"; else the committed one serves
+  # the sheets of carving that the stone is raised by: drawn once, for every machine lays the same stone
+  sheets:
+    if: ${{ !contains(github.ref_name, 'only') && !contains(github.ref_name, 'again') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: pip install --quiet numpy scipy pillow
+      - run: npx tsx scripts/world/sheets.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: sheets, path: scripts/out/relief, retention-days: 7 }
+
+  # the stone one walks on and against: needs no light, so it is made beside it
+  walls:
+    needs: sheets
+    if: ${{ (contains(github.ref_name, 'whole') || contains(github.ref_name, 'corners')) && !contains(github.ref_name, 'only') && !contains(github.ref_name, 'again') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: pip install --quiet numpy scipy pillow
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: sheets, path: scripts/out/relief }
+      - run: npx tsx scripts/world/collide.mjs --unbaked && mkdir -p out && cp public/world/touch.bin out/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: walls, path: out, retention-days: 7 }
+
   looks:
-    needs: share
+    needs: sheets
     if: ${{ (contains(github.ref_name, 'whole') || contains(github.ref_name, 'corners')) && !contains(github.ref_name, 'only') && !contains(github.ref_name, 'again') }}
     name: corners look round, ${{ matrix.slice }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy: { matrix: { slice: ["1/12", "2/12", "3/12", "4/12", "5/12", "6/12", "7/12", "8/12", "9/12", "10/12", "11/12", "12/12"] } }
+    strategy: { matrix: { slice: ["1/24", "2/24", "3/24", "4/24", "5/24", "6/24", "7/24", "8/24", "9/24", "10/24", "11/24", "12/24", "13/24", "14/24", "15/24", "16/24", "17/24", "18/24", "19/24", "20/24", "21/24", "22/24", "23/24", "24/24"] } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -47,7 +80,7 @@ jobs:
         with: { name: 'looks-${{ env.SLICE }}', path: 'out/corners-*.bin', retention-days: 2, compression-level: 1, overwrite: true }
 
   corners:
-    needs: [share, looks]
+    needs: [sheets, looks]
     if: ${{ (contains(github.ref_name, 'whole') || contains(github.ref_name, 'corners')) && !contains(github.ref_name, 'only') && !contains(github.ref_name, 'again') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -100,6 +133,7 @@ jobs:
   # which machine lights which rooms: with "whole" or "sizes" all of the plan's, shared out evenly; else those named in .github/light-rooms, one line to a machine
   # which machine bakes what: every room by itself, and the heavy ones in slices, so that none takes two hours and any can be run again alone
   share:
+    needs: sheets
     if: ${{ !contains(github.ref_name, 'only') && !contains(github.ref_name, 'again') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -110,14 +144,13 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: pip install --quiet numpy scipy pillow
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: { name: sheets, path: scripts/out/relief }
       - id: sets
         run: |
           rooms="$(${{ contains(github.ref_name, 'whole') || contains(github.ref_name, 'sizes') }} || tr '\n' ' ' < .github/light-rooms)"
           plan="$(npx tsx scripts/world/light.mjs $rooms --plan 75 ${{ (contains(github.ref_name, 'whole') || contains(github.ref_name, 'round')) && '--jobs 40' || '' }} ${{ contains(github.ref_name, 'halves') && '--least 2' || '' }} ${{ contains(github.ref_name, 'sizes') && '--rays 0' || contains(github.ref_name, 'draft') && '--rays 48' || '' }} | tail -1)"
           echo "$plan"; echo "points=$(jq -c .points <<< "$plan")" >> "$GITHUB_OUTPUT"; echo "joins=$(jq -c .joins <<< "$plan")" >> "$GITHUB_OUTPUT"; echo "plan=$(jq -c .plan <<< "$plan")" >> "$GITHUB_OUTPUT"
-      # the sheets of carving that the stone is raised by: every machine lays the same stone, and none need draw them again
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: sheets, path: scripts/out/relief, retention-days: 7 }
 
   # "since": only rooms whose stone or light has changed since the runs named in .github/light-kept are lit again, the others keep what they were given there (scripts/world/kept.mjs)
   which:
@@ -232,8 +265,8 @@ jobs:
 
   # all rooms together again, with what each weighs beside the plan's limit
   bake:
-    needs: [corners, which, points, join]
-    if: ${{ !cancelled() && ((needs.points.result == 'success' || needs.which.result == 'success' && needs.which.outputs.points == '[]') && (needs.join.result == 'success' || needs.join.result == 'skipped') || contains(github.ref_name, 'gather') || contains(github.ref_name, 'sight')) }}
+    needs: [corners, walls, which, points, join]
+    if: ${{ !cancelled() && needs.walls.result != 'failure' && ((needs.points.result == 'success' || needs.which.result == 'success' && needs.which.outputs.points == '[]') && (needs.join.result == 'success' || needs.join.result == 'skipped') || contains(github.ref_name, 'gather') || contains(github.ref_name, 'sight')) }}
     name: gathered
     runs-on: ubuntu-latest
     timeout-minutes: 180
@@ -245,7 +278,7 @@ jobs:
       - run: pip install --quiet numpy scipy pillow # walls, touch and sight are worked out from the rooms' own stone
       - if: ${{ !contains(github.ref_name, 'gather') && !contains(github.ref_name, 'sight') }}
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with: { path: parts, pattern: '{corners,part-*}' }
+        with: { path: parts, pattern: '{corners,part-*,walls}' }
       - if: contains(github.ref_name, 'since')
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with: { name: kept, path: kept }
@@ -262,9 +295,10 @@ jobs:
           if [ -d parts/corners ]; then rm -f $(node -p "Object.values(require('./public/world/manifest.json').chunks).map((c) => 'public/world/' + c.file).join(' ')"); cp -R parts/corners/. public/world/; fi
           if [ -f parts/manifest.json ]; then mkdir parts/part-one; mv parts/*.* parts/part-one/; fi # a single artifact comes without its folder
           npx tsx scripts/world/light.mjs --gather parts/part-* && npx tsx scripts/world/settle.mjs
-          export NODE_OPTIONS=--max-old-space-size=11000; npx tsx scripts/world/collide.mjs && npx tsx scripts/world/sight.mjs
+          # the table of what can be seen from where is not used any more; "sight" in the name works it out all the same
+          if [ -d parts/walls ]; then npx tsx scripts/world/collide.mjs --same parts/walls && cp parts/walls/touch.bin public/world/; else NODE_OPTIONS=--max-old-space-size=11000 npx tsx scripts/world/collide.mjs; fi
       - run: |
-          mkdir world-7 && node -e "const fs=require('fs'),w='public/world/',m=JSON.parse(fs.readFileSync(w+'manifest.json'));for(const f of new Set(['manifest.json','touch.bin','sight.bin',...Object.values(m.chunks).flatMap(c=>[c.file,c.corners??c.file]),...Object.values(m.rooms).flatMap(r=>r.files.map(f=>f.file))]))fs.copyFileSync(w+f,'world-7/'+f)"
+          mkdir world-7 && node -e "const fs=require('fs'),w='public/world/',m=JSON.parse(fs.readFileSync(w+'manifest.json'));for(const f of new Set(['manifest.json','touch.bin',...(fs.existsSync(w+'sight.bin')?['sight.bin']:[]),...Object.values(m.chunks).flatMap(c=>[c.file,c.corners??c.file]),...Object.values(m.rooms).flatMap(r=>r.files.map(f=>f.file))]))fs.copyFileSync(w+f,'world-7/'+f)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: world-7, path: world-7, retention-days: 7 }
 
