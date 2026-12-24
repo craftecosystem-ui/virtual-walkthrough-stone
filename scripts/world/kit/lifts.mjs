@@ -35,8 +35,9 @@ export function lifts(f, a0, b0, a1, b1, { at = [b0, b1], back = [0], long = 7, 
   const jag = (a, b, r) => { let x = 0; for (const c of cut[r].slice(1, -1)) if (Math.abs(a - c) < 0.6) x += (1 - Math.abs(a - c) / 0.6) * 0.34 * (hash(Math.round(b * 5.9) * 3.1 + c) - 0.5) * soft(0.05, 0.3, b - at[r]) * soft(0.05, 0.3, at[r + 1] - BAND - b); return x * soft(0, 0.35, away(a, b)) }
   const uneven = (a, b, r) => { let x = a, y = b; for (const [p, q, u, v, w] of free) { const m = Math.min(1, Math.max(0, Math.min(a - p + w + 0.5, u + w + 0.5 - a) / 0.5)) * soft(0, 0.3, b - at[r]) * soft(0, 0.3, at[r + 1] - BAND - b) * soft(0, 0.35, away(a, b)); x += 0.045 * m * (Math.sin(b * 5.3 + p) + 0.7 * Math.sin(b * 11.7 + a * 2)); y += 0.035 * m * (Math.sin(a * 6.1 + q) + 0.6 * Math.sin(a * 13.3 + v)) } return [x, y] }
   const away = (a, b) => { let m = Math.min(still[0] || border ? a - a0 : 9, still[1] || border ? a1 - a : 9, border ? Math.min(b - b0, b1 - b) : 9); for (const h of holes) m = Math.min(m, Math.hypot(Math.max(h[0] - a, a - h[2], 0), Math.max(h[1] - b, b - h[3], 0))); return Math.max(0, m) }
+  // (`deep`: on the sides of a trench the sheet goes down with them and is not drawn out; at its end it turns back)
   // what lies on stretch k of lift r: its sheet, and where on it the stretch begins. Broken rock is the measured rock of sheets 35 and 36, and the net follows it
-  const skin = (r, k) => { const way = kind(r, k), t = hash(seed * 2.3 + r * 7.9 + k), sheet = way === 'pick' ? PICK : way === 'broken' ? BROKEN[Math.floor(hash(seed * 4.1 + r * 3.7 + k * 1.9) * 2)] : SAWN, [w, h] = TILE[sheet], mirror = way === 'pick' && hash(seed + r * 1.9) > 0.5 ? -1 : 1, v0 = t * Math.max(0, 1 - (at[r + 1] - at[r]) / h); return { way, sheet, on: (a, b) => [(mirror * a) / w + t * 3, Math.min(0.998, Math.max(0.002, v0 + (b - at[r]) / h))], turn: mirror } }
+  const skin = (r, k) => { const way = kind(r, k), t = hash(seed * 2.3 + r * 7.9 + k), sheet = way === 'pick' ? PICK : way === 'broken' ? BROKEN[Math.floor(hash(seed * 4.1 + r * 3.7 + k * 1.9) * 2)] : SAWN, [w, h] = way === 'sawn' ? TILE[sheet].slice(0, 2).map((m) => m / 2) /* as fine as the sheets beside it */ : TILE[sheet], mirror = way === 'pick' && hash(seed + r * 1.9) > 0.5 ? -1 : 1, v0 = t * Math.max(0, 1 - (at[r + 1] - at[r]) / h); return { way, sheet, on: (a, b, deep = 0) => { const v = v0 + (b - at[r] + 0.6 * deep) / h; return [(mirror * (a + 0.8 * deep)) / w + t * 3, Math.min(0.998, Math.max(0.002, v > 0.998 ? 1.996 - v : v))] }, turn: mirror } }
   const holed = (r) => pockets && r < n - 1 && base(r + 1) < base(r) - 0.05
   const D = (a, b, r) => { let d = face(a, b, r); for (const { on: [p, q, u, v], deep } of pits) if (a > p && a < u && b > q && b < v) d -= deep(a, b); return d }
   const face = (a, b, r) => {
@@ -55,7 +56,7 @@ export function lifts(f, a0, b0, a1, b1, { at = [b0, b1], back = [0], long = 7, 
     for (let k = 0; k + 1 < cut[r].length; k++) {
       const i0 = us.findIndex((v) => v >= cut[r][k] - 1e-5), i1 = us.findIndex((v) => v >= cut[r][k + 1] - 1e-5), { sheet, on, turn } = skin(r, k)
       const p = (i, j) => { const u = us[i0 + i], v = vs[j]; const [a, b] = uneven(lean(u, v) + jag(u, v, r), v, r); return [a, b, D(u, v, r)] }
-      f.c.patch((_, __, i, j) => f.S(...p(i, j)), i1 - i0, vs.length - 1, mat, { flip, skip: (i, j) => open((us[i0 + i] + us[i0 + i + 1]) / 2, (vs[j] + vs[j + 1]) / 2), orn: (i, j) => { return [...on(us[i0 + i], vs[j]), sheet, (flip ? -1 : 1) * turn] } })
+      f.c.patch((_, __, i, j) => f.S(...p(i, j)), i1 - i0, vs.length - 1, mat, { flip, skip: (i, j) => open((us[i0 + i] + us[i0 + i + 1]) / 2, (vs[j] + vs[j + 1]) / 2), orn: (i, j) => { return [...on(us[i0 + i], vs[j], Math.max(0, base(r) - 0.16 - D(us[i0 + i], vs[j], r))), sheet, (flip ? -1 : 1) * turn] } })
     }
     // the step between this lift and the next: its edge with what is left of the wedge holes, or worn; and behind it up to where the next one begins
     if (r === n - 1) continue
@@ -70,7 +71,7 @@ export function lifts(f, a0, b0, a1, b1, { at = [b0, b1], back = [0], long = 7, 
       { const m = Math.max(2, Math.round((q - p) / 0.17)); f.c.patch((u, v) => { const x = p + (q - p) * u, y = hi - 0.05 + 0.1 * v; return f.S(x, y, Math.min(D(x, hi, r + 1), D(x, y, y > hi ? r + 1 : r)) - 0.014) }, m, 2, mat, { flip }) } // and one behind the foot of the lift above
       // its shelf goes no further in at a corner than the lift above, or it comes out round it
       const step_ = (a) => Math.max(-0.7 * away(a, hi), base(r)) - Math.max(-0.7 * away(a, hi), base(r + 1))
-      wedged(f.c, (a, b, d) => f.S(a, b, d + Math.max(-0.7 * away(a, b), base(r))), p, q, hi, { mat, seed: seed + r, band: BAND, ledge: (a) => Math.min(1, Math.max(0, (step_(a) - 0.01) / 0.07)), back: (a) => { const s = (b) => Math.max(-0.7 * away(a, hi), b); return Math.max(0.02, s(base(r)) - s(base(r + 1) - rough) + Math.min(0.12, 0.03 + 0.3 * Math.max(0, away(a, hi) - 0.3))) } }) }
+      wedged(f.c, (a, b, d) => f.S(a, b, d + Math.max(-0.7 * away(a, b), base(r))), p, q, hi, { mat, loose: true, skin: (a, b) => { let k = 0; while (k < cut[r].length - 2 && a > cut[r][k + 1]) k++; const { sheet, on, turn } = skin(r, k); return [...on(a, b), sheet, (flip ? -1 : 1) * turn] }, seed: seed + r, band: BAND, ledge: (a) => Math.min(1, Math.max(0, (step_(a) - 0.01) / 0.07)), back: (a) => { const s = (b) => Math.max(-0.7 * away(a, hi), b); return Math.max(0.02, s(base(r)) - s(base(r + 1) - rough) + Math.min(0.12, 0.03 + 0.3 * Math.max(0, away(a, hi) - 0.3))) } }) }
   }
   return (a, b) => D(a, b, lift(b))
 }

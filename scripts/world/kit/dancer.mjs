@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { ink } from './pattern.mjs'
 import { sandstone } from './stone.mjs'
-import { MARKS } from '../pillar.mjs'
+import { MARKS, TILE } from '../pillar.mjs'
 import { hash, noise, smooth } from './vec.mjs'
 
 const W = 144, H = 480, /** her width for a height of one */ WIDE = 0.297
@@ -28,8 +28,9 @@ const read = (a, u, v) => { const x = (u + 0.5) * W - 0.5, y = (1 - v) * H - 0.5
 /**
  * x: the middle; b0, h, w: the block's foot, height and width; foot, tall: where she stands in it and how tall she is; back: where the block meets the rock behind, base: the ground behind her, deep: how far
  * the block stands before that ground. done(t): at a height from her feet, 0, to her hand, 1: 0 the block, 1 the point's planes, 2 the claw chisel's, 3 finished. raw: how rough the block is. drawn: her outline in red ochre on it.
+ * rubbed: [u, t, r]: on a finished body that still shows the claw chisel, the one place already smooth. picked: the block over and under her carries the pick's rows.
  */
-export function dancer(f, { x, b0, w, h, foot, tall, back, base, deep, done, raw = 0.004, step = 0.014, error = 0.002, seed = 1, drawn = false, mat = sandstone, open = true }) {
+export function dancer(f, { x, b0, w, h, foot, tall, back, base, deep, done, raw = 0.004, step = 0.014, error = 0.002, seed = 1, drawn = false, mat = sandstone, open = true, rubbed = null, picked = false }) {
   const { fine, claw, point, line } = forms(), nu = Math.round(w / step), nv = Math.round(h / step), edge = [0, 0, 0.012], U = [...edge.map((e) => -w / 2 + e), ...Array.from({ length: nu - 1 }, (_, i) => -w / 2 + (w * (i + 1)) / nu).filter((a) => Math.abs(a) < w / 2 - 0.018), ...edge.map((e) => w / 2 - e).reverse()]
   const V = [0, ...Array.from({ length: nv - 1 }, (_, j) => (h * (j + 1)) / nv).filter((b) => b < h - 0.018), ...(open ? [h - 0.012, h, h] : [h])], I = U.length - 1, J = V.length - 1
   const level = (a, b) => { const t = (b - foot) / tall; return Math.max(0, Math.min(3, done(t + 0.05 * (noise(a * 9, b * 9, seed) - 0.5)))) }
@@ -42,6 +43,9 @@ export function dancer(f, { x, b0, w, h, foot, tall, back, base, deep, done, raw
     return of[k] * (1 - s) + of[k + 1] * s
   }
   const S = (i, j) => { const side = i === 0 || i === I || (open && j === J), worn = (i === 1 || i === I - 1 || (open && j === J - 1) ? 0.012 : 0) + 0.02 * Math.max(0, noise(V[j] * 6, i ? 3 : 8, seed) - 0.6) * (i < 3 || i > I - 3 ? 1 : 0); return f.S(x + U[i], b0 + V[j], side ? back : Math.max(back + 0.01, base + deep * at(U[i], V[j]) - worn)) }
-  f.c.patch((_, __, i, j) => S(i, j), I, J, mat, { flip, thin: error, orn: (i, j) => [0, level(U[i], V[j]) > 2.4 ? 0 : 1, MARKS, 1] })
+  // which tool shows: the pick in the rough, then the claw chisel (shaders.ts: from .5 to 1, smooth at .97), then nothing
+  const tool = (a, b) => { const L = level(a, b); if (L < 1.4) return 1; if (L < 2.4) return 0.75; if (!rubbed) return 0.97; const [u, t, r] = rubbed, l = Math.hypot(a / tall - u, ((b - foot) / tall - t) * 0.8) / r; return 0.97 - 0.22 * smooth(0.75, 1.1, l) }
+  const rows = picked ? [0, V.findIndex((b) => b > foot - 0.06), V.findIndex((b) => b > foot + 1.07 * tall), J].filter((v, k, l) => !k || v > l[k - 1]) : [0, J], [PW, PH] = TILE[28]
+  for (let k = 1; k < rows.length; k++) { const j0 = rows[k - 1], rough = picked && (k !== 2); f.c.patch((_, __, i, j) => S(i, j0 + j), I, rows[k] - j0, mat, { flip, thin: error, orn: rough ? (i, j) => [U[i] / PW + 0.37 * k, (V[j0 + j] - V[j0]) / PH + 0.2, 28, flip ? -1 : 1] : (i, j) => [0, tool(U[i], V[j0 + j]), MARKS, 1] }) }
   if (drawn) { const d = base + deep + 0.004; ink(f, line.map(([a, b]) => [x + hand * a * tall * WIDE, b0 + foot + b * tall]), d, 0.018, seed, 0.05); ink(f, [[x, b0 + 0.06], [x, b0 + h - 0.06]], d - 0.001, 0.004, seed + 1); for (const t of [0.005, 0.47, 0.72, 0.86]) ink(f, [[x - w / 2 + 0.05, b0 + foot + t * tall], [x + w / 2 - 0.05, b0 + foot + t * tall]], d - 0.001, 0.004, seed + 2 + t) }
 }
