@@ -68,7 +68,7 @@ export const ZONES: Zone[] = [
   { id: 'lotus', name: 'The Lotus Court', line: 'A star of water, and one flower of stone', arrive: stood(inWing('bazaar', 78.5, 13.6), 325), floor: 0 },
   { id: 'cells', name: 'The Nine Cells', line: 'Nine small rooms, each for one thing', arrive: stood(polar([0, -154], 43.2, 300), 300), floor: 0 },
   { id: 'ante', name: 'The Dark Room', line: 'Wait here until you can see', arrive: [49, -115, 30], floor: 0 },
-  { id: 'rim', name: 'The Rim', line: 'The whole mountain, and the country it was cut from', arrive: [12.5, 36.6, 344], floor: 43 },
+  { id: 'rim', name: 'The Rim', line: 'The whole mountain, and the country it was cut from', arrive: [12.5, 36.15, 344], floor: 43 },
 ]
 
 /** Winding centre line and half-width of the cleft. */

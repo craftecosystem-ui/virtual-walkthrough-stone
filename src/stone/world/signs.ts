@@ -10,7 +10,7 @@ export const PLATE = 0.45
 /** The board itself, metres: width, height, how deep the field with the letters lies, and the foot of one that stands on the floor, from its middle. */
 export const BOARD = { w: 2 * PLATE, h: 0.28, sunk: 0.008, foot: -1.6 }
 /** Held out past the pilasters of the carved rooms, further where a shrine stands behind it. */
-const PROUD = 0.34, OUT: Record<string, number> = { 'court-ring': 0.62, 'ring-nave': 0.5, 'ring-court': 0.38, 'cleft-ring': 0.22, 'court-sanctum': 0.06, 'sanctum-court': 0.24, 'tower.foot': 0.24, 'ante-colossus': 0.68, 'frieze-stepwell': 0.5, 'quarry-nave': -0.35 }
+const PROUD = 0.34, OUT: Record<string, number> = { 'court-ring': 0.62, 'ring-nave': 0.5, 'ring-court': 0.38, 'cleft-ring': 0.22, 'court-sanctum': 0.06, 'sanctum-court': 0.24, 'tower.foot': 0.24, 'ante-colossus': 0.68, 'frieze-stepwell': 0.5, 'quarry-nave': -0.04 }
 /** Where a room ends in the open air. */
 const OPEN = new Set(['tower.head', 'rim-up.head', 'rim-down.head'])
 const RAISE = 1.6, BESIDE = 0.35

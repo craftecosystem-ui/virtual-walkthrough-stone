@@ -3,11 +3,12 @@ import * as P from '../../../src/stone/world/plan.ts'
 import { cusp } from '../kit/arches.mjs'
 import { onion } from '../kit/balconies.mjs'
 import { benches } from '../kit/benches.mjs'
-import { bracket, Face, finer, house } from '../kit/face.mjs'
+import { bracket, Face, finer, house, sunk } from '../kit/face.mjs'
 import { flower } from '../kit/ceilings.mjs'
 import { flag, floor } from '../kit/floors.mjs'
 import { arcWay, round, run, Way, worn } from '../kit/lines.mjs'
 import { post } from '../kit/posts.mjs'
+import { medal } from '../kit/open.mjs'
 import { land, marble, paving, sandstone } from '../kit/stone.mjs'
 import { brink, skinAt } from '../kit/skin.mjs'
 import { hash, noise } from '../kit/vec.mjs'
@@ -46,20 +47,24 @@ export function carve(Z) {
   c.leave = (x, yy, z) => !P.BENCHES.some((b) => b.zone === 'rim' && Math.hypot(x - b.x, z - b.z) < b.along + 0.3 && yy < y + P.BENCH.h + 0.05 && yy > y - 0.3) && !(x > T.x0 && x < T.x1 && z > T.z0 && z < T.z1 && Math.abs(yy - y) < 0.12) && !(Math.abs(x - L.x) < L.half + 0.1 && z > L.z - 0.1 && z < T.z0 + 0.1 && yy > y - 0.12)
 }
 /**
- * The look-out over the court: a tongue of stone with a prow, carried out over the brink on mouldings, its parapet as high as one's waist, creepers on either side of it, a lotus bud on every
+ * The look-out over the court: a tongue of stone with a prow, carried out over the brink on mouldings, its parapet as high as one's hip, creepers on either side of it, a lotus bud on every
  * corner. One leans over it and has the whole court under one.
  */
 function lookout(c) {
   const pts = L.shape.p.map(([x, z]) => [x, Math.min(z, T.z0 - 0.02)]), t = 0.24, X = (x) => L.x + (x - L.x) * (1 - t / L.half), inner = pts.map(([x, z], i) => [i === 2 || i === 3 ? x - Math.sign(x - L.x) * 0.1 : X(x), i === 0 || i === 5 ? z : z + (i === 2 || i === 3 ? t : 0.07)])
   // a way has the open air to its left hand
   const open = (list, out) => { const w = new Way(list), g = w.legs[0], away = (g.F[0] * (g.a[0] - L.x) > 0) === out; return away ? w : new Way([...list].reverse()) }, o = { mat: sandstone, step: 0.6, rough: 0.012 }
-  run(c, open(pts, true), finer(worn([[-0.35, y - 8], [-0.35, y - 1.75], [-0.2, y - 1.62], [-0.2, y - 1.25], ...round(-0.14, y - 1.05, 0.13, -80, 80, 4), [0.03, y - 0.72], [0.06, y - 0.6], [0.06, y - 0.4], [0, y - 0.36], [0, y + 0.02], [0.05, y + 0.05], [0.05, y + 0.14], [0, y + 0.18], [0, y + 0.72], [0.05, y + 0.76], [0.07, y + 0.88], [0, y + 0.95], [-0.12, y + 0.96]], 0.018, 1), y + 0.19, y + 0.71, 0.1), { ...o, seed: 91, band: [{ name: 'creeper', y0: y - 0.34, y1: y + 0.0, raise: 0 }, { name: 'scroll-a', y0: y + 0.2, y1: y + 0.7, raise: 0 }] })
-  run(c, open(inner, false), finer(worn([[0.04, y - 0.05], [0.04, y + 0.1], [0, y + 0.14], [0, y + 0.72], [0.04, y + 0.76], [0.05, y + 0.88], [-0.02, y + 0.95], [-0.12, y + 0.962]], 0.018, 1), y + 0.15, y + 0.71, 0.1), { ...o, seed: 92, band: { name: 'scroll-b', y0: y + 0.16, y1: y + 0.7, raise: 0 } })
+  // low enough that one looks over it down into the court. The Rim's stone lies in the open and wears no sheets of relief (its chunk has no map): what is carved here must stand out of the stone itself
+  run(c, open(pts, true), finer(finer(worn([[-0.35, y - 8], [-0.35, y - 1.75], [-0.2, y - 1.62], [-0.2, y - 1.25], ...round(-0.14, y - 1.05, 0.13, -80, 80, 4), [0.03, y - 0.72], [0.06, y - 0.6], [0.06, y - 0.4], [0, y - 0.36], [0, y + 0.02], [0.05, y + 0.05], [0.05, y + 0.12], [0, y + 0.15], [0, y + 0.61], [0.05, y + 0.65], [0.07, y + 0.75], [0, y + 0.81], [-0.12, y + 0.82]], 0.018, 1), y - 0.33, y - 0.01, 0.06), y + 0.17, y + 0.59, 0.06), { ...o, step: 0.12, seed: 91, thin: 0.004, band: [{ name: 'creeper', y0: y - 0.34, y1: y + 0.0 }, { name: 'scroll-a', y0: y + 0.16, y1: y + 0.6 }] })
+  run(c, open(inner, false), finer(finer(worn([[0.04, y - 0.05], [0.04, y + 0.08], [0, y + 0.12], [0, y + 0.61], [0.035, y + 0.64], [0.05, y + 0.66], [0.05, y + 0.76], [-0.02, y + 0.81], [-0.12, y + 0.822]], 0.016, 2), y + 0.14, y + 0.59, 0.03), y + 0.665, y + 0.755, 0.03), { ...o, step: 0.035, seed: 92, thin: 0.003, band: [{ name: 'scroll-b', y0: y + 0.13, y1: y + 0.6, raise: 1.5 }, { name: 'creeper', y0: y + 0.662, y1: y + 0.758 }] })
   floor(c, pts, [], y + 0.004, paving, 1, true)
-  for (const [i, [a, b]] of pts.entries()) { // the posts
-    const [u, v] = inner[i], m = [(a + u) / 2, (b + v) / 2 - (i === 0 || i === 5 ? 0.09 : 0)], r = 0.17, sq = [[-r, -r], [r, -r], [r, r], [-r, r]].map(([p, q]) => [m[0] + p, m[1] + q]), w = new Way(sq, true), way = w.legs[0].F[0] * (w.legs[0].a[0] - m[0]) + w.legs[0].F[1] * (w.legs[0].a[1] - m[1]) > 0 ? w : new Way([...sq].reverse(), true)
-    run(c, way, worn([[0, y - 0.4], [0, y + 0.98], [0.04, y + 1.01], [0.04, y + 1.06], [-0.03, y + 1.09], [-0.16, y + 1.095]], 0.012, 1), { ...o, rough: 0.006, seed: 95 + i })
-    c.lathe(m[0], m[1], [[0.1, y + 1.07], [0.12, y + 1.1], [0.08, y + 1.13], [0.115, y + 1.18], [0.12, y + 1.22], [0.09, y + 1.28], [0.04, y + 1.33], [0.004, y + 1.35]], 16, sandstone)
+  for (const [i, [a0, b0]] of pts.entries()) { // the posts
+    const [u, v] = inner[i], m = [(a0 + u) / 2, (b0 + v) / 2 - (i === 0 || i === 5 ? 0.09 : 0)], r = 0.17, sq = [[-r, -r], [r, -r], [r, r], [-r, r]].map(([p, q]) => [m[0] + p, m[1] + q]), w = new Way(sq, true), way = w.legs[0].F[0] * (w.legs[0].a[0] - m[0]) + w.legs[0].F[1] * (w.legs[0].a[1] - m[1]) > 0 ? w : new Way([...sq].reverse(), true)
+    run(c, way, worn([[0, y - 0.4], [0, y + 0.8], [0.02, y + 0.82], [0.045, y + 0.85], [0.045, y + 0.89], [0, y + 0.92], [-0.05, y + 0.93], [-0.16, y + 0.935]], 0.012, 2), { ...o, step: 0.12, rough: 0.005, seed: 95 + i })
+    for (const [k, p] of sq.entries()) { const q = sq[(k + 1) % 4], a = new Face(p, q), f = a.F[0] * (p[0] + q[0] - 2 * m[0]) + a.F[1] * (p[1] + q[1] - 2 * m[1]) > 0 ? a : new Face(q, p); if ([pts[i - 1], pts[i + 1]].some((n) => n && ((n[0] - a0) * f.F[0] + (n[1] - b0) * f.F[1]) / Math.hypot(n[0] - a0, n[1] - b0) > 0.6)) continue /* there the parapet runs into it */; medal(c, { at: (u, v, d) => f.at(u, v, d * 0.3) }, r, y + 0.44, 0.095, i + k); sunk(c, f, r - 0.115, y + 0.1, r + 0.115, y + 0.77, 0, sandstone, { w: 0.02, out: 0.02 }) }
+    // a closed lotus: a ring of beads, eight petals lying close, their tips drawn together
+    const line = [[0.085, 0.925], [0.105, 0.935], [0.105, 0.955], [0.07, 0.968], [0.066, 0.978], [0.088, 0.995], [0.104, 1.02], [0.108, 1.045], [0.1, 1.075], [0.082, 1.105], [0.056, 1.132], [0.03, 1.152], [0.012, 1.168], [0.003, 1.18]]
+    c.lathe(m[0], m[1], line.map(([e, h]) => [e, y + h]), 48, sandstone, { rad: (a, j) => (j < 4 ? 1 : 0.86 + 0.16 * Math.abs(Math.cos(a * 4)) ** 0.55 + 0.02 * Math.cos(a * 8)) })
   }
 }
 /**

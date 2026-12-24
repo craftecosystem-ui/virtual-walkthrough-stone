@@ -79,7 +79,8 @@ for (const [name, o] of Object.entries(out)) {
  */
 const BACK = { namaqualand_cliff_01: 0.55, namaqualand_cliff_02: 0.55, namaqualand_boulder_02: 0.12 }
 for (const [name, less] of Object.entries(BACK)) {
-  const o = out[name], doc = await io.read(path.join(OUT, o.file)), root = doc.getRoot(), nodes = root.listNodes().filter((n) => n.getMesh()), buffer = root.listBuffers()[0]
+  const o = out[name]; if (o.closed) continue // done before: packed, its edges no longer meet to the hair, and it would be closed a second time
+  const doc = await io.read(path.join(OUT, o.file)), root = doc.getRoot(), nodes = root.listNodes().filter((n) => n.getMesh()), buffer = root.listBuffers()[0];
   for (const node of nodes) {
     const prim = node.getMesh().listPrimitives()[0], M = node.getWorldMatrix(), read = (k) => { const a = prim.getAttribute(k); return Array.from({ length: a.getCount() }, (_, i) => a.getElement(i, [])) }, I = Array.from(prim.getIndices().getArray()), U = read('TEXCOORD_0'), n = U.length, turn = (v, t) => [0, 1, 2].map((r) => M[r] * v[0] + M[4 + r] * v[1] + M[8 + r] * v[2] + t * M[12 + r]), unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((q) => q / l) }
     const V = read('POSITION').map((v) => turn(v, 1)), N = read('NORMAL').map((v) => unit(turn(v, 0))), at = new Map(), id = V.map((v) => { const k = v.map((q) => Math.round(q * 400)).join(); if (!at.has(k)) at.set(k, at.size); return at.get(k) }), sides = new Map(); for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) { const a = I[t + k], b = I[t + ((k + 1) % 3)]; if (id[a] !== id[b]) sides.set(id[a] * 1e6 + id[b], [a, b]) }
@@ -91,7 +92,7 @@ for (const [name, less] of Object.entries(BACK)) {
     for (let t = 0; t < first; t += 3) I.push(I[t] + n, I[t + 2] + n, I[t + 1] + n); for (const [a, b] of open) I.push(b, a, a + n, b, a + n, b + n)
     const acc = (type, A, T = Float32Array) => doc.createAccessor().setType(type).setArray(T.from(A)).setBuffer(buffer); prim.setIndices(acc('SCALAR', I, Uint32Array)).setAttribute('POSITION', acc('VEC3', V.flat())).setAttribute('NORMAL', acc('VEC3', N.flat())).setAttribute('TEXCOORD_0', acc('VEC2', U.flat())); node.setMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); console.log(name.padEnd(24), node.getName(), first / 3, 'faces, closed', I.length / 3, 'looks', f.map((v) => v.toFixed(2)).join(' '))
   }
-  root.getAsset().generator = 'closed'; doc.setLogger(new Logger(Logger.Verbosity.ERROR)); await doc.transform(prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium' })); const bin = Buffer.from(await io.writeBinary(doc)), file = `prop-${name}.${crypto.createHash('sha1').update(bin).digest('hex').slice(0, 8)}.glb`; if (file !== o.file) { fs.rmSync(path.join(OUT, o.file)); fs.writeFileSync(path.join(OUT, file), bin); o.file = file }
+  o.closed = true; doc.setLogger(new Logger(Logger.Verbosity.ERROR)); await doc.transform(prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium' })); const bin = Buffer.from(await io.writeBinary(doc)), file = `prop-${name}.${crypto.createHash('sha1').update(bin).digest('hex').slice(0, 8)}.glb`; if (file !== o.file) { fs.rmSync(path.join(OUT, o.file)); fs.writeFileSync(path.join(OUT, file), bin); o.file = file }
 }
 /**
  * A tuft of dry grass, built blade by blade: the blades of many summers, the old ones lying outwards, the young ones upright, each narrowing to its tip and bent by its own weight; some
