@@ -19,6 +19,8 @@ export type Moment =
   | { k: 'flock'; x: number; y: number; z: number }
   /** Asked to go where no way leads on foot; `nearer`: one goes as near as one can, else one is there already. */
   | { k: 'noway'; nearer: boolean }
+  /** A way takes long to find. */
+  | { k: 'looking' }
 const subs = new Set<(m: Moment) => void>()
 export const onMoment = (f: (m: Moment) => void) => { subs.add(f); return () => { subs.delete(f) } }
 export const tell = (m: Moment) => { for (const f of subs) f(m) }

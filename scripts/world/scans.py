@@ -1,6 +1,7 @@
 """
 Carving taken from the scans in the collection: bands for cornices and jambs, figures for niches, a whole door jamb, a pillar and four stories.
   python scripts/world/scans.py <out folder> [points to a side, default 1024] [only these, 8,9]       draws the sheets from data/scans/*.png
+  python scripts/world/scans.py --free                                                               cuts the Workshop's dancer free of her posts
   python scripts/world/scans.py --take <depth folder>                                                 cuts those pieces out of reliefs.mjs's depths
 Writes relief-<k>.png and relief-<k>.u16 in the same form as relief.py; TILE in pillar.mjs says how large each is, kit/scans.mjs what lies where.
 The forms are the scans' own (CC BY 4.0 and CC0 only, credited on /credits): nothing is drawn in, only flattened, joined at the ends and worn.
@@ -30,6 +31,17 @@ def take(src):
         m = nd.binary_fill_holes(nd.binary_opening(D >= 0, iterations=1)) & (D >= 0); D = np.where(D >= 0, D, 0); lo = np.percentile(D[m], .5); D = np.maximum(D - lo, 0) * m; f = max(1e-9, 1.2 * keep / max(D.shape) * (1024 / keep if keep > 500 and turn == 0 and name in ('jamb', 'shaft') else 2)); f = min(1, f)
         D = nd.zoom(nd.gaussian_filter(D, .35 / f if f < 1 else 0), f, order=1); m = nd.zoom(m.astype('float32'), f, order=1) > .5; top = D.max()  # in heights of the whole picture
         Image.fromarray((np.where(m, np.round((D / top * 65000 + 500) / 16) * 16, 0)).astype('uint16')).save(os.path.join(DATA, f'{name}.png')); print(name, D.shape, 'deep', round(float(top), 4), 'whole picture', round(1 / ((r - l if turn else b - t) / 1024) , 3))
+def free():
+    """The dancer with the raised arm, cut free of the two posts she stands between on the column base: her heights, nought where there is no figure. For the Workshop (kit/dancer.mjs)."""
+    a = np.asarray(Image.open(os.path.join(DATA, 'dancer-a.png'))).astype('float32'); h = np.maximum(a - 500, 0) / 65000; H, W = h.shape; y, x = np.mgrid[0:H, 0:W]; X, Y = x * 380 / W, y * 1026 / H; mark = np.zeros((H, W), 'int32')
+    for x0, x1, y0, y1 in [(0, 40, 0, 1026), (322, 380, 0, 1026), (0, 78, 240, 520), (62, 145, 800, 935), (250, 380, 700, 920), (240, 290, 410, 470), (0, 380, 0, 14), (0, 120, 0, 70), (300, 380, 0, 120), (300, 380, 230, 1026), (175, 235, 925, 960), (0, 52, 180, 600), (0, 45, 600, 760), (0, 52, 760, 930)]: mark[(X >= x0) & (X < x1) & (Y >= y0) & (Y < y1)] = 2   # surely not she
+    for x0, y0, x1, y1, r in [(248, 175, 250, 195, 38), (185, 260, 190, 330, 40), (180, 400, 185, 480, 38), (150, 560, 95, 690, 22), (75, 690, 95, 730, 14), (95, 710, 150, 790, 12), (240, 580, 215, 760, 24), (205, 780, 165, 900, 14), (100, 155, 215, 65, 10), (250, 60, 258, 100, 12), (265, 560, 275, 620, 12), (262, 350, 270, 390, 10)]:   # surely she: along limbs and trunk
+        dx, dy = x1 - x0, y1 - y0; t = np.clip(((X - x0) * dx + (Y - y0) * dy) / (dx * dx + dy * dy), 0, 1); mark[np.hypot(X - x0 - t * dx, Y - y0 - t * dy) < r] = 1
+    mark[Y > 972] = 3; e = nd.gaussian_gradient_magnitude(h, 2.2); m = nd.binary_closing(nd.binary_opening(nd.watershed_ift((e / e.max() * 65000).astype('uint16'), mark) == 1, iterations=3), iterations=4)
+    l, k = nd.label(m); m = l == 1 + np.argmax(nd.sum(m, l, range(1, k + 1))); m = nd.gaussian_filter(m.astype('float32'), 4) > .5
+    z = np.where(m, .12 + .88 * np.clip((h - .35) / .65, 0, 1), 0)
+    # the foot she stands on is broken off the stone: a plain one in its place, from the ankle to the toes
+    t = np.clip(((X - 172) * 62 + (Y - 926) * 16) / (62 * 62 + 16 * 16), 0, 1); r = 21 - 9 * t; q = np.hypot(X - 172 - 62 * t, Y - 926 - 16 * t) / r; z = np.maximum(z, np.where(q < 1, .12 + (.52 - .2 * t) * np.sqrt(np.clip(1 - q * q, 0, 1)), 0)); z = np.where(m | (q < 1), z, 0)[int(.008 * H):int(.93 * H), int(.12 * W):int(.86 * W)]; z = fit(z, 144, 480); np.round(np.clip(z, 0, 1) * 65535).astype('<u2').tofile(os.path.join(DATA, 'dancer.u16')); print('dancer 144 x 480')
 def load(name):
     """Its heights, nought to one, and where there is stone at all."""
     a = np.asarray(Image.open(os.path.join(DATA, f'{name}.png'))).astype('float32'); return np.maximum(a - 500, 0) / 65000, a > 0
@@ -141,7 +153,8 @@ def where():
         for i, name in enumerate(L): o[name] = [k, i % c / c, 1 - (i // c + 1) / r, (i % c + 1) / c, 1 - i // c / r, 3.2 / c, 3.2 / r]
     for k, name in ((11, 'jamb'), (12, 'shaft')): o[name] = [k, 0, 0, 1, 1, *SHEETS[k]]
     json.dump({n: [round(v, 5) for v in q] for n, q in o.items()}, open(os.path.join(DATA, 'where.json'), 'w'), indent=0)
-if sys.argv[1] == '--take': take(sys.argv[2]); where()
+if sys.argv[1] == '--take': take(sys.argv[2]); where(); free()
+elif sys.argv[1] == '--free': free()
 else:
     out = sys.argv[1]; n = int(sys.argv[2]) if len(sys.argv) > 2 else 1024; os.makedirs(out, exist_ok=True)
     for k in [int(k) for k in sys.argv[3].split(',')] if len(sys.argv) > 3 else SHEETS: sheet(k, n, out)

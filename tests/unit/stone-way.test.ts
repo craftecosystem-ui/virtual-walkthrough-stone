@@ -44,11 +44,11 @@ test('every sculpture can be walked up to from the middle of its room', () => {
   for (const s of P.SLOTS) { const z = P.ZONES.find((q) => q.id === s.zone)!.arrive, from = at(z[0], z[1], P.ZONES.find((q) => q.id === s.zone)!.floor), a = (s.yaw * Math.PI) / 180, y = P.groundY(s.x, s.z, s.y), r = way.find(from, { x: s.x + Math.sin(a) * (s.r * 1.15 + 1), y, z: s.z - Math.cos(a) * (s.r * 1.15 + 1) }); if (!r?.whole) bad.push(s.id) }
   assert.deepEqual(bad, [])
 })
-test('from beside the work in every cell one gets out again', () => {
+test('beside the work in every cell one gets, and out again', () => {
   const bad: string[] = []; let n = 0
   for (const s of P.SLOTS.filter((q) => q.zone === 'cells')) {
     const a = (s.yaw * Math.PI) / 180, y = P.groundY(s.x, s.z, s.y), by = (f: number, r: number): Spot => ({ x: s.x + Math.sin(a) * f + Math.cos(a) * r, y, z: s.z - Math.cos(a) * f + Math.sin(a) * r })
-    for (const r of [-1.3, -1.1, -0.95, -0.8, 0, 0.8, 0.95, 1.1, 1.3]) for (const f of [-1.1, -0.85, -0.6, -0.3, 0, 0.3]) { const p = by(f, r); if (!c.free(p.x, y, p.z, STEP, TALL, WIDE)) continue; n++; const q = walk(p, by(1.6, 0)); if (q.bad || !q.r?.whole) bad.push(`${s.id} ${say(p)}: ${q.bad || 'no whole way'}`) }
+    for (const r of [-1.3, -1.1, -0.95, -0.8, 0, 0.8, 0.95, 1.1, 1.3]) for (const f of [-1.1, -0.85, -0.6, -0.3, 0, 0.3]) { const p = by(f, r); if (!c.free(p.x, y, p.z, STEP, TALL, WIDE)) continue; n++; const q = walk(p, by(1.6, 0)); if (q.bad || !q.r?.whole) bad.push(`${s.id} ${say(p)}: ${q.bad || 'no whole way'}`); const i = walk(by(1.6, 0), p); if (i.bad || !i.r?.whole || Math.hypot(i.b.p.x - p.x, i.b.p.z - p.z) > 0.5) bad.push(`${s.id} in to ${say(p)}: ${i.bad || 'only to ' + say(i.b.p)}`) }
   }
   assert.ok(n > 90, String(n)); assert.deepEqual(bad, [])
 })
@@ -78,7 +78,7 @@ test('a way that grows while it is walked is walked like one known from the star
   assert.deepEqual(bad, [])
 })
 test('from the hall into the tower, whose door is on its far side beyond the moat', () => {
-  for (const [a, b] of [[at(11, -61), at(-2.8, -3.4)], [at(-14, -60), at(2.4, -6.3)], [at(0, -57), at(0, -2)]]) { const w = walk(a, b); assert.equal(w.bad, ''); assert.ok(w.r!.whole && Math.hypot(w.b.p.x - b.x, w.b.p.z - b.z) < 0.5, say(w.b.p)) }
+  for (const [a, b] of [[at(11, -61), at(-2.8, -3.4)], [at(-12.5, -61.5), at(2.4, -6.3)], [at(0, -57), at(0, -2)]]) { const w = walk(a, b); assert.equal(w.bad, ''); assert.ok(w.r!.whole && Math.hypot(w.b.p.x - b.x, w.b.p.z - b.z) < 0.5, say(w.b.p)) }
 })
 test('when other sculptures arrive only the floor round them is forgotten, and every way is the one a fresh search finds', () => {
   const all = c.posts, w = new Way(c), here = P.ZONES.map((z) => ({ x: z.arrive[0], y: z.floor, z: z.arrive[1] })), pick = <T,>(l: readonly T[]) => l[Math.floor(rnd() * l.length)], bad: string[] = []

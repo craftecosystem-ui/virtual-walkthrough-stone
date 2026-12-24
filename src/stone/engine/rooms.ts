@@ -32,7 +32,7 @@ export class Rooms {
   owing(id: string) { return this.rooms.flatMap((r) => (r.id === id ? r.files : [])).filter((u) => !this.settled(u)) }
   /** What is still to come. */
   get coming() { return [...new Set(this.rooms.flatMap((r) => r.files))].filter((u) => !this.had.has(u)) }
-  get left() { return new Set(this.rooms.flatMap((r) => r.files)).size - this.had.size }
+  get left() { return this.coming.length }
 
   /** These have been put to use and are not asked for again: their packed copies may go. */
   spent(files: string[]) { for (const u of files) { const b = this.kept.get(u); if (b) { this.held -= b.byteLength; this.kept.delete(u) } } }

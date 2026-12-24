@@ -3,7 +3,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { MeshoptSimplifier } from 'meshoptimizer'
+import { BufferAttribute, BufferGeometry, DoubleSide, Ray } from 'three'
+import { MeshBVH } from 'three-mesh-bvh'
 import * as P from '../../../src/stone/world/plan.ts'
+import { outline } from '../../../src/stone/world/outline.ts'
 import { land } from './stone.mjs'
 import { fromWay, skin, standing, wild } from './skin.mjs'
 import { add, cross, h2, hash, noise, norm, smooth } from './vec.mjs'
@@ -98,12 +101,47 @@ function weatheredFaces(plates, p, src) {
   const held = new Set(); for (const t of near) for (let k = 0; k < 3; k++) if (uses.get(key(t[k], t[(k + 1) % 3])) === 1) { held.add(t[k]); held.add(t[(k + 1) % 3]) }
   const normals = () => { const n = new Map(); for (const t of near) { const [a, b, d] = t.map(at), f = cross(add(b, a, -1), add(d, a, -1)); for (const v of t) n.set(v, add(n.get(v) ?? [0, 0, 0], f)) } for (const [v, f] of n) n.set(v, norm(f)); return n }
   const free = [...by.keys()].filter((v) => !held.has(v) && src[v][3] > 0), much = (v, n) => src[v][3] * smooth(reach, reach - 10, way(v)) * smooth(0.95, 0.55, n[1])
+  const old = new Map([...by.keys()].map((v) => [v, at(v)])), face = (t, q) => { const [a, b, d] = t.map(q); return cross(add(b, a, -1), add(d, a, -1)) }, were = near.map((t) => face(t, at))
   for (let round = 0; round < 4; round++) { const n = normals(), to = free.map((v) => { const o = [0, 0, 0], l = by.get(v); for (const w of l) for (let k = 0; k < 3; k++) o[k] += p[w * 3 + k] / l.size; return [v, o, 0.6 * much(v, n.get(v))] }); for (const [v, o, w] of to) for (let k = 0; k < 3; k++) p[v * 3 + k] += (o[k] - p[v * 3 + k]) * w }
   // which way is out, and how upright the whole face is: the mean over a stride or two, or a bed would lean with every small face, and a step no higher than a hand be torn as far as a cliff
   let n = normals(); for (let round = 0; round < 6; round++) { const m = new Map(); for (const [v, f] of n) { let o = f; for (const w of by.get(v)) o = add(o, n.get(w)); m.set(v, norm(o)) } n = m }
   for (const v of free) { const f = n.get(v), w = much(v, f); if (w <= 0) continue; const [x, y, z] = at(v), l = Math.hypot(f[0], f[2]) || 1, d = standing(x, y, z) * w; p[v * 3] += (f[0] / l) * d; p[v * 3 + 2] += (f[2] / l) * d }
   for (const [v, o, w] of (() => { const n = normals(); return free.map((v) => { const o = [0, 0, 0], l = by.get(v); for (const w of l) for (let k = 0; k < 3; k++) o[k] += p[w * 3 + k] / l.size; return [v, o, 0.08 * much(v, n.get(v))] }) })()) for (let k = 0; k < 3; k++) p[v * 3 + k] += (o[k] - p[v * 3 + k]) * w
+  // where the stone was pushed so far that it folded over itself one would look at its back, and through it: there it is drawn back towards where it lay, until no face is turned over
+  const loose_ = new Set(free); let turned = 0
+  for (let round = 0; round < 40; round++) {
+    const bad = new Set(); turned = 0; near.forEach((t, i) => { const f = face(t, at), w = were[i]; if (f[0] * w[0] + f[1] * w[1] + f[2] * w[2] < 0.03 * Math.hypot(...f) * Math.hypot(...w)) { turned++; for (const v of t) if (loose_.has(v)) bad.add(v) } }); if (!bad.size) break
+    const to = [...bad].map((v) => { const l = by.get(v), q = old.get(v), o = [0, 0, 0]; for (const w of l) { const b = old.get(w); for (let k = 0; k < 3; k++) o[k] += (p[w * 3 + k] - b[k]) / l.size } return [v, q, o] })
+    for (const [v, q, o] of to) for (let k = 0; k < 3; k++) p[v * 3 + k] = q[k] + 0.94 * (0.3 * (p[v * 3 + k] - q[k]) + 0.7 * o[k])
+  }
+  if (turned && globalThis.TRACE_STONE) console.log('faces of the way in still turned over', turned)
   return plates
+}
+/**
+ * What somebody on the way in or on the terrace would still see from behind, through a seam between two beds or past the end of one: it gets a face on that side too. Counted from where one
+ * stands, for from below a height field shows its back at every fold, and nearly all of those lie behind stone.
+ */
+function backed(c) {
+  if (globalThis.BARE_STONE && !globalThis.TRACE_STONE) return // it takes half a minute, and changes no form
+  const CUTS = P.GREAT_CUTS.map((s) => outline(s))
+  // eyes, each with how finely it looks round (degrees) and from where to where: finest where a visit begins
+  const eyes = [], T = P.RIM, L = P.LOOKOUT, [X0, Z0] = P.ZONES[0].arrive; eyes.push([X0, 7.66, Z0, 0.1, 80, 280, -12, 38])
+  for (let z = 126; z > 98; z -= 4) eyes.push([P.cleftX(z) + 0.3 * (z % 8 ? 1 : -1), (P.floorsAt(P.cleftX(z), z)[0] ?? 6) + 1.66, z, 0.3, 90, 270, -10, 55])
+  for (const x of [T.x0 + 0.5, T.x1 - 0.5]) for (const z of [T.z0 + 0.5, (T.z0 + T.z1) / 2, T.z1 - 0.5]) eyes.push([x, T.y + 1.66, z, 0.45, 0, 360, -45, 6]); eyes.push([L.x, T.y + 1.66, L.z + 1, 0.4, 0, 360, -45, 6])
+  const g = new BufferGeometry(), at = (v) => [c.p[v * 3], c.p[v * 3 + 1], c.p[v * 3 + 2]], n = c.i.length / 3; g.setAttribute('position', new BufferAttribute(Float32Array.from(c.p), 3)); g.setIndex(Array.from(c.i)); const bvh = new MeshBVH(g, { indirect: true }), ray = new Ray(), seen = new Set(), R = Math.PI / 180
+  // under ground: what one would see there is other rooms' stone; and from the terrace, whatever lies down in a cut. Kept for every half metre
+  const ground = new Map(), lies = (x, z) => { const i = Math.round(x * 2), j = Math.round(z * 2), k = (i + 5000) * 10000 + j + 5000; let g = ground.get(k); if (!g) ground.set(k, (g = [Math.min(...[[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].map(([a, b]) => P.mountainY(i / 2 + a, j / 2 + b))) - 1, CUTS.some((s) => s.holds(i / 2, j / 2))])); return g }
+  const deep = (x, y, z, high) => { const [g, cut] = lies(x, z); return y < g && (high || !cut) }, vain = new Map()
+  for (const [x, y, z, fine_, from, to, low, high] of eyes) for (let up = low; up < high; up += fine_) for (let way = from; way < to; way += fine_ / Math.cos(up * R)) {
+    ray.origin.set(x, y, z); ray.direction.set(Math.sin(way * R) * Math.cos(up * R), Math.sin(up * R), Math.cos(way * R) * Math.cos(up * R)); const h = bvh.raycastFirst(ray, DoubleSide, 0, 110); if (!h || h.face.normal.dot(ray.direction) <= 0 || seen.has(h.faceIndex) || (vain.get(h.faceIndex) ?? 0) > 12) continue
+    let free = true; for (let r = 1; r < h.distance - 4 && free; r += 1) free = !deep(x + ray.direction.x * r, y + ray.direction.y * r, z + ray.direction.z * r, y > 30); if (free) seen.add(h.faceIndex); else vain.set(h.faceIndex, (vain.get(h.faceIndex) ?? 0) + 1)
+  }
+  // and those that share an edge with them, for between two looks lies a hand's breadth
+  const at_ = new Map(), id = (v) => { const k = at(v).map((q) => Math.round(q * 500)).join(); let i = at_.get(k); if (i === undefined) at_.set(k, (i = at_.size)); return i }, ids = Array.from({ length: c.verts }, (_, v) => id(v)), edge = (t, k) => { const a = ids[c.i[t * 3 + k]], b = ids[c.i[t * 3 + ((k + 1) % 3)]]; return a < b ? a * 4194304 + b : b * 4194304 + a }, first = seen.size
+  for (let round = 0; round < 2; round++) { const sides = new Set(); for (const t of seen) for (let k = 0; k < 3; k++) sides.add(edge(t, k)); for (let t = 0; t < n; t++) if (!seen.has(t) && [0, 1, 2].some((k) => sides.has(edge(t, k)))) seen.add(t) }
+  // a hair behind, so that a look from the front meets the front: along the face's own way, for at a fold the way of its corners may be another
+  for (const t of seen) { const v = [0, 1, 2].map((k) => c.i[t * 3 + k]), [a, b, d] = v.map(at), f = norm(cross(add(b, a, -1), add(d, a, -1))), w = c.verts; for (const q of v) { const n = [c.n[q * 3], c.n[q * 3 + 1], c.n[q * 3 + 2]], m = n[0] * f[0] + n[1] * f[1] + n[2] * f[2] > 0.3 ? n : f; c.p.push(...at(q).map((p, k) => p - 0.002 * f[k])); c.n.push(-m[0], -m[1], -m[2]); c.m.push(land) } c.i.push(w, w + 2, w + 1) }
+  if (globalThis.TRACE_STONE) console.log('backs seen from the way in and the terrace', first, 'with neighbours', seen.size, 'of', n)
 }
 /**
  * The mountain's skin over the rooms, from the plan's own triangles (plain.ts), a metre apart and finer along every opening: raised to the weather's (skin.mjs) and split
@@ -154,4 +192,5 @@ export function mountain(c, triangles, { error = 0.075, climb = 0.45, rounds = 3
     const top = (v) => [pos(v), fold.get(v).o], low = (v) => { const [x, y, z] = pos(v), { o, down } = fold.get(v); return [[x - o[0] * 0.03, y - down, z - o[2] * 0.03], o] }, v = c.verts
     for (const [p, n] of [top(a), top(b), low(b), low(a)]) { c.p.push(...p); c.n.push(...n); c.m.push(land) } c.i.push(v, v + 2, v + 1, v, v + 3, v + 2)
   }
+  backed(c)
 }

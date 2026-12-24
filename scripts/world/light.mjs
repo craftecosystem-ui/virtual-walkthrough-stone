@@ -2,7 +2,7 @@
  * Lights one room after another point by point: public/world/<room>* and their entries in manifest.json. Runs after bake.mjs, which lights every room at the
  * corners of its stone: that light shines in from the other rooms here, so rooms can be made in any order and on different machines.
  *   npx tsx scripts/world/light.mjs hall [star …] [--texel 7] [--rays 384]        needs python (numpy, scipy, pillow) and Khronos' ktx on the path
- *   … --aim 48       looks of its own for every small mouth a point sees: a far window, an eye in a roof (rays.mjs, mouths); 0: none, only to compare
+ *   … --aim 32       looks of its own for every small mouth a point sees: a far window, an eye in a roof (rays.mjs, mouths); 0: none, only to compare
  *   … --rays 0        no light is worked out: the map is filled from the stone's corners, to see in a minute how a room is laid out and what it will weigh
  *   npx tsx scripts/world/light.mjs --weigh [room …]        no light and no files: what every room of the plan will weigh, from its layout
  *   npx tsx scripts/world/light.mjs [room …] --plan 75        which machine bakes what, none for longer than so many minutes (for light.yml)
@@ -24,6 +24,7 @@ import * as THREE from 'three'
 import { MeshBVH, SAH } from 'three-mesh-bvh'
 import { blocks, coarseness, SKIN, skinned } from './kit/blocks.mjs'
 import { quick } from './kit/quick.mjs'
+import { around, split, way } from './kept.mjs'
 import { rind } from './kit/skin.mjs'
 import { fine } from './pillar.mjs'
 import { aim, beneath, BULBS, bvhOf, frame, G, inWindow, jaliAt, mouths, skinOf, through, worth } from './rays.mjs'
@@ -90,7 +91,7 @@ if (!isMainThread) {
   const { ALBEDO } = await import('./geometry.mjs'), { agree, chunksOf, printOf, repeatsOf, standIn, stones } = await import('./stones.mjs'), { charted } = await import('./charts.mjs'), { drawn, MARKS, SLAB, swung } = await import('./pillar.mjs'), px = (m) => Math.max(2, Math.ceil(m / texel) + 1), up4 = (x) => (x + 3) & ~3
   /** How much of the map a piece takes; the smallest, a chip of ornament, need less round them. */
   const room4 = (s) => (s.w <= 2 && s.h <= 2 ? 2 : 4)
-  const cast = await stones(), stone = printOf(cast); if (!argv.includes('--weigh') && !argv.includes('--plan')) { agree(stone, man.stone, 'light'); man.stone = stone }
+  const cast = await stones(), stone = printOf(cast); if (!argv.includes('--weigh') && !argv.includes('--plan')) { agree(stone, man.stone, 'light'); man.stone = stone; man.made = way() }
   const ROOMS = chunksOf(cast).filter((k) => !['terrain', 'land', 'pillars'].includes(k) && !k.endsWith('+')), levels = (id) => [0, ...P.LAYOUT.rooms.filter((r) => r.zone === id && typeof r.y === 'number').map((r) => r.y)]
   // tallest first, each set down where the ground built so far is lowest
   const lay = (spots, w) => { let foot = 0; const where = [], sky = new Int32Array(w / 4); for (const s of [...spots].sort((a, b) => b.h - a.h || b.w - a.w)) { const e = room4(s), a = up4(s.w + e) / 4, b = up4(s.h + e); let bx = 0, by = 1e9; for (let x = 0; x + a <= sky.length; x++) { let y = 0; for (let k = x; k < x + a && y < by; k++) y = Math.max(y, sky[k]); if (y < by) { by = y; bx = x } } sky.fill(by + b, bx, bx + a); foot = Math.max(foot, by + b); where[s.id] = { x: bx * 4 + e / 2, y: by + e / 2, w: s.w, h: s.h } } return { w, h: (foot + 15) & ~15, where } }
@@ -102,10 +103,10 @@ if (!isMainThread) {
     console.log('in all   ' + sum.map(mb).join('')); console.log(`folder ${(sum[0] + sum[1] + sum[2]).toFixed(0)} MB. Over the net the stone is packed once more, to about half: ${(sum[0] + sum[1] + sum[2] * 0.52).toFixed(0)} MB for whoever walks through every room, ${(sum[1] + sum[2] * 0.52).toFixed(0)} on the lightest setting. On the graphics chip the maps take ${((sum[0] / 1.74) * 3 * 1.3125).toFixed(0)} MB, on the lightest ${((sum[0] / 1.74 / 4) * 3 * 1.25).toFixed(0)}`); { await MeshoptEncoder.ready; await MeshoptSimplifier.ready; const c = cast.terrain; console.log(`the mountain's skin: ${c.verts} corners, ${c.i.length / 3} faces`); for (const loose of [false, true]) for (const weight of [0.1, 0.03]) { const r = skinned(c, { weight, loose }); console.log(`  in ${r.cells.length} blocks, creases ${loose ? 'may close' : 'stay'}, facing counts ${weight}: ${coarseness(r, SKIN).join(', ')} faces at ${SKIN.join(', ')} m`) } }; process.exit(0)
   }
   if (argv.includes('--plan')) { // who bakes what: every room alone, the heavy ones in slices, none longer than so many minutes
-    const most = arg('--plan', 75), rooms = asked.length ? asked : ROOMS, points = [], joins = []; let all = 0
-    for (const k of rooms) { const c = charted(cast[k], levels(k)), n = c.map.charts.reduce((n, [a, b]) => n + px(a) * px(b), 0) + repeatsOf(cast, k).reduce((n, r) => n + r.standing.length * px(r.chart.w) * px(r.chart.h), 0), own = (n / 1e6) * (COST[k] ?? 6) * (rays / 192), fixed = 10 + (c.i.length / 3e6) * 6, of = Math.max(arg('--least', 1), Math.ceil(own / Math.max(20, most - fixed)))
-      for (let q = 1; q <= of; q++) points.push({ room: k, slice: of > 1 ? `${q}/${of}` : '' }); if (of > 1) joins.push(k); all += own + fixed * of; console.error(`${k.padEnd(9)} ${(n / 1e6).toFixed(2).padStart(6)} million points, ${own.toFixed(0).padStart(4)} min of looking round, ${of} slice${of > 1 ? 's' : ''} of ${(own / of + fixed).toFixed(0)} min`) }
-    console.error(`${points.length} machines, ${(all / 60).toFixed(1)} hours in all`); console.log(JSON.stringify({ points, joins })); process.exit(0)
+    const most = arg('--plan', 75), rooms = asked.length ? asked : ROOMS, plan = []; let all = 0
+    for (const k of rooms) { const c = charted(cast[k], levels(k)), n = c.map.charts.reduce((n, [a, b]) => n + px(a) * px(b), 0) + repeatsOf(cast, k).reduce((n, r) => n + r.standing.length * px(r.chart.w) * px(r.chart.h), 0), own = (n / 1e6) * (COST[k] ?? 6) * (rays / 192), fixed = 10 + (c.i.length / 3e6) * 6; plan.push({ k, n, own, fixed }) }
+    const { points, joins, parts } = split(plan, { most, jobs: arg('--jobs', 0), least: arg('--least', 1) }); for (const { k, n, own, fixed, of } of parts) { all += own + fixed * of; console.error(`${k.padEnd(9)} ${(n / 1e6).toFixed(2).padStart(6)} million points, ${own.toFixed(0).padStart(4)} min of looking round, ${of} slice${of > 1 ? 's' : ''} of ${(own / of + fixed).toFixed(0)} min`) }
+    console.error(`${points.length} machines, ${(all / 60).toFixed(1)} hours in all`); console.log(JSON.stringify({ points, joins, plan: plan.map(({ k, own, fixed }) => ({ k, own: +own.toFixed(2), fixed: +fixed.toFixed(2) })) })); process.exit(0)
   }
   for (const k of asked) if (!ROOMS.includes(k)) throw new Error(`the plan has no ${k}`)
   if (!asked.length) throw new Error('which room?')
@@ -150,12 +151,12 @@ if (!isMainThread) {
   let used = 0; for (let v = 0; v < n; v++) if (CT[v] >= 0) used++; said(`map ${w} x ${h}, ${(used / 1e6).toFixed(2)} million points, ${((used / n) * 100).toFixed(0)} % in use`); if (twice) console.log(`      ${twice} points stand for two places at once: a piece folds over itself (charts.mjs)`)
   /* ------------------------------------------------ light */
   const skin = { p: sab(cast.terrain.p.length * 4), i: sab(cast.terrain.i.length * 4) }; new Float32Array(skin.p).set(cast.terrain.p); new Uint32Array(skin.i).set(cast.terrain.i)
-  const D = sab(nf * 12), H = sab(own * FS * 4), HW = sab(own * FM * FA * 4), B = sab(nf * CH * 4), out = sab(n * OUTS * 4), tmp = sab(n * OUTS * 4), crew = [...Array(os.availableParallelism())].map(() => new Worker(new URL(import.meta.url), { workerData: { skin, pos, fn, fc, D, H, HW, B, at, chart, near, out, tmp, tree, own, w, rays, room, aim: arg('--aim', 48) } }))
+  const D = sab(nf * 12), H = sab(own * FS * 4), HW = sab(own * FM * FA * 4), B = sab(nf * CH * 4), out = sab(n * OUTS * 4), tmp = sab(n * OUTS * 4), crew = [...Array(os.availableParallelism())].map(() => new Worker(new URL(import.meta.url), { workerData: { skin, pos, fn, fc, D, H, HW, B, at, chart, near, out, tmp, tree, own, w, rays, room, aim: arg('--aim', 32) } }))
   await Promise.all(crew.map((c) => new Promise((ok, no) => { c.once('message', ok); c.once('error', no) })))
   if (!rays) { crew.forEach((c) => c.postMessage({})); await corners() } else {
   const STRIP = 4096, all = (job, count, step, pass, mine) => { let next = 0; const on = () => { if (mine) while (next < count && Math.floor(next / step) % mine[1] !== mine[0] - 1) next += step }; return Promise.all(crew.map((c) => new Promise((ok, no) => { const give = () => { on(); if (next >= count) { c.off('message', give); return ok() } const a = next; next = Math.min(count, a + step); c.postMessage({ job, a, b: next, pass }) }; c.on('message', give); c.once('error', no); give() }))) }
   /** The points one slice has worked out, one after another as they lie on the map; `mark` says for which stone, laid out how. */
-  const mark = createHash('sha1').update(new Uint8Array(at)).update(`${w} ${h} ${rays} ${texel} ${arg('--aim', 48)}`).digest('hex'), points = function* ([k, of]) { for (let a = (k - 1) * STRIP; a < n; a += of * STRIP) for (let v = a; v < Math.min(n, a + STRIP); v++) if (CT[v] >= 0) yield v }, FO = new Float32Array(out)
+  const mark = createHash('sha1').update(new Uint8Array(at)).update(`${w} ${h} ${rays} ${texel} ${arg('--aim', 32)}`).digest('hex'), points = function* ([k, of]) { for (let a = (k - 1) * STRIP; a < n; a += of * STRIP) for (let v = a; v < Math.min(n, a + STRIP); v++) if (CT[v] >= 0) yield v }, FO = new Float32Array(out)
   if (join) { const files = fs.readdirSync(join, { recursive: true }).map(String).filter((f) => /\.bin$/.test(f) && path.basename(f).startsWith(`slice-${room}-`)), had = new Set(); for (const f of files) { const b = fs.readFileSync(path.join(join, f)), len = b.readUInt32LE(0), { slice: of, mark: m } = JSON.parse(b.toString('utf8', 4, 4 + len)); if (m !== mark) throw new Error(`${f} was made for other stone`); if (of[1] !== files.length) throw new Error(`${files.length} slices of ${of[1]} are there`); had.add(of[0]); const d = new Float32Array(b.buffer.slice(b.byteOffset + 4 + len, b.byteOffset + b.length)); let i = 0; for (const v of points(of)) { NR[v] = d[i++]; for (let c = 0; c < OUTS; c++) FO[v * OUTS + c] = d[i++] } if (i !== d.length) throw new Error(`${f} is not whole`) }
     if (!files.length || had.size !== files.length) throw new Error(`the slices of ${room} are not all there`); said(`${files.length} slices put together`) } else {
   await all('faces', nf, 4000); said('faces have looked round')
@@ -250,7 +251,7 @@ if (!isMainThread) {
 /** Every folder holds the manifest of one machine and the rooms it made. */
 function gather(dirs, agree) {
   const OUT = path.resolve(import.meta.dirname, '../../public/world'), MAN = path.join(OUT, 'manifest.json'), man = JSON.parse(fs.readFileSync(MAN, 'utf8')); man.rooms = {}
-  for (const d of dirs) { const m = JSON.parse(fs.readFileSync(path.join(d, 'manifest.json'), 'utf8')); if (m.stone) { agree(m.stone, man.stone, path.basename(d)); man.stone = m.stone } else console.log(`${path.basename(d)}: no fingerprint of its stone`)
+  for (const d of dirs) { const m = JSON.parse(fs.readFileSync(path.join(d, 'manifest.json'), 'utf8')); if (m.stone) { const room = path.basename(d).replace(/^part-/, ''), of = (s) => s && P.SEES[room] ? Object.fromEntries(Object.entries(s).filter(([k]) => k === 'terrain' || around(room).has(k))) : s; agree(of(m.stone), of(man.stone), path.basename(d)); man.stone ??= m.stone } /* a room may have been lit before others far from it were cut anew: kept.mjs */ else console.log(`${path.basename(d)}: no fingerprint of its stone`)
     for (const [room, r] of Object.entries(m.rooms ?? {})) {
     const names = r.files.map((f) => f.file); if (!names.every((f) => fs.existsSync(path.join(d, f)))) continue // made elsewhere
     man.rooms[room] = r; for (const k of [room, room === 'hall' ? 'pillars' : room + '+']) if (m.chunks[k] && r.files.some((f) => f.file === m.chunks[k].file)) man.chunks[k] = m.chunks[k]
