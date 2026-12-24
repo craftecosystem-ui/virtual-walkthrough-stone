@@ -13,11 +13,11 @@ export class Quest {
   way: Route | null | undefined = undefined
   private s: Generator<Spot[] | void, Route | null> | null = null
   constructor(readonly from: Spot, readonly to: Spot, private r: Router, private far: boolean) {}
-  /** Called once a frame, with the milliseconds it may take if the search is done here. */
+  /** Called once a frame, with the milliseconds it may take here. Until the first stretch is certain both look for it, and one sets off on whichever comes first: a helper that has only just started is the slower one. */
   look(ms: number): void {
-    if (this.way !== undefined || (this.far && this.r.there)) return
+    const far = this.far && this.r.there; if (this.way !== undefined || (far && this.head.length)) return
     this.s ??= this.r.near.search(this.from, this.to)
-    for (const t0 = performance.now(); ; ) { const r = this.s.next(); if (r.done) { this.way = r.value; return } if (r.value) this.head = r.value; if (performance.now() - t0 > ms) return }
+    for (const t0 = performance.now(); ; ) { const r = this.s.next(); if (r.done) { this.way = r.value; return } if (r.value) { if (r.value.length > this.head.length) this.head = r.value; if (far) return } if (performance.now() - t0 > ms) return }
   }
 }
 /** Metres one goes before the floor further on is learned. */
@@ -41,7 +41,7 @@ export class Router {
       w.onmessage = ({ data: m }: MessageEvent<Said>) => {
         if (m.k === 'up') { clearTimeout(this.late); return this.say({ k: 'open', url: new URL(url, location.href).href }) }
         if (m.k === 'ready') { this.there = true; return } if (m.k === 'lost') return this.stop(m.why)
-        const q = this.quests.get(m.id); if (!q) return; if (m.k === 'head') q.head = m.head; else { q.way = m.way; this.quests.delete(m.id) }
+        const q = this.quests.get(m.id); if (!q) return; if (m.k === 'head') { if (m.head.length > q.head.length) q.head = m.head } else { q.way = m.way; this.quests.delete(m.id) }
       }
       this.late = setTimeout(() => this.stop('nothing was heard of it'), 30000)
     } catch (e) { this.stop(String(e)) }

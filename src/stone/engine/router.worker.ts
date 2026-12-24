@@ -11,18 +11,20 @@ export type Said = { k: 'up' } | { k: 'ready' } | { k: 'lost'; why: string } | {
 /** Milliseconds between two looks at the post, and the rest after each while only learning: a good third of a thread, no more. */
 const SPELL = 8, REST = 12
 const me = self as unknown as { postMessage(m: Said): void; onmessage: ((e: MessageEvent<Asked>) => void) | null }
-let way: Way | null = null, posts: Post[] = [], learn: Generator<void, void> | null = null, going = false
+let way: Way | null = null, posts: Post[] = [], learn: Generator<void, void> | null = null, going = false, resting: ReturnType<typeof setTimeout> | undefined
 const jobs: { id: number; run: () => Generator<Spot[] | void, Route | null>; s?: Generator<Spot[] | void, Route | null> }[] = []
 
 function spell() {
-  going = false; if (!way) return; const job = jobs.at(-1), t0 = performance.now() // who asked last waits now
+  going = false; resting = undefined; if (!way) return; const job = jobs.at(-1), t0 = performance.now() // who asked last waits now
   if (job) {
     job.s ??= job.run()
     while (performance.now() - t0 < SPELL) { const r = job.s.next(); if (r.done) { jobs.splice(jobs.indexOf(job), 1); me.postMessage({ k: 'way', id: job.id, way: r.value }); break } if (r.value) me.postMessage({ k: 'head', id: job.id, head: r.value }) }
   } else if (learn) { while (performance.now() - t0 < SPELL) if (learn.next().done) { learn = null; break } }
   on(job ? 0 : REST)
 }
-function on(ms = 0) { if (going || !way || (!jobs.length && !learn)) return; going = true; setTimeout(spell, ms) }
+// a timer without a delay still waits 4 ms once it follows itself, a third of the helper's time; a message to oneself does not
+const again = new MessageChannel(); again.port1.onmessage = () => { if (going) spell() }
+function on(ms = 0) { if (!way || (!jobs.length && !learn) || (going && !resting)) return; if (going && !jobs.length) return; clearTimeout(resting); resting = undefined; going = true; if (ms) resting = setTimeout(spell, ms); else again.port2.postMessage(0) }
 
 me.onmessage = async ({ data: m }) => {
   if (m.k === 'open') { try { const r = await fetch(m.url); if (!r.ok) throw new Error(String(r.status)); const c = await openCollider(await r.arrayBuffer()); c.posts = posts; way = new Way(c); me.postMessage({ k: 'ready' }) } catch (e) { me.postMessage({ k: 'lost', why: String(e) }) } }
