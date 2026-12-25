@@ -34,7 +34,8 @@ import { raysIn, shone } from './rays'
 import { borrowed, extra } from './behind'
 import { Carved, type Lit } from './carved'
 import { face, MOON, moon } from './moon'
-import { Alight, bowlAt, DIM, DUSK, FACING, type Lit as Needy, placed as onFloor } from './alight'
+import { ROW } from '../world/wayin'
+import { noFlame, Alight, bowlAt, otherAt, DIM, DUSK, FACING, type Lit as Needy, placed as onFloor } from './alight'
 import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, type Traceable } from './photo'
 import { openCollider } from '../world/collide'
 import { Body } from '../world/body'
@@ -208,7 +209,7 @@ export class Engine {
     this.gl.info.autoReset = false
     this.scene.matrixWorldAutoUpdate = true
     this.u = {
-      uW: { value: new V(1, 0, 0) }, uOnRock: { value: 0 }, uSunCol: { value: new V() }, uGoldCol: { value: new V() }, uSky: { value: new V() }, uLampCol: { value: FLAME.clone() }, uTime: { value: 0 }, uSkyK: { value: new V(1, 0.75, 0.012) }, uSkyT: { value: null }, uHaze: { value: 0.0001 },
+      uW: { value: new V(1, 0, 0) }, uOnRock: { value: 0 }, uSunCol: { value: new V() }, uGoldCol: { value: new V() }, uSky: { value: new V() }, uLampCol: { value: FLAME.clone() }, /** what the lamps of the way in through the Cleft give to what stands there */ uWay: { value: 0 }, uTime: { value: 0 }, uSkyK: { value: new V(1, 0.75, 0.012) }, uSkyT: { value: null }, uHaze: { value: 0.0001 },
       uShD: { value: new THREE.Matrix4() }, uShG: { value: new THREE.Matrix4() }, uMapD: { value: null }, uMapG: { value: null }, uRock: { value: null }, uRockN: { value: null }, uPanel: { value: null }, ...waterUniforms(), ...rainUniforms(),
     }
     LITE = tier !== 'high'
@@ -404,7 +405,7 @@ export class Engine {
     const c = CUBES[zone as P.ZoneId]
     const u: U = { ...this.u, uLo: { value: new V(...lo) }, uExt: { value: ext }, uCube: { value: this.black }, uCubeOn: { value: 0 }, uCubeP: { value: new V(...(c?.at ?? [0, 0, 0])) }, uBoxLo: { value: new V(...(c?.lo ?? [-1, -1, -1])) }, uBoxHi: { value: new V(...(c?.hi ?? [1, 1, 1])) } }
     if (TRIM[zone as P.ZoneId]) for (const n of ['uGoldCol', 'uSky', 'uLampCol']) u[n] = { value: (this.u[n].value as THREE.Vector3).clone() }
-    u.uGlow = { value: new THREE.Vector4(0, 0, 0, 0) } /* told: three's own begins with a strength of 1, and stood as a flame at the world's middle, in the Sanctum */; if (DUSK[zone as P.ZoneId]) { u.uLampCol = { value: (this.u.uLampCol.value as THREE.Vector3).clone() }; u.uTorch = { value: new THREE.Vector4() } }
+    u.uGlow = { value: noFlame() }; u.uRow = { value: Array.from({ length: ROW }, noFlame) }; if (DUSK[zone as P.ZoneId]) { u.uLampCol = { value: (this.u.uLampCol.value as THREE.Vector3).clone() }; u.uTorch = { value: noFlame() } }
     this.stoneU.set(zone, u)
     return u
   }
@@ -766,6 +767,7 @@ export class Engine {
 
   /** Beside a work shown larger than life stands a copy at its true size. */
   private settleCopy(q: Placed) {
+    if (DIM[q.piece.id]) this.kindled = false // its bowls keep clear of the copy
     q.copy?.removeFromParent(); q.copy = null; const { piece: p, slot: s } = q, c = q.far && q.size ? copyOf(p, s, q.radius, q.foot, q.size) : null; if (!c) return
     const o = new THREE.Group(), th = Math.PI - (s.yaw * Math.PI) / 180, m = q.far!.clone(); m.visible = true; o.add(m); o.name = 'copy'; o.visible = q.root.visible
     o.position.set(s.x + c.x * Math.cos(th) + c.z * Math.sin(th), s.y, s.z - c.x * Math.sin(th) + c.z * Math.cos(th)); o.rotation.y = q.root.rotation.y; o.scale.setScalar(p.real! / q.size!.h); this.scene.add(o); o.updateMatrixWorld(true); q.copy = o
@@ -786,17 +788,20 @@ export class Engine {
   private brightenWorks() {
     this.kindled = true; this.lit.clear(); const all = [...this.placed.values()].filter((q) => DIM[q.piece.id])
     for (const zone of new Set([...all.map((q) => q.slot.zone), ...(Object.keys(DUSK) as P.ZoneId[]).filter((z) => DUSK[z]!.stands.length)])) { let a = this.alight.get(zone); if (!a) this.alight.set(zone, (a = new Alight(this.scene, this.u, raw))); a.set(all.filter((q) => q.slot.zone === zone).map((q) => {
-      const s = q.slot, { along, across } = standOf(s, q.radius, q.foot ?? null), foot = q.foot ?? ([0, 0, q.radius, q.radius] as Needy['foot']), l: Needy = { x: s.x, z: s.z, y: s.y, floor: P.groundY(s.x, s.z, s.y), yaw: Math.PI - (s.yaw * Math.PI) / 180, along, across, foot, bed: !!bedOf(s.id), brass: s.zone === 'marble', dim: DIM[q.piece.id]!, face: FACING[q.piece.id]?.at }
-      const b = bowlAt(l), [x, z] = onFloor(l, l.dim > 1 ? -b.x : b.x, b.z); this.lit.set(q.piece.id, new V(x, (b.low ? l.floor : l.y) + 0.16, z)); return l // where there are more, the key light is the standing lamp's
-    }), DUSK[zone]?.stands, DUSK[zone]?.always) }
+      const s = q.slot, { along, across } = standOf(s, q.radius, q.foot ?? null), foot = q.foot ?? ([0, 0, q.radius, q.radius] as Needy['foot']), l: Needy = { x: s.x, z: s.z, y: s.y, floor: P.groundY(s.x, s.z, s.y), yaw: Math.PI - (s.yaw * Math.PI) / 180, along, across, foot, bed: !!bedOf(s.id), brass: s.zone === 'marble', dim: DIM[q.piece.id]!, face: FACING[q.piece.id]?.at, copy: q.size ? copyOf(q.piece, s, q.radius, q.foot, q.size) : null }
+      const b = bowlAt(l), o = l.dim > 1 ? otherAt(l) : b, [x, z] = onFloor(l, o.x, o.z); this.lit.set(q.piece.id, new V(x, (b.low ? l.floor : l.y) + 0.16, z)); return l // where there are more, the key light is the standing lamp's
+    }), DUSK[zone]?.stands.map(([x, z]): [number, number, number] => [x, z, zone === 'cleft' ? P.groundY(x, z, 6) : 0]), DUSK[zone]?.always, DUSK[zone]?.row?.slice(0, -DUSK[zone]!.stands.length).map(([x, y, z]): [number, number, number] => [x, y, z])) }
   }
   /** By night, and where the day never comes in always, the rooms that stay too dark have more of their lamps' light. The visitor's own lamp goes before it. */
   private dusk(dark: number, sees: P.ZoneId[]) {
     if (!this.kindled) this.brightenWorks()
-    for (const [z, a] of this.alight) a.group.visible = sees.includes(z) && (dark > 0.01 || !!DUSK[z]?.always)
+    const e = this.camera.position, by = this.sight?.knows(e.x, e.y, e.z) ? this.sight.around(e.x, e.z, 8, true, e.y - P.EYE) : undefined // what the table says shows from about here, from this floor and not from the Rim over it; what lies outside the picture is left out by its own bounds
+    for (const [z, a] of this.alight) a.group.visible = (by ? by.has(z) : sees.includes(z)) && (dark > 0.01 || !!DUSK[z]?.always)
     const lamp = this.u.uLampCol.value as THREE.Vector3, own = this.u.uTorch.value as THREE.Vector4, time = this.u.uTime.value as number
     for (const z of Object.keys(DUSK) as P.ZoneId[]) { const u = this.stoneU.get(z), d = DUSK[z]!; if (!u) continue; const k = d.always ? 1 : dark, t = u.uTorch.value as THREE.Vector4; const c = u.uLampCol.value as THREE.Vector3; if (!TRIM[z]) c.copy(lamp); c.multiplyScalar(1 + (d.more - 1) * k); /* a room of TRIM has just been given its own */ if (own.w > 0 || !d.strong) t.copy(own); else t.set(...d.from, d.strong * k * (lamp.x / FLAME.x) * (0.97 + 0.03 * Math.sin(time * 6.1)))
-      if (d.second) (u.uGlow.value as THREE.Vector4).set(...d.second.from, d.second.strong * k * (lamp.x / FLAME.x) * (0.97 + 0.03 * Math.sin(time * 5.3 + 2))) }
+      if (d.second) (u.uGlow.value as THREE.Vector4).set(...d.second.from, d.second.strong * k * (lamp.x / FLAME.x) * (0.97 + 0.03 * Math.sin(time * 5.3 + 2)))
+      if (d.row) this.u.uWay.value = 0.0025 * k * (lamp.x / FLAME.x)
+      const row = u.uRow.value as THREE.Vector4[]; d.row?.forEach(([x, y, w, q], i) => row[i]!.set(x, y + (i < d.row!.length - d.stands.length ? 0.32 : 1.6), w, q * k * (lamp.x / FLAME.x) * (0.97 + 0.03 * Math.sin(time * (5.1 + 0.37 * i) + i * 1.7)))) }
   }
   /** Plinths: one carved template, fitted under each piece and lit by the probe of the spot where it stands. One draw for all of them. */
   private buildStands() {
