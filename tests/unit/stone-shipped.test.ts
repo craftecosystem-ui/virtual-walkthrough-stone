@@ -13,6 +13,10 @@ import { placesOf } from '../../src/stone/world/twins'
 import { arrival, beforeStation, beforeWork, type Pose } from '../../src/stone/world/before'
 import { Body, REST } from '../../src/stone/world/body'
 import { openCollider } from '../../src/stone/world/collide'
+import { filmAt } from '../../src/stone/content/film'
+import { KEYS } from '../../src/stone/engine/film'
+import { FRAMES, standFor } from '../../src/stone/world/frames'
+import { MOMENTS } from '../../src/stone/world/moments'
 import * as P from '../../src/stone/world/plan'
 import { CARVED } from './stone'
 import rays from '../../src/stone/engine/rays.json'
@@ -48,6 +52,17 @@ test('a floor holds the visitor at every start, before every work and at every p
   for (const [what, pose] of at) { if (!pose) { bad.push(`${what}: nowhere to stand`); continue }
     const b = new Body(c); b.place(pose[0], pose[4], pose[1]); for (let t = 0; t < 60; t++) b.step(1 / 30, { ...REST })
     if (b.fell || b.lost || Math.abs(b.p.y - pose[4]) > 0.6) bad.push(`${what}: ${b.p.y.toFixed(1)} instead of ${pose[4].toFixed(1)}`) }
+  assert.deepEqual(bad, [])
+})
+test('every place that a moment, a framed view, the way out of the film or a check in Chrome sets one down on has a floor', { skip }, async () => {
+  const pieces = bundledContent().pieces, obs = standing(pieces), c = await openCollider(bytes('touch.bin')); c.posts = [...obs]
+  const at: [string, Pose | null, P.ZoneId?][] = [...MOMENTS.filter((m) => m.at).map((m): [string, Pose | null] => [`moment ${m.id}`, m.at as Pose]), ...FRAMES.map((f): [string, Pose | null] => [`view ${f.id}`, standFor(f, pieces, obs)])], end = KEYS[KEYS.length - 1].t
+  for (let t = 0; t <= end; t += 0.5) { const [x, h, z] = filmAt(KEYS, t).p, y = P.groundY(x, z, h - P.EYE); if (h <= 14 && P.walkable(x, z, y)) at.push([`the film left at ${t} s`, [x, z, 0, 0, y], P.zoneAt(x, z, y)]) }
+  for (const f of ['play', 'trace', 'sky', 'engines']) for (const m of fs.readFileSync(`scripts/look/${f}.mjs`, 'utf8').matchAll(/(?:\bgo|teleport)\((-?[\d.]+), (-?[\d.]+)/g)) at.push([`${f}.mjs ${m[0]}`, [+m[1], +m[2], 0, 0, P.MUSEUM.meant.groundY(+m[1], +m[2])]])
+  assert.ok(at.length > 300, String(at.length)); const bad: string[] = []
+  for (const [what, pose, room] of at) { const b = new Body(c); if (pose) b.place(pose[0], pose[4], pose[1])
+    if (room && b.nowhere) { const to = arrival(room); b.place(to[0], to[4], to[1]) } // as the visitor does (at 288.5 s the film flies through a pier of the Descent)
+    if (!pose || b.nowhere) bad.push(`${what}: ${pose?.join() ?? 'nowhere to stand'}`) }
   assert.deepEqual(bad, [])
 })
 test('the charts of where rain comes to the stone, where they are shipped, are of this stone and of every room into which rain comes', { skip }, async () => {

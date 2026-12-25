@@ -11,7 +11,7 @@ fs.mkdirSync(out, { recursive: true }); const say = (ok, what, more = '') => { c
 const b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, protocolTimeout: 600000, args: ['--enable-gpu', '--ignore-gpu-blocklist'], defaultViewport: { width: 1536, height: 864, deviceScaleFactor: 1.25 } }), p = await b.newPage()
 try {
   await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]); await p.goto(`${base}/gallery?autostart&noarrival&nolive&noanalytics&lang=en&hour=day&quality=${tier}`)
-  await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 150000 }); await new Promise((r) => setTimeout(r, 3000))
+  await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 150000 }); await new Promise((r) => setTimeout(r, 3000)); const open = () => p.waitForFunction(() => { const e = window.__museum.engine; return e.post.shut === 1 && !e.busy && !e.late.size && [...e.lits.values()].every((l) => l.ready) }, { timeout: 180000, polling: 200 }) // every room stands
   await p.evaluate(() => {
     const e = window.__museum.engine, g = e.gl.getContext(), was = e.frame.bind(e), px = new Uint8Array(4); window.log = []
     const lum = () => { g.bindFramebuffer(g.FRAMEBUFFER, null); let s = 0; for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { g.readPixels(((i + 0.5) / 6) * g.drawingBufferWidth, ((j + 0.5) / 4) * g.drawingBufferHeight, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); s += (px[0] + px[1] + px[2]) / 3 } return +(s / 24).toFixed(1) }
@@ -21,9 +21,9 @@ try {
   })
   const take = () => p.evaluate(() => { const a = window.log; window.log = []; return a }), dips = (a) => a.filter((q, i) => i > 2 && i < a.length - 3 && q.fade > 0.99 && a[i - 1].fade > 0.99 && q.l < 0.55 * Math.min(a[i - 1].l, Math.max(a[i + 1].l, a[i + 2].l)))
   // 1. the tower, looked at while the picture finds its size
-  await p.evaluate(() => { window.__museum.teleport(9, 33, -22, 12); window.log = [] }); await new Promise((r) => setTimeout(r, 25000)); let a = await take(); fs.writeFileSync(path.join(out, 'tower.json'), JSON.stringify(a))
+  await p.evaluate(() => { window.__museum.teleport(9, 30, -22, 12); window.log = [] }); const asked = Date.now(); await p.waitForFunction(() => window.__museum.engine.post.shut === 1, { timeout: 90000, polling: 50 }); console.log('      a jump 3 s after entering opens on the Court after', ((Date.now() - asked) / 1000).toFixed(1), 's'); await open(); await take(); await new Promise((r) => setTimeout(r, 25000)); let a = await take(); fs.writeFileSync(path.join(out, 'tower.json'), JSON.stringify(a))
   const gaps = a.map((q) => q.gap).sort((x, y) => x - y); console.log('      tower:', a.length, 'frames; gap middle', gaps[gaps.length >> 1], 'ms, worst tenth', gaps[Math.floor(gaps.length * 0.9)], 'ms; cpu middle', a.map((q) => q.cpu).sort((x, y) => x - y)[a.length >> 1], 'ms; sizes', [...new Set(a.map((q) => q.now))].join(' '))
-  let d = dips(a); say(!d.length, 'the picture never blinks before the tower', d.slice(0, 6).map((q) => JSON.stringify(q)).join('\n        ')); await p.screenshot({ path: path.join(out, 'tower.jpg'), type: 'jpeg', quality: 92 })
+  let d = dips(a); say(a.some((q) => q.l > 30), 'the tower stands in the light', String(a.at(-1)?.l)); say(!d.length, 'the picture never blinks before the tower', d.slice(0, 6).map((q) => JSON.stringify(q)).join('\n        ')); await p.screenshot({ path: path.join(out, 'tower.jpg'), type: 'jpeg', quality: 92 })
   // 2. the same view as a weak laptop shows it, and at full size
   for (const k of [0.8, 1]) { await p.evaluate((k) => { const e = window.__museum.engine; e.fixedScale = true; e.scale = k; e.resize() }, k); await new Promise((r) => setTimeout(r, 1500)); await p.screenshot({ path: path.join(out, `tower-${tier}-${k}.jpg`), type: 'jpeg', quality: 92 }) }
   // how much of a still picture changes by itself from one frame to the next, and as the head turns by a hair

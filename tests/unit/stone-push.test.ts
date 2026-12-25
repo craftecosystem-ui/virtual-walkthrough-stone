@@ -67,3 +67,8 @@ test('nobody walks into a boulder, whoever stands half in it is pushed out, and 
   for (let k = 0; k < 90; k++) b.step(1 / 30, { ...REST, x: -1, run: true }); assert.ok(b.p.x > 0.83, `${b.p.x}`)
   b.p.set(0.1, 0, 0.1); for (let k = 0; k < 360; k++) b.step(1 / 30, { ...REST, x: 1 }); assert.ok(b.p.x > 0.83, `${b.p.x}`)
 })
+
+test('a place without a floor is none to come back to: one is told so, and stands on the last firm floor again', () => {
+  const c = ring(false), b = new Body(c); b.place(0, 0, -50); assert.ok(b.onFloor && !b.nowhere); const [x, z] = at(WALL + 3, 0.4)
+  b.place(x, 0, z); assert.ok(b.nowhere); b.recover(); assert.ok(b.onFloor && !b.nowhere); assert.ok(Math.hypot(b.p.x, b.p.z + 50) < 0.01)
+})
