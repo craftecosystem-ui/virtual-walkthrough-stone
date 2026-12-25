@@ -50,8 +50,8 @@ import { Applying, Threshold, Trouble } from './Threshold'
 
 /** Said over the dark when a room is met before it is here; and, in the full picture, while one that was asked for is on its way. */
 function Bringing() {
-  const on = useStone((s) => s.bringing), c = useStone((s) => s.coming), { t, room, figures } = useT()
-  if (!c) return <p className="st-bringing" role="status">{on && <span>{t('room.coming')}</span>}</p>
+  const on = useStone((s) => s.bringing), k = useStone((s) => s.brought), at = useStone((s) => s.zone), c = useStone((s) => s.coming), { t, room, figures } = useT()
+  if (!c) return <div className="st-bringing" role="status">{on && (k > 0 ? <div className="st-coming ui-panel"><p><b>{room(at).name}</b><span>{t('room.coming')}</span></p><span className="st-coming__k" aria-hidden="true">{figures(`${Math.round(k * 100)}%`)}</span><i aria-hidden="true" style={{ transform: `scaleX(${k})` }} /></div> : <span>{t('room.coming')}</span>)}</div>
   return (
     <div className="st-coming ui-panel ui-interactive" data-silent={c.silent || undefined}>
       <p role="status"><b>{room(c.zone).name}</b><span>{t(c.silent ? 'live.lost' : 'room.coming')}</span></p>

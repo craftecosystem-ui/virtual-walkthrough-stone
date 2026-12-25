@@ -258,13 +258,13 @@ export class Engine {
   }
   /** Seconds until the doors open, by what is known now: the first rooms' files, what is done with them, and the wait for the rooms beyond. */
   private toCome(had: number, elsewhere: boolean) {
-    const speed = line.speed || 2, wait = elsewhere ? 0 : this.doors ? Math.max(0, (this.doors - performance.now()) / 1000) : held(this.beyond || FIRST.beyond, speed, FIRST[this.tier])
+    const speed = line.speed || 2, wait = elsewhere ? 0 : this.doors ? Math.max(0, (this.doors - performance.now()) / 1000) : held(this.beyond, speed)
     return (this.standing ? 0 : Math.max(0.02 * FIRST[this.tier], FIRST[this.tier] - had) / speed + 1) + wait + 0.5
   }
   private standing = false
   /** When the doors open for whoever waits at them; 0 until that is known. */
   private doors = 0
-  private beyond = 0
+  private beyond = 1e3
   private async opening(pieces: Piece[], elsewhere: boolean) {
     this.helper = new Helper() // before all that is large, or its file would wait in line behind it
     const man = (this.man = await json<Manifest>('/world/manifest.json', this.asking))
@@ -1129,11 +1129,14 @@ export class Engine {
   /** What a room's file weighs on the line, in millions of bytes; a far work, which the list does not name, as the middling one does. */
   private weighs(u: string) { const f = u.slice(7), z = this.sizes ??= new Map(Object.values(this.man.rooms ?? {}).flatMap((r) => r.files.map((q) => [q.file, (q.bytes / 1e6) * (q.file.endsWith('.glb') ? 0.45 : 1)] as const))); return z.get(f) ?? 0.13 }
   private sizes?: Map<string, number>
-  /** What is still to come of the rooms that show from the Court. */
-  private owed() { return shown(this.sight, COURT, ONWARD, P.SEES).flatMap((z) => [stands(z), works(z)].flatMap((s) => this.rooms.owing(s))) }
+  /** The bar of a room that is waited for in the dark. */
+  private wait = new Bar()
+  /** What is still to come of the rooms that show from the Court, or of those that show from a room one stands in. */
+  private owed(at?: P.ZoneId) { return (at ? this.needed(at) : shown(this.sight, COURT, ONWARD, P.SEES)).flatMap((z) => [stands(z), works(z)].flatMap((s) => this.rooms.owing(s))) }
   /** On a slow line the doors wait a little until the rooms beyond the Court can keep ahead of whoever runs there at once. */
   private async abreast() {
-    this.doors = performance.now() + held(this.owed().reduce((n, u) => n + this.weighs(u), 0), line.speed, line.had) * 1000
+    this.doors = performance.now() + held(this.owed().reduce((n, u) => n + this.weighs(u), 0), line.speed) * 1000
+    performance.mark('stone:the wait', { detail: { speed: line.speed, had: line.had, seconds: (this.doors - performance.now()) / 1000 } })
     while (!this.dead && performance.now() < this.doors && this.owed().length) await new Promise((k) => setTimeout(k, 100))
     this.doors = performance.now()
   }
@@ -1700,7 +1703,7 @@ export class Engine {
     this.clock.update(); const real = this.clock.getDelta(), t0 = performance.now(), s = get()
     // on a very slow line somebody may come to a room before its stone: until it stands the picture is dark and time waits
     const at = this.flight || s.zone, lack = this.stocked && step === undefined && [this.lacking(at), this.bare(at)].includes(true), dt = step ?? (lack ? 0 : Math.min(0.05, real))
-    if (lack) { this.post.shut = 0; this.dark ||= t0; if (t0 - this.dark > 600 && !s.bringing) set({ bringing: true }) } else { if (this.dark) { this.dark = 0; if (s.bringing) set({ bringing: false }) } this.post.shut = step === undefined ? Math.min(1, this.post.shut + Math.min(0.25, real) * 3) : 1 }
+    if (lack) { this.post.shut = 0; if (!this.dark) { this.dark = t0; this.wait = new Bar() } const k = this.wait.step((t0 - this.dark) / 1000, this.owed(at).reduce((n, u) => n + this.weighs(u), 0) / (line.speed || 2) + 0.4); if (t0 - this.dark > 600 && (!s.bringing || k - s.brought > 0.01)) set({ bringing: true, brought: k }) } else { if (this.dark) { this.dark = 0; if (s.bringing) set({ bringing: false, brought: 0 }) } this.post.shut = step === undefined ? Math.min(1, this.post.shut + Math.min(0.25, real) * 3) : 1 }
     settle(step === undefined && this.post.fade > 0 && !lack ? dt : Infinity)
     this.gl.info.reset(); this.u.uTime.value = (this.u.uTime.value as number) + (s.still ? dt * 0.25 : dt)
     if (this.mix < 1) { this.mix = Math.min(1, this.mix + dt / 3.2); this.applyHour(this.to, this.mix); if (this.mix === 1) this.redoCubes(s.zone) }
