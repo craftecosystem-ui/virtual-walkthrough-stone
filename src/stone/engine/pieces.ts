@@ -24,7 +24,7 @@ export class Pieces {
   settle() {
     for (const [what, all] of Object.entries(this.took)) {
       delete this.took[what]; this.late[what] = false; if (!all.length) continue; const s = this.size(what), long = all.sort((a, b) => a - b)[all.length > 20 ? Math.floor(all.length * 0.95) : all.length - 1]!
-      const points = s * this.wide(what, s) * Math.min(16, Math.max(0.25, AIM / Math.max(long, 1))), side = Math.sqrt(points / 2); this.rows[what] = this.fit(Math.min(s * 4, what.startsWith('rays') && 2 * side < this.w ? side : points / this.w))
+      const points = s * this.wide(what, s) * Math.min(16, Math.max(0.01, AIM / Math.max(long, 1))), side = Math.sqrt(points / 2); this.rows[what] = this.fit(Math.min(s * 4, what.startsWith('rays') && 2 * side < this.w ? side : points / this.w))
     }
   }
 }

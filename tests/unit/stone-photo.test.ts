@@ -31,7 +31,7 @@ test('the pieces of a photograph stay few and short, on a quick card and a slow 
         y += th; p.add(what, k, took) }
       p.settle(); rounds.push(r)
     }
-    for (const r of rounds.slice(1)) assert.ok(r.longest < 400, `${what}, ${look}: a piece of ${Math.round(r.longest)} ms`)
+    for (const [i, r] of rounds.slice(1).entries()) assert.ok(r.longest < 400, `round ${i + 1}, ${low}, all ${rounds.map((q) => `${q.n}:${Math.round(q.longest)}`).join(" ")}, ${what}, ${look}: a piece of ${Math.round(r.longest)} ms`)
     const late = rounds.slice(4), n = late.reduce((a, r) => a + r.n, 0) / late.length; assert.ok(n < 12 + look / 15, `${what}, ${look}: ${n} pieces a round`)
   }
 })
