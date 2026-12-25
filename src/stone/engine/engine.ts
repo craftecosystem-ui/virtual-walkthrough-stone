@@ -884,11 +884,11 @@ export class Engine {
     return this.drenched.prime([...this.rain!.parts, ...this.storm!.parts], () => { const a = this.rain!.shown(new V(0, 50, 40)), b = this.storm!.shown(); return () => { a(); b() } }, after ? pause : undefined, LEAD, () => get().rain)
   }
   private calm = { at: 0, since: 0, asked: 0, was: new THREE.Matrix4() }
-  /** A chip that takes a moment for each new program was shown one for all rooms while the visitor came in. As soon as they stand still for a moment, or while the picture is dark on the way to another room, what is in sight goes over to its own, one program at a time, in dry weather: it is a quarter quicker in the Court. */
+  /** A chip that takes a moment for each new program was shown one for all rooms while the visitor came in. Once they have walked about for a minute and stand still, in dry weather, what is in sight goes over to its own. */
   private homeward(now: number) {
-    const c = this.calm, still = () => !this.dead && !this.shot && !this.flight && get().phase === 'walk' && !get().rain && !(this.u.uRain.value as number) && !document.hidden && (this.dark > 0 || performance.now() - c.at > 700)
+    const c = this.calm, still = () => !this.dead && !this.shot && !this.flight && get().phase === 'walk' && !get().rain && !(this.u.uRain.value as number) && !document.hidden && performance.now() - c.at > 1500
     if (get().phase !== 'walk') { c.since = 0; return } if (!c.since) c.since = now; if (!c.was.equals(this.camera.matrixWorld)) { c.was.copy(this.camera.matrixWorld); c.at = now }
-    if ((this.dark > 0 || now - c.since > 2000) && now - c.asked > 300 && still()) { c.asked = now; this.drenched.back(still) }
+    if (now - c.since > 60000 && now - c.asked > 1000 && still()) { c.asked = now; this.drenched.back(still) }
   }
   storm: Storm | null = null
   private struck = false
