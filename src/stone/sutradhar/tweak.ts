@@ -12,6 +12,16 @@ export function tweak(fs: string, p: Place, k: number): string {
   return fs.replace(p.at, p.put(k) + p.at)
 }
 
+/** What greys the sky (skyAt in engine/shaders.ts), and what the sky's own program has beside it: sun, moon and stars behind the cloud. */
+const GREY = 'if(uRain>.001)c=mix(c,vec3(dot(uSky,vec3(.3,.55,.15)))*vec3(.95,1.,1.08)*(.72+.75*max(d.y,0.)),uRain*.94)*(1.-.72*uRain*uW.z);', SUN = '(1.-2.*uRain)', RAIN = 'uniform float uRain;'
+/** The program of anything that sees the sky, with cloud that brings no rain; one that does not see it stays as it is. */
+export function greyed(fs: string): string {
+  if (!fs.includes('vec3 skyAt(')) return fs
+  if (fs.split(GREY).length !== 2 || fs.split(RAIN).length !== 2) throw new Error('the sky has changed')
+  const all = (s: string) => s.replace(/\buRain\b/g, 'uCloud'), more = `${RAIN}uniform float uCloud;`
+  return fs.includes(SUN) ? all(fs).replace('uniform float uCloud;', more) : fs.replace(GREY, all(GREY)).replace(RAIN, more)
+}
+
 /** Days from one new moon to the next, and one new moon to count from. */
 const MONTH = 29.530588853, NEW = Date.UTC(2000, 0, 6, 18, 14)
 /** Where the moon is in its month, as an angle: 0 new, half a turn full. */

@@ -37,7 +37,7 @@ import { Carved, type Lit } from './carved'
 import { face, MOON, moon } from './moon'
 import { ROW } from '../world/wayin'
 import { noFlame, Alight, bowlAt, otherAt, DIM, DUSK, FACING, type Lit as Needy, placed as onFloor } from './alight'
-import { lampOn, ofGrade, Lights, ownLight, ownRoom, tuned, waved } from '../sutradhar/light'
+import { cloudUniform, lampOn, ofGrade, overcast, Lights, ownLight, ownRoom, tuned, waved } from '../sutradhar/light'
 import { setting, stand, touched } from '../sutradhar/lines'
 import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, type Traceable } from './photo'
 import { openCollider } from '../world/collide'
@@ -111,7 +111,7 @@ type Strokes = THREE.Mesh & { isBatchedMesh: boolean; _multiDrawStarts: Int32Arr
 const stroked = (m: THREE.Mesh, p: Patches, like?: Strokes) => { m.userData.patches = p; Object.assign(m, { isBatchedMesh: true, _multiDrawStarts: like?._multiDrawStarts ?? new Int32Array(p.n), _multiDrawCounts: like?._multiDrawCounts ?? new Int32Array(p.n), _multiDrawCount: like?._multiDrawCount ?? 0, _colorsTexture: null }) }
 /** What the craftspeople need, brought with their room's works. */
 const MADE: Record<string, string[]> = { 'making-figure': ['/making/figure.glb', '/making/figure-drawing.webp'], 'making-inlay': ['/making/inlay.webp'] }
-const raw = (vs: string, fs: string, uniforms: U, o: THREE.ShaderMaterialParameters = {}) => new THREE.RawShaderMaterial({ vertexShader: vs, fragmentShader: LITE ? fs : fs.replace('#define LITE 1', '#define LITE 0'), uniforms, glslVersion: THREE.GLSL3, ...o })
+const raw = (vs: string, fs: string, uniforms: U, o: THREE.ShaderMaterialParameters = {}) => new THREE.RawShaderMaterial({ vertexShader: vs, fragmentShader: overcast(LITE ? fs : fs.replace('#define LITE 1', '#define LITE 0')), uniforms, glslVersion: THREE.GLSL3, ...o })
 export const kelvin = (k: number): THREE.Color => { const t = k / 100; return new THREE.Color(1, Math.min(1, Math.max(0, (99.47 * Math.log(t) - 161.12) / 255)), t >= 66 ? 1 : Math.min(1, Math.max(0, (138.52 * Math.log(t - 10) - 305.04) / 255))).convertSRGBToLinear() }
 
 /** The rooms with which what grows and lies loose outside the walls is seen; whatever is not named here stands in the Cleft and the Court. */
@@ -221,7 +221,7 @@ export class Engine {
     this.scene.matrixWorldAutoUpdate = true
     this.u = {
       uW: { value: new V(1, 0, 0) }, uOnRock: { value: 0 }, uSunCol: { value: new V() }, uGoldCol: { value: new V() }, uSky: { value: new V() }, uLampCol: { value: FLAME.clone() }, /** what the lamps of the way in through the Cleft give to what stands there */ uWay: { value: 0 }, uTime: { value: 0 }, uSkyK: { value: new V(1, 0.75, 0.012) }, uSkyT: { value: null }, uHaze: { value: 0.0001 },
-      uShD: { value: new THREE.Matrix4() }, uShG: { value: new THREE.Matrix4() }, uMapD: { value: null }, uMapG: { value: null }, uRock: { value: null }, uRockN: { value: null }, uPanel: { value: null }, ...waterUniforms(), ...rainUniforms(),
+      uShD: { value: new THREE.Matrix4() }, uShG: { value: new THREE.Matrix4() }, uMapD: { value: null }, uMapG: { value: null }, uRock: { value: null }, uRockN: { value: null }, uPanel: { value: null }, ...waterUniforms(), ...rainUniforms(), ...cloudUniform(),
     }
     LITE = tier !== 'high'
     this.grade = ofGrade(TIERS[tier], tier); this.post = new Post(this.gl, tier, this.grade.samples)
@@ -1223,8 +1223,8 @@ export class Engine {
   private lights: Lights | null = null
   /** Cloud takes the sun away and spreads part of it over the whole sky. */
   private cloud() {
-    const k = this.u.uRain.value as number; if (k <= 0) return; const sun = this.u.uSunCol.value as THREE.Vector3, gold = this.u.uGoldCol.value as THREE.Vector3, sky = this.u.uSky.value as THREE.Vector3
-    const l = 0.3 * sky.x + 0.55 * sky.y + 0.15 * sky.z + 0.1 * (0.3 * (sun.x + gold.x) + 0.55 * (sun.y + gold.y) + 0.15 * (sun.z + gold.z)); sky.lerp(new V(l * 0.95, l, l * 1.08), k); sun.multiplyScalar(1 - 0.96 * k); gold.multiplyScalar(1 - 0.96 * k); this.u.uHaze.value = (this.u.uHaze.value as number) * (1 + 7 * k)
+    const rain = this.u.uRain.value as number, k = Math.max(rain, this.cur.fog[4] ?? 0); if (this.u.uCloud) this.u.uCloud.value = k; if (k <= 0) return; const sun = this.u.uSunCol.value as THREE.Vector3, gold = this.u.uGoldCol.value as THREE.Vector3, sky = this.u.uSky.value as THREE.Vector3
+    const l = 0.3 * sky.x + 0.55 * sky.y + 0.15 * sky.z + 0.1 * (0.3 * (sun.x + gold.x) + 0.55 * (sun.y + gold.y) + 0.15 * (sun.z + gold.z)); sky.lerp(new V(l * 0.95, l, l * 1.08), k); sun.multiplyScalar(1 - 0.96 * k); gold.multiplyScalar(1 - 0.96 * k); this.u.uHaze.value = (this.u.uHaze.value as number) * (1 + 7 * rain)
   }
   /** The visitor's lamp, held out to the right so that carving throws its relief. */
   private torch(dt: number, on: boolean) {

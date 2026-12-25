@@ -8,7 +8,7 @@ import path from 'node:path'
 import { afterEach, it } from 'node:test'
 import * as THREE from 'three'
 import { cleanRows, hold, LINES, ONLY, REACH, setting, SETTINGS, settingsTurn, stand, touched, wrong } from '../../src/stone/sutradhar/settings'
-import { graded, Lights, ofGrade, ownLight, ownRoom, tuned, warmer } from '../../src/stone/sutradhar/light'
+import { cloudUniform, overcast, graded, Lights, ofGrade, ownLight, ownRoom, tuned, warmer } from '../../src/stone/sutradhar/light'
 import { phaseAt, shaded } from '../../src/stone/sutradhar/tweak'
 import { HOURS, lightAt } from '../../src/stone/sky/sun'
 
@@ -89,6 +89,15 @@ it('changes sun, evening and night each for itself', () => {
   const dusk = lightAt(-5), k = tuned(dusk, 'night'); assert.ok(k.sky[0] > dusk.sky[0] && k.sky[0] < dusk.sky[0] * 2)
 })
 
+it('lets cloud come without rain, at the hour for which it is set', async () => {
+  const S = await import('../../src/stone/engine/shaders'), sky = (await import('../../src/stone/engine/moon')).moon().fs, l = { w: [1, 0, 0], sun: [1, 1, 1], gold: [0, 0, 0], sky: [1, 1, 1], fog: [1, 1, 1, 0.1] }
+  for (const fs of [sky, S.STONE_FS, S.WATER_FS]) assert.equal(overcast(fs), fs)
+  assert.deepEqual(cloudUniform(), {}); assert.equal(tuned(l, 'day'), l)
+  hold([row('sky.clouds', 0.6, 'museum;hour:gold')])
+  assert.deepEqual(tuned(l, 'gold').fog, [1, 1, 1, 0.1, 0.6]); assert.deepEqual(tuned(l, 'day').fog, [1, 1, 1, 0.1, 0]); assert.ok('uCloud' in cloudUniform())
+  // the whole sky by the cloud; of the stone only what it sees of the sky, for it stays dry
+  assert.equal(overcast(sky).match(/uRain/g)!.length, 1); const stone = overcast(S.STONE_FS); assert.equal(stone.match(/uRain/g)!.length, S.STONE_FS.match(/uRain/g)!.length - 3); assert.ok(stone.includes('uCloud*.94')); assert.equal(overcast('void main(){}'), 'void main(){}')
+})
 it('puts contrast and the moon’s phase into the programs only when they are set', async () => {
   const made = await import('../../src/stone/engine/moon'), plain = made.moon().fs
   hold([row('sky.moonPhase', 'tonight'), row('quality.grade', 1.1)])

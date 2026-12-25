@@ -91,6 +91,7 @@ export const SETTINGS = {
     night: num('Light of the night', 1, [0.6, 2.5, 0.05], { help: `Of the moon and the night sky on what is outside. The lamps stay. ${TIMES}` }),
     moon: num('Size of the moon', 1, [0.3, 1.6, 0.05], { help: `Its light stays the same. ${TIMES}` }),
     moonPhase: one('Phase of the moon', 'made', [['made', 'Nearly full'], ['tonight', 'As it is tonight']], 'Its light on the stone stays the same.'),
+    clouds: num('Clouds', 0, [0, 1, 0.05], { help: '0: the sky as made. 1: cloud from edge to edge, without sun or moon, and dry.' }),
     rain: yes('Visitors may choose rain', true),
     rainStrength: num('Strength of the rain', 1, [0.3, 1, 0.05], { help: 'Of a full downpour, which is 1.' }),
     hourChoice: yes('Visitors may choose the hour', true, 'Off: the museum follows the clock, or the opening hour.'),
@@ -280,7 +281,7 @@ export const REACH: Partial<Record<Name, readonly Reach[]>> = {
   'home.news': ['lang'], 'bazaar.order': ['work'],
   'languages.state': ['lang'], 'languages.digits': ['lang'],
   'search.title': ['lang'], 'search.description': ['lang'],
-  'sky.sun': ['hour'],
+  'sky.sun': ['hour'], 'sky.clouds': ['hour'],
   'walking.swim': ['room'],
   // each level is made up once, when the museum opens, so these are read for it
   'quality.mirrors': ['quality'], 'quality.glow': ['quality'], 'quality.sharp': ['quality'], 'quality.grade': ['quality'],

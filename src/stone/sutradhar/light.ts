@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three'
 import type { Hour, Tier } from '../engine/state'
-import { TWEAKED, tweak } from './tweak'
+import { greyed, TWEAKED, tweak } from './tweak'
 import { setting, settingsTurn, touched } from './lines'
 
 type U = Record<string, THREE.IUniform>
@@ -70,9 +70,14 @@ interface Light { w: number[]; sun: number[]; gold: number[]; sky: number[]; fog
 export function tuned<L extends Light>(l: L, hour: Hour): L {
   if (!touched()) return l
   const sun = setting('sky', 'sun', { hour }), red = setting('sky', 'sunset'), night = 1 + (setting('sky', 'night') - 1) * l.w[2]
-  if (sun === 1 && red === 1 && night === 1) return l
-  const g = lum(l.gold); return { ...l, sun: l.sun.map((v) => v * sun * night), gold: l.gold.map((v) => Math.max(0, g + (v - g) * red) * sun), sky: l.sky.map((v) => v * night) }
+  const fog = clouded() ? [...l.fog, setting('sky', 'clouds', { hour })] : l.fog
+  if (sun === 1 && red === 1 && night === 1 && fog === l.fog) return l
+  const g = lum(l.gold); return { ...l, fog, sun: l.sun.map((v) => v * sun * night), gold: l.gold.map((v) => Math.max(0, g + (v - g) * red) * sun), sky: l.sky.map((v) => v * night) }
 }
+/** Whether cloud without rain is set at any hour. Then the programs that see the sky ask for it beside the rain (`uCloud`, the greater of the two). */
+export const clouded = () => touched() && (['day', 'gold', 'night'] as const).some((hour) => setting('sky', 'clouds', { hour }) > 0)
+export const cloudUniform = (): U => (clouded() ? { uCloud: { value: 0 } } : {})
+export const overcast = (fs: string) => (clouded() ? greyed(fs) : fs)
 /** One level of quality with what is set for it. */
 export function ofGrade<T extends { dpr: number; mirror: number }>(t: T, quality: Tier): T {
   if (!touched()) return t
