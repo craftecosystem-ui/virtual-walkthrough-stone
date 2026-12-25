@@ -119,17 +119,11 @@ vW+=vec3(aAt.x,0.,aAt.y);vTan=turn(_tan.xyz);vMap=vec4(_map.xy*uSpan+aOff,_map.z
 gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`
 
 export const STONE_FS = /* glsl */ `${HEAD}
-// ASKED: one program for all rooms, which asks of every stone what a program of its own would have been told in its words (parts.ts, asks; rays.ts, falls)
+// ASKED: one program for all rooms, which is told by every stone what its room's box can reach (parts.ts, places) and where light falls there (rays.ts, falls). What the stone itself is made of each point knows already: to ask for that too only costs
 #if ASKED
-uniform ivec4 uAsks;uniform vec3 uFalls[${3 * 2 * FALLS}];
-#undef KINDS
-#undef CUTS
-#undef RIND
+uniform int uPlaces;uniform vec3 uFalls[${3 * 2 * FALLS}];
 #undef PLACES
-#define KINDS uAsks.x
-#define CUTS uAsks.y
-#define RIND uAsks.z
-#define PLACES uAsks.w
+#define PLACES uPlaces
 #endif
 in vec3 vW;in vec3 vN;centroid in vec4 vL;centroid in vec4 vT;centroid in float vAO;centroid in float vRind;flat in int vM;out vec4 o;uniform float uOnRock;uniform vec4 uGlow;uniform vec4 uRow[${ROW}]; // uOnRock: 1 where one stands on the open rock, 0 in the rooms and courts
 // MAPPED: a room lit point by point. SHEETS: its carving is laid on by the stone's own points

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { whole } from '../../src/stone/engine/drenched'
-import { asks, PLACE, worded, type Asks } from '../../src/stone/engine/parts'
+import { PLACE, worded } from '../../src/stone/engine/parts'
 import { FALLS, falls, raysIn, shone, type Rays } from '../../src/stone/engine/rays'
 import table from '../../src/stone/engine/rays.json'
 import { STONE_FS } from '../../src/stone/engine/shaders'
 
+type Asks = Parameters<typeof worded>[1]
 const own = (sheets: number, n: Asks, r: Rays | null) => shone(worded(STONE_FS.replace('#define MAPPED 0', '#define MAPPED 1').replace('#define SHEETS 0', `#define SHEETS ${sheets}`), n), r)
 /** A program's words as its compiler has them in the end. */
 function words(fs: string) {
@@ -17,7 +18,7 @@ function words(fs: string) {
   }
   assert.equal(open.length, 0); return has
 }
-const NUMBERS = ['KINDS', 'CUTS', 'RIND', 'PLACES'], LIGHTS = ['DAYS', 'GOLDS', 'RAINS'], P = [0, 1, 2]
+const LIGHTS = ['DAYS', 'GOLDS', 'RAINS'], P = [0, 1, 2]
 /** Whether a light's word says yes at a place, reckoned as the chip does. */
 function says(word: string, w: number[], u: ReturnType<typeof falls>) {
   if (word === 'true' || word === 'false') return word === 'true'
@@ -25,13 +26,14 @@ function says(word: string, w: number[], u: ReturnType<typeof falls>) {
   assert.ok(all.length > 0); return all.some(([, a, b]) => P.every((k) => Math.fround(w[k]!) > Math.fround(corner(a!)[k]!) && Math.fround(w[k]!) < Math.fround(corner(b!)[k]!)))
 }
 
-test('the one program for all rooms is told by each stone what the stone\'s own program has in its words', () => {
+test('the one program for all rooms is told by each stone what its room can reach', () => {
   const texts = new Set<string>()
   for (const n of [{ kinds: 2, cuts: 1, rind: 0, places: 0 }, { kinds: (1 << 4) | 2, cuts: 5, rind: 1, places: PLACE.nave | PLACE.beam }, { kinds: 8191, cuts: 7, rind: 1, places: 4095 }]) {
     const mine = own(1, n, null), a = words(mine), all = whole(mine), b = words(all); texts.add(all)
-    assert.deepEqual(NUMBERS.map((w) => Number(a.get(w))), asks(n)); assert.deepEqual(NUMBERS.map((w) => b.get(w)), ['x', 'y', 'z', 'w'].map((c) => `uAsks.${c}`)); assert.equal(whole(all), all, 'once is enough')
+    assert.equal(Number(a.get('PLACES')), n.places); assert.equal(b.get('PLACES'), 'uPlaces'); assert.equal(whole(all), all, 'once is enough')
+    for (const [w, every] of [['KINDS', 8191], ['CUTS', 7], ['RIND', 1]] as const) { assert.equal(Number(b.get(w)), every, 'each point knows its stone itself'); assert.equal(Number(a.get(w)) & ~every, 0) }
   }
-  assert.equal(texts.size, 1); assert.notEqual(whole(own(0, { kinds: 2, cuts: 0, rind: 0, places: 0 }, null)), [...texts][0]); assert.equal(asks({ kinds: 16, cuts: 0, rind: 0, places: PLACE.nave })[0], 16 | 32, 'the Nave is paved in black')
+  assert.equal(texts.size, 1); assert.notEqual(whole(own(0, { kinds: 2, cuts: 0, rind: 0, places: 0 }, null)), [...texts][0])
 })
 test('sun, evening and rain fall for it in the same boxes, at their very edges too', () => {
   for (const [room, r] of [...Object.keys(table.rooms).map((z) => [z, raysIn(z, table.stone)] as const), ['unknown', null] as const]) {
