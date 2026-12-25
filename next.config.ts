@@ -31,7 +31,8 @@ const nextConfig: NextConfig = {
   // must never read another museum's bucket by accident.
   async rewrites() {
     const origin = process.env.DEEPZOOM_ORIGIN
-    return { beforeFiles: office ? [{ source: '/sutradhar/:path*', destination: `${office}/sutradhar/:path*` }] : [], afterFiles: [], fallback: origin ? [{ source: '/deepzoom/:path*', destination: `${origin}/deepzoom/:path*` }] : [] }
+    // two rules: with one of `:path*` Vercel asks for /sutradhar/ where nothing follows, and Sutradhar sends that back to /sutradhar, for ever
+    return { beforeFiles: office ? [{ source: '/sutradhar', destination: `${office}/sutradhar` }, { source: '/sutradhar/:path+', destination: `${office}/sutradhar/:path+` }] : [], afterFiles: [], fallback: origin ? [{ source: '/deepzoom/:path*', destination: `${origin}/deepzoom/:path*` }] : [] }
   },
   async redirects() {
     return cdn ? [{ source: '/pieces/:path*', destination: `${cdn}/pieces/:path*`, permanent: false }] : []
