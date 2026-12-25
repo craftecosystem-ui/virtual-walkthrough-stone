@@ -16,6 +16,7 @@ import * as P from '../world/plan'
 import type { Piece } from '../world/collection'
 import { KEY_DIR, RIM_DIR } from '../world/lights'
 import * as S from './shaders'
+import skies from '../world/skies.json'
 import { get, set, type Hour, type Tier } from './state'
 import { Helper } from './router'
 import { Visitor } from './visitor'
@@ -314,6 +315,7 @@ export class Engine {
       const seen = this.scene.children.map((o) => o.visible), cam = new THREE.PerspectiveCamera(120, 1, 0.1, 9000); cam.position.set(0, 60, 60); cam.lookAt(0, 0, -20); cam.updateMatrixWorld()
       for (const c of this.chunks) { for (const o of this.scene.children) o.visible = o === c.mesh; this.gl.setRenderTarget(this.post.scene); this.gl.render(this.scene, cam); this.gl.setRenderTarget(null); this.scene.children.forEach((o, i) => (o.visible = seen[i] ?? true)); await breath(); if (this.dead) return }
       this.gl.setRenderTarget(this.post.scene); this.gl.render(this.scene, cam); this.gl.setRenderTarget(null); await breath(); if (this.dead) return
+      await this.heaven(); if (this.dead) return
       this.post.run(cam, this.expo, 0); this.post.snap = true; if (get().rain) void this.wetted()
     } catch (e) { this.gl.setRenderTarget(null); console.warn('[stone] not warmed', e) } // the first frame then does it all, as before
   }
@@ -469,9 +471,9 @@ export class Engine {
     if (this.panelled) return; this.panelled = true; const s = { low: 1024, medium: 1536, high: 2048 }[this.tier], out = new Uint8Array(s * s * 4 * 4)
     try { for (const k of [0, 1, 2, 3]) { while (this.awaiting && !this.aimed!.sees.includes('frieze') && !this.dead) await new Promise((r) => setTimeout(r, 200)); out.set(await this.pixels(`/world/carve${k + 4}.webp`, s, s), k * s * s * 4) } if (this.dead) return; const old = this.u.uPanel.value as THREE.Texture, t = this.array(out, s, s, 4, this.tier === 'low' ? 4 : 8); t.onUpdate = null; await layered(this.gl, t, this.step); t.image.data = null as never; if (this.dead) return; this.u.uPanel.value = t; old.dispose(); this.carved = true } catch { setTimeout(() => (this.panelled = false), LOST) }
   }
-  private async skies() {
-    const w = this.tier === 'high' ? 4096 : 2048, h = w / 4, out = new Uint8Array(w * h * 4 * 3)
-    await Promise.all(['day', 'gold', 'night'].map(async (n, k) => out.set(await this.pixels(`/world/sky-${n}.${w === 4096 ? '4k' : '2k'}.webp`, w, h), k * w * h * 4)))
+  private async skies(w = this.tier === 'high' && this.gl.capabilities.maxTextureSize >= 4096 ? 4096 : 2048) {
+    const h = w / 4, out = new Uint8Array(w * h * 4 * 3)
+    await Promise.all(['day', 'gold', 'night'].map(async (n, k) => { const get = () => this.pixels(`/world/sky-${n}.${w === 4096 ? '4k' : '2k'}.webp`, w, h); let d = await get(); if (!d[3]) d = await get() /* a browser short of memory hands back an empty sheet and says nothing */; out.set(d, k * w * h * 4) }))
     return this.array(out, w, h, 3, 1)
   }
 
@@ -675,8 +677,61 @@ export class Engine {
   private moonUp() {
     return (this.moonrise ??= face((u, w, h) => this.reader.read(u, w, h), this.tier === 'high').then((t) => { if (this.dead) return; this.moon.uniforms.uMoon.value = t; this.gl.initTexture(t); this.moon.uniforms.uMoonW.value.set(MOON * setting('sky', 'moon'), 7) }).catch(() => { setTimeout(() => (this.moonrise = null), LOST) }))
   }
+  private dome!: THREE.Mesh<THREE.SphereGeometry, THREE.RawShaderMaterial>
+  private skyOf(fs: string) { return raw(S.SKY_VS, fs, { ...this.u, ...this.moon.uniforms }, { side: THREE.BackSide, depthWrite: false }) }
+  /** What is wrong with the sky as this chip draws it, looked at once in a corner of the museum's own picture, by itself, about the place of the moon and of the day's sun; nothing when it shows. */
+  private skyFault(): string {
+    const n = 16, t = this.post.scene; if (t.width < n || t.height < n) return ''
+    const cam = new THREE.PerspectiveCamera(50, 1, 0.12, 14000), px = new Uint16Array(n * n * 4), was = this.gl.getRenderTarget(), clear = this.gl.getClearColor(new THREE.Color()), veil = this.gl.getClearAlpha(), shown = this.scene.children.map((o) => o.visible), port = t.viewport.clone()
+    cam.lookAt(...P.SUN_DAY); cam.updateMatrixWorld(); for (const o of this.scene.children) o.visible = o === this.dome
+    try { t.viewport.set(0, 0, n, n); this.gl.setClearColor(0, 1); this.gl.setRenderTarget(t); this.gl.clear(); this.gl.render(this.scene, cam); this.gl.readRenderTargetPixels(t, 0, 0, n, n, px) } finally { t.viewport.copy(port); this.scene.children.forEach((o, i) => (o.visible = shown[i] ?? true)); this.gl.setRenderTarget(was); this.gl.setClearColor(clear, veil) }
+    const g = this.gl.getContext(), p = (this.gl.properties.get(this.dome.material) as { currentProgram?: { program: WebGLProgram } }).currentProgram?.program; if (g.isContextLost()) return ''
+    if (p && !g.getProgramParameter(p, g.LINK_STATUS)) return `its program was refused: ${[g.getProgramInfoLog(p), ...(g.getAttachedShaders(p) ?? []).map((s) => g.getShaderInfoLog(s))].filter(Boolean).join(' ').slice(0, 600)}`
+    if (!px[3]) return '' // this chip does not let itself be read: nothing is known
+    let dark = 0, none = 0; for (let i = 0; i < px.length; i += 4) { const c = [px[i]!, px[i + 1]!, px[i + 2]!].map((v) => v & 0x7fff); if (c.some((v) => v > 0x7c00)) none++; else if (!c.some(Boolean)) dark++ }
+    return none ? `no number at ${none} of ${n * n} points` : dark > (n * n) / 2 ? `black at ${dark} of ${n * n} points` : ''
+  }
+  /** The hours in which the sky was looked at, and what has been done for a chip that leaves it black. */
+  private skied = new Set<string>()
+  private cured = new Set<string>()
+  /** Another picture of the sky: for the dome and for all stone and water that has the sky in its haze and its reflections. */
+  private otherSky(t: THREE.Texture) { const old = this.u.uSkyT.value as THREE.Texture; this.gl.initTexture(t); this.u.uSkyT.value = t; old.dispose() }
+  private cures: Record<'small' | 'plain' | 'bare' | 'colour' | 'first', [string, () => void | Promise<void>]> = {
+    small: ['from a smaller picture', async () => { const t = await this.skies(1024); if (this.dead) t.dispose(); else this.otherSky(t) }],
+    plain: ["from the hours' colours alone", () => { // a few points, from overhead down to the edge of the land
+      const n = 8, out = new Uint8Array(4 * n * 4 * 3); [skies.day, skies.gold, skies.night].forEach((q, k) => { for (let y = 0; y < n; y++) { const e = (y / (n - 1)) ** 3, c = q.sky.map((v, i) => 255 * Math.min(1, ((v + (q.horizon[i]! - v) * e) / q.range) ** (1 / 2.4))); for (let x = 0; x < 4; x++) out.set([...c, 255], ((k * n + y) * 4 + x) * 4) } }); this.otherSky(this.array(out, 4, n, 3, 1)) }],
+    bare: ['without the moon', () => this.otherDome(S.SKY_FS)],
+    colour: ['in one colour', () => this.otherDome(S.SKY_PLAIN_FS)],
+    first: ['before everything else', () => { this.dome.renderOrder = -1; this.dome.material.depthTest = false }],
+  }
+  private otherDome(fs: string) { const m = this.dome.material; this.dome.material = this.skyOf(fs); this.dome.material.depthTest = m.depthTest; m.dispose() }
+  /** The next thing to do for a sky that does not show; false when nothing is left. The console says why, and on which chip. */
+  private async cure(why: string, ...ways: (keyof Engine['cures'])[]) {
+    const w = ways.find((k) => !this.cured.has(k)), g = this.gl.getContext(), x = g.getExtension('WEBGL_debug_renderer_info')
+    console.warn(`[stone] the sky does not show by ${get().hour} (${why}; ${g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)}, pictures up to ${this.gl.capabilities.maxTextureSize}, error ${g.getError()}): ${w ? 'it is drawn ' + this.cures[w][0] : 'nothing is left to do'}`)
+    if (!w) return false; this.cured.add(w); try { await this.cures[w][1]() } catch (e) { console.warn('[stone] that could not be had', e) } this.stale = performance.now() /* what the stone mirrors is drawn anew */; return !this.dead
+  }
+  /** Before the doors open, and the first time in every other hour. */
+  private async heaven() {
+    const hour = get().hour; if (this.skied.has(hour)) return; this.skied.add(hour)
+    for (let why = this.skyFault(); why; why = this.skyFault()) if (!(await this.cure(why, ...(why.startsWith('black') ? (['small', 'plain', 'bare', 'colour'] as const) : (['bare', 'colour', 'plain'] as const))))) return
+  }
+  private skyLook = { hour: '', n: 0, at: 0, busy: false }
+  /** Behind the doors: three rows of the picture the visitor really sees, fetched without waiting for them, up to three times in each hour. Where nothing was drawn they hold what the picture was wiped with, and where the sky is black, nought. */
+  private async trueSky(zone: P.ZoneId) {
+    const k = this.skyLook, hour = get().hour, now = performance.now(); if (k.hour !== hour) { k.hour = hour; k.n = 0; k.at = now + 1500 }
+    if (k.busy || k.n >= 3 || now < k.at || this.mix < 1 || !OPEN.includes(zone)) return
+    k.busy = true; k.n++; k.at = now + 4000
+    try {
+      const t = this.post.scene, w = t.width, wiped = THREE.DataUtils.toHalfFloat(new THREE.Color(0x020202).r), rows = await Promise.all([0.97, 0.85, 0.7].map((y) => this.gl.readRenderTargetPixelsAsync(t, 0, Math.floor(y * t.height), w, 1, new Uint16Array(w * 4)) as Promise<Uint16Array>))
+      let none = 0; for (const r of rows) for (let i = 0; i < r.length; i += 4) if (r[i + 3] && ([r[i]!, r[i + 1]!, r[i + 2]!].every((v) => !(v & 0x7fff)) || [r[i]!, r[i + 1]!, r[i + 2]!].every((v) => Math.abs(v - wiped) < 2))) none++
+      if (this.dead || none < w * 0.3) return
+      const why = this.skyFault(); if (why) { this.skied.delete(hour); await this.heaven() } else if (!(await this.cure(`nothing drawn at ${none} of ${w * 3} points of the picture`, 'first', 'plain', 'bare', 'colour'))) { k.n = 3; return }
+      k.n = 0
+    } catch { k.n = 3 /* it cannot be read here */ } finally { k.busy = false }
+  }
   private sky() {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), raw(S.SKY_VS, this.moon.fs, { ...this.u, ...this.moon.uniforms }, { side: THREE.BackSide, depthWrite: false }))
+    const m = (this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), this.skyOf(this.moon.fs)))
     m.frustumCulled = false; m.renderOrder = 5 // after the rock, so only visible sky is shaded
     this.scene.add(m)
   }
@@ -1730,7 +1785,7 @@ export class Engine {
     if (lack) { this.post.shut = 0; if (!this.dark) { this.dark = t0; this.wait = new Bar() } const k = this.wait.step((t0 - this.dark) / 1000, this.owed(at).reduce((n, u) => n + this.weighs(u), 0) / (line.speed || 2) + 0.4 + 0.5 * this.needed(at).filter((z) => this.lits.get(z)?.ready === false).length); if (t0 - this.dark > 600 && (!s.bringing || k - s.brought > 0.01)) set({ bringing: true, brought: k }) } else { if (this.dark) { this.dark = 0; if (s.bringing) set({ bringing: false, brought: 0 }) } this.post.shut = step === undefined ? Math.min(1, this.post.shut + Math.min(0.25, real) * 3) : 1 }
     settle(step === undefined && this.post.fade > 0 && !lack ? dt : Infinity)
     this.gl.info.reset(); this.u.uTime.value = (this.u.uTime.value as number) + (s.still ? dt * 0.25 : dt)
-    if (this.mix < 1) { this.mix = Math.min(1, this.mix + dt / 3.2); this.applyHour(this.to, this.mix); if (this.mix === 1) this.redoCubes(s.zone) }
+    if (this.mix < 1) { this.mix = Math.min(1, this.mix + dt / 3.2); this.applyHour(this.to, this.mix); if (this.mix === 1) { this.redoCubes(s.zone); void this.heaven() } }
     else if (this.stale && t0 - this.stale > 600) this.redoCubes(s.zone, !this.hourly)
     this.inHand = this.inspect ? this.inHand + dt : 0; if (this.inspect) this.inspectFrame(dt)
     else if (this.film.playing) this.film.update(dt)
@@ -1768,7 +1823,7 @@ export class Engine {
     if (ours) { ours.apply(this.u, (id) => { const r = id.replace(STANDS, ''); return r in EXPO ? r : null }, this.stoneU, [...this.placed.values()].map((q) => ({ uniforms: q.uniforms, slot: q.slot })), this.water, (this.u.uTorch.value as THREE.Vector4).w > 0, dt); this.u.uHaze.value = this.haze * ours.haze(air ? 'rim' : zone, dt) }
     this.post.moon = (this.u.uW.value as THREE.Vector3).z > 0.003 && this.moon.uniforms.uMoonW.value.x > 0
     const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); if (cam === this.camera) this.veil(zone); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.gl.render(this.scene, cam); this.post.lid = this.inspect || this.film.playing || this.rig ? Math.min(1, this.post.lid + dt * 3) /* they have eyes of their own: the visitor stands still meanwhile */ : this.visitor.lid; this.post.settled = !!this.inspect && this.inHand > 1.5; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
-    if (this.eyes) for (const e of this.eyes) draw(e.cam, e.to); else draw(c, null)
+    if (this.eyes) for (const e of this.eyes) draw(e.cam, e.to); else { draw(c, null); if (step === undefined && !lack && !this.inspect && s.phase === 'walk') void this.trueSky(zone) }
     this.stats = { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, programs: this.gl.info.programs?.length ?? 0, ms: performance.now() - t0, scale: this.scale }
     this.seenOnce = true
     if (step === undefined && real > 0) this.pace(real * 1000)

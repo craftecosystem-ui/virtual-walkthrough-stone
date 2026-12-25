@@ -572,7 +572,8 @@ float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){return n2(p)*.5+n2(p*2.03+7.1)*.27+n2(p*4.1+3.3)*.15+n2(p*8.3+1.7)*.08;}`
 
-export const SKY_VS = /* glsl */ `${HEAD}in vec3 position;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;out vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}`
+/** A hair before the far end of all that is drawn (two of the finest steps of depth), and not on it: rounded up, the whole sky would be cut away. */
+export const SKY_VS = /* glsl */ `${HEAD}in vec3 position;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;out vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=vec4(p.xy,p.w*.9999997,p.w);}`
 /** The sky goes by its cloud, which is there before the rain and after it. */
 export const SKY_FS = /* glsl */ `${HEAD}in vec3 vD;out vec4 o;
 #define uRain uCloudy
@@ -582,10 +583,12 @@ c+=(1.-2.*uRain)*uW.x*uSunCol*60.*smoothstep(.99996,.99999,dot(d,SUN_D))+(1.-2.*
 /*moon*/
 if(uRain>.01){ // cloud that moves: heavy and dark underneath, torn where it is thinner, with shafts of rain hanging from it far off; lightning lights it from within
 float up=max(d.y,0.),s=uStorm.x;vec2 p=d.xz/(up+.16),w=vec2(uTime*.010,uTime*.006)*(1.+2.2*s);float a=fbm(p*.55+w),b=fbm(p*1.6+w*2.3+a*1.7),n=smoothstep(.28,.74,a*.6+b*.4);c*=mix(1.,mix(1.42,.50,n),uRain*(.40+.60*s));
-if(uW.z>.01){float m=degrees(acos(clamp(dot(d,SUN_D),-1.,1.))),thin=1.-n;c*=1.+uW.z*uRain*(1.-.9*s)*thin*(1.5*exp(-m/3.5)+.6*exp(-m/13.)+.9*smoothstep(5.,3.6,m)*thin*thin);} // the moon behind torn cloud: silver where it is thin
-if(s>.01){vec2 h=normalize(d.xz+1e-5);float fall=smoothstep(.40,.72,n2(h*4.5+w*3.))*smoothstep(.02,.07,up)*smoothstep(.34,.10,up);c*=1.-.38*s*fall*(.7+.3*n2(vec2(dot(h,vec2(37.,19.)),up*3.)));
+if(uW.z>.01){float m=degrees(acos(clamp(dot(d,SUN_D),-1.,1.))),thin=1.-n;c*=1.+uW.z*uRain*(1.-.9*s)*thin*(1.5*exp(-m/3.5)+.6*exp(-m/13.)+.9*(1.-smoothstep(3.6,5.,m))*thin*thin);} // the moon behind torn cloud: silver where it is thin
+if(s>.01){vec2 h=normalize(d.xz+1e-5);float fall=smoothstep(.40,.72,n2(h*4.5+w*3.))*smoothstep(.02,.07,up)*(1.-smoothstep(.10,.34,up));c*=1.-.38*s*fall*(.7+.3*n2(vec2(dot(h,vec2(37.,19.)),up*3.)));
 c+=vec3(.70,.80,1.)*uStorm.z*(pow(max(dot(d,uBolt.xyz),0.),uBolt.w)*(.30+1.25*(1.-n)*(.5+b))+.05);}}
 o=vec4(c,1.);}`
+/** The sky where a chip can do nothing with that one: the light of the hour, no picture. */
+export const SKY_PLAIN_FS = /* glsl */ `${HEAD}in vec3 vD;out vec4 o;uniform vec3 uSky;void main(){o=vec4(uSky*(.72+.75*max(normalize(vD).y,0.)),1.);}`
 
 
 export const WATER_VS = /* glsl */ `${HEAD}in vec3 position;uniform mat4 modelMatrix;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;uniform mat4 uMirrorM;out vec3 vW;out vec4 vR;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vR=uMirrorM*w;gl_Position=projectionMatrix*viewMatrix*w;}`
