@@ -20,12 +20,12 @@
 </p>
 
 A museum of stone that you walk through in the browser, with no install and no plug-in: a palace cut out of one
-mountain, with a tower standing in its court, a hall of sixty-four pillars, a vaulted nave, a white marble gallery
-and a stepwell under a waterfall. It shows 186 scanned works: the workshop's own fifteen pieces, and 171 from India and
-the world whose scans are shared openly or shown by permission. Any of them can be opened and turned in the light of its
-own room. Visitors can also watch six ways of working stone, play five games, swim, and ask the workshop
-about a piece in the Bazaar. The museum shares one database and one set of accounts with the hand block printing
-museum and the clay pavilion.
+mountain, with a tower standing in its court, a hall of sixty-four pillars, a white marble gallery
+and a stepwell under a waterfall. It shows 186 scanned works, the workshop's own fifteen and 171 from India and
+the world, and any of them can be opened and turned in the light of its own room. Visitors can also watch six ways of
+working stone, play five games, swim, see the night under a large moon or a monsoon storm, and ask the workshop
+about a piece in the Bazaar. The museum shares its database, its accounts and Sutradhar, the curators' common office,
+with the hand block printing museum and the clay pavilion.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme-kit/assets/stats-dark.svg">
@@ -48,12 +48,14 @@ museum and the clay pavilion.
 |---|---|---|---|
 | Walk by click, keys, touch or gamepad; run, climb, swim, dive | visitors | `src/stone/engine/visitor.ts`, `src/stone/world/body.ts` | [Museum guide](docs/MUSEUM.md#controls-and-url-parameters) |
 | 186 works to open, turn and light with a lamp | visitors | `src/stone/world/collection.ts`, `src/stone/ui/Inspect.tsx` | [The works](docs/MUSEUM.md#the-works) |
-| The sun of the visitor's own clock, rain, a lamp to carry | visitors | `src/stone/sky`, `src/stone/engine/rain.ts` | [Light and graphics](docs/MUSEUM.md#light-and-graphics) |
+| The sun of the visitor's own clock and place, a large moon, rain and storm, a lamp to carry | visitors | `src/stone/sky`, `src/stone/engine/rain.ts`, `src/stone/engine/moon.ts` | [Light and graphics](docs/MUSEUM.md#light-and-graphics) |
 | A path-traced photograph of the view | visitors | `src/stone/engine/photo.ts` | [Design](docs/DESIGN.md#light) |
 | Six demonstrations, five games, masons' marks, passport | visitors | `src/stone/making`, `src/stone/games`, `src/stone/ui/passport.ts` | [Things to do](docs/MUSEUM.md#demonstrations-games-and-the-passport) |
 | The Bazaar: listings, basket, enquiry, commission | visitors, workshop | `src/stone/market`, `app/bazaar` | [The Bazaar](docs/MUSEUM.md#the-bazaar), [Payments](docs/PAYMENTS.md) |
+| English and the twenty-two languages of the Eighth Schedule | visitors | `src/stone/i18n` | [Languages](docs/VISITING.md#languages) |
 | Other visitors, led tours, VR and AR | visitors, staff | `src/stone/live-visitors`, `src/stone/xr` | [Live and XR](docs/MUSEUM.md#other-visitors-led-tours-vr-and-ar) |
 | Works, labels, film and opening hour as releases | curators | `src/stone/content`, `src/server/stone.ts` | [Backend](docs/BACKEND.md#the-museums-content-drafts-and-releases) |
+| Sutradhar, one office for every museum: light, sky, rooms, walks and words | curators | `src/stone/sutradhar`, `src/server/sutradhar.ts` | [Sutradhar](docs/BACKEND.md#sutradhar-the-common-office) |
 | 3D scan import and deep zoom tiling | curators | `src/admin/pipeline` | [Capture guide](docs/CONTENT_CAPTURE.md) |
 | Heat maps, film funnel, errors, CSV | admins | `src/server/handlers/curatorAnalytics.ts` | [Analytics](docs/API.md#analytics) |
 | Printable guide, QR labels, maker pages, credits | visitors | `app/guide`, `app/qr`, `app/makers`, `app/credits` | [Museum guide](docs/MUSEUM.md#pages-outside-the-3d-view) |
@@ -86,6 +88,7 @@ flowchart LR
   S3[("S3 and CDN<br/>files under stone/")]
   RT["Supabase Realtime<br/>when set up"]
   PAY["Payment companies<br/>when keys are set"]
+  SU["Sutradhar<br/>the common office"]
   OT["Hand block and clay<br/>sister museums"]
   B --> N
   H --> N
@@ -96,49 +99,63 @@ flowchart LR
   B -->|sculptures| S3
   B <-->|lights, tours| RT
   N <-->|bills| PAY
+  N -->|for staff| SU
+  SU --> PG
   OT -->|own rows| PG
   OT --> S3
   classDef accent fill:#762CB1,stroke:#5F1C93,color:#FFFFFF
   classDef gold fill:#FAEECD,stroke:#CD9200,color:#1E1B2E
   class N accent
-  class PG,S3,RT,PAY,OT gold
+  class PG,S3,RT,PAY,OT,SU gold
 ```
 
 ### Inside the mountain
 
-Visitors come in from the south through the Cleft, a canyon 94 m long, into a court 80 m deep with walls 36 m high. The
-tower in its middle was never raised: it is what was left when the court was cut away. Halls open on every side, and
-the ground steps down in the north to a pool under the great fall.
+Visitors come in from the south through the Cleft, a winding canyon, to the Ambulatory, a gallery bent all round the court.
+The court is a star, 84 m from point to point, with walls 36 m high. The tower in its middle was never raised: it is what was
+left when the court was cut away. Every hall has its door on the Ambulatory, and the ground steps down in the north to a pool
+under the great fall. There are ten loops and no dead end.
 
 ```mermaid
 %%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","secondaryColor":"#FAEECD","secondaryTextColor":"#1E1B2E","secondaryBorderColor":"#CD9200","tertiaryColor":"#F3F1FA","tertiaryTextColor":"#1E1B2E","tertiaryBorderColor":"#A7A3BC","mainBkg":"#F2E9FE","nodeBorder":"#9148D2","nodeTextColor":"#1E1B2E","lineColor":"#AA69E9","textColor":"#857F9E","edgeLabelBackground":"#F9F5FF","clusterBkg":"#F9F5FF","clusterBorder":"#D6B6FB","titleColor":"#762CB1","noteBkgColor":"#FAEECD","noteTextColor":"#1E1B2E","noteBorderColor":"#CD9200","actorBkg":"#F2E9FE","actorBorder":"#9148D2","actorTextColor":"#1E1B2E","actorLineColor":"#AA69E9","signalColor":"#AA69E9","signalTextColor":"#857F9E","labelBoxBkgColor":"#F2E9FE","labelBoxBorderColor":"#9148D2","labelTextColor":"#1E1B2E","loopTextColor":"#857F9E","activationBkgColor":"#E7D5FE","activationBorderColor":"#9148D2","sequenceNumberColor":"#FFFFFF","transitionColor":"#AA69E9","transitionLabelColor":"#857F9E","stateLabelColor":"#1E1B2E","stateBkg":"#F2E9FE","compositeBackground":"#F9F5FF","compositeTitleBackground":"#F2E9FE","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F9F5FF","relationColor":"#AA69E9","relationLabelBackground":"#F9F5FF","relationLabelColor":"#1E1B2E"}}}%%
 flowchart TD
-  CL(["The Cleft<br/>the way in"]) --> CO["Court of the Monolith<br/>tower and moat"]
+  CL(["The Cleft<br/>the way in"]) --> AM["The Ambulatory<br/>round the court"]
+  AM --- CO["Court of the Monolith<br/>tower and moat"]
   CO --- SA["The Sanctum<br/>inside the tower"]
   subgraph West["West of the court"]
     MA["The White Gallery"]
+    LO["The Lotus Court"]
     BZ["The Bazaar"]
   end
   subgraph East["East of the court"]
     NA["The Nave"]
+    QU["The Quarry"]
     WS["The Workshop"]
   end
-  CO --- MA
-  CO --- BZ
-  CO --- NA
-  CO --- WS
-  CO --> HA["Hall of Pillars"]
+  AM --- MA
+  AM --- BZ
+  AM --- NA
+  AM --- WS
+  MA --- LO --- BZ
+  NA --- QU --- WS
+  AM --> HA["Hall of Pillars"]
+  HA --- MO["Court of the Moon"]
+  HA --- MN["Court of the Morning"]
   subgraph North["Round the water"]
     DE["The Descent<br/>stepwell and pool"]
     ST["The Star Chamber"]
+    NC["The Nine Cells"]
     GR["The Gallery of Reliefs"]
+    DR["The Dark Room"]
     CC["Court of the Colossus"]
   end
   HA --> DE
   DE --- ST
+  DE --- NC
   DE --- GR
-  GR --- CC
-  CO -.->|stair in the south-east| RI["The Rim<br/>43 m up"]
+  GR --- DR --- CC
+  AM -->|four stairs| UP["The Upper Walk<br/>bridge to the tower"]
+  UP -->|two stairs| RI["The Rim<br/>43 m up"]
   classDef accent fill:#762CB1,stroke:#5F1C93,color:#FFFFFF
   classDef gold fill:#FAEECD,stroke:#CD9200,color:#1E1B2E
   class CO accent
@@ -147,7 +164,7 @@ flowchart TD
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme-kit/assets/pipeline-film-dark.svg">
-  <img src="docs/readme-kit/assets/pipeline-film-light.svg" width="100%" alt="The guided film, from day to night: the Cleft and the court, the Workshop and the Bazaar, the Nave in evening sun, the Hall of Pillars, the reliefs and the colossus, and the Descent">
+  <img src="docs/readme-kit/assets/pipeline-film-light.svg" width="100%" alt="The guided film, by day, evening and night: the Cleft and the court, the Workshop and the Bazaar, the Nave in evening sun, the Hall of Pillars at night, the reliefs and the colossus, and the Descent by day">
 </picture>
 
 | Picture quality | Chosen by Auto for | Stone textures | Edge smoothing | Mirror in the water | Sculpture close by |
@@ -162,9 +179,10 @@ then follows the frame time. A level the visitor picks stays as picked: nothing 
 of older frames. Bounced light is worked out beforehand and stored, so the walking view is not real-time ray tracing. The
 photograph is a path tracer: it holds the view still and follows the light through 48 passes, or 96 on High.
 
-The sculptures come room by room. While the entry screen shows, the museum downloads a light copy of every work, about 33 MB, and the close copies of the
-first rooms. The other rooms follow by themselves, the nearest to the visitor first, and a jump stays dark until its room is whole. On Low, and with the browser's data saver
-on, close copies come as one walks. The whole scans, about 1,050 MB in all, arrive as one walks up to a work or opens it.
+The museum comes room by room, ahead of the visitor. While the entry screen shows, only the rooms that can be seen from the way in are downloaded: about 30, 42 or
+60 MB on Low, Medium and High. The others follow by themselves, those that will be seen soonest first: a room's stone and light, then its works as they look from
+afar, then what shows only from close by. Whoever is quicker than the line is stopped where the picture is still whole, and a bar names the room and how far
+it is. On Low, and with the browser's data saver on, close copies come as one walks. The whole scans, about 1,050 MB in all, arrive as one walks up to a work or opens it.
 
 ## <img src="docs/readme-kit/assets/icons/layers.svg" width="32" align="top" alt="">&nbsp; Built with
 
@@ -224,7 +242,7 @@ Every scan, texture, sky and survey is credited on [`/credits`](https://carved-m
 
 Controls: drag to look, click the floor to walk there, or use **WASD** with **Shift** to run; **Space** jumps and climbs, **C**
 dives; click a work to walk up and open it, **E** for what is near; **M** map, **L** works, **T** things to do, **K** passport,
-**P** photo, **H** help. The pointer is always free.
+**P** photo, **U** seen from above, **H** help. The pointer is free; **V** holds it for those who like mouse look.
 
 > [!CAUTION]
 > `USE_REMOTE=1`, which the two older museums know, is refused here. A remote database or bucket opens only when it is
@@ -275,6 +293,7 @@ flowchart LR
 | `MASTER_ADMIN_EMAILS` matches in all three deployments | each start re-syncs the shared list of masters |
 | `LIVE_TOKEN_SECRET` and the live room are this museum's own | a docent's token counts here only |
 | Meta keys this app owns start with `stone:` | seeding one site never counts as seeding another |
+| Sutradhar, the common office, is forwarded from `/sutradhar` on each site | staff of every museum work in one place; with nothing set there, a museum is as it was made |
 
 The full contract is in [docs/BACKEND.md](docs/BACKEND.md#three-museums-one-database).
 
@@ -306,9 +325,11 @@ The full contract is in [docs/BACKEND.md](docs/BACKEND.md#three-museums-one-data
 flowchart LR
   P([Push to main]) --> V["Verify<br/>types, lint, tests, build"]
   P --> T["Bazaar tests<br/>on Postgres 17"]
+  P --> O["Opens and draws<br/>low, medium, high"]
   P --> S["Sculptures<br/>to the CDN"]
   V --> M["Migrate<br/>schema only"]
   T --> M
+  O --> M
   M --> D["Vercel<br/>builds main"]
   S --> D
   D --> H{"This commit live,<br/>db = postgres?"}
@@ -317,6 +338,7 @@ flowchart LR
   L --> R["Play and trace<br/>the live museum"]
   PR([Pull request]) --> V
   PR --> T
+  PR --> O
   classDef accent fill:#762CB1,stroke:#5F1C93,color:#FFFFFF
   class D accent
 ```
@@ -327,8 +349,10 @@ flowchart LR
 | `play.yml` | after a release, by hand | walks, swims and opens works on the live site with a real mouse, in the engines of Chrome, Safari and Firefox, and sends robots through the mountain |
 | `trace.yml` | after a release, branches `check/…`, by hand | reads the brightness of every frame, to find blinks |
 | `ci.yml` | pull requests, by hand | the query-count tests against Postgres 17 |
-| `pictures.yml` | by hand | takes the landing page's pictures again |
-| `preview.yml`, `ui-preview.yml`, `start.yml` | branches `look/…`, `ui/…`, `start/…` | photographs new things or the interface before a release; times a first visit on Windows |
+| `pictures.yml` | branches `pictures/…`, by hand | takes the landing page's pictures again |
+| `light.yml` | branches `look/light…` | bakes the light of the rooms on many machines at once; `after.yml` (`after/…`) then puts the bake in place and tests all that follows from it |
+| `preview.yml`, `ui-preview.yml`, `more.yml` | branches `look/…`, `ui/…`, `more/…` | photographs new things, the interface, or the tour, close look and framed views before a release |
+| `fit.yml`, `start.yml` | branches `fit/…`, `start/…` | the loading screen in every window size and language; times a first visit on Windows |
 | `readme-check.yml` | README, `docs/`, `.claude/skills` or kit changes | kit assets match `kit.json`, SVG safety rules, xmllint, image budgets, every mermaid block renders on github.com, preview PNGs |
 
 `node scripts/deploy/settings.mjs --check` says which settings are missing in AWS Parameter Store, GitHub or Vercel; it prints names,
@@ -340,15 +364,18 @@ never values.
 |---|---|
 | What is in the museum, and how do I place a work or change a room? | [docs/MUSEUM.md](docs/MUSEUM.md) |
 | How are the stone, the light and the photograph made? | [docs/DESIGN.md](docs/DESIGN.md) |
+| How do I change the plan or add a room? | [docs/PLAN.md](docs/PLAN.md) |
+| What was the idea behind the present plan? | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | What can a visitor do, with which keys, links and switches? | [docs/VISITING.md](docs/VISITING.md) |
 | Why do the controls feel as they do? | [docs/ERGONOMICS.md](docs/ERGONOMICS.md) |
 | How do the backend, the studio, sign-in and deploy work? | [docs/BACKEND.md](docs/BACKEND.md) |
 | What does each endpoint take and return? | [docs/API.md](docs/API.md) |
 | How does the Bazaar take payment, once it may? | [docs/PAYMENTS.md](docs/PAYMENTS.md) |
 | How do we scan a sculpture and bring it in? | [docs/CONTENT_CAPTURE.md](docs/CONTENT_CAPTURE.md) |
-| What are the workshop and the owner still to send or decide? | [docs/CONTENT_STILL_NEEDED.md](docs/CONTENT_STILL_NEEDED.md) |
+| What is still to be sent, decided or tried? | [docs/CONTENT_STILL_NEEDED.md](docs/CONTENT_STILL_NEEDED.md) |
 | What do the three museums do, side by side? | [docs/FEATURES.md](docs/FEATURES.md) |
 | What was found wrong, and what is still weak? | [docs/AUDIT.md](docs/AUDIT.md) |
+| How do I take pictures and frame times on a computer with a graphics chip? | [docs/RUNBOOK.md](docs/RUNBOOK.md) |
 | How do headsets and phones place the museum in a room? | [src/stone/xr/README.md](src/stone/xr/README.md) |
 | How would I build the next walkthrough, for another craft? | [.claude/skills/walkthrough-build](.claude/skills/walkthrough-build/SKILL.md) |
 | How do I measure and mend a slow or flickering walkthrough? | [.claude/skills/walkthrough-performance](.claude/skills/walkthrough-performance/SKILL.md) |
@@ -358,7 +385,7 @@ never values.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme-kit/assets/timeline-dark.svg">
-  <img src="docs/readme-kit/assets/timeline-light.svg" width="100%" alt="The museum so far, all on 23 December: the first rooms, a body that runs and swims, the museum online, the Bazaar's payments built, three new rooms and downloads finished before entry; the workshop's answers next">
+  <img src="docs/readme-kit/assets/timeline-light.svg" width="100%" alt="The museum so far. 23 December: the first rooms, the museum online, the Bazaar's payments built. 24 December: twenty-two languages of India. 25 December: storm and moon, then the new building online with Sutradhar. Next: the workshop's answers">
 </picture>
 
 Production is [carved-mountain.vercel.app](https://carved-mountain.vercel.app), deployed from `main` by `deploy.yml`. All
