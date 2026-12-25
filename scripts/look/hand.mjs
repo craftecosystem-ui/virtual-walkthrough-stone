@@ -15,7 +15,7 @@ try {
   const p = await b.newPage(); p.on('pageerror', (e) => { console.log('page error', e.message); wrong++ })
   await p.goto(`${base}/gallery?autostart&noarrival&nolive&noanalytics&hour=day&quality=${tier}`); await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 120000 })
   // steps of the test's own do not wait for a room, as the picture does for a visitor: every room stands first
-  await p.waitForFunction(() => { const e = window.__museum.engine; return !e.busy && !e.late.size && [...e.lits.values()].every((l) => l.ready) }, { timeout: 180000, polling: 200 })
+  await p.waitForFunction(() => { const e = window.__museum.engine; return !e.busy && !e.late.size && [...e.lits.values()].every((l) => l.ready) && e.hung }, { timeout: 180000, polling: 200 })
   for (const id of WORKS) {
     const r = await p.evaluate(async (id) => {
       const e = window.__museum.engine, q = e.stood(id), wait = (ms) => new Promise((k) => setTimeout(k, ms)); if (!q) return null; e.fixedScale = false; window.__museum.teleport(q.slot.x + 2 * Math.sin((q.slot.yaw * Math.PI) / 180), q.slot.z - 2 * Math.cos((q.slot.yaw * Math.PI) / 180), 0, 0); await wait(1500); e.openPiece(id); const t0 = performance.now(); while (!q.full && performance.now() - t0 < 25000) await wait(200); await wait(4000)
