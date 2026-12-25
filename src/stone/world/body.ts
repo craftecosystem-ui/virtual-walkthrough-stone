@@ -71,10 +71,13 @@ export class Body {
 
   /** Stand somewhere. The floor is looked for from a little above `y`. */
   place(x: number, y: number, z: number) {
-    const f = this.c.floor(x, y + 1.2, z, 6); this.p.set(x, f > -Infinity ? f : y, z); this.v.set(0, 0, 0); this.climb = -1; this.fell = 0; this.air = 0; this.calm = 0; this.jam = 0; this.tug = 0; this.trial = null; this.onFloor = f > -Infinity; this.wind.set(0, 0, 0); this.safe.copy(this.p); this.spots = [this.p.clone()]; this.water()
+    const f = this.c.floor(x, y + 1.2, z, 6); this.p.set(x, f > -Infinity ? f : y, z); this.v.set(0, 0, 0); this.climb = -1; this.fell = 0; this.air = 0; this.calm = 0; this.jam = 0; this.tug = 0; this.trial = null; this.onFloor = f > -Infinity; this.wind.set(0, 0, 0); this.water()
+    if (this.onFloor || !this.spots.length) { this.safe.copy(this.p); this.spots = [this.p.clone()] } // a place without a floor is none to come back to
   }
   /** Back to the last place that was firm and dry. */
   recover() { const s = this.spots; this.lost++; this.lostAt.copy(this.p); this.place(this.safe.x, this.safe.y, this.safe.z); this.spots = s }
+  /** Set down inside the stone: nothing under the feet, however deep. */
+  get nowhere() { return !this.onFloor && this.wet === 'dry' && this.c.floor(this.p.x, this.p.y + 1.2, this.p.z, 200) === -Infinity }
   get safePlace(): Readonly<THREE.Vector3> { return this.safe }
 
   step(dt: number, a: Ask) {

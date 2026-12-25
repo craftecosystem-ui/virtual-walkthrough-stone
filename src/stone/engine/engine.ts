@@ -28,6 +28,7 @@ import { BREAKERS, FALL_FOOT, lip, LIP_BEDS, pour } from '../world/lip'
 import { Rooms, NEVER } from './rooms'
 import { type Rained, rainedOf } from './rained'
 import { type Sight, sightFor, stoneName } from './sight'
+import { Turns } from './turns'
 import { thinned, unpackSteps, type Steps } from './steps'
 import { Pixels } from './pixels'
 import { Charted, NOWHERE } from './charted'
@@ -355,7 +356,9 @@ export class Engine {
   }
   /** What has to stand before one may enter. */
   private begin: P.ZoneId[] = P.SEES.cleft
-  private raising: Promise<void> = Promise.resolve()
+  private raising = new Turns<string>(() => this.wanted())
+  /** The rooms a jump or an open eye waits for. */
+  private wanted(): readonly string[] { return this.aimed?.sees ?? this.needed(this.flight || get().zone) }
   /** Between two pieces of such work. No frame is spared while the picture is dark, or would be: behind the doors, behind closed eyes, or when a room is missing in what is looked at. */
   private step: Pace = pace(() => !this.stocked || this.dark > 0 || this.post.fade <= 0 || (this.late.size > 0 && this.needed(this.flight || get().zone).some((z) => this.late.has(z))))
   /** Rooms' stone goes to the chip block by block, drawn into a single point that nobody sees. */
@@ -373,14 +376,14 @@ export class Engine {
     const l = this.late.get(id); if (!l) return Promise.resolve()
     const build = async () => {
       const got = await Promise.all(l.files.map(async (f) => stoneOf((await this.loader.parseAsync(await this.rooms.take(f), '/world/')).scene)))
-      await (this.raising = this.raising.catch(() => {}).then(async () => {
+      await this.raising.take(id, async () => {
         // cut and handed to the chip a piece at a time, unseen; then it stands from one frame to the next, sun and all
         await this.step(true); if (this.dead || !this.late.has(id)) return
         const made: Chunk[] = []; for (const [i, k] of l.names.entries()) { const job = this.making(k, got[i]); let r = job.next(); while (!r.done) { await this.step(); r = job.next() } made.push(r.value) }
         await this.handed(made); if (this.dead || !this.late.has(id)) return
         for (const c of made) { this.scene.add(c.mesh); this.chunks.push(c) } this.sunMaps(made); this.soaked(made); this.late.delete(id); this.rooms.spent(l.files); this.mirrored = null
         for (const z of Object.keys(CUBES) as P.ZoneId[]) if ((this.sight?.around(CUBES[z]!.at[0], CUBES[z]!.at[2], 4)?.has(id) ?? P.SEES[z].includes(id)) && !this.cubeJobs.some((j) => j[0] === z && j[1] === 0)) { this.cubeJobs = this.cubeJobs.filter((j) => j[0] !== z); this.queueCube(z) }
-      }))
+      })
     }
     return (l.coming ??= build().catch((e) => { console.warn(`[stone] ${id} is not here yet`, e); l.tries++; l.failed = performance.now(); l.coming = null }))
   }
@@ -402,11 +405,11 @@ export class Engine {
   }
   private dark = 0
   /** The light of rooms lit point by point, with their carving and finer pillars: put up as soon as their files are here, one room after another, or asked for at once if a jump waits for them. No name: every room. */
-  private row: Promise<void> = Promise.resolve()
+  private row = new Turns<string>(() => this.wanted())
   kindle(id?: string): Promise<void> {
     if (!id) return Promise.all([...[...this.late.keys()].map((k) => this.raise(k)), ...[...this.lits.keys()].map((k) => this.kindle(k).then(() => this.refine(k)))]).then(() => {})
     const l = this.lits.get(id); if (!l || l.ready) return Promise.resolve()
-    return (l.coming ??= (this.row = this.row.then(() => (this.dead ? undefined : this.brighten(l)))).catch((e) => { console.warn(`[stone] ${l.id} stays in plain light for now`, e); l.tries++; l.failed = performance.now(); l.coming = null; if (l.tries >= 3) for (const c of this.chunks) if (roomOf(c.zone) === l.id) void this.cornered(c).catch(() => {}) }))
+    return (l.coming ??= this.row.take(l.id, async () => (this.dead ? undefined : this.brighten(l))).catch((e) => { console.warn(`[stone] ${l.id} stays in plain light for now`, e); l.tries++; l.failed = performance.now(); l.coming = null; if (l.tries >= 3) for (const c of this.chunks) if (roomOf(c.zone) === l.id) void this.cornered(c).catch(() => {}) }))
   }
   /** Gives a room's stone the light of its corners, which is not fetched with it: for the photograph's rays, and where its map cannot be had. */
   private async cornered(c: Chunk) {
@@ -1743,7 +1746,7 @@ export class Engine {
     this.dusk(this.cur.w[2]!, this.seen(zone))
     if (ours) { ours.apply(this.u, (id) => { const r = id.replace(STANDS, ''); return r in EXPO ? r : null }, this.stoneU, [...this.placed.values()].map((q) => ({ uniforms: q.uniforms, slot: q.slot })), this.water, (this.u.uTorch.value as THREE.Vector4).w > 0, dt); this.u.uHaze.value = this.haze * ours.haze(air ? 'rim' : zone, dt) }
     this.post.moon = (this.u.uW.value as THREE.Vector3).z > 0.003 && this.moon.uniforms.uMoonW.value.x > 0
-    const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); if (cam === this.camera) this.veil(zone); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.gl.render(this.scene, cam); this.post.lid = this.visitor.lid; this.post.settled = !!this.inspect && this.inHand > 1.5; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
+    const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); if (cam === this.camera) this.veil(zone); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.gl.render(this.scene, cam); this.post.lid = this.inspect || this.film.playing || this.rig ? Math.min(1, this.post.lid + dt * 3) /* they have eyes of their own: the visitor stands still meanwhile */ : this.visitor.lid; this.post.settled = !!this.inspect && this.inHand > 1.5; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
     if (this.eyes) for (const e of this.eyes) draw(e.cam, e.to); else draw(c, null)
     this.stats = { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, programs: this.gl.info.programs?.length ?? 0, ms: performance.now() - t0, scale: this.scale }
     this.seenOnce = true

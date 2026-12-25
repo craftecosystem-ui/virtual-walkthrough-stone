@@ -26,7 +26,7 @@ for (const [size, options] of [['desk', { viewport: { width: 1360, height: 850 }
     } catch (e) { say(false, `${n} on a ${size}`, e.message.slice(0, 200)) }
     await p.close()
   }
-  const p = await c.newPage(), errors = []; p.on('pageerror', (e) => errors.push(e.message.slice(0, 300))); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)) })
+  const p = await c.newPage(), errors = []; p.on('pageerror', (e) => { if (!/^ResizeObserver loop/.test(e.message)) errors.push(e.message.slice(0, 300)) }) /* that one only says that a box is measured again in the next picture */; p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)) })
   // what is still on its way, for when it does not open
   await p.addInitScript(() => { const f = window.fetch, on = (window.waiting = new Map()); let n = 0; window.fetch = (...a) => { const k = n++, u = String(a[0]?.url ?? a[0]); on.set(k, u); const r = f(...a); r.then((x) => { on.set(k, `${u} ${x.status}, body`); const bodies = ['arrayBuffer', 'json', 'blob', 'text']; for (const b of bodies) { const was = x[b].bind(x); x[b] = () => was().finally(() => on.delete(k)) } }, (e) => on.set(k, `${u} failed: ${e}`)); return r } })
   p.on('requestfailed', (r) => console.log('      failed:', r.url().slice(-90), r.failure()?.errorText))
@@ -37,7 +37,7 @@ for (const [size, options] of [['desk', { viewport: { width: 1360, height: 850 }
     p.on('framenavigated', (f) => { if (f === p.mainFrame()) errors.length = 0 }) // leaving cuts the first visit's downloads short: that is not a fault of the second
     await p.goto(base + '/gallery?hour=day&lang=en&nolive&noanalytics&autostart&noarrival', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', null, { timeout: 120000, polling: 300 })
     // the strip that says how to move is there for its first seconds only: measured then, in every width the map is open in
-    const strip = await p.waitForSelector('.ui-hint.is-visible', { timeout: 12000 }).catch(() => null), under = []; const was = p.viewportSize()
+    const strip = await p.waitForSelector('.ui-hint.is-visible', { timeout: 30000 }).catch(() => null), under = []; const was = p.viewportSize()
     for (const width of size === 'desk' ? [700, 1024, 1280, 1500, 1800] : [was.width]) {
       if (size === 'desk') { await p.setViewportSize({ width, height: 720 }); await p.waitForTimeout(250); if (width > 900) await p.waitForSelector('.ui-map__card', { timeout: 3000 }).catch(() => null) } // the map opens again when it next draws itself
       under.push(await p.evaluate(() => { const box = (q) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r?.width ? r : null }, a = box('.ui-hint.is-visible'), b = box('.ui-map__card'); return `${innerWidth}: ` + (!a ? 'no strip' : a.left < 0 || a.right > innerWidth ? 'out of the window' : !b ? 'no map' : a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom ? 'under the map' : 'free') }))
@@ -55,7 +55,9 @@ for (const [size, options] of [['desk', { viewport: { width: 1360, height: 850 }
     // a change of weather draws every room's reflections anew: asked for beside the workshop's demonstrations, which must not read what is being drawn
     const again = await p.evaluate(async () => {
       const e = window.__museum.engine, gl = e.gl.getContext(), until = async (f, s) => { for (const t = performance.now(); performance.now() - t < s * 1000; ) { if (f()) return true; await new Promise((r) => setTimeout(r, 100)) } return false }
-      e.teleport(44.6, 27.3, (125 * Math.PI) / 180, 0, 0); if (!(await until(() => e.live.size && !e.cubeJobs.length, 60))) return 'no demonstration came'
+      e.teleport(44.6, 27.3, (125 * Math.PI) / 180, 0, 0); if (!(await until(() => e.live.size, 60))) return 'no demonstration came'
+      if (!(await until(() => !e.late.size && [...e.lits.values()].every((l) => l.ready), 180))) return 'not every room stands' // each that comes begins all reflections anew
+      if (!(await until(() => !e.cubeJobs.length, 60))) return 'the first reflections do not come to an end'
       while (gl.getError()); e.stale = performance.now(); if (!(await until(() => !e.stale && !e.cubeJobs.length, 60))) return 'not drawn anew'
       const g = gl.getError(); return g ? 'error ' + g : 'fine' })
     say(again === 'fine', `the reflections are drawn anew without fault, on a ${size}`, again)

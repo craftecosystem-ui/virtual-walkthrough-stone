@@ -230,10 +230,11 @@ export class Visitor {
     else if (!get().still && (w.path.length > 1 || t.face) && w.left(b) > 1.2) { const q = w.ahead(b), yaw = Math.atan2(q.x - p.x, -(q.z - p.z)); if (Math.abs(around(yaw - this.to.yaw)) > 0.12) turn(yaw, 2.6) }
     if (is === 'there' && (!t.face || Math.abs(around(t.face.yaw - this.yaw)) < 0.03)) { const then = t.then; this.halt(); then?.() }
   }
-  /** Stand somewhere, with one's feet at `y`. */
+  /** Stand somewhere, with one's feet at `y`; where the stone has no floor (a place kept from before a room was rebuilt), where one arrives in that room. */
   place(x: number, z: number, yaw: number, pitch: number, y: number) {
+    this.body?.place(x, y, z); if (this.body?.nowhere) { [x, z, yaw, pitch, y] = arriveAt(zoneAt(x, z, y), this.e.obstacles()); this.body.place(x, y, z) }
     this.yaw = (yaw * Math.PI) / 180; this.pitch = (pitch * Math.PI) / 180; this.halt(); this.lean2 = this.near = 1; this.dip = this.dipV = this.lean = this.down = 0; this.lid = 1; this.glide = null; this.eye = setting('walking', 'eyes')
-    if (this.body) { this.body.place(x, y, z); this.pos.copy(this.body.p) } else this.pos.set(x, y, z)
+    if (this.body) this.pos.copy(this.body.p); else this.pos.set(x, y, z)
     this.inside = null
     this.update(0)
   }
