@@ -115,7 +115,7 @@ export class Drenched {
   async heard(m: THREE.Mesh<THREE.BufferGeometry, THREE.RawShaderMaterial>, tells = true) {
     const k = `dry ${m.material.vertexShader}${m.material.fragmentShader}`; if (!this.like || this.known.has(k)) return; this.known.add(k); await this.gl.compileAsync(m, this.camera)
     if (!tells) { for (const kind of [0, 1]) this.first(m, false, kind); return }
-    if (this.gl.getContext().fenceSync) await answered(this.gl.getContext() as WebGL2RenderingContext, 3000) // what lies before it on the card is not its own time
+    await answered(this.gl.getContext() as WebGL2RenderingContext, 3000) // what lies before it on the card is not its own time
     let most = NaN; for (const kind of [0, 1]) { const ms = await this.timed(m, kind); if (!(ms <= most) && !Number.isNaN(ms)) most = ms } this.judge(most)
   }
   /** Dry programs that need no other wet one any more. */
