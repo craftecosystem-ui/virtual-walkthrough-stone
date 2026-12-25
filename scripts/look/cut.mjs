@@ -2,6 +2,7 @@
  * The traced photograph: whether it is the same, to the last point, handed to the graphics card in pieces and each kind of work in one; and where the time of a whole one goes.
  *   npx tsx scripts/look/cut.mjs <out folder> <medium|high> rooms       three rounds each: beside the pools, in the nave by lamplight, in the rain and in the workshop
  *   npx tsx scripts/look/cut.mjs <out folder> <medium|high> whole [n]   n photographs one after another in the Court beside the moat, each as long as a visitor's. Runs in the live museum's tree as well, to be set beside it.
+ *   npx tsx scripts/look/cut.mjs <out folder> <medium|high> open        whether this tree opens at all. CHROME_SAYS=1 also prints what the browser says of its graphics card.
  * A photograph that takes longer than MOST seconds (720) is stopped, and said to be unfinished. ROOMS=court-rain,hall-night looks at those only. SIZE=480x270 makes the window so small, for a computer that draws in software.
  */
 import fs from 'node:fs'
@@ -27,13 +28,17 @@ const tellAll = async (name, how, r) => { tell(name, how, r); const e = r.at.fil
   console.log(`     the page stood still: ${r.gaps.sort((a, b) => b[0] - a[0]).slice(0, 8).map(([ms, s]) => `${ms} ms (${s})`).join(', ') || 'never over 150 ms'}`); const c = await page.createCDPSession(); await c.send('HeapProfiler.collectGarbage'); const { JSHeapUsedSize: heap } = await page.metrics(); await c.detach(); console.log(`     kept afterwards: ${JSON.stringify(r.memory)}, heap ${Math.round(heap / 1e6)} MB`) }
 const set = async ([name, hour, at, to, air]) => { await stand(page, hour, at, to, air); await page.evaluate(() => { S.e.film.playing = false; S.e.frame(0) }); return name }
 try { await begin()
-  if (what === 'whole') { const name = await set(['court', 'day', [0, P.EYE, 31], pool('moat'), '']) /* the live museum arrives two metres further off */; for (let n = 1; n <= Number(times); n++) { const r = await shoot(false, 'whole'); await tellAll(`${name} ${n}`, 'as a visitor takes it', r); if (!r.ok) { bad++; break } } }
+  if (what === 'open') console.log('it opens')
+  else if (what === 'whole') { let name, tries = 0
+    // the graphics may be gone before the photograph begins: that is not its doing, so it is said and tried again
+    for (;;) { name = await set(['court', 'day', [0, P.EYE, 31], pool('moat'), '']) /* the live museum arrives two metres further off */; await rest(3000); if (!(await page.evaluate(() => S.e.gl.getContext().isContextLost()))) break; console.log(`${tier} ${name}: the graphics were lost BEFORE any photograph`); if (++tries > 2) throw new Error('lost three times before a photograph'); await close(); await begin() }
+    for (let n = 1; n <= Number(times); n++) { const r = await shoot(false, 'whole'); await tellAll(`${name} ${n}`, 'as a visitor takes it', r); if (!r.ok) { bad++; break } } }
   else for (const v of [['moon', 'day', eye('moon'), pool('moon'), ''], ['court', 'gold', eye('court'), pool('moat'), ''], ['court-rain', 'day', eye('court'), pool('moat'), 'rain'], ['stepwell', 'day', eye('stepwell'), pool('pool'), ''], ['hall-night', 'night', eye('hall'), on(eye('hall'), 0), ''], ['workshop', 'day', eye('workshop'), on(eye('workshop'), 1), '']].filter(([n]) => !process.env.ROOMS || process.env.ROOMS.split(',').includes(n))) { const name = await set(v)
-    const a = await shoot(false, 'pieces', 3); tell(name, 'in pieces', a); if (!a.ok) { bad++; await close(); await begin(); continue }
+    const a = await shoot(false, 'pieces', 3); await tellAll(name, 'in pieces', a); if (!a.ok) { bad++; await close(); await begin(); continue }
     const b = await shoot(true, 'one', 3); tell(name, 'each in one', b); if (!b.ok) { bad++; console.log('  one piece of each is too much here, so there is nothing to compare with'); await close(); await begin(); continue }
     const c = await shoot(true, 'again', 3); if (!c.ok) { bad++; tell(name, 'each in one again', c); await close(); await begin(); continue }
     const d = await page.evaluate(() => [apart('pieces', 'one'), apart('one', 'again')]), wrong = d[0].n > 2 * d[1].n || d[0].lit < 0.02; if (wrong) bad++
     console.log(`${wrong ? 'FAULT ' : ''}${tier} ${name}: ${d[0].n} points differ, ${d[0].most} at most; one against itself ${d[1].n} by ${d[1].most}; lit ${Math.round(100 * d[0].lit)} %`)
     if (d[0].n) for (const n of ['pieces', 'one']) fs.writeFileSync(path.join(out, `${tier}-${name}-${n}.png`), Buffer.from(await page.evaluate(async (n) => { const k = keep[n], c = new OffscreenCanvas(k.width, k.height); c.getContext('2d').putImageData(k, 0, 0); const b = new Uint8Array(await (await c.convertToBlob()).arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s) }, n), 'base64')) }
-} finally { await close() }
+} catch (x) { bad++; console.log('WRONG: the look came to its end:', x.stack) } finally { await close?.() }
 console.log(`${tier}: ${bad} faults`); if (bad) process.exitCode = 1

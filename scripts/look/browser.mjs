@@ -40,8 +40,8 @@ export async function open(tier = 'medium', { before = null, got = null, slow = 
     fs.createReadStream(f).pipe(r)
   })
   await new Promise((k) => srv.listen(0, '127.0.0.1', k))
-  const win = process.platform === 'win32', b = await pp.launch({ executablePath: CHROME, headless: true, protocolTimeout: Number(process.env.LOAD_MS ?? 300000), args: [...(win ? ['--use-angle=d3d11'] : []), ...(process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-shader-disk-cache'], defaultViewport: { width: 1440, height: 810 } })
-  const p = await b.newPage(), close = async () => { await b.close(); srv.close() }
+  const win = process.platform === 'win32', b = await pp.launch({ executablePath: CHROME, headless: true, dumpio: !!process.env.CHROME_SAYS /* what the browser itself has to say, a lost graphics card above all */, protocolTimeout: Number(process.env.LOAD_MS ?? 300000), args: [...(process.env.CHROME_SAYS ? ['--enable-logging=stderr'] : []), ...(win ? ['--use-angle=d3d11'] : []), ...(process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-shader-disk-cache'], defaultViewport: { width: 1440, height: 810 } })
+  const p = await b.newPage(), close = async () => { if (process.env.CHROME_SAYS) await new Promise((k) => setTimeout(k, 2000)) /* its last words come late */; await b.close(); srv.close() }
   p.on('console', (m) => { if (/Shader Error|not compiled|the graphics are lost/.test(m.text())) { console.log(m.text().slice(0, 900)); process.exitCode = 1 } }); p.on('pageerror', (x) => console.log('page error', x.message.slice(0, 400)))
   await p.evaluateOnNewDocument(() => addEventListener('webglcontextlost', (x) => { if (x.target.isConnected) console.error('the graphics are lost: every picture after this one is black, and two black ones are alike') }, true)) // such a run is red, whatever it compared
   if (before) await p.evaluateOnNewDocument(before)

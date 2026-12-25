@@ -35,7 +35,7 @@ import { borrowed, extra } from './behind'
 import { Carved, type Lit } from './carved'
 import { face, MOON, moon } from './moon'
 import { Alight, bowlAt, DIM, DUSK, FACING, type Lit as Needy, placed as onFloor } from './alight'
-import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, type Traceable } from './photo'
+import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, toCard, type Traceable } from './photo'
 import { openCollider } from '../world/collide'
 import { Body } from '../world/body'
 import { framed, looked, Shown, Water, waterUniforms } from './water'
@@ -1401,6 +1401,8 @@ export class Engine {
   /** Where the time of the last photograph went, by name: how often, milliseconds in all, the longest once. `drawing` is spent on the page's own thread, `waiting for the card` is not; `rounds` is each pass from end to end. */
   spent: Record<string, { n: number; ms: number; longest: number }> = {}
   rounds: number[] = []
+  /** The last photograph's programs, kept till the next one has taken them over: getting them ready anew takes seconds. */
+  private darkroom: THREE.Material[] = []
   /** For scripts/look/cut.mjs only: every kind of work in one piece. */
   asOne = false
   /**
@@ -1421,7 +1423,7 @@ export class Engine {
         parts.push({ geometry: g, matrix: new THREE.Matrix4().makeTranslation(m.lo[0], m.lo[1], m.lo[2]).scale(new V(m.ext, m.ext, m.ext)), radiance: (i, out) => { const mt = Math.round(S0.getX(i)), a = alb[mt] ?? alb[0], op = L.getX(i) ** 2, bs = (S0.getZ(i) / 255) ** 2, d = L.getY(i) ** 2 * 0.5, e = L.getZ(i) ** 2 * 0.5, t = [T.getX(i) ** 2, T.getY(i) ** 2, T.getZ(i) ** 2]; for (let k = 0; k < 3; k++) out[k] = a[k] * (op * sky.getComponent(k) + t[k] * (bs * sky.getComponent(k) + d * sun.getComponent(k) + e * gold.getComponent(k))); out[3] = mt } })
       }
       for (const q of this.placed.values()) if (q.far && sees.includes(q.slot.zone) && Math.hypot(q.slot.x - cam.position.x, q.slot.z - cam.position.z) < 45) { const pr = q.uniforms.uProbe.value as THREE.Vector4[], e = pr.reduce((a, p) => a + p.x / 6, 0); q.far.updateMatrixWorld(true); q.far.traverse((n) => { const x = n as THREE.Mesh; if (x.isMesh) parts.push({ geometry: x.geometry, matrix: x.matrixWorld, radiance: (_, out) => { for (let k = 0; k < 3; k++) out[k] = 0.35 * (e * sky.getComponent(k)); out[3] = 13 } }) }) }
-      let mark = performance.now(); const lap = (n: string, ms?: number) => { this.laps[n] = Math.round(ms ?? performance.now() - mark); if (ms === undefined) mark = performance.now() }
+      let mark = performance.now(); this.piece.what = 'gathering the walls'; const lap = (n: string, ms?: number) => { if (ms === undefined) this.piece.what = `after ${n}`; this.laps[n] = Math.round(ms ?? performance.now() - mark); if (ms === undefined) mark = performance.now() }
       tree = await buildTree(parts, alb, o.signal, lap); alive(); this.laps.megabytes = Math.round(tree.bytes / 1e6)
       this.fit(1); const rt = this.post.scene, w = rt.width, h = rt.height, ctx = this.gl.getContext() as WebGL2RenderingContext, time = this.u.uTime.value as number
       avg = new Average(this.gl, w, h); rays = new Rays(w, h, { ...this.u, ...tree.uniforms }); const R = rays
@@ -1436,9 +1438,9 @@ export class Engine {
       for (const [x, m] of swaps) x.material = m; this.show(zone, cam, this.film.aerial); this.mirrored = null; this.reflect(); for (const [x, m] of pairs) x.material = m // the pools mirror the walking view: their picture is taken before the walls change over
       const solid = new Set<THREE.Object3D>(pairs.map((p) => p[0]))
       const done = async () => { const from = performance.now(), f = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0); ctx.flush(); if (f) { for (;;) { const st = ctx.clientWaitSync(f, 0, 0); if (st !== ctx.TIMEOUT_EXPIRED) break; if (performance.now() - from < 5) await tick(); else await new Promise((k) => setTimeout(k, 1)) } ctx.deleteSync(f) } alive(); if (ctx.isContextLost()) throw new Error('The graphics card ran out of time') }
-      lap('prepare'); this.show(zone, cam, this.film.aerial); const gone = new Promise<never>((_, no) => o.signal?.addEventListener('abort', () => no(new Error('cancelled')), { once: true })); gone.catch(() => {}); compiling = Promise.all([this.gl.compileAsync(this.scene, cam), this.gl.compileAsync(R.scene, R.cam)]); await Promise.race([compiling, gone]); alive(); lap('compile')
+      lap('prepare'); this.show(zone, cam, this.film.aerial); const gone = new Promise<never>((_, no) => o.signal?.addEventListener('abort', () => no(new Error('cancelled')), { once: true })); gone.catch(() => {}); compiling = Promise.all([this.gl.compileAsync(this.scene, cam), this.gl.compileAsync(R.scene, R.cam)]); await Promise.race([compiling, gone]); alive(); this.darkroom.splice(0).forEach((m) => m.dispose()); lap('compile')
       R.material.uniforms.uEye.value.copy(cam.position); rt.samples = 0; rt.dispose()
-      for (const x of tree.textures) { this.gl.initTexture(x); await done() } lap('tree to the card')
+      this.piece.what = 'the tree to the card'; await toCard(this.gl, tree.textures, done); lap('tree to the card')
       // A card that is kept busy too long by one piece of work gives up, and its graphics are gone. So what is drawn at full size is handed over in pieces, each waited for. How large follows what this card manages, for each
       // kind of work by itself: what is quick for one kind is far too much for another. The answer itself takes its time, however little was asked, so that is taken off, or a slow answer would make the pieces ever smaller
       // and their number ever larger. A card that does a whole round in no time is given whole rounds. A piece is only a window on the same picture, so the points come out the same.
@@ -1452,10 +1454,10 @@ export class Engine {
       const next = (what: string, round: number, ms: number, points: number) => { if (whole || this.asOne) return; dear[what] = Math.max(dear[what] ?? 0, ms / points); if (ms > 2.5 * AIM) sizes[what] = fit(sizes[what] / 2); else if (round === 0 && ms < 0.4 * AIM) sizes[what] = fit(sizes[what] * 2) }
       const settle = () => { for (const [what, cost] of Object.entries(dear)) { const points = AIM / Math.max(cost, 1e-9), side = Math.sqrt(points / 2), rows = what.startsWith('rays') && side * 2 < w ? side : points / w; sizes[what] = fit(Math.min(sizes[what] * 4, rows)); delete dear[what] } }
       const size = (what: string) => (whole || this.asOne ? h : (sizes[what] ??= 64))
-      const strips = async (to: THREE.WebGLRenderTarget, what: string, round: number, draw: () => void) => {
+      const strips = async (to: THREE.WebGLRenderTarget, what: string, round: number, draw: () => void, first?: (row: (name: string) => Promise<number>) => Promise<void>) => {
         const auto = this.gl.autoClear, piece = (y: number, rows: number, name = what) => timed(name, round, rows, () => { to.scissor.set(0, y, w, rows); this.gl.autoClear = false; this.gl.setRenderTarget(to); draw(); this.gl.autoClear = auto }); to.scissorTest = true
         // the first time a card draws with a program it may have to get it ready: one row says nothing about how large a piece may be, and is drawn again with the rest
-        try { if (round === 0 && !this.asOne && sizes[what] === undefined) { await piece(0, 1, `first ${what}`); sizes[what] = 64 } for (let y = 0; y < h; ) { const rows = Math.min(size(what), h - y), ms = await piece(y, rows); y += rows; next(what, round, ms, rows * w) } } finally { to.scissorTest = false; this.gl.autoClear = auto }
+        try { if (round === 0 && !this.asOne && sizes[what] === undefined) { if (first) await first((name) => piece(0, 1, name)); else await piece(0, 1, `first ${what}`); sizes[what] = 64 } for (let y = 0; y < h; ) { const rows = Math.min(size(what), h - y), ms = await piece(y, rows); y += rows; next(what, round, ms, rows * w) } } finally { to.scissorTest = false; this.gl.autoClear = auto }
       }
       for (let k = 0; k < total; k++) {
         const begun = performance.now(); if (!whole) { await done(); answer = Math.min(performance.now() - begun, 200) } work = 0
@@ -1475,7 +1477,11 @@ export class Engine {
         // the stone in strips; then water, spray, flames and dust in one go: water looks at the finished stone beside it, not only at what lies in its own strip
         const glassy: THREE.Object3D[] = [], stones: THREE.Object3D[] = []; this.scene.traverse((n) => { const m = (n as THREE.Mesh).material; if (m) ([m].flat().some((q) => q.transparent) ? glassy : stones).push(n) })
         const without = async (l: THREE.Object3D[], draw: () => Promise<unknown>) => { const was = l.map((n) => n.layers.mask); for (const n of l) n.layers.mask = 0; try { await draw() } finally { l.forEach((n, i) => { n.layers.mask = was[i] }) } }
-        this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(rt); this.gl.clear(); if (this.asOne) await strips(rt, 'shade', k, () => this.gl.render(this.scene, cam)); else await without(glassy, () => strips(rt, 'shade', k, () => this.gl.render(this.scene, cam)))
+        this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(rt); this.gl.clear(); if (this.asOne) await strips(rt, 'shade', k, () => this.gl.render(this.scene, cam)); else await without(glassy, () => strips(rt, 'shade', k, () => this.gl.render(this.scene, cam), async (row) => {
+          // getting all the programs of the stone ready at once took a Mac 3 to 13 seconds in one go, so each has its own turn
+          const kinds = new Map<string, THREE.Object3D[]>(), was = stones.map((n) => n.layers.mask); for (const n of stones) { const m = [(n as THREE.Mesh).material].flat()[0] as THREE.RawShaderMaterial, key = `${m.vertexShader}${m.fragmentShader}${JSON.stringify(m.defines ?? {})}${m.side}`, l = kinds.get(key); if (l) l.push(n); else kinds.set(key, [n]) }
+          let n = 0; try { for (const l of kinds.values()) { for (const x of stones) x.layers.mask = 0; for (const x of l) x.layers.mask = was[stones.indexOf(x)]; await row(`first shade, program ${++n}`) } } finally { stones.forEach((x, i) => { x.layers.mask = was[i] }) }
+        }))
         if (!this.asOne) await without(stones, () => timed('water', k, h, () => { const auto = this.gl.autoClear; this.gl.autoClear = false; this.gl.setRenderTarget(rt); this.gl.render(this.scene, cam); this.gl.autoClear = auto })); if (k === 0) lap('shade')
         cam.clearViewOffset(); const mean = avg; await timed('mean', k, h, () => { pic = mean.add(rt.texture) }); await timed('show', k, h, () => this.post.run(cam, this.expo, time, pic!)); o.onProgress?.((k + 1) / total)
         const shown = performance.now(); await new Promise<void>((r) => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); r() }) }); spend('the screen', performance.now() - shown) // a page that lies behind another draws no frames
@@ -1484,7 +1490,7 @@ export class Engine {
       }
       this.post.run(cam, this.expo, time, pic); const saving = performance.now()
       return await new Promise<Blob>((ok, no) => this.canvas.toBlob((b) => (b ? ok(b) : no(new Error('The browser could not save the picture'))), o.type ?? 'image/png')).finally(() => spend('saving the picture', performance.now() - saving))
-    } finally { cam.clearViewOffset(); { const r = this.post.scene; r.samples = this.post.samples; r.dispose(); this.fit() } for (const [x, m] of swaps) x.material = m; const clear = () => { free.forEach((m) => m.dispose()); tree?.dispose(); avg?.dispose(); rays?.dispose() }; void compiling.then(clear, clear); /* three.js would poll deleted programs for ever if they went while still compiling */ this.shot = false }
+    } finally { cam.clearViewOffset(); { const r = this.post.scene; r.samples = this.post.samples; r.dispose(); this.fit() } for (const [x, m] of swaps) x.material = m; const clear = () => { if (this.dead) free.forEach((m) => m.dispose()); else { for (const m of free as THREE.RawShaderMaterial[]) for (const u of ['uRtE', 'uRtR', 'uRtS']) if (m.uniforms[u]) m.uniforms[u] = { value: null }; this.darkroom.push(...free) } tree?.dispose(); avg?.dispose(); rays?.dispose() }; void compiling.then(clear, clear); /* three.js would poll deleted programs for ever if they went while still compiling */ this.shot = false }
   }
 
   frame(step?: number) {
@@ -1537,5 +1543,5 @@ export class Engine {
     for (let k = 0; k < 400; k++) { const e = this.camera.position, z = get().zone; const todo = [...this.placed.values()].filter((q) => this.seen(z).includes(q.slot.zone) && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < 60 && q.state !== 3 && (!q.far || (near && !q.near && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < TIERS[this.tier].near))); if (!todo.length && !this.busy && !this.cubeJobs.length) break; await new Promise((r) => setTimeout(r, 30)) }
   }
   teleport(x: number, z: number, yaw: number, pitch: number, y: number) { this.film.stop(); this.visitor.place(x, z, yaw, pitch, y) }
-  dispose() { this.dead = true; this.gone.abort(); this.pull.abort(); this.signs?.dispose(); this.panels?.dispose(); this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.helper?.stop(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
+  dispose() { this.dead = true; this.darkroom.splice(0).forEach((m) => m.dispose()); this.gone.abort(); this.pull.abort(); this.signs?.dispose(); this.panels?.dispose(); this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.helper?.stop(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
 }

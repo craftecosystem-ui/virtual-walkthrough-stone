@@ -34,22 +34,21 @@ o=vec4(min(c,vec3(24.)),1.);}
 
 export interface Traceable { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; /** light leaving each vertex, and its stone */ radiance: (i: number, out: number[]) => void }
 
-/** Done by a helper, so that the page stays alive; here only if there is no helper. */
-async function grown(pos: Float32Array, idx: Uint32Array, rad: Float32Array, signal?: AbortSignal): Promise<Grown & { here: boolean }> {
+type Walls = { pos: Float32Array; idx: Uint32Array; rad: Float32Array }
+/** Done by a helper, so that the page stays alive. The walls are handed over, not copied: they are hundreds of megabytes. Null if there is no helper; then the page has to gather them again. */
+async function grown(walls: Walls, signal?: AbortSignal): Promise<Grown | null> {
   let w: Worker | null = null
   try {
     const helper = (w = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module', name: 'tree' }))
-    const tree = await new Promise<Grown | null>((ok, no) => {
+    return await new Promise<Grown | null>((ok, no) => {
       signal?.addEventListener('abort', () => no(new Error('cancelled')), { once: true }); if (signal?.aborted) return no(new Error('cancelled'))
       helper.onmessage = ({ data }: MessageEvent<{ tree?: Grown; lost?: string }>) => { if (!data.tree) console.warn('[stone] the tree is grown here:', data.lost); ok(data.tree ?? null) }; helper.onerror = (e) => { console.warn('[stone] no helper for the tree:', e.message); ok(null) }
-      helper.postMessage({ pos, idx, rad }) // copies: if the helper does not come up they are needed here
+      helper.postMessage(walls, [walls.pos.buffer, walls.idx.buffer, walls.rad.buffer])
     })
-    if (tree) return { ...tree, here: false }
-  } catch (e) { if (signal?.aborted) throw e } finally { w?.terminate() }
-  return { ...(await import('./tree')).grow(pos, idx, rad), here: true }
+  } catch (e) { if (signal?.aborted) throw e; return null } finally { w?.terminate() }
 }
-/** Everything rays can hit, in one tree. Yields between steps so the page stays alive. `lap` hears how long each step took. */
-export async function buildTree(parts: Traceable[], albedo: number[][], signal?: AbortSignal, lap: (what: string, ms?: number) => void = () => {}) {
+/** Every wall in one list, a little at a time so that the page stays alive. */
+async function gather(parts: Traceable[], signal?: AbortSignal): Promise<Walls> {
   let nv = 0, ni = 0; for (const p of parts) { nv += p.geometry.getAttribute('position').count; ni += p.geometry.index?.count ?? p.geometry.getAttribute('position').count }
   const pos = new Float32Array(nv * 3), rad = new Float32Array(nv * 4), idx = new Uint32Array(ni), v = new THREE.Vector3(), out = [0, 0, 0, 0]; let a = 0, b = 0, t = performance.now()
   const rest = async () => { await new Promise((r) => setTimeout(r, 0)); if (signal?.aborted) throw new Error('cancelled'); t = performance.now() }
@@ -59,10 +58,32 @@ export async function buildTree(parts: Traceable[], albedo: number[][], signal?:
     for (let i = 0, n = I ? I.count : P.count; i < n; i++) { if (!(i & 65535) && performance.now() - t > 30) await rest(); idx[b + i] = (I ? I.getX(i) : i) + a }
     a += P.count; b += I?.count ?? P.count
   }
-  lap('gather'); const g = await grown(pos, idx, rad, signal); lap(g.here ? 'tree, here' : 'tree'); lap('of it growing', g.grow); lap('of it packing', g.pack)
-  const texture = (s: Sheet) => { const x = new THREE.DataTexture(s.data as never, s.w, s.h, s.format as THREE.PixelFormat, s.type as THREE.TextureDataType); x.internalFormat = s.inside as THREE.PixelFormatGPU | null; x.minFilter = x.magFilter = THREE.NearestFilter; x.generateMipmaps = false; x.needsUpdate = true; return x }
+  return { pos, idx, rad }
+}
+/** Everything rays can hit, in one tree. `lap` hears how long each step took. */
+export async function buildTree(parts: Traceable[], albedo: number[][], signal?: AbortSignal, lap: (what: string, ms?: number) => void = () => {}) {
+  const walls = await gather(parts, signal), triangles = walls.idx.length / 3; lap('gather')
+  let g = await grown(walls, signal); if (g) lap('tree'); else { const w = walls.pos.length ? walls : await gather(parts, signal); g = (await import('./tree')).grow(w.pos, w.idx, w.rad); lap('tree, here') }
+  lap('of it growing', g.grow); lap('of it packing', g.pack); const bytes = SHEETS.reduce((n, k) => n + g[k].data.byteLength, 0)
+  const texture = (s: Sheet) => { const x = new THREE.DataTexture(s.data as never, s.w, s.h, s.format as THREE.PixelFormat, s.type as THREE.TextureDataType); x.internalFormat = s.inside as THREE.PixelFormatGPU | null; x.minFilter = x.magFilter = THREE.NearestFilter; x.generateMipmaps = false; x.source.dataReady = false; /* the numbers follow in slices, see toCard */ x.needsUpdate = true; return x }
   const all = SHEETS.map((k) => texture(g[k])), [index, position, bvhBounds, bvhContents, uRad] = all
-  return { uniforms: { bvh: { value: { index, position, bvhBounds, bvhContents } }, uRad: { value: uRad }, uAlb: { value: [...Array(14)].map((_, i) => new THREE.Vector3(...(albedo[i] ?? [0.4, 0.33, 0.27]))) }, uFrame: { value: 0 } }, textures: all, bytes: SHEETS.reduce((n, k) => n + g[k].data.byteLength, 0), triangles: ni / 3, dispose: () => all.forEach((x) => x.dispose()) }
+  return { uniforms: { bvh: { value: { index, position, bvhBounds, bvhContents } }, uRad: { value: uRad }, uAlb: { value: [...Array(14)].map((_, i) => new THREE.Vector3(...(albedo[i] ?? [0.4, 0.33, 0.27]))) }, uFrame: { value: 0 } }, textures: all, bytes, triangles, dispose: () => all.forEach((x) => x.dispose()) }
+}
+
+/** Hands the tree to the graphics card a slice at a time, waiting for each, and then lets the page's own copy go: in one piece it would hold up the page and the card, and its hundreds of megabytes would be there twice. */
+export async function toCard(gl: THREE.WebGLRenderer, textures: THREE.DataTexture[], done: () => Promise<void>, SLICE = 8e6) {
+  // three.js remembers these settings, so they are changed through it and not behind its back
+  const c = gl.getContext() as WebGL2RenderingContext, keep = gl.state as unknown as { pixelStorei(name: number, value: number | boolean): void }, plain = [[c.UNPACK_FLIP_Y_WEBGL, false], [c.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false], [c.UNPACK_ALIGNMENT, 4], [c.UNPACK_ROW_LENGTH, 0], [c.UNPACK_SKIP_ROWS, 0], [c.UNPACK_SKIP_PIXELS, 0]] as const
+  for (const t of textures) {
+    gl.initTexture(t); const { data, width, height } = t.image as { data: Float32Array | Uint32Array; width: number; height: number }, four = (t.format as number) !== THREE.RGIntegerFormat, n = four ? 4 : 2
+    const format = data instanceof Float32Array ? c.RGBA : four ? c.RGBA_INTEGER : c.RG_INTEGER, type = data instanceof Float32Array ? c.FLOAT : c.UNSIGNED_INT, rows = Math.max(1, Math.floor(SLICE / (width * n * 4)))
+    for (let y = 0; y < height; y += rows) {
+      const k = Math.min(rows, height - y); gl.state.activeTexture(c.TEXTURE0); gl.state.bindTexture(c.TEXTURE_2D, (gl.properties.get(t) as { __webglTexture: WebGLTexture }).__webglTexture)
+      for (const [k, v] of plain) keep.pixelStorei(k, v)
+      c.texSubImage2D(c.TEXTURE_2D, 0, 0, y, width, k, format, type, data, y * width * n); await done()
+    }
+    t.image = { data: null, width, height } as never
+  }
 }
 
 const VS = `precision highp float;in vec3 position;out vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`
