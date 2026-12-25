@@ -29,7 +29,7 @@ try {
   for (const v of views.split(',')) {
     const [id, deg = '0'] = v.split(':'), z = P.ZONES.find((q) => q.id === id), [x, w] = z.arrive, y = (z.floor ?? 0) + 1.65, a = (Number(deg) * Math.PI) / 180
     const r = await page.evaluate(async (pos, look) => {
-      const { e, set } = window.S, G = e.gl.getContext(); e.fit(0.12); set({ rain: false }); e.setHour('day'); e.mix = 0.999; e.frame(0.1); e.visitor.update = () => {}; e.film.playing = false; e.film.update = () => {}; e.camera.position.set(...pos); e.camera.up.set(0, 1, 0); e.camera.lookAt(...look); e.camera.updateMatrixWorld()
+      const { e, set } = window.S, G = e.gl.getContext(); await e.kindle?.(); e.fit(0.12); set({ rain: false }); e.setHour('day'); e.mix = 0.999; e.frame(0.1); e.visitor.update = () => {}; e.film.playing = false; e.film.update = () => {}; e.camera.position.set(...pos); e.camera.up.set(0, 1, 0); e.camera.lookAt(...look); e.camera.updateMatrixWorld()
       const t0 = performance.now(); for (let k = 0; k < 6000 && performance.now() - t0 < 600000; k++) { e.stream(); e.frame(0); await new Promise((q) => setTimeout(q, 12)); if (k > 25 && !e.busy && !e.cubeJobs.length && !e.lacking?.(window.S.get().zone)) break }
       e.fit(1); e.frame(0); const W = e.post.scene.width, H = e.post.scene.height, px = [], half = (h) => { const s = h & 0x8000 ? -1 : 1, x = (h >> 10) & 31, m = h & 1023; return s * (x ? 2 ** (x - 15) * (1 + m / 1024) : (2 ** -14 * m) / 1024) }
       const pick = (n) => { const now = G.getParameter(G.CURRENT_PROGRAM); for (const p of window.programs) { const l = G.getUniformLocation(p, 'uPick'); if (l) { G.useProgram(p); G.uniform1i(l, n) } } G.useProgram(now) }
