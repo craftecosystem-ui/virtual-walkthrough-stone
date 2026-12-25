@@ -6,6 +6,7 @@
 import * as THREE from 'three'
 import { tell } from './events'
 import { HEAD } from './shaders'
+import { setting } from '../sutradhar/lines'
 
 type U = Record<string, THREE.IUniform>
 type Raw = (vs: string, fs: string, u: U, o?: THREE.ShaderMaterialParameters) => THREE.RawShaderMaterial
@@ -22,6 +23,10 @@ const MOST = 420, DARK: Flash = { straight: 0, sky: 0 }
 /** A fifth of the flashes strike near, two fifths some way off, two fifths far: each has a thunder of its own. */
 export const farOff = (k: number) => (k < 0.2 ? 340 + 2800 * k : k < 0.6 ? 900 + 2750 * (k - 0.2) : 2000 + 1750 * (k - 0.6))
 
+/** No flash comes sooner after another, whatever is set: more often could harm somebody. */
+export const LEAST = 8
+/** Seconds to the next flash. */
+export const pause = () => { const set = setting('sky', 'lightningGap'); return (set > LEAST ? set : LEAST) + 17 * Math.random() ** 1.3 }
 export class Storm {
   private wait = 5
   private t = 99
@@ -44,7 +49,8 @@ export class Storm {
   /** One step of time. `hard`: how far the storm has come up; `side`: where the light it borrows stands, radians. Null when nothing flashes. */
   update(dt: number, hard: number, still: boolean, side: number, due = false): Flash | null {
     if (due) this.wait = Math.max(this.wait, dt + 0.4) // reflections are still being drawn: the sky holds its breath, so that no picture has both to do
-    if (hard < 0.7) { this.wait = Math.max(this.wait, 2.5); if (this.t > 3) return null } else if ((this.wait -= dt) <= 0) { this.wait = 8 + 17 * Math.random() ** 1.3; this.strike(side, still) }
+    if (hard > 0 && !setting('sky', 'lightning')) { if (this.t <= 3) this.hush(); return null }
+    if (hard < 0.7) { this.wait = Math.max(this.wait, 2.5); if (this.t > 3) return null } else if ((this.wait -= dt) <= 0) { this.wait = pause(); this.strike(side, still) }
     if (this.t > 3) return null
     if (!this.held) this.t += dt; const { power, cloud } = this.now; let k = 0
     if (this.calm) k = this.t < 2.6 ? 0.3 * Math.sin((Math.PI * this.t) / 2.6) ** 2 : 0

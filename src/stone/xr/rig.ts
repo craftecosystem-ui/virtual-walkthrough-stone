@@ -9,7 +9,9 @@ import type { Engine } from '../engine/engine'
 import { get } from '../engine/state'
 import { LANGS, speakIn, tr } from '../i18n'
 import { OWN_LAYER } from '../live-visitors/lights'
-import { groundY, walkable } from '../world/plan'
+import { groundY, walkable, zoneAt } from '../world/plan'
+import { setting } from '../sutradhar/lines'
+import { closed } from '../sutradhar/shown'
 import { arc, pointedAt, SNAP, standOn, toMuseum, turnBy, type Floor, type V3 } from './aim'
 import { setPrefs } from '../ui/prefs'
 import { CARD, drawCard, drawTongues, tongueAt, turns } from './card'
@@ -19,6 +21,8 @@ const FS = `precision highp float;uniform vec3 uCol;uniform sampler2D uMap;unifo
 const own = (col: [number, number, number], map: THREE.Texture | null = null) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide, uniforms: { uCol: { value: new THREE.Vector3(...col) }, uMap: { value: map }, uHas: { value: map ? 1 : 0 }, uK: { value: 1 } } })
 /** Public in three.js (WebGLRenderer.setRenderTargetFramebuffer) but missing from its types: draw into a framebuffer somebody else made. */
 const lend = (gl: THREE.WebGLRenderer, to: THREE.WebGLRenderTarget, fb: WebGLFramebuffer | null | undefined) => (gl as unknown as { setRenderTargetFramebuffer(t: THREE.WebGLRenderTarget, f: WebGLFramebuffer | null | undefined): void }).setRenderTargetFramebuffer(to, fb)
+/** How fast a stick turns whoever chose not to be turned in steps, in radians a second at its edge. */
+const SMOOTH = 2.2
 interface Hand { src: XRInputSource; ray: THREE.Mesh; aiming: boolean; turned: boolean }
 
 export async function runHeadset(e: Engine, session: XRSession, onEnd: () => void): Promise<void> {
@@ -37,7 +41,7 @@ export async function runHeadset(e: Engine, session: XRSession, onEnd: () => voi
   const pos = new THREE.Vector3(), q = new THREE.Quaternion(), turnQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0)
   const place = (o: THREE.Object3D, t: XRRigidTransform) => { o.position.set(...toMuseum(floor, t.position)); o.quaternion.copy(turnQ.setFromAxisAngle(UP, floor.turn)).multiply(q.set(t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w)); o.updateMatrixWorld() }
   const pointing = (o: THREE.Object3D): [V3, V3] => { pos.set(0, 0, -1).applyQuaternion(o.quaternion); return [o.position.toArray(), pos.toArray()] }
-  const go = (to: V3) => { goal ??= { to } }
+  const go = (to: V3) => { if (!closed(zoneAt(to[0], to[2], to[1]))) goal ??= { to } }
   const close = () => { story = ''; choosing = false; slab.visible = false }
   const print = (c: HTMLCanvasElement) => { slabMat.uniforms.uMap.value?.dispose(); const t = new THREE.CanvasTexture(c); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; slabMat.uniforms.uMap.value = t; slabMat.uniforms.uHas.value = 1 }
   /** The slab is pressed at (u, v): its last line turns it over to the languages, a name there turns it back in that language, anything else puts it away. */
@@ -73,7 +77,8 @@ export async function runHeadset(e: Engine, session: XRSession, onEnd: () => voi
     for (const src of session.inputSources) {
       const t = frame.getPose(src.targetRaySpace, space)?.transform, h = handOf(src); h.ray.visible = !!t && src.targetRayMode === 'tracked-pointer'; if (!t) continue
       place(h.ray, t); const a = src.gamepad?.axes ?? [], x = a[2] ?? 0, y = a[3] ?? 0
-      if (Math.abs(x) > 0.6 && Math.abs(y) < 0.6 && !h.turned) { h.turned = true; goal ??= { turn: x > 0 ? -SNAP : SNAP } } else if (Math.abs(x) < 0.3) h.turned = false
+      if (setting('walking', 'headsetTurn') === 'smooth') { if (Math.abs(x) > 0.2 && Math.abs(y) < 0.6) floor = turnBy(floor, head, -Math.sign(x) * (Math.abs(x) - 0.2) * SMOOTH * dt) }
+      else if (Math.abs(x) > 0.6 && Math.abs(y) < 0.6 && !h.turned) { h.turned = true; goal ??= { turn: x > 0 ? -SNAP : SNAP } } else if (Math.abs(x) < 0.3) h.turned = false
       if (y < -0.6) h.aiming = true
       if (!h.aiming) continue
       const [from, dir] = pointing(h.ray), way = arc(from, dir, e.obstacles())

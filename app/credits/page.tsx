@@ -13,7 +13,7 @@ import { publishedContent } from '../content'
 import { Foot, Head } from '../Frame'
 
 type Props = { searchParams: Search }
-export async function generateMetadata({ searchParams }: Props): Promise<Metadata> { const { w } = await spoken(searchParams); return { title: titled(w, w.t('more.credits')), description: w.part(pages)('credits.about'), alternates: alternates('/credits') } }
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> { const { w, rows } = await spoken(searchParams); return { title: titled(w, w.t('more.credits')), description: w.part(pages)('credits.about'), alternates: alternates('/credits', rows) } }
 export const dynamic = 'force-dynamic'
 
 const PH = 'https://polyhaven.com/a/', ACG = 'https://ambientcg.com/view?id='
@@ -51,8 +51,8 @@ export default async function CreditsPage({ searchParams }: Props) {
         <header><h1>{w.t('more.credits')}</h1><p className="pg-lead">{p('credits.lead')}</p></header>
         <section aria-labelledby="c1"><h2 id="c1">{p('credits.sculpture')}</h2>
           <p>{p('credits.sculpture.text')}</p>
-          <ul className="pg-credits">{world.map((q) => { const from = sourceLink(q), l = licenceUrl(q.license), title = w.line(q.title); return <li key={q.id}>{from ? <a href={from} lang={w.reads(q.title)}>{title}</a> : <b lang={w.reads(q.title)}>{title}</b>}<span lang="en" dir="ltr">{q.credit}</span><span dir="ltr">{l ? <a href={l}>{q.license}</a> : q.license}</span></li> })}</ul></section>
-        {own.length > 0 && <section aria-labelledby="c2"><h2 id="c2">{p('credits.own')}</h2><p>{p('credits.own.text', { n: own.length, titles: own.map((q) => w.line(q.title)).join(', ') })}</p></section>}
+          <ul className="pg-credits">{world.map((q) => { const from = sourceLink(q), l = licenceUrl(q.license), title = w.work(q).title; return <li key={q.id}>{from ? <a href={from} lang={w.reads(q.title, q)}>{title}</a> : <b lang={w.reads(q.title, q)}>{title}</b>}<span lang="en" dir="ltr">{q.credit}</span><span dir="ltr">{l ? <a href={l}>{q.license}</a> : q.license}</span></li> })}</ul></section>
+        {own.length > 0 && <section aria-labelledby="c2"><h2 id="c2">{p('credits.own')}</h2><p>{p('credits.own.text', { n: own.length, titles: own.map((q) => w.work(q).title).join(', ') })}</p></section>}
         <section aria-labelledby="c10"><h2 id="c10">{p('credits.carving')}</h2><p>{p('credits.carving.scans')} {p('credits.carving.drawn')} {p('credits.carving.beasts')}</p>
           <ul className="pg-credits">{CARVED.map((q) => <li key={q.url ?? q.title}>{q.url ? <a href={q.url} lang={w.reads(q.title)}>{w.line(q.title)}</a> : <b lang={w.reads(q.title)}>{w.line(q.title)}</b>}<span><span lang="en">{q.author}. </span>{q.rooms.length > 4 ? p('credits.rooms', { rooms: list(q.rooms.slice(0, 3)), n: q.rooms.length - 3 }) : list(q.rooms)}</span><span dir="ltr">{licenceUrl(q.license) ? <a href={licenceUrl(q.license)!}>{q.license}</a> : q.license}</span></li>)}</ul></section>
         <section aria-labelledby="c3"><h2 id="c3">{p('credits.stone')}</h2><List rows={STONE} /></section>

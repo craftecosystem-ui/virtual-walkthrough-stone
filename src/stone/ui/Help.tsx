@@ -3,6 +3,8 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { canBuzz } from '../engine/buzz'
 import { useT, type Key } from '../i18n'
+import { setting } from '../sutradhar/lines'
+import { hoursOffered, offered } from '../sutradhar/shown'
 import { makeCard } from './Card'
 import { SheetFrame } from './Frame'
 import { coarse } from './Hud'
@@ -24,13 +26,21 @@ const DESK: [Key, Key | null, string[]][] = [
 /** Only for those who have them: the curators' sheet, and the choice where there is more than one exhibition. */
 const STAFF: (typeof DESK)[number] = ['staff.title', null, ['Shift', 'S']], EXPOS: (typeof DESK)[number] = ['expo.title', 'panel.title', []]
 const TOUCH: [Key, Key][] = [['keys.look', 'help.dragFinger'], ['keys.walk', 'help.joystick'], ['help.walkTo', 'help.tapFloor'], ['keys.jump', 'help.jumpButton'], ['help.details', 'help.tapWork'], ['help.lean', 'help.pinch'], ['help.travel', 'help.tapRoom'], ['walk.title', 'help.routeButton'], ['bar.film', 'help.filmButton']]
+/** What is not offered has no key and no button. */
+const WITH: Partial<Record<Key, () => boolean>> = {
+  'keys.jump': () => setting('walking', 'jump'), 'help.swim': () => setting('walking', 'swim'), 'help.walkTo': () => setting('walking', 'click'), 'walk.keys': () => offered('guide'), 'walk.title': () => offered('guide'), 'keys.hour': () => hoursOffered().length > 0,
+  'help.photo': () => offered('photo'), 'frame.key': () => offered('photo'), 'live.trace.key': () => offered('photo'), 'aloft.key': () => offered('aloft'), 'bar.film': () => offered('film'), 'expo.title': () => setting('map', 'side'),
+}
+/** Two of a row's keys stand for two things; the row goes when both do. */
+const KEYS: Partial<Record<Key, readonly [string, string][]>> = { 'help.worksTodo': [['T', 'todo']], 'help.passBook': [['K', 'passport'], ['G', 'book']] }
+const there = (a: Key) => WITH[a]?.() ?? true, left = (a: Key, k: string[]) => k.filter((x) => KEYS[a]?.every(([key, what]) => key !== x || offered(what)) ?? true)
 type Flag = 'still' | 'contrast' | 'large' | 'captions' | 'heard' | 'labels' | 'buzz' | 'sound'
 
 export function Help({ live }: { live?: ReactNode }) {
   const p = usePrefs(), { t, lang } = useT(), voice = useSyncExternalStore(onVoices, () => hasVoice(lang), () => false), [touch] = useState(coarse), shut = () => setPage({ sheet: null }), staff = isStaff(useDesk().user?.role), expos = useExhibitions().length > 1
   const flag = (f: Flag, name: Key, note?: Key) => <Toggle id={f} on={p[f]} set={(v) => setPrefs({ [f]: v } as Partial<Prefs>)} name={t(name)} note={note && t(note)} />
-  const desk = <section key="d" className={`ui-help__col${touch ? ' ui-help__col--secondary' : ''}`}><h3 className="ui-kicker">{t('help.desk')}</h3><ul className="ui-help__list">{[...DESK, ...(expos ? [EXPOS] : []), ...(staff ? [STAFF] : [])].map(([a, g, k]) => <li key={a}><span>{t(a)}</span><span className="ui-help__keys">{g && <span className="ui-help__gesture">{t(g)}</span>}{k.map((x) => <kbd className="ui-kbd" key={x}>{x}</kbd>)}</span></li>)}</ul></section>
-  const thumbs = <section key="t" className={`ui-help__col${touch ? '' : ' ui-help__col--secondary'}`}><h3 className="ui-kicker">{t('help.touch')}</h3><ul className="ui-help__list">{TOUCH.map(([a, g]) => <li key={a}><span>{t(a)}</span><span className="ui-help__keys"><span className="ui-help__gesture">{t(g)}</span></span></li>)}</ul></section>
+  const desk = <section key="d" className={`ui-help__col${touch ? ' ui-help__col--secondary' : ''}`}><h3 className="ui-kicker">{t('help.desk')}</h3><ul className="ui-help__list">{[...DESK, ...(expos ? [EXPOS] : []), ...(staff ? [STAFF] : [])].filter(([a, g, k]) => there(a) && (g || left(a, k).length > 0)).map(([a, g, k0]) => [a, g, left(a, k0)] as const).map(([a, g, k]) => <li key={a}><span>{t(a)}</span><span className="ui-help__keys">{g && <span className="ui-help__gesture">{t(g)}</span>}{k.map((x) => <kbd className="ui-kbd" key={x}>{x}</kbd>)}</span></li>)}</ul></section>
+  const thumbs = <section key="t" className={`ui-help__col${touch ? '' : ' ui-help__col--secondary'}`}><h3 className="ui-kicker">{t('help.touch')}</h3><ul className="ui-help__list">{TOUCH.filter(([a]) => (a === 'keys.walk' ? setting('walking', 'touch') : there(a))).map(([a, g]) => <li key={a}><span>{t(a)}</span><span className="ui-help__keys"><span className="ui-help__gesture">{t(g)}</span></span></li>)}</ul></section>
   return (
     <SheetFrame title={t('help.title')} kicker={t('help.kicker')}>
       <div className="ui-help__cols">{touch ? [thumbs, desk] : [desk, thumbs]}</div>
@@ -47,7 +57,7 @@ export function Help({ live }: { live?: ReactNode }) {
         <ul className="ui-a11y__list">{flag('sound', 'more.rooms', 'more.rooms.note')}<Slide name={t('more.volume')} min={0} max={1} step={0.05} value={p.volume} disabled={!p.sound} onChange={(volume) => setPrefs({ volume })} />
           {Speaker.available && <Toggle id="voice" on={p.voice} set={(v) => setPrefs({ voice: v })} name={t('more.voice')} note={t(voice ? 'more.voice.note' : 'more.voice.none')} />}</ul></section>
       <section className="ui-a11y" aria-labelledby="st-h-t"><h3 id="st-h-t" className="ui-kicker">{t('more.take')}</h3>
-        <p className="st-row"><button type="button" className="st-btn" onClick={() => setPage({ sheet: null, shoot: true })}>{t('more.photo')}</button><button type="button" className="st-btn" onClick={() => void makeCard()}>{t('more.card')}</button><button type="button" className="st-btn" onClick={() => { shut(); saveView() }}>{t('more.view')}</button><button type="button" className="st-btn" onClick={() => { shut(); void copyLink() }}>{t('more.link')}</button><button type="button" className="st-btn" onClick={() => { shut(); startGuide() }}>{t('walk.start')}</button><button type="button" className="st-btn" onClick={() => { shut(); lift() }}>{t('aloft.title')}</button><button type="button" className="st-btn" onClick={() => setPage({ sheet: 'trail' })}>{t('trail.title')}</button><button type="button" className="st-btn" onClick={() => { shut(); playFilm() }}>{t('door.film', { time: clock(filmEnd()) })}</button></p></section>
+        <p className="st-row">{offered('photo') && <button type="button" className="st-btn" onClick={() => setPage({ sheet: null, shoot: true })}>{t('more.photo')}</button>}{offered('card') && <button type="button" className="st-btn" onClick={() => void makeCard()}>{t('more.card')}</button>}<button type="button" className="st-btn" onClick={() => { shut(); saveView() }}>{t('more.view')}</button>{offered('link') && <button type="button" className="st-btn" onClick={() => { shut(); void copyLink() }}>{t('more.link')}</button>}{offered('guide') && <button type="button" className="st-btn" onClick={() => { shut(); startGuide() }}>{t('walk.start')}</button>}{offered('aloft') && <button type="button" className="st-btn" onClick={() => { shut(); lift() }}>{t('aloft.title')}</button>}{offered('trail') && <button type="button" className="st-btn" onClick={() => setPage({ sheet: 'trail' })}>{t('trail.title')}</button>}{offered('film') && <button type="button" className="st-btn" onClick={() => { shut(); playFilm() }}>{t('door.film', { time: clock(filmEnd()) })}</button>}</p></section>
       {live}
     </SheetFrame>
   )

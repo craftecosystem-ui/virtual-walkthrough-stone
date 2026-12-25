@@ -6,6 +6,7 @@
  * and uStorm (x: how much of it is storm, y: the gust of this moment, z: the lightning's light in the clouds, w: the mist that stays behind).
  */
 import * as THREE from 'three'
+import { setting } from '../sutradhar/lines'
 
 type U = Record<string, THREE.IUniform>
 type Raw = (vs: string, fs: string, u: U, o?: THREE.ShaderMaterialParameters) => THREE.RawShaderMaterial
@@ -92,6 +93,9 @@ export class Rain {
     const s = this.u.uStorm.value as THREE.Vector4, was = [this.u.uRain.value as number, s.clone(), this.eye.value.clone(), this.drip.value] as const; this.drip.value = 1; this.u.uRain.value = 1; s.set(1, 1, 0, 1); this.eye.value.copy(eye)
     return () => { this.u.uRain.value = was[0]; s.copy(was[1]); this.eye.value.copy(was[2]); this.drip.value = was[3] }
   }
+  /** How far the rain has come up, 0 to 1, whatever its strength is set to: a light rain wets the stone as well, and what waits for the full rain must not wait for ever. */
+  get fallen() { return this.now * this.now * (3 - 2 * this.now) }
+  get whole() { return this.now >= 1 }
   /** How far the storm has come up, 0 to 1. */
   get storm() { return this.hard }
   /** 2 while the weather is turning, when light and reflections have to be set again; 1 while only the mist goes, which asks for the light alone. `open`: open sky can be seen from here; `dry`: the eye is under water; `ready`: the drops can be drawn: until then only cloud gathers. */
@@ -101,7 +105,7 @@ export class Rain {
     if (this.now === 0 && was === 0 && misty === 0 && this.cover === 0 && dull === 0 && this.drip.value === 0) { this.group.visible = false; return 0 }
     const t = this.u.uTime.value as number, wave = 0.5 + 0.28 * Math.sin(t * 0.41) + 0.22 * Math.sin(t * 0.97 + 1.7 * Math.sin(t * 0.23)), b = this.blow.value
     s.x = this.hard * this.hard * (3 - 2 * this.hard); s.y = s.x * wave * wave; b.w = 1 + s.x * (0.8 + 4.2 * wave * wave); b.x += b.w * dt; b.z += dt * (1 + 0.3 * s.x)
-    this.u.uRain.value = this.now * this.now * (3 - 2 * this.now); this.u.uCloudy.value = this.cover * (2 - this.cover) /* seen to begin at once */; this.drip.value = Math.max(this.u.uRain.value as number, this.drip.value - dt / 16); this.eye.value.copy(eye); this.group.visible = Math.max(this.now, this.drip.value) > 0.01 && open && !dry; this.veils.visible = this.hard > 0.02
+    const strength = setting('sky', 'rainStrength'); this.u.uRain.value = this.fallen * strength; this.u.uCloudy.value = this.cover * (2 - this.cover) * strength /* seen to begin at once */; this.drip.value = Math.max(this.u.uRain.value as number, this.drip.value - dt / 16); this.eye.value.copy(eye); this.group.visible = Math.max(this.now, this.drip.value) > 0.01 && open && !dry; this.veils.visible = this.hard > 0.02
     return was !== this.now || rough !== this.hard || dull !== this.cover ? 2 : misty !== s.w ? 1 : 0
   }
 }

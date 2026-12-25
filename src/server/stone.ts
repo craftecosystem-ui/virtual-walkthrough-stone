@@ -12,6 +12,7 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
 import { checkContent, FieldError, isOpening, isShown, normalizeFilm, normalizePiece, stable } from '../stone/content/check'
+import { named } from '../stone/content/film'
 import { bundledContent, bundledPieces } from '../stone/content/seed'
 import type { FilmStop, OpeningHour, Problem, StoneContent, StonePiece, StoneTexts } from '../stone/content/types'
 import { type Actor, audit } from './audit'
@@ -35,7 +36,7 @@ export interface Draft extends Snapshot {
   digest: string
 }
 
-const digestOf = (s: Snapshot) => createHash('sha256').update(stable([s.pieces, s.film, s.opening, s.texts])).digest('hex').slice(0, 24)
+const digestOf = (s: Snapshot) => createHash('sha256').update(stable([s.pieces, named(s.film), s.opening, s.texts])).digest('hex').slice(0, 24)
 const rowJson = async <T>(q: Queryable, ex: string, collection: string, id: string) => {
   const r = await q.one<{ json: unknown }>('SELECT json FROM content_items WHERE exhibition_id = $1 AND collection = $2 AND id = $3', [ex, collection, id])
   return r ? parseJson<T>(r.json) : undefined
@@ -51,7 +52,7 @@ export async function readDraft(q: Queryable, ex: ExhibitionRow): Promise<Draft>
     if (i.kind !== 'stone-piece') continue
     try { all.push(normalizePiece(i)) } catch (e) { broken.push({ id: i.id, message: (e as Error).message }) }
   }
-  const film = (await rowJson<{ stops?: FilmStop[] }>(q, ex.id, 'stone-settings', 'film'))?.stops ?? base.film
+  const film = named((await rowJson<{ stops?: FilmStop[] }>(q, ex.id, 'stone-settings', 'film'))?.stops ?? base.film)
   const opening = (await rowJson<{ hour?: OpeningHour }>(q, ex.id, 'stone-settings', 'opening'))?.hour ?? base.opening
   const s: Snapshot = { pieces: all.filter(isShown), film, opening, texts: readTexts(ex) }
   return { ...s, all, broken, digest: digestOf(s) }

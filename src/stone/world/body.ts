@@ -2,6 +2,7 @@
  * The visitor's body: weight, legs, a jump, arms that can pull it up over a ledge, and water it can wade, swim and dive in.
  * Pure state and maths over the collider, the same in the browser and in the robot's test runs. Metres and seconds.
  */
+import { setting } from '../sutradhar/lines'
 import * as THREE from 'three'
 import { COUNTRY, EYE, mountainY, poolAt, POOLS, RIM, type Pool } from './plan'
 import { type Collider, FLOOR, type Touch } from './collide'
@@ -94,7 +95,7 @@ export class Body {
     const t = (this.trial ??= { b: new Body(this.c), o: p.clone(), k: 0, i: 0 }), { b, o } = t, back = Math.atan2(-a.x, -a.z); b.only = true
     for (let n = Math.min(16, Math.ceil(dt * 480)); n > 0; n--) {
       if (!t.i) { b.place(o.x, o.y, o.z); b.p.copy(o); b.onFloor = this.onFloor; b.lost = 0 }
-      const w = (t.k ? 0 : back) + t.k * 0.3927; b.step(1 / 30, { x: Math.sin(w), z: Math.cos(w), run: false, jump: t.k < 16 && t.i % 24 < 6, down: false, pitch: 0 }); t.i++
+      const w = (t.k ? 0 : back) + t.k * 0.3927; b.step(1 / 30, { x: Math.sin(w), z: Math.cos(w), run: false, jump: t.k < 16 && t.i % 24 < 6 && setting('walking', 'jump'), down: false, pitch: 0 }); t.i++
       if (!b.lost && (Math.hypot(b.p.x - o.x, b.p.z - o.z) > 1.6 || (b.onFloor && b.p.distanceToSquared(o) > 2.56))) { this.tug = 0; this.trial = null; return }
       if (b.lost || t.i >= 75) { t.i = 0; if (++t.k >= 33) { this.trial = null; this.tug = 0; const s = this.spots, q = s.filter((m) => m.distanceTo(o) > 1.5).pop(); if (q) { const rest = s.slice(0, s.indexOf(q) + 1); this.freed++; this.place(q.x, q.y, q.z); this.spots = rest; this.near.copy(this.p) } return } }
     }
@@ -118,7 +119,7 @@ export class Body {
     const swim = this.wet === 'swim' || this.wet === 'under', was = this.onFloor
     if (swim) this.swim(h, a, len)
     else {
-      const drag = this.wet === 'wade' ? 1 - 0.55 * Math.min(1, this.depth / 1.2) : 1, sp = (a.run ? 5.9 : 3.1) * drag, k = was ? 1 - Math.exp(-h * (len > 0.05 ? 9 : 12)) : 1 - Math.exp(-h * 1.7)
+      const drag = this.wet === 'wade' ? 1 - 0.55 * Math.min(1, this.depth / 1.2) : 1, sp = (a.run ? setting('walking', 'run') : setting('walking', 'speed')) * drag, k = was ? 1 - Math.exp(-h * (len > 0.05 ? 9 : 12)) : 1 - Math.exp(-h * 1.7)
       if (was || len > 0.05) { v.x += (a.x * sp - v.x) * k; v.z += (a.z * sp - v.z) * k }
       v.y -= G * h; v.y = Math.max(-38, v.y)
       if (this.ask > 0 && (was || this.air < 0.12) && v.y < 2) { this.ask = 0; v.y = JUMP * (this.wet === 'wade' ? 0.8 : 1); this.onFloor = false; this.air = 1; this.tell({ k: 'jump', surface: this.surface(p.x, p.y, p.z), depth: this.depth }) }

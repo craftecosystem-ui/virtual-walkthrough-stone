@@ -10,6 +10,7 @@
  * pair; the server binds the public half to a signed-in curator (src/server/handlers/live.ts); followers ask the server about
  * that token once and then check every message against the key. Numbers only go up, so an old message cannot be played again.
  */
+import { setting } from '../sutradhar/lines'
 import { MEANT } from '../world/plan'
 
 export const LIVE = { posMs: 200, idleMs: 4000, staleMs: 20_000, announceMs: 8000, lostMs: 24_000, goneMs: 90_000, chatEveryMs: 1500, chatBurst: 5, chatWindowMs: 20_000, chatLength: 240, chatKept: 60, most: 40 }
@@ -58,9 +59,10 @@ const STEMS = ['fuck', 'shit', 'bitch', 'cunt', 'wank', 'bhenchod', 'madarchod',
 const HIDDEN = /[\u0000-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/g
 export const tidyName = (s: unknown) => (typeof s === 'string' ? s.replace(HIDDEN, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) : '')
 export function tidy(s: string): string {
+  const own = setting('visitors', 'badWords').map((x) => x.trim().toLowerCase())
   return s.replace(HIDDEN, ' ').replace(/\s+/g, ' ').trim().slice(0, LIVE.chatLength).replace(/[\p{L}\p{N}@$!]+/gu, (w) => {
     const n = w.toLowerCase().replace(/[013457@$!]/g, (c) => LEET[c] ?? c).replace(/(.)\1{2,}/g, '$1').replace(/[^a-z]/g, '')
-    return WORDS.has(n) || STEMS.some((b) => n.startsWith(b)) ? w[0] + '•'.repeat(Math.max(2, w.length - 1)) : w
+    return WORDS.has(n) || own.includes(n) || own.includes(w.toLowerCase()) || STEMS.some((b) => n.startsWith(b)) ? w[0] + '•'.repeat(Math.max(2, w.length - 1)) : w
   })
 }
 /** At most `max` in `ms`, counted by key. */

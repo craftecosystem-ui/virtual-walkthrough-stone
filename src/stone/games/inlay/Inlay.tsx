@@ -4,6 +4,8 @@ import { score } from '../kit'
 import { Choice, Fact, Table, useScene, useWords, type GameProps } from '../ui'
 import { BORDERS, empty, GROUNDS, outline, read, SHAPES, STARTS, STONES, type Shape, type Stone, type Turn } from './design'
 import { InlayScene, type Mode, type Stagey } from './scene'
+import { setting } from '../../sutradhar/lines'
+import { chosen } from '../../sutradhar/shown'
 
 const KEPT = 'stone.inlay.v1'
 const Form = ({ k }: { k: Shape }) => <svg viewBox="-0.1 -0.42 1.2 0.84" aria-hidden="true"><path fill="currentColor" d={`M${outline({ k, a: [0.02, 0], b: k === 'round' ? [0.66, 0] : [0.98, 0], s: 'jet', w: k === 'leaf' ? 0.42 : 0.62, c: 0 }).map(([x, y]) => `${(x + (k === 'round' ? 0.16 : 0)).toFixed(3)} ${(-y).toFixed(3)}`).join('L')}Z`} /></svg>
@@ -36,7 +38,7 @@ export default function Inlay({ onDone }: GameProps) {
         <Choice label={g('inlay.repeat')} value={d.turn} set={(turn: Turn) => scene?.change({ turn })} of={[{ v: 'eight', name: g('inlay.eight') }, { v: 'mirror', name: g('inlay.mirror') }]} />
         <Choice label={g('inlay.table')} value={d.ground} set={(ground) => scene?.change({ ground })} cols={3} of={GROUNDS.map((v) => ({ v, name: g(`inlay.ground.${v}`) }))} />
         <Choice label={g('inlay.border')} value={d.border} set={(border) => scene?.change({ border, edge: border === d.border ? d.edge : [d.edge[0], stone] })} cols={4} of={BORDERS.map((v) => ({ v, name: g(`inlay.border.${v}`) }))} />
-        <fieldset className="gm-set"><legend>{g('inlay.start')}</legend><div className="gm-choice">{STARTS.map((s) => <button key={s.v} type="button" onClick={() => start(s.v)}>{g(`inlay.start.${s.v}`)}</button>)}<button type="button" onClick={() => start('')}>{g('inlay.bare')}</button></div></fieldset>
+        <fieldset className="gm-set"><legend>{g('inlay.start')}</legend><div className="gm-choice">{chosen(STARTS, setting('games', 'inlay'), (s) => s.v).map((s) => <button key={s.v} type="button" onClick={() => start(s.v)}>{g(`inlay.start.${s.v}`)}</button>)}<button type="button" onClick={() => start('')}>{g('inlay.bare')}</button></div></fieldset>
         {note && <p className="gm-soft" role="status">{g(`inlay.start.${note}.note`)} {g('inlay.drawn')}</p>}
         <Fact>{g(FACTS[n % 3])}</Fact><p className="gm-credit">{g('inlay.painted')}</p></>
         : at === 'rub' ? <><div role="status"><h4>{g('inlay.rubbing')}</h4></div><div className="gm-meter" role="progressbar" aria-label={g('inlay.polished')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((scene?.rubbed ?? 0) * 100)}><i style={{ transform: `scaleX(${Math.min(1, (scene?.rubbed ?? 0) / 0.9)})` }} /></div><Fact>{g('inlay.fact.polish')}</Fact></>

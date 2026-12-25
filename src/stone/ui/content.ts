@@ -3,11 +3,12 @@ import type { Piece } from '../world/collection'
 import { LARGER } from '../world/copy'
 import { SLOT_BY_ID } from '../world/plan'
 import { ENGLISH, tongue, type Tongue } from '../i18n/core'
+import { inOpenRooms, inOrder } from '../sutradhar/shown'
 
 const EN = tongue('en', ENGLISH)
 
-/** Shown to visitors: placed, and not held back until its material is confirmed. */
-export const onView = (list: Piece[]) => list.filter((p) => !p.held && SLOT_BY_ID[p.slot])
+/** Shown to visitors: placed, and not held back until its material is confirmed; in the curators' order, without the rooms they have closed. */
+export const onView = (list: Piece[]): Piece[] => inOrder(inOpenRooms(list.filter((p) => !p.held && SLOT_BY_ID[p.slot]))) as Piece[]
 /** A link is offered only when it is whole. */
 export const sourceLink = (p: Piece) => (p.source && (!/sketchfab\.com\/3d-models\//.test(p.source) || /[0-9a-f]{32}/.test(p.source)) ? p.source : null)
 export const licenceUrl = (l: Piece['license']) => (l === 'CC0' ? 'https://creativecommons.org/publicdomain/zero/1.0/' : l === 'CC BY 4.0' ? 'https://creativecommons.org/licenses/by/4.0/' : null)

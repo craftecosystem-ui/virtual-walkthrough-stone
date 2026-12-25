@@ -19,6 +19,7 @@ export const bn: Words = {
     'entry.presentedBy': 'উপস্থাপনায়',
     'entry.logoIit': 'ভারতীয় প্রযুক্তি প্রতিষ্ঠান খড়গপুর',
     'room.coming': 'এই কক্ষটি সম্পূর্ণ আনা হচ্ছে',
+    'room.closed': '{room}: এখন বন্ধ',
     'entry.works': 'প্রতিটি মূর্তি সম্পূর্ণ আনা হচ্ছে',
     'entry.light': 'আলো প্রস্তুত হচ্ছে',
     'entry.step.rooms': 'শিল্পকর্ম',

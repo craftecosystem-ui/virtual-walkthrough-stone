@@ -1,7 +1,8 @@
 'use client'
 import { useSyncExternalStore } from 'react'
 import { useT } from '../i18n'
-import { STATIONS, type Station } from '../world/plan'
+import { stationsShown } from '../sutradhar/shown'
+import type { Station } from '../world/plan'
 import { Drawer } from './Drawer'
 import { noStamps, stamps, subscribe } from './passport'
 import { Seal } from './Seal'
@@ -15,10 +16,10 @@ export function TodoSheet() {
   return (
     <Drawer title={t('todo.title')}>
       <p className="st-hint">{t('todo.lead')}</p>
-      {KINDS.map((k) => (
+      {KINDS.map((k) => ({ ...k, list: stationsShown().filter((s) => s.kind === k.kind) })).filter((k) => k.list.length).map((k) => (
         <section key={k.kind} className="st-todo" aria-labelledby={`st-t-${k.kind}`}>
           <h3 className="ui-kicker" id={`st-t-${k.kind}`}>{t(k.title)}</h3>
-          <ul>{STATIONS.filter((s) => s.kind === k.kind).map((s) => { const w = station(s.id), done = s.id in have; return (
+          <ul>{k.list.map((s) => { const w = station(s.id), done = s.id in have; return (
             <li key={s.id}>
               <Seal id={s.id} on={done} />
               <div><b id={`st-do-${s.id}`}>{w.name}</b><p>{w.line}</p><small>{room(s.zone).name}{done && `. ${t('todo.done')}`}</small></div>

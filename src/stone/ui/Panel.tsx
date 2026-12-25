@@ -10,7 +10,9 @@ import { useHunt } from '../games/hunt/store'
 import { HuntSection } from '../games/hunt/HuntSection'
 import { LiveSection, LiveTour } from '../live-visitors/Panels'
 import { useLive } from '../live-visitors/live'
-import { ZONES } from '../world/plan'
+import { chosen, offered, roomsShown } from '../sutradhar/shown'
+import { setting } from '../sutradhar/lines'
+import { walksOffered } from '../tour/walks'
 import { enterHeadset } from '../xr/Headset'
 import { startGuide } from '../tour/guide'
 import { lift } from '../aloft/lift'
@@ -22,7 +24,7 @@ import { useDesk } from './desk'
 import { Drawer } from './Drawer'
 import { IconBook, IconCamera, IconCube, IconHeart, IconHelp, IconMap, IconTour, IconUser } from './icons'
 import { AtmospherePart, LampPart, MapPart, MomentsPart, QualityPart, SoundPart } from './Menus'
-import { SEALS } from './passport'
+import { earned, sealsShown } from './passport'
 import { copyLink, lookClosely, playFilm, saveView, setPage, visitRoom, visitSpot, visitStation, wishRoom, type Sheet } from './session'
 import { IconEye, IconFilm, IconLens, IconLink, IconPassport, IconPaw, IconPeople, IconPicture, IconPin, IconTodo, IconUp, IconVR, IconWorks } from './stoneIcons'
 import { useStamps } from './Todo'
@@ -40,7 +42,7 @@ export const ENTRIES: Entry[] = [
   { id: 'closer', in: 'panel.see', name: 'closer.title', icon: IconLens, go: lookClosely, when: (n) => n.near },
   { id: 'todo', in: 'panel.see', name: 'todo.title', icon: IconTodo, key: 'T', go: open('todo') },
   { id: 'eye', in: 'panel.see', name: 'panel.eye', icon: IconEye, go: () => visitStation('game-hunt'), when: (n) => !n.hunting },
-  { id: 'passport', in: 'panel.see', name: 'pass.title', icon: IconPassport, key: 'K', note: (n) => `${n.seals}/${SEALS.length}`, go: open('passport') },
+  { id: 'passport', in: 'panel.see', name: 'pass.title', icon: IconPassport, key: 'K', note: (n) => `${n.seals}/${sealsShown().length}`, go: open('passport') },
   { id: 'guide', in: 'panel.see', name: 'walk.title', icon: IconTour, go: away(() => startGuide()) },
   { id: 'aloft', in: 'panel.see', name: 'aloft.title', icon: IconUp, key: 'U', go: away(() => lift()) },
   { id: 'trail', in: 'panel.see', name: 'trail.title', icon: IconPaw, note: (n) => n.trail, go: open('trail') },
@@ -66,6 +68,9 @@ export const ENTRIES: Entry[] = [
   { id: 'help', in: 'panel.people', name: 'panel.help', icon: IconHelp, key: 'H', go: open('options') },
 ]
 
+const byId = (e: Entry) => e.id, FIXED = new Set(['hunt', 'tour', 'staff', 'help'])
+/** As the curators want them; what is going on, the staff's own entry and Help keep their places. */
+export const entries = (): readonly Entry[] => { const l = setting('map', 'menu'); return (l.length ? [...ENTRIES.filter((e) => FIXED.has(e.id) && e.in === 'panel.now'), ...chosen(ENTRIES.filter((e) => !FIXED.has(e.id)), l, byId), ...ENTRIES.filter((e) => FIXED.has(e.id) && e.in !== 'panel.now')] : ENTRIES).filter((e) => offered(e.id)) }
 export function Row({ icon: Icon, mark, label, title, note, onClick, onPoint, current, id }: { icon?: ComponentType; mark?: ReactNode; label?: ReactNode; title: string; note?: ReactNode; onClick: () => void; /** pointed at, or no longer */ onPoint?: (on: boolean) => void; current?: boolean; id?: string }) {
   return (
     <li className="ui-favs__item"><button type="button" className="ui-favs__main" data-entry={id} aria-current={current ? 'location' : undefined} onClick={onClick} onPointerEnter={() => onPoint?.(true)} onPointerLeave={() => onPoint?.(false)} onFocus={() => onPoint?.(true)}>
@@ -81,16 +86,19 @@ function ExhibitionsPart() {
   return <ul className="ui-favs">{list.map((e) => <li key={e.id} className="ui-favs__item"><a className="ui-favs__main st-work" href={e.path} aria-current={e.path === here ? 'page' : undefined}><span className="ui-favs__text">{e.subtitle && <span className="ui-favs__label">{e.subtitle}</span>}<span className="ui-favs__title">{e.title}</span></span></a></li>)}</ul>
 }
 export function MenuDrawer({ company }: { company: boolean }) {
-  const { t, room, num, figures } = useT(), zone = useStone((s) => s.zone), { online, user, kept } = useDesk(), v = useLive(), hunt = useHunt(), trail = useTrail(), all = present(useStone((s) => s.pieces)), near = useStone((s) => !!s.near && s.phase === 'walk')
-  const now: Now = { online: !!online, user: !!user, company, hunting: hunt.on, touring: touring(v), kept: kept.size, seals: Object.keys(useStamps()).length, near, trail: trail.on ? `${all.filter((id) => trail.found.includes(id)).length}/${all.length}` : '', staff: isStaff(user?.role), expos: useExhibitions().length > 1 }
-  const parts = new Map<Key, Entry[]>(); for (const e of ENTRIES) if (!e.when || e.when(now)) parts.set(e.in, [...(parts.get(e.in) ?? []), e])
-  const rooms = <section key="rooms" className="st-part" aria-labelledby="st-p-rooms"><h3 id="st-p-rooms" className="ui-kicker">{t('pass.rooms')}</h3><ul className="ui-favs">{ZONES.map((z, i) => <Row key={z.id} id={`room-${z.id}`} mark={num(i + 1, { minimumIntegerDigits: 2 })} title={room(z.id).name} current={zone === z.id} label={zone === z.id ? t('plan.here') : undefined} onClick={() => visitRoom(z.id)} onPoint={(on) => wishRoom(on ? z.id : null)} />)}</ul></section>
+  const { t, room, num, figures, lang } = useT(), zone = useStone((s) => s.zone), { online, user, kept } = useDesk(), v = useLive(), hunt = useHunt(), trail = useTrail(), all = present(useStone((s) => s.pieces)), near = useStone((s) => !!s.near && s.phase === 'walk')
+  const now: Now = { online: !!online, user: !!user, company, hunting: hunt.on, touring: touring(v), kept: kept.size, seals: earned(useStamps()), near, trail: trail.on ? `${all.filter((id) => trail.found.includes(id)).length}/${all.length}` : '', staff: isStaff(user?.role), expos: useExhibitions().length > 1 }
+  const parts = new Map<Key, Entry[]>(); for (const e of entries()) if (!e.when || e.when(now)) parts.set(e.in, [...(parts.get(e.in) ?? []), e])
+  const rooms = <section key="rooms" className="st-part" aria-labelledby="st-p-rooms"><h3 id="st-p-rooms" className="ui-kicker">{t('pass.rooms')}</h3><ul className="ui-favs">{roomsShown().map((z, i) => <Row key={z.id} id={`room-${z.id}`} mark={num(i + 1, { minimumIntegerDigits: 2 })} title={room(z.id).name} current={zone === z.id} label={zone === z.id ? t('plan.here') : undefined} onClick={() => visitRoom(z.id)} onPoint={(on) => wishRoom(on ? z.id : null)} />)}</ul></section>
+  /** The curators' own walks stand under the museum's. */
+  const row = (e: Entry) => [<Row key={e.id} id={e.id} icon={e.icon} title={t(e.name)} note={e.note ? figures(String(e.note(now))) : e.key && e.key.split(' ').map((q) => <kbd key={q} className="ui-kbd">{q}</kbd>)} onClick={e.go!} />, ...(e.id === 'guide' ? walksOffered(lang).map((w) => <Row key={w.id} id={`walk-${w.id}`} icon={IconTour} title={w.name} note={num(w.stops.length)} onClick={away(() => startGuide(0, w.stops))} />) : [])]
   return (
     <Drawer title={t('panel.title')} kicker={t('panel.kicker')} back={false}>
+      {!parts.has('panel.see') && rooms}
       {[...parts].flatMap(([k, list]) => {
         const rows = list.filter((e) => e.go), part = <section key={k} className="st-part" aria-labelledby={`st-p-${k}`}><h3 id={`st-p-${k}`} className="ui-kicker">{t(k)}</h3>
           {list.map((e) => e.body && <e.body key={e.id} />)}
-          {rows.length > 0 && <ul className="ui-favs">{rows.map((e) => <Row key={e.id} id={e.id} icon={e.icon} title={t(e.name)} note={e.note ? figures(String(e.note(now))) : e.key && e.key.split(' ').map((q) => <kbd key={q} className="ui-kbd">{q}</kbd>)} onClick={e.go!} />)}</ul>}</section>
+          {rows.length > 0 && <ul className="ui-favs">{rows.flatMap(row)}</ul>}</section>
         return k === 'panel.see' ? [part, rooms] : [part]
       })}
     </Drawer>

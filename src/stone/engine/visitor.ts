@@ -16,11 +16,13 @@ import { openPad } from './pad'
 import { arrival, beforeStation, beforeWork, type Pose } from '../world/before'
 import { aimAt, FloorMarks, type Aim } from './walkto'
 import { get, set, subscribe } from './state'
+import { setting } from '../sutradhar/lines'
+import { anyClosed, arriveAt, closed } from '../sutradhar/shown'
 
 const typing = () => { const a = document.activeElement; return !!a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) }
 const UP = 1.45, clampPitch = (p: number) => Math.max(-UP, Math.min(UP, p)), ease = (k: number) => k * k * (3 - 2 * k), around = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 /** From the museum of clay: how far the view turns for a pixel of dragging (half as much again for a finger), how soon it follows, how fast the arrow keys turn it, and the least width a narrow screen shows, in degrees. */
-const LOOK = 0.0032, FINGER = 1.5, FOLLOW = 14, TURN = 1.6, WIDTH = 62
+const LOOK = 0.0032, FINGER = 1.5, FOLLOW = 14, WIDTH = 62
 /** A press that moves less than this many pixels is a click; a fingertip is less exact than a mouse. */
 const STEADY = 6, FINGERTIP = 12
 /** How near one stands to a work, from its side, for a click to open it without a walk. */
@@ -68,12 +70,15 @@ export class Visitor {
   aim: Aim | null = null
   /** The work under the mouse. */
   get over() { return this.aim?.k === 'work' ? this.aim.id : null }
+  /** How high the eyes are. In water the body floats as it was made, so whoever is small there looks out over it all the same. */
+  private get tall() { const own = setting('walking', 'eyes'), b = this.body; return !b || b.wet === 'dry' || own === EYE ? own : b.wet === 'wade' ? Math.max(own, Math.min(EYE, b.depth + 0.4)) : EYE }
   /** Leaning in, by the wheel or two fingers: 1 as one stands, up to 2.5 times nearer. */
   private lean2 = 1
   private near = 1
   /** Set by the page: open the demonstration, game or desk one has walked up to. */
   onStation: (id: string) => void = () => {}
-  private eye = EYE
+  private eye = setting('walking', 'eyes')
+  private afloat = false
   private dip = 0
   private dipV = 0
   private lean = 0
@@ -104,7 +109,7 @@ export class Visitor {
     on(c, 'pointermove', (ev) => {
       const s = get()
       // held: the view turns with every movement, and what one looks at is what lies in the middle of it
-      if (s.held && ev.pointerType === 'mouse') { if (s.phase === 'walk') { this.look(ev.movementX * LOOK * s.sense, -ev.movementY * LOOK * s.sense); if (Math.hypot(ev.movementX, ev.movementY) > 3) this.halt(); this.mouse = new THREE.Vector2(0, 0) } return }
+      if (s.held && ev.pointerType === 'mouse') { if (s.phase === 'walk') { this.hand(ev.movementX * LOOK, -ev.movementY * LOOK); if (Math.hypot(ev.movementX, ev.movementY) > 3) this.halt(); this.mouse = new THREE.Vector2(0, 0) } return }
       const n = at(ev), f = this.fingers.get(ev.pointerId); if (f) { f.x = ev.clientX; f.y = ev.clientY }
       if (this.pinch && this.fingers.size === 2) { const d = span(), k = this.pinch / d; this.pinch = d; if (s.phase === 'inspect') e.zoom(k); else if (s.phase === 'walk') this.closer(k); return }
       if (s.phase === 'inspect' && (!this.drag || ev.pointerType !== 'mouse')) e.lamp(n.x * 0.95, n.y * 0.95)
@@ -113,7 +118,7 @@ export class Visitor {
       const dx = ev.clientX - g.x, dy = ev.clientY - g.y; g.x = ev.clientX; g.y = ev.clientY
       if (!g.far && Math.hypot(g.x - g.x0, g.y - g.y0) > (ev.pointerType === 'mouse' ? STEADY : FINGERTIP)) { g.far = true; if (s.phase === 'walk') { this.halt(); this.point(null); c.style.cursor = 'grabbing' } }
       if (s.phase === 'inspect') e.orbit(-dx * 0.006, dy * 0.004)
-      else if (s.phase === 'walk') this.look(-dx * g.look * s.sense, dy * g.look * s.sense)
+      else if (s.phase === 'walk') this.hand(-dx * g.look, dy * g.look)
     })
     on(c, 'pointerup', (ev) => {
       if (get().held && ev.pointerType === 'mouse') { if (ev.button === 0 && get().phase === 'walk') this.click(new THREE.Vector2(0, 0)); return }
@@ -135,10 +140,12 @@ export class Visitor {
   hold(on: boolean) { const c = this.e.canvas; if (on) { this.drag = null; try { void Promise.resolve(c.requestPointerLock()).catch(() => {}) } catch { /* refused: nothing changes */ } } else if (document.pointerLockElement === c) document.exitPointerLock() }
   /** Turn the head by so much. */
   look(dyaw: number, dpitch: number) { this.to.yaw += dyaw / this.near; this.to.pitch = clampPitch(this.to.pitch + dpitch / this.near) }
+  /** By hand: as quickly as the curators and the visitor want it. */
+  private hand(dyaw: number, dpitch: number) { const k = get().sense * setting('walking', 'look'); this.look(dyaw * k, dpitch * k) }
   private closer(k: number) { this.lean2 = Math.max(1, Math.min(2.5, this.lean2 / k)) }
   private point(a: Aim | null) {
     const was = this.over; this.aim = a; if (this.over && this.over !== was) set({ near: this.over }) // its name shows at once; the page looks for what is near by itself
-    const swims = !!this.body && this.body.wet !== 'dry', floor = a?.k === 'floor' && (!a.wet || swims) ? a : null
+    const swims = !!this.body && this.body.wet !== 'dry', floor = a?.k === 'floor' && (!a.wet || swims) && setting('walking', 'click') ? a : null
     this.marks?.hover(floor && floor.p, floor?.n); if (this.mouse && !this.drag) this.e.canvas.style.cursor = a?.k === 'work' || a?.k === 'station' ? 'pointer' : floor ? 'default' : 'grab'
   }
 
@@ -148,7 +155,7 @@ export class Visitor {
   private click(n: THREE.Vector2) {
     const a = aimAt(this.e, n); if (!a) return
     if (a.k === 'work') { if (a.far) this.e.openPiece(a.id); else this.approach(a.id) } else if (a.k === 'station') this.approachStation(a.id)
-    else {
+    else if (setting('walking', 'click')) {
       // nobody walks on water: that is said at once, and one goes as near as one can
       const told = a.wet && this.body?.wet === 'dry'; buzz(told ? 'no' : 'floor'); if (told) this.marks?.no(a.p, a.n); this.set({ to: { x: a.p.x, y: a.p.y, z: a.p.z }, hit: a.p, n: a.n, told })
     }
@@ -225,20 +232,31 @@ export class Visitor {
   }
   /** Stand somewhere, with one's feet at `y`. */
   place(x: number, z: number, yaw: number, pitch: number, y: number) {
-    this.yaw = (yaw * Math.PI) / 180; this.pitch = (pitch * Math.PI) / 180; this.halt(); this.lean2 = this.near = 1; this.dip = this.dipV = this.lean = this.down = 0; this.lid = 1; this.glide = null; this.eye = EYE
+    this.yaw = (yaw * Math.PI) / 180; this.pitch = (pitch * Math.PI) / 180; this.halt(); this.lean2 = this.near = 1; this.dip = this.dipV = this.lean = this.down = 0; this.lid = 1; this.glide = null; this.eye = setting('walking', 'eyes')
     if (this.body) { this.body.place(x, y, z); this.pos.copy(this.body.p) } else this.pos.set(x, y, z)
+    this.inside = null
     this.update(0)
   }
-  goTo(z: ZoneId) { this.place(...arrival(z)) }
+  goTo(z: ZoneId) { this.place(...arriveAt(z, this.e.obstacles())) }
   /** Come back to one's own eyes from wherever the camera is. */
   from(c: THREE.Camera) { if (!get().still) this.glide = { p: c.position.clone(), q: c.quaternion.clone(), k: 0 } }
+
+  /** A room that is closed at present is not entered: one stays where one was, and is told why. */
+  private bar(b: Body, y0: number) {
+    const z = zoneAt(b.p.x, b.p.z, b.p.y); if (!this.inside || z === this.inside || !closed(z)) { this.inside = z; this.open.copy(b.p); return }
+    if (Math.abs(b.p.y - y0) < 0.6 && this.open.distanceTo(b.p) < 1) { b.p.copy(this.open); b.v.x = b.v.z = 0 } else b.recover()
+    this.halt(); const now = performance.now(); if (now - this.told > 4000) { this.told = now; tell({ k: 'shut', zone: z }) }
+  }
+  private inside: ZoneId | null = null
+  private open = new THREE.Vector3()
+  private told = 0
 
   /** Which way the keys, the thumb or a clicked floor ask to go. */
   private want(dt: number, act: boolean): Ask {
     const k = this.keys, ask: Ask = { x: 0, z: 0, run: false, jump: false, down: false, pitch: this.pitch }; if (!act || typing()) return ask
     const has = (...a: string[]) => a.some((q) => k.has(q)), fz = +has('KeyW', 'ArrowUp') - +has('KeyS', 'ArrowDown') - this.stick.y, fx = +has('KeyD') - +has('KeyA') + this.stick.x, len = Math.hypot(fx, fz)
-    const turn = +has('ArrowRight') - +has('ArrowLeft'); if (turn) { this.halt(); this.look(turn * dt * TURN, 0) }
-    ask.run = has('ShiftLeft', 'ShiftRight') || Math.hypot(this.stick.x, this.stick.y) > 0.97; ask.jump = has('Space') || this.hop; ask.down = has('KeyC')
+    const turn = +has('ArrowRight') - +has('ArrowLeft'); if (turn) { this.halt(); this.look(turn * dt * setting('walking', 'turnKeys'), 0) }
+    ask.run = has('ShiftLeft', 'ShiftRight') || Math.hypot(this.stick.x, this.stick.y) > 0.97; ask.jump = (has('Space') || this.hop) && (this.body?.wet === 'swim' || this.body?.wet === 'under' || setting('walking', 'jump')); ask.down = has('KeyC')
     if (len > 0.05) { const a = Math.min(1, len) / len; this.halt(); this.lean2 = 1; ask.x = (Math.cos(this.yaw) * fx + Math.sin(this.yaw) * fz) * a; ask.z = (Math.sin(this.yaw) * fx - Math.cos(this.yaw) * fz) * a; if (fz < 0) ask.pitch = -ask.pitch }
     else if (ask.jump) this.halt()
     else if (this.trip) { this.lean2 = 1; this.travel(this.trip, dt, ask) }
@@ -253,17 +271,18 @@ export class Visitor {
       const y0 = b.p.y, was = b.onFloor, lost = b.lost + b.freed, ask = this.want(dt, act)
       // under the great fall the water leans on one
       const sheet = Math.abs(b.p.x) < FALL.half - 0.4 && b.p.z < FALL.z + FALL.ledge + 2.6 && b.p.z > FALL.z + 1.2 && b.p.y < FALL.ledgeY; b.wind.set(0, 0, sheet ? 5 : 0)
-      if (!s.ghost) b.step(dt, ask)
+      if (!s.ghost) { b.step(dt, ask); if (anyClosed()) this.bar(b, y0) }
+      if (b.wet !== 'swim' && b.wet !== 'under') this.afloat = false; else if (!this.afloat && !s.ghost && !setting('walking', 'swim')) { b.recover(); this.afloat = true /* the bank itself lies under water: then one swims after all */ }
       if (was && b.onFloor) this.eye -= b.p.y - y0 // the legs take up a step; the eyes follow
       if (b.fell) { this.down = 1.5; b.fell = 0 }
-      if (b.lost + b.freed > lost) { this.down = 0.75; this.lid = 0; this.glide = null; this.eye = EYE } // put back on firm ground: the eyes open there, and the way back is not seen
+      if (b.lost + b.freed > lost) { this.down = 0.75; this.lid = 0; this.glide = null; this.eye = this.tall } // put back on firm ground: the eyes open there, and the way back is not seen
       this.pos.copy(b.p); if (s.wet !== b.wet) set({ wet: b.wet })
     }
-    { const k = 1 - Math.exp(-dt * FOLLOW); this.yaw += (this.to.yaw - this.yaw) * k; this.pitch += (this.to.pitch - this.pitch) * k; this.was.yaw = this.yaw; this.was.pitch = this.pitch }
+    { const k = 1 - Math.exp((-dt * FOLLOW) / setting('walking', 'soft')); this.yaw += (this.to.yaw - this.yaw) * k; this.pitch += (this.to.pitch - this.pitch) * k; this.was.yaw = this.yaw; this.was.pitch = this.pitch }
     // a long fall ends in the dark, and then on one's feet
     if (this.down > 0) { this.down -= dt; this.lid = this.down > 0.75 ? Math.max(0, this.lid - dt * 14) : Math.min(1, 1 - this.down / 0.75); if (this.down <= 0) this.lid = 1 }
     const speed = b ? Math.hypot(b.v.x, b.v.z) : 0, floor = !!b?.onFloor && b.wet !== 'swim' && b.wet !== 'under', calm = s.still
-    this.eye += (EYE - this.eye) * (dt ? 1 - Math.exp(-dt * 13) : 1); this.eye = Math.max(EYE - 0.55, Math.min(EYE + 0.55, this.eye))
+    { const tall = this.tall; this.eye += (tall - this.eye) * (dt ? 1 - Math.exp(-dt * 13) : 1); this.eye = Math.max(tall - 0.55, Math.min(tall + 0.55, this.eye)) }
     this.dipV += (-this.dip * 190 - this.dipV * 21) * dt; this.dip += this.dipV * dt
     if (floor) this.bob += speed * dt; const amp = calm ? 0 : Math.min(1, speed / 4) * (floor ? 1 : 0), ph = (this.bob / 0.78) * Math.PI
     const swim = b && (b.wet === 'swim' || b.wet === 'under'), t = performance.now() / 1000, float = swim && !calm ? Math.sin(t * 1.35) * 0.035 + Math.sin(t * 0.83 + 1) * 0.025 : 0
@@ -273,7 +292,7 @@ export class Visitor {
     if (this.glide) { const g = this.glide; g.k = Math.min(1, g.k + dt / 0.7); const q = ease(g.k); c.position.lerpVectors(g.p, c.position, q); c.quaternion.slerpQuaternions(g.q, c.quaternion, q); if (g.k >= 1) this.glide = null }
     // running opens the view a little, and so does falling
     const open = calm || !b ? 0 : Math.min(1, Math.max(0, (speed - 3.4) / 2.5)) * 5 + Math.min(9, Math.max(0, -b.v.y - 9) * 0.5); this.wide += (open - this.wide) * (1 - Math.exp(-dt * 4)); 
-    this.near += (this.lean2 - this.near) * (calm ? 1 : 1 - Math.exp(-dt * 8)); const own = upright(c.aspect, this.e.fov) + this.wide, fov = this.near > 1.001 ? (Math.atan(Math.tan((own * Math.PI) / 360) / this.near) * 360) / Math.PI : own; if (Math.abs(c.fov - fov) > 0.02) { c.fov = dt && !calm ? c.fov + (fov - c.fov) * (1 - Math.exp(-dt * 14)) : fov; c.updateProjectionMatrix() }
+    this.near += (this.lean2 - this.near) * (calm ? 1 : 1 - Math.exp(-dt * 8)); const own = upright(c.aspect, this.e.usual ? this.e.fov + setting('walking', 'wide') - 60 : this.e.fov) + this.wide, fov = this.near > 1.001 ? (Math.atan(Math.tan((own * Math.PI) / 360) / this.near) * 360) / Math.PI : own; if (Math.abs(c.fov - fov) > 0.02) { c.fov = dt && !calm ? c.fov + (fov - c.fov) * (1 - Math.exp(-dt * 14)) : fov; c.updateProjectionMatrix() }
     c.updateMatrixWorld()
     if (act && this.mouse && !this.drag) this.point(aimAt(this.e, this.mouse)); else if (this.aim) this.point(null)
     this.marks?.update(dt)

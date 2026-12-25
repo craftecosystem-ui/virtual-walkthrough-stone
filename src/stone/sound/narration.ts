@@ -4,6 +4,8 @@
  */
 import { FILM_STOPS, linesOf, type Line } from '../content/film'
 import type { FilmStop } from '../content/types'
+import { setting } from '../sutradhar/lines'
+import { voiceFor } from './voices'
 
 export const NARRATION: Line[] = linesOf(FILM_STOPS)
 
@@ -21,6 +23,6 @@ export class Narrator {
     if (i >= 0 && i !== this.said) { this.said = i; if (this.enabled) this.speak(lines[i].say) }
     return i < 0 ? '' : lines[i].say
   }
-  private speak(text: string) { const u = new SpeechSynthesisUtterance(text); u.lang = 'en'; u.rate = 0.95; u.onstart = () => this.onSpeak(true); u.onend = u.onerror = () => { if (!speechSynthesis.speaking) this.onSpeak(false) }; speechSynthesis.cancel(); speechSynthesis.speak(u) }
+  private speak(text: string) { const u = new SpeechSynthesisUtterance(text); u.lang = 'en'; u.rate = 0.95 * setting('sound', 'pace', { lang: 'en' }); { const v = voiceFor('en'); if (v) u.voice = v } u.onstart = () => this.onSpeak(true); u.onend = u.onerror = () => { if (!speechSynthesis.speaking) this.onSpeak(false) }; speechSynthesis.cancel(); speechSynthesis.speak(u) }
   stop() { this.said = -1; if (Narrator.available) speechSynthesis.cancel(); this.onSpeak(false) }
 }

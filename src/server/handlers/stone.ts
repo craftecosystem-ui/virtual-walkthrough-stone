@@ -23,6 +23,7 @@ import { route } from '../http'
 import { siteId } from '../site'
 import { listReleases, newInBuild, publish, readDraft, readPublished, readRelease, restoreDraft, rollback, saveFilm, saveOpening } from '../stone'
 import type { StorageDriver } from '../storage'
+import { seenThrough, valuesFor } from '../sutradhar'
 import { fail, ID_RE, isRecord } from '../util'
 import { adminExhibition } from './content'
 
@@ -37,9 +38,10 @@ export const publicStone = route(async (c) => {
     const { pieces, film, opening, texts } = await readDraft(c.db, ex)
     return { release: 0, source: 'draft', publishedAt: null, pieces, film, opening, texts } satisfies StoneContent
   }
-  const content = await readPublished(c.db, ex)
+  const content = await readPublished(c.db, ex), drafts = await seenThrough(c.db, c.url, ex, content)
+  if (drafts) return drafts // a signed link of Sutradhar's; never kept by anybody on the way
   if (ex.status === 'published') c.headers.set('cache-control', 'public, max-age=0, s-maxage=15, stale-while-revalidate=60')
-  return content
+  const values = await valuesFor(c.db); return values ? { ...content, values } : content
 })
 
 /** GET /api/admin/stone */

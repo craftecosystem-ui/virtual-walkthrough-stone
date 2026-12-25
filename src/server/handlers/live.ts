@@ -21,6 +21,8 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { route } from '../http'
 import { currentSite } from '../site'
 import { createRateLimiter, fail, isRecord } from '../util'
+import { settingIn } from '../../stone/sutradhar/lines'
+import { pageValues } from '../sutradhar'
 
 const TOKEN_TTL_SEC = 30 * 60
 const ROOM_RE = /^[a-z0-9][a-z0-9-]{0,63}$/
@@ -83,6 +85,7 @@ export function verifyLiveToken(token: string, key: string, now = Date.now() / 1
 export const liveToken = route(async (c) => {
   const user = await c.requireCurator()
   if (!tokenLimit(user.id)) return fail(429, 'Too many token requests')
+  const set = await pageValues(); if (!settingIn(set, 'visitors', 'live', {}) || !settingIn(set, 'visitors', 'school', {})) return fail(403, 'Visits led by a guide are switched off at present')
   const key = secret()
   if (!key) return fail(503, 'Live tours aren’t available right now.')
   const b = await c.json({ maxBytes: 4096 })

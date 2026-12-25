@@ -5,6 +5,8 @@ import { EVENT_MAX_AGE_MS, EVENT_MAX_AHEAD_MS, HeatBatch, maybeAutoCleanup, reso
 import { route } from '../http'
 import { siteId } from '../site'
 import { createRateLimiter, fail, isRecord } from '../util'
+import { settingIn } from '../../stone/sutradhar/lines'
+import { pageValues } from '../sutradhar'
 
 const EVENT_TYPES = new Set([
   'session_start',
@@ -110,6 +112,8 @@ export const postEvents = route(
       batchId = b.batchId
     }
 
+    // the curators can stop the counting: nothing is kept, and the page has nothing to send again
+    const set = await pageValues(); if (!settingIn(set, 'visitors', 'counting', {})) { c.status = 202; return { ok: true, accepted: 0, duplicate: false } }
     const out = await storeBatch(db, { sessionId, batchId, exhibitionId: await resolveEventExhibition(db, b.exhibition), events: b.events })
     if (out.accepted) after(() => maybeAutoCleanup(db))
     c.status = 202

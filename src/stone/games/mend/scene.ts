@@ -1,6 +1,7 @@
 import { tr } from '../../i18n'
 import { games } from '../../i18n/more/games'
 import * as THREE from 'three'
+import { setting } from '../../sutradhar/lines'
 import { clamp, model, noise, Stage, still, stone, studio, wall } from '../kit'
 import { about, answer, away, muddle, mul, neighbours, STEP, type Answer, type Level, type Quat } from './rules'
 
@@ -65,7 +66,7 @@ export class MendScene {
   /** Tries the held piece where it is. */
   set(): Answer | null {
     const b = this.bits[this.held]; if (!b) return null; this.toPlane(b)
-    const a = answer(this.level, b.to.distanceTo(b.home), away(Q(b.q)), this.near[this.held].some((v, j) => v && this.bits[j].set)); if (a === 'joined') this.join(b); this.onSay(a); return a
+    const a = answer(this.level, b.to.distanceTo(b.home) / setting('games', 'mendHard'), away(Q(b.q)), this.near[this.held].some((v, j) => v && this.bits[j].set)); if (a === 'joined') this.join(b); this.onSay(a); return a
   }
   private join(b: Bit) { b.set = true; b.to.copy(b.home); b.q.identity(); b.ghost.visible = false; this.held = -1; this.flash = 1; noise.join(); if (!this.left) { this.done = true; this.spin = 0; this.orbit.te = 0.22; noise.done(); this.orbit.ta = Math.round(this.orbit.ta / 6.2832) * 6.2832 } this.stage.invalidate(); this.onChange() }
   /** Shows where the held piece goes by taking it there. Picks one that can be set if none is held. */
@@ -93,7 +94,7 @@ export class MendScene {
   }
   private rolled = 0
   private wheel(d: number) { this.rolled += d; if (Math.abs(this.rolled) > 60) { this.turn('y', Math.sign(this.rolled)); this.rolled = 0 } }
-  private good(b: Bit) { return answer(this.level, b.to.distanceTo(b.home) * 1.7, away(Q(b.q)), this.near[this.held].some((v, j) => v && this.bits[j].set)) === 'joined' }
+  private good(b: Bit) { return answer(this.level, (b.to.distanceTo(b.home) * 1.7) / setting('games', 'mendHard'), away(Q(b.q)), this.near[this.held].some((v, j) => v && this.bits[j].set)) === 'joined' }
   private under(e: PointerEvent, b: Bit) { const r = new THREE.Raycaster(); r.setFromCamera(this.stage.ndc(e), this.stage.camera); const f = this.stage.camera.getWorldDirection(new THREE.Vector3()), p = new THREE.Plane().setFromNormalAndCoplanarPoint(f, b.home.clone().add(this.figure.position)); return (r.ray.intersectPlane(p, new THREE.Vector3()) ?? b.o.position.clone().add(this.figure.position)).sub(this.figure.position) }
   private tick(dt: number) {
     const calm = still(), k = calm ? 1 : 1 - Math.exp(-dt * 13); let more = false

@@ -36,10 +36,10 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const { w } = await spoken(searchParams)
   const data = await load((await params).id)
   if (!data) return { title: titled(w, w.part(pages)('maker.missing')) }
-  const m = data.maker
+  const m = data.maker, own = w.ownOf(`makers/${m.id}`)
   return {
-    title: titled(w, m.name),
-    description: m.bio.slice(0, 160) || undefined,
+    title: titled(w, own?.spelled || m.name),
+    description: (own?.story || m.bio).slice(0, 160) || undefined,
     ...(m.placeholder ? { robots: { index: false, follow: false } } : {}),
   }
 }
@@ -48,7 +48,8 @@ export default async function MakerPage({ params, searchParams }: Props) {
   const { w: tongue, to } = await spoken(searchParams), p = tongue.part(pages)
   const data = await load((await params).id)
   if (!data) notFound()
-  const { maker: m, works } = data
+  const { maker: m, works } = data, own = tongue.ownOf(`makers/${m.id}`)
+  const name = own?.spelled || m.name, story = own?.story || m.bio
   const portrait = safeImg(m.portrait)
   const links = [
     { label: p('maker.visit'), href: safeUrl(m.website), primary: true },
@@ -56,8 +57,8 @@ export default async function MakerPage({ params, searchParams }: Props) {
     { label: p('maker.buy'), href: safeUrl(m.shopUrl), primary: false },
   ].filter((l) => l.href)
   const facts: [string, string][] = [
-    [p('maker.craft'), m.craft],
-    [p('maker.place'), m.cluster],
+    [p('maker.craft'), own?.work || m.craft],
+    [p('maker.place'), own?.from || m.cluster],
     [p('maker.contact'), m.contact],
   ].filter((f): f is [string, string] => !!f[1])
 
@@ -71,13 +72,13 @@ export default async function MakerPage({ params, searchParams }: Props) {
         <div className="sp-head">
           {portrait ? (
             // Plain <img>: portraits come from the media library / S3 (any origin).
-            <img className="sp-portrait" src={portrait} alt={p('maker.portrait', { name: m.name })} width={144} height={144} />
+            <img className="sp-portrait" src={portrait} alt={p('maker.portrait', { name })} width={144} height={144} />
           ) : (
             <div className="sp-portrait sp-portrait--empty" aria-hidden="true">?</div>
           )}
           <div>
             <div className="sp-kicker">{p('maker.meet')}</div>
-            <h1 className="sp-title" id="maker-name">{m.name}</h1>
+            <h1 className="sp-title" id="maker-name">{name}</h1>
             {m.placeholder ? (
               <span className="sp-badge">Hidden from visitors</span>
             ) : m.verified ? (
@@ -97,7 +98,7 @@ export default async function MakerPage({ params, searchParams }: Props) {
           </dl>
         )}
 
-        {m.bio && <p className="sp-bio">{m.bio}</p>}
+        {story && <p className="sp-bio">{story}</p>}
 
         {links.length > 0 && (
           <div className="sp-actions">

@@ -9,13 +9,14 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
 /** Not for visitors, or given to the translators in another way. */
-const OUT = [/^src\/stone\/i18n\//, /^src\/stone\/world\//, /^src\/stone\/engine\/film\.ts$/, /^src\/stone\/staff\//, /^src\/stone\/content\//, /^app\/(admin|api|media)\//, /^app\/landing\/words\.ts$/, /^src\/stone\/market\/rules\.ts$/]
+const OUT = [/^src\/stone\/sutradhar\//, /^src\/stone\/i18n\//, /^src\/stone\/world\//, /^src\/stone\/engine\/film\.ts$/, /^src\/stone\/staff\//, /^src\/stone\/content\//, /^app\/(admin|api|media)\//, /^app\/landing\/words\.ts$/, /^src\/stone\/market\/rules\.ts$/]
 /** The older parts a visitor of this museum still meets. */
 const MORE = ['src/museum/pwa/ServiceWorkerRegistration.tsx', 'src/museum/pwa/UpdateToast.tsx']
 /** Words that stay, by file: names, and what only the workshop or a machine reads. */
 const STAYS = {
   'src/stone/market/parts.tsx': ['Leave this empty'], // a field no person sees
   'src/stone/games/atlas/places.ts': [/^[\w ]+$/], // the places as the labels write them, never shown
+  'src/stone/ui/daylight.ts': ['New Delhi'], // a city, written as the others in sky/place.ts are
   'src/stone/ui/Hud.tsx': ['W A S D'], 'src/stone/ui/Panel.tsx': [/^Shift \w$/], // keys
   'src/stone/ui/content.ts': ['CC BY 4.0'], 'src/stone/ui/Threshold.tsx': ['DC Handicrafts', 'st-trouble'], 'app/landing/LandingNav.tsx': ['DC Handicrafts', 'IIT Kharagpur'], 'app/page.tsx': ['DC Handicrafts'],
   'app/credits/page.tsx': [/^[\w ,.&]{3,60}$/], // the names of scans, their makers, typefaces and programs

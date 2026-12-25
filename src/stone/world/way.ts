@@ -3,6 +3,7 @@
  * doorways, down the stairs and up the turning ones to another storey. Where the plan knows the floor it gives the height; anywhere else (the terraces of the
  * stepwell, the mountain's skin) the stone itself is felt. Pure state and maths, so tests walk the same ways as a visitor.
  */
+import { setting } from '../sutradhar/lines'
 import { STEP, TALL, type Ask, type Body } from './body'
 import type { Collider, Post } from './collide'
 import type { Ground } from './layout'
@@ -209,7 +210,6 @@ export class Way {
 }
 
 /** The pace of the legs, walking and running, as the body has it. */
-const WALK = 3.1, RUN = 5.9
 /** Walks a body along a route: starts and stops gently, slows for corners, and says when it is there or can go no farther. */
 export class Stroll {
   private i = 0
@@ -242,7 +242,7 @@ export class Stroll {
     const left = d + this.rest[this.i]; if (left < 0.1) return 'there'
     // no nearer for a while: something is in the way (0.8 s, as in the museum of clay)
     if (left < this.least - 0.05) { this.least = left; this.still = 0 } else if ((this.still += dt) > 0.8) return left < 0.4 ? 'there' : 'stuck'
-    const k = Math.min(1, Math.max(0, (this.long - 12) / 16)), top = WALK + 1.5 * k * k * (3 - 2 * k); let v = top * Math.min(1, 0.25 + this.t / 0.45) * Math.min(1, left / (top * 0.47))
+    const WALK = setting('walking', 'speed'), RUN = setting('walking', 'run'), k = Math.min(1, Math.max(0, (this.long - 12) / 16)), top = WALK + 1.5 * k * k * (3 - 2 * k); let v = top * Math.min(1, 0.25 + this.t / 0.45) * Math.min(1, left / (top * 0.47))
     if (!this.last && d < 1.8) { const n = this.path[this.i + 1], ex = n.x - p.x, ez = n.z - p.z, turn = 1 - (ex * dx + ez * dz) / ((Math.hypot(ex, ez) || 1) * (d || 1)); v = Math.min(v, Math.max(1.5, WALK - 1.6 * turn) + d) } // a corner is not taken at a run
     v = Math.max(0.3, v); ask.run = v > WALK; const s = Math.min(1, v / (ask.run ? RUN : WALK)); ask.x = (dx / d) * s; ask.z = (dz / d) * s; ask.pitch = 0
     return 'go'

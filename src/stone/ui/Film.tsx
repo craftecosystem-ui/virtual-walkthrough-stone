@@ -6,10 +6,10 @@ import { useT } from '../i18n'
 import { usePage } from './Hud'
 import { IconClose, IconPause, IconPlay } from './icons'
 import { usePrefs } from './prefs'
-import { clock, filmEnd, leaveFilm, seekFilm, setPage } from './session'
+import { clock, filmEnd, leaveFilm, saidAs, seekFilm, setPage } from './session'
 
 export function Film() {
-  const line = useStone((s) => s.caption), at = useStone((s) => Math.round(s.filmT * filmEnd())), { captions } = usePrefs(), { film, paused } = usePage(), { t, say, site } = useT(), end = Math.round(filmEnd()), words = line && say(line), [on, setOn] = useState(false)
+  const line = useStone((s) => s.caption), at = useStone((s) => Math.round(s.filmT * filmEnd())), { captions } = usePrefs(), { film, paused } = usePage(), { t, sayAs, site } = useT(), end = Math.round(filmEnd()), words = line && sayAs(saidAs(line), line), [on, setOn] = useState(false)
   useEffect(() => { const k = requestAnimationFrame(() => setOn(true)); return () => cancelAnimationFrame(k) }, [])
   if (film === 'arrival') return (
     <div className={`ui-arrival${on ? ' is-on' : ''}`}>

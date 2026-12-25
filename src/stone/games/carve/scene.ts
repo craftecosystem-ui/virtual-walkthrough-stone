@@ -5,6 +5,7 @@ import { cueTool } from './sounds'
 import { clamp, Stage, still, stone, studio } from '../kit'
 import { image } from '../../engine/again'
 import { Block, H, TALL, toGuide, W, type Rect, type Tool } from './block'
+import { setting } from '../../sutradhar/lines'
 
 export type Rock = 'marble' | 'sandstone'
 const THICK = 0.42
@@ -158,7 +159,8 @@ export class CarveScene {
   private get r() { return REACH[this.tool] * this.size * W }
   private mark(r: Rect) { const d = this.dirty; this.dirty = d ? { x0: Math.min(d.x0, r.x0), y0: Math.min(d.y0, r.y0), x1: Math.max(d.x1, r.x1), y1: Math.max(d.y1, r.y1) } : { ...r }; this.stage.invalidate() }
   private blowAt(x: number, y: number, force = 1, quiet = false) {
-    const s = this.block.strike(this.tool, x, y, this.r, this.dir.x, this.dir.y, force); if (!s) return
+    // rubbed harder than 1.7 the stone would go below its neighbours
+    const s = this.block.strike(this.tool, x, y, this.r, this.dir.x, this.dir.y, this.tool === 'abrasive' ? Math.min(1.7, force * setting('games', 'carve')) : force * setting('games', 'carve')); if (!s) return
     this.mark(s.r); this.hit = 1; if (!quiet) cueTool(this.tool, s.gone); if (!still() && !quiet && s.gone > 0.02) this.fly(x, y, Math.min(1, s.gone / 6))
   }
   private fly(x: number, y: number, k: number) {

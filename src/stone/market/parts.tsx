@@ -6,10 +6,11 @@ import { market } from '../i18n/more/market'
 import { useLink } from '../i18n/Speak'
 import type { Next } from './checkout'
 import { normalizeEnquiry, type FieldError } from './form'
+import { ALL, type Offer } from './offer'
 import { STILLS } from './stills'
 import { add, BLANK, drop, emptyBasket, getTyped, send, SendError, setQty, setTyped, setWish, useBasket } from './store'
 import { Turn } from './Turn'
-import { canBuy, CATEGORIES, LIMITS, PURPOSES, type Category, type PublicListing, type Purpose } from './types'
+import { canBuy, LIMITS, PURPOSES, type Category, type PublicListing, type Purpose } from './types'
 import { listingIn, priceIn, toldIn, wishIn, type Told } from './words'
 
 export type View = { at: 'browse' } | { at: 'item'; id: string } | { at: 'basket' } | { at: 'commission' }
@@ -18,6 +19,10 @@ export interface Host { href: (v: View) => string; go?: (v: View) => void; /** i
 const PAGES: Host = { href: (v) => (v.at === 'item' ? `/bazaar/${v.id}` : v.at === 'browse' ? '/bazaar' : `/bazaar/${v.at}`) }
 const HostCtx = createContext<Host>(PAGES)
 export const HostProvider = HostCtx.Provider
+const OfferCtx = createContext<Offer>(ALL)
+/** What there is to choose from, said once for all the parts under it. */
+export function Offers({ is, children }: { is: Offer; children: ReactNode }) { return <OfferCtx.Provider value={is}>{children}</OfferCtx.Provider> }
+export const useOffer = () => useContext(OfferCtx)
 export function useHost(): Host { const h = useContext(HostCtx), to = useLink(); return h.go ? h : { ...h, href: (v) => to(h.href(v)) } }
 const useWords = () => { const w = useT(); return { w, g: w.part(market) } }
 const useListings = (list: PublicListing[]) => { const w = useT(); return useMemo(() => list.map((l) => listingIn(w, l)), [list, w]) }
@@ -47,11 +52,12 @@ export function Picture({ l, photo, eager }: { l: PublicListing; photo?: PublicL
 /* ---- browsing */
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 export function BasketLink() {
-  const { w, g } = useWords(), b = useBasket(), n = b.items.length + (b.wish ? 1 : 0)
+  const { w, g } = useWords(), b = useBasket(), n = b.items.length + (b.wish ? 1 : 0), { asks } = useOffer()
+  if (!asks) return null
   return <Go to={{ at: 'basket' }} className="mk-btn" label={n === 1 ? g('market.basket.one') : g('market.basket.many', { n })}>{g('market.basket')}{n > 0 && <b className="mk-count">{w.num(n)}</b>}</Go>
 }
 export function Browse({ listings: all }: { listings: PublicListing[] }) {
-  const { w, g } = useWords(), listings = useListings(all), [q, setQ] = useState(''), [cat, setCat] = useState<Category | ''>(''), id = useId(), here = CATEGORIES.filter((c) => listings.some((l) => l.category === c.id))
+  const { w, g } = useWords(), listings = useListings(all), [q, setQ] = useState(''), [cat, setCat] = useState<Category | ''>(''), id = useId(), { categories, asks, kinds } = useOffer(), here = categories.filter((c) => listings.some((l) => l.category === c.id))
   const list = useMemo(() => { const k = plain(q.trim()); return listings.filter((l) => (!cat || l.category === cat) && (!k || plain(`${l.title} ${l.description} ${l.material} ${g(`market.category.${l.category}`)}`).includes(k))) }, [listings, q, cat, g])
   return (
     <div className="mk-browse">
@@ -67,7 +73,7 @@ export function Browse({ listings: all }: { listings: PublicListing[] }) {
             <Go to={{ at: 'item', id: l.id }}><span className="mk-niche"><Picture l={l} eager={i < 4} /></span><span className="mk-card__name">{l.title}</span><span className="mk-card__line">{priceIn(w, l.price, l.guide)}{l.availability !== 'ask' && <> · {g(`market.state.${l.availability}`)}</>}</span></Go>
           </li>
         ))}
-        <li className="mk-card mk-card--make"><Go to={{ at: 'commission' }}><span className="mk-niche"><svg className="mk-outline" viewBox="0 0 100 100" aria-hidden="true"><path d={OUTLINE.commission} fillRule="evenodd" /></svg></span><span className="mk-card__name">{g('market.make')}</span><span className="mk-card__line">{g('market.make.line')}</span></Go></li>
+        {asks && kinds.length > 0 && <li className="mk-card mk-card--make"><Go to={{ at: 'commission' }}><span className="mk-niche"><svg className="mk-outline" viewBox="0 0 100 100" aria-hidden="true"><path d={OUTLINE.commission} fillRule="evenodd" /></svg></span><span className="mk-card__name">{g('market.make')}</span><span className="mk-card__line">{g('market.make.line')}</span></Go></li>}
       </ul>
     </div>
   )
@@ -75,8 +81,8 @@ export function Browse({ listings: all }: { listings: PublicListing[] }) {
 
 /* ---- one piece */
 export function ItemView({ l: given, heading: H = 'h1' }: { l: PublicListing; heading?: 'h1' | 'h2' | 'h3' }) {
-  const { w, g } = useWords(), to = useLink(), l = useMemo(() => listingIn(w, given), [w, given]), says = w.reads(given.title)
-  const host = useHost(), b = useBasket(), inside = b.items.some((i) => i.id === l.id), buy = canBuy(l.availability), [full, setFull] = useState(false), [at, setAt] = useState(0)
+  const { w, g } = useWords(), to = useLink(), l = useMemo(() => listingIn(w, given), [w, given]), of = { id: `listings/${given.id}`, title: given.title }, says = w.reads(given.title, of)
+  const host = useHost(), { asks } = useOffer(), b = useBasket(), inside = b.items.some((i) => i.id === l.id), buy = canBuy(l.availability), [full, setFull] = useState(false), [at, setAt] = useState(0)
   const facts: [string, ReactNode][] = [[g('market.price'), priceIn(w, l.price, l.guide)], [g('market.availability'), g(`market.state.${l.availability}`)], [g('market.time'), l.leadTime], [w.t('work.stone'), l.material], [g('market.size'), l.size], [g('market.maker'), l.maker && (host.go ? l.maker.name : <a href={to(`/makers/${encodeURIComponent(l.maker.id)}`)}>{l.maker.name}</a>)]]
   const photo = l.photos[at], main = <Picture key={photo?.src ?? 'still'} l={l} photo={photo} eager />
   return (
@@ -88,16 +94,16 @@ export function ItemView({ l: given, heading: H = 'h1' }: { l: PublicListing; he
       </div>
       <div className="mk-item__say">
         <H tabIndex={-1} data-head lang={says}>{l.title}</H>
-        {l.description.split(/\n+/).map((p, i) => <p key={i} className="mk-lead" lang={w.reads(given.description)}>{p}</p>)}
+        {l.description.split(/\n+/).map((p, i) => <p key={i} className="mk-lead" lang={w.reads(given.description, of)}>{p}</p>)}
         <dl className="mk-facts">{facts.filter((f) => f[1]).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         {l.piece && !l.material && !l.size && <p className="mk-soft">{g('market.unconfirmed')}</p>}
         <p className="mk-row">
-          {inside ? <Go to={{ at: 'basket' }} className="mk-go">{g('market.inside')}</Go> : <button type="button" className="mk-go" onClick={() => setFull(!add(l.id))}>{buy ? g('market.add') : g('market.ask')}</button>}
+          {!asks ? null : inside ? <Go to={{ at: 'basket' }} className="mk-go">{g('market.inside')}</Go> : <button type="button" className="mk-go" onClick={() => setFull(!add(l.id))}>{buy ? g('market.add') : g('market.ask')}</button>}
           {l.piece && l.model && (host.see ? <button type="button" className="mk-btn" onClick={() => host.see!(l.piece!)}>{w.t('guide.see')}</button> : <a className="mk-btn" href={to(`/gallery#object=${encodeURIComponent(l.piece)}`)}>{w.t('guide.see')}</a>)}
         </p>
         <p className="mk-soft" role="status">{full ? g('market.full', { n: LIMITS.items }) : inside ? g('market.added') : ''}</p>
         {l.guide && <p className="mk-soft">{g('market.guide')}</p>}
-        <p className="mk-soft">{l.payNow ? g('market.payable') : g('market.promise')}</p>
+        {asks && <p className="mk-soft">{l.payNow ? g('market.payable') : g('market.promise')}</p>}
       </div>
     </article>
   )

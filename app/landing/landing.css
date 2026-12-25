@@ -1703,3 +1703,21 @@
     font-size: clamp(38px, 13.5vw, 56px);
   }
 }
+
+/* A notice of the curators, above everything (Sutradhar): the first line of the bar, and it goes away with it. */
+.lp-news {
+  position: relative;
+  margin: 0;
+  padding: 11px 20px;
+  background: var(--lp-ink);
+  color: var(--lp-light);
+  font-family: var(--lp-sans);
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: center;
+  white-space: pre-line;
+}
+.lp-news a {
+  color: inherit;
+  text-underline-offset: 3px;
+}

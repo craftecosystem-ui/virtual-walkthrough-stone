@@ -4,6 +4,7 @@
  */
 import type { Engine } from './engine'
 import { get } from './state'
+import { setting } from '../sutradhar/lines'
 
 /** Rest zone of a worn stick, and the curve past it: exact near the middle, quick at the edge. */
 const soft = (v: number) => { const a = Math.abs(v); return a < 0.14 ? 0 : Math.sign(v) * ((a - 0.14) / 0.86) ** 1.6 }
@@ -19,7 +20,7 @@ export function openPad(e: Engine): () => void {
     const open = hit(0), back = hit(1), jump = on(2), jumped = down.get(2) ?? false; down.set(2, jump)
     if (phase === 'walk') {
       const move = Math.hypot(x, y) > 0; if (move || used) { v.stick.x = x; v.stick.y = y; used = move } // a thumb on the glass keeps its own stick while the pad rests
-      if (lx || ly) v.look(lx * LOOK * dt, -ly * LOOK * 0.7 * dt)
+      if (lx || ly) { const k = LOOK * dt * setting('walking', 'look'); v.look(lx * k, -ly * 0.7 * k) }
       if (jump !== jumped) v.hop = jump
     } else if (phase === 'inspect') { if (lx || ly) e.orbit(-lx * 2.2 * dt, ly * 1.4 * dt); if (y) e.zoom(Math.exp(y * 1.2 * dt)) }
     if (open) press('e', 'KeyE'); if (back) press('Escape', 'Escape')
