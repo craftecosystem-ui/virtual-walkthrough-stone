@@ -88,6 +88,6 @@ export function graded(fs: string, quality: Tier): string {
   const k = setting('quality', 'grade', { quality }); return k === 1 ? fs : tweak(fs, TWEAKED.grade, k)
 }
 /** The water's program with lower waves; the text as it is when nothing is set. */
-export function waved(fs: string): string { const k = setting('rooms', 'water'); return k === 1 ? fs : tweak(fs, TWEAKED.waves, k) }
+export function waved(fs: string, room: string): string { const k = setting('rooms', 'water', { room }); return k === 1 ? fs : tweak(fs, TWEAKED.waves, k) }
 /** Whether a work that needs a light of its own at night is to have it. */
 export const lampOn = (room: string, id: string) => !touched() || setting('works', 'lamp', { room, work: { type: 'sculptures', id }, hour: 'night' })

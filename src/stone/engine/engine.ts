@@ -625,7 +625,7 @@ export class Engine {
     const add = (id: string, g: THREE.BufferGeometry, x: number, y: number, z: number, home: P.ZoneId, zones: P.ZoneId[], deep: number[], small = false) => {
       g.rotateX(-Math.PI / 2)
       const u: U = { ...this.u, ...ownLight(this.u), uMirror: { value: this.mirror?.texture ?? null }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uCube: { value: this.black }, uDeep: { value: new V(...deep) } }
-      const m = new THREE.Mesh(g, raw(S.WATER_VS, waved(S.WATER_FS), u, { transparent: true, blending: THREE.NoBlending, side: THREE.DoubleSide })); m.renderOrder = 1; m.onBeforeRender = (gl, _, cam) => this.wet.look(gl, cam, m); m.position.set(x, y, z); m.updateMatrixWorld(); this.scene.add(m); 
+      const m = new THREE.Mesh(g, raw(S.WATER_VS, waved(S.WATER_FS, home), u, { transparent: true, blending: THREE.NoBlending, side: THREE.DoubleSide })); m.renderOrder = 1; m.onBeforeRender = (gl, _, cam) => this.wet.look(gl, cam, m); m.position.set(x, y, z); m.updateMatrixWorld(); this.scene.add(m); 
       let shown: Shown | undefined; if (T.mirror && !small) { shown = new Shown(m, raw(S.SHOWN_VS, S.DEPTH_FS, {}, { transparent: true, colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), this.camera); this.scene.add(shown.mesh) }
       this.water.push({ id, mesh: m, y, home, zones, u, small, shown })
     }

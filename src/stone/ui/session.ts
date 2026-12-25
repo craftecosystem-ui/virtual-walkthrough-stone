@@ -25,6 +25,8 @@ import { json } from '../engine/again'
 let engine: Engine | null = null
 export const current = () => engine
 /** Seconds; curators can change the film, so it is read when needed. */
+/** Which of all lines of the film this is; -1: none. */
+export const saidAt = (line: string) => KEYS.filter((k) => k.say).findIndex((k) => k.say === line)
 export const filmEnd = () => KEYS[KEYS.length - 1].t
 /** Why a photograph could not be made. The engine's own words stay in the console. */
 export function photoFailed(x: unknown) { const m = x instanceof Error ? x.message : '', h = tr().part(house); return tr().t('photo.failed', { why: h(/ran out of time/.test(m) ? 'photo.why.time' : /could not save/.test(m) ? 'photo.why.save' : 'photo.why.other') }) }

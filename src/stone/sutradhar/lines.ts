@@ -82,7 +82,7 @@ export const SETTINGS = {
     arrive: point('Where one arrives', 'as built', 'When one chooses the room on the map. Where nobody can stand, it is as built.'),
     turn: num('Turned on arriving by', 0, [-180, 180, 5], { unit: '°', help: 'Above 0 to the right.' }),
     order: list('Order of the rooms in lists', ROOMS, 'as one walks', 'On the map, in the panel and on the page to read. Rooms that are not named here follow in their own order.'),
-    water: num('Waves on the water', 1, [0, 1, 0.05], { help: `0: like glass. ${TIMES}` }),
+    water: num('Waves on the water', 1, [0, 1, 0.05], { help: `0: like glass. For a room it is the water that lies in it. ${TIMES}` }),
     life: yes('Pigeons, birds and fish', true),
   } },
   sky: { name: 'Sky and weather', heading: 'Sky and weather', fields: {
@@ -146,6 +146,8 @@ export const SETTINGS = {
     quietHours: list('Hours without the rooms’ own sounds', HOUR, 'none'),
   } },
   works: { name: 'Works', heading: 'Works', fields: {
+    title: words('Its title in one language', 160, 'the title of the work, translated where the museum has it', false),
+    text: words('Its text in one language', 4000, 'the text of the work, translated where the museum has it', true),
     spoken: bare('sound', 'Recording of its text', 'the voice of the device', 'Set it for each language.'),
     lamp: yes('Its lamp', true, 'Off: only the light of the room is on it. Works without a lamp of their own stay as they are.'),
     press: one('What a press on it does', 'panel', [['panel', 'Opens its text'], ['closer', 'Opens it to turn and come very near'], ['none', 'Nothing']]),
@@ -168,6 +170,7 @@ export const SETTINGS = {
     film: yes('Offer the film', true),
     moments: list('Moments shown in the help', [['arrival', 'The flight in'], ['pigeons', 'Pigeons in the court'], ['nave', 'Evening in the Nave'], ['fall', 'Behind the great fall'], ['dive', 'The dive from the ledge'], ['colossus', 'Evening before the Colossus'], ['rim', 'The Rim at sunset']], 'all'),
     photoPlaces: list('Good views for photographs', [['cleft', 'The Cleft'], ['tower', 'The tower at evening'], ['rain', 'Rain in the court'], ['flame', 'One flame'], ['ring', 'Round the tower'], ['upper', 'From the Upper Walk'], ['nave', 'Sun down the Nave'], ['white', 'The White Gallery'], ['pillars', 'Among the pillars'], ['lamp', 'By lamplight'], ['fall', 'The waterfall'], ['dome', 'The ringed dome'], ['morning', 'The moon of water, by day'], ['evening', 'The moon of water, in the evening'], ['quarry', 'Blocks never fetched'], ['lotus', 'The stone lotus'], ['colossus', 'The Colossus'], ['rim', 'From the Rim']], 'all'),
+    filmLines: lines('The lines of the film in one language', 40, 240, 'the lines of the film, translated where the museum has them', 'One under the other, in the order of the film. An empty line stays as it is.'),
     makingFilms: num('Speed of the demonstrations', 1, [0.5, 2, 0.05], { help: `How fast a thing is made before one’s eyes. ${TIMES}` }),
   } },
   games: { name: 'Games', heading: 'Games', fields: {
@@ -274,9 +277,9 @@ export type Reach = 'room' | 'work' | 'lang' | 'hour' | 'quality'
 export const REACH: Partial<Record<Name, readonly Reach[]>> = {
   'rooms.light': ['room', 'hour'], 'rooms.exposure': ['room', 'hour', 'quality'], 'rooms.colour': ['room', 'hour'], 'rooms.haze': ['room', 'hour'], 'rooms.lamps': ['room', 'work', 'hour'], 'rooms.lampsWarmth': ['room', 'work', 'hour'], 'rooms.decorLamps': ['room', 'hour'],
   'rooms.sounds': ['room', 'hour'], 'rooms.echo': ['room'],
-  'rooms.name': ['room', 'lang'], 'rooms.line': ['room', 'lang'], 'rooms.about': ['room', 'lang'], 'rooms.sign': ['room', 'lang'], 'rooms.spoken': ['room', 'lang'], 'rooms.closed': ['hour', 'quality'], 'rooms.arrive': ['room'], 'rooms.turn': ['room'], 'rooms.life': ['room', 'hour'],
-  'works.spoken': ['work', 'lang'], 'works.lamp': ['work', 'hour'], 'works.press': ['work'], 'works.from': ['work'], 'works.until': ['work'], 'works.order': ['work'], 'works.related': ['work'], 'works.sale': ['work'],
-  'walks.firstName': ['lang'], 'walks.secondName': ['lang'], 'walks.thirdName': ['lang'],
+  'rooms.name': ['room', 'lang'], 'rooms.line': ['room', 'lang'], 'rooms.about': ['room', 'lang'], 'rooms.sign': ['room', 'lang'], 'rooms.spoken': ['room', 'lang'], 'rooms.closed': ['hour', 'quality'], 'rooms.water': ['room'], 'rooms.arrive': ['room'], 'rooms.turn': ['room'], 'rooms.life': ['room', 'hour'],
+  'works.title': ['work', 'lang'], 'works.text': ['work', 'lang'], 'works.spoken': ['work', 'lang'], 'works.lamp': ['work', 'hour'], 'works.press': ['work'], 'works.from': ['work'], 'works.until': ['work'], 'works.order': ['work'], 'works.related': ['work'], 'works.sale': ['work'],
+  'walks.filmLines': ['lang'], 'walks.firstName': ['lang'], 'walks.secondName': ['lang'], 'walks.thirdName': ['lang'],
   'map.label': ['room', 'lang'],
   'home.news': ['lang'], 'bazaar.order': ['work'],
   'languages.state': ['lang'], 'languages.digits': ['lang'],
@@ -285,12 +288,12 @@ export const REACH: Partial<Record<Name, readonly Reach[]>> = {
   'walking.swim': ['room'],
   // each level is made up once, when the museum opens, so these are read for it
   'quality.mirrors': ['quality'], 'quality.glow': ['quality'], 'quality.sharp': ['quality'], 'quality.grade': ['quality'],
-  'sound.steps': ['room'], 'sound.water': ['hour'], 'sound.wind': ['hour'], 'sound.birds': ['hour'], 'sound.crickets': ['hour'], 'sound.rain': ['hour'], 'sound.thunder': ['hour'],
+  'sound.steps': ['room'], 'sound.water': ['hour'], 'sound.wind': ['room', 'hour'], 'sound.work': ['hour'], 'sound.birds': ['hour'], 'sound.crickets': ['hour'], 'sound.rain': ['hour'], 'sound.thunder': ['hour'],
   'sound.pace': ['lang'], 'sound.voice': ['lang'],
 }
 
 /** Lines that belong to one work, room or stop and mean nothing for the whole museum. */
-export const ONLY: ReadonlySet<string> = new Set<Name>(['rooms.name', 'rooms.line', 'rooms.about', 'rooms.sign', 'rooms.spoken', 'rooms.arrive', 'rooms.turn', 'works.spoken', 'works.from', 'works.until', 'works.order', 'works.related', 'works.sale', 'map.label', 'bazaar.order'])
+export const ONLY: ReadonlySet<string> = new Set<Name>(['rooms.name', 'rooms.line', 'rooms.about', 'rooms.sign', 'rooms.spoken', 'rooms.arrive', 'rooms.turn', 'works.title', 'works.text', 'works.spoken', 'works.from', 'works.until', 'works.order', 'works.related', 'works.sale', 'map.label', 'bazaar.order'])
 
 /** Every line by its key. */
 export const LINES: ReadonlyMap<string, Any> = new Map(Object.entries(SETTINGS).flatMap(([g, { fields }]) => Object.entries(fields as unknown as Record<string, Any>).map(([f, x]) => [`${g}.${f}`, x] as const)))

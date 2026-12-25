@@ -1,7 +1,7 @@
 /** Languages without React or the browser: used by the page, the printed guide and the tests. */
 import type { FilmStop } from '../content/types'
 import { settingIn } from '../sutradhar/lines'
-import type { Row } from '../sutradhar/reach'
+import { readScope, type Row } from '../sutradhar/reach'
 import { STATIONS, ZONES, type ZoneId } from '../world/plan'
 import { en, type Dict, type Key } from './en'
 import { LANGUAGES, languageOf, type AltLang, type Lang, type Language } from './languages'
@@ -18,6 +18,9 @@ export interface Words {
   film: Record<string, string>
   /** A work's title, text, place, date and stone, by their English; a label a curator has changed stays as written. */
   works: Record<string, string>
+  /** Set by the curators: the title and text of single works by their ids, and the film's lines in their order. */
+  own?: Readonly<Record<string, { title: string; text: string }>>
+  lines?: readonly string[]
   /** The words of more/, by their keys: games, demonstrations, bazaar, pages, what is painted on the walls. */
   more?: Record<string, string>
   /** Set by the curators: the figures, and whether the texts are a draft. */
@@ -83,12 +86,14 @@ export interface Tongue {
   station: (id: string) => { name: string; line: string }
   /** A line of the film as the visitor should read and hear it. */
   say: (english: string) => string
+  /** The same, where the place of the line among all lines of the film is known: the curators' own goes first. */
+  sayAt: (i: number, english: string) => string
   /** A work with its label in the visitor's language, line by line as far as there is one. */
   work: <P extends Label>(p: P) => P
   /** One line of a label. */
   line: (english: string) => string
   /** The language a line of a label is shown in, for screen readers. */
-  reads: (english: string) => Lang
+  reads: (english: string, of?: { id: string; title: string }) => Lang
   num: (n: number, o?: Intl.NumberFormatOptions) => string
   figures: (s: string) => string
   /** A length: millimetres, centimetres or metres. */
@@ -102,6 +107,7 @@ export interface Tongue {
 const UNIT = { mm: 'millimeter', cm: 'centimeter', m: 'meter' } as const
 export const tongue = (lang: Lang, w: Words): Tongue => {
   const digits = w.digits ?? languageOf(lang).digits, line = (s: string) => w.works[s] ?? s, own = (k: keyof typeof house) => w.more?.[k] ?? (lang === 'en' ? house[k] : undefined), parts = new Map<object, unknown>(), num = (n: number, o?: Intl.NumberFormatOptions) => numberIn(lang, n, o, digits)
+  const mine = (p: object) => ('id' in p ? w.own?.[p.id as string] : undefined)
   return {
     lang, dir: languageOf(lang).dir, site: own('site.name') ?? house['site.name'], t: (k, vars) => fill(w.text[k] ?? en[k] ?? k, vars, lang, digits), room: (id) => w.rooms[id] ?? ENGLISH.rooms[id],
     part: <D extends Record<string, string>>(english: D) => {
@@ -109,8 +115,8 @@ export const tongue = (lang: Lang, w: Words): Tongue => {
       if (!p) { const more = w.more; p = Object.assign((k: keyof D & string, vars?: Vars) => (more?.[k] ? fill(more[k], vars, lang, digits) : fill(english[k] ?? k, vars, 'en')), { lang: more && Object.keys(english).some((k) => more[k]) ? lang : 'en' as Lang }); parts.set(english, p) }
       return p
     },
-    station: (id) => w.stations[id] ?? ENGLISH.stations[id] ?? { name: id, line: '' }, say: (s) => w.film[s] ?? s, reads: (s) => (w.works[s] ? lang : 'en'), line,
-    work: (p) => ({ ...p, title: line(p.title), text: line(p.text), place: line(p.place), date: line(p.date), material: line(p.material) }),
+    station: (id) => w.stations[id] ?? ENGLISH.stations[id] ?? { name: id, line: '' }, say: (s) => w.film[s] ?? s, sayAt: (i, s) => w.lines?.[i] || (w.film[s] ?? s), reads: (s, of) => (w.works[s] || (of && w.own?.[of.id]?.[s === of.title ? 'title' : 'text']) ? lang : 'en'), line,
+    work: (p) => ({ ...p, title: mine(p)?.title || line(p.title), text: mine(p)?.text || line(p.text), place: line(p.place), date: line(p.date), material: line(p.material) }),
     draft: w.draft ?? languageOf(lang).draft, digits,
     num, figures: (s) => figuresIn(lang, s, digits),
     // where the words are not there yet, the browser's own are better than English ones
@@ -120,7 +126,7 @@ export const tongue = (lang: Lang, w: Words): Tongue => {
 }
 /** The words with those of the curators laid over them (Sutradhar): buttons, menus, hints, the rooms and the figures; the very same when they set none. */
 export function relaid(w: Words, rows: readonly Row[], lang: Lang, exhibition?: string): Words {
-  const mine = rows.filter((r) => /^(words|rooms|languages)\./.test(r.key)); if (!mine.length) return w
+  const mine = rows.filter((r) => /^(words\.|rooms\.|languages\.|works\.(title|text)$|walks\.filmLines$)/.test(r.key)); if (!mine.length) return w
   const out: Words = { ...w }, text: Record<string, string> = {}, more: Record<string, string> = {}
   for (const key of new Set(mine.flatMap((r) => (r.key.startsWith('words.') ? [r.key.slice(6)] : [])))) { const v = settingIn(rows, 'words', key, { lang, exhibition }); if (v) (key in en ? text : more)[key] = v }
   if (Object.keys(text).length) out.text = { ...w.text, ...text }
@@ -129,6 +135,9 @@ export function relaid(w: Words, rows: readonly Row[], lang: Lang, exhibition?: 
     const at = { room: id, lang, exhibition }, was = w.rooms[id] ?? ENGLISH.rooms[id]
     return [id, { name: settingIn(rows, 'rooms', 'name', at) || was.name, line: settingIn(rows, 'rooms', 'line', at) || was.line, about: settingIn(rows, 'rooms', 'about', at) || was.about }]
   })) as Words['rooms']
+  const ids = new Set(mine.flatMap((r) => (r.key.startsWith('works.') ? [readScope(r.scope)?.work?.id ?? ''] : []))); ids.delete('')
+  if (ids.size) out.own = Object.fromEntries([...ids].map((id) => { const at = { work: { type: 'sculptures', id }, lang, exhibition }; return [id, { title: settingIn(rows, 'works', 'title', at), text: settingIn(rows, 'works', 'text', at) }] }))
+  const film = settingIn(rows, 'walks', 'filmLines', { lang, exhibition }); if (film.length) out.lines = film
   if (settingIn(rows, 'languages', 'digits', { lang, exhibition }) === 'latn') out.digits = 'latn'
   const state = settingIn(rows, 'languages', 'state', { lang, exhibition }); if (state !== 'made') out.draft = state === 'draft'
   return out
@@ -141,7 +150,7 @@ export function langsOffered(rows: readonly Row[], exhibition?: string) {
 /** A room's name inside a sentence. */
 export const roomIn = (w: Tongue, id: ZoneId) => (w.lang === 'en' ? w.room(id).name.replace(/^The /, 'the ') : w.room(id).name)
 /** The film's stops with their lines in another language; times do not change. */
-export const filmIn = (stops: readonly FilmStop[], w: Tongue): FilmStop[] => stops.map((k) => (k.say ? { ...k, say: w.say(k.say) } : k))
+export const filmIn = (stops: readonly FilmStop[], w: Tongue): FilmStop[] => { let i = 0; return stops.map((k) => (k.say ? { ...k, say: w.sayAt(i++, k.say) } : k)) }
 
 /** The two that were here first have their words in files of their own; what words/ holds for them wins. */
 const FIRST: Partial<Record<Lang, () => Promise<Words>>> = { hi: () => import('./hi').then((m) => m.hi), bn: () => import('./bn').then((m) => m.bn) }

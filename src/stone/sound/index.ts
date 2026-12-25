@@ -319,7 +319,7 @@ export class Soundscape {
     const h = hear([l.x, l.y, l.z], roomAt(l.zone, l.x, l.z, l.y), at, roomAt(zoneUnder(at[0], at[2], at[1]), at[0], at[2])); if (!h || h.dist > 45) return
     void (this.tools ??= tools(c.sampleRate)).then((t) => {
       const set = t[name]; if (!set || this.dead || this.quiet) return
-      const a = (name === 'split' ? 1.6 : name === 'chisel' ? 0.75 : 0.55) * setting('sound', 'work') * db(-h.low) * (0.8 + 0.4 * Math.random()); this.play(set[Math.floor(Math.random() * set.length)], a / Math.hypot(h.dist, 1.5), a * h.send, 0.93 + 0.14 * Math.random(), h.at, l, Math.min(40, Math.max(0, h.high - h.low)))
+      const a = (name === 'split' ? 1.6 : name === 'chisel' ? 0.75 : 0.55) * setting('sound', 'work', { hour: l.hour }) * db(-h.low) * (0.8 + 0.4 * Math.random()); this.play(set[Math.floor(Math.random() * set.length)], a / Math.hypot(h.dist, 1.5), a * h.send, 0.93 + 0.14 * Math.random(), h.at, l, Math.min(40, Math.max(0, h.high - h.low)))
     })
   }
   private get loud() { return (this.vol * setting('sound', 'all')) / USUAL }

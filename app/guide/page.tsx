@@ -36,7 +36,7 @@ export default async function GuidePage({ searchParams }: { searchParams: Search
                 const p = w.work(q)
                 const src = sourceLink(p), lic = licenceUrl(p.license), facts = [p.place, p.date, p.material].filter(Boolean).join('. ')
                 return (
-                  <li key={p.id} id={p.id}><h3 lang={w.reads(q.title)}>{p.title}</h3>{facts && <p className="pg-facts">{facts}</p>}{p.text && <p lang={w.reads(q.text)}>{p.text}</p>}
+                  <li key={p.id} id={p.id}><h3 lang={w.reads(q.title, q)}>{p.title}</h3>{facts && <p className="pg-facts">{facts}</p>}{p.text && <p lang={w.reads(q.text, q)}>{p.text}</p>}
                     <p className="pg-small">{scaleNote(p, w)} {!p.confirmed && t('guide.unconfirmed')}</p>
                     <p className="pg-small"><span lang="en">{p.credit}</span>{lic && <>, <a href={lic}>{p.license}</a></>}{src && <>, <a href={src}>{t('guide.scan')}</a></>}. <a className="pg-noprint" href={to(`/gallery#object=${encodeURIComponent(p.id)}`)} aria-label={t('guide.seeName', { title: p.title })}>{t('guide.see')}</a></p></li>
                 )
