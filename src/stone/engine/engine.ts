@@ -269,7 +269,7 @@ export class Engine {
     // from here on the line is free: the other rooms' files begin to come, but are not unpacked until the first rooms stand, which would hold the doors
     this.listRooms(); this.levels(); this.rooms.follow(3, this.pull.signal); await this.furnish((k) => onProgress(0.9 + 0.08 * k)); await ready; await lit; if (this.dead) return; performance.mark('stone:sculptures up'); if (get().rain) await this.wetted(); if (this.dead) return; performance.mark('stone:ready for rain')
     if (!elsewhere) await this.abreast(onProgress); if (this.dead) return; this.stocked = true; void this.moonUp(); this.listRooms(); this.rooms.follow(3, this.pull.signal); performance.mark('stone:doors')
-    onProgress(1); void this.wetted('after')
+    onProgress(1); void this.wetted(true)
   }
 
   /**
@@ -284,7 +284,7 @@ export class Engine {
       const seen = this.scene.children.map((o) => o.visible), cam = new THREE.PerspectiveCamera(120, 1, 0.1, 9000); cam.position.set(0, 60, 60); cam.lookAt(0, 0, -20); cam.updateMatrixWorld()
       for (const c of this.chunks) { for (const o of this.scene.children) o.visible = o === c.mesh; this.gl.setRenderTarget(this.post.scene); this.gl.render(this.scene, cam); this.gl.setRenderTarget(null); this.scene.children.forEach((o, i) => (o.visible = seen[i] ?? true)); await breath(); if (this.dead) return }
       this.gl.setRenderTarget(this.post.scene); this.gl.render(this.scene, cam); this.gl.setRenderTarget(null); await breath(); if (this.dead) return
-      this.post.run(cam, this.expo, 0); this.post.snap = true; if (get().rain) void this.wetted(); else void this.wetted('lead').then(() => this.answered(9000)).then(() => performance.mark('stone:falling drops drawn'))
+      this.post.run(cam, this.expo, 0); this.post.snap = true; if (get().rain) void this.wetted()
     } catch (e) { this.gl.setRenderTarget(null); console.warn('[stone] not warmed', e) } // the first frame then does it all, as before
   }
   private reader = new Pixels()
@@ -733,14 +733,13 @@ export class Engine {
   /** The room a piece of stone belongs to; none for what stands on its own, like the stands of the works. */
   private roomFor(m: THREE.Object3D): P.ZoneId | undefined { let o = m; while (o.parent && o.parent !== this.scene) o = o.parent; for (const c of this.chunks) if (c.mesh === o) return roomOf(c.zone); for (const l of this.lits.values()) if (l.group === o) return l.id as P.ZoneId; return undefined }
   /** Everything rain and storm draw with is drawn with once, before the doors open: a chip finishes a program only then, and no visitor should have to wait for it in the middle of a walk. */
-  /** `after`: the doors are open, and nobody asked for rain. A chip may hold the picture for a second and more when it first draws with stone's wet program, off the screen or not, and whatever it said about being ready. So all of them are made behind the opening page, one by one; what is not done when the visitor comes in waits until rain is asked for, the stone's until the first drop has fallen: whoever walks in clear weather never stands still for the rain's sake. `lead`: only the falling drops, while the sculptures are still on their way: a chip can be at them for three seconds and more, and must not be when the doors open. */
-  private wetted(when?: 'lead' | 'after') {
+  /** `after`: the doors are open, and nobody asked for rain. A chip may hold the picture for a second and more when it first draws with stone's wet program, off the screen or not, and whatever it said about being ready. So all of them are made behind the opening page, one by one; what is not done when the visitor comes in waits until rain is asked for, the stone's until the first drop has fallen: whoever walks in clear weather never stands still for the rain's sake. */
+  private wetted(after = false) {
     const pause = async (what: 0 | 1 | 2) => {
-      if (when === 'lead') return !what && !this.dead
-      if (what || (this.entering && !get().rain)) { await new Promise((r) => setTimeout(r, 250)) /* some pictures between two of them */; for (const t = performance.now(); !this.dead && (this.entering || !['loading', 'ready'].includes(get().phase)) && (!get().rain || (what === 2 && !(this.u.uRain.value as number) && performance.now() - t < 3000)); ) await new Promise((r) => setTimeout(r, 50)) }
+      if (what) { await new Promise((r) => setTimeout(r, 250)) /* some pictures between two of them */; for (const t = performance.now(); !this.dead && (this.entering || !['loading', 'ready'].includes(get().phase)) && (!get().rain || (what === 2 && !(this.u.uRain.value as number) && performance.now() - t < 3000)); ) await new Promise((r) => setTimeout(r, 50)) }
       return !this.dead
     }
-    return this.drenched.prime([...this.rain!.parts, ...this.storm!.parts], () => { const a = this.rain!.shown(new V(0, 50, 40)), b = this.storm!.shown(); return () => { a(); b() } }, when ? pause : undefined, LEAD)
+    return this.drenched.prime([...this.rain!.parts, ...this.storm!.parts], () => { const a = this.rain!.shown(new V(0, 50, 40)), b = this.storm!.shown(); return () => { a(); b() } }, after ? pause : undefined, LEAD)
   }
   storm: Storm | null = null
   private struck = false
