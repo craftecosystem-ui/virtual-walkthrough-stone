@@ -89,7 +89,7 @@ What stands in the mountain. A curator edits a draft; visitors get the last publ
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/stone/content[?exhibition=&preview=1]` | public: `{ release, source, publishedAt, pieces, film, opening, texts }`, without held or hidden works; cached for 15 s at the edge. `preview=1` gives a signed-in curator the draft |
+| GET | `/api/stone/content[?exhibition=&preview=1]` | public: `{ release, source, publishedAt, pieces, film, opening, texts }`, without held or hidden works; cached for 15 s at the edge. `preview=1` gives a signed-in curator the draft; `preview=<token>`, signed by Sutradhar, its drafts. With `SUTRADHAR_VALUES=1` the answer also has `values`, what curators have set there ([BACKEND.md](BACKEND.md#sutradhar-the-common-office)) |
 | GET | `/api/admin/stone` | curator; the draft with its stamps, `digest`, `problems`, works that are new in this build, and the releases |
 | PUT | `/api/admin/stone/pieces/:id` | curator; a whole piece → `{ piece, updatedAt, updatedBy }`. `X-Expected-Updated-At` as for content. Sizes are measured from the file, never taken from the browser. Lifting a hold needs an **admin** (403 otherwise) |
 | POST | `/api/admin/stone/inspect` | curator; `{ model }` → the size, triangles and weight of an uploaded GLB |
