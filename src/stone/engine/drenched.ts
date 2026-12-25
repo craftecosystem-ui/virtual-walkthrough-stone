@@ -61,14 +61,25 @@ export class Drenched {
       if (is === undefined) this.kind.set(m.material, (is = !!m.material.fragmentShader?.includes('#ifdef RAIN'))); if (is) all.push(m)
     }); return all
   }
-  /** Before the doors open: every wet program the stones that stand by now will ask for, and `others` (the rain itself, the bolt), linked and drawn with once; `shown` makes those visible for that moment and gives back how to undo it. With `pause` it is done while somebody walks about: one program at a time, after each pause, until one of them says no; a pause is told what comes: 0 one of the first `lead` of the others, which are all that the first drop needs, 1 another of them, 2 stone. */
-  prime(others: THREE.Mesh[] = [], shown: () => () => void = () => () => {}, pause?: (what: 0 | 1 | 2) => Promise<boolean>, lead = others.length): Promise<void> {
+  /** Before the doors open: every wet program the stones that stand by now will ask for, and `others` (the rain itself, the bolt), linked and drawn with once; `shown` makes those visible for that moment and gives back how to undo it. With `pause` it is done while somebody walks about: one program at a time, after each pause, until one of them says no; a pause is told what comes: 0 one of the first `lead` of the others, which are all that the first drop needs, 1 another of them, 2 stone. The stone's comes before those others as long as nobody has `asked` for rain. */
+  prime(others: THREE.Mesh[] = [], shown: () => () => void = () => () => {}, pause?: (what: 0 | 1 | 2) => Promise<boolean>, lead = others.length, asked: () => boolean = () => true): Promise<void> {
     return (this.row = this.row.then(async () => {
       const lack = new Map<string, Stone>(); for (const m of this.stones().sort((a, b) => size(b) - size(a))) { const k = this.words(m.material); if (!this.known.has(k) && !lack.has(k)) lack.set(k, m) }
       const more = others.filter((m) => { const k = this.words(m.material as THREE.RawShaderMaterial); return !this.known.has(k) && !!this.known.add(k) }), first = new Set(others.slice(0, lead)); for (const m of more) m.layers.disableAll(); if (![...first].some((m) => more.includes(m))) this.ready = true
-      for (const some of pause ? more.map((m) => [m]) : more.length ? [more] : []) { if (pause && !(await pause(first.has(some[0]!) ? 0 : 1))) { for (const m of more.slice(more.indexOf(some[0]!))) this.known.delete(this.words(m.material as THREE.RawShaderMaterial)); return } const t = new THREE.Group(); t.add(...some.map((m) => new THREE.Mesh(m.geometry, m.material))); await this.gl.compileAsync(t, this.camera); for (const m of [...t.children]) { const undo = shown(); try { this.first(m as THREE.Mesh, true) } finally { undo() } await new Promise((r) => setTimeout(r)) } for (const m of some) { m.layers.set(0); first.delete(m) } if (![...first].some((m) => more.includes(m))) this.ready = true }
-      this.ready = this.full = true
-      if (pause) for (const m of lack.values()) { if (!(await pause(2))) return; await this.make([m], () => pause(2)) } else await this.make([...lack.values()])
+      const draw = async (some: THREE.Mesh[]) => {
+        const t = new THREE.Group(); t.add(...some.map((m) => new THREE.Mesh(m.geometry, m.material))); await this.gl.compileAsync(t, this.camera)
+        for (const m of [...t.children]) { const undo = shown(); try { this.first(m as THREE.Mesh, true) } finally { undo() } await new Promise((r) => setTimeout(r)) }
+        for (const m of some) { m.layers.set(0); first.delete(m); more.splice(more.indexOf(m), 1) } if (![...first].some((m) => more.includes(m))) this.ready = true; if (!more.length) this.ready = this.full = true
+      }
+      const stones = [...lack.values()]; if (!more.length) this.ready = this.full = true
+      if (!pause) { if (more.length) await draw([...more]); return this.make(stones) }
+      // the falling drops, then what takes longest, while nobody waits for it; but whoever has asked for rain sees all that falls first
+      while (more.length || stones.length) {
+        const lead = more.length > 0 && first.has(more[0]!), stone = !lead && stones.length > 0 && (!more.length || !asked())
+        if (!(await pause(lead ? 0 : stone ? 2 : 1))) { for (const m of more) this.known.delete(this.words(m.material as THREE.RawShaderMaterial)); return }
+        if (stone && more.length && asked()) continue // asked for meanwhile
+        if (stone) await this.make([stones.shift()!], () => pause(2)); else await draw([more[0]!])
+      }
     }).catch((e) => { this.ready = this.full = true; for (const m of others) m.layers.set(0); console.warn('[stone] no wet program yet', e) }))
   }
   /** Once a frame. `asked`: rain was chosen; `rain`: how hard it rains; `dark`: nobody sees the picture. True while a room in sight gets wetter or drier. */
