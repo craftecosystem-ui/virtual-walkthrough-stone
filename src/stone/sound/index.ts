@@ -251,7 +251,7 @@ export class Soundscape {
       const w = this.weather!.rain, open = w['rain-stone'], within = w['rain-within'] ?? open; this.beds = []
       if (open && within) { const was = this.drops; this.drops = round(open, 'lowpass', 400, 1); this.beds = [round(open, 'highpass', 900, 1.17), round(open, 'lowpass', 2600, 0.83), round(within, 'lowpass', 2200, 1)]; if (was) { was.g.gain.cancelScheduledValues(t); was.g.gain.setTargetAtTime(0, t, 0.8); was.src.onended = () => { for (const n of [was.src, was.f, was.g]) n.disconnect() }; was.src.stop(t + 6) } }
     }
-    if (this.drops) { this.drops.g.gain.setTargetAtTime(k * (0.12 + 1.5 * SKY[room]), t, tau); this.drops.f.frequency.setTargetAtTime(500 + 15000 * SKY[room] ** 2 * (0.15 + 0.85 * rain) /* from afar it is duller */, t, 0.4) }
+    if (this.drops) { this.drops.g.gain.setTargetAtTime(k * (0.12 + 1.5 * SKY[room]), t, tau); this.drops.f.frequency.setTargetAtTime(500 + 15000 * SKY[room] ** 2 * (0.4 + 0.6 * rain) /* from afar it is duller */, t, 0.4) }
     if (this.beds) { const on = falls(room); this.beds.forEach((q, i) => q.g.gain.setTargetAtTime(k * on[i], t, tau)) }
   }
   /** Thunder after its flash: a recorded clap, unpacked while the sound is on its way; whoever has gone indoors by then hears it from there. */

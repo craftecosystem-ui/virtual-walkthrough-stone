@@ -36,7 +36,7 @@ export const driven = (storm: number, gust: number) => 1 + storm * (0.1 + 0.45 *
 /** Rain stays under everything: thunder, steps and falling water have to be heard through it (measured with scripts/sound/storm.mjs). */
 export const RAIN = 0.08
 /** Rain has been chosen and no drop falls yet: it is heard from afar, this loud beside rain at its full, and grows from there. */
-export const FAR = 0.3
+export const FAR = 0.5
 /** How much rain is heard, 0 to 1. */
 export const nearing = (rain: number, chosen: boolean) => Math.max(rain, chosen ? FAR : 0)
 /** How far rain and falling water step back for the ear for a clap, as after any bang: `on` seconds after it has begun, `over` as in `over()`. For a near one by 8 dB through its first two seconds, and slowly back; softly from just before it, or their echo would still stand in the room. */
