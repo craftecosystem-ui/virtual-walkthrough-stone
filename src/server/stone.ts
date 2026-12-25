@@ -52,7 +52,7 @@ export async function readDraft(q: Queryable, ex: ExhibitionRow): Promise<Draft>
     if (i.kind !== 'stone-piece') continue
     try { all.push(normalizePiece(i)) } catch (e) { broken.push({ id: i.id, message: (e as Error).message }) }
   }
-  const film = (await rowJson<{ stops?: FilmStop[] }>(q, ex.id, 'stone-settings', 'film'))?.stops ?? base.film
+  const film = named((await rowJson<{ stops?: FilmStop[] }>(q, ex.id, 'stone-settings', 'film'))?.stops ?? base.film)
   const opening = (await rowJson<{ hour?: OpeningHour }>(q, ex.id, 'stone-settings', 'opening'))?.hour ?? base.opening
   const s: Snapshot = { pieces: all.filter(isShown), film, opening, texts: readTexts(ex) }
   return { ...s, all, broken, digest: digestOf(s) }

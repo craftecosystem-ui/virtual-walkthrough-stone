@@ -129,11 +129,13 @@ export const tongue = (lang: Lang, w: Words): Tongue => {
     day: (d, long = true) => { const s = own(long ? 'date.long' : 'date.short'), month = own(`month.${d.getMonth() + 1}` as keyof typeof house); return s && month ? fill(s, { day: d.getDate(), month, year: d.getFullYear() }, lang, digits) : d.toLocaleDateString(bcp47(lang), { day: 'numeric', month: 'long', ...(long ? { year: 'numeric' } : {}) }) },
   }
 }
+/** A name spelled for another language of the same script is spelled for this one too. */
+const inScript = (lang: string | null | undefined, of: (lang: string) => string) => { const mine = LANGUAGES.find((l) => l.id === lang); if (!mine || lang === 'en') return ''; for (const l of LANGUAGES) if (l.script === mine.script && l.id !== lang) { const s = of(l.id); if (s) return s } return '' }
 /** Which of a record's texts the curators can write in one language, by the group of the lines and the kind of the record. */
 const WRITTEN = {
   works: ['sculptures', (r: readonly Row[], at: At): Own => ({ title: settingIn(r, 'works', 'title', at), text: settingIn(r, 'works', 'text', at) })],
   bazaar: ['listings', (r: readonly Row[], at: At): Own => ({ title: settingIn(r, 'bazaar', 'title', at), text: settingIn(r, 'bazaar', 'text', at), material: settingIn(r, 'bazaar', 'material', at), size: settingIn(r, 'bazaar', 'size', at), time: settingIn(r, 'bazaar', 'time', at) })],
-  makers: ['makers', (r: readonly Row[], at: At): Own => ({ spelled: settingIn(r, 'makers', 'spelled', at), from: settingIn(r, 'makers', 'from', at), work: settingIn(r, 'makers', 'work', at), story: settingIn(r, 'makers', 'story', at) })],
+  makers: ['makers', (r: readonly Row[], at: At): Own => ({ spelled: settingIn(r, 'makers', 'spelled', at) || inScript(at.lang, (lang) => settingIn(r, 'makers', 'spelled', { ...at, lang })), from: settingIn(r, 'makers', 'from', at), work: settingIn(r, 'makers', 'work', at), story: settingIn(r, 'makers', 'story', at) })],
 } as const
 const WRITTEN_KEY = /^(?:(works|bazaar)\.(?:title|text|material|size|time)|(makers)\.\w+)$/
 /** The words with those of the curators laid over them (Sutradhar): buttons, menus, hints, the rooms and the figures; the very same when they set none. */

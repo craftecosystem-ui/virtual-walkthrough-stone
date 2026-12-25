@@ -176,8 +176,8 @@ export function normalizeFilm(v: unknown): FilmStop[] {
     if (s.say !== undefined && s.say !== '') out.say = typeof s.say === 'string' && s.say.trim().length <= 240 ? s.say.trim() : no(`${at}.say`, `${name}: the line may have at most 240 characters.`)
     if (s.hour !== undefined && s.hour !== '') out.hour = HOURS.includes(s.hour as Hour) ? (s.hour as Hour) : no(`${at}.hour`, `${name}: the hour is day, gold or night.`)
     if (!out.say) delete out.say
-    // a name nobody can use is no reason to refuse a film: the line gets another
-    if (typeof s.id === 'string') out.id = s.id
+    // a name nobody can use is no reason to refuse a film: the line gets another. A stop without words has none, so that new words there never take over an old translation
+    if (out.say && typeof s.id === 'string') out.id = s.id
     return out
   }))
 }

@@ -120,6 +120,9 @@ it('gives a work and the film their own words in one language, and leaves the ot
   const full = { ...bowl, material: 'Marble', size: '', leadTime: 'A week', maker: { id: 'm', name: 'Asha' } } as typeof bowl
   const facts = dressed(hi, [row('bazaar.material', 'संगमरमर', 'work:listings/bowl;lang:hi'), row('bazaar.size', '१० सेमी', 'work:listings/bowl;lang:hi'), row('bazaar.time', 'एक सप्ताह', 'work:listings/bowl;lang:hi'), row('makers.spelled', 'आशा', 'work:makers/m;lang:hi'), row('makers.story', 'कहानी', 'work:makers/m;lang:hi'), row('makers.from', 'Agra', 'work:makers/m')], 'hi'), fair = listingIn(tongue('hi', facts), full)
   assert.deepEqual([fair.title, fair.material, fair.size, fair.leadTime, fair.maker], ['Bowl', 'संगमरमर', '', 'एक सप्ताह', { id: 'm', name: 'आशा' }])
+  // a name is spelled once for a script, and one of its own goes first
+  const spelled = (lang: 'mr' | 'ta' | 'ne' | 'en') => dressed(ENGLISH, [row('makers.spelled', 'आशा', 'work:makers/m;lang:hi'), row('makers.spelled', 'आसा', 'work:makers/m;lang:ne')], lang).own!['makers/m'].spelled
+  assert.deepEqual([spelled('mr'), spelled('ne'), spelled('ta'), spelled('en')], ['आशा', 'आसा', '', ''])
   assert.deepEqual([facts.own!['makers/m'].story, facts.own!['makers/m'].from], ['कहानी', ''])
   assert.deepEqual(forBazaar({ lang: 'hi', chosen: 'hi', words: facts } as Parameters<typeof forBazaar>[0]).words!.own!['makers/m'], { spelled: 'आशा' })
   assert.equal(dressed(ENGLISH, rows, 'en').own!.nandi.text, ''); assert.equal(tongue('en', dressed(ENGLISH, rows, 'en')).work(nandi).text, nandi.text)
@@ -141,6 +144,8 @@ it('keeps a translation at its line of the film, wherever the line stands', asyn
   // the same name twice, or one that is none: the first keeps it
   assert.equal(new Set(names(named([...FILM_STOPS, { ...FILM_STOPS[0], t: 999 }]))).size, said.length + 1)
   assert.match(named([{ ...FILM_STOPS[0], id: 'a b', say: 'x' }])[0].id!, /^x\w+$/)
+  // a stop that lost its words keeps no name for the next ones
+  assert.equal(normalizeFilm(FILM_STOPS.map((s) => (s.id === '2' ? { ...s, say: '' } : s)))[1].id, undefined)
   // what a translator left in English is not a translation
   assert.deepEqual(taken([row('walks.filmLines', { 1: said[0].say, 2: 'दो', 3: ' ' }, 'museum;lang:hi')])![0].json, { 2: 'दो' })
   assert.equal(taken([row('walks.filmLines', ['a'], 'museum;lang:hi')]), undefined)
