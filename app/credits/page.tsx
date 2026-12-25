@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import type { Piece } from '../../src/stone/world/collection'
 import { licenceUrl, onView, sourceLink } from '../../src/stone/ui/content'
+import RECORDINGS from '../../src/stone/sound/recordings.json'
 import CARVING from '../../src/stone/world/carving.json'
 import { ZONES, type ZoneId } from '../../src/stone/world/plan'
 import { isLang } from '../../src/stone/i18n/core'
@@ -30,6 +31,8 @@ const WILD: [string, string, string][] = [
   ['Namaqualand Cliff 01', 'Jenelle van Heerden, Rico Cilliers', PH + 'namaqualand_cliff_01'], ['Namaqualand Cliff 02', 'Dario Barresi, Rico Cilliers', PH + 'namaqualand_cliff_02'], ['Quiver Tree 02', 'Dario Barresi, Rico Cilliers', PH + 'quiver_tree_02'],
   ['Fern 02', 'Rob Tuytel, Rico Cilliers', PH + 'fern_02'], ['Searsia Lucida', 'James Ray Cock, Jenelle van Heerden', PH + 'searsia_lucida'], ['Wild Rooibos Bush', 'James Ray Cock, Jenelle van Heerden', PH + 'wild_rooibos_bush'],
 ]
+/** Whose thunder and rain it is. */
+const WEATHER = Object.values(RECORDINGS).map((q): [string, string, string, string] => [q.title, q.by, q.url, q.licence])
 const List = ({ rows }: { rows: [string, string, string, string?][] }) => <ul className="pg-credits" lang="en" dir="ltr">{rows.map(([t, by, url, free = 'CC0']) => <li key={t}><a href={url}>{t}</a><span>{by}</span><span>{free}</span></li>)}</ul>
 
 /** Whose scans the walls, pillars and ceilings are carved from (scripts/world/carving.mjs), and where. The workshop's own have no page to link to. */
@@ -62,7 +65,7 @@ export default async function CreditsPage({ searchParams }: Props) {
           <ul className="pg-credits" lang="en" dir="ltr">{FACES.map(({ name, by, href }) => <li key={name}><a href={href}>{name}</a><span>{by}</span><span>SIL OFL</span></li>)}</ul>
           <p>{rich(p('credits.type.code'), { three: <A to="https://threejs.org">three.js</A>, mesh: <A to="https://meshoptimizer.org">meshoptimizer</A> })}</p></section>
         <section aria-labelledby="c9"><h2 id="c9">{p('credits.making')}</h2><p>{rich(p('credits.making.text'), { gems: <A to="https://www.gia.edu/gems-gemology/fall-2019-era-of-the-taj-mahal-and-mughals">Gems & Gemology</A>, stone: <A to="https://artsandculture.google.com/story/HgUhBzMmLJ-aKQ">Stone Crafts of Agra</A>, core: <A to="https://www.core77.com/posts/25995/Ancient-Crafts-The-Stone-Inlays-of-the-Taj-Mahal">Core77</A>, agra: <A to="https://agramarblecrafts.com/how-marble-inlay-products-are-made-marble-inlay-technique/">Agra Marble Crafts</A>, outlook: <A to="https://www.outlooktraveller.com/explore/culture/parchin-kari-mughals-gem-studded-legacy-in-agra">Outlook Traveller</A>, cup: <a href="https://collections.vam.ac.uk/item/O94134/">{p('credits.making.cup')}</a> })}</p></section>
-        <section aria-labelledby="c8"><h2 id="c8">{w.t('more.sound')}</h2><p>{rich(p('credits.sound.text'), { eleven: <A to="https://elevenlabs.io">ElevenLabs</A> })}</p></section>
+        <section aria-labelledby="c8"><h2 id="c8">{w.t('more.sound')}</h2><p>{rich(p('credits.sound.text'), { eleven: <A to="https://elevenlabs.io">ElevenLabs</A> })}</p><p>{p('credits.sound.weather')}</p><List rows={WEATHER} /></section>
       </main>
       <Foot s={s} />
     </div>
