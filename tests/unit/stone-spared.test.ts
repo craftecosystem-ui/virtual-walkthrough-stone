@@ -18,3 +18,8 @@ test('only stones that use the second broad look take it', () => {
   const none = STONE_FS.match(/m2=((?:M==\d+(?:\|\|)?)+)\?0\.:/)![1]!.match(/\d+/g)!.map(Number); assert.deepEqual(none, [3, 4, 5, 8, 9])
   const uses = STONE_FS.split(/[;{}]/).filter((l) => /\bm2\b/.test(l) && !/m2=/.test(l)); assert.equal(uses.length, 7, 'a new use of m2: which stones ask for it?')
 })
+
+test('the moat wets nothing above the height up to which it is asked', () => {
+  const [top] = num(/if\(w\.y<([\d.]+)\)\{vec2 c=abs\(vec2\(w\.x/) as [number]
+  for (const y of [top, top + 0.01, 1, 40]) { assert.equal(step(0.1, -0.15, y), 0); assert.ok(Math.abs(y) > 0.12) }
+})
