@@ -9,6 +9,7 @@ import { Stroll, type Spot } from '../world/way'
 import { hush } from '../world/hush'
 import { Router, type Helper, type Quest } from './router'
 import { Body, HARD, type Ask } from '../world/body'
+import { type Collider, inPart } from '../world/collide'
 import type { Engine } from './engine'
 import { tell, type Surface } from './events'
 import { buzz } from './buzz'
@@ -281,7 +282,8 @@ export class Visitor {
       const y0 = b.p.y, was = b.onFloor, lost = b.lost + b.freed, ask = this.want(dt, act)
       // under the great fall the water leans on one
       const sheet = Math.abs(b.p.x) < FALL.half - 0.4 && b.p.z < FALL.z + FALL.ledge + 2.6 && b.p.z > FALL.z + 1.2 && b.p.y < FALL.ledgeY; b.wind.set(0, 0, sheet ? 5 : 0)
-      if (!s.ghost) { b.step(dt, ask); if (anyClosed()) this.bar(b, y0) }
+      const x0 = b.p.x, z0 = b.p.z
+      if (!s.ghost && !(this.part && !inPart(x0, z0))) { b.step(dt, ask); if (this.part && !inPart(b.p.x, b.p.z)) { b.p.x = x0; b.p.z = z0; b.v.x = b.v.z = 0 } /* the stone beyond is still on its way */ if (anyClosed()) this.bar(b, y0) }
       if (b.wet !== 'swim' && b.wet !== 'under') this.afloat = false; else if (!this.afloat && !s.ghost && !setting('walking', 'swim')) { b.recover(); this.afloat = true /* the bank itself lies under water: then one swims after all */ }
       if (was && b.onFloor) this.eye -= b.p.y - y0 // the legs take up a step; the eyes follow
       if (b.fell) { this.down = 1.5; b.fell = 0 }
@@ -310,6 +312,10 @@ export class Visitor {
   /** While the doors are still shut, and during the film: the helper learns the floor where one will stand, so that the first click finds it ready. */
   expect(ms = 3) { this.router?.at(this.door, true, ms) }
   private get door() { const [x, z, , , y] = arrival('cleft'); return { x, y, z } }
+  /** Only the stone round the way in can be met so far. */
+  part = false
+  /** All of it is here. */
+  complete(all: Collider) { const b = this.body; if (!b) return; const out = !inPart(b.p.x, b.p.z); b.c.bvh = all.bvh; this.part = false; this.router?.renew(); if (out) b.place(b.p.x, b.p.y, b.p.z) }
   /** The body's news, on its way to the ears, the water and the page. */
   attach(b: Body, helper: Helper | null = null) {
     this.body = b; this.router?.stop(); this.router = new Router(b.c, this.door, helper); { const mine = this.router, early = () => { if (this.router !== mine || mine.there || get().phase !== 'loading') return; this.expect(8); setTimeout(early, 24) }; early() } /* the works are still coming down the line: a quarter of the wait, in pieces nobody notices */ this.marks ??= new FloorMarks(this.e); b.surface = (x, y, z) => { const s = surfaceAt(x, y, z); return this.wetFeet > 0 && s !== 'earth' && s !== 'grit' ? 'wet' : s }

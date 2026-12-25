@@ -45,7 +45,7 @@ import { setting, stand, touched } from '../sutradhar/lines'
 import { Average, buildTree, PIECE_FACTS, numbers, Rays, rayWords, STONE_FACTS, toCard, type Traceable } from './photo'
 import { AIM, Pieces } from './pieces'
 import type { Way } from './tree'
-import { openCollider } from '../world/collide'
+import { colliderOf, inPart, openCollider } from '../world/collide'
 import { Body } from '../world/body'
 import { framed, looked, Shown, Water, waterUniforms } from './water'
 import { Life } from './life'
@@ -72,6 +72,8 @@ interface Chunk { zone: P.ZoneId | 'terrain' | 'land' | 'pillars' | `${string}+`
 /** What is seen on the way in, and so stands before the doors open. */
 const EVERY = P.ZONES.map((z) => z.id), CLEFT = P.ZONES.find((z) => z.id === 'cleft')!, COURT = P.ZONES.find((z) => z.id === 'court')!
 const stoneOf = (scene: THREE.Object3D) => { const g = lean((scene.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry), far = scene.getObjectByName('far') as THREE.Mesh | undefined; if (far) g.userData.far = far.geometry.index; return g }
+/** All that can be met, and what `rooms` calls it. */
+const TOUCH = '/world/touch.bin'
 const roomOf = (z: Chunk['zone']) => (z === 'pillars' ? 'hall' : z.replace('+', '')) as P.ZoneId
 interface Manifest { /** fingerprint of every room's stone (scripts/world/stones.mjs) */ stone?: Record<string, string>; chunks: Record<string, { file: string; /** the light of its corners, where the room has a map instead (scripts/world/corners.mjs) */ corners?: string; verts: number; indices: number; lo: number[]; hi: number[]; ext: number; /** how far off the coarser lists of faces are, in metres, and every block's place in the fine list and in each of those (none: 0, 0) */ far?: number[]; cells?: number[][]; /** and how many corners of faces each patch of a block has in each of those lists (scripts/world/patches.mjs) */ patches?: (number[] | null)[][]; /** the coarser lists were made patch by patch, and each is drawn as fine as it needs (scripts/world/pieces.mjs); none in a list: the one before serves */ pieces?: boolean }>; /** rooms lit point by point */ rooms?: Record<string, Lit>; probes: Record<string, number[][]>; /** the light where each loose thing stands: sky, bounced day and evening sun, lamps (scripts/world/stand.mjs); -1: none was found */ stands?: Record<string, Record<string, number[]>>; albedo: number[][] }
 export interface Placed { piece: Piece; slot: P.Slot; root: THREE.Group; far: THREE.Object3D | null; near: THREE.Object3D | null; full: THREE.Object3D | null; /** the same work at true size, at the front edge of its stand; it shares the far file */ copy?: THREE.Object3D | null; size?: { w: number; h: number; d: number }; uniforms: U; state: 0 | 1 | 2 | 3; radius: number; /** what touches the stand, as shown: centre x and z, half-width, half-depth */ foot: [number, number, number, number] | null; height: number; fade: number; used: number; /** when its files last could not be had */ lost: number }
@@ -276,7 +278,7 @@ export class Engine {
     // the stone that is seen on the way in comes now, the other rooms' as the works' do: by room, the nearest first
     const now = Object.entries(man.chunks).filter(([k]) => { const id = roomOf(k as Chunk['zone']); return !(id in P.SEES) || FIRSTS.includes(id) })
     for (const [k, c] of Object.entries(man.chunks)) if (!now.some(([n]) => n === k)) { const id = roomOf(k as Chunk['zone']), l = this.late.get(id) ?? { names: [], files: [], coming: null, tries: 0, failed: -1e9 }; l.names.push(k as Chunk['zone']); l.files.push('/world/' + c.file); this.late.set(id, l) }
-    const touch = bytes('/world/touch.bin', this.asking).then((b) => { this.helper?.open(b); return openCollider(b) }); touch.catch(() => {}) // waited for further down
+    const touch = bytes(elsewhere ? TOUCH : '/world/touch-first.bin', this.asking).then((b) => { this.helper?.open(b); return openCollider(b) }); touch.catch(() => {}) // waited for further down
     const [col, nrm, sky, ...bins] = await Promise.all([this.stones('c', 'h'), this.stones('n', 'h'), this.skies(), ...now.map(([k, c]) => parsed(this.loader, '/world/' + c.file, this.asking).then((g) => [k, stoneOf(g.scene)] as const))])
     performance.mark('stone:building here'); if (this.dead) return
     this.u.uPanel.value = this.smooth(); this.u.uRock.value = col; this.u.uRockN.value = nrm; this.u.uSkyT.value = sky
@@ -286,7 +288,7 @@ export class Engine {
       const x = this.gl.extensions, small = this.tier === 'low' || this.gl.capabilities.maxTextureSize < 8192 || !(x.has('EXT_texture_compression_bptc') || x.has('WEBGL_compressed_texture_astc')), sheets = new Map<string, THREE.IUniform<THREE.Texture>>()
       for (const [id, r] of Object.entries(man.rooms ?? {})) if (man.chunks[id]) this.lits.set(id, new Carved(id, r, this.tier, small, sheets)) }
     performance.mark('stone:building up'); await this.scatter()
-    this.visitor.attach(new Body(await touch), this.helper); performance.mark('stone:plants up')
+    this.visitor.attach(new Body(await touch), this.helper); this.visitor.part = !elsewhere; performance.mark('stone:plants up')
     if (this.dead) return
     this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.signs = new Signs(this.scene, raw, Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.rain = new Rain(this.scene, this.u, raw, this.tier); this.drenched = new Drenched(this.gl, this.scene, this.camera, this.post.scene); this.drenched.rank = (m) => { const z = this.roomFor(m), at = this.flight || get().zone; return !z || z === at ? 0 : this.seen(at).includes(z) ? 1 : 2 }; this.drenched.apart = (m) => { const z = this.roomFor(m); if (z && CUBES[z] && this.cubes.has(z)) this.behind.add(z) }; this.drenched.slow = late(this.gl.getContext() as WebGL2RenderingContext) /* known before the first room is lit: else that one gets a program of its own, and the one for all holds the picture twice more, in the middle of the walk */; try { const ms = Number(localStorage.getItem(SLOW)); if (ms > 1) { this.drenched.slow = true; this.drenched.cost = ms } } catch { /* no store: it is found out again */ } this.drenched.tell = (ms) => { try { localStorage.setItem(SLOW, String(Math.round(ms))) } catch { /* the same */ } }; this.drenched.calm = () => performance.now() - this.rested.at > 1000 && !!this.rain?.whole && !(this.u.uStorm.value as THREE.Vector4).z; this.storm = new Storm(this.scene, this.u, raw); this.panels = new Panels(this.scene, raw, this.tier === 'low', Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
     performance.mark('stone:sky, water and maps made'); this.setPieces(pieces)
@@ -296,7 +298,7 @@ export class Engine {
     // before the doors open: the works that are seen on the way in, and the first rooms whole. The other rooms follow, nearest first, and none is seen without its works
     const ready = this.warm()
     await this.download(); performance.mark('stone:sculptures here'); if (this.dead) return
-    const lit = Promise.all(this.begin.map((id) => this.kindle(id))).then(() => this.refine('cleft'))
+    const lit = Promise.all(this.begin.map((id) => this.kindle(id)))
     // from here on the line is free: the other rooms' files begin to come, but are not unpacked until the first rooms stand, which would hold the doors
     this.listRooms(); this.levels(); this.rooms.follow(3, this.pull.signal); this.beyond = this.owed().reduce((n, u) => n + this.weighs(u), 0); await this.furnish(); await ready; await lit; if (this.dead) return; this.standing = true; performance.mark('stone:sculptures up'); if (get().rain) await this.wetted(); if (this.dead) return; performance.mark('stone:ready for rain')
     if (!elsewhere) await this.abreast(); if (this.dead) return; this.foreseen(); await this.answered(1000); if (this.dead) return; this.stocked = true; void this.moonUp(); this.listRooms(); this.rooms.follow(3, this.pull.signal); performance.mark('stone:doors')
@@ -1041,14 +1043,14 @@ export class Engine {
   /** Ends what is being fetched ahead. */
   private pull = new AbortController()
   /** The place somebody has asked to go to, and what it needs to be shown whole. */
-  private aimed: { zone: P.ZoneId; x: number; z: number; sees: P.ZoneId[]; files: string[]; all: number; since: number; trying: boolean; tested: boolean; made: Set<THREE.Object3D> } | null = null
+  private aimed: { zone: P.ZoneId; x: number; z: number; sees: P.ZoneId[]; files: string[]; all: number; since: number; trying: boolean; tested: boolean; made: Set<THREE.Object3D>; bar: Bar } | null = null
   /** Makes a place ready to be shown: its files come before all others. `now`: somebody is going there, so whatever else is on its way ends; else it may be that they will. None: nowhere any more. */
   aim(to: { zone: P.ZoneId; x: number; z: number } | null, now = true) {
     if (!to) { if (this.aimed && now) { this.aimed = null; this.aboutAt = [1e9, 0, 0] } this.rooms.prefer(this.aimed?.files ?? [], !!this.aimed); if (now) this.rooms.follow(3, this.pull.signal); return }
     if (!now && this.aimed) return // somebody is on the way already
     const sees = awaited(this.sight, to.x, to.z, to.zone, P.SEES, P.groundY(to.x, to.z, P.ZONES.find((q) => q.id === to.zone)!.floor ?? 0)), mine = (z: string) => (z === to.zone ? 0 : 1), stone = [...sees].sort((a, b) => mine(a) - mine(b)).map((z) => [...(this.late.get(z)?.files ?? []), ...(this.lits.get(z)?.ready ? [] : this.lits.get(z)?.files ?? [])]), art = [...this.placed.values()].filter((q) => !q.far && sees.includes(q.slot.zone) && expected(q.slot.zone, Math.hypot(q.slot.x - to.x, q.slot.z - to.z), to.zone)).map((q) => this.urlOf(q, 'far'))
-    const files = [...new Set([...(stone[0] ?? []), ...art, ...stone.slice(1).flat()])]; this.rooms.prefer(files, now); if (!now) return // only wished for: what is under way comes in, then these
-    this.aimed = { ...to, sees, files, all: this.weight(files), since: performance.now(), trying: false, tested: false, made: new Set() }; this.aboutAt = [1e9, 0, 0]; this.hung = false
+    const files = [...new Set([...(this.visitor.part && !inPart(to.x, to.z) ? [TOUCH] : []), ...(stone[0] ?? []), ...art, ...stone.slice(1).flat()])]; this.rooms.prefer(files, now); if (!now) return // only wished for: what is under way comes in, then these
+    this.aimed = { ...to, sees, files, all: this.weight(files), since: performance.now(), trying: false, tested: false, made: new Set(), bar: new Bar() }; this.aboutAt = [1e9, 0, 0]; this.hung = false
     if (this.weight(files) > 0) { this.rooms.hold(files); this.pull.abort(); this.pull = new AbortController() } setTimeout(() => { if (!this.dead) this.rooms.follow(6, this.pull.signal) })
   }
   private weight(files: string[]) { return files.reduce((n, u) => n + (this.rooms.here([u]) || this.rooms.hopeless(u) ? 0 : this.weighs(u)), 0) }
@@ -1057,8 +1059,9 @@ export class Engine {
     const a = this.aimed; if (!a) return { k: 1, ready: true, silent: false }
     const raining = (this.u.uCloudy.value as number) > 0 // the floor one comes to mirrors the weather there is, from the first picture on
     const now = performance.now(), left = this.weight(a.files), lost = (f: string[] = []) => f.some((u) => this.rooms.hopeless(u)), stone = a.sees.every((z) => { const s = this.late.get(z), l = this.lits.get(z); return (!s || lost(s.files)) && (!l || lost(l.files) || (l.ready && !l.asleep)) }), art = [...this.placed.values()].every((q) => q.far || this.rooms.hopeless(this.urlOf(q, 'far')) || !a.sees.includes(q.slot.zone) || !expected(q.slot.zone, Math.hypot(q.slot.x - a.x, q.slot.z - a.z), a.zone))
-    const here = stone && art && !this.waker.busy; if (!a.trying && !a.tested) { a.trying = true; void this.rehearse(a).then((all) => { a.trying = false; if (here && all) a.tested = true }) } // what has come already is made ready while the rest is on its way
-    return { k: a.all > 0 ? Math.min(0.99, 1 - left / a.all) : 0.99, ready: here && a.tested && !(raining && ((this.stale > 0 && now - this.stale > 250) /* the weather has just settled: its reflections are due in a moment */ || this.behind.has(a.zone) || this.cubeJobs.some((j) => j[0] === a.zone) || (!!get().rain && now - a.since < 4000 && !this.drenched.settled((m) => this.roomFor(m) === a.zone, this.rain?.fallen ?? 0)))), silent: left > 0 && now - Math.max(lastByte(), a.since) > LINE }
+    const here = stone && art && !this.waker.busy && !(this.visitor.part && !inPart(a.x, a.z)); if (!a.trying && !a.tested) { a.trying = true; void this.rehearse(a).then((all) => { a.trying = false; if (here && all) a.tested = true }) } // what has come already is made ready while the rest is on its way
+    const dark = a.sees.filter((z) => { const l = this.lits.get(z); return l && !l.ready && !lost(l.files) }).length // seconds still to come: the line, then each room's light, then the trial of the view
+    return { k: a.bar.step((now - a.since) / 1000, left / (line.speed || 2) + 0.5 * dark + (a.tested ? 0.2 : 1.5)), ready: here && a.tested && !(raining && ((this.stale > 0 && now - this.stale > 250) /* the weather has just settled: its reflections are due in a moment */ || this.behind.has(a.zone) || this.cubeJobs.some((j) => j[0] === a.zone) || (!!get().rain && now - a.since < 4000 && !this.drenched.settled((m) => this.roomFor(m) === a.zone, this.rain?.fallen ?? 0)))), silent: left > 0 && now - Math.max(lastByte(), a.since) > LINE }
   }
   /** Whether somebody waits for a place whose files are still on their way: the line is theirs alone. */
   private get awaiting() { return !!this.aimed && this.weight(this.aimed.files) > 0 }
@@ -1177,7 +1180,8 @@ export class Engine {
   private get thin() { const c = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection; return !!c?.saveData || /2g/.test(c?.effectiveType ?? '') }
   private onward = new Onward()
   /** How near a room is: 0 the visitor's own, 1 those in sight of it, then by distance to its nearest work. */
-  private hops(id: string) {
+  private hops(id: string): number {
+    if (id === TOUCH) return this.hops(stands('court')) + 0.5 // behind the court, before what lies beyond it
     const e = this.visitor.pos; const here = this.flight || get().zone, to = this.flight && P.ZONES.find((q) => q.id === here)!.arrive, k = `${here} ${Math.floor(e.x)} ${Math.floor(e.z)}`; if (this.ringAt[0] !== k) this.ringAt = [k, rings(this.sight, to ? to[0] : e.x, to ? to[1] : e.z, here, P.SEES)]
     if (this.thin && this.ringAt[1](id.replace(/[:~]$/, '') as P.ZoneId) > 2) return NEVER
     const metres = (z: P.ZoneId, step: string) => { const [x, y] = P.ZONES.find((q) => q.id === z)!.arrive; let d = step === works(z) ? 9e3 : Math.hypot(x - e.x, y - e.z); for (const q of this.placed.values()) if (q.slot.zone === z) d = Math.min(d, Math.hypot(q.slot.x - e.x, q.slot.z - e.z)); return d }, left = (step: string) => this.rooms.owing(step).reduce((n, u) => n + this.weighs(u), 0)
@@ -1191,18 +1195,24 @@ export class Engine {
     for (const l of this.lits.values()) { add(first, l.id as P.ZoneId, l.files); add(then, l.id as P.ZoneId, l.fine) }
     for (const q of this.placed.values()) { add(second, q.slot.zone, [this.urlOf(q, 'far')]); if (!this.frugal) add(then, q.slot.zone, [this.urlOf(q, 'near')]) }
     for (const s of P.STATIONS) if (this.makers[s.id]) add(second, s.zone, MADE[s.id] ?? [])
-    this.rooms.set([...[...first].map(([id, f]) => ({ id: stands(id), files: [...new Set(f)] })), ...[...second].map(([id, f]) => ({ id: works(id), files: [...new Set(f)] })), ...[...then].map(([id, f]) => ({ id, files: [...new Set(f)] }))])
+    this.rooms.set([...(this.visitor.part ? [{ id: TOUCH, files: [TOUCH] }] : []), ...[...first].map(([id, f]) => ({ id: stands(id), files: [...new Set(f)] })), ...[...second].map(([id, f]) => ({ id: works(id), files: [...new Set(f)] })), ...[...then].map(([id, f]) => ({ id, files: [...new Set(f)] }))])
   }
   /** The works that can be seen before one has gone far from the cleft. */
   private outset() { const [x, z] = CLEFT.arrive; return [...this.placed.values()].filter((q) => this.begin.includes(q.slot.zone) && Math.hypot(q.slot.x - x, q.slot.z - z) < SIGHT + 45) }
   private async download() {
-    this.listRooms(); const light = this.begin.flatMap((id) => this.lits.get(id)?.files ?? []).concat(this.lits.get('cleft')?.fine ?? [])
+    this.listRooms(); const light = this.begin.flatMap((id) => this.lits.get(id)?.files ?? [])
     await this.rooms.bring([...light, ...this.outset().map((q) => this.urlOf(q, 'far'))])
     if (!this.frugal) setTimeout(() => { if (!this.dead && !this.panelled) for (const k of [4, 5, 6, 7]) void fetch(`/world/carve${k}.webp`).then((q) => q.arrayBuffer()).catch(() => {}) }, 4000) // on this device before anybody walks there
   }
   private stocked = false
   /** What a room's file weighs on the line, in millions of bytes; a far work, which the list does not name, as the middling one does. */
-  private weighs(u: string) { const f = u.slice(7), z = this.sizes ??= new Map(Object.values(this.man.rooms ?? {}).flatMap((r) => r.files.map((q) => [q.file, (q.bytes / 1e6) * (q.file.endsWith('.glb') ? 0.45 : 1)] as const))); return z.get(f) ?? 0.13 }
+  private weighs(u: string) { const f = u.slice(7), z = this.sizes ??= new Map(Object.values(this.man.rooms ?? {}).flatMap((r) => r.files.map((q) => [q.file, (q.bytes / 1e6) * (q.file.endsWith('.glb') ? 0.45 : 1)] as const))); return u === TOUCH ? 6 : z.get(f) ?? 0.13 }
+  /** The rest of what can be met is here: unpacked by the helper, so that no picture waits for it. */
+  private joining = false
+  private async join() {
+    this.joining = true
+    try { const b = await this.rooms.take(TOUCH), u = await this.helper?.renew(b); const all = u ? colliderOf(u) : await openCollider(b); if (this.dead) return; this.visitor.complete(all); this.rooms.spent([TOUCH]); performance.mark('stone:all of it can be met') } catch (e) { console.warn('[stone] the rest of the walls is not here yet', e); setTimeout(() => (this.joining = false), 3000) }
+  }
   private sizes?: Map<string, number>
   /** The bar of a room that is waited for in the dark. */
   private wait = new Bar()
@@ -1780,6 +1790,7 @@ export class Engine {
     const settle = (dt: number) => { for (const l of this.lits.values()) l.settle(this.gl, dt) }; if (this.shot) return settle(Infinity) // a photograph is taken in the finest light
     if (this.held && step === undefined) { this.clock.update(); return }
     this.clock.update(); const real = this.clock.getDelta(), t0 = performance.now(), s = get()
+    if (this.visitor.part && !this.joining && this.rooms.here([TOUCH])) void this.join()
     // on a very slow line somebody may come to a room before its stone: until it stands the picture is dark and time waits
     const at = this.flight || s.zone, lack = this.stocked && step === undefined && [this.lacking(at), this.bare(at)].includes(true), dt = step ?? (lack ? 0 : Math.min(0.05, real))
     if (lack) { this.post.shut = 0; if (!this.dark) { this.dark = t0; this.wait = new Bar() } const k = this.wait.step((t0 - this.dark) / 1000, this.owed(at).reduce((n, u) => n + this.weighs(u), 0) / (line.speed || 2) + 0.4 + 0.5 * this.needed(at).filter((z) => this.lits.get(z)?.ready === false).length); if (t0 - this.dark > 600 && (!s.bringing || k - s.brought > 0.01)) set({ bringing: true, brought: k }) } else { if (this.dark) { this.dark = 0; if (s.bringing) set({ bringing: false, brought: 0 }) } this.post.shut = step === undefined ? Math.min(1, this.post.shut + Math.min(0.25, real) * 3) : 1 }

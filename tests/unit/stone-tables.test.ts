@@ -13,7 +13,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tables-')), at = (f: string) 
 const man = { sight: true, stone: { court: 'a1' }, chunks: { court: { file: 'court-stone.00000001.glb' } } }, name = stoneName(man)
 const headed = (h: object) => { const t = Buffer.from(JSON.stringify(h)), n = Buffer.alloc(4); n.writeUInt32LE(t.length); return Buffer.concat([n, t]) }
 const lay = (sight: string | null, rained: string | null, m = man) => {
-  fs.writeFileSync(at('manifest.json'), JSON.stringify(m)); fs.writeFileSync(at('touch.bin'), zlib.gzipSync(headed({ stone: nameOf(m.stone) }))); for (const f of ['sight.bin', 'rained-1024.bin', 'rained-2048.bin']) fs.rmSync(at(f), { force: true })
+  fs.writeFileSync(at('manifest.json'), JSON.stringify(m)); for (const f of ['touch.bin', 'touch-first.bin']) fs.writeFileSync(at(f), zlib.gzipSync(headed({ stone: nameOf(m.stone) }))); for (const f of ['sight.bin', 'rained-1024.bin', 'rained-2048.bin']) fs.rmSync(at(f), { force: true })
   if (sight !== null) fs.writeFileSync(at('sight.bin'), zlib.gzipSync(headed({ stone: sight, rooms: [], cells: 0 }))); if (rained !== null) for (const n of [1024, 2048]) fs.writeFileSync(at(`rained-${n}.bin`), headed({ stone: rained, rooms: {} }))
 }
 test('tables of the stone that is shipped let the build through', async () => { lay(name, name); assert.deepEqual(await strange(dir, true, name), []) })

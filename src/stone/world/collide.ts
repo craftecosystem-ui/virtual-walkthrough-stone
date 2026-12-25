@@ -35,10 +35,18 @@ export function grown(shape: Uint8Array, idx: Uint32Array, pos: Float32Array): A
 }
 
 interface Head { lo: number[]; ext: number; verts: number; tris: number; nodes: number; version: number; /** packed: the bytes of the triangles and of the places */ idx?: number; pos?: number }
-export async function openCollider(buf: ArrayBuffer): Promise<Collider> {
+/** The stone round the way in, cut out of the whole (scripts/world/touch-first.mjs): what one can meet between the cleft and the far side of the court. The rest follows while one is there. */
+export const PART = { x: 50, z0: -5, z1: 165 }
+/** `by`: metres one keeps from its edge. */
+export const inPart = (x: number, z: number, by = 3) => Math.abs(x) < PART.x - by && z > PART.z0 + by && z < PART.z1 - by
+
+/** What the file holds, unpacked: the places, the triangles and the tree over them. */
+export interface Unpacked { pos: Float32Array<ArrayBuffer>; idx: Uint32Array<ArrayBuffer>; root: ArrayBuffer; version: number }
+export const openCollider = async (buf: ArrayBuffer): Promise<Collider> => colliderOf(await unpacked(buf))
+export async function unpacked(buf: ArrayBuffer): Promise<Unpacked> {
   const raw = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   const n = new DataView(raw).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, n))) as Head, pos = new Float32Array(h.verts * 3)
-  let o = 4 + n, idx: Uint32Array, root: ArrayBuffer
+  let o = 4 + n, idx: Uint32Array<ArrayBuffer>, root: ArrayBuffer
   if (h.idx) {
     await MeshoptDecoder.ready; idx = new Uint32Array(h.tris * 3); const at = new Uint8Array(h.verts * 8), q = new Uint16Array(at.buffer)
     MeshoptDecoder.decodeIndexBuffer(new Uint8Array(idx.buffer), h.tris * 3, 4, new Uint8Array(raw, o, h.idx)); o += h.idx!; MeshoptDecoder.decodeVertexBuffer(at, h.verts, 8, new Uint8Array(raw, o, h.pos)); o += h.pos!
@@ -48,8 +56,11 @@ export async function openCollider(buf: ArrayBuffer): Promise<Collider> {
     idx = new Uint32Array(raw, o, h.tris * 3); o += idx.byteLength; root = raw.slice(o, o + h.nodes); o += h.nodes
     const q = new Uint16Array(raw, o, h.verts * 3); for (let i = 0; i < pos.length; i++) pos[i] = h.lo[i % 3] + (q[i] / 65535) * h.ext
   }
+  return { pos, idx, root, version: h.version }
+}
+export function colliderOf({ pos, idx, root, version }: Unpacked): Collider {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1))
-  return new Collider(MeshBVH.deserialize({ version: h.version, roots: [root], index: idx, indirectBuffer: null } as unknown as SerializedBVH, g))
+  return new Collider(MeshBVH.deserialize({ version, roots: [root], index: idx, indirectBuffer: null } as unknown as SerializedBVH, g))
 }
 
 /** Less than this is no touch. */
@@ -63,7 +74,7 @@ export class Collider {
   private b = new V()
   private fn = new V()
   private way = new V()
-  constructor(readonly bvh: MeshBVH) {}
+  constructor(public bvh: MeshBVH) {}
 
   /** First stone from `o` along `d`: how far, and which way its face looks (turned towards the ray). */
   cast(o: THREE.Vector3, d: THREE.Vector3, far: number, n?: THREE.Vector3): number {

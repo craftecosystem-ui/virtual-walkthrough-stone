@@ -15,7 +15,7 @@ import { nameOf } from '../world/touch.mjs'
 /** What a table says of itself: its first four bytes are the length of the words that follow, packed or not. */
 const head = (f: string): { stone?: string; of?: number } => { try { let b = fs.readFileSync(f); if (b[0] === 0x1f && b[1] === 0x8b) b = zlib.gunzipSync(b); return JSON.parse(b.toString('utf8', 4, 4 + b.readUInt32LE(0))) as { stone?: string } } catch { return { stone: 'nothing that can be read' } } }
 /** Tables not every tree has yet; where the engine asks for one, a release has to have it. */
-const MORE: Record<string, string> = { 'frames.bin': 'npx tsx scripts/world/stepped.mjs', 'shows.bin': 'npx tsx scripts/world/shows.mjs', 'touch.bin': 'npx tsx scripts/world/collide.mjs' }
+const MORE: Record<string, string> = { 'frames.bin': 'npx tsx scripts/world/stepped.mjs', 'shows.bin': 'npx tsx scripts/world/shows.mjs', 'touch.bin': 'npx tsx scripts/world/collide.mjs', 'touch-first.bin': 'npx tsx scripts/world/touch-first.mjs' }
 const ENGINE = path.resolve(import.meta.dirname, '../../src/stone/engine'), asked = (f: string) => fs.readdirSync(ENGINE).some((q) => q.endsWith('.ts') && fs.readFileSync(path.join(ENGINE, q), 'utf8').includes(`'/world/${f}'`))
 /** The walls bear the stone's prints alone, without the names of its files (scripts/world/touch.mjs, nameOf). */
 const prints = (man: Man) => nameOf(man.stone ?? {}) as string
@@ -29,7 +29,7 @@ export async function strange(world = 'public/world', release = false, sun: stri
   else if (man.sight || release) bad.push('sight.bin is missing: npx tsx scripts/look/sees.mjs')
   if (release && !man.sight) bad.push('manifest.json does not name sight.bin, so nobody would fetch it')
   for (const n of [1024, 2048]) { const f = `rained-${n}.bin`; if (fs.existsSync(at(f))) of(f, head(at(f)).stone, 'npx tsx scripts/look/charts.mjs'); else if (release) bad.push(`${f} is missing: npx tsx scripts/look/charts.mjs`) }
-  for (const [f, how] of Object.entries(MORE)) { if (fs.existsSync(at(f))) of(f, head(at(f)).stone, how, f === 'touch.bin' ? prints(man) : name); else if (release && asked(f)) bad.push(`${f} is missing: ${how}`) }
+  for (const [f, how] of Object.entries(MORE)) { if (fs.existsSync(at(f))) of(f, head(at(f)).stone, how, f.startsWith('touch') ? prints(man) : name); else if (release && asked(f)) bad.push(`${f} is missing: ${how}`) }
   for (const f of fs.readdirSync(world)) if (f.endsWith('.bin') && f !== 'sight.bin' && !/^rained-(1024|2048)\.bin$/.test(f) && !(f in MORE)) { const h = head(at(f)); if (h.stone && h.stone !== 'nothing that can be read') of(f, h.stone, 'whatever made it') }
   of('src/stone/engine/rays.json', sun, 'npx tsx scripts/look/rays.mjs on low, medium and high, then rays.mjs --table')
   return bad

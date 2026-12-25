@@ -19,14 +19,14 @@ export function table(pub = PUBLIC) { const f = path.join(pub, 'world/sight.bin'
 /** Every address a machine of this kind asks for: `before` the doors open, then room by room `first` (what it needs to stand complete) and `then` (what shows from near by), and what is brought only as one walks up to a work: `close`. */
 export function lists(kind, pub = PUBLIC, sight = table(pub)) {
   const man = JSON.parse(fs.readFileSync(path.join(pub, 'world/manifest.json'), 'utf8')), scatter = JSON.parse(fs.readFileSync(path.join(fs.existsSync(path.join(pub, 'world/scatter.json')) ? pub : HERE, 'world/scatter.json'), 'utf8')), has = (u) => fs.existsSync(path.join(pub, u)) || fs.existsSync(path.join(HERE, u)), FIRST = shown(sight, P.ZONES.find((z) => z.id === 'cleft'), OUTSET, P.SEES), small = kind === 'low', first = {}, works = {}, then = {}, close = [], put = (m, z, ...f) => (m[z] ??= []).push(...f)
-  const before = ['/world/manifest.json', '/world/touch.bin', '/world/sight.bin', '/world/scatter.json', '/pieces/full.json', '/pieces/steps.json', ...Object.values(scatter).map((d) => '/world/' + d.file)].filter(has)
+  const before = ['/world/manifest.json', '/world/touch-first.bin', '/world/sight.bin', '/world/scatter.json', '/pieces/full.json', '/pieces/steps.json', ...Object.values(scatter).map((d) => '/world/' + d.file)].filter(has)
   for (let k = 0; k < 9; k++) for (const m of 'chn') before.push(`/world/s${k}${m}.${kind === 'high' ? '2k' : '1k'}.webp`)
   for (const h of ['day', 'gold', 'night']) before.push(`/world/sky-${h}.${kind === 'high' ? '4k' : '2k'}.webp`)
   before.push(`/world/moon.${kind === 'high' ? '1k' : '512'}.webp`)
   for (const [k, c] of Object.entries(man.chunks)) { const z = roomOf(k); if (z in P.SEES) put(first, z, '/world/' + c.file); else before.push('/world/' + c.file) }
   for (const [z, r] of Object.entries(man.rooms ?? {})) { put(first, z, ...[r.lightSmall, ...(r.relief ? [r.reliefSmall] : []), ...r.repeats.flatMap((q) => q.copies.map((c) => c.file))].map((f) => '/world/' + f)); if (!small) put(then, z, ...[r.light, ...(r.relief ? [r.relief] : [])].map((f) => '/world/' + f)) }
   for (const p of PIECES) { const z = P.SLOT_BY_ID[p.slot]?.zone; if (!z || !has(p.model + '.glb')) continue; put(works, z, p.model + '.far.glb'); { const s = P.SLOT_BY_ID[p.slot], [x, y] = P.ZONES.find((q) => q.id === 'cleft').arrive; if (FIRST.includes(z) && Math.hypot(s.x - x, s.z - y) < SIGHT + 45) before.push(p.model + '.far.glb') }; if (small) close.push(p.model + '.glb'); else put(then, z, p.model + '.glb'); close.push(...[p.model + '.steps', ...(small ? [] : [p.model + '.full.glb', p.model + '.full.steps'])].filter(has)) }
-  before.push(...FIRST.flatMap((z) => first[z] ?? []), ...(then.cleft ?? []).filter((f) => f.endsWith('.ktx2')))
+  before.push(...FIRST.flatMap((z) => first[z] ?? [])); put(first, 'court', '/world/touch.bin')
   put(then, 'frieze', ...[4, 5, 6, 7].map((k) => `/world/carve${k}.webp`))
   return { before: [...new Set(before)], first, works, then, close: [...new Set(close)] }
 }

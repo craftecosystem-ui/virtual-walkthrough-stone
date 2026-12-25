@@ -2,7 +2,7 @@
  * Whom the legs ask for the way. A helper thread looks for it; where there is none, or before it is ready, the search is done here, a few
  * milliseconds a frame. Either way the beginning is told as soon as it is certain, so that one sets off at once.
  */
-import type { Collider } from '../world/collide'
+import type { Collider, Unpacked } from '../world/collide'
 import { Way, type Route, type Spot } from '../world/way'
 import type { Asked, Said } from './router.worker'
 
@@ -51,7 +51,7 @@ export class Helper {
     try {
       const w = (this.w = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module', name: 'ways' })); w.onerror = (e) => this.lost(e.message || 'its file did not come')
       w.onmessage = ({ data: m }: MessageEvent<Said>) => {
-        if (m.k === 'up') { this.times.file = this.now(); return this.give() } if (m.k === 'lost') return this.lost(m.why)
+        if (m.k === 'up') { this.times.file = this.now(); return this.give() } if (m.k === 'lost') return this.lost(m.why); if (m.k === 'stone') { this.given?.(m.stone); this.given = null; return }
         if (m.k === 'ready') { this.ready = true; this.stone = null; this.times.ready = this.now(); clearTimeout(this.late) } this.hear?.(m)
       }
     } catch (e) { this.lost(String(e)) }
@@ -63,20 +63,27 @@ export class Helper {
     this.late = setTimeout(() => { if (this.w && !this.ready) console.warn(`[stone] the helper for the ways is not up after ${LONG} s, till then they are looked for here:`, this.times.file === undefined ? 'its file has not come' : 'it is still reading the stone') }, LONG * 1000)
   }
   private give() { if (!this.stone || this.times.file === undefined || !this.w) return; const b = this.stone.slice(0); this.w.postMessage({ k: 'open', stone: b } satisfies Asked, [b]) }
+  /** Unpacks other stone here and goes on with it; the page gets it as well. None: there is no helper to do it. */
+  async renew(stone: ArrayBuffer): Promise<Unpacked | null> {
+    if (!this.ready || !this.w) return null
+    return new Promise((ok) => { this.given = ok; const b = stone.slice(0); this.w!.postMessage({ k: 'open', stone: b, back: true } satisfies Asked, [b]) })
+  }
+  private given: ((u: Unpacked | null) => void) | null = null
   say(m: Asked) { this.w?.postMessage(m) }
   /** One that did not come up is started again, twice at most: on a bad line its file may have been lost on the way. */
   private lost(why: string) {
+    this.given?.(null); this.given = null
     if (this.over) return; this.w?.terminate(); this.w = null; this.why = why
     if (!this.ready && this.tries <= AGAIN.length) { delete this.times.file; this.soon = setTimeout(() => { this.soon = undefined; this.start() }, AGAIN[this.tries - 1]); return }
     console.warn('[stone] no helper for the ways, they are looked for here:', why); this.stop(); this.gone?.(why)
   }
-  stop() { this.over = true; clearTimeout(this.late); clearTimeout(this.soon); this.ready = false; this.w?.terminate(); this.w = null; this.stone = null }
+  stop() { this.given?.(null); this.given = null; this.over = true; clearTimeout(this.late); clearTimeout(this.soon); this.ready = false; this.w?.terminate(); this.w = null; this.stone = null }
 }
 /** Metres one goes before the floor further on is learned. */
 const ON = 12
 export class Router {
   /** The search on this thread; the guide's steps ask it too. */
-  readonly near: Way
+  near: Way
   /** Whether the helper is at work. */
   there = false
   private quests = new Map<number, Quest>()
@@ -93,6 +100,8 @@ export class Router {
     }
     if (helper.ready) up()
   }
+  /** The stone is another: what was learned of the floor is learned anew. */
+  renew() { this.near = new Way(this.c); this.round = this.lesson = this.last = null }
   private say(m: Asked) { this.helper?.say(m) }
   /** The sculptures as they stand now. */
   private tell() { if (this.posts !== this.c.posts) { this.posts = this.c.posts; this.last = null; this.say({ k: 'posts', posts: this.c.posts.map(({ x, z, r, y0, y1 }) => ({ x, z, r, y0, y1 })) }) } }
