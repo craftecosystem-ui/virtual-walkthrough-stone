@@ -91,7 +91,7 @@ export class Drenched {
   /** Stones whose wet program could not be had: they stay with their dry one, which gets wet too, only plainer. */
   private failed = new Set<THREE.Material>()
   private words(m: THREE.RawShaderMaterial) { return m.fragmentShader.includes('#ifdef RAIN') ? m.vertexShader + whole(m.fragmentShader) : m.vertexShader + m.fragmentShader }
-  /** `rest`: asked between the drawings, so that no picture has two of them to wait for; when it says no, what is not yet drawn with stays undone. */
+  /** `rest`: asked before each drawing, so that no picture has two of them to wait for, and since somebody may have come in while the program was linked; when it says no, what is not yet drawn with stays undone. */
   private async make(stones: Stone[], rest?: () => Promise<boolean>, own = false) {
     const trial = new THREE.Group(), made: { m: THREE.Mesh; d: THREE.RawShaderMaterial; t: { wet: THREE.RawShaderMaterial; ready: boolean } }[] = [], here = new Set<THREE.Material>()
     for (const m of [...stones].sort((a, b) => size(b) - size(a))) { const d = this.dry.get(m.material) ?? m.material; if ((own ? this.owned : this.twin).has(d) || here.has(d)) continue; here.add(d)
@@ -100,7 +100,7 @@ export class Drenched {
     if (!made.length) return
     await this.gl.compileAsync(trial, this.camera)
     for (const { m, d, t } of made) { const k = own ? this.same(d) : this.words(d)
-      if (!this.known.has(k)) { let most = NaN /* one of the two is enough to be slow: what a chip builds for the first it often has for the second */; for (const kind of [0, 1]) { if (kind && rest && !(await rest())) return; const ms = await this.timed(m, kind); if (!(ms <= most)) most = Number.isNaN(ms) ? most : ms } this.known.add(k); if (most >= QUICK) { this.slow = true; this.quick = false; this.tell() } else if (most < QUICK && !this.slow) this.quick = true } this.dry.set(t.wet, d); this.kind.set(t.wet, true); t.ready = true; const was = this.twin.get(d)?.wet; this.twin.set(d, t); if (own) { this.owned.add(d); if (was) for (const s of this.stones()) if (s.material === was) s.material = t.wet } }
+      if (!this.known.has(k)) { let most = NaN /* one of the two is enough to be slow: what a chip builds for the first it often has for the second */; for (const kind of [0, 1]) { if (rest && !(await rest())) return; const ms = await this.timed(m, kind); if (!(ms <= most)) most = Number.isNaN(ms) ? most : ms } this.known.add(k); if (most >= QUICK) { this.slow = true; this.quick = false; this.tell() } else if (most < QUICK && !this.slow) this.quick = true } this.dry.set(t.wet, d); this.kind.set(t.wet, true); t.ready = true; const was = this.twin.get(d)?.wet; this.twin.set(d, t); if (own) { this.owned.add(d); if (was) for (const s of this.stones()) if (s.material === was) s.material = t.wet } }
   }
   /** Whether this chip is quick with a program it has never drawn with: known after the first of them. Slow once is slow for good, for the next visit too: what a browser has kept from the last one looks quick. */
   quick = false
