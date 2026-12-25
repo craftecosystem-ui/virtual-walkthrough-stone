@@ -304,8 +304,8 @@ export class Engine {
   }
   /** The first look from where the visitor will stand, drawn before the doors open, where nobody sees it: the works, the plants and the stands have come since the building was warmed, and their programs, shapes and pictures would else all be waited for in the first picture. On both kinds of target, for a chip may build a program for each. */
   private foreseen() {
-    const p = this.visitor.pos, cam = this.camera.clone(), was = this.gl.getRenderTarget(); cam.position.set(p.x, P.groundY(p.x, p.z, P.ZONES[0].floor ?? 0) + P.EYE, p.z); cam.rotation.set(0, this.visitor.yaw, 0, 'YXZ'); cam.updateMatrixWorld()
-    try { this.show(P.zoneIn(cam.position.x, cam.position.y, cam.position.z), cam); for (const to of [this.post.scene, this.mirror]) if (to) { this.gl.setRenderTarget(to); this.gl.render(this.scene, cam) } } catch (e) { console.warn('[stone] the first look not drawn ahead', e) } finally { this.gl.setRenderTarget(was) }
+    const p = this.visitor.pos, cam = this.camera.clone(), was = this.gl.getRenderTarget(), wet: THREE.Object3D[] = []; cam.position.set(p.x, P.groundY(p.x, p.z, P.ZONES[0].floor ?? 0) + P.EYE, p.z); cam.rotation.set(0, this.visitor.yaw, 0, 'YXZ'); cam.updateMatrixWorld()
+    try { this.show(P.zoneIn(cam.position.x, cam.position.y, cam.position.z), cam); for (const to of [this.post.scene, this.mirror]) if (to) { if (to === this.mirror) for (const w of this.water) if (w.mesh.visible) { wet.push(w.mesh); w.mesh.visible = false } this.gl.setRenderTarget(to); this.gl.render(this.scene, cam) } } catch (e) { console.warn('[stone] the first look not drawn ahead', e) } finally { for (const m of wet) m.visible = true; this.gl.setRenderTarget(was) }
   }
   private reader = new Pixels()
   private pixels(url: string, w: number, h: number) { return this.reader.read(url, w, h) }

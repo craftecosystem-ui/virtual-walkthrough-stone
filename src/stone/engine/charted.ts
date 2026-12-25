@@ -54,8 +54,8 @@ export class Charted {
   whole = false
   async take(gl: THREE.WebGLRenderer, d: Drawn, step: Pace, dead: () => boolean) {
     if (d.w !== this.wide || d.h !== this.high) throw new Error('the chart is of another size')
-    const g = gl.getContext() as WebGL2RenderingContext, t = new THREE.DataTexture(null, d.w, d.h, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; gl.initTexture(t); const on = (gl.properties.get(t) as { __webglTexture: WebGLTexture }).__webglTexture, rows = Math.max(1, Math.floor(1e6 / d.w))
-    for (let y = 0; y < d.h; y += rows) { await step(true); if (dead()) return t.dispose(); const n = Math.min(rows, d.h - y); gl.state.bindTexture(g.TEXTURE_2D, on); gl.state.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); gl.state.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.texSubImage2D(g.TEXTURE_2D, 0, 0, y, d.w, n, g.RED, g.UNSIGNED_BYTE, d.points, y * d.w) }
+    const g = gl.getContext() as WebGL2RenderingContext, t = new THREE.DataTexture(null, d.w, d.h, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.source.dataReady = false; t.needsUpdate = true; try { gl.initTexture(t) } finally { t.source.dataReady = true } const on = (gl.properties.get(t) as { __webglTexture: WebGLTexture }).__webglTexture, rows = Math.max(1, Math.floor(1e6 / d.w))
+    for (let y = 0; y < d.h; y += rows) { await step(true); if (dead()) return t.dispose(); const n = Math.min(rows, d.h - y); gl.state.bindTexture(g.TEXTURE_2D, on); gl.state.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); gl.state.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.state.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.texSubImage2D(g.TEXTURE_2D, 0, 0, y, d.w, n, g.RED, g.UNSIGNED_BYTE, d.points, y * d.w) }
     this.whole = true; this.stale = false; this.at.value = t
   }
   /** Bytes on the graphics chip. */

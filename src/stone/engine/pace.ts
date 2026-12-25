@@ -34,7 +34,7 @@ export function* strips(gl: THREE.WebGLRenderer, t: THREE.CompressedArrayTexture
   const on = (gl.properties.get(t) as { __webglTexture: WebGLTexture }).__webglTexture, deep = t.image.depth
   for (const [level, m] of all.entries()) {
     const d = m.data as unknown as Uint8Array, row = d.byteLength / deep / Math.ceil(m.height / 4)
-    if (plain) { const size = m.width * m.height * 4; for (let z = 0; z < deep; z++) for (let y = 0, n = Math.max(1, Math.floor(PIECE / (m.width * 4))); y < m.height; y += n) { const h = Math.min(n, m.height - y), from = z * size + y * m.width * 4, k = h * m.width * 4; gl.state.bindTexture(g.TEXTURE_2D_ARRAY, on); gl.state.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.texSubImage3D(g.TEXTURE_2D_ARRAY, level, 0, y, z, m.width, h, 1, g.RGBA, g.UNSIGNED_BYTE, d.subarray(from, from + k)); yield k } }
+    if (plain) { const size = m.width * m.height * 4; for (let z = 0; z < deep; z++) for (let y = 0, n = Math.max(1, Math.floor(PIECE / (m.width * 4))); y < m.height; y += n) { const h = Math.min(n, m.height - y), from = z * size + y * m.width * 4, k = h * m.width * 4; gl.state.bindTexture(g.TEXTURE_2D_ARRAY, on); gl.state.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); gl.state.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.texSubImage3D(g.TEXTURE_2D_ARRAY, level, 0, y, z, m.width, h, 1, g.RGBA, g.UNSIGNED_BYTE, d.subarray(from, from + k)); yield k } }
     else for (const b of bands(m.height, deep, row)) { gl.state.bindTexture(g.TEXTURE_2D_ARRAY, on); g.compressedTexSubImage3D(g.TEXTURE_2D_ARRAY, level, 0, b.y, b.z, m.width, b.h, 1, form, d.subarray(b.from, b.from + b.bytes)); yield b.bytes }
   }
   if (t.generateMipmaps) { gl.state.bindTexture(g.TEXTURE_2D_ARRAY, on); g.generateMipmap(g.TEXTURE_2D_ARRAY) }
