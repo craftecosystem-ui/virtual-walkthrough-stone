@@ -8,6 +8,8 @@
  *   npx tsx scripts/world/stepped.mjs --join <world folder> <plan …>          all shares together, into sight.bin
  *   LOTS=2500 SEED=1 … --ask <world folder> <plan> k/n        eyes by lot in every room, or with WALK=1 over every threshold and along every rail, for around with TAB=1: which rooms would a picture there lack, four metres kept round the eye?
  *   NEAR=1 with --ask: by lot where visitors stand most: at thresholds, along rails and drops, on stairs and before the works, as many of each
+ *   … --wet <world folder> <plan> [k/n]        the eyes mirrored in calm water, for around with WAVE=7 ROUND=1
+ *   … --round <world folder> <the answers of --lay and --wet, each made with ROUND=1>        the directions go into the table; last of all, after --join and --learn
  *   … --learn <world folder> <answer …>        what such eyes found goes into the place they stood in; the proof is then asked of other eyes (SEED), for these it knows
  * FRESH=1 with --join: the table there is of other stone, and only its places are taken; what the walls show is from these looks alone.
  */
@@ -21,7 +23,7 @@ import * as P from '../../src/stone/world/plan.ts'
 import { opened } from './patches.mjs'
 await MeshoptDecoder.ready
 const [how, world, to, ...rest] = process.argv.slice(2), read = (f) => fs.readFileSync(path.join(world, f)), man = JSON.parse(read('manifest.json')), put = (n, a) => fs.writeFileSync(path.join(to, n), Buffer.from(a.buffer, a.byteOffset, a.byteLength))
-const table = () => { const b = zlib.gunzipSync(read('sight.bin')), n = b.readUInt32LE(0), head = JSON.parse(b.subarray(4, 4 + n)); if (!head.eye) throw new Error('the table does not say what the eye itself sees'); return { b, head, at: 4 + n, size: 18 + (head.pools ? 2 : 0) } }
+const table = () => { const b = zlib.gunzipSync(read('sight.bin')), n = b.readUInt32LE(0), head = JSON.parse(b.subarray(4, 4 + n)); if (!head.eye) throw new Error('the table does not say what the eye itself sees'); if (head.round && ['--join', '--learn', '--round'].includes(how)) throw new Error('its directions would no longer fit: take the table from before --round'); return { b, head, at: 4 + n, size: 18 + (head.pools ? 2 : 0) } }
 const places = ({ b, head, at, size }) => Array.from({ length: head.cells }, (_, k) => { const o = at + k * size; return { x: b.readInt16LE(o), z: b.readInt16LE(o + 2), y: b.readInt16LE(o + 4) / 100, o } })
 const KEEP = 4, sightOf = (b) => new Sight(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), WALLS = (r) => !['rim', 'terrain', 'land'].includes(r)
 const halton = (i, b) => { let f = 1, r = 0; while (i) { f /= b; r += f * (i % b); i = Math.floor(i / b) } return r }
@@ -47,6 +49,33 @@ if (how === '--lay') {
   const rooms = t.head.rooms, stood = faces(rooms)
   const f = new Float32Array(eyes.length * 4), u = new Uint32Array(f.buffer); eyes.forEach((e, k) => { f.set(e.slice(0, 3), k * 4); u[k * 4 + 3] = e[3] }); put('eyes.bin', f); put('size.bin', Uint32Array.of(here.length, rooms.length)); fs.writeFileSync(path.join(to, 'stepped.json'), JSON.stringify({ stone: stoneName(man), cells: all.length, rooms, here: here.map((c) => c.k), within, none }))
   console.log(`${here.length} of ${all.length} places, ${eyes.length} eyes, ${stood}; at ${none.length} places nobody can stand; ${within.length} looks of the table were taken from inside stone`)
+}
+/** The same places once more for every sheet of calm water that shows there, from the eye mirrored in it, for around.cpp with WAVE=7: as far as a quarter's lean reads the mirror beside its own place (water.ts, `looked`). */
+if (how === '--wet') {
+  const t = table(), [mine, of] = (rest[0] ?? '1/1').split('/').map(Number), sight = sightOf(t.b), free = await body(), pairs = places(t).flatMap((c, k) => [...(sight.pools(c.x + 0.5, c.y + P.EYE, c.z + 0.5, 1.5) ?? [])].map((p) => ({ c, k, w: P.POOLS.findIndex((q) => q.id === p) }))).filter(({ c, w }) => c.y + 0.5 > P.POOLS[w].y), here = pairs.filter((_, i) => i % of === mine - 1), eyes = [], none = [], SPOTS = 3
+  if (!pairs.length) throw new Error('no water shows anywhere')
+  here.forEach(({ c, k, w }, i) => { const own = []; for (let q = 1; own.length < SPOTS && q < 60; q++) { const x = c.x + 0.01 + halton(q + k, 2) * 0.98, z = c.z + 0.01 + halton(q + k, 3) * 0.98, y = P.floorsAt(x, z).find((f) => Math.abs(f - c.y) < 0.5); if (y !== undefined && free(x, y, z)) own.push([x, 2 * P.POOLS[w].y - (y + (own.length ? 0.55 + halton(q + k, 5) * (P.EYE + 0.4) : P.EYE)), z]) }
+    if (!own.length) none.push(i); for (const e of own) for (let s = 0; s < 4; s++) eyes.push([...e, i]) })
+  const rooms = t.head.rooms, stood = faces(rooms), f = new Float32Array(eyes.length * 4), u = new Uint32Array(f.buffer); eyes.forEach((e, k) => { f.set(e.slice(0, 3), k * 4); u[k * 4 + 3] = e[3] }); put('eyes.bin', f); put('size.bin', Uint32Array.of(here.length, rooms.length))
+  const step = 0.25, sheets = P.POOLS.map((p) => { const n = Math.ceil((p.half * 2 + 1) / step), x0 = p.x - p.half - 0.5, z0 = p.z - p.half - 0.5; return { y: p.y, x0, z0, n, film: Uint8Array.from({ length: n * n }, (_, i) => (p.inside(x0 + ((i % n) + 0.5) * step, z0 + (Math.floor(i / n) + 0.5) * step) ? 1 : 0)) } }), head = Buffer.alloc(8 + here.length * 4 + sheets.length * 32); head.writeUInt32LE(here.length, 0); head.writeUInt32LE(sheets.length, 4); here.forEach((q, i) => head.writeUInt32LE(q.w, 8 + i * 4))
+  let at = 0; sheets.forEach((q, i) => { const o = 8 + here.length * 4 + i * 32; [q.y, q.x0, q.z0, step].forEach((v, k) => head.writeFloatLE(v, o + k * 4)); [q.n, q.n, at].forEach((v, k) => head.writeUInt32LE(v, o + 16 + k * 4)); at += q.film.length }); fs.writeFileSync(path.join(to, 'water.bin'), Buffer.concat([head, ...sheets.map((q) => q.film)]))
+  fs.writeFileSync(path.join(to, 'stepped.json'), JSON.stringify({ wet: true, stone: stoneName(man), cells: t.head.cells, pairs: pairs.length, rooms, here: here.map((q) => q.k), none })); console.log(`${here.length} of ${pairs.length} looks into water, ${eyes.length} eyes, ${stood}; at ${none.length} places nobody can stand`)
+}
+/** The directions, of the eye's look and of the water's, put behind the places (sight.ts, `rounds`). A room the table names and no such look met keeps all sixteen; so does everything a place shows in whose square nobody can stand. */
+if (how === '--round') {
+  const t = table(), all = places(t), R = t.head.rooms.length, eye = all.map(() => null), wet = all.map(() => null), looks = new Map(); let pairs = 0, due = 0; if (t.head.stone !== stoneName(man)) throw new Error('the table is of another stone')
+  for (const d of [to, ...rest]) { const q = JSON.parse(fs.readFileSync(path.join(d, 'stepped.json'), 'utf8')), raw = fs.readFileSync(path.join(d, 'round.bin')), no = new Set(q.none), into = q.wet ? wet : eye; if (q.stone !== t.head.stone || q.cells !== t.head.cells || q.rooms.join() !== t.head.rooms.join()) throw new Error(`${d}: worked out for another stone`); if (raw.length !== q.here.length * R * 2) throw new Error(`${d}: not whole`); if (q.wet) { pairs += q.here.length; due = q.pairs }
+    q.here.forEach((k, i) => { const l = (into[k] ??= new Uint16Array(R)); for (let r = 0; r < R; r++) l[r] |= no.has(q.wet ? i : k) ? 0xffff : raw.readUInt16LE((i * R + r) * 2); if (!q.wet) looks.set(k, (looks.get(k) ?? 0) + 1) }) }
+  if (looks.size !== all.length || [...looks.values()].some((n) => n !== 1) || pairs !== due || !due) throw new Error(`${looks.size} places of ${all.length}, ${pairs} looks into water of ${due}`)
+  const out = []; let sectors = 0, met = 0; all.forEach((c, k) => { const seen = t.b.readUInt32LE(c.o + 14); for (let r = 0; r < R; r++) if ((seen >>> r) & 1) { const v = eye[k][r] || 0xffff; out.push(v); met++; for (let m = v; m; m &= m - 1) sectors++ }
+    // by way of water: what the pictures of the water met, and what the table has only from the water and they did not
+    const by = t.b.readUInt32LE(c.o + 6) & ~seen, w = wet[k] ?? new Uint16Array(R), l = []; let bits = 0; for (let r = 0; r < R; r++) { const v = !WALLS(t.head.rooms[r]) ? 0xffff : w[r] || ((by >>> r) & 1 ? 0xffff : 0); if (v) { bits |= 1 << r; l.push(v) } } out.push(bits & 0xffff, bits >>> 16, ...l) })
+  const head = Buffer.from(JSON.stringify({ ...t.head, round: true })), len = Buffer.alloc(4); len.writeUInt32LE(head.length); const tail = Buffer.alloc(out.length * 2); out.forEach((v, i) => tail.writeUInt16LE(v, i * 2)); const whole = Buffer.concat([len, head, t.b.subarray(t.at, t.at + all.length * t.size), tail]), gz = zlib.gzipSync(whole, { level: 9 }); fs.writeFileSync(path.join(world, 'sight.bin'), gz)
+  console.log(`a room that shows does so in ${(sectors / met).toFixed(1)} of sixteen directions; sight.bin ${(gz.length / 1e3).toFixed(0)} kB`)
+  // what is left out, on average over four headings, a lens of 94 degrees with one direction more on each side
+  const s = sightOf(whole), heavy = (id) => Object.entries(man.chunks).reduce((n, [k, c]) => (k.replace('+', '') === id && c.patches ? n + c.patches.reduce((m, l) => m + l[0].reduce((p, q) => p + q, 0), 0) / 3 : n), 0), size = new Map(t.head.rooms.map((r) => [r, heavy(r)])), sum = new Map(), mass = (g, own) => [...g].filter((r) => WALLS(r) && r !== own).reduce((n, r) => n + size.get(r), 0) / 1e6
+  for (const c of all) { const x = c.x + 0.5, y = c.y + P.EYE, z = c.z + 0.5, own = P.zoneIn(x, y, z), m = sum.get(own) ?? [0, 0, 0, 0]; sum.set(own, m); m[0]++; m[1] += mass(s.behind(x, y, z, KEEP), own); for (const h of [0, 4, 8, 12]) { let b = 0; for (let i = -3; i <= 3; i++) b |= 1 << ((h + i + 16) & 15); m[2] += mass(s.hidden(x, y, z, KEEP, b, 'eye'), own) / 4; m[3] += mass(s.hidden(x, y, z, KEEP, b, 'water'), own) / 4 } }
+  for (const [r, [n, a, b, w]] of sum) console.log(`  ${String(r).padEnd(10)} million faces left out: all round ${(a / n).toFixed(1)}, by heading ${(b / n).toFixed(1)}, in the water by heading ${(w / n).toFixed(1)}`)
 }
 if (how === '--join') {
   const t = table(), { b, head } = t, all = places(t), was = all.map((c) => b.readUInt32LE(c.o + 14)), walls = head.rooms.reduce((n, r, k) => (WALLS(r) ? n | (1 << k) : n), 0) >>> 0, now = was.map((v) => (process.env.FRESH ? (v & ~walls) >>> 0 : v)), old = sightOf(Buffer.from(b)), met = new Set(); let struck = 0, more = 0
