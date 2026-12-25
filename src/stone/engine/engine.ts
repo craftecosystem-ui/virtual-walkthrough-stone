@@ -1530,6 +1530,26 @@ export class Engine {
     try { while (list.length) { await wait(); if (stop()) break; const m = list.shift()!; (rays.includes(m) ? this.rayRoom : this.darkroom).push(m); await this.gl.compileAsync(new THREE.Mesh(g, m), this.camera) } } catch (e) { console.warn('[stone] a photograph gets its programs ready by itself', e) } finally { list.forEach((m) => m.dispose()); if (!this.studio && !this.shot) this.packUp() }
   }
   private packUp() { this.fell(); for (const r of [this.darkroom, this.rayRoom]) r.splice(0).forEach((m) => m.dispose()) }
+  /** For scripts/look/cut.mjs only: every room in full, to hold the photograph's lighter tree against it. */
+  allOfIt = false
+  /**
+   * The faces of a room that a photograph's rays may meet. Of every patch in the picture the very step that is drawn there, so that a ray that leaves the stone does not meet another one a hair above it; of what lies
+   * outside the picture, and only throws light into it, the coarsest, nowhere more than some centimetres off. Nothing: the room has no steps, or all of it is wanted.
+   */
+  private traced(c: Chunk, cam: THREE.Camera): { faces: ArrayLike<number>[]; key: number } | undefined {
+    const m = this.man.chunks[c.zone], far = m.far; if (!far || this.allOfIt) return undefined
+    const F = this.frustum.setFromProjectionMatrix(this.seenP.multiplyMatrices(cam.projectionMatrix, this.vp2.copy(cam.matrixWorld).invert())), box = new THREE.Box3(), tall = this.rows(cam), faces: ArrayLike<number>[] = [], shown = c.mesh.visible; let key = 7
+    const step = (is: boolean, d: number, was: number, has: (l: number) => boolean) => { let k = 0; for (let l = 0; l < far.length; l++) if (has(l + 1) && (!is || (this.coarse && far[l] * tall < 0.5 * d * (was > l ? 1.1 : 1)))) k = l + 1; key = (Math.imul(key, 31) + k) | 0; return k }
+    if (m.pieces) {
+      const of = new Map<Own, Map<number, ArrayLike<number>>>(); for (const o of c.mesh.children) { const t = o.userData.patches as Patches | undefined; if (t?.own) { let l = of.get(t.own); if (!l) of.set(t.own, (l = new Map())); l.set(t.level!, (o.userData.all as THREE.BufferGeometry[])[0].index!.array) } }
+      for (const o of c.mesh.children) { if ((o as THREE.Mesh).geometry.userData.borrows) continue; const t = o.userData.patches as Patches | undefined, w = t?.own; if (!w) { if (!t) faces.push((o as THREE.Mesh).geometry.index!.array); continue } if (t!.level) continue
+        for (let q = 0; q < t!.n; q++) { box.min.fromArray(t!.box, q * 6); box.max.fromArray(t!.box, q * 6 + 3); const k = step(shown && F.intersectsBox(this.margin.copy(box).expandByScalar(0.05)), box.distanceToPoint(this.lo.setFromMatrixPosition(cam.matrixWorld)), w.pick[q], (l) => w.from[l]![q] !== w.from[l]![q + 1]); const at = w.from[k]!, l = of.get(w)!.get(k)!; if (at[q + 1]! > at[q]!) faces.push((l as Uint32Array).subarray(at[q], at[q + 1])) } }
+      return { faces, key }
+    }
+    for (const o of c.mesh.children) { const g = o as THREE.Mesh, all = g.userData.all as THREE.BufferGeometry[] | undefined; if (g.geometry.userData.borrows /* its corners are its own, not the room's */) continue; if (!all) { faces.push(g.geometry.index!.array); continue } box.copy(g.geometry.boundingBox!).translate(g.position); const d = box.distanceToPoint(this.lo.setFromMatrixPosition(cam.matrixWorld)); faces.push(all[step(shown && F.intersectsBox(box), d, all.indexOf(g.geometry), (l) => !!all[l])]!.index!.array) }
+    return { faces, key }
+  }
+  private margin = new THREE.Box3()
   /** For scripts/look/cut.mjs only: how the tree is grown, and whether each room keeps its own program in a photograph. */
   parting: Way = 'middle'
   roomsOwn = false
@@ -1548,14 +1568,15 @@ export class Engine {
     try {
       const PREPARED = 0.3, prepared = (k: number) => o.onProgress?.(PREPARED * k, false); prepared(0); await new Promise((k) => setTimeout(k, 30))
       const alb = this.man.albedo, sun = this.u.uSunCol.value as THREE.Vector3, gold = this.u.uGoldCol.value as THREE.Vector3, sky = this.u.uSky.value as THREE.Vector3, parts: Traceable[] = []
-      const walls = this.chunks.filter((c) => c.zone === 'terrain' || (c.zone !== 'land' && sees.includes(roomOf(c.zone)))); await Promise.all(walls.map((c) => this.cornered(c))); alive()
+      const walls = this.chunks.filter((c) => c.zone === 'terrain' || (c.zone !== 'land' && (this.allOfIt || sees.includes(roomOf(c.zone))))), keys: number[] = []; await Promise.all(walls.map((c) => this.cornered(c))); alive()
       for (const c of walls) {
         const g = c.source, m = this.man.chunks[c.zone], S0 = g.getAttribute('_surface'), L = g.getAttribute('_light'), T = g.getAttribute('_tint'), kind = numbers(S0, 0), back = numbers(S0, 2), open = numbers(L, 0), day = numbers(L, 1), low = numbers(L, 2), tint = [0, 1, 2].map((k) => numbers(T, k)), from = [...sky.toArray(), ...sun.toArray(), ...gold.toArray()]
-        parts.push({ geometry: g, matrix: new THREE.Matrix4().makeTranslation(m.lo[0], m.lo[1], m.lo[2]).scale(new V(m.ext, m.ext, m.ext)), radiance: (i, out) => { const mt = Math.round(kind(i)), a = alb[mt] ?? alb[0], op = open(i) ** 2, bs = (back(i) / 255) ** 2, d = day(i) ** 2 * 0.5, e = low(i) ** 2 * 0.5; for (let k = 0; k < 3; k++) out[k] = a[k] * (op * from[k] + tint[k](i) ** 2 * (bs * from[k] + d * from[k + 3] + e * from[k + 6])); out[3] = mt } })
+        const some = this.traced(c, cam); keys.push(some?.key ?? 0)
+        parts.push({ geometry: g, faces: some?.faces, matrix: new THREE.Matrix4().makeTranslation(m.lo[0], m.lo[1], m.lo[2]).scale(new V(m.ext, m.ext, m.ext)), radiance: (i, out) => { const mt = Math.round(kind(i)), a = alb[mt] ?? alb[0], op = open(i) ** 2, bs = (back(i) / 255) ** 2, d = day(i) ** 2 * 0.5, e = low(i) ** 2 * 0.5; for (let k = 0; k < 3; k++) out[k] = a[k] * (op * from[k] + tint[k](i) ** 2 * (bs * from[k] + d * from[k + 3] + e * from[k + 6])); out[3] = mt } })
       }
       for (const q of this.placed.values()) if (q.far && sees.includes(q.slot.zone) && Math.hypot(q.slot.x - cam.position.x, q.slot.z - cam.position.z) < 45) { const pr = q.uniforms.uProbe.value as THREE.Vector4[], e = pr.reduce((a, p) => a + p.x / 6, 0); q.far.updateMatrixWorld(true); q.far.traverse((n) => { const x = n as THREE.Mesh; if (x.isMesh) parts.push({ geometry: x.geometry, matrix: x.matrixWorld, radiance: (_, out) => { for (let k = 0; k < 3; k++) out[k] = 0.35 * (e * sky.getComponent(k)); out[3] = 13 } }) }) }
       let mark = performance.now(); this.piece.what = 'gathering the walls'; const lap = (n: string, ms?: number) => { if (ms === undefined) this.piece.what = `after ${n}`; this.laps[n] = Math.round(ms ?? performance.now() - mark); if (ms === undefined) mark = performance.now() }
-      prepared(0.05); const key = JSON.stringify([this.parting, sun.toArray(), gold.toArray(), sky.toArray(), parts.map((p) => [p.geometry.uuid, p.matrix.elements])]); if (this.forest && this.forest.key !== key) this.fell()
+      prepared(0.05); const key = JSON.stringify([this.parting, keys, sun.toArray(), gold.toArray(), sky.toArray(), parts.map((p) => [p.geometry.uuid, p.matrix.elements])]); if (this.forest && this.forest.key !== key) this.fell()
       if (this.forest) { tree = this.forest.tree; clearTimeout(this.forest.bin) } else { tree = await buildTree(parts, alb, o.signal, lap, this.parting, (k) => prepared(0.05 + 0.65 * k)); this.forest = { key, tree, bin: 0 } } alive(); prepared(0.7); const planted = !tree.textures.some((t) => (t.image as { data: unknown }).data); this.laps.megabytes = Math.round(tree.bytes / 1e6); this.laps.triangles = tree.triangles
       this.fit(1); const rt = this.post.scene, w = rt.width, h = rt.height, ctx = this.gl.getContext() as WebGL2RenderingContext, time = this.u.uTime.value as number
       avg = new Average(this.gl, w, h); rays = new Rays(w, h, { ...this.u, ...tree.uniforms }); const R = rays

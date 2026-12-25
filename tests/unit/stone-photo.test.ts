@@ -35,3 +35,10 @@ test('the pieces of a photograph stay few and short, on a quick card and a slow 
     const late = rounds.slice(4), n = late.reduce((a, r) => a + r.n, 0) / late.length; assert.ok(n < 12 + look / 15, `${what}, ${look}: ${n} pieces a round`)
   }
 })
+
+test('of a wall of which only some faces are wanted, only their corners come along', async () => {
+  const g = new THREE.SphereGeometry(1, 12, 8), I = g.index!.array, some = [I.slice(30, 60), I.slice(0, 9)], P = g.getAttribute('position'), radiance = (i: number, out: number[]) => { out[0] = i; out[1] = out[2] = 0; out[3] = 1 }
+  const w = await gather([{ geometry: g, matrix: new THREE.Matrix4(), radiance }, { geometry: g, faces: some, matrix: new THREE.Matrix4(), radiance }]), want = [...I, ...some[0]!, ...some[1]!]
+  assert.equal(w.idx.length, want.length); assert.equal(w.pos.length / 3, P.count + new Set([...some[0]!, ...some[1]!]).size)
+  want.forEach((c, k) => { assert.equal(w.rad[w.idx[k]! * 4], c); assert.equal(w.pos[w.idx[k]! * 3 + 1], P.getY(c)) })
+})

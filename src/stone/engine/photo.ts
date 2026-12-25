@@ -32,7 +32,7 @@ if(ev){if(q.x<35.5)c+=A*uGoldCol*shadowOf(uMapG,uShG,q,n,SUN_G)*max(dot(n,SUN_G)
 o=vec4(min(c,vec3(24.)),1.);}
 `
 
-export interface Traceable { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; /** light leaving each vertex, and its stone */ radiance: (i: number, out: number[]) => void }
+export interface Traceable { geometry: THREE.BufferGeometry; /** only these faces of it, in stretches of its corners' numbers; without: all */ faces?: ArrayLike<number>[]; matrix: THREE.Matrix4; /** light leaving each vertex, and its stone */ radiance: (i: number, out: number[]) => void }
 
 /** One number of every corner, read straight from the list it lies in, as getX and its like give it: the walls have millions. */
 export function numbers(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, k: number): (i: number) => number {
@@ -57,12 +57,18 @@ async function grown(walls: Walls, way: Way, said: (k: number) => void, signal?:
 }
 /** Every wall in one list, a little at a time so that the page stays alive. */
 export async function gather(parts: Traceable[], signal?: AbortSignal, said: (k: number) => void = () => {}): Promise<Walls> {
-  let nv = 0, ni = 0; for (const p of parts) { nv += p.geometry.getAttribute('position').count; ni += p.geometry.index?.count ?? p.geometry.getAttribute('position').count }
-  const pos = new Float32Array(nv * 3), rad = new Float32Array(nv * 4), idx = new Uint32Array(ni), out = [0, 0, 0, 0]; let a = 0, b = 0, t = performance.now()
-  const rest = async () => { await new Promise((r) => setTimeout(r, 0)); if (signal?.aborted) throw new Error('cancelled'); said((a + b) / (nv + ni)); t = performance.now() }
+  let t = performance.now(), nv = 0, ni = 0; const rest = async () => { await new Promise((r) => setTimeout(r, 0)); if (signal?.aborted) throw new Error('cancelled'); if (pos) said((a + b) / (nv + ni)); t = performance.now() }
+  let pos: Float32Array<ArrayBuffer> | undefined, a = 0, b = 0
+  // of a wall of which only some faces are wanted, only their corners come along: `to`, the new number of each, counted from one
+  const few = new Map<Traceable, { to: Uint32Array; used: Uint32Array }>()
+  for (const p of parts) { const n = p.geometry.getAttribute('position').count; if (!p.faces) { nv += n; ni += p.geometry.index?.count ?? n; continue }
+    const to = new Uint32Array(n), used = new Uint32Array(n); let k = 0; for (const f of p.faces) { for (let i = 0; i < f.length; i++) { const c = f[i]!; if (!to[c]) { used[k] = c; to[c] = ++k } } ni += f.length; if (performance.now() - t > 30) await rest() }
+    few.set(p, { to, used: used.slice(0, k) }); nv += k }
+  pos = new Float32Array(nv * 3); const rad = new Float32Array(nv * 4), idx = new Uint32Array(ni), out = [0, 0, 0, 0]
   for (const p of parts) {
-    const P = p.geometry.getAttribute('position'), I = p.geometry.index, X = numbers(P, 0), Y = numbers(P, 1), Z = numbers(P, 2), e = p.matrix.elements, J = I ? numbers(I, 0) : null, of = p.radiance
-    for (let i = 0, n = P.count; i < n; i++) { if (!(i & 4095) && performance.now() - t > 30) await rest(); const x = X(i), y = Y(i), z = Z(i), k = (a + i) * 3, r = (a + i) * 4; for (let c = 0; c < 3; c++) pos[k + c] = e[c]! * x + e[c + 4]! * y + e[c + 8]! * z + e[c + 12]!; of(i, out); rad[r] = out[0]!; rad[r + 1] = out[1]!; rad[r + 2] = out[2]!; rad[r + 3] = out[3]! }
+    const P = p.geometry.getAttribute('position'), I = p.geometry.index, X = numbers(P, 0), Y = numbers(P, 1), Z = numbers(P, 2), e = p.matrix.elements, own = few.get(p), J = I ? numbers(I, 0) : null, of = p.radiance
+    for (let j = 0, n = own ? own.used.length : P.count; j < n; j++) { const i = own ? own.used[j]! : j; if (!(j & 4095) && performance.now() - t > 30) await rest(); const x = X(i), y = Y(i), z = Z(i), k = (a + j) * 3, r = (a + j) * 4; for (let c = 0; c < 3; c++) pos[k + c] = e[c]! * x + e[c + 4]! * y + e[c + 8]! * z + e[c + 12]!; of(i, out); rad[r] = out[0]!; rad[r + 1] = out[1]!; rad[r + 2] = out[2]!; rad[r + 3] = out[3]! }
+    if (own) { for (const f of p.faces!) { for (let i = 0; i < f.length; i++) idx[b++] = own.to[f[i]!]! - 1 + a; if (performance.now() - t > 30) await rest() } a += own.used.length; continue }
     for (let i = 0, n = I ? I.count : P.count; i < n; i++) { if (!(i & 65535) && performance.now() - t > 30) await rest(); idx[b + i] = (J ? J(i) : i) + a }
     a += P.count; b += I?.count ?? P.count
   }
