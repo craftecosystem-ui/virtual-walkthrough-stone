@@ -23,3 +23,7 @@ test('the moat wets nothing above the height up to which it is asked', () => {
   const [top] = num(/if\(w\.y<([\d.]+)\)\{vec2 c=abs\(vec2\(w\.x/) as [number]
   for (const y of [top, top + 0.01, 1, 40]) { assert.equal(step(0.1, -0.15, y), 0); assert.ok(Math.abs(y) > 0.12) }
 })
+
+test('no foot has polished the Nave beyond the strip that is asked', () => {
+  const [far] = num(/way=mid>([\d.]+)\?0\./) as [number]; for (let grain = 0; grain <= 1; grain += 0.1) assert.equal(step(2.6, 1, far + 0.6 * grain - 0.3), 0)
+})
