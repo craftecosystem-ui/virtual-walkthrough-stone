@@ -89,7 +89,7 @@ What stands in the mountain. A curator edits a draft; visitors get the last publ
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/stone/content[?exhibition=&preview=1]` | public: `{ release, source, publishedAt, pieces, film, opening, texts }`, without held or hidden works; cached for 15 s at the edge. `preview=1` gives a signed-in curator the draft |
+| GET | `/api/stone/content[?exhibition=&preview=1]` | public: `{ release, source, publishedAt, pieces, film, opening, texts }`, without held or hidden works; cached for 15 s at the edge. `preview=1` gives a signed-in curator the draft; `preview=<token>`, signed by Sutradhar, its drafts. With `SUTRADHAR_VALUES=1` the answer also has `values`, what curators have set there ([BACKEND.md](BACKEND.md#sutradhar-the-common-office)) |
 | GET | `/api/admin/stone` | curator; the draft with its stamps, `digest`, `problems`, works that are new in this build, and the releases |
 | PUT | `/api/admin/stone/pieces/:id` | curator; a whole piece → `{ piece, updatedAt, updatedBy }`. `X-Expected-Updated-At` as for content. Sizes are measured from the file, never taken from the browser. Lifting a hold needs an **admin** (403 otherwise) |
 | POST | `/api/admin/stone/inspect` | curator; `{ model }` → the size, triangles and weight of an uploaded GLB |
@@ -313,7 +313,7 @@ No personal data is stored for anonymous visitors (random session id only).
 
 ```mermaid
 %%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","secondaryColor":"#FAEECD","secondaryTextColor":"#1E1B2E","secondaryBorderColor":"#CD9200","tertiaryColor":"#F3F1FA","tertiaryTextColor":"#1E1B2E","tertiaryBorderColor":"#A7A3BC","mainBkg":"#F2E9FE","nodeBorder":"#9148D2","nodeTextColor":"#1E1B2E","lineColor":"#AA69E9","textColor":"#857F9E","edgeLabelBackground":"#F9F5FF","clusterBkg":"#F9F5FF","clusterBorder":"#D6B6FB","titleColor":"#762CB1","noteBkgColor":"#FAEECD","noteTextColor":"#1E1B2E","noteBorderColor":"#CD9200","actorBkg":"#F2E9FE","actorBorder":"#9148D2","actorTextColor":"#1E1B2E","actorLineColor":"#AA69E9","signalColor":"#AA69E9","signalTextColor":"#857F9E","labelBoxBkgColor":"#F2E9FE","labelBoxBorderColor":"#9148D2","labelTextColor":"#1E1B2E","loopTextColor":"#857F9E","activationBkgColor":"#E7D5FE","activationBorderColor":"#9148D2","sequenceNumberColor":"#FFFFFF","transitionColor":"#AA69E9","transitionLabelColor":"#857F9E","stateLabelColor":"#1E1B2E","stateBkg":"#F2E9FE","compositeBackground":"#F9F5FF","compositeTitleBackground":"#F2E9FE","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F9F5FF","relationColor":"#AA69E9","relationLabelBackground":"#F9F5FF","relationLabelColor":"#1E1B2E"}}}%%
-flowchart LR
+flowchart TB
   T["Tracker<br/>random session id"] -->|batch with batchId| E["POST<br/>/api/analytics/events"]
   E --> Q{"sessionId + batchId<br/>seen before?"}
   Q -->|yes| D["202, duplicate<br/>nothing stored"]

@@ -5,6 +5,9 @@
 
 # <img src="readme-kit/assets/icons/badge-check.svg" width="32" align="top" alt="">&nbsp; An honest audit, and what was done about it
 
+> Kept as it was written. The building, its light, the languages and the way rooms are loaded have been replaced since: what holds today is in [MUSEUM.md](MUSEUM.md), and what is still
+> missing in [CONTENT_STILL_NEEDED.md](CONTENT_STILL_NEEDED.md).
+
 Written on 23 December 2026, looking at the live museum and at the two older ones. Each finding says what was wrong, and whether it is mended, partly mended or still open. The feature-by-feature comparison is in [FEATURES.md](FEATURES.md).
 
 ## What was wrong

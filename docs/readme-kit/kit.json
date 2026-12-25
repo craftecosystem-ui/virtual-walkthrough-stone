@@ -34,7 +34,7 @@
         "icon": "sparkles",
         "tag": "Light",
         "title": "The sun of your own hour",
-        "body": "Traced light for day, evening and night, rain, a lamp to carry, and a path-traced photograph."
+        "body": "Traced light for day, evening and night, a large moon, rain and storm, and a path-traced photograph."
       },
       {
         "icon": "wrench",
@@ -52,7 +52,7 @@
         "icon": "notebook-pen",
         "tag": "Curate",
         "title": "A studio for curators",
-        "body": "Move works, write labels, see the draft in the museum, publish it as a release, or go back to an old one."
+        "body": "Move works, write labels, publish a release or go back to an old one. Sutradhar serves all the museums."
       }
     ]
   },
@@ -87,7 +87,7 @@
     ]
   },
   "pipeline:film": {
-    "label": "The guided film, from day to night: the Cleft and the court, the Workshop and the Bazaar, the Nave in evening sun, the Hall of Pillars, the reliefs and the colossus, and the Descent",
+    "label": "The guided film, by day, evening and night: the Cleft and the court, the Workshop and the Bazaar, the Nave in evening sun, the Hall of Pillars at night, the reliefs and the colossus, and the Descent by day",
     "hop": 1.2,
     "stages": [
       {
@@ -108,7 +108,7 @@
       {
         "icon": "building-2",
         "title": "Pillars",
-        "sub": "North, into the dark hall"
+        "sub": "The great hall, into night"
       },
       {
         "icon": "landmark",
@@ -118,7 +118,7 @@
       {
         "icon": "cloud",
         "title": "Water",
-        "sub": "The stepwell, at night"
+        "sub": "The stepwell, by day again"
       }
     ]
   },
@@ -153,17 +153,12 @@
     ]
   },
   "timeline": {
-    "label": "The museum so far, all on 23 December: the first rooms, a body that runs and swims, the museum online, the Bazaar's payments built, three new rooms and downloads finished before entry; the workshop's answers next",
+    "label": "The museum so far. 23 December: the first rooms, the museum online, the Bazaar's payments built. 24 December: twenty-two languages of India. 25 December: storm and moon, then the new building online with Sutradhar. Next: the workshop's answers",
     "items": [
       {
         "date": "23 Dec",
         "title": "First rooms",
         "sub": "A palace from one plan"
-      },
-      {
-        "date": "23 Dec",
-        "title": "A body",
-        "sub": "Run, climb, swim, dive"
       },
       {
         "date": "23 Dec",
@@ -176,14 +171,19 @@
         "sub": "Payment built, still off"
       },
       {
-        "date": "23 Dec",
-        "title": "Third cutting",
-        "sub": "Reliefs, colossus, stars"
+        "date": "24 Dec",
+        "title": "Languages",
+        "sub": "Twenty-two of India"
       },
       {
-        "date": "23 Dec",
-        "title": "Steady picture",
-        "sub": "Every frame whole",
+        "date": "25 Dec",
+        "title": "Storm and moon",
+        "sub": "Thunder, crickets, night"
+      },
+      {
+        "date": "25 Dec",
+        "title": "New building",
+        "sub": "Online, with Sutradhar",
         "now": true
       },
       {

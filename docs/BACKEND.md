@@ -20,6 +20,7 @@ clay pavilion's; the museum's releases, the Bazaar, payments and the storage gua
 | [The museum's content, drafts and releases](#the-museums-content-drafts-and-releases) | drafts, publishing, holds, going back, stale saves |
 | [The Bazaar's server](#the-bazaars-server) | listings, enquiries, bills |
 | [Exhibitions, makers and analytics](#exhibitions-makers-and-analytics) | several exhibitions, makers, heat maps, retention |
+| [Sutradhar, the common office](#sutradhar-the-common-office) | what curators set for every museum in one place |
 | [Three museums, one database](#three-museums-one-database) | what is shared and what keeps them apart |
 | [Deploy](#deploy) | GitHub Actions, the CDN, Vercel, settings |
 | [Security](#security) | the controls in one table |
@@ -52,7 +53,7 @@ npm run db:migrate -- --schema-only    # migrations only, as CI runs it
 
 ```mermaid
 %%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","secondaryColor":"#FAEECD","secondaryTextColor":"#1E1B2E","secondaryBorderColor":"#CD9200","tertiaryColor":"#F3F1FA","tertiaryTextColor":"#1E1B2E","tertiaryBorderColor":"#A7A3BC","mainBkg":"#F2E9FE","nodeBorder":"#9148D2","nodeTextColor":"#1E1B2E","lineColor":"#AA69E9","textColor":"#857F9E","edgeLabelBackground":"#F9F5FF","clusterBkg":"#F9F5FF","clusterBorder":"#D6B6FB","titleColor":"#762CB1","noteBkgColor":"#FAEECD","noteTextColor":"#1E1B2E","noteBorderColor":"#CD9200","actorBkg":"#F2E9FE","actorBorder":"#9148D2","actorTextColor":"#1E1B2E","actorLineColor":"#AA69E9","signalColor":"#AA69E9","signalTextColor":"#857F9E","labelBoxBkgColor":"#F2E9FE","labelBoxBorderColor":"#9148D2","labelTextColor":"#1E1B2E","loopTextColor":"#857F9E","activationBkgColor":"#E7D5FE","activationBorderColor":"#9148D2","sequenceNumberColor":"#FFFFFF","transitionColor":"#AA69E9","transitionLabelColor":"#857F9E","stateLabelColor":"#1E1B2E","stateBkg":"#F2E9FE","compositeBackground":"#F9F5FF","compositeTitleBackground":"#F2E9FE","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F9F5FF","relationColor":"#AA69E9","relationLabelBackground":"#F9F5FF","relationLabelColor":"#1E1B2E"}}}%%
-flowchart LR
+flowchart TB
   R["Request<br/>app/api/**/route.ts"] --> W["route() wrapper<br/>src/server/http.ts"]
   W --> O{"Same origin<br/>on a write?"}
   O -->|no| X["403"]
@@ -82,6 +83,7 @@ flowchart LR
 | `src/server/auth.ts` | scrypt passwords, sessions, roles, the access list |
 | `src/server/contentStore.ts` | content rows, revisions, conflicts, seeding |
 | `src/server/stone.ts` | the museum's draft, releases and going back |
+| `src/server/sutradhar.ts`, `src/stone/sutradhar`, `src/museum/sutradhar` | what is read from Sutradhar's tables, and the list of what may be set |
 | `src/server/payments.ts`, `src/server/handlers/orders.ts` | the payment companies, and bills |
 | `src/server/audit.ts` | the activity log |
 | `src/server/handlers/` | one file for each area of the API |
@@ -93,12 +95,12 @@ flowchart LR
 erDiagram
   EXHIBITIONS ||--o{ CONTENT_ITEMS : holds
   CONTENT_ITEMS ||--o{ CONTENT_REVISIONS : "keeps history"
-  USERS ||--o{ SESSIONS : "signs in"
-  USERS ||--o{ FAVORITES : keeps
-  USERS ||--o{ COMMENTS : writes
   MARKET_LISTINGS ||--o{ MARKET_REVISIONS : "keeps history"
   MARKET_ENQUIRIES |o--o{ MARKET_ORDERS : "billed as"
   MARKET_ORDERS ||--o{ MARKET_ATTEMPTS : "paid by"
+  USERS ||--o{ SESSIONS : "signs in"
+  USERS ||--o{ FAVORITES : keeps
+  USERS ||--o{ COMMENTS : writes
   CONTENT_ITEMS {
     text exhibition_id
     text collection
@@ -281,6 +283,26 @@ No company is offered until its keys are set: [PAYMENTS.md](PAYMENTS.md).
 | Retention | counts older than the setting (180 days by default) are deleted at most once a day; also `POST /api/admin/analytics/cleanup`, or with `CRON_SECRET` from a scheduled job |
 | Faults | the museum page reports a lost graphics context, a failed load and a broken panel to `POST /api/errors`; `NEXT_PUBLIC_SENTRY_DSN` also sends them to Sentry |
 
+## Sutradhar, the common office
+
+Sutradhar is a program of its own, for the curators of all the museums, at `sutradhar-museums.vercel.app`. Each museum forwards `/sutradhar` to it, so staff
+reach it from the site they work on: from the studio's header and from the account's menu. The studio (`/admin`) stays as it is.
+
+| Part | How |
+|---|---|
+| What can be set | light, sky and weather, walking, picture quality, sound, rooms, walks and film, the Bazaar, the pages, and the words of each language; for the museum, an exhibition, a room or a work where that makes sense. The one list is `src/stone/sutradhar/settings.ts` |
+| Order | what a visitor has chosen on the device goes before what a curator has set, and that before what the code has |
+| With nothing set | nothing is asked and nothing is different |
+| Drafts | `?preview=<token>` shows them to whoever holds a link that Sutradhar has signed; it holds for an hour at most |
+| Its window | `?review` lets Sutradhar show the museum beside its forms. Only `/gallery` may be framed, and only by the address named when the site is built |
+
+| Variable | Effect |
+|---|---|
+| `SUTRADHAR_URL` | read when the site is built: forwards `/sutradhar` and shows the links to staff |
+| `NEXT_PUBLIC_SUTRADHAR_ORIGIN` | read when the site is built: the address that may frame `/gallery` |
+| `SUTRADHAR_VALUES=1` | reads what has been set, from `sd_values` in the shared database |
+| `SUTRADHAR_PREVIEW_SECRET` | checks the signature of the links to drafts; the same as in Sutradhar |
+
 ## Three museums, one database
 
 This app, [`virtual-walkthrough`](https://github.com/craftecosystem-ui/virtual-walkthrough) (hand block printing) and
@@ -312,6 +334,7 @@ sequenceDiagram
   participant D as Shared Postgres
   participant V as Vercel
   G->>G: Types, lint, tests, build, Postgres
+  G->>G: The museum opens and draws, three levels
   G->>C: This release's sculptures, if new
   G->>D: Migrations, schema only
   G->>V: Deploy hook, build main
@@ -385,7 +408,7 @@ If the build stops with *the sculptures of release … are not on the CDN*, the 
 | Database | the server's certificate is checked against the Supabase root the app carries; row-level security on with no policies, so the public key reads nothing |
 | Storage | a remote database or bucket opens only when it is named on purpose |
 | Payments | sums from the stored bill; signed notices; the company is asked before anything is marked as paid |
-| Pages | HSTS, `nosniff`, no framing by other sites; the studio cannot be framed at all |
+| Pages | HSTS, `nosniff`, no framing by other sites, except `/gallery` by Sutradhar when its address is named; the studio cannot be framed at all |
 | Visit counts | a random id for the tab; no IP, user agent or account; `Do Not Track` and Global Privacy Control are honoured |
 | Personal data | `/privacy` says in plain words what is kept |
 

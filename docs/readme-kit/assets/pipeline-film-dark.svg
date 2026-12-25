@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="262" viewBox="0 0 1200 262" role="img" aria-label="The guided film, from day to night: the Cleft and the court, the Workshop and the Bazaar, the Nave in evening sun, the Hall of Pillars, the reliefs and the colossus, and the Descent">
-<title>The guided film, from day to night: the Cleft and the court, the Workshop and the Bazaar, the Nave in evening sun, the Hall of Pillars, the reliefs and the colossus, and the Descent</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="262" viewBox="0 0 1200 262" role="img" aria-label="The guided film, by day, evening and night: the Cleft and the court, the Workshop and the Bazaar, the Nave in evening sun, the Hall of Pillars at night, the reliefs and the colossus, and the Descent by day">
+<title>The guided film, by day, evening and night: the Cleft and the court, the Workshop and the Bazaar, the Nave in evening sun, the Hall of Pillars at night, the reliefs and the colossus, and the Descent by day</title>
 <defs>
 <style>.d{font-family:'Plus Jakarta Sans','Inter',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}.s{font-family:'Inter',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}.m{font-family:'JetBrains Mono',ui-monospace,'SFMono-Regular',Menlo,Consolas,'Liberation Mono',monospace}.rise{animation:rise .9s cubic-bezier(.2,.7,.2,1) both}@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}.flow{stroke-dasharray:3 13;animation:flow 1.6s linear infinite}@keyframes flow{to{stroke-dashoffset:-32}}.prog{stroke-dasharray:980;stroke-dashoffset:0;animation:prog 8.4s linear infinite}@keyframes prog{0%{stroke-dashoffset:980}71.42999999999999%{stroke-dashoffset:0}95.24%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}.ring{opacity:0;animation:ring 8.4s ease-out infinite;transform-box:fill-box;transform-origin:center}@keyframes ring{0%{opacity:.85;transform:scale(1)}14.290000000000001%{opacity:0;transform:scale(1.55)}100%{opacity:0}}.r0{animation-delay:0.1s}.r1{animation-delay:0.2s}.r2{animation-delay:0.3s}.r3{animation-delay:0.5s}.r4{animation-delay:0.6s}.r5{animation-delay:0.7s}@media (prefers-reduced-motion:reduce){*{animation:none!important}.smil{display:none}.sweep{fill:url(#still)}}</style>
 <linearGradient id="pg" gradientUnits="userSpaceOnUse" x1="110" y1="0" x2="1090" y2="0"><stop offset="0" stop-color="#C090F5"/><stop offset="1" stop-color="#E0AF43"/></linearGradient>
@@ -47,7 +47,7 @@
 <circle cx="725" cy="65" r="11" fill="#C090F5" stroke="#1A1725" stroke-width="2"/>
 <text x="725" y="69" class="s" fill="#1A1725" font-size="11" font-weight="700" text-anchor="middle">4</text>
 <text x="698" y="158" class="d" fill="#F2F0F9" font-size="17" font-weight="700" text-anchor="middle">Pillars</text>
-<text x="698" y="182" class="s" fill="#9E98B2" font-size="13" text-anchor="middle">North, into the dark hall</text>
+<text x="698" y="182" class="s" fill="#9E98B2" font-size="13" text-anchor="middle">The great hall, into night</text>
 </g>
 <g class="rise r4">
 <circle class="ring" style="animation-delay:4.8s" cx="894" cy="92" r="36" fill="none" stroke="#C090F5" stroke-width="2"/>
@@ -67,6 +67,6 @@
 <circle cx="1117" cy="65" r="11" fill="#C090F5" stroke="#1A1725" stroke-width="2"/>
 <text x="1117" y="69" class="s" fill="#1A1725" font-size="11" font-weight="700" text-anchor="middle">6</text>
 <text x="1090" y="158" class="d" fill="#F2F0F9" font-size="17" font-weight="700" text-anchor="middle">Water</text>
-<text x="1090" y="182" class="s" fill="#9E98B2" font-size="13" text-anchor="middle">The stepwell, at night</text>
+<text x="1090" y="182" class="s" fill="#9E98B2" font-size="13" text-anchor="middle">The stepwell, by day again</text>
 </g>
 </svg>

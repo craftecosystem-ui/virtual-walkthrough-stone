@@ -1,5 +1,8 @@
 # The new plan
 
+> Written on 23 December 2026 and kept as it was. The plan has been built and has been online since 25 December 2026. What stands today is in `src/stone/world/plan.ts` and
+> [MUSEUM.md](MUSEUM.md#the-building); where it differs from this proposal is in [PLAN.md](PLAN.md). *Today* below means the museum before.
+
 Approved by the owner on 23 December 2026 and being built in stages. Until a stage is live, the museum still runs on `src/stone/world/plan.ts`; the numbers of the proposal are in
 `scripts/architecture/design.mjs`, are tested by `check.mjs` (and stage by stage by `stages.mjs`) and drawn by `draw.mjs`, and every figure below comes from one of the two or is marked as an estimate.
 
