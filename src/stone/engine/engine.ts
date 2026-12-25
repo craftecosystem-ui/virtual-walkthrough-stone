@@ -46,7 +46,7 @@ import { Cloth } from './cloth'
 import { Marks } from './marks'
 import { Signs } from './signs'
 import { Panels } from './panels'
-import { Rain, rainUniforms } from './rain'
+import { LEAD, Rain, rainUniforms } from './rain'
 import { Storm } from './storm'
 import { Drenched } from './drenched'
 import type { Live, LiveKit, LiveMaker } from './live'
@@ -725,10 +725,10 @@ export class Engine {
   /** The room a piece of stone belongs to; none for what stands on its own, like the stands of the works. */
   private roomFor(m: THREE.Object3D): P.ZoneId | undefined { let o = m; while (o.parent && o.parent !== this.scene) o = o.parent; for (const c of this.chunks) if (c.mesh === o) return roomOf(c.zone); for (const l of this.lits.values()) if (l.group === o) return l.id as P.ZoneId; return undefined }
   /** Everything rain and storm draw with is drawn with once, before the doors open: a chip finishes a program only then, and no visitor should have to wait for it in the middle of a walk. */
-  /** `after`: the doors are open, and nobody asked for rain: its programs come one by one, with a rest between, and at once as soon as somebody does. */
+  /** `after`: the doors are open, and nobody asked for rain: its programs come one by one, with a rest between, only the falling drops' own at once; as soon as somebody does, the rest follow without a rest, the stone's after the first drop has fallen. */
   private wetted(after = false) {
-    let rest = 3000; const pause = async () => { for (const t = performance.now(); !this.dead && !get().rain && (performance.now() - t < rest || !!this.shot || !!this.flight || this.busy > 0); ) await new Promise((r) => setTimeout(r, 50)); rest = 400; return !this.dead }
-    return this.drenched.prime([...this.rain!.parts, ...this.storm!.parts], () => { const a = this.rain!.shown(new V(0, 50, 40)), b = this.storm!.shown(); return () => { a(); b() } }, after ? pause : undefined)
+    let rest = 3000; const pause = async (what: 0 | 1 | 2) => { if (!what) return !this.dead; for (const t = performance.now(); !this.dead && (get().rain ? what === 2 && !(this.u.uRain.value as number) && performance.now() - t < 3000 : performance.now() - t < rest || !!this.shot || !!this.flight || this.busy > 0); ) await new Promise((r) => setTimeout(r, 50)); rest = 400; return !this.dead }
+    return this.drenched.prime([...this.rain!.parts, ...this.storm!.parts], () => { const a = this.rain!.shown(new V(0, 50, 40)), b = this.storm!.shown(); return () => { a(); b() } }, after ? pause : undefined, LEAD)
   }
   storm: Storm | null = null
   private struck = false
@@ -1214,7 +1214,7 @@ export class Engine {
     ;(this.u.uSky.value as THREE.Vector3).multiply(FLASH.set(1 - 0.08 * s.x, 1, 1 + 0.12 * s.x)); (this.u.uSunCol.value as THREE.Vector3).multiplyScalar(1 - 0.6 * s.x * (1 - (this.u.uW.value as THREE.Vector3).z)); (this.u.uGoldCol.value as THREE.Vector3).multiplyScalar(1 - 0.6 * s.x); this.u.uHaze.value = (this.u.uHaze.value as number) * (1 + 1.3 * s.x + 0.7 * s.w)
   }
   private flash(dt: number, still: boolean) {
-    this.storm!.dim = 2.3 / this.expoAt('court'); const w = this.u.uW.value as THREE.Vector3, low = w.y > 0.5, [x, , z] = low ? P.SUN_GOLD : P.SUN_DAY, f = this.storm!.update(dt, this.rain!.storm, still, Math.atan2(x, -z), this.stale > 0 || this.cubeJobs.length > 0), s = this.u.uStorm.value as THREE.Vector4; if (!f && !this.struck) return
+    this.storm!.dim = 2.3 / this.expoAt('court'); const w = this.u.uW.value as THREE.Vector3, low = w.y > 0.5, [x, , z] = low ? P.SUN_GOLD : P.SUN_DAY, f = this.storm!.update(dt, this.rain!.storm, still, Math.atan2(x, -z), this.stale > 0 || this.cubeJobs.length > 0 || !this.drenched.full), s = this.u.uStorm.value as THREE.Vector4; if (!f && !this.struck) return
     this.applyHour(this.to, this.mix); this.struck = !!f; s.z = 0; this.u.uFlare.value = 0; if (!f) return
     // as bright beside the hour's own light as the eye is used to: by night a fraction of what it takes by day, so that no picture goes white
     const k = (1 - 0.5 * w.z) / this.expoAt('court'), sun = (low ? this.u.uGoldCol : this.u.uSunCol).value as THREE.Vector3, sky = this.u.uSky.value as THREE.Vector3; const calm = sun.y; sun.add(FLASH.set(0.80, 0.90, 1.08).multiplyScalar(5.6 * f.straight * k)); this.u.uFlare.value = 1 - calm / Math.max(sun.y, 1e-9); sky.add(FLASH.set(0.60, 0.72, 0.96).multiplyScalar(f.sky * k)); s.z = 3.2 * f.sky * k

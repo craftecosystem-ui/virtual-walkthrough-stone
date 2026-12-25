@@ -50,6 +50,9 @@ float veil(){vec4 a=uShR*vec4(vW,1.);float air=0.;for(int i=0;i<4;i++){vec2 q=ve
 float st=n2(vec2(x*.7+own*13.,y*.06))*.6+n2(vec2(x*2.1+own*7.,y*.10))*.4,g=n2(vec2(x*.16+own*3.,v.y*.07+uTime*.35));return air*fract(vK)*.075*mix(1.,.5,uW.z)*(.35+.65*smoothstep(.1,.9,st))*smoothstep(.2,.8,g)*smoothstep(1.,.25,abs(v.x))*smoothstep(-7.,-2.,v.y)*smoothstep(25.,5.,v.y+9.*n2(vec2(x*.23+own*5.,1.)));}`
 const EAVE = /* glsl */ `float eave(){float own=floor(vK),x=v.y*2.1+uTime*(3.6+.02*own)+own*.37,f=fract(x);return fract(vK)*.42*(1.-v.x*v.x)*smoothstep(0.,.10,f)*smoothstep(.55+.3*fract(own*.37),.12,f)*step(.25,fract(sin(floor(x)*12.9+own*4.1)*437.5));}`
 
+/** How many of its parts the first drop needs. */
+export const LEAD = 2
+
 export class Rain {
   private eye = { value: new THREE.Vector3() }
   /** How much still runs off the eaves: it goes on for a while after the last drop has fallen, thinner and thinner. */
@@ -71,7 +74,8 @@ export class Rain {
     this.veils = put({ low: 7, medium: 11, high: 16 }[tier], VEIL_VS, 'veil()', VEIL); put(Math.round(n * 2.4), MID_VS, `vK*.20${streak}`); put(n, EAVE_VS, 'eave()', EAVE)
     put(Math.round(n * 1.6), NEAR_VS, `vK*.24${streak}`); put(n, SPLASH_VS, 'vK*smoothstep(1.,.3,length(v))')
   }
-  get parts() { return this.group.children as THREE.Mesh[] }
+  /** The falling drops first, near and further off: rain begins with these two (LEAD). */
+  get parts() { const c = this.group.children as THREE.Mesh[]; return [3, 1, 4, 2, 0].map((i) => c[i]!) }
   /** Full storm about a place, for one drawing nobody sees; what it gives back undoes it. */
   shown(eye: THREE.Vector3) {
     const s = this.u.uStorm.value as THREE.Vector4, was = [this.u.uRain.value as number, s.clone(), this.eye.value.clone(), this.drip.value] as const; this.drip.value = 1; this.u.uRain.value = 1; s.set(1, 1, 0, 1); this.eye.value.copy(eye)
@@ -82,7 +86,7 @@ export class Rain {
   /** 2 while the weather is turning, when light and reflections have to be set again; 1 while only the mist goes, which asks for the light alone. `open`: open sky can be seen from here; `dry`: the eye is under water; `ready`: the drops can be drawn: until then only cloud gathers. */
   update(dt: number, on: boolean, storm: boolean, eye: THREE.Vector3, open: boolean, dry: boolean, ready = true) {
     const go = (was: number, want: number, up: number, down: number) => (want > was ? Math.min(want, was + dt / up) : Math.max(want, was - dt / down)), was = this.now, rough = this.hard, s = this.u.uStorm.value as THREE.Vector4, misty = s.w, dull = this.cover
-    this.now = go(was, on && ready && dull >= 0.35 ? 1 : 0, 5, 7); this.cover = Math.max(this.now, go(dull, on || this.now > 0.3 ? 1 : 0, 3.5, 8)); this.hard = go(rough, on && storm && this.now > 0 ? 1 : 0, 7, 6); s.w = this.hard >= misty ? this.hard : Math.max(0, misty - dt / 100)
+    this.now = go(was, on && ready && dull >= 0.2 ? 1 : 0, 5, 7); this.cover = Math.max(this.now, go(dull, on || this.now > 0.3 ? 1 : 0, 3.5, 8)); this.hard = go(rough, on && storm && this.now > 0 ? 1 : 0, 7, 6); s.w = this.hard >= misty ? this.hard : Math.max(0, misty - dt / 100)
     if (this.now === 0 && was === 0 && misty === 0 && this.cover === 0 && dull === 0 && this.drip.value === 0) { this.group.visible = false; return 0 }
     const t = this.u.uTime.value as number, wave = 0.5 + 0.28 * Math.sin(t * 0.41) + 0.22 * Math.sin(t * 0.97 + 1.7 * Math.sin(t * 0.23)), b = this.blow.value
     s.x = this.hard * this.hard * (3 - 2 * this.hard); s.y = s.x * wave * wave; b.w = 1 + s.x * (0.8 + 4.2 * wave * wave); b.x += b.w * dt; b.z += dt * (1 + 0.3 * s.x)
