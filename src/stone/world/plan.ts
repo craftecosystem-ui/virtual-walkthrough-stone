@@ -67,7 +67,7 @@ export const ZONES: Zone[] = [
   { id: 'quarry', name: 'The Quarry', line: 'Blocks that were cut and never fetched', arrive: [94.4, 5.4, 215], floor: 0 },
   { id: 'lotus', name: 'The Lotus Court', line: 'A star of water, and one flower of stone', arrive: stood(inWing('bazaar', 78.5, 13.6), 325), floor: 0 },
   { id: 'cells', name: 'The Nine Cells', line: 'Nine small rooms, each for one thing', arrive: stood(polar([0, -154], 43.2, 300), 300), floor: 0 },
-  { id: 'ante', name: 'The Dark Room', line: 'Wait here until you can see', arrive: [49, -115, 30], floor: 0 },
+  { id: 'ante', name: 'The Dark Room', line: 'Wait here until you can see', arrive: [46.4, -113, 60], floor: 0 },
   { id: 'rim', name: 'The Rim', line: 'The whole mountain, and the country it was cut from', arrive: [13.1, 35.94, 340], floor: 43 },
 ]
 
