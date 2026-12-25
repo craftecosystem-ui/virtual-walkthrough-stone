@@ -25,7 +25,7 @@ const CARD = () => { const G = WebGL2RenderingContext.prototype, now = () => per
   const drawing = (o, k) => { const f = o[k]; if (!f) return; o[k] = function (...a) { M.push([now(), 'stroke', 1]); const c = cur, first = c && c.drawn === null && !inside; if (first) c.drawn = now(); const r = f.apply(this, a); if (first && gl) { inside = true; answered(gl, (t) => { c.done = t }); inside = false } return r } }
   for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) drawing(G, k)
   const ext = G.getExtension, seen = new WeakSet(); G.getExtension = function (n) { const x = ext.call(this, n); if (x && /multi_draw/i.test(n) && !seen.has(x)) { seen.add(x); drawing(x, 'multiDrawElementsWEBGL') } return x } }
-const { page, close } = await open(tier, { helpers: true, before: CARD })
+const { page, close } = await open(tier, { helpers: true, real: true, before: CARD })
 try {
   await page.evaluate(async (without) => {
     const { e, get } = S, gl = e.gl, now = () => performance.now(), w = (window.W = { log: [], gaps: [], naps: 0, sides: 0 })

@@ -27,11 +27,12 @@ if (tier !== 'none') { const e = new Engine(document.querySelector('canvas'), ti
 let red = false
 const broken = () => { if (!red) process.on('exit', () => { process.exitCode = 1 }); red = true }
 
-/** `before` runs in the page before anything else; `got` is filled with what was fetched; `slow`: a line of so many megabits; `page`: with what the page asks of the engine (session.ts), as S.page; `helpers`: with the helpers off the page's thread, as in the served museum (without it the page does their work). CHROME_SAYS=1 prints what the browser itself says. */
-export async function open(tier = 'medium', { before = null, got = null, slow = 0, page = false, helpers = false } = {}) {
-  const js = buildSync({ stdin: { contents: page ? `import * as PAGE from './src/stone/ui/session.ts'\n${ENTRY.replace('window.S = { e,', 'window.S = { page: PAGE, e,').replace("set({ phase: 'walk' });", "set({ phase: 'walk' }); PAGE.attach(e); e.start();")}` : ENTRY, resolveDir: ROOT, loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' }).outputFiles[0].text
+/** `before` runs in the page before anything else; `got` is filled with what was fetched; `slow`: a line of so many megabits; `page`: with what the page asks of the engine (session.ts), as S.page; `helpers`: with the helpers off the page's thread, as in the served museum (without it the page does their work); `real`: built as the served museum is, for timings: else the page asks for each new program's log and stands still for it, but only then a broken program is reported. CHROME_SAYS=1 prints what the browser itself says. */
+export async function open(tier = 'medium', { before = null, got = null, slow = 0, page = false, helpers = false, real = false } = {}) {
+  const define = real ? { 'process.env.NODE_ENV': '"production"' } : {}
+  const js = buildSync({ define, stdin: { contents: page ? `import * as PAGE from './src/stone/ui/session.ts'\n${ENTRY.replace('window.S = { e,', 'window.S = { page: PAGE, e,').replace("set({ phase: 'walk' });", "set({ phase: 'walk' }); PAGE.attach(e); e.start();")}` : ENTRY, resolveDir: ROOT, loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' }).outputFiles[0].text
   const pub = path.join(ROOT, 'public') + path.sep
-  const hands = new Map(), hand = (u) => { const f = path.join(ROOT, 'src/stone/engine', path.basename(u)); if (!hands.has(u)) hands.set(u, fs.existsSync(f) ? buildSync({ entryPoints: [f], bundle: true, write: false, format: 'esm', logLevel: 'error' }).outputFiles[0].text : ''); return hands.get(u) }
+  const hands = new Map(), hand = (u) => { const f = path.join(ROOT, 'src/stone/engine', path.basename(u)); if (!hands.has(u)) hands.set(u, fs.existsSync(f) ? buildSync({ define, entryPoints: [f], bundle: true, write: false, format: 'esm', logLevel: 'error' }).outputFiles[0].text : ''); return hands.get(u) }
   const packed = new Map(), squeeze = promisify(zlib.brotliCompress), srv = http.createServer((q, r) => {
     const u = decodeURIComponent(q.url.split('?')[0])
     if (u === '/') { r.setHeader('content-type', 'text/html'); return r.end('<body style="margin:0"><div style="width:100vw;height:100vh"><canvas style="width:100%;height:100%"></canvas></div><script type=module src=/main.js></script>') }
