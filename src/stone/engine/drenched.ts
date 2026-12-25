@@ -135,8 +135,8 @@ export class Drenched {
   /** Milliseconds the longest first drawing took, of this visit or an earlier one. */
   cost = 0
   private judge(ms: number) { if (ms >= QUICK) { const news = !this.slow || (this.cost < BEAR && ms >= BEAR); this.slow = true; this.quick = false; this.cost = Math.max(this.cost, ms); if (news) this.tell(this.cost) } else if (ms < QUICK && !this.slow) this.quick = true }
-  /** The words of a stone's dry program: on a slow chip what serves every room, for each new program holds the picture once, however little is in it; both draw the same. */
-  told(fragment: string) { return this.slow ? whole(fragment) : fragment }
+  /** The words a stone's dry program begins with: those that serve every room, for a new one for each of twenty rooms takes even a quick chip's driver some three seconds, one after another, while somebody may stand before the door; both draw the same. */
+  told(fragment: string) { return whole(fragment) }
   /** A stone's dry program is drawn with once where nobody looks, on both kinds of target, before the stone shows with it; and that tells whether the chip is slow, unless `tells` is off. `m` lies where its stone does. */
   async heard(m: THREE.Mesh<THREE.BufferGeometry, THREE.RawShaderMaterial>, tells = true) {
     const k = `dry ${m.material.vertexShader}${m.material.fragmentShader}`; if (!this.like || this.known.has(k)) return; this.known.add(k); await this.gl.compileAsync(m, this.camera)
@@ -146,9 +146,9 @@ export class Drenched {
   }
   private homing = false
   private homes = new WeakMap<THREE.Material, THREE.RawShaderMaterial>()
-  /** On a chip that is slow, but not so slow that it would be seen, the dry stones in sight go over from the program that serves every room to the one of their own (`userData.own`), which costs less in every picture: one program a call, linked aside, drawn with once aside, and only then shown. `free`: nobody would notice a wait just now; when it says no, the rest is left for another call. */
+  /** On a chip that is not so slow that it would be seen, the dry stones in sight go over from the program that serves every room to the one of their own (`userData.own`), which costs less in every picture: one program a call, linked aside, drawn with once aside, and only then shown. `free`: nobody would notice a wait just now; when it says no, the rest is left for another call. */
   back(free: () => boolean) {
-    if (this.homing || this.busy || this.on || !this.slow || this.cost >= BEAR) return
+    if (this.homing || this.busy || this.on || this.cost >= BEAR) return
     const own = (m: Stone) => m.material.userData.own as string | undefined, all = this.stones().filter(own), near = all.map((m) => ({ m, k: this.rank(m) })).filter((q) => q.k < 2).sort((a, b) => a.k - b.k)[0]?.m; if (!near) return
     const fs = own(near)!, vs = near.material.vertexShader, some = all.filter((m) => own(m) === fs && m.material.vertexShader === vs).sort((a, b) => size(b) - size(a)); this.homing = true
     void (this.row = this.row.then(async () => {

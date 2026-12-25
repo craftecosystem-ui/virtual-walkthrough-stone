@@ -808,11 +808,11 @@ export class Engine {
     return this.drenched.prime([...this.rain!.parts, ...this.storm!.parts], () => { const a = this.rain!.shown(new V(0, 50, 40)), b = this.storm!.shown(); return () => { a(); b() } }, after ? pause : undefined, LEAD, () => get().rain)
   }
   private calm = { at: 0, since: 0, asked: 0, was: new THREE.Matrix4() }
-  /** A chip that takes a moment for each new program was shown one for all rooms while the visitor came in. Once they have walked about for a minute and stand still, in dry weather, what is in sight goes over to its own. */
+  /** One program for all rooms was shown while the visitor came in. Once they have walked about for a minute, on a quick chip for some seconds, and stand still, in dry weather, what is in sight goes over to its own. */
   private homeward(now: number) {
     const c = this.calm, still = () => !this.dead && !this.shot && !this.flight && get().phase === 'walk' && !get().rain && !(this.u.uRain.value as number) && !document.hidden && performance.now() - c.at > 1500
     if (get().phase !== 'walk') { c.since = 0; return } if (!c.since) c.since = now; if (!c.was.equals(this.camera.matrixWorld)) { c.was.copy(this.camera.matrixWorld); c.at = now }
-    if (now - c.since > 60000 && now - c.asked > 1000 && still()) { c.asked = now; this.drenched.back(still) }
+    if (now - c.since > (this.drenched.slow ? 60000 : 8000) && now - c.asked > 1000 && still()) { c.asked = now; this.drenched.back(still) }
   }
   storm: Storm | null = null
   private struck = false
@@ -1706,7 +1706,7 @@ export class Engine {
     this.clock.update(); const real = this.clock.getDelta(), t0 = performance.now(), s = get()
     // on a very slow line somebody may come to a room before its stone: until it stands the picture is dark and time waits
     const at = this.flight || s.zone, lack = this.stocked && step === undefined && [this.lacking(at), this.bare(at)].includes(true), dt = step ?? (lack ? 0 : Math.min(0.05, real))
-    if (lack) { this.post.shut = 0; if (!this.dark) { this.dark = t0; this.wait = new Bar() } const k = this.wait.step((t0 - this.dark) / 1000, this.owed(at).reduce((n, u) => n + this.weighs(u), 0) / (line.speed || 2) + 0.4); if (t0 - this.dark > 600 && (!s.bringing || k - s.brought > 0.01)) set({ bringing: true, brought: k }) } else { if (this.dark) { this.dark = 0; if (s.bringing) set({ bringing: false, brought: 0 }) } this.post.shut = step === undefined ? Math.min(1, this.post.shut + Math.min(0.25, real) * 3) : 1 }
+    if (lack) { this.post.shut = 0; if (!this.dark) { this.dark = t0; this.wait = new Bar() } const k = this.wait.step((t0 - this.dark) / 1000, this.owed(at).reduce((n, u) => n + this.weighs(u), 0) / (line.speed || 2) + 0.4 + 0.5 * this.needed(at).filter((z) => this.lits.get(z)?.ready === false).length); if (t0 - this.dark > 600 && (!s.bringing || k - s.brought > 0.01)) set({ bringing: true, brought: k }) } else { if (this.dark) { this.dark = 0; if (s.bringing) set({ bringing: false, brought: 0 }) } this.post.shut = step === undefined ? Math.min(1, this.post.shut + Math.min(0.25, real) * 3) : 1 }
     settle(step === undefined && this.post.fade > 0 && !lack ? dt : Infinity)
     this.gl.info.reset(); this.u.uTime.value = (this.u.uTime.value as number) + (s.still ? dt * 0.25 : dt)
     if (this.mix < 1) { this.mix = Math.min(1, this.mix + dt / 3.2); this.applyHour(this.to, this.mix); if (this.mix === 1) this.redoCubes(s.zone) }
