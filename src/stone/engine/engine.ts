@@ -239,7 +239,7 @@ export class Engine {
     const touch = bytes('/world/touch.bin', this.asking).then((b) => { this.helper?.open(b); return openCollider(b) }); touch.catch(() => {}) // waited for further down
     const [col, nrm, sky, ...bins] = await Promise.all([tick(this.stones('c', 'h')), tick(this.stones('n', 'h')), tick(this.skies()), ...now.map(([k, c]) => tick(parsed(this.loader, '/world/' + c.file, this.asking).then((g) => [k, stoneOf(g.scene)] as const)))])
     performance.mark('stone:building here'); if (this.dead) return
-    this.u.uPanel.value = this.array(new Uint8Array(4 * 4 * 4 * 4).map((_, i) => (i % 4 === 3 ? 255 : 128)), 4, 4, 4, 1); this.u.uRock.value = col; this.u.uRockN.value = nrm; this.u.uSkyT.value = sky
+    this.u.uPanel.value = this.smooth(); this.u.uRock.value = col; this.u.uRockN.value = nrm; this.u.uSkyT.value = sky
     for (const [k, b] of bins) { if (k === 'plinth') this.plinth = b; else this.addChunk(k as Chunk['zone'], b) }
     ;[this.fullSize, this.stepped] = await Promise.all(['full', 'steps'].map((f) => json<never>(`/pieces/${f}.json`, { ...this.asking, within: 8000 }).catch(() => ({}) as never)))
     { // without the packed kinds of picture a light map would lie there four times as large, so such a machine has the lighter ones
@@ -392,6 +392,14 @@ export class Engine {
   }
   /** The great panels' own carving: fetched once the first rooms stand, or at once if their gallery comes into sight before that. */
   private panelled = false
+  /** Panels with nothing carved on them. */
+  private smooth() { return this.array(new Uint8Array(4 * 4 * 4 * 4).map((_, i) => (i % 4 === 3 ? 255 : 128)), 4, 4, 4, 1) }
+  /** The carving of the panels lies on the graphics chip only while the gallery is within a run of the visitor. */
+  private bared() {
+    const a = this.about; if (!a || a.stone.has('frieze')) { if (a) void this.panelling(); return }
+    if (!this.carved || a.stay.has('frieze') || this.cubeJobs.length) return
+    const old = this.u.uPanel.value as THREE.Texture; this.u.uPanel.value = this.smooth(); old.dispose(); this.carved = this.panelled = false
+  }
   private carved = false
   private async panelling() {
     if (this.panelled) return; this.panelled = true; const s = { low: 1024, medium: 1536, high: 2048 }[this.tier], out = new Uint8Array(s * s * 4 * 4)
@@ -934,7 +942,7 @@ export class Engine {
   /** What the film shows in its next twelve seconds. */
   private filmed() { const p = new THREE.Vector3(), l = new THREE.Vector3(), s = new Set<P.ZoneId>(); for (let k = 0; k <= 12; k++) { this.film.at(this.film.t + k, p, l); const under = P.zoneUnder(p.x, p.z, p.y); const a = this.sight?.around(p.x, p.z, 4); for (const z of p.y > ALOFT ? OPEN : a ? EVERY.filter((q) => a.has(q)) : P.SEES[under]) s.add(z); s.add(under) } return s }
   private tidy() {
-    const a = this.about, p = this.camera.position
+    const a = this.about, p = this.camera.position; this.bared()
     for (const c of this.chunks) { const id = roomOf(c.zone); if (!(id in P.SEES)) continue; const all = () => c.mesh.children.flatMap((m) => (m.userData.all as THREE.BufferGeometry[] | undefined) ?? [(m as THREE.Mesh).geometry])
       if (!a || a.stone.has(id)) { if (c.asleep) { c.asleep = false; this.waker.add(c.mesh.children.filter(inUse).map((m) => (m as THREE.Mesh).geometry)) } } else if (!a.stay.has(id)) { c.asleep = true; const l = all(); this.waker.drop(l); for (const g of l) g.dispose() } }
     for (const l of this.lits.values()) if (a && !a.fine.has(l.id) && !a.stayFine.has(l.id)) l.rest() // those that are wanted again come back a little in each picture (keep)
@@ -1019,7 +1027,7 @@ export class Engine {
   private async download(onProgress: (k: number) => void) {
     this.listRooms(); const light = this.begin.flatMap((id) => this.lits.get(id)?.files ?? []).concat(this.lits.get('cleft')?.fine ?? [])
     await this.rooms.bring([...light, ...this.outset().map((q) => this.urlOf(q, 'far'))], onProgress, (u) => (light.includes(u) ? 10 : 1))
-    if (!this.frugal) setTimeout(() => { if (!this.dead) void this.panelling() }, 4000)
+    if (!this.frugal) setTimeout(() => { if (!this.dead && !this.panelled) for (const k of [4, 5, 6, 7]) void fetch(`/world/carve${k}.webp`).then((q) => q.arrayBuffer()).catch(() => {}) }, 4000) // on this device before anybody walks there
   }
   private stocked = false
   /** What a room's file weighs on the line, in millions of bytes; a far work, which the list does not name, as the middling one does. */
@@ -1046,7 +1054,7 @@ export class Engine {
     const e = this.visitor.pos, zone = P.zoneIn(e.x, e.y, e.z), sees = this.waitsFor(zone), near = Math.min(TIERS[this.tier].near, 14)
     if (this.lacking(zone)) return false
     { const l = this.lits.get(zone); const now = performance.now(); if (now - this.askedAt > 300) this.shutAt = now; this.askedAt = now; if (l && !l.refined && l.fine.length) { void this.refine(zone); if (this.rooms.here(l.fine) || now - this.shutAt < 1000) return false /* on a slow line the finest points of the light follow */ } }
-    if (!this.carved && zone === 'frieze') { void this.panelling(); return false }
+    if (!this.carved && this.needed(zone).includes('frieze')) { void this.panelling(); return false }
     for (const q of this.placed.values()) {
       const d = Math.hypot(q.slot.x - e.x, q.slot.z - e.z); if (performance.now() - q.lost < LOST || !due(q.slot.zone, d, sees, this.about?.works)) continue
       if (!q.far || (!q.near && q.slot.zone === zone && d < near && this.tall(q, d) > TALL.near && this.close(q))) return false
