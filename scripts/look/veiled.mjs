@@ -8,6 +8,7 @@
  * ASK=<answer of around.cpp with TAB=1>: not by lot, but from the very eyes that would lack a patch, the worst first, looking straight at it. There no pillar, work or door is drawn, so more seems to show than does.
  * AT=x,y,z,degrees,pitch;…: these views alone, and their pictures whatever they show; ROWS=380: the stone as coarse as on a screen on which a metre, one metre off, fills so many points.
  * KNOWN=1: the proof of the proof. From places by lot one room more is left out, of those the table says are to be seen; every gap that makes must count. Red if one does not, or if hardly any gap or none of a hundred points or fewer came about.
+ * rooms:4,4roofs,4all: nothing in the place of rooms left out, dark stand-ins for those with a roof, for all.
  *   npx tsx scripts/look/veiled.mjs <out folder> <tier> <rooms:8,4,2|things> [minutes, 40] [k/n] [seed]
  */
 import fs from 'node:fs'
@@ -17,7 +18,7 @@ import { opened } from '../world/patches.mjs'
 import { jpeg, open } from './browser.mjs'
 const [out = 'out', tier = 'low', what = 'rooms:8,4,2', minutes = '40', share = '1/1', seed = String(Date.now() % 1e9)] = process.argv.slice(2), [mine, of] = share.split('/').map(Number); fs.mkdirSync(out, { recursive: true })
 let s = Number(seed) + mine * 7919; const rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
-const ways = what === 'things' ? [{ name: 'things', things: true }] : what.split(':')[1].split(',').map((m) => ({ name: `${m} m`, reserve: Number(m) }))
+const ways = what === 'things' ? [{ name: 'things', things: true }] : what.split(':')[1].split(',').map((m) => ({ name: `${m} m`, reserve: parseInt(m), stand: m.endsWith('all') ? 2 : m.endsWith('roofs') ? 1 : 0 }))
 ways.push({ name: 'nothing', none: true })
 if (process.env.KNOWN) ways.splice(0, 9, { name: 'known', reserve: 4, known: true })
 const rooms = P.ZONES.map((z) => z.id).filter((_, k) => k % of === mine - 1), all = P.LAYOUT.doors, zoneOf = new Map(P.LAYOUT.rooms.map((r) => [r.id, r.zone])), doors = all.filter((d) => rooms.includes(zoneOf.get(d.a) ?? zoneOf.get(d.b)))
@@ -39,7 +40,7 @@ try {
     post.scene.resolveDepthBuffer = true; post.scene.dispose()
     const deep = (w, k) => { take(w, 3); deepM.uniforms.uD.value = post.scene.depthTexture; post.draw(deepM, deepTo); e.gl.readRenderTargetPixels(deepTo, 0, 0, X, Y, far[k]); e.gl.setRenderTarget(null) }, at = (k, q) => (far[k][q * 4] + far[k][q * 4 + 1] / 255 + far[k][q * 4 + 2] / 65025) / 255
     const other = (q) => { let m = 0; for (const j of [-X, 0, X]) for (const i of [-1, 0, 1]) m = Math.max(m, Math.abs(at(0, q + i + j) - at(1, q + i + j)) * 20); return +m.toFixed(4) }, steps = (q) => { let m = 0; for (let c = q * 4; c < q * 4 + 3; c++) for (const k of [3, 4]) m = Math.max(m, B[k][c] - Math.max(B[0][c], B[1][c], B[2][c]), Math.min(B[0][c], B[1][c], B[2][c]) - B[k][c]); return m }
-    const take = (w, k) => { e.walled = w?.reserve !== undefined; e.reserve = w?.reserve ?? 8; e.mirrored = null; e.cubeJobs = [] /* the rooms' stored reflections stay as they are, for every picture the same */; e.frame(0); g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(0, 0, X, Y, g.RGBA, g.UNSIGNED_BYTE, B[k]); return e.stats.triangles }
+    const take = (w, k) => { e.walled = w?.reserve !== undefined; e.reserve = w?.reserve ?? 8; e.standIn = w?.stand ?? 0; e.mirrored = null; e.cubeJobs = [] /* the rooms' stored reflections stay as they are, for every picture the same */; e.frame(0); g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(0, 0, X, Y, g.RGBA, g.UNSIGNED_BYTE, B[k]); return e.stats.triangles }
     const outside = (o, k) => { for (let c = o; c < o + 3; c++) if (B[k][c] > Math.max(B[0][c], B[1][c], B[2][c]) + 1 || B[k][c] < Math.min(B[0][c], B[1][c], B[2][c]) - 1) return true; return false }, points = () => { const l = []; for (let o = 0; o < B[0].length; o += 4) if (outside(o, 3) && outside(o, 4)) l.push(o / 4); return l }
     const picture = (k) => { const c = document.createElement('canvas'); c.width = X; c.height = Y; const x = c.getContext('2d'), m = x.createImageData(X, Y); for (let j = 0; j < Y; j++) m.data.set(B[k].subarray((Y - 1 - j) * X * 4, (Y - j) * X * 4), j * X * 4); for (let i = 3; i < m.data.length; i += 4) m.data[i] = 255; x.putImageData(m, 0, 0); return c.toDataURL('image/jpeg', 0.92) }
     window.both = (v) => { const w = ways[0]; see(v); take(w, 3); return [picture(3), picture(0)] }
