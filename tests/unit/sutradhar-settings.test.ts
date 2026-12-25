@@ -9,6 +9,7 @@ import { afterEach, it } from 'node:test'
 import * as THREE from 'three'
 import { cleanRows, hold, LINES, ONLY, REACH, setting, SETTINGS, settingsTurn, stand, touched, wrong } from '../../src/stone/sutradhar/settings'
 import { cloudUniform, overcast, graded, Lights, ofGrade, ownLight, ownRoom, tuned, warmer } from '../../src/stone/sutradhar/light'
+import { noFlame } from '../../src/stone/engine/alight'
 import { phaseAt, shaded } from '../../src/stone/sutradhar/tweak'
 import { HOURS, lightAt } from '../../src/stone/sky/sun'
 
@@ -75,6 +76,14 @@ it('lights one room and leaves the next as it was', () => {
   assert.deepEqual(l.picture('hall', [1, 1, 1]), [1.5, 1.5, 1.5]); const w = [1, 1, 1]; assert.equal(l.picture('nave', w), w)
   assert.equal(new Lights().haze('rim', 0), 3); assert.equal(new Lights().haze('hall', 0), 1)
   assert.deepEqual(['hall', 'nave'].map(ownRoom), [true, false])
+})
+
+it('turns the row of lamps on the way in with its room, and what it gives to the works there', () => {
+  hold([row('rooms.decorLamps', 0.5, 'room:cleft;hour:night'), row('rooms.light', 0.5, 'room:cleft')]); stand({ room: 'cleft', hour: 'night' })
+  const V = () => ({ value: new THREE.Vector3(4, 4, 4) }), u = { uSunCol: V(), uGoldCol: V(), uSky: V(), uLampCol: V(), uTorch: { value: new THREE.Vector4() }, uWay: { value: 1 } }
+  const of = (w: number) => ({ ...u, ...ownLight(u), uRow: { value: [new THREE.Vector4(0, 0, 0, w), noFlame()] } }), cleft = of(1), nave = of(0), l = new Lights(), rooms = new Map([['cleft', cleft], ['nave', nave]])
+  l.begin('night'); l.share(u, rooms, []); l.apply(u, (id) => id, rooms, [], [], true, 0)
+  assert.deepEqual([cleft.uRow.value[0].w, cleft.uRow.value[1].w, u.uWay.value], [0.25, 0, 0.25])
 })
 
 it('keeps a warmer light as bright as it was', () => {

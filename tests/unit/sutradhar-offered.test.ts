@@ -46,7 +46,7 @@ it('offers what the museum has, by its own names', () => {
 it('is the very same museum while nothing is set', () => {
   assert.equal(stationsShown(), STATIONS); assert.equal(sealsShown(), SEALS); assert.equal(onDays(PIECES), PIECES); assert.equal(inOrder(PIECES), PIECES); assert.equal(inOpenRooms(PIECES), PIECES); assert.equal(worksFor(PIECES, []), PIECES); assert.equal(stationsFor(STATIONS, []), STATIONS)
   assert.deepEqual(roomsShown(), ZONES); assert.deepEqual(roomsFor([]), ZONES); for (const z of ZONES) { assert.equal(closed(z.id), false); assert.deepEqual(arriveAt(z.id), arrival(z.id)) }
-  assert.equal(waved(WATER_FS, 'court'), WATER_FS); assert.deepEqual(walksOffered('en'), []); assert.deepEqual(hoursOffered(), ['day', 'gold', 'night'])
+  assert.equal(waved(WATER_FS), WATER_FS); assert.deepEqual(walksOffered('en'), []); assert.deepEqual(hoursOffered(), ['day', 'gold', 'night'])
   const home = homeFor([], 'en', ROOM_GROUPS, FEATURE_GROUPS); assert.deepEqual(home.rooms.map((g) => g.of), ROOM_GROUPS); assert.deepEqual(home.features.map((g) => g.of), FEATURE_GROUPS)
   assert.deepEqual([home.news, home.picture, home.film, home.watch, home.bazaar, home.sections.length, home.number('access')], [null, '', true, true, true, 7, 5]); assert.ok(bazaarOpen([]) && bazaarAsks([]))
   assert.deepEqual(offerOf({ categories: [], orders: [], stones: [], finishes: [], tallest: setting('bazaar', 'tallest'), asks: true }), ALL); assert.equal(ALL.tallest, TALL.max)
@@ -100,8 +100,7 @@ it('takes no order for what is not offered', () => {
   assert.deepEqual(fitting({ kind: 'figure', stone: 'marble', finish: 'smooth', height: 250, inscription: 'x' }, o), { kind: 'vessel', stone: 'marble', finish: 'smooth', height: 100, inscription: 'x' })
 })
 it('makes the waves lower, and a hunt longer', () => {
-  hold([row('rooms.water', 0)]); assert.ok(waved(WATER_FS, 'court').includes('a*=0.0000;vec2 g=vec2(hgt('))
-  hold([row('rooms.water', 0.5, 'room:stepwell')]); assert.equal(waved(WATER_FS, 'court'), WATER_FS); assert.ok(waved(WATER_FS, 'stepwell').includes('a*=0.5000;'))
+  hold([row('rooms.water', 0)]); assert.ok(waved(WATER_FS).includes('a*=0.0000;vec2 g=vec2(hgt('))
   assert.equal(choose(PIECES, 'x').length, 5); assert.equal(choose(PIECES, 'x', 8).length, 8); assert.deepEqual(choose(PIECES, 'x', 8).slice(0, 5), choose(PIECES, 'x'))
 })
 

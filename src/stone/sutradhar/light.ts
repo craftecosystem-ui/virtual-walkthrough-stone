@@ -45,7 +45,10 @@ export class Lights {
       const room = roomOf(id); if (!room) continue
       const k = this.bright(room, dt), o = oil(room); scale(u, k, o)
       // the flames of a dark room that throw a light of their own; the visitor's lamp is the visitor's
-      if (k * o !== 1) { if (!torch && u.uTorch !== from.uTorch) (u.uTorch.value as THREE.Vector4).w *= k * o; if (u.uGlow) (u.uGlow.value as THREE.Vector4).w *= k * o }
+      if (k * o !== 1) { if (!torch && u.uTorch !== from.uTorch) (u.uTorch.value as THREE.Vector4).w *= k * o; if (u.uGlow) (u.uGlow.value as THREE.Vector4).w *= k * o
+        // a row of lamps along the way in, and what it gives to the works that stand there
+        const row = u.uRow?.value as THREE.Vector4[] | undefined; if (row?.some((v) => v.w)) { for (const v of row) v.w *= k * o; if (from.uWay) (from.uWay.value as number) *= k * o }
+      }
     }
     for (const q of works) scale(q.uniforms, this.bright(q.slot.zone, dt), oil(q.slot.zone))
     for (const w of pools) { for (const n of COMMON) if (w.u[n] !== from[n]) (w.u[n].value as THREE.Vector3).copy(from[n].value as THREE.Vector3); scale(w.u, this.bright(w.home, dt), oil(w.home)) }
@@ -88,6 +91,6 @@ export function graded(fs: string, quality: Tier): string {
   const k = setting('quality', 'grade', { quality }); return k === 1 ? fs : tweak(fs, TWEAKED.grade, k)
 }
 /** The water's program with lower waves; the text as it is when nothing is set. */
-export function waved(fs: string, room: string): string { const k = setting('rooms', 'water', { room }); return k === 1 ? fs : tweak(fs, TWEAKED.waves, k) }
+export function waved(fs: string): string { const k = setting('rooms', 'water'); return k === 1 ? fs : tweak(fs, TWEAKED.waves, k) }
 /** Whether a work that needs a light of its own at night is to have it. */
 export const lampOn = (room: string, id: string) => !touched() || setting('works', 'lamp', { room, work: { type: 'sculptures', id }, hour: 'night' })
