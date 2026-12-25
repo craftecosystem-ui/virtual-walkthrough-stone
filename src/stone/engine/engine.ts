@@ -424,7 +424,7 @@ export class Engine {
   private async brighten(l: Carved) {
     await this.raise(l.id as P.ZoneId); if (this.late.has(l.id as P.ZoneId)) throw new Error('its stone is not here')
     const u = this.stoneU.get(l.id)!, own = (s: string) => s.replace('#define MAPPED 0', '#define MAPPED 1').replace('#define SHEETS 0', `#define SHEETS ${l.sheeted ? 1 : 0}`), walls = this.chunks.filter((c) => c.zone === l.id), plain = this.chunks.find((c) => c.zone !== l.id && roomOf(c.zone) === l.id)
-    const m = this.man.chunks[l.id], reach = places([m.lo, m.hi]), rays = raysIn(l.id, stoneName(this.man)), mat = (u: U, g: THREE.BufferGeometry) => { const cut = shone(worded(own(S.STONE_FS), { ...kinds(g), places: reach }), rays), says = this.drenched.told(cut, !this.stocked), m = raw(own(S.STONE_VS), says, u); if (says !== cut) m.userData.own = raw('', cut, {}).fragmentShader; return m } // only what this stone can ask for, where the chip is quick with new programs
+    const m = this.man.chunks[l.id], reach = places([m.lo, m.hi]), rays = raysIn(l.id, stoneName(this.man)), mat = (u: U, g: THREE.BufferGeometry) => { const cut = shone(worded(own(S.STONE_FS), { ...kinds(g), places: reach }), rays), says = this.drenched.told(cut), m = raw(own(S.STONE_VS), says, u); if (says !== cut) m.userData.own = raw('', cut, {}).fragmentShader; return m } // only what this stone can ask for, where the chip is quick with new programs
     const wet: U = { uRained: { value: NOWHERE } }, more = { ...wet, ...(await l.load(this.gl, this.loader, (f) => this.rooms.take(f), { ...u, ...wet }, mat, this.step)) }; if (this.dead) return
     if (!rays || rays.rain.length) { l.rain = new Charted('uRained', wet.uRained, ...l.chart, [...walls.map((c) => ({ corners: c.source, pieces: (c.depth?.children ?? []).map((x) => (x as THREE.Mesh).geometry), u: { ...u, ...more } })), ...l.stones]); void this.charts(l.rain, l.id) }
     // the first pass lies a hair behind the picture's own: two programs may work out one place with another last digit (Apple's chips did, on the Nave's great floor stones), and stone that is
@@ -810,11 +810,11 @@ export class Engine {
     return this.drenched.prime([...this.rain!.parts, ...this.storm!.parts], () => { const a = this.rain!.shown(new V(0, 50, 40)), b = this.storm!.shown(); return () => { a(); b() } }, after ? pause : undefined, LEAD, () => get().rain)
   }
   private calm = { at: 0, since: 0, asked: 0, was: new THREE.Matrix4() }
-  /** One program for all rooms was shown while the visitor came in. Once they have walked about for a minute, on a quick chip for some seconds, and stand still, in dry weather, what is in sight goes over to its own. */
+  /** A chip that takes a moment for each new program was shown one for all rooms while the visitor came in. Once they have walked about for a minute and stand still, in dry weather, what is in sight goes over to its own. */
   private homeward(now: number) {
     const c = this.calm, still = () => !this.dead && !this.shot && !this.flight && get().phase === 'walk' && !get().rain && !(this.u.uRain.value as number) && !document.hidden && performance.now() - c.at > 1500
     if (get().phase !== 'walk') { c.since = 0; return } if (!c.since) c.since = now; if (!c.was.equals(this.camera.matrixWorld)) { c.was.copy(this.camera.matrixWorld); c.at = now }
-    if (now - c.since > (this.drenched.mild ? 8000 : 60000) && now - c.asked > 1000 && still()) { c.asked = now; this.drenched.back(still) }
+    if (now - c.since > 60000 && now - c.asked > 1000 && still()) { c.asked = now; this.drenched.back(still) }
   }
   storm: Storm | null = null
   private struck = false
