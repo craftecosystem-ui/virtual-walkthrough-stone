@@ -9,7 +9,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import sharp from 'sharp'
 import * as P from '../../src/stone/world/plan.ts'
-import { alive, open } from './browser.mjs'
+import { open } from './browser.mjs'
 const [out = 'out'] = process.argv.slice(2), told = { pairs: [], doors: [] }; fs.mkdirSync(out, { recursive: true })
 const cells = []; for (let x = Math.floor(P.REACH.x0) + 0.5; x < P.REACH.x1; x++) for (let z = Math.floor(P.REACH.z0) + 0.5; z < P.REACH.z1; z++) for (const y of P.floorsAt(x, z)) if (P.walkable(x, z, y)) cells.push({ x, y, z, id: P.zoneIn(x, y + P.EYE, z) })
 const size = {}; for (const c of cells) size[c.id] = (size[c.id] ?? 0) + 1
@@ -30,7 +30,7 @@ try { await page.setViewport({ width: 1280, height: 720, deviceScaleFactor: 1 })
     window.go = async ([x, y, z, dx, dz], fine) => { const c = e.camera; c.position.set(x, y, z); c.up.set(0, 1, 0); c.lookAt(x + dx * 10, y - 0.6, z + dz * 10); c.updateMatrixWorld(); const t0 = performance.now(); let left
       for (let k = 0; performance.now() - t0 < 300000; k++) { e.stream(); const lack = e.lacking(S.get().zone); e.frame(0); await new Promise((r) => setTimeout(r, 15)); const shown = [...e.lits.values()].filter((l) => l.ready && !l.asleep && l.group.visible); left = [...(lack ? ['lacking'] : []), ...(fine ? shown.filter((l) => !l.refined).map((l) => l.id) : [])]; if (fine) for (const l of shown) if (!l.refined) void e.refine(l.id); if (k > 12 && !left.length && !e.busy && !e.cubeJobs.length) break } if (left.length) throw new Error('not all came: ' + left) }
     const g = e.gl.getContext(); window.kept = {}; window.X = g.drawingBufferWidth; window.Y = g.drawingBufferHeight
-    window.shot = (n) => { for (let k = 0; k < 2; k++) { e.post.snap = true; e.frame(0) } const p = new Uint8Array(X * Y * 4); g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(0, 0, X, Y, g.RGBA, g.UNSIGNED_BYTE, p); drawn(p); kept[n] = p }
+    window.shot = (n) => { for (let k = 0; k < 2; k++) { e.post.snap = true; e.frame(0) } const p = new Uint8Array(X * Y * 4); g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(0, 0, X, Y, g.RGBA, g.UNSIGNED_BYTE, p); let lit = 0; for (let o = 0; o < p.length; o += 404) lit += p[o] + p[o + 1] + p[o + 2] > 12 ? 1 : 0; if (g.isContextLost() || lit < p.length / 40400) throw new Error('nothing is drawn: a black picture'); kept[n] = p }
     window.gap = (a, b) => { const h = new Uint32Array(256), A = kept[a], B = kept[b]; let s = 0; for (let o = 0; o < A.length; o += 4) { const d = Math.max(Math.abs(A[o] - B[o]), Math.abs(A[o + 1] - B[o + 1]), Math.abs(A[o + 2] - B[o + 2])); h[d]++; s += d } let n = 0, at = 0; const N = X * Y; while ((n += h[at]) < N * 0.999) at++; let within = 0; for (let k = 0; k <= 4; k++) within += h[k]; let most = 255; while (!h[most]) most--; return { middle: +(s / N).toFixed(3), within4: +((within / N) * 100).toFixed(2), at999: at, most } }
     window.png = (n) => { let s = ''; for (let i = 0; i < kept[n].length; i += 32768) s += String.fromCharCode(...kept[n].subarray(i, i + 32768)); return { s: btoa(s), X, Y } } })
   const save = async (n, f) => { const { s, X, Y } = await page.evaluate((n) => png(n), n); await sharp(Buffer.from(s, 'base64'), { raw: { width: X, height: Y, channels: 4 } }).flip().removeAlpha().jpeg({ quality: 92 }).toFile(path.join(out, f)) }
@@ -43,5 +43,4 @@ try { await page.setViewport({ width: 1280, height: 720, deviceScaleFactor: 1 })
   const six = Object.entries(size).filter(([id]) => P.ZONES.some((z) => z.id === id) && id !== 'rim').sort((a, b) => b[1] - a[1]).map(([id]) => id).filter((id) => door(id)).slice(0, 6)
   for (const id of six) { const { from, views } = door(id); for (const { back, v } of views) { try { await page.evaluate(() => hold(false)); await page.evaluate((v) => go(v, true), v); const r = await page.evaluate(() => { to(1); shot('after'); hold(true); shot('after'); to(0); shot('before'); to(1); shot('again'); return { ...gap('after', 'before'), own: gap('after', 'again').most } }), good = r.middle < 1 && r.at999 <= 4; told.doors.push({ id, from, back, v, ...r, good }); console.log(`into ${id} from ${from}, ${back} m before the door: middle ${r.middle}, ${r.within4} % within 4, 99.9 % within ${r.at999}, most ${r.most} (the same twice ${r.own}): ${good ? 'within the guard' : 'BEYOND the guard'}`)
     if (!back) for (const n of ['before', 'after']) await save(n, `door-${id}-${n}.jpg`) } catch (x) { console.log(`into ${id}, ${back} m: not judged: ${x.message}`); process.exitCode = 1 } } }
-  await alive(page)
 } finally { fs.writeFileSync(path.join(out, 'fade.json'), JSON.stringify(told)); await close() }
