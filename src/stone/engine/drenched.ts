@@ -135,29 +135,31 @@ export class Drenched {
   /** Milliseconds the longest first drawing took, of this visit or an earlier one. */
   cost = 0
   private judge(ms: number) { if (ms >= QUICK) { const news = !this.slow || (this.cost < BEAR && ms >= BEAR); if (!this.slow) this.found = true; this.slow = true; this.quick = false; this.cost = Math.max(this.cost, ms); if (news) this.tell(this.cost) } else if (ms < QUICK && !this.slow) this.quick = true }
-  /** The words a stone's dry program begins with: those that serve every room, for a new one for each of twenty rooms takes even a quick chip's driver some three seconds, one after another, while somebody may stand before the door; both draw the same. */
-  told(fragment: string, early = false) { return early && this.found ? fragment : whole(fragment) }
-  /** Whether it has turned out slow in this very visit. Such a chip never goes over to the rooms' own programs, and what serves every room costs it a fifth more in every picture: so the rooms that stand before the doors open have their own from the start, while somebody waits anyway. */
+  /** The words a stone's dry program begins with. The first room has its own, which tells whether the chip is slow with a new one. Is it quick, all others begin with those that serve every room: a new program for each of twenty rooms takes even its driver some three seconds, one after another, while somebody may stand before the door; both draw the same, and what is in sight goes over to its own later (back). A slow chip never does, and what serves every room costs it a fifth more in every picture: when that turns out in this very visit, the rooms that stand before the doors open (`early`) have their own. */
+  told(fragment: string, early = false) { return (this.mild === null && !this.slow) || (early && this.found && !this.mild) ? fragment : whole(fragment) }
+  /** Whether a room's own program is drawn with quickly the first time; not known before the first. What serves every room takes long on any chip and tells nothing of that. */
+  mild: boolean | null = null
+  /** Whether it has turned out slow in this visit. */
   found = false
   /** A stone's dry program is drawn with once where nobody looks, on both kinds of target, before the stone shows with it; and that tells whether the chip is slow, unless `tells` is off. `m` lies where its stone does. */
   async heard(m: THREE.Mesh<THREE.BufferGeometry, THREE.RawShaderMaterial>, tells = true) {
     const k = `dry ${m.material.vertexShader}${m.material.fragmentShader}`; if (!this.like || this.known.has(k)) return; this.known.add(k); await this.gl.compileAsync(m, this.camera)
-    if (!tells) { for (const kind of [0, 1]) this.first(m, false, kind); return }
+    if (!tells || (this.mild && whole(m.material.fragmentShader) === m.material.fragmentShader)) { for (const kind of [0, 1]) this.first(m, false, kind); return }
     await answered(this.gl.getContext() as WebGL2RenderingContext, 3000) // what lies before it on the card is not its own time
-    let most = NaN; for (const kind of [0, 1]) { const ms = await this.timed(m, kind); if (!(ms <= most) && !Number.isNaN(ms)) most = ms } this.judge(most)
+    let most = NaN; for (const kind of [0, 1]) { const ms = await this.timed(m, kind); if (!(ms <= most) && !Number.isNaN(ms)) most = ms } if (!this.slow && !Number.isNaN(most)) this.mild ??= most < QUICK; this.judge(most)
   }
   private homing = false
   private homes = new WeakMap<THREE.Material, THREE.RawShaderMaterial>()
   /** On a chip that is not so slow that it would be seen, the dry stones in sight go over from the program that serves every room to the one of their own (`userData.own`), which costs less in every picture: one program a call, linked aside, drawn with once aside, and only then shown. `free`: nobody would notice a wait just now; when it says no, the rest is left for another call. */
   back(free: () => boolean) {
-    if (this.homing || this.busy || this.on || this.cost >= BEAR) return
+    if (this.homing || this.busy || this.on || (!this.mild && this.cost >= BEAR)) return
     const own = (m: Stone) => m.material.userData.own as string | undefined, all = this.stones().filter(own), near = all.map((m) => ({ m, k: this.rank(m) })).filter((q) => q.k < 2).sort((a, b) => a.k - b.k)[0]?.m; if (!near) return
     const fs = own(near)!, vs = near.material.vertexShader, some = all.filter((m) => own(m) === fs && m.material.vertexShader === vs).sort((a, b) => size(b) - size(a)); this.homing = true
     void (this.row = this.row.then(async () => {
       const to = (d: THREE.RawShaderMaterial) => { let x = this.homes.get(d); if (!x) { x = like(d, fs); this.homes.set(d, x) } return x }
       const m = some[0]!, t = (m as unknown as THREE.InstancedMesh).isInstancedMesh ? new THREE.InstancedMesh(m.geometry, to(m.material), 1) : new THREE.Mesh(m.geometry, to(m.material)); m.updateWorldMatrix(true, false); t.matrixAutoUpdate = false; t.matrix.copy(m.matrixWorld)
       const k = `dry ${vs}${fs}`; await this.gl.compileAsync(t, this.camera)
-      if (!this.known.has(k)) { let most = NaN; for (const kind of [0, 1]) { if (!free()) return; const ms = await this.timed(t, kind); if (!(ms <= most) && !Number.isNaN(ms)) most = ms } this.known.add(k); this.judge(most) }
+      if (!this.known.has(k)) { let most = NaN; for (const kind of [0, 1]) { if (!free()) return; const ms = await this.timed(t, kind); if (!(ms <= most) && !Number.isNaN(ms)) most = ms } this.known.add(k); if (most >= BEAR) this.mild = false; this.judge(most) }
       if (!free() || this.on) return
       for (const x of some) { const d = x.material, h = this.homes.get(d) ?? (own(x) === fs ? to(d) : undefined); if (!h) continue; x.material = h; this.kind.set(h, true); const w = this.twin.get(d); if (w) { this.twin.delete(d); this.twin.set(h, w); this.dry.set(w.wet, h) } }
     }).catch((e) => { this.cost = Infinity; console.warn('[stone] the rooms keep the program that serves all', e) }).finally(() => { this.homing = false }))

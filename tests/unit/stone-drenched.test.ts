@@ -91,10 +91,10 @@ test('a chip that is quick with new programs gets a wet one for each room in sig
   }
 })
 
-test('every room is first drawn with the program that serves all, on a slow chip and on a quick one; it is drawn with once aside', async () => {
+test('once the chip is known every room is first drawn with the program that serves all; it is drawn with once aside', async () => {
   const cut = (n: number) => worded(STONE_FS.replace('#define MAPPED 0', '#define MAPPED 1'), { kinds: 1 << n, cuts: 1, rind: 0, places: 1 << n })
   for (const slow of [false, true]) {
-    let drawn = 0; const d = new Drenched({ compileAsync: async () => {}, render: () => { drawn++ }, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => ({ flush() {} }) } as never, new THREE.Scene(), new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) })); d.slow = slow
+    let drawn = 0; const d = new Drenched({ compileAsync: async () => {}, render: () => { drawn++ }, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => ({ flush() {} }) } as never, new THREE.Scene(), new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) })); d.slow = slow; d.mild = slow ? null : true
     const texts = [1, 2, 3].map((n) => d.told(cut(n))); assert.equal(new Set(texts).size, 1)
     for (const fragmentShader of texts) await d.heard(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.RawShaderMaterial({ vertexShader: 'v', fragmentShader }))); assert.equal(drawn, 2, 'on both targets')
   }
@@ -103,7 +103,7 @@ test('every room is first drawn with the program that serves all, on a slow chip
 test('in dry weather a chip that is quick or a little slow goes over to each room\'s own program, one a call, the nearest first; a very slow one never does', async () => {
   const cut = (n: number) => worded(STONE_FS.replace('#define MAPPED 0', '#define MAPPED 1'), { kinds: 1 << n, cuts: 1, rind: 0, places: 1 << n }), wait = () => new Promise((r) => setTimeout(r, 30))
   for (const ms of [0, 150, 700]) {
-    const scene = new THREE.Scene(), d = new Drenched({ compileAsync: async () => {}, render: () => {}, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => ({ flush() {} }) } as never, scene, new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) })); d.slow = ms > 0; d.cost = ms
+    const scene = new THREE.Scene(), d = new Drenched({ compileAsync: async () => {}, render: () => {}, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => ({ flush() {} }) } as never, scene, new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) })); d.slow = ms > 0; d.cost = ms; d.mild = ms ? null : true
     const m = [1, 2, 3].map((n) => { const x = new THREE.RawShaderMaterial({ vertexShader: 'v', fragmentShader: d.told(cut(n)), uniforms: { n: { value: n } } }); x.userData.own = cut(n); return new THREE.Mesh(new THREE.BufferGeometry(), x) }), has = () => m.map((x, i) => x.material.fragmentShader === cut(i + 1)), u = m.map((x) => x.material.uniforms); scene.add(...m)
     d.rank = (x) => (x === m[1] ? 0 : x === m[0] ? 1 : 2)
     d.back(() => false); await wait(); assert.deepEqual(has(), [false, false, false], 'somebody moves')
@@ -124,4 +124,15 @@ test('a chip of Apple is known as slow with new programs before the first of the
   const chip = (name: string | null) => late({ getExtension: () => (name === null ? null : { UNMASKED_RENDERER_WEBGL: 1 }), getParameter: () => name } as never)
   for (const n of ['ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)', 'Apple GPU']) assert.ok(chip(n), n)
   for (const n of ['ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Direct3D11 vs_5_0 ps_5_0, D3D11)', 'ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)', 'Mali-G78', null]) assert.ok(!chip(n), String(n))
+})
+
+test('the first room tells by its own program how quick a chip is: a quick one then begins with what serves all and still goes over to each room\'s own, whatever the wet programs take; one that turns out slow has rooms with their own only before the doors open', async () => {
+  const cut = (n: number) => worded(STONE_FS.replace('#define MAPPED 0', '#define MAPPED 1'), { kinds: 1 << n, cuts: 1, rind: 0, places: 1 << n }), all = whole(cut(1))
+  for (const ms of [0, 160]) {
+    let until = 0; const d = new Drenched({ compileAsync: async () => {}, render: () => {}, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => ({ flush() {}, SYNC_GPU_COMMANDS_COMPLETE: 1, fenceSync: () => ({}), clientWaitSync: () => (performance.now() < until ? 0 : 1), getSyncParameter: () => (performance.now() < until ? 0 : 1), deleteSync() {}, isContextLost: () => false }) } as never, new THREE.Scene(), new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) }))
+    let n = 0; (d as unknown as { timed: () => Promise<number> }).timed = async () => (n++ ? 5 : ms); assert.equal(d.told(cut(1), true), cut(1)); until = 0
+    await d.heard(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.RawShaderMaterial({ vertexShader: 'v', fragmentShader: cut(1) }))); assert.equal(d.mild, !ms); assert.equal(d.slow, !!ms)
+    assert.equal(d.told(cut(2), true), ms ? cut(2) : all); assert.equal(d.told(cut(2)), all)
+    ;(d as unknown as { timed: () => Promise<number> }).timed = async () => 700; await d.heard(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.RawShaderMaterial({ vertexShader: 'v', fragmentShader: all }))); assert.equal(d.slow, !!ms, 'what serves all does not tell')
+  }
 })
