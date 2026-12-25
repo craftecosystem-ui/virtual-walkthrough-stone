@@ -113,7 +113,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         studio.send({ stone: 'ready' })
         if (!hush && !shots) void import('../visits').then((v) => { if (!dead) uncount = v.countVisit(e) }).catch((x) => report(x, 'visits'))
         if (!hush) void openSound(e).then((s) => { if (dead) s.dispose(); else { noise = s; onCue(s.cue); setSound(s) } }).catch((x) => report(x, 'sound'))
-        if (back) { const b = back; back = null; set({ phase: 'walk' }); e.teleport(b.x, b.z, b.yaw, b.pitch, b.y); if (b.rain) e.already = 4; e.start(); setAgain(false) }
+        if (back) { const b = back; back = null; set({ phase: 'walk' }); e.teleport(b.x, b.z, b.yaw, b.pitch, b.y); if (b.rain) e.already = 300; e.start(); setAgain(false) }
         else { backdrop(); e.start(); if (q.has('autostart') && q.has('guided')) startGuide(+(q.get('guided') || 1) - 1); else if (q.has('autostart')) { enter({ arrival: !q.has('noarrival') && !shots && !q.has('tour') }); if (q.has('tour')) playFilm() } }
       } catch (x) { if (!dead) { console.error(x); report(x, 'load'); setTrouble('load') } }
     })()

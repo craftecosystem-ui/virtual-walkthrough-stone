@@ -707,7 +707,7 @@ export class Engine {
   signs: Signs | null = null
   panels: Panels | null = null
   private rain: Rain | null = null
-  /** For so many pictures the weather hurries: somebody comes back into rain that fell already. */
+  /** For so many pictures at most the weather hurries, until all the rain is there: somebody comes back into rain that fell already. */
   already = 0
   private held2 = 0
   cloth: Cloth | null = null
@@ -1487,7 +1487,8 @@ export class Engine {
     if (this.rising.size) this.rise()
     this.cubeStep()
     this.wet.update(dt); this.torch(dt, s.torch && !this.inspect && !this.film.playing && !this.flight)
-    if (this.rain?.update(this.already > 0 && this.already-- ? 60 : dt, s.rain, c.position, !INDOOR.includes(zone), !!(this.u.uWater.value as THREE.Vector4).x)) { this.applyHour(this.to, this.mix); this.stale = performance.now() }
+    this.already = s.rain && (this.u.uRain.value as number) < 1 ? Math.max(0, this.already - 1) : 0
+    if (this.rain?.update(this.already ? 60 : dt, s.rain, c.position, !INDOOR.includes(zone), !!(this.u.uWater.value as THREE.Vector4).x)) { this.applyHour(this.to, this.mix); this.stale = performance.now() }
     { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court'), free && sees.includes('stepwell'), s.still); this.cloth?.update(dt, sees.includes('bazaar'), this.visitor.pos, s.still); this.signs?.show(EVERY); this.marks?.update(dt, c.position, this.expo, s.phase === 'walk' && !this.flight, !this.inspect && !this.film.playing) }
     if (this.seen(zone).includes('frieze')) void this.panelling()
     if (this.stocked && step === undefined && (this.late.size || !this.hung || [...this.lits.values()].some((l) => !l.ready)) && [this.lacking(zone), this.bare(zone)].includes(true)) this.post.shut = 0 // the head has turned to it in this very picture
