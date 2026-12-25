@@ -7,7 +7,9 @@ import { randomUUID } from 'node:crypto'
 import { audit } from '../audit'
 import { nowIso } from '../db'
 import { route } from '../http'
+import { settingIn } from '../../stone/sutradhar/lines'
 import { siteId } from '../site'
+import { known, pageValues } from '../sutradhar'
 import { createRateLimiter, fail, ID_RE, inList, isItemKind, isRecord, readBulkIds } from '../util'
 
 const commentLimit = createRateLimiter(5, 60_000) // 5 per minute per user
@@ -40,6 +42,7 @@ export const listComments = route(async (c) => {
   const id = c.url.searchParams.get('itemId') ?? ''
   if (Boolean(kind) !== Boolean(id)) return fail(400, 'Pass both itemKind and itemId, or neither for the guestbook')
   if (kind && !isItemKind(kind)) return fail(400, 'Invalid itemKind')
+  const set = await pageValues(); if (!settingIn(set, 'visitors', 'comments', {})) return []
   const rows = await c.db.query<Row>(
     `SELECT c.*, u.display_name FROM comments c JOIN users u ON u.id = c.user_id
      WHERE c.site = $3 AND c.item_kind = $1 AND c.item_id = $2 AND c.hidden = 0
@@ -60,11 +63,15 @@ export const postComment = route(async (c) => {
   if (Boolean(kind) !== Boolean(id)) return fail(400, 'Pass both itemKind and itemId, or neither for the guestbook')
   if (kind && !isItemKind(kind)) return fail(400, 'Invalid itemKind')
   if (id && !ID_RE.test(id)) return fail(400, 'Invalid itemId')
+  const told = await known(), set = told ?? [], longest = settingIn(set, 'visitors', 'commentsLongest', {})
+  if (!settingIn(set, 'visitors', 'comments', {})) return fail(403, 'The guest book is closed at present')
   const body = typeof b.body === 'string' ? b.body.trim() : ''
-  if (body.length < 1 || body.length > 1000) return fail(400, 'Comment must be 1–1000 characters')
+  if (body.length < 1 || body.length > longest) return fail(400, `Comment must be 1–${longest} characters`)
   if (!commentLimit(user.id)) return fail(429, 'You are commenting too fast, please wait a minute')
   // Every visitor's line waits until a curator has read it, however they signed in. Staff write as the museum.
-  const hidden = user.role === 'visitor' ? 1 : 0
+  // The curators can let those with a proved address be seen at once (Sutradhar); while that cannot be told, all wait.
+  const waits = async () => !told || settingIn(set, 'visitors', 'commentsHeld', {}) || !Number((await c.db.one<{ email_verified: number }>('SELECT email_verified FROM users WHERE id = $1', [user.id]))?.email_verified)
+  const hidden = user.role === 'visitor' && (await waits()) ? 1 : 0
   const row: Row = { id: randomUUID(), item_kind: kind, item_id: id, body, hidden, created_at: nowIso(), display_name: user.displayName }
   // The id is minted just above, so only a second run of this same statement can conflict with it, and
   // that must store nothing rather than report a saved comment as failed (23505). Nothing sends a write

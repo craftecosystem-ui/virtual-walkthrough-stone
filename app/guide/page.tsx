@@ -1,31 +1,33 @@
 import type { Metadata } from 'next'
-import { LANGS } from '../../src/stone/i18n/core'
+import { langsOffered } from '../../src/stone/i18n/core'
 import { pages } from '../../src/stone/i18n/more/pages'
 import { alternates, spoken, titled, type Search } from '../../src/stone/i18n/page'
 import '../../src/stone/i18n/fonts.css'
 import { licenceUrl, onView, scaleNote, sourceLink } from '../../src/stone/ui/content'
-import { STATIONS, ZONES } from '../../src/stone/world/plan'
+import { STATIONS } from '../../src/stone/world/plan'
+import { roomsFor, stationsFor } from '../../src/stone/sutradhar/pages'
 import { placesOf } from '../../src/stone/world/twins'
+import { SITE } from '../../src/site'
 import { publishedContent } from '../content'
 import { Foot, Head } from '../Frame'
 import { PrintButton } from './PrintButton'
 
-export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> { const { w } = await spoken(searchParams); return { title: titled(w, w.t('guide.title')), description: w.part(pages)('page.guide.about'), alternates: alternates('/guide') } }
+export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> { const { w, rows } = await spoken(searchParams); return { title: titled(w, w.t('guide.title')), description: w.part(pages)('page.guide.about'), alternates: alternates('/guide', rows) } }
 export const dynamic = 'force-dynamic'
 
 export default async function GuidePage({ searchParams }: { searchParams: Search }) {
-  const s = await spoken(searchParams), { w, lang, to } = s, { t } = w
+  const s = await spoken(searchParams), { w, lang, to, rows } = s, { t } = w, ZONES = roomsFor(rows)
   const { pieces: all, texts } = await publishedContent(), pieces = onView(all)
   return (
     <div className="pg" lang={lang} dir={w.dir}>
       <Head s={s} />
       <main id="main" className="pg-doc st-tongue" lang={lang}>
         <header><h1>{t('guide.title')}</h1><p className="pg-lead">{(lang === 'en' && texts?.intro) || t('guide.lead')} {t('guide.count', { works: pieces.length, rooms: ZONES.filter((z) => z.id !== 'rim').length })}</p>
-          <p className="pg-row pg-noprint"><PrintButton label={t('guide.print')} />{LANGS.filter((l) => l.id !== lang).map((l) => <a key={l.id} href={l.id === 'en' ? '/guide' : `/guide?lang=${l.id}`} lang={l.id} hrefLang={l.id} className="st-native">{l.native}</a>)}</p>
+          <p className="pg-row pg-noprint"><PrintButton label={t('guide.print')} />{langsOffered(rows, SITE.defaultExhibitionId).filter((l) => l.id !== lang).map((l) => <a key={l.id} href={l.id === 'en' ? '/guide' : `/guide?lang=${l.id}`} lang={l.id} hrefLang={l.id} className="st-native">{l.native}</a>)}</p>
           {lang !== 'en' && <p className="pg-small">{t('guide.labels')}</p>}
           <nav aria-label={t('guide.rooms')} className="pg-noprint"><ul className="pg-jump">{ZONES.map((z) => <li key={z.id}><a href={`#${z.id}`}>{w.room(z.id).name}</a></li>)}</ul></nav></header>
         {ZONES.map((z) => {
-          const list = pieces.filter((p) => placesOf(p, pieces)[0]?.zone === z.id), todo = STATIONS.filter((s) => s.zone === z.id), room = w.room(z.id)
+          const list = pieces.filter((p) => placesOf(p, pieces)[0]?.zone === z.id), todo = stationsFor(STATIONS, rows).filter((s) => s.zone === z.id), room = w.room(z.id)
           return (
             <section key={z.id} id={z.id} aria-labelledby={`h-${z.id}`} className="pg-room">
               <h2 id={`h-${z.id}`}>{room.name}</h2><p className="pg-lead">{room.about}</p><p className="pg-noprint"><a href={to(`/gallery#zone=${z.id}`)}>{t('guide.stand')}</a></p>

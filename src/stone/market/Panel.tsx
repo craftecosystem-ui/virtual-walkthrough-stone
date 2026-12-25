@@ -7,7 +7,9 @@ import { stamp } from '../ui/passport'
 import { visitPiece } from '../ui/session'
 import type { Station } from '../world/plan'
 import { Commission } from './Commission'
-import { BasketLink, BasketView, Browse, Go, HostProvider, ItemView, type Host, type View } from './parts'
+import { offerOf } from './offer'
+import { BasketLink, BasketView, Browse, Go, HostProvider, ItemView, Offers, type Host, type View } from './parts'
+import { setting } from '../sutradhar/lines'
 import { fetchListings } from './store'
 import type { PublicListing } from './types'
 import './market.css'
@@ -29,8 +31,9 @@ export default function Panel({ station, onClose }: { station: Station; onClose:
   // the seal is for looking, not for sending anything
   useEffect(() => { if (view.at === 'item') stamp(station.id) }, [view, station.id])
   const host: Host = { href: () => '', go, see: (piece) => { onClose(); visitPiece(piece) } }, item = view.at === 'item' ? listings?.find((l) => l.id === view.id) : undefined
+  const [offer] = useState(() => offerOf({ categories: setting('bazaar', 'categories'), orders: setting('bazaar', 'orders'), stones: setting('bazaar', 'stones'), finishes: setting('bazaar', 'finishes'), tallest: setting('bazaar', 'tallest'), asks: setting('visitors', 'enquiries') }))
   return (
-    <HostProvider value={host}>
+    <HostProvider value={host}><Offers is={offer}>
       <dialog ref={ref} data-ui lang={g.lang} className="st-sheet st-sheet--wide mk mk--dark mk-panel" aria-labelledby="mk-title" onCancel={(e) => { if (e.target === ref.current) { e.preventDefault(); onClose() } }} onClose={(e) => { if (e.target === ref.current && !ref.current?.open) onClose() }} onClick={(e) => { if (e.target === ref.current) onClose() }}>
         <header className="mk-panel__head"><h2 id="mk-title">{w.station(station.id).name}</h2><p className="mk-row">{view.at !== 'browse' && <Go to={{ at: 'browse' }} className="mk-btn">{g('market.all')}</Go>}{view.at !== 'basket' && <BasketLink />}<button type="button" className="mk-btn" onClick={onClose}>{w.t('sheet.close')}</button></p></header>
         <div ref={body} className="mk-panel__in" tabIndex={-1}>
@@ -39,9 +42,9 @@ export default function Panel({ station, onClose }: { station: Station; onClose:
             : !listings ? <p className="mk-none" role="status">{g('market.loading')}</p>
             : view.at === 'basket' ? <BasketView listings={listings} heading="h3" />
             : item ? <ItemView key={item.id} l={item} heading="h3" />
-            : <><p className="mk-lead mk-panel__say">{g('market.promise')}</p><Browse listings={listings} /></>}
+            : <>{offer.asks && <p className="mk-lead mk-panel__say">{g('market.promise')}</p>}<Browse listings={listings} /></>}
         </div>
       </dialog>
-    </HostProvider>
+    </Offers></HostProvider>
   )
 }

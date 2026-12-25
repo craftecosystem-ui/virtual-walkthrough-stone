@@ -27,7 +27,7 @@ import { clean, FieldError, LISTING_ID, normalizeEnquiry } from '../../stone/mar
 import { buyRefusal, normalizeListing, pieceRefusal, problems, saysIvory } from '../../stone/market/rules'
 import { GUIDES, seedListings } from '../../stone/market/seed'
 import { tell } from '../tell'
-import { ENQUIRY_STATES, labelOf, LIMITS, minorDigits, PURPOSES, wishText, type Enquiry, type EnquiryState, type Listing, type PublicListing, type Purpose } from '../../stone/market/types'
+import { ENQUIRY_STATES, labelOf, LIMITS, minorDigits, PURPOSES, TALL, wishText, type Enquiry, type EnquiryState, type Listing, type PublicListing, type Purpose } from '../../stone/market/types'
 import { SITE } from '../../site'
 import { type Actor, audit } from '../audit'
 import { checkExpected, defaultExhibitionRow, getMeta, listArtisansPublic, setMeta } from '../contentStore'
@@ -39,6 +39,10 @@ import { readDraft, readPublished } from '../stone'
 import type { StorageDriver } from '../storage'
 import { createOrder } from './orders'
 import { createRateLimiter, decodeParam, fail, HttpError, inList, isRecord } from '../util'
+import { settingIn } from '../../stone/sutradhar/lines'
+import { bazaarAsks, bazaarOpen, offerFor } from '../../stone/sutradhar/pages'
+import type { Row as SetRow } from '../../stone/sutradhar/reach'
+import { pageValues } from '../sutradhar'
 
 interface Row { id: string; draft: unknown; live: unknown; archived: number; sort: number; updated_at: string; updated_by: string | null; published_at: string | null }
 
@@ -88,11 +92,14 @@ type Pieces = Awaited<ReturnType<typeof collection>>
 /** Both the studio's copy and the one on show must be the workshop's own, and free of a hold. */
 const refusal = (c: Pieces, piece: string) => pieceRefusal(piece, c.now.get(piece)) ?? (c.shown.has(piece) ? pieceRefusal(piece, c.shown.get(piece)) : null)
 
+/** The shelf's own order, and before or behind it what Sutradhar moves. */
+const inTurn = (rows: Row[], set: readonly SetRow[]) => { if (!set.some((r) => r.key === 'bazaar.order')) return rows; const at = new Map(rows.map((r) => [r.id, settingIn(set, 'bazaar', 'order', { work: { type: 'listings', id: String(r.id) } })])); return [...rows].sort((a, b) => at.get(a.id)! - at.get(b.id)!) }
+
 /** Everything visitors may see, in the curators' order. */
 export async function publicListings(db: Db): Promise<PublicListing[]> {
   await ready(db)
-  const [rows, pieces, makers] = await Promise.all([db.query<Row>('SELECT * FROM market_listings WHERE site = $1 AND live IS NOT NULL AND archived = 0 ORDER BY sort, id', [siteId()]), collection(db), listArtisansPublic(db)])
-  return rows.flatMap((r): PublicListing[] => {
+  const [rows, pieces, makers, set] = await Promise.all([db.query<Row>('SELECT * FROM market_listings WHERE site = $1 AND live IS NOT NULL AND archived = 0 ORDER BY sort, id', [siteId()]), collection(db), listArtisansPublic(db), pageValues()])
+  return inTurn(rows, set).flatMap((r): PublicListing[] => {
     const { confirmed, maker, ...l } = parseJson<Listing>(r.live), m = maker ? makers.find((x) => x.id === maker && !x.placeholder) : undefined
     if (l.piece && refusal(pieces, l.piece)) return []
     const p = l.piece ? pieces.shown.get(l.piece) : undefined, payNow = !!l.price && !l.guide && (l.availability === 'available' || l.availability === 'order') && providersFor(l.price.currency).length > 0
@@ -102,7 +109,7 @@ export async function publicListings(db: Db): Promise<PublicListing[]> {
 
 /** GET /api/market */
 export const publicMarket = route(async (c) => {
-  const listings = await publicListings(c.db)
+  const listings = bazaarOpen(await pageValues()) ? await publicListings(c.db) : []
   c.headers.set('cache-control', 'public, max-age=0, s-maxage=15')
   return { listings }
 })
@@ -247,7 +254,15 @@ export const sendEnquiry = route(async (c) => {
   const answer = (ref: string, next: Next) => { c.status = 201; return { ref, next } }
   // `website` is a field no person sees. A robot that fills it in is thanked, and nothing is kept.
   if (isRecord(b) && b.website) return answer(newRef(), { kind: 'reply' })
-  const e = asField(() => normalizeEnquiry(b))
+  const e = asField(() => normalizeEnquiry(b)), set = await pageValues()
+  if (!bazaarAsks(set)) return tell(403, 'market.shut')
+  if (e.wish) {
+    const o = offerFor(set), has = (l: readonly { id: string }[], id: string) => l.some((x) => x.id === id)
+    if (!has(o.kinds, e.wish.kind)) return tell(400, 'form.no.kind', { field: 'wish.kind' })
+    if (!has(o.stones, e.wish.stone)) return tell(400, 'form.no.stone', { field: 'wish.stone' })
+    if (!has(o.finishes, e.wish.finish)) return tell(400, 'form.no.finish', { field: 'wish.finish' })
+    if (e.wish.height > o.tallest) return tell(400, 'form.no.height', { field: 'wish.height', vars: { min: TALL.min, max: o.tallest } })
+  }
   const on = new Map((await publicListings(c.db)).map((l) => [l.id, l])), gone = e.items.filter((i) => !on.has(i.id)).map((i) => i.id)
   if (gone.length) return tell(400, 'form.no.gone', { field: 'items', gone })
   const items = e.items.map(({ id, qty }): Enquiry['items'][number] => { const l = on.get(id)!; return { id, title: l.title, qty, ...(l.price ? { price: l.price, ...(l.guide ? { guide: true } : {}) } : {}) } })

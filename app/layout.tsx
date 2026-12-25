@@ -16,18 +16,17 @@ import '../src/stone/ui/a11y.css'
 import './stone.css'
 import { ServiceWorkerRegistration } from '../src/museum/pwa/ServiceWorkerRegistration'
 import { house } from '../src/stone/i18n/more/house'
+import { found } from './found'
 
 /** In English; the pages that know their visitor's language say it themselves (generateMetadata). */
 const NAME = house['site.name'], TITLE = house['site.title'], DESCRIPTION = house['site.about']
-export const metadata: Metadata = {
+/** Asked of Sutradhar once a minute at most, and only where it is switched on. */
+export const generateMetadata = async (): Promise<Metadata> => ({
+  ...(await found({ title: TITLE, description: DESCRIPTION, siteName: NAME, page: { default: TITLE, template: `%s · ${NAME}` } })),
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
-  title: { default: TITLE, template: `%s · ${NAME}` },
-  description: DESCRIPTION,
   icons: { icon: '/favicon.svg', apple: '/brand/icon-512.png' },
   manifest: '/manifest.webmanifest',
-  openGraph: { type: 'website', siteName: NAME, title: TITLE, description: DESCRIPTION },
-  twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION },
-}
+})
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#15120f' }
 
 export default function RootLayout({ children }: { children: ReactNode }) {

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Lang } from '../../src/stone/i18n/core'
 import { languageOf } from '../../src/stone/i18n/languages'
 import { LangMenu } from './LangMenu'
+import type { Section } from '../../src/stone/sutradhar/pages'
 import type { PageWords } from './words'
 
 /**
@@ -15,8 +16,8 @@ import type { PageWords } from './words'
  * The landing page scrolls inside `.lp` (the museum's global stylesheet locks <body>), so
  * every scroll listener / observer here is rooted on that element.
  */
-export function LandingNav({ lang, w, title, gallery, tour, guide }: { lang: Lang; w: PageWords; title: string; gallery: string; tour: string; guide: string }) {
-  const links = useMemo(() => [{ href: '#about', label: w.nav.about }, { href: '#spaces', label: w.nav.spaces }, { href: '#experience', label: w.nav.experience }, { href: '#visit', label: w.nav.visit }, { href: '#access', label: w.nav.access }, { href: lang === 'en' ? '/bazaar' : `/bazaar?lang=${lang}`, label: w.nav.bazaar }], [w, lang])
+export function LandingNav({ lang, w, title, gallery, tour, guide, sections, bazaar, langs, marks, news }: { lang: Lang; w: PageWords; title: string; gallery: string; /** null: there is no film to watch */ tour: string | null; guide: string; /** the parts of the page there are, in their order */ sections: readonly Section[]; bazaar: boolean; langs: readonly Lang[]; /** other partners' marks; empty: the museum's own */ marks: { one: string; two: string; nameOne: string; nameTwo: string }; /** a notice of the curators, above everything */ news: { text: string; link: string } | null }) {
+  const links = useMemo(() => [...sections.flatMap((k) => (k === 'partners' || k === 'closing' ? [] : [{ href: `#${k}`, label: w.nav[k] }])), ...(!bazaar ? [] : [{ href: lang === 'en' ? '/bazaar' : `/bazaar?lang=${lang}`, label: w.nav.bazaar }])], [w, lang, sections, bazaar])
   // the layout, which writes <html>, does not see the address
   useEffect(() => { const h = document.documentElement, l = languageOf(lang); h.lang = l.tag; h.dir = l.dir; return () => { h.lang = 'en'; h.removeAttribute('dir') } }, [lang])
   const barRef = useRef<HTMLElement>(null)
@@ -138,9 +139,10 @@ export function LandingNav({ lang, w, title, gallery, tour, guide }: { lang: Lan
 
   return (
     <header ref={barRef} className={cls}>
+      {news && !open && <p className="lp-news">{news.link ? <a href={news.link}>{news.text}</a> : news.text}</p>}
       <div className="lp-nav__bar">
         <a className="lp-nav__brand lp-plaque" href="#top" aria-label={`${title}. ${w.top}`} onClick={() => open && close(false)}>
-          <img src="/brand/dc-handicrafts.png" width={642} height={240} alt="DC Handicrafts" />
+          {marks.one ? <img src={marks.one} alt={marks.nameOne} /> : <img src="/brand/dc-handicrafts.png" width={642} height={240} alt="DC Handicrafts" />}
         </a>
 
         <nav className="lp-nav__links" aria-label={w.sections}>
@@ -152,12 +154,12 @@ export function LandingNav({ lang, w, title, gallery, tour, guide }: { lang: Lan
         </nav>
 
         <div className="lp-nav__end">
-          <LangMenu lang={lang} label={w.language} />
+          {langs.length > 1 && <LangMenu lang={lang} label={w.language} langs={langs} />}
           <a className="lp-nav__cta" href={gallery}>
             {w.enter}
           </a>
           <span className="lp-nav__iit lp-plaque">
-            <img src="/brand/iit-kharagpur.svg" width={268} height={300} alt="IIT Kharagpur" />
+            {marks.two ? <img src={marks.two} alt={marks.nameTwo} /> : <img src="/brand/iit-kharagpur.svg" width={268} height={300} alt="IIT Kharagpur" />}
           </span>
           <button
             ref={menuBtnRef}
@@ -191,9 +193,11 @@ export function LandingNav({ lang, w, title, gallery, tour, guide }: { lang: Lan
           <a className="lp-btn lp-btn--primary" href={gallery}>
             {w.enter}
           </a>
-          <a className="lp-btn lp-btn--line" href={tour}>
-            {w.tour}
-          </a>
+          {tour && (
+            <a className="lp-btn lp-btn--line" href={tour}>
+              {w.tour}
+            </a>
+          )}
           <a className="lp-menu__guide" href={guide}>
             {w.textGuide}
           </a>

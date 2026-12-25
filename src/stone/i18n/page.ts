@@ -2,7 +2,8 @@
 import type { Metadata } from 'next'
 import type { Speech } from './Speak'
 import type { Row } from '../sutradhar/reach'
-import { ENGLISH, isLang, LANGS, langsOffered, relaid, tongue, wordsOf, type Key, type Lang, type Tongue, type Words } from './core'
+import { ENGLISH, isLang, langsOffered, relaid, tongue, wordsOf, type Key, type Lang, type Tongue, type Words } from './core'
+import { SITE } from '../../site'
 import { linkIn } from './link'
 import { house } from './more/house'
 import { market } from './more/market'
@@ -10,7 +11,7 @@ import { market } from './more/market'
 export type Search = Promise<Record<string, string | string[] | undefined>>
 export interface Spoken { w: Tongue; lang: Lang; chosen: Lang | null; /** a link of this site, in the language chosen here */ to: (href: string) => string; words: Words; /** what the curators have set, for `settingIn` */ rows: readonly Row[] }
 export async function spoken(search: Search): Promise<Spoken> {
-  const { lang: q } = await search, rows = await (await import('../../server/sutradhar')).pageValues(), at = isLang(q) && langsOffered(rows).some((l) => l.id === q) ? q : null, lang = at ?? 'en', words = relaid(await wordsOf(lang), rows, lang)
+  const { lang: q } = await search, rows = await (await import('../../server/sutradhar')).pageValues(), at = isLang(q) && langsOffered(rows, SITE.defaultExhibitionId).some((l) => l.id === q) ? q : null, lang = at ?? 'en', words = relaid(await wordsOf(lang), rows, lang, SITE.defaultExhibitionId)
   return { w: tongue(lang, words), lang, chosen: at, words, rows, to: linkIn(at ?? undefined) }
 }
 /** The words of text that the bazaar's parts use beside their own. A test keeps this list whole. */
@@ -23,5 +24,5 @@ export function forBazaar({ lang, chosen, words }: Spoken, lines: readonly strin
 }
 /** A page's title under the museum's name, in the page's language. */
 export const titled = (w: Tongue, title: string): Metadata['title'] => ({ absolute: `${title} · ${w.part(house)('site.name')}` })
-/** The same page in every language, for search engines. */
-export const alternates = (path: string): Metadata['alternates'] => ({ canonical: path, languages: Object.fromEntries(LANGS.map((l) => [l.bcp47, l.id === 'en' ? path : `${path}?lang=${l.id}`])) })
+/** The same page in every language there is to choose, for search engines. */
+export const alternates = (path: string, rows: readonly Row[] = []): Metadata['alternates'] => ({ canonical: path, languages: Object.fromEntries(langsOffered(rows, SITE.defaultExhibitionId).map((l) => [l.bcp47, l.id === 'en' ? path : `${path}?lang=${l.id}`])) })

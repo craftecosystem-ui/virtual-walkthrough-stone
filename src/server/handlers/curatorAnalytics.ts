@@ -18,6 +18,8 @@ import { type Db, nowIso, type Param, type Queryable } from '../db'
 import { type Call, route } from '../http'
 import { currentSite, metaKey, siteId } from '../site'
 import { fail, isRecord } from '../util'
+import { settingIn } from '../../stone/sutradhar/lines'
+import { known } from '../sutradhar'
 
 export const HEAT_CELL_M = 0.5
 export const POS_SAMPLE_SEC = 2
@@ -314,6 +316,8 @@ export const exportRoute = route(async (c) => {
 /* ------------------------------------------------------------------ */
 
 export async function retentionDays(db: Db): Promise<number> {
+  const rows = await known(); if (!rows) throw new Error('what is set for the visitor analytics cannot be read now') // rather nothing is removed than too much
+  const set = settingIn(rows, 'visitors', 'countingDays', {}); if (set) return set
   const v = Number(await getMeta(db, metaKey('analytics_retention_days')))
   return Number.isFinite(v) && v >= 1 ? Math.round(v) : DEFAULT_RETENTION_DAYS
 }

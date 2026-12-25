@@ -1,9 +1,11 @@
 import type { Metadata } from 'next'
 import { doorValues } from '../../src/server/sutradhar'
 import { SITE } from '../../src/site'
+import { house } from '../../src/stone/i18n/more/house'
 import { StoneClient } from '../../src/stone/ui/StoneClient'
+import { found } from '../found'
 
-export const metadata: Metadata = { title: 'Enter' }
+export const generateMetadata = (): Promise<Metadata> => found({ title: house['site.title'], description: house['site.about'], siteName: house['site.name'], page: 'Enter' })
 
 /** Made anew once a minute at most, for what the curators have set. */
 export const revalidate = 60

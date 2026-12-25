@@ -4,10 +4,13 @@ import type { StoneContent } from '../src/stone/content/types'
 import { findExhibition } from '../src/server/contentStore'
 import { services } from '../src/server/services'
 import { readPublished } from '../src/server/stone'
+import { pageValues } from '../src/server/sutradhar'
 import { SITE } from '../src/site'
+import { worksFor } from '../src/stone/sutradhar/pages'
 
 /** What visitors see now, for the pages that are read rather than walked. Falls back to the build's own museum. */
-export async function publishedContent(): Promise<StoneContent> {
+export async function publishedContent(): Promise<StoneContent> { const [is, rows] = await Promise.all([published(), pageValues()]); return rows.length ? { ...is, pieces: worksFor(is.pieces, rows) } : is }
+async function published(): Promise<StoneContent> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     return await Promise.race([

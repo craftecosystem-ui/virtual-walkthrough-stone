@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
 /** Not for visitors, or given to the translators in another way. */
-const OUT = [/^src\/stone\/i18n\//, /^src\/stone\/world\//, /^src\/stone\/engine\/film\.ts$/, /^src\/stone\/staff\//, /^src\/stone\/content\//, /^app\/(admin|api|media)\//, /^app\/landing\/words\.ts$/, /^src\/stone\/market\/rules\.ts$/]
+const OUT = [/^src\/stone\/sutradhar\//, /^src\/stone\/i18n\//, /^src\/stone\/world\//, /^src\/stone\/engine\/film\.ts$/, /^src\/stone\/staff\//, /^src\/stone\/content\//, /^app\/(admin|api|media)\//, /^app\/landing\/words\.ts$/, /^src\/stone\/market\/rules\.ts$/]
 /** The older parts a visitor of this museum still meets. */
 const MORE = ['src/museum/pwa/ServiceWorkerRegistration.tsx', 'src/museum/pwa/UpdateToast.tsx']
 /** Words that stay, by file: names, and what only the workshop or a machine reads. */

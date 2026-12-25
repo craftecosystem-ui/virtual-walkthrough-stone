@@ -13,11 +13,10 @@ import 'server-only'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { isShown, normalizePiece } from '../stone/content/check'
 import type { StoneContent, StonePiece } from '../stone/content/types'
-import { nearest, type At, type Row } from '../stone/sutradhar/reach'
+import { type Row } from '../stone/sutradhar/reach'
 import { cleanRows, LINES } from '../stone/sutradhar/settings'
 import { type ExhibitionRow, listItems } from './contentStore'
 import type { Queryable } from './db'
-import { SITE } from '../site'
 import { siteId } from './site'
 
 type Rec = Record<string, unknown>
@@ -105,39 +104,40 @@ export function putValues(values: Row[], rows: readonly ChangeRow[]): Row[] {
   }
   return now
 }
-/** What is set for these lines, here and for every museum. Only their keys: others are not for visitors. */
-async function rowsOf(db: Db, keys: string[]): Promise<Row[]> {
-  const rows = await db.query<Row>(`SELECT scope, key, json FROM sd_values WHERE ((museum = $1 AND scope NOT LIKE '*%') OR (museum = '*' AND scope LIKE '*%')) AND key IN (${keys.map((_, i) => `$${i + 2}`).join(', ')}) ORDER BY key, scope`, [siteId(), ...keys])
-  return rows.map((r) => ({ scope: r.scope, key: r.key, json: parsed(db, r.json) }))
+/** What is set, here and for every museum. Only for lines this museum has: others are not for visitors. */
+async function rowsOf(db: Db): Promise<Row[]> {
+  const rows = await db.query<Row>("SELECT scope, key, json FROM sd_values WHERE (museum = $1 AND scope NOT LIKE '*%') OR (museum = '*' AND scope LIKE '*%') ORDER BY key, scope", [siteId()])
+  return rows.flatMap((r) => (LINES.has(r.key) ? [{ scope: r.scope, key: r.key, json: parsed(db, r.json) }] : []))
 }
 /** Lines that only the server needs; the walk is not sent them. */
-const INWARD = /^(search|home|bazaar)\./
+const INWARD = /^(search\.|front\.|home\.(?!tips$)|bazaar\.order$|visitors\.(countingDays|commentsHeld)$)/
 const forWalk = (rows: Row[] | undefined) => rows?.filter((r) => !INWARD.test(r.key))
 /** What the curators have set, for the walk. undefined: the switch is off, or Sutradhar's tables did not answer, and the museum is as it was made. */
 export async function valuesFor(db: Db, env: Record<string, string | undefined> = process.env): Promise<Row[] | undefined> {
   if (env.SUTRADHAR_VALUES !== '1') return undefined
-  try { return forWalk(cleanRows(await rowsOf(db, [...LINES.keys()]))) ?? [] } catch (e) { console.error('[museum] Sutradhar’s values could not be read:', e); return undefined }
+  try { return forWalk(cleanRows(await rowsOf(db))) ?? [] } catch (e) { console.error('[museum] Sutradhar’s values could not be read:', e); return undefined }
 }
-let kept: { at: number; is: Promise<Row[]> } | null = null
+let kept: { at: number; is: Promise<Row[] | null> } | null = null
 /**
- * The same for the pages that are read, all lines of them. Asked for once a minute at most, and never waited for longer than two
- * seconds: without them a page is as it was made. Read one with `settingIn(rows, group, field, at)`.
+ * Every line that is set, for the pages and answers the server makes; null when that cannot be told now. Asked for once a minute at
+ * most, after a failure once in five seconds, and never waited for longer than two. Read one with `settingIn(rows, group, field, at)`.
  */
-export async function pageValues(env: Record<string, string | undefined> = process.env): Promise<readonly Row[]> {
-  if (env.SUTRADHAR_VALUES !== '1') return []
+export function known(env: Record<string, string | undefined> = process.env): Promise<Row[] | null> {
+  if (env.SUTRADHAR_VALUES !== '1') return Promise.resolve([])
   if (!kept || Date.now() - kept.at > 60_000) {
-    const ask = async () => cleanRows(await rowsOf((await (await import('./services')).services()).db, [...LINES.keys()])) ?? []
-    kept = { at: Date.now(), is: Promise.race([ask().catch(() => []), new Promise<Row[]>((done) => setTimeout(done, 2000, []).unref?.())]) }
+    const ask = async (): Promise<Row[]> => cleanRows(await rowsOf((await (await import('./services')).services()).db)) ?? []
+    const mine = { at: Date.now(), is: Promise.race([ask().catch(() => null), new Promise<null>((done) => setTimeout(done, 2000, null).unref?.())]) }
+    kept = mine
+    void mine.is.then((r) => { if (!r) mine.at -= 55_000 })
   }
   return kept.is
 }
+/** The same where a page is better shown as it was made than not at all. */
+export const pageValues = async (env: Record<string, string | undefined> = process.env): Promise<readonly Row[]> => (await known(env)) ?? []
+/** For tests: what was kept is asked for again. */
+export const forget = () => void (kept = null)
 /** What the museum's door needs: the lines of the walk. */
 export const doorValues = async () => forWalk([...(await pageValues())])
-/** The curators' words for search engines and shared links. */
-export async function searchWords(at: At = {}): Promise<{ title?: string; description?: string; picture?: string }> {
-  const rows = await pageValues(), of = (k: string) => nearest(rows, `search.${k}`, { exhibition: SITE.defaultExhibitionId, ...at })?.json as string | undefined
-  return Object.fromEntries((['title', 'description', 'picture'] as const).flatMap((k) => (of(k) ? [[k, of(k)]] : [])))
-}
 
 /** What is on show with the drafts in it, as publishing them would make it: a sculpture with a draft is taken from the working copy. */
 async function putIn(db: Queryable, ex: ExhibitionRow, on: StoneContent, rows: readonly ChangeRow[]): Promise<StoneContent> {

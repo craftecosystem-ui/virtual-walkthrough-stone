@@ -4,7 +4,7 @@ import { alternates, spoken, titled, type Search } from '../../src/stone/i18n/pa
 import { Foot, Head } from '../Frame'
 
 type Props = { searchParams: Search }
-export async function generateMetadata({ searchParams }: Props): Promise<Metadata> { const { w } = await spoken(searchParams), p = w.part(pages); return { title: titled(w, p('privacy.title')), description: p('privacy.about'), alternates: alternates('/privacy') } }
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> { const { w, rows } = await spoken(searchParams), p = w.part(pages); return { title: titled(w, p('privacy.title')), description: p('privacy.about'), alternates: alternates('/privacy', rows) } }
 
 /** Says only what the code does. If src/server or src/stone/visits.ts changes what is stored, change the words of this page with it (privacy.* in src/stone/i18n/more/pages.ts). */
 const PARTS = ['device', 'visit', 'others', 'account', 'bazaar', 'paying', 'who'] as const

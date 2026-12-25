@@ -12,6 +12,8 @@ import { graded, Lights, ofGrade, ownLight, ownRoom, tuned, warmer } from '../..
 import { phaseAt, shaded } from '../../src/stone/sutradhar/tweak'
 import { HOURS, lightAt } from '../../src/stone/sky/sun'
 
+/** Groups with a line for every text there is. */
+const TEXTS = ['words', 'front']
 const root = path.resolve(import.meta.dirname, '../..')
 const groups = Object.entries(SETTINGS) as unknown as [keyof typeof SETTINGS, { fields: Record<string, { built: unknown; kind: string }> }][]
 const files = (d: string): string[] => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(`${d}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${d}/${e.name}`] : []))
@@ -20,9 +22,10 @@ const row = (key: string, json: unknown, scope = 'museum') => ({ scope, key, jso
 afterEach(() => { hold(undefined); stand({ room: undefined, hour: undefined, lang: undefined, quality: undefined }) })
 
 it('reads every setting it offers, and for every place it says', () => {
-  const all = [...code].filter(([f]) => !f.endsWith('sutradhar/settings.ts')).map(([, s]) => s).join('\n')
-  for (const [g, { fields }] of groups) for (const f of Object.keys(fields)) {
-    const read = g === 'search' ? all.includes(`w.${f}`) : new RegExp(`\\b(setting\\(|settingIn\\(\\w+, )'${g}', '${f}'`).test(all)
+  const all = [...code].filter(([f]) => !/sutradhar\/(settings|lines)\.ts$/.test(f)).map(([, s]) => s).join('\n')
+  // the texts are read by their names, each like the next (relaid in i18n/core.ts and app/landing/words.ts)
+  for (const [g, { fields }] of groups) if (!TEXTS.includes(g)) for (const f of Object.keys(fields)) {
+    const read = new RegExp(`\\b(setting\\(|settingIn\\(\\w+, )'${g}', '${f}'`).test(all)
     assert.ok(read, `nothing reads ${g}.${f}`)
   }
   for (const k of [...Object.keys(REACH), ...ONLY]) assert.ok(LINES.has(k), k)
@@ -31,7 +34,7 @@ it('reads every setting it offers, and for every place it says', () => {
 it('is the museum as it was made when nothing is set', () => {
   assert.equal(touched(), false)
   for (const [g, { fields }] of groups) for (const [f, x] of Object.entries(fields)) {
-    assert.equal(setting(g, f as never), x.built)
+    if (!TEXTS.includes(g)) assert.equal(setting(g, f as never), x.built)
     assert.equal(wrong(x as never, x.built), null, `${g}.${f}: what was made is not allowed`)
   }
   // the very same objects and texts, not equal ones

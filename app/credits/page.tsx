@@ -13,7 +13,7 @@ import { publishedContent } from '../content'
 import { Foot, Head } from '../Frame'
 
 type Props = { searchParams: Search }
-export async function generateMetadata({ searchParams }: Props): Promise<Metadata> { const { w } = await spoken(searchParams); return { title: titled(w, w.t('more.credits')), description: w.part(pages)('credits.about'), alternates: alternates('/credits') } }
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> { const { w, rows } = await spoken(searchParams); return { title: titled(w, w.t('more.credits')), description: w.part(pages)('credits.about'), alternates: alternates('/credits', rows) } }
 export const dynamic = 'force-dynamic'
 
 const PH = 'https://polyhaven.com/a/', ACG = 'https://ambientcg.com/view?id='

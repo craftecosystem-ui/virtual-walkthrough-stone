@@ -21,6 +21,8 @@ import { type Db, nowIso, parseJson, type Queryable } from '../db'
 import { route } from '../http'
 import { PaymentError, providersFor, SERVICES } from '../payments'
 import { siteId } from '../site'
+import { bazaarOpen } from '../../stone/sutradhar/pages'
+import { pageValues } from '../sutradhar'
 import { createRateLimiter, fail, isRecord } from '../util'
 
 interface Row { id: string; ref: string; token: string; enquiry_id: string | null; state: OrderState; look: string; currency: Currency; amount: number; lines: unknown; created_at: string; updated_at: string; paid_at: string | null }
@@ -76,7 +78,7 @@ const toPublic = (o: Row): PublicOrder => {
 }
 const byToken = (db: Db, token: string) => (/^[A-Za-z0-9_-]{32}$/.test(token) ? db.one<Row>('SELECT * FROM market_orders WHERE site = $1 AND token = $2', [siteId(), token]) : Promise.resolve(undefined))
 /** For the pay page. */
-export async function orderFor(db: Db, token: string): Promise<PublicOrder | null> { const o = await byToken(db, token); if (!o) return null; await refresh(db, o.id); return toPublic((await byToken(db, token))!) }
+export async function orderFor(db: Db, token: string): Promise<PublicOrder | null> { const o = await byToken(db, token); if (!o) return null; await refresh(db, o.id); const now = toPublic((await byToken(db, token))!); /* a closed bazaar shows an order, and takes no money */ return bazaarOpen(await pageValues()) ? now : { ...now, providers: [] } }
 
 const looks = createRateLimiter(60, 10 * 60_000), pays = createRateLimiter(12, 10 * 60_000)
 /** GET /api/market/orders/:token */
@@ -94,6 +96,7 @@ export const payOrder = route<{ token: string }>(async (c) => {
   await orderFor(c.db, c.params.token); const o = (await byToken(c.db, c.params.token))!
   if (o.state !== 'open') return tell(409, o.state === 'paid' ? 'pay.no.already' : 'pay.no.closed')
   if (!provider || !providersFor(o.currency).includes(provider)) return tell(400, 'pay.no.way', { field: 'provider' })
+  if (!bazaarOpen(await pageValues())) return tell(403, 'market.shut')
   const lines = parseJson<Line[]>(o.lines)
   for (const l of lines) { const r = l.id ? await c.db.one<{ live: unknown }>('SELECT live FROM market_listings WHERE site = $1 AND id = $2', [siteId(), l.id]) : undefined; if (r?.live != null && parseJson<Listing>(r.live).availability === 'sold') return tell(409, 'pay.no.sold', { vars: { title: l.title } }) }
   const old = (await attemptsOf(c.db, o.id)).reverse().find((a) => a.provider === provider && a.state === 'open' && Date.now() - Date.parse(a.created_at) < 40 * 60_000)

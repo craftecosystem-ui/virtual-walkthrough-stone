@@ -13,7 +13,8 @@ export const first = <T>(all: readonly T[], ids: readonly string[], id: (x: T) =
 /* ---- rooms */
 /** The way into these leads only through another room. */
 const BEHIND: Partial<Record<string, string>> = { cells: 'stepwell', rim: 'upper' }
-export const closed = (id: string): boolean => { if (!touched()) return false; const l = setting('rooms', 'closed'); return l.length > 0 && (l.includes(id) || l.includes(BEHIND[id] ?? '')) }
+export const closedIn = (l: readonly string[], id: string) => l.length > 0 && (l.includes(id) || l.includes(BEHIND[id] ?? ''))
+export const closed = (id: string): boolean => touched() && closedIn(setting('rooms', 'closed'), id)
 export const anyClosed = () => touched() && setting('rooms', 'closed').length > 0
 export const roomsShown = () => first(ZONES, setting('rooms', 'order'), (z) => z.id).filter((z) => !closed(z.id))
 /** What the boards beside the doors say. */
