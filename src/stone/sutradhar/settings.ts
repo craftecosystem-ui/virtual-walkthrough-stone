@@ -15,7 +15,7 @@ export * from './lines'
 
 const short = (t: string) => (t.length > 70 ? `${t.slice(0, 68)}…` : t)
 const text = (t: string): Field<string> => ({ kind: 'text', label: short(t), built: '', most: Math.max(40, Math.ceil(t.length * 2.5)), says: t, ...(t.length > 90 ? { long: true } : {}) })
-const said = (texts: readonly (readonly [string, string])[]): Record<string, Field<string>> => Object.fromEntries(texts.map(([k, t]) => [k, t ? text(t) : { ...text(t), label: `Empty as made (${k})`, says: 'nothing' }]))
+const said = (texts: readonly (readonly [string, string])[]): Record<string, Field<string>> => Object.fromEntries(texts.map(([k, t]) => [k, t ? text(t) : { ...text(t), label: `Empty as made (${k})`, says: 'the words of the walk' }]))
 const pictures = (of: readonly (readonly [string, string])[]): Record<string, Field<string>> => Object.fromEntries(of.map(([k, name]) => [k, { kind: 'picture', label: `Picture: ${name}`, built: '', says: 'its own' } satisfies Field<string>]))
 const features = FEATURE_GROUPS.flat().map((f) => [`picture.${f.id}`, SAID.find(([k]) => k === `features.${f.id}.0`)![1]] as const)
 
