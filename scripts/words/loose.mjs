@@ -16,6 +16,7 @@ const MORE = ['src/museum/pwa/ServiceWorkerRegistration.tsx', 'src/museum/pwa/Up
 const STAYS = {
   'src/stone/market/parts.tsx': ['Leave this empty'], // a field no person sees
   'src/stone/games/atlas/places.ts': [/^[\w ]+$/], // the places as the labels write them, never shown
+  'src/stone/ui/daylight.ts': ['New Delhi'], // a city, written as the others in sky/place.ts are
   'src/stone/ui/Hud.tsx': ['W A S D'], 'src/stone/ui/Panel.tsx': [/^Shift \w$/], // keys
   'src/stone/ui/content.ts': ['CC BY 4.0'], 'src/stone/ui/Threshold.tsx': ['DC Handicrafts', 'st-trouble'], 'app/landing/LandingNav.tsx': ['DC Handicrafts', 'IIT Kharagpur'], 'app/page.tsx': ['DC Handicrafts'],
   'app/credits/page.tsx': [/^[\w ,.&]{3,60}$/], // the names of scans, their makers, typefaces and programs

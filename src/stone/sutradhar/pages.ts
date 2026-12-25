@@ -66,5 +66,5 @@ export function homeFor<R extends string, F extends { id: FeatureId }>(rows: rea
 /** The texts of the home page that are the curators' own, by their paths in app/landing/words.ts. */
 export function frontWords(rows: readonly Row[], lang: string): Record<string, string> {
   const keys = new Set(rows.flatMap((r) => (r.key.startsWith('front.') && !r.key.startsWith('front.picture.') ? [r.key.slice(6)] : [])))
-  return Object.fromEntries([...keys].flatMap((k) => { const v = settingIn(rows, 'front', k, here({ lang })); return v ? [[k, v]] : [] }))
+  return Object.fromEntries([...keys].flatMap((key) => { const v = settingIn(rows, 'front', key, here({ lang })); return v ? [[key, v]] : [] }))
 }
