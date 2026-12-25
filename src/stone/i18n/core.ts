@@ -18,7 +18,7 @@ export interface Words {
   film: Record<string, string>
   /** A work's title, text, place, date and stone, by their English; a label a curator has changed stays as written. */
   works: Record<string, string>
-  /** Set by the curators: the title and text of single works by their ids, and the film's lines in their order. */
+  /** Set by the curators: the title and text of single works by their ids, of things of the bazaar by "listings/<id>", and the film's lines in their order. */
   own?: Readonly<Record<string, { title: string; text: string }>>
   lines?: readonly string[]
   /** The words of more/, by their keys: games, demonstrations, bazaar, pages, what is painted on the walls. */
@@ -90,6 +90,8 @@ export interface Tongue {
   sayAt: (i: number, english: string) => string
   /** A work with its label in the visitor's language, line by line as far as there is one. */
   work: <P extends Label>(p: P) => P
+  /** What the curators wrote for one work, or for "listings/<id>", in this language. */
+  ownOf: (id: string) => { title: string; text: string } | undefined
   /** One line of a label. */
   line: (english: string) => string
   /** The language a line of a label is shown in, for screen readers. */
@@ -109,6 +111,7 @@ export const tongue = (lang: Lang, w: Words): Tongue => {
   const digits = w.digits ?? languageOf(lang).digits, line = (s: string) => w.works[s] ?? s, own = (k: keyof typeof house) => w.more?.[k] ?? (lang === 'en' ? house[k] : undefined), parts = new Map<object, unknown>(), num = (n: number, o?: Intl.NumberFormatOptions) => numberIn(lang, n, o, digits)
   const mine = (p: object) => ('id' in p ? w.own?.[p.id as string] : undefined)
   return {
+    ownOf: (id) => w.own?.[id],
     lang, dir: languageOf(lang).dir, site: own('site.name') ?? house['site.name'], t: (k, vars) => fill(w.text[k] ?? en[k] ?? k, vars, lang, digits), room: (id) => w.rooms[id] ?? ENGLISH.rooms[id],
     part: <D extends Record<string, string>>(english: D) => {
       let p = parts.get(english) as Part<D> | undefined
@@ -124,9 +127,10 @@ export const tongue = (lang: Lang, w: Words): Tongue => {
     day: (d, long = true) => { const s = own(long ? 'date.long' : 'date.short'), month = own(`month.${d.getMonth() + 1}` as keyof typeof house); return s && month ? fill(s, { day: d.getDate(), month, year: d.getFullYear() }, lang, digits) : d.toLocaleDateString(bcp47(lang), { day: 'numeric', month: 'long', ...(long ? { year: 'numeric' } : {}) }) },
   }
 }
+const KIND = { works: 'sculptures', bazaar: 'listings' } as const
 /** The words with those of the curators laid over them (Sutradhar): buttons, menus, hints, the rooms and the figures; the very same when they set none. */
 export function relaid(w: Words, rows: readonly Row[], lang: Lang, exhibition?: string): Words {
-  const mine = rows.filter((r) => /^(words\.|rooms\.|languages\.|works\.(title|text)$|walks\.filmLines$)/.test(r.key)); if (!mine.length) return w
+  const mine = rows.filter((r) => /^(words\.|rooms\.|languages\.|(works|bazaar)\.(title|text)$|walks\.filmLines$)/.test(r.key)); if (!mine.length) return w
   const out: Words = { ...w }, text: Record<string, string> = {}, more: Record<string, string> = {}
   for (const key of new Set(mine.flatMap((r) => (r.key.startsWith('words.') ? [r.key.slice(6)] : [])))) { const v = settingIn(rows, 'words', key, { lang, exhibition }); if (v) (key in en ? text : more)[key] = v }
   if (Object.keys(text).length) out.text = { ...w.text, ...text }
@@ -135,8 +139,11 @@ export function relaid(w: Words, rows: readonly Row[], lang: Lang, exhibition?: 
     const at = { room: id, lang, exhibition }, was = w.rooms[id] ?? ENGLISH.rooms[id]
     return [id, { name: settingIn(rows, 'rooms', 'name', at) || was.name, line: settingIn(rows, 'rooms', 'line', at) || was.line, about: settingIn(rows, 'rooms', 'about', at) || was.about }]
   })) as Words['rooms']
-  const ids = new Set(mine.flatMap((r) => (r.key.startsWith('works.') ? [readScope(r.scope)?.work?.id ?? ''] : []))); ids.delete('')
-  if (ids.size) out.own = Object.fromEntries([...ids].map((id) => { const at = { work: { type: 'sculptures', id }, lang, exhibition }; return [id, { title: settingIn(rows, 'works', 'title', at), text: settingIn(rows, 'works', 'text', at) }] }))
+  const ids = new Set(mine.flatMap((r) => (/^(works|bazaar)\./.test(r.key) ? [r.key.startsWith('works.') ? 'works' : 'bazaar'].flatMap((g) => { const k = readScope(r.scope)?.work; return k && k.type === KIND[g as 'works' | 'bazaar'] ? [`${g}/${k.id}`] : [] }) : [])))
+  if (ids.size) out.own = Object.fromEntries([...ids].map((k) => {
+    const id = k.slice(k.indexOf('/') + 1), at = (type: string) => ({ work: { type, id }, lang, exhibition })
+    return k.startsWith('works/') ? [id, { title: settingIn(rows, 'works', 'title', at(KIND.works)), text: settingIn(rows, 'works', 'text', at(KIND.works)) }] : [`listings/${id}`, { title: settingIn(rows, 'bazaar', 'title', at(KIND.bazaar)), text: settingIn(rows, 'bazaar', 'text', at(KIND.bazaar)) }]
+  }))
   const film = settingIn(rows, 'walks', 'filmLines', { lang, exhibition }); if (film.length) out.lines = film
   if (settingIn(rows, 'languages', 'digits', { lang, exhibition }) === 'latn') out.digits = 'latn'
   const state = settingIn(rows, 'languages', 'state', { lang, exhibition }); if (state !== 'made') out.draft = state === 'draft'

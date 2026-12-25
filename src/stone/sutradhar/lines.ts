@@ -213,6 +213,8 @@ export const SETTINGS = {
   } },
   bazaar: { name: 'Bazaar', heading: 'Bazaar', fields: {
     on: yes('The bazaar is open', true, 'Off: its pages say so, and nothing can be asked for or paid.'),
+    title: words('The title of a thing in one language', 160, 'its own title, translated where the museum has it'),
+    text: words('The text of a thing in one language', 4000, 'its own text, translated where the museum has it', true),
     order: num('Place of a thing on the shelf', 0, [-50, 50, 1], { help: 'Below 0 it comes earlier, above 0 later.' }),
     categories: list('Kinds of goods to choose from', [['sculpture', 'Sculpture'], ['vessel', 'Vessels'], ['architecture', 'For buildings'], ['inlay', 'Inlay'], ['gift', 'Gifts'], ['commission', 'Made to order']], 'all', 'The buttons above the shelves. Things of a kind left out stay among all the others.'),
     orders: list('What can be ordered to be made', [['figure', 'A figure'], ['animal', 'An animal'], ['vessel', 'A bowl or vessel'], ['screen', 'A pierced screen'], ['panel', 'A carved panel'], ['tablet', 'A tablet with writing'], ['other', 'Something else']], 'all'),
@@ -281,7 +283,8 @@ export const REACH: Partial<Record<Name, readonly Reach[]>> = {
   'works.title': ['work', 'lang'], 'works.text': ['work', 'lang'], 'works.spoken': ['work', 'lang'], 'works.lamp': ['work', 'hour'], 'works.press': ['work'], 'works.from': ['work'], 'works.until': ['work'], 'works.order': ['work'], 'works.related': ['work'], 'works.sale': ['work'],
   'walks.filmLines': ['lang'], 'walks.firstName': ['lang'], 'walks.secondName': ['lang'], 'walks.thirdName': ['lang'],
   'map.label': ['room', 'lang'],
-  'home.news': ['lang'], 'bazaar.order': ['work'],
+  'home.news': ['lang'], 'home.newsFrom': ['lang'], 'home.newsUntil': ['lang'], 'home.newsLink': ['lang'], 'home.sections': ['lang'], 'home.picture': ['lang'], 'home.film': ['lang'], 'home.cards': ['lang'], 'home.features': ['lang'], 'home.tips': ['lang'],
+  'bazaar.order': ['work'], 'bazaar.title': ['work', 'lang'], 'bazaar.text': ['work', 'lang'],
   'languages.state': ['lang'], 'languages.digits': ['lang'],
   'search.title': ['lang'], 'search.description': ['lang'],
   'sky.sun': ['hour'], 'sky.clouds': ['hour'],
@@ -293,7 +296,7 @@ export const REACH: Partial<Record<Name, readonly Reach[]>> = {
 }
 
 /** Lines that belong to one work, room or stop and mean nothing for the whole museum. */
-export const ONLY: ReadonlySet<string> = new Set<Name>(['rooms.name', 'rooms.line', 'rooms.about', 'rooms.sign', 'rooms.spoken', 'rooms.arrive', 'rooms.turn', 'works.title', 'works.text', 'works.spoken', 'works.from', 'works.until', 'works.order', 'works.related', 'works.sale', 'map.label', 'bazaar.order'])
+export const ONLY: ReadonlySet<string> = new Set<Name>(['rooms.name', 'rooms.line', 'rooms.about', 'rooms.sign', 'rooms.spoken', 'rooms.arrive', 'rooms.turn', 'works.title', 'works.text', 'works.spoken', 'works.from', 'works.until', 'works.order', 'works.related', 'works.sale', 'map.label', 'bazaar.order', 'bazaar.title', 'bazaar.text'])
 
 /** Every line by its key. */
 export const LINES: ReadonlyMap<string, Any> = new Map(Object.entries(SETTINGS).flatMap(([g, { fields }]) => Object.entries(fields as unknown as Record<string, Any>).map(([f, x]) => [`${g}.${f}`, x] as const)))

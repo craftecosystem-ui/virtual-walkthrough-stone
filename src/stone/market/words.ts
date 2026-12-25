@@ -30,6 +30,6 @@ export function wishIn(w: Tongue, x: Wish): string {
   ].join(' ')}`
 }
 /** A listing with its words in the visitor's language, line by line as far as there is one. */
-export const listingIn = <L extends PublicListing>(w: Tongue, l: L): L => (w.lang === 'en' ? l : { ...l, title: w.line(l.title), description: w.line(l.description), material: w.line(l.material), size: w.line(l.size), leadTime: w.line(l.leadTime), photos: l.photos.map((p) => ({ ...p, alt: w.line(p.alt) })) })
+export const listingIn = <L extends PublicListing>(w: Tongue, l: L): L => { const own = w.ownOf(`listings/${l.id}`), k = w.lang === 'en' ? l : { ...l, title: w.line(l.title), description: w.line(l.description), material: w.line(l.material), size: w.line(l.size), leadTime: w.line(l.leadTime), photos: l.photos.map((p) => ({ ...p, alt: w.line(p.alt) })) }; return own ? { ...k, title: own.title || k.title, description: own.text || k.description } : k }
 /** The lines of listings that may have been translated. */
 export const linesOf = (list: readonly PublicListing[]) => list.flatMap((l) => [l.title, l.description, l.material, l.size, l.leadTime, ...l.photos.map((p) => p.alt)])

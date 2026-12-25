@@ -113,5 +113,9 @@ it('gives a work and the film their own words in one language, and leaves the ot
   assert.deepEqual([w.work(nandi).text, w.work(nandi).title, w.work(other).text], ['हिन्दी में', made.work(nandi).title, nandi.text])
   assert.deepEqual([w.reads(nandi.text, nandi), w.reads(nandi.text, other), w.reads(nandi.text)], ['hi', 'en', 'en'])
   assert.deepEqual(filmIn(stops, w).map((k) => k.say), ['One.', undefined, 'दो'])
+  const { listingIn } = await import('../../src/stone/market/words'), { forBazaar } = await import('../../src/stone/i18n/page'), bowl = { id: 'bowl', title: 'Bowl', description: 'A bowl.', material: '', size: '', leadTime: '', photos: [] } as unknown as Parameters<typeof listingIn>[1]
+  const words = dressed(hi, [row('bazaar.title', 'कटोरा', 'work:listings/bowl;lang:hi'), ...rows], 'hi'), sold = tongue('hi', words)
+  assert.deepEqual([listingIn(sold, bowl).title, listingIn(sold, bowl).description, listingIn(w, bowl).title], ['कटोरा', 'A bowl.', 'Bowl'])
+  assert.deepEqual(Object.keys(forBazaar({ lang: 'hi', chosen: 'hi', words } as Parameters<typeof forBazaar>[0]).words!.own!), ['listings/bowl'])
   assert.equal(dressed(ENGLISH, rows, 'en').own!.nandi.text, ''); assert.equal(tongue('en', dressed(ENGLISH, rows, 'en')).work(nandi).text, nandi.text)
 })

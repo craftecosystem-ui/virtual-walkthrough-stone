@@ -20,7 +20,8 @@ export const LENT: readonly Key[] = ['work.stone', 'lamp.turnLeft', 'lamp.turnRi
 export function forBazaar({ lang, chosen, words }: Spoken, lines: readonly string[] = []): Speech {
   if (words === ENGLISH) return { lang, chosen, words: null }
   const pick = (from: Record<string, string> | undefined, of: readonly string[]) => Object.fromEntries(of.flatMap((k) => (from?.[k] ? [[k, from[k]]] : [])))
-  return { lang, chosen, words: { text: pick(words.text, LENT), more: pick(words.more, [...Object.keys(market), ...Object.keys(house)]), works: pick(words.works, lines) }, ...(words.digits ? { digits: words.digits } : {}) }
+  const shelf = Object.entries(words.own ?? {}).filter(([k]) => k.startsWith('listings/'))
+  return { lang, chosen, words: { text: pick(words.text, LENT), more: pick(words.more, [...Object.keys(market), ...Object.keys(house)]), works: pick(words.works, lines), ...(shelf.length ? { own: Object.fromEntries(shelf) } : {}) }, ...(words.digits ? { digits: words.digits } : {}) }
 }
 /** A page's title under the museum's name, in the page's language. */
 export const titled = (w: Tongue, title: string): Metadata['title'] => ({ absolute: `${title} · ${w.part(house)('site.name')}` })

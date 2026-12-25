@@ -81,7 +81,7 @@ export function Browse({ listings: all }: { listings: PublicListing[] }) {
 
 /* ---- one piece */
 export function ItemView({ l: given, heading: H = 'h1' }: { l: PublicListing; heading?: 'h1' | 'h2' | 'h3' }) {
-  const { w, g } = useWords(), to = useLink(), l = useMemo(() => listingIn(w, given), [w, given]), says = w.reads(given.title)
+  const { w, g } = useWords(), to = useLink(), l = useMemo(() => listingIn(w, given), [w, given]), of = { id: `listings/${given.id}`, title: given.title }, says = w.reads(given.title, of)
   const host = useHost(), { asks } = useOffer(), b = useBasket(), inside = b.items.some((i) => i.id === l.id), buy = canBuy(l.availability), [full, setFull] = useState(false), [at, setAt] = useState(0)
   const facts: [string, ReactNode][] = [[g('market.price'), priceIn(w, l.price, l.guide)], [g('market.availability'), g(`market.state.${l.availability}`)], [g('market.time'), l.leadTime], [w.t('work.stone'), l.material], [g('market.size'), l.size], [g('market.maker'), l.maker && (host.go ? l.maker.name : <a href={to(`/makers/${encodeURIComponent(l.maker.id)}`)}>{l.maker.name}</a>)]]
   const photo = l.photos[at], main = <Picture key={photo?.src ?? 'still'} l={l} photo={photo} eager />
@@ -94,7 +94,7 @@ export function ItemView({ l: given, heading: H = 'h1' }: { l: PublicListing; he
       </div>
       <div className="mk-item__say">
         <H tabIndex={-1} data-head lang={says}>{l.title}</H>
-        {l.description.split(/\n+/).map((p, i) => <p key={i} className="mk-lead" lang={w.reads(given.description)}>{p}</p>)}
+        {l.description.split(/\n+/).map((p, i) => <p key={i} className="mk-lead" lang={w.reads(given.description, of)}>{p}</p>)}
         <dl className="mk-facts">{facts.filter((f) => f[1]).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         {l.piece && !l.material && !l.size && <p className="mk-soft">{g('market.unconfirmed')}</p>}
         <p className="mk-row">
