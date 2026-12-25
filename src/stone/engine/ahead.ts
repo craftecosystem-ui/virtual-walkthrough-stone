@@ -14,6 +14,8 @@ export const DUE = 45, FADE = 700
 export const allowed = (zone: string, metres: number, rooms?: ReadonlySet<string>) => !rooms || (rooms.has(zone) && metres < SIGHT + 25)
 /** Whether the picture waits for it. Whatever is waited for must be allowed, or the dark never ends. */
 export const due = (zone: string, metres: number, sees: readonly string[], rooms?: ReadonlySet<string>) => metres < DUE && sees.includes(zone) && allowed(zone, metres, rooms)
+/** Whether somebody who goes to a room waits for a work before they are set down: in that room for all that can be seen, or the figure at the far end of a long one is an empty stand at first. */
+export const expected = (zone: string, metres: number, to: string) => metres < (zone === to ? SIGHT : DUE)
 /** The names of a room's first and second step. */
 export const stands = (id: ZoneId) => `${id}:`
 export const works = (id: ZoneId) => `${id}~`
