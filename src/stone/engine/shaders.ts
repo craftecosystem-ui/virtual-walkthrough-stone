@@ -8,6 +8,7 @@ import { FALL_FOOT } from '../world/lip'
 import { ANTE, WATERS } from '../world/north'
 import { outline } from '../world/outline'
 import { LAST, ROW, WAY } from '../world/wayin'
+import { FALLS } from './rays'
 import skies from '../world/skies.json'
 
 const TOWER = STAIRS.find((s) => s.id === 'tower')!
@@ -27,7 +28,7 @@ const [GU, GV, GM, GN] = [SIDE.bazaar, MARBLE.a1].flatMap((a) => [Math.sin((a * 
 export const PATH = `M==4&&vW.y<7.5&&vW.z>${f(C1[1] + RING.r1 + 0.4)}&&abs(vW.x)<45.`
 export const IN_NAVE = `w.x>${f(WINDOW.x + 1.5)}&&w.x<${f(NAVE.x1 + 3)}&&abs(w.z-(${f(NAVE.zc)}))<${f(NAVE.half + 2.6)}&&w.y<14.5`
 export const GALLERY = `(1.-smoothstep(17.,19.,w.y))*max(smoothstep(${f(MARBLE.r0 - 1.6)},${f(MARBLE.r0 - 0.4)},${R0})*(1.-smoothstep(${f(MARBLE.r1 + 0.4)},${f(MARBLE.r1 + 1.6)},${R0}))*smoothstep(11.5,14.2,(w.z-(${f(C1[1])}))*(${f(GU)})-(w.x-(${f(C1[0])}))*(${f(GV)}))*(1.-smoothstep(3.,8.,(w.x-(${f(C1[0])}))*(${f(-GN)})+(w.z-(${f(C1[1])}))*(${f(GM)})))*step(w.x,${f(MARBLE.x0 + 14)}),1.-smoothstep(${f(MARBLE.domeR + 0.6)},${f(MARBLE.domeR + 1.8)},length(vec2(w.x-(${f(MARBLE.domeX)}),w.z-(${f(MARBLE.domeZ)})))))`
-export const HEAD = `precision highp float;precision highp int;precision highp sampler2DArray;precision highp sampler2DShadow;\n#define LITE 1\n#define PHOTO 0\n#define MAPPED 0\n#define SHEETS 0\n#define KINDS 8191\n#define CUTS 7\n#define RIND 1\n#define PLACES 4095\n#define DAYS(w) true\n#define GOLDS(w) true\n#define RAINS(w) true\n#define FITS 1\n#define POLISHED 1\n#define AT(b) ((PLACES&(b))!=0)\n`
+export const HEAD = `precision highp float;precision highp int;precision highp sampler2DArray;precision highp sampler2DShadow;\n#define LITE 1\n#define PHOTO 0\n#define MAPPED 0\n#define SHEETS 0\n#define ASKED 0\n#define KINDS 8191\n#define CUTS 7\n#define RIND 1\n#define PLACES 4095\n#define DAYS(w) true\n#define GOLDS(w) true\n#define RAINS(w) true\n#define FITS 1\n#define POLISHED 1\n#define AT(b) ((PLACES&(b))!=0)\n`
 
 /** Light shared by stone, sculpture and water. uW = weights of day, evening, night (they sum to 1). */
 export const LIGHT = /* glsl */ `
@@ -118,6 +119,18 @@ vW+=vec3(aAt.x,0.,aAt.y);vTan=turn(_tan.xyz);vMap=vec4(_map.xy*uSpan+aOff,_map.z
 gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`
 
 export const STONE_FS = /* glsl */ `${HEAD}
+// ASKED: one program for all rooms, which asks of every stone what a program of its own would have been told in its words (parts.ts, asks; rays.ts, falls)
+#if ASKED
+uniform ivec4 uAsks;uniform vec3 uFalls[${3 * 2 * FALLS}];
+#undef KINDS
+#undef CUTS
+#undef RIND
+#undef PLACES
+#define KINDS uAsks.x
+#define CUTS uAsks.y
+#define RIND uAsks.z
+#define PLACES uAsks.w
+#endif
 in vec3 vW;in vec3 vN;centroid in vec4 vL;centroid in vec4 vT;centroid in float vAO;centroid in float vRind;flat in int vM;out vec4 o;uniform float uOnRock;uniform vec4 uGlow;uniform vec4 uRow[${ROW}]; // uOnRock: 1 where one stands on the open rock, 0 in the rooms and courts
 // MAPPED: a room lit point by point. SHEETS: its carving is laid on by the stone's own points
 #if MAPPED
@@ -128,6 +141,12 @@ uniform sampler2DArray uCut;
 #endif
 uniform sampler2DArray uPanel;
 ${LIGHT}
+#if ASKED
+#undef DAYS
+#undef GOLDS
+#undef RAINS
+${['DAYS', 'GOLDS', 'RAINS'].map((n, k) => `#define ${n}(w) (${Array.from({ length: FALLS }, (_, i) => 2 * (k * FALLS + i)).map((i) => `fallsIn(w,uFalls[${i}],uFalls[${i + 1}])`).join('||')})`).join('\n')}
+#endif
 #if PHOTO
 uniform sampler2D uRtE;uniform sampler2D uRtR;uniform sampler2D uRtS;
 #endif

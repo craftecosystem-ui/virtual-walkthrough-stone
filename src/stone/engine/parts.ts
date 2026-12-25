@@ -43,5 +43,10 @@ export function kinds(g: THREE.BufferGeometry): { kinds: number; cuts: number; r
   return { kinds, cuts, rind }
 }
 
+export interface Asks { kinds: number; cuts: number; rind: number; places: number }
+/** The Nave's paving is polished black. */
+const paved = (n: Asks) => (n.places & PLACE.nave && n.kinds & (1 << 4) ? n.kinds | (1 << 5) : n.kinds)
+/** The same for the one program that serves every room: `uAsks` in shaders.ts. */
+export const asks = (n: Asks): [kinds: number, cuts: number, rind: number, places: number] => [paved(n), n.cuts, n.rind, n.places]
 /** Writes them into the program's words. */
-export const worded = (src: string, n: { kinds: number; cuts: number; rind: number; places: number }) => src.replace(/#define KINDS \d+/, `#define KINDS ${n.places & PLACE.nave && n.kinds & (1 << 4) ? n.kinds | (1 << 5) : n.kinds}` /* the Nave's paving is polished black */).replace(/#define CUTS \d+/, `#define CUTS ${n.cuts}`).replace(/#define RIND \d+/, `#define RIND ${n.rind}`).replace(/#define PLACES \d+/, `#define PLACES ${n.places}`)
+export const worded = (src: string, n: Asks) => src.replace(/#define KINDS \d+/, `#define KINDS ${paved(n)}`).replace(/#define CUTS \d+/, `#define CUTS ${n.cuts}`).replace(/#define RIND \d+/, `#define RIND ${n.rind}`).replace(/#define PLACES \d+/, `#define PLACES ${n.places}`)
