@@ -45,12 +45,12 @@ test('after the doors the wet programs come one by one, each after a rest, and s
   const d = new Drenched({ compileAsync: async (o: THREE.Object3D) => { assert.equal(o.children.length, 1); told.push(((o.children[0] as THREE.Mesh).material as THREE.RawShaderMaterial).vertexShader) }, render: () => {}, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => ({ flush() {} }) } as never, scene, new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) }))
   let left = 1; const rest = async () => { told.push('rest'); return left-- > 0 }
   await d.prime(parts, undefined, rest); assert.deepEqual(told, ['rest', 'a', 'rest'], 'stopped'); told.length = 0; left = 9
-  await d.prime(parts, undefined, rest); assert.deepEqual(told, ['rest', 'b', 'rest', 'c', 'rest', 'd'], 'and goes on where it was')
+  await d.prime(parts, undefined, rest); assert.deepEqual(told, ['rest', 'b', 'rest', 'c', 'rest', 'rest', 'd', 'rest'], 'and goes on where it was, with a rest between the two drawings of a stone too')
 })
 
 test('the first drop waits for the falling drops alone; what has no program yet is left out of the picture', async () => {
   const m = (n: string, rain = false) => new THREE.Mesh(new THREE.BufferGeometry(), new THREE.RawShaderMaterial({ vertexShader: n, fragmentShader: rain ? `${n}\n#ifdef RAIN\n#endif` : n })), parts = [m('a'), m('b'), m('c'), m('d')], scene = new THREE.Scene(), told: string[] = []; scene.add(m('stone', true))
   const d = new Drenched({ compileAsync: async () => {}, render: () => {}, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => ({ flush() {} }) } as never, scene, new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) }))
   await d.prime(parts, undefined, async (what) => { told.push(`${what} ${d.ready} ${d.full} ${parts.map((p) => p.layers.mask).join('')}`); return true }, 2)
-  assert.deepEqual(told, ['0 false false 0000', '0 false false 1000', '1 true false 1100', '1 true false 1110', '2 true true 1111'])
+  assert.deepEqual(told, ['0 false false 0000', '0 false false 1000', '1 true false 1100', '1 true false 1110', '2 true true 1111', '2 true true 1111'])
 })

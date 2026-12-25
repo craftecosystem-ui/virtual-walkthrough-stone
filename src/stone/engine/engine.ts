@@ -725,9 +725,12 @@ export class Engine {
   /** The room a piece of stone belongs to; none for what stands on its own, like the stands of the works. */
   private roomFor(m: THREE.Object3D): P.ZoneId | undefined { let o = m; while (o.parent && o.parent !== this.scene) o = o.parent; for (const c of this.chunks) if (c.mesh === o) return roomOf(c.zone); for (const l of this.lits.values()) if (l.group === o) return l.id as P.ZoneId; return undefined }
   /** Everything rain and storm draw with is drawn with once, before the doors open: a chip finishes a program only then, and no visitor should have to wait for it in the middle of a walk. */
-  /** `after`: the doors are open, and nobody asked for rain: its programs come one by one, with a rest between, only the falling drops' own at once; as soon as somebody does, the rest follow without a rest, the stone's after the first drop has fallen. */
+  /** `after`: the doors are open, and nobody asked for rain. A chip may hold the picture for a second and more when it first draws with stone's wet program, off the screen or not, and whatever it said about being ready. So all of them are made behind the opening page, one by one; what is not done when the visitor comes in waits until rain is asked for, the stone's until the first drop has fallen: whoever walks in clear weather never stands still for the rain's sake. */
   private wetted(after = false) {
-    let rest = 3000; const pause = async (what: 0 | 1 | 2) => { if (!what) return !this.dead; for (const t = performance.now(); !this.dead && (get().rain ? what === 2 && !(this.u.uRain.value as number) && performance.now() - t < 3000 : performance.now() - t < rest || !!this.shot || !!this.flight || this.busy > 0); ) await new Promise((r) => setTimeout(r, 50)); rest = 400; return !this.dead }
+    const pause = async (what: 0 | 1 | 2) => {
+      if (what) { await new Promise((r) => setTimeout(r, 250)) /* some pictures between two of them */; for (const t = performance.now(); !this.dead && !['loading', 'ready'].includes(get().phase) && (!get().rain || (what === 2 && !(this.u.uRain.value as number) && performance.now() - t < 3000)); ) await new Promise((r) => setTimeout(r, 50)) }
+      return !this.dead
+    }
     return this.drenched.prime([...this.rain!.parts, ...this.storm!.parts], () => { const a = this.rain!.shown(new V(0, 50, 40)), b = this.storm!.shown(); return () => { a(); b() } }, after ? pause : undefined, LEAD)
   }
   storm: Storm | null = null

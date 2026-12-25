@@ -56,7 +56,7 @@ export class Drenched {
       const more = others.filter((m) => { const k = this.words(m.material as THREE.RawShaderMaterial); return !this.known.has(k) && !!this.known.add(k) }), first = new Set(others.slice(0, lead)); for (const m of more) m.layers.disableAll(); if (![...first].some((m) => more.includes(m))) this.ready = true
       for (const some of pause ? more.map((m) => [m]) : more.length ? [more] : []) { if (pause && !(await pause(first.has(some[0]!) ? 0 : 1))) { for (const m of more.slice(more.indexOf(some[0]!))) this.known.delete(this.words(m.material as THREE.RawShaderMaterial)); return } const t = new THREE.Group(); t.add(...some.map((m) => new THREE.Mesh(m.geometry, m.material))); await this.gl.compileAsync(t, this.camera); for (const m of [...t.children]) { const undo = shown(); try { this.first(m as THREE.Mesh, true) } finally { undo() } await new Promise((r) => setTimeout(r)) } for (const m of some) { m.layers.set(0); first.delete(m) } if (![...first].some((m) => more.includes(m))) this.ready = true }
       this.ready = this.full = true
-      if (pause) for (const m of lack.values()) { if (!(await pause(2))) return; await this.make([m]) } else await this.make([...lack.values()])
+      if (pause) for (const m of lack.values()) { if (!(await pause(2))) return; await this.make([m], () => pause(2)) } else await this.make([...lack.values()])
     }).catch((e) => { this.ready = this.full = true; for (const m of others) m.layers.set(0); console.warn('[stone] no wet program yet', e) }))
   }
   /** Once a frame. `asked`: rain was chosen; `rain`: how hard it rains; `dark`: nobody sees the picture. True while a room in sight gets wetter or drier. */
@@ -81,21 +81,22 @@ export class Drenched {
   /** Stones whose wet program could not be had: they stay with their dry one, which gets wet too, only plainer. */
   private failed = new Set<THREE.Material>()
   private words(m: THREE.RawShaderMaterial) { return m.fragmentShader.includes('#ifdef RAIN') ? m.vertexShader + whole(m.fragmentShader) : m.vertexShader + m.fragmentShader }
-  private async make(stones: Stone[]) {
+  /** `rest`: asked between the drawings, so that no picture has two of them to wait for; when it says no, what is not yet drawn with stays undone. */
+  private async make(stones: Stone[], rest?: () => Promise<boolean>) {
     const trial = new THREE.Group(), made: { m: THREE.Mesh; d: THREE.RawShaderMaterial; t: { wet: THREE.RawShaderMaterial; ready: boolean } }[] = [], here = new Set<THREE.Material>()
     for (const m of stones) { const d = this.dry.get(m.material) ?? m.material; if (this.twin.has(d) || here.has(d)) continue; here.add(d)
       const wet = new THREE.RawShaderMaterial({ vertexShader: d.vertexShader, fragmentShader: whole(d.fragmentShader), uniforms: d.uniforms, glslVersion: d.glslVersion, side: d.side, defines: { ...d.defines, RAIN: '' }, transparent: d.transparent, depthWrite: d.depthWrite, depthTest: d.depthTest, depthFunc: d.depthFunc, colorWrite: d.colorWrite, polygonOffset: d.polygonOffset, polygonOffsetFactor: d.polygonOffsetFactor, polygonOffsetUnits: d.polygonOffsetUnits })
       const x = (m as unknown as THREE.InstancedMesh).isInstancedMesh ? new THREE.InstancedMesh(m.geometry, wet, 1) : new THREE.Mesh(m.geometry, wet); m.updateWorldMatrix(true, false); x.matrixAutoUpdate = false; x.matrix.copy(m.matrixWorld); trial.add(x); made.push({ m: x, d, t: { wet, ready: false } }) }
     if (!made.length) return
     await this.gl.compileAsync(trial, this.camera)
-    for (const { m, d, t } of made) { const k = this.words(d); if (!this.known.has(k)) { this.first(m); this.known.add(k); await new Promise((r) => setTimeout(r)) } this.dry.set(t.wet, d); this.kind.set(t.wet, true); t.ready = true; this.twin.set(d, t) }
+    for (const { m, d, t } of made) { const k = this.words(d); if (!this.known.has(k)) { for (const kind of [0, 1]) { if (kind && rest && !(await rest())) return; this.first(m, false, kind); await new Promise((r) => setTimeout(r)) } this.known.add(k) } this.dry.set(t.wet, d); this.kind.set(t.wet, true); t.ready = true; this.twin.set(d, t) }
   }
-  /** The first draw with a program, where nobody looks, from above the mountain, so that some of it is really seen: a chip may put off what colours no point. `only`: it is never in a reflection. */
-  private first(m: THREE.Mesh, only = false) {
+  /** The first draw with a program, where nobody looks, from above the mountain, so that some of it is really seen: a chip may put off what colours no point. `only`: it is never in a reflection; `kind`: only on what the picture (0) or a reflection (1) is drawn on. */
+  private first(m: THREE.Mesh, only = false, kind?: number) {
     if (!this.like) return; const T = this.like, half = { type: T.texture.type, minFilter: T.texture.minFilter, magFilter: T.texture.magFilter }
     if (!this.spots.length) this.spots = [new THREE.WebGLRenderTarget(4, 4, { ...half, samples: T.samples, resolveDepthBuffer: T.resolveDepthBuffer, depthTexture: new THREE.DepthTexture(4, 4, T.depthTexture!.type) }), new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: false })]
     const to = this.gl.getRenderTarget(), s = new THREE.Scene(), up = m.parent, eye = new THREE.PerspectiveCamera(120, 1, 0.1, 9000); eye.position.set(0, 60, 60); eye.lookAt(0, 0, -20); eye.updateMatrixWorld(); s.add(m); m.frustumCulled = false
-    try { for (const spot of only ? this.spots.slice(0, 1) : this.spots) { this.gl.setRenderTarget(spot); this.gl.render(s, eye) } this.gl.getContext().flush() } finally { this.gl.setRenderTarget(to); up?.add(m) }
+    try { for (const spot of kind !== undefined ? [this.spots[kind]!] : only ? this.spots.slice(0, 1) : this.spots) { this.gl.setRenderTarget(spot); this.gl.render(s, eye) } this.gl.getContext().flush() } finally { this.gl.setRenderTarget(to); up?.add(m) }
   }
   dispose() { for (const s of this.spots) { s.depthTexture?.dispose(); s.dispose() } }
 }
