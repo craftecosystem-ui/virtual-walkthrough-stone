@@ -33,7 +33,7 @@ import { thinned, unpackSteps, type Steps } from './steps'
 import { Pixels } from './pixels'
 import { Charted, NOWHERE } from './charted'
 import { kinds, places, worded } from './parts'
-import { falls, raysIn, shone } from './rays'
+import { raysIn, shone } from './rays'
 import { borrowed, extra } from './behind'
 import { Carved, type Lit } from './carved'
 import { face, MOON, moon } from './moon'
@@ -424,7 +424,7 @@ export class Engine {
   private async brighten(l: Carved) {
     await this.raise(l.id as P.ZoneId); if (this.late.has(l.id as P.ZoneId)) throw new Error('its stone is not here')
     const u = this.stoneU.get(l.id)!, own = (s: string) => s.replace('#define MAPPED 0', '#define MAPPED 1').replace('#define SHEETS 0', `#define SHEETS ${l.sheeted ? 1 : 0}`), walls = this.chunks.filter((c) => c.zone === l.id), plain = this.chunks.find((c) => c.zone !== l.id && roomOf(c.zone) === l.id)
-    const m = this.man.chunks[l.id], reach = places([m.lo, m.hi]), rays = raysIn(l.id, stoneName(this.man)), mat = (u: U, g: THREE.BufferGeometry) => { u.uPlaces = { value: reach }; u.uFalls = { value: falls(rays) } /* for the program that serves every room */; const cut = shone(worded(own(S.STONE_FS), { ...kinds(g), places: reach }), rays), says = this.drenched.told(cut), m = raw(own(S.STONE_VS), says, u); if (says !== cut) m.userData.own = raw('', cut, {}).fragmentShader; return m } // only what this stone can ask for, where the chip is quick with new programs
+    const m = this.man.chunks[l.id], reach = places([m.lo, m.hi]), rays = raysIn(l.id, stoneName(this.man)), mat = (u: U, g: THREE.BufferGeometry) => { const cut = shone(worded(own(S.STONE_FS), { ...kinds(g), places: reach }), rays), says = this.drenched.told(cut, !this.stocked), m = raw(own(S.STONE_VS), says, u); if (says !== cut) m.userData.own = raw('', cut, {}).fragmentShader; return m } // only what this stone can ask for, where the chip is quick with new programs
     const wet: U = { uRained: { value: NOWHERE } }, more = { ...wet, ...(await l.load(this.gl, this.loader, (f) => this.rooms.take(f), { ...u, ...wet }, mat, this.step)) }; if (this.dead) return
     if (!rays || rays.rain.length) { l.rain = new Charted('uRained', wet.uRained, ...l.chart, [...walls.map((c) => ({ corners: c.source, pieces: (c.depth?.children ?? []).map((x) => (x as THREE.Mesh).geometry), u: { ...u, ...more } })), ...l.stones]); void this.charts(l.rain, l.id) }
     // the first pass lies a hair behind the picture's own: two programs may work out one place with another last digit (Apple's chips did, on the Nave's great floor stones), and stone that is
@@ -435,6 +435,12 @@ export class Engine {
     const trial = new THREE.Group(); { const w = walls[0]?.mesh.children[0] as THREE.Mesh | undefined; if (w) { const t = new THREE.Mesh(w.geometry, lit); if (w.userData.patches) stroked(t, w.userData.patches); trial.add(t) } }
     await Promise.all([l.group, l.first, trial].map((g) => this.gl.compileAsync(g, this.camera))).catch(() => {}); if (this.dead) return
     { const w = walls[0]?.mesh.children[0] as THREE.Mesh | undefined, t = w && new THREE.Mesh(w.geometry, lit) /* whole: of its patches none is chosen yet */; if (t) { t.matrixAutoUpdate = false; t.matrix.copy(w.matrixWorld) } if (t) await this.drenched.heard(t).then(() => { const f = new THREE.Mesh(t.geometry, far); f.matrixAutoUpdate = false; f.matrix.copy(t.matrix); return this.drenched.heard(f, false) }).catch((e) => console.warn('[stone] a first drawing not made aside', e)); if (this.dead) return }
+    // the first room was how the chip turned out slow: it gets its own program after all, before it is shown
+    if (this.drenched.found && !this.stocked && lit.userData.own) {
+      const all = new Set<THREE.RawShaderMaterial>([lit]); l.group.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.RawShaderMaterial | undefined; if (m?.userData?.own) all.add(m) })
+      for (const m of all) { m.fragmentShader = m.userData.own; delete m.userData.own; m.needsUpdate = true }
+      await Promise.all([l.group, trial].map((g) => this.gl.compileAsync(g, this.camera))).catch(() => {}); if (this.dead) return
+    }
     // from here on in one go: the plain pillars, one of each where it stands, go on casting shadows and bouncing the photograph's rays, but are not looked at any more
     for (const c of walls) for (const m of c.mesh.children) (m as THREE.Mesh).material = lit; if (l.group.children.length && plain) this.scene.remove(plain.mesh)
     this.scene.add(l.group, l.first); l.ready = true; if (!this.stocked && get().rain) void this.wetted(); this.rooms.spent(l.files); this.redoCubes(get().zone)

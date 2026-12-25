@@ -1,6 +1,6 @@
 /**
  * Stone in the rain has programs of its own: puddles, films that run and the rings in them are nowhere in those it is drawn with in clear weather. There are two for the whole
- * museum, one for rooms with a map of their light and one for the rest: what each room's dry program leaves out as never needed there (parts.ts) is in them again, and passed over by what each stone says of its room (ASKED). A chip links a
+ * museum, one for rooms with a map of their light and one for the rest: what each room's dry program leaves out as never needed there (parts.ts) is in them again. A chip links a
  * program aside, while pictures go on, but finishes it only when it first draws with it, and that holds a picture for half a second and more. So both are linked and drawn with
  * once by themselves, on a target of a few points, of the kind the picture and its reflections are drawn on: after the doors, one by one, or at once when rain is asked for. The
  * rain waits for its own small programs and never for these. The stones change over a few at a time, the room one stands in first, and only then does a room get wet, slowly
@@ -22,14 +22,13 @@ const QUICK = 100
 /** Milliseconds a first drawing may take where a slow chip still goes over to each room's own program, one at a time, while somebody stands still: beyond that the wait is worse than what it saves in every picture. */
 const BEAR = 250
 /** What differs between rooms and must: the rest of a program's words goes back to what serves every room. */
-const OWN = ['LITE', 'PHOTO', 'MAPPED', 'SHEETS', 'ASKED'], WORDS = [...HEAD.matchAll(/^#define (\w+).*$/gm)].filter((m) => !OWN.includes(m[1]!))
+const OWN = ['LITE', 'PHOTO', 'MAPPED', 'SHEETS'], WORDS = [...HEAD.matchAll(/^#define (\w+).*$/gm)].filter((m) => !OWN.includes(m[1]!))
 /** The mountain, the far country and the stands of the works have no map of their light; every room has one. */
 const plain = (m: Stone) => m.material.fragmentShader.includes('#define MAPPED 0')
 /** How large a stone is, for its program's first drawing; the pillars, which take their places from a list of their own, come last. */
 const size = (m: THREE.Mesh) => { const g = m.geometry; if (!g.getAttribute('position') || 'isInstancedBufferGeometry' in g || !g.drawRange.count || g.index?.count === 0) return 0; if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere!.radius || 0 }
 const told = new Map<string, string>()
-/** What serves every room is told by each stone what its room can reach and where light falls in it (ASKED), so it passes over the same as the room's own and draws the same. */
-export const whole = (fs: string) => { let to = told.get(fs); if (to === undefined) told.set(fs, (to = WORDS.reduce((s, [line, name]) => s.replace(new RegExp(`^#define ${name}\\b.*$`, 'm'), () => line), fs).replace(/^(#define MAPPED 1\n[^]*?^#define ASKED) 0$/m, '$1 1'))); return to }
+export const whole = (fs: string) => { let to = told.get(fs); if (to === undefined) told.set(fs, (to = WORDS.reduce((s, [line, name]) => s.replace(new RegExp(`^#define ${name}\\b.*$`, 'm'), () => line), fs))); return to }
 
 /** A stone's stuff once more, sharing all its values, with other words. */
 const like = (d: THREE.RawShaderMaterial, fragmentShader: string, defines = d.defines) => new THREE.RawShaderMaterial({ vertexShader: d.vertexShader, fragmentShader, uniforms: d.uniforms, glslVersion: d.glslVersion, side: d.side, defines, transparent: d.transparent, depthWrite: d.depthWrite, depthTest: d.depthTest, depthFunc: d.depthFunc, colorWrite: d.colorWrite, polygonOffset: d.polygonOffset, polygonOffsetFactor: d.polygonOffsetFactor, polygonOffsetUnits: d.polygonOffsetUnits })
@@ -135,9 +134,11 @@ export class Drenched {
   tell: (ms: number) => void = () => {}
   /** Milliseconds the longest first drawing took, of this visit or an earlier one. */
   cost = 0
-  private judge(ms: number) { if (ms >= QUICK) { const news = !this.slow || (this.cost < BEAR && ms >= BEAR); this.slow = true; this.quick = false; this.cost = Math.max(this.cost, ms); if (news) this.tell(this.cost) } else if (ms < QUICK && !this.slow) this.quick = true }
+  private judge(ms: number) { if (ms >= QUICK) { const news = !this.slow || (this.cost < BEAR && ms >= BEAR); if (!this.slow) this.found = true; this.slow = true; this.quick = false; this.cost = Math.max(this.cost, ms); if (news) this.tell(this.cost) } else if (ms < QUICK && !this.slow) this.quick = true }
   /** The words a stone's dry program begins with: those that serve every room, for a new one for each of twenty rooms takes even a quick chip's driver some three seconds, one after another, while somebody may stand before the door; both draw the same. */
-  told(fragment: string) { return whole(fragment) }
+  told(fragment: string, early = false) { return early && this.found ? fragment : whole(fragment) }
+  /** Whether it has turned out slow in this very visit. Such a chip never goes over to the rooms' own programs, and what serves every room costs it a fifth more in every picture: so the rooms that stand before the doors open have their own from the start, while somebody waits anyway. */
+  found = false
   /** A stone's dry program is drawn with once where nobody looks, on both kinds of target, before the stone shows with it; and that tells whether the chip is slow, unless `tells` is off. `m` lies where its stone does. */
   async heard(m: THREE.Mesh<THREE.BufferGeometry, THREE.RawShaderMaterial>, tells = true) {
     const k = `dry ${m.material.vertexShader}${m.material.fragmentShader}`; if (!this.like || this.known.has(k)) return; this.known.add(k); await this.gl.compileAsync(m, this.camera)
