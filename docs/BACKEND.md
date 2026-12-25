@@ -53,7 +53,7 @@ npm run db:migrate -- --schema-only    # migrations only, as CI runs it
 
 ```mermaid
 %%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","secondaryColor":"#FAEECD","secondaryTextColor":"#1E1B2E","secondaryBorderColor":"#CD9200","tertiaryColor":"#F3F1FA","tertiaryTextColor":"#1E1B2E","tertiaryBorderColor":"#A7A3BC","mainBkg":"#F2E9FE","nodeBorder":"#9148D2","nodeTextColor":"#1E1B2E","lineColor":"#AA69E9","textColor":"#857F9E","edgeLabelBackground":"#F9F5FF","clusterBkg":"#F9F5FF","clusterBorder":"#D6B6FB","titleColor":"#762CB1","noteBkgColor":"#FAEECD","noteTextColor":"#1E1B2E","noteBorderColor":"#CD9200","actorBkg":"#F2E9FE","actorBorder":"#9148D2","actorTextColor":"#1E1B2E","actorLineColor":"#AA69E9","signalColor":"#AA69E9","signalTextColor":"#857F9E","labelBoxBkgColor":"#F2E9FE","labelBoxBorderColor":"#9148D2","labelTextColor":"#1E1B2E","loopTextColor":"#857F9E","activationBkgColor":"#E7D5FE","activationBorderColor":"#9148D2","sequenceNumberColor":"#FFFFFF","transitionColor":"#AA69E9","transitionLabelColor":"#857F9E","stateLabelColor":"#1E1B2E","stateBkg":"#F2E9FE","compositeBackground":"#F9F5FF","compositeTitleBackground":"#F2E9FE","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F9F5FF","relationColor":"#AA69E9","relationLabelBackground":"#F9F5FF","relationLabelColor":"#1E1B2E"}}}%%
-flowchart LR
+flowchart TB
   R["Request<br/>app/api/**/route.ts"] --> W["route() wrapper<br/>src/server/http.ts"]
   W --> O{"Same origin<br/>on a write?"}
   O -->|no| X["403"]
@@ -95,12 +95,12 @@ flowchart LR
 erDiagram
   EXHIBITIONS ||--o{ CONTENT_ITEMS : holds
   CONTENT_ITEMS ||--o{ CONTENT_REVISIONS : "keeps history"
-  USERS ||--o{ SESSIONS : "signs in"
-  USERS ||--o{ FAVORITES : keeps
-  USERS ||--o{ COMMENTS : writes
   MARKET_LISTINGS ||--o{ MARKET_REVISIONS : "keeps history"
   MARKET_ENQUIRIES |o--o{ MARKET_ORDERS : "billed as"
   MARKET_ORDERS ||--o{ MARKET_ATTEMPTS : "paid by"
+  USERS ||--o{ SESSIONS : "signs in"
+  USERS ||--o{ FAVORITES : keeps
+  USERS ||--o{ COMMENTS : writes
   CONTENT_ITEMS {
     text exhibition_id
     text collection
