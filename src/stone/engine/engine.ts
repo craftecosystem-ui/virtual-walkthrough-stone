@@ -409,7 +409,9 @@ export class Engine {
   kindle(id?: string): Promise<void> {
     if (!id) return Promise.all([...[...this.late.keys()].map((k) => this.raise(k)), ...[...this.lits.keys()].map((k) => this.kindle(k).then(() => this.refine(k)))]).then(() => {})
     const l = this.lits.get(id); if (!l || l.ready) return Promise.resolve()
-    return (l.coming ??= this.row.take(l.id, async () => (this.dead ? undefined : this.brighten(l))).catch((e) => { console.warn(`[stone] ${l.id} stays in plain light for now`, e); l.tries++; l.failed = performance.now(); l.coming = null; if (l.tries >= 3) for (const c of this.chunks) if (roomOf(c.zone) === l.id) void this.cornered(c).catch(() => {}) }))
+    // it stands in the row only once its files are here: one still on its way would hold up a room that could be lit at once
+    const here = async () => { await Promise.all([this.raise(l.id as P.ZoneId), ...l.files.map((f) => this.rooms.take(f))]) }
+    return (l.coming ??= here().then(() => this.row.take(l.id, async () => (this.dead ? undefined : this.brighten(l)))).catch((e) => { console.warn(`[stone] ${l.id} stays in plain light for now`, e); l.tries++; l.failed = performance.now(); l.coming = null; if (l.tries >= 3) for (const c of this.chunks) if (roomOf(c.zone) === l.id) void this.cornered(c).catch(() => {}) }))
   }
   /** Gives a room's stone the light of its corners, which is not fetched with it: for the photograph's rays, and where its map cannot be had. */
   private async cornered(c: Chunk) {
