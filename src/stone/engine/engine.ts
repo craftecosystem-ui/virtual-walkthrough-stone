@@ -341,7 +341,7 @@ export class Engine {
   private late = new Map<P.ZoneId, { names: Chunk['zone'][]; files: string[]; coming: Promise<void> | null; tries: number; failed: number }>()
   /** What has to stand for this picture: what shows in it, from the top only what lies open to the sky; behind closed eyes all that can be seen from here. */
   private needed(zone: P.ZoneId) {
-    const p = this.camera.position; if (!this.sight?.knows(p.x, p.y, p.z) && (zone === 'rim' || p.y > ALOFT)) { if (get().phase !== 'walk') return BACKDROP; return this.inLens(OPEN, zone) }
+    const p = this.camera.position; if (!this.sight?.knows(p.x, p.y, p.z) && (zone === 'rim' || p.y > ALOFT)) { if (get().phase !== 'walk') return this.film.playing || this.aired ? BACKDROP : [zone] /* nobody will fly: its rooms do not stand before those one walks to */; return this.inLens(OPEN, zone) }
     const all = this.waitsFor(zone); if (this.eyes || this.post.fade <= 0) return all
     return this.inLens(all, zone)
   }
