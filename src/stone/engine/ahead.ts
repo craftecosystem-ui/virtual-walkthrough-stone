@@ -91,10 +91,22 @@ export function missed(id: string, here: ZoneId, soon: ReadonlyMap<string, numbe
 
 /** Millions of bytes that may be fetched before one may enter, at the very most. */
 export const ENTER = 117
+/** Seconds the doors stay shut for the rooms beyond the first ones, at the very most and on any line: only whoever runs there at once needs them, and for them the picture is held until the room is whole. */
+export const LONGEST = 15
+/** Millions of bytes that come before the first rooms stand, and of the rooms that show from the Court beyond them, as they were counted: only the bar goes by them, until the true ones are known. */
+export const FIRST = { low: 30, medium: 42, high: 60, beyond: 80 }
 /** Seconds the fastest runner needs from the cleft to where the other rooms begin to show. */
 const RUNNING = 12
 /**
  * Seconds the doors wait after the first rooms stand, so that on a slow line no room is met unfinished. `left`: millions of bytes still to come of the
  * stone, light and works that show from the Court; `speed`: millions a second; `had`: what has come. None on a quick line, and never past what may be fetched before entering.
  */
-export const held = (left: number, speed: number, had: number) => Math.max(0, Math.min(left / speed - RUNNING, (ENTER - had) / speed))
+export const held = (left: number, speed: number, had: number) => (left <= 0 ? 0 : speed <= 0 ? LONGEST : Math.max(0, Math.min(left / speed - RUNNING, (ENTER - had) / speed, LONGEST)))
+/** How far the bar goes in a second where the guess was too short, as a share of what is left of it. */
+const CREEP = 0.006
+/** How far the bar stands: the seconds that have passed as a share of these and of those still to come by what is known now. It never goes back and never stands still. */
+export class Bar {
+  at = 0
+  private last = 0
+  step(passed: number, rest: number) { const on = Math.max(0, passed - this.last); this.last = passed; return (this.at = Math.min(0.99, Math.max(passed / Math.max(0.001, passed + rest), this.at + on * CREEP * (1 - this.at)))) }
+}

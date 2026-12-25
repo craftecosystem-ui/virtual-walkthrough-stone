@@ -12,7 +12,8 @@ const picture = async (e: MessageEvent<{ id: number; url: string; w: number; h: 
   const { id, url, w, h } = e.data
   try {
     // seen from here nothing else arrives, though the page may be filling the line: silence says less
-    const b = await createImageBitmap(await blob(url, { silent: 45000 }), { colorSpaceConversion: 'none' }), x = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })!
+    const file = await blob(url, { silent: 45000 }); (self as unknown as Worker).postMessage({ came: file.size }) // the page counts what the line brings, and does not see what is fetched here
+    const b = await createImageBitmap(file, { colorSpaceConversion: 'none' }), x = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })!
     x.drawImage(b, 0, 0, w, h); b.close(); const data = x.getImageData(0, 0, w, h).data
     ;(self as unknown as Worker).postMessage({ id, data }, [data.buffer])
   } catch (e) { (self as unknown as Worker).postMessage({ id, lost: e instanceof Lost ? e.message : undefined }) }

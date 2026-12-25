@@ -2,6 +2,8 @@
  * Every download of the museum. One that is lost on the way (no connection, a server that is busy or broken, a body that breaks off, a line gone silent) is asked for again, up to four times
  * in all; what is not there (404) is not. While all is well this costs nothing: the first question goes out at once and the bytes go straight into the place they stay in.
  */
+import { line } from './line'
+
 /** How long to wait before the second, third and fourth question, in milliseconds; a little chance is added, so that not all ask in the same moment. */
 const PAUSES = [400, 1200, 3000]
 /** A download without a byte for so long is lost, if nothing else has come either; while others still arrive it may only be waiting its turn on a slow line, and is given longer. */
@@ -33,18 +35,18 @@ async function once(url: string, o: Asking): Promise<{ body: ArrayBuffer; type: 
   const stop = new AbortController(), off = () => stop.abort(ended(o.signal!)), silent = o.silent ?? SILENT, queued = Math.max(silent, o.queued ?? QUEUED)
   let last = performance.now(), bell: ReturnType<typeof setTimeout> | undefined
   const watch = () => { const t = performance.now(), left = Math.min(Math.max(last, heard) + silent, last + queued) - t; if (left <= 0) stop.abort(new Lost(url, 0, 'went silent')); else bell = setTimeout(watch, left + 5) }
-  o.signal?.addEventListener('abort', off, { once: true }); bell = setTimeout(watch, silent)
+  o.signal?.addEventListener('abort', off, { once: true }); bell = setTimeout(watch, silent); const rang = line.begin()
   // a `get` or a body that does not listen to its signal is left behind all the same
   const over = new Promise<never>((_, no) => stop.signal.addEventListener('abort', () => no(ended(stop.signal)), { once: true })); over.catch(() => {})
   try {
     const r = await Promise.race([(o.get ?? fetch)(url, { signal: stop.signal }), over]); last = heard = performance.now()
     if (!r.ok) { void r.body?.cancel().catch(() => {}); throw new Lost(url, r.status, String(r.status)) }
-    const type = r.headers.get('content-type') ?? '', whole = r.headers.get('content-encoding') ? 0 : Number(r.headers.get('content-length')) || 0
-    if (!r.body) return { body: await Promise.race([r.arrayBuffer(), over]), type }
+    const type = r.headers.get('content-type') ?? '', packed = !!r.headers.get('content-encoding'), whole = packed ? 0 : Number(r.headers.get('content-length')) || 0
+    if (!r.body) { const body = await Promise.race([r.arrayBuffer(), over]); line.came(body.byteLength, packed); return { body, type } }
     const from = r.body.getReader(); let to = new Uint8Array(whole || 65536), n = 0
     for (;;) {
       const { done, value } = await Promise.race([from.read(), over]); if (done) break
-      last = heard = performance.now(); if (n + value.length > to.length) { const more = new Uint8Array(Math.max(to.length * 2, n + value.length)); more.set(to.subarray(0, n)); to = more }
+      last = heard = performance.now(); line.came(value.length, packed); if (n + value.length > to.length) { const more = new Uint8Array(Math.max(to.length * 2, n + value.length)); more.set(to.subarray(0, n)); to = more }
       to.set(value, n); n += value.length
     }
     if (n < whole) throw new Lost(url, 0, `broke off at ${n} of ${whole}`)
@@ -52,7 +54,7 @@ async function once(url: string, o: Asking): Promise<{ body: ArrayBuffer; type: 
   } catch (e) {
     if (stop.signal.aborted) throw ended(stop.signal)
     throw e instanceof Lost ? e : new Lost(url, 0, String(e))
-  } finally { clearTimeout(bell); o.signal?.removeEventListener('abort', off) }
+  } finally { rang(); clearTimeout(bell); o.signal?.removeEventListener('abort', off) }
 }
 const pause = (ms: number, s?: AbortSignal) => new Promise<void>((ok, no) => { const off = () => { clearTimeout(t); no(ended(s!)) }, t = setTimeout(() => { s?.removeEventListener('abort', off); ok() }, ms); s?.addEventListener('abort', off, { once: true }) })
 
