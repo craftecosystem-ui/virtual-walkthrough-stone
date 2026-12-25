@@ -269,7 +269,7 @@ vec4 K=LOOK[M];vec3 T=pT.rgb*pT.rgb;T=mix(vec3(dot(T,vec3(.3,.55,.15))),T,.62);v
 gT=normalize(vTan-gN*dot(vTan,gN)+vec3(1e-6));gB=cross(gN,gT);
 #endif
 Rock R;vec3 A;float relief=K.z,gloss=0.;
-vec2 wall=vec2(vW.x+vW.z,vW.y);float up=N.y;float m1=broad(vW.xz*.019+wall.yx*.011,.019),m2=broad(vec2(wall.x*.0061,wall.y*.013)+.31,.0061);
+vec2 wall=vec2(vW.x+vW.z,vW.y);float up=N.y;float m1=broad(vW.xz*.019+wall.yx*.011,.019),m2=M==3||M==4||M==5||M==8||M==9?0.:broad(vec2(wall.x*.0061,wall.y*.013)+.31,.0061); // m2: marble, paving, black stone, inlay and gold have no use for it
 // Each pixel is one stone, with at most one other laid over it. Both are named first and looked up once here: written out in
 // every branch instead, the lookup is compiled a dozen times over, and Windows keeps the visitor waiting for each copy.
 bool land=!sheets&&(IS(11)||IS(10)),on;float afar=land?smoothstep(50.,180.,dist):0.;vec3 bedW=vW;if(land)bedW.y+=smoothstep(150.,420.,length(vW.xz))*(26.*(broad(vW.xz*.0011)-.5)+9.*(broad(vW.zx*.0043+.3)-.5)); // far off the beds dip and swell

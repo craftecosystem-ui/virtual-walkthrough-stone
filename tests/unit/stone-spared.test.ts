@@ -13,3 +13,8 @@ test('no vein reaches the points that marble passes over', () => {
     for (const d of [from, from * 1.01, from + 0.3]) { assert.equal(1 - step(w * 0.35, w + fw * 1.1, d), 0); assert.equal(1 - step(0, 0.05, d), 0) }
   }
 })
+
+test('only stones that use the second broad look take it', () => {
+  const none = STONE_FS.match(/m2=((?:M==\d+(?:\|\|)?)+)\?0\.:/)![1]!.match(/\d+/g)!.map(Number); assert.deepEqual(none, [3, 4, 5, 8, 9])
+  const uses = STONE_FS.split(/[;{}]/).filter((l) => /\bm2\b/.test(l) && !/m2=/.test(l)); assert.equal(uses.length, 7, 'a new use of m2: which stones ask for it?')
+})
