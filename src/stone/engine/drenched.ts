@@ -19,12 +19,17 @@ const AT_ONCE = 8
 const SOAK = 3
 /** Milliseconds a first drawing may take on a quick chip. */
 const QUICK = 100
+/** Milliseconds a first drawing may take where a slow chip still goes over to each room's own program, one at a time, while somebody stands still: beyond that the wait is worse than what it saves in every picture. */
+const BEAR = 250
 /** What differs between rooms and must: the rest of a program's words goes back to what serves every room. */
 const OWN = ['LITE', 'PHOTO', 'MAPPED', 'SHEETS'], WORDS = [...HEAD.matchAll(/^#define (\w+).*$/gm)].filter((m) => !OWN.includes(m[1]!))
 /** How large a stone is, for its program's first drawing; the pillars, which take their places from a list of their own, come last. */
 const size = (m: THREE.Mesh) => { const g = m.geometry; if (!g.getAttribute('position') || 'isInstancedBufferGeometry' in g || !g.drawRange.count || g.index?.count === 0) return 0; if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere!.radius || 0 }
 const told = new Map<string, string>()
 export const whole = (fs: string) => { let to = told.get(fs); if (to === undefined) told.set(fs, (to = WORDS.reduce((s, [line, name]) => s.replace(new RegExp(`^#define ${name}\\b.*$`, 'm'), () => line), fs))); return to }
+
+/** A stone's stuff once more, sharing all its values, with other words. */
+const like = (d: THREE.RawShaderMaterial, fragmentShader: string, defines = d.defines) => new THREE.RawShaderMaterial({ vertexShader: d.vertexShader, fragmentShader, uniforms: d.uniforms, glslVersion: d.glslVersion, side: d.side, defines, transparent: d.transparent, depthWrite: d.depthWrite, depthTest: d.depthTest, depthFunc: d.depthFunc, colorWrite: d.colorWrite, polygonOffset: d.polygonOffset, polygonOffsetFactor: d.polygonOffsetFactor, polygonOffsetUnits: d.polygonOffsetUnits })
 
 export class Drenched {
   private twin = new Map<THREE.Material, { wet: THREE.RawShaderMaterial; ready: boolean }>()
@@ -96,7 +101,7 @@ export class Drenched {
   private async make(stones: Stone[], rest?: () => Promise<boolean>, own = false) {
     const trial = new THREE.Group(), made: { m: THREE.Mesh; d: THREE.RawShaderMaterial; t: { wet: THREE.RawShaderMaterial; ready: boolean } }[] = [], here = new Set<THREE.Material>()
     for (const m of [...stones].sort((a, b) => size(b) - size(a))) { const d = this.dry.get(m.material) ?? m.material; if ((own ? this.owned : this.twin).has(d) || here.has(d)) continue; here.add(d)
-      const wet = new THREE.RawShaderMaterial({ vertexShader: d.vertexShader, fragmentShader: own ? d.fragmentShader : whole(d.fragmentShader), uniforms: d.uniforms, glslVersion: d.glslVersion, side: d.side, defines: { ...d.defines, RAIN: '' }, transparent: d.transparent, depthWrite: d.depthWrite, depthTest: d.depthTest, depthFunc: d.depthFunc, colorWrite: d.colorWrite, polygonOffset: d.polygonOffset, polygonOffsetFactor: d.polygonOffsetFactor, polygonOffsetUnits: d.polygonOffsetUnits })
+      const wet = like(d, own ? d.fragmentShader : whole(d.fragmentShader), { ...d.defines, RAIN: '' })
       const x = (m as unknown as THREE.InstancedMesh).isInstancedMesh ? new THREE.InstancedMesh(m.geometry, wet, 1) : new THREE.Mesh(m.geometry, wet); m.updateWorldMatrix(true, false); x.matrixAutoUpdate = false; x.matrix.copy(m.matrixWorld); trial.add(x); made.push({ m: x, d, t: { wet, ready: false } }) }
     if (!made.length) return
     await this.gl.compileAsync(trial, this.camera)
@@ -107,8 +112,10 @@ export class Drenched {
   quick = false
   slow = false
   /** Told when it has turned out slow. */
-  tell: () => void = () => {}
-  private judge(ms: number) { if (ms >= QUICK) { this.slow = true; this.quick = false; this.tell() } else if (ms < QUICK && !this.slow) this.quick = true }
+  tell: (ms: number) => void = () => {}
+  /** Milliseconds the longest first drawing took, of this visit or an earlier one. */
+  cost = 0
+  private judge(ms: number) { if (ms >= QUICK) { const news = !this.slow || (this.cost < BEAR && ms >= BEAR); this.slow = true; this.quick = false; this.cost = Math.max(this.cost, ms); if (news) this.tell(this.cost) } else if (ms < QUICK && !this.slow) this.quick = true }
   /** The words of a stone's dry program: on a slow chip what serves every room, for each new program holds the picture once, however little is in it; both draw the same. */
   told(fragment: string) { return this.slow ? whole(fragment) : fragment }
   /** A stone's dry program is drawn with once where nobody looks, on both kinds of target, before the stone shows with it; and that tells whether the chip is slow, unless `tells` is off. `m` lies where its stone does. */
@@ -117,6 +124,22 @@ export class Drenched {
     if (!tells) { for (const kind of [0, 1]) this.first(m, false, kind); return }
     await answered(this.gl.getContext() as WebGL2RenderingContext, 3000) // what lies before it on the card is not its own time
     let most = NaN; for (const kind of [0, 1]) { const ms = await this.timed(m, kind); if (!(ms <= most) && !Number.isNaN(ms)) most = ms } this.judge(most)
+  }
+  private homing = false
+  private homes = new WeakMap<THREE.Material, THREE.RawShaderMaterial>()
+  /** On a chip that is slow, but not so slow that it would be seen, the dry stones in sight go over from the program that serves every room to the one of their own (`userData.own`), which costs less in every picture: one program a call, linked aside, drawn with once aside, and only then shown. `free`: nobody would notice a wait just now; when it says no, the rest is left for another call. */
+  back(free: () => boolean) {
+    if (this.homing || this.busy || this.on || !this.slow || this.cost >= BEAR) return
+    const own = (m: Stone) => m.material.userData.own as string | undefined, all = this.stones().filter(own), near = all.map((m) => ({ m, k: this.rank(m) })).filter((q) => q.k < 2).sort((a, b) => a.k - b.k)[0]?.m; if (!near) return
+    const fs = own(near)!, vs = near.material.vertexShader, some = all.filter((m) => own(m) === fs && m.material.vertexShader === vs).sort((a, b) => size(b) - size(a)); this.homing = true
+    void (this.row = this.row.then(async () => {
+      const to = (d: THREE.RawShaderMaterial) => { let x = this.homes.get(d); if (!x) { x = like(d, fs); this.homes.set(d, x) } return x }
+      const m = some[0]!, t = (m as unknown as THREE.InstancedMesh).isInstancedMesh ? new THREE.InstancedMesh(m.geometry, to(m.material), 1) : new THREE.Mesh(m.geometry, to(m.material)); m.updateWorldMatrix(true, false); t.matrixAutoUpdate = false; t.matrix.copy(m.matrixWorld)
+      const k = `dry ${vs}${fs}`; await this.gl.compileAsync(t, this.camera)
+      if (!this.known.has(k)) { let most = NaN; for (const kind of [0, 1]) { if (!free()) return; const ms = await this.timed(t, kind); if (!(ms <= most) && !Number.isNaN(ms)) most = ms } this.known.add(k); this.judge(most) }
+      if (!free() || this.on) return
+      for (const x of some) { const d = x.material, h = this.homes.get(d) ?? (own(x) === fs ? to(d) : undefined); if (!h) continue; x.material = h; this.kind.set(h, true); const w = this.twin.get(d); if (w) { this.twin.delete(d); this.twin.set(h, w); this.dry.set(w.wet, h) } }
+    }).catch((e) => { this.cost = Infinity; console.warn('[stone] the rooms keep the program that serves all', e) }).finally(() => { this.homing = false }))
   }
   /** Dry programs that need no other wet one any more. */
   private owned = new Set<THREE.Material>()
