@@ -37,7 +37,7 @@ import { Carved, type Lit } from './carved'
 import { face, MOON, moon } from './moon'
 import { ROW } from '../world/wayin'
 import { noFlame, Alight, bowlAt, otherAt, DIM, DUSK, FACING, type Lit as Needy, placed as onFloor } from './alight'
-import { ofGrade, Lights, ownLight, ownRoom, tuned } from '../sutradhar/light'
+import { lampOn, ofGrade, Lights, ownLight, ownRoom, tuned, waved } from '../sutradhar/light'
 import { setting, stand, touched } from '../sutradhar/lines'
 import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, type Traceable } from './photo'
 import { openCollider } from '../world/collide'
@@ -625,7 +625,7 @@ export class Engine {
     const add = (id: string, g: THREE.BufferGeometry, x: number, y: number, z: number, home: P.ZoneId, zones: P.ZoneId[], deep: number[], small = false) => {
       g.rotateX(-Math.PI / 2)
       const u: U = { ...this.u, ...ownLight(this.u), uMirror: { value: this.mirror?.texture ?? null }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uCube: { value: this.black }, uDeep: { value: new V(...deep) } }
-      const m = new THREE.Mesh(g, raw(S.WATER_VS, S.WATER_FS, u, { transparent: true, blending: THREE.NoBlending, side: THREE.DoubleSide })); m.renderOrder = 1; m.onBeforeRender = (gl, _, cam) => this.wet.look(gl, cam, m); m.position.set(x, y, z); m.updateMatrixWorld(); this.scene.add(m); 
+      const m = new THREE.Mesh(g, raw(S.WATER_VS, waved(S.WATER_FS), u, { transparent: true, blending: THREE.NoBlending, side: THREE.DoubleSide })); m.renderOrder = 1; m.onBeforeRender = (gl, _, cam) => this.wet.look(gl, cam, m); m.position.set(x, y, z); m.updateMatrixWorld(); this.scene.add(m); 
       let shown: Shown | undefined; if (T.mirror && !small) { shown = new Shown(m, raw(S.SHOWN_VS, S.DEPTH_FS, {}, { transparent: true, colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), this.camera); this.scene.add(shown.mesh) }
       this.water.push({ id, mesh: m, y, home, zones, u, small, shown })
     }
@@ -819,7 +819,7 @@ export class Engine {
   private kindled = false
   private lit = new Map<string, THREE.Vector3>()
   private brightenWorks() {
-    this.kindled = true; this.lit.clear(); const all = [...this.placed.values()].filter((q) => DIM[q.piece.id])
+    this.kindled = true; this.lit.clear(); const all = [...this.placed.values()].filter((q) => DIM[q.piece.id] && lampOn(q.slot.zone, q.piece.id))
     for (const zone of new Set([...all.map((q) => q.slot.zone), ...(Object.keys(DUSK) as P.ZoneId[]).filter((z) => DUSK[z]!.stands.length)])) { let a = this.alight.get(zone); if (!a) this.alight.set(zone, (a = new Alight(this.scene, this.u, raw))); a.set(all.filter((q) => q.slot.zone === zone).map((q) => {
       const s = q.slot, { along, across } = standOf(s, q.radius, q.foot ?? null), foot = q.foot ?? ([0, 0, q.radius, q.radius] as Needy['foot']), l: Needy = { x: s.x, z: s.z, y: s.y, floor: P.groundY(s.x, s.z, s.y), yaw: Math.PI - (s.yaw * Math.PI) / 180, along, across, foot, bed: !!bedOf(s.id), brass: s.zone === 'marble', dim: DIM[q.piece.id]!, face: FACING[q.piece.id]?.at, copy: q.size ? copyOf(q.piece, s, q.radius, q.foot, q.size) : null }
       const b = bowlAt(l), o = l.dim > 1 ? otherAt(l) : b, [x, z] = onFloor(l, o.x, o.z); this.lit.set(q.piece.id, new V(x, (b.low ? l.floor : l.y) + 0.16, z)); return l // where there are more, the key light is the standing lamp's
@@ -1541,7 +1541,7 @@ export class Engine {
     this.wet.update(dt); this.torch(dt, s.torch && !this.inspect && !this.film.playing && !this.flight)
     this.already = s.rain && (this.u.uRain.value as number) < 1 ? Math.max(0, this.already - 1) : 0
     if (this.rain?.update(this.already ? 60 : dt, s.rain, c.position, !INDOOR.includes(zone), !!(this.u.uWater.value as THREE.Vector4).x)) { this.applyHour(this.to, this.mix); this.stale = performance.now() }
-    { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court'), free && sees.includes('stepwell'), s.still); this.cloth?.update(dt, sees.includes('bazaar'), this.visitor.pos, s.still); this.signs?.show(EVERY); this.marks?.update(dt, c.position, this.expo, s.phase === 'walk' && !this.flight, !this.inspect && !this.film.playing) }
+    { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court') && (ours?.life('court') ?? true), free && sees.includes('stepwell') && (ours?.life('stepwell') ?? true), s.still); this.cloth?.update(dt, sees.includes('bazaar'), this.visitor.pos, s.still); this.signs?.show(EVERY); this.marks?.update(dt, c.position, this.expo, s.phase === 'walk' && !this.flight, !this.inspect && !this.film.playing) }
     if (this.seen(zone).includes('frieze')) void this.panelling()
     if (this.stocked && step === undefined && (this.late.size || !this.hung || [...this.lits.values()].some((l) => !l.ready)) && [this.lacking(zone), this.bare(zone)].includes(true)) this.post.shut = 0 // the head has turned to it in this very picture
     this.show(zone, c, air, !this.eyes); this.panels?.update(this.expo, 0.7 - 0.3 * (this.u.uW.value as THREE.Vector3).z - 0.12 * (this.u.uRain.value as number), this.post.wb, this.post.seen, this.seen(zone).includes('court'))

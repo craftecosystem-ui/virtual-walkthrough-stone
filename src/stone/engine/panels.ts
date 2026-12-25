@@ -6,6 +6,7 @@
 import * as THREE from 'three'
 import { MAP, PARTNERS, PLACES, project } from '../world/atlas'
 import { indiaRings } from '../world/indiaGeometry'
+import { setting } from '../sutradhar/lines'
 import { airy, brush } from '../i18n/paint'
 import type { Lang } from '../i18n/languages'
 import { HEAD } from './shaders'
@@ -42,6 +43,14 @@ async function faces(w: WallWords) {
 const sheet = (w: number, h: number, px: number) => { const c = document.createElement('canvas'); c.width = px; c.height = Math.round((px * h) / w); const g = c.getContext('2d')!; return { c, g, s: px / w } }
 const wrap = (g: CanvasRenderingContext2D, text: string, w: number) => { const out: string[] = []; let line = ''; for (const q of text.split(' ')) { const t = line ? `${line} ${q}` : q; if (line && g.measureText(t).width > w) { out.push(line); line = q } else line = t } return [...out, line] }
 const picture = (src: string) => image(src).catch(() => null)
+interface Logo { i: HTMLImageElement | null; a: number; own: boolean }
+/** Another partner's mark may be tall or wide: it stays this low, so that it never reaches the line under it. */
+const OWN_HIGH = 0.8
+/** The mark a curator chose, or the museum's own when there is none or it cannot be had. `a`: how many times wider than high. */
+async function logoOf(which: 'logo' | 'logoSecond', made: string, a: number): Promise<Logo> {
+  const src = setting('look', which), i = src ? await picture(src) : null
+  return i?.naturalWidth ? { i, a: i.naturalWidth / i.naturalHeight, own: true } : { i: await picture(made), a, own: false }
+}
 
 /** The official outline, whole, as one path. */
 const coast = (X: (x: number) => number, Y: (y: number) => number) => { const land = new Path2D(); for (const poly of indiaRings()) for (const ring of poly) { ring.forEach(([lon, lat], i) => { const [x, y] = project(lon, lat); if (i) land.lineTo(X(x), Y(y)); else land.moveTo(X(x), Y(y)) }); land.closePath() } return land }
@@ -78,13 +87,13 @@ async function mapFace(px: number, w: WallWords) {
 async function names(px: number, w: WallWords) {
   const { sans } = await faces(w), { c, g, s } = sheet(MAP.w, MAP.h, px); g.globalAlpha = 0.72; g.fillStyle = '#a8603f'; g.fill(coast((x) => (x + MAP.w / 2) * s, (y) => (MAP.h / 2 - y) * s), 'evenodd'); g.globalAlpha = 1 // a wash of red earth over the raised stone, which lies in shade all day
   g.font = `500 ${s * 0.078}px ${sans}`; g.textBaseline = 'middle'; g.fillStyle = '#fff6e6'; g.strokeStyle = '#3a1e12'; g.lineWidth = s * 0.03; g.lineJoin = 'round'; brush(g, w.lang)
-  for (const p of PLACES) { const [x, y] = project(...p.at), l = p.side === 'l'; g.textAlign = l ? 'right' : 'left'; for (const draw of ['strokeText', 'fillText'] as const) g[draw](w.t(placeKey(p.name)), (x + MAP.w / 2 + (l ? -0.075 : 0.075)) * s, (MAP.h / 2 - y) * s) }
+  if (setting('map', 'india')) for (const p of PLACES) { const [x, y] = project(...p.at), l = p.side === 'l'; g.textAlign = l ? 'right' : 'left'; for (const draw of ['strokeText', 'fillText'] as const) g[draw](w.t(placeKey(p.name)), (x + MAP.w / 2 + (l ? -0.075 : 0.075)) * s, (MAP.h / 2 - y) * s) }
   return c
 }
 async function partners(px: number, w: WallWords) {
-  const [{ sans }, dc, iit] = await Promise.all([faces(w), picture('/brand/dc-handicrafts.png'), picture('/brand/iit-kharagpur.svg')]), { c, g, s } = sheet(PARTNERS.w, PARTNERS.h, px); g.fillStyle = GROUND; g.fillRect(0, 0, c.width, c.height); g.textAlign = 'center'; g.imageSmoothingQuality = 'high'; brush(g, w.lang)
-  const head = (t: string, y: number) => { g.fillStyle = 'rgba(43,38,33,.8)'; g.font = `500 ${s * 0.078}px ${sans}`; g.fillText(t, c.width / 2, y * s) }, logo = (i: HTMLImageElement | null, a: number, wide: number, y: number) => { if (i) g.drawImage(i, ((PARTNERS.w - wide) / 2) * s, y * s, wide * s, (wide / a) * s) }
-  head(w.by, 0.36); logo(dc, 642 / 240, 1.76, 0.56); g.fillStyle = 'rgba(43,38,33,.25)'; g.fillRect(c.width / 2 - s * 0.24, s * 1.5, s * 0.48, s * 0.004); head(w.t('wall.together'), 1.76); logo(iit, 268 / 300, 1.28, 1.94)
+  const [{ sans }, dc, iit] = await Promise.all([faces(w), logoOf('logo', '/brand/dc-handicrafts.png', 642 / 240), logoOf('logoSecond', '/brand/iit-kharagpur.svg', 268 / 300)]), { c, g, s } = sheet(PARTNERS.w, PARTNERS.h, px); g.fillStyle = GROUND; g.fillRect(0, 0, c.width, c.height); g.textAlign = 'center'; g.imageSmoothingQuality = 'high'; brush(g, w.lang)
+  const head = (t: string, y: number) => { g.fillStyle = 'rgba(43,38,33,.8)'; g.font = `500 ${s * 0.078}px ${sans}`; g.fillText(t, c.width / 2, y * s) }, logo = ({ i, a, own }: Logo, room: number, y: number) => { const wide = own ? Math.min(room, OWN_HIGH * a) : room; if (i) g.drawImage(i, ((PARTNERS.w - wide) / 2) * s, y * s, wide * s, (wide / a) * s) }
+  head(w.by, 0.36); logo(dc, 1.76, 0.56); g.fillStyle = 'rgba(43,38,33,.25)'; g.fillRect(c.width / 2 - s * 0.24, s * 1.5, s * 0.48, s * 0.004); head(w.t('wall.together'), 1.76); logo(iit, 1.28, 1.94)
   return c
 }
 

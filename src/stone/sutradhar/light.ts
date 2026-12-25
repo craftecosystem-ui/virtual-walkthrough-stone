@@ -52,9 +52,11 @@ export class Lights {
   }
   /** The lamp on one work. */
   lamp(room: string, work: string, dt: number): Lamps {
-    const at = { room, work: { type: 'sculptures', id: work } }, k = this.soft(`lamp ${work}`, () => setting('rooms', 'lamps', at), dt) * this.bright(room, dt), w = this.soft(`warm ${work}`, () => setting('rooms', 'lampsWarmth', at), dt)
+    const at = { room, work: { type: 'sculptures', id: work } }, k = this.soft(`lamp ${work}`, () => (setting('works', 'lamp', at) ? setting('rooms', 'lamps', at) : 0), dt) * this.bright(room, dt), w = this.soft(`warm ${work}`, () => setting('rooms', 'lampsWarmth', at), dt)
     return { k, tint: w ? warmer(w) : null }
   }
+  /** Whether pigeons, birds and fish are out there. */
+  life(room: string) { return this.soft(`life ${room}`, () => (setting('rooms', 'life', { room }) ? 1 : 0), 0) > 0 }
   /** The picture as a whole, for whoever stands in this room: its exposure and its warmth. */
   picture(room: string, white: readonly number[]): readonly number[] {
     const k = setting('rooms', 'exposure', { room }), c = setting('rooms', 'colour', { room }); if (k === 1 && !c) return white
@@ -80,3 +82,7 @@ export function ofGrade<T extends { dpr: number; mirror: number }>(t: T, quality
 export function graded(fs: string, quality: Tier): string {
   const k = setting('quality', 'grade', { quality }); return k === 1 ? fs : tweak(fs, TWEAKED.grade, k)
 }
+/** The water's program with lower waves; the text as it is when nothing is set. */
+export function waved(fs: string): string { const k = setting('rooms', 'water'); return k === 1 ? fs : tweak(fs, TWEAKED.waves, k) }
+/** Whether a work that needs a light of its own at night is to have it. */
+export const lampOn = (room: string, id: string) => !touched() || setting('works', 'lamp', { room, work: { type: 'sculptures', id }, hour: 'night' })

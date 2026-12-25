@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from 'react'
 import { get, subscribe as onMuseum } from '../../engine/state'
 import { stamp } from '../../ui/passport'
+import { setting } from '../../sutradhar/lines'
 import EYES from './eyes.json'
 import { choose, today } from './pick'
 export * from './pick'
@@ -30,7 +31,9 @@ export function opened(id: string) {
   const found = [...hunt.found, id]; put({ found, got: true, miss: null, bare: hunt.bare + (hunt.hint ? 0 : 1) })
   if (found.length === hunt.ids.length) stamp('game-hunt')
 }
-export function start(seed = today()) { const ids = choose(get().pieces, seed); if (!ids.length) return false; read = true; hunt = { ...NONE, on: true, day: today(), ids }; put({}); listen(); return true }
+/** How many are asked for. The museum's texts say five; with another number the lines that name it are left out. */
+export const many = () => setting('games', 'hunt')
+export function start(seed = today()) { const ids = choose(get().pieces, seed, many()); if (!ids.length) return false; read = true; hunt = { ...NONE, on: true, day: today(), ids }; put({}); listen(); return true }
 export function next() { if (hunt.at + 1 >= hunt.ids.length) { stamp('game-hunt'); return stop() } put({ at: hunt.at + 1, hint: 0, miss: null, got: false }) }
 /** Leaves this one unfound and goes on. */
 export const skip = next

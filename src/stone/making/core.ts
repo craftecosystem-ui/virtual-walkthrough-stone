@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import type { Live, LiveKit, Surface } from '../engine/live'
 import { get } from '../engine/state'
+import { setting } from '../sutradhar/lines'
 import { clamp, METAL, SEAM } from './sums'
 import { SCRIPT, stepAt, stepEnd } from './words'
 
@@ -22,7 +23,7 @@ export function live(id: string, kit: LiveKit, d: Demo): Live {
         rest += step
         if (rest > REST) { const k = clamp((rest - REST) / BACK); own.t = 1 - k * k * (3 - 2 * k); if (k >= 1) { rest = 0; own.t = 0 } }
       } else {
-        const was = own.t; own.t = Math.min(1, own.t + step / seconds)
+        const was = own.t; own.t = Math.min(1, own.t + (step * setting('walks', 'makingFilms')) / seconds)
         if (d.cues) for (const [at, cue] of d.cues) if (at > was && at <= own.t) kit.sound(cue)
       }
     }

@@ -7,7 +7,7 @@ import { games } from '../../i18n/more/games'
 import { useStone } from '../../engine/state'
 import { SLOT_BY_ID } from '../../world/plan'
 import { current, getPage, setPage, toast, visitRoom } from '../../ui/session'
-import { bearing, hint, next, roomOf, skip, stop, useHunt } from './store'
+import { bearing, FIVE, hint, next, roomOf, skip, stop, useHunt } from './store'
 import './hunt.css'
 
 /** Opens the panel when a new detail is asked for, and says at once when it is found. */
@@ -28,7 +28,7 @@ export function HuntSection() {
   return (
     <div className="hc" lang={g.lang} data-got={h.got || undefined}>
       <button type="button" className="hc-eye" data-big={big || undefined} aria-pressed={big} aria-label={big ? g('hunt.smaller') : g('hunt.closer')} onClick={() => setBig(!big)}><img src={`/games/eye/${id}.webp`} alt={g('hunt.looking')} width={480} height={480} /></button>
-      <div role="status">{h.got ? <><p className="hc-t">{g('hunt.found')}</p><p>{w.line(p.title)}</p>{last && <p>{h.bare ? g('hunt.today.bare', { n: h.found.length, all: h.ids.length, bare: h.bare }) : g('hunt.today', { n: h.found.length, all: h.ids.length })} {g('hunt.tomorrow')}</p>}</>
+      <div role="status">{h.got ? <><p className="hc-t">{g('hunt.found')}</p><p>{w.line(p.title)}</p>{last && <p>{h.bare ? g('hunt.today.bare', { n: h.found.length, all: h.ids.length, bare: h.bare }) : g('hunt.today', { n: h.found.length, all: h.ids.length })}{h.ids.length === FIVE && ` ${g('hunt.tomorrow')}`}</p>}</>
         : <><p className="hc-t">{h.hint === 0 ? g('hunt.whose') : here ? (way && way.d < 8 ? g('hunt.near') : live ? g('hunt.this') : g('hunt.right')) : w.room(room.id).name} <small>{g('hunt.count', { n: h.at + 1, all: h.ids.length })}</small></p>
           {h.hint === 0 && <p>{miss ? g('hunt.not.worth', { title: w.line(miss.title) }) : g('hunt.find')}</p>}
           {h.hint > 0 && !here && <p>{miss ? `${g('hunt.not', { title: w.line(miss.title) })} ` : ''}{g('hunt.stands', { room: roomIn(w, room.id) })}{h.hint === 2 ? ` ${g('hunt.arrow')}` : ''}</p>}{h.hint === 1 && here && <p>{miss ? g('hunt.not', { title: w.line(miss.title) }) : g('hunt.around')}</p>}

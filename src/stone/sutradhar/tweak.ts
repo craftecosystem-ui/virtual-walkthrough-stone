@@ -4,6 +4,8 @@ export interface Place { at: string; put: (k: number) => string }
 export const TWEAKED = {
   /** The end of the last pass (engine/post.ts). */
   grade: { at: 'o=vec4(c*uFade,1.);', put: (k: number) => `c=clamp((c-.42)*${num(k)}+.42,0.,1.);` },
+  /** The waves of standing and falling water (engine/shaders.ts, WATER_FS); rings of rain and of whoever swims stay. */
+  waves: { at: 'vec2 g=vec2(hgt(vW.xz+vec2(e,0.))', put: (k: number) => `a*=${num(k)};` },
 } satisfies Record<string, Place>
 export function tweak(fs: string, p: Place, k: number): string {
   if (fs.split(p.at).length !== 2) throw new Error('the program has changed')
