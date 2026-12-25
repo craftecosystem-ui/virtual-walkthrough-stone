@@ -1396,6 +1396,10 @@ export class Engine {
   private shot = false
   /** How long the last photograph's steps took, for the performance script. */
   laps: Record<string, number> = {}
+  /** The piece of the photograph handed to the graphics card last: what it is, in which round, how many rows; and the longest any piece took. If the card is lost, this says over what. */
+  piece = { what: '', round: 0, rows: 0, longest: 0, over: '' }
+  /** For scripts/look/cut.mjs only: every kind of work in one piece, as it was before. */
+  asOne = false
   /**
    * Holds the view still and traces it until it is clean, then hands back the picture.
    * `samples` 48 is clean, 96 is a print. Rejects with 'cancelled' if `signal` aborts.
@@ -1403,7 +1407,7 @@ export class Engine {
   async photograph(o: { samples?: number; onProgress?: (k: number) => void; signal?: AbortSignal; type?: string } = {}): Promise<Blob> {
     if (this.shot) throw new Error('A photograph is already being taken')
     this.shot = true; const total = o.samples ?? (this.tier === 'high' ? 96 : 48), zone = get().zone, sees = this.seen(zone), cam = this.camera, swaps: [THREE.Mesh, THREE.Material][] = []
-    let tree: Awaited<ReturnType<typeof buildTree>> | null = null, avg: Average | null = null, rays: Rays | null = null, compiling: Promise<unknown> = Promise.resolve(); this.laps = {}
+    let tree: Awaited<ReturnType<typeof buildTree>> | null = null, avg: Average | null = null, rays: Rays | null = null, compiling: Promise<unknown> = Promise.resolve(); this.laps = {}; this.piece = { what: '', round: 0, rows: 0, longest: 0, over: '' }
     const free: THREE.Material[] = [], rest = () => new Promise((k) => setTimeout(k, 0)), alive = () => { if (o.signal?.aborted || this.dead) throw new Error('cancelled') }
     try {
       o.onProgress?.(0); await new Promise((k) => setTimeout(k, 30))
@@ -1431,23 +1435,34 @@ export class Engine {
       const done = async () => { const f = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0); ctx.flush(); if (f) { for (;;) { const st = ctx.clientWaitSync(f, 0, 0); if (st !== ctx.TIMEOUT_EXPIRED) break; await rest() } ctx.deleteSync(f) } alive(); if (ctx.isContextLost()) throw new Error('The graphics card ran out of time') }
       this.show(zone, cam, this.film.aerial); const gone = new Promise<never>((_, no) => o.signal?.addEventListener('abort', () => no(new Error('cancelled')), { once: true })); gone.catch(() => {}); compiling = Promise.all([this.gl.compileAsync(this.scene, cam), this.gl.compileAsync(R.scene, R.cam)]); await Promise.race([compiling, gone]); alive(); lap('compile')
       R.material.uniforms.uEye.value.copy(cam.position); rt.samples = 0; rt.dispose()
-      // Only the rays are slow, so only they are cut into tiles; the size follows what this graphics card manages.
-      let pic: THREE.Texture | null = null, size = 64
+      // A card that is kept busy too long by one piece of work gives up, and its graphics are gone. So everything drawn at full size is handed over in pieces, each waited for; how large follows what this card manages, for each
+      // kind of work by itself: what is quick for one kind is far too much for another. A piece is only a window on the same picture, so the points come out the same.
+      let pic: THREE.Texture | null = null; const sizes: Record<string, number> = {}
+      const timed = async (what: string, round: number, rows: number, draw: () => void) => { const t0 = performance.now(), p = this.piece; p.what = what; p.round = round; p.rows = rows; draw(); await done(); const ms = performance.now() - t0; if (ms > p.longest) { p.longest = Math.round(ms); p.over = `${what}, round ${round}, ${rows} rows` } return ms }
+      const next = (what: string, ms: number) => { const size = sizes[what]; if (ms < 40) sizes[what] = Math.min(h, size * 2); else if (ms > 250) sizes[what] = Math.max(16, size >> 1) }
+      const strips = async (to: THREE.WebGLRenderTarget, what: string, round: number, draw: () => void) => {
+        const auto = this.gl.autoClear; to.scissorTest = true
+        try { for (let y = 0; y < h; ) { const rows = Math.min((sizes[what] ??= this.asOne ? h : 64), h - y); to.scissor.set(0, y, w, rows); const ms = await timed(what, round, rows, () => { this.gl.autoClear = false; this.gl.setRenderTarget(to); draw(); this.gl.autoClear = auto }); y += rows; next(what, ms) } } finally { to.scissorTest = false; this.gl.autoClear = auto }
+      }
       for (let k = 0; k < total; k++) {
         tree.uniforms.uFrame.value = k; this.u.uTime.value = time
         cam.setViewOffset(w, h, ((k * 0.7548776662) % 1) - 0.5, ((k * 0.569840291) % 1) - 0.5, w, h); this.show(zone, cam, this.film.aerial); 
         const hid: THREE.Object3D[] = []; this.scene.traverse((n) => { const x = n as THREE.Mesh; if (((x as THREE.Mesh).isMesh || (n as THREE.Points).isPoints) && !solid.has(n) && n.visible) { n.visible = false; hid.push(n) } })
         for (const [x, , f] of pairs) x.material = f
-        this.gl.setClearColor(0, 0); this.gl.setRenderTarget(R.facts); this.gl.clear(); this.gl.render(this.scene, cam)
+        this.gl.setClearColor(0, 0); this.gl.setRenderTarget(R.facts); this.gl.clear(); await strips(R.facts, 'facts', k, () => this.gl.render(this.scene, cam))
         for (const [x, m] of pairs) x.material = m; for (const n of hid) n.visible = true
-        await done(); if (k === 0) lap('facts')
+        if (k === 0) lap('facts')
         for (let kind = 0; kind < 3; kind++) {
-          R.material.uniforms.uKind.value = kind; const t = R.out[kind]; t.scissorTest = true
-          for (let y = 0; y < h; ) { const th = Math.min(size, h - y); let slow = 0; for (let x = 0; x < w; x += size * 2) { const t0 = performance.now(); t.scissor.set(x, y, Math.min(size * 2, w - x), th); this.gl.setRenderTarget(t); this.gl.render(R.scene, R.cam); await done(); const ms = performance.now() - t0; if (k === 0 && !this.laps.first) this.laps.first = Math.round(ms); slow = Math.max(slow, ms) } y += th; if (slow < 40) size = Math.min(1024, size * 2); else if (slow > 250) size = Math.max(16, size >> 1) }
+          R.material.uniforms.uKind.value = kind; const t = R.out[kind], what = `rays ${kind}`; t.scissorTest = true; sizes[what] ??= 64
+          for (let y = 0; y < h; ) { const size = sizes[what], th = Math.min(size, h - y); let slow = 0; for (let x = 0; x < w; x += size * 2) { const ms = await timed(what, k, th, () => { t.scissor.set(x, y, Math.min(size * 2, w - x), th); this.gl.setRenderTarget(t); this.gl.render(R.scene, R.cam) }); if (k === 0 && !this.laps.first) this.laps.first = Math.round(ms); slow = Math.max(slow, ms) } y += th; next(what, slow) } t.scissorTest = false
         }
-        R.smooth(this.gl, 0); R.smooth(this.gl, 1); await done(); if (k === 0) lap('rays')
-        this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(rt); this.gl.clear(); this.gl.render(this.scene, cam); await done(); if (k === 0) lap('shade')
-        cam.clearViewOffset(); pic = avg.add(rt.texture); this.post.run(cam, this.expo, time, pic); o.onProgress?.((k + 1) / total)
+        for (const kind of [0, 1] as const) await R.smooth(this.gl, kind, (to, draw) => strips(to, 'smooth', k, draw)); if (k === 0) lap('rays')
+        // the stone in strips; then water, spray, flames and dust in one go: water looks at the finished stone beside it, not only at what lies in its own strip
+        const glassy: THREE.Object3D[] = [], stones: THREE.Object3D[] = []; this.scene.traverse((n) => { const m = (n as THREE.Mesh).material; if (m) ([m].flat().some((q) => q.transparent) ? glassy : stones).push(n) })
+        const without = async (l: THREE.Object3D[], draw: () => Promise<unknown>) => { const was = l.map((n) => n.layers.mask); for (const n of l) n.layers.mask = 0; try { await draw() } finally { l.forEach((n, i) => { n.layers.mask = was[i] }) } }
+        this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(rt); this.gl.clear(); if (this.asOne) await strips(rt, 'shade', k, () => this.gl.render(this.scene, cam)); else await without(glassy, () => strips(rt, 'shade', k, () => this.gl.render(this.scene, cam)))
+        if (!this.asOne) await without(stones, () => timed('water', k, h, () => { const auto = this.gl.autoClear; this.gl.autoClear = false; this.gl.setRenderTarget(rt); this.gl.render(this.scene, cam); this.gl.autoClear = auto })); if (k === 0) lap('shade')
+        cam.clearViewOffset(); const mean = avg; await timed('mean', k, h, () => { pic = mean.add(rt.texture) }); await timed('show', k, h, () => this.post.run(cam, this.expo, time, pic!)); o.onProgress?.((k + 1) / total)
         await new Promise((r) => requestAnimationFrame(r)); alive(); if (rt.width !== w || rt.height !== h) throw new Error('cancelled')
       }
       this.post.run(cam, this.expo, time, pic)

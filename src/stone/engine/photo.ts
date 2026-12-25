@@ -106,10 +106,10 @@ export class Rays {
     this.spare = new THREE.WebGLRenderTarget(w, h, { ...o, type: THREE.HalfFloatType, depthBuffer: false })
     this.soft = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: SMOOTH, depthTest: false, depthWrite: false, uniforms: { uT: { value: null }, uPos: { value: this.facts.textures[0] }, uNor: { value: this.facts.textures[1] }, uEye: this.material.uniforms.uEye, uStep: { value: 1 }, uRough: { value: 0 } } })
   }
-  /** Two passes, there and back. Arriving light is smoothed everywhere, mirrored light only on rougher stone. */
-  smooth(gl: THREE.WebGLRenderer, kind: 0 | 1) {
-    const u = this.soft.uniforms, t = this.out[kind]; u.uRough.value = kind ? 0.2 : 0; this.quad.material = this.soft; t.scissorTest = false
-    for (const [from, to, step] of [[t, this.spare, 1], [this.spare, t, 3]] as const) { u.uT.value = from.texture; u.uStep.value = step; gl.setRenderTarget(to); gl.render(this.scene, this.cam) }
+  /** Two passes, there and back. Arriving light is smoothed everywhere, mirrored light only on rougher stone. `pieces` draws into a target a strip at a time. */
+  async smooth(gl: THREE.WebGLRenderer, kind: 0 | 1, pieces: (to: THREE.WebGLRenderTarget, draw: () => void) => Promise<void>) {
+    const u = this.soft.uniforms, t = this.out[kind]; u.uRough.value = kind ? 0.2 : 0; this.quad.material = this.soft
+    for (const [from, to, step] of [[t, this.spare, 1], [this.spare, t, 3]] as const) { u.uT.value = from.texture; u.uStep.value = step; await pieces(to, () => gl.render(this.scene, this.cam)) }
     this.quad.material = this.material
   }
   dispose() { this.spare.dispose(); this.soft.dispose(); this.facts.dispose(); this.out.forEach((t) => t.dispose()); this.material.dispose() }
