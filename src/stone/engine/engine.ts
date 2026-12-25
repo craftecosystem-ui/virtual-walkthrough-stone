@@ -1556,8 +1556,8 @@ export class Engine {
     return { faces, key }
   }
   private margin = new THREE.Box3()
-  /** For scripts/look/cut.mjs only: how the tree is grown, and whether each room keeps its own program in a photograph. */
-  parting: Way = 'middle'
+  /** How the tree is grown, and whether each room keeps its own program in a photograph; scripts/look/cut.mjs compares them. The dearest tree takes some four seconds longer to grow, and each of the 48 looks is then a quarter shorter: a whole photograph is done sooner, the first of a place too. */
+  parting: Way = 'dearest'
   roomsOwn = false
   /** For scripts/look/cut.mjs only: every kind of work in one piece. */
   asOne = false
