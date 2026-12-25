@@ -28,6 +28,8 @@ export class Waker {
   constructor() { this.mesh.frustumCulled = false; this.scene.add(this.mesh) }
   get busy() { return this.list.length > 0 }
   add(l: THREE.BufferGeometry[]) { this.list.push(...l) }
+  /** These and no others: whoever asks anew in every picture never brings back what has been let go since. */
+  only(l: THREE.BufferGeometry[]) { this.list = l }
   drop(l: THREE.BufferGeometry[]) { if (this.list.length) { const s = new Set(l); this.list = this.list.filter((g) => !s.has(g)) } }
   step(gl: THREE.WebGLRenderer, most = 2) {
     if (!this.list.length) return
