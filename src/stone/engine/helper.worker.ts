@@ -3,7 +3,7 @@
  * in the part of its address after the #, and Chrome may hand a second helper the address of the first one it has in store: a helper of another file
  * then loaded the first one's work and never said a word.
  *
- * `ways`: finds the ways (router.worker.ts). Any other: turns a picture file into its pixels, as unpacking and reading back a sheet of 2048 × 2048 holds a
+ * `ways`: finds the ways (router.worker.ts). `tree`: grows the tree the photograph's rays walk through (tree.worker.ts). Any other: turns a picture file into its pixels, as unpacking and reading back a sheet of 2048 × 2048 holds a
  * thread for tens of milliseconds, which would be a visible hitch while someone walks. In: { id, url, w, h }. Out: { id, data }, or { id } when it could not be read, with `lost` when it could not be had.
  */
 import { blob, Lost } from './again'
@@ -18,8 +18,8 @@ const picture = async (e: MessageEvent<{ id: number; url: string; w: number; h: 
   } catch (e) { (self as unknown as Worker).postMessage({ id, lost: e instanceof Lost ? e.message : undefined }) }
 }
 const me = self as unknown as { name: string; onmessage: ((e: MessageEvent) => void) | null; postMessage(m: unknown): void }
-if (me.name === 'ways') {
+if (me.name === 'ways' || me.name === 'tree') {
   // what is said while its own part is still on the way is kept for it
   const early: MessageEvent[] = []; me.onmessage = (e) => { early.push(e) }
-  import('./router.worker').then(() => { for (const e of early) me.onmessage?.(e) }, (e) => me.postMessage({ k: 'lost', why: String(e) }))
+  ;(me.name === 'tree' ? import('./tree.worker') : import('./router.worker')).then(() => { for (const e of early) me.onmessage?.(e) }, (e) => me.postMessage({ k: 'lost', why: String(e), lost: String(e) }))
 } else me.onmessage = picture

@@ -6,7 +6,8 @@
  */
 import * as THREE from 'three'
 import { HEAD, IN_NAVE, LIGHT } from './shaders'
-import { BVHShaderGLSL, FloatVertexAttributeTexture, MeshBVH, MeshBVHUniformStruct, SAH } from 'three-mesh-bvh'
+import { BVHShaderGLSL } from 'three-mesh-bvh'
+import { SHEETS, type Grown, type Sheet } from './tree'
 
 const RT_GLSL = /* glsl */ `
 precision highp isampler2D;precision highp usampler2D;
@@ -33,22 +34,56 @@ o=vec4(min(c,vec3(24.)),1.);}
 
 export interface Traceable { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; /** light leaving each vertex, and its stone */ radiance: (i: number, out: number[]) => void }
 
-/** Everything rays can hit, in one tree. Yields between steps so the page stays alive. */
-export async function buildTree(parts: Traceable[], albedo: number[][]) {
+type Walls = { pos: Float32Array; idx: Uint32Array; rad: Float32Array }
+/** Done by a helper, so that the page stays alive. The walls are handed over, not copied: they are hundreds of megabytes. Null if there is no helper; then the page has to gather them again. */
+async function grown(walls: Walls, signal?: AbortSignal): Promise<Grown | null> {
+  let w: Worker | null = null
+  try {
+    const helper = (w = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module', name: 'tree' }))
+    return await new Promise<Grown | null>((ok, no) => {
+      signal?.addEventListener('abort', () => no(new Error('cancelled')), { once: true }); if (signal?.aborted) return no(new Error('cancelled'))
+      helper.onmessage = ({ data }: MessageEvent<{ tree?: Grown; lost?: string }>) => { if (!data.tree) console.warn('[stone] the tree is grown here:', data.lost); ok(data.tree ?? null) }; helper.onerror = (e) => { console.warn('[stone] no helper for the tree:', e.message); ok(null) }
+      helper.postMessage(walls, [walls.pos.buffer, walls.idx.buffer, walls.rad.buffer])
+    })
+  } catch (e) { if (signal?.aborted) throw e; return null } finally { w?.terminate() }
+}
+/** Every wall in one list, a little at a time so that the page stays alive. */
+async function gather(parts: Traceable[], signal?: AbortSignal): Promise<Walls> {
   let nv = 0, ni = 0; for (const p of parts) { nv += p.geometry.getAttribute('position').count; ni += p.geometry.index?.count ?? p.geometry.getAttribute('position').count }
   const pos = new Float32Array(nv * 3), rad = new Float32Array(nv * 4), idx = new Uint32Array(ni), v = new THREE.Vector3(), out = [0, 0, 0, 0]; let a = 0, b = 0, t = performance.now()
+  const rest = async () => { await new Promise((r) => setTimeout(r, 0)); if (signal?.aborted) throw new Error('cancelled'); t = performance.now() }
   for (const p of parts) {
     const P = p.geometry.getAttribute('position'), I = p.geometry.index
-    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(p.matrix); pos.set([v.x, v.y, v.z], (a + i) * 3); p.radiance(i, out); rad.set(out, (a + i) * 4) }
-    if (I) for (let i = 0; i < I.count; i++) idx[b + i] = I.getX(i) + a; else for (let i = 0; i < P.count; i++) idx[b + i] = a + i
+    for (let i = 0; i < P.count; i++) { if (!(i & 4095) && performance.now() - t > 30) await rest(); v.fromBufferAttribute(P, i).applyMatrix4(p.matrix); pos.set([v.x, v.y, v.z], (a + i) * 3); p.radiance(i, out); rad.set(out, (a + i) * 4) }
+    for (let i = 0, n = I ? I.count : P.count; i < n; i++) { if (!(i & 65535) && performance.now() - t > 30) await rest(); idx[b + i] = (I ? I.getX(i) : i) + a }
     a += P.count; b += I?.count ?? P.count
-    if (performance.now() - t > 30) { await new Promise((r) => setTimeout(r, 0)); t = performance.now() }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1))
-  await new Promise((r) => setTimeout(r, 30))
-  const bvh = new MeshBVH(g, { strategy: SAH, maxLeafSize: 6 } as never), struct = new MeshBVHUniformStruct(); struct.updateFrom(bvh)
-  const tex = new FloatVertexAttributeTexture(); tex.updateFrom(new THREE.BufferAttribute(rad, 4) as never)
-  return { uniforms: { bvh: { value: struct }, uRad: { value: tex }, uAlb: { value: [...Array(14)].map((_, i) => new THREE.Vector3(...(albedo[i] ?? [0.4, 0.33, 0.27]))) }, uFrame: { value: 0 } }, triangles: ni / 3, dispose: () => { struct.dispose(); tex.dispose(); g.dispose() } }
+  return { pos, idx, rad }
+}
+/** Everything rays can hit, in one tree. `lap` hears how long each step took. */
+export async function buildTree(parts: Traceable[], albedo: number[][], signal?: AbortSignal, lap: (what: string, ms?: number) => void = () => {}) {
+  const walls = await gather(parts, signal), triangles = walls.idx.length / 3; lap('gather')
+  let g = await grown(walls, signal); if (g) lap('tree'); else { const w = walls.pos.length ? walls : await gather(parts, signal); g = (await import('./tree')).grow(w.pos, w.idx, w.rad); lap('tree, here') }
+  lap('of it growing', g.grow); lap('of it packing', g.pack); const bytes = SHEETS.reduce((n, k) => n + g[k].data.byteLength, 0)
+  const texture = (s: Sheet) => { const x = new THREE.DataTexture(s.data as never, s.w, s.h, s.format as THREE.PixelFormat, s.type as THREE.TextureDataType); x.internalFormat = s.inside as THREE.PixelFormatGPU | null; x.minFilter = x.magFilter = THREE.NearestFilter; x.generateMipmaps = false; x.source.dataReady = false; /* the numbers follow in slices, see toCard */ x.needsUpdate = true; return x }
+  const all = SHEETS.map((k) => texture(g[k])), [index, position, bvhBounds, bvhContents, uRad] = all
+  return { uniforms: { bvh: { value: { index, position, bvhBounds, bvhContents } }, uRad: { value: uRad }, uAlb: { value: [...Array(14)].map((_, i) => new THREE.Vector3(...(albedo[i] ?? [0.4, 0.33, 0.27]))) }, uFrame: { value: 0 } }, textures: all, bytes, triangles, dispose: () => all.forEach((x) => x.dispose()) }
+}
+
+/** Hands the tree to the graphics card a slice at a time, waiting for each, and then lets the page's own copy go: in one piece it would hold up the page and the card, and its hundreds of megabytes would be there twice. */
+export async function toCard(gl: THREE.WebGLRenderer, textures: THREE.DataTexture[], done: () => Promise<void>, SLICE = 8e6) {
+  // three.js remembers these settings, so they are changed through it and not behind its back
+  const c = gl.getContext() as WebGL2RenderingContext, keep = gl.state as unknown as { pixelStorei(name: number, value: number | boolean): void }, plain = [[c.UNPACK_FLIP_Y_WEBGL, false], [c.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false], [c.UNPACK_ALIGNMENT, 4], [c.UNPACK_ROW_LENGTH, 0], [c.UNPACK_SKIP_ROWS, 0], [c.UNPACK_SKIP_PIXELS, 0]] as const
+  for (const t of textures) {
+    gl.initTexture(t); const { data, width, height } = t.image as { data: Float32Array | Uint32Array; width: number; height: number }, four = (t.format as number) !== THREE.RGIntegerFormat, n = four ? 4 : 2
+    const format = data instanceof Float32Array ? c.RGBA : four ? c.RGBA_INTEGER : c.RG_INTEGER, type = data instanceof Float32Array ? c.FLOAT : c.UNSIGNED_INT, rows = Math.max(1, Math.floor(SLICE / (width * n * 4)))
+    for (let y = 0; y < height; y += rows) {
+      const k = Math.min(rows, height - y); gl.state.activeTexture(c.TEXTURE0); gl.state.bindTexture(c.TEXTURE_2D, (gl.properties.get(t) as { __webglTexture: WebGLTexture }).__webglTexture)
+      for (const [k, v] of plain) keep.pixelStorei(k, v)
+      c.texSubImage2D(c.TEXTURE_2D, 0, 0, y, width, k, format, type, data, y * width * n); await done()
+    }
+    t.image = { data: null, width, height } as never
+  }
 }
 
 const VS = `precision highp float;in vec3 position;out vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`
@@ -106,10 +141,10 @@ export class Rays {
     this.spare = new THREE.WebGLRenderTarget(w, h, { ...o, type: THREE.HalfFloatType, depthBuffer: false })
     this.soft = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: SMOOTH, depthTest: false, depthWrite: false, uniforms: { uT: { value: null }, uPos: { value: this.facts.textures[0] }, uNor: { value: this.facts.textures[1] }, uEye: this.material.uniforms.uEye, uStep: { value: 1 }, uRough: { value: 0 } } })
   }
-  /** Two passes, there and back. Arriving light is smoothed everywhere, mirrored light only on rougher stone. */
-  smooth(gl: THREE.WebGLRenderer, kind: 0 | 1) {
-    const u = this.soft.uniforms, t = this.out[kind]; u.uRough.value = kind ? 0.2 : 0; this.quad.material = this.soft; t.scissorTest = false
-    for (const [from, to, step] of [[t, this.spare, 1], [this.spare, t, 3]] as const) { u.uT.value = from.texture; u.uStep.value = step; gl.setRenderTarget(to); gl.render(this.scene, this.cam) }
+  /** Two passes, there and back. Arriving light is smoothed everywhere, mirrored light only on rougher stone. `pieces` draws into a target a strip at a time. */
+  async smooth(gl: THREE.WebGLRenderer, kind: 0 | 1, pieces: (to: THREE.WebGLRenderTarget, draw: () => void) => Promise<void>) {
+    const u = this.soft.uniforms, t = this.out[kind]; u.uRough.value = kind ? 0.2 : 0; this.quad.material = this.soft
+    for (const [from, to, step] of [[t, this.spare, 1], [this.spare, t, 3]] as const) { u.uT.value = from.texture; u.uStep.value = step; await pieces(to, () => gl.render(this.scene, this.cam)) }
     this.quad.material = this.material
   }
   dispose() { this.spare.dispose(); this.soft.dispose(); this.facts.dispose(); this.out.forEach((t) => t.dispose()); this.material.dispose() }
