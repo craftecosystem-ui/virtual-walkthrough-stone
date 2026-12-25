@@ -1469,12 +1469,13 @@ export class Engine {
   }
 
   frame(step?: number) {
-    if (this.shot) return
+    const settle = (dt: number) => { for (const l of this.lits.values()) l.settle(this.gl, dt) }; if (this.shot) return settle(Infinity) // a photograph is taken in the finest light
     if (this.held && step === undefined) { this.clock.update(); return }
     this.clock.update(); const real = this.clock.getDelta(), t0 = performance.now(), s = get()
     // on a very slow line somebody may come to a room before its stone: until it stands the picture is dark and time waits
     const at = this.flight || s.zone, lack = this.stocked && step === undefined && [this.lacking(at), this.bare(at)].includes(true), dt = step ?? (lack ? 0 : Math.min(0.05, real))
     if (lack) { this.post.shut = 0; this.dark ||= t0; if (t0 - this.dark > 600 && !s.bringing) set({ bringing: true }) } else { if (this.dark) { this.dark = 0; if (s.bringing) set({ bringing: false }) } this.post.shut = step === undefined ? Math.min(1, this.post.shut + Math.min(0.25, real) * 3) : 1 }
+    settle(step === undefined && this.post.fade > 0 && !lack ? dt : Infinity)
     this.gl.info.reset(); this.u.uTime.value = (this.u.uTime.value as number) + (s.still ? dt * 0.25 : dt)
     if (this.mix < 1) { this.mix = Math.min(1, this.mix + dt / 3.2); this.applyHour(this.to, this.mix); if (this.mix === 1) this.redoCubes(s.zone) }
     else if (this.stale && t0 - this.stale > 600) this.redoCubes(s.zone)
