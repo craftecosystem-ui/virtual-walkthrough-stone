@@ -1,4 +1,5 @@
 /** What the studio edits and the gallery shows. Shared by the browser and the server; no imports with side effects. */
+import type { Row } from '../sutradhar/reach'
 import type { Piece } from '../world/collection'
 
 export type Hour = 'day' | 'gold' | 'night'
@@ -43,6 +44,8 @@ export interface StoneContent {
   film: FilmStop[]
   opening: OpeningHour
   texts: StoneTexts | null
+  /** What the curators set in Sutradhar (sutradhar/settings.ts), when it is asked at all. */
+  values?: readonly Row[]
 }
 
 export interface Problem {

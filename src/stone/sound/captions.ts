@@ -2,6 +2,7 @@
  * What can be heard, in words, for whoever cannot hear it or has the sound off. Only sounds the soundscape makes are named, and only when they
  * would be heard: a room's own as one comes in, rain where there is sky, and what the body does. Steps go unnamed. No sound and no React in here.
  */
+import { setting } from '../sutradhar/settings'
 import type { Moment } from '../engine/events'
 import type { Hour } from '../engine/state'
 import type { ZoneId } from '../world/plan'
@@ -33,6 +34,6 @@ export function ofMoment(m: Moment): Heard | null {
   }
 }
 export interface Line { what: Heard; until: number }
-const STAY = 4000, MOST = 3
+const MOST = 3
 /** The lines with a new one: said again it stays longer, never twice; the oldest goes first. */
-export const added = (lines: readonly Line[], what: Heard, now: number): Line[] => [...lines.filter((l) => l.what !== what && l.until > now), { what, until: now + STAY }].slice(-MOST)
+export const added = (lines: readonly Line[], what: Heard, now: number): Line[] => [...lines.filter((l) => l.what !== what && l.until > now), { what, until: now + 1000 * setting('sound', 'captionStay') }].slice(-MOST)

@@ -3,6 +3,7 @@
  * the mark a click leaves: the ring stays where one is going and two ripples run out from it.
  */
 import * as THREE from 'three'
+import { setting } from '../sutradhar/settings'
 import { groundY, poolAt, POOLS, STATIONS } from '../world/plan'
 import { plainId } from '../world/twins'
 import type { Engine } from './engine'
@@ -97,7 +98,7 @@ export class FloorMarks {
     this.expo.value = Math.max(0.05, this.e.expo); this.since += dt; this.refused += dt; if (this.veiled) { for (const r of [this.over, this.goal, this.nay]) r.k.set(0, 0, 0, 1); return }
     const soft = (v: number, to: number, s: number) => { const q = v + (to - v) * (1 - Math.exp(-dt * s)); return to === 0 && q < 0.01 ? 0 : q }
     this.over.k.x = soft(this.over.k.x, this.want, 13) // clay: a fifth of the way each frame
-    const run = Math.min(1, this.since / RIPPLE); this.goal.k.set(this.going ? Math.max(soft(this.goal.k.x, 0.7, 10), 0.9 * (1 - run)) : soft(this.goal.k.x, 0, 7), run < 1 ? 0.95 : 0, 0, run)
+    const run = Math.min(1, this.since / RIPPLE); this.goal.k.set(this.going ? Math.max(soft(this.goal.k.x, 0.7, 10), 0.9 * (1 - run)) : soft(this.goal.k.x, 0, 7), run < 1 && setting('walking', 'ripple') ? 0.95 : 0, 0, run)
     const q = this.refused / 0.9; this.nay.k.set(q < 1 ? 0.6 * (1 - q) : 0, 0, q < 1 ? 0.95 * Math.min(1, (1 - q) * 2) : 0, 1)
   }
 }

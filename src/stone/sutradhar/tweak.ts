@@ -1,0 +1,24 @@
+/** Places in the museum's programs where a setting puts a line of its own. Without that setting the text stays as it was made, to the letter. */
+const num = (k: number) => { const s = k.toFixed(4); return s }
+export interface Place { at: string; put: (k: number) => string }
+export const TWEAKED = {
+  /** The end of the last pass (engine/post.ts). */
+  grade: { at: 'o=vec4(c*uFade,1.);', put: (k: number) => `c=clamp((c-.42)*${num(k)}+.42,0.,1.);` },
+} satisfies Record<string, Place>
+export function tweak(fs: string, p: Place, k: number): string {
+  if (fs.split(p.at).length !== 2) throw new Error('the program has changed')
+  return fs.replace(p.at, p.put(k) + p.at)
+}
+
+/** Days from one new moon to the next, and one new moon to count from. */
+const MONTH = 29.530588853, NEW = Date.UTC(2000, 0, 6, 18, 14)
+/** Where the moon is in its month, as an angle: 0 new, half a turn full. */
+export const phaseAt = (day: Date) => { const k = ((day.getTime() - NEW) / 864e5 / MONTH) % 1; return 2 * Math.PI * (k < 0 ? k + 1 : k) }
+/** The sky's program with the moon's shadow side: less of its face, and less of its glow with it. */
+export function shaded(fs: string, phase: number): string {
+  const s = Math.sin(phase), c = -Math.cos(phase), lit = (1 + c) / 2
+  const face = 'vec3 m=texture(uMoon,vec2(p.x,-p.y)+.5).rgb;float r=length(p)*2.06', glow = '*thin)*k;'
+  if (fs.split(face).length !== 2 || fs.split(glow).length !== 2) throw new Error('the moon has changed')
+  return fs.replace(face, `${face},pz=sqrt(max(0.,1.-r*r))`).replace(glow, `*thin*${num(0.15 + 0.85 * lit)})*k;`)
+    .replace('if(edge>0.)c=mix(c,', `m*=mix(.3,1.,smoothstep(-.06,.12,p.x*2.06*${num(s)}+pz*${num(c)}));if(edge>0.)c=mix(c,`)
+}

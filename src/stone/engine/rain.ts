@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three'
 import { HEAD, LIGHT } from './shaders'
+import { setting } from '../sutradhar/settings'
 
 type U = Record<string, THREE.IUniform>
 type Raw = (vs: string, fs: string, u: U, o?: THREE.ShaderMaterialParameters) => THREE.RawShaderMaterial
@@ -45,7 +46,7 @@ export class Rain {
   /** Returns true while the weather is turning, when the light has to be set again. */
   update(dt: number, on: boolean, eye: THREE.Vector3, outside: boolean, dry: boolean) {
     const want = on ? 1 : 0, was = this.now; this.now = want > was ? Math.min(1, was + dt / 5) : Math.max(0, was - dt / 7)
-    this.u.uRain.value = this.now * this.now * (3 - 2 * this.now); this.eye.value.copy(eye); this.group.visible = this.now > 0.01 && outside && !dry
+    this.u.uRain.value = this.now * this.now * (3 - 2 * this.now) * setting('sky', 'rainStrength'); this.eye.value.copy(eye); this.group.visible = this.now > 0.01 && outside && !dry
     return was !== this.now
   }
 }

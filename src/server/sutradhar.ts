@@ -2,8 +2,9 @@
  * What the public content reads from Sutradhar's tables in the shared database: only reads, and only when it is switched on.
  *
  *   SUTRADHAR_PREVIEW_SECRET=…      32 characters or more, the same in Sutradhar: `?preview=<token>` shows the drafts in `sd_changes`
+ *   SUTRADHAR_VALUES=1              the values this museum declares (src/stone/sutradhar/settings.ts), from `sd_values`
  *
- * Without it nothing is asked. This museum declares no value of `sd_values`: its settings lie in its own tables.
+ * Without them nothing is asked, and the museum is as it was made.
  *
  * Token: `v1.<payload>.<signature>`, both base64url. Payload: JSON { m: museum, e: exhibition id, exp: seconds since 1970, at most
  * an hour ahead }. Signature: HMAC-SHA256 with the secret over `sutradhar-preview.v1.<payload>`.
@@ -12,8 +13,11 @@ import 'server-only'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { isShown, normalizePiece } from '../stone/content/check'
 import type { StoneContent, StonePiece } from '../stone/content/types'
+import { nearest, type At, type Row } from '../stone/sutradhar/reach'
+import { cleanRows, LINES } from '../stone/sutradhar/settings'
 import { type ExhibitionRow, listItems } from './contentStore'
 import type { Queryable } from './db'
+import { SITE } from '../site'
 import { siteId } from './site'
 
 type Rec = Record<string, unknown>
@@ -89,6 +93,52 @@ export function withDrafts(id: string, item: Rec | null, changes: readonly Chang
   return now
 }
 
+type Db = Queryable & { dialect: string }
+const parsed = (db: Db, v: unknown) => (db.dialect === 'sqlite' && typeof v === 'string' ? (JSON.parse(v) as unknown) : v)
+/** The drafts of a line: a path is a whole scope, never steps. */
+export function putValues(values: Row[], rows: readonly ChangeRow[]): Row[] {
+  let now = values
+  for (const { item: key, path: scope, op, after } of rows) {
+    now = now.filter((r) => r.key !== key || r.scope.startsWith('*') || (op !== 'delete' && scope !== '' && r.scope !== scope))
+    if (op === 'delete' || op === 'unset') continue
+    now.push(...(scope === '' ? Object.entries((after ?? {}) as Rec) : [[scope, after] as const]).flatMap(([s, json]) => (s === 'id' ? [] : [{ scope: s, key, json }])))
+  }
+  return now
+}
+/** What is set for these lines, here and for every museum. Only their keys: others are not for visitors. */
+async function rowsOf(db: Db, keys: string[]): Promise<Row[]> {
+  const rows = await db.query<Row>(`SELECT scope, key, json FROM sd_values WHERE ((museum = $1 AND scope NOT LIKE '*%') OR (museum = '*' AND scope LIKE '*%')) AND key IN (${keys.map((_, i) => `$${i + 2}`).join(', ')}) ORDER BY key, scope`, [siteId(), ...keys])
+  return rows.map((r) => ({ scope: r.scope, key: r.key, json: parsed(db, r.json) }))
+}
+/** Lines that only the server needs; the walk is not sent them. */
+const INWARD = /^(search|home|bazaar)\./
+const forWalk = (rows: Row[] | undefined) => rows?.filter((r) => !INWARD.test(r.key))
+/** What the curators have set, for the walk. undefined: the switch is off, or Sutradhar's tables did not answer, and the museum is as it was made. */
+export async function valuesFor(db: Db, env: Record<string, string | undefined> = process.env): Promise<Row[] | undefined> {
+  if (env.SUTRADHAR_VALUES !== '1') return undefined
+  try { return forWalk(cleanRows(await rowsOf(db, [...LINES.keys()]))) ?? [] } catch (e) { console.error('[museum] Sutradhar’s values could not be read:', e); return undefined }
+}
+let kept: { at: number; is: Promise<Row[]> } | null = null
+/**
+ * The same for the pages that are read, all lines of them. Asked for once a minute at most, and never waited for longer than two
+ * seconds: without them a page is as it was made. Read one with `settingIn(rows, group, field, at)`.
+ */
+export async function pageValues(env: Record<string, string | undefined> = process.env): Promise<readonly Row[]> {
+  if (env.SUTRADHAR_VALUES !== '1') return []
+  if (!kept || Date.now() - kept.at > 60_000) {
+    const ask = async () => cleanRows(await rowsOf((await (await import('./services')).services()).db, [...LINES.keys()])) ?? []
+    kept = { at: Date.now(), is: Promise.race([ask().catch(() => []), new Promise<Row[]>((done) => setTimeout(done, 2000, []).unref?.())]) }
+  }
+  return kept.is
+}
+/** What the museum's door needs: the lines of the walk. */
+export const doorValues = async () => forWalk([...(await pageValues())])
+/** The curators' words for search engines and shared links. */
+export async function searchWords(at: At = {}): Promise<{ title?: string; description?: string; picture?: string }> {
+  const rows = await pageValues(), of = (k: string) => nearest(rows, `search.${k}`, { exhibition: SITE.defaultExhibitionId, ...at })?.json as string | undefined
+  return Object.fromEntries((['title', 'description', 'picture'] as const).flatMap((k) => (of(k) ? [[k, of(k)]] : [])))
+}
+
 /** What is on show with the drafts in it, as publishing them would make it: a sculpture with a draft is taken from the working copy. */
 async function putIn(db: Queryable, ex: ExhibitionRow, on: StoneContent, rows: readonly ChangeRow[]): Promise<StoneContent> {
   const of = (type: string) => rows.filter((r) => r.type === type)
@@ -123,15 +173,15 @@ async function putIn(db: Queryable, ex: ExhibitionRow, on: StoneContent, rows: r
 
 export type Seen = StoneContent & { preview: 'drafts' | 'ended' }
 /** null: nothing is asked of Sutradhar, and the answer is this museum's as always. */
-export async function seenThrough(db: Queryable & { dialect: string }, url: URL, ex: ExhibitionRow, on: StoneContent, env: Record<string, string | undefined> = process.env): Promise<Seen | null> {
+export async function seenThrough(db: Db, url: URL, ex: ExhibitionRow, on: StoneContent, env: Record<string, string | undefined> = process.env): Promise<Seen | null> {
   const secret = env.SUTRADHAR_PREVIEW_SECRET ?? ''
   const token = secret ? url.searchParams.get('preview') : null
   if (!token?.startsWith('v1.')) return null
   if (!tokenHolds(token, secret, { museum: siteId(), exhibition: ex.id })) return { ...on, preview: 'ended' }
   try {
     const rows = await db.query<ChangeRow>("SELECT type, item, path, after, op FROM sd_changes WHERE museum = $1 AND state = 'draft' AND (exhibition = $2 OR exhibition IS NULL) ORDER BY id", [siteId(), ex.id])
-    const read = rows.map((r) => ({ ...r, after: db.dialect === 'sqlite' && typeof r.after === 'string' ? (JSON.parse(r.after) as unknown) : r.after }))
-    return { ...(await putIn(db, ex, on, read)), preview: 'drafts' }
+    const read = rows.map((r) => ({ ...r, after: parsed(db, r.after) })), set = read.filter((r) => r.type === 'value'), values = await valuesFor(db, env)
+    return { ...(await putIn(db, ex, on, read)), ...(values || set.length ? { values: forWalk(cleanRows(putValues(values ?? [], set))) ?? [] } : {}), preview: 'drafts' }
   } catch (e) {
     console.error('[museum] Sutradhar’s drafts could not be read:', e)
     return { ...on, preview: 'ended' }

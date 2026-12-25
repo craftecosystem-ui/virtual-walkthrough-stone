@@ -1,5 +1,6 @@
 /** Lifts the visitor into the air over a room and sets them down again where they stood. The body stays on the floor; only the eyes go up. */
 import { get } from '../engine/state'
+import { setting } from '../sutradhar/settings'
 import { stopGuide } from '../tour/guide'
 import { current, cut, getPage, go, setPage } from '../ui/session'
 import { eye, held, perchFor, PERCHES, type Air, type PerchId } from './perch'
@@ -14,7 +15,7 @@ export function lift(id: PerchId = perchFor(get().zone)) {
     const p = perch(id); want = held(p, { yaw: p.yaw, down: p.down, far: p.far[1] }); now = get().still ? want : { yaw: want.yaw - 24, down: want.down, far: p.far[0] }; touched = false; e.flight = p.zone; setPage({ aloft: id })
     e.rig = (dt) => {
       const still = get().still; if (!touched && !still) want = { ...want, yaw: want.yaw + dt * 1.4 } // a slow turn until one takes hold of it
-      const k = still ? 1 : 1 - Math.exp(-dt * (touched ? 8 : 1.3)); now = { yaw: now.yaw + (want.yaw - now.yaw) * k, down: now.down + (want.down - now.down) * k, far: now.far + (want.far - now.far) * k }
+      const k = still ? 1 : 1 - Math.exp(-dt * (touched ? 8 : 1.3 * setting('walking', 'ride'))); now = { yaw: now.yaw + (want.yaw - now.yaw) * k, down: now.down + (want.down - now.down) * k, far: now.far + (want.far - now.far) * k }
       e.camera.position.set(...eye(p, now)); e.camera.up.set(0, 1, 0); e.camera.lookAt(...p.mid); e.camera.updateMatrixWorld()
     }
   })

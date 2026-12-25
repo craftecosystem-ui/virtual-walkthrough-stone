@@ -3,6 +3,8 @@
  * (bright colours go to white the way film does, instead of turning neon), a slight vignette and grain.
  */
 import * as THREE from 'three'
+import { graded } from '../sutradhar/light'
+import { setting } from '../sutradhar/settings'
 import type { Tier } from './state'
 
 const VS = `precision highp float;in vec3 position;out vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`
@@ -76,7 +78,7 @@ export class Post {
     for (let i = 0; i < 2; i++) this.eyes.push(new THREE.WebGLRenderTarget(1, 1, { ...T, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }))
     for (let i = 0; i < 6; i++) { this.mips.push(new THREE.WebGLRenderTarget(4, 4, T)); if (i < 5) this.ups.push(new THREE.WebGLRenderTarget(4, 4, T)) }
     const mk = (fs: string, u: Record<string, unknown>) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false, uniforms: Object.fromEntries(Object.entries(u).map(([k, value]) => [k, { value }])) }), px = () => new THREE.Vector2()
-    this.m = { ao: mk(AO, { uD: null, uP: new THREE.Matrix4(), uPx: px(), uNF: 45 }), down: mk(DOWN, { uT: null, uPx: px(), uFirst: 0 }), up: mk(UP, { uT: null, uB: null, uPx: px() }), eye: mk(EYE, { uT: null, uP: null, uK: 1, uMoon: 0 }), final: mk(FINAL, { uD: null, uZ: new THREE.Vector2(), uE: null, uC: null, uB: null, uA: null, uAO: 1, uExpo: 1, uPx: px(), uTime: 0, uBloom: 0.05, uFade: 1, uLens: 1, uWet: new THREE.Vector2(0, 99), uWB: new THREE.Vector3(1, 1, 1) }) }
+    this.m = { ao: mk(AO, { uD: null, uP: new THREE.Matrix4(), uPx: px(), uNF: 45 }), down: mk(DOWN, { uT: null, uPx: px(), uFirst: 0 }), up: mk(UP, { uT: null, uB: null, uPx: px() }), eye: mk(EYE, { uT: null, uP: null, uK: 1, uMoon: 0 }), final: mk(graded(FINAL, tier), { uD: null, uZ: new THREE.Vector2(), uE: null, uC: null, uB: null, uA: null, uAO: 1, uExpo: 1, uPx: px(), uTime: 0, uBloom: 0.05 * setting('quality', 'glow', { quality: tier }), uFade: 1, uLens: 1, uWet: new THREE.Vector2(0, 99), uWB: new THREE.Vector3(1, 1, 1) }) }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); this.quad = new THREE.Mesh(g, this.m.final); this.quad.frustumCulled = false; this.s.add(this.quad)
   }
   size(w: number, h: number) {

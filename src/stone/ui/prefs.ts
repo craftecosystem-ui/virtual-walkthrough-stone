@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import type { Tier } from '../engine/state'
 import { isLang, type Lang } from '../i18n/core'
+import { setting } from '../sutradhar/settings'
 
 /** The museum's three grades, the device's own choice between them, and the highest of them held at full resolution. */
 export type Quality = Tier | 'auto' | 'ultra'
@@ -10,6 +11,8 @@ const KEY = 'stone.prefs'
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 let prefs: Prefs = { quality: 'auto', still: false, captions: true, heard: false, labels: true, sound: true, voice: false, volume: 0.7, seen: false, sense: 1, buzz: true, plan: null, map: 'whole', contrast: false, large: false, lang: 'en', company: true }
 let read = false
+/** What the curators begin with, where nobody has chosen yet. */
+const first = (): Partial<Prefs> => ({ still: calm() || setting('walking', 'still'), sound: setting('sound', 'on'), voice: setting('sound', 'guide'), heard: setting('sound', 'captions') })
 const subs = new Set<() => void>()
 export function getPrefs(): Prefs {
   if (!read && typeof window !== 'undefined') {
@@ -17,8 +20,9 @@ export function getPrefs(): Prefs {
     let saved: Partial<Prefs> = {}
     try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs> } catch { /* storage blocked or spoiled */ }
     const old = saved as { mouse?: boolean }; if ('mouse' in old) { delete old.mouse; delete saved.seen; delete saved.sense } // from when a click took the mouse prisoner: the first hint is worth reading again
-    prefs = { ...prefs, still: calm(), ...saved }
+    prefs = { ...prefs, ...first(), ...saved }
     if (!['auto', 'low', 'medium', 'high', 'ultra'].includes(prefs.quality)) prefs.quality = 'auto'
+    if (prefs.quality === 'ultra' && !setting('quality', 'finest')) prefs.quality = 'high'
     if (!(prefs.sense >= 0.2 && prefs.sense <= 3)) prefs.sense = 1
     if (prefs.map !== 'round') prefs.map = 'whole'
     if (!isLang(prefs.lang)) prefs.lang = 'en'
@@ -32,7 +36,10 @@ export function setPrefs(p: Partial<Prefs>) {
 }
 export const usePrefs = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f) } }, getPrefs, getPrefs)
 
-export const gradeOf = (q: Quality): Tier => (q === 'auto' ? detectTier() : q === 'ultra' ? 'high' : q)
+const RANK: readonly Tier[] = ['low', 'medium', 'high'], onPhone = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900
+/** The curators may begin lower than the device could go, never higher. */
+function atFirst(can: Tier): Tier { const want = onPhone() ? setting('quality', 'startPhone') : setting('quality', 'start'); return want === 'auto' ? can : RANK[Math.min(RANK.indexOf(want), RANK.indexOf(can))] }
+export const gradeOf = (q: Quality): Tier => (q === 'auto' ? atFirst(detectTier()) : q === 'ultra' ? 'high' : q)
 
 /** The machine's tier, judged once from its GPU's name and memory; resolution then follows the frame time. */
 export function detectTier(): Tier {
@@ -40,7 +47,7 @@ export function detectTier(): Tier {
   if (!gl) return 'low'
   const x = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).toLowerCase(), big = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number
   gl.getExtension('WEBGL_lose_context')?.loseContext()
-  const mem = (navigator as { deviceMemory?: number }).deviceMemory ?? 8, phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900
+  const mem = (navigator as { deviceMemory?: number }).deviceMemory ?? 8, phone = onPhone()
   if (/swiftshader|llvmpipe|softpipe|basic render/.test(name) || big < 8192) return 'low'
   if (phone) return mem <= 4 || /mali-g[1-6]\d\b|adreno \(tm\) [1-6]/.test(name) ? 'low' : 'medium'
   if (/nvidia|geforce|rtx|radeon rx|radeon pro|apple m\d|arc\(tm\) [ab]\d/.test(name)) return /(gt |gtx? ?[4-9]\d\d\b|mx\d)/.test(name) ? 'medium' : 'high'

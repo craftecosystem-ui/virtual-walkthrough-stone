@@ -5,6 +5,7 @@
 import { isOpening, isShown, normalizeFilm, normalizePiece } from './check'
 import { bundledContent } from './seed'
 import type { StoneContent, StonePiece } from './types'
+import { cleanRows } from '../sutradhar/settings'
 
 export interface LoadOptions {
   /** Exhibition id or slug; omitted = the default one. */
@@ -26,7 +27,7 @@ export function readContent(v: unknown): StoneContent | null {
   let film = base.film
   try { film = normalizeFilm(c.film) } catch { /* the build's own film */ }
   const t = c.texts
-  return { release: c.release, source: c.source === 'draft' ? 'draft' : c.release > 0 ? 'published' : 'bundled', publishedAt: typeof c.publishedAt === 'string' ? c.publishedAt : null, pieces, film, opening: isOpening(c.opening) ? c.opening : base.opening, texts: t && typeof t.title === 'string' && typeof t.subtitle === 'string' && typeof t.intro === 'string' ? t : null }
+  return { release: c.release, source: c.source === 'draft' ? 'draft' : c.release > 0 ? 'published' : 'bundled', publishedAt: typeof c.publishedAt === 'string' ? c.publishedAt : null, pieces, film, opening: isOpening(c.opening) ? c.opening : base.opening, texts: t && typeof t.title === 'string' && typeof t.subtitle === 'string' && typeof t.intro === 'string' ? t : null, ...(Array.isArray(c.values) ? { values: cleanRows(c.values) ?? [] } : {}) }
 }
 
 export async function loadStoneContent(o: LoadOptions = {}): Promise<StoneContent> {

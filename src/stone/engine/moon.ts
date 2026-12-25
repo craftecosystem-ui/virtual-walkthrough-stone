@@ -7,6 +7,8 @@ import * as THREE from 'three'
 import skies from '../world/skies.json'
 import { SUN_DAY } from '../world/plan'
 import { SKY_FS } from './shaders'
+import { setting } from '../sutradhar/settings'
+import { phaseAt, shaded } from '../sutradhar/tweak'
 
 const f = (n: number) => { const s = String(+n.toFixed(6)); return /[.e]/.test(s) ? s : s + '.' }
 /** Its width in degrees. The real one is half a degree wide. */
@@ -38,7 +40,7 @@ export interface Moon { fs: string; uniforms: { uMoon: { value: THREE.Texture | 
 export function moon(): Moon {
   const night = 'skyAt(vec3(d.x,max(d.y,0.),d.z),0.)', fs = SKY_FS.replace('void main(){', `${FACE}void main(){`).replace(night, 'skyAt(up,0.)').replace('vec3 d=normalize(vD);', 'vec3 d=normalize(vD);bool moon=uW.z>.003&&uMoonW.x>0.;vec3 up=vec3(d.x,max(d.y,0.),d.z);if(moon)up=moonward(up);').replace('if(uRain<.5)', 'vec3 turned=c;if(uRain<.5)').replace(/o=vec4\(c,1\.\);\}\s*$/, 'vec3 bare=c;if(moon)c=mix(c,moonIn(c,d),smoothstep(.55,1.,uW.z));\no=vec4(c,moon?asBefore(c,bare-turned,d):1.);}')
   if (!SKY_FS.includes(night) || fs.split('moonIn(').length !== 3 || fs.split('moonward(').length !== 3 || !fs.includes('skyAt(up,0.),smoothstep(0.,.045,d.y));vec3 turned=c;')) throw new Error('the sky has changed')
-  return { fs, uniforms: { uMoon: { value: null }, uMoonW: { value: new THREE.Vector2() } } }
+  return { fs: setting('sky', 'moonPhase') === 'tonight' ? shaded(fs, phaseAt(new Date())) : fs, uniforms: { uMoon: { value: null }, uMoonW: { value: new THREE.Vector2() } } }
 }
 /** Its picture, fine enough for every line of a large screen. */
 export async function face(read: (url: string, w: number, h: number) => Promise<Uint8ClampedArray>, fine: boolean) {

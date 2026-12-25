@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { exhibitionForPage } from '@/server/pages'
+import { doorValues } from '@/server/sutradhar'
 import { pages } from '../../../src/stone/i18n/more/pages'
 import { spoken, titled, type Search } from '../../../src/stone/i18n/page'
 import { StoneClient } from '../../../src/stone/ui/StoneClient'
@@ -22,5 +23,5 @@ export default async function ExhibitionPage({ params, searchParams }: Props) {
     const { w, to } = await spoken(searchParams), p = w.part(pages)
     return <main className="pg pg-notice st-tongue" lang={p.lang} dir={w.dir}><h1>{p('expo.closed')}</h1><p>{p('expo.closed.text')}</p><p className="pg-row"><a className="pg-go" href={to('/gallery')}>{p('missing.enter')}</a></p></main>
   }
-  return <StoneClient exhibition={ex.slug} />
+  return <StoneClient exhibition={ex.slug} id={ex.id} values={await doorValues()} />
 }

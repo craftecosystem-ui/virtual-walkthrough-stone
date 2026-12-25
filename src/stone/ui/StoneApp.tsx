@@ -27,6 +27,7 @@ import { getPrefs, gradeOf, setPrefs, usePrefs } from './prefs'
 import { bringBack, daylight, openDaylight } from './daylight'
 import * as Regain from './regain'
 import { loadStoneContent } from '../content/load'
+import { hold as holdValues } from '../sutradhar/settings'
 import { brought } from './brought'
 import { applyFilm, connectStudio } from '../content/preview'
 import { hourAt, lightAt } from '../sky/sun'
@@ -103,6 +104,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         const asked = switches(), office = asked && (await import('../../museum/sutradhar/page')); if (asked) office?.begin(asked, () => [current(), get()], /* what Escape closes here */ () => { const p = getPage(); return covered() || p.shoot || !!p.station || !!p.guide })
         const [{ Engine: E }, { KEYS }, content] = await Promise.all([brought(() => import('../engine/engine'), () => dead), brought(() => import('../engine/film'), () => dead), loadStoneContent({ exhibition, preview: q.has('preview') && !asked?.preview, ...(asked && office ? { fetch: office.asking(asked) } : {}) })])
         if (dead) return
+        if (content.values) holdValues(content.values) // with a curator's drafts in them, or newer than the page
         const e = (engine = new E(canvas, tier)); e.fixedScale = hold.current
         e.onSound = (c) => { atWork(); noise?.work(c) }
         // the demonstrations load their makers when their room comes near

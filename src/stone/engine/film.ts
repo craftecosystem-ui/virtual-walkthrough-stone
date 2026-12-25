@@ -7,7 +7,8 @@ import { captionAt, FILM_STOPS, filmAt, linesOf } from '../content/film'
 import type { FilmStop } from '../content/types'
 import { arrival } from '../world/before'
 import { NEAR } from '../world/layout'
-import { EYE, groundY, walkable } from '../world/plan'
+import { groundY, walkable } from '../world/plan'
+import { setting } from '../sutradhar/settings'
 import type { Engine } from './engine'
 import { get, set, type Hour } from './state'
 
@@ -27,7 +28,7 @@ export class Film {
   stop() { if (!this.playing) return; this.playing = false; set({ caption: '', phase: 'walk' }) }
   /** Leave the film and stand on the nearest floor. */
   leave() {
-    const c = this.e.camera, d = new THREE.Vector3(); c.getWorldDirection(d); let { x, z } = c.position, y = groundY(x, z, c.position.y - EYE)
+    const c = this.e.camera, d = new THREE.Vector3(); c.getWorldDirection(d); let { x, z } = c.position, y = groundY(x, z, c.position.y - setting('walking', 'eyes'))
     if (c.position.y > 14 || !walkable(x, z, y)) [x, z, , , y] = arrival(c.position.z > 60 ? 'cleft' : 'court')
     this.stop(); this.e.visitor.place(x, z, (Math.atan2(d.x, -d.z) * 180) / Math.PI, Math.max(-25, Math.min(25, (Math.asin(d.y) * 180) / Math.PI)), y)
   }

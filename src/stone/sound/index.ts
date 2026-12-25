@@ -5,6 +5,7 @@
  */
 import type { Moment, Surface } from '../engine/events'
 import { CH, COURT_FALLS, FALL, HALL, LAMPS, MONO, POOLS, WATERS, WELL, parted, zoneUnder, ZONES, type Vec3, type ZoneId } from '../world/plan'
+import { setting, settingsTurn } from '../sutradhar/settings'
 import { BACK, CRICKETS, letIn, SHY, single, singing, STILL, swell } from './crickets'
 import { after, aside, blown, driven, falls, filled, flashOf, GUTTERS, HUSH, over, RAIN, STORM, through, type Flash } from './storm'
 import { AIR, hear, roomAt, rooms, trace, type Room, type RoomId } from './rooms'
@@ -25,7 +26,7 @@ export interface Options {
 }
 interface Voice { id: string; loop: LoopId | 'eaves'; at: Vec3; room: RoomId; /** loudness at one metre */ level: number; /** half-width of a broad source: no louder than this from close by */ wide: number; hours?: Partial<Record<Hour, number>>; reach: number; /** at this speed; or at one by chance */ rate?: number; /** a living thing: its number, it swells, and falls silent when somebody comes near */ alive?: number; /** it runs only in the wet */ wet?: boolean }
 interface Live { v: Voice; src: AudioBufferSourceNode; dry: GainNode; send: GainNode; shelf: BiquadFilterNode; pan: PannerNode; on: boolean }
-interface Echo { room: RoomId; input: GainNode; nodes: AudioNode[]; out: GainNode; until: number }
+interface Echo { room: RoomId; input: GainNode; nodes: AudioNode[]; out: GainNode; until: number; /** the curators want more or less of it */ set?: boolean }
 
 /** The volume the mix is made for. */
 const USUAL = 0.8
@@ -133,7 +134,7 @@ export class Soundscape {
   }
   private build(c: BaseAudioContext) {
     this.master = c.createGain(); this.duckNode = c.createGain(); this.dry = c.createGain(); this.sendBus = c.createGain()
-    this.master.gain.value = 0; this.master.gain.setTargetAtTime(this.quiet ? 0 : this.vol / USUAL, c.currentTime, 0.8)
+    this.master.gain.value = 0; this.master.gain.setTargetAtTime(this.quiet ? 0 : this.loud, c.currentTime, 0.8)
     const lim = c.createDynamicsCompressor(), trim = c.createGain(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.3; trim.gain.value = 0.6 // undo the limiter's own make-up
     this.pre = c.createGain(); this.pre.gain.value = USUAL; this.boom = c.createBiquadFilter(); this.ears = c.createBiquadFilter(); this.ears.type = 'lowpass'; this.ears.frequency.value = 20000; this.ears.Q.value = 0.4; this.takes = recorded(c); this.dry.connect(this.duckNode); this.duckNode.connect(this.ears).connect(this.pre).connect(lim).connect(trim).connect(this.master)
     // thunder goes past the limiter, which would press the rain and the clap down together; behind it all stands one that only keeps the sum from being cut off
@@ -194,6 +195,16 @@ export class Soundscape {
     this.echo = { room, input, nodes, out, until: Infinity }
   }
 
+  /** How loud the curators want a kind of sound, where the visitor is now. */
+  private wish: { turn: number; room: string; k: { own: number; water: number; wind: number; birds: number; crickets: number; rain: number; thunder: number; hush: number; echo: number } } | null = null
+  private set(l: Listener) {
+    const w = this.wish; if (w && w.turn === settingsTurn() && w.room === l.zone + l.hour) return w.k
+    const at = { room: l.zone, hour: l.hour }, own = setting('sound', 'quietHours').includes(l.hour) ? 0 : setting('rooms', 'sounds', at)
+    const k = { own, water: own * setting('sound', 'water', at), wind: own * setting('sound', 'wind', at), birds: own * setting('sound', 'birds', at), crickets: own * setting('sound', 'crickets', at), rain: setting('sound', 'rain', at), thunder: setting('sound', 'thunder', at), hush: setting('sound', 'hush'), echo: setting('rooms', 'echo', at) }
+    this.wish = { turn: settingsTurn(), room: l.zone + l.hour, k }; return k
+  }
+  /** Lower while a story is read: as made, not at all, or further. */
+  private lower(to: number, l: Listener) { return Math.max(0, 1 - (1 - to) * this.set(l).hush) }
   /** Every frame. Costs next to nothing between the twenty times a second it sets levels. */
   update(l: Listener) {
     const fresh = !this.last; this.last = { ...l }; const c = this.ctx; if (!c || this.dead || this.quiet) return
@@ -204,10 +215,10 @@ export class Soundscape {
     this.mix(l, 0.09)
   }
   private mix(l: Listener, tau: number) {
-    const c = this.ctx!, t = c.currentTime, room = roomAt(l.zone, l.x, l.z, l.y), me: Vec3 = [l.x, l.y, l.z], back = this.back(t, room), ringing = RINGING.has(room); if (ringing && this.echo?.room === room) this.echo.out.gain.setTargetAtTime(back, t, tau)
+    const c = this.ctx!, t = c.currentTime, room = roomAt(l.zone, l.x, l.z, l.y), me: Vec3 = [l.x, l.y, l.z], back = this.back(t, room), ringing = RINGING.has(room), own = this.set(l); if ((ringing || own.echo !== 1 || this.echo?.set) && this.echo?.room === room) { this.echo.set = own.echo !== 1; this.echo.out.gain.setTargetAtTime((ringing ? back : 1) * own.echo, t, tau) }
     { const s = Math.min(1, Math.max(0, this.clock - this.fullAt)); this.fullAt = this.clock; this.full = filled(this.full, l.rain ?? 0, l.storm ?? 0, s) }
     for (const q of this.live) {
-      const { v } = q, h = hear(me, room, v.at, v.room), hr = v.wet ? (this.full < 0.02 ? 0 : this.full * back * (l.told ? HUSH : 1)) : (v.hours?.[l.hour] ?? 1) * (FALLING.has(v.loop) ? back : 1)
+      const { v } = q, h = hear(me, room, v.at, v.room), hr = v.wet ? (this.full < 0.02 ? 0 : this.full * back * (l.told ? this.lower(HUSH, l) : 1) * own.rain) : (v.hours?.[l.hour] ?? 1) * (FALLING.has(v.loop) ? back : 1) * (v.alive !== undefined ? own.crickets : v.loop === 'flame' ? own.own : own.water)
       if (!h || h.dist > v.reach || hr === 0) { if (q.on) { q.dry.gain.setTargetAtTime(0, t, 0.3); q.send.gain.setTargetAtTime(0, t, 0.3); if (q.dry.gain.value < 1e-4) this.wire(q, false) } continue }
       if (!q.on) this.wire(q, true)
       if (v.alive !== undefined) { const amp = v.level * LIFT[v.room] * hr * db(-h.low) * this.alive(v, l, h.dist) * letIn(room), near = Math.hypot(h.dist, v.wide), slow = Math.max(tau, amp ? 0.7 : 0.12); q.dry.gain.setTargetAtTime((amp / near) * Math.min(1, (v.reach - h.dist) / (v.reach * 0.25)), t, slow); q.send.gain.setTargetAtTime(amp * h.send, t, slow); q.shelf.gain.setTargetAtTime(Math.max(-40, h.low - h.high - 4.34 * AIR[5] * h.dist), t, tau); this.place(q.pan, h.at, l, tau); continue }
@@ -221,27 +232,27 @@ export class Soundscape {
     const high = Math.min(1, Math.max(0, (l.y - 10) / 40)), w = (SKY[room] * (1 - high) + 1.25 * high) * WIND[l.hour] * (0.45 + 0.9 * this.gust)
     this.pour(l, room, t); for (const q of this.claps) this.carry(q, l, room, 0.12)
     const push = blown(l.storm ?? 0, l.gust ?? 0)
-    this.wind.forEach((q, k) => { q.g.gain.setTargetAtTime(0.30 * AIR_IN[room] * w * push * (k ? 0.92 : 1), t, l.storm ? 0.3 : 0.5); q.f.frequency.setTargetAtTime(260 + 900 * w * Math.min(2, push), t, 0.5) })
+    this.wind.forEach((q, k) => { q.g.gain.setTargetAtTime(0.30 * AIR_IN[room] * w * push * own.wind * (k ? 0.92 : 1), t, l.storm ? 0.3 : 0.5); q.f.frequency.setTargetAtTime(260 + 900 * w * Math.min(2, push), t, 0.5) })
     if (this.one && l.hour !== 'night' && t > this.nextBird) { this.nextBird = t + (l.hour === 'day' ? 9 : 16) + Math.random() * 24; if (SKY[room] > 0.03 && !(l.rain && l.rain > 0.2) && this.running !== false) this.bird(l, room) }
     if (this.one && l.hour !== 'day' && t > this.nextChirp) { this.nextChirp = t + (l.hour === 'night' ? 5 : 20) + Math.random() * (l.hour === 'night' ? 11 : 30); if (single(room) && !(l.rain && l.rain > 0.2) && this.running !== false) void this.chirp(l, room) }
   }
   /** How loud a cricket is just now, 0 to 1. */
   private alive(v: Voice, l: Listener, dist: number) {
     const k = v.alive!; if (l.speed > 0.4 && dist < SHY) this.still.set(k, this.clock + STILL + 5 * Math.random())
-    return this.clock < (this.still.get(k) ?? 0) ? 0 : swell(k, this.clock) * (l.told || this.spoken ? BACK : 1) * (1 - Math.min(1, 1.4 * (l.rain ?? 0)))
+    return this.clock < (this.still.get(k) ?? 0) ? 0 : swell(k, this.clock) * (l.told || this.spoken ? this.lower(BACK, l) : 1) * (1 - Math.min(1, 1.4 * (l.rain ?? 0)))
   }
   /** A single one, not far, from another side than the last. */
   private async chirp(l: Listener, room: RoomId) {
     if (!this.chirps) { const c = this.ctx!, b = await this.loop('chirps'), r = b.sampleRate, d = b.getChannelData(0), list: AudioBuffer[] = [], one = events(d, r); for (let k = 0; k + 3 < one.length && list.length < 8; k += 3) { const m = 1 + (list.length % 3), from = Math.floor(one[k][0] * r), n = Math.min(d.length, Math.ceil(one[k + m - 1][1] * r)) - from; if (n > r * 2.2) continue; const q = c.createBuffer(1, n, r); q.getChannelData(0).set(d.subarray(from, from + n)); list.push(q); await rest() } this.chirps = list /* one, two or three chirps of the same cricket */ }
     if (this.dead || this.quiet || !this.chirps.length) return
-    this.chirpAt += Math.PI * (0.55 + 0.9 * Math.random()); const d = 9 + 10 * Math.random(), at: Vec3 = [l.x + Math.sin(this.chirpAt) * d, l.y - 1 + 3 * Math.random(), l.z - Math.cos(this.chirpAt) * d], a = single(room) * LIFT[room] * (l.told || this.spoken ? BACK : 1) * (0.6 + 0.4 * Math.random())
+    this.chirpAt += Math.PI * (0.55 + 0.9 * Math.random()); const d = 9 + 10 * Math.random(), at: Vec3 = [l.x + Math.sin(this.chirpAt) * d, l.y - 1 + 3 * Math.random(), l.z - Math.cos(this.chirpAt) * d], a = single(room) * LIFT[room] * (l.told || this.spoken ? this.lower(BACK, l) : 1) * this.set(l).crickets * (0.6 + 0.4 * Math.random())
     this.play(this.chirps[Math.floor(Math.random() * this.chirps.length)], a / d, a * 0.5, 0.96 + 0.09 * Math.random(), at, l)
   }
   /** How far rain and falling water have stepped back for the claps in the air. */
   private back(t: number, room: RoomId) { let k = 1; for (const q of this.claps) k = Math.min(k, aside(t - q.from, q.over * Math.min(1, through(room)[0]))); return k }
   /** Rain on open stone, on water, on leaves, and from within the rock. The first three are one recording, heard brighter over water and duller over leaves. */
   private pour(l: Listener, room: RoomId, t: number) {
-    const rain = l.rain ?? 0, c = this.ctx!, k = rain * driven(l.storm ?? 0, l.gust ?? 0) * RAIN * (l.told ? HUSH : 1) * this.back(t, room), tau = this.claps.size ? 0.15 : 0.6; if (rain > 0) this.gather()
+    const rain = l.rain ?? 0, c = this.ctx!, k = rain * driven(l.storm ?? 0, l.gust ?? 0) * RAIN * (l.told ? this.lower(HUSH, l) : 1) * this.set(l).rain * this.back(t, room), tau = this.claps.size ? 0.15 : 0.6; if (rain > 0) this.gather()
     if (rain > 0 && this.wetted && !this.drops) {
       const round = (b: AudioBuffer, type: BiquadFilterType, hz: number, rate: number) => { const src = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(); g.gain.value = 0; f.type = type; f.frequency.value = hz; f.Q.value = 0.4; src.buffer = b; src.loop = true; src.playbackRate.value = rate; src.connect(f).connect(g).connect(this.dry); src.start(0, Math.random() * b.duration); return { src, g, f } }
       const w = this.weather!.rain, open = w['rain-stone'], within = w['rain-within'] ?? open
@@ -260,7 +271,7 @@ export class Soundscape {
     src.onended = () => { this.claps.delete(it); for (const n of [src, f, g, e, p]) n.disconnect() }; src.start(it.from)
   }
   private carry(q: { g: GainNode; f: BiquadFilterNode; e: GainNode; p: PannerNode; loud: number; yaw: number; wide: number }, l: Listener, room: RoomId, tau: number) {
-    const [part, hertz] = through(room), t = this.ctx!.currentTime, a = q.loud * part * (l.told || this.spoken ? HUSH : 1), d = 1.4 - 0.7 * q.wide // the farther, the wider it lies along the sky
+    const [part, hertz] = through(room), t = this.ctx!.currentTime, a = q.loud * part * (l.told || this.spoken ? this.lower(HUSH, l) : 1) * this.set(l).thunder, d = 1.4 - 0.7 * q.wide // the farther, the wider it lies along the sky
     q.g.gain.setTargetAtTime(a, t, tau); q.e.gain.setTargetAtTime(a * (hertz >= 16000 ? 0.35 : 0.2) * (RINGING.has(room) ? 1.6 : 1), t, tau); q.f.frequency.setTargetAtTime(hertz, t, tau); this.place(q.p, [l.x + Math.sin(q.yaw) * d, l.y + 0.4 * d, l.z - Math.cos(q.yaw) * d], l, tau)
   }
   /** Silent voices are unplugged, so they cost nothing. */
@@ -279,7 +290,7 @@ export class Soundscape {
   }
   private bird(l: Listener, room: RoomId) {
     const spots: [Vec3, RoomId][] = [[[-30, 30, -20], 'court'], [[26, 33, 30], 'court'], [[5, 15, 88], 'cleft'], [[-4, 13, 116], 'cleft'], [[-30, 19, WELL.zc + 14], 'stepwell'], [[31, 19, WELL.zc - 8], 'stepwell']], [p, home] = spots[Math.floor(Math.random() * spots.length)], h = hear([l.x, l.y, l.z], room, p, home); if (!h) return
-    const a = 1.5 * db(-h.low) * (0.5 + 0.5 * Math.random()); const song = this.heard.birds; this.play(song ? song[Math.floor(Math.random() * song.length)] : this.one!.birds[Math.floor(Math.random() * 6)], a / Math.hypot(h.dist, 2), a * h.send, 0.9 + 0.2 * Math.random(), h.at, l, Math.min(40, h.high - h.low))
+    const a = 1.5 * db(-h.low) * (0.5 + 0.5 * Math.random()) * this.set(l).birds; if (!a) return; const song = this.heard.birds; this.play(song ? song[Math.floor(Math.random() * song.length)] : this.one!.birds[Math.floor(Math.random() * 6)], a / Math.hypot(h.dist, 2), a * h.send, 0.9 + 0.2 * Math.random(), h.at, l, Math.min(40, h.high - h.low))
   }
   /** What the visitor's body does, as it happens: a step falls when the foot does. */
   moment(m: Moment) {
@@ -287,7 +298,7 @@ export class Soundscape {
     const l = this.last, one = this.one; if (!l || !one || !this.ctx || this.quiet || this.dead) return
     /** Never the same take twice running. */
     const pick = (name: string, set: AudioBuffer[]) => { let n = Math.floor(Math.random() * Math.max(1, set.length - 1)); if (n >= (this.lastTake[name] ?? -1)) n++; this.lastTake[name] = n % set.length; return set[n % set.length] }
-    const foot = (g: Surface, a: number, side: number, rate = 1) => { const set = (g === 'earth' && this.heard['step-earth']) || one.steps[g === 'earth' ? 'grit' : g]; this.play(pick('step-' + g, set), a, a * 1.4, rate * (0.94 + 0.12 * Math.random()), [l.x + Math.cos(l.yaw) * side, l.y - 1.6, l.z + Math.sin(l.yaw) * side], l) }
+    const steps = setting('sound', 'steps', { room: l.zone }), foot = (g: Surface, loud: number, side: number, rate = 1) => { const a = loud * steps; if (!a) return; const set = (g === 'earth' && this.heard['step-earth']) || one.steps[g === 'earth' ? 'grit' : g]; this.play(pick('step-' + g, set), a, a * 1.4, rate * (0.94 + 0.12 * Math.random()), [l.x + Math.cos(l.yaw) * side, l.y - 1.6, l.z + Math.sin(l.yaw) * side], l) }
     const say = (name: string, a: number) => { const t = this.heard[name]; if (t) this.play(pick(name, t), a, a, 0.94 + 0.12 * Math.random()); return !!t }
     const water = (size: number, a: number) => { if (!say(size < 0.34 ? 'splash-small' : size < 0.67 ? 'splash-mid' : 'splash-big', a * 1.3)) this.play(one.splash[Math.min(5, Math.floor(size * 3) * 2 + (Math.random() < 0.5 ? 0 : 1))], a, a, 0.92 + 0.16 * Math.random()) }
     if (m.k === 'under') { const t = this.ctx.currentTime; this.ears.frequency.cancelScheduledValues(t); this.ears.frequency.setTargetAtTime(m.on ? 420 : 20000, t, m.on ? 0.05 : 0.12); this.boom.frequency.cancelScheduledValues(t); this.boom.frequency.setTargetAtTime(m.on ? 220 : 20000, t, m.on ? 0.05 : 0.12); this.deepG?.gain.setTargetAtTime(m.on ? (this.heard.under ? 0.8 : 1.6) : 0, t, m.on ? 0.25 : 0.1); return }
@@ -308,16 +319,17 @@ export class Soundscape {
     const h = hear([l.x, l.y, l.z], roomAt(l.zone, l.x, l.z, l.y), at, roomAt(zoneUnder(at[0], at[2], at[1]), at[0], at[2])); if (!h || h.dist > 45) return
     void (this.tools ??= tools(c.sampleRate)).then((t) => {
       const set = t[name]; if (!set || this.dead || this.quiet) return
-      const a = (name === 'split' ? 1.6 : name === 'chisel' ? 0.75 : 0.55) * db(-h.low) * (0.8 + 0.4 * Math.random()); this.play(set[Math.floor(Math.random() * set.length)], a / Math.hypot(h.dist, 1.5), a * h.send, 0.93 + 0.14 * Math.random(), h.at, l, Math.min(40, Math.max(0, h.high - h.low)))
+      const a = (name === 'split' ? 1.6 : name === 'chisel' ? 0.75 : 0.55) * setting('sound', 'work') * db(-h.low) * (0.8 + 0.4 * Math.random()); this.play(set[Math.floor(Math.random() * set.length)], a / Math.hypot(h.dist, 1.5), a * h.send, 0.93 + 0.14 * Math.random(), h.at, l, Math.min(40, Math.max(0, h.high - h.low)))
     })
   }
+  private get loud() { return (this.vol * setting('sound', 'all')) / USUAL }
   /** 0 to 1. */
-  setVolume(v: number) { this.vol = Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0)); if (this.ctx && !this.quiet) this.master.gain.setTargetAtTime(this.vol / USUAL, this.ctx.currentTime, 0.08) }
+  setVolume(v: number) { this.vol = Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0)); if (this.ctx && !this.quiet) this.master.gain.setTargetAtTime(this.loud, this.ctx.currentTime, 0.08) }
   /** Lower everything under a speaking voice. */
   duck(on: boolean) { this.spoken = on; if (this.ctx) this.duckNode.gain.setTargetAtTime(on ? 0.42 : 1, this.ctx.currentTime, on ? 0.15 : 0.6) }
   mute(on = true) {
     this.quiet = on; const c = this.ctx; if (!c) return; if (this.stopTimer) clearTimeout(this.stopTimer); this.stopTimer = 0
-    if (on) { this.master.gain.setTargetAtTime(0, c.currentTime, 0.12); this.stopTimer = setTimeout(() => this.sleep(), 900) } else { this.wake(); this.master.gain.setTargetAtTime(this.vol / USUAL, c.currentTime, 0.25) }
+    if (on) { this.master.gain.setTargetAtTime(0, c.currentTime, 0.12); this.stopTimer = setTimeout(() => this.sleep(), 900) } else { this.wake(); this.master.gain.setTargetAtTime(this.loud, c.currentTime, 0.25) }
   }
   private sleep() { const c = this.ctx as AudioContext | null; if (c && !this.o.context && c.state === 'running') void c.suspend().catch(() => {}) }
   private wake() { const c = this.ctx as AudioContext | null; if (c && !this.o.context && !this.quiet && !this.dead && c.state !== 'closed' && !document.hidden) void c.resume().catch(() => {}) }

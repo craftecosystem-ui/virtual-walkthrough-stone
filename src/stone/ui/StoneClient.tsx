@@ -1,5 +1,8 @@
 'use client'
 import dynamic from 'next/dynamic'
+import { useState } from 'react'
+import type { Row } from '../sutradhar/reach'
+import { cleanRows, hold, stand } from '../sutradhar/settings'
 import { Shell } from './Threshold'
 import './entry.css'
 import './atmosphere.css'
@@ -10,4 +13,8 @@ import './tongues.css'
 
 /** The renderer needs a browser, so only the door is rendered on the server. */
 const App = dynamic(() => import('./StoneApp'), { ssr: false, loading: () => <main className="st"><div className="ui-root"><Shell progress={0} /></div></main> })
-export function StoneClient({ exhibition }: { exhibition?: string }) { return <App exhibition={exhibition} /> }
+/** `values`: what the curators have set, there before anything of the museum asks for it; `id`: the exhibition's own, for what is set for it alone. */
+export function StoneClient({ exhibition, id, values }: { exhibition?: string; id: string; values?: readonly Row[] }) {
+  useState(() => { if (typeof window !== 'undefined') { hold(cleanRows(values)); stand({ exhibition: id }) } return null })
+  return <App exhibition={exhibition} />
+}
