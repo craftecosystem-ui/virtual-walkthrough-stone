@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, it } from 'node:test'
 import * as THREE from 'three'
-import { cleanRows, hold, LINES, ONLY, REACH, setting, SETTINGS, settingsTurn, stand, touched, wrong } from '../../src/stone/sutradhar/settings'
+import { cleanRows, held, hold, LINES, ONLY, REACH, setting, settingIn, SETTINGS, settingsTurn, stand, touched, wrong } from '../../src/stone/sutradhar/settings'
 import { cloudUniform, overcast, graded, Lights, ofGrade, ownLight, ownRoom, tuned, warmer } from '../../src/stone/sutradhar/light'
 import { noFlame } from '../../src/stone/engine/alight'
 import { phaseAt, shaded } from '../../src/stone/sutradhar/tweak'
@@ -119,4 +119,12 @@ it('puts contrast and the moon’s phase into the programs only when they are se
 it('asks again only when the visitor comes to another place, and only when something is set', () => {
   const t = settingsTurn(); stand({ room: 'a' }); assert.equal(settingsTurn(), t)
   hold([row('rooms.echo', 0.5, 'room:b')]); const b = settingsTurn(); stand({ room: 'a' }); assert.equal(settingsTurn(), b); stand({ room: 'b' }); assert.notEqual(settingsTurn(), b); assert.equal(setting('rooms', 'echo'), 0.5)
+})
+
+it('takes a text without a language for the English one, and the notice for everybody', () => {
+  hold([row('works.title', 'New', 'work:sculptures/a'), row('works.title', 'नया', 'work:sculptures/a;lang:hi'), row('words.bar.works', 'Things'), row('home.news', 'Closed'), row('walks.firstName', 'Short walk')])
+  const a = { work: { type: 'sculptures', id: 'a' } }, title = (lang: string) => setting('works', 'title', { ...a, lang })
+  assert.deepEqual([title('en'), title('hi'), title('ta')], ['New', 'नया', ''])
+  assert.deepEqual(['en', 'ta'].map((lang) => settingIn(held(), 'words', 'bar.works', { lang })), ['Things', ''])
+  assert.deepEqual([setting('home', 'news', { lang: 'ta' }), setting('walks', 'firstName', { lang: 'ta' })], ['Closed', 'Short walk'])
 })

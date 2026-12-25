@@ -359,15 +359,21 @@ export function stand(at: At) {
 export const held = (): readonly Row[] => rows
 /** Another number each time a setting without a place of its own may have become another. */
 export const settingsTurn = () => turn
+/**
+ * Texts and recordings of which the museum has a translation or a voice in every language: set without a language they are the English
+ * ones, and the others keep their own. Not so what has none beside it: the notice, and the names of walks that were added.
+ */
+const ENGLISH = /^(words\.|front\.(?!picture\.)|(rooms\.(name|line|about|sign|spoken)|works\.(title|text|spoken)|bazaar\.(title|text)|map\.label|walks\.filmLines|search\.(title|description))$)/
+const near = (from: readonly Row[], key: string, at: At) => nearest(at.lang && at.lang !== 'en' && ENGLISH.test(key) ? from.filter((r) => r.key === key && readScope(r.scope)?.lang) : from, key, at)
 /** The same from rows of one's own, for the server: everything about the place is said. */
 export function settingIn<G extends Group, F extends keyof Fields<G> & string>(from: readonly Row[], group: G, field: F, at: At): Of<Fields<G>[F]> {
-  return (nearest(from, `${group}.${field}`, at)?.json ?? (SETTINGS[group].fields as unknown as Record<string, Any>)[field]?.built ?? '') as Of<Fields<G>[F]>
+  return (near(from, `${group}.${field}`, at)?.json ?? (SETTINGS[group].fields as unknown as Record<string, Any>)[field]?.built ?? '') as Of<Fields<G>[F]>
 }
 export function setting<G extends Group, F extends keyof Fields<G> & string>(group: G, field: F, at?: At): Of<Fields<G>[F]> {
   const built = (SETTINGS[group].fields as unknown as Record<string, Any>)[field].built
   if (!rows.length) return built as Of<Fields<G>[F]>
   const key = `${group}.${field}`
-  if (at) return (nearest(rows, key, { ...here, ...at })?.json ?? built) as Of<Fields<G>[F]>
-  if (!found.has(key)) found.set(key, nearest(rows, key, here)?.json ?? built)
+  if (at) return (near(rows, key, { ...here, ...at })?.json ?? built) as Of<Fields<G>[F]>
+  if (!found.has(key)) found.set(key, near(rows, key, here)?.json ?? built)
   return found.get(key) as Of<Fields<G>[F]>
 }
