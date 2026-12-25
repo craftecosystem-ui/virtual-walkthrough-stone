@@ -27,3 +27,8 @@ test('the moat wets nothing above the height up to which it is asked', () => {
 test('no foot has polished the Nave beyond the strip that is asked', () => {
   const [far] = num(/way=mid>([\d.]+)\?0\./) as [number]; for (let grain = 0; grain <= 1; grain += 0.1) assert.equal(step(2.6, 1, far + 0.6 * grain - 0.3), 0)
 })
+
+test('the lamps\' flicker is only ever used with their light', () => {
+  assert.match(STONE_FS, /vec3 lampF=vec3\(0\.\);if\(pL\.w>0\.\)lampF=/); const uses = STONE_FS.split(/[;{}]/).filter((l) => /\blampF\b/.test(l)); assert.equal(uses.length, 4)
+  assert.match(STONE_FS, /lamp=IS\(11\)\?0\.:pL\.w\*pL\.w\*1\.6;/); assert.match(STONE_FS, /E\+=lamp\*leanL\*lampF\*/)
+})
