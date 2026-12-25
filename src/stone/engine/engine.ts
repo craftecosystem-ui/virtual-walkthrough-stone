@@ -159,7 +159,7 @@ const inUse = (o: THREE.Object3D) => { const t = o.userData.patches as Patches |
 const HIDE = 8
 /** Milliseconds a photograph's tree of stone stays on the card for the next one. */
 const KEEPS = 60000
-/** Kept for the next visit: this chip is slow with programs it has never drawn with (drenched.ts). */
+/** Kept for the next visit where this chip is slow with programs it has never drawn with (drenched.ts): the milliseconds. */
 const SLOW = 'stone:first-drawing-slow'
 
 export class Engine {
@@ -261,7 +261,7 @@ export class Engine {
     performance.mark('stone:building up'); await this.scatter()
     this.visitor.attach(new Body(await touch), this.helper); performance.mark('stone:plants up')
     if (this.dead) return
-    this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.signs = new Signs(this.scene, raw, Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.rain = new Rain(this.scene, this.u, raw, this.tier); this.drenched = new Drenched(this.gl, this.scene, this.camera, this.post.scene); this.drenched.rank = (m) => { const z = this.roomFor(m), at = this.flight || get().zone; return !z || z === at ? 0 : this.seen(at).includes(z) ? 1 : 2 }; this.drenched.apart = (m) => { const z = this.roomFor(m); if (z && CUBES[z] && this.cubes.has(z)) this.behind.add(z) }; try { this.drenched.slow = localStorage.getItem(SLOW) === '1' } catch { /* no store: it is found out again */ } this.drenched.tell = () => { try { localStorage.setItem(SLOW, '1') } catch { /* the same */ } }; this.storm = new Storm(this.scene, this.u, raw); this.panels = new Panels(this.scene, raw, this.tier === 'low', Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
+    this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.signs = new Signs(this.scene, raw, Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.rain = new Rain(this.scene, this.u, raw, this.tier); this.drenched = new Drenched(this.gl, this.scene, this.camera, this.post.scene); this.drenched.rank = (m) => { const z = this.roomFor(m), at = this.flight || get().zone; return !z || z === at ? 0 : this.seen(at).includes(z) ? 1 : 2 }; this.drenched.apart = (m) => { const z = this.roomFor(m); if (z && CUBES[z] && this.cubes.has(z)) this.behind.add(z) }; try { const ms = Number(localStorage.getItem(SLOW)); if (ms > 1) { this.drenched.slow = true; this.drenched.cost = ms } } catch { /* no store: it is found out again */ } this.drenched.tell = (ms) => { try { localStorage.setItem(SLOW, String(Math.round(ms))) } catch { /* the same */ } }; this.storm = new Storm(this.scene, this.u, raw); this.panels = new Panels(this.scene, raw, this.tier === 'low', Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
     performance.mark('stone:sky, water and maps made'); this.setPieces(pieces)
     this.to = HOURS[get().hour]; this.applyHour(this.to, 1); if (this.to.w[2]! > 0) await this.moonUp(); if (this.dead) return
     this.gl.compile(this.scene, this.camera); performance.mark('stone:programs asked for')
@@ -394,7 +394,7 @@ export class Engine {
   private async brighten(l: Carved) {
     await this.raise(l.id as P.ZoneId); if (this.late.has(l.id as P.ZoneId)) throw new Error('its stone is not here')
     const u = this.stoneU.get(l.id)!, own = (s: string) => s.replace('#define MAPPED 0', '#define MAPPED 1').replace('#define SHEETS 0', `#define SHEETS ${l.sheeted ? 1 : 0}`), walls = this.chunks.filter((c) => c.zone === l.id), plain = this.chunks.find((c) => c.zone !== l.id && roomOf(c.zone) === l.id)
-    const m = this.man.chunks[l.id], reach = places([m.lo, m.hi]), rays = raysIn(l.id, stoneName(this.man)), mat = (u: U, g: THREE.BufferGeometry) => raw(own(S.STONE_VS), this.drenched.told(shone(worded(own(S.STONE_FS), { ...kinds(g), places: reach }), rays)), u) // only what this stone can ask for, where the chip is quick with new programs
+    const m = this.man.chunks[l.id], reach = places([m.lo, m.hi]), rays = raysIn(l.id, stoneName(this.man)), mat = (u: U, g: THREE.BufferGeometry) => { const cut = shone(worded(own(S.STONE_FS), { ...kinds(g), places: reach }), rays), says = this.drenched.told(cut), m = raw(own(S.STONE_VS), says, u); if (says !== cut) m.userData.own = raw('', cut, {}).fragmentShader; return m } // only what this stone can ask for, where the chip is quick with new programs
     const wet: U = { uRained: { value: NOWHERE } }, more = { ...wet, ...(await l.load(this.gl, this.loader, (f) => this.rooms.take(f), { ...u, ...wet }, mat, this.step)) }; if (this.dead) return
     if (!rays || rays.rain.length) { l.rain = new Charted('uRained', wet.uRained, ...l.chart, [...walls.map((c) => ({ corners: c.source, pieces: (c.depth?.children ?? []).map((x) => (x as THREE.Mesh).geometry), u: { ...u, ...more } })), ...l.stones]); void this.charts(l.rain, l.id) }
     // the first pass lies a hair behind the picture's own: two programs may work out one place with another last digit (Apple's chips did, on the Nave's great floor stones), and stone that is
@@ -772,6 +772,13 @@ export class Engine {
       return !this.dead
     }
     return this.drenched.prime([...this.rain!.parts, ...this.storm!.parts], () => { const a = this.rain!.shown(new V(0, 50, 40)), b = this.storm!.shown(); return () => { a(); b() } }, after ? pause : undefined, LEAD)
+  }
+  private calm = { at: 0, since: 0, asked: 0, was: new THREE.Matrix4() }
+  /** A chip that takes a moment for each new program was shown one for all rooms while the visitor came in. Once they have walked about for a minute and stand still, in dry weather, what is in sight goes over to its own. */
+  private homeward(now: number) {
+    const c = this.calm, still = () => !this.dead && !this.shot && !this.flight && get().phase === 'walk' && !get().rain && !(this.u.uRain.value as number) && !document.hidden && performance.now() - c.at > 1500
+    if (get().phase !== 'walk') { c.since = 0; return } if (!c.since) c.since = now; if (!c.was.equals(this.camera.matrixWorld)) { c.was.copy(this.camera.matrixWorld); c.at = now }
+    if (now - c.since > 60000 && now - c.asked > 1000 && still()) { c.asked = now; this.drenched.back(still) }
   }
   storm: Storm | null = null
   private struck = false
@@ -1628,6 +1635,7 @@ export class Engine {
     this.cubeStep()
     this.wet.update(dt); this.torch(dt, s.torch && !this.inspect && !this.film.playing && !this.flight)
     this.already = s.rain && (this.u.uRain.value as number) < 1 ? Math.max(0, this.already - 1) : 0
+    this.homeward(performance.now())
     { if (this.drenched.update(dt, s.rain, this.u.uRain.value as number, step === 0 || this.post.fade <= 0 || this.post.shut <= 0 || this.already > 0)) this.stale = performance.now(); const turn = this.rain?.update(this.already ? 60 : s.still ? dt * 0.5 : dt, s.rain, s.storm, c.position, this.seen(zone).some((z) => !INDOOR.includes(z)), !!(this.u.uWater.value as THREE.Vector4).x, this.drenched.ready); if (turn) { this.applyHour(this.to, this.mix); if (turn > 1) this.stale = performance.now() } }
     if (this.storm && this.rain) this.flash(dt, s.still)
     { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.u.uRain.value as number, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court'), free && sees.includes('stepwell'), s.still); this.cloth?.update(dt, sees.includes('bazaar'), this.visitor.pos, s.still); this.signs?.show(EVERY); this.marks?.update(dt, c.position, this.expo, s.phase === 'walk' && !this.flight, !this.inspect && !this.film.playing) }
