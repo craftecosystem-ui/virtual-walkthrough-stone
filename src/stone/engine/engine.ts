@@ -1394,7 +1394,8 @@ export class Engine {
   /** Seconds a work has been in the hand. */
   private inHand = 0
 
-  start() { this.clock.connect(document); const loop = () => { if (this.dead) return; this.raf = requestAnimationFrame(loop); this.frame() }; loop() }
+  /** Once: a second loop beside the first would draw every picture twice. A link into a room starts it behind the opening page, and the page itself again afterwards. */
+  start() { if (this.raf || this.dead) return; this.clock.connect(document); const loop = () => { if (this.dead) return; this.raf = requestAnimationFrame(loop); this.frame() }; loop() }
   private shot = false
   /** How long the last photograph's steps took, for the performance script. */
   laps: Record<string, number> = {}
