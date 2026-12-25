@@ -156,7 +156,12 @@ vec4 d=step(vec4(a.z*.5+.5-.002),vec4(texelFetch(uMapR,i,0).r,texelFetch(uMapR,i
 /** Whether rain comes to a face: straight down before it, or slanting in by 25 degrees with nothing in its way. Sky seen through a door or a window brings none. */
 float rained(vec3 w,vec3 n){float up=abs(n.y),side=length(n.xz),t=240./float(textureSize(uMapR,0).x);if(up>.8)return n.y<0.?0.:bare(w);vec2 h=n.xz/max(side,1e-3);w.xz+=h*(.12+1.5*t);float r=bare(w);if(r>.99)return r;
 float k=1.;for(int i=0;i<4&&k>r;i++){float s=i==0?.45:i==1?1.1:i==2?2.4:5.;k=min(k,bare(w+vec3(h.x*s,s*2.14,h.y*s)));}return max(r,k);}
-float gWet;float raining(vec3 w,vec3 n){if(gWet<0.)gWet=rained(w,n);return gWet;} // asked at most once for a point
+float gWet;
+#if MAPPED
+uniform sampler2D uRained;float raining(vec3 w,vec3 n){float k=textureLod(uRained,vLit,0.).r;if(k>.002&&k<.998){if(gWet<0.)gWet=rained(w,n);k=gWet;}return k;} // worked out once with rained, for every place on the room's chart (charted.ts); only in the seam between wet and dry, which is finer than the chart, at the point itself
+#else
+float raining(vec3 w,vec3 n){if(gWet<0.)gWet=rained(w,n);return gWet;} // asked at most once for a point
+#endif
 #define raining(w,n) (RAINS(w)?raining(w,n):0.)
 /** One mountain, one stone: red-brown beds inside; outside what sun and rain made of them, paler and greyer on top, varnish running dark down the faces, sand where it is hollow. d: the grain of the scan about 1; st: how upright; r: how much of the old crust is left (scripts/world/kit/skin.mjs, rind). */
 vec3 crusted(vec3 inner,float d,float st,float r,float ao,vec2 wall){
@@ -256,7 +261,11 @@ if(path){ // the old path in the Cleft: slabs from the same hills, greyer than t
 float g=dot(A,vec3(.3,.55,.15)),worn=broad(vW.xz*2.3,2.3)*.6+broad(vW.zx*6.1+.3,6.1)*.4;A=vec3(1.52,.90,.62)*g*(.35+1.3*R.h)*(.62+.76*worn);A=mix(A,vec3(.29,.165,.105)*(.7+.6*R.h),.85*smoothstep(.36,.56,broad(vW.xz*.9+3.,.9)*.65+broad(vW.zx*3.7,3.7)*.35+(.5-R.h)*.25));}
 if(!sheets&&IS(2)&&AT(256)&&star<${f(STAR.r + 0.3)}&&vW.y>5.)A=vec3(.030,.062,.20)*(.55+.9*R.h)*(.7+.6*m2); // the Star Chamber's sky, in lapis
 if(M<3||IS(6)||IS(7)||IS(12)){ // rain has run down these walls for centuries
-float ex=AT(256)&&star<${f(STAR.r + 0.3)}||reliefs?0.:smoothstep(.02,.22,open)*smoothstep(.55,.15,abs(N.y));if(ex>0.){float s=broad(vec2(wall.x*.21,wall.y*.012+.3),.05),s2=broad(vec2(wall.x*.63,wall.y*.02),.11);ex*=smoothstep(.46,.76,s*.7+s2*.35);if(ex>.01)A*=mix(vec3(1.),vec3(.42,.42,.44),ex*raining(vW,gN)*.85);}
+float ex=AT(256)&&star<${f(STAR.r + 0.3)}||reliefs?0.:smoothstep(.02,.22,open)*smoothstep(.55,.15,abs(N.y));float wash=1.;
+#if MAPPED
+if(ex>0.){wash=raining(vW,gN);if(wash<=0.)ex=0.;} // mostly one look here, so it is asked first: where no rain comes the streaks need not be looked up
+#endif
+if(ex>0.){float s=broad(vec2(wall.x*.21,wall.y*.012+.3),.05),s2=broad(vec2(wall.x*.63,wall.y*.02),.11);ex*=smoothstep(.46,.76,s*.7+s2*.35);if(ex>.01)A*=mix(vec3(1.),vec3(.42,.42,.44),ex*(mapped?wash:raining(vW,gN))*.85);}
 A=mix(A,A*.5+vec3(.115,.088,.062)*.6,smoothstep(.75,1.,N.y)*.35);A*=mix(mapped?.92:.70,1.,smoothstep(.15,.75,pAO));}}
 if(RIND==1&&vRind>.004&&(IS(0)||IS(12))){float left=smoothstep(.12,.88,vRind+(R.h-.5)*.45);if(left>0.){float d=clamp(pow(dot(R.c,vec3(.3,.55,.15))/.12,.85),.35,1.9);A=crusted(A,d*mix(.8,1.,pAO),smoothstep(.86,.62,N.y),left,pAO,wall);}} // a wall under the open sky, near its upper edge
 #if SHEETS
