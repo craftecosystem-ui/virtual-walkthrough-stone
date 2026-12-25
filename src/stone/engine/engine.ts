@@ -263,9 +263,9 @@ export class Engine {
     await this.download((k) => onProgress(0.3 + 0.6 * k)); performance.mark('stone:sculptures here'); if (this.dead) return
     const lit = Promise.all(this.begin.map((id) => this.kindle(id))).then(() => this.refine('cleft'))
     // from here on the line is free: the other rooms' files begin to come, but are not unpacked until the first rooms stand, which would hold the doors
-    this.listRooms(); this.levels(); this.rooms.follow(3, this.pull.signal); await this.furnish((k) => onProgress(0.9 + 0.08 * k)); await ready; await lit; if (this.dead) return; performance.mark('stone:sculptures up'); await this.wetted(); if (this.dead) return; performance.mark('stone:ready for rain')
+    this.listRooms(); this.levels(); this.rooms.follow(3, this.pull.signal); await this.furnish((k) => onProgress(0.9 + 0.08 * k)); await ready; await lit; if (this.dead) return; performance.mark('stone:sculptures up'); if (get().rain) await this.wetted(); if (this.dead) return; performance.mark('stone:ready for rain')
     if (!elsewhere) await this.abreast(onProgress); if (this.dead) return; this.stocked = true; void this.moonUp(); this.listRooms(); this.rooms.follow(3, this.pull.signal); performance.mark('stone:doors')
-    onProgress(1)
+    onProgress(1); void this.wetted(true)
   }
 
   /**
@@ -280,7 +280,7 @@ export class Engine {
       const seen = this.scene.children.map((o) => o.visible), cam = new THREE.PerspectiveCamera(120, 1, 0.1, 9000); cam.position.set(0, 60, 60); cam.lookAt(0, 0, -20); cam.updateMatrixWorld()
       for (const c of this.chunks) { for (const o of this.scene.children) o.visible = o === c.mesh; this.gl.setRenderTarget(this.post.scene); this.gl.render(this.scene, cam); this.gl.setRenderTarget(null); this.scene.children.forEach((o, i) => (o.visible = seen[i] ?? true)); await breath(); if (this.dead) return }
       this.gl.setRenderTarget(this.post.scene); this.gl.render(this.scene, cam); this.gl.setRenderTarget(null); await breath(); if (this.dead) return
-      this.post.run(cam, this.expo, 0); this.post.snap = true; void this.wetted()
+      this.post.run(cam, this.expo, 0); this.post.snap = true; if (get().rain) void this.wetted()
     } catch (e) { this.gl.setRenderTarget(null); console.warn('[stone] not warmed', e) } // the first frame then does it all, as before
   }
   private reader = new Pixels()
@@ -393,7 +393,7 @@ export class Engine {
     await Promise.all([l.group, l.first, trial].map((g) => this.gl.compileAsync(g, this.camera))).catch(() => {}); if (this.dead) return
     // from here on in one go: the plain pillars, one of each where it stands, go on casting shadows and bouncing the photograph's rays, but are not looked at any more
     for (const c of walls) for (const m of c.mesh.children) (m as THREE.Mesh).material = lit; if (l.group.children.length && plain) this.scene.remove(plain.mesh)
-    this.scene.add(l.group, l.first); l.ready = true; if (!this.stocked) void this.wetted(); this.rooms.spent(l.files); this.redoCubes(get().zone)
+    this.scene.add(l.group, l.first); l.ready = true; if (!this.stocked && get().rain) void this.wetted(); this.rooms.spent(l.files); this.redoCubes(get().zone)
   }
   /** The great panels' own carving: fetched once the first rooms stand, or at once if their gallery comes into sight before that. */
   private panelled = false
@@ -725,7 +725,11 @@ export class Engine {
   /** Whether the rain can be heard already, or need not be: the first drop waits for it as it waits for the wet stone. Set by whoever makes the sound. */
   heard: () => boolean = () => true
   /** Everything rain and storm draw with is drawn with once, before the doors open: a chip finishes a program only then, and no visitor should have to wait for it in the middle of a walk. */
-  private wetted() { return this.drenched.prime([...this.rain!.parts, ...this.storm!.parts], () => { const a = this.rain!.shown(new V(0, 50, 40)), b = this.storm!.shown(); return () => { a(); b() } }) }
+  /** `after`: the doors are open, and nobody asked for rain: its programs come one by one, with a rest between, and at once as soon as somebody does. */
+  private wetted(after = false) {
+    let rest = 3000; const pause = async () => { for (const t = performance.now(); !this.dead && !get().rain && (performance.now() - t < rest || !!this.shot || !!this.flight || this.busy > 0); ) await new Promise((r) => setTimeout(r, 50)); rest = 400; return !this.dead }
+    return this.drenched.prime([...this.rain!.parts, ...this.storm!.parts], () => { const a = this.rain!.shown(new V(0, 50, 40)), b = this.storm!.shown(); return () => { a(); b() } }, after ? pause : undefined)
+  }
   storm: Storm | null = null
   private struck = false
   private held2 = 0

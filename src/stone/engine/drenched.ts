@@ -39,13 +39,13 @@ export class Drenched {
       if (is === undefined) this.kind.set(m.material, (is = !!m.material.fragmentShader?.includes('#ifdef RAIN'))); if (is) all.push(m)
     }); return all
   }
-  /** Before the doors open: every wet program the stones that stand by now will ask for, and `others` (the rain itself, the bolt), linked and drawn with once; `shown` makes those visible for that moment and gives back how to undo it. */
-  prime(others: THREE.Mesh[] = [], shown: () => () => void = () => () => {}): Promise<void> {
+  /** Before the doors open: every wet program the stones that stand by now will ask for, and `others` (the rain itself, the bolt), linked and drawn with once; `shown` makes those visible for that moment and gives back how to undo it. With `pause` it is done while somebody walks about: one program at a time, after each pause, until one of them says no. */
+  prime(others: THREE.Mesh[] = [], shown: () => () => void = () => () => {}, pause?: () => Promise<boolean>): Promise<void> {
     return (this.row = this.row.then(async () => {
       const lack = new Map<string, Stone>(); for (const m of this.stones()) { const k = this.words(m.material); if (!this.known.has(k) && !lack.has(k)) lack.set(k, m) }
       const more = others.filter((m) => { const k = this.words(m.material as THREE.RawShaderMaterial); return !this.known.has(k) && !!this.known.add(k) })
-      if (more.length) { const t = new THREE.Group(); t.add(...more.map((m) => new THREE.Mesh(m.geometry, m.material))); await this.gl.compileAsync(t, this.camera); for (const m of [...t.children]) { const undo = shown(); try { this.first(m as THREE.Mesh, true) } finally { undo() } await new Promise((r) => setTimeout(r)) } }
-      await this.make([...lack.values()])
+      for (const some of pause ? more.map((m) => [m]) : more.length ? [more] : []) { if (pause && !(await pause())) { for (const m of more.slice(more.indexOf(some[0]!))) this.known.delete(this.words(m.material as THREE.RawShaderMaterial)); return } const t = new THREE.Group(); t.add(...some.map((m) => new THREE.Mesh(m.geometry, m.material))); await this.gl.compileAsync(t, this.camera); for (const m of [...t.children]) { const undo = shown(); try { this.first(m as THREE.Mesh, true) } finally { undo() } await new Promise((r) => setTimeout(r)) } }
+      if (pause) for (const m of lack.values()) { if (!(await pause())) return; await this.make([m]) } else await this.make([...lack.values()])
     }).catch((e) => console.warn('[stone] no wet program yet', e)))
   }
   /** Once a frame. `asked`: rain was chosen; `rain`: how hard it still rains. */

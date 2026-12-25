@@ -36,3 +36,11 @@ test('every part of rain and bolt is drawn with once, none is passed over', asyn
   const d = new Drenched({ compileAsync: async () => {}, render: (s: THREE.Scene) => { assert.ok(on, 'made visible for that moment'); drawn.push(((s.children[0] as THREE.Mesh).material as THREE.RawShaderMaterial).vertexShader) }, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => ({ flush() {} }) } as never, new THREE.Scene(), new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) }))
   await d.prime(parts, () => { on = true; return () => { on = false } }); assert.deepEqual(drawn, ['a', 'b', 'c', 'd', 'e', 'f']); assert.equal(on, false); await d.prime(parts); assert.equal(drawn.length, 6)
 })
+
+test('after the doors the wet programs come one by one, each after a rest, and stop when told to', async () => {
+  const m = (n: string, rain = false) => new THREE.Mesh(new THREE.BufferGeometry(), new THREE.RawShaderMaterial({ vertexShader: n, fragmentShader: rain ? `${n}\n#ifdef RAIN\n#endif` : n })), parts = [m('a'), m('b')], scene = new THREE.Scene(), told: string[] = []; scene.add(m('c', true), m('d', true))
+  const d = new Drenched({ compileAsync: async (o: THREE.Object3D) => { assert.equal(o.children.length, 1); told.push(((o.children[0] as THREE.Mesh).material as THREE.RawShaderMaterial).vertexShader) }, render: () => {}, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => ({ flush() {} }) } as never, scene, new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) }))
+  let left = 1; const rest = async () => { told.push('rest'); return left-- > 0 }
+  await d.prime(parts, undefined, rest); assert.deepEqual(told, ['rest', 'a', 'rest'], 'stopped'); told.length = 0; left = 9
+  await d.prime(parts, undefined, rest); assert.deepEqual(told, ['rest', 'b', 'rest', 'c', 'rest', 'd'], 'and goes on where it was')
+})
