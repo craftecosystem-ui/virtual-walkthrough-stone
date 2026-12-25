@@ -39,10 +39,10 @@ export class Weather {
   /** The rain is here, or cannot be had. */
   readonly ready: Promise<void>
   constructor(private c: BaseAudioContext, private base = '/sound/storm/') {
-    const get = (n: Clap | Rain) => bytes(`${this.base}${n}.mp3?v=${RECORDINGS[n].v}`), clap = async (n: Clap) => { try { this.packed.set(n, await get(n)) } catch { /* the others do */ } }
-    const first = (['near', 'middle', 'far'] as const).map((r) => { const l = CLAPS.filter((n) => n.startsWith(r)); return l[Math.floor(Math.random() * l.length)] })
-    this.ready = Promise.all([...RAINS.map(async (n) => { try { const b = await c.decodeAudioData(await get(n)); this.rain[n] = await inTurn(() => seamless(c, b, 0.09)) } catch { /* it rains without this one */ } })]).then(() => {})
-    void Promise.all([this.ready, ...first.map(clap)]).then(async () => { for (const n of CLAPS) if (!this.packed.has(n)) await clap(n) })
+    const get = (n: Clap | Rain) => bytes(`${this.base}${n}.mp3?v=${RECORDINGS[n].v}`, { get: (u, o) => fetch(u, { ...o, priority: 'low' }) }), first = (['near', 'middle', 'far'] as const).map((r) => { const l = CLAPS.filter((n) => n.startsWith(r)); return l[Math.floor(Math.random() * l.length)] })
+    // two at a time and no more: a browser may fetch only six things at once from one place, and the rooms come first
+    this.ready = (async () => { for (const n of RAINS) try { const b = await c.decodeAudioData(await get(n)); this.rain[n] = await inTurn(() => seamless(c, b, 0.09)) } catch { /* it rains without this one */ } })()
+    void (async () => { for (const n of [...first, ...CLAPS]) if (!this.packed.has(n)) try { this.packed.set(n, await get(n)) } catch { /* the others do */ } })()
   }
   /** The clap for a flash so far off. */
   async clap(away: number): Promise<{ sound: AudioBuffer; loud: number } | null> {
