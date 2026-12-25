@@ -17,6 +17,7 @@ import { aproned } from './aprons.mjs'
 import { seamed, SEAMS } from './seams.mjs'
 import { BANDS, closed } from './bands.mjs'
 import { LIPS, sunk } from './lips.mjs'
+import { RIMS, rimmed } from './rims.mjs'
 import { browed } from './brows.mjs'
 import { exchanged } from './browlight.mjs'
 import { sided } from './sides.mjs'
@@ -56,6 +57,7 @@ for (const [k, c] of Object.entries(man.chunks)) { const room = man.rooms[k === 
   for (const q of LIPS.filter((q) => q.chunk === k)) { const r = sunk(now, c, q); now = r.file; if (r.left) console.log(`LEFT OUT, ${q.what}: ${r.left} corners instead of at most ${q.most}`); if (r.moved) console.log(`${k}: ${q.what}, the innermost row of ${r.seen} frames set through the relief behind it, ${r.moved} corners`) }
   for (const q of BANDS.filter((q) => q.chunk === k)) { const r = closed(now, c, q); now = r.file; if (r.left) console.log(`LEFT OUT, ${q.what}: ${r.left} corners instead of at most ${q.most}`); if (r.moved) console.log(`${k}: ${q.what} closed on themselves, ${r.moved} corners' places on the sheet (${r.told.join('; ')})`) }
   { const was = now; now = joined(k, c, now); if (now !== was) now = clean(k, c, now) } // the smallest of the new faces can lie the other way round once their corners stand on the file's steps
+  for (const q of RIMS.filter((q) => q.chunk === k)) { const r = rimmed(now, c, q); now = r.file; if (r.left) console.log(`LEFT OUT, ${q.what}: ${r.left} corners instead of ${q.most}`); if (r.turned) console.log(`${k}: the edge of ${q.what} lit like its underside, ${r.turned} corners`) }
   if (k === 'court') { const r = browed(now, c); if (r.left.length) throw new Error(`the open point over the doors at ${r.left.join(', ')} degrees is not closed in every list`)
     if (r.laid) { now = r.file; Object.assign(c, { indices: r.indices, cells: r.cells, patches: r.patches }); console.log(`${k}: ${r.laid} faces close the ceiling over the arches of the narrower doors, in all lists together`)
       // the pools' lists of what they mirror name patches by number, and the numbers stay; whoever mirrors anything of the court mirrors these as well
