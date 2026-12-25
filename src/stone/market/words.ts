@@ -1,5 +1,5 @@
 /** The bazaar's words outside a component, and prices, sizes and wishes in the visitor's language. */
-import { fill, type Part, type Tongue } from '../i18n/core'
+import { fill, type Own, type Part, type Tongue } from '../i18n/core'
 import { market } from '../i18n/more/market'
 import { minorDigits, type Price, type PublicListing, type Wish } from './types'
 
@@ -29,7 +29,9 @@ export function wishIn(w: Tongue, x: Wish): string {
     x.finish === 'advise' ? g('wish.line.finish.advise') : g('wish.line.finish', { finish: g(`market.finish.${x.finish}`) }), ...(x.inscription ? [g('wish.line.words', { words: x.inscription })] : []),
   ].join(' ')}`
 }
+/** Material and size come only once the workshop has confirmed them; what is not told is not told in another language either. */
+const ownFacts = (l: PublicListing, own: Own) => ({ material: l.material && (own.material || l.material), size: l.size && (own.size || l.size), leadTime: l.leadTime && (own.time || l.leadTime) })
 /** A listing with its words in the visitor's language, line by line as far as there is one. */
-export const listingIn = <L extends PublicListing>(w: Tongue, l: L): L => { const own = w.ownOf(`listings/${l.id}`), k = w.lang === 'en' ? l : { ...l, title: w.line(l.title), description: w.line(l.description), material: w.line(l.material), size: w.line(l.size), leadTime: w.line(l.leadTime), photos: l.photos.map((p) => ({ ...p, alt: w.line(p.alt) })) }; return own ? { ...k, title: own.title || k.title, description: own.text || k.description } : k }
+export const listingIn = <L extends PublicListing>(w: Tongue, l: L): L => { const own = w.ownOf(`listings/${l.id}`), called = l.maker && w.ownOf(`makers/${l.maker.id}`)?.spelled, k = w.lang === 'en' ? l : { ...l, title: w.line(l.title), description: w.line(l.description), material: w.line(l.material), size: w.line(l.size), leadTime: w.line(l.leadTime), photos: l.photos.map((p) => ({ ...p, alt: w.line(p.alt) })) }; const mine = own ? { ...k, title: own.title || k.title, description: own.text || k.description, ...ownFacts(k, own) } : k; return called ? { ...mine, maker: { ...l.maker!, name: called } } : mine }
 /** The lines of listings that may have been translated. */
 export const linesOf = (list: readonly PublicListing[]) => list.flatMap((l) => [l.title, l.description, l.material, l.size, l.leadTime, ...l.photos.map((p) => p.alt)])

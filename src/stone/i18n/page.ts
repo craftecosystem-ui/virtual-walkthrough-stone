@@ -2,7 +2,7 @@
 import type { Metadata } from 'next'
 import type { Speech } from './Speak'
 import type { Row } from '../sutradhar/reach'
-import { ENGLISH, isLang, langsOffered, relaid, tongue, wordsOf, type Key, type Lang, type Tongue, type Words } from './core'
+import { ENGLISH, isLang, langsOffered, relaid, tongue, wordsOf, type Key, type Lang, type Own, type Tongue, type Words } from './core'
 import { SITE } from '../../site'
 import { linkIn } from './link'
 import { house } from './more/house'
@@ -20,7 +20,8 @@ export const LENT: readonly Key[] = ['work.stone', 'lamp.turnLeft', 'lamp.turnRi
 export function forBazaar({ lang, chosen, words }: Spoken, lines: readonly string[] = []): Speech {
   if (words === ENGLISH) return { lang, chosen, words: null }
   const pick = (from: Record<string, string> | undefined, of: readonly string[]) => Object.fromEntries(of.flatMap((k) => (from?.[k] ? [[k, from[k]]] : [])))
-  const shelf = Object.entries(words.own ?? {}).filter(([k]) => k.startsWith('listings/'))
+  // of a maker the shelves say only the name
+  const shelf = Object.entries(words.own ?? {}).flatMap(([k, v]): [string, Own][] => (k.startsWith('listings/') ? [[k, v]] : k.startsWith('makers/') && v.spelled ? [[k, { spelled: v.spelled }]] : []))
   return { lang, chosen, words: { text: pick(words.text, LENT), more: pick(words.more, [...Object.keys(market), ...Object.keys(house)]), works: pick(words.works, lines), ...(shelf.length ? { own: Object.fromEntries(shelf) } : {}) }, ...(words.digits ? { digits: words.digits } : {}) }
 }
 /** A page's title under the museum's name, in the page's language. */

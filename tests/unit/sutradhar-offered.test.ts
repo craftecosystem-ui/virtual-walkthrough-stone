@@ -106,9 +106,9 @@ it('makes the waves lower, and a hunt longer', () => {
 
 it('gives a work and the film their own words in one language, and leaves the others', async () => {
   const { ENGLISH, filmIn, load, relaid: dressed, tongue, wordsOf } = await import('../../src/stone/i18n/core'), hi = await wordsOf('hi'), made = await load('hi')
-  const nandi = { id: 'nandi', title: 'Nandi', text: 'A new text in English.', place: '', date: '', material: '' }, other = { ...nandi, id: 'other' }, stops = [{ t: 0, p: [0, 0, 0], l: [0, 0, 1], say: 'One.' }, { t: 5, p: [0, 0, 0], l: [0, 0, 1] }, { t: 9, p: [0, 0, 0], l: [0, 0, 1], say: 'Two.' }] as Parameters<typeof filmIn>[0]
+  const nandi = { id: 'nandi', title: 'Nandi', text: 'A new text in English.', place: '', date: '', material: '' }, other = { ...nandi, id: 'other' }, stops = [{ t: 0, p: [0, 0, 0], l: [0, 0, 1], say: 'One.' }, { t: 5, p: [0, 0, 0], l: [0, 0, 1] }, { t: 9, p: [0, 0, 0], l: [0, 0, 1], id: 'b', say: 'Two.' }] as Parameters<typeof filmIn>[0]
   assert.equal(dressed(hi, [row('walking.speed', 2)], 'hi'), hi)
-  const rows = [row('works.text', 'हिन्दी में', 'work:sculptures/nandi;lang:hi'), row('walks.filmLines', ['', 'दो'], 'museum;lang:hi')], w = tongue('hi', dressed(hi, rows, 'hi'))
+  const rows = [row('works.text', 'हिन्दी में', 'work:sculptures/nandi;lang:hi'), row('walks.filmLines', { b: 'दो', gone: 'x' }, 'museum;lang:hi')], w = tongue('hi', dressed(hi, rows, 'hi'))
   assert.deepEqual([w.work(nandi).text, w.work(nandi).title, w.work(other).text], ['हिन्दी में', made.work(nandi).title, nandi.text])
   assert.deepEqual([w.reads(nandi.text, nandi), w.reads(nandi.text, other), w.reads(nandi.text)], ['hi', 'en', 'en'])
   assert.deepEqual(filmIn(stops, w).map((k) => k.say), ['One.', undefined, 'दो'])
@@ -116,5 +116,32 @@ it('gives a work and the film their own words in one language, and leaves the ot
   const words = dressed(hi, [row('bazaar.title', 'कटोरा', 'work:listings/bowl;lang:hi'), ...rows], 'hi'), sold = tongue('hi', words)
   assert.deepEqual([listingIn(sold, bowl).title, listingIn(sold, bowl).description, listingIn(w, bowl).title], ['कटोरा', 'A bowl.', 'Bowl'])
   assert.deepEqual(Object.keys(forBazaar({ lang: 'hi', chosen: 'hi', words } as Parameters<typeof forBazaar>[0]).words!.own!), ['listings/bowl'])
+  // the goods and their makers: what was not told in English is not told at all
+  const full = { ...bowl, material: 'Marble', size: '', leadTime: 'A week', maker: { id: 'm', name: 'Asha' } } as typeof bowl
+  const facts = dressed(hi, [row('bazaar.material', 'संगमरमर', 'work:listings/bowl;lang:hi'), row('bazaar.size', '१० सेमी', 'work:listings/bowl;lang:hi'), row('bazaar.time', 'एक सप्ताह', 'work:listings/bowl;lang:hi'), row('makers.spelled', 'आशा', 'work:makers/m;lang:hi'), row('makers.story', 'कहानी', 'work:makers/m;lang:hi'), row('makers.from', 'Agra', 'work:makers/m')], 'hi'), fair = listingIn(tongue('hi', facts), full)
+  assert.deepEqual([fair.title, fair.material, fair.size, fair.leadTime, fair.maker], ['Bowl', 'संगमरमर', '', 'एक सप्ताह', { id: 'm', name: 'आशा' }])
+  assert.deepEqual([facts.own!['makers/m'].story, facts.own!['makers/m'].from], ['कहानी', ''])
+  assert.deepEqual(forBazaar({ lang: 'hi', chosen: 'hi', words: facts } as Parameters<typeof forBazaar>[0]).words!.own!['makers/m'], { spelled: 'आशा' })
   assert.equal(dressed(ENGLISH, rows, 'en').own!.nandi.text, ''); assert.equal(tongue('en', dressed(ENGLISH, rows, 'en')).work(nandi).text, nandi.text)
+})
+
+it('keeps a translation at its line of the film, wherever the line stands', async () => {
+  const { FILM_STOPS, linesOf, named } = await import('../../src/stone/content/film'), { normalizeFilm } = await import('../../src/stone/content/check'), { cleanRows: taken } = await import('../../src/stone/sutradhar/settings')
+  const said = FILM_STOPS.filter((s) => s.say), names = (l: readonly { say?: string; id?: string }[]) => l.filter((s) => s.say).map((s) => s.id)
+  assert.deepEqual(names(FILM_STOPS), said.map((_, i) => `${i + 1}`))
+  assert.deepEqual(normalizeFilm(FILM_STOPS), FILM_STOPS); assert.deepEqual(names(linesOf(FILM_STOPS)), names(FILM_STOPS))
+  // a film kept before there were names
+  const old = FILM_STOPS.map(({ id: _, ...s }) => s), nth = old.findIndex((s) => s.say === said[4].say)
+  assert.deepEqual(named(old), FILM_STOPS)
+  assert.deepEqual(names(named(old.map((s, i) => (i === nth ? { ...s, say: 'Said in other words.' } : s)))), names(FILM_STOPS))
+  // a line more, one less, and the same again when it has been kept
+  const more = [...old.slice(0, nth), { ...old[nth], say: 'A new line.' }, ...old.slice(nth)], got = named(more), added = got.find((s) => s.say === 'A new line.')!.id!
+  assert.deepEqual(names(got).filter((x) => x !== added), names(FILM_STOPS)); assert.ok(!names(FILM_STOPS).includes(added)); assert.deepEqual(named(got), got)
+  assert.deepEqual(names(named(old.filter((_, i) => i !== nth))), names(FILM_STOPS).filter((x) => x !== '5'))
+  // the same name twice, or one that is none: the first keeps it
+  assert.equal(new Set(names(named([...FILM_STOPS, { ...FILM_STOPS[0], t: 999 }]))).size, said.length + 1)
+  assert.match(named([{ ...FILM_STOPS[0], id: 'a b', say: 'x' }])[0].id!, /^x\w+$/)
+  // what a translator left in English is not a translation
+  assert.deepEqual(taken([row('walks.filmLines', { 1: said[0].say, 2: 'दो', 3: ' ' }, 'museum;lang:hi')])![0].json, { 2: 'दो' })
+  assert.equal(taken([row('walks.filmLines', ['a'], 'museum;lang:hi')]), undefined)
 })

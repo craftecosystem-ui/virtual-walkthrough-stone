@@ -1,7 +1,7 @@
 /** Languages without React or the browser: used by the page, the printed guide and the tests. */
 import type { FilmStop } from '../content/types'
 import { settingIn } from '../sutradhar/lines'
-import { readScope, type Row } from '../sutradhar/reach'
+import { readScope, type At, type Row } from '../sutradhar/reach'
 import { STATIONS, ZONES, type ZoneId } from '../world/plan'
 import { en, type Dict, type Key } from './en'
 import { LANGUAGES, languageOf, type AltLang, type Lang, type Language } from './languages'
@@ -9,6 +9,8 @@ import { house } from './more/house'
 import { over } from './over'
 
 export type { AltLang, Lang, Language } from './languages'
+/** What the curators wrote for one record in one language; what is not there stays as it is. */
+export type Own = Readonly<Partial<Record<'title' | 'text' | 'material' | 'size' | 'time' | 'spelled' | 'from' | 'work' | 'story', string>>>
 export interface Words {
   text: Dict
   rooms: Record<ZoneId, { name: string; line: string; about: string }>
@@ -19,8 +21,8 @@ export interface Words {
   /** A work's title, text, place, date and stone, by their English; a label a curator has changed stays as written. */
   works: Record<string, string>
   /** Set by the curators: the title and text of single works by their ids, of things of the bazaar by "listings/<id>", and the film's lines in their order. */
-  own?: Readonly<Record<string, { title: string; text: string }>>
-  lines?: readonly string[]
+  own?: Readonly<Record<string, Own>>
+  lines?: Readonly<Record<string, string>>
   /** The words of more/, by their keys: games, demonstrations, bazaar, pages, what is painted on the walls. */
   more?: Record<string, string>
   /** Set by the curators: the figures, and whether the texts are a draft. */
@@ -86,12 +88,12 @@ export interface Tongue {
   station: (id: string) => { name: string; line: string }
   /** A line of the film as the visitor should read and hear it. */
   say: (english: string) => string
-  /** The same, where the place of the line among all lines of the film is known: the curators' own goes first. */
-  sayAt: (i: number, english: string) => string
+  /** The same, where the lasting name of the line is known: the curators' own goes first. */
+  sayAs: (id: string | undefined, english: string) => string
   /** A work with its label in the visitor's language, line by line as far as there is one. */
   work: <P extends Label>(p: P) => P
-  /** What the curators wrote for one work, or for "listings/<id>", in this language. */
-  ownOf: (id: string) => { title: string; text: string } | undefined
+  /** What the curators wrote for one work, for "listings/<id>" or for "makers/<id>", in this language. */
+  ownOf: (id: string) => Own | undefined
   /** One line of a label. */
   line: (english: string) => string
   /** The language a line of a label is shown in, for screen readers. */
@@ -118,7 +120,7 @@ export const tongue = (lang: Lang, w: Words): Tongue => {
       if (!p) { const more = w.more; p = Object.assign((k: keyof D & string, vars?: Vars) => (more?.[k] ? fill(more[k], vars, lang, digits) : fill(english[k] ?? k, vars, 'en')), { lang: more && Object.keys(english).some((k) => more[k]) ? lang : 'en' as Lang }); parts.set(english, p) }
       return p
     },
-    station: (id) => w.stations[id] ?? ENGLISH.stations[id] ?? { name: id, line: '' }, say: (s) => w.film[s] ?? s, sayAt: (i, s) => w.lines?.[i] || (w.film[s] ?? s), reads: (s, of) => (w.works[s] || (of && w.own?.[of.id]?.[s === of.title ? 'title' : 'text']) ? lang : 'en'), line,
+    station: (id) => w.stations[id] ?? ENGLISH.stations[id] ?? { name: id, line: '' }, say: (s) => w.film[s] ?? s, sayAs: (id, s) => (id && w.lines?.[id]) || (w.film[s] ?? s), reads: (s, of) => (w.works[s] || (of && w.own?.[of.id]?.[s === of.title ? 'title' : 'text']) ? lang : 'en'), line,
     work: (p) => ({ ...p, title: mine(p)?.title || line(p.title), text: mine(p)?.text || line(p.text), place: line(p.place), date: line(p.date), material: line(p.material) }),
     draft: w.draft ?? languageOf(lang).draft, digits,
     num, figures: (s) => figuresIn(lang, s, digits),
@@ -127,10 +129,16 @@ export const tongue = (lang: Lang, w: Words): Tongue => {
     day: (d, long = true) => { const s = own(long ? 'date.long' : 'date.short'), month = own(`month.${d.getMonth() + 1}` as keyof typeof house); return s && month ? fill(s, { day: d.getDate(), month, year: d.getFullYear() }, lang, digits) : d.toLocaleDateString(bcp47(lang), { day: 'numeric', month: 'long', ...(long ? { year: 'numeric' } : {}) }) },
   }
 }
-const KIND = { works: 'sculptures', bazaar: 'listings' } as const
+/** Which of a record's texts the curators can write in one language, by the group of the lines and the kind of the record. */
+const WRITTEN = {
+  works: ['sculptures', (r: readonly Row[], at: At): Own => ({ title: settingIn(r, 'works', 'title', at), text: settingIn(r, 'works', 'text', at) })],
+  bazaar: ['listings', (r: readonly Row[], at: At): Own => ({ title: settingIn(r, 'bazaar', 'title', at), text: settingIn(r, 'bazaar', 'text', at), material: settingIn(r, 'bazaar', 'material', at), size: settingIn(r, 'bazaar', 'size', at), time: settingIn(r, 'bazaar', 'time', at) })],
+  makers: ['makers', (r: readonly Row[], at: At): Own => ({ spelled: settingIn(r, 'makers', 'spelled', at), from: settingIn(r, 'makers', 'from', at), work: settingIn(r, 'makers', 'work', at), story: settingIn(r, 'makers', 'story', at) })],
+} as const
+const WRITTEN_KEY = /^(?:(works|bazaar)\.(?:title|text|material|size|time)|(makers)\.\w+)$/
 /** The words with those of the curators laid over them (Sutradhar): buttons, menus, hints, the rooms and the figures; the very same when they set none. */
 export function relaid(w: Words, rows: readonly Row[], lang: Lang, exhibition?: string): Words {
-  const mine = rows.filter((r) => /^(words\.|rooms\.|languages\.|(works|bazaar)\.(title|text)$|walks\.filmLines$)/.test(r.key)); if (!mine.length) return w
+  const mine = rows.filter((r) => /^(words\.|rooms\.|languages\.|(works|bazaar)\.(title|text|material|size|time)$|makers\.|walks\.filmLines$)/.test(r.key)); if (!mine.length) return w
   const out: Words = { ...w }, text: Record<string, string> = {}, more: Record<string, string> = {}
   for (const key of new Set(mine.flatMap((r) => (r.key.startsWith('words.') ? [r.key.slice(6)] : [])))) { const v = settingIn(rows, 'words', key, { lang, exhibition }); if (v) (key in en ? text : more)[key] = v }
   if (Object.keys(text).length) out.text = { ...w.text, ...text }
@@ -139,12 +147,13 @@ export function relaid(w: Words, rows: readonly Row[], lang: Lang, exhibition?: 
     const at = { room: id, lang, exhibition }, was = w.rooms[id] ?? ENGLISH.rooms[id]
     return [id, { name: settingIn(rows, 'rooms', 'name', at) || was.name, line: settingIn(rows, 'rooms', 'line', at) || was.line, about: settingIn(rows, 'rooms', 'about', at) || was.about }]
   })) as Words['rooms']
-  const ids = new Set(mine.flatMap((r) => (/^(works|bazaar)\./.test(r.key) ? [r.key.startsWith('works.') ? 'works' : 'bazaar'].flatMap((g) => { const k = readScope(r.scope)?.work; return k && k.type === KIND[g as 'works' | 'bazaar'] ? [`${g}/${k.id}`] : [] }) : [])))
-  if (ids.size) out.own = Object.fromEntries([...ids].map((k) => {
-    const id = k.slice(k.indexOf('/') + 1), at = (type: string) => ({ work: { type, id }, lang, exhibition })
-    return k.startsWith('works/') ? [id, { title: settingIn(rows, 'works', 'title', at(KIND.works)), text: settingIn(rows, 'works', 'text', at(KIND.works)) }] : [`listings/${id}`, { title: settingIn(rows, 'bazaar', 'title', at(KIND.bazaar)), text: settingIn(rows, 'bazaar', 'text', at(KIND.bazaar)) }]
-  }))
-  const film = settingIn(rows, 'walks', 'filmLines', { lang, exhibition }); if (film.length) out.lines = film
+  const own: Record<string, Own> = {}
+  for (const r of mine) {
+    const k = WRITTEN_KEY.exec(r.key), g = (k?.[1] ?? k?.[2]) as keyof typeof WRITTEN | undefined, work = readScope(r.scope)?.work; if (!g || !work || work.type !== WRITTEN[g][0]) continue
+    own[g === 'works' ? work.id : `${work.type}/${work.id}`] ??= WRITTEN[g][1](rows, { work, lang, exhibition })
+  }
+  if (Object.keys(own).length) out.own = own
+  const film = settingIn(rows, 'walks', 'filmLines', { lang, exhibition }); if (Object.keys(film).length) out.lines = film
   if (settingIn(rows, 'languages', 'digits', { lang, exhibition }) === 'latn') out.digits = 'latn'
   const state = settingIn(rows, 'languages', 'state', { lang, exhibition }); if (state !== 'made') out.draft = state === 'draft'
   return out
@@ -157,7 +166,7 @@ export function langsOffered(rows: readonly Row[], exhibition?: string) {
 /** A room's name inside a sentence. */
 export const roomIn = (w: Tongue, id: ZoneId) => (w.lang === 'en' ? w.room(id).name.replace(/^The /, 'the ') : w.room(id).name)
 /** The film's stops with their lines in another language; times do not change. */
-export const filmIn = (stops: readonly FilmStop[], w: Tongue): FilmStop[] => { let i = 0; return stops.map((k) => (k.say ? { ...k, say: w.sayAt(i++, k.say) } : k)) }
+export const filmIn = (stops: readonly FilmStop[], w: Tongue): FilmStop[] => stops.map((k) => (k.say ? { ...k, say: w.sayAs(k.id, k.say) } : k))
 
 /** The two that were here first have their words in files of their own; what words/ holds for them wins. */
 const FIRST: Partial<Record<Lang, () => Promise<Words>>> = { hi: () => import('./hi').then((m) => m.hi), bn: () => import('./bn').then((m) => m.bn) }

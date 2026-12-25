@@ -47,7 +47,7 @@ export class Speaker {
   update(t: number, w: Tongue) {
     const i = linesOf(this.stops).findIndex((l) => t >= l.t && t < l.end); if (i < 0 || i === this.said) return
     this.said = i; const v = pick(w.lang), s = synth(), line = linesOf(this.stops)[i].say; if (!v || !s) return
-    if (w.sayAt(i, line) === line) { s.cancel(); return } // a line that is still in English is not for this voice
+    if (w.sayAs(linesOf(this.stops)[i].id, line) === line) { s.cancel(); return } // a line that is still in English is not for this voice
     const u = new SpeechSynthesisUtterance(linesOf(filmIn(this.stops, w))[i].say); u.voice = v; u.lang = bcp47(w.lang); u.rate = 0.95 * setting('sound', 'pace', { lang: w.lang })
     u.onstart = () => this.onSpeak(true); u.onend = u.onerror = () => { if (!s.speaking) this.onSpeak(false) }
     s.cancel(); s.speak(u)

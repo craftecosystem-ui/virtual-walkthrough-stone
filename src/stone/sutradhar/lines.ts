@@ -35,6 +35,8 @@ export type Field<T> = Words & { built: T } & (
   | { kind: 'list'; options: readonly (readonly [string, string])[]; least?: number }
   /** Short texts, one under the other. */
   | { kind: 'lines'; most: number; longest: number }
+  /** Lasting names, each with a text. */
+  | { kind: 'pairs'; most: number; longest: number }
 )
 const num = (label: string, built: number, [min, max, step]: readonly [number, number, number], o: { unit?: string; help?: string } = {}): Field<number> => ({ kind: 'number', label, built, min, max, step, ...o })
 const yes = (label: string, built: boolean, help?: string): Field<boolean> => ({ kind: 'switch', label, built, ...(help ? { help } : {}) })
@@ -170,7 +172,7 @@ export const SETTINGS = {
     film: yes('Offer the film', true),
     moments: list('Moments shown in the help', [['arrival', 'The flight in'], ['pigeons', 'Pigeons in the court'], ['nave', 'Evening in the Nave'], ['fall', 'Behind the great fall'], ['dive', 'The dive from the ledge'], ['colossus', 'Evening before the Colossus'], ['rim', 'The Rim at sunset']], 'all'),
     photoPlaces: list('Good views for photographs', [['cleft', 'The Cleft'], ['tower', 'The tower at evening'], ['rain', 'Rain in the court'], ['flame', 'One flame'], ['ring', 'Round the tower'], ['upper', 'From the Upper Walk'], ['nave', 'Sun down the Nave'], ['white', 'The White Gallery'], ['pillars', 'Among the pillars'], ['lamp', 'By lamplight'], ['fall', 'The waterfall'], ['dome', 'The ringed dome'], ['morning', 'The moon of water, by day'], ['evening', 'The moon of water, in the evening'], ['quarry', 'Blocks never fetched'], ['lotus', 'The stone lotus'], ['colossus', 'The Colossus'], ['rim', 'From the Rim']], 'all'),
-    filmLines: lines('The lines of the film in one language', 40, 240, 'the lines of the film, translated where the museum has them', 'One under the other, in the order of the film. An empty line stays as it is. When a line is added to the film or taken out, look through these again.'),
+    filmLines: { kind: 'pairs', label: 'The lines of the film in one language', built: {}, most: 80, longest: 240, says: 'the lines of the film, translated where the museum has them', help: 'Each line has a lasting name, a number for those the museum was made with; the film shows it at the line under “More”. Beside the name stands the line. One that is left in English, or taken away, stays as it was.' } satisfies Field<Readonly<Record<string, string>>>,
     makingFilms: num('Speed of the demonstrations', 1, [0.5, 2, 0.05], { help: `How fast a thing is made before one’s eyes. ${TIMES}` }),
   } },
   games: { name: 'Games', heading: 'Games', fields: {
@@ -215,12 +217,21 @@ export const SETTINGS = {
     on: yes('The bazaar is open', true, 'Off: its pages say so, and nothing can be asked for or paid.'),
     title: words('The title of a thing in one language', 160, 'its own title, translated where the museum has it'),
     text: words('The text of a thing in one language', 4000, 'its own text, translated where the museum has it', true),
+    material: words('The material of a thing in one language', 160, 'its own, translated where the museum has it. Shown once the workshop has confirmed it'),
+    size: words('The size of a thing in one language', 160, 'its own, translated where the museum has it. Shown once the workshop has confirmed it'),
+    time: words('How long a thing takes, in one language', 160, 'its own, translated where the museum has it'),
     order: num('Place of a thing on the shelf', 0, [-50, 50, 1], { help: 'Below 0 it comes earlier, above 0 later.' }),
     categories: list('Kinds of goods to choose from', [['sculpture', 'Sculpture'], ['vessel', 'Vessels'], ['architecture', 'For buildings'], ['inlay', 'Inlay'], ['gift', 'Gifts'], ['commission', 'Made to order']], 'all', 'The buttons above the shelves. Things of a kind left out stay among all the others.'),
     orders: list('What can be ordered to be made', [['figure', 'A figure'], ['animal', 'An animal'], ['vessel', 'A bowl or vessel'], ['screen', 'A pierced screen'], ['panel', 'A carved panel'], ['tablet', 'A tablet with writing'], ['other', 'Something else']], 'all'),
     stones: list('Stones to choose from', [['sandstone', 'Sandstone'], ['marble', 'Marble'], ['granite', 'Granite'], ['soapstone', 'Soapstone'], ['advise', 'Please advise me']], 'all'),
     finishes: list('Surfaces to choose from', [['tooled', 'Tool marks left showing'], ['smooth', 'Rubbed smooth'], ['polished', 'Polished'], ['advise', 'Please advise me']], 'all'),
     tallest: num('Greatest height that can be ordered', 300, [20, 300, 10], { unit: 'cm' }),
+  } },
+  makers: { name: 'Makers', heading: 'Makers', fields: {
+    spelled: words('The name of a maker in one script', 120, 'the name as it is written at the maker', false),
+    from: words('Where a maker works, in one language', 160, 'as it is written at the maker'),
+    work: words('The craft of a maker in one language', 160, 'as it is written at the maker'),
+    story: words('The story of a maker in one language', 4000, 'as it is written at the maker', true),
   } },
   visitors: { name: 'Visitors', heading: 'Visitors', fields: {
     comments: yes('Guest book', true, 'Off: nobody sees or writes any. What was written stays kept.'),
@@ -284,7 +295,8 @@ export const REACH: Partial<Record<Name, readonly Reach[]>> = {
   'walks.filmLines': ['lang'], 'walks.firstName': ['lang'], 'walks.secondName': ['lang'], 'walks.thirdName': ['lang'],
   'map.label': ['room', 'lang'],
   'home.news': ['lang'], 'home.newsFrom': ['lang'], 'home.newsUntil': ['lang'], 'home.newsLink': ['lang'], 'home.sections': ['lang'], 'home.picture': ['lang'], 'home.film': ['lang'], 'home.cards': ['lang'], 'home.features': ['lang'], 'home.tips': ['lang'],
-  'bazaar.order': ['work'], 'bazaar.title': ['work', 'lang'], 'bazaar.text': ['work', 'lang'],
+  'bazaar.order': ['work'], 'bazaar.title': ['work', 'lang'], 'bazaar.text': ['work', 'lang'], 'bazaar.material': ['work', 'lang'], 'bazaar.size': ['work', 'lang'], 'bazaar.time': ['work', 'lang'],
+  'makers.spelled': ['work', 'lang'], 'makers.from': ['work', 'lang'], 'makers.work': ['work', 'lang'], 'makers.story': ['work', 'lang'],
   'languages.state': ['lang'], 'languages.digits': ['lang'],
   'search.title': ['lang'], 'search.description': ['lang'],
   'sky.sun': ['hour'], 'sky.clouds': ['hour'],
@@ -296,7 +308,7 @@ export const REACH: Partial<Record<Name, readonly Reach[]>> = {
 }
 
 /** Lines that belong to one work, room or stop and mean nothing for the whole museum. */
-export const ONLY: ReadonlySet<string> = new Set<Name>(['rooms.name', 'rooms.line', 'rooms.about', 'rooms.sign', 'rooms.spoken', 'rooms.arrive', 'rooms.turn', 'works.title', 'works.text', 'works.spoken', 'works.from', 'works.until', 'works.order', 'works.related', 'works.sale', 'map.label', 'bazaar.order', 'bazaar.title', 'bazaar.text'])
+export const ONLY: ReadonlySet<string> = new Set<Name>(['rooms.name', 'rooms.line', 'rooms.about', 'rooms.sign', 'rooms.spoken', 'rooms.arrive', 'rooms.turn', 'works.title', 'works.text', 'works.spoken', 'works.from', 'works.until', 'works.order', 'works.related', 'works.sale', 'map.label', 'bazaar.order', 'bazaar.title', 'bazaar.text', 'bazaar.material', 'bazaar.size', 'bazaar.time', 'makers.spelled', 'makers.from', 'makers.work', 'makers.story'])
 
 /** Every line by its key. */
 export const LINES: ReadonlyMap<string, Any> = new Map(Object.entries(SETTINGS).flatMap(([g, { fields }]) => Object.entries(fields as unknown as Record<string, Any>).map(([f, x]) => [`${g}.${f}`, x] as const)))
@@ -322,6 +334,7 @@ export function wrong(f: Any, v: unknown): string | null {
     case 'point': return Array.isArray(v) && (v.length === 0 || v.length === 3) && v.every((x) => typeof x === 'number' && Math.abs(x) < 1000) ? null : `“${f.label}” is three numbers, in metres.`
     case 'list': return Array.isArray(v) && v.length >= (f.least ?? 0) && new Set(v).size === v.length && v.every((x) => f.options.some(([o]) => o === x)) ? null : `“${f.label}” is ${f.least ? `at least ${f.least}` : 'any'} of: ${f.options.map(([, l]) => l).join(', ')}.`
     case 'lines': return Array.isArray(v) && v.length <= f.most && v.every((x) => typeof x === 'string' && x.length <= f.longest) ? null : `“${f.label}” is at most ${f.most} lines of ${f.longest} letters.`
+    case 'pairs': return typeof v === 'object' && v !== null && !Array.isArray(v) && Object.keys(v).length <= f.most && Object.values(v).every((x) => typeof x === 'string' && x.length <= f.longest) ? null : `“${f.label}” is at most ${f.most} names, each with a text of ${f.longest} letters.`
   }
 }
 /** Only what this museum reads and can use; what is wrong counts as not set, and the next nearest holds. undefined: nothing. */
@@ -363,7 +376,7 @@ export const settingsTurn = () => turn
  * Texts and recordings of which the museum has a translation or a voice in every language: set without a language they are the English
  * ones, and the others keep their own. Not so what has none beside it: the notice, and the names of walks that were added.
  */
-const ENGLISH = /^(words\.|front\.(?!picture\.)|(rooms\.(name|line|about|sign|spoken)|works\.(title|text|spoken)|bazaar\.(title|text)|map\.label|walks\.filmLines|search\.(title|description))$)/
+const ENGLISH = /^(words\.|front\.(?!picture\.)|(rooms\.(name|line|about|sign|spoken)|works\.(title|text|spoken)|bazaar\.(title|text|material|size|time)|makers\.\w+|map\.label|walks\.filmLines|search\.(title|description))$)/
 const near = (from: readonly Row[], key: string, at: At) => nearest(at.lang && at.lang !== 'en' && ENGLISH.test(key) ? from.filter((r) => r.key === key && readScope(r.scope)?.lang) : from, key, at)
 /** The same from rows of one's own, for the server: everything about the place is said. */
 export function settingIn<G extends Group, F extends keyof Fields<G> & string>(from: readonly Row[], group: G, field: F, at: At): Of<Fields<G>[F]> {

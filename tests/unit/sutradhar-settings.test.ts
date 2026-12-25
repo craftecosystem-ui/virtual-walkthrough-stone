@@ -35,7 +35,9 @@ it('reads every setting it offers, and for every place it says', () => {
 it('is the museum as it was made when nothing is set', () => {
   assert.equal(touched(), false)
   for (const [g, { fields }] of groups) for (const [f, x] of Object.entries(fields)) {
-    if (!TEXTS.includes(g)) assert.equal(setting(g, f as never), x.built)
+    // the walk does not carry the lines of the film twice: without a text of the curators it has none
+    if (`${g}.${f}` === 'walks.filmLines') assert.deepEqual(setting('walks', 'filmLines'), {})
+    else if (!TEXTS.includes(g)) assert.equal(setting(g, f as never), x.built)
     assert.equal(wrong(x as never, x.built), null, `${g}.${f}: what was made is not allowed`)
   }
   // the very same objects and texts, not equal ones

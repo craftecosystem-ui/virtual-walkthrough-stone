@@ -8,6 +8,7 @@ import { hourAt, sunHeight } from '../sky/sun'
 import { PIECES } from '../world/collection'
 import { NEAR } from '../world/layout'
 import { groundY, SLOT_BY_ID } from '../world/plan'
+import { named } from './film'
 import { checkFit, unreachable } from './fit'
 import { LICENSES, type Dims, type FilmStop, type Hour, type OpeningHour, type Problem, type StonePiece } from './types'
 
@@ -155,7 +156,7 @@ export function normalizeFilm(v: unknown): FilmStop[] {
   if (!Array.isArray(v)) return no('film', 'A film is a list of stops.')
   if (v.length < 2 || v.length > FILM_MAX) return no('film', `A film has between 2 and ${FILM_MAX} stops.`)
   let last = -1
-  return v.map((s, i) => {
+  return named(v.map((s, i) => {
     const at = `film[${i}]`, name = `Stop ${i + 1}`
     if (!isObj(s)) return no(at, `${name} cannot be read.`)
     const vec = (k: 'p' | 'l'): [number, number, number] => {
@@ -175,8 +176,10 @@ export function normalizeFilm(v: unknown): FilmStop[] {
     if (s.say !== undefined && s.say !== '') out.say = typeof s.say === 'string' && s.say.trim().length <= 240 ? s.say.trim() : no(`${at}.say`, `${name}: the line may have at most 240 characters.`)
     if (s.hour !== undefined && s.hour !== '') out.hour = HOURS.includes(s.hour as Hour) ? (s.hour as Hour) : no(`${at}.hour`, `${name}: the hour is day, gold or night.`)
     if (!out.say) delete out.say
+    // a name nobody can use is no reason to refuse a film: the line gets another
+    if (typeof s.id === 'string') out.id = s.id
     return out
-  })
+  }))
 }
 
 /** The same text for the same content, whatever order its keys were stored in (Postgres reorders them). */

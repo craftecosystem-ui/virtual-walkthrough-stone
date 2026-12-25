@@ -28,6 +28,8 @@ export interface FilmStop {
   p: [number, number, number]
   l: [number, number, number]
   say?: string
+  /** The lasting name of the spoken line; its translations are kept under it. */
+  id?: string
   hour?: Hour
 }
 
