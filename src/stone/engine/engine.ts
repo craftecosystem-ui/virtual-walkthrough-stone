@@ -26,6 +26,7 @@ import { lean, Waker } from './lean'
 import { LAMP, lampColour, TRIM, WARM } from './lamps'
 import { BREAKERS, FALL_FOOT, lip, LIP_BEDS, pour } from '../world/lip'
 import { Rooms, NEVER } from './rooms'
+import { type Rained, rainedOf } from './rained'
 import { type Sight, sightFor, stoneName } from './sight'
 import { thinned, unpackSteps, type Steps } from './steps'
 import { Pixels } from './pixels'
@@ -386,7 +387,7 @@ export class Engine {
     const u = this.stoneU.get(l.id)!, own = (s: string) => s.replace('#define MAPPED 0', '#define MAPPED 1').replace('#define SHEETS 0', `#define SHEETS ${l.sheeted ? 1 : 0}`), walls = this.chunks.filter((c) => c.zone === l.id), plain = this.chunks.find((c) => c.zone !== l.id && roomOf(c.zone) === l.id)
     const m = this.man.chunks[l.id], reach = places([m.lo, m.hi]), rays = raysIn(l.id, stoneName(this.man)), mat = (u: U, g: THREE.BufferGeometry) => raw(own(S.STONE_VS), shone(worded(own(S.STONE_FS), { ...kinds(g), places: reach }), rays), u) // only what this stone can ask for
     const wet: U = { uRained: { value: NOWHERE } }, more = { ...wet, ...(await l.load(this.gl, this.loader, (f) => this.rooms.take(f), { ...u, ...wet }, mat, this.step)) }; if (this.dead) return
-    if (!rays || rays.rain.length) { l.rain = new Charted('uRained', wet.uRained, ...l.chart, [...walls.map((c) => ({ corners: c.source, pieces: (c.depth?.children ?? []).map((x) => (x as THREE.Mesh).geometry), u: { ...u, ...more } })), ...l.stones]); if (this.rainy) await l.rain.draw(this.gl, this.step, () => this.dead); else l.rain.spoil(true); if (this.dead) return }
+    if (!rays || rays.rain.length) { l.rain = new Charted('uRained', wet.uRained, ...l.chart, [...walls.map((c) => ({ corners: c.source, pieces: (c.depth?.children ?? []).map((x) => (x as THREE.Mesh).geometry), u: { ...u, ...more } })), ...l.stones]); void this.charts(l.rain, l.id) }
     // the first pass lies a hair behind the picture's own: two programs may work out one place with another last digit (Apple's chips did, on the Nave's great floor stones), and stone that is
     // found behind itself is not drawn at all, but leaves black blocks. The picture writes the true depth over it
     const far = raw(S.FIRST_VS, S.FIRST_FS, { ...u, ...more }, { colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }), lit = mat({ ...u, ...more }, walls[0].source)
@@ -553,6 +554,12 @@ export class Engine {
   }
 
   /** Stone that has come may keep the rain off a neighbour within reach of a slanting shower: that room's picture of it is drawn again. One whose stone is off the chip waits until it is back. */
+  private rained?: Promise<Rained>
+  /** The chart of where rain comes to a room: shipped with this stone, or else drawn here, once it rains. */
+  private async charts(c: Charted, id: string) {
+    c.ask(); try { const n = Math.min(this.tier === 'low' ? 1024 : 2048, this.gl.capabilities.maxTextureSize), get = await (this.rained ??= bytes(`/world/rained-${n}.bin`, this.asking).then((b) => rainedOf(b, stoneName(this.man)))), d = await get(id); if (d && !this.dead) await c.take(this.gl, d, this.step, () => this.dead) } catch (e) { console.warn(`[stone] where rain comes to ${id} is worked out here`, e) }
+    c.spoil(true) // `soaked` draws it
+  }
   /** Somebody has asked for rain, or it still falls. */
   private get rainy() { return get().rain || (this.u.uRain.value as number) > 0 }
   /** Where rain comes to the stone is worked out only once it rains, for the rooms in sight, one after another. */
