@@ -22,6 +22,19 @@ test('a room stands behind walls only where the eye was looked from and met noth
   assert.equal(at(1.6, 8), 'c'); assert.equal(at(1.6, 3), 'bc'); assert.equal(at(9.6, 3), 'ab'); assert.equal(at(5, 8), '', 'in the air'); assert.equal([...s.around(0.5, 0.5, 1)!].join(''), 'abc', 'water still sees them all')
 })
 
+test('what shows only in directions the picture does not reach can be left out, to the eye and in the water', () => {
+  const file = (round: boolean) => { const head = Buffer.from(JSON.stringify({ stone: 'x', rooms: ['a', 'b', 'c'], cells: 2, eye: true, pools: ['p'], ...(round ? { round } : {}) })), cells = Buffer.alloc(40), len = Buffer.alloc(4); len.writeUInt32LE(head.length)
+    const put = (k: number, x: number, seen: number, eye: number) => { const o = k * 20; cells.writeInt16LE(x, o); cells.writeUInt32LE(seen, o + 6); cells.writeUInt32LE(eye, o + 14) }; put(0, 0, 0b111, 0b011); put(1, 6, 0b101, 0b001)
+    // the first place: a to the north, b to the south; in the water c to the east. The second: a to the west; no water
+    const tail = [1 << 0, 1 << 8, 0b100, 0, 1 << 4, 1 << 12, 0, 0], t = Buffer.alloc(tail.length * 2); tail.forEach((v, i) => t.writeUInt16LE(v, i * 2)); const b = Buffer.concat([len, head, cells, ...(round ? [t] : [])]); return new Sight(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer) }
+  const s = file(true), eye = (m: number, sectors: number, by: 'eye' | 'water' = 'eye') => [...s.hidden(0.5, 1.6, 0.5, m, sectors, by)].join('')
+  assert.equal(eye(1, 1 << 0), 'bc'); assert.equal(eye(1, 1 << 8), 'ac'); assert.equal(eye(1, 1 << 4), 'abc'); assert.equal(eye(1, 1 << 15), 'bc', 'one direction beside, over the north'); assert.equal(eye(1, 1 << 1), 'bc')
+  assert.equal(eye(1, 1 << 12), 'abc'); assert.equal(eye(6, 1 << 12), 'bc', 'from a place within the metres it does show there')
+  assert.equal(eye(1, 1 << 4, 'water'), 'ab'); assert.equal(eye(1, 1 << 0, 'water'), 'abc'); assert.equal(eye(1, 0), 'abc', 'a picture that reaches nowhere')
+  assert.equal(eye(6, 0xffff), [...s.behind(0.5, 1.6, 0.5, 6)].join(''), 'all round it says what it always said'); assert.equal(s.hidden(0.5, 9, 0.5, 4, 1, 'eye').size, 0, 'nobody looked from there')
+  const old = file(false); assert.equal([...old.hidden(0.5, 1.6, 0.5, 1, 1, 'eye')].join(''), 'c', 'a table without directions'); assert.equal(old.hidden(0.5, 1.6, 0.5, 1, 1, 'water').size, 0)
+})
+
 test('the table of what is seen from where was worked out for the stone that is shipped', async () => {
   const man = JSON.parse(fs.readFileSync('public/world/manifest.json', 'utf8')) as { stone?: Record<string, string>; chunks: Record<string, { file: string; patches?: unknown }> }, file = 'public/world/sight.bin'
   if (!fs.existsSync(file)) return assert.ok(!Object.values(man.chunks).some((c) => c.patches), 'the stone lies there in patches, and no table with it: scripts/look/sees.mjs')

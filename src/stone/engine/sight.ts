@@ -1,3 +1,5 @@
+const ones = (v: number) => { let n = 0; for (; v; v &= v - 1) n++; return n }
+
 /**
  * Which rooms can be seen from where (public/world/sight.bin): looked up in the finished stone itself, from every square metre of floor and all round, by scripts/look/sees.mjs. No list of doors is
  * asked, so no opening can be forgotten. It says what is fetched first and what may leave the graphics chip.
@@ -9,12 +11,16 @@ export class Sight {
   private rooms: string[]
   /** The pools it says of each place whether they show, where it does (scripts/world/above.mjs). */
   private waters: string[] | undefined
+  /** Of every place, in which of sixteen directions (the first about north, then sunwise) each room shows that shows there at all: to the eye itself, and by way of water. `rounds` in the order of the file, `turn` where those of a place begin. */
+  private rounds: Uint16Array | undefined
+  private turn = new Map<object, number>()
   /** The stone it was worked out for. */
   readonly stone: string
   /** `b`: unpacked. */
   constructor(b: ArrayBuffer) {
-    const v = new DataView(b), n = v.getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { stone: string; rooms: string[]; cells: number; eye?: boolean; pools?: string[] }; this.eyes = !!h.eye; this.waters = h.pools; const size = h.eye ? 18 : 14; this.stone = h.stone; this.rooms = h.rooms
-    for (let k = 0, o = 4 + n; k < h.cells; k++, o += size + (h.pools ? 2 : 0)) { const q = v.getInt16(o, true) * 4096 + v.getInt16(o + 2, true), one: [number, number, number, number, number] = [v.getInt16(o + 4, true) / 100, v.getUint32(o + 6, true), v.getUint32(o + 10, true), h.eye ? v.getUint32(o + 14, true) : 0, h.pools ? v.getUint16(o + size, true) : 0], l = this.at.get(q); if (l) l.push(one); else this.at.set(q, [one]) }
+    const v = new DataView(b), n = v.getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { stone: string; rooms: string[]; cells: number; eye?: boolean; pools?: string[]; round?: boolean }; this.eyes = !!h.eye; this.waters = h.pools; const size = h.eye ? 18 : 14, all: [number, number, number, number, number][] = []; this.stone = h.stone; this.rooms = h.rooms
+    for (let k = 0, o = 4 + n; k < h.cells; k++, o += size + (h.pools ? 2 : 0)) { const q = v.getInt16(o, true) * 4096 + v.getInt16(o + 2, true), one: [number, number, number, number, number] = [v.getInt16(o + 4, true) / 100, v.getUint32(o + 6, true), v.getUint32(o + 10, true), h.eye ? v.getUint32(o + 14, true) : 0, h.pools ? v.getUint16(o + size, true) : 0], l = this.at.get(q); if (l) l.push(one); else this.at.set(q, [one]); all.push(one) }
+    if (h.round) { const o = 4 + n + h.cells * (size + (h.pools ? 2 : 0)), r = (this.rounds = new Uint16Array((b.byteLength - o) >> 1)); for (let k = 0; k < r.length; k++) r[k] = v.getUint16(o + k * 2, true); let p = 0; for (const c of all) { this.turn.set(c, p); p += ones(c[3]); p += 2 + ones(r[p] | (r[p + 1] << 16)) } }
   }
   /** Whether an eye here is one of a visitor on a floor that was looked from: from a child's, seated, to the top of a jump. */
   knows(x: number, y: number, z: number) { return (this.at.get(Math.floor(x) * 4096 + Math.floor(z)) ?? []).some(([f]) => y - f > 0.35 && y - f < 2.8) }
@@ -70,6 +76,22 @@ export class Sight {
     if (!this.eyes || !this.knows(x, y, z)) return new Set()
     let bits = 0; const n = Math.ceil(metres), x0 = Math.floor(x), z0 = Math.floor(z); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) if (i * i + j * j <= metres * metres) for (const c of this.at.get((x0 + i) * 4096 + z0 + j) ?? []) if (y - c[0] > -2 && y - c[0] < 5) bits |= c[3]
     return new Set(bits ? this.rooms.filter((_, k) => !(bits & (1 << k))) : [])
+  }
+  /**
+   * The rooms that need not be drawn while the picture reaches only into these of sixteen directions (a bit each, the first about north, then sunwise): from nowhere within so many metres do they show there, to the eye itself or by way of water, the direction then being that in which the eye looks at the water.
+   * What stands near lies in another direction from half a step beside, so the neighbours of every direction count with it. A table without directions answers for all of them at once.
+   */
+  hidden(x: number, y: number, z: number, metres: number, sectors: number, by: 'eye' | 'water'): Set<string> {
+    if (!this.eyes || !this.knows(x, y, z)) return new Set()
+    const wide = (sectors | (sectors << 1) | (sectors >> 1) | (sectors >> 15) | (sectors << 15)) & 0xffff, r = this.rounds; if (!wide) return new Set(this.rooms)
+    if (!r && by === 'eye') return this.behind(x, y, z, metres)
+    let bits = 0; const n = Math.ceil(metres), x0 = Math.floor(x), z0 = Math.floor(z)
+    for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) if (i * i + j * j <= metres * metres) for (const c of this.at.get((x0 + i) * 4096 + z0 + j) ?? []) if (y - c[0] > -2 && y - c[0] < 5) {
+      if (!r) { bits |= c[1]; continue }
+      let p = this.turn.get(c)!, m = c[3]; if (by === 'water') { p += ones(m); m = r[p] | (r[p + 1] << 16); p += 2 }
+      for (; m; m &= m - 1, p++) if (r[p] & wide) bits |= m & -m
+    }
+    return new Set(this.rooms.filter((_, k) => !(bits & (1 << k))))
   }
   /** The pools of which any water, or its shore half a metre wide, shows from anywhere within so many metres, on the floors at this height. Nothing known there: undefined. */
   pools(x: number, y: number, z: number, metres: number): Set<string> | undefined {
