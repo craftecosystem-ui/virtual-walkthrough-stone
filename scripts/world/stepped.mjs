@@ -7,6 +7,7 @@
  *   npx tsx scripts/world/stepped.mjs --lay <world folder> <plan> k/n         and around <plan> 2048 with CALM=999
  *   npx tsx scripts/world/stepped.mjs --join <world folder> <plan …>          all shares together, into sight.bin
  *   LOTS=2500 SEED=1 … --ask <world folder> <plan> k/n        eyes by lot in every room, or with WALK=1 over every threshold and along every rail, for around with TAB=1: which rooms would a picture there lack, four metres kept round the eye?
+ *   … --learn <world folder> <answer …>        what such eyes found goes into the place they stood in; the proof is then asked of other eyes (SEED), for these it knows
  * FRESH=1 with --join: the table there is of other stone, and only its places are taken; what the walls show is from these looks alone.
  */
 import fs from 'node:fs'
@@ -62,10 +63,16 @@ if (how === '--join') {
 if (how === '--ask') {
   const { b, head, ...t } = table(), seen = sightOf(b), rooms = head.rooms, all = places({ b, head, ...t }), free = await body(), [mine, of] = (rest[0] ?? '1/1').split('/').map(Number), LOTS = Number(process.env.LOTS ?? 2500), eyes = [], stood = faces(rooms); if (head.stone !== stoneName(man)) throw new Error('the table is of another stone')
   let r = Number(process.env.SEED ?? Date.now() % 1e9) + mine * 7919; console.log('seed', r); const rnd = () => { r = (r + 0x6d2b79f5) | 0; let v = Math.imul(r ^ (r >>> 15), 1 | r); v = (v + Math.imul(v ^ (v >>> 7), 61 | v)) ^ v; return ((v ^ (v >>> 14)) >>> 0) / 4294967296 }
-  if (process.env.WALK) { const l = []; for (const d of P.LAYOUT.doors) { const [a, c] = [d.p, d.q], m = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, u = [(c[0] - a[0]) / m, (c[1] - a[1]) / m]; for (let k = -3; k <= m + 3; k += 0.2) for (const w of [-0.6, 0, 0.6]) { const x = a[0] + u[0] * k - u[1] * w, z = a[1] + u[1] * k + u[0] * w; for (const y of P.floorsAt(x, z)) if (free(x, y, z)) l.push([x, y + P.EYE, z]) } }
+  if (process.env.WALK) { const l = []; for (const d of P.LAYOUT.doors) { const [a, c] = [d.p, d.q], m = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, u = [(c[0] - a[0]) / m, (c[1] - a[1]) / m]; for (let k = -3; k <= m + 3; k += 0.2) for (const v of [-0.6, 0, 0.6]) { const w = v + (rnd() - 0.5) * 0.5 /* another line over it each time */; const x = a[0] + u[0] * k - u[1] * w, z = a[1] + u[1] * k + u[0] * w; for (const y of P.floorsAt(x, z)) if (free(x, y, z)) l.push([x, y + P.EYE, z]) } }
     for (const c of all) if (c.y > 2) { const x = c.x + rnd(), z = c.z + rnd(), y = P.floorsAt(x, z).find((f) => Math.abs(f - c.y) < 0.5); if (y !== undefined && [[0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]].some(([i, j]) => !P.walkable(x + i, z + j, y)) && free(x, y, z)) l.push([x, y + P.EYE, z]) } eyes.push(...l.filter((_, k) => k % of === mine - 1)) }
   else { const by = new Map(); for (const c of all) { const z = P.zoneIn(c.x + 0.5, c.y + P.EYE, c.z + 0.5); if (!by.has(z)) by.set(z, []); by.get(z).push(c) } const ids = [...by.keys()]
     for (let k = 0; eyes.length < LOTS; k++) { if (k > LOTS * 50) throw new Error('too few places'); const l = by.get(ids[Math.floor(rnd() * ids.length)]), c = l[Math.floor(rnd() * l.length)], x = c.x + rnd(), z = c.z + rnd(), y = P.floorsAt(x, z).find((f) => Math.abs(f - c.y) < 0.5); if (y !== undefined && free(x, y, z)) eyes.push([x, y + (rnd() < 0.5 ? P.EYE : 0.55 + rnd() * (P.EYE + 0.4)), z]) } }
   const wide = Math.ceil(rooms.length / 8), tab = new Uint8Array(eyes.length * wide).fill(255); let gone = 0; eyes.forEach((e, i) => { const away = seen.behind(...e, KEEP), own = P.zoneIn(...e); rooms.forEach((n, k) => { if (WALLS(n) && n !== own && away.has(n)) { gone++; tab[i * wide + (k >> 3)] &= ~(1 << (k & 7)) } }) })
   const f = new Float32Array(eyes.length * 4), u = new Uint32Array(f.buffer); eyes.forEach((e, k) => { f.set(e, k * 4); u[k * 4 + 3] = k }); put('eyes.bin', f); put('tab.bin', tab); put('size.bin', Uint32Array.of(eyes.length, rooms.length)); console.log(`${eyes.length} eyes; ${stood}; ${(gone / eyes.length).toFixed(1)} rooms left out in the middle; rooms by number: ${rooms.join(' ')}`)
+}
+if (how === '--learn') {
+  const t = table(), all = places(t); let n = 0; if (t.head.stone !== stoneName(man)) throw new Error('the table is of another stone')
+  for (const f of [to, ...rest]) for (const l of fs.readFileSync(f, 'utf8').split('\n')) { const q = /^from ([-\d.]+),([-\d.]+),([-\d.]+), .*table:(.*)$/.exec(l); if (!q) continue; const [x, y, z] = [1, 2, 3].map((k) => Number(q[k])), near = all.filter((c) => Math.abs(c.x + 0.5 - x) < 1.6 && Math.abs(c.z + 0.5 - z) < 1.6 && y - c.y > 0.2 && y - c.y < 3).sort((a, b) => Math.hypot(a.x + 0.5 - x, a.z + 0.5 - z) - Math.hypot(b.x + 0.5 - x, b.z + 0.5 - z))[0]; if (!near) throw new Error(`no place at ${l}`)
+    for (const m of q[4].matchAll(/(\d+) \(/g)) for (const at of [6, 14]) t.b.writeUInt32LE((t.b.readUInt32LE(near.o + at) | (1 << Number(m[1]))) >>> 0, near.o + at); n++ }
+  if (!n) throw new Error('nothing to learn'); fs.writeFileSync(path.join(world, 'sight.bin'), zlib.gzipSync(t.b, { level: 9 })); console.log(`${n} looks learned`)
 }
