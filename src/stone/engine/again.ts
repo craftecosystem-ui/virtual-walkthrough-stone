@@ -16,12 +16,14 @@ export interface Asking {
   within?: number
   silent?: number
   queued?: number
+  /** So often may a download go silent; then it is given up for now. None: as often as it is asked for. */
+  hangs?: number
   pauses?: number[]
   get?: typeof fetch
 }
 /** Could not be had. `status`: what the server said, 0 where it said nothing. */
 export class Lost extends Error {
-  constructor(readonly url: string, readonly status: number, why: string) { super(`${url} ${why}`); this.name = 'Lost' }
+  constructor(readonly url: string, readonly status: number, why: string, /** No byte came for too long. */ readonly mute = false) { super(`${url} ${why}`); this.name = 'Lost' }
   /** Asking again later may help. */
   get passing() { return this.status === 0 || this.status === 408 || this.status === 429 || this.status >= 500 }
 }
@@ -34,7 +36,7 @@ export const lastByte = () => heard
 async function once(url: string, o: Asking): Promise<{ body: ArrayBuffer; type: string }> {
   const stop = new AbortController(), off = () => stop.abort(ended(o.signal!)), silent = o.silent ?? SILENT, queued = Math.max(silent, o.queued ?? QUEUED)
   let last = performance.now(), bell: ReturnType<typeof setTimeout> | undefined
-  const watch = () => { const t = performance.now(), left = Math.min(Math.max(last, heard) + silent, last + queued) - t; if (left <= 0) stop.abort(new Lost(url, 0, 'went silent')); else bell = setTimeout(watch, left + 5) }
+  const watch = () => { const t = performance.now(), left = Math.min(Math.max(last, heard) + silent, last + queued) - t; if (left <= 0) stop.abort(new Lost(url, 0, 'went silent', true)); else bell = setTimeout(watch, left + 5) }
   o.signal?.addEventListener('abort', off, { once: true }); bell = setTimeout(watch, silent)
   // a `get` or a body that does not listen to its signal is left behind all the same
   const over = new Promise<never>((_, no) => stop.signal.addEventListener('abort', () => no(ended(stop.signal)), { once: true })); over.catch(() => {})
@@ -59,10 +61,10 @@ async function once(url: string, o: Asking): Promise<{ body: ArrayBuffer; type: 
 const pause = (ms: number, s?: AbortSignal) => new Promise<void>((ok, no) => { const off = () => { clearTimeout(t); no(ended(s!)) }, t = setTimeout(() => { s?.removeEventListener('abort', off); ok() }, ms); s?.addEventListener('abort', off, { once: true }) })
 
 async function asked(url: string, o: Asking) {
-  const pauses = o.pauses ?? PAUSES
+  const pauses = o.pauses ?? PAUSES; let hangs = 0
   for (let k = 0; ; k++) {
     if (o.signal?.aborted) throw ended(o.signal)
-    try { return await once(url, o) } catch (e) { if (o.signal?.aborted || !(e instanceof Lost) || !e.passing || k >= pauses.length) throw e }
+    try { return await once(url, o) } catch (e) { if (o.signal?.aborted || !(e instanceof Lost) || !e.passing || k >= pauses.length || (e.mute && ++hangs >= (o.hangs ?? Infinity))) throw e }
     await pause(pauses[k] * (1 + 0.3 * Math.random()), o.signal)
   }
 }

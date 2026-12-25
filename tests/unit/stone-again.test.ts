@@ -34,6 +34,12 @@ test('silence counts as lost, before the answer and in the middle of it; a slow 
   for (const mute of [() => new Promise<Response>(() => {}), body(['{'], () => {})]) { const l = line(mute, good); assert.deepEqual(await json('/a', { ...l, ...o }), { a: 1 }); assert.equal(l.asked.length, 2) }
   const slow = line(body([], (c) => { let n = 0; const t = setInterval(() => { c.enqueue(new Uint8Array([n])); if (++n === 8) { clearInterval(t); c.close() } }, 25) })); assert.equal((await bytes('/a', { ...slow, ...o })).byteLength, 8); assert.equal(slow.asked.length, 1)
 })
+test('one that goes silent again and again is given up sooner where somebody waits for it; one that is refused or slow is not', async () => {
+  const mute = () => new Promise<Response>(() => {}), o = { pauses: quick, silent: 40, queued: 40, hangs: 2 }
+  const l = line(mute); await assert.rejects(bytes('/a', { ...l, ...o }), (e: Lost) => e.mute && e.passing); assert.equal(l.asked.length, 2)
+  const once = line(mute, refused, good); assert.deepEqual(await json('/a', { ...once, ...o }), { a: 1 }); assert.equal(once.asked.length, 3)
+  const slow = line(body([], (c) => { let n = 0; const t = setInterval(() => { c.enqueue(new Uint8Array([n])); if (++n === 12) { clearInterval(t); c.close() } }, 20) })); assert.equal((await bytes('/a', { ...slow, ...o })).byteLength, 12); assert.equal(slow.asked.length, 1)
+})
 test('one that waits its turn while others arrive is given longer', async () => {
   const other = bytes('/b', { ...line(body([], (c) => { let n = 0; const t = setInterval(() => { c.enqueue(new Uint8Array(1)); if (++n === 12) { clearInterval(t); c.close() } }, 25) })), silent: 1000 })
   const l = line(() => new Promise<Response>((k) => setTimeout(() => k(good()), 200)), refused); assert.deepEqual(await json('/a', { ...l, silent: 60, queued: 1000 }), { a: 1 }); assert.equal(l.asked.length, 1); await other

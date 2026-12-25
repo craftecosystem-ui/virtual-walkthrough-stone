@@ -62,6 +62,8 @@ export function levelled(needs: ReadonlyMap<string, readonly string[]>, mb: (ste
 export const BLINK = 450, DARK = 1700
 /** Milliseconds without a byte after which the visitor is told that the line is gone. */
 export const LINE = 20000
+/** A room's file without a byte for so many milliseconds is asked for again, and after the second time given up for now, so that nobody waits for it for good; on a line of less than a million bytes a second it may only be waiting its turn, and is given longer. */
+export const HANGS = 2, stuck = (speed: number) => (speed >= 1 ? LINE : 45000)
 /** Metres walked before the ways are reckoned anew; and how many metres sooner a step is begun for every million of bytes it has still to come, up to so many millions. A room one walks away from is not needed soon:
  * for every metre it lies farther off than it once did, it stands so many metres farther back in the queue, up to so many; and a room's works are begun so many metres before they would show. */
 const PACE = 3, SOONER = 2, MOST = 30, AWAY = 3, BACK = 200, WORKS = 20

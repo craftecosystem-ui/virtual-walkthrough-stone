@@ -21,7 +21,7 @@ import { Helper } from './router'
 import { Visitor } from './visitor'
 import { Film } from './film'
 import { Post } from './post'
-import { ahead, awaited, Bar, BLINK, bound, DARK, FIRST, held, levelled, LINE, LONGEST, missed, ONWARD, Onward, OUTSET, type Ring, rings, shown, SIGHT, stands, works, allowed, due, DUE, expected, FADE } from './ahead'
+import { ahead, awaited, Bar, BLINK, bound, DARK, FIRST, HANGS, held, levelled, LINE, LONGEST, missed, ONWARD, Onward, OUTSET, type Ring, rings, shown, SIGHT, stands, stuck, works, allowed, due, DUE, expected, FADE } from './ahead'
 import { lean, Waker } from './lean'
 import { LAMP, lampColour, TRIM, WARM } from './lamps'
 import { BREAKERS, FALL_FOOT, lip, LIP_BEDS, pour } from '../world/lip'
@@ -425,7 +425,7 @@ export class Engine {
     if (!id) return Promise.all([...[...this.late.keys()].map((k) => this.raise(k)), ...[...this.lits.keys()].map((k) => this.kindle(k).then(() => this.refine(k)))]).then(() => {})
     const l = this.lits.get(id); if (!l || l.ready) return Promise.resolve()
     // it stands in the row only once its files are here: one still on its way would hold up a room that could be lit at once
-    const here = async () => { await Promise.all([this.raise(l.id as P.ZoneId), ...l.files.map((f) => this.rooms.take(f))]) }
+    const here = async () => { await Promise.all([this.raise(l.id as P.ZoneId), ...l.files.map((f) => this.rooms.take(f))]); if (this.late.has(l.id as P.ZoneId)) throw new Error('its stone is not here') /* and is not asked for once more before somebody is let in */ }
     return (l.coming ??= here().then(() => this.row.take(l.id, async () => (this.dead ? undefined : this.brighten(l)))).catch((e) => { console.warn(`[stone] ${l.id} stays in plain light for now`, e); l.tries++; l.failed = performance.now(); l.coming = null; if (l.tries >= 3) for (const c of this.chunks) if (roomOf(c.zone) === l.id) void this.cornered(c).catch(() => {}) }))
   }
   /** Gives a room's stone the light of its corners, which is not fetched with it: for the photograph's rays, and where its map cannot be had. */
@@ -1110,7 +1110,7 @@ export class Engine {
       if (!over) this.rising.delete(q)
     }
   }
-  private byRoom() { return new Rooms({ low: 60e6, medium: 220e6, high: 380e6 }[this.tier], (id) => this.hops(id), (u, signal) => bytes(u, { signal })) }
+  private byRoom() { return new Rooms({ low: 60e6, medium: 220e6, high: 380e6 }[this.tier], (id) => this.hops(id), (u, signal) => bytes(u, { signal, hangs: HANGS, queued: stuck(line.speed) })) }
   private ringAt: [string, Ring] = ['', () => 3]
   /** The place of each room's first steps in the order that serves every jump; worked out once, when the rooms are listed. */
   private level: Map<string, number> | undefined
