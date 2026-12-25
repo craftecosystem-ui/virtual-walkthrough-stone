@@ -1100,7 +1100,7 @@ export class Engine {
   private close(q: Placed) { return !this.about || this.about.close.has(q.slot.zone) }
   private waker = new Waker()
   /** Brings up what is missing of rooms that are left out of the picture, before they show. */
-  private ahead = new Waker()
+  private readied = new Waker()
   /** Off, everything that has come stays on the graphics chip: for measuring. */
   sparing = true
   /** What nobody can come to see soon leaves the graphics chip, and is back before it can be seen. Nothing in view, nor within a run of it, is touched. */
@@ -1113,7 +1113,7 @@ export class Engine {
       if (!this.shot) this.tidy()
       if (this.stocked) this.rooms.follow(3, this.pull.signal) // whoever fetches only what is near begins again as they walk
     }
-    if (this.waker.busy) this.waker.step(this.gl); else this.ahead.step(this.gl, 1)
+    if (this.waker.busy) this.waker.step(this.gl); else this.readied.step(this.gl, 1)
     if (!this.shot) for (const l of this.lits.values()) if (l.asleep && (!this.about || this.about.fine.has(l.id)) && l.rouse(this.gl)) break // one room after another
   }
   /** What the film shows in its next twelve seconds. */
@@ -1486,13 +1486,13 @@ export class Engine {
   hiding() { return this.walled && this.sparing && !this.eyes && !this.shot && !this.film.aerial && !this.rig }
   /** After the water has had its picture and before the visitor's is drawn: the stone of rooms of which nothing meets the eye from anywhere within HIDE metres of here. Their pillars and works go with them. What has not been on the graphics chip yet goes there meanwhile (`keep`), first that of the rooms nearest to being seen. */
   private veil(zone: P.ZoneId) {
-    const p = this.camera.position; this.ahead.only([]); if (!this.hiding() || !this.sight) return
+    const p = this.camera.position; this.readied.only([]); if (!this.hiding() || !this.sight) return
     const off = always(this.sight.behind(p.x, p.y, p.z, this.reserve)), aside = this.heading ? always(this.sight.hidden(p.x, p.y, p.z, this.reserve, wider(looksInto(this.camera.projectionMatrix.elements, this.camera.matrixWorld.elements)), 'eye')) : off; if (!off.size && !aside.size) return
     const far = this.sight.behind(p.x, p.y, p.z, this.reserve * 2), things = [...this.chunks.map((c) => ({ room: roomOf(c.zone) as string, parts: [c.mesh] })), ...[...this.lits.values()].map((l) => ({ room: l.id, parts: [l.group, l.first] }))]
     const nearest = (a: { room: string }, b: { room: string }) => Number(off.has(a.room)) - Number(off.has(b.room)) || Number(far.has(a.room)) - Number(far.has(b.room))
     // the table knows works neither as hiding anything nor as showing: a figure may stand before another room's wall where no stone of its own room shows. So works, and water below, go only with a room of which nothing shows all round
     const works = [...this.placed.values()].map((q) => ({ room: q.slot.zone as string, parts: [q.root, q.copy] }))
-    this.ahead.only([...leave(things.sort(nearest), aside, zone), ...leave(works.sort(nearest), off, zone)])
+    this.readied.only([...leave(things.sort(nearest), aside, zone), ...leave(works.sort(nearest), off, zone)])
     for (const w of this.water) if (w.home !== zone && off.has(w.home)) w.mesh.visible = false // nor its water, which takes a copy of the picture for itself
   }
   private show(zone: P.ZoneId, cam: THREE.Camera, all = false, doors = false) {
