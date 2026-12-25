@@ -8,6 +8,7 @@ import { FALL_FOOT } from '../world/lip'
 import { ANTE, WATERS } from '../world/north'
 import { outline } from '../world/outline'
 import { LAST, ROW, WAY } from '../world/wayin'
+import { FALLS } from './rays'
 import skies from '../world/skies.json'
 
 const TOWER = STAIRS.find((s) => s.id === 'tower')!
@@ -27,7 +28,7 @@ const [GU, GV, GM, GN] = [SIDE.bazaar, MARBLE.a1].flatMap((a) => [Math.sin((a * 
 export const PATH = `M==4&&vW.y<7.5&&vW.z>${f(C1[1] + RING.r1 + 0.4)}&&abs(vW.x)<45.`
 export const IN_NAVE = `w.x>${f(WINDOW.x + 1.5)}&&w.x<${f(NAVE.x1 + 3)}&&abs(w.z-(${f(NAVE.zc)}))<${f(NAVE.half + 2.6)}&&w.y<14.5`
 export const GALLERY = `(1.-smoothstep(17.,19.,w.y))*max(smoothstep(${f(MARBLE.r0 - 1.6)},${f(MARBLE.r0 - 0.4)},${R0})*(1.-smoothstep(${f(MARBLE.r1 + 0.4)},${f(MARBLE.r1 + 1.6)},${R0}))*smoothstep(11.5,14.2,(w.z-(${f(C1[1])}))*(${f(GU)})-(w.x-(${f(C1[0])}))*(${f(GV)}))*(1.-smoothstep(3.,8.,(w.x-(${f(C1[0])}))*(${f(-GN)})+(w.z-(${f(C1[1])}))*(${f(GM)})))*step(w.x,${f(MARBLE.x0 + 14)}),1.-smoothstep(${f(MARBLE.domeR + 0.6)},${f(MARBLE.domeR + 1.8)},length(vec2(w.x-(${f(MARBLE.domeX)}),w.z-(${f(MARBLE.domeZ)})))))`
-export const HEAD = `precision highp float;precision highp int;precision highp sampler2DArray;precision highp sampler2DShadow;\n#define LITE 1\n#define PHOTO 0\n#define MAPPED 0\n#define SHEETS 0\n#define KINDS 8191\n#define CUTS 7\n#define RIND 1\n#define PLACES 4095\n#define DAYS(w) true\n#define GOLDS(w) true\n#define RAINS(w) true\n#define FITS 1\n#define POLISHED 1\n#define AT(b) ((PLACES&(b))!=0)\n`
+export const HEAD = `precision highp float;precision highp int;precision highp sampler2DArray;precision highp sampler2DShadow;\n#define LITE 1\n#define PHOTO 0\n#define MAPPED 0\n#define SHEETS 0\n#define ASKED 0\n#define KINDS 8191\n#define CUTS 7\n#define RIND 1\n#define PLACES 4095\n#define DAYS(w) true\n#define GOLDS(w) true\n#define RAINS(w) true\n#define FITS 1\n#define POLISHED 1\n#define AT(b) ((PLACES&(b))!=0)\n`
 
 /** Light shared by stone, sculpture and water. uW = weights of day, evening, night (they sum to 1). */
 export const LIGHT = /* glsl */ `
@@ -98,7 +99,7 @@ float ggx(vec3 n,vec3 v,vec3 l,float r){vec3 h=normalize(v+l);float a=r*r,a2=a*a
 float tide(vec3 w){return AT(16)&&length(w.xz-vec2(0.,${f(WELL.zc)}))<${f(WELL.half + 0.9)}?w.y-(${f(WELL.water)})+.13*sin(w.x*.8+1.7*sin(w.z*.31))+.07*sin(w.z*2.3+w.x*1.9):99.;}
 /** Drenched all the time by the great fall: the floor and the foot of the walls about its basin. */
 float splashed(vec3 w){return !AT(16)||w.y<-.6||w.y>3.?0.:smoothstep(6.6,2.4,length(vec2(max(abs(w.x)-7.4,0.),w.z-(${f(FALL_FOOT)})))+.8*sin(w.x*1.9)*sin(w.z*1.3+w.x*.7))*smoothstep(3.,.9,w.y);}
-float wetness(vec3 w){if(!AT(16))return 0.;float wl=tide(w);wl=max(smoothstep(1.05,.55,wl),.38*smoothstep(4.,1.3,wl));float a=smoothstep(15.,5.,length(vec2(max(abs(w.x)-${f(FALL.half)},0.),max(abs(w.z-(${f(FALL.z + 11)}))-11.,0.))));vec2 c=abs(vec2(w.x,w.z-(${f(MONO.z)})));float m=min(max(c.x,c.y),(c.x+c.y)*.70711),out_=abs(m-${f((MONO.moatIn + MONO.moatOut) / 2)})-${f((MONO.moatOut - MONO.moatIn) / 2)},rag=.30*sin(w.x*1.7+w.z*.9)+.22*sin(w.z*3.1-w.x*2.3)+.12*sin(w.x*7.3+w.z*5.9);return clamp(a+step(out_,.3)*smoothstep(.1,-.15,w.y)+.55*smoothstep(1.15+rag,.1,out_)*step(abs(w.y),.12)+wl,0.,1.);}
+float wetness(vec3 w){if(!AT(16))return 0.;float wl=tide(w);wl=max(smoothstep(1.05,.55,wl),.38*smoothstep(4.,1.3,wl));float a=smoothstep(15.,5.,length(vec2(max(abs(w.x)-${f(FALL.half)},0.),max(abs(w.z-(${f(FALL.z + 11)}))-11.,0.))));if(w.y<.13){vec2 c=abs(vec2(w.x,w.z-(${f(MONO.z)})));float m=min(max(c.x,c.y),(c.x+c.y)*.70711),out_=abs(m-${f((MONO.moatIn + MONO.moatOut) / 2)})-${f((MONO.moatOut - MONO.moatIn) / 2)},rag=.30*sin(w.x*1.7+w.z*.9)+.22*sin(w.z*3.1-w.x*2.3)+.12*sin(w.x*7.3+w.z*5.9);a=a+step(out_,.3)*smoothstep(.1,-.15,w.y)+.55*smoothstep(1.15+rag,.1,out_)*step(abs(w.y),.12);} /* higher up the moat wets nothing */return clamp(a+wl,0.,1.);}
 `
 
 export const STONE_VS = /* glsl */ `${HEAD}
@@ -118,6 +119,12 @@ vW+=vec3(aAt.x,0.,aAt.y);vTan=turn(_tan.xyz);vMap=vec4(_map.xy*uSpan+aOff,_map.z
 gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`
 
 export const STONE_FS = /* glsl */ `${HEAD}
+// ASKED: one program for all rooms, which is told by every stone what its room's box can reach (parts.ts, places) and where light falls there (rays.ts, falls). What the stone itself is made of each point knows already: to ask for that too only costs
+#if ASKED
+uniform int uPlaces;uniform vec3 uFalls[${3 * 2 * FALLS}];
+#undef PLACES
+#define PLACES uPlaces
+#endif
 in vec3 vW;in vec3 vN;centroid in vec4 vL;centroid in vec4 vT;centroid in float vAO;centroid in float vRind;flat in int vM;out vec4 o;uniform float uOnRock;uniform vec4 uGlow;uniform vec4 uRow[${ROW}]; // uOnRock: 1 where one stands on the open rock, 0 in the rooms and courts
 // MAPPED: a room lit point by point. SHEETS: its carving is laid on by the stone's own points
 #if MAPPED
@@ -128,6 +135,12 @@ uniform sampler2DArray uCut;
 #endif
 uniform sampler2DArray uPanel;
 ${LIGHT}
+#if ASKED
+#undef DAYS
+#undef GOLDS
+#undef RAINS
+${['DAYS', 'GOLDS', 'RAINS'].map((n, k) => `#define ${n}(w) (${Array.from({ length: FALLS }, (_, i) => 2 * (k * FALLS + i)).map((i) => `fallsIn(w,uFalls[${i}],uFalls[${i + 1}])`).join('||')})`).join('\n')}
+#endif
 #if PHOTO
 uniform sampler2D uRtE;uniform sampler2D uRtR;uniform sampler2D uRtS;
 #endif
@@ -196,7 +209,7 @@ if(st<1.){float big=broad(vW.xz*.013+.13,.013),sand=smoothstep(.46,.66,broad(vW.
 return mix(inner,mix(top,bed,st)*d,r);}
 /** White marble's veins, long, grey and mostly one way, coming and going: the line, and the shade it lies in. gap: metres between two, wide: how thick one is. */
 vec2 veins(vec2 u,float gap,float wide,float k,float fw){float l=log2(float(textureSize(uRock,0).x))-6.,n=textureLod(uRock,vec3(u*vec2(.21,.33)+vec2(k,.3),6.),l).a-.64,m=textureLod(uRock,vec3(u*vec2(.9,1.1)+vec2(k,0.),6.),l-1.).a-.64;
-float s=(u.y+.23*sin(u.x*1.13+k*9.+1.7*sin(u.y*.61+k))+.09*sin(u.x*3.1+2.2*sin(u.y*1.9+k*5.))+.16*n+.035*m)/gap,i=floor(s),one=fract(sin(i*12.9898+k*4.1)*437.585),d=abs(s-i-.22-.56*one)*gap;
+float s=(u.y+.23*sin(u.x*1.13+k*9.+1.7*sin(u.y*.61+k))+.09*sin(u.x*3.1+2.2*sin(u.y*1.9+k*5.))+.16*n+.035*m)/gap,i=floor(s),one=fract(sin(i*12.9898+k*4.1)*437.585),d=abs(s-i-.22-.56*one)*gap;if(d>max(.0501,wide*1.66*max(.2,1.+2.2*m)+fw*1.11))return vec2(0.); // no vein is near, however thick it were
 float on=smoothstep(.52,.80,textureLod(uRock,vec3(u.x*.071+one*3.7,i*.37+k,6.),l+1.).a+.10*sin(u.x*2.3+one*40.)),w=wide*(.35+1.3*on)*max(.2,1.+2.2*m);return on*vec2((1.-smoothstep(w*.35,w+fw*1.1,d))*w/(w+fw*.35),1.-smoothstep(0.,.05,d));}
 vec3 veined(vec3 A,vec2 u,float k,float fw){vec2 a=veins(mat2(.814,.581,-.581,.814)*u,.62,.0045,k,fw),b=veins(mat2(.390,.921,-.921,.390)*u,.41,.0017,k+.44,fw);A*=(1.-.40*a.x*vec3(1.,.97,.92))*(1.-.10*a.y)*(1.-.30*b.x)*(1.-.05*b.y);
 float near=smoothstep(.0030,.0012,fw);if(near>0.){vec2 c=veins(mat2(.616,.788,-.788,.616)*u*3.1,.29,.0021,k+.71,fw*3.1);A*=(1.-.26*near*c.x*vec3(1.,.98,.94))*(1.-.04*near*c.y);} // within reach, others as fine as a hair
@@ -250,7 +263,7 @@ vec4 K=LOOK[M];vec3 T=pT.rgb*pT.rgb;T=mix(vec3(dot(T,vec3(.3,.55,.15))),T,.62);v
 gT=normalize(vTan-gN*dot(vTan,gN)+vec3(1e-6));gB=cross(gN,gT);
 #endif
 Rock R;vec3 A;float relief=K.z,gloss=0.;
-vec2 wall=vec2(vW.x+vW.z,vW.y);float up=N.y;float m1=broad(vW.xz*.019+wall.yx*.011,.019),m2=broad(vec2(wall.x*.0061,wall.y*.013)+.31,.0061);
+vec2 wall=vec2(vW.x+vW.z,vW.y);float up=N.y;float m1=broad(vW.xz*.019+wall.yx*.011,.019),m2=M==3||M==4||M==5||M==8||M==9?0.:broad(vec2(wall.x*.0061,wall.y*.013)+.31,.0061); // m2: marble, paving, black stone, inlay and gold have no use for it
 // Each pixel is one stone, with at most one other laid over it. Both are named first and looked up once here: written out in
 // every branch instead, the lookup is compiled a dozen times over, and Windows keeps the visitor waiting for each copy.
 bool land=!sheets&&(IS(11)||IS(10)),on;float afar=land?smoothstep(50.,180.,dist):0.;vec3 bedW=vW;if(land)bedW.y+=smoothstep(150.,420.,length(vW.xz))*(26.*(broad(vW.xz*.0011)-.5)+9.*(broad(vW.zx*.0043+.3)-.5)); // far off the beds dip and swell
@@ -367,7 +380,7 @@ bool worked=AT(1024)&&vW.y<${f(TOWER.y1)}&&length(vW.xz-vec2(${TOWER.c.map(f).jo
 float trodden=0.;
 // the middle of the market street, rubbed smooth by those who walk it
 if(IS(4)&&gN.y>.7){vec2 q=vW.xz-vec2(${MARKET.c.map(f).join()});float out_=dot(q,vec2(${MARKET.out.map(f).join()})),off=abs(dot(q,vec2(${MARKET.side.map(f).join()}))),way=AT(32)&&off<2.16&&out_>=${f(SIDE.x0 - 1)}&&out_<=${f(SIDE.x1)}?smoothstep(1.9,1.1,off+.5*broad(vW.xz*.7,.7)-.25):0.;rough=mix(rough,rough*.5+.03,way);trodden=way;R.nd*=1.-.5*way;}
-if(IS(4)&&gN.y>.7&&inNave(vW)){float way=smoothstep(2.6,1.,abs(vW.z-(${f(NAVE.zc)}))+.6*broad(vW.xz*.7,.7)-.3);rough=mix(min(1.,rough*1.2+.08),rough*.6+.04,way);trodden=max(trodden,way);R.nd*=1.-.4*way;} // feet have polished the middle of the Nave
+if(IS(4)&&gN.y>.7&&inNave(vW)){float mid=abs(vW.z-(${f(NAVE.zc)})),way=mid>2.91?0.:smoothstep(2.6,1.,mid+.6*broad(vW.xz*.7,.7)-.3);rough=mix(min(1.,rough*1.2+.08),rough*.6+.04,way);trodden=max(trodden,way);R.nd*=1.-.4*way;} // feet have polished the middle of the Nave
 if(AT(64)&&IS(1)&&gN.y>.9&&vW.y>-.03&&vW.y<.01){vec2 q=vW.xz-vec2(${QUARRY.c.map(f).join()});float out_=dot(q,vec2(${QUARRY.out.map(f).join()})),off=abs(dot(q,vec2(${QUARRY.side.map(f).join()})));if(out_>${f(SIDE.x0 - 0.7)}&&out_<91.&&off<10.5){float b=broad(vW.xz*.31,.31),near=9.;${STATIONS.filter((s) => s.zone === 'workshop' && s.kind === 'making').map((s) => `near=min(near,distance(vW.xz,vec2(${f(s.x)},${f(s.z)})));`).join('')}float walk=smoothstep(3.,1.1,off+1.2*b-.6)*smoothstep(1.7,2.8,near),dusty=clamp((1.-walk)*.35+.75*smoothstep(4.4,1.7,near+1.6*b-.8),0.,1.)*(.45+1.1*broad(vW.xz*.9,.9));A=mix(A*mix(1.,.74,walk),vec3(.40,.345,.27)*(.7+.6*R.h),clamp(.7*dusty,0.,.8));}} // the Workshop's floor: dark where people walk, pale with the dust of the stone round every place of work and thinner towards the walls
 if(AT(128)&&IS(1)&&gN.y>.72&&vW.y>${f(RIM.y + 0.35)}&&vW.y<${f(RIM.y + 1.2)})rough=mix(rough,min(rough,.44),smoothstep(.72,.95,gN.y)*smoothstep(.30,.62,broad(vW.xz*.8,.8))); // the terrace's coping, where every hand lies: rubbed to a dull shine, here more, there less
 if(inlaid)rough=mix(mix(.34,.55,m1)*(.7+.6*R.r),mix(.13+.08*R.h,.26,leaf),gem); // the stones take a higher polish than the marble
@@ -395,7 +408,7 @@ float dry=IS(4)&&gN.y>.7?(1.-trodden)*(1.-smoothstep(.0,.25,wet)):0.;if(dry>0.){
 float mao=mix(1.,R.ao,relief>.3?1.:0.),cav=mix(.35+.65*mao,1.,.35);
 float leanA=1.,leanL=1.;if(mapped){vec3 q=vec3(dot(N,gT),dot(N,gB),dot(N,gN));leanA=clamp(.45+.55*q.z+dot(q.xy,lean.xy),.22,2.);leanL=clamp(.2+.8*q.z+dot(q.xy,lean.zw),.15,2.2);}
 vec3 hemi=mix(vec3(.80,.84,.92),vec3(1.06,1.03,1.),N.y*.5+.5);float tilt=mapped?1.:1.+.45*dot(N-gN,vec3(0.,1.,0.));
-vec3 lampF=mix(vec3(dot(uLampCol,vec3(.3,.55,.15))),uLampCol,.46)*(.96+.04*sin(uTime*7.3+vW.x*.7+sin(uTime*3.1+vW.z)));
+vec3 lampF=vec3(0.);if(pL.w>0.)lampF=mix(vec3(dot(uLampCol,vec3(.3,.55,.15))),uLampCol,.46)*(.96+.04*sin(uTime*7.3+vW.x*.7+sin(uTime*3.1+vW.z)));
 vec3 skyC=uSky;if(uW.y>.01&&inNave(vW))skyC=mix(uSky,vec3(1.45,.93,.50)*dot(uSky,vec3(.3,.55,.15)),.85*uW.y); // the Nave's one window looks west: of an evening what comes in is the glow round the setting sun, not the blue overhead
 vec3 E=IS(11)?uSky*open*hemi:open*skyC*hemi*tilt+T*(bsky*skyC+L.y*.5*uSunCol+L.z*.5*uGoldCol)+mix(vec3(1.),T,.35)*0.;
 float rimK=IS(10)?smoothstep(112.,148.,max(abs(vW.x),max(vW.z-10.,-vW.z-75.))):0.;E=mix(E,uSky*open*hemi,rimK); // near ground hands over to the far survey

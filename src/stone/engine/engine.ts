@@ -33,7 +33,7 @@ import { thinned, unpackSteps, type Steps } from './steps'
 import { Pixels } from './pixels'
 import { Charted, NOWHERE } from './charted'
 import { kinds, places, worded } from './parts'
-import { raysIn, shone } from './rays'
+import { falls, raysIn, shone } from './rays'
 import { borrowed, extra } from './behind'
 import { Carved, type Lit } from './carved'
 import { face, MOON, moon } from './moon'
@@ -424,7 +424,7 @@ export class Engine {
   private async brighten(l: Carved) {
     await this.raise(l.id as P.ZoneId); if (this.late.has(l.id as P.ZoneId)) throw new Error('its stone is not here')
     const u = this.stoneU.get(l.id)!, own = (s: string) => s.replace('#define MAPPED 0', '#define MAPPED 1').replace('#define SHEETS 0', `#define SHEETS ${l.sheeted ? 1 : 0}`), walls = this.chunks.filter((c) => c.zone === l.id), plain = this.chunks.find((c) => c.zone !== l.id && roomOf(c.zone) === l.id)
-    const m = this.man.chunks[l.id], reach = places([m.lo, m.hi]), rays = raysIn(l.id, stoneName(this.man)), mat = (u: U, g: THREE.BufferGeometry) => { const cut = shone(worded(own(S.STONE_FS), { ...kinds(g), places: reach }), rays), says = this.drenched.told(cut), m = raw(own(S.STONE_VS), says, u); if (says !== cut) m.userData.own = raw('', cut, {}).fragmentShader; return m } // only what this stone can ask for, where the chip is quick with new programs
+    const m = this.man.chunks[l.id], reach = places([m.lo, m.hi]), rays = raysIn(l.id, stoneName(this.man)), mat = (u: U, g: THREE.BufferGeometry) => { u.uPlaces = { value: reach }; u.uFalls = { value: falls(rays) } /* for the program that serves every room */; const cut = shone(worded(own(S.STONE_FS), { ...kinds(g), places: reach }), rays), says = this.drenched.told(cut), m = raw(own(S.STONE_VS), says, u); if (says !== cut) m.userData.own = raw('', cut, {}).fragmentShader; return m } // only what this stone can ask for, where the chip is quick with new programs
     const wet: U = { uRained: { value: NOWHERE } }, more = { ...wet, ...(await l.load(this.gl, this.loader, (f) => this.rooms.take(f), { ...u, ...wet }, mat, this.step)) }; if (this.dead) return
     if (!rays || rays.rain.length) { l.rain = new Charted('uRained', wet.uRained, ...l.chart, [...walls.map((c) => ({ corners: c.source, pieces: (c.depth?.children ?? []).map((x) => (x as THREE.Mesh).geometry), u: { ...u, ...more } })), ...l.stones]); void this.charts(l.rain, l.id) }
     // the first pass lies a hair behind the picture's own: two programs may work out one place with another last digit (Apple's chips did, on the Nave's great floor stones), and stone that is
