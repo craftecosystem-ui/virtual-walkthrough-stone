@@ -52,7 +52,7 @@ export function Photo() {
     <dialog ref={ref} key="work" data-ui className="st-photo" aria-labelledby="st-photo-title" onCancel={(e) => { e.preventDefault(); stopPhoto() }}>
       <div role="status"><h2 id="st-photo-title">{t(stage === 'preparing' ? 'photo.preparing' : stage === 'stopping' ? 'photo.stopping' : 'photo.tracing')}</h2>
         <p>{t(stage === 'preparing' ? 'photo.preparing.text' : stage === 'stopping' ? 'photo.stopping.text' : 'photo.tracing.text')}</p></div>
-      <progress aria-label={t('bar.photo')} max={100} {...(stage === 'tracing' ? { value: percent } : {})} />
+      <progress aria-label={t('bar.photo')} max={100} {...(stage !== 'stopping' && k > 0 ? { value: percent } : {})} />
       <button type="button" autoFocus className="st-btn" disabled={stage === 'stopping'} onClick={stopPhoto}>{t('photo.cancel')}</button>
     </dialog>
   )

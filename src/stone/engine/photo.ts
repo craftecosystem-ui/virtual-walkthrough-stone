@@ -7,7 +7,7 @@
 import * as THREE from 'three'
 import { HEAD, IN_NAVE, LIGHT } from './shaders'
 import { BVHShaderGLSL } from 'three-mesh-bvh'
-import { SHEETS, type Grown, type Sheet } from './tree'
+import { SHEETS, type Grown, type Sheet, type Way } from './tree'
 
 const RT_GLSL = /* glsl */ `
 precision highp isampler2D;precision highp usampler2D;
@@ -36,14 +36,14 @@ export interface Traceable { geometry: THREE.BufferGeometry; matrix: THREE.Matri
 
 type Walls = { pos: Float32Array; idx: Uint32Array; rad: Float32Array }
 /** Done by a helper, so that the page stays alive. The walls are handed over, not copied: they are hundreds of megabytes. Null if there is no helper; then the page has to gather them again. */
-async function grown(walls: Walls, signal?: AbortSignal): Promise<Grown | null> {
+async function grown(walls: Walls, way: Way, said: (k: number) => void, signal?: AbortSignal): Promise<Grown | null> {
   let w: Worker | null = null
   try {
     const helper = (w = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module', name: 'tree' }))
     return await new Promise<Grown | null>((ok, no) => {
       signal?.addEventListener('abort', () => no(new Error('cancelled')), { once: true }); if (signal?.aborted) return no(new Error('cancelled'))
-      helper.onmessage = ({ data }: MessageEvent<{ tree?: Grown; lost?: string }>) => { if (!data.tree) console.warn('[stone] the tree is grown here:', data.lost); ok(data.tree ?? null) }; helper.onerror = (e) => { console.warn('[stone] no helper for the tree:', e.message); ok(null) }
-      helper.postMessage(walls, [walls.pos.buffer, walls.idx.buffer, walls.rad.buffer])
+      helper.onmessage = ({ data }: MessageEvent<{ tree?: Grown; lost?: string; k?: number }>) => { if (data.k !== undefined) return said(data.k); if (!data.tree) console.warn('[stone] the tree is grown here:', data.lost); ok(data.tree ?? null) }; helper.onerror = (e) => { console.warn('[stone] no helper for the tree:', e.message); ok(null) }
+      helper.postMessage({ ...walls, way }, [walls.pos.buffer, walls.idx.buffer, walls.rad.buffer])
     })
   } catch (e) { if (signal?.aborted) throw e; return null } finally { w?.terminate() }
 }
@@ -61,9 +61,9 @@ async function gather(parts: Traceable[], signal?: AbortSignal): Promise<Walls> 
   return { pos, idx, rad }
 }
 /** Everything rays can hit, in one tree. `lap` hears how long each step took. */
-export async function buildTree(parts: Traceable[], albedo: number[][], signal?: AbortSignal, lap: (what: string, ms?: number) => void = () => {}) {
+export async function buildTree(parts: Traceable[], albedo: number[][], signal?: AbortSignal, lap: (what: string, ms?: number) => void = () => {}, way: Way = 'middle', said: (k: number) => void = () => {}) {
   const walls = await gather(parts, signal), triangles = walls.idx.length / 3; lap('gather')
-  let g = await grown(walls, signal); if (g) lap('tree'); else { const w = walls.pos.length ? walls : await gather(parts, signal); g = (await import('./tree')).grow(w.pos, w.idx, w.rad); lap('tree, here') }
+  let g = await grown(walls, way, said, signal); if (g) lap('tree'); else { const w = walls.pos.length ? walls : await gather(parts, signal); g = (await import('./tree')).grow(w.pos, w.idx, w.rad, way); lap('tree, here') }
   lap('of it growing', g.grow); lap('of it packing', g.pack); const bytes = SHEETS.reduce((n, k) => n + g[k].data.byteLength, 0)
   const texture = (s: Sheet) => { const x = new THREE.DataTexture(s.data as never, s.w, s.h, s.format as THREE.PixelFormat, s.type as THREE.TextureDataType); x.internalFormat = s.inside as THREE.PixelFormatGPU | null; x.minFilter = x.magFilter = THREE.NearestFilter; x.generateMipmaps = false; x.source.dataReady = false; /* the numbers follow in slices, see toCard */ x.needsUpdate = true; return x }
   const all = SHEETS.map((k) => texture(g[k])), [index, position, bvhBounds, bvhContents, uRad] = all
