@@ -37,7 +37,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: pip install --quiet numpy scipy pillow
@@ -60,11 +60,11 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: pip install --quiet numpy scipy pillow
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: sheets, path: scripts/out/relief }
       - run: npx tsx scripts/world/collide.mjs --unbaked && mkdir -p out && cp public/world/touch.bin out/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -80,14 +80,14 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - if: contains(github.ref_name, 'again')
         env: { GH_TOKEN: '${{ github.token }}' }
         run: if [ -s .github/light-bare ]; then gh run download "$(cat .github/light-bare)" -n bare -D bare; else gh run download "$(cat .github/light-run)" -n world-7 -D bare; fi
       - if: ${{ !contains(github.ref_name, 'again') }}
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: sheets, path: scripts/out/relief }
       - if: ${{ !contains(github.ref_name, 'again') }}
         run: npx tsx scripts/world/bake.mjs --rays 1 --bare && mkdir bare && node -e "const fs=require('fs'),w='public/world/',m=JSON.parse(fs.readFileSync(w+'manifest.json'));for(const f of new Set(['manifest.json',...Object.values(m.chunks).map(c=>c.file)]))fs.copyFileSync(w+f,'bare/'+f)"
@@ -103,11 +103,11 @@ jobs:
     strategy: { matrix: { slice: ["1/24", "2/24", "3/24", "4/24", "5/24", "6/24", "7/24", "8/24", "9/24", "10/24", "11/24", "12/24", "13/24", "14/24", "15/24", "16/24", "17/24", "18/24", "19/24", "20/24", "21/24", "22/24", "23/24", "24/24"] } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: pip install --quiet numpy scipy pillow
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: sheets, path: scripts/out/relief }
       - run: npx tsx scripts/world/bake.mjs --slice ${{ matrix.slice }} && echo "SLICE=$(echo '${{ matrix.slice }}' | cut -d/ -f1)" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -120,13 +120,13 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: pip install --quiet numpy scipy pillow
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: sheets, path: scripts/out/relief }
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { pattern: 'looks-*', path: looks }
       - run: npx tsx scripts/world/bake.mjs --join looks
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -139,7 +139,7 @@ jobs:
     timeout-minutes: 70
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: pip install --quiet numpy scipy pillow
@@ -157,7 +157,7 @@ jobs:
     env: { NODE_OPTIONS: '--max-old-space-size=11000' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: node scripts/pieces/steps.mjs
@@ -174,11 +174,11 @@ jobs:
     outputs: { points: '${{ steps.sets.outputs.points }}', joins: '${{ steps.sets.outputs.joins }}', plan: '${{ steps.sets.outputs.plan }}' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: pip install --quiet numpy scipy pillow
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: sheets, path: scripts/out/relief }
       - id: sets
         run: |
@@ -195,12 +195,12 @@ jobs:
     outputs: { points: '${{ steps.sets.outputs.points }}', joins: '${{ steps.sets.outputs.joins }}', kept: '${{ steps.sets.outputs.kept }}' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - if: contains(github.ref_name, 'since')
         run: npm ci
       - if: contains(github.ref_name, 'since')
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: corners, path: corners }
       - if: contains(github.ref_name, 'since')
         env: { GH_TOKEN: '${{ github.token }}' }
@@ -226,7 +226,7 @@ jobs:
     env: { NODE_OPTIONS: '--max-old-space-size=11000' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       # the packer of textures for the graphics chip, kept outside the repository
@@ -236,14 +236,14 @@ jobs:
           sudo dpkg -i /tmp/ktx.deb && ktx --version
       - run: pip install --quiet numpy scipy pillow
       - if: needs.corners.result == 'success'
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: corners, path: corners }
       - if: contains(github.ref_name, 'patch')
         env: { GH_TOKEN: '${{ github.token }}' }
         run: gh run download "$(cat .github/light-gather)" -n corners -D corners
       - if: needs.corners.result == 'success' || contains(github.ref_name, 'patch')
         run: rm -f $(node -p "Object.values(require('./public/world/manifest.json').chunks).map((c) => 'public/world/' + c.file).join(' ')") && cp -R corners/. public/world/
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: sheets, path: scripts/out/relief }
       # "draft": few rays; "sizes": none, only how the rooms are laid out and what they weigh
       - run: npx tsx scripts/world/light.mjs ${{ matrix.of.room }} --texel 7 ${{ matrix.of.slice && format('--slice {0}', matrix.of.slice) || '' }} ${{ contains(github.ref_name, 'sizes') && '--rays 0' || contains(github.ref_name, 'draft') && '--rays 48' || '' }}
@@ -270,7 +270,7 @@ jobs:
     env: { NODE_OPTIONS: '--max-old-space-size=11000' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       # the packer of textures for the graphics chip, kept outside the repository
@@ -280,16 +280,16 @@ jobs:
           sudo dpkg -i /tmp/ktx.deb && ktx --version
       - run: pip install --quiet numpy scipy pillow
       - if: needs.corners.result == 'success'
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: corners, path: corners }
       - if: contains(github.ref_name, 'patch')
         env: { GH_TOKEN: '${{ github.token }}' }
         run: gh run download "$(cat .github/light-gather)" -n corners -D corners
       - if: needs.corners.result == 'success' || contains(github.ref_name, 'patch')
         run: rm -f $(node -p "Object.values(require('./public/world/manifest.json').chunks).map((c) => 'public/world/' + c.file).join(' ')") && cp -R corners/. public/world/
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { pattern: 'slice-${{ matrix.room }}-*', path: slices }
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: sheets, path: scripts/out/relief }
       - run: npx tsx scripts/world/light.mjs ${{ matrix.room }} --texel 7 --join slices ${{ contains(github.ref_name, 'sizes') && '--rays 0' || contains(github.ref_name, 'draft') && '--rays 48' || '' }}
       - run: |
@@ -306,15 +306,15 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: pip install --quiet numpy scipy pillow # walls, touch and sight are worked out from the rooms' own stone
       - if: ${{ !contains(github.ref_name, 'gather') }}
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { path: parts, pattern: '{corners,part-*,walls}' }
       - if: contains(github.ref_name, 'since')
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: kept, path: kept }
       - if: contains(github.ref_name, 'since')
         run: rm kept/none; for d in kept/*; do [ -d "$d" ] && rm -rf "parts/$(basename "$d")" && mv "$d" parts/ || true; done
@@ -333,7 +333,7 @@ jobs:
         run: if [ -s .github/light-table ]; then gh run download "$(cat .github/light-table)" -n sight -D sight; fi
       - if: ${{ !contains(github.ref_name, 'gather') }}
         continue-on-error: true
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: sight, path: sight }
       - run: |
           if [ -f sight/sight.bin ]; then npx tsx scripts/look/sees.mjs --beside sight/sight.bin public/world; else echo "::warning::the table of what is seen was not ready yet"; fi
@@ -351,10 +351,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: world-7, path: public/world }
       - run: npx tsx scripts/world/budget.mjs
 
@@ -365,7 +365,7 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: |
@@ -392,7 +392,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       # the museum as it was, on the same machine, with today's measuring scripts
@@ -421,7 +421,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: |
@@ -446,7 +446,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - env: { GH_TOKEN: '${{ github.token }}' }
@@ -472,7 +472,7 @@ jobs:
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - env: { GH_TOKEN: '${{ github.token }}' }
@@ -493,7 +493,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - env: { GH_TOKEN: '${{ github.token }}' }
@@ -517,7 +517,7 @@ jobs:
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       # every room in the light of its corners as committed, to lay beside the new one
@@ -541,7 +541,7 @@ jobs:
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npx tsx scripts/look/glint.mjs out ${{ matrix.tier }}
@@ -558,7 +558,7 @@ jobs:
     env: { NEXT_TELEMETRY_DISABLED: 1, CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: pip3 install --quiet --break-system-packages numpy scipy pillow
@@ -587,7 +587,7 @@ jobs:
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
@@ -613,7 +613,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
@@ -661,7 +661,7 @@ jobs:
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome, LOAD_MS: '900000' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci && mkdir -p out
       - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
@@ -688,7 +688,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci && mkdir -p out
       - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
@@ -720,7 +720,7 @@ jobs:
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
@@ -742,10 +742,10 @@ jobs:
     env: { LOAD_MS: '1500000', SOFT: "${{ matrix.on == 'ubuntu-latest' && '1' || '' }}", ONLY: "${{ contains(github.ref_name, 'water') && 'water' || '' }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: bare, path: public/world }
       - run: echo "PART=$(echo '${{ matrix.share }}' | cut -d/ -f1)" >> "$GITHUB_ENV"
       - if: matrix.on == 'macos-15'
@@ -764,10 +764,10 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { pattern: 'sees-*', path: looks }
       # "water": only the pools were looked from anew; the floors' looks are those of the run in .github/light-bare, as soon as all ten are there
       - if: contains(github.ref_name, 'water')
@@ -777,7 +777,7 @@ jobs:
           gh run download "$run" --pattern 'sees-macos*' -D looks/floors
           # "join": and the pools' looks of the run in .github/light-table; without one, whatever is seen round a pool counts as mirrored in it
           if ${{ contains(github.ref_name, 'join') }}; then if [ -s .github/light-table ]; then gh run download "$(cat .github/light-table)" --pattern 'sees-macos*' -D looks/water; else echo "WATER=wide" >> "$GITHUB_ENV"; fi; fi
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: bare, path: public/world }
       - run: npx tsx scripts/look/sees.mjs --table looks public/world && mkdir sight && cp public/world/sight.bin public/world/manifest.json sight/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -797,12 +797,12 @@ jobs:
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome, LOAD_MS: '1500000' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: bare, path: public/world }
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: sight, path: public/world }
       - run: npx tsx scripts/look/unseen.mjs out ${{ matrix.tier }} 400
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -818,7 +818,7 @@ jobs:
     env: { GH_TOKEN: '${{ github.token }}' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci && mkdir -p out
       - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/
@@ -835,7 +835,7 @@ jobs:
     env: { GH_TOKEN: '${{ github.token }}', NODE_OPTIONS: '--max-old-space-size=11000' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci && mkdir -p out
       - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && gh run download "$(cat .github/light-voids)" -n voids -D ../voids
@@ -853,7 +853,7 @@ jobs:
     env: { GH_TOKEN: '${{ github.token }}' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci && mkdir -p out
       - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && cp -R ../baked/. public/world/ && gh run download "$GITHUB_RUN_ID" -n spots -D ../spots
@@ -870,7 +870,7 @@ jobs:
     env: { GH_TOKEN: '${{ github.token }}', ROOMS: 'dawn,frieze', SOFT: '1', LOAD_MS: '1500000' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci && mkdir -p out
       - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && cp -R ../baked/. public/world/
@@ -889,7 +889,7 @@ jobs:
     env: { GH_TOKEN: '${{ github.token }}', SOFT: "${{ matrix.on == 'ubuntu-latest' && '1' || '' }}", LOAD_MS: '1500000' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci && mkdir -p out
       - if: matrix.on == 'macos-15'
@@ -913,7 +913,7 @@ jobs:
     env: { GH_TOKEN: '${{ github.token }}', SOFT: "${{ matrix.on == 'ubuntu-latest' && '1' || '' }}", LOAD_MS: '1500000' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci && mkdir -p out
       - if: matrix.on == 'macos-15'
@@ -936,7 +936,7 @@ jobs:
     env: { GH_TOKEN: '${{ github.token }}', NODE_OPTIONS: '--max-old-space-size=11000' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci && mkdir -p out
       - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && gh run download "$(cat .github/light-gather)" -n corners -D ../rough
@@ -953,7 +953,7 @@ jobs:
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome, LOAD_MS: '1500000', GH_TOKEN: '${{ github.token }}' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked && rm -f public/world/hall* && cp -R ../baked/. public/world/
@@ -968,7 +968,7 @@ jobs:
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome, LOAD_MS: '1500000', GH_TOKEN: '${{ github.token }}' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: gh run download "$(cat .github/light-table)" -n bare -D public/world && gh run download "$(cat .github/light-table)" -n sight -D public/world
@@ -988,7 +988,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci && mkdir -p out
       - if: matrix.tree == 'now'
@@ -1014,7 +1014,7 @@ jobs:
     env: { LOAD_MS: '900000', SOFT: "${{ matrix.on == 'ubuntu-latest' && '1' || '' }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci && mkdir -p out
       - if: matrix.on == 'macos-15'
@@ -1037,7 +1037,7 @@ jobs:
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome, LOAD_MS: '900000' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci && mkdir -p out
       - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
@@ -1058,7 +1058,7 @@ jobs:
     strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24] } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - env: { GH_TOKEN: '${{ github.token }}', BAKED: "${{ needs.bake.result == 'success' && github.run_id || '' }}" }
@@ -1076,11 +1076,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - if: needs.bake.result == 'success'
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: world-7, path: public/world }
       - run: npx tsx scripts/world/roam.mjs 130 --seed 60000
       - if: ${{ !cancelled() }}
