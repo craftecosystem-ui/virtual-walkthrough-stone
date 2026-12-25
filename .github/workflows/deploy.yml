@@ -38,6 +38,7 @@ jobs:
       - if: matrix.run == 'test' # the sheets of carving that the stone is raised by are drawn when they are first needed
         run: pip install --quiet --break-system-packages numpy scipy pillow
       - run: npm run ${{ matrix.run }}
+        env: { NODE_OPTIONS: "${{ matrix.run == 'test' && '--max-old-space-size=11000' || '' }}" } # stone-twins holds every shape at once, more than the usual 4 GB
 
   test-postgres:
     name: test on Postgres
