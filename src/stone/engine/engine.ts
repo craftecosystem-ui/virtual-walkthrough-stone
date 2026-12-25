@@ -38,7 +38,7 @@ import { Carved, type Lit } from './carved'
 import { face, MOON, moon } from './moon'
 import { ROW } from '../world/wayin'
 import { noFlame, Alight, bowlAt, otherAt, DIM, DUSK, FACING, type Lit as Needy, placed as onFloor } from './alight'
-import { Average, buildTree, PIECE_FACTS, Rays, rayWords, STONE_FACTS, toCard, type Traceable } from './photo'
+import { Average, buildTree, PIECE_FACTS, numbers, Rays, rayWords, STONE_FACTS, toCard, type Traceable } from './photo'
 import type { Way } from './tree'
 import { openCollider } from '../world/collide'
 import { Body } from '../world/body'
@@ -1549,13 +1549,13 @@ export class Engine {
       const alb = this.man.albedo, sun = this.u.uSunCol.value as THREE.Vector3, gold = this.u.uGoldCol.value as THREE.Vector3, sky = this.u.uSky.value as THREE.Vector3, parts: Traceable[] = []
       const walls = this.chunks.filter((c) => c.zone === 'terrain' || (c.zone !== 'land' && sees.includes(roomOf(c.zone)))); await Promise.all(walls.map((c) => this.cornered(c))); alive()
       for (const c of walls) {
-        const g = c.source, m = this.man.chunks[c.zone], S0 = g.getAttribute('_surface'), L = g.getAttribute('_light'), T = g.getAttribute('_tint')
-        parts.push({ geometry: g, matrix: new THREE.Matrix4().makeTranslation(m.lo[0], m.lo[1], m.lo[2]).scale(new V(m.ext, m.ext, m.ext)), radiance: (i, out) => { const mt = Math.round(S0.getX(i)), a = alb[mt] ?? alb[0], op = L.getX(i) ** 2, bs = (S0.getZ(i) / 255) ** 2, d = L.getY(i) ** 2 * 0.5, e = L.getZ(i) ** 2 * 0.5, t = [T.getX(i) ** 2, T.getY(i) ** 2, T.getZ(i) ** 2]; for (let k = 0; k < 3; k++) out[k] = a[k] * (op * sky.getComponent(k) + t[k] * (bs * sky.getComponent(k) + d * sun.getComponent(k) + e * gold.getComponent(k))); out[3] = mt } })
+        const g = c.source, m = this.man.chunks[c.zone], S0 = g.getAttribute('_surface'), L = g.getAttribute('_light'), T = g.getAttribute('_tint'), kind = numbers(S0, 0), back = numbers(S0, 2), open = numbers(L, 0), day = numbers(L, 1), low = numbers(L, 2), tint = [0, 1, 2].map((k) => numbers(T, k)), from = [...sky.toArray(), ...sun.toArray(), ...gold.toArray()]
+        parts.push({ geometry: g, matrix: new THREE.Matrix4().makeTranslation(m.lo[0], m.lo[1], m.lo[2]).scale(new V(m.ext, m.ext, m.ext)), radiance: (i, out) => { const mt = Math.round(kind(i)), a = alb[mt] ?? alb[0], op = open(i) ** 2, bs = (back(i) / 255) ** 2, d = day(i) ** 2 * 0.5, e = low(i) ** 2 * 0.5; for (let k = 0; k < 3; k++) out[k] = a[k] * (op * from[k] + tint[k](i) ** 2 * (bs * from[k] + d * from[k + 3] + e * from[k + 6])); out[3] = mt } })
       }
       for (const q of this.placed.values()) if (q.far && sees.includes(q.slot.zone) && Math.hypot(q.slot.x - cam.position.x, q.slot.z - cam.position.z) < 45) { const pr = q.uniforms.uProbe.value as THREE.Vector4[], e = pr.reduce((a, p) => a + p.x / 6, 0); q.far.updateMatrixWorld(true); q.far.traverse((n) => { const x = n as THREE.Mesh; if (x.isMesh) parts.push({ geometry: x.geometry, matrix: x.matrixWorld, radiance: (_, out) => { for (let k = 0; k < 3; k++) out[k] = 0.35 * (e * sky.getComponent(k)); out[3] = 13 } }) }) }
       let mark = performance.now(); this.piece.what = 'gathering the walls'; const lap = (n: string, ms?: number) => { if (ms === undefined) this.piece.what = `after ${n}`; this.laps[n] = Math.round(ms ?? performance.now() - mark); if (ms === undefined) mark = performance.now() }
       prepared(0.05); const key = JSON.stringify([this.parting, sun.toArray(), gold.toArray(), sky.toArray(), parts.map((p) => [p.geometry.uuid, p.matrix.elements])]); if (this.forest && this.forest.key !== key) this.fell()
-      if (this.forest) { tree = this.forest.tree; clearTimeout(this.forest.bin) } else { tree = await buildTree(parts, alb, o.signal, lap, this.parting, (k) => prepared(0.1 + 0.6 * k)); this.forest = { key, tree, bin: 0 } } alive(); prepared(0.7); const planted = !tree.textures.some((t) => (t.image as { data: unknown }).data); this.laps.megabytes = Math.round(tree.bytes / 1e6); this.laps.triangles = tree.triangles
+      if (this.forest) { tree = this.forest.tree; clearTimeout(this.forest.bin) } else { tree = await buildTree(parts, alb, o.signal, lap, this.parting, (k) => prepared(0.05 + 0.65 * k)); this.forest = { key, tree, bin: 0 } } alive(); prepared(0.7); const planted = !tree.textures.some((t) => (t.image as { data: unknown }).data); this.laps.megabytes = Math.round(tree.bytes / 1e6); this.laps.triangles = tree.triangles
       this.fit(1); const rt = this.post.scene, w = rt.width, h = rt.height, ctx = this.gl.getContext() as WebGL2RenderingContext, time = this.u.uTime.value as number
       avg = new Average(this.gl, w, h); rays = new Rays(w, h, { ...this.u, ...tree.uniforms }); const R = rays
       const lit = { uRtE: { value: R.out[0].texture }, uRtR: { value: R.out[1].texture }, uRtS: { value: R.out[2].texture } }, made = new Map<THREE.Material, [THREE.RawShaderMaterial, THREE.RawShaderMaterial]>()
@@ -1570,7 +1570,7 @@ export class Engine {
       const done = async () => { const from = performance.now(), f = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0); ctx.flush(); if (f) { for (;;) { const st = ctx.clientWaitSync(f, 0, 0); if (st !== ctx.TIMEOUT_EXPIRED) break; if (performance.now() - from < 5) await tick(); else await new Promise((k) => setTimeout(k, 1)) } ctx.deleteSync(f) } alive(); if (ctx.isContextLost()) throw new Error('The graphics card ran out of time') }
       lap('prepare'); this.show(zone, cam, this.film.aerial); const gone = new Promise<never>((_, no) => o.signal?.addEventListener('abort', () => no(new Error('cancelled')), { once: true })); gone.catch(() => {}); compiling = Promise.all([this.gl.compileAsync(this.scene, cam), this.gl.compileAsync(R.scene, R.cam)]); await Promise.race([compiling, gone]); alive(); this.darkroom.splice(0).forEach((m) => m.dispose()); lap('compile')
       R.material.uniforms.uEye.value.copy(cam.position); rt.samples = 0; rt.dispose()
-      this.piece.what = 'the tree to the card'; if (!planted) await toCard(this.gl, tree.textures, done); prepared(1); lap('tree to the card')
+      this.piece.what = 'the tree to the card'; if (!planted) await toCard(this.gl, tree.textures, done, (k) => prepared(0.7 + 0.3 * k)); prepared(1); lap('tree to the card')
       // A card that is kept busy too long by one piece of work gives up, and its graphics are gone. So what is drawn at full size is handed over in pieces, each waited for. How large follows what this card manages, for each
       // kind of work by itself: what is quick for one kind is far too much for another. The answer itself takes its time, however little was asked, so that is taken off, or a slow answer would make the pieces ever smaller
       // and their number ever larger. A card that does a whole round in no time is given whole rounds. A piece is only a window on the same picture, so the points come out the same.

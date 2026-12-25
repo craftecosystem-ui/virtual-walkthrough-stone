@@ -34,6 +34,14 @@ o=vec4(min(c,vec3(24.)),1.);}
 
 export interface Traceable { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; /** light leaving each vertex, and its stone */ radiance: (i: number, out: number[]) => void }
 
+/** One number of every corner, read straight from the list it lies in, as getX and its like give it: the walls have millions. */
+export function numbers(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, k: number): (i: number) => number {
+  const i = a as THREE.InterleavedBufferAttribute, own = !i.isInterleavedBufferAttribute, l = (own ? a.array : i.data.array) as unknown as ArrayLike<number> & ArrayBufferView, step = own ? a.itemSize : i.data.stride, at = (own ? 0 : i.offset) + k
+  if (!a.normalized || l instanceof Float32Array) return (n) => l[n * step + at]!
+  const most = l instanceof Int8Array ? 127 : l instanceof Uint8Array || l instanceof Uint8ClampedArray ? 255 : l instanceof Int16Array ? 32767 : l instanceof Uint16Array ? 65535 : 0
+  if (!most) { const get = [a.getX, a.getY, a.getZ, a.getW][k]!; return (n) => get.call(a, n) }
+  return most === 127 || most === 32767 ? (n) => Math.max(l[n * step + at]! / most, -1) : (n) => l[n * step + at]! / most
+}
 type Walls = { pos: Float32Array; idx: Uint32Array; rad: Float32Array }
 /** Done by a helper, so that the page stays alive. The walls are handed over, not copied: they are hundreds of megabytes. Null if there is no helper; then the page has to gather them again. */
 async function grown(walls: Walls, way: Way, said: (k: number) => void, signal?: AbortSignal): Promise<Grown | null> {
@@ -48,22 +56,22 @@ async function grown(walls: Walls, way: Way, said: (k: number) => void, signal?:
   } catch (e) { if (signal?.aborted) throw e; return null } finally { w?.terminate() }
 }
 /** Every wall in one list, a little at a time so that the page stays alive. */
-async function gather(parts: Traceable[], signal?: AbortSignal): Promise<Walls> {
+export async function gather(parts: Traceable[], signal?: AbortSignal, said: (k: number) => void = () => {}): Promise<Walls> {
   let nv = 0, ni = 0; for (const p of parts) { nv += p.geometry.getAttribute('position').count; ni += p.geometry.index?.count ?? p.geometry.getAttribute('position').count }
-  const pos = new Float32Array(nv * 3), rad = new Float32Array(nv * 4), idx = new Uint32Array(ni), v = new THREE.Vector3(), out = [0, 0, 0, 0]; let a = 0, b = 0, t = performance.now()
-  const rest = async () => { await new Promise((r) => setTimeout(r, 0)); if (signal?.aborted) throw new Error('cancelled'); t = performance.now() }
+  const pos = new Float32Array(nv * 3), rad = new Float32Array(nv * 4), idx = new Uint32Array(ni), out = [0, 0, 0, 0]; let a = 0, b = 0, t = performance.now()
+  const rest = async () => { await new Promise((r) => setTimeout(r, 0)); if (signal?.aborted) throw new Error('cancelled'); said((a + b) / (nv + ni)); t = performance.now() }
   for (const p of parts) {
-    const P = p.geometry.getAttribute('position'), I = p.geometry.index
-    for (let i = 0; i < P.count; i++) { if (!(i & 4095) && performance.now() - t > 30) await rest(); v.fromBufferAttribute(P, i).applyMatrix4(p.matrix); pos.set([v.x, v.y, v.z], (a + i) * 3); p.radiance(i, out); rad.set(out, (a + i) * 4) }
-    for (let i = 0, n = I ? I.count : P.count; i < n; i++) { if (!(i & 65535) && performance.now() - t > 30) await rest(); idx[b + i] = (I ? I.getX(i) : i) + a }
+    const P = p.geometry.getAttribute('position'), I = p.geometry.index, X = numbers(P, 0), Y = numbers(P, 1), Z = numbers(P, 2), e = p.matrix.elements, J = I ? numbers(I, 0) : null, of = p.radiance
+    for (let i = 0, n = P.count; i < n; i++) { if (!(i & 4095) && performance.now() - t > 30) await rest(); const x = X(i), y = Y(i), z = Z(i), k = (a + i) * 3, r = (a + i) * 4; for (let c = 0; c < 3; c++) pos[k + c] = e[c]! * x + e[c + 4]! * y + e[c + 8]! * z + e[c + 12]!; of(i, out); rad[r] = out[0]!; rad[r + 1] = out[1]!; rad[r + 2] = out[2]!; rad[r + 3] = out[3]! }
+    for (let i = 0, n = I ? I.count : P.count; i < n; i++) { if (!(i & 65535) && performance.now() - t > 30) await rest(); idx[b + i] = (J ? J(i) : i) + a }
     a += P.count; b += I?.count ?? P.count
   }
   return { pos, idx, rad }
 }
 /** Everything rays can hit, in one tree. `lap` hears how long each step took. */
 export async function buildTree(parts: Traceable[], albedo: number[][], signal?: AbortSignal, lap: (what: string, ms?: number) => void = () => {}, way: Way = 'middle', said: (k: number) => void = () => {}) {
-  const walls = await gather(parts, signal), triangles = walls.idx.length / 3; lap('gather')
-  let g = await grown(walls, way, said, signal); if (g) lap('tree'); else { const w = walls.pos.length ? walls : await gather(parts, signal); g = (await import('./tree')).grow(w.pos, w.idx, w.rad, way); lap('tree, here') }
+  const walls = await gather(parts, signal, (k) => said(0.35 * k)), triangles = walls.idx.length / 3; lap('gather')
+  let g = await grown(walls, way, (k) => said(0.35 + 0.65 * k), signal); if (g) lap('tree'); else { const w = walls.pos.length ? walls : await gather(parts, signal); g = (await import('./tree')).grow(w.pos, w.idx, w.rad, way); lap('tree, here') }
   lap('of it growing', g.grow); lap('of it packing', g.pack); const bytes = SHEETS.reduce((n, k) => n + g[k].data.byteLength, 0)
   const texture = (s: Sheet) => { const x = new THREE.DataTexture(s.data as never, s.w, s.h, s.format as THREE.PixelFormat, s.type as THREE.TextureDataType); x.internalFormat = s.inside as THREE.PixelFormatGPU | null; x.minFilter = x.magFilter = THREE.NearestFilter; x.generateMipmaps = false; x.source.dataReady = false; /* the numbers follow in slices, see toCard */ x.needsUpdate = true; return x }
   const all = SHEETS.map((k) => texture(g[k])), [index, position, bvhBounds, bvhContents, uRad] = all
@@ -71,7 +79,8 @@ export async function buildTree(parts: Traceable[], albedo: number[][], signal?:
 }
 
 /** Hands the tree to the graphics card a slice at a time, waiting for each, and then lets the page's own copy go: in one piece it would hold up the page and the card, and its hundreds of megabytes would be there twice. */
-export async function toCard(gl: THREE.WebGLRenderer, textures: THREE.DataTexture[], done: () => Promise<void>, SLICE = 8e6) {
+export async function toCard(gl: THREE.WebGLRenderer, textures: THREE.DataTexture[], done: () => Promise<void>, said: (k: number) => void = () => {}, SLICE = 8e6) {
+  let sent = 0; const all = textures.reduce((n, t) => n + ((t.image as { data: ArrayBufferView | null }).data?.byteLength ?? 0), 0)
   // three.js remembers these settings, so they are changed through it and not behind its back
   const c = gl.getContext() as WebGL2RenderingContext, keep = gl.state as unknown as { pixelStorei(name: number, value: number | boolean): void }, plain = [[c.UNPACK_FLIP_Y_WEBGL, false], [c.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false], [c.UNPACK_ALIGNMENT, 4], [c.UNPACK_ROW_LENGTH, 0], [c.UNPACK_SKIP_ROWS, 0], [c.UNPACK_SKIP_PIXELS, 0]] as const
   for (const t of textures) {
@@ -80,7 +89,7 @@ export async function toCard(gl: THREE.WebGLRenderer, textures: THREE.DataTextur
     for (let y = 0; y < height; y += rows) {
       const k = Math.min(rows, height - y); gl.state.activeTexture(c.TEXTURE0); gl.state.bindTexture(c.TEXTURE_2D, (gl.properties.get(t) as { __webglTexture: WebGLTexture }).__webglTexture)
       for (const [k, v] of plain) keep.pixelStorei(k, v)
-      c.texSubImage2D(c.TEXTURE_2D, 0, 0, y, width, k, format, type, data, y * width * n); await done()
+      c.texSubImage2D(c.TEXTURE_2D, 0, 0, y, width, k, format, type, data, y * width * n); await done(); said((sent += k * width * n * 4) / all)
     }
     t.image = { data: null, width, height } as never
   }
