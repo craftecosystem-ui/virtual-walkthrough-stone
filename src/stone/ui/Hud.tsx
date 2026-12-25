@@ -124,7 +124,7 @@ export function Prompt() {
 /** A strip that says how to move, once; then only what a moment calls for, in the water. */
 export function Hint() {
   const { seen } = usePrefs(), wet = useStone((s) => s.wet === 'swim' || s.wet === 'under'), { t } = useT(), [touch] = useState(coarse), [first, setFirst] = useState(false)
-  useEffect(() => { if (seen) return; const a = setTimeout(() => setFirst(true), 1300), b = setTimeout(() => setPrefs({ seen: true }), 14000); return () => { clearTimeout(a); clearTimeout(b) } }, [seen])
+  useEffect(() => { if (seen) return; const a = setTimeout(() => (first ? setPrefs({ seen: true }) : setFirst(true)), first ? 12700 : 1300); return () => clearTimeout(a) }, [seen, first]) // its time begins when it stands there: a page busy with the rooms let both run out at once
   const line = touch ? null : wet ? t('swim.hint') : null, start = !seen && first && !line && setting('map', 'hints')
   const items: [string, string, boolean][] = touch ? [[t('help.drag'), t('hint.look'), false], [t('hint.tapFloor'), t('hint.there'), false], [t('help.joystick'), t('hint.walk'), false], [t('hint.tapWork'), t('hint.work'), false]] : [[t('help.drag'), t('hint.look'), false], [t('hint.clickFloor'), t('hint.there'), false], ['W A S D', t('hint.walk'), true], [t('hint.clickWork'), t('hint.work'), false], ['H', t('hint.help'), true]]
   const ref = useRef<HTMLDivElement>(null); useHintHeight(ref, !!(line || start))
