@@ -17,6 +17,8 @@ import { aproned } from './aprons.mjs'
 import { seamed, SEAMS } from './seams.mjs'
 import { BANDS, closed } from './bands.mjs'
 import { LIPS, sunk } from './lips.mjs'
+import { browed } from './brows.mjs'
+import { exchanged } from './browlight.mjs'
 import { sided } from './sides.mjs'
 import { DOMES, rounded } from './round.mjs'
 
@@ -54,7 +56,14 @@ for (const [k, c] of Object.entries(man.chunks)) { const room = man.rooms[k === 
   for (const q of LIPS.filter((q) => q.chunk === k)) { const r = sunk(now, c, q); now = r.file; if (r.left) console.log(`LEFT OUT, ${q.what}: ${r.left} corners instead of at most ${q.most}`); if (r.moved) console.log(`${k}: ${q.what}, the innermost row of ${r.seen} frames set through the relief behind it, ${r.moved} corners`) }
   for (const q of BANDS.filter((q) => q.chunk === k)) { const r = closed(now, c, q); now = r.file; if (r.left) console.log(`LEFT OUT, ${q.what}: ${r.left} corners instead of at most ${q.most}`); if (r.moved) console.log(`${k}: ${q.what} closed on themselves, ${r.moved} corners' places on the sheet (${r.told.join('; ')})`) }
   { const was = now; now = joined(k, c, now); if (now !== was) now = clean(k, c, now) } // the smallest of the new faces can lie the other way round once their corners stand on the file's steps
+  if (k === 'court') { const r = browed(now, c); if (r.left.length) throw new Error(`the open point over the doors at ${r.left.join(', ')} degrees is not closed in every list`)
+    if (r.laid) { now = r.file; Object.assign(c, { indices: r.indices, cells: r.cells, patches: r.patches }); console.log(`${k}: ${r.laid} faces close the ceiling over the arches of the narrower doors, in all lists together`)
+      // the pools' lists of what they mirror name patches by number, and the numbers stay; whoever mirrors anything of the court mirrors these as well
+      for (const p of Object.values(man.pools ?? {})) if (p[k]) { const b = Buffer.from(p[k], 'base64'); for (const q of r.grown) b[q >> 3] |= 1 << (q & 7); p[k] = b.toString('base64') }
+      const LIT = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'browlight.json'), 'utf8')); for (const which of ['light', 'lightSmall']) { const old = room[which], list = LIT[old]; if (!list) throw new Error(`no light is worked out for these faces in ${old}: npx tsx scripts/world/browfill.mjs`)
+        const b = exchanged(fs.readFileSync(path.join(dir, old)), list), name = old.replace(/[0-9a-f]{8}(?=[.]ktx2$)/, sha(b)); for (const o of Object.values(man.rooms)) for (const e of o.files) if (e.file === old) Object.assign(e, { file: name, bytes: b.length }); fs.unlinkSync(path.join(dir, old)); fs.writeFileSync(path.join(dir, name), b); room[which] = name; console.log(`${k}: ${name}, the ceiling's light runs on under them, ${list.map((q) => q.at.length).join(' and ')} blocks`) } } }
   const r = parted(now), stem = c.file.split('.')[0], old = [c.file, c.corners], files = [[(c.file = `${stem}.${sha(r?.walls ?? now)}.glb`), r?.walls ?? now]]; if (r) files.push([(c.corners = `${stem}-corners.${sha(r.corners)}.bin`), r.corners])
+  if (man.pooled?.[k] === old[0]) man.pooled[k] = c.file
   if (old[0] !== c.file) fs.unlinkSync(path.join(dir, old[0])); for (const [f, b] of files) fs.writeFileSync(path.join(dir, f), b)
   room.files = [...room.files.filter((f) => !old.includes(f.file)), ...files.map(([file, b]) => ({ file, bytes: b.length })), ...(!r && c.corners ? room.files.filter((f) => f.file === c.corners) : [])]; sum[0] += was; sum[1] += files[0][1].length; sum[2] += r?.corners.length ?? 0 }
 { const wrong = []; let faces = 0; for (const f of fs.readdirSync(dir)) if (f.endsWith('.glb') && !f.startsWith('prop-')) { const r = mixed(fs.readFileSync(path.join(dir, f))); faces += r.faces; if (r.bad) wrong.push(`${f} ${r.bad}`) }
