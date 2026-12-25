@@ -1,6 +1,7 @@
 /** What the visitor chose, kept on this device only. */
 import * as React from 'react' // as a whole: where there is no page (tests, the server) React has no such hook, and naming it would stop everything that only reads the choices
 import type { Tier } from '../engine/state'
+import { byName } from './chip'
 import { isLang, langsOffered, type Lang } from '../i18n/core'
 import { held, setting } from '../sutradhar/lines'
 
@@ -48,15 +49,23 @@ const RANK: readonly Tier[] = ['low', 'medium', 'high'], onPhone = () => matchMe
 function atFirst(can: Tier): Tier { const want = onPhone() ? setting('quality', 'startPhone') : setting('quality', 'start'); return want === 'auto' ? can : RANK[Math.min(RANK.indexOf(want), RANK.indexOf(can))] }
 export const gradeOf = (q: Quality): Tier => (q === 'auto' ? atFirst(detectTier()) : q === 'ultra' ? 'high' : q)
 
-/** The machine's tier, judged once from its GPU's name and memory; resolution then follows the frame time. */
+/** The level this chip turned out to carry on an earlier visit, on this device only; after a month it may try again. */
+const LEVEL = 'stone.level', MONTH = 30 * 864e5
+let chip = ''
+export const lower = (t: Tier): Tier => RANK[Math.max(0, RANK.indexOf(t) - 1)]
+export function recalled(raw: string | null, name: string, now: number): Tier | null {
+  try { const k = JSON.parse(raw ?? 'null') as { chip?: string; tier?: Tier; at?: number } | null; return k && k.chip === name && RANK.includes(k.tier!) && now - k.at! >= 0 && now - k.at! < MONTH ? k.tier! : null } catch { return null }
+}
+/** This level was too much here: the next visit begins one lower. */
+export function begunTooHigh(t: Tier) { if (t !== 'low') try { localStorage.setItem(LEVEL, JSON.stringify({ chip, tier: lower(t), at: Date.now() })) } catch { /* storage blocked */ } }
+
+/** The machine's tier, judged once from its GPU's name and memory, and from what it did on an earlier visit; resolution then follows the frame time. */
 export function detectTier(): Tier {
   const gl = document.createElement('canvas').getContext('webgl2')
   if (!gl) return 'low'
-  const x = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).toLowerCase(), big = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number
+  const x = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), big = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number; chip = name
   gl.getExtension('WEBGL_lose_context')?.loseContext()
-  const mem = (navigator as { deviceMemory?: number }).deviceMemory ?? 8, phone = onPhone()
-  if (/swiftshader|llvmpipe|softpipe|basic render/.test(name) || big < 8192) return 'low'
-  if (phone) return mem <= 4 || /mali-g[1-6]\d\b|adreno \(tm\) [1-6]/.test(name) ? 'low' : 'medium'
-  if (/nvidia|geforce|rtx|radeon rx|radeon pro|apple m\d|arc\(tm\) [ab]\d/.test(name)) return /(gt |gtx? ?[4-9]\d\d\b|mx\d)/.test(name) ? 'medium' : 'high'
-  return 'medium'
+  const can = byName(name, { phone: onPhone(), mem: (navigator as { deviceMemory?: number }).deviceMemory ?? 8, big }) ?? 'medium'
+  let was: Tier | null = null; try { was = recalled(localStorage.getItem(LEVEL), name, Date.now()) } catch { /* storage blocked */ }
+  return was && RANK.indexOf(was) < RANK.indexOf(can) ? was : can
 }

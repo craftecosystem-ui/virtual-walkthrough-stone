@@ -167,6 +167,8 @@ const white = (z: P.ZoneId, night: boolean) => (!night ? WHITE[z] ?? [1, 1, 1] :
 const PORTION = 150e3
 /** Metres round the eye from anywhere within which nothing of a room may show for it to be left out of the picture. */
 const HIDE = 4
+/** Milliseconds a picture from which the museum no longer moves but steps. */
+const CRAWL = 45
 /** Milliseconds a photograph's tree of stone stays on the card for the next one. */
 const KEEPS = 60000
 /** Kept for the next visit where this chip is slow with programs it has never drawn with (drenched.ts): the milliseconds. */
@@ -882,11 +884,11 @@ export class Engine {
     return this.drenched.prime([...this.rain!.parts, ...this.storm!.parts], () => { const a = this.rain!.shown(new V(0, 50, 40)), b = this.storm!.shown(); return () => { a(); b() } }, after ? pause : undefined, LEAD, () => get().rain)
   }
   private calm = { at: 0, since: 0, asked: 0, was: new THREE.Matrix4() }
-  /** A chip that takes a moment for each new program was shown one for all rooms while the visitor came in. Once they have walked about for a minute and stand still, in dry weather, what is in sight goes over to its own. */
+  /** A chip that takes a moment for each new program was shown one for all rooms while the visitor came in. As soon as they stand still for a moment, or while the picture is dark on the way to another room, what is in sight goes over to its own, one program at a time, in dry weather: it is a quarter quicker in the Court. */
   private homeward(now: number) {
-    const c = this.calm, still = () => !this.dead && !this.shot && !this.flight && get().phase === 'walk' && !get().rain && !(this.u.uRain.value as number) && !document.hidden && performance.now() - c.at > 1500
+    const c = this.calm, still = () => !this.dead && !this.shot && !this.flight && get().phase === 'walk' && !get().rain && !(this.u.uRain.value as number) && !document.hidden && (this.dark > 0 || performance.now() - c.at > 700)
     if (get().phase !== 'walk') { c.since = 0; return } if (!c.since) c.since = now; if (!c.was.equals(this.camera.matrixWorld)) { c.was.copy(this.camera.matrixWorld); c.at = now }
-    if (now - c.since > 60000 && now - c.asked > 1000 && still()) { c.asked = now; this.drenched.back(still) }
+    if ((this.dark > 0 || now - c.since > 2000) && now - c.asked > 300 && still()) { c.asked = now; this.drenched.back(still) }
   }
   storm: Storm | null = null
   private struck = false
@@ -1632,15 +1634,22 @@ export class Engine {
   /** Resolution follows the machine, between the screen's own and that floor; nothing is ever recompiled to go faster, and it never changes while a work is in the hand. */
   private pace(ms: number) {
     if (this.fixedScale || this.eyes || this.inspect) return
-    this.times.push(ms); if (this.times.length < 50) return
-    const s = [...this.times].sort((a, b) => a - b)[25]; this.times.length = 0; let next = this.scale; const least = this.least
+    // by pictures where they come quickly, by time where they do not: fifty of a seventh of a second would be seven seconds
+    if (ms > 1000) return; this.times.push(ms); this.span += ms; if (this.times.length < 50 && (this.span < 1500 || this.times.length < 6)) return
+    const s = [...this.times].sort((a, b) => a - b)[this.times.length >> 1], crawls = s > CRAWL; this.times.length = this.span = 0; let next = this.scale; const least = this.least
     // a screen of sixty never shows a frame in under 16.7 ms, so that is what "fast enough" looks like; a size that proved too much is not tried again for a while
-    if (s > 21) { if (this.good < 0) this.most = Math.max(least, this.scale * 0.95); this.good = 0; next = Math.max(least, this.scale * 0.88) }
+    if (s > 21) { if (this.good < 0) this.most = Math.max(least, this.scale * 0.95); this.good = 0; next = Math.max(least, this.scale * (crawls ? 0.75 : 0.88)) }
     else if (s < 17.8) { this.good = Math.abs(this.good) + 1; if (this.good % 60 === 0) this.most = 1; if (this.good % 3 === 0 && this.scale < this.most) { next = Math.min(this.most, this.scale * 1.08); this.good = -this.good } }
     // already at the smallest picture and still slow: water gives way next, and for this visit it stays so, or it would flicker between the two
-    if (this.scale < least + 0.02 && s > 24 && ++this.slow >= 3 && this.strain < 2) { this.strain++; this.slow = 0 } else if (s <= 24) this.slow = 0
+    if (this.scale < least + 0.02 && s > 24 && (this.slow += crawls ? 3 : 1) >= 3 && this.strain < 2) { this.strain++; this.slow = 0 } else if (s <= 24) this.slow = 0
+    // nothing is left to give without building anew, all rooms are here, and it still crawls: the next visit had better begin one level lower
+    if (crawls && this.strain > 1 && this.stocked && !this.late.size && !this.flight) { if (++this.heavy === 4) this.tooMuch() } else if (!crawls) this.heavy = 0
     if (Math.abs(next - this.scale) > 0.005) { this.scale = next; this.fit() }
   }
+  private span = 0
+  private heavy = 0
+  /** Told once a visit, when this level is more than the machine can carry. */
+  tooMuch: () => void = () => {}
   fixedScale = false
   /** Seconds a work has been in the hand. */
   private inHand = 0
