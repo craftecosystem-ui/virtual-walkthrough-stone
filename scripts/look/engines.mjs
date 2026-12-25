@@ -34,16 +34,18 @@ for (const [size, options] of [['desk', { viewport: { width: 1360, height: 850 }
     await p.goto(base + '/gallery?hour=day&lang=en&nolive&noanalytics', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(1200); await p.screenshot({ path: path.join(out, `${engine}-${size}-loading.jpg`), type: 'jpeg', quality: 80 })
     await p.waitForFunction(() => window.__museum?.store.getState().stage === 'ready', null, { timeout: 120000, polling: 300 }); await p.waitForTimeout(1500); await p.screenshot({ path: path.join(out, `${engine}-${size}-door.jpg`), type: 'jpeg', quality: 80 })
     say(!errors.length, `nothing goes wrong while it loads, on a ${size}`, errors.slice(0, 3).join(' | '))
+    // the strip that says how to move stands for some seconds only, and not while the page is hidden: it is held so from its first moment until it is measured, however slow the machine
+    await p.addInitScript(() => { const k = setInterval(() => { if (document.querySelector('.ui-hint.is-visible')) { window.held = true; clearInterval(k) } }, 100); Object.defineProperty(document, 'hidden', { configurable: true, get: () => !!window.held }) })
     p.on('framenavigated', (f) => { if (f === p.mainFrame()) errors.length = 0 }) // leaving cuts the first visit's downloads short: that is not a fault of the second
     await p.goto(base + '/gallery?hour=day&lang=en&nolive&noanalytics&autostart&noarrival', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', null, { timeout: 120000, polling: 300 })
-    // the strip that says how to move is there for its first seconds only: measured then, in every width the map is open in
-    const strip = await p.waitForSelector('.ui-hint.is-visible', { timeout: 30000 }).catch(() => null), under = []; const was = p.viewportSize()
+    // measured in every width the map is open in
+    const strip = await p.waitForSelector('.ui-hint.is-visible', { timeout: 60000 }).catch(() => null), under = []; const was = p.viewportSize()
     for (const width of size === 'desk' ? [700, 1024, 1280, 1500, 1800] : [was.width]) {
       if (size === 'desk') { await p.setViewportSize({ width, height: 720 }); await p.waitForTimeout(250); if (width > 900) await p.waitForSelector('.ui-map__card', { timeout: 3000 }).catch(() => null) } // the map opens again when it next draws itself
       under.push(await p.evaluate(() => { const box = (q) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r?.width ? r : null }, a = box('.ui-hint.is-visible'), b = box('.ui-map__card'); return `${innerWidth}: ` + (!a ? 'no strip' : a.left < 0 || a.right > innerWidth ? 'out of the window' : !b ? 'no map' : a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom ? 'under the map' : 'free') }))
       if (width === 1024) await p.screenshot({ path: path.join(out, `${engine}-${size}-strip.jpg`), type: 'jpeg', quality: 82 })
     }
-    await p.setViewportSize(was); say(!!strip && under.every((u) => (parseInt(u) > 900 ? /free$/ : /free$|no map$/).test(u)), `the strip about moving stands free of the map, on a ${size}`, under.join('; ')); await p.waitForTimeout(1500)
+    await p.evaluate(() => { window.held = false }); await p.setViewportSize(was); say(!!strip && under.every((u) => (parseInt(u) > 900 ? /free$/ : /free$|no map$/).test(u)), `the strip about moving stands free of the map, on a ${size}`, under.join('; ')); await p.waitForTimeout(1500)
     const z = await p.evaluate(() => window.__museum.engine.visitor.pos.z); await p.keyboard.down('KeyW'); await p.waitForTimeout(1500); await p.keyboard.up('KeyW'); const far = await p.evaluate((z) => Math.abs(window.__museum.engine.visitor.pos.z - z), z)
     say(far > 0.8, `the museum opens and one can walk, on a ${size}`, far.toFixed(1) + ' m'); await p.screenshot({ path: path.join(out, `${engine}-${size}-inside.jpg`), type: 'jpeg', quality: 82 })
     await p.evaluate(() => window.__museum.engine.openPiece('durga')); await p.waitForTimeout(4000); await p.screenshot({ path: path.join(out, `${engine}-${size}-work.jpg`), type: 'jpeg', quality: 82 })

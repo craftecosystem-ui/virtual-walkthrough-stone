@@ -86,7 +86,9 @@ try {
   // moments to have again, asked for as a visitor does: help, then a button
   for (const [name, hour, there] of [['Pigeons in the court', 'day', (q) => q.z > 24 && q.z < 34 && q.up === 0 && q.flock[1] === 22], ['Evening in the Nave', 'gold', (q) => q.x > 52 && q.x < 64], ['Behind the great fall', 'day', (q) => q.z < -182], ['The Rim at sunset', 'gold', (q) => q.y > 8], ['The flight in', 'day', null]]) {
     await p.keyboard.press('h'); await wait(900); const hit = await p.evaluate((n) => { const q = [...document.querySelectorAll('.st-again li')].find((k) => k.firstChild.textContent === n)?.querySelector('button'); q?.click(); return !!q }, name)
-    await wait(there ? 7500 : 2500); if (there) await p.waitForFunction(() => !window.__museum.engine.flight, { timeout: 25000, polling: 200 }).catch(() => {}); if (there) await wait(700); const at = await p.evaluate(() => { const m = window.__museum, s = m.store.getState(), v = m.engine.visitor.pos; return { x: v.x, y: v.y, z: v.z, up: m.engine.life.aloft, flock: m.engine.life.where, hour: s.hour, playing: m.engine.film.playing } })
+    const asked = Date.now(), now = () => p.evaluate(() => { const m = window.__museum, s = m.store.getState(), v = m.engine.visitor.pos; return { x: v.x, y: v.y, z: v.z, up: m.engine.life.aloft, flock: m.engine.life.where, hour: s.hour, playing: m.engine.film.playing, coming: s.coming?.k, dark: s.bringing, flying: !!m.engine.flight } })
+    await wait(there ? 7500 : 2500); let at = await now() // one stays where one is until the room is whole, and only then goes there: on a slow machine that takes longer
+    if (there) { while ((at.coming !== undefined || at.dark || at.flying || at.hour !== hour || !there(at)) && Date.now() - asked < 60000) { await wait(200); at = await now() } await wait(700); at = await now(); console.log('      there after', ((Date.now() - asked) / 1000).toFixed(1), 's') }
     say(hit && at.hour === hour && (there ? there(at) && !at.playing : at.playing), `again: ${name}`, JSON.stringify(at)); await shot('7-' + name.toLowerCase().replaceAll(' ', '-'))
   }
   await p.close()

@@ -124,10 +124,17 @@ export function Prompt() {
 /** A strip that says how to move, once; then only what a moment calls for, in the water. */
 export function Hint() {
   const { seen } = usePrefs(), wet = useStone((s) => s.wet === 'swim' || s.wet === 'under'), { t } = useT(), [touch] = useState(coarse), [first, setFirst] = useState(false)
-  useEffect(() => { if (seen) return; const a = setTimeout(() => (first ? setPrefs({ seen: true }) : setFirst(true)), first ? 12700 : 1300); return () => clearTimeout(a) }, [seen, first]) // its time begins when it stands there: a page busy with the rooms let both run out at once
+  useEffect(() => { if (seen || first) return; const a = setTimeout(() => setFirst(true), 1300); return () => clearTimeout(a) }, [seen, first])
   const line = touch ? null : wet ? t('swim.hint') : null, start = !seen && first && !line && setting('map', 'hints')
   const items: [string, string, boolean][] = touch ? [[t('help.drag'), t('hint.look'), false], [t('hint.tapFloor'), t('hint.there'), false], [t('help.joystick'), t('hint.walk'), false], [t('hint.tapWork'), t('hint.work'), false]] : [[t('help.drag'), t('hint.look'), false], [t('hint.clickFloor'), t('hint.there'), false], ['W A S D', t('hint.walk'), true], [t('hint.clickWork'), t('hint.work'), false], ['H', t('hint.help'), true]]
-  const ref = useRef<HTMLDivElement>(null); useHintHeight(ref, !!(line || start))
+  const ref = useRef<HTMLDivElement>(null), left = useRef(12700); useHintHeight(ref, !!(line || start))
+  // only the time it can be read is counted: not while a room on its way or an open list covers it, and a picture that takes long counts as half a second
+  useEffect(() => {
+    if (!start) return
+    let last = performance.now()
+    const k = setInterval(() => { const now = performance.now(), dt = Math.min(500, now - last); last = now; if (document.hidden || !ref.current || getComputedStyle(ref.current).visibility === 'hidden') return; if ((left.current -= dt) <= 0) setPrefs({ seen: true }) }, 250)
+    return () => clearInterval(k)
+  }, [start])
   return (
     <div ref={ref} className={`ui-hint ui-panel${line || start ? ' is-visible' : ''}`} role="status" aria-hidden={!(line || start) || undefined}>
       <div className="ui-hint__items">{line ? <span><Keys text={line} /></span> : start && items.map(([k, v, key]) => <span key={k}>{key ? <kbd className="ui-kbd">{k}</kbd> : <strong>{k}</strong>}{v}</span>)}</div>
