@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three'
 import type { Pace } from './pace'
+import type { Drawn } from './rained'
 import { HEAD, STONE_FS, STONE_VS } from './shaders'
 
 type U = Record<string, THREE.IUniform>
@@ -30,6 +31,8 @@ const MOST: THREE.ShaderMaterialParameters = { blending: THREE.CustomBlending, b
 
 /** For a room that no rain reaches, and until its own picture is there: nought everywhere. */
 export const NOWHERE = Object.assign(new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat), { needsUpdate: true })
+/** For a room rain does reach, while its picture is not drawn yet: of two minds everywhere, so that every point of the stone asks for itself. The same picture, only dearer. */
+export const ASKS = Object.assign(new THREE.DataTexture(new Uint8Array([128]), 1, 1, THREE.RedFormat), { needsUpdate: true })
 /** A stone of the room: its corners, its faces in pieces that lie on the chip already, and what its program asks for. */
 export interface Stone { corners: THREE.BufferGeometry; pieces: THREE.BufferGeometry[]; u: U }
 
@@ -43,6 +46,18 @@ export class Charted {
   }
   /** Its room was off the chip, or away, when what it is made of changed: to be drawn again before it is seen. */
   stale = false
+  get working() { return !!this.busy }
+  /** What it was made of has changed, or it was never drawn. In dry weather nobody reads it, and it is drawn when rain comes; till then the stone asks for itself. */
+  spoil(dry: boolean) { if (this.whole) return; this.stale = true; if (dry) this.ask() }
+  ask() { this.at.value = ASKS }
+  /** It came with the museum: nothing is drawn, now or later. Handed to the chip some rows in a picture. */
+  whole = false
+  async take(gl: THREE.WebGLRenderer, d: Drawn, step: Pace, dead: () => boolean) {
+    if (d.w !== this.wide || d.h !== this.high) throw new Error('the chart is of another size')
+    const g = gl.getContext() as WebGL2RenderingContext, t = new THREE.DataTexture(null, d.w, d.h, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; gl.initTexture(t); const on = (gl.properties.get(t) as { __webglTexture: WebGLTexture }).__webglTexture, rows = Math.max(1, Math.floor(1e6 / d.w))
+    for (let y = 0; y < d.h; y += rows) { await step(true); if (dead()) return t.dispose(); const n = Math.min(rows, d.h - y); gl.state.bindTexture(g.TEXTURE_2D, on); gl.state.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); gl.state.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.texSubImage2D(g.TEXTURE_2D, 0, 0, y, d.w, n, g.RED, g.UNSIGNED_BYTE, d.points, y * d.w) }
+    this.whole = true; this.stale = false; this.at.value = t
+  }
   /** Bytes on the graphics chip. */
   get bytes() { return this.wide * this.high }
   /** Draws it, a piece in a frame; the picture that is there stays, and gives way to the new one row by row once every face is drawn. Asked for while it is at work it does it once more afterwards. */

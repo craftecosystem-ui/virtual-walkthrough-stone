@@ -90,6 +90,28 @@ test('a chip that is quick with new programs gets a wet one for each room in sig
   }
 })
 
+test('on a slow chip every room is drawn with the program that serves all, on a quick one with its own; each is drawn with once aside', async () => {
+  const cut = (n: number) => worded(STONE_FS.replace('#define MAPPED 0', '#define MAPPED 1'), { kinds: 1 << n, cuts: 1, rind: 0, places: 1 << n })
+  for (const slow of [false, true]) {
+    let drawn = 0; const d = new Drenched({ compileAsync: async () => {}, render: () => { drawn++ }, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => ({ flush() {} }) } as never, new THREE.Scene(), new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) })); d.slow = slow
+    const texts = [1, 2, 3].map((n) => d.told(cut(n))); assert.equal(new Set(texts).size, slow ? 1 : 3)
+    for (const fragmentShader of texts) await d.heard(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.RawShaderMaterial({ vertexShader: 'v', fragmentShader }))); assert.equal(drawn, slow ? 2 : 6, 'each on both targets')
+  }
+})
+
+test('in dry weather a chip that is a little slow goes over to each room\'s own program, one a call, the nearest first; a very slow one never does', async () => {
+  const cut = (n: number) => worded(STONE_FS.replace('#define MAPPED 0', '#define MAPPED 1'), { kinds: 1 << n, cuts: 1, rind: 0, places: 1 << n }), wait = () => new Promise((r) => setTimeout(r, 30))
+  for (const ms of [150, 700]) {
+    const scene = new THREE.Scene(), d = new Drenched({ compileAsync: async () => {}, render: () => {}, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => ({ flush() {} }) } as never, scene, new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) })); d.slow = true; d.cost = ms
+    const m = [1, 2, 3].map((n) => { const x = new THREE.RawShaderMaterial({ vertexShader: 'v', fragmentShader: d.told(cut(n)), uniforms: { n: { value: n } } }); x.userData.own = cut(n); return new THREE.Mesh(new THREE.BufferGeometry(), x) }), has = () => m.map((x, i) => x.material.fragmentShader === cut(i + 1)), u = m.map((x) => x.material.uniforms); scene.add(...m)
+    d.rank = (x) => (x === m[1] ? 0 : x === m[0] ? 1 : 2)
+    d.back(() => false); await wait(); assert.deepEqual(has(), [false, false, false], 'somebody moves')
+    d.back(() => true); await wait(); assert.deepEqual(has(), [false, ms < 250, false]); d.back(() => true); await wait(); d.back(() => true); await wait(); assert.deepEqual(has(), [ms < 250, ms < 250, false], 'nobody sees the third')
+    assert.deepEqual(m.map((x) => x.material.uniforms), u); const dry = m.map((x) => x.material)
+    for (let i = 0; i < 20; i++) { d.update(0.6, true, 1); await new Promise((r) => setTimeout(r, 5)) } for (const x of m) assert.ok('RAIN' in x.material.defines); d.back(() => true); await wait(); d.update(1, false, 0); assert.deepEqual(m.map((x) => x.material), dry)
+  }
+})
+
 test('who comes in while a wet program is being linked does not have to wait for its first drawing', async () => {
   const scene = new THREE.Scene(); let walks = false, drawn = 0; scene.add(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.RawShaderMaterial({ vertexShader: 'v', fragmentShader: '#ifdef RAIN\n#endif' })))
   const d = new Drenched({ compileAsync: async () => { walks = true }, render: () => { drawn++ }, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => ({ flush() {} }) } as never, scene, new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) }))
