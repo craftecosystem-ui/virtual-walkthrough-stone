@@ -29,6 +29,8 @@ import { Rooms, NEVER } from './rooms'
 import { type Rained, rainedOf } from './rained'
 import { type Sight, sightFor, stoneName } from './sight'
 import { Turns } from './turns'
+import { inUse, leave, onChip } from './leave'
+import { liesIn, looksInto, wider } from './sectors'
 import { thinned, unpackSteps, type Steps } from './steps'
 import { Pixels } from './pixels'
 import { Charted, NOWHERE } from './charted'
@@ -64,6 +66,8 @@ const V = THREE.Vector3
 type U = Record<string, THREE.IUniform>
 /** The name of the uniforms of a room's stands, before the room's own. */
 const STANDS = 'stands '
+/** Of the rooms that could be left out: the country round the mountain never is. Through a hole in a joint, finer than any table finds, one would see the bright sky where the dark country stands. */
+const always = (rooms: Set<string>) => { rooms.delete('land'); return rooms }
 interface Chunk { zone: P.ZoneId | 'terrain' | 'land' | 'pillars' | `${string}+`; mesh: THREE.Object3D; depth: (THREE.Group & { material: THREE.RawShaderMaterial }) | null; source: THREE.BufferGeometry; /** its corners and faces are off the graphics chip */ asleep?: boolean }
 /** Stones that stand many times are kept apart from their room's shell (the hall's pillars, and `<room>+`), but are seen with it. */
 /** Rooms that stand in their own light before the doors open; the others follow, nearest first. */
@@ -157,12 +161,8 @@ const white = (z: P.ZoneId, night: boolean) => (!night ? WHITE[z] ?? [1, 1, 1] :
 
 /** Corners of stone sent to the graphics chip in one picture, at most, while somebody still looks at another room; one thing may be more. */
 const PORTION = 150e3
-/** Whether a shape lies on the graphics chip: three.js listens for its end from the moment it has sent it there. */
-const onChip = (g: THREE.BufferGeometry) => !!(g as unknown as { _listeners?: Record<string, unknown[]> })._listeners?.dispose?.length
-/** Whether a list of faces is drawn from now: of a block whose patches have lists of their own, only some are, and only those go to the chip. */
-const inUse = (o: THREE.Object3D) => { const t = o.userData.patches as Patches | undefined; return !t?.own || !!(t.own.used & (1 << t.level!)) }
 /** Metres round the eye from anywhere within which nothing of a room may show for it to be left out of the picture. */
-const HIDE = 8
+const HIDE = 4
 /** Milliseconds a photograph's tree of stone stays on the card for the next one. */
 const KEEPS = 60000
 /** Kept for the next visit where this chip is slow with programs it has never drawn with (drenched.ts): the milliseconds. */
@@ -1010,6 +1010,8 @@ export class Engine {
   /** Whether its near copy is wanted: behind a wall, only once a few steps lead to where the work shows. */
   private close(q: Placed) { return !this.about || this.about.close.has(q.slot.zone) }
   private waker = new Waker()
+  /** Brings up what is missing of rooms that are left out of the picture, before they show. */
+  private ahead = new Waker()
   /** Off, everything that has come stays on the graphics chip: for measuring. */
   sparing = true
   /** What nobody can come to see soon leaves the graphics chip, and is back before it can be seen. Nothing in view, nor within a run of it, is touched. */
@@ -1022,7 +1024,8 @@ export class Engine {
       if (!this.shot) this.tidy()
       if (this.stocked) this.rooms.follow(3, this.pull.signal) // whoever fetches only what is near begins again as they walk
     }
-    this.waker.step(this.gl); if (!this.shot) for (const l of this.lits.values()) if (l.asleep && (!this.about || this.about.fine.has(l.id)) && l.rouse(this.gl)) break // one room after another
+    if (this.waker.busy) this.waker.step(this.gl); else this.ahead.step(this.gl, 1)
+    if (!this.shot) for (const l of this.lits.values()) if (l.asleep && (!this.about || this.about.fine.has(l.id)) && l.rouse(this.gl)) break // one room after another
   }
   /** What the film shows in its next twelve seconds. */
   private filmed() { const p = new THREE.Vector3(), l = new THREE.Vector3(), s = new Set<P.ZoneId>(); for (let k = 0; k <= 12; k++) { this.film.at(this.film.t + k, p, l); const under = P.zoneUnder(p.x, p.z, p.y); const a = this.sight?.around(p.x, p.z, 4); for (const z of p.y > ALOFT ? OPEN : a ? EVERY.filter((q) => a.has(q)) : P.SEES[under]) s.add(z); s.add(under) } return s }
@@ -1317,6 +1320,7 @@ export class Engine {
   private vp2 = new THREE.Matrix4()
   private box = new THREE.Box3()
   private lo = new V()
+  private poolBox = new THREE.Box3()
   private hi = new V()
   private seen(z: P.ZoneId): P.ZoneId[] {
     const p = this.camera.position, away = z !== get().zone, [x, w] = away ? P.ZONES.find((q) => q.id === z)!.arrive : [p.x, p.z]
@@ -1368,16 +1372,22 @@ export class Engine {
   private unlit(c: Chunk) { return !!this.man.chunks[c.zone].corners && !this.lits.get(roomOf(c.zone))?.ready && !c.source.getAttribute('_light') }
   /** Rooms the eye can reach from `zone`; everything else is not submitted at all. */
   /** Whether rooms wholly behind walls are left out of the visitor's own picture. */
-  /** Off until the proof (scripts/look/unseen.mjs) finds not one point missing: through a hair of a joint one still sees a point of the stone behind, in three to ten of four hundred views. */
-  walled = false
+  /** Proved by scripts/look/veiled.mjs: through a hair of a joint a single point of the stone behind may be missing, never more than three and never two that touch. */
+  walled = true
+  /** From how many metres round the eye a room must be out of sight to be left out. */
+  reserve = HIDE
+  /** Off, a room is left out only where nothing of it shows all round, not by the way one looks: for measuring. */
+  heading = true
   hiding() { return this.walled && this.sparing && !this.eyes && !this.shot && !this.film.aerial && !this.rig }
-  /** After the water has had its picture and before the visitor's is drawn: the stone of rooms of which nothing meets the eye from anywhere within eight metres of here. What has not been on the graphics chip yet is drawn as ever, so that it goes there as it comes and not in the picture in which it is first seen. */
+  /** After the water has had its picture and before the visitor's is drawn: the stone of rooms of which nothing meets the eye from anywhere within HIDE metres of here. Their pillars and works go with them. What has not been on the graphics chip yet goes there meanwhile (`keep`), first that of the rooms nearest to being seen. */
   private veil(zone: P.ZoneId) {
-    const p = this.camera.position; if (!this.hiding()) return
-    const off = this.sight?.behind(p.x, p.y, p.z, HIDE); if (!off?.size) return
-    const sent = (g: THREE.Object3D) => { let is = true; g.traverse((o) => { const m = o as THREE.Mesh; if (is && m.isMesh && inUse(m)) is = onChip(m.geometry) }); return is }
-    for (const c of this.chunks) { const id = roomOf(c.zone); if (c.mesh.visible && id !== zone && off.has(id) && sent(c.mesh)) c.mesh.visible = false }
-    for (const l of this.lits.values()) if (l.group.visible && l.id !== zone && off.has(l.id) && sent(l.group) && sent(l.first)) l.group.visible = l.first.visible = false
+    const p = this.camera.position; this.ahead.only([]); if (!this.hiding() || !this.sight) return
+    const off = always(this.sight.behind(p.x, p.y, p.z, this.reserve)), aside = this.heading ? always(this.sight.hidden(p.x, p.y, p.z, this.reserve, wider(looksInto(this.camera.projectionMatrix.elements, this.camera.matrixWorld.elements)), 'eye')) : off; if (!off.size && !aside.size) return
+    const far = this.sight.behind(p.x, p.y, p.z, this.reserve * 2), things = [...this.chunks.map((c) => ({ room: roomOf(c.zone) as string, parts: [c.mesh] })), ...[...this.lits.values()].map((l) => ({ room: l.id, parts: [l.group, l.first] }))]
+    const nearest = (a: { room: string }, b: { room: string }) => Number(off.has(a.room)) - Number(off.has(b.room)) || Number(far.has(a.room)) - Number(far.has(b.room))
+    // the table knows works neither as hiding anything nor as showing: a figure may stand before another room's wall where no stone of its own room shows. So works, and water below, go only with a room of which nothing shows all round
+    const works = [...this.placed.values()].map((q) => ({ room: q.slot.zone as string, parts: [q.root, q.copy] }))
+    this.ahead.only([...leave(things.sort(nearest), aside, zone), ...leave(works.sort(nearest), off, zone)])
     for (const w of this.water) if (w.home !== zone && off.has(w.home)) w.mesh.visible = false // nor its water, which takes a copy of the picture for itself
   }
   private show(zone: P.ZoneId, cam: THREE.Camera, all = false, doors = false) {
@@ -1439,6 +1449,9 @@ export class Engine {
       // only the piece of it that the water can show is drawn: the lens is narrowed to that piece, so that stone outside it is not even sent
       framed(m.projectionMatrix, box, W, H); const lens = framed(this.vp3.copy(c.projectionMatrix), box, W, H); this.mirror.viewport.set(box[0], box[1], box[2] - box[0], box[3] - box[1]); this.mirror.scissor.copy(this.mirror.viewport); this.mirror.scissorTest = true; this.patches(m, !this.twice)
       for (const l of this.lits.values()) if (l.group.visible) { l.show(true, m, lens); l.first.visible = this.twice } // the pillars the water sees, not those the visitor sees
+      // nor the stone of rooms that calm water shows nowhere in the part of the round in which it lies here. Water that rain or a wader has stirred reads its picture from much farther beside its place: there everything stays
+      if (this.heading && c === this.camera && this.hiding() && this.sight && this.ripples(w) < 1) { const b = this.poolBox.setFromObject(w.mesh), into = wider(looksInto(c.projectionMatrix.elements, c.matrixWorld.elements)) & wider(liesIn(c.position.x, c.position.z, b.min.x, b.min.z, b.max.x, b.max.z))
+        leave([...this.chunks.map((k) => ({ room: roomOf(k.zone) as string, parts: [k.mesh] })), ...[...this.lits.values()].map((l) => ({ room: l.id as string, parts: [l.group, l.first] }))], always(this.sight.hidden(c.position.x, c.position.y, c.position.z, this.reserve, into, 'water')), get().zone) }
       this.gl.setRenderTarget(this.mirror); this.gl.clear(); this.gl.render(this.scene, m); this.gl.setRenderTarget(null); this.extras(true)
       this.show(get().zone, c, this.film.aerial, c === this.camera && !this.eyes); w.u.uMirrorOn.value = 1
       break
