@@ -17,6 +17,7 @@ for (const blocked of [false, true]) test(`the place outlives the page${blocked 
   world(blocked); assert.equal(read(), null); assert.equal(anew(), null)
   assert.ok(keep({ at: 7, place, anew: true })); assert.deepEqual(anew(), { at: 7, place, anew: true }); assert.equal(anew(), null)
   assert.ok(!byItself(read(), 8), 'the loss itself is not forgotten')
+  assert.ok(keep({ at: 9, place: { ...place, storm: true }, anew: true })); assert.equal(anew()!.place!.storm, true)
 })
 test('a page that cannot remember does not load itself, and what somebody else wrote is not believed', () => {
   world(true, 'somebody'); assert.equal(keep({ at: 7, place, anew: true }), false); assert.equal(window.name, 'somebody')

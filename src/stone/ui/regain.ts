@@ -6,7 +6,7 @@ import type { Tier } from '../engine/state'
 import type { Daylight } from './daylight'
 
 /** Where somebody stands and looks, in which light and weather. */
-export interface Place { x: number; y: number; z: number; yaw: number; pitch: number; light?: Pick<Daylight, 'live' | 'fixed' | 'hours'>; rain?: boolean; torch?: boolean }
+export interface Place { x: number; y: number; z: number; yaw: number; pitch: number; light?: Pick<Daylight, 'live' | 'fixed' | 'hours'>; rain?: boolean; /** where the museum knows storms */ storm?: boolean; torch?: boolean }
 export interface Kept { /** when the graphics were last lost */ at: number; place: Place | null; /** the page was loaded anew for it, and nobody has read this yet */ anew: boolean }
 export const SOON = 120000, PATIENCE = 4000
 /** By itself, or only if the visitor says so. A clock set back counts as long ago. */
@@ -15,7 +15,7 @@ export const lighter = (t: Tier): Tier | null => (t === 'high' ? 'medium' : t ==
 
 const KEY = 'stone.regain', sane = (k: unknown): Kept | null => {
   const v = k as Kept | null; if (!v || typeof v !== 'object' || !Number.isFinite(v.at)) return null
-  const p = v.place, l = p?.light; return { at: v.at, anew: v.anew === true, place: p && [p.x, p.y, p.z, p.yaw, p.pitch].every(Number.isFinite) ? { ...p, light: l && Number.isFinite(l.hours) && (l.fixed === null || ['day', 'gold', 'night'].includes(l.fixed)) ? { live: l.live === true, fixed: l.fixed, hours: l.hours } : undefined, rain: p.rain === true, torch: p.torch === true } : null }
+  const p = v.place, l = p?.light; return { at: v.at, anew: v.anew === true, place: p && [p.x, p.y, p.z, p.yaw, p.pitch].every(Number.isFinite) ? { ...p, light: l && Number.isFinite(l.hours) && (l.fixed === null || ['day', 'gold', 'night'].includes(l.fixed)) ? { live: l.live === true, fixed: l.fixed, hours: l.hours } : undefined, rain: p.rain === true, ...(p.storm === true ? { storm: true } : {}), torch: p.torch === true } : null }
 }
 /** It lives as long as the tab. Where storage is blocked the window's own name carries it, which a new load of the page leaves alone: without that a page could load itself for ever. */
 export function read(): Kept | null {
