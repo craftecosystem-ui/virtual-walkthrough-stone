@@ -769,10 +769,10 @@ export class Engine {
   /** `after`: the doors are open, and nobody asked for rain. A chip may hold the picture for a second and more when it first draws with stone's wet program, off the screen or not, and whatever it said about being ready. So all of them are made behind the opening page, one by one; what is not done when the visitor comes in waits until rain is asked for, the stone's until the first drop has fallen: whoever walks in clear weather never stands still for the rain's sake. */
   private wetted(after = false) {
     const pause = async (what: 0 | 1 | 2) => {
-      if (what) { await new Promise((r) => setTimeout(r, 250)) /* some pictures between two of them */; for (const t = performance.now(); !this.dead && (this.entering || !['loading', 'ready'].includes(get().phase)) && (!get().rain || (what === 2 && !(this.u.uRain.value as number) && performance.now() - t < 3000)); ) await new Promise((r) => setTimeout(r, 50)) }
+      if (what) { await new Promise((r) => setTimeout(r, 250)) /* some pictures between two of them */; for (let t = 0; !this.dead && (this.entering || !['loading', 'ready'].includes(get().phase)) && (!get().rain || (what === 2 && !(this.u.uRain.value as number) && performance.now() - (t ||= performance.now()) < 3000 /* since rain was asked for */)); ) await new Promise((r) => setTimeout(r, 50)) }
       return !this.dead
     }
-    return this.drenched.prime([...this.rain!.parts, ...this.storm!.parts], () => { const a = this.rain!.shown(new V(0, 50, 40)), b = this.storm!.shown(); return () => { a(); b() } }, after ? pause : undefined, LEAD)
+    return this.drenched.prime([...this.rain!.parts, ...this.storm!.parts], () => { const a = this.rain!.shown(new V(0, 50, 40)), b = this.storm!.shown(); return () => { a(); b() } }, after ? pause : undefined, LEAD, () => get().rain)
   }
   private calm = { at: 0, since: 0, asked: 0, was: new THREE.Matrix4() }
   /** A chip that takes a moment for each new program was shown one for all rooms while the visitor came in. Once they have walked about for a minute and stand still, in dry weather, what is in sight goes over to its own. */
