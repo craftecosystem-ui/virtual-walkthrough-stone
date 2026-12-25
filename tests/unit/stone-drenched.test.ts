@@ -55,6 +55,13 @@ test('the first drop waits for the falling drops alone; what has no program yet 
   assert.deepEqual(told, ['0 false false 0000', '0 false false 1000', '1 true false 1100', '1 true false 1110', '2 true true 1111', '2 true true 1111', '2 true true 1111'])
 })
 
+test('the falling drops can be drawn with alone, long before the rest, and are not drawn with again', async () => {
+  const m = (n: string) => new THREE.Mesh(new THREE.BufferGeometry(), new THREE.RawShaderMaterial({ vertexShader: n, fragmentShader: n })), parts = [m('a'), m('b'), m('c'), m('d')], drawn: string[] = [], scene = new THREE.Scene()
+  const d = new Drenched({ compileAsync: async () => {}, render: (s: THREE.Scene) => { drawn.push(((s.children[0] as THREE.Mesh).material as THREE.RawShaderMaterial).vertexShader) }, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => ({ flush() {} }) } as never, scene, new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) }))
+  await d.prime(parts, undefined, async (what) => !what, 2); assert.equal(drawn.join(''), 'ab'); assert.deepEqual([d.ready, d.full, parts.map((p) => p.layers.mask).join('')], [true, false, '1100'])
+  await d.prime(parts, undefined, async () => true, 2); assert.equal(drawn.join(''), 'abcd'); assert.deepEqual([d.ready, d.full, parts.map((p) => p.layers.mask).join('')], [true, true, '1111'])
+})
+
 test('a chip that is quick with new programs gets a wet one for each room in sight, the nearest first; a slow one keeps the two and says so once', async () => {
   const cut = (n: number) => worded(STONE_FS.replace('#define MAPPED 0', '#define MAPPED 1'), { kinds: 1 << n, cuts: 1, rind: 0, places: 1 << n }), g = new THREE.BufferGeometry()
   for (const ms of [0, 130]) {
