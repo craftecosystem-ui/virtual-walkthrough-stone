@@ -23,14 +23,16 @@ window.SHADERS = SHADERS; window.quickLook = async (id) => { const f = await qui
 if (tier !== 'none') { const e = new Engine(document.querySelector('canvas'), tier); e.fixedScale = true; e.makers = MAKERS; window.S = { e, set, get, ready: false }
   e.load(PIECES, () => {}).then(() => { e.signs?.write((z) => ZONES.find((q) => q.id === z)?.name ?? z, 'Georgia, serif'); e.panels?.write({ lang: 'en', t: (k) => house[k], by: 'Presented by' }); /* the site writes them in the visitor's language */ set({ phase: 'walk' }); window.S.ready = true }).catch((x) => { window.S.err = String(x.stack) }) }`
 
-/** `before` runs in the page before anything else; `got` is filled with what was fetched; `slow`: a line of so many megabits; `page`: with what the page asks of the engine (session.ts), as S.page. */
-export async function open(tier = 'medium', { before = null, got = null, slow = 0, page = false } = {}) {
+/** `before` runs in the page before anything else; `got` is filled with what was fetched; `slow`: a line of so many megabits; `page`: with what the page asks of the engine (session.ts), as S.page; `helpers`: with the helpers off the page's thread, as in the served museum (without it the page does their work). */
+export async function open(tier = 'medium', { before = null, got = null, slow = 0, page = false, helpers = false } = {}) {
   const js = buildSync({ stdin: { contents: page ? `import * as PAGE from './src/stone/ui/session.ts'\n${ENTRY.replace('window.S = { e,', 'window.S = { page: PAGE, e,').replace("set({ phase: 'walk' });", "set({ phase: 'walk' }); PAGE.attach(e); e.start();")}` : ENTRY, resolveDir: ROOT, loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' }).outputFiles[0].text
   const pub = path.join(ROOT, 'public') + path.sep
+  const hand = helpers && fs.existsSync(path.join(ROOT, 'src/stone/engine/helper.worker.ts')) ? buildSync({ entryPoints: [path.join(ROOT, 'src/stone/engine/helper.worker.ts')], bundle: true, write: false, format: 'esm', logLevel: 'error' }).outputFiles[0].text : ''
   const packed = new Map(), squeeze = promisify(zlib.brotliCompress), srv = http.createServer((q, r) => {
     const u = decodeURIComponent(q.url.split('?')[0])
     if (u === '/') { r.setHeader('content-type', 'text/html'); return r.end('<body style="margin:0"><div style="width:100vw;height:100vh"><canvas style="width:100%;height:100%"></canvas></div><script type=module src=/main.js></script>') }
     if (u === '/main.js') { r.setHeader('content-type', 'text/javascript'); return r.end(js) }
+    if (hand && u === '/helper.worker.ts') { r.setHeader('content-type', 'text/javascript'); return r.end(hand) }
     const f = path.join(pub, u); if (!f.startsWith(pub) || !fs.existsSync(f)) { r.statusCode = 404; return r.end() }
     if (got) { const n = fs.statSync(f).size; got.bytes = (got.bytes ?? 0) + n; (got.files ??= {})[u] = n; (got.at ??= {})[u] ??= Date.now() }
     r.setHeader('content-type', TYPE[path.extname(f)] ?? 'application/octet-stream')

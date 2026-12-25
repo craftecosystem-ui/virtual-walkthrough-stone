@@ -6,7 +6,8 @@
  */
 import * as THREE from 'three'
 import { HEAD, IN_NAVE, LIGHT } from './shaders'
-import { BVHShaderGLSL, FloatVertexAttributeTexture, MeshBVH, MeshBVHUniformStruct, SAH } from 'three-mesh-bvh'
+import { BVHShaderGLSL } from 'three-mesh-bvh'
+import { SHEETS, type Grown, type Sheet } from './tree'
 
 const RT_GLSL = /* glsl */ `
 precision highp isampler2D;precision highp usampler2D;
@@ -33,22 +34,35 @@ o=vec4(min(c,vec3(24.)),1.);}
 
 export interface Traceable { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; /** light leaving each vertex, and its stone */ radiance: (i: number, out: number[]) => void }
 
-/** Everything rays can hit, in one tree. Yields between steps so the page stays alive. */
-export async function buildTree(parts: Traceable[], albedo: number[][]) {
+/** Done by a helper, so that the page stays alive; here only if there is no helper. */
+async function grown(pos: Float32Array, idx: Uint32Array, rad: Float32Array, signal?: AbortSignal): Promise<Grown & { here: boolean }> {
+  let w: Worker | null = null
+  try {
+    const helper = (w = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module', name: 'tree' }))
+    const tree = await new Promise<Grown | null>((ok, no) => {
+      signal?.addEventListener('abort', () => no(new Error('cancelled')), { once: true }); if (signal?.aborted) return no(new Error('cancelled'))
+      helper.onmessage = ({ data }: MessageEvent<{ tree?: Grown; lost?: string }>) => { if (!data.tree) console.warn('[stone] the tree is grown here:', data.lost); ok(data.tree ?? null) }; helper.onerror = (e) => { console.warn('[stone] no helper for the tree:', e.message); ok(null) }
+      helper.postMessage({ pos, idx, rad }) // copies: if the helper does not come up they are needed here
+    })
+    if (tree) return { ...tree, here: false }
+  } catch (e) { if (signal?.aborted) throw e } finally { w?.terminate() }
+  return { ...(await import('./tree')).grow(pos, idx, rad), here: true }
+}
+/** Everything rays can hit, in one tree. Yields between steps so the page stays alive. `lap` hears how long each step took. */
+export async function buildTree(parts: Traceable[], albedo: number[][], signal?: AbortSignal, lap: (what: string, ms?: number) => void = () => {}) {
   let nv = 0, ni = 0; for (const p of parts) { nv += p.geometry.getAttribute('position').count; ni += p.geometry.index?.count ?? p.geometry.getAttribute('position').count }
   const pos = new Float32Array(nv * 3), rad = new Float32Array(nv * 4), idx = new Uint32Array(ni), v = new THREE.Vector3(), out = [0, 0, 0, 0]; let a = 0, b = 0, t = performance.now()
+  const rest = async () => { await new Promise((r) => setTimeout(r, 0)); if (signal?.aborted) throw new Error('cancelled'); t = performance.now() }
   for (const p of parts) {
     const P = p.geometry.getAttribute('position'), I = p.geometry.index
-    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(p.matrix); pos.set([v.x, v.y, v.z], (a + i) * 3); p.radiance(i, out); rad.set(out, (a + i) * 4) }
-    if (I) for (let i = 0; i < I.count; i++) idx[b + i] = I.getX(i) + a; else for (let i = 0; i < P.count; i++) idx[b + i] = a + i
+    for (let i = 0; i < P.count; i++) { if (!(i & 4095) && performance.now() - t > 30) await rest(); v.fromBufferAttribute(P, i).applyMatrix4(p.matrix); pos.set([v.x, v.y, v.z], (a + i) * 3); p.radiance(i, out); rad.set(out, (a + i) * 4) }
+    for (let i = 0, n = I ? I.count : P.count; i < n; i++) { if (!(i & 65535) && performance.now() - t > 30) await rest(); idx[b + i] = (I ? I.getX(i) : i) + a }
     a += P.count; b += I?.count ?? P.count
-    if (performance.now() - t > 30) { await new Promise((r) => setTimeout(r, 0)); t = performance.now() }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1))
-  await new Promise((r) => setTimeout(r, 30))
-  const bvh = new MeshBVH(g, { strategy: SAH, maxLeafSize: 6 } as never), struct = new MeshBVHUniformStruct(); struct.updateFrom(bvh)
-  const tex = new FloatVertexAttributeTexture(); tex.updateFrom(new THREE.BufferAttribute(rad, 4) as never)
-  return { uniforms: { bvh: { value: struct }, uRad: { value: tex }, uAlb: { value: [...Array(14)].map((_, i) => new THREE.Vector3(...(albedo[i] ?? [0.4, 0.33, 0.27]))) }, uFrame: { value: 0 } }, triangles: ni / 3, dispose: () => { struct.dispose(); tex.dispose(); g.dispose() } }
+  lap('gather'); const g = await grown(pos, idx, rad, signal); lap(g.here ? 'tree, here' : 'tree'); lap('of it growing', g.grow); lap('of it packing', g.pack)
+  const texture = (s: Sheet) => { const x = new THREE.DataTexture(s.data as never, s.w, s.h, s.format as THREE.PixelFormat, s.type as THREE.TextureDataType); x.internalFormat = s.inside as THREE.PixelFormatGPU | null; x.minFilter = x.magFilter = THREE.NearestFilter; x.generateMipmaps = false; x.needsUpdate = true; return x }
+  const all = SHEETS.map((k) => texture(g[k])), [index, position, bvhBounds, bvhContents, uRad] = all
+  return { uniforms: { bvh: { value: { index, position, bvhBounds, bvhContents } }, uRad: { value: uRad }, uAlb: { value: [...Array(14)].map((_, i) => new THREE.Vector3(...(albedo[i] ?? [0.4, 0.33, 0.27]))) }, uFrame: { value: 0 } }, textures: all, bytes: SHEETS.reduce((n, k) => n + g[k].data.byteLength, 0), triangles: ni / 3, dispose: () => all.forEach((x) => x.dispose()) }
 }
 
 const VS = `precision highp float;in vec3 position;out vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`
