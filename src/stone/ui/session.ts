@@ -328,7 +328,7 @@ export async function photograph() {
   setPage({ sheet: null, photo: { stage: 'preparing', k: 0, url: '', room, name: `${SITE.fileStem}-${zone}.png` } })
   const m = e.visitor.marks; e.visitor.halt(); m?.clear()
   try {
-    const b = await e.photograph({ signal: stop.signal, type: 'image/png', onProgress: (k) => { const now = getPage().photo; if (k > 0 && now && !stop.signal.aborted) setPage({ photo: { ...now, stage: 'tracing', k } }) } })
+    const b = await e.photograph({ signal: stop.signal, type: 'image/png', onProgress: (k, ready) => { const now = getPage().photo; if (k > 0 && now && !stop.signal.aborted) setPage({ photo: { ...now, stage: ready ? 'tracing' : 'preparing', k } }) } })
     const now = getPage().photo
     if (stop.signal.aborted || engine !== e || !now) { if (engine === e) closePhoto(); return }
     taken = b; setPage({ photo: { ...now, stage: 'done', k: 1, url: URL.createObjectURL(b) } })

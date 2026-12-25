@@ -40,7 +40,9 @@ import { ROW } from '../world/wayin'
 import { noFlame, Alight, bowlAt, otherAt, DIM, DUSK, FACING, type Lit as Needy, placed as onFloor } from './alight'
 import { cloudUniform, lampOn, ofGrade, overcast, Lights, ownLight, ownRoom, tuned, waved } from '../sutradhar/light'
 import { setting, stand, touched } from '../sutradhar/lines'
-import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, type Traceable } from './photo'
+import { Average, buildTree, PIECE_FACTS, numbers, Rays, rayWords, STONE_FACTS, toCard, type Traceable } from './photo'
+import { AIM, Pieces } from './pieces'
+import type { Way } from './tree'
 import { openCollider } from '../world/collide'
 import { Body } from '../world/body'
 import { framed, looked, Shown, Water, waterUniforms } from './water'
@@ -51,8 +53,8 @@ import { Signs } from './signs'
 import { Panels } from './panels'
 import { LEAD, Rain, rainUniforms } from './rain'
 import { Storm } from './storm'
-import { answered } from './card'
-import { Drenched } from './drenched'
+import { answered, late } from './card'
+import { Drenched, whole as forAll } from './drenched'
 import type { Live, LiveKit, LiveMaker } from './live'
 import { HOURS, type Light } from '../sky/sun'
 import { bytes, json, lastByte, parsed } from './again'
@@ -160,6 +162,8 @@ const onChip = (g: THREE.BufferGeometry) => !!(g as unknown as { _listeners?: Re
 const inUse = (o: THREE.Object3D) => { const t = o.userData.patches as Patches | undefined; return !t?.own || !!(t.own.used & (1 << t.level!)) }
 /** Metres round the eye from anywhere within which nothing of a room may show for it to be left out of the picture. */
 const HIDE = 8
+/** Milliseconds a photograph's tree of stone stays on the card for the next one. */
+const KEEPS = 60000
 /** Kept for the next visit where this chip is slow with programs it has never drawn with (drenched.ts): the milliseconds. */
 const SLOW = 'stone:first-drawing-slow'
 
@@ -268,7 +272,7 @@ export class Engine {
     performance.mark('stone:building up'); await this.scatter()
     this.visitor.attach(new Body(await touch), this.helper); performance.mark('stone:plants up')
     if (this.dead) return
-    this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.signs = new Signs(this.scene, raw, Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.rain = new Rain(this.scene, this.u, raw, this.tier); this.drenched = new Drenched(this.gl, this.scene, this.camera, this.post.scene); this.drenched.rank = (m) => { const z = this.roomFor(m), at = this.flight || get().zone; return !z || z === at ? 0 : this.seen(at).includes(z) ? 1 : 2 }; this.drenched.apart = (m) => { const z = this.roomFor(m); if (z && CUBES[z] && this.cubes.has(z)) this.behind.add(z) }; try { const ms = Number(localStorage.getItem(SLOW)); if (ms > 1) { this.drenched.slow = true; this.drenched.cost = ms } } catch { /* no store: it is found out again */ } this.drenched.tell = (ms) => { try { localStorage.setItem(SLOW, String(Math.round(ms))) } catch { /* the same */ } }; this.drenched.calm = () => performance.now() - this.rested.at > 1000 && !!this.rain?.whole && !(this.u.uStorm.value as THREE.Vector4).z; this.storm = new Storm(this.scene, this.u, raw); this.panels = new Panels(this.scene, raw, this.tier === 'low', Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
+    this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.signs = new Signs(this.scene, raw, Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.rain = new Rain(this.scene, this.u, raw, this.tier); this.drenched = new Drenched(this.gl, this.scene, this.camera, this.post.scene); this.drenched.rank = (m) => { const z = this.roomFor(m), at = this.flight || get().zone; return !z || z === at ? 0 : this.seen(at).includes(z) ? 1 : 2 }; this.drenched.apart = (m) => { const z = this.roomFor(m); if (z && CUBES[z] && this.cubes.has(z)) this.behind.add(z) }; this.drenched.slow = late(this.gl.getContext() as WebGL2RenderingContext) /* known before the first room is lit: else that one gets a program of its own, and the one for all holds the picture twice more, in the middle of the walk */; try { const ms = Number(localStorage.getItem(SLOW)); if (ms > 1) { this.drenched.slow = true; this.drenched.cost = ms } } catch { /* no store: it is found out again */ } this.drenched.tell = (ms) => { try { localStorage.setItem(SLOW, String(Math.round(ms))) } catch { /* the same */ } }; this.drenched.calm = () => performance.now() - this.rested.at > 1000 && !!this.rain?.whole && !(this.u.uStorm.value as THREE.Vector4).z; this.storm = new Storm(this.scene, this.u, raw); this.panels = new Panels(this.scene, raw, this.tier === 'low', Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
     performance.mark('stone:sky, water and maps made'); this.setPieces(pieces)
     this.to = tuned(HOURS[get().hour], get().hour); this.applyHour(this.to, 1); if (this.to.w[2]! > 0) await this.moonUp(); if (this.dead) return
     this.gl.compile(this.scene, this.camera); performance.mark('stone:programs asked for')
@@ -1525,64 +1529,153 @@ export class Engine {
   private shot = false
   /** How long the last photograph's steps took, for the performance script. */
   laps: Record<string, number> = {}
+  /** The piece of the photograph handed to the graphics card last: what it is, in which round, how many rows; and the longest any piece took. If the card is lost, this says over what. */
+  piece = { what: '', round: 0, rows: 0, longest: 0, over: '' }
+  /** Where the time of the last photograph went, by name: how often, milliseconds in all, the longest once. `drawing` is spent on the page's own thread, `waiting for the card` is not; `rounds` is each pass from end to end. */
+  spent: Record<string, { n: number; ms: number; longest: number }> = {}
+  rounds: number[] = []
+  /** The last photograph's programs, kept till the next one has taken them over: getting them ready anew takes seconds. */
+  private darkroom: THREE.Material[] = []
+  /** The last photograph's tree of stone, kept while another one from the same place, in the same light, may follow: growing it takes most of the preparation. */
+  private forest: { key: string; tree: Awaited<ReturnType<typeof buildTree>>; bin: number } | null = null
+  private fell() { const f = this.forest; if (f) { clearTimeout(f.bin); f.tree.dispose(); this.forest = null } }
+  /** A stone's or a work's two programs for a photograph: the one that shows it in the traced light, and the one that says where it is and what of. */
+  private words(old: THREE.RawShaderMaterial, stone: boolean) { return [(stone && !this.roomsOwn ? forAll(old.fragmentShader) /* one program for all rooms: each of its own takes a card up to a second to get ready, and a photograph asks for all at once */ : old.fragmentShader).replace('#define PHOTO 0', '#define PHOTO 1'), stone ? STONE_FACTS : PIECE_FACTS] as const }
+  /** Everything a photograph draws, and whether it is stone. */
+  private sitters() {
+    const all: [THREE.Mesh, boolean][] = []; for (const c of this.chunks) if (c.zone !== 'land') for (const x of c.mesh.children) all.push([x as THREE.Mesh, true]); for (const l of this.lits.values()) for (const x of l.group.children) all.push([x as THREE.Mesh, true]); if (this.stands) all.push([this.stands, true]); for (const m of this.standsBy) all.push([m, true])
+    for (const q of this.placed.values()) for (const x of [q.far, q.near, q.full, q.copy]) x?.traverse((n) => { if ((n as THREE.Mesh).isMesh) all.push([n as THREE.Mesh, false]) }); return all
+  }
+  /** Whether photo mode is open; nothing while nobody has said. */
+  private studio: boolean | null = null
+  private opened = 0
+  /** The rays' own programs, held as long as photo mode is open: each photograph lets go of those it drew with. */
+  private rayRoom: THREE.Material[] = []
+  /** Photo mode opens: the programs of a photograph are got ready behind the picture, a few at a time. It closes: the tree of stone and the programs are let go. */
+  async photoMode(open: boolean) {
+    this.studio = open; const n = ++this.opened; if (!open) { if (!this.shot) this.packUp(); return } if (this.tier === 'low') return
+    const had = new Set<string>(), base = (m: THREE.RawShaderMaterial, fragmentShader: string) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: m.vertexShader, defines: m.defines, side: m.side, fragmentShader }), wait = () => new Promise((k) => setTimeout(k, 60)), stop = () => this.dead || n !== this.opened || this.shot
+    const rays = rayWords(), list = [...rays]; for (const [x, stone] of this.sitters()) { const m = x.material as THREE.RawShaderMaterial; if (m.fragmentShader) for (const f of this.words(m, stone)) { const k = JSON.stringify([m.vertexShader, f, m.defines, m.side]); if (!had.has(k)) { had.add(k); list.push(base(m, f)) } } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3))
+    try { while (list.length) { await wait(); if (stop()) break; const m = list.shift()!; (rays.includes(m) ? this.rayRoom : this.darkroom).push(m); await this.gl.compileAsync(new THREE.Mesh(g, m), this.camera) } } catch (e) { console.warn('[stone] a photograph gets its programs ready by itself', e) } finally { list.forEach((m) => m.dispose()); if (!this.studio && !this.shot) this.packUp() }
+  }
+  private packUp() { this.fell(); for (const r of [this.darkroom, this.rayRoom]) r.splice(0).forEach((m) => m.dispose()) }
+  /** For scripts/look/cut.mjs only: every room in full, to hold the photograph's lighter tree against it. */
+  allOfIt = false
+  /**
+   * The faces of a room that a photograph's rays may meet. Of every patch in the picture the very step that is drawn there, so that a ray that leaves the stone does not meet another one a hair above it; of what lies
+   * outside the picture, and only throws light into it, the coarsest, nowhere more than some centimetres off. Nothing: the room has no steps, or all of it is wanted.
+   */
+  private traced(c: Chunk, cam: THREE.Camera): { faces: ArrayLike<number>[]; key: number } | undefined {
+    const m = this.man.chunks[c.zone], far = m.far; if (!far || this.allOfIt) return undefined
+    const F = this.frustum.setFromProjectionMatrix(this.seenP.multiplyMatrices(cam.projectionMatrix, this.vp2.copy(cam.matrixWorld).invert())), box = new THREE.Box3(), tall = this.rows(cam), faces: ArrayLike<number>[] = [], shown = c.mesh.visible; let key = 7
+    const step = (is: boolean, d: number, was: number, has: (l: number) => boolean) => { let k = 0; for (let l = 0; l < far.length; l++) if (has(l + 1) && (!is || (this.coarse && far[l] * tall < 0.5 * d * (was > l ? 1.1 : 1)))) k = l + 1; key = (Math.imul(key, 31) + k) | 0; return k }
+    if (m.pieces) {
+      const of = new Map<Own, Map<number, ArrayLike<number>>>(); for (const o of c.mesh.children) { const t = o.userData.patches as Patches | undefined; if (t?.own) { let l = of.get(t.own); if (!l) of.set(t.own, (l = new Map())); l.set(t.level!, (o.userData.all as THREE.BufferGeometry[])[0].index!.array) } }
+      for (const o of c.mesh.children) { if ((o as THREE.Mesh).geometry.userData.borrows) continue; const t = o.userData.patches as Patches | undefined, w = t?.own; if (!w) { if (!t) faces.push((o as THREE.Mesh).geometry.index!.array); continue } if (t!.level) continue
+        for (let q = 0; q < t!.n; q++) { box.min.fromArray(t!.box, q * 6); box.max.fromArray(t!.box, q * 6 + 3); const k = step(shown && F.intersectsBox(this.margin.copy(box).expandByScalar(0.05)), box.distanceToPoint(this.lo.setFromMatrixPosition(cam.matrixWorld)), w.pick[q], (l) => w.from[l]![q] !== w.from[l]![q + 1]); const at = w.from[k]!, l = of.get(w)!.get(k)!; if (at[q + 1]! > at[q]!) faces.push((l as Uint32Array).subarray(at[q], at[q + 1])) } }
+      return { faces, key }
+    }
+    for (const o of c.mesh.children) { const g = o as THREE.Mesh, all = g.userData.all as THREE.BufferGeometry[] | undefined; if (g.geometry.userData.borrows /* its corners are its own, not the room's */) continue; if (!all) { faces.push(g.geometry.index!.array); continue } box.copy(g.geometry.boundingBox!).translate(g.position); const d = box.distanceToPoint(this.lo.setFromMatrixPosition(cam.matrixWorld)); faces.push(all[step(shown && F.intersectsBox(box), d, all.indexOf(g.geometry), (l) => !!all[l])]!.index!.array) }
+    return { faces, key }
+  }
+  private margin = new THREE.Box3()
+  /** How the tree is grown, and whether each room keeps its own program in a photograph; scripts/look/cut.mjs compares them. The dearest tree takes some four seconds longer to grow, and each of the 48 looks is then a quarter shorter: a whole photograph is done sooner, the first of a place too. */
+  parting: Way = 'dearest'
+  roomsOwn = false
+  /** For scripts/look/cut.mjs only: every kind of work in one piece. */
+  asOne = false
   /**
    * Holds the view still and traces it until it is clean, then hands back the picture.
    * `samples` 48 is clean, 96 is a print. Rejects with 'cancelled' if `signal` aborts.
    */
-  async photograph(o: { samples?: number; onProgress?: (k: number) => void; signal?: AbortSignal; type?: string } = {}): Promise<Blob> {
+  async photograph(o: { samples?: number; onProgress?: (k: number, ready: boolean) => void; signal?: AbortSignal; type?: string } = {}): Promise<Blob> {
     if (this.shot) throw new Error('A photograph is already being taken')
     if (this.struck) { this.storm?.hush(); this.struck = false; (this.u.uStorm.value as THREE.Vector4).z = 0; this.u.uFlare.value = 0; this.applyHour(this.to, this.mix) }
     this.shot = true; const total = o.samples ?? (this.tier === 'high' ? 96 : 48), zone = get().zone, sees = this.seen(zone), cam = this.camera, swaps: [THREE.Mesh, THREE.Material][] = []
-    let tree: Awaited<ReturnType<typeof buildTree>> | null = null, avg: Average | null = null, rays: Rays | null = null, compiling: Promise<unknown> = Promise.resolve(); this.laps = {}
-    const free: THREE.Material[] = [], rest = () => new Promise((k) => setTimeout(k, 0)), alive = () => { if (o.signal?.aborted || this.dead) throw new Error('cancelled') }
+    let tree: Awaited<ReturnType<typeof buildTree>>, avg: Average | null = null, rays: Rays | null = null, compiling: Promise<unknown> = Promise.resolve(); this.laps = {}; this.spent = {}; this.rounds = []; this.piece = { what: '', round: 0, rows: 0, longest: 0, over: '' }
+    const free: THREE.Material[] = [], tick = () => new Promise<void>((k) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); k() }; c.port2.postMessage(0) }), spend = (n: string, ms: number) => { const s = (this.spent[n] ??= { n: 0, ms: 0, longest: 0 }); s.n++; s.ms += ms; s.longest = Math.max(s.longest, ms) }, alive = () => { if (o.signal?.aborted || this.dead) throw new Error('cancelled') }
     try {
-      o.onProgress?.(0); await new Promise((k) => setTimeout(k, 30))
+      const PREPARED = 0.3, prepared = (k: number) => o.onProgress?.(PREPARED * k, false); prepared(0); await new Promise((k) => setTimeout(k, 30))
       const alb = this.man.albedo, sun = this.u.uSunCol.value as THREE.Vector3, gold = this.u.uGoldCol.value as THREE.Vector3, sky = this.u.uSky.value as THREE.Vector3, parts: Traceable[] = []
-      const walls = this.chunks.filter((c) => c.zone === 'terrain' || (c.zone !== 'land' && sees.includes(roomOf(c.zone)))); await Promise.all(walls.map((c) => this.cornered(c))); alive()
+      // rooms that show from this very place as more than a crumb: what lies farther sends no light into the picture that anybody could see
+      const e0 = cam.position, plain = this.sight?.knows(e0.x, e0.y, e0.z) ? this.sight.around(e0.x, e0.z, 1.5, true, e0.y - P.EYE) : undefined, near = sees.filter((z) => z === zone || !plain || plain.has(z))
+      const walls = this.chunks.filter((c) => c.zone === 'terrain' || (c.zone !== 'land' && (this.allOfIt || near.includes(roomOf(c.zone))))), keys: number[] = []; await Promise.all(walls.map((c) => this.cornered(c))); alive()
       for (const c of walls) {
-        const g = c.source, m = this.man.chunks[c.zone], S0 = g.getAttribute('_surface'), L = g.getAttribute('_light'), T = g.getAttribute('_tint')
-        parts.push({ geometry: g, matrix: new THREE.Matrix4().makeTranslation(m.lo[0], m.lo[1], m.lo[2]).scale(new V(m.ext, m.ext, m.ext)), radiance: (i, out) => { const mt = Math.round(S0.getX(i)), a = alb[mt] ?? alb[0], op = L.getX(i) ** 2, bs = (S0.getZ(i) / 255) ** 2, d = L.getY(i) ** 2 * 0.5, e = L.getZ(i) ** 2 * 0.5, t = [T.getX(i) ** 2, T.getY(i) ** 2, T.getZ(i) ** 2]; for (let k = 0; k < 3; k++) out[k] = a[k] * (op * sky.getComponent(k) + t[k] * (bs * sky.getComponent(k) + d * sun.getComponent(k) + e * gold.getComponent(k))); out[3] = mt } })
+        const g = c.source, m = this.man.chunks[c.zone], S0 = g.getAttribute('_surface'), L = g.getAttribute('_light'), T = g.getAttribute('_tint'), kind = numbers(S0, 0), back = numbers(S0, 2), open = numbers(L, 0), day = numbers(L, 1), low = numbers(L, 2), tint = [0, 1, 2].map((k) => numbers(T, k)), from = [...sky.toArray(), ...sun.toArray(), ...gold.toArray()]
+        const some = this.traced(c, cam); keys.push(some?.key ?? 0)
+        parts.push({ geometry: g, faces: some?.faces, matrix: new THREE.Matrix4().makeTranslation(m.lo[0], m.lo[1], m.lo[2]).scale(new V(m.ext, m.ext, m.ext)), radiance: (i, out) => { const mt = Math.round(kind(i)), a = alb[mt] ?? alb[0], op = open(i) ** 2, bs = (back(i) / 255) ** 2, d = day(i) ** 2 * 0.5, e = low(i) ** 2 * 0.5; for (let k = 0; k < 3; k++) out[k] = a[k] * (op * from[k] + tint[k](i) ** 2 * (bs * from[k] + d * from[k + 3] + e * from[k + 6])); out[3] = mt } })
       }
       for (const q of this.placed.values()) if (q.far && sees.includes(q.slot.zone) && Math.hypot(q.slot.x - cam.position.x, q.slot.z - cam.position.z) < 45) { const pr = q.uniforms.uProbe.value as THREE.Vector4[], e = pr.reduce((a, p) => a + p.x / 6, 0); q.far.updateMatrixWorld(true); q.far.traverse((n) => { const x = n as THREE.Mesh; if (x.isMesh) parts.push({ geometry: x.geometry, matrix: x.matrixWorld, radiance: (_, out) => { for (let k = 0; k < 3; k++) out[k] = 0.35 * (e * sky.getComponent(k)); out[3] = 13 } }) }) }
-      let mark = performance.now(); const lap = (n: string) => { this.laps[n] = Math.round(performance.now() - mark); mark = performance.now() }
-      tree = await buildTree(parts, alb); alive(); lap('tree')
+      let mark = performance.now(); this.piece.what = 'gathering the walls'; const lap = (n: string, ms?: number) => { if (ms === undefined) this.piece.what = `after ${n}`; this.laps[n] = Math.round(ms ?? performance.now() - mark); if (ms === undefined) mark = performance.now() }
+      prepared(0.05); const key = JSON.stringify([this.parting, keys, sun.toArray(), gold.toArray(), sky.toArray(), parts.map((p) => [p.geometry.uuid, p.matrix.elements])]); if (this.forest && this.forest.key !== key) this.fell()
+      if (this.forest) { tree = this.forest.tree; clearTimeout(this.forest.bin) } else { tree = await buildTree(parts, alb, o.signal, lap, this.parting, (k) => prepared(0.05 + 0.65 * k)); this.forest = { key, tree, bin: 0 } } alive(); prepared(0.7); const planted = !tree.textures.some((t) => (t.image as { data: unknown }).data); this.laps.megabytes = Math.round(tree.bytes / 1e6); this.laps.triangles = tree.triangles
       this.fit(1); const rt = this.post.scene, w = rt.width, h = rt.height, ctx = this.gl.getContext() as WebGL2RenderingContext, time = this.u.uTime.value as number
       avg = new Average(this.gl, w, h); rays = new Rays(w, h, { ...this.u, ...tree.uniforms }); const R = rays
       const lit = { uRtE: { value: R.out[0].texture }, uRtR: { value: R.out[1].texture }, uRtS: { value: R.out[2].texture } }, made = new Map<THREE.Material, [THREE.RawShaderMaterial, THREE.RawShaderMaterial]>()
       const swap = (x: THREE.Mesh, stone: boolean) => {
         const old = x.material as THREE.RawShaderMaterial; let m = made.get(old)
-        if (!m) { const base = { glslVersion: THREE.GLSL3, vertexShader: old.vertexShader, defines: old.defines, side: old.side }; m = [new THREE.RawShaderMaterial({ ...base, fragmentShader: old.fragmentShader.replace('#define PHOTO 0', '#define PHOTO 1'), uniforms: { ...old.uniforms, ...lit } }), new THREE.RawShaderMaterial({ ...base, fragmentShader: stone ? STONE_FACTS : PIECE_FACTS, uniforms: old.uniforms })]; made.set(old, m); free.push(...m) }
+        if (!m) { const words = this.words(old, stone), base = { glslVersion: THREE.GLSL3, vertexShader: old.vertexShader, defines: old.defines, side: old.side }; m = [new THREE.RawShaderMaterial({ ...base, fragmentShader: words[0], uniforms: { ...old.uniforms, ...lit } }), new THREE.RawShaderMaterial({ ...base, fragmentShader: words[1], uniforms: old.uniforms })]; made.set(old, m); free.push(...m) }
         swaps.push([x, old]); pairs.push([x, m[0], m[1]]); x.material = m[0]
       }, pairs: [THREE.Mesh, THREE.Material, THREE.Material][] = []
-      for (const c of this.chunks) if (c.zone !== 'land') c.mesh.children.forEach((x) => swap(x as THREE.Mesh, true)); for (const l of this.lits.values()) l.group.children.forEach((x) => swap(x as THREE.Mesh, true)); if (this.stands) swap(this.stands, true); for (const m of this.standsBy) swap(m, true)
-      for (const q of this.placed.values()) for (const x of [q.far, q.near, q.full, q.copy]) x?.traverse((n) => { if ((n as THREE.Mesh).isMesh) swap(n as THREE.Mesh, false) })
+      for (const [x, stone] of this.sitters()) swap(x, stone)
       for (const [x, m] of swaps) x.material = m; this.show(zone, cam, this.film.aerial); this.mirrored = null; this.reflect(); for (const [x, m] of pairs) x.material = m // the pools mirror the walking view: their picture is taken before the walls change over
       const solid = new Set<THREE.Object3D>(pairs.map((p) => p[0]))
-      const done = async () => { const f = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0); ctx.flush(); if (f) { for (;;) { const st = ctx.clientWaitSync(f, 0, 0); if (st !== ctx.TIMEOUT_EXPIRED) break; await rest() } ctx.deleteSync(f) } alive(); if (ctx.isContextLost()) throw new Error('The graphics card ran out of time') }
-      this.show(zone, cam, this.film.aerial); const gone = new Promise<never>((_, no) => o.signal?.addEventListener('abort', () => no(new Error('cancelled')), { once: true })); gone.catch(() => {}); compiling = Promise.all([this.gl.compileAsync(this.scene, cam), this.gl.compileAsync(R.scene, R.cam)]); await Promise.race([compiling, gone]); alive(); lap('compile')
+      const done = async () => { const from = performance.now(), f = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0); ctx.flush(); if (f) { for (;;) { const st = ctx.clientWaitSync(f, 0, 0); if (st !== ctx.TIMEOUT_EXPIRED) break; if (performance.now() - from < 5) await tick(); else await new Promise((k) => setTimeout(k, 1)) } ctx.deleteSync(f) } alive(); if (ctx.isContextLost()) throw new Error('The graphics card ran out of time') }
+      lap('prepare'); this.show(zone, cam, this.film.aerial); const gone = new Promise<never>((_, no) => o.signal?.addEventListener('abort', () => no(new Error('cancelled')), { once: true })); gone.catch(() => {}); compiling = Promise.all([this.gl.compileAsync(this.scene, cam), this.gl.compileAsync(R.scene, R.cam)]); await Promise.race([compiling, gone]); alive(); this.darkroom.splice(0).forEach((m) => m.dispose()); lap('compile')
       R.material.uniforms.uEye.value.copy(cam.position); rt.samples = 0; rt.dispose()
-      // Only the rays are slow, so only they are cut into tiles; the size follows what this graphics card manages.
-      let pic: THREE.Texture | null = null, size = 64
+      this.piece.what = 'the tree to the card'; if (!planted) await toCard(this.gl, tree.textures, done, (k) => prepared(0.7 + 0.3 * k)); prepared(1); lap('tree to the card')
+      // A card that is kept busy too long by one piece of work gives up, and its graphics are gone. So what is drawn at full size is handed over in pieces, each waited for. How large follows what this card manages, for each
+      // kind of work by itself (pieces.ts): what is quick for one kind is far too much for another.
+      // A card that does a whole round in no time is given whole rounds. A piece is only a window on the same picture, so the points come out the same.
+      const sizes = new Pieces(w, h); let pic: THREE.Texture | null = null, work = 0, whole = false
+      // While the card works on one piece the next one is already handed over, so that it never stands idle between two; more than two never wait. A piece's time runs from when the one before it was done.
+      let before: Promise<void> | null = null, free0 = 0
+      const drain = async () => { const b = before; before = null; await b }
+      const timed = async (what: string, round: number, rows: number, draw: () => void, took?: (ms: number) => void) => {
+        const t0 = performance.now(), p = this.piece; p.what = what; p.round = round; p.rows = rows; draw(); const t1 = performance.now(); spend(`drawing ${what}`, t1 - t0); if (whole) return
+        const last = before, mine = done().then(() => { const t2 = performance.now(), ms = Math.max(0, t2 - Math.max(t0, free0)); free0 = t2; spend(`the card, ${what}`, ms); work += ms; if (ms > p.longest) { p.longest = Math.round(ms); p.over = `${what}, round ${round}, ${rows} rows` } took?.(ms) })
+        mine.catch(() => {}); before = mine; await last; if (round === 0) await drain() // the first round feels its way
+      }
+      const next = (what: string, round: number, ms: number[]) => { if (!whole && !this.asOne) sizes.add(what, round, ms) }
+      const size = (what: string) => (whole || this.asOne ? h : sizes.size(what))
+      const strips = async (to: THREE.WebGLRenderTarget, what: string, round: number, draw: () => void, first?: (row: (name: string) => Promise<void>) => Promise<void>) => {
+        const auto = this.gl.autoClear, piece = (y: number, rows: number, name = what, took?: (ms: number) => void) => timed(name, round, rows, () => { to.scissor.set(0, y, w, rows); this.gl.autoClear = false; this.gl.setRenderTarget(to); draw(); this.gl.autoClear = auto }, took); to.scissorTest = true
+        // the first time a card draws with a program it may have to get it ready: one row says nothing about how large a piece may be, and is drawn again with the rest
+        try { if (round === 0 && !this.asOne && !sizes.known(what)) { if (first) await first((name) => piece(0, 1, name)); else await piece(0, 1, `first ${what}`); sizes.size(what) } for (let y = 0; y < h; ) { const rows = Math.min(size(what), h - y), at = y; y += rows; await piece(at, rows, what, (ms) => next(what, round, [ms])) } } finally { to.scissorTest = false; this.gl.autoClear = auto }
+      }
       for (let k = 0; k < total; k++) {
+        const begun = performance.now(); if (!whole) await done(); work = 0
         tree.uniforms.uFrame.value = k; this.u.uTime.value = time
-        cam.setViewOffset(w, h, ((k * 0.7548776662) % 1) - 0.5, ((k * 0.569840291) % 1) - 0.5, w, h); this.show(zone, cam, this.film.aerial); 
+        cam.setViewOffset(w, h, ((k * 0.7548776662) % 1) - 0.5, ((k * 0.569840291) % 1) - 0.5, w, h); this.show(zone, cam, this.film.aerial)
         const hid: THREE.Object3D[] = []; this.scene.traverse((n) => { const x = n as THREE.Mesh; if (((x as THREE.Mesh).isMesh || (n as THREE.Points).isPoints) && !solid.has(n) && n.visible) { n.visible = false; hid.push(n) } })
         for (const [x, , f] of pairs) x.material = f
-        this.gl.setClearColor(0, 0); this.gl.setRenderTarget(R.facts); this.gl.clear(); this.gl.render(this.scene, cam)
+        this.gl.setClearColor(0, 0); this.gl.setRenderTarget(R.facts); this.gl.clear(); await strips(R.facts, 'facts', k, () => this.gl.render(this.scene, cam))
         for (const [x, m] of pairs) x.material = m; for (const n of hid) n.visible = true
-        await done(); if (k === 0) lap('facts')
+        if (k === 0) lap('facts')
         for (let kind = 0; kind < 3; kind++) {
-          R.material.uniforms.uKind.value = kind; const t = R.out[kind]; t.scissorTest = true
-          for (let y = 0; y < h; ) { const th = Math.min(size, h - y); let slow = 0; for (let x = 0; x < w; x += size * 2) { const t0 = performance.now(); t.scissor.set(x, y, Math.min(size * 2, w - x), th); this.gl.setRenderTarget(t); this.gl.render(R.scene, R.cam); await done(); const ms = performance.now() - t0; if (k === 0 && !this.laps.first) this.laps.first = Math.round(ms); slow = Math.max(slow, ms) } y += th; if (slow < 40) size = Math.min(1024, size * 2); else if (slow > 250) size = Math.max(16, size >> 1) }
+          R.material.uniforms.uKind.value = kind; const t = R.out[kind], what = `rays ${kind}`, piece = (x: number, y: number, tw: number, th: number, name = what, took?: (ms: number) => void) => timed(name, k, th, () => { t.scissor.set(x, y, tw, th); this.gl.setRenderTarget(t); this.gl.render(R.scene, R.cam) }, took); t.scissorTest = true
+          if (k === 0 && !this.asOne) await piece(0, 0, 1, 1, `first ${what}`)
+          for (let y = 0; y < h; ) { const s = size(what), th = Math.min(s, h - y), tw = th < h ? s * 2 : w; const took: number[] = [], n = Math.ceil(w / tw); for (let x = 0; x < w; x += tw) await piece(x, y, Math.min(tw, w - x), th, what, (ms) => { if (took.push(ms) === n) next(what, k, took) }); y += th } t.scissorTest = false
         }
-        R.smooth(this.gl, 0); R.smooth(this.gl, 1); await done(); if (k === 0) lap('rays')
-        this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(rt); this.gl.clear(); this.gl.render(this.scene, cam); await done(); if (k === 0) lap('shade')
-        cam.clearViewOffset(); pic = avg.add(rt.texture); this.post.run(cam, this.expo, time, pic); o.onProgress?.((k + 1) / total)
-        await new Promise((r) => requestAnimationFrame(r)); alive(); if (rt.width !== w || rt.height !== h) throw new Error('cancelled')
+        for (const kind of [0, 1] as const) await R.smooth(this.gl, kind, (to, draw) => strips(to, 'smooth', k, draw)); if (k === 0) lap('rays')
+        // the stone in strips; then water, spray, flames and dust in one go: water looks at the finished stone beside it, not only at what lies in its own strip
+        const glassy: THREE.Object3D[] = [], stones: THREE.Object3D[] = []; this.scene.traverse((n) => { const m = (n as THREE.Mesh).material; if (m) ([m].flat().some((q) => q.transparent) ? glassy : stones).push(n) })
+        const without = async (l: THREE.Object3D[], draw: () => Promise<unknown>) => { const was = l.map((n) => n.layers.mask); for (const n of l) n.layers.mask = 0; try { await draw() } finally { l.forEach((n, i) => { n.layers.mask = was[i] }) } }
+        this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(rt); this.gl.clear(); if (this.asOne) await strips(rt, 'shade', k, () => this.gl.render(this.scene, cam)); else await without(glassy, () => strips(rt, 'shade', k, () => this.gl.render(this.scene, cam), async (row) => {
+          // getting all the programs of the stone ready at once took a Mac 3 to 13 seconds in one go, so each has its own turn
+          const kinds = new Map<string, THREE.Object3D[]>(), was = stones.map((n) => n.layers.mask); for (const n of stones) { const m = [(n as THREE.Mesh).material].flat()[0] as THREE.RawShaderMaterial, key = `${m.vertexShader}${m.fragmentShader}${JSON.stringify(m.defines ?? {})}${m.side}`, l = kinds.get(key); if (l) l.push(n); else kinds.set(key, [n]) }
+          let n = 0; try { for (const l of kinds.values()) { for (const x of stones) x.layers.mask = 0; for (const x of l) x.layers.mask = was[stones.indexOf(x)]; await row(`first shade, program ${++n}`) } } finally { stones.forEach((x, i) => { x.layers.mask = was[i] }) }
+        }))
+        if (!this.asOne) await without(stones, () => timed('water', k, h, () => { const auto = this.gl.autoClear; this.gl.autoClear = false; this.gl.setRenderTarget(rt); this.gl.render(this.scene, cam); this.gl.autoClear = auto })); if (k === 0) lap('shade')
+        cam.clearViewOffset(); const mean = avg; await timed('mean', k, h, () => { pic = mean.add(rt.texture) }); await timed('show', k, h, () => this.post.run(cam, this.expo, time, pic!)); await drain(); o.onProgress?.(PREPARED + (1 - PREPARED) * ((k + 1) / total), true)
+        const shown = performance.now(); await new Promise<void>((r) => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); r() }) }); spend('the screen', performance.now() - shown) // a page that lies behind another draws no frames
+        if (whole) { const t = performance.now(); await done(); spend('waiting for the card, whole round', performance.now() - t); if (performance.now() - begun > 400) whole = false } else if (!this.asOne) { sizes.settle(k); if (work < 2 * AIM) whole = true /* what a single piece may take */ }
+        this.rounds.push(Math.round(performance.now() - begun)); alive(); if (rt.width !== w || rt.height !== h) throw new Error('cancelled')
       }
-      this.post.run(cam, this.expo, time, pic)
-      return await new Promise<Blob>((ok, no) => this.canvas.toBlob((b) => (b ? ok(b) : no(new Error('The browser could not save the picture'))), o.type ?? 'image/png'))
-    } finally { cam.clearViewOffset(); { const r = this.post.scene; r.samples = this.post.samples; r.dispose(); this.fit() } for (const [x, m] of swaps) x.material = m; const clear = () => { free.forEach((m) => m.dispose()); tree?.dispose(); avg?.dispose(); rays?.dispose() }; void compiling.then(clear, clear); /* three.js would poll deleted programs for ever if they went while still compiling */ this.shot = false }
+      this.post.run(cam, this.expo, time, pic); const saving = performance.now()
+      return await new Promise<Blob>((ok, no) => this.canvas.toBlob((b) => (b ? ok(b) : no(new Error('The browser could not save the picture'))), o.type ?? 'image/png')).finally(() => spend('saving the picture', performance.now() - saving))
+    } finally { cam.clearViewOffset(); { const r = this.post.scene; r.samples = this.post.samples; r.dispose(); this.fit() } for (const [x, m] of swaps) x.material = m; const clear = () => { if (this.dead) free.forEach((m) => m.dispose()); else { for (const m of free as THREE.RawShaderMaterial[]) for (const u of ['uRtE', 'uRtR', 'uRtS']) if (m.uniforms[u]) m.uniforms[u] = { value: null }; this.darkroom.push(...free) } { const f = this.forest; if (f) { clearTimeout(f.bin); if (this.dead || f.tree.textures.some((t) => (t.image as { data: unknown }).data) /* stopped half way to the card */) this.fell(); else f.bin = window.setTimeout(() => this.fell(), KEEPS) } if (this.studio === false) this.packUp() } avg?.dispose(); rays?.dispose() }; void compiling.then(clear, clear); /* three.js would poll deleted programs for ever if they went while still compiling */ this.shot = false }
   }
 
   frame(step?: number) {
@@ -1642,5 +1735,5 @@ export class Engine {
     for (let k = 0; k < 400; k++) { const e = this.camera.position, z = get().zone; const todo = [...this.placed.values()].filter((q) => this.seen(z).includes(q.slot.zone) && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < 60 && q.state !== 3 && (!q.far || (near && !q.near && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < this.grade.near))); if (!todo.length && !this.busy && !this.cubeJobs.length) break; await new Promise((r) => setTimeout(r, 30)) }
   }
   teleport(x: number, z: number, yaw: number, pitch: number, y: number) { this.film.stop(); this.visitor.place(x, z, yaw, pitch, y) }
-  dispose() { this.dead = true; this.drenched?.dispose(); this.gone.abort(); this.pull.abort(); this.signs?.dispose(); this.panels?.dispose(); this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.helper?.stop(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
+  dispose() { this.dead = true; this.packUp(); this.drenched?.dispose(); this.gone.abort(); this.pull.abort(); this.signs?.dispose(); this.panels?.dispose(); this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.helper?.stop(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
 }
