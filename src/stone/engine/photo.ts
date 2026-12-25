@@ -57,14 +57,14 @@ async function grown(walls: Walls, way: Way, said: (k: number) => void, signal?:
 }
 /** Every wall in one list, a little at a time so that the page stays alive. */
 export async function gather(parts: Traceable[], signal?: AbortSignal, said: (k: number) => void = () => {}): Promise<Walls> {
-  let t = performance.now(), nv = 0, ni = 0; const rest = async () => { await new Promise((r) => setTimeout(r, 0)); if (signal?.aborted) throw new Error('cancelled'); if (pos) said((a + b) / (nv + ni)); t = performance.now() }
-  let pos: Float32Array<ArrayBuffer> | undefined, a = 0, b = 0
+  let t = performance.now(), nv = 0, ni = 0; const rest = async () => { await new Promise((r) => setTimeout(r, 0)); if (signal?.aborted) throw new Error('cancelled'); if (all) said((a + b) / all); t = performance.now() }
+  let all = 0, a = 0, b = 0
   // of a wall of which only some faces are wanted, only their corners come along: `to`, the new number of each, counted from one
   const few = new Map<Traceable, { to: Uint32Array; used: Uint32Array }>()
   for (const p of parts) { const n = p.geometry.getAttribute('position').count; if (!p.faces) { nv += n; ni += p.geometry.index?.count ?? n; continue }
     const to = new Uint32Array(n), used = new Uint32Array(n); let k = 0; for (const f of p.faces) { for (let i = 0; i < f.length; i++) { const c = f[i]!; if (!to[c]) { used[k] = c; to[c] = ++k } } ni += f.length; if (performance.now() - t > 30) await rest() }
     few.set(p, { to, used: used.slice(0, k) }); nv += k }
-  pos = new Float32Array(nv * 3); const rad = new Float32Array(nv * 4), idx = new Uint32Array(ni), out = [0, 0, 0, 0]
+  all = nv + ni; const pos = new Float32Array(nv * 3), rad = new Float32Array(nv * 4), idx = new Uint32Array(ni), out = [0, 0, 0, 0]
   for (const p of parts) {
     const P = p.geometry.getAttribute('position'), I = p.geometry.index, X = numbers(P, 0), Y = numbers(P, 1), Z = numbers(P, 2), e = p.matrix.elements, own = few.get(p), J = I ? numbers(I, 0) : null, of = p.radiance
     for (let j = 0, n = own ? own.used.length : P.count; j < n; j++) { const i = own ? own.used[j]! : j; if (!(j & 4095) && performance.now() - t > 30) await rest(); const x = X(i), y = Y(i), z = Z(i), k = (a + j) * 3, r = (a + j) * 4; for (let c = 0; c < 3; c++) pos[k + c] = e[c]! * x + e[c + 4]! * y + e[c + 8]! * z + e[c + 12]!; of(i, out); rad[r] = out[0]!; rad[r + 1] = out[1]!; rad[r + 2] = out[2]!; rad[r + 3] = out[3]! }
