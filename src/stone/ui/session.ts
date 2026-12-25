@@ -74,7 +74,16 @@ export function attach(e: Engine) {
   return () => { off(); shutter?.abort(); closePhoto(); cancelAnimationFrame(fading); pending = null; stay(); if (engine === e) engine = null; setPage({ aloft: null, view: null, live: null, closer: false, guide: null, shoot: false, film: null, sheet: null, paused: false, station: null, near: null }) }
 }
 /** The view behind the entry screen. */
-export function backdrop() { engine?.film.play(0, filmEnd()); set({ phase: 'ready' }) }
+export function backdrop() { if (engine) engine.entering = false; engine?.film.play(0, filmEnd()); set({ phase: 'ready' }) }
+let passing = false
+/** Whether they are at the opening page still and on the way nowhere; then the work behind it goes on. */
+export function remains() { const e = engine, out = !!e && !passing && !waiting && !pending && get().phase === 'ready'; if (out) e.entering = false; return out }
+/** From the opening page into the museum. What the card has been asked for behind it is done first: one stays where one is, with the button pressed, and never sees a room or a change that stands still. */
+export async function through(change: () => void) {
+  const e = engine; if (!e || passing) return; passing = true; e.entering = true
+  try { await e.answered() } finally { passing = false }
+  if (e === engine) change()
+}
 
 let fading = 0, began = 0, /** since when the eyes are shut on a new place; 0 when they are not */ dark = 0, pending: (() => void) | null = null
 /** Dip to black, change, come back: the only way the view ever jumps. A second request before the dark replaces the first. The eyes open on a room only when everything seen from there stands in it. */

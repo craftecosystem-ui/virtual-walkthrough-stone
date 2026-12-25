@@ -9,6 +9,7 @@
  * wet program for each room, with only what the room's dry one has: the room one stands in first, then those in sight. A slow one keeps the two: there are more than twenty of the others.
  */
 import * as THREE from 'three'
+import { answered } from './card'
 import { HEAD } from './shaders'
 
 type Stone = THREE.Mesh<THREE.BufferGeometry, THREE.RawShaderMaterial>
@@ -91,7 +92,7 @@ export class Drenched {
   /** Stones whose wet program could not be had: they stay with their dry one, which gets wet too, only plainer. */
   private failed = new Set<THREE.Material>()
   private words(m: THREE.RawShaderMaterial) { return m.fragmentShader.includes('#ifdef RAIN') ? m.vertexShader + whole(m.fragmentShader) : m.vertexShader + m.fragmentShader }
-  /** `rest`: asked between the drawings, so that no picture has two of them to wait for; when it says no, what is not yet drawn with stays undone. */
+  /** `rest`: asked before each drawing, so that no picture has two of them to wait for, and since somebody may have come in while the program was linked; when it says no, what is not yet drawn with stays undone. */
   private async make(stones: Stone[], rest?: () => Promise<boolean>, own = false) {
     const trial = new THREE.Group(), made: { m: THREE.Mesh; d: THREE.RawShaderMaterial; t: { wet: THREE.RawShaderMaterial; ready: boolean } }[] = [], here = new Set<THREE.Material>()
     for (const m of [...stones].sort((a, b) => size(b) - size(a))) { const d = this.dry.get(m.material) ?? m.material; if ((own ? this.owned : this.twin).has(d) || here.has(d)) continue; here.add(d)
@@ -100,7 +101,7 @@ export class Drenched {
     if (!made.length) return
     await this.gl.compileAsync(trial, this.camera)
     for (const { m, d, t } of made) { const k = own ? this.same(d) : this.words(d)
-      if (!this.known.has(k)) { let most = NaN /* one of the two is enough to be slow: what a chip builds for the first it often has for the second */; for (const kind of [0, 1]) { if (kind && rest && !(await rest())) return; const ms = await this.timed(m, kind); if (!(ms <= most)) most = Number.isNaN(ms) ? most : ms } this.known.add(k); this.judge(most) } this.dry.set(t.wet, d); this.kind.set(t.wet, true); t.ready = true; const was = this.twin.get(d)?.wet; this.twin.set(d, t); if (own) { this.owned.add(d); if (was) for (const s of this.stones()) if (s.material === was) s.material = t.wet } }
+      if (!this.known.has(k)) { let most = NaN /* one of the two is enough to be slow: what a chip builds for the first it often has for the second */; for (const kind of [0, 1]) { if (rest && !(await rest())) return; const ms = await this.timed(m, kind); if (!(ms <= most)) most = Number.isNaN(ms) ? most : ms } this.known.add(k); this.judge(most) } this.dry.set(t.wet, d); this.kind.set(t.wet, true); t.ready = true; const was = this.twin.get(d)?.wet; this.twin.set(d, t); if (own) { this.owned.add(d); if (was) for (const s of this.stones()) if (s.material === was) s.material = t.wet } }
   }
   /** Whether this chip is quick with a program it has never drawn with: known after the first of them. Slow once is slow for good, for the next visit too: what a browser has kept from the last one looks quick. */
   quick = false
@@ -110,9 +111,11 @@ export class Drenched {
   private judge(ms: number) { if (ms >= QUICK) { this.slow = true; this.quick = false; this.tell() } else if (ms < QUICK && !this.slow) this.quick = true }
   /** The words of a stone's dry program: on a slow chip what serves every room, for each new program holds the picture once, however little is in it; both draw the same. */
   told(fragment: string) { return this.slow ? whole(fragment) : fragment }
-  /** A stone's dry program is drawn with once where nobody looks, on both kinds of target, before the stone shows with it; and that tells whether the chip is slow. `m` lies where its stone does. */
-  async heard(m: THREE.Mesh<THREE.BufferGeometry, THREE.RawShaderMaterial>) {
+  /** A stone's dry program is drawn with once where nobody looks, on both kinds of target, before the stone shows with it; and that tells whether the chip is slow, unless `tells` is off. `m` lies where its stone does. */
+  async heard(m: THREE.Mesh<THREE.BufferGeometry, THREE.RawShaderMaterial>, tells = true) {
     const k = `dry ${m.material.vertexShader}${m.material.fragmentShader}`; if (!this.like || this.known.has(k)) return; this.known.add(k); await this.gl.compileAsync(m, this.camera)
+    if (!tells) { for (const kind of [0, 1]) this.first(m, false, kind); return }
+    if (this.gl.getContext().fenceSync) await answered(this.gl.getContext() as WebGL2RenderingContext, 3000) // what lies before it on the card is not its own time
     let most = NaN; for (const kind of [0, 1]) { const ms = await this.timed(m, kind); if (!(ms <= most) && !Number.isNaN(ms)) most = ms } this.judge(most)
   }
   /** Dry programs that need no other wet one any more. */
@@ -121,9 +124,8 @@ export class Drenched {
   /** Milliseconds a first drawing takes the chip beyond what the same one takes again; nothing where that cannot be told, or where it coloured no point. */
   private async timed(m: THREE.Mesh, kind: number) { const one = await this.done(() => this.first(m, false, kind)); return one === undefined ? NaN : one - ((await this.done(() => this.first(m, false, kind))) ?? NaN) }
   private async done(draw: () => void): Promise<number | undefined> {
-    const g = this.gl.getContext?.() as WebGL2RenderingContext | undefined, away = () => typeof document !== 'undefined' && document.hidden, from = performance.now(), hid = away(), ask = g?.createQuery?.() ?? null; if (ask) g!.beginQuery(g!.ANY_SAMPLES_PASSED, ask); try { draw() } finally { if (ask) g!.endQuery(g!.ANY_SAMPLES_PASSED) }
-    const s = g?.fenceSync?.(g.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!g || !s) { await new Promise((r) => setTimeout(r)); return undefined }
-    g.flush(); while (g.clientWaitSync(s, 0, 0) === g.TIMEOUT_EXPIRED && performance.now() - from < 9000) await new Promise((r) => setTimeout(r, 4)); g.deleteSync(s); const took = performance.now() - from
+    const g = this.gl.getContext?.() as WebGL2RenderingContext | undefined, away = () => typeof document !== 'undefined' && document.hidden, hid = away(), ask = g?.createQuery?.() ?? null, from = performance.now(); if (ask) g!.beginQuery(g!.ANY_SAMPLES_PASSED, ask); try { draw() } finally { if (ask) g!.endQuery(g!.ANY_SAMPLES_PASSED) }
+    if ((await answered(g, 9000)) === undefined || !g) return undefined; const took = performance.now() - from // with the drawing itself: some browsers wait in it
     let seen = true; if (ask) { for (let k = 0; k < 50 && !g.getQueryParameter(ask, g.QUERY_RESULT_AVAILABLE); k++) await new Promise((r) => setTimeout(r, 4)); seen = !!g.getQueryParameter(ask, g.QUERY_RESULT); g.deleteQuery(ask) }
     return hid || away() || !seen ? undefined : took
   }

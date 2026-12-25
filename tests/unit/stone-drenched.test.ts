@@ -45,14 +45,14 @@ test('after the doors the wet programs come one by one, each after a rest, and s
   const d = new Drenched({ compileAsync: async (o: THREE.Object3D) => { assert.equal(o.children.length, 1); told.push(((o.children[0] as THREE.Mesh).material as THREE.RawShaderMaterial).vertexShader) }, render: () => {}, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => ({ flush() {} }) } as never, scene, new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) }))
   let left = 1; const rest = async () => { told.push('rest'); return left-- > 0 }
   await d.prime(parts, undefined, rest); assert.deepEqual(told, ['rest', 'a', 'rest'], 'stopped'); told.length = 0; left = 9
-  await d.prime(parts, undefined, rest); assert.deepEqual(told, ['rest', 'b', 'rest', 'c', 'rest', 'rest', 'd', 'rest'], 'and goes on where it was, with a rest between the two drawings of a stone too')
+  await d.prime(parts, undefined, rest); assert.deepEqual(told, ['rest', 'b', 'rest', 'c', 'rest', 'rest', 'rest', 'd', 'rest', 'rest'], 'and goes on where it was, with a rest between the two drawings of a stone too')
 })
 
 test('the first drop waits for the falling drops alone; what has no program yet is left out of the picture', async () => {
   const m = (n: string, rain = false) => new THREE.Mesh(new THREE.BufferGeometry(), new THREE.RawShaderMaterial({ vertexShader: n, fragmentShader: rain ? `${n}\n#ifdef RAIN\n#endif` : n })), parts = [m('a'), m('b'), m('c'), m('d')], scene = new THREE.Scene(), told: string[] = []; scene.add(m('stone', true))
   const d = new Drenched({ compileAsync: async () => {}, render: () => {}, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => ({ flush() {} }) } as never, scene, new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) }))
   await d.prime(parts, undefined, async (what) => { told.push(`${what} ${d.ready} ${d.full} ${parts.map((p) => p.layers.mask).join('')}`); return true }, 2)
-  assert.deepEqual(told, ['0 false false 0000', '0 false false 1000', '1 true false 1100', '1 true false 1110', '2 true true 1111', '2 true true 1111'])
+  assert.deepEqual(told, ['0 false false 0000', '0 false false 1000', '1 true false 1100', '1 true false 1110', '2 true true 1111', '2 true true 1111', '2 true true 1111'])
 })
 
 test('a chip that is quick with new programs gets a wet one for each room in sight, the nearest first; a slow one keeps the two and says so once', async () => {
@@ -78,4 +78,11 @@ test('on a slow chip every room is drawn with the program that serves all, on a 
     const texts = [1, 2, 3].map((n) => d.told(cut(n))); assert.equal(new Set(texts).size, slow ? 1 : 3)
     for (const fragmentShader of texts) await d.heard(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.RawShaderMaterial({ vertexShader: 'v', fragmentShader }))); assert.equal(drawn, slow ? 2 : 6, 'each on both targets')
   }
+})
+
+test('who comes in while a wet program is being linked does not have to wait for its first drawing', async () => {
+  const scene = new THREE.Scene(); let walks = false, drawn = 0; scene.add(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.RawShaderMaterial({ vertexShader: 'v', fragmentShader: '#ifdef RAIN\n#endif' })))
+  const d = new Drenched({ compileAsync: async () => { walks = true }, render: () => { drawn++ }, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => ({ flush() {} }) } as never, scene, new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) }))
+  void d.prime([], undefined, async () => { while (walks) await new Promise((r) => setTimeout(r, 5)); return true }); await new Promise((r) => setTimeout(r, 40)); assert.equal(drawn, 0)
+  walks = false; await new Promise((r) => setTimeout(r, 60)); assert.ok(drawn >= 2, 'and it is drawn with once rain is asked for')
 })
