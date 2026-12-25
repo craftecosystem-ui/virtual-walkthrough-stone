@@ -70,3 +70,12 @@ test('a chip that is quick with new programs gets a wet one for each room in sig
     d.update(1, false, 0); assert.deepEqual(m.map((x) => x.material), dry, 'and the dry ones come back')
   }
 })
+
+test('on a slow chip every room is drawn with the program that serves all, on a quick one with its own; each is drawn with once aside', async () => {
+  const cut = (n: number) => worded(STONE_FS.replace('#define MAPPED 0', '#define MAPPED 1'), { kinds: 1 << n, cuts: 1, rind: 0, places: 1 << n })
+  for (const slow of [false, true]) {
+    let drawn = 0; const d = new Drenched({ compileAsync: async () => {}, render: () => { drawn++ }, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => ({ flush() {} }) } as never, new THREE.Scene(), new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) })); d.slow = slow
+    const texts = [1, 2, 3].map((n) => d.told(cut(n))); assert.equal(new Set(texts).size, slow ? 1 : 3)
+    for (const fragmentShader of texts) await d.heard(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.RawShaderMaterial({ vertexShader: 'v', fragmentShader }))); assert.equal(drawn, slow ? 2 : 6, 'each on both targets')
+  }
+})

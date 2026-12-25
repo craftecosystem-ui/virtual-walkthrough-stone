@@ -100,13 +100,21 @@ export class Drenched {
     if (!made.length) return
     await this.gl.compileAsync(trial, this.camera)
     for (const { m, d, t } of made) { const k = own ? this.same(d) : this.words(d)
-      if (!this.known.has(k)) { let most = NaN /* one of the two is enough to be slow: what a chip builds for the first it often has for the second */; for (const kind of [0, 1]) { if (kind && rest && !(await rest())) return; const ms = await this.timed(m, kind); if (!(ms <= most)) most = Number.isNaN(ms) ? most : ms } this.known.add(k); if (most >= QUICK) { this.slow = true; this.quick = false; this.tell() } else if (most < QUICK && !this.slow) this.quick = true } this.dry.set(t.wet, d); this.kind.set(t.wet, true); t.ready = true; const was = this.twin.get(d)?.wet; this.twin.set(d, t); if (own) { this.owned.add(d); if (was) for (const s of this.stones()) if (s.material === was) s.material = t.wet } }
+      if (!this.known.has(k)) { let most = NaN /* one of the two is enough to be slow: what a chip builds for the first it often has for the second */; for (const kind of [0, 1]) { if (kind && rest && !(await rest())) return; const ms = await this.timed(m, kind); if (!(ms <= most)) most = Number.isNaN(ms) ? most : ms } this.known.add(k); this.judge(most) } this.dry.set(t.wet, d); this.kind.set(t.wet, true); t.ready = true; const was = this.twin.get(d)?.wet; this.twin.set(d, t); if (own) { this.owned.add(d); if (was) for (const s of this.stones()) if (s.material === was) s.material = t.wet } }
   }
   /** Whether this chip is quick with a program it has never drawn with: known after the first of them. Slow once is slow for good, for the next visit too: what a browser has kept from the last one looks quick. */
   quick = false
   slow = false
   /** Told when it has turned out slow. */
   tell: () => void = () => {}
+  private judge(ms: number) { if (ms >= QUICK) { this.slow = true; this.quick = false; this.tell() } else if (ms < QUICK && !this.slow) this.quick = true }
+  /** The words of a stone's dry program: on a slow chip what serves every room, for each new program holds the picture once, however little is in it; both draw the same. */
+  told(fragment: string) { return this.slow ? whole(fragment) : fragment }
+  /** A stone's dry program is drawn with once where nobody looks, on both kinds of target, before the stone shows with it; and that tells whether the chip is slow. `m` lies where its stone does. */
+  async heard(m: THREE.Mesh<THREE.BufferGeometry, THREE.RawShaderMaterial>) {
+    const k = `dry ${m.material.vertexShader}${m.material.fragmentShader}`; if (!this.like || this.known.has(k)) return; this.known.add(k); await this.gl.compileAsync(m, this.camera)
+    let most = NaN; for (const kind of [0, 1]) { const ms = await this.timed(m, kind); if (!(ms <= most) && !Number.isNaN(ms)) most = ms } this.judge(most)
+  }
   /** Dry programs that need no other wet one any more. */
   private owned = new Set<THREE.Material>()
   private same(d: THREE.RawShaderMaterial) { return `own ${d.vertexShader}${d.fragmentShader}` }
