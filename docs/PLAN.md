@@ -1,5 +1,8 @@
 # Writing a plan
 
+> The tables on the court and the northern half further down were written while these rooms were built. All of them have since been carved, lit and pictured, and have been online since
+> 25 December 2026; all 201 stands are taken, and a new room now needs its words in every language of `src/stone/i18n/languages.ts`.
+
 The museum's plan is data: `LAYOUT` in `src/stone/world/plan.ts`. `lay()` (`layout.ts`) turns it into the functions everything walks by; the map, the studio, the robots and the tests read the same data.
 
 | Part | What it says |

@@ -104,7 +104,7 @@ never offered in the Bazaar.
 | **Real height** | measured; empty when unknown |
 | **Confirmed** | on only when the workshop has said so |
 
-Name a maker only with the maker's consent, as they write it. Labels are written in English; the other languages stand in `src/stone/i18n/words/<language>.json`, Hindi and Bengali partly in `works.hi.ts` and `works.bn.ts`. There is no field for them in the studio yet.
+Name a maker only with the maker's consent, as they write it. Labels are written in English; the other languages stand in `src/stone/i18n/words/<language>.json`, Hindi and Bengali partly in `works.hi.ts` and `works.bn.ts`. The studio has no field for them; words for one language can be set in Sutradhar.
 
 ---
 
@@ -147,8 +147,8 @@ For works that ship with the museum. Keep raw downloads **outside the repository
 | Measure | `node src/stone/content/measure.mjs` | true sizes into `dims.json`, for the fit checks |
 | Check | `node scripts/pieces/winding.mjs <id>`, `npm test` | does it face outward, does it fit, is it credited |
 
-`download.mjs` reads the licences that `scripts/pieces/fetch/detail.mjs` writes down. That script still names a folder on one computer in its second line; change it
-before use. The workshop's own files are named in `scripts/pieces/team.json`; world scans by the first six characters of their Sketchfab id. A piece that needs a new
+`download.mjs` reads the licences that `scripts/pieces/fetch/detail.mjs` writes down. It is run as `node scripts/pieces/fetch/detail.mjs <folder> <key> …` and
+looks in that folder for `col/found.json`, the list that `search.mjs` wrote. The workshop's own files are named in `scripts/pieces/team.json`; world scans by the first six characters of their Sketchfab id. A piece that needs a new
 stand also needs `node scripts/world/bake.mjs --probes`, which traces the light at that stand.
 
 | File in `public/pieces` | Holds |

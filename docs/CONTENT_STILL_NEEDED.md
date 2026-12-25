@@ -5,7 +5,7 @@
 
 # <img src="readme-kit/assets/icons/archive.svg" width="32" align="top" alt="">&nbsp; What the museum still needs
 
-What the workshop and the owner are still to send, decide or try. Until then the museum either says that a fact is not confirmed or stays
+What is still to be sent, decided or tried. Until then the museum either says that a fact is not confirmed or stays
 silent about it: no stone, maker, size or price has been invented and passed off as true.
 
 ```mermaid
@@ -79,7 +79,7 @@ How to switch payment on is in [PAYMENTS.md](PAYMENTS.md).
 ## Smaller gaps in the building
 
 - Some of the world's scans hold no more detail than they show. Replace the softest first; see [AUDIT.md](AUDIT.md).
-- The twelve newest works are not in *The Mason's Eye* or *Where in the World*.
+- *The Mason's Eye* asks for 138 of the 186 works, *Where in the World* for 70.
 - Rain uses the stored light of a dry day.
 
 <picture>
