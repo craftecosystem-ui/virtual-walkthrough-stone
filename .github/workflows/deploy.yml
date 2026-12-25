@@ -24,6 +24,7 @@ jobs:
   verify:
     name: ${{ matrix.run }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -43,6 +44,7 @@ jobs:
   test-postgres:
     name: test on Postgres
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     services:
       postgres:
         image: postgres:17
@@ -102,6 +104,7 @@ jobs:
     name: sculptures to the CDN
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: node scripts/deploy/pieces.mjs dry
@@ -119,6 +122,7 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: [verify, test-postgres, opens]
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     concurrency: db-migrate-production
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
