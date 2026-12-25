@@ -32,7 +32,7 @@ export const SHOTS: Shot[] = [
   card('f-pattern', 'day', see(wk(84.6, 0.7), wk(90, 0), 6), 54), card('f-inlay', 'day', see([-64.4, -20.5], [-66.7, -21.3], 3), 46), card('f-headset', 'day', [0, -45.5, 180, 6, up], 72), card('f-india', 'day', see([MAP.x + 1.2, MAP.z - 9.4], [MAP.x, MAP.z], 9), 56),
   // light and weather
   card('f-rain', 'day', [9, 33, 344, 15, 0], 58, { air: 'rain' }),
-  card('f-storm', 'night', [13.1, 35.94, 340, 7, P.RIM.y], 62, { air: 'storm' }), card('f-moon', 'night', [...on(26, 15), 202, 31, 0], 74), // a bolt over the mountain, from the Rim; and the moon beside the tower, where the night's shadows say it stands
+  card('f-storm', 'night', [13.1, 35.94, 340, 7, P.RIM.y], 62, { air: 'storm' }), card('f-moon', 'night', [...on(31, 15), 202, 27, 0], 74), // a bolt over the mountain, from the Rim; and the moon beside the tower, where the night's shadows say it stands
   card('f-lamp', 'night', [5, -72, 120, 5, 0], 50, { air: 'torch' }), card('f-photo', 'gold', [-7, 24.5, 21, 14, 0], 58, { eye: 0.6 }),
 ]
 /** With the museum's own panels over the picture: how the museum is opened, and what is done there. */
