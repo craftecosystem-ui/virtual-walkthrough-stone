@@ -67,6 +67,8 @@ export class Soundscape {
   private wetted = false
   /** The museum's own rain, here since the doors opened, has been asked to begin. */
   private begun = false
+  /** The recordings have had their turn to take its place. */
+  private real = false
   private drops: { src: AudioBufferSourceNode; g: GainNode; f: BiquadFilterNode } | null = null
   /** The rain on water, on leaves, and as it is heard from within. */
   private beds: { src: AudioBufferSourceNode; g: GainNode; f: BiquadFilterNode }[] | null = null
@@ -245,12 +247,14 @@ export class Soundscape {
   private pour(l: Listener, room: RoomId, t: number) {
     const rain = nearing(l.rain ?? 0, !!l.chosen), c = this.ctx!, k = rain * driven(l.storm ?? 0, l.gust ?? 0) * RAIN * (l.told ? HUSH : 1) * this.back(t, room), tau = this.claps.size || (l.rain ?? 0) < rain ? 0.15 : 0.6; if (rain > 0) this.gather()
     const round = (b: AudioBuffer, type: BiquadFilterType, hz: number, rate: number) => { const src = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(); g.gain.value = 0; f.type = type; f.frequency.value = hz; f.Q.value = 0.4; src.buffer = b; src.loop = true; src.playbackRate.value = rate; src.connect(f).connect(g).connect(this.dry); src.start(0, Math.random() * b.duration); return { src, g, f } }
-    // the museum's own rain answers at once; the recordings take its place when they have come, or it goes on without them
-    if (rain > 0 && !this.begun) { this.begun = true; void this.loop('rain').then((b) => { if (!this.dead && !this.drops) this.drops = round(b, 'lowpass', 400, 1) }) }
-    if (rain > 0 && this.wetted && !this.beds) {
-      const w = this.weather!.rain, open = w['rain-stone'], within = w['rain-within'] ?? open; this.beds = []
-      if (open && within) { const was = this.drops; this.drops = round(open, 'lowpass', 400, 1); this.beds = [round(open, 'highpass', 900, 1.17), round(open, 'lowpass', 2600, 0.83), round(within, 'lowpass', 2200, 1)]; if (was) { was.g.gain.cancelScheduledValues(t); was.g.gain.setTargetAtTime(0, t, 0.8); was.src.onended = () => { for (const n of [was.src, was.f, was.g]) n.disconnect() }; was.src.stop(t + 6) } }
+    /** All four ways rain is heard, made of these two; what sounded until now fades out. */
+    const lay = (open: AudioBuffer, within: AudioBuffer) => {
+      const t = c.currentTime; for (const q of [...(this.drops ? [this.drops] : []), ...(this.beds ?? [])]) { q.g.gain.cancelScheduledValues(t); q.g.gain.setTargetAtTime(0, t, 0.8); q.src.onended = () => { for (const n of [q.src, q.f, q.g]) n.disconnect() }; q.src.stop(t + 6) }
+      this.drops = round(open, 'lowpass', 400, 1); this.beds = [round(open, 'highpass', 900, 1.17), round(open, 'lowpass', 2600, 0.83), round(within, 'lowpass', 2200, 1)]
     }
+    // the museum's own rain answers at once; the recordings take its place when they have come, or it goes on without them
+    if (rain > 0 && !this.begun) { this.begun = true; void this.loop('rain').then((b) => { if (!this.dead && !this.drops) lay(b, b) }) }
+    if (rain > 0 && this.wetted && !this.real) { this.real = true; const w = this.weather!.rain, open = w['rain-stone']; if (open) lay(open, w['rain-within'] ?? open) }
     if (this.drops) { this.drops.g.gain.setTargetAtTime(k * (0.12 + 1.5 * SKY[room]), t, tau); this.drops.f.frequency.setTargetAtTime(500 + 15000 * SKY[room] ** 2 * (0.4 + 0.6 * rain) /* from afar it is duller */, t, 0.4) }
     if (this.beds) { const on = falls(room); this.beds.forEach((q, i) => q.g.gain.setTargetAtTime(k * on[i], t, tau)) }
   }
