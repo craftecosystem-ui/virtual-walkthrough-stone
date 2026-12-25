@@ -45,9 +45,9 @@ it('wets the stone in a light rain as in a full one', () => {
   hold([row('sky.rainStrength', 0.5)]); const { u, rain } = weather(1); assert.deepEqual([u.uRain.value, u.uCloudy.value], [0.5, 0.5]); assert.deepEqual([rain.fallen, rain.whole], [1, true])
 })
 /** How loud the sound of rain and of a clap is told to be, without a machine that plays it. */
-function loud(room: string) {
-  const heard: Record<string, number> = {}, knob = (n: string) => ({ setTargetAtTime: (v: number) => { heard[n] = v } }), l = { x: 0, y: 1.6, z: 0, yaw: 0, zone: room, hour: 'day', rain: 1, storm: 1, gust: 0.5, told: false }
-  const s = Object.assign(Object.create(Soundscape.prototype), { ctx: { currentTime: 0 }, claps: new Set(), clock: 0, spoken: false, wish: null, wetted: true, weather: { rain: {} }, gather() {}, place() {}, drops: { g: { gain: knob('rain') }, f: { frequency: knob('') } }, beds: null })
+function loud(room: string, rain = 1) {
+  const heard: Record<string, number> = {}, knob = (n: string) => ({ setTargetAtTime: (v: number) => { heard[n] = v } }), l = { x: 0, y: 1.6, z: 0, yaw: 0, zone: room, hour: 'day', rain, chosen: true, storm: 1, gust: 0.5, told: false }
+  const s = Object.assign(Object.create(Soundscape.prototype), { ctx: { currentTime: 0 }, claps: new Set(), clock: 0, spoken: false, wish: null, wetted: true, begun: true, real: true, weather: { rain: {} }, gather() {}, place() {}, drops: { g: { gain: knob('rain') }, f: { frequency: knob('') } }, beds: null })
   s.pour(l, room, 0); s.carry({ g: { gain: knob('thunder') }, e: { gain: knob('') }, f: { frequency: knob('') }, p: {}, loud: 1, yaw: 0, wide: 0 }, l, room, 0.1); return heard
 }
 it('makes rain and thunder louder or softer each for itself, also in one room only', () => {
@@ -55,6 +55,10 @@ it('makes rain and thunder louder or softer each for itself, also in one room on
   hold([row('sound.rain', 0.5)]); assert.deepEqual([loud('court').rain, loud('court').thunder], [made.rain / 2, made.thunder])
   hold([row('sound.thunder', 0.5)]); assert.deepEqual([loud('court').rain, loud('court').thunder], [made.rain, made.thunder / 2])
   hold([row('sound.thunder', 0, 'room:court')]); assert.equal(loud('court').thunder, 0); assert.ok(loud('stepwell').thunder > 0)
+})
+it('lets a light rain be heard from afar no louder than when it falls', () => {
+  const full = loud('court', 1).rain, far = loud('court', 0).rain; assert.ok(far > 0 && far < full)
+  hold([row('sky.rainStrength', 0.4)]); assert.ok(loud('court', 0).rain < loud('court', 0.4).rain); assert.ok(Math.abs(loud('court', 0).rain / far - 0.4) < 1e-9)
 })
 it('names no sound that is silenced', () => {
   assert.deepEqual(ofRoom('court', 'day', true), ['threads', 'rain']); assert.ok(sounds('thunder', 'court', 'day'))
