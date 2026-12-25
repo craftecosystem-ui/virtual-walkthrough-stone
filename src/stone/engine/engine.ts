@@ -258,7 +258,7 @@ export class Engine {
     performance.mark('stone:building up'); await this.scatter()
     this.visitor.attach(new Body(await touch), this.helper); performance.mark('stone:plants up')
     if (this.dead) return
-    this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.signs = new Signs(this.scene, raw, Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.rain = new Rain(this.scene, this.u, raw, this.tier); this.drenched = new Drenched(this.gl, this.scene, this.camera, this.post.scene); this.drenched.rank = (m) => { const z = this.roomFor(m), at = this.flight || get().zone; return !z || z === at ? 0 : this.seen(at).includes(z) ? 1 : 2 }; this.drenched.apart = (m) => { const z = this.roomFor(m); if (z && CUBES[z] && this.cubes.has(z)) this.behind.add(z) }; try { const ms = Number(localStorage.getItem(SLOW)); if (ms > 1) { this.drenched.slow = true; this.drenched.cost = ms } } catch { /* no store: it is found out again */ } this.drenched.tell = (ms) => { try { localStorage.setItem(SLOW, String(Math.round(ms))) } catch { /* the same */ } }; this.storm = new Storm(this.scene, this.u, raw); this.panels = new Panels(this.scene, raw, this.tier === 'low', Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
+    this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.signs = new Signs(this.scene, raw, Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.rain = new Rain(this.scene, this.u, raw, this.tier); this.drenched = new Drenched(this.gl, this.scene, this.camera, this.post.scene); this.drenched.rank = (m) => { const z = this.roomFor(m), at = this.flight || get().zone; return !z || z === at ? 0 : this.seen(at).includes(z) ? 1 : 2 }; this.drenched.apart = (m) => { const z = this.roomFor(m); if (z && CUBES[z] && this.cubes.has(z)) this.behind.add(z) }; try { const ms = Number(localStorage.getItem(SLOW)); if (ms > 1) { this.drenched.slow = true; this.drenched.cost = ms } } catch { /* no store: it is found out again */ } this.drenched.tell = (ms) => { try { localStorage.setItem(SLOW, String(Math.round(ms))) } catch { /* the same */ } }; this.drenched.calm = () => performance.now() - this.rested.at > 1000 && (this.u.uRain.value as number) >= 1 && !(this.u.uStorm.value as THREE.Vector4).z; this.storm = new Storm(this.scene, this.u, raw); this.panels = new Panels(this.scene, raw, this.tier === 'low', Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
     performance.mark('stone:sky, water and maps made'); this.setPieces(pieces)
     this.to = HOURS[get().hour]; this.applyHour(this.to, 1); if (this.to.w[2]! > 0) await this.moonUp(); if (this.dead) return
     this.gl.compile(this.scene, this.camera); performance.mark('stone:programs asked for')
@@ -759,13 +759,19 @@ export class Engine {
   entering = false
   /** When the card has done all it was asked for so far, or after `most` milliseconds: before the doors open, and before somebody goes in. */
   async answered(most = 1000) { await answered(this.gl.getContext() as WebGL2RenderingContext, most) }
+  /** Since when the eye has not moved, while it rains. */
+  private rested = { at: 0, was: new THREE.Matrix4() }
   /** The room a piece of stone belongs to; none for what stands on its own, like the stands of the works. */
   private roomFor(m: THREE.Object3D): P.ZoneId | undefined { let o = m; while (o.parent && o.parent !== this.scene) o = o.parent; for (const c of this.chunks) if (c.mesh === o) return roomOf(c.zone); for (const l of this.lits.values()) if (l.group === o) return l.id as P.ZoneId; return undefined }
   /** Everything rain and storm draw with is drawn with once, before the doors open: a chip finishes a program only then, and no visitor should have to wait for it in the middle of a walk. */
   /** `after`: the doors are open, and nobody asked for rain. A chip may hold the picture for a second and more when it first draws with stone's wet program, off the screen or not, and whatever it said about being ready. So all of them are made behind the opening page, one by one; what is not done when the visitor comes in waits until rain is asked for, the stone's until the first drop has fallen: whoever walks in clear weather never stands still for the rain's sake. */
   private wetted(after = false) {
     const pause = async (what: 0 | 1 | 2) => {
-      if (what) { await new Promise((r) => setTimeout(r, 250)) /* some pictures between two of them */; for (let t = 0; !this.dead && (this.entering || !['loading', 'ready'].includes(get().phase)) && (!get().rain || (what === 2 && !(this.u.uRain.value as number) && performance.now() - (t ||= performance.now()) < 3000 /* since rain was asked for */)); ) await new Promise((r) => setTimeout(r, 50)) }
+      const g = this.gl.getContext() as WebGL2RenderingContext, held = () => !this.dead && (this.entering || !['loading', 'ready'].includes(get().phase))
+      if (what) await new Promise((r) => setTimeout(r, 250)) // some pictures between two of them
+      // while nobody has asked for rain, nothing is begun before the card has caught up: whoever presses to come in would have to wait for both
+      for (const t = performance.now(); !this.dead && !get().rain && !held() && performance.now() - t < 3000 && ((await answered(g, 3000)) ?? 0) > 250; ) await new Promise((r) => setTimeout(r, 50))
+      for (let t = 0; held() && (!get().rain || (what === 2 && !(this.u.uRain.value as number) && performance.now() - (t ||= performance.now()) < 3000 /* since rain was asked for */)); ) await new Promise((r) => setTimeout(r, 50))
       return !this.dead
     }
     return this.drenched.prime([...this.rain!.parts, ...this.storm!.parts], () => { const a = this.rain!.shown(new V(0, 50, 40)), b = this.storm!.shown(); return () => { a(); b() } }, after ? pause : undefined, LEAD, () => get().rain)
@@ -1587,6 +1593,7 @@ export class Engine {
     this.cubeStep()
     this.wet.update(dt); this.torch(dt, s.torch && !this.inspect && !this.film.playing && !this.flight)
     this.already = s.rain && (this.u.uRain.value as number) < 1 ? Math.max(0, this.already - 1) : 0
+    if (s.rain && !this.rested.was.equals(c.matrixWorld)) { this.rested.was.copy(c.matrixWorld); this.rested.at = performance.now() }
     this.homeward(performance.now())
     { if (this.drenched.update(dt, s.rain, this.u.uRain.value as number, step === 0 || this.post.fade <= 0 || this.post.shut <= 0 || this.already > 0)) this.stale = performance.now(); const turn = this.rain?.update(this.already ? 60 : s.still ? dt * 0.5 : dt, s.rain, s.storm, c.position, this.seen(zone).some((z) => !INDOOR.includes(z)), !!(this.u.uWater.value as THREE.Vector4).x, this.drenched.ready); if (turn) { this.applyHour(this.to, this.mix); if (turn > 1) this.stale = performance.now() } }
     if (this.storm && this.rain) this.flash(dt, s.still)
