@@ -265,6 +265,15 @@ export class Visitor {
     return ask
   }
 
+  private stood = { at: new THREE.Vector3(), eye: 0, yaw: 0, pitch: 0, from: new THREE.Vector3(), turn: new THREE.Quaternion() }
+  /** Here all that is seen is whole: a place to be stopped at. */
+  keep() { const s = this.stood, c = this.e.camera; s.at.copy(this.pos); s.eye = this.eye; s.yaw = this.yaw; s.pitch = this.pitch; s.from.copy(c.position); s.turn.copy(c.quaternion) }
+  /** Stopped at that place, before a room that is not here yet; with `turned` the head stays there too. Where one is walking to is kept: the way goes on when the room has come. */
+  stop(turned: boolean) {
+    const s = this.stood, c = this.e.camera; this.pos.copy(s.at); this.body?.stop(s.at); this.eye = s.eye; c.position.copy(s.from)
+    if (turned) { this.yaw = this.to.yaw = this.was.yaw = s.yaw; this.pitch = this.to.pitch = this.was.pitch = s.pitch; c.quaternion.copy(s.turn) } c.updateMatrixWorld()
+  }
+
   update(dt: number) {
     const s = get(), c = this.e.camera, act = s.phase === 'walk' && this.down <= 0, b = this.body
     if (this.yaw !== this.was.yaw || this.pitch !== this.was.pitch) { this.to.yaw = this.yaw; this.to.pitch = this.pitch } // somebody else has turned the head

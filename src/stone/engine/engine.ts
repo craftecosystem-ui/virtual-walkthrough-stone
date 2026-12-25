@@ -358,7 +358,22 @@ export class Engine {
   private begin: P.ZoneId[] = P.SEES.cleft
   private raising = new Turns<string>(() => this.wanted())
   /** The rooms a jump or an open eye waits for. */
-  private wanted(): readonly string[] { return this.aimed?.sees ?? this.needed(this.flight || get().zone) }
+  private wanted(): readonly string[] { return this.aimed?.sees ?? [...this.ahead, ...this.needed(this.flight || get().zone)] }
+  /** What is missing where the visitor would go or look; and since when they are stopped before it, and when last. */
+  private ahead: P.ZoneId[] = []
+  private stopped = { since: 0, last: 0, kept: false }
+  /** Whoever walks towards a room that is not here yet, or turns to it, is stopped where all that is seen is still whole, and goes on seeing it: the picture never goes dark for that. */
+  private stay(now: number) {
+    const w = this.stopped, c = this.camera, end = () => { this.ahead = []; if (w.since) { w.since = 0; set({ bringing: false, toward: null, brought: 0 }) } }
+    if (!this.stocked || get().phase !== 'walk' || this.flight || this.aimed || this.post.fade <= 0 || this.post.shut < 1) { w.kept = false; if (!this.dark) end(); return }
+    const lacks = () => { c.updateMatrixWorld(); const z = P.zoneIn(c.position.x, c.position.y, c.position.z); return [this.lacking(z), this.bare(z)].includes(true) ? z : null }, z = lacks()
+    if (!z) { this.visitor.keep(); w.kept = true; if (w.since && now - w.last > 700) end(); return }
+    if (!w.kept) return
+    const all = this.needed(z), left = (q: P.ZoneId) => this.weight([stands(q), works(q)].flatMap((s) => this.rooms.owing(s))), lack = all.filter((q) => this.late.has(q) || this.lits.get(q)?.ready === false); this.ahead = lack
+    if (!w.since) { w.since = now; this.wait = new Bar() } w.last = now
+    const k = this.wait.step((now - w.since) / 1000, all.reduce((n, q) => n + left(q), 0) / (line.speed || 2) + 0.4 + 0.5 * lack.length); if (now - w.since > 300) set({ bringing: true, toward: lack.includes(z) ? z : (lack[0] ?? z), brought: k })
+    this.visitor.stop(false); if (lacks()) this.visitor.stop(true)
+  }
   /** Between two pieces of such work. No frame is spared while the picture is dark, or would be: behind the doors, behind closed eyes, or when a room is missing in what is looked at. */
   private step: Pace = pace(() => !this.stocked || this.dark > 0 || this.post.fade <= 0 || (this.late.size > 0 && this.needed(this.flight || get().zone).some((z) => this.late.has(z))))
   /** Rooms' stone goes to the chip block by block, drawn into a single point that nobody sees. */
@@ -1718,7 +1733,7 @@ export class Engine {
     this.inHand = this.inspect ? this.inHand + dt : 0; if (this.inspect) this.inspectFrame(dt)
     else if (this.film.playing) this.film.update(dt)
     else if (this.rig) this.rig(dt)
-    else this.visitor.update(dt)
+    else { this.visitor.update(dt); if (step === undefined) this.stay(t0) }
     const c = this.camera, zone = this.inspect ? this.inspect.piece.slot.zone : this.flight ? this.flight : this.film.playing ? P.zoneUnder(c.position.x, c.position.z, c.position.y) : P.zoneIn(c.position.x, c.position.y, c.position.z); set({ zone }); const ours = touched() ? (this.lights ??= new Lights()) : null; if (ours) { stand({ room: zone, hour: s.hour, quality: this.tier }); ours.begin(s.hour) }
     for (const [q, k] of this.unwind) { const n = Math.abs(k) < 0.004 ? 0 : k * Math.exp(-dt * 5); this.turnWork(q, n); if (n) this.unwind.set(q, n); else this.unwind.delete(q) }
     const air = this.film.aerial, filming = this.film.playing && !this.inspect, target = filming ? this.filmExpo() : air ? this.expoAt('rim') : this.expoFor(zone, c.position.z); this.expo *= Math.pow(target / this.expo, 1 - Math.exp(-dt * (filming ? 5 : target > this.expo ? 1.8 : 2.6))); if (step === 0 || this.flew !== !!this.flight) { this.expo = target; this.post.snap = true; this.flew = !!this.flight }

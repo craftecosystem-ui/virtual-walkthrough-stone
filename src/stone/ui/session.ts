@@ -192,6 +192,8 @@ export function enter({ arrival = true }: { arrival?: boolean } = {}) {
   if (!arrival || getPrefs().still || !e.aired) return go(goalOf({ zone: 'cleft' }), () => { walk(); goRoom('cleft') })
   setPage({ film: 'arrival', paused: false }); e.film.play(Math.min(e.film.t, 4), Math.min(ARRIVED, filmEnd()))
 }
+/** Whether "Enter" begins with the flight. */
+export const airborne = () => !!engine?.aired
 export function playFilm() { const e = engine; if (!e) return; cut(() => { walk(); setPage({ film: 'tour', paused: false, sheet: null }); e.film.hours = true; e.film.play(0, filmEnd()) }) }
 /** Have a moment again, in its own light. The clock stays where the moment put it until the visitor chooses "Now". */
 export function relive(id: MomentId) {

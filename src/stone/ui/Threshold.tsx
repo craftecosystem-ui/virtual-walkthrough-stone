@@ -10,7 +10,7 @@ import { languageOf } from '../i18n/languages'
 import { LanguageSwitch } from './Menus'
 import { setPrefs, usePrefs } from './prefs'
 import { DraftNote } from './Tongues'
-import { clock, enter, filmEnd, playFilm, remains, through } from './session'
+import { airborne, clock, enter, filmEnd, playFilm, remains, through } from './session'
 import { startGuide } from '../tour/guide'
 
 /** A tower comes out of its block from the top down, which is how such temples are made. */
@@ -80,6 +80,8 @@ export function Threshold({ leaving }: { leaving: boolean }) {
   const way = (id: string, change: () => void) => ({ 'data-heard': heard === id || undefined, onClick: () => { setHeard(id); void through(change) } })
   // the place was still on its way and they chose to stay out after all
   useEffect(() => (waits ? () => { setTimeout(() => { if (remains()) setHeard('') }, 600) } : undefined), [waits])
+  const [flies, setFlies] = useState(false)
+  useEffect(() => { if (!ready || leaving) return; const see = () => setFlies(airborne()), k = setInterval(see, 500), a = setTimeout(see, 0); return () => { clearInterval(k); clearTimeout(a) } }, [ready, leaving])
   useEffect(() => { if (ready && !leaving) go.current?.focus({ preventScroll: true }) }, [ready, leaving])
   return (
     <Shell progress={ready ? 1 : Math.min(n, 0.99)} leaving={leaving}>
@@ -87,7 +89,7 @@ export function Threshold({ leaving }: { leaving: boolean }) {
         <button ref={go} type="button" className="ui-btn ui-entry__enter" disabled={leaving} {...way('enter', () => enter())}>{t('door.enter')}</button>
         {offered('guide') && <button type="button" className="ui-btn ui-btn--ghost ui-entry__tour" disabled={leaving} {...way('guide', () => startGuide())}>{t('walk.start')}</button>}
         {offered('film') && <button type="button" className="ui-btn ui-btn--ghost ui-entry__tour" disabled={leaving} {...way('film', playFilm)}>{t('door.film', { time: clock(filmEnd()) })}</button>}
-        <p className="ui-entry__ready-note">{t(still ? 'door.still' : 'door.arrive')}</p>
+        <p className="ui-entry__ready-note">{still ? t('door.still') : flies ? t('door.arrive') : '\u00a0'}</p>
         <label className="st-switch st-entry__sound"><input type="checkbox" role="switch" checked={sound} onChange={(e) => setPrefs({ sound: e.target.checked })} /><span aria-hidden="true" /><b>{t('door.sound')}</b></label>
       </div> : undefined}
     </Shell>
