@@ -1255,11 +1255,13 @@ export class Engine {
   /** Whether rooms wholly behind walls are left out of the visitor's own picture. */
   /** Off until the proof (scripts/look/unseen.mjs) finds not one point missing: through a hair of a joint one still sees a point of the stone behind, in three to ten of four hundred views. */
   walled = false
+  /** From how many metres round the eye a room must be out of sight to be left out. */
+  reserve = HIDE
   hiding() { return this.walled && this.sparing && !this.eyes && !this.shot && !this.film.aerial && !this.rig }
   /** After the water has had its picture and before the visitor's is drawn: the stone of rooms of which nothing meets the eye from anywhere within eight metres of here. What has not been on the graphics chip yet is drawn as ever, so that it goes there as it comes and not in the picture in which it is first seen. */
   private veil(zone: P.ZoneId) {
     const p = this.camera.position; if (!this.hiding()) return
-    const off = this.sight?.behind(p.x, p.y, p.z, HIDE); if (!off?.size) return
+    const off = this.sight?.behind(p.x, p.y, p.z, this.reserve); if (!off?.size) return
     const sent = (g: THREE.Object3D) => { let is = true; g.traverse((o) => { const m = o as THREE.Mesh; if (is && m.isMesh && inUse(m)) is = onChip(m.geometry) }); return is }
     for (const c of this.chunks) { const id = roomOf(c.zone); if (c.mesh.visible && id !== zone && off.has(id) && sent(c.mesh)) c.mesh.visible = false }
     for (const l of this.lits.values()) if (l.group.visible && l.id !== zone && off.has(l.id) && sent(l.group) && sent(l.first)) l.group.visible = l.first.visible = false
