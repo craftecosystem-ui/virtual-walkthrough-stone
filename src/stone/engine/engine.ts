@@ -341,7 +341,7 @@ export class Engine {
   private late = new Map<P.ZoneId, { names: Chunk['zone'][]; files: string[]; coming: Promise<void> | null; tries: number; failed: number }>()
   /** What has to stand for this picture: what shows in it, from the top only what lies open to the sky; behind closed eyes all that can be seen from here. */
   private needed(zone: P.ZoneId) {
-    const p = this.camera.position; if (!this.sight?.knows(p.x, p.y, p.z) && (zone === 'rim' || p.y > ALOFT)) { if (get().phase !== 'walk') return this.film.playing || this.aired ? BACKDROP : [zone] /* nobody will fly: its rooms do not stand before those one walks to */; return this.inLens(OPEN, zone) }
+    const p = this.camera.position; if (!this.sight?.knows(p.x, p.y, p.z) && (zone === 'rim' || p.y > ALOFT)) { if (get().phase !== 'walk') return get().phase === 'film' || this.aired ? BACKDROP : [zone] /* nobody will fly: its rooms do not stand before those one walks to */; return this.inLens(OPEN, zone) }
     const all = this.waitsFor(zone); if (this.eyes || this.post.fade <= 0) return all
     return this.inLens(all, zone)
   }
@@ -364,14 +364,14 @@ export class Engine {
   private stopped = { since: 0, last: 0, kept: false }
   /** Whoever walks towards a room that is not here yet, or turns to it, is stopped where all that is seen is still whole, and goes on seeing it: the picture never goes dark for that. */
   private stay(now: number) {
-    const w = this.stopped, c = this.camera, end = () => { this.ahead = []; if (w.since) { w.since = 0; set({ bringing: false, toward: null, brought: 0 }) } }
+    const w = this.stopped, c = this.camera, end = () => { this.ahead = []; if (w.since) { w.since = 0; set({ bringing: false, toward: null, mute: false, brought: 0 }) } }
     if (!this.stocked || get().phase !== 'walk' || this.flight || this.aimed || this.post.fade <= 0 || this.post.shut < 1) { w.kept = false; if (!this.dark) end(); return }
     const lacks = () => { c.updateMatrixWorld(); const z = P.zoneIn(c.position.x, c.position.y, c.position.z); return [this.lacking(z), this.bare(z)].includes(true) ? z : null }, z = lacks()
     if (!z) { this.visitor.keep(); w.kept = true; if (w.since && now - w.last > 700) end(); return }
     if (!w.kept) return
     const all = this.needed(z), left = (q: P.ZoneId) => this.weight([stands(q), works(q)].flatMap((s) => this.rooms.owing(s))), lack = all.filter((q) => this.late.has(q) || this.lits.get(q)?.ready === false); this.ahead = lack
     if (!w.since) { w.since = now; this.wait = new Bar() } w.last = now
-    const k = this.wait.step((now - w.since) / 1000, all.reduce((n, q) => n + left(q), 0) / (line.speed || 2) + 0.4 + 0.5 * lack.length); if (now - w.since > 300) set({ bringing: true, toward: lack.includes(z) ? z : (lack[0] ?? z), brought: k })
+    const k = this.wait.step((now - w.since) / 1000, all.reduce((n, q) => n + left(q), 0) / (line.speed || 2) + 0.4 + 0.5 * lack.length); if (now - w.since > 300) set({ bringing: true, toward: lack.includes(z) ? z : (lack[0] ?? z), mute: now - Math.max(lastByte(), w.since) > LINE, brought: k })
     this.visitor.stop(false); if (lacks()) this.visitor.stop(true)
   }
   /** Between two pieces of such work. No frame is spared while the picture is dark, or would be: behind the doors, behind closed eyes, or when a room is missing in what is looked at. */
