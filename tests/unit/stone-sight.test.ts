@@ -40,13 +40,14 @@ test('a table that is missing, late, broken or of other stone keeps nobody waiti
   const cleft = ZONES.find((z) => z.id === 'cleft')!; assert.deepEqual(shown(undefined, cleft, OUTSET, SEES), SEES.cleft); assert.deepEqual(awaited(undefined, cleft.arrive[0], cleft.arrive[1], 'cleft' as ZoneId, SEES), SEES.cleft); assert.ok(SEES.cleft.length <= 6)
 })
 
-test('rooms are fetched by how far one walks until they are missed, round the walls, and nobody waits below for what shows from high above', () => {
+test('rooms are fetched by how far one walks until they are missed, round the walls, and nobody waits below for what shows from high above', async () => {
   // a passage of twenty metres from the cleft, a corner, ten more; a wall between its two arms; a gallery forty metres over its beginning
   const cells: [x: number, z: number, y: number, seen: number][] = []; for (let x = 0; x <= 20; x++) cells.push([x, 0, 0, x < 20 ? 0b0001 : 0b0011]); for (let z = 1; z <= 10; z++) cells.push([20, z, 0, z < 10 ? 0b0010 : 0b0110]); for (let x = 0; x < 4; x++) cells.push([x, 1, 40, 0b1000])
   const head = Buffer.from(JSON.stringify({ stone: 'x', rooms: ['cleft', 'court', 'hall', 'star'], cells: cells.length })), n = 4 + head.length, b = Buffer.alloc(n + cells.length * 14); b.writeUInt32LE(head.length); head.copy(b, 4)
   cells.forEach(([x, z, y, seen], k) => { const o = n + k * 14; b.writeInt16LE(x, o); b.writeInt16LE(z, o + 2); b.writeInt16LE(y * 100, o + 4); b.writeUInt32LE(seen, o + 6); b.writeUInt32LE(seen, o + 10) })
   const s = new Sight(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer), way = new Onward(), soon = way.from(s, 0.5, 0.5, 0)
   assert.deepEqual([...soon], [['cleft', 0], ['court', 20], ['hall', 29.4]]) // the star shows from the gallery alone, which nobody walks to
+  { const t = new Sight(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer); let halts = 0; await t.learn(async () => { halts++ }, 0); assert.ok(halts > 1); for (const x of [0.5, 2.5, 10.5, 30.5]) assert.deepEqual([...t.soon(x, 0.5, 0)].sort(), [...s.soon(x, 0.5, 0)].sort(), 'once learnt, the ways are the same') }
   assert.equal(way.from(s, 2, 0.5, 0), soon); assert.equal(way.from(s, 10.5, 0.5, 0).get('hall'), 19.4)
   const rank = (id: string, left = 0) => missed(id, 'cleft', soon, () => 0, () => left)
   assert.ok(rank(stands('cleft'))! < rank(stands('court'))!); assert.ok(rank(stands('court'))! < rank(stands('hall'))!); assert.ok(rank(stands('hall'), 20)! < rank(stands('court'))!, 'what is heavy is begun sooner')

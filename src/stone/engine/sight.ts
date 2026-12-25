@@ -28,11 +28,31 @@ export class Sight {
     for (let k = 0; k < x.length; k++) { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const q = (x[k] + i) * 4096 + z[k] + j, a = i || j ? first.get(q) : undefined; if (a !== undefined) for (let n = a; n < a + this.at.get(q)!.length; n++) if (Math.abs(y[n] - y[k]) < 1.2) { to.push(n); far.push(i && j ? 14 : 10) } } from[k + 1] = to.length }
     return (this.net = { x, z, y, sees, from, to: Int32Array.from(to), far: Uint8Array.from(far) })
   }
+  /** Tenths of a metre from every place to the nearest that sees each room, a row for a room; whole once `learn` is through. */
+  private ways: Uint16Array[] = []
+  /**
+   * Works out `ways`, a few milliseconds at a time (`rest` waits between them). A way back is as long as the way there, so one search from all places that see a room answers for every place at once;
+   * without it, `soon` searches the whole mountain anew every few metres of a walk, and that is felt as a halt.
+   */
+  async learn(rest: () => Promise<unknown> = () => new Promise((r) => setTimeout(r)), slice = 4) {
+    const { x: X, sees, from, to, far } = this.laid(), ways: Uint16Array[] = []; await rest(); let t = performance.now()
+    for (let b = 0; b < this.rooms.length; b++) {
+      const best = new Uint16Array(X.length).fill(65535), row: number[][] = Array.from({ length: 16 }, () => []); for (let k = 0; k < X.length; k++) if (sees[k] & (1 << b)) { best[k] = 0; row[0].push(k) }
+      for (let m = 0, still = 0; still < 16; m++) { const l = row[m & 15]; still = l.length ? 0 : still + 1 // sixteen rows in a ring: no step is longer than fourteen tenths
+        for (let i = 0; i < l.length; i++) { if (!(i & 127) && performance.now() - t > slice) { await rest(); t = performance.now() }
+          const k = l[i]; if (best[k] !== m) continue
+          for (let n = from[k]; n < from[k + 1]; n++) { const g = m + far[n]; if (g < best[to[n]]) { best[to[n]] = g; row[g & 15].push(to[n]) } } }
+        l.length = 0 }
+      ways.push(best)
+    }
+    this.ways = ways
+  }
   /** How many metres one walks from here until each room shows as more than a crumb: over the floors that were looked from, so round every wall. What cannot be walked to is not in it. */
   soon(x: number, z: number, y?: number): Map<string, number> {
-    const { x: X, z: Z, y: Y, sees, from, to, far } = this.laid(), out = new Map<string, number>(), best = new Int32Array(X.length).fill(1e9), row: number[][] = []; let start = -1, d = Infinity
+    const { x: X, z: Z, y: Y, sees, from, to, far } = this.laid(), out = new Map<string, number>(); let start = -1, d = Infinity
     for (let k = 0; k < X.length; k++) { const a = Math.abs(X[k] + 0.5 - x), b = Math.abs(Z[k] + 0.5 - z); if (a < 5 && b < 5) { const e = Math.hypot(a, b) + (y === undefined ? 0 : 2 * Math.abs(y - Y[k])); if (e < d) { d = e; start = k } } }
-    if (start < 0) return out; best[start] = 0; row[0] = [start]; let miss = 2 ** this.rooms.length - 1
+    if (start < 0) return out; if (this.ways.length) { this.ways.forEach((w, b) => { if (w[start] < 65535) out.set(this.rooms[b], w[start] / 10) }); return out }
+    const best = new Int32Array(X.length).fill(1e9), row: number[][] = []; best[start] = 0; row[0] = [start]; let miss = 2 ** this.rooms.length - 1
     for (let m = 0; m < row.length && miss; m++) for (const k of row[m] ?? []) {
       if (best[k] !== m) continue; const now = sees[k] & miss; if (now) { this.rooms.forEach((r, b) => { if (now & (1 << b)) out.set(r, m / 10) }); miss &= ~now }
       for (let n = from[k]; n < from[k + 1]; n++) { const g = m + far[n], t = to[n]; if (g < best[t]) { best[t] = g; (row[g] ??= []).push(t) } }
@@ -68,7 +88,7 @@ export const stoneName = ({ stone = {} }: { stone?: Record<string, string> }) =>
  */
 export async function sightFor(man: { sight?: boolean; stone?: Record<string, string> }, bring: () => Promise<Response>, ms: number, late: (s: Sight) => void): Promise<Sight | undefined> {
   if (!man.sight) return undefined
-  let gone = false; const come = (async () => { const r = await bring(); if (!r.ok) return undefined; const s = await sightOf(await r.arrayBuffer()); if (s.stone === stoneName(man)) return s; console.warn('sight.bin was worked out for another stone'); return undefined })().catch(() => undefined)
+  let gone = false; const come = (async () => { const r = await bring(); if (!r.ok) return undefined; const s = await sightOf(await r.arrayBuffer()); if (s.stone === stoneName(man)) { void s.learn(); return s } console.warn('sight.bin was worked out for another stone'); return undefined })().catch(() => undefined)
   void come.then((s) => { if (gone && s) late(s) })
   let bell: ReturnType<typeof setTimeout> | undefined; const s = await Promise.race([come, new Promise<undefined>((k) => { bell = setTimeout(() => { gone = true; k(undefined) }, ms) })]); clearTimeout(bell); return s
 }

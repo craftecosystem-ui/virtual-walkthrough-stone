@@ -62,7 +62,7 @@ export const BLINK = 450, DARK = 1700
 export const LINE = 20000
 /** Metres walked before the ways are reckoned anew; and how many metres sooner a step is begun for every million of bytes it has still to come, up to so many millions. A room one walks away from is not needed soon:
  * for every metre it lies farther off than it once did, it stands so many metres farther back in the queue, up to so many; and a room's works are begun so many metres before they would show. */
-const PACE = 3, SOONER = 1.5, MOST = 30, AWAY = 3, BACK = 200, WORKS = 20
+const PACE = 3, SOONER = 2, MOST = 30, AWAY = 3, BACK = 200, WORKS = 20
 /** How far one walks from where one is until each room shows (sight.ts), kept for a few steps. */
 export class Onward {
   private at: [x: number, z: number, y: number] = [1e9, 1e9, 0]
