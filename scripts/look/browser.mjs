@@ -3,6 +3,7 @@ import { promisify } from 'node:util'
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { buildSync } from 'esbuild'
 import pp from 'puppeteer-core'
 
@@ -27,9 +28,12 @@ if (tier !== 'none') { const e = new Engine(document.querySelector('canvas'), ti
 let red = false
 const broken = () => { if (!red) process.on('exit', () => { process.exitCode = 1 }); red = true }
 
+/** Nothing is drawn or timed with a table of another stone: the museum would run without it and say nothing. A tree with no such check (the museum that is live) is let through; ANY_TABLE=1 lets all through, and says so. */
+const fits = async () => { const f = path.join(ROOT, 'scripts/deploy/tables.ts'); if (!fs.existsSync(f)) return; const bad = await (await import(pathToFileURL(f).href)).strange(path.join(ROOT, 'public/world')); if (!bad.length) return; if (!process.env.ANY_TABLE) throw new Error(bad.join('\n')); console.log('WITHOUT ITS TABLES: ' + bad.join('\n')) }
+
 /** `before` runs in the page before anything else; `got` is filled with what was fetched; `slow`: a line of so many megabits; `page`: with what the page asks of the engine (session.ts), as S.page; `helpers`: with the helpers off the page's thread, as in the served museum (without it the page does their work); `real`: built as the served museum is, for timings: else the page asks for each new program's log and stands still for it, but only then a broken program is reported. CHROME_SAYS=1 prints what the browser itself says. */
 export async function open(tier = 'medium', { before = null, got = null, slow = 0, page = false, helpers = false, real = false } = {}) {
-  const define = real ? { 'process.env.NODE_ENV': '"production"' } : {}
+  await fits(); const define = real ? { 'process.env.NODE_ENV': '"production"' } : {}
   const js = buildSync({ define, stdin: { contents: page ? `import * as PAGE from './src/stone/ui/session.ts'\n${ENTRY.replace('window.S = { e,', 'window.S = { page: PAGE, e,').replace("set({ phase: 'walk' });", "set({ phase: 'walk' }); PAGE.attach(e); e.start();")}` : ENTRY, resolveDir: ROOT, loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' }).outputFiles[0].text
   const pub = path.join(ROOT, 'public') + path.sep
   const hands = new Map(), hand = (u) => { const f = path.join(ROOT, 'src/stone/engine', path.basename(u)); if (!hands.has(u)) hands.set(u, fs.existsSync(f) ? buildSync({ define, entryPoints: [f], bundle: true, write: false, format: 'esm', logLevel: 'error' }).outputFiles[0].text : ''); return hands.get(u) }
