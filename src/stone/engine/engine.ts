@@ -869,18 +869,18 @@ export class Engine {
     for (const zone of new Set([...all.map((q) => q.slot.zone), ...(Object.keys(DUSK) as P.ZoneId[]).filter((z) => DUSK[z]!.stands.length)])) { let a = this.alight.get(zone); if (!a) this.alight.set(zone, (a = new Alight(this.scene, this.u, raw))); a.set(all.filter((q) => q.slot.zone === zone).map((q) => {
       const s = q.slot, { along, across } = standOf(s, q.radius, q.foot ?? null), foot = q.foot ?? ([0, 0, q.radius, q.radius] as Needy['foot']), l: Needy = { x: s.x, z: s.z, y: s.y, floor: P.groundY(s.x, s.z, s.y), yaw: Math.PI - (s.yaw * Math.PI) / 180, along, across, foot, bed: !!bedOf(s.id), brass: s.zone === 'marble', dim: DIM[q.piece.id]!, face: FACING[q.piece.id]?.at, copy: q.size ? copyOf(q.piece, s, q.radius, q.foot, q.size) : null }
       const b = bowlAt(l), o = l.dim > 1 ? otherAt(l) : b, [x, z] = onFloor(l, o.x, o.z); this.lit.set(q.piece.id, new V(x, (b.low ? l.floor : l.y) + 0.16, z)); return l // where there are more, the key light is the standing lamp's
-    }), DUSK[zone]?.stands.map(([x, z]): [number, number, number] => [x, z, zone === 'cleft' ? P.groundY(x, z, 6) : 0]), DUSK[zone]?.always, DUSK[zone]?.row?.slice(0, -DUSK[zone]!.stands.length).map(([x, y, z]): [number, number, number] => [x, y, z])) }
+    }), DUSK[zone]?.stands.map(([x, z]): [number, number, number] => [x, z, zone === 'cleft' ? P.groundY(x, z, 6) : 0]), DUSK[zone]?.row ? 'deep' : DUSK[zone]?.always, DUSK[zone]?.row?.slice(0, -DUSK[zone]!.stands.length).map(([x, y, z]): [number, number, number] => [x, y, z])) }
   }
   /** By night, and where the day never comes in always, the rooms that stay too dark have more of their lamps' light. The visitor's own lamp goes before it. */
   private dusk(dark: number, sees: P.ZoneId[]) {
     if (!this.kindled) this.brightenWorks()
     const e = this.camera.position, by = this.sight?.knows(e.x, e.y, e.z) ? this.sight.around(e.x, e.z, 8, true, e.y - P.EYE) : undefined // what the table says shows from about here, from this floor and not from the Rim over it; what lies outside the picture is left out by its own bounds
-    for (const [z, a] of this.alight) a.group.visible = (by ? by.has(z) : sees.includes(z)) && (dark > 0.01 || !!DUSK[z]?.always)
+    for (const [z, a] of this.alight) { a.group.visible = (by ? by.has(z) : sees.includes(z)) && (dark > 0.01 || !!DUSK[z]?.always || !!DUSK[z]?.day); a.burn(dark > 0.01) }
     const lamp = this.u.uLampCol.value as THREE.Vector3, own = this.u.uTorch.value as THREE.Vector4, time = this.u.uTime.value as number
     for (const z of Object.keys(DUSK) as P.ZoneId[]) { const u = this.stoneU.get(z), d = DUSK[z]!; if (!u) continue; const k = d.always ? 1 : dark, t = u.uTorch.value as THREE.Vector4; const c = u.uLampCol.value as THREE.Vector3; if (!TRIM[z]) c.copy(lamp); c.multiplyScalar(1 + (d.more - 1) * k); /* a room of TRIM has just been given its own */ if (own.w > 0 || !d.strong) t.copy(own); else t.set(...d.from, d.strong * k * (lamp.x / FLAME.x) * (0.97 + 0.03 * Math.sin(time * 6.1)))
       if (d.second) (u.uGlow.value as THREE.Vector4).set(...d.second.from, d.second.strong * k * (lamp.x / FLAME.x) * (0.97 + 0.03 * Math.sin(time * 5.3 + 2)))
       if (d.row) this.u.uWay.value = 0.0025 * k * (lamp.x / FLAME.x)
-      const row = u.uRow.value as THREE.Vector4[]; d.row?.forEach(([x, y, w, q], i) => row[i]!.set(x, y + (i < d.row!.length - d.stands.length ? 0.32 : 1.6), w, q * k * (lamp.x / FLAME.x) * (0.97 + 0.03 * Math.sin(time * (5.1 + 0.37 * i) + i * 1.7)))) }
+      const row = u.uRow.value as THREE.Vector4[]; d.row?.forEach(([x, y, w, q], i, { length }) => row[i]!.set(x, y + (i < length - d.stands.length ? 0.32 : 1.6), w, (q * k + (i < length - d.stands.length ? 0 : (d.day ?? 0) * (1 - k))) * (lamp.x / FLAME.x) * (0.97 + 0.03 * Math.sin(time * (5.1 + 0.37 * i) + i * 1.7)))) }
   }
   /** Plinths: one carved template, fitted under each piece and lit by the probe of the spot where it stands. One draw for all of them. */
   private buildStands() {

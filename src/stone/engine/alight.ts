@@ -4,8 +4,8 @@
  * side. Bowls, lamps, flames and the glow they lay on stand and floor are four draws for a room that has any, and none where the room is not in sight. No light is baked and no material compiled again.
  */
 import * as THREE from 'three'
-import { cleftHalf, cleftX, type ZoneId } from '../world/plan'
-import { WAY, wayIn } from '../world/wayin'
+import { type ZoneId } from '../world/plan'
+import { doorLamps, wayIn } from '../world/wayin'
 import { FLAME_FS, FLAME_VS, HEAD } from './shaders'
 
 /** Where no flame burns: place, and strength 0. Told, for three's own `Vector4` begins with a strength of 1 and stood as a flame at the world's middle, in the Sanctum. */
@@ -16,12 +16,12 @@ export const DIM: Readonly<Record<string, 1 | 3>> = { nandi: 3, 'amenhotep-lion'
  * Rooms whose stone stays too dark. `stands`: lamps that are put there; their light falls on the room's stone from `from`, where the light of all of them together comes from, `strong` as a flame's.
  * `more`: how many times as bright the lamps burn that hang there already, whose light is in the stone with every shadow. `always`: by day too, where the day never comes in.
  */
-export const DUSK: Partial<Record<ZoneId, { stands: [number, number][]; from: [number, number, number]; strong: number; more: number; always?: boolean; /** one lamp more, weaker, with a light of its own, for a corner the others do not reach; it stands among `stands` */ second?: { from: [number, number, number]; strong: number }; /** a row of lamps along a winding way, each with its light: place of the flame, and how strong; the last ones are the `stands`, the others bowls on the ground */ row?: [number, number, number, number][] }>> = {
+export const DUSK: Partial<Record<ZoneId, { stands: [number, number][]; from: [number, number, number]; strong: number; more: number; always?: boolean; /** one lamp more, weaker, with a light of its own, for a corner the others do not reach; it stands among `stands` */ second?: { from: [number, number, number]; strong: number }; /** a row of lamps along a winding way, each with its light: place of the flame, and how strong; the last ones are the `stands`, the others bowls on the ground */ row?: [number, number, number, number][]; /** how strong the `stands` of that row burn by day, where the day hardly comes down to them; its bowls are out then */ day?: number }>> = {
   ante: { stands: [[51.7, -115.7], [51.7, -110.3], [46.2, -127.6]], from: [50, 1.7, -114.5], strong: 0.8, more: 1.2, always: true, second: { from: [47, 1.8, -127.4], strong: 0.4 } /* in the far half of the passage to the Reliefs */ },
   quarry: { stands: [[58.45, 20.55], [65.05, 25.15]], from: [63.6, 3.2, 20.2], strong: 1.1, more: 1.25 },
   court: { stands: [], from: [0, 0, 0], strong: 0, more: 1.7 },
   upper: { stands: [], from: [0, 0, 0], strong: 0, more: 1.7 },
-  cleft: { stands: [-1, 1].map((s): [number, number] => [cleftX(WAY.end) + s * (cleftHalf(WAY.end) - 0.38), WAY.end]), from: [0, 0, 0], strong: 0, more: 1, row: wayIn() },
+  cleft: { stands: doorLamps(), from: [0, 0, 0], strong: 0, more: 1, row: wayIn(), day: 0.12 },
 }
 /** A long work whose face is far from the corner has its bowl on the front edge before the face: where along the stand, from -1 to 1, and how many times as strong. */
 export const FACING: Readonly<Record<string, { at: number; strong: number }>> = { 'amenhotep-lion': { at: 0.05, strong: 1.6 } }
@@ -46,8 +46,8 @@ export const placed = (s: Pick<Lit, 'x' | 'z' | 'yaw'>, x: number, z: number): [
 const chance = (k: number, n: number) => { const v = Math.sin(k * 127.1 + n * 311.7) * 43758.5453; return v - Math.floor(v) }
 
 const BOWL_VS = `${HEAD}in vec3 position;in vec3 normal;in vec4 aAt;in vec4 aForm;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;out vec3 vN;out float vY;flat out float vB;void main(){vec3 p=position;float a=atan(p.z,p.x)-aAt.w;p.xz*=1.+aForm.z*exp(-a*a*9.)*smoothstep(.04,.075,p.y);/* the lip the wick lies in */ vN=normal;vY=position.y;vB=aForm.w;gl_Position=projectionMatrix*viewMatrix*vec4(p*aForm.xyx+aAt.xyz,1.);}`
-const BOWL_FS = `${HEAD}in vec3 vN;in float vY;flat in float vB;out vec4 o;uniform vec3 uLampCol;uniform vec3 uSky;void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;float in_=smoothstep(.05,.09,vY)*max(n.y,0.);if(vB>1.5){/* the standing lamp, of dark bronze: lit by its own flame from above; 3: in a room without a sky */o=vec4(vec3(.17,.105,.05)*(uLampCol*(.016+.05*smoothstep(.75,1.3,vY))*(.65+.35*n.y)+(vB<2.5?uSky:vec3(0.))*(.5+.5*n.y)),1.);return;}
-  o=vec4(mix(vec3(.23,.12,.055),vec3(.62,.42,.16),min(vB,1.))*(uLampCol*(.035+.35*in_)*(vB>1.2?.3:1.)+(vB>1.2?vec3(0.):uSky)*(.5+.5*n.y)),1.);}`
+const BOWL_FS = `${HEAD}in vec3 vN;in float vY;flat in float vB;out vec4 o;uniform vec3 uLampCol;uniform vec3 uSky;void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;float in_=smoothstep(.05,.09,vY)*max(n.y,0.);if(vB>1.5){/* the standing lamp, of dark bronze: lit by its own flame from above; 3: in a room without a sky; 4: browner, for the red light down in the Cleft */o=vec4((vB>3.5?vec3(.185,.088,.058):vec3(.17,.105,.05))*(uLampCol*(.016+.05*smoothstep(.75,1.3,vY))*(.65+.35*n.y)+(vB<2.5?uSky:vec3(0.))*(.5+.5*n.y)),1.);return;}
+  o=vec4(mix(vec3(.23,.12,.055),vB>1.35&&vB<1.45?vec3(.62,.35,.18):vec3(.62,.42,.16),min(vB,1.))*(uLampCol*(.035+.35*in_)*(vB>1.2?.3:1.)+(vB>1.2?0.:vB>.005&&vB<.02?.1:1.)*uSky*(.5+.5*n.y)),1.);}`
 const POOL_VS = `${HEAD}in vec3 position;in vec4 aAt;in vec4 aBox;in vec2 aHow;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;out vec2 vP;flat out vec4 vB;flat out vec2 vH;void main(){vec2 p=position.xz*aBox.xy;vP=p;vB=aBox;vH=aHow;float c=cos(aAt.w),s=sin(aAt.w);gl_Position=projectionMatrix*viewMatrix*vec4(aAt.x+p.x*c+p.y*s,aAt.y,aAt.z-p.x*s+p.y*c,1.);}`
 // it brightens the stone that lies there, whose own colour and grain stay
 const POOL_FS = `${HEAD}in vec2 vP;flat in vec4 vB;flat in vec2 vH;out vec4 o;uniform vec3 uW;uniform float uTime;void main(){float d=length(vP-vB.zw)/vH.y,g=vH.x/(1.+d*d*3.)*smoothstep(1.,.25,d);vec2 e=(vB.xy-abs(vP));g*=mix(.12,1.,smoothstep(.05,.24,d*vH.y));/* the bowl's own shadow */g*=smoothstep(0.,.02,min(e.x,e.y))*(.97+.03*sin(uTime*7.3+vB.z*9.));o=vec4(vec3(1.,.60,.27)*g*uW.z,0.);}`
@@ -68,12 +68,15 @@ export class Alight {
     this.flames = mesh(quad(true), raw(FLAME_VS, FLAME_FS, u, { ...add, blendSrc: THREE.OneFactor }), 21)
     const all = new THREE.Group(); all.name = 'alight'; all.add(this.group); this.group.visible = false; scene.add(all)
   }
+  private low = 0
+  /** By day the bowls on the ground are out; what stands before them in the list burns on. */
+  burn(night: boolean) { const g = this.flames.geometry as THREE.InstancedBufferGeometry; g.instanceCount = (this.bowls.geometry as THREE.InstancedBufferGeometry).instanceCount - (night ? 0 : this.low) }
   /** The works as they stand now. */
-  set(all: Lit[], stands: [number, number, number?][] = [], /** the room has no sky */ within = false, /** bowls on the ground */ low: [number, number, number][] = []) {
-    const at: number[] = [], fl: number[] = [], size: number[] = [], pa: number[] = [], box: number[] = [], how: number[] = [], poles: number[] = []
-    const form: number[] = [], one = (x: number, y: number, z: number, k: number, big: number, brass: boolean) => { // no two alike: turn, girth, height, lip, wick and flame
+  set(all: Lit[], stands: [number, number, number?][] = [], /** the room has no sky, or little of it comes down */ within: boolean | 'deep' = false, /** bowls on the ground */ low: [number, number, number][] = []) {
+    this.low = low.length; const at: number[] = [], fl: number[] = [], size: number[] = [], pa: number[] = [], box: number[] = [], how: number[] = [], poles: number[] = []
+    const form: number[] = [], one = (x: number, y: number, z: number, k: number, big: number, brass: boolean, /** little sky comes down to it */ deep = false) => { // no two alike: turn, girth, height, lip, wick and flame
       const a = chance(k, 1) * 6.2832 - 3.1416, w = big * (0.88 + 0.26 * chance(k, 2)), h = big * (0.82 + 0.36 * chance(k, 3)), off = 0.045 * w
-      at.push(x, y, z, a * 0.98); form.push(w, h, 0.12 + 0.3 * chance(k, 4), brass ? (within ? 1.3 : 1) : 0); fl.push(x + Math.cos(a) * off, y + 0.078 * h + 0.05 * Math.sqrt(big), z + Math.sin(a) * off, chance(k, 5) * 97); size.push((0.34 + 0.12 * chance(k, 6)) * Math.pow(big, 0.75))
+      at.push(x, y, z, a * 0.98); form.push(w, h, 0.12 + 0.3 * chance(k, 4), brass ? (within === 'deep' ? 1.4 : within ? 1.3 : 1) : deep ? 0.01 : 0); fl.push(x + Math.cos(a) * off, y + 0.078 * h + 0.05 * Math.sqrt(big), z + Math.sin(a) * off, chance(k, 5) * 97); size.push((0.34 + 0.12 * chance(k, 6)) * Math.pow(big, 0.75))
     }
     for (const s of all) {
       const b = bowlAt(s), w = s.along + 1.9, d = s.across + 1.9, y = b.low ? s.floor : s.y, k = s.x * 7.3 + s.z * 3.1, [x, z] = placed(s, b.x, b.z); one(x, y, z, k, 1, s.brass)
@@ -84,11 +87,11 @@ export class Alight {
       if (s.dim > 1) { pa.push(s.x, s.floor + 0.021, s.z, s.yaw); box.push(w, d, otherAt(s).x, otherAt(s).z); how.push(s.brass ? 1.6 : 3, 2) }
     }
     for (const [x, z, y = 0] of stands) { one(x, y + TALL, z, x * 7.3 + z * 3.1, 1.15, true); poles.push(x, y, z) }
-    for (const [x, y, z] of low) { one(x, y, z, x * 7.3 + z * 3.1, 1.2, false); pa.push(x, y + 0.03, z, 0); box.push(1.6, 1.6, 0, 0); how.push(1.6, 1.6) }
+    for (const [x, y, z] of low) { one(x, y, z, x * 7.3 + z * 3.1, 1.2, false, true); pa.push(x, y + 0.03, z, 0); box.push(1.6, 1.6, 0, 0); how.push(1.6, 1.6) }
     const round = new THREE.Box3(); for (const s of all) round.expandByPoint(new THREE.Vector3(s.x, s.floor + 0.7, s.z)); for (const [x, z, y = 0] of stands) round.expandByPoint(new THREE.Vector3(x, y + 0.7, z)); for (const p of low) round.expandByPoint(new THREE.Vector3(...p))
     const where = round.getBoundingSphere(new THREE.Sphere()); where.radius += 1.2 + Math.max(0, ...all.map((s) => Math.hypot(s.along, s.across) + Math.abs(s.y - s.floor) + 1.9)) // outside the picture nothing of it is submitted
     const put = (m: THREE.Mesh, n: number, o: Record<string, [number[], number]>) => { const g = m.geometry as THREE.InstancedBufferGeometry; g.dispose(); g.boundingSphere = where; for (const [k, [v, i]] of Object.entries(o)) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(v), i)); g.instanceCount = n }
-    const n = poles.length / 3; put(this.poles, n, { aAt: [Array.from({ length: n }, (_, i) => [...poles.slice(i * 3, i * 3 + 3), 0]).flat(), 4], aForm: [Array.from({ length: n }, () => [1, 1, 0, within ? 3 : 2]).flat(), 4] })
+    const n = poles.length / 3; put(this.poles, n, { aAt: [Array.from({ length: n }, (_, i) => [...poles.slice(i * 3, i * 3 + 3), 0]).flat(), 4], aForm: [Array.from({ length: n }, () => [1, 1, 0, within === 'deep' ? 4 : within ? 3 : 2]).flat(), 4] })
     put(this.bowls, size.length, { aAt: [at, 4], aForm: [form, 4] }); put(this.flames, size.length, { aAt: [fl, 4], aSize: [size, 1] }); put(this.pools, how.length / 2, { aAt: [pa, 4], aBox: [box, 4], aHow: [how, 2] })
   }
   dispose() { for (const m of [this.bowls, this.poles, this.flames, this.pools]) { m.geometry.dispose(); (m.material as THREE.Material).dispose() } }
