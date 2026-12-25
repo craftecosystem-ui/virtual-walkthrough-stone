@@ -21,19 +21,26 @@ import { Helper } from './router'
 import { Visitor } from './visitor'
 import { Film } from './film'
 import { Post } from './post'
-import { ahead, awaited, BLINK, bound, DARK, held, levelled, LINE, missed, ONWARD, Onward, OUTSET, type Ring, rings, shown, SIGHT, stands, works, allowed, due, DUE, FADE } from './ahead'
+import { ahead, awaited, BLINK, bound, DARK, held, levelled, LINE, missed, ONWARD, Onward, OUTSET, type Ring, rings, shown, SIGHT, stands, works, allowed, due, DUE, expected, FADE } from './ahead'
 import { lean, Waker } from './lean'
-import { LAMP, lampColour } from './lamps'
+import { LAMP, lampColour, TRIM, WARM } from './lamps'
 import { BREAKERS, FALL_FOOT, lip, LIP_BEDS, pour } from '../world/lip'
 import { Rooms, NEVER } from './rooms'
-import { type Sight, sightFor } from './sight'
+import { type Sight, sightFor, stoneName } from './sight'
 import { thinned, unpackSteps, type Steps } from './steps'
 import { Pixels } from './pixels'
+import { Charted, NOWHERE } from './charted'
+import { kinds, places, worded } from './parts'
+import { raysIn, shone } from './rays'
+import { borrowed, extra } from './behind'
 import { Carved, type Lit } from './carved'
+import { face, MOON, moon } from './moon'
+import { ROW } from '../world/wayin'
+import { noFlame, Alight, bowlAt, otherAt, DIM, DUSK, FACING, type Lit as Needy, placed as onFloor } from './alight'
 import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, type Traceable } from './photo'
 import { openCollider } from '../world/collide'
 import { Body } from '../world/body'
-import { Water, waterUniforms } from './water'
+import { framed, looked, Shown, Water, waterUniforms } from './water'
 import { Life } from './life'
 import { Cloth } from './cloth'
 import { Marks } from './marks'
@@ -158,7 +165,7 @@ export class Engine {
   private stands: THREE.Mesh | null = null
   private cubes = new Map<P.ZoneId, THREE.WebGLCubeRenderTarget>()
   private black = new THREE.CubeTexture()
-  water: { id: string; mesh: THREE.Mesh; y: number; /** the room it lies in, and those from which it mirrors what is there, not only the room's stored reflection */ home: P.ZoneId; zones: P.ZoneId[]; u: U; small: boolean }[] = []
+  water: { id: string; mesh: THREE.Mesh; y: number; /** the room it lies in, and those from which it mirrors what is there, not only the room's stored reflection */ home: P.ZoneId; zones: P.ZoneId[]; u: U; small: boolean; shown?: Shown }[] = []
   private mirror: THREE.WebGLRenderTarget | null = null
   /** Ripples, splashes, prints, and the view through the surface. */
   readonly wet: Water
@@ -203,7 +210,7 @@ export class Engine {
     this.gl.info.autoReset = false
     this.scene.matrixWorldAutoUpdate = true
     this.u = {
-      uW: { value: new V(1, 0, 0) }, uOnRock: { value: 0 }, uSunCol: { value: new V() }, uGoldCol: { value: new V() }, uSky: { value: new V() }, uLampCol: { value: FLAME.clone() }, uTime: { value: 0 }, uSkyK: { value: new V(1, 0.75, 0.012) }, uSkyT: { value: null }, uHaze: { value: 0.0001 },
+      uW: { value: new V(1, 0, 0) }, uOnRock: { value: 0 }, uSunCol: { value: new V() }, uGoldCol: { value: new V() }, uSky: { value: new V() }, uLampCol: { value: FLAME.clone() }, /** what the lamps of the way in through the Cleft give to what stands there */ uWay: { value: 0 }, uTime: { value: 0 }, uSkyK: { value: new V(1, 0.75, 0.012) }, uSkyT: { value: null }, uHaze: { value: 0.0001 },
       uShD: { value: new THREE.Matrix4() }, uShG: { value: new THREE.Matrix4() }, uMapD: { value: null }, uMapG: { value: null }, uRock: { value: null }, uRockN: { value: null }, uPanel: { value: null }, ...waterUniforms(), ...rainUniforms(),
     }
     LITE = tier !== 'high'
@@ -243,7 +250,7 @@ export class Engine {
     if (this.dead) return
     this.sunMaps(); this.sky(); this.pools(); this.fall(); this.shafts(); this.flames(); this.dust(); this.life = new Life(this.scene, this.u, raw, this.tier === 'low'); this.marks = new Marks(this.scene, this.u, raw); this.signs = new Signs(this.scene, raw, Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.rain = new Rain(this.scene, this.u, raw, this.tier); this.panels = new Panels(this.scene, raw, this.tier === 'low', Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.cloth = new Cloth(this.scene, this.u, raw, this.tier === 'low'); this.resize()
     performance.mark('stone:sky, water and maps made'); this.setPieces(pieces)
-    this.to = HOURS[get().hour]; this.applyHour(this.to, 1)
+    this.to = HOURS[get().hour]; this.applyHour(this.to, 1); if (this.to.w[2]! > 0) await this.moonUp(); if (this.dead) return
     this.gl.compile(this.scene, this.camera); performance.mark('stone:programs asked for')
     for (const z of Object.keys(CUBES) as P.ZoneId[]) this.queueCube(z)
     // before the doors open: the works that are seen on the way in, and the first rooms whole. The other rooms follow, nearest first, and none is seen without its works
@@ -252,7 +259,7 @@ export class Engine {
     const lit = Promise.all(this.begin.map((id) => this.kindle(id))).then(() => this.refine('cleft'))
     // from here on the line is free: the other rooms' files begin to come, but are not unpacked until the first rooms stand, which would hold the doors
     this.listRooms(); this.levels(); this.rooms.follow(3, this.pull.signal); await this.furnish((k) => onProgress(0.9 + 0.08 * k)); await ready; await lit; if (this.dead) return; performance.mark('stone:sculptures up')
-    if (!elsewhere) await this.abreast(onProgress); if (this.dead) return; this.stocked = true; this.listRooms(); this.rooms.follow(3, this.pull.signal); performance.mark('stone:doors')
+    if (!elsewhere) await this.abreast(onProgress); if (this.dead) return; this.stocked = true; void this.moonUp(); this.listRooms(); this.rooms.follow(3, this.pull.signal); performance.mark('stone:doors')
     onProgress(1)
   }
 
@@ -282,7 +289,7 @@ export class Engine {
   private async stones(a: 'c' | 'n', b: 'h') {
     const s = this.tier === 'high' ? 2048 : this.tier === 'low' ? 512 : 1024, t = this.tier === 'high' ? '2k' : '1k', n = 9, out = new Uint8Array(s * s * 4 * n)
     await Promise.all([...Array(n)].map(async (_, k) => { const [p, q] = await Promise.all([this.pixels(`/world/s${k}${a}.${t}.webp`, s, s), this.pixels(`/world/s${k}${b}.${t}.webp`, s, s)]), ch = a === 'c' ? 0 : 1; for (let i = 0, o = k * s * s * 4; i < s * s * 4; i += 4, o += 4) { out[o] = p[i]; out[o + 1] = p[i + 1]; out[o + 2] = p[i + 2]; out[o + 3] = q[i + ch] } }))
-    return this.array(out, s, s, n, this.tier === 'low' ? 2 : 8)
+    return this.array(out, s, s, n, this.tier === 'low' ? 2 : this.tier === 'high' ? 8 : a === 'c' ? 4 : 2) // looks along a slope: on the middle level the colour's 4 and the lean's 2 cannot be told from 8, and cost a good deal less
   }
   /** The stone of rooms that cannot be seen from the way in. It is put up in one frame, sun and rain and all, as soon as it is here. */
   /** Finds the ways, on a thread of its own. */
@@ -328,7 +335,7 @@ export class Engine {
         await this.step(true); if (this.dead || !this.late.has(id)) return
         const made: Chunk[] = []; for (const [i, k] of l.names.entries()) { const job = this.making(k, got[i]); let r = job.next(); while (!r.done) { await this.step(); r = job.next() } made.push(r.value) }
         await this.handed(made); if (this.dead || !this.late.has(id)) return
-        for (const c of made) { this.scene.add(c.mesh); this.chunks.push(c) } this.sunMaps(made); this.late.delete(id); this.rooms.spent(l.files); this.mirrored = null
+        for (const c of made) { this.scene.add(c.mesh); this.chunks.push(c) } this.sunMaps(made); this.soaked(made); this.late.delete(id); this.rooms.spent(l.files); this.mirrored = null
         for (const z of Object.keys(CUBES) as P.ZoneId[]) if ((this.sight?.around(CUBES[z]!.at[0], CUBES[z]!.at[2], 4)?.has(id) ?? P.SEES[z].includes(id)) && !this.cubeJobs.some((j) => j[0] === z && j[1] === 0)) { this.cubeJobs = this.cubeJobs.filter((j) => j[0] !== z); this.queueCube(z) }
       }))
     }
@@ -338,7 +345,7 @@ export class Engine {
   private lacking(zone: P.ZoneId) {
     let lack = false; const sees = this.needed(zone)
     for (const [id, l] of this.late) { const seen = sees.includes(id); if (!l.coming && performance.now() - l.failed > (l.tries < 3 ? 1500 : 20000) && (seen || this.rooms.here(l.files))) void this.raise(id); if (seen && l.tries < 1) lack = true }
-    for (const l of this.lits.values()) { const seen = sees.includes(l.id as P.ZoneId); if (l.waiting && !l.coming && (seen || this.rooms.here(l.files))) void this.kindle(l.id); if (seen && !l.ready && l.tries < 1) lack = true; if (l.asleep && this.aimed?.sees.includes(l.id as P.ZoneId)) l.wake(this.gl); const near = !this.about || this.about.fine.has(l.id); if (l.ready && near && !l.refined && !l.refining && this.rooms.here(l.fine)) void this.refine(l.id); if (seen && l.asleep) l.wake(this.gl); if (seen && this.flight && !l.refined && l.fine.length && this.rooms.here(l.fine) && performance.now() - l.woke < 1500) lack = true /* behind closed eyes there is time for the finest points */ }
+    this.soaked(); for (const l of this.lits.values()) { const seen = sees.includes(l.id as P.ZoneId); if (l.waiting && !l.coming && (seen || this.rooms.here(l.files))) void this.kindle(l.id); if (seen && !l.ready && l.tries < 1) lack = true; if (l.asleep && this.aimed?.sees.includes(l.id as P.ZoneId)) l.wake(this.gl); const near = !this.about || this.about.fine.has(l.id); if (l.ready && near && !l.refined && !l.refining && this.rooms.here(l.fine)) void this.refine(l.id); if (seen && l.asleep) l.wake(this.gl); if (seen && this.flight && !l.refined && l.fine.length && this.rooms.here(l.fine) && performance.now() - l.woke < 1500) lack = true /* behind closed eyes there is time for the finest points */ }
     return lack
   }
   /** Once every work has stood, one that is hung anew (the studio) comes as it comes. */
@@ -362,18 +369,20 @@ export class Engine {
   private async cornered(c: Chunk) {
     const m = this.man.chunks[c.zone]; if (!m.corners || c.source.getAttribute('_light')) return
     const b = await bytes('/world/' + m.corners, this.asking), n = c.source.getAttribute('position').count, to = new Uint8Array(n * 12); MeshoptDecoder.decodeVertexBuffer(to, n, 12, new Uint8Array(b)); const all = new THREE.InterleavedBuffer(to, 12)
-    for (const g of [c.source, ...c.mesh.children.flatMap((x) => (x.userData.all as THREE.BufferGeometry[] | undefined) ?? [(x as THREE.Mesh).geometry])]) { g.setAttribute('_surface', new THREE.InterleavedBufferAttribute(all, 4, 0)); g.setAttribute('_light', new THREE.InterleavedBufferAttribute(all, 4, 4, true)); g.setAttribute('_tint', new THREE.InterleavedBufferAttribute(all, 4, 8, true)) }
+    for (const g of [c.source, ...c.mesh.children.flatMap((x) => (x.userData.all as THREE.BufferGeometry[] | undefined) ?? [(x as THREE.Mesh).geometry])]) { const own = g.userData.borrows as Uint32Array | undefined, put = (name: string, at: number, whole: boolean) => { const a = new THREE.InterleavedBufferAttribute(all, 4, at, whole); g.setAttribute(name, own ? borrowed(a as unknown as THREE.BufferAttribute, own) : a) }; put('_surface', 0, false); put('_light', 4, true); put('_tint', 8, true) }
   }
   /** The finest points of a room's light and carving. */
   private async refine(id: string) { const l = this.lits.get(id); if (!l?.ready || l.refined) return; await l.refine(this.gl, (f) => this.rooms.take(f), this.step); if (l.refined) this.rooms.spent(l.fine) }
   private async brighten(l: Carved) {
     await this.raise(l.id as P.ZoneId); if (this.late.has(l.id as P.ZoneId)) throw new Error('its stone is not here')
-    const u = this.stoneU.get(l.id)!, own = (s: string) => s.replace('#define MAPPED 0', '#define MAPPED 1').replace('#define SHEETS 0', `#define SHEETS ${l.sheeted ? 1 : 0}`), mat = (u: U) => raw(own(S.STONE_VS), own(S.STONE_FS), u), walls = this.chunks.filter((c) => c.zone === l.id), plain = this.chunks.find((c) => c.zone !== l.id && roomOf(c.zone) === l.id)
-    const more = await l.load(this.gl, this.loader, (f) => this.rooms.take(f), u, mat, this.step); if (this.dead) return
+    const u = this.stoneU.get(l.id)!, own = (s: string) => s.replace('#define MAPPED 0', '#define MAPPED 1').replace('#define SHEETS 0', `#define SHEETS ${l.sheeted ? 1 : 0}`), walls = this.chunks.filter((c) => c.zone === l.id), plain = this.chunks.find((c) => c.zone !== l.id && roomOf(c.zone) === l.id)
+    const m = this.man.chunks[l.id], reach = places([m.lo, m.hi]), rays = raysIn(l.id, stoneName(this.man)), mat = (u: U, g: THREE.BufferGeometry) => raw(own(S.STONE_VS), shone(worded(own(S.STONE_FS), { ...kinds(g), places: reach }), rays), u) // only what this stone can ask for
+    const wet: U = { uRained: { value: NOWHERE } }, more = { ...wet, ...(await l.load(this.gl, this.loader, (f) => this.rooms.take(f), { ...u, ...wet }, mat, this.step)) }; if (this.dead) return
+    if (!rays || rays.rain.length) { l.rain = new Charted('uRained', wet.uRained, ...l.chart, [...walls.map((c) => ({ corners: c.source, pieces: (c.depth?.children ?? []).map((x) => (x as THREE.Mesh).geometry), u: { ...u, ...more } })), ...l.stones]); await l.rain.draw(this.gl, this.step, () => this.dead); if (this.dead) return }
     // the first pass lies a hair behind the picture's own: two programs may work out one place with another last digit (Apple's chips did, on the Nave's great floor stones), and stone that is
     // found behind itself is not drawn at all, but leaves black blocks. The picture writes the true depth over it
-    const far = raw(S.FIRST_VS, S.FIRST_FS, { ...u, ...more }, { colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }), lit = mat({ ...u, ...more })
-    for (const c of walls) for (const m of c.mesh.children) { const x = new THREE.Mesh((m as THREE.Mesh).geometry, far); x.matrixAutoUpdate = false; x.matrix.copy(m.matrixWorld); x.renderOrder = -5; x.frustumCulled = m.frustumCulled; m.userData.first = x; if (m.userData.patches) stroked(x, m.userData.patches, m as Strokes); l.first.add(x) }
+    const far = raw(S.FIRST_VS, S.FIRST_FS, { ...u, ...more }, { colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }), lit = mat({ ...u, ...more }, walls[0].source)
+    for (const c of walls) for (const m of c.mesh.children) { if ((m as THREE.Mesh).geometry.userData.hair) continue; const x = new THREE.Mesh((m as THREE.Mesh).geometry, far); x.matrixAutoUpdate = false; x.matrix.copy(m.matrixWorld); x.renderOrder = -5; x.frustumCulled = m.frustumCulled; m.userData.first = x; if (m.userData.patches) stroked(x, m.userData.patches, m as Strokes); l.first.add(x) }
     // the walls' own program is ready before they change over: a room with no pillars would else have the page wait for it
     const trial = new THREE.Group(); { const w = walls[0]?.mesh.children[0] as THREE.Mesh | undefined; if (w) { const t = new THREE.Mesh(w.geometry, lit); if (w.userData.patches) stroked(t, w.userData.patches); trial.add(t) } }
     await Promise.all([l.group, l.first, trial].map((g) => this.gl.compileAsync(g, this.camera))).catch(() => {}); if (this.dead) return
@@ -397,6 +406,8 @@ export class Engine {
   private stoneUniforms(zone: string, lo: number[], ext: number): U {
     const c = CUBES[zone as P.ZoneId]
     const u: U = { ...this.u, uLo: { value: new V(...lo) }, uExt: { value: ext }, uCube: { value: this.black }, uCubeOn: { value: 0 }, uCubeP: { value: new V(...(c?.at ?? [0, 0, 0])) }, uBoxLo: { value: new V(...(c?.lo ?? [-1, -1, -1])) }, uBoxHi: { value: new V(...(c?.hi ?? [1, 1, 1])) } }
+    if (TRIM[zone as P.ZoneId]) for (const n of ['uGoldCol', 'uSky', 'uLampCol']) u[n] = { value: (this.u[n].value as THREE.Vector3).clone() }
+    u.uGlow = { value: noFlame() }; u.uRow = { value: Array.from({ length: ROW }, noFlame) }; if (DUSK[zone as P.ZoneId]) { u.uLampCol = { value: (this.u.uLampCol.value as THREE.Vector3).clone() }; u.uTorch = { value: noFlame() } }
     this.stoneU.set(zone, u)
     return u
   }
@@ -485,6 +496,8 @@ export class Engine {
     const cast = raw(S.DEPTH_VS, S.DEPTH_FS, { uLo: sunk, uExt: u.uExt, uVP: { value: null } }, { side: THREE.DoubleSide }), depth = zone === 'land' ? null : Object.assign(new THREE.Group(), { material: cast })
     if (depth) for (const c of mesh.children) { if ((c.userData.patches as Patches | undefined)?.level) continue // the shade is cast by the finest list, once
       const x = new THREE.Mesh((c.userData.all as THREE.BufferGeometry[] | undefined)?.[0] ?? (c as THREE.Mesh).geometry, cast); x.frustumCulled = false; depth.add(x) }
+    { const more = yield* extra(zone, { g, lo: m.lo, ext: m.ext }); if (more) { const c = new THREE.Mesh(more.geometry, mat); c.name = 'behind'; c.position.copy(more.at); c.updateMatrixWorld(); c.matrixAutoUpdate = false; mesh.add(c)
+      if (more.geometry.userData.hair) { c.renderOrder = 6 /* after the sky, over which it goes */; c.onBeforeRender = (_r, _s, _c, _g, m) => { m.depthWrite = false }; c.onAfterRender = (_r, _s, _c, _g, m) => { m.depthWrite = true } } } } // stone behind joints that stand open: it casts nothing
     return { zone, mesh, depth, source: g }
   }
 
@@ -531,6 +544,12 @@ export class Engine {
     }
   }
 
+  /** Stone that has come may keep the rain off a neighbour within reach of a slanting shower: that room's picture of it is drawn again. One whose stone is off the chip waits until it is back. */
+  private soaked(made?: Chunk[]) {
+    for (const l of this.lits.values()) { if (!l.rain) continue; const m = this.man.chunks[l.id]
+      if (made?.some((c) => { const q = this.man.chunks[c.zone]; return [0, 2].every((a) => q.lo[a] < m.hi[a] + 6 && q.hi[a] > m.lo[a] - 6) })) l.rain.stale = true
+      if (l.rain.stale && l.ready && !this.chunks.some((c) => c.zone === l.id && c.asleep)) { l.rain.stale = false; void l.rain.draw(this.gl, this.step, () => this.dead) } }
+  }
   /** With `more`, only those rooms are drawn, into what is there already: the nearest stone wins in whatever order it comes. */
   private sunMaps(more?: Chunk[]) {
     if (more) {
@@ -564,8 +583,14 @@ export class Engine {
     this.gl.setRenderTarget(null)
   }
 
+  /** The night's moon: its picture comes before the doors by night, and behind them by day. */
+  private moon = moon()
+  private moonrise: Promise<void> | null = null
+  private moonUp() {
+    return (this.moonrise ??= face((u, w, h) => this.reader.read(u, w, h), this.tier === 'high').then((t) => { if (this.dead) return; this.moon.uniforms.uMoon.value = t; this.gl.initTexture(t); this.moon.uniforms.uMoonW.value.set(MOON, 7) }).catch(() => { setTimeout(() => (this.moonrise = null), LOST) }))
+  }
   private sky() {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), raw(S.SKY_VS, S.SKY_FS, this.u, { side: THREE.BackSide, depthWrite: false }))
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), raw(S.SKY_VS, this.moon.fs, { ...this.u, ...this.moon.uniforms }, { side: THREE.BackSide, depthWrite: false }))
     m.frustumCulled = false; m.renderOrder = 5 // after the rock, so only visible sky is shaded
     this.scene.add(m)
   }
@@ -577,7 +602,9 @@ export class Engine {
     const add = (id: string, g: THREE.BufferGeometry, x: number, y: number, z: number, home: P.ZoneId, zones: P.ZoneId[], deep: number[], small = false) => {
       g.rotateX(-Math.PI / 2)
       const u: U = { ...this.u, uMirror: { value: this.mirror?.texture ?? null }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uCube: { value: this.black }, uDeep: { value: new V(...deep) } }
-      const m = new THREE.Mesh(g, raw(S.WATER_VS, S.WATER_FS, u, { transparent: true, blending: THREE.NoBlending, side: THREE.DoubleSide })); m.renderOrder = 1; m.onBeforeRender = (gl, _, cam) => this.wet.look(gl, cam, m); m.position.set(x, y, z); m.updateMatrixWorld(); this.scene.add(m); this.water.push({ id, mesh: m, y, home, zones, u, small })
+      const m = new THREE.Mesh(g, raw(S.WATER_VS, S.WATER_FS, u, { transparent: true, blending: THREE.NoBlending, side: THREE.DoubleSide })); m.renderOrder = 1; m.onBeforeRender = (gl, _, cam) => this.wet.look(gl, cam, m); m.position.set(x, y, z); m.updateMatrixWorld(); this.scene.add(m); 
+      let shown: Shown | undefined; if (T.mirror && !small) { shown = new Shown(m, raw(S.SHOWN_VS, S.DEPTH_FS, {}, { transparent: true, colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), this.camera); this.scene.add(shown.mesh) }
+      this.water.push({ id, mesh: m, y, home, zones, u, small, shown })
     }
     const edge = (half: number) => P.moat(half).map(([x, z]) => new THREE.Vector2(x, M.z - z)), ring = new THREE.Shape(edge(M.moatOut)); ring.holes.push(new THREE.Path(edge(M.moatIn)))
     add('moat', new THREE.ShapeGeometry(ring), 0, M.water, M.z, 'court', ['cleft', 'court', 'sanctum', 'ring', 'upper', 'hall', 'rim'], [0.10, 0.16, 0.14])
@@ -590,8 +617,8 @@ export class Engine {
   /** The great fall: two torn sheets from the lip to the ledge and from its edge into the basin; what runs over from there, down the corner of the well; and the spray and mist they raise. */
   private fall() {
     const F = P.FALL, zc = P.WELL.zc, g = 9.8, rnd = (k: number) => { const x = Math.sin(k * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x) }
-    /** Along the water's way: z, height, seconds since it set out, metres above the stone it will strike (9 where it runs along stone). */
-    type Way = [number, number, number, number][]
+    /** Along the water's way: z, height, seconds since it set out, metres above the stone it will strike (9 where it runs along stone), and half its width where the way itself says it. */
+    type Way = [number, number, number, number, number?][]
     const road = () => {
       const path: Way = [], add = (z: number, y: number, up = 9) => { const l = path[path.length - 1]; let t = 0; if (l) { const ds = Math.hypot(z - l[0], y - l[1]), v = Math.max(2.2, Math.sqrt(Math.max(0, 2 * g * (l[1] - y)) + 5)); t = l[2] + ds / Math.min(24, v) } path.push([z, y, t, up]) }
       return { path, add, arc: (z: number, y: number, to: number, vz: number, n: number) => { const end = (Math.sqrt(0.36 + 2 * g * (y - to)) - 0.6) / g; for (let k = 1; k <= n; k++) { const t = (end * k) / n, h = y - 0.6 * t - (g * t * t) / 2; add(z + vz * t, h, Math.max(0, h - to)) } } }
@@ -602,19 +629,25 @@ export class Engine {
       arc(ez + 0.12, ey + 0.1, F.ledgeY + 0.05, 0.55, 22); const z = F.z + F.ledge + 0.2; add(z - 0.12, F.ledgeY + 0.12); arc(z, F.ledgeY + 0.05, -0.08, 0.3 + 0.12 * Math.sin(x * 1.7) + 0.1 * Math.sin(x * 4.3 + 1), 16)
       return path
     }
+    /** Where it leaves each tier: the landings fill the corners of the star, so it runs on over the stone and falls from the landing's own edge, between the two stairs that go down there. The lowest corner is open. z, and half the width that is free. */
+    const noses = Array.from({ length: P.WELL.tiers }, (_, t): [number, number] => { const c = P.CROSSINGS.find((q) => q.tier === t && q.face === 0)!.top, open = t === P.WELL.tiers - 1; return open ? [zc - P.WELL.pit + t * P.WELL.inset, 0.9] : [c[3]![1], c[2]![0]] })
     /** From the basin over the terrace into the corner of the well that points to it, and there from step to step. */
     const stream = (x: number) => {
-      const { path, add, arc } = road(), side = Math.abs(x) * 0.65; add(FALL_FOOT + 0.1, -0.05); add(zc - P.WELL.pit - 0.4, 0.03)
-      for (let t = 0; t < P.WELL.tiers; t++) { const z = zc - P.WELL.pit + t * P.WELL.inset + side; add(z, -t * 3 + 0.05); arc(z + 0.05, -t * 3, t === P.WELL.tiers - 1 ? F.foot : -(t + 1) * 3 + 0.02, 0.45, 8) }
-      return path
+      const { path, add, arc } = road(), wide: number[] = [], as = (h: number) => { while (wide.length < path.length) wide.push(h) }
+      add(FALL_FOOT + 0.1, -0.05); as(1.3); add(zc - P.WELL.pit - 0.4, 0.03); as(1)
+      noses.forEach(([z0, h], t) => {
+        const last = t === P.WELL.tiers - 1, z = z0 + (Math.abs(x) / 1.3) * h; add(z - (last ? 0.4 : 1.1), -t * 3 + 0.05); as(last ? 1 : Math.max(0.5, h * 1.3)); add(z, -t * 3 + 0.05); as(h)
+        arc(z + 0.1, -t * 3, last ? F.foot : -(t + 1) * 3 + 0.02, last ? 0.45 : 0.8, 8); as(h * 1.1); if (!last) { add(z + 1.5, -(t + 1) * 3 + 0.05); as(Math.min(0.8, h * 1.9)) }
+      })
+      return path.map(([a, b, c, d], k): Way[number] => [a, b, c, d, wide[k]!])
     }
     const blend = { transparent: true, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, depthWrite: false, side: THREE.DoubleSide } as const
     /** `foot`: where the first long drop ends. What falls on from there (`edge`) counts on from 1 to 2. */
     const sheet = (wayAt: (x: number) => Way, much: (x: number) => number, X: number, half: number, top: number, foot: number, edge: boolean) => {
       const great = half > 3, nx = great ? 48 : 8, pos: number[] = [], nor: number[] = [], af: number[] = [], au: number[] = [], idx: number[] = [], n = wayAt(X).length
       for (let layer = 0; layer < 2; layer++) { const st = pos.length / 3; for (let i = 0; i <= nx; i++) { const u = i / nx - 0.5, path = wayAt(X + u * half * 2)
-        path.forEach(([pz, py, pt, up], j) => { const a = path[Math.max(0, j - 1)], b = path[Math.min(n - 1, j + 1)], dz = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dz, dy) || 1, br = Math.min(1, Math.max(0, (top - py) / Math.max(4, top - foot))), low = edge && py < foot + 0.2 && j > 8 ? Math.min(1, Math.max(0, (foot - py) / foot)) : 0, w = half * 2 * (great ? 1 + 0.65 * br - 0.35 * low : half < 1 ? 0.55 + 1.35 * br : 1 - 0.35 * Math.sqrt(br)), x = X + u * w
-          pos.push(x, py + (dz / l) * 0.14 * layer, pz + (-dy / l) * (great ? 0.3 - 0.12 * low : 0.12) * layer + (great ? 0.2 : 0.05) * Math.sin(u * 9 + 1) * br * (1 - low)); nor.push(0, dz / l, -dy / l); af.push(u * w, pt, br + low, layer); au.push(up, much(x)) }) }
+        path.forEach(([pz, py, pt, up, own], j) => { const a = path[Math.max(0, j - 1)], b = path[Math.min(n - 1, j + 1)], dz = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dz, dy) || 1, br = Math.min(1, Math.max(0, (top - py) / Math.max(4, top - foot))), low = edge && py < foot + 0.2 && j > 8 ? Math.min(1, Math.max(0, (foot - py) / foot)) : 0, w = own !== undefined ? own * 2 : half * 2 * (great ? 1 + 0.65 * br - 0.35 * low : half < 1 ? 0.55 + 1.35 * br : 1 - 0.35 * Math.sqrt(br)), x = X + u * w
+          pos.push(x, py + (dz / l) * 0.14 * layer, pz + (-dy / l) * (great ? 0.3 - 0.12 * low : 0.12) * layer + (great ? 0.2 : 0.05) * Math.sin(u * 9 + 1) * br * (1 - low)); nor.push(0, dz / l, -dy / l); af.push(own !== undefined ? u * half * 2 : u * w, pt, br + low, layer); au.push(up, much(x)) }) }
         for (let i = 0; i < nx; i++) for (let j = 0; j < n - 1; j++) { const a = st + i * n + j; idx.push(a, a + 1, a + n, a + n, a + 1, a + n + 1) } }
       const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); G.setAttribute('aF', new THREE.Float32BufferAttribute(af, 4)); G.setAttribute('aUp', new THREE.Float32BufferAttribute(au, 2)); G.setIndex(idx)
       const m = new THREE.Mesh(G, raw(S.FALL_VS, S.FALL_FS, { ...this.u, uHalf: { value: half } }, blend)); m.frustumCulled = false; m.renderOrder = 10; m.name = 'fall'; m.onBeforeRender = (gl, _, cam) => this.wet.spray(gl, cam); this.scene.add(m)
@@ -635,7 +668,7 @@ export class Engine {
       if (k < line) { const u = ((k + rnd(k * 2.9)) / line) * 2 - 1, x = Math.sign(u) * (1.4 + Math.abs(u) * 6.6); return [[x, -0.08, FALL_FOOT - 0.25 + 0.5 * rnd(k * 3.1), 0.45 + 1.15 * rnd(k * 4.7) ** 2], by] }
       k -= line; if (k < BREAKERS.length * stones) { const [x, z, r] = BREAKERS[k % BREAKERS.length], a = (rnd(k * 9.7) - 0.5) * 2.4; return [[x + Math.sin(a) * r, r * 0.45, z + Math.cos(a) * r * 0.6, 0.8 + 1.3 * rnd(k * 4.7)], [by[0], by[1], by[2], Math.sin(a) * 0.9]] }
       k -= BREAKERS.length * stones; if (k < shelf) return [[(rnd(k * 2.7) - 0.5) * F.half * 2.4, F.ledgeY, F.z + 1.7 + 1.2 * rnd(k * 3.3), 0.7 + 1.1 * rnd(k * 4.7)], by]
-      k -= shelf; const t = k % P.WELL.tiers; return [[(rnd(k * 2.3) - 0.5) * 1.3, t === P.WELL.tiers - 1 ? F.foot : -(t + 1) * 3, zc - P.WELL.pit + t * P.WELL.inset + 0.7, 0.3 + 0.3 * rnd(k * 4.7)], by]
+      k -= shelf; const t = k % P.WELL.tiers; return [[(rnd(k * 2.3) - 0.5) * 1.4 * noses[t]![1], t === P.WELL.tiers - 1 ? F.foot : -(t + 1) * 3, noses[t]![0] + 0.7, 0.3 + 0.3 * rnd(k * 4.7)], by]
     })
     // mist: low over the basin and out over the terrace, a little on the ledge, where the stream meets the pool, and where strands brush the cliff on the way down
     const n = this.tier === 'low' ? 44 : this.tier === 'medium' ? 100 : 170, small = this.tier === 'low' ? 0 : 14
@@ -706,7 +739,7 @@ export class Engine {
       if (q && q.piece.model !== pc.model) { this.drop(q); q = undefined }
       if (!q) {
         const root = new THREE.Group(); root.name = pc.id; this.scene.add(root)
-        const u: U = { ...this.u, uMap: { value: null }, uNrm: { value: null }, uHas: { value: new THREE.Vector4() }, uTint: { value: new V(1, 1, 1) }, uProbe: { value: [...Array(6)].map(() => new THREE.Vector4()) }, uProbeT: { value: [...Array(6)].map(() => new THREE.Vector4()) }, uMR: { value: null }, uKeyDir: { value: new V() }, uRimDir: { value: new V() }, uKey: { value: new V() }, uRim: { value: new V() }, uPolish: { value: 0 }, uFade: { value: 1 }, uCube: { value: this.black }, uCubeOn: { value: 0 }, uLampOn: { value: 0 }, uLampP: { value: new V() }, uLampM: { value: new THREE.Matrix4() }, uLampS: { value: this.u.uMapD.value } }
+        const u: U = { ...this.u, uMap: { value: null }, uNrm: { value: null }, uHas: { value: new THREE.Vector4() }, uTint: { value: new V(1, 1, 1) }, uProbe: { value: [...Array(6)].map(() => new THREE.Vector4()) }, uProbeT: { value: [...Array(6)].map(() => new THREE.Vector4()) }, uMR: { value: null }, uKeyDir: { value: new V() }, uRimDir: { value: new V() }, uKey: { value: new V() }, uRim: { value: new V() }, uPolish: { value: 0 }, uFade: { value: 1 }, uCube: { value: this.black }, uCubeOn: { value: 0 }, uLampOn: { value: 0 }, uLampP: { value: new V() }, uLampM: { value: new THREE.Matrix4() }, uLampS: { value: this.u.uMapD.value }, uTorch: { value: new THREE.Vector4() } }
         q = { piece: pc, slot, root, far: null, near: null, full: null, uniforms: u, state: 0, radius: 0.6, foot: null, height: pc.height, fade: 1, used: 0, lost: -1e9 }
         this.placed.set(pc.id, q)
       }
@@ -742,6 +775,7 @@ export class Engine {
 
   /** Beside a work shown larger than life stands a copy at its true size. */
   private settleCopy(q: Placed) {
+    if (DIM[q.piece.id]) this.kindled = false // its bowls keep clear of the copy
     q.copy?.removeFromParent(); q.copy = null; const { piece: p, slot: s } = q, c = q.far && q.size ? copyOf(p, s, q.radius, q.foot, q.size) : null; if (!c) return
     const o = new THREE.Group(), th = Math.PI - (s.yaw * Math.PI) / 180, m = q.far!.clone(); m.visible = true; o.add(m); o.name = 'copy'; o.visible = q.root.visible
     o.position.set(s.x + c.x * Math.cos(th) + c.z * Math.sin(th), s.y, s.z - c.x * Math.sin(th) + c.z * Math.cos(th)); o.rotation.y = q.root.rotation.y; o.scale.setScalar(p.real! / q.size!.h); this.scene.add(o); o.updateMatrixWorld(true); q.copy = o
@@ -755,8 +789,31 @@ export class Engine {
     o.traverse((m) => { const x = m as THREE.Mesh; if (!x.isMesh) return; for (const g of new Set([x.geometry, ...((x.userData.steps as [number, THREE.BufferGeometry][] | undefined) ?? []).map((q) => q[1])])) g.dispose(); const u = (x.material as THREE.RawShaderMaterial).uniforms; (u.uMap.value as THREE.Texture | null)?.dispose(); (u.uNrm.value as THREE.Texture | null)?.dispose(); (u.uMR?.value as THREE.Texture | null)?.dispose(); (x.material as THREE.Material).dispose() }); o.removeFromParent()
   }
 
+  /** By night, lights of their own for the few works that nothing else reaches; `lit`: where the bowl burns that each of them takes light from. */
+  private alight = new Map<P.ZoneId, Alight>()
+  private kindled = false
+  private lit = new Map<string, THREE.Vector3>()
+  private brightenWorks() {
+    this.kindled = true; this.lit.clear(); const all = [...this.placed.values()].filter((q) => DIM[q.piece.id])
+    for (const zone of new Set([...all.map((q) => q.slot.zone), ...(Object.keys(DUSK) as P.ZoneId[]).filter((z) => DUSK[z]!.stands.length)])) { let a = this.alight.get(zone); if (!a) this.alight.set(zone, (a = new Alight(this.scene, this.u, raw))); a.set(all.filter((q) => q.slot.zone === zone).map((q) => {
+      const s = q.slot, { along, across } = standOf(s, q.radius, q.foot ?? null), foot = q.foot ?? ([0, 0, q.radius, q.radius] as Needy['foot']), l: Needy = { x: s.x, z: s.z, y: s.y, floor: P.groundY(s.x, s.z, s.y), yaw: Math.PI - (s.yaw * Math.PI) / 180, along, across, foot, bed: !!bedOf(s.id), brass: s.zone === 'marble', dim: DIM[q.piece.id]!, face: FACING[q.piece.id]?.at, copy: q.size ? copyOf(q.piece, s, q.radius, q.foot, q.size) : null }
+      const b = bowlAt(l), o = l.dim > 1 ? otherAt(l) : b, [x, z] = onFloor(l, o.x, o.z); this.lit.set(q.piece.id, new V(x, (b.low ? l.floor : l.y) + 0.16, z)); return l // where there are more, the key light is the standing lamp's
+    }), DUSK[zone]?.stands.map(([x, z]): [number, number, number] => [x, z, zone === 'cleft' ? P.groundY(x, z, 6) : 0]), DUSK[zone]?.always, DUSK[zone]?.row?.slice(0, -DUSK[zone]!.stands.length).map(([x, y, z]): [number, number, number] => [x, y, z])) }
+  }
+  /** By night, and where the day never comes in always, the rooms that stay too dark have more of their lamps' light. The visitor's own lamp goes before it. */
+  private dusk(dark: number, sees: P.ZoneId[]) {
+    if (!this.kindled) this.brightenWorks()
+    const e = this.camera.position, by = this.sight?.knows(e.x, e.y, e.z) ? this.sight.around(e.x, e.z, 8, true, e.y - P.EYE) : undefined // what the table says shows from about here, from this floor and not from the Rim over it; what lies outside the picture is left out by its own bounds
+    for (const [z, a] of this.alight) a.group.visible = (by ? by.has(z) : sees.includes(z)) && (dark > 0.01 || !!DUSK[z]?.always)
+    const lamp = this.u.uLampCol.value as THREE.Vector3, own = this.u.uTorch.value as THREE.Vector4, time = this.u.uTime.value as number
+    for (const z of Object.keys(DUSK) as P.ZoneId[]) { const u = this.stoneU.get(z), d = DUSK[z]!; if (!u) continue; const k = d.always ? 1 : dark, t = u.uTorch.value as THREE.Vector4; const c = u.uLampCol.value as THREE.Vector3; if (!TRIM[z]) c.copy(lamp); c.multiplyScalar(1 + (d.more - 1) * k); /* a room of TRIM has just been given its own */ if (own.w > 0 || !d.strong) t.copy(own); else t.set(...d.from, d.strong * k * (lamp.x / FLAME.x) * (0.97 + 0.03 * Math.sin(time * 6.1)))
+      if (d.second) (u.uGlow.value as THREE.Vector4).set(...d.second.from, d.second.strong * k * (lamp.x / FLAME.x) * (0.97 + 0.03 * Math.sin(time * 5.3 + 2)))
+      if (d.row) this.u.uWay.value = 0.0025 * k * (lamp.x / FLAME.x)
+      const row = u.uRow.value as THREE.Vector4[]; d.row?.forEach(([x, y, w, q], i) => row[i]!.set(x, y + (i < d.row!.length - d.stands.length ? 0.32 : 1.6), w, q * k * (lamp.x / FLAME.x) * (0.97 + 0.03 * Math.sin(time * (5.1 + 0.37 * i) + i * 1.7)))) }
+  }
   /** Plinths: one carved template, fitted under each piece and lit by the probe of the spot where it stands. One draw for all of them. */
   private buildStands() {
+    this.kindled = false
     this.stands?.geometry.dispose()
     const nv = this.plinth.getAttribute('position').count, ti = this.plinth.index!, ni = ti.count, all = [...this.placed.values()], idx = new Uint32Array(all.length * ni), g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(all.length * nv * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(all.length * nv * 3), 3)); g.setAttribute('_surface', new THREE.BufferAttribute(new Uint8Array(all.length * nv * 4), 4)); for (const n of ['_light', '_tint']) g.setAttribute(n, new THREE.BufferAttribute(new Uint8Array(all.length * nv * 4), 4, true))
@@ -767,6 +824,7 @@ export class Engine {
 
   /** A piece has arrived and its size is known: only its own stand is fitted again and sent, not all of them. */
   private refitStand(q: Placed) {
+    this.kindled = false
     const k = [...this.placed.values()].indexOf(q), g = this.stands?.geometry, nv = this.plinth.getAttribute('position').count
     if (!g || k < 0 || g.getAttribute('position').count !== nv * this.placed.size) return this.buildStands()
     this.fitStand(g, q, k)
@@ -803,7 +861,7 @@ export class Engine {
   aim(to: { zone: P.ZoneId; x: number; z: number } | null, now = true) {
     if (!to) { if (this.aimed && now) { this.aimed = null; this.aboutAt = [1e9, 0, 0] } this.rooms.prefer(this.aimed?.files ?? [], !!this.aimed); if (now) this.rooms.follow(3, this.pull.signal); return }
     if (!now && this.aimed) return // somebody is on the way already
-    const sees = awaited(this.sight, to.x, to.z, to.zone, P.SEES, P.groundY(to.x, to.z, P.ZONES.find((q) => q.id === to.zone)!.floor ?? 0)), mine = (z: string) => (z === to.zone ? 0 : 1), stone = [...sees].sort((a, b) => mine(a) - mine(b)).map((z) => [...(this.late.get(z)?.files ?? []), ...(this.lits.get(z)?.ready ? [] : this.lits.get(z)?.files ?? [])]), art = [...this.placed.values()].filter((q) => !q.far && sees.includes(q.slot.zone) && Math.hypot(q.slot.x - to.x, q.slot.z - to.z) < DUE).map((q) => this.urlOf(q, 'far'))
+    const sees = awaited(this.sight, to.x, to.z, to.zone, P.SEES, P.groundY(to.x, to.z, P.ZONES.find((q) => q.id === to.zone)!.floor ?? 0)), mine = (z: string) => (z === to.zone ? 0 : 1), stone = [...sees].sort((a, b) => mine(a) - mine(b)).map((z) => [...(this.late.get(z)?.files ?? []), ...(this.lits.get(z)?.ready ? [] : this.lits.get(z)?.files ?? [])]), art = [...this.placed.values()].filter((q) => !q.far && sees.includes(q.slot.zone) && expected(q.slot.zone, Math.hypot(q.slot.x - to.x, q.slot.z - to.z), to.zone)).map((q) => this.urlOf(q, 'far'))
     const files = [...new Set([...(stone[0] ?? []), ...art, ...stone.slice(1).flat()])]; this.rooms.prefer(files, now); if (!now) return // only wished for: what is under way comes in, then these
     this.aimed = { ...to, sees, files, all: this.weight(files), since: performance.now(), trying: false, tested: false, made: new Set() }; this.aboutAt = [1e9, 0, 0]; this.hung = false
     if (this.weight(files) > 0) { this.rooms.hold(files); this.pull.abort(); this.pull = new AbortController() } setTimeout(() => { if (!this.dead) this.rooms.follow(6, this.pull.signal) })
@@ -812,7 +870,7 @@ export class Engine {
   /** How far that place has come: `k` of 1, whether it can be shown, and whether the line has gone silent. A room that could not be had at all is not waited for. */
   coming(): { k: number; ready: boolean; silent: boolean } {
     const a = this.aimed; if (!a) return { k: 1, ready: true, silent: false }
-    const now = performance.now(), left = this.weight(a.files), lost = (f: string[] = []) => f.some((u) => this.rooms.hopeless(u)), stone = a.sees.every((z) => { const s = this.late.get(z), l = this.lits.get(z); return (!s || lost(s.files)) && (!l || lost(l.files) || (l.ready && !l.asleep)) }), art = [...this.placed.values()].every((q) => q.far || this.rooms.hopeless(this.urlOf(q, 'far')) || !a.sees.includes(q.slot.zone) || Math.hypot(q.slot.x - a.x, q.slot.z - a.z) >= DUE)
+    const now = performance.now(), left = this.weight(a.files), lost = (f: string[] = []) => f.some((u) => this.rooms.hopeless(u)), stone = a.sees.every((z) => { const s = this.late.get(z), l = this.lits.get(z); return (!s || lost(s.files)) && (!l || lost(l.files) || (l.ready && !l.asleep)) }), art = [...this.placed.values()].every((q) => q.far || this.rooms.hopeless(this.urlOf(q, 'far')) || !a.sees.includes(q.slot.zone) || !expected(q.slot.zone, Math.hypot(q.slot.x - a.x, q.slot.z - a.z), a.zone))
     const here = stone && art && !this.waker.busy; if (!a.trying && !a.tested) { a.trying = true; void this.rehearse(a).then((all) => { a.trying = false; if (here && all) a.tested = true }) } // what has come already is made ready while the rest is on its way
     return { k: a.all > 0 ? Math.min(0.99, 1 - left / a.all) : 0.99, ready: here && a.tested, silent: left > 0 && now - Math.max(lastByte(), a.since) > LINE }
   }
@@ -1121,6 +1179,7 @@ export class Engine {
   private applyHour(to: Light, k: number) {
     const e = k * k * (3 - 2 * k), L = (a: number[], b: number[]) => b.map((y, i) => (a[i] ?? 0) + (y - (a[i] ?? 0)) * e), f = this.from
     const c = (this.cur = { w: L(f.w, to.w), sun: L(f.sun, to.sun), gold: L(f.gold, to.gold), sky: L(f.sky, to.sky), fog: L(f.fog, to.fog) })
+    if (this.stocked && c.w[2]! > 0) void this.moonUp()
     ;(this.u.uW.value as THREE.Vector3).fromArray(c.w); (this.u.uSunCol.value as THREE.Vector3).fromArray(c.sun); (this.u.uGoldCol.value as THREE.Vector3).fromArray(c.gold); (this.u.uSky.value as THREE.Vector3).fromArray(c.sky); (this.u.uSkyK.value as THREE.Vector3).fromArray(c.fog); this.u.uHaze.value = c.fog[3]; (this.u.uLampCol.value as THREE.Vector3).copy(FLAME).multiplyScalar(1 + 1.2 * c.w[0] + 0.8 * c.w[1]); this.cloud()
   }
   /** Cloud takes the sun away and spreads part of it over the whole sky. */
@@ -1172,11 +1231,12 @@ export class Engine {
     // what stands free in the room would be read as if it lay on the walls: far too large, and under the floor it stands on
     for (const q of this.placed.values()) q.root.visible = false; if (this.stands) this.stands.visible = false
     const st = [...this.stoneU.values(), ...[...this.placed.values()].map((q) => q.uniforms), ...this.liveU.values(), ...this.water.map((w) => w.u)], on = st.map((u) => [u.uCube.value, u.uCubeOn?.value]); for (const u of st) { u.uCube.value = this.black; if (u.uCubeOn) u.uCubeOn.value = 0 } this.extras(false)
-    rt.texture.generateMipmaps = f === 5; this.gl.setRenderTarget(rt, f); this.gl.render(this.scene, cam); this.gl.setRenderTarget(null); if (this.stands) this.stands.visible = true
+    const w = this.moon.uniforms.uMoonW.value, was = w.x; w.x = 0 // polished stone mirrors the night's own glow, as it always did
+    rt.texture.generateMipmaps = f === 5; this.gl.setRenderTarget(rt, f); this.gl.render(this.scene, cam); this.gl.setRenderTarget(null); w.x = was; if (this.stands) this.stands.visible = true
     this.extras(true); st.forEach((u, i) => { u.uCube.value = on[i][0]; if (u.uCubeOn) u.uCubeOn.value = on[i][1] })
     if (f === 5) { for (const s of P.STATIONS) { const l = s.zone === z && this.makers[s.id] ? this.stationUniforms(s) : null; if (l) { l.uCube.value = rt.texture; l.uCubeOn.value = 1 } } const u = this.stoneU.get(z); if (u) { u.uCube.value = rt.texture; u.uCubeOn.value = 1 } for (const q of this.placed.values()) if (q.slot.zone === z) { q.uniforms.uCube.value = rt.texture; q.uniforms.uCubeOn.value = 1; q.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const x = (m.material as THREE.RawShaderMaterial).uniforms; x.uCube = q.uniforms.uCube; x.uCubeOn = q.uniforms.uCubeOn } }) } for (const w of this.water) if (w.zones.includes(z)) w.u.uCube.value = rt.texture }
   }
-  private extras(v: boolean) { for (const o of this.scene.children) if (['shafts', 'flames', 'dust', 'mist', 'drops', 'prints', 'life', 'marks', 'cloth'].includes(o.name)) o.visible = v; for (const w of this.water) if (!v) w.mesh.visible = false }
+  private extras(v: boolean) { for (const o of this.scene.children) if (['shafts', 'flames', 'alight', 'dust', 'mist', 'drops', 'prints', 'life', 'marks', 'cloth'].includes(o.name)) o.visible = v; for (const w of this.water) if (!v) w.mesh.visible = false }
 
   private sight?: Sight
   /** Whether the walls are drawn first, for their depth alone, so that no point is lit for nothing; and whether for the water's picture as well, where drawing the nearest first does better. */
@@ -1186,7 +1246,9 @@ export class Engine {
   private unlit(c: Chunk) { return !!this.man.chunks[c.zone].corners && !this.lits.get(roomOf(c.zone))?.ready && !c.source.getAttribute('_light') }
   /** Rooms the eye can reach from `zone`; everything else is not submitted at all. */
   /** Whether rooms wholly behind walls are left out of the visitor's own picture. */
-  hiding() { return this.sparing && !this.eyes && !this.shot && !this.film.aerial && !this.rig }
+  /** Off until the proof (scripts/look/unseen.mjs) finds not one point missing: through a hair of a joint one still sees a point of the stone behind, in three to ten of four hundred views. */
+  walled = false
+  hiding() { return this.walled && this.sparing && !this.eyes && !this.shot && !this.film.aerial && !this.rig }
   /** After the water has had its picture and before the visitor's is drawn: the stone of rooms of which nothing meets the eye from anywhere within eight metres of here. What has not been on the graphics chip yet is drawn as ever, so that it goes there as it comes and not in the picture in which it is first seen. */
   private veil(zone: P.ZoneId) {
     const p = this.camera.position; if (!this.hiding()) return
@@ -1217,6 +1279,12 @@ export class Engine {
   private mirrored: unknown = null
   /** 0: nothing given up. 1: the mirror is drawn every third frame. 2: pools show the room's stored reflection. */
   strain = 0
+  /** Whether water behind walls goes without its mirror, and whether only the piece of it is drawn that the water shows; look/high.mjs switches them. */
+  shy = true
+  trim = true
+  private vp3 = new THREE.Matrix4()
+  /** How far this water's waves lean at most: a calm pool far less than one in the rain, under a fall, or with somebody in it (WATER_FS). */
+  private ripples(w: { y: number; mesh: THREE.Mesh }) { const sim = this.u.uSimBox.value as THREE.Vector4; return (this.u.uRain.value as number) > 0.01 || w.mesh.position.z < P.WELL.zc + P.WELL.half || (sim.z > 0 && Math.abs(w.y - sim.w) < 0.1) ? 2.2 : 0.25 }
   private slow = 0
   private turn = 0
   private mirrorM = new THREE.Matrix4()
@@ -1224,8 +1292,13 @@ export class Engine {
     const last = this.mirrored; this.mirrored = null
     if (!this.mirror || (this.strain > 1 && c === this.camera)) { for (const w of this.water) w.u.uMirrorOn.value = 0; return }
     const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse))
+    // a pool of which nothing is seen needs no mirror: without this the Hall drew the whole museum once more for the pools of Dawn, and the Sanctum for the moat below it
+    const ask = this.shy && c === this.camera && !this.eyes && !this.shot && !this.film.aerial && !this.rig
+    const near = ask ? this.sight?.pools(c.position.x, c.position.y, c.position.z, 3) : undefined
     for (const w of this.water) {
       w.u.uMirrorOn.value = 0
+      if (near && !near.has(w.id)) continue // walls stand between, from wherever one gets with the next few steps
+      if (ask && w.shown?.hidden(this.gl, c)) continue
       if (w.small || !w.mesh.visible || !w.zones.includes(get().zone) || c.position.y < w.y + 0.05 || !fr.intersectsObject(w.mesh)) continue
       const d = c.position.distanceTo(w.mesh.position); if (d > (get().zone === 'rim' ? 30 : 75)) continue
       const m = this.mcam; m.copy(c, false); m.position.y = 2 * w.y - c.position.y
@@ -1235,12 +1308,15 @@ export class Engine {
       // clip everything under the water with an oblique near plane
       const pl = new THREE.Plane(new V(0, 1, 0), -w.y - 0.02).applyMatrix4(m.matrixWorldInverse), cp = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = m.projectionMatrix.elements
       const q = new THREE.Vector4((Math.sign(cp.x) + e[8]) / e[0], (Math.sign(cp.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); cp.multiplyScalar(2 / cp.dot(q)); e[2] = cp.x; e[6] = cp.y; e[10] = cp.z + 1; e[14] = cp.w
+      const part = TIERS[this.tier].mirror, W = this.mirror.width, H = this.mirror.height, box = this.trim ? looked(w.mesh.geometry, w.mesh.matrixWorld, m, W, H, this.ripples(w), this.tier === 'medium' ? 0.1 : 0) : ([0, 0, W, H] as const); if (box[2] <= box[0] || box[3] <= box[1]) continue
       // a mirror one frame old still fits, because the matrix it was drawn with goes with it, so every other frame is enough on a modest machine
       if (this.tier === 'medium' && !this.eyes && last === w && ++this.turn % (this.strain ? 3 : 2)) { (w.u.uMirrorM.value as THREE.Matrix4).copy(this.mirrorM); w.u.uMirrorOn.value = 1; this.mirrored = w; break }
       this.mirrored = w; this.mirrorM.copy(w.u.uMirrorM.value as THREE.Matrix4)
       this.extras(false); for (const o of this.props) for (const q of o.meshes) q.visible = false; if (this.tier !== 'high') for (const o of this.placed.values()) if (Math.hypot(o.slot.x - c.position.x, o.slot.z - c.position.z) > 28) o.root.visible = false
-      { const part = TIERS[this.tier].mirror; this.fineness(m, part * 0.6); this.patches(m, !this.twice); this.worksFor(m, part) } // the water's picture has fewer rows and stands farther off, and its ripples move every edge by more than a point
-      for (const l of this.lits.values()) if (l.group.visible) { l.show(true, m, c.projectionMatrix); l.first.visible = this.twice } // the pillars the water sees, not those the visitor sees
+      this.fineness(m, part * 0.6); this.worksFor(m, part) // the water's picture has fewer rows and stands farther off, and its ripples move every edge by more than a point
+      // only the piece of it that the water can show is drawn: the lens is narrowed to that piece, so that stone outside it is not even sent
+      framed(m.projectionMatrix, box, W, H); const lens = framed(this.vp3.copy(c.projectionMatrix), box, W, H); this.mirror.viewport.set(box[0], box[1], box[2] - box[0], box[3] - box[1]); this.mirror.scissor.copy(this.mirror.viewport); this.mirror.scissorTest = true; this.patches(m, !this.twice)
+      for (const l of this.lits.values()) if (l.group.visible) { l.show(true, m, lens); l.first.visible = this.twice } // the pillars the water sees, not those the visitor sees
       this.gl.setRenderTarget(this.mirror); this.gl.clear(); this.gl.render(this.scene, m); this.gl.setRenderTarget(null); this.extras(true)
       this.show(get().zone, c, this.film.aerial, c === this.camera && !this.eyes); w.u.uMirrorOn.value = 1
       break
@@ -1411,8 +1487,10 @@ export class Engine {
     const air = this.film.aerial, filming = this.film.playing && !this.inspect, target = filming ? this.filmExpo() : air ? this.expoAt('rim') : this.expoFor(zone, c.position.z); this.expo *= Math.pow(target / this.expo, 1 - Math.exp(-dt * (filming ? 5 : target > this.expo ? 1.8 : 2.6))); if (step === 0 || this.flew !== !!this.flight) { this.expo = target; this.post.snap = true; this.flew = !!this.flight }
     { const b = this.u.uOnRock!, t = air || ROCK.includes(zone) ? 1 : 0; b.value = step === 0 ? t : (b.value as number) + (t - (b.value as number)) * (1 - Math.exp(-dt * 4)) }
     { const w = air && s.hour !== 'night' ? [1, 1, 1] : white(air ? 'rim' : zone, s.hour === 'night'), k = step === 0 ? 1 : 1 - Math.exp(-dt * 0.9); ['x', 'y', 'z'].forEach((a, i) => { const t = w[i]!, v = this.post.wb as unknown as Record<string, number>; v[a] += (t - v[a]) * k }) }
-    for (const q of this.placed.values()) { const z = q.slot.zone, own = q.piece.warmth ? kelvin(q.piece.warmth) : null, k = ((q.piece.light ?? 1) * LAMP[z] * (this.inspect?.piece === q ? 1 + 2.4 * this.inspect.more : 1)) / this.expoAt(z), c = lampColour(white(z, s.hour === 'night'), own ? [own.r, own.g, own.b] : undefined)
-      ;(q.uniforms.uKey.value as THREE.Vector3).set(...c).multiplyScalar(k); (q.uniforms.uRim.value as THREE.Vector3).set(0.86 * c[0], 0.95 * c[1], 1.1 * c[2]).multiplyScalar(k * 0.15) }
+    const dark = this.cur.w[2]!
+    for (const q of this.placed.values()) { const z = q.slot.zone, dim = DIM[q.piece.id] ?? 0, warm = q.piece.warmth ?? WARM[z], own = warm ? kelvin(warm) : null, k = ((q.piece.light ?? 1) * (LAMP[z] + (dim > 1 ? Math.max(0, 1 - LAMP[z]) * dark : 0)) * (this.inspect?.piece === q ? 1 + 2.4 * this.inspect.more : 1)) / this.expoAt(z), c = lampColour(white(z, s.hour === 'night'), own ? [own.r, own.g, own.b] : undefined)
+      ;(q.uniforms.uKey.value as THREE.Vector3).set(...c).multiplyScalar(k); (q.uniforms.uRim.value as THREE.Vector3).set(0.86 * c[0], 0.95 * c[1], 1.1 * c[2]).multiplyScalar(k * (0.15 + (dim > 1 ? 0.3 * dark : 0)))
+      const t = q.uniforms.uTorch.value as THREE.Vector4, at = dim && dark > 0.01 && (this.u.uTorch.value as THREE.Vector4).w <= 0 ? this.lit.get(q.piece.id) : undefined; if (at) t.set(at.x, at.y, at.z, ((FACING[q.piece.id]?.strong ?? 1) * dark * (0.97 + 0.03 * Math.sin((this.u.uTime.value as number) * 7.3 + at.x))) / this.expoAt(z)); else t.copy(this.u.uTorch.value as THREE.Vector4) }
     if (this.live.size || step === undefined || this.eyes) this.liveStep(dt, zone)
     const dust = this.scene.getObjectByName('dust') as THREE.Points | undefined
     if (dust) { const inside = INDOOR.includes(zone); const k = inside ? 0.16 : zone === 'cleft' ? 0.05 : 0.0; ((dust.material as THREE.RawShaderMaterial).uniforms.uCol.value as THREE.Vector3).set(1, 0.85, 0.65).multiplyScalar(k * 0.12) }
@@ -1425,6 +1503,10 @@ export class Engine {
     if (this.seen(zone).includes('frieze')) void this.panelling()
     if (this.stocked && step === undefined && (this.late.size || !this.hung || [...this.lits.values()].some((l) => !l.ready)) && [this.lacking(zone), this.bare(zone)].includes(true)) this.post.shut = 0 // the head has turned to it in this very picture
     this.show(zone, c, air, !this.eyes); this.panels?.update(this.expo, 0.7 - 0.3 * (this.u.uW.value as THREE.Vector3).z - 0.12 * (this.u.uRain.value as number), this.post.wb, this.post.seen, this.seen(zone).includes('court'))
+    // the rooms' own light last, out of what weather and lightning have made of the common one in this very picture
+    for (const [z, { gold, shade }] of Object.entries(TRIM)) { const u = this.stoneU.get(z), lift = shade + (1 - shade) * this.cur.w[2]; if (u) for (const [n, k] of [['uGoldCol', gold], ['uSky', lift], ['uLampCol', lift]] as const) (u[n].value as THREE.Vector3).copy(this.u[n].value as THREE.Vector3).multiplyScalar(k) }
+    this.dusk(this.cur.w[2]!, this.seen(zone))
+    this.post.moon = (this.u.uW.value as THREE.Vector3).z > 0.003 && this.moon.uniforms.uMoonW.value.x > 0
     const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); if (cam === this.camera) this.veil(zone); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.gl.render(this.scene, cam); this.post.lid = this.visitor.lid; this.post.settled = !!this.inspect && this.inHand > 1.5; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
     if (this.eyes) for (const e of this.eyes) draw(e.cam, e.to); else draw(c, null)
     this.stats = { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, programs: this.gl.info.programs?.length ?? 0, ms: performance.now() - t0, scale: this.scale }

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import type { Piece } from '../../src/stone/world/collection'
 import { licenceUrl, onView, sourceLink } from '../../src/stone/ui/content'
+import RECORDINGS from '../../src/stone/sound/recordings.json'
 import CARVING from '../../src/stone/world/carving.json'
 import { ZONES, type ZoneId } from '../../src/stone/world/plan'
 import { isLang } from '../../src/stone/i18n/core'
@@ -22,14 +23,17 @@ const STONE: [string, string, string][] = [
   ['Marble 012', 'ambientCG', ACG + 'Marble012'], ['Marble 016', 'ambientCG', ACG + 'Marble016'], ['Red Sandstone Pavement', 'Amal Kumar', PH + 'red_sandstone_pavement'], ['Worn Rock Natural 01', 'Rob Tuytel, Dimitrios Savva', PH + 'worn_rock_natural_01'],
   ['Rocky Trail', 'Amal Kumar', PH + 'rocky_trail'], ['Quarry Wall 02', 'Dimitrios Savva', PH + 'quarry_wall_02'], ['Rough Wood', 'Rob Tuytel', PH + 'rough_wood'],
 ]
-const SKY: [string, string, string][] = [['Kloofendal 48d Partly Cloudy, pure sky', 'Greg Zaal, Jarod Guest', PH + 'kloofendal_48d_partly_cloudy_puresky'], ['Qwantani Late Afternoon, pure sky', 'Greg Zaal, Jarod Guest', PH + 'qwantani_late_afternoon_puresky'], ['Qwantani Moon Noon, pure sky', 'Greg Zaal, Jarod Guest', PH + 'qwantani_moon_noon_puresky']]
+const SKY: [string, string, string, string?][] = [['Kloofendal 48d Partly Cloudy, pure sky', 'Greg Zaal, Jarod Guest', PH + 'kloofendal_48d_partly_cloudy_puresky'], ['Qwantani Late Afternoon, pure sky', 'Greg Zaal, Jarod Guest', PH + 'qwantani_late_afternoon_puresky'], ['Qwantani Moon Noon, pure sky', 'Greg Zaal, Jarod Guest', PH + 'qwantani_moon_noon_puresky'],
+  ['CGI Moon Kit, NASA SVS', 'Ernie Wright, Noah Petro, NASA', 'https://svs.gsfc.nasa.gov/4720', 'Public domain']]
 /** Boulders, cliffs and plants, as made lighter and set out by scripts/world/scatter.mjs. All CC0. */
 const WILD: [string, string, string][] = [
   ['Namaqualand Boulder 02', 'Greg Zaal, Rico Cilliers', PH + 'namaqualand_boulder_02'], ['Namaqualand Boulder 03', 'Jenelle van Heerden, Dario Barresi', PH + 'namaqualand_boulder_03'], ['Namaqualand Boulder 04', 'Jenelle van Heerden', PH + 'namaqualand_boulder_04'],
   ['Namaqualand Cliff 01', 'Jenelle van Heerden, Rico Cilliers', PH + 'namaqualand_cliff_01'], ['Namaqualand Cliff 02', 'Dario Barresi, Rico Cilliers', PH + 'namaqualand_cliff_02'], ['Quiver Tree 02', 'Dario Barresi, Rico Cilliers', PH + 'quiver_tree_02'],
   ['Fern 02', 'Rob Tuytel, Rico Cilliers', PH + 'fern_02'], ['Searsia Lucida', 'James Ray Cock, Jenelle van Heerden', PH + 'searsia_lucida'], ['Wild Rooibos Bush', 'James Ray Cock, Jenelle van Heerden', PH + 'wild_rooibos_bush'],
 ]
-const List = ({ rows }: { rows: [string, string, string][] }) => <ul className="pg-credits" lang="en" dir="ltr">{rows.map(([t, by, url]) => <li key={t}><a href={url}>{t}</a><span>{by}</span><span>CC0</span></li>)}</ul>
+/** Whose thunder and rain it is. */
+const WEATHER = Object.values(RECORDINGS).map((q): [string, string, string, string] => [q.title, q.by, q.url, q.licence])
+const List = ({ rows }: { rows: [string, string, string, string?][] }) => <ul className="pg-credits" lang="en" dir="ltr">{rows.map(([t, by, url, free = 'CC0']) => <li key={t}><a href={url}>{t}</a><span>{by}</span><span>{free}</span></li>)}</ul>
 
 /** Whose scans the walls, pillars and ceilings are carved from (scripts/world/carving.mjs), and where. The workshop's own have no page to link to. */
 const CARVED = Object.values(CARVING as Record<string, { title: string; author: string; license: string; url?: string; rooms: string[] }>).map((q) => ({ ...q, license: q.license as Piece['license'], rooms: ZONES.filter((z) => q.rooms.includes(z.id)).map((z) => z.id) }))
@@ -61,7 +65,7 @@ export default async function CreditsPage({ searchParams }: Props) {
           <ul className="pg-credits" lang="en" dir="ltr">{FACES.map(({ name, by, href }) => <li key={name}><a href={href}>{name}</a><span>{by}</span><span>SIL OFL</span></li>)}</ul>
           <p>{rich(p('credits.type.code'), { three: <A to="https://threejs.org">three.js</A>, mesh: <A to="https://meshoptimizer.org">meshoptimizer</A> })}</p></section>
         <section aria-labelledby="c9"><h2 id="c9">{p('credits.making')}</h2><p>{rich(p('credits.making.text'), { gems: <A to="https://www.gia.edu/gems-gemology/fall-2019-era-of-the-taj-mahal-and-mughals">Gems & Gemology</A>, stone: <A to="https://artsandculture.google.com/story/HgUhBzMmLJ-aKQ">Stone Crafts of Agra</A>, core: <A to="https://www.core77.com/posts/25995/Ancient-Crafts-The-Stone-Inlays-of-the-Taj-Mahal">Core77</A>, agra: <A to="https://agramarblecrafts.com/how-marble-inlay-products-are-made-marble-inlay-technique/">Agra Marble Crafts</A>, outlook: <A to="https://www.outlooktraveller.com/explore/culture/parchin-kari-mughals-gem-studded-legacy-in-agra">Outlook Traveller</A>, cup: <a href="https://collections.vam.ac.uk/item/O94134/">{p('credits.making.cup')}</a> })}</p></section>
-        <section aria-labelledby="c8"><h2 id="c8">{w.t('more.sound')}</h2><p>{rich(p('credits.sound.text'), { eleven: <A to="https://elevenlabs.io">ElevenLabs</A> })}</p></section>
+        <section aria-labelledby="c8"><h2 id="c8">{w.t('more.sound')}</h2><p>{rich(p('credits.sound.text'), { eleven: <A to="https://elevenlabs.io">ElevenLabs</A> })}</p><p>{p('credits.sound.weather')}</p><List rows={WEATHER} /></section>
       </main>
       <Foot s={s} />
     </div>

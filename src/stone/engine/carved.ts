@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Tier } from './state'
+import type { Charted, Stone } from './charted'
 import { layered, type Pace } from './pace'
 
 type U = Record<string, THREE.IUniform>
@@ -23,6 +24,7 @@ export interface Lit {
 /** Metres from the eye at which the next coarser copy takes over; the difference is about a pixel there. */
 const STEP: Record<Tier, [number, number]> = { low: [3.5, 9], medium: [6, 13], high: [7.5, 16] }
 
+const FINE = 1
 /** Milliseconds before what went wrong is tried again. */
 const AGAIN = 20000
 
@@ -48,6 +50,15 @@ export class Carved {
   get fine() { const r = this.room; return this.small ? [] : [r.light, ...(r.relief ? [r.relief] : [])].map((f) => '/world/' + f) }
   /** All of it is here and may be shown. */
   ready = false
+  /** Where rain comes to its stone, on the chart of its light. */
+  rain: Charted | null = null
+  /** The chart's size in points, FINE times as fine as the coarser copy of its light, and the pillars all where they stand, for what is drawn onto it once. */
+  get chart(): [number, number] { const i = this.base!.image as { width: number; height: number }; return [i.width * FINE, i.height * FINE] }
+  get stones(): Stone[] {
+    return this.kinds.map(({ kind, copies: [{ g, mesh }] }) => { const n = kind.standing.length, all = new THREE.InstancedBufferGeometry(); all.index = g.index; for (const [k, a] of Object.entries(g.attributes)) all.setAttribute(k, a)
+      all.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(kind.standing.flatMap((s) => s.slice(0, 4))), 4)); all.setAttribute('aOff', new THREE.InstancedBufferAttribute(new Float32Array(kind.standing.flatMap((s) => s.slice(4, 6))), 2)); all.instanceCount = n
+      return { corners: all, pieces: [all], u: (mesh.material as THREE.RawShaderMaterial).uniforms } })
+  }
   /** Being unpacked now; and when that last went wrong. */
   coming: Promise<void> | null = null
   failed = -1e9
@@ -65,7 +76,7 @@ export class Carved {
   woke = -1e9
 
   /** Unpacks the files and hands them to the graphics chip one at a time, between frames. Gives back what the room's own walls need besides. */
-  async load(gl: THREE.WebGLRenderer, glb: GLTFLoader, take: (url: string) => Promise<ArrayBuffer>, u: U, material: (u: U) => THREE.Material, step: Pace): Promise<U> {
+  async load(gl: THREE.WebGLRenderer, glb: GLTFLoader, take: (url: string) => Promise<ArrayBuffer>, u: U, material: (u: U, g: THREE.BufferGeometry) => THREE.Material, step: Pace): Promise<U> {
     const ktx = new KTX2Loader().setTranscoderPath('/basis/').detectSupport(gl), r = this.room, b = r.relief ? this.files[1] : null, more = this.files.slice(b ? 2 : 1)
     try {
       const [light, cut, ...stones] = await Promise.all([unpack(ktx, take, this.files[0]), b ? this.sheets.get(b) ?? unpack(ktx, take, b).then((value) => ({ value })) : null, ...more.map(async (f) => glb.parseAsync(await take(f), '/world/'))])
@@ -77,7 +88,7 @@ export class Carved {
         const { kind, c, to } = each[k]
         const from = (s.scene.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry, g = new THREE.InstancedBufferGeometry(), n = kind.standing.length, at = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage), off = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage)
         g.index = from.index; for (const [name, a] of Object.entries(from.attributes)) g.setAttribute(name, a); g.setAttribute('aAt', at); g.setAttribute('aOff', off); g.instanceCount = 0
-        const mesh = new THREE.Mesh(g, material({ ...u, ...own, uLo: { value: new THREE.Vector3(...c.lo) }, uExt: { value: c.ext }, uSpan: { value: new THREE.Vector2(...kind.span) } })); mesh.frustumCulled = false; mesh.renderOrder = -1; mesh.name = 'pillars'
+        const mesh = new THREE.Mesh(g, material({ ...u, ...own, uLo: { value: new THREE.Vector3(...c.lo) }, uExt: { value: c.ext }, uSpan: { value: new THREE.Vector2(...kind.span) } }, g)); mesh.frustumCulled = false; mesh.renderOrder = -1; mesh.name = 'pillars'
         to.push({ g, at, off, mesh }); this.group.add(mesh)
       })
       return { ...own, uSpan: { value: new THREE.Vector2(1, 1) } }

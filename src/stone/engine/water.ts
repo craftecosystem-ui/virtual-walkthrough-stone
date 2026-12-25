@@ -29,6 +29,55 @@ export function grown({ b, near }: { b: Box; near: number }, W: number, H: numbe
 /** Where spray stands: on the ledge of the great fall and round its basin, down the corner of the well to the pool, and at the two thin falls of the court. */
 const SPRAY = ([[-12, -0.4, -190, 12, 17, -177], [-3.5, FALL.foot - 0.3, WELL.zc - WELL.pit - 1, 3.5, 1, WELL.zc - WELL.pit + 24], ...COURT_FALLS.map((f) => [f.x - 3, -0.2, f.z - 4, f.x + 3, 4, f.z + 5])] as number[][]).map(([a, b, c, d, e, f]) => { const g = new THREE.BufferGeometry(); g.boundingBox = new THREE.Box3(new THREE.Vector3(a, b, c), new THREE.Vector3(d, e, f)); return g }), still = new THREE.Matrix4()
 
+/** What part of its mirror a sheet of water looks at (WATER_FS: the mirror is read .22 and .30 of a wave's lean beside its own place). `lean`: how far a wave leans at most, as its slope; `more`: a share of the picture besides, where a mirror is used for more than one picture. */
+export function looked(g: THREE.BufferGeometry, M: THREE.Matrix4, cam: THREE.PerspectiveCamera, W: number, H: number, lean: number, more = 0): Box { const s = spread(g, M, cam, W, H); if (!s) return [0, 0, W, H]; const { b } = s; if (b[2] <= b[0] || b[3] <= b[1]) return [0, 0, 0, 0]; const n = lean / Math.hypot(1, lean), x = Math.ceil((n * 0.22 + more) * W) + 2, y = Math.ceil((n * 0.3 + more) * H) + 2; return [Math.max(0, b[0] - x), Math.max(0, b[1] - y), Math.min(W, b[2] + x), Math.min(H, b[3] + y)] }
+/** A lens narrowed to one part of its picture. */
+export function framed(P: THREE.Matrix4, [x0, y0, x1, y1]: readonly [number, number, number, number], W: number, H: number) { const e = P.elements, cx = (x0 + x1) / W - 1, cy = (y0 + y1) / H - 1, kx = W / (x1 - x0), ky = H / (y1 - y0); for (let c = 0; c < 4; c++) { const w = e[c * 4 + 3]!; e[c * 4] = (e[c * 4]! - cx * w) * kx; e[c * 4 + 1] = (e[c * 4 + 1]! - cy * w) * ky } return P }
+
+/**
+ * Whether anything of a pool meets the eye, asked of the graphics chip itself: with the stone drawn, the water's own outline, at its height and a hair over it (the water is flat; a finger over it already looks across the kerb from the Hall), is held against its depth and only
+ * counted, not drawn. (A square round it would not do: the moat is a ring, and the floors of the Sanctum inside it and of the court outside it counted as water.) The answer comes a picture or three later. While one stands, and turns on the spot, it is exact; a step to the side may open a view past a door's jamb, so for whoever walks it
+ * says nothing. With no answer that holds, the pool counts as seen, and for half a second after it was.
+ */
+export class Shown {
+  readonly mesh: THREE.Mesh
+  private query: WebGLQuery | null = null
+  private waits = false
+  private none = false
+  private seen = -1e9
+  /** From where, and into what part of the world, the question now under way and the last answer looked. */
+  private asked = { at: new THREE.Vector3(1e9, 0, 0), into: new THREE.Matrix4() }
+  private held = { at: new THREE.Vector3(1e9, 0, 0), into: new THREE.Matrix4() }
+  private sheets: THREE.Vector3[][]
+  private now = new THREE.Matrix4()
+  private view = new THREE.Frustum()
+  private was = new THREE.Frustum()
+  constructor(pool: THREE.Mesh, mat: THREE.Material, eye: THREE.Camera) {
+    const g = pool.geometry; if (!g.boundingBox) g.computeBoundingBox(); const { min, max } = g.boundingBox!, p: number[] = [], [x0, x1, z0, z1] = [min.x - 1, max.x + 1, min.z - 1, max.z + 1], high = [0, 0.003, 0.008]
+    const a = g.attributes.position!; for (const y of high) for (let i = 0, n = g.index ? g.index.count : a.count; i < n; i++) { const k = g.index ? g.index.getX(i) : i; p.push(a.getX(k), a.getY(k) + y, a.getZ(k)) }
+    this.sheets = high.map((y) => [[x0, z0], [x0, z1], [x1, z1], [x1, z0]].map(([x, z]) => new THREE.Vector3(x, y, z).add(pool.position)))
+    this.mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)), mat); this.mesh.position.copy(pool.position); this.mesh.updateMatrixWorld(); this.mesh.name = 'shown'; this.mesh.renderOrder = 0.5
+    let on = false
+    this.mesh.onBeforeRender = (gl, _, cam) => { if (cam !== eye || this.waits) return; const g = gl.getContext() as WebGL2RenderingContext; this.query ??= g.createQuery(); if (!this.query) return; g.beginQuery(g.ANY_SAMPLES_PASSED, this.query); on = true; this.asked.at.setFromMatrixPosition(cam.matrixWorld); this.asked.into.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse) }
+    this.mesh.onAfterRender = (gl) => { if (!on) return; on = false; const g = gl.getContext() as WebGL2RenderingContext; g.endQuery(g.ANY_SAMPLES_PASSED); this.waits = true }
+  }
+  /** True only if the last answer said that nothing is seen, half a second has gone since one that said otherwise, the eye has not stirred since, and all of the pool that lies in its picture lay in that one too. */
+  hidden(gl: THREE.WebGLRenderer, eye: THREE.PerspectiveCamera) {
+    const g = gl.getContext() as WebGL2RenderingContext
+    if (this.waits && this.query && g.getQueryParameter(this.query, g.QUERY_RESULT_AVAILABLE)) { this.none = !g.getQueryParameter(this.query, g.QUERY_RESULT); if (!this.none) this.seen = performance.now(); this.held.at.copy(this.asked.at); this.held.into.copy(this.asked.into); this.waits = false }
+    if (!this.none || performance.now() - this.seen < 500 || eye.position.distanceTo(this.held.at) > 0.01) return false
+    this.now.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse); if (this.now.equals(this.held.into)) return true
+    this.view.setFromProjectionMatrix(this.now); this.was.setFromProjectionMatrix(this.held.into)
+    return this.sheets.every((s) => within4(clipped(s, this.view), this.was))
+  }
+}
+/** The part of a flat piece that lies in a view, by its four sides and the plane before the eye. */
+function clipped(poly: THREE.Vector3[], view: THREE.Frustum) {
+  for (const k of [0, 1, 2, 3, 5]) { const q = view.planes[k]!, out: THREE.Vector3[] = []; poly.forEach((a, i) => { const b = poly[(i + 1) % poly.length]!, da = q.distanceToPoint(a), db = q.distanceToPoint(b); if (da >= 0) out.push(a); if (da >= 0 !== db >= 0) out.push(a.clone().lerp(b, da / (da - db))) }); poly = out }
+  return poly
+}
+const within4 = (poly: THREE.Vector3[], view: THREE.Frustum) => poly.every((p) => [0, 1, 2, 3].every((k) => view.planes[k]!.distanceToPoint(p) >= 0))
+
 type U = Record<string, THREE.IUniform>
 const N = 256, DROPS = 10, BITS = 420, PRINTS = 40, STEP = 1 / 60
 const VS = `precision highp float;in vec3 position;out vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`
@@ -84,6 +133,8 @@ export class Water {
   private copied: { n: number; cam: THREE.Camera | null; box: Box; drawn: Box[] } = { n: -1, cam: null, box: [0, 0, 0, 0], drawn: [] }
   /** How much of the bed one sees: all of it close by, and nothing past thirty metres, where the surface is a mirror and the copy is saved. */
   private near(p: THREE.Vector3) { let d = 1e9; for (const q of POOLS) d = Math.min(d, Math.hypot(Math.max(0, Math.abs(p.x - q.x) - q.half), Math.max(0, Math.abs(p.z - q.z) - q.half), Math.max(0, p.y - q.y) * 0.7)); return 1 - THREE.MathUtils.smoothstep(d, 12, 22) }
+  /** One copy for all the water in a picture: what lies under a pool is its bed, never another pool. Only an eye under this very surface looks out through it and may meet other water. */
+  once = true
   /** Called by three.js right before a pool's surface is drawn, when everything solid is already in the picture. */
   look = (gl: THREE.WebGLRenderer, cam: THREE.Camera, self: THREE.Mesh) => {
     const src = this.e.post.scene, u = this.u, on = gl.getRenderTarget() === src, near = on ? this.near(cam.position) : 0; u.uBehindOn.value = near; if (!near) return
@@ -91,10 +142,10 @@ export class Water {
     ;(u.uProj.value as THREE.Vector4).set(P[10], P[14], 1 / src.width, 1 / src.height); if (dst.width !== src.width || dst.height !== src.height) dst.setSize(src.width, src.height)
     const pr = gl.properties, fbo = (t: THREE.WebGLRenderTarget) => pr.get(t) as { __webglFramebuffer?: WebGLFramebuffer; __webglMultisampledFramebuffer?: WebGLFramebuffer }
     gl.initRenderTarget(dst); const from = fbo(src).__webglMultisampledFramebuffer ?? fbo(src).__webglFramebuffer, to = fbo(dst).__webglFramebuffer; if (!from || !to) { u.uBehindOn.value = 0; return }
-    // the picture is copied once for all the water in it, and only as far as that water can bend it into view; again only where water drawn since lies in what this one looks at
+    // the picture is copied once for all the water in it, and only as far as that water can bend it into view; again only for an eye under the surface, where water drawn since lies in what this one looks at
     const W = src.width, H = src.height, mine = spread(self.geometry, self.matrixWorld, cam as THREE.PerspectiveCamera, W, H), sees = mine && grown(mine, W, H), n = gl.info.render.frame; let want: Box | null = null
     if (this.copied.n !== n || this.copied.cam !== cam || !sees) { this.copied = { n, cam, box: [0, 0, 0, 0], drawn: [] }; want = [0, 0, W, H]; if (sees) { want = sees; for (const w of this.e.water) if (w.mesh !== self && w.mesh.visible) { const o = spread(w.mesh.geometry, w.mesh.matrixWorld, cam as THREE.PerspectiveCamera, W, H); if (!o) { want = [0, 0, W, H]; break } if (o.b[2] > o.b[0] && o.b[3] > o.b[1]) want = over(want, grown(o, W, H)) } } this.copied.box = want }
-    else if (!within(sees, this.copied.box) || this.copied.drawn.some((b) => meet(b, sees))) want = sees
+    else if (!within(sees, this.copied.box) || ((!this.once || cam.position.y < self.matrixWorld.elements[13]) && this.copied.drawn.some((b) => meet(b, sees)))) want = sees
     this.copied.drawn.push(mine ? mine.b : [0, 0, W, H]); if (!want || want[2] <= want[0] || want[3] <= want[1]) return
     const [x0, y0, x1, y1] = want, c = gl.getContext() as WebGL2RenderingContext, cut = c.isEnabled(c.SCISSOR_TEST); if (cut) c.disable(c.SCISSOR_TEST)
     c.bindFramebuffer(c.READ_FRAMEBUFFER, from); c.bindFramebuffer(c.DRAW_FRAMEBUFFER, to); c.blitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, c.COLOR_BUFFER_BIT | c.DEPTH_BUFFER_BIT, c.NEAREST)

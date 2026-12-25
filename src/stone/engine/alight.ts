@@ -1,0 +1,95 @@
+/**
+ * The few works that by night neither the moon nor a lamp of their room reaches (DIM) have a light of their own, and one sees where it comes from: an oil bowl on the stand's
+ * front corner; works that would stand wholly in the dark have a second one on the other corner and a standing lamp beside them, so that they are modelled from more than one
+ * side. Bowls, lamps, flames and the glow they lay on stand and floor are four draws for a room that has any, and none where the room is not in sight. No light is baked and no material compiled again.
+ */
+import * as THREE from 'three'
+import { cleftHalf, cleftX, type ZoneId } from '../world/plan'
+import { WAY, wayIn } from '../world/wayin'
+import { FLAME_FS, FLAME_VS, HEAD } from './shaders'
+
+/** Where no flame burns: place, and strength 0. Told, for three's own `Vector4` begins with a strength of 1 and stood as a flame at the world's middle, in the Sanctum. */
+export const noFlame = () => new THREE.Vector4(0, 0, 0, 0)
+/** Which works, by how much light they lack: 1, a little; 3, all of it. Measured on the work itself, from where one stops before it; the memorial by eye, whose pale rim hides how dark its figures are. */
+export const DIM: Readonly<Record<string, 1 | 3>> = { nandi: 3, 'amenhotep-lion': 1, 'guardian-lion': 1, 'battle-axe': 1, moai: 1, 'coimbatore-memorial': 1 }
+/**
+ * Rooms whose stone stays too dark. `stands`: lamps that are put there; their light falls on the room's stone from `from`, where the light of all of them together comes from, `strong` as a flame's.
+ * `more`: how many times as bright the lamps burn that hang there already, whose light is in the stone with every shadow. `always`: by day too, where the day never comes in.
+ */
+export const DUSK: Partial<Record<ZoneId, { stands: [number, number][]; from: [number, number, number]; strong: number; more: number; always?: boolean; /** one lamp more, weaker, with a light of its own, for a corner the others do not reach; it stands among `stands` */ second?: { from: [number, number, number]; strong: number }; /** a row of lamps along a winding way, each with its light: place of the flame, and how strong; the last ones are the `stands`, the others bowls on the ground */ row?: [number, number, number, number][] }>> = {
+  ante: { stands: [[51.7, -115.7], [51.7, -110.3], [46.2, -127.6]], from: [50, 1.7, -114.5], strong: 0.8, more: 1.2, always: true, second: { from: [47, 1.8, -127.4], strong: 0.4 } /* in the far half of the passage to the Reliefs */ },
+  quarry: { stands: [[58.45, 20.55], [65.05, 25.15]], from: [63.6, 3.2, 20.2], strong: 1.1, more: 1.25 },
+  court: { stands: [], from: [0, 0, 0], strong: 0, more: 1.7 },
+  upper: { stands: [], from: [0, 0, 0], strong: 0, more: 1.7 },
+  cleft: { stands: [-1, 1].map((s): [number, number] => [cleftX(WAY.end) + s * (cleftHalf(WAY.end) - 0.38), WAY.end]), from: [0, 0, 0], strong: 0, more: 1, row: wayIn() },
+}
+/** A long work whose face is far from the corner has its bowl on the front edge before the face: where along the stand, from -1 to 1, and how many times as strong. */
+export const FACING: Readonly<Record<string, { at: number; strong: number }>> = { 'amenhotep-lion': { at: 0.05, strong: 1.6 } }
+export interface Lit { /** the copy at true size that stands beside the work, in the stand's frame: its middle and half its width and depth */ copy?: { x: number; z: number; w: number; d: number } | null; /** see FACING */ face?: number;  x: number; z: number; /** the top of its stand, and the floor below it */ y: number; floor: number; yaw: number; along: number; across: number; /** what the work covers of the stand, in the stand's frame */ foot: [number, number, number, number]; /** it lies on a bed carved with the room: no stand to put a bowl on */ bed: boolean; /** the bowl is of brass, not of burnt clay */ brass: boolean; /** one source, or three */ dim: 1 | 3 }
+/** Where the bowl stands, in the stand's own frame (z towards the visitor): on the stand's front corner to the left, whence the key light comes; else on the floor beside it. */
+export function bowlAt(s: Pick<Lit, 'along' | 'across' | 'foot' | 'bed' | 'face'>): { x: number; z: number; low: boolean } {
+  const x = -s.along + 0.15, z = s.across - 0.15, clear = (side: number) => Math.abs(side * -x - s.foot[0]) > s.foot[2] + 0.09 || Math.abs(z - s.foot[1]) > s.foot[3] + 0.09
+  if (!s.bed && s.face !== undefined) return { x: s.face * s.along, z: s.across - 0.12, low: false } // set by eye, in front of the work: its foot is known only as a circle, wider than it is
+  if (!s.bed) { if (clear(-1)) return { x, z, low: false }; if (clear(1)) return { x: -x, z, low: false } }
+  return { x: -s.along - 0.2, z: s.across * 0.75, low: !s.bed }
+}
+
+/** The second bowl, on the other corner; where the copy stands there, behind it, so that it lights both. */
+export function otherAt(s: Pick<Lit, 'along' | 'across' | 'foot' | 'bed' | 'face' | 'copy'>): { x: number; z: number } {
+  const b = bowlAt(s), x = -b.x, c = s.copy; return c && Math.abs(x - c.x) < c.w + 0.12 && Math.abs(b.z - c.z) < c.d + 0.12 ? { x, z: c.z - c.d - 0.16 } : { x, z: b.z }
+}
+/** The standing lamp, beside the stand and a step back from its front, and how high it carries its bowl. */
+export const LAMP_AT = (s: Pick<Lit, 'along' | 'across'>): [number, number] => [-s.along - 0.42, s.across * 0.35], TALL = 1.32
+/** A place in the stand's frame, on the floor plan. */
+export const placed = (s: Pick<Lit, 'x' | 'z' | 'yaw'>, x: number, z: number): [number, number] => [s.x + x * Math.cos(s.yaw) + z * Math.sin(s.yaw), s.z - x * Math.sin(s.yaw) + z * Math.cos(s.yaw)]
+/** The same number between 0 and 1 for the same work, always. */
+const chance = (k: number, n: number) => { const v = Math.sin(k * 127.1 + n * 311.7) * 43758.5453; return v - Math.floor(v) }
+
+const BOWL_VS = `${HEAD}in vec3 position;in vec3 normal;in vec4 aAt;in vec4 aForm;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;out vec3 vN;out float vY;flat out float vB;void main(){vec3 p=position;float a=atan(p.z,p.x)-aAt.w;p.xz*=1.+aForm.z*exp(-a*a*9.)*smoothstep(.04,.075,p.y);/* the lip the wick lies in */ vN=normal;vY=position.y;vB=aForm.w;gl_Position=projectionMatrix*viewMatrix*vec4(p*aForm.xyx+aAt.xyz,1.);}`
+const BOWL_FS = `${HEAD}in vec3 vN;in float vY;flat in float vB;out vec4 o;uniform vec3 uLampCol;uniform vec3 uSky;void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;float in_=smoothstep(.05,.09,vY)*max(n.y,0.);if(vB>1.5){/* the standing lamp, of dark bronze: lit by its own flame from above; 3: in a room without a sky */o=vec4(vec3(.17,.105,.05)*(uLampCol*(.016+.05*smoothstep(.75,1.3,vY))*(.65+.35*n.y)+(vB<2.5?uSky:vec3(0.))*(.5+.5*n.y)),1.);return;}
+  o=vec4(mix(vec3(.23,.12,.055),vec3(.62,.42,.16),min(vB,1.))*(uLampCol*(.035+.35*in_)*(vB>1.2?.3:1.)+(vB>1.2?vec3(0.):uSky)*(.5+.5*n.y)),1.);}`
+const POOL_VS = `${HEAD}in vec3 position;in vec4 aAt;in vec4 aBox;in vec2 aHow;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;out vec2 vP;flat out vec4 vB;flat out vec2 vH;void main(){vec2 p=position.xz*aBox.xy;vP=p;vB=aBox;vH=aHow;float c=cos(aAt.w),s=sin(aAt.w);gl_Position=projectionMatrix*viewMatrix*vec4(aAt.x+p.x*c+p.y*s,aAt.y,aAt.z-p.x*s+p.y*c,1.);}`
+// it brightens the stone that lies there, whose own colour and grain stay
+const POOL_FS = `${HEAD}in vec2 vP;flat in vec4 vB;flat in vec2 vH;out vec4 o;uniform vec3 uW;uniform float uTime;void main(){float d=length(vP-vB.zw)/vH.y,g=vH.x/(1.+d*d*3.)*smoothstep(1.,.25,d);vec2 e=(vB.xy-abs(vP));g*=mix(.12,1.,smoothstep(.05,.24,d*vH.y));/* the bowl's own shadow */g*=smoothstep(0.,.02,min(e.x,e.y))*(.97+.03*sin(uTime*7.3+vB.z*9.));o=vec4(vec3(1.,.60,.27)*g*uW.z,0.);}`
+
+type Raw = (vs: string, fs: string, u: Record<string, THREE.IUniform>, o?: THREE.ShaderMaterialParameters) => THREE.RawShaderMaterial
+export class Alight {
+  /** Seen only where its room is. It hangs in a group of its own, for the water's mirror and the stored reflections hide and show that one as they please. */
+  readonly group = new THREE.Group()
+  private bowls: THREE.Mesh; private poles: THREE.Mesh; private flames: THREE.Mesh; private pools: THREE.Mesh
+  constructor(scene: THREE.Scene, u: Record<string, THREE.IUniform>, raw: Raw) {
+    const lathe = new THREE.LatheGeometry([[0.034, 0], [0.05, 0.012], [0.082, 0.05], [0.09, 0.075], [0.08, 0.078], [0.05, 0.045], [0.004, 0.036]].map(([a, b]) => new THREE.Vector2(a, b)), 14), add = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendDst: THREE.OneFactor } as const
+    const mesh = (from: THREE.BufferGeometry, m: THREE.Material, order: number) => { const g = new THREE.InstancedBufferGeometry(); g.setIndex(from.index); for (const k of ['position', 'normal']) if (from.getAttribute(k)) g.setAttribute(k, from.getAttribute(k)); g.instanceCount = 0; const q = new THREE.Mesh(g, m); q.renderOrder = order; this.group.add(q); return q }
+    const quad = (up: boolean) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(up ? [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0] : [-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g }
+    this.bowls = mesh(lathe, raw(BOWL_VS, BOWL_FS, u, { side: THREE.DoubleSide }), 0)
+    const pole = new THREE.LatheGeometry([[0.17, 0], [0.17, 0.02], [0.1, 0.05], [0.035, 0.11], [0.022, 0.2], [0.03, 0.42], [0.018, 0.46], [0.018, 0.86], [0.03, 0.9], [0.018, 0.94], [0.018, 1.2], [0.045, 1.27], [0.05, TALL]].map(([a, b]) => new THREE.Vector2(a, b)), 12)
+    this.poles = mesh(pole, raw(BOWL_VS, BOWL_FS, u, {}), 0)
+    this.pools = mesh(quad(false), raw(POOL_VS, POOL_FS, u, { ...add, blendSrc: THREE.DstColorFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), 3)
+    this.flames = mesh(quad(true), raw(FLAME_VS, FLAME_FS, u, { ...add, blendSrc: THREE.OneFactor }), 21)
+    const all = new THREE.Group(); all.name = 'alight'; all.add(this.group); this.group.visible = false; scene.add(all)
+  }
+  /** The works as they stand now. */
+  set(all: Lit[], stands: [number, number, number?][] = [], /** the room has no sky */ within = false, /** bowls on the ground */ low: [number, number, number][] = []) {
+    const at: number[] = [], fl: number[] = [], size: number[] = [], pa: number[] = [], box: number[] = [], how: number[] = [], poles: number[] = []
+    const form: number[] = [], one = (x: number, y: number, z: number, k: number, big: number, brass: boolean) => { // no two alike: turn, girth, height, lip, wick and flame
+      const a = chance(k, 1) * 6.2832 - 3.1416, w = big * (0.88 + 0.26 * chance(k, 2)), h = big * (0.82 + 0.36 * chance(k, 3)), off = 0.045 * w
+      at.push(x, y, z, a * 0.98); form.push(w, h, 0.12 + 0.3 * chance(k, 4), brass ? (within ? 1.3 : 1) : 0); fl.push(x + Math.cos(a) * off, y + 0.078 * h + 0.05 * Math.sqrt(big), z + Math.sin(a) * off, chance(k, 5) * 97); size.push((0.34 + 0.12 * chance(k, 6)) * Math.pow(big, 0.75))
+    }
+    for (const s of all) {
+      const b = bowlAt(s), w = s.along + 1.9, d = s.across + 1.9, y = b.low ? s.floor : s.y, k = s.x * 7.3 + s.z * 3.1, [x, z] = placed(s, b.x, b.z); one(x, y, z, k, 1, s.brass)
+      if (s.dim > 1) { const o = otherAt(s), [u, v] = placed(s, o.x, o.z), [p, q] = placed(s, ...LAMP_AT(s)); one(u, y, v, k + 5, 1, s.brass); one(p, s.floor + TALL, q, k + 9, 1.15, s.brass); poles.push(p, s.floor, q) }
+      // on the bed itself, as far as its rim, which stands out a hand beyond what it is measured by (stand.ts)
+      if (!s.bed) for (const o of s.dim > 1 ? [b, otherAt(s)] : [b]) { pa.push(s.x, s.y + (o === b ? 0.012 : 0.013), s.z, s.yaw); box.push(s.along + s.across * 0.075, s.across * 1.075, o.x, o.z); how.push((b.low ? 1 : 4) * (s.brass ? 0.45 : 1), 1.8) }
+      pa.push(s.x, s.floor + 0.02, s.z, s.yaw); box.push(w, d, b.x, b.z); how.push(s.brass ? 1.6 : 3, 2)
+      if (s.dim > 1) { pa.push(s.x, s.floor + 0.021, s.z, s.yaw); box.push(w, d, otherAt(s).x, otherAt(s).z); how.push(s.brass ? 1.6 : 3, 2) }
+    }
+    for (const [x, z, y = 0] of stands) { one(x, y + TALL, z, x * 7.3 + z * 3.1, 1.15, true); poles.push(x, y, z) }
+    for (const [x, y, z] of low) { one(x, y, z, x * 7.3 + z * 3.1, 1.2, false); pa.push(x, y + 0.03, z, 0); box.push(1.6, 1.6, 0, 0); how.push(1.6, 1.6) }
+    const round = new THREE.Box3(); for (const s of all) round.expandByPoint(new THREE.Vector3(s.x, s.floor + 0.7, s.z)); for (const [x, z, y = 0] of stands) round.expandByPoint(new THREE.Vector3(x, y + 0.7, z)); for (const p of low) round.expandByPoint(new THREE.Vector3(...p))
+    const where = round.getBoundingSphere(new THREE.Sphere()); where.radius += 1.2 + Math.max(0, ...all.map((s) => Math.hypot(s.along, s.across) + Math.abs(s.y - s.floor) + 1.9)) // outside the picture nothing of it is submitted
+    const put = (m: THREE.Mesh, n: number, o: Record<string, [number[], number]>) => { const g = m.geometry as THREE.InstancedBufferGeometry; g.dispose(); g.boundingSphere = where; for (const [k, [v, i]] of Object.entries(o)) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(v), i)); g.instanceCount = n }
+    const n = poles.length / 3; put(this.poles, n, { aAt: [Array.from({ length: n }, (_, i) => [...poles.slice(i * 3, i * 3 + 3), 0]).flat(), 4], aForm: [Array.from({ length: n }, () => [1, 1, 0, within ? 3 : 2]).flat(), 4] })
+    put(this.bowls, size.length, { aAt: [at, 4], aForm: [form, 4] }); put(this.flames, size.length, { aAt: [fl, 4], aSize: [size, 1] }); put(this.pools, how.length / 2, { aAt: [pa, 4], aBox: [box, 4], aHow: [how, 2] })
+  }
+  dispose() { for (const m of [this.bowls, this.poles, this.flames, this.pools]) { m.geometry.dispose(); (m.material as THREE.Material).dispose() } }
+}

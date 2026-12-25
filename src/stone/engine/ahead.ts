@@ -14,6 +14,8 @@ export const DUE = 45, FADE = 700
 export const allowed = (zone: string, metres: number, rooms?: ReadonlySet<string>) => !rooms || (rooms.has(zone) && metres < SIGHT + 25)
 /** Whether the picture waits for it. Whatever is waited for must be allowed, or the dark never ends. */
 export const due = (zone: string, metres: number, sees: readonly string[], rooms?: ReadonlySet<string>) => metres < DUE && sees.includes(zone) && allowed(zone, metres, rooms)
+/** Whether somebody who goes to a room waits for a work before they are set down: in that room for all that can be seen, or the figure at the far end of a long one is an empty stand at first. */
+export const expected = (zone: string, metres: number, to: string) => metres < (zone === to ? SIGHT : DUE)
 /** The names of a room's first and second step. */
 export const stands = (id: ZoneId) => `${id}:`
 export const works = (id: ZoneId) => `${id}~`
@@ -62,7 +64,7 @@ export const BLINK = 450, DARK = 1700
 export const LINE = 20000
 /** Metres walked before the ways are reckoned anew; and how many metres sooner a step is begun for every million of bytes it has still to come, up to so many millions. A room one walks away from is not needed soon:
  * for every metre it lies farther off than it once did, it stands so many metres farther back in the queue, up to so many; and a room's works are begun so many metres before they would show. */
-const PACE = 3, SOONER = 1.5, MOST = 30, AWAY = 3, BACK = 200, WORKS = 20
+const PACE = 3, SOONER = 2, MOST = 30, AWAY = 3, BACK = 200, WORKS = 20
 /** How far one walks from where one is until each room shows (sight.ts), kept for a few steps. */
 export class Onward {
   private at: [x: number, z: number, y: number] = [1e9, 1e9, 0]

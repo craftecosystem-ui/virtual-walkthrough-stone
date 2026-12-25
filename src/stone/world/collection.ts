@@ -56,7 +56,7 @@ const O = (id: string, uid: string, title: string, place: string, date: string, 
 
 export const PIECES: Piece[] = [
   // ------------------------------------------------------------ the workshop's own collection
-  W('durga', 'Durga Slaying Mahisha', 'sanctum-1', 1.75, 'The goddess stands over the buffalo demon, a weapon in every raised hand. The whole struggle has been cut from a single upright slab, and the slab is still there behind it.', { light: 1.25 }),
+  W('durga', 'Durga Slaying Mahisha', 'sanctum-1', 1.75, 'The goddess stands over the buffalo demon, a weapon in every raised hand. The whole struggle has been cut from a single upright slab, and the slab is still there behind it.', { light: 1.25, warmth: 2500 }),
   W('radha-krishna', 'Radha and Krishna in a Shrine', 'bazaar-c1', 1.9, 'Two figures under a cusped arch, against a lattice cut right through. The bands of colour are the stone’s own: the carver had to plan the figures around them.', { polish: 0.35 }),
   W('krishna', 'Krishna with the Flute', 'bazaar-c2', 2.0, 'The weight rests on one leg and the other crosses it: the pose that says music before you see the flute. The cows at the feet are what hold the thin ankles safe.', {}),
   W('ganesha-reclining', 'Reclining Ganesha', 'bazaar-n5', 1.35, 'Leaning on a bolster, a mouse at one side. Look at the strings of beads: every one was turned out of the same block as the hand beside it.', { polish: 0.25 }),
