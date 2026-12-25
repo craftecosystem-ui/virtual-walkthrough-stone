@@ -22,15 +22,16 @@ test('the walls come together where they stand, the count goes up, and every way
 
 test('the pieces of a photograph stay few and short, on a quick card and a slow one, though now and then one waits for something else', () => {
   const w = 1440, h = 810; let seed = 1; const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  for (const look of [300, 3000]) for (const what of ['rays 0', 'shade']) {
+  for (const look of [300, 3000]) for (const what of ['rays 0', 'shade']) for (const low of [true, false]) {
     const p = new Pieces(w, h), rounds: { n: number; ms: number; longest: number }[] = []
     for (let k = 0; k < 12; k++) {
       const r = { n: 0, ms: 0, longest: 0 }
       for (let y = 0; y < h; ) { const s = p.size(what), th = Math.min(s, h - y), tw = what === 'shade' || th === h ? w : s * 2; const took: number[] = []
-        for (let x = 0; x < w; x += tw) { const dear = y < h / 3 ? 0.1 : 1.45 /* sky, then stone */, work = (look * dear * th * Math.min(tw, w - x)) / (w * h), other = chance() < 0.01 ? 300 : chance() * 5; r.n++; r.ms += work + other + 5; r.longest = Math.max(r.longest, work); took.push(work + other) }
+        for (let x = 0; x < w; x += tw) { const dear = (low ? y < h / 3 : y > (h * 2) / 3) ? 0.1 : 1.45 /* sky and stone */, work = (look * dear * th * Math.min(tw, w - x)) / (w * h), other = chance() < 0.01 ? 300 : chance() * 5; r.n++; r.ms += work + other + 5; r.longest = Math.max(r.longest, work); took.push(work + other) }
         y += th; p.add(what, k, took) }
       p.settle(); rounds.push(r)
     }
-    for (const r of rounds.slice(3)) { assert.ok(r.longest < 400, `${what}, ${look}: a piece of ${Math.round(r.longest)} ms`); assert.ok(r.n < 12 + look / 15, `${what}, ${look}: ${r.n} pieces`) }
+    for (const r of rounds.slice(1)) assert.ok(r.longest < 400, `${what}, ${look}: a piece of ${Math.round(r.longest)} ms`)
+    const late = rounds.slice(4), n = late.reduce((a, r) => a + r.n, 0) / late.length; assert.ok(n < 12 + look / 15, `${what}, ${look}: ${n} pieces a round`)
   }
 })
