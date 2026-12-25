@@ -1574,7 +1574,9 @@ export class Engine {
     try {
       const PREPARED = 0.3, prepared = (k: number) => o.onProgress?.(PREPARED * k, false); prepared(0); await new Promise((k) => setTimeout(k, 30))
       const alb = this.man.albedo, sun = this.u.uSunCol.value as THREE.Vector3, gold = this.u.uGoldCol.value as THREE.Vector3, sky = this.u.uSky.value as THREE.Vector3, parts: Traceable[] = []
-      const walls = this.chunks.filter((c) => c.zone === 'terrain' || (c.zone !== 'land' && (this.allOfIt || sees.includes(roomOf(c.zone))))), keys: number[] = []; await Promise.all(walls.map((c) => this.cornered(c))); alive()
+      // rooms that show from this very place as more than a crumb: what lies farther sends no light into the picture that anybody could see
+      const e0 = cam.position, plain = this.sight?.knows(e0.x, e0.y, e0.z) ? this.sight.around(e0.x, e0.z, 1.5, true, e0.y - P.EYE) : undefined, near = sees.filter((z) => z === zone || !plain || plain.has(z))
+      const walls = this.chunks.filter((c) => c.zone === 'terrain' || (c.zone !== 'land' && (this.allOfIt || near.includes(roomOf(c.zone))))), keys: number[] = []; await Promise.all(walls.map((c) => this.cornered(c))); alive()
       for (const c of walls) {
         const g = c.source, m = this.man.chunks[c.zone], S0 = g.getAttribute('_surface'), L = g.getAttribute('_light'), T = g.getAttribute('_tint'), kind = numbers(S0, 0), back = numbers(S0, 2), open = numbers(L, 0), day = numbers(L, 1), low = numbers(L, 2), tint = [0, 1, 2].map((k) => numbers(T, k)), from = [...sky.toArray(), ...sun.toArray(), ...gold.toArray()]
         const some = this.traced(c, cam); keys.push(some?.key ?? 0)
@@ -1600,22 +1602,26 @@ export class Engine {
       R.material.uniforms.uEye.value.copy(cam.position); rt.samples = 0; rt.dispose()
       this.piece.what = 'the tree to the card'; if (!planted) await toCard(this.gl, tree.textures, done, (k) => prepared(0.7 + 0.3 * k)); prepared(1); lap('tree to the card')
       // A card that is kept busy too long by one piece of work gives up, and its graphics are gone. So what is drawn at full size is handed over in pieces, each waited for. How large follows what this card manages, for each
-      // kind of work by itself: what is quick for one kind is far too much for another. The answer itself takes its time, however little was asked, so that is taken off, or a slow answer would make the pieces ever smaller
-      // and their number ever larger. A card that does a whole round in no time is given whole rounds. A piece is only a window on the same picture, so the points come out the same.
-      const sizes = new Pieces(w, h); let pic: THREE.Texture | null = null, answer = 0, work = 0, whole = false
-      const timed = async (what: string, round: number, rows: number, draw: () => void) => {
-        const t0 = performance.now(), p = this.piece; p.what = what; p.round = round; p.rows = rows; draw(); const t1 = performance.now(); spend(`drawing ${what}`, t1 - t0); if (whole) return 0
-        await done(); const t2 = performance.now(), ms = Math.max(0, t2 - t0 - answer); spend(`waiting for the card, ${what}`, t2 - t1); work += ms; if (t2 - t0 > p.longest) { p.longest = Math.round(t2 - t0); p.over = `${what}, round ${round}, ${rows} rows` } return ms
+      // kind of work by itself (pieces.ts): what is quick for one kind is far too much for another.
+      // A card that does a whole round in no time is given whole rounds. A piece is only a window on the same picture, so the points come out the same.
+      const sizes = new Pieces(w, h); let pic: THREE.Texture | null = null, work = 0, whole = false
+      // While the card works on one piece the next one is already handed over, so that it never stands idle between two; more than two never wait. A piece's time runs from when the one before it was done.
+      let before: Promise<void> | null = null, free0 = 0
+      const drain = async () => { const b = before; before = null; await b }
+      const timed = async (what: string, round: number, rows: number, draw: () => void, took?: (ms: number) => void) => {
+        const t0 = performance.now(), p = this.piece; p.what = what; p.round = round; p.rows = rows; draw(); const t1 = performance.now(); spend(`drawing ${what}`, t1 - t0); if (whole) return
+        const last = before, mine = done().then(() => { const t2 = performance.now(), ms = Math.max(0, t2 - Math.max(t0, free0)); free0 = t2; spend(`the card, ${what}`, ms); work += ms; if (ms > p.longest) { p.longest = Math.round(ms); p.over = `${what}, round ${round}, ${rows} rows` } took?.(ms) })
+        mine.catch(() => {}); before = mine; await last; if (round === 0) await drain() // the first round feels its way
       }
       const next = (what: string, round: number, ms: number[]) => { if (!whole && !this.asOne) sizes.add(what, round, ms) }
       const size = (what: string) => (whole || this.asOne ? h : sizes.size(what))
-      const strips = async (to: THREE.WebGLRenderTarget, what: string, round: number, draw: () => void, first?: (row: (name: string) => Promise<number>) => Promise<void>) => {
-        const auto = this.gl.autoClear, piece = (y: number, rows: number, name = what) => timed(name, round, rows, () => { to.scissor.set(0, y, w, rows); this.gl.autoClear = false; this.gl.setRenderTarget(to); draw(); this.gl.autoClear = auto }); to.scissorTest = true
+      const strips = async (to: THREE.WebGLRenderTarget, what: string, round: number, draw: () => void, first?: (row: (name: string) => Promise<void>) => Promise<void>) => {
+        const auto = this.gl.autoClear, piece = (y: number, rows: number, name = what, took?: (ms: number) => void) => timed(name, round, rows, () => { to.scissor.set(0, y, w, rows); this.gl.autoClear = false; this.gl.setRenderTarget(to); draw(); this.gl.autoClear = auto }, took); to.scissorTest = true
         // the first time a card draws with a program it may have to get it ready: one row says nothing about how large a piece may be, and is drawn again with the rest
-        try { if (round === 0 && !this.asOne && !sizes.known(what)) { if (first) await first((name) => piece(0, 1, name)); else await piece(0, 1, `first ${what}`); sizes.size(what) } for (let y = 0; y < h; ) { const rows = Math.min(size(what), h - y), ms = await piece(y, rows); y += rows; next(what, round, [ms]) } } finally { to.scissorTest = false; this.gl.autoClear = auto }
+        try { if (round === 0 && !this.asOne && !sizes.known(what)) { if (first) await first((name) => piece(0, 1, name)); else await piece(0, 1, `first ${what}`); sizes.size(what) } for (let y = 0; y < h; ) { const rows = Math.min(size(what), h - y), at = y; y += rows; await piece(at, rows, what, (ms) => next(what, round, [ms])) } } finally { to.scissorTest = false; this.gl.autoClear = auto }
       }
       for (let k = 0; k < total; k++) {
-        const begun = performance.now(); if (!whole) { await done(); answer = Math.min(performance.now() - begun, 200) } work = 0
+        const begun = performance.now(); if (!whole) await done(); work = 0
         tree.uniforms.uFrame.value = k; this.u.uTime.value = time
         cam.setViewOffset(w, h, ((k * 0.7548776662) % 1) - 0.5, ((k * 0.569840291) % 1) - 0.5, w, h); this.show(zone, cam, this.film.aerial)
         const hid: THREE.Object3D[] = []; this.scene.traverse((n) => { const x = n as THREE.Mesh; if (((x as THREE.Mesh).isMesh || (n as THREE.Points).isPoints) && !solid.has(n) && n.visible) { n.visible = false; hid.push(n) } })
@@ -1624,9 +1630,9 @@ export class Engine {
         for (const [x, m] of pairs) x.material = m; for (const n of hid) n.visible = true
         if (k === 0) lap('facts')
         for (let kind = 0; kind < 3; kind++) {
-          R.material.uniforms.uKind.value = kind; const t = R.out[kind], what = `rays ${kind}`, piece = (x: number, y: number, tw: number, th: number, name = what) => timed(name, k, th, () => { t.scissor.set(x, y, tw, th); this.gl.setRenderTarget(t); this.gl.render(R.scene, R.cam) }); t.scissorTest = true
+          R.material.uniforms.uKind.value = kind; const t = R.out[kind], what = `rays ${kind}`, piece = (x: number, y: number, tw: number, th: number, name = what, took?: (ms: number) => void) => timed(name, k, th, () => { t.scissor.set(x, y, tw, th); this.gl.setRenderTarget(t); this.gl.render(R.scene, R.cam) }, took); t.scissorTest = true
           if (k === 0 && !this.asOne) await piece(0, 0, 1, 1, `first ${what}`)
-          for (let y = 0; y < h; ) { const s = size(what), th = Math.min(s, h - y), tw = th < h ? s * 2 : w; const took: number[] = []; for (let x = 0; x < w; x += tw) took.push(await piece(x, y, Math.min(tw, w - x), th)); y += th; next(what, k, took) } t.scissorTest = false
+          for (let y = 0; y < h; ) { const s = size(what), th = Math.min(s, h - y), tw = th < h ? s * 2 : w; const took: number[] = [], n = Math.ceil(w / tw); for (let x = 0; x < w; x += tw) await piece(x, y, Math.min(tw, w - x), th, what, (ms) => { if (took.push(ms) === n) next(what, k, took) }); y += th } t.scissorTest = false
         }
         for (const kind of [0, 1] as const) await R.smooth(this.gl, kind, (to, draw) => strips(to, 'smooth', k, draw)); if (k === 0) lap('rays')
         // the stone in strips; then water, spray, flames and dust in one go: water looks at the finished stone beside it, not only at what lies in its own strip
@@ -1638,7 +1644,7 @@ export class Engine {
           let n = 0; try { for (const l of kinds.values()) { for (const x of stones) x.layers.mask = 0; for (const x of l) x.layers.mask = was[stones.indexOf(x)]; await row(`first shade, program ${++n}`) } } finally { stones.forEach((x, i) => { x.layers.mask = was[i] }) }
         }))
         if (!this.asOne) await without(stones, () => timed('water', k, h, () => { const auto = this.gl.autoClear; this.gl.autoClear = false; this.gl.setRenderTarget(rt); this.gl.render(this.scene, cam); this.gl.autoClear = auto })); if (k === 0) lap('shade')
-        cam.clearViewOffset(); const mean = avg; await timed('mean', k, h, () => { pic = mean.add(rt.texture) }); await timed('show', k, h, () => this.post.run(cam, this.expo, time, pic!)); o.onProgress?.(PREPARED + (1 - PREPARED) * ((k + 1) / total), true)
+        cam.clearViewOffset(); const mean = avg; await timed('mean', k, h, () => { pic = mean.add(rt.texture) }); await timed('show', k, h, () => this.post.run(cam, this.expo, time, pic!)); await drain(); o.onProgress?.(PREPARED + (1 - PREPARED) * ((k + 1) / total), true)
         const shown = performance.now(); await new Promise<void>((r) => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); r() }) }); spend('the screen', performance.now() - shown) // a page that lies behind another draws no frames
         if (whole) { const t = performance.now(); await done(); spend('waiting for the card, whole round', performance.now() - t); if (performance.now() - begun > 400) whole = false } else if (!this.asOne) { sizes.settle(k); if (work < 2 * AIM) whole = true /* what a single piece may take */ }
         this.rounds.push(Math.round(performance.now() - begun)); alive(); if (rt.width !== w || rt.height !== h) throw new Error('cancelled')
