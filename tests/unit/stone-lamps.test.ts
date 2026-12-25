@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { noFlame } from '../../src/stone/engine/alight'
 import { LAMP, lampColour } from '../../src/stone/engine/lamps'
 import { turning } from '../../src/stone/world/layout'
 import * as P from '../../src/stone/world/plan'
+import { LAST, ROW, WAY, wayIn } from '../../src/stone/world/wayin'
 const { SEES, ZONES } = P
 
 test('every room of the plan has its own strength for the lamps on its works, and none is left over', () => {
@@ -32,4 +35,21 @@ test('all turning stairs, the hidden one in the tower too, have a lamp every hal
     for (let u = 60; u < t.sweep - (s.b === 'rim' ? 480 : 60); u += 15) { const y = t.y(u); if (!bowls.some((l) => Math.abs(l.p[1] - 1.3 - y) < (0.62 * 180 * (s.y1 - s.y0)) / (t.sweep - 60) + 0.35)) bad.push(`${s.id} is dark at ${y.toFixed(1)}`) }
   }
   assert.deepEqual(bad, [])
+})
+
+test('the lamps along the way in stand clear of the path, and a point finds its two nearest by one root', () => {
+  const l = wayIn(), root = (z: number) => (WAY.first - Math.sqrt(WAY.first ** 2 - 4 * WAY.less * (WAY.from - z))) / (2 * WAY.less)
+  assert.equal(l.length, ROW)
+  l.slice(0, WAY.bowls).forEach(([x, , z, k], i) => {
+    assert.ok(Math.abs(root(z) - i) < 1e-6, `the ${i + 1}. bowl is not where the program looks for it`)
+    const off = Math.abs(x - P.cleftX(z)); assert.ok(off > 0.9 && off < P.cleftHalf(z) - 0.25, `the ${i + 1}. bowl stands in the way or in the rock: ${off.toFixed(2)} of ${P.cleftHalf(z).toFixed(2)}`)
+    if (i > 2) assert.ok(k > l[i - 1]![3], 'they grow stronger towards the door')
+  })
+  assert.ok(Math.abs(root(WAY.end) - LAST) < 1e-6 && l.slice(WAY.bowls).every(([, , z, k]) => z === WAY.end && k > l[WAY.bowls - 1]![3]))
+})
+
+test('a room without a lamp of its own has no flame anywhere', () => {
+  assert.deepEqual(noFlame().toArray(), [0, 0, 0, 0])
+  const made = readFileSync('src/stone/engine/engine.ts', 'utf8').split(/\r?\n/).find((l) => l.includes('u.uGlow = {'))!
+  assert.ok(/u\.uRow = /.test(made) && !/new THREE\.Vector4\(\)/.test(made), 'a strength of 1 is what three gives where none is told')
 })
