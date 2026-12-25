@@ -76,6 +76,7 @@ export const pages = {
   'credits.making.text': 'What is said about Agra’s marble inlay comes from {gems}, {stone} on Google Arts & Culture, {core}, {agra} and {outlook}. Gold set in jade follows {cup}. The tools and hands are simplified.',
   'credits.making.cup': 'an object in the Victoria and Albert Museum',
   'credits.sound.text': 'The water, wind, footsteps, birds and bell were generated with {eleven} for this museum. None of them was recorded at a real place. The remaining tools are made by the browser as you listen.',
+  'credits.sound.weather': 'Rain and thunder are real. They are field recordings that anyone may use, cut to length for this museum. Those from Freesound are the copies its pages play to every visitor.',
   // what is kept
   'privacy.title': 'What the museum keeps',
   'privacy.about': 'What this museum stores about a visit, an account, a question to the Bazaar and a payment, in plain words.',
