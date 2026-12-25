@@ -6,7 +6,7 @@
 import type { Moment, Surface } from '../engine/events'
 import { CH, COURT_FALLS, FALL, HALL, LAMPS, MONO, POOLS, WATERS, WELL, parted, zoneUnder, ZONES, type Vec3, type ZoneId } from '../world/plan'
 import { BACK, CRICKETS, letIn, SHY, single, singing, STILL, swell } from './crickets'
-import { after, aside, blown, driven, falls, filled, flashOf, GUTTERS, HUSH, over, RAIN, STORM, through, type Flash } from './storm'
+import { after, aside, blown, driven, falls, filled, flashOf, GUTTERS, HUSH, nearing, over, RAIN, STORM, through, type Flash } from './storm'
 import { AIR, hear, roomAt, rooms, trace, type Room, type RoomId } from './rooms'
 import { events, recorded, type Takes } from './recorded'
 import { LOOPS, impulse, rest, singles, slices, tools, type Cue, type LoopId, type Work } from './synth'
@@ -16,7 +16,7 @@ export { WORK } from './synth'
 export { NARRATION, Narrator } from './narration'
 export type { Cue, Work } from './synth'
 type Hour = 'day' | 'gold' | 'night'
-export interface Listener { x: number; y: number; z: number; /** radians, 0 north, clockwise, as Visitor.yaw */ yaw: number; zone: ZoneId; hour: Hour; /** metres a second over the floor; 0 while the film plays */ speed: number; dt: number; /** how hard it rains, 0 to 1 */ rain?: number; /** a storm, 0 to 1, and how hard its gust blows just now */ storm?: number; gust?: number; /** a work and its story are open, or the film plays: the crickets keep back */ told?: boolean }
+export interface Listener { x: number; y: number; z: number; /** radians, 0 north, clockwise, as Visitor.yaw */ yaw: number; zone: ZoneId; hour: Hour; /** metres a second over the floor; 0 while the film plays */ speed: number; dt: number; /** how hard it rains, 0 to 1 */ rain?: number; /** rain or a storm has been chosen, though no drop may fall yet */ chosen?: boolean; /** a storm, 0 to 1, and how hard its gust blows just now */ storm?: number; gust?: number; /** a work and its story are open, or the film plays: the crickets keep back */ told?: boolean }
 export interface Options {
   /** 'low' shortens the echoes and drops head-related panning, for phones. */
   quality?: 'low' | 'high'
@@ -65,6 +65,10 @@ export class Soundscape {
   /** Real rain and thunder, once somebody has chosen them. */
   private weather: Weather | null = null
   private wetted = false
+  /** The museum's own rain, here since the doors opened, has been asked to begin. */
+  private begun = false
+  /** The recordings have had their turn to take its place. */
+  private real = false
   private drops: { src: AudioBufferSourceNode; g: GainNode; f: BiquadFilterNode } | null = null
   /** The rain on water, on leaves, and as it is heard from within. */
   private beds: { src: AudioBufferSourceNode; g: GainNode; f: BiquadFilterNode }[] | null = null
@@ -241,14 +245,17 @@ export class Soundscape {
   private back(t: number, room: RoomId) { let k = 1; for (const q of this.claps) k = Math.min(k, aside(t - q.from, q.over * Math.min(1, through(room)[0]))); return k }
   /** Rain on open stone, on water, on leaves, and from within the rock. The first three are one recording, heard brighter over water and duller over leaves. */
   private pour(l: Listener, room: RoomId, t: number) {
-    const rain = l.rain ?? 0, c = this.ctx!, k = rain * driven(l.storm ?? 0, l.gust ?? 0) * RAIN * (l.told ? HUSH : 1) * this.back(t, room), tau = this.claps.size ? 0.15 : 0.6; if (rain > 0) this.gather()
-    if (rain > 0 && this.wetted && !this.drops) {
-      const round = (b: AudioBuffer, type: BiquadFilterType, hz: number, rate: number) => { const src = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(); g.gain.value = 0; f.type = type; f.frequency.value = hz; f.Q.value = 0.4; src.buffer = b; src.loop = true; src.playbackRate.value = rate; src.connect(f).connect(g).connect(this.dry); src.start(0, Math.random() * b.duration); return { src, g, f } }
-      const w = this.weather!.rain, open = w['rain-stone'], within = w['rain-within'] ?? open
-      if (open && within) { this.drops = round(open, 'lowpass', 400, 1); this.beds = [round(open, 'highpass', 900, 1.17), round(open, 'lowpass', 2600, 0.83), round(within, 'lowpass', 2200, 1)] }
-      else { this.wetted = false; void this.loop('rain').then((b) => { if (!this.dead && !this.drops) { this.wetted = true; this.drops = round(b, 'lowpass', 400, 1); this.beds = [] } }) } // the recordings cannot be had: the museum's own rain
+    const rain = nearing(l.rain ?? 0, !!l.chosen), c = this.ctx!, k = rain * driven(l.storm ?? 0, l.gust ?? 0) * RAIN * (l.told ? HUSH : 1) * this.back(t, room), tau = this.claps.size || (l.rain ?? 0) < rain ? 0.15 : 0.6; if (rain > 0) this.gather()
+    const round = (b: AudioBuffer, type: BiquadFilterType, hz: number, rate: number) => { const src = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(); g.gain.value = 0; f.type = type; f.frequency.value = hz; f.Q.value = 0.4; src.buffer = b; src.loop = true; src.playbackRate.value = rate; src.connect(f).connect(g).connect(this.dry); src.start(0, Math.random() * b.duration); return { src, g, f } }
+    /** All four ways rain is heard, made of these two; what sounded until now fades out. */
+    const lay = (open: AudioBuffer, within: AudioBuffer) => {
+      const t = c.currentTime; for (const q of [...(this.drops ? [this.drops] : []), ...(this.beds ?? [])]) { q.g.gain.cancelScheduledValues(t); q.g.gain.setTargetAtTime(0, t, 0.8); q.src.onended = () => { for (const n of [q.src, q.f, q.g]) n.disconnect() }; q.src.stop(t + 6) }
+      this.drops = round(open, 'lowpass', 400, 1); this.beds = [round(open, 'highpass', 900, 1.17), round(open, 'lowpass', 2600, 0.83), round(within, 'lowpass', 2200, 1)]
     }
-    if (this.drops) { this.drops.g.gain.setTargetAtTime(k * (0.12 + 1.5 * SKY[room]), t, tau); this.drops.f.frequency.setTargetAtTime(500 + 15000 * SKY[room] ** 2, t, 0.4) }
+    // the museum's own rain answers at once; the recordings take its place when they have come, or it goes on without them
+    if (rain > 0 && !this.begun) { this.begun = true; void this.loop('rain').then((b) => { if (!this.dead && !this.drops) lay(b, b) }) }
+    if (rain > 0 && this.wetted && !this.real) { this.real = true; const w = this.weather!.rain, open = w['rain-stone']; if (open) lay(open, w['rain-within'] ?? open) }
+    if (this.drops) { this.drops.g.gain.setTargetAtTime(k * (0.12 + 1.5 * SKY[room]), t, tau); this.drops.f.frequency.setTargetAtTime(500 + 15000 * SKY[room] ** 2 * (0.4 + 0.6 * rain) /* from afar it is duller */, t, 0.4) }
     if (this.beds) { const on = falls(room); this.beds.forEach((q, i) => q.g.gain.setTargetAtTime(k * on[i], t, tau)) }
   }
   /** Thunder after its flash: a recorded clap, unpacked while the sound is on its way; whoever has gone indoors by then hears it from there. */

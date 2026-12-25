@@ -10,7 +10,7 @@ import { NARRATION, Narrator } from '../../src/stone/sound/narration'
 import { Soundscape } from '../../src/stone/sound'
 import { CRICKETS, cricketsAt, singing, swell } from '../../src/stone/sound/crickets'
 import { ofRoom } from '../../src/stone/sound/captions'
-import { after, aside, blown, driven, falls, filled, GUTTERS, over, through } from '../../src/stone/sound/storm'
+import { after, aside, blown, driven, falls, FAR, filled, GUTTERS, nearing, over, through } from '../../src/stone/sound/storm'
 import { CLAPS, Deck, reach, RECORDINGS } from '../../src/stone/sound/weather'
 
 const all = await Promise.all(rooms().map(async (r) => ({ r, a: await trace(r) }))), mid = (id: RoomId) => all.find((q) => q.r.id === id)!.a.t60[2]
@@ -82,6 +82,10 @@ test('every recorded clap is heard before one comes again, never the same twice 
 })
 test('every recording of the weather is there, free to use, and says whose it is', () => {
   for (const [n, q] of Object.entries(RECORDINGS)) { const f = path.join(import.meta.dirname, '../../public/sound/storm', n + '.mp3'); assert.ok(fs.existsSync(f), n); assert.equal(createHash('sha1').update(fs.readFileSync(f)).digest('hex').slice(0, 8), q.v, n); assert.ok(q.by && q.title && /^https:/.test(q.url) && ['CC0', 'Public domain'].includes(q.licence), n); assert.ok(q.loud < -10 && q.loud > -30, n) }
+})
+test('chosen rain is heard from afar before its first drop, and only grows from there', () => {
+  assert.equal(nearing(0, false), 0); assert.equal(nearing(0, true), FAR); let was = 0; for (let r = 0; r <= 1; r += 0.05) { const k = nearing(r, true); assert.ok(k >= was && k >= r); was = k }
+  assert.equal(nearing(1, true), 1); assert.equal(nearing(0.1, false), 0.1)
 })
 test('rain is heard by what it falls on: water where there is water, and from within only under a roof', () => {
   for (const { id } of ZONES) { const [water, leaves, within] = falls(id), open = SKY.includes(id as (typeof SKY)[number]); assert.equal(within > 0, !open, id); if (!open && id !== 'ring' && id !== 'upper') assert.equal(water + leaves, 0, id) }
