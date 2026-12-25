@@ -21,6 +21,8 @@ const SOAK = 3
 const QUICK = 100
 /** What differs between rooms and must: the rest of a program's words goes back to what serves every room. */
 const OWN = ['LITE', 'PHOTO', 'MAPPED', 'SHEETS'], WORDS = [...HEAD.matchAll(/^#define (\w+).*$/gm)].filter((m) => !OWN.includes(m[1]!))
+/** The mountain, the far country and the stands of the works have no map of their light; every room has one. */
+const plain = (m: Stone) => m.material.fragmentShader.includes('#define MAPPED 0')
 /** How large a stone is, for its program's first drawing; the pillars, which take their places from a list of their own, come last. */
 const size = (m: THREE.Mesh) => { const g = m.geometry; if (!g.getAttribute('position') || 'isInstancedBufferGeometry' in g || !g.drawRange.count || g.index?.count === 0) return 0; if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere!.radius || 0 }
 const told = new Map<string, string>()
@@ -59,7 +61,7 @@ export class Drenched {
   /** Before the doors open: every wet program the stones that stand by now will ask for, and `others` (the rain itself, the bolt), linked and drawn with once; `shown` makes those visible for that moment and gives back how to undo it. With `pause` it is done while somebody walks about: one program at a time, after each pause, until one of them says no; a pause is told what comes: 0 one of the first `lead` of the others, which are all that the first drop needs, 1 another of them, 2 stone. The stone's comes before those others as long as nobody has `asked` for rain. */
   prime(others: THREE.Mesh[] = [], shown: () => () => void = () => () => {}, pause?: (what: 0 | 1 | 2) => Promise<boolean>, lead = others.length, asked: () => boolean = () => true): Promise<void> {
     return (this.row = this.row.then(async () => {
-      const lack = new Map<string, Stone>(); for (const m of this.stones().sort((a, b) => size(b) - size(a))) { const k = this.words(m.material); if (!this.known.has(k) && !lack.has(k)) lack.set(k, m) }
+      const lack = new Map<string, Stone>(); for (const m of this.stones().sort((a, b) => +plain(a) - +plain(b) || size(b) - size(a))) { const k = this.words(m.material); if (!this.known.has(k) && !lack.has(k)) lack.set(k, m) }
       const more = others.filter((m) => { const k = this.words(m.material as THREE.RawShaderMaterial); return !this.known.has(k) && !!this.known.add(k) }), first = new Set(others.slice(0, lead)); for (const m of more) m.layers.disableAll(); if (![...first].some((m) => more.includes(m))) this.ready = true
       const draw = async (some: THREE.Mesh[]) => {
         const t = new THREE.Group(); t.add(...some.map((m) => new THREE.Mesh(m.geometry, m.material))); await this.gl.compileAsync(t, this.camera)
@@ -71,8 +73,9 @@ export class Drenched {
       // the falling drops, then what takes longest, while nobody waits for it; but whoever has asked for rain sees all that falls first
       while (more.length || stones.length) {
         const lead = more.length > 0 && first.has(more[0]!), stone = !lead && stones.length > 0 && (!more.length || !asked())
+        if (stone && this.slow && asked() && plain(stones[0]!)) return // left for a moment when nobody walks (update)
         if (!(await pause(lead ? 0 : stone ? 2 : 1))) { for (const m of more) this.known.delete(this.words(m.material as THREE.RawShaderMaterial)); return }
-        if (stone && more.length && asked()) continue // asked for meanwhile
+        if (stone && asked() && (more.length || (this.slow && plain(stones[0]!)))) continue // asked for meanwhile
         if (stone) await this.make([stones.shift()!], () => pause(2)); else await draw([more[0]!])
       }
     }).catch((e) => { this.ready = this.full = true; for (const m of others) m.layers.set(0); console.warn('[stone] no wet program yet', e) }))
@@ -90,14 +93,19 @@ export class Drenched {
       let r = this.rooms.get(u); if (!r) { r = { at: { value: 0 }, whole: false, m, rank: k }; u.uSoak = r.at; this.rooms.set(u, r) } r.rank = now.has(u) ? Math.min(r.rank, k) : k; now.set(u, is && (now.get(u) ?? true))
     }
     for (const [u, r] of this.rooms) if (now.has(u)) r.whole = now.get(u)!; else this.rooms.delete(u)
-    const lack = left.filter((m) => !this.twin.has(m.material)), some = [...new Set(lack.map((m) => m.material))].slice(0, AT_ONCE); if (some.length) this.look = 0.05
-    if (some.length && !this.busy) { this.busy = true; const go = lack.filter((m) => some.includes(m.material)); void (this.row = this.row.then(() => this.make(go)).catch((e) => { console.warn('[stone] no wet program', e); for (const m of some) this.failed.add(m) }).finally(() => { this.busy = false })) }
+    const none = left.filter((m) => !this.twin.has(m.material)), able = none.filter((m) => !this.late(m)), lack = able.length ? able : this.calm() ? none : [], some = [...new Set(lack.map((m) => m.material))].slice(0, AT_ONCE); if (some.length) this.look = 0.05
+    if (some.length && !this.busy) { this.busy = true; const go = lack.filter((m) => some.includes(m.material)); void (this.row = this.row.then(() => this.make(go, able.length ? undefined : async () => this.calm())).catch((e) => { console.warn('[stone] no wet program', e); for (const m of some) this.failed.add(m) }).finally(() => { this.busy = false })) }
     else if (asked && this.quick && !this.busy) {
       const own = (m: Stone) => this.dry.get(m.material), next = stones.find(({ m, k }) => { const d = own(m); return k < 2 && d && !this.owned.has(d) && whole(d.fragmentShader) !== d.fragmentShader })
       if (next) { this.busy = true; const w = this.same(own(next.m)!), go = stones.filter(({ m }) => { const d = own(m); return d && !this.owned.has(d) && this.same(d) === w }).map((q) => q.m); void (this.row = this.row.then(() => this.make(go, () => new Promise((r) => setTimeout(() => r(true), 100)), true)).catch((e) => { console.warn('[stone] a room keeps the wet program that serves all', e); for (const m of go) this.owned.add(own(m) ?? m.material) }).finally(() => { this.busy = false })) }
     }
     return turning
   }
+  /** Whether a wait would hardly be noticed now: nobody walks or turns, and no lightning stands in the sky. */
+  calm: () => boolean = () => true
+  private loose = false
+  /** On a slow chip the stones without a map of their light get wet last: until their program has been drawn with they keep the dry one, and it is first drawn with in a calm moment, not when somebody presses for rain. */
+  private late(m: Stone) { return this.slow && !this.loose && plain(m) && !(this.loose = this.known.has(this.words(m.material))) }
   /** Whether the stones `of` a place are as wet as the rain makes them. */
   settled(of: (m: THREE.Object3D) => boolean, rain: number) { return ![...this.rooms.values()].some((r) => (!r.whole || r.at.value < rain) && of(r.m)) }
   /** Stones whose wet program could not be had: they stay with their dry one, which gets wet too, only plainer. */

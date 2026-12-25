@@ -65,6 +65,15 @@ test('while nobody asks for rain the stone comes right after the falling drops; 
   }
 })
 
+test('on a slow chip what has no map of its light gets wet last, and only in a calm moment', async () => {
+  const lit = worded(STONE_FS.replace('#define MAPPED 0', '#define MAPPED 1'), { kinds: 1, cuts: 1, rind: 0, places: 1 }), m = (n: string, fs: string) => new THREE.Mesh(new THREE.BufferGeometry(), new THREE.RawShaderMaterial({ vertexShader: n, fragmentShader: fs, uniforms: {} })), room = m('room', lit), hill = m('hill', STONE_FS), scene = new THREE.Scene(), drawn = [] as string[]; scene.add(hill, room)
+  const d = new Drenched({ compileAsync: async () => {}, render: (s: THREE.Scene) => { drawn.push(((s.children[0] as THREE.Mesh).material as THREE.RawShaderMaterial).vertexShader) }, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => ({ flush() {} }) } as never, scene, new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) }))
+  let calm = false; d.calm = () => calm; d.slow = true; const wet = (x: THREE.Mesh) => 'RAIN' in ((x.material as THREE.RawShaderMaterial).defines ?? {}), rain = async () => { for (let k = 0; k < 40; k++) { d.update(0.6, true, 1); await new Promise((r) => setTimeout(r, 2)) } }
+  let asked = false, waits = 0 /* rain is asked for while the hill is waited for */; await d.prime([], undefined, async () => { asked = ++waits > 3; return true }, 0, () => asked); assert.ok(drawn.length > 0 && !drawn.some((n) => n === 'hill')); assert.ok(d.ready && d.full)
+  await rain(); assert.ok(wet(room) && !wet(hill)); calm = true; await rain(); assert.ok(wet(hill) && drawn.includes('hill'))
+  d.update(1, false, 0); assert.ok(!wet(hill) && !wet(room)); calm = false; await rain(); assert.ok(wet(hill), 'known now')
+})
+
 test('a chip that is quick with new programs gets a wet one for each room in sight, the nearest first; a slow one keeps the two and says so once', async () => {
   const cut = (n: number) => worded(STONE_FS.replace('#define MAPPED 0', '#define MAPPED 1'), { kinds: 1 << n, cuts: 1, rind: 0, places: 1 << n }), g = new THREE.BufferGeometry()
   for (const ms of [0, 130]) {
