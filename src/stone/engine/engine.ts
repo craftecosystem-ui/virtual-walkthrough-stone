@@ -48,6 +48,7 @@ import { Signs } from './signs'
 import { Panels } from './panels'
 import { LEAD, Rain, rainUniforms } from './rain'
 import { Storm } from './storm'
+import { answered } from './card'
 import { Drenched } from './drenched'
 import type { Live, LiveKit, LiveMaker } from './live'
 import { HOURS, type Light } from '../sky/sun'
@@ -725,13 +726,17 @@ export class Engine {
   panels: Panels | null = null
   private rain: Rain | null = null
   private drenched!: Drenched
+  /** Somebody has pressed to come in: nothing that could hold the picture is begun any more behind the opening page. */
+  entering = false
+  /** When the card has done all it was asked for so far, or after `most` milliseconds: before the doors open, and before somebody goes in. */
+  async answered(most = 1000) { await answered(this.gl.getContext() as WebGL2RenderingContext, most) }
   /** The room a piece of stone belongs to; none for what stands on its own, like the stands of the works. */
   private roomFor(m: THREE.Object3D): P.ZoneId | undefined { let o = m; while (o.parent && o.parent !== this.scene) o = o.parent; for (const c of this.chunks) if (c.mesh === o) return roomOf(c.zone); for (const l of this.lits.values()) if (l.group === o) return l.id as P.ZoneId; return undefined }
   /** Everything rain and storm draw with is drawn with once, before the doors open: a chip finishes a program only then, and no visitor should have to wait for it in the middle of a walk. */
   /** `after`: the doors are open, and nobody asked for rain. A chip may hold the picture for a second and more when it first draws with stone's wet program, off the screen or not, and whatever it said about being ready. So all of them are made behind the opening page, one by one; what is not done when the visitor comes in waits until rain is asked for, the stone's until the first drop has fallen: whoever walks in clear weather never stands still for the rain's sake. */
   private wetted(after = false) {
     const pause = async (what: 0 | 1 | 2) => {
-      if (what) { await new Promise((r) => setTimeout(r, 250)) /* some pictures between two of them */; for (const t = performance.now(); !this.dead && !['loading', 'ready'].includes(get().phase) && (!get().rain || (what === 2 && !(this.u.uRain.value as number) && performance.now() - t < 3000)); ) await new Promise((r) => setTimeout(r, 50)) }
+      if (what) { await new Promise((r) => setTimeout(r, 250)) /* some pictures between two of them */; for (const t = performance.now(); !this.dead && (this.entering || !['loading', 'ready'].includes(get().phase)) && (!get().rain || (what === 2 && !(this.u.uRain.value as number) && performance.now() - t < 3000)); ) await new Promise((r) => setTimeout(r, 50)) }
       return !this.dead
     }
     return this.drenched.prime([...this.rain!.parts, ...this.storm!.parts], () => { const a = this.rain!.shown(new V(0, 50, 40)), b = this.storm!.shown(); return () => { a(); b() } }, after ? pause : undefined, LEAD)

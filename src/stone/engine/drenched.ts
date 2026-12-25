@@ -9,6 +9,7 @@
  * wet program for each room, with only what the room's dry one has: the room one stands in first, then those in sight. A slow one keeps the two: there are more than twenty of the others.
  */
 import * as THREE from 'three'
+import { answered } from './card'
 import { HEAD } from './shaders'
 
 type Stone = THREE.Mesh<THREE.BufferGeometry, THREE.RawShaderMaterial>
@@ -113,9 +114,8 @@ export class Drenched {
   /** Milliseconds a first drawing takes the chip beyond what the same one takes again; nothing where that cannot be told, or where it coloured no point. */
   private async timed(m: THREE.Mesh, kind: number) { const one = await this.done(() => this.first(m, false, kind)); return one === undefined ? NaN : one - ((await this.done(() => this.first(m, false, kind))) ?? NaN) }
   private async done(draw: () => void): Promise<number | undefined> {
-    const g = this.gl.getContext?.() as WebGL2RenderingContext | undefined, away = () => typeof document !== 'undefined' && document.hidden, from = performance.now(), hid = away(), ask = g?.createQuery?.() ?? null; if (ask) g!.beginQuery(g!.ANY_SAMPLES_PASSED, ask); try { draw() } finally { if (ask) g!.endQuery(g!.ANY_SAMPLES_PASSED) }
-    const s = g?.fenceSync?.(g.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!g || !s) { await new Promise((r) => setTimeout(r)); return undefined }
-    g.flush(); while (g.clientWaitSync(s, 0, 0) === g.TIMEOUT_EXPIRED && performance.now() - from < 9000) await new Promise((r) => setTimeout(r, 4)); g.deleteSync(s); const took = performance.now() - from
+    const g = this.gl.getContext?.() as WebGL2RenderingContext | undefined, away = () => typeof document !== 'undefined' && document.hidden, hid = away(), ask = g?.createQuery?.() ?? null, from = performance.now(); if (ask) g!.beginQuery(g!.ANY_SAMPLES_PASSED, ask); try { draw() } finally { if (ask) g!.endQuery(g!.ANY_SAMPLES_PASSED) }
+    if ((await answered(g, 9000)) === undefined || !g) return undefined; const took = performance.now() - from // with the drawing itself: some browsers wait in it
     let seen = true; if (ask) { for (let k = 0; k < 50 && !g.getQueryParameter(ask, g.QUERY_RESULT_AVAILABLE); k++) await new Promise((r) => setTimeout(r, 4)); seen = !!g.getQueryParameter(ask, g.QUERY_RESULT); g.deleteQuery(ask) }
     return hid || away() || !seen ? undefined : took
   }

@@ -307,3 +307,6 @@ html.a11y-large .st-sheet__in { zoom: 1.2; max-height: calc(min(860px, 100dvh - 
 @media (min-width: 721px) and (max-width: 980px) { .st:has(.ui-drawer, .ui-info.is-open) .st-toast { top: calc(var(--edge) + var(--safe-t) + 190px); } .st:has(.ui-drawer, .ui-info.is-open) .st-newseal { top: calc(var(--edge) + var(--safe-t) + 250px); } .st:has(.ui-hint.is-visible) .st-heard { bottom: calc(var(--edge) + var(--safe-b) + 190px); } }
 /* and it waits while something is open beside it: there is no walking then, and no room */
 @media (max-width: 1560px) { .st:has(.ui-info, .ui-drawer) .ui-hint { visibility: hidden; } }
+/* pressed, and heard: only transform and opacity, which go on moving while the page itself is busy */
+.ui-entry .ui-btn[data-heard] { transform: translateY(1px) scale(.985); animation: st-heard .7s ease-in-out infinite alternate; } .ui-entry .ui-btn[data-heard]:disabled { opacity: 1; }
+@keyframes st-heard { from { opacity: 1; } to { opacity: .62; } } .ui-entry.is-still .ui-btn[data-heard] { animation: none; opacity: .75; } @media (prefers-reduced-motion: reduce) { .ui-entry .ui-btn[data-heard] { animation: none; opacity: .75; } }
