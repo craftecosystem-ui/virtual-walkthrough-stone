@@ -30,13 +30,13 @@ turning stairs climb from the Upper Walk to the rim, over the whole palace. The 
   map for each sun. The mountain casts into it too, or sun leaks in above thin ceilings.
 - **The photograph** (`src/stone/engine/photo.ts`) is ray traced live: light, reflections and the sun's true width, from
   where the visitor stands. The light alone is smoothed, within one plane at a time, so carving stays sharp.
+- **The night** has a moon nine degrees wide, drawn with the sky where the night's shadows say it stands (`src/stone/engine/moon.ts`). **The storm** draws its rain, puddles and lightning live over the stored light (`rain.ts`).
 - Walking is not real-time ray tracing, and should not be described as such.
 
 ## Sculpture
 
-Each scan has three files: far, near and full. Full keeps every triangle of the file that was downloaded, and its own textures, up to 4096 px. The far
-files of every sculpture and the near ones of the first rooms are fetched while the entry screen shows (`download()` in `engine.ts`); the other rooms follow, nearest first
-(`rooms.ts`). On Low, and with the browser's data saver, near files come as one walks. The full file comes when one walks near or opens the piece, except on Low, which stays with the near one. After changing models run
+Each scan has three files: far, near and full. Full keeps every triangle of the file that was downloaded, and its own textures, up to 4096 px. They
+come with their rooms, ahead of the visitor: the far files once a room's stone and light are there, the near ones after these of all rooms (`ahead.ts`, `rooms.ts`). On Low, and with the browser's data saver, near files come as one walks. The full file comes when one walks near or opens the piece, except on Low, which stays with the near one. After changing models run
 `node src/stone/content/measure.mjs`. How a scan becomes these files: [CONTENT_CAPTURE.md](CONTENT_CAPTURE.md#5-through-the-scripts).
 
 ## Things that move

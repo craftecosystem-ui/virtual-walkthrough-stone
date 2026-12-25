@@ -12,26 +12,29 @@ Code: `src/stone/ui`. The page is a thin layer of HTML over one canvas. Componen
 
 | To | Mouse and keyboard | Touch |
 |---|---|---|
-| Look | Drag, or `←` `→`. The pointer is always free | Drag |
+| Look | Drag, or `←` `→`. The pointer is free. `V`, or the mouse in the bar at the top, holds it for mouse look; `V` or `Esc` lets it go | Drag |
 | Walk there by oneself | Click the floor: a ripple marks the place and one walks round whatever is in the way. A movement key, a drag or `Esc` stops it | Tap the floor |
 | Walk, run | `W` `A` `S` `D`, with `Shift` to run | Ring at the lower left; at its edge one runs |
 | Look closer without moving | Wheel, or pinch on a trackpad; a step ends it | Pinch |
 | Jump, climb | `Space`; keep walking at a ledge up to about 2.4 m and the hands pull one up | *Jump* |
 | Swim | Walk or jump into the moat or the stepwell's pool. `Space` rises, `C` dives, or look down and swim | Ring and *Jump* |
 | Open a work, demonstration, game or desk | Click it: one walks up and it opens; a second click opens it at once. `Enter` or `E` for what the pointer is on, or else what is in front | Tap it, or its name |
-| Climb to the rim, go down | `E` by the stair in the court's south-east corner | Button |
+| Climb to the rim, go down | On foot by the stairs of the Upper Walk, or `E` by the door in the south-east of the Ambulatory, which takes one there at once | Button |
 | Turn an open work | Drag, or arrow keys | Drag |
 | More light on an open work | Slider *More light* | Slider |
 | A lamp of one's own on an open work | `F`; then pointer, `Shift` + arrows, or the sliders | Buttons |
 | Nearer, further | Wheel, or `+` `−` | Pinch, or buttons |
-| Next work, step back | `N`, `Esc` | Buttons |
+| Next work, look closely, step back | `N`, `C`, `Esc` | Buttons |
 | Time of day | Drag the sun on its curve, or `1` `2` `3` for day, evening and night. *Now* goes back to one's own clock | Buttons |
+| Weather | *Clear*, *Rain* or *Storm*, beside the time of day | Buttons |
+| See the place from above | `U`; then drag or arrow keys; `U` or `Esc` sets one down | *The museum* |
+| Guided tour | `Space` pauses, `[` `]` go to the stop before or after | Buttons |
 | Plan, works, things to do, passport, guest book, help | `M` `L` `T` `K` `G` `H` | *The museum*, the panel opened from the bar at the top; the map and help also have buttons there |
 | Leave any of them | `Esc`; the keys then belong to the museum again | *Close* |
-| Photograph: the view is held still and its light traced from where you stand (not on *Low* picture quality, where the view is saved as it is) | `P` | Bar at the top |
+| Photograph: the view is held still and its light traced from where you stand (not on *Low* picture quality, where the view is saved as it is) | `P`; `[` `]` go through the framed views, `R` is *Live light* | Bar at the top |
 
-A gamepad works too: left stick walks, right stick looks, A opens, B goes back, X jumps. What each of these was in the museums of
-cloth and clay, and what changed here, is in [ERGONOMICS.md](ERGONOMICS.md).
+A gamepad works too: left stick walks, right stick looks, A opens, B goes back, X jumps. `Shift` `S` opens the tools of a signed-in
+curator. What each of these was in the museums of cloth and clay, and what changed here, is in [ERGONOMICS.md](ERGONOMICS.md).
 
 ## The body
 
@@ -52,11 +55,21 @@ city (`place.ts`), or, if they press *Use my position*, their own position to a 
 The *height* is real. The *direction* is not: bounced light is traced for fixed suns, so shadows do not wheel round during the day,
 and the low sun comes from the west in the morning too.
 
+At night a large moon stands over the mountain, nine degrees wide, and crickets sing wherever the sky is open. Rain and storm are chosen by hand at any
+hour. The storm brings gusts, puddles, lightning and thunder, never two flashes within eight seconds; with reduced motion no bolt is drawn.
+
+## While rooms are on their way
+
+Rooms come ahead of the visitor, those that will be seen soonest first. Whoever is quicker than the line is stopped where the picture is still whole, and a bar names
+the room and how far it is. After a jump the eyes stay shut for a second or two at most. After twenty seconds of silence the bar says that the line is gone; the museum goes on asking.
+What is fetched when is in [MUSEUM.md](MUSEUM.md#light-and-graphics).
+
 ## Links
 
 - `/gallery#object=<id>` opens a work, `/gallery#zone=<id>` stands in a room. QR labels use these.
 - `/gallery?at=x,z,yaw,pitch&hour=gold` stands on a spot. *The museum* writes one.
 - `/gallery#do=<station>` stands before a demonstration, a game or the market desk: `making-quarry`, `game-carve`, `market-desk` and so on (`STATIONS` in `src/stone/world/plan.ts`).
+- `?sky=rain` or `?sky=storm` opens the museum in that weather.
 - `?lang=hi`, or the short name of any language that is shown, opens the museum and every page in that language.
 
 ## Things to do
@@ -92,7 +105,7 @@ The same test finds words typed straight into a page (`node scripts/words/loose.
 
 **All translations are drafts made by a machine, and the museum says so. A native reader who knows sculpture must
 check them, names and technical terms first**; then `draft` in the list becomes false. A label or a line of the film that
-a curator changes is shown as written until its translation is added. Credits stay as their sources wrote them. The
+a curator changes is shown as written until its translation is added; words for one language can be set in Sutradhar. Credits stay as their sources wrote them. The
 curators' studio is in English.
 The letters are served from here and fetched only when a page uses them. Reading aloud uses the device's own voice for
 the language; without one the lines are only shown.

@@ -6,7 +6,7 @@
 # <img src="readme-kit/assets/icons/compass.svg" width="32" align="top" alt="">&nbsp; How it feels in the hand
 
 Every input and every answer to it, in the museum of cloth, the museum of clay and here. *Before* is this museum until the pointer was set
-free; *now* is what the code does. Constants of the older two are kept unless a reason is given. **Bold** marks what had gone wrong here.
+free; *now* is what the code does. Constants of the older two are kept unless a reason is given. The columns *Cloth* and *Clay* say how those two were when this was written, on 23 December 2026; since then both have taken over the mark that stays, the ripples, the way round obstacles and the tremor. **Bold** marks what had gone wrong here.
 Code: `src/stone/engine/visitor.ts` (hands and head), `walkto.ts` (ring and ripple), `buzz.ts`, `pad.ts`, `src/stone/world/way.ts` (the way), `router.ts`, `router.worker.ts` (begun by `helper.worker.ts`, the one file for all helpers) (a helper off the main thread that looks for it).
 
 ## Moving
@@ -28,7 +28,7 @@ Code: `src/stone/engine/visitor.ts` (hands and head), `walkto.ts` (ring and ripp
 
 | What | Cloth | Clay | Stone, before | Stone, now |
 |---|---|---|---|---|
-| The pointer | Free; mouse look on `L` | Same | **Taken by the first click, a dot in the middle, `Esc` to get it back** | Always free. No dot, no setting |
+| The pointer | Free; mouse look on `L` | Same | **Taken by the first click, a dot in the middle, `Esc` to get it back** | Free. No dot. `V`, or the mouse in the bar at the top, holds it for mouse look, and only then |
 | Drag to look | 0.0032 rad a pixel, half as much again for a finger | Same | **About 0.0023 on a 900-pixel window, the same for a finger, and a flick carried on after the hand had stopped** | Clay's values and its smoothing (14 a second); *Look speed* in the settings scales them |
 | Arrow keys | 1.6 rad/s | Same | 1.7 rad/s | 1.6 rad/s |
 | Up and down | 55 degrees | 55 degrees | 83 degrees | 83: the monolith and the colossus are far above one's head |

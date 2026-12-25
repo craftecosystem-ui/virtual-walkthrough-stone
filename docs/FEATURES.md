@@ -5,13 +5,13 @@
 
 # <img src="readme-kit/assets/icons/layers.svg" width="32" align="top" alt="">&nbsp; What the three museums do
 
-Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the textile museum (**T**, `virtual-walkthrough`) and the clay pavilion (**C**, `virtual-walkthrough-clay`), and where this one stands. *New* means it came with the second phase, together with the Workshop and the Bazaar.
+Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the textile museum (**T**, `virtual-walkthrough`) and the clay pavilion (**C**, `virtual-walkthrough-clay`), and where this one stands. *New* means it came with the second phase, together with the Workshop and the Bazaar; since then the older two have taken over some of it, and the column *In* says so.
 
 | Area | Feature | In | Here | How, or why not |
 |---|---|---|---|---|
 | Walking and looking | Walk with keys, mouse, touch; click to walk | T C | Yes | `src/stone/engine/visitor.ts` |
 | Walking and looking | Mouse-look | T C | Yes, without the crosshair | `V`, or the mouse on the toolbar. By default the pointer is the visitor's own and a drag looks round; `docs/ERGONOMICS.md` |
-| Walking and looking | A mark and a ripple where one clicks, and a way found round obstacles | – | *New* | `src/stone/engine/walkto.ts`, `src/stone/engine/router.ts`, `src/stone/world/way.ts` |
+| Walking and looking | A mark and a ripple where one clicks, and a way found round obstacles | T C | *New* | `src/stone/engine/walkto.ts`, `src/stone/engine/router.ts`, `src/stone/world/way.ts` |
 | Walking and looking | Gamepad; pinch and wheel to look closer while walking | – | *New* | `src/stone/engine/pad.ts` |
 | Walking and looking | Minimap always on screen | T C | Yes | Bottom left, as the whole plan or as a round map that turns with the visitor, with rooms, works, things to do, pools and the way one faces. It also opens over the screen, and can be hidden |
 | Walking and looking | Travel from the map | T C | Yes | *Plan*, *Works*, *To do* |
@@ -24,8 +24,10 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Walking and looking | Room signs | T C | *New* | Boards of stone beside the doorways, carved with the rooms. The name of a room also shows as one comes in |
 | Walking and looking | Seats | T C | Not yet | Benches stand in the rooms, but nobody can sit down on them |
 | Light and picture | Time of day | T C, five | Yes, any minute | Drag the sun along today's curve. Bounced light is traced for three lights and blended between them |
-| Light and picture | Sun by the visitor's own clock | C, Kharagpur's sun | Yes, their own place | Real height above their own horizon; the direction is fixed. [VISITING.md](VISITING.md) |
+| Light and picture | Sun by the visitor's own clock and place | C | Yes | Real height above their own horizon; the direction is fixed. The place is the time zone's chief city, or with permission one's own, kept on the device. [VISITING.md](VISITING.md) |
 | Light and picture | Rain | C | Yes | A clouded sky, streaks, wet stone, rings on the water and the sound of it, at any hour. It falls only where no roof is above. The stored light is still that of a dry day, dimmed |
+| Light and picture | Storm: gusts, puddles, lightning and recorded thunder | – | *New* | *Storm* beside *Rain* in the sky menu, or `?sky=storm` |
+| Light and picture | A night with a large moon and crickets | – | *New* | Nine degrees wide, where the shadows say it stands: `src/stone/engine/moon.ts`, `src/stone/sound/crickets.ts` |
 | Light and picture | A lamp to carry | | *New* | Lights the way and brings out the carving |
 | Light and picture | Lamps lit at dusk | C | Yes | Oil lamps round the tower and in the niches |
 | Light and picture | Path-traced photographs | T C | Yes | `P`; not on the lightest picture setting |
@@ -54,7 +56,7 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Taking part | Guest book, comments | T C | *New* | On works too. Every visitor's line waits until an admin has read it; only lines by staff appear at once |
 | Taking part | Favourites | T C | *New* | On the device; with an account, on every device |
 | Taking part | Sharing | T C | *New* | A card with the picture, the name and the scan's credit; links to a work, a room, a spot or a thing to do |
-| Taking part | English and the twenty-two languages of the Eighth Schedule | T C (three) | *New* | Everything a visitor reads: rooms, labels, tour, demonstrations, games, Bazaar, pages, map and the slab in a headset; right to left where a language runs so, with letters of its own for every script. Machine drafts, a native reader must check them. `src/stone/i18n/languages.ts` |
+| Taking part | English and the twenty-two languages of the Eighth Schedule | T C | *New* | Everything a visitor reads: rooms, labels, tour, demonstrations, games, Bazaar, pages, map and the slab in a headset; right to left where a language runs so, with letters of its own for every script. Machine drafts, a native reader must check them. `src/stone/i18n/languages.ts` |
 | Together, and in a headset | Presence | T C | *New* | Other visitors are small lights, without names or faces. Hidden until a live service is set |
 | Together, and in a headset | Tours led by a docent | T C | *New* | Follow, chat, raise a hand. The docent's messages are signed |
 | Together, and in a headset | VR | T C | *New* | Tried in an emulator only. [xr/README.md](../src/stone/xr/README.md) |
@@ -65,6 +67,8 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Pages and running it | Printable guide | T C | Yes | In every language of the museum |
 | Pages and running it | QR labels | T C | Yes | `/qr/object/<id>`, `/qr/zone/<id>` |
 | Pages and running it | Several exhibitions, history, trash, activity log, users | T C | Yes | `/admin`. With two or more published, the side panel lists them |
+| Pages and running it | Sutradhar, one office for the curators of every museum | T C | Yes | `/sutradhar` on each site, for staff. With nothing set there the museum is as it was made. [BACKEND.md](BACKEND.md#sutradhar-the-common-office) |
+| Pages and running it | Rooms that come ahead of the visitor | – | *New* | In three steps, those that will be seen soonest first: `src/stone/engine/ahead.ts` |
 | Pages and running it | Attention maps, film funnel, CSV | T C | Yes | `/admin`; visit counts carry no name |
 | Pages and running it | Error reports, optional Sentry | T C | Yes | Lost graphics, failed loading and broken panels; not every script error |
 | Pages and running it | Works without its server | T C, `?static` | Yes, by itself | The built-in collection is shown; guest book and accounts hide |

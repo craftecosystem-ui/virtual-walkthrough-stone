@@ -17,7 +17,7 @@ is in [DESIGN.md](DESIGN.md), and the visitor's side in full in [VISITING.md](VI
 | [The building](#the-building) | the twenty-one places, coordinates and dimensions |
 | [The works](#the-works) | the collection, its three gatherings, licences, adding one |
 | [Project structure](#project-structure) | where each part lives |
-| [Light and graphics](#light-and-graphics) | the hours, rain, picture quality, what is downloaded when |
+| [Light and graphics](#light-and-graphics) | the hours, moon, rain and storm, picture quality, what is downloaded when |
 | [Demonstrations, games and the passport](#demonstrations-games-and-the-passport) | the twelve things to do, masons' marks, moments, the film |
 | [The Bazaar](#the-bazaar) | listings, enquiries, commissions |
 | [Map and side panel](#map-and-side-panel) | the plan, and everything the museum offers |
@@ -30,7 +30,8 @@ is in [DESIGN.md](DESIGN.md), and the visitor's side in full in [VISITING.md](VI
 
 | Input | Action |
 |---|---|
-| Drag, **← →** | look round; the pointer is always free |
+| Drag, **← →** | look round; the pointer is free |
+| **V** | mouse look, with a mouse only: the pointer is held until **V** or **Esc** |
 | Click or tap the floor | walk there, round whatever stands in the way; a ring shows under the pointer and a ripple marks the goal |
 | **W A S D** | walk; with **Shift** run |
 | Wheel or pinch | look closer without moving, up to 2.5 times |
@@ -41,9 +42,12 @@ is in [DESIGN.md](DESIGN.md), and the visitor's side in full in [VISITING.md](VI
 | **F** | the lamp |
 | **1 2 3** | day, evening, night |
 | **M**, **Shift M** | the map in the corner; the full plan |
+| **U** | seen from above; **U** or **Esc** sets one down again |
 | **L T K G H** | works, things to do, passport, guest book, help |
-| **P** | photograph |
-| **+ −**, arrows, **N**, **Esc** | with a work open: nearer or further, turn, next work, step back |
+| **P** | photograph; in it **[ ]** go through the framed views and **R** is *Live light* |
+| **Space**, **[ ]** | on the guided tour: pause, the stop before or after |
+| **+ −**, arrows, **N**, **C**, **Esc** | with a work open: nearer or further, turn, next work, look closely, step back |
+| **Shift S** | for signed-in curators: the tools of the staff |
 
 A gamepad walks and looks with its sticks; A opens, B goes back, X jumps. The full table, with touch, is in
 [VISITING.md](VISITING.md#controls), and the reasons in [ERGONOMICS.md](ERGONOMICS.md).
@@ -55,12 +59,14 @@ A gamepad walks and looks with its sticks; A opens, B goes back, X jumps. The fu
 | `/gallery#do=<station>` | stands before a demonstration, a game or the Bazaar's desk |
 | `?at=x,z,yaw,pitch` | stands on a spot; *Copy a link to this spot* in the side panel writes one |
 | `?hour=day`, `gold` or `night` | fixes the light |
+| `?sky=rain` or `storm` | opens in the rain or in the storm |
 | `?lang=hi`, `ta`, `ur` ... | opens the museum, `/guide`, `/credits` or the Bazaar in that language; the codes are in `src/stone/i18n/languages.ts` |
 | `?autostart` | skips the entry screen; with `&tour` the film plays, with `&guided` the tour on foot begins (`&guided=5` at its fifth stop) |
 | `?noarrival` | with `autostart`, skips the flight in |
 | `?quality=low`, `medium` or `high` | fixes the picture quality and the resolution |
 | `?nolive`, `?noanalytics` | no other visitors; no visit counts |
 | `?shots` | hides everything but the picture |
+| `?review`, `?preview=<token>` | for Sutradhar only: the museum in its window, and drafts for whoever holds a signed link ([BACKEND.md](BACKEND.md#sutradhar-the-common-office)) |
 
 `readLink()` in `src/stone/ui/session.ts` reads the links, `src/stone/ui/StoneApp.tsx` the switches.
 
@@ -78,6 +84,7 @@ A gamepad walks and looks with its sticks; A opens, B goes back, X jumps. The fu
 | `/bazaar/pay/<token>` | a bill, for whoever holds its link |
 | `/privacy` | what is kept about a visit, an account and an enquiry |
 | `/admin` | the curators' studio |
+| `/sutradhar` | the common office of all the museums, for staff |
 
 ## The building
 
@@ -149,11 +156,10 @@ and how full its map is (1.74 bytes a point, 0.66 for its coarser copies, 19 a c
 
 How a room comes by its light map: `geometry.mjs` lays its patches out flat as it makes them, and `scripts/world/charts.mjs` lays out everything else, so
 any stone will do. Points lie 7 cm apart up to 2.7 m above the room's own floor, 11 cm to 5.6 m, 17 cm above. Pieces that meet share their light along the cut. The browser
-shows a room in the light of its corners until its map is here (`src/stone/engine/carved.ts`); a jump waits for the room it lands in. A room comes in two steps (`src/stone/engine/ahead.ts`): first all it needs to stand
-complete, its stone, its light at every second point and its works as they look from afar, then what only shows from near by, the finest points and the works' near copies. What is seen from
-the cleft stands before the doors open; then come the first steps of all other rooms, what is seen from here before what will be seen from there, then the second steps. A room is put up in one
-frame and drawn into the maps of the suns and the rain that are there already. Should somebody on a very slow line look into a room that does not stand yet, the picture stays dark and time
-waits (`engine.lacking`, `scripts/look/arrive.mjs`). `scripts/look/lead.mjs` walks the fastest runner through the plan against a line of so many megabits.
+shows a room in the light of its corners until its map is here (`src/stone/engine/carved.ts`). A room comes in three steps (`src/stone/engine/ahead.ts`): all it needs to stand, its stone and its light at every second point;
+its works as they look from afar; and then what only shows from near by, the finest points and the works' near copies. What is seen from
+the cleft stands before the doors open; then come the first two steps of all other rooms, what will be seen soonest first, then the third steps. A room is put up in one
+frame and drawn into the maps of the suns and the rain that are there already (`scripts/look/arrive.mjs` watches it). `scripts/look/lead.mjs` walks the fastest runner through the plan against a line of so many megabits.
 
 The lamps on the works have a strength for every room (`src/stone/engine/lamps.ts`; a room without one fails the build) and are neutral to the eye, so that grey stone looks grey. The lightest setting takes maps half as fine, and so does a device that cannot read packed pictures.
 Every picture lies there in two files: its finest points, and all the coarser copies, which are the lighter setting's whole picture. The others fetch both and put them together.
@@ -189,8 +195,8 @@ where it stands, how tall it is shown, who scanned it and under which licence. C
 | CC0 | 54 | nothing; credited all the same |
 | Workshop | 15 | the workshop's own |
 
-Three Egyptian statues have pages that say CC BY and a text that asks for study use only. The museum's owner states that they have
-permission to show them (`cleared` in `src/stone/world/sources.json`). They are looked at here and never handed over as files: their panels offer
+Three Egyptian statues have pages that say CC BY and a text that asks for study use only. They are shown by permission
+(`cleared` in `src/stone/world/sources.json`). They are looked at here and never handed over as files: their panels offer
 no view in one's own room (`BY_PERMISSION` in `collection.ts`). Links, authors and licences are read from each source page by
 `scripts/pieces/sources.mjs` and checked by `tests/unit/stone-collection.test.ts`.
 
@@ -222,6 +228,7 @@ A work shown larger than life says so in the first line of its label, with its t
 | `src/stone/market`, `app/bazaar` | the Bazaar |
 | `src/stone/live-visitors`, `src/stone/xr` | other visitors and led tours; headsets and one's own room |
 | `src/stone/content` | what is on show: rules, loading, the studio's preview |
+| `src/stone/sutradhar`, `src/museum/sutradhar` | what curators can set in Sutradhar, and where each value is read |
 | `src/stone/i18n` | English and the twenty-two languages of the Eighth Schedule; `docs/VISITING.md` says how a text is changed |
 | `src/admin`, `src/server`, `app/api` | the studio and its server |
 | `src/museum` | parts kept from the older museums: the API client, analytics, error reports, the deep zoom viewer |
@@ -234,7 +241,8 @@ A work shown larger than life says so in the first line of its label, with its t
 |---|---|
 | Hours | bounced light is traced beforehand for day, evening and night, and blended to the height of the real sun at the visitor's clock and place. The height is real, the direction is not |
 | Direct sun | one shadow map for each sun, drawn when the hour changes |
-| Rain | grey sky, streaks, wet stone and rings on the water, only where no roof is above; the stored light is a dry day's, dimmed |
+| Night | a large moon, 9 degrees wide where the real one is half a degree, stands where the night's shadows say (`src/stone/engine/moon.ts`) |
+| Rain, storm | chosen in the sky menu. Rain: grey sky, streaks, wet stone and rings on the water, only where no roof is above; the stored light is a dry day's, dimmed. The storm adds gusts, puddles, lightning and thunder; with reduced motion no bolt is drawn |
 | Lamp | `F` lights the way and brings out the carving; on an open work it can be moved |
 | Water | ripples, splashes and bubbles answer the visitor (`src/stone/engine/water.ts`) |
 | Photograph | the view is held still and path-traced, 48 passes, 96 on High; on Low the view is saved as it is |
@@ -261,14 +269,18 @@ What is downloaded, and when:
 
 | File | All works | When |
 |---|---:|---|
-| `<id>.far.glb`, light copy | 33 MB | on the loading screen |
-| `<id>.glb`, close copy | 312 MB | the first rooms on the loading screen, the others in the background, nearest room first; on Low, as one walks |
+| `<id>.far.glb`, light copy | 33 MB | with its room, once the room's stone and light are there |
+| `<id>.glb`, close copy | 312 MB | after these of all rooms, nearest room first; on Low, as one walks |
 | `<id>.full.glb`, every triangle of the scan | 1,054 MB | as one comes near on Medium and High, and when a work is opened |
 | `<id>.steps`, `<id>.full.steps`, coarser faces over the same corners | 86 MB | each with its close copy or whole scan |
 
-The order is kept by `engine/rooms.ts`: it is asked again before every file, so it turns with the visitor. Only the order differs; no file is made smaller. A jump to
-another room stays dark until all that is seen from there stands in it (`whole` in `engine.ts`, `cut()` in `ui/session.ts`), for 25 seconds at most. With the browser's data
-saver on, close copies arrive as one walks. A file that fails is asked for again when its work is met. `scripts/look/rooms.mjs` checks all this in a browser.
+The loading screen waits for what is seen from the Cleft, about 30, 42 or 60 MB on Low, Medium and High. On a line slower than about 25 Mbit/s the doors wait up to
+5 seconds more, so that the rooms beyond keep ahead. The flight in needs seven rooms; if they are not there after 10 seconds, the visit begins on foot in the Cleft.
+
+The order is kept by `engine/rooms.ts` and `engine/ahead.ts`: it is asked again before every file, so it turns with the visitor. Only the order differs; no file is made smaller. A jump to
+another room is dark for 0.45 seconds at most for the finer things and 1.7 for the whole room (`opens` in `engine.ts`, `cut()` in `ui/session.ts`). Whoever goes to a room that is not here yet stays
+where all is whole and goes on seeing it, while a bar names the room and how far it is; after 20 seconds of silence it says that the line is gone. With the browser's data
+saver on, or on a very slow line, only the near rooms are fetched, and close copies arrive as one walks. A file that fails is asked for again when its work is met. `scripts/look/rooms.mjs` checks all this in a browser.
 
 Every download goes through `engine/again.ts`: one that is lost (no connection, 5xx, 429, a body that breaks off, 15 seconds of silence) is asked for again
 after 0.4, 1.2 and 3 seconds; a 404 is not. What the opening needs and still cannot have shows the page's message with "Open it again"; a room's file is asked for
@@ -300,7 +312,7 @@ museum rests until it is closed. Each is downloaded only when someone comes to i
 - **The guided tour.** On foot through every room, in `src/stone/tour`. Its stops are ids of rooms, works and demonstrations; where one stands is worked out from the plan, and what is said is the room's description or the work's own label, so it follows the studio and the plan by itself. A work that is put away is passed over. The way is found as for a click on the floor. A test walks the whole tour.
 - **Seen from above, the family trail, sounds in words, curators' tools.** `src/stone/aloft`, `trail`, `sound/captions.ts`, `staff`; test: `tests/unit/stone-options.test.ts`, in a browser `scripts/look/more.mjs` on a branch `more/…`.
 - **Photo mode.** `P`. Eighteen framed views, *Live light*, and *Ray-trace* for one picture. A view is an id of a room, a work or a moment, an angle and a lens; test: `tests/unit/stone-frames.test.ts`.
-- **The film.** 67 stops in 6 minutes 22 seconds, from day to night; the first 58 seconds are the arrival. It can be paused, moved along and read aloud. Curators can replace it in the studio.
+- **The film.** 80 stops in 6 minutes 29 seconds, by day, evening and night; the first 58 seconds are the arrival. It can be paused, moved along and read aloud. Curators can replace it in the studio.
 - **Languages.** Everything a visitor reads, the demonstrations, games and the Bazaar too, is in English and in the languages of the Eighth Schedule; the museum offers only those that are complete. All but the English are machine drafts that a native reader must check, and the museum says so. In the credits, makers' names and the paragraph on the carving stay in English.
 
 ## The Bazaar
@@ -323,8 +335,9 @@ guest book, account, headset and help.
 
 ## Sound
 
-`src/stone/sound` plays the footsteps, water, wind, birds, wings and tools in `public/sound`, which were generated with ElevenLabs, and makes the
-rest in the browser.
+`src/stone/sound` plays the footsteps, water, wind, birds, wings and tools in `public/sound`, which `scripts/sound/make.mjs` made for this museum, and makes the
+rest in the browser. None of these was recorded at a real place. The storm is real: thirteen claps of thunder and three rains in `public/sound/storm`, all CC0 or in the public domain
+(`recordings.json`), fetched only when rain or storm is chosen. By night crickets sing wherever the sky is open; they fall silent in the rain and when one comes near (`crickets.ts`).
 How long a room rings is worked out from its size and stone in `rooms.ts`, not picked by ear. The film's captions can be read
 aloud by the device's own voice. Sound credits are on `/credits`. The loudness has been measured by a robot; nobody has judged the mix with headphones.
 
