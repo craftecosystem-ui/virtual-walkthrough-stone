@@ -85,13 +85,13 @@ export function Threshold({ leaving }: { leaving: boolean }) {
   )
 }
 /** The museum is being loaded again with another picture quality: no door, only a moment's wait. */
-export const Applying = () => { const { t } = useT(); return <div className="ui-boot st-applying" role="status"><p>{t('hud.applying')}</p></div> }
+export const Applying = ({ lost }: { lost?: boolean }) => { const { t } = useT(); return <div className="ui-boot st-applying" role="status"><p>{lost ? <>{t('trouble.lost')}<br />{t('room.coming')}</> : t('hud.applying')}</p></div> }
 /** When the rooms cannot be drawn, the works can still be read. */
-export function Trouble({ kind, retry }: { kind: 'nogl' | 'lost' | 'load'; retry: () => void }) {
+export function Trouble({ kind, least, retry }: { kind: 'nogl' | 'lost' | 'load'; /** there is no lighter picture to offer */ least?: boolean; retry: () => void }) {
   const { t, lang, site } = useT()
   return (
     <main className="st" lang={languageOf(lang).tag} dir={languageOf(lang).dir}><div className="ui-root"><Frame state=" is-ready" label="st-trouble">
-      <div className="ui-kicker">{site}</div><div role="alert"><h1 id="st-trouble" className="ui-entry__title st-trouble">{t(`trouble.${kind}`)}</h1><p className="st-trouble__text">{t(`trouble.${kind}.text`)}</p></div><div className="ui-entry__rule" />
+      <div className="ui-kicker">{site}</div><div role="alert"><h1 id="st-trouble" className="ui-entry__title st-trouble">{t(`trouble.${kind}`)}</h1>{!(kind === 'lost' && least) && <p className="st-trouble__text">{t(`trouble.${kind}.text`)}</p>}</div><div className="ui-entry__rule" />
       <div className="ui-entry__actions"><a className="ui-btn" href={lang === 'en' ? '/guide' : `/guide?lang=${lang}`}>{t('trouble.read')}</a><button type="button" className="ui-btn ui-btn--ghost" onClick={retry}>{t(kind === 'nogl' ? 'trouble.check' : 'trouble.again')}</button></div>
     </Frame></div></main>
   )

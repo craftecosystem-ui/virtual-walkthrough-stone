@@ -28,6 +28,11 @@ test('the table of what is seen from where was worked out for the stone that is 
   const b = fs.readFileSync(file); assert.equal((await sightOf(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer)).stone, stoneName(man), 'the stone has changed since: scripts/look/sees.mjs')
 })
 
+test('stone whose shapes were changed after the bake has another name, though it is carved from the same plan', () => {
+  const man = (file: string) => ({ stone: { court: '407b0b1dec9d' }, chunks: { court: { file } } })
+  assert.notEqual(stoneName(man('court-stone.8b1574d0.glb')), stoneName(man('court-stone.566379c4.glb')), 'ten holes closed, and the old table still fits'); assert.equal(stoneName(man('court-stone.8b1574d0.glb')), 'court 407b0b1dec9d 8b1574d0')
+})
+
 test('a table that is missing, late, broken or of other stone keeps nobody waiting: the museum opens on the first room and its neighbours', async () => {
   const man = { sight: true, stone: { a: '1' } }, table = async (stone: string) => { const h = Buffer.from(JSON.stringify({ stone, rooms: ['cleft', 'court'], cells: 1 })), b = Buffer.alloc(4 + h.length + 14); b.writeUInt32LE(h.length); h.copy(b, 4); b.writeUInt32LE(3, 4 + h.length + 6); return new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer() }
   const good = await table(stoneName(man)), none: [string, () => Promise<Response>][] = [['not there', async () => new Response('', { status: 404 })], ['no line', () => Promise.reject(new Error('offline'))], ['cut short', async () => new Response(good.slice(0, good.byteLength >> 1))], ['not a table', async () => new Response('<html>')], ['of other stone', async () => new Response(await table('b 2'))]]

@@ -248,7 +248,7 @@ export class Engine {
     const touch = bytes('/world/touch.bin', this.asking).then((b) => { this.helper?.open(b); return openCollider(b) }); touch.catch(() => {}) // waited for further down
     const [col, nrm, sky, ...bins] = await Promise.all([tick(this.stones('c', 'h')), tick(this.stones('n', 'h')), tick(this.skies()), ...now.map(([k, c]) => tick(parsed(this.loader, '/world/' + c.file, this.asking).then((g) => [k, stoneOf(g.scene)] as const)))])
     performance.mark('stone:building here'); if (this.dead) return
-    this.u.uPanel.value = this.array(new Uint8Array(4 * 4 * 4 * 4).map((_, i) => (i % 4 === 3 ? 255 : 128)), 4, 4, 4, 1); this.u.uRock.value = col; this.u.uRockN.value = nrm; this.u.uSkyT.value = sky
+    this.u.uPanel.value = this.smooth(); this.u.uRock.value = col; this.u.uRockN.value = nrm; this.u.uSkyT.value = sky
     for (const [k, b] of bins) { if (k === 'plinth') this.plinth = b; else this.addChunk(k as Chunk['zone'], b) }
     ;[this.fullSize, this.stepped] = await Promise.all(['full', 'steps'].map((f) => json<never>(`/pieces/${f}.json`, { ...this.asking, within: 8000 }).catch(() => ({}) as never)))
     { // without the packed kinds of picture a light map would lie there four times as large, so such a machine has the lighter ones
@@ -354,7 +354,7 @@ export class Engine {
   private lacking(zone: P.ZoneId) {
     let lack = false; const sees = this.needed(zone)
     for (const [id, l] of this.late) { const seen = sees.includes(id); if (!l.coming && performance.now() - l.failed > (l.tries < 3 ? 1500 : 20000) && (seen || this.rooms.here(l.files))) void this.raise(id); if (seen && l.tries < 1) lack = true }
-    this.soaked(); for (const l of this.lits.values()) { const seen = sees.includes(l.id as P.ZoneId); if (l.waiting && !l.coming && (seen || this.rooms.here(l.files))) void this.kindle(l.id); if (seen && !l.ready && l.tries < 1) lack = true; if (l.asleep && this.aimed?.sees.includes(l.id as P.ZoneId)) l.wake(this.gl); const near = !this.about || this.about.fine.has(l.id); if (l.ready && near && !l.refined && !l.refining && this.rooms.here(l.fine)) void this.refine(l.id); if (seen && l.asleep) l.wake(this.gl); if (seen && this.flight && !l.refined && l.fine.length && this.rooms.here(l.fine) && performance.now() - l.woke < 1500) lack = true /* behind closed eyes there is time for the finest points */ }
+    this.soaked(); for (const l of this.lits.values()) { const seen = sees.includes(l.id as P.ZoneId); if (l.waiting && !l.coming && (seen || this.rooms.here(l.files))) void this.kindle(l.id); if (seen && !l.ready && l.tries < 1) lack = true; if (l.asleep && this.aimed?.sees.includes(l.id as P.ZoneId)) l.wake(this.gl); const near = !this.about || this.about.fine.has(l.id); if (l.ready && !l.asleep && near && !l.refined && !l.refining && this.rooms.here(l.fine)) void this.refine(l.id); if (seen && l.asleep) l.wake(this.gl); if (seen && this.flight && !l.refined && l.fine.length && this.rooms.here(l.fine) && performance.now() - l.woke < 1500) lack = true /* behind closed eyes there is time for the finest points */ }
     return lack
   }
   /** Once every work has stood, one that is hung anew (the studio) comes as it comes. */
@@ -401,6 +401,14 @@ export class Engine {
   }
   /** The great panels' own carving: fetched once the first rooms stand, or at once if their gallery comes into sight before that. */
   private panelled = false
+  /** Panels with nothing carved on them. */
+  private smooth() { return this.array(new Uint8Array(4 * 4 * 4 * 4).map((_, i) => (i % 4 === 3 ? 255 : 128)), 4, 4, 4, 1) }
+  /** The carving of the panels lies on the graphics chip only while the gallery is within a run of the visitor. */
+  private bared() {
+    const a = this.about; if (!a || a.stone.has('frieze')) { if (a) void this.panelling(); return }
+    if (!this.carved || a.stay.has('frieze') || this.cubeJobs.length) return
+    const old = this.u.uPanel.value as THREE.Texture; this.u.uPanel.value = this.smooth(); old.dispose(); this.carved = this.panelled = false
+  }
   private carved = false
   private async panelling() {
     if (this.panelled) return; this.panelled = true; const s = { low: 1024, medium: 1536, high: 2048 }[this.tier], out = new Uint8Array(s * s * 4 * 4)
@@ -568,6 +576,11 @@ export class Engine {
       if (made?.some((c) => { const q = this.man.chunks[c.zone]; return [0, 2].every((a) => q.lo[a] < m.hi[a] + 6 && q.hi[a] > m.lo[a] - 6) })) l.rain.spoil(!this.rainy)
       if (l.rain.stale && l.ready && this.rainy && this.seen(get().zone).includes(l.id as P.ZoneId) && ![...this.lits.values()].some((q) => q.rain?.working) && !this.chunks.some((c) => c.zone === l.id && c.asleep)) { l.rain.stale = false; void l.rain.draw(this.gl, this.step, () => this.dead) } }
   }
+  /** Takes the colours off a target that is bound and of which only the depths are ever read; what is drawn into it later needs them no more either. */
+  private plain(rt: THREE.WebGLRenderTarget) {
+    const g = this.gl.getContext() as WebGL2RenderingContext, p = this.gl.properties.get(rt.texture) as { __webglTexture?: WebGLTexture }; if (!p.__webglTexture) return
+    g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, null, 0); g.deleteTexture(p.__webglTexture); p.__webglTexture = undefined
+  }
   /** With `more`, only those rooms are drawn, into what is there already: the nearest stone wins in whatever order it comes. */
   private sunMaps(more?: Chunk[]) {
     if (more) {
@@ -575,7 +588,7 @@ export class Engine {
       for (const { rt, cam, vp } of this.suns) { for (const d of deep) d.material.uniforms.uVP.value = vp; this.gl.setRenderTarget(rt); this.gl.render(sc, cam) }
       this.gl.setRenderTarget(null); this.gl.autoClear = auto; return
     }
-    // only the depths of these are ever read: the colours a target cannot do without are kept as small as they go
+    // only the depths of these are ever read: the colours a target cannot be made without are thrown away as soon as it is drawn (plain)
     const size = Math.min(TIERS[this.tier].sun, this.gl.capabilities.maxTextureSize), sc = new THREE.Scene(), box = [new V(-122, P.WELL.bed - 1, P.FALL.z - 12), new V(120, 58, 136)]
     for (const c of this.chunks) if (c.depth) sc.add(c.depth)
     for (const q of this.props) sc.add(q.depth)
@@ -589,14 +602,14 @@ export class Engine {
       const rt = new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, depthTexture: dt, generateMipmaps: false })
       for (const c of this.chunks) if (c.depth) (c.depth.material as THREE.RawShaderMaterial).uniforms.uVP.value = vp
       for (const q of this.props) (q.depth.material as THREE.RawShaderMaterial).uniforms.uVP.value = vp
-      this.gl.setRenderTarget(rt); this.gl.clear(); this.gl.render(sc, cam)
+      this.gl.setRenderTarget(rt); this.gl.clear(); this.gl.render(sc, cam); this.plain(rt)
       this.u[map].value = dt; this.u[mat].value = vp; this.suns.push({ rt, cam, vp })
     }
     { // and once from straight above: where rain ends
       const cam = new THREE.OrthographicCamera(box[0].x, box[1].x, -box[0].z, -box[1].z, 1, 120), n = Math.min(this.tier === 'low' ? 1024 : 2048, size), dt = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); cam.position.set(0, 90, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); dt.minFilter = dt.magFilter = THREE.NearestFilter
       const vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), rt = new THREE.WebGLRenderTarget(n, n, { format: THREE.RedFormat, depthTexture: dt, generateMipmaps: false }); for (const c of this.chunks) if (c.depth) (c.depth.material as THREE.RawShaderMaterial).uniforms.uVP.value = vp
       for (const q of this.props) q.depth.visible = false
-      this.gl.setRenderTarget(rt); this.gl.clear(); this.gl.render(sc, cam); this.u.uMapR.value = dt; this.u.uShR.value = vp; this.suns.push({ rt, cam, vp }); for (const q of this.props) q.depth.visible = true
+      this.gl.setRenderTarget(rt); this.gl.clear(); this.gl.render(sc, cam); this.plain(rt); this.u.uMapR.value = dt; this.u.uShR.value = vp; this.suns.push({ rt, cam, vp }); for (const q of this.props) q.depth.visible = true
     }
     this.gl.setRenderTarget(null)
   }
@@ -748,6 +761,8 @@ export class Engine {
   }
   storm: Storm | null = null
   private struck = false
+  /** For so many pictures at most the weather hurries, until all the rain is there: somebody comes back into rain that fell already. */
+  already = 0
   private held2 = 0
   cloth: Cloth | null = null
   private dust() {
@@ -955,15 +970,15 @@ export class Engine {
       if (!this.shot) this.tidy()
       if (this.stocked) this.rooms.follow(3, this.pull.signal) // whoever fetches only what is near begins again as they walk
     }
-    this.waker.step(this.gl)
+    this.waker.step(this.gl); if (!this.shot) for (const l of this.lits.values()) if (l.asleep && (!this.about || this.about.fine.has(l.id)) && l.rouse(this.gl)) break // one room after another
   }
   /** What the film shows in its next twelve seconds. */
   private filmed() { const p = new THREE.Vector3(), l = new THREE.Vector3(), s = new Set<P.ZoneId>(); for (let k = 0; k <= 12; k++) { this.film.at(this.film.t + k, p, l); const under = P.zoneUnder(p.x, p.z, p.y); const a = this.sight?.around(p.x, p.z, 4); for (const z of p.y > ALOFT ? OPEN : a ? EVERY.filter((q) => a.has(q)) : P.SEES[under]) s.add(z); s.add(under) } return s }
   private tidy() {
-    const a = this.about, p = this.camera.position
+    const a = this.about, p = this.camera.position; this.bared()
     for (const c of this.chunks) { const id = roomOf(c.zone); if (!(id in P.SEES)) continue; const all = () => c.mesh.children.flatMap((m) => (m.userData.all as THREE.BufferGeometry[] | undefined) ?? [(m as THREE.Mesh).geometry])
       if (!a || a.stone.has(id)) { if (c.asleep) { c.asleep = false; this.waker.add(c.mesh.children.filter(inUse).map((m) => (m as THREE.Mesh).geometry)) } } else if (!a.stay.has(id)) { c.asleep = true; const l = all(); this.waker.drop(l); for (const g of l) g.dispose() } }
-    for (const l of this.lits.values()) if (!a || a.fine.has(l.id)) l.wake(this.gl); else if (!a.stayFine.has(l.id)) l.rest()
+    for (const l of this.lits.values()) if (a && !a.fine.has(l.id) && !a.stayFine.has(l.id)) l.rest() // those that are wanted again come back a little in each picture (keep)
     const wide = TIERS[this.tier].near * 1.5, now = performance.now(); for (const q of this.placed.values()) if (q.near && q.state !== 3 && this.inspect?.piece !== q && now - q.used > 12000 && (!this.close(q) || Math.hypot(q.slot.x - p.x, q.slot.z - p.z) > wide)) { if (q.full) this.free(q.full); this.free(q.near); q.near = q.full = null; q.state = 1; if (q.far) q.far.visible = true }
     if (a) for (const q of this.placed.values()) if (q.far && q.state !== 3 && this.inspect?.piece !== q && (!a.stayWorks.has(q.slot.zone) || this.off(q) > SIGHT + 40)) { for (const o of [q.far, q.near, q.full]) if (o) this.free(o); q.far = q.near = q.full = null; q.state = 0; this.settleCopy(q) }
   }
@@ -1045,7 +1060,7 @@ export class Engine {
   private async download(onProgress: (k: number) => void) {
     this.listRooms(); const light = this.begin.flatMap((id) => this.lits.get(id)?.files ?? []).concat(this.lits.get('cleft')?.fine ?? [])
     await this.rooms.bring([...light, ...this.outset().map((q) => this.urlOf(q, 'far'))], onProgress, (u) => (light.includes(u) ? 10 : 1))
-    if (!this.frugal) setTimeout(() => { if (!this.dead) void this.panelling() }, 4000)
+    if (!this.frugal) setTimeout(() => { if (!this.dead && !this.panelled) for (const k of [4, 5, 6, 7]) void fetch(`/world/carve${k}.webp`).then((q) => q.arrayBuffer()).catch(() => {}) }, 4000) // on this device before anybody walks there
   }
   private stocked = false
   /** What a room's file weighs on the line, in millions of bytes; a far work, which the list does not name, as the middling one does. */
@@ -1072,7 +1087,7 @@ export class Engine {
     const e = this.visitor.pos, zone = P.zoneIn(e.x, e.y, e.z), sees = this.waitsFor(zone), near = Math.min(TIERS[this.tier].near, 14)
     if (this.lacking(zone)) return false
     { const l = this.lits.get(zone); const now = performance.now(); if (now - this.askedAt > 300) this.shutAt = now; this.askedAt = now; if (l && !l.refined && l.fine.length) { void this.refine(zone); if (this.rooms.here(l.fine) || now - this.shutAt < 1000) return false /* on a slow line the finest points of the light follow */ } }
-    if (!this.carved && zone === 'frieze') { void this.panelling(); return false }
+    if (!this.carved && this.needed(zone).includes('frieze')) { void this.panelling(); return false }
     for (const q of this.placed.values()) {
       const d = Math.hypot(q.slot.x - e.x, q.slot.z - e.z); if (performance.now() - q.lost < LOST || !due(q.slot.zone, d, sees, this.about?.works)) continue
       if (!q.far || (!q.near && q.slot.zone === zone && d < near && this.tall(q, d) > TALL.near && this.close(q))) return false
@@ -1457,7 +1472,8 @@ export class Engine {
   /** Seconds a work has been in the hand. */
   private inHand = 0
 
-  start() { this.clock.connect(document); const loop = () => { if (this.dead) return; this.raf = requestAnimationFrame(loop); this.frame() }; loop() }
+  /** Once: a second loop beside the first would draw every picture twice. A link into a room starts it behind the opening page, and the page itself again afterwards. */
+  start() { if (this.raf || this.dead) return; this.clock.connect(document); const loop = () => { if (this.dead) return; this.raf = requestAnimationFrame(loop); this.frame() }; loop() }
   private shot = false
   /** How long the last photograph's steps took, for the performance script. */
   laps: Record<string, number> = {}
@@ -1522,12 +1538,13 @@ export class Engine {
   }
 
   frame(step?: number) {
-    if (this.shot) return
+    const settle = (dt: number) => { for (const l of this.lits.values()) l.settle(this.gl, dt) }; if (this.shot) return settle(Infinity) // a photograph is taken in the finest light
     if (this.held && step === undefined) { this.clock.update(); return }
     this.clock.update(); const real = this.clock.getDelta(), t0 = performance.now(), s = get()
     // on a very slow line somebody may come to a room before its stone: until it stands the picture is dark and time waits
     const at = this.flight || s.zone, lack = this.stocked && step === undefined && [this.lacking(at), this.bare(at)].includes(true), dt = step ?? (lack ? 0 : Math.min(0.05, real))
     if (lack) { this.post.shut = 0; this.dark ||= t0; if (t0 - this.dark > 600 && !s.bringing) set({ bringing: true }) } else { if (this.dark) { this.dark = 0; if (s.bringing) set({ bringing: false }) } this.post.shut = step === undefined ? Math.min(1, this.post.shut + Math.min(0.25, real) * 3) : 1 }
+    settle(step === undefined && this.post.fade > 0 && !lack ? dt : Infinity)
     this.gl.info.reset(); this.u.uTime.value = (this.u.uTime.value as number) + (s.still ? dt * 0.25 : dt)
     if (this.mix < 1) { this.mix = Math.min(1, this.mix + dt / 3.2); this.applyHour(this.to, this.mix); if (this.mix === 1) this.redoCubes(s.zone) }
     else if (this.stale && t0 - this.stale > 600) this.redoCubes(s.zone, !this.hourly)
@@ -1551,7 +1568,8 @@ export class Engine {
     if (this.rising.size) this.rise()
     this.cubeStep()
     this.wet.update(dt); this.torch(dt, s.torch && !this.inspect && !this.film.playing && !this.flight)
-    { if (this.drenched.update(dt, s.rain, this.u.uRain.value as number, step === 0 || this.post.fade <= 0 || this.post.shut <= 0)) this.stale = performance.now(); const turn = this.rain?.update(s.still ? dt * 0.5 : dt, s.rain, s.storm, c.position, this.seen(zone).some((z) => !INDOOR.includes(z)), !!(this.u.uWater.value as THREE.Vector4).x, this.drenched.ready); if (turn) { this.applyHour(this.to, this.mix); if (turn > 1) this.stale = performance.now() } }
+    this.already = s.rain && (this.u.uRain.value as number) < 1 ? Math.max(0, this.already - 1) : 0
+    { if (this.drenched.update(dt, s.rain, this.u.uRain.value as number, step === 0 || this.post.fade <= 0 || this.post.shut <= 0 || this.already > 0)) this.stale = performance.now(); const turn = this.rain?.update(this.already ? 60 : s.still ? dt * 0.5 : dt, s.rain, s.storm, c.position, this.seen(zone).some((z) => !INDOOR.includes(z)), !!(this.u.uWater.value as THREE.Vector4).x, this.drenched.ready); if (turn) { this.applyHour(this.to, this.mix); if (turn > 1) this.stale = performance.now() } }
     if (this.storm && this.rain) this.flash(dt, s.still)
     { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.u.uRain.value as number, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court'), free && sees.includes('stepwell'), s.still); this.cloth?.update(dt, sees.includes('bazaar'), this.visitor.pos, s.still); this.signs?.show(EVERY); this.marks?.update(dt, c.position, this.expo, s.phase === 'walk' && !this.flight, !this.inspect && !this.film.playing) }
     if (this.seen(zone).includes('frieze')) void this.panelling()

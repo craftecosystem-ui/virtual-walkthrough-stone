@@ -15,6 +15,8 @@ export const daylight = () => state
 const height = () => sunHeight(state.live ? new Date() : atHour(new Date(), state.hours), state.place.lat, state.place.lon)
 /** Light the museum as the state says; `slow` turns to it over three seconds. */
 export function shine(slow = true) { if (!engine) return; if (state.fixed) return engine.setHour(state.fixed); const h = height(); engine.shine(lightAt(h), hourAt(h), slow) }
+/** The light one had, to be kept by the next openDaylight('keep'), also in a page loaded anew. */
+export function bringBack(was: Pick<Daylight, 'live' | 'fixed' | 'hours'>) { put({ live: was.live, fixed: was.fixed, hours: was.live ? hoursOf(new Date()) : was.hours }) }
 export function openDaylight(e: Engine, fixed: Hour | null | 'keep') {
   engine = e; let place = placeOf()
   try { const p = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Place | null; if (p && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180) place = { lat: p.lat, lon: p.lon, name: '', exact: true } } catch { /* storage blocked */ }

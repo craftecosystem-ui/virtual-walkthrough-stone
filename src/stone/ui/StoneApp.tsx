@@ -23,7 +23,8 @@ import { Hint, Hop, Hud, MarkFinds, NewSeal, Prompt, RoomSeals, Stick, usePage }
 import { Inspect, nextPiece } from './Inspect'
 import { MapCard, planShown } from './Map'
 import { getPrefs, gradeOf, setPrefs, usePrefs } from './prefs'
-import { openDaylight } from './daylight'
+import { bringBack, daylight, openDaylight } from './daylight'
+import * as Regain from './regain'
 import { loadStoneContent } from '../content/load'
 import { brought } from './brought'
 import { applyFilm, connectStudio } from '../content/preview'
@@ -66,14 +67,18 @@ const handle = (e: Engine): Handle => ({
 const hasGL = () => { try { const g = document.createElement('canvas').getContext('webgl2'); g?.getExtension('WEBGL_lose_context')?.loseContext(); return !!g } catch { return false } }
 const report = (e: unknown, stage: string) => void import('../../museum/utils/errorReporter').then((m) => m.reportError(e, { extra: { stage } })).catch(() => {})
 if (typeof window !== 'undefined') void import('../../museum/utils/errorReporter').then((m) => m.installErrorReporting()).catch(() => {})
-/** Where to stand again when the picture quality changes and the museum is loaded afresh. */
-let back: { x: number; y: number; z: number; yaw: number; pitch: number } | null = null
+/** Where to stand again when the picture quality changes, or the graphics were lost, and the museum is loaded afresh. */
+let back: Regain.Place | null = null
+/** The graphics were lost and the museum does not stand again yet: another loss now is not answered by itself, however long the way back takes. */
+let returning = false
+/** Null while nobody is inside yet: then there is no place to go back to. */
+const standing = (): Regain.Place | null => { const v = current()?.visitor, p = get().phase; if (!v || p === 'ready' || p === 'loading') return null; const { live, fixed, hours } = daylight(), { rain, torch, storm } = get() as ReturnType<typeof get> & { storm?: boolean }; return { x: v.pos.x, y: v.pos.y, z: v.pos.z, yaw: (v.yaw * 180) / Math.PI, pitch: (v.pitch * 180) / Math.PI, light: { live, fixed, hours }, rain, ...(storm ? { storm } : {}), torch } }
 
 export default function StoneApp({ exhibition }: { exhibition?: string }) {
   const host = useRef<HTMLDivElement>(null), phase = useStone((s) => s.phase), prefs = usePrefs(), page = usePage(), { t, lang, site } = useT()
   const [q] = useState(() => new URLSearchParams(location.search)), forced = q.get('quality') as Tier | null
-  const [tier, setTier] = useState<Tier>(() => (forced && ['low', 'medium', 'high'].includes(forced) ? forced : gradeOf(prefs.quality))), /* a setting the visitor picked is drawn as picked; only the museum's own choice may give way to a slow machine */ pinned = !!forced || prefs.quality !== 'auto', [again, setAgain] = useState(false), was = useRef(pinned), hold = useRef(pinned)
-  const [trouble, setTrouble] = useState<'none' | 'nogl' | 'lost' | 'load'>(() => (hasGL() ? 'none' : 'nogl')), [round, setRound] = useState(0), [sound, setSound] = useState<Sound | null>(null), [touch] = useState(() => matchMedia('(pointer: coarse)').matches)
+  const [tier, setTier] = useState<Tier>(() => (forced && ['low', 'medium', 'high'].includes(forced) ? forced : gradeOf(prefs.quality))), /* a setting the visitor picked is drawn as picked; only the museum's own choice may give way to a slow machine */ pinned = !!forced || prefs.quality !== 'auto', [after] = useState(() => { const k = Regain.anew(); if (k) returning = true; if (k?.place) { back = k.place; if (k.place.light) bringBack(k.place.light); const sky = { rain: !!k.place.rain, torch: !!k.place.torch, ...(k.place.storm ? { storm: true } : {}) }; set(sky) } return k }), [again, setAgain] = useState<false | 'quality' | 'lost'>(after?.place ? 'lost' : false), was = useRef(pinned), hold = useRef(pinned)
+  const [trouble, setTrouble] = useState<'none' | 'nogl' | 'lost' | 'load'>(() => (hasGL() ? 'none' : after ? 'lost' : 'nogl')), [round, setRound] = useState(0), [sound, setSound] = useState<Sound | null>(null), [touch] = useState(() => matchMedia('(pointer: coarse)').matches)
   const shots = q.has('shots'), hush = q.has('preview') // the curator's studio frames this page beside the form: it stays silent
 
   useEffect(() => {
@@ -81,7 +86,14 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     const box = host.current!; let dead = false, engine: Engine | null = null, off = () => {}, uncount = () => {}, noise: Sound | null = null
     const canvas = document.createElement('canvas'); canvas.tabIndex = 0; canvas.setAttribute('role', 'application'); canvas.setAttribute('aria-label', tr().t('canvas.label'))
     box.append(canvas)
-    const lost = (ev: Event) => { ev.preventDefault(); if (dead) return; report(new Error('WebGL context lost'), 'context'); setTrouble('lost') }
+    const lost = (ev: Event) => {
+      ev.preventDefault(); if (dead || canvas.dataset.lost) return; canvas.dataset.lost = '1'; report(new Error('WebGL context lost'), 'context')
+      const now = Date.now(), alone = !returning && Regain.byItself(Regain.read(), now), place = standing() ?? back /* lost again on the way back */; back = place; returning = true; if (place) setAgain('lost')
+      setPage({ sheet: null, station: null, shoot: false, closer: false }); engine?.hold(true)
+      const kept = Regain.keep({ at: now, place, anew: false }); if (!alone) return setTrouble('lost')
+      // the old engine never draws again: its stone was let go of when the card had it, and what the browser gives back is empty
+      void Regain.givenBack(canvas).then((ok) => { if (dead) return; if (ok) setRound((n) => n + 1); else if (kept && navigator.onLine && Regain.keep({ at: now, place, anew: true })) location.reload(); else setTrouble('lost') })
+    }
     canvas.addEventListener('webglcontextlost', lost)
     set({ phase: 'loading', bringing: false, progress: 0, tier, still: getPrefs().still, error: '', open: null, near: null })
     void (async () => {
@@ -103,8 +115,9 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         studio.send({ stone: 'ready' })
         if (!hush && !shots) void import('../visits').then((v) => { if (!dead) uncount = v.countVisit(e) }).catch((x) => report(x, 'visits'))
         if (!hush) void openSound(e).then((s) => { if (dead) s.dispose(); else { noise = s; onCue(s.cue); setSound(s) } }).catch((x) => report(x, 'sound'))
-        if (back) { const b = back; back = null; set({ phase: 'walk' }); e.teleport(b.x, b.z, b.yaw, b.pitch, b.y); e.start(); setAgain(false) }
+        if (back) { const b = back; back = null; set({ phase: 'walk' }); e.teleport(b.x, b.z, b.yaw, b.pitch, b.y); if (b.rain) e.already = 300; e.start(); setAgain(false) }
         else { backdrop(); e.start(); if (q.has('autostart') && q.has('guided')) startGuide(+(q.get('guided') || 1) - 1); else if (q.has('autostart')) { enter({ arrival: !q.has('noarrival') && !shots && !q.has('tour') }); if (q.has('tour')) playFilm() } }
+        if (returning) { returning = false; Regain.stands(Date.now()) }
       } catch (x) { if (!dead) { console.error(x); report(x, 'load'); setTrouble('load') } }
     })()
     return () => { dead = true; canvas.removeEventListener('webglcontextlost', lost); uncount(); off(); onCue(null); noise?.dispose(); setSound(null); if (engine) { engine.dispose(); engine.gl.forceContextLoss() } canvas.remove(); delete window.__museum }
@@ -132,7 +145,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     const want = gradeOf(prefs.quality); if (want === tier && was.current === pinned) return
     // one grade held at full resolution differs from the same grade that gives way to a slow machine, so both ways the museum is loaded again
     was.current = hold.current = pinned
-    const v = current()?.visitor, p = get().phase; if (v && p !== 'ready' && p !== 'loading') { back = { x: v.pos.x, y: v.pos.y, z: v.pos.z, yaw: (v.yaw * 180) / Math.PI, pitch: (v.pitch * 180) / Math.PI }; setAgain(true) }
+    const at = standing(); if (at) { back = at; setAgain('quality') }
     setPage({ sheet: null }); setTier(want); if (want === tier) setRound((n) => n + 1)
   }, [prefs.quality, forced, tier, pinned])
   // choices that belong to the whole document: clay's stylesheet reads them there
@@ -191,7 +204,11 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
   }, [])
   useEffect(() => { document.addEventListener('keydown', keys); return () => document.removeEventListener('keydown', keys) }, [keys])
 
-  if (trouble !== 'none') return <Trouble kind={trouble} retry={() => { if (trouble === 'load' || trouble === 'lost') { if (trouble === 'lost' && tier !== 'low') { setPrefs({ quality: 'low' }); setTier('low'); toast(t('trouble.lighter')) } setTrouble('none'); setRound(round + 1) } else location.reload() }} />
+  if (trouble !== 'none') return <Trouble kind={trouble} least={tier === 'low'} retry={() => {
+    if (trouble === 'lost') { const less = Regain.lighter(tier); if (less) { if (!forced) { was.current = hold.current = true; setPrefs({ quality: less }) } setTier(less); toast(t('trouble.lighter')) } }
+    if (trouble === 'nogl') return location.reload()
+    if (trouble === 'lost' && !hasGL()) { Regain.keep({ at: Date.now(), place: back, anew: true }); return location.reload() } // no graphics in this page any more: a page loaded anew may get them
+    setTrouble('none'); setRound(round + 1) }} />
   const inside = phase === 'walk' || phase === 'inspect'
   return (
     <main className="st" lang={languageOf(lang).tag} dir={languageOf(lang).dir} data-phase={phase} data-shoot={page.shoot || undefined}>
@@ -210,7 +227,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
           {phase === 'film' && <Film />}
           <Bringing />
           {page.shoot && <PhotoMode />}
-          {again ? <Applying /> : (door || outside) && <Threshold leaving={!outside} />}
+          {again ? <Applying lost={again === 'lost'} /> : (door || outside) && <Threshold leaving={!outside} />}
         </div>
         {!hush && inside && <><RoomSeals />{!page.aloft && <MarkFinds />}</>}
         {inside && !hush && <TrailWatch />}{inside && !page.shoot && prefs.heard && <Heard />}

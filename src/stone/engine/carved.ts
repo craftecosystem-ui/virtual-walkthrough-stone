@@ -8,7 +8,7 @@ import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Tier } from './state'
 import type { Charted, Stone } from './charted'
-import { layered, type Pace } from './pace'
+import { layered, share, strips, type Pace } from './pace'
 
 type U = Record<string, THREE.IUniform>
 interface Repeat {
@@ -30,6 +30,12 @@ const AGAIN = 20000
 
 /** The unpacker keeps what it is given, so it gets a copy. */
 const unpack = async (ktx: KTX2Loader, take: (url: string) => Promise<ArrayBuffer>, f: string) => { const d = (await take(f)).slice(0); return new Promise<THREE.CompressedArrayTexture>((yes, no) => ktx.parse(d, (t) => yes(t as THREE.CompressedArrayTexture), no)) }
+
+/** The finest copy of a picture that may be read, a share between two of them included: 1 is the first coarser one, the picture as it was before its finest points came. */
+function least(gl: THREE.WebGLRenderer, t: THREE.Texture, level: number) {
+  const on = (gl.properties.get(t) as { __webglTexture?: WebGLTexture }).__webglTexture; if (!on) return
+  const g = gl.getContext() as WebGL2RenderingContext; gl.state.bindTexture(g.TEXTURE_2D_ARRAY, on); g.texParameterf(g.TEXTURE_2D_ARRAY, g.TEXTURE_MIN_LOD, level)
+}
 
 export class Carved {
   readonly group = new THREE.Group()
@@ -104,7 +110,7 @@ export class Carved {
         for (const [f, k] of this.fine.map((f, i) => [f, i ? 'uCut' : 'uLit'] as const)) {
           const at = this.own[k] as THREE.IUniform<THREE.CompressedArrayTexture>; if (at.value.userData.fine) continue
           const top = await unpack(ktx, take, f), was = at.value; if (was.userData.fine) { top.dispose(); continue }
-          top.mipmaps = [...top.mipmaps!, ...was.mipmaps!] as typeof top.mipmaps; top.userData.fine = true; this.dress(top, k === 'uCut'); await layered(gl, top, step); if (at.value !== was) { top.dispose(); continue } /* another room that shares it was quicker */ at.value = top; was.dispose(); top.mipmaps![0] = { ...top.mipmaps![0], data: null as never } // the chip has them; give the memory back
+          top.mipmaps = [...top.mipmaps!, ...was.mipmaps!] as typeof top.mipmaps; top.userData.fine = true; this.dress(top, k === 'uCut'); await layered(gl, top, step); if (at.value !== was) { top.dispose(); continue } /* another room that shares it was quicker */ least(gl, top, 1); this.rising.push([top, 0]); at.value = top; was.dispose(); top.mipmaps![0] = { ...top.mipmaps![0], data: null as never } // the chip has them; give the memory back
         }
         this.refined = true
       } finally { ktx.dispose() }
@@ -112,13 +118,25 @@ export class Carved {
     return (this.refining ??= go().catch((e) => { console.warn(`[stone] ${this.id} keeps its coarser light for now`, e); setTimeout(() => (this.refining = null), AGAIN) }))
   }
 
+  /** Finest points that lie on the chip but do not show in full yet: how far each has come. */
+  private rising: [THREE.Texture, number][] = []
+  /** Lets the finest points come up out of the coarser over a second, so that nobody sees the light of the room they stand in change. `dt`: seconds since the last picture; endless: at once. */
+  settle(gl: THREE.WebGLRenderer, dt: number) {
+    if (this.rising.length) this.rising = this.rising.filter((c) => { c[1] = Math.min(1, c[1] + dt); const k = c[1]; least(gl, c[0], k < 1 ? 1 - k * k * (3 - 2 * k) : -1000); return k < 1 })
+  }
+
   /** Takes the room's light off the graphics chip. The coarser copies stay in memory; the finest points come again out of the browser's own store. */
   rest() {
     if (!this.ready || !this.base || (this.refining && !this.refined)) return
-    this.asleep = true; const at = this.own.uLit as THREE.IUniform<THREE.Texture>, fine = at.value; if (fine !== this.base) { at.value = this.base; fine.dispose() } this.base.dispose(); this.refined = false; this.refining = null
+    this.back = null; this.asleep = true; const at = this.own.uLit as THREE.IUniform<THREE.Texture>, fine = at.value; if (fine !== this.base) { at.value = this.base; fine.dispose() } this.base.dispose(); this.refined = false; this.refining = null
   }
-  /** And puts it back, before anybody can see it. */
-  wake(gl: THREE.WebGLRenderer) { if (!this.asleep) return; this.asleep = false; this.woke = performance.now(); gl.initTexture(this.base!) }
+  /** Its light on the way back to the chip. */
+  private back: Iterator<number, void> | null = null
+  /** Puts it back ahead of the visitor, a little in each picture. True while there is more of it to come. */
+  rouse(gl: THREE.WebGLRenderer) { if (!this.asleep) return false; if (share((this.back ??= strips(gl, this.base!)))) this.up(); return this.asleep }
+  private up() { this.back = null; this.asleep = false; this.woke = performance.now() }
+  /** All of it now: somebody looks into this room already. */
+  wake(gl: THREE.WebGLRenderer) { if (!this.asleep) return; const it = (this.back ??= strips(gl, this.base!)); while (!it.next().done); this.up() }
 
   /** Chooses for this eye which pillars are drawn and how fine, nearest first. A mirror gives the lens it had before the water cut it. `may`: whether a pillar can be seen from here at all, in the order of the list. */
   show(on: boolean, cam: THREE.Camera, lens = cam.projectionMatrix, may?: (pillar: number) => boolean) {

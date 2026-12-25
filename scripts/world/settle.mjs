@@ -17,19 +17,21 @@ import { aproned } from './aprons.mjs'
 import { seamed, SEAMS } from './seams.mjs'
 import { BANDS, closed } from './bands.mjs'
 import { LIPS, sunk } from './lips.mjs'
+import { browed } from './brows.mjs'
+import { exchanged } from './browlight.mjs'
 import { sided } from './sides.mjs'
 import { DOMES, rounded } from './round.mjs'
 
 await MeshoptDecoder.ready; await MeshoptEncoder.ready
 const dir = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, '../../public/world')), MAN = path.join(dir, 'manifest.json'), man = JSON.parse(fs.readFileSync(MAN, 'utf8')), sum = [0, 0, 0, 0], sha = (b) => createHash('sha1').update(b).digest('hex').slice(0, 8)
-/** Aprons behind open edges (aprons.mjs) and edges divided where a neighbour's corner lies on them (seams.mjs): once for every room, `joined` in the list says that it is done. */
+/** Aprons behind open edges (aprons.mjs) and edges divided where a neighbour's corner lies on them (seams.mjs): each once for every room: `joined` and `aproned` in the list say that it is done. The aprons' edges are those of the divided stone. */
 const APRONS = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'aprons.json'), 'utf8'))
-const joined = (k, c, file) => { if (c.joined || !c.cells || !c.patches) return file; let now = file; const list = APRONS[k] ?? []
-  for (const [what, r] of [['aprons', () => (list.length ? aproned(now, c, list) : null)], ...SEAMS.filter((q) => q.chunk === k).map((q) => [q.what, () => seamed(now, c, q)])]) { const q = r(); if (!q?.born.length) continue
+const joined = (k, c, file) => { if (!c.cells || !c.patches) return file; let now = file; const list = APRONS[k] ?? []
+  for (const [what, r] of [...SEAMS.filter((q) => q.chunk === k && !c.joined).map((q) => [q.what, () => seamed(now, c, q)]), ['aprons', () => (list.length && !c.aproned ? aproned(now, c, list) : null)]]) { const q = r(); if (!q?.born.length) continue
     if (c.corners) { const f = path.join(dir, c.corners), T = 12, all = new Uint8Array(q.verts * T); MeshoptDecoder.decodeVertexBuffer(all.subarray(0, c.verts * T), c.verts, T, fs.readFileSync(f)); q.born.forEach(([a, b, share], i) => { for (let n = 0; n < T; n++) all[(c.verts + i) * T + n] = n ? Math.round(all[a * T + n] + (all[b * T + n] - all[a * T + n]) * share) : all[a * T] })
       const body = Buffer.from(MeshoptEncoder.encodeVertexBuffer(all, q.verts, T)), name = `${k}-corners.${sha(body)}.bin`; for (const o of Object.values(man.rooms)) for (const e of o.files) if (e.file === c.corners) Object.assign(e, { file: name, bytes: body.length }); fs.unlinkSync(f); fs.writeFileSync(path.join(dir, name), body); c.corners = name }
     now = q.file; Object.assign(c, { verts: q.verts, indices: q.indices, cells: q.cells, patches: q.patches }); console.log(what === 'aprons' ? `${k}: ${q.laid} aprons laid behind open edges${q.lost ? `, LEFT OUT ${q.lost}: this stone has no such edges, look for them anew` : ''}` : `${k}, ${what}: ${q.split} faces divided at a neighbour's corner, ${q.more.join(' and ')} more than before; ${q.left} corners only needles could reach`) }
-  c.joined = 1; return now }
+  c.joined = 1; if (list.length) c.aproned = 1; return now }
 /** The kiosks' domes on the curve their rings mean (round.mjs). Where the light of the corners lies in a file of its own already, the new ones get theirs there. */
 const curved = (k, c, file) => { const domes = DOMES.filter((d) => d.chunk === k), r = domes.length ? rounded(file, c, domes) : null; if (!r?.split) return file
   if (c.corners) { const f = path.join(dir, c.corners), T = 12, all = new Uint8Array(r.verts * T); MeshoptDecoder.decodeVertexBuffer(all.subarray(0, c.verts * T), c.verts, T, fs.readFileSync(f)); r.born.forEach(([a, b], i) => { for (let q = 0; q < T; q++) all[(c.verts + i) * T + q] = q ? Math.round((all[a * T + q] + all[b * T + q]) / 2) : all[a * T] })
@@ -49,12 +51,19 @@ for (const [k, c] of Object.entries(man.chunks)) { const room = man.rooms[k === 
   now = clean(k, c, now); const still = now
   for (const q of TUCKS.filter((q) => q.chunk === k)) { const r = tucked(now, c, q); now = r.file; if (r.left) console.log(`LEFT OUT, ${q.what}: ${r.left} corners instead of at most ${q.most}`); if (r.up) console.log(`${k}: ${r.up} corners of the walls moved a hair into ${q.what}`) }
   for (const q of MEETS.filter((q) => q.chunk === k)) { const r = met(now, c, q); now = r.file; if (r.left) console.log(`LEFT OUT, ${q.what}: ${r.left} corners instead of at most ${q.most}`); if (r.met) console.log(`${k}: ${r.met} corners of ${q.what} put on the lining's`) }
-  for (const q of HEMS.filter((q) => q.chunk === k)) { const r = hemmed(now, c, q); now = r.file; if (r.left) console.log(`LEFT OUT, ${q.what}: ${r.left} corners instead of at most ${q.most.join(' and ')}`); if (r.down || r.up) console.log(`${k}: ${r.down} corners lowered and ${r.up} lifted a hair in ${q.what}`) }
+  for (const q of HEMS.filter((q) => q.chunk === k && !c.aproned)) { const r = hemmed(now, c, q); now = r.file; if (r.left) console.log(`LEFT OUT, ${q.what}: ${r.left} corners instead of at most ${q.most.join(' and ')}`); if (r.down || r.up) console.log(`${k}: ${r.down} corners lowered and ${r.up} lifted a hair in ${q.what}`) }
   if (now !== still) now = clean(k, c, now) // a moved corner can turn a sliver of a coarser list over
   for (const q of LIPS.filter((q) => q.chunk === k)) { const r = sunk(now, c, q); now = r.file; if (r.left) console.log(`LEFT OUT, ${q.what}: ${r.left} corners instead of at most ${q.most}`); if (r.moved) console.log(`${k}: ${q.what}, the innermost row of ${r.seen} frames set through the relief behind it, ${r.moved} corners`) }
   for (const q of BANDS.filter((q) => q.chunk === k)) { const r = closed(now, c, q); now = r.file; if (r.left) console.log(`LEFT OUT, ${q.what}: ${r.left} corners instead of at most ${q.most}`); if (r.moved) console.log(`${k}: ${q.what} closed on themselves, ${r.moved} corners' places on the sheet (${r.told.join('; ')})`) }
   { const was = now; now = joined(k, c, now); if (now !== was) now = clean(k, c, now) } // the smallest of the new faces can lie the other way round once their corners stand on the file's steps
+  if (k === 'court') { const r = browed(now, c); if (r.left.length) throw new Error(`the open point over the doors at ${r.left.join(', ')} degrees is not closed in every list`)
+    if (r.laid) { now = r.file; Object.assign(c, { indices: r.indices, cells: r.cells, patches: r.patches }); console.log(`${k}: ${r.laid} faces close the ceiling over the arches of the narrower doors, in all lists together`)
+      // the pools' lists of what they mirror name patches by number, and the numbers stay; whoever mirrors anything of the court mirrors these as well
+      for (const p of Object.values(man.pools ?? {})) if (p[k]) { const b = Buffer.from(p[k], 'base64'); for (const q of r.grown) b[q >> 3] |= 1 << (q & 7); p[k] = b.toString('base64') }
+      const LIT = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'browlight.json'), 'utf8')); for (const which of ['light', 'lightSmall']) { const old = room[which], list = LIT[old]; if (!list) throw new Error(`no light is worked out for these faces in ${old}: npx tsx scripts/world/browfill.mjs`)
+        const b = exchanged(fs.readFileSync(path.join(dir, old)), list), name = old.replace(/[0-9a-f]{8}(?=[.]ktx2$)/, sha(b)); for (const o of Object.values(man.rooms)) for (const e of o.files) if (e.file === old) Object.assign(e, { file: name, bytes: b.length }); fs.unlinkSync(path.join(dir, old)); fs.writeFileSync(path.join(dir, name), b); room[which] = name; console.log(`${k}: ${name}, the ceiling's light runs on under them, ${list.map((q) => q.at.length).join(' and ')} blocks`) } } }
   const r = parted(now), stem = c.file.split('.')[0], old = [c.file, c.corners], files = [[(c.file = `${stem}.${sha(r?.walls ?? now)}.glb`), r?.walls ?? now]]; if (r) files.push([(c.corners = `${stem}-corners.${sha(r.corners)}.bin`), r.corners])
+  if (man.pooled?.[k] === old[0]) man.pooled[k] = c.file
   if (old[0] !== c.file) fs.unlinkSync(path.join(dir, old[0])); for (const [f, b] of files) fs.writeFileSync(path.join(dir, f), b)
   room.files = [...room.files.filter((f) => !old.includes(f.file)), ...files.map(([file, b]) => ({ file, bytes: b.length })), ...(!r && c.corners ? room.files.filter((f) => f.file === c.corners) : [])]; sum[0] += was; sum[1] += files[0][1].length; sum[2] += r?.corners.length ?? 0 }
 { const wrong = []; let faces = 0; for (const f of fs.readdirSync(dir)) if (f.endsWith('.glb') && !f.startsWith('prop-')) { const r = mixed(fs.readFileSync(path.join(dir, f))); faces += r.faces; if (r.bad) wrong.push(`${f} ${r.bad}`) }
