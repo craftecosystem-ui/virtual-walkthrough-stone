@@ -54,3 +54,19 @@ test('the first drop waits for the falling drops alone; what has no program yet 
   await d.prime(parts, undefined, async (what) => { told.push(`${what} ${d.ready} ${d.full} ${parts.map((p) => p.layers.mask).join('')}`); return true }, 2)
   assert.deepEqual(told, ['0 false false 0000', '0 false false 1000', '1 true false 1100', '1 true false 1110', '2 true true 1111', '2 true true 1111'])
 })
+
+test('a chip that is quick with new programs gets a wet one for each room in sight, the nearest first; a slow one keeps the two and says so once', async () => {
+  const cut = (n: number) => worded(STONE_FS.replace('#define MAPPED 0', '#define MAPPED 1'), { kinds: 1 << n, cuts: 1, rind: 0, places: 1 << n }), g = new THREE.BufferGeometry()
+  for (const ms of [0, 130]) {
+    const scene = new THREE.Scene(), m = [1, 2, 3].map((n) => new THREE.Mesh(g, new THREE.RawShaderMaterial({ vertexShader: 'v', fragmentShader: cut(n), uniforms: {} }))), dry = m.map((x) => x.material), seen = new Set<string>(), order: number[] = []; scene.add(...m); let until = 0, told = 0
+    const gl = { TIMEOUT_EXPIRED: 1, fenceSync: () => ({}), deleteSync() {}, flush() {}, clientWaitSync: () => (performance.now() < until ? 1 : 0) }
+    const d = new Drenched({ compileAsync: async () => {}, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => gl, render: (s: THREE.Scene) => { const f = ((s.children[0] as THREE.Mesh).material as THREE.RawShaderMaterial).fragmentShader, n = dry.findIndex((x) => x.fragmentShader === f); if (n >= 0 && !order.includes(n)) order.push(n); until = performance.now() + (seen.has(f) ? 0 : ms); if (seen.has(f + 1)) return; seen.add(seen.has(f) ? f + 1 : f) } } as never, scene, new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) }))
+    d.rank = (x) => (x === m[1] ? 0 : x === m[0] ? 1 : 2); d.tell = () => { told++ }; if (ms) seen.clear()
+    // a slow chip is slow on each of the two kinds of target
+    if (ms) { let n = 0; (d as unknown as { first: () => void }).first = () => { until = performance.now() + (n++ % 2 ? 0 : ms) } }
+    await d.prime(); assert.equal(d.quick, !ms); assert.equal(told, ms ? 1 : 0)
+    for (let i = 0; i < 60; i++) { d.update(0.6, true, 1); await new Promise((r) => setTimeout(r, 10)) }
+    assert.deepEqual(order, ms ? [] : [1, 0], 'the room one stands in, then what is in sight, and no other'); for (const k of [0, 1, 2]) { assert.ok('RAIN' in m[k].material.defines); assert.equal(m[k].material.fragmentShader === cut(k + 1), !ms && k < 2) }
+    d.update(1, false, 0); assert.deepEqual(m.map((x) => x.material), dry, 'and the dry ones come back')
+  }
+})

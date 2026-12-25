@@ -5,6 +5,8 @@
  * once by themselves, on a target of a few points, of the kind the picture and its reflections are drawn on: after the doors, one by one, or at once when rain is asked for. The
  * rain waits for its own small programs and never for these. The stones change over a few at a time, the room one stands in first, and only then does a room get wet, slowly
  * (uSoak, a value of its own for every room); as long as that is nought both programs draw the same.
+ * What serves every room carries much that a single room never asks for, and that costs time in every picture. A chip that is quick with a program it has never drawn with gets, while it rains, a
+ * wet program for each room, with only what the room's dry one has: the room one stands in first, then those in sight. A slow one keeps the two: there are more than twenty of the others.
  */
 import * as THREE from 'three'
 import { HEAD } from './shaders'
@@ -14,6 +16,8 @@ type Stone = THREE.Mesh<THREE.BufferGeometry, THREE.RawShaderMaterial>
 const AT_ONCE = 8
 /** Seconds in which a room gets as wet as the rain makes it. */
 const SOAK = 3
+/** Milliseconds a first drawing may take on a quick chip. */
+const QUICK = 100
 /** What differs between rooms and must: the rest of a program's words goes back to what serves every room. */
 const OWN = ['LITE', 'PHOTO', 'MAPPED', 'SHEETS'], WORDS = [...HEAD.matchAll(/^#define (\w+).*$/gm)].filter((m) => !OWN.includes(m[1]!))
 const told = new Map<string, string>()
@@ -74,6 +78,10 @@ export class Drenched {
     for (const [u, r] of this.rooms) if (now.has(u)) r.whole = now.get(u)!; else this.rooms.delete(u)
     const lack = left.filter((m) => !this.twin.has(m.material)), some = [...new Set(lack.map((m) => m.material))].slice(0, AT_ONCE); if (some.length) this.look = 0.05
     if (some.length && !this.busy) { this.busy = true; const go = lack.filter((m) => some.includes(m.material)); void (this.row = this.row.then(() => this.make(go)).catch((e) => { console.warn('[stone] no wet program', e); for (const m of some) this.failed.add(m) }).finally(() => { this.busy = false })) }
+    else if (asked && this.quick && !this.busy) {
+      const own = (m: Stone) => this.dry.get(m.material), next = stones.find(({ m, k }) => { const d = own(m); return k < 2 && d && !this.owned.has(d) && whole(d.fragmentShader) !== d.fragmentShader })
+      if (next) { this.busy = true; const w = this.same(own(next.m)!), go = stones.filter(({ m }) => { const d = own(m); return d && !this.owned.has(d) && this.same(d) === w }).map((q) => q.m); void (this.row = this.row.then(() => this.make(go, () => new Promise((r) => setTimeout(() => r(true), 100)), true)).catch((e) => { console.warn('[stone] a room keeps the wet program that serves all', e); for (const m of go) this.owned.add(own(m) ?? m.material) }).finally(() => { this.busy = false })) }
+    }
     return turning
   }
   /** Whether the stones `of` a place are as wet as the rain makes them. */
@@ -82,14 +90,30 @@ export class Drenched {
   private failed = new Set<THREE.Material>()
   private words(m: THREE.RawShaderMaterial) { return m.fragmentShader.includes('#ifdef RAIN') ? m.vertexShader + whole(m.fragmentShader) : m.vertexShader + m.fragmentShader }
   /** `rest`: asked between the drawings, so that no picture has two of them to wait for; when it says no, what is not yet drawn with stays undone. */
-  private async make(stones: Stone[], rest?: () => Promise<boolean>) {
+  private async make(stones: Stone[], rest?: () => Promise<boolean>, own = false) {
     const trial = new THREE.Group(), made: { m: THREE.Mesh; d: THREE.RawShaderMaterial; t: { wet: THREE.RawShaderMaterial; ready: boolean } }[] = [], here = new Set<THREE.Material>()
-    for (const m of stones) { const d = this.dry.get(m.material) ?? m.material; if (this.twin.has(d) || here.has(d)) continue; here.add(d)
-      const wet = new THREE.RawShaderMaterial({ vertexShader: d.vertexShader, fragmentShader: whole(d.fragmentShader), uniforms: d.uniforms, glslVersion: d.glslVersion, side: d.side, defines: { ...d.defines, RAIN: '' }, transparent: d.transparent, depthWrite: d.depthWrite, depthTest: d.depthTest, depthFunc: d.depthFunc, colorWrite: d.colorWrite, polygonOffset: d.polygonOffset, polygonOffsetFactor: d.polygonOffsetFactor, polygonOffsetUnits: d.polygonOffsetUnits })
+    for (const m of stones) { const d = this.dry.get(m.material) ?? m.material; if ((own ? this.owned : this.twin).has(d) || here.has(d)) continue; here.add(d)
+      const wet = new THREE.RawShaderMaterial({ vertexShader: d.vertexShader, fragmentShader: own ? d.fragmentShader : whole(d.fragmentShader), uniforms: d.uniforms, glslVersion: d.glslVersion, side: d.side, defines: { ...d.defines, RAIN: '' }, transparent: d.transparent, depthWrite: d.depthWrite, depthTest: d.depthTest, depthFunc: d.depthFunc, colorWrite: d.colorWrite, polygonOffset: d.polygonOffset, polygonOffsetFactor: d.polygonOffsetFactor, polygonOffsetUnits: d.polygonOffsetUnits })
       const x = (m as unknown as THREE.InstancedMesh).isInstancedMesh ? new THREE.InstancedMesh(m.geometry, wet, 1) : new THREE.Mesh(m.geometry, wet); m.updateWorldMatrix(true, false); x.matrixAutoUpdate = false; x.matrix.copy(m.matrixWorld); trial.add(x); made.push({ m: x, d, t: { wet, ready: false } }) }
     if (!made.length) return
     await this.gl.compileAsync(trial, this.camera)
-    for (const { m, d, t } of made) { const k = this.words(d); if (!this.known.has(k)) { for (const kind of [0, 1]) { if (kind && rest && !(await rest())) return; this.first(m, false, kind); await new Promise((r) => setTimeout(r)) } this.known.add(k) } this.dry.set(t.wet, d); this.kind.set(t.wet, true); t.ready = true; this.twin.set(d, t) }
+    for (const { m, d, t } of made) { const k = own ? this.same(d) : this.words(d)
+      if (!this.known.has(k)) { let least = Infinity; for (const kind of [0, 1]) { if (kind && rest && !(await rest())) return; const ms = await this.timed(m, kind); if (!(ms >= least)) least = ms } this.known.add(k); if (least >= QUICK) { this.slow = true; this.quick = false; this.tell() } else if (least < QUICK && !this.slow) this.quick = true } this.dry.set(t.wet, d); this.kind.set(t.wet, true); t.ready = true; const was = this.twin.get(d)?.wet; this.twin.set(d, t); if (own) { this.owned.add(d); if (was) for (const s of this.stones()) if (s.material === was) s.material = t.wet } }
+  }
+  /** Whether this chip is quick with a program it has never drawn with: known after the first of them. Slow once is slow for good, for the next visit too: what a browser has kept from the last one looks quick. */
+  quick = false
+  slow = false
+  /** Told when it has turned out slow. */
+  tell: () => void = () => {}
+  /** Dry programs that need no other wet one any more. */
+  private owned = new Set<THREE.Material>()
+  private same(d: THREE.RawShaderMaterial) { return `own ${d.vertexShader}${d.fragmentShader}` }
+  /** Milliseconds a first drawing takes the chip beyond what the same one takes again; nothing where that cannot be told. */
+  private async timed(m: THREE.Mesh, kind: number) { const one = await this.done(() => this.first(m, false, kind)); return one === undefined ? NaN : one - ((await this.done(() => this.first(m, false, kind))) ?? NaN) }
+  private async done(draw: () => void): Promise<number | undefined> {
+    const g = this.gl.getContext?.() as WebGL2RenderingContext | undefined, away = () => typeof document !== 'undefined' && document.hidden, from = performance.now(), hid = away(); draw()
+    const s = g?.fenceSync?.(g.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!g || !s) { await new Promise((r) => setTimeout(r)); return undefined }
+    g.flush(); while (g.clientWaitSync(s, 0, 0) === g.TIMEOUT_EXPIRED && performance.now() - from < 9000) await new Promise((r) => setTimeout(r, 4)); g.deleteSync(s); return hid || away() ? undefined : performance.now() - from
   }
   /** The first draw with a program, where nobody looks, from above the mountain, so that some of it is really seen: a chip may put off what colours no point. `only`: it is never in a reflection; `kind`: only on what the picture (0) or a reflection (1) is drawn on. */
   private first(m: THREE.Mesh, only = false, kind?: number) {
