@@ -15,6 +15,7 @@
   "entry.presentedBy": "प्रस्तुतकर्ता",
   "entry.logoIit": "भारतीय प्रौद्योगिकी संस्थान खडगपुर",
   "room.coming": "यो कक्ष पूरै ल्याइँदै छ",
+  "room.closed": "{room}: अहिले बन्द छ",
   "entry.works": "हरेक मूर्ति पूरै ल्याइँदै छ",
   "entry.light": "उज्यालो मिलाइँदै छ",
   "entry.step.rooms": "कृतिहरू",

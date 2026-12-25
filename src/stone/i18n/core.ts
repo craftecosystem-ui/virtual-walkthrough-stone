@@ -1,5 +1,7 @@
 /** Languages without React or the browser: used by the page, the printed guide and the tests. */
 import type { FilmStop } from '../content/types'
+import { settingIn } from '../sutradhar/lines'
+import type { Row } from '../sutradhar/reach'
 import { STATIONS, ZONES, type ZoneId } from '../world/plan'
 import { en, type Dict, type Key } from './en'
 import { LANGUAGES, languageOf, type AltLang, type Lang, type Language } from './languages'
@@ -18,6 +20,9 @@ export interface Words {
   works: Record<string, string>
   /** The words of more/, by their keys: games, demonstrations, bazaar, pages, what is painted on the walls. */
   more?: Record<string, string>
+  /** Set by the curators: the figures, and whether the texts are a draft. */
+  digits?: string
+  draft?: boolean
 }
 /** The words of a work's label. */
 export interface Label { title: string; text: string; place: string; date: string; material: string }
@@ -58,12 +63,12 @@ export const ENGLISH: Words = {
 
 export type Vars = Record<string, string | number>
 /** A number in the figures the language is read in. They are asked for by name: browsers know the figures of every script, but not every language. */
-export const numberIn = (l: Lang, n: number, o?: Intl.NumberFormatOptions) => n.toLocaleString(`en-IN-u-nu-${languageOf(l).digits}`, o)
+export const numberIn = (l: Lang, n: number, o?: Intl.NumberFormatOptions, digits = languageOf(l).digits) => n.toLocaleString(`en-IN-u-nu-${digits}`, o)
 const ZERO: Record<string, number> = { beng: 0x9e6, deva: 0x966, mtei: 0xabf0, olck: 0x1c50 }
 /** The same for figures inside a text, such as 7:05. */
-export const figuresIn = (l: Lang, s: string) => { const z = ZERO[languageOf(l).digits]; return z ? s.replace(/\d/g, (d) => String.fromCodePoint(z + +d)) : s }
+export const figuresIn = (l: Lang, s: string, digits = languageOf(l).digits) => { const z = ZERO[digits]; return z ? s.replace(/\d/g, (d) => String.fromCodePoint(z + +d)) : s }
 /** Fills in `{n}`. Numbers are written the way the language writes them. */
-export const fill = (s: string, vars: Vars | undefined, lang: Lang) => (vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? (typeof vars[k] === 'number' ? numberIn(lang, vars[k], { useGrouping: false }) : String(vars[k])) : m)) : s)
+export const fill = (s: string, vars: Vars | undefined, lang: Lang, digits?: string) => (vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? (typeof vars[k] === 'number' ? numberIn(lang, vars[k], { useGrouping: false }, digits) : String(vars[k])) : m)) : s)
 /** The words of one part of more/: `lang` is the language they are in, which is English as long as there are no others. */
 export type Part<D> = ((k: keyof D & string, vars?: Vars) => string) & { lang: Lang }
 export interface Tongue {
@@ -89,24 +94,49 @@ export interface Tongue {
   /** A length: millimetres, centimetres or metres. */
   length: (n: number, unit: 'mm' | 'cm' | 'm', o?: Intl.NumberFormatOptions) => string
   day: (d: Date, long?: boolean) => string
+  /** Whether the museum says that no fluent reader has gone through the texts. */
+  draft: boolean
+  /** The figures, where a formatter of the browser asks for them. */
+  digits: string
 }
 const UNIT = { mm: 'millimeter', cm: 'centimeter', m: 'meter' } as const
 export const tongue = (lang: Lang, w: Words): Tongue => {
-  const line = (s: string) => w.works[s] ?? s, own = (k: keyof typeof house) => (lang === 'en' ? house[k] : w.more?.[k]), parts = new Map<object, unknown>(), num = (n: number, o?: Intl.NumberFormatOptions) => numberIn(lang, n, o)
+  const digits = w.digits ?? languageOf(lang).digits, line = (s: string) => w.works[s] ?? s, own = (k: keyof typeof house) => w.more?.[k] ?? (lang === 'en' ? house[k] : undefined), parts = new Map<object, unknown>(), num = (n: number, o?: Intl.NumberFormatOptions) => numberIn(lang, n, o, digits)
   return {
-    lang, dir: languageOf(lang).dir, site: own('site.name') ?? house['site.name'], t: (k, vars) => fill(w.text[k] ?? en[k] ?? k, vars, lang), room: (id) => w.rooms[id] ?? ENGLISH.rooms[id],
+    lang, dir: languageOf(lang).dir, site: own('site.name') ?? house['site.name'], t: (k, vars) => fill(w.text[k] ?? en[k] ?? k, vars, lang, digits), room: (id) => w.rooms[id] ?? ENGLISH.rooms[id],
     part: <D extends Record<string, string>>(english: D) => {
       let p = parts.get(english) as Part<D> | undefined
-      if (!p) { const more = w.more; p = Object.assign((k: keyof D & string, vars?: Vars) => (more?.[k] ? fill(more[k], vars, lang) : fill(english[k] ?? k, vars, 'en')), { lang: more && Object.keys(english).some((k) => more[k]) ? lang : 'en' as Lang }); parts.set(english, p) }
+      if (!p) { const more = w.more; p = Object.assign((k: keyof D & string, vars?: Vars) => (more?.[k] ? fill(more[k], vars, lang, digits) : fill(english[k] ?? k, vars, 'en')), { lang: more && Object.keys(english).some((k) => more[k]) ? lang : 'en' as Lang }); parts.set(english, p) }
       return p
     },
     station: (id) => w.stations[id] ?? ENGLISH.stations[id] ?? { name: id, line: '' }, say: (s) => w.film[s] ?? s, reads: (s) => (w.works[s] ? lang : 'en'), line,
     work: (p) => ({ ...p, title: line(p.title), text: line(p.text), place: line(p.place), date: line(p.date), material: line(p.material) }),
-    num, figures: (s) => figuresIn(lang, s),
+    draft: w.draft ?? languageOf(lang).draft, digits,
+    num, figures: (s) => figuresIn(lang, s, digits),
     // where the words are not there yet, the browser's own are better than English ones
     length: (n, unit, o) => { const s = own(`unit.${unit}`); return s ? s.replace('{n}', num(n, { maximumFractionDigits: 2, ...o })) : n.toLocaleString(bcp47(lang), { style: 'unit', unit: UNIT[unit], maximumFractionDigits: 2, ...o }) },
-    day: (d, long = true) => { const s = own(long ? 'date.long' : 'date.short'), month = own(`month.${d.getMonth() + 1}` as keyof typeof house); return s && month ? fill(s, { day: d.getDate(), month, year: d.getFullYear() }, lang) : d.toLocaleDateString(bcp47(lang), { day: 'numeric', month: 'long', ...(long ? { year: 'numeric' } : {}) }) },
+    day: (d, long = true) => { const s = own(long ? 'date.long' : 'date.short'), month = own(`month.${d.getMonth() + 1}` as keyof typeof house); return s && month ? fill(s, { day: d.getDate(), month, year: d.getFullYear() }, lang, digits) : d.toLocaleDateString(bcp47(lang), { day: 'numeric', month: 'long', ...(long ? { year: 'numeric' } : {}) }) },
   }
+}
+/** The words with those of the curators laid over them (Sutradhar): buttons, menus, hints, the rooms and the figures; the very same when they set none. */
+export function relaid(w: Words, rows: readonly Row[], lang: Lang, exhibition?: string): Words {
+  const mine = rows.filter((r) => /^(words|rooms|languages)\./.test(r.key)); if (!mine.length) return w
+  const out: Words = { ...w }, text: Record<string, string> = {}, more: Record<string, string> = {}
+  for (const key of new Set(mine.flatMap((r) => (r.key.startsWith('words.') ? [r.key.slice(6)] : [])))) { const v = settingIn(rows, 'words', key, { lang, exhibition }); if (v) (key in en ? text : more)[key] = v }
+  if (Object.keys(text).length) out.text = { ...w.text, ...text }
+  if (Object.keys(more).length) out.more = { ...w.more, ...more }
+  if (mine.some((r) => /^rooms\.(name|line|about)$/.test(r.key))) out.rooms = Object.fromEntries(ZONES.map(({ id }) => {
+    const at = { room: id, lang, exhibition }, was = w.rooms[id] ?? ENGLISH.rooms[id]
+    return [id, { name: settingIn(rows, 'rooms', 'name', at) || was.name, line: settingIn(rows, 'rooms', 'line', at) || was.line, about: settingIn(rows, 'rooms', 'about', at) || was.about }]
+  })) as Words['rooms']
+  if (settingIn(rows, 'languages', 'digits', { lang, exhibition }) === 'latn') out.digits = 'latn'
+  const state = settingIn(rows, 'languages', 'state', { lang, exhibition }); if (state !== 'made') out.draft = state === 'draft'
+  return out
+}
+/** Those the curators offer, in their order; English is always one of them. */
+export function langsOffered(rows: readonly Row[], exhibition?: string) {
+  const only = settingIn(rows, 'languages', 'list', { exhibition }); if (!only.length) return LANGS
+  const some = only.flatMap((id) => LANGS.filter((l) => l.id === id)); return some.some((l) => l.id === 'en') ? some : [LANGS[0], ...some]
 }
 /** A room's name inside a sentence. */
 export const roomIn = (w: Tongue, id: ZoneId) => (w.lang === 'en' ? w.room(id).name.replace(/^The /, 'the ') : w.room(id).name)
@@ -122,5 +152,6 @@ async function read(id: AltLang): Promise<Words> {
 }
 /** Only the languages that are shown. */
 export const WORDS = Object.fromEntries(LANGS.flatMap((l) => (l.id === 'en' ? [] : [[l.id, () => read(l.id as AltLang)]]))) as Record<AltLang, () => Promise<Words>>
-export const load = async (l: Lang): Promise<Tongue> => tongue(l, l === 'en' ? ENGLISH : await WORDS[l]())
+export const wordsOf = async (l: Lang): Promise<Words> => (l === 'en' ? ENGLISH : WORDS[l]())
+export const load = async (l: Lang): Promise<Tongue> => tongue(l, await wordsOf(l))
 export type { Dict, Key }

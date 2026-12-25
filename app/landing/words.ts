@@ -266,6 +266,20 @@ const bn: PageWords = {
 }
 /** The three that were here first. The others, and whatever is newer for these, lie in home/<language>.json as scripts/words/take-in.mjs writes it. */
 export const WORDS = { en, hi, bn }
+/** Every English text by its path, such as `about.title` or `rooms.court`. */
+const flat = (o: object, at = ''): [string, string][] => Object.entries(o).flatMap(([k, v]) => (typeof v === 'string' ? [[at + k, v] as [string, string]] : flat(v as object, `${at}${k}.`)))
+export const SAID: readonly (readonly [string, string])[] = flat(en)
+/** The words with those of the curators laid over them, by the same paths; the very same when there are none. */
+export function relaid(w: PageWords, own: Readonly<Record<string, string>>): PageWords {
+  if (!Object.keys(own).length) return w
+  const out = structuredClone(w) as unknown as Record<string, unknown>
+  for (const [k] of SAID) {
+    if (!own[k]) continue
+    const way = k.split('.'), last = way.pop()!, at = way.reduce<Record<string, unknown> | undefined>((o, s) => o?.[s] as Record<string, unknown> | undefined, out)
+    if (at) at[last] = own[k]
+  }
+  return out as unknown as PageWords
+}
 export async function pageWords(lang: Lang): Promise<PageWords> {
   if (lang === 'en') return en
   const file = ((await import(`./home/${lang}.json`)) as { default: Partial<PageWords> }).default

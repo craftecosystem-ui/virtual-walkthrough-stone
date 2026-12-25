@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three'
 import { graded } from '../sutradhar/light'
-import { setting } from '../sutradhar/settings'
+import { setting } from '../sutradhar/lines'
 import type { Tier } from './state'
 
 const VS = `precision highp float;in vec3 position;out vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`

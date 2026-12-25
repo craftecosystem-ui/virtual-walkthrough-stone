@@ -5,7 +5,7 @@
 import { isOpening, isShown, normalizeFilm, normalizePiece } from './check'
 import { bundledContent } from './seed'
 import type { StoneContent, StonePiece } from './types'
-import { cleanRows } from '../sutradhar/settings'
+import { cleanRows } from '../sutradhar/lines'
 
 export interface LoadOptions {
   /** Exhibition id or slug; omitted = the default one. */

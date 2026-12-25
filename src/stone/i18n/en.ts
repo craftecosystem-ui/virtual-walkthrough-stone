@@ -16,6 +16,7 @@ export const en = {
   'entry.presentedBy': 'Presented by',
   'entry.logoIit': 'Indian Institute of Technology Kharagpur',
   'room.coming': 'Bringing in this room, whole',
+  'room.closed': '{room}: closed at the moment',
   'entry.works': 'Bringing in every sculpture, whole',
   'entry.light': 'Preparing the light',
   'entry.step.rooms': 'Works',

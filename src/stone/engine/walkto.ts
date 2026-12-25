@@ -3,8 +3,9 @@
  * the mark a click leaves: the ring stays where one is going and two ripples run out from it.
  */
 import * as THREE from 'three'
-import { setting } from '../sutradhar/settings'
-import { groundY, poolAt, POOLS, STATIONS } from '../world/plan'
+import { setting } from '../sutradhar/lines'
+import { pressOf, stationsShown } from '../sutradhar/shown'
+import { groundY, poolAt, POOLS } from '../world/plan'
 import { plainId } from '../world/twins'
 import type { Engine } from './engine'
 import { HEAD } from './shaders'
@@ -27,14 +28,14 @@ export function aimAt(e: Engine, ndc: THREE.Vector2): Aim | null {
   const c = e.visitor.body?.c; if (!c) return null
   ray.setFromCamera(ndc, e.camera); const { origin: o, direction: d } = ray.ray, wall = c.cast(o, d, DEEP, face), up = face.y > 0.6
   const q = e.pick(ndc, 40)
-  if (q) {
+  if (q && pressOf(plainId(q.piece.id)) !== 'none') {
     const dx = q.slot.x - o.x, dz = q.slot.z - o.z, l = Math.hypot(d.x, d.z) || 1, off = Math.abs(dx * d.z - dz * d.x) / l, along = (dx * d.x + dz * d.z) / l, far = off > q.radius * 1.5 + 0.3 || along < 0
     if (far ? true : Math.hypot(dx, dz) - q.radius * 1.3 < wall * l + 0.3) return { k: 'work', id: plainId(q.piece.id), far }
   }
   let best = Math.min(wall + 0.05, DEEP), hit: Aim | null = null
   // the stand under a work means the work, as its table did in the museum of clay
-  for (const s of e.placed.values()) { const y = groundY(s.slot.x, s.slot.z, s.slot.y); for (const f of e.floorOf(s)) { const t = cylinder(o, d, f.x, f.z, f.r / 1.15, y, s.slot.y); if (t < best) { best = t; hit = { k: 'work', id: plainId(s.piece.id), far: false } } } }
-  for (const s of STATIONS) { const t = cylinder(o, d, s.x, s.z, s.r, s.y, s.y + (s.kind === 'making' ? 1.7 : 1.25)); if (t < best && Math.abs(s.x - o.x) + Math.abs(s.z - o.z) < 60) { best = t; hit = { k: 'station', id: s.id } } }
+  for (const s of e.placed.values()) { if (pressOf(plainId(s.piece.id)) === 'none') continue; const y = groundY(s.slot.x, s.slot.z, s.slot.y); for (const f of e.floorOf(s)) { const t = cylinder(o, d, f.x, f.z, f.r / 1.15, y, s.slot.y); if (t < best) { best = t; hit = { k: 'work', id: plainId(s.piece.id), far: false } } } }
+  for (const s of stationsShown()) { const t = cylinder(o, d, s.x, s.z, s.r, s.y, s.y + (s.kind === 'making' ? 1.7 : 1.25)); if (t < best && Math.abs(s.x - o.x) + Math.abs(s.z - o.z) < 60) { best = t; hit = { k: 'station', id: s.id } } }
   if (hit) return hit
   if (d.y < 0) for (const w of POOLS) { const t = (w.y - o.y) / d.y; if (o.y > w.y && t < wall && t < DEEP) { const p = o.clone().addScaledVector(d, t); if (poolAt(p.x, p.z, p.y) === w) return { k: 'floor', p, n: new V(0, 1, 0), wet: true } } }
   if (wall === Infinity || !up) return null

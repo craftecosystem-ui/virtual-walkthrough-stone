@@ -8,7 +8,7 @@ import type { FilmStop } from '../content/types'
 import { arrival } from '../world/before'
 import { NEAR } from '../world/layout'
 import { groundY, walkable } from '../world/plan'
-import { setting } from '../sutradhar/settings'
+import { setting } from '../sutradhar/lines'
 import type { Engine } from './engine'
 import { get, set, type Hour } from './state'
 

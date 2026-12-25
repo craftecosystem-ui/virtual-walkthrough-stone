@@ -7,7 +7,7 @@ import * as THREE from 'three'
 import skies from '../world/skies.json'
 import { SUN_DAY } from '../world/plan'
 import { SKY_FS } from './shaders'
-import { setting } from '../sutradhar/settings'
+import { setting } from '../sutradhar/lines'
 import { phaseAt, shaded } from '../sutradhar/tweak'
 
 const f = (n: number) => { const s = String(+n.toFixed(6)); return /[.e]/.test(s) ? s : s + '.' }

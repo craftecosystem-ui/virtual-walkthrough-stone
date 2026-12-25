@@ -5,7 +5,7 @@
  */
 import type { Moment, Surface } from '../engine/events'
 import { CH, COURT_FALLS, FALL, HALL, LAMPS, MONO, POOLS, WATERS, WELL, parted, zoneUnder, ZONES, type Vec3, type ZoneId } from '../world/plan'
-import { setting, settingsTurn } from '../sutradhar/settings'
+import { setting, settingsTurn } from '../sutradhar/lines'
 import { BACK, CRICKETS, letIn, SHY, single, singing, STILL, swell } from './crickets'
 import { after, aside, blown, driven, falls, filled, flashOf, GUTTERS, HUSH, over, RAIN, STORM, through, type Flash } from './storm'
 import { AIR, hear, roomAt, rooms, trace, type Room, type RoomId } from './rooms'

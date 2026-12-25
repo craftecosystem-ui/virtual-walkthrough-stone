@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three'
 import { HEAD, LIGHT } from './shaders'
-import { setting } from '../sutradhar/settings'
+import { setting } from '../sutradhar/lines'
 
 type U = Record<string, THREE.IUniform>
 type Raw = (vs: string, fs: string, u: U, o?: THREE.ShaderMaterialParameters) => THREE.RawShaderMaterial

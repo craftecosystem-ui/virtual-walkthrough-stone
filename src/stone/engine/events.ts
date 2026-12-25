@@ -1,3 +1,4 @@
+import type { ZoneId } from '../world/plan'
 /** What the visitor's body does, told once to whoever listens: the soundscape, the splashes, the hints. */
 export type Surface = 'stone' | 'grit' | 'marble' | 'wet' | 'earth'
 /** How wet the visitor is: dry, wading, swimming at the surface, or with the eyes under it. */
@@ -19,6 +20,8 @@ export type Moment =
   | { k: 'flock'; x: number; y: number; z: number }
   /** Asked to go where no way leads on foot; `nearer`: one goes as near as one can, else one is there already. */
   | { k: 'noway'; nearer: boolean }
+  /** At the door of a room that is closed at present. */
+  | { k: 'shut'; zone: ZoneId }
   /** A way takes long to find. */
   | { k: 'looking' }
 const subs = new Set<(m: Moment) => void>()

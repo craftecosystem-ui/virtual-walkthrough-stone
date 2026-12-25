@@ -3,7 +3,7 @@
  * doorways, down the stairs and up the turning ones to another storey. Where the plan knows the floor it gives the height; anywhere else (the terraces of the
  * stepwell, the mountain's skin) the stone itself is felt. Pure state and maths, so tests walk the same ways as a visitor.
  */
-import { setting } from '../sutradhar/settings'
+import { setting } from '../sutradhar/lines'
 import { STEP, TALL, type Ask, type Body } from './body'
 import type { Collider, Post } from './collide'
 import type { Ground } from './layout'

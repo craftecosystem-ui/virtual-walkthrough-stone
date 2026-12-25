@@ -4,7 +4,7 @@
  */
 import { FILM_STOPS, linesOf, type Line } from '../content/film'
 import type { FilmStop } from '../content/types'
-import { setting } from '../sutradhar/settings'
+import { setting } from '../sutradhar/lines'
 import { voiceFor } from './voices'
 
 export const NARRATION: Line[] = linesOf(FILM_STOPS)

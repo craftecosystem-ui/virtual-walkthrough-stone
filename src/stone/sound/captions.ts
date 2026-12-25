@@ -2,7 +2,7 @@
  * What can be heard, in words, for whoever cannot hear it or has the sound off. Only sounds the soundscape makes are named, and only when they
  * would be heard: a room's own as one comes in, rain where there is sky, and what the body does. Steps go unnamed. No sound and no React in here.
  */
-import { setting } from '../sutradhar/settings'
+import { setting } from '../sutradhar/lines'
 import type { Moment } from '../engine/events'
 import type { Hour } from '../engine/state'
 import type { ZoneId } from '../world/plan'

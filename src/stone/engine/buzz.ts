@@ -1,6 +1,6 @@
 /** A small tremor in the hand, on devices that have one: for a seal pressed, a hard landing, the water's surface. Never while motion is reduced or the visitor has switched it off. */
 import { get } from './state'
-import { setting } from '../sutradhar/settings'
+import { setting } from '../sutradhar/lines'
 export const TREMOR = {
   /** as in the museum of clay, when its stamp comes down */ seal: 28,
   floor: 8, no: [14, 50, 14], work: 12, run: 6, mark: [18, 40, 18], splash: 22, climb: 12, land: 20,

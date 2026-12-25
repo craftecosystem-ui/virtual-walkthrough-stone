@@ -4,7 +4,7 @@
  */
 import type { Engine } from './engine'
 import { get } from './state'
-import { setting } from '../sutradhar/settings'
+import { setting } from '../sutradhar/lines'
 
 /** Rest zone of a worn stick, and the curve past it: exact near the middle, quick at the edge. */
 const soft = (v: number) => { const a = Math.abs(v); return a < 0.14 ? 0 : Math.sign(v) * ((a - 0.14) / 0.86) ** 1.6 }

@@ -2,7 +2,7 @@
  * The visitor's body: weight, legs, a jump, arms that can pull it up over a ledge, and water it can wade, swim and dive in.
  * Pure state and maths over the collider, the same in the browser and in the robot's test runs. Metres and seconds.
  */
-import { setting } from '../sutradhar/settings'
+import { setting } from '../sutradhar/lines'
 import * as THREE from 'three'
 import { COUNTRY, EYE, mountainY, poolAt, POOLS, RIM, type Pool } from './plan'
 import { type Collider, FLOOR, type Touch } from './collide'

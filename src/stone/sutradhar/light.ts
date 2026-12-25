@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import type { Hour, Tier } from '../engine/state'
 import { TWEAKED, tweak } from './tweak'
-import { setting, settingsTurn, touched } from './settings'
+import { setting, settingsTurn, touched } from './lines'
 
 type U = Record<string, THREE.IUniform>
 type RGB = [number, number, number]

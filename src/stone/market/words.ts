@@ -1,6 +1,5 @@
 /** The bazaar's words outside a component, and prices, sizes and wishes in the visitor's language. */
 import { fill, type Part, type Tongue } from '../i18n/core'
-import { languageOf } from '../i18n/languages'
 import { market } from '../i18n/more/market'
 import { minorDigits, type Price, type PublicListing, type Wish } from './types'
 
@@ -20,7 +19,7 @@ export function priceIn(w: Tongue, p?: Price, guide?: boolean): string {
   const g = w.part(market); if (!p) return g('market.price.none')
   if (guide) return g('market.price.about', { price: priceIn(w, p) })
   const d = minorDigits(p.currency), v = p.minor / 10 ** d
-  return new Intl.NumberFormat(`${p.currency === 'INR' ? 'en-IN' : 'en-GB'}-u-nu-${languageOf(w.lang).digits}`, { style: 'currency', currency: p.currency, minimumFractionDigits: Number.isInteger(v) ? 0 : d }).format(v)
+  return new Intl.NumberFormat(`${p.currency === 'INR' ? 'en-IN' : 'en-GB'}-u-nu-${w.digits}`, { style: 'currency', currency: p.currency, minimumFractionDigits: Number.isInteger(v) ? 0 : d }).format(v)
 }
 export const tallIn = (w: Tongue, cm: number) => (cm < 100 ? w.length(cm, 'cm') : w.length(cm / 100, 'm'))
 export function wishIn(w: Tongue, x: Wish): string {

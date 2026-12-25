@@ -16,7 +16,8 @@ import { openPad } from './pad'
 import { arrival, beforeStation, beforeWork, type Pose } from '../world/before'
 import { aimAt, FloorMarks, type Aim } from './walkto'
 import { get, set, subscribe } from './state'
-import { setting } from '../sutradhar/settings'
+import { setting } from '../sutradhar/lines'
+import { anyClosed, arriveAt, closed } from '../sutradhar/shown'
 
 const typing = () => { const a = document.activeElement; return !!a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) }
 const UP = 1.45, clampPitch = (p: number) => Math.max(-UP, Math.min(UP, p)), ease = (k: number) => k * k * (3 - 2 * k), around = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
@@ -233,11 +234,22 @@ export class Visitor {
   place(x: number, z: number, yaw: number, pitch: number, y: number) {
     this.yaw = (yaw * Math.PI) / 180; this.pitch = (pitch * Math.PI) / 180; this.halt(); this.lean2 = this.near = 1; this.dip = this.dipV = this.lean = this.down = 0; this.lid = 1; this.glide = null; this.eye = setting('walking', 'eyes')
     if (this.body) { this.body.place(x, y, z); this.pos.copy(this.body.p) } else this.pos.set(x, y, z)
+    this.inside = null
     this.update(0)
   }
-  goTo(z: ZoneId) { this.place(...arrival(z)) }
+  goTo(z: ZoneId) { this.place(...arriveAt(z, this.e.obstacles())) }
   /** Come back to one's own eyes from wherever the camera is. */
   from(c: THREE.Camera) { if (!get().still) this.glide = { p: c.position.clone(), q: c.quaternion.clone(), k: 0 } }
+
+  /** A room that is closed at present is not entered: one stays where one was, and is told why. */
+  private bar(b: Body, y0: number) {
+    const z = zoneAt(b.p.x, b.p.z, b.p.y); if (!this.inside || z === this.inside || !closed(z)) { this.inside = z; this.open.copy(b.p); return }
+    if (Math.abs(b.p.y - y0) < 0.6 && this.open.distanceTo(b.p) < 1) { b.p.copy(this.open); b.v.x = b.v.z = 0 } else b.recover()
+    this.halt(); const now = performance.now(); if (now - this.told > 4000) { this.told = now; tell({ k: 'shut', zone: z }) }
+  }
+  private inside: ZoneId | null = null
+  private open = new THREE.Vector3()
+  private told = 0
 
   /** Which way the keys, the thumb or a clicked floor ask to go. */
   private want(dt: number, act: boolean): Ask {
@@ -259,7 +271,7 @@ export class Visitor {
       const y0 = b.p.y, was = b.onFloor, lost = b.lost + b.freed, ask = this.want(dt, act)
       // under the great fall the water leans on one
       const sheet = Math.abs(b.p.x) < FALL.half - 0.4 && b.p.z < FALL.z + FALL.ledge + 2.6 && b.p.z > FALL.z + 1.2 && b.p.y < FALL.ledgeY; b.wind.set(0, 0, sheet ? 5 : 0)
-      if (!s.ghost) b.step(dt, ask)
+      if (!s.ghost) { b.step(dt, ask); if (anyClosed()) this.bar(b, y0) }
       if (b.wet !== 'swim' && b.wet !== 'under') this.afloat = false; else if (!this.afloat && !s.ghost && !setting('walking', 'swim')) { b.recover(); this.afloat = true /* the bank itself lies under water: then one swims after all */ }
       if (was && b.onFloor) this.eye -= b.p.y - y0 // the legs take up a step; the eyes follow
       if (b.fell) { this.down = 1.5; b.fell = 0 }
