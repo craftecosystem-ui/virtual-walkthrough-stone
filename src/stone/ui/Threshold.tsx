@@ -77,7 +77,7 @@ function Tip() {
 export function Threshold({ leaving }: { leaving: boolean }) {
   const ready = useStone((s) => s.phase !== 'loading'), n = useStone((s) => s.progress), { still, sound } = usePrefs(), go = useRef<HTMLButtonElement>(null), { t } = useT(), [heard, setHeard] = useState(''), waits = useStone((s) => !!s.coming)
   /** The button shows at once that it was pressed, and goes on showing it until one is inside. */
-  const way = (id: string, change: () => void) => ({ 'data-heard': heard === id || undefined, onClick: () => { setHeard(id); void through(change) } })
+  const way = (id: string, change: () => void) => ({ 'data-heard': heard === id || undefined, onClick: () => { setHeard(id); void through(change, id === 'enter') } })
   // the place was still on its way and they chose to stay out after all
   useEffect(() => (waits ? () => { setTimeout(() => { if (remains()) setHeard('') }, 600) } : undefined), [waits])
   const [flies, setFlies] = useState(false)

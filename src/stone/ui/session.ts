@@ -80,12 +80,18 @@ export function attach(e: Engine) {
 /** The view behind the entry screen. */
 export function backdrop() { if (engine) engine.entering = false; engine?.film.play(0, filmEnd()); set({ phase: 'ready' }) }
 let passing = false
+/** So many milliseconds somebody who has pressed "Enter" is kept at the opening page for the flight; then they begin on foot. */
+const PATIENT = 10000
 /** Whether they are at the opening page still and on the way nowhere; then the work behind it goes on. */
 export function remains() { const e = engine, out = !!e && !passing && !waiting && !pending && get().phase === 'ready'; if (out) e.entering = false; return out }
 /** From the opening page into the museum. What the card has been asked for behind it is done first: one stays where one is, with the button pressed, and never sees a room or a change that stands still. */
-export async function through(change: () => void) {
+export async function through(change: () => void, flies = false) {
   const e = engine; if (!e || passing) return; passing = true; e.entering = true
-  try { await e.answered() } finally { passing = false }
+  try {
+    // the flight is a few seconds away: the opening page stays for them, and the work behind it goes on
+    if (flies && !getPrefs().still && e.nearing && !e.aired) { e.entering = false; const t0 = performance.now(); while (e === engine && e.nearing && !e.aired && performance.now() - t0 < PATIENT) await new Promise((k) => setTimeout(k, 50)); e.entering = true }
+    await e.answered()
+  } finally { passing = false }
   if (e === engine) change()
 }
 

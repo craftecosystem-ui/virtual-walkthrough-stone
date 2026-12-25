@@ -341,7 +341,7 @@ export class Engine {
   private late = new Map<P.ZoneId, { names: Chunk['zone'][]; files: string[]; coming: Promise<void> | null; tries: number; failed: number }>()
   /** What has to stand for this picture: what shows in it, from the top only what lies open to the sky; behind closed eyes all that can be seen from here. */
   private needed(zone: P.ZoneId) {
-    const p = this.camera.position; if (!this.sight?.knows(p.x, p.y, p.z) && (zone === 'rim' || p.y > ALOFT)) { if (get().phase !== 'walk') return get().phase === 'film' || this.aired ? BACKDROP : [zone] /* nobody will fly: its rooms do not stand before those one walks to */; return this.inLens(OPEN, zone) }
+    const p = this.camera.position; if (!this.sight?.knows(p.x, p.y, p.z) && (zone === 'rim' || p.y > ALOFT)) { if (get().phase !== 'walk') return get().phase === 'film' || this.nearing ? BACKDROP : [zone] /* nobody will fly: its rooms do not stand before those one walks to */; return this.inLens(OPEN, zone) }
     const all = this.waitsFor(zone); if (this.eyes || this.post.fade <= 0) return all
     return this.inLens(all, zone)
   }
@@ -1153,8 +1153,10 @@ export class Engine {
   private wait = new Bar()
   /** What is still to come of the rooms that show from the Court, or of those that show from a room one stands in. */
   private owed(at?: P.ZoneId) { return (at ? this.needed(at) : shown(this.sight, COURT, ONWARD, P.SEES)).flatMap((z) => [stands(z), works(z)].flatMap((s) => this.rooms.owing(s))) }
-  /** Whether the arrival from the air can be shown, now or within some seconds: it looks down on seven rooms, and on a slow line they are a minute away when the doors open. */
-  get aired() { const left = BACKDROP.flatMap((z) => this.rooms.owing(stands(z))).reduce((n, u) => n + this.weighs(u), 0); return left <= 0 || left / (line.speed || 2) <= LONGEST }
+  /** Whether the arrival from the air can be shown at once: it looks down on seven rooms, and they all stand. */
+  get aired() { return this.nearing && BACKDROP.every((z) => !this.late.has(z) && (this.lits.get(z)?.ready ?? true)) }
+  /** Whether all that takes is here within some seconds: on a slow line it is a minute away when the doors open. */
+  get nearing() { const left = BACKDROP.flatMap((z) => this.rooms.owing(stands(z))).reduce((n, u) => n + this.weighs(u), 0); return left <= 0 || left / (line.speed || 2) <= LONGEST }
   /** On a slow line the doors wait a little until the rooms beyond the Court can keep ahead of whoever runs there at once. */
   private async abreast() {
     this.doors = performance.now() + held(this.owed().reduce((n, u) => n + this.weighs(u), 0), line.speed) * 1000
@@ -1775,6 +1777,6 @@ export class Engine {
   async settle(near = true) {
     for (let k = 0; k < 400; k++) { const e = this.camera.position, z = get().zone; const todo = [...this.placed.values()].filter((q) => this.seen(z).includes(q.slot.zone) && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < 60 && q.state !== 3 && (!q.far || (near && !q.near && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < this.grade.near))); if (!todo.length && !this.busy && !this.cubeJobs.length) break; await new Promise((r) => setTimeout(r, 30)) }
   }
-  teleport(x: number, z: number, yaw: number, pitch: number, y: number) { this.film.stop(); this.visitor.place(x, z, yaw, pitch, y) }
+  teleport(x: number, z: number, yaw: number, pitch: number, y: number) { this.stopped.kept = false /* set down there, not walked */; this.film.stop(); this.visitor.place(x, z, yaw, pitch, y) }
   dispose() { this.dead = true; this.packUp(); this.drenched?.dispose(); this.gone.abort(); this.pull.abort(); this.signs?.dispose(); this.panels?.dispose(); this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.helper?.stop(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
 }
