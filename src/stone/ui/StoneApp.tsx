@@ -69,13 +69,15 @@ const report = (e: unknown, stage: string) => void import('../../museum/utils/er
 if (typeof window !== 'undefined') void import('../../museum/utils/errorReporter').then((m) => m.installErrorReporting()).catch(() => {})
 /** Where to stand again when the picture quality changes, or the graphics were lost, and the museum is loaded afresh. */
 let back: Regain.Place | null = null
+/** The graphics were lost and the museum does not stand again yet: another loss now is not answered by itself, however long the way back takes. */
+let returning = false
 /** Null while nobody is inside yet: then there is no place to go back to. */
 const standing = (): Regain.Place | null => { const v = current()?.visitor, p = get().phase; if (!v || p === 'ready' || p === 'loading') return null; const { live, fixed, hours } = daylight(), { rain, torch, storm } = get() as ReturnType<typeof get> & { storm?: boolean }; return { x: v.pos.x, y: v.pos.y, z: v.pos.z, yaw: (v.yaw * 180) / Math.PI, pitch: (v.pitch * 180) / Math.PI, light: { live, fixed, hours }, rain, ...(storm ? { storm } : {}), torch } }
 
 export default function StoneApp({ exhibition }: { exhibition?: string }) {
   const host = useRef<HTMLDivElement>(null), phase = useStone((s) => s.phase), prefs = usePrefs(), page = usePage(), { t, lang, site } = useT()
   const [q] = useState(() => new URLSearchParams(location.search)), forced = q.get('quality') as Tier | null
-  const [tier, setTier] = useState<Tier>(() => (forced && ['low', 'medium', 'high'].includes(forced) ? forced : gradeOf(prefs.quality))), /* a setting the visitor picked is drawn as picked; only the museum's own choice may give way to a slow machine */ pinned = !!forced || prefs.quality !== 'auto', [after] = useState(() => { const k = Regain.anew(); if (k?.place) { back = k.place; if (k.place.light) bringBack(k.place.light); const sky = { rain: !!k.place.rain, torch: !!k.place.torch, ...(k.place.storm ? { storm: true } : {}) }; set(sky) } return k }), [again, setAgain] = useState<false | 'quality' | 'lost'>(after?.place ? 'lost' : false), was = useRef(pinned), hold = useRef(pinned)
+  const [tier, setTier] = useState<Tier>(() => (forced && ['low', 'medium', 'high'].includes(forced) ? forced : gradeOf(prefs.quality))), /* a setting the visitor picked is drawn as picked; only the museum's own choice may give way to a slow machine */ pinned = !!forced || prefs.quality !== 'auto', [after] = useState(() => { const k = Regain.anew(); if (k) returning = true; if (k?.place) { back = k.place; if (k.place.light) bringBack(k.place.light); const sky = { rain: !!k.place.rain, torch: !!k.place.torch, ...(k.place.storm ? { storm: true } : {}) }; set(sky) } return k }), [again, setAgain] = useState<false | 'quality' | 'lost'>(after?.place ? 'lost' : false), was = useRef(pinned), hold = useRef(pinned)
   const [trouble, setTrouble] = useState<'none' | 'nogl' | 'lost' | 'load'>(() => (hasGL() ? 'none' : after ? 'lost' : 'nogl')), [round, setRound] = useState(0), [sound, setSound] = useState<Sound | null>(null), [touch] = useState(() => matchMedia('(pointer: coarse)').matches)
   const shots = q.has('shots'), hush = q.has('preview') // the curator's studio frames this page beside the form: it stays silent
 
@@ -86,7 +88,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     box.append(canvas)
     const lost = (ev: Event) => {
       ev.preventDefault(); if (dead || canvas.dataset.lost) return; canvas.dataset.lost = '1'; report(new Error('WebGL context lost'), 'context')
-      const now = Date.now(), alone = Regain.byItself(Regain.read(), now), place = standing() ?? back /* lost again on the way back */; back = place; if (place) setAgain('lost')
+      const now = Date.now(), alone = !returning && Regain.byItself(Regain.read(), now), place = standing() ?? back /* lost again on the way back */; back = place; returning = true; if (place) setAgain('lost')
       setPage({ sheet: null, station: null, shoot: false, closer: false }); engine?.hold(true)
       const kept = Regain.keep({ at: now, place, anew: false }); if (!alone) return setTrouble('lost')
       // the old engine never draws again: its stone was let go of when the card had it, and what the browser gives back is empty
@@ -115,6 +117,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         if (!hush) void openSound(e).then((s) => { if (dead) s.dispose(); else { noise = s; onCue(s.cue); setSound(s) } }).catch((x) => report(x, 'sound'))
         if (back) { const b = back; back = null; set({ phase: 'walk' }); e.teleport(b.x, b.z, b.yaw, b.pitch, b.y); if (b.rain) e.already = 300; e.start(); setAgain(false) }
         else { backdrop(); e.start(); if (q.has('autostart') && q.has('guided')) startGuide(+(q.get('guided') || 1) - 1); else if (q.has('autostart')) { enter({ arrival: !q.has('noarrival') && !shots && !q.has('tour') }); if (q.has('tour')) playFilm() } }
+        if (returning) { returning = false; Regain.stands(Date.now()) }
       } catch (x) { if (!dead) { console.error(x); report(x, 'load'); setTrouble('load') } }
     })()
     return () => { dead = true; canvas.removeEventListener('webglcontextlost', lost); uncount(); off(); onCue(null); noise?.dispose(); setSound(null); if (engine) { engine.dispose(); engine.gl.forceContextLoss() } canvas.remove(); delete window.__museum }

@@ -1,7 +1,7 @@
 /** After a loss of the graphics the museum comes back by itself once, never in a loop, also where nothing can be stored. */
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
-import { anew, byItself, givenBack, keep, lighter, read, SOON } from '../../src/stone/ui/regain'
+import { anew, byItself, givenBack, keep, lighter, read, SOON, stands } from '../../src/stone/ui/regain'
 
 const box = (blocked: boolean) => { const m = new Map<string, string>(); return { getItem: (k: string) => { if (blocked) throw new Error('blocked'); return m.get(k) ?? null }, setItem: (k: string, v: string) => { if (blocked) throw new Error('blocked'); m.set(k, v) } } }
 const world = (blocked: boolean, name = '') => { Object.assign(globalThis, { window: { name }, sessionStorage: box(blocked), document: { hidden: false } }) }
@@ -12,6 +12,11 @@ test('by itself the first time, and again only after two quiet minutes', () => {
   assert.ok(byItself(null, 5)); const last = { at: 1000, place, anew: false }
   assert.ok(!byItself(last, 1000)); assert.ok(!byItself(last, 1000 + SOON)); assert.ok(byItself(last, 1001 + SOON)); assert.ok(byItself(last, 0))
   assert.deepEqual([lighter('high'), lighter('medium'), lighter('low')], ['medium', 'low', null])
+})
+test('the two minutes begin when the museum stands again, not at the loss', () => {
+  stands(5); assert.equal(read(), null, 'nothing was lost, so nothing is remembered')
+  assert.ok(keep({ at: 1000, place, anew: false })); const back = 1000 + 2 * SOON; stands(back)
+  assert.ok(!byItself(read(), back + SOON)); assert.ok(byItself(read(), back + SOON + 1)); assert.deepEqual(read()!.place, { ...place, light: place.light })
 })
 for (const blocked of [false, true]) test(`the place outlives the page${blocked ? ' where storage is blocked' : ''}, and is handed out once`, () => {
   world(blocked); assert.equal(read(), null); assert.equal(anew(), null)
