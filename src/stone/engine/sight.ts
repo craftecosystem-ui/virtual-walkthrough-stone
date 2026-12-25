@@ -80,7 +80,8 @@ export class Sight {
 }
 
 /** The stone by the names of its files, which change with what is in them: the table serves no other, for a new wall or a closed gap changes what is seen. */
-export const stoneName = ({ stone = {} }: { stone?: Record<string, string> }) => Object.entries(stone).map(([k, v]) => k + ' ' + v).sort().join(' ')
+export const stoneName = ({ stone = {}, chunks = {} }: { stone?: Record<string, string>; chunks?: Record<string, { file: string }> }) =>
+  [...new Set([...Object.keys(stone), ...Object.keys(chunks)])].sort().map((k) => [k, stone[k], chunks[k]?.file.match(/\.([0-9a-f]{8})\./)?.[1]].filter(Boolean).join(' ')).join(', ')
 
 /**
  * The table of this very stone, or nothing: none on file, one that is broken or was worked out for other stone. Whoever begins waits for it so many milliseconds and no longer; one that comes later

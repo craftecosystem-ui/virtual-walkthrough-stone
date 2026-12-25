@@ -124,7 +124,7 @@ npx tsx scripts/world/light.mjs hall court star --texel 7   # rooms again, light
 npx tsx scripts/world/scatter.mjs <folder of downloaded glTFs>
 npx tsx scripts/world/collide.mjs
 npx tsx scripts/world/settle.mjs         # cuts the gathered rooms' walls into patches, and puts the light of their corners aside; after light.mjs --gather
-npx tsx scripts/look/sees.mjs out/sees.json && npx tsx scripts/look/sees.mjs --table out public/world   # which rooms can be seen from each square metre of floor, looked up in the stone itself; on runners ("sees" in the branch's name), after settle.mjs and again whenever the stone has changed: land.mjs stops at a table made for other stone
+npx tsx scripts/look/sees.mjs out/sees.json && npx tsx scripts/look/sees.mjs --table out public/world   # which rooms can be seen from each square metre of floor, looked up in the stone itself; on runners ("sees" in the branch's name), after settle.mjs and again whenever the stone has changed: land.mjs and the tests stop at a table made for other stone, also one whose holes were closed after the bake (its name carries the hash of every part); bare.mjs lays the finished stone bare for it, and rays.mjs has to be run again as well
 npx tsx scripts/look/unseen.mjs out low   # on a runner: 1,200 views from places drawn by lot; no room may show that the table does not name
 npx tsx scripts/world/check.mjs
 npx tsx scripts/world/roam.mjs 280
