@@ -19,7 +19,7 @@ const hook = () => {
       const o = src.match(/(?:^|;|\n)\s*(?:layout\s*\([^)]*\)\s*)?out\s+(?:highp\s+|mediump\s+)?vec4\s+(\w+)\s*;/)
       if (o && outs.length === 1 && main.test(src)) { const stone = src.includes('uRockN') && src.includes('flat in int vM'), i = src.indexOf('void ') , body = stone ? counted(src) : src, j = body.match(main).index
         // told apart by the number the page sets: nought is the picture as ever
-        const pre = body.slice(0, j), first = pre.search(/^(?!#|precision|\s*$|\/\/)/m), head = 'uniform highp int uPick;' + (stone ? 'highp float nT[10]=float[10](0.,0.,0.,0.,0.,0.,0.,0.,0.,0.);' : '') + '\n'
+        const pre = body.slice(0, j), at = pre.search(/^(?!#|precision|\s*$|\/\/)/m), first = at < 0 ? j : at, head = 'uniform highp int uPick;' + (stone ? 'highp float nT[10]=float[10](0.,0.,0.,0.,0.,0.,0.,0.,0.,0.);' : '') + '\n'
         src = pre.slice(0, first) + head + pre.slice(first) + body.slice(j).replace(main, 'void main_()') + `\nvoid main(){main_();if(uPick>0)${o[1]}=${stone ? 'uPick==1?vec4(nT[0],nT[1],nT[2],nT[3]):uPick==2?vec4(nT[4],nT[5],nT[6],nT[7]):vec4(nT[8],nT[9],0.,1.)' : 'vec4(0.)'};}\n` } else if (src.includes('uRockN')) window.strange.push(src.slice(0, 200)) }
     return was.call(this, sh, src) }
 }
