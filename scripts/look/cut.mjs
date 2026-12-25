@@ -2,7 +2,7 @@
  * The traced photograph: whether it is the same, to the last point, handed to the graphics card in pieces and each kind of work in one; and where the time of a whole one goes.
  *   npx tsx scripts/look/cut.mjs <out folder> <medium|high> rooms       three rounds each: beside the pools, in the nave by lamplight, in the rain and in the workshop
  *   npx tsx scripts/look/cut.mjs <out folder> <medium|high> whole [n]   n photographs one after another in the Court beside the moat, each as long as a visitor's. Runs in the live museum's tree as well, to be set beside it.
- * A photograph that takes longer than MOST seconds (720) is stopped, and said to be unfinished. ROOMS=court-rain,hall-night looks at those only.
+ * A photograph that takes longer than MOST seconds (720) is stopped, and said to be unfinished. ROOMS=court-rain,hall-night looks at those only. SIZE=480x270 makes the window so small, for a computer that draws in software.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -11,7 +11,7 @@ import { open, stand } from './browser.mjs'
 const [out = 'cut', tier = 'medium', what = 'rooms', times = '1'] = process.argv.slice(2), MOST = Number(process.env.MOST ?? 720), rest = (ms) => new Promise((k) => setTimeout(k, ms)); fs.mkdirSync(out, { recursive: true })
 const eye = (id) => { const z = P.ZONES.find((q) => q.id === id); return [z.arrive[0], (z.floor ?? 0) + P.EYE, z.arrive[1]] }, pool = (id) => { const p = P.POOLS.find((q) => q.id === id); return [p.x, p.y, p.z + 0.01] }, on = (at, d) => [at[0] + Math.sin(d) * 10, at[1] - 1, at[2] - Math.cos(d) * 10]
 let bad = 0, page, close
-const begin = async () => { ({ page, close } = await open(tier, { helpers: true })); await page.evaluate(() => { window.keep = {}
+const begin = async () => { ({ page, close } = await open(tier, { helpers: true })); if (process.env.SIZE) { const [width, height] = process.env.SIZE.split('x').map(Number); await page.setViewport({ width, height }) } await page.evaluate(() => { window.keep = {}
   // the page only starts it: a call that waited for a whole photograph would itself run out of time
   window.shoot = (asOne, name, samples) => { const { e } = S, t = performance.now(), stop = new AbortController(), job = (window.job = { over: false, at: [], gaps: [], stop: () => stop.abort() }); let was = t, step = ''
     const beat = setInterval(() => { const n = performance.now(); if (n - was > 150) job.gaps.push([Math.round(n - was), step || e.piece?.what || 'before the first piece']); was = n; step = e.piece?.what ?? '' }, 10)
