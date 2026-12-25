@@ -6,13 +6,14 @@ import { useStone } from '../engine/state'
 import { Keys } from './Frame'
 import { coarse, usePage } from './Hud'
 import { IconCamera, IconClose } from './icons'
-import { canPhotograph, closePhoto, downloadPhoto, photograph, setPage, stopPhoto } from './session'
+import { canPhotograph, closePhoto, current, downloadPhoto, photograph, setPage, stopPhoto } from './session'
 import { capture, frame, frameName, framesHere, still, unframe } from './framed'
 
 /** Photo mode: the controls step aside, and what is left is a shutter that comes back when the pointer moves. */
 export function PhotoMode() {
   const { t } = useT(), walking = useStone((s) => s.phase === 'walk'), [touch] = useState(coarse), [hint, setHint] = useState(true), [awake, setAwake] = useState(true), [flash, setFlash] = useState(0), { view, live } = usePage(), [frames] = useState(framesHere), on = awake || touch
   useEffect(() => unframe, [])
+  useEffect(() => { const e = current(); void e?.photoMode(true); return () => void e?.photoMode(false) }, []) // its programs are got ready while the view is being chosen
   useEffect(() => {
     let idle = 0; const h = window.setTimeout(() => setHint(false), 3200), wake = () => { setAwake(true); clearTimeout(idle); idle = window.setTimeout(() => setAwake(false), 2600) }, shot = () => setFlash((n) => n + 1)
     idle = window.setTimeout(() => setAwake(false), 2600); addEventListener('pointermove', wake); addEventListener('pointerdown', wake); addEventListener('stone-shot', shot)
@@ -52,7 +53,7 @@ export function Photo() {
     <dialog ref={ref} key="work" data-ui className="st-photo" aria-labelledby="st-photo-title" onCancel={(e) => { e.preventDefault(); stopPhoto() }}>
       <div role="status"><h2 id="st-photo-title">{t(stage === 'preparing' ? 'photo.preparing' : stage === 'stopping' ? 'photo.stopping' : 'photo.tracing')}</h2>
         <p>{t(stage === 'preparing' ? 'photo.preparing.text' : stage === 'stopping' ? 'photo.stopping.text' : 'photo.tracing.text')}</p></div>
-      <progress aria-label={t('bar.photo')} max={100} {...(stage === 'tracing' ? { value: percent } : {})} />
+      <progress aria-label={t('bar.photo')} max={100} {...(stage !== 'stopping' && k > 0 ? { value: percent } : {})} />
       <button type="button" autoFocus className="st-btn" disabled={stage === 'stopping'} onClick={stopPhoto}>{t('photo.cancel')}</button>
     </dialog>
   )

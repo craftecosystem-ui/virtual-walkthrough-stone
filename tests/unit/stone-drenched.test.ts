@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
 import { Drenched, whole } from '../../src/stone/engine/drenched'
+import { late } from '../../src/stone/engine/card'
 import { worded } from '../../src/stone/engine/parts'
 import { STONE_FS } from '../../src/stone/engine/shaders'
 
@@ -117,4 +118,10 @@ test('who comes in while a wet program is being linked does not have to wait for
   const d = new Drenched({ compileAsync: async () => { walks = true }, render: () => { drawn++ }, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => ({ flush() {} }) } as never, scene, new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) }))
   void d.prime([], undefined, async () => { while (walks) await new Promise((r) => setTimeout(r, 5)); return true }); await new Promise((r) => setTimeout(r, 40)); assert.equal(drawn, 0)
   walks = false; await new Promise((r) => setTimeout(r, 60)); assert.ok(drawn >= 2, 'and it is drawn with once rain is asked for')
+})
+
+test('a chip of Apple is known as slow with new programs before the first of them, any other shows it by its first drawing', () => {
+  const chip = (name: string | null) => late({ getExtension: () => (name === null ? null : { UNMASKED_RENDERER_WEBGL: 1 }), getParameter: () => name } as never)
+  for (const n of ['ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)', 'Apple GPU']) assert.ok(chip(n), n)
+  for (const n of ['ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Direct3D11 vs_5_0 ps_5_0, D3D11)', 'ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)', 'Mali-G78', null]) assert.ok(!chip(n), String(n))
 })

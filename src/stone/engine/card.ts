@@ -11,3 +11,6 @@ export async function answered(g: Partial<Card> | null | undefined, most: number
   g.flush!(); while (g.clientWaitSync!(s, 0, 0) === g.TIMEOUT_EXPIRED && performance.now() - from < most) await new Promise((r) => setTimeout(r, 4))
   g.deleteSync!(s); return performance.now() - from
 }
+
+/** Whether this card builds a program only at its first drawing, however ready the program says it is. Apple's do, under each of its browsers (`ANGLE Metal Renderer: Apple M1`, `Apple GPU`). */
+export function late(g: Pick<WebGL2RenderingContext, 'getExtension' | 'getParameter'>): boolean { const x = g.getExtension('WEBGL_debug_renderer_info'); return !!x && /\bmetal\b|\bapple\b/i.test(String(g.getParameter(x.UNMASKED_RENDERER_WEBGL))) }
