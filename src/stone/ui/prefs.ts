@@ -1,5 +1,5 @@
 /** What the visitor chose, kept on this device only. */
-import { useSyncExternalStore } from 'react'
+import * as React from 'react' // as a whole: where there is no page (tests, the server) React has no such hook, and naming it would stop everything that only reads the choices
 import type { Tier } from '../engine/state'
 import { isLang, langsOffered, type Lang } from '../i18n/core'
 import { held, setting } from '../sutradhar/lines'
@@ -41,7 +41,7 @@ export function setPrefs(p: Partial<Prefs>) {
 }
 /** The map in the corner, shown or not, until the visitor says otherwise: open where there is room for it. */
 export const planShown = (plan: boolean | null) => plan ?? { wide: innerWidth > 900, open: true, closed: false }[setting('map', 'open')]
-export const usePrefs = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f) } }, getPrefs, getPrefs)
+export const usePrefs = () => React.useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f) } }, getPrefs, getPrefs)
 
 const RANK: readonly Tier[] = ['low', 'medium', 'high'], onPhone = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900
 /** The curators may begin lower than the device could go, never higher. */
