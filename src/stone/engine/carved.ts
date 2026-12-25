@@ -8,7 +8,7 @@ import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Tier } from './state'
 import type { Charted, Stone } from './charted'
-import { layered, type Pace } from './pace'
+import { layered, share, strips, type Pace } from './pace'
 
 type U = Record<string, THREE.IUniform>
 interface Repeat {
@@ -128,10 +128,15 @@ export class Carved {
   /** Takes the room's light off the graphics chip. The coarser copies stay in memory; the finest points come again out of the browser's own store. */
   rest() {
     if (!this.ready || !this.base || (this.refining && !this.refined)) return
-    this.asleep = true; const at = this.own.uLit as THREE.IUniform<THREE.Texture>, fine = at.value; if (fine !== this.base) { at.value = this.base; fine.dispose() } this.base.dispose(); this.refined = false; this.refining = null
+    this.back = null; this.asleep = true; const at = this.own.uLit as THREE.IUniform<THREE.Texture>, fine = at.value; if (fine !== this.base) { at.value = this.base; fine.dispose() } this.base.dispose(); this.refined = false; this.refining = null
   }
-  /** And puts it back, before anybody can see it. */
-  wake(gl: THREE.WebGLRenderer) { if (!this.asleep) return; this.asleep = false; this.woke = performance.now(); gl.initTexture(this.base!) }
+  /** Its light on the way back to the chip. */
+  private back: Iterator<number, void> | null = null
+  /** Puts it back ahead of the visitor, a little in each picture. True while there is more of it to come. */
+  rouse(gl: THREE.WebGLRenderer) { if (!this.asleep) return false; if (share((this.back ??= strips(gl, this.base!)))) this.up(); return this.asleep }
+  private up() { this.back = null; this.asleep = false; this.woke = performance.now() }
+  /** All of it now: somebody looks into this room already. */
+  wake(gl: THREE.WebGLRenderer) { if (!this.asleep) return; const it = (this.back ??= strips(gl, this.base!)); while (!it.next().done); this.up() }
 
   /** Chooses for this eye which pillars are drawn and how fine, nearest first. A mirror gives the lens it had before the water cut it. `may`: whether a pillar can be seen from here at all, in the order of the list. */
   show(on: boolean, cam: THREE.Camera, lens = cam.projectionMatrix, may?: (pillar: number) => boolean) {
