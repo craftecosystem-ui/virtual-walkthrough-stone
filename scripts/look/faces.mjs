@@ -9,7 +9,7 @@ import pp from 'puppeteer-core'
 import * as P from '../../src/stone/world/plan.ts'
 import { open } from './browser.mjs'
 const [file, tier, views] = process.argv.slice(2), launch = pp.launch.bind(pp), M = (n) => (n / 1e6).toFixed(3).padStart(7)
-pp.launch = (o) => launch({ ...o, protocolTimeout: 3600000, args: [...(o.args ?? []), ...(process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])] })
+pp.launch = (o) => launch({ ...o, protocolTimeout: 3600000, args: [...(o.args ?? []), ...(process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-watchdog'] : [])] })
 const { page, close } = await open(tier), all = {}
 try {
   for (const v of views.split(',')) {

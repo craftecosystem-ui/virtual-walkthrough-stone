@@ -23,7 +23,7 @@ const hook = () => {
         src = pre.slice(0, first) + head + pre.slice(first) + body.slice(j).replace(main, 'void main_()') + `\nvoid main(){main_();if(uPick>0)${o[1]}=${stone ? 'uPick==1?vec4(nT[0],nT[1],nT[2],nT[3]):uPick==2?vec4(nT[4],nT[5],nT[6],nT[7]):vec4(nT[8],nT[9],0.,1.)' : 'vec4(0.)'};}\n` } else if (src.includes('uRockN')) window.strange.push(src.slice(0, 200)) }
     return was.call(this, sh, src) }
 }
-pp.launch = async (o) => { const b = await launch({ ...o, protocolTimeout: 3600000, args: [...(o.args ?? []), ...(process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])] }), page = b.newPage.bind(b); b.newPage = async (...a) => { const p = await page(...a); await p.evaluateOnNewDocument(hook); p.on('console', (m) => { if (/ERROR|shader|Shader/.test(m.text())) console.log('  said: ' + m.text().slice(0, 500)) }); return p }; return b }
+pp.launch = async (o) => { const b = await launch({ ...o, protocolTimeout: 3600000, args: [...(o.args ?? []), ...(process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-watchdog'] : [])] }), page = b.newPage.bind(b); b.newPage = async (...a) => { const p = await page(...a); await p.evaluateOnNewDocument(hook); p.on('console', (m) => { if (/ERROR|shader|Shader/.test(m.text())) console.log('  said: ' + m.text().slice(0, 500)) }); return p }; return b }
 const { page, close } = await open(tier), all = {}
 try {
   for (const v of views.split(',')) {
