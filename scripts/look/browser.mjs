@@ -21,7 +21,7 @@ import * as SHADERS from './src/stone/engine/shaders.ts'
 const tier = new URLSearchParams(location.search).get('tier') ?? 'medium'
 window.SHADERS = SHADERS; window.quickLook = async (id) => { const f = await quickLookFile(PIECES.find((p) => p.id === id)), b = new Uint8Array(await (await fetch(f)).arrayBuffer()); return { size: b.length, zip: b[0] === 80 && b[1] === 75 } }
 if (tier !== 'none') { const e = new Engine(document.querySelector('canvas'), tier); e.fixedScale = true; e.makers = MAKERS; window.S = { e, set, get, ready: false }
-  e.load(PIECES, () => {}).then(() => { e.signs?.write((z) => ZONES.find((q) => q.id === z)?.name ?? z, 'Georgia, serif'); e.panels?.write({ lang: 'en', t: (k) => house[k], by: 'Presented by' }); /* the site writes them in the visitor's language */ set({ phase: 'walk' }); window.S.ready = true }).catch((x) => { window.S.err = String(x.stack) }) }`
+  e.load(PIECES, () => {}).then(() => { e.signs?.write((z) => ZONES.find((q) => q.id === z)?.name ?? z, 'Georgia, serif'); e.panels?.write?.({ lang: 'en', t: (k) => house[k], by: 'Presented by' }); /* the site writes them in the visitor's language */ set({ phase: 'walk' }); window.S.ready = true }).catch((x) => { window.S.err = String(x.stack) }) }`
 
 /** `before` runs in the page before anything else; `got` is filled with what was fetched; `slow`: a line of so many megabits; `page`: with what the page asks of the engine (session.ts), as S.page; `helpers`: with the helpers off the page's thread, as in the served museum (without it the page does their work). */
 export async function open(tier = 'medium', { before = null, got = null, slow = 0, page = false, helpers = false } = {}) {
