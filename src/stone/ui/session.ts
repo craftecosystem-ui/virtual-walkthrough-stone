@@ -188,7 +188,8 @@ export function enter({ arrival = true }: { arrival?: boolean } = {}) {
   const l = readLink(); if (l.hour) holdHour(l.hour)
   if (l.sky) setWeather(l.sky)
   if (l.at || l.piece || l.zone || l.station) return go(goalOf(l), () => { walk(); if (l.at) e.teleport(...l.at); else if (l.piece && get().pieces.some((p) => p.id === l.piece)) { standBefore(l.piece); e.openPiece(l.piece) } else if (l.station) standAt(l.station); else goRoom(l.zone ?? 'court') })
-  if (!arrival || getPrefs().still) return go(goalOf({ zone: 'cleft' }), () => { walk(); goRoom('cleft') })
+  // on a slow line one begins on foot, in the room that stands, and does not wait in the dark for the flight over all the others
+  if (!arrival || getPrefs().still || !e.aired) return go(goalOf({ zone: 'cleft' }), () => { walk(); goRoom('cleft') })
   setPage({ film: 'arrival', paused: false }); e.film.play(Math.min(e.film.t, 4), Math.min(ARRIVED, filmEnd()))
 }
 export function playFilm() { const e = engine; if (!e) return; cut(() => { walk(); setPage({ film: 'tour', paused: false, sheet: null }); e.film.hours = true; e.film.play(0, filmEnd()) }) }

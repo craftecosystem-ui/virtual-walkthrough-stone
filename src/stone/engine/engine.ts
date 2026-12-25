@@ -21,7 +21,7 @@ import { Helper } from './router'
 import { Visitor } from './visitor'
 import { Film } from './film'
 import { Post } from './post'
-import { ahead, awaited, Bar, BLINK, bound, DARK, FIRST, held, levelled, LINE, missed, ONWARD, Onward, OUTSET, type Ring, rings, shown, SIGHT, stands, works, allowed, due, DUE, expected, FADE } from './ahead'
+import { ahead, awaited, Bar, BLINK, bound, DARK, FIRST, held, levelled, LINE, LONGEST, missed, ONWARD, Onward, OUTSET, type Ring, rings, shown, SIGHT, stands, works, allowed, due, DUE, expected, FADE } from './ahead'
 import { lean, Waker } from './lean'
 import { LAMP, lampColour, TRIM, WARM } from './lamps'
 import { BREAKERS, FALL_FOOT, lip, LIP_BEDS, pour } from '../world/lip'
@@ -1138,6 +1138,8 @@ export class Engine {
   private wait = new Bar()
   /** What is still to come of the rooms that show from the Court, or of those that show from a room one stands in. */
   private owed(at?: P.ZoneId) { return (at ? this.needed(at) : shown(this.sight, COURT, ONWARD, P.SEES)).flatMap((z) => [stands(z), works(z)].flatMap((s) => this.rooms.owing(s))) }
+  /** Whether the arrival from the air can be shown, now or within some seconds: it looks down on seven rooms, and on a slow line they are a minute away when the doors open. */
+  get aired() { const left = BACKDROP.flatMap((z) => this.rooms.owing(stands(z))).reduce((n, u) => n + this.weighs(u), 0); return left <= 0 || left / (line.speed || 2) <= LONGEST }
   /** On a slow line the doors wait a little until the rooms beyond the Court can keep ahead of whoever runs there at once. */
   private async abreast() {
     this.doors = performance.now() + held(this.owed().reduce((n, u) => n + this.weighs(u), 0), line.speed) * 1000
