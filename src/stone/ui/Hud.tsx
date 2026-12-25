@@ -4,6 +4,9 @@ import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as
 import { buzz } from '../engine/buzz'
 import { set, useStone } from '../engine/state'
 import { useT } from '../i18n'
+import { setting } from '../sutradhar/lines'
+import { offered, pressOf } from '../sutradhar/shown'
+import { skyOffered } from './daylight'
 import { STATION_BY_ID } from '../world/plan'
 import { MARKS } from '../world/marks'
 import { onMoment } from '../engine/events'
@@ -71,20 +74,20 @@ export function Hud({ hush, company }: { hush: boolean; company: boolean }) {
       <div className="ui-hud__right">
         <AccountMenu />
         <nav className="ui-hud__actions ui-panel ui-interactive" aria-label={t('hud.controls')}>
-          <button type="button" className="ui-icon-btn ui-hud__primary" aria-label={t(guide ? 'walk.end' : 'walk.start')} data-tip={t(guide ? 'walk.end' : 'walk.start')} aria-pressed={!!guide} onClick={() => (guide ? stopGuide() : startGuide())}><IconTour /></button>
-          <button type="button" className="ui-icon-btn ui-hud__primary" data-panel aria-label={t('panel.title')} data-tip={t('panel.tip')} aria-haspopup="dialog" aria-expanded={!!sheet && !modal(sheet)} onClick={() => setPage({ sheet: sheet && !modal(sheet) ? null : 'menu' })}><IconPanel /></button>
+          {(guide || offered('guide')) && <button type="button" className="ui-icon-btn ui-hud__primary" aria-label={t(guide ? 'walk.end' : 'walk.start')} data-tip={t(guide ? 'walk.end' : 'walk.start')} aria-pressed={!!guide} onClick={() => (guide ? stopGuide() : startGuide())}><IconTour /></button>}
+          {setting('map', 'side') && <button type="button" className="ui-icon-btn ui-hud__primary" data-panel aria-label={t('panel.title')} data-tip={t('panel.tip')} aria-haspopup="dialog" aria-expanded={!!sheet && !modal(sheet)} onClick={() => setPage({ sheet: sheet && !modal(sheet) ? null : 'menu' })}><IconPanel /></button>}
           <button type="button" className="ui-icon-btn ui-hud__primary ui-hud__phone-only" aria-label={t(map ? 'hud.mapHide' : 'hud.mapShow')} aria-pressed={map} onClick={turnMap}><IconMap /></button>
           {!hush && <button type="button" className="ui-icon-btn ui-hud__primary ui-hud__phone-only" aria-label={soundName} aria-pressed={prefs.sound} onClick={turnSound}>{sound}</button>}
           <button type="button" className="ui-icon-btn ui-hud__primary ui-hud__phone-only" aria-label={t(fold.open ? 'hud.less' : 'hud.more')} aria-expanded={fold.open} onClick={() => fold.setOpen(!fold.open)}><IconMore /></button>
           <div ref={fold.ref} className={`ui-hud__fold${fold.open ? ' is-open' : ''}`}>
-            <button type="button" className="ui-icon-btn" aria-label={t(filming ? 'hud.filmEnd' : 'hud.film')} data-tip={t(filming ? 'hud.filmEnd' : 'hud.film')} aria-pressed={filming} onClick={() => (filming ? leaveFilm() : playFilm())}><IconFilm /></button>
+            {(filming || offered('film')) && <button type="button" className="ui-icon-btn" aria-label={t(filming ? 'hud.filmEnd' : 'hud.film')} data-tip={t(filming ? 'hud.filmEnd' : 'hud.film')} aria-pressed={filming} onClick={() => (filming ? leaveFilm() : playFilm())}><IconFilm /></button>}
             {way && <button type="button" className="ui-icon-btn" aria-label={t(way === 'up' ? 'stairs.up' : 'stairs.down')} data-tip={`${t(way === 'up' ? 'stairs.up' : 'stairs.down')} · E`} onClick={takeStairs}><IconStairs down={way === 'down'} /></button>}
-            {!hush && <button type="button" className="ui-icon-btn" aria-label={t('pass.title')} data-tip={`${t('pass.title')} · K`} aria-keyshortcuts="K" aria-haspopup="dialog" onClick={() => setPage({ sheet: 'passport' })}><IconPassport /></button>}
+            {!hush && offered('passport') && <button type="button" className="ui-icon-btn" aria-label={t('pass.title')} data-tip={`${t('pass.title')} · K`} aria-keyshortcuts="K" aria-haspopup="dialog" onClick={() => setPage({ sheet: 'passport' })}><IconPassport /></button>}
             {company && <button type="button" className="ui-icon-btn" aria-label={t('live.title')} data-tip={t('live.title')} aria-haspopup="dialog" onClick={() => setPage({ sheet: 'live' })}><IconPeople /></button>}
             <button type="button" className="ui-icon-btn" aria-label={t('vr.enter')} data-tip={t('vr.enter')} onClick={() => void enterHeadset()}><IconVR /></button>
             {mouse && <button type="button" className="ui-icon-btn" aria-label={t('hud.mouseLook')} data-tip={`${t('hud.mouseLook')} · V`} aria-keyshortcuts="V" aria-pressed={held} onClick={() => current()?.visitor.hold(!held)}><IconMouse /></button>}
-            <AtmosphereMenu />
-            <button type="button" className="ui-icon-btn" aria-label={t('hud.photo')} data-tip={t('hud.photo')} aria-keyshortcuts="P" onClick={() => setPage({ shoot: true, sheet: null })}><IconCamera /></button>
+            {skyOffered() && <AtmosphereMenu />}
+            {offered('photo') && <button type="button" className="ui-icon-btn" aria-label={t('hud.photo')} data-tip={t('hud.photo')} aria-keyshortcuts="P" onClick={() => setPage({ shoot: true, sheet: null })}><IconCamera /></button>}
             <button type="button" className="ui-icon-btn" aria-label={t('hud.help')} data-tip={t('hud.help')} aria-keyshortcuts="H" aria-pressed={sheet === 'options'} onClick={() => setPage({ sheet: 'options' })}><IconHelp /></button>
             {!hush && <button type="button" className="ui-icon-btn ui-hud__wide-only" aria-label={soundName} data-tip={t(prefs.sound ? 'hud.soundOn' : 'hud.soundOff')} aria-pressed={prefs.sound} onClick={turnSound}>{sound}</button>}
             {fs.can && <button type="button" className="ui-icon-btn" aria-label={t(fs.on ? 'hud.fullscreenExit' : 'hud.fullscreen')} data-tip={t(fs.on ? 'hud.fullscreenExit' : 'hud.fullscreen')} aria-pressed={fs.on} onClick={fs.turn}>{fs.on ? <IconFullscreenExit /> : <IconFullscreen />}</button>}
@@ -108,7 +111,7 @@ export function Prompt() {
   const what = nearest(), s = what && 'station' in what && near ? STATION_BY_ID[near] : null
   const show = way ? { title: t(way === 'up' ? 'stairs.up' : 'stairs.down'), act: null, icon: <IconStairs down={way === 'down'} />, go: takeStairs }
     : s ? { title: station(s.id).name, act: t(VERB[s.kind]), icon: <IconTodo />, go: () => openStation(s.id) }
-      : labels && p && !p.held ? { title: work(p).title, act: touch ? t('prompt.tap') : null, icon: <IconInfo />, go: () => openPiece(p.id) } : null
+      : labels && p && !p.held && pressOf(p.id) !== 'none' ? { title: work(p).title, act: touch ? t('prompt.tap') : null, icon: <IconInfo />, go: () => openPiece(p.id) } : null
   const ref = useRef<HTMLButtonElement>(null); useClearOfJump(ref, !!show)
   return (
     <div role="status" className="st-prompt">{show && <button ref={ref} type="button" className="ui-prompt ui-panel is-visible" aria-keyshortcuts={way ? 'E' : 'E Enter'} onClick={show.go}>
@@ -122,7 +125,7 @@ export function Prompt() {
 export function Hint() {
   const { seen } = usePrefs(), wet = useStone((s) => s.wet === 'swim' || s.wet === 'under'), { t } = useT(), [touch] = useState(coarse), [first, setFirst] = useState(false)
   useEffect(() => { if (seen) return; const a = setTimeout(() => setFirst(true), 1300), b = setTimeout(() => setPrefs({ seen: true }), 14000); return () => { clearTimeout(a); clearTimeout(b) } }, [seen])
-  const line = touch ? null : wet ? t('swim.hint') : null, start = !seen && first && !line
+  const line = touch ? null : wet ? t('swim.hint') : null, start = !seen && first && !line && setting('map', 'hints')
   const items: [string, string, boolean][] = touch ? [[t('help.drag'), t('hint.look'), false], [t('hint.tapFloor'), t('hint.there'), false], [t('help.joystick'), t('hint.walk'), false], [t('hint.tapWork'), t('hint.work'), false]] : [[t('help.drag'), t('hint.look'), false], [t('hint.clickFloor'), t('hint.there'), false], ['W A S D', t('hint.walk'), true], [t('hint.clickWork'), t('hint.work'), false], ['H', t('hint.help'), true]]
   const ref = useRef<HTMLDivElement>(null); useHintHeight(ref, !!(line || start))
   return (
@@ -135,8 +138,9 @@ export function Hint() {
 
 /** Jump, and up in the water; for touch. */
 export function Hop() {
-  const { t } = useT(), put = (on: boolean) => { const v = current()?.visitor; if (v) v.hop = on }
+  const { t } = useT(), wet = useStone((s) => s.wet === 'swim' || s.wet === 'under'), put = (on: boolean) => { const v = current()?.visitor; if (v) v.hop = on }
   useEffect(() => () => { const v = current()?.visitor; if (v) v.hop = false }, [])
+  if (!wet && !setting('walking', 'jump')) return null
   return <button type="button" className="st-hop" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); put(true) }} onPointerUp={() => put(false)} onPointerCancel={() => put(false)} onContextMenu={(e) => e.preventDefault()}>{t('jump.button')}</button>
 }
 /** A thumb stick, for touch only. */

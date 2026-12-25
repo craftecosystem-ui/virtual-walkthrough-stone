@@ -3,14 +3,17 @@ import { SITE } from '../../site'
 import { get, set } from '../engine/state'
 import { tr, type Key } from '../i18n'
 import { brush } from '../i18n/paint'
+import { setting } from '../sutradhar/lines'
+import { chosen, closed } from '../sutradhar/shown'
 import { FRAMES, lensFor, standFor } from '../world/frames'
+import { zoneAt } from '../world/plan'
 import { daylight, holdHour, recall, type Daylight } from './daylight'
 import { canPhotograph, current, getPage, go, goalAt, onPage, photoFailed, save, saveView, setPage, toast } from './session'
 
 export const frameName = (id: string) => `frame.${id}` as Key
 /** What the visitor had before a view changed it. */
 let had: { light: Daylight; rain: boolean; torch: boolean } | null = null
-export const framesHere = () => { const e = current(); return e ? FRAMES.filter((f) => standFor(f, get().pieces, e.obstacles())) : [] }
+export const framesHere = () => { const e = current(); return e ? chosen(FRAMES, setting('walks', 'photoPlaces'), (f) => f.id).filter((f) => { const at = standFor(f, get().pieces, e.obstacles()); return at && !closed(zoneAt(at[0], at[1], at[4])) }) : [] }
 /** Stand where the picture is taken from, in its own light. */
 export function frame(id: string) {
   const e = current(), f = FRAMES.find((q) => q.id === id), at = e && f && standFor(f, get().pieces, e.obstacles()); if (!e || !f || !at || get().phase !== 'walk') return

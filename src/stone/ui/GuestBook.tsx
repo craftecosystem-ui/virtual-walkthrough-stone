@@ -6,12 +6,13 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { api, ApiError, type Comment } from '../../museum/api/client'
 import { useT, type Key } from '../i18n'
+import { setting } from '../sutradhar/lines'
 import { signOut, useDesk } from './desk'
 import { Drawer } from './Drawer'
 import { setPage } from './session'
 
-const MAX = 1000
 export function Thread({ work }: { work?: string }) {
+  const MAX = setting('visitors', 'commentsLongest')
   const { t, day } = useT(), { user, online } = useDesk(), [list, setList] = useState<Comment[] | null>(null), [shut, setShut] = useState(false), [text, setText] = useState(''), [said, setSaid] = useState<Key | null>(null), [busy, setBusy] = useState(false), id = useId()
   useEffect(() => {
     if (!online) return

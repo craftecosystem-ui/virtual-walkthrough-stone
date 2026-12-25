@@ -1,9 +1,11 @@
 'use client'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { Key } from '../i18n/en'
 import { useStone } from '../engine/state'
 import { useFit } from '../../museum/ui/useFit'
 import { useT } from '../i18n'
+import { setting } from '../sutradhar/lines'
+import { offered } from '../sutradhar/shown'
 import { languageOf } from '../i18n/languages'
 import { LanguageSwitch } from './Menus'
 import { setPrefs, usePrefs } from './prefs'
@@ -19,13 +21,16 @@ const Motif = () => (
     <rect className="st-cutting__rock" x="80" y="16" width="60" height="74" />
   </svg>
 )
+/** The server does not know what the curators have set for this exhibition, so the first picture is the made one, and the page takes over from there. */
+const awake = () => () => {}
+function useLogos() { const on = useSyncExternalStore(awake, () => true, () => false); return on ? [setting('look', 'logo'), setting('look', 'logoSecond')] : ['', ''] }
 function Frame({ state = '', children, label = 'ui-entry-title' }: { state?: string; children: ReactNode; label?: string }) {
-  const { t } = useT(), box = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null)
+  const { t } = useT(), box = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), [one, two] = useLogos()
   useFit(box, inner)
   return (
     <div ref={box} className={`ui-entry${state}`} data-ui role="group" aria-labelledby={label}>
       <div className="ui-entry__motif" aria-hidden="true"><svg preserveAspectRatio="xMidYMid slice"><defs><pattern id="ui-entry-pattern" width="72" height="72" patternUnits="userSpaceOnUse"><g fill="none" stroke="currentColor" strokeWidth="1"><path d="M36 16l20 20-20 20-20-20zM36 26l10 10-10 10-10-10zM0-10L10 0 0 10-10 0zM72-10L82 0 72 10 62 0zM0 62l10 10L0 82l-10-10zM72 62l10 10-10 10-10-10z" /></g></pattern></defs><rect width="100%" height="100%" fill="url(#ui-entry-pattern)" /></svg></div>
-      <header className="ui-entry__brand" aria-label={t('entry.presentedBy')}><img className="ui-entry__logo ui-entry__logo--dc" src="/brand/dc-handicrafts.png" width={642} height={240} alt="DC Handicrafts" decoding="async" draggable={false} /><img className="ui-entry__logo ui-entry__logo--iit" src="/brand/iit-kharagpur.svg" width={268} height={300} alt={t('entry.logoIit')} decoding="async" draggable={false} /></header>
+      <header className="ui-entry__brand" aria-label={t('entry.presentedBy')}><img className="ui-entry__logo ui-entry__logo--dc" src={one || '/brand/dc-handicrafts.png'} width={one ? undefined : 642} height={one ? undefined : 240} alt={one ? '' : 'DC Handicrafts'} decoding="async" draggable={false} /><img className="ui-entry__logo ui-entry__logo--iit" src={two || '/brand/iit-kharagpur.svg'} width={two ? undefined : 268} height={two ? undefined : 300} alt={two ? '' : t('entry.logoIit')} decoding="async" draggable={false} /></header>
       <div ref={inner} className="ui-entry__inner">{children}</div>
       <LanguageSwitch className="ui-entry__lang" />
       <div className="ui-entry__footer">{t('entry.footer')}</div>
@@ -62,12 +67,12 @@ export function Shell({ progress, children, leaving }: { progress: number; child
     </Frame>
   )
 }
-const TIPS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `tip.${n}` as Key)
+const TIPS = ['1', '2', '3', '4', '5', '6', '7', '8']
 /** Something worth knowing while the mountain loads; another every few seconds. */
 function Tip() {
-  const [i, setI] = useState(() => Math.floor(Math.random() * TIPS.length)), { t } = useT()
-  useEffect(() => { const k = setInterval(() => setI((n) => (n + 1) % TIPS.length), 5200); return () => clearInterval(k) }, [])
-  return <p className="ui-entry__tip"><span className="ui-entry__tip-label">{t('entry.tip')}</span><span className="ui-entry__tip-text" key={i}>{t(TIPS[i])}</span></p>
+  const own = setting('home', 'tips'), all = own.length ? own : TIPS, [i, setI] = useState(() => Math.floor(Math.random() * TIPS.length)), { t } = useT(), at = i % all.length
+  useEffect(() => { const k = setInterval(() => setI((n) => n + 1), 5200); return () => clearInterval(k) }, [])
+  return <p className="ui-entry__tip"><span className="ui-entry__tip-label">{t('entry.tip')}</span><span className="ui-entry__tip-text" key={at}>{t(`tip.${all[at]}` as Key)}</span></p>
 }
 export function Threshold({ leaving }: { leaving: boolean }) {
   const ready = useStone((s) => s.phase !== 'loading'), n = useStone((s) => s.progress), { still, sound } = usePrefs(), go = useRef<HTMLButtonElement>(null), { t } = useT()
@@ -76,8 +81,8 @@ export function Threshold({ leaving }: { leaving: boolean }) {
     <Shell progress={ready ? 1 : Math.min(n, 0.99)} leaving={leaving}>
       {ready ? <div className="ui-entry__actions">
         <button ref={go} type="button" className="ui-btn ui-entry__enter" disabled={leaving} onClick={() => enter()}>{t('door.enter')}</button>
-        <button type="button" className="ui-btn ui-btn--ghost ui-entry__tour" disabled={leaving} onClick={() => startGuide()}>{t('walk.start')}</button>
-        <button type="button" className="ui-btn ui-btn--ghost ui-entry__tour" disabled={leaving} onClick={playFilm}>{t('door.film', { time: clock(filmEnd()) })}</button>
+        {offered('guide') && <button type="button" className="ui-btn ui-btn--ghost ui-entry__tour" disabled={leaving} onClick={() => startGuide()}>{t('walk.start')}</button>}
+        {offered('film') && <button type="button" className="ui-btn ui-btn--ghost ui-entry__tour" disabled={leaving} onClick={playFilm}>{t('door.film', { time: clock(filmEnd()) })}</button>}
         <p className="ui-entry__ready-note">{t(still ? 'door.still' : 'door.arrive')}</p>
         <label className="st-switch st-entry__sound"><input type="checkbox" role="switch" checked={sound} onChange={(e) => setPrefs({ sound: e.target.checked })} /><span aria-hidden="true" /><b>{t('door.sound')}</b></label>
       </div> : undefined}

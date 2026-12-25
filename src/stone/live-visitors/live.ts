@@ -7,6 +7,7 @@ import { SITE } from '../../site'
 import type { Engine } from '../engine/engine'
 import { get } from '../engine/state'
 import { tr } from '../i18n'
+import { setting } from '../sutradhar/lines'
 import { getDesk } from '../ui/desk'
 import { getPage, walkWith } from '../ui/session'
 import { isObj, type Claims } from './protocol'
@@ -15,7 +16,7 @@ import type { LiveSession, View } from './session'
 const URL_ = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').trim(), KEY = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '').trim()
 export const ROOM = ((process.env.NEXT_PUBLIC_LIVE_ROOM ?? '').trim() || SITE.liveRoom).toLowerCase()
 const tabs = () => process.env.NODE_ENV !== 'production' && new URLSearchParams(location.search).get('live') === 'tabs'
-export const liveExists = () => typeof window !== 'undefined' && (tabs() || (!!URL_ && !!KEY && !new URLSearchParams(location.search).has('nolive')))
+export const liveExists = () => typeof window !== 'undefined' && setting('visitors', 'live') && (tabs() || (!!URL_ && !!KEY && !new URLSearchParams(location.search).has('nolive')))
 
 let session: LiveSession | null = null
 const subs = new Set<() => void>(), told = () => subs.forEach((f) => f())

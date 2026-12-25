@@ -4,7 +4,7 @@ import { SITE } from '../../site'
 import { tr, useT } from '../i18n'
 import { brush } from '../i18n/paint'
 import { Drawer } from './Drawer'
-import { clearPassport, SEALS, stamps } from './passport'
+import { clearPassport, earned, sealsShown, stamps } from './passport'
 import { Seal } from './Seal'
 import { MARKS } from '../world/marks'
 import { clearMarks, foundMarks, noMarks, onMarks } from '../games/marks'
@@ -14,18 +14,18 @@ import { save, toast } from './session'
 import { useStamps } from './Todo'
 
 export function PassportSheet() {
-  const w = useT(), { t } = w, have = useStamps(), n = Object.keys(have).length, all = SEALS.length, marks = useSyncExternalStore(onMarks, foundMarks, noMarks), [sure, setSure] = useState(false)
+  const w = useT(), { t } = w, have = useStamps(), seals = sealsShown(), n = earned(have), all = seals.length, marks = useSyncExternalStore(onMarks, foundMarks, noMarks), [sure, setSure] = useState(false)
   const day = (ms: number) => w.day(new Date(ms), false)
   const list = (rooms: boolean) => (
-    <ul className="st-seals">{SEALS.filter((s) => !!s.room === rooms).map((s) => { const at = have[s.id]; return (
+    <ul className="st-seals">{seals.filter((s) => !!s.room === rooms).map((s) => { const at = have[s.id]; return (
       <li key={s.id} data-on={at ? '' : undefined}><Seal id={s.id} on={!!at} /><b>{s.room ? w.room(s.room.id).name : w.station(s.id).name}</b><small>{at ? day(at) : t('pass.empty')}</small></li>) })}</ul>
   )
   return (
     <Drawer title={t('pass.title')}>
       <p>{n === all ? t('pass.full') : t('pass.lead')}</p>
       <p className="st-pass__n">{t('pass.count', { n, all })}</p>
-      <section className="st-pass" aria-labelledby="st-p-r"><h3 className="ui-kicker" id="st-p-r">{t('pass.rooms')}</h3>{list(true)}</section>
-      <section className="st-pass" aria-labelledby="st-p-d"><h3 className="ui-kicker" id="st-p-d">{t('pass.done')}</h3>{list(false)}</section>
+      {seals.some((s) => s.room) && <section className="st-pass" aria-labelledby="st-p-r"><h3 className="ui-kicker" id="st-p-r">{t('pass.rooms')}</h3>{list(true)}</section>}
+      {seals.some((s) => s.station) && <section className="st-pass" aria-labelledby="st-p-d"><h3 className="ui-kicker" id="st-p-d">{t('pass.done')}</h3>{list(false)}</section>}
       <section className="st-pass" aria-labelledby="st-p-m"><h3 className="ui-kicker" id="st-p-m">{t('mark.title')}</h3>
         <p>{marks.length === MARKS.length ? t('mark.all') : t('mark.lead')}</p><p className="st-pass__n">{t('mark.count', { n: marks.length, all: MARKS.length })}</p>
         <ul className="st-marks">{MARKS.map((m) => { const on = marks.includes(m.id); return (
@@ -44,7 +44,7 @@ export function MarkSign({ lines }: { lines: number[][] }) { return <svg classNa
 
 /** The passport as a sheet of pale limestone with the seals pressed into it in red. */
 export async function drawPassport(): Promise<HTMLCanvasElement> {
-  const w = tr(), W = 1600, H = 1340, c = document.createElement('canvas'), g = c.getContext('2d')!, have = stamps(), css = getComputedStyle(document.querySelector('.st')!), cut = css.getPropertyValue('--cut'), readFace = css.getPropertyValue('--read'); c.width = W; c.height = H; brush(g, w.lang)
+  const w = tr(), W = 1600, H = 1340, c = document.createElement('canvas'), g = c.getContext('2d')!, have = stamps(), seals = sealsShown(), css = getComputedStyle(document.querySelector('.st')!), cut = css.getPropertyValue('--cut'), readFace = css.getPropertyValue('--read'); c.width = W; c.height = H; brush(g, w.lang)
   await Promise.all([document.fonts.load(`64px ${cut}`, w.room('court').name), document.fonts.load(`26px ${readFace}`, w.room('court').name)]).catch(() => {})
   g.fillStyle = '#e4d8c4'; g.fillRect(0, 0, W, H)
   let h = 11; const rnd = () => (h = (h * 16807) % 2147483647) / 2147483647
@@ -52,9 +52,9 @@ export async function drawPassport(): Promise<HTMLCanvasElement> {
   g.strokeStyle = 'rgb(70 48 32 / .55)'; g.lineWidth = 2; g.strokeRect(46, 46, W - 92, H - 92); g.strokeStyle = 'rgb(255 252 244 / .8)'; g.strokeRect(48.5, 48.5, W - 92, H - 92)
   g.fillStyle = '#241b14'; g.textAlign = 'center'; g.font = `400 84px ${cut}`; g.fillText(w.site, W / 2, 176)
   g.font = `400 32px ${readFace}`; g.fillStyle = '#5b4a3b'
-  const last = Math.max(0, ...Object.values(have)); g.fillText(`${w.t('pass.picture', { date: w.day(new Date(last)) })}. ${w.t('pass.count', { n: Object.keys(have).length, all: SEALS.length })}.`, W / 2, 232)
+  const last = Math.max(0, ...Object.values(have)); g.fillText(`${w.t('pass.picture', { date: w.day(new Date(last)) })}. ${w.t('pass.count', { n: earned(have), all: seals.length })}.`, W / 2, 232)
   const cols = 7, step = 204, x0 = W / 2 - ((cols - 1) * step) / 2, size = 138
-  SEALS.forEach((s, i) => {
+  seals.forEach((s, i) => {
     const on = s.id in have, x = x0 + (i % cols) * step, y = 370 + Math.floor(i / cols) * 330, m = MOTIF[s.id], tilt = on ? (rnd() - 0.5) * 0.12 : 0
     g.save(); g.translate(x, y); g.rotate(tilt); g.scale(size / 64, size / 64); g.translate(-32, -32)
     const body = new Path2D(edge(s.id, !!s.station))

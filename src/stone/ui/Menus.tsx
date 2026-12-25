@@ -6,6 +6,9 @@ import { tr, useT, type Key, type Lang } from '../i18n'
 import type { Part } from '../i18n/core'
 import { house } from '../i18n/more/house'
 import { openInSutradhar } from '../i18n/staff'
+import { setting } from '../sutradhar/lines'
+import { anyTime, chosen, closed, hoursOffered, offered } from '../sutradhar/shown'
+import { zoneAt } from '../world/plan'
 import { languageOf } from '../i18n/languages'
 import { OFFICE } from '../../museum/office'
 import { isStaff } from '../staff/needs'
@@ -13,7 +16,7 @@ import { atHour, riseSet, sunHeight } from '../sky/sun'
 import { canLocate, followClock, forgetPlace, holdTime, locate, useDaylight } from './daylight'
 import { signOut, useDesk } from './desk'
 import { IconArrowRight, IconBook, IconHeart, IconQuality, IconSignOut, IconUser } from './icons'
-import { setPrefs, usePrefs, type Quality } from './prefs'
+import { planShown, setPrefs, usePrefs, type Quality } from './prefs'
 import { relive, setHour, setPage, toast } from './session'
 import { MOMENTS } from '../world/moments'
 import { IconGlobe, Tongues } from './Tongues'
@@ -37,6 +40,7 @@ const walkMenu = (e: ReactKeyboardEvent<HTMLElement>) => {
 }
 
 const QUALITY: { v: Quality; note?: Key }[] = [{ v: 'auto', note: 'quality.autoNote' }, { v: 'low' }, { v: 'medium' }, { v: 'high' }, { v: 'ultra', note: 'quality.ultraNote' }]
+const qualities = () => (setting('quality', 'finest') ? QUALITY : QUALITY.filter((o) => o.v !== 'ultra'))
 export function QualityMenu() {
   const { quality } = usePrefs(), tier = useStone((s) => s.tier), { open, setOpen, root } = usePopover(), { t } = useT(), now = t(`quality.${tier}`), label = quality === 'auto' ? `${t('quality.auto')} · ${now}` : t(`quality.${quality}`)
   return (
@@ -45,7 +49,7 @@ export function QualityMenu() {
         <span className="ui-quality__label">{quality === 'auto' ? <>{t('quality.auto')} <em>· {now}</em></> : label}</span></button>
       {open && <div className="ui-quality__menu ui-panel" role="menu" aria-label={t('hud.qualityTitle')} onKeyDown={walkMenu}>
         <div className="ui-kicker ui-quality__menu-title">{t('hud.graphics')}</div>
-        {QUALITY.map((o) => <button key={o.v} type="button" role="menuitemradio" aria-checked={quality === o.v} className="ui-quality__opt" onClick={() => { setPrefs({ quality: o.v }); setOpen(false) }}>
+        {qualities().map((o) => <button key={o.v} type="button" role="menuitemradio" aria-checked={quality === o.v} className="ui-quality__opt" onClick={() => { setPrefs({ quality: o.v }); setOpen(false) }}>
           <span>{t(`quality.${o.v}`)}{o.v === 'auto' && quality === 'auto' && <small> · {now}</small>}</span>{o.note && quality !== o.v && <small>{t(o.note)}</small>}</button>)}
       </div>}
     </div>
@@ -84,13 +88,13 @@ function DayDial() {
 const HOURS: { v: Hour; name: Key }[] = [{ v: 'day', name: 'hour.day' }, { v: 'gold', name: 'hour.gold' }, { v: 'night', name: 'hour.night' }]
 /** The sun, and the hours one may choose. */
 function AtmosphereBody() {
-  const d = useDaylight(), rain = useStone((s) => s.rain), { t } = useT()
+  const d = useDaylight(), rain = useStone((s) => s.rain), { t } = useT(), hours = hoursOffered()
   return (
     <>
-      <div className="ui-atmos__head"><span className="ui-kicker">{t('hour.label')}</span><button type="button" className="ui-atmos__chip ui-atmos__chip--live" aria-pressed={d.live} onClick={followClock}><span className="ui-atmos__dot" aria-hidden="true" />{t('hour.live')}</button></div>
-      <DayDial />
-      <div className="ui-atmos__chips" role="group" aria-label={t('hour.label')}>{HOURS.map((q) => <button key={q.v} type="button" className="ui-atmos__chip" aria-pressed={d.fixed === q.v} onClick={() => setHour(q.v)}>{t(q.name)}</button>)}</div>
-      <div className="ui-atmos__row"><span className="ui-kicker">{t('sky.weather')}</span><div className="ui-atmos__seg" role="radiogroup" aria-label={t('sky.weather')}>{[false, true].map((w) => <button key={String(w)} type="button" role="radio" data-rain={w} aria-checked={rain === w} className="ui-atmos__segbtn" onClick={() => set({ rain: w })}>{t(w ? 'sky.rain' : 'sky.clear')}</button>)}</div></div>
+      <div className="ui-atmos__head"><span className="ui-kicker">{t('hour.label')}</span>{hours.length > 0 && <button type="button" className="ui-atmos__chip ui-atmos__chip--live" aria-pressed={d.live} onClick={followClock}><span className="ui-atmos__dot" aria-hidden="true" />{t('hour.live')}</button>}</div>
+      {anyTime() && <DayDial />}
+      {hours.length > 0 && <div className="ui-atmos__chips" role="group" aria-label={t('hour.label')}>{HOURS.filter((q) => hours.includes(q.v)).map((q) => <button key={q.v} type="button" className="ui-atmos__chip" aria-pressed={d.fixed === q.v} onClick={() => setHour(q.v)}>{t(q.name)}</button>)}</div>}
+      {setting('sky', 'rain') && <div className="ui-atmos__row"><span className="ui-kicker">{t('sky.weather')}</span><div className="ui-atmos__seg" role="radiogroup" aria-label={t('sky.weather')}>{[false, true].map((w) => <button key={String(w)} type="button" role="radio" data-rain={w} aria-checked={rain === w} className="ui-atmos__segbtn" onClick={() => set({ rain: w })}>{t(w ? 'sky.rain' : 'sky.clear')}</button>)}</div></div>}
       {canLocate() && <div className="ui-atmos__row"><span className="ui-kicker">{t('sun.title')}</span><button type="button" className="ui-atmos__chip" title={t('sun.note')} onClick={() => { if (d.place.exact) forgetPlace(); else void locate().then((ok) => { if (!ok) toast(tr().t('sun.none')) }) }}>{t(d.place.exact ? 'sun.forget' : 'sun.use')}</button></div>}
     </>
   )
@@ -142,7 +146,7 @@ export function AccountMenu() {
       {open && <div className="ui-quality__menu ui-panel ui-account__menu" role="menu" aria-label={t('account.visitor')} onKeyDown={walkMenu}>
         {user ? <div className="ui-account__who"><span className="ui-account__avatar ui-account__avatar--lg">{initials(user.displayName)}</span><span><strong>{user.displayName}</strong></span></div> : <div className="ui-kicker ui-quality__menu-title">{t('account.visitor')}</div>}
         <button type="button" role="menuitem" className="ui-quality__opt ui-account__opt" onClick={pick(() => setPage({ sheet: 'works', kept: true }))}><span><IconHeart /> {t('account.kept')}</span>{kept.size > 0 && <small>{kept.size}</small>}</button>
-        <button type="button" role="menuitem" className="ui-quality__opt ui-account__opt" onClick={pick(() => setPage({ sheet: 'book' }))}><span><IconBook /> {t('book.title')}</span></button>
+        {offered('book') && <button type="button" role="menuitem" className="ui-quality__opt ui-account__opt" onClick={pick(() => setPage({ sheet: 'book' }))}><span><IconBook /> {t('book.title')}</span></button>}
         {office && <a role="menuitem" className="ui-quality__opt ui-account__opt" href={OFFICE!} lang={languageOf(office.lang).tag} dir={languageOf(office.lang).dir}><span><IconArrowRight /> {office.words}</span></a>}
         <div className="ui-account__rule" />
         {user ? <button type="button" role="menuitem" className="ui-quality__opt ui-account__opt" onClick={pick(() => void signOut())}><span><IconSignOut /> {t('account.out')}</span></button>
@@ -158,10 +162,10 @@ export const AtmospherePart = () => <div className="ui-atmos__panel st-atmos"><A
 export function LampPart() { const on = useStone((s) => s.torch), { t } = useT(); return <ul className="ui-a11y__list st-lamp"><Toggle id="torch" on={on} set={(torch) => set({ torch })} name={t('torch.carry')} note={t('torch.note')} /></ul> }
 export function QualityPart() {
   const { quality } = usePrefs(), tier = useStone((s) => s.tier), { t } = useT()
-  return <><div className="ui-atmos__chips" role="group" aria-label={t('hud.qualityTitle')}>{QUALITY.map((o) => <button key={o.v} type="button" className="ui-atmos__chip" data-quality={o.v} aria-pressed={quality === o.v} onClick={() => setPrefs({ quality: o.v })}>{t(`quality.${o.v}`)}</button>)}</div>{quality === 'auto' && <p className="st-hint">{t('quality.autoNote')} · {t(`quality.${tier}`)}</p>}</>
+  return <><div className="ui-atmos__chips" role="group" aria-label={t('hud.qualityTitle')}>{qualities().map((o) => <button key={o.v} type="button" className="ui-atmos__chip" data-quality={o.v} aria-pressed={quality === o.v} onClick={() => setPrefs({ quality: o.v })}>{t(`quality.${o.v}`)}</button>)}</div>{quality === 'auto' && <p className="st-hint">{t('quality.autoNote')} · {t(`quality.${tier}`)}</p>}</>
 }
 export function MapPart() {
-  const { plan, map } = usePrefs(), on = plan ?? innerWidth > 900, { t } = useT()
+  const { plan, map } = usePrefs(), on = planShown(plan), { t } = useT()
   return <><div className="ui-atmos__chips" role="group" aria-label={t('map.kind')}>{(['whole', 'round'] as const).map((k) => <button key={k} type="button" className="ui-atmos__chip" aria-pressed={on && map === k} onClick={() => setPrefs({ map: k, plan: true })}>{t(`map.${k}`)}</button>)}<button type="button" className="ui-atmos__chip" aria-pressed={!on} onClick={() => setPrefs({ plan: false })}>{t('map.none')}</button></div></>
 }
 export function Toggle({ on, set, name, note, id, disabled }: { on: boolean; set: (v: boolean) => void; name: string; note?: string; id: string; disabled?: boolean }) {
@@ -173,9 +177,10 @@ export function SoundPart() {
   return <ul className="ui-a11y__list"><Toggle id="p-sound" on={p.sound} set={(sound) => setPrefs({ sound })} name={t('more.rooms')} /><Toggle id="p-heard" on={p.heard} set={(heard) => setPrefs({ heard })} name={t('heard.title')} /><Slide name={t('more.volume')} min={0} max={1} step={0.05} value={p.volume} disabled={!p.sound} onChange={(volume) => setPrefs({ volume })} /></ul>
 }
 export function MomentsPart() {
-  const { t } = useT()
+  const { t } = useT(), list = chosen(MOMENTS, setting('walks', 'moments'), (m) => m.id).filter((m) => !closed(m.at ? zoneAt(m.at[0], m.at[1], m.at[4]) : m.id === 'rim' ? 'rim' : 'cleft'))
+  if (!list.length) return null
   return (
     <section className="ui-moments" aria-labelledby="st-h-m"><h3 id="st-h-m" className="ui-kicker">{t('again.title')}</h3><p className="ui-moments__intro">{t('again.lead')}</p>
-      <ul className="ui-moments__list st-again">{MOMENTS.map((m) => { const name = t(`again.${m.id}`); return <li key={m.id} className="ui-moments__item"><span className="ui-moments__name">{name}</span><button type="button" className="ui-moments__play" data-moment={m.id} aria-label={`${t('again.go')}: ${name}`} onClick={() => relive(m.id)}>{t('again.go')}</button></li> })}</ul></section>
+      <ul className="ui-moments__list st-again">{list.map((m) => { const name = t(`again.${m.id}`); return <li key={m.id} className="ui-moments__item"><span className="ui-moments__name">{name}</span><button type="button" className="ui-moments__play" data-moment={m.id} aria-label={`${t('again.go')}: ${name}`} onClick={() => relive(m.id)}>{t('again.go')}</button></li> })}</ul></section>
   )
 }

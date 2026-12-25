@@ -3,7 +3,7 @@ import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
 import { useStone } from '../engine/state'
 import { useT } from '../i18n'
 import { GATHERINGS, gatheringOf, type Gathering } from '../world/collection'
-import { ZONES } from '../world/plan'
+import { roomsShown } from '../sutradhar/shown'
 import { placesOf } from '../world/twins'
 import { AccountSheet } from './Account'
 import { onView } from './content'
@@ -25,7 +25,7 @@ const StaffSheet = lazy(() => import('../staff/StaffSheet').then((m) => ({ defau
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 function WorksSheet() {
   const pieces = useStone((s) => s.pieces), [q, setQ] = useState(''), [mine, setMine] = useState(() => getPage().kept), [from, setFrom] = useState<Gathering | ''>(''), { kept } = useDesk(), { t, room, work } = useT(), line = (p: Label) => `${p.title} ${p.place} ${p.date} ${p.material}`
-  const rooms = useMemo(() => { const k = plain(q.trim()), list = onView(pieces).filter((p) => (!mine || kept.has(p.id)) && (!from || gatheringOf(p) === from) && (!k || plain(`${line(p)} ${line(work(p))}`).includes(k))); return ZONES.map((z) => ({ z, list: list.filter((p) => placesOf(p, pieces)[0].zone === z.id) })).filter((r) => r.list.length) }, [pieces, q, mine, kept, from, work])
+  const rooms = useMemo(() => { const k = plain(q.trim()), list = onView(pieces).filter((p) => (!mine || kept.has(p.id)) && (!from || gatheringOf(p) === from) && (!k || plain(`${line(p)} ${line(work(p))}`).includes(k))); return roomsShown().map((z) => ({ z, list: list.filter((p) => placesOf(p, pieces)[0].zone === z.id) })).filter((r) => r.list.length) }, [pieces, q, mine, kept, from, work])
   const n = rooms.reduce((a, r) => a + r.list.length, 0)
   return (
     <Drawer title={t('works.title')}>

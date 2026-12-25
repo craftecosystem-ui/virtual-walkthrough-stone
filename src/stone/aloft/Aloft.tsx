@@ -4,6 +4,8 @@ import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react
 import { useT, type Key } from '../i18n'
 import { usePage } from '../ui/Hud'
 import { lift, setDown, turn } from './lift'
+import { setting } from '../sutradhar/lines'
+import { chosen } from '../sutradhar/shown'
 import { ON_OFFER } from './perch'
 
 export function Aloft() {
@@ -30,7 +32,7 @@ export function Aloft() {
   return (
     <div className="st-aloft" role="group" aria-label={t('aloft.title')}>
       <div ref={stage} className="st-aloft__stage" onPointerDown={(ev) => { ev.currentTarget.setPointerCapture(ev.pointerId); fingers.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }) }} onPointerMove={drag} onPointerUp={up} onPointerCancel={up} />
-      <div className="st-aloft__bar ui-panel ui-interactive">{ON_OFFER.map((p) => <button key={p.id} type="button" aria-pressed={aloft === p.id} onClick={() => lift(p.id)}>{t(`aloft.${p.id}` as Key)}</button>)}<button ref={down} type="button" className="st-aloft__down" aria-keyshortcuts="Escape U" onClick={setDown}>{t('aloft.down')}</button></div>
+      <div className="st-aloft__bar ui-panel ui-interactive">{chosen(ON_OFFER, setting('walks', 'views'), (p) => p.id).map((p) => <button key={p.id} type="button" aria-pressed={aloft === p.id} onClick={() => lift(p.id)}>{t(`aloft.${p.id}` as Key)}</button>)}<button ref={down} type="button" className="st-aloft__down" aria-keyshortcuts="Escape U" onClick={setDown}>{t('aloft.down')}</button></div>
     </div>
   )
 }

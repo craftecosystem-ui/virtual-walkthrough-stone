@@ -1,14 +1,16 @@
 /** Lifts the visitor into the air over a room and sets them down again where they stood. The body stays on the floor; only the eyes go up. */
 import { get } from '../engine/state'
-import { setting } from '../sutradhar/settings'
+import { setting } from '../sutradhar/lines'
 import { stopGuide } from '../tour/guide'
 import { current, cut, getPage, go, setPage } from '../ui/session'
 import { eye, held, perchFor, PERCHES, type Air, type PerchId } from './perch'
 
 let want: Air = { yaw: 0, down: 50, far: 80 }, now: Air = want, touched = false
 const perch = (id: PerchId) => PERCHES.find((p) => p.id === id)!
-export function lift(id: PerchId = perchFor(get().zone)) {
-  const e = current(); if (!e || get().phase !== 'walk' || e.eyes) return
+/** The one near where one stands, if it is offered; else the first that is. */
+const here = (): PerchId => { const near = perchFor(get().zone), l = setting('walks', 'views'); return l.length && !l.includes(near) ? (l[0] as PerchId) : near }
+export function lift(id: PerchId = here()) {
+  const e = current(); if (!e || get().phase !== 'walk' || e.eyes || !setting('walks', 'aloft')) return
   if (getPage().guide) stopGuide()
   setPage({ sheet: null, station: null })
   go({ zone: perch(id).zone, x: perch(id).mid[0], z: perch(id).mid[2] }, () => {

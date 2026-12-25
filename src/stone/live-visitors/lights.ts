@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import type { Engine } from '../engine/engine'
 import { get } from '../engine/state'
 import { groundY, parted, SEES, zoneAt } from '../world/plan'
+import { setting } from '../sutradhar/lines'
 import { LIVE } from './protocol'
 import type { Peer } from './session'
 
@@ -30,9 +31,9 @@ export class Lights {
   /** Called as it is drawn, so it moves exactly when the picture does. */
   private step() {
     const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000); if (dt < 0.002) return // mirror, second eye
-    this.last = now; const eye = this.e.camera.position, zone = get().zone, sees = SEES[zone], still = get().still, here = new Set<string>(); let n = 0
+    this.last = now; const eye = this.e.camera.position, zone = get().zone, sees = SEES[zone], still = get().still, here = new Set<string>(), most = setting('visitors', 'liveMost'); let n = 0
     for (const p of [...this.peers()].filter((q) => q.placed).sort((a, b) => Number(b.docent) - Number(a.docent) || Math.hypot(a.x - eye.x, a.z - eye.z) - Math.hypot(b.x - eye.x, b.z - eye.z))) {
-      if (n >= LIVE.most) break
+      if (n >= most) break
       here.add(p.id); let s = this.seen.get(p.id); if (!s) this.seen.set(p.id, (s = { x: p.x, y: p.y, z: p.z, k: 0 }))
       const far = Math.hypot(p.x - s.x, p.z - s.z) > 9 || parted(p, s); s.y = p.y; if (far) { s.x = p.x; s.z = p.z; s.k = 0 } // went by the plan, not on foot
       const g = 1 - Math.exp(-dt * 5); s.x += (p.x - s.x) * g; s.z += (p.z - s.z) * g

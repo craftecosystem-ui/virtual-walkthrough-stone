@@ -8,10 +8,12 @@ import type { Engine } from '../engine/engine'
 import { KEYS } from '../engine/film'
 import { get, set, subscribe, type Hour } from '../engine/state'
 import type { Piece } from '../world/collection'
-import { groundY, MUSEUM, parted, RIM, SLOT_BY_ID, STATION_BY_ID, STATIONS, walkable, ZONES, zoneAt, type Station, type ZoneId } from '../world/plan'
+import { groundY, MUSEUM, parted, RIM, SLOT_BY_ID, STATION_BY_ID, walkable, ZONES, zoneAt, type Station, type ZoneId } from '../world/plan'
 import { alongside, beside } from '../world/along'
-import { arrival, beforeStation, beforeWork, readPose, written, type Pose } from '../world/before'
+import { beforeStation, beforeWork, readPose, written, type Pose } from '../world/before'
 import { SITE } from '../../site'
+import { anyClosed, arriveAt, closed, hoursOffered, pressOf, stationShown, stationsShown } from '../sutradhar/shown'
+import { onView } from './content'
 import { getPrefs } from './prefs'
 import type { Cue } from '../sound'
 import { tr } from '../i18n'
@@ -69,7 +71,7 @@ export function attach(e: Engine) {
     e.film.t = at; step(0)
   }
   let was = get()
-  const off = subscribe(() => { const s = get(); if (s.open !== was.open) { cue(s.open ? 'inspect-open' : 'inspect-close'); }
+  const off = subscribe(() => { const s = get(); if (s.open !== was.open) { cue(s.open ? 'inspect-open' : 'inspect-close'); if (s.open && pressOf(s.open) === 'closer') setPage({ closer: true }) }
      if (page.closer && s.phase !== 'inspect') setPage({ closer: false }); if (page.aloft && s.phase !== 'walk') land(); if (s.hour !== was.hour && s.phase !== 'loading') cue('hour'); was = s; if (e.film.hours && !e.film.playing) { e.film.hours = false; shine() } if (page.film && get().phase !== 'film') setPage({ film: null, paused: false }) })
   return () => { off(); shutter?.abort(); closePhoto(); cancelAnimationFrame(fading); pending = null; stay(); if (engine === e) engine = null; setPage({ aloft: null, view: null, live: null, closer: false, guide: null, shoot: false, film: null, sheet: null, paused: false, station: null, near: null }) }
 }
@@ -124,7 +126,7 @@ export async function awaitGoal(goal: Goal, onProgress: (k: number) => void) {
 }
 /** Somebody may go there next: it is fetched before the rest. None: no longer. */
 export const wish = (goal: Goal | null) => engine?.aim(goal, false)
-export const wishRoom = (z: ZoneId | null) => wish(z && goalAt(arrival(z), z))
+export const wishRoom = (z: ZoneId | null) => wish(z && !closed(z) ? goalAt(arriveAt(z, engine?.obstacles()), z) : null)
 let landing: (() => void) | null = null
 /** Go somewhere by the plan. Near by it is a cut; farther off one is lifted out of the mountain and set down again, and so sees where the room lies. */
 function travel(goal: Goal, change: () => void, then?: () => void) {
@@ -157,9 +159,16 @@ export function readLink(): Link {
   if (id) out.piece = id
   const act = h.get('do'); if (act && STATION_BY_ID[act]) out.station = act
   if (z && ZONES.some((k) => k.id === z)) out.zone = z as ZoneId
-  if (hr === 'day' || hr === 'gold' || hr === 'night') out.hour = hr
+  for (const h of hoursOffered()) if (hr === h) out.hour = h
   const at = (q.get('at') ?? '').split(',').map(Number)
   if (!out.piece && !out.zone && !out.station) out.at = readPose(at) ?? undefined
+  // into a room that is closed, or to what is not offered now, no link leads
+  if (out.station && !stationShown(out.station)) delete out.station
+  if (anyClosed()) {
+    if (out.zone && closed(out.zone)) delete out.zone
+    if (out.at && closed(zoneAt(out.at[0], out.at[1], out.at[4]))) delete out.at
+    const p = out.piece && get().pieces.find((q) => q.id === out.piece); if (p && placesOf(p, get().pieces).every((s) => closed(s.zone))) delete out.piece
+  }
   return out
 }
 export function enter({ arrival = true }: { arrival?: boolean } = {}) {
@@ -183,14 +192,16 @@ export function leaveFilm() { const e = engine; if (!e?.film.playing) return; co
 export function seekFilm(k: number) { if (engine?.film.playing) engine.film.t = Math.max(0, Math.min(filmEnd() - 0.2, k * filmEnd())) }
 
 function goRoom(z: ZoneId) { engine!.visitor.goTo(z) }
-export function visitRoom(z: ZoneId) { travel(goalOf({ zone: z }), () => goRoom(z)); setPage({ sheet: null }) }
+/** "The Descent: closed at the moment". True when it is. */
+export function shut(z: ZoneId): boolean { if (!closed(z)) return false; toast(tr().t('room.closed', { room: tr().room(z).name })); return true }
+export function visitRoom(z: ZoneId) { if (shut(z)) return; travel(goalOf({ zone: z }), () => goRoom(z)); setPage({ sheet: null }) }
 /** A place with no room or work of its own. */
 export function visitSpot(...at: Pose) { travel(goalAt(at), () => engine?.teleport(...at)); setPage({ sheet: null }) }
 
 /** The way up or down that E takes here. */
 export function stairs(): 'up' | 'down' | null { const e = engine; return e && get().phase === 'walk' ? wayAt(e.visitor.pos, get().zone, !!nearest()) : null }
 export function takeStairs() {
-  const way = stairs(); if (!way) return
+  const way = stairs(); if (!way || (way === 'up' && shut('rim'))) return
   go(goalOf({ zone: way === 'up' ? 'rim' : 'ring' }), () => {
     if (way === 'up') return goRoom('rim')
     const [x, z] = RIM.door, obs = engine!.obstacles()
@@ -201,19 +212,19 @@ export function takeStairs() {
 
 /** Stand in front of a work, as far back as its size asks for and the room allows. */
 export function standBefore(id: string) { const f = workAt(id); if (f) face(...f) }
-function workAt(id: string): [Pose | null, ZoneId] | null { const p = get().pieces.find((x) => x.id === id), s = p && placesOf(p, get().pieces)[0]; return p && s ? [beforeWork(engine!.obstacles(), s, p.height), s.zone] : null }
+function workAt(id: string): [Pose | null, ZoneId] | null { const p = get().pieces.find((x) => x.id === id), at = p && placesOf(p, get().pieces), s = at && (at.find((q) => !closed(q.zone)) ?? at[0]); return p && s ? [beforeWork(engine!.obstacles(), s, p.height), s.zone] : null }
 function stationAt(id: string): [Pose | null, ZoneId] | null { const s = STATION_BY_ID[id]; return s ? [beforeStation(engine!.obstacles(), id), s.zone] : null }
 /** Where a link leads. */
 export function goalOf(l: Link): Goal {
   if (l.at) return goalAt(l.at)
-  const f = (l.piece && workAt(l.piece)) || (l.station && stationAt(l.station)); if (f) return goalAt(f[0] ?? arrival(f[1]), f[1])
-  const z = l.zone ?? 'court'; return goalAt(arrival(z), z)
+  const f = (l.piece && workAt(l.piece)) || (l.station && stationAt(l.station)); if (f) return goalAt(f[0] ?? arriveAt(f[1], engine?.obstacles()), f[1])
+  const z = l.zone ?? 'court'; return goalAt(arriveAt(z, engine?.obstacles()), z)
 }
 /** Stand in front of a demonstration, a game or the market desk. */
 function standAt(id: string) { const f = stationAt(id); if (f) face(...f) }
 /** Stand there, or in the middle of the room if there is nowhere to stand before it. */
 function face(at: Pose | null, zone: ZoneId) { if (at) engine!.teleport(...at); else goRoom(zone) }
-export function visitPiece(id: string, open = false) { travel(goalOf({ piece: id }), () => standBefore(id), open ? () => engine?.openPiece(id) : undefined); setPage({ sheet: null }) }
+export function visitPiece(id: string, open = false) { const at = workAt(id); if (at && shut(at[1])) return; travel(goalOf({ piece: id }), () => standBefore(id), open ? () => engine?.openPiece(id) : undefined); setPage({ sheet: null }) }
 /** One step of walking along with somebody: on foot when they are near and in sight, by a cut when they are not, or are on another floor. */
 let jumped = 0
 export function walkWith(to: { x: number; y: number; z: number }) {
@@ -224,9 +235,9 @@ export function walkWith(to: { x: number; y: number; z: number }) {
   const at = beside(to, obs, MUSEUM); if (at) { jumped = now; return go(goalAt(at), () => { walk(); e.teleport(...at) }) }
 }
 /** "Take me there". */
-export function visitStation(id: string) { travel(goalOf({ station: id }), () => standAt(id)); setPage({ sheet: null }) }
+export function visitStation(id: string) { const s = STATION_BY_ID[id]; if ((s && shut(s.zone)) || !stationShown(id)) return; travel(goalOf({ station: id }), () => standAt(id)); setPage({ sheet: null }) }
 /** Opens the work in front, or walks up to one that is farther off and opens it there. */
-export function openPiece(id: string) { setPage({ station: null }); engine?.visitor.approach(id) }
+export function openPiece(id: string) { if (pressOf(id) === 'none') return; setPage({ station: null }); engine?.visitor.approach(id) }
 
 /* ---- things to do */
 const REACH = 2.4
@@ -234,7 +245,7 @@ const REACH = 2.4
 export function stationHere(): Station | null {
   const e = engine; if (!e || get().phase !== 'walk') return null
   const { pos, yaw } = e.visitor; let best: Station | null = null, d0 = 1e9
-  for (const s of STATIONS) { const dx = s.x - pos.x, dz = s.z - pos.z, d = Math.hypot(dx, dz); if (d < s.r + REACH && d < d0 && s.zone === get().zone && !parted(pos, s) && (dx * Math.sin(yaw) - dz * Math.cos(yaw)) / d > 0.35) { best = s; d0 = d } }
+  for (const s of stationsShown()) { const dx = s.x - pos.x, dz = s.z - pos.z, d = Math.hypot(dx, dz); if (d < s.r + REACH && d < d0 && s.zone === get().zone && !parted(pos, s) && (dx * Math.sin(yaw) - dz * Math.cos(yaw)) / d > 0.35) { best = s; d0 = d } }
   return best
 }
 /** Metres from the visitor to a station's edge. */
@@ -247,7 +258,7 @@ export function nearest(): { station: string } | { piece: string } | null {
   const s = p && engine?.stood(p.id)?.slot; if (!p || !s || !v) return { station: st.id }
   return Math.hypot(s.x - v.x, s.z - v.z) - s.r < stationAway(st) ? { piece: p.id } : { station: st.id }
 }
-export function openStation(id: string) { if (STATION_BY_ID[id] && get().phase === 'walk') { cue('inspect-open'); setPage({ station: id, sheet: null }) } }
+export function openStation(id: string) { if (STATION_BY_ID[id] && stationShown(id) && get().phase === 'walk') { cue('inspect-open'); setPage({ station: id, sheet: null }) } }
 export function closeStation() { if (page.station) { cue('inspect-close'); setPage({ station: null }) } }
 let turning = 0
 /** Turn, without hurry, to look at a point on the floor plan. */
@@ -264,7 +275,7 @@ export function lookClosely() { const id = get().near; if (!id || !engine) retur
 export function closePiece() { engine?.closePiece() }
 /** The works of one room in the order they stand, for "next" and "previous". */
 export function neighbours(id: string): [Piece, Piece] | null {
-  const all = get().pieces.filter((p) => !p.held && SLOT_BY_ID[p.slot]), p = all.find((x) => x.id === id); if (!p) return null
+  const all = onView(get().pieces), p = all.find((x) => x.id === id); if (!p) return null
   const z = engine?.stood(id)?.slot.zone ?? SLOT_BY_ID[p.slot].zone, room = all.filter((x) => placesOf(x, all).some((s) => s.zone === z)), i = room.indexOf(p)
   return room.length < 2 ? null : [room[(i + room.length - 1) % room.length], room[(i + 1) % room.length]]
 }
@@ -279,7 +290,7 @@ export const detailComing = (id: string) => { const e = engine, q = e?.stood(id)
 const eye = new Vector3(), dir = new Vector3()
 export function facing(): string | null {
   const e = engine, c = e?.visitor.body?.c; if (!e || !c || get().phase !== 'walk') return null
-  const v = e.visitor, works = [...e.placed.values()].map((q) => ({ id: q.piece.id, slot: q.slot, height: q.piece.height, radius: q.radius }))
+  const v = e.visitor, works = [...e.placed.values()].filter((q) => pressOf(plainId(q.piece.id)) !== 'none').map((q) => ({ id: q.piece.id, slot: q.slot, height: q.piece.height, radius: q.radius }))
   const q = faced({ x: v.pos.x, z: v.pos.z, yaw: v.yaw }, get().zone, works, (o) => { eye.set(v.pos.x, v.pos.y + 1.66, v.pos.z); dir.set(o.slot.x, o.slot.y + o.height / 2, o.slot.z).sub(eye); const l = dir.length(); return c.cast(eye, dir.divideScalar(l), Math.max(0.1, l - o.radius - 0.2)) === Infinity })
   return q && plainId(q.id)
 }

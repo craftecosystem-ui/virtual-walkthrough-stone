@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useStone } from '../engine/state'
 import { useT } from '../i18n'
+import { setting } from '../sutradhar/lines'
 import { useDesk } from '../ui/desk'
 import { setPrefs, usePrefs } from '../ui/prefs'
 import { getPage, setPage, toast, visitPiece } from '../ui/session'
@@ -10,7 +11,7 @@ import { live, useLive } from './live'
 
 /** In the "More" sheet: how many are here, whether to be seen, and leading a tour for those who may. */
 export function LiveSection() {
-  const v = useLive(), { t } = useT(), { company } = usePrefs(), { user } = useDesk(), may = !!user && user.role !== 'visitor'
+  const v = useLive(), { t } = useT(), { company } = usePrefs(), { user } = useDesk(), may = !!user && user.role !== 'visitor' && setting('visitors', 'school')
   const lead = async () => { if (!(await live()?.lead())) toast(t('live.refused')) }
   return (
     <fieldset className="ui-a11y st-set"><legend className="ui-kicker">{t('live.title')}</legend>

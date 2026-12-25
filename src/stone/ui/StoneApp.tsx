@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Engine } from '../engine/engine'
 import { onMoment } from '../engine/events'
 import { get, set, subscribe, useStone, type Tier } from '../engine/state'
-import { speakIn, langInLink, tr, useT } from '../i18n'
+import { dress, speakIn, langInLink, tr, useT } from '../i18n'
 import { languageOf } from '../i18n/languages'
 import { en } from '../i18n/en'
 import { house } from '../i18n/more/house'
@@ -22,12 +22,14 @@ import { GuideCard } from '../tour/GuideCard'
 import { holdGuide, lastStop, nextStop, startGuide, stopGuide } from '../tour/guide'
 import { Hint, Hop, Hud, MarkFinds, NewSeal, Prompt, RoomSeals, Stick, usePage } from './Hud'
 import { Inspect, nextPiece } from './Inspect'
-import { MapCard, planShown } from './Map'
-import { getPrefs, gradeOf, setPrefs, usePrefs } from './prefs'
+import { MapCard } from './Map'
+import { getPrefs, gradeOf, planShown, setPrefs, usePrefs } from './prefs'
 import { bringBack, daylight, openDaylight } from './daylight'
 import * as Regain from './regain'
 import { loadStoneContent } from '../content/load'
-import { hold as holdValues } from '../sutradhar/settings'
+import { hold as holdValues, setting, touched } from '../sutradhar/lines'
+import { dressPanels } from '../sutradhar/look'
+import { closed, hoursOffered, offered, onDays, signOf } from '../sutradhar/shown'
 import { brought } from './brought'
 import { applyFilm, connectStudio } from '../content/preview'
 import { hourAt, lightAt } from '../sky/sun'
@@ -104,26 +106,26 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         const asked = switches(), office = asked && (await import('../../museum/sutradhar/page')); if (asked) office?.begin(asked, () => [current(), get()], /* what Escape closes here */ () => { const p = getPage(); return covered() || p.shoot || !!p.station || !!p.guide })
         const [{ Engine: E }, { KEYS }, content] = await Promise.all([brought(() => import('../engine/engine'), () => dead), brought(() => import('../engine/film'), () => dead), loadStoneContent({ exhibition, preview: q.has('preview') && !asked?.preview, ...(asked && office ? { fetch: office.asking(asked) } : {}) })])
         if (dead) return
-        if (content.values) holdValues(content.values) // with a curator's drafts in them, or newer than the page
+        if (content.values) { holdValues(content.values); dress(); dressPanels() } // with a curator's drafts in them, or newer than the page
         const e = (engine = new E(canvas, tier)); e.fixedScale = hold.current
         e.onSound = (c) => { atWork(); noise?.work(c) }
         // the demonstrations load their makers when their room comes near
         void import(/* turbopackOptional: true */ '../making').then((m) => { if (!dead) e.makers = { ...m.MAKERS, ...PROP_MAKERS } }).catch(() => {})
-        applyFilm(KEYS, content.film); const pieces = content.pieces, detach = attach(e)
+        applyFilm(KEYS, content.film); const pieces = onDays(content.pieces) as typeof content.pieces, detach = attach(e)
         // the curator's studio shows this page in a frame and sends every edit
-        const studio = connectStudio({ onContent: (c) => { applyFilm(KEYS, c.film); set({ pieces: c.pieces }); e.setPieces(c.pieces) }, onShow: (id) => { if (get().phase !== 'loading') visitPiece(id) }, onFilm: (t) => { if (get().phase !== 'loading') playFrom(t) } })
+        const studio = connectStudio({ onContent: (c) => { applyFilm(KEYS, c.film); const l = onDays(c.pieces) as typeof c.pieces; set({ pieces: l }); e.setPieces(l) }, onShow: (id) => { if (get().phase !== 'loading') visitPiece(id) }, onFilm: (t) => { if (get().phase !== 'loading') playFrom(t) } })
         const dusk = openDaylight(e, back ? 'keep' : readLink().hour ?? (content.opening === 'local' ? null : content.opening)); off = () => { detach(); studio.close(); dusk() }; set({ pieces }); window.__museum = handle(e) as never
         const l = readLink(), goal = !!back || !!(l.at || l.piece || l.zone || l.station) // a link into a room: that room comes before all others, behind the opening page
         await e.load(pieces, (n) => { if (!dead) set({ progress: goal ? n * 0.6 : n }) }, goal)
         if (dead) return
         if (goal) { await awaitGoal(back ? goalAt([back.x, back.z, 0, 0, back.y]) : goalOf(l), (k) => { if (!dead) set({ progress: 0.6 + 0.4 * k }) }); if (dead) return }
         studio.send({ stone: 'ready' })
-        if (!hush && !shots) void import('../visits').then((v) => { if (!dead) uncount = v.countVisit(e) }).catch((x) => report(x, 'visits'))
+        if (!hush && !shots && setting('visitors', 'counting')) void import('../visits').then((v) => { if (!dead) uncount = v.countVisit(e) }).catch((x) => report(x, 'visits'))
         // how fast the rooms run, for the museums' office: numbers only, from one visit in ten
-        if (!hush && !shots) void import('../../museum/sutradhar/pace').then((m) => { if (!dead) unpace = m.startPace(() => { const s = get(); return s.phase === 'walk' && s.zone ? { room: s.zone, tier: s.tier } : null }) }).catch(() => {})
+        if (!hush && !shots && setting('visitors', 'counting')) void import('../../museum/sutradhar/pace').then((m) => { if (!dead) unpace = m.startPace(() => { const s = get(); return s.phase === 'walk' && s.zone ? { room: s.zone, tier: s.tier } : null }) }).catch(() => {})
         if (!hush) void openSound(e).then((s) => { if (dead) s.dispose(); else { noise = s; onCue(s.cue); setSound(s) } }).catch((x) => report(x, 'sound'))
         if (back) { const b = back; back = null; set({ phase: 'walk' }); e.teleport(b.x, b.z, b.yaw, b.pitch, b.y); if (b.rain) e.already = 300; e.start(); setAgain(false) }
-        else { backdrop(); e.start(); if (q.has('autostart') && q.has('guided')) startGuide(+(q.get('guided') || 1) - 1); else if (q.has('autostart')) { enter({ arrival: !q.has('noarrival') && !shots && !q.has('tour') }); if (q.has('tour')) playFilm() } }
+        else { backdrop(); e.start(); if (q.has('autostart') && q.has('guided') && offered('guide')) startGuide(+(q.get('guided') || 1) - 1); else if (q.has('autostart')) { enter({ arrival: !q.has('noarrival') && !shots && !(q.has('tour') && offered('film')) }); if (q.has('tour') && offered('film')) playFilm() } }
         if (returning) { returning = false; Regain.stands(Date.now()) }
       } catch (x) { if (!dead) { console.error(x); report(x, 'load'); setTrouble('load') } }
     })()
@@ -132,7 +134,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
 
   // the language: a link's wins, then the one chosen before; the words arrive a moment later
   useEffect(() => { const l = langInLink(); if (l && l !== getPrefs().lang) setPrefs({ lang: l }) }, [])
-  useEffect(() => onMoment((m) => { if (m.k === 'noway') toast(tr().t(m.nearer ? 'way.nearest' : 'way.none'), 4200); if (m.k === 'looking') toast(tr().t('way.looking'), 2600) }), [])
+  useEffect(() => onMoment((m) => { if (m.k === 'noway') toast(tr().t(m.nearer ? 'way.nearest' : 'way.none'), 4200); if (m.k === 'looking') toast(tr().t('way.looking'), 2600); if (m.k === 'shut') toast(tr().t('room.closed', { room: tr().room(m.zone).name })) }), [])
   useEffect(() => { let on = true; void speakIn(prefs.lang).then((ok) => { if (on && !ok) setPrefs({ lang: tr().lang }) }); return () => { on = false } }, [prefs.lang])
   useEffect(() => { host.current?.querySelector('canvas')?.setAttribute('aria-label', t('canvas.label')) }, [t, trouble, tier, round])
   useEffect(() => { if (!hush && !shots) void openDesk() }, [hush, shots])
@@ -160,14 +162,14 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
   useEffect(() => { document.title = `${t('door.enter')} · ${site}` }, [t, site])
   useEffect(() => { const c = document.documentElement.classList; c.toggle('a11y-contrast', prefs.contrast); c.toggle('a11y-large', prefs.large); c.toggle('a11y-reduce-motion', prefs.still); return () => c.remove('a11y-contrast', 'a11y-large', 'a11y-reduce-motion') }, [prefs.contrast, prefs.large, prefs.still])
   // the rooms' names on the boards beside their doors, once the letters they are cut in are there
-  const built = phase !== 'loading'
+  const built = phase !== 'loading', barred = useStone(() => (touched() ? setting('rooms', 'closed').join() : ''))
   useEffect(() => {
     const el = host.current, signs = current()?.signs; if (!built || !el || !signs) return
     const wall = tr(), h = wall.part(house); current()?.panels?.write({ lang: h.lang === 'en' ? 'en' : wall.lang, t: (k) => h(k as keyof typeof house), by: h.lang === 'en' ? en['entry.presentedBy'] : wall.t('entry.presentedBy') })
-    let on = true; const w = tr(), cut = getComputedStyle(el).getPropertyValue('--cut').trim() || 'serif', name = (z: ZoneId) => w.room(z).name
+    let on = true; const w = tr(), cut = getComputedStyle(el).getPropertyValue('--cut').trim() || 'serif', name = (z: ZoneId) => { const own = signOf(z, w.lang, w.room(z).name); return closed(z) ? w.t('room.closed', { room: own }) : own }
     void document.fonts.load(`600 60px ${cut}`, ZONES.map((z) => name(z.id)).join(' ')).catch(() => []).then(() => { if (on) signs.write(name, cut, w.lang) })
     return () => { on = false }
-  }, [t, built, tier, round])
+  }, [t, built, tier, round, barred])
   // the door stays a moment longer than the wait for it, to fade
   const outside = phase === 'loading' || phase === 'ready', [door, setDoor] = useState(true)
   useEffect(() => { const k = setTimeout(() => setDoor(outside), outside ? 0 : 1150); return () => clearTimeout(k) }, [outside])
@@ -191,7 +193,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     if (s === 'film') { if (k === 'escape') leaveFilm(); else if (k === ' ') { ev.preventDefault(); setPage({ paused: !getPage().paused }) } return }
     if (s === 'inspect') {
       const d = ({ arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, 1], arrowdown: [0, -1] } as Record<string, [number, number]>)[k]
-      if (k === 'escape') closePiece(); else if (k === '+' || k === '=') e?.zoom(0.88); else if (k === '-') e?.zoom(1.14); else if (k === 'n') nextPiece(1); else if (k === 'c') setPage({ closer: true }); else if (k === 'p') setPage({ shoot: true })
+      if (k === 'escape') closePiece(); else if (k === '+' || k === '=') e?.zoom(0.88); else if (k === '-') e?.zoom(1.14); else if (k === 'n') nextPiece(1); else if (k === 'c') setPage({ closer: true }); else if (k === 'p') { if (offered('photo')) setPage({ shoot: true }) }
       else if (d) { ev.preventDefault(); if (ev.shiftKey) { lampAt.x = Math.max(-0.95, Math.min(0.95, lampAt.x + d[0] * 0.1)); lampAt.y = Math.max(-0.95, Math.min(0.95, lampAt.y + d[1] * 0.1)); e?.lamp(lampAt.x, lampAt.y) } else e?.orbit(d[0] * 0.12, d[1] * 0.08) }
       return
     }
@@ -206,8 +208,8 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     else if (k === 'e') { if (stairs()) takeStairs(); else { const n = nearest(); if (n) { if ('piece' in n) openPiece(n.piece); else openStation(n.station) } } }
     else if (k === 'v') { if (!ev.repeat && matchMedia('(pointer: fine)').matches) e?.visitor.hold(!get().held) }
     else if (k === 'f') { if (!ev.repeat) set({ torch: !get().torch }) }
-    else if (k === '1') setHour('day'); else if (k === '2') setHour('gold'); else if (k === '3') setHour('night')
-    else if (k === 'm') { if (ev.shiftKey) setPage({ sheet: 'map' }); else setPrefs({ plan: !planShown(getPrefs().plan) }) } else if (k === 'l') setPage({ sheet: 'works', kept: false }); else if (k === 's' && ev.shiftKey && isStaff(getDesk().user?.role)) setPage({ sheet: 'staff' }); else if (k === 'u') lift(); else if (k === 't') setPage({ sheet: 'todo' }); else if (k === 'k') setPage({ sheet: 'passport' }); else if (k === 'g') { if (getDesk().online) setPage({ sheet: 'book' }) } else if (k === 'p') setPage({ shoot: true }); else if (k === '?' || k === 'h') setPage({ sheet: 'options' })
+    else if (k === '1' || k === '2' || k === '3') { const h = (['day', 'gold', 'night'] as const)[+k - 1]; if (hoursOffered().includes(h)) setHour(h) }
+    else if (k === 'm') { if (ev.shiftKey) setPage({ sheet: 'map' }); else setPrefs({ plan: !planShown(getPrefs().plan) }) } else if (k === 'l') setPage({ sheet: 'works', kept: false }); else if (k === 's' && ev.shiftKey && isStaff(getDesk().user?.role)) setPage({ sheet: 'staff' }); else if (k === 'u') lift(); else if (k === 't') { if (offered('todo')) setPage({ sheet: 'todo' }) } else if (k === 'k') { if (offered('passport')) setPage({ sheet: 'passport' }) } else if (k === 'g') { if (getDesk().online && offered('book')) setPage({ sheet: 'book' }) } else if (k === 'p') { if (offered('photo')) setPage({ shoot: true }) } else if (k === '?' || k === 'h') setPage({ sheet: 'options' })
   }, [])
   useEffect(() => { document.addEventListener('keydown', keys); return () => document.removeEventListener('keydown', keys) }, [keys])
 
@@ -226,7 +228,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
           {inside && <MapCard yields={phase === 'inspect' || !!page.station || !!page.sheet} />}
           {phase === 'walk' && !page.station && page.guide && <GuideCard />}
           {phase === 'walk' && page.aloft && <Aloft />}
-          {phase === 'walk' && !page.station && !page.aloft && <>{!page.guide && <Prompt />}{!page.photo && !page.guide && <Hint />}{touch && <><Stick /><Hop /></>}</>}
+          {phase === 'walk' && !page.station && !page.aloft && <>{!page.guide && <Prompt />}{!page.photo && !page.guide && <Hint />}{touch && <>{setting('walking', 'touch') && <Stick />}<Hop /></>}</>}
           {phase === 'walk' && page.station && <StationPanel id={page.station} />}
           {phase === 'inspect' && <Inspect />}
           {phase === 'inspect' && page.closer && <Closer />}
@@ -236,9 +238,9 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
           {page.shoot && <PhotoMode />}
           {again ? <Applying lost={again === 'lost'} /> : (door || outside) && <Threshold leaving={!outside} />}
         </div>
-        {!hush && inside && <><RoomSeals />{!page.aloft && <MarkFinds />}</>}
-        {inside && !hush && <TrailWatch />}{inside && !page.shoot && prefs.heard && <Heard />}
-        {inside && !hush && <HuntWatch />}
+        {!hush && inside && offered('passport') && <><RoomSeals />{!page.aloft && <MarkFinds />}</>}
+        {inside && !hush && offered('trail') && <TrailWatch />}{inside && !page.shoot && prefs.heard && <Heard />}
+        {inside && !hush && offered('eye') && <HuntWatch />}
         <Modals sheet={page.sheet} live={<>{headset && <HeadsetSection />}{company && <LiveSection />}</>} />
         {company && inside && <LiveWatch />}
         <Photo />

@@ -1,8 +1,8 @@
 /** What the visitor chose, kept on this device only. */
 import { useSyncExternalStore } from 'react'
 import type { Tier } from '../engine/state'
-import { isLang, type Lang } from '../i18n/core'
-import { setting } from '../sutradhar/settings'
+import { isLang, langsOffered, type Lang } from '../i18n/core'
+import { held, setting } from '../sutradhar/lines'
 
 /** The museum's three grades, the device's own choice between them, and the highest of them held at full resolution. */
 export type Quality = Tier | 'auto' | 'ultra'
@@ -12,7 +12,12 @@ const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-redu
 let prefs: Prefs = { quality: 'auto', still: false, captions: true, heard: false, labels: true, sound: true, voice: false, volume: 0.7, seen: false, sense: 1, buzz: true, plan: null, map: 'whole', contrast: false, large: false, lang: 'en', company: true }
 let read = false
 /** What the curators begin with, where nobody has chosen yet. */
-const first = (): Partial<Prefs> => ({ still: calm() || setting('walking', 'still'), sound: setting('sound', 'on'), voice: setting('sound', 'guide'), heard: setting('sound', 'captions') })
+const tongueAtFirst = (): Lang => {
+  const want = setting('languages', 'start'), offered = langsOffered(held()).map((l) => l.id)
+  if (want === 'device') { for (const l of navigator.languages ?? []) { const id = l.toLowerCase().split('-')[0]; if (isLang(id) && offered.includes(id)) return id } return 'en' }
+  return isLang(want) && offered.includes(want) ? want : 'en'
+}
+const first = (): Partial<Prefs> => ({ lang: tongueAtFirst(), contrast: setting('visitors', 'contrast'), large: setting('visitors', 'large'), labels: setting('visitors', 'labels'), still: calm() || setting('walking', 'still'), sound: setting('sound', 'on'), voice: setting('sound', 'guide'), heard: setting('sound', 'captions') })
 const subs = new Set<() => void>()
 export function getPrefs(): Prefs {
   if (!read && typeof window !== 'undefined') {
@@ -34,6 +39,8 @@ export function setPrefs(p: Partial<Prefs>) {
   try { localStorage.setItem(KEY, JSON.stringify(prefs)) } catch { /* storage blocked */ }
   subs.forEach((f) => f())
 }
+/** The map in the corner, shown or not, until the visitor says otherwise: open where there is room for it. */
+export const planShown = (plan: boolean | null) => plan ?? { wide: innerWidth > 900, open: true, closed: false }[setting('map', 'open')]
 export const usePrefs = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f) } }, getPrefs, getPrefs)
 
 const RANK: readonly Tier[] = ['low', 'medium', 'high'], onPhone = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900

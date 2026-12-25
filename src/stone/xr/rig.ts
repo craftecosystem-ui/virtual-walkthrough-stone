@@ -9,8 +9,9 @@ import type { Engine } from '../engine/engine'
 import { get } from '../engine/state'
 import { LANGS, speakIn, tr } from '../i18n'
 import { OWN_LAYER } from '../live-visitors/lights'
-import { groundY, walkable } from '../world/plan'
-import { setting } from '../sutradhar/settings'
+import { groundY, walkable, zoneAt } from '../world/plan'
+import { setting } from '../sutradhar/lines'
+import { closed } from '../sutradhar/shown'
 import { arc, pointedAt, SNAP, standOn, toMuseum, turnBy, type Floor, type V3 } from './aim'
 import { setPrefs } from '../ui/prefs'
 import { CARD, drawCard, drawTongues, tongueAt, turns } from './card'
@@ -40,7 +41,7 @@ export async function runHeadset(e: Engine, session: XRSession, onEnd: () => voi
   const pos = new THREE.Vector3(), q = new THREE.Quaternion(), turnQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0)
   const place = (o: THREE.Object3D, t: XRRigidTransform) => { o.position.set(...toMuseum(floor, t.position)); o.quaternion.copy(turnQ.setFromAxisAngle(UP, floor.turn)).multiply(q.set(t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w)); o.updateMatrixWorld() }
   const pointing = (o: THREE.Object3D): [V3, V3] => { pos.set(0, 0, -1).applyQuaternion(o.quaternion); return [o.position.toArray(), pos.toArray()] }
-  const go = (to: V3) => { goal ??= { to } }
+  const go = (to: V3) => { if (!closed(zoneAt(to[0], to[2], to[1]))) goal ??= { to } }
   const close = () => { story = ''; choosing = false; slab.visible = false }
   const print = (c: HTMLCanvasElement) => { slabMat.uniforms.uMap.value?.dispose(); const t = new THREE.CanvasTexture(c); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; slabMat.uniforms.uMap.value = t; slabMat.uniforms.uHas.value = 1 }
   /** The slab is pressed at (u, v): its last line turns it over to the languages, a name there turns it back in that language, anything else puts it away. */

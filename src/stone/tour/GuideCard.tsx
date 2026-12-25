@@ -9,8 +9,8 @@ import { planShown } from '../ui/Map'
 import { setPrefs, usePrefs } from '../ui/prefs'
 import { current, openStation } from '../ui/session'
 import { Speaker } from '../ui/voice'
-import { goOn, heed, holdGuide, lastStop, nextStop, startGuide, stopGuide } from './guide'
-import { wordsAt } from './stops'
+import { againGuide, goOn, heed, holdGuide, lastStop, nextStop, stopGuide } from './guide'
+import { recordingAt, wordsAt } from './stops'
 
 export function GuideCard() {
   const { guide: g, sheet } = usePage(), pieces = useStone((s) => s.pieces), prefs = usePrefs(), w = useT(), { t } = w, aloud = prefs.voice && prefs.sound, was = useRef(aloud)
@@ -28,12 +28,12 @@ export function GuideCard() {
       </div>
       <div className="ui-tour__bar" aria-hidden="true"><div className="ui-tour__bar-fill" style={{ transform: `scaleX(${done ? 1 : (g.i + (g.stage === 'look' ? 1 : 0)) / g.n})` }} /></div>
       <div className="ui-tour__controls">
-        {done ? <><button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={() => startGuide()}>{t('walk.again')}</button><button type="button" className="ui-btn ui-btn--sm" onClick={stopGuide}>{t('walk.free')}</button></> : <>
+        {done ? <><button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={againGuide}>{t('walk.again')}</button><button type="button" className="ui-btn ui-btn--sm" onClick={stopGuide}>{t('walk.free')}</button></> : <>
           <div className="ui-tour__transport">
             <button type="button" className="ui-icon-btn" aria-label={t('walk.back')} data-tip={`${t('walk.back')} · [`} aria-keyshortcuts="[" disabled={g.i === 0} onClick={lastStop}><IconPrev /></button>
             <button type="button" className="ui-icon-btn ui-tour__play" aria-label={t(g.held ? 'walk.on' : 'film.pause')} data-tip={`${t(g.held ? 'walk.on' : 'film.pause')} · Space`} onClick={holdGuide}>{g.held ? <IconPlay /> : <IconPause />}</button>
             <button type="button" className="ui-icon-btn" aria-label={t(walking ? 'walk.skip' : 'walk.next')} data-tip={`${t(walking ? 'walk.skip' : 'walk.next')} · ]`} aria-keyshortcuts="]" onClick={nextStop}><IconNext /></button>
-            {Speaker.available && <button type="button" className="ui-icon-btn" aria-pressed={aloud} aria-label={t('walk.voice')} data-tip={t('walk.voice')} onClick={() => setPrefs(aloud ? { voice: false } : { voice: true, sound: true })}><IconNarration />{!aloud && <span className="ui-tour__slash" aria-hidden="true" />}</button>}
+            {(Speaker.available || !!recordingAt(g.place, w.lang)) && <button type="button" className="ui-icon-btn" aria-pressed={aloud} aria-label={t('walk.voice')} data-tip={t('walk.voice')} onClick={() => setPrefs(aloud ? { voice: false } : { voice: true, sound: true })}><IconNarration />{!aloud && <span className="ui-tour__slash" aria-hidden="true" />}</button>}
           </div>
           {(piece || station) && g.stage === 'look' && <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm ui-tour__more" aria-label={t('walk.more')} onClick={() => (piece ? current()?.openPiece(piece) : openStation(station!))}><IconInfo /> <span className="ui-tour__more-long">{t('walk.more')}</span><span className="ui-tour__more-short">{t('walk.moreShort')}</span></button>}
         </>}
