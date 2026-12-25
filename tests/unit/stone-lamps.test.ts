@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { noFlame } from '../../src/stone/engine/alight'
+import { DUSK, noFlame } from '../../src/stone/engine/alight'
 import { LAMP, lampColour } from '../../src/stone/engine/lamps'
 import { turning } from '../../src/stone/world/layout'
 import * as P from '../../src/stone/world/plan'
@@ -40,6 +40,7 @@ test('all turning stairs, the hidden one in the tower too, have a lamp every hal
 test('the lamps along the way in stand clear of the path, and a point finds its two nearest by one root', () => {
   const l = wayIn(), root = (z: number) => (WAY.first - Math.sqrt(WAY.first ** 2 - 4 * WAY.less * (WAY.from - z))) / (2 * WAY.less)
   assert.equal(l.length, ROW)
+  const c = DUSK.cleft!; assert.ok(c.day! > 0, 'before the door the day does not come down either'); assert.deepEqual(l.slice(-c.stands.length).map(([x, , z]) => [x, z]), c.stands, 'only the standing lamps, the last of the row, burn by day')
   l.slice(0, WAY.bowls).forEach(([x, , z, k], i) => {
     assert.ok(Math.abs(root(z) - i) < 1e-6, `the ${i + 1}. bowl is not where the program looks for it`)
     const off = Math.abs(x - P.cleftX(z)); assert.ok(off > 0.9 && off < P.cleftHalf(z) - 0.25, `the ${i + 1}. bowl stands in the way or in the rock: ${off.toFixed(2)} of ${P.cleftHalf(z).toFixed(2)}`)
