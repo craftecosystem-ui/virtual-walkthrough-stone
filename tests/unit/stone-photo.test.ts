@@ -27,12 +27,12 @@ test('the pieces of a photograph stay few and short, on a quick card and a slow 
     for (let k = 0; k < 12; k++) {
       const r = { n: 0, ms: 0, longest: 0 }
       for (let y = 0; y < h; ) { const s = p.size(what), th = Math.min(s, h - y), tw = what === 'shade' || th === h ? w : s * 2; const took: number[] = []
-        for (let x = 0; x < w; x += tw) { const dear = (low ? y < h / 3 : y > (h * 2) / 3) ? 0.1 : 1.45 /* sky and stone */, work = (look * dear * th * Math.min(tw, w - x)) / (w * h), other = chance() < 0.01 ? 300 : chance() * 5; r.n++; r.ms += work + other + 5; r.longest = Math.max(r.longest, work); took.push(work + other) }
+        for (let x = 0; x < w; x += tw) { const dear = (low ? y < h / 3 : y > (h * 2) / 3) ? 0.1 : 1.45 /* sky and stone */, work = (look * dear * th * Math.min(tw, w - x)) / (w * h), other = chance() < 0.02 ? 900 : chance() * 5; r.n++; r.ms += work + other + 5; r.longest = Math.max(r.longest, work); took.push(work + other) }
         y += th; p.add(what, k, took) }
-      p.settle(); rounds.push(r)
+      p.settle(k); rounds.push(r)
     }
     for (const [i, r] of rounds.slice(1).entries()) assert.ok(r.longest < 400, `round ${i + 1}, ${low}, all ${rounds.map((q) => `${q.n}:${Math.round(q.longest)}`).join(" ")}, ${what}, ${look}: a piece of ${Math.round(r.longest)} ms`)
-    const late = rounds.slice(4), n = late.reduce((a, r) => a + r.n, 0) / late.length; assert.ok(n < 12 + look / 15, `${what}, ${look}: ${n} pieces a round`)
+    const late = rounds.slice(4), n = late.reduce((a, r) => a + r.n, 0) / late.length; assert.ok(n < 20 + look / 15, `${what}, ${look}: ${n} pieces a round`)
   }
 })
 

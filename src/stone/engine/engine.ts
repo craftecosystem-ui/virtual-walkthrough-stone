@@ -1640,7 +1640,7 @@ export class Engine {
         if (!this.asOne) await without(stones, () => timed('water', k, h, () => { const auto = this.gl.autoClear; this.gl.autoClear = false; this.gl.setRenderTarget(rt); this.gl.render(this.scene, cam); this.gl.autoClear = auto })); if (k === 0) lap('shade')
         cam.clearViewOffset(); const mean = avg; await timed('mean', k, h, () => { pic = mean.add(rt.texture) }); await timed('show', k, h, () => this.post.run(cam, this.expo, time, pic!)); o.onProgress?.(PREPARED + (1 - PREPARED) * ((k + 1) / total), true)
         const shown = performance.now(); await new Promise<void>((r) => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); r() }) }); spend('the screen', performance.now() - shown) // a page that lies behind another draws no frames
-        if (whole) { const t = performance.now(); await done(); spend('waiting for the card, whole round', performance.now() - t); if (performance.now() - begun > 400) whole = false } else if (!this.asOne) { sizes.settle(); if (work < 2 * AIM) whole = true /* what a single piece may take */ }
+        if (whole) { const t = performance.now(); await done(); spend('waiting for the card, whole round', performance.now() - t); if (performance.now() - begun > 400) whole = false } else if (!this.asOne) { sizes.settle(k); if (work < 2 * AIM) whole = true /* what a single piece may take */ }
         this.rounds.push(Math.round(performance.now() - begun)); alive(); if (rt.width !== w || rt.height !== h) throw new Error('cancelled')
       }
       this.post.run(cam, this.expo, time, pic); const saving = performance.now()

@@ -15,16 +15,17 @@ export class Pieces {
   known(what: string) { return this.rows[what] !== undefined }
   /** How many rows; the pieces of the rays are twice as wide as high, those of all else as wide as the picture. */
   size(what: string) { return (this.rows[what] ??= 64) }
-  /** The pieces of a kind that lie side by side have taken so long each; of many, the longest is taken for one that waited. The first round feels its way; a piece that is far too long, or a second one in a row that is too long, halves what is left of a round: a single one may only have waited for something else. */
+  /** The pieces of a kind that lie side by side have taken so long each; of many, the longest quarter is taken for some that waited for something else. The first round feels its way; pieces that are far too long, or too long twice in a row, halve what is left of a round. */
   add(what: string, round: number, all: number[]) {
-    const ms = [...all].sort((a, b) => b - a)[all.length > 2 ? 1 : 0]!; (this.took[what] ??= []).push(...all); const was = this.late[what]; this.late[what] = ms > 2.5 * AIM; const s = this.size(what)
-    if (ms > 5 * AIM || (was && ms > 2.5 * AIM)) { this.rows[what] = this.fit(s / 2); this.took[what] = [ms / 2]; this.late[what] = false } else if (round === 0 && ms < 0.4 * AIM) { const n = (this.rows[what] = this.fit(s * 2)), more = (n * this.wide(what, n)) / (s * this.wide(what, s)); this.took[what] = this.took[what].map((t) => t * more) /* what the stone took is not forgotten over the sky */ }
+    const ms = [...all].sort((a, b) => b - a)[all.length > 2 ? all.length >> 2 : 0]!; (this.took[what] ??= []).push(ms)
+    const was = this.late[what], s = this.size(what), to = (rows: number) => { const n = (this.rows[what] = this.fit(rows)), more = (n * this.wide(what, n)) / (s * this.wide(what, s)); this.took[what] = this.took[what]!.map((t) => t * more) /* what the stone took is not forgotten over the sky */; this.late[what] = false }
+    this.late[what] = ms > 2.5 * AIM; if (ms > 5 * AIM || (was && ms > 2.5 * AIM)) to(s / 2); else if (round === 0 && ms < 0.4 * AIM) to(s * 2)
   }
-  /** After a round: by its longest piece, or, among many, the longest but for the few that waited for something else. Never by a middle one: that may lie in the sky, and the stone would then come in one go. */
-  settle() {
+  /** After a round: by its longest pieces, of which, among many, two must lie one above the other, for a single one may only have waited for something else. Never by a middle one: that may lie in the sky, and the stone would then come in one go. */
+  settle(round = 1) {
     for (const [what, all] of Object.entries(this.took)) {
-      delete this.took[what]; this.late[what] = false; if (!all.length) continue; const s = this.size(what), long = all.sort((a, b) => a - b)[all.length > 20 ? Math.floor(all.length * 0.95) : all.length - 1]!
-      const points = s * this.wide(what, s) * Math.min(16, Math.max(0.01, AIM / Math.max(long, 1))), side = Math.sqrt(points / 2); this.rows[what] = this.fit(Math.min(s * 4, what.startsWith('rays') && 2 * side < this.w ? side : points / this.w))
+      delete this.took[what]; this.late[what] = false; if (!all.length) continue; const s = this.size(what), long = round && all.length > 6 ? all.reduce((m, t, i) => (i ? Math.max(m, Math.min(t, all[i - 1]!)) : m), 0) : Math.max(...all)
+      const points = s * this.wide(what, s) * Math.min(16, Math.max(0.01, AIM / Math.max(long, 1))), side = Math.sqrt(points / 2); this.rows[what] = this.fit(Math.min(s * 2, what.startsWith('rays') && 2 * side < this.w ? side : points / this.w))
     }
   }
 }
