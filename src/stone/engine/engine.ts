@@ -38,7 +38,7 @@ import { Carved, type Lit } from './carved'
 import { face, MOON, moon } from './moon'
 import { ROW } from '../world/wayin'
 import { noFlame, Alight, bowlAt, otherAt, DIM, DUSK, FACING, type Lit as Needy, placed as onFloor } from './alight'
-import { Average, buildTree, PIECE_FACTS, Rays, STONE_FACTS, toCard, type Traceable } from './photo'
+import { Average, buildTree, PIECE_FACTS, Rays, rayWords, STONE_FACTS, toCard, type Traceable } from './photo'
 import type { Way } from './tree'
 import { openCollider } from '../world/collide'
 import { Body } from '../world/body'
@@ -1508,6 +1508,27 @@ export class Engine {
   /** The last photograph's tree of stone, kept while another one from the same place, in the same light, may follow: growing it takes most of the preparation. */
   private forest: { key: string; tree: Awaited<ReturnType<typeof buildTree>>; bin: number } | null = null
   private fell() { const f = this.forest; if (f) { clearTimeout(f.bin); f.tree.dispose(); this.forest = null } }
+  /** A stone's or a work's two programs for a photograph: the one that shows it in the traced light, and the one that says where it is and what of. */
+  private words(old: THREE.RawShaderMaterial, stone: boolean) { return [(stone && !this.roomsOwn ? forAll(old.fragmentShader) /* one program for all rooms: each of its own takes a card up to a second to get ready, and a photograph asks for all at once */ : old.fragmentShader).replace('#define PHOTO 0', '#define PHOTO 1'), stone ? STONE_FACTS : PIECE_FACTS] as const }
+  /** Everything a photograph draws, and whether it is stone. */
+  private sitters() {
+    const all: [THREE.Mesh, boolean][] = []; for (const c of this.chunks) if (c.zone !== 'land') for (const x of c.mesh.children) all.push([x as THREE.Mesh, true]); for (const l of this.lits.values()) for (const x of l.group.children) all.push([x as THREE.Mesh, true]); if (this.stands) all.push([this.stands, true])
+    for (const q of this.placed.values()) for (const x of [q.far, q.near, q.full, q.copy]) x?.traverse((n) => { if ((n as THREE.Mesh).isMesh) all.push([n as THREE.Mesh, false]) }); return all
+  }
+  /** Whether photo mode is open; nothing while nobody has said. */
+  private studio: boolean | null = null
+  private opened = 0
+  /** The rays' own programs, held as long as photo mode is open: each photograph lets go of those it drew with. */
+  private rayRoom: THREE.Material[] = []
+  /** Photo mode opens: the programs of a photograph are got ready behind the picture, a few at a time. It closes: the tree of stone and the programs are let go. */
+  async photoMode(open: boolean) {
+    this.studio = open; const n = ++this.opened; if (!open) { if (!this.shot) this.packUp(); return } if (this.tier === 'low') return
+    const had = new Set<string>(), base = (m: THREE.RawShaderMaterial, fragmentShader: string) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: m.vertexShader, defines: m.defines, side: m.side, fragmentShader }), wait = () => new Promise((k) => setTimeout(k, 60)), stop = () => this.dead || n !== this.opened || this.shot
+    const rays = rayWords(), list = [...rays]; for (const [x, stone] of this.sitters()) { const m = x.material as THREE.RawShaderMaterial; if (m.fragmentShader) for (const f of this.words(m, stone)) { const k = JSON.stringify([m.vertexShader, f, m.defines, m.side]); if (!had.has(k)) { had.add(k); list.push(base(m, f)) } } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3))
+    try { while (list.length) { await wait(); if (stop()) break; const m = list.shift()!; (rays.includes(m) ? this.rayRoom : this.darkroom).push(m); await this.gl.compileAsync(new THREE.Mesh(g, m), this.camera) } } catch (e) { console.warn('[stone] a photograph gets its programs ready by itself', e) } finally { list.forEach((m) => m.dispose()); if (!this.studio && !this.shot) this.packUp() }
+  }
+  private packUp() { this.fell(); for (const r of [this.darkroom, this.rayRoom]) r.splice(0).forEach((m) => m.dispose()) }
   /** For scripts/look/cut.mjs only: how the tree is grown, and whether each room keeps its own program in a photograph. */
   parting: Way = 'middle'
   roomsOwn = false
@@ -1540,11 +1561,10 @@ export class Engine {
       const lit = { uRtE: { value: R.out[0].texture }, uRtR: { value: R.out[1].texture }, uRtS: { value: R.out[2].texture } }, made = new Map<THREE.Material, [THREE.RawShaderMaterial, THREE.RawShaderMaterial]>()
       const swap = (x: THREE.Mesh, stone: boolean) => {
         const old = x.material as THREE.RawShaderMaterial; let m = made.get(old)
-        if (!m) { const base = { glslVersion: THREE.GLSL3, vertexShader: old.vertexShader, defines: old.defines, side: old.side }; m = [new THREE.RawShaderMaterial({ ...base, fragmentShader: (stone && !this.roomsOwn ? forAll(old.fragmentShader) /* one program for all rooms: each of its own takes a card up to a second to get ready, and a photograph asks for all at once */ : old.fragmentShader).replace('#define PHOTO 0', '#define PHOTO 1'), uniforms: { ...old.uniforms, ...lit } }), new THREE.RawShaderMaterial({ ...base, fragmentShader: stone ? STONE_FACTS : PIECE_FACTS, uniforms: old.uniforms })]; made.set(old, m); free.push(...m) }
+        if (!m) { const words = this.words(old, stone), base = { glslVersion: THREE.GLSL3, vertexShader: old.vertexShader, defines: old.defines, side: old.side }; m = [new THREE.RawShaderMaterial({ ...base, fragmentShader: words[0], uniforms: { ...old.uniforms, ...lit } }), new THREE.RawShaderMaterial({ ...base, fragmentShader: words[1], uniforms: old.uniforms })]; made.set(old, m); free.push(...m) }
         swaps.push([x, old]); pairs.push([x, m[0], m[1]]); x.material = m[0]
       }, pairs: [THREE.Mesh, THREE.Material, THREE.Material][] = []
-      for (const c of this.chunks) if (c.zone !== 'land') c.mesh.children.forEach((x) => swap(x as THREE.Mesh, true)); for (const l of this.lits.values()) l.group.children.forEach((x) => swap(x as THREE.Mesh, true)); if (this.stands) swap(this.stands, true)
-      for (const q of this.placed.values()) for (const x of [q.far, q.near, q.full, q.copy]) x?.traverse((n) => { if ((n as THREE.Mesh).isMesh) swap(n as THREE.Mesh, false) })
+      for (const [x, stone] of this.sitters()) swap(x, stone)
       for (const [x, m] of swaps) x.material = m; this.show(zone, cam, this.film.aerial); this.mirrored = null; this.reflect(); for (const [x, m] of pairs) x.material = m // the pools mirror the walking view: their picture is taken before the walls change over
       const solid = new Set<THREE.Object3D>(pairs.map((p) => p[0]))
       const done = async () => { const from = performance.now(), f = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0); ctx.flush(); if (f) { for (;;) { const st = ctx.clientWaitSync(f, 0, 0); if (st !== ctx.TIMEOUT_EXPIRED) break; if (performance.now() - from < 5) await tick(); else await new Promise((k) => setTimeout(k, 1)) } ctx.deleteSync(f) } alive(); if (ctx.isContextLost()) throw new Error('The graphics card ran out of time') }
@@ -1600,7 +1620,7 @@ export class Engine {
       }
       this.post.run(cam, this.expo, time, pic); const saving = performance.now()
       return await new Promise<Blob>((ok, no) => this.canvas.toBlob((b) => (b ? ok(b) : no(new Error('The browser could not save the picture'))), o.type ?? 'image/png')).finally(() => spend('saving the picture', performance.now() - saving))
-    } finally { cam.clearViewOffset(); { const r = this.post.scene; r.samples = this.post.samples; r.dispose(); this.fit() } for (const [x, m] of swaps) x.material = m; const clear = () => { if (this.dead) free.forEach((m) => m.dispose()); else { for (const m of free as THREE.RawShaderMaterial[]) for (const u of ['uRtE', 'uRtR', 'uRtS']) if (m.uniforms[u]) m.uniforms[u] = { value: null }; this.darkroom.push(...free) } { const f = this.forest; if (f) { clearTimeout(f.bin); if (this.dead || f.tree.textures.some((t) => (t.image as { data: unknown }).data) /* stopped half way to the card */) this.fell(); else f.bin = window.setTimeout(() => this.fell(), KEEPS) } } avg?.dispose(); rays?.dispose() }; void compiling.then(clear, clear); /* three.js would poll deleted programs for ever if they went while still compiling */ this.shot = false }
+    } finally { cam.clearViewOffset(); { const r = this.post.scene; r.samples = this.post.samples; r.dispose(); this.fit() } for (const [x, m] of swaps) x.material = m; const clear = () => { if (this.dead) free.forEach((m) => m.dispose()); else { for (const m of free as THREE.RawShaderMaterial[]) for (const u of ['uRtE', 'uRtR', 'uRtS']) if (m.uniforms[u]) m.uniforms[u] = { value: null }; this.darkroom.push(...free) } { const f = this.forest; if (f) { clearTimeout(f.bin); if (this.dead || f.tree.textures.some((t) => (t.image as { data: unknown }).data) /* stopped half way to the card */) this.fell(); else f.bin = window.setTimeout(() => this.fell(), KEEPS) } if (this.studio === false) this.packUp() } avg?.dispose(); rays?.dispose() }; void compiling.then(clear, clear); /* three.js would poll deleted programs for ever if they went while still compiling */ this.shot = false }
   }
 
   frame(step?: number) {
@@ -1657,5 +1677,5 @@ export class Engine {
     for (let k = 0; k < 400; k++) { const e = this.camera.position, z = get().zone; const todo = [...this.placed.values()].filter((q) => this.seen(z).includes(q.slot.zone) && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < 60 && q.state !== 3 && (!q.far || (near && !q.near && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < TIERS[this.tier].near))); if (!todo.length && !this.busy && !this.cubeJobs.length) break; await new Promise((r) => setTimeout(r, 30)) }
   }
   teleport(x: number, z: number, yaw: number, pitch: number, y: number) { this.film.stop(); this.visitor.place(x, z, yaw, pitch, y) }
-  dispose() { this.dead = true; this.darkroom.splice(0).forEach((m) => m.dispose()); this.fell(); this.drenched?.dispose(); this.gone.abort(); this.pull.abort(); this.signs?.dispose(); this.panels?.dispose(); this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.helper?.stop(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
+  dispose() { this.dead = true; this.packUp(); this.drenched?.dispose(); this.gone.abort(); this.pull.abort(); this.signs?.dispose(); this.panels?.dispose(); this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.helper?.stop(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
 }

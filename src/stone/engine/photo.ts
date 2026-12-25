@@ -123,6 +123,8 @@ float w=exp(-float(x*x+y*y)*.28-abs(dot(d,N.xyz))*k)*pow(max(dot(n,N.xyz),0.),48
 o=vec4(s/max(sw,1e-4),1.);}`
 
 /** Three small targets the stone looks its light up in, filled in strips so the graphics driver is never kept waiting. */
+/** The rays' two programs, on no picture yet: to have them ready before the first photograph. */
+export const rayWords = () => [`${HEAD}${LIGHT}${RT_GLSL}`, SMOOTH].map((fragmentShader) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader, depthTest: false, depthWrite: false }))
 export class Rays {
   facts: THREE.WebGLRenderTarget
   out: THREE.WebGLRenderTarget[] = []
