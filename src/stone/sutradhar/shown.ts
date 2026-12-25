@@ -1,5 +1,5 @@
 /** What of the museum is offered: the curators can leave rooms, games, buttons and works out, or put them in another order. With nothing set every answer is what the code has. */
-import type { Hour } from '../engine/state'
+import type { Hour, Weather } from '../engine/state'
 import { arrival, type Pose, type Round } from '../world/before'
 import { groundY, SLOT_BY_ID, STATIONS, walkable, ZONES, zoneAt, type Station, type ZoneId } from '../world/plan'
 import type { Row } from './reach'
@@ -31,6 +31,8 @@ export function arriveAt(id: ZoneId, obs?: Round): Pose {
 const HOURS: readonly Hour[] = ['day', 'gold', 'night']
 /** The hours one may choose; none: the museum goes by the clock, or by its opening hour. */
 export const hoursOffered = (): readonly Hour[] => { if (!setting('sky', 'hourChoice')) return []; const l = setting('sky', 'hours'); return l.length ? HOURS.filter((h) => l.includes(h)) : HOURS }
+/** The weathers a visitor can choose from; clear alone is no choice. */
+export const skiesOffered = (): readonly Weather[] => (!setting('sky', 'rain') ? ['clear'] : setting('sky', 'storm') ? ['clear', 'rain', 'storm'] : ['clear', 'rain'])
 /** Any time of the day at all, by the dial. */
 export const anyTime = () => setting('sky', 'hourChoice') && !setting('sky', 'hours').length
 

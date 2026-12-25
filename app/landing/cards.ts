@@ -26,8 +26,8 @@ export const FEATURE_GROUPS: readonly (readonly Card[])[] = [
     { id: 'trail', image: 'f-trail' }, { id: 'india', image: 'f-india' }, { id: 'passport', image: 'f-passport' },
   ],
   [
-    { id: 'light', image: 'hero-gold', pair: { image: 'hero-night', labels: ['evening', 'night'] }, large: true }, { id: 'rain', image: 'f-rain', large: true }, { id: 'lamp', image: 'f-lamp' }, { id: 'views', image: 'f-views' }, { id: 'photo', image: 'f-photo' },
+    { id: 'light', image: 'hero-gold', pair: { image: 'hero-night', labels: ['evening', 'night'] }, large: true }, { id: 'rain', image: 'f-rain', large: true }, { id: 'weather', image: 'f-storm', large: true }, { id: 'moonlight', image: 'f-moon', large: true }, { id: 'lamp', image: 'f-lamp' }, { id: 'views', image: 'f-views' }, { id: 'photo', image: 'f-photo' },
   ],
 ]
 /** Until a picture has been taken in the new museum, the nearest one there is stands in its place. */
-export const UNTIL: Record<string, string> = { 'f-lookout': 'rim', 'f-stairs': 'stepwell', 'f-dive': 'f-swim', 'f-window': 'nave', 'f-beam': 'star', 'f-pattern': 'workshop', 'f-inlay': 'marble', 'f-new': 'f-piece', 'f-headset': 'court', upper: 'court', ante: 'star' }
+export const UNTIL: Record<string, string> = { 'f-lookout': 'rim', 'f-stairs': 'stepwell', 'f-dive': 'f-swim', 'f-window': 'nave', 'f-beam': 'star', 'f-pattern': 'workshop', 'f-inlay': 'marble', 'f-new': 'f-piece', 'f-headset': 'court', 'f-storm': 'f-rain', 'f-moon': 'hero-night', upper: 'court', ante: 'star' }

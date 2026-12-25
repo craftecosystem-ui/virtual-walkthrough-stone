@@ -107,7 +107,7 @@ it('lets cloud come without rain, at the hour for which it is set', async () => 
   hold([row('sky.clouds', 0.6, 'museum;hour:gold')])
   assert.deepEqual(tuned(l, 'gold').fog, [1, 1, 1, 0.1, 0.6]); assert.deepEqual(tuned(l, 'day').fog, [1, 1, 1, 0.1, 0]); assert.ok('uCloud' in cloudUniform())
   // the whole sky by the cloud; of the stone only what it sees of the sky, for it stays dry
-  assert.equal(overcast(sky).match(/uRain/g)!.length, 1); const stone = overcast(S.STONE_FS); assert.equal(stone.match(/uRain/g)!.length, S.STONE_FS.match(/uRain/g)!.length - 3); assert.ok(stone.includes('uCloud*.94')); assert.equal(overcast('void main(){}'), 'void main(){}')
+  assert.equal(overcast(sky), sky.replace('#define uRain uCloudy', '#define uRain uCloud')); assert.ok(sky.indexOf('#define uRain uCloudy') < sky.indexOf('uniform float uRain;')); const stone = overcast(S.STONE_FS); assert.equal(stone.match(/uRain/g)!.length, S.STONE_FS.match(/uRain/g)!.length - 4); assert.ok(stone.includes('uCloud*.94')); assert.equal(overcast('void main(){}'), 'void main(){}')
 })
 it('puts contrast and the moon’s phase into the programs only when they are set', async () => {
   const made = await import('../../src/stone/engine/moon'), plain = made.moon().fs

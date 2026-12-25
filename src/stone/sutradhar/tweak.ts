@@ -12,14 +12,15 @@ export function tweak(fs: string, p: Place, k: number): string {
   return fs.replace(p.at, p.put(k) + p.at)
 }
 
-/** What greys the sky (skyAt in engine/shaders.ts), and what the sky's own program has beside it: sun, moon and stars behind the cloud. */
-const GREY = 'if(uRain>.001)c=mix(c,vec3(dot(uSky,vec3(.3,.55,.15)))*vec3(.95,1.,1.08)*(.72+.75*max(d.y,0.)),uRain*.94)*(1.-.72*uRain*uW.z);', SUN = '(1.-2.*uRain)', RAIN = 'uniform float uRain;'
+/** What greys the sky (skyAt in engine/shaders.ts), and how the sky's own program goes by the cloud and not by the rain. */
+const GREY = /if\(uRain>\.001\)\{vec3 g=vec3\(dot\(uSky,[^\n]*?\*\(1\.-\.72\*uRain\*uW\.z\);\}/g, BY_CLOUD = '#define uRain uCloudy', RAIN = 'uniform float uRain;'
 /** The program of anything that sees the sky, with cloud that brings no rain; one that does not see it stays as it is. */
 export function greyed(fs: string): string {
   if (!fs.includes('vec3 skyAt(')) return fs
-  if (fs.split(GREY).length !== 2 || fs.split(RAIN).length !== 2) throw new Error('the sky has changed')
-  const all = (s: string) => s.replace(/\buRain\b/g, 'uCloud'), more = `${RAIN}uniform float uCloud;`
-  return fs.includes(SUN) ? all(fs).replace('uniform float uCloud;', more) : fs.replace(GREY, all(GREY)).replace(RAIN, more)
+  if (fs.match(GREY)?.length !== 1 || fs.split(RAIN).length !== 2) throw new Error('the sky has changed')
+  // the sky's own program goes by its cloud as it is, so it only gets another one
+  if (fs.includes(BY_CLOUD)) return fs.replace(BY_CLOUD, '#define uRain uCloud')
+  return fs.replace(GREY, (s) => s.replace(/\buRain\b/g, 'uCloud')).replace(RAIN, `${RAIN}uniform float uCloud;`)
 }
 
 /** Days from one new moon to the next, and one new moon to count from. */

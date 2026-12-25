@@ -41,7 +41,7 @@ export const NUMBERED: readonly Section[] = ['about', 'spaces', 'experience', 'v
 const NEEDS: Partial<Record<FeatureId, (rows: readonly Row[]) => boolean>> = {
   film: (r) => settingIn(r, 'walks', 'film', here()), guide: (r) => settingIn(r, 'walks', 'on', here()), aloft: (r) => settingIn(r, 'walks', 'aloft', here()),
   dive: (r) => settingIn(r, 'walking', 'swim', here()), game: (r) => settingIn(r, 'games', 'on', here()), trail: (r) => settingIn(r, 'games', 'trail', here()), passport: (r) => settingIn(r, 'games', 'passport', here()),
-  rain: (r) => settingIn(r, 'sky', 'rain', here()), light: (r) => settingIn(r, 'sky', 'hourChoice', here()), india: (r) => settingIn(r, 'map', 'india', here()),
+  rain: (r) => settingIn(r, 'sky', 'rain', here()), weather: (r) => settingIn(r, 'sky', 'rain', here()) && settingIn(r, 'sky', 'storm', here()), light: (r) => settingIn(r, 'sky', 'hourChoice', here()), india: (r) => settingIn(r, 'map', 'india', here()),
   views: (r) => settingIn(r, 'visitors', 'photo', here()), photo: (r) => settingIn(r, 'visitors', 'photo', here()),
 }
 /** One row of cards of the home page after another; those the curators named stand together in one, in their order. */

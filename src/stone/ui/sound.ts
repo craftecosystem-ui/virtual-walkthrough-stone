@@ -29,7 +29,7 @@ export async function openSound(e: Engine): Promise<Sound> {
     raf = requestAnimationFrame(tick)
     const dt = Math.min(0.1, (t - last) / 1000), c = e.camera, m = c.matrixWorld.elements, walking = get().phase === 'walk'; last = t
     const speed = walking && dt > 0 ? Math.min(7, Math.hypot(c.position.x - x, c.position.z - z) / dt) : 0; x = c.position.x; z = c.position.z
-    s.update({ x, y: c.position.y, z, yaw: Math.atan2(-m[8], m[10]), zone: get().zone, hour: get().hour, speed, dt, rain: e.u.uRain.value as number, told: !!get().open || get().phase === 'film' })
+    s.update({ x, y: c.position.y, z, yaw: Math.atan2(-m[8], m[10]), zone: get().zone, hour: get().hour, speed, dt, rain: e.u.uRain.value as number, storm: (e.u.uStorm.value as { x: number }).x, gust: (e.u.uStorm.value as { y: number }).y, told: !!get().open || get().phase === 'film' })
     if (get().rain) s.gather() // chosen, not yet falling
     const w = tr(), film = get().phase === 'film', mine = film && aloud && w.lang !== 'en'
     if (n.enabled !== (aloud && w.lang === 'en')) n.setEnabled(aloud && w.lang === 'en')

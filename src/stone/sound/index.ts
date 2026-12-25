@@ -264,6 +264,7 @@ export class Soundscape {
   }
   /** Thunder after its flash: a recorded clap, unpacked while the sound is on its way; whoever has gone indoors by then hears it from there. */
   private async thunder(q: Flash) {
+    if (!this.set(this.last!).thunder) return // rain and falls would step aside for nothing
     this.gather(); const c = this.ctx!, due = c.currentTime + after(q.away), got = await this.weather?.clap(q.away); if (!got || this.dead || this.quiet || !this.last) return
     const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), e = c.createGain(), p = c.createPanner(), more = over(q.away, q.power), it = { g, f, e, p, loud: db(STORM + more - got.loud) / (USUAL * 0.6), over: more, yaw: q.yaw, wide: Math.min(1, q.away / 1500), from: Math.max(due, c.currentTime) }
     src.buffer = got.sound; f.type = 'lowpass'; f.Q.value = 0.4; p.panningModel = 'equalpower'; p.rolloffFactor = 0; src.connect(f).connect(g).connect(p).connect(this.boom); f.connect(e).connect(this.sendBus)

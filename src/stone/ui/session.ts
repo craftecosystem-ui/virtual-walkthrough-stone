@@ -6,13 +6,13 @@ import { daylight, holdHour, shine } from './daylight'
 import { Vector3 } from 'three'
 import type { Engine } from '../engine/engine'
 import { KEYS } from '../engine/film'
-import { get, set, subscribe, type Hour } from '../engine/state'
+import { get, set, setWeather, subscribe, weatherOf, type Hour, type Weather } from '../engine/state'
 import type { Piece } from '../world/collection'
 import { groundY, MUSEUM, parted, RIM, SLOT_BY_ID, STATION_BY_ID, walkable, ZONES, zoneAt, type Station, type ZoneId } from '../world/plan'
 import { alongside, beside } from '../world/along'
 import { beforeStation, beforeWork, readPose, written, type Pose } from '../world/before'
 import { SITE } from '../../site'
-import { anyClosed, arriveAt, closed, hoursOffered, pressOf, stationShown, stationsShown } from '../sutradhar/shown'
+import { anyClosed, arriveAt, closed, hoursOffered, pressOf, skiesOffered, stationShown, stationsShown } from '../sutradhar/shown'
 import { onView } from './content'
 import { getPrefs } from './prefs'
 import type { Cue } from '../sound'
@@ -78,7 +78,16 @@ export function attach(e: Engine) {
   return () => { off(); shutter?.abort(); closePhoto(); cancelAnimationFrame(fading); pending = null; stay(); if (engine === e) engine = null; setPage({ aloft: null, view: null, live: null, closer: false, guide: null, shoot: false, film: null, sheet: null, paused: false, station: null, near: null }) }
 }
 /** The view behind the entry screen. */
-export function backdrop() { engine?.film.play(0, filmEnd()); set({ phase: 'ready' }) }
+export function backdrop() { if (engine) engine.entering = false; engine?.film.play(0, filmEnd()); set({ phase: 'ready' }) }
+let passing = false
+/** Whether they are at the opening page still and on the way nowhere; then the work behind it goes on. */
+export function remains() { const e = engine, out = !!e && !passing && !waiting && !pending && get().phase === 'ready'; if (out) e.entering = false; return out }
+/** From the opening page into the museum. What the card has been asked for behind it is done first: one stays where one is, with the button pressed, and never sees a room or a change that stands still. */
+export async function through(change: () => void) {
+  const e = engine; if (!e || passing) return; passing = true; e.entering = true
+  try { await e.answered() } finally { passing = false }
+  if (e === engine) change()
+}
 
 let fading = 0, began = 0, /** since when the eyes are shut on a new place; 0 when they are not */ dark = 0, pending: (() => void) | null = null
 /** Dip to black, change, come back: the only way the view ever jumps. A second request before the dark replaces the first. The eyes open on a room only when everything seen from there stands in it. */
@@ -153,7 +162,7 @@ export function skipFlight() { if (!engine?.flight || page.aloft) return false; 
 
 function walk() { const e = engine!; if (page.station) setPage({ station: null }); if (e.film.playing) e.film.stop(); if (get().phase === 'inspect') e.closePiece(); set({ phase: 'walk', caption: '' }) }
 
-export interface Link { piece?: string; station?: string; zone?: ZoneId; at?: Pose; hour?: Hour }
+export interface Link { piece?: string; station?: string; zone?: ZoneId; at?: Pose; hour?: Hour; sky?: Weather }
 /** `#object=<id>`, `#zone=<id>`, `#do=<station>` (printed QR labels and curators' links) and `?at=x,z,yaw,pitch&hour=gold`; a fifth number is the height of the floor, where it is not the one the plan means for the spot. */
 export function readLink(): Link {
   const out: Link = {}, q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.replace(/^#\/?/, ''))
@@ -162,6 +171,7 @@ export function readLink(): Link {
   const act = h.get('do'); if (act && STATION_BY_ID[act]) out.station = act
   if (z && ZONES.some((k) => k.id === z)) out.zone = z as ZoneId
   for (const h of hoursOffered()) if (hr === h) out.hour = h
+  const sky = q.get('sky'); if (sky !== 'clear' && skiesOffered().some((w) => w === sky)) out.sky = sky as Weather
   const at = (q.get('at') ?? '').split(',').map(Number)
   if (!out.piece && !out.zone && !out.station) out.at = readPose(at) ?? undefined
   // into a room that is closed, or to what is not offered now, no link leads
@@ -176,6 +186,7 @@ export function readLink(): Link {
 export function enter({ arrival = true }: { arrival?: boolean } = {}) {
   const e = engine; if (!e) return
   const l = readLink(); if (l.hour) holdHour(l.hour)
+  if (l.sky) setWeather(l.sky)
   if (l.at || l.piece || l.zone || l.station) return go(goalOf(l), () => { walk(); if (l.at) e.teleport(...l.at); else if (l.piece && get().pieces.some((p) => p.id === l.piece)) { standBefore(l.piece); e.openPiece(l.piece) } else if (l.station) standAt(l.station); else goRoom(l.zone ?? 'court') })
   if (!arrival || getPrefs().still) return go(goalOf({ zone: 'cleft' }), () => { walk(); goRoom('cleft') })
   setPage({ film: 'arrival', paused: false }); e.film.play(Math.min(e.film.t, 4), Math.min(ARRIVED, filmEnd()))
@@ -338,6 +349,7 @@ export function hereLink(): string {
   const e = engine; if (!e) return location.href
   const s = get(), v = e.visitor, deg = (r: number) => Math.round((r * 180) / Math.PI), u = new URL('/gallery', location.origin)
   if (!daylight().live) u.searchParams.set('hour', s.hour)
+  if (s.rain) u.searchParams.set('sky', weatherOf(s))
   if (s.open) u.hash = `object=${encodeURIComponent(s.open)}`; else u.searchParams.set('at', written([v.pos.x, v.pos.z, ((deg(v.yaw) % 360) + 360) % 360, deg(v.pitch), v.pos.y]).map((n, i) => (i === 2 || i === 3 ? n : n.toFixed(1))).join(','))
   return u.href
 }

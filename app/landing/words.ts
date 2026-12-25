@@ -6,7 +6,7 @@ import type { Lang } from '../../src/stone/i18n/core'
 import { over } from '../../src/stone/i18n/over'
 import type { ZoneId } from '../../src/stone/world/plan'
 
-export type FeatureId = 'lookout' | 'stairs' | 'dive' | 'floors' | 'sledge' | 'pattern' | 'inlay' | 'window' | 'beam' | 'film' | 'guide' | 'aloft' | 'body' | 'headset' | 'piece' | 'new' | 'closer' | 'making' | 'game' | 'trail' | 'india' | 'passport' | 'light' | 'rain' | 'lamp' | 'views' | 'photo'
+export type FeatureId = 'lookout' | 'stairs' | 'dive' | 'floors' | 'sledge' | 'pattern' | 'inlay' | 'window' | 'beam' | 'film' | 'guide' | 'aloft' | 'body' | 'headset' | 'piece' | 'new' | 'closer' | 'making' | 'game' | 'trail' | 'india' | 'passport' | 'light' | 'rain' | 'weather' | 'moonlight' | 'lamp' | 'views' | 'photo'
 type Two = [title: string, body: string]
 export interface PageWords {
   nav: { about: string; spaces: string; experience: string; visit: string; access: string; bazaar: string }
@@ -87,6 +87,8 @@ const en: PageWords = {
     passport: ['Seals cut in stone', 'Everything you finish leaves a seal in your passport. Save the page as a picture.'],
     light: ['Your own hour of the day', 'The mountain opens in the light outside your window. Take hold of the sun and draw it along its curve to see evening come down the Nave.'],
     rain: ['Let it rain', 'Call up the clouds at any hour. The stone darkens and shines, rings spread over the moat, and it is dry again the moment you step under a roof.'],
+    weather: ['Choose your weather', 'Clear sky, rain or a monsoon storm, at any hour. Gusts drive the rain across the courts, puddles gather on the stone, and lightning lights up cliffs and courts for an instant.'],
+    moonlight: ['A night with a great moon', 'After dark a very large moon stands over the mountain and lights the courts. Wherever the sky is open, crickets sing.'],
     lamp: ['A lamp in the dark', 'Carry a lamp through the halls at night, and hold it close to a carving to bring out its depth.'],
     views: ['{n} views to stand in', 'Photo mode takes you to the best places in the best light, from rain in the court to the ringed dome, and puts yours back when you leave.'],
     photo: ['Photographs worth keeping', 'Hold still and the light is traced again from exactly where you stand, bounce by bounce.'],
@@ -167,6 +169,8 @@ const hi: PageWords = {
     passport: ['पत्थर में कटी मुहरें', 'जो कुछ आप पूरा करते हैं, उसकी मुहर आपके पासपोर्ट में लग जाती है। पन्ने को तस्वीर की तरह सहेजिए।'],
     light: ['दिन का अपना पहर', 'पर्वत उसी रोशनी में खुलता है जो आपकी खिड़की के बाहर है। सूरज को पकड़कर उसकी राह पर खींचिए और शाम को चैत्य कक्ष में उतरते देखिए।'],
     rain: ['बारिश होने दीजिए', 'किसी भी समय बादल बुलाइए। पत्थर गहरा होकर चमकता है, पानी पर छल्ले फैलते हैं, और छत के नीचे क़दम रखते ही सब सूखा है।'],
+    weather: ['अपना मौसम चुनिए', 'साफ़ आसमान, बारिश या मानसूनी तूफ़ान, किसी भी समय। हवा के झोंके बारिश को आँगनों में उड़ा ले जाते हैं, पत्थर पर जगह-जगह पानी भरता है, और बिजली कौंधते ही चट्टानें और आँगन पल भर को जगमगा उठते हैं।'],
+    moonlight: ['बड़े चाँद की रात', 'अँधेरा होने पर पर्वत के ऊपर एक बहुत बड़ा चाँद होता है और उसकी रोशनी आँगनों में भर जाती है। जहाँ भी ऊपर खुला आसमान है, वहाँ झींगुर बोलते हैं।'],
     lamp: ['अँधेरे में एक दीया', 'रात में दीया लेकर कक्षों से गुज़रिए, और उसे नक़्क़ाशी के पास ले जाइए ताकि उसकी गहराई उभरे।'],
     views: ['खड़े होने के लिए {n} दृश्य', 'फ़ोटो मोड आपको सबसे अच्छी रोशनी में सबसे अच्छी जगहों पर ले जाता है, आँगन की बारिश से लेकर वलयों वाले गुंबद तक, और जाते समय आपकी जगह लौटा देता है।'],
     photo: ['सहेजने लायक तस्वीरें', 'स्थिर रहिए, और रोशनी ठीक वहीं से, जहाँ आप खड़े हैं, हर टकराव के साथ दोबारा गिनी जाती है।'],
@@ -247,6 +251,8 @@ const bn: PageWords = {
     passport: ['পাথরে কাটা সিলমোহর', 'যা কিছু আপনি শেষ করেন তার একটি সিল আপনার পাসপোর্টে থেকে যায়। পাতাটি ছবি হিসেবে রাখুন।'],
     light: ['দিনের নিজের প্রহর', 'আপনার জানালার বাইরে যে আলো, পাহাড় সেই আলোতেই খোলে। সূর্যকে ধরে তার পথ বেয়ে টানুন আর চৈত্যগৃহে সন্ধ্যা নামতে দেখুন।'],
     rain: ['বৃষ্টি নামুক', 'যে কোনও সময় মেঘ ডাকুন। পাথর গাঢ় হয়ে চকচক করে, জলে বৃত্ত ছড়ায়, আর ছাদের নিচে পা দিলেই আবার শুকনো।'],
+    weather: ['নিজের আবহাওয়া বেছে নিন', 'পরিষ্কার আকাশ, বৃষ্টি বা বর্ষার ঝড়বৃষ্টি, যে কোনও সময়। দমকা হাওয়া বৃষ্টিকে প্রাঙ্গণের উপর দিয়ে তাড়িয়ে নেয়, পাথরে জায়গায় জায়গায় জল জমে, আর বিদ্যুতের ঝলকে খাড়া পাহাড় আর প্রাঙ্গণ এক মুহূর্তের জন্য আলো হয়ে ওঠে।'],
+    moonlight: ['মস্ত চাঁদের রাত', 'অন্ধকার নামলে পাহাড়ের উপরে থাকে মস্ত এক চাঁদ, তার আলোয় প্রাঙ্গণগুলি ভরে যায়। মাথার উপরে যেখানেই খোলা আকাশ, সেখানেই ঝিঁঝিঁ ডাকে।'],
     lamp: ['অন্ধকারে একটি প্রদীপ', 'রাতে প্রদীপ হাতে ঘরগুলি পেরিয়ে যান, আর খোদাইয়ের কাছে ধরুন, তার গভীরতা ফুটে উঠবে।'],
     views: ['দাঁড়িয়ে দেখার {n}টি দৃশ্য', 'ফোটো মোড আপনাকে সবচেয়ে ভালো আলোয় সবচেয়ে ভালো জায়গায় নিয়ে যায়, প্রাঙ্গণের বৃষ্টি থেকে বলয়-ঘেরা গম্বুজ পর্যন্ত, আর যাওয়ার সময় আপনার জায়গা ফিরিয়ে দেয়।'],
     photo: ['রেখে দেওয়ার মতো ছবি', 'স্থির থাকুন, আর ঠিক যেখানে দাঁড়িয়ে আছেন সেখান থেকে আলো আবার নতুন করে হিসেব করা হয়, প্রতিটি প্রতিফলন ধরে।'],

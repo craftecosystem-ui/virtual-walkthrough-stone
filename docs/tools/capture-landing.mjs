@@ -22,7 +22,7 @@ const took = [], asked = (name, group) => { const yes = !only || only.includes(n
 const tried = async (name, take) => { for (let k = 0; k < 2; k++) try { return await take() } catch (e) { console.log(name, k ? 'given up:' : 'once more:', String(e).slice(0, 300)); } }
 const began = Date.now(), fresh = (name) => { const f = `${out}/${name === 'film' ? 'hero.mp4' : `${name}.webp`}`; return fs.existsSync(f) && fs.statSync(f).mtimeMs >= began } // an old picture under the same name is not a new one
 /** While a room is still being brought in the museum is dark behind its panels: nothing is photographed before it stands whole, with the light come up again. */
-const whole = async (q) => { await q.bringToFront(); for (let k = 0; k < 2; k++) { await q.waitForFunction(() => { const m = window.__museum; return m.engine.whole && !m.store.getState().bringing }, { timeout: 6 * 60000, polling: 500 }).catch(async () => { throw new Error(`the room never came whole: ${await q.evaluate(() => { const { engine: e, store } = window.__museum, z = store.getState().zone; return JSON.stringify({ zone: z, bringing: store.getState().bringing, whole: e.whole, owing: e.rooms?.owing?.(z)?.slice(0, 4), lacking: !!e.lacking?.(z), refined: e.lits?.get(z)?.refined ?? null, works: [...(e.placed?.values() ?? [])].filter((w) => w.slot.zone === z && (!w.far || !w.near)).slice(0, 6).map((w) => `${w.slot.id}${w.far ? '' : ' not at all'}`) }) }).catch(String)}`) }); await new Promise((r) => setTimeout(r, 2500)) } }
+const whole = async (q) => { await q.bringToFront(); for (let k = 0; k < 2; k++) { await q.waitForFunction(() => { const m = window.__museum; const e = m.engine, p = e.camera.position; return e.whole && !m.store.getState().bringing && [...e.placed.values()].every((q) => q.far || !e.near(q) || Math.hypot(q.slot.x - p.x, q.slot.z - p.z) >= 95) /* the works at the far end too, which the museum lets come in later */ }, { timeout: 6 * 60000, polling: 500 }).catch(async () => { throw new Error(`the room never came whole: ${await q.evaluate(() => { const { engine: e, store } = window.__museum, z = store.getState().zone; return JSON.stringify({ zone: z, bringing: store.getState().bringing, whole: e.whole, owing: e.rooms?.owing?.(z)?.slice(0, 4), lacking: !!e.lacking?.(z), refined: e.lits?.get(z)?.refined ?? null, works: [...(e.placed?.values() ?? [])].filter((w) => w.slot.zone === z && (!w.far || !w.near)).slice(0, 6).map((w) => `${w.slot.id}${w.far ? '' : ' not at all'}`) }) }).catch(String)}`) }); await new Promise((r) => setTimeout(r, 2500)) } }
 /** And the finest points of an opened work: no picture says that something is still loading. */
 const LOADING = [en, hi, bn].flatMap((x) => ['work.loading', 'room.coming'].map((k) => (x.text ?? x)[k])), still = (q) => q.evaluate((says) => says.find((t) => document.body.innerText.includes(t)), LOADING)
 const finest = async (q) => { await q.waitForFunction((says) => !says.some((t) => document.body.innerText.includes(t)), { timeout: 5 * 60000, polling: 1000 }, LOADING).catch(async () => { throw new Error(`it still says: ${await still(q)}`) }) }
@@ -38,13 +38,19 @@ try {
     if (!asked(name, name.startsWith('f-') ? 'features' : 'rooms')) continue
     await tried(name, async () => {
     await page.setViewport({ width: w, height: h }); const t = Date.now()
-    const data = await page.evaluate(async (cam) => {
+    await page.evaluate(async (cam) => {
       const { engine: e, store, teleport } = window.__museum, [x, z, yaw, pitch, y] = cam.at, a = (yaw * Math.PI) / 180, b = (pitch * Math.PI) / 180, eye = [x, y + (cam.eye ?? 1.65), z]
-      store.getState().setTimeOfDay(cam.hour); store.setState({ rain: cam.air === 'rain', torch: cam.air === 'torch' }); await new Promise((r) => setTimeout(r, 600))
+      store.getState().setTimeOfDay(cam.hour); store.setState({ rain: cam.air === 'rain' || cam.air === 'storm', storm: cam.air === 'storm', torch: cam.air === 'torch' }); await new Promise((r) => setTimeout(r, 600))
       teleport(x, z, yaw, pitch, y); await new Promise((r) => setTimeout(r, 1500)) // the room is fetched before it is photographed
       e.resize(); e.visitor.update = () => { e.camera.position.set(...eye); e.camera.up.set(0, 1, 0); e.camera.lookAt(eye[0] + Math.sin(a) * Math.cos(b), eye[1] + Math.sin(b), eye[2] - Math.cos(a) * Math.cos(b)); e.camera.fov = e.fov = cam.lens; e.camera.updateProjectionMatrix(); e.camera.updateMatrixWorld() }
+    }, cam)
+    await whole(page) // every room in sight from there, too: from the look-out one sees into all the galleries round the court, and they come last
+    const data = await page.evaluate(async (cam) => {
+      const { engine: e, store } = window.__museum, a = (cam.at[2] * Math.PI) / 180
       for (let k = 0; k < 40; k++) e.frame(0.1)
-      await e.settle(); for (let k = 0; k < 4; k++) e.frame(0.02); e.frame(0); if (store.getState().hour !== cam.hour) throw new Error(`the light is ${store.getState().hour}, not ${cam.hour}`); return e.canvas.toDataURL('image/png')
+      await e.settle(); for (let k = 0; k < 4; k++) e.frame(0.02); e.frame(0)
+      if (cam.air === 'storm') { for (let k = 0; k < 600 && e.u.uStorm.value.x < 1; k++) { e.frame(0.05); if (k % 8 === 7) await new Promise((r) => setTimeout(r)) } if (e.u.uStorm.value.x < 1) throw new Error('the storm has not come up'); e.storm.hold(a + 0.12); for (let k = 0; k < 3; k++) e.frame(0.02) } // one flash, held at its brightest a little beside the middle
+      if (store.getState().hour !== cam.hour) throw new Error(`the light is ${store.getState().hour}, not ${cam.hour}`); const got = e.canvas.toDataURL('image/png'); if (cam.air === 'storm') { e.storm.hush(); store.setState({ rain: false, storm: false }) } return got
     }, cam)
     await seen(Buffer.from(data.split(',')[1], 'base64'), 0.8); const raw = await save(name, data, w); console.log(name, Date.now() - t, 'ms')
     if (name === 'hero-gold') { await sharp(raw).resize(1200, 630, { fit: 'cover', position: 'top' }).jpeg({ quality: 86 }).toFile('app/opengraph-image.jpg'); fs.copyFileSync('app/opengraph-image.jpg', 'app/twitter-image.jpg') }

@@ -22,6 +22,8 @@ export type Moment =
   | { k: 'noway'; nearer: boolean }
   /** At the door of a room that is closed at present. */
   | { k: 'shut'; zone: ZoneId }
+  /** Lightning, at the moment it is seen: metres away, how strong from 0 to 1, and to which side (radians, 0 north, clockwise). Thunder and its caption follow at the pace of sound. */
+  | { k: 'flash'; away: number; power: number; yaw: number }
   /** A way takes long to find. */
   | { k: 'looking' }
 const subs = new Set<(m: Moment) => void>()

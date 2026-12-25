@@ -161,6 +161,7 @@ export const hi: Words = {
     'sky.weather': 'मौसम',
     'sky.clear': 'साफ़ आसमान',
     'sky.rain': 'बारिश',
+    'sky.storm': 'तूफ़ान',
     'torch.carry': 'दीपक साथ रखें',
     'torch.note': 'चलते समय यह रास्ता दिखाता है।',
     'panel.eye': 'शिल्पी की नज़र',
