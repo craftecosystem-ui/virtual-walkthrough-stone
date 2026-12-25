@@ -30,6 +30,8 @@ const MOST: THREE.ShaderMaterialParameters = { blending: THREE.CustomBlending, b
 
 /** For a room that no rain reaches, and until its own picture is there: nought everywhere. */
 export const NOWHERE = Object.assign(new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat), { needsUpdate: true })
+/** For a room rain does reach, while its picture is not drawn yet: of two minds everywhere, so that every point of the stone asks for itself. The same picture, only dearer. */
+export const ASKS = Object.assign(new THREE.DataTexture(new Uint8Array([128]), 1, 1, THREE.RedFormat), { needsUpdate: true })
 /** A stone of the room: its corners, its faces in pieces that lie on the chip already, and what its program asks for. */
 export interface Stone { corners: THREE.BufferGeometry; pieces: THREE.BufferGeometry[]; u: U }
 
@@ -43,6 +45,9 @@ export class Charted {
   }
   /** Its room was off the chip, or away, when what it is made of changed: to be drawn again before it is seen. */
   stale = false
+  get working() { return !!this.busy }
+  /** What it was made of has changed, or it was never drawn. In dry weather nobody reads it, and it is drawn when rain comes; till then the stone asks for itself. */
+  spoil(dry: boolean) { this.stale = true; if (dry) this.at.value = ASKS }
   /** Bytes on the graphics chip. */
   get bytes() { return this.wide * this.high }
   /** Draws it, a piece in a frame; the picture that is there stays, and gives way to the new one row by row once every face is drawn. Asked for while it is at work it does it once more afterwards. */

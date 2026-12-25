@@ -21,20 +21,22 @@ import * as SHADERS from './src/stone/engine/shaders.ts'
 const tier = new URLSearchParams(location.search).get('tier') ?? 'medium'
 window.SHADERS = SHADERS; window.quickLook = async (id) => { const f = await quickLookFile(PIECES.find((p) => p.id === id)), b = new Uint8Array(await (await fetch(f)).arrayBuffer()); return { size: b.length, zip: b[0] === 80 && b[1] === 75 } }
 if (tier !== 'none') { const e = new Engine(document.querySelector('canvas'), tier); e.fixedScale = true; e.makers = MAKERS; window.S = { e, set, get, ready: false }
-  e.load(PIECES, () => {}).then(() => { e.signs?.write((z) => ZONES.find((q) => q.id === z)?.name ?? z, 'Georgia, serif'); e.panels?.write({ lang: 'en', t: (k) => house[k], by: 'Presented by' }); /* the site writes them in the visitor's language */ set({ phase: 'walk' }); window.S.ready = true }).catch((x) => { window.S.err = String(x.stack) }) }`
+  e.load(PIECES, () => {}).then(() => { e.signs?.write((z) => ZONES.find((q) => q.id === z)?.name ?? z, 'Georgia, serif'); e.panels?.write?.({ lang: 'en', t: (k) => house[k], by: 'Presented by' }); /* the site writes them in the visitor's language */ set({ phase: 'walk' }); window.S.ready = true }).catch((x) => { window.S.err = String(x.stack) }) }`
 
 /** A program that does not compile makes the run red, whatever a script says at its end. */
 let red = false
 const broken = () => { if (!red) process.on('exit', () => { process.exitCode = 1 }); red = true }
 
-/** `before` runs in the page before anything else; `got` is filled with what was fetched; `slow`: a line of so many megabits; `page`: with what the page asks of the engine (session.ts), as S.page. */
-export async function open(tier = 'medium', { before = null, got = null, slow = 0, page = false } = {}) {
+/** `before` runs in the page before anything else; `got` is filled with what was fetched; `slow`: a line of so many megabits; `page`: with what the page asks of the engine (session.ts), as S.page; `helpers`: with the helpers off the page's thread, as in the served museum (without it the page does their work). CHROME_SAYS=1 prints what the browser itself says. */
+export async function open(tier = 'medium', { before = null, got = null, slow = 0, page = false, helpers = false } = {}) {
   const js = buildSync({ stdin: { contents: page ? `import * as PAGE from './src/stone/ui/session.ts'\n${ENTRY.replace('window.S = { e,', 'window.S = { page: PAGE, e,').replace("set({ phase: 'walk' });", "set({ phase: 'walk' }); PAGE.attach(e); e.start();")}` : ENTRY, resolveDir: ROOT, loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' }).outputFiles[0].text
   const pub = path.join(ROOT, 'public') + path.sep
+  const hands = new Map(), hand = (u) => { const f = path.join(ROOT, 'src/stone/engine', path.basename(u)); if (!hands.has(u)) hands.set(u, fs.existsSync(f) ? buildSync({ entryPoints: [f], bundle: true, write: false, format: 'esm', logLevel: 'error' }).outputFiles[0].text : ''); return hands.get(u) }
   const packed = new Map(), squeeze = promisify(zlib.brotliCompress), srv = http.createServer((q, r) => {
     const u = decodeURIComponent(q.url.split('?')[0])
     if (u === '/') { r.setHeader('content-type', 'text/html'); return r.end('<body style="margin:0"><div style="width:100vw;height:100vh"><canvas style="width:100%;height:100%"></canvas></div><script type=module src=/main.js></script>') }
     if (u === '/main.js') { r.setHeader('content-type', 'text/javascript'); return r.end(js) }
+    if (helpers && /^\/[a-z]+\.worker\.ts$/.test(u) && hand(u)) { r.setHeader('content-type', 'text/javascript'); return r.end(hand(u)) }
     const f = path.join(pub, u); if (!f.startsWith(pub) || !fs.existsSync(f)) { r.statusCode = 404; return r.end() }
     if (got) { const n = fs.statSync(f).size; got.bytes = (got.bytes ?? 0) + n; (got.files ??= {})[u] = n; (got.at ??= {})[u] ??= Date.now() }
     r.setHeader('content-type', TYPE[path.extname(f)] ?? 'application/octet-stream')
@@ -42,7 +44,7 @@ export async function open(tier = 'medium', { before = null, got = null, slow = 
     fs.createReadStream(f).pipe(r)
   })
   await new Promise((k) => srv.listen(0, '127.0.0.1', k))
-  const win = process.platform === 'win32', b = await pp.launch({ executablePath: CHROME, headless: true, protocolTimeout: Number(process.env.LOAD_MS ?? 300000), args: [...(win ? ['--use-angle=d3d11'] : []), ...(process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-watchdog'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-shader-disk-cache'], defaultViewport: { width: 1440, height: 810 } })
+  const win = process.platform === 'win32', b = await pp.launch({ executablePath: CHROME, headless: true, dumpio: !!process.env.CHROME_SAYS, protocolTimeout: Number(process.env.LOAD_MS ?? 300000), args: [...(process.env.CHROME_SAYS ? ['--enable-logging=stderr'] : []), ...(win ? ['--use-angle=d3d11'] : []), ...(process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-watchdog'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-shader-disk-cache'], defaultViewport: { width: 1440, height: 810 } })
   const p = await b.newPage(), close = async () => { await b.close(); srv.close() }
   p.on('console', (m) => { if (/Shader Error|not compiled|the graphics are lost/.test(m.text())) { console.log(m.text().slice(0, 900)); broken() } }); p.on('pageerror', (x) => console.log('page error', x.message.slice(0, 400)))
   await p.evaluateOnNewDocument(() => addEventListener('webglcontextlost', (x) => { if (x.target.isConnected) console.error('the graphics are lost: every picture after this one is black, and two black ones are alike') }, true)) // such a run is red, whatever it compared
