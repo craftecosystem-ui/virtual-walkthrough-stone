@@ -216,6 +216,8 @@ html:not(:lang(en)) .st-where p { line-height: 1.4; }
 @media (max-width: 640px) { .st-guide.st-guide { top: var(--column); bottom: auto; } }
 .st .ui-tour .st-seek { display: block; width: 100%; height: 26px; margin: 6px 0 2px; } .ui-tour__text { min-height: 2.9em; }
 .st-bringing { position: absolute; inset: auto 0 calc(11vh + 18px); margin: 0; padding: 0 6vw; text-align: center; color: #f3ebdf; pointer-events: none; }
+.ui-root:has(.st-coming) .ui-hint { visibility: hidden; }
+.st-bringing .st-coming { color: var(--ink); position: relative; left: auto; bottom: auto; translate: none; display: inline-flex; text-align: start; }
 .st-coming { position: absolute; left: 50%; bottom: calc(11vh + 18px); translate: -50% 0; display: flex; align-items: center; gap: 14px; max-width: min(92vw, 520px); padding: 10px 14px; overflow: hidden; }
 .st-coming p { margin: 0; display: grid; min-width: 0; } .st-coming b { font: 500 17px/1.25 var(--font-display); } .st-coming p span { font-size: 13px; color: var(--muted); } .st-coming__k { font-variant-numeric: tabular-nums; min-width: 4ch; text-align: end; }
 .st-coming > i { position: absolute; inset: auto 0 0; height: 2px; background: var(--accent); transform-origin: left; transition: transform .2s linear; } [dir=rtl] .st-coming > i { transform-origin: right; } .st-coming[data-silent] > i { opacity: .35; }

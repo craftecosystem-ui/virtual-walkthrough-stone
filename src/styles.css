@@ -1310,8 +1310,8 @@ button {
   height: 13px;
 }
 
-/* below this the centred hint would run under the HUD's toolbar (≈ 540 px wide): it sits above the prompts */
-@media (max-width: 1600px) {
+/* below this the centred hint (≈ 700 px wide) would run under the HUD's toolbar with the visitor's menu beside it (≈ 850 px): it sits above the prompts */
+@media (max-width: 2460px) {
   .ui-hint {
     top: auto;
     bottom: calc(var(--edge) + var(--safe-b) + 64px);

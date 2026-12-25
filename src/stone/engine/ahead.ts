@@ -89,12 +89,19 @@ export function missed(id: string, here: ZoneId, soon: ReadonlyMap<string, numbe
   return (100 + Math.min(800, (step === ':' ? m : Math.max(m, metres(z, id) - DUE) - WORKS) - SOONER * Math.min(MOST, left(id)))) / 1e6 - 1
 }
 
-/** Millions of bytes that may be fetched before one may enter, at the very most. */
-export const ENTER = 117
+/** Millions of bytes that come before the first rooms stand, as they were counted: only the bar goes by them. */
+export const FIRST = { low: 30, medium: 42, high: 60 }
+/** Seconds the doors stay shut for the rooms beyond the first ones, at the very most and on any line, and millions of bytes a second (some 25 Mbit/s) from which they do not wait at all: only whoever runs there at once needs those rooms, and for them the picture is held until the room is whole. */
+export const LONGEST = 5, FAST = 2.9
 /** Seconds the fastest runner needs from the cleft to where the other rooms begin to show. */
 const RUNNING = 12
-/**
- * Seconds the doors wait after the first rooms stand, so that on a slow line no room is met unfinished. `left`: millions of bytes still to come of the
- * stone, light and works that show from the Court; `speed`: millions a second; `had`: what has come. None on a quick line, and never past what may be fetched before entering.
- */
-export const held = (left: number, speed: number, had: number) => Math.max(0, Math.min(left / speed - RUNNING, (ENTER - had) / speed))
+/** Seconds the doors wait after the first rooms stand. `left`: millions of bytes still to come of the stone, light and works that show from the Court; `speed`: millions a second, 0 where nobody can tell. */
+export const held = (left: number, speed: number) => (left <= 0 || speed >= FAST ? 0 : speed <= 0 ? LONGEST : Math.max(0, Math.min(left / speed - RUNNING, LONGEST)))
+/** How far the bar goes in a second where the guess was too short, as a share of what is left of it. */
+const CREEP = 0.006
+/** How far the bar stands: the seconds that have passed as a share of these and of those still to come by what is known now. It never goes back and never stands still. */
+export class Bar {
+  at = 0
+  private last = 0
+  step(passed: number, rest: number) { const on = Math.max(0, passed - this.last); this.last = passed; return (this.at = Math.min(0.99, Math.max(passed / Math.max(0.001, passed + rest), this.at + on * CREEP * (1 - this.at)))) }
+}

@@ -1,4 +1,5 @@
 import { blob } from './again'
+import { line } from './line'
 
 type Waiting = { done: (d: Uint8ClampedArray) => void; /** `why`: it could not be had, so asking here as well is of no use */ fail: (why?: string) => void }
 
@@ -10,7 +11,7 @@ export class Pixels {
   private over = false
   private gone = new AbortController()
   constructor() {
-    try { for (let k = 0; k < 2; k++) { const w = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module', name: 'pictures' }); w.onmessage = (e: MessageEvent<{ id: number; data?: Uint8ClampedArray; lost?: string }>) => { const q = this.waiting.get(e.data.id); this.waiting.delete(e.data.id); if (e.data.data) q?.done(e.data.data); else q?.fail(e.data.lost) }; w.onerror = () => this.dismiss(); this.hands.push(w) } } catch { this.dismiss() }
+    try { for (let k = 0; k < 2; k++) { const w = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module', name: 'pictures' }); w.onmessage = (e: MessageEvent<{ id: number; data?: Uint8ClampedArray; lost?: string; came?: number }>) => { if (e.data.came !== undefined) { line.came(e.data.came, { whole: true }); return } const q = this.waiting.get(e.data.id); this.waiting.delete(e.data.id); if (e.data.data) q?.done(e.data.data); else q?.fail(e.data.lost) }; w.onerror = () => this.dismiss(); this.hands.push(w) } } catch { this.dismiss() }
   }
   /** Without helpers the work is done here; whoever was waiting is served the same way. */
   private dismiss() { for (const w of this.hands) w.terminate(); this.hands = []; const q = [...this.waiting.values()]; this.waiting.clear(); for (const k of q) k.fail() }

@@ -16,6 +16,8 @@ export interface State {
   held: boolean
   /** a jump waits in the dark for its room */
   bringing: boolean
+  /** How much of a room that was met before it is here has come, from 0 to 1. */
+  brought: number
   /** a room somebody has asked for is on its way, and they walk on where they are: how much is here, 0 to 1, and whether the line has gone silent */
   coming: { zone: ZoneId; k: number; silent: boolean } | null
   tier: Tier
@@ -43,7 +45,7 @@ export interface State {
   studio: boolean
   error: string
 }
-let state: State = { phase: 'loading', progress: 0, held: false, bringing: false, coming: null, hour: 'day', zone: 'cleft', tier: 'medium', near: null, sense: 1, buzz: true, wet: 'dry', ghost: false, open: null, caption: '', filmT: 0, sound: false, rain: false, storm: false, torch: false, map: false, help: false, still: false, pieces: [], studio: false, error: '' }
+let state: State = { phase: 'loading', progress: 0, held: false, bringing: false, brought: 0, coming: null, hour: 'day', zone: 'cleft', tier: 'medium', near: null, sense: 1, buzz: true, wet: 'dry', ghost: false, open: null, caption: '', filmT: 0, sound: false, rain: false, storm: false, torch: false, map: false, help: false, still: false, pieces: [], studio: false, error: '' }
 const subs = new Set<() => void>()
 export const get = () => state
 export function set(p: Partial<State>) {
