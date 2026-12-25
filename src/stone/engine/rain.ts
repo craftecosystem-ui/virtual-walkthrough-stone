@@ -85,8 +85,8 @@ export class Rain {
     this.veils = put({ low: 7, medium: 11, high: 16 }[tier], VEIL_VS, FS('veil()', VEIL)); put(Math.round(n * 2.4), FALL_VS, drop, FAR); put(n, EAVE_VS, FS('eave()', EAVE, '(vC+torch(vW)*.5)'))
     put(Math.round(n * 1.6), FALL_VS, drop, NEAR); put(n, SPLASH_VS, FS('vK*smoothstep(1.,.3,length(v))'))
   }
-  /** The falling drops first, near and further off: rain begins with these two (LEAD). */
-  get parts() { const c = this.group.children as THREE.Mesh[]; return [3, 1, 4, 2, 0].map((i) => c[i]!) }
+  /** The falling drops first: rain begins with these two (LEAD). They share a program, and those further off stand for both when it is first drawn with: they are wide enough to colour a point there. */
+  get parts() { const c = this.group.children as THREE.Mesh[]; return [1, 3, 4, 2, 0].map((i) => c[i]!) }
   /** Full storm about a place, for one drawing nobody sees; what it gives back undoes it. */
   shown(eye: THREE.Vector3) {
     const s = this.u.uStorm.value as THREE.Vector4, was = [this.u.uRain.value as number, s.clone(), this.eye.value.clone(), this.drip.value] as const; this.drip.value = 1; this.u.uRain.value = 1; s.set(1, 1, 0, 1); this.eye.value.copy(eye)

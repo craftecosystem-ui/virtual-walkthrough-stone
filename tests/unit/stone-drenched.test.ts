@@ -55,6 +55,16 @@ test('the first drop waits for the falling drops alone; what has no program yet 
   assert.deepEqual(told, ['0 false false 0000', '0 false false 1000', '1 true false 1100', '1 true false 1110', '2 true true 1111', '2 true true 1111', '2 true true 1111'])
 })
 
+test('while nobody asks for rain the stone comes right after the falling drops; once it is asked for, all that falls comes first', async () => {
+  const m = (n: string, rain = false) => new THREE.Mesh(new THREE.BufferGeometry(), new THREE.RawShaderMaterial({ vertexShader: n, fragmentShader: rain ? `${n}\n#ifdef RAIN\n#endif` : n }))
+  for (const from of [0, 3, 99]) {
+    const parts = [m('a'), m('b'), m('c'), m('d')], scene = new THREE.Scene(); scene.add(m('s', true), m('t', true)); let order = '', told = 0
+    const d = new Drenched({ compileAsync: async () => {}, render: (s: THREE.Scene) => { const v = ((s.children[0] as THREE.Mesh).material as THREE.RawShaderMaterial).vertexShader; if (!order.includes(v)) order += v }, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => ({ flush() {} }) } as never, scene, new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) }))
+    await d.prime(parts, undefined, async () => { told++; return true }, 2, () => told >= from)
+    assert.equal(order, from === 0 ? 'abcdst' : from === 99 ? 'abstcd' : 'abcdst', `asked for at ${from}`); assert.ok(d.ready && d.full && parts.every((p) => p.layers.mask === 1))
+  }
+})
+
 test('a chip that is quick with new programs gets a wet one for each room in sight, the nearest first; a slow one keeps the two and says so once', async () => {
   const cut = (n: number) => worded(STONE_FS.replace('#define MAPPED 0', '#define MAPPED 1'), { kinds: 1 << n, cuts: 1, rind: 0, places: 1 << n }), g = new THREE.BufferGeometry()
   for (const ms of [0, 130]) {
