@@ -1181,7 +1181,7 @@ export class Engine {
   private onward = new Onward()
   /** How near a room is: 0 the visitor's own, 1 those in sight of it, then by distance to its nearest work. */
   private hops(id: string): number {
-    if (id === TOUCH) return this.hops(stands('court')) + 0.5 // behind the court, before what lies beyond it
+    if (id === TOUCH) return this.rooms.owing(stands('court')).length ? this.hops(stands('court')) + 1e-7 : -2 // behind the court's stone, then before all else: nobody shall wait at the edge of the first part
     const e = this.visitor.pos; const here = this.flight || get().zone, to = this.flight && P.ZONES.find((q) => q.id === here)!.arrive, k = `${here} ${Math.floor(e.x)} ${Math.floor(e.z)}`; if (this.ringAt[0] !== k) this.ringAt = [k, rings(this.sight, to ? to[0] : e.x, to ? to[1] : e.z, here, P.SEES)]
     if (this.thin && this.ringAt[1](id.replace(/[:~]$/, '') as P.ZoneId) > 2) return NEVER
     const metres = (z: P.ZoneId, step: string) => { const [x, y] = P.ZONES.find((q) => q.id === z)!.arrive; let d = step === works(z) ? 9e3 : Math.hypot(x - e.x, y - e.z); for (const q of this.placed.values()) if (q.slot.zone === z) d = Math.min(d, Math.hypot(q.slot.x - e.x, q.slot.z - e.z)); return d }, left = (step: string) => this.rooms.owing(step).reduce((n, u) => n + this.weighs(u), 0)
