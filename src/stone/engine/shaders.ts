@@ -215,7 +215,7 @@ if(st<1.){float big=broad(vW.xz*.013+.13,.013),sand=smoothstep(.46,.66,broad(vW.
 return mix(inner,mix(top,bed,st)*d,r);}
 /** White marble's veins, long, grey and mostly one way, coming and going: the line, and the shade it lies in. gap: metres between two, wide: how thick one is. */
 vec2 veins(vec2 u,float gap,float wide,float k,float fw){float l=log2(float(textureSize(uRock,0).x))-6.,n=textureLod(uRock,vec3(u*vec2(.21,.33)+vec2(k,.3),6.),l).a-.64,m=textureLod(uRock,vec3(u*vec2(.9,1.1)+vec2(k,0.),6.),l-1.).a-.64;
-float s=(u.y+.23*sin(u.x*1.13+k*9.+1.7*sin(u.y*.61+k))+.09*sin(u.x*3.1+2.2*sin(u.y*1.9+k*5.))+.16*n+.035*m)/gap,i=floor(s),one=fract(sin(i*12.9898+k*4.1)*437.585),d=abs(s-i-.22-.56*one)*gap;
+float s=(u.y+.23*sin(u.x*1.13+k*9.+1.7*sin(u.y*.61+k))+.09*sin(u.x*3.1+2.2*sin(u.y*1.9+k*5.))+.16*n+.035*m)/gap,i=floor(s),one=fract(sin(i*12.9898+k*4.1)*437.585),d=abs(s-i-.22-.56*one)*gap;if(d>max(.0501,wide*1.66*max(.2,1.+2.2*m)+fw*1.11))return vec2(0.); // no vein is near, however thick it were
 float on=smoothstep(.52,.80,textureLod(uRock,vec3(u.x*.071+one*3.7,i*.37+k,6.),l+1.).a+.10*sin(u.x*2.3+one*40.)),w=wide*(.35+1.3*on)*max(.2,1.+2.2*m);return on*vec2((1.-smoothstep(w*.35,w+fw*1.1,d))*w/(w+fw*.35),1.-smoothstep(0.,.05,d));}
 vec3 veined(vec3 A,vec2 u,float k,float fw){vec2 a=veins(mat2(.814,.581,-.581,.814)*u,.62,.0045,k,fw),b=veins(mat2(.390,.921,-.921,.390)*u,.41,.0017,k+.44,fw);A*=(1.-.40*a.x*vec3(1.,.97,.92))*(1.-.10*a.y)*(1.-.30*b.x)*(1.-.05*b.y);
 float near=smoothstep(.0030,.0012,fw);if(near>0.){vec2 c=veins(mat2(.616,.788,-.788,.616)*u*3.1,.29,.0021,k+.71,fw*3.1);A*=(1.-.26*near*c.x*vec3(1.,.98,.94))*(1.-.04*near*c.y);} // within reach, others as fine as a hair

@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { STONE_FS } from '../../src/stone/engine/shaders'
+
+/** What the stone's shader leaves out where it would come to nothing: each time the rule is read out of the shader, and what it leaves out reckoned in full. */
+const step = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+const num = (r: RegExp) => { const m = STONE_FS.match(r); assert.ok(m, `${r} is in the shader`); return m!.slice(1).map(Number) }
+
+test('no vein reaches the points that marble passes over', () => {
+  const [line, wide, , side] = num(/if\(d>max\(([\d.]+),wide\*([\d.]+)\*max\(([\d.]+),1\.\+2\.2\*m\)\+fw\*([\d.]+)\)\)return vec2\(0\.\)/) as [number, number, number, number]
+  for (const thick of [0.0045, 0.0017, 0.0021]) for (const m of [-0.64, -0.3, 0, 0.36]) for (const fw of [1e-4, 1e-3, 1e-2, 0.1]) for (let on = 0; on <= 1; on += 0.125) {
+    const from = Math.max(line, thick * wide * Math.max(0.2, 1 + 2.2 * m) + fw * side), w = thick * (0.35 + 1.3 * on) * Math.max(0.2, 1 + 2.2 * m)
+    for (const d of [from, from * 1.01, from + 0.3]) { assert.equal(1 - step(w * 0.35, w + fw * 1.1, d), 0); assert.equal(1 - step(0, 0.05, d), 0) }
+  }
+})
