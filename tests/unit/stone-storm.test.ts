@@ -50,8 +50,8 @@ test('the pigeons go when rain comes, stay away as long as it falls, and come ba
   const late = new THREE.Scene(), other = new Life(late, {}, raw as never, false); other.update(0.05, 1, 1, null, true, false, false); assert.equal(late.children[0].visible, false, 'who arrives in the rain finds none')
 })
 
-test('cloud gathers before the first drop, no drop falls before the wet stone can be drawn, and the cloud goes last', () => {
+test('cloud gathers before the first drop, no drop falls before it can be drawn, and the cloud goes last', () => {
   const { u, rain } = made(), go = (s: number, on: boolean, ready: boolean) => { for (let i = 0; i < s * 60; i++) rain.update(STEP, on, false, new THREE.Vector3(), true, false, ready) }
-  go(2, true, true); assert.ok((u.uCloudy.value as number) > 0.2); assert.equal(u.uRain.value, 0, 'cloud alone at first'); go(60, true, false); assert.equal(u.uCloudy.value, 1); assert.equal(u.uRain.value, 0, 'it waits for as long as it takes')
+  go(0.5, true, true); assert.ok((u.uCloudy.value as number) > 0.2, 'the sky answers at once'); go(0.5, true, true); assert.equal(u.uRain.value, 0, 'cloud alone at first'); go(0.5, true, true); assert.ok((u.uRain.value as number) > 0, 'the first drop'); go(20, false, true); go(60, true, false); assert.equal(u.uCloudy.value, 1); assert.equal(u.uRain.value, 0, 'it waits for as long as it takes')
   go(6, true, true); assert.equal(u.uRain.value, 1); go(5, false, true); assert.ok((u.uCloudy.value as number) > 0.5 && (u.uRain.value as number) < 0.3); go(20, false, true); assert.equal(u.uCloudy.value, 0)
 })

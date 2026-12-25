@@ -10,7 +10,7 @@ import { HEAD, LIGHT } from './shaders'
 
 type U = Record<string, THREE.IUniform>
 type Raw = (vs: string, fs: string, u: U, o?: THREE.ShaderMaterialParameters) => THREE.RawShaderMaterial
-export const rainUniforms = (): U => ({ uRain: { value: 0 }, uCloudy: { value: 0 }, uStorm: { value: new THREE.Vector4() }, uBolt: { value: new THREE.Vector4(0, 1, 0, 8) }, uFlare: { value: 0 }, uTorch: { value: new THREE.Vector4() }, uMapR: { value: null }, uShR: { value: new THREE.Matrix4() } })
+export const rainUniforms = (): U => ({ uRain: { value: 0 }, /** how wet the rain has made a stone: each room has its own (drenched.ts) */ uSoak: { value: 0 }, uCloudy: { value: 0 }, uStorm: { value: new THREE.Vector4() }, uBolt: { value: new THREE.Vector4(0, 1, 0, 8) }, uFlare: { value: 0 }, uTorch: { value: new THREE.Vector4() }, uMapR: { value: null }, uShR: { value: new THREE.Matrix4() } })
 
 const TOP = /* glsl */ `uniform sampler2D uMapR;uniform mat4 uShR;uniform float uRain;uniform vec4 uStorm;uniform float uTime;uniform vec3 uEye;uniform vec4 uBlow;
 /** Height of the topmost surface over a spot; far below the world where the map does not reach. */
@@ -79,14 +79,14 @@ export class Rain {
   }
   /** How far the storm has come up, 0 to 1. */
   get storm() { return this.hard }
-  /** 2 while the weather is turning, when light and reflections have to be set again; 1 while only the mist goes, which asks for the light alone. `open`: open sky can be seen from here; `dry`: the eye is under water; `ready`: the wet stone can be drawn: until then only cloud gathers. */
+  /** 2 while the weather is turning, when light and reflections have to be set again; 1 while only the mist goes, which asks for the light alone. `open`: open sky can be seen from here; `dry`: the eye is under water; `ready`: the drops can be drawn: until then only cloud gathers. */
   update(dt: number, on: boolean, storm: boolean, eye: THREE.Vector3, open: boolean, dry: boolean, ready = true) {
     const go = (was: number, want: number, up: number, down: number) => (want > was ? Math.min(want, was + dt / up) : Math.max(want, was - dt / down)), was = this.now, rough = this.hard, s = this.u.uStorm.value as THREE.Vector4, misty = s.w, dull = this.cover
-    this.now = go(was, on && ready && dull >= 0.7 ? 1 : 0, 5, 7); this.cover = Math.max(this.now, go(dull, on || this.now > 0.3 ? 1 : 0, 5, 8)); this.hard = go(rough, on && storm && this.now > 0 ? 1 : 0, 7, 6); s.w = this.hard >= misty ? this.hard : Math.max(0, misty - dt / 100)
+    this.now = go(was, on && ready && dull >= 0.35 ? 1 : 0, 5, 7); this.cover = Math.max(this.now, go(dull, on || this.now > 0.3 ? 1 : 0, 3.5, 8)); this.hard = go(rough, on && storm && this.now > 0 ? 1 : 0, 7, 6); s.w = this.hard >= misty ? this.hard : Math.max(0, misty - dt / 100)
     if (this.now === 0 && was === 0 && misty === 0 && this.cover === 0 && dull === 0 && this.drip.value === 0) { this.group.visible = false; return 0 }
     const t = this.u.uTime.value as number, wave = 0.5 + 0.28 * Math.sin(t * 0.41) + 0.22 * Math.sin(t * 0.97 + 1.7 * Math.sin(t * 0.23)), b = this.blow.value
     s.x = this.hard * this.hard * (3 - 2 * this.hard); s.y = s.x * wave * wave; b.w = 1 + s.x * (0.8 + 4.2 * wave * wave); b.x += b.w * dt; b.z += dt * (1 + 0.3 * s.x)
-    this.u.uRain.value = this.now * this.now * (3 - 2 * this.now); this.u.uCloudy.value = this.cover * this.cover * (3 - 2 * this.cover); this.drip.value = Math.max(this.u.uRain.value as number, this.drip.value - dt / 16); this.eye.value.copy(eye); this.group.visible = Math.max(this.now, this.drip.value) > 0.01 && open && !dry; this.veils.visible = this.hard > 0.02
+    this.u.uRain.value = this.now * this.now * (3 - 2 * this.now); this.u.uCloudy.value = this.cover * (2 - this.cover) /* seen to begin at once */; this.drip.value = Math.max(this.u.uRain.value as number, this.drip.value - dt / 16); this.eye.value.copy(eye); this.group.visible = Math.max(this.now, this.drip.value) > 0.01 && open && !dry; this.veils.visible = this.hard > 0.02
     return was !== this.now || rough !== this.hard || dull !== this.cover ? 2 : misty !== s.w ? 1 : 0
   }
 }

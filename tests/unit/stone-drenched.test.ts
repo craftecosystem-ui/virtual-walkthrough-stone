@@ -8,17 +8,20 @@ import { STONE_FS } from '../../src/stone/engine/shaders'
 const stone = (name: string) => new THREE.RawShaderMaterial({ name, vertexShader: 'v', fragmentShader: `#ifdef RAIN\n#endif ${name}`, uniforms: { u: { value: 1 } }, side: THREE.DoubleSide })
 const tick = () => new Promise((r) => setTimeout(r))
 
-test('rain waits for the wet programs of what is in sight, changes a few over in a picture, and gives the dry ones back', async () => {
+test('stones change over a few in a picture, the room one stands in first; a room gets wet only then, and slowly; the dry ones come back', async () => {
   const scene = new THREE.Scene(), g = new THREE.BufferGeometry(), dry = ['a', 'a', 'b', 'c'].map(stone); dry[1] = dry[0]; const other = new THREE.RawShaderMaterial({ fragmentShader: 'x' })
-  const m = [...dry, other].map((x) => new THREE.Mesh(g, x)); m[3].visible = false; scene.add(...m)
-  const built: number[] = [], d = new Drenched({ compileAsync: async (t: THREE.Object3D) => { built.push(t.children.length) } } as never, scene, new THREE.Camera())
-  d.update(0.1, false, 0); assert.equal(built.length, 0, 'clear weather asks for nothing')
-  let most = 0, soon = 0; for (let i = 0; i < 40 && !d.ready; i++) { const was = m.map((x) => x.material); d.update(0.1, true, 0); if (d.ready && m.slice(0, 3).some((x) => !('RAIN' in x.material.defines))) soon++; most = Math.max(most, new Set(was.filter((x, k) => x !== m[k].material)).size); await tick() }
-  assert.ok(d.ready); assert.equal(soon, 0, 'no drop before every stone in sight has changed over'); assert.ok(most <= 8)
-  for (const k of [0, 1, 2]) { assert.notEqual(m[k].material, dry[k]); assert.equal(m[k].material.uniforms, dry[k].uniforms, 'the same uniforms, not a copy'); assert.equal(m[k].material.side, THREE.DoubleSide); assert.ok('RAIN' in m[k].material.defines) }
+  const m = [...dry, other].map((x) => new THREE.Mesh(g, x)); scene.add(...[...m].reverse())
+  const built: string[] = [], far: THREE.Object3D[] = [], d = new Drenched({ compileAsync: async (t: THREE.Object3D) => { built.push(...t.children.map((c) => ((c as THREE.Mesh).material as THREE.RawShaderMaterial).fragmentShader.slice(-1))) } } as never, scene, new THREE.Camera()), soak = (k: number) => dry[k].uniforms.uSoak?.value ?? 0
+  d.rank = (x) => (x === m[3] ? 2 : x === m[2] ? 1 : 0); d.apart = (x) => far.push(x)
+  assert.equal(d.update(0.1, false, 0), false); assert.equal(built.length, 0, 'clear weather asks for nothing'); assert.equal(d.ready, false); await d.prime([]); assert.ok(d.ready, 'the drops wait for no stone')
+  assert.deepEqual(built, ['c', 'b', 'a']); let last = 0, most = 0, steps = 0
+  for (let i = 0; i < 100; i++) { const turning = d.update(0.1, true, 1); const wet = 'RAIN' in m[0].material.defines; if (!wet) assert.equal(soak(0), 0, 'dry until its own program is there'); most = Math.max(most, soak(0) - last); if (soak(0) > last) { steps++; assert.ok(turning) } last = soak(0); await tick() }
+  assert.equal(last, 1); assert.ok(most < 0.04 && steps > 25, 'slowly'); assert.equal(soak(3), 1); assert.deepEqual(far, [m[3]]); assert.equal(d.update(0.1, true, 1), false); assert.ok(d.settled(() => true, 1))
+  for (const k of [0, 1, 2, 3]) { assert.notEqual(m[k].material, dry[k]); assert.equal(m[k].material.uniforms, dry[k].uniforms, 'the same uniforms, not a copy'); assert.equal(m[k].material.side, THREE.DoubleSide); assert.ok('RAIN' in m[k].material.defines) }
   assert.equal(m[0].material, m[1].material, 'who shared a program still shares one'); assert.equal(m[4].material, other)
-  for (let i = 0; i < 20; i++) { d.update(0.3, true, 1); await tick() } assert.ok('RAIN' in m[3].material.defines, 'the unseen follow')
-  d.update(0.1, false, 0.5); assert.notEqual(m[0].material, dry[0], 'as long as it still rains'); d.update(0.1, false, 0); m.slice(0, 4).forEach((x, k) => assert.equal(x.material, dry[k])); assert.equal(d.ready, false)
+  const late = stone('d'); scene.add(new THREE.Mesh(g, late)); for (let i = 0; i < 12; i++) { d.update(0.1, true, 1); await tick() } assert.equal(soak(0), 1, 'a room that comes later dries no other'); assert.ok(late.uniforms.uSoak.value > 0 && late.uniforms.uSoak.value < 1)
+  d.update(0, true, 1, true); assert.equal(late.uniforms.uSoak.value, 1, 'at once where nobody looks')
+  d.update(0.1, false, 0.5); assert.equal(soak(0), 0.5); assert.notEqual(m[0].material, dry[0], 'as long as it still rains'); d.update(0.1, false, 0); m.slice(0, 4).forEach((x, k) => { assert.equal(x.material, dry[k]); assert.equal(soak(k), 0) })
 })
 
 test('the wet programs serve every room: two for the whole museum, linked and drawn with once before the doors open', async () => {
