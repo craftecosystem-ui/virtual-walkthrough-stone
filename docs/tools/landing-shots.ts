@@ -13,6 +13,7 @@ const round = (c: Pt) => (r: number, az: number): [number, number] => [c[0] + r 
 const on = round(P.C1), onH = round(P.CH), on2 = round(P.C2), wk = (a: number, b: number) => P.inWing('workshop', a, b), bz = (a: number, b: number) => P.inWing('bazaar', a, b)
 /** From one place towards another. */
 const see = ([x, z]: Pt, [X, Z]: Pt, pitch: number, floor = 0): Shot['at'] => [x, z, (Math.atan2(X - x, z - Z) * 180) / Math.PI, pitch, floor]
+const before = (slot: string, d: number, off: number, pitch = 0): Shot['at'] => { const s = P.SLOT_BY_ID[slot]!, a = ((s.yaw + off) * Math.PI) / 180; return see([s.x + Math.sin(a) * d, s.z - Math.cos(a) * d], [s.x, s.z], pitch, up) }
 const room = (name: string, hour: Hour, at: Shot['at'], lens = 58, o: Partial<Shot> = {}): Shot => ({ name, hour, at, lens, w: 1600, h: 900, ...o }), card = (name: string, hour: Hour, at: Shot['at'], lens = 58, o: Partial<Shot> = {}) => room(name, hour, at, lens, { h: 1000, ...o })
 const L = P.LOOKOUT, OUT: Shot['at'] = [L.x + 0.3, L.z + 0.62, 340, -23, P.RIM.y], F = P.FALL, up = P.RING.up
 
@@ -26,17 +27,17 @@ export const SHOTS: Shot[] = [
   room('stepwell', 'day', [0, -124, 0, -4, P.groundY(0, -124, 0)], 66), room('cells', 'day', [...on2(37.4, 294), 316, 4, 0], 62), room('frieze', 'day', [...on2(51, 45), 132, 5, 0]), room('ante', 'day', [46.5, -113, 88, 12, 0], 66), room('star', 'day', [P.STAR.x + 9.8, P.STAR.zc - 4.4, 246, 16, 0], 70),
   room('colossus', 'gold', [59.4, -113, 90, 14, 0], 62), room('dawn', 'day', [...onH(33, 45), 138, 6, 0], 62), room('moon', 'gold', [...onH(34, 318), 208, 5, 0], 62), room('quarry', 'day', [94.6, 5.6, 222, 4, 0], 62), room('lotus', 'day', [...bz(78.5, 13.6), 318, 2, 0], 66),
   // places to look for
-  card('f-lookout', 'gold', see([L.x + 0.8, L.z + 1.1], [-3, 4], -19, P.RIM.y), 78, { eye: 1.75 }), card('f-stairs', 'day', [-1.4, -143.2, 168, 14, -13], 74), card('f-dive', 'day', see([2.4, F.z + 1.7], [-0.4, F.z + F.ledge + F.tongue], -19, F.ledgeY), 66),
+  card('f-lookout', 'gold', see([L.x + 0.8, L.z + 1.1], [-3, 4], -19, P.RIM.y), 78, { eye: 1.75 }), card('f-stairs', 'day', [-1.4, -143.2, 168, 14, -13], 74), card('f-dive', 'day', [0.6, F.z + F.ledge + 6.6, -8, 4, F.ledgeY], 78),
   card('f-floor-dawn', 'day', see(onH(38, 92), onH(32, 84), -16), 66), card('f-floor-moon', 'gold', see(onH(37, 296), onH(33.8, 292), -19), 66), card('f-sledge', 'day', see([P.SLEDGE.c[0] + 4.4, P.SLEDGE.c[1] - 3.6], P.SLEDGE.c, -7), 50),
-  card('f-window', 'gold', see(on(47.4, 77), [P.WINDOW.x + 30, P.WINDOW.z], -2, up), 62), card('f-beam', 'day', [P.STAR.x + 7.5, P.STAR.zc + 5.4, 300, 14, 0], 72),
-  card('f-pattern', 'day', see(wk(84.6, 0.7), wk(90, 0), 6), 54), card('f-inlay', 'day', see([-64.4, -20.5], [-66.7, -21.3], 3), 46), card('f-headset', 'day', [0, -45.5, 180, 6, up], 72), card('f-india', 'day', see([MAP.x + 1.2, MAP.z - 9.4], [MAP.x, MAP.z], 9), 56),
+  card('f-window', 'gold', see([P.WINDOW.x - 4.2, P.WINDOW.z], [P.WINDOW.x, P.WINDOW.z], 4, up), 68), card('f-beam', 'day', [P.STAR.x + 7.5, P.STAR.zc + 5.4, 300, 14, 0], 72),
+  card('f-pattern', 'day', see(wk(85.2, 0.2), wk(90, 0.3), 6), 44), card('f-inlay', 'day', [-65.6, -21.6, -98, 8, 0], 44), card('f-new', 'day', before('upper-4', 4.4, 10, 2), 44), card('f-headset', 'day', [0, -45.5, 180, 6, up], 72), card('f-india', 'day', see([MAP.x + 1.2, MAP.z - 9.4], [MAP.x, MAP.z], 9), 56),
   // light and weather
   card('f-rain', 'day', [9, 33, 344, 15, 0], 58, { air: 'rain' }),
-  card('f-storm', 'night', [13.1, 35.94, 340, 7, P.RIM.y], 62, { air: 'storm' }), card('f-moon', 'night', [...on(31, 15), 202, 27, 0], 74), // a bolt over the mountain, from the Rim; and the moon beside the tower, where the night's shadows say it stands
+  card('f-storm', 'night', [13.1, 35.94, 340, 7, P.RIM.y], 62, { air: 'storm' }), card('f-moon', 'night', [...on(31, 15), 191, 30, 0], 74), // a bolt over the mountain, from the Rim; and the moon beside the tower, where the night's shadows say it stands
   card('f-lamp', 'night', [5, -72, 120, 5, 0], 50, { air: 'torch' }), card('f-photo', 'gold', [-7, 24.5, 21, 14, 0], 58, { eye: 0.6 }),
 ]
 /** With the museum's own panels over the picture: how the museum is opened, and what is done there. */
 export const PANELS: [name: string, link: string, act?: string][] = [
-  ['f-walk', '?at=9,33,-22,6&hour=gold&lang=en'], ['f-piece', '?hour=day&lang=en#object=marcus-aurelius', 'lit'], ['f-new', '?hour=day&lang=en#object=rama', 'lit'], ['f-hindi', '?hour=day&lang=hi#object=durga'], ['f-making', '?hour=day&lang=en#do=making-figure', 'e'], ['f-game', '?hour=day&lang=en#do=game-inlay', 'inlay'], ['f-passport', '?hour=day&lang=en#zone=court', 'k'], ['f-swim', '?hour=day&lang=en#zone=stepwell', 'swim'], ['f-film', '?hour=day&lang=en&tour', 'film'],
+  ['f-walk', '?at=9,33,-22,6&hour=gold&lang=en'], ['f-piece', '?hour=day&lang=en#object=marcus-aurelius', 'lit'], ['f-hindi', '?hour=day&lang=hi#object=durga'], ['f-making', '?hour=day&lang=en#do=making-figure', 'e'], ['f-game', '?hour=day&lang=en#do=game-inlay', 'inlay'], ['f-passport', '?hour=day&lang=en#zone=court', 'k'], ['f-swim', '?hour=day&lang=en#zone=stepwell', 'swim'], ['f-film', '?hour=day&lang=en&tour', 'film'],
   ['f-guide', '?hour=day&lang=en&guided=3', 'stop'], ['f-closer', '?hour=day&lang=en#object=cosmic-buddha', 'closer'], ['f-views', '?hour=day&lang=en#zone=court', 'views'], ['f-aloft', '?hour=gold&lang=en#zone=court', 'aloft'], ['f-trail', '?hour=day&lang=en#object=lamassu', 'trail'],
 ]
