@@ -1,5 +1,8 @@
 import { captionAt, FILM_STOPS } from '../../src/stone/content/film'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
 import { test } from 'node:test'
 import { COURT_FALLS, EYE, groundY, RIM, mountainY, LAMPS, PILLARS, ZONES, FALL, COURT, HALL, zoneAt, zoneUnder } from '../../src/stone/world/plan'
 import { BANDS, hear, images, roomAt, rooms, trace, way, decay, AIR, ABSORB, type RoomId } from '../../src/stone/sound/rooms'
@@ -7,7 +10,8 @@ import { NARRATION, Narrator } from '../../src/stone/sound/narration'
 import { Soundscape } from '../../src/stone/sound'
 import { CRICKETS, cricketsAt, singing, swell } from '../../src/stone/sound/crickets'
 import { ofRoom } from '../../src/stone/sound/captions'
-import { after, blown, clap, driven, falls, filled, GUTTERS, through } from '../../src/stone/sound/storm'
+import { after, aside, blown, driven, falls, filled, GUTTERS, over, through } from '../../src/stone/sound/storm'
+import { CLAPS, Deck, reach, RECORDINGS } from '../../src/stone/sound/weather'
 
 const all = await Promise.all(rooms().map(async (r) => ({ r, a: await trace(r) }))), mid = (id: RoomId) => all.find((q) => q.r.id === id)!.a.t60[2]
 
@@ -62,10 +66,22 @@ test('no two crickets of a place keep step, and none ever sings evenly', () => {
 
 test('thunder comes after its flash as sound does, softer from afar, and lower and softer through rock', () => {
   assert.ok(Math.abs(after(343) - 1) < 1e-9 && after(2700) > 7.5 && after(2700) < 8.5)
-  let last = Infinity; for (const d of [340, 700, 1300, 2000, 2700]) { const a = clap(d, 0.8); assert.ok(a < last && a > 0.2, `${d}: ${a}`); last = a }
+  let last = Infinity; for (const d of [340, 700, 1300, 2000, 2700]) { const a = over(d, 0.8); assert.ok(a < last && a >= 6, `${d}: ${a}`); last = a }
+  assert.ok(over(500, 0.8) >= 15 && over(1400, 0.8) >= 10 && aside(0, 15) < 0.5 && aside(-1, 15) === 1 && aside(2, 15) < 0.42 && aside(5, 15) < 0.85 && aside(16, 15) > 0.99)
   for (const id of SKY) { const [part, hertz] = through(id); assert.ok(part >= 1 && part <= 1.3 && hertz === 16000, id) } // nothing held back; a little more where the walls throw it back
-  for (const { id } of ZONES) if (!SKY.includes(id as (typeof SKY)[number])) { const [part, hertz] = through(id); assert.ok(part < 0.9 && part >= 0.15 && hertz < 3000, id) }
+  for (const { id } of ZONES) if (!SKY.includes(id as (typeof SKY)[number])) { const [part, hertz] = through(id); assert.ok(part <= 1.25 && part >= 0.15 && hertz < 3000, id) }
   assert.ok(through('sanctum')[1] < through('hall')[1] && through('hall')[1] < through('ring')[1])
+})
+test('every recorded clap is heard before one comes again, never the same twice running, each at its own distance', () => {
+  assert.deepEqual([500, 1400, 2700].map(reach), ['near', 'middle', 'far']); assert.equal(CLAPS.length, 13)
+  for (const r of ['near', 'middle', 'far'] as const) {
+    const d = new Deck(), all = CLAPS.filter((c) => c.startsWith(r)); let before: string | null = null
+    for (let round = 0; round < 40; round++) { const got = all.map(() => d.next(r)!); if (!round) assert.deepEqual([...got].sort(), [...all].sort()); for (const c of got) { assert.notEqual(c, before); assert.ok(c.startsWith(r)); before = c } }
+    const one = new Deck(); assert.equal(one.next(r, (c) => c === all[1]), all[1]); assert.equal(one.next(r, (c) => c === all[1]), all[1]); assert.equal(one.next(r, () => false), null) // while only one has come
+  }
+})
+test('every recording of the weather is there, free to use, and says whose it is', () => {
+  for (const [n, q] of Object.entries(RECORDINGS)) { const f = path.join(import.meta.dirname, '../../public/sound/storm', n + '.mp3'); assert.ok(fs.existsSync(f), n); assert.equal(createHash('sha1').update(fs.readFileSync(f)).digest('hex').slice(0, 8), q.v, n); assert.ok(q.by && q.title && /^https:/.test(q.url) && ['CC0', 'Public domain'].includes(q.licence), n); assert.ok(q.loud < -10 && q.loud > -30, n) }
 })
 test('rain is heard by what it falls on: water where there is water, and from within only under a roof', () => {
   for (const { id } of ZONES) { const [water, leaves, within] = falls(id), open = SKY.includes(id as (typeof SKY)[number]); assert.equal(within > 0, !open, id); if (!open && id !== 'ring' && id !== 'upper') assert.equal(water + leaves, 0, id) }

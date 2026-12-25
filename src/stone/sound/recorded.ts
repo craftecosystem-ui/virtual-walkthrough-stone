@@ -16,7 +16,7 @@ async function rest() { if (performance.now() - began < SPELL) return; await new
 async function each(n: number, f: (from: number, to: number) => void) { for (let i = 0; i < n; i += LOT) { await rest(); f(i, Math.min(n, i + LOT)) } }
 /** One recording at a time: many at once would each take their spell in the same frame. */
 let queue: Promise<unknown> = Promise.resolve()
-const inTurn = <T,>(f: () => Promise<T>): Promise<T> => { const p = queue.then(f); queue = p.catch(() => {}); return p }
+export const inTurn = <T,>(f: () => Promise<T>): Promise<T> => { const p = queue.then(f); queue = p.catch(() => {}); return p }
 
 /** Where single events begin and end in a take: loud after quiet. Seconds. Exported for its test. */
 export function events(d: Float32Array, rate: number): [number, number][] {
@@ -39,6 +39,12 @@ async function round(c: BaseAudioContext, b: AudioBuffer, rms: number): Promise<
   let e = 0; await each(n, (i, z) => { for (; i < z; i++) { const u = i / f; d[i] = i < f ? m[i] * Math.sin((u * Math.PI) / 2) + m[n + i] * Math.cos((u * Math.PI) / 2) : m[i]; e += d[i] * d[i] } }); const g = rms / Math.max(1e-6, Math.sqrt(e / n)); await each(n, (i, z) => { for (; i < z; i++) d[i] *= g }); return q
 }
 const LEVEL: Record<string, number> = { deep: 0.12, body: 0.12, spray: 0.1, plunge: 0.12, thread: 0.08, lap: 0.08, flame: 0.07, wind: 0.12, crickets: 0.05, rain: 0.09, under: 0.12 }
+/** The same for a recording that keeps its width: both ears' sides, folded alike. */
+export async function seamless(c: BaseAudioContext, b: AudioBuffer, rms: number): Promise<AudioBuffer> {
+  const f = Math.min(Math.round(b.sampleRate * 1.5), b.length >> 2), n = b.length - f, many = b.numberOfChannels, q = c.createBuffer(many, n, b.sampleRate); let e = 0
+  for (let ch = 0; ch < many; ch++) { const s = b.getChannelData(ch), d = q.getChannelData(ch); await each(n, (i, z) => { for (; i < z; i++) { const u = ((i / f) * Math.PI) / 2; d[i] = i < f ? s[i] * Math.sin(u) + s[n + i] * Math.cos(u) : s[i]; e += d[i] * d[i] } }) }
+  const g = rms / Math.max(1e-6, Math.sqrt(e / (n * many))); for (let ch = 0; ch < many; ch++) { const d = q.getChannelData(ch); await each(n, (i, z) => { for (; i < z; i++) d[i] *= g }) } return q
+}
 export async function recorded(c: BaseAudioContext, base = '/sound/'): Promise<Takes> {
   const out: Takes = {}; if (typeof fetch === 'undefined' || typeof location === 'undefined') return out
   const idx = await json<Record<string, { kind: Kind; v: string }>>(base + 'index.json').catch(() => ({}))
