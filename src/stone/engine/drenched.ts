@@ -21,7 +21,7 @@ const QUICK = 100
 /** What differs between rooms and must: the rest of a program's words goes back to what serves every room. */
 const OWN = ['LITE', 'PHOTO', 'MAPPED', 'SHEETS'], WORDS = [...HEAD.matchAll(/^#define (\w+).*$/gm)].filter((m) => !OWN.includes(m[1]!))
 /** How large a stone is, for its program's first drawing; the pillars, which take their places from a list of their own, come last. */
-const size = (m: THREE.Mesh) => { const g = m.geometry; if (!g.getAttribute('position') || 'isInstancedBufferGeometry' in g) return 0; if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere!.radius || 0 }
+const size = (m: THREE.Mesh) => { const g = m.geometry; if (!g.getAttribute('position') || 'isInstancedBufferGeometry' in g || !g.drawRange.count || g.index?.count === 0) return 0; if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere!.radius || 0 }
 const told = new Map<string, string>()
 export const whole = (fs: string) => { let to = told.get(fs); if (to === undefined) told.set(fs, (to = WORDS.reduce((s, [line, name]) => s.replace(new RegExp(`^#define ${name}\\b.*$`, 'm'), () => line), fs))); return to }
 
@@ -100,7 +100,7 @@ export class Drenched {
     if (!made.length) return
     await this.gl.compileAsync(trial, this.camera)
     for (const { m, d, t } of made) { const k = own ? this.same(d) : this.words(d)
-      if (!this.known.has(k)) { let least = Infinity; for (const kind of [0, 1]) { if (kind && rest && !(await rest())) return; const ms = await this.timed(m, kind); if (!(ms >= least)) least = ms } this.known.add(k); if (least >= QUICK) { this.slow = true; this.quick = false; this.tell() } else if (least < QUICK && !this.slow) this.quick = true } this.dry.set(t.wet, d); this.kind.set(t.wet, true); t.ready = true; const was = this.twin.get(d)?.wet; this.twin.set(d, t); if (own) { this.owned.add(d); if (was) for (const s of this.stones()) if (s.material === was) s.material = t.wet } }
+      if (!this.known.has(k)) { let most = NaN /* one of the two is enough to be slow: what a chip builds for the first it often has for the second */; for (const kind of [0, 1]) { if (kind && rest && !(await rest())) return; const ms = await this.timed(m, kind); if (!(ms <= most)) most = Number.isNaN(ms) ? most : ms } this.known.add(k); if (most >= QUICK) { this.slow = true; this.quick = false; this.tell() } else if (most < QUICK && !this.slow) this.quick = true } this.dry.set(t.wet, d); this.kind.set(t.wet, true); t.ready = true; const was = this.twin.get(d)?.wet; this.twin.set(d, t); if (own) { this.owned.add(d); if (was) for (const s of this.stones()) if (s.material === was) s.material = t.wet } }
   }
   /** Whether this chip is quick with a program it has never drawn with: known after the first of them. Slow once is slow for good, for the next visit too: what a browser has kept from the last one looks quick. */
   quick = false
@@ -123,7 +123,7 @@ export class Drenched {
   private first(m: THREE.Mesh, only = false, kind?: number) {
     if (!this.like) return; const T = this.like, half = { type: T.texture.type, minFilter: T.texture.minFilter, magFilter: T.texture.magFilter }
     if (!this.spots.length) this.spots = [new THREE.WebGLRenderTarget(4, 4, { ...half, samples: T.samples, resolveDepthBuffer: T.resolveDepthBuffer, depthTexture: new THREE.DepthTexture(4, 4, T.depthTexture!.type) }), new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: false })]
-    const to = this.gl.getRenderTarget(), s = new THREE.Scene(), up = m.parent, eye = new THREE.PerspectiveCamera(120, 1, 0.1, 9000), r = only ? 0 : size(m); if (r) { const c = m.geometry.boundingSphere!.center.clone().applyMatrix4(m.matrix), far = r * m.matrix.getMaxScaleOnAxis(); eye.fov = 50; eye.updateProjectionMatrix(); eye.position.set(c.x, c.y + far, c.z + far); eye.lookAt(c) } else { eye.position.set(0, 60, 60); eye.lookAt(0, 0, -20) } eye.updateMatrixWorld(); s.add(m); m.frustumCulled = false
+    const to = this.gl.getRenderTarget(), s = new THREE.Scene(), up = m.parent, eye = new THREE.PerspectiveCamera(120, 1, 0.1, 9000), r = only ? 0 : size(m); if (r) { const c = m.geometry.boundingSphere!.center.clone().applyMatrix4(m.matrix), far = r * m.matrix.getMaxScaleOnAxis(); eye.fov = 50; eye.near = far / 100; eye.far = far * 4 /* the land reaches farther than any eye looks */; eye.updateProjectionMatrix(); eye.position.set(c.x, c.y + far, c.z + far); eye.lookAt(c) } else { eye.position.set(0, 60, 60); eye.lookAt(0, 0, -20) } eye.updateMatrixWorld(); s.add(m); m.frustumCulled = false
     try { for (const spot of kind !== undefined ? [this.spots[kind]!] : only ? this.spots.slice(0, 1) : this.spots) { this.gl.setRenderTarget(spot); this.gl.render(s, eye) } this.gl.getContext().flush() } finally { this.gl.setRenderTarget(to); up?.add(m) }
   }
   dispose() { for (const s of this.spots) { s.depthTexture?.dispose(); s.dispose() } }

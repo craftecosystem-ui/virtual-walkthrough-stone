@@ -62,8 +62,8 @@ test('a chip that is quick with new programs gets a wet one for each room in sig
     const gl = { TIMEOUT_EXPIRED: 1, fenceSync: () => ({}), deleteSync() {}, flush() {}, clientWaitSync: () => (performance.now() < until ? 1 : 0) }
     const d = new Drenched({ compileAsync: async () => {}, setRenderTarget: () => {}, getRenderTarget: () => null, getContext: () => gl, render: (s: THREE.Scene) => { const f = ((s.children[0] as THREE.Mesh).material as THREE.RawShaderMaterial).fragmentShader, n = dry.findIndex((x) => x.fragmentShader === f); if (n >= 0 && !order.includes(n)) order.push(n); until = performance.now() + (seen.has(f) ? 0 : ms); if (seen.has(f + 1)) return; seen.add(seen.has(f) ? f + 1 : f) } } as never, scene, new THREE.Camera(), new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) }))
     d.rank = (x) => (x === m[1] ? 0 : x === m[0] ? 1 : 2); d.tell = () => { told++ }; if (ms) seen.clear()
-    // a slow chip is slow on each of the two kinds of target
-    if (ms) { let n = 0; (d as unknown as { first: () => void }).first = () => { until = performance.now() + (n++ % 2 ? 0 : ms) } }
+    // a slow chip is often slow only on the first of the two kinds of target
+    if (ms) { let n = 0; (d as unknown as { first: () => void }).first = () => { until = performance.now() + (n++ ? 0 : ms) } }
     await d.prime(); assert.equal(d.quick, !ms); assert.equal(told, ms ? 1 : 0)
     for (let i = 0; i < 60; i++) { d.update(0.6, true, 1); await new Promise((r) => setTimeout(r, 10)) }
     assert.deepEqual(order, ms ? [] : [1, 0], 'the room one stands in, then what is in sight, and no other'); for (const k of [0, 1, 2]) { assert.ok('RAIN' in m[k].material.defines); assert.equal(m[k].material.fragmentShader === cut(k + 1), !ms && k < 2) }
