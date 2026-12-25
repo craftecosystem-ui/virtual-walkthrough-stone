@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
 import { gather, numbers } from '../../src/stone/engine/photo'
+import { Pieces } from '../../src/stone/engine/pieces'
 import { grow } from '../../src/stone/engine/tree'
 
 test('corners read straight from their lists are what three.js reads', () => {
@@ -17,4 +18,19 @@ test('the walls come together where they stand, the count goes up, and every way
   assert.equal(w.idx.length, g.index!.count * 2); assert.equal(w.idx[g.index!.count], g.index!.getX(0) + P.count)
   const faces = (l: ArrayLike<number>, n: number) => { const all: string[] = []; for (let i = 0; i < w.idx.length / 3; i++) all.push([l[i * n], l[i * n + 1], l[i * n + 2]].sort((a, b) => a! - b!).join()); return all.sort() }, want = faces(w.idx.slice(), 3)
   for (const way of ['middle', 'mean', 'dearest'] as const) { const said: number[] = [], t = grow(w.pos.slice(), w.idx.slice(), w.rad.slice(), way, (k) => said.push(k)), x = t.index.data as Uint32Array; assert.deepEqual(faces(x, Math.round((x.length / t.index.w / t.index.h))), want); assert.ok(said.length > 1 && said.every((k, i) => k >= 0 && k <= 1 && (!i || k >= said[i - 1]!))) }
+})
+
+test('the pieces of a photograph stay few and short, on a quick card and a slow one, though now and then one waits for something else', () => {
+  const w = 1440, h = 810; let seed = 1; const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  for (const look of [300, 3000]) for (const what of ['rays 0', 'shade']) {
+    const p = new Pieces(w, h), rounds: { n: number; ms: number; longest: number }[] = []
+    for (let k = 0; k < 12; k++) {
+      const r = { n: 0, ms: 0, longest: 0 }
+      for (let y = 0; y < h; ) { const s = p.size(what), th = Math.min(s, h - y), tw = what === 'shade' || th === h ? w : s * 2; const took: number[] = []
+        for (let x = 0; x < w; x += tw) { const dear = y < h / 3 ? 0.1 : 1.45 /* sky, then stone */, work = (look * dear * th * Math.min(tw, w - x)) / (w * h), other = chance() < 0.01 ? 300 : chance() * 5; r.n++; r.ms += work + other + 5; r.longest = Math.max(r.longest, work); took.push(work + other) }
+        y += th; p.add(what, k, took) }
+      p.settle(); rounds.push(r)
+    }
+    for (const r of rounds.slice(3)) { assert.ok(r.longest < 400, `${what}, ${look}: a piece of ${Math.round(r.longest)} ms`); assert.ok(r.n < 12 + look / 15, `${what}, ${look}: ${r.n} pieces`) }
+  }
 })

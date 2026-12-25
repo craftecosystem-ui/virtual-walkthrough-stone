@@ -39,6 +39,7 @@ import { face, MOON, moon } from './moon'
 import { ROW } from '../world/wayin'
 import { noFlame, Alight, bowlAt, otherAt, DIM, DUSK, FACING, type Lit as Needy, placed as onFloor } from './alight'
 import { Average, buildTree, PIECE_FACTS, numbers, Rays, rayWords, STONE_FACTS, toCard, type Traceable } from './photo'
+import { AIM, Pieces } from './pieces'
 import type { Way } from './tree'
 import { openCollider } from '../world/collide'
 import { Body } from '../world/body'
@@ -1574,20 +1575,17 @@ export class Engine {
       // A card that is kept busy too long by one piece of work gives up, and its graphics are gone. So what is drawn at full size is handed over in pieces, each waited for. How large follows what this card manages, for each
       // kind of work by itself: what is quick for one kind is far too much for another. The answer itself takes its time, however little was asked, so that is taken off, or a slow answer would make the pieces ever smaller
       // and their number ever larger. A card that does a whole round in no time is given whole rounds. A piece is only a window on the same picture, so the points come out the same.
-      const AIM = 100, sizes: Record<string, number> = {}; let pic: THREE.Texture | null = null, answer = 0, work = 0, whole = false
+      const sizes = new Pieces(w, h); let pic: THREE.Texture | null = null, answer = 0, work = 0, whole = false
       const timed = async (what: string, round: number, rows: number, draw: () => void) => {
         const t0 = performance.now(), p = this.piece; p.what = what; p.round = round; p.rows = rows; draw(); const t1 = performance.now(); spend(`drawing ${what}`, t1 - t0); if (whole) return 0
         await done(); const t2 = performance.now(), ms = Math.max(0, t2 - t0 - answer); spend(`waiting for the card, ${what}`, t2 - t1); work += ms; if (t2 - t0 > p.longest) { p.longest = Math.round(t2 - t0); p.over = `${what}, round ${round}, ${rows} rows` } return ms
       }
-      // The first round feels its way. From then on a kind's size comes from the dearest piece of its last round: a size that had grown over the sky would hand the stone of the next round over in one go.
-      const dear: Record<string, number> = {}, fit = (n: number) => Math.min(h, Math.max(16, Math.round(n / 16) * 16))
-      const next = (what: string, round: number, ms: number, points: number) => { if (whole || this.asOne) return; dear[what] = Math.max(dear[what] ?? 0, ms / points); if (ms > 2.5 * AIM) sizes[what] = fit(sizes[what] / 2); else if (round === 0 && ms < 0.4 * AIM) sizes[what] = fit(sizes[what] * 2) }
-      const settle = () => { for (const [what, cost] of Object.entries(dear)) { const points = AIM / Math.max(cost, 1e-9), side = Math.sqrt(points / 2), rows = what.startsWith('rays') && side * 2 < w ? side : points / w; sizes[what] = fit(Math.min(sizes[what] * 4, rows)); delete dear[what] } }
-      const size = (what: string) => (whole || this.asOne ? h : (sizes[what] ??= 64))
+      const next = (what: string, round: number, ms: number[]) => { if (!whole && !this.asOne) sizes.add(what, round, ms) }
+      const size = (what: string) => (whole || this.asOne ? h : sizes.size(what))
       const strips = async (to: THREE.WebGLRenderTarget, what: string, round: number, draw: () => void, first?: (row: (name: string) => Promise<number>) => Promise<void>) => {
         const auto = this.gl.autoClear, piece = (y: number, rows: number, name = what) => timed(name, round, rows, () => { to.scissor.set(0, y, w, rows); this.gl.autoClear = false; this.gl.setRenderTarget(to); draw(); this.gl.autoClear = auto }); to.scissorTest = true
         // the first time a card draws with a program it may have to get it ready: one row says nothing about how large a piece may be, and is drawn again with the rest
-        try { if (round === 0 && !this.asOne && sizes[what] === undefined) { if (first) await first((name) => piece(0, 1, name)); else await piece(0, 1, `first ${what}`); sizes[what] = 64 } for (let y = 0; y < h; ) { const rows = Math.min(size(what), h - y), ms = await piece(y, rows); y += rows; next(what, round, ms, rows * w) } } finally { to.scissorTest = false; this.gl.autoClear = auto }
+        try { if (round === 0 && !this.asOne && !sizes.known(what)) { if (first) await first((name) => piece(0, 1, name)); else await piece(0, 1, `first ${what}`); sizes.size(what) } for (let y = 0; y < h; ) { const rows = Math.min(size(what), h - y), ms = await piece(y, rows); y += rows; next(what, round, [ms]) } } finally { to.scissorTest = false; this.gl.autoClear = auto }
       }
       for (let k = 0; k < total; k++) {
         const begun = performance.now(); if (!whole) { await done(); answer = Math.min(performance.now() - begun, 200) } work = 0
@@ -1601,7 +1599,7 @@ export class Engine {
         for (let kind = 0; kind < 3; kind++) {
           R.material.uniforms.uKind.value = kind; const t = R.out[kind], what = `rays ${kind}`, piece = (x: number, y: number, tw: number, th: number, name = what) => timed(name, k, th, () => { t.scissor.set(x, y, tw, th); this.gl.setRenderTarget(t); this.gl.render(R.scene, R.cam) }); t.scissorTest = true
           if (k === 0 && !this.asOne) await piece(0, 0, 1, 1, `first ${what}`)
-          for (let y = 0; y < h; ) { const s = size(what), th = Math.min(s, h - y), tw = th < h ? s * 2 : w; let slow = 0; for (let x = 0; x < w; x += tw) slow = Math.max(slow, await piece(x, y, Math.min(tw, w - x), th)); y += th; next(what, k, slow, tw * th) } t.scissorTest = false
+          for (let y = 0; y < h; ) { const s = size(what), th = Math.min(s, h - y), tw = th < h ? s * 2 : w; const took: number[] = []; for (let x = 0; x < w; x += tw) took.push(await piece(x, y, Math.min(tw, w - x), th)); y += th; next(what, k, took) } t.scissorTest = false
         }
         for (const kind of [0, 1] as const) await R.smooth(this.gl, kind, (to, draw) => strips(to, 'smooth', k, draw)); if (k === 0) lap('rays')
         // the stone in strips; then water, spray, flames and dust in one go: water looks at the finished stone beside it, not only at what lies in its own strip
@@ -1615,7 +1613,7 @@ export class Engine {
         if (!this.asOne) await without(stones, () => timed('water', k, h, () => { const auto = this.gl.autoClear; this.gl.autoClear = false; this.gl.setRenderTarget(rt); this.gl.render(this.scene, cam); this.gl.autoClear = auto })); if (k === 0) lap('shade')
         cam.clearViewOffset(); const mean = avg; await timed('mean', k, h, () => { pic = mean.add(rt.texture) }); await timed('show', k, h, () => this.post.run(cam, this.expo, time, pic!)); o.onProgress?.(PREPARED + (1 - PREPARED) * ((k + 1) / total), true)
         const shown = performance.now(); await new Promise<void>((r) => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); r() }) }); spend('the screen', performance.now() - shown) // a page that lies behind another draws no frames
-        if (whole) { const t = performance.now(); await done(); spend('waiting for the card, whole round', performance.now() - t); if (performance.now() - begun > 400) whole = false } else if (!this.asOne) { settle(); if (k > 0 && work < AIM / 2) whole = true }
+        if (whole) { const t = performance.now(); await done(); spend('waiting for the card, whole round', performance.now() - t); if (performance.now() - begun > 400) whole = false } else if (!this.asOne) { sizes.settle(); if (work < 2 * AIM) whole = true /* what a single piece may take */ }
         this.rounds.push(Math.round(performance.now() - begun)); alive(); if (rt.width !== w || rt.height !== h) throw new Error('cancelled')
       }
       this.post.run(cam, this.expo, time, pic); const saving = performance.now()
