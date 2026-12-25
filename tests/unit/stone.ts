@@ -12,7 +12,7 @@ import { plain } from '../../scripts/world/plain'
 import { Collider, openCollider } from '../../src/stone/world/collide'
 
 /** Say true again once public/world is baked from the plan as it stands (docs/ARCHITECTURE.md, stage 3). */
-export const CARVED = false
+export const CARVED = true
 
 export interface Palace { pos: Float32Array; idx: Uint32Array; own: string[] }
 const LEAF = 0.1
