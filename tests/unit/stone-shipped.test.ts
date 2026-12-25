@@ -50,7 +50,7 @@ test('a floor holds the visitor at every start, before every work and at every p
     if (b.fell || b.lost || Math.abs(b.p.y - pose[4]) > 0.6) bad.push(`${what}: ${b.p.y.toFixed(1)} instead of ${pose[4].toFixed(1)}`) }
   assert.deepEqual(bad, [])
 })
-test('the charts of where rain comes to the stone, where they are shipped, are of this stone and of every room', { skip }, async () => {
+test('the charts of where rain comes to the stone, where they are shipped, are of this stone and of every room into which rain comes', { skip }, async () => {
   const m = man()
-  for (const f of ['rained-1024.bin', 'rained-2048.bin']) { if (!fs.existsSync(W + f)) continue; const get = rainedOf(bytes(f), stoneName(m)); for (const id of Object.keys(m.rooms ?? {})) assert.ok(await get(id), `${f} is of another stone, or lacks ${id}: scripts/look/charts.mjs`) }
+  for (const f of ['rained-1024.bin', 'rained-2048.bin']) { if (!fs.existsSync(W + f)) continue; const get = rainedOf(bytes(f), stoneName(m)); for (const id of Object.keys(m.rooms ?? {})) if (raysIn(id, stoneName(m))?.rain.length !== 0) /* the Cells and the Ambulatory never get wet: they have none (engine.ts asks for none) */ assert.ok(await get(id), `${f} is of another stone, or lacks ${id}: scripts/look/charts.mjs`) }
 })
