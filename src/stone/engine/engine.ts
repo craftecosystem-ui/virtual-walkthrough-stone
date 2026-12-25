@@ -763,7 +763,11 @@ export class Engine {
   /** `after`: the doors are open, and nobody asked for rain. A chip may hold the picture for a second and more when it first draws with stone's wet program, off the screen or not, and whatever it said about being ready. So all of them are made behind the opening page, one by one; what is not done when the visitor comes in waits until rain is asked for, the stone's until the first drop has fallen: whoever walks in clear weather never stands still for the rain's sake. */
   private wetted(after = false) {
     const pause = async (what: 0 | 1 | 2) => {
-      if (what) { await new Promise((r) => setTimeout(r, 250)) /* some pictures between two of them */; for (let t = 0; !this.dead && (this.entering || !['loading', 'ready'].includes(get().phase)) && (!get().rain || (what === 2 && !(this.u.uRain.value as number) && performance.now() - (t ||= performance.now()) < 3000 /* since rain was asked for */)); ) await new Promise((r) => setTimeout(r, 50)) }
+      const g = this.gl.getContext() as WebGL2RenderingContext, held = () => !this.dead && (this.entering || !['loading', 'ready'].includes(get().phase))
+      if (what) await new Promise((r) => setTimeout(r, 250)) // some pictures between two of them
+      // while nobody has asked for rain, nothing is begun before the card has caught up: whoever presses to come in would have to wait for both
+      for (const t = performance.now(); !this.dead && !get().rain && !held() && performance.now() - t < 3000 && ((await answered(g, 3000)) ?? 0) > 250; ) await new Promise((r) => setTimeout(r, 50))
+      for (let t = 0; held() && (!get().rain || (what === 2 && !(this.u.uRain.value as number) && performance.now() - (t ||= performance.now()) < 3000 /* since rain was asked for */)); ) await new Promise((r) => setTimeout(r, 50))
       return !this.dead
     }
     return this.drenched.prime([...this.rain!.parts, ...this.storm!.parts], () => { const a = this.rain!.shown(new V(0, 50, 40)), b = this.storm!.shown(); return () => { a(); b() } }, after ? pause : undefined, LEAD, () => get().rain)
