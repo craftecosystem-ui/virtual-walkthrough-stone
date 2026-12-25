@@ -7,7 +7,7 @@ import * as P from '../../src/stone/world/plan.ts'
 import { open, stand } from './browser.mjs'
 const [file, tier, views, turns = '5'] = process.argv.slice(2), all = {}; let bad = 0
 /** Every first drawing's time from the engine's first moment on, for the first programs are made behind the opening page; NaN where a drawing coloured nothing. Over 100 ms counts as slow. */
-const HEAR = () => { let S; window.FIRSTS = []; Object.defineProperty(window, 'S', { configurable: true, get: () => S, set: (v) => { S = v; const d = v.e.drenched, timed = d.timed; d.timed = async function (m, kind) { const ms = await timed.call(this, m, kind); window.FIRSTS.push([`${v.ready ? '' : 'before the doors: '}${kind ? 'reflection' : 'picture'} (${m.name || m.parent?.name || 'stone'})`, Math.round(ms * 10) / 10]); return ms } } }) }
+const HEAR = () => { let S; window.FIRSTS = []; Object.defineProperty(window, 'S', { configurable: true, get: () => S, set: (v) => { S = v; let had; Object.defineProperty(v.e, 'drenched', { configurable: true, get: () => had, set: (d) => { had = d; const timed = d.timed; d.timed = async function (m, kind) { const ms = await timed.call(this, m, kind); window.FIRSTS.push([`${v.ready ? '' : 'before the doors: '}${kind ? 'reflection' : 'picture'} (${m.name || m.parent?.name || 'stone'})`, Math.round(ms * 10) / 10]); return ms } } }) } }) }
 for (const v of views.split(',')) {
   const { page, close } = await open(tier, { before: HEAR }), [id, deg] = v.split(':'), z = P.ZONES.find((q) => q.id === id), [x, w] = z.arrive, y = (z.floor ?? 0) + P.EYE, a = (Number(deg) * Math.PI) / 180
   try {
