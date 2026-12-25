@@ -4,7 +4,7 @@ import { PROP_MAKERS } from './props'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Engine } from '../engine/engine'
 import { onMoment } from '../engine/events'
-import { get, set, subscribe, useStone, type Tier } from '../engine/state'
+import { get, set, setWeather, subscribe, useStone, weatherOf, type Tier } from '../engine/state'
 import { dress, speakIn, langInLink, tr, useT } from '../i18n'
 import { languageOf } from '../i18n/languages'
 import { en } from '../i18n/en'
@@ -29,7 +29,7 @@ import * as Regain from './regain'
 import { loadStoneContent } from '../content/load'
 import { hold as holdValues, setting, touched } from '../sutradhar/lines'
 import { dressPanels } from '../sutradhar/look'
-import { closed, hoursOffered, offered, onDays, signOf } from '../sutradhar/shown'
+import { closed, hoursOffered, nearestSky, offered, onDays, signOf } from '../sutradhar/shown'
 import { brought } from './brought'
 import { applyFilm, connectStudio } from '../content/preview'
 import { hourAt, lightAt } from '../sky/sun'
@@ -124,7 +124,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         // how fast the rooms run, for the museums' office: numbers only, from one visit in ten
         if (!hush && !shots && setting('visitors', 'counting')) void import('../../museum/sutradhar/pace').then((m) => { if (!dead) unpace = m.startPace(() => { const s = get(); return s.phase === 'walk' && s.zone ? { room: s.zone, tier: s.tier } : null }) }).catch(() => {})
         if (!hush) void openSound(e).then((s) => { if (dead) s.dispose(); else { noise = s; onCue(s.cue); setSound(s) } }).catch((x) => report(x, 'sound'))
-        if (back) { const b = back; back = null; set({ phase: 'walk' }); e.teleport(b.x, b.z, b.yaw, b.pitch, b.y); if (b.rain) e.already = 300; e.start(); setAgain(false) }
+        if (back) { const b = back; back = null; set({ phase: 'walk' }); e.teleport(b.x, b.z, b.yaw, b.pitch, b.y); if (b.rain) { setWeather(nearestSky(weatherOf(get()))); if (get().rain) e.already = 300 } e.start(); setAgain(false) }
         else { backdrop(); e.start(); if (q.has('autostart') && q.has('guided') && offered('guide')) startGuide(+(q.get('guided') || 1) - 1); else if (q.has('autostart')) { enter({ arrival: !q.has('noarrival') && !shots && !(q.has('tour') && offered('film')) }); if (q.has('tour') && offered('film')) playFilm() } }
         if (returning) { returning = false; Regain.stands(Date.now()) }
       } catch (x) { if (!dead) { console.error(x); report(x, 'load'); setTrouble('load') } }

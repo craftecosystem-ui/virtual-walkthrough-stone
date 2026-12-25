@@ -97,7 +97,7 @@ export const SETTINGS = {
     rain: yes('Visitors may choose rain', true),
     rainStrength: num('Strength of the rain', 1, [0.3, 1, 0.05], { help: 'Of a full downpour, which is 1. The stone gets wet in a light rain too.' }),
     storm: yes('Visitors may choose a storm', true, 'Only where they may choose rain. It begins when a visitor asks for it, never by itself.'),
-    lightning: yes('Lightning in the storm', true, 'Off: no thunder either. Rain, wind and dark cloud stay.'),
+    lightning: yes('Lightning in the storm', true, 'Off: no thunder either. Rain, wind and dark cloud stay. How bright a flash is cannot be set: its light and its few pulses are chosen so that they harm nobody.'),
     lightningGap: num('Shortest time between two flashes', 8, [8, 60, 1], { unit: 's', help: 'Up to 17 seconds more, by chance. Never under 8 seconds: flashes that come quickly can harm people.' }),
     hourChoice: yes('Visitors may choose the hour', true, 'Off: the museum follows the clock, or the opening hour.'),
     hours: list('Hours to choose from', HOUR, 'all three'),

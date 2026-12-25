@@ -33,6 +33,8 @@ const HOURS: readonly Hour[] = ['day', 'gold', 'night']
 export const hoursOffered = (): readonly Hour[] => { if (!setting('sky', 'hourChoice')) return []; const l = setting('sky', 'hours'); return l.length ? HOURS.filter((h) => l.includes(h)) : HOURS }
 /** The weathers a visitor can choose from; clear alone is no choice. */
 export const skiesOffered = (): readonly Weather[] => (!setting('sky', 'rain') ? ['clear'] : setting('sky', 'storm') ? ['clear', 'rain', 'storm'] : ['clear', 'rain'])
+/** The weather asked for, or the nearest to it that is offered: a link, a photograph or a visit taken up again brings no other. */
+export const nearestSky = (w: Weather): Weather => { const l = skiesOffered(); return l.includes(w) ? w : l.includes('rain') ? 'rain' : 'clear' }
 /** Any time of the day at all, by the dial. */
 export const anyTime = () => setting('sky', 'hourChoice') && !setting('sky', 'hours').length
 

@@ -12,7 +12,7 @@ import { groundY, MUSEUM, parted, RIM, SLOT_BY_ID, STATION_BY_ID, walkable, ZONE
 import { alongside, beside } from '../world/along'
 import { beforeStation, beforeWork, readPose, written, type Pose } from '../world/before'
 import { SITE } from '../../site'
-import { anyClosed, arriveAt, closed, hoursOffered, pressOf, skiesOffered, stationShown, stationsShown } from '../sutradhar/shown'
+import { anyClosed, arriveAt, closed, hoursOffered, nearestSky, pressOf, stationShown, stationsShown } from '../sutradhar/shown'
 import { onView } from './content'
 import { getPrefs } from './prefs'
 import type { Cue } from '../sound'
@@ -171,7 +171,7 @@ export function readLink(): Link {
   const act = h.get('do'); if (act && STATION_BY_ID[act]) out.station = act
   if (z && ZONES.some((k) => k.id === z)) out.zone = z as ZoneId
   for (const h of hoursOffered()) if (hr === h) out.hour = h
-  const sky = q.get('sky'); if (sky !== 'clear' && skiesOffered().some((w) => w === sky)) out.sky = sky as Weather
+  const sky = q.get('sky'); if (sky === 'rain' || sky === 'storm') { const near = nearestSky(sky); if (near !== 'clear') out.sky = near }
   const at = (q.get('at') ?? '').split(',').map(Number)
   if (!out.piece && !out.zone && !out.station) out.at = readPose(at) ?? undefined
   // into a room that is closed, or to what is not offered now, no link leads

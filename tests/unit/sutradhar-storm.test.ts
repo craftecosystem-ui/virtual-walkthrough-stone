@@ -8,7 +8,7 @@ import { LEAST, pause, Storm } from '../../src/stone/engine/storm'
 import { cleanRows, hold } from '../../src/stone/sutradhar/settings'
 import { Soundscape } from '../../src/stone/sound'
 import { ofRoom, sounds } from '../../src/stone/sound/captions'
-import { skiesOffered } from '../../src/stone/sutradhar/shown'
+import { nearestSky, skiesOffered } from '../../src/stone/sutradhar/shown'
 
 const row = (key: string, json: unknown, scope = 'museum') => ({ scope, key, json }), STEP = 1 / 60, raw = (vertexShader: string, fragmentShader: string, uniforms: Record<string, THREE.IUniform>) => new THREE.RawShaderMaterial({ vertexShader, fragmentShader, uniforms })
 afterEach(() => hold(undefined))
@@ -21,9 +21,9 @@ function weather(minutes: number, each?: (i: number) => void) {
 }
 
 it('offers the storm only where rain may be chosen, and nothing at all where there is no choice', () => {
-  assert.deepEqual(skiesOffered(), ['clear', 'rain', 'storm'])
-  hold([row('sky.storm', false)]); assert.deepEqual(skiesOffered(), ['clear', 'rain'])
-  hold([row('sky.rain', false)]); assert.deepEqual(skiesOffered(), ['clear'])
+  assert.deepEqual(skiesOffered(), ['clear', 'rain', 'storm']); assert.equal(nearestSky('storm'), 'storm')
+  hold([row('sky.storm', false)]); assert.deepEqual(skiesOffered(), ['clear', 'rain']); assert.equal(nearestSky('storm'), 'rain')
+  hold([row('sky.rain', false)]); assert.deepEqual(skiesOffered(), ['clear']); assert.equal(nearestSky('storm'), 'clear'); assert.equal(nearestSky('rain'), 'clear')
 })
 it('leaves out lightning, and thunder with it, for it is told by the flash; the storm stays', () => {
   hold([row('sky.lightning', false)]); const w = weather(4); assert.deepEqual([w.told.length, w.seen], [0, 0]); assert.equal((w.u.uStorm.value as THREE.Vector4).x, 1)

@@ -109,6 +109,16 @@ it('lets cloud come without rain, at the hour for which it is set', async () => 
   // the whole sky by the cloud; of the stone only what it sees of the sky, for it stays dry
   assert.equal(overcast(sky), sky.replace('#define uRain uCloudy', '#define uRain uCloud')); assert.ok(sky.indexOf('#define uRain uCloudy') < sky.indexOf('uniform float uRain;')); const stone = overcast(S.STONE_FS); assert.equal(stone.match(/uRain/g)!.length, S.STONE_FS.match(/uRain/g)!.length - 4); assert.ok(stone.includes('uCloud*.94')); assert.equal(overcast('void main(){}'), 'void main(){}')
 })
+it('finds the cloud’s place in every program that sees the sky, and says so loudly when it is gone', async () => {
+  const S = await import('../../src/stone/engine/shaders'), { moon } = await import('../../src/stone/engine/moon'), all = Object.entries({ ...S, moon: moon().fs, traced: S.HEAD + S.LIGHT }).filter((e): e is [string, string] => typeof e[1] === 'string' && /_FS$|^moon$|^traced$/.test(e[0]))
+  hold([row('sky.clouds', 0.6)]); let seen = 0
+  for (const [name, fs] of all) {
+    const out = overcast(fs); if (!fs.includes('vec3 skyAt(')) { assert.equal(out, fs, name); continue }
+    seen++; assert.ok(!out.includes('uCloudy'), name); assert.ok(out.includes('uniform float uCloud;') || out.includes('#define uRain uCloud\n'), name)
+    assert.throws(() => overcast(fs.replace('*(1.-.72*uRain*uW.z);}', ';}')), /the sky has changed/, name)
+  }
+  assert.ok(seen >= 6, `${seen} programs`)
+})
 it('puts contrast and the moon’s phase into the programs only when they are set', async () => {
   const made = await import('../../src/stone/engine/moon'), plain = made.moon().fs
   hold([row('sky.moonPhase', 'tonight'), row('quality.grade', 1.1)])

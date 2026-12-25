@@ -4,7 +4,7 @@ import { get, set } from '../engine/state'
 import { tr, type Key } from '../i18n'
 import { brush } from '../i18n/paint'
 import { setting } from '../sutradhar/lines'
-import { chosen, closed } from '../sutradhar/shown'
+import { chosen, closed, nearestSky } from '../sutradhar/shown'
 import { FRAMES, lensFor, standFor } from '../world/frames'
 import { zoneAt } from '../world/plan'
 import { daylight, holdHour, recall, type Daylight } from './daylight'
@@ -19,7 +19,7 @@ export function frame(id: string) {
   const e = current(), f = FRAMES.find((q) => q.id === id), at = e && f && standFor(f, get().pieces, e.obstacles()); if (!e || !f || !at || get().phase !== 'walk') return
   still(false); had ??= { light: daylight(), rain: get().rain, storm: get().storm, torch: get().torch }
   setPage({ shoot: true, view: id, sheet: null, station: null })
-  go(goalAt(at), () => { if (getPage().view !== id) return; holdHour(f.hour); set({ rain: !!f.rain, storm: false, torch: !!f.lamp }); e.teleport(...at); e.fov = lensFor(f.lens, e.camera.aspect) }, () => { if (getPage().view === id) unframe() })
+  go(goalAt(at), () => { if (getPage().view !== id) return; holdHour(f.hour); set({ rain: !!f.rain && nearestSky('rain') === 'rain', storm: false, torch: !!f.lamp }); e.teleport(...at); e.fov = lensFor(f.lens, e.camera.aspect) }, () => { if (getPage().view === id) unframe() })
 }
 /** The visitor's own light, weather and eyes again. */
 export function unframe() { still(false); const e = current(), h = had; had = null; if (getPage().view) setPage({ view: null }); if (!e || !h) return; e.resize(); set({ rain: h.rain, storm: h.storm, torch: h.torch }); recall(h.light) }
