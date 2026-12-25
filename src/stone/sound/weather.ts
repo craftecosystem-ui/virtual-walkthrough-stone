@@ -1,6 +1,6 @@
 /**
  * Thunder and rain as they were recorded outdoors (recordings.json: whose, where from, under which licence; cut by scripts/sound/recordings.py). Nothing of it is fetched until somebody chooses rain
- * or a storm. The rain and one clap from each distance come first, then the first drop may fall; the other claps follow while it rains. A clap stays packed as it came and is unpacked when its
+ * or a storm. Until it has come the museum's own rain is heard. The rain and one clap from each distance come first; the other claps follow while it rains. A clap stays packed as it came and is unpacked when its
  * flash has been seen, while its sound is still on the way.
  */
 import { bytes } from '../engine/again'
@@ -36,13 +36,13 @@ export class Weather {
   private packed = new Map<Clap, ArrayBuffer>()
   private deck = new Deck()
   readonly rain: Partial<Record<Rain, AudioBuffer>> = {}
-  /** The rain and a clap from each distance are here, or cannot be had. */
+  /** The rain is here, or cannot be had. */
   readonly ready: Promise<void>
   constructor(private c: BaseAudioContext, private base = '/sound/storm/') {
     const get = (n: Clap | Rain) => bytes(`${this.base}${n}.mp3?v=${RECORDINGS[n].v}`), clap = async (n: Clap) => { try { this.packed.set(n, await get(n)) } catch { /* the others do */ } }
     const first = (['near', 'middle', 'far'] as const).map((r) => { const l = CLAPS.filter((n) => n.startsWith(r)); return l[Math.floor(Math.random() * l.length)] })
-    this.ready = Promise.all([...RAINS.map(async (n) => { try { const b = await c.decodeAudioData(await get(n)); this.rain[n] = await inTurn(() => seamless(c, b, 0.09)) } catch { /* it rains without this one */ } }), ...first.map(clap)]).then(() => {})
-    void this.ready.then(async () => { for (const n of CLAPS) if (!this.packed.has(n)) await clap(n) })
+    this.ready = Promise.all([...RAINS.map(async (n) => { try { const b = await c.decodeAudioData(await get(n)); this.rain[n] = await inTurn(() => seamless(c, b, 0.09)) } catch { /* it rains without this one */ } })]).then(() => {})
+    void Promise.all([this.ready, ...first.map(clap)]).then(async () => { for (const n of CLAPS) if (!this.packed.has(n)) await clap(n) })
   }
   /** The clap for a flash so far off. */
   async clap(away: number): Promise<{ sound: AudioBuffer; loud: number } | null> {
