@@ -72,7 +72,7 @@ Every visitor or curator feature named in the README and `docs/MUSEUM.md` of the
 | Pages and running it | Attention maps, film funnel, CSV | T C | Yes | `/admin`; visit counts carry no name |
 | Pages and running it | Error reports, optional Sentry | T C | Yes | Lost graphics, failed loading and broken panels; not every script error |
 | Pages and running it | Works without its server | T C, `?static` | Yes, by itself | The built-in collection is shown; guest book and accounts hide |
-| Pages and running it | Offline copy (service worker) | T C | In part | `public/sw.js` keeps pages, rooms and sounds. The sculptures are not kept, so without a connection the museum is not complete. Opening it offline has not been tested |
+| Pages and running it | Offline copy (service worker) | T C | In part | `public/sw.js` keeps pages, rooms and sounds; in Safari and on iPhone and iPad the rooms are left to the browser's own store. The sculptures are not kept, so without a connection the museum is not complete. Opening it offline has not been tested |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="readme-kit/assets/footer-dark.svg">

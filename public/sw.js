@@ -7,6 +7,8 @@
  *   revalidate      so a replaced file is picked up on the next visit (revalidated at most every 6 h)
  *   network-first   GET /api/* (public content: falls back to the last good copy offline)
  *   network-first   page navigations (falls back to the cached page, then /gallery)
+ *   never touched   in Safari and every browser on an iPhone or iPad: the rooms and pictures under /world (OWN_STORE)
+ *   never touched   what is asked for with cache: 'reload': a download that was lost once, asked for again (engine/again.ts)
  *   never touched   /pieces: the sculptures, which are served from elsewhere
  *   never touched   /sutradhar: another program, forwarded (next.config.ts)
  *   never cached    /api/admin, /api/auth, /api/me, /api/live, /api/errors, /api/analytics,
@@ -38,6 +40,10 @@ const SENT_ON = '/pieces/'
 /** Rooms carry a content hash in their name; the manifest that names them must always be fresh. */
 const ROOM = /^\/world\/[\w-]+\.[0-9a-f]{8}\.(glb|ktx2)$/
 const WORLD_IMAGE = /^\/world\/[\w.-]+\.webp$/
+/** WebKit closes a worker that has lived for a while, and with it dies every download it was passing on ("Service Worker context closed").
+    So there the large files of the rooms go straight to the browser, whose own store keeps them by their names; no Chrome says "Chrome/" there. */
+const AGENT = (self.navigator && self.navigator.userAgent) || ''
+const OWN_STORE = /AppleWebKit\//.test(AGENT) && !/Chrome\//.test(AGENT)
 const NEVER_API = ['/api/admin', '/api/auth', '/api/me', '/api/live', '/api/errors', '/api/analytics']
 
 self.addEventListener('install', (event) => {
@@ -55,6 +61,7 @@ self.addEventListener('activate', (event) => {
     (async () => {
       const names = await caches.keys()
       await Promise.all(names.filter((n) => n.startsWith('stone-') && !KEEP.includes(n)).map((n) => caches.delete(n)))
+      if (OWN_STORE) await forgetRooms().catch(() => undefined)
       await trim(STATIC, MAX_STATIC).catch(() => undefined)
       await self.clients.claim()
     })(),
@@ -69,6 +76,12 @@ function cacheable(res) {
   if (!res || res.status !== 200 || res.type === 'opaque' || res.type === 'error') return false
   const cc = (res.headers.get('cache-control') || '').toLowerCase()
   return !cc.includes('no-store') && !cc.includes('private')
+}
+
+/** What an earlier worker kept and this one no longer hands out. */
+async function forgetRooms() {
+  const c = await caches.open(STATIC)
+  for (const k of await c.keys()) { const p = new URL(k.url).pathname; if (ROOM.test(p) || WORLD_IMAGE.test(p)) await c.delete(k) }
 }
 
 async function trim(cacheName, max) {
@@ -126,6 +139,8 @@ self.addEventListener('fetch', (event) => {
   const sameOrigin = url.origin === self.location.origin
   // Sutradhar is another program under this address: neither kept nor answered from here
   if (sameOrigin && (url.pathname === '/sutradhar' || url.pathname.startsWith('/sutradhar/'))) return
+  if (req.cache === 'reload' && req.mode !== 'navigate') return
+  if (OWN_STORE && sameOrigin && (ROOM.test(url.pathname) || WORLD_IMAGE.test(url.pathname))) return
   const isFont = req.destination === 'font' || /^https:\/\/fonts\.(gstatic|googleapis)\.com$/.test(url.origin)
 
   if (sameOrigin && url.pathname.startsWith('/api/')) {

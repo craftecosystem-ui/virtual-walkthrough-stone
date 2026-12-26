@@ -281,7 +281,7 @@ export class Engine {
     const now = Object.entries(man.chunks).filter(([k]) => { const id = roomOf(k as Chunk['zone']); return !(id in P.SEES) || FIRSTS.includes(id) })
     for (const [k, c] of Object.entries(man.chunks)) if (!now.some(([n]) => n === k)) { const id = roomOf(k as Chunk['zone']), l = this.late.get(id) ?? { names: [], files: [], coming: null, tries: 0, failed: -1e9 }; l.names.push(k as Chunk['zone']); l.files.push('/world/' + c.file); this.late.set(id, l) }
     const touch = bytes(elsewhere ? TOUCH : '/world/touch-first.bin', this.asking).then((b) => { this.helper?.open(b); return openCollider(b) }); touch.catch(() => {}) // waited for further down
-    const [col, nrm, sky, ...bins] = await Promise.all([this.stones('c', 'h'), this.stones('n', 'h'), this.skies(), ...now.map(([k, c]) => parsed(this.loader, '/world/' + c.file, this.asking).then((g) => [k, stoneOf(g.scene)] as const))])
+    const [col, nrm, sky, ...bins] = await Promise.all([this.stones('c', 'h'), this.stones('n', 'h'), this.firstSky(), ...now.map(([k, c]) => parsed(this.loader, '/world/' + c.file, this.asking).then((g) => [k, stoneOf(g.scene)] as const))])
     performance.mark('stone:building here'); if (this.dead) return
     this.u.uPanel.value = this.smooth(); this.u.uRock.value = col; this.u.uRockN.value = nrm; this.u.uSkyT.value = sky
     for (const [k, b] of bins) { if (k === 'plinth') this.plinth = b; else this.addChunk(k as Chunk['zone'], b) }
@@ -477,8 +477,17 @@ export class Engine {
   }
   private async skies(w = this.tier === 'high' && this.gl.capabilities.maxTextureSize >= 4096 ? 4096 : 2048) {
     const h = w / 4, out = new Uint8Array(w * h * 4 * 3)
-    await Promise.all(['day', 'gold', 'night'].map(async (n, k) => { const get = () => this.pixels(`/world/sky-${n}.${w === 4096 ? '4k' : '2k'}.webp`, w, h); let d = await get(); if (!d[3]) d = await get() /* a browser short of memory hands back an empty sheet and says nothing */; out.set(d, k * w * h * 4) }))
+    await Promise.all(['day', 'gold', 'night'].map(async (n, k) => { const get = () => this.pixels(`/world/sky-${n}.${w === 4096 ? '4k' : '2k'}.webp`, w, h); let d = await get(); if (!d[3]) d = await get() /* a browser short of memory hands back an empty sheet and says nothing */; if (!d[3]) throw new Error('an empty sheet'); out.set(d, k * w * h * 4) }))
     return this.array(out, w, h, 3, 1)
+  }
+
+  /** The sky for the doors: without its pictures it has its reckoned colours, and the pictures are asked for again until they are here. */
+  private async firstSky() {
+    try { return await this.skies() } catch (e) { if (!this.dead) { console.warn('[stone] the sky has its reckoned colours for now', e); setTimeout(() => void this.skyAgain(), LOST) } return this.reckoned() }
+  }
+  private async skyAgain() {
+    if (this.dead || this.cured.size) return // a chip that was given another sky keeps it
+    try { const t = await this.skies(); if (this.dead || this.cured.size) t.dispose(); else { this.otherSky(t); this.stale = performance.now() } } catch { if (!this.dead) setTimeout(() => void this.skyAgain(), LOST) }
   }
 
   private stoneUniforms(zone: string, lo: number[], ext: number): U {
@@ -700,10 +709,13 @@ export class Engine {
   private cured = new Set<string>()
   /** Another picture of the sky: for the dome and for all stone and water that has the sky in its haze and its reflections. */
   private otherSky(t: THREE.Texture) { const old = this.u.uSkyT.value as THREE.Texture; this.gl.initTexture(t); this.u.uSkyT.value = t; old.dispose() }
+  /** The sky from the hours' colours alone, for when its pictures cannot be had or do not show. */
+  private reckoned() { // a few points, from overhead down to the edge of the land
+    const n = 8, out = new Uint8Array(4 * n * 4 * 3); [skies.day, skies.gold, skies.night].forEach((q, k) => { for (let y = 0; y < n; y++) { const e = (y / (n - 1)) ** 3, c = q.sky.map((v, i) => 255 * Math.min(1, ((v + (q.horizon[i]! - v) * e) / q.range) ** (1 / 2.4))); for (let x = 0; x < 4; x++) out.set([...c, 255], ((k * n + y) * 4 + x) * 4) } }); return this.array(out, 4, n, 3, 1)
+  }
   private cures: Record<'small' | 'plain' | 'bare' | 'colour' | 'first', [string, () => void | Promise<void>]> = {
     small: ['from a smaller picture', async () => { const t = await this.skies(1024); if (this.dead) t.dispose(); else this.otherSky(t) }],
-    plain: ["from the hours' colours alone", () => { // a few points, from overhead down to the edge of the land
-      const n = 8, out = new Uint8Array(4 * n * 4 * 3); [skies.day, skies.gold, skies.night].forEach((q, k) => { for (let y = 0; y < n; y++) { const e = (y / (n - 1)) ** 3, c = q.sky.map((v, i) => 255 * Math.min(1, ((v + (q.horizon[i]! - v) * e) / q.range) ** (1 / 2.4))); for (let x = 0; x < 4; x++) out.set([...c, 255], ((k * n + y) * 4 + x) * 4) } }); this.otherSky(this.array(out, 4, n, 3, 1)) }],
+    plain: ["from the hours' colours alone", () => this.otherSky(this.reckoned())],
     bare: ['without the moon', () => this.otherDome(S.SKY_FS)],
     colour: ['in one colour', () => this.otherDome(S.SKY_PLAIN_FS)],
     first: ['before everything else', () => { this.dome.renderOrder = -1; this.dome.material.depthTest = false }],
