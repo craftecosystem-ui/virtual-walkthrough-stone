@@ -12,5 +12,20 @@ export async function answered(g: Partial<Card> | null | undefined, most: number
   g.deleteSync!(s); return performance.now() - from
 }
 
+/**
+ * The pictures the card has not finished yet. A page that draws at every tick of the screen, whether or not the card has caught up, runs half a second ahead of a slow one: whatever is sent
+ * to it then waits for all those pictures at once, and a step shows that much too late. So a new one is begun only while fewer than `most` are on their way. The card is asked, never waited
+ * for; and one that does not answer within a second, or cannot be asked, is drawn on as if there were no such rule.
+ */
+export class Ahead {
+  private way: { s: WebGLSync; at: number }[] = []
+  constructor(private g: Partial<Card> | null | undefined, public most = 2) {}
+  full(now = performance.now()) {
+    for (let w = this.way[0]; w && !(now - w.at < 1000 && this.g!.clientWaitSync!(w.s, 0, 0) === this.g!.TIMEOUT_EXPIRED); w = this.way[0]) { this.g!.deleteSync!(w.s); this.way.shift() }
+    return this.way.length >= this.most
+  }
+  drawn(now = performance.now()) { const s = this.g?.fenceSync?.(this.g.SYNC_GPU_COMMANDS_COMPLETE!, 0); if (s) { this.g!.flush!(); this.way.push({ s, at: now }) } }
+}
+
 /** Whether this card builds a program only at its first drawing, however ready the program says it is. Apple's do, under each of its browsers (`ANGLE Metal Renderer: Apple M1`, `Apple GPU`). */
 export function late(g: Pick<WebGL2RenderingContext, 'getExtension' | 'getParameter'>): boolean { const x = g.getExtension('WEBGL_debug_renderer_info'); return !!x && /\bmetal\b|\bapple\b/i.test(String(g.getParameter(x.UNMASKED_RENDERER_WEBGL))) }

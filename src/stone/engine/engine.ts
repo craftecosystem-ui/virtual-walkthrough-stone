@@ -57,7 +57,7 @@ import { Signs } from './signs'
 import { Panels } from './panels'
 import { LEAD, Rain, rainUniforms } from './rain'
 import { Storm } from './storm'
-import { answered, late } from './card'
+import { Ahead, answered, late } from './card'
 import { Drenched, whole as forAll } from './drenched'
 import type { Live, LiveKit, LiveMaker } from './live'
 import { HOURS, type Light } from '../sky/sun'
@@ -231,7 +231,7 @@ export class Engine {
   stats = { calls: 0, triangles: 0, programs: 0, ms: 0, scale: 1 }
 
   constructor(public canvas: HTMLCanvasElement, public tier: Tier) {
-    this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, alpha: false })
+    this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, alpha: false }); this.sent = new Ahead(this.gl.getContext() as WebGL2RenderingContext)
     // what a face carries unchanged (`flat`) comes from its first corner, not its last: all three corners say the same (scripts/world/settle.mjs stops where they do not), and on
     // Windows, whose Direct3D knows only the first, Chrome would else put a program of its own before every face, which cost half of the whole frame on a small chip
     { const first = this.gl.getContext().getExtension('WEBGL_provoking_vertex') as { provokingVertexWEBGL(mode: number): void; FIRST_VERTEX_CONVENTION_WEBGL: number } | null; first?.provokingVertexWEBGL(first.FIRST_VERTEX_CONVENTION_WEBGL) }
@@ -1667,7 +1667,9 @@ export class Engine {
   private inHand = 0
 
   /** Once: a second loop beside the first would draw every picture twice. A link into a room starts it behind the opening page, and the page itself again afterwards. */
-  start() { if (this.raf || this.dead) return; this.clock.connect(document); const loop = () => { if (this.dead) return; this.raf = requestAnimationFrame(loop); this.frame() }; loop() }
+  start() { if (this.raf || this.dead) return; this.clock.connect(document); const loop = () => { if (this.dead) return; this.raf = requestAnimationFrame(loop); if (!this.eyes && this.sent.full()) return /* the clock stays where it is, so the next picture takes the whole time since the last */; this.frame(); if (!this.eyes) this.sent.drawn() }; loop() }
+  /** What the card has been sent and has not drawn yet. */
+  sent = new Ahead(null)
   private shot = false
   /** How long the last photograph's steps took, for the performance script. */
   laps: Record<string, number> = {}
