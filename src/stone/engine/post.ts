@@ -8,12 +8,12 @@ import { setting } from '../sutradhar/lines'
 import type { Tier } from './state'
 
 const VS = `precision highp float;in vec3 position;out vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`
-const H = `precision highp float;in vec2 v;out vec4 o;`
+const H = `precision highp float;precision highp sampler2D;in vec2 v;out vec4 o;`
 const AO = `${H}uniform sampler2D uD;uniform mat4 uP;uniform vec2 uPx;uniform float uNF;
 float z(vec2 u){float d=texture(uD,u).r*2.-1.;return uP[3][2]/(d+uP[2][2]);}
 /** Where a pixel's surface is, from the centre of the depth texel that is really read: half a texel off, slanted walls show upright stripes. */
 vec3 at(vec2 u){vec2 s=vec2(textureSize(uD,0));u=(clamp(floor(u*s),vec2(0.),s-1.)+.5)/s;float q=z(u);return vec3((u*2.-1.)*vec2(1./uP[0][0],1./uP[1][1])*q,-q);}
-void main(){vec3 p=at(v);if(-p.z>uNF){o=vec4(1.,-p.z,0.,1.);return;}
+void main(){vec3 p=at(v);if(!(-p.z<=uNF)){o=vec4(1.,-p.z<6e4?-p.z:6e4,0.,1.);return;}
 vec3 l=p-at(v-vec2(uPx.x,0.)),r=at(v+vec2(uPx.x,0.))-p,b=p-at(v-vec2(0.,uPx.y)),t=at(v+vec2(0.,uPx.y))-p;vec3 n=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(b.z)<abs(t.z)?b:t));
 // sixteen turns of the same looks, one for each pixel of a four by four tile, which the smoothing afterwards takes in exactly: no pattern is left over
 ivec2 t4=ivec2(gl_FragCoord.xy)&3;int b4=((t4.x^t4.y)&1)*8+(t4.y&1)*4+(((t4.x^t4.y)>>1)&1)*2+((t4.y>>1)&1);float R=.55,a=(float(b4)+.5)*.3926991,s=0.;float px=min(R*uP[1][1]*.5/-p.z,.18);
@@ -32,8 +32,10 @@ c=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368
 vec2 sway(vec2 p){if(uWet.x>.5)p+=vec2(sin(p.y*9.+uTime*1.1),cos(p.x*8.-uTime*.9))*.0022;else if(uWet.y<2.2){float k=1.-uWet.y/2.2;for(int i=0;i<2;i++){vec2 g=i==0?vec2(17.,7.):vec2(9.,4.),q=p*g+vec2(0.,uWet.y*(i==0?2.6:1.5)+3.*float(i));vec2 c=floor(q),f=fract(q)-.5;float r=fract(sin(dot(c,vec2(12.7,78.2)))*4375.5);vec2 d=f-vec2(r-.5,fract(r*7.)-.5)*.5;p+=d*exp(-dot(d,d)*(26.+30.*r))*step(.35,r)*k*vec2(.05,.09);}p.y+=sin(p.x*30.+uWet.y*5.)*.004*k*k;}return p;}
 void main(){vec2 v=sway(v);vec3 c=texture(uC,v).rgb;if(!(dot(c,vec3(1.))>-1e4))c=textureLod(uB,v,0.).rgb;
 float adapt=clamp(pow(.17/max(exp2(texture(uE,vec2(.5)).r)*uExpo,1e-4),.55),.62,2.3);
-if(uAO>.5){float far=uZ.x/(texture(uD,v).r*2.-1.+uZ.y),w=0.,s=0.; // the shade is worked out at half the size, but which of its points belong to this one is asked of the full picture: an edge stays as fine as the stone's
-for(int i=-2;i<=1;i++)for(int j=-2;j<=1;j++){vec2 q=texture(uA,v+(vec2(i,j)+.5)*uPx*2.).rg;float k=exp(-abs(q.g-far)*10./(1.+far*.12))+1e-5;s+=q.r*k;w+=k;}float a=s/w;float L=dot(c,vec3(.3,.5,.2))*uExpo*adapt;c*=mix(a,1.,smoothstep(.35,1.6,L)*.65);}
+float deep=texture(uD,v).r;
+// nothing stands in the sky, so no shade is asked for there: at the very end of the depth some chips divide by nought, and "no number" shows black
+if(uAO>.5&&deep<.9999){float far=uZ.x/(deep*2.-1.+uZ.y),w=0.,s=0.; // the shade is worked out at half the size, but which of its points belong to this one is asked of the full picture: an edge stays as fine as the stone's
+for(int i=-2;i<=1;i++)for(int j=-2;j<=1;j++){vec2 q=texture(uA,v+(vec2(i,j)+.5)*uPx*2.).rg;float k=exp(-abs(q.g-far)*10./(1.+far*.12))+1e-5;s+=q.r*k;w+=k;}float a=s/w;if(!(a>=0.&&a<=1.))a=1.;float L=dot(c,vec3(.3,.5,.2))*uExpo*adapt;c*=mix(a,1.,smoothstep(.35,1.6,L)*.65);}
 c=mix(c,texture(uB,v).rgb,uBloom);c*=uExpo*adapt*uWB;vec2 q=v-.5;c*=1.-dot(q,q)*.55*uLens;c=agx(c);
 c=mix(c*12.92,1.055*pow(max(c,vec3(.0001)),vec3(1./2.4))-.055,step(.0031308,c));c+=uLens*(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)*.006; // still, and only enough to keep a clear sky from banding
 
