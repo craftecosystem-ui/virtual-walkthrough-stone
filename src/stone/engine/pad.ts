@@ -4,6 +4,7 @@
  */
 import type { Engine } from './engine'
 import { get } from './state'
+import { passed } from './time'
 import { setting } from '../sutradhar/lines'
 
 /** Rest zone of a worn stick, and the curve past it: exact near the middle, quick at the edge. */
@@ -13,7 +14,7 @@ export function openPad(e: Engine): () => void {
   let raf = 0, was = performance.now(), used = false; const down = new Map<number, boolean>()
   const press = (key: string, code: string) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true }))
   const loop = () => {
-    const pad = [...navigator.getGamepads()].find((p) => p?.connected && p.mapping === 'standard'), now = performance.now(), dt = Math.min(0.05, (now - was) / 1000), v = e.visitor; was = now
+    const pad = [...navigator.getGamepads()].find((p) => p?.connected && p.mapping === 'standard'), now = performance.now(), dt = passed((now - was) / 1000), v = e.visitor; was = now
     if (!pad) { if (used) { v.stick.x = v.stick.y = 0; v.hop = false } raf = 0; used = false; return }
     raf = requestAnimationFrame(loop); const [x, y, lx, ly] = pad.axes.map(soft), phase = get().phase
     const on = (n: number) => !!pad.buttons[n]?.pressed, hit = (n: number) => { const d = on(n), h = d && !down.get(n); down.set(n, d); return h }

@@ -1,5 +1,6 @@
 /** Where the page meets the soundscape (src/stone/sound). Nothing is downloaded or played until the visitor has clicked. */
 import type { Engine } from '../engine/engine'
+import { Pace } from '../engine/time'
 import { KEYS } from '../engine/film'
 import { get } from '../engine/state'
 import { onStamp } from './passport'
@@ -23,12 +24,12 @@ export async function openSound(e: Engine): Promise<Sound> {
   const { Soundscape, Narrator, WORK } = await import('../sound')
   const s = new Soundscape({ quality: e.tier === 'low' ? 'low' : 'high' }), n = new Narrator((on) => s.duck(on), KEYS), other = new Speaker(KEYS, (on) => s.duck(on))
   const deafM = onMoment((m) => (m.k === 'mark' ? s.cue('seal') : s.moment(m))), deafS = onStamp(() => s.cue('seal')), deafT = onTalk((on) => s.duck(on)), deaf = () => { deafM(); deafS(); deafT() }
-  let raf = 0, last = performance.now(), x = 0, z = 0, dead = false; holding = () => !s.gathered
+  let raf = 0, last = performance.now(), dead = false; const pace = new Pace(); holding = () => !s.gathered
   const tick = (t: number) => {
     if (dead) return
     raf = requestAnimationFrame(tick)
     const dt = Math.min(0.1, (t - last) / 1000), c = e.camera, m = c.matrixWorld.elements, walking = get().phase === 'walk'; last = t
-    const speed = walking && dt > 0 ? Math.min(7, Math.hypot(c.position.x - x, c.position.z - z) / dt) : 0; x = c.position.x; z = c.position.z
+    const { x, z } = c.position, going = pace.of(e.pictures, t, x, z), speed = walking ? Math.min(7, going) : 0
     s.update({ x, y: c.position.y, z, yaw: Math.atan2(-m[8], m[10]), zone: get().zone, hour: get().hour, speed, dt, rain: e.u.uRain.value as number, chosen: get().rain, storm: (e.u.uStorm.value as { x: number }).x, gust: (e.u.uStorm.value as { y: number }).y, told: !!get().open || get().phase === 'film' })
     const w = tr(), film = get().phase === 'film', mine = film && aloud && w.lang !== 'en'
     if (n.enabled !== (aloud && w.lang === 'en')) n.setEnabled(aloud && w.lang === 'en')

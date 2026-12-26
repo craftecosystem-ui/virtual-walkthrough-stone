@@ -15,7 +15,7 @@ const BRASS: Look = { color: '#b08a45', kind: 2, polish: 0.75 }, TEAK: Look = { 
 /** `move` gets seconds since the thing was first seen; with reduced motion it is called once, with `rest`. */
 function prop(root: THREE.Object3D, move?: (s: number) => void, rest = 0): Live {
   let s = rest, posed = false
-  return { root, t: 0, playing: true, seconds: 1, steps: [], update: (dt) => { if (get().still && posed) return; posed = true; if (!get().still) s += Math.min(dt, 0.1); move?.(s) },
+  return { root, t: 0, playing: true, seconds: 1, steps: [], update: (dt) => { if (get().still && posed) return; posed = true; if (!get().still) s += dt; move?.(s) },
     dispose: () => { root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); for (const x of ([] as THREE.Material[]).concat(m.material)) { const u = (x as THREE.RawShaderMaterial).uniforms; (u?.uMap?.value as THREE.Texture | null)?.dispose(); (u?.uNrm?.value as THREE.Texture | null)?.dispose(); x.dispose() } }); root.removeFromParent() } }
 }
 /** Tools that lie still: every part stays where the bag put it. */

@@ -5,6 +5,7 @@
  */
 import type { Engine } from '../engine/engine'
 import { get, set } from '../engine/state'
+import { passed } from '../engine/time'
 import { tr } from '../i18n'
 import { anyClosed, closed } from '../sutradhar/shown'
 import { MUSEUM, zoneAt } from '../world/plan'
@@ -80,7 +81,7 @@ function face(e: Engine, yaw: number, pitch: number, dt: number, k: number) {
   const v = e.visitor, dy = around(yaw - v.yaw), dp = pitch - v.pitch, q = 1 - Math.exp(-dt * k); v.look(dy * q, dp * q); return Math.abs(dy) < 0.03 && Math.abs(dp) < 0.03
 }
 function tick(t: number) {
-  raf = requestAnimationFrame(tick); const e = current(), dt = Math.min(0.1, (t - last) / 1000), g = getPage().guide; last = t
+  raf = requestAnimationFrame(tick); const e = current(), dt = passed((t - last) / 1000), g = getPage().guide; last = t
   if (!e || !g) return stopGuide()
   const s = get(), v = e.visitor, p = g.place, page = getPage(); if (s.phase === 'film' || s.phase === 'loading' || s.phase === 'ready') return stopGuide()
   // with a work, a demonstration, a map or a photograph open the tour waits, and goes on by itself afterwards

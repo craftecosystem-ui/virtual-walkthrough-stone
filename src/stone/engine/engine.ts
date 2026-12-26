@@ -58,6 +58,7 @@ import { Panels } from './panels'
 import { LEAD, Rain, rainUniforms } from './rain'
 import { Storm } from './storm'
 import { Ahead, answered, late } from './card'
+import { inParts, passed } from './time'
 import { Drenched, whole as forAll } from './drenched'
 import type { Live, LiveKit, LiveMaker } from './live'
 import { HOURS, type Light } from '../sky/sun'
@@ -1667,7 +1668,9 @@ export class Engine {
   private inHand = 0
 
   /** Once: a second loop beside the first would draw every picture twice. A link into a room starts it behind the opening page, and the page itself again afterwards. */
-  start() { if (this.raf || this.dead) return; this.clock.connect(document); const loop = () => { if (this.dead) return; this.raf = requestAnimationFrame(loop); if (!this.eyes && this.sent.full()) return /* the clock stays where it is, so the next picture takes the whole time since the last */; this.frame(); if (!this.eyes) this.sent.drawn() }; loop() }
+  start() { if (this.raf || this.dead) return; this.clock.connect(document); const loop = () => { if (this.dead) return; this.raf = requestAnimationFrame(loop); if (!this.eyes && this.sent.full()) return /* the clock stays where it is, so the next picture takes the whole time since the last */; this.frame(); this.pictures++; if (!this.eyes) this.sent.drawn() }; loop() }
+  /** Pictures begun so far; between two of them the screen may tick several times. */
+  pictures = 0
   /** What the card has been sent and has not drawn yet. */
   sent = new Ahead(null)
   private shot = false
@@ -1828,7 +1831,7 @@ export class Engine {
     this.clock.update(); const real = this.clock.getDelta(), t0 = performance.now(), s = get()
     if (this.visitor.part && !this.joining && this.rooms.here([TOUCH])) void this.join()
     // on a very slow line somebody may come to a room before its stone: until it stands the picture is dark and time waits
-    const at = this.flight || s.zone, lack = this.stocked && step === undefined && [this.lacking(at), this.bare(at)].includes(true), dt = step ?? (lack ? 0 : Math.min(0.05, real))
+    const at = this.flight || s.zone, lack = this.stocked && step === undefined && [this.lacking(at), this.bare(at)].includes(true), dt = step ?? (lack ? 0 : passed(real))
     if (lack) { this.post.shut = 0; if (!this.dark) { this.dark = t0; this.wait = new Bar() } const k = this.wait.step((t0 - this.dark) / 1000, this.owed(at).reduce((n, u) => n + this.weighs(u), 0) / (line.speed || 2) + 0.4 + 0.5 * this.needed(at).filter((z) => this.lits.get(z)?.ready === false).length); if (t0 - this.dark > 600 && (!s.bringing || k - s.brought > 0.01)) set({ bringing: true, brought: k }) } else { if (this.dark) { this.dark = 0; if (s.bringing) set({ bringing: false, brought: 0 }) } this.post.shut = step === undefined ? Math.min(1, this.post.shut + Math.min(0.25, real) * 3) : 1 }
     settle(step === undefined && this.post.fade > 0 && !lack ? dt : Infinity)
     this.gl.info.reset(); this.u.uTime.value = (this.u.uTime.value as number) + (s.still ? dt * 0.25 : dt)
@@ -1837,7 +1840,7 @@ export class Engine {
     this.inHand = this.inspect ? this.inHand + dt : 0; if (this.inspect) this.inspectFrame(dt)
     else if (this.film.playing) this.film.update(dt)
     else if (this.rig) this.rig(dt)
-    else { this.visitor.update(dt); if (step === undefined) this.stay(t0) }
+    else { inParts(dt, (part) => this.visitor.update(part)); if (step === undefined) this.stay(t0) }
     const c = this.camera, zone = this.inspect ? this.inspect.piece.slot.zone : this.flight ? this.flight : this.film.playing ? P.zoneUnder(c.position.x, c.position.z, c.position.y) : P.zoneIn(c.position.x, c.position.y, c.position.z); set({ zone }); const ours = touched() ? (this.lights ??= new Lights()) : null; if (ours) { stand({ room: zone, hour: s.hour, quality: this.tier }); ours.begin(s.hour) }
     for (const [q, k] of this.unwind) { const n = Math.abs(k) < 0.004 ? 0 : k * Math.exp(-dt * 5); this.turnWork(q, n); if (n) this.unwind.set(q, n); else this.unwind.delete(q) }
     const air = this.film.aerial, filming = this.film.playing && !this.inspect, target = filming ? this.filmExpo() : air ? this.expoAt('rim') : this.expoFor(zone, c.position.z); this.expo *= Math.pow(target / this.expo, 1 - Math.exp(-dt * (filming ? 5 : target > this.expo ? 1.8 : 2.6))); if (step === 0 || this.flew !== !!this.flight) { this.expo = target; this.post.snap = true; this.flew = !!this.flight }
@@ -1853,7 +1856,7 @@ export class Engine {
     if (step === undefined || this.eyes) this.stream()
     if (this.rising.size) this.rise()
     this.cubeStep()
-    this.wet.update(dt); this.torch(dt, s.torch && !this.inspect && !this.film.playing && !this.flight)
+    inParts(dt, (part) => this.wet.update(part)); this.torch(dt, s.torch && !this.inspect && !this.film.playing && !this.flight)
     this.already = s.rain && this.rain && !this.rain.whole ? Math.max(0, this.already - 1) : 0
     if (s.rain && !this.rested.was.equals(c.matrixWorld)) { this.rested.was.copy(c.matrixWorld); this.rested.at = performance.now() }
     this.homeward(performance.now())
