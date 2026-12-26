@@ -1668,7 +1668,9 @@ export class Engine {
   private inHand = 0
 
   /** Once: a second loop beside the first would draw every picture twice. A link into a room starts it behind the opening page, and the page itself again afterwards. */
-  start() { if (this.raf || this.dead) return; this.clock.connect(document); const loop = () => { if (this.dead) return; this.raf = requestAnimationFrame(loop); if (!this.eyes && this.sent.full()) return /* the clock stays where it is, so the next picture takes the whole time since the last */; this.frame(); this.pictures++; if (!this.eyes) this.sent.drawn() }; loop() }
+  start() { if (this.raf || this.dead) return; this.clock.connect(document); const loop = () => { if (this.dead) return; this.raf = requestAnimationFrame(loop); const short = this.under(); if (short && this.sent.full()) return /* the clock stays where it is, so the next picture takes the whole time since the last */; this.frame(); this.pictures++; if (short) this.sent.drawn() }; loop() }
+  /** Somebody walks or flies and sees where: only then are pictures held back. Behind the opening page, in the dark between two places and in a headset every tick draws. */
+  private under() { return !this.eyes && !this.dark && this.post.fade >= 1 && this.post.shut > 0 && !['loading', 'ready'].includes(get().phase) }
   /** Pictures begun so far; between two of them the screen may tick several times. */
   pictures = 0
   /** What the card has been sent and has not drawn yet. */
