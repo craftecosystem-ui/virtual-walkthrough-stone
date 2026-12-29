@@ -5,7 +5,7 @@
  */
 import { C1, C2, COURT, FALL, FRIEZE, HALL, JALI, JALIS, MARBLE, MONO, NAVE, NAVE_BEAM, inWing, PANELS, RIM, RING, SIDE, STAIRS, STAR, STATIONS, SUN_DAY, SUN_GOLD, WELL, WINDOW } from '../world/plan'
 import { FALL_FOOT } from '../world/lip'
-import { ANTE, WATERS } from '../world/north'
+import { ANTE, FLIGHT, WATERS } from '../world/north'
 import { outline } from '../world/outline'
 import { LAST, ROW, WAY } from '../world/wayin'
 import skies from '../world/skies.json'
@@ -371,6 +371,10 @@ if(IS(4)&&gN.y>.7&&inNave(vW)){float mid=abs(vW.z-(${f(NAVE.zc)})),way=mid>2.91?
 if(AT(64)&&IS(1)&&gN.y>.9&&vW.y>-.03&&vW.y<.01){vec2 q=vW.xz-vec2(${QUARRY.c.map(f).join()});float out_=dot(q,vec2(${QUARRY.out.map(f).join()})),off=abs(dot(q,vec2(${QUARRY.side.map(f).join()})));if(out_>${f(SIDE.x0 - 0.7)}&&out_<91.&&off<10.5){float b=broad(vW.xz*.31,.31),near=9.;${STATIONS.filter((s) => s.zone === 'workshop' && s.kind === 'making').map((s) => `near=min(near,distance(vW.xz,vec2(${f(s.x)},${f(s.z)})));`).join('')}float walk=smoothstep(3.,1.1,off+1.2*b-.6)*smoothstep(1.7,2.8,near),dusty=clamp((1.-walk)*.35+.75*smoothstep(4.4,1.7,near+1.6*b-.8),0.,1.)*(.45+1.1*broad(vW.xz*.9,.9));A=mix(A*mix(1.,.74,walk),vec3(.40,.345,.27)*(.7+.6*R.h),clamp(.7*dusty,0.,.8));}} // the Workshop's floor: dark where people walk, pale with the dust of the stone round every place of work and thinner towards the walls
 if(AT(128)&&IS(1)&&gN.y>.72&&vW.y>${f(RIM.y + 0.35)}&&vW.y<${f(RIM.y + 1.2)})rough=mix(rough,min(rough,.44),smoothstep(.72,.95,gN.y)*smoothstep(.30,.62,broad(vW.xz*.8,.8))); // the terrace's coping, where every hand lies: rubbed to a dull shine, here more, there less
 if(inlaid)rough=mix(mix(.34,.55,m1)*(.7+.6*R.r),mix(.13+.08*R.h,.26,leaf),gem); // the stones take a higher polish than the marble
+if(AT(16)&&IS(6)&&abs(gN.y)<.6&&vW.y<-.02&&cr<${f(WELL.pit)}&&(cp.y<0.||abs(cp.x)>${f(WELL.stair + 0.25)})){ // the risers and the sides of the crossing stairs are darker and warmer than the terrace walls behind them, as stone that many have touched and that dries last; the edge of every tread keeps the wall's tone. From the terraces each pair stands out as a stepped pyramid by it
+float r=${f(WELL.pit)}-${f(WELL.inset)}*floor(-vW.y/${f(WELL.tierH)}),a=(r-abs(cp.x)-abs(cp.y))*.70711,b=r*.70711-max(abs(cp.x),abs(cp.y)),d=max(a,b); // a tier is two squares laid crosswise: so far the spot stands out from its wall
+vec2 n=a>b?sign(cp)*.70711:abs(cp.x)>abs(cp.y)?vec2(1.,0.):vec2(0.,1.);float flight=step(d,${f(FLIGHT.deep + 0.15)})*max(step(.6,d),step(abs(dot(gN.xz,n)),.6)*smoothstep(.10,.16,d)),h=${f(WELL.tierH / FLIGHT.risers)},w=max(.004,fw*.5),edge=mix(1.-smoothstep(.07-w,.07+w,mod(mod(-vW.y,${f(WELL.tierH)}),h)),.07/h,smoothstep(.06,.16,fw));
+A*=mix(vec3(1.),vec3(.80,.73,.64),flight*(1.-edge));}
 if(AT(16)&&(IS(6)||IS(2))&&gN.y>.7&&vW.y<-.1&&cr<${f(WELL.pit)}){float q=mod(-vW.y,${f(WELL.tierH)});float tread=smoothstep(.05,.10,min(q,${f(WELL.tierH)}-q));A=mix(A,A*vec3(1.26,1.24,1.18),tread);rough=mix(rough,rough*.9,tread);} // feet have worn the treads of the Descent paler than their risers and than the terraces between them: so its stairs are read from across the water
 #ifdef RAIN
 float wild=IS(10)||IS(11)?1.-smoothstep(.965,.992,gN.y):0.; // the mountain's own rough rock, not its level ground: wet it is dark, and only dully bright
