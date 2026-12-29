@@ -11,13 +11,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import * as P from '../../src/stone/world/plan.ts'
 import { walks } from '../look/lead.mjs'
-import { ENTER } from '../../src/stone/engine/ahead.ts'
 import { KINDS, lists, packed, PUBLIC, sum, twice, visit } from './fetched.mjs'
 
-/** Millions of bytes. ENTER (ahead.ts): as much as the museum of 2026 needed, which came with every work in the first rooms from near by. VISIT: all rooms, for the finest setting; WORKS: the works besides, from afar and from near by.
+/** Millions of bytes. ENTER: as much as the museum of 2026 needed, which came with every work in the first rooms from near by. VISIT: all rooms, for the finest setting; WORKS: the works besides, from afar and from near by.
  * Set on 24 December 2026, for the rooms carved anew and the finer scans: nothing was thinned, so the limits follow the finished world, which had 534 and 344 on the finest setting (they were 388 and 270 for the museum before).
  * They hold only together with WAIT, which is what a visitor feels. If a new world is above them, find the room that grew; do not raise them. */
-const VISIT = 560, WORKS = 360
+const ENTER = 117, VISIT = 560, WORKS = 360
 /** Seconds of waiting at doors, by megabits a second: [in one place, on the whole way]. Nobody who walks ever waits; who runs waits a little on a slow line, in a finished room. Set on 24 December 2026. */
 const WAIT = process.env.LEAD_PACE ? { 20: [0, 0], 50: [0, 0] } : { 20: [8, 15], 50: [3, 3] }
 

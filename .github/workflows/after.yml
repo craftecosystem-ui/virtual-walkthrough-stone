@@ -28,27 +28,37 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: pip install --quiet --break-system-packages numpy scipy pillow opencv-python-headless
-      - env: { GH_TOKEN: '${{ github.token }}' }
+      # with the number of a run that has put this very bake in place already (tables.yml does it first of all) in .github/landed-run, it is taken as it stands: it is the same work, and takes twenty minutes
+      - id: have
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: if [ -s .github/landed-run ]; then rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$(cat .github/landed-run)" -n landed -D ../landed && cp -R ../landed/. . && echo "landed=yes" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.have.outputs.landed != 'yes'
+        run: pip install --quiet --break-system-packages numpy scipy pillow opencv-python-headless
+      - if: steps.have.outputs.landed != 'yes'
+        env: { GH_TOKEN: '${{ github.token }}' }
         run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked
       # what the settling has learned since the bake began goes over the finished files too: surplus faces go, by one list (pluck.mjs); done once, a second time changes nothing
-      - run: npx tsx scripts/world/settle.mjs ../baked
+      - if: steps.have.outputs.landed != 'yes'
+        run: npx tsx scripts/world/settle.mjs ../baked
       # the walls go by this branch's collide.mjs, not by the one the bake began with: worked out here, or beforehand in the run named in .github/touch-run, if everything they hang on is still the same
-      - env: { GH_TOKEN: '${{ github.token }}' }
+      - if: steps.have.outputs.landed != 'yes'
+        env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           is="$(cat scripts/world/collide.mjs scripts/world/touch.mjs src/stone/world/signs.ts public/world/scatter.json | sha1sum | cut -c1-40)"
           if [ -f .github/touch-run ] && gh run download "$(cat .github/touch-run)" -n touch -D ../touch && [ "$(cat ../touch/from.txt)" = "$is" ]; then cp ../touch/touch.bin ../baked/; echo "the walls of run $(cat .github/touch-run)"
           else npx tsx scripts/world/collide.mjs --unbaked && cp public/world/touch.bin ../baked/; fi
       # the table of what is seen, made on the same stone in the run named in .github/sight-run, takes the place of the bake's own
-      - if: ${{ hashFiles('.github/sight-run') != '' }}
+      - if: ${{ hashFiles('.github/sight-run') != '' && steps.have.outputs.landed != 'yes' }}
         env: { GH_TOKEN: '${{ github.token }}' }
         run: gh run download "$(cat .github/sight-run)" -n sight -D ../sight && npx tsx scripts/look/sees.mjs --beside ../sight/sight.bin ../baked
-      - run: npx tsx scripts/world/land.mjs ../baked
+      - if: steps.have.outputs.landed != 'yes'
+        run: npx tsx scripts/world/land.mjs ../baked
       # everything else that is worked out for one stone, from the run of tables.yml named in .github/tables-run
       - if: ${{ hashFiles('.github/tables-run') != '' }}
         env: { GH_TOKEN: '${{ github.token }}' }
         run: gh run download "$(cat .github/tables-run)" -n tables -D ../tables && cp -R ../tables/. . && npx tsx scripts/deploy/tables.ts --release
-      - run: npx tsx scripts/world/budget.mjs
+      # before the tables are in, its figures are only read, not judged
+      - run: npx tsx scripts/world/budget.mjs ${{ hashFiles('.github/tables-run') == '' && '--says' || '' }}
         if: always()
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
