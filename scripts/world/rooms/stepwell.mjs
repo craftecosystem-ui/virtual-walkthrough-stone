@@ -33,7 +33,8 @@ export function carve(Z) {
   cloister(c); front(c); tiers(c); steps(c); water(c); ledge(c); above(c)
   // the stair to the ledge: from the cloister behind the fall into the corner of the hollow
   { const u = [Math.sin(lsAz), -Math.cos(lsAz)], v = [-u[1], u[0]], side = (e) => { const o = [LS.c[0] + v[0] * e, LS.c[1] + v[1] * e]; let l = 1.5; while (Math.hypot(o[0] + u[0] * l - C[0], o[1] + u[1] * l - C[1]) > W.r1 + 0.16) l += 0.005; return [o[0] + u[0] * l, o[1] + u[1] * l] }, z = F.z - F.back; turningStair(c, LS, [{ left: side(-0.75), right: side(0.75), h: 2.6 }, { left: [F.wide, z], right: [7.72, z], h: 2.36 }], { niches: P.NICHES.filter((q) => q.stair === 'ledge') }) }
-  benches(c, 'stepwell', limestone); P.lampsIn('stepwell').forEach((l) => (l.reach ? bowl(c, [l.wall[0], l.ledge, l.wall[1]], sandstone) /* in the stair to the ledge */ : lamp(c, l))); for (const d of P.TIER_DIYAS) c.lathe(d[0], d[2], [[0.03, d[1]], [0.05, d[1] + 0.02], [0.09, d[1] + 0.08], [0.02, d[1] + 0.05]], 6, limestone)
+  benches(c, 'stepwell', limestone); P.lampsIn('stepwell').forEach((l) => (l.reach ? bowl(c, [l.wall[0], l.ledge, l.wall[1]], sandstone) /* in the stair to the ledge */ : lamp(c, l))); for (const { bracket: b } of P.FLANK_DIYAS) if (b) c.lathe(b[0], b[2], [[0.01, b[1] - 0.44], [0.05, b[1] - 0.4], [0.045, b[1] - 0.36], [0.11, b[1] - 0.25], [0.1, b[1] - 0.22], [0.2, b[1] - 0.09], [0.22, b[1] - 0.05], [0.22, b[1] - 0.01], [0.2, b[1]], [0.001, b[1]]], 14, limestone)
+  for (const d of [...P.TIER_DIYAS, ...P.FLANK_DIYAS.map((q) => q.at)]) c.lathe(d[0], d[2], [[0.03, d[1]], [0.05, d[1] + 0.02], [0.09, d[1] + 0.08], [0.02, d[1] + 0.05]], 6, limestone)
   const basin = outline(P.WATERS.find((q) => q.zone === 'stepwell').shape(-0.02)); trough(c, P.WATERS.find((q) => q.zone === 'stepwell'), ashlar)
   const deep = [P.DEEP, P.LANE].map(outline), brink = (x, z) => Math.abs(Math.max(...deep.map((o) => o.depth(x, z)))) < 0.045 /* as far as the end of the last tile where the pool's wall meets the lane's */; c.rims = [{ y: W.shelf, up: 0.13, on: brink }, { y: W.shelf - 0.036, up: 0.17, on: (x, z) => !brink(x, z) } /* what the plan leaves of its stairs under the carved ones ends in one line, behind their feet; as high as its lowest tiles reach, or their tips stand as teeth */,
     { y: -0.07, up: 0.12, on: ((edge) => (x, z) => Math.abs(edge.depth(x, z)) < 0.03)(outline(P.WATERS.find((q) => q.zone === 'stepwell').shape(0))) } /* the basin under the fall: the plan's tiles ended in saw teeth along its rim; now in one line below the water, and over it stands the trough */]
@@ -172,7 +173,7 @@ function steps(c) {
   }
   strings(c)
 }
-/** What runs level round the side walls of two stairs that share a landing: a foot like that of the terrace's wall, a string halfway up, and under the landing's edge a cornice. The two walls and the landing between them lie in one line, or in two that meet where the landing's halves do. */
+/** What runs level round the side walls of two stairs that share a landing: a foot like that of the terrace's wall, a string halfway up, and under the landing's edge a cornice. Round the inner corners the frieze of the terrace's wall runs on under the cornice, and in the star's points another stands on the string. The two walls and the landing between them lie in one line, or in two that meet where the landing's halves do. */
 function strings(c) {
   const { deep, risers, tread, kerb } = P.FLIGHT, far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), foot = (x) => { const l = far(x.p, x.q), D = [(x.q[0] - x.p[0]) / l, (x.q[1] - x.p[1]) / l], e = (risers - 0.5) * tread + 0.02, o = x.w / 2 + kerb; return [x.p[0] + D[0] * e + x.out[0] * o, x.p[1] + D[1] * e + x.out[1] * o] }
   for (const [i, x] of P.CROSSINGS.entries()) {
@@ -183,6 +184,8 @@ function strings(c) {
     const way = new Way(pts), rise = (y) => ((y - y0 - 0.43) / (y1 - y0)) * risers * tread /* so far from its foot the wall is y high */, cut = (r) => ({ from: turned && (told || alone) ? 0 : r, to: turned || mate ? way.long - r : way.long }), o = { mat, step: 0.7, rough: 0.012, seed: i }
     run(c, way, worn([[0, y0], [0.08, y0], [0.08, y0 + 0.17], [0.03, y0 + 0.24], [0, y0 + 0.27]], 0.018, 1), { ...o, from: 0, to: way.long })
     const m = y1 - 1.46; run(c, way, worn([[0, m], [0.035, m + 0.03], [0.035, m + 0.08], [0.075, m + 0.12], [0.075, m + 0.19], [0, m + 0.21]], 0.012, 1), { ...o, ...cut(rise(m + 0.21 + 0.24)) })
+    if (mate) { const wide = x.from === 'corner', [yb, yt] = wide ? [y1 - 0.855, y1 - 0.465] : [y1 - 1.19, y1 - 0.89], names = ['scroll-a', 'blocks', 'scroll-c', 'creeper', 'blocks']
+      run(c, way, finer(worn([[0, yb - 0.055], [0.04, yb - 0.035], [0.04, yb - 0.005], [0.012, yb], [0.012, yt], [0.04, yt + 0.005], [0.04, yt + 0.03], [0, yt + 0.05]], 0.01, 1), yb, yt, 0.1), { ...o, ...cut(rise(yt + 0.29)), step: 0.35, band: { name: names[(x.tier + (wide ? 0 : 2)) % 5], y0: yb, y1: yt, raise: 0.6 } }) }
     if (x.from === 'corner' && !told) run(c, way, worn([[0, y1 - 0.4], [0.05, y1 - 0.37], [0.05, y1 - 0.24], [0.09, y1 - 0.19], [0.09, y1 - 0.045], [0, y1 - 0.004]], 0.016, 1), { ...o, ...cut(run0 + 0.02) })
   }
 }

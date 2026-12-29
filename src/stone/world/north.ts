@@ -254,6 +254,13 @@ export const TIER_DIYAS: Vec3[] = TIERS.slice(0, 4).flatMap((s, t) => {
   q.forEach((a, i) => { const b = q[(i + 1) % q.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / (t ? 1.5 : 1.1))); for (let k = 0; k < n; k++) { const f = (k + 0.5) / n, x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f; if ((z > C2[1] && Math.abs(x) < WELL.stair + 0.5) || (z < C2[1] && Math.abs(x) < 4.4) || tops.some((c) => c.top.holds(x, z, -0.55)) || (t && strips.some((c) => c.c.tier === t - 1 && c.way.holds(x, z, -0.2)))) continue; out.push([x, -t * WELL.tierH, z]) } })
   return out
 })
+/** And where two crossing stairs share a landing: on the terrace in the angle under each of the star's points, and on a bracket round each inner corner, on the string halfway up (`bracket`: where that stands); and beside the main flight one at the foot of each wall, under the landing or, where a face has none, close to the steps. */
+export const FLANK_DIYAS: { at: Vec3; bracket?: Vec3 }[] = [...CROSSINGS.flatMap((c, i): { at: Vec3; bracket?: Vec3 }[] => {
+  if (c.from === 'main') { const [, , a, b] = c.top as [Pt, Pt, Pt, Pt]; return [{ at: [(a[0] + b[0]) / 2 + c.out[0] * 0.38, c.y1, (a[1] + b[1]) / 2 + c.out[1] * 0.38] }] }
+  const J = c.top.at(-1)!, mate = c.tier < WELL.tiers - 1 && CROSSINGS.find((o, k) => k > i && o.tier === c.tier && o.from === c.from && Math.hypot(o.top.at(-1)![0] - J[0], o.top.at(-1)![1] - J[1]) < 0.01); if (!mate) return []
+  const b = [c.out[0] + mate.out[0], c.out[1] + mate.out[1]], l = Math.hypot(b[0], b[1]), on = (d: number, y: number): Vec3 => [J[0] + (b[0] / l) * d, y, J[1] + (b[1] / l) * d]
+  return [c.from === 'point' ? { at: on(0.42, c.y1) } : { at: on(0.12, c.y0 - 1.245), bracket: on(0.04, c.y0 - 1.25) }]
+}), ...[2, 3].flatMap((t) => [-1, 1].map((k): { at: Vec3 } => { const [x, z] = starPoints(C2, tierR(t), WELL.turns)[8]!, s = 4.6 * Math.SQRT1_2, d = 0.34 * Math.SQRT1_2; return { at: [x + k * (s - d), -(t + 1) * WELL.tierH, z - s - d] } }))]
 
 export interface Seat { id: string; zone: ZoneId; at: Pt; yaw: number }
 export const NORTH_BENCHES: Seat[] = [

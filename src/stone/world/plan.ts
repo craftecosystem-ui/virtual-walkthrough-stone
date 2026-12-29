@@ -7,7 +7,7 @@
  */
 import { lay, turning, type Air, type Door, type Land, type Layout, type Room, type Stair } from './layout'
 import { C1, COURT, DOME, inWing, MARBLE, NAVE, ofWing, RING, SIDE, type Vec3, type Wing, type ZoneId } from './base'
-import { CROSSINGS, BENCHED, eveningGate, FALL, NORTH_BENCHES, NORTH_DOORS, NORTH_LAMPS, NORTH_LANDS, NORTH_LANDS_LAST, NORTH_ROOMS, NORTH_SKIES, NORTH_SLOTS, NORTH_SOLIDS, NORTH_STAIRS, NORTH_WAYS, northCalm, northRoof, reliefGap, STAR, swell, TIER_DIYAS, TIERS, WATERS, WELL } from './north'
+import { CROSSINGS, BENCHED, eveningGate, FALL, NORTH_BENCHES, NORTH_DOORS, NORTH_LAMPS, NORTH_LANDS, NORTH_LANDS_LAST, NORTH_ROOMS, NORTH_SKIES, NORTH_SLOTS, NORTH_SOLIDS, NORTH_STAIRS, NORTH_WAYS, northCalm, northRoof, reliefGap, STAR, swell, FLANK_DIYAS, TIER_DIYAS, TIERS, WATERS, WELL } from './north'
 import { azimuth, block, box, disc, outline, polar, rad, starPoints, type Pt, type Shape } from './outline'
 
 export * from './base'
@@ -259,7 +259,7 @@ export const MOON_BOWLS: [number, number, number, number][] = [[-36.91, 1.33, -1
 /** Oil bowls in the Sanctum: five on a low sill at the foot of the altar, where nobody's feet come, two over the little door behind it, under the halo, and one at the feet of each lord in the side walls, not on the same side of both. The fourth number is the strength. */
 export const ALTAR_BOWLS: [number, number, number, number][] = [[-0.78, 0.06, -4.8, 0.5], [-0.41, 0.06, -4.71, 0.6], [0.02, 0.06, -4.68, 0.6], [0.4, 0.06, -4.7, 0.6], [0.79, 0.06, -4.79, 0.5], [-0.88, 3.087, M.z - MONO.cella + 0.18, 0.5], [0.88, 3.087, M.z - MONO.cella + 0.18, 0.5], [-3.655, 1.46, M.z - 0.215, 0.6], [3.655, 1.46, M.z + 0.22, 0.6]]
 /** Rows of small oil lamps. The fourth number is a lamp's strength, 1.5 where there is none. */
-export const DIYAS: [number, number, number, number?][] = [...TIER_DIYAS, ...ALTAR_BOWLS, ...WALK_BOWLS.map(([x, y, z]): [number, number, number, number] => [x, y, z, 0.2]), ...DAWN_BOWLS, ...MOON_BOWLS]
+export const DIYAS: [number, number, number, number?][] = [...TIER_DIYAS, ...FLANK_DIYAS.map((d) => d.at), ...ALTAR_BOWLS, ...WALK_BOWLS.map(([x, y, z]): [number, number, number, number] => [x, y, z, 0.2]), ...DAWN_BOWLS, ...MOON_BOWLS]
 /** Along the inner edge of the moat, a hand's breadth from the water and clear of the bridge. */
 { const q = moat(MONO.moatIn - 0.3), L = q.map((a, i) => { const b = q[(i + 1) % q.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]) }), all = L.reduce((a, b) => a + b, 0), n = 38
   for (let k = 0; k < n; k++) { let d = ((k + 0.5) / n) * all, i = 0; while (d > L[i]) d -= L[i++]; const a = q[i], b = q[(i + 1) % q.length], x = a[0] + ((b[0] - a[0]) * d) / L[i], z = a[1] + ((b[1] - a[1]) * d) / L[i]; if (z < MONO.z || Math.abs(x) > MONO.bridge + 0.4) DIYAS.push([x, 0, z]) } }
