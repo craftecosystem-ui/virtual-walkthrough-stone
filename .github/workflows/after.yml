@@ -214,7 +214,8 @@ jobs:
       - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)')
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: landed, path: . }
-      - run: npm run build
+      # before the tables are in, the build may not ask for them: the museum then draws every room and asks for every shadow, slower but to the same picture
+      - run: ${{ contains(github.ref_name, 'early') && 'npx next build' || 'npm run build' }}
       - run: |
           nohup npm run start -- -p 3000 > next-start.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://localhost:3000/ >/dev/null && exit 0; sleep 2; done
