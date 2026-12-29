@@ -26,7 +26,9 @@ it('reads every setting it offers, and for every place it says', () => {
   const all = [...code].filter(([f]) => !/sutradhar\/(settings|lines)\.ts$/.test(f)).map(([, s]) => s).join('\n')
   // the texts are read by their names, each like the next (relaid in i18n/core.ts and app/landing/words.ts)
   for (const [g, { fields }] of groups) if (!TEXTS.includes(g)) for (const f of Object.keys(fields)) {
-    const read = new RegExp(`\\b(setting\\(|settingIn\\(\\w+, )'${g}', '${f}'`).test(all)
+    // the lines of the tour's stops are made from its list and read by their ids: `stay.${id}`
+    const own = g === 'walks' ? /^(stay|voice|words)\./.exec(f) : null
+    const read = own ? all.includes(`setting('walks', \`${own[0]}\${id}\``) : new RegExp(`\\b(setting\\(|settingIn\\(\\w+, )'${g}', '${f}'`).test(all)
     assert.ok(read, `nothing reads ${g}.${f}`)
   }
   for (const k of [...Object.keys(REACH), ...ONLY]) assert.ok(LINES.has(k), k)

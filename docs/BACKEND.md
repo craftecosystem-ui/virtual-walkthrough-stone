@@ -290,7 +290,7 @@ reach it from the site they work on: from the studio's header and from the accou
 
 | Part | How |
 |---|---|
-| What can be set | light, sky and weather, walking, picture quality, sound, rooms, walks and film, the Bazaar, the pages, and the words of each language; for the museum, an exhibition, a room or a work where that makes sense. The one list is `src/stone/sutradhar/settings.ts` |
+| What can be set | light, sky and weather, walking, picture quality, sound, rooms, walks and film (of the guided tour the stops, their order, seconds and recordings), what stays in sight of a cropped picture, the Bazaar, the pages, and the words of each language; for the museum, an exhibition, a room or a work where that makes sense. The one list is `src/stone/sutradhar/settings.ts` |
 | Order | what a visitor has chosen on the device goes before what a curator has set, and that before what the code has |
 | With nothing set | nothing is asked and nothing is different |
 | Drafts | `?preview=<token>` shows them to whoever holds a link that Sutradhar has signed; it holds for an hour at most |

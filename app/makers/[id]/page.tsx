@@ -4,6 +4,7 @@ import { hasRole } from '@/server/auth'
 import { makerForPage, pageUser } from '@/server/pages'
 import { pages } from '../../../src/stone/i18n/more/pages'
 import { spoken, titled, type Search } from '../../../src/stone/i18n/page'
+import { placedIn } from '../../../src/stone/sutradhar/focus'
 import { rich } from '../../../src/stone/i18n/rich'
 import '../../../src/museum/ui/standalone.css'
 
@@ -45,7 +46,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 }
 
 export default async function MakerPage({ params, searchParams }: Props) {
-  const { w: tongue, to } = await spoken(searchParams), p = tongue.part(pages)
+  const { w: tongue, to, rows } = await spoken(searchParams), p = tongue.part(pages)
   const data = await load((await params).id)
   if (!data) notFound()
   const { maker: m, works } = data, own = tongue.ownOf(`makers/${m.id}`)
@@ -72,7 +73,7 @@ export default async function MakerPage({ params, searchParams }: Props) {
         <div className="sp-head">
           {portrait ? (
             // Plain <img>: portraits come from the media library / S3 (any origin).
-            <img className="sp-portrait" src={portrait} alt={p('maker.portrait', { name })} width={144} height={144} />
+            <img className="sp-portrait" src={portrait} {...placedIn(rows, portrait)} alt={p('maker.portrait', { name })} width={144} height={144} />
           ) : (
             <div className="sp-portrait sp-portrait--empty" aria-hidden="true">?</div>
           )}

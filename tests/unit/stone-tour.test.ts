@@ -39,3 +39,9 @@ test('on foot from stop to stop, dry, without a corner cut into the stone', asyn
   }
   console.log(log.join('\n')); assert.deepEqual(bad, []); assert.ok(foot >= places.length - 5, `only ${foot} on foot`)
 })
+test('in another order too the way is found from stop to stop', async () => {
+  const c = await stone(), way = new Way(c), at = (p: (typeof places)[number]): Spot => ({ x: p.pose[0], y: p.pose[4], z: p.pose[1] }), list = [...places].reverse().filter((p) => p.zone !== 'rim'), none: string[] = []
+  // where there is none the tour sets the visitor down at the stop, as in its own order
+  for (let k = 1; k < list.length; k++) if (!way.find(at(list[k - 1]), at(list[k]))?.whole) none.push(`${JSON.stringify(list[k - 1].stop)} to ${JSON.stringify(list[k].stop)}`)
+  console.log(none.join('\n')); assert.ok(none.length <= 4, none.join(', '))
+})

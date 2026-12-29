@@ -1,13 +1,13 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 
 /**
  * Full-bleed hero picture. The still (a real captured frame of the museum) renders first;
  * a short muted loop recorded from the museum fades in over it once it is actually playing —
  * but only on wider screens, with motion allowed and no data-saver.
  */
-export function HeroMedia({ poster, video, tall, alt }: { poster: string | null; video: string | null; tall?: string | null; alt: string }) {
+export function HeroMedia({ poster, video, tall, alt, style }: { poster: string | null; video: string | null; tall?: string | null; alt: string; /** of the still */ style?: CSSProperties }) {
   const [useVideo, setUseVideo] = useState(false)
   const [playing, setPlaying] = useState(false)
   const ref = useRef<HTMLVideoElement>(null)
@@ -66,7 +66,7 @@ export function HeroMedia({ poster, video, tall, alt }: { poster: string | null;
 
   return (
     <div className="lp-hero__media" role="img" aria-label={alt}>
-      {poster ? <picture>{tall && <source media="(max-aspect-ratio: 4/5)" srcSet={tall} />}<img className="lp-hero__still" src={poster} alt="" fetchPriority="high" decoding="async" /></picture> : <div className="lp-hero__still lp-hero__still--empty" />}
+      {poster ? <picture>{tall && <source media="(max-aspect-ratio: 4/5)" srcSet={tall} />}<img className="lp-hero__still" src={poster} alt="" style={style} fetchPriority="high" decoding="async" /></picture> : <div className="lp-hero__still lp-hero__still--empty" />}
       {useVideo && video && (
         <video
           ref={ref}

@@ -6,6 +6,9 @@ import { market } from '../i18n/more/market'
 import { useLink } from '../i18n/Speak'
 import type { Next } from './checkout'
 import { normalizeEnquiry, type FieldError } from './form'
+import { placedIn } from '../sutradhar/focus'
+import { held } from '../sutradhar/lines'
+import type { Row } from '../sutradhar/reach'
 import { ALL, type Offer } from './offer'
 import { STILLS } from './stills'
 import { add, BLANK, drop, emptyBasket, getTyped, send, SendError, setQty, setTyped, setWish, useBasket } from './store'
@@ -19,9 +22,11 @@ export interface Host { href: (v: View) => string; go?: (v: View) => void; /** i
 const PAGES: Host = { href: (v) => (v.at === 'item' ? `/bazaar/${v.id}` : v.at === 'browse' ? '/bazaar' : `/bazaar/${v.at}`) }
 const HostCtx = createContext<Host>(PAGES)
 export const HostProvider = HostCtx.Provider
-const OfferCtx = createContext<Offer>(ALL)
+const OfferCtx = createContext<Offer>(ALL), FocusCtx = createContext<readonly Row[] | undefined>(undefined)
 /** What there is to choose from, said once for all the parts under it. */
-export function Offers({ is, children }: { is: Offer; children: ReactNode }) { return <OfferCtx.Provider value={is}>{children}</OfferCtx.Provider> }
+export function Offers({ is, focus, children }: { is: Offer; /** on the pages: what is set for pictures. In the museum it is there already */ focus?: readonly Row[]; children: ReactNode }) { return <OfferCtx.Provider value={is}><FocusCtx.Provider value={focus}>{children}</FocusCtx.Provider></OfferCtx.Provider> }
+/** Where a photograph is cut to fit: what the curators want to stay in sight. */
+const usePlaced = () => { const rows = useContext(FocusCtx) ?? held(); return (src: string) => placedIn(rows, src) }
 export const useOffer = () => useContext(OfferCtx)
 export function useHost(): Host { const h = useContext(HostCtx), to = useLink(); return h.go ? h : { ...h, href: (v) => to(h.href(v)) } }
 const useWords = () => { const w = useT(); return { w, g: w.part(market) } }
@@ -43,8 +48,8 @@ const OUTLINE: Record<Category, string> = {
 }
 /** A photograph, or the piece's still, or an outline when there is neither (or it does not load). */
 export function Picture({ l, photo, eager }: { l: PublicListing; photo?: PublicListing['photos'][number]; eager?: boolean }) {
-  const { g } = useWords(), [bad, setBad] = useState(false), p = photo ?? l.photos[0], still = l.model && STILLS[l.model.src]
-  if (!bad && p) return <img className="mk-photo" src={p.src} alt={p.alt} loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setBad(true)} />
+  const { g } = useWords(), placed = usePlaced(), [bad, setBad] = useState(false), p = photo ?? l.photos[0], still = l.model && STILLS[l.model.src]
+  if (!bad && p) return <img className="mk-photo" src={p.src} {...placed(p.src)} alt={p.alt} loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setBad(true)} />
   if (!bad && still) return <img className="mk-still" src={still.src} width={still.width} height={still.height} alt={g('market.front', { title: l.title })} loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setBad(true)} />
   return <svg className="mk-outline" viewBox="0 0 100 100" role="img" aria-label={g('market.nopicture')}><path d={OUTLINE[l.category]} fillRule="evenodd" /></svg>
 }
@@ -81,7 +86,7 @@ export function Browse({ listings: all }: { listings: PublicListing[] }) {
 
 /* ---- one piece */
 export function ItemView({ l: given, heading: H = 'h1' }: { l: PublicListing; heading?: 'h1' | 'h2' | 'h3' }) {
-  const { w, g } = useWords(), to = useLink(), l = useMemo(() => listingIn(w, given), [w, given]), of = { id: `listings/${given.id}`, title: given.title }, says = w.reads(given.title, of)
+  const { w, g } = useWords(), placed = usePlaced(), to = useLink(), l = useMemo(() => listingIn(w, given), [w, given]), of = { id: `listings/${given.id}`, title: given.title }, says = w.reads(given.title, of)
   const host = useHost(), { asks } = useOffer(), b = useBasket(), inside = b.items.some((i) => i.id === l.id), buy = canBuy(l.availability), [full, setFull] = useState(false), [at, setAt] = useState(0)
   const facts: [string, ReactNode][] = [[g('market.price'), priceIn(w, l.price, l.guide)], [g('market.availability'), g(`market.state.${l.availability}`)], [g('market.time'), l.leadTime], [w.t('work.stone'), l.material], [g('market.size'), l.size], [g('market.maker'), l.maker && (host.go ? l.maker.name : <a href={to(`/makers/${encodeURIComponent(l.maker.id)}`)}>{l.maker.name}</a>)]]
   const photo = l.photos[at], main = <Picture key={photo?.src ?? 'still'} l={l} photo={photo} eager />
@@ -89,7 +94,7 @@ export function ItemView({ l: given, heading: H = 'h1' }: { l: PublicListing; he
     <article className="mk-item">
       <div className="mk-item__see">
         {l.model && !l.photos.length ? <Turn key={l.id} model={l.model} title={l.title}>{main}</Turn> : <div className="mk-niche">{main}</div>}
-        {l.photos.length > 1 && <ul className="mk-thumbs">{l.photos.map((p, i) => <li key={p.src}><button type="button" aria-pressed={i === at} aria-label={g('market.photo', { n: i + 1, about: p.alt })} onClick={() => setAt(i)}><img src={p.src} alt="" loading="lazy" /></button></li>)}</ul>}
+        {l.photos.length > 1 && <ul className="mk-thumbs">{l.photos.map((p, i) => <li key={p.src}><button type="button" aria-pressed={i === at} aria-label={g('market.photo', { n: i + 1, about: p.alt })} onClick={() => setAt(i)}><img src={p.src} {...placed(p.src)} alt="" loading="lazy" /></button></li>)}</ul>}
         {l.model && l.photos.length > 0 && <Turn key={`t-${l.id}`} model={l.model} title={l.title}>{STILLS[l.model.src] ? <img className="mk-still" src={STILLS[l.model.src]!.src} alt="" /> : null}</Turn>}
       </div>
       <div className="mk-item__say">

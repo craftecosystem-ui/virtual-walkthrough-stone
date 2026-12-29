@@ -15,7 +15,7 @@ import { getPrefs } from '../ui/prefs'
 import { current, covered, getPage, go, goalAt, setPage, wish } from '../ui/session'
 import { readOut } from '../ui/voice'
 import { by, Lead } from './lead'
-import { placesFor, recordingAt, staying, STOPS, wordsAt, type Place, type Stop } from './stops'
+import { mainStops, placesFor, recordingAt, stayAt, staying, STOPS, wordsAt, type Place, type Stop } from './stops'
 
 export interface Guide { i: number; n: number; stage: 'walk' | 'look' | 'done'; /** why it waits: asked to, or the visitor walked off */ held: 'asked' | 'strayed' | null; place: Place; /** seconds this stop lasts, for the bar */ stay: number }
 /** Milliseconds of a frame for finding the way; how often the point ahead is moved; how near is there. */
@@ -33,7 +33,7 @@ const quiet = () => { hush?.(); hush = null; talking = false }
 const drop = () => { for (const q of [search, early]) if (q) current()?.visitor.router?.drop(q); search = early = null; lead = null; goal = null }
 export const guiding = () => !!getPage().guide
 
-export function startGuide(from = 0, stops: readonly Stop[] = STOPS) {
+export function startGuide(from = 0, stops: readonly Stop[] = mainStops()) {
   const e = current(); if (!e?.visitor.body) return
   stopGuide(); walk = stops; places = placesFor(get().pieces, e.obstacles(), stops); if (!places.length) return
   const i = Math.max(0, Math.min(places.length - 1, from)), begin = () => {
@@ -62,7 +62,7 @@ function barred(from: Spot, path: readonly Spot[]): boolean {
 const foot = (p: Place): Spot => ({ x: p.pose[0], y: p.pose[4], z: p.pose[1] })
 function look(e: Engine, p: Place) { const b = e.visitor.body!.p; seen = { x: b.x, y: b.y, z: b.z }; search = e.visitor.router!.ask(seen, foot(p)) }
 function jump(p: Place) { drop(); jumping = true; go(goalAt(p.pose, p.zone), () => { if (getPage().guide?.place !== p) return; current()?.teleport(...p.pose); jumping = false; arrive() }, () => { jumping = false; if (getPage().guide?.place === p) holdGuide() }) }
-function arrive() { const g = getPage().guide; if (!g) return; drop(); turned = false; spent = 0; said = -1; const next = places[g.i + 1]; if (next) wish(goalAt(next.pose, next.zone)); put({ stage: 'look', stay: staying(wordsAt(g.place, get().pieces, tr()).text) }) }
+function arrive() { const g = getPage().guide; if (!g) return; drop(); turned = false; spent = 0; said = -1; const next = places[g.i + 1]; if (next) wish(goalAt(next.pose, next.zone)); put({ stage: 'look', stay: stayAt(g.place) || staying(wordsAt(g.place, get().pieces, tr()).text) }) }
 
 export function nextStop() { const g = getPage().guide; if (!g) return; if (g.stage === 'walk' && !g.held) return jumping ? undefined : to(g.i, true); if (g.i < places.length - 1) to(g.i + 1); else done() }
 export function lastStop() { const g = getPage().guide; if (g && g.i > 0) to(g.stage === 'done' ? g.i : g.i - 1) }
@@ -104,7 +104,7 @@ function tick(t: number) {
   if (!by(at, foot(p), DRIFT, MUSEUM) && !e.flight) return stray()
   if (!turned) turned = get().still ? (face(e, p.pose[2] * RAD, p.pose[3] * RAD, 1, 99), true) : face(e, p.pose[2] * RAD, p.pose[3] * RAD, dt, 3.2)
   if (e.post.fade < 0.6) return // the eyes are still shut
-  if (said !== g.i) { said = g.i; const w = wordsAt(p, s.pieces, tr()), q = p.piece && s.pieces.find((k) => k.id === p.piece); quiet(); if (getPrefs().voice && getPrefs().sound) { hush = readOut(recordingAt(p, tr().lang), `${w.title}. ${w.text}`, q ? tr().reads(q.text || q.title, q) : tr().lang, () => { talking = false; spent = Math.max(spent, getPage().guide!.stay - 1.6) }); talking = !!hush } }
+  if (said !== g.i) { said = g.i; const w = wordsAt(p, s.pieces, tr()), q = p.piece && s.pieces.find((k) => k.id === p.piece); quiet(); if (getPrefs().voice && getPrefs().sound) { hush = readOut(recordingAt(p, tr().lang), `${w.title}. ${w.text}`, q ? tr().reads(q.text || q.title, q) : tr().lang, () => { talking = false; const until = getPage().guide!.stay - 1.6; spent = stayAt(p) ? Math.min(spent, until) : Math.max(spent, until) }); talking = !!hush } }
   const next = places[g.i + 1]; if (next && next.zone !== 'rim' && !get().still && spent > 1 && v.body!.onFloor && Math.hypot(v.body!.v.x, v.body!.v.z) < 0.01) { early ??= v.router!.ask(at, foot(next)); early.look(THINK / 2) }
   spent += dt; if (!talking && spent >= g.stay) { if (g.i < places.length - 1) to(g.i + 1); else done() }
 }
