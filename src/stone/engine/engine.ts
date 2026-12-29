@@ -169,6 +169,8 @@ const white = (z: P.ZoneId, night: boolean) => (!night ? WHITE[z] ?? [1, 1, 1] :
 const PORTION = 150e3
 /** Metres round the eye from anywhere within which nothing of a room may show for it to be left out of the picture. */
 const HIDE = 4
+/** The same up on the Rim, where the most stands in one picture and the walls below hide it the soonest. */
+const HIDE_RIM = 2
 /** Milliseconds a picture from which the museum no longer moves but steps. */
 const CRAWL = 45
 /** Milliseconds a photograph's tree of stone stays on the card for the next one. */
@@ -1512,13 +1514,15 @@ export class Engine {
   walled = true
   /** From how many metres round the eye a room must be out of sight to be left out. */
   reserve = HIDE
+  reserveRim = HIDE_RIM
+  private kept(zone: P.ZoneId) { return zone === 'rim' ? Math.min(this.reserve, this.reserveRim) : this.reserve }
   /** Off, a room is left out only where nothing of it shows all round, not by the way one looks: for measuring. */
   heading = true
   hiding() { return this.walled && this.sparing && !this.eyes && !this.shot && !this.film.aerial && !this.rig }
   /** After the water has had its picture and before the visitor's is drawn: the stone of rooms of which nothing meets the eye from anywhere within HIDE metres of here. Their pillars and works go with them. What has not been on the graphics chip yet goes there meanwhile (`keep`), first that of the rooms nearest to being seen. */
   private veil(zone: P.ZoneId) {
     const p = this.camera.position; this.readied.only([]); if (!this.hiding() || !this.sight) return
-    const off = always(this.sight.behind(p.x, p.y, p.z, this.reserve)), aside = this.heading ? always(this.sight.hidden(p.x, p.y, p.z, this.reserve, wider(looksInto(this.camera.projectionMatrix.elements, this.camera.matrixWorld.elements)), 'eye')) : off; if (!off.size && !aside.size) return
+    const m = this.kept(zone), off = always(this.sight.behind(p.x, p.y, p.z, m)), aside = this.heading ? always(this.sight.hidden(p.x, p.y, p.z, m, wider(looksInto(this.camera.projectionMatrix.elements, this.camera.matrixWorld.elements)), 'eye')) : off; if (!off.size && !aside.size) return
     const far = this.sight.behind(p.x, p.y, p.z, this.reserve * 2), things = [...this.chunks.map((c) => ({ room: roomOf(c.zone) as string, parts: c.first ? [c.mesh, c.first] : [c.mesh] })), ...[...this.lits.values()].map((l) => ({ room: l.id, parts: [l.group, l.first] }))]
     const nearest = (a: { room: string }, b: { room: string }) => Number(off.has(a.room)) - Number(off.has(b.room)) || Number(far.has(a.room)) - Number(far.has(b.room))
     // the table knows works neither as hiding anything nor as showing: a figure may stand before another room's wall where no stone of its own room shows. So works, and water below, go only with a room of which nothing shows all round
@@ -1587,7 +1591,7 @@ export class Engine {
       for (const l of this.lits.values()) if (l.group.visible) { l.show(true, m, lens); l.first.visible = this.twice } // the pillars the water sees, not those the visitor sees
       // nor the stone of rooms that calm water shows nowhere in the part of the round in which it lies here. Water that rain or a wader has stirred reads its picture from much farther beside its place: there everything stays
       if (this.heading && c === this.camera && this.hiding() && this.sight && this.ripples(w) < 1) { const b = this.poolBox.setFromObject(w.mesh), into = wider(looksInto(c.projectionMatrix.elements, c.matrixWorld.elements)) & wider(liesIn(c.position.x, c.position.z, b.min.x, b.min.z, b.max.x, b.max.z))
-        leave([...this.chunks.map((k) => ({ room: roomOf(k.zone) as string, parts: k.first ? [k.mesh, k.first] : [k.mesh] })), ...[...this.lits.values()].map((l) => ({ room: l.id as string, parts: [l.group, l.first] }))], always(this.sight.hidden(c.position.x, c.position.y, c.position.z, this.reserve, into, 'water')), get().zone) }
+        leave([...this.chunks.map((k) => ({ room: roomOf(k.zone) as string, parts: k.first ? [k.mesh, k.first] : [k.mesh] })), ...[...this.lits.values()].map((l) => ({ room: l.id as string, parts: [l.group, l.first] }))], always(this.sight.hidden(c.position.x, c.position.y, c.position.z, this.kept(get().zone), into, 'water')), get().zone) }
       for (const k of this.chunks) if (k.first) k.first.visible = false
       this.gl.setRenderTarget(this.mirror); this.gl.clear(); this.gl.render(this.scene, m); this.gl.setRenderTarget(null); this.extras(true)
       this.show(get().zone, c, this.film.aerial, c === this.camera && !this.eyes); w.u.uMirrorOn.value = 1
