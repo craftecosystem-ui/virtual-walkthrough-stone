@@ -137,7 +137,9 @@ function tiers(c) {
 }
 /* ------------------------------------------------------------------ every stair */
 /** One worn step: a tread hollowed where people walk, a round nose, a riser under it. at(u, d): across -1 to 1, d metres on from its front edge. */
-function step(c, at, y, rise, tread, seed, n = 6, mat = limestone, sink = 0.05 /* how far its riser goes into the step below */) { const dip = (u) => 0.026 * Math.exp(-((u * 1.6 + 0.3 * (hash(seed) - 0.5)) ** 2)) + 0.006 * hash(seed * 7 + Math.round(u * 9)), L = [[-tread - 0.03, 0], [-0.055, 0], [-0.025, -0.005], [0, -0.019], [-0.012, -rise - sink]]; c.patch((u, _, i, j) => { const x = u * 2 - 1, [d, h] = L[j], e = i === 0 || i === n ? 0 : 1; return at(x, d - (j === 2 || j === 3 ? 0.008 * hash(seed * 3 + i) : 0), y + h - (j < 4 ? dip(x) * e : 0)) }, n, 4, mat) }
+function step(c, at, y, rise, tread, seed, n = 6, mat = limestone, sink = 0.05 /* how far its riser goes into the step below */, over = 0 /* how far its tread stands out over it */) { const dip = (u) => 0.026 * Math.exp(-((u * 1.6 + 0.3 * (hash(seed) - 0.5)) ** 2)) + 0.006 * hash(seed * 7 + Math.round(u * 9)), L = [[-tread - 0.03, 0], [-0.055, 0], [-0.025, -0.005], [0, -0.019], ...(over ? [[-0.004, -SLAB], [-over, -SLAB - 0.004], [-over, -rise - sink]] : [[-0.012, -rise - sink]])]; if (over) L[0][0] -= over; c.patch((u, _, i, j) => { const x = u * 2 - 1, [d, h] = L[j], e = i === 0 || i === n ? 0 : 1; return at(x, d - (j === 2 || j === 3 ? 0.008 * hash(seed * 3 + i) : 0), y + h - (j < 4 ? dip(x) * e : 0)) }, n, L.length - 1, mat) }
+/** A tread of the crossing stairs is a slab so thick; it stands out so far over the riser under it, and so far over the open side of its stair. */
+const SLAB = 0.07, NOSE = 0.035, EAVE = 0.075
 function steps(c) {
   /* the main flight: seventy-two steps */
   { const n = 72, d = (S.z0 - S.z1) / n, h = S.drop / n; for (let k = 0; k < n; k++) { const z = S.z0 - (k + 1) * d, y = -(k + 0.5) * h; step(c, (u, e, v) => [u * (w + 0.02), v, z - e], y, h, d, k, 10)
@@ -158,35 +160,40 @@ function steps(c) {
   /* the crossing stairs, flat against their walls: thirteen risers, all alike, on a body of their own that reaches the terrace below */
   for (const [i, x] of P.CROSSINGS.entries()) {
     const alone = x.from === 'main' || (x.from === 'corner' && (x.face === 6 || x.face === 9)), told = alone && !!COMPANY[x.tier] && (x.from === 'main' || x.tier === 2), { risers: n, tread: d, kerb: K } = P.FLIGHT, l = n * d, wet = x.tier === W.tiers - 1, stone = wet ? basalt : limestone, D = [(x.q[0] - x.p[0]) / l, (x.q[1] - x.p[1]) / l], R = [-D[1], D[0]], h = (x.y0 - x.y1) / n, hw = x.w / 2, open = Math.sign(R[0] * x.out[0] + R[1] * x.out[1]) /* the side away from the wall */, foot = x.y1 - (wet ? 0.07 : 0.01)
-    const top = (k) => x.y0 - k * h - (i % 2) * 0.002, side = (u) => (u === open ? hw : hw + 0.03 /* it goes into the wall */), at = (s, u, y) => { const a = u * side(Math.sign(u)); return [x.p[0] + D[0] * s + R[0] * a, y, x.p[1] + D[1] * s + R[1] * a] }
+    const top = (k) => x.y0 - k * h - (i % 2) * 0.002, side = (u) => (u === open ? hw + K : hw + 0.03 /* it goes into the wall */), at = (s, u, y) => { const a = u * side(Math.sign(u)); return [x.p[0] + D[0] * s + R[0] * a, y, x.p[1] + D[1] * s + R[1] * a] }
     // the tread under riser k reaches from half a tread before k to half a tread beyond it: the slope one walks on goes through its middle
-    for (let k = 1; k < n; k++) { const s0 = (k - 0.5) * d, s1 = s0 + d; step(c, (u, e, y) => at(s1 + e, u, y), top(k), h, d, i * 13 + k, 3, stone, k === n - 1 && wet ? 0.07 : 0.05)
-      const a = at(s0, open, 0), b = at(s1, open, 0), [p, q] = open > 0 ? [b, a] : [a, b], g = new Face([p[0], p[2]], [q[0], q[2]]), S0 = open > 0 ? -s1 : s0; c.patch((e, v) => [p[0] + (q[0] - p[0]) * e, foot + (top(k) - foot) * v, p[2] + (q[2] - p[2]) * e], 1, 1, stone, { normal: () => [-g.F[0], 0, -g.F[1]], orn: (e, v) => [(S0 + d * e + i * 1.7) / 6.4, 0.01 + (x.tier * 0.17 + ((top(k) - foot) * v) / 6.4) % 0.98, 14, 1] }) }
-    // on the open side a raking kerb, a hand above the noses of the steps, so that nobody looks past the edge into the depth; it goes from the landing's edge to the front of the last step, and has a string under its coping, except where a creeper takes that place (beside)
-    { const u = open, a0 = 0.5 * d, s1 = (n - 0.5) * d + 0.02, m = Math.max(2, Math.round(((s1 - a0) / d) * 0.8)), S = (q) => a0 + ((s1 - a0) * q) / m, nose = (s) => x.y0 - (s / d - 0.5) * h, high = (s) => nose(s) + 0.2 + 0.008 * Math.sin(s * 3.1 + i), on = (s, o, y) => [x.p[0] + D[0] * s + R[0] * u * (hw + o), y, x.p[1] + D[1] * s + R[1] * u * (hw + o)]
-      const line = (s) => [[K, foot], ...(told ? [[K, high(s) - 0.03]] : [[K, high(s) - 0.19], [K + 0.04, high(s) - 0.15], [K + 0.04, high(s) - 0.035]]), [K - 0.025 + (told ? 0 : 0.04), high(s)], [0.02, high(s)], [-0.008, high(s) - 0.03], [-0.008, nose(s) - h * 1.7]], rows = [...Array(m + 1)].map((_, q) => line(S(q)).map(([o, y]) => on(S(q), o, Math.max(foot, y)))); const J = rows[0].length - 1; c.patch((_, __, q, j) => rows[q][j], m, J, stone, { flat: true, flip: u < 0, orn: (q, j) => [(S(q) + i * 1.7 + u) / 6.4, 0.02 + (x.tier * 0.17) % 0.5 + (j < 1 ? 0 : 0.3 + 0.02 * j), 14, 1] })
-      for (const q of [0, m]) { const r = rows[q], f = q === 0 === u > 0; const b = on(S(q), -0.008, foot), mid = told ? null : on(S(q), -0.008, r[1][1]) /* the coping stands out over the wall under it, so each is closed by itself */; for (const l of mid ? [[r[0], r[1], mid, b], [mid, ...r.slice(1, -1)]] : [[...r, b]]) for (let j = 1; j < l.length - 1; j++) c.quad(...(f ? [l[0], l[j], l[j + 1], l[j + 1]] : [l[0], l[j + 1], l[j], l[j]]).map((p) => [...p]), stone) } }
+    for (let k = 1; k < n; k++) { const s0 = (k - 0.5) * d, s1 = s0 + d; step(c, (u, e, y) => at(s1 + e, u, y), top(k), h, d, i * 13 + k, 3, stone, k === n - 1 && wet ? 0.07 : 0.05, NOSE)
+    }
     // the landing it starts from. Its side at the wall is in the rock, and that on which it meets its other half inside the stone; under the edge from which the stair goes down only the first riser shows
     const names = x.top.map((_, k) => (k === 0 ? 'wall' : k === 1 ? 'stair' : k === x.top.length - 1 ? (alone ? 'end' : 'joint') : 'front')), area = x.top.reduce((s, a, k) => { const b = x.top[(k + 1) % x.top.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0), N = x.top.length, o = area > 0 ? [...x.top].reverse() : [...x.top], name = area > 0 ? [...Array(N)].map((_, k) => names[(2 * N - 2 - k) % N]) : names, y = x.y0 - 0.004
     floor(c, o, [], y, limestone); if (told) beside(c, x, cheekOf(o, name), foot, y, D, R, i)
-    for (let k = 0; k < N; k++) { const a = o[k], b = o[(k + 1) % N], low = name[k] === 'stair' ? y - h - 0.06 : foot; if (name[k] === 'stair' || (!told && (name[k] === 'front' || name[k] === 'end'))) c.quad([a[0], low, a[1]], [b[0], low, b[1]], [b[0], y, b[1]], [a[0], y, a[1]], stone) }
+    for (let k = 0; k < N; k++) { const a = o[k], b = o[(k + 1) % N], low = name[k] === 'stair' ? y - h - 0.06 : foot; if (name[k] === 'stair') c.quad([a[0], low, a[1]], [b[0], low, b[1]], [b[0], y, b[1]], [a[0], y, a[1]], stone) }
   }
-  strings(c)
+  sides(c)
 }
-/** What runs level round the side walls of two stairs that share a landing: a foot like that of the terrace's wall, a string halfway up, and under the landing's edge a cornice. Round the inner corners the frieze of the terrace's wall runs on under the cornice, and in the star's points another stands on the string. The two walls and the landing between them lie in one line, or in two that meet where the landing's halves do. */
-function strings(c) {
-  const { deep, risers, tread, kerb } = P.FLIGHT, far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), foot = (x) => { const l = far(x.p, x.q), D = [(x.q[0] - x.p[0]) / l, (x.q[1] - x.p[1]) / l], e = (risers - 0.5) * tread + 0.02, o = x.w / 2 + kerb; return [x.p[0] + D[0] * e + x.out[0] * o, x.p[1] + D[1] * e + x.out[1] * o] }
+/**
+ * The open side of the crossing stairs, as at Chand Baori: no kerb and no coping, the face ends in the steps themselves. Every tread is a slab that stands out over it and throws a line of shadow, and its course runs on
+ * round the whole block, so that two stairs that share a landing are one stepped pyramid. Two courses under the landing (lower down in the star's points, where there is more room) hold a frieze. Beside the main flight, where a
+ * creeper goes down under the steps, only the treads themselves stand out.
+ */
+function sides(c) {
+  const { deep, risers: n, tread: d, kerb } = P.FLIGHT, far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), foot = (x) => { const l = far(x.p, x.q), D = [(x.q[0] - x.p[0]) / l, (x.q[1] - x.p[1]) / l], e = (n - 0.5) * d, o = x.w / 2 + kerb; return [x.p[0] + D[0] * e + x.out[0] * o, x.p[1] + D[1] * e + x.out[1] * o] }
   for (const [i, x] of P.CROSSINGS.entries()) {
-    const alone = x.from === 'main' || (x.from === 'corner' && (x.face === 6 || x.face === 9)), told = alone && (x.from === 'main' || x.tier === 2), J = x.top.at(alone ? -2 : -1), mate = alone ? null : P.CROSSINGS.find((y, k) => k > i && y.tier === x.tier && y.from === x.from && far(y.top.at(-1), J) < 0.01); if (!alone && !mate) continue // its mate has drawn them
-    const mat = x.tier === W.tiers - 1 ? basalt : limestone, y0 = x.y1, y1 = x.y0, run0 = (risers - 1) * tread, back = [J[0] - x.out[0] * deep, J[1] - x.out[1] * deep]
-    let pts = told ? [foot(x), x.top[1].map((v, k) => v + x.out[k] * (deep + 0.05))] : alone ? [foot(x), x.top.at(-1), back] : [foot(x), J, foot(mate)]
+    const alone = x.from === 'main' || (x.from === 'corner' && (x.face === 6 || x.face === 9)), told = alone && !!COMPANY[x.tier] && (x.from === 'main' || x.tier === 2), J = x.top.at(-1), mate = alone ? null : P.CROSSINGS.find((y, k) => k > i && y.tier === x.tier && y.from === x.from && far(y.top.at(-1), J) < 0.01); if (!alone && !mate) continue // its mate has drawn them
+    const wet = x.tier === W.tiers - 1, mat = wet ? basalt : limestone, y1 = x.y0, h = (x.y0 - x.y1) / n, low = x.y1 - (wet ? 0.07 : 0.01), top = (j) => (j === n ? low : y1 - j * h - 0.001), back = [J[0] - x.out[0] * (deep + 0.03), J[1] - x.out[1] * (deep + 0.03)]
+    let pts = told ? [foot(x), x.top[1].map((v, k) => v + x.out[k] * (deep + 0.05))] : alone ? [foot(x), J, back] : [foot(x), J, foot(mate)]
     const T = [pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]], turned = T[1] * x.out[0] - T[0] * x.out[1] < 0; if (turned) pts = pts.reverse()
-    const way = new Way(pts), rise = (y) => ((y - y0 - 0.43) / (y1 - y0)) * risers * tread /* so far from its foot the wall is y high */, cut = (r) => ({ from: turned && (told || alone) ? 0 : r, to: turned || mate ? way.long - r : way.long }), o = { mat, step: 0.7, rough: 0.012, seed: i }
-    run(c, way, worn([[0, y0], [0.08, y0], [0.08, y0 + 0.17], [0.03, y0 + 0.24], [0, y0 + 0.27]], 0.018, 1), { ...o, from: 0, to: way.long })
-    const m = y1 - 1.46; run(c, way, worn([[0, m], [0.035, m + 0.03], [0.035, m + 0.08], [0.075, m + 0.12], [0.075, m + 0.19], [0, m + 0.21]], 0.012, 1), { ...o, ...cut(rise(m + 0.21 + 0.24)) })
-    if (mate) { const wide = x.from === 'corner', [yb, yt] = wide ? [y1 - 0.855, y1 - 0.465] : [y1 - 1.19, y1 - 0.89], names = ['scroll-a', 'blocks', 'scroll-c', 'creeper', 'blocks']
-      run(c, way, finer(worn([[0, yb - 0.055], [0.04, yb - 0.035], [0.04, yb - 0.005], [0.012, yb], [0.012, yt], [0.04, yt + 0.005], [0.04, yt + 0.03], [0, yt + 0.05]], 0.01, 1), yb, yt, 0.1), { ...o, ...cut(rise(yt + 0.29)), step: 0.35, band: { name: names[(x.tier + (wide ? 0 : 2)) % 5], y0: yb, y1: yt, raise: 0.6 } }) }
-    if (x.from === 'corner' && !told) run(c, way, worn([[0, y1 - 0.4], [0.05, y1 - 0.37], [0.05, y1 - 0.24], [0.09, y1 - 0.19], [0.09, y1 - 0.045], [0, y1 - 0.004]], 0.016, 1), { ...o, ...cut(run0 + 0.02) })
+    // r: metres from the front of the last step, along the wall; a stretch of it, and the same on the other half of the pair
+    const way = new Way(pts), L = way.long, both = (a, b = null) => (mate ? (b === null ? [[a, L - a]] : [[a, b], [L - b, L - a]]) : turned ? [[b === null ? 0 : L - b, L - a]] : [[a, b ?? L]]), at = (j) => (n - 1 - j) * d
+    const wall = (a, b, lo, hi) => { for (const g of way.legs) { const p = Math.max(0, a - g.s), q = Math.min(g.l, b - g.s); if (q - p < 0.002) continue; c.patch((u, v) => way.at(g, p + (q - p) * u, 0, lo + (hi - lo) * v), 1, 1, mat, { normal: () => [g.F[0], 0, g.F[1]], orn: (u, v) => [(g.s + p + (q - p) * u + i * 1.7) / 6.4, 0.01 + ((x.tier * 0.17 + (lo - low) / 6.4) % 0.5) + ((hi - lo) * v) / 6.4, 14, 1] }) } }
+    const slab = (a, b, y, k) => run(c, way, worn([[-0.02, y - SLAB], [EAVE, y - SLAB + 0.004], [EAVE, y - 0.006], [-0.02, y]], 0.01, 1), { mat, step: 0.8, rough: 0.012, seed: i * 13 + k, from: a, to: b })
+    const f = mate ? (x.from === 'corner' ? 2 : 4) : 99, names = ['scroll-a', 'blocks', 'scroll-c', 'creeper', 'blocks']
+    for (let j = told ? 1 : 0; j < n; j++) { const r = at(j), lo = top(j + 1) - 0.004, hi = top(j) - SLAB + 0.004
+      for (const [a, b] of both(r, told ? r + d + 0.03 : j === f + 1 ? at(f) + 0.02 : null)) slab(a, b, top(j), j)
+      if (j === f) { const q = at(f) + NOSE, yb = top(f + 2), name = names[(x.tier + (f === 2 ? 0 : 2)) % 5]; for (const [a, b] of both(q)) run(c, way, finer([[0, yb, 1, 0], [0.012, yb + 0.012, 1, 0], [0.012, hi - 0.012, 1, 0], [0, hi, 1, 0]], yb + 0.012, hi - 0.012, 0.1), { mat, step: 0.35, seed: i, from: a, to: b, band: { name, y0: yb + 0.011, y1: hi - 0.011, raise: 0.6 } }); continue }
+      for (const [a, b] of both(j ? r + NOSE : r, j === f + 1 ? at(f) + NOSE : null)) wall(a, b, lo, hi)
+      if (told) for (const [a, b] of both(r + d + 0.02)) wall(a, b, hi - 0.004, top(j)) }
+    if (!wet) for (const [a, b] of both(NOSE)) run(c, way, worn([[0, low], [0.055, low], [0.055, x.y1 + 0.09], [0, x.y1 + 0.135]], 0.014, 1), { mat, step: 0.8, rough: 0.012, seed: i, from: a, to: b })
   }
 }
 /**
@@ -232,8 +239,8 @@ function beside(c, x, { line, big }, y0, y1, D, R, seed) {
   for (const [i, q] of [0.075, 0.43, 0.91, 1.26].map((v) => v * small).entries()) if (q + 0.035 < f.l) turned(c, f, at(q), foot - 0.01, y1 - 0.43, 0.078, 0.056, { kind: (seed + i) % 3, seed: seed + i, mat })
   for (const [k, g] of faces.entries()) g.wall(c, y0, y1, mat, { from: k ? e : 0, to: k ? g.l : g.l - e, step: 3, foot: y0, head: y0 + 6.4 })
   chipped(c, line[1], [-faces[0].R[0], -faces[0].R[1]], faces[1].R, y0, y1, e, seed, mat)
-  // and down the side of the stair, under its kerb, the same creeper between two fillets, drawn from the reader's left to the right on either side, a bar across each end
-  const d = Math.hypot(x.q[0] - x.p[0], x.q[1] - x.p[1]), hw = x.w / 2 + 0.12, u = Math.sign(R[0] * x.out[0] + R[1] * x.out[1]), high = (t) => x.y0 - (t / d) * (x.y0 - x.y1) + 0.31, t0 = P.FLIGHT.tread / 2 + 0.03, t1 = d * (1 - 0.7 / (x.y0 - x.y1)) - 0.25, B = heightOf(u > 0 ? 'stair-a' : 'stair-b'), tall = 0.24, bed = 0.017, rim = 0.04, n = Math.round((t1 - t0 - 0.07) / 0.03), m = 9
+  // and down the side of the stair, under its steps, the same creeper between two fillets, drawn from the reader's left to the right on either side, a bar across each end
+  const d = Math.hypot(x.q[0] - x.p[0], x.q[1] - x.p[1]), hw = x.w / 2 + 0.12, u = Math.sign(R[0] * x.out[0] + R[1] * x.out[1]), high = (t) => x.y0 - (t / d) * (x.y0 - x.y1) - 0.115 /* all of it under the lowest corners of the steps */, t0 = P.FLIGHT.tread / 2 + 0.03, t1 = d * (1 - 0.85 / (x.y0 - x.y1)), B = heightOf(u > 0 ? 'stair-a' : 'stair-b'), tall = 0.24, bed = 0.017, rim = 0.04, n = Math.round((t1 - t0 - 0.07) / 0.03), m = 9
   const T = [t0, t0 + 0.004, t0 + 0.031, ...[...Array(n + 1)].map((_, i) => t0 + 0.035 + ((t1 - t0 - 0.07) * i) / n), t1 - 0.031, t1 - 0.004, t1]; if (u < 0) T.reverse()
   const rows = [[-0.01, 0.4], [rim, 0.395], [rim, 0.37], ...[...Array(m + 1)].map((_, k) => [bed, 0.365 - (tall * k) / m]), [rim, 0.12], [rim, 0.095], [-0.01, 0.09]], k0 = 3, k1 = 3 + m, uv = (t, r) => [B.u0 + ((t * u + seed * 0.37) / ((B.w * tall) / B.h)) * (B.u1 - B.u0), B.v0 + ((B.v1 - B.v0) * (0.365 - r)) / tall]
   const out = (i, j) => { const e = Math.min(i, T.length - 1 - i), [q, r] = rows[j]; if (e === 0) return -0.01; if (e < 3) return Math.min(rim, j === 0 || j === rows.length - 1 ? q : rim); return j > k0 && j < k1 && e > 3 ? bed + B.lift(...uv(T[i], r), 0.02) * (tall / B.h) : q - (j === 1 || j === rows.length - 2 ? 0.010 * hash(seed + i * 1.7 + j) : 0) }

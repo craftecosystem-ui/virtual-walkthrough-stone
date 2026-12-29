@@ -56,12 +56,12 @@ export const WELL_STAIR = { z0: WELL.zc + WELL.pit, z1: WELL.zc + WELL.pit - 21,
 const flight = (_: number, z: number) => -WELL_STAIR.drop * Math.min(1, Math.max(0, (WELL_STAIR.z0 - z) / (WELL_STAIR.z0 - WELL_STAIR.z1)))
 
 /**
- * Crossing stairs on the faces of the well, as at Chand Baori: every flight lies flat against its wall and is like every other, thirteen risers and twelve treads, so wide, with a kerb on its open side.
+ * Crossing stairs on the faces of the well, as at Chand Baori: every flight lies flat against its wall and is like every other, thirteen risers and twelve treads, so wide, and open towards the well: its face ends in the steps.
  * On the upper three terraces two go down each face towards one another, one from the landing in the star's point and one from the landing round its inner corner, the same on either side of the
  * face's middle, with bare wall between their feet. The lower two terraces are too short for that: there one goes down each face, from the landing in the point, so that the two of a point are each other's
  * mirror. Beside the main flight, where a face has only part of its length, one goes down away from it, and none where there is no room for a whole one.
  */
-export const FLIGHT = { w: 1.05, kerb: 0.12, /** how far a landing and a flight with its kerb stand out from the wall */ deep: 1.17, risers: 13, tread: 0.25 }
+export const FLIGHT = { w: 1.05, /** so far its treads go on beyond what one walks on */ kerb: 0.12, /** how far a landing and a flight with its margin stand out from the wall */ deep: 1.17, risers: 13, tread: 0.25 }
 export interface Crossing { tier: number; face: number; /** where it begins: in the star's point, at its inner corner, or beside the main flight */ from: 'point' | 'corner' | 'main'; /** the landing at the top, level with the terrace it leaves: as far as the first step */ top: readonly Pt[]; /** where it meets the terrace, and the way out over the edge */ lip: readonly [Pt, Pt]; out: Pt; /** the slope one walks on: it begins half a tread before the landing's edge and ends half a tread beyond the last step, so that it goes through the middle of every tread */ p: Pt; q: Pt; w: number; y0: number; y1: number }
 export const CROSSINGS: Crossing[] = (() => {
   const out: Crossing[] = [], { w, deep: D, risers, tread } = FLIGHT, run = (risers - 1) * tread, E = 0.05, T = Math.tan(rad(22.5))
@@ -260,7 +260,10 @@ export const FLANK_DIYAS: { at: Vec3; bracket?: Vec3 }[] = [...CROSSINGS.flatMap
   const J = c.top.at(-1)!, mate = c.tier < WELL.tiers - 1 && CROSSINGS.find((o, k) => k > i && o.tier === c.tier && o.from === c.from && Math.hypot(o.top.at(-1)![0] - J[0], o.top.at(-1)![1] - J[1]) < 0.01); if (!mate) return []
   const b = [c.out[0] + mate.out[0], c.out[1] + mate.out[1]], l = Math.hypot(b[0], b[1]), on = (d: number, y: number): Vec3 => [J[0] + (b[0] / l) * d, y, J[1] + (b[1] / l) * d]
   if (c.from === 'point' && Math.abs(J[0]) < 0.5 && J[1] < C2[1]) return [] // there the water comes down
-  return [c.from === 'point' ? { at: on(0.42, c.y1) } : { at: on(0.12, c.y0 - 1.245), bracket: on(0.04, c.y0 - 1.25) }]
+  const fans: { at: Vec3 }[] = []
+  // and two at the foot of each side of the blocks round the inner corners, whose light stands on them like a fan
+  if (c.from === 'corner') for (const x of [c, mate]) { const l = Math.hypot(x.q[0] - x.p[0], x.q[1] - x.p[1]), D = [(x.q[0] - x.p[0]) / l, (x.q[1] - x.p[1]) / l]; for (const s of [-0.75, 0.85]) fans.push({ at: [x.p[0] + D[0]! * s + x.out[0] * (x.w / 2 + FLIGHT.kerb + 0.4), c.y1, x.p[1] + D[1]! * s + x.out[1] * (x.w / 2 + FLIGHT.kerb + 0.4)] }) }
+  return [...fans, c.from === 'point' ? { at: on(0.42, c.y1) } : { at: on(0.12, c.y0 - 1.245), bracket: on(0.04, c.y0 - 1.25) }]
 }), ...[2, 3].flatMap((t) => [-1, 1].map((k): { at: Vec3 } => { const [x, z] = starPoints(C2, tierR(t), WELL.turns)[8]!, s = 4.6 * Math.SQRT1_2, d = 0.34 * Math.SQRT1_2; return { at: [x + k * (s - d), -(t + 1) * WELL.tierH, z - s - d] } }))]
 
 export interface Seat { id: string; zone: ZoneId; at: Pt; yaw: number }
