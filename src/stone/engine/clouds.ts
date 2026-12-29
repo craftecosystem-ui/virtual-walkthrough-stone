@@ -34,6 +34,8 @@ export const SEA = { wide: 2600, from: -330, to: -66 } as const
 const LAND = 5300, LANDS = 512, LAND_AT = [12, 50] as const
 /** Points of the low cloud across, and how fine its fan is. */
 export const SIZES: Record<Tier, { across: number; fine: number }> = { low: { across: 512, fine: 0.0125 }, medium: { across: 1024, fine: 0.0095 }, high: { across: 1024, fine: 0.0075 } }
+/** Whether the low cloud in the canyons is shown. Not yet: seen from less than a kilometre its bodies are thin as glass. While it is not, nothing of it is made. */
+export const LOW = false
 const GRAIN = 32, CREST = 0.72, TALL = n(SEA.to - SEA.from), LEVEL = n(-SEA.from - 30 - CREST * (SEA.to - SEA.from)), W = n(SEA.wide)
 
 const NOISE = `
@@ -160,6 +162,7 @@ export class Clouds {
     Object.assign(this.own, { uSeaH: { value: height.texture }, uSeaL: { value: light.texture }, uFineV: { value: fine.texture }, uLand: { value: land.texture } })
     const { at: points, index } = fanOf(tier), g = new THREE.InstancedBufferGeometry(), parts = Array.from({ length: PARTS }, () => 0); g.setAttribute('aAt', new THREE.BufferAttribute(points, 2)); g.setIndex(new THREE.BufferAttribute(index, 1)); g.instanceCount = 0
     this.sea = new THREE.Mesh(g, raw(SEA_VS(tier), SEA_FS, { ...u, ...this.uniforms, ...this.own, uPart: { value: parts } }, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }))
+    if (!LOW) this.left.length = 0
     this.sea.name = 'low clouds'; this.sea.frustumCulled = false; this.sea.renderOrder = -0.5; this.sea.visible = false; this.sea.onBeforeRender = (_gl, _s, camera) => { g.instanceCount = partsBefore(camera, parts); this.sea.material.uniformsNeedUpdate = true }
   }
   private size = new THREE.Vector4()
@@ -192,7 +195,7 @@ export class Clouds {
   update(dt: number, rim: boolean, w: THREE.Vector3, storm: number, set: number) {
     const kind: Kind = storm > 0.02 ? 'storm' : 'fair', hour = w.x >= w.y && w.x >= w.z ? 'day' : w.y >= w.z ? 'gold' : 'night', right = this.kind === kind && this.hour === hour; if (this.kind !== kind) void this.bring(kind)
     const to = rim && right && this.whole ? 1 - set : 0, by = dt / (to > this.shown.x ? RISES : GOES); this.up = to > this.up ? Math.min(to, this.up + by) : Math.max(to, this.up - by)
-    const k = this.up * this.up * (3 - 2 * this.up); this.shown.set(k, k); this.sea.visible = k > 0
+    const k = this.up * this.up * (3 - 2 * this.up); this.shown.set(k, k); this.sea.visible = LOW && k > 0
     if (k === 0 && !right) { if (this.here?.kind === kind) { (this.uniforms.uFar!.value as THREE.Texture | null)?.dispose(); this.uniforms.uFar!.value = this.here.t; this.kind = kind; this.here = null; this.next = null } if (this.kind === kind) { this.hour = hour; this.turn.x = TURN[hour] } }
   }
   private up = 0

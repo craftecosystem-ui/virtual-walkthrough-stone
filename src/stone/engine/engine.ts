@@ -40,7 +40,7 @@ import { raysIn, shone } from './rays'
 import { borrowed, extra } from './behind'
 import { Carved, type Lit } from './carved'
 import { face, MOON, moon } from './moon'
-import { Clouds, covered, skyWith, wanted } from './clouds'
+import { Clouds, covered, LOW, skyWith, wanted } from './clouds'
 import { ROW } from '../world/wayin'
 import { noFlame, Alight, bowlAt, otherAt, DIM, DUSK, FACING, type Lit as Needy, placed as onFloor } from './alight'
 import { cloudUniform, lampOn, ofGrade, overcast, Lights, ownLight, ownRoom, tuned, waved } from '../sutradhar/light'
@@ -754,7 +754,7 @@ export class Engine {
     if (wanted()) this.clouds = new Clouds(this.gl, this.u, raw, this.tier, this.chunks.flatMap((c) => (c.zone === 'land' || c.zone === 'terrain' ? [{ geometry: c.source, lo: new V(...this.man.chunks[c.zone]!.lo), ext: this.man.chunks[c.zone]!.ext }] : [])))
     const m = (this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), this.skyOf(this.moon.fs)))
     m.frustumCulled = false; m.renderOrder = 5 // after the rock, so only visible sky is shaded
-    m.onBeforeRender = (_gl, _s, cam) => { if (this.clouds?.lens(cam)) m.material.uniformsNeedUpdate = true }; this.scene.add(m); if (this.clouds) this.scene.add(this.clouds.sea)
+    m.onBeforeRender = (_gl, _s, cam) => { if (this.clouds?.lens(cam)) m.material.uniformsNeedUpdate = true }; this.scene.add(m); if (this.clouds && LOW) this.scene.add(this.clouds.sea)
   }
 
   private pools() {
@@ -1877,7 +1877,7 @@ export class Engine {
     for (const [z, { gold, shade }] of Object.entries(TRIM)) { const u = this.stoneU.get(z), lift = shade + (1 - shade) * this.cur.w[2]; if (u) for (const [n, k] of [['uGoldCol', gold], ['uSky', lift], ['uLampCol', lift]] as const) (u[n].value as THREE.Vector3).copy(this.u[n].value as THREE.Vector3).multiplyScalar(k) }
     this.dusk(this.cur.w[2]!, this.seen(zone))
     if (ours) { ours.apply(this.u, (id) => { const r = id.replace(STANDS, ''); return r in EXPO ? r : null }, this.stoneU, [...this.placed.values()].map((q) => ({ uniforms: q.uniforms, slot: q.slot })), this.water, (this.u.uTorch.value as THREE.Vector4).w > 0, dt); this.u.uHaze.value = this.haze * ours.haze(air ? 'rim' : zone, dt) }
-    if (this.clouds) { if (this.stocked) this.clouds.step(); this.clouds.update(step === 0 ? Infinity : dt, zone === 'rim' && !this.inspect, this.u.uW.value as THREE.Vector3, (this.u.uStorm.value as THREE.Vector4).x, covered(s.hour)) }
+    if (this.clouds) { if (LOW && this.stocked) this.clouds.step(); this.clouds.update(step === 0 ? Infinity : dt, zone === 'rim' && !this.inspect, this.u.uW.value as THREE.Vector3, (this.u.uStorm.value as THREE.Vector4).x, covered(s.hour)) }
     this.post.moon = ((this.u.uW.value as THREE.Vector3).z > 0.003 && this.moon.uniforms.uMoonW.value.x > 0) || (this.clouds?.shown.x ?? 0) > 0
     const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); if (cam === this.camera) this.veil(zone); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.gl.render(this.scene, cam); this.post.lid = this.inspect || this.film.playing || this.rig ? Math.min(1, this.post.lid + dt * 3) /* they have eyes of their own: the visitor stands still meanwhile */ : this.visitor.lid; this.post.settled = !!this.inspect && this.inHand > 1.5; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
     if (this.eyes) for (const e of this.eyes) draw(e.cam, e.to); else { draw(c, null); if (step === undefined && !lack && !this.inspect && s.phase === 'walk') void this.trueSky(zone) }

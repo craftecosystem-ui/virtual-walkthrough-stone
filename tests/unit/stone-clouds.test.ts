@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
 import * as THREE from 'three'
-import { Clouds, FAR_AT, fanOf, GOES, partsBefore, RISES, skyWith, TURN } from '../../src/stone/engine/clouds'
+import { Clouds, FAR_AT, fanOf, GOES, LOW, partsBefore, RISES, skyWith, TURN } from '../../src/stone/engine/clouds'
 import { moon } from '../../src/stone/engine/moon'
 import { SUN_DAY, SUN_GOLD } from '../../src/stone/world/plan'
 
@@ -18,7 +18,7 @@ const run = (c: Clouds, seconds: number, rim: boolean, w = DAY, storm = 0, set =
 test('there are clouds only on the Rim: they come up over some seconds, never at once, and go again', () => {
   const c = made(); run(c, 20, false); assert.equal(c.shown.x, 0); assert.equal(c.sea.visible, false)
   const step = run(c, RISES * 0.5, true); assert.ok(c.shown.x > 0.2 && c.shown.x < 0.8 && step < 0.02, `half way ${c.shown.x}, by ${step} in one picture`)
-  run(c, RISES, true); assert.equal(c.shown.x, 1); assert.equal(c.sea.visible, true)
+  run(c, RISES, true); assert.equal(c.shown.x, 1); assert.equal(c.sea.visible, LOW)
   assert.ok(run(c, GOES + 0.2, false) < 0.05); assert.equal(c.shown.x, 0); assert.equal(c.sea.visible, false)
 })
 
@@ -29,7 +29,7 @@ test('the picture is turned or changed only while no cloud is seen', () => {
 
 test('where Sutradhar has set cloud from edge to edge, that sky stays as it is', () => { const c = made(); run(c, 10, true, DAY, 0, 1); assert.equal(c.shown.x, 0) })
 
-test('what polished stone mirrors is drawn without them', () => { const c = made(); run(c, 10, true); c.without(() => { assert.equal(c.shown.x, 0); assert.equal(c.sea.visible, false) }); assert.equal(c.shown.x, 1); assert.equal(c.sea.visible, true) })
+test('what polished stone mirrors is drawn without them', () => { const c = made(); run(c, 10, true); c.without(() => { assert.equal(c.shown.x, 0); assert.equal(c.sea.visible, false) }); assert.equal(c.shown.x, 1); assert.equal(c.sea.visible, LOW) })
 
 test('their light comes from where this museum’s sun and moon stand', () => {
   const az = (d: readonly number[]) => (Math.atan2(d[0]!, -d[2]!) * 180) / Math.PI, turned = (d: readonly number[], t: number) => (((az(d) + (t * 180) / Math.PI) % 360) + 360) % 360
