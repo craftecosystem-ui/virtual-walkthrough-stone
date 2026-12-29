@@ -105,7 +105,7 @@ names are in `ZONES`, the stands in `SLOTS`, the things to do in `STATIONS`.
 | `marble` | The White Gallery | a crescent of white marble, 13 m wide, that bends round the court and ends in a rotunda under a dome | 31 |
 | `workshop` | The Workshop | a quarry inside the mountain, 36 × 16 m and more, turned to the tower: benches of uncut rock, ceilings at many heights, a shaft of light over each of the six demonstrations | 6 |
 | `bazaar` | The Bazaar | a market street, 36 × 16 m and more, turned to the tower: pillars and arches, a dome over its crossing, dyed cloth between them, the workshop's own pieces | 15 again |
-| `stepwell` | The Descent | a star of sixteen points, 60 m from point to point, five tiers of 3 m with 114 crossing stairs, flat against their walls, down to a pool 5.8 m deep; a terrace and a cloister of 82 m across round it, the great fall, a way behind it, and a stair to a ledge from which one can dive | 24 |
+| `stepwell` | The Descent | a star of sixteen points, 60 m from point to point, five tiers of 3 m with 114 crossing stairs, flat against their walls and open towards the water, each pair a stepped pyramid, down to a pool 5.8 m deep; a terrace and a cloister of 82 m across round it, the great fall, a way behind it, and a stair to a ledge from which one can dive | 24 |
 | `cells` | The Nine Cells | nine small rooms for one work each, cut into the cloister's west and north-west wall | 9 |
 | `frieze` | The Gallery of Reliefs | a crescent 12 m wide and 8.6 m high round the well, nine flat bays a side, sixteen great panels carved after works of the collection | 5 |
 | `ante` | The Dark Room | eight sides, 10 m across, almost no light, so that the eye opens before the Colossus | · |
