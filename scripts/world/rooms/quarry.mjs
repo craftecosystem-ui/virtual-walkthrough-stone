@@ -16,7 +16,7 @@ import { boulder } from './rim.mjs'
 const RING = P.LAYOUT.rooms.find((r) => r.id === 'quarry').shape.p, RAD = Math.PI / 180, [cx, cz] = P.C1, R = 56, A0 = 111, A1 = 94
 /** The four sides, the air to the left hand of each one's way: the bow towards the Nave, the north, the far end, and the long side towards the Workshop. */
 const line = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), t = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], n = [t[1], -t[0]]; return { l, at: (a, d) => [p[0] + t[0] * a + n[0] * d, p[1] + t[1] * a + n[1] * d], p, t, n } }
-export function carve(Z) {
+export function carve(Z, lap = 0 /* the finished file has it (carried.mjs) */) {
   const c = Z.quarry.mapped(), room = court(c, 'quarry', { y1: 5.4, piece: 3.4, stone: sandstone, slabs: 17, under: 1.6 }), { W, doors } = room, turn = RING.reduce((s, a, i) => { const b = RING[(i + 1) % RING.length]; return s + a[0] * b[1] - b[0] * a[1] }, 0) > 0, ring = turn ? [...RING].reverse() : RING
   // the straight sides are those longer than a chord of the bow
   const long = ring.map((a, i) => [a, ring[(i + 1) % ring.length]]).filter(([a, b]) => Math.hypot(a[0] - b[0], a[1] - b[1]) > 3).map(([a, b]) => line(a, b)), sweep = (A0 - A1) * RAD * R, polar = (r, a) => [cx + r * Math.sin(a), cz - r * Math.cos(a)]
@@ -30,7 +30,7 @@ export function carve(Z) {
     const thin = doors.some((d) => (d.a === 'workshop' || d.b === 'workshop') && holes.some((h) => h[3] === d.h && h[2] - h[0] < 2.95)), deep = thin ? 0.4 : 0.85, most = thin ? 0.5 : 1.0
     quarried(f, -0.02, 0, s.l + 0.02, 5.24, { ...rough, deep, most, seed: 11 + k * 17, holes: [...holes, ...own], still: [true, true] })
     for (const h of holes) new Face(c, S(s), { mat: sandstone, marks: 0 }).sweep([[h[0], 0], [h[0], h[3]], [h[2], h[3]], [h[2], 0]], worn([[0.004, -0.45], [0, 0.03], [0.03, 0.05], [0.18, 0.05], [0.2, 0.02], [0.22, -0.45]], 0.014))
-    if (own.length) dancer(c, s, own[0]); wedged(c, S(s), 0.02, s.l - 0.02, 5.42, { mat: sandstone, seed: k * 7, back: 0.05, band: 0.2 })
+    if (own.length) dancer(c, s, own[0]); wedged(c, S(s), 0.02, s.l - 0.02, 5.42, { mat: sandstone, seed: k * 7, back: 0.05, band: 0.2, lap })
     // chips where the hammer has been, and stones that rolled to the foot of the wall
     chips(c, Math.round(s.l * 16), (u, v) => { const a = u * s.l; if (holes.some((h) => a > h[0] - 0.4 && a < h[2] + 0.4)) return null; const [x, z] = s.at(a, 0.03 + 1.1 * v ** 3); return [x, 0, z] }, sandstone, k * 31, 0.13)
     for (let q = 0; q < s.l / 4; q++) { const a = s.l * hash(k * 7 + q * 3.1), r = 0.1 + 0.13 * hash(q * 5.3 + k); if (holes.some((h) => a > h[0] - 0.9 && a < h[2] + 0.9)) continue; const [x, z] = s.at(a, 0.16 + 0.1 * hash(q)); boulder(c, x, r * 0.35, z, [r * 1.4, r * 0.8, r], k * 9 + q, sandstone) }

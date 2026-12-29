@@ -178,7 +178,7 @@ function steps(c) {
  */
 /** How far the end of a frieze stands past the riser beside it, as the plain courses do: else its end lies in one plane with the riser (stone-twins.test.ts). */
 export const PAST = 0.003
-export function sides(c, past = PAST) {
+export function sides(c, past = PAST, behind = 0 /* the narrow piece of wall behind a slab's end laps over the courses over and under it: so far it lies back; the finished file has it (carried.mjs) */) {
   const { deep, risers: n, tread: d, kerb } = P.FLIGHT, far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), foot = (x) => { const l = far(x.p, x.q), D = [(x.q[0] - x.p[0]) / l, (x.q[1] - x.p[1]) / l], e = (n - 0.5) * d, o = x.w / 2 + kerb; return [x.p[0] + D[0] * e + x.out[0] * o, x.p[1] + D[1] * e + x.out[1] * o] }
   for (const [i, x] of P.CROSSINGS.entries()) {
     const alone = x.from === 'main' || (x.from === 'corner' && (x.face === 6 || x.face === 9)), told = alone && !!COMPANY[x.tier] && (x.from === 'main' || x.tier === 2), J = x.top.at(-1), mate = alone ? null : P.CROSSINGS.find((y, k) => k > i && y.tier === x.tier && y.from === x.from && far(y.top.at(-1), J) < 0.01); if (!alone && !mate) continue // its mate has drawn them
@@ -187,14 +187,14 @@ export function sides(c, past = PAST) {
     const T = [pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]], turned = T[1] * x.out[0] - T[0] * x.out[1] < 0; if (turned) pts = pts.reverse()
     // r: metres from the front of the last step, along the wall; a stretch of it, and the same on the other half of the pair
     const way = new Way(pts), L = way.long, both = (a, b = null) => (mate ? (b === null ? [[a, L - a]] : [[a, b], [L - b, L - a]]) : turned ? [[b === null ? 0 : L - b, L - a]] : [[a, b ?? L]]), at = (j) => (n - 1 - j) * d
-    const wall = (a, b, lo, hi) => { for (const g of way.legs) { const p = Math.max(0, a - g.s), q = Math.min(g.l, b - g.s); if (q - p < 0.002) continue; c.patch((u, v) => way.at(g, p + (q - p) * u, 0, lo + (hi - lo) * v), 1, 1, mat, { normal: () => [g.F[0], 0, g.F[1]], orn: (u, v) => [(g.s + p + (q - p) * u + i * 1.7) / 6.4, 0.01 + ((x.tier * 0.17 + (lo - low) / 6.4) % 0.5) + ((hi - lo) * v) / 6.4, 14, 1] }) } }
+    const wall = (a, b, lo, hi, back = 0) => { for (const g of way.legs) { const p = Math.max(0, a - g.s), q = Math.min(g.l, b - g.s); if (q - p < 0.002) continue; c.patch((u, v) => way.at(g, p + (q - p) * u, -back, lo + (hi - lo) * v), 1, 1, mat, { normal: () => [g.F[0], 0, g.F[1]], orn: (u, v) => [(g.s + p + (q - p) * u + i * 1.7) / 6.4, 0.01 + ((x.tier * 0.17 + (lo - low) / 6.4) % 0.5) + ((hi - lo) * v) / 6.4, 14, 1] }) } }
     const slab = (a, b, y, k) => run(c, way, worn([[-0.02, y - SLAB], [EAVE, y - SLAB + 0.004], [EAVE, y - 0.006], [-0.02, y]], 0.01, 1), { mat, step: 0.8, rough: 0.012, seed: i * 13 + k, from: a, to: b })
     const f = mate ? (x.from === 'corner' ? 2 : 4) : 99, names = ['scroll-a', 'blocks', 'scroll-c', 'creeper', 'blocks']
     for (let j = told ? 1 : 0; j < n; j++) { const r = at(j), lo = top(j + 1) - 0.004, hi = top(j) - SLAB + 0.004
       for (const [a, b] of both(r, told ? r + d + 0.03 : j === f + 1 ? at(f) + 0.02 : null)) slab(a, b, top(j), j)
       if (j === f) { const q = at(f) + NOSE, yb = top(f + 2), name = names[(x.tier + (f === 2 ? 0 : 2)) % 5]; for (const [a, b] of both(q)) run(c, way, finer([[0, yb, 1, 0], [0.012, yb + 0.012, 1, 0], [0.012, hi - 0.012, 1, 0], [0, hi, 1, 0]], yb + 0.012, hi - 0.012, 0.1), { mat, step: 0.35, seed: i, from: a, to: b, reach: past, band: { name, y0: yb + 0.011, y1: hi - 0.011, raise: 0.6 } }); continue }
       for (const [a, b] of both(j ? r + NOSE - 0.003 /* a hair past the riser, so that no light comes through where they meet */ : r, j === f + 1 ? at(f) + NOSE : null)) wall(a, b, lo, hi)
-      if (told) for (const [a, b] of both(r + d + 0.02)) wall(a, b, hi - 0.004, top(j)) }
+      if (told) for (const [a, b] of both(r + d + 0.02)) wall(a, b, hi - 0.004, top(j), behind) }
     if (!wet) for (const [a, b] of both(NOSE)) run(c, way, worn([[0, low], [0.055, low], [0.055, x.y1 + 0.09], [0, x.y1 + 0.135]], 0.014, 1), { mat, step: 0.8, rough: 0.012, seed: i, from: a, to: b })
   }
 }
