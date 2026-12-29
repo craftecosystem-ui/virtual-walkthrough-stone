@@ -265,6 +265,8 @@ export const DIYAS: [number, number, number, number?][] = [...TIER_DIYAS, ...FLA
 /** Along the inner edge of the moat, a hand's breadth from the water and clear of the bridge. */
 { const q = moat(MONO.moatIn - 0.3), L = q.map((a, i) => { const b = q[(i + 1) % q.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]) }), all = L.reduce((a, b) => a + b, 0), n = 38
   for (let k = 0; k < n; k++) { let d = ((k + 0.5) / n) * all, i = 0; while (d > L[i]) d -= L[i++]; const a = q[i], b = q[(i + 1) % q.length], x = a[0] + ((b[0] - a[0]) * d) / L[i], z = a[1] + ((b[1] - a[1]) * d) / L[i]; if (z < MONO.z || Math.abs(x) > MONO.bridge + 0.4) DIYAS.push([x, 0, z]) } }
+/** The bowls of clay that are carved with their room's stone (those at the altar's foot are of gold): the engine draws a better body over each (alight.ts, sillBowls). */
+export const CARVED_BOWLS: Partial<Record<ZoneId, readonly (readonly [number, number, number, ...unknown[]])[]>> = { upper: WALK_BOWLS, dawn: DAWN_BOWLS, moon: MOON_BOWLS, sanctum: ALTAR_BOWLS.filter((b) => b[1] > 1), court: DIYAS.filter((d) => d[1] === 0 && Math.hypot(d[0] - C1[0], d[2] - C1[1]) < MONO.moatOut * Math.SQRT2) }
 { const small = new Map(NIGHT_BOWLS.map(([x, y, z, k]) => [`${x} ${y} ${z}`, 0.28 + 0.14 * k])) // beside a figure, and not to outshine it
   for (const d of DIYAS) FLAMES.push([d[0], d[1] + 0.13, d[2], small.get(`${d[0]} ${d[1]} ${d[2]}`) ?? 0.42]) }
 

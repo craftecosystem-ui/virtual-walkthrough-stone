@@ -993,10 +993,10 @@ export class Engine {
   /** By night, lights of their own for the few works that nothing else reaches; `lit`: where the bowl burns that each of them takes light from. */
   private alight = new Map<P.ZoneId, Alight>()
   private kindled = false
-  private sills = new Map<P.ZoneId, THREE.Mesh>()
+  private sills = new Map<P.ZoneId, THREE.Object3D>()
   private lit = new Map<string, THREE.Vector3>()
   private brightenWorks() {
-    if (!this.sills.size) for (const z of new Set(P.NIGHT_BOWLS.map((b) => b[4]))) { const m = sillBowls(P.NIGHT_BOWLS.filter((b) => b[4] === z), this.u, raw); this.sills.set(z, m); this.scene.add(m) }
+    if (!this.sills.size) for (const z of new Set([...P.NIGHT_BOWLS.map((b) => b[4]), ...(Object.keys(P.CARVED_BOWLS) as P.ZoneId[])])) { const m = sillBowls(P.NIGHT_BOWLS.filter((b) => b[4] === z), P.CARVED_BOWLS[z] ?? [], z === 'dawn' || z === 'moon' || z === 'court', this.u, raw); this.sills.set(z, m); this.scene.add(m) }
     this.kindled = true; this.lit.clear(); const all = [...this.placed.values()].filter((q) => DIM[q.piece.id] && lampOn(q.slot.zone, q.piece.id))
     for (const zone of new Set([...all.map((q) => q.slot.zone), ...(Object.keys(DUSK) as P.ZoneId[]).filter((z) => DUSK[z]!.stands.length)])) { let a = this.alight.get(zone); if (!a) this.alight.set(zone, (a = new Alight(this.scene, this.u, raw))); a.set(all.filter((q) => q.slot.zone === zone).map((q) => {
       const s = q.slot, { along, across } = standOf(s, q.radius, q.foot ?? null), foot = q.foot ?? ([0, 0, q.radius, q.radius] as Needy['foot']), l: Needy = { x: s.x, z: s.z, y: s.y, floor: P.groundY(s.x, s.z, s.y), yaw: Math.PI - (s.yaw * Math.PI) / 180, along, across, foot, bed: !!bedOf(s.id), brass: s.zone === 'marble', dim: DIM[q.piece.id]!, face: FACING[q.piece.id]?.at, copy: q.size ? copyOf(q.piece, s, q.radius, q.foot, q.size) : null }

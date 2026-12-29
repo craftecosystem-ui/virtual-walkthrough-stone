@@ -45,16 +45,40 @@ export const placed = (s: Pick<Lit, 'x' | 'z' | 'yaw'>, x: number, z: number): [
 /** The same number between 0 and 1 for the same work, always. */
 const chance = (k: number, n: number) => { const v = Math.sin(k * 127.1 + n * 311.7) * 43758.5453; return v - Math.floor(v) }
 
-const BOWL_VS = `${HEAD}in vec3 position;in vec3 normal;in vec4 aAt;in vec4 aForm;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;out vec3 vN;out float vY;flat out float vB;void main(){vec3 p=position;float a=atan(p.z,p.x)-aAt.w;p.xz*=1.+aForm.z*exp(-a*a*9.)*smoothstep(.04,.075,p.y);/* the lip the wick lies in */ vN=normal;vY=position.y;vB=aForm.w;gl_Position=projectionMatrix*viewMatrix*vec4(p*aForm.xyx+aAt.xyz,1.);}`
-const BOWL_FS = `${HEAD}in vec3 vN;in float vY;flat in float vB;out vec4 o;uniform vec3 uLampCol;uniform vec3 uSky;void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;float in_=smoothstep(.05,.09,vY)*max(n.y,0.);if(vB>1.5){/* the standing lamp, of dark bronze: lit by its own flame from above; 3: in a room without a sky; 4: browner, for the red light down in the Cleft */o=vec4((vB>3.5?vec3(.185,.088,.058):vec3(.17,.105,.05))*(uLampCol*(.016+.05*smoothstep(.75,1.3,vY))*(.65+.35*n.y)+(vB<2.5?uSky:vec3(0.))*(.5+.5*n.y)),1.);return;}
-  o=vec4(mix(vec3(.23,.12,.055),vB>1.35&&vB<1.45?vec3(.62,.35,.18):vec3(.62,.42,.16),min(vB,1.))*(uLampCol*(.035+.35*in_)*(vB>1.2?.3:1.)+(vB>1.2?0.:vB>.005&&vB<.02?.1:1.)*uSky*(.5+.5*n.y)),1.);}`
+// aForm.w: 0 clay; 0.01 clay where little sky comes down; 0.012 clay on a sill, its wick in its middle; 0.014 the same under the open sky; from 1 brass; from 2 the standing lamp of bronze
+const BOWL_VS = `${HEAD}in vec3 position;in vec3 normal;in vec4 aAt;in vec4 aForm;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;out vec3 vN;out vec3 vL;out vec3 vW;flat out vec4 vF;void main(){vec3 p=position;bool sill=aForm.w>.011&&aForm.w<.015;vec2 lip=vec2(cos(aAt.w),sin(aAt.w));float a=atan(p.z,p.x)-aAt.w;a-=6.2832*floor(a/6.2832+.5);p.xz*=1.+aForm.z*exp(-a*a*9.)*smoothstep(.04,.075,p.y);/* the lip the wick lies in */
+  vec2 foot=sill?vec2(0.):lip*.045;if(aForm.w<1.9&&position.y>.0575&&dot(position.xz,position.xz)<.00007)p.xz+=foot;vN=normal;vL=position;vF=vec4(foot,aForm.w,fract(sin(dot(aAt.xz,vec2(12.99,78.23)))*43758.5));vW=p*aForm.xyx+aAt.xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`
+const BOWL_FS = `${HEAD}in vec3 vN;in vec3 vL;in vec3 vW;flat in vec4 vF;out vec4 o;uniform vec3 uLampCol;uniform vec3 uSky;uniform vec3 cameraPosition;
+float h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
+float grain(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+void main(){float vB=vF.z,y=vL.y;vec3 n=normalize(vN);if(vB>1.5){if(!gl_FrontFacing)n=-n;/* the standing lamp, of dark bronze: lit by its own flame from above; 3: in a room without a sky; 4: browner, for the red light down in the Cleft */o=vec4((vB>3.5?vec3(.185,.088,.058):vec3(.17,.105,.05))*(uLampCol*(.016+.05*smoothstep(.75,1.3,y))*(.65+.35*n.y)+(vB<2.5?uSky:vec3(0.))*(.5+.5*n.y)),1.);return;}
+  vec3 V=normalize(cameraPosition-vW),fl=vec3(vF.x,.155,vF.y);float r=length(vL.xz);bool brass=vB>.5;
+  if(r<.0084&&y>.0572){o=vec4(vec3(.0022,.0014,.0009)*uLampCol+vec3(.5,.10,.01)*smoothstep(.100,.112,y),1.);return;}/* the wick, burnt, and glowing at its end */
+  bool oil=y>.0555&&y<.0568&&r<.0525;float within=oil?1.:smoothstep(.0,.35,n.y)*smoothstep(.052,.056,y),k=vF.w;
+  vec3 q=vL*vec3(1.,1.6,1.)+k*7.;float g=grain(q*95.)*.6+grain(q*310.)*.4,turn=sin(y*820.+grain(q*60.)*3.);/* clay, and the marks of the wheel */
+  vec3 clay=mix(vec3(.150,.064,.032),vec3(.235,.105,.052),k*.6+g*.5)*(.72+.5*g)*(1.+.06*turn);clay*=mix(1.,.45,smoothstep(.066,.080,y)*(.4+.6*g));/* sooty at the rim */
+  if(brass)clay=(vB>1.35&&vB<1.45?vec3(.62,.35,.18):vec3(.62,.42,.16))*(.8+.3*g);
+  if(!oil)n=normalize(n+(g-.5)*(brass?.12:.35)*vec3(.6,.3,.6));vec3 L=fl-vL;float d2=dot(L,L);L/=sqrt(d2);float round_=max(dot(n,V),0.);
+  vec3 E=uLampCol*(.0052*max(dot(n,L),0.)/(d2+.004))*within;/* its own flame falls into it */
+  E+=uLampCol*(1.-within)*((brass?.012:.030)*max(-n.y*.7+.25,0.)*smoothstep(-.02,.05,y)*(.35+.65*round_)/* what the lit stone round it throws back */+(brass?0.:.075)*vec3(1.,.42,.16)*smoothstep(.040,.080,y)*smoothstep(.040,.080,y)/* and through the thin wall */);
+  E+=(vB>1.2?0.:vB>.005&&vB<.013?.1:1.)*uSky*(.5+.5*n.y)*mix(.4,1.,smoothstep(0.,.07,y));
+  vec3 c=clay*E;if(oil){vec3 R=reflect(-V,vec3(0.,1.,0.));float m=max(dot(fl-vL,R),0.);vec3 miss=fl-vL-R*m;float f=.05+.95*pow(1.-max(V.y,0.),5.);c=vec3(.012,.0065,.0022)*E*smoothstep(.0525,.0465,r)+uLampCol*(1.1*exp(-dot(miss,miss)*2600.)+.012)*f;}/* dark oil, a darker line where it meets the wall, and the flame in it */
+  else if(brass){vec3 H=normalize(L+V);c+=vec3(1.,.72,.34)*uLampCol*within*.12*pow(max(dot(n,H),0.),40.)+vec3(.62,.42,.16)*uLampCol*(1.-within)*.05*pow(1.-round_,3.);}
+  o=vec4(c,1.);}`
+/** Where a bowl stands on its sill it takes the light from the stone under it. */
+const UNDER_VS = `${HEAD}in vec3 position;in vec4 aAt;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;out vec2 vP;void main(){vP=position.xz;gl_Position=projectionMatrix*viewMatrix*vec4(aAt.xyz+position*.125+vec3(0.,.0025,0.),1.);}`
+const UNDER_FS = `${HEAD}in vec2 vP;out vec4 o;void main(){float r=length(vP)*.125;o=vec4(0.,0.,0.,.80*pow(1.-smoothstep(.042,.122,r),1.6));}`
 const POOL_VS = `${HEAD}in vec3 position;in vec4 aAt;in vec4 aBox;in vec2 aHow;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;out vec2 vP;flat out vec4 vB;flat out vec2 vH;void main(){vec2 p=position.xz*aBox.xy;vP=p;vB=aBox;vH=aHow;float c=cos(aAt.w),s=sin(aAt.w);gl_Position=projectionMatrix*viewMatrix*vec4(aAt.x+p.x*c+p.y*s,aAt.y,aAt.z-p.x*s+p.y*c,1.);}`
 // it brightens the stone that lies there, whose own colour and grain stay
 const POOL_FS = `${HEAD}in vec2 vP;flat in vec4 vB;flat in vec2 vH;out vec4 o;uniform vec3 uW;uniform float uTime;void main(){float d=length(vP-vB.zw)/vH.y,g=vH.x/(1.+d*d*3.)*smoothstep(1.,.25,d);vec2 e=(vB.xy-abs(vP));g*=mix(.12,1.,smoothstep(.05,.24,d*vH.y));/* the bowl's own shadow */g*=smoothstep(0.,.02,min(e.x,e.y))*(.97+.03*sin(uTime*7.3+vB.z*9.));o=vec4(vec3(1.,.60,.27)*g*uW.z,0.);}`
 
 type Raw = (vs: string, fs: string, u: Record<string, THREE.IUniform>, o?: THREE.ShaderMaterialParameters) => THREE.RawShaderMaterial
-/** A small bowl, 18 cm across. */
-const clay = () => new THREE.LatheGeometry([[0.034, 0], [0.05, 0.012], [0.082, 0.05], [0.09, 0.075], [0.08, 0.078], [0.05, 0.045], [0.004, 0.036]].map(([a, b]) => new THREE.Vector2(a, b)), 14)
+/** A small bowl, 18 cm across, with oil in it and a wick: foot, wall, rim, the wall within, the oil, and by itself the wick. */
+const clay = () => {
+  const sides = 20, turned = (l: [number, number][], n: number) => new THREE.LatheGeometry(l.map(([a, b]) => new THREE.Vector2(a, b)), n), parts = [turned([[0.034, 0], [0.05, 0.012], [0.069, 0.03], [0.082, 0.05], [0.088, 0.064], [0.09, 0.075], [0.086, 0.079], [0.08, 0.078], [0.066, 0.066], [0.0525, 0.056]], sides), turned([[0.0524, 0.056], [0.0001, 0.056]], sides), turned([[0.0052, 0.0576], [0.0044, 0.1], [0.0008, 0.114]], 6)]
+  const at: number[] = [], to: number[] = [], ix: number[] = []; for (const g of parts) { const n = at.length / 3; at.push(...g.getAttribute('position').array); to.push(...g.getAttribute('normal').array); for (const i of g.index!.array) ix.push(i + n); g.dispose() }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(to, 3)); g.setIndex(ix); return g
+}
 export class Alight {
   /** Seen only where its room is. It hangs in a group of its own, for the water's mirror and the stored reflections hide and show that one as they please. */
   readonly group = new THREE.Group()
@@ -99,11 +123,14 @@ export class Alight {
   dispose() { for (const m of [this.bowls, this.poles, this.flames, this.pools]) { m.geometry.dispose(); (m.material as THREE.Material).dispose() } }
 }
 
-/** The bodies of the small bowls on the sills of a room (NIGHT_BOWLS): of burnt clay, no two alike. Their flames burn with all others of the museum and their light lies in the stone, so they stand there by day too. */
-export function sillBowls(bowls: readonly (readonly [number, number, number, ...unknown[]])[], u: Record<string, THREE.IUniform>, raw: Raw): THREE.Mesh {
-  const from = clay(), g = new THREE.InstancedBufferGeometry(), at: number[] = [], form: number[] = []; g.setIndex(from.index); for (const k of ['position', 'normal']) g.setAttribute(k, from.getAttribute(k))
-  for (const [x, y, z] of bowls) { const k = x * 7.3 + z * 3.1; at.push(x, y, z, chance(k, 1) * 6.2832 - 3.1416); form.push(0.92 + 0.16 * chance(k, 2), 0.9 + 0.2 * chance(k, 3), 0.12 + 0.3 * chance(k, 4), 0.01) }
-  g.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(at), 4)); g.setAttribute('aForm', new THREE.InstancedBufferAttribute(new Float32Array(form), 4)); g.instanceCount = bowls.length
-  const q = new THREE.Vector3(); g.boundingSphere = new THREE.Box3().setFromPoints(bowls.map(([x, y, z]) => new THREE.Vector3(x, y, z))).getBoundingSphere(new THREE.Sphere(q, 0)); g.boundingSphere.radius += 0.15
-  const m = new THREE.Mesh(g, raw(BOWL_VS, BOWL_FS, u, { side: THREE.DoubleSide })); m.name = 'alight'; return m
+/**
+ * The bodies of a room's small oil bowls, of burnt clay, no two alike, and the shadow under each. The new ones (NIGHT_BOWLS) have no other body; the `older` ones are carved with the room's stone, all of one plain
+ * colour, and this one goes over them, a few hundredths larger. Their flames burn with all others of the museum and their light lies in the stone, so they stand there by day too. `open`: the sky stands over the room.
+ */
+export function sillBowls(bowls: readonly (readonly [number, number, number, ...unknown[]])[], older: readonly (readonly [number, number, number, ...unknown[]])[], open: boolean, u: Record<string, THREE.IUniform>, raw: Raw): THREE.Group {
+  const from = clay(), flat = new THREE.BufferGeometry(), at: number[] = [], form: number[] = [], all = [...bowls, ...older]; flat.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1], 3)); flat.setIndex([0, 1, 2, 0, 2, 3])
+  for (const [i, [x, y, z]] of all.entries()) { const k = x * 7.3 + z * 3.1, over = i >= bowls.length; at.push(x, y, z, chance(k, 1) * 6.2832 - 3.1416); form.push(over ? 1.06 + 0.08 * chance(k, 2) : 0.92 + 0.16 * chance(k, 2), over ? 1.05 + 0.08 * chance(k, 3) : 0.92 + 0.18 * chance(k, 3), 0.12 + 0.3 * chance(k, 4), open ? 0.014 : 0.012) }
+  const where = new THREE.Box3().setFromPoints(all.map(([x, y, z]) => new THREE.Vector3(x, y, z))).getBoundingSphere(new THREE.Sphere()), places = new THREE.InstancedBufferAttribute(new Float32Array(at), 4), both = new THREE.Group(); where.radius += 0.2; both.name = 'alight'
+  const mesh = (of: THREE.BufferGeometry, m: THREE.Material, order: number) => { const g = new THREE.InstancedBufferGeometry(); g.setIndex(of.index); for (const k of ['position', 'normal']) if (of.getAttribute(k)) g.setAttribute(k, of.getAttribute(k)); g.setAttribute('aAt', places); g.instanceCount = all.length; g.boundingSphere = where; const q = new THREE.Mesh(g, m); q.renderOrder = order; both.add(q); return g }
+  mesh(from, raw(BOWL_VS, BOWL_FS, u, { side: THREE.DoubleSide }), 0).setAttribute('aForm', new THREE.InstancedBufferAttribute(new Float32Array(form), 4)); mesh(flat, raw(UNDER_VS, UNDER_FS, u, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), 3); return both
 }
