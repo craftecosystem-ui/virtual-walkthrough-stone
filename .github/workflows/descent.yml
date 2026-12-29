@@ -52,7 +52,7 @@ jobs:
       - if: needs.carve.result == 'success'
         run: npx tsx scripts/look/lay-room.mjs trial stepwell && echo ANY_TABLE=1 >> "$GITHUB_ENV" # the table of what is seen is of the old stone
       - env: { GH_TOKEN: '${{ github.token }}' }
-        run: if [ -s .github/descent-run ]; then gh run download "$(cat .github/descent-run)" -n world-7 -D ../baked && cp -R ../baked/. public/world/; fi
+        run: if [ -s .github/descent-run ]; then gh run download "$(cat .github/descent-run)" -n world-7 -D ../baked && cp -R ../baked/. public/world/ && echo ANY_TABLE=1 >> "$GITHUB_ENV"; fi # the tables are of the old stone
       - run: npx tsx scripts/look/descent.mjs out ${{ matrix.tier }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
