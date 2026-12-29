@@ -145,7 +145,14 @@ c.rgb=toLin(c.rgb);}
 struct Rock{vec3 c;float h;vec3 nd;float r;float ao;};
 /** One scanned stone laid on from three sides at its true size. */
 vec3 gX,gY; // how far one pixel reaches, taken once, outside every branch
-Rock rock(vec3 w,vec3 N,int L,float sc,bool m){vec3 p=w*sc,dx=gX*sc,dy=gY*sc,b=pow(abs(N),vec3(LITE==1?14.:8.));b/=b.x+b.y+b.z;b=max(b-(LITE==1?.14:.06),0.);b/=b.x+b.y+b.z;Rock R=Rock(vec3(0.),0.,vec3(0.),0.,0.);vec4 c,n;
+Rock rock(vec3 w,vec3 N,int L,float sc,bool m){vec3 p=w*sc,dx=gX*sc,dy=gY*sc,b=abs(N);
+#if MAPPED
+// carved stone: first whether from the side or from above, and that not at 45 degrees, where every moulding has a face and the choice would tip from one triangle to the next, but where a face lies nearer to level than to upright; then from which side
+float up=pow(b.y*.62,LITE==1?14.:8.),al=max(length(b.xz),1e-4);up/=up+pow(al,LITE==1?14.:8.);b.xz=pow(b.xz/al,vec2(LITE==1?14.:8.));b.xz*=(1.-up)/max(b.x+b.z,1e-6);b.y=up;
+#else
+b=pow(b,vec3(LITE==1?14.:8.));b/=b.x+b.y+b.z;
+#endif
+b=max(b-(LITE==1?.14:.06),0.);b/=b.x+b.y+b.z;Rock R=Rock(vec3(0.),0.,vec3(0.),0.,0.);vec4 c,n;
 if(b.x>0.){tap(vec2(p.z,-p.y),L,m,vec2(dx.z,-dx.y),vec2(dy.z,-dy.y),c,n);R.c+=c.rgb*b.x;R.h+=c.a*b.x;R.nd+=vec3(0.,n.g*2.-1.,n.r*2.-1.)*b.x;R.r+=n.b*b.x;R.ao+=n.a*b.x;}
 if(b.y>0.){tap(p.xz,L==0?1:L,m,dx.xz,dy.xz,c,n);R.c+=c.rgb*b.y;R.h+=c.a*b.y;R.nd+=vec3(n.r*2.-1.,0.,1.-n.g*2.)*b.y;R.r+=n.b*b.y;R.ao+=n.a*b.y;}
 if(b.z>0.){tap(vec2(p.x,-p.y),L,m,vec2(dx.x,-dx.y),vec2(dy.x,-dy.y),c,n);R.c+=c.rgb*b.z;R.h+=c.a*b.z;R.nd+=vec3(n.r*2.-1.,n.g*2.-1.,0.)*b.z;R.r+=n.b*b.z;R.ao+=n.a*b.z;}return R;}
