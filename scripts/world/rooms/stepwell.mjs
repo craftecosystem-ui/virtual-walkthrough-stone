@@ -116,7 +116,7 @@ export function bareOf(f, t) {
 }
 /** Where, going down the main flight, one comes below the terrace over tier t: from there to its edge it stands beside the steps as a wall. */
 const headOf = (t) => S.z0 - ((t * W.tierH) / S.drop) * (S.z0 - S.z1)
-function tiers(c) {
+export function tiers(c, behind = 0 /* where the knocked wall laps over the calm one it lies so far back, and the upright edge between them stands so far in it; the finished file has it (carried.mjs) */) {
   for (let t = 0; t < W.tiers; t++) {
     const y1 = -t * W.tierH, y0 = y1 - W.tierH, way = new Way(edges[t]), q = edges[t + 1], wet = t === W.tiers - 1
     if (!wet) floor(c, [...edges[t], ...[...q].reverse()], [], y0, limestone, 1, true)
@@ -131,8 +131,8 @@ function tiers(c) {
     const upTo = (y) => [...wall.filter((p) => p[1] < y - 1e-4), [0, y, 1, 0]], fromOn = (y) => [[0, y, 1, 0], ...wall.filter((p) => p[1] > y + 1e-4)]; for (const n of sits) { if (n.from < A0) a = A0 = n.from; if (n.to > B0) { B0 = n.to; b = all.long - B0 } } /* who sits close beside the main flight has the knocked wall up to the hollow */ let at = A0
     for (const n of sits) { if (n.from > at) run(c, all, wall, { ...how, from: at, to: n.from, step: 0.4, ends: [at === A0, false] }); for (const l of [upTo(n.foot), fromOn(n.top)]) run(c, all, l, { ...how, from: n.from, to: n.to, step: 0.4, ends: false }); at = n.to; nook(c, n.f, n.q, n.foot, n.w, n.name, wet ? basalt : limestone, n.seed) }
     if (B0 > at) run(c, all, wall, { ...how, from: at, to: B0, step: 0.4, ends: [at === A0, true] })
-    if (own) for (const [g, e, d] of [[all.legs[1], a - cheek, 1], [all.legs.at(-2), all.legs.at(-2).l - (b - cheek), -1]]) if (bare(g)) { const v = (o, y) => [g.a[0] + g.T[0] * e + g.F[0] * o, y, g.a[1] + g.T[1] * e + g.F[1] * o], p = v(-0.14, y1 - 0.88), q = v(0.02, y1 - 0.88), r = v(0.02, y1 - 0.44), z = v(-0.14, y1 - 0.44), m = [-g.T[0] * d, -g.T[1] * d], up = (q[0] - p[0]) * m[1] - (q[2] - p[2]) * m[0]; c.quad(...(up > 0 ? [p, q, r, z] : [q, p, z, r]), limestone) }
-    for (const [k, [from, to]] of [[0, a + (bare(all.legs[1]) ? 0.045 : 0)], [all.long - b - (bare(all.legs.at(-2)) ? 0.045 : 0), all.long]].entries()) run(c, all, hard, { ...how, from, to, step: wet ? 0.3 : own ? 0.032 : 0.07, rough: 0.024, flakes: true, thin: own ? 0.0025 : 0.004, seed: t * 2 + k + 20, band: own ? { ...how.band, name: k === (t ? 0 : 1) ? 'stair-a' : 'stair-b', at: 0.7 * k + 0.45 * t, raise: 1 } : { ...how.band, at: 0.7 * k + 0.4 * t, raise: 1 } })
+    if (own) for (const [g, e, d] of [[all.legs[1], a - cheek, 1], [all.legs.at(-2), all.legs.at(-2).l - (b - cheek), -1]]) if (bare(g)) { const E = e + d * behind, v = (o, y) => [g.a[0] + g.T[0] * E + g.F[0] * o, y, g.a[1] + g.T[1] * E + g.F[1] * o], p = v(-0.14, y1 - 0.88), q = v(0.02, y1 - 0.88), r = v(0.02, y1 - 0.44), z = v(-0.14, y1 - 0.44), m = [-g.T[0] * d, -g.T[1] * d], up = (q[0] - p[0]) * m[1] - (q[2] - p[2]) * m[0]; c.quad(...(up > 0 ? [p, q, r, z] : [q, p, z, r]), limestone) }
+    for (const [k, [from, to]] of [[0, a + (bare(all.legs[1]) ? 0.045 : 0)], [all.long - b - (bare(all.legs.at(-2)) ? 0.045 : 0), all.long]].entries()) run(c, all, hard, { ...how, from, to, lie: behind ? (s) => (k ? s < all.long - b - 1e-4 : s > a + 1e-4) ? behind : 0 : null, step: wet ? 0.3 : own ? 0.032 : 0.07, rough: 0.024, flakes: true, thin: own ? 0.0025 : 0.004, seed: t * 2 + k + 20, band: own ? { ...how.band, name: k === (t ? 0 : 1) ? 'stair-a' : 'stair-b', at: 0.7 * k + 0.45 * t, raise: 1 } : { ...how.band, at: 0.7 * k + 0.4 * t, raise: 1 } })
   }
 }
 /* ------------------------------------------------------------------ every stair */

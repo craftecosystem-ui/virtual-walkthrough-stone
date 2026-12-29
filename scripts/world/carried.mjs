@@ -2,9 +2,9 @@
  * On 29 December 2026, when the stone was lit and its tables were being made, the ends of the friezes on the Descent's crossing stairs were found to stand in one plane with the risers beside them, a finger's breadth each.
  * They now reach 3 mm past them, as the plain courses do (rooms/stepwell.mjs, PAST). In the finished file the same corners were moved; their number and order stayed, so the light stays, and the tables
  * (sight.bin, rained-*.bin, rays.json) were carried over: they say `stone` the new name, and `made` the old one and this script. carried.json names the one pair that may be, and holds the old places of the corners that moved.
- * On the same evening three more things were mended in the finished files, the light left as it is: the narrow pieces of wall behind the slabs' ends on those stairs and the strip under the Quarry's wedge holes lie a few millimetres behind the faces they
+ * On the same evening three more things were mended in the finished files, the light left as it is: the narrow pieces of wall behind the slabs' ends on those stairs the strip under the Quarry's wedge holes and the ends of the knocked walls beside the main stair, where they lap over the calm ones, lie a few millimetres behind the faces they
  * lapped over in one plane; and the sill beside the main stair, which stopped in the middle of a plain wall, goes on to the border of the creeper (sill). The proof goes from the stone the tables were made for to the one that is shown.
- *   npx tsx scripts/world/carried.mjs --mend <world folder>   mends the finished files, writes carried.json and the new name into the tables
+ *   npx tsx scripts/world/carried.mjs --mend <world folder> <manifest of the first stone>   mends the finished files anew from the first ones (the manifest of a3e1bb16 has their lists), writes carried.json and the new name into the tables
  *   ... --looks <world folder> [how many]      sends the looks through both files; tests/unit/stone-carried.test.ts does so with fewer
  */
 import fs from 'node:fs'
@@ -18,7 +18,7 @@ import * as P from '../../src/stone/world/plan.ts'
 import { stoneName } from '../../src/stone/engine/sight.ts'
 import { glbOf, pad, X } from './corners.mjs'
 import { opened } from './patches.mjs'
-import { PAST, sides } from './rooms/stepwell.mjs'
+import { PAST, sides, tiers } from './rooms/stepwell.mjs'
 import { carve } from './rooms/quarry.mjs'
 import { Chunk } from './kit/chunk.mjs'
 
@@ -30,7 +30,9 @@ const sha = (b) => createHash('sha1').update(b).digest('hex').slice(0, 8)
 export function edges(room = 'stepwell') {
   const quarry = (lap) => { const l = [], Z = Object.fromEntries([...P.ZONES.map((q) => q.id), 'pillars', 'terrain'].map((q) => [q, new Chunk(q)])), c = Z.quarry, was = c.patch; c.patch = function (f, nu, nv, ...o) { const q = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) q.push(f(i / nu, j / nv, i, j)); l.push(q); return was.call(this, f, nu, nv, ...o) }; carve(Z, lap); return l }
   const laid = (past, behind) => { const l = []; const c = { floor: 0, patch: (f, nu, nv) => { const q = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) q.push(f(i / nu, j / nv, i, j)); l.push(q) }, quad: (...q) => l.push(q.slice(0, 4)) }; sides(c, past, behind); return l }
-  const a = room === 'quarry' ? quarry(0) : laid(WAS, 0), b = room === 'quarry' ? quarry(LAP) : laid(PAST, BEHIND), ends = new Map(), all = new Map(), name = (p) => p.map((v) => v.toFixed(5)).join(); if (a.length !== b.length || a.some((q, k) => q.length !== b[k].length)) throw new Error('the carving laid another number of corners')
+  // the walls of the five terraces, in which two lines meet
+  const walls = (behind) => { const l = [], c = new Chunk('stepwell'), all = (f, nu, nv) => { const q = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) q.push(f(i / nu, j / nv, i, j)); l.push(q) }; c.patch = all; c.quad = (...q) => l.push(q.slice(0, 4)); tiers(c, behind); return l }
+  const a = room === 'quarry' ? quarry(0) : [...laid(WAS, 0), ...walls(0)], b = room === 'quarry' ? quarry(LAP) : [...laid(PAST, BEHIND), ...walls(BEHIND)], ends = new Map(), all = new Map(), name = (p) => p.map((v) => v.toFixed(5)).join(); if (a.length !== b.length || a.some((q, k) => q.length !== b[k].length)) throw new Error('the carving laid another number of corners')
   a.forEach((q, k) => { const go = q.map((p, e) => Math.hypot(...p.map((v, d) => v - b[k][e][d])) > 1e-6); if (!go.some(Boolean)) return; q.forEach((p, e) => { all.set(name(p), p); if (go[e]) ends.set(name(p), [...p, ...b[k][e]]) }) }); return { ends: [...ends.values()], all: [...all.values()] }
 }
 /** The file with some corners set to other places on its own steps. */
@@ -107,7 +109,7 @@ export function compared(old, now, chunk, moved, verts = 0) {
 }
 /**
  * The same looks through the stone before and after. Only the room's own file is asked: no other file changed, so where it meets the same, the whole museum does. `same`: the same face, or one within 0.1 mm;
- * `frieze`: on a frieze's end, not more than 5 mm further on or nearer; `past`: a look that just passes the end now or did before, and meets the stone behind it: what it meets now lies within 5 mm of the old stone, and what it met then within 5 mm of the new, or it went by into the sky; `sill`: on the new end of a sill, before the wall behind it; `other`: anything else, which must not be.
+ * `frieze`: on a frieze's end, not more than 5 mm further on or nearer; `past`: a look that just passes the end now or did before, and meets the stone behind it: what it meets now lies within 5 mm of the old stone, and what it met then within 5 mm of the new, or it went by into the sky; `sill`: on the new end of a sill, before the wall behind it, also past an edge that lies back now, if the wall behind both is the same; `other`: anything else, which must not be.
  */
 export function looks(old, now, chunk, moved, many = 200000, full = 10, room = 'stepwell', verts = Infinity) {
   const a = opened(old, chunk), b = opened(now, chunk), own = new Set(moved.map((m) => m[0])), tree = ({ pos, lists: [I] }) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(I.slice(), 1)); return new MeshBVH(g, { indirect: true }) }, A = tree(a), B = tree(b)
@@ -117,6 +119,11 @@ export function looks(old, now, chunk, moved, many = 200000, full = 10, room = '
     const off = p && q ? Math.abs(p.distance - q.distance) : Infinity, own2 = (p && touched(p, a.lists[0])) || (q && touched(q, b.lists[0])); if (off < 1e-4) { c.same++; return }
     // the sill's new end: it stands before stone that was met there before, never the other way round, and nowhere farther from the old stone than it is deep
     if (p && q && added(q) && q.distance < p.distance) { const m = A.closestPointToPoint(q.point, {}).distance; c.stands = Math.max(c.stands, m); if (m <= 0.08) { c.sill++; return } }
+    // both at once: the look just passes an edge that lies back now, and lands on the sill's new end behind it. Nothing opens: behind the edge, and behind that end, both have the same closed wall
+    if (p && q && added(q) && touched(p, a.lists[0]) && p.distance < q.distance) {
+      const wall = (T, l, from) => T.raycast(ray, THREE.FrontSide).filter((h) => h.distance > from + 1e-6 && !(l === b.lists[0] && added(h))).sort((x, y) => x.distance - y.distance)[0], w = wall(A, a.lists[0], p.distance), v = wall(B, b.lists[0], q.distance), m = B.closestPointToPoint(p.point, {}).distance, d = A.closestPointToPoint(q.point, {}).distance
+      if (m <= 0.005 && d <= 0.08 && w && v && w.distance > q.distance && Math.abs(w.distance - v.distance) < 1e-4) { c.sill++; c.stands = Math.max(c.stands, d); c.reach = Math.max(c.reach, m); return }
+    }
     if (own2 && off <= 0.005) { c.frieze++; c.deepest = Math.max(c.deepest, off); return }
     if (own2 && p && q) { const m = Math.max(A.closestPointToPoint(q.point, {}).distance, B.closestPointToPoint(p.point, {}).distance); if (m <= 0.005) { c.past++; c.reach = Math.max(c.reach, m); return } }
     // past the outer edge into the open sky, and now onto the lip of the same edge. The other way round it would be an opening, and is a fault
@@ -144,12 +151,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   await MeshoptDecoder.ready; await MeshoptEncoder.ready; const [how, dir] = process.argv.slice(2)
   const f = path.join(dir, 'manifest.json'), man = JSON.parse(fs.readFileSync(f, 'utf8')), k = JSON.parse(fs.readFileSync(KEPT, 'utf8'))
   if (how === '--mend') {
-    const name0 = stoneName(man), rooms = {}; if (name0 !== k.now.name || k.rooms) throw new Error('this is not the stone that is to be mended'); const swap = (a, b) => { fs.unlinkSync(path.join(dir, a)); return [a, b] }, names = []
+    const name0 = stoneName(man), rooms = {}, first = JSON.parse(fs.readFileSync(process.argv[4], 'utf8')).chunks; if (name0 !== k.now.name) throw new Error('this is not the stone that is to be mended'); const swap = (a, b) => { fs.unlinkSync(path.join(dir, a)); return [a, b] }, names = []
     for (const room of ['stepwell', 'quarry']) {
-      const c = man.chunks[room], now = fs.readFileSync(path.join(dir, c.file)), old = room === 'stepwell' ? undone(now, unpacked(k.corners)) : now, was = `${room}-stone.${sha(old)}.glb`, r = cured(old, c, room), verts = c.verts; let file = r.file, added = null
-      if (room === 'stepwell') { if (was !== k.was.file) throw new Error('taken back, it is not the old file'); const q = sill(file, c); file = q.file; added = { corners: q.born.length, faces: q.laid }
+      const c = man.chunks[room], now = fs.readFileSync(path.join(dir, c.file)), h = k.rooms[room], old = before(now, h.verts, unpacked(h.corners)), was = `${room}-stone.${sha(old)}.glb`; const had = c.verts; { const { verts, indices, cells, patches } = first[room]; if (verts !== h.verts) throw new Error('that manifest is of another stone'); Object.assign(c, { verts, indices, cells, patches }) } const r = cured(old, c, room), verts = c.verts; let file = r.file, added = null
+      if (room === 'stepwell') { const q = sill(file, c); file = q.file; added = { corners: q.born.length, faces: q.laid }
         // the light of the corners, for the photograph, in its own file: the new corners have that of those they mirror
-        const L = 12, all = new Uint8Array(q.verts * L); MeshoptDecoder.decodeVertexBuffer(all.subarray(0, verts * L), verts, L, fs.readFileSync(path.join(dir, c.corners))); q.born.forEach((v, i) => all.copyWithin((verts + i) * L, v * L, v * L + L)); const body = Buffer.from(MeshoptEncoder.encodeVertexBuffer(all, q.verts, L)), to = `${room}-stone-corners.${sha(body)}.bin`; names.push([...swap(c.corners, to), body.length]); fs.writeFileSync(path.join(dir, to), body); Object.assign(c, { verts: q.verts, indices: q.indices, cells: q.cells, patches: q.patches }) }
+        const L = 12, all = new Uint8Array(q.verts * L); const lit = new Uint8Array(had * L); MeshoptDecoder.decodeVertexBuffer(lit, had, L, fs.readFileSync(path.join(dir, c.corners))); all.set(lit.subarray(0, verts * L)); q.born.forEach((v, i) => all.copyWithin((verts + i) * L, v * L, v * L + L)); const body = Buffer.from(MeshoptEncoder.encodeVertexBuffer(all, q.verts, L)), to = `${room}-stone-corners.${sha(body)}.bin`; names.push([...swap(c.corners, to), body.length]); fs.writeFileSync(path.join(dir, to), body); Object.assign(c, { verts: q.verts, indices: q.indices, cells: q.cells, patches: q.patches }) }
       if (sha(before(file, verts, r.moved)) !== sha(old)) throw new Error(`${room}: taken back, it is not the old file`); const to = `${room}-stone.${sha(file)}.glb`; names.push([...swap(c.file, to), file.length]); fs.writeFileSync(path.join(dir, to), file)
       rooms[room] = { was, now: to, verts, moved: r.moved.length, most: +r.most.toFixed(4), corners: packed(r.moved), ...(added ? { added } : {}) }; console.log(room, was, '->', to, r.moved.length, 'corners moved,', (r.most * 1000).toFixed(2), 'mm at the most', added ? JSON.stringify(added) : '')
     }

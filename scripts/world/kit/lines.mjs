@@ -47,7 +47,8 @@ function section(line, back) {
  * Draws a worn line along a way from `from` to `to`, ending in the corners where it reaches them and cut square elsewhere. `step`: metres between its points; `rough`: how far
  * its edges are knocked about, and with `flakes` whole pieces are gone from an edge, all its rows together, so that it nowhere folds over itself; `band`: { name, y0, y1, d?, scale? } a scan's carving laid between two heights, raised in the stone when `step` is fine enough to follow it.
  */
-export function run(c, way, line, { from = 0, to = way.long, step = 1.2, mat = sandstone, rough = 0, band = null, seed = 1, thin = 0, ends = true, flakes = false, back = null, reach = 0 } = {}) {
+export function run(c, way, line, { from = 0, to = way.long, step = 1.2, mat = sandstone, rough = 0, band = null, seed = 1, thin = 0, ends = true, flakes = false, back = null, reach = 0, lie = null } = {}) {
+  // `lie`: how far it lies back at a place along the way, where it laps under another line
   // `reach`: an end that is cut stands so far beyond its place, its carving stretched by as much: against a face it would else lie in one plane with
   // the edges of the line: rows that lie within a finger's breadth of one another
   const edges = []; if (flakes) line.forEach(([d, y, nd, ny], j) => { const o = line[j - 1], e = o && Math.hypot(d - o[0], y - o[1]) < 0.03 ? edges[j - 1] : { id: j, n: 0, out: 0, up: 0, face: 0 }; e.n++; e.out = Math.max(e.out, d); e.up += ny; e.face = Math.max(e.face, nd); edges.push(e) })
@@ -56,7 +57,7 @@ export function run(c, way, line, { from = 0, to = way.long, step = 1.2, mat = s
     const a = Math.max(0, from - g.s), b = Math.min(g.l, to - g.s); if (b - a < 0.002) continue
     const k0 = a < 1e-6 ? g.k0 : 0, k1 = b > g.l - 1e-6 ? g.k1 : 0, n = Math.max(1, Math.round((b - a) / step)), Bs = band ? [band].flat().map(where) : null, on = (y) => Bs?.find((b) => y > b.y0 && y < b.y1), many = line.length
     const knock = rough ? (t, j) => { const q = (g.s + t) * 1.7 + seed * 13, e = Math.sin(q) * 0.5 + Math.sin(q * 2.63 + 1) * 0.3 + Math.sin(q * 5.1 + j) * 0.2, chip = hash(Math.floor((g.s + t) / 0.21) + seed * 31 + Math.floor(j / 4) * 7) > 0.9 && !flakes ? 1.4 : 0; return -rough * (0.35 + 0.35 * e + chip) } : () => 0
-    const put = (i, j) => { const [d, y, nd] = line[j], u = i / n, t = (a - d * k0) * (1 - u) + (b + d * k1) * u - (i === 0 && a > 1e-6 ? reach : 0) + (i === n && b < g.l - 1e-6 ? reach : 0), edge = j === 0 || j === many - 1 || i === 0 || i === n; let e = edge ? 0 : knock(a + (b - a) * u, j) * Math.max(0, nd); const B = !edge && on(y); if (B && B.raise) e += B.lift(g.s + t, y); const gone = flakes && !edge && !B ? flake(g.s + a + (b - a) * u, j) : 0; return way.at(g, t, d + e - gone, gone ? y - gone * 0.3 * Math.sign(edges[j].up) : y) }
+    const put = (i, j) => { const [d, y, nd] = line[j], u = i / n, t = (a - d * k0) * (1 - u) + (b + d * k1) * u - (i === 0 && a > 1e-6 ? reach : 0) + (i === n && b < g.l - 1e-6 ? reach : 0), edge = j === 0 || j === many - 1 || i === 0 || i === n; let e = edge ? 0 : knock(a + (b - a) * u, j) * Math.max(0, nd); const B = !edge && on(y); if (B && B.raise) e += B.lift(g.s + t, y); const gone = flakes && !edge && !B ? flake(g.s + a + (b - a) * u, j) : 0; return way.at(g, t, d + e - gone - (lie ? lie(g.s + t) : 0), gone ? y - gone * 0.3 * Math.sign(edges[j].up) : y) }
     const N = (j) => { const [, , x, y] = line[j]; return norm([g.F[0] * x, y, g.F[1] * x]) }
     // each band is a patch of its own, so that no triangle lies on two of them
     const of = (j) => on((line[j][1] + line[j + 1][1]) / 2) ?? null; for (let j0 = 0; j0 < many - 1; ) {
