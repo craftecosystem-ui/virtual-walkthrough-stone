@@ -267,10 +267,10 @@ else if(!sheets&&IS(0)){ow=smoothstep(LITE==1?.50:.42,LITE==1?.60:.66,m1*.7+m2*.
 else if(IS(1)||IS(7)||IS(6)||IS(12)||IS(2)&&vW.z>${f(HALL.z0)}){ow=smoothstep(LITE==1?.57:.50,LITE==1?.67:.72,m1*.65+m2*.45+(1.-pAO)*.25);on=ow>0.;oL=IS(6)?6:1;oS=.37;}
 if(!sheets&&IS(1)&&vW.y>40.){K.x*=3.4;relief*=mix(.34,.18,smoothstep(.5,.9,N.y));oS=1.2;} // on the Rim one leans on it: a fine sandstone, and its tops rubbed smooth by hands and sand
 bool path=AT(512)&&${PATH};bool flags=IS(4)&&(sheets||vW.y>30.);if(flags){K.x=.71;K.w=1.;} // slabs that are carved or laid one by one: the scan of a pavement has joints of its own, so they are cut from a stone without any, in the pavement's colour
-R=rockLod(vW,N,land?7:flags?2:LAY[M],land?.5:K.x,land||K.w>.5,land||K.w>.5?dist:0.);if(flags)R.c*=vec3(.616,1.,1.178);Rock over=R;if(on)over=rockLod(bedW,N,oL,oS,true,oD);
+bool hid=land&&ow>1.08;/* a face so steep shows nothing of what lies on level ground (st, below, is one whatever the two scans say): it is not looked up */R=Rock(vec3(0.),0.,vec3(0.),0.,0.);if(!hid)R=rockLod(vW,N,land?7:flags?2:LAY[M],land?.5:K.x,land||K.w>.5,land||K.w>.5?dist:0.);if(flags)R.c*=vec3(.616,1.,1.178);Rock over=R;if(on)over=rockLod(bedW,N,oL,oS,true,oD);
 if(on&&afar>0.)over=lerp(over,rockLod(bedW+vec3(37.,11.3,19.),N,oL,oS*.437,true,oD),.55*afar); // the scan's own beds come again every few metres: far off, where one sees many at once, a second size of them lies in between
 if(land){ // country rock: scree and desert floor where it lies flat, banded cliff where it stands
-float st=on?smoothstep(-.12,.18,ow+(over.h-R.h)*.9):0.,grain=mix(pow(dot(R.c,vec3(.3,.55,.15))/.222,.85),pow(dot(over.c,vec3(.3,.55,.15))/.118,.8),st);R=lerp(R,over,st);
+float st=hid?1.:on?smoothstep(-.12,.18,ow+(over.h-R.h)*.9):0.,grain=mix(pow(dot(R.c,vec3(.3,.55,.15))/.222,.85),pow(dot(over.c,vec3(.3,.55,.15))/.118,.8),st);R=lerp(R,over,st);
 grain=mix(clamp(grain,.35,1.9),1.,.5*afar*st);A=crusted(vec3(.300,.136,.080)*grain*(.80+.42*m2),grain,st,smoothstep(.12,.88,vRind+(R.h-.5)*.45),pAO,wall);
 float sh=broad(vW.xz*.11)*broad(vW.zx*.37+.4);float veg=smoothstep(.36,.44,sh)*(1.-st)*smoothstep(140.,320.,length(vW.xz));A=mix(A,vec3(.045,.055,.026),veg*.75);
 }else{A=R.c*K.y;

@@ -72,7 +72,7 @@ type U = Record<string, THREE.IUniform>
 const STANDS = 'stands '
 /** Of the rooms that could be left out: the country round the mountain never is. Through a hole in a joint, finer than any table finds, one would see the bright sky where the dark country stands. */
 const always = (rooms: Set<string>) => { rooms.delete('land'); return rooms }
-interface Chunk { zone: P.ZoneId | 'terrain' | 'land' | 'pillars' | `${string}+`; mesh: THREE.Object3D; depth: (THREE.Group & { material: THREE.RawShaderMaterial }) | null; source: THREE.BufferGeometry; /** its corners and faces are off the graphics chip */ asleep?: boolean }
+interface Chunk { zone: P.ZoneId | 'terrain' | 'land' | 'pillars' | `${string}+`; mesh: THREE.Object3D; depth: (THREE.Group & { material: THREE.RawShaderMaterial }) | null; source: THREE.BufferGeometry; /** its corners and faces are off the graphics chip */ asleep?: boolean; /** the same drawn for its depth alone */ first?: THREE.Group }
 /** Stones that stand many times are kept apart from their room's shell (the hall's pillars, and `<room>+`), but are seen with it. */
 /** Rooms that stand in their own light before the doors open; the others follow, nearest first. */
 /** What is seen on the way in, and so stands before the doors open. */
@@ -572,7 +572,13 @@ export class Engine {
         if (this.coarse) for (let q = 0; q < far.length; q++) if (far[q] * tall < 0.5 * d * (m.geometry === all[q + 1] ? 1.1 : 1)) k = q + 1
         if (m.geometry !== all[k]) { m.geometry = all[k]; if (f) f.geometry = all[k] } } }
   }
-  private addChunk(zone: Chunk['zone'], g: THREE.BufferGeometry) { const job = this.making(zone, g); let r = job.next(); while (!r.done) r = job.next(); this.scene.add(r.value.mesh); this.chunks.push(r.value) }
+  private addChunk(zone: Chunk['zone'], g: THREE.BufferGeometry) { const job = this.making(zone, g); let r = job.next(); while (!r.done) r = job.next(); this.scene.add(r.value.mesh); this.chunks.push(r.value); if (zone === 'terrain' || zone === 'land') this.beforehand(r.value) }
+  /** The open country is drawn for its depth alone too, as the walls of rooms are, before it is lit: from the Rim one ridge stands before another, and each point of the rock is dear. Only where one looks over it; nothing in the picture changes by it. */
+  private beforehand(c: Chunk) {
+    const s = (c.mesh.children[0] as THREE.Mesh).material as THREE.RawShaderMaterial, far = raw(S.FIRST_VS, S.FIRST_FS, { uLo: s.uniforms.uLo, uExt: s.uniforms.uExt }, { colorWrite: false, side: s.side, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }), first = (c.first = new THREE.Group()); first.visible = false
+    for (const m of c.mesh.children as THREE.Mesh[]) { if (m.name === 'behind') continue; const x = new THREE.Mesh(m.geometry, far); x.matrixAutoUpdate = false; x.matrix.copy(m.matrixWorld); x.renderOrder = -5; x.frustumCulled = m.frustumCulled; m.userData.first = x; if (m.userData.patches) stroked(x, m.userData.patches, m as Strokes); first.add(x) }
+    this.scene.add(first)
+  }
   /** A room's stone, cut into blocks, not yet in the scene. It pauses after each of them. */
   private *making(zone: Chunk['zone'], g: THREE.BufferGeometry): Generator<undefined, Chunk> {
     const m = this.man.chunks[zone]
@@ -1491,6 +1497,8 @@ export class Engine {
   private sight?: Sight
   /** Whether the walls are drawn first, for their depth alone, so that no point is lit for nothing; and whether for the water's picture as well, where drawing the nearest first does better. */
   first = true
+  /** The same for the open country, as seen from the Rim and from the air; off for measuring. */
+  openFirst = true
   twice = false
   /** Its light is still on the way, and its corners have none. */
   private unlit(c: Chunk) { return !!this.man.chunks[c.zone].corners && !this.lits.get(roomOf(c.zone))?.ready && !c.source.getAttribute('_light') }
@@ -1507,7 +1515,7 @@ export class Engine {
   private veil(zone: P.ZoneId) {
     const p = this.camera.position; this.readied.only([]); if (!this.hiding() || !this.sight) return
     const off = always(this.sight.behind(p.x, p.y, p.z, this.reserve)), aside = this.heading ? always(this.sight.hidden(p.x, p.y, p.z, this.reserve, wider(looksInto(this.camera.projectionMatrix.elements, this.camera.matrixWorld.elements)), 'eye')) : off; if (!off.size && !aside.size) return
-    const far = this.sight.behind(p.x, p.y, p.z, this.reserve * 2), things = [...this.chunks.map((c) => ({ room: roomOf(c.zone) as string, parts: [c.mesh] })), ...[...this.lits.values()].map((l) => ({ room: l.id, parts: [l.group, l.first] }))]
+    const far = this.sight.behind(p.x, p.y, p.z, this.reserve * 2), things = [...this.chunks.map((c) => ({ room: roomOf(c.zone) as string, parts: c.first ? [c.mesh, c.first] : [c.mesh] })), ...[...this.lits.values()].map((l) => ({ room: l.id, parts: [l.group, l.first] }))]
     const nearest = (a: { room: string }, b: { room: string }) => Number(off.has(a.room)) - Number(off.has(b.room)) || Number(far.has(a.room)) - Number(far.has(b.room))
     // the table knows works neither as hiding anything nor as showing: a figure may stand before another room's wall where no stone of its own room shows. So works, and water below, go only with a room of which nothing shows all round
     const works = [...this.placed.values()].map((q) => ({ room: q.slot.zone as string, parts: [q.root, q.copy] }))
@@ -1517,7 +1525,7 @@ export class Engine {
   private show(zone: P.ZoneId, cam: THREE.Camera, all = false, doors = false) {
     // everything that stands is drawn, and only the edges of the picture leave anything out: no list of rooms or doorways, for each of them forgot an opening. What the table lets go to sleep is woken before it can show
     const p = cam.position, near = this.seen(zone)
-    for (const c of this.chunks) { const id = roomOf(c.zone); if (c.asleep && (all || near.includes(id as P.ZoneId))) c.asleep = false; c.mesh.visible = !c.asleep && !this.unlit(c) }
+    for (const c of this.chunks) { const id = roomOf(c.zone); if (c.asleep && (all || near.includes(id as P.ZoneId))) c.asleep = false; c.mesh.visible = !c.asleep && !this.unlit(c); if (c.first) c.first.visible = this.first && this.openFirst && c.mesh.visible && (all || zone === 'rim') }
     for (const l of this.lits.values()) { if (l.asleep && (all || near.includes(l.id as P.ZoneId))) l.wake(this.gl); l.show(!l.asleep, cam) }
     if (!this.first) for (const l of this.lits.values()) l.first.visible = false
     this.fineness(cam); this.patches(doors ? cam : null, !this.first)
@@ -1575,7 +1583,8 @@ export class Engine {
       for (const l of this.lits.values()) if (l.group.visible) { l.show(true, m, lens); l.first.visible = this.twice } // the pillars the water sees, not those the visitor sees
       // nor the stone of rooms that calm water shows nowhere in the part of the round in which it lies here. Water that rain or a wader has stirred reads its picture from much farther beside its place: there everything stays
       if (this.heading && c === this.camera && this.hiding() && this.sight && this.ripples(w) < 1) { const b = this.poolBox.setFromObject(w.mesh), into = wider(looksInto(c.projectionMatrix.elements, c.matrixWorld.elements)) & wider(liesIn(c.position.x, c.position.z, b.min.x, b.min.z, b.max.x, b.max.z))
-        leave([...this.chunks.map((k) => ({ room: roomOf(k.zone) as string, parts: [k.mesh] })), ...[...this.lits.values()].map((l) => ({ room: l.id as string, parts: [l.group, l.first] }))], always(this.sight.hidden(c.position.x, c.position.y, c.position.z, this.reserve, into, 'water')), get().zone) }
+        leave([...this.chunks.map((k) => ({ room: roomOf(k.zone) as string, parts: k.first ? [k.mesh, k.first] : [k.mesh] })), ...[...this.lits.values()].map((l) => ({ room: l.id as string, parts: [l.group, l.first] }))], always(this.sight.hidden(c.position.x, c.position.y, c.position.z, this.reserve, into, 'water')), get().zone) }
+      for (const k of this.chunks) if (k.first) k.first.visible = false
       this.gl.setRenderTarget(this.mirror); this.gl.clear(); this.gl.render(this.scene, m); this.gl.setRenderTarget(null); this.extras(true)
       this.show(get().zone, c, this.film.aerial, c === this.camera && !this.eyes); w.u.uMirrorOn.value = 1
       break
