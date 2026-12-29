@@ -351,6 +351,8 @@ flowchart TB
 | `ci.yml` | pull requests, by hand | the query-count tests against Postgres 17 |
 | `pictures.yml` | branches `pictures/…`, by hand | takes the landing page's pictures again |
 | `light.yml` | branches `look/light…` | bakes the light of the rooms on many machines at once; `after.yml` (`after/…`) then puts the bake in place and tests all that follows from it |
+| `sight.yml`, `tables.yml` | branches `sight/…`, `tables/…` | make the table of what is seen from every floor, then every table that is worked out for one stone |
+| `descent.yml` | branches `descent/…` | photographs the stairs of the Descent from the same places in the evening, by night and by day |
 | `preview.yml`, `ui-preview.yml`, `more.yml` | branches `look/…`, `ui/…`, `more/…` | photographs new things, the interface, or the tour, close look and framed views before a release |
 | `fit.yml`, `start.yml` | branches `fit/…`, `start/…` | the loading screen in every window size and language; times a first visit on Windows |
 | `readme-check.yml` | README, `docs/`, `.claude/skills` or kit changes | kit assets match `kit.json`, SVG safety rules, xmllint, image budgets, every mermaid block renders on github.com, preview PNGs |
