@@ -154,7 +154,7 @@ drawing, and `stone-least.test.ts` has nothing left that is still due. Where it 
 |---|---|---|---|
 | Hall of Pillars | 11 m high | the same, and a corbelled dome of nine courses up to 17.6 over its middle | the great thing of the hall, hidden until one stands between the pillars |
 | Star Chamber | a dome | eleven courses, ring within ring, up to the eye | |
-| Descent, crossing stairs | a pair on every face | 150 flights; the two faces beside the main flight carry one on tiers 1 to 3 and none on the lowest two, where nothing is left of them but a corner | the main flight takes their room |
+| Descent, crossing stairs | a pair on every face | 114 flights, flat against their walls and all alike (1.05 m wide, 13 risers of 23 cm, 12 treads of 25 cm): a mirrored pair on every face of tiers 1 to 3, one on every face of tiers 4 and 5. The two faces beside the main flight carry one on tiers 1 and 2 and none below, the two beside the lane of the dive none on tier 5 | a pair needs 8.3 m of wall and the lower faces have 7.5 and 5.9; where a whole flight has no room to end, there is none |
 | Descent, lowest flights | the same steep run | 49 to 54 degrees on tiers 4 and 5, 32 to 53 above | as at Chand Baori |
 | The dive | a ledge | a tongue of rock 8 m long in the middle of the ledge, parting the fall, and a lane of deep water under it | from the ledge itself one would strike the tiers |
 | Pool | a bed at -20 | the same, with a shelf at -15 all round to stand on | swimmers get out anywhere |
