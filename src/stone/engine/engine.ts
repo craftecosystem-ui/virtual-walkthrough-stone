@@ -171,6 +171,8 @@ const PORTION = 150e3
 const HIDE = 4
 /** The same up on the Rim, where the most stands in one picture and the walls below hide it the soonest. */
 const HIDE_RIM = 2
+/** Metres from the Rim to a room from which on its stone is no longer drawn for its depth first. */
+const ONCE = 30
 /** Milliseconds a picture from which the museum no longer moves but steps. */
 const CRAWL = 45
 /** Milliseconds a photograph's tree of stone stays on the card for the next one. */
@@ -1505,6 +1507,7 @@ export class Engine {
   first = true
   /** The same for the open country, as seen from the Rim and from the air; off for measuring. */
   openFirst = true
+  farOnce = true
   twice = false
   /** Its light is still on the way, and its corners have none. */
   private unlit(c: Chunk) { return !!this.man.chunks[c.zone].corners && !this.lits.get(roomOf(c.zone))?.ready && !c.source.getAttribute('_light') }
@@ -1536,6 +1539,8 @@ export class Engine {
     for (const c of this.chunks) { const id = roomOf(c.zone); if (c.asleep && (all || near.includes(id as P.ZoneId))) c.asleep = false; c.mesh.visible = !c.asleep && !this.unlit(c); if (c.first) c.first.visible = this.first && this.openFirst && c.mesh.visible && (all || zone === 'rim') }
     for (const l of this.lits.values()) { if (l.asleep && (all || near.includes(l.id as P.ZoneId))) l.wake(this.gl); l.show(!l.asleep, cam) }
     if (!this.first) for (const l of this.lits.values()) l.first.visible = false
+    // from the Rim a room far below is a few points, and what stands before it has given its own depth already: there its faces need not be sent twice. The picture stays as it is
+    else if (zone === 'rim' && this.farOnce) for (const l of this.lits.values()) { const m = this.man.chunks[l.id]; if (m && Math.hypot(...[p.x, p.y, p.z].map((v, a) => Math.max(m.lo[a] - v, v - m.hi[a], 0))) > ONCE) l.first.visible = false }
     this.fineness(cam); this.patches(doors ? cam : null, !this.first)
     for (const q of this.placed.values()) q.root.visible = !!q.far && Math.hypot(q.slot.x - p.x, q.slot.z - p.z) < SIGHT
     this.worksFor(cam)
