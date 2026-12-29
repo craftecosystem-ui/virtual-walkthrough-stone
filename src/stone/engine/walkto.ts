@@ -7,6 +7,8 @@ import { setting } from '../sutradhar/lines'
 import { pressOf, stationsShown } from '../sutradhar/shown'
 import { groundY, poolAt, POOLS } from '../world/plan'
 import { plainId } from '../world/twins'
+import { STEP } from '../world/body'
+import type { Collider } from '../world/collide'
 import type { Engine } from './engine'
 import { HEAD } from './shaders'
 
@@ -23,6 +25,16 @@ function cylinder(o: THREE.Vector3, d: THREE.Vector3, x: number, z: number, r: n
   const top = d.y < 0 && o.y > y1 ? (y1 - o.y) / d.y : Infinity; if (top < Infinity && Math.hypot(px + d.x * top, pz + d.z * top) <= r) return top
   const q = b * b - a * c; if (a < 1e-9 || q < 0) return Infinity; const t = (-b - Math.sqrt(q)) / a, y = o.y + d.y * t; return t > 0 && y >= y0 && y <= y1 ? t : Infinity
 }
+/**
+ * The step whose front was met at `p`, or null where that is no step. From the foot of a flight one sees little but fronts, and a click on one means the
+ * step above it. A step is no higher than a visitor climbs, has room above it, and a flat top a hand behind its front.
+ */
+export function stepOver(c: Collider, p: THREE.Vector3, n: THREE.Vector3): { p: THREE.Vector3; n: THREE.Vector3 } | null {
+  const l = Math.hypot(n.x, n.z); if (l < 0.5) return null; const x = -n.x / l, z = -n.z / l, y = p.y + STEP + 0.02
+  if (c.cast(new V(p.x - x * 0.06, y, p.z - z * 0.06), new V(x, 0, z), 0.18) !== Infinity) return null // the wall goes on above it
+  const top = new V(), q = c.cast(new V(p.x + x * 0.1, y, p.z + z * 0.1), new V(0, -1, 0), STEP + 0.04, top)
+  return q === Infinity || top.y < 0.72 ? null : { p: new V(p.x + x * 0.1, y - q, p.z + z * 0.1), n: top }
+}
 /** What lies under a point of the picture. Stone hides what is behind it. */
 export function aimAt(e: Engine, ndc: THREE.Vector2): Aim | null {
   const c = e.visitor.body?.c; if (!c) return null
@@ -38,8 +50,9 @@ export function aimAt(e: Engine, ndc: THREE.Vector2): Aim | null {
   for (const s of stationsShown()) { const t = cylinder(o, d, s.x, s.z, s.r, s.y, s.y + (s.kind === 'making' ? 1.7 : 1.25)); if (t < best && Math.abs(s.x - o.x) + Math.abs(s.z - o.z) < 60) { best = t; hit = { k: 'station', id: s.id } } }
   if (hit) return hit
   if (d.y < 0) for (const w of POOLS) { const t = (w.y - o.y) / d.y; if (o.y > w.y && t < wall && t < DEEP) { const p = o.clone().addScaledVector(d, t); if (poolAt(p.x, p.z, p.y) === w) return { k: 'floor', p, n: new V(0, 1, 0), wet: true } } }
-  if (wall === Infinity || !up) return null
-  const p = o.clone().addScaledVector(d, wall), w = poolAt(p.x, p.z, p.y); return { k: 'floor', p, n: face.clone(), wet: !!w && p.y < w.y }
+  if (wall === Infinity) return null
+  let p = o.clone().addScaledVector(d, wall); if (!up) { const s = face.y > -0.2 ? stepOver(c, p, face.clone()) : null; if (!s) return null; p = s.p; face.copy(s.n) }
+  const w = poolAt(p.x, p.z, p.y); return { k: 'floor', p, n: face.clone(), wet: !!w && p.y < w.y }
 }
 
 const VS = /* glsl */ `${HEAD}in vec3 position;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;uniform vec3 cameraPosition;uniform vec3 uAt;uniform vec3 uN;uniform vec4 uK;out vec2 vP;
