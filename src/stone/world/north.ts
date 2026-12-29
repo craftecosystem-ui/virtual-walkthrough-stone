@@ -259,6 +259,7 @@ export const FLANK_DIYAS: { at: Vec3; bracket?: Vec3 }[] = [...CROSSINGS.flatMap
   if (c.from === 'main') { const [, , a, b] = c.top as [Pt, Pt, Pt, Pt]; return [{ at: [(a[0] + b[0]) / 2 + c.out[0] * 0.38, c.y1, (a[1] + b[1]) / 2 + c.out[1] * 0.38] }] }
   const J = c.top.at(-1)!, mate = c.tier < WELL.tiers - 1 && CROSSINGS.find((o, k) => k > i && o.tier === c.tier && o.from === c.from && Math.hypot(o.top.at(-1)![0] - J[0], o.top.at(-1)![1] - J[1]) < 0.01); if (!mate) return []
   const b = [c.out[0] + mate.out[0], c.out[1] + mate.out[1]], l = Math.hypot(b[0], b[1]), on = (d: number, y: number): Vec3 => [J[0] + (b[0] / l) * d, y, J[1] + (b[1] / l) * d]
+  if (c.from === 'point' && Math.abs(J[0]) < 0.5 && J[1] < C2[1]) return [] // there the water comes down
   return [c.from === 'point' ? { at: on(0.42, c.y1) } : { at: on(0.12, c.y0 - 1.245), bracket: on(0.04, c.y0 - 1.25) }]
 }), ...[2, 3].flatMap((t) => [-1, 1].map((k): { at: Vec3 } => { const [x, z] = starPoints(C2, tierR(t), WELL.turns)[8]!, s = 4.6 * Math.SQRT1_2, d = 0.34 * Math.SQRT1_2; return { at: [x + k * (s - d), -(t + 1) * WELL.tierH, z - s - d] } }))]
 
