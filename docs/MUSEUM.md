@@ -146,12 +146,11 @@ In the finished files, not in what the maker lays by itself:
 - the Descent: the ends of the friezes on the side flights; the narrow walls behind the slabs' ends, 3 mm back (`BEHIND`); the knocked walls beside the main stair, 3 mm back where they lap under the calm ones; the sill of six landings, which goes on to the creeper (`sill`). The walls one touches (`touch.bin`) do not know that sill: a hand goes 7.5 cm into it, the eye stays 19 cm clear;
 - the Quarry: the strip under the wedge holes, 4 mm back (`LAP`).
 
-The Ring shows the light of 93eb66e3, not that of the bake of 29 December, which put hard dark patches on its ceiling at -22.5, 7, 35. Six more dark places are named below. Set side by side on Low in the evening, one of them (11, 2, -108) is a little lighter with the old light and five are as dark with either: there nothing points to that bake. Other hours and High were not looked at.
+The Ring shows the light of 93eb66e3, not that of the bake of 29 December, which put hard dark patches on its ceiling at -22.5, 7, 35. Six more dark places were looked at by day, in the evening and at night on High, and the light stored there was read (Hall: -7, 11, -98.5; 11, 2, -108; -22.5, 9.5, -98. Ring: 6.5, 6.5, 45. Cleft: 4, 6.5, 48.5; -1, 6.5, 47.5). They are corners behind beams and under eaves: the light falls off softly there and has no hard edge, so they stay as they are. The relief at 11, 2, -108, in the aisle behind the lit pillars, is all but black at night.
 
 The next bake must bring:
 - these cures laid by the maker itself (`sides` and `tiers` with `BEHIND`, the strip in the Quarry with `LAP`, and the six sills laid as far as the creeper), and new walls to touch with them. Then `carried.mjs`, `carried.json` and their test go; the test says so by itself once these rooms are carved anew;
-- the reason for the seven dark places, of which only the Ring’s first and the Hall’s second had to do with the bake of 29 December (Hall: -7, 11, -98.5; 11, 2, -108; -22.5, 9.5, -98. Ring: -22.5, 7, 35; 6.5, 6.5, 45. Cleft: 4, 6.5, 48.5; -1, 6.5, 47.5), before Ring, Hall and Cleft are lit again;
-- mouldings whose coarse triangles keep to the lines of the profile: where the slanted and the upright face of one meet in a zigzag, Low shows hard patches of light and dark.
+- the reason for the Ring’s dark patches, before the Ring is lit again.
 
 
 Every room of the plan is lit, and nothing need be named: `scripts/world/stones.mjs` gives the carved room where its carving fits the plan, and
