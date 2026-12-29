@@ -1730,7 +1730,7 @@ export class Engine {
   async photoMode(open: boolean) {
     this.studio = open; const n = ++this.opened; if (!open) { if (!this.shot) this.packUp(); return } if (this.tier === 'low') return
     const had = new Set<string>(), base = (m: THREE.RawShaderMaterial, fragmentShader: string) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: m.vertexShader, defines: m.defines, side: m.side, fragmentShader }), wait = () => new Promise((k) => setTimeout(k, 60)), stop = () => this.dead || n !== this.opened || this.shot
-    const rays = rayWords(), list = [...rays]; for (const [x, stone] of this.sitters()) { const m = x.material as THREE.RawShaderMaterial; if (m.fragmentShader) for (const f of this.words(m, stone)) { const k = JSON.stringify([m.vertexShader, f, m.defines, m.side]); if (!had.has(k)) { had.add(k); list.push(base(m, f)) } } }
+    const rays = rayWords(!!this.clouds), list = [...rays]; for (const [x, stone] of this.sitters()) { const m = x.material as THREE.RawShaderMaterial; if (m.fragmentShader) for (const f of this.words(m, stone)) { const k = JSON.stringify([m.vertexShader, f, m.defines, m.side]); if (!had.has(k)) { had.add(k); list.push(base(m, f)) } } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3))
     try { while (list.length) { await wait(); if (stop()) break; const m = list.shift()!; (rays.includes(m) ? this.rayRoom : this.darkroom).push(m); await this.gl.compileAsync(new THREE.Mesh(g, m), this.camera) } } catch (e) { console.warn('[stone] a photograph gets its programs ready by itself', e) } finally { list.forEach((m) => m.dispose()); if (!this.studio && !this.shot) this.packUp() }
   }
@@ -1786,7 +1786,7 @@ export class Engine {
       prepared(0.05); const key = JSON.stringify([this.parting, keys, sun.toArray(), gold.toArray(), sky.toArray(), parts.map((p) => [p.geometry.uuid, p.matrix.elements])]); if (this.forest && this.forest.key !== key) this.fell()
       if (this.forest) { tree = this.forest.tree; clearTimeout(this.forest.bin) } else { tree = await buildTree(parts, alb, o.signal, lap, this.parting, (k) => prepared(0.05 + 0.65 * k)); this.forest = { key, tree, bin: 0 } } alive(); prepared(0.7); const planted = !tree.textures.some((t) => (t.image as { data: unknown }).data); this.laps.megabytes = Math.round(tree.bytes / 1e6); this.laps.triangles = tree.triangles
       this.fit(1); const rt = this.post.scene, w = rt.width, h = rt.height, ctx = this.gl.getContext() as WebGL2RenderingContext, time = this.u.uTime.value as number
-      avg = new Average(this.gl, w, h); rays = new Rays(w, h, { ...this.u, ...tree.uniforms }); const R = rays
+      avg = new Average(this.gl, w, h); rays = new Rays(w, h, { ...this.u, ...this.clouds?.uniforms, ...tree.uniforms }); const R = rays
       const lit = { uRtE: { value: R.out[0].texture }, uRtR: { value: R.out[1].texture }, uRtS: { value: R.out[2].texture } }, made = new Map<THREE.Material, [THREE.RawShaderMaterial, THREE.RawShaderMaterial]>()
       const swap = (x: THREE.Mesh, stone: boolean) => {
         const old = x.material as THREE.RawShaderMaterial; let m = made.get(old)

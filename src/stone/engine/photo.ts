@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three'
 import { overcast } from '../sutradhar/light'
+import { SKY_OVER } from './clouds'
 import { HEAD, IN_NAVE, LIGHT } from './shaders'
 import { BVHShaderGLSL } from 'three-mesh-bvh'
 import { SHEETS, type Grown, type Sheet, type Way } from './tree'
@@ -139,8 +140,10 @@ float w=exp(-float(x*x+y*y)*.28-abs(dot(d,N.xyz))*k)*pow(max(dot(n,N.xyz),0.),48
 o=vec4(s/max(sw,1e-4),1.);}`
 
 /** Three small targets the stone looks its light up in, filled in strips so the graphics driver is never kept waiting. */
+/** The rays' program. With the clouds over the Rim what stone mirrors shows them too; the light that arrives stays that of the sky without them, as in the walking view. */
+export const raysWith = (clouds: boolean) => { const miss = 'c=skyAt(vec3(d.x,abs(d.y),d.z),lod)', all = `${HEAD}${LIGHT}${clouds ? SKY_OVER : ''}${RT_GLSL}`; if (all.split(miss).length !== 2) throw new Error('the rays have changed'); return overcast(clouds ? all.replace(miss, 'c=uKind==1?skyOver(vec3(d.x,abs(d.y),d.z),lod):skyAt(vec3(d.x,abs(d.y),d.z),lod)') : all) }
 /** The rays' two programs, on no picture yet: to have them ready before the first photograph. */
-export const rayWords = () => [overcast(`${HEAD}${LIGHT}${RT_GLSL}`), SMOOTH].map((fragmentShader) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader, depthTest: false, depthWrite: false }))
+export const rayWords = (clouds: boolean) => [raysWith(clouds), SMOOTH].map((fragmentShader) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader, depthTest: false, depthWrite: false }))
 export class Rays {
   facts: THREE.WebGLRenderTarget
   out: THREE.WebGLRenderTarget[] = []
@@ -154,7 +157,7 @@ export class Rays {
     const o = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const
     this.facts = new THREE.WebGLRenderTarget(w, h, { ...o, type: THREE.FloatType, count: 2 })
     for (let i = 0; i < 3; i++) this.out.push(new THREE.WebGLRenderTarget(w, h, { ...o, type: THREE.HalfFloatType, depthBuffer: false }))
-    this.material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: overcast(`${HEAD}${LIGHT}${RT_GLSL}`), depthTest: false, depthWrite: false, uniforms: { ...uniforms, uPos: { value: this.facts.textures[0] }, uNor: { value: this.facts.textures[1] }, uEye: { value: new THREE.Vector3() }, uKind: { value: 0 } } })
+    this.material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: raysWith('uClouds' in uniforms), depthTest: false, depthWrite: false, uniforms: { ...uniforms, uPos: { value: this.facts.textures[0] }, uNor: { value: this.facts.textures[1] }, uEye: { value: new THREE.Vector3() }, uKind: { value: 0 } } })
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const q = this.quad = new THREE.Mesh(g, this.material); q.frustumCulled = false; this.scene.add(q)
     this.spare = new THREE.WebGLRenderTarget(w, h, { ...o, type: THREE.HalfFloatType, depthBuffer: false })
     this.soft = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: SMOOTH, depthTest: false, depthWrite: false, uniforms: { uT: { value: null }, uPos: { value: this.facts.textures[0] }, uNor: { value: this.facts.textures[1] }, uEye: this.material.uniforms.uEye, uStep: { value: 1 }, uRough: { value: 0 } } })

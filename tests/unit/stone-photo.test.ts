@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
-import { gather, numbers } from '../../src/stone/engine/photo'
+import { gather, numbers, raysWith } from '../../src/stone/engine/photo'
 import { Pieces } from '../../src/stone/engine/pieces'
 import { grow } from '../../src/stone/engine/tree'
 
@@ -41,4 +41,9 @@ test('of a wall of which only some faces are wanted, only their corners come alo
   const w = await gather([{ geometry: g, matrix: new THREE.Matrix4(), radiance }, { geometry: g, faces: some, matrix: new THREE.Matrix4(), radiance }]), want = [...I, ...some[0]!, ...some[1]!]
   assert.equal(w.idx.length, want.length); assert.equal(w.pos.length / 3, P.count + new Set([...some[0]!, ...some[1]!]).size)
   want.forEach((c, k) => { assert.equal(w.rad[w.idx[k]! * 4], c); assert.equal(w.pos[w.idx[k]! * 3 + 1], P.getY(c)) })
+})
+
+test('what stone mirrors in a photograph has the clouds over the Rim, the light that arrives has not; without them the rays are what they were', () => {
+  const on = raysWith(true), off = raysWith(false); assert.ok(on.includes('c=uKind==1?skyOver(')); assert.ok(!off.includes('uClouds') && off.includes('c=skyAt(vec3(d.x,abs(d.y),d.z),lod)'))
+  for (const s of ['uClouds', 'uTurn', 'uFar', 'uAcross', 'uUpward', 'uFore']) assert.equal(on.split(new RegExp(`uniform \\w+ ${s};`)).length, 2)
 })

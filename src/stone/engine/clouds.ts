@@ -95,6 +95,10 @@ export function skyWith(fs: string): string {
   return fs
 }
 
+/** The same sky for a ray that polished stone sends up in a photograph; without clouds it is skyAt and nothing else. */
+export const SKY_OVER = `${LIT}${FARS}vec3 skyOver(vec3 d,float lod){vec3 c=skyAt(d,lod);if(uClouds.x<=0.)return c;if(uW.x>.003&&uCloudy<1.)c=mix(c,clearDay(d),uClouds.x*uW.x*(1.-uCloudy));vec4 k=farClouds(d);return mix(c,k.rgb,k.a);}
+`
+
 const END = 5200, UNDER = 110, PARTS = 16, LONG = 1.6
 const acrossOf = (tier: Tier) => Math.ceil((2 * Math.PI) / PARTS / SIZES[tier].fine)
 const SEA_AT = `vec2 seaAt(vec2 p){vec2 w=p+vec2(uTime*1.5,uTime*.5)*(1.+1.6*uStorm.x);return (w+95.*sin(w.yx*.00083+vec2(0.,1.7)))/${W};}`
