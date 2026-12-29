@@ -1,6 +1,6 @@
 # Pictures and frame times on a computer with a graphics chip
 
-Windows, Node 24, Git, Chrome and the GitHub command line (`gh`). In Git Bash or PowerShell; every line from the folder of the repository.
+Windows, Node 26, Git, Chrome and the GitHub command line (`gh`). In Git Bash or PowerShell; every line from the folder of the repository.
 
 1. `gh auth login` once: runs keep their files only for somebody who is signed in. Any account will do.
 2. `git clone https://github.com/craftecosystem-ui/virtual-walkthrough-stone.git stone`, `cd stone`, `git fetch origin <commit>`, `git checkout FETCH_HEAD`, `npm ci`.

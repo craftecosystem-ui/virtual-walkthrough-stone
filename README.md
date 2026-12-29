@@ -200,13 +200,13 @@ it is. On Low, and with the browser's data saver on, close copies come as one wa
 | Data | `pg` against Supabase Postgres 17, or `node:sqlite` locally; AWS SDK v3 for S3 |
 | Sculpture | glTF Transform 4, meshoptimizer and sharp in `scripts/pieces`; three files for each work |
 | Building | carved and lit by `scripts/world` into `public/world`; scanned stone, plants and skies from Poly Haven and ambientCG |
-| Tooling | Node.js 24, TypeScript 7 for `typecheck` and TypeScript 6 for ESLint and `next build`, ESLint 10, `node:test` via `tsx` |
+| Tooling | Node.js 26, TypeScript 7 for `typecheck` and TypeScript 6 for ESLint and `next build`, ESLint 10, `node:test` via `tsx` |
 
 Every scan, texture, sky and survey is credited on [`/credits`](https://carved-mountain.vercel.app/credits), with its author and licence.
 
 ## <img src="docs/readme-kit/assets/icons/rocket.svg" width="32" align="top" alt="">&nbsp; Quick start
 
-1. Install Node.js 24 and the dependencies. The sculptures are in the repository, so a clone is large: they are about 1.5 GB, and
+1. Install Node.js 26 and the dependencies. The sculptures are in the repository, so a clone is large: they are about 1.5 GB, and
    the earlier versions in the history come on top. `git clone --depth 1` leaves those out.
 
    ```bash

@@ -26,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 26, cache: npm }
       - run: npm ci
       - run: pip install --quiet --break-system-packages numpy scipy pillow opencv-python-headless
       - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked
@@ -49,7 +49,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 26, cache: npm }
       - run: npm ci
       - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. .
       - run: mkdir -p out && npx tsx scripts/world/above.mjs public/world --part ${{ matrix.part }}/9 out/above-${{ matrix.part }}.json
@@ -64,7 +64,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 26, cache: npm }
       - run: npm ci
       - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. .
       - run: gh run download "$GITHUB_RUN_ID" -p 'above-*' -D ../parts && npx tsx scripts/world/above.mjs public/world --join ../parts/*/*.json && mkdir -p out/public/world && cp public/world/{manifest.json,sight.bin} out/public/world/
@@ -80,7 +80,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 26, cache: npm }
       - run: npm ci
       - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. . && gh run download "$GITHUB_RUN_ID" -n watered -D ../watered && cp -R ../watered/. .
       - run: g++ -O3 -march=native -std=c++17 scripts/world/around.cpp -o around -pthread && npx tsx scripts/world/shows.mjs --plan public/world plan 1/99999 && npx tsx scripts/world/stepped.mjs --lay public/world plan ${{ matrix.part }}/12
@@ -96,7 +96,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 26, cache: npm }
       - run: npm ci
       - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. . && gh run download "$GITHUB_RUN_ID" -n watered -D ../watered && cp -R ../watered/. .
       - run: gh run download "$GITHUB_RUN_ID" -p 'look-*' -D ../looks && npx tsx scripts/world/stepped.mjs --join public/world ../looks/* && mkdir -p out/public/world && cp public/world/{manifest.json,sight.bin} out/public/world/
@@ -112,7 +112,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 26, cache: npm }
       - run: npm ci
       - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. . && gh run download "$GITHUB_RUN_ID" -n stepped -D ../stepped && cp -R ../stepped/. .
       - run: g++ -O3 -march=native -std=c++17 scripts/world/around.cpp -o around -pthread && npx tsx scripts/world/shows.mjs --plan public/world plan 1/99999
@@ -131,7 +131,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 26, cache: npm }
       - run: npm ci
       - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. . && gh run download "$GITHUB_RUN_ID" -n stepped -D ../stepped && cp -R ../stepped/. .
       - run: |
@@ -150,7 +150,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 26, cache: npm }
       - run: npm ci
       - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. . && gh run download "$GITHUB_RUN_ID" -n learned -D ../learned && cp -R ../learned/. .
       - run: g++ -O3 -march=native -std=c++17 scripts/world/around.cpp -o around -pthread && npx tsx scripts/world/shows.mjs --plan public/world plan 1/99999 && cp -r plan wet
@@ -169,7 +169,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 26, cache: npm }
       - run: npm ci
       - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. .
       - run: mkdir -p out && npx tsx scripts/look/rays.mjs out/rays-${{ matrix.tier }}.json ${{ matrix.tier }}
@@ -184,7 +184,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 26, cache: npm }
       - run: npm ci
       - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. .
       - run: for t in low medium high; do gh run download "$GITHUB_RUN_ID" -n rays-$t -D ../rays; done; npx tsx scripts/look/rays.mjs --table ../rays/rays-low.json ../rays/rays-medium.json ../rays/rays-high.json public/world && mkdir -p out/src/stone/engine && cp src/stone/engine/rays.json out/src/stone/engine/
@@ -201,7 +201,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 26, cache: npm }
       - run: npm ci
       - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. . && gh run download "$GITHUB_RUN_ID" -n sun -D ../sun && cp -R ../sun/. .
       - run: rm -f public/world/rained-*.bin; mkdir -p out && npx tsx scripts/look/charts.mjs out ${{ matrix.tier }}
@@ -217,7 +217,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 26, cache: npm }
       - run: npm ci
       - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. . && gh run download "$GITHUB_RUN_ID" -n learned -D ../learned && cp -R ../learned/. . && gh run download "$GITHUB_RUN_ID" -n sun -D ../sun && cp -R ../sun/. . && gh run download "$GITHUB_RUN_ID" -n rain-low -D ../rain-low && cp -R ../rain-low/. . && gh run download "$GITHUB_RUN_ID" -n rain-medium -D ../rain-medium && cp -R ../rain-medium/. .
       - run: gh run download "$GITHUB_RUN_ID" -p 'round-*' -D ../rounds && npx tsx scripts/world/stepped.mjs --round public/world ../rounds/*/*
