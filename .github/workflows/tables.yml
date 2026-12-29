@@ -1,0 +1,224 @@
+# Everything that is worked out for one stone, in one go, from the bake named in .github/light-run: a branch tables/<anything>.
+# The bake is put in place (land.mjs). Then: what each pool mirrors (above.mjs); which rooms show from where, looked up once more in the stone as it is drawn, taught by eyes drawn by lot, and in which of
+# sixteen directions (stepped.mjs); where sun and moon ever fall (rays.mjs); where rain comes (charts.mjs); the walls, and those round the way in. The artifacts `landed` and then `tables`, unpacked over the
+# repository in this order, are what is committed; scripts/deploy/tables.ts says at the end that all of it is of one stone. Nothing is published here and nothing committed.
+name: tables
+
+on:
+  push:
+    branches: ['tables/**']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: tables-${{ github.ref }}
+  cancel-in-progress: true
+
+env: { GH_TOKEN: '${{ github.token }}', NODE_OPTIONS: '--max-old-space-size=11000' }
+
+jobs:
+  land:
+    name: put in place
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: pip install --quiet --break-system-packages numpy scipy pillow opencv-python-headless
+      - run: gh run download "$(cat .github/light-run)" -n world-7 -D ../baked
+      # the same steps as in after.yml
+      - run: npx tsx scripts/world/settle.mjs ../baked
+      - run: npx tsx scripts/world/collide.mjs --unbaked && cp public/world/touch.bin ../baked/
+      - run: npx tsx scripts/world/land.mjs ../baked && npx tsx scripts/world/touch-first.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'landed', path: "public/world\ntests/unit/stone.ts", if-no-files-found: error, retention-days: 14 }
+
+  water:
+    name: what the water sees, ${{ matrix.part }}
+    needs: land
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4, 5, 6, 7, 8, 9] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. .
+      - run: mkdir -p out && npx tsx scripts/world/above.mjs public/world --part ${{ matrix.part }}/9 out/above-${{ matrix.part }}.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'above-${{ matrix.part }}', path: out, if-no-files-found: error, retention-days: 14 }
+
+  waters:
+    name: what the water sees
+    needs: water
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. .
+      - run: gh run download "$GITHUB_RUN_ID" -p 'above-*' -D ../parts && npx tsx scripts/world/above.mjs public/world --join ../parts/*/*.json && mkdir -p out/public/world && cp public/world/{manifest.json,sight.bin} out/public/world/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'watered', path: out, if-no-files-found: error, retention-days: 14 }
+
+  look:
+    name: rooms from every place, ${{ matrix.part }}
+    needs: waters
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. . && gh run download "$GITHUB_RUN_ID" -n watered -D ../watered && cp -R ../watered/. .
+      - run: g++ -O3 -march=native -std=c++17 scripts/world/around.cpp -o around -pthread && npx tsx scripts/world/shows.mjs --plan public/world plan 1/99999 && npx tsx scripts/world/stepped.mjs --lay public/world plan ${{ matrix.part }}/12
+      - run: CALM=999 ./around plan 2048 | awk 'NR%6==1{print} {l=$0} END{print l}'; mkdir -p out && cp plan/on.bin plan/stepped.json out/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'look-${{ matrix.part }}', path: out, if-no-files-found: error, retention-days: 14 }
+
+  looks:
+    name: rooms from every place
+    needs: look
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. . && gh run download "$GITHUB_RUN_ID" -n watered -D ../watered && cp -R ../watered/. .
+      - run: gh run download "$GITHUB_RUN_ID" -p 'look-*' -D ../looks && npx tsx scripts/world/stepped.mjs --join public/world ../looks/* && mkdir -p out/public/world && cp public/world/{manifest.json,sight.bin} out/public/world/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'stepped', path: out, if-no-files-found: error, retention-days: 14 }
+
+  eyes:
+    name: eyes drawn by lot, ${{ matrix.way }}
+    needs: looks
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { way: [lot 1/5, lot 2/5, lot 3/5, lot 4/5, lot 5/5, walk 1/3, walk 2/3, walk 3/3, near 1/2, near 2/2] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. . && gh run download "$GITHUB_RUN_ID" -n stepped -D ../stepped && cp -R ../stepped/. .
+      - run: g++ -O3 -march=native -std=c++17 scripts/world/around.cpp -o around -pthread && npx tsx scripts/world/shows.mjs --plan public/world plan 1/99999
+      # around ends with an error when a picture lacks a room: that is what is to be learned here
+      - run: |
+          set -- ${{ matrix.way }}; [ "$1" = walk ] && export WALK=1; [ "$1" = near ] && export NEAR=1; mkdir -p out
+          LOTS=4000 SEED=5501 npx tsx scripts/world/stepped.mjs --ask public/world plan $2 | tee out/eyes.txt; TAB=1 ./around plan 2048 >> out/eyes.txt || true; grep "not in the table" out/eyes.txt | head -40; tail -1 out/eyes.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'eyes-${{ strategy.job-index }}', path: out, if-no-files-found: error, retention-days: 14 }
+
+  learned:
+    name: what the eyes found
+    needs: eyes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. . && gh run download "$GITHUB_RUN_ID" -n stepped -D ../stepped && cp -R ../stepped/. .
+      - run: |
+          gh run download "$GITHUB_RUN_ID" -p 'eyes-*' -D ../eyes
+          if grep -q '^from ' ../eyes/*/eyes.txt; then npx tsx scripts/world/stepped.mjs --learn public/world ../eyes/*/eyes.txt; else echo "nothing was missing"; fi
+          mkdir -p out/public/world && cp public/world/{manifest.json,sight.bin} out/public/world/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'learned', path: out, if-no-files-found: error, retention-days: 14 }
+
+  round:
+    name: in which directions, ${{ matrix.part }}
+    needs: learned
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. . && gh run download "$GITHUB_RUN_ID" -n learned -D ../learned && cp -R ../learned/. .
+      - run: g++ -O3 -march=native -std=c++17 scripts/world/around.cpp -o around -pthread && npx tsx scripts/world/shows.mjs --plan public/world plan 1/99999 && cp -r plan wet
+      - run: npx tsx scripts/world/stepped.mjs --lay public/world plan ${{ matrix.part }}/16 && ROUND=1 CALM=999 ./around plan 2048 | tail -1; npx tsx scripts/world/stepped.mjs --wet public/world wet ${{ matrix.part }}/16 && ROUND=1 WAVE=7 CALM=999 ./around wet 2048 | tail -1
+      - run: for d in plan wet; do mkdir -p out/$d-${{ matrix.part }}; cp $d/{round.bin,stepped.json} out/$d-${{ matrix.part }}/; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'round-${{ matrix.part }}', path: out, if-no-files-found: error, retention-days: 14 }
+
+  rays:
+    name: where the sun falls, ${{ matrix.tier }}
+    needs: land
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { tier: [low, medium, high] } }
+    env: { SOFT: 1, LOAD_MS: 2400000, CHROME_PATH: /usr/bin/google-chrome, ANY_TABLE: 1, GH_TOKEN: '${{ github.token }}', NODE_OPTIONS: '--max-old-space-size=8000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. .
+      - run: mkdir -p out && npx tsx scripts/look/rays.mjs out/rays-${{ matrix.tier }}.json ${{ matrix.tier }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'rays-${{ matrix.tier }}', path: out, if-no-files-found: error, retention-days: 14 }
+
+  sun:
+    name: where the sun falls
+    needs: rays
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. .
+      - run: for t in low medium high; do gh run download "$GITHUB_RUN_ID" -n rays-$t -D ../rays; done; npx tsx scripts/look/rays.mjs --table ../rays/rays-low.json ../rays/rays-medium.json ../rays/rays-high.json public/world && mkdir -p out/src/stone/engine && cp src/stone/engine/rays.json out/src/stone/engine/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'sun', path: out, if-no-files-found: error, retention-days: 14 }
+
+  rain:
+    name: where rain comes, ${{ matrix.tier }}
+    needs: sun
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { tier: [low, medium] } }
+    env: { SOFT: 1, LOAD_MS: 3600000, CHROME_PATH: /usr/bin/google-chrome, ANY_TABLE: 1, GH_TOKEN: '${{ github.token }}', NODE_OPTIONS: '--max-old-space-size=8000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. . && gh run download "$GITHUB_RUN_ID" -n sun -D ../sun && cp -R ../sun/. .
+      - run: rm -f public/world/rained-*.bin; mkdir -p out && npx tsx scripts/look/charts.mjs out ${{ matrix.tier }}
+      - run: mkdir -p put/public/world && cp out/rained-*.bin put/public/world/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'rain-${{ matrix.tier }}', path: put, if-no-files-found: error, retention-days: 14 }
+
+  tables:
+    name: all of one stone
+    needs: [round, rain]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: rm -f $(git ls-files 'public/world/*.glb' 'public/world/*.ktx2' | grep -vE '/(prop|scatter)') && gh run download "$GITHUB_RUN_ID" -n landed -D ../landed && cp -R ../landed/. . && gh run download "$GITHUB_RUN_ID" -n learned -D ../learned && cp -R ../learned/. . && gh run download "$GITHUB_RUN_ID" -n sun -D ../sun && cp -R ../sun/. . && gh run download "$GITHUB_RUN_ID" -n rain-low -D ../rain-low && cp -R ../rain-low/. . && gh run download "$GITHUB_RUN_ID" -n rain-medium -D ../rain-medium && cp -R ../rain-medium/. .
+      - run: gh run download "$GITHUB_RUN_ID" -p 'round-*' -D ../rounds && npx tsx scripts/world/stepped.mjs --round public/world ../rounds/*/*
+      - run: npx tsx scripts/deploy/tables.ts --release && npx tsx scripts/world/budget.mjs --says
+      - run: mkdir -p out/public/world out/src/stone/engine && cp public/world/{manifest.json,sight.bin,rained-1024.bin,rained-2048.bin,touch.bin,touch-first.bin} out/public/world/ && cp src/stone/engine/rays.json out/src/stone/engine/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'tables', path: out, if-no-files-found: error, retention-days: 14 }
