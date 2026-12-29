@@ -53,12 +53,14 @@ const POOL_VS = `${HEAD}in vec3 position;in vec4 aAt;in vec4 aBox;in vec2 aHow;u
 const POOL_FS = `${HEAD}in vec2 vP;flat in vec4 vB;flat in vec2 vH;out vec4 o;uniform vec3 uW;uniform float uTime;void main(){float d=length(vP-vB.zw)/vH.y,g=vH.x/(1.+d*d*3.)*smoothstep(1.,.25,d);vec2 e=(vB.xy-abs(vP));g*=mix(.12,1.,smoothstep(.05,.24,d*vH.y));/* the bowl's own shadow */g*=smoothstep(0.,.02,min(e.x,e.y))*(.97+.03*sin(uTime*7.3+vB.z*9.));o=vec4(vec3(1.,.60,.27)*g*uW.z,0.);}`
 
 type Raw = (vs: string, fs: string, u: Record<string, THREE.IUniform>, o?: THREE.ShaderMaterialParameters) => THREE.RawShaderMaterial
+/** A small bowl, 18 cm across. */
+const clay = () => new THREE.LatheGeometry([[0.034, 0], [0.05, 0.012], [0.082, 0.05], [0.09, 0.075], [0.08, 0.078], [0.05, 0.045], [0.004, 0.036]].map(([a, b]) => new THREE.Vector2(a, b)), 14)
 export class Alight {
   /** Seen only where its room is. It hangs in a group of its own, for the water's mirror and the stored reflections hide and show that one as they please. */
   readonly group = new THREE.Group()
   private bowls: THREE.Mesh; private poles: THREE.Mesh; private flames: THREE.Mesh; private pools: THREE.Mesh
   constructor(scene: THREE.Scene, u: Record<string, THREE.IUniform>, raw: Raw) {
-    const lathe = new THREE.LatheGeometry([[0.034, 0], [0.05, 0.012], [0.082, 0.05], [0.09, 0.075], [0.08, 0.078], [0.05, 0.045], [0.004, 0.036]].map(([a, b]) => new THREE.Vector2(a, b)), 14), add = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendDst: THREE.OneFactor } as const
+    const lathe = clay(), add = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendDst: THREE.OneFactor } as const
     const mesh = (from: THREE.BufferGeometry, m: THREE.Material, order: number) => { const g = new THREE.InstancedBufferGeometry(); g.setIndex(from.index); for (const k of ['position', 'normal']) if (from.getAttribute(k)) g.setAttribute(k, from.getAttribute(k)); g.instanceCount = 0; const q = new THREE.Mesh(g, m); q.renderOrder = order; this.group.add(q); return q }
     const quad = (up: boolean) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(up ? [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0] : [-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g }
     this.bowls = mesh(lathe, raw(BOWL_VS, BOWL_FS, u, { side: THREE.DoubleSide }), 0)
@@ -95,4 +97,13 @@ export class Alight {
     put(this.bowls, size.length, { aAt: [at, 4], aForm: [form, 4] }); put(this.flames, size.length, { aAt: [fl, 4], aSize: [size, 1] }); put(this.pools, how.length / 2, { aAt: [pa, 4], aBox: [box, 4], aHow: [how, 2] })
   }
   dispose() { for (const m of [this.bowls, this.poles, this.flames, this.pools]) { m.geometry.dispose(); (m.material as THREE.Material).dispose() } }
+}
+
+/** The bodies of the small bowls on the sills of a room (NIGHT_BOWLS): of burnt clay, no two alike. Their flames burn with all others of the museum and their light lies in the stone, so they stand there by day too. */
+export function sillBowls(bowls: readonly (readonly [number, number, number, ...unknown[]])[], u: Record<string, THREE.IUniform>, raw: Raw): THREE.Mesh {
+  const from = clay(), g = new THREE.InstancedBufferGeometry(), at: number[] = [], form: number[] = []; g.setIndex(from.index); for (const k of ['position', 'normal']) g.setAttribute(k, from.getAttribute(k))
+  for (const [x, y, z] of bowls) { const k = x * 7.3 + z * 3.1; at.push(x, y, z, chance(k, 1) * 6.2832 - 3.1416); form.push(0.92 + 0.16 * chance(k, 2), 0.9 + 0.2 * chance(k, 3), 0.12 + 0.3 * chance(k, 4), 0.01) }
+  g.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(at), 4)); g.setAttribute('aForm', new THREE.InstancedBufferAttribute(new Float32Array(form), 4)); g.instanceCount = bowls.length
+  const q = new THREE.Vector3(); g.boundingSphere = new THREE.Box3().setFromPoints(bowls.map(([x, y, z]) => new THREE.Vector3(x, y, z))).getBoundingSphere(new THREE.Sphere(q, 0)); g.boundingSphere.radius += 0.15
+  const m = new THREE.Mesh(g, raw(BOWL_VS, BOWL_FS, u, { side: THREE.DoubleSide })); m.name = 'alight'; return m
 }

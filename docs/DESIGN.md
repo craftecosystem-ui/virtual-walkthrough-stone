@@ -67,6 +67,8 @@ node --max-old-space-size=9000 scripts/world/bake.mjs --rays 64   # about 3½ mi
 node scripts/world/scatter.mjs <folder of downloaded glTFs>       # boulders and plants; run after every bake
 node scripts/look/shoot.mjs <folder> [court,nave]                 # pictures from fixed places, with frame times
 node scripts/look/compile.mjs                                     # shader compile times: most of the wait on Windows
+npx tsx scripts/look/stair-cost.mjs low "<x/y/z/x/y/z:day>" 5     # what each rule of the stone's colouring costs in the Descent, on a real graphics card
+npx tsx scripts/look/empty.mjs                                    # does any stand show empty when one comes near?
 ```
 
 <picture>

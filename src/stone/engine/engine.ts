@@ -42,7 +42,7 @@ import { Carved, type Lit } from './carved'
 import { face, MOON, moon } from './moon'
 import { Clouds, covered, LOW, skyWith, wanted } from './clouds'
 import { ROW } from '../world/wayin'
-import { noFlame, Alight, bowlAt, otherAt, DIM, DUSK, FACING, type Lit as Needy, placed as onFloor } from './alight'
+import { noFlame, Alight, sillBowls, bowlAt, otherAt, DIM, DUSK, FACING, type Lit as Needy, placed as onFloor } from './alight'
 import { cloudUniform, lampOn, ofGrade, overcast, Lights, ownLight, ownRoom, tuned, waved } from '../sutradhar/light'
 import { setting, stand, touched } from '../sutradhar/lines'
 import { Average, buildTree, PIECE_FACTS, numbers, Rays, rayWords, STONE_FACTS, toCard, type Traceable } from './photo'
@@ -993,8 +993,10 @@ export class Engine {
   /** By night, lights of their own for the few works that nothing else reaches; `lit`: where the bowl burns that each of them takes light from. */
   private alight = new Map<P.ZoneId, Alight>()
   private kindled = false
+  private sills = new Map<P.ZoneId, THREE.Mesh>()
   private lit = new Map<string, THREE.Vector3>()
   private brightenWorks() {
+    if (!this.sills.size) for (const z of new Set(P.NIGHT_BOWLS.map((b) => b[4]))) { const m = sillBowls(P.NIGHT_BOWLS.filter((b) => b[4] === z), this.u, raw); this.sills.set(z, m); this.scene.add(m) }
     this.kindled = true; this.lit.clear(); const all = [...this.placed.values()].filter((q) => DIM[q.piece.id] && lampOn(q.slot.zone, q.piece.id))
     for (const zone of new Set([...all.map((q) => q.slot.zone), ...(Object.keys(DUSK) as P.ZoneId[]).filter((z) => DUSK[z]!.stands.length)])) { let a = this.alight.get(zone); if (!a) this.alight.set(zone, (a = new Alight(this.scene, this.u, raw))); a.set(all.filter((q) => q.slot.zone === zone).map((q) => {
       const s = q.slot, { along, across } = standOf(s, q.radius, q.foot ?? null), foot = q.foot ?? ([0, 0, q.radius, q.radius] as Needy['foot']), l: Needy = { x: s.x, z: s.z, y: s.y, floor: P.groundY(s.x, s.z, s.y), yaw: Math.PI - (s.yaw * Math.PI) / 180, along, across, foot, bed: !!bedOf(s.id), brass: s.zone === 'marble', dim: DIM[q.piece.id]!, face: FACING[q.piece.id]?.at, copy: q.size ? copyOf(q.piece, s, q.radius, q.foot, q.size) : null }
@@ -1005,6 +1007,7 @@ export class Engine {
   private dusk(dark: number, sees: P.ZoneId[]) {
     if (!this.kindled) this.brightenWorks()
     const e = this.camera.position, by = this.sight?.knows(e.x, e.y, e.z) ? this.sight.around(e.x, e.z, 8, true, e.y - P.EYE) : undefined // what the table says shows from about here, from this floor and not from the Rim over it; what lies outside the picture is left out by its own bounds
+    for (const [z, m] of this.sills) m.visible = by ? by.has(z) : sees.includes(z)
     for (const [z, a] of this.alight) { a.group.visible = (by ? by.has(z) : sees.includes(z)) && (dark > 0.01 || !!DUSK[z]?.always || !!DUSK[z]?.day); a.burn(dark > 0.01) }
     const lamp = this.u.uLampCol.value as THREE.Vector3, own = this.u.uTorch.value as THREE.Vector4, time = this.u.uTime.value as number
     for (const z of Object.keys(DUSK) as P.ZoneId[]) { const u = this.stoneU.get(z), d = DUSK[z]!; if (!u) continue; const k = d.always ? 1 : dark, t = u.uTorch.value as THREE.Vector4; const c = u.uLampCol.value as THREE.Vector3; if (!TRIM[z]) c.copy(lamp); c.multiplyScalar(1 + (d.more - 1) * k); /* a room of TRIM has just been given its own */ if (own.w > 0 || !d.strong) t.copy(own); else t.set(...d.from, d.strong * k * (lamp.x / FLAME.x) * (0.97 + 0.03 * Math.sin(time * 6.1)))
