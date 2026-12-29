@@ -661,11 +661,12 @@ float k=smoothstep(.10,.66,body*(1.+.45*uStorm.x));if(uHalf>3.&&low>.03)k*=mix(1
 float thin=uHalf<1.?1.:0.;if(thin>0.){ // the two thin falls of the court: a rope at the lip, then the air combs it apart; lower down more air than water, in gusts one can follow from the rim
 float drop=smoothstep(.03,.75,s),sway=vF.x+uHalf*drop*1.3*(n2(vec2(T*.9,vW.z*.7))-.5),edge=abs(sway)/(uHalf*mix(.55,1.9,s))+drop*.9*(n2(vec2(T*2.7,sway<0.?3.:11.))-.5),gust=n2(vec2(T*2.3,vW.x*.3+4.)),comb=n2(vec2(vF.x*5.+1.4*sin(T*1.7),T*3.1));
 k*=smoothstep(1.,mix(.55,.05,drop),edge+.5*drop*(comb-.4))*mix(1.,.16+.62*smoothstep(.22,.80,gust)*(.45+.75*comb),drop);}
-if(k<.01)discard;float white=smoothstep(.2,.85,body)*(1.-.6*thin*smoothstep(.03,.75,s));vec3 V=normalize(cameraPosition-vW);
+float film=uHalf<3.&&thin<1.?smoothstep(.70,.96,vN.y):0.;k*=1.-.45*film; // where the stream of the well runs over a landing it is a film with the stone under it, white only where it falls
+if(k<.01)discard;float white=smoothstep(.2,.85,body)*(1.-.6*thin*smoothstep(.03,.75,s))*(1.-.85*film);vec3 V=normalize(cameraPosition-vW);
 float sD=shadowOf(uMapD,uShD,vW+vec3(0.,0.,.5),vec3(0.,.6,.8),SUN_D),sG=uW.y>.01?shadowOf(uMapG,uShG,vW+vec3(0.,0.,.5),vec3(0.,.6,.8),SUN_G):0.;
 vec3 E=uSky*mix(.45,1.,smoothstep(-14.,20.,vW.y))+uSunCol*sD*(.55+.6*pow(max(dot(-V,SUN_D),0.),3.))+uGoldCol*sG*(.55+.9*pow(max(dot(-V,SUN_G),0.),3.))+uLampCol*.02*smoothstep(8.,-10.,vW.y);
 vec3 col=E*vec3(.86,.92,.95)*(.42+.36*white+.22*fib+.25*(g-.3));
-float al=k*mix(mix(.35,.72,join),mix(.93,.98,join),white);o=vec4(haze(max(col,0.),vW,cameraPosition)*al,al);}`
+float al=k*mix(mix(.35,.72,join),mix(.93,.98,join),white)*(1.-.35*film);o=vec4(haze(max(col,0.),vW,cameraPosition)*al,al);}`
 
 /** Mist: soft billows born where water strikes, rising and thinning. In them, at 42 degrees from the shadow of your own head, the bow. */
 export const MIST_VS = /* glsl */ `${HEAD}in vec3 position;in vec4 aB;in vec4 aR;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;uniform float uTime;out vec2 vU;out vec3 vW;out vec4 vK;
