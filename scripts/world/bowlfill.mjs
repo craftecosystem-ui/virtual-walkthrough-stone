@@ -2,7 +2,8 @@
  * Lays the light of the small oil bowls on the niches' sills (nightbowls.ts) into the finished light sheets, without a bake: each point of stone within a bowl's reach looks at its flame, past the stone that
  * stands between, and what it gets is added to the light of the lamps that lies there. Floors are left as they are. Only the blocks of four by four points under it are packed anew (browlight.mjs); no other point changes.
  * A bake lights these bowls by itself (DIYAS), so this is for the sheets of the bake before them, and once: the room's `bowls` in the list says how many its sheet holds.
- *   npx tsx scripts/world/bowlfill.mjs <world folder> [only count]        needs Khronos' ktx on the path
+ * The rooms of OLDER have bowls whose light the bake of December 2026 counted without writing from which side it comes; they are given the side, and their light stays as it is.
+ *   npx tsx scripts/world/bowlfill.mjs <world folder> [count] [rooms, by comma]        count: change nothing; needs Khronos' ktx on the path
  */
 import fs from 'node:fs'
 import os from 'node:os'
@@ -15,12 +16,11 @@ import sharp from 'sharp'
 import * as P from '../../src/stone/world/plan.ts'
 import { exchanged } from './browlight.mjs'
 import { seen, stone } from './sheet.mjs'
-const [dir, count] = process.argv.slice(2), MAN = path.join(dir, 'manifest.json'), man = JSON.parse(fs.readFileSync(MAN, 'utf8')), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bowl-')), sha = (b) => createHash('sha1').update(b).digest('hex').slice(0, 8)
+const [dir, ...more] = process.argv.slice(2), count = more[0] === 'count' && !!more.shift(), OLDER = { upper: P.WALK_BOWLS.map((b) => [...b, 0.2]), dawn: P.DAWN_BOWLS, moon: P.MOON_BOWLS, sanctum: P.ALTAR_BOWLS }, MAN = path.join(dir, 'manifest.json'), man = JSON.parse(fs.readFileSync(MAN, 'utf8')), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bowl-')), sha = (b) => createHash('sha1').update(b).digest('hex').slice(0, 8)
 const REACH = Math.sqrt(12), LOOKS = 12, total = {}
-for (const room of [...new Set(P.NIGHT_BOWLS.map((b) => b[4]))]) {
-  const r = man.rooms[room], bowls = P.NIGHT_BOWLS.filter((b) => b[4] === room); if (r.bowls) throw new Error(`the sheet of ${room} holds ${r.bowls} bowls already`)
-  // the bake has counted the light of the bowls that were there before, but not written from which side it comes: that is made good for them here, and their light stays as it is
-  const older = room === 'upper' ? P.WALK_BOWLS.map((b) => [...b, 0.2]) : []
+for (const room of more[0]?.split(',') ?? [...new Set(P.NIGHT_BOWLS.map((b) => b[4]))]) {
+  const r = man.rooms[room], bowls = P.NIGHT_BOWLS.filter((b) => b[4] === room); if (r.bowls || r.sided) throw new Error(`the sheet of ${room} has been given its bowls already`)
+  const older = OLDER[room] ?? []
   const own = fs.readdirSync(dir).filter((f) => new RegExp(`^${room}-(stone|plain)\\.[0-9a-f]+\\.glb$`).test(f)).map((f) => stone(path.join(dir, f))), tri = [] // the faces within reach, for the light and for the shadows
   for (const g of own) for (let f = 0; f < g.faces.length; f += 3) { const v = [g.faces[f], g.faces[f + 1], g.faces[f + 2]], c = [0, 1, 2].map((q) => v.map((k) => g.at[k * 3 + q])); if ([...bowls, ...older].some((b) => [0, 1, 2].every((q) => Math.min(...c[q]) < b[q] + REACH && Math.max(...c[q]) > b[q] - REACH))) tri.push({ g, v }) }
   const pos = new Float32Array(tri.length * 9); tri.forEach(({ g, v }, i) => v.forEach((k, j) => { for (let q = 0; q < 3; q++) pos[i * 9 + j * 3 + q] = g.at[k * 3 + q] })); const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const bvh = new MeshBVH(geo, { indirect: true }), ray = new THREE.Ray()
@@ -48,6 +48,6 @@ for (const room of [...new Set(P.NIGHT_BOWLS.map((b) => b[4]))]) {
     next[which] = [file, b] }
   if (count) continue
   for (const [which, [old, b]] of Object.entries(next)) { const name = old.replace(/[0-9a-f]{8}(?=[.]ktx2$)/, sha(b)); for (const o of Object.values(man.rooms)) for (const e of o.files) if (e.file === old) Object.assign(e, { file: name, bytes: b.length }); fs.unlinkSync(path.join(dir, old)); fs.writeFileSync(path.join(dir, name), b); r[which] = name; console.log(`${room}: ${old} is now ${name}`) }
-  r.bowls = bowls.length
+  if (bowls.length) r.bowls = bowls.length; if (older.length) r.sided = older.length
 }
 if (!count) fs.writeFileSync(MAN, JSON.stringify(man))
