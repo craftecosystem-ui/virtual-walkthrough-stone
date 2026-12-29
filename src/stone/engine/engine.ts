@@ -620,9 +620,10 @@ export class Engine {
     }))
   }
   private propsAt = new THREE.Matrix4()
+  private propsAll = false
   /** Of what lies about, only what is in the picture, each in the coarsest copy that looks the same at its distance. */
   private strew(cam: THREE.Camera, all: boolean) {
-    const m = this.seenP.multiplyMatrices(cam.projectionMatrix, this.vp2.copy(cam.matrixWorld).invert()), moved = !m.equals(this.propsAt); this.propsAt.copy(m); this.frustum.setFromProjectionMatrix(m)
+    const m = this.seenP.multiplyMatrices(cam.projectionMatrix, this.vp2.copy(cam.matrixWorld).invert()), moved = !m.equals(this.propsAt) || all !== this.propsAll /* after a flight everything lay ready, and an eye that then stood still kept all of it */; this.propsAt.copy(m); this.propsAll = all; this.frustum.setFromProjectionMatrix(m)
     // how far off, in its own radii, a thing covers so little of the picture that a coarser copy will do
     const p = cam.position, tall = (Math.max(this.canvas.height, this.post?.scene.height ?? 0) * Math.abs(cam.projectionMatrix.elements[5])) / 2, D1 = tall / 55, D2 = tall / 17, ball = this.ball
     for (const q of this.props) {
