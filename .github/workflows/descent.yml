@@ -40,7 +40,7 @@ jobs:
     name: ${{ matrix.set }}
     runs-on: macos-15
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { set: "${{ fromJSON(contains(github.ref_name, 'without') && '[\"medium west,south gold,day\"]' || '[\"medium west,south gold,night\",\"medium inner,point gold,night\",\"medium west,south,inner,point,beside day\",\"high west,south,inner,point gold,night,day\",\"medium above,over,northeast,tier2,tier3,lower,top,foot,maintop,mainfoot,beside gold,night,day\",\"high above,over,northeast,tier2,tier3,lower,top,foot,maintop,mainfoot,beside gold,night,day\"]') }}" } }
+    strategy: { fail-fast: false, matrix: { set: "${{ fromJSON(contains(github.ref_name, 'without') && '[\"medium west,south gold,day\"]' || '[\"medium west,south gold,night\",\"medium inner,point gold,night\",\"medium west,south,inner,point,beside day\",\"high west,south,inner,point gold,night,day\",\"medium above,over,northeast,tier2,tier3,lower,top,foot,maintop,mainfoot,beside,besidelow gold,night,day\",\"high above,over,northeast,tier2,tier3,lower,top,foot,maintop,mainfoot,beside,besidelow gold,night,day\"]') }}" } }
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome, LOAD_MS: '600000' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
