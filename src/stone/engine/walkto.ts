@@ -9,7 +9,8 @@ import { groundY, poolAt, POOLS } from '../world/plan'
 import { plainId } from '../world/twins'
 import { STEP } from '../world/body'
 import type { Collider } from '../world/collide'
-import type { Engine } from './engine'
+import type { Engine, Placed } from './engine'
+import { struck } from './struck'
 import { HEAD } from './shaders'
 
 const V = THREE.Vector3
@@ -35,18 +36,28 @@ export function stepOver(c: Collider, p: THREE.Vector3, n: THREE.Vector3): { p: 
   const top = new V(), q = c.cast(new V(p.x + x * 0.1, y, p.z + z * 0.1), new V(0, -1, 0), STEP + 0.04, top)
   return q === Infinity || top.y < 0.72 ? null : { p: new V(p.x + x * 0.1, y - q, p.z + z * 0.1), n: top }
 }
+/** Met far from its middle: such a one is opened from where one stands. */
+function aside(q: Placed, o: THREE.Vector3, d: THREE.Vector3) { const dx = q.slot.x - o.x, dz = q.slot.z - o.z, l = Math.hypot(d.x, d.z) || 1; return Math.abs(dx * d.z - dz * d.x) / l > q.radius * 1.5 + 0.3 || dx * d.x + dz * d.z < 0 }
+/** The ray stays clear of a stand and of all the floor it takes: that floor is asked for only near the ray, for all of them it takes too long for each picture. */
+export function beyond(s: Placed, o: THREE.Vector3, d: THREE.Vector3) { const dx = s.slot.x - o.x, dz = s.slot.z - o.z, l = Math.hypot(d.x, d.z) || 1, r = Math.max(s.slot.r * 2, s.radius * 1.2) * 2.4 + (s.foot ? Math.abs(s.foot[0]) + s.foot[2] : 0) + 1.5; return Math.abs(dx * d.z - dz * d.x) / l > r || (dx * d.x + dz * d.z) / l < -r }
 /** What lies under a point of the picture. Stone hides what is behind it. */
 export function aimAt(e: Engine, ndc: THREE.Vector2): Aim | null {
   const c = e.visitor.body?.c; if (!c) return null
   ray.setFromCamera(ndc, e.camera); const { origin: o, direction: d } = ray.ray, wall = c.cast(o, d, DEEP, face), up = face.y > 0.6
+  // the form that is drawn under the pointer is meant, whatever the boxes of others reach over; stone hides it, and a stand before it means the work on that
+  const works = [...e.placed.values()], far = Math.min(40, wall + 0.05), sees = works.length ? e.seen() : [], met = struck(works.filter((q) => sees.includes(q.slot.zone)), ray.ray, far)
+  if (met && pressOf(plainId(met.q.piece.id)) !== 'none') {
+    let t0 = met.t - 0.4, q = met.q; for (const s of works) { if (s === met.q || beyond(s, o, d) || pressOf(plainId(s.piece.id)) === 'none') continue; const y = groundY(s.slot.x, s.slot.z, s.slot.y); for (const f of e.floorOf(s)) { const t = cylinder(o, d, f.x, f.z, (f.r / 1.15) * 0.85, y, s.slot.y); if (t < t0) { t0 = t; q = s } } }
+    return { k: 'work', id: plainId(q.piece.id), far: q === met.q && aside(q, o, d) }
+  }
   const q = e.pick(ndc, 40)
   if (q && pressOf(plainId(q.piece.id)) !== 'none') {
-    const dx = q.slot.x - o.x, dz = q.slot.z - o.z, l = Math.hypot(d.x, d.z) || 1, off = Math.abs(dx * d.z - dz * d.x) / l, along = (dx * d.x + dz * d.z) / l, far = off > q.radius * 1.5 + 0.3 || along < 0
+    const dx = q.slot.x - o.x, dz = q.slot.z - o.z, l = Math.hypot(d.x, d.z) || 1, far = aside(q, o, d)
     if (far ? true : Math.hypot(dx, dz) - q.radius * 1.3 < wall * l + 0.3) return { k: 'work', id: plainId(q.piece.id), far }
   }
   let best = Math.min(wall + 0.05, DEEP), hit: Aim | null = null
   // the stand under a work means the work, as its table did in the museum of clay
-  for (const s of e.placed.values()) { if (pressOf(plainId(s.piece.id)) === 'none') continue; const y = groundY(s.slot.x, s.slot.z, s.slot.y); for (const f of e.floorOf(s)) { const t = cylinder(o, d, f.x, f.z, f.r / 1.15, y, s.slot.y); if (t < best) { best = t; hit = { k: 'work', id: plainId(s.piece.id), far: false } } } }
+  for (const s of works) { if (beyond(s, o, d) || pressOf(plainId(s.piece.id)) === 'none') continue; const y = groundY(s.slot.x, s.slot.z, s.slot.y); for (const f of e.floorOf(s)) { const t = cylinder(o, d, f.x, f.z, f.r / 1.15, y, s.slot.y); if (t < best) { best = t; hit = { k: 'work', id: plainId(s.piece.id), far: false } } } }
   for (const s of stationsShown()) { const t = cylinder(o, d, s.x, s.z, s.r, s.y, s.y + (s.kind === 'making' ? 1.7 : 1.25)); if (t < best && Math.abs(s.x - o.x) + Math.abs(s.z - o.z) < 60) { best = t; hit = { k: 'station', id: s.id } } }
   if (hit) return hit
   if (d.y < 0) for (const w of POOLS) { const t = (w.y - o.y) / d.y; if (o.y > w.y && t < wall && t < DEEP) { const p = o.clone().addScaledVector(d, t); if (poolAt(p.x, p.z, p.y) === w) return { k: 'floor', p, n: new V(0, 1, 0), wet: true } } }

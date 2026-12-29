@@ -1455,7 +1455,7 @@ export class Engine {
   private lo = new V()
   private poolBox = new THREE.Box3()
   private hi = new V()
-  private seen(z: P.ZoneId): P.ZoneId[] {
+  seen(z = get().zone): P.ZoneId[] {
     const p = this.camera.position, away = z !== get().zone, [x, w] = away ? P.ZONES.find((q) => q.id === z)!.arrive : [p.x, p.z]
     if (!away && p.y > ALOFT && !this.sight?.knows(p.x, p.y, p.z)) return EVERY
     const k = `${z} ${Math.floor(x)} ${Math.floor(w)}`; if (this.seenAt[0] === k) return this.seenAt[1]

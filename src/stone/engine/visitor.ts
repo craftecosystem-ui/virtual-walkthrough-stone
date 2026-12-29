@@ -34,7 +34,7 @@ const THINK = 4, WAIT = 6
 const SOON = 110, NOW = 90, LONG = 2500
 const upright = (aspect: number, own: number) => Math.min(aspect < 0.7 ? 96 : 80, Math.max(own, (2 * Math.atan(Math.tan((WIDTH * Math.PI) / 360) / aspect) * 180) / Math.PI))
 /** On the way somewhere by oneself. */
-interface Trip { to: Spot; /** as clicked */ hit: THREE.Vector3 | null; n: THREE.Vector3 | null; search: Quest | null; walk: Stroll | null; /** off every plan: straight on, and stop at an edge */ blind: boolean; face: { yaw: number; pitch: number } | null; then: (() => void) | null; id: string; tries: number; quiet: boolean; /** told already that it leads no farther than the edge */ told: boolean
+interface Trip { to: Spot; /** as clicked */ hit: THREE.Vector3 | null; n: THREE.Vector3 | null; search: Quest | null; walk: Stroll | null; /** off every plan: straight on, and stop at an edge */ blind: boolean; face: { yaw: number; pitch: number } | null; then: (() => void) | null; /** instead of it, where the way is not free */ else?: () => void; id: string; tries: number; quiet: boolean; /** told already that it leads no farther than the edge */ told: boolean
   /** when the way was asked for; whether one went straight on meanwhile, or tried to; where the way was then joined; and whether it was said that it takes long */ since: number; loose: boolean; fit: { pre: Spot[]; k: number } | null; long: boolean }
 const fresh = () => ({ since: performance.now(), loose: false, fit: null, long: false })
 /** What is underfoot, for the ear. */
@@ -124,7 +124,7 @@ export class Visitor {
     on(c, 'pointerup', (ev) => {
       if (get().held && ev.pointerType === 'mouse') { if (ev.button === 0 && get().phase === 'walk') this.click(new THREE.Vector2(0, 0)); return }
       this.fingers.delete(ev.pointerId); if (this.pinch) { this.pinch = 0; const left = [...this.fingers][0]; if (left) this.drag = { id: left[0], x: left[1].x, y: left[1].y, x0: left[1].x, y0: left[1].y, far: true, look: LOOK * FINGER }; return }
-      const g = this.drag; if (!g || g.id !== ev.pointerId) return; this.drag = null; if (ev.pointerType === 'mouse') { this.mouse = at(ev); c.style.cursor = 'grab' }
+      const g = this.drag; if (!g || g.id !== ev.pointerId) return; this.drag = null; if (ev.pointerType === 'mouse') { this.mouse = at(ev); c.style.cursor = 'grab'; if (get().phase === 'walk') this.point(aimAt(e, this.mouse)) }
       if (!g.far && ev.button === 0 && get().phase === 'walk') this.click(at(ev))
     })
     on(document, 'pointerlockchange' as keyof WindowEventMap, () => { set({ held: document.pointerLockElement === c }); if (document.pointerLockElement !== c) this.mouse = null })
@@ -171,12 +171,14 @@ export class Visitor {
   halt() { if (this.trip) { this.forget(this.trip); this.trip = null; this.marks?.end() } }
   /** Whether one is on the way somewhere, and where to. */
   get going(): Spot | null { return this.trip?.to ?? null }
+  /** The way ends before its goal: what was pressed opens from where one stands. */
+  private givesUp(t: Trip) { this.halt(); t.else?.() }
   /** Walk up to a work, turn to it and open it. Near enough already, or asked a second time on the way, it opens at once. */
   approach(id: string) {
     const e = this.e, q = e.stood(id); if (!q) return; const open = () => { buzz('work'); e.openPiece(id) }
     const foot = { x: q.slot.x, y: groundY(q.slot.x, q.slot.z, q.slot.y), z: q.slot.z }, near = (r: number) => Math.hypot(foot.x - this.pos.x, foot.z - this.pos.z) - q.radius < r && !parted(this.pos, foot)
     if (this.trip?.id === id || (near(REACH) && Math.abs(foot.y - this.pos.y) < 2)) return open()
-    this.stand(beforeWork(e.obstacles(), q.slot, q.piece.height), id, () => { if (near(7)) open() }, open)
+    this.stand(beforeWork(e.obstacles(), q.slot, q.piece.height), id, open, open)
   }
   approachStation(id: string) {
     const s = STATION_BY_ID[id]; if (!s) return; const open = () => { buzz('work'); this.onStation(id) }, near = (r: number) => Math.hypot(s.x - this.pos.x, s.z - this.pos.z) - s.r < r && !parted(this.pos, s)
@@ -186,7 +188,7 @@ export class Visitor {
   private stand(at: Pose | null, id: string, then: () => void, now: () => void) {
     if (!at) return now(); const [x, z, yaw, pitch, y] = at
     if (get().still) { this.place(...at); return now() } // no gliding: one is simply there, as in the museum of clay
-    this.set({ to: { x, y, z }, face: { yaw: (yaw * Math.PI) / 180, pitch: (pitch * Math.PI) / 180 }, then, id })
+    this.set({ to: { x, y, z }, face: { yaw: (yaw * Math.PI) / 180, pitch: (pitch * Math.PI) / 180 }, then, id, else: now })
   }
   /** Walk along with somebody: called again and again as they move, so the pace is kept and no mark is made. */
   walkTo(to: Spot) { const p = this.body?.p; if (!p) return; const on = this.trip?.quiet ? this.trip.walk?.time ?? 0 : 0; this.trip = { to, hit: null, n: null, search: null, walk: new Stroll([to], p, on), blind: false, face: null, then: null, id: '', tries: 1, quiet: true, told: false, ...fresh() } }
@@ -216,14 +218,14 @@ export class Visitor {
       else if (t.search = null, hush(false), !way) { if (!t.quiet && !t.told) { buzz('no'); tell({ k: 'noway', nearer: true }) } t.walk = new Stroll([t.to], p); t.blind = true }
       else {
         const end = way.path[way.path.length - 1], off = (q: Spot) => Math.hypot(q.x - t.to.x, q.z - t.to.z) + Math.abs(q.y - t.to.y)
-        if (!way.whole && !t.tries && !t.quiet) { const nearer = off(p) - off(end) >= 0.6; if (!t.told) { if (t.hit && t.n) this.marks?.no(t.hit, t.n); buzz('no'); tell({ k: 'noway', nearer }) } if (!nearer) return this.halt() }
+        if (!way.whole && !t.tries && !t.quiet) { const nearer = off(p) - off(end) >= 0.6; if (!t.told) { if (t.hit && t.n) this.marks?.no(t.hit, t.n); buzz('no'); if (nearer || !t.else) tell({ k: 'noway', nearer }) } if (!nearer) return this.givesUp(t) }
         if (!t.quiet && (!way.whole || Math.hypot(end.x - t.to.x, end.z - t.to.z) > 0.05)) this.marks?.shift(end); take(way.path)
       }
     }
-    const w = t.walk!; if (t.blind && b.onFloor && w.left(b) > 0.9) { const q = w.end, d = Math.hypot(q.x - p.x, q.z - p.z); if (b.c.floor(p.x + ((q.x - p.x) / d) * 0.8, p.y + 0.9, p.z + ((q.z - p.z) / d) * 0.8, 2.1) === -Infinity) return this.halt() }
+    const w = t.walk!; if (t.blind && b.onFloor && w.left(b) > 0.9) { const q = w.end, d = Math.hypot(q.x - p.x, q.z - p.z); if (b.c.floor(p.x + ((q.x - p.x) / d) * 0.8, p.y + 0.9, p.z + ((q.z - p.z) / d) * 0.8, 2.1) === -Infinity) return this.givesUp(t) }
     const is = w.step(b, dt, ask)
     if (is === 'stuck' && t.loose && !t.fit && t.search) { t.walk = null; return }
-    if (is === 'stuck') { if (t.tries++ || t.blind) this.halt(); else this.think(t); return }
+    if (is === 'stuck') { if (t.tries++ || t.blind) this.givesUp(t); else this.think(t); return }
     if (is === 'there' && t.search) return // as far as is known yet
     // straight across a floor the head stays where it is; round a corner it turns to see where one goes; before a work it turns to the work
     const turn = (yaw: number, k: number) => { this.to.yaw += around(yaw - this.to.yaw) * (1 - Math.exp(-dt * k)) }
