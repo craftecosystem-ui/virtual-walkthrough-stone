@@ -57,9 +57,9 @@ export function north({ cut, put, SKY, KIND }: Tools) {
   cut('stepwell', { k: 'ring', c: C2, r0: W.half - 0.05, r1: W.r1 }, 0, W.h); cut('stepwell', { k: 'circle', c: C2, r: W.half }, 0, SKY)
   const fine = { bent: true } // small tiles, for between two flights only slivers of a floor are left
   P.TIERS.forEach((t, i) => cut('stepwell', t, -(i + 1) * W.tierH, 0.01, fine)); cut('stepwell', P.DEEP, W.bed, 0.01, fine); cut('stepwell', P.LANE, W.bed, 0.01, fine)
-  const RISE = 13, flight: High = (_, z) => P.wellY(0, z); cut('stepwell', box(-W.stair, P.WELL_STAIR.z1 + 0.2, W.stair, P.WELL_STAIR.z0), flight, 0.01, fine)
+  const RISE = P.FLIGHT.risers, flight: High = (_, z) => P.wellY(0, z); cut('stepwell', box(-W.stair, P.WELL_STAIR.z1 + 0.2, W.stair, P.WELL_STAIR.z0), flight, 0.01, fine)
   put('stepwell', box(-W.stair, P.WELL_STAIR.z1 + 0.2, W.stair, P.WELL_STAIR.z0), W.bed, flight, KIND.floor, true)
-  for (const c of P.CROSSINGS) { put('stepwell', { k: 'poly', p: c.top }, c.y1, c.y0, KIND.pillar); for (let k = 0; k < RISE; k++) { const on = (f: number): Pt => [c.p[0] + (c.q[0] - c.p[0]) * f, c.p[1] + (c.q[1] - c.p[1]) * f]; put('stepwell', { k: 'strip', p: on(k ? k / RISE : -0.13), q: on((k + 1) / RISE), w: c.w }, c.y1, c.y0 + ((c.y1 - c.y0) * (k + 0.5)) / RISE, KIND.pillar) } }
+  for (const c of P.CROSSINGS) { put('stepwell', { k: 'poly', p: c.top }, c.y1, c.y0, KIND.pillar); for (let k = 1; k < RISE; k++) { const on = (f: number): Pt => [c.p[0] + (c.q[0] - c.p[0]) * f, c.p[1] + (c.q[1] - c.p[1]) * f]; put('stepwell', { k: 'strip', p: on(k > 1 ? (k - 0.5) / RISE : 0), q: on((k + 0.5) / RISE), w: c.w }, c.y1, c.y0 + ((c.y1 - c.y0) * k) / RISE, KIND.pillar) } }
   for (const [x, z] of P.WELL_COLS) { put('stepwell', disc(x, z, 0.56), 0, 0.5); put('stepwell', disc(x, z, 0.38), 0.5, 6.1); put('stepwell', disc(x, z, 0.54), 6.1, 6.7) }
   P.WELL_COLS.forEach((p, i) => { const q = P.WELL_COLS[(i + 1) % P.WELL_COLS.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > 5) return; const m: Pt = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], u: Pt = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; put('stepwell', { k: 'strip', p, q, w: 0.8 }, arched(m, u, l / 2 - 0.05, 8.5, 1.8), W.h, KIND.pillar, true) })
   put('stepwell', { k: 'sector', c: C2, r0: W.half - 0.55, r1: W.half + 0.02, a0: 16.5, a1: 343.5 }, W.h + 0.1, W.h + 0.55)

@@ -15,7 +15,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # "trial" in the name: the Descent alone, carved and lit by its corners, before the whole bake is asked for
+  carve:
+    if: contains(github.ref_name, 'trial')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env: { NODE_OPTIONS: '--max-old-space-size=11000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: pip install --quiet numpy scipy pillow
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: read -r run was < .github/light-sheets; gh run download "$run" -n sheets -D scripts/out/relief || echo "not there any more, drawn anew"
+      - run: npx tsx scripts/world/bake.mjs --only stepwell --rays 48 && mkdir trial && node -e "const fs=require('fs'),w='public/world/',m=JSON.parse(fs.readFileSync(w+'manifest.json')),c=m.chunks.stepwell;console.log('the Descent has',c.indices/3,'triangles');for(const f of ['manifest.json',c.file,c.corners].filter(Boolean))fs.copyFileSync(w+f,'trial/'+f)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: trial, path: trial, retention-days: 3 }
+
   pictures:
+    needs: carve
+    if: ${{ !cancelled() && needs.carve.result != 'failure' }}
     name: ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 45
@@ -26,6 +46,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
+      - if: needs.carve.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: trial, path: trial }
+      - if: needs.carve.result == 'success'
+        run: npx tsx scripts/look/lay-room.mjs trial stepwell && echo ANY_TABLE=1 >> "$GITHUB_ENV" # the table of what is seen is of the old stone
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: if [ -s .github/descent-run ]; then gh run download "$(cat .github/descent-run)" -n world-7 -D ../baked && cp -R ../baked/. public/world/; fi
       - run: npx tsx scripts/look/descent.mjs out ${{ matrix.tier }}

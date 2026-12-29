@@ -787,14 +787,14 @@ export class Engine {
       arc(ez + 0.12, ey + 0.1, F.ledgeY + 0.05, 0.55, 22); const z = F.z + F.ledge + 0.2; add(z - 0.12, F.ledgeY + 0.12); arc(z, F.ledgeY + 0.05, -0.08, 0.3 + 0.12 * Math.sin(x * 1.7) + 0.1 * Math.sin(x * 4.3 + 1), 16)
       return path
     }
-    /** Where it leaves each tier: the landings fill the corners of the star, so it runs on over the stone and falls from the landing's own edge, between the two stairs that go down there. The lowest corner is open. z, and half the width that is free. */
-    const noses = Array.from({ length: P.WELL.tiers }, (_, t): [number, number] => { const c = P.CROSSINGS.find((q) => q.tier === t && q.face === 0)!.top, open = t === P.WELL.tiers - 1; return open ? [zc - P.WELL.pit + t * P.WELL.inset, 0.9] : [c[3]![1], c[2]![0]] })
+    /** Where it leaves each tier: the landings fill the corners of the star, so it runs on over the stone and falls from the landing's own corner, between the two stairs that go down there. The lowest corner is open. z, half the width that is free, and whether the edge draws back from the middle (-1) or comes forward. */
+    const noses = Array.from({ length: P.WELL.tiers }, (_, t): [number, number, number] => { const open = t === P.WELL.tiers - 1, c = P.CROSSINGS.find((q) => q.tier === (open ? 0 : t) && q.face === 0 && q.from === 'point')!.top; return open ? [zc - P.WELL.pit + t * P.WELL.inset, 0.9, 1] : [c[2]![1], 0.35, -1] })
     /** From the basin over the terrace into the corner of the well that points to it, and there from step to step. */
     const stream = (x: number) => {
       const { path, add, arc } = road(), wide: number[] = [], as = (h: number) => { while (wide.length < path.length) wide.push(h) }
       add(FALL_FOOT + 0.1, -0.05); as(1.3); add(zc - P.WELL.pit - 0.4, 0.03); as(1)
-      noses.forEach(([z0, h], t) => {
-        const last = t === P.WELL.tiers - 1, z = z0 + (Math.abs(x) / 1.3) * h; add(z - (last ? 0.4 : 1.1), -t * 3 + 0.05); as(last ? 1 : Math.max(0.5, h * 1.3)); add(z, -t * 3 + 0.05); as(h)
+      noses.forEach(([z0, h, lean], t) => {
+        const last = t === P.WELL.tiers - 1, z = z0 + lean * (Math.abs(x) / 1.3) * h; add(z - (last ? 0.4 : 1.1), -t * 3 + 0.05); as(last ? 1 : Math.max(0.5, h * 1.3)); add(z, -t * 3 + 0.05); as(h)
         arc(z + 0.1, -t * 3, last ? F.foot : -(t + 1) * 3 + 0.02, last ? 0.45 : 0.8, 8); as(h * 1.1); if (!last) { add(z + 1.5, -(t + 1) * 3 + 0.05); as(Math.min(0.8, h * 1.9)) }
       })
       return path.map(([a, b, c, d], k): Way[number] => [a, b, c, d, wide[k]!])

@@ -56,21 +56,28 @@ export const WELL_STAIR = { z0: WELL.zc + WELL.pit, z1: WELL.zc + WELL.pit - 21,
 const flight = (_: number, z: number) => -WELL_STAIR.drop * Math.min(1, Math.max(0, (WELL_STAIR.z0 - z) / (WELL_STAIR.z0 - WELL_STAIR.z1)))
 
 /**
- * Crossing stairs on the faces of the well, as at Chand Baori: from a landing at either end of a face two flights come down and out, and meet before its
- * middle, so that every face carries a triangle of steps with a hollow behind it. Beside the main flight, where a face has only part of its length, one flight has to do.
+ * Crossing stairs on the faces of the well, as at Chand Baori: every flight lies flat against its wall and is like every other, thirteen risers and twelve treads, so wide, with a kerb on its open side.
+ * On the upper three terraces two go down each face towards one another, one from the landing in the star's point and one from the landing round its inner corner, the same on either side of the
+ * face's middle, with bare wall between their feet. The lower two terraces are too short for that: there one goes down each face, from the landing in the point, so that the two of a point are each other's
+ * mirror. Beside the main flight, where a face has only part of its length, one goes down away from it, and none where there is no room for a whole one.
  */
-export interface Crossing { tier: number; face: number; /** the landing at the top, level with the terrace it leaves: as far as the first step */ top: readonly Pt[]; /** where it meets the terrace, and the way out over the edge */ lip: readonly [Pt, Pt]; out: Pt; /** the middle of the flight's upper and lower end */ p: Pt; q: Pt; w: number; y0: number; y1: number }
+export const FLIGHT = { w: 1.05, kerb: 0.12, /** how far a landing and a flight with its kerb stand out from the wall */ deep: 1.17, risers: 13, tread: 0.25 }
+export interface Crossing { tier: number; face: number; /** where it begins: in the star's point, at its inner corner, or beside the main flight */ from: 'point' | 'corner' | 'main'; /** the landing at the top, level with the terrace it leaves: as far as the first step */ top: readonly Pt[]; /** where it meets the terrace, and the way out over the edge */ lip: readonly [Pt, Pt]; out: Pt; /** the slope one walks on: it begins half a tread before the landing's edge and ends half a tread beyond the last step, so that it goes through the middle of every tread */ p: Pt; q: Pt; w: number; y0: number; y1: number }
 export const CROSSINGS: Crossing[] = (() => {
-  const out: Crossing[] = [], w = 1.05
+  const out: Crossing[] = [], { w, deep: D, risers, tread } = FLIGHT, run = (risers - 1) * tread, E = 0.05, T = Math.tan(rad(22.5))
   for (let t = 0; t < WELL.tiers; t++) { const v = starPoints(C2, tierR(t), WELL.turns); for (let e = 0; e < 16; e++) {
     const pt = e % 2 ? (e + 1) % 16 : e, A = v[pt], B = v[e % 2 ? e : e + 1], L = Math.hypot(B[0] - A[0], B[1] - A[1]), u: Pt = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], m: Pt = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]
     let n: Pt = [-u[1], u[0]]; if ((C2[0] - m[0]) * n[0] + (C2[1] - m[1]) * n[1] < 0) n = [-n[0], -n[1]]
-    const at = (s: number, d: number): Pt => [A[0] + u[0] * s + n[0] * d, A[1] + u[1] * s + n[1] * d], south = pt === 8, first = south ? 5.3 : pt === 0 ? 1.45 : 1.1, last = L - 0.05, reach = t === WELL.tiers - 1 ? 2.5 : 2.2, y0 = -t * WELL.tierH, y1 = y0 - WELL.tierH
-    const go = (s: number, k: 1 | -1, mid: number, far = reach) => { const a = at(s + k * 0.35, 0.5), b = at(mid - k * 0.42, far), l = Math.hypot(b[0] - a[0], b[1] - a[1]), f = 0.3 / l, p: Pt = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], before = (q: Pt) => ((q[0] - p[0]) * (b[0] - a[0]) + (q[1] - p[1]) * (b[1] - a[1])) / l, tip = k === 1 && !south && !(pt === 0 && t === WELL.tiers - 1), all = tip ? [at(-0.05, -0.05), at(s + 1.5, -0.05), at(s + 1.5, 1.25), at(1.25, 1.25)] /* it fills the star's point, half and half with that of the next face: both end on the line that halves it, or a wedge stays open between them */ : [at(s, -0.05), at(s + k * 1.5, -0.05), at(s + k * 1.5, 1.25), at(s, 1.25)]
-      const top = all.flatMap((q, i): Pt[] => { const r = all[(i + 1) % 4], m = before(q), o = before(r), cut: Pt = [q[0] + ((r[0] - q[0]) * m) / (m - o), q[1] + ((r[1] - q[1]) * m) / (m - o)]; return [...(m <= 0 ? [q] : []), ...(m <= 0 !== o <= 0 ? [cut] : [])] })
-      out.push({ tier: t, face: e, top, lip: [top[0], top[1]], out: n, p, q: b, w, y0, y1 }) }
-    if (pt === 0 && t === WELL.tiers - 1) go(2.9, 1, last + 0.1, 0.62) // beside the lane of the dive: one flight, along the wall, away from it
-    else if (last - first > 4.2) { const mid = (first + last) / 2; go(first, 1, mid); go(last, -1, mid) } else if (last - first > 2.7) go(last, -1, Math.max(first + 0.35, last - 4.2))
+    /** s metres from the star's point along the wall, d out from it */
+    const at = (s: number, d: number): Pt => [A[0] + u[0] * s + n[0] * d, A[1] + u[1] * s + n[1] * d], y0 = -t * WELL.tierH, y1 = y0 - WELL.tierH, south = pt === 8, beside = 5.3, pair = L >= 2 * (D + run) + 0.8
+    const go = (from: Crossing['from'], s: number, k: 1 | -1, top: Pt[]) => out.push({ tier: t, face: e, from, top, lip: [top[0], top[1]], out: n, p: at(s - (k * tread) / 2, w / 2), q: at(s + k * (run + tread / 2), w / 2), w, y0, y1 })
+    // in the star's point the landing is half of a square, up to the line that halves the point: the other half is that of the next face
+    const point = () => go('point', D, 1, [at(-E, -E), at(D, -E), at(D, D)])
+    // round the inner corner it is half of a nose, up to the line that halves the corner; where the next face has none, it ends square to its own wall
+    const corner = (whole: boolean) => { const g = whole ? T : 0; go('corner', L - D, -1, [at(L - E * g, -E), at(L - D, -E), at(L - D, D), at(L + D * g, D)]) }
+    const alone = e === 6 || e === 9 // their neighbours stand beside the main flight and go down the other way, or there is none
+    if (south) { if (L - beside >= D + run + 0.9) go('main', beside + D, 1, [at(beside, -E), at(beside + D, -E), at(beside + D, D), at(beside, D)]) }
+    else if (pair) { point(); corner(!alone) } else if (!(pt === 0 && t === WELL.tiers - 1)) point() // none beside the lane of the dive: there is no floor for its landing
   } }
   return out
 })()
@@ -244,7 +251,7 @@ export const NORTH_LAMPS: Lit[] = [
 /** Oil lamps along the edges of the upper four tiers, clear of the stairs and of the water that runs down between them. */
 export const TIER_DIYAS: Vec3[] = TIERS.slice(0, 4).flatMap((s, t) => {
   const q = swell(outline(s).rings()[0], 0.35), tops = byTier[t], out: Vec3[] = []
-  q.forEach((a, i) => { const b = q[(i + 1) % q.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 1.1)); for (let k = 0; k < n; k++) { const f = (k + 0.5) / n, x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f; if ((z > C2[1] && Math.abs(x) < WELL.stair + 0.5) || (z < C2[1] && Math.abs(x) < 4.4) || tops.some((c) => c.top.holds(x, z, -0.55)) || (t && strips.some((c) => c.c.tier === t - 1 && c.way.holds(x, z, -0.2)))) continue; out.push([x, -t * WELL.tierH, z]) } })
+  q.forEach((a, i) => { const b = q[(i + 1) % q.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / (t ? 1.5 : 1.1))); for (let k = 0; k < n; k++) { const f = (k + 0.5) / n, x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f; if ((z > C2[1] && Math.abs(x) < WELL.stair + 0.5) || (z < C2[1] && Math.abs(x) < 4.4) || tops.some((c) => c.top.holds(x, z, -0.55)) || (t && strips.some((c) => c.c.tier === t - 1 && c.way.holds(x, z, -0.2)))) continue; out.push([x, -t * WELL.tierH, z]) } })
   return out
 })
 
