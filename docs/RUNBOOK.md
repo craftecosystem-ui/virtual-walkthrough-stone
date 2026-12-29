@@ -15,3 +15,13 @@ In Git Bash write `CHIP=RTX npx tsx â€¦` instead of `$env:CHIP='RTX'; npx tsx â€
 Each first says which chip Chrome draws with, and stops when it is not the one named. They change no setting of the computer: let Chrome have the right chip in the way already used there for other measurements.
 
 The results lie in `scripts/out/here`: `dark/dark-<part>.json` with pictures of the largest patches, `table/table.txt` with the single turns beside it, `pictures/eyes-<room>-<turn>-<hour>.jpg` with `eyes.json`, `opens/opens-<tier>-<room>-<side>.jpg`. `chip.txt` in each folder names the chip.
+
+## Packages held back
+
+Looked up and tried on 29 December 2026. All other packages the museum names itself and that were raised that day are at their newest stable release.
+
+| Package | Stays at | Newest | Why | Can move when |
+|---|---|---|---|---|
+| `typescript` (TypeScript 6, for ESLint, `next build` and one test) | 6.0 | 7.1.2 | typescript-eslint 8.79.0 asks for `>=4.8.4 <6.1.0`. With 7.1.2 ESLint stops with "Error: typescript-eslint does not support TS 7.0." `next build` itself compiles and starts its check with 7.1.2, and then stops at `tests/unit/stone-own-keys.test.ts`: "TS2339: Property 'createSourceFile' does not exist", since 7 no longer has that part of TypeScript 6 | typescript-eslint works with TypeScript 7, and that test reads the code another way |
+
+`npm run typecheck` uses TypeScript 7.1.2 already (`@typescript/native`).
