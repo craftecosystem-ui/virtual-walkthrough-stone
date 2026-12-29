@@ -26,4 +26,6 @@ test('beside the rooms lit anew by name a room may keep its light, though never 
   assert.deepEqual(keepsBy('nave', was, { ...was, stepwell: 'x' }, ['stepwell']), ['stepwell']); assert.deepEqual(keepsBy('nave', was, was, ['stepwell']), [])
   assert.deepEqual(keepsBy('nave', was, { ...was, nave: 'x', court: 'x', terrain: 'x' }, ['stepwell']), []); assert.deepEqual(keepsBy('stepwell', was, { ...was, stepwell: 'x' }, ['stepwell', 'lotus']), [])
   assert.deepEqual(keepsBy('nave', was, { ...was, stepwell: 'x' }, []), [])
+  // stone that stands like this in the committed museum already may stand beside kept light, other stone may not
+  assert.deepEqual(keepsBy('nave', was, { ...was, stepwell: 'x', court: 'y' }, ['stepwell'], { court: 'y', nave: 'z' }), ['stepwell', 'court'].sort((a, b) => Object.keys(was).indexOf(a) - Object.keys(was).indexOf(b))); assert.deepEqual(keepsBy('nave', was, { ...was, court: 'y' }, ['stepwell'], { court: 'other' }), [])
 })
