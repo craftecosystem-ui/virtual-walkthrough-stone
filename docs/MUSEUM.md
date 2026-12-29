@@ -243,6 +243,7 @@ A work shown larger than life says so in the first line of its label, with its t
 | Hours | bounced light is traced beforehand for day, evening and night, and blended to the height of the real sun at the visitor's clock and place. The height is real, the direction is not |
 | Direct sun | one shadow map for each sun, drawn when the hour changes |
 | Night | a large moon, 9 degrees wide where the real one is half a degree, stands where the night's shadows say (`src/stone/engine/moon.ts`) |
+| Clouds over the Rim | only there, and in flight over it: heaped clouds round the horizon and low cloud in the canyons, which come up in five seconds when one steps out (`src/stone/engine/clouds.ts`). They are those of the museum of metal, turned so that this museum’s sun and moon light them. `?clouds=off` leaves them out; cloud set in Sutradhar thins them |
 | Rain, storm | chosen in the sky menu. Rain: grey sky, streaks, wet stone and rings on the water, only where no roof is above; the stored light is a dry day's, dimmed. The storm adds gusts, puddles, lightning and thunder; with reduced motion no bolt is drawn |
 | Lamp | `F` lights the way and brings out the carving; on an open work it can be moved |
 | Water | ripples, splashes and bubbles answer the visitor (`src/stone/engine/water.ts`) |

@@ -40,6 +40,7 @@ import { raysIn, shone } from './rays'
 import { borrowed, extra } from './behind'
 import { Carved, type Lit } from './carved'
 import { face, MOON, moon } from './moon'
+import { Clouds, covered, skyWith, wanted } from './clouds'
 import { ROW } from '../world/wayin'
 import { noFlame, Alight, bowlAt, otherAt, DIM, DUSK, FACING, type Lit as Needy, placed as onFloor } from './alight'
 import { cloudUniform, lampOn, ofGrade, overcast, Lights, ownLight, ownRoom, tuned, waved } from '../sutradhar/light'
@@ -692,7 +693,9 @@ export class Engine {
     return (this.moonrise ??= face((u, w, h) => this.reader.read(u, w, h), this.tier === 'high').then((t) => { if (this.dead) return; this.moon.uniforms.uMoon.value = t; this.gl.initTexture(t); this.moon.uniforms.uMoonW.value.set(MOON * setting('sky', 'moon'), 7) }).catch(() => { setTimeout(() => (this.moonrise = null), LOST) }))
   }
   private dome!: THREE.Mesh<THREE.SphereGeometry, THREE.RawShaderMaterial>
-  private skyOf(fs: string) { return raw(S.SKY_VS, fs, { ...this.u, ...this.moon.uniforms }, { side: THREE.BackSide, depthWrite: false }) }
+  /** The clouds that come up over the Rim; everywhere else there are none. */
+  private clouds: Clouds | null = null
+  private skyOf(fs: string) { const up = this.clouds && fs === this.moon.fs ? this.clouds : null; return raw(S.SKY_VS, up ? skyWith(fs) : fs, { ...this.u, ...this.moon.uniforms, ...up?.uniforms }, { side: THREE.BackSide, depthWrite: false }) }
   /** What is wrong with the sky as this chip draws it, looked at once in a corner of the museum's own picture, by itself, about the place of the moon and of the day's sun; nothing when it shows. */
   private skyFault(): string {
     const n = 16, t = this.post.scene; if (t.width < n || t.height < n) return ''
@@ -748,9 +751,10 @@ export class Engine {
     } catch { k.n = 3 /* it cannot be read here */ } finally { k.busy = false }
   }
   private sky() {
+    if (wanted()) this.clouds = new Clouds(this.gl, this.u, raw, this.tier, this.chunks.flatMap((c) => (c.zone === 'land' || c.zone === 'terrain' ? [{ geometry: c.source, lo: new V(...this.man.chunks[c.zone]!.lo), ext: this.man.chunks[c.zone]!.ext }] : [])))
     const m = (this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), this.skyOf(this.moon.fs)))
     m.frustumCulled = false; m.renderOrder = 5 // after the rock, so only visible sky is shaded
-    this.scene.add(m)
+    m.onBeforeRender = (_gl, _s, cam) => { if (this.clouds?.lens(cam)) m.material.uniformsNeedUpdate = true }; this.scene.add(m); if (this.clouds) this.scene.add(this.clouds.sea)
   }
 
   private pools() {
@@ -1476,7 +1480,7 @@ export class Engine {
     for (const q of this.placed.values()) q.root.visible = false; for (const m of [this.stands, ...this.standsBy]) if (m) m.visible = false
     const st = [...this.stoneU.values(), ...[...this.placed.values()].map((q) => q.uniforms), ...this.liveU.values(), ...this.water.map((w) => w.u)], on = st.map((u) => [u.uCube.value, u.uCubeOn?.value]); for (const u of st) { u.uCube.value = this.black; if (u.uCubeOn) u.uCubeOn.value = 0 } this.extras(false)
     const w = this.moon.uniforms.uMoonW.value, was = w.x; w.x = 0 // polished stone mirrors the night's own glow, as it always did
-    rt.texture.generateMipmaps = f === 5; this.gl.setRenderTarget(rt, f); this.gl.render(this.scene, cam); this.gl.setRenderTarget(null); w.x = was; for (const m of [this.stands, ...this.standsBy]) if (m) m.visible = true
+    rt.texture.generateMipmaps = f === 5; this.gl.setRenderTarget(rt, f); const face_ = () => this.gl.render(this.scene, cam); if (this.clouds) this.clouds.without(face_); else face_(); this.gl.setRenderTarget(null); w.x = was; for (const m of [this.stands, ...this.standsBy]) if (m) m.visible = true
     this.extras(true); st.forEach((u, i) => { u.uCube.value = on[i][0]; if (u.uCubeOn) u.uCubeOn.value = on[i][1] })
     if (f === 5) { for (const s of P.STATIONS) { const l = s.zone === z && this.makers[s.id] ? this.stationUniforms(s) : null; if (l) { l.uCube.value = rt.texture; l.uCubeOn.value = 1 } } const u = this.stoneU.get(z); if (u) { u.uCube.value = rt.texture; u.uCubeOn.value = 1 } for (const q of this.placed.values()) if (q.slot.zone === z) { q.uniforms.uCube.value = rt.texture; q.uniforms.uCubeOn.value = 1; q.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const x = (m.material as THREE.RawShaderMaterial).uniforms; x.uCube = q.uniforms.uCube; x.uCubeOn = q.uniforms.uCubeOn } }) } for (const w of this.water) if (w.zones.includes(z)) w.u.uCube.value = rt.texture }
   }
@@ -1873,7 +1877,8 @@ export class Engine {
     for (const [z, { gold, shade }] of Object.entries(TRIM)) { const u = this.stoneU.get(z), lift = shade + (1 - shade) * this.cur.w[2]; if (u) for (const [n, k] of [['uGoldCol', gold], ['uSky', lift], ['uLampCol', lift]] as const) (u[n].value as THREE.Vector3).copy(this.u[n].value as THREE.Vector3).multiplyScalar(k) }
     this.dusk(this.cur.w[2]!, this.seen(zone))
     if (ours) { ours.apply(this.u, (id) => { const r = id.replace(STANDS, ''); return r in EXPO ? r : null }, this.stoneU, [...this.placed.values()].map((q) => ({ uniforms: q.uniforms, slot: q.slot })), this.water, (this.u.uTorch.value as THREE.Vector4).w > 0, dt); this.u.uHaze.value = this.haze * ours.haze(air ? 'rim' : zone, dt) }
-    this.post.moon = (this.u.uW.value as THREE.Vector3).z > 0.003 && this.moon.uniforms.uMoonW.value.x > 0
+    if (this.clouds) { if (this.stocked) this.clouds.step(); this.clouds.update(step === 0 ? Infinity : dt, zone === 'rim' && !this.inspect, this.u.uW.value as THREE.Vector3, (this.u.uStorm.value as THREE.Vector4).x, covered(s.hour)) }
+    this.post.moon = ((this.u.uW.value as THREE.Vector3).z > 0.003 && this.moon.uniforms.uMoonW.value.x > 0) || (this.clouds?.shown.x ?? 0) > 0
     const draw = (cam: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => { this.reflect(cam); if (cam === this.camera) this.veil(zone); this.gl.setClearColor(0x020202, 1); this.gl.setRenderTarget(this.post.scene); this.gl.clear(); this.gl.render(this.scene, cam); this.post.lid = this.inspect || this.film.playing || this.rig ? Math.min(1, this.post.lid + dt * 3) /* they have eyes of their own: the visitor stands still meanwhile */ : this.visitor.lid; this.post.settled = !!this.inspect && this.inHand > 1.5; this.post.wet.set((this.u.uWater.value as THREE.Vector4).x, s.still ? 9 : this.wet.out); this.post.run(cam, this.expo, this.u.uTime.value as number, null, to) }
     if (this.eyes) for (const e of this.eyes) draw(e.cam, e.to); else { draw(c, null); if (step === undefined && !lack && !this.inspect && s.phase === 'walk') void this.trueSky(zone) }
     this.stats = { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, programs: this.gl.info.programs?.length ?? 0, ms: performance.now() - t0, scale: this.scale }
@@ -1885,5 +1890,5 @@ export class Engine {
     for (let k = 0; k < 400; k++) { const e = this.camera.position, z = get().zone; const todo = [...this.placed.values()].filter((q) => this.seen(z).includes(q.slot.zone) && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < 60 && q.state !== 3 && (!q.far || (near && !q.near && Math.hypot(q.slot.x - e.x, q.slot.z - e.z) < this.grade.near))); if (!todo.length && !this.busy && !this.cubeJobs.length) break; await new Promise((r) => setTimeout(r, 30)) }
   }
   teleport(x: number, z: number, yaw: number, pitch: number, y: number) { this.stopped.kept = false /* set down there, not walked */; this.film.stop(); this.visitor.place(x, z, yaw, pitch, y) }
-  dispose() { this.dead = true; this.packUp(); this.drenched?.dispose(); this.gone.abort(); this.pull.abort(); this.signs?.dispose(); this.panels?.dispose(); this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.helper?.stop(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
+  dispose() { this.dead = true; this.clouds?.dispose(); this.packUp(); this.drenched?.dispose(); this.gone.abort(); this.pull.abort(); this.signs?.dispose(); this.panels?.dispose(); this.rooms.stop(); this.reader.stop(); cancelAnimationFrame(this.raf); for (const v of this.live.values()) v.dispose(); this.live.clear(); this.ro.disconnect(); this.visitor.dispose(); this.helper?.stop(); this.wet.dispose(); this.clock.dispose(); for (const q of this.placed.values()) this.drop(q); for (const r of this.cubes.values()) r.dispose(); this.mirror?.dispose(); this.post.dispose(); this.gl.dispose() }
 }
