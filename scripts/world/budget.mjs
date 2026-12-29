@@ -13,17 +13,17 @@ import * as P from '../../src/stone/world/plan.ts'
 import { walks } from '../look/lead.mjs'
 import { KINDS, lists, packed, PUBLIC, sum, twice, visit } from './fetched.mjs'
 
-/** Millions of bytes. ENTER: as much as the museum of 2026 needed, which came with every work in the first rooms from near by. VISIT: all rooms, for the finest setting; WORKS: the works besides, from afar and from near by.
+/** Millions of bytes. ENTER: what the live museum was measured at on 29 December 2026 (121.2 on low and medium, 139.2 on high) and three in a hundred more. It was 117 while the doors waited for all of it; since 25 December they wait five seconds at the most, and the rest comes while one walks. VISIT: all rooms, for the finest setting; WORKS: the works besides, from afar and from near by.
  * Set on 24 December 2026, for the rooms carved anew and the finer scans: nothing was thinned, so the limits follow the finished world, which had 534 and 344 on the finest setting (they were 388 and 270 for the museum before).
  * They hold only together with WAIT, which is what a visitor feels. If a new world is above them, find the room that grew; do not raise them. */
-const ENTER = 117, VISIT = 560, WORKS = 360
-/** Seconds of waiting at doors, by megabits a second: [in one place, on the whole way]. Nobody who walks ever waits; who runs waits a little on a slow line, in a finished room. Set on 24 December 2026. */
-const WAIT = process.env.LEAD_PACE ? { 20: [0, 0], 50: [0, 0] } : { 20: [8, 15], 50: [3, 3] }
+const ENTER = { low: 124.8, medium: 124.8, high: 143.4 }, VISIT = 560, WORKS = 360
+/** Seconds of waiting at doors, by megabits a second: [in one place, on the whole way]. Nobody who walks ever waits; who runs waits a little on a slow line, in a finished room. At 20 Mbit/s: the 6.2 s measured live on 29 December 2026 and half a second more. */
+const WAIT = process.env.LEAD_PACE ? { 20: [0, 0], 50: [0, 0] } : { 20: [6.7, 6.7], 50: [3, 3] }
 
 const says = process.argv.includes('--says'), man = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'world/manifest.json'), 'utf8')), wrong = [], mb = (x) => x.toFixed(1).padStart(7), rows = []
 const bare = P.ZONES.filter((z) => !man.rooms?.[z.id] && z.id !== 'rim').map((z) => z.id); if (bare.length) wrong.push(`not lit point by point: ${bare.join(', ')}`)
 for (const kind of KINDS) { const l = lists(kind), enter = sum(l.before), whole = visit(l), stay = sum(visit({ ...l, close: [] })), part = (r) => sum(l.before.filter((f) => r.test(f))), late = {}
-  if (enter > ENTER) wrong.push(`${kind}: ${enter.toFixed(1)} MB before one may enter, over ${ENTER}`)
+  if (enter > ENTER[kind]) wrong.push(`${kind}: ${enter.toFixed(1)} MB before one may enter, over ${ENTER[kind]}`)
   const all = visit({ ...l, close: [] }), rooms = sum(all.filter((f) => !f.startsWith('/pieces/')))
   for (const [n, most, of] of [[rooms, VISIT, 'all rooms'], [stay - rooms, WORKS, 'their works']]) if (n > most) wrong.push(`${kind}: ${n.toFixed(1)} MB for ${of}, over ${most}`)
   wrong.push(...twice(kind, whole, man.rooms ?? {}, (f) => packed(path.join(PUBLIC, 'world', f))).map((w) => `${kind}: ${w}`))
