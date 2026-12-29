@@ -229,6 +229,8 @@ export class Stroll {
   }
   get end() { return this.path[this.path.length - 1] }
   get time() { return this.t }
+  /** Somebody else holds the walker: that is nothing in the way, and no time is counted for it. */
+  held() { this.still = 0 }
   /** Metres still to go. */
   left(b: Body) { const p = this.path[this.i]; return Math.hypot(p.x - b.p.x, p.z - b.p.z) + this.rest[this.i] }
   /** On the straight way to the end. */

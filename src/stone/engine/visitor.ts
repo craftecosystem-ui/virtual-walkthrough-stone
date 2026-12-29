@@ -271,7 +271,7 @@ export class Visitor {
   keep() { const s = this.stood, c = this.e.camera; s.at.copy(this.pos); s.eye = this.eye; s.yaw = this.yaw; s.pitch = this.pitch; s.from.copy(c.position); s.turn.copy(c.quaternion) }
   /** Stopped at that place, before a room that is not here yet; with `turned` the head stays there too. Where one is walking to is kept: the way goes on when the room has come. */
   stop(turned: boolean) {
-    const s = this.stood, c = this.e.camera; this.pos.copy(s.at); this.body?.stop(s.at); this.eye = s.eye; c.position.copy(s.from)
+    const s = this.stood, c = this.e.camera; this.pos.copy(s.at); this.body?.stop(s.at); this.trip?.walk?.held(); this.eye = s.eye; c.position.copy(s.from)
     if (turned) { this.yaw = this.to.yaw = this.was.yaw = s.yaw; this.pitch = this.to.pitch = this.was.pitch = s.pitch; c.quaternion.copy(s.turn) } c.updateMatrixWorld()
   }
 
