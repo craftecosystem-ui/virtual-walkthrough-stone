@@ -14,6 +14,7 @@ import type { Engine } from './engine'
 import { tell, type Surface } from './events'
 import { buzz } from './buzz'
 import { openPad } from './pad'
+import { SIGN, signFor } from './pointers'
 import { arrival, beforeStation, beforeWork, type Pose } from '../world/before'
 import { aimAt, FloorMarks, type Aim } from './walkto'
 import { get, set, subscribe } from './state'
@@ -117,14 +118,14 @@ export class Visitor {
       if (!this.drag) { if (ev.pointerType === 'mouse') this.mouse = n; return }
       const g = this.drag; if (ev.pointerId !== g.id) return
       const dx = ev.clientX - g.x, dy = ev.clientY - g.y; g.x = ev.clientX; g.y = ev.clientY
-      if (!g.far && Math.hypot(g.x - g.x0, g.y - g.y0) > (ev.pointerType === 'mouse' ? STEADY : FINGERTIP)) { g.far = true; if (s.phase === 'walk') { this.halt(); this.point(null); c.style.cursor = 'grabbing' } }
+      if (!g.far && Math.hypot(g.x - g.x0, g.y - g.y0) > (ev.pointerType === 'mouse' ? STEADY : FINGERTIP)) { g.far = true; if (s.phase === 'walk') { this.halt(); this.point(null); c.style.cursor = SIGN.turn } }
       if (s.phase === 'inspect') e.orbit(-dx * 0.006, dy * 0.004)
       else if (s.phase === 'walk') this.hand(-dx * g.look, dy * g.look)
     })
     on(c, 'pointerup', (ev) => {
       if (get().held && ev.pointerType === 'mouse') { if (ev.button === 0 && get().phase === 'walk') this.click(new THREE.Vector2(0, 0)); return }
       this.fingers.delete(ev.pointerId); if (this.pinch) { this.pinch = 0; const left = [...this.fingers][0]; if (left) this.drag = { id: left[0], x: left[1].x, y: left[1].y, x0: left[1].x, y0: left[1].y, far: true, look: LOOK * FINGER }; return }
-      const g = this.drag; if (!g || g.id !== ev.pointerId) return; this.drag = null; if (ev.pointerType === 'mouse') { this.mouse = at(ev); c.style.cursor = 'grab'; if (get().phase === 'walk') this.point(aimAt(e, this.mouse)) }
+      const g = this.drag; if (!g || g.id !== ev.pointerId) return; this.drag = null; if (ev.pointerType === 'mouse') { this.mouse = at(ev); c.style.cursor = SIGN.rest; if (get().phase === 'walk') this.point(aimAt(e, this.mouse)) }
       if (!g.far && ev.button === 0 && get().phase === 'walk') this.click(at(ev))
     })
     on(document, 'pointerlockchange' as keyof WindowEventMap, () => { set({ held: document.pointerLockElement === c }); if (document.pointerLockElement !== c) this.mouse = null })
@@ -147,7 +148,7 @@ export class Visitor {
   private point(a: Aim | null) {
     const was = this.over; this.aim = a; if (this.over && this.over !== was) set({ near: this.over }) // its name shows at once; the page looks for what is near by itself
     const swims = !!this.body && this.body.wet !== 'dry', floor = a?.k === 'floor' && (!a.wet || swims) && setting('walking', 'click') ? a : null
-    this.marks?.hover(floor && floor.p, floor?.n); if (this.mouse && !this.drag) this.e.canvas.style.cursor = a?.k === 'work' || a?.k === 'station' ? 'pointer' : floor ? 'default' : 'grab'
+    this.marks?.hover(floor && floor.p, floor?.n); if (this.mouse && !this.drag) this.e.canvas.style.cursor = signFor(a, !!floor)
   }
 
   /* ---- going somewhere by oneself */

@@ -160,7 +160,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
   // choices that belong to the whole document: clay's stylesheet reads them there
   useEffect(() => { const h = document.documentElement, was = h.lang, l = languageOf(lang); h.lang = l.tag; h.dir = l.dir; return () => { h.lang = was; h.removeAttribute('dir') } }, [lang])
   useEffect(() => { document.title = `${t('door.enter')} · ${site}` }, [t, site])
-  useEffect(() => { const c = document.documentElement.classList; c.toggle('a11y-contrast', prefs.contrast); c.toggle('a11y-large', prefs.large); c.toggle('a11y-reduce-motion', prefs.still); return () => c.remove('a11y-contrast', 'a11y-large', 'a11y-reduce-motion') }, [prefs.contrast, prefs.large, prefs.still])
+  useEffect(() => { const c = document.documentElement.classList; c.toggle('a11y-contrast', prefs.contrast); c.toggle('a11y-large', prefs.large); c.toggle('a11y-reduce-motion', prefs.still); c.toggle('own-pointer', prefs.pointer); return () => c.remove('a11y-contrast', 'a11y-large', 'a11y-reduce-motion', 'own-pointer') }, [prefs.contrast, prefs.large, prefs.still, prefs.pointer])
   // the rooms' names on the boards beside their doors, once the letters they are cut in are there
   const built = phase !== 'loading', barred = useStone(() => (touched() ? setting('rooms', 'closed').join() : ''))
   useEffect(() => {
