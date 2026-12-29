@@ -132,11 +132,27 @@ npx tsx scripts/world/scatter.mjs <folder of downloaded glTFs>
 npx tsx scripts/world/collide.mjs
 npx tsx scripts/world/settle.mjs         # cuts the gathered rooms' walls into patches, and puts the light of their corners aside; after light.mjs --gather
 npx tsx scripts/look/sees.mjs out/sees.json && npx tsx scripts/look/sees.mjs --table out public/world   # which rooms can be seen from each square metre of floor, looked up in the stone itself; on runners ("sees" in the branch's name), after settle.mjs and again whenever the stone has changed: land.mjs and the tests stop at a table made for other stone, also one whose holes were closed after the bake (its name carries the hash of every part); bare.mjs lays the finished stone bare for it, and rays.mjs has to be run again as well
-npx tsx scripts/world/carried.mjs --looks public/world         # the one exception: on 29 December 2026 three small things on the Descent's stairs and one in the Quarry were mended in the finished files, corners by less than 5 mm and the ends of six sills added, and the tables carried over with the proof (scripts/world/carried.json; the tables say `made` for which stone). Goes when these rooms are next carved: its test then says so
+npx tsx scripts/world/carried.mjs --looks public/world         # the exception of 29 and 30 December 2026: see 'Where the shown stone is not the maker's' below
 npx tsx scripts/look/unseen.mjs out low   # on a runner: 1,200 views from places drawn by lot; no room may show that the table does not name
 npx tsx scripts/world/check.mjs
 npx tsx scripts/world/roam.mjs 280
 ```
+
+### Where the shown stone is not the maker's
+
+On 29 and 30 December 2026 a few small things were mended in the finished files, without new light and without new tables. `scripts/world/carried.mjs` does it and `scripts/world/carried.json` keeps the way back; `tests/unit/stone-carried.test.ts` proves that taken back the files are the old ones byte for byte, that no corner moved more than 5 mm, and that looks, sun and rain meet the same stone. The tables say `made` for which stone they were worked out.
+
+In the finished files, not in what the maker lays by itself:
+- the Descent: the ends of the friezes on the side flights; the narrow walls behind the slabs' ends, 3 mm back (`BEHIND`); the knocked walls beside the main stair, 3 mm back where they lap under the calm ones; the sill of six landings, which goes on to the creeper (`sill`). The walls one touches (`touch.bin`) do not know that sill: a hand goes 7.5 cm into it, the eye stays 19 cm clear;
+- the Quarry: the strip under the wedge holes, 4 mm back (`LAP`).
+
+At seven places in Ring, Hall and Cleft the bake of 29 December came out darker than that of 93eb66e3, for a reason not yet found.
+
+The next bake must bring:
+- these cures laid by the maker itself (`sides` and `tiers` with `BEHIND`, the strip in the Quarry with `LAP`, and the six sills laid as far as the creeper), and new walls to touch with them. Then `carried.mjs`, `carried.json` and their test go; the test says so by itself once these rooms are carved anew;
+- the reason for the seven dark places (Hall: -7, 11, -98.5; 11, 2, -108; -22.5, 9.5, -98. Ring: -22.5, 7, 35; 6.5, 6.5, 45. Cleft: 4, 6.5, 48.5; -1, 6.5, 47.5), before Ring, Hall and Cleft are lit again;
+- mouldings whose coarse triangles keep to the lines of the profile: where the slanted and the upright face of one meet in a zigzag, Low shows hard patches of light and dark.
+
 
 Every room of the plan is lit, and nothing need be named: `scripts/world/stones.mjs` gives the carved room where its carving fits the plan, and
 otherwise a plain one from the plan's own outlines, floors, stairs and openings (run it to see which is which). `bake.mjs --only ring,upper` lights a
