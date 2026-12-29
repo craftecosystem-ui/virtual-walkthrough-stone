@@ -1,6 +1,7 @@
 # Everything that follows the last bake, in one go: a branch after/<anything>, with the number of the light run in .github/light-run.
 # The bake is put in place (land.mjs), and on it: all tests as on the way to main, the robots, what a visit fetches, the opening on every kind of
 # machine, triangles from every room, the first step after a click, the pictures of the landing page, and a rehearsal of the sculptures' way to the CDN.
+# With "early" in the name only what need not wait for the tables of tables.yml: the robots and the pictures of the home page on which the Descent is seen; with "rest" only what early leaves out.
 # Nothing is published here and nothing committed: the pictures (landing) and the figures are looked at first. See the skill walkthrough-build, release.md.
 name: after the bake
 
@@ -55,6 +56,7 @@ jobs:
 
   tests:
     needs: land
+    if: ${{ !contains(github.ref_name, 'early') }}
     name: tests, as for main
     runs-on: ubuntu-latest
     timeout-minutes: 100
@@ -77,6 +79,7 @@ jobs:
 
   robots:
     needs: land
+    if: ${{ !contains(github.ref_name, 'rest') }}
     name: robots ${{ matrix.seed }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -94,6 +97,7 @@ jobs:
 
   visit:
     needs: land
+    if: ${{ !contains(github.ref_name, 'early') }}
     name: every page
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -117,6 +121,7 @@ jobs:
         with: { name: 'pages', path: out, if-no-files-found: ignore, retention-days: 7 }
 
   cdn:
+    if: ${{ !contains(github.ref_name, 'early') }}
     name: the sculptures, rehearsed
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -130,6 +135,7 @@ jobs:
 
   opens:
     needs: land
+    if: ${{ !contains(github.ref_name, 'early') }}
     name: the museum opens, ${{ matrix.quality }}
     runs-on: macos-15
     timeout-minutes: 60
@@ -155,6 +161,7 @@ jobs:
 
   views:
     needs: land
+    if: ${{ !contains(github.ref_name, 'early') }}
     name: triangles and the first step
     runs-on: macos-15
     timeout-minutes: 90
@@ -181,12 +188,13 @@ jobs:
 
   pictures:
     needs: land
+    if: ${{ !contains(github.ref_name, 'rest') }}
     name: landing page, ${{ matrix.part }}
     runs-on: macos-15
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix: { part: [rooms, features, panels-a, panels-b, film] }
+      matrix: { part: "${{ fromJSON(contains(github.ref_name, 'early') && '[\"stepwell\",\"f-stairs\",\"f-dive\"]' || '[\"rooms\",\"features\",\"panels-a\",\"panels-b\",\"film\"]') }}" }
     env: { NEXT_TELEMETRY_DISABLED: 1, CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -214,7 +222,7 @@ jobs:
   gather:
     needs: pictures
     name: landing page, gathered
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !contains(github.ref_name, 'early') && !contains(github.ref_name, 'rest') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

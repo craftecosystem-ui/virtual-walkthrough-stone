@@ -1,4 +1,5 @@
 # For a branch descent/…: the stairs of the Descent from the same places in the evening, by night and by day on Medium and High, on Mac runners, which have a graphics chip.
+# Several machines share the places, evening and night on Medium first; with "without" in the name only the two looks from the terraces are taken, to be set beside another state.
 # With a number in .github/descent-run the stone and light of that run of light.yml are laid in first; without it the committed museum is photographed. Nothing is deployed, no secret is used.
 name: descent
 
@@ -36,10 +37,10 @@ jobs:
   pictures:
     needs: carve
     if: ${{ !cancelled() && needs.carve.result != 'failure' }}
-    name: ${{ matrix.tier }}
+    name: ${{ matrix.set }}
     runs-on: macos-15
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { tier: [medium, high] } }
+    strategy: { fail-fast: false, matrix: { set: "${{ fromJSON(contains(github.ref_name, 'without') && '[\"medium west,south gold,day\"]' || '[\"medium west,south gold,night\",\"medium inner,point gold,night\",\"medium west,south,inner,point,beside day\",\"high west,south,inner,point gold,night,day\",\"medium above,over,northeast,tier2,tier3,lower,top,foot,maintop,mainfoot,beside gold,night,day\",\"high above,over,northeast,tier2,tier3,lower,top,foot,maintop,mainfoot,beside gold,night,day\"]') }}" } }
     env: { CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome, LOAD_MS: '600000' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,7 +54,7 @@ jobs:
         run: npx tsx scripts/look/lay-room.mjs trial stepwell && echo ANY_TABLE=1 >> "$GITHUB_ENV" # the table of what is seen is of the old stone
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: if [ -s .github/descent-run ]; then gh run download "$(cat .github/descent-run)" -n world-7 -D ../baked && cp -R ../baked/. public/world/ && echo ANY_TABLE=1 >> "$GITHUB_ENV"; fi # the tables are of the old stone
-      - run: npx tsx scripts/look/descent.mjs out ${{ matrix.tier }}
+      - run: npx tsx scripts/look/descent.mjs out ${{ matrix.set }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: 'descent-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+        with: { name: 'descent-${{ strategy.job-index }}', path: out, if-no-files-found: ignore, retention-days: 14 }

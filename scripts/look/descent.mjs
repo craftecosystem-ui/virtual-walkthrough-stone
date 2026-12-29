@@ -1,11 +1,11 @@
 /**
  * The stairs of the Descent from the same places, in the evening, by night and by day, with what each picture costs. The places are written out, not reckoned from the plan, so that two states of the stone can be laid side by side.
- *   npx tsx scripts/look/descent.mjs <out folder> [tier] [name,name]
+ *   npx tsx scripts/look/descent.mjs <out folder> [tier] [name,name] [hour,hour]
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import { jpeg, open, stand } from './browser.mjs'
-const [out = 'out', tier = 'medium', only] = process.argv.slice(2)
+const [out = 'out', tier = 'medium', only, hours = 'gold,night,day'] = process.argv.slice(2)
 export const PLACES = {
   above: [[0.02, 40, -153.4], [0, -15, -154]], over: [[13, 22, -124], [0, -10, -158]],
   south: [[0, 2.2, -122.6], [0, -9, -160]], west: [[-31.6, 2.4, -154], [0, -9, -154]], northeast: [[22.3, 2.4, -176.3], [0, -9, -154]],
@@ -16,7 +16,7 @@ export const PLACES = {
 }
 fs.mkdirSync(out, { recursive: true }); const { page, close } = await open(tier), sums = {}
 try {
-  for (const hour of ['gold', 'night', 'day']) for (const [name, [eye, look]] of Object.entries(PLACES)) {
+  for (const hour of hours.split(',')) for (const [name, [eye, look]] of Object.entries(PLACES)) {
     if (only && !only.split(',').includes(name)) continue
     fs.writeFileSync(path.join(out, `${name}-${tier}-${hour}.jpg`), jpeg(await stand(page, hour, eye, look)))
     const s = await page.evaluate(() => { const { e } = window.S, g = e.gl.getContext(), b = new Uint8Array(4), ms = []; for (let k = 0; k < 24; k++) { const t = performance.now(); e.frame(0.016); g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); ms.push(performance.now() - t) } ms.sort((p, q) => p - q); return { calls: e.stats.calls, triangles: e.stats.triangles, ms: +ms[12].toFixed(1) } })

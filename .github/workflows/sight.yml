@@ -1,0 +1,38 @@
+# For a branch sight/…: the table of what is seen from every floor, made of the looks of the run of light.yml named in .github/light-bare, on that run's own bare stone.
+# For a bake of which every share of the looks has its answer but one was marked red (a lost graphics card, looked at once more on a new page): the table need not wait until the whole bake has ended and is started again.
+# It waits until all ten answers are there. The artifact `sight` is what .github/sight-run asks for. Nothing is deployed, no secret is used.
+name: sight
+
+on:
+  push:
+    branches: ['sight/**']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: sight-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  table:
+    name: the table of what is seen
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env: { GH_TOKEN: '${{ github.token }}', NODE_OPTIONS: '--max-old-space-size=11000' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: |
+          run="$(cat .github/light-bare)"
+          for k in $(seq 60); do n="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" --paginate --jq '.artifacts[]|select(.name|startswith("sees-macos"))|.name' | wc -l)"; echo "$n of 10"; [ "$n" -ge 10 ] && break; sleep 30; done
+          gh run download "$run" --pattern 'sees-macos*' -D looks && gh run download "$run" -n bare -D ../bare && cp -R ../bare/. public/world/
+      # every share whole: as many places as it was given, and stone seen from each
+      - run: |
+          node -e "const fs=require('fs'),l=fs.readdirSync('looks').flatMap(d=>fs.readdirSync('looks/'+d).map(f=>JSON.parse(fs.readFileSync('looks/'+d+'/'+f)))),n=l.reduce((s,j)=>s+j.places.length,0);console.log(l.length,'shares',n,'of',l[0].of);if(l.length!==10||n!==l[0].of||new Set(l.map(j=>j.stone)).size!==1||l.some(j=>j.places.some(p=>!Object.keys(p.at(-1)).length)))process.exit(1)"
+      - run: npx tsx scripts/look/sees.mjs --table looks public/world && mkdir sight && cp public/world/sight.bin public/world/manifest.json sight/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: sight, path: sight, retention-days: 14 }
