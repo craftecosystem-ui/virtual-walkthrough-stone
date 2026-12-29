@@ -73,6 +73,14 @@ every wall, stair, lamp and stand is; the carver, the light, walking, the map an
 show comes from `/api/stone/content`, and from the collection built into the app when no server answers. `src/site.ts`
 makes this build the stone museum, and every per-site row it reads or writes carries `site = 'stone'`.
 
+<p align="center">
+  <a href="docs/architecture/plan-live.png"><img src="docs/architecture/plan-live.png" width="820" alt="Floor plan of the museum as it stands, north at the top: the Cleft, the court with the tower, the Hall of Pillars and the Descent on one line, the other rooms around them, the Upper Walk and the Rim beside"></a>
+</p>
+
+The floor plan, drawn from that same file: twenty-one places, 201 stands for 186 works, and 114 straight flights in the Descent.
+All drawings are on one page, [docs/architecture/index.html](docs/architecture/index.html). GitHub shows its source; download it with
+its folder and open it in a browser, or read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ```mermaid
 %%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","secondaryColor":"#FAEECD","secondaryTextColor":"#1E1B2E","secondaryBorderColor":"#CD9200","tertiaryColor":"#F3F1FA","tertiaryTextColor":"#1E1B2E","tertiaryBorderColor":"#A7A3BC","mainBkg":"#F2E9FE","nodeBorder":"#9148D2","nodeTextColor":"#1E1B2E","lineColor":"#AA69E9","textColor":"#857F9E","edgeLabelBackground":"#F9F5FF","clusterBkg":"#F9F5FF","clusterBorder":"#D6B6FB","titleColor":"#762CB1","noteBkgColor":"#FAEECD","noteTextColor":"#1E1B2E","noteBorderColor":"#CD9200","actorBkg":"#F2E9FE","actorBorder":"#9148D2","actorTextColor":"#1E1B2E","actorLineColor":"#AA69E9","signalColor":"#AA69E9","signalTextColor":"#857F9E","labelBoxBkgColor":"#F2E9FE","labelBoxBorderColor":"#9148D2","labelTextColor":"#1E1B2E","loopTextColor":"#857F9E","activationBkgColor":"#E7D5FE","activationBorderColor":"#9148D2","sequenceNumberColor":"#FFFFFF","transitionColor":"#AA69E9","transitionLabelColor":"#857F9E","stateLabelColor":"#1E1B2E","stateBkg":"#F2E9FE","compositeBackground":"#F9F5FF","compositeTitleBackground":"#F2E9FE","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F9F5FF","relationColor":"#AA69E9","relationLabelBackground":"#F9F5FF","relationLabelColor":"#1E1B2E"}}}%%
 flowchart TB

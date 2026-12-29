@@ -6,6 +6,14 @@
 Approved by the owner on 23 December 2026 and being built in stages. Until a stage is live, the museum still runs on `src/stone/world/plan.ts`; the numbers of the proposal are in
 `scripts/architecture/design.mjs`, are tested by `check.mjs` (and stage by stage by `stages.mjs`) and drawn by `draw.mjs`, and every figure below comes from one of the two or is marked as an estimate.
 
+**The museum as it stands:** [floor plan](architecture/plan-live.png) ([SVG](architecture/plan-live.svg)), drawn from `src/stone/world` by `npx tsx scripts/architecture/live.ts`:
+21 places on three drawings, 201 stands for 186 works, 114 straight flights in the Descent (30, 30, 28, 14 and 12 from the top terrace down) and eight turning stairs.
+Run the script again when the plan changes, and take the PNG from the SVG in a browser window of 1770 by 1850.
+
+![Floor plan of the museum as it stands, north at the top, with the Upper Walk and the Rim beside the ground](architecture/plan-live.png)
+
+The drawings below are the design of 23 December 2026.
+
 | Drawing | |
 |---|---|
 | [Plan at eye level](architecture/plan.png) ([SVG](architecture/plan.svg)) | with the Upper Walk in the corner and the section lines A, B, C |
