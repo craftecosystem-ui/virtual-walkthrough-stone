@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import * as P from '../../src/stone/world/plan.ts'
-import { sightOf, stoneName } from '../../src/stone/engine/sight.ts'
+import { stoneName } from '../../src/stone/engine/sight.ts'
 import { open } from './browser.mjs'
 /** Points of the six pictures from which on a room shows as more than a crumb: about twenty by twenty points of a screen. */
 const PLAIN = 150
@@ -37,8 +37,11 @@ if (file === '--table') { // every file of the folder together: room by room wha
     const out = zlib.gzipSync(Buffer.concat([len, head, body]), { level: 9 }); fs.writeFileSync(path.join(world, 'sight.bin'), out); fs.writeFileSync(f, JSON.stringify({ ...man, sight: true })); console.log(`sight.bin: ${floors.length} places, ${(out.length / 1e3).toFixed(0)} kB`) }
   process.exit(0) }
 if (file === '--beside') { // a table made earlier, put to a world of the same stone, however it is lit
-  const b = fs.readFileSync(second), f = path.join(world, 'manifest.json'), man = JSON.parse(fs.readFileSync(f, 'utf8')); if ((await sightOf(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))).stone !== stoneName(man)) throw new Error('the table is of another stone')
-  fs.writeFileSync(path.join(world, 'sight.bin'), b); fs.writeFileSync(f, JSON.stringify({ ...man, sight: true })); console.log('the table goes with it'); process.exit(0) }
+  // the bare stone's files have other names than the same stone with its light. What has to agree is the stone's own mark, room by room (manifest.stone); a file without one goes by its name
+  const b = zlib.gunzipSync(fs.readFileSync(second)), n = b.readUInt32LE(0), head = JSON.parse(b.subarray(4, 4 + n)), f = path.join(world, 'manifest.json'), man = JSON.parse(fs.readFileSync(f, 'utf8')), stone = stoneName(man)
+  const marks = (name) => name.split(', ').map((q) => q.split(' ').slice(0, 2).join(' ')), was = marks(head.stone), now = marks(stone), other = [...now.filter((q) => !was.includes(q)), ...was.filter((q) => !now.includes(q))]; if (other.length) throw new Error(`the table is of another stone: ${other.join(', ')}`)
+  const named = Buffer.from(JSON.stringify({ ...head, stone })), len = Buffer.alloc(4); len.writeUInt32LE(named.length)
+  fs.writeFileSync(path.join(world, 'sight.bin'), zlib.gzipSync(Buffer.concat([len, named, b.subarray(4 + n)]), { level: 9 })); fs.writeFileSync(f, JSON.stringify({ ...man, sight: true })); console.log('the table goes with it'); process.exit(0) }
 // one place in every square metre of every floor that can be walked, the eye in turn as low as a child's in a headset, seated, standing and at the top of a jump; and places on every water, for what it mirrors
 const [mine, of] = second.split('/').map(Number), at = []
 for (let x = Math.floor(P.REACH.x0); x <= P.REACH.x1; x++) for (let z = Math.floor(P.REACH.z0); z <= P.REACH.z1; z++) { const ys = []; for (const [dx, dz] of [[0.5, 0.5], [0.15, 0.15], [0.85, 0.15], [0.15, 0.85], [0.85, 0.85]]) for (const y of P.floorsAt(x + dx, z + dz)) if (P.walkable(x + dx, z + dz, y) && !ys.some((q) => Math.abs(q - y) < 0.5)) { ys.push(y); at.push([x + dx, z + dz, y, [0.55, 1.15, P.EYE, P.EYE + 0.95][(x & 1) + 2 * (z & 1)], P.zoneIn(x + dx, y + P.EYE, z + dz)]) } }
