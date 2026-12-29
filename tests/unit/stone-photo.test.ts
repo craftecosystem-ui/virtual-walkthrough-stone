@@ -44,6 +44,6 @@ test('of a wall of which only some faces are wanted, only their corners come alo
 })
 
 test('what stone mirrors in a photograph has the clouds over the Rim, the light that arrives has not; without them the rays are what they were', () => {
-  const on = raysWith(true), off = raysWith(false); assert.ok(on.includes('c=uKind==1?skyOver(')); assert.ok(!off.includes('uClouds') && off.includes('c=skyAt(vec3(d.x,abs(d.y),d.z),lod)'))
+  const on = raysWith(true), off = raysWith(false); for (const p of [on, off]) { const code = p.replace(/\/\*[^]*?\*\//g, '').replace(/\/\/.*$/gm, ''), told = new Set([...code.matchAll(/uniform (?:highp )?\w+ ([^;]+);/g)].flatMap((m) => m[1]!.split(',').map((n) => n.trim().replace(/\[.*/, '')))); assert.deepEqual([...new Set(code.match(/\bu[A-Z]\w*\b(?!\()/g))].filter((n) => !told.has(n)), [], 'whatever the program asks for it also names') } assert.ok(on.includes('c=uKind==1?skyOver(')); assert.ok(!off.includes('uClouds') && off.includes('c=skyAt(vec3(d.x,abs(d.y),d.z),lod)'))
   for (const s of ['uClouds', 'uTurn', 'uFar', 'uAcross', 'uUpward', 'uFore']) assert.equal(on.split(new RegExp(`uniform \\w+ ${s};`)).length, 2)
 })
