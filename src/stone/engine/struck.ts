@@ -14,12 +14,13 @@ const side = new THREE.Vector3(), up = new THREE.Vector3(), beside = new THREE.R
 export function formAt(o: THREE.Object3D, ray: THREE.Ray, hair: number, far = Infinity): number {
   const l = meshesOf(o).filter((m) => comes(m, ray, hair, far)); if (!l.length) return Infinity
   side.set(-ray.direction.z, 0, ray.direction.x); if (side.lengthSq() < 1e-6) side.set(1, 0, 0); side.normalize(); up.crossVectors(side, ray.direction); beside.direction.copy(ray.direction)
-  for (const [a, b] of ROUND) { beside.origin.copy(ray.origin).addScaledVector(side, a * hair).addScaledVector(up, b * hair); const t = Math.min(...l.map((m) => meets(m, beside))); if (t < far) return t }
+  for (const [a, b] of hair ? ROUND : ROUND.slice(0, 1)) { beside.origin.copy(ray.origin).addScaledVector(side, a * hair).addScaledVector(up, b * hair); const t = Math.min(...l.map((m) => meets(m, beside))); if (t < far) return t }
   return Infinity
 }
 /** The first of the works a ray strikes before `far`, and how far off; the copy at true size beside a work means that work. */
 export function struck<T extends { far: THREE.Object3D | null; copy?: THREE.Object3D | null; radius: number; piece: { height: number; real?: number } }>(works: Iterable<T>, ray: THREE.Ray, far: number): { q: T; t: number } | null {
   let best: { q: T; t: number } | null = null
-  for (const q of works) for (const [o, tall] of [[q.far, q.piece.height], [q.copy, q.piece.real ?? 0]] as const) { if (!o) continue; const t = formAt(o, ray, Math.min(0.02, Math.max(0.003, tall * 0.015)), best?.t ?? far); if (t < Infinity) best = { q, t } }
+  // a hair of room about a form only where the ray strikes none: else the edge of a near one would hide all of a small one behind it
+  for (const room of [0, 1]) { if (best) break; for (const q of works) for (const [o, tall] of [[q.far, q.piece.height], [q.copy, q.piece.real ?? 0]] as const) { if (!o) continue; const t = formAt(o, ray, room * Math.min(0.02, Math.max(0.003, tall * 0.015)), best?.t ?? far); if (t < Infinity) best = { q, t } } }
   return best
 }
