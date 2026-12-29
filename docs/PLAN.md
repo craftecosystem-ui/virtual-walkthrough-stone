@@ -155,14 +155,15 @@ drawing, and `stone-least.test.ts` has nothing left that is still due. Where it 
 | Hall of Pillars | 11 m high | the same, and a corbelled dome of nine courses up to 17.6 over its middle | the great thing of the hall, hidden until one stands between the pillars |
 | Star Chamber | a dome | eleven courses, ring within ring, up to the eye | |
 | Descent, crossing stairs | a pair on every face | 114 flights, flat against their walls and all alike (1.05 m wide, 13 risers of 23 cm, 12 treads of 25 cm): a mirrored pair on every face of tiers 1 to 3, one on every face of tiers 4 and 5. The two faces beside the main flight carry one on tiers 1 and 2 and none below, the two beside the lane of the dive none on tier 5 | a pair needs 8.3 m of wall and the lower faces have 7.5 and 5.9; where a whole flight has no room to end, there is none |
-| Descent, lowest flights | the same steep run | 49 to 54 degrees on tiers 4 and 5, 32 to 53 above | as at Chand Baori |
+| Descent, steepness of the crossing stairs | the same steep run | 43 degrees on every tier | all alike, as at Chand Baori |
+| Descent, lamps | along the edges of the tiers | there, and one on a bracket at each corner where two flights share a landing, one in each angle under a point of the star (not where the stream falls), and at the foot of the walls beside the main flight | the closed sides of the stairs are large; by night the lamps light them |
 | The dive | a ledge | a tongue of rock 8 m long in the middle of the ledge, parting the fall, and a lane of deep water under it | from the ledge itself one would strike the tiers |
 | Pool | a bed at -20 | the same, with a shelf at -15 all round to stand on | swimmers get out anywhere |
 | Dark Room | part of the way to the Colossus | a place of its own (`ante`) with its own name, sound and seal | |
 | Quarry | an open wedge | blocks in rows, hollows where blocks were lifted, benches in the rock above | not a bare box |
 | Lotus Court | an open wedge | blind arches, small windows above, two trees, benches in the rock | the same |
 | Moon courts, Colossus | walls | blind arches and small upper arches | the same |
-| Descent, walls beside the great stair | bare | on the landings small niches with standing figures, and a creeper with flowers and veined leaves (`stair.py`), drawn for this place, not taken from a scan | one passes them a step away |
+| Descent, walls beside the great stair | bare | raking walls of its own with a coping, a pier with a bud at every opening to a terrace; on the landings small niches with standing figures, and a creeper with flowers and veined leaves (`stair.py`), drawn for this place, not taken from a scan | one passes them a step away |
 | Court of the Moon | outer wall | a pond at night: lilies open, lotuses shut, geese, the moon growing from field to field among its twenty-seven mansions (`pond.py`); drawn for this room, not taken from scans | the friezes of geese and lotuses of old India |
 
 The stands of the northern rooms opened empty and have been filled since; `EMPTY_NORTH` still names them (`cell-1` to `cell-9`, `quarry-1` to `-5`, `dawn-1` to `-3`, `moon-1` to `-3`), and since then `dawn-4` to `-6` on one sill, `moon-4`, `lotus-1`, `frieze-c4` and `-c5` either side of one slab. Of the 201 stands fifteen are free today: six in the Workshop, three on the Rim, one in the Bazaar, five in the Hall of Pillars.
