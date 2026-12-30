@@ -139,7 +139,7 @@ export class Water {
   look = (gl: THREE.WebGLRenderer, cam: THREE.Camera, self: THREE.Mesh) => {
     const src = this.e.post.scene, u = this.u, on = gl.getRenderTarget() === src, near = on ? this.near(cam.position) : 0; u.uBehindOn.value = near; if (!near) return
     const P = (cam as THREE.PerspectiveCamera).projectionMatrix.elements, dst = this.behind
-    ;(u.uProj.value as THREE.Vector4).set(P[10], P[14], 1 / src.width, 1 / src.height); if (dst.width !== src.width || dst.height !== src.height) dst.setSize(src.width, src.height)
+    ;(u.uProj.value as THREE.Vector4).set(1 + P[10], P[14], 1 / src.width, 1 / src.height); if (dst.width !== src.width || dst.height !== src.height) dst.setSize(src.width, src.height)
     const pr = gl.properties, fbo = (t: THREE.WebGLRenderTarget) => pr.get(t) as { __webglFramebuffer?: WebGLFramebuffer; __webglMultisampledFramebuffer?: WebGLFramebuffer }
     gl.initRenderTarget(dst); const from = fbo(src).__webglMultisampledFramebuffer ?? fbo(src).__webglFramebuffer, to = fbo(dst).__webglFramebuffer; if (!from || !to) { u.uBehindOn.value = 0; return }
     // the picture is copied once for all the water in it, and only as far as that water can bend it into view; again only for an eye under the surface, where water drawn since lies in what this one looks at
@@ -166,7 +166,7 @@ export class Water {
     const [x0, y0, x1, y1] = want, c = gl.getContext() as WebGL2RenderingContext, cut = c.isEnabled(c.SCISSOR_TEST); if (cut) c.disable(c.SCISSOR_TEST)
     c.bindFramebuffer(c.READ_FRAMEBUFFER, from); c.bindFramebuffer(c.DRAW_FRAMEBUFFER, to); c.blitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, c.DEPTH_BUFFER_BIT, c.NEAREST)
     c.bindFramebuffer(c.READ_FRAMEBUFFER, from); c.bindFramebuffer(c.DRAW_FRAMEBUFFER, from); if (cut) c.enable(c.SCISSOR_TEST)
-    ;(u.uProj.value as THREE.Vector4).set(P[10], P[14], 1 / W, 1 / H); (u.uSoftBox.value as THREE.Vector4).set(x0, y0, x1, y1); u.uSoft.value = k
+    ;(u.uProj.value as THREE.Vector4).set(1 + P[10], P[14], 1 / W, 1 / H); (u.uSoftBox.value as THREE.Vector4).set(x0, y0, x1, y1); u.uSoft.value = k
   }
 
   /** Something meets the water at x, z: `r` metres wide, pushing it `h` metres. */

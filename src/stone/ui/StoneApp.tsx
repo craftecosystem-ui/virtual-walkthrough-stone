@@ -87,7 +87,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
 
   useEffect(() => {
     if (trouble !== 'none') return
-    const box = host.current!; let dead = false, engine: Engine | null = null, off = () => {}, uncount = () => {}, unpace = () => {}, noise: Sound | null = null
+    const box = host.current!; let dead = false, engine: Engine | null = null, off = () => {}, uncount = () => {}, unpace = () => {}, uncheck = () => {}, noise: Sound | null = null
     const canvas = document.createElement('canvas'); canvas.tabIndex = 0; canvas.setAttribute('role', 'application'); canvas.setAttribute('aria-label', tr().t('canvas.label'))
     box.append(canvas)
     const lost = (ev: Event) => {
@@ -114,7 +114,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         applyFilm(KEYS, content.film); const pieces = onDays(content.pieces) as typeof content.pieces, detach = attach(e)
         // the curator's studio shows this page in a frame and sends every edit
         const studio = connectStudio({ onContent: (c) => { applyFilm(KEYS, c.film); const l = onDays(c.pieces) as typeof c.pieces; set({ pieces: l }); e.setPieces(l) }, onShow: (id) => { if (get().phase !== 'loading') visitPiece(id) }, onFilm: (t) => { if (get().phase !== 'loading') playFrom(t) } })
-        const dusk = openDaylight(e, back ? 'keep' : readLink().hour ?? (content.opening === 'local' ? null : content.opening)); off = () => { detach(); studio.close(); dusk() }; set({ pieces }); window.__museum = handle(e) as never
+        const dusk = openDaylight(e, back ? 'keep' : readLink().hour ?? (content.opening === 'local' ? null : content.opening)); off = () => { detach(); studio.close(); dusk() }; set({ pieces }); window.__museum = handle(e) as never; if (q.has('check')) void import('./check').then((m) => { if (!dead) uncheck = m.check(e) }).catch(() => {})
         const l = readLink(), goal = !!back || !!(l.at || l.piece || l.zone || l.station) // a link into a room: that room comes before all others, behind the opening page
         await e.load(pieces, (n) => { if (!dead) set({ progress: goal ? n * 0.6 : n }) }, goal)
         if (dead) return
@@ -129,7 +129,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         if (returning) { returning = false; Regain.stands(Date.now()) }
       } catch (x) { if (!dead) { console.error(x); report(x, 'load'); setTrouble('load') } }
     })()
-    return () => { dead = true; canvas.removeEventListener('webglcontextlost', lost); uncount(); unpace(); off(); onCue(null); noise?.dispose(); setSound(null); if (engine) { engine.dispose(); engine.gl.forceContextLoss() } canvas.remove(); delete window.__museum }
+    return () => { dead = true; canvas.removeEventListener('webglcontextlost', lost); uncount(); unpace(); uncheck(); off(); onCue(null); noise?.dispose(); setSound(null); if (engine) { engine.dispose(); engine.gl.forceContextLoss() } canvas.remove(); delete window.__museum }
   }, [tier, trouble, round, exhibition, forced, q, shots, hush])
 
   // the language: a link's wins, then the one chosen before; the words arrive a moment later

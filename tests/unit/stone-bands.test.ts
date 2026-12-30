@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bands, LUMP, share } from '../../src/stone/engine/pace'
+import { arrived, bands, LUMP, share } from '../../src/stone/engine/pace'
 
 test('a layered picture goes up in pieces that cover every row of every layer once', () => {
   for (const [wide, high, deep] of [[4096, 2912, 3], [2560, 1888, 3], [1280, 944, 3], [640, 474, 3], [6, 3, 20], [1, 1, 20]]) {
@@ -16,4 +16,8 @@ test('one frame sends no more than its share, and always something', () => {
   const it = bands(2912, 3, 1024 * 16)[Symbol.iterator](), sizes = { next: () => { const q = it.next(); return q.done ? { done: true as const, value: undefined } : { done: false as const, value: q.value.bytes } } }
   let frames = 0; for (;;) { let sent = 0; const done = share({ next: () => { const q = sizes.next(); sent += q.done ? 0 : q.value; return q } }, LUMP, 1e9); frames++; assert.ok(sent <= LUMP && (done || sent > 0)); if (done) break }
   assert.equal(frames, 5) // 36 MB
+})
+test('where a chip drops the pieces of a packed picture every layer goes over whole', () => {
+  assert.deepEqual([...bands(1456, 3, 512 * 16, Infinity)].map((b) => [b.z, b.y, b.h, b.from]), [0, 1, 2].map((z) => [z, 0, 1456, z * 364 * 512 * 16]))
+  const px = new Uint8Array(64).fill(255); assert.ok(arrived(px)); px.fill(0, 32); assert.ok(!arrived(px), 'the second piece is missing')
 })

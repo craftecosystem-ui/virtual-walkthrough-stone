@@ -123,7 +123,7 @@
     ]
   },
   "stats": {
-    "label": "At a glance: twenty-one places, sixty-four pillars, a tower 31 metres high, twenty-three languages",
+    "label": "At a glance: twenty-one places, sixty-four pillars, a tower 34.7 metres high to its gilded tip, twenty-three languages",
     "tiles": [
       {
         "icon": "building-2",
@@ -140,9 +140,9 @@
       {
         "icon": "layers",
         "kicker": "Tower",
-        "value": "31",
+        "value": "34.7",
         "unit": "m",
-        "label": "Standing in the court's moat"
+        "label": "From the floor to its gilded tip"
       },
       {
         "icon": "languages",

@@ -54,6 +54,7 @@ test('only those with no height to give ask for the floor the plan means', () =>
     'scripts/architecture/plan-before.ts': 'the plan of the day before, kept as it was',
     'src/stone/live-visitors/protocol.ts': 'visitors whose page is from before heights were sent',
     'src/stone/ui/StoneApp.tsx': 'the hook of the picture scripts, which give x and z',
+    'src/stone/ui/mapSpot.ts': 'a click on the flat map has no height: of two floors in the room that was clicked, the one the plan means',
     'src/stone/sound/rooms.ts': 'the country between two open rooms, crossed in the air: its ground is what lies under the sky',
     'scripts/world/rooms/cleft.mjs': 'the slope of the cleft', 'scripts/world/scatter.mjs': 'the slope of the cleft',
   }

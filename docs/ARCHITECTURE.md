@@ -8,11 +8,22 @@ Approved by the owner on 23 December 2026 and being built in stages. Until a sta
 
 **The museum as it stands:** [floor plan](architecture/plan-live.png) ([SVG](architecture/plan-live.svg)), drawn from `src/stone/world` by `npx tsx scripts/architecture/live.ts`:
 21 places on three drawings, 201 stands for 186 works, 114 straight flights in the Descent (30, 30, 28, 14 and 12 from the top terrace down) and eight turning stairs.
-Run the script again when the plan changes, and take the PNG from the SVG in a browser window of 1770 by 1850.
+The script also draws the [small rooms enlarged](architecture/plan-live-details.png) and the [visitor's map](architecture/map-live.png). Run it again when the plan changes, and take
+each PNG from its SVG in a browser window of the size the script prints.
+
+The side views as built, A–A to G–G, are drawn by `npx tsx scripts/architecture/live-sections.ts`: the cut rock from the plan and the finished stone in `public/world/touch.bin`, what is seen
+beyond the cut from that stone alone, every height and length from the plan's own numbers. It writes the SVG and the PNG, and names any label that touches another. The lines of the
+cuts are in `scripts/architecture/section-lines.ts`. Every drawing is shown on one page, [DRAWINGS.md](DRAWINGS.md).
 
 ![Floor plan of the museum as it stands, north at the top, with the Upper Walk and the Rim beside the ground](architecture/plan-live.png)
 
-The drawings below are the design of 23 December 2026.
+[![Long section A–A of the museum as it stands, looking west: the Cleft goes down to the court, where the tower stands 34.7 metres to its gilded tip; then the Hall of Pillars under its dome, the Descent with its water 14.2 metres below the floor, and the great fall behind it](architecture/section-long-live.png)](architecture/section-long-live.png)
+
+[![Two cross sections of the museum as it stands, looking north. B–B: the White Gallery, the court with the tower and the Sanctum in it, and the Nave. C–C: the Nine Cells, the Descent under the great fall, the Gallery of Reliefs and the Court of the Colossus](architecture/section-cross-live.png)](architecture/section-cross-live.png)
+
+Two more sheets, as built: [D–D and E–E](architecture/section-north-live.png), the northern rooms; [F–F and G–G](architecture/section-south-live.png), the southern rooms.
+
+**The design:** the drawings in this table, and all that follows on this page, are the proposal of 23 December 2026. In it the tower is 32.9 m high to its tip; it was built 34.7 m.
 
 | Drawing | |
 |---|---|

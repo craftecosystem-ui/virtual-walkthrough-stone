@@ -45,7 +45,7 @@ import { ROW } from '../world/wayin'
 import { noFlame, Alight, sillBowls, bowlAt, otherAt, DIM, DUSK, FACING, type Lit as Needy, placed as onFloor } from './alight'
 import { cloudUniform, lampOn, ofGrade, overcast, Lights, ownLight, ownRoom, tuned, waved } from '../sutradhar/light'
 import { setting, stand, touched } from '../sutradhar/lines'
-import { Average, buildTree, PIECE_FACTS, numbers, Rays, rayWords, STONE_FACTS, toCard, type Traceable } from './photo'
+import { Average, buildTree, lent, PIECE_FACTS, numbers, Rays, rayWords, STONE_FACTS, toCard, told, type Traceable } from './photo'
 import { AIM, Pieces } from './pieces'
 import type { Way } from './tree'
 import { colliderOf, inPart, openCollider } from '../world/collide'
@@ -191,7 +191,7 @@ export class Engine {
   u: U
   private man!: Manifest
   private chunks: Chunk[] = []
-  private lits = new Map<string, Carved>()
+  readonly lits = new Map<string, Carved>()
   private stoneU = new Map<string, U>()
   private stands: THREE.Mesh | null = null
   private cubes = new Map<P.ZoneId, THREE.WebGLCubeRenderTarget>()
@@ -1593,7 +1593,7 @@ export class Engine {
       this.fineness(m, part * 0.6); this.worksFor(m, part) // the water's picture has fewer rows and stands farther off, and its ripples move every edge by more than a point
       // only the piece of it that the water can show is drawn: the lens is narrowed to that piece, so that stone outside it is not even sent
       framed(m.projectionMatrix, box, W, H); const lens = framed(this.vp3.copy(c.projectionMatrix), box, W, H); this.mirror.viewport.set(box[0], box[1], box[2] - box[0], box[3] - box[1]); this.mirror.scissor.copy(this.mirror.viewport); this.mirror.scissorTest = true; this.patches(m, !this.twice)
-      for (const l of this.lits.values()) if (l.group.visible) { l.show(true, m, lens); l.first.visible = this.twice } // the pillars the water sees, not those the visitor sees
+      for (const l of this.lits.values()) if (l.group.visible) { l.show(true, m, lens, undefined, 1); l.first.visible = this.twice } // the pillars the water sees, not those the visitor sees
       // nor the stone of rooms that calm water shows nowhere in the part of the round in which it lies here. Water that rain or a wader has stirred reads its picture from much farther beside its place: there everything stays
       if (this.heading && c === this.camera && this.hiding() && this.sight && this.ripples(w) < 1) { const b = this.poolBox.setFromObject(w.mesh), into = wider(looksInto(c.projectionMatrix.elements, c.matrixWorld.elements)) & wider(liesIn(c.position.x, c.position.z, b.min.x, b.min.z, b.max.x, b.max.z))
         leave([...this.chunks.map((k) => ({ room: roomOf(k.zone) as string, parts: k.first ? [k.mesh, k.first] : [k.mesh] })), ...[...this.lits.values()].map((l) => ({ room: l.id as string, parts: [l.group, l.first] }))], always(this.sight.hidden(c.position.x, c.position.y, c.position.z, this.kept(get().zone), into, 'water')), get().zone) }
@@ -1777,11 +1777,19 @@ export class Engine {
       const e0 = cam.position, plain = this.sight?.knows(e0.x, e0.y, e0.z) ? this.sight.around(e0.x, e0.z, 1.5, true, e0.y - P.EYE) : undefined, near = sees.filter((z) => z === zone || !plain || plain.has(z))
       const walls = this.chunks.filter((c) => c.zone === 'terrain' || (c.zone !== 'land' && (this.allOfIt || near.includes(roomOf(c.zone))))), keys: number[] = []; await Promise.all(walls.map((c) => this.cornered(c))); alive()
       for (const c of walls) {
-        const g = c.source, m = this.man.chunks[c.zone], S0 = g.getAttribute('_surface'), L = g.getAttribute('_light'), T = g.getAttribute('_tint'), kind = numbers(S0, 0), back = numbers(S0, 2), open = numbers(L, 0), day = numbers(L, 1), low = numbers(L, 2), tint = [0, 1, 2].map((k) => numbers(T, k)), from = [...sky.toArray(), ...sun.toArray(), ...gold.toArray()]
+        const g = c.source, m = this.man.chunks[c.zone], S0 = g.getAttribute('_surface'), L = g.getAttribute('_light'), T = g.getAttribute('_tint'), kind = numbers(S0, 0), back = numbers(S0, 2), open = numbers(L, 0), day = numbers(L, 1), low = numbers(L, 2), lamp = numbers(L, 3), tint = [0, 1, 2].map((k) => numbers(T, k)), from = [...sky.toArray(), ...sun.toArray(), ...gold.toArray()]
+        const radiance = (i: number, out: number[]) => { const mt = Math.round(kind(i)), a = alb[mt] ?? alb[0], op = open(i) ** 2, bs = (back(i) / 255) ** 2, d = day(i) ** 2 * 0.5, e = low(i) ** 2 * 0.5; for (let k = 0; k < 3; k++) out[k] = a[k] * (op * from[k] + tint[k](i) ** 2 * (bs * from[k] + d * from[k + 3] + e * from[k + 6])); out[3] = told(mt, lamp(i)) }
+        // of pillars the carved ones that are drawn, not the plain ones: from inside a hollow a ray would else meet the plain one's skin before its face, and from what stands proud nothing at all. The plain ones lend them their light
+        const bodies = c.zone === roomOf(c.zone) ? [] : (this.lits.get(roomOf(c.zone))?.bodies(cam) ?? [])
+        if (bodies.length) {
+          const P0 = g.getAttribute('position'), [X, Y, Z] = [0, 1, 2].map((k) => numbers(P0, k)), light = lent(P0.count, (i) => [m.lo[0] + X(i) * m.ext, m.lo[1] + Y(i) * m.ext, m.lo[2] + Z(i) * m.ext], radiance, bodies.map((b) => b.foot)), v = new V(); keys.push(1)
+          for (const [k, b] of bodies.entries()) { const at = b.geometry.getAttribute('position'), [x, y, z] = [0, 1, 2].map((q) => numbers(at, q)); parts.push({ geometry: b.geometry, matrix: b.matrix, radiance: (i, out) => { v.set(x(i), y(i), z(i)).applyMatrix4(b.matrix); light(k, v.x, v.y, v.z, out) } }) }
+          continue
+        }
         const some = this.traced(c, cam); keys.push(some?.key ?? 0)
-        parts.push({ geometry: g, faces: some?.faces, matrix: new THREE.Matrix4().makeTranslation(m.lo[0], m.lo[1], m.lo[2]).scale(new V(m.ext, m.ext, m.ext)), radiance: (i, out) => { const mt = Math.round(kind(i)), a = alb[mt] ?? alb[0], op = open(i) ** 2, bs = (back(i) / 255) ** 2, d = day(i) ** 2 * 0.5, e = low(i) ** 2 * 0.5; for (let k = 0; k < 3; k++) out[k] = a[k] * (op * from[k] + tint[k](i) ** 2 * (bs * from[k] + d * from[k + 3] + e * from[k + 6])); out[3] = mt } })
+        parts.push({ geometry: g, faces: some?.faces, matrix: new THREE.Matrix4().makeTranslation(m.lo[0], m.lo[1], m.lo[2]).scale(new V(m.ext, m.ext, m.ext)), radiance })
       }
-      for (const q of this.placed.values()) if (q.far && sees.includes(q.slot.zone) && Math.hypot(q.slot.x - cam.position.x, q.slot.z - cam.position.z) < 45) { const pr = q.uniforms.uProbe.value as THREE.Vector4[], e = pr.reduce((a, p) => a + p.x / 6, 0); q.far.updateMatrixWorld(true); q.far.traverse((n) => { const x = n as THREE.Mesh; if (x.isMesh) parts.push({ geometry: x.geometry, matrix: x.matrixWorld, radiance: (_, out) => { for (let k = 0; k < 3; k++) out[k] = 0.35 * (e * sky.getComponent(k)); out[3] = 13 } }) }) }
+      for (const q of this.placed.values()) if (q.far && sees.includes(q.slot.zone) && Math.hypot(q.slot.x - cam.position.x, q.slot.z - cam.position.z) < 45) { const pr = q.uniforms.uProbe.value as THREE.Vector4[], e = pr.reduce((a, p) => a + p.x / 6, 0), l = Math.sqrt(pr.reduce((a, p) => a + p.w / 6, 0) / 1.6); q.far.updateMatrixWorld(true); q.far.traverse((n) => { const x = n as THREE.Mesh; if (x.isMesh) parts.push({ geometry: x.geometry, matrix: x.matrixWorld, radiance: (_, out) => { for (let k = 0; k < 3; k++) out[k] = 0.35 * (e * sky.getComponent(k)); out[3] = told(13, l) } }) }) }
       let mark = performance.now(); this.piece.what = 'gathering the walls'; const lap = (n: string, ms?: number) => { if (ms === undefined) this.piece.what = `after ${n}`; this.laps[n] = Math.round(ms ?? performance.now() - mark); if (ms === undefined) mark = performance.now() }
       prepared(0.05); const key = JSON.stringify([this.parting, keys, sun.toArray(), gold.toArray(), sky.toArray(), parts.map((p) => [p.geometry.uuid, p.matrix.elements])]); if (this.forest && this.forest.key !== key) this.fell()
       if (this.forest) { tree = this.forest.tree; clearTimeout(this.forest.bin) } else { tree = await buildTree(parts, alb, o.signal, lap, this.parting, (k) => prepared(0.05 + 0.65 * k)); this.forest = { key, tree, bin: 0 } } alive(); prepared(0.7); const planted = !tree.textures.some((t) => (t.image as { data: unknown }).data); this.laps.megabytes = Math.round(tree.bytes / 1e6); this.laps.triangles = tree.triangles
@@ -1798,7 +1806,7 @@ export class Engine {
       const solid = new Set<THREE.Object3D>(pairs.map((p) => p[0]))
       const done = async () => { const from = performance.now(), f = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0); ctx.flush(); if (f) { for (;;) { const st = ctx.clientWaitSync(f, 0, 0); if (st !== ctx.TIMEOUT_EXPIRED) break; if (performance.now() - from < 5) await tick(); else await new Promise((k) => setTimeout(k, 1)) } ctx.deleteSync(f) } alive(); if (ctx.isContextLost()) throw new Error('The graphics card ran out of time') }
       lap('prepare'); this.show(zone, cam, this.film.aerial); const gone = new Promise<never>((_, no) => o.signal?.addEventListener('abort', () => no(new Error('cancelled')), { once: true })); gone.catch(() => {}); compiling = Promise.all([this.gl.compileAsync(this.scene, cam), this.gl.compileAsync(R.scene, R.cam)]); await Promise.race([compiling, gone]); alive(); this.darkroom.splice(0).forEach((m) => m.dispose()); lap('compile')
-      R.material.uniforms.uEye.value.copy(cam.position); rt.samples = 0; rt.dispose()
+      R.material.uniforms.uEye.value.copy(cam.position); R.material.uniforms.uTall.value = cam.projectionMatrix.elements[5] / 2; rt.samples = 0; rt.dispose()
       this.piece.what = 'the tree to the card'; if (!planted) await toCard(this.gl, tree.textures, done, (k) => prepared(0.7 + 0.3 * k)); prepared(1); lap('tree to the card')
       // A card that is kept busy too long by one piece of work gives up, and its graphics are gone. So what is drawn at full size is handed over in pieces, each waited for. How large follows what this card manages, for each
       // kind of work by itself (pieces.ts): what is quick for one kind is far too much for another.

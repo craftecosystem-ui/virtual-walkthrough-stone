@@ -26,16 +26,43 @@ export function* bands(high: number, deep: number, row: number, piece = PIECE) {
   const n = Math.max(1, Math.floor(piece / row)) * 4
   for (let z = 0; z < deep; z++) for (let y = 0; y < high; y += n) { const h = Math.min(n, high - y); yield { z, y, h, from: (z * Math.ceil(high / 4) + y / 4) * row, bytes: Math.ceil(h / 4) * row } }
 }
+/** One white block of the two packed forms our pictures come in on the devices that were tried. */
+const WHITE: Record<number, number[]> = { 0x8e8c /* BC7: laptops, and this tablet too */: [0x20, ...Array(15).fill(255)], 0x93b0 /* ASTC 4 x 4: telephones */: [252, 253, ...Array(14).fill(255)] }
+const PROBE = `#version 300 es
+precision highp float;precision highp sampler2DArray;uniform sampler2DArray uT;out vec4 o;void main(){o=textureLod(uT,vec3(.5,gl_FragCoord.y/16.,1.),0.);}`
+const told = new WeakMap<object, Map<number, boolean>>()
+/**
+ * Whether the chip keeps a packed picture that comes in pieces. Adreno 840 (OnePlus Pad 4, found on the tablet itself on 30 December 2026) keeps the first piece of each layer and drops every other without a word:
+ * a room's light was then nought beyond its first million bytes, so that shade was black and pillars could not be seen, on every level of quality. So a picture of 8 by 16 points is sent in two pieces and read back, once a visit;
+ * where the second is missing, and for packed forms nobody has tried, a layer goes over whole.
+ */
+export function pieced(g: WebGL2RenderingContext, form: number): boolean {
+  let of = told.get(g); if (!of) told.set(g, (of = new Map())); const had = of.get(form); if (had !== undefined) return had
+  const block = WHITE[form]; let good = false
+  if (block) {
+    const T = g.TEXTURE_2D_ARRAY, half = new Uint8Array(64), t = g.createTexture(), to = g.createTexture(), f = g.createFramebuffer(), va = g.createVertexArray(), p = g.createProgram(), px = new Uint8Array(64); for (let i = 0; i < 64; i += 16) half.set(block, i)
+    for (const [kind, words] of [[g.VERTEX_SHADER, '#version 300 es\nvoid main(){vec2 v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,0.,1.);}'], [g.FRAGMENT_SHADER, PROBE]] as const) { const x = g.createShader(kind)!; g.shaderSource(x, words); g.compileShader(x); g.attachShader(p, x); g.deleteShader(x) } g.linkProgram(p)
+    g.activeTexture(g.TEXTURE0); g.bindTexture(T, t); g.texStorage3D(T, 1, form, 8, 16, 2); g.texParameteri(T, g.TEXTURE_MIN_FILTER, g.NEAREST); g.texParameteri(T, g.TEXTURE_MAG_FILTER, g.NEAREST); g.bindBuffer(g.PIXEL_UNPACK_BUFFER, null); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false)
+    for (const y of [0, 8]) g.compressedTexSubImage3D(T, 0, 0, y, 1, 8, 8, 1, form, half)
+    g.bindTexture(g.TEXTURE_2D, to); g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA8, 1, 16); g.bindFramebuffer(g.FRAMEBUFFER, f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, to, 0)
+    for (const k of [g.DEPTH_TEST, g.BLEND, g.CULL_FACE, g.SCISSOR_TEST, g.STENCIL_TEST]) g.disable(k); g.colorMask(true, true, true, true); g.viewport(0, 0, 1, 16); g.useProgram(p); g.bindVertexArray(va); g.drawArrays(g.TRIANGLES, 0, 3); g.bindBuffer(g.PIXEL_PACK_BUFFER, null); g.readPixels(0, 0, 1, 16, g.RGBA, g.UNSIGNED_BYTE, px)
+    good = arrived(px); g.bindVertexArray(null); g.useProgram(null); g.bindFramebuffer(g.FRAMEBUFFER, null); g.deleteProgram(p); g.deleteVertexArray(va); g.deleteFramebuffer(f); g.deleteTexture(t); g.deleteTexture(to)
+  }
+  of.set(form, good); return good
+}
+/** `px`: the picture read back, which is white all over if both pieces are there. */
+export const arrived = (px: Uint8Array) => px.every((v) => v > 200)
 /** Hands a packed picture of several layers to the graphics chip in small pieces, and says after each how many bytes it was. It must not be in use before this has ended. */
 export function* strips(gl: THREE.WebGLRenderer, t: THREE.CompressedArrayTexture | THREE.DataArrayTexture): Generator<number, void> {
   const g = gl.getContext() as WebGL2RenderingContext, plain = (t.format as number) === THREE.RGBAFormat, all = 'isCompressedArrayTexture' in t ? t.mipmaps! : [t.image], form = new THREE.WebGLUtils(g, gl.extensions).convert(t.format as THREE.CompressedPixelFormat, t.colorSpace)!
+  let piece = PIECE; if (!plain) { const asked = told.get(g)?.has(form), was = gl.getRenderTarget(); if (!pieced(g, form)) piece = Infinity; if (!asked) { gl.resetState(); gl.setRenderTarget(was) } }
   // first the room for it alone; three.js takes it for done from then on
   t.source.dataReady = false; t.needsUpdate = true; try { gl.initTexture(t) } finally { t.source.dataReady = true }
   const on = (gl.properties.get(t) as { __webglTexture: WebGLTexture }).__webglTexture, deep = t.image.depth
   for (const [level, m] of all.entries()) {
     const d = m.data as unknown as Uint8Array, row = d.byteLength / deep / Math.ceil(m.height / 4)
     if (plain) { const size = m.width * m.height * 4; for (let z = 0; z < deep; z++) for (let y = 0, n = Math.max(1, Math.floor(PIECE / (m.width * 4))); y < m.height; y += n) { const h = Math.min(n, m.height - y), from = z * size + y * m.width * 4, k = h * m.width * 4; gl.state.bindTexture(g.TEXTURE_2D_ARRAY, on); gl.state.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); gl.state.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.texSubImage3D(g.TEXTURE_2D_ARRAY, level, 0, y, z, m.width, h, 1, g.RGBA, g.UNSIGNED_BYTE, d.subarray(from, from + k)); yield k } }
-    else for (const b of bands(m.height, deep, row)) { gl.state.bindTexture(g.TEXTURE_2D_ARRAY, on); g.compressedTexSubImage3D(g.TEXTURE_2D_ARRAY, level, 0, b.y, b.z, m.width, b.h, 1, form, d.subarray(b.from, b.from + b.bytes)); yield b.bytes }
+    else for (const b of bands(m.height, deep, row, piece)) { gl.state.bindTexture(g.TEXTURE_2D_ARRAY, on); g.compressedTexSubImage3D(g.TEXTURE_2D_ARRAY, level, 0, b.y, b.z, m.width, b.h, 1, form, d.subarray(b.from, b.from + b.bytes)); yield b.bytes }
   }
   if (t.generateMipmaps) { gl.state.bindTexture(g.TEXTURE_2D_ARRAY, on); g.generateMipmap(g.TEXTURE_2D_ARRAY) }
 }

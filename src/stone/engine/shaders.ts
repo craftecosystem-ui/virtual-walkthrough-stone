@@ -415,11 +415,14 @@ float rimK=IS(10)?smoothstep(112.,148.,max(abs(vW.x),max(vW.z-10.,-vW.z-75.))):0
 if(back)E*=.65; // it looks into a cleft of the rock, not at the whole sky its front has; and no sun falls on it (below): beside a joint the sun's map leaks, and the joint would be a bright line
 
 #if PHOTO
-ivec2 rtP=ivec2(gl_FragCoord.xy);vec3 rtR=texelFetch(uRtR,rtP,0).rgb;float rtS=texelFetch(uRtS,rtP,0).r;if(M!=11)E=texelFetch(uRtE,rtP,0).rgb;
+ivec2 rtP=ivec2(gl_FragCoord.xy);vec3 rtR=texelFetch(uRtR,rtP,0).rgb;float rtS=texelFetch(uRtS,rtP,0).r;vec4 rtE=texelFetch(uRtE,rtP,0);if(M!=11)E=rtE.rgb;
+#define HOLLOW *rtE.a // the lamps' light comes from the map, which knows nothing of carving finer than its points: hollows take from it what they take in the walking view (photo.ts, dusk)
+#else
+#define HOLLOW
 #endif
 E*=leanA;vec4 L2=L;float lamp=IS(11)?0.:pL.w*pL.w*1.6;
 // white walls hand the light on until every corner has the same: by night, when nothing but the lamps is left, the eye sees them warm near the flames and dusk between
-float late=uW.z+.5*uW.y;if(late>.01){float inG=late*gallery(vW);if(inG>0.){lampF=mix(lampF,uLampCol,.75*inG);lamp*=mix(1.,clamp(pow(lamp/.2,1.1),.2,1.3),inG);}}E+=lamp*leanL*lampF*mix(vec3(1.),T,.25);
+float late=uW.z+.5*uW.y;if(late>.01){float inG=late*gallery(vW);if(inG>0.){lampF=mix(lampF,uLampCol,.75*inG);lamp*=mix(1.,clamp(pow(lamp/.2,1.1),.2,1.3),inG);}}E+=lamp*leanL*lampF*mix(vec3(1.),T,.25) HOLLOW;
 vec3 col=A*E*mao*(IS(11)?1.:mix(mapped?1.:mix(.82,1.,pAO),1.,rimK));vec3 sp=vec3(0.);
 #ifdef RAIN
 #define DULL *dull
@@ -542,7 +545,7 @@ if(uRain>.0){float w=uRain*smoothstep(.2,.55,P.x)*(.35+.65*max(gN.y,0.));A*=1.-.
 vec3 amb=P.x*uSky+T*(bs*uSky+P.y*uSunCol+P.z*uGoldCol)+P.w*uLampCol*mix(vec3(1.),T,.3);
 
 #if PHOTO
-amb=texelFetch(uRtE,ivec2(gl_FragCoord.xy),0).rgb+P.w*uLampCol*mix(vec3(1.),T,.3);
+vec4 rtE=texelFetch(uRtE,ivec2(gl_FragCoord.xy),0);amb=rtE.rgb+rtE.a*P.w*uLampCol*mix(vec3(1.),T,.3);
 #endif
 vec3 mb=ao/(1.-A*(1.-ao)*.9);vec3 col=A*amb*mb;vec3 sp=vec3(0.); // light finds its way back out of pale carving
 float kd=max(dot(N,uKeyDir),0.)*vC.g;col+=A*uKey*kd;sp+=uKey*vC.g*ggx(N,V,uKeyDir,rough)*cav;
@@ -611,7 +614,7 @@ uniform vec3 cameraPosition;uniform sampler2D uMirror;uniform samplerCube uCube;
 float hgt(vec2 p){float t=uTime;return fbm(p*.9+vec2(t*.13,t*.09))*.55+fbm(p*2.3-vec2(t*.21,-t*.17))*.30+n2(p*9.+t*.8)*.05;}
 /** Rings where drops fall. */
 vec2 rings(vec2 p){vec2 g=vec2(0.);for(int i=0;i<2;i++){p=p*1.7+3.7;vec2 c=floor(p),f=fract(p)-.5;float h=h2(c+float(i)*5.),t=uTime*(1.1+h)+h*9.,k=fract(t);vec2 d=f-(vec2(h2(c+floor(t)),h2(c+floor(t)+31.))-.5)*.5;float l=max(length(d),.001),r=k*.42;g+=d/l*sin((l-r)*60.)*exp(-abs(l-r)*24.)*(1.-k);}return g;}
-float far(vec2 u){return uProj.y/(textureLod(uBehindZ,u,0.).r*2.-1.+uProj.x);}
+float far(vec2 u){return uProj.y/(uProj.x-2.*(1.-textureLod(uBehindZ,u,0.).r));}
 void main(){vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;float e=.03+dist*.002;float hit=0.,ring=0.;
 if(vW.z<${f(WELL.zc + 24)}){bool basin=vW.y>-1.;float d=basin?length(vec2(max(abs(vW.x)-7.2,0.),vW.z-(${f(FALL_FOOT)}))):length(vec2(max(abs(vW.x)-1.2,0.),vW.z-(${f(FALL.z + 21)})));hit=basin?exp(-d*.55)*.66:exp(-d*.42);ring=basin?(sin(d*5.5-uTime*7.+2.*n2(vW.xz*.9))*exp(-d*.45)*.16):sin(d*3.2-uTime*5.)*exp(-d*.18)*.25;}
 float a=mix(.05,.55,hit),h0=hgt(vW.xz)+ring;vec2 g=vec2(hgt(vW.xz+vec2(e,0.))+ring-h0,hgt(vW.xz+vec2(0.,e))+ring-h0)/e*a;float churn=0.;
@@ -643,7 +646,7 @@ void main(){float d=min(b(vec2(.02,-.62),vec2(.50,.32)),min(b(vec2(-.02,.32),vec
 
 /** How far spray stands before whatever solid thing or water lies behind it, 0 where it touches to 1 at `r` metres (Water.spray copies the depth; without it, and outside the copied part, always 1). */
 const SOFT = /* glsl */ `uniform highp sampler2D uBehindZ;uniform vec4 uProj;uniform vec4 uSoftBox;uniform float uSoft;
-float soft(float r){vec2 q=gl_FragCoord.xy;if(uSoft<=0.||any(lessThan(q,uSoftBox.xy))||any(greaterThan(q,uSoftBox.zw)))return 1.;float d=uProj.y/(textureLod(uBehindZ,q*uProj.zw,0.).r*2.-1.+uProj.x)-uProj.y/(gl_FragCoord.z*2.-1.+uProj.x);return mix(1.,smoothstep(0.,r,d),uSoft);}`
+float soft(float r){vec2 q=gl_FragCoord.xy;if(uSoft<=0.||any(lessThan(q,uSoftBox.xy))||any(greaterThan(q,uSoftBox.zw)))return 1.;float d=uProj.y/(uProj.x-2.*(1.-textureLod(uBehindZ,q*uProj.zw,0.).r))-uProj.y/(uProj.x-2.*(1.-gl_FragCoord.z));return mix(1.,smoothstep(0.,r,d),uSoft);}`
 
 /** Falling water. aT is the seconds since it left the lip, so the pattern speeds up and tears apart as real water does. */
 /**
