@@ -15,7 +15,7 @@ export function told({ gl, scene, post }: Told): string[] {
   out.push(`programs ${programs}, refused ${refused.size}`, ...refused)
   out.push(`packed pictures: ${['WEBGL_compressed_texture_astc', 'EXT_texture_compression_bptc', 'WEBGL_compressed_texture_etc'].filter((k) => c.getExtension(k)).map((k) => k.split('_').pop()).join(', ') || 'none'}; finer light ${Carved.refused.length ? 'refused: ' + Carved.refused.join(', ') : s.tier === 'low' ? 'not at this level' : 'taken'}`)
   if (post) out.push(`shade in hollows: ${post.unshaded ? 'left out' : s.tier === 'low' ? 'not at this level' : 'drawn'}, deep at ${post.found.map((v) => Math.round(v * 100) + ' %').join(', ') || 'not looked yet'}`)
-  scene.traverse((o) => { if (o.name !== 'pillars') return; const m = o as THREE.Mesh, g = m.geometry as THREE.InstancedBufferGeometry; let up = true; for (let q: THREE.Object3D | null = m; q; q = q.parent) up &&= q.visible; out.push(`pillars: ${g.instanceCount} of ${Math.round((g.index?.count ?? 0) / 3)} faces, ${up ? 'drawn' : 'not drawn'}`) })
+  let drawn = 0, stand = 0, faces = 0; scene.traverse((o) => { if (o.name !== 'pillars') return; stand++; let up = true; for (let q: THREE.Object3D | null = o; q; q = q.parent) up &&= q.visible; if (up) { drawn++; faces += ((o as THREE.Mesh).geometry.index?.count ?? 0) / 3 } }); out.push(`pillars: ${drawn} drawn, of ${stand} at hand, ${Math.round(faces)} faces`)
   return out
 }
 export function check(e: Told) {

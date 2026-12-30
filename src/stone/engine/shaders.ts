@@ -27,7 +27,7 @@ const [GU, GV, GM, GN] = [SIDE.bazaar, MARBLE.a1].flatMap((a) => [Math.sin((a * 
 export const PATH = `M==4&&vW.y<7.5&&vW.z>${f(C1[1] + RING.r1 + 0.4)}&&abs(vW.x)<45.`
 export const IN_NAVE = `w.x>${f(WINDOW.x + 1.5)}&&w.x<${f(NAVE.x1 + 3)}&&abs(w.z-(${f(NAVE.zc)}))<${f(NAVE.half + 2.6)}&&w.y<14.5`
 export const GALLERY = `(1.-smoothstep(17.,19.,w.y))*max(smoothstep(${f(MARBLE.r0 - 1.6)},${f(MARBLE.r0 - 0.4)},${R0})*(1.-smoothstep(${f(MARBLE.r1 + 0.4)},${f(MARBLE.r1 + 1.6)},${R0}))*smoothstep(11.5,14.2,(w.z-(${f(C1[1])}))*(${f(GU)})-(w.x-(${f(C1[0])}))*(${f(GV)}))*(1.-smoothstep(3.,8.,(w.x-(${f(C1[0])}))*(${f(-GN)})+(w.z-(${f(C1[1])}))*(${f(GM)})))*step(w.x,${f(MARBLE.x0 + 14)}),1.-smoothstep(${f(MARBLE.domeR + 0.6)},${f(MARBLE.domeR + 1.8)},length(vec2(w.x-(${f(MARBLE.domeX)}),w.z-(${f(MARBLE.domeZ)})))))`
-export const HEAD = `precision highp float;precision highp int;precision highp sampler2DArray;precision highp sampler2DShadow;\n#define LITE 1\n#define PHOTO 0\n#define MAPPED 0\n#define SHEETS 0\n#define KINDS 8191\n#define CUTS 7\n#define RIND 1\n#define PLACES 4095\n#define DAYS(w) true\n#define GOLDS(w) true\n#define RAINS(w) true\n#define FITS 1\n#define POLISHED 1\n#define AT(b) ((PLACES&(b))!=0)\n`
+export const HEAD = `precision highp float;precision highp int;precision highp sampler2DArray;precision highp sampler2DShadow;\n#define LITE 1\n#define PHOTO 0\n#define MAPPED 0\n#define STANDS 0\n#define SHEETS 0\n#define KINDS 8191\n#define CUTS 7\n#define RIND 1\n#define PLACES 4095\n#define DAYS(w) true\n#define GOLDS(w) true\n#define RAINS(w) true\n#define FITS 1\n#define POLISHED 1\n#define AT(b) ((PLACES&(b))!=0)\n`
 
 /** Light shared by stone, sculpture and water. uW = weights of day, evening, night (they sum to 1). */
 export const LIGHT = /* glsl */ `
@@ -104,8 +104,14 @@ float wetness(vec3 w){if(!AT(16))return 0.;float wl=tide(w);wl=max(smoothstep(1.
 export const STONE_VS = /* glsl */ `${HEAD}
 in vec3 position;in vec3 normal;in vec4 _surface;in vec4 _light;in vec4 _tint;uniform vec3 uLo;uniform float uExt;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;
 #if MAPPED
-in vec4 _map;in vec4 _tan;in vec4 aAt;in vec2 aOff;uniform vec2 uSpan; // a room lit point by point: place on its light map and on the carving, the way across, and for pillars where each stands and its turn (the walls have none, and read 0,0,0,1)
-invariant gl_Position;out vec4 vMap;centroid out vec2 vLit;out vec3 vTan;flat out vec3 vCut;vec3 turn(vec3 p){return vec3(aAt.w*p.x+aAt.z*p.z,p.y,aAt.w*p.z-aAt.z*p.x);}
+in vec4 _map;in vec4 _tan;uniform vec2 uSpan; // a room lit point by point: place on its light map and on the carving, and the way across
+invariant gl_Position;out vec4 vMap;centroid out vec2 vLit;out vec3 vTan;flat out vec3 vCut;
+// STANDS: a pillar, drawn where uAt says (x, z, sine and cosine of its turn), its light at uOff on the map. The walls stand where they are, and their program knows nothing of pillars: they once shared one, which read a list for pillars and an empty place for walls, and on a tablet the pillars were gone and the walls' shade was black
+#if STANDS
+uniform vec4 uAt;uniform vec2 uOff;vec3 turn(vec3 p){return vec3(uAt.w*p.x+uAt.z*p.z,p.y,uAt.w*p.z-uAt.z*p.x);}
+#else
+vec3 turn(vec3 p){return p;}
+#endif
 #else
 vec3 turn(vec3 p){return p;}
 #endif
@@ -113,7 +119,11 @@ vec3 turn(vec3 p){return p;}
 out vec3 vW;out vec3 vN;centroid out vec4 vL;centroid out vec4 vT;centroid out float vAO;centroid out float vRind;flat out int vM;
 void main(){vRind=_surface.w/255.;vW=turn(uLo+position*uExt);vN=turn(normal);vAO=_surface.y/255.;vL=_light;vT=vec4(_tint.rgb,_surface.z/255.);vM=int(_surface.x+.5);
 #if MAPPED
-vW+=vec3(aAt.x,0.,aAt.y);vTan=turn(_tan.xyz);vMap=vec4(_map.xy*uSpan+aOff,_map.z*32.,_map.w*3.-1.);vLit=vMap.xy;vCut=vec3(floor(abs(_tan.w)*127./5.+.5)-1.,sign(_tan.w),fract(sin(dot(aAt.xy,vec2(12.98,78.2)))*437.5));
+vTan=turn(_tan.xyz);vMap=vec4(_map.xy*uSpan,_map.z*32.,_map.w*3.-1.);vCut=vec3(floor(abs(_tan.w)*127./5.+.5)-1.,sign(_tan.w),0.);
+#if STANDS
+vW+=vec3(uAt.x,0.,uAt.y);vMap.xy+=uOff;vCut.z=fract(sin(dot(uAt.xy,vec2(12.98,78.2)))*437.5);
+#endif
+vLit=vMap.xy;
 #endif
 gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`
 
@@ -485,8 +495,8 @@ o=vec4(clamp(haze(col,vW,cameraPosition),0.,60.),1.);if(back)o.rgb=mix(within,o.
 
 /** Only how far away: drawn before anything else, for the walls of a room lit point by point; it reads a corner's place and nothing else of it, and reckons that place just as STONE_VS does. */
 export const FIRST_VS = /* glsl */ `${HEAD}
-in vec3 position;in vec4 aAt;uniform vec3 uLo;uniform float uExt;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;invariant gl_Position;out vec3 vW;vec3 turn(vec3 p){return vec3(aAt.w*p.x+aAt.z*p.z,p.y,aAt.w*p.z-aAt.z*p.x);}
-void main(){vW=turn(uLo+position*uExt);vW+=vec3(aAt.x,0.,aAt.y);gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`
+in vec3 position;uniform vec3 uLo;uniform float uExt;uniform mat4 viewMatrix;uniform mat4 projectionMatrix;invariant gl_Position;out vec3 vW;
+void main(){vW=uLo+position*uExt;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`
 export const FIRST_FS = `${HEAD}out vec4 o;void main(){o=vec4(0.);}`
 /** The two sun maps are drawn with this. */
 export const DEPTH_VS = /* glsl */ `${HEAD}

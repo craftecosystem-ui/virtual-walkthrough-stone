@@ -1,16 +1,21 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import { test } from 'node:test'
 import * as THREE from 'three'
-import { stand, standing } from '../../src/stone/engine/standing'
+import { FIRST_VS, STONE_VS } from '../../src/stone/engine/shaders'
+import { standing, type Pillar } from '../../src/stone/engine/standing'
 
-const stone = () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); g.setIndex([0, 1, 2]); return g }
-test('the water’s picture and the visitor’s have a list of pillars each, and share the stone', () => {
-  const from = stone(), [eye, water] = standing(from, 4)
-  stand(eye, 0, [1, 2, 0, 1, 0.25, 0.5]); stand(water, 0, [7, 8, 1, 0, 0.75, 0])
-  assert.deepEqual([...eye.at.array].slice(0, 4), [1, 2, 0, 1]); assert.deepEqual([...water.at.array].slice(0, 4), [7, 8, 1, 0]); assert.deepEqual([...eye.off.array].slice(0, 2), [0.25, 0.5])
-  assert.equal(eye.g.attributes.position, water.g.attributes.position); assert.equal(eye.g.index, water.g.index); assert.notEqual(eye.g.attributes.aAt, water.g.attributes.aAt)
+const uniforms = () => ({ uAt: { value: new THREE.Vector4() }, uOff: { value: new THREE.Vector2() } }), PLACES = [[1, 2, 0, 1, 0.25, 0.5], [7, 8, 1, 0, 0.75, 0]]
+const say = (p: Pillar, m: THREE.RawShaderMaterial) => { p.onBeforeRender(null!, null!, null!, p.geometry, m, null!); return [...(m.uniforms.uAt.value as THREE.Vector4).toArray(), ...(m.uniforms.uOff.value as THREE.Vector2).toArray()] }
+test('every pillar says its own place when it is drawn, and all share one stone', () => {
+  const stuff = new THREE.RawShaderMaterial({ uniforms: uniforms() }), all = standing(new THREE.BufferGeometry(), stuff, PLACES)
+  assert.deepEqual([...stuff.uniforms.uAt.value.toArray()], PLACES[0].slice(0, 4), 'drawn aside it stands somewhere real'); assert.equal(all[0].geometry, all[1].geometry); assert.equal(all[0].material, all[1].material)
+  for (const k of [1, 0, 1]) { stuff.uniformsNeedUpdate = false; assert.deepEqual(say(all[k], stuff), PLACES[k]); assert.ok(stuff.uniformsNeedUpdate, 'and the chip is told') }
 })
-test('a list that has not changed is not sent to the chip again', () => {
-  const [eye] = standing(stone(), 2), s = [0.1, 22.2, 0.3, 0.95, 0.4, 0.6]; stand(eye, 1, s); const at = eye.at.version, off = eye.off.version; assert.ok(at > 0 && off > 0)
-  stand(eye, 1, s); assert.equal(eye.at.version, at); assert.equal(eye.off.version, off); stand(eye, 1, [0.2, ...s.slice(1)]); assert.ok(eye.at.version > at); assert.equal(eye.off.version, off)
+test('in the rain and for a photograph it says so to the stuff it wears then', () => {
+  const [, p] = standing(new THREE.BufferGeometry(), new THREE.RawShaderMaterial({ uniforms: uniforms() }), PLACES), wet = new THREE.RawShaderMaterial({ uniforms: uniforms() }); assert.deepEqual(say(p, wet), PLACES[1])
+})
+test('no stone reads its place from a list, nor the walls from an empty one', () => {
+  for (const s of [STONE_VS, FIRST_VS]) assert.doesNotMatch(s, /\baAt\b|\baOff\b/); const [walls, pillar] = [0, 1].map((k) => STONE_VS.replace('#define STANDS 0', `#define STANDS ${k}`)); assert.notEqual(walls, pillar)
+  for (const f of ['carved', 'standing', 'charted']) assert.doesNotMatch(fs.readFileSync(`src/stone/engine/${f}.ts`, 'utf8'), /setAttribute\('a(At|Off)'/)
 })
