@@ -52,7 +52,7 @@ async function grown(walls: Walls, way: Way, said: (k: number) => void, signal?:
     const helper = (w = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module', name: 'tree' }))
     return await new Promise<Grown | null>((ok, no) => {
       signal?.addEventListener('abort', () => no(new Error('cancelled')), { once: true }); if (signal?.aborted) return no(new Error('cancelled'))
-      helper.onmessage = ({ data }: MessageEvent<{ tree?: Grown; lost?: string; k?: number }>) => { if (data.k !== undefined) return said(data.k); if (!data.tree) console.warn('[stone] the tree is grown here:', data.lost); ok(data.tree ?? null) }; helper.onerror = (e) => { console.warn('[stone] no helper for the tree:', e.message); ok(null) }
+      helper.onmessage = ({ data }: MessageEvent<{ tree?: Grown; lost?: string; k?: number | 'lost' }>) => { if (typeof data.k === 'number') return said(data.k); if (!data.tree) console.warn('[stone] the tree is grown here:', data.lost); ok(data.tree ?? null) }; helper.onerror = (e) => { console.warn('[stone] no helper for the tree:', e.message); ok(null) }
       helper.postMessage({ ...walls, way }, [walls.pos.buffer, walls.idx.buffer, walls.rad.buffer])
     })
   } catch (e) { if (signal?.aborted) throw e; return null } finally { w?.terminate() }

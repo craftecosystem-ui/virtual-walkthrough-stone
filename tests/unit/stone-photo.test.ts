@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
-import { gather, numbers, raysWith } from '../../src/stone/engine/photo'
+import { buildTree, gather, numbers, raysWith } from '../../src/stone/engine/photo'
 import { Pieces } from '../../src/stone/engine/pieces'
 import { grow } from '../../src/stone/engine/tree'
 
@@ -46,4 +46,15 @@ test('of a wall of which only some faces are wanted, only their corners come alo
 test('what stone mirrors in a photograph has the clouds over the Rim, the light that arrives has not; without them the rays are what they were', () => {
   const on = raysWith(true), off = raysWith(false); for (const p of [on, off]) { const code = p.replace(/\/\*[^]*?\*\//g, '').replace(/\/\/.*$/gm, ''), told = new Set([...code.matchAll(/uniform (?:highp )?\w+ ([^;]+);/g)].flatMap((m) => m[1]!.split(',').map((n) => n.trim().replace(/\[.*/, '')))); assert.deepEqual([...new Set(code.match(/\bu[A-Z]\w*\b(?!\()/g))].filter((n) => !told.has(n)), [], 'whatever the program asks for it also names') } assert.ok(on.includes('c=uKind==1?skyOver(')); assert.ok(!off.includes('uClouds') && off.includes('c=skyAt(vec3(d.x,abs(d.y),d.z),lod)'))
   for (const s of ['uClouds', 'uTurn', 'uFar', 'uAcross', 'uUpward', 'uFore']) assert.equal(on.split(new RegExp(`uniform \\w+ ${s};`)).length, 2)
+})
+
+test('a helper whose part never comes up is not waited for: the page grows the tree itself', { timeout: 20000 }, async () => {
+  const before = globalThis.Worker
+  class Lame { onmessage: ((e: MessageEvent) => void) | null = null; onerror = null; postMessage(m: unknown, over: Transferable[]) { structuredClone(m, { transfer: over }); setTimeout(() => this.onmessage?.({ data: { k: 'lost', why: 'no window', lost: 'no window' } } as MessageEvent), 1) } terminate() {} }
+  globalThis.Worker = Lame as unknown as typeof Worker
+  try {
+    const laps: string[] = [], said: number[] = []
+    const t = await buildTree([{ geometry: new THREE.BoxGeometry(2, 2, 2), matrix: new THREE.Matrix4(), radiance: (_i: number, out: number[]) => out.fill(0.5) }] as Parameters<typeof buildTree>[0], [], undefined, (what) => laps.push(what), 'middle', (k) => said.push(k))
+    assert.equal(t.triangles, 12); assert.ok(laps.includes('tree, here')); assert.ok(said.every(Number.isFinite)); t.dispose()
+  } finally { globalThis.Worker = before }
 })

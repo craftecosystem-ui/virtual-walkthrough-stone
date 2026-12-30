@@ -22,5 +22,7 @@ const me = self as unknown as { name: string; onmessage: ((e: MessageEvent) => v
 if (me.name === 'ways' || me.name === 'tree') {
   // what is said while its own part is still on the way is kept for it
   const early: MessageEvent[] = []; me.onmessage = (e) => { early.push(e) }
+  // the bundler writes `typeof window` as a page's into every file, and three and three-mesh-bvh leave their number there as they load: without this the tree's part never comes up
+  if (me.name === 'tree') (self as unknown as { window?: unknown }).window ??= self
   ;(me.name === 'tree' ? import('./tree.worker') : import('./router.worker')).then(() => { for (const e of early) me.onmessage?.(e) }, (e) => me.postMessage({ k: 'lost', why: String(e), lost: String(e) }))
 } else me.onmessage = picture
