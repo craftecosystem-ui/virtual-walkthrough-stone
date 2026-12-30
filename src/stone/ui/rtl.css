@@ -12,6 +12,8 @@ html[dir='rtl'] :is(kbd, .ui-kbd) { unicode-bidi: isolate; }
 /* English that has no translation, credits and addresses: read from the left, but standing where the others stand */
 html[dir='rtl'] .st [lang|='en'], [dir='rtl'].st-tongue [lang|='en'] { direction: ltr; unicode-bidi: isolate; text-align: right; }
 html[dir='rtl'] :is(input[type='email'], input[type='password'], input[type='url'], input[type='tel']) { direction: ltr; text-align: right; }
+/* the eye stands at the left, whichever way the field runs, and what is shown runs as what is hidden */
+html[dir='rtl'] .st-form .st-secret input { direction: ltr; text-align: right; padding-left: 52px; padding-right: 14px; }
 
 /* turns round */
 html[dir='rtl'] .ui-switch.is-on .ui-switch__knob, html[dir='rtl'] .st-switch input:checked + span::after { transform: translateX(-16px); }
