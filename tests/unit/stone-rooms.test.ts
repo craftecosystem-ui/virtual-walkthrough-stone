@@ -73,3 +73,9 @@ test('a device held in the hand lets go of what it has unpacked, but only once i
   { const w = world(150); await w.r.bring(files); w.gone = true; for (let i = 0; i < 5; i++) { w.r.used(near(i)); await nap(2) } assert.equal(kept(w.r).size, 24); assert.ok(w.r.here(files)); w.r.stop() } // no connection while it is tried
   { const w = world(); await w.r.bring(files); w.r.used(near(0)); await nap(5); assert.equal(w.asked.length, 24); assert.equal(kept(w.r).size, 24); w.r.stop() } // elsewhere all is as it was
 })
+test('however often the order is asked again, nothing stays behind on the signal', async () => {
+  let on = 0; const stop = new AbortController(), s = stop.signal, add = s.addEventListener.bind(s), off = s.removeEventListener.bind(s)
+  s.addEventListener = ((...a: Parameters<typeof add>) => { on++; add(...a) }) as typeof add; s.removeEventListener = ((...a: Parameters<typeof off>) => { on--; off(...a) }) as typeof off
+  const { r } = make({ room: 'a' }); r.prefer(['a.glb', 'b.glb'], true); for (let n = 0; n < 50; n++) r.follow(3, s); await tick(); r.prefer([]); r.follow(3, s); while (r.left) await tick(); await tick()
+  for (let n = 0; n < 50; n++) r.follow(3, s); await tick(); assert.equal(on, 0)
+})

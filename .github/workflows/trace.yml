@@ -19,7 +19,7 @@ on:
       lost: { description: 'instead: only the graphics lost in the White Gallery, with this branch and with the engine of this commit', default: '' }
       chain: { description: 'instead: what a first visit to the address waits for until "Enter" is there, at this quality, on Mac and Windows', default: '' }
       laps: { description: 'instead: so many minutes round the same rooms at the address, and what is held in memory', default: '' }
-      arrival: { description: 'instead: how somebody comes in with this branch, built here, beside the live museum: the chain, what is still coming, and what is seen of it (all, or one of chain, thin, quick, hand, crumbs, late)', default: '' }
+      arrival: { description: 'instead: how somebody comes in with this branch, built here, beside the live museum: the chain, what is still coming, and what is seen of it (all, or one of chain, thin, quick, hand, crumbs, late, laps)', default: '' }
       against: { description: 'and beside it the same with the engine (src) of this commit', default: '' }
 
 permissions:
@@ -291,6 +291,7 @@ jobs:
             quick) for at in $HERE $LIVE; do echo "=================== $at"; ONLY_TELL=$([ $at = $LIVE ] && echo 1) WATCH=60 CASES=$([ $at = $LIVE ] && echo stand,walk || echo stand,walk,jump,link) node scripts/look/coming.mjs $at high 0 out/$([ $at = $LIVE ] && echo live || echo here) || bad=1; done ;;
             hand) for line in 16 0; do for tier in low medium; do for at in $HERE $LIVE; do echo "=================== $at $tier $line"; TOUCH=1 ONLY_TELL=$([ $at = $LIVE ] && echo 1) WATCH=60 CASES=stand,walk node scripts/look/coming.mjs $at $tier $line out/$([ $at = $LIVE ] && echo live || echo here) || bad=1; done; done; done ;;
             crumbs) npx tsx scripts/look/crumbs.mjs out high || bad=1; npx tsx scripts/look/crumbs.mjs out low || bad=1 ;;
+            laps) node scripts/look/laps.mjs $HERE high 6 out || bad=1 ;;
             late) npx tsx scripts/look/arrive.mjs out medium || bad=1 ;;
           esac
           exit $bad
