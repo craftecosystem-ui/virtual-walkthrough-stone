@@ -157,7 +157,9 @@ const OPEN = EVERY.filter((z) => !INDOOR.includes(z))
 /** Where one stands on the mountain itself: only from there is the back of a flake of its rock drawn as stone (shaders.ts, uOnRock). */
 const ROCK: P.ZoneId[] = ['cleft', 'rim', 'quarry']
 /** And what the view behind the entry screen waits for. */
-const BACKDROP: P.ZoneId[] = [...new Set<P.ZoneId>([...P.SEES.cleft, 'stepwell', 'quarry'])] // the film flies over the quarry in its first seconds: without its stone one looked through the ground at the sky
+const BACKDROP: P.ZoneId[] = [...P.SEES.cleft, 'stepwell']
+/** What is sent for before the film, in this order. It does not wait for the last of them: the quarry lies under its first seconds, but its light comes late, and a film that waited for it did not come at all. */
+const FLOWN: P.ZoneId[] = [...new Set<P.ZoneId>([...BACKDROP, 'quarry'])]
 
 /** How far the eye has adapted to each room's light: sky-lit marble reads white, lamp-lit rock keeps its warmth. */
 const WHITE: Partial<Record<P.ZoneId, number[]>> = { ring: [0.90, 1, 1.22], upper: [0.86, 1.02, 1.18], hall: [0.84, 1, 1.38], nave: [0.88, 1, 1.30], workshop: [0.84, 1, 1.42], bazaar: [0.96, 1, 1.08], frieze: [0.95, 1, 1.12], star: [0.96, 1, 1.12], ante: [0.93, 1, 1.18], cells: [0.98, 1, 1.02], colossus: [1.03, 1, 0.96], marble: [1.06, 1.0, 0.92], cleft: [1.06, 1, 0.93], court: [1.03, 1, 0.96] }
@@ -353,7 +355,7 @@ export class Engine {
   private late = new Map<P.ZoneId, { names: Chunk['zone'][]; files: string[]; coming: Promise<void> | null; tries: number; failed: number }>()
   /** What has to stand for this picture: what shows in it, from the top only what lies open to the sky; behind closed eyes all that can be seen from here. */
   private needed(zone: P.ZoneId) {
-    const p = this.camera.position; if (!this.sight?.knows(p.x, p.y, p.z) && (zone === 'rim' || p.y > ALOFT)) { if (get().phase !== 'walk') return get().phase === 'film' || this.nearing ? BACKDROP : [zone] /* nobody will fly: its rooms do not stand before those one walks to */; return this.inLens(OPEN, zone) }
+    const p = this.camera.position; if (!this.sight?.knows(p.x, p.y, p.z) && (zone === 'rim' || p.y > ALOFT)) { if (get().phase !== 'walk') return get().phase === 'film' || this.nearing ? FLOWN : [zone] /* nobody will fly: its rooms do not stand before those one walks to */; return this.inLens(OPEN, zone) }
     const all = this.waitsFor(zone); if (this.eyes || this.post.fade <= 0) return all
     return this.inLens(all, zone)
   }
