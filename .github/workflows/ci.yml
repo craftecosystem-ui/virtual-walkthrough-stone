@@ -2,9 +2,9 @@
 #
 # Pictures are taken on Mac runners with a graphics chip: ui-preview.yml, preview.yml and trace.yml.
 #
-# query counts: the unit tests again with TEST_DATABASE_URL pointing at a throwaway Postgres 17 (the
-# major Supabase runs), so tests/unit/query-counts.test.ts checks its statement counts and SQL on
-# Postgres as well as on the SQLite they always run against.
+# query counts: the unit tests, then tests/unit/query-counts.test.ts again with TEST_DATABASE_URL pointing at a
+# throwaway Postgres 17 (the major Supabase runs), so that it checks its statement counts and SQL on Postgres
+# as well as on the SQLite they always run against.
 name: ci
 
 on:
@@ -40,10 +40,6 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
-    env:
-      # 127.0.0.1, not localhost: the test refuses anything but a local database, and a runner that
-      # resolves localhost to ::1 first would be refused by an IPv4-only Postgres.
-      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/museum_ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -53,3 +49,9 @@ jobs:
       - run: npm ci
       - run: pip install --quiet --break-system-packages numpy scipy pillow # for the sheets of carving
       - run: npm test
+      # The bazaar's and the payments' tests want a database that is migrated and named as in deploy.yml, and run on Postgres there.
+      - run: npx tsx --conditions=react-server --test tests/unit/query-counts.test.ts
+        env:
+          # 127.0.0.1, not localhost: the test refuses anything but a local database, and a runner that
+          # resolves localhost to ::1 first would be refused by an IPv4-only Postgres.
+          TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/museum_ci
