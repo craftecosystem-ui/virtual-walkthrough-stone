@@ -62,22 +62,25 @@ export function read(b: Uint32Array | number[]): number[][] {
 /** Whether this browser's chip reads such pictures. */
 export const packs = (gl: WebGL2RenderingContext) => !!gl.getExtension('WEBGL_compressed_texture_astc')
 const programs = new WeakMap<WebGL2RenderingContext, { p: WebGLProgram; from: WebGLUniformLocation | null; level: WebGLUniformLocation | null; curve: WebGLUniformLocation | null }>()
+const begun = new WeakMap<WebGL2RenderingContext, [WebGLProgram, WebGLShader[]]>()
+/** Has the packer's program built while other things are done: asking for it later does not wait. */
+export function prepare(gl: WebGL2RenderingContext) { if (begun.has(gl)) return; const p = gl.createProgram()!, l = ([[gl.VERTEX_SHADER, PACK_VS], [gl.FRAGMENT_SHADER, PACK_FS]] as const).map(([k, s]) => { const x = gl.createShader(k)!; gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); return x }); gl.linkProgram(p); begun.set(gl, [p, l]) }
 function program(gl: WebGL2RenderingContext) {
-  const had = programs.get(gl); if (had) return had; const p = gl.createProgram()!
-  for (const [k, s] of [[gl.VERTEX_SHADER, PACK_VS], [gl.FRAGMENT_SHADER, PACK_FS]] as const) { const x = gl.createShader(k)!; gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(x) ?? 'the packer does not compile') }
-  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p) ?? 'the packer does not link'); const r = { p, from: gl.getUniformLocation(p, 'uFrom'), level: gl.getUniformLocation(p, 'uLevel'), curve: gl.getUniformLocation(p, 'uCurve') }; programs.set(gl, r); return r
+  const had = programs.get(gl); if (had) return had; prepare(gl); const [p, l] = begun.get(gl)!
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(l.map((x) => gl.getShaderInfoLog(x)).join(' ') || (gl.getProgramInfoLog(p) ?? 'the packer does not link')); l.forEach((x) => gl.deleteShader(x))
+  const r = { p, from: gl.getUniformLocation(p, 'uFrom'), level: gl.getUniformLocation(p, 'uLevel'), curve: gl.getUniformLocation(p, 'uCurve') }; programs.set(gl, r); return r
 }
 /**
- * Packs `from`, a picture of w by h dots with all its levels, into a new one; `from` stays. A step draws at most `rows` rows of blocks, and `pause` is waited for between two of them.
+ * Packs `from`, a picture of w by h dots with all its levels, into a new one; `from` stays. A step draws at most about `most` blocks, and `pause` is waited for between two of them.
  * It leaves the chip's state changed: whoever calls it sets it anew. Null where the chip refuses.
  */
-export async function pack(gl: WebGL2RenderingContext, from: WebGLTexture, w: number, h: number, srgb: boolean, pause: () => Promise<void> = async () => {}, rows = 128): Promise<WebGLTexture | null> {
+export async function pack(gl: WebGL2RenderingContext, from: WebGLTexture, w: number, h: number, srgb: boolean, pause: () => Promise<void> = async () => {}, most = 131072): Promise<WebGLTexture | null> {
   const levels = Math.floor(Math.log2(Math.max(w, h))) + 1, W = Math.ceil(w / 4), H = Math.ceil(h / 4), { p, from: uFrom, level, curve } = program(gl), format = srgb ? SRGB_ASTC_4x4 : RGBA_ASTC_4x4
-  const blocks = gl.createTexture()!, frame = gl.createFramebuffer()!, buffer = gl.createBuffer()!, to = gl.createTexture()!; while (gl.getError() !== gl.NO_ERROR && !gl.isContextLost()); /* what was wrong before is not ours */
+  const blocks = gl.createTexture()!, frame = gl.createFramebuffer()!, buffer = gl.createBuffer()!, to = gl.createTexture()!
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, blocks); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32UI, W, H); gl.bindTexture(gl.TEXTURE_2D, to); gl.texStorage2D(gl.TEXTURE_2D, levels, format, w, h)
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer); gl.bufferData(gl.PIXEL_PACK_BUFFER, W * H * 16, gl.STREAM_COPY); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
   for (let l = 0; l < levels; l++) {
-    const lw = Math.max(1, w >> l), lh = Math.max(1, h >> l), bw = Math.ceil(lw / 4), bh = Math.ceil(lh / 4)
+    const lw = Math.max(1, w >> l), lh = Math.max(1, h >> l), bw = Math.ceil(lw / 4), bh = Math.ceil(lh / 4), rows = Math.max(1, Math.floor(most / bw))
     for (let y = 0; y < bh; y += rows) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, blocks, 0); gl.useProgram(p); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, from); gl.bindSampler(0, null)
       for (const k of [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE, gl.STENCIL_TEST, gl.RASTERIZER_DISCARD, gl.SAMPLE_ALPHA_TO_COVERAGE]) gl.disable(k); gl.colorMask(true, true, true, true); gl.enable(gl.SCISSOR_TEST); gl.viewport(0, 0, bw, bh); gl.scissor(0, y, bw, Math.min(rows, bh - y)); gl.uniform1i(uFrom, 0); gl.uniform1i(level, l); gl.uniform1i(curve, srgb ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -89,4 +92,36 @@ export async function pack(gl: WebGL2RenderingContext, from: WebGLTexture, w: nu
     if (l < 3) await pause()
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(frame); gl.deleteTexture(blocks); gl.deleteBuffer(buffer); if (gl.getError() !== gl.NO_ERROR || gl.isContextLost()) { gl.deleteTexture(to); return null } return to
+}
+
+/**
+ * Whether this chip packs and reads back what it should, tried once on a small picture of 64 dots with stone's lighter and darker colours, on its first three levels; and how many blocks it packs in a millisecond.
+ * 0 where anything is wrong: then every picture stays as it came.
+ */
+export async function proves(gl: WebGL2RenderingContext): Promise<number> {
+  if (!packs(gl) || gl.isContextLost()) return 0; const N = 64, d = new Uint8Array(N * N * 4), T = gl.TEXTURE_2D
+  for (let i = 0; i < N * N; i++) { const x = i % N, y = (i / N) | 0, k = 0.45 + 0.3 * Math.sin(x * 0.11) + 0.2 * Math.sin(y * 0.17 + x * 0.05); d.set([230 * k, 190 * k + 12, 140 * k + 24, 255], i * 4) }
+  let good = true, speed = 0; const spent: (() => void)[] = []
+  try {
+    while (gl.getError() !== gl.NO_ERROR && !gl.isContextLost()); // what was wrong before is not the packer's
+    const { p, from, level, curve } = program(gl)
+    for (const srgb of [true, false]) {
+      const a = gl.createTexture()!; spent.push(() => gl.deleteTexture(a)); gl.activeTexture(gl.TEXTURE0); gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null); for (const [k, v] of [[gl.UNPACK_FLIP_Y_WEBGL, 0], [gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0], [gl.UNPACK_ALIGNMENT, 4], [gl.UNPACK_ROW_LENGTH, 0], [gl.UNPACK_SKIP_ROWS, 0], [gl.UNPACK_SKIP_PIXELS, 0]] as const) gl.pixelStorei(k, v)
+      gl.bindTexture(T, a); gl.texStorage2D(T, 7, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, N, N); gl.texSubImage2D(T, 0, 0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.generateMipmap(T)
+      const b = await pack(gl, a, N, N, srgb); if (!b) return 0; spent.push(() => gl.deleteTexture(b))
+      for (let l = 0; l < 3; l++) { const [x, y] = [a, b].map((t) => seen(gl, t, N >> l, l)), off = x!.map((v, i) => Math.abs(v - y![i]!)); if (Math.max(...off) > 12 || off.reduce((q, v) => q + v, 0) / off.length > 2 || Math.max(...x!) < 60) good = false }
+      if (srgb && good) { // as many blocks as a picture of 2048 dots has, twice: the first time the chip is still waking up
+        const W = 512, to = gl.createTexture()!, f = gl.createFramebuffer()!, px = new Uint32Array(4); spent.push(() => { gl.deleteFramebuffer(f); gl.deleteTexture(to) }); gl.bindTexture(T, to); gl.texStorage2D(T, 1, gl.RGBA32UI, W, W); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, T, to, 0); gl.bindTexture(T, a); gl.useProgram(p); gl.uniform1i(from, 0); gl.uniform1i(level, 0); gl.uniform1i(curve, 1); gl.disable(gl.SCISSOR_TEST); gl.viewport(0, 0, W, W)
+        for (let k = 0; k < 2; k++) { gl.readPixels(0, 0, 1, 1, gl.RGBA_INTEGER, gl.UNSIGNED_INT, px); const t = performance.now(); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.readPixels(0, 0, 1, 1, gl.RGBA_INTEGER, gl.UNSIGNED_INT, px); speed = (W * W) / Math.max(0.5, performance.now() - t) } gl.bindFramebuffer(gl.FRAMEBUFFER, null) }
+    }
+    return good && gl.getError() === gl.NO_ERROR && !gl.isContextLost() ? speed : 0
+  } catch (e) { console.warn('[stone] pictures stay unpacked', e); return 0 } finally { spent.forEach((f) => f()) }
+}
+/** A level of a picture as the chip reads it, n dots square, each colour as its number. */
+function seen(gl: WebGL2RenderingContext, t: WebGLTexture, n: number, level: number): Uint8Array {
+  const p = gl.createProgram()!, to = gl.createTexture()!, f = gl.createFramebuffer()!, px = new Uint8Array(n * n * 4), T = gl.TEXTURE_2D
+  for (const [k, s] of [[gl.VERTEX_SHADER, PACK_VS], [gl.FRAGMENT_SHADER, `#version 300 es\nprecision highp float;uniform sampler2D a;out vec4 o;void main(){o=vec4(texelFetch(a,ivec2(gl_FragCoord.xy),${level}).rgb,1.);}`]] as const) { const x = gl.createShader(k)!; gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); gl.deleteShader(x) } gl.linkProgram(p)
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T, to); gl.texStorage2D(T, 1, gl.RGBA8, n, n); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, T, to, 0); gl.bindTexture(T, t); gl.bindSampler(0, null); gl.bindVertexArray(null); gl.useProgram(p)
+  for (const k of [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE, gl.SCISSOR_TEST, gl.STENCIL_TEST]) gl.disable(k); gl.colorMask(true, true, true, true); gl.viewport(0, 0, n, n); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.readPixels(0, 0, n, n, gl.RGBA, gl.UNSIGNED_BYTE, px)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f); gl.deleteTexture(to); gl.deleteProgram(p); return px
 }
