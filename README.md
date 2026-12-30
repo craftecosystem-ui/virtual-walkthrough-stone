@@ -370,7 +370,7 @@ flowchart TB
 | `deploy.yml` | push to `main`, pull requests, by hand | typecheck, lint, tests and build, the Bazaar's tests on Postgres 17, and the built museum opened in Chrome at low, medium and high, which fails on a shader that does not compile, an error in the console or a black room; on `main` also the sculptures to the CDN, the migrations, Vercel's build through a deploy hook, and a check that the live site reports this commit. Every push to `main` is a full release, documentation too |
 | `play.yml` | after a release, by hand | walks, swims and opens works on the live site with a real mouse, in the engines of Chrome, Safari and Firefox, and sends robots through the mountain |
 | `trace.yml` | after a release, branches `check/…`, by hand | reads the brightness of every frame, to find blinks |
-| `ci.yml` | pull requests, by hand | the query-count tests against Postgres 17 |
+| `ci.yml` | pull requests, by hand | the unit tests on four machines at once, and the query-count tests against Postgres 17 |
 | `pictures.yml` | branches `pictures/…`, by hand | takes the landing page's pictures again |
 | `light.yml` | branches `look/light…` | bakes the light of the rooms on many machines at once; `after.yml` (`after/…`) then puts the bake in place and tests all that follows from it |
 | `sight.yml`, `tables.yml` | branches `sight/…`, `tables/…` | make the table of what is seen from every floor, then every table that is worked out for one stone |
