@@ -3,6 +3,7 @@
  *   npx tsx scripts/look/regain.mjs http://localhost:3000 [low|medium|high] [out folder]
  * given back: the browser returns the graphics after a second, and nothing is loaded anew. not given back: the page loads itself anew, once. killed: the graphics process itself is ended, as in a real crash.
  * twice: lost again within two minutes, the page must ask, not load itself, and go on one step lighter where one stood. on the way: lost while it is coming back. opening: lost while it is still loading for the first time.
+ * AT=x,z,yaw,pitch,y stands elsewhere than where one comes in: among many works, say.
  * CASES='not given back,killed' looks at those only; SIZE=480x270 makes the window so small and SETTLE=1200000 waits so long for the rain, for a computer that draws in software.
  */
 import fs from 'node:fs'
@@ -22,7 +23,7 @@ const enter = async (b) => {
   const p = await (await b.createBrowserContext()).newPage(); p.loads = 0; await p.setViewport({ width, height }); await p.evaluateOnNewDocument((q) => { if (!localStorage.getItem('stone.prefs')) localStorage.setItem('stone.prefs', JSON.stringify({ quality: q, seen: true, sound: false })) }, tier)
   p.on('pageerror', (e) => console.log('  page error:', (e.stack ?? e.message).slice(0, 600))); p.on('request', (r) => { if (r.isNavigationRequest() && r.frame() === p.mainFrame()) p.loads++ }) // not framenavigated: that tells of every new address as well, and the site writes its own once a load
   await p.goto(`${base}/gallery?nolive&noanalytics&autostart&noarrival&lang=en`, { waitUntil: 'domcontentloaded' }); if (!(await inside(p))) throw new Error('the museum did not open')
-  await p.keyboard.press('2'); await p.evaluate(() => { const m = window.__museum; m.store.setState({ rain: true, torch: true }); const at = m.engine.visitor.pos; m.teleport(at.x, at.z, 37, -6, at.y) }); await settle(p); p.loads = 0; return p
+  await p.keyboard.press('2'); await p.evaluate((to) => { const m = window.__museum; m.store.setState({ rain: true, torch: true }); const at = m.engine.visitor.pos; if (to) m.teleport(...to); else m.teleport(at.x, at.z, 37, -6, at.y) }, process.env.AT ? process.env.AT.split(',').map(Number) : null); await settle(p); p.loads = 0; return p
 }
 /** What the page shows and remembers, for whoever has to find out why. */
 const told = async (p, what) => console.log(`     ${what}:`, await p.evaluate(() => { const m = window.__museum; return JSON.stringify({ phase: m?.store.getState().phase, sign: document.querySelector('.st-applying')?.textContent, trouble: document.querySelector('#st-trouble')?.textContent, lost: m?.engine.gl.getContext().isContextLost(), marked: [...document.querySelectorAll('canvas')].map((c) => c.dataset.lost ?? '-'), kept: sessionStorage.getItem('stone.regain'), ago: Date.now() - (JSON.parse(sessionStorage.getItem('stone.regain'))?.at ?? 0), text: document.body.innerText.slice(0, 160) }) }).catch((x) => x.message), `loaded ${p.loads} times`)
