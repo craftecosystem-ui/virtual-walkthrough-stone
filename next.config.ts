@@ -26,6 +26,8 @@ const nextConfig: NextConfig = {
   // Media uploads through route handlers (local mode); production uses presigned S3 uploads.
   experimental: {
     serverActions: { bodySizeLimit: '500mb' },
+    // Only for measuring (scripts/look/halts.mjs): the page's functions keep their names, so that a halt can say what it was.
+    ...(process.env.STONE_NAMES ? { turbopackMinify: false } : {}),
   },
   // Server-only packages that must not be bundled.
   serverExternalPackages: ['pg'],

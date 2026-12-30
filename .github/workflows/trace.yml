@@ -19,7 +19,7 @@ on:
       lost: { description: 'instead: only the graphics lost in the White Gallery, with this branch and with the engine of this commit', default: '' }
       chain: { description: 'instead: what a first visit to the address waits for until "Enter" is there, at this quality, on Mac and Windows', default: '' }
       laps: { description: 'instead: so many minutes round the same rooms at the address, and what is held in memory', default: '' }
-      arrival: { description: 'instead: how somebody comes in with this branch, built here, beside the live museum: the chain, what is still coming, and what is seen of it (all, or one of chain, cut, thin, quick, hand, crumbs, late, laps, windows, line)', default: '' }
+      arrival: { description: 'instead: how somebody comes in with this branch, built here, beside the live museum: the chain, what is still coming, and what is seen of it (all, or one of chain, cut, thin, quick, hand, crumbs, late, laps, names, windows, line)', default: '' }
       against: { description: 'and beside it the same with the engine (src) of this commit', default: '' }
 
 permissions:
@@ -273,6 +273,7 @@ jobs:
     env:
       LIVE: https://carved-mountain.vercel.app
       HERE: http://localhost:3199
+      STONE_NAMES: ${{ matrix.part == 'names' && '1' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -293,6 +294,7 @@ jobs:
             quick) for at in $HERE $LIVE; do echo "=================== $at"; ONLY_TELL=$([ $at = $LIVE ] && echo 1) WATCH=60 CASES=$([ $at = $LIVE ] && echo stand,walk || echo stand,walk,jump,link) node scripts/look/coming.mjs $at high 0 out/$([ $at = $LIVE ] && echo live || echo here) || bad=1; done ;;
             hand) for line in 16 0; do for tier in low medium; do for at in $HERE $LIVE; do echo "=================== $at $tier $line"; TOUCH=1 ONLY_TELL=$([ $at = $LIVE ] && echo 1) WATCH=60 CASES=stand,walk node scripts/look/coming.mjs $at $tier $line out/$([ $at = $LIVE ] && echo live || echo here) || bad=1; done; done; done ;;
             crumbs) export LOAD_MS=600000; npx tsx scripts/look/crumbs.mjs out high || bad=1; npx tsx scripts/look/crumbs.mjs out low || bad=1 ;;
+            names) NAMED=14 ONLY_TELL=1 WATCH=45 CASES=stand,walk,jump node scripts/look/coming.mjs $HERE high 0 out/here || bad=1 ;;
             windows) node scripts/look/chain.mjs $LIVE high 0 out || bad=1 ;;
             line) node scripts/look/line.mjs || bad=1 ;;
             laps) node scripts/look/laps.mjs $HERE high 6 out || bad=1 ;;
