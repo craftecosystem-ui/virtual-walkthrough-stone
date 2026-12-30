@@ -19,7 +19,7 @@ const BY = [[-0.375, -0.125], [0.125, -0.375], [0.375, 0.125], [-0.125, 0.375]]
 /** Points of the chart filled in one frame, in whole rows, for the same reason. */
 const POINTS = 400000
 
-const FLAT_WALLS = STONE_VS.replace('#define MAPPED 0', '#define MAPPED 1').replace(/gl_Position=projectionMatrix[^;]*;/, 'gl_Position=vec4((vLit+uBy)*2.-1.,0.,1.);gl_PointSize=1.;').replace('void main(', 'uniform vec2 uBy;void main('), FLAT_PILLAR = FLAT_WALLS.replace('#define STANDS 0', '#define STANDS 1')
+const FLAT_VS = STONE_VS.replace('#define MAPPED 0', '#define MAPPED 1').replace(/gl_Position=projectionMatrix[^;]*;/, 'gl_Position=vec4((vLit+uBy)*2.-1.,0.,1.);gl_PointSize=1.;').replace('void main(', 'uniform vec2 uBy;void main(')
 const flat = (p: Picture) => `${HEAD}in vec3 vW;in vec3 vN;out vec4 o;\n${PICTURES[p].words}\nvoid main(){vec3 n=normalize(vN);float k=${PICTURES[p].is};o=vec4(k,1.-k,0.,1.);}`
 /**
  * Drawn with the greater of two values kept, a point of the chart knows the most and the least that any face in it answers, however thin the face. Where it or a neighbour is of two minds it becomes a half: there the
@@ -77,7 +77,7 @@ export class Charted {
     const rough = new THREE.WebGLRenderTarget(this.wide, this.high, { format: THREE.RGFormat, depthBuffer: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), made: { dispose(): void }[] = [rough], jobs: THREE.Object3D[][] = []
     const add = (o: THREE.Object3D) => { o.frustumCulled = false; return o }, dots: THREE.Object3D[] = []
     for (const s of this.stones) {
-      const [m, ...ms] = [[0, 0], ...BY].map(([x, y]) => raw('uAt' in s.u ? FLAT_PILLAR : FLAT_WALLS, flat(this.p), { ...s.u, uBy: { value: new THREE.Vector2(x / this.wide, y / this.high) } }, MOST)); made.push(m, ...ms)
+      const [m, ...ms] = [[0, 0], ...BY].map(([x, y]) => raw(FLAT_VS, flat(this.p), { ...s.u, uBy: { value: new THREE.Vector2(x / this.wide, y / this.high) } }, MOST)); made.push(m, ...ms)
       dots.push(add(new THREE.Points(this.points(s.corners), m)))
       let n = Infinity; for (const q of s.pieces) { const f = ((q.index?.count ?? 0) / 3) * ((q as THREE.InstancedBufferGeometry).isInstancedBufferGeometry ? (q as THREE.InstancedBufferGeometry).instanceCount : 1); if (n + f > FACES) { jobs.push([]); n = 0 } jobs[jobs.length - 1].push(...ms.map((w) => add(new THREE.Mesh(q, w)))); n += f }
     }

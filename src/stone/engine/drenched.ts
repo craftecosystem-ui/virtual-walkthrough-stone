@@ -26,7 +26,7 @@ const OWN = ['LITE', 'PHOTO', 'MAPPED', 'SHEETS'], WORDS = [...HEAD.matchAll(/^#
 /** The mountain, the far country and the stands of the works have no map of their light; every room has one. */
 const plain = (m: Stone) => m.material.fragmentShader.includes('#define MAPPED 0')
 /** How large a stone is, for its program's first drawing; the pillars, which take their places from a list of their own, come last. */
-const size = (m: THREE.Mesh) => { const g = m.geometry; if (!g.getAttribute('position') || 'uAt' in ((m.material as THREE.RawShaderMaterial).uniforms ?? {}) || !g.drawRange.count || g.index?.count === 0) return 0; if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere!.radius || 0 }
+const size = (m: THREE.Mesh) => { const g = m.geometry; if (!g.getAttribute('position') || 'isInstancedBufferGeometry' in g || !g.drawRange.count || g.index?.count === 0) return 0; if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere!.radius || 0 }
 const told = new Map<string, string>()
 export const whole = (fs: string) => { let to = told.get(fs); if (to === undefined) told.set(fs, (to = WORDS.reduce((s, [line, name]) => s.replace(new RegExp(`^#define ${name}\\b.*$`, 'm'), () => line), fs))); return to }
 

@@ -19,7 +19,7 @@ export function told({ gl, scene, post, lits }: Told): string[] {
   if (post) out.push(`shade in hollows: ${post.unshaded ? 'left out' : s.tier === 'low' ? 'not at this level' : 'drawn'}, deep at ${post.found.map((v) => Math.round(v * 100) + ' %').join(', ') || 'not looked yet'}`)
   // read once a room, and again when its light has changed: the same numbers on every device, if the chip reads its packed form right
   for (const [id, l] of lits ?? []) { const t = l.shown; if (!t) continue; if (seen.get(id)?.t !== t) seen.set(id, { t, says: `light of ${id} (${t.format}): ${read(gl, t).map((v) => v.join(' ')).join(' / ')}` }); out.push(seen.get(id)!.says) }
-  let drawn = 0, stand = 0, faces = 0; scene.traverse((o) => { if (o.name !== 'pillars') return; stand++; let up = true; for (let q: THREE.Object3D | null = o; q; q = q.parent) up &&= q.visible; if (up) { drawn++; faces += ((o as THREE.Mesh).geometry.index?.count ?? 0) / 3 } }); out.push(`pillars: ${drawn} drawn, of ${stand} at hand, ${Math.round(faces)} faces`)
+  scene.traverse((o) => { if (o.name !== 'pillars') return; const m = o as THREE.Mesh, g = m.geometry as THREE.InstancedBufferGeometry; let up = true; for (let q: THREE.Object3D | null = m; q; q = q.parent) up &&= q.visible; out.push(`pillars: ${g.instanceCount} of ${Math.round((g.index?.count ?? 0) / 3)} faces, ${up ? 'drawn' : 'not drawn'}`) })
   return out
 }
 export function check(e: Told) {
