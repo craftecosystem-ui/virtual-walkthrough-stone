@@ -8,7 +8,7 @@ import { pack, prepare, proves, strip, stripped } from './astc'
 import type { Pace } from './pace'
 
 /** Whether pictures are packed at all. False: they lie on the chip as they came, and still go over in strips. */
-export const PACKING = true
+export const PACKING = false
 /** Dots across from which on it is worth it: all smaller pictures together weigh little. */
 const LEAST = 1024
 /** Milliseconds of packing in one frame, and blocks at least and at most. */
