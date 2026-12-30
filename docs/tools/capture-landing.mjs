@@ -13,13 +13,19 @@ import sharp from 'sharp'
 import { bn } from '../../src/stone/i18n/bn.ts'
 import { en } from '../../src/stone/i18n/en.ts'
 import { hi } from '../../src/stone/i18n/hi.ts'
-import { PANELS, SHOTS } from './landing-shots.ts'
+import { PANELS, SHOTS, wide } from './landing-shots.ts'
 
 const base = process.argv[2] ?? 'http://localhost:3100', only = process.argv[3]?.split(','), out = 'public/brand/landing'
 const chrome = process.env.CHROME_PATH ?? ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((p) => fs.existsSync(p))
 const took = [], asked = (name, group) => { const yes = !only || only.includes(name) || only.includes(group); if (yes) took.push(name); return yes }
-/** One picture that cannot be had must not cost the others: it is tried twice, and named at the end if it is still missing. */
-const tried = async (name, take) => { for (let k = 0; k < 2; k++) try { return await take() } catch (e) { console.log(name, k ? 'given up:' : 'once more:', String(e).slice(0, 300)); } }
+/** One picture that cannot be had must not cost the others: it is tried twice, each time for so many minutes, and named at the end if it is still missing. A browser that has hung is ended, and the next picture begins in a new one. */
+const LIMIT = Number(process.env.MINUTES ?? 12), tried = async (name, take) => {
+  for (let k = 0; k < 2; k++) {
+    let bell; try { return await Promise.race([take(), new Promise((_, no) => { bell = setTimeout(() => no(new Error('it took too long')), (page ? LIMIT : LIMIT + 3) * 60000) })]) }
+    catch (e) { console.log(name, k ? 'given up:' : 'once more:', String(e).slice(0, 300)); if (String(e).includes('too long') || !browser.connected) { const old = browser; page = null; browser = await launch(); old.process()?.kill('SIGKILL') } }
+    finally { clearTimeout(bell) }
+  }
+}
 const began = Date.now(), fresh = (name) => { const f = `${out}/${name === 'film' ? 'hero.mp4' : `${name}.webp`}`; return fs.existsSync(f) && fs.statSync(f).mtimeMs >= began } // an old picture under the same name is not a new one
 /** While a room is still being brought in the museum is dark behind its panels: nothing is photographed before it stands whole, with the light come up again. */
 const whole = async (q) => { await q.bringToFront(); for (let k = 0; k < 2; k++) { await q.waitForFunction(() => { const m = window.__museum; const e = m.engine, p = e.camera.position; return e.whole && !m.store.getState().bringing && [...e.placed.values()].every((q) => q.far || !e.near(q) || Math.hypot(q.slot.x - p.x, q.slot.z - p.z) >= 95) /* the works at the far end too, which the museum lets come in later */ }, { timeout: 6 * 60000, polling: 500 }).catch(async () => { throw new Error(`the room never came whole: ${await q.evaluate(() => { const { engine: e, store } = window.__museum, z = store.getState().zone; return JSON.stringify({ zone: z, bringing: store.getState().bringing, whole: e.whole, owing: e.rooms?.owing?.(z)?.slice(0, 4), lacking: !!e.lacking?.(z), refined: e.lits?.get(z)?.refined ?? null, works: [...(e.placed?.values() ?? [])].filter((w) => w.slot.zone === z && (!w.far || !w.near)).slice(0, 6).map((w) => `${w.slot.id}${w.far ? '' : ' not at all'}`) }) }).catch(String)}`) }); await new Promise((r) => setTimeout(r, 2500)) } }
@@ -29,19 +35,23 @@ const finest = async (q) => { await q.waitForFunction((says) => !says.some((t) =
 /** A picture that is all but black is a mistake, whatever the log says. */
 const seen = async (data, most) => { const { data: d, info } = await sharp(data).resize(160, 100, { fit: 'fill' }).removeAlpha().raw().toBuffer({ resolveWithObject: true }); let n = 0; for (let k = 0; k < d.length; k += info.channels) if (Math.max(d[k], d[k + 1], d[k + 2]) < 9) n++; const part = n / (160 * 100); if (part > most) throw new Error(`${Math.round(part * 100)} % of it is black`) }
 fs.mkdirSync(out, { recursive: true })
-const browser = await puppeteer.launch({ executablePath: chrome, headless: true, protocolTimeout: 15 * 60000 /* a runner's Mac draws the largest courts slowly */, args: [...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist'], defaultViewport: { width: 1920, height: 1080 } })
-try {
+let browser, page = null; const launch = () => puppeteer.launch({ executablePath: chrome, headless: true, protocolTimeout: 15 * 60000 /* a runner's Mac draws the largest courts slowly */, args: [...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist'], defaultViewport: { width: 1920, height: 1080 } })
+browser = await launch()
+const opened = async () => {
   const page = await browser.newPage(); await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]); page.on('pageerror', (e) => console.log('page error', e.message))
   /* with an hour held, or the page goes back to the visitor's own clock every twenty seconds */ await page.goto(`${base}/gallery?autostart&noarrival&shots&hour=day&quality=${process.env.TIER ?? 'medium'}`); await page.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 60000 })
+  return page
+}
+try {
   const save = async (name, data, w, q = 84) => { const b = Buffer.from(data.split(',')[1], 'base64'); await sharp(b).resize({ width: w }).webp({ quality: q }).toFile(`${out}/${name}.webp`); return b }
   for (const { name, w, h, ...cam } of SHOTS) {
     if (!asked(name, name.startsWith('f-') ? 'features' : 'rooms')) continue
     await tried(name, async () => {
-    await page.setViewport({ width: w, height: h }); const t = Date.now()
+    const t = Date.now(); page ??= await opened(); await page.setViewport({ width: w, height: h })
     await page.evaluate(async (cam) => {
-      const { engine: e, store, teleport } = window.__museum, [x, z, yaw, pitch, y] = cam.at, a = (yaw * Math.PI) / 180, b = (pitch * Math.PI) / 180, eye = [x, y + (cam.eye ?? 1.65), z]
+      const { engine: e, store, teleport, sky } = window.__museum, [x, z, yaw, pitch, y] = cam.at, a = (yaw * Math.PI) / 180, b = (pitch * Math.PI) / 180, eye = [x, y + (cam.eye ?? 1.65), z]
       store.getState().setTimeOfDay(cam.hour); store.setState({ rain: cam.air === 'rain' || cam.air === 'storm', storm: cam.air === 'storm', torch: cam.air === 'torch' }); await new Promise((r) => setTimeout(r, 600))
-      teleport(x, z, yaw, pitch, y); await new Promise((r) => setTimeout(r, 1500)) // the room is fetched before it is photographed
+      if (cam.sun) { sky(cam.sun); await new Promise((r) => setTimeout(r, 600)) } teleport(x, z, yaw, pitch, y); await new Promise((r) => setTimeout(r, 1500)) // the room is fetched before it is photographed
       e.resize(); e.visitor.update = () => { e.camera.position.set(...eye); e.camera.up.set(0, 1, 0); e.camera.lookAt(eye[0] + Math.sin(a) * Math.cos(b), eye[1] + Math.sin(b), eye[2] - Math.cos(a) * Math.cos(b)); e.camera.fov = e.fov = cam.lens; e.camera.updateProjectionMatrix(); e.camera.updateMatrixWorld() }
     }, cam)
     await whole(page) // every room in sight from there, too: from the look-out one sees into all the galleries round the court, and they come last
@@ -63,8 +73,8 @@ try {
     const q = await browser.newPage(); try {
     await q.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]); await q.setViewport({ width: 1440, height: 900 }); q.on('pageerror', (e) => console.log(name, 'page error', e.message))
     const [a, h = ''] = link.split('#'); await q.goto(`${base}/gallery${a}&autostart&noarrival&nolive&noanalytics&quality=${process.env.TIER ?? 'medium'}${h ? '#' + h : ''}`); await q.waitForFunction(() => window.__museum && ['entered', 'film'].includes(window.__museum.store.getState().phase), { timeout: 90000 })
-    await whole(q); await finest(q)
-    if (act === 'stop') await new Promise((r) => setTimeout(r, 5000))
+    await whole(q); await finest(q); await q.setViewport({ width: 1440, height: 900, deviceScaleFactor: wide(name) / 1440 }); await new Promise((r) => setTimeout(r, 500)); await whole(q)
+    if (act === 'stop') { await q.waitForFunction((x) => document.body.innerText.toLowerCase().includes(x), { timeout: 4 * 60000, polling: 500 }, 'more about this'); await new Promise((r) => setTimeout(r, 2500)) } // arrived, and told about
     else if (act === 'closer') { await q.keyboard.press('KeyC'); await new Promise((r) => setTimeout(r, 9000)); for (let k = 0; k < 2; k++) { await q.keyboard.press('+'); await new Promise((r) => setTimeout(r, 400)) } await new Promise((r) => setTimeout(r, 4000)) }
     else if (act === 'aloft') { await q.keyboard.press('KeyU'); await new Promise((r) => setTimeout(r, 16000)) }
     else if (act === 'trail') { await q.keyboard.press('Escape'); await new Promise((r) => setTimeout(r, 2500)); await q.keyboard.press('KeyH'); await new Promise((r) => setTimeout(r, 1200)); for (const x of ['Find the animals', 'Start the trail']) { await q.evaluate((x) => [...document.querySelectorAll('button')].find((k) => k.textContent.trim() === x)?.click(), x); await new Promise((r) => setTimeout(r, 1800)) } await new Promise((r) => setTimeout(r, 3000)) }
@@ -79,16 +89,16 @@ try {
         const a = (turn * Math.PI) / 180, mid = await q.$eval('.gm-canvas', (c) => { const b = c.getBoundingClientRect(); return [(b.x + document.querySelector('.gm-bench').getBoundingClientRect().left) / 2, b.y + b.height / 2, b.height / 800] }), at = (d) => [mid[0] + Math.sin(a) * d * mid[2], mid[1] - Math.cos(a) * d * mid[2]]; await q.mouse.move(...at(from)); await q.mouse.down(); await q.mouse.move(...at((from + to) / 2), { steps: 4 }); await q.mouse.move(...at(to), { steps: 4 }); await q.mouse.up(); await new Promise((r) => setTimeout(r, 1200))
       }
     }
-    else if (act === 'film') await new Promise((r) => setTimeout(r, 9000))
+    else if (act === 'film') { await q.evaluate(() => { setInterval(() => { window.__museum.engine.film.t = 67.4 }, 20) }); await new Promise((r) => setTimeout(r, 2500)); await whole(q); await new Promise((r) => setTimeout(r, 2500)) } // before the tower, while its line is being said
     else if (act === 'lit') await new Promise((r) => setTimeout(r, 6000))
     else if (act) { await q.keyboard.press(`Key${act.toUpperCase()}`); await new Promise((r) => setTimeout(r, 7000)); if (name === 'f-making') { const ok = await q.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /Model with the claw/.test(x.textContent)); b?.click(); return !!b }); if (!ok) console.log('making: no such step'); await new Promise((r) => setTimeout(r, 4500)) } }
-    await whole(q); await finest(q); const shot = await q.screenshot({ type: 'png' }); await seen(shot, 0.4); { const line = await still(q); if (line) throw new Error(`it still says: ${line}`) }
-    await sharp(shot).resize({ width: 1440 }).webp({ quality: 84 }).toFile(`${out}/${name}.webp`); console.log(name)
+    if (!['film', 'stop'].includes(act)) { await whole(q); await finest(q) } if (act === 'views') { await q.mouse.move(500, 300); await q.mouse.move(520, 320); await new Promise((r) => setTimeout(r, 900)) } /* the row of views goes when nothing moves */ const shot = await q.screenshot({ type: 'png' }); await seen(shot, 0.4); { const line = await still(q); if (line) throw new Error(`it still says: ${line}`) }
+    await sharp(shot).resize({ width: wide(name) }).webp({ quality: 84 }).toFile(`${out}/${name}.webp`); console.log(name)
     } finally { await q.close().catch(() => {}) }
     })
   }
   if (asked('film')) {
-    // one day from the look-out, sixteen seconds that begin and end in the evening light of the still picture under it
+    page ??= await opened() // one day from the look-out, sixteen seconds that begin and end in the evening light of the still picture under it
     const FPS = 24, N = FPS * 16, W = 1600, H = 900, HERO = SHOTS.find((x) => x.name === 'hero-gold'), dir = fs.mkdtempSync('film-'); await page.setViewport({ width: W, height: H })
     await page.evaluate((at, lens) => { const { engine: e, teleport } = window.__museum; teleport(at[0], at[1], at[2], at[3], at[4]); e.resize(); e.film.playing = false; e.visitor.update = () => { const [p, l] = window.at; e.camera.position.set(...p); e.camera.up.set(0, 1, 0); e.camera.lookAt(...l); e.camera.fov = e.fov = lens; e.camera.updateProjectionMatrix(); e.camera.updateMatrixWorld() } }, HERO.at, HERO.lens)
     for (let i = 0; i < N; i++) {
