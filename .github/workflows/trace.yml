@@ -13,6 +13,7 @@ on:
     inputs:
       base: { description: address, default: 'https://carved-mountain.vercel.app' }
       photograph: { description: 'instead: photograph the polished floor with this branch, so many rounds (96 is a visitor''s on high)', default: '' }
+      tried: { description: 'instead: the page and scripts of this branch and of this commit, built, to be tried on a real device before they are released', default: '' }
       held: { description: 'instead: what the White Gallery holds in memory, with this branch and with the engine of this commit, and the graphics lost there', default: '' }
       against: { description: 'and beside it the same with the engine (src) of this commit', default: '' }
 
@@ -21,7 +22,7 @@ permissions:
 
 jobs:
   trace:
-    if: (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && !inputs.photograph && !inputs.held
+    if: (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && !inputs.photograph && !inputs.held && !inputs.tried
     name: trace ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 25
@@ -115,3 +116,23 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: held, path: held, if-no-files-found: ignore, retention-days: 14 }
+
+  # a tab whose page and scripts are answered from these files, and all else by the live site, is that build on a real device
+  tried:
+    if: github.event_name == 'workflow_dispatch' && inputs.tried
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { of: [new, old] } }
+    env: { AGAINST: '${{ inputs.tried }}' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - if: matrix.of == 'old'
+        run: git fetch -q --depth 1 origin "$AGAINST" && rm -r src && git checkout -q FETCH_HEAD -- src
+      - run: npm ci
+      - run: |
+          npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }
+          mkdir tried && cp -r .next/static tried/static && cp .next/server/app/gallery.html tried/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'tried-${{ matrix.of }}', path: tried, retention-days: 3 }
