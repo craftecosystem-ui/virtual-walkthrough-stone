@@ -4,13 +4,15 @@
  * The packed bytes are not kept for a work that is let go of: they would weigh ten times what its file does. It is packed again when one comes back.
  */
 import * as THREE from 'three'
-import { pack, prepare, proves } from './astc'
+import { pack, prepare, proves, strip, stripped } from './astc'
 import type { Pace } from './pace'
 
 /** Dots across from which on it is worth it: all smaller pictures together weigh little. */
 const LEAST = 1024
 /** Milliseconds of packing in one frame, and blocks at least and at most. */
 const EACH = 3, FEW = 4096, MANY = 262144
+/** Bytes of an unpacked picture handed over in one frame. A tablet's page stood still for 200 to 400 ms while one of 16 MB or more went over whole: it is more than the browser's store for the way to the chip takes, and it waits there for all that is being drawn. */
+const SHARE = 2e6
 /** After so many pictures that failed, no more are tried. */
 const FAULTS = 3
 const WRAP = (g: WebGL2RenderingContext, w: THREE.Wrapping) => (w === THREE.RepeatWrapping ? g.REPEAT : w === THREE.MirroredRepeatWrapping ? g.MIRRORED_REPEAT : g.CLAMP_TO_EDGE)
@@ -19,15 +21,17 @@ export class Packer {
   /** Blocks in one frame; 0: nothing is packed. */
   private blocks = 0
   private faults = 0
+  /** Pictures may go over in strips. */
+  private strips = false
   /** No portion is ever greater than the chip's own trial allows. */
   private top = 0
   private row: Promise<unknown> = Promise.resolve()
   /** What lies packed now, and what it weighed before: for the test tools. */
   done = { pictures: 0, was: 0, is: 0, ms: 0 }
-  constructor(private gl: THREE.WebGLRenderer, private step: Pace, private how = { pack, prepare, proves }) { how.prepare(this.g) }
+  constructor(private gl: THREE.WebGLRenderer, private step: Pace, private how = { pack, prepare, proves, strip, stripped }) { how.prepare(this.g) }
   private get g() { return this.gl.getContext() as WebGL2RenderingContext }
   /** Tries it out, while the museum is still closed. */
-  async ready() { const speed = await this.how.proves(this.g).catch(() => 0); this.gl.resetState(); this.blocks = this.top = speed > 0 ? Math.min(MANY, Math.max(FEW, speed * EACH)) : 0 }
+  async ready() { const speed = await this.how.proves(this.g).catch(() => 0); this.strips = await this.how.stripped(this.g).catch(() => false); this.gl.resetState(); this.blocks = this.top = speed > 0 ? Math.min(MANY, Math.max(FEW, speed * EACH)) : 0 }
   /** After a portion one frame goes by with it and one without: where the first took clearly longer, the next portion is smaller, down to a few rows; where not, it grows again. So the walk's own pictures say how much there is room for. */
   private async breathe() {
     this.gl.resetState(); let t = performance.now(); await this.step(true); const packing = performance.now() - t; t = performance.now(); await this.step(true); const free = performance.now() - t
@@ -38,11 +42,20 @@ export class Packer {
   /** Hands a picture over and packs it. The unpacked one is given back when the packed one stands. */
   put(t: THREE.Texture, /** nothing else is made of the same picture: only then is it packed, for three.js would give the others the unpacked one; and its dots go from the page as soon as the chip has them */ alone = true): Promise<void> {
     const { width: w = 0, height: h = 0 } = (t.image ?? {}) as { width?: number; height?: number }
-    if (!this.works || !alone || Math.max(w, h) < LEAST || !t.generateMipmaps || t.minFilter !== THREE.LinearMipmapLinearFilter) return this.step(true).then(() => this.gl.initTexture(t))
+    if (!alone || Math.max(w, h) < LEAST || !t.generateMipmaps || t.minFilter !== THREE.LinearMipmapLinearFilter) return this.step(true).then(() => this.gl.initTexture(t))
     const job = this.row.then(() => this.one(t, w, h)); this.row = job.catch(() => {}); return job
   }
+  /** The picture as it came, a strip of it in a frame, and then its levels. */
+  private async lay(t: THREE.Texture, w: number, h: number) {
+    const im = t.source.data as ImageBitmap, g = this.g; if (!this.strips || typeof ImageBitmap === 'undefined' || !(im instanceof ImageBitmap) || t.flipY || t.premultiplyAlpha) { this.gl.initTexture(t); return }
+    // first the room for it alone; three.js takes it for done from then on
+    t.source.dataReady = false; try { this.gl.initTexture(t) } finally { t.source.dataReady = true }
+    const on = (this.gl.properties.get(t) as { __webglTexture?: WebGLTexture }).__webglTexture!, rows = Math.max(16, Math.floor(SHARE / (w * 4)))
+    for (let y = 0; y < h; y += rows) { if (y) await this.step(true); if (g.isContextLost()) return; this.gl.state.activeTexture(g.TEXTURE0); this.gl.state.bindTexture(g.TEXTURE_2D, on); this.how.strip(g, im, w, y, Math.min(rows, h - y)); this.gl.resetState() }
+    await this.step(true); this.gl.state.activeTexture(g.TEXTURE0); this.gl.state.bindTexture(g.TEXTURE_2D, on); g.generateMipmap(g.TEXTURE_2D)
+  }
   private async one(t: THREE.Texture, w: number, h: number) {
-    await this.step(true); if (this.g.isContextLost()) return; this.gl.initTexture(t); (t.source.data as { close?: () => void } | null)?.close?.(); if (!this.works) return
+    await this.step(true); if (this.g.isContextLost()) return; await this.lay(t, w, h); (t.source.data as { close?: () => void } | null)?.close?.(); if (!this.works) return
     const g = this.g, held = this.gl.properties.get(t) as { __webglTexture?: WebGLTexture }, was = held.__webglTexture; if (!was) return
     const from = performance.now(); let now: WebGLTexture | null = null
     try { await this.step(true); now = await this.how.pack(g, was, w, h, t.colorSpace === THREE.SRGBColorSpace, () => this.breathe(), () => this.blocks) } catch (e) { console.warn('[stone] a picture stays unpacked', e) }

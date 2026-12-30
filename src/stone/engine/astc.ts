@@ -119,6 +119,21 @@ export async function proves(gl: WebGL2RenderingContext): Promise<number> {
     return good && gl.getError() === gl.NO_ERROR && !gl.isContextLost() ? speed : 0
   } catch (e) { console.warn('[stone] pictures stay unpacked', e); return 0 } finally { spent.forEach((f) => f()) }
 }
+/** Hands the rows from `y` on, `rows` of them, of a picture of `w` dots across over to the texture that is bound: only these are read. */
+export function strip(gl: WebGL2RenderingContext, im: ImageBitmap, w: number, y: number, rows: number) {
+  gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null); for (const [k, v] of [[gl.UNPACK_FLIP_Y_WEBGL, 0], [gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0], [gl.UNPACK_ALIGNMENT, 4], [gl.UNPACK_ROW_LENGTH, 0], [gl.UNPACK_SKIP_PIXELS, 0], [gl.UNPACK_SKIP_ROWS, y]] as const) gl.pixelStorei(k, v)
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, rows, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0)
+}
+/** Whether a picture that is handed over in strips is the same, dot for dot, as one that goes whole. Tried once; where not, all go whole. */
+export async function stripped(gl: WebGL2RenderingContext): Promise<boolean> {
+  if (typeof createImageBitmap === 'undefined' || typeof ImageData === 'undefined' || gl.isContextLost()) return false; const N = 64, T = gl.TEXTURE_2D, made: WebGLTexture[] = []
+  const im = await createImageBitmap(new ImageData(new Uint8ClampedArray(trial(N)), N, N), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
+  try {
+    while (gl.getError() !== gl.NO_ERROR && !gl.isContextLost()); gl.activeTexture(gl.TEXTURE0)
+    const [a, b] = [N, 16].map((rows) => { const t = gl.createTexture()!; made.push(t); gl.bindTexture(T, t); gl.texStorage2D(T, 1, gl.RGBA8, N, N); for (let y = 0; y < N; y += rows) strip(gl, im, N, y, rows); return seen(gl, t, N, 0) })
+    return Math.max(...a!) > 100 && a!.every((v, i) => v === b![i]) && gl.getError() === gl.NO_ERROR
+  } finally { im.close(); made.forEach((t) => gl.deleteTexture(t)) }
+}
 /** The trial's picture: soft swellings between a stone's shade and its light, every value well inside what a dot can hold. */
 export function trial(n: number) { const d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const x = i % n, y = (i / n) | 0, k = 0.55 + 0.25 * Math.sin(x * 0.11) + 0.15 * Math.sin(y * 0.17 + x * 0.05); d.set([230 * k, 190 * k + 12, 140 * k + 24, 255], i * 4) } return d }
 /** A level of a picture as the chip reads it, n dots square, each colour as its number. */
