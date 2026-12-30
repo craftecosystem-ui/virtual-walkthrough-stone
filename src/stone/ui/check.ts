@@ -5,13 +5,14 @@
 import type * as THREE from 'three'
 import { get } from '../engine/state'
 
-interface Told { gl: THREE.WebGLRenderer; scene: THREE.Scene }
-export function told({ gl, scene }: Told): string[] {
+interface Told { gl: THREE.WebGLRenderer; scene: THREE.Scene; post?: { found: number[]; unshaded: boolean } }
+export function told({ gl, scene, post }: Told): string[] {
   const c = gl.getContext() as WebGL2RenderingContext, x = c.getExtension('WEBGL_debug_renderer_info'), s = get(), out = [String(c.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : c.RENDERER)), `level ${s.tier}, room ${s.zone}, screen ${c.drawingBufferWidth} x ${c.drawingBufferHeight}`]
   out.push(`largest picture ${c.getParameter(c.MAX_TEXTURE_SIZE)}, pictures at once ${c.getParameter(c.MAX_TEXTURE_IMAGE_UNITS)}, numbers ${c.getParameter(c.MAX_FRAGMENT_UNIFORM_VECTORS)}, fault ${c.getError()}, lost ${c.isContextLost()}`)
   const refused = new Set<string>(); let programs = 0
   for (const p of gl.info.programs ?? []) { programs++; const at = (p as unknown as { program: WebGLProgram }).program; if (at && !c.getProgramParameter(at, c.LINK_STATUS)) refused.add((c.getProgramInfoLog(at) ?? 'no word').slice(0, 300)) }
   out.push(`programs ${programs}, refused ${refused.size}`, ...refused)
+  if (post) out.push(`shade in hollows: ${post.unshaded ? 'left out' : s.tier === 'low' ? 'not at this level' : 'drawn'}, deep at ${post.found.map((v) => Math.round(v * 100) + ' %').join(', ') || 'not looked yet'}`)
   scene.traverse((o) => { if (o.name !== 'pillars') return; const m = o as THREE.Mesh, g = m.geometry as THREE.InstancedBufferGeometry; let up = true; for (let q: THREE.Object3D | null = m; q; q = q.parent) up &&= q.visible; out.push(`pillars: ${g.instanceCount} of ${Math.round((g.index?.count ?? 0) / 3)} faces, ${up ? 'drawn' : 'not drawn'}`) })
   return out
 }

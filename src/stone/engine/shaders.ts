@@ -611,7 +611,7 @@ uniform vec3 cameraPosition;uniform sampler2D uMirror;uniform samplerCube uCube;
 float hgt(vec2 p){float t=uTime;return fbm(p*.9+vec2(t*.13,t*.09))*.55+fbm(p*2.3-vec2(t*.21,-t*.17))*.30+n2(p*9.+t*.8)*.05;}
 /** Rings where drops fall. */
 vec2 rings(vec2 p){vec2 g=vec2(0.);for(int i=0;i<2;i++){p=p*1.7+3.7;vec2 c=floor(p),f=fract(p)-.5;float h=h2(c+float(i)*5.),t=uTime*(1.1+h)+h*9.,k=fract(t);vec2 d=f-(vec2(h2(c+floor(t)),h2(c+floor(t)+31.))-.5)*.5;float l=max(length(d),.001),r=k*.42;g+=d/l*sin((l-r)*60.)*exp(-abs(l-r)*24.)*(1.-k);}return g;}
-float far(vec2 u){return uProj.y/(textureLod(uBehindZ,u,0.).r*2.-1.+uProj.x);}
+float far(vec2 u){return uProj.y/(uProj.x-2.*(1.-textureLod(uBehindZ,u,0.).r));}
 void main(){vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;float e=.03+dist*.002;float hit=0.,ring=0.;
 if(vW.z<${f(WELL.zc + 24)}){bool basin=vW.y>-1.;float d=basin?length(vec2(max(abs(vW.x)-7.2,0.),vW.z-(${f(FALL_FOOT)}))):length(vec2(max(abs(vW.x)-1.2,0.),vW.z-(${f(FALL.z + 21)})));hit=basin?exp(-d*.55)*.66:exp(-d*.42);ring=basin?(sin(d*5.5-uTime*7.+2.*n2(vW.xz*.9))*exp(-d*.45)*.16):sin(d*3.2-uTime*5.)*exp(-d*.18)*.25;}
 float a=mix(.05,.55,hit),h0=hgt(vW.xz)+ring;vec2 g=vec2(hgt(vW.xz+vec2(e,0.))+ring-h0,hgt(vW.xz+vec2(0.,e))+ring-h0)/e*a;float churn=0.;
@@ -643,7 +643,7 @@ void main(){float d=min(b(vec2(.02,-.62),vec2(.50,.32)),min(b(vec2(-.02,.32),vec
 
 /** How far spray stands before whatever solid thing or water lies behind it, 0 where it touches to 1 at `r` metres (Water.spray copies the depth; without it, and outside the copied part, always 1). */
 const SOFT = /* glsl */ `uniform highp sampler2D uBehindZ;uniform vec4 uProj;uniform vec4 uSoftBox;uniform float uSoft;
-float soft(float r){vec2 q=gl_FragCoord.xy;if(uSoft<=0.||any(lessThan(q,uSoftBox.xy))||any(greaterThan(q,uSoftBox.zw)))return 1.;float d=uProj.y/(textureLod(uBehindZ,q*uProj.zw,0.).r*2.-1.+uProj.x)-uProj.y/(gl_FragCoord.z*2.-1.+uProj.x);return mix(1.,smoothstep(0.,r,d),uSoft);}`
+float soft(float r){vec2 q=gl_FragCoord.xy;if(uSoft<=0.||any(lessThan(q,uSoftBox.xy))||any(greaterThan(q,uSoftBox.zw)))return 1.;float d=uProj.y/(uProj.x-2.*(1.-textureLod(uBehindZ,q*uProj.zw,0.).r))-uProj.y/(uProj.x-2.*(1.-gl_FragCoord.z));return mix(1.,smoothstep(0.,r,d),uSoft);}`
 
 /** Falling water. aT is the seconds since it left the lip, so the pattern speeds up and tears apart as real water does. */
 /**
