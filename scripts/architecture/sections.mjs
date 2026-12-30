@@ -131,3 +131,5 @@ export default function sheets(S) {
     await K.save(path.join(OUT, 'section-cross'), W, H, sky(W, H) + B + `<g transform="translate(0 ${oy})">${CC}</g>` + FRAME(W, H) + T(100, 1000, 'SECTION B–B, LOOKING NORTH: THE WHITE GALLERY, THE TOWER, THE NAVE', 34, { letterSpacing: 3 }) + T(100, 2112, 'SECTION C–C, LOOKING NORTH: THE WELL, THE FALL, THE RELIEFS, THE COLOSSUS', 34, { letterSpacing: 3 }) + T(102, 2152, 'Both step sideways once, where the marks on the plan do. The far walls are drawn as they are seen, not cut.', 25, { fontStyle: 'italic' }) + K.scaleBar(2480, 2134, k, [0, 5, 10, 20, 30], 23), 3000)
   }
 }
+/** The hand of these drawings, for the ones of the museum as it stands (live-sections.ts). */
+export { person, thin, up }
