@@ -132,4 +132,4 @@ export default function sheets(S) {
   }
 }
 /** The hand of these drawings, for the ones of the museum as it stands (live-sections.ts). */
-export { heights, person, sky, sun, thin, up }
+export { person, thin, up }
