@@ -47,7 +47,8 @@ function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot
   const zone = useStone((s) => s.zone), pieces = useStone((s) => s.pieces), done = useStamps(), w = useT(), { t, room, station, work } = w, others = useOthers(), north = northOf(w.part(house)('wall.north')), SPAN = span(), size = lettersOf(kind)
   // the map follows the visitor from floor to floor; another floor can be looked at, until one walks to a new floor oneself. A room pointed at in the list shows its own
   const [here, setHere] = useState(() => { const p = current()?.visitor.pos; return p ? sheetAt(p.x, p.z, p.y) : GROUND }), [other, setOther] = useState<{ from: string; to: string } | null>(null)
-  const sheet = hot ? (FLOORS.includes(sheetOf(hot)) ? sheetOf(hot) : here) : other?.from === here ? other.to : here
+  // the floor chosen stays while the room pointed at is drawn on it: a click belongs to the floor one looks at. Only for a room that is not there does the sheet turn to that room's own
+  const chosen = other?.from === here ? other.to : here, sheet = hot && !roomsOver(chosen).some((r) => r.id === hot) ? (FLOORS.includes(sheetOf(hot)) ? sheetOf(hot) : here) : chosen
   const base = useRef<SVGSVGElement>(null), me = useRef<SVGSVGElement>(null), full = kind === 'full', round = kind === 'round', k = round ? 0.45 : full ? 0.7 : 1
   useEffect(() => {
     let raf = 0, x = NaN, y = 0, z = 0, yaw = 0
