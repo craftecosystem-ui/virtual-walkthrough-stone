@@ -157,7 +157,7 @@ const OPEN = EVERY.filter((z) => !INDOOR.includes(z))
 /** Where one stands on the mountain itself: only from there is the back of a flake of its rock drawn as stone (shaders.ts, uOnRock). */
 const ROCK: P.ZoneId[] = ['cleft', 'rim', 'quarry']
 /** And what the view behind the entry screen waits for. */
-const BACKDROP: P.ZoneId[] = [...P.SEES.cleft, 'stepwell']
+const BACKDROP: P.ZoneId[] = [...new Set<P.ZoneId>([...P.SEES.cleft, 'stepwell', 'quarry'])] // the film flies over the quarry in its first seconds: without its stone one looked through the ground at the sky
 
 /** How far the eye has adapted to each room's light: sky-lit marble reads white, lamp-lit rock keeps its warmth. */
 const WHITE: Partial<Record<P.ZoneId, number[]>> = { ring: [0.90, 1, 1.22], upper: [0.86, 1.02, 1.18], hall: [0.84, 1, 1.38], nave: [0.88, 1, 1.30], workshop: [0.84, 1, 1.42], bazaar: [0.96, 1, 1.08], frieze: [0.95, 1, 1.12], star: [0.96, 1, 1.12], ante: [0.93, 1, 1.18], cells: [0.98, 1, 1.02], colossus: [1.03, 1, 0.96], marble: [1.06, 1.0, 0.92], cleft: [1.06, 1, 0.93], court: [1.03, 1, 0.96] }
@@ -1103,7 +1103,7 @@ export class Engine {
     const floors = P.floorsAt(a.x, a.z), y = floors.find((q) => P.zoneIn(a.x, q + P.EYE, a.z) === a.zone) ?? floors[0] ?? 0, cam = new THREE.PerspectiveCamera(95, 1, 0.05, 900), spot = new THREE.WebGLRenderTarget(16, 16)
     try {
       cam.position.set(a.x, y + P.EYE, a.z); cam.updateMatrixWorld()
-      const eye = this.camera.clone(); eye.position.copy(cam.position); eye.updateMatrixWorld(); this.fineness(eye) // the lists of faces that will be drawn there
+      const eye = this.camera.clone(); eye.position.copy(cam.position); eye.updateMatrixWorld(); this.fineness(eye); this.patches(null) // the lists of faces that will be drawn there, and their strokes with them: those of a longer list would point past the end of a shorter one
       // thing by thing, each whole and wherever it lies, seven thousandths of a second in each picture, more only where pictures take long anyway, so that the picture somebody still looks at does not stand still for it
       const up = (z: string) => a.sees.includes(z as P.ZoneId), all: THREE.Object3D[][] = [
         ...this.chunks.filter((c) => up(roomOf(c.zone)) && !this.unlit(c)).flatMap((c) => c.mesh.children.filter(inUse).map((o) => [c.mesh, o])),
