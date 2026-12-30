@@ -19,7 +19,7 @@ on:
       lost: { description: 'instead: only the graphics lost in the White Gallery, with this branch and with the engine of this commit', default: '' }
       chain: { description: 'instead: what a first visit to the address waits for until "Enter" is there, at this quality, on Mac and Windows', default: '' }
       laps: { description: 'instead: so many minutes round the same rooms at the address, and what is held in memory', default: '' }
-      arrival: { description: 'instead: how somebody comes in with this branch, built here, beside the live museum: the chain, what is still coming, and what is seen of it (all, or one of chain, thin, quick, hand, crumbs, late, laps, windows, line)', default: '' }
+      arrival: { description: 'instead: how somebody comes in with this branch, built here, beside the live museum: the chain, what is still coming, and what is seen of it (all, or one of chain, cut, thin, quick, hand, crumbs, late, laps, windows, line)', default: '' }
       against: { description: 'and beside it the same with the engine (src) of this commit', default: '' }
 
 permissions:
@@ -269,7 +269,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.arrival == 'all' && '["chain","thin","quick","hand","crumbs","late"]' || format('["{0}"]', inputs.arrival)) }}
+        part: ${{ fromJSON(inputs.arrival == 'all' && '["chain","cut","thin","quick","hand","crumbs","late"]' || format('["{0}"]', inputs.arrival)) }}
     env:
       LIVE: https://carved-mountain.vercel.app
       HERE: http://localhost:3199
@@ -280,13 +280,15 @@ jobs:
       - run: npm ci
       - if: ${{ !contains(fromJSON('["crumbs","late","line","windows"]'), matrix.part) }}
         run: |
+          node -e "import('./scripts/look/slow.mjs').then((m) => require('fs').writeFileSync('assets.json', JSON.stringify(m.PLAYED)))" # the CDN is played by the door the browser goes through
           npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }
           (npx next start -p 3199 > start.log 2>&1 &)
           for i in $(seq 1 60); do curl -sf -o /dev/null $HERE/ && break; sleep 1; done
       - run: |
           bad=0; [ "$RUNNER_OS" = macOS ] && export CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
           case "$PART" in
-            chain) for line in 0 50 16; do echo; echo "=================== $line"; node scripts/look/chain.mjs $HERE high $line out || bad=1; done ;;
+            chain) for line in 0 70/16 50 16; do echo; echo "=================== $line"; node scripts/look/chain.mjs $HERE high $line out || bad=1; done ;;
+            cut) for how in refuse hang missing; do echo; echo "=================== the CDN: $how"; CDN=$how WATCH=45 CASES=walk node scripts/look/coming.mjs $HERE high 70/16 out/$how || bad=1; done ;;
             thin) for at in $HERE $LIVE; do echo "=================== $at"; ONLY_TELL=$([ $at = $LIVE ] && echo 1) WATCH=90 CASES=$([ $at = $LIVE ] && echo stand,walk || echo stand,walk,jump,link) node scripts/look/coming.mjs $at high 16 out/$([ $at = $LIVE ] && echo live || echo here) || bad=1; done ;;
             quick) for at in $HERE $LIVE; do echo "=================== $at"; ONLY_TELL=$([ $at = $LIVE ] && echo 1) WATCH=60 CASES=$([ $at = $LIVE ] && echo stand,walk || echo stand,walk,jump,link) node scripts/look/coming.mjs $at high 0 out/$([ $at = $LIVE ] && echo live || echo here) || bad=1; done ;;
             hand) for line in 16 0; do for tier in low medium; do for at in $HERE $LIVE; do echo "=================== $at $tier $line"; TOUCH=1 ONLY_TELL=$([ $at = $LIVE ] && echo 1) WATCH=60 CASES=stand,walk node scripts/look/coming.mjs $at $tier $line out/$([ $at = $LIVE ] && echo live || echo here) || bad=1; done; done; done ;;
