@@ -58,3 +58,16 @@ test('while a place is waited for alone nothing else is begun, and the rest goes
   r.set([{ id: 'a', files: ['a1', 'a2', 'a3'] }]); r.prefer(['x', 'y'], true); r.follow(6); await soon(); assert.deepEqual(asked, ['x', 'y'])
   open.get('x')!(); await soon(); assert.deepEqual(asked, ['x', 'y']); open.get('y')!(); await soon(); assert.deepEqual(asked, ['x', 'y', 'a1', 'a2', 'a3'])
 })
+
+test('a device held in the hand lets go of what it has unpacked, but only once its browser gives it back at once, and never of the light copies', async () => {
+  const near = (i: number) => `/pieces/${i}.glb`, far = (i: number) => `/pieces/${i}.far.glb`, N = 12, files = [...Array(N)].flatMap((_, i) => [far(i), near(i)]), nap = (ms: number) => new Promise((k) => setTimeout(k, ms)), kept = (r: Rooms) => (r as unknown as { kept: Map<string, ArrayBuffer> }).kept
+  const world = (few?: number) => { const w = { wait: 0, gone: false, asked: [] as string[], r: null as unknown as Rooms }; w.r = new Rooms(1000, (id) => Number(id), async (u) => { w.asked.push(u); if (w.wait) await nap(w.wait); if (w.gone) throw new Error('no line'); return new ArrayBuffer(10) }, 1e6); w.r.set([...Array(N)].map((_, i) => ({ id: String(i), files: [far(i), near(i)] }))); if (few) w.r.sparing(few); return w }
+  { const w = world(150); await w.r.bring(files); assert.equal(kept(w.r).size, 24); w.r.used(far(0)); w.r.used(near(0)); w.r.used(near(1)); await nap(5) // the store answers at once
+    assert.deepEqual(w.asked.slice(24), [near(0)]); assert.ok(!kept(w.r).has(near(0)) && !kept(w.r).has(near(1))); for (let i = 0; i < N; i++) assert.ok(kept(w.r).has(far(i)), `the light copy ${i} stays`); assert.equal(kept(w.r).size, 15) /* and of the others the nearest rooms' */; assert.ok(kept(w.r).has(near(2)) && !kept(w.r).has(near(11)))
+    assert.ok(w.r.here(files)); assert.equal(w.r.next(), null); assert.equal((await w.r.take(near(1))).byteLength, 10); w.r.used(near(1)); assert.ok(!kept(w.r).has(near(1)))
+    w.gone = true; await w.r.take(far(9)); await assert.rejects(w.r.take(near(9))); w.gone = false // no connection and nothing in the store: the light copy is there, and from now on all is kept
+    await w.r.take(near(5)); await w.r.take(near(9)); await w.r.take(near(1)); w.r.used(near(1)); await nap(5); assert.ok(kept(w.r).has(near(1)) && kept(w.r).has(near(9))); w.r.stop() }
+  { const w = world(150); await w.r.bring(files); w.wait = 300; for (let i = 0; i < 5; i++) { w.r.used(near(i)); await nap(320) } assert.equal(kept(w.r).size, 24); assert.equal(w.asked.length, 24 + 3); w.r.stop() } // no store: tried three times, and nothing let go of
+  { const w = world(150); await w.r.bring(files); w.gone = true; for (let i = 0; i < 5; i++) { w.r.used(near(i)); await nap(2) } assert.equal(kept(w.r).size, 24); assert.ok(w.r.here(files)); w.r.stop() } // no connection while it is tried
+  { const w = world(); await w.r.bring(files); w.r.used(near(0)); await nap(5); assert.equal(w.asked.length, 24); assert.equal(kept(w.r).size, 24); w.r.stop() } // elsewhere all is as it was
+})

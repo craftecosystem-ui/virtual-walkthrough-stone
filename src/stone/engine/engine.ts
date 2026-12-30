@@ -23,7 +23,7 @@ import { Visitor } from './visitor'
 import { Film } from './film'
 import { Post } from './post'
 import { ahead, awaited, Bar, BLINK, bound, DARK, FIRST, HANGS, held, levelled, LINE, LONGEST, missed, ONWARD, Onward, OUTSET, type Ring, rings, shown, SIGHT, stands, stuck, works, allowed, due, DUE, expected, FADE } from './ahead'
-import { lean, Waker } from './lean'
+import { handedOver, lean, Waker } from './lean'
 import { LAMP, lampColour, TRIM, WARM } from './lamps'
 import { BREAKERS, FALL_FOOT, lip, LIP_BEDS, pour } from '../world/lip'
 import { Rooms, NEVER } from './rooms'
@@ -1210,7 +1210,7 @@ export class Engine {
       if (!over) this.rising.delete(q)
     }
   }
-  private byRoom() { return new Rooms({ low: 60e6, medium: 220e6, high: 380e6 }[this.tier], (id) => this.hops(id), (u, signal) => bytes(u, { signal, hangs: HANGS, queued: stuck(line.speed) })) }
+  private byRoom() { const r = new Rooms({ low: 60e6, medium: 220e6, high: 380e6 }[this.tier], (id) => this.hops(id), (u, signal) => bytes(u, { signal, hangs: HANGS, queued: stuck(line.speed) })); if (this.touch) r.sparing(); return r }
   private ringAt: [string, Ring] = ['', () => 3]
   /** The place of each room's first steps in the order that serves every jump; worked out once, when the rooms are listed. */
   private level: Map<string, number> | undefined
@@ -1309,7 +1309,7 @@ export class Engine {
   private async fetchPiece(q: Placed, lod: 'far' | 'near' | 'full') {
     this.busy++; const prev = q.state; q.state = 3
     try {
-      const url = this.urlOf(q, lod), [{ scene }, steps] = await Promise.all([lod === 'full' ? parsed(this.loader, url, this.asking) : this.rooms.take(url).then((b) => this.loader.parseAsync(b, url.slice(0, url.lastIndexOf('/') + 1))), lod === 'far' ? null : this.stepsOf(q, lod)])
+      const url = this.urlOf(q, lod), [{ scene }, steps] = await Promise.all([lod === 'full' ? parsed(this.loader, url, this.asking) : this.rooms.take(url).then((b) => this.loader.parseAsync(b, url.slice(0, url.lastIndexOf('/') + 1))), lod === 'far' ? null : this.stepsOf(q, lod)]); if (lod !== 'full') this.rooms.used(url)
       if (this.dead || this.placed.get(q.piece.id) !== q) return
       const bb = new THREE.Box3(), maps = new Set<THREE.Texture>()
       scene.updateMatrixWorld(true)
@@ -1324,6 +1324,8 @@ export class Engine {
         std.dispose(); m.material = raw(S.PIECE_VS, S.PIECE_FS, u, { defines: uv ? { USE_UV: '' } : {} }); m.frustumCulled = true
         bb.expandByObject(m); await this.step()
       }
+      if (lod !== 'far') handedOver(meshes.flatMap((m) => [m.geometry, ...((m.userData.steps as [number, THREE.BufferGeometry][] | undefined) ?? []).map((q) => q[1])]))
+      if (steps && this.rooms.lends) this.steps.delete(`${q.piece.model.split('/').pop()!}.${lod}`) // unpacked now, and a small file
       for (const t of maps) (t.source.data as { close?: () => void } | null)?.close?.() // the chip has them; give the memory back
       await this.gl.compileAsync(scene, this.camera).catch(() => {}) // scans with and without a texture are two programs: neither may be built in the middle of a frame
       if (this.dead || this.placed.get(q.piece.id) !== q) { this.free(scene); return }
