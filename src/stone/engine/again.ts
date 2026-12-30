@@ -3,6 +3,7 @@
  * in all; what is not there (404) is not. From the second question on it is asked past the service worker and every store (cache: 'reload', see public/sw.js): Safari closes a worker that has lived long,
  * and what it was fetching is lost with it. While all is well this costs nothing: the first question goes out at once and the bytes go straight into the place they stay in.
  */
+import { Home, home, PATIENCE } from './home'
 import { line } from './line'
 
 /** How long to wait before the second, third and fourth question, in milliseconds; a little chance is added, so that not all ask in the same moment. */
@@ -21,6 +22,8 @@ export interface Asking {
   hangs?: number
   pauses?: number[]
   get?: typeof fetch
+  /** Where the file is asked for first (home.ts). */
+  home?: Home
 }
 /** A model says at its head how long it is. Sent packed, nothing else tells that its end is missing. */
 const cutOff = (b: Uint8Array, n: number) => { if (n < 12) return false; const v = new DataView(b.buffer, b.byteOffset); return v.getUint32(0, true) === 0x46546c67 && v.getUint32(8, true) > n }
@@ -36,7 +39,7 @@ let heard = 0
 export const lastByte = () => heard
 
 /** Runs once: the whole body and its kind, or an error. */
-async function once(url: string, o: Asking, past: boolean): Promise<{ body: ArrayBuffer; type: string }> {
+async function once(url: string, o: Asking, past: boolean, squeezed = false): Promise<{ body: ArrayBuffer; type: string }> {
   const stop = new AbortController(), off = () => stop.abort(ended(o.signal!)), silent = o.silent ?? SILENT, queued = Math.max(silent, o.queued ?? QUEUED)
   let last = performance.now(), bell: ReturnType<typeof setTimeout> | undefined
   const watch = () => { const t = performance.now(), left = Math.min(Math.max(last, heard) + silent, last + queued) - t; if (left <= 0) stop.abort(new Lost(url, 0, 'went silent', true)); else bell = setTimeout(watch, left + 5) }
@@ -46,7 +49,7 @@ async function once(url: string, o: Asking, past: boolean): Promise<{ body: Arra
   try {
     const r = await Promise.race([(o.get ?? fetch)(url, past ? { signal: stop.signal, cache: 'reload' } : { signal: stop.signal }), over]); last = heard = performance.now()
     if (!r.ok) { void r.body?.cancel().catch(() => {}); throw new Lost(url, r.status, String(r.status)) }
-    const type = r.headers.get('content-type') ?? '', packed = !!r.headers.get('content-encoding'), whole = packed ? 0 : Number(r.headers.get('content-length')) || 0
+    const type = r.headers.get('content-type') ?? '', packed = squeezed || !!r.headers.get('content-encoding'), whole = packed ? 0 : Number(r.headers.get('content-length')) || 0
     if (!r.body) { const body = await Promise.race([r.arrayBuffer(), over]); line.came(body.byteLength, { packed, whole: true }); return { body, type } }
     const from = r.body.getReader(); let to = new Uint8Array(whole || 65536), n = 0
     for (;;) {
@@ -65,7 +68,12 @@ async function once(url: string, o: Asking, past: boolean): Promise<{ body: Arra
 const pause = (ms: number, s?: AbortSignal) => new Promise<void>((ok, no) => { const off = () => { clearTimeout(t); no(ended(s!)) }, t = setTimeout(() => { s?.removeEventListener('abort', off); ok() }, ms); s?.addEventListener('abort', off, { once: true }) })
 
 async function asked(url: string, o: Asking) {
-  const pauses = o.pauses ?? PAUSES; let hangs = 0
+  const pauses = o.pauses ?? PAUSES, from = o.home ?? home, first = from.of(url); let hangs = 0
+  // at the CDN once; whatever is wrong there, the site has the same file, and is asked in the same breath
+  if (first) {
+    if (o.signal?.aborted) throw ended(o.signal)
+    try { return await once(first, { ...o, silent: Math.min(o.silent ?? PATIENCE, PATIENCE) }, false, Home.packed(first)) } catch (e) { if (o.signal?.aborted || !(e instanceof Lost)) throw e; from.lost(e.status) }
+  }
   for (let k = 0; ; k++) {
     if (o.signal?.aborted) throw ended(o.signal)
     try { return await once(url, o, k > 0) } catch (e) { if (o.signal?.aborted || !(e instanceof Lost) || !e.passing || k >= pauses.length || (e.mute && ++hangs >= (o.hangs ?? Infinity))) throw e }

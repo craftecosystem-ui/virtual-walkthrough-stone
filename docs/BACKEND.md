@@ -347,6 +347,7 @@ sequenceDiagram
 | Part | How |
 |---|---|
 | Sculptures | `scripts/deploy/pieces.mjs` names a release by a hash of the files and copies it once. An older deployment keeps its own release. If the CDN lacks it, the Vercel build stops with a message and the live site stays as it is; `SCULPTURES=inside` puts the files into the deployment all the same |
+| Rooms | `scripts/deploy/world.mjs` does the same for `public/world`, in a release of its own, and packs the shapes once with brotli. The files stay in the deployment too: a visitor whom the CDN does not answer within 5 seconds gets them from the site, and so does the rest of their visit for 5 minutes (`src/stone/engine/home.ts`). The build asks the CDN for every file (there, right length, type, packing, readable from another address) and stops with a message if one is wrong; `WORLD=inside` builds without the CDN |
 | Vercel | `git.deploymentEnabled` is off in `vercel.json`; only the hook starts a build of `main` |
 | Pull requests | are checked; they get no preview deployment |
 | Before a large release | [the order of its steps](#a-release-with-new-sculptures) |
@@ -377,6 +378,16 @@ every push to `main` starts a deployment. So the files go first, and `main` move
    Files go into a folder of their own under `stone/assets/<release>/`, so the museum that is online does not notice. `complete.txt` goes last; if
    the copy breaks off, run it again. Afterwards `<S3_PUBLIC_BASE_URL>/stone/assets/<release>/complete.txt` gives the number of files that `dry` gave.
    Without such a machine leave this step out: the job *sculptures to the CDN* does the same after step 4, and the build waits for it.
+
+   **The rooms**, whenever a file in `public/world` has changed, with the same settings:
+
+   ```bash
+   node scripts/deploy/world.mjs dry
+   node scripts/deploy/world.mjs send
+   ```
+
+   `dry` packs and says what would be sent; read it first. `send` copies, fetches every file again as a browser would, compares its fingerprint, and closes the release only if all are the same; if it breaks off, run it again.
+   `check` compares once more at any time and needs no key. Nothing sends the rooms by itself: without this step the job stops before the database and the build.
 3. **The commits to GitHub in parts under 2 GB**, to a branch that starts nothing, never to `main`:
 
    ```bash

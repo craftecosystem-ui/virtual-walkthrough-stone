@@ -91,7 +91,7 @@ else if (what === 'send') {
   if (bad.length) { console.error(bad.join('\n')); process.exit(1) }
 } else if (what === 'build') {
   const why = await lacking()
-  if (!why) { fs.writeFileSync('assets.json', JSON.stringify({ base })); fs.rmSync(DIR, { recursive: true }); console.log(`sculptures: from the CDN, release ${release}`) }
+  if (!why) { fs.writeFileSync('assets.json', JSON.stringify({ ...(fs.existsSync('assets.json') ? JSON.parse(fs.readFileSync('assets.json', 'utf8')) : {}), base })); fs.rmSync(DIR, { recursive: true }); console.log(`sculptures: from the CDN, release ${release}`) }
   else if (process.env.SCULPTURES === 'inside') console.log(`sculptures: release ${release} goes into the deployment, as asked (${why})`)
   else { console.error(`STOPPED: the sculptures of release ${release} are not on the CDN: ${why}.\nRun "node scripts/deploy/pieces.mjs send" first (the job "sculptures to the CDN" in GitHub Actions), then build again. The site that is live is not changed.\nTo put them into the deployment itself, set SCULPTURES=inside.`); process.exitCode = 1 }
 } else throw new Error('name, send, dry or build')

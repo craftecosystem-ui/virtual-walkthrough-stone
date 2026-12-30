@@ -305,6 +305,7 @@ another room is dark for 0.45 seconds at most for the finer things and 1.7 for t
 where all is whole and goes on seeing it, while a bar names the room and how far it is; after 20 seconds of silence it says that the line is gone. With the browser's data
 saver on, or on a very slow line, only the near rooms are fetched, and close copies arrive as one walks. A file that fails is asked for again when its work is met. `scripts/look/rooms.mjs` checks all this in a browser.
 
+The rooms' files and the sculptures are asked for at the museum's CDN first, by their full address, and at the site if it does not answer (`engine/home.ts`; `CDN=refuse|hang|missing` with `scripts/look/coming.mjs` tries it).
 Every download goes through `engine/again.ts`: one that is lost (no connection, 5xx, 429, a body that breaks off, 15 seconds of silence) is asked for again
 after 0.4, 1.2 and 3 seconds; a 404 is not. What the opening needs and still cannot have shows the page's message with "Open it again"; a room's file is asked for
 in the background until it comes. All of it ends when the visitor leaves. A new download uses `bytes`, `json`, `blob`, `image` or `parsed` from there, never `fetch` alone.

@@ -108,6 +108,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: node scripts/deploy/pieces.mjs dry
+      # the rooms are sent by hand before a release (docs/BACKEND.md); here every one of them is fetched and compared, so that nothing is built or migrated without them
+      - run: node scripts/deploy/world.mjs check
+        env:
+          S3_PREFIX: ${{ secrets.S3_PREFIX }}
+          S3_PUBLIC_BASE_URL: ${{ secrets.S3_PUBLIC_BASE_URL }}
       - run: node scripts/deploy/pieces.mjs send
         env:
           S3_BUCKET: ${{ secrets.S3_BUCKET }}
