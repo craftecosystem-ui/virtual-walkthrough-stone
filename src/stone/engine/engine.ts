@@ -412,7 +412,7 @@ export class Engine {
         await this.step(true); if (this.dead || !this.late.has(id)) return
         const made: Chunk[] = []; for (const [i, k] of l.names.entries()) { const job = this.making(k, got[i]); let r = job.next(); while (!r.done) { await this.step(); r = job.next() } made.push(r.value) }
         await this.handed(made); if (this.dead || !this.late.has(id)) return
-        for (const c of made) { this.scene.add(c.mesh); this.chunks.push(c) } this.sunMaps(made); this.soaked(made); this.late.delete(id); this.rooms.spent(l.files); this.mirrored = null
+        for (const c of made) { this.scene.add(c.mesh); this.chunks.push(c) } this.sunMaps(made); if (id === UNDER && get().phase !== 'walk' && this.nearing) for (const c of made) void this.cornered(c).catch(() => {}) /* under the film's first pictures it stands in plain light until its own has come */; this.soaked(made); this.late.delete(id); this.rooms.spent(l.files); this.mirrored = null
         for (const z of Object.keys(CUBES) as P.ZoneId[]) if ((this.sight?.around(CUBES[z]!.at[0], CUBES[z]!.at[2], 4)?.has(id) ?? P.SEES[z].includes(id)) && !this.cubeJobs.some((j) => j[0] === z && j[1] === 0)) { this.cubeJobs = this.cubeJobs.filter((j) => j[0] !== z); this.queueCube(z) }
       })
     }
