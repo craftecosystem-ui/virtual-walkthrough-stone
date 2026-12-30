@@ -17,6 +17,8 @@ on:
       held: { description: 'instead: what the White Gallery holds in memory, with this branch and with the engine of this commit, and the graphics lost there', default: '' }
       packed: { description: 'instead: these works (ids, comma between) with their pictures packed on the graphics chip, beside today''s', default: '' }
       lost: { description: 'instead: only the graphics lost in the White Gallery, with this branch and with the engine of this commit', default: '' }
+      chain: { description: 'instead: what a first visit to the address waits for until "Enter" is there, at this quality, on Mac and Windows', default: '' }
+      laps: { description: 'instead: so many minutes round the same rooms at the address, and what is held in memory', default: '' }
       against: { description: 'and beside it the same with the engine (src) of this commit', default: '' }
 
 permissions:
@@ -24,7 +26,7 @@ permissions:
 
 jobs:
   trace:
-    if: (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && !inputs.photograph && !inputs.held && !inputs.tried && !inputs.lost && !inputs.packed
+    if: (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && !inputs.photograph && !inputs.held && !inputs.tried && !inputs.lost && !inputs.packed && !inputs.chain && !inputs.laps
     name: trace ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 25
@@ -192,3 +194,54 @@ jobs:
           curl -fsSL -o /tmp/ktx.deb https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.deb
           echo "$(curl -fsSL https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.deb.sha1 | cut -c1-40)  /tmp/ktx.deb" | sha1sum -c
           sudo dpkg -i /tmp/ktx.deb || sudo apt-get install -fy; FILES=only npx tsx scripts/look/packed.mjs files "$IDS"
+
+  # the chain from the first byte to "Enter", with a browser that has never been here; the line as it comes and held back
+  chain:
+    if: github.event_name == 'workflow_dispatch' && inputs.chain
+    name: chain ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - run: |
+          [ "$RUNNER_OS" = macOS ] && export CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+          for line in 0 50 16; do echo; echo "=================== $line"; node scripts/look/chain.mjs "$AT" "$TIER" $line out || echo "WRONG: no answer at $line"; done
+        env:
+          AT: ${{ inputs.base }}
+          TIER: ${{ inputs.chain }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'chain-${{ matrix.os }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  # a long visit: does anything grow from lap to lap
+  laps:
+    if: github.event_name == 'workflow_dispatch' && inputs.laps
+    name: laps ${{ matrix.touch && 'in the hand' || 'at a desk' }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        touch: ['1', '']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - run: node scripts/look/laps.mjs "$AT" high "$MINUTES" out
+        env:
+          AT: ${{ inputs.base }}
+          MINUTES: ${{ inputs.laps }}
+          TOUCH: ${{ matrix.touch }}
+          CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'laps-${{ matrix.touch }}', path: out, if-no-files-found: ignore, retention-days: 14 }
