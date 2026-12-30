@@ -12,7 +12,10 @@ const LEAST = 1024
 /** Milliseconds of packing in one frame, and blocks at least and at most. */
 const EACH = 3, FEW = 4096, MANY = 262144
 /** Bytes of an unpacked picture handed over in one frame. A tablet's page stood still for 200 to 400 ms while one of 16 MB or more went over whole: it is more than the browser's store for the way to the chip takes, and it waits there for all that is being drawn. */
-const SHARE = 2e6
+const SHARE = 4e6
+/** So many frames are looked back on. */
+const LOOK = 8
+const middle = (l: number[]) => [...l].sort((a, b) => a - b)[l.length >> 1]!
 /** After so many pictures that failed, no more are tried. */
 const FAULTS = 3
 const WRAP = (g: WebGL2RenderingContext, w: THREE.Wrapping) => (w === THREE.RepeatWrapping ? g.REPEAT : w === THREE.MirroredRepeatWrapping ? g.MIRRORED_REPEAT : g.CLAMP_TO_EDGE)
@@ -32,10 +35,15 @@ export class Packer {
   private get g() { return this.gl.getContext() as WebGL2RenderingContext }
   /** Tries it out, while the museum is still closed. */
   async ready() { const speed = await this.how.proves(this.g).catch(() => 0); this.strips = await this.how.stripped(this.g).catch(() => false); this.gl.resetState(); this.blocks = this.top = speed > 0 ? Math.min(MANY, Math.max(FEW, speed * EACH)) : 0 }
-  /** After a portion one frame goes by with it and one without: where the first took clearly longer, the next portion is smaller, down to a few rows; where not, it grows again. So the walk's own pictures say how much there is room for. */
+  /** Milliseconds of the last frames in which something was packed, and of those in which nothing was. */
+  private with: number[] = []
+  private without: number[] = []
+  private async frame(of: number[]) { const t = performance.now(); await this.step(true); const ms = performance.now() - t; if (ms > 4) { of.push(ms); if (of.length > LOOK) of.shift() } }
+  /** Between two portions. The walk's own frames say how much there is room for: where the middle one of the last with a portion took clearly longer than the middle one of those without, the next portions are smaller, down to a quarter; where not, they grow again.
+   * One frame alone says nothing: on a tablet they lie between 14 and 42 ms with nothing packed. */
   private async breathe() {
-    this.gl.resetState(); let t = performance.now(); await this.step(true); const packing = performance.now() - t; t = performance.now(); await this.step(true); const free = performance.now() - t
-    this.blocks = packing > free + EACH ? Math.max(FEW, this.blocks / 2) : Math.min(this.top, this.blocks * 1.25)
+    this.gl.resetState(); await this.frame(this.with); if (this.with.length < LOOK || this.without.length < LOOK / 2) return
+    const more = middle(this.with) > middle(this.without) + EACH; this.blocks = more ? Math.max(this.top / 4, this.blocks / 2) : Math.min(this.top, this.blocks * 1.25); if (more) this.with = []
   }
   get works() { return this.blocks > 0 && this.faults < FAULTS }
 
@@ -55,10 +63,10 @@ export class Packer {
     await this.step(true); this.gl.state.activeTexture(g.TEXTURE0); this.gl.state.bindTexture(g.TEXTURE_2D, on); g.generateMipmap(g.TEXTURE_2D)
   }
   private async one(t: THREE.Texture, w: number, h: number) {
-    await this.step(true); if (this.g.isContextLost()) return; await this.lay(t, w, h); (t.source.data as { close?: () => void } | null)?.close?.(); if (!this.works) return
+    await this.frame(this.without); if (this.g.isContextLost()) return; await this.lay(t, w, h); (t.source.data as { close?: () => void } | null)?.close?.(); if (!this.works) return
     const g = this.g, held = this.gl.properties.get(t) as { __webglTexture?: WebGLTexture }, was = held.__webglTexture; if (!was) return
     const from = performance.now(); let now: WebGLTexture | null = null
-    try { await this.step(true); now = await this.how.pack(g, was, w, h, t.colorSpace === THREE.SRGBColorSpace, () => this.breathe(), () => this.blocks) } catch (e) { console.warn('[stone] a picture stays unpacked', e) }
+    try { await this.frame(this.without); await this.frame(this.without); now = await this.how.pack(g, was, w, h, t.colorSpace === THREE.SRGBColorSpace, () => this.breathe(), () => this.blocks) } catch (e) { console.warn('[stone] a picture stays unpacked', e) }
     // the picture may have been let go of meanwhile, with all it held
     if (now && this.gl.properties.get(t) === held && held.__webglTexture === was && !g.isContextLost()) {
       const T = g.TEXTURE_2D, a = this.gl.extensions.get('EXT_texture_filter_anisotropic') as { TEXTURE_MAX_ANISOTROPY_EXT: number } | null; g.activeTexture(g.TEXTURE0); g.bindTexture(T, now)

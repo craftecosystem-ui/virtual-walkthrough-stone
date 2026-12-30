@@ -33,17 +33,18 @@ test('a picture let go of while it is packed, or a chip lost meanwhile, leaves n
   { const x = world(1); await x.p.ready(); x.w.lost = true; const a = x.picture('a'); await x.p.put(a); assert.deepEqual(x.w.said, []) }
 })
 
-test('where the pictures come later for it, less is packed in one', async () => {
-  // waits of `one` before it starts are the first two; then one frame with the portion and one without
-  const { w, p, picture } = world(20000, undefined, [0, 0, 80, 0, 0, 0, 80, 0]); await p.ready(); for (const n of 'abc') await p.put(picture(n))
-  assert.deepEqual(w.said.filter((q) => q.startsWith('packs')), ['packs a colour 60000', 'packs b colour 30000', 'packs c colour 15000'])
+test('where the walk is slower for it, less is packed in one, but one late frame says nothing', async () => {
+  // each picture here waits for three frames without a portion and one with it
+  const run = async (late: (k: number) => boolean) => { const slow = Array.from({ length: 30 }, (_, k) => [6, 6, 6, late(k) ? 40 : 6]).flat(), { w, p, picture } = world(20000, undefined, slow); await p.ready(); for (let k = 0; k < 30; k++) await p.put(picture('p' + k)); return w.said.filter((q) => q.startsWith('packs')).map((q) => Number(q.split(' ')[3])) }
+  const always = await run(() => true); assert.equal(always[0], 60000); assert.equal(always[8], 30000); assert.equal(Math.min(...always), 15000) // never less than a quarter
+  assert.ok((await run((k) => k % 4 === 0)).every((n) => n === 60000))
 })
 
 test('a great picture goes over in strips, every row once, and then its levels are made', async () => {
   const G = globalThis as { ImageBitmap?: unknown }, had = G.ImageBitmap; class Bitmap { constructor(public width: number, public height: number) {} close() {} } G.ImageBitmap = Bitmap
   try {
     const { w, p } = world(20000, undefined, [], true); await p.ready(); const t = new THREE.Texture(new Bitmap(4096, 1000) as never); t.name = 'a'; t.flipY = false; await p.put(t)
-    const at = w.said.filter((q) => q.startsWith('strip')).map((q) => q.split(' ').slice(1).map(Number)); assert.ok(at.length > 5); let y = 0; for (const [from, rows] of at) { assert.equal(from, y); y += rows!; assert.ok(rows! * 4096 * 4 <= 2e6) } assert.equal(y, 1000)
-    assert.ok(w.said.indexOf('over a') < w.said.indexOf('strip 0 122') && w.said.indexOf('levels') < w.said.findIndex((q) => q.startsWith('packs'))); assert.equal(t.source.dataReady, true)
+    const at = w.said.filter((q) => q.startsWith('strip')).map((q) => q.split(' ').slice(1).map(Number)); assert.ok(at.length > 4); let y = 0; for (const [from, rows] of at) { assert.equal(from, y); y += rows!; assert.ok(rows! * 4096 * 4 <= 4e6) } assert.equal(y, 1000)
+    assert.ok(w.said.indexOf('over a') < w.said.indexOf('strip 0 244') && w.said.indexOf('levels') < w.said.findIndex((q) => q.startsWith('packs'))); assert.equal(t.source.dataReady, true)
   } finally { G.ImageBitmap = had }
 })
