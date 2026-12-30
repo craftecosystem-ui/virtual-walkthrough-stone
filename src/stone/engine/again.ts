@@ -24,6 +24,8 @@ export interface Asking {
   get?: typeof fetch
   /** Where the file is asked for first (home.ts). */
   home?: Home
+  /** This question goes to that host: only what comes from there counts as a sign of it. */
+  there?: Home
 }
 /** A model says at its head how long it is. Sent packed, nothing else tells that its end is missing. */
 const cutOff = (b: Uint8Array, n: number) => { if (n < 12) return false; const v = new DataView(b.buffer, b.byteOffset); return v.getUint32(0, true) === 0x46546c67 && v.getUint32(8, true) > n }
@@ -42,19 +44,22 @@ export const lastByte = () => heard
 async function once(url: string, o: Asking, past: boolean, squeezed = false): Promise<{ body: ArrayBuffer; type: string }> {
   const stop = new AbortController(), off = () => stop.abort(ended(o.signal!)), silent = o.silent ?? SILENT, queued = Math.max(silent, o.queued ?? QUEUED)
   let last = performance.now(), bell: ReturnType<typeof setTimeout> | undefined
-  const watch = () => { const t = performance.now(), left = Math.min(Math.max(last, heard) + silent, last + queued) - t; if (left <= 0) stop.abort(new Lost(url, 0, 'went silent', true)); else bell = setTimeout(watch, left + 5) }
-  o.signal?.addEventListener('abort', off, { once: true }); bell = setTimeout(watch, silent)
+  const said = () => { last = heard = performance.now(); if (o.there) o.there.heard = last }
+  // a page that stood still for seconds under its own work has not heard what came meanwhile: that is not the CDN's silence, so its patience only runs while the page does
+  const step = o.there ? Math.min(silent, 500) : silent; let due = last + step, still = 0
+  const watch = () => { const t = performance.now(); if (o.there) still += Math.max(0, t - due - 50); const left = Math.min(Math.max(last, o.there ? o.there.heard : heard) + silent + still, last + queued) - t; if (left <= 0) return stop.abort(new Lost(url, 0, 'went silent', true)); const wait = (o.there ? Math.min(left, step) : left) + 5; due = t + wait; bell = setTimeout(watch, wait) }
+  o.signal?.addEventListener('abort', off, { once: true }); bell = setTimeout(watch, step)
   // a `get` or a body that does not listen to its signal is left behind all the same
   const over = new Promise<never>((_, no) => stop.signal.addEventListener('abort', () => no(ended(stop.signal)), { once: true })); over.catch(() => {})
   try {
-    const r = await Promise.race([(o.get ?? fetch)(url, past ? { signal: stop.signal, cache: 'reload' } : { signal: stop.signal }), over]); last = heard = performance.now()
+    const r = await Promise.race([(o.get ?? fetch)(url, past ? { signal: stop.signal, cache: 'reload' } : { signal: stop.signal }), over]); said()
     if (!r.ok) { void r.body?.cancel().catch(() => {}); throw new Lost(url, r.status, String(r.status)) }
     const type = r.headers.get('content-type') ?? '', packed = squeezed || !!r.headers.get('content-encoding'), whole = packed ? 0 : Number(r.headers.get('content-length')) || 0
     if (!r.body) { const body = await Promise.race([r.arrayBuffer(), over]); line.came(body.byteLength, { packed, whole: true }); return { body, type } }
     const from = r.body.getReader(); let to = new Uint8Array(whole || 65536), n = 0
     for (;;) {
       const { done, value } = await Promise.race([from.read(), over]); if (done) break
-      last = heard = performance.now(); line.came(value.length, { packed }); if (n + value.length > to.length) { const more = new Uint8Array(Math.max(to.length * 2, n + value.length)); more.set(to.subarray(0, n)); to = more }
+      said(); line.came(value.length, { packed }); if (n + value.length > to.length) { const more = new Uint8Array(Math.max(to.length * 2, n + value.length)); more.set(to.subarray(0, n)); to = more }
       to.set(value, n); n += value.length
     }
     if (cutOff(to, n)) throw new Lost(url, 0, `broke off at ${n}`)
@@ -72,11 +77,13 @@ async function asked(url: string, o: Asking) {
   // at the CDN once; whatever is wrong there, the site has the same file, and is asked in the same breath
   if (first) {
     if (o.signal?.aborted) throw ended(o.signal)
-    try { return await once(first, { ...o, silent: Math.min(o.silent ?? PATIENCE, PATIENCE) }, false, Home.packed(first)) } catch (e) { if (o.signal?.aborted || !(e instanceof Lost)) throw e; from.lost(e.status) }
+    try { return await once(first, { ...o, silent: Math.min(o.silent ?? PATIENCE, PATIENCE), there: from }, false, Home.packed(first)) } catch (e) { if (o.signal?.aborted || !(e instanceof Lost)) throw e; from.lost(e.status) }
   }
   for (let k = 0; ; k++) {
     if (o.signal?.aborted) throw ended(o.signal)
-    try { return await once(url, o, k > 0) } catch (e) { if (o.signal?.aborted || !(e instanceof Lost) || !e.passing || k >= pauses.length || (e.mute && ++hangs >= (o.hangs ?? Infinity))) throw e }
+    // a sculpture is nowhere else: asked for once more by way of the site, and given up for now if that host is silent still; it is asked for again quietly (rooms.ts)
+    const vain = from.hopeless(url)
+    try { return await once(url, vain ? { ...o, silent: Math.min(o.silent ?? PATIENCE, PATIENCE), there: from } : o, k > 0) } catch (e) { if ((vain && e instanceof Lost && e.mute) || o.signal?.aborted || !(e instanceof Lost) || !e.passing || k >= pauses.length || (e.mute && ++hangs >= (o.hangs ?? Infinity))) throw e }
     await pause(pauses[k] * (1 + 0.3 * Math.random()), o.signal)
   }
 }
