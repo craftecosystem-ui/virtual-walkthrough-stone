@@ -18,6 +18,18 @@ export function lean(g: THREE.BufferGeometry): THREE.BufferGeometry {
   return g
 }
 
+/**
+ * As soon as the graphics chip has a list of corners or faces, the page's own copy of it goes; how many there are stays written beside it. The scans near by hold
+ * a hundred megabytes in the White Gallery that nothing reads again: what is felt for, struck or traced is the light copy. Each list goes when it is itself handed over,
+ * so the coarser faces, which are first drawn later, are there until then. Their boxes are measured before, for they could not be afterwards.
+ */
+export function handedOver(all: Iterable<THREE.BufferGeometry>) {
+  const seen = new Set<object>(); for (const g of all) {
+    if (!g.boundingBox) g.computeBoundingBox(); if (!g.boundingSphere) g.computeBoundingSphere()
+    for (const a of [...Object.values(g.attributes), g.index]) { if (!a) continue; const d = ((a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute ? (a as THREE.InterleavedBufferAttribute).data : a) as THREE.BufferAttribute; if (seen.has(d)) continue; seen.add(d); d.onUpload(() => { d.array = new (d.array.constructor as Uint8ArrayConstructor)(0) }) }
+  }
+}
+
 /** Hands lists of corners and faces back to the graphics chip, a few in every picture, by a drawing nobody sees. */
 export class Waker {
   private list: THREE.BufferGeometry[] = []

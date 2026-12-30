@@ -143,8 +143,17 @@ function backed(c) {
   // and those that share an edge with them, for between two looks lies a hand's breadth
   const at_ = new Map(), id = (v) => { const k = at(v).map((q) => Math.round(q * 500)).join(); let i = at_.get(k); if (i === undefined) at_.set(k, (i = at_.size)); return i }, ids = Array.from({ length: c.verts }, (_, v) => id(v)), edge = (t, k) => { const a = ids[c.i[t * 3 + k]], b = ids[c.i[t * 3 + ((k + 1) % 3)]]; return a < b ? a * 4194304 + b : b * 4194304 + a }, first = seen.size
   for (let round = 0; round < 2; round++) { const sides = new Set(); for (const t of seen) for (let k = 0; k < 3; k++) sides.add(edge(t, k)); for (let t = 0; t < n; t++) if (!seen.has(t) && [0, 1, 2].some((k) => sides.has(edge(t, k)))) seen.add(t) }
-  // a hair behind, so that a look from the front meets the front: along the face's own way, for at a fold the way of its corners may be another
-  for (const t of seen) { const v = [0, 1, 2].map((k) => c.i[t * 3 + k]), [a, b, d] = v.map(at), f = norm(cross(add(b, a, -1), add(d, a, -1))), w = c.verts; for (const q of v) { const n = [c.n[q * 3], c.n[q * 3 + 1], c.n[q * 3 + 2]], m = n[0] * f[0] + n[1] * f[1] + n[2] * f[2] > 0.3 ? n : f; c.p.push(...at(q).map((p, k) => p - 0.002 * f[k])); c.n.push(-m[0], -m[1], -m[2]); c.m.push(land) } c.i.push(w, w + 2, w + 1) }
+  // 1.5 cm behind, so that no step of the file brings both into one plane: along the face's own way, for at a fold the way of its corners may be another. Where the rock is thin it keeps a step clear of the other side, but lies a step behind at the least; on built stone 2 mm, where twice.mjs looks for it
+  const step = Math.max(...[0, 1, 2].map((k) => { let lo = 1e9, hi = -1e9; for (let q = k; q < c.p.length; q += 3) { lo = Math.min(lo, c.p[q]); hi = Math.max(hi, c.p[q]) } return hi - lo })) / 65535
+  const behind = (t, v, q, f) => {
+    if (v.some((w) => c.m[w] !== land)) return 0.002
+    let free = 1; for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8 - i; j++) {
+      const w = [i, j, 8 - i - j].map((s) => (s + 0.05) / 8.15), o = [0, 1, 2].map((k) => q[0][k] * w[0] + q[1][k] * w[1] + q[2][k] * w[2] - 0.0003 * f[k]); let out = 0; ray.origin.set(...o); ray.direction.set(-f[0], -f[1], -f[2])
+      for (const h of bvh.raycast(ray, DoubleSide, 0, 0.015 + step).filter((h) => h.faceIndex !== t).sort((a, b) => a.distance - b.distance)) if ((out += h.face.normal.dot(ray.direction) > 0 ? 1 : -1) > 0) { free = Math.min(free, h.distance); break }
+    }
+    return Math.max(step / Math.max(...f.map(Math.abs)), Math.min(0.015, free - step))
+  }
+  for (const t of seen) { const v = [0, 1, 2].map((k) => c.i[t * 3 + k]), [a, b, d] = v.map(at), f = norm(cross(add(b, a, -1), add(d, a, -1))), e = f.some(Boolean) ? behind(t, v, [a, b, d], f) : 0, w = c.verts; for (const q of v) { const n = [c.n[q * 3], c.n[q * 3 + 1], c.n[q * 3 + 2]], m = n[0] * f[0] + n[1] * f[1] + n[2] * f[2] > 0.3 ? n : f; c.p.push(...at(q).map((p, k) => p - e * f[k])); c.n.push(-m[0], -m[1], -m[2]); c.m.push(land) } c.i.push(w, w + 2, w + 1) }
   if (globalThis.TRACE_STONE) console.log('backs seen from the way in and the terrace', first, 'with neighbours', seen.size, 'of', n)
 }
 /**

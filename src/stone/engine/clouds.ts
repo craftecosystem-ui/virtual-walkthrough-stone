@@ -8,7 +8,7 @@
  * moon's is (moon.ts), so that nothing on the ground is less lit for them. Nothing is kept from one picture to the next.
  */
 import * as THREE from 'three'
-import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
+import { borrow } from './unpacker'
 import { SUN_DAY, SUN_GOLD } from '../world/plan'
 import { setting } from '../sutradhar/lines'
 import { bytes } from './again'
@@ -148,7 +148,6 @@ export class Clouds {
   private quad: THREE.Mesh
   private s = new THREE.Scene()
   private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
-  private ktx: KTX2Loader | null = null
   private gone = false
   constructor(private gl: THREE.WebGLRenderer, u: Uniforms, raw: Raw, tier: Tier, ground: Ground[]) {
     const flat = new THREE.BufferGeometry(); flat.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); this.quad = new THREE.Mesh(flat); this.quad.frustumCulled = false; this.s.add(this.quad)
@@ -191,7 +190,7 @@ export class Clouds {
   async bring(kind: Kind) {
     if (this.next === kind || this.kind === kind || performance.now() < this.after) return; this.next = kind; this.here?.t.dispose(); this.here = null
     try {
-      const b = (await bytes(FAR_AT[kind])).slice(0); if (this.gone) return; const ktx = (this.ktx ??= new KTX2Loader().setTranscoderPath('/basis/').detectSupport(this.gl)), t = await new Promise<THREE.Texture>((yes, no) => ktx.parse(b, yes, no)); if (this.gone || this.next !== kind) return t.dispose()
+      const b = (await bytes(FAR_AT[kind])).slice(0); if (this.gone) return; const { ktx, back } = borrow(this.gl), t = await new Promise<THREE.Texture>((yes, no) => ktx.parse(b, yes, no)).finally(back); if (this.gone || this.next !== kind) return t.dispose()
       t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; this.gl.initTexture(t); this.here = { kind, t }
     } catch (x) { console.warn('[stone] clouds', x); this.next = null; this.after = performance.now() + 20000 }
   }
@@ -203,7 +202,7 @@ export class Clouds {
     if (k === 0 && !right) { if (this.here?.kind === kind) { (this.uniforms.uFar!.value as THREE.Texture | null)?.dispose(); this.uniforms.uFar!.value = this.here.t; this.kind = kind; this.here = null; this.next = null } if (this.kind === kind) { this.hour = hour; this.turn.x = TURN[hour] } }
   }
   private up = 0
-  dispose() { this.gone = true; this.ktx?.dispose(); this.here?.t.dispose(); (this.uniforms.uFar!.value as THREE.Texture | null)?.dispose(); for (const t of this.made) t.dispose(); this.sea.geometry.dispose(); this.sea.material.dispose(); this.quad.geometry.dispose() }
+  dispose() { this.gone = true; this.here?.t.dispose(); (this.uniforms.uFar!.value as THREE.Texture | null)?.dispose(); for (const t of this.made) t.dispose(); this.sea.geometry.dispose(); this.sea.material.dispose(); this.quad.geometry.dispose() }
 }
 /** How much of the clouds the settings leave: where cloud from edge to edge is set for an hour, that sky stays as it is. */
 export const covered = (hour: 'day' | 'gold' | 'night') => Math.min(1, setting('sky', 'clouds', { hour }) * 1.5)
