@@ -294,7 +294,7 @@ jobs:
             windows) node scripts/look/chain.mjs $LIVE high 0 out || bad=1 ;;
             line) node scripts/look/line.mjs || bad=1 ;;
             laps) node scripts/look/laps.mjs $HERE high 6 out || bad=1 ;;
-            late) npx tsx scripts/look/arrive.mjs out medium || bad=1 ;;
+            late) npx tsx scripts/look/arrive.mjs out medium || bad=1; echo; echo '=================== the museum that is live'; git fetch -q --depth 1 origin main; git checkout -q FETCH_HEAD; npx tsx scripts/look/arrive.mjs out-live medium || true ;;
           esac
           exit $bad
         env:

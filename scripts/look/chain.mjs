@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import pp from 'puppeteer-core'
+import { halts } from './halts.mjs'
 import { slow } from './slow.mjs'
 const [at = 'https://carved-mountain.vercel.app', tier = 'high', megabits = '0', out = 'chain'] = process.argv.slice(2), win = process.platform === 'win32', s = (ms) => (ms / 1000).toFixed(1).padStart(6)
 fs.mkdirSync(out, { recursive: true }); const log = path.resolve(out, `net-${tier}-${megabits}.json`), profile = fs.mkdtempSync(path.join(os.tmpdir(), 'chain-'))
@@ -37,7 +38,7 @@ for (const e of n.events) { const t = +e.time - zero, k = names.indexOf(e.type);
 const host = new URL(base).host, all = [...files.values()].filter((f) => f.from < open).map((f) => ({ ...f, bytes: f.bytes || f.plain /* what was not packed for the way is told of only here */ })), kindOf = (u) => { const x = new URL(u), a = x.pathname; return x.host !== host ? 'other addresses' : /^\/_next|\.js$/.test(a) ? 'the page itself' : /\.far\.glb/.test(a) ? 'works, far copies' : /^\/models/.test(a) ? 'works, near copies' : /^\/world\/lit|\/lit/.test(a) ? 'stored light' : /^\/world.*\.glb/.test(a) ? 'stone' : /^\/world/.test(a) ? 'world: ' + a.split('/').pop().replace(/[-.\d].*$/, '') : a.split('/').slice(0, 2).join('/') }
 const steps = [['the page begins', 0], ['the engine is there', d.engine], ...d.marks.map(([a, t]) => [a, t]), ['"Enter" is there', open]].filter(([, t]) => t <= open + 1).sort((x, y) => x[1] - y[1]), share = (l, a, z) => l.reduce((m, [t, w]) => m + Math.max(0, Math.min(t + w, z) - Math.max(t, a)), 0)
 // the page's thread: the profile's clock ends with the page's
-const end = q.endTime / 1000, byId = new Map(q.nodes.map((x) => [x.id, x])), up = new Map(); for (const x of q.nodes) for (const k of x.children ?? []) up.set(k, x.id); const samples = []; { let t = q.startTime; q.samples.forEach((id, i) => { t += q.timeDeltas[i]; samples.push([id, t / 1000 - end + d.now, (q.timeDeltas[i + 1] ?? 0) / 1000]) }) }
+const { samples, by: byId, within } = halts(q, d.now)
 console.log(`${tier}, ${+megabits ? megabits + ' Mbit/s' : 'line as it comes'}, ${process.platform}, ${d.chip}: "Enter" after ${s(open)} s; ${(all.reduce((m, f) => m + f.bytes, 0) / 1e6).toFixed(0)} MB; the first rooms: ${d.first}`)
 console.log('\nfrom    to      took  | thread: idle   programs pictures shapes  drawing reading | MB came  the line stood still | step')
 const net1 = all.map((f) => [f.from, f.to - f.from]); const busyLine = (a, z) => { const l = net1.filter(([t, w]) => t < z && t + w > a).map(([t, w]) => [Math.max(t, a), Math.min(t + w, z)]).sort((x, y) => x[0] - y[0]); let m = 0, at = a; for (const [x, y] of l) { if (y <= at) continue; m += y - Math.max(x, at); at = y } return m }
@@ -52,7 +53,6 @@ const pr = d.programs.filter((x) => x.from < open); console.log(`\n${pr.length} 
 console.log('\nthe thread held longest, ms (when: how long):', d.long.filter(([t]) => t < open).sort((x, y) => y[1] - x[1]).slice(0, 16).map(([t, w]) => `${Math.round(t)}: ${Math.round(w)}`).join(' · '))
 console.log('\nsingle calls to the chip over 100 ms:', d.calls.filter(([, t, w]) => t < open && w > 100).sort((x, y) => y[2] - x[2]).slice(0, 20).map(([, t, w, f]) => `${f} ${Math.round(w)} at ${(t / 1000).toFixed(1)}`).join(' · '))
 console.log('\nprograms the page stood still for:'); for (const [t, w, sh, st] of d.held) console.log(`${s(t)} ${s(w)}  ${st}\n        ${sh.join('\n        ')}`)
-const nameOf = (x) => { const f = byId.get(x).callFrame; return `${f.functionName || '-'}:${f.columnNumber}` }, within = (a, z) => { const own = new Map(), all = new Map(), add = (m, k, v) => m.set(k, (m.get(k) ?? 0) + v), top = (m) => [...m].sort((x, y) => y[1] - x[1]).slice(0, 9).map(([k, w]) => `${Math.round(w)} ${k}`).join(', '); for (const [id, t, w] of samples) { if (t < a || t >= z) continue; add(own, nameOf(id), w); const seen = new Set(); for (let x = id; x !== undefined; x = up.get(x)) { const k = nameOf(x); if (!seen.has(k)) { seen.add(k); add(all, k, w) } } } return `itself ${top(own)}\n        with all it calls ${top(all)}` }
 console.log('\nwhat the longest halts were:'); for (const [t, w] of d.long.filter(([t]) => t < open + 4000).sort((x, y) => y[1] - x[1]).slice(0, 8)) console.log(`${s(t)} ${s(w)}  ${within(t, t + w)}`)
 const self = new Map(); for (const [id, t, w] of samples) { if (t > open) continue; const f = byId.get(id).callFrame, k = `${f.functionName || '(no name)'} ${f.url.split('/').pop().slice(0, 12)}:${f.lineNumber}:${f.columnNumber}`; self.set(k, (self.get(k) ?? 0) + w) } console.log('\nthe thread, itself, ms:', [...self].sort((x, y) => y[1] - x[1]).slice(0, 25).map(([k, w]) => `${Math.round(w)} ${k}`).join(' · '))
 fs.writeFileSync(path.join(out, `chain-${tier}-${megabits}-${process.platform}.json`), JSON.stringify({ open, chip: d.chip, marks: d.marks, steps: d.steps, programs: d.programs, files: all, wall: Date.now() - began })); fs.rmSync(log)
