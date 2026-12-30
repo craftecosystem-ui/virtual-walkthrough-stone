@@ -19,6 +19,7 @@ on:
       lost: { description: 'instead: only the graphics lost in the White Gallery, with this branch and with the engine of this commit', default: '' }
       chain: { description: 'instead: what a first visit to the address waits for until "Enter" is there, at this quality, on Mac and Windows', default: '' }
       laps: { description: 'instead: so many minutes round the same rooms at the address, and what is held in memory', default: '' }
+      arrival: { description: 'instead: how somebody comes in with this branch, built here, beside the live museum: the chain, what is still coming, and what is seen of it (all, or one of chain, thin, quick, hand, crumbs, late)', default: '' }
       against: { description: 'and beside it the same with the engine (src) of this commit', default: '' }
 
 permissions:
@@ -26,7 +27,7 @@ permissions:
 
 jobs:
   trace:
-    if: (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && !inputs.photograph && !inputs.held && !inputs.tried && !inputs.lost && !inputs.packed && !inputs.chain && !inputs.laps
+    if: (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && !inputs.photograph && !inputs.held && !inputs.tried && !inputs.lost && !inputs.packed && !inputs.chain && !inputs.laps && !inputs.arrival
     name: trace ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 25
@@ -257,3 +258,44 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'laps-${{ matrix.touch }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  # "Enter" as soon as the first room stands: this branch and the live museum by turns on one machine
+  arrival:
+    if: github.event_name == 'workflow_dispatch' && inputs.arrival
+    name: arrival, ${{ matrix.part }}
+    runs-on: macos-15
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.arrival == 'all' && '["chain","thin","quick","hand","crumbs","late"]' || format('["{0}"]', inputs.arrival)) }}
+    env:
+      LIVE: https://carved-mountain.vercel.app
+      HERE: http://localhost:3199
+      CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - if: matrix.part != 'crumbs' && matrix.part != 'late'
+        run: |
+          npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }
+          (npx next start -p 3199 > start.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf -o /dev/null $HERE/ && break; sleep 1; done
+      - run: |
+          bad=0
+          case "$PART" in
+            chain) for line in 0 50 16; do echo; echo "=================== $line"; node scripts/look/chain.mjs $HERE high $line out || bad=1; done ;;
+            thin) for at in $HERE $LIVE; do echo "=================== $at"; ONLY_TELL=$([ $at = $LIVE ] && echo 1) WATCH=90 CASES=$([ $at = $LIVE ] && echo stand,walk || echo stand,walk,jump,link) node scripts/look/coming.mjs $at high 16 out/$([ $at = $LIVE ] && echo live || echo here) || bad=1; done ;;
+            quick) for at in $HERE $LIVE; do echo "=================== $at"; ONLY_TELL=$([ $at = $LIVE ] && echo 1) WATCH=60 CASES=$([ $at = $LIVE ] && echo stand,walk || echo stand,walk,jump,link) node scripts/look/coming.mjs $at high 0 out/$([ $at = $LIVE ] && echo live || echo here) || bad=1; done ;;
+            hand) for line in 16 0; do for tier in low medium; do for at in $HERE $LIVE; do echo "=================== $at $tier $line"; TOUCH=1 ONLY_TELL=$([ $at = $LIVE ] && echo 1) WATCH=60 CASES=stand,walk node scripts/look/coming.mjs $at $tier $line out/$([ $at = $LIVE ] && echo live || echo here) || bad=1; done; done; done ;;
+            crumbs) npx tsx scripts/look/crumbs.mjs out high || bad=1; npx tsx scripts/look/crumbs.mjs out low || bad=1 ;;
+            late) npx tsx scripts/look/arrive.mjs out medium || bad=1 ;;
+          esac
+          exit $bad
+        env:
+          PART: ${{ matrix.part }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'arrival-${{ matrix.part }}', path: out, if-no-files-found: ignore, retention-days: 14 }
