@@ -4,7 +4,8 @@
  * in the plain light of its stone's corners, and then changes over in one frame.
  */
 import * as THREE from 'three'
-import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
+import type { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
+import { borrow } from './unpacker'
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Tier } from './state'
 import { agrees } from './agrees'
@@ -38,10 +39,6 @@ function least(gl: THREE.WebGLRenderer, t: THREE.Texture, level: number) {
   const on = (gl.properties.get(t) as { __webglTexture?: WebGLTexture }).__webglTexture; if (!on) return
   const g = gl.getContext() as WebGL2RenderingContext; gl.state.bindTexture(g.TEXTURE_2D_ARRAY, on); g.texParameterf(g.TEXTURE_2D_ARRAY, g.TEXTURE_MIN_LOD, level)
 }
-
-/** A chip's own packed forms are all left out with ?unpacked in the address: for finding out, on one device, whether it reads them right (ui/check.ts). */
-const UNPACKED = typeof location !== 'undefined' && new URLSearchParams(location.search).has('unpacked')
-const opener = (gl: THREE.WebGLRenderer) => { const k = new KTX2Loader().setTranscoderPath('/basis/').detectSupport(gl); if (UNPACKED) { const c = (k as unknown as { workerConfig: Record<string, boolean> }).workerConfig; for (const n of Object.keys(c)) c[n] = false } return k }
 
 export class Carved {
   readonly group = new THREE.Group()
@@ -93,7 +90,7 @@ export class Carved {
 
   /** Unpacks the files and hands them to the graphics chip one at a time, between frames. Gives back what the room's own walls need besides. */
   async load(gl: THREE.WebGLRenderer, glb: GLTFLoader, take: (url: string) => Promise<ArrayBuffer>, u: U, material: (u: U, g: THREE.BufferGeometry) => THREE.Material, step: Pace): Promise<U> {
-    const ktx = opener(gl), r = this.room, b = r.relief ? this.files[1] : null, more = this.files.slice(b ? 2 : 1)
+    const { ktx, back } = borrow(gl), r = this.room, b = r.relief ? this.files[1] : null, more = this.files.slice(b ? 2 : 1)
     try {
       const [light, cut, ...stones] = await Promise.all([unpack(ktx, take, this.files[0]), b ? this.sheets.get(b) ?? unpack(ktx, take, b).then((value) => ({ value })) : null, ...more.map(async (f) => glb.parseAsync(await take(f), '/world/'))])
       const fresh = b && !this.sheets.has(b) ? [light, cut!.value] : [light]; this.dress(light, false); if (fresh.length > 1) { this.dress(cut!.value, true); this.sheets.set(b!, cut!) }
@@ -107,14 +104,14 @@ export class Carved {
         to.push({ of, mesh }); this.group.add(mesh)
       })
       return { ...own, uSpan: { value: new THREE.Vector2(1, 1) } }
-    } catch (e) { for (const k of this.kinds) for (const m of k.copies) for (const o of m.of) o.g.dispose(); this.kinds = []; this.group.clear(); throw e } finally { ktx.dispose() }
+    } catch (e) { for (const k of this.kinds) for (const m of k.copies) for (const o of m.of) o.g.dispose(); this.kinds = []; this.group.clear(); throw e } finally { back() }
   }
 
   private dress(t: THREE.Texture, cut: boolean) { t.colorSpace = THREE.NoColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = cut ? (this.tier === 'low' ? 4 : 8) : 2; if (cut) t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true }
   /** Puts the finest points in front of the coarser copies that are there: everywhere at once, for carving that several rooms share. */
   refine(gl: THREE.WebGLRenderer, take: (url: string) => Promise<ArrayBuffer>, step: Pace): Promise<void> {
     const go = async () => {
-      const ktx = opener(gl)
+      const { ktx, back } = borrow(gl)
       try {
         for (const [f, k] of this.fine.map((f, i) => [f, i ? 'uCut' : 'uLit'] as const)) {
           const at = this.own[k] as THREE.IUniform<THREE.CompressedArrayTexture>; if (at.value.userData.fine) continue
@@ -127,7 +124,7 @@ export class Carved {
           least(gl, top, 1); this.rising.push([top, 0]); at.value = top; was.dispose(); top.mipmaps![0] = { ...top.mipmaps![0], data: null as never } // the chip has them; give the memory back
         }
         this.refined = true
-      } finally { ktx.dispose() }
+      } finally { back() }
     }
     return (this.refining ??= go().catch((e) => { console.warn(`[stone] ${this.id} keeps its coarser light for now`, e); setTimeout(() => (this.refining = null), AGAIN) }))
   }

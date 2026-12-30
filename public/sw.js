@@ -90,15 +90,33 @@ async function trim(cacheName, max) {
   for (let i = 0; i < keys.length - max; i++) await c.delete(keys[i])
 }
 
+/** Files on their way into a store, by address. A page that lets go of a download (it goes to another room first) does not stop it here;
+    asked for again a little later, the same file would come a second time. The second question waits for the first one's copy instead. */
+const coming = new Map()
+
 async function cacheFirst(req, cacheName, max) {
   const c = await caches.open(cacheName)
   const hit = await c.match(req)
   if (hit) return hit
-  const res = await fetch(req)
-  if (cacheable(res)) {
-    c.put(req, res.clone()).then(() => (max ? trim(cacheName, max) : undefined)).catch(() => undefined)
+  const first = coming.get(req.url)
+  if (first) {
+    await first
+    const kept = await c.match(req)
+    if (kept) return kept
   }
-  return res
+  let kept
+  const mine = new Promise((ok) => (kept = ok))
+  const done = () => { if (coming.get(req.url) === mine) coming.delete(req.url); kept() }
+  coming.set(req.url, mine)
+  try {
+    const res = await fetch(req)
+    if (cacheable(res)) c.put(req, res.clone()).then(done, done).then(() => (max ? trim(cacheName, max) : undefined)).catch(() => undefined)
+    else done()
+    return res
+  } catch (err) {
+    done()
+    throw err
+  }
 }
 
 /** Serve the cached copy immediately; refresh it in the background when it is older than REVALIDATE_MS. */
