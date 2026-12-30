@@ -27,7 +27,7 @@ export const SHOTS: Shot[] = [
   // the rooms
   room('cleft', 'day', [P.cleftX(66), 66, 12, 9, 1]), room('court', 'gold', [17, 24, 328, 21, 0], 62), room('ring', 'day', [...on(46.5, 197), 287, 1, 0]), room('upper', 'day', [...on(45, 236), 60, -3, up], 62),
   room('sanctum', 'day', [0, 1.9, 0, 6, 0]), room('rim', 'gold', [13.5, 44, 128, 2, P.RIM.y], 66),
-  room('hall', 'day', [0, -58.6, 0, 7, 0], 62), room('nave', 'gold', [55, P.NAVE.zc, 90, 6, 0]), room('marble', 'day', [...on(61, 250), 346, 5, 0], 62), room('workshop', 'day', [...wk(54.5, 0), P.SIDE.workshop, 4, 0]), room('bazaar', 'day', see(bz(62, 0), bz(86, 0), 9), 66),
+  room('hall', 'day', see(onH(7, 200), onH(20, 20), 24), 74), room('nave', 'gold', [55, P.NAVE.zc, 90, 6, 0]), room('marble', 'day', [...on(61, 250), 346, 5, 0], 62), room('workshop', 'day', [...wk(54.5, 0), P.SIDE.workshop, 4, 0]), room('bazaar', 'day', see(bz(62, 0), bz(86, 0), 9), 66),
   room('stepwell', 'day', [0, -124, 0, -4, P.groundY(0, -124, 0)], 66), room('cells', 'day', [...on2(37.4, 294), 316, 4, 0], 62), room('frieze', 'day', [...on2(51, 45), 132, 5, 0]), room('ante', 'day', [46.5, -113, 88, 12, 0], 66), room('star', 'day', see([P.STAR.x + 10, P.STAR.zc], [P.STAR.x, P.STAR.zc], 18), 78),
   room('colossus', 'gold', [59.4, -113, 90, 14, 0], 62), room('dawn', 'day', see(onH(33, 60), onH(40, 110), 1), 72), room('moon', 'gold', see(onH(33, 300), onH(40, 250), 1), 72), room('quarry', 'day', [94.6, 5.6, 222, 4, 0], 62), room('lotus', 'day', see([P.LOTUS.c[0] + 9, P.LOTUS.c[1] + 7], P.LOTUS.c, -5), 66),
   // places to look for
@@ -38,7 +38,7 @@ export const SHOTS: Shot[] = [
   // light and weather
   card('f-rain', 'day', see([14, 26], [0, -4], 14), 66, { air: 'rain' }),
   card('f-storm', 'night', [13.1, 35.94, 340, 7, P.RIM.y], 62, { air: 'storm' }), card('f-moon', 'night', [...on(31, 15), 191, 30, 0], 74), // a bolt over the mountain, from the Rim; and the moon beside the tower, where the night's shadows say it stands
-  card('f-lamp', 'night', [5, -72, 120, 5, 0], 50, { air: 'torch' }), card('f-photo', 'gold', [-7, 24.5, 21, 14, 0], 58, { eye: 0.6 }),
+  card('f-lamp', 'night', see([-0.8, -58.2], [1.4, -60.9], 4), 50, { air: 'torch' }), card('f-photo', 'gold', [-7, 24.5, 21, 14, 0], 58, { eye: 0.6 }),
 ]
 /** With the museum's own panels over the picture: how the museum is opened, and what is done there. */
 export const PANELS: [name: string, link: string, act?: string][] = [

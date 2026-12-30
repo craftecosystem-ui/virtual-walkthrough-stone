@@ -60,6 +60,7 @@ try {
       const { engine: e, store } = window.__museum, a = (cam.at[2] * Math.PI) / 180
       for (let k = 0; k < 40; k++) e.frame(0.1)
       await e.settle(); for (let k = 0; k < 4; k++) e.frame(0.02); e.frame(0)
+      if (cam.air === 'rain') { for (let k = 0; k < 900 && e.rain.now < 1; k++) { e.frame(0.1); if (k % 4 === 3) await new Promise((r) => setTimeout(r, 20)) } if (e.rain.now < 1) throw new Error('the rain has not come up'); for (let k = 0; k < 60; k++) e.frame(0.25); e.frame(0.02) } // it falls in full, and the stone has had time to get wet
       if (cam.air === 'storm') { for (let k = 0; k < 600 && e.u.uStorm.value.x < 1; k++) { e.frame(0.05); if (k % 8 === 7) await new Promise((r) => setTimeout(r)) } if (e.u.uStorm.value.x < 1) throw new Error('the storm has not come up'); e.storm.hold(a + 0.12); for (let k = 0; k < 3; k++) e.frame(0.02) } // one flash, held at its brightest a little beside the middle
       if (store.getState().hour !== cam.hour) throw new Error(`the light is ${store.getState().hour}, not ${cam.hour}`); const got = e.canvas.toDataURL('image/png'); if (cam.air === 'storm') { e.storm.hush(); store.setState({ rain: false, storm: false }) } return got
     }, cam)
