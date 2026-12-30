@@ -307,8 +307,10 @@ export class Engine {
     for (const z of Object.keys(CUBES) as P.ZoneId[]) this.queueCube(z)
     // before the doors open: the works that are seen on the way in, and the first rooms whole. The other rooms follow, nearest first, and none is seen without its works
     const ready = this.warm()
-    await this.download(); performance.mark('stone:sculptures here'); if (this.dead) return
-    const lit = Promise.all(this.begin.map((id) => this.kindle(id)))
+    // each of the first rooms is lit as soon as its own files are here and the building has been warmed: after the last sculpture, one room after another, they held the doors for half a minute on a slow line
+    let whole = false; const all = this.download().finally(() => { whole = true })
+    const lit = Promise.race([ready, all]).then(() => Promise.all(this.begin.map(async (id) => { const files = this.lits.get(id)?.files ?? []; while (!whole && !this.dead && !this.rooms.here(files)) await new Promise((ok) => setTimeout(ok, 50)); if (!this.dead) await this.kindle(id) }))); lit.catch(() => {}) // waited for further down
+    await all; performance.mark('stone:sculptures here'); if (this.dead) return
     // from here on the line is free: the other rooms' files begin to come, but are not unpacked until the first rooms stand, which would hold the doors
     this.listRooms(); this.levels(); this.rooms.follow(3, this.pull.signal); this.beyond = this.owed().reduce((n, u) => n + this.weighs(u), 0); await this.furnish(); await ready; await lit; if (this.dead) return; this.standing = true; performance.mark('stone:sculptures up'); if (get().rain) await this.wetted(); if (this.dead) return; performance.mark('stone:ready for rain')
     if (!elsewhere) await this.abreast(); if (this.dead) return; this.foreseen(); await this.answered(1000); if (this.dead) return; this.stocked = true; void this.moonUp(); this.listRooms(); this.rooms.follow(3, this.pull.signal); performance.mark('stone:doors')
