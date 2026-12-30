@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import { test } from 'node:test'
 import * as THREE from 'three'
-import { buildTree, gather, lent, NEAR, numbers, rayWords, raysWith, told } from '../../src/stone/engine/photo'
+import { buildTree, gather, lent, numbers, rayWords, raysWith, told } from '../../src/stone/engine/photo'
 import { Pieces } from '../../src/stone/engine/pieces'
 import { STONE_FS } from '../../src/stone/engine/shaders'
 import { grow } from '../../src/stone/engine/tree'
@@ -72,8 +73,10 @@ test('a carved pillar takes the light of the plain one in its place: of its own 
   light(0, 0, 2, -1, out); assert.deepEqual([out[0], out[2]], [1, 2], 'a side without corners of its own takes the whole pillar')
 })
 
-test('the lamps light what a photograph mirrors, not what arrives; near stone shades their light in a photograph alone', () => {
-  const rays = raysWith(false), [, smooth] = rayWords(false); assert.equal(rays.split('uLampCol,.46').length, 2); assert.ok(/if\(uKind==1\)\{float w=/.test(rays)); assert.ok(rays.includes(`smoothstep(${NEAR[0].toFixed(2)},${NEAR[1].toFixed(2)},t)`)); assert.ok(smooth!.fragmentShader.includes('s+=texelFetch(uT,q,0)*w'))
+test('the lamps light what a photograph mirrors, not what arrives; hollows shade their light in a photograph alone, by the walk’s own measure and in grey', () => {
+  const rays = raysWith(false), [, smooth] = rayWords(false); assert.equal(rays.split('uLampCol,.46').length, 2); assert.ok(/if\(uKind==1\)\{float w=/.test(rays)); assert.ok(rays.includes('uKind==0?dusk(G.xyz,gN,V,u.z):1.'));
+  const walk = fs.readFileSync('src/stone/engine/post.ts', 'utf8'); assert.ok(walk.includes('R=.55') && rays.includes('.55*uTall')); for (const same of ['1.-s*.115,0.,1.),1.35)', '/(d2+.02)', '2.39996', '-.012']) assert.ok(walk.includes(same) && rays.includes(same), same)
+  assert.ok(smooth!.fragmentShader.includes('s+=texelFetch(uT,q,0)*w'))
   const seen = (photo: boolean) => { const on = [true]; return STONE_FS.split('\n').filter((l) => { if (/^#if/.test(l)) on.push(on.at(-1)! && (l === '#if PHOTO' ? photo : true)); else if (/^#else/.test(l)) { on.pop(); on.push(on.at(-1)!) } else if (/^#endif/.test(l)) on.pop(); else return on.at(-1); return false }).join('\n') }
-  assert.ok(!seen(false).includes('rtE') && !seen(false).includes('mix(A,vec3(1.),mapped?')); assert.equal(STONE_FS.split(' HOLLOW;').length, 2)
+  assert.ok(!seen(false).includes('rtE') && seen(true).includes('#define HOLLOW *rtE.a')); assert.equal(STONE_FS.split(' HOLLOW;').length, 2)
 })

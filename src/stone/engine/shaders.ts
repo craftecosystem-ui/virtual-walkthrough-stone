@@ -416,7 +416,7 @@ if(back)E*=.65; // it looks into a cleft of the rock, not at the whole sky its f
 
 #if PHOTO
 ivec2 rtP=ivec2(gl_FragCoord.xy);vec3 rtR=texelFetch(uRtR,rtP,0).rgb;float rtS=texelFetch(uRtS,rtP,0).r;vec4 rtE=texelFetch(uRtE,rtP,0);if(M!=11)E=rtE.rgb;
-#define HOLLOW *mix(A,vec3(1.),mapped?rtE.a:1.) // the lamps' light comes from the map, which knows nothing of carving finer than its points: where stone stands close by, only what that stone hands on arrives
+#define HOLLOW *rtE.a // the lamps' light comes from the map, which knows nothing of carving finer than its points: hollows take from it what they take in the walking view (photo.ts, dusk)
 #else
 #define HOLLOW
 #endif
@@ -545,7 +545,7 @@ if(uRain>.0){float w=uRain*smoothstep(.2,.55,P.x)*(.35+.65*max(gN.y,0.));A*=1.-.
 vec3 amb=P.x*uSky+T*(bs*uSky+P.y*uSunCol+P.z*uGoldCol)+P.w*uLampCol*mix(vec3(1.),T,.3);
 
 #if PHOTO
-amb=texelFetch(uRtE,ivec2(gl_FragCoord.xy),0).rgb+P.w*uLampCol*mix(vec3(1.),T,.3);
+vec4 rtE=texelFetch(uRtE,ivec2(gl_FragCoord.xy),0);amb=rtE.rgb+rtE.a*P.w*uLampCol*mix(vec3(1.),T,.3);
 #endif
 vec3 mb=ao/(1.-A*(1.-ao)*.9);vec3 col=A*amb*mb;vec3 sp=vec3(0.); // light finds its way back out of pale carving
 float kd=max(dot(N,uKeyDir),0.)*vC.g;col+=A*uKey*kd;sp+=uKey*vC.g*ggx(N,V,uKeyDir,rough)*cav;

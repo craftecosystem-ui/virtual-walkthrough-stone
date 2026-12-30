@@ -11,11 +11,6 @@ import { HEAD, IN_NAVE, LIGHT } from './shaders'
 import { BVHShaderGLSL } from 'three-mesh-bvh'
 import { SHEETS, type Grown, type Sheet, type Way } from './tree'
 
-/**
- * How near stone stands that the light map cannot know of, metres: its points lie seven centimetres apart and are smoothed over some of their neighbours, and pillars were lit without their carving. Within the first
- * all of it counts as shade on the lamps' light, beyond the second none: that shade is in the map already.
- */
-export const NEAR = [0.07, 0.28] as const
 const RT_GLSL = /* glsl */ `
 precision highp isampler2D;precision highp usampler2D;
 ${BVHShaderGLSL.common_functions}
@@ -24,6 +19,12 @@ ${BVHShaderGLSL.bvh_ray_functions}
 uniform BVH bvh;uniform sampler2D uPos;uniform sampler2D uNor;uniform vec3 uEye;uniform int uKind;out vec4 o;uniform sampler2D uRad;uniform vec3 uAlb[14];uniform float uFrame;const vec3 LUMA=vec3(.2126,.7152,.0722);
 vec4 rnd4(float k){vec2 p=gl_FragCoord.xy;vec4 h=fract(sin(vec4(dot(p,vec2(12.9898,78.233)),dot(p,vec2(39.346,11.135)),dot(p,vec2(73.156,52.235)),dot(p,vec2(27.619,57.583)))+k*7.13)*43758.5453);return fract(h+(uFrame+k*37.)*vec4(.7548776662,.5698402910,.6180339887,.4142135624));}
 vec3 around(vec3 n,vec2 u){float a=6.2831853*u.x,z=u.y*2.-1.,r=sqrt(max(0.,1.-z*z));return normalize(n*1.001+vec3(r*cos(a),r*sin(a),z));}
+/** The walking view's shade in hollows (post.ts, AO), by the same measure, from where each point of the picture stands: the lamps' light comes from a map that knows nothing of carving finer than its points. */
+uniform float uTall;vec3 stand(ivec2 q,ivec2 hi,vec3 p){vec4 g=texelFetch(uPos,clamp(q,ivec2(0),hi),0);return g.w<.5?vec3(1e4):g.xyz-p;}
+float dusk(vec3 p,vec3 gN,vec3 V,float turn){ivec2 c=ivec2(gl_FragCoord.xy),hi=textureSize(uPos,0)-1;float far=length(uEye-p);if(far>45.)return 1.;
+vec3 l=-stand(c-ivec2(1,0),hi,p),r=stand(c+ivec2(1,0),hi,p),b=-stand(c-ivec2(0,1),hi,p),t=stand(c+ivec2(0,1),hi,p),n=cross(dot(l,l)<dot(r,r)?l:r,dot(b,b)<dot(t,t)?b:t);n=dot(n,n)>1e-14?normalize(n):gN;if(dot(n,V)<0.)n=-n;
+float s=0.,px=min(.55*uTall/far,.18)*float(hi.y+1);for(int i=0;i<12;i++){float f=(float(i)+.5+.9*(fract(turn*7.)-.5))/12.,g=turn*6.2831853+float(i)*2.39996;vec3 d=stand(c+ivec2(round(vec2(cos(g),sin(g))*f*px)),hi,p);float d2=dot(d,d);s+=max(0.,dot(d,n)-.012-far*.0012)/(d2+.02)*(1.-smoothstep(0.,.484,d2));}
+return pow(clamp(1.-s*.115,0.,1.),1.35);}
 /** uKind 0: light arriving; 1: light mirrored; 2: how much of the sun is seen. One tree walk in the whole program. */
 void main(){vec4 G=texelFetch(uPos,ivec2(gl_FragCoord.xy),0);o=vec4(0.);if(G.w<.5)return;
 vec3 gN=normalize(texelFetch(uNor,ivec2(gl_FragCoord.xy),0).xyz),V=normalize(uEye-G.xyz);float rough=texelFetch(uNor,ivec2(gl_FragCoord.xy),0).w;
@@ -38,7 +39,7 @@ else{vec4 r=textureSampleBarycoord(uRad,b,i.xyz);vec3 A=uAlb[int(texelFetch1D(uR
 if(ev){if(q.x<35.5)c+=A*uGoldCol*shadowOf(uMapG,uShG,q,n,SUN_G)*max(dot(n,SUN_G),0.);}else c+=A*uSunCol*shadowOf(uMapD,uShD,q,n,SUN_D)*max(dot(n,SUN_D),0.);
 // what is mirrored is seen with the light its lamps give it, as in the walking view's mirror; of the light that arrives the lamps' part comes from the light map, and would count twice here
 if(uKind==1){float w=2.*dot(b,fract(vec3(texelFetch1D(uRad,i.x).a,texelFetch1D(uRad,i.y).a,texelFetch1D(uRad,i.z).a)));c+=A*w*w*1.6*mix(vec3(dot(uLampCol,vec3(.3,.55,.15))),uLampCol,.46)*.96;}}
-o=vec4(min(c,vec3(24.)),uKind==0&&hit?smoothstep(${NEAR.map((x) => x.toFixed(2)).join(',')},t):1.);} // the fourth, for arriving light: whether this look got clear of the stone close by
+o=vec4(min(c,vec3(24.)),uKind==0?dusk(G.xyz,gN,V,u.z):1.);} // the fourth, for arriving light: what the hollows leave of the lamps' light
 
 `
 
@@ -183,7 +184,7 @@ export class Rays {
     const o = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const
     this.facts = new THREE.WebGLRenderTarget(w, h, { ...o, type: THREE.FloatType, count: 2 })
     for (let i = 0; i < 3; i++) this.out.push(new THREE.WebGLRenderTarget(w, h, { ...o, type: THREE.HalfFloatType, depthBuffer: false }))
-    this.material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: raysWith('uClouds' in uniforms), depthTest: false, depthWrite: false, uniforms: { ...uniforms, uPos: { value: this.facts.textures[0] }, uNor: { value: this.facts.textures[1] }, uEye: { value: new THREE.Vector3() }, uKind: { value: 0 } } })
+    this.material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: raysWith('uClouds' in uniforms), depthTest: false, depthWrite: false, uniforms: { ...uniforms, uPos: { value: this.facts.textures[0] }, uNor: { value: this.facts.textures[1] }, uEye: { value: new THREE.Vector3() }, /** half the picture's height for one metre a metre away */ uTall: { value: 1 }, uKind: { value: 0 } } })
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const q = this.quad = new THREE.Mesh(g, this.material); q.frustumCulled = false; this.scene.add(q)
     this.spare = new THREE.WebGLRenderTarget(w, h, { ...o, type: THREE.HalfFloatType, depthBuffer: false })
     this.soft = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: SMOOTH, depthTest: false, depthWrite: false, uniforms: { uT: { value: null }, uPos: { value: this.facts.textures[0] }, uNor: { value: this.facts.textures[1] }, uEye: this.material.uniforms.uEye, uStep: { value: 1 }, uRough: { value: 0 } } })
