@@ -9,6 +9,7 @@ import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Tier } from './state'
 import type { Charted, Stone } from './charted'
 import { layered, share, strips, type Pace } from './pace'
+import { stand, standing, type Picture, type Standing } from './standing'
 
 type U = Record<string, THREE.IUniform>
 interface Repeat {
@@ -41,7 +42,7 @@ export class Carved {
   readonly group = new THREE.Group()
   /** The room's walls once more, for their distance alone, drawn before everything: no pixel of stone is then worked out that another wall hides. */
   readonly first = new THREE.Group()
-  private kinds: { kind: Repeat; copies: { g: THREE.InstancedBufferGeometry; at: THREE.InstancedBufferAttribute; off: THREE.InstancedBufferAttribute; mesh: THREE.Mesh }[] }[] = []
+  private kinds: { kind: Repeat; copies: { of: [Standing, Standing]; mesh: THREE.Mesh }[] }[] = []
   private f = new THREE.Frustum()
   private m = new THREE.Matrix4()
   private box = new THREE.Box3()
@@ -61,7 +62,7 @@ export class Carved {
   /** The chart's size in points, FINE times as fine as the coarser copy of its light, and the pillars all where they stand, for what is drawn onto it once. */
   get chart(): [number, number] { const i = this.base!.image as { width: number; height: number }; return [i.width * FINE, i.height * FINE] }
   get stones(): Stone[] {
-    return this.kinds.map(({ kind, copies: [{ g, mesh }] }) => { const n = kind.standing.length, all = new THREE.InstancedBufferGeometry(); all.index = g.index; for (const [k, a] of Object.entries(g.attributes)) all.setAttribute(k, a)
+    return this.kinds.map(({ kind, copies: [{ of: [{ g }], mesh }] }) => { const n = kind.standing.length, all = new THREE.InstancedBufferGeometry(); all.index = g.index; for (const [k, a] of Object.entries(g.attributes)) all.setAttribute(k, a)
       all.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(kind.standing.flatMap((s) => s.slice(0, 4))), 4)); all.setAttribute('aOff', new THREE.InstancedBufferAttribute(new Float32Array(kind.standing.flatMap((s) => s.slice(4, 6))), 2)); all.instanceCount = n
       return { corners: all, pieces: [all], u: (mesh.material as THREE.RawShaderMaterial).uniforms } })
   }
@@ -92,13 +93,12 @@ export class Carved {
       this.kinds = r.repeats.map((kind) => ({ kind, copies: [] })); const each = r.repeats.flatMap((kind, i) => kind.copies.map((c) => ({ kind, c, to: this.kinds[i].copies })))
       stones.forEach((s, k) => {
         const { kind, c, to } = each[k]
-        const from = (s.scene.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry, g = new THREE.InstancedBufferGeometry(), n = kind.standing.length, at = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage), off = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage)
-        g.index = from.index; for (const [name, a] of Object.entries(from.attributes)) g.setAttribute(name, a); g.setAttribute('aAt', at); g.setAttribute('aOff', off); g.instanceCount = 0
+        const of = standing((s.scene.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry, kind.standing.length), g = of[0].g
         const mesh = new THREE.Mesh(g, material({ ...u, ...own, uLo: { value: new THREE.Vector3(...c.lo) }, uExt: { value: c.ext }, uSpan: { value: new THREE.Vector2(...kind.span) } }, g)); mesh.frustumCulled = false; mesh.renderOrder = -1; mesh.name = 'pillars'
-        to.push({ g, at, off, mesh }); this.group.add(mesh)
+        to.push({ of, mesh }); this.group.add(mesh)
       })
       return { ...own, uSpan: { value: new THREE.Vector2(1, 1) } }
-    } catch (e) { for (const k of this.kinds) for (const m of k.copies) m.g.dispose(); this.kinds = []; this.group.clear(); throw e } finally { ktx.dispose() }
+    } catch (e) { for (const k of this.kinds) for (const m of k.copies) for (const o of m.of) o.g.dispose(); this.kinds = []; this.group.clear(); throw e } finally { ktx.dispose() }
   }
 
   private dress(t: THREE.Texture, cut: boolean) { t.colorSpace = THREE.NoColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = cut ? (this.tier === 'low' ? 4 : 8) : 2; if (cut) t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true }
@@ -138,16 +138,16 @@ export class Carved {
   /** All of it now: somebody looks into this room already. */
   wake(gl: THREE.WebGLRenderer) { if (!this.asleep) return; const it = (this.back ??= strips(gl, this.base!)); while (!it.next().done); this.up() }
 
-  /** Chooses for this eye which pillars are drawn and how fine, nearest first. A mirror gives the lens it had before the water cut it. `may`: whether a pillar can be seen from here at all, in the order of the list. */
-  show(on: boolean, cam: THREE.Camera, lens = cam.projectionMatrix, may?: (pillar: number) => boolean) {
+  /** Chooses for this eye which pillars are drawn and how fine, nearest first. A mirror gives the lens it had before the water cut it. `may`: whether a pillar can be seen from here at all, in the order of the list. `picture`: the visitor's own or the water's, which have a list each (standing.ts). */
+  show(on: boolean, cam: THREE.Camera, lens = cam.projectionMatrix, may?: (pillar: number) => boolean, picture: Picture = 0) {
     this.group.visible = this.first.visible = on && this.ready; if (!this.group.visible) return
     this.f.setFromProjectionMatrix(this.m.copy(cam.matrixWorld).invert().premultiply(lens)); const e = cam.matrixWorld.elements, [a, b] = this.step
     let count = 0
     for (const { kind, copies } of this.kinds) {
       const from = count; count += kind.standing.length; const n = copies.map(() => 0), w = kind.wide, [y0, y1] = kind.tall
       const seen = kind.standing.map((s, i) => ({ s, i, d: Math.hypot(s[0] - e[12], s[1] - e[14]) })).filter(({ s, i }) => { if (may && !may(from + i)) return false; this.box.min.set(s[0] - w, y0, s[1] - w); this.box.max.set(s[0] + w, y1, s[1] + w); return this.f.intersectsBox(this.box) }).sort((x, y) => x.d - y.d)
-      for (const { s, d } of seen) { const k = d < a ? 0 : d < b ? 1 : 2, c = copies[k]; c.at.setXYZW(n[k], s[0], s[1], s[2], s[3]); c.off.setXY(n[k]++, s[4], s[5]) }
-      copies.forEach((c, k) => { c.g.instanceCount = n[k]; c.mesh.visible = n[k] > 0; c.at.needsUpdate = c.off.needsUpdate = true })
+      for (const { s, d } of seen) { const k = d < a ? 0 : d < b ? 1 : 2, c = copies[k]; stand(c.of[picture], n[k]++, s) }
+      copies.forEach((c, k) => { const o = c.of[picture]; o.g.instanceCount = n[k]; c.mesh.geometry = o.g; c.mesh.visible = n[k] > 0 })
     }
   }
 }

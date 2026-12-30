@@ -1,0 +1,21 @@
+/**
+ * For whoever looks into a fault on one device (?check): what the graphics chip says of itself, and of the pillars of the Hall. It asks nothing of the museum's visitors, keeps nothing and sends nothing;
+ * a photograph of the screen is enough. In use the museum never asks its programs for their log, because that makes the page wait, so a program the chip refused would otherwise go unseen.
+ */
+import type * as THREE from 'three'
+import { get } from '../engine/state'
+
+interface Told { gl: THREE.WebGLRenderer; scene: THREE.Scene }
+export function told({ gl, scene }: Told): string[] {
+  const c = gl.getContext() as WebGL2RenderingContext, x = c.getExtension('WEBGL_debug_renderer_info'), s = get(), out = [String(c.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : c.RENDERER)), `level ${s.tier}, room ${s.zone}, screen ${c.drawingBufferWidth} x ${c.drawingBufferHeight}`]
+  out.push(`largest picture ${c.getParameter(c.MAX_TEXTURE_SIZE)}, pictures at once ${c.getParameter(c.MAX_TEXTURE_IMAGE_UNITS)}, numbers ${c.getParameter(c.MAX_FRAGMENT_UNIFORM_VECTORS)}, fault ${c.getError()}, lost ${c.isContextLost()}`)
+  const refused = new Set<string>(); let programs = 0
+  for (const p of gl.info.programs ?? []) { programs++; const at = (p as unknown as { program: WebGLProgram }).program; if (at && !c.getProgramParameter(at, c.LINK_STATUS)) refused.add((c.getProgramInfoLog(at) ?? 'no word').slice(0, 300)) }
+  out.push(`programs ${programs}, refused ${refused.size}`, ...refused)
+  scene.traverse((o) => { if (o.name !== 'pillars') return; const m = o as THREE.Mesh, g = m.geometry as THREE.InstancedBufferGeometry; let up = true; for (let q: THREE.Object3D | null = m; q; q = q.parent) up &&= q.visible; out.push(`pillars: ${g.instanceCount} of ${Math.round((g.index?.count ?? 0) / 3)} faces, ${up ? 'drawn' : 'not drawn'}`) })
+  return out
+}
+export function check(e: Told) {
+  const p = document.createElement('pre'); p.style.cssText = 'position:fixed;inset:auto 0 0 0;z-index:9999;margin:0;padding:10px;max-height:45vh;overflow:auto;background:rgb(0 0 0/.82);color:#fff;font:13px/1.45 monospace;white-space:pre-wrap;pointer-events:none'
+  document.body.append(p); const k = setInterval(() => { try { p.textContent = told(e).join('\n') } catch (x) { p.textContent = String(x) } }, 1500); return () => { clearInterval(k); p.remove() }
+}
