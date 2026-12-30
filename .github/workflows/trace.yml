@@ -15,6 +15,7 @@ on:
       photograph: { description: 'instead: photograph the polished floor with this branch, so many rounds (96 is a visitor''s on high)', default: '' }
       tried: { description: 'instead: the page and scripts of this branch and of this commit, built, to be tried on a real device before they are released', default: '' }
       held: { description: 'instead: what the White Gallery holds in memory, with this branch and with the engine of this commit, and the graphics lost there', default: '' }
+      packed: { description: 'instead: these works (ids, comma between) with their pictures packed on the graphics chip, beside today''s', default: '' }
       lost: { description: 'instead: only the graphics lost in the White Gallery, with this branch and with the engine of this commit', default: '' }
       against: { description: 'and beside it the same with the engine (src) of this commit', default: '' }
 
@@ -23,7 +24,7 @@ permissions:
 
 jobs:
   trace:
-    if: (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && !inputs.photograph && !inputs.held && !inputs.tried && !inputs.lost
+    if: (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && !inputs.photograph && !inputs.held && !inputs.tried && !inputs.lost && !inputs.packed
     name: trace ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 25
@@ -155,3 +156,25 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'lost-${{ matrix.of }}', path: held, if-no-files-found: ignore, retention-days: 14 }
+
+  packed:
+    if: github.event_name == 'workflow_dispatch' && inputs.packed
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+      IDS: ${{ inputs.packed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - run: npx tsx scripts/look/packed.mjs packed "$IDS"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: packed, path: packed, if-no-files-found: ignore, retention-days: 14 }
+      # what the same pictures would weigh as files
+      - run: |
+          curl -fsSL -o ktx.pkg https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Darwin-arm64.pkg
+          echo "$(curl -fsSL https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Darwin-arm64.pkg.sha1 | cut -c1-40)  ktx.pkg" | shasum -c
+          sudo installer -pkg ktx.pkg -target / && FILES=only npx tsx scripts/look/packed.mjs files "$IDS"
