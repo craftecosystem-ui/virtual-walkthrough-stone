@@ -11,7 +11,7 @@ import * as P from '../../src/stone/world/plan.ts'
 import { open, stand } from './browser.mjs'
 const [out = 'held', tier = 'high', what] = process.argv.slice(2)
 if (what === 'apart') {
-  let bad = 0; for (const f of fs.readdirSync(out).filter((n) => n.endsWith('.png'))) { const [a, b] = await Promise.all([out, tier].map((d) => sharp(path.join(d, f)).removeAlpha().raw().toBuffer())); let n = 0, most = 0, sum = 0; for (let i = 0; i < a.length; i += 3) { const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); if (d) n++; most = Math.max(most, d); sum += a[i] - b[i] } console.log(`${f}: ${n} points differ, by ${most} at most; mean of red ${(sum / (a.length / 3)).toFixed(4)} apart`); if (a.length !== b.length) bad++ }
+  let bad = 0; for (const f of fs.readdirSync(out).filter((n) => n.endsWith('.png'))) { const [a, b] = await Promise.all([out, tier].map((d) => sharp(path.join(d, f)).removeAlpha().raw().toBuffer())); let n = 0, most = 0, sum = 0, all = 0, seen = 0; for (let i = 0; i < a.length; i += 3) { const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); if (d) n++; if (d > 4) seen++; all += d; most = Math.max(most, d); sum += a[i] - b[i] } console.log(`${f}: ${n} points differ, by ${most} at most; mean of red ${(sum / (a.length / 3)).toFixed(4)} apart; all dots ${(all / (a.length / 3)).toFixed(3)} apart, more than 4 in ${((300 * seen) / a.length).toFixed(3)} of 100`); if (a.length !== b.length) bad++ }
   const [x, y] = [out, tier].map((d) => JSON.parse(fs.readFileSync(path.join(d, 'told.json'), 'utf8'))); for (const k of Object.keys(x)) console.log(`${k}: struck the same: ${JSON.stringify(x[k].struck) === JSON.stringify(y[k].struck)} (${x[k].struck.filter(Boolean).length} of ${x[k].struck.length} rays meet a work), works shown the same: ${JSON.stringify(x[k].shown) === JSON.stringify(y[k].shown)}\n   ${JSON.stringify(x[k].held)}\n   ${JSON.stringify(y[k].held)}`)
   process.exit(bad ? 1 : 0)
 }
@@ -31,5 +31,7 @@ try {
   const at = [z.arrive[0], P.EYE, z.arrive[1]], c = [M.domeX, P.EYE, M.domeZ]
   await look('gallery', at, c); await look('dome', c, at)
   await look('nave', [nave.arrive[0], P.EYE, nave.arrive[1]], [nave.arrive[0] + 10, P.EYE, nave.arrive[1]]); await look('gallery-again', at, c) // away, and back to what had been let go of
+  // a run in which nothing was packed says nothing of the packing
+  const chip = await page.evaluate(() => (S.e.packer === undefined ? 'none' : S.e.packer ? S.e.packer.done.pictures : 0)); if (chip !== 'none' && !!process.env.TOUCH !== chip > 0) { console.log(`WRONG: ${chip} pictures packed ${process.env.TOUCH ? 'as in the hand' : 'where a mouse is'}`); process.exitCode = 1 }
   fs.writeFileSync(path.join(out, 'told.json'), JSON.stringify(told))
 } finally { await close() }

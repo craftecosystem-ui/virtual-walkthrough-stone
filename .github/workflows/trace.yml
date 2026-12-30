@@ -92,10 +92,11 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.held
     runs-on: macos-15
     timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { hand: ['1', ''] } } # what is let go of and packed, is so on devices held in the hand; where a mouse is, all stays as it was
     env:
       CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
       AGAINST: ${{ inputs.held }}
-      TOUCH: 1 # what is let go of and packed, is so on devices held in the hand
+      TOUCH: '${{ matrix.hand }}'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -111,7 +112,7 @@ jobs:
           echo 'this commit against the other'; npx tsx scripts/look/held.mjs held/new held/old apart
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: held, path: held, if-no-files-found: ignore, retention-days: 14 }
+        with: { name: "held${{ matrix.hand && '-hand' || '-mouse' }}", path: held, if-no-files-found: ignore, retention-days: 14 }
 
   # a tab whose page and scripts are answered from these files, and all else by the live site, is that build on a real device
   tried:
