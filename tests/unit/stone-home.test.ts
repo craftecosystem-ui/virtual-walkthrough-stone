@@ -23,8 +23,9 @@ test('one file missing there comes from the site at once, and the next is asked 
 })
 test('a CDN that is gone, broken or silent is left alone for five minutes, and nobody waits for it twice', async () => {
   for (const bad of [refused, status(503), mute]) {
-    let now = 0; const n = net(bad), h = new Home(AT, () => now), o = { ...n, home: h, silent: 40, queued: 40, pauses: [1e9] }, t = performance.now(); await bytes(ROOM, o); await bytes('/pieces/a.glb', o); assert.deepEqual(n.asked, ['cdn', 'site', 'site']); assert.ok(performance.now() - t < 1000)
+    let now = 0; const n = net(bad), h = new Home(AT, () => now), o = { ...n, home: h, silent: 40, queued: 40, pauses: [1e9] }, t = performance.now(); await bytes(ROOM, o); await bytes('/world/b.glb', o); assert.deepEqual(n.asked, ['cdn', 'site', 'site']); assert.ok(performance.now() - t < 1000)
     now = 299999; assert.equal(h.of(ROOM), null); now = 300001; assert.ok(h.of(ROOM))
+    now = 0; assert.equal(h.of(ROOM), null); await bytes('/pieces/a.glb', o); assert.deepEqual(n.asked.slice(3), ['site']); assert.ok(h.of(ROOM), 'the site only sends on to that host: a sculpture that came by way of it says that it is back')
   }
 })
 test('a silent CDN is left in time whatever the site sends meanwhile; a sculpture, which is nowhere else, is given up for now', async () => {
@@ -32,11 +33,19 @@ test('a silent CDN is left in time whatever the site sends meanwhile; a sculptur
   await bytes(ROOM, { ...n, home: new Home(AT), silent: 60, queued: 60000 }).then(() => assert.ok(performance.now() - t < 900), assert.fail); await site
   const dead = net(mute, mute); h.lost(0); const s = performance.now(); assert.ok(h.hopeless('/pieces/a.glb') && !h.hopeless(ROOM) && !h.hopeless('/pieces/full.json')); await assert.rejects(bytes('/pieces/a.glb', { ...dead, home: h, silent: 60 }), (e: Lost) => e.mute && e.passing); assert.deepEqual(dead.asked, ['site']); assert.ok(performance.now() - s < 500)
 })
+test('on a slow line that lives, neither a file that never had its turn nor one that broke off sends the others away from the CDN', async () => {
+  const h = new Home(AT), stream = () => new Response(new ReadableStream({ start(c) { let k = 0; const t = setInterval(() => { c.enqueue(new Uint8Array(1)); if (++k === 30) { clearInterval(t); c.close() } }, 20) } }))
+  const slow = net(stream), other = bytes('/world/a.glb', { ...slow, home: h, silent: 2000 }), waits = net(() => new Promise<Response>(() => {}))
+  await bytes('/world/b.glb', { ...waits, home: h, silent: 200, queued: 300 }); assert.deepEqual(waits.asked, ['cdn', 'site'], 'this one file comes from the site'); assert.ok(h.of('/world/c.glb'), 'the CDN still sends: it is not away')
+  const off = net(() => new Response(new ReadableStream({ start(c) { c.enqueue(new Uint8Array(3)); setTimeout(() => c.error(new TypeError('network error')), 5) } }))); await bytes('/world/d.glb', { ...off, home: h }); assert.deepEqual(off.asked, ['cdn', 'site']); assert.ok(h.of('/world/c.glb'))
+  await other; assert.deepEqual(slow.asked, ['cdn'])
+  let now = 0; const g = new Home(AT, () => now); g.serves(); now = 4000; g.lost(503); assert.ok(g.of('/world/c.glb')); g.lost(0, true); assert.equal(g.of('/world/c.glb'), null, 'nothing for anybody: it is away'); g.serves(); assert.ok(g.of('/world/c.glb'), 'a byte from there: it is back'); now = 9500; g.lost(0); assert.equal(g.of('/world/c.glb'), null)
+})
 test('a line that breaks off for a moment costs no sculpture; a host that stays away is asked by one question at a time, and serves again as soon as it is back', async () => {
   let now = 0, back = false; const h = new Home(AT, () => now), n = net(refused, () => (back ? good() : refused())), one = '/pieces/a.glb', o = { ...n, home: h, pauses: [1, 1, 1] }
   h.lost(0); const early = bytes(one, { ...o, pauses: [1, 30, 1] }); setTimeout(() => { back = true }, 10); await early; assert.ok(n.asked.length > 1, 'asked again as ever'); assert.equal(h.dead, false)
-  back = false; now = 1000; h.lost(0); n.asked.length = 0; now = 7000; assert.ok(h.dead); for (let i = 0; i < 20; i++) await assert.rejects(bytes(one, o), (e: Lost) => e.passing); assert.deepEqual(n.asked, ['site'])
-  now = 13000; back = true; await bytes(one, o); assert.equal(h.dead, false); await bytes(one, o); await bytes(one, o); assert.deepEqual(n.asked, ['site', 'site', 'site', 'site'])
+  back = false; now = 6000; h.lost(0); n.asked.length = 0; now = 12000; assert.ok(h.dead); for (let i = 0; i < 20; i++) await assert.rejects(bytes(one, o), (e: Lost) => e.passing); assert.deepEqual(n.asked, ['site'])
+  now = 18000; back = true; await bytes(one, o); assert.equal(h.dead, false); assert.ok(h.of(one)); assert.deepEqual(n.asked, ['site', 'site'])
 })
 test('a page that stood still for a while under its own work does not take that for the silence of the CDN', async () => {
   const h = new Home(AT), n = net(() => new Promise<Response>((ok) => setTimeout(() => ok(good()), 150))), file = bytes(ROOM, { ...n, home: h, silent: 200 }); await new Promise((r) => setTimeout(r, 5)); const t = performance.now(); while (performance.now() - t < 600); await file; assert.deepEqual(n.asked, ['cdn']); assert.ok(h.of(ROOM))

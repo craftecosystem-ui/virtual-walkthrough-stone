@@ -25,10 +25,13 @@ export class Home {
   /** Since when every question has failed; and when one was last let through all the same. */
   private failing = Infinity
   private tried = -Infinity
-  /** It could not be had there. `status`: what was answered, 0 for nothing: then the host itself is away, and nobody else shall wait for it. */
-  lost(status: number) { if (status && status < 500) return; const t = this.now(); this.until = t + REST; this.failing = Math.min(this.failing, t) }
+  /** When it last sent something that was asked for. */
+  private gave = -Infinity
+  /** It could not be had there. `status`: what was answered, 0 for nothing: then the host itself is away, and nobody else shall wait for it. But not while it still sends others what they asked for: then only this file is asked for elsewhere.
+   *  `silent`: not a byte came from there for anybody, for as long as one waits. */
+  lost(status: number, silent = false) { if (status && status < 500) return; const t = this.now(); if (!silent && t - this.gave < PATIENCE) return; this.until = t + REST; this.failing = Math.min(this.failing, t) }
   /** It has sent something that was asked for. */
-  serves() { this.failing = Infinity }
+  serves() { this.gave = this.now(); this.failing = Infinity; this.until = -Infinity }
   /** It has failed for longer than a line breaks off for a moment: a sculpture is then asked for once and not four times over, and only one in so many seconds, to find out whether it is back. All of them together held the doors for minutes. */
   get dead() { return this.now() < this.until && this.now() - this.failing >= PATIENCE }
   /** Whether this question may go out to a dead host, as the one that finds out. */
