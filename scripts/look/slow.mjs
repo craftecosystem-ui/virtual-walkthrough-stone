@@ -11,7 +11,7 @@ const squeeze = promisify(zlib.brotliCompress), PACKS = /\.(glb|bin|json|js|css|
 export async function slow(megabits, base, port = 3998) {
   const rate = (megabits * 1e6) / 8, wait = (ms) => new Promise((k) => setTimeout(k, ms)), here = new URL(base); let due = 0
   const through = async (n) => { if (!rate) return; const now = performance.now(); due = Math.max(due, now) + (n / rate) * 1000; if (due > now + 2) await wait(due - now) }
-  const send = async (b, to) => { for (let i = 0; i < b.length && !to.destroyed; i += 16384) { const k = b.subarray(i, i + 16384); await through(k.length); if (!to.destroyed && !to.write(k)) await new Promise((ok) => { to.once('drain', ok); to.once('close', ok) }) } }
+  const send = async (b, to) => { to.setMaxListeners(0); for (let i = 0; i < b.length && !to.destroyed; i += 16384) { const k = b.subarray(i, i + 16384); await through(k.length); if (!to.destroyed && !to.write(k)) await new Promise((ok) => { const go = () => { to.off('drain', go); to.off('close', go); ok() }; to.on('drain', go); to.on('close', go) }) } }
   if (here.protocol === 'http:') {
     const packed = new Map(), door = http.createServer((q, r) => {
       const u = http.request({ host: here.hostname, port: here.port || 80, path: q.url, method: q.method, headers: { ...q.headers, 'accept-encoding': 'identity' } }, async (a) => {
