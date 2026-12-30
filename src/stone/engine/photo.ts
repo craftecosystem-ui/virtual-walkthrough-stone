@@ -18,7 +18,7 @@ precision highp isampler2D;precision highp usampler2D;
 ${BVHShaderGLSL.common_functions}
 ${BVHShaderGLSL.bvh_struct_definitions}
 ${BVHShaderGLSL.bvh_ray_functions}
-uniform BVH bvh;uniform sampler2D uPos;uniform sampler2D uNor;uniform vec3 uEye;uniform int uKind;out vec4 o;uniform sampler2D uRad;uniform vec3 uAlb[14];uniform float uFrame;const vec3 LUMA=vec3(.2126,.7152,.0722);
+uniform BVH bvh;uniform sampler2D uPos;uniform sampler2D uNor;uniform vec3 uEye;uniform int uKind;out vec4 o;uniform sampler2D uRad;uniform vec3 uAlb[14];uniform float uFrame;const vec3 LUMA=vec3(.2126,.7152,.0722),EYES=vec3(.3,.55,.15);
 vec4 rnd4(float k){vec2 p=gl_FragCoord.xy;vec4 h=fract(sin(vec4(dot(p,vec2(12.9898,78.233)),dot(p,vec2(39.346,11.135)),dot(p,vec2(73.156,52.235)),dot(p,vec2(27.619,57.583)))+k*7.13)*43758.5453);return fract(h+(uFrame+k*37.)*vec4(.7548776662,.5698402910,.6180339887,.4142135624));}
 vec3 around(vec3 n,vec2 u){float a=6.2831853*u.x,z=u.y*2.-1.,r=sqrt(max(0.,1.-z*z));return normalize(n*1.001+vec3(r*cos(a),r*sin(a),z));}
 /** The walking view's shade in hollows (post.ts, AO), by the same measure, from where each point of the picture stands: the lamps' light comes from a map that knows nothing of carving finer than its points. */
@@ -28,6 +28,8 @@ vec3 l=-stand(c-ivec2(1,0),hi,p),r=stand(c+ivec2(1,0),hi,p),b=-stand(c-ivec2(0,1
 float s=0.,px=min(.55*uTall/far,.18)*float(hi.y+1);for(int i=0;i<12;i++){float f=(float(i)+.5+.9*(fract(turn*7.)-.5))/12.,g=turn*6.2831853+float(i)*2.39996;vec3 d=stand(c+ivec2(round(vec2(cos(g),sin(g))*f*px)),hi,p);float d2=dot(d,d);s+=max(0.,dot(d,n)-.012-far*.0012)/(d2+.02)*(1.-smoothstep(0.,.484,d2));}
 return pow(clamp(1.-s*.115,0.,1.),1.35);}
 ${GLINT_GLSL}
+/** The colour a stone has in the walking view (STONE_FS): the rock face, marble and inlay are drawn greyer than the average of their scans, sandstone and the rest as they are. */
+vec3 worn(vec3 A,int m){return m==0?mix(vec3(dot(A,EYES)),A,.68):m==3||m==8?mix(vec3(dot(A,EYES)),A,.38)*vec3(1.02,1.,.965):A;}
 /** uKind 0: light arriving; 1: light mirrored; 2: how much of the sun is seen. One tree walk in the whole program. */
 void main(){vec4 G=texelFetch(uPos,ivec2(gl_FragCoord.xy),0);o=vec4(0.);if(G.w<.5)return;
 vec3 gN=normalize(texelFetch(uNor,ivec2(gl_FragCoord.xy),0).xyz),V=normalize(uEye-G.xyz);float rough=texelFetch(uNor,ivec2(gl_FragCoord.xy),0).w;
@@ -39,7 +41,9 @@ else{if(dot(gN,S)<=0.)return;d=normalize(S+(u.xyz-.5)*.0105);}
 uvec4 i=uvec4(0u);vec3 n=vec3(0.),b=vec3(0.);float s=1.,t=0.;bool hit=bvhIntersectFirstHit(bvh,O,d,i,n,b,s,t);
 if(uKind==2){o=vec4(hit?0.:1.);return;}
 vec3 c;if(!hit)c=skyAt(vec3(d.x,abs(d.y),d.z),lod)*(d.y<0.?.45:1.);
-else{vec4 r=textureSampleBarycoord(uRad,b,i.xyz);vec3 A=uAlb[int(texelFetch1D(uRad,i.x).a+.25)],q=G.xyz+d*t;n=dot(n,d)>0.?-n:n;c=mix(vec3(dot(r.rgb,LUMA)),r.rgb,.62);A=mix(vec3(dot(A,LUMA)),A,.62); // as in the walking view: worn stone is paler than its texture's average
+else{vec4 r=textureSampleBarycoord(uRad,b,i.xyz);int m=int(texelFetch1D(uRad,i.x).a+.25);vec3 A,q=G.xyz+d*t;n=dot(n,d)>0.?-n:n;A=uAlb[m];
+// light that has gone from wall to wall is less red than the stones it met, as in the walking view. But a stone that is looked at in a mirror has the colour it has beside the mirror: only the light on it is greyed, not the stone
+if(uKind==1){c=r.rgb/A;A=worn(A,m);c=A*mix(vec3(dot(c,EYES)),c,.62);}else{c=mix(vec3(dot(r.rgb,LUMA)),r.rgb,.62);A=mix(vec3(dot(A,LUMA)),A,.62);}
 if(ev){if(q.x<35.5)c+=A*uGoldCol*shadowOf(uMapG,uShG,q,n,SUN_G)*max(dot(n,SUN_G),0.);}else c+=A*uSunCol*shadowOf(uMapD,uShD,q,n,SUN_D)*max(dot(n,SUN_D),0.);
 // what is mirrored is seen with the light its lamps give it, as in the walking view's mirror; of the light that arrives the lamps' part comes from the light map, and would count twice here
 if(uKind==1){float w=2.*dot(b,fract(vec3(texelFetch1D(uRad,i.x).a,texelFetch1D(uRad,i.y).a,texelFetch1D(uRad,i.z).a)));c+=A*w*w*1.6*mix(vec3(dot(uLampCol,vec3(.3,.55,.15))),uLampCol,.46)*.96;}}

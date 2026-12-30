@@ -80,3 +80,13 @@ test('the lamps light what a photograph mirrors, not what arrives; hollows shade
   const seen = (photo: boolean) => { const on = [true]; return STONE_FS.split('\n').filter((l) => { if (/^#if/.test(l)) on.push(on.at(-1)! && (l === '#if PHOTO' ? photo : true)); else if (/^#else/.test(l)) { on.pop(); on.push(on.at(-1)!) } else if (/^#endif/.test(l)) on.pop(); else return on.at(-1); return false }).join('\n') }
   assert.ok(!seen(false).includes('rtE') && seen(true).includes('#define HOLLOW *rtE.a')); assert.equal(STONE_FS.split(' HOLLOW;').length, 2)
 })
+
+test('what stone mirrors has the colour it has beside the mirror; the light that arrives is reckoned as ever', () => {
+  const rays = raysWith(false); assert.ok(rays.includes('if(uKind==1){c=r.rgb/A;A=worn(A,m);c=A*mix(vec3(dot(c,EYES)),c,.62);}else{c=mix(vec3(dot(r.rgb,LUMA)),r.rgb,.62);A=mix(vec3(dot(A,LUMA)),A,.62);}'))
+  // the walk greys these stones and no others, and by as much; the bounced light in every room
+  for (const [walk, ray] of [['if(!sheets&&IS(0))A=mix(vec3(dot(A,vec3(.3,.55,.15))),A,.68)', 'm==0?mix(vec3(dot(A,EYES)),A,.68)'], ['A=min(mix(vec3(dot(A,vec3(.3,.55,.15))),A,.38)*vec3(1.02,1.,.965)', 'm==3||m==8?mix(vec3(dot(A,EYES)),A,.38)*vec3(1.02,1.,.965)'], ['T=mix(vec3(dot(T,vec3(.3,.55,.15))),T,.62)', 'c=A*mix(vec3(dot(c,EYES)),c,.62)']] as const) { assert.ok(STONE_FS.includes(walk), walk); assert.ok(rays.includes(ray), ray) }
+  assert.ok(rays.includes('EYES=vec3(.3,.55,.15)'))
+  // a lamp-lit sandstone wall of the Nave, as the walking view shows it straight on: 1.90 : 0.79 : 0.40 after the room's white; greyed it came out as 1.58 : 0.86 : 0.69 in the floor
+  const A = [0.2944, 0.1365, 0.0821], flame = [3.036, 1.936, 1.034], white = [0.88, 1, 1.3], g = flame[0]! * 0.3 + flame[1]! * 0.55 + flame[2]! * 0.15, lit = A.map((a, k) => a * (g + (flame[k]! - g) * 0.46) * white[k]!), l = lit[0]! * 0.2126 + lit[1]! * 0.7152 + lit[2]! * 0.0722
+  ;[1.9, 0.79, 0.4].forEach((want, k) => assert.ok(Math.abs(lit[k]! / l - want) < 0.12, `${lit[k]! / l} for ${want}`))
+})
