@@ -22,8 +22,17 @@ export class Home {
     const p = this.here && url.startsWith(this.here + '/') ? url.slice(this.here.length) : url, m = OURS.exec(p), to = m && this.at[m[1] as 'world' | 'pieces']
     return to && this.now() >= this.until ? to + p.slice(m[1].length + 1) : null
   }
+  /** Since when every question has failed; and when one was last let through all the same. */
+  private failing = Infinity
+  private tried = -Infinity
   /** It could not be had there. `status`: what was answered, 0 for nothing: then the host itself is away, and nobody else shall wait for it. */
-  lost(status: number) { if (!status || status >= 500) this.until = this.now() + REST }
+  lost(status: number) { if (status && status < 500) return; const t = this.now(); this.until = t + REST; this.failing = Math.min(this.failing, t) }
+  /** It has sent something that was asked for. */
+  serves() { this.failing = Infinity }
+  /** It has failed for longer than a line breaks off for a moment: a sculpture is then asked for once and not four times over, and only one in so many seconds, to find out whether it is back. All of them together held the doors for minutes. */
+  get dead() { return this.now() < this.until && this.now() - this.failing >= PATIENCE }
+  /** Whether this question may go out to a dead host, as the one that finds out. */
+  probes() { const t = this.now(); if (t - this.tried < PATIENCE) return false; this.tried = t; return true }
   /** The site has no copy of its own of this file and only sends the question on to that same host, which did not answer just now. */
   hopeless(url: string) { const m = OURS.exec(this.here && url.startsWith(this.here + '/') ? url.slice(this.here.length) : url); return !!m && m[1] === 'pieces' && !!this.at.pieces && this.now() < this.until }
   /** Whether a file comes from there packed for the way: the browser keeps that to itself where the file is another host's. */

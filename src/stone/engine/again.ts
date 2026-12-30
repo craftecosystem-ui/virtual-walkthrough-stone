@@ -54,7 +54,7 @@ async function once(url: string, o: Asking, past: boolean, squeezed = false): Pr
   try {
     const r = await Promise.race([(o.get ?? fetch)(url, past ? { signal: stop.signal, cache: 'reload' } : { signal: stop.signal }), over]); said()
     if (!r.ok) { void r.body?.cancel().catch(() => {}); throw new Lost(url, r.status, String(r.status)) }
-    const type = r.headers.get('content-type') ?? '', packed = squeezed || !!r.headers.get('content-encoding'), whole = packed ? 0 : Number(r.headers.get('content-length')) || 0
+    o.there?.serves(); const type = r.headers.get('content-type') ?? '', packed = squeezed || !!r.headers.get('content-encoding'), whole = packed ? 0 : Number(r.headers.get('content-length')) || 0
     if (!r.body) { const body = await Promise.race([r.arrayBuffer(), over]); line.came(body.byteLength, { packed, whole: true }); return { body, type } }
     const from = r.body.getReader(); let to = new Uint8Array(whole || 65536), n = 0
     for (;;) {
@@ -81,9 +81,9 @@ async function asked(url: string, o: Asking) {
   }
   for (let k = 0; ; k++) {
     if (o.signal?.aborted) throw ended(o.signal)
-    // a sculpture is nowhere else: asked for once more by way of the site, and given up for now if that host is silent still; it is asked for again quietly (rooms.ts)
-    const vain = from.hopeless(url)
-    try { return await once(url, vain ? { ...o, silent: Math.min(o.silent ?? PATIENCE, PATIENCE), there: from } : o, k > 0) } catch (e) { if ((vain && e instanceof Lost && e.mute) || o.signal?.aborted || !(e instanceof Lost) || !e.passing || k >= pauses.length || (e.mute && ++hangs >= (o.hangs ?? Infinity))) throw e }
+    // a sculpture is nowhere else: it is asked for by way of the site, and given up for now where that host is silent still or has long been dead; it is asked for again quietly (rooms.ts)
+    const vain = from.hopeless(url), dead = vain && from.dead; if (dead && !from.probes()) throw new Lost(url, 0, 'its host is away', true)
+    try { return await once(url, vain ? { ...o, silent: Math.min(o.silent ?? PATIENCE, PATIENCE), there: from } : o, k > 0) } catch (e) { if (vain && e instanceof Lost && !o.signal?.aborted) from.lost(e.status); if ((vain && e instanceof Lost && (dead || e.mute)) || o.signal?.aborted || !(e instanceof Lost) || !e.passing || k >= pauses.length || (e.mute && ++hangs >= (o.hangs ?? Infinity))) throw e }
     await pause(pauses[k] * (1 + 0.3 * Math.random()), o.signal)
   }
 }

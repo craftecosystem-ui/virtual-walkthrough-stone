@@ -32,6 +32,12 @@ test('a silent CDN is left in time whatever the site sends meanwhile; a sculptur
   await bytes(ROOM, { ...n, home: new Home(AT), silent: 60, queued: 60000 }).then(() => assert.ok(performance.now() - t < 900), assert.fail); await site
   const dead = net(mute, mute); h.lost(0); const s = performance.now(); assert.ok(h.hopeless('/pieces/a.glb') && !h.hopeless(ROOM) && !h.hopeless('/pieces/full.json')); await assert.rejects(bytes('/pieces/a.glb', { ...dead, home: h, silent: 60 }), (e: Lost) => e.mute && e.passing); assert.deepEqual(dead.asked, ['site']); assert.ok(performance.now() - s < 500)
 })
+test('a line that breaks off for a moment costs no sculpture; a host that stays away is asked by one question at a time, and serves again as soon as it is back', async () => {
+  let now = 0, back = false; const h = new Home(AT, () => now), n = net(refused, () => (back ? good() : refused())), one = '/pieces/a.glb', o = { ...n, home: h, pauses: [1, 1, 1] }
+  h.lost(0); const early = bytes(one, { ...o, pauses: [1, 30, 1] }); setTimeout(() => { back = true }, 10); await early; assert.ok(n.asked.length > 1, 'asked again as ever'); assert.equal(h.dead, false)
+  back = false; now = 1000; h.lost(0); n.asked.length = 0; now = 7000; assert.ok(h.dead); for (let i = 0; i < 20; i++) await assert.rejects(bytes(one, o), (e: Lost) => e.passing); assert.deepEqual(n.asked, ['site'])
+  now = 13000; back = true; await bytes(one, o); assert.equal(h.dead, false); await bytes(one, o); await bytes(one, o); assert.deepEqual(n.asked, ['site', 'site', 'site', 'site'])
+})
 test('a page that stood still for a while under its own work does not take that for the silence of the CDN', async () => {
   const h = new Home(AT), n = net(() => new Promise<Response>((ok) => setTimeout(() => ok(good()), 150))), file = bytes(ROOM, { ...n, home: h, silent: 200 }); await new Promise((r) => setTimeout(r, 5)); const t = performance.now(); while (performance.now() - t < 600); await file; assert.deepEqual(n.asked, ['cdn']); assert.ok(h.of(ROOM))
 })
