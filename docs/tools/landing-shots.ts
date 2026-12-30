@@ -18,11 +18,12 @@ const before = (slot: string, d: number, off: number, pitch = 0): Shot['at'] => 
 const LARGE = ['cleft', 'court', 'hall', 'workshop', 'bazaar', 'stepwell', 'star', 'frieze', 'colossus', 'quarry', 'lotus', 'f-film', 'f-guide', 'f-new', 'f-piece', 'f-rain', 'f-storm', 'f-moon', 'f-walk', 'f-hindi']
 export const wide = (name: string) => (LARGE.includes(name) ? 1920 : 1600)
 const room = (name: string, hour: Hour, at: Shot['at'], lens = 58, o: Partial<Shot> = {}): Shot => ({ name, hour, at, lens, w: wide(name), h: (wide(name) * 9) / 16, ...o }), card = (name: string, hour: Hour, at: Shot['at'], lens = 58, o: Partial<Shot> = {}) => room(name, hour, at, lens, { h: (wide(name) * 10) / 16, ...o })
-const L = P.LOOKOUT, OUT: Shot['at'] = [L.x + 0.3, L.z + 0.62, 340, -23, P.RIM.y], F = P.FALL, up = P.RING.up
+/** Above the edge of the Descent, before the great fall: where the film of scripts/look/hero-film.mjs begins. */
+const OUT: Shot['at'] = [-17, -125.5, 22.7, -5.5, 0], L = P.LOOKOUT, F = P.FALL, up = P.RING.up
 
 export const SHOTS: Shot[] = [
-  // the first picture: evening from the look-out; and the same place at night
-  ...(['gold', 'night'] as const).flatMap((h) => [room(`hero-${h}`, h, OUT, 56, { w: 1920, h: 1080 }), room(`hero-${h}-tall`, h, [OUT[0], OUT[1], 340, -20, OUT[4]], 74, { w: 900, h: 1400 })]),
+  // the first picture: evening over the Descent; and the same place at night. hero-film.mjs takes these four, with the film
+  ...(['gold', 'night'] as const).flatMap((h) => [room(`hero-${h}`, h, OUT, 70, { eye: 12.5, w: 1920, h: 1080 }), room(`hero-${h}-tall`, h, [OUT[0], OUT[1], 16.6, -5, OUT[4]], 78, { eye: 12.5, w: 900, h: 1400 })]),
   // the rooms
   room('cleft', 'day', [P.cleftX(66), 66, 12, 9, 1]), room('court', 'gold', [17, 24, 328, 21, 0], 62), room('ring', 'day', [...on(46.5, 197), 287, 1, 0]), room('upper', 'day', [...on(45, 236), 60, -3, up], 62),
   room('sanctum', 'day', [0, 1.9, 0, 6, 0]), room('rim', 'gold', [13.5, 44, 128, 2, P.RIM.y], 66),

@@ -29,7 +29,7 @@ const en: PageWords = {
   nav: { about: 'The mountain', spaces: 'Rooms', experience: 'Experience', visit: 'Visit', access: 'Access', bazaar: 'Bazaar' },
   enter: 'Enter the mountain', watch: 'Watch the film', tour: 'Take the guided tour', textGuide: 'Accessible text guide', skip: 'Skip to content', menuOpen: 'Open menu', menuClose: 'Close menu', sections: 'Sections', language: 'Language', top: 'Back to top',
   kicker: 'A virtual museum of stone', sub: 'A palace with nothing built in it. Somebody took the rest of the mountain away.', scroll: 'Scroll',
-  heroAlt: 'Evening over the carved mountain: a red sandstone tower stands in a deep court cut out of the rock, with canyon country beyond',
+  heroAlt: 'Evening over the carved mountain: a waterfall, and small stairs going down five terraces to deep water',
   facts: { works: 'Sculptures', scanned: '{n}, scanned from the real ones', languages: 'Languages', admission: 'Admission', free: 'Free, in the browser' },
   about: {
     eyebrow: 'The mountain', title: 'Carving is taking away.',
@@ -111,7 +111,7 @@ const hi: PageWords = {
   nav: { about: 'पर्वत', spaces: 'कक्ष', experience: 'अनुभव', visit: 'आइए', access: 'सबके लिए', bazaar: 'बाज़ार' },
   enter: 'पर्वत में प्रवेश करें', watch: 'फ़िल्म देखें', tour: 'गाइड के साथ घूमें', textGuide: 'पढ़ने योग्य गाइड', skip: 'सीधे सामग्री पर जाएँ', menuOpen: 'मेन्यू खोलें', menuClose: 'मेन्यू बंद करें', sections: 'भाग', language: 'भाषा', top: 'ऊपर जाएँ',
   title: 'तराशा हुआ पर्वत', kicker: 'पत्थर का एक आभासी संग्रहालय', sub: 'एक महल, जिसमें कुछ भी बनाया नहीं गया। किसी ने बाक़ी पर्वत हटा दिया।', scroll: 'नीचे देखें',
-  heroAlt: 'तराशे हुए पर्वत पर शाम: चट्टान में काटे गए गहरे आँगन में लाल बलुआ पत्थर की मीनार, और उसके पार घाटियों का इलाक़ा',
+  heroAlt: 'तराशे हुए पर्वत पर शाम: एक झरना, और गहरे पानी तक पाँच चबूतरों से उतरती छोटी सीढ़ियाँ',
   facts: { works: 'मूर्तियाँ', scanned: '{n}, असली मूर्तियों के स्कैन', languages: 'भाषाएँ', admission: 'प्रवेश', free: 'निःशुल्क, ब्राउज़र में' },
   about: {
     eyebrow: 'पर्वत', title: 'तराशना यानी हटाना।',
@@ -193,7 +193,7 @@ const bn: PageWords = {
   nav: { about: 'পাহাড়', spaces: 'ঘরগুলি', experience: 'অভিজ্ঞতা', visit: 'আসুন', access: 'সবার জন্য', bazaar: 'বাজার' },
   enter: 'পাহাড়ে প্রবেশ করুন', watch: 'ছবিটি দেখুন', tour: 'গাইডের সঙ্গে ঘুরুন', textGuide: 'পড়ার উপযোগী গাইড', skip: 'সরাসরি মূল অংশে যান', menuOpen: 'মেনু খুলুন', menuClose: 'মেনু বন্ধ করুন', sections: 'অংশ', language: 'ভাষা', top: 'উপরে যান',
   title: 'খোদাই করা পাহাড়', kicker: 'পাথরের এক ভার্চুয়াল জাদুঘর', sub: 'এমন এক প্রাসাদ যেখানে কিছুই গড়া হয়নি। কেউ বাকি পাহাড়টা সরিয়ে নিয়েছে।', scroll: 'নিচে দেখুন',
-  heroAlt: 'খোদাই করা পাহাড়ে সন্ধ্যা: পাথর কেটে তৈরি গভীর প্রাঙ্গণে লাল বেলেপাথরের মিনার, আর তার ওপারে গিরিখাতের দেশ',
+  heroAlt: 'খোদাই করা পাহাড়ে সন্ধ্যা: একটি জলপ্রপাত, আর গভীর জল পর্যন্ত পাঁচ ধাপে নেমে যাওয়া ছোট ছোট সিঁড়ি',
   facts: { works: 'ভাস্কর্য', scanned: '{n}টি, আসল ভাস্কর্যের স্ক্যান', languages: 'ভাষা', admission: 'প্রবেশ', free: 'বিনামূল্যে, ব্রাউজারেই' },
   about: {
     eyebrow: 'পাহাড়', title: 'খোদাই মানে সরিয়ে নেওয়া।',

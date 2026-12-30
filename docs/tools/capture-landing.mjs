@@ -1,7 +1,7 @@
 /**
  * Photographs the museum for the landing page, the share image and the app icon.
  *   npx tsx docs/tools/capture-landing.mjs http://localhost:3100 [only,these, or whole groups: rooms, features, panels-a, panels-b, film]
- *   npx tsx docs/tools/capture-landing.mjs <address> film     only the opening film (needs ffmpeg)
+ *   npx tsx docs/tools/capture-landing.mjs <address> film     only the opening film, its still pictures and the share image, by scripts/look/hero-film.mjs (needs ffmpeg)
  * The `pictures` workflow runs it on GitHub against the live museum. Writes app/landing/captured.json as well.
  * Which pictures, and from where: landing-shots.ts.
  * Set CHROME_PATH if Chrome is somewhere unusual.
@@ -45,6 +45,7 @@ const opened = async () => {
 try {
   const save = async (name, data, w, q = 84) => { const b = Buffer.from(data.split(',')[1], 'base64'); await sharp(b).resize({ width: w }).webp({ quality: q }).toFile(`${out}/${name}.webp`); return b }
   for (const { name, w, h, ...cam } of SHOTS) {
+    if (name.startsWith('hero-')) continue // with the film, below: the film begins as its still picture
     if (!asked(name, name.startsWith('f-') ? 'features' : 'rooms')) continue
     await tried(name, async () => {
     const t = Date.now(); page ??= await opened(); await page.setViewport({ width: w, height: h })
@@ -63,7 +64,6 @@ try {
       if (store.getState().hour !== cam.hour) throw new Error(`the light is ${store.getState().hour}, not ${cam.hour}`); const got = e.canvas.toDataURL('image/png'); if (cam.air === 'storm') { e.storm.hush(); store.setState({ rain: false, storm: false }) } return got
     }, cam)
     await seen(Buffer.from(data.split(',')[1], 'base64'), 0.8); const raw = await save(name, data, w); console.log(name, Date.now() - t, 'ms')
-    if (name === 'hero-gold') { await sharp(raw).resize(1200, 630, { fit: 'cover', position: 'top' }).jpeg({ quality: 86 }).toFile('app/opengraph-image.jpg'); fs.copyFileSync('app/opengraph-image.jpg', 'app/twitter-image.jpg') }
     })
   }
   // with the museum's own panels over the picture
@@ -98,19 +98,11 @@ try {
     })
   }
   if (asked('film')) {
-    page ??= await opened() // one day from the look-out, sixteen seconds that begin and end in the evening light of the still picture under it
-    const FPS = 24, N = FPS * 16, W = 1600, H = 900, HERO = SHOTS.find((x) => x.name === 'hero-gold'), dir = fs.mkdtempSync('film-'); await page.setViewport({ width: W, height: H })
-    await page.evaluate((at, lens) => { const { engine: e, teleport } = window.__museum; teleport(at[0], at[1], at[2], at[3], at[4]); e.resize(); e.film.playing = false; e.visitor.update = () => { const [p, l] = window.at; e.camera.position.set(...p); e.camera.up.set(0, 1, 0); e.camera.lookAt(...l); e.camera.fov = e.fov = lens; e.camera.updateProjectionMatrix(); e.camera.updateMatrixWorld() } }, HERO.at, HERO.lens)
-    for (let i = 0; i < N; i++) {
-      const a = (i / N) * 2 * Math.PI, el = 16 + 44 * Math.cos(a + 1.548), yaw = ((HERO.at[2] + 1.2 * Math.sin(a)) * Math.PI) / 180, pitch = ((HERO.at[3] + 0.4 * (1 - Math.cos(a))) * Math.PI) / 180 // down through dusk and night, and up again
-      const eye = [HERO.at[0] + 0.16 * Math.sin(a), HERO.at[4] + 1.65 + 0.03 * (1 - Math.cos(a)), HERO.at[1]], look = [eye[0] + Math.sin(yaw) * Math.cos(pitch), eye[1] + Math.sin(pitch), eye[2] - Math.cos(yaw) * Math.cos(pitch)]
-      const data = await page.evaluate(async (at, el, first, dt) => { const m = window.__museum, e = m.engine; window.at = at; m.sky(el); if (first) { for (let k = 0; k < 30; k++) e.frame(0.1); await e.settle() } e.frame(dt); return e.canvas.toDataURL('image/jpeg', 0.95) }, [eye, look], el, !i, 1 / FPS)
-      fs.writeFileSync(`${dir}/${String(i).padStart(4, '0')}.jpg`, Buffer.from(data.split(',')[1], 'base64')); if (i % 48 === 0) console.log('film', i, 'of', N)
-    }
-    const ff = (...a) => { const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', `${dir}/%04d.jpg`, ...a], { stdio: 'inherit' }); if (r.status !== 0) throw new Error('ffmpeg failed') }
-    ff('-c:v', 'libvpx-vp9', '-crf', '45', '-b:v', '0', '-row-mt', '1', '-pix_fmt', 'yuv420p', `${out}/hero.webm`); ff('-c:v', 'libx264', '-crf', '27', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${out}/hero.mp4`)
-    spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', `${out}/hero.mp4`, '-vf', 'fps=0.5,scale=640:-1,tile=2x4', '-frames:v', '1', 'app/film-image.jpg'], { stdio: 'inherit' }) // a sheet to look at, not used by the site
-    fs.rmSync(dir, { recursive: true }); console.log('film', (fs.statSync(`${out}/hero.webm`).size / 1e6).toFixed(1), (fs.statSync(`${out}/hero.mp4`).size / 1e6).toFixed(1), 'MB')
+    // one evening over the Descent, eighteen seconds; from the museum of this folder, not from the address
+    const dir = fs.mkdtempSync('film-'), run = (...a) => { if (spawnSync('npx', ['tsx', 'scripts/look/hero-film.mjs', ...a], { stdio: 'inherit', shell: process.platform === 'win32' }).status !== 0) throw new Error(`the film: ${a[0]}`) }
+    run('draw', `${dir}/pictures-0`, '0', '1'); run('still', `${dir}/still`); run('join', dir, `${dir}/hero`)
+    for (const [from, names, to] of [['still', ['hero-gold-tall.webp', 'hero-night.webp', 'hero-night-tall.webp'], out], ['hero', ['hero-gold.webp', 'hero.webm', 'hero.mp4'], out], ['hero', ['opengraph-image.jpg', 'twitter-image.jpg'], 'app']]) for (const n of names) fs.copyFileSync(`${dir}/${from}/${n}`, `${to}/${n}`)
+    fs.rmSync(dir, { recursive: true })
   }
 } finally { await browser.close() }
 for (const name of took) if (!fresh(name)) { console.log('not taken:', name); process.exitCode = 1 }
