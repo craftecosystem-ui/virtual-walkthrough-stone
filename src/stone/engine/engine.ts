@@ -1318,12 +1318,13 @@ export class Engine {
       const bb = new THREE.Box3(), maps = new Set<THREE.Texture>()
       scene.updateMatrixWorld(true)
       const meshes: THREE.Mesh[] = []; scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh) })
+      const picturesOf = (m: THREE.Mesh) => { const s = m.material as THREE.MeshStandardMaterial; return [s.map, s.normalMap, s.roughnessMap].filter((t) => !!t) }, all = new Set(meshes.flatMap(picturesOf))
       for (const m of meshes) {
         const std = m.material as THREE.MeshStandardMaterial, uv = !!m.geometry.getAttribute('uv')
         if (!m.geometry.getAttribute('color')) { const n = m.geometry.getAttribute('position').count; m.geometry.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(n * 4).fill(255), 4, true)) }
         if (!m.geometry.getAttribute('normal')) m.geometry.computeVertexNormals()
         const u: U = { ...q.uniforms, uMap: { value: std.map }, uNrm: { value: std.normalMap }, uMR: { value: std.roughnessMap }, uHas: { value: new THREE.Vector4(std.map && uv ? 1 : 0, std.normalMap && uv ? 1 : 0, std.roughnessMap && uv ? 1 : 0, q.piece.grey ? 1 : 0) } }
-        for (const t of [std.map, std.normalMap, std.roughnessMap]) if (t) { t.anisotropy = lod === 'full' ? 8 : 4; maps.add(t); if (this.packer && lod !== 'far') await this.packer.put(t, [std.map, std.normalMap, std.roughnessMap].filter((x) => x?.source === t.source).length === 1); else { await this.step(true); this.gl.initTexture(t) } } // handed over now, one in a frame, not when it is first drawn
+        for (const t of picturesOf(m)) if (!maps.has(t)) { t.anisotropy = lod === 'full' ? 8 : 4; maps.add(t); if (this.packer && lod !== 'far') await this.packer.put(t, [...all].filter((x) => x.source === t.source).length === 1); else { await this.step(true); this.gl.initTexture(t) } } // handed over now, one in a frame, not when it is first drawn
         if (steps) thinned(m, steps, lod as 'near' | 'full')
         std.dispose(); m.material = raw(S.PIECE_VS, S.PIECE_FS, u, { defines: uv ? { USE_UV: '' } : {} }); m.frustumCulled = true
         bb.expandByObject(m); await this.step()
