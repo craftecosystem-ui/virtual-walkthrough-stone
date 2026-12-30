@@ -7,8 +7,10 @@ import * as THREE from 'three'
 import { pack, prepare, proves, strip, stripped } from './astc'
 import type { Pace } from './pace'
 
-/** Whether pictures are packed at all. False: they lie on the chip as they came, and still go over in strips. */
-export const PACKING = false
+/** Whether pictures are packed at all. False: they lie on the chip as they came. */
+export const PACKING = true
+/** Whether great pictures go over in strips, one in a frame. The page then never stands still for one, but the works come later for it: on a tablet the White Gallery was calm after 32 s and not after 24, so they go whole for now. */
+export const STRIPS = false
 /** Dots across from which on it is worth it: all smaller pictures together weigh little. */
 const LEAST = 1024
 /** Milliseconds of packing in one frame, and blocks at least and at most. */
@@ -42,10 +44,10 @@ export class Packer {
   private stirred = 0
   /** What lies packed now, and what it weighed before: for the test tools. */
   done = { pictures: 0, was: 0, is: 0, ms: 0 }
-  constructor(private gl: THREE.WebGLRenderer, private step: Pace, private quiet: () => boolean, private how = { pack, prepare, proves, strip, stripped }, private on = PACKING) { if (on) how.prepare(this.g) }
+  constructor(private gl: THREE.WebGLRenderer, private step: Pace, private quiet: () => boolean, private how = { pack, prepare, proves, strip, stripped }, private on = PACKING, private inStrips = STRIPS) { if (on) how.prepare(this.g) }
   private get g() { return this.gl.getContext() as WebGL2RenderingContext }
   /** Tries it out, while the museum is still closed. */
-  async ready() { const speed = this.on ? await this.how.proves(this.g).catch(() => 0) : 0; this.strips = await this.how.stripped(this.g).catch(() => false); this.gl.resetState(); this.blocks = this.top = speed > 0 ? Math.min(MANY, Math.max(FEW, speed * EACH)) : 0 }
+  async ready() { const speed = this.on ? await this.how.proves(this.g).catch(() => 0) : 0; this.strips = this.inStrips && (await this.how.stripped(this.g).catch(() => false)); this.gl.resetState(); this.blocks = this.top = speed > 0 ? Math.min(MANY, Math.max(FEW, speed * EACH)) : 0 }
   /** Milliseconds of the last frames in which something was packed, and of those in which nothing was. */
   private with: number[] = []
   private without: number[] = []
