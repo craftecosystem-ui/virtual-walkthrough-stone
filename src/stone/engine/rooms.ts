@@ -15,6 +15,8 @@ export const NEVER = 1e9
 export const FEW = 80e6
 /** Milliseconds: a file that comes back sooner was in the store, or on a line so quick that it makes no difference; one that takes longer than the second shows that the store is not to be trusted. */
 const QUICK = 250, SLOW = 1000, TRIES = 3
+/** Milliseconds a file is really waited for: counted in steps that only pass while the page itself goes on. A page held up for a second by its own work has not waited for the store. */
+function waiting(step = 100) { let n = 0; const bell = setInterval(() => { n += step }, step); return { get ms() { return n }, over() { clearInterval(bell) } } }
 /** The light copy of a work, by which a room is furnished at once, also without a connection: all of them together are 33 MB. */
 const light = (u: string) => u.endsWith('.far.glb')
 
@@ -92,7 +94,7 @@ export class Rooms {
     })
   }
   private begin(u: string): Coming {
-    const stop = new AbortController(), back = this.had.has(u), t = performance.now(), c: Coming = { stop, wanted: 0, file: this.get(u, stop.signal).then((b) => { if (back && performance.now() - t > SLOW) this.doubt(); this.had.add(u); this.failed.delete(u); this.news++; if (!this.over && !this.kept.has(u)) { this.kept.set(u, b); this.held += b.byteLength; this.trim(u) } return b }, (e: { passing?: boolean }) => { if (!stop.signal.aborted) { if (back) this.doubt(); this.failed.set(u, e?.passing !== false); this.news++; this.mend() } return null }).finally(() => { if (this.going.get(u) === c) this.going.delete(u) }) }
+    const stop = new AbortController(), back = this.had.has(u), wait = back ? waiting() : null, c: Coming = { stop, wanted: 0, file: this.get(u, stop.signal).then((b) => { if (wait && wait.ms >= SLOW) this.doubt(); this.had.add(u); this.failed.delete(u); this.news++; if (!this.over && !this.kept.has(u)) { this.kept.set(u, b); this.held += b.byteLength; this.trim(u) } return b }, (e: { passing?: boolean }) => { if (!stop.signal.aborted) { if (back) this.doubt(); this.failed.set(u, e?.passing !== false); this.news++; this.mend() } return null }).finally(() => { wait?.over(); if (this.going.get(u) === c) this.going.delete(u) }) }
     this.going.set(u, c); return c
   }
   private bell: ReturnType<typeof setTimeout> | undefined
