@@ -7,9 +7,11 @@
 import * as THREE from 'three'
 import { overcast } from '../sutradhar/light'
 import { SKY_OVER } from './clouds'
+import { GLINT_GLSL, GLINTS, glints } from './glints'
 import { HEAD, IN_NAVE, LIGHT } from './shaders'
 import { BVHShaderGLSL } from 'three-mesh-bvh'
 import { SHEETS, type Grown, type Sheet, type Way } from './tree'
+import type { ZoneId } from '../world/plan'
 
 const RT_GLSL = /* glsl */ `
 precision highp isampler2D;precision highp usampler2D;
@@ -25,21 +27,23 @@ float dusk(vec3 p,vec3 gN,vec3 V,float turn){ivec2 c=ivec2(gl_FragCoord.xy),hi=t
 vec3 l=-stand(c-ivec2(1,0),hi,p),r=stand(c+ivec2(1,0),hi,p),b=-stand(c-ivec2(0,1),hi,p),t=stand(c+ivec2(0,1),hi,p),n=cross(dot(l,l)<dot(r,r)?l:r,dot(b,b)<dot(t,t)?b:t);n=dot(n,n)>1e-14?normalize(n):gN;if(dot(n,V)<0.)n=-n;
 float s=0.,px=min(.55*uTall/far,.18)*float(hi.y+1);for(int i=0;i<12;i++){float f=(float(i)+.5+.9*(fract(turn*7.)-.5))/12.,g=turn*6.2831853+float(i)*2.39996;vec3 d=stand(c+ivec2(round(vec2(cos(g),sin(g))*f*px)),hi,p);float d2=dot(d,d);s+=max(0.,dot(d,n)-.012-far*.0012)/(d2+.02)*(1.-smoothstep(0.,.484,d2));}
 return pow(clamp(1.-s*.115,0.,1.),1.35);}
+${GLINT_GLSL}
 /** uKind 0: light arriving; 1: light mirrored; 2: how much of the sun is seen. One tree walk in the whole program. */
 void main(){vec4 G=texelFetch(uPos,ivec2(gl_FragCoord.xy),0);o=vec4(0.);if(G.w<.5)return;
 vec3 gN=normalize(texelFetch(uNor,ivec2(gl_FragCoord.xy),0).xyz),V=normalize(uEye-G.xyz);float rough=texelFetch(uNor,ivec2(gl_FragCoord.xy),0).w;
-bool ev=uW.y>.5;vec3 S=ev?SUN_G:SUN_D,d;float lod=3.;vec4 u=rnd4(float(uKind)+1.);
+bool ev=uW.y>.5;vec3 S=ev?SUN_G:SUN_D,d,O=G.xyz+gN*(.012+.0004*length(uEye-G.xyz));float lod=3.,counts=1.;vec4 u=rnd4(float(uKind)+1.);
 if(uKind==0)d=around(gN,u.xy);
-else if(uKind==1){if(rough>.75)return;vec3 Q=reflect(-V,gN);d=normalize(Q+around(vec3(0.),u.xy)*rough*rough*sqrt(u.z)*.9);if(dot(d,gN)<.01)d=reflect(d,gN);lod=1.;}
+else if(uKind==1){if(rough>.75)return;vec3 Q=reflect(-V,gN);d=normalize(Q+around(vec3(0.),u.xy)*rough*rough*sqrt(u.z)*.9);if(dot(d,gN)<.01)d=reflect(d,gN);lod=1.;
+float R=rough*rough*.9;if(dot(Q,gN)>R+.02){counts=glint(O,Q,R,u,(int(uFrame)+int(gl_FragCoord.x)+int(gl_FragCoord.y))%2==0,d);if(counts<=0.){o=vec4(0.,0.,0.,1.);return;}}}
 else{if(dot(gN,S)<=0.)return;d=normalize(S+(u.xyz-.5)*.0105);}
-uvec4 i=uvec4(0u);vec3 n=vec3(0.),b=vec3(0.);float s=1.,t=0.;bool hit=bvhIntersectFirstHit(bvh,G.xyz+gN*(.012+.0004*length(uEye-G.xyz)),d,i,n,b,s,t);
+uvec4 i=uvec4(0u);vec3 n=vec3(0.),b=vec3(0.);float s=1.,t=0.;bool hit=bvhIntersectFirstHit(bvh,O,d,i,n,b,s,t);
 if(uKind==2){o=vec4(hit?0.:1.);return;}
 vec3 c;if(!hit)c=skyAt(vec3(d.x,abs(d.y),d.z),lod)*(d.y<0.?.45:1.);
 else{vec4 r=textureSampleBarycoord(uRad,b,i.xyz);vec3 A=uAlb[int(texelFetch1D(uRad,i.x).a+.25)],q=G.xyz+d*t;n=dot(n,d)>0.?-n:n;c=mix(vec3(dot(r.rgb,LUMA)),r.rgb,.62);A=mix(vec3(dot(A,LUMA)),A,.62); // as in the walking view: worn stone is paler than its texture's average
 if(ev){if(q.x<35.5)c+=A*uGoldCol*shadowOf(uMapG,uShG,q,n,SUN_G)*max(dot(n,SUN_G),0.);}else c+=A*uSunCol*shadowOf(uMapD,uShD,q,n,SUN_D)*max(dot(n,SUN_D),0.);
 // what is mirrored is seen with the light its lamps give it, as in the walking view's mirror; of the light that arrives the lamps' part comes from the light map, and would count twice here
 if(uKind==1){float w=2.*dot(b,fract(vec3(texelFetch1D(uRad,i.x).a,texelFetch1D(uRad,i.y).a,texelFetch1D(uRad,i.z).a)));c+=A*w*w*1.6*mix(vec3(dot(uLampCol,vec3(.3,.55,.15))),uLampCol,.46)*.96;}}
-o=vec4(min(c,vec3(24.)),uKind==0?dusk(G.xyz,gN,V,u.z):1.);} // the fourth, for arriving light: what the hollows leave of the lamps' light
+o=vec4(min(c*counts,vec3(24.)),uKind==0?dusk(G.xyz,gN,V,u.z):1.);} // the fourth, for arriving light: what the hollows leave of the lamps' light
 
 `
 
@@ -184,10 +188,15 @@ export class Rays {
     const o = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const
     this.facts = new THREE.WebGLRenderTarget(w, h, { ...o, type: THREE.FloatType, count: 2 })
     for (let i = 0; i < 3; i++) this.out.push(new THREE.WebGLRenderTarget(w, h, { ...o, type: THREE.HalfFloatType, depthBuffer: false }))
-    this.material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: raysWith('uClouds' in uniforms), depthTest: false, depthWrite: false, uniforms: { ...uniforms, uPos: { value: this.facts.textures[0] }, uNor: { value: this.facts.textures[1] }, uEye: { value: new THREE.Vector3() }, /** half the picture's height for one metre a metre away */ uTall: { value: 1 }, uKind: { value: 0 } } })
+    this.material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: raysWith('uClouds' in uniforms), depthTest: false, depthWrite: false, uniforms: { ...uniforms, uPos: { value: this.facts.textures[0] }, uNor: { value: this.facts.textures[1] }, uEye: { value: new THREE.Vector3() }, /** half the picture's height for one metre a metre away */ uTall: { value: 1 }, uGlints: { value: Array.from({ length: GLINTS }, () => new THREE.Vector4()) }, uGlintN: { value: 0 }, uKind: { value: 0 } } })
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const q = this.quad = new THREE.Mesh(g, this.material); q.frustumCulled = false; this.scene.add(q)
     this.spare = new THREE.WebGLRenderTarget(w, h, { ...o, type: THREE.HalfFloatType, depthBuffer: false })
     this.soft = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: SMOOTH, depthTest: false, depthWrite: false, uniforms: { uT: { value: null }, uPos: { value: this.facts.textures[0] }, uNor: { value: this.facts.textures[1] }, uEye: this.material.uniforms.uEye, uStep: { value: 1 }, uRough: { value: 0 } } })
+  }
+  /** Where the photograph is taken from, and the rooms that are in the tree. */
+  from(eye: THREE.Vector3, tall: number, rooms: Iterable<ZoneId>) {
+    const u = this.material.uniforms, l = glints(rooms, [eye.x, eye.y, eye.z]); (u.uEye.value as THREE.Vector3).copy(eye); u.uTall.value = tall
+    l.forEach((g, i) => (u.uGlints.value as THREE.Vector4[])[i]!.set(...g)); u.uGlintN.value = l.length
   }
   /** Two passes, there and back. Arriving light is smoothed everywhere, mirrored light only on rougher stone. `pieces` draws into a target a strip at a time. */
   async smooth(gl: THREE.WebGLRenderer, kind: 0 | 1, pieces: (to: THREE.WebGLRenderTarget, draw: () => void) => Promise<void>) {
