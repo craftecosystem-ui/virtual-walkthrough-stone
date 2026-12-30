@@ -415,11 +415,14 @@ float rimK=IS(10)?smoothstep(112.,148.,max(abs(vW.x),max(vW.z-10.,-vW.z-75.))):0
 if(back)E*=.65; // it looks into a cleft of the rock, not at the whole sky its front has; and no sun falls on it (below): beside a joint the sun's map leaks, and the joint would be a bright line
 
 #if PHOTO
-ivec2 rtP=ivec2(gl_FragCoord.xy);vec3 rtR=texelFetch(uRtR,rtP,0).rgb;float rtS=texelFetch(uRtS,rtP,0).r;if(M!=11)E=texelFetch(uRtE,rtP,0).rgb;
+ivec2 rtP=ivec2(gl_FragCoord.xy);vec3 rtR=texelFetch(uRtR,rtP,0).rgb;float rtS=texelFetch(uRtS,rtP,0).r;vec4 rtE=texelFetch(uRtE,rtP,0);if(M!=11)E=rtE.rgb;
+#define HOLLOW *mix(A,vec3(1.),mapped?rtE.a:1.) // the lamps' light comes from the map, which knows nothing of carving finer than its points: where stone stands close by, only what that stone hands on arrives
+#else
+#define HOLLOW
 #endif
 E*=leanA;vec4 L2=L;float lamp=IS(11)?0.:pL.w*pL.w*1.6;
 // white walls hand the light on until every corner has the same: by night, when nothing but the lamps is left, the eye sees them warm near the flames and dusk between
-float late=uW.z+.5*uW.y;if(late>.01){float inG=late*gallery(vW);if(inG>0.){lampF=mix(lampF,uLampCol,.75*inG);lamp*=mix(1.,clamp(pow(lamp/.2,1.1),.2,1.3),inG);}}E+=lamp*leanL*lampF*mix(vec3(1.),T,.25);
+float late=uW.z+.5*uW.y;if(late>.01){float inG=late*gallery(vW);if(inG>0.){lampF=mix(lampF,uLampCol,.75*inG);lamp*=mix(1.,clamp(pow(lamp/.2,1.1),.2,1.3),inG);}}E+=lamp*leanL*lampF*mix(vec3(1.),T,.25) HOLLOW;
 vec3 col=A*E*mao*(IS(11)?1.:mix(mapped?1.:mix(.82,1.,pAO),1.,rimK));vec3 sp=vec3(0.);
 #ifdef RAIN
 #define DULL *dull

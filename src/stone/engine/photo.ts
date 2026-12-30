@@ -11,6 +11,11 @@ import { HEAD, IN_NAVE, LIGHT } from './shaders'
 import { BVHShaderGLSL } from 'three-mesh-bvh'
 import { SHEETS, type Grown, type Sheet, type Way } from './tree'
 
+/**
+ * How near stone stands that the light map cannot know of, metres: its points lie seven centimetres apart and are smoothed over some of their neighbours, and pillars were lit without their carving. Within the first
+ * all of it counts as shade on the lamps' light, beyond the second none: that shade is in the map already.
+ */
+export const NEAR = [0.07, 0.28] as const
 const RT_GLSL = /* glsl */ `
 precision highp isampler2D;precision highp usampler2D;
 ${BVHShaderGLSL.common_functions}
@@ -29,12 +34,15 @@ else{if(dot(gN,S)<=0.)return;d=normalize(S+(u.xyz-.5)*.0105);}
 uvec4 i=uvec4(0u);vec3 n=vec3(0.),b=vec3(0.);float s=1.,t=0.;bool hit=bvhIntersectFirstHit(bvh,G.xyz+gN*(.012+.0004*length(uEye-G.xyz)),d,i,n,b,s,t);
 if(uKind==2){o=vec4(hit?0.:1.);return;}
 vec3 c;if(!hit)c=skyAt(vec3(d.x,abs(d.y),d.z),lod)*(d.y<0.?.45:1.);
-else{vec4 r=textureSampleBarycoord(uRad,b,i.xyz);vec3 A=uAlb[int(texelFetch1D(uRad,i.x).a+.5)],q=G.xyz+d*t;n=dot(n,d)>0.?-n:n;c=mix(vec3(dot(r.rgb,LUMA)),r.rgb,.62);A=mix(vec3(dot(A,LUMA)),A,.62); // as in the walking view: worn stone is paler than its texture's average
-if(ev){if(q.x<35.5)c+=A*uGoldCol*shadowOf(uMapG,uShG,q,n,SUN_G)*max(dot(n,SUN_G),0.);}else c+=A*uSunCol*shadowOf(uMapD,uShD,q,n,SUN_D)*max(dot(n,SUN_D),0.);}
-o=vec4(min(c,vec3(24.)),1.);}
+else{vec4 r=textureSampleBarycoord(uRad,b,i.xyz);vec3 A=uAlb[int(texelFetch1D(uRad,i.x).a+.25)],q=G.xyz+d*t;n=dot(n,d)>0.?-n:n;c=mix(vec3(dot(r.rgb,LUMA)),r.rgb,.62);A=mix(vec3(dot(A,LUMA)),A,.62); // as in the walking view: worn stone is paler than its texture's average
+if(ev){if(q.x<35.5)c+=A*uGoldCol*shadowOf(uMapG,uShG,q,n,SUN_G)*max(dot(n,SUN_G),0.);}else c+=A*uSunCol*shadowOf(uMapD,uShD,q,n,SUN_D)*max(dot(n,SUN_D),0.);
+// what is mirrored is seen with the light its lamps give it, as in the walking view's mirror; of the light that arrives the lamps' part comes from the light map, and would count twice here
+if(uKind==1){float w=2.*dot(b,fract(vec3(texelFetch1D(uRad,i.x).a,texelFetch1D(uRad,i.y).a,texelFetch1D(uRad,i.z).a)));c+=A*w*w*1.6*mix(vec3(dot(uLampCol,vec3(.3,.55,.15))),uLampCol,.46)*.96;}}
+o=vec4(min(c,vec3(24.)),uKind==0&&hit?smoothstep(${NEAR.map((x) => x.toFixed(2)).join(',')},t):1.);} // the fourth, for arriving light: whether this look got clear of the stone close by
+
 `
 
-export interface Traceable { geometry: THREE.BufferGeometry; /** only these faces of it, in stretches of its corners' numbers; without: all */ faces?: ArrayLike<number>[]; matrix: THREE.Matrix4; /** light leaving each vertex, and its stone */ radiance: (i: number, out: number[]) => void }
+export interface Traceable { geometry: THREE.BufferGeometry; /** only these faces of it, in stretches of its corners' numbers; without: all */ faces?: ArrayLike<number>[]; matrix: THREE.Matrix4; /** light leaving each vertex; the fourth: its stone, and half the root of its lamplight behind the point (`told`) */ radiance: (i: number, out: number[]) => void }
 
 /** One number of every corner, read straight from the list it lies in, as getX and its like give it: the walls have millions. */
 export function numbers(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, k: number): (i: number) => number {
@@ -43,6 +51,24 @@ export function numbers(a: THREE.BufferAttribute | THREE.InterleavedBufferAttrib
   const most = l instanceof Int8Array ? 127 : l instanceof Uint8Array || l instanceof Uint8ClampedArray ? 255 : l instanceof Int16Array ? 32767 : l instanceof Uint16Array ? 65535 : 0
   if (!most) { const get = [a.getX, a.getY, a.getZ, a.getW][k]!; return (n) => get.call(a, n) }
   return most === 127 || most === 32767 ? (n) => Math.max(l[n * step + at]! / most, -1) : (n) => l[n * step + at]! / most
+}
+/** The fourth number of a corner: which stone it is, and what the lamps give it as the stone keeps it, from nought to one. */
+export const told = (stone: number, lamp: number) => stone + 0.5 * Math.min(1, Math.max(0, lamp))
+/**
+ * Pillars are drawn carved, but only the plain ones that stand in for them know their light. Gives every corner of a carved pillar the light of the plain corners on the same side of the same pillar, between the next below and the next above.
+ * `n` plain corners, `at` where each stands, `light` theirs, `feet` the middle of every pillar. Asked for with the pillar's number and a place.
+ */
+export function lent(n: number, at: (i: number) => readonly [number, number, number], light: (i: number, out: number[]) => void, feet: readonly (readonly [number, number])[], SIDES = 16) {
+  const side = (x: number, z: number) => Math.min(SIDES - 1, Math.floor((Math.atan2(z, x) / (2 * Math.PI) + 0.5) * SIDES)), of = feet.map(() => Array.from({ length: SIDES + 1 }, () => [] as [number, number][]))
+  for (let i = 0; i < n; i++) { const [x, y, z] = at(i); let k = 0, most = Infinity; for (let f = 0; f < feet.length; f++) { const d = (x - feet[f]![0]) ** 2 + (z - feet[f]![1]) ** 2; if (d < most) { most = d; k = f } } const l = of[k]!; l[side(x - feet[k]![0], z - feet[k]![1])]!.push([y, i]); l[SIDES]!.push([y, i]) }
+  for (const l of of) for (const s of l) s.sort((p, q) => p[0] - q[0])
+  const p = [0, 0, 0, 0], q = [0, 0, 0, 0]
+  return (k: number, x: number, y: number, z: number, out: number[]) => {
+    const l = of[k]!, own = l[side(x - feet[k]![0], z - feet[k]![1])]!, s = own.length ? own : l[SIDES]!; if (!s.length) return void out.fill(0)
+    let a = 0, b = s.length; while (a < b) { const m = (a + b) >> 1; if (s[m]![0] < y) a = m + 1; else b = m }
+    const lo = s[Math.max(0, a - 1)]!, hi = s[Math.min(s.length - 1, a)]!, u = hi[0] > lo[0] ? Math.min(1, Math.max(0, (y - lo[0]) / (hi[0] - lo[0]))) : 0; light(lo[1], p); light(hi[1], q)
+    for (let c = 0; c < 3; c++) out[c] = p[c]! + (q[c]! - p[c]!) * u; const f = p[3]! % 1; out[3] = Math.floor(p[3]!) + f + ((q[3]! % 1) - f) * u
+  }
 }
 type Walls = { pos: Float32Array; idx: Uint32Array; rad: Float32Array }
 /** Done by a helper, so that the page stays alive. The walls are handed over, not copied: they are hundreds of megabytes. Null if there is no helper; then the page has to gather them again. */
@@ -134,10 +160,10 @@ export const PIECE_FACTS = `${DROP}in vec3 vW;in vec3 vN;uniform vec3 cameraPosi
  */
 const SMOOTH = `precision highp float;precision highp int;out vec4 o;uniform sampler2D uT;uniform sampler2D uPos;uniform sampler2D uNor;uniform vec3 uEye;uniform int uStep;uniform float uRough;
 void main(){ivec2 p=ivec2(gl_FragCoord.xy),hi=textureSize(uT,0)-1;vec4 c=texelFetch(uT,p,0),G=texelFetch(uPos,p,0),N=texelFetch(uNor,p,0);o=c;if(G.w<.5||N.w<uRough)return;
-float far=length(uEye-G.xyz),k=1./(.004+.0025*far);vec3 s=vec3(0.);float sw=0.;
+float far=length(uEye-G.xyz),k=1./(.004+.0025*far);vec4 s=vec4(0.);float sw=0.;
 for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){ivec2 q=clamp(p+ivec2(x,y)*uStep,ivec2(0),hi);vec4 g=texelFetch(uPos,q,0);if(g.w<.5)continue;vec3 n=texelFetch(uNor,q,0).xyz,d=g.xyz-G.xyz;
-float w=exp(-float(x*x+y*y)*.28-abs(dot(d,N.xyz))*k)*pow(max(dot(n,N.xyz),0.),48.);s+=texelFetch(uT,q,0).rgb*w;sw+=w;}
-o=vec4(s/max(sw,1e-4),1.);}`
+float w=exp(-float(x*x+y*y)*.28-abs(dot(d,N.xyz))*k)*pow(max(dot(n,N.xyz),0.),48.);s+=texelFetch(uT,q,0)*w;sw+=w;}
+o=s/max(sw,1e-4);}`
 
 /** Three small targets the stone looks its light up in, filled in strips so the graphics driver is never kept waiting. */
 /** The rays' program. With the clouds over the Rim what stone mirrors shows them too; the light that arrives stays that of the sky without them, as in the walking view. */

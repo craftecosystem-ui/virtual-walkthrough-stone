@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
-import { buildTree, gather, numbers, raysWith } from '../../src/stone/engine/photo'
+import { buildTree, gather, lent, NEAR, numbers, rayWords, raysWith, told } from '../../src/stone/engine/photo'
 import { Pieces } from '../../src/stone/engine/pieces'
+import { STONE_FS } from '../../src/stone/engine/shaders'
 import { grow } from '../../src/stone/engine/tree'
 
 test('corners read straight from their lists are what three.js reads', () => {
@@ -57,4 +58,22 @@ test('a helper whose part never comes up is not waited for: the page grows the t
     const t = await buildTree([{ geometry: new THREE.BoxGeometry(2, 2, 2), matrix: new THREE.Matrix4(), radiance: (_i: number, out: number[]) => out.fill(0.5) }] as Parameters<typeof buildTree>[0], [], undefined, (what) => laps.push(what), 'middle', (k) => said.push(k))
     assert.equal(t.triangles, 12); assert.ok(laps.includes('tree, here')); assert.ok(said.every(Number.isFinite)); t.dispose()
   } finally { globalThis.Worker = before }
+})
+
+test('a corner keeps which stone it is beside its lamplight', () => {
+  for (let stone = 0; stone < 14; stone++) for (const lamp of [0, 0.2, 0.7, 1, 3]) { const [a] = new Float32Array([told(stone, lamp)]); assert.equal(Math.floor(a! + 0.25), stone); assert.ok(Math.abs(2 * (a! % 1) - Math.min(1, lamp)) < 1e-5) }
+})
+
+test('a carved pillar takes the light of the plain one in its place: of its own side, between the corners below and above', () => {
+  const feet = [[0, 0], [10, 0]] as const, at: [number, number, number][] = [], lit: number[][] = []
+  for (const [k, [x, z]] of feet.entries()) for (const [s, [dx, dz]] of ([[1, 0.2], [-1, 0.2]] as const).entries()) for (const y of [0, 4]) { at.push([x + dx, y, z + dz]); lit.push([k + 1, s, y, told(1, y / 4)]) }
+  const light = lent(at.length, (i) => at[i]!, (i, out) => lit[i]!.forEach((v, c) => { out[c] = v }), feet), out = [0, 0, 0, 0]
+  light(1, 10.8, 1, 0.16, out); assert.deepEqual(out, [2, 0, 1, told(1, 0.25)]); light(0, -0.8, 9, 0.16, out); assert.deepEqual(out, [1, 1, 4, told(1, 1)]); light(0, -0.8, -3, 0.16, out); assert.equal(out[2], 0)
+  light(0, 0, 2, -1, out); assert.deepEqual([out[0], out[2]], [1, 2], 'a side without corners of its own takes the whole pillar')
+})
+
+test('the lamps light what a photograph mirrors, not what arrives; near stone shades their light in a photograph alone', () => {
+  const rays = raysWith(false), [, smooth] = rayWords(false); assert.equal(rays.split('uLampCol,.46').length, 2); assert.ok(/if\(uKind==1\)\{float w=/.test(rays)); assert.ok(rays.includes(`smoothstep(${NEAR[0].toFixed(2)},${NEAR[1].toFixed(2)},t)`)); assert.ok(smooth!.fragmentShader.includes('s+=texelFetch(uT,q,0)*w'))
+  const seen = (photo: boolean) => { const on = [true]; return STONE_FS.split('\n').filter((l) => { if (/^#if/.test(l)) on.push(on.at(-1)! && (l === '#if PHOTO' ? photo : true)); else if (/^#else/.test(l)) { on.pop(); on.push(on.at(-1)!) } else if (/^#endif/.test(l)) on.pop(); else return on.at(-1); return false }).join('\n') }
+  assert.ok(!seen(false).includes('rtE') && !seen(false).includes('mix(A,vec3(1.),mapped?')); assert.equal(STONE_FS.split(' HOLLOW;').length, 2)
 })

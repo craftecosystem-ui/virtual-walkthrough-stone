@@ -152,6 +152,17 @@ export class Carved {
   /** All of it now: somebody looks into this room already. */
   wake(gl: THREE.WebGLRenderer) { if (!this.asleep) return; const it = (this.back ??= strips(gl, this.base!)); while (!it.next().done); this.up() }
 
+  /** Every pillar for a photograph's rays: in the picture the very copy that `show` draws there, outside it the coarsest. */
+  bodies(cam: THREE.Camera): { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; foot: [number, number] }[] {
+    if (!this.ready) return []
+    this.f.setFromProjectionMatrix(this.m.copy(cam.matrixWorld).invert().premultiply(cam.projectionMatrix)); const e = cam.matrixWorld.elements, [a, b] = this.step
+    return this.kinds.flatMap(({ kind, copies }) => kind.standing.map((s) => {
+      const w = kind.wide, d = Math.hypot(s[0] - e[12], s[1] - e[14]); this.box.min.set(s[0] - w, kind.tall[0], s[1] - w); this.box.max.set(s[0] + w, kind.tall[1], s[1] + w)
+      const k = !this.f.intersectsBox(this.box) ? copies.length - 1 : d < a ? 0 : d < b ? 1 : 2, { lo, ext } = kind.copies[k]
+      return { geometry: copies[k].of[0].g, matrix: new THREE.Matrix4().makeRotationY(Math.atan2(s[2], s[3])).setPosition(s[0], 0, s[1]).multiply(new THREE.Matrix4().makeTranslation(lo[0], lo[1], lo[2])).scale(new THREE.Vector3(ext, ext, ext)), foot: [s[0], s[1]] as [number, number] }
+    }))
+  }
+
   /** Chooses for this eye which pillars are drawn and how fine, nearest first. A mirror gives the lens it had before the water cut it. `may`: whether a pillar can be seen from here at all, in the order of the list. `picture`: the visitor's own or the water's, which have a list each (standing.ts). */
   show(on: boolean, cam: THREE.Camera, lens = cam.projectionMatrix, may?: (pillar: number) => boolean, picture: Picture = 0) {
     this.group.visible = this.first.visible = on && this.ready; if (!this.group.visible) return
