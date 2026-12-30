@@ -8,7 +8,9 @@ import type { Engine } from '../engine/engine'
 import { KEYS } from '../engine/film'
 import { get, set, setWeather, subscribe, weatherOf, type Hour, type Weather } from '../engine/state'
 import type { Piece } from '../world/collection'
-import { groundY, MUSEUM, parted, RIM, SLOT_BY_ID, STATION_BY_ID, walkable, ZONES, zoneAt, type Station, type ZoneId } from '../world/plan'
+import { lookFrom, spotOn } from './mapSpot'
+import { sheetAt, sheetOf } from './plan2d'
+import { groundY, MUSEUM, parted, poolAt, RIM, SLOT_BY_ID, STATION_BY_ID, walkable, ZONES, zoneAt, type Station, type ZoneId } from '../world/plan'
 import { alongside, beside } from '../world/along'
 import { beforeStation, beforeWork, readPose, written, type Pose } from '../world/before'
 import { SITE } from '../../site'
@@ -217,6 +219,14 @@ function goRoom(z: ZoneId) { engine!.visitor.goTo(z) }
 /** "The Descent: closed at the moment". True when it is. */
 export function shut(z: ZoneId): boolean { if (!closed(z)) return false; toast(tr().t('room.closed', { room: tr().room(z).name })); return true }
 export function visitRoom(z: ZoneId) { if (shut(z)) return; travel(goalOf({ zone: z }), () => goRoom(z)); setPage({ sheet: null }) }
+/** A click on the map: to the very spot that was clicked, or as near to it as one can stand. Without a spot, to where one arrives in that room. */
+export function visitOnMap(z: ZoneId, spot?: { x: number; y: number } | null, sheet: string = sheetOf(z)) {
+  const e = engine; if (!e || !spot) return visitRoom(z); if (shut(z)) return
+  const at = spotOn(MUSEUM, z, spot.x, spot.y, (x, w, f) => { const pool = poolAt(x, w, f); return sheetAt(x, w, f) === sheet && !closed(zoneAt(x, w, f)) && !(pool && pool.y - f > WADE) }, e.obstacles())
+  if (at) visitSpot(at.x, at.z, lookFrom(MUSEUM, at, (e.visitor.yaw * 180) / Math.PI), 0, at.y); else visitRoom(z)
+}
+/** So deep, in metres, a map sets one down in water; who wants to swim walks in. */
+const WADE = 0.6
 /** A place with no room or work of its own. */
 export function visitSpot(...at: Pose) { travel(goalAt(at), () => engine?.teleport(...at)); setPage({ sheet: null }) }
 

@@ -3,6 +3,7 @@
  * a photograph of the screen is enough. In use the museum never asks its programs for their log, because that makes the page wait, so a program the chip refused would otherwise go unseen.
  */
 import type * as THREE from 'three'
+import { Carved } from '../engine/carved'
 import { get } from '../engine/state'
 
 interface Told { gl: THREE.WebGLRenderer; scene: THREE.Scene; post?: { found: number[]; unshaded: boolean } }
@@ -12,6 +13,7 @@ export function told({ gl, scene, post }: Told): string[] {
   const refused = new Set<string>(); let programs = 0
   for (const p of gl.info.programs ?? []) { programs++; const at = (p as unknown as { program: WebGLProgram }).program; if (at && !c.getProgramParameter(at, c.LINK_STATUS)) refused.add((c.getProgramInfoLog(at) ?? 'no word').slice(0, 300)) }
   out.push(`programs ${programs}, refused ${refused.size}`, ...refused)
+  out.push(`packed pictures: ${['WEBGL_compressed_texture_astc', 'EXT_texture_compression_bptc', 'WEBGL_compressed_texture_etc'].filter((k) => c.getExtension(k)).map((k) => k.split('_').pop()).join(', ') || 'none'}; finer light ${Carved.refused.length ? 'refused: ' + Carved.refused.join(', ') : s.tier === 'low' ? 'not at this level' : 'taken'}`)
   if (post) out.push(`shade in hollows: ${post.unshaded ? 'left out' : s.tier === 'low' ? 'not at this level' : 'drawn'}, deep at ${post.found.map((v) => Math.round(v * 100) + ' %').join(', ') || 'not looked yet'}`)
   scene.traverse((o) => { if (o.name !== 'pillars') return; const m = o as THREE.Mesh, g = m.geometry as THREE.InstancedBufferGeometry; let up = true; for (let q: THREE.Object3D | null = m; q; q = q.parent) up &&= q.visible; out.push(`pillars: ${g.instanceCount} of ${Math.round((g.index?.count ?? 0) / 3)} faces, ${up ? 'drawn' : 'not drawn'}`) })
   return out

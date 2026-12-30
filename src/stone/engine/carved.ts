@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Tier } from './state'
+import { agrees } from './agrees'
 import type { Charted, Stone } from './charted'
 import { layered, share, strips, type Pace } from './pace'
 import { stand, standing, type Picture, type Standing } from './standing'
@@ -54,7 +55,9 @@ export class Carved {
   /** What the room needs to stand complete. */
   get files() { const r = this.room; return [r.lightSmall, ...(r.relief ? [r.reliefSmall!] : []), ...r.repeats.flatMap((k) => k.copies.map((c) => c.file))].map((f) => '/world/' + f) }
   /** The finest points of its light and carving, which only show from near by: they follow, and a small machine does without. */
-  get fine() { const r = this.room; return this.small ? [] : [r.light, ...(r.relief ? [r.relief] : [])].map((f) => '/world/' + f) }
+  get fine() { const r = this.room; return this.small || Carved.refused.length ? [] : [r.light, ...(r.relief ? [r.relief] : [])].map((f) => '/world/' + f) }
+  /** What this chip did not show as it is (agrees.ts): from then on every room keeps its coarser light, which is good. */
+  static readonly refused: string[] = []
   /** All of it is here and may be shown. */
   ready = false
   /** Where rain comes to its stone, on the chart of its light. */
@@ -110,7 +113,12 @@ export class Carved {
         for (const [f, k] of this.fine.map((f, i) => [f, i ? 'uCut' : 'uLit'] as const)) {
           const at = this.own[k] as THREE.IUniform<THREE.CompressedArrayTexture>; if (at.value.userData.fine) continue
           const top = await unpack(ktx, take, f), was = at.value; if (was.userData.fine) { top.dispose(); continue }
-          top.mipmaps = [...top.mipmaps!, ...was.mipmaps!] as typeof top.mipmaps; top.userData.fine = true; this.dress(top, k === 'uCut'); await layered(gl, top, step); if (at.value !== was) { top.dispose(); continue } /* another room that shares it was quicker */ least(gl, top, 1); this.rising.push([top, 0]); at.value = top; was.dispose(); top.mipmaps![0] = { ...top.mipmaps![0], data: null as never } // the chip has them; give the memory back
+          top.mipmaps = [...top.mipmaps!, ...was.mipmaps!] as typeof top.mipmaps; top.userData.fine = true; this.dress(top, k === 'uCut'); await layered(gl, top, step); if (at.value !== was) { top.dispose(); continue } /* another room that shares it was quicker */
+          // as it will be read in the end, and as it is read while it comes up
+          let good = await agrees(gl, top, was); if (good) { least(gl, top, 1); good = await agrees(gl, top, was) } if (good) { least(gl, top, -1000); good = await agrees(gl, top, was) }
+          if (!good) { Carved.refused.push(f); console.warn(`[stone] this chip does not show ${f} as it is: the rooms keep their coarser light`); top.dispose(); break }
+          if (at.value !== was) { top.dispose(); continue }
+          least(gl, top, 1); this.rising.push([top, 0]); at.value = top; was.dispose(); top.mipmaps![0] = { ...top.mipmaps![0], data: null as never } // the chip has them; give the memory back
         }
         this.refined = true
       } finally { ktx.dispose() }

@@ -17,8 +17,9 @@ import { outline } from '../world/outline'
 import { FLOORS, GROUND, fewNamesOn, namesOn, ROOMS, roomsOver, sheetAt, sheetOf, TERRACES, VIEW } from './plan2d'
 import { LEAD, northOf } from './planNames'
 import { house } from '../i18n/more/house'
+import { pointOn } from './mapSpot'
 import { planShown, setPrefs, usePrefs } from './prefs'
-import { current, setPage, visitPiece, visitRoom, visitStation, wishRoom } from './session'
+import { current, setPage, visitOnMap, visitPiece, visitRoom, visitStation, wishRoom } from './session'
 import { useStamps } from './Todo'
 
 type Kind = 'whole' | 'round' | 'full'
@@ -42,7 +43,7 @@ function useOthers(): Other[] {
   return on ? list : NOBODY
 }
 
-function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot?: (z: ZoneId | null) => void; go: (z: ZoneId) => void }) {
+function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot?: (z: ZoneId | null) => void; go: (z: ZoneId, spot?: { x: number; y: number } | null, sheet?: string) => void }) {
   const zone = useStone((s) => s.zone), pieces = useStone((s) => s.pieces), done = useStamps(), w = useT(), { t, room, station, work } = w, others = useOthers(), north = northOf(w.part(house)('wall.north')), SPAN = span(), size = lettersOf(kind)
   // the map follows the visitor from floor to floor; another floor can be looked at, until one walks to a new floor oneself. A room pointed at in the list shows its own
   const [here, setHere] = useState(() => { const p = current()?.visitor.pos; return p ? sheetAt(p.x, p.z, p.y) : GROUND }), [other, setOther] = useState<{ from: string; to: string } | null>(null)
@@ -54,7 +55,7 @@ function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot
       raf = requestAnimationFrame(tick); const v = current()?.visitor; if (!v || !me.current || (v.pos.x === x && v.pos.y === y && v.pos.z === z && v.yaw === yaw)) return
       x = v.pos.x; y = v.pos.y; z = v.pos.z; yaw = v.yaw; setHere(sheetAt(x, z, y))
       // the drawing itself never changes while one walks: only layers move, which costs the page nothing
-      const turn = `rotate(${(-yaw * 180 / Math.PI).toFixed(1)}deg)`
+      const turn = `rotate(${(yaw * 180 / Math.PI).toFixed(1)}deg)`
       if (round) { me.current.style.transform = turn; if (base.current) base.current.style.transform = `translate(${((-(x - SPAN / 2 - VX) / VW) * 100).toFixed(3)}%, ${((-(z - SPAN / 2 - VZ) / VH) * 100).toFixed(3)}%)` }
       else me.current.style.transform = `translate(${(((x - VX) / VW) * 100).toFixed(3)}%, ${(((z - VZ) / VH) * 100).toFixed(3)}%) ${turn}`
     }
@@ -82,7 +83,7 @@ function Plan({ kind, hot, onHot, go }: { kind: Kind; hot?: ZoneId | null; onHot
       {over.map((r) => <path key={`over-${r.id}`} d={r.d} className={`ui-map__floor st-floor--${r.id}`} />)}
       {rooms.map((r) => { const name = room(r.id).name, on = zone === r.id, off = closed(r.id), label = off ? t('room.closed', { room: name }) : t('map.goTo', { room: name }); return (
         <path key={r.id} data-room={r.id} className={`ui-map__zone${on ? ' is-current' : ''}`} data-hot={hot === r.id || undefined} d={r.d} role="button" tabIndex={full ? -1 : 0} aria-label={label} aria-disabled={off || undefined} aria-current={on ? 'location' : undefined}
-          onClick={() => go(r.id)} onPointerEnter={() => { onHot?.(r.id); wishRoom(r.id) }} onPointerLeave={() => { onHot?.(null); wishRoom(null) }} onFocus={() => wishRoom(r.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); go(r.id) } }}><title>{label}</title></path>) })}
+          onClick={(e) => go(r.id, pointOn(base.current, e), sheet)} onPointerEnter={() => { onHot?.(r.id); wishRoom(r.id) }} onPointerLeave={() => { onHot?.(null); wishRoom(null) }} onFocus={() => wishRoom(r.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); go(r.id) } }}><title>{label}</title></path>) })}
       {works.filter((w) => w.sheet === sheet).map((w) => <circle key={w.key} cx={w.x} cy={w.z} r={(full ? 1.7 : 1.9) * (round ? 0.55 : 1)} className="st-dot" data-g={w.g} {...(full ? { onClick: () => visitPiece(w.id, true) } : {})}>{full && <title>{w.title}</title>}</circle>)}
       {stationsShown().filter((s) => sheetAt(s.x, s.z, s.y) === sheet).map((s) => { const r = (full ? 2.6 : 3.2) * (round ? 0.6 : 1); return <path key={s.id} d={`M${s.x} ${s.z - r}l${r} ${r}-${r} ${r}-${r}-${r}Z`} className="st-do" data-done={s.id in done || undefined} {...(full ? { onClick: () => visitStation(s.id) } : {})}>{full && <title>{station(s.id).name}</title>}</path> })}
       {names.map((n) => n.curve ? <g key={n.id}><path id={`st-arc-${kind}-${n.id}`} d={n.curve} fill="none" /><text dominantBaseline="middle" className={`ui-map__label st-name${zone === n.id ? ' is-current' : ''}`} style={{ fontSize: `${size}px` }}><textPath href={`#st-arc-${kind}-${n.id}`} startOffset="50%">{n.lines[0]}</textPath></text></g> : <text key={n.id} x={n.x} y={n.z - ((n.lines.length - 1) * LEAD * size) / 2} dominantBaseline="middle" className={`ui-map__label st-name${zone === n.id ? ' is-current' : ''}`} style={{ fontSize: `${size}px` }}>{n.lines.map((l, i) => <tspan key={i} x={n.x} dy={i ? LEAD * size : 0}>{l}</tspan>)}</text>)}
@@ -100,7 +101,7 @@ export { planShown }
 export function MapCard({ yields }: { yields: boolean }) {
   const { plan, map } = usePrefs(), open = planShown(plan), w = useT(), { t } = w, [small, setSmall] = useState(narrow)
   useEffect(() => { const f = () => setSmall(narrow()); addEventListener('resize', f); return () => removeEventListener('resize', f) }, [])
-  const go = (z: ZoneId) => { visitRoom(z); if (small) setPrefs({ plan: false }) }
+  const go: typeof visitOnMap = (z, spot, sheet) => { visitOnMap(z, spot, sheet); if (small) setPrefs({ plan: false }) }
   return (
     <div className="ui-map" hidden={small && yields} data-open={open || undefined}>
       {open ? (
@@ -125,7 +126,7 @@ export function MapSheet() {
   return (
     <SheetFrame title={t('plan.title')} kicker={t('map.button')} full>
       <div className="st-map">
-        <Plan kind="full" hot={hot} onHot={setHot} go={visitRoom} />
+        <Plan kind="full" hot={hot} onHot={setHot} go={visitOnMap} />
         <div className="st-map__side">
           <ul className="st-legend"><li><i className="st-key-me" />{t('plan.here')}</li><li><i className="st-key-work" />{t('bar.works')}</li><li><i className="st-key-do" />{t('bar.todo')}</li>{others.length > 0 && <li><i className="st-key-other" />{t('live.title')}</li>}</ul>
           <p className="st-hint">{t('plan.key')}</p>
