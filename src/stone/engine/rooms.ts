@@ -11,6 +11,14 @@ interface Coming { file: Promise<ArrayBuffer | null>; stop: AbortController; wan
 /** How long to wait before a file that could not be had is asked for once more, in the background: longer each time, up to a minute. */
 const LATER = 10000, LATEST = 60000
 export const NEVER = 1e9
+/** How many bytes of files stay packed in memory on a device one holds in the hand, which shares its memory between the page and the pictures on the chip: once its browser's own store is known to give the rest back at once. */
+export const FEW = 80e6
+/** Milliseconds: a file that comes back sooner was in the store, or on a line so quick that it makes no difference; one that takes longer than the second shows that the store is not to be trusted. */
+const QUICK = 250, SLOW = 1000, TRIES = 3
+/** Milliseconds a file is really waited for: counted in steps that only pass while the page itself goes on. A page held up for a second by its own work has not waited for the store. */
+function waiting(step = 100) { let n = 0; const bell = setInterval(() => { n += step }, step); return { get ms() { return n }, over() { clearInterval(bell) } } }
+/** The light copy of a work, by which a room is furnished at once, also without a connection: all of them together are 33 MB. */
+const light = (u: string) => u.endsWith('.far.glb')
 
 export class Rooms {
   /** Files still packed, by address. */
@@ -26,6 +34,28 @@ export class Rooms {
   private over = false
   /** `limit` is how many bytes stay packed in memory; `rank` says how far a room is from the visitor, 0 for the one they are in. */
   constructor(private limit: number, private rank: (id: string) => number, private get: Fetch, private later = LATER) {}
+
+  private few = Infinity
+  /** Whether the browser's own store gives back at once what is let go of. Not so in every private window, nor where the store is full. */
+  private store = false
+  private tries = TRIES
+  private through = new Set<string>()
+  /** Whether files that have been unpacked may go. */
+  get lends() { return this.few < Infinity && this.store }
+  private get most() { return this.store ? Math.min(this.limit, this.few) : this.limit }
+  /** From now on no more than so many bytes stay packed; but only once a file has been asked for again and came back at once, and never the light copies. */
+  sparing(few = FEW) { this.few = few }
+  /** A work's file has been unpacked. It is asked for again when one comes back to its room. */
+  used(u: string) {
+    if (this.few === Infinity || light(u)) return
+    if (this.store) return this.spent([u])
+    this.through.add(u); if (this.tries <= 0 || this.proving) return
+    this.tries--; this.proving = true; const t = performance.now(), on = new AbortController()
+    void this.get(u, on.signal).then(() => { if (this.over || performance.now() - t > QUICK) return; this.store = true; this.spent([...this.through]); this.through.clear(); this.trim('') }, () => {}).finally(() => { this.proving = false })
+  }
+  private proving = false
+  /** What had been let go of took long to come back, or did not: from now on all is kept again that the limit has room for. */
+  private doubt() { this.store = false; this.tries = 0 }
 
   set(rooms: Room[]) { this.rooms = rooms }
   stop() { this.over = true; this.kept.clear(); this.held = 0; clearTimeout(this.bell); for (const c of [...this.going.values()]) c.stop.abort() }
@@ -64,7 +94,7 @@ export class Rooms {
     })
   }
   private begin(u: string): Coming {
-    const stop = new AbortController(), c: Coming = { stop, wanted: 0, file: this.get(u, stop.signal).then((b) => { this.had.add(u); this.failed.delete(u); this.news++; if (!this.over && !this.kept.has(u)) { this.kept.set(u, b); this.held += b.byteLength; this.trim(u) } return b }, (e: { passing?: boolean }) => { if (!stop.signal.aborted) { this.failed.set(u, e?.passing !== false); this.news++; this.mend() } return null }).finally(() => { if (this.going.get(u) === c) this.going.delete(u) }) }
+    const stop = new AbortController(), back = this.had.has(u), wait = back ? waiting() : null, c: Coming = { stop, wanted: 0, file: this.get(u, stop.signal).then((b) => { if (wait && wait.ms >= SLOW) this.doubt(); this.had.add(u); this.failed.delete(u); this.news++; if (!this.over && !this.kept.has(u)) { this.kept.set(u, b); this.held += b.byteLength; this.trim(u) } return b }, (e: { passing?: boolean }) => { if (!stop.signal.aborted) { if (back) this.doubt(); this.failed.set(u, e?.passing !== false); this.news++; this.mend() } return null }).finally(() => { wait?.over(); if (this.going.get(u) === c) this.going.delete(u) }) }
     this.going.set(u, c); return c
   }
   private bell: ReturnType<typeof setTimeout> | undefined
@@ -81,9 +111,9 @@ export class Rooms {
   private lacks(): string | null { const w = this.wish.find((u) => this.failed.get(u)); if (w) return w; let best: string | null = null, at = Infinity; for (const r of this.rooms) for (const u of r.files) if (this.failed.get(u)) { const k = this.rank(r.id); if (k < at) { best = u; at = k } } return best }
   /** Over the limit, the packed files of the farthest rooms go first; never those of the visitor's own room, nor the one just come. */
   private trim(just: string) {
-    if (this.held <= this.limit) return
+    if (this.held <= this.most) return
     const far = new Map<string, number>(); for (const r of this.rooms) { const k = this.rank(r.id); for (const u of r.files) if (!(far.get(u)! <= k)) far.set(u, k) }
-    for (const u of [...this.kept.keys()].sort((a, b) => (far.get(b) ?? 1e9) - (far.get(a) ?? 1e9))) { if (this.held <= this.limit) return; if (u === just || far.get(u)! <= 0) continue; this.held -= this.kept.get(u)!.byteLength; this.kept.delete(u) }
+    for (const u of [...this.kept.keys()].sort((a, b) => (this.store ? +light(a) - +light(b) : 0) || (far.get(b) ?? 1e9) - (far.get(a) ?? 1e9))) { if (this.held <= this.most) return; if (u === just || (this.store && light(u)) || far.get(u)! <= 0) continue; this.held -= this.kept.get(u)!.byteLength; this.kept.delete(u) }
   }
 
   /** Bring these files now, eight at a time. */

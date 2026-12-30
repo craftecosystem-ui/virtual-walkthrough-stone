@@ -23,7 +23,8 @@ import { Visitor } from './visitor'
 import { Film } from './film'
 import { Post } from './post'
 import { ahead, awaited, Bar, BLINK, bound, DARK, FIRST, HANGS, held, levelled, LINE, LONGEST, missed, ONWARD, Onward, OUTSET, type Ring, rings, shown, SIGHT, stands, stuck, works, allowed, due, DUE, expected, FADE } from './ahead'
-import { lean, Waker } from './lean'
+import { Packer } from './packer'
+import { handedOver, lean, Waker } from './lean'
 import { LAMP, lampColour, TRIM, WARM } from './lamps'
 import { BREAKERS, FALL_FOOT, lip, LIP_BEDS, pour } from '../world/lip'
 import { Rooms, NEVER } from './rooms'
@@ -285,6 +286,7 @@ export class Engine {
     this.sight = await sightFor(man, () => bytes('/world/sight.bin', this.asking).then((b) => new Response(b)), 2500, (t) => { this.sight = t; this.seenAt = ['', []]; this.ringAt[0] = ''; this.onward.anew(); this.aboutAt = [1e9, 0, 0] })
     const FIRSTS = (this.begin = shown(this.sight, CLEFT, OUTSET, P.SEES))
     await MeshoptDecoder.ready; unpackAside()
+    if (this.touch) this.packer = new Packer(this.gl, this.step)
     // the stone that is seen on the way in comes now, the other rooms' as the works' do: by room, the nearest first
     const now = Object.entries(man.chunks).filter(([k]) => { const id = roomOf(k as Chunk['zone']); return !(id in P.SEES) || FIRSTS.includes(id) })
     for (const [k, c] of Object.entries(man.chunks)) if (!now.some(([n]) => n === k)) { const id = roomOf(k as Chunk['zone']), l = this.late.get(id) ?? { names: [], files: [], coming: null, tries: 0, failed: -1e9 }; l.names.push(k as Chunk['zone']); l.files.push('/world/' + c.file); this.late.set(id, l) }
@@ -312,7 +314,7 @@ export class Engine {
     const lit = Promise.race([ready, all]).then(() => Promise.all(this.begin.map(async (id) => { const files = this.lits.get(id)?.files ?? []; while (!whole && !this.dead && !this.rooms.here(files)) await new Promise((ok) => setTimeout(ok, 50)); if (!this.dead) await this.kindle(id) }))); lit.catch(() => {}) // waited for further down
     await all; performance.mark('stone:sculptures here'); if (this.dead) return
     // from here on the line is free: the other rooms' files begin to come, but are not unpacked until the first rooms stand, which would hold the doors
-    this.listRooms(); this.levels(); this.rooms.follow(3, this.pull.signal); this.beyond = this.owed().reduce((n, u) => n + this.weighs(u), 0); await this.furnish(); await ready; await lit; if (this.dead) return; this.standing = true; performance.mark('stone:sculptures up'); if (get().rain) await this.wetted(); if (this.dead) return; performance.mark('stone:ready for rain')
+    this.listRooms(); this.levels(); this.rooms.follow(3, this.pull.signal); this.beyond = this.owed().reduce((n, u) => n + this.weighs(u), 0); await this.packer?.ready(); await this.furnish(); await ready; await lit; if (this.dead) return; this.standing = true; performance.mark('stone:sculptures up'); if (get().rain) await this.wetted(); if (this.dead) return; performance.mark('stone:ready for rain')
     if (!elsewhere) await this.abreast(); if (this.dead) return; this.foreseen(); await this.answered(1000); if (this.dead) return; this.stocked = true; void this.moonUp(); this.listRooms(); this.rooms.follow(3, this.pull.signal); performance.mark('stone:doors')
     void this.wetted(true)
   }
@@ -1210,7 +1212,7 @@ export class Engine {
       if (!over) this.rising.delete(q)
     }
   }
-  private byRoom() { return new Rooms({ low: 60e6, medium: 220e6, high: 380e6 }[this.tier], (id) => this.hops(id), (u, signal) => bytes(u, { signal, hangs: HANGS, queued: stuck(line.speed) })) }
+  private byRoom() { const r = new Rooms({ low: 60e6, medium: 220e6, high: 380e6 }[this.tier], (id) => this.hops(id), (u, signal) => bytes(u, { signal, hangs: HANGS, queued: stuck(line.speed) })); if (this.touch) r.sparing(); return r }
   private ringAt: [string, Ring] = ['', () => 3]
   /** The place of each room's first steps in the order that serves every jump; worked out once, when the rooms are listed. */
   private level: Map<string, number> | undefined
@@ -1306,24 +1308,29 @@ export class Engine {
     const name = q.piece.model.split('/').pop()!, id = name + '.' + lod; if (!this.stepped[name]) return Promise.resolve(null)
     let p = this.steps.get(id); if (!p) { p = bytes(q.piece.model + (lod === 'full' ? '.full.steps' : '.steps'), this.asking).then(unpackSteps).catch(() => null); this.steps.set(id, p); void p.then((x) => { if (!x) this.steps.delete(id) }) } return p
   }
+  /** Only where page and chip share their memory: the scans' pictures are packed (packer.ts). */
+  private packer: Packer | null = null
   private async fetchPiece(q: Placed, lod: 'far' | 'near' | 'full') {
     this.busy++; const prev = q.state; q.state = 3
     try {
-      const url = this.urlOf(q, lod), [{ scene }, steps] = await Promise.all([lod === 'full' ? parsed(this.loader, url, this.asking) : this.rooms.take(url).then((b) => this.loader.parseAsync(b, url.slice(0, url.lastIndexOf('/') + 1))), lod === 'far' ? null : this.stepsOf(q, lod)])
+      const url = this.urlOf(q, lod), [{ scene }, steps] = await Promise.all([lod === 'full' ? parsed(this.loader, url, this.asking) : this.rooms.take(url).then((b) => this.loader.parseAsync(b, url.slice(0, url.lastIndexOf('/') + 1))), lod === 'far' ? null : this.stepsOf(q, lod)]); if (lod !== 'full') this.rooms.used(url)
       if (this.dead || this.placed.get(q.piece.id) !== q) return
       const bb = new THREE.Box3(), maps = new Set<THREE.Texture>()
       scene.updateMatrixWorld(true)
       const meshes: THREE.Mesh[] = []; scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh) })
+      const picturesOf = (m: THREE.Mesh) => { const s = m.material as THREE.MeshStandardMaterial; return [s.map, s.normalMap, s.roughnessMap].filter((t) => !!t) }, all = new Set(meshes.flatMap(picturesOf))
       for (const m of meshes) {
         const std = m.material as THREE.MeshStandardMaterial, uv = !!m.geometry.getAttribute('uv')
         if (!m.geometry.getAttribute('color')) { const n = m.geometry.getAttribute('position').count; m.geometry.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(n * 4).fill(255), 4, true)) }
         if (!m.geometry.getAttribute('normal')) m.geometry.computeVertexNormals()
         const u: U = { ...q.uniforms, uMap: { value: std.map }, uNrm: { value: std.normalMap }, uMR: { value: std.roughnessMap }, uHas: { value: new THREE.Vector4(std.map && uv ? 1 : 0, std.normalMap && uv ? 1 : 0, std.roughnessMap && uv ? 1 : 0, q.piece.grey ? 1 : 0) } }
-        for (const t of [std.map, std.normalMap, std.roughnessMap]) if (t) { t.anisotropy = lod === 'full' ? 8 : 4; await this.step(true); this.gl.initTexture(t); maps.add(t) } // handed over now, one in a frame, not when it is first drawn
+        for (const t of picturesOf(m)) if (!maps.has(t)) { t.anisotropy = lod === 'full' ? 8 : 4; maps.add(t); if (this.packer && lod !== 'far') await this.packer.put(t, [...all].filter((x) => x.source === t.source).length === 1); else { await this.step(true); this.gl.initTexture(t) } } // handed over now, one in a frame, not when it is first drawn
         if (steps) thinned(m, steps, lod as 'near' | 'full')
         std.dispose(); m.material = raw(S.PIECE_VS, S.PIECE_FS, u, { defines: uv ? { USE_UV: '' } : {} }); m.frustumCulled = true
         bb.expandByObject(m); await this.step()
       }
+      if (lod !== 'far') handedOver(meshes.flatMap((m) => [m.geometry, ...((m.userData.steps as [number, THREE.BufferGeometry][] | undefined) ?? []).map((q) => q[1])]))
+      if (steps && this.rooms.lends) this.steps.delete(`${q.piece.model.split('/').pop()!}.${lod}`) // unpacked now, and a small file
       for (const t of maps) (t.source.data as { close?: () => void } | null)?.close?.() // the chip has them; give the memory back
       await this.gl.compileAsync(scene, this.camera).catch(() => {}) // scans with and without a texture are two programs: neither may be built in the middle of a frame
       if (this.dead || this.placed.get(q.piece.id) !== q) { this.free(scene); return }

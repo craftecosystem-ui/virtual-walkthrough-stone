@@ -13,6 +13,10 @@ on:
     inputs:
       base: { description: address, default: 'https://carved-mountain.vercel.app' }
       photograph: { description: 'instead: photograph the polished floor with this branch, so many rounds (96 is a visitor''s on high)', default: '' }
+      tried: { description: 'instead: the page and scripts of this branch and of this commit, built, to be tried on a real device before they are released', default: '' }
+      held: { description: 'instead: what the White Gallery holds in memory, with this branch and with the engine of this commit, and the graphics lost there', default: '' }
+      packed: { description: 'instead: these works (ids, comma between) with their pictures packed on the graphics chip, beside today''s', default: '' }
+      lost: { description: 'instead: only the graphics lost in the White Gallery, with this branch and with the engine of this commit', default: '' }
       against: { description: 'and beside it the same with the engine (src) of this commit', default: '' }
 
 permissions:
@@ -20,7 +24,7 @@ permissions:
 
 jobs:
   trace:
-    if: (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && !inputs.photograph
+    if: (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && !inputs.photograph && !inputs.held && !inputs.tried && !inputs.lost && !inputs.packed
     name: trace ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 25
@@ -83,3 +87,108 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: photograph, path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  held:
+    if: github.event_name == 'workflow_dispatch' && inputs.held
+    runs-on: macos-15
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { hand: ['1', ''] } } # what is let go of and packed, is so on devices held in the hand; where a mouse is, all stays as it was
+    env:
+      CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+      AGAINST: ${{ inputs.held }}
+      TOUCH: '${{ matrix.hand }}'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - run: npx tsx scripts/look/held.mjs held/new high
+      - run: npx tsx scripts/look/held.mjs held/again high
+      - run: |
+          git fetch -q --depth 1 origin "$AGAINST" && cp -r src src.new && rm -r src && git checkout -q FETCH_HEAD -- src
+          npx tsx scripts/look/held.mjs held/old high; rm -r src && mv src.new src
+      - run: |
+          echo 'this commit against itself'; npx tsx scripts/look/held.mjs held/new held/again apart
+          echo 'this commit against the other'; npx tsx scripts/look/held.mjs held/new held/old apart
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "held${{ matrix.hand && '-hand' || '-mouse' }}", path: held, if-no-files-found: ignore, retention-days: 14 }
+
+  # a tab whose page and scripts are answered from these files, and all else by the live site, is that build on a real device
+  tried:
+    if: github.event_name == 'workflow_dispatch' && inputs.tried
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { of: [new, old] } }
+    env: { AGAINST: '${{ inputs.tried }}' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - if: matrix.of == 'old'
+        run: git fetch -q --depth 1 origin "$AGAINST" && rm -r src tests && git checkout -q FETCH_HEAD -- src tests # the build checks the tests' types as well
+      - run: npm ci
+      - run: |
+          npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }
+          mkdir tried && cp -r .next/static tried/static && cp .next/server/app/gallery.html tried/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'tried-${{ matrix.of }}', path: tried, retention-days: 3 }
+
+  # among the works of the gallery the graphics are lost, and all has to stand again: with this branch, and as it was with the other commit
+  lost:
+    if: github.event_name == 'workflow_dispatch' && (inputs.held || inputs.lost)
+    runs-on: macos-15
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { of: [new, old] } }
+    env:
+      CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+      AGAINST: ${{ inputs.lost || inputs.held }}
+      TOUCH: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - if: matrix.of == 'old'
+        run: git fetch -q --depth 1 origin "$AGAINST" && rm -r src tests && git checkout -q FETCH_HEAD -- src tests
+      - run: |
+          npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }
+          (npx next start -p 3199 > start.log 2>&1 &)
+          for i in $(seq 1 40); do curl -sf -o /dev/null http://localhost:3199/ && break; sleep 1; done
+          AT=$(npx tsx -e "import('./src/stone/world/plan.ts').then((P) => { const z = P.ZONES.find((q) => q.id === 'marble'); console.log([...z.arrive, 0, z.floor].join()) })") CASES='given back,not given back' npx tsx scripts/look/regain.mjs http://localhost:3199 high held/lost
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'lost-${{ matrix.of }}', path: held, if-no-files-found: ignore, retention-days: 14 }
+
+  packed:
+    if: github.event_name == 'workflow_dispatch' && inputs.packed
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+      IDS: ${{ inputs.packed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - run: npx tsx scripts/look/packed.mjs packed "$IDS"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: packed, path: packed, if-no-files-found: ignore, retention-days: 14 }
+
+  # what the same pictures would weigh as files
+  files:
+    if: github.event_name == 'workflow_dispatch' && inputs.packed
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: { IDS: '${{ inputs.packed }}' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - run: |
+          curl -fsSL -o /tmp/ktx.deb https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.deb
+          echo "$(curl -fsSL https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.deb.sha1 | cut -c1-40)  /tmp/ktx.deb" | sha1sum -c
+          sudo dpkg -i /tmp/ktx.deb || sudo apt-get install -fy; FILES=only npx tsx scripts/look/packed.mjs files "$IDS"
