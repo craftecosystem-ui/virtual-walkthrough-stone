@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'meshoptimizer'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import * as THREE from 'three'
-import { GLINT_GLSL, GLINTS, glints } from '../../src/stone/engine/glints'
+import { GLINT_GLSL, GLINTS, glints, lookOf } from '../../src/stone/engine/glints'
 import { raysWith } from '../../src/stone/engine/photo'
 import * as P from '../../src/stone/world/plan'
 
@@ -65,4 +65,17 @@ test('the balls the rays are told of hold the lit bowls of the Nave, and the nea
   assert.ok(lit > 1500, `${lit} bright corners`); assert.ok(left.length < lit * 0.02, `${left.length} of ${lit} bright corners lie outside: ${[...new Set(left)].slice(0, 5).join(' ')}`)
   const far = l.map((g) => new THREE.Vector3(g[0], g[1], g[2]).distanceTo(new THREE.Vector3(55, 1.66, P.NAVE.zc))); far.forEach((d, i) => assert.ok(!i || d >= far[i - 1]! - 1e-6)); assert.equal(l.length, 26 + 12)
   for (const z of P.ZONES) assert.ok(glints([z.id], [0, 0, 0]).length <= GLINTS); assert.ok(glints(P.ZONES.map((z) => z.id), [0, 0, 0]).length === GLINTS)
+})
+
+test('with all the rooms one sees from it, no lit bowl of the room one stands in is left out that lies the way one looks', () => {
+  const T = Math.tan(Math.PI / 6), A = 16 / 9, off = (g: readonly number[], q: readonly number[]) => Math.hypot(g[0]! - q[0]!, g[2]! - q[2]!)
+  const eye = [55, 1.66, -20.07] as const, l = glints(['nave', ...P.SEES.nave], eye, lookOf([1, 0, 0], T, A)) // the photograph in which one of them, 41 m away, stood as a rough speck
+  const last = P.lampsIn('nave').filter((q) => q.ledge && Math.abs(q.p[0] - 95.97) < 0.02 && q.p[2] < -24); assert.equal(last.length, 1); assert.ok(l.some((g) => off(g, last[0]!.p) < 1e-6))
+  let most = 0
+  for (const z of P.ZONES) for (let k = 0; k < 16; k++) for (const down of [0, -0.35]) { const a = (k * Math.PI) / 8, at = [z.arrive[0], (z.floor ?? 0) + P.EYE, z.arrive[1]] as const, c = Math.cos(down), d = [Math.cos(a) * c, Math.sin(down), Math.sin(a) * c] as const, got = glints([z.id, ...P.SEES[z.id]], at, lookOf(d, T, A)); let own = 0
+    for (const q of P.lampsIn(z.id)) { if (q.reach || (q.ledge !== undefined && q.power < 3)) continue
+      const v = new THREE.Vector3(q.p[0] - at[0], 0, q.p[2] - at[2]), s = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)), on = v.dot(new THREE.Vector3(Math.cos(a), 0, Math.sin(a))); if (on <= 0.3 || Math.abs(v.dot(s)) / on > T * A) continue // seen in the picture's breadth
+      own += q.hang ? 12 : 1; assert.ok(got.some((g) => off(g, q.p) < (q.hang ? P.CHANDELIER_R + 0.01 : 1e-6)), `${z.id}, looking ${k}: the bowl at ${q.p}`) }
+    most = Math.max(most, own) }
+  assert.ok(most <= GLINTS, `${most} at once`); assert.equal(lookOf([0, -1, 0], T, A).half, Math.PI); assert.ok(lookOf([1, 0, 0], T, A).half < 1)
 })

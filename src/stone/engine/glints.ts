@@ -7,16 +7,23 @@
  */
 import * as P from '../world/plan'
 
-export const GLINTS = 48
-/** [x, y, z, radius] of the balls round the bowls of these rooms, the nearest to the eye first. Clay and stone bowls stay dark and are left out: a lamp that is none too many costs rays elsewhere. */
-export function glints(rooms: Iterable<P.ZoneId>, eye: readonly [number, number, number]): [number, number, number, number][] {
-  const all = [...new Set(rooms)].flatMap((z) => P.lampsIn(z)).flatMap((l): [number, number, number, number][] => {
+export const GLINTS = 64
+/** Where one looks: the way over the ground, and half the breadth of what is seen, in radians. */
+export interface Look { to: readonly [number, number]; half: number }
+/** `d` is the way the lens looks, `t` the tangent of half its height. Looking steeply up or down, the picture holds the whole round. */
+export function lookOf(d: readonly [number, number, number], t: number, aspect: number): Look { const flat = Math.hypot(d[0], d[2]), on = flat - t * Math.abs(d[1]); return { to: [d[0], d[2]], half: on > 1e-3 ? Math.atan2(t * aspect, on) + 0.12 /* what rough stone mirrors beside the way */ : Math.PI } }
+/** [x, y, z, radius] of the balls round the bowls of these rooms. There is room for only so many: those one looks towards come first, for a floor shows nothing that lies to the side of it, then those of the first room, one's own, and then the nearest to the eye.
+ * From the Nave one sees into rooms with a hundred and fifty; by nearness alone its own last bowls were left out, and stood as rough specks in its floor. Clay and stone bowls stay dark and are left out: a lamp that is none too many costs rays elsewhere. */
+export function glints(rooms: Iterable<P.ZoneId>, eye: readonly [number, number, number], look?: Look): [number, number, number, number][] {
+  const zones = [...new Set(rooms)], own = new Set(zones[0] ? P.lampsIn(zones[0]) : []), first = new Map<readonly number[], number>()
+  const all = zones.flatMap((z) => P.lampsIn(z)).flatMap((l): [number, number, number, number][] => {
     const [x, y, z] = l.p; if (l.reach || (l.ledge !== undefined && l.power < 3)) return []
-    if (l.hang) return Array.from({ length: 12 }, (_, k) => [x + Math.sin((k * Math.PI) / 6) * P.CHANDELIER_R, y - 0.11, z + Math.cos((k * Math.PI) / 6) * P.CHANDELIER_R, 0.1])
-    return [l.ledge !== undefined ? [x, y - 0.09, z, 0.125] : [x, y - 0.11, z, 0.2]]
+    const aside = look && Math.abs(Math.atan2((x - eye[0]) * look.to[1] - (z - eye[2]) * look.to[0], (x - eye[0]) * look.to[0] + (z - eye[2]) * look.to[1])) > look.half + (l.hang ? 0.1 : 0), rank = (aside ? 2 : 0) + (own.has(l) ? 0 : 1), put = <T extends readonly number[]>(b: T) => { first.set(b, rank); return b }
+    if (l.hang) return Array.from({ length: 12 }, (_, k) => [x + Math.sin((k * Math.PI) / 6) * P.CHANDELIER_R, y - 0.11, z + Math.cos((k * Math.PI) / 6) * P.CHANDELIER_R, 0.1] as [number, number, number, number]).map(put)
+    return [put(l.ledge !== undefined ? [x, y - 0.09, z, 0.125] : [x, y - 0.11, z, 0.2])]
   })
   const far = (b: readonly number[]) => Math.hypot(b[0]! - eye[0], b[1]! - eye[1], b[2]! - eye[2])
-  return all.sort((a, b) => far(a) - far(b)).slice(0, GLINTS)
+  return all.sort((a, b) => first.get(a)! - first.get(b)! || far(a) - far(b)).slice(0, GLINTS)
 }
 
 /**

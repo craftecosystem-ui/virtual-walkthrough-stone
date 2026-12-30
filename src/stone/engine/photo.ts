@@ -7,7 +7,7 @@
 import * as THREE from 'three'
 import { overcast } from '../sutradhar/light'
 import { SKY_OVER } from './clouds'
-import { GLINT_GLSL, GLINTS, glints } from './glints'
+import { GLINT_GLSL, GLINTS, glints, lookOf } from './glints'
 import { HEAD, IN_NAVE, LIGHT } from './shaders'
 import { BVHShaderGLSL } from 'three-mesh-bvh'
 import { SHEETS, type Grown, type Sheet, type Way } from './tree'
@@ -197,9 +197,9 @@ export class Rays {
     this.spare = new THREE.WebGLRenderTarget(w, h, { ...o, type: THREE.HalfFloatType, depthBuffer: false })
     this.soft = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: SMOOTH, depthTest: false, depthWrite: false, uniforms: { uT: { value: null }, uPos: { value: this.facts.textures[0] }, uNor: { value: this.facts.textures[1] }, uEye: this.material.uniforms.uEye, uStep: { value: 1 }, uRough: { value: 0 } } })
   }
-  /** Where the photograph is taken from, and the rooms that are in the tree. */
-  from(eye: THREE.Vector3, tall: number, rooms: Iterable<ZoneId>) {
-    const u = this.material.uniforms, l = glints(rooms, [eye.x, eye.y, eye.z]); (u.uEye.value as THREE.Vector3).copy(eye); u.uTall.value = tall
+  /** The lens the photograph is taken with, and the rooms that are in the tree: first the one it stands in. */
+  from(cam: THREE.PerspectiveCamera, rooms: Iterable<ZoneId>) {
+    const eye = cam.position, tall = cam.projectionMatrix.elements[5]! / 2, d = cam.getWorldDirection(new THREE.Vector3()), u = this.material.uniforms, l = glints(rooms, [eye.x, eye.y, eye.z], lookOf([d.x, d.y, d.z], 0.5 / tall, cam.aspect)); (u.uEye.value as THREE.Vector3).copy(eye); u.uTall.value = tall
     l.forEach((g, i) => (u.uGlints.value as THREE.Vector4[])[i]!.set(...g)); u.uGlintN.value = l.length
   }
   /** Two passes, there and back. Arriving light is smoothed everywhere, mirrored light only on rougher stone. `pieces` draws into a target a strip at a time. */
