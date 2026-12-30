@@ -17,15 +17,24 @@ export function alike(px: Uint8Array | Uint8ClampedArray): boolean {
   return off < 0.12 && Math.abs(fine - old) < 0.06 + old * 0.15
 }
 
+/** What the comparison is drawn with, one for the whole visit: made anew for each picture, its program was built up to eighty times on the first walk. */
+const tools = new WeakMap<THREE.WebGLRenderer, { quad: THREE.Mesh<THREE.BufferGeometry, THREE.RawShaderMaterial>; cam: THREE.OrthographicCamera; to: THREE.WebGLRenderTarget }>()
+function toolsOf(gl: THREE.WebGLRenderer) {
+  let had = tools.get(gl); if (had) return had
+  const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'precision highp float;in vec3 position;void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: FS, depthTest: false, depthWrite: false, uniforms: { uFine: { value: null }, uOld: { value: null } } })
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const quad = new THREE.Mesh(g, m); quad.frustumCulled = false
+  had = { quad, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), to: new THREE.WebGLRenderTarget(N, N, { depthBuffer: false, generateMipmaps: false }) }; tools.set(gl, had); return had
+}
+
 export async function agrees(gl: THREE.WebGLRenderer, fine: THREE.Texture, old: THREE.Texture): Promise<boolean> {
-  const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'precision highp float;in vec3 position;void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: FS, depthTest: false, depthWrite: false, uniforms: { uFine: { value: fine }, uOld: { value: old } } })
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
-  const quad = new THREE.Mesh(g, m), to = new THREE.WebGLRenderTarget(N, N, { depthBuffer: false, generateMipmaps: false }), px = new Uint8Array(N * N * 4), was = gl.getRenderTarget(); quad.frustumCulled = false
+  const { quad, cam, to } = toolsOf(gl), u = quad.material.uniforms, px = new Uint8Array(N * N * 4), was = gl.getRenderTarget()
   try {
-    gl.setRenderTarget(to); try { gl.render(quad, new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)) } finally { gl.setRenderTarget(was) }
+    u.uFine!.value = fine; u.uOld!.value = old; gl.setRenderTarget(to)
+    try { gl.render(quad, cam) } finally { gl.setRenderTarget(was); u.uFine!.value = u.uOld!.value = null /* pictures that are let go are not held here */ }
+    // what is read is taken over at once, before the first wait: another comparison may draw over it meanwhile
     await gl.readRenderTargetPixelsAsync(to, 0, 0, N, N, px)
     return alike(px)
-  } catch { return true /* it cannot be read here, which is no word against it */ } finally { to.dispose(); m.dispose(); g.dispose() }
+  } catch { return true /* it cannot be read here, which is no word against it */ }
 }
 
 const MEAN = `precision highp float;precision highp int;precision highp sampler2DArray;out vec4 o;uniform sampler2DArray uT;void main(){vec4 s=vec4(0.);for(int y=0;y<32;y++)for(int x=0;x<32;x++)s+=textureLod(uT,vec3((vec2(x,y)+.37)/32.,floor(gl_FragCoord.x)),0.);o=s/1024.;}`
