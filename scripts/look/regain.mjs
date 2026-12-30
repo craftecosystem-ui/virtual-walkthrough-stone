@@ -2,7 +2,7 @@
  * The graphics are lost on purpose, and the museum has to come back by itself to the same place, look, hour and weather; a second loss soon after is only offered a lighter picture. In the served museum:
  *   npx tsx scripts/look/regain.mjs http://localhost:3000 [low|medium|high] [out folder]
  * given back: the browser returns the graphics after a second, and nothing is loaded anew. not given back: the page loads itself anew, once. killed: the graphics process itself is ended, as in a real crash.
- * twice: lost again within two minutes, the page must ask, not load itself, and go on one step lighter where one stood. on the way: lost while it is coming back.
+ * twice: lost again within two minutes, the page must ask, not load itself, and go on one step lighter where one stood. on the way: lost while it is coming back. opening: lost while it is still loading for the first time.
  * CASES='not given back,killed' looks at those only; SIZE=480x270 makes the window so small and SETTLE=1200000 waits so long for the rain, for a computer that draws in software.
  */
 import fs from 'node:fs'
@@ -53,6 +53,15 @@ try {
   await p.evaluate(() => sessionStorage.setItem('stone.regain', JSON.stringify({ ...JSON.parse(sessionStorage.getItem('stone.regain')), at: Date.now() - 130000 }))); p.loads = 0; await lose(p, true); await till(p, () => !!document.querySelector('.st-applying'), 15000); await till(p, () => window.__museum?.store.getState().phase === 'loading', 20000); await rest(1500)
   await p.evaluate(() => sessionStorage.setItem('stone.regain', JSON.stringify({ ...JSON.parse(sessionStorage.getItem('stone.regain')), at: Date.now() - 130000 }))); await lose(p, true) // as on a slow computer: the way back alone took longer than two minutes
   say(await till(p, () => !!document.querySelector('#st-trouble'), 15000) && (await quiet(p)), 'on the way: lost again while coming back, the page asks and does nothing by itself'); await gone(p) }
+  // lost while the museum is still coming: the page must begin again by itself and not say that it did not open
+  if (on('opening')) for (const wait of [2000, 6000, 12000]) {
+    const p = await (await b.createBrowserContext()).newPage(); await p.setViewport({ width, height })
+    await p.evaluateOnNewDocument((q, wait) => {
+      localStorage.setItem('stone.prefs', JSON.stringify({ quality: q })); const was = HTMLCanvasElement.prototype.getContext; let done = false
+      HTMLCanvasElement.prototype.getContext = function (...a) { const g = was.apply(this, a); if (g && a[0] === 'webgl2' && this.getAttribute('role') === 'application' && !done) { done = true; setTimeout(() => { window.early = window.__museum?.store.getState().phase !== 'entered'; const x = g.getExtension('WEBGL_lose_context'); x.loseContext(); setTimeout(() => x.restoreContext(), 1000) }, wait) } return g }
+    }, tier, wait)
+    await p.goto(`${base}/gallery?nolive&noanalytics&autostart&noarrival&lang=en`, { waitUntil: 'domcontentloaded' }); await till(p, () => window.early !== undefined, wait + 60000); await rest(3000)
+    say(!(await p.evaluate(() => !!document.querySelector('#st-trouble'))), `opening, lost after ${wait / 1000} s: it does not say that it did not open`, await p.evaluate(() => document.querySelector('#st-trouble')?.textContent ?? '')); say(await inside(p), `opening, lost after ${wait / 1000} s: the doors open`, (await p.evaluate(() => window.early)) ? 'lost before the doors opened' : 'the doors were open already'); await gone(p) }
   if (on('killed')) { p = await enter(b); const kill = async () => { const s = await b.target().createCDPSession(), { processInfo } = await s.send('SystemInfo.getProcessInfo'), g = processInfo.filter((q) => /gpu/i.test(q.type)); if (g.length !== 1) throw new Error(`the graphics process is not found among ${processInfo.map((q) => q.type)}`); process.kill(g[0].id, 'SIGKILL') }
   await back(p, 'killed', kill, [0, 1]) }
 } catch (x) { say(false, 'the look came to its end', x.message) } finally { await b.close() }
