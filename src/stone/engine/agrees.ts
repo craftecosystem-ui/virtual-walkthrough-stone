@@ -27,3 +27,11 @@ export async function agrees(gl: THREE.WebGLRenderer, fine: THREE.Texture, old: 
     return alike(px)
   } catch { return true /* it cannot be read here, which is no word against it */ } finally { to.dispose(); m.dispose(); g.dispose() }
 }
+
+const MEAN = `precision highp float;precision highp int;precision highp sampler2DArray;out vec4 o;uniform sampler2DArray uT;void main(){vec4 s=vec4(0.);for(int y=0;y<32;y++)for(int x=0;x<32;x++)s+=textureLod(uT,vec3((vec2(x,y)+.37)/32.,floor(gl_FragCoord.x)),0.);o=s/1024.;}`
+/** What the chip reads in each layer of such a picture, on the whole, 0 to 255: the same on every device, so that two can be laid side by side (ui/check.ts). */
+export function read(gl: THREE.WebGLRenderer, t: THREE.Texture): number[][] {
+  const deep = (t.image as { depth: number }).depth, m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'precision highp float;in vec3 position;void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: MEAN, depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { uT: { value: t } } })
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const quad = new THREE.Mesh(g, m), to = new THREE.WebGLRenderTarget(deep, 1, { depthBuffer: false, generateMipmaps: false }), px = new Uint8Array(deep * 4), was = gl.getRenderTarget(); quad.frustumCulled = false
+  try { gl.setRenderTarget(to); try { gl.render(quad, new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)) } finally { gl.setRenderTarget(was) } gl.readRenderTargetPixels(to, 0, 0, deep, 1, px); return Array.from({ length: deep }, (_, k) => [...px.slice(k * 4, k * 4 + 4)]) } finally { to.dispose(); m.dispose(); g.dispose() }
+}

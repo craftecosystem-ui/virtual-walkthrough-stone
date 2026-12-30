@@ -39,6 +39,10 @@ function least(gl: THREE.WebGLRenderer, t: THREE.Texture, level: number) {
   const g = gl.getContext() as WebGL2RenderingContext; gl.state.bindTexture(g.TEXTURE_2D_ARRAY, on); g.texParameterf(g.TEXTURE_2D_ARRAY, g.TEXTURE_MIN_LOD, level)
 }
 
+/** A chip's own packed forms are all left out with ?unpacked in the address: for finding out, on one device, whether it reads them right (ui/check.ts). */
+const UNPACKED = typeof location !== 'undefined' && new URLSearchParams(location.search).has('unpacked')
+const opener = (gl: THREE.WebGLRenderer) => { const k = new KTX2Loader().setTranscoderPath('/basis/').detectSupport(gl); if (UNPACKED) { const c = (k as unknown as { workerConfig: Record<string, boolean> }).workerConfig; for (const n of Object.keys(c)) c[n] = false } return k }
+
 export class Carved {
   readonly group = new THREE.Group()
   /** The room's walls once more, for their distance alone, drawn before everything: no pixel of stone is then worked out that another wall hides. */
@@ -58,6 +62,8 @@ export class Carved {
   get fine() { const r = this.room; return this.small || Carved.refused.length ? [] : [r.light, ...(r.relief ? [r.relief] : [])].map((f) => '/world/' + f) }
   /** What this chip did not show as it is (agrees.ts): from then on every room keeps its coarser light, which is good. */
   static readonly refused: string[] = []
+  /** The light its stones are shown with now, for ui/check.ts. */
+  get shown() { return this.ready && !this.asleep ? ((this.own.uLit as THREE.IUniform<THREE.Texture> | undefined)?.value ?? null) : null }
   /** All of it is here and may be shown. */
   ready = false
   /** Where rain comes to its stone, on the chart of its light. */
@@ -85,7 +91,7 @@ export class Carved {
 
   /** Unpacks the files and hands them to the graphics chip one at a time, between frames. Gives back what the room's own walls need besides. */
   async load(gl: THREE.WebGLRenderer, glb: GLTFLoader, take: (url: string) => Promise<ArrayBuffer>, u: U, material: (u: U, g: THREE.BufferGeometry) => THREE.Material, step: Pace): Promise<U> {
-    const ktx = new KTX2Loader().setTranscoderPath('/basis/').detectSupport(gl), r = this.room, b = r.relief ? this.files[1] : null, more = this.files.slice(b ? 2 : 1)
+    const ktx = opener(gl), r = this.room, b = r.relief ? this.files[1] : null, more = this.files.slice(b ? 2 : 1)
     try {
       const [light, cut, ...stones] = await Promise.all([unpack(ktx, take, this.files[0]), b ? this.sheets.get(b) ?? unpack(ktx, take, b).then((value) => ({ value })) : null, ...more.map(async (f) => glb.parseAsync(await take(f), '/world/'))])
       const fresh = b && !this.sheets.has(b) ? [light, cut!.value] : [light]; this.dress(light, false); if (fresh.length > 1) { this.dress(cut!.value, true); this.sheets.set(b!, cut!) }
@@ -105,7 +111,7 @@ export class Carved {
   /** Puts the finest points in front of the coarser copies that are there: everywhere at once, for carving that several rooms share. */
   refine(gl: THREE.WebGLRenderer, take: (url: string) => Promise<ArrayBuffer>, step: Pace): Promise<void> {
     const go = async () => {
-      const ktx = new KTX2Loader().setTranscoderPath('/basis/').detectSupport(gl)
+      const ktx = opener(gl)
       try {
         for (const [f, k] of this.fine.map((f, i) => [f, i ? 'uCut' : 'uLit'] as const)) {
           const at = this.own[k] as THREE.IUniform<THREE.CompressedArrayTexture>; if (at.value.userData.fine) continue

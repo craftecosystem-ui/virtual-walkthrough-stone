@@ -191,7 +191,7 @@ export class Engine {
   u: U
   private man!: Manifest
   private chunks: Chunk[] = []
-  private lits = new Map<string, Carved>()
+  readonly lits = new Map<string, Carved>()
   private stoneU = new Map<string, U>()
   private stands: THREE.Mesh | null = null
   private cubes = new Map<P.ZoneId, THREE.WebGLCubeRenderTarget>()
