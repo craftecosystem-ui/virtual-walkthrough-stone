@@ -91,10 +91,14 @@ A gamepad walks and looks with its sticks; A opens, B goes back, X jumps. The fu
 Everything comes from `src/stone/world/plan.ts`: one unit is one metre, north is −z, and visitors come in from the south. The
 names are in `ZONES`, the stands in `SLOTS`, the things to do in `STATIONS`.
 
+[![Long section A–A of the museum as it stands, looking west: the Cleft goes down to the court, where the tower stands 34.7 metres to its gilded tip; then the Hall of Pillars under its dome, the Descent with its water 14.2 metres below the floor, and the great fall behind it](architecture/section-long-live.png)](architecture/section-long-live.png)
+
+The side view as built, from south to north. The floor plan, the other side views and the visitor's map are in [DRAWINGS.md](DRAWINGS.md).
+
 | Id | Place | Size and character | Works |
 |---|---|---|---:|
 | `cleft` | The Cleft | a winding canyon, from z 134 to 47 | · |
-| `court` | Court of the Monolith | a star of sixteen points, 84 m from point to point, walls 36 m; a tower 31 m high in a moat of the same shape | 8 |
+| `court` | Court of the Monolith | a star of sixteen points, 84 m from point to point, walls 36 m; a tower 34.7 m high to the tip of its gilded finial, in a moat of the same shape | 8 |
 | `sanctum` | The Sanctum | a cell inside the tower, with one flame and one figure | 1 |
 | `ring` | The Ambulatory | a gallery 6 m wide and 6.4 m high all round the court, 292 m along its middle; fourteen doors to the court, five to the rooms, four turning stairs, dim, with an oil bowl in a niche every half turn and slits to the court (as in the two that climb on to the terrace, which have no slits: ten metres of rock lie between) | 17 |
 | `upper` | The Upper Walk | the same circle at 8.2 m, open to the court through bays and fourteen balconies, nine stands along its outer wall, a bridge on two slender piers to a terrace on the tower; two stairs on to the Rim | 9 |

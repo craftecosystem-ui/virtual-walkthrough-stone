@@ -29,7 +29,7 @@ with the hand block printing museum and the clay pavilion.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme-kit/assets/stats-dark.svg">
-  <img src="docs/readme-kit/assets/stats-light.svg" width="100%" alt="At a glance: twenty-one places, sixty-four pillars, a tower 31 metres high, twenty-three languages">
+  <img src="docs/readme-kit/assets/stats-light.svg" width="100%" alt="At a glance: twenty-one places, sixty-four pillars, a tower 34.7 metres high to its gilded tip, twenty-three languages">
 </picture>
 
 <picture>
@@ -78,8 +78,22 @@ makes this build the stone museum, and every per-site row it reads or writes car
 </p>
 
 The floor plan, drawn from that same file: twenty-one places, 201 stands for 186 works, and 114 straight flights in the Descent.
-All drawings are on one page, [docs/architecture/index.html](docs/architecture/index.html). GitHub shows its source; download it with
-its folder and open it in a browser, or read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The red lines A to G show where the side views are cut.
+
+<p align="center">
+  <a href="docs/architecture/section-long-live.png"><img src="docs/architecture/section-long-live.png" width="900" alt="Long section A–A of the museum as it stands, looking west: the Cleft goes down to the court, where the tower stands 34.7 metres to its gilded tip; then the Hall of Pillars under its dome, the Descent with its water 14.2 metres below the floor, and the great fall behind it"></a>
+</p>
+
+Side view A–A, cut from south to north along the middle of the museum. The tower stands 34.7 m from the floor to the tip of its gilded finial.
+
+<p align="center">
+  <a href="docs/architecture/section-cross-live.png"><img src="docs/architecture/section-cross-live.png" width="900" alt="Two cross sections of the museum as it stands, looking north. B–B: the White Gallery, the court with the tower and the Sanctum in it, and the Nave. C–C: the Nine Cells, the Descent under the great fall, the Gallery of Reliefs and the Court of the Colossus"></a>
+</p>
+
+Side views B–B and C–C, cut from west to east through the court and through the Descent.
+
+All three show the museum as it is built. Choose one to see it large. Every other drawing, with two more sheets of side views, the
+small rooms enlarged, the visitor's map and the design of 23 December 2026, is in [docs/DRAWINGS.md](docs/DRAWINGS.md).
 
 ```mermaid
 %%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","secondaryColor":"#FAEECD","secondaryTextColor":"#1E1B2E","secondaryBorderColor":"#CD9200","tertiaryColor":"#F3F1FA","tertiaryTextColor":"#1E1B2E","tertiaryBorderColor":"#A7A3BC","mainBkg":"#F2E9FE","nodeBorder":"#9148D2","nodeTextColor":"#1E1B2E","lineColor":"#AA69E9","textColor":"#857F9E","edgeLabelBackground":"#F9F5FF","clusterBkg":"#F9F5FF","clusterBorder":"#D6B6FB","titleColor":"#762CB1","noteBkgColor":"#FAEECD","noteTextColor":"#1E1B2E","noteBorderColor":"#CD9200","actorBkg":"#F2E9FE","actorBorder":"#9148D2","actorTextColor":"#1E1B2E","actorLineColor":"#AA69E9","signalColor":"#AA69E9","signalTextColor":"#857F9E","labelBoxBkgColor":"#F2E9FE","labelBoxBorderColor":"#9148D2","labelTextColor":"#1E1B2E","loopTextColor":"#857F9E","activationBkgColor":"#E7D5FE","activationBorderColor":"#9148D2","sequenceNumberColor":"#FFFFFF","transitionColor":"#AA69E9","transitionLabelColor":"#857F9E","stateLabelColor":"#1E1B2E","stateBkg":"#F2E9FE","compositeBackground":"#F9F5FF","compositeTitleBackground":"#F2E9FE","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F9F5FF","relationColor":"#AA69E9","relationLabelBackground":"#F9F5FF","relationLabelColor":"#1E1B2E"}}}%%
@@ -375,6 +389,7 @@ never values.
 | What is in the museum, and how do I place a work or change a room? | [docs/MUSEUM.md](docs/MUSEUM.md) |
 | How are the stone, the light and the photograph made? | [docs/DESIGN.md](docs/DESIGN.md) |
 | How do I change the plan or add a room? | [docs/PLAN.md](docs/PLAN.md) |
+| What does the museum look like in plan and from the side? | [docs/DRAWINGS.md](docs/DRAWINGS.md) |
 | What was the idea behind the present plan? | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | What can a visitor do, with which keys, links and switches? | [docs/VISITING.md](docs/VISITING.md) |
 | Why do the controls feel as they do? | [docs/ERGONOMICS.md](docs/ERGONOMICS.md) |
