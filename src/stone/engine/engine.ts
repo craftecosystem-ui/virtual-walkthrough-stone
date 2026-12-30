@@ -286,7 +286,7 @@ export class Engine {
     this.sight = await sightFor(man, () => bytes('/world/sight.bin', this.asking).then((b) => new Response(b)), 2500, (t) => { this.sight = t; this.seenAt = ['', []]; this.ringAt[0] = ''; this.onward.anew(); this.aboutAt = [1e9, 0, 0] })
     const FIRSTS = (this.begin = shown(this.sight, CLEFT, OUTSET, P.SEES))
     await MeshoptDecoder.ready; unpackAside()
-    if (this.touch) this.packer = new Packer(this.gl, this.step)
+    if (this.touch) this.packer = new Packer(this.gl, this.step, () => !this.busy && !this.shot)
     // the stone that is seen on the way in comes now, the other rooms' as the works' do: by room, the nearest first
     const now = Object.entries(man.chunks).filter(([k]) => { const id = roomOf(k as Chunk['zone']); return !(id in P.SEES) || FIRSTS.includes(id) })
     for (const [k, c] of Object.entries(man.chunks)) if (!now.some(([n]) => n === k)) { const id = roomOf(k as Chunk['zone']), l = this.late.get(id) ?? { names: [], files: [], coming: null, tries: 0, failed: -1e9 }; l.names.push(k as Chunk['zone']); l.files.push('/world/' + c.file); this.late.set(id, l) }

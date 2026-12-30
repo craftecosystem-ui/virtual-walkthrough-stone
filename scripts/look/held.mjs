@@ -19,7 +19,7 @@ fs.mkdirSync(out, { recursive: true }); const { page, close } = await open(tier,
 const z = P.ZONES.find((q) => q.id === 'marble'), M = P.MARBLE, nave = P.ZONES.find((q) => q.id === 'nave'), ease = (ms) => new Promise((k) => setTimeout(k, ms))
 await page.evaluate(() => { S.e.rooms.sparing?.() })
 const look = async (name, at, to) => {
-  await stand(page, 'day', at, to); await ease(2500); await stand(page, 'day', at, to); for (let k = 0; k < 120; k++) { if (await page.evaluate(() => { S.e.film.playing = false; S.e.stream(); return !S.e.busy })) break; await ease(500) }
+  await stand(page, 'day', at, to); await ease(2500); await stand(page, 'day', at, to); for (let k = 0; k < 120; k++) { if (await page.evaluate(() => { S.e.film.playing = false; S.e.stream(); return !S.e.busy && (S.e.packer?.idle ?? true) })) break; await ease(500) }
   told[name] = await page.evaluate(() => { const { e } = S; e.u.uTime.value = 50; e.frame(0); let copies = 0, near = 0, full = 0; const lists = new Set(), shown = []
     for (const q of e.placed.values()) { if (q.near) near++; if (q.full) full++; if (q.far) shown.push([q.piece.id, q.full?.visible ? 'whole' : q.near?.visible ? 'near' : 'light']); for (const o of [q.near, q.full]) o?.traverse((m) => { if (m.isMesh) for (const g of [m.geometry, ...(m.userData.steps ?? []).map((s) => s[1])]) for (const a of [...Object.values(g.attributes), g.index]) if (a) lists.add((a.isInterleavedBufferAttribute ? a.data : a).array.buffer) }) }
     for (const b of lists) copies += b.byteLength; const C = e.camera.position.constructor, struck = []; for (let i = 1; i < 32; i++) for (let j = 1; j < 18; j++) { const v = new C(i / 16 - 1, j / 9 - 1, 0); struck.push(e.pick(v)?.piece.id ?? 0) }
@@ -32,6 +32,6 @@ try {
   await look('gallery', at, c); await look('dome', c, at)
   await look('nave', [nave.arrive[0], P.EYE, nave.arrive[1]], [nave.arrive[0] + 10, P.EYE, nave.arrive[1]]); await look('gallery-again', at, c) // away, and back to what had been let go of
   // a run in which nothing was packed says nothing of the packing
-  const chip = await page.evaluate(() => (S.e.packer === undefined ? 'none' : S.e.packer ? S.e.packer.done.pictures : 0)); if (chip !== 'none' && !!process.env.TOUCH !== chip > 0) { console.log(`WRONG: ${chip} pictures packed ${process.env.TOUCH ? 'as in the hand' : 'where a mouse is'}`); process.exitCode = 1 }
+  const chip = await page.evaluate(() => (S.e.packer === undefined ? 'none' : S.e.packer ? (S.e.packer.on ? S.e.packer.done.pictures : 'none') : 0)); if (chip !== 'none' && !!process.env.TOUCH !== chip > 0) { console.log(`WRONG: ${chip} pictures packed ${process.env.TOUCH ? 'as in the hand' : 'where a mouse is'}`); process.exitCode = 1 }
   fs.writeFileSync(path.join(out, 'told.json'), JSON.stringify(told))
 } finally { await close() }

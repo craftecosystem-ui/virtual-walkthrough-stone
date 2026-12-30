@@ -71,28 +71,30 @@ function program(gl: WebGL2RenderingContext) {
   const r = { p, from: gl.getUniformLocation(p, 'uFrom'), level: gl.getUniformLocation(p, 'uLevel'), curve: gl.getUniformLocation(p, 'uCurve') }; programs.set(gl, r); return r
 }
 /**
- * Packs `from`, a picture of w by h dots with all its levels, into a new one; `from` stays. A step draws at most about `most` blocks, and `pause` is waited for between two of them.
+ * Packs `from`, a picture of w by h dots with all its levels, into a new one; `from` stays. A step draws at most about `most` blocks, and `pause` is waited for between two of them; `given`: it is no longer wanted.
+ * The chip is not asked whether all went well: that question stops the page. `proves` asks it, once.
  * It leaves the chip's state changed: whoever calls it sets it anew. Null where the chip refuses.
  */
-export async function pack(gl: WebGL2RenderingContext, from: WebGLTexture, w: number, h: number, srgb: boolean, pause: () => Promise<void> = async () => {}, most: number | (() => number) = 131072): Promise<WebGLTexture | null> {
+export async function pack(gl: WebGL2RenderingContext, from: WebGLTexture, w: number, h: number, srgb: boolean, pause: () => Promise<void> = async () => {}, most: number | (() => number) = 131072, given = () => false): Promise<WebGLTexture | null> {
   const levels = Math.floor(Math.log2(Math.max(w, h))) + 1, W = Math.ceil(w / 4), H = Math.ceil(h / 4), { p, from: uFrom, level, curve } = program(gl), format = srgb ? SRGB_ASTC_4x4 : RGBA_ASTC_4x4
   const blocks = gl.createTexture()!, frame = gl.createFramebuffer()!, buffer = gl.createBuffer()!, to = gl.createTexture()!
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, blocks); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32UI, W, H); gl.bindTexture(gl.TEXTURE_2D, to); gl.texStorage2D(gl.TEXTURE_2D, levels, format, w, h)
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer); gl.bufferData(gl.PIXEL_PACK_BUFFER, W * H * 16, gl.STREAM_COPY); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+  const off = (r: WebGLTexture | null) => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(frame); gl.deleteTexture(blocks); gl.deleteBuffer(buffer); if (!r) gl.deleteTexture(to); return r }
   for (let l = 0; l < levels; l++) {
     const lw = Math.max(1, w >> l), lh = Math.max(1, h >> l), bw = Math.ceil(lw / 4), bh = Math.ceil(lh / 4)
     for (let y = 0; y < bh;) {
       const rows = Math.max(1, Math.floor((typeof most === 'number' ? most : most()) / bw))
       gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, blocks, 0); gl.useProgram(p); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, from); gl.bindSampler(0, null)
       for (const k of [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE, gl.STENCIL_TEST, gl.RASTERIZER_DISCARD, gl.SAMPLE_ALPHA_TO_COVERAGE]) gl.disable(k); gl.colorMask(true, true, true, true); gl.enable(gl.SCISSOR_TEST); gl.viewport(0, 0, bw, bh); gl.scissor(0, y, bw, Math.min(rows, bh - y)); gl.uniform1i(uFrom, 0); gl.uniform1i(level, l); gl.uniform1i(curve, srgb ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3)
-      y += rows; if (rows < bh) await pause(); /* the last one too: the level's bytes go over in a frame of their own */ if (gl.isContextLost()) return null
+      y += rows; if (rows < bh) await pause(); /* the last one too: the level's bytes go over in a frame of their own */ if (gl.isContextLost()) return null; if (given()) return off(null)
     }
     // a level goes over whole
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer); gl.pixelStorei(gl.PACK_ROW_LENGTH, 0); gl.pixelStorei(gl.PACK_ALIGNMENT, 4); gl.readPixels(0, 0, bw, bh, gl.RGBA_INTEGER, gl.UNSIGNED_INT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
     gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, buffer); gl.bindTexture(gl.TEXTURE_2D, to); gl.compressedTexSubImage2D(gl.TEXTURE_2D, l, 0, 0, lw, lh, format, bw * bh * 16, 0); gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null)
-    if (l < 3) await pause()
+    if (l < 3) { await pause(); if (given()) return off(null) }
   }
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(frame); gl.deleteTexture(blocks); gl.deleteBuffer(buffer); if (gl.getError() !== gl.NO_ERROR || gl.isContextLost()) { gl.deleteTexture(to); return null } return to
+  return off(gl.isContextLost() ? null : to)
 }
 
 /**
@@ -112,9 +114,9 @@ export async function proves(gl: WebGL2RenderingContext): Promise<number> {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T, null); gl.viewport(0, 0, 1, 1); gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DEPTH_TEST); gl.colorMask(false, false, false, false)
       }, 64); if (!b) return 0; spent.push(() => gl.deleteTexture(b))
       for (let l = 0; l < 3; l++) { const [x, y] = [a, b].map((t) => seen(gl, t, N >> l, l)), off = x!.map((v, i) => Math.abs(v - y![i]!)); if (Math.max(...off) > 12 || off.reduce((q, v) => q + v, 0) / off.length > 2 || Math.max(...x!) < 60) good = false }
-      if (srgb && good) { // as many blocks as a picture of 2048 dots has, twice: the first time the chip is still waking up
+      if (srgb && good) { // as many blocks as a picture of 2048 dots has, four times, and the best counts: at first the chip is still waking up
         const W = 512, to = gl.createTexture()!, f = gl.createFramebuffer()!, px = new Uint32Array(4); spent.push(() => { gl.deleteFramebuffer(f); gl.deleteTexture(to) }); gl.bindTexture(T, to); gl.texStorage2D(T, 1, gl.RGBA32UI, W, W); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, T, to, 0); gl.bindTexture(T, a); gl.useProgram(p); gl.uniform1i(from, 0); gl.uniform1i(level, 0); gl.uniform1i(curve, 1); gl.disable(gl.SCISSOR_TEST); gl.viewport(0, 0, W, W)
-        for (let k = 0; k < 2; k++) { gl.readPixels(0, 0, 1, 1, gl.RGBA_INTEGER, gl.UNSIGNED_INT, px); const t = performance.now(); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.readPixels(0, 0, 1, 1, gl.RGBA_INTEGER, gl.UNSIGNED_INT, px); speed = (W * W) / Math.max(0.5, performance.now() - t) } gl.bindFramebuffer(gl.FRAMEBUFFER, null) }
+        for (let k = 0; k < 4; k++) { gl.readPixels(0, 0, 1, 1, gl.RGBA_INTEGER, gl.UNSIGNED_INT, px); const t = performance.now(); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.readPixels(0, 0, 1, 1, gl.RGBA_INTEGER, gl.UNSIGNED_INT, px); speed = Math.max(speed, (W * W) / Math.max(0.5, performance.now() - t)) } gl.bindFramebuffer(gl.FRAMEBUFFER, null) }
     }
     return good && gl.getError() === gl.NO_ERROR && !gl.isContextLost() ? speed : 0
   } catch (e) { console.warn('[stone] pictures stay unpacked', e); return 0 } finally { spent.forEach((f) => f()) }
