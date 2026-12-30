@@ -13,6 +13,7 @@ on:
     inputs:
       base: { description: address, default: 'https://carved-mountain.vercel.app' }
       photograph: { description: 'instead: photograph the polished floor with this branch, so many rounds (96 is a visitor''s on high)', default: '' }
+      against: { description: 'and beside it the same with the engine (src) of this commit', default: '' }
 
 permissions:
   contents: read
@@ -67,7 +68,17 @@ jobs:
       - run: npx tsx scripts/look/cut.mjs out high floor "$ROUNDS"
         env:
           ROUNDS: ${{ inputs.photograph }}
-          MOST: 2100
+          MOST: 1500
+          CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+      # the same machine, the same places, only the engine of the other commit
+      - if: always() && inputs.against
+        run: |
+          git fetch -q --depth 1 origin "$AGAINST" && rm -r src && git checkout -q FETCH_HEAD -- src
+          npx tsx scripts/look/cut.mjs out/against high floor "$ROUNDS"
+        env:
+          AGAINST: ${{ inputs.against }}
+          ROUNDS: ${{ inputs.photograph }}
+          MOST: 1500
           CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

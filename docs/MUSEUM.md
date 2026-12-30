@@ -267,7 +267,7 @@ A work shown larger than life says so in the first line of its label, with its t
 | Rain, storm | chosen in the sky menu. Rain: grey sky, streaks, wet stone and rings on the water, only where no roof is above; the stored light is a dry day's, dimmed. The storm adds gusts, puddles, lightning and thunder; with reduced motion no bolt is drawn |
 | Lamp | `F` lights the way and brings out the carving; on an open work it can be moved |
 | Water | ripples, splashes and bubbles answer the visitor (`src/stone/engine/water.ts`) |
-| Photograph | the view is held still and path-traced, 48 passes, 96 on High; on Low the view is saved as it is |
+| Photograph | the view is held still and path-traced, 48 passes, 96 on High; on Low the view is saved as it is. What stone mirrors has the colour it has beside the mirror; where a lamp's brass bowl is mirrored every other ray is sent to it, each counted by how likely it was, so that its glint is as bright as ever and without grain (`src/stone/engine/glints.ts`). Run `trace` by hand with `photograph` to take and measure it on a runner, with `against` beside another commit's engine |
 
 The walking view reads stored light. It is not real-time ray tracing and must not be described as such.
 
