@@ -158,6 +158,8 @@ const OPEN = EVERY.filter((z) => !INDOOR.includes(z))
 const ROCK: P.ZoneId[] = ['cleft', 'rim', 'quarry']
 /** And what the view behind the entry screen waits for. */
 const BACKDROP: P.ZoneId[] = [...P.SEES.cleft, 'stepwell']
+/** Next in the row after those: the quarry lies under the film's first seconds. The film never waits for it: its light comes late, and a film that waited began seconds later or not at all. */
+const UNDER: P.ZoneId = 'quarry'
 
 /** How far the eye has adapted to each room's light: sky-lit marble reads white, lamp-lit rock keeps its warmth. */
 const WHITE: Partial<Record<P.ZoneId, number[]>> = { ring: [0.90, 1, 1.22], upper: [0.86, 1.02, 1.18], hall: [0.84, 1, 1.38], nave: [0.88, 1, 1.30], workshop: [0.84, 1, 1.42], bazaar: [0.96, 1, 1.08], frieze: [0.95, 1, 1.12], star: [0.96, 1, 1.12], ante: [0.93, 1, 1.18], cells: [0.98, 1, 1.02], colossus: [1.03, 1, 0.96], marble: [1.06, 1.0, 0.92], cleft: [1.06, 1, 0.93], court: [1.03, 1, 0.96] }
@@ -305,8 +307,10 @@ export class Engine {
     for (const z of Object.keys(CUBES) as P.ZoneId[]) this.queueCube(z)
     // before the doors open: the works that are seen on the way in, and the first rooms whole. The other rooms follow, nearest first, and none is seen without its works
     const ready = this.warm()
-    await this.download(); performance.mark('stone:sculptures here'); if (this.dead) return
-    const lit = Promise.all(this.begin.map((id) => this.kindle(id)))
+    // each of the first rooms is lit as soon as its own files are here and the building has been warmed: after the last sculpture, one room after another, they held the doors for half a minute on a slow line
+    let whole = false; const all = this.download().finally(() => { whole = true })
+    const lit = Promise.race([ready, all]).then(() => Promise.all(this.begin.map(async (id) => { const files = this.lits.get(id)?.files ?? []; while (!whole && !this.dead && !this.rooms.here(files)) await new Promise((ok) => setTimeout(ok, 50)); if (!this.dead) await this.kindle(id) }))); lit.catch(() => {}) // waited for further down
+    await all; performance.mark('stone:sculptures here'); if (this.dead) return
     // from here on the line is free: the other rooms' files begin to come, but are not unpacked until the first rooms stand, which would hold the doors
     this.listRooms(); this.levels(); this.rooms.follow(3, this.pull.signal); this.beyond = this.owed().reduce((n, u) => n + this.weighs(u), 0); await this.furnish(); await ready; await lit; if (this.dead) return; this.standing = true; performance.mark('stone:sculptures up'); if (get().rain) await this.wetted(); if (this.dead) return; performance.mark('stone:ready for rain')
     if (!elsewhere) await this.abreast(); if (this.dead) return; this.foreseen(); await this.answered(1000); if (this.dead) return; this.stocked = true; void this.moonUp(); this.listRooms(); this.rooms.follow(3, this.pull.signal); performance.mark('stone:doors')
@@ -370,7 +374,9 @@ export class Engine {
   private begin: P.ZoneId[] = P.SEES.cleft
   private raising = new Turns<string>(() => this.wanted())
   /** The rooms a jump or an open eye waits for. */
-  private wanted(): readonly string[] { return this.aimed?.sees ?? [...this.ahead, ...this.needed(this.flight || get().zone)] }
+  private wanted(): readonly string[] { return this.aimed?.sees ?? (get().phase !== 'walk' && this.airworthy() ? [UNDER] : [...this.ahead, ...this.needed(this.flight || get().zone)]) }
+  /** Whether the rooms the film waits for stand in their light. */
+  private airworthy() { return BACKDROP.every((z) => !this.late.has(z) && (this.lits.get(z)?.ready ?? true)) }
   /** What is missing where the visitor would go or look; and since when they are stopped before it, and when last. */
   private ahead: P.ZoneId[] = []
   private stopped = { since: 0, last: 0, kept: false }
@@ -408,7 +414,7 @@ export class Engine {
         await this.step(true); if (this.dead || !this.late.has(id)) return
         const made: Chunk[] = []; for (const [i, k] of l.names.entries()) { const job = this.making(k, got[i]); let r = job.next(); while (!r.done) { await this.step(); r = job.next() } made.push(r.value) }
         await this.handed(made); if (this.dead || !this.late.has(id)) return
-        for (const c of made) { this.scene.add(c.mesh); this.chunks.push(c) } this.sunMaps(made); this.soaked(made); this.late.delete(id); this.rooms.spent(l.files); this.mirrored = null
+        for (const c of made) { this.scene.add(c.mesh); this.chunks.push(c) } this.sunMaps(made); if (id === UNDER && get().phase !== 'walk' && this.nearing) for (const c of made) void this.cornered(c).catch(() => {}) /* under the film's first pictures it stands in plain light until its own has come */; this.soaked(made); this.late.delete(id); this.rooms.spent(l.files); this.mirrored = null
         for (const z of Object.keys(CUBES) as P.ZoneId[]) if ((this.sight?.around(CUBES[z]!.at[0], CUBES[z]!.at[2], 4)?.has(id) ?? P.SEES[z].includes(id)) && !this.cubeJobs.some((j) => j[0] === z && j[1] === 0)) { this.cubeJobs = this.cubeJobs.filter((j) => j[0] !== z); this.queueCube(z) }
       })
     }
@@ -1103,7 +1109,7 @@ export class Engine {
     const floors = P.floorsAt(a.x, a.z), y = floors.find((q) => P.zoneIn(a.x, q + P.EYE, a.z) === a.zone) ?? floors[0] ?? 0, cam = new THREE.PerspectiveCamera(95, 1, 0.05, 900), spot = new THREE.WebGLRenderTarget(16, 16)
     try {
       cam.position.set(a.x, y + P.EYE, a.z); cam.updateMatrixWorld()
-      const eye = this.camera.clone(); eye.position.copy(cam.position); eye.updateMatrixWorld(); this.fineness(eye) // the lists of faces that will be drawn there
+      const eye = this.camera.clone(); eye.position.copy(cam.position); eye.updateMatrixWorld(); this.fineness(eye); this.patches(null) // the lists of faces that will be drawn there, and their strokes with them: those of a longer list would point past the end of a shorter one
       // thing by thing, each whole and wherever it lies, seven thousandths of a second in each picture, more only where pictures take long anyway, so that the picture somebody still looks at does not stand still for it
       const up = (z: string) => a.sees.includes(z as P.ZoneId), all: THREE.Object3D[][] = [
         ...this.chunks.filter((c) => up(roomOf(c.zone)) && !this.unlit(c)).flatMap((c) => c.mesh.children.filter(inUse).map((o) => [c.mesh, o])),
@@ -1255,7 +1261,7 @@ export class Engine {
   /** What is still to come of the rooms that show from the Court, or of those that show from a room one stands in. */
   private owed(at?: P.ZoneId) { return (at ? this.needed(at) : shown(this.sight, COURT, ONWARD, P.SEES)).flatMap((z) => [stands(z), works(z)].flatMap((s) => this.rooms.owing(s))) }
   /** Whether the arrival from the air can be shown at once: it looks down on seven rooms, and they all stand. */
-  get aired() { return this.nearing && BACKDROP.every((z) => !this.late.has(z) && (this.lits.get(z)?.ready ?? true)) }
+  get aired() { return this.nearing && this.airworthy() }
   /** Whether all that takes is here within some seconds: on a slow line it is a minute away when the doors open. */
   get nearing() { const left = BACKDROP.flatMap((z) => this.rooms.owing(stands(z))).reduce((n, u) => n + this.weighs(u), 0); return left <= 0 || left / (line.speed || 2) <= LONGEST }
   /** On a slow line the doors wait a little until the rooms beyond the Court can keep ahead of whoever runs there at once. */

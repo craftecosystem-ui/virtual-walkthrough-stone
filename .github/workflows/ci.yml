@@ -2,7 +2,8 @@
 #
 # Pictures are taken on Mac runners with a graphics chip: ui-preview.yml, preview.yml and trace.yml.
 #
-# query counts: the unit tests, then tests/unit/query-counts.test.ts again with TEST_DATABASE_URL pointing at a
+# unit tests: on four machines at once, Node deals the files out (--test-shard) and each runs on one of them.
+# query counts: tests/unit/query-counts.test.ts once more, with TEST_DATABASE_URL pointing at a
 # throwaway Postgres 17 (the major Supabase runs), so that it checks its statement counts and SQL on Postgres
 # as well as on the SQLite they always run against.
 name: ci
@@ -22,6 +23,23 @@ env:
   NEXT_TELEMETRY_DISABLED: 1
 
 jobs:
+  unit:
+    name: unit tests ${{ matrix.part }}/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: pip install --quiet --break-system-packages numpy scipy pillow # for the sheets of carving
+      - run: npx tsx --conditions=react-server --test --test-shard=${{ matrix.part }}/4 "tests/unit/*.test.ts"
   query-counts:
     name: query counts (postgres)
     runs-on: ubuntu-latest
@@ -47,8 +65,6 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      - run: pip install --quiet --break-system-packages numpy scipy pillow # for the sheets of carving
-      - run: npm test
       # The bazaar's and the payments' tests want a database that is migrated and named as in deploy.yml, and run on Postgres there.
       - run: npx tsx --conditions=react-server --test tests/unit/query-counts.test.ts
         env:

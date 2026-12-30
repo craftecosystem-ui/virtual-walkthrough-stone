@@ -297,7 +297,7 @@ What is downloaded, and when:
 | `<id>.steps`, `<id>.full.steps`, coarser faces over the same corners | 86 MB | each with its close copy or whole scan |
 
 The loading screen waits for what is seen from the Cleft, about 30, 42 or 60 MB on Low, Medium and High. On a line slower than about 25 Mbit/s the doors wait up to
-5 seconds more, so that the rooms beyond keep ahead. The flight in needs seven rooms; if they are not there after 10 seconds, the visit begins on foot in the Cleft.
+5 seconds more, so that the rooms beyond keep ahead. The flight in needs seven rooms; if they are not there after 15 seconds, the visit begins on foot in the Cleft.
 
 The order is kept by `engine/rooms.ts` and `engine/ahead.ts`: it is asked again before every file, so it turns with the visitor. Only the order differs; no file is made smaller. A jump to
 another room is dark for 0.45 seconds at most for the finer things and 1.7 for the whole room (`opens` in `engine.ts`, `cut()` in `ui/session.ts`). Whoever goes to a room that is not here yet stays

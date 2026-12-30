@@ -83,7 +83,7 @@ export function attach(e: Engine) {
 export function backdrop() { if (engine) engine.entering = false; engine?.film.play(0, filmEnd()); set({ phase: 'ready' }) }
 let passing = false
 /** So many milliseconds somebody who has pressed "Enter" is kept at the opening page for the flight; then they begin on foot. */
-const PATIENT = 10000
+const PATIENT = 15000
 /** Whether they are at the opening page still and on the way nowhere; then the work behind it goes on. */
 export function remains() { const e = engine, out = !!e && !passing && !waiting && !pending && get().phase === 'ready'; if (out) e.entering = false; return out }
 /** From the opening page into the museum. What the card has been asked for behind it is done first: one stays where one is, with the button pressed, and never sees a room or a change that stands still. */
