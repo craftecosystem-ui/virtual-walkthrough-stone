@@ -110,7 +110,7 @@ names are in `ZONES`, the stands in `SLOTS`, the things to do in `STATIONS`.
 | `frieze` | The Gallery of Reliefs | a crescent 12 m wide and 8.6 m high round the well, nine flat bays a side, sixteen great panels carved after works of the collection | 5 |
 | `ante` | The Dark Room | eight sides, 10 m across, almost no light, so that the eye opens before the Colossus | · |
 | `colossus` | Court of the Colossus | 34 × 28 m under the sky, blind arcades and a channel of water; a Buddha 15 m high, after a Gandharan figure in the collection, in a niche of 19 m | · |
-| `star` | The Star Chamber | 24 m across, gold stars on a blue dome of eleven courses, 12.6 m high, a midday beam on the sun god | 9 |
+| `star` | The Star Chamber | 24 m across, small points of gold on a stone dome of eleven courses, ring within ring, 12.6 m high, a midday beam on the sun god | 9 |
 | `quarry` | The Quarry | an open wedge between the Nave and the Workshop, blocks cut and never fetched | 5 |
 | `lotus` | The Lotus Court | an open wedge between the Bazaar and the White Gallery, a star of water with a lotus of stone | 1 |
 | `rim` | The Rim | a terrace 43 m up, over the whole palace | 3 |
