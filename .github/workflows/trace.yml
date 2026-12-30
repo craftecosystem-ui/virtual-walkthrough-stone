@@ -95,6 +95,7 @@ jobs:
     env:
       CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
       AGAINST: ${{ inputs.held }}
+      TOUCH: 1 # what is let go of and packed, is so on devices held in the hand
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -141,6 +142,7 @@ jobs:
     env:
       CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
       AGAINST: ${{ inputs.lost || inputs.held }}
+      TOUCH: 1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
