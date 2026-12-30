@@ -158,8 +158,8 @@ const OPEN = EVERY.filter((z) => !INDOOR.includes(z))
 const ROCK: P.ZoneId[] = ['cleft', 'rim', 'quarry']
 /** And what the view behind the entry screen waits for. */
 const BACKDROP: P.ZoneId[] = [...P.SEES.cleft, 'stepwell']
-/** What is sent for before the film, in this order. It does not wait for the last of them: the quarry lies under its first seconds, but its light comes late, and a film that waited for it did not come at all. */
-const FLOWN: P.ZoneId[] = [...new Set<P.ZoneId>([...BACKDROP, 'quarry'])]
+/** Next in the row after those: the quarry lies under the film's first seconds. The film never waits for it: its light comes late, and a film that waited began seconds later or not at all. */
+const UNDER: P.ZoneId = 'quarry'
 
 /** How far the eye has adapted to each room's light: sky-lit marble reads white, lamp-lit rock keeps its warmth. */
 const WHITE: Partial<Record<P.ZoneId, number[]>> = { ring: [0.90, 1, 1.22], upper: [0.86, 1.02, 1.18], hall: [0.84, 1, 1.38], nave: [0.88, 1, 1.30], workshop: [0.84, 1, 1.42], bazaar: [0.96, 1, 1.08], frieze: [0.95, 1, 1.12], star: [0.96, 1, 1.12], ante: [0.93, 1, 1.18], cells: [0.98, 1, 1.02], colossus: [1.03, 1, 0.96], marble: [1.06, 1.0, 0.92], cleft: [1.06, 1, 0.93], court: [1.03, 1, 0.96] }
@@ -355,7 +355,7 @@ export class Engine {
   private late = new Map<P.ZoneId, { names: Chunk['zone'][]; files: string[]; coming: Promise<void> | null; tries: number; failed: number }>()
   /** What has to stand for this picture: what shows in it, from the top only what lies open to the sky; behind closed eyes all that can be seen from here. */
   private needed(zone: P.ZoneId) {
-    const p = this.camera.position; if (!this.sight?.knows(p.x, p.y, p.z) && (zone === 'rim' || p.y > ALOFT)) { if (get().phase !== 'walk') return get().phase === 'film' || this.nearing ? FLOWN : [zone] /* nobody will fly: its rooms do not stand before those one walks to */; return this.inLens(OPEN, zone) }
+    const p = this.camera.position; if (!this.sight?.knows(p.x, p.y, p.z) && (zone === 'rim' || p.y > ALOFT)) { if (get().phase !== 'walk') return get().phase === 'film' || this.nearing ? BACKDROP : [zone] /* nobody will fly: its rooms do not stand before those one walks to */; return this.inLens(OPEN, zone) }
     const all = this.waitsFor(zone); if (this.eyes || this.post.fade <= 0) return all
     return this.inLens(all, zone)
   }
@@ -372,7 +372,9 @@ export class Engine {
   private begin: P.ZoneId[] = P.SEES.cleft
   private raising = new Turns<string>(() => this.wanted())
   /** The rooms a jump or an open eye waits for. */
-  private wanted(): readonly string[] { return this.aimed?.sees ?? [...this.ahead, ...this.needed(this.flight || get().zone)] }
+  private wanted(): readonly string[] { return this.aimed?.sees ?? (get().phase !== 'walk' && this.airworthy() ? [UNDER] : [...this.ahead, ...this.needed(this.flight || get().zone)]) }
+  /** Whether the rooms the film waits for stand in their light. */
+  private airworthy() { return BACKDROP.every((z) => !this.late.has(z) && (this.lits.get(z)?.ready ?? true)) }
   /** What is missing where the visitor would go or look; and since when they are stopped before it, and when last. */
   private ahead: P.ZoneId[] = []
   private stopped = { since: 0, last: 0, kept: false }
@@ -1257,7 +1259,7 @@ export class Engine {
   /** What is still to come of the rooms that show from the Court, or of those that show from a room one stands in. */
   private owed(at?: P.ZoneId) { return (at ? this.needed(at) : shown(this.sight, COURT, ONWARD, P.SEES)).flatMap((z) => [stands(z), works(z)].flatMap((s) => this.rooms.owing(s))) }
   /** Whether the arrival from the air can be shown at once: it looks down on seven rooms, and they all stand. */
-  get aired() { return this.nearing && BACKDROP.every((z) => !this.late.has(z) && (this.lits.get(z)?.ready ?? true)) }
+  get aired() { return this.nearing && this.airworthy() }
   /** Whether all that takes is here within some seconds: on a slow line it is a minute away when the doors open. */
   get nearing() { const left = BACKDROP.flatMap((z) => this.rooms.owing(stands(z))).reduce((n, u) => n + this.weighs(u), 0); return left <= 0 || left / (line.speed || 2) <= LONGEST }
   /** On a slow line the doors wait a little until the rooms beyond the Court can keep ahead of whoever runs there at once. */
