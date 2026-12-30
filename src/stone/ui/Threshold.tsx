@@ -89,7 +89,7 @@ export function Threshold({ leaving }: { leaving: boolean }) {
         <button ref={go} type="button" className="ui-btn ui-entry__enter" disabled={leaving} {...way('enter', () => enter())}>{t('door.enter')}</button>
         {offered('guide') && <button type="button" className="ui-btn ui-btn--ghost ui-entry__tour" disabled={leaving} {...way('guide', () => startGuide())}>{t('walk.start')}</button>}
         {offered('film') && <button type="button" className="ui-btn ui-btn--ghost ui-entry__tour" disabled={leaving} {...way('film', playFilm)}>{t('door.film', { time: clock(filmEnd()) })}</button>}
-        <p className="ui-entry__ready-note">{still ? t('door.still') : flies ? t('door.arrive') : '\u00a0'}</p>
+        <p className="ui-entry__ready-note" role="status">{heard ? t('door.opening') : still ? t('door.still') : flies ? t('door.arrive') : '\u00a0'}</p>
         <label className="st-switch st-entry__sound"><input type="checkbox" role="switch" checked={sound} onChange={(e) => setPrefs({ sound: e.target.checked })} /><span aria-hidden="true" /><b>{t('door.sound')}</b></label>
       </div> : undefined}
     </Shell>
