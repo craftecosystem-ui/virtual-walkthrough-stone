@@ -14,8 +14,6 @@
   ["back/3/live", "windows-latest"],
   ["line/3/here", "ubuntu-latest"],
   ["keys/0/here", "windows-latest"],
-  ["pictures/0/here", "windows-latest"],
-  ["pictures/0/live", "windows-latest"],
   ["line/6/here", "ubuntu-latest"],
   ["soon/6/here", "windows-latest"],
   ["quick/stand/here", "windows-latest"],
@@ -36,5 +34,13 @@
   ["thin/walk/live", "windows-latest"],
   ["back/0/here", "windows-latest"],
   ["back/0/live", "windows-latest"],
-  ["thin/jump/live", "windows-latest"]
+  ["thin/jump/live", "windows-latest"],
+  ["pictures/1/here", "windows-latest"],
+  ["pictures/1/live", "windows-latest"],
+  ["pictures/2/here", "windows-latest"],
+  ["pictures/2/live", "windows-latest"],
+  ["pictures/3/here", "windows-latest"],
+  ["pictures/3/live", "windows-latest"],
+  ["pictures/4/here", "windows-latest"],
+  ["pictures/4/live", "windows-latest"]
 ]
