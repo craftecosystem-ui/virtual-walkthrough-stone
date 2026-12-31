@@ -61,6 +61,11 @@ function Bringing() {
     </div>
   )
 }
+/** Stands with nothing on them say nothing by themselves: whoever sees them is told, until the works are there. */
+function Missing() {
+  const lost = useStone((s) => s.lost && s.phase === 'walk' && !s.bringing && !s.coming), { t } = useT()
+  return <div className="st-missing" role="status">{lost && <span className="ui-panel">{t('works.lost')}</span>}</div>
+}
 type Handle = { gl?: unknown; store: { getState: () => Record<string, unknown>; setState: typeof set; subscribe: typeof subscribe }; teleport: (x: number, z: number, yaw?: number, pitch?: number, y?: number) => void; engine?: Engine; /** the light with the sun this many degrees up */ sky?: (el: number) => void }
 /** The hook the performance and screenshot tools drive (walkthrough-performance, references/harness.md). */
 const handle = (e: Engine): Handle => ({
@@ -248,7 +253,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
           {phase === 'inspect' && page.closer && <Closer />}
           {phase === 'walk' && !page.station && <Drawers sheet={page.sheet} company={company} />}
           {phase === 'film' && <Film />}
-          <Bringing />
+          <Bringing /><Missing />
           {page.shoot && <PhotoMode />}
           {again ? <Applying lost={again === 'lost'} /> : (door || outside) && <Threshold leaving={!outside} />}
         </div>

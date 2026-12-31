@@ -73,8 +73,8 @@ async function once(url: string, o: Asking, past: boolean, squeezed = false): Pr
 const pause = (ms: number, s?: AbortSignal) => new Promise<void>((ok, no) => { const off = () => { clearTimeout(t); no(ended(s!)) }, t = setTimeout(() => { s?.removeEventListener('abort', off); ok() }, ms); s?.addEventListener('abort', off, { once: true }) })
 
 async function asked(url: string, o: Asking) {
-  const pauses = o.pauses ?? PAUSES, from = o.home ?? home, first = from.of(url); let hangs = 0
-  // at the CDN once; whatever is wrong there, the site has the same file, and is asked in the same breath
+  const pauses = o.pauses ?? PAUSES, from = o.home ?? home, first = from.of(url), own = from.spare(url) ?? url; let hangs = 0
+  // at the CDN once; whatever is wrong there, the site has the same file (of the sculptures the small copies), and is asked in the same breath
   if (first) {
     if (o.signal?.aborted) throw ended(o.signal)
     try { return await once(first, { ...o, silent: Math.min(o.silent ?? PATIENCE, PATIENCE), there: from }, false, Home.packed(first)) } catch (e) { if (o.signal?.aborted || !(e instanceof Lost)) throw e; if (!e.queued) from.lost(e.status, e.mute) }
@@ -83,7 +83,7 @@ async function asked(url: string, o: Asking) {
     if (o.signal?.aborted) throw ended(o.signal)
     // a sculpture is nowhere else: it is asked for by way of the site, and given up for now where that host is silent still or has long been dead; it is asked for again quietly (rooms.ts)
     const vain = from.hopeless(url), dead = vain && from.dead; if (dead && !from.probes()) throw new Lost(url, 0, 'its host is away', true)
-    try { return await once(url, vain ? { ...o, silent: Math.min(o.silent ?? PATIENCE, PATIENCE), there: from } : o, k > 0) } catch (e) { if (vain && e instanceof Lost && !e.queued && !o.signal?.aborted) from.lost(e.status, e.mute); if ((vain && e instanceof Lost && (dead || e.mute)) || o.signal?.aborted || !(e instanceof Lost) || !e.passing || k >= pauses.length || (e.mute && ++hangs >= (o.hangs ?? Infinity))) throw e }
+    try { return await once(own, vain ? { ...o, silent: Math.min(o.silent ?? PATIENCE, PATIENCE), there: from } : o, k > 0) } catch (e) { if (vain && e instanceof Lost && !e.queued && !o.signal?.aborted) from.lost(e.status, e.mute); if ((vain && e instanceof Lost && (dead || e.mute)) || o.signal?.aborted || !(e instanceof Lost) || !e.passing || k >= pauses.length || (e.mute && ++hangs >= (o.hangs ?? Infinity))) throw e }
     await pause(pauses[k] * (1 + 0.3 * Math.random()), o.signal)
   }
 }

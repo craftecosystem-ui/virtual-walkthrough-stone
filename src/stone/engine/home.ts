@@ -12,14 +12,17 @@ export const PATIENCE = 5000
 /** Lists that name the rest belong to the site: they say what this build needs. */
 const OURS = /^\/(world|pieces)\/(?!.*\.json$)/
 
+/** `spare`: where the site itself has the sculptures' small copies and the lists about them (scripts/deploy/spare.mjs). */
+interface At { world?: string; pieces?: string; spare?: string }
+
 export class Home {
   private until = -Infinity
   /** When the last byte came from there. What the site sends meanwhile says nothing about this host: while it was counted, a CDN gone silent held each room for up to 45 seconds. */
   heard = -Infinity
-  constructor(private at: { world?: string; pieces?: string }, private now: () => number = () => performance.now(), private here = typeof location === 'undefined' ? '' : location.origin) {}
+  constructor(private at: At, private now: () => number = () => performance.now(), private here = typeof location === 'undefined' ? '' : location.origin) {}
   /** The address to try first, or nothing if that is the site's own. */
   of(url: string): string | null {
-    const p = this.here && url.startsWith(this.here + '/') ? url.slice(this.here.length) : url, m = OURS.exec(p), to = m && this.at[m[1] as 'world' | 'pieces']
+    const p = this.path(url), m = OURS.exec(p), to = m && this.at[m[1] as 'world' | 'pieces']
     return to && this.now() >= this.until ? to + p.slice(m[1].length + 1) : null
   }
   /** Since when every question has failed; and when one was last let through all the same. */
@@ -36,12 +39,15 @@ export class Home {
   get dead() { return this.now() < this.until && this.now() - this.failing >= PATIENCE }
   /** Whether this question may go out to a dead host, as the one that finds out. */
   probes() { const t = this.now(); if (t - this.tried < PATIENCE) return false; this.tried = t; return true }
+  /** Where the site has this file of its own, if that is not the address it is known by: what lies under /pieces there it only sends on to the CDN. */
+  spare(url: string): string | null { const m = this.at.spare && /^\/pieces\/([\w-]+\.far\.glb|(?:full|steps)\.json)$/.exec(this.path(url)); return m ? `${this.here}${this.at.spare}/${m[1]}` : null }
+  private path(url: string) { return this.here && url.startsWith(this.here + '/') ? url.slice(this.here.length) : url }
   /** The site has no copy of its own of this file and only sends the question on to that same host, which did not answer just now. */
-  hopeless(url: string) { const m = OURS.exec(this.here && url.startsWith(this.here + '/') ? url.slice(this.here.length) : url); return !!m && m[1] === 'pieces' && !!this.at.pieces && this.now() < this.until }
+  hopeless(url: string) { const m = OURS.exec(this.path(url)); return !!m && m[1] === 'pieces' && !this.spare(url) && !!this.at.pieces && this.now() < this.until }
   /** Whether a file comes from there packed for the way: the browser keeps that to itself where the file is another host's. */
   static packed(url: string) { return /\/world\/[^?]*\.glb$/.test(url) }
 }
-let at: { world?: string; pieces?: string } = {}; try { at = JSON.parse(told || '{}') as typeof at } catch { /* as if there were none */ }
+let at: At = {}; try { at = JSON.parse(told || '{}') as typeof at } catch { /* as if there were none */ }
 export const home = new Home(at)
 /** The CDN's own address, for the page to join it before the museum asks for anything. */
 export const far = /^https?:\/\/[^/]+/.exec(at.world ?? at.pieces ?? '')?.[0]

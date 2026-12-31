@@ -22,7 +22,6 @@ import { tr } from '../i18n'
 import { house } from '../i18n/more/house'
 import type { Guide } from '../tour/guide'
 import type { PerchId } from '../aloft/perch'
-import { json } from '../engine/again'
 
 let engine: Engine | null = null
 export const current = () => engine
@@ -62,7 +61,6 @@ export const cue = (c: Cue) => { if (getPrefs().sound) noise?.(c) }
 let idle = 0
 export function attach(e: Engine) {
   engine = e; e.visitor.onStation = openStation
-  void json<Record<string, number>>('/pieces/full.json').then((j) => { sizes = j }).catch(() => {})
   // The film as the page needs it: it can be paused, and with motion reduced it is shown as a sequence of still views.
   const step = e.film.update.bind(e.film); let clock = 0
   e.film.update = (dt) => {
@@ -314,9 +312,8 @@ export function neighbours(id: string): [Piece, Piece] | null {
 export function setHour(h: Hour) { holdHour(h) }
 
 /** Which works have a full-detail file (written by the export; the browser already has it from the renderer's own request). */
-let sizes: Record<string, number> = {}
 /** True while the scan's every triangle is still on its way; false once it is here, or where this device or work has none. */
-export const detailComing = (id: string) => { const e = engine, q = e?.stood(id); return !!q && !q.full && e!.tier !== 'low' && !!sizes[q.piece.model.split('/').pop() ?? ''] }
+export const detailComing = (id: string) => { const e = engine, q = e?.stood(id); return !!q && !q.full && e!.tier !== 'low' && !!e!.fullSize[q.piece.model.split('/').pop() ?? ''] }
 
 /** The work one stands before: near, on the side one looks to, with no wall between. The nearer and the straighter ahead wins, as in the museum of clay. */
 const eye = new Vector3(), dir = new Vector3()

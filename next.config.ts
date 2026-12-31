@@ -2,9 +2,9 @@ import fs from 'node:fs'
 import type { NextConfig } from 'next'
 
 /** Where the sculptures are, when they are not in this deployment (scripts/deploy/pieces.mjs). */
-const { base: cdn = null, world = null } = fs.existsSync('assets.json') ? (JSON.parse(fs.readFileSync('assets.json', 'utf8')) as { base?: string; world?: string }) : {}
+const { base: cdn = null, world = null, spare = null } = fs.existsSync('assets.json') ? (JSON.parse(fs.readFileSync('assets.json', 'utf8')) as { base?: string; world?: string; spare?: string }) : {}
 /** The same, and where the rooms' files are (scripts/deploy/world.mjs), for the page itself: it asks there first and is not sent on by this site (src/stone/engine/home.ts). */
-const assets = cdn || world ? { NEXT_PUBLIC_ASSETS: JSON.stringify({ ...(world ? { world } : {}), ...(cdn ? { pieces: `${cdn}/pieces` } : {}) }) } : {}
+const assets = cdn || world ? { NEXT_PUBLIC_ASSETS: JSON.stringify({ ...(world ? { world } : {}), ...(cdn ? { pieces: `${cdn}/pieces`, ...(spare ? { spare } : {}) } : {}) }) } : {}
 
 /**
  * Sutradhar, the museums' common office, under /sutradhar of this site when SUTRADHAR_URL names its deployment: https://<host> and
@@ -67,6 +67,7 @@ const nextConfig: NextConfig = {
       { source: '/world/:file.webp', headers: immutable },
       { source: '/world/manifest.json', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },
       { source: '/pieces/:path*', headers: immutable },
+      { source: '/spare/:release([0-9a-f]{12})/:file', headers: forever }, // the small copies of the sculptures (scripts/deploy/spare.mjs)
       { source: '/games/:path*', headers: immutable },
       { source: '/making/:path*', headers: immutable },
       { source: '/admin/:path*', headers: [{ key: 'X-Frame-Options', value: 'DENY' }, { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" }] },

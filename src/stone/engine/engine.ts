@@ -432,6 +432,13 @@ export class Engine {
   /** Once every work has stood, one that is hung anew (the studio) comes as it comes. */
   private hung = false
   /** A work in sight that is not up yet; not one that could not be had. */
+  private askedFor = 0
+  /** Whether works that would show from here are missing because they could not be had: the visitor is told, for a stand with nothing on it says nothing. Looked at twice a second. */
+  private missing(zone: P.ZoneId, now = performance.now()) {
+    if (now - this.askedFor < 500) return; this.askedFor = now; const p = this.camera.position; let lost = false
+    if (!this.hung) { const sees = this.needed(zone); for (const q of this.placed.values()) if (!q.far && q.lost > 0 && !this.rooms.hopeless(this.urlOf(q, 'far')) && due(q.slot.zone, Math.hypot(q.slot.x - p.x, q.slot.z - p.z), sees, this.about?.works)) { lost = true; break } }
+    if (lost !== get().lost) set({ lost })
+  }
   private bare(zone: P.ZoneId) {
     if (this.hung) return false
     const sees = this.needed(zone), p = this.camera.position, now = performance.now(); let lack = false, more = false
@@ -1190,7 +1197,7 @@ export class Engine {
   /** How tall a work stands on the screen, in the picture's own pixels. */
   private tall(q: Placed, d: number) { return (q.piece.height / Math.max(0.3, d - q.radius)) * (this.canvas.height / (2 * Math.tan((this.camera.fov * Math.PI) / 360))) }
   /** Which pieces have every triangle and the scanner's own pictures on file, and what each weighs. */
-  private fullSize: Record<string, number> = {}
+  fullSize: Record<string, number> = {}
   /** Anywhere near the visitor a work is the whole scan, every triangle of it; the lighter copies only stand where they cannot be told from it. */
   private streamFull() {
     const T = this.grade, e = this.camera.position, held = [...this.placed.values()].filter((q) => q.full); if (!T.full) return
@@ -1913,6 +1920,7 @@ export class Engine {
     if (this.storm && this.rain) this.flash(dt, s.still)
     { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.rain?.fallen ?? 0, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court') && (ours?.life('court') ?? true), free && sees.includes('stepwell') && (ours?.life('stepwell') ?? true), s.still); this.cloth?.update(dt, sees.includes('bazaar'), this.visitor.pos, s.still); this.signs?.show(EVERY); this.marks?.update(dt, c.position, this.expo, s.phase === 'walk' && !this.flight, !this.inspect && !this.film.playing) }
     if (this.seen(zone).includes('frieze')) void this.panelling()
+    if (this.stocked && step === undefined) this.missing(zone)
     if (this.stocked && step === undefined && (this.late.size || !this.hung || [...this.lits.values()].some((l) => !l.ready)) && [this.lacking(zone), this.bare(zone)].includes(true)) this.post.shut = 0 // the head has turned to it in this very picture
     this.show(zone, c, air, !this.eyes); this.panels?.update(this.expo, 0.7 - 0.3 * (this.u.uW.value as THREE.Vector3).z - 0.12 * (this.u.uRain.value as number), this.post.wb, this.post.seen, this.seen(zone).includes('court'))
     // the rooms' own light last, out of what weather and lightning have made of the common one in this very picture

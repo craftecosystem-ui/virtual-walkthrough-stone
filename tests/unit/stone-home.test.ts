@@ -33,6 +33,16 @@ test('a silent CDN is left in time whatever the site sends meanwhile; a sculptur
   await bytes(ROOM, { ...n, home: new Home(AT), silent: 60, queued: 60000 }).then(() => assert.ok(performance.now() - t < 900), assert.fail); await site
   const dead = net(mute, mute); h.lost(0); const s = performance.now(); assert.ok(h.hopeless('/pieces/a.glb') && !h.hopeless(ROOM) && !h.hopeless('/pieces/full.json')); await assert.rejects(bytes('/pieces/a.glb', { ...dead, home: h, silent: 60 }), (e: Lost) => e.mute && e.passing); assert.deepEqual(dead.asked, ['site']); assert.ok(performance.now() - s < 500)
 })
+test('where the CDN does not answer the small copies of the sculptures and the lists about them come from the site itself, under a path of their own; everything else as before', async () => {
+  const h = new Home({ ...AT, spare: '/spare/0123456789ab' }, () => 0, HERE), asked: string[] = [], get = (async (u: string) => { asked.push(u); return u.startsWith(CDN) ? refused() : good() }) as unknown as typeof fetch, o = { get, home: h, pauses: [1e9] }
+  await bytes('/pieces/nandi.far.glb', o); await bytes(`${HERE}/pieces/durga.far.glb`, o); await json('/pieces/full.json', o)
+  assert.deepEqual(asked, [`${CDN}/pieces/nandi.far.glb`, `${HERE}/spare/0123456789ab/nandi.far.glb`, `${HERE}/spare/0123456789ab/durga.far.glb`, `${HERE}/spare/0123456789ab/full.json`])
+  assert.ok(!h.hopeless('/pieces/nandi.far.glb')); assert.ok(h.hopeless('/pieces/nandi.glb')); for (const u of ['/pieces/nandi.glb', '/pieces/nandi.full.glb', '/pieces/nandi.steps', '/world/a.far.glb', '/pieces/../a.far.glb']) assert.equal(h.spare(u), null, u); assert.equal(new Home(AT).spare('/pieces/nandi.far.glb'), null)
+})
+test('a build keeps the small copy of every sculpture in the site, and nothing larger', async () => {
+  const { SPARED } = (await import('../../scripts/deploy/spare.mjs' as string)) as { SPARED: RegExp }, files = fs.readdirSync('public/pieces'), kept = files.filter((f) => SPARED.test(f))
+  assert.deepEqual(files.filter((f) => /^[\w-]+\.glb$/.test(f)).filter((f) => !kept.includes(f.replace('.glb', '.far.glb'))), []); assert.ok(kept.includes('full.json') && kept.includes('steps.json')); assert.ok(kept.reduce((n, f) => n + fs.statSync(`public/pieces/${f}`).size, 0) < 40e6)
+})
 test('on a slow line that lives, neither a file that never had its turn nor one that broke off sends the others away from the CDN', async () => {
   const h = new Home(AT), stream = () => new Response(new ReadableStream({ start(c) { let k = 0; const t = setInterval(() => { c.enqueue(new Uint8Array(1)); if (++k === 30) { clearInterval(t); c.close() } }, 20) } }))
   const slow = net(stream), other = bytes('/world/a.glb', { ...slow, home: h, silent: 2000 }), waits = net(() => new Promise<Response>(() => {}))
