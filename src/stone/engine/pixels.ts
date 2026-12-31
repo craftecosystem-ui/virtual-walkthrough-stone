@@ -1,4 +1,4 @@
-import { blob, letting } from './again'
+import { blob, handing, letting } from './again'
 import { home } from './home'
 import { ways } from './lanes'
 import { line } from './line'
@@ -13,7 +13,7 @@ export class Pixels {
   private over = false
   private gone = new AbortController()
   constructor() {
-    try { for (let k = 0; k < 2; k++) { const w = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module', name: 'pictures' }); w.onmessage = (e: MessageEvent<{ id: number; data?: Uint8ClampedArray; lost?: string; came?: number; away?: boolean; letGo?: string; fed?: boolean }>) => { if (e.data.fed) { home.brings(undefined, false); return this.feed(w) } if (e.data.letGo) return letting.go(e.data.letGo); if (e.data.away) return home.hearsay(); if (e.data.came !== undefined) { line.came(e.data.came, { whole: true }); this.waiting.get(e.data.id)?.came(); return } const q = this.waiting.get(e.data.id); this.waiting.delete(e.data.id); if (e.data.data) q?.done(e.data.data); else q?.fail(e.data.lost) }; w.onerror = () => this.dismiss(); this.hands.push(w) } } catch { this.dismiss() }
+    try { for (let k = 0; k < 2; k++) { const w = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module', name: 'pictures' }); w.onmessage = (e: MessageEvent<{ id: number; data?: Uint8ClampedArray; lost?: string; came?: number; away?: boolean; letGo?: string; fed?: boolean; handOver?: string; whole?: Uint8Array }>) => { if (e.data.handOver) return handing.over(e.data.handOver, e.data.whole!); if (e.data.fed) { home.brings(undefined, false); return this.feed(w) } if (e.data.letGo) return letting.go(e.data.letGo); if (e.data.away) return home.hearsay(); if (e.data.came !== undefined) { line.came(e.data.came, { whole: true }); this.waiting.get(e.data.id)?.came(); return } const q = this.waiting.get(e.data.id); this.waiting.delete(e.data.id); if (e.data.data) q?.done(e.data.data); else q?.fail(e.data.lost) }; w.onerror = () => this.dismiss(); this.hands.push(w) } } catch { this.dismiss() }
     home.fed = this.feed
   }
   /** Files are coming from the CDN: the helpers that wait for one are told, but for the one it came to. */

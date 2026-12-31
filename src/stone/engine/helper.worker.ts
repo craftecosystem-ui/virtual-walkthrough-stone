@@ -6,7 +6,7 @@
  * `ways`: finds the ways (router.worker.ts). `tree`: grows the tree the photograph's rays walk through (tree.worker.ts). Any other: turns a picture file into its pixels, as unpacking and reading back a sheet of 2048 × 2048 holds a
  * thread for tens of milliseconds, which would be a visible hitch while someone walks. In: { id, url, w, h }. Out: { id, data }, or { id } when it could not be read, with `lost` when it could not be had.
  */
-import { blob, letting, Lost } from './again'
+import { blob, handing, letting, Lost } from './again'
 import { home } from './home'
 
 const picture = async (e: MessageEvent<{ id: number; url: string; w: number; h: number; away?: boolean; fed?: boolean }>) => {
@@ -27,4 +27,4 @@ if (me.name === 'ways' || me.name === 'tree') {
   // the bundler writes `typeof window` as a page's into every file, and three and three-mesh-bvh leave their number there as they load: without this the tree's part never comes up
   if (me.name === 'tree') (self as unknown as { window?: unknown }).window ??= self
   ;(me.name === 'tree' ? import('./tree.worker') : import('./router.worker')).then(() => { for (const e of early) me.onmessage?.(e) }, (e) => me.postMessage({ k: 'lost', why: String(e), lost: String(e) }))
-} else { me.onmessage = picture; home.told = () => me.postMessage({ away: true }); home.fed = () => me.postMessage({ fed: true }); letting.go = (url) => me.postMessage({ letGo: url }) }
+} else { me.onmessage = picture; home.told = () => me.postMessage({ away: true }); home.fed = () => me.postMessage({ fed: true }); letting.go = (url) => me.postMessage({ letGo: url }); handing.over = (url, whole) => me.postMessage({ handOver: url, whole }) }

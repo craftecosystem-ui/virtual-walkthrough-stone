@@ -96,3 +96,14 @@ test('whoever turns away and comes back is brought only the rest', async () => {
   const first = bytes('/world/left.ktx2', { get, pauses: quick, signal: go.signal }); setTimeout(() => go.abort(), 20); await assert.rejects(first)
   assert.deepEqual(new Uint8Array(await bytes('/world/left.ktx2', { get, pauses: quick })), file); assert.deepEqual(asked, [null, 'bytes=100000-'])
 })
+test('the page’s own work is not the site’s silence either: what came meanwhile is heard before anything is broken off', async () => {
+  let n = 0; const get = (async () => { n++; return new Response(new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new Uint8Array(4)); setTimeout(() => { const t = performance.now(); while (performance.now() - t < 1200); setTimeout(() => { c.enqueue(new Uint8Array(4)); c.close() }, 30) }, 10) } }), { headers: { 'content-length': '8' } }) }) as unknown as typeof fetch
+  assert.equal((await bytes('/world/busy.ktx2', { get, silent: 700, queued: 700, pauses: quick })).byteLength, 8); assert.equal(n, 1)
+})
+test('a rest that never answers does not cost what has come: it is asked for once more', async () => {
+  const file = new Uint8Array(200000).fill(3), asked: (string | null)[] = []
+  const get = (async (_: string, o?: RequestInit) => { asked.push(new Headers(o?.headers).get('range')); if (asked.length === 1) { let k = 0; return new Response(new ReadableStream<Uint8Array>({ pull(c) { if (k++) c.error(new TypeError('network error')); else c.enqueue(file.slice(0, 100000)) } }), { headers: { 'content-length': '200000' } }) }
+    if (asked.length === 2) return new Promise<Response>(() => {}); return new Response(file.slice(100000), { status: 206, headers: { 'content-length': '100000' } }) }) as unknown as typeof fetch
+  // the first test that was given a rest has shown that this browser may ask for one; a refusal alone makes it doubt that
+  assert.deepEqual(new Uint8Array(await bytes('/world/mute.ktx2', { get, silent: 60, queued: 60, pauses: quick })), file); assert.deepEqual(asked, [null, 'bytes=100000-', 'bytes=100000-'])
+})
