@@ -201,10 +201,21 @@ then follows the frame time. A level the visitor picks stays as picked: nothing 
 of older frames. Bounced light is worked out beforehand and stored, so the walking view is not real-time ray tracing. The
 photograph is a path tracer: it holds the view still and follows the light through 48 passes, or 96 on High.
 
-The museum comes room by room, ahead of the visitor. While the entry screen shows, only the rooms that can be seen from the way in are downloaded: about 30, 42 or
-60 MB on Low, Medium and High. The others follow by themselves, those that will be seen soonest first: a room's stone and light, then its works as they look from
+The museum comes room by room, ahead of the visitor. While the entry screen shows, only the rooms that can be seen from the way in are downloaded: at most 125 MB
+on Low and Medium, 143 on High. The others follow by themselves, those that will be seen soonest first: a room's stone and light, then its works as they look from
 afar, then what shows only from close by. Whoever is quicker than the line is stopped where the picture is still whole, and a bar names the room and how far
 it is. On Low, and with the browser's data saver on, close copies come as one walks. The whole scans, about 1,050 MB in all, arrive as one walks up to a work or opens it.
+
+The files come straight from the museum's CDN. The first visit since the release of 31 December 2026, on High, from opening the page to *Enter*:
+
+| Line | Before | Now |
+|---|---:|---:|
+| as it comes, PC with a graphics card | 87 and 99 s | 41 s |
+| 6 Mbit/s | 252 s | 206 s |
+| 3 Mbit/s | 493 s | 386 s |
+
+On a slow line few files come at a time, and one that is lost is asked for again instead of ending the visit. If the CDN is away, the rooms and a small copy of every sculpture come
+from the site itself. [How it works, and what was measured](docs/MUSEUM.md#a-slow-line-and-a-cdn-that-is-away).
 
 ## <img src="docs/readme-kit/assets/icons/layers.svg" width="32" align="top" alt="">&nbsp; Built with
 
