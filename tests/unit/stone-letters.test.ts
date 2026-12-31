@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
-import { LATEST, Lettering } from '../../src/stone/ui/letters'
+import { LATEST, Lettering } from '../../src/stone/ui/lettering'
 
 test('the opening page is unseen for three seconds at the most, once for each language', () => {
   const l = new Lettering(); assert.equal(LATEST, 3000); assert.equal(l.of('en'), 'here'); assert.equal(l.of('ne'), 'waits')
