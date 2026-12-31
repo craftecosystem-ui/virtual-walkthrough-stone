@@ -1651,6 +1651,8 @@ export class Engine {
   private turn = 0
   /** Seconds the last picture took. */
   private took = 0
+  /** Whether a picture takes more than a second: then no way from one place to another can be shown, only a row of still pictures. */
+  get stills() { return this.took > 1 }
   private spare = new Spare()
   private mirrorM = new THREE.Matrix4()
   private reflect(c: THREE.PerspectiveCamera = this.camera) {

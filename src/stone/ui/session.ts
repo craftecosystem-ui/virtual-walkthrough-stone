@@ -150,13 +150,13 @@ export async function awaitGoal(goal: Goal, onProgress: (k: number) => void) {
 export const wish = (goal: Goal | null) => engine?.aim(goal, false)
 export const wishRoom = (z: ZoneId | null) => wish(z && !closed(z) ? goalAt(arriveAt(z, engine?.obstacles()), z) : null)
 let landing: (() => void) | null = null
-/** Go somewhere by the plan. Near by it is a cut; farther off one is lifted out of the mountain and set down again, and so sees where the room lies. */
+/** Go somewhere by the plan. Near by it is a cut, and so it is where a picture takes more than a second (there the flight was only a few still pictures); farther off one is lifted out of the mountain and set down again, and so sees where the room lies. */
 function travel(goal: Goal, change: () => void, then?: () => void) {
   const e = engine; if (!e) return
   go(goal, () => {
     const from = { x: e.visitor.pos.x, z: e.visitor.pos.z }, walking = get().phase === 'walk' && !e.eyes
     land(); walk(); change(); const to = { x: e.visitor.pos.x, z: e.visitor.pos.z }, far = Math.hypot(to.x - from.x, to.z - from.z)
-    if (!walking || get().still || far < 34 || document.hidden || !e.clear(from, to)) { then?.(); return }
+    if (!walking || get().still || far < 34 || document.hidden || e.stills || !e.clear(from, to)) { then?.(); return }
     const T = Math.min(3.4, 1.9 + far / 110), up = 34 + far * 0.28, V = e.camera.position.clone(), L = V.clone(); let t = 0, last = 0
     const down = () => { if (!pending) cut(() => { land(); then?.() }) } // somewhere else chosen on the way: that is where one goes
     e.flight = zoneAt(to.x, to.z, e.visitor.pos.y); landing = down
