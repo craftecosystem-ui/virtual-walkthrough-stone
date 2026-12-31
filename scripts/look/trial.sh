@@ -26,6 +26,8 @@ case $what in
   sky) node scripts/look/sky.mjs $at out ;;
   # whether the title of the opening page keeps its size while loading, all languages, an eighth of them on each machine
   titles) SAME=$([ "$of" = live ] || echo 1) node scripts/look/titles.mjs $at out $how 8 ;;
+  # whether one can go in although something never answers: a program, the helpers for meshes, for packed pictures, or the museum's own
+  vain) node scripts/look/vain.mjs $at $how out ;;
   # the museum that has just gone live, on a Mac: in by the link, the first jumps, and a photograph in the Court
   look) SHOTS=1 PHOTO=1 FIRST=1 NET=1 ROOMS=rim,hall,stepwell,court node scripts/look/press.mjs $at back out ;;
   # the museum that has just gone live, visited for the first time

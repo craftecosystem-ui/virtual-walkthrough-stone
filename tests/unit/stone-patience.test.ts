@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { compiled, Crew, Quiet, Vain, VAIN } from '../../src/stone/engine/patience'
+import { compiled, Crew, DOUBT, Quiet, Vain, VAIN } from '../../src/stone/engine/patience'
 import { picture } from '../../src/stone/engine/unpacker'
 
 /** A clock that goes on only when somebody waits, so that minutes take no time. */
@@ -20,6 +20,8 @@ test('programs are waited for as long as one after the other becomes ready, howe
 test('a program that never becomes ready holds nobody for ever', async () => {
   const c = clock(), said = await silent(() => compiled(painter([20, Infinity], c.now), thing, thing, null, c.wait, c.now))
   assert.ok(c.now() >= VAIN && c.now() < VAIN + 2000, `${c.now()}`); assert.equal(said.length, 1)
+  const from = c.now(); await silent(() => compiled(painter([Infinity], c.now), thing, thing, null, c.wait, c.now)); assert.ok(c.now() - from < DOUBT + 100, 'the next step does not wait as long again')
+  const t = c.now(); await compiled(painter([t + 100], c.now), thing, thing, null, c.wait, c.now); await silent(() => compiled(painter([Infinity], c.now), thing, thing, null, c.wait, c.now)); assert.ok(c.now() - t >= VAIN, 'one has come again: patient as before')
 })
 
 test('nobody waits for programs of a card that was lost', async () => {
@@ -32,7 +34,7 @@ test('a page that stood still, or a laptop that slept, has waited for nobody', (
 
 test('what helpers owe is given up all at once after no sign, and asked for once more of others', async () => {
   const c = clock(); let sent = 0; const crew = new Crew(() => { sent++ }, c.wait, c.now), job = (k: number) => () => (sent ? Promise.resolve(k) : new Promise<number>(() => {}))
-  const said = await silent(async () => assert.deepEqual(await Promise.all([1, 2, 3].map((k) => crew.again(job(k), `file ${k}`))), [1, 2, 3])); assert.equal(sent, 1, 'sent away once for all of them'); assert.equal(said.length, 3)
+  const said = await silent(async () => assert.deepEqual(await Promise.all([1, 2, 3].map((k) => crew.again(job(k), `file ${k}`))), [1, 2, 3])); assert.equal(sent, 1, 'sent away once for all of them'); assert.ok(c.now() < VAIN + 5000, `${c.now()}`); assert.equal(said.length, 3)
 })
 
 test('helpers that answer slowly are waited for, their own mistakes are told at once, and those who never answer are not asked for ever', async () => {

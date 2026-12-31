@@ -6,6 +6,8 @@ import type { Camera, Material, Object3D, WebGLRenderer } from 'three'
 
 /** Milliseconds without any sign after which nobody waits any longer. */
 export const VAIN = 90000
+/** And after that, till something comes again: what never answered once is not given the whole time at every further step, or an opening of ten steps took a quarter of an hour. */
+export const DOUBT = 5000
 const LOOK = 10, BEAT = 500, STEP = 1000
 /** How long there has been no sign, in time the page itself went on: a page held up by its own work for half a minute, or a laptop that slept, has waited for nobody. */
 export class Quiet {
@@ -20,7 +22,7 @@ const rest = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 interface Program { isReady(): boolean }
 const known = new WeakSet<Program>()
-let made = 0
+let made = 0, doubted = -1
 /**
  * In the place of the renderer's own `compileAsync`, which asks for ever: over when every program of these things is ready, when the graphics are lost, or when for `VAIN` no program anywhere has become ready.
  * What is not ready then is waited for by the first picture that needs it, as if nobody had asked for it beforehand.
@@ -31,7 +33,7 @@ export async function compiled(gl: Pick<WebGLRenderer, 'compile' | 'properties' 
   for (;;) {
     for (const m of left) { const p = (gl.properties.get(m) as { currentProgram?: Program }).currentProgram; if (p && !p.isReady()) continue; left.delete(m); if (p && !known.has(p)) { known.add(p); made++ } }
     if (!left.size || gl.getContext().isContextLost()) return o
-    if (quiet.since(made) >= VAIN) { console.warn(`[stone] nobody waits any longer for the programs of ${left.size} kinds of stone`); return o }
+    if (quiet.since(made) >= (doubted === made ? DOUBT : VAIN)) { doubted = made; console.warn(`[stone] nobody waits any longer for the programs of ${left.size} kinds of stone`); return o }
     await wait(LOOK)
   }
 }
@@ -42,11 +44,12 @@ export class Vain extends Error { constructor(what: string) { super(`${what}: no
 export class Crew {
   private came = 0
   private round = 0
+  private doubted = -1
   /** `anew`: sends them away, so that what is asked for next is done in another way or by others. */
   constructor(private anew: () => void = () => {}, private wait = rest, private now?: () => number) {}
   async brings<T>(job: Promise<T>, what: string): Promise<T> {
     let over = false; const quiet = new Quiet(this.now), mine = this.round, came = job.finally(() => { over = true; this.came++ })
-    const vain = (async (): Promise<never> => { for (;;) { if (over) return new Promise(() => {}); if (mine !== this.round) throw new Vain(what); if (quiet.since(this.came) >= VAIN) { this.round++; this.anew(); throw new Vain(what) } await this.wait(BEAT) } })()
+    const vain = (async (): Promise<never> => { for (;;) { if (over) return new Promise(() => {}); if (mine !== this.round) throw new Vain(what); if (quiet.since(this.came) >= (this.doubted === this.came ? DOUBT : VAIN)) { this.doubted = this.came; this.round++; this.anew(); throw new Vain(what) } await this.wait(BEAT) } })()
     came.catch(() => {}); vain.catch(() => {}); return Promise.race([came, vain])
   }
   /** The same, and asked for once more if there was no answer. */
