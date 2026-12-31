@@ -429,7 +429,7 @@ export class Engine {
   }
   /** Between two pieces of such work. No frame is spared while the picture is dark, or would be: behind the doors, behind closed eyes, or when a room is missing in what is looked at. */
   private paced: Pace = pace(() => this.urgent())
-  /** And none of it while a photograph is taken: the close copies of works that had just come went to the card between two of its pieces, up to a thousand megabytes in the White Gallery. */
+  /** And none of it while a photograph is taken: a piece that waited behind such work was taken for a slow one, all after it were made smaller, and ten times as many had to be waited for. */
   private step: Pace = async (now) => { await this.paced(now); while (this.shot && !this.dead) await nap() }
   /** The same for trying out the place somebody waits for: with a turn of its own in every picture. In one line with all that is made ready, a turn a picture, it waited behind the close copies of sixty works, and a jump to a room that stood took twenty seconds. */
   private trial: Pace = pace(() => this.urgent())
