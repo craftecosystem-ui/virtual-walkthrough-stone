@@ -210,7 +210,7 @@ export function enter({ arrival = true }: { arrival?: boolean } = {}) {
   if (!arrival || getPrefs().still || !e.aired) return go(goalOf({ zone: 'cleft' }), () => { walk(); goRoom('cleft') })
   setPage({ film: 'arrival', paused: false }); e.film.play(Math.min(e.film.t, 4), Math.min(ARRIVED, filmEnd()))
   // while they fly, the place where they are set down who skip the flight is made ready: that took up to fifteen seconds after the press
-  e.aim(goalOf({ zone: 'court' })); const k = setInterval(() => { if (e !== engine || page.film !== 'arrival' || waiting || e.coming().ready) clearInterval(k) }, 100)
+  e.aim(goalOf({ zone: 'court' }), true, true); const k = setInterval(() => { if (e !== engine || page.film !== 'arrival' || waiting || e.coming().ready) clearInterval(k) }, 100)
 }
 /** So many milliseconds somebody who skips the flight waits for the Court; then they begin at the mouth of the Cleft, which has stood since before the doors opened. */
 const SOON = 1200

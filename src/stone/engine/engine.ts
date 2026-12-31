@@ -24,7 +24,7 @@ import { Film } from './film'
 import { mayLook, Post } from './post'
 import { flowing } from './again'
 import { Home } from './home'
-import { ahead, awaited, Bar, begins, bereft, BLINK, bound, DARK, entrance, FIRST, HANGS, held, LATELY, levelled, LINE, LONGEST, missed, ONWARD, Onward, owed, type Ring, rings, SIGHT, shown, stands, stuck, works, allowed, due, DUE, expected, FADE } from './ahead'
+import { ahead, awaited, Bar, begins, bereft, BLINK, bound, DARK, entrance, FIRST, HANGS, held, LATELY, levelled, LINE, LONGEST, missed, ONWARD, Onward, owed, pastBy, type Ring, rings, SIGHT, shown, stands, stuck, works, allowed, due, DUE, expected, FADE } from './ahead'
 import { Packer } from './packer'
 import { handedOver, lean, Waker } from './lean'
 import { LAMP, lampColour, TRIM, WARM } from './lamps'
@@ -1132,15 +1132,20 @@ export class Engine {
   private pull = new AbortController()
   /** The place somebody has asked to go to, and what it needs to be shown whole. */
   private aimed: { zone: P.ZoneId; x: number; z: number; sees: P.ZoneId[]; files: string[]; all: number; since: number; trying: boolean; tested: boolean; made: Set<THREE.Object3D>; bar: Bar } | null = null
-  /** Makes a place ready to be shown: its files come before all others. `now`: somebody is going there, so whatever else is on its way ends; else it may be that they will. None: nowhere any more. */
-  aim(to: { zone: P.ZoneId; x: number; z: number } | null, now = true) {
+  /** Makes a place ready to be shown: its files come before all others. `now`: somebody is going there, so whatever else is on its way ends; else it may be that they will. `past`: and what the flight that has begun comes past on its way there follows at once. None: nowhere any more. */
+  aim(to: { zone: P.ZoneId; x: number; z: number } | null, now = true, past = false) {
     if (!to) { if (this.aimed && now) { this.aimed = null; this.aboutAt = [1e9, 0, 0] } this.rooms.prefer(this.aimed?.files ?? [], !!this.aimed); if (now) this.rooms.follow(3, this.pull.signal); return }
     if (!now && this.aimed) return // somebody is on the way already
     { const a = this.aimed; if (a?.tested && a.zone === to.zone && a.x === to.x && a.z === to.z) return } // it was made ready for them beforehand: nothing is tried a second time
     const sees = awaited(this.sight, to.x, to.z, to.zone, P.SEES, P.groundY(to.x, to.z, P.ZONES.find((q) => q.id === to.zone)!.floor ?? 0)), mine = (z: string) => (z === to.zone ? 0 : 1), stone = [...sees].sort((a, b) => mine(a) - mine(b)).map((z) => [...(this.late.get(z)?.files ?? []), ...(this.lits.get(z)?.ready ? [] : this.lits.get(z)?.files ?? [])]), art = [...this.placed.values()].filter((q) => !q.far && sees.includes(q.slot.zone) && expected(q.slot.zone, Math.hypot(q.slot.x - to.x, q.slot.z - to.z), to.zone)).map((q) => this.urlOf(q, 'far'))
-    const files = [...new Set([...(this.visitor.part && !inPart(to.x, to.z) ? [TOUCH] : []), ...(stone[0] ?? []), ...art, ...stone.slice(1).flat()])]; this.rooms.prefer(now && this.visitor.part ? [...new Set([...files, TOUCH])] : files, now) /* behind them, with the whole line, the walls one may walk to next */; if (!now) return // only wished for: what is under way comes in, then these
+    const files = [...new Set([...(this.visitor.part && !inPart(to.x, to.z) ? [TOUCH] : []), ...(stone[0] ?? []), ...art, ...stone.slice(1).flat()])]; const then = [...(now && this.visitor.part ? [TOUCH] : []), ...(past ? this.alongside(sees) : [])]; this.rooms.prefer(then.length ? [...new Set([...files, ...then])] : files, now) /* behind them, with the whole line, the walls one may walk to next */; if (!now) return // only wished for: what is under way comes in, then these
     this.aimed = { ...to, sees, files, all: this.weight(files), since: performance.now(), trying: false, tested: false, made: new Set(), bar: new Bar() }; this.aboutAt = [1e9, 0, 0]; this.hung = false
     if (this.weight(files) > 0) { this.rooms.hold(files); this.pull.abort(); this.pull = new AbortController() } setTimeout(() => { if (!this.dead) this.rooms.follow(6, this.pull.signal) })
+  }
+  /** Files of the rooms the flight comes past at its end, near the ground, beyond `had`: on a line of 6 Mbit/s the Bazaar and the Workshop came last of all, and the flight stood in the dark before them. */
+  private alongside(had: P.ZoneId[]): string[] {
+    const way: THREE.Vector3[] = [], look = new V(); for (let t = this.film.t; t <= this.film.end; t += 0.5) { const p = new V(); this.film.at(t, p, look); if (p.y < ALOFT && this.sight?.knows(p.x, p.y, p.z)) way.push(p) }
+    return pastBy(way, (p) => awaited(this.sight, p.x, p.z, P.zoneUnder(p.x, p.z, p.y), P.SEES, p.y - setting('walking', 'eyes')), had).flatMap((z) => [...this.needs(z), ...[...this.placed.values()].filter((q) => !q.far && q.slot.zone === z && way.some((p) => Math.hypot(q.slot.x - p.x, q.slot.z - p.z) < DUE)).map((q) => this.urlOf(q, 'far'))])
   }
   private weight(files: string[]) { return files.reduce((n, u) => n + (this.rooms.here([u]) || this.rooms.hopeless(u) ? 0 : this.weighs(u)), 0) }
   /** How far that place has come: `k` of 1, whether it can be shown, and whether the line has gone silent. A room that could not be had at all is not waited for. */

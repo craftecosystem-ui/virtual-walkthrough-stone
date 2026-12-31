@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import fs from 'node:fs'
 import { Sight, sightFor, sightOf, stoneName } from '../../src/stone/engine/sight.ts'
-import { awaited, missed, Onward, OUTSET, shown, stands, works } from '../../src/stone/engine/ahead.ts'
-import { SEES, ZONES, type ZoneId } from '../../src/stone/world/plan.ts'
+import { awaited, missed, Onward, OUTSET, pastBy, shown, stands, works } from '../../src/stone/engine/ahead.ts'
+import { FILM_STOPS, filmAt } from '../../src/stone/content/film.ts'
+import { SEES, ZONES, zoneUnder, type ZoneId } from '../../src/stone/world/plan.ts'
 
 test('what shows from a few steps beside counts too, and a place nobody looked from is not known', () => {
   const head = Buffer.from(JSON.stringify({ stone: 'x', rooms: ['a', 'b', 'c'], cells: 4 })), n = 4 + head.length, b = Buffer.alloc(n + 56); b.writeUInt32LE(head.length); head.copy(b, 4)
@@ -80,4 +81,11 @@ test('the pools that show are named with those of the places round, on floors at
   const s = made(['moat', 'dawn']), at = (y: number, m: number) => { const l = s.pools(0.5, y, 0.5, m); return l && [...l].join() }
   assert.equal(at(1.66, 0.5), 'moat'); assert.equal(at(1.66, 3), 'moat,dawn'); assert.equal(at(10.66, 3), 'dawn'); assert.equal(at(6, 3), undefined); assert.equal(s.behind(0.5, 1.66, 0.5, 3).size, 0)
   assert.equal(made().pools(0.5, 1.66, 0.5, 3), undefined)
+})
+
+test('what the arrival comes past before it sets one down is known when it begins: the Bazaar and the Workshop', async () => {
+  const b = fs.readFileSync('public/world/sight.bin'), s = await sightOf(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer), way = Array.from({ length: 117 }, (_, k) => filmAt(FILM_STOPS, k / 2).p).filter(([x, y, z]) => y < 48 && s.knows(x, y, z))
+  const [x, z] = ZONES.find((q) => q.id === 'court')!.arrive, had = awaited(s, x, z, 'court', SEES, 0); assert.ok(way.length > 4)
+  const more = pastBy(way, ([x, y, z]) => awaited(s, x, z, zoneUnder(x, z, y), SEES, y - 1.6), had); assert.ok(more.includes('bazaar') && more.includes('workshop'), more.join()); assert.ok(!more.some((q) => had.includes(q)) && more.length < 5, more.join())
+  const e = fs.readFileSync('src/stone/ui/session.ts', 'utf8'); assert.ok(e.includes("e.aim(goalOf({ zone: 'court' }), true, true)"))
 })

@@ -20,6 +20,8 @@ export const bereft = (works: Iterable<{ zone: string; metres: number; here: boo
 export const expected = (zone: string, metres: number, to: string) => metres < (zone === to ? SIGHT : DUE)
 /** What the doors wait for, in the order it is fetched: the room one comes in by; those that show from where one is set down who skips the flight; those the flight looks down on. What shows from the way in only through a hair of a joint follows, while one flies or walks. */
 export const entrance = (first: ZoneId, landing: readonly ZoneId[], flight: readonly ZoneId[]): ZoneId[] => [...new Set([first, ...landing, ...flight])]
+/** The rooms somebody comes past on a way, those of its first steps first, beyond those in `had`. */
+export const pastBy = <T>(way: readonly T[], sees: (at: T) => readonly ZoneId[], had: readonly ZoneId[]): ZoneId[] => [...new Set(way.flatMap(sees))].filter((z) => !had.includes(z))
 /** Millions of bytes that still hold the doors for somebody who will not wait: the first room's own; before it is known what those are, what usually comes until then. */
 export const FIRSTROOM = 33
 export const owed = (own: number | null, had: number) => own ?? Math.max(1, FIRSTROOM - had)
