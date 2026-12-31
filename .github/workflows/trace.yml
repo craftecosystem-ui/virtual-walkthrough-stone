@@ -20,6 +20,7 @@ on:
       chain: { description: 'instead: what a first visit to the address waits for until "Enter" is there, at this quality, on Mac and Windows', default: '' }
       laps: { description: 'instead: so many minutes round the same rooms at the address, and what is held in memory', default: '' }
       arrival: { description: 'instead: how somebody comes in with this branch, built here, beside the live museum: the chain, what is still coming, and what is seen of it (trials: all of it, each on a machine of its own; all, or one of chain, cut, thin, quick, hand, crumbs, late, laps, names, windows, line; slow: lines of 3 and 6 Mbit/s with the real CloudFront)', default: '' }
+      trials: { description: 'with arrival=trials: only those whose names begin with one of these (comma between), as enter,soon/3,back; empty: all of scripts/look/trials.json', default: '' }
       against: { description: 'and beside it the same with the engine (src) of this commit', default: '' }
 
 permissions:
@@ -259,8 +260,21 @@ jobs:
         if: always()
         with: { name: 'laps-${{ matrix.touch }}', path: out, if-no-files-found: ignore, retention-days: 14 }
 
+  # which of scripts/look/trials.json: those whose names begin with one of `trials`, in their order there
+  pick:
+    if: github.event_name == 'workflow_dispatch' && inputs.arrival == 'trials'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: { list: '${{ steps.list.outputs.list }}' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: list
+        run: node -e "const w=(process.env.WANTED||'').split(',').filter(Boolean),l=require('./scripts/look/trials.json').map(([trial,os])=>({trial,os})).filter(({trial,os})=>!w.length||w.some((x)=>(trial+'@'+os).startsWith(x)));console.log('list='+JSON.stringify(l))" >> "$GITHUB_OUTPUT"
+        env: { WANTED: '${{ inputs.trials }}' }
+
   # this branch and the live museum in one run, every trial on a machine of its own, none longer than twenty minutes (scripts/look/trial.sh)
   trials:
+    needs: pick
     if: github.event_name == 'workflow_dispatch' && inputs.arrival == 'trials'
     name: ${{ matrix.trial }} ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -268,51 +282,9 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
+      max-parallel: 14 # the places are shared with the other museums
       matrix:
-        include:
-          - { trial: enter/0/here, os: ubuntu-latest }
-          - { trial: enter/0/live, os: ubuntu-latest }
-          - { trial: enter/6/here, os: ubuntu-latest }
-          - { trial: enter/6/live, os: ubuntu-latest }
-          - { trial: enter/3/here, os: ubuntu-latest }
-          - { trial: enter/3/live, os: ubuntu-latest }
-          - { trial: soon/0/here, os: ubuntu-latest }
-          - { trial: soon/6/here, os: ubuntu-latest }
-          - { trial: soon/3/here, os: ubuntu-latest }
-          - { trial: back/0/here, os: ubuntu-latest }
-          - { trial: back/0/live, os: ubuntu-latest }
-          - { trial: back/6/here, os: ubuntu-latest }
-          - { trial: back/6/live, os: ubuntu-latest }
-          - { trial: back/3/here, os: ubuntu-latest }
-          - { trial: back/3/live, os: ubuntu-latest }
-          - { trial: pictures/0/here, os: ubuntu-latest }
-          - { trial: pictures/0/live, os: ubuntu-latest }
-          - { trial: line/6/here, os: ubuntu-latest }
-          - { trial: line/6/live, os: ubuntu-latest }
-          - { trial: line/3/here, os: ubuntu-latest }
-          - { trial: line/3/live, os: ubuntu-latest }
-          - { trial: cut/refuse/here, os: ubuntu-latest }
-          - { trial: cut/hang/here, os: ubuntu-latest }
-          - { trial: cut/missing/here, os: ubuntu-latest }
-          - { trial: cut/bare/here, os: ubuntu-latest }
-          - { trial: quick/stand/here, os: ubuntu-latest }
-          - { trial: quick/walk/here, os: ubuntu-latest }
-          - { trial: quick/jump/here, os: ubuntu-latest }
-          - { trial: quick/link/here, os: ubuntu-latest }
-          - { trial: quick/stand/live, os: ubuntu-latest }
-          - { trial: quick/walk/live, os: ubuntu-latest }
-          - { trial: thin/stand/here, os: ubuntu-latest }
-          - { trial: thin/walk/here, os: ubuntu-latest }
-          - { trial: thin/jump/here, os: ubuntu-latest }
-          - { trial: thin/link/here, os: ubuntu-latest }
-          - { trial: thin/stand/live, os: ubuntu-latest }
-          - { trial: thin/walk/live, os: ubuntu-latest }
-          - { trial: enter/0/here, os: windows-latest }
-          - { trial: enter/0/live, os: windows-latest }
-          - { trial: back/0/here, os: windows-latest }
-          - { trial: back/0/live, os: windows-latest }
-          - { trial: pictures/0/here, os: windows-latest }
-          - { trial: pictures/0/live, os: windows-latest }
+        include: ${{ fromJSON(needs.pick.outputs.list) }}
     env: { TRIAL: '${{ matrix.trial }}' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
