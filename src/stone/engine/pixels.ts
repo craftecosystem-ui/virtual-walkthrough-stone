@@ -2,6 +2,7 @@ import { blob, handing, letting } from './again'
 import { home } from './home'
 import { ways } from './lanes'
 import { line } from './line'
+import { Crew, Vain } from './patience'
 
 type Waiting = { /** Its file is here: the lane is free for the next. */ came: () => void; done: (d: Uint8ClampedArray) => void; /** `why`: it could not be had, so asking here as well is of no use */ fail: (why?: string) => void }
 
@@ -10,6 +11,7 @@ export class Pixels {
   private hands: Worker[] = []
   private waiting = new Map<number, Waiting>()
   private n = 0
+  private crew = new Crew()
   private over = false
   private gone = new AbortController()
   constructor() {
@@ -31,7 +33,7 @@ export class Pixels {
     if (this.hands.length) {
       if (!ways.enter()) await ways.turn(this.gone.signal); let held = true; const free = () => { if (held) { held = false; ways.leave() } }
       try {
-        const id = this.n++, hand = this.hands[id % this.hands.length], d = hand && (await new Promise<Uint8ClampedArray | null>((res, no) => { this.waiting.set(id, { came: free, done: res, fail: (why) => (why ? no(new Error(why)) : res(null)) }); hand.postMessage({ id, url: new URL(url, location.href).href, w, h, away: home.away }) })); if (d) return d
+        const id = this.n++, hand = this.hands[id % this.hands.length], d = hand && (await new Promise<Uint8ClampedArray | null>((res, no) => { this.waiting.set(id, { came: () => { free(); let done = () => {}; const q = this.waiting.get(id)!, was = [q.done, q.fail] as const; this.crew.brings(new Promise<void>((r) => { done = r }), url).catch((e) => { if (e instanceof Vain && this.waiting.has(id)) { console.warn('[stone]', e.message); this.dismiss() } }) /* its file is here, and the helper says nothing more: the work is done here */; q.done = (x) => { done(); was[0](x) }; q.fail = (why) => { done(); was[1](why) } }, done: res, fail: (why) => (why ? no(new Error(why)) : res(null)) }); hand.postMessage({ id, url: new URL(url, location.href).href, w, h, away: home.away }) })); if (d) return d
       } finally { free() }
     }
     if (this.over) throw new Error('closed')

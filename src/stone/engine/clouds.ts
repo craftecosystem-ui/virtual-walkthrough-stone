@@ -8,7 +8,7 @@
  * moon's is (moon.ts), so that nothing on the ground is less lit for them. Nothing is kept from one picture to the next.
  */
 import * as THREE from 'three'
-import { borrow } from './unpacker'
+import { borrow, picture } from './unpacker'
 import { SUN_DAY, SUN_GOLD } from '../world/plan'
 import { setting } from '../sutradhar/lines'
 import { bytes } from './again'
@@ -190,7 +190,7 @@ export class Clouds {
   async bring(kind: Kind) {
     if (this.next === kind || this.kind === kind || performance.now() < this.after) return; this.next = kind; this.here?.t.dispose(); this.here = null
     try {
-      const b = (await bytes(FAR_AT[kind])).slice(0); if (this.gone) return; const { ktx, back } = borrow(this.gl), t = await new Promise<THREE.Texture>((yes, no) => ktx.parse(b, yes, no)).finally(back); if (this.gone || this.next !== kind) return t.dispose()
+      const b = await bytes(FAR_AT[kind]); if (this.gone) return; const { ktx, back } = borrow(this.gl), t = await picture<THREE.Texture>(ktx, b, FAR_AT[kind]).finally(back); if (this.gone || this.next !== kind) return t.dispose()
       t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; this.gl.initTexture(t); this.here = { kind, t }
     } catch (x) { console.warn('[stone] clouds', x); this.next = null; this.after = performance.now() + 20000 }
   }

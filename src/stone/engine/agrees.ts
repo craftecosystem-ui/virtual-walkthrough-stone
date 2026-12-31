@@ -3,6 +3,7 @@
  * A chip that shows nothing there leaves every shade black, and only sunlit stone right; it says no word of it. So both are drawn small, side by side, read as the stone reads them, and compared before any stone gets them.
  */
 import * as THREE from 'three'
+import { Crew } from './patience'
 
 const N = 64
 const FS = `precision highp float;precision highp int;precision highp sampler2DArray;out vec4 o;uniform sampler2DArray uFine,uOld;
@@ -32,7 +33,7 @@ export async function agrees(gl: THREE.WebGLRenderer, fine: THREE.Texture, old: 
     u.uFine!.value = fine; u.uOld!.value = old; gl.setRenderTarget(to)
     try { gl.render(quad, cam) } finally { gl.setRenderTarget(was); u.uFine!.value = u.uOld!.value = null /* pictures that are let go are not held here */ }
     // what is read is taken over at once, before the first wait: another comparison may draw over it meanwhile
-    await gl.readRenderTargetPixelsAsync(to, 0, 0, N, N, px)
+    await new Crew().brings(gl.readRenderTargetPixelsAsync(to, 0, 0, N, N, px), 'the comparison')
     return alike(px)
   } catch { return true /* it cannot be read here, which is no word against it */ }
 }
