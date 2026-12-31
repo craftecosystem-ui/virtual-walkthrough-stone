@@ -25,7 +25,7 @@ case $what in
   chip) for c in enter back; do for a in $LIVE $HERE; do echo "--- $c $a"; TELL=$([ $a = $LIVE ] && echo 1) node scripts/look/press.mjs $a $c out/$c-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; done; exit ${bad:-0} ;;
   sky) node scripts/look/sky.mjs $at out ;;
   # whether the title of the opening page keeps its size while loading, all languages, an eighth of them on each machine
-  titles|held) HOLD=$([ "$what" = held ] && echo 3000) SAME=$([ "$of" = live ] || echo 1) node scripts/look/titles.mjs $at out $how 8 ;;
+  titles|held|five|heldfive) [[ "$what" = *five ]] && export ONLY=ml,ur,ta,sat,hi && PARTS=4; HOLD=$([[ "$what" = held* ]] && echo 3000) SAME=$([ "$of" = live ] || echo 1) node scripts/look/titles.mjs $at out $how ${PARTS:-8} ;;
   # whether one can go in although something never answers: a program, the helpers for meshes, for packed pictures, or the museum's own
   vain|late) LATE=$([ "$what" = late ] && echo 1) node scripts/look/vain.mjs $at $how out ;;
   # the museum that has just gone live, on a Mac: in by the link, the first jumps, and a photograph in the Court

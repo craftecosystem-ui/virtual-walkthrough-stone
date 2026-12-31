@@ -2,12 +2,12 @@
  * Does the title of the opening page keep its size and its place while the museum loads? In every language, at two windows: each time it changes, when, how much, and what else changed on the page in that moment.
  *   node scripts/look/titles.mjs <address> <out folder> <part> <parts>
  * The line is held at 3 Mbit/s, so that the tips, the line after 9 seconds and the button beside it all come; after 33 seconds the page is told that all is here, and the buttons come. What is drawn behind it rests then: without a chip it would leave no time for anything else.
- * HOLD=3000: every file of letters is held back so long. SAME=1: red if the title changed after it was first seen in the visitor's language, or was unseen for more than three seconds.
+ * ONLY=ml,ur: these languages alone. HOLD=3000: every file of letters is held back so long. SAME=1: red if the title changed after it was first seen in the visitor's language, or was unseen for more than three seconds.
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import pp from 'puppeteer-core'
-const [at, out = 'out', part = '0', parts = '1'] = process.argv.slice(2), HOLD = Number(process.env.HOLD ?? 0), LANGS = [...fs.readFileSync('src/stone/i18n/languages.ts', 'utf8').matchAll(/\{ id: '(\w+)', name: '(\w+)'/g)].map((m) => [m[1], m[2]]), SIZES = [[1536, 695], [390, 844]]
+const [at, out = 'out', part = '0', parts = '1'] = process.argv.slice(2), HOLD = Number(process.env.HOLD ?? 0), LANGS = [...fs.readFileSync('src/stone/i18n/languages.ts', 'utf8').matchAll(/\{ id: '(\w+)', name: '(\w+)'/g)].map((m) => [m[1], m[2]]).filter(([id]) => !process.env.ONLY || process.env.ONLY.split(',').includes(id)), SIZES = [[1536, 695], [390, 844]]
 const all = SIZES.flatMap(([w, h]) => LANGS.map(([id, name]) => ({ w, h, id, name }))).filter((_, i) => i % Number(parts) === Number(part)), rest = (ms) => new Promise((k) => setTimeout(k, ms)); fs.mkdirSync(out, { recursive: true })
 const open = () => pp.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, timeout: 120000, protocolTimeout: 180000, args: ['--no-sandbox', '--mute-audio', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'] }), rows = [] // one browser with one page for each, in front: behind another the page is not laid out in time, and moves are seen that no visitor sees
 for (const { w, h, id, name } of all) {
