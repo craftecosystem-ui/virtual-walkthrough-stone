@@ -49,7 +49,7 @@ export async function createDeepZoom(file: File, opts: DeepZoomOptions, onProgre
   const format = opts.format ?? 'jpg'
   const quality = opts.quality ?? 0.85
   const concurrency = opts.concurrency ?? 6
-  const worker = new Worker(new URL('./dziTiler.worker.ts', import.meta.url), { type: 'module' })
+  const worker = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module', name: 'tiles' })
   const progress: DeepZoomProgress = { phase: 'decoding', tilesMade: 0, tilesUploaded: 0, total: 0, bytes: 0 }
   const emit = () => onProgress({ ...progress })
   emit()

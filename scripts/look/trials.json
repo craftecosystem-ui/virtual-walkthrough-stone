@@ -43,5 +43,7 @@
   ["pictures/3/here", "windows-latest"],
   ["pictures/3/live", "windows-latest"],
   ["pictures/4/here", "windows-latest"],
-  ["pictures/4/live", "windows-latest"]
+  ["pictures/4/live", "windows-latest"],
+  ["studio/now/here", "ubuntu-latest"],
+  ["studio/before/here", "ubuntu-latest"]
 ]

@@ -5,7 +5,7 @@ export async function runScanOptimize(files: File[], options: ScanOptions, onLog
   const input: ScanFile[] = await Promise.all(files.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) })))
   let worker: Worker | null
   try {
-    worker = new Worker(new URL('./scanOptimize.worker.ts', import.meta.url), { type: 'module' })
+    worker = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module', name: 'scan' })
   } catch {
     worker = null
   }
