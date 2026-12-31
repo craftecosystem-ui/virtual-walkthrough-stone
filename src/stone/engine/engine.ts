@@ -428,7 +428,10 @@ export class Engine {
     this.visitor.stop(false); if (lacks()) this.visitor.stop(true)
   }
   /** Between two pieces of such work. No frame is spared while the picture is dark, or would be: behind the doors, behind closed eyes, or when a room is missing in what is looked at. */
-  private step: Pace = pace(() => !this.stocked || this.dark > 0 || this.post.fade <= 0 || (this.late.size > 0 && this.needed(this.flight || get().zone).some((z) => this.late.has(z))))
+  private step: Pace = pace(() => this.urgent())
+  /** The same for trying out the place somebody waits for: with a turn of its own in every picture. In one line with all that is made ready, a turn a picture, it waited behind the close copies of sixty works, and a jump to a room that stood took twenty seconds. */
+  private trial: Pace = pace(() => this.urgent())
+  private urgent() { return !this.stocked || this.dark > 0 || this.post.fade <= 0 || (this.late.size > 0 && this.needed(this.flight || get().zone).some((z) => this.late.has(z))) }
   /** Rooms' stone goes to the chip block by block, drawn into a single point that nobody sees. */
   private async handed(made: Chunk[]) {
     const spot = new THREE.WebGLRenderTarget(1, 1), sc = new THREE.Scene()
@@ -1177,7 +1180,7 @@ export class Engine {
       await Promise.all([...new Set(todo.map(([root]) => root!))].map((root) => this.gl.compileAsync(root, cam, this.scene)))
       let begun = 0, room = 7, sent = 0; for (const way of todo) { a.made.add(way[1]!)
         let corners = 0; way[1]!.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g && !onChip(g)) corners += g.attributes.position?.count ?? 0 })
-        if (performance.now() - begun > room || (sent && sent + corners > PORTION * times())) { const t = performance.now(); await this.step(); begun = performance.now(); room = Math.min(bit(25), Math.max(7, (begun - t) * (crawling() ? 1 : 0.25))); sent = 0 } sent += corners; if (this.dead || this.shot || !this.aimed) return false
+        if (performance.now() - begun > room || (sent && sent + corners > PORTION * times())) { const t = performance.now(); await this.trial(); begun = performance.now(); room = Math.min(bit(25), Math.max(7, (begun - t) * (crawling() ? 1 : 0.25))); sent = 0 } sent += corners; if (this.dead || this.shot || !this.aimed) return false
         const was: [THREE.Object3D, boolean, boolean][] = [], put = (o: THREE.Object3D, v: boolean) => { was.push([o, o.visible, o.frustumCulled]); o.visible = v }
         for (const o of this.scene.children) put(o, o === way[0] || way[0].parent === o); for (const o of way[0].children) put(o, o === way[1]); put(way[0], true); way[1].traverse((o) => { put(o, o.visible || o === way[1]); o.frustumCulled = false })
         try { this.gl.setRenderTarget(spot); this.gl.render(this.scene, cam) } finally { this.gl.setRenderTarget(null); for (const [o, v, f] of was.reverse()) { o.visible = v; o.frustumCulled = f } }
