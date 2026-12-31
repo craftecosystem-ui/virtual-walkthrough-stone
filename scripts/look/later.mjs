@@ -7,6 +7,12 @@ import { pathToFileURL } from 'node:url'
 import sharp from 'sharp'
 const W = 80, H = 45, N = W * H, R = 8
 export const STEP = 24, MOST = 11 // measured: the Workshop without its demonstrations 15 squares, by day and by night; rooms that were whole 9 at the most, their moving water and flames with them
+/** What may change there while one stands and looks, seen and approved: why, and in which squares [left, top, right, bottom]. Everything else of the picture is measured. */
+export const KNOWN = {
+  rim: ['the clouds rise in the five seconds after one has come', [0, 0, 79, 7]], cleft: ['the clouds of the Rim go when one comes from there', [0, 0, 79, 8]], quarry: ['the sky, very bright beside the wall', [18, 0, 32, 7]], stepwell: ['the falling water', [34, 0, 47, 26]],
+  nave: ['the walls by the two lamps, while the eye gets used to the light', [1, 5, 9, 22], [70, 5, 78, 21]], cells: ['the pillar behind the work, while the eye gets used to the light', [26, 12, 31, 27]], ante: ['the white inlay at one’s feet, while the eye gets used to the light', [48, 40, 70, 44]],
+}
+export const known = (room) => { const k = KNOWN[room]; return (x, y) => !!k && k.slice(1).some(([l, t, r, b]) => x >= l && x <= r && y >= t && y <= b) }
 export async function later(one, two, skip = () => false) {
   const [a, b] = await Promise.all([one, two].map((f) => sharp(f).removeAlpha().resize(W, H, { fit: 'fill' }).raw().toBuffer())), sum = (p, i) => p[i * 3] + p[i * 3 + 1] + p[i * 3 + 2], r = []
   for (let i = 0; i < N; i++) if (sum(a, i) > 60 && sum(b, i) > 60) r.push(sum(b, i) / sum(a, i)); r.sort((x, y) => x - y); const g = r[r.length >> 1] ?? 1, d = new Float32Array(N)

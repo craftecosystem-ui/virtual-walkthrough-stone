@@ -32,7 +32,7 @@ case $what in
   # from the link until one stands in a whole room, by turns on one machine behind one line each: 6-old begins with the older engine, 6-new with this one
   pair) for a in $([[ "$how" = *old* ]] && echo "old new" || echo "new old"); do echo "--- $a"; STAND=1 DOOR=${how%%-*} GATE=$([ $a = old ] && echo 3997 || echo 3998) TELL=1 node scripts/look/press.mjs $([ $a = old ] && echo http://localhost:3198 || echo $HERE) enter out/$a || bad=1; done; exit ${bad:-0} ;;
   # what one sees in the moment of arriving, by a link and by a jump, by day or by night: no floor or water without what it mirrors, and nothing of the room that comes in later
-  floor) export HOUR=$how; [ "$RUNNER_OS" = macOS ] && export ROOMS=workshop,sanctum,stepwell,nave,marble,hall,court,star,frieze,bazaar,ring,upper,colossus,dawn,moon,lotus,cells,ante,quarry,rim,cleft; ROOMS=${ROOMS:-workshop,sanctum,stepwell} node scripts/look/press.mjs $at floors out ;;
+  floor) export HOUR=$how; [ "$RUNNER_OS" = macOS ] && export ROOMS=workshop,sanctum,stepwell,nave,marble,hall,court,star,frieze,bazaar,ring,upper,colossus,dawn,moon,lotus,cells,ante,quarry,rim,cleft; [ "$RUNNER_OS" = Windows ] && export LINKS=workshop; ROOMS=${ROOMS:-sanctum,stepwell} node scripts/look/press.mjs $at floors out ;;
   studio) node scripts/look/studio.mjs $at ;; # before: with the helpers of the version that is live, which is to be red
   # the same Mac: the same places in the live museum and in this one, on one sheet
   look) for a in $LIVE $HERE; do node scripts/look/press.mjs $a pictures out/pictures-0-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; pip3 install --quiet --break-system-packages pillow; python3 scripts/look/sheet.py out out/sheet.jpg || bad=1; exit ${bad:-0} ;;
