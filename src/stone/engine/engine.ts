@@ -1916,7 +1916,7 @@ export class Engine {
         const last = before, mine = done().then(() => { const t2 = performance.now(), ms = Math.max(0, t2 - Math.max(t0, free0)); free0 = t2; spend(`the card, ${what}`, ms); work += ms; if (ms > p.longest) { p.longest = Math.round(ms); p.over = `${what}, round ${round}, ${rows} rows` } took?.(ms) })
         mine.catch(() => {}); before = mine; await last; if (round === 0) await drain() // the first round feels its way
       }
-      const next = (what: string, round: number, ms: number[]) => { if (whole || this.asOne) return; sizes.add(what, round, ms); if (sizes.hopeless) throw new Error('The graphics card ran out of time') /* before the browser takes it away */ }
+      const next = (what: string, round: number, ms: number[]) => { if (!whole && !this.asOne) sizes.add(what, round, ms) }
       const size = (what: string) => (whole || this.asOne ? h : sizes.size(what))
       const strips = async (to: THREE.WebGLRenderTarget, what: string, round: number, draw: () => void, first?: (row: (name: string) => Promise<void>) => Promise<void>) => {
         const auto = this.gl.autoClear, piece = (y: number, rows: number, name = what, took?: (ms: number) => void) => timed(name, round, rows, () => { to.scissor.set(0, y, w, rows); this.gl.autoClear = false; this.gl.setRenderTarget(to); draw(); this.gl.autoClear = auto }, took); to.scissorTest = true
@@ -1949,7 +1949,7 @@ export class Engine {
         if (!this.asOne) await without(stones, () => timed('water', k, h, () => { const auto = this.gl.autoClear; this.gl.autoClear = false; this.gl.setRenderTarget(rt); this.gl.render(this.scene, cam); this.gl.autoClear = auto })); if (k === 0) lap('shade')
         cam.clearViewOffset(); const mean = avg; await timed('mean', k, h, () => { pic = mean.add(rt.texture) }); await timed('show', k, h, () => this.post.run(cam, this.expo, time, pic!)); await drain(); o.onProgress?.(PREPARED + (1 - PREPARED) * ((k + 1) / total), true)
         const shown = performance.now(); await new Promise<void>((r) => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); r() }) }); spend('the screen', performance.now() - shown) // a page that lies behind another draws no frames
-        if (whole) { const t = performance.now(); await done(); spend('waiting for the card, whole round', performance.now() - t); if (performance.now() - begun > 2.5 * AIM) whole = false } else if (!this.asOne) { sizes.settle(k); if (work < AIM) whole = true /* what a single piece may take */ }
+        if (whole) { const t = performance.now(); await done(); spend('waiting for the card, whole round', performance.now() - t); if (performance.now() - begun > 400) whole = false } else if (!this.asOne) { sizes.settle(k); if (work < 2 * AIM) whole = true /* what a single piece may take */ }
         this.rounds.push(Math.round(performance.now() - begun)); alive(); if (rt.width !== w || rt.height !== h) throw new Error('cancelled')
       }
       this.post.run(cam, this.expo, time, pic); const saving = performance.now()

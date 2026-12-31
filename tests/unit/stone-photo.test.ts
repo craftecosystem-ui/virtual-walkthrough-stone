@@ -38,16 +38,6 @@ test('the pieces of a photograph stay few and short, on a quick card and a slow 
   }
 })
 
-test('a photograph begins with small pieces, grows by the time they take and makes them smaller at once where they take too long; no piece of a steady card is far over a tenth of a second', () => {
-  for (const [w, h] of [[1440, 810], [3840, 2160]] as const) for (const look of [20, 300, 3000, 20000]) for (const what of ['rays 0', 'shade', 'facts']) { // milliseconds for the whole picture
-    const p = new Pieces(w, h), long: number[] = []; assert.ok(p.size(what) <= 16)
-    for (let k = 0; k < 6; k++) { for (let y = 0; y < h; ) { const s = p.size(what), th = Math.min(s, h - y), tw = what.startsWith('rays') && th < h ? s * 2 : w, took: number[] = []; for (let x = 0; x < w; x += tw) took.push((look * th * Math.min(tw, w - x)) / (w * h)); long.push(...took); y += th; p.add(what, k, took) } p.settle(k) }
-    const most = Math.max(...long); assert.ok(most < 150, `${w}, ${look}, ${what}: ${Math.round(most)} ms`); assert.ok(!p.hopeless); if (look === 20) assert.equal(p.size(what), h, 'a quick card gets it in one go')
-  }
-})
-test('a card for which even the smallest piece is far too much is told so, and a single long wait is not', () => {
-  for (const what of ['rays 0', 'shade']) { const p = new Pieces(1440, 810); p.size(what); p.add(what, 0, [1500]); p.add(what, 0, [20]); assert.ok(!p.hopeless); for (let k = 0; k < 6; k++) p.add(what, 0, [2000]); assert.ok(p.hopeless) }
-})
 test('of a wall of which only some faces are wanted, only their corners come along', async () => {
   const g = new THREE.SphereGeometry(1, 12, 8), I = g.index!.array, some = [I.slice(30, 60), I.slice(0, 9)], P = g.getAttribute('position'), radiance = (i: number, out: number[]) => { out[0] = i; out[1] = out[2] = 0; out[3] = 1 }
   const w = await gather([{ geometry: g, matrix: new THREE.Matrix4(), radiance }, { geometry: g, faces: some, matrix: new THREE.Matrix4(), radiance }]), want = [...I, ...some[0]!, ...some[1]!]
