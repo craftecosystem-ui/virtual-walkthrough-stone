@@ -3,6 +3,7 @@
   ["visit/enter/live", "windows-latest"],
   ["visit/back/live", "windows-latest"],
   ["jumps/0/here", "macos-15"],
+  ["lamps/0/here", "macos-15"],
   ["mac/stand/here", "macos-15"],
   ["chip/0/here", "macos-15"],
   ["look/0/here", "macos-15"],

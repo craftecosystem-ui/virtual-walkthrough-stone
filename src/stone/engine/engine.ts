@@ -45,6 +45,7 @@ import { Carved, type Lit } from './carved'
 import { face, MOON, moon } from './moon'
 import { Clouds, covered, LOW, skyWith, wanted } from './clouds'
 import { ROW } from '../world/wayin'
+import { lowLamp } from './lowlamp'
 import { noFlame, Alight, sillBowls, bowlAt, otherAt, DIM, DUSK, FACING, type Lit as Needy, placed as onFloor } from './alight'
 import { cloudUniform, lampOn, ofGrade, overcast, Lights, ownLight, ownRoom, tuned, waved } from '../sutradhar/light'
 import { setting, stand, touched } from '../sutradhar/lines'
@@ -1050,6 +1051,8 @@ export class Engine {
   private alight = new Map<P.ZoneId, Alight>()
   private kindled = false
   private sills = new Map<P.ZoneId, THREE.Object3D>()
+  /** The Sanctum's low lamp, finely turned, over the one that is carved with the room (lowlamp.ts). */
+  private lowly: THREE.Mesh | undefined
   private lit = new Map<string, THREE.Vector3>()
   private brightenWorks() {
     if (!this.sills.size) for (const z of new Set([...P.NIGHT_BOWLS.map((b) => b[4]), ...(Object.keys(P.CARVED_BOWLS) as P.ZoneId[])])) { const m = sillBowls(P.NIGHT_BOWLS.filter((b) => b[4] === z), P.CARVED_BOWLS[z] ?? [], z === 'dawn' || z === 'moon' || z === 'court', this.u, raw); this.sills.set(z, m); this.scene.add(m) }
@@ -1064,6 +1067,7 @@ export class Engine {
     if (!this.kindled) this.brightenWorks()
     const e = this.camera.position, by = this.sight?.knows(e.x, e.y, e.z) ? this.sight.around(e.x, e.z, 8, true, e.y - P.EYE) : undefined // what the table says shows from about here, from this floor and not from the Rim over it; what lies outside the picture is left out by its own bounds
     for (const [z, m] of this.sills) m.visible = by ? by.has(z) : sees.includes(z)
+    { const u = this.stoneU.get('sanctum'); if (!this.lowly && u) { this.lowly = new THREE.Mesh(lowLamp(), raw(S.STONE_VS, S.STONE_FS, { ...u, uLo: { value: new V() }, uExt: { value: 1 } })); this.scene.add(this.lowly) } if (this.lowly) this.lowly.visible = by ? by.has('sanctum') : sees.includes('sanctum') }
     for (const [z, a] of this.alight) { a.group.visible = (by ? by.has(z) : sees.includes(z)) && (dark > 0.01 || !!DUSK[z]?.always || !!DUSK[z]?.day); a.burn(dark > 0.01) }
     const lamp = this.u.uLampCol.value as THREE.Vector3, own = this.u.uTorch.value as THREE.Vector4, time = this.u.uTime.value as number
     for (const z of Object.keys(DUSK) as P.ZoneId[]) { const u = this.stoneU.get(z), d = DUSK[z]!; if (!u) continue; const k = d.always ? 1 : dark, t = u.uTorch.value as THREE.Vector4; const c = u.uLampCol.value as THREE.Vector3; if (!TRIM[z]) c.copy(lamp); c.multiplyScalar(1 + (d.more - 1) * k); /* a room of TRIM has just been given its own */ if (own.w > 0 || !d.strong) t.copy(own); else t.set(...d.from, d.strong * k * (lamp.x / FLAME.x) * (0.97 + 0.03 * Math.sin(time * 6.1)))
@@ -1783,7 +1787,7 @@ export class Engine {
   private words(old: THREE.RawShaderMaterial, stone: boolean) { return [(stone && !this.roomsOwn ? forAll(old.fragmentShader) /* one program for all rooms: each of its own takes a card up to a second to get ready, and a photograph asks for all at once */ : old.fragmentShader).replace('#define PHOTO 0', '#define PHOTO 1'), stone ? STONE_FACTS : PIECE_FACTS] as const }
   /** Everything a photograph draws, and whether it is stone. */
   private sitters() {
-    const all: [THREE.Mesh, boolean][] = []; for (const c of this.chunks) if (c.zone !== 'land') for (const x of c.mesh.children) all.push([x as THREE.Mesh, true]); for (const l of this.lits.values()) for (const x of l.group.children) all.push([x as THREE.Mesh, true]); if (this.stands) all.push([this.stands, true]); for (const m of this.standsBy) all.push([m, true])
+    const all: [THREE.Mesh, boolean][] = []; for (const c of this.chunks) if (c.zone !== 'land') for (const x of c.mesh.children) all.push([x as THREE.Mesh, true]); for (const l of this.lits.values()) for (const x of l.group.children) all.push([x as THREE.Mesh, true]); if (this.stands) all.push([this.stands, true]); for (const m of this.standsBy) all.push([m, true]); if (this.lowly) all.push([this.lowly, true])
     for (const q of this.placed.values()) for (const x of [q.far, q.near, q.full, q.copy]) x?.traverse((n) => { if ((n as THREE.Mesh).isMesh) all.push([n as THREE.Mesh, false]) }); return all
   }
   /** Whether photo mode is open; nothing while nobody has said. */

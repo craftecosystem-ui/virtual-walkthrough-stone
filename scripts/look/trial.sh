@@ -27,6 +27,8 @@ case $what in
   studio) node scripts/look/studio.mjs $at ;; # before: with the helpers of the version that is live, which is to be red
   # the same Mac: the same places in the live museum and in this one, on one sheet
   look) for a in $LIVE $HERE; do node scripts/look/press.mjs $a pictures out/pictures-0-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; pip3 install --quiet --break-system-packages pillow; python3 scripts/look/sheet.py out out/sheet.jpg || bad=1; exit ${bad:-0} ;;
+  # the Sanctum's two lamps from near by, by day and by night, live and here
+  lamps) for h in day night; do for a in $LIVE $HERE; do HOUR=$h PART=1 TELL=1 node scripts/look/press.mjs $a pictures out/$h/pictures-0-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; done; pip3 install --quiet --break-system-packages pillow; for h in day night; do python3 scripts/look/sheet.py out/$h out/$h.jpg || bad=1; done; exit ${bad:-0} ;;
   # one machine, by turns, three times: the first jump into the farthest room, at once after the door
   far) for k in 1 2 3; do for a in $LIVE $HERE; do echo "--- far $k $a"; ONLY_TELL=$([ $a = $LIVE ] && echo 1) WATCH=20 CASES=jump node scripts/look/coming.mjs $a high 0 out/$k-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; done; exit ${bad:-0} ;;
   line) MOST=900 bash scripts/look/thinline.sh "$how" scripts/look/thinline.mjs $at out ;;
