@@ -12,7 +12,7 @@ Code: `src/stone/ui`. The page is a thin layer of HTML over one canvas. Componen
 
 | To | Mouse and keyboard | Touch |
 |---|---|---|
-| Look | Drag, or `←` `→`. The pointer is free. `V`, or the mouse in the bar at the top, holds it for mouse look; `V` or `Esc` lets it go | Drag |
+| Look | Drag, or `←` `→` and `PgUp` `PgDn`. The pointer is free. `V`, or the mouse in the bar at the top, holds it for mouse look; `V` or `Esc` lets it go | Drag |
 | Walk there by oneself | Click the floor: a ripple marks the place and one walks round whatever is in the way. A movement key, a drag or `Esc` stops it | Tap the floor |
 | Walk, run | `W` `A` `S` `D`, with `Shift` to run | Ring at the lower left; at its edge one runs |
 | Look closer without moving | Wheel, or pinch on a trackpad; a step ends it | Pinch |

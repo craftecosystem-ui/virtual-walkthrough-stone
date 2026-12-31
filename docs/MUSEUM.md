@@ -297,8 +297,10 @@ What is downloaded, and when:
 | `<id>.full.glb`, every triangle of the scan | 1,054 MB | as one comes near on Medium and High, and when a work is opened |
 | `<id>.steps`, `<id>.full.steps`, coarser faces over the same corners | 86 MB | each with its close copy or whole scan |
 
-The loading screen waits for what is seen from the Cleft: at most 125 MB on Low and Medium and 143 on High (`scripts/world/budget.mjs` checks it). On a line slower than about 25 Mbit/s the doors wait up to
-5 seconds more, so that the rooms beyond keep ahead. The flight in needs seven rooms; if they are not there after 15 seconds, the visit begins on foot in the Cleft.
+The loading screen waits for the Cleft, for the rooms seen from where a visitor lands in the Court, and for those under the flight in (`entrance` in `engine/ahead.ts`), and each is lit while the next is still coming: at most 125 MB on Low and Medium and 143 on High (`scripts/world/budget.mjs` checks it). On a line slower than about 25 Mbit/s the doors wait up to
+5 seconds more, so that the rooms beyond keep ahead. The flight in needs seven rooms, and they stand before the button is there; if one is missing, the visit begins on foot in the Cleft after about a second. Whoever skips the flight lands in the Court, which is made ready while they fly.
+
+After 9 seconds *Enter without waiting* is offered. One press is enough: the visitor goes in by themselves, on foot, as soon as the Cleft stands. Stands stay empty until their work is here, and a line says how many works of the room are still coming.
 
 The order is kept by `engine/rooms.ts` and `engine/ahead.ts`: it is asked again before every file, so it turns with the visitor. Only the order differs; no file is made smaller. A jump to
 another room is dark for 0.45 seconds at most for the finer things and 1.7 for the whole room (`opens` in `engine.ts`, `cut()` in `ui/session.ts`). Whoever goes to a room that is not here yet stays
@@ -318,8 +320,9 @@ The rooms' files and the sculptures are asked for at the museum's CDN first, by 
 | The line is slow | Six large files come at a time below 1 MB/s, 12 from 1 MB/s, 24 from 2.5 (`engine/lanes.ts`). The page and its helpers for pictures share one queue |
 | Nothing comes from the CDN for 3 seconds | It is asked by `HEAD` for that very file, past the service worker, and has 10 seconds to answer. Any answer below 500 counts, and so does any byte: silence alone proves nothing |
 | It does not answer | It is left alone for 5 minutes. One that says nothing at all is left after about 13 seconds, one that refuses at once |
-| One file breaks off, or alone stands still for 45 seconds after its first byte | It is asked for again at the CDN, past the service worker, and only then at the site. What the page gives up the service worker gives up too |
+| One file breaks off, or alone stands still for 45 seconds after its first byte | It is asked for again at the CDN, past the service worker, and only then at the site. What has come is kept, and only the rest is asked for (`Range`); the shapes of the rooms, `world/*.glb`, are sent packed and cannot go on where they stopped, so they are not let go of while bytes come. What the page gives up the service worker gives up too |
 | The CDN is away | Rooms come from the site. So do the light copies of all sculptures and the lists about them, 33 MB, from a second home: `/spare/<release>/`, which `scripts/deploy/spare.mjs` puts into every deployment. The closer copies are at the CDN only and are asked for again until it is back |
+| One jumps back to a room | The works of a room stay for two minutes after it was last seen, except on touch devices and on Low. Works whose files are still on their way never hold up those that are here (`begins`) |
 | Even a light copy cannot be had | "Some sculptures could not be downloaded. Trying again" stands at the top for as long as a stand in sight is empty |
 
 Seconds from opening the page to *Enter* on High, 31 December 2026. One run each unless two figures stand:
@@ -335,6 +338,7 @@ Seconds from opening the page to *Enter* on High, 31 December 2026. One run each
 
 In the last three cases no sculpture was missing in sight at any look in the 45 seconds after *Enter*. The 6 Mbit/s run asked for four files twice, one of them in the end at the site.
 
+- `gh workflow run trace.yml --ref <branch> -f arrival=trials` measures a branch beside the live museum: from the link to *Enter*, from the press until inside, the way in without waiting, jumps back, and pictures. `scripts/look/trials.json` lists the trials and `-f trials=enter,back/3` picks some.
 - `CDN=refuse|hang|missing|bare node scripts/look/coming.mjs <address> high 70/16 out` plays a CDN that is away; `bare` takes the light copies away as well.
 - `tests/unit/stone-home.test.ts` holds these rules one by one.
 - Not measured yet: how long a jump into a far room takes on a slow line, and a slow line on a phone.
