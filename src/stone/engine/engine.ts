@@ -21,7 +21,7 @@ import { get, set, type Hour, type Tier } from './state'
 import { Helper } from './router'
 import { Visitor } from './visitor'
 import { Film } from './film'
-import { Post } from './post'
+import { mayLook, Post } from './post'
 import { flowing } from './again'
 import { Home } from './home'
 import { ahead, awaited, Bar, begins, bereft, BLINK, bound, DARK, entrance, FIRST, HANGS, held, LATELY, levelled, LINE, LONGEST, missed, ONWARD, Onward, owed, type Ring, rings, SIGHT, shown, stands, stuck, works, allowed, due, DUE, expected, FADE } from './ahead'
@@ -211,6 +211,8 @@ export class Engine {
   private busy = 0
   /** Copies of works whose files are still on their way: the small ones, and those for near by. */
   private due = { far: 0, fine: 0 }
+  /** Eyes closed or just opening, on a flight, or works still being set up. */
+  private get occupied() { return this.copying > 0 || !!this.flight || Math.min(this.post.fade, this.post.lid, this.post.shut) < 1 }
   private get copying() { return this.busy + this.due.far + this.due.fine }
   readonly touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
   /** The view's height in degrees when standing still. */
@@ -261,7 +263,7 @@ export class Engine {
       uShD: { value: new THREE.Matrix4() }, uShG: { value: new THREE.Matrix4() }, uMapD: { value: null }, uMapG: { value: null }, uRock: { value: null }, uRockN: { value: null }, uPanel: { value: null }, ...waterUniforms(), ...rainUniforms(), ...cloudUniform(),
     }
     LITE = tier !== 'high'
-    this.grade = ofGrade(TIERS[tier], tier); this.post = new Post(this.gl, tier, this.grade.samples)
+    this.grade = ofGrade(TIERS[tier], tier); this.post = new Post(this.gl, tier, this.grade.samples); this.post.occupied = () => this.occupied
     this.visitor = new Visitor(this); this.rooms = this.byRoom()
     this.wet = new Water(this, this.u); this.u.uBehind.value = this.wet.behind.texture; this.u.uBehindZ.value = this.wet.behind.depthTexture
     this.film = new Film(this)
@@ -800,7 +802,7 @@ export class Engine {
   /** Behind the doors: three rows of the picture the visitor really sees, fetched without waiting for them, up to three times in each hour. Where nothing was drawn they hold what the picture was wiped with, and where the sky is black, nought. */
   private async trueSky(zone: P.ZoneId) {
     const k = this.skyLook, hour = get().hour, now = performance.now(); if (k.hour !== hour) { k.hour = hour; k.n = 0; k.at = now + 1500 }
-    if (k.busy || k.n >= 3 || now < k.at || this.mix < 1 || !OPEN.includes(zone)) return
+    if (k.busy || k.n >= 3 || !mayLook(now, k.at, this.post.occupied()) || this.mix < 1 || !OPEN.includes(zone)) return
     k.busy = true; k.n++; k.at = now + 4000
     try {
       const t = this.post.scene, w = t.width, wiped = THREE.DataUtils.toHalfFloat(new THREE.Color(0x020202).r), rows = await Promise.all([0.97, 0.85, 0.7].map((y) => this.gl.readRenderTargetPixelsAsync(t, 0, Math.floor(y * t.height), w, 1, new Uint16Array(w * 4)) as Promise<Uint16Array>))

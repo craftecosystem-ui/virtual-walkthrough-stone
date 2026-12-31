@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as THREE from 'three'
-import { rest, shadeShare } from '../../src/stone/engine/post'
+import { mayLook, PUT_OFF, rest, shadeShare } from '../../src/stone/engine/post'
 
 const cam = new THREE.PerspectiveCamera(62, 1, 0.12, 14000), P = cam.projectionMatrix.elements, f = Math.fround
 const depth = (z: number) => Math.round(((-P[10]! * z + P[14]!) / z + 1) / 2 * (2 ** 24 - 1)) / (2 ** 24 - 1)
@@ -19,4 +19,9 @@ test('a chip that reckons coarsely loses less by it than by the way round one', 
 const row = (shade: number, z: number) => { const r = new Uint16Array(400); for (let i = 0; i < 400; i += 4) { r[i] = THREE.DataUtils.toHalfFloat(shade); r[i + 1] = THREE.DataUtils.toHalfFloat(z) } return r }
 test('shade over everything near is told from a true picture, and the far and the sky do not count', () => {
   assert.equal(shadeShare([row(0.1, 20)]), 1); assert.equal(shadeShare([row(0.95, 20)]), 0); assert.equal(shadeShare([row(0.1, 20), row(1, 20), row(1, 5), row(1, 60)]), 1 / 3); assert.equal(shadeShare([row(1, 900)]), null)
+})
+
+test('a look at what the chip drew waits while a room is being set up, but never for ever', () => {
+  assert.equal(mayLook(1000, 2000, false), false); assert.equal(mayLook(2000, 2000, false), true)
+  assert.equal(mayLook(2000, 2000, true), false); assert.equal(mayLook(2000 + PUT_OFF - 1, 2000, true), false); assert.equal(mayLook(2000 + PUT_OFF, 2000, true), true)
 })
