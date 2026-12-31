@@ -17,8 +17,8 @@ export class Lettering {
 export type Early = { from: number; how?: 'here' | 'plain'; /** The museum's own files are here and see to it. */ over?: boolean }
 /**
  * The page the server sends is in English and waits for its letters in the same way, but the museum's own files may be seconds away: these few lines come with the page, right behind the opening block, and show it as soon as its letters are here.
- * The file with the letters is asked for only by lines that are laid out, so that is done first.
+ * The file with the letters is asked for only by lines that are laid out, so that is done first. In a short window the block is made to fit before it is seen, in the same steps as later (useFit): the title would shrink once the museum's files are here.
  */
-export const EARLY = `(function(w,d){var e=d.querySelector('.ui-entry.is-lettering'),l=w.__letters={from:performance.now()};if(!e)return;function done(how){if(l.how||l.over)return;l.how=how;e.classList.remove('is-lettering');if(how==='plain')e.classList.add('is-plain')}function here(){done('here')}setTimeout(function(){done('plain')},${LATEST});e.getBoundingClientRect();if(d.fonts)d.fonts.ready.then(here,here);else here()})(window,document)`
+export const EARLY = `(function(w,d){var e=d.querySelector('.ui-entry.is-lettering'),l=w.__letters={from:performance.now()};if(!e)return;function done(how){if(l.how||l.over)return;l.how=how;e.classList.remove('is-lettering');if(how==='plain')e.classList.add('is-plain');fit()}function fit(){var i=e.querySelector('.ui-entry__inner'),s=getComputedStyle(e),room=e.clientHeight-parseFloat(s.paddingTop)-parseFloat(s.paddingBottom),k=1,n=0,h;if(!i||!(room>0))return;for(;n<8;n++){h=i.getBoundingClientRect().height;if(h<=room+.5)break;k=Math.max(.3,k*Math.min(.98,room/h));i.style.zoom=String(k)}}function here(){done('here')}setTimeout(function(){done('plain')},${LATEST});e.getBoundingClientRect();if(d.fonts)d.fonts.ready.then(here,here);else here()})(window,document)`
 /** Where no script runs nobody would show it. */
 export const BARE = '.ui-entry.is-lettering .ui-entry__inner{opacity:1}'

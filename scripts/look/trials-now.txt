@@ -1,0 +1,7 @@
+vain/pictures/here vain/rest/here
+titles/en.1536/here titles/en.390/here titles/as+mr.1536/here titles/as+mr.390/here
+held/en.1536/here held/en.390/here held/as+mr.1536/here held/as+mr.390/here
+titles/en.1366/here held/en.1366/here
+late/pictures/here late/rest/here
+first/rim-old/here first/rim-new/here pair/6-old/here pair/6-new/here
+held/bn+kok+sa.390/here held/brx+mai+sat.390/here held/doi+ml+sd.390/here held/gu+mni+ta.390/here held/hi+ne+te.390/here held/kn+or+ur.390/here held/ks+pa.390/here

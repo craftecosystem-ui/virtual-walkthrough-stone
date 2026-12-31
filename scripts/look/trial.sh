@@ -25,7 +25,8 @@ case $what in
   chip) for c in enter back; do for a in $LIVE $HERE; do echo "--- $c $a"; TELL=$([ $a = $LIVE ] && echo 1) node scripts/look/press.mjs $a $c out/$c-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; done; exit ${bad:-0} ;;
   sky) node scripts/look/sky.mjs $at out ;;
   # whether the title of the opening page keeps its size while loading, all languages, two of them on each machine
-  titles|held|five|phone) [ "$what" = five ] && export ONLY=ml,ur,ta,sat,hi && PARTS=4; [ "$what" = phone ] && export ONLY=ta,ml,sat WIDE=390 && PARTS=1; HOLD=$([[ "$what" = held* ]] && echo 3000) SAME=$([ "$of" = live ] || echo 1) node scripts/look/titles.mjs $at out $how ${PARTS:-12} ;;
+  # or those named, all on one machine: titles/as+mr/here, and in one window alone: titles/en.1366/here
+  titles|held|five|phone) [[ "$how" =~ ^[a-z] ]] && { export ONLY=${how%%.*}; ONLY=${ONLY//+/,}; [[ "$how" == *.* ]] && export WIDE=${how#*.}; how=0 PARTS=1; }; [ "$what" = five ] && export ONLY=ml,ur,ta,sat,hi && PARTS=4; [ "$what" = phone ] && export ONLY=ta,ml,sat WIDE=390 && PARTS=1; HOLD=$([[ "$what" = held* ]] && echo 3000) SAME=$([ "$of" = live ] || echo 1) node scripts/look/titles.mjs $at out $how ${PARTS:-12} ;;
   # whether one can go in although something never answers: a program, the helpers for meshes, for packed pictures, or the museum's own
   vain|late) LATE=$([ "$what" = late ] && echo 1) node scripts/look/vain.mjs $at $how out ;;
   # the museum that has just gone live, on a Mac: in by the link, the first jumps, and a photograph in the Court
