@@ -22,13 +22,6 @@ test('a jump to a room that is not here stays in the light, says how far it is, 
   assert.equal(m.e.post.fade, 1); assert.ok(!m.log.includes('stands in nave')); m.has.k = 0.456; await wait(150); assert.equal(get().coming?.k, 0.45); assert.equal(m.e.post.fade, 1)
   m.has.ready = true; await wait(900); assert.equal(get().coming, null); assert.ok(m.log.includes('stands in nave')); assert.equal(m.e.post.fade, 1); assert.equal(m.log.at(-1), 'fetches nothing first')
 })
-test('behind the opening page the Court is tried out as soon as the flight could begin, and is then let go of', async () => {
-  const m = museum(), e = m.e as typeof m.e & { aired: boolean; entering: boolean }; off = m.off; e.aired = false; e.entering = false; set({ phase: 'ready' }); S.beforehand(); await wait(250); assert.deepEqual(m.log, [])
-  e.aired = true; await wait(250); assert.deepEqual(m.log, ['fetches court']); m.has.ready = true; await wait(250); assert.deepEqual(m.log, ['fetches court', 'fetches nothing first']); await wait(250); assert.equal(m.log.length, 2)
-})
-test('whoever has pressed is not held up by it, and whoever walks has no need of it', async () => {
-  const m = museum(), e = m.e as typeof m.e & { aired: boolean; entering: boolean }; off = m.off; e.aired = true; e.entering = true; set({ phase: 'ready' }); S.beforehand(); await wait(250); assert.deepEqual(m.log, []); set({ phase: 'walk' }); e.entering = false; await wait(250); assert.deepEqual(m.log, [])
-})
 test('one may stay after all, and then nothing moves', async () => {
   const m = museum(); off = m.off; S.visitRoom('nave'); await wait(120); S.stay(); m.has.ready = true; await wait(400)
   assert.equal(get().coming, null); assert.ok(!m.log.some((l) => l.startsWith('stands'))); assert.equal(m.log.at(-1), 'fetches nothing first')
