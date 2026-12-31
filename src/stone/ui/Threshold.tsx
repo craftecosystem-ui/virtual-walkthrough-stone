@@ -37,10 +37,14 @@ function Frame({ state = '', children, label = 'ui-entry-title' }: { state?: str
     </div>
   )
 }
+/** What may be said below the tip when it takes longer. */
+const LATE: Key[] = ['entry.slow', 'entry.slower', 'door.soon']
+/** Not to be seen, read out or pressed, but its place is kept. */
+const held = (on: boolean) => ({ 'data-held': on || undefined, 'aria-hidden': on || undefined })
 const STEPS: Key[] = ['entry.step.rooms', 'entry.step.light', 'entry.step.ready']
 /** The door. Server-rendered first, so there is something to read while the mountain loads. */
 export function Shell({ progress, children, leaving, soon, onSoon }: { progress: number; children?: ReactNode; leaving?: boolean; /** they will go in by themselves */ soon?: boolean; /** the way in for whoever will not wait */ onSoon?: () => void }) {
-  const { t, lang, site, num } = useT(), pct = Math.round(progress * 100), step = progress >= 1 ? 2 : progress > 0.9 ? 1 : 0, label = t(progress >= 1 ? 'entry.step.ready' : step ? 'entry.light' : progress > 0.3 ? 'entry.works' : 'door.opening'), { still } = usePrefs(), [touch, setTouch] = useState(false), [slow, setSlow] = useState(0), open = progress >= 1
+  const { t, lang, site, num } = useT(), pct = Math.round(progress * 100), step = progress >= 1 ? 2 : progress > 0.9 ? 1 : 0, label = t(progress >= 1 ? 'entry.step.ready' : step ? 'entry.light' : progress > 0.3 ? 'entry.works' : 'door.opening'), { still } = usePrefs(), [touch, setTouch] = useState(false), [slow, setSlow] = useState(0), open = progress >= 1, late: Key | null = soon ? 'door.soon' : !slow ? null : slow > 1 && progress > 0.8 ? 'entry.slower' : 'entry.slow'
   useEffect(() => { const a = setTimeout(() => setTouch(matchMedia('(pointer: coarse)').matches), 0), b = setTimeout(() => setSlow(1), 9000), c = setTimeout(() => setSlow(2), 22000); return () => { clearTimeout(a); clearTimeout(b); clearTimeout(c) } }, [])
   return (
     <Frame state={`${leaving ? ' is-leaving' : ''}${open ? ' is-ready' : ''}${still ? ' is-still' : ''}`}>
@@ -57,8 +61,10 @@ export function Shell({ progress, children, leaving, soon, onSoon }: { progress:
             <div className="ui-progress__track"><div className="ui-progress__bar" style={{ transform: `scaleX(${Math.max(0.02, progress)})`, transition: 'transform .4s' }} /></div>
             <ol className="ui-progress__steps" aria-hidden="true">{STEPS.map((k, i) => <li key={k} className={i < step ? 'is-done' : i === step ? 'is-current' : undefined}>{t(k)}</li>)}</ol>
           </div>
-          {pct > 0 && <Tip />}{soon ? <p className="ui-entry__wait" role="status">{t('door.soon')}</p> : slow > 0 && <p className="ui-entry__wait">{t(slow > 1 && progress > 0.8 ? 'entry.slower' : 'entry.slow')}</p>}
-          {slow > 0 && !soon && onSoon && !open && <button type="button" className="ui-btn ui-btn--ghost ui-entry__now" onClick={onSoon}>{t('door.now')}</button>}
+          {/* all that may stand here later has its place from the first moment: the page is fitted to its own height (useFit.ts), and the title would else shrink and grow with every tip and every late line */}
+          <Tip shown={pct > 0} />
+          <div className="ui-entry__late" role="status">{LATE.map((k) => <p key={k} className="ui-entry__wait" {...held(k !== late)}>{t(k)}</p>)}</div>
+          <button type="button" className="ui-btn ui-btn--ghost ui-entry__now" {...held(!slow || soon || !onSoon || open)} onClick={onSoon}>{t('door.now')}</button>
         </div>}</div>
         <p className="ui-entry__note">{t(touch ? 'entry.note.touch' : 'entry.note.desk')}</p>
         <p className="ui-entry__hint">{t(touch ? 'entry.hint.touch' : 'entry.hint.desk')}</p>
@@ -70,10 +76,10 @@ export function Shell({ progress, children, leaving, soon, onSoon }: { progress:
 }
 const TIPS = ['1', '2', '3', '4', '5', '6', '7', '8']
 /** Something worth knowing while the mountain loads; another every few seconds. */
-function Tip() {
-  const { t, lang } = useT(), own = setting('home', 'tips', { lang }), all = own.length ? own : TIPS, [i, setI] = useState(() => Math.floor(Math.random() * TIPS.length)), at = i % all.length
-  useEffect(() => { const k = setInterval(() => setI((n) => n + 1), 5200); return () => clearInterval(k) }, [])
-  return <p className="ui-entry__tip"><span className="ui-entry__tip-label">{t('entry.tip')}</span><span className="ui-entry__tip-text" key={at}>{t(`tip.${all[at]}` as Key)}</span></p>
+function Tip({ shown }: { shown: boolean }) {
+  const { t, lang } = useT(), own = setting('home', 'tips', { lang }), all = own.length ? own : TIPS, [i, setI] = useState(0), at = i % all.length
+  useEffect(() => { const a = setTimeout(() => setI(Math.floor(Math.random() * TIPS.length)), 0), k = setInterval(() => setI((n) => n + 1), 5200); return () => { clearTimeout(a); clearInterval(k) } }, [])
+  return <p className="ui-entry__tip" {...held(!shown)}><span className="ui-entry__tip-label">{t('entry.tip')}</span><span className="ui-entry__tips">{all.map((k, n) => <span className="ui-entry__tip-text" key={k} {...held(!shown || n !== at)}>{t(`tip.${k}` as Key)}</span>)}</span></p>
 }
 /** Pressed: the buttons are gone at once, and a bar moves until one is inside. */
 function Entering() {

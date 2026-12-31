@@ -30,7 +30,7 @@ await p.evaluateOnNewDocument(() => {
   // everything is timed in the page itself, at every picture and by a clock beside it, for a page that stands still draws none
   const w = (window.__press = { press: 0, buttons: 0, moved: 0, inside: 0, skip: 0, walks: 0, offered: 0, dark: 0, owing: [], was: 0, n: 0, at: {}, steps: [] }), look = () => {
     const now = performance.now(), m = window.__museum, s = m?.store.getState(), e = m?.engine, acts = document.querySelector('.ui-entry__actions'), bar = document.querySelector('.ui-entry .ui-progress__bar'), leaving = !!s && s.stage !== 'loading' && s.stage !== 'ready'
-    if (!w.offered && document.querySelector('.ui-entry__now')) w.offered = now; if (w.press && !w.buttons && !acts) { w.buttons = now; w.at.buttons = w.n } if (w.press && !w.moved && bar && !leaving) w.moved = now
+    if (!w.offered && document.querySelector('.ui-entry__now:not([data-held])')) w.offered = now; if (w.press && !w.buttons && !acts) { w.buttons = now; w.at.buttons = w.n } if (w.press && !w.moved && bar && !leaving) w.moved = now
     const open = !!e && e.post.fade > 0.5 && e.post.shut > 0.5; if (w.press && !w.inside && leaving && open) { w.inside = now; w.at.inside = w.n } if (w.skip && !w.walks && s?.stage === 'walk' && open) { w.walks = now; w.at.walks = w.n }
     if (w.was && leaving && s.stage === 'walk' && !open && (w.inside || !w.press) /* the eyes opening for the first time are no darkness */) { w.dark += now - w.was; if (w.black !== w.n) { w.black = w.n; w.blacks = (w.blacks ?? 0) + 1 } } w.was = now
     if (e && w.press) { const k = [s.stage, s.zone, e.aired ? 'air' : e.nearing ? 'near' : 'far', s.coming ? `waits ${s.coming.k}` : '', open ? '' : 'dark'].filter(Boolean).join(' '); if (w.steps.at(-1)?.[1] !== k && w.steps.length < 500) w.steps.push([now, k, w.n]) }
@@ -58,8 +58,8 @@ if (what === 'enter') {
   r = await seen(); console.log('     step by step:', r.steps.map(([t, k, n]) => `${s1(t - r.press)} s (${n - r.at.press}) ${k}`).join(' · ')) }
 }
 if (what === 'soon') {
-  const got = await till(() => !!document.querySelector('.ui-entry__now, .ui-entry__enter'), MOST), early = got && (await push('.ui-entry__now')); let r = await seen(); row.offered = s1(r.offered); say(early, `"Enter without waiting" is offered after ${row.offered} s`)
-  if (early) { await wait(500); console.log('     told:', await p.evaluate(() => document.querySelector('.ui-entry__wait')?.innerText ?? '')); await p.screenshot({ path: path.join(out, 'waits.png') }); const inside = await till(() => window.__press.inside > 0, MOST); r = await seen(); row.all = s1(r.inside); say(inside, `inside by itself, ${row.all} s after the link, in ${r.zone}`)
+  const got = await till(() => !!document.querySelector('.ui-entry__now:not([data-held]), .ui-entry__enter'), MOST), early = got && (await push('.ui-entry__now')); let r = await seen(); row.offered = s1(r.offered); say(early, `"Enter without waiting" is offered after ${row.offered} s`)
+  if (early) { await wait(500); console.log('     told:', await p.evaluate(() => document.querySelector('.ui-entry__wait:not([data-held])')?.innerText ?? '')); await p.screenshot({ path: path.join(out, 'waits.png') }); const inside = await till(() => window.__press.inside > 0, MOST); r = await seen(); row.all = s1(r.inside); say(inside, `inside by itself, ${row.all} s after the link, in ${r.zone}`)
     for (const s of [1, 30, 90]) { await wait((s === 1 ? 1 : s === 30 ? 29 : 60) * 1000); await p.screenshot({ path: path.join(out, `after-${s}.png`) }) } r = await seen(); const l = r.owing.map(([t, n, d, z]) => `${s1(t - r.inside)} s ${z}: ${n}${d ? ' dark' : ''}`); console.log('     works still coming:', l.join(' · ')); row.owing = r.owing; row.dark = s1(r.dark); say(r.dark < 1500, `dark for ${row.dark} s, ${r.blacks ?? 0} pictures, in the first ${s1(r.now - r.inside)} s`) }
 }
 if (what === 'back') {

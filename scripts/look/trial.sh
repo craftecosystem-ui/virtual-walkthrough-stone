@@ -25,7 +25,7 @@ case $what in
   chip) for c in enter back; do for a in $LIVE $HERE; do echo "--- $c $a"; TELL=$([ $a = $LIVE ] && echo 1) node scripts/look/press.mjs $a $c out/$c-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; done; exit ${bad:-0} ;;
   sky) node scripts/look/sky.mjs $at out ;;
   # whether the title of the opening page keeps its size while loading, all languages, an eighth of them on each machine
-  titles) node scripts/look/titles.mjs $at out $how 8 ;;
+  titles) SAME=$([ "$of" = live ] || echo 1) node scripts/look/titles.mjs $at out $how 8 ;;
   # the museum that has just gone live, on a Mac: in by the link, the first jumps, and a photograph in the Court
   look) SHOTS=1 PHOTO=1 FIRST=1 NET=1 ROOMS=rim,hall,stepwell,court node scripts/look/press.mjs $at back out ;;
   # the museum that has just gone live, visited for the first time
