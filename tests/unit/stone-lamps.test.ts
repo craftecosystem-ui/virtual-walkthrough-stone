@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { DUSK, noFlame } from '../../src/stone/engine/alight'
-import { LAMP, lampColour } from '../../src/stone/engine/lamps'
+import { BOWL_LIGHT, bowlLight, LAMP, lampColour } from '../../src/stone/engine/lamps'
 import { turning } from '../../src/stone/world/layout'
 import * as P from '../../src/stone/world/plan'
 import { LAST, ROW, WAY, wayIn } from '../../src/stone/world/wayin'
+import { PLACE, places } from '../../src/stone/engine/parts'
 const { SEES, ZONES } = P
 
 test('every room of the plan has its own strength for the lamps on its works, and none is left over', () => {
@@ -53,4 +54,16 @@ test('a room without a lamp of its own has no flame anywhere', () => {
   assert.deepEqual(noFlame().toArray(), [0, 0, 0, 0])
   const made = readFileSync('src/stone/engine/engine.ts', 'utf8').split(/\r?\n/).find((l) => l.includes('u.uGlow = {'))!
   assert.ok(/u\.uRow = /.test(made) && !/new THREE\.Vector4\(\)/.test(made), 'a strength of 1 is what three gives where none is told')
+})
+test('the low bowl of the Sanctum is brass within as well as without, and not cream', () => {
+  // the camera's film curve (post.ts), and brass as shaders.ts paints it under a lamp of the flames' colour, at the Sanctum's exposure
+  const film = (c: number[]) => { const m = [[0.84248, 0.04233, 0.04238], [0.07843, 0.87847, 0.07843], [0.07922, 0.07917, 0.87914]], n = [[1.19688, -0.0529, -0.05297], [-0.09802, 1.1519, -0.09804], [-0.09903, -0.09896, 1.15107]], by = (q: number[][], v: number[]) => [0, 1, 2].map((i) => q[0][i] * v[0] + q[1][i] * v[1] + q[2][i] * v[2])
+    return by(n, by(m, c).map((x) => { const v = Math.min(1, Math.max(0, (Math.log2(x) + 12.47393) / 16.5)); return Math.max(0, 15.5 * v ** 6 - 40.14 * v ** 5 + 31.96 * v ** 4 - 6.868 * v ** 3 + 0.4298 * v * v + 0.1191 * v - 0.00232) ** 1.08 })) }
+  const brass = (l: number, expo: number) => film([1.158, 0.928, 0.739].map((e, i) => expo * (l * e * [0.62, 0.4, 0.17][i] * 0.26 + 0.02 * [0.8, 0.5, 0.19][i]))), yellow = (c: number[]) => 1 - c[2] / c[0]
+  for (const expo of [11.5, 12, 15]) { const tall = brass(0.06, expo); assert.ok(yellow(brass(1.2, expo)) < 0.3, 'as it was: cream'); for (const l of [0.95, 1.2, 1.44]) { const c = brass(bowlLight(l), expo); assert.ok(yellow(c) > 0.33 && yellow(tall) - yellow(c) < 0.15, `${l}, ${expo}: ${yellow(c)} beside ${yellow(tall)}`); assert.ok(c[0] > tall[0], 'the flame still shows in it') } }
+  let was = -1; for (let l = 0; l < 1.6; l += 0.01) { const b = bowlLight(l); assert.ok(b >= was && b <= Math.min(l + 1e-9, BOWL_LIGHT.most)); was = b }
+})
+test('only the stone round the low bowl knows of it', () => {
+  const [x, y, z] = P.LOW_LAMP, box = (x0: number, z0: number) => places([[x0 - 1, 0, z0 - 1], [x0 + 1, y, z0 + 1]]) & PLACE.lamp
+  assert.ok(box(x, z)); assert.ok(!box(-x + 1, z)); assert.ok(P.LAMPS.some((l) => l.p === P.LOW_LAMP))
 })
