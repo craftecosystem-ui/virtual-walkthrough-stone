@@ -16,6 +16,7 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { spare } from './spare.mjs'
 
 const DIR = 'public/pieces', files = fs.existsSync(DIR) ? fs.readdirSync(DIR, { recursive: true }).map(String).filter((f) => fs.statSync(path.join(DIR, f)).isFile()).sort() : []
 const h = createHash('sha256'); for (const f of files) h.update(`${f.replace(/\\/g, '/')}\0`).update(createHash('sha256').update(fs.readFileSync(path.join(DIR, f))).digest())
@@ -91,7 +92,7 @@ else if (what === 'send') {
   if (bad.length) { console.error(bad.join('\n')); process.exit(1) }
 } else if (what === 'build') {
   const why = await lacking()
-  if (!why) { fs.writeFileSync('assets.json', JSON.stringify({ ...(fs.existsSync('assets.json') ? JSON.parse(fs.readFileSync('assets.json', 'utf8')) : {}), base })); fs.rmSync(DIR, { recursive: true }); console.log(`sculptures: from the CDN, release ${release}`) }
+  if (!why) { const kept = spare(release); fs.writeFileSync('assets.json', JSON.stringify({ ...(fs.existsSync('assets.json') ? JSON.parse(fs.readFileSync('assets.json', 'utf8')) : {}), base, spare: kept.at })); fs.rmSync(DIR, { recursive: true }); console.log(`sculptures: from the CDN, release ${release}; ${kept.files} small files, ${(kept.bytes / 1e6).toFixed(1)} MB, also in the deployment, for where that does not answer`) }
   else if (process.env.SCULPTURES === 'inside') console.log(`sculptures: release ${release} goes into the deployment, as asked (${why})`)
   else { console.error(`STOPPED: the sculptures of release ${release} are not on the CDN: ${why}.\nRun "node scripts/deploy/pieces.mjs send" first (the job "sculptures to the CDN" in GitHub Actions), then build again. The site that is live is not changed.\nTo put them into the deployment itself, set SCULPTURES=inside.`); process.exitCode = 1 }
 } else throw new Error('name, send, dry or build')

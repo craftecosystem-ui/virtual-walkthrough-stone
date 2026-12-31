@@ -22,7 +22,7 @@ import { Helper } from './router'
 import { Visitor } from './visitor'
 import { Film } from './film'
 import { Post } from './post'
-import { ahead, awaited, Bar, BLINK, bound, DARK, FIRST, HANGS, held, levelled, LINE, LONGEST, missed, ONWARD, Onward, OUTSET, type Ring, rings, shown, SIGHT, stands, stuck, works, allowed, due, DUE, expected, FADE } from './ahead'
+import { ahead, awaited, Bar, bereft, BLINK, bound, DARK, FIRST, HANGS, held, levelled, LINE, LONGEST, missed, ONWARD, Onward, OUTSET, type Ring, rings, shown, SIGHT, stands, stuck, works, allowed, due, DUE, expected, FADE } from './ahead'
 import { Packer } from './packer'
 import { handedOver, lean, Waker } from './lean'
 import { LAMP, lampColour, TRIM, WARM } from './lamps'
@@ -234,7 +234,8 @@ export class Engine {
   private dead = false
   /** Goes off when the museum is left: what is still on its way ends there, and is not asked for again. */
   private gone = new AbortController()
-  private asking = { signal: this.gone.signal }
+  /** One room's stone, lost four times on a slow line, took the whole opening down with it. */
+  private asking = { signal: this.gone.signal, needed: true }
   private ro: ResizeObserver
   private inspect: { piece: Placed; yaw: number; pitch: number; dist: number; /** how far the work has been turned on its stand */ spin: number; to: number; /** the visitor's own lamp, 0 out, 1 lit, and extra light from the room's side */ on: number; more: number; lamp: THREE.Vector2; rt: THREE.WebGLRenderTarget; ortho: THREE.PerspectiveCamera; mat: THREE.RawShaderMaterial; back: { p: THREE.Vector3; yaw: number; pitch: number } } | null = null
   stats = { calls: 0, triangles: 0, programs: 0, ms: 0, scale: 1 }
@@ -288,7 +289,7 @@ export class Engine {
     await MeshoptDecoder.ready; unpackAside()
     if (this.touch) this.packer = new Packer(this.gl, this.step, () => !this.busy && !this.shot)
     // the stone that is seen on the way in comes now, the other rooms' as the works' do: by room, the nearest first
-    const now = Object.entries(man.chunks).filter(([k]) => { const id = roomOf(k as Chunk['zone']); return !(id in P.SEES) || FIRSTS.includes(id) })
+    const now = Object.entries(man.chunks).filter(([k]) => { const id = roomOf(k as Chunk['zone']); return !(id in P.SEES) || FIRSTS.includes(id) }).sort(([a], [b]) => FIRSTS.indexOf(roomOf(a as Chunk['zone'])) - FIRSTS.indexOf(roomOf(b as Chunk['zone']))) // a few files come at a time: the ground first, then the nearest
     for (const [k, c] of Object.entries(man.chunks)) if (!now.some(([n]) => n === k)) { const id = roomOf(k as Chunk['zone']), l = this.late.get(id) ?? { names: [], files: [], coming: null, tries: 0, failed: -1e9 }; l.names.push(k as Chunk['zone']); l.files.push('/world/' + c.file); this.late.set(id, l) }
     const touch = bytes(elsewhere ? TOUCH : '/world/touch-first.bin', this.asking).then((b) => { this.helper?.open(b); return openCollider(b) }); touch.catch(() => {}) // waited for further down
     const [col, nrm, sky, ...bins] = await Promise.all([this.stones('c', 'h'), this.stones('n', 'h'), this.firstSky(), ...now.map(([k, c]) => parsed(this.loader, '/world/' + c.file, this.asking).then((g) => [k, stoneOf(g.scene)] as const))])
@@ -432,6 +433,14 @@ export class Engine {
   /** Once every work has stood, one that is hung anew (the studio) comes as it comes. */
   private hung = false
   /** A work in sight that is not up yet; not one that could not be had. */
+  private askedFor = 0
+  private askedIn = ''
+  /** Whether works that would show from here are missing because they could not be had: the visitor is told, for a stand with nothing on it says nothing. Looked at ten times a second, and at once in another room. */
+  private missing(zone: P.ZoneId, now = performance.now()) {
+    if (now - this.askedFor < 100 && zone === this.askedIn) return; this.askedFor = now; this.askedIn = zone; const p = this.camera.position
+    const lost = bereft([...this.placed.values()].map((q) => ({ zone: q.slot.zone, metres: Math.hypot(q.slot.x - p.x, q.slot.z - p.z), here: !!q.far, lost: q.lost > 0 && !this.rooms.hopeless(this.urlOf(q, 'far')) })), this.needed(zone), this.about?.works)
+    if (lost !== get().lost) set({ lost })
+  }
   private bare(zone: P.ZoneId) {
     if (this.hung) return false
     const sees = this.needed(zone), p = this.camera.position, now = performance.now(); let lack = false, more = false
@@ -1190,7 +1199,7 @@ export class Engine {
   /** How tall a work stands on the screen, in the picture's own pixels. */
   private tall(q: Placed, d: number) { return (q.piece.height / Math.max(0.3, d - q.radius)) * (this.canvas.height / (2 * Math.tan((this.camera.fov * Math.PI) / 360))) }
   /** Which pieces have every triangle and the scanner's own pictures on file, and what each weighs. */
-  private fullSize: Record<string, number> = {}
+  fullSize: Record<string, number> = {}
   /** Anywhere near the visitor a work is the whole scan, every triangle of it; the lighter copies only stand where they cannot be told from it. */
   private streamFull() {
     const T = this.grade, e = this.camera.position, held = [...this.placed.values()].filter((q) => q.full); if (!T.full) return
@@ -1913,6 +1922,7 @@ export class Engine {
     if (this.storm && this.rain) this.flash(dt, s.still)
     { const sees = this.seen(zone), w = this.u.uW.value as THREE.Vector3, free = !INDOOR.includes(zone); this.life?.update(dt, w.x + w.y, this.rain?.fallen ?? 0, this.inspect || this.film.playing || this.flight || s.phase !== 'walk' ? null : this.visitor.pos, free && sees.includes('court') && (ours?.life('court') ?? true), free && sees.includes('stepwell') && (ours?.life('stepwell') ?? true), s.still); this.cloth?.update(dt, sees.includes('bazaar'), this.visitor.pos, s.still); this.signs?.show(EVERY); this.marks?.update(dt, c.position, this.expo, s.phase === 'walk' && !this.flight, !this.inspect && !this.film.playing) }
     if (this.seen(zone).includes('frieze')) void this.panelling()
+    if (this.stocked && step === undefined) this.missing(zone)
     if (this.stocked && step === undefined && (this.late.size || !this.hung || [...this.lits.values()].some((l) => !l.ready)) && [this.lacking(zone), this.bare(zone)].includes(true)) this.post.shut = 0 // the head has turned to it in this very picture
     this.show(zone, c, air, !this.eyes); this.panels?.update(this.expo, 0.7 - 0.3 * (this.u.uW.value as THREE.Vector3).z - 0.12 * (this.u.uRain.value as number), this.post.wb, this.post.seen, this.seen(zone).includes('court'))
     // the rooms' own light last, out of what weather and lightning have made of the common one in this very picture

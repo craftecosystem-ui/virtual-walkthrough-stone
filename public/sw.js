@@ -10,7 +10,7 @@
  *   cache-first     the same rooms and their pictures where the museum's CDN sends them (CDN_WORLD): a room under the name it has here, so that it is one copy, wherever it came from
  *   never touched   in Safari and every browser on an iPhone or iPad: the rooms and pictures under /world (OWN_STORE)
  *   never touched   what is asked for with cache: 'reload': a download that was lost once, asked for again (engine/again.ts)
- *   never touched   /pieces: the sculptures, which are served from elsewhere
+ *   never touched   /pieces and /spare: the sculptures, which are served from elsewhere, and their small copies, which the browser's own store keeps
  *   never touched   /sutradhar: another program, forwarded (next.config.ts)
  *   never cached    /api/admin, /api/auth, /api/me, /api/live, /api/errors, /api/analytics,
  *                   non-GET requests, Range (partial) requests, opaque / non-200 responses,
@@ -37,7 +37,7 @@ const SWR_PREFIXES = ['/artworks/', '/models/', '/textures/', '/decor/', '/brand
 /** Sculptures are sent on to another address. When this worker handled them, one such request
     was seen never to finish in Firefox and the museum did not open; so they are left to the browser and its own cache. Without a
     connection the pages open, the sculptures do not. */
-const SENT_ON = '/pieces/'
+const SENT_ON = /^\/(pieces|spare)\//
 /** Rooms carry a content hash in their name; the manifest that names them must always be fresh. */
 const ROOM = /^\/world\/[\w-]+\.[0-9a-f]{8}\.(glb|ktx2)$/
 const WORLD_IMAGE = /^\/world\/[\w.-]+\.webp$/
@@ -72,6 +72,8 @@ self.addEventListener('activate', (event) => {
 })
 
 self.addEventListener('message', (event) => {
+  // a download the page has given up, because it asks for the file again: were it still fetched here, it would take the line from that very question
+  if (event.data && event.data.type === 'LET_GO') { const stop = stops.get(event.data.url); if (stop) stop.abort(); return }
   if (event.data === 'SKIP_WAITING' || (event.data && event.data.type === 'SKIP_WAITING')) self.skipWaiting()
 })
 
@@ -96,6 +98,8 @@ async function trim(cacheName, max) {
 /** Files on their way into a store, by address. A page that lets go of a download (it goes to another room first) does not stop it here;
     asked for again a little later, the same file would come a second time. The second question waits for the first one's copy instead. */
 const coming = new Map()
+/** How to end each of them, by the address it was asked for. */
+const stops = new Map()
 
 /** `key`: the address it is kept under, where that is not its own. */
 async function cacheFirst(req, cacheName, max, key = req) {
@@ -111,10 +115,12 @@ async function cacheFirst(req, cacheName, max, key = req) {
   }
   let kept
   const mine = new Promise((ok) => (kept = ok))
-  const done = () => { if (coming.get(name) === mine) coming.delete(name); kept() }
+  const stop = new AbortController()
+  const done = () => { if (coming.get(name) === mine) coming.delete(name); if (stops.get(req.url) === stop) stops.delete(req.url); kept() }
   coming.set(name, mine)
+  stops.set(req.url, stop)
   try {
-    const res = await fetch(req)
+    const res = await fetch(req, { signal: stop.signal })
     if (cacheable(res)) c.put(key, res.clone()).then(done, done).then(() => (max ? trim(cacheName, max) : undefined)).catch(() => undefined)
     else done()
     return res
@@ -180,7 +186,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(cacheFirst(req, TILES, MAX_TILES))
     return
   }
-  if (sameOrigin && url.pathname.startsWith(SENT_ON)) return
+  if (sameOrigin && SENT_ON.test(url.pathname)) return
   if ((sameOrigin && (ROOM.test(url.pathname) || IMMUTABLE_PREFIXES.some((p) => url.pathname.startsWith(p)))) || isFont) {
     event.respondWith(cacheFirst(req, STATIC, MAX_STATIC))
     return
