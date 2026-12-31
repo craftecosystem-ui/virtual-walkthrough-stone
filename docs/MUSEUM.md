@@ -338,6 +338,16 @@ Seconds from opening the page to *Enter* on High, 31 December 2026. One run each
 
 In the last three cases no sculpture was missing in sight at any look in the 45 seconds after *Enter*. The 6 Mbit/s run asked for four files twice, one of them in the end at the site.
 
+The version after that beside `4e911f70`, 31 December 2026, one visit each on hosted Windows machines without a graphics chip. They need two to four seconds for one picture, so the two columns are to be compared with each other, not with the table above:
+
+| Seconds | 4e911f70 | Next |
+|---|---:|---:|
+| Link to inside, as the line comes | 157 | 118 and 145 |
+| Link to inside, 6 Mbit/s | 246 | 229 |
+| Link to inside, 3 Mbit/s | 495 | 427 and 421 |
+| *Enter without waiting*, link to inside, as it comes, 6 and 3 Mbit/s | not offered | 75, 110 and 172 |
+| Back to the Rim, the Hall and the Stepwell, 6 Mbit/s | 47, 26 and 64 | 6, 6 and 3 |
+
 - `gh workflow run trace.yml --ref <branch> -f arrival=trials` measures a branch beside the live museum: from the link to *Enter*, from the press until inside, the way in without waiting, jumps back, and pictures. `scripts/look/trials.json` lists the trials and `-f trials=enter,back/3` picks some.
 - `CDN=refuse|hang|missing|bare node scripts/look/coming.mjs <address> high 70/16 out` plays a CDN that is away; `bare` takes the light copies away as well.
 - `tests/unit/stone-home.test.ts` holds these rules one by one.

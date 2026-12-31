@@ -298,9 +298,24 @@ jobs:
         if: always()
         with: { name: '${{ steps.name.outputs.of }}-${{ matrix.os }}', path: out, if-no-files-found: ignore, retention-days: 14 }
 
+  # the pictures of a run of trials side by side on one sheet: -f arrival=sheet -f trials=<number of the run>
+  sheet:
+    if: github.event_name == 'workflow_dispatch' && inputs.arrival == 'sheet'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          pip install --quiet --break-system-packages pillow; mkdir -p out; gh run download "$OF" -p 'pictures-*' -D got; python3 scripts/look/sheet.py got out/sheet.jpg
+        env: { OF: '${{ inputs.trials }}', GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: sheet, path: out, if-no-files-found: ignore, retention-days: 14 }
+
   # "Enter" as soon as the first room stands: this branch and the live museum by turns on one machine
   arrival:
-    if: github.event_name == 'workflow_dispatch' && inputs.arrival && inputs.arrival != 'trials'
+    if: github.event_name == 'workflow_dispatch' && inputs.arrival && inputs.arrival != 'trials' && inputs.arrival != 'sheet'
     name: arrival, ${{ matrix.part }}
     runs-on: ${{ (matrix.part == 'line' || startsWith(matrix.part, 'slow')) && 'ubuntu-latest' || matrix.part == 'windows' && 'windows-latest' || 'macos-15' }}
     defaults: { run: { shell: bash } }
