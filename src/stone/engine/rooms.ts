@@ -136,14 +136,13 @@ export class Rooms {
   }
   /** Bring the rest in the background. Asked again before every file, so it turns with the visitor. While something is wished for alone, more lanes serve it; afterwards three go on. */
   follow(lanes = 3, signal?: AbortSignal) {
-    const off = new Promise<void>((ok) => signal?.addEventListener('abort', () => ok(), { once: true }))
     const lane = async () => {
       this.pumping++
       try {
         while (!this.over && !signal?.aborted) {
           const u = this.next(); if (u) { if (this.pumping > 3 && !this.shut) return; await this.fetch(u, signal); continue }
           const last = this.shut && this.wish.map((f) => this.going.get(f)).find(Boolean); if (!last) return
-          await Promise.race([last.file, off])
+          await new Promise<void>((ok) => { const go = () => { signal?.removeEventListener('abort', go); ok() }; signal?.addEventListener('abort', go, { once: true }); void last.file.then(go, go) }) // this is asked many times a minute: nothing may stay behind on the signal
         }
       } finally { this.pumping-- }
     }

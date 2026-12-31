@@ -7,6 +7,7 @@
  *   revalidate      so a replaced file is picked up on the next visit (revalidated at most every 6 h)
  *   network-first   GET /api/* (public content: falls back to the last good copy offline)
  *   network-first   page navigations (falls back to the cached page, then /gallery)
+ *   cache-first     the same rooms and their pictures where the museum's CDN sends them (CDN_WORLD): a room under the name it has here, so that it is one copy, wherever it came from
  *   never touched   in Safari and every browser on an iPhone or iPad: the rooms and pictures under /world (OWN_STORE)
  *   never touched   what is asked for with cache: 'reload': a download that was lost once, asked for again (engine/again.ts)
  *   never touched   /pieces: the sculptures, which are served from elsewhere
@@ -40,6 +41,8 @@ const SENT_ON = '/pieces/'
 /** Rooms carry a content hash in their name; the manifest that names them must always be fresh. */
 const ROOM = /^\/world\/[\w-]+\.[0-9a-f]{8}\.(glb|ktx2)$/
 const WORLD_IMAGE = /^\/world\/[\w.-]+\.webp$/
+/** The rooms' files at the museum's CDN (src/stone/engine/home.ts): the folder's name is a hash of all that lies in it, so nothing there ever changes. */
+const CDN_WORLD = /^\/stone\/assets\/[0-9a-f]{12}(\/world\/.+)$/
 /** WebKit closes a worker that has lived for a while, and with it dies every download it was passing on ("Service Worker context closed").
     So there the large files of the rooms go straight to the browser, whose own store keeps them by their names; no Chrome says "Chrome/" there. */
 const AGENT = (self.navigator && self.navigator.userAgent) || ''
@@ -94,23 +97,25 @@ async function trim(cacheName, max) {
     asked for again a little later, the same file would come a second time. The second question waits for the first one's copy instead. */
 const coming = new Map()
 
-async function cacheFirst(req, cacheName, max) {
+/** `key`: the address it is kept under, where that is not its own. */
+async function cacheFirst(req, cacheName, max, key = req) {
   const c = await caches.open(cacheName)
-  const hit = await c.match(req)
+  const name = typeof key === 'string' ? key : key.url
+  const hit = await c.match(key)
   if (hit) return hit
-  const first = coming.get(req.url)
+  const first = coming.get(name)
   if (first) {
     await first
-    const kept = await c.match(req)
+    const kept = await c.match(key)
     if (kept) return kept
   }
   let kept
   const mine = new Promise((ok) => (kept = ok))
-  const done = () => { if (coming.get(req.url) === mine) coming.delete(req.url); kept() }
-  coming.set(req.url, mine)
+  const done = () => { if (coming.get(name) === mine) coming.delete(name); kept() }
+  coming.set(name, mine)
   try {
     const res = await fetch(req)
-    if (cacheable(res)) c.put(req, res.clone()).then(done, done).then(() => (max ? trim(cacheName, max) : undefined)).catch(() => undefined)
+    if (cacheable(res)) c.put(key, res.clone()).then(done, done).then(() => (max ? trim(cacheName, max) : undefined)).catch(() => undefined)
     else done()
     return res
   } catch (err) {
@@ -158,6 +163,11 @@ self.addEventListener('fetch', (event) => {
   // Sutradhar is another program under this address: neither kept nor answered from here
   if (sameOrigin && (url.pathname === '/sutradhar' || url.pathname.startsWith('/sutradhar/'))) return
   if (req.cache === 'reload' && req.mode !== 'navigate') return
+  const far = sameOrigin ? null : (CDN_WORLD.exec(url.pathname) || [])[1]
+  if (far && (ROOM.test(far) || WORLD_IMAGE.test(far))) {
+    if (!OWN_STORE) event.respondWith(cacheFirst(req, STATIC, MAX_STATIC, ROOM.test(far) ? self.location.origin + far : url.href))
+    return
+  }
   if (OWN_STORE && sameOrigin && (ROOM.test(url.pathname) || WORLD_IMAGE.test(url.pathname))) return
   const isFont = req.destination === 'font' || /^https:\/\/fonts\.(gstatic|googleapis)\.com$/.test(url.origin)
 

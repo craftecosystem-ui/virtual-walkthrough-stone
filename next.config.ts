@@ -2,7 +2,9 @@ import fs from 'node:fs'
 import type { NextConfig } from 'next'
 
 /** Where the sculptures are, when they are not in this deployment (scripts/deploy/pieces.mjs). */
-const cdn = fs.existsSync('assets.json') ? (JSON.parse(fs.readFileSync('assets.json', 'utf8')) as { base: string }).base : null
+const { base: cdn = null, world = null } = fs.existsSync('assets.json') ? (JSON.parse(fs.readFileSync('assets.json', 'utf8')) as { base?: string; world?: string }) : {}
+/** The same, and where the rooms' files are (scripts/deploy/world.mjs), for the page itself: it asks there first and is not sent on by this site (src/stone/engine/home.ts). */
+const assets = cdn || world ? { NEXT_PUBLIC_ASSETS: JSON.stringify({ ...(world ? { world } : {}), ...(cdn ? { pieces: `${cdn}/pieces` } : {}) }) } : {}
 
 /**
  * Sutradhar, the museums' common office, under /sutradhar of this site when SUTRADHAR_URL names its deployment: https://<host> and
@@ -14,7 +16,7 @@ if (office && !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?$/.test(office)) thro
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // What the pages know of it: that it is there, not where (src/museum/office.ts).
-  ...(office ? { env: { NEXT_PUBLIC_SUTRADHAR_HERE: '1' } } : {}),
+  ...(office || cdn || world ? { env: { ...(office ? { NEXT_PUBLIC_SUTRADHAR_HERE: '1' } : {}), ...assets } } : {}),
   // The floating dev badge overlaps the museum minimap.
   devIndicators: false,
   // three's example modules ship untranspiled ESM.
@@ -24,6 +26,8 @@ const nextConfig: NextConfig = {
   // Media uploads through route handlers (local mode); production uses presigned S3 uploads.
   experimental: {
     serverActions: { bodySizeLimit: '500mb' },
+    // Only for measuring (scripts/look/halts.mjs): the page's functions keep their names, so that a halt can say what it was.
+    ...(process.env.STONE_NAMES ? { turbopackMinify: false } : {}),
   },
   // Server-only packages that must not be bundled.
   serverExternalPackages: ['pg'],

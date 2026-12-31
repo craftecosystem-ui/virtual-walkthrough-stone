@@ -1246,7 +1246,7 @@ export class Engine {
   private async download() {
     this.listRooms(); const light = this.begin.flatMap((id) => this.lits.get(id)?.files ?? [])
     await this.rooms.bring([...light, ...this.outset().map((q) => this.urlOf(q, 'far'))])
-    if (!this.frugal) setTimeout(() => { if (!this.dead && !this.panelled) for (const k of [4, 5, 6, 7]) void fetch(`/world/carve${k}.webp`).then((q) => q.arrayBuffer()).catch(() => {}) }, 4000) // on this device before anybody walks there
+    if (!this.frugal) setTimeout(() => { if (!this.dead && !this.panelled) for (const k of [4, 5, 6, 7]) void bytes(`/world/carve${k}.webp`).catch(() => {}) }, 4000) // on this device before anybody walks there
   }
   private stocked = false
   /** What a room's file weighs on the line, in millions of bytes; a far work, which the list does not name, as the middling one does. */
