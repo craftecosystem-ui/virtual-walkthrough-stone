@@ -10,7 +10,7 @@ if [ "$of" != live ] && [ "$of" != shown ]; then # shown: built and served alrea
   esac
   [ "$what" = studio ] && { node scripts/look/studio.mjs page; [ "$how" = before ] && git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- src/admin/pipeline; }
   if [ "$what" = jumps ] || [ "$what" = jumpsat ] || [ "$what" = door ] || [ "$what" = pair ] || [ "$what" = first ]; then # the other engine beside it, on a port of its own
-    git fetch -q --depth 1 origin "${AGAINST:-4e911f7035ca55695147e70004b66e36193f3a32}" && git worktree add -q ../other FETCH_HEAD && { cp -cR node_modules ../other/node_modules 2>/dev/null || cp -R node_modules ../other/node_modules; }
+    git fetch -q --depth 1 origin "${AGAINST:-99812ffa94f04257d1795a72e4fb718d60aae113}" && git worktree add -q ../other FETCH_HEAD && { cp -cR node_modules ../other/node_modules 2>/dev/null || cp -R node_modules ../other/node_modules; }
     (cd ../other && if [ "$what" = door ] || [ "$what" = pair ]; then node -e "import('./scripts/look/slow.mjs').then((m) => m.play())" && sed -i 's/:3998/:3997/g' assets.json; else node scripts/deploy/pieces.mjs build; node scripts/deploy/world.mjs build; fi; npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }) || exit 1
     (cd ../other && npx next start -p 3198 > start.log 2>&1 &); for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3198/ && break; sleep 1; done
   fi
@@ -25,9 +25,9 @@ case $what in
   chip) for c in enter back; do for a in $LIVE $HERE; do echo "--- $c $a"; TELL=$([ $a = $LIVE ] && echo 1) node scripts/look/press.mjs $a $c out/$c-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; done; exit ${bad:-0} ;;
   sky) node scripts/look/sky.mjs $at out ;;
   # whether the title of the opening page keeps its size while loading, all languages, an eighth of them on each machine
-  titles) SAME=$([ "$of" = live ] || echo 1) node scripts/look/titles.mjs $at out $how 8 ;;
+  titles|held) HOLD=$([ "$what" = held ] && echo 3000) SAME=$([ "$of" = live ] || echo 1) node scripts/look/titles.mjs $at out $how 8 ;;
   # whether one can go in although something never answers: a program, the helpers for meshes, for packed pictures, or the museum's own
-  vain) node scripts/look/vain.mjs $at $how out ;;
+  vain|late) LATE=$([ "$what" = late ] && echo 1) node scripts/look/vain.mjs $at $how out ;;
   # the museum that has just gone live, on a Mac: in by the link, the first jumps, and a photograph in the Court
   look) SHOTS=1 PHOTO=1 FIRST=1 NET=1 ROOMS=rim,hall,stepwell,court node scripts/look/press.mjs $at back out ;;
   # the museum that has just gone live, visited for the first time
