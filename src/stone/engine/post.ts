@@ -52,6 +52,9 @@ c=mix(c*12.92,1.055*pow(max(c,vec3(.0001)),vec3(1./2.4))-.055,step(.0031308,c));
 o=vec4(c*uFade,1.);}`
 
 /** Of the points that are near, the share in deep shade; null where too little is near to tell. Rows of the shade's picture: how much light is left, and how far off. */
+/** Reading a row of the picture back waits for all that was handed to the chip before it: in the middle of setting up a room that is a second on a laptop, and many where a chip is slow. So a look that is due waits for a quiet moment, but not for ever: a chip that draws wrongly is to be found out. */
+export const PUT_OFF = 6000
+export const mayLook = (now: number, due: number, busy: boolean) => now >= due && (!busy || now >= due + PUT_OFF)
 export function shadeShare(rows: Uint16Array[]): number | null {
   let near = 0, dark = 0, all = 0
   for (const r of rows) for (let i = 0; i < r.length; i += 4) { all++; const a = THREE.DataUtils.fromHalfFloat(r[i]!), z = THREE.DataUtils.fromHalfFloat(r[i + 1]!); if (!(z < 45)) continue; near++; if (!(a > 0.35)) dark++ }
@@ -121,9 +124,11 @@ export class Post {
   /** What the looks at it found: the share of near points that lie in deep shade. */
   readonly found: number[] = []
   private look = { at: 0, busy: false }
+  /** Whether the chip has its hands full: a look back then waits. */
+  occupied = () => false
   /** Four looks, some seconds apart, at three rows of the shade as this chip worked it out, fetched without waiting for them. In a true picture most stone is flat and has none; where half of all that is near lies in deep shade, twice, the chip cannot do it. */
   private async judge() {
-    const k = this.look, now = performance.now(); if (k.busy || this.found.length >= 4 || now < k.at) return
+    const k = this.look, now = performance.now(); if (k.busy || this.found.length >= 4 || !mayLook(now, k.at, this.occupied())) return
     k.busy = true; k.at = now + 3000
     try {
       const t = this.ao, w = t.width, rows = await Promise.all([0.25, 0.45, 0.65].map((y) => this.gl.readRenderTargetPixelsAsync(t, 0, Math.floor(y * t.height), w, 1, new Uint16Array(w * 4)) as Promise<Uint16Array>)), s = shadeShare(rows)

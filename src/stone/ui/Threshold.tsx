@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { Key } from '../i18n/en'
 import { useStone } from '../engine/state'
 import { useFit } from '../../museum/ui/useFit'
@@ -10,7 +10,7 @@ import { languageOf } from '../i18n/languages'
 import { LanguageSwitch } from './Menus'
 import { setPrefs, usePrefs } from './prefs'
 import { DraftNote } from './Tongues'
-import { airborne, clock, enter, filmEnd, playFilm, remains, through } from './session'
+import { airborne, clock, enter, filmEnd, hurry, playFilm, readLink, remains, through } from './session'
 import { startGuide } from '../tour/guide'
 
 /** A tower comes out of its block from the top down, which is how such temples are made. */
@@ -39,7 +39,7 @@ function Frame({ state = '', children, label = 'ui-entry-title' }: { state?: str
 }
 const STEPS: Key[] = ['entry.step.rooms', 'entry.step.light', 'entry.step.ready']
 /** The door. Server-rendered first, so there is something to read while the mountain loads. */
-export function Shell({ progress, children, leaving }: { progress: number; children?: ReactNode; leaving?: boolean }) {
+export function Shell({ progress, children, leaving, soon, onSoon }: { progress: number; children?: ReactNode; leaving?: boolean; /** they will go in by themselves */ soon?: boolean; /** the way in for whoever will not wait */ onSoon?: () => void }) {
   const { t, lang, site, num } = useT(), pct = Math.round(progress * 100), step = progress >= 1 ? 2 : progress > 0.9 ? 1 : 0, label = t(progress >= 1 ? 'entry.step.ready' : step ? 'entry.light' : progress > 0.3 ? 'entry.works' : 'door.opening'), { still } = usePrefs(), [touch, setTouch] = useState(false), [slow, setSlow] = useState(0), open = progress >= 1
   useEffect(() => { const a = setTimeout(() => setTouch(matchMedia('(pointer: coarse)').matches), 0), b = setTimeout(() => setSlow(1), 9000), c = setTimeout(() => setSlow(2), 22000); return () => { clearTimeout(a); clearTimeout(b); clearTimeout(c) } }, [])
   return (
@@ -57,7 +57,8 @@ export function Shell({ progress, children, leaving }: { progress: number; child
             <div className="ui-progress__track"><div className="ui-progress__bar" style={{ transform: `scaleX(${Math.max(0.02, progress)})`, transition: 'transform .4s' }} /></div>
             <ol className="ui-progress__steps" aria-hidden="true">{STEPS.map((k, i) => <li key={k} className={i < step ? 'is-done' : i === step ? 'is-current' : undefined}>{t(k)}</li>)}</ol>
           </div>
-          {pct > 0 && <Tip />}{slow > 0 && <p className="ui-entry__wait">{t(slow > 1 ? 'entry.slower' : 'entry.slow')}</p>}
+          {pct > 0 && <Tip />}{soon ? <p className="ui-entry__wait" role="status">{t('door.soon')}</p> : slow > 0 && <p className="ui-entry__wait">{t(slow > 1 && progress > 0.8 ? 'entry.slower' : 'entry.slow')}</p>}
+          {slow > 0 && !soon && onSoon && !open && <button type="button" className="ui-btn ui-btn--ghost ui-entry__now" onClick={onSoon}>{t('door.now')}</button>}
         </div>}</div>
         <p className="ui-entry__note">{t(touch ? 'entry.note.touch' : 'entry.note.desk')}</p>
         <p className="ui-entry__hint">{t(touch ? 'entry.hint.touch' : 'entry.hint.desk')}</p>
@@ -74,18 +75,28 @@ function Tip() {
   useEffect(() => { const k = setInterval(() => setI((n) => n + 1), 5200); return () => clearInterval(k) }, [])
   return <p className="ui-entry__tip"><span className="ui-entry__tip-label">{t('entry.tip')}</span><span className="ui-entry__tip-text" key={at}>{t(`tip.${all[at]}` as Key)}</span></p>
 }
+/** Pressed: the buttons are gone at once, and a bar moves until one is inside. */
+function Entering() {
+  const { t, figures } = useT(), k = useStone((s) => s.coming?.k ?? null), pct = k === null ? null : Math.round(k * 100)
+  return <div className="ui-entry__loading"><div className="ui-progress st-entering" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? undefined} aria-label={t('door.opening')}>
+    <div className="ui-progress__meta" aria-hidden="true"><span className="ui-progress__label">{t('door.opening')}</span>{pct !== null && <span className="ui-progress__pct">{figures(`${pct}%`)}</span>}</div>
+    <div className="ui-progress__track"><div className="ui-progress__bar" data-runs={pct === null || undefined} style={pct === null ? undefined : { transform: `scaleX(${Math.max(0.02, k!)})` }} /></div>
+  </div></div>
+}
 export function Threshold({ leaving }: { leaving: boolean }) {
-  const ready = useStone((s) => s.phase !== 'loading'), n = useStone((s) => s.progress), { still, sound } = usePrefs(), go = useRef<HTMLButtonElement>(null), { t } = useT(), [heard, setHeard] = useState(''), waits = useStone((s) => !!s.coming)
+  const ready = useStone((s) => s.phase !== 'loading'), n = useStone((s) => s.progress), { still, sound } = usePrefs(), go = useRef<HTMLButtonElement>(null), { t } = useT(), [heard, setHeard] = useState('')
   /** The button shows at once that it was pressed, and goes on showing it until one is inside. */
   const way = (id: string, change: () => void) => ({ 'data-heard': heard === id || undefined, onClick: () => { setHeard(id); void through(change, id === 'enter') } })
-  // the place was still on its way and they chose to stay out after all
-  useEffect(() => (waits ? () => { setTimeout(() => { if (remains()) setHeard('') }, 600) } : undefined), [waits])
-  const [flies, setFlies] = useState(false)
+  const [flies, setFlies] = useState(false), [soon, setSoon] = useState(false), linked = useMemo(() => { const l = readLink(); return !!(l.at || l.piece || l.zone || l.station) }, [])
+  // one press is enough: whoever would not wait goes in by themselves, on foot, for the rooms under the flight are not there yet
+  // the place was still on its way and they chose to stay out after all, or nothing led anywhere: the buttons come back
+  useEffect(() => { if (!ready || leaving || (!heard && !soon)) return; let n = 0; const k = setInterval(() => { n = remains() ? n + 1 : 0; if (n > 2) { setHeard(''); setSoon(false) } }, 200); return () => clearInterval(k) }, [ready, leaving, heard, soon])
+  useEffect(() => { if (soon && ready && !leaving) void through(() => enter({ arrival: false })) }, [soon, ready, leaving])
   useEffect(() => { if (!ready || leaving) return; const see = () => setFlies(airborne()), k = setInterval(see, 500), a = setTimeout(see, 0); return () => { clearInterval(k); clearTimeout(a) } }, [ready, leaving])
-  useEffect(() => { if (ready && !leaving) go.current?.focus({ preventScroll: true }) }, [ready, leaving])
+  useEffect(() => { if (ready && !leaving && !heard && !soon) go.current?.focus({ preventScroll: true }) }, [ready, leaving, heard, soon])
   return (
-    <Shell progress={ready ? 1 : Math.min(n, 0.99)} leaving={leaving}>
-      {ready ? <div className="ui-entry__actions">
+    <Shell progress={ready && !soon ? 1 : Math.min(n, 0.99)} leaving={leaving} soon={soon} onSoon={linked ? undefined : () => { setSoon(true); hurry() }}>
+      {ready && heard ? <Entering /> : ready && !soon ? <div className="ui-entry__actions">
         <button ref={go} type="button" className="ui-btn ui-entry__enter" disabled={leaving} {...way('enter', () => enter())}>{t('door.enter')}</button>
         {offered('guide') && <button type="button" className="ui-btn ui-btn--ghost ui-entry__tour" disabled={leaving} {...way('guide', () => startGuide())}>{t('walk.start')}</button>}
         {offered('film') && <button type="button" className="ui-btn ui-btn--ghost ui-entry__tour" disabled={leaving} {...way('film', playFilm)}>{t('door.film', { time: clock(filmEnd()) })}</button>}

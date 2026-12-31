@@ -73,3 +73,37 @@ test('a download ends when the last who wants it turns away, and not before; tha
   const p = r.take('a1', one.signal), q = r.take('a1', two.signal); one.abort(); await assert.rejects(p, { name: 'AbortError' }); give(good()); assert.equal((await q).byteLength, 7); assert.equal(asked('a1'), 1)
   const s = rooms({ a1: [wait, good], b1: [good] }), gone = new AbortController(), l = s.r.take('a1', gone.signal); gone.abort(); await assert.rejects(l, { name: 'AbortError' }); assert.ok(!s.r.has('a')); assert.equal((await s.r.take('a1')).byteLength, 7); assert.equal(s.asked('a1'), 2); r.stop(); s.r.stop()
 })
+
+/** A host that sends half of a file and breaks off, and then answers as told what it is asked for. */
+const half = (then: (from: number) => Response) => {
+  const file = Uint8Array.from({ length: 200000 }, (_, i) => i % 251), asked: (string | null)[] = []
+  const get = (async (_: string, o?: RequestInit) => { const range = new Headers(o?.headers).get('range'); asked.push(range); if (asked.length > 1) return then(Number(/bytes=(\d+)-/.exec(range ?? '')?.[1] ?? 0))
+    let k = 0; return new Response(new ReadableStream<Uint8Array>({ pull(c) { if (k++) c.error(new TypeError('network error')); else c.enqueue(file.slice(0, 100000)) } }), { headers: { 'content-length': '200000' } }) }) as unknown as typeof fetch
+  return { file, asked, get }
+}
+test('what has come of a file that was broken off is kept: only the rest is asked for', async () => {
+  const h = half((n) => new Response(h.file.slice(n), { status: 206, headers: { 'content-length': String(200000 - n) } })), b = await bytes('/world/half.ktx2', { get: h.get, pauses: quick })
+  assert.deepEqual(h.asked, [null, 'bytes=100000-']); assert.deepEqual(new Uint8Array(b), h.file)
+})
+test('a host that sends the whole again, or another part than it was asked for, does no harm', async () => {
+  for (const [name, odd] of [['whole', (h: Uint8Array) => new Response(h.slice(), { headers: { 'content-length': '200000' } })], ['other', () => new Response(new Uint8Array(7), { status: 206, headers: { 'content-length': '7' } })]] as const) {
+    let n = 0; const h = half(() => (n++ ? new Response(h.file.slice(), { headers: { 'content-length': '200000' } }) : odd(h.file))); assert.deepEqual(new Uint8Array(await bytes(`/world/${name}.ktx2`, { get: h.get, pauses: quick })), h.file)
+  }
+})
+test('whoever turns away and comes back is brought only the rest', async () => {
+  const file = new Uint8Array(200000).fill(7), asked: (string | null)[] = [], go = new AbortController()
+  const get = (async (_: string, o?: RequestInit) => { asked.push(new Headers(o?.headers).get('range')); return asked.length > 1 ? new Response(file.slice(100000), { status: 206, headers: { 'content-length': '100000' } }) : new Response(new ReadableStream<Uint8Array>({ start(c) { c.enqueue(file.slice(0, 100000)) } }), { headers: { 'content-length': '200000' } }) }) as unknown as typeof fetch
+  const first = bytes('/world/left.ktx2', { get, pauses: quick, signal: go.signal }); setTimeout(() => go.abort(), 20); await assert.rejects(first)
+  assert.deepEqual(new Uint8Array(await bytes('/world/left.ktx2', { get, pauses: quick })), file); assert.deepEqual(asked, [null, 'bytes=100000-'])
+})
+test('the page’s own work is not the site’s silence either: what came meanwhile is heard before anything is broken off', async () => {
+  let n = 0; const get = (async () => { n++; return new Response(new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new Uint8Array(4)); setTimeout(() => { const t = performance.now(); while (performance.now() - t < 1200); setTimeout(() => { c.enqueue(new Uint8Array(4)); c.close() }, 30) }, 10) } }), { headers: { 'content-length': '8' } }) }) as unknown as typeof fetch
+  assert.equal((await bytes('/world/busy.ktx2', { get, silent: 700, queued: 700, pauses: quick })).byteLength, 8); assert.equal(n, 1)
+})
+test('a rest that never answers does not cost what has come: it is asked for once more', async () => {
+  const file = new Uint8Array(200000).fill(3), asked: (string | null)[] = []
+  const get = (async (_: string, o?: RequestInit) => { asked.push(new Headers(o?.headers).get('range')); if (asked.length === 1) { let k = 0; return new Response(new ReadableStream<Uint8Array>({ pull(c) { if (k++) c.error(new TypeError('network error')); else c.enqueue(file.slice(0, 100000)) } }), { headers: { 'content-length': '200000' } }) }
+    if (asked.length === 2) return new Promise<Response>(() => {}); return new Response(file.slice(100000), { status: 206, headers: { 'content-length': '100000' } }) }) as unknown as typeof fetch
+  // the first test that was given a rest has shown that this browser may ask for one; a refusal alone makes it doubt that
+  assert.deepEqual(new Uint8Array(await bytes('/world/mute.ktx2', { get, silent: 60, queued: 60, pauses: quick })), file); assert.deepEqual(asked, [null, 'bytes=100000-', 'bytes=100000-'])
+})

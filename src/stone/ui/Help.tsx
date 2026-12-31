@@ -19,7 +19,7 @@ import { hasVoice, onVoices, Speaker } from './voice'
 import { startGuide } from '../tour/guide'
 
 const DESK: [Key, Key | null, string[]][] = [
-  ['keys.look', 'help.drag', []], ['keys.walk', null, ['W', 'A', 'S', 'D', '↑', '↓']], ['help.turn', null, ['←', '→']], ['help.run', null, ['Shift']], ['keys.jump', null, ['Space']], ['help.swim', null, ['Space', 'C']],
+  ['keys.look', 'help.drag', []], ['keys.walk', null, ['W', 'A', 'S', 'D', '↑', '↓']], ['help.turn', null, ['←', '→']], ['help.upDown', null, ['PgUp', 'PgDn']], ['help.run', null, ['Shift']], ['keys.jump', null, ['Space']], ['help.swim', null, ['Space', 'C']],
   ['help.mouseLook', null, ['V']], ['help.walkTo', 'help.clickFloor', []], ['help.details', 'help.clickWork', []], ['help.lean', 'help.wheel', []], ['help.nearby', null, ['E', 'Enter']], ['walk.keys', null, ['Space', '[', ']']], ['keys.stairs', null, ['E']], ['help.workKeys', null, ['←', '→', '+', '−', 'N']], ['closer.key', null, ['C']], ['torch.carry', null, ['F']], ['help.lamp', null, ['F']],
   ['keys.hour', null, ['1', '2', '3']], ['help.map', null, ['M']], ['map.full', null, ['Shift', 'M']], ['help.worksTodo', null, ['L', 'T']], ['help.passBook', null, ['K', 'G']], ['help.photo', null, ['P']], ['frame.key', null, ['[', ']']], ['aloft.key', null, ['U']], ['live.trace.key', null, ['R']], ['help.tab', null, ['Tab']], ['sheet.close', null, ['Esc']],
 ]

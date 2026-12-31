@@ -26,6 +26,8 @@ export interface State {
   coming: { zone: ZoneId; k: number; silent: boolean } | null
   /** Works that would show from here could not be had; they are asked for again. */
   lost: boolean
+  /** Works of the room one stands in that are still on their way. */
+  owing: number
   tier: Tier
   /** Piece under the pointer, or in front of whoever walks by keys, and the one opened. */
   near: string | null
@@ -51,7 +53,7 @@ export interface State {
   studio: boolean
   error: string
 }
-let state: State = { phase: 'loading', progress: 0, held: false, bringing: false, toward: null, mute: false, brought: 0, coming: null, lost: false, hour: 'day', zone: 'cleft', tier: 'medium', near: null, sense: 1, buzz: true, wet: 'dry', ghost: false, open: null, caption: '', filmT: 0, sound: false, rain: false, storm: false, torch: false, map: false, help: false, still: false, pieces: [], studio: false, error: '' }
+let state: State = { phase: 'loading', progress: 0, held: false, bringing: false, toward: null, mute: false, brought: 0, coming: null, lost: false, owing: 0, hour: 'day', zone: 'cleft', tier: 'medium', near: null, sense: 1, buzz: true, wet: 'dry', ghost: false, open: null, caption: '', filmT: 0, sound: false, rain: false, storm: false, torch: false, map: false, help: false, still: false, pieces: [], studio: false, error: '' }
 const subs = new Set<() => void>()
 export const get = () => state
 export function set(p: Partial<State>) {

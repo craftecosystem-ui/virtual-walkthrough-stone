@@ -12,7 +12,7 @@ Code: `src/stone/ui`. The page is a thin layer of HTML over one canvas. Componen
 
 | To | Mouse and keyboard | Touch |
 |---|---|---|
-| Look | Drag, or `←` `→`. The pointer is free. `V`, or the mouse in the bar at the top, holds it for mouse look; `V` or `Esc` lets it go | Drag |
+| Look | Drag, or `←` `→` and `PgUp` `PgDn`. The pointer is free. `V`, or the mouse in the bar at the top, holds it for mouse look; `V` or `Esc` lets it go | Drag |
 | Walk there by oneself | Click the floor: a ripple marks the place and one walks round whatever is in the way. A movement key, a drag or `Esc` stops it | Tap the floor |
 | Walk, run | `W` `A` `S` `D`, with `Shift` to run | Ring at the lower left; at its edge one runs |
 | Look closer without moving | Wheel, or pinch on a trackpad; a step ends it | Pinch |
@@ -62,6 +62,7 @@ hour. The storm brings gusts, puddles, lightning and thunder, never two flashes 
 
 Rooms come ahead of the visitor, those that will be seen soonest first. Whoever is quicker than the line is stopped where the picture is still whole, and a bar names
 the room and how far it is. After a jump the eyes stay shut for a second or two at most. After twenty seconds of silence the bar says that the line is gone; the museum goes on asking.
+If a sculpture cannot be downloaded, a line at the top says so for as long as its stand is empty.
 What is fetched when is in [MUSEUM.md](MUSEUM.md#light-and-graphics).
 
 ## Links

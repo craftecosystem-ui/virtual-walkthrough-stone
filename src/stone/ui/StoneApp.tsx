@@ -63,8 +63,8 @@ function Bringing() {
 }
 /** Stands with nothing on them say nothing by themselves: whoever sees them is told, until the works are there; also while a room is being brought in, which is told at the other end of the picture. */
 function Missing() {
-  const lost = useStone((s) => s.lost && s.phase === 'walk'), { t } = useT()
-  return <div className="st-missing" role="status">{lost && <span className="ui-panel">{t('works.lost')}</span>}</div>
+  const lost = useStone((s) => s.lost && s.phase === 'walk'), n = useStone((s) => (s.phase === 'walk' && !s.bringing ? s.owing : 0)), { t, figures } = useT()
+  return <div className="st-missing"><div className="ui-sr-live" role="status">{lost ? t('works.lost') : ''}</div>{(lost || n > 0) && <span className="ui-panel" aria-hidden={lost || undefined}>{lost ? t('works.lost') : t('works.coming', { n: figures(String(n)) })}</span>}</div>
 }
 type Handle = { gl?: unknown; store: { getState: () => Record<string, unknown>; setState: typeof set; subscribe: typeof subscribe }; teleport: (x: number, z: number, yaw?: number, pitch?: number, y?: number) => void; engine?: Engine; /** the light with the sun this many degrees up */ sky?: (el: number) => void }
 /** The hook the performance and screenshot tools drive (walkthrough-performance, references/harness.md). */
@@ -211,7 +211,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     }
     // on the guided tour these are its own; the browser's space would jump and stop the legs
     if (s === 'walk' && getPage().guide && !at && (k === ' ' || k === '[' || k === ']' || k === 'pageup' || k === 'pagedown' || k === 'escape')) {
-      ev.preventDefault(); if (ev.repeat) return; if (k === ' ') { ev.stopPropagation(); holdGuide() } else if (k === 'escape') stopGuide(); else if (k === ']' || k === 'pagedown') nextStop(); else lastStop()
+      ev.preventDefault(); if (k === ' ' || k.startsWith('page')) ev.stopPropagation() /* the legs and the head would take them as well */; if (ev.repeat) return; if (k === ' ') holdGuide(); else if (k === 'escape') stopGuide(); else if (k === ']' || k === 'pagedown') nextStop(); else lastStop()
       return
     }
     if (s !== 'walk' || (ev.repeat && k !== 'escape')) return // a key held down asks once

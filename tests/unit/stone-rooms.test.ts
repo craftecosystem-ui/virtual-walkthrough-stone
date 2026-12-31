@@ -79,3 +79,12 @@ test('however often the order is asked again, nothing stays behind on the signal
   const { r } = make({ room: 'a' }); r.prefer(['a.glb', 'b.glb'], true); for (let n = 0; n < 50; n++) r.follow(3, s); await tick(); r.prefer([]); r.follow(3, s); while (r.left) await tick(); await tick()
   for (let n = 0; n < 50; n++) r.follow(3, s); await tick(); assert.equal(on, 0)
 })
+test('a file that could not go on later where it stopped is brought to its end, whoever turns away', async () => {
+  const ended: string[] = [], go = new AbortController(), r = new Rooms(1e9, () => 0, (u, signal) => new Promise((ok, no) => { signal.addEventListener('abort', () => { ended.push(u); no(new Error('stopped')) }); setTimeout(() => ok(new ArrayBuffer(1)), 30) }), undefined, (u) => u === 'packed')
+  r.set([{ id: 'a', files: ['packed', 'open'] }]); r.follow(3, go.signal); await tick(); go.abort(); await new Promise((k) => setTimeout(k, 50)); assert.deepEqual(ended, ['open']); assert.ok(r.here(['packed']))
+})
+test('for whoever will not wait the first room gets the whole line: what is under way for it goes on, the rest stops, and what had not begun follows', async () => {
+  const asked: string[] = [], ended: string[] = [], go = new AbortController(), r = new Rooms(1e9, () => 0, (u, signal) => new Promise((ok, no) => { asked.push(u); signal.addEventListener('abort', () => { ended.push(u); no(new Error('stopped')) }); setTimeout(() => ok(new ArrayBuffer(1)), 30) }))
+  const first = Array.from({ length: 10 }, (_, k) => `f${k}`), others = ['o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'o7', 'o8']; const all = r.bring(['f0', 'f1', ...others, ...first.slice(2)], undefined, undefined, go.signal); await tick()
+  r.hold(first); go.abort(); await all; assert.deepEqual(ended, others.slice(0, 6)); await r.bring(first); assert.ok(r.here(first)); assert.equal(asked.filter((u) => u === 'f0').length, 1); assert.ok(!asked.includes('o8'))
+})

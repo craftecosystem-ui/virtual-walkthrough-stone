@@ -17,6 +17,12 @@ export const WARM: Partial<Record<ZoneId, number>> = { nave: 4300 }
  * Upper Walk is lifted for its reliefs while the tower outside stays as it is. Settings of the room's own stone; night is not touched.
  */
 export const TRIM: Partial<Record<ZoneId, { gold: number; shade: number }>> = { colossus: { gold: 0.62, shade: 1 }, upper: { gold: 1, shade: 1.5 } }
+/**
+ * The light its own flame throws on the low bowl of the Sanctum. One looks down into that bowl, never into the tall lamp's: at a hand's breadth the map holds 1.0 to 1.4 there, thirty times what lies on the outside of both, and
+ * so bright a light runs out to cream on the film curve however yellow the brass is. Up to `from` it stays as it is; above, it closes in on `most`, which still shows as brass, a good deal brighter than the outside.
+ */
+export const BOWL_LIGHT = { from: 0.05, most: 0.16 }
+export const bowlLight = (l: number, { from, most } = BOWL_LIGHT) => (l <= from ? l : most - (most - from) * Math.exp((from - l) / (most - from)))
 type RGB = [number, number, number]
 const lum = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 /**

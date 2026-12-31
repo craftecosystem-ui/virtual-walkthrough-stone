@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# One trial of a branch beside the live museum, as trace.yml starts them, each on a machine of its own:  trial.sh <what>/<line or case>/<here|live>
+set -uo pipefail
+[ "$RUNNER_OS" = macOS ] && export CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+IFS=/ read -r what how of <<< "$1"; HERE=http://localhost:3199 LIVE=https://carved-mountain.vercel.app; at=$HERE; [ "$what" = pictures ] && { export PART=$how; how=0; }; [ "$of" = live ] && { at=$LIVE; export TELL=1 ONLY_TELL=1; }
+if [ "$of" != live ]; then
+  case $what$([ "$RUNNER_OS" = Windows ] && [ "$how" != 0 ] && echo -door) in
+    cut|quick|thin|mac|*-door) export REAL=https://d3rtt6mxyznwx8.cloudfront.net/stone/assets/a556a7f1e1e2; node -e "import('./scripts/look/slow.mjs').then((m) => m.play())" ;; # the CDN is played by the door the browser goes through
+    *) export S3_PUBLIC_BASE_URL=https://d3rtt6mxyznwx8.cloudfront.net S3_PREFIX=stone/; node scripts/deploy/pieces.mjs build; node scripts/deploy/world.mjs build ;; # as on Vercel, with the files that lie there
+  esac
+  [ "$what" = studio ] && { node scripts/look/studio.mjs page; [ "$how" = before ] && git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- src/admin/pipeline; }
+  npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }
+  (npx next start -p 3199 > start.log 2>&1 &); for i in $(seq 1 60); do curl -sf -o /dev/null $HERE/ && break; sleep 1; done
+fi
+case $what in
+  enter|soon|back|keys|pictures) if [ "$how" = 0 ]; then node scripts/look/press.mjs $at "$what" out; elif [ "$RUNNER_OS" = Windows ]; then DOOR=$how node scripts/look/press.mjs $at "$what" out; else bash scripts/look/thinline.sh "$how" scripts/look/press.mjs $at "$what" out; fi ;;
+  # on one Mac, whose chip is like a visitor's, the live museum and this one by turns: here seconds count, not only pictures
+  chip) for c in enter back; do for a in $LIVE $HERE; do echo "--- $c $a"; TELL=$([ $a = $LIVE ] && echo 1) node scripts/look/press.mjs $a $c out/$c-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; done; exit ${bad:-0} ;;
+  studio) node scripts/look/studio.mjs $at ;; # before: with the helpers of the version that is live, which is to be red
+  # the same Mac: the same places in the live museum and in this one, on one sheet
+  look) for a in $LIVE $HERE; do node scripts/look/press.mjs $a pictures out/pictures-0-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; pip3 install --quiet --break-system-packages pillow; python3 scripts/look/sheet.py out out/sheet.jpg || bad=1; exit ${bad:-0} ;;
+  # one machine, by turns, three times: the first jump into the farthest room, at once after the door
+  far) for k in 1 2 3; do for a in $LIVE $HERE; do echo "--- far $k $a"; ONLY_TELL=$([ $a = $LIVE ] && echo 1) WATCH=20 CASES=jump node scripts/look/coming.mjs $a high 0 out/$k-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; done; exit ${bad:-0} ;;
+  line) MOST=900 bash scripts/look/thinline.sh "$how" scripts/look/thinline.mjs $at out ;;
+  # a slow machine is still in the Cleft after 45 s, where hardly a stand is to be seen
+  cut) CDN=$how WATCH=$([ "$how" = bare ] && echo 240 || echo 45) CASES=walk node scripts/look/coming.mjs $at high 70/16 out ;;
+  quick) WATCH=60 CASES=$how node scripts/look/coming.mjs $at high 0 out ;;
+  mac) HALT=5000 WATCH=90 CASES=$how node scripts/look/coming.mjs $at high 0 out ;; # a chip as visitors have it: graphics lost, and halts that lead to it
+  thin) WATCH=90 CASES=$how node scripts/look/coming.mjs $at high 16 out ;;
+esac

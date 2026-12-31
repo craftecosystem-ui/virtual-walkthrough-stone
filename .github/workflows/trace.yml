@@ -19,7 +19,8 @@ on:
       lost: { description: 'instead: only the graphics lost in the White Gallery, with this branch and with the engine of this commit', default: '' }
       chain: { description: 'instead: what a first visit to the address waits for until "Enter" is there, at this quality, on Mac and Windows', default: '' }
       laps: { description: 'instead: so many minutes round the same rooms at the address, and what is held in memory', default: '' }
-      arrival: { description: 'instead: how somebody comes in with this branch, built here, beside the live museum: the chain, what is still coming, and what is seen of it (all, or one of chain, cut, thin, quick, hand, crumbs, late, laps, names, windows, line)', default: '' }
+      arrival: { description: 'instead: how somebody comes in with this branch, built here, beside the live museum: the chain, what is still coming, and what is seen of it (trials: all of it, each on a machine of its own; all, or one of chain, cut, thin, quick, hand, crumbs, late, laps, names, windows, line; slow: lines of 3 and 6 Mbit/s with the real CloudFront)', default: '' }
+      trials: { description: 'with arrival=trials: only those whose names begin with one of these (comma between), as enter,soon/3,back; empty: all of scripts/look/trials.json', default: '' }
       against: { description: 'and beside it the same with the engine (src) of this commit', default: '' }
 
 permissions:
@@ -259,17 +260,70 @@ jobs:
         if: always()
         with: { name: 'laps-${{ matrix.touch }}', path: out, if-no-files-found: ignore, retention-days: 14 }
 
+  # which of scripts/look/trials.json: those whose names begin with one of `trials`, in their order there
+  pick:
+    if: github.event_name == 'workflow_dispatch' && inputs.arrival == 'trials'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: { list: '${{ steps.list.outputs.list }}' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: list
+        run: node -e "const w=(process.env.WANTED||'').split(',').filter(Boolean),l=require('./scripts/look/trials.json').map(([trial,os])=>({trial,os})).filter(({trial,os})=>!w.length||w.some((x)=>(trial+'@'+os).startsWith(x)));console.log('list='+JSON.stringify(l))" >> "$GITHUB_OUTPUT"
+        env: { WANTED: '${{ inputs.trials }}' }
+
+  # this branch and the live museum in one run, every trial on a machine of its own, none longer than twenty minutes (scripts/look/trial.sh)
+  trials:
+    needs: pick
+    if: github.event_name == 'workflow_dispatch' && inputs.arrival == 'trials'
+    name: ${{ matrix.trial }} ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 40
+      matrix:
+        include: ${{ fromJSON(needs.pick.outputs.list) }}
+    env: { TRIAL: '${{ matrix.trial }}' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - id: name
+        run: echo "of=${TRIAL//\//-}" >> "$GITHUB_OUTPUT"
+      - run: bash scripts/look/trial.sh "$TRIAL"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: '${{ steps.name.outputs.of }}-${{ matrix.os }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  # the pictures of a run of trials side by side on one sheet: -f arrival=sheet -f trials=<number of the run>
+  sheet:
+    if: github.event_name == 'workflow_dispatch' && inputs.arrival == 'sheet'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          pip install --quiet --break-system-packages pillow; mkdir -p out; gh run download "$OF" -p 'pictures-*' -D got; python3 scripts/look/sheet.py got out/sheet.jpg
+        env: { OF: '${{ inputs.trials }}', GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: sheet, path: out, if-no-files-found: ignore, retention-days: 14 }
+
   # "Enter" as soon as the first room stands: this branch and the live museum by turns on one machine
   arrival:
-    if: github.event_name == 'workflow_dispatch' && inputs.arrival
+    if: github.event_name == 'workflow_dispatch' && inputs.arrival && inputs.arrival != 'trials' && inputs.arrival != 'sheet'
     name: arrival, ${{ matrix.part }}
-    runs-on: ${{ matrix.part == 'line' && 'ubuntu-latest' || matrix.part == 'windows' && 'windows-latest' || 'macos-15' }}
+    runs-on: ${{ (matrix.part == 'line' || startsWith(matrix.part, 'slow')) && 'ubuntu-latest' || matrix.part == 'windows' && 'windows-latest' || 'macos-15' }}
     defaults: { run: { shell: bash } }
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.arrival == 'all' && '["chain","cut","thin","quick","hand","crumbs","late"]' || format('["{0}"]', inputs.arrival)) }}
+        part: ${{ fromJSON(inputs.arrival == 'all' && '["chain","cut","thin","quick","hand","crumbs","late"]' || inputs.arrival == 'slow' && '["slow3","slow6"]' || format('["{0}"]', inputs.arrival)) }}
     env:
       LIVE: https://carved-mountain.vercel.app
       HERE: http://localhost:3199
@@ -279,7 +333,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 26, cache: npm }
       - run: npm ci
-      - if: ${{ !contains(fromJSON('["crumbs","late","line","windows"]'), matrix.part) }}
+      - if: ${{ !contains(fromJSON('["crumbs","late","line","windows","slow3","slow6"]'), matrix.part) }}
         run: |
           node -e "import('./scripts/look/slow.mjs').then((m) => m.play())" # the CDN is played by the door the browser goes through
           npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }
@@ -297,6 +351,12 @@ jobs:
             names) NAMED=14 ONLY_TELL=1 WATCH=45 CASES=stand,walk,jump node scripts/look/coming.mjs $HERE high 0 out/here || bad=1 ;;
             windows) node scripts/look/chain.mjs $LIVE high 0 out || bad=1 ;;
             line) node scripts/look/line.mjs || bad=1 ;;
+            slow3|slow6)
+              export S3_PUBLIC_BASE_URL=https://d3rtt6mxyznwx8.cloudfront.net S3_PREFIX=stone/; node scripts/deploy/pieces.mjs build; node scripts/deploy/world.mjs build # as on Vercel, with the files that lie there
+              npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }
+              (npx next start -p 3199 > start.log 2>&1 &); for i in $(seq 1 60); do curl -sf -o /dev/null $HERE/ && break; sleep 1; done
+              echo "=================== this branch"; bash scripts/look/thinline.sh ${PART#slow} scripts/look/thinline.mjs $HERE out/here || bad=1
+              echo "=================== the museum that is live"; TELL=1 bash scripts/look/thinline.sh ${PART#slow} scripts/look/thinline.mjs $LIVE out/live || bad=1 ;; # red only if the live page did not load at all, and there is nothing to compare
             laps) node scripts/look/laps.mjs $HERE high 6 out || bad=1 ;;
             late) npx tsx scripts/look/arrive.mjs out medium || bad=1; echo; echo '=================== the museum that is live'; git fetch -q --depth 1 origin main; git checkout -q FETCH_HEAD; npx tsx scripts/look/arrive.mjs out-live medium || true ;;
           esac

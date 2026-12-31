@@ -297,18 +297,73 @@ What is downloaded, and when:
 | `<id>.full.glb`, every triangle of the scan | 1,054 MB | as one comes near on Medium and High, and when a work is opened |
 | `<id>.steps`, `<id>.full.steps`, coarser faces over the same corners | 86 MB | each with its close copy or whole scan |
 
-The loading screen waits for what is seen from the Cleft, about 30, 42 or 60 MB on Low, Medium and High. On a line slower than about 25 Mbit/s the doors wait up to
-5 seconds more, so that the rooms beyond keep ahead. The flight in needs seven rooms; if they are not there after 15 seconds, the visit begins on foot in the Cleft.
+The loading screen waits for the Cleft, for the rooms seen from where a visitor lands in the Court, and for those under the flight in (`entrance` in `engine/ahead.ts`), and each is lit while the next is still coming: at most 125 MB on Low and Medium and 143 on High (`scripts/world/budget.mjs` checks it). On a line slower than about 25 Mbit/s the doors wait up to
+5 seconds more, so that the rooms beyond keep ahead. The flight in needs seven rooms, and they stand before the button is there; if one is missing, the visit begins on foot in the Cleft after about a second. Whoever skips the flight lands in the Court, which is made ready while they fly.
+
+After 9 seconds *Enter without waiting* is offered. One press is enough: the visitor goes in by themselves, on foot, as soon as the Cleft stands. Stands stay empty until their work is here, and a line says how many works of the room are still coming.
 
 The order is kept by `engine/rooms.ts` and `engine/ahead.ts`: it is asked again before every file, so it turns with the visitor. Only the order differs; no file is made smaller. A jump to
 another room is dark for 0.45 seconds at most for the finer things and 1.7 for the whole room (`opens` in `engine.ts`, `cut()` in `ui/session.ts`). Whoever goes to a room that is not here yet stays
 where all is whole and goes on seeing it, while a bar names the room and how far it is; after 20 seconds of silence it says that the line is gone. With the browser's data
 saver on, or on a very slow line, only the near rooms are fetched, and close copies arrive as one walks. A file that fails is asked for again when its work is met. `scripts/look/rooms.mjs` checks all this in a browser.
 
-The rooms' files and the sculptures are asked for at the museum's CDN first, by their full address, and at the site if it does not answer (`engine/home.ts`; `CDN=refuse|hang|missing` with `scripts/look/coming.mjs` tries it).
 Every download goes through `engine/again.ts`: one that is lost (no connection, 5xx, 429, a body that breaks off, 15 seconds of silence) is asked for again
-after 0.4, 1.2 and 3 seconds; a 404 is not. What the opening needs and still cannot have shows the page's message with "Open it again"; a room's file is asked for
-in the background until it comes. All of it ends when the visitor leaves. A new download uses `bytes`, `json`, `blob`, `image` or `parsed` from there, never `fetch` alone.
+after 0.4, 1.2 and 3 seconds; a 404 is not. A line gone silent is asked again without end, in pauses of up to 30 seconds. What the opening needs is not given up while the line still brings
+anything; only when nothing at all has come for a minute and the question is refused again does the page show its message with "Open it again". A room's file is asked for in the background until it comes. All of it ends when the visitor leaves. A new download uses `bytes`, `json`, `blob`, `image` or `parsed` from there, never `fetch` alone.
+
+### A slow line, and a CDN that is away
+
+The rooms' files and the sculptures are asked for at the museum's CDN first, by their full address (`engine/home.ts`).
+
+| What happens | What the museum does |
+|---|---|
+| The line is slow | Six large files come at a time below 1 MB/s, 12 from 1 MB/s, 24 from 2.5 (`engine/lanes.ts`). The page and its helpers for pictures share one queue |
+| Nothing comes from the CDN for 3 seconds | It is asked by `HEAD` for that very file, past the service worker, and has 10 seconds to answer. Any answer below 500 counts, and so does any byte: silence alone proves nothing |
+| It does not answer | It is left alone for 5 minutes. One that says nothing at all is left after about 13 seconds, one that refuses at once |
+| One file breaks off, or alone stands still for 45 seconds after its first byte | It is asked for again at the CDN, past the service worker, and only then at the site. What has come is kept, and only the rest is asked for (`Range`); the shapes of the rooms, `world/*.glb`, are sent packed and cannot go on where they stopped, so they are not let go of while bytes come. What the page gives up the service worker gives up too |
+| The CDN is away | Rooms come from the site. So do the light copies of all sculptures and the lists about them, 33 MB, from a second home: `/spare/<release>/`, which `scripts/deploy/spare.mjs` puts into every deployment. The closer copies are at the CDN only and are asked for again until it is back |
+| One jumps back to a room | The works of a room stay after it was last seen, six minutes on High and two on Medium, except on touch devices. Works whose files are still on their way never hold up those that are here (`begins`) |
+| Even a light copy cannot be had | "Some sculptures could not be downloaded. Trying again" stands at the top for as long as a stand in sight is empty |
+
+Seconds from opening the page to *Enter* on High, 31 December 2026. One run each unless two figures stand:
+
+| Line | Before (`b93d34d1`) | Now | Where |
+|---|---:|---:|---|
+| as it comes | 87 and 99 | 41 | Windows PC with a graphics card |
+| 6 Mbit/s | 252 | 206 | the same PC, the line held back by a relay |
+| 3 Mbit/s | 493 | 386 | the same |
+| 70 Mbit/s, the CDN refuses | not measured | 90 | hosted Mac, 16 Mbit/s from the site |
+| the same, the CDN says nothing | not measured | 78 | the same |
+| the same, the CDN has none of the files | not measured | 80 | the same |
+
+In the last three cases no sculpture was missing in sight at any look in the 45 seconds after *Enter*. The 6 Mbit/s run asked for four files twice, one of them in the end at the site.
+
+The version after that beside `4e911f70`, 31 December 2026, one visit each on hosted Windows machines without a graphics chip. They need two to four seconds for one picture, so the two columns are to be compared with each other, not with the table above:
+
+| Seconds | 4e911f70 | Next |
+|---|---:|---:|
+| Link to inside, as the line comes | 157 | 118 and 145 |
+| Link to inside, 6 Mbit/s | 246 | 229 |
+| Link to inside, 3 Mbit/s | 495 | 427 and 421 |
+| *Enter without waiting*, link to inside, as it comes, 6 and 3 Mbit/s | not offered | 75, 110 and 172 |
+| Back to the Rim, the Hall and the Stepwell, 6 Mbit/s | 47, 26 and 64 | 6, 6 and 3 |
+
+The same on one hosted Mac with a graphics chip, on High, as the line comes, one visit each. Here the seconds are a visitor's:
+
+| Seconds | 4e911f70 | Next |
+|---|---:|---:|
+| Press on *Enter* to inside | 18.9 | 0.8 |
+| Link to inside | 60 | 25 |
+| Skipping the flight, until one walks in the Court | no flight was offered | 1.1 |
+| First jump to the Rim, then the Hall, then the Stepwell | 33, 20 and 7 | 33, 25 and 13 |
+| Back to the same three | 4, 3 and 5.2 | 1, 0.8 and 0.7 |
+
+The door opened 11 seconds sooner in that visit, so more was still to come at the first jumps. A jump at once after the door into the farthest room, the Dawn, by turns three times on one Mac: 48, 39 and 40 seconds against 50, 62 and 46; counted from opening the page, 69, 57 and 60 against 86, 80 and 67.
+
+- `gh workflow run trace.yml --ref <branch> -f arrival=trials` measures a branch beside the live museum: from the link to *Enter*, from the press until inside, the way in without waiting, jumps back, and pictures. `scripts/look/trials.json` lists the trials and `-f trials=enter,back/3` picks some.
+- `CDN=refuse|hang|missing|bare node scripts/look/coming.mjs <address> high 70/16 out` plays a CDN that is away; `bare` takes the light copies away as well.
+- `tests/unit/stone-home.test.ts` holds these rules one by one.
+- Not measured yet: how long a jump into a far room takes on a slow line, and a slow line on a phone.
 
 ## Demonstrations, games and the passport
 

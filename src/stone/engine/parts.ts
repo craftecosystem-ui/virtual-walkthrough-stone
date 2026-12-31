@@ -3,11 +3,11 @@
  * program with only what its own corners name and its own box can reach. What is left out could never have been reached there, so the picture stays the same.
  */
 import * as THREE from 'three'
-import { C1, C2, FALL, FRIEZE, HALL, MARBLE, MONO, NAVE, NAVE_BEAM, inWing, RIM, RING, SIDE, STAIRS, STAR, WELL, WINDOW } from '../world/plan'
+import { C1, C2, FALL, FRIEZE, HALL, LOW_LAMP, MARBLE, MONO, NAVE, NAVE_BEAM, inWing, RIM, RING, SIDE, STAIRS, STAR, WELL, WINDOW } from '../world/plan'
 import { FALL_FOOT } from '../world/lip'
 
 /** Bits of PLACES in shaders.ts. */
-export const PLACE = { nave: 1, gallery: 2, jali: 4, reliefs: 8, wet: 16, market: 32, quarry: 64, rim: 128, star: 256, path: 512, tower: 1024, beam: 2048 } as const
+export const PLACE = { nave: 1, gallery: 2, jali: 4, reliefs: 8, wet: 16, market: 32, quarry: 64, rim: 128, star: 256, path: 512, tower: 1024, beam: 2048, lamp: 4096 } as const
 export type Box = readonly [lo: readonly number[], hi: readonly number[]]
 /** Metres a box is taken larger than its corners: a point between two rounded corners may lie a hair outside. */
 const SPARE = 0.5
@@ -29,6 +29,7 @@ export function places([a, b]: Box): number {
     wet: meets(-FALL.half - 15, FALL.half + 15, FALL.z - 15, FALL.z + 37) || meets(-star, star, MONO.z - star, MONO.z + star, -1e9, 0.12) || ring(0, WELL.zc, WELL.half + 0.9) || meets(-14.9, 14.9, FALL_FOOT - 7.4, FALL_FOOT + 7.4, -0.6, 3),
     market: wing('bazaar', SIDE.x0 - 1, SIDE.x1, 2.2), quarry: wing('workshop', SIDE.x0 - 0.7, 91, 10.5, -0.03, 0.01), rim: y1 > RIM.y + 0.35 && y0 < RIM.y + 1.2,
     star: ring(STAR.x, STAR.zc, STAR.r + 1), path: meets(-45, 45, C1[1] + RING.r1 + 0.4, 1e9, -1e9, 21 /* the lamps' light climbs so far */), tower: y0 < tower.y1 && ring(tower.c[0]!, tower.c[1]!, tower.r! + 0.25),
+    lamp: meets(LOW_LAMP[0] - 0.3, LOW_LAMP[0] + 0.3, LOW_LAMP[2] - 0.3, LOW_LAMP[2] + 0.3, 0, LOW_LAMP[1]),
   }
   return (Object.keys(PLACE) as (keyof typeof PLACE)[]).reduce((n, k) => n | (on[k] ? PLACE[k] : 0), 0)
 }

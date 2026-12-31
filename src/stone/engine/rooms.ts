@@ -33,7 +33,7 @@ export class Rooms {
   private pumping = 0
   private over = false
   /** `limit` is how many bytes stay packed in memory; `rank` says how far a room is from the visitor, 0 for the one they are in. */
-  constructor(private limit: number, private rank: (id: string) => number, private get: Fetch, private later = LATER) {}
+  constructor(private limit: number, private rank: (id: string) => number, private get: Fetch, private later = LATER, /** What has begun to come and could not go on later where it stopped: it is brought to its end, whoever turns away. */ private ends: (u: string) => boolean = () => false) {}
 
   private few = Infinity
   /** Whether the browser's own store gives back at once what is let go of. Not so in every private window, nor where the store is full. */
@@ -89,7 +89,7 @@ export class Rooms {
     if (signal?.aborted || this.over) return Promise.resolve(null)
     const c = this.going.get(u) ?? this.begin(u); c.wanted++; if (!signal) return c.file
     return new Promise((ok) => {
-      const off = () => { if (!--c.wanted) { if (this.going.get(u) === c) this.going.delete(u); c.stop.abort() } ok(null) }
+      const off = () => { if (!--c.wanted && !this.ends(u)) { if (this.going.get(u) === c) this.going.delete(u); c.stop.abort() } ok(null) }
       signal.addEventListener('abort', off, { once: true }); void c.file.then((b) => { signal.removeEventListener('abort', off); ok(b) })
     })
   }

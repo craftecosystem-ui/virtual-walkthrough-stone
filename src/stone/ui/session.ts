@@ -60,7 +60,7 @@ export const cue = (c: Cue) => { if (getPrefs().sound) noise?.(c) }
 /* ---- lifecycle */
 let idle = 0
 export function attach(e: Engine) {
-  engine = e; e.visitor.onStation = openStation
+  engine = e; e.visitor.onStation = openStation; if (hurried) e.hurry()
   // The film as the page needs it: it can be paused, and with motion reduced it is shown as a sequence of still views.
   const step = e.film.update.bind(e.film); let clock = 0
   e.film.update = (dt) => {
@@ -74,14 +74,17 @@ export function attach(e: Engine) {
   }
   let was = get()
   const off = subscribe(() => { const s = get(); if (s.open !== was.open) { cue(s.open ? 'inspect-open' : 'inspect-close'); if (s.open && pressOf(s.open) === 'closer') setPage({ closer: true }) }
-     if (page.closer && s.phase !== 'inspect') setPage({ closer: false }); if (page.aloft && s.phase !== 'walk') land(); if (s.hour !== was.hour && s.phase !== 'loading') cue('hour'); was = s; if (e.film.hours && !e.film.playing) { e.film.hours = false; shine() } if (page.film && get().phase !== 'film') setPage({ film: null, paused: false }) })
+     if (page.closer && s.phase !== 'inspect') setPage({ closer: false }); if (page.aloft && s.phase !== 'walk') land(); if (s.hour !== was.hour && s.phase !== 'loading') cue('hour'); was = s; if (e.film.hours && !e.film.playing) { e.film.hours = false; shine() } if (page.film && get().phase !== 'film') { setPage({ film: null, paused: false }); if (!waiting && !pending && !dark) e.aim(null) } })
   return () => { off(); shutter?.abort(); closePhoto(); cancelAnimationFrame(fading); pending = null; stay(); if (engine === e) engine = null; setPage({ aloft: null, view: null, live: null, closer: false, guide: null, shoot: false, film: null, sheet: null, paused: false, station: null, near: null }) }
 }
 /** The view behind the entry screen. */
 export function backdrop() { if (engine) engine.entering = false; engine?.film.play(0, filmEnd()); set({ phase: 'ready' }) }
 let passing = false
-/** So many milliseconds somebody who has pressed "Enter" is kept at the opening page for the flight; then they begin on foot. */
-const PATIENT = 15000
+/** So many milliseconds somebody who has pressed "Enter" is kept at the opening page for the flight, whose rooms stand before the button is there; then they begin on foot. */
+const PATIENT = 1200
+/** Somebody at the opening page will not wait. It may be said before there is an engine, and holds for the next one if the picture's quality changes meanwhile. */
+let hurried = false
+export function hurry() { hurried = true; engine?.hurry() }
 /** Whether they are at the opening page still and on the way nowhere; then the work behind it goes on. */
 export function remains() { const e = engine, out = !!e && !passing && !waiting && !pending && get().phase === 'ready'; if (out) e.entering = false; return out }
 /** From the opening page into the museum. What the card has been asked for behind it is done first: one stays where one is, with the button pressed, and never sees a room or a change that stands still. */
@@ -106,7 +109,7 @@ export function cut(change: () => void) {
   cancelAnimationFrame(fading); pending = change; began = performance.now() - (1 - e.post.fade) * 240
   const run = () => {
     const t = (performance.now() - began) / 240
-    if (t >= 1 && pending) { const f = pending; pending = null; f(); dark = performance.now() }
+    if (t >= 1 && pending) { const f = pending; pending = null; dark = performance.now(); f(); dark = performance.now() }
     if (t >= 1 && dark) {
       const waited = performance.now() - dark
       if (!e.opens(waited) && e === engine) { e.post.fade = 0; began = performance.now() - 240; if (waited > 600) set({ bringing: true }); fading = requestAnimationFrame(run); return }
@@ -120,7 +123,8 @@ export function cut(change: () => void) {
 /** Where somebody is about to stand. */
 export type Goal = { zone: ZoneId; x: number; z: number }
 export const goalAt = (at: Readonly<Pose>, zone: ZoneId = zoneAt(at[0], at[1], at[4])): Goal => ({ zone, x: at[0], z: at[1] })
-let waiting: { bell: ReturnType<typeof setInterval>; off?: () => void } | null = null
+interface Wait { bell: ReturnType<typeof setInterval>; off?: () => void }
+let waiting: Wait | null = null
 /** The visitor stays where they are after all. */
 export function stay() { const w = waiting; if (!w) return; waiting = null; clearInterval(w.bell); set({ coming: null }); engine?.aim(null); w.off?.() }
 /** Goes there as soon as the place is whole. Until then one is not in the dark but goes on where one is, and a sign says how far the room has come. `off`: they stayed. */
@@ -190,14 +194,20 @@ export function readLink(): Link {
   return out
 }
 export function enter({ arrival = true }: { arrival?: boolean } = {}) {
-  const e = engine; if (!e) return
+  const e = engine; if (!e) return; hurried = false
   const l = readLink(); if (l.hour) holdHour(l.hour)
   if (l.sky) setWeather(l.sky)
   if (l.at || l.piece || l.zone || l.station) return go(goalOf(l), () => { walk(); if (l.at) e.teleport(...l.at); else if (l.piece && get().pieces.some((p) => p.id === l.piece)) { standBefore(l.piece); e.openPiece(l.piece) } else if (l.station) standAt(l.station); else goRoom(l.zone ?? 'court') })
   // on a slow line one begins on foot, in the room that stands, and does not wait in the dark for the flight over all the others
   if (!arrival || getPrefs().still || !e.aired) return go(goalOf({ zone: 'cleft' }), () => { walk(); goRoom('cleft') })
   setPage({ film: 'arrival', paused: false }); e.film.play(Math.min(e.film.t, 4), Math.min(ARRIVED, filmEnd()))
+  // while they fly, the place where they are set down who skip the flight is made ready: that took up to fifteen seconds after the press
+  e.aim(goalOf({ zone: 'court' })); const k = setInterval(() => { if (e !== engine || page.film !== 'arrival' || waiting || e.coming().ready) clearInterval(k) }, 100)
 }
+/** So many milliseconds somebody who skips the flight waits for the Court; then they begin at the mouth of the Cleft, which has stood since before the doors opened. */
+const SOON = 1200
+/** The wait of whoever has skipped the flight. */
+let landed: Wait | null = null
 /** Whether "Enter" begins with the flight. */
 export const airborne = () => !!engine?.aired
 export function playFilm() { const e = engine; if (!e) return; cut(() => { walk(); setPage({ film: 'tour', paused: false, sheet: null }); e.film.hours = true; e.film.play(0, filmEnd()) }) }
@@ -210,13 +220,17 @@ export function relive(id: MomentId) {
 }
 /** The studio's "play from here". */
 export function playFrom(t: number) { const e = engine; if (!e) return; cut(() => { walk(); setPage({ film: 'tour', paused: false, sheet: null }); e.film.hours = true; e.film.play(Math.max(0, Math.min(t, filmEnd() - 1)), filmEnd()) }) }
-export function leaveFilm() { const e = engine; if (!e?.film.playing) return; const arrived = page.film === 'arrival'; if (arrived) go(goalOf({ zone: 'court' }), () => { walk(); goRoom('court') }); else cut(() => e.film.leave()) }
+export function leaveFilm() { const e = engine; if (!e?.film.playing || (landed && landed === waiting) /* pressed again: they are on the way */) return; const arrived = page.film === 'arrival'; if (arrived) { go(goalOf({ zone: 'court' }), () => { walk(); goRoom('court') }); const w = (landed = waiting); if (w) setTimeout(() => { if (waiting === w && e === engine) go(goalOf({ zone: 'cleft' }), () => { walk(); goRoom('cleft') }) }, SOON) } else cut(() => e.film.leave()) }
 export function seekFilm(k: number) { if (engine?.film.playing) engine.film.t = Math.max(0, Math.min(filmEnd() - 0.2, k * filmEnd())) }
 
 function goRoom(z: ZoneId) { engine!.visitor.goTo(z) }
 /** "The Descent: closed at the moment". True when it is. */
 export function shut(z: ZoneId): boolean { if (!closed(z)) return false; toast(tr().t('room.closed', { room: tr().room(z).name })); return true }
-export function visitRoom(z: ZoneId) { if (shut(z)) return; travel(goalOf({ zone: z }), () => goRoom(z)); setPage({ sheet: null }) }
+/** The keys belong to the museum again: true when the 3D view has them. Not while a sheet, a card or the opening page has them. */
+export function toView() { const c = engine?.gl.domElement; if (!c || get().phase !== 'walk' || covered()) return false; c.focus({ preventScroll: true }); return true }
+/** After a jump from the small map or the toolbar by keyboard the focus stayed there: arrows neither turned nor walked, and Enter jumped again. */
+const handsFree = () => { if (document.activeElement?.closest('.ui-map, .ui-hud__actions')) toView() }
+export function visitRoom(z: ZoneId) { if (shut(z)) return; travel(goalOf({ zone: z }), () => goRoom(z)); setPage({ sheet: null }); handsFree() }
 /** A click on the map: to the very spot that was clicked, or as near to it as one can stand. Without a spot, to where one arrives in that room. */
 export function visitOnMap(z: ZoneId, spot?: { x: number; y: number } | null, sheet: string = sheetOf(z)) {
   const e = engine; if (!e || !spot) return visitRoom(z); if (shut(z)) return
@@ -226,7 +240,7 @@ export function visitOnMap(z: ZoneId, spot?: { x: number; y: number } | null, sh
 /** So deep, in metres, a map sets one down in water; who wants to swim walks in. */
 const WADE = 0.6
 /** A place with no room or work of its own. */
-export function visitSpot(...at: Pose) { travel(goalAt(at), () => engine?.teleport(...at)); setPage({ sheet: null }) }
+export function visitSpot(...at: Pose) { travel(goalAt(at), () => engine?.teleport(...at)); setPage({ sheet: null }); handsFree() }
 
 /** The way up or down that E takes here. */
 export function stairs(): 'up' | 'down' | null { const e = engine; return e && get().phase === 'walk' ? wayAt(e.visitor.pos, get().zone, !!nearest()) : null }
@@ -254,7 +268,7 @@ export function goalOf(l: Link): Goal {
 function standAt(id: string) { const f = stationAt(id); if (f) face(...f) }
 /** Stand there, or in the middle of the room if there is nowhere to stand before it. */
 function face(at: Pose | null, zone: ZoneId) { if (at) engine!.teleport(...at); else goRoom(zone) }
-export function visitPiece(id: string, open = false) { const at = workAt(id); if (at && shut(at[1])) return; travel(goalOf({ piece: id }), () => standBefore(id), open ? () => engine?.openPiece(id) : undefined); setPage({ sheet: null }) }
+export function visitPiece(id: string, open = false) { const at = workAt(id); if (at && shut(at[1])) return; travel(goalOf({ piece: id }), () => standBefore(id), open ? () => engine?.openPiece(id) : undefined); setPage({ sheet: null }); handsFree() }
 /** One step of walking along with somebody: on foot when they are near and in sight, by a cut when they are not, or are on another floor. */
 let jumped = 0
 export function walkWith(to: { x: number; y: number; z: number }) {
@@ -265,7 +279,7 @@ export function walkWith(to: { x: number; y: number; z: number }) {
   const at = beside(to, obs, MUSEUM); if (at) { jumped = now; return go(goalAt(at), () => { walk(); e.teleport(...at) }) }
 }
 /** "Take me there". */
-export function visitStation(id: string) { const s = STATION_BY_ID[id]; if ((s && shut(s.zone)) || !stationShown(id)) return; travel(goalOf({ station: id }), () => standAt(id)); setPage({ sheet: null }) }
+export function visitStation(id: string) { const s = STATION_BY_ID[id]; if ((s && shut(s.zone)) || !stationShown(id)) return; travel(goalOf({ station: id }), () => standAt(id)); setPage({ sheet: null }); handsFree() }
 /** Opens the work in front, or walks up to one that is farther off and opens it there. */
 export function openPiece(id: string) { if (pressOf(id) === 'none') return; setPage({ station: null }); engine?.visitor.approach(id) }
 
