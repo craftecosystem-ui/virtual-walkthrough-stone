@@ -9,6 +9,10 @@ if [ "$of" != live ]; then
     *) export S3_PUBLIC_BASE_URL=https://d3rtt6mxyznwx8.cloudfront.net S3_PREFIX=stone/; node scripts/deploy/pieces.mjs build; node scripts/deploy/world.mjs build ;; # as on Vercel, with the files that lie there
   esac
   [ "$what" = studio ] && { node scripts/look/studio.mjs page; [ "$how" = before ] && git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- src/admin/pipeline; }
+  if [ "$what" = jumps ]; then # the other engine beside it, on a port of its own
+    git fetch -q --depth 1 origin "${AGAINST:-4e911f7035ca55695147e70004b66e36193f3a32}" && git worktree add -q ../other FETCH_HEAD && cp -cR node_modules ../other/node_modules 2>/dev/null || cp -R node_modules ../other/node_modules
+    (cd ../other && node scripts/deploy/pieces.mjs build; node scripts/deploy/world.mjs build; npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }) || exit 1; (cd ../other && npx next start -p 3198 > start.log 2>&1 &); for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3198/ && break; sleep 1; done
+  fi
   npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }
   (npx next start -p 3199 > start.log 2>&1 &); for i in $(seq 1 60); do curl -sf -o /dev/null $HERE/ && break; sleep 1; done
 fi
@@ -16,6 +20,10 @@ case $what in
   enter|soon|back|keys|pictures) if [ "$how" = 0 ]; then node scripts/look/press.mjs $at "$what" out; elif [ "$RUNNER_OS" = Windows ]; then DOOR=$how node scripts/look/press.mjs $at "$what" out; else bash scripts/look/thinline.sh "$how" scripts/look/press.mjs $at "$what" out; fi ;;
   # on one Mac, whose chip is like a visitor's, the live museum and this one by turns: here seconds count, not only pictures
   chip) for c in enter back; do for a in $LIVE $HERE; do echo "--- $c $a"; TELL=$([ $a = $LIVE ] && echo 1) node scripts/look/press.mjs $a $c out/$c-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; done; exit ${bad:-0} ;;
+  # the museum that has just gone live, visited for the first time
+  visit) export NET=1 SHOTS=1; for c in $([ "$how" = all ] && echo enter back home pictures || echo "$how"); do echo "--- $c"; PART= node scripts/look/press.mjs $at $c out/$c || bad=1; done; exit ${bad:-0} ;;
+  # one machine, by turns, three times: the first jumps, with this engine and with that of the commit in AGAINST, both built here
+  jumps) for k in 1 2 3; do for a in $([ $k = 2 ] && echo "3199 3198" || echo "3198 3199"); do echo "--- jumps $k $([ $a = 3199 ] && echo new || echo old)"; FIRST=1 NET=1 TELL=1 node scripts/look/press.mjs http://localhost:$a back out/$k-$a || bad=1; done; done; exit ${bad:-0} ;;
   studio) node scripts/look/studio.mjs $at ;; # before: with the helpers of the version that is live, which is to be red
   # the same Mac: the same places in the live museum and in this one, on one sheet
   look) for a in $LIVE $HERE; do node scripts/look/press.mjs $a pictures out/pictures-0-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; pip3 install --quiet --break-system-packages pillow; python3 scripts/look/sheet.py out out/sheet.jpg || bad=1; exit ${bad:-0} ;;
