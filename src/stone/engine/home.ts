@@ -7,8 +7,11 @@ let told = ''; try { told = process.env.NEXT_PUBLIC_ASSETS ?? '' } catch { /* a 
 
 /** So long nothing more is asked of a CDN that did not answer, in milliseconds. */
 const REST = 300000
-/** Without a byte from it for so many milliseconds it counts as not answering, while the site is still there to ask. */
+/** For so many milliseconds a byte from there says that the host lives, and only one question in as many goes to one that is away. */
 export const PATIENCE = 5000
+/** Without a byte from it for so many milliseconds it is asked whether it is there at all, by a question so small that the slowest line has room for the answer; and it has so long to say anything. Silence alone proves nothing: page and helpers
+ *  each hear only what they asked for themselves, and on a line of 3 million bits a second one of them heard nothing for five seconds while the others were being served. */
+export const QUIET = 3000, ANSWER = 10000
 /** Lists that name the rest belong to the site: they say what this build needs. */
 const OURS = /^\/(world|pieces)\/(?!.*\.json$)/
 
@@ -22,17 +25,36 @@ export class Home {
   constructor(private at: At, private now: () => number = () => performance.now(), private here = typeof location === 'undefined' ? '' : location.origin) {}
   /** The address to try first, or nothing if that is the site's own. */
   of(url: string): string | null {
-    const p = this.path(url), m = OURS.exec(p), to = m && this.at[m[1] as 'world' | 'pieces']
-    return to && this.now() >= this.until ? to + p.slice(m[1].length + 1) : null
+    return this.away ? null : this.address(url)
   }
+  /** Its address there, also if it is that already. */
+  private address(url: string): string | null { const p = this.path(url), m = OURS.exec(p), to = m && this.at[m[1] as 'world' | 'pieces']; if (to) return to + p.slice(m[1].length + 1); return [this.at.world, this.at.pieces].some((a) => a && url.startsWith(a + '/')) ? url : null }
+  private question: Promise<boolean> | null = null
+  /** Whether the host is there: it is asked for the head of this very file, which goes past the service worker and every store. Any answer that is not a broken server's will do, and so will any byte that comes from there meanwhile. One question at a time serves all who want to know. */
+  alive(url: string, get: typeof fetch = fetch, within = ANSWER): Promise<boolean> { return (this.question ??= this.ask(url, get, within).finally(() => { this.question = null })) }
+  private async ask(url: string, get: typeof fetch, within: number) {
+    const to = this.address(url), was = this.heard, stop = new AbortController(), step = Math.min(250, within / 4); if (!to) return false
+    // counted in steps, so that a page held up by its own work does not take that for silence
+    let n = 0; const bell = setInterval(() => { if ((n += step) >= within) stop.abort() }, step), over = new Promise<never>((_, no) => stop.signal.addEventListener('abort', () => no(stop.signal.reason), { once: true })); over.catch(() => {})
+    let there = false; try { there = (await Promise.race([get(to, { method: 'HEAD', cache: 'no-store', signal: stop.signal }), over])).status < 500 } catch { /* nothing came */ } finally { clearInterval(bell) }
+    if (there) this.heard = performance.now(); else there = this.heard !== was
+    if (there) { this.failing = Infinity; this.until = -Infinity }
+    return there
+  }
+  /** Whether it is left alone for now. */
+  get away() { return this.now() < this.until }
+  /** A helper has found it to be away. Not if it has just sent this page something. */
+  hearsay() { this.lost(0) }
+  /** Told at the moment it is found to be away: a helper tells the page. */
+  told: (() => void) | null = null
   /** Since when every question has failed; and when one was last let through all the same. */
   private failing = Infinity
   private tried = -Infinity
   /** When it last sent something that was asked for. */
   private gave = -Infinity
   /** It could not be had there. `status`: what was answered, 0 for nothing: then the host itself is away, and nobody else shall wait for it. But not while it still sends others what they asked for: then only this file is asked for elsewhere.
-   *  `silent`: not a byte came from there for anybody, for as long as one waits. */
-  lost(status: number, silent = false) { if (status && status < 500) return; const t = this.now(); if (!silent && t - this.gave < PATIENCE) return; this.until = t + REST; this.failing = Math.min(this.failing, t) }
+   *  `silent`: it was asked whether it is there, and did not answer. Nobody says so without having asked (`alive`). */
+  lost(status: number, silent = false) { if (status && status < 500) return; const t = this.now(); if (!silent && t - this.gave < PATIENCE) return; const was = this.away; this.until = t + REST; this.failing = Math.min(this.failing, t); if (!was) this.told?.() }
   /** It has sent something that was asked for. */
   serves() { this.gave = this.now(); this.failing = Infinity; this.until = -Infinity }
   /** It has failed for longer than a line breaks off for a moment: a sculpture is then asked for once and not four times over, and only one in so many seconds, to find out whether it is back. All of them together held the doors for minutes. */

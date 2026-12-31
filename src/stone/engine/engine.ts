@@ -234,7 +234,8 @@ export class Engine {
   private dead = false
   /** Goes off when the museum is left: what is still on its way ends there, and is not asked for again. */
   private gone = new AbortController()
-  private asking = { signal: this.gone.signal }
+  /** One room's stone, lost four times on a slow line, took the whole opening down with it. */
+  private asking = { signal: this.gone.signal, needed: true }
   private ro: ResizeObserver
   private inspect: { piece: Placed; yaw: number; pitch: number; dist: number; /** how far the work has been turned on its stand */ spin: number; to: number; /** the visitor's own lamp, 0 out, 1 lit, and extra light from the room's side */ on: number; more: number; lamp: THREE.Vector2; rt: THREE.WebGLRenderTarget; ortho: THREE.PerspectiveCamera; mat: THREE.RawShaderMaterial; back: { p: THREE.Vector3; yaw: number; pitch: number } } | null = null
   stats = { calls: 0, triangles: 0, programs: 0, ms: 0, scale: 1 }
@@ -288,7 +289,7 @@ export class Engine {
     await MeshoptDecoder.ready; unpackAside()
     if (this.touch) this.packer = new Packer(this.gl, this.step, () => !this.busy && !this.shot)
     // the stone that is seen on the way in comes now, the other rooms' as the works' do: by room, the nearest first
-    const now = Object.entries(man.chunks).filter(([k]) => { const id = roomOf(k as Chunk['zone']); return !(id in P.SEES) || FIRSTS.includes(id) })
+    const now = Object.entries(man.chunks).filter(([k]) => { const id = roomOf(k as Chunk['zone']); return !(id in P.SEES) || FIRSTS.includes(id) }).sort(([a], [b]) => FIRSTS.indexOf(roomOf(a as Chunk['zone'])) - FIRSTS.indexOf(roomOf(b as Chunk['zone']))) // a few files come at a time: the ground first, then the nearest
     for (const [k, c] of Object.entries(man.chunks)) if (!now.some(([n]) => n === k)) { const id = roomOf(k as Chunk['zone']), l = this.late.get(id) ?? { names: [], files: [], coming: null, tries: 0, failed: -1e9 }; l.names.push(k as Chunk['zone']); l.files.push('/world/' + c.file); this.late.set(id, l) }
     const touch = bytes(elsewhere ? TOUCH : '/world/touch-first.bin', this.asking).then((b) => { this.helper?.open(b); return openCollider(b) }); touch.catch(() => {}) // waited for further down
     const [col, nrm, sky, ...bins] = await Promise.all([this.stones('c', 'h'), this.stones('n', 'h'), this.firstSky(), ...now.map(([k, c]) => parsed(this.loader, '/world/' + c.file, this.asking).then((g) => [k, stoneOf(g.scene)] as const))])

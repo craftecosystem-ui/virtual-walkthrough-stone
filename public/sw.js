@@ -72,6 +72,8 @@ self.addEventListener('activate', (event) => {
 })
 
 self.addEventListener('message', (event) => {
+  // a download the page has given up, because it asks for the file again: were it still fetched here, it would take the line from that very question
+  if (event.data && event.data.type === 'LET_GO') { const stop = stops.get(event.data.url); if (stop) stop.abort(); return }
   if (event.data === 'SKIP_WAITING' || (event.data && event.data.type === 'SKIP_WAITING')) self.skipWaiting()
 })
 
@@ -96,6 +98,8 @@ async function trim(cacheName, max) {
 /** Files on their way into a store, by address. A page that lets go of a download (it goes to another room first) does not stop it here;
     asked for again a little later, the same file would come a second time. The second question waits for the first one's copy instead. */
 const coming = new Map()
+/** How to end each of them, by the address it was asked for. */
+const stops = new Map()
 
 /** `key`: the address it is kept under, where that is not its own. */
 async function cacheFirst(req, cacheName, max, key = req) {
@@ -111,10 +115,12 @@ async function cacheFirst(req, cacheName, max, key = req) {
   }
   let kept
   const mine = new Promise((ok) => (kept = ok))
-  const done = () => { if (coming.get(name) === mine) coming.delete(name); kept() }
+  const stop = new AbortController()
+  const done = () => { if (coming.get(name) === mine) coming.delete(name); if (stops.get(req.url) === stop) stops.delete(req.url); kept() }
   coming.set(name, mine)
+  stops.set(req.url, stop)
   try {
-    const res = await fetch(req)
+    const res = await fetch(req, { signal: stop.signal })
     if (cacheable(res)) c.put(key, res.clone()).then(done, done).then(() => (max ? trim(cacheName, max) : undefined)).catch(() => undefined)
     else done()
     return res

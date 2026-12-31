@@ -6,13 +6,14 @@
  * `ways`: finds the ways (router.worker.ts). `tree`: grows the tree the photograph's rays walk through (tree.worker.ts). Any other: turns a picture file into its pixels, as unpacking and reading back a sheet of 2048 × 2048 holds a
  * thread for tens of milliseconds, which would be a visible hitch while someone walks. In: { id, url, w, h }. Out: { id, data }, or { id } when it could not be read, with `lost` when it could not be had.
  */
-import { blob, Lost } from './again'
+import { blob, letting, Lost } from './again'
+import { home } from './home'
 
-const picture = async (e: MessageEvent<{ id: number; url: string; w: number; h: number }>) => {
-  const { id, url, w, h } = e.data
+const picture = async (e: MessageEvent<{ id: number; url: string; w: number; h: number; away?: boolean }>) => {
+  const { id, url, w, h, away } = e.data; if (away && !home.away) home.lost(0, true) // the page has asked already
   try {
     // seen from here nothing else arrives, though the page may be filling the line: silence says less
-    const file = await blob(url, { silent: 45000 }); (self as unknown as Worker).postMessage({ came: file.size }) // the page counts what the line brings, and does not see what is fetched here
+    const file = await blob(url, { silent: 45000 }); (self as unknown as Worker).postMessage({ id, came: file.size }) // the page counts what the line brings, and does not see what is fetched here
     const b = await createImageBitmap(file, { colorSpaceConversion: 'none' }), x = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })!
     x.drawImage(b, 0, 0, w, h); b.close(); const data = x.getImageData(0, 0, w, h).data
     ;(self as unknown as Worker).postMessage({ id, data }, [data.buffer])
@@ -25,4 +26,4 @@ if (me.name === 'ways' || me.name === 'tree') {
   // the bundler writes `typeof window` as a page's into every file, and three and three-mesh-bvh leave their number there as they load: without this the tree's part never comes up
   if (me.name === 'tree') (self as unknown as { window?: unknown }).window ??= self
   ;(me.name === 'tree' ? import('./tree.worker') : import('./router.worker')).then(() => { for (const e of early) me.onmessage?.(e) }, (e) => me.postMessage({ k: 'lost', why: String(e), lost: String(e) }))
-} else me.onmessage = picture
+} else { me.onmessage = picture; home.told = () => me.postMessage({ away: true }); letting.go = (url) => me.postMessage({ letGo: url }) }
