@@ -24,7 +24,7 @@ import { Film } from './film'
 import { mayLook, Post } from './post'
 import { flowing } from './again'
 import { Home } from './home'
-import { ahead, awaited, Bar, begins, bereft, BLINK, bound, DARK, entrance, FIRST, HANGS, held, LATELY, levelled, LINE, LONGEST, missed, ONWARD, Onward, owed, pastBy, type Ring, rings, SIGHT, shown, stands, stuck, works, allowed, due, DUE, expected, FADE } from './ahead'
+import { ahead, awaited, Bar, begins, bereft, BLINK, bound, DARK, entrance, FIRST, HANGS, held, LATELY, levelled, LINE, LONGEST, missed, ONWARD, Onward, owed, pastBy, type Ring, rings, SIGHT, shown, stands, stuck, works, allowed, due, DUE, expected, FADE, laid, TABLES } from './ahead'
 import { Packer } from './packer'
 import { handedOver, lean, Waker } from './lean'
 import { LAMP, lampColour, TRIM, WARM } from './lamps'
@@ -134,7 +134,7 @@ interface Own { pick: Uint8Array; used: number; from: Uint32Array[] }
 type Strokes = THREE.Mesh & { isBatchedMesh: boolean; _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array; _multiDrawCount: number; _colorsTexture: null }
 const stroked = (m: THREE.Mesh, p: Patches, like?: Strokes) => { m.userData.patches = p; Object.assign(m, { isBatchedMesh: true, _multiDrawStarts: like?._multiDrawStarts ?? new Int32Array(p.n), _multiDrawCounts: like?._multiDrawCounts ?? new Int32Array(p.n), _multiDrawCount: like?._multiDrawCount ?? 0, _colorsTexture: null }) }
 /** What the craftspeople need, brought with their room's works. */
-const MADE: Record<string, string[]> = { 'making-figure': ['/making/figure.glb', '/making/figure-drawing.webp'], 'making-inlay': ['/making/inlay.webp'] }
+const MADE: Record<string, string[]> = { 'making-figure': ['/making/figure.glb', '/making/figure-drawing.webp'], 'making-inlay': ['/making/inlay.webp'], 'game-hunt': ['/pieces/carved-ball.far.glb'], 'game-mend': ['/games/mend/octavia.glb'] }
 const raw = (vs: string, fs: string, uniforms: U, o: THREE.ShaderMaterialParameters = {}) => new THREE.RawShaderMaterial({ vertexShader: vs, fragmentShader: overcast(LITE ? fs : fs.replace('#define LITE 1', '#define LITE 0')), uniforms, glslVersion: THREE.GLSL3, ...o })
 export const kelvin = (k: number): THREE.Color => { const t = k / 100; return new THREE.Color(1, Math.min(1, Math.max(0, (99.47 * Math.log(t) - 161.12) / 255)), t >= 66 ? 1 : Math.min(1, Math.max(0, (138.52 * Math.log(t - 10) - 305.04) / 255))).convertSRGBToLinear() }
 
@@ -1140,8 +1140,8 @@ export class Engine {
     if (!to) { if (this.aimed && now) { this.aimed = null; this.aboutAt = [1e9, 0, 0] } this.rooms.prefer(this.aimed?.files ?? [], !!this.aimed); if (now) this.rooms.follow(3, this.pull.signal); return }
     if (!now && this.aimed) return // somebody is on the way already
     { const a = this.aimed; if (a?.tested && a.zone === to.zone && a.x === to.x && a.z === to.z) return } // it was made ready for them beforehand: nothing is tried a second time
-    const sees = awaited(this.sight, to.x, to.z, to.zone, P.SEES, P.groundY(to.x, to.z, P.ZONES.find((q) => q.id === to.zone)!.floor ?? 0)), mine = (z: string) => (z === to.zone ? 0 : 1), stone = [...sees].sort((a, b) => mine(a) - mine(b)).map((z) => [...(this.late.get(z)?.files ?? []), ...(this.lits.get(z)?.ready ? [] : this.lits.get(z)?.files ?? [])]), art = [...this.placed.values()].filter((q) => !q.far && sees.includes(q.slot.zone) && expected(q.slot.zone, Math.hypot(q.slot.x - to.x, q.slot.z - to.z), to.zone)).map((q) => this.urlOf(q, 'far'))
-    const files = [...new Set([...(this.visitor.part && !inPart(to.x, to.z) ? [TOUCH] : []), ...(stone[0] ?? []), ...art, ...stone.slice(1).flat()])]; const then = [...(now && this.visitor.part ? [TOUCH] : []), ...(past ? this.alongside(sees) : [])]; this.rooms.prefer(then.length ? [...new Set([...files, ...then])] : files, now) /* behind them, with the whole line, the walls one may walk to next */; if (!now) return // only wished for: what is under way comes in, then these
+    const sees = awaited(this.sight, to.x, to.z, to.zone, P.SEES, P.groundY(to.x, to.z, P.ZONES.find((q) => q.id === to.zone)!.floor ?? 0)), mine = (z: string) => (z === to.zone ? 0 : 1), stone = [...sees].sort((a, b) => mine(a) - mine(b)).map((z) => [...(this.late.get(z)?.files ?? []), ...(this.lits.get(z)?.ready ? [] : this.lits.get(z)?.files ?? [])]), art = [...this.placed.values()].filter((q) => !q.far && sees.includes(q.slot.zone) && expected(q.slot.zone, Math.hypot(q.slot.x - to.x, q.slot.z - to.z), to.zone)).map((q) => this.urlOf(q, 'far')), tables = laid(P.STATIONS, to, sees).filter((s) => !this.live.has(s.id)).flatMap((s) => MADE[s.id] ?? [])
+    const files = [...new Set([...(this.visitor.part && !inPart(to.x, to.z) ? [TOUCH] : []), ...(stone[0] ?? []), ...art, ...tables, ...stone.slice(1).flat()])]; const then = [...(now && this.visitor.part ? [TOUCH] : []), ...(past ? this.alongside(sees) : [])]; this.rooms.prefer(then.length ? [...new Set([...files, ...then])] : files, now) /* behind them, with the whole line, the walls one may walk to next */; if (!now) return // only wished for: what is under way comes in, then these
     this.aimed = { ...to, sees, files, all: this.weight(files), since: performance.now(), trying: false, tested: false, made: new Set(), bar: new Bar() }; this.aboutAt = [1e9, 0, 0]; this.hung = false
     if (this.weight(files) > 0) { this.rooms.hold(files); this.pull.abort(); this.pull = new AbortController() } setTimeout(() => { if (!this.dead) this.rooms.follow(6, this.pull.signal) })
   }
@@ -1156,9 +1156,17 @@ export class Engine {
     const a = this.aimed; if (!a) return { k: 1, ready: true, silent: false }
     const raining = (this.u.uCloudy.value as number) > 0 // the floor one comes to mirrors the weather there is, from the first picture on
     const now = performance.now(), left = this.weight(a.files), lost = (f: string[] = []) => f.some((u) => this.rooms.hopeless(u)), stone = a.sees.every((z) => { const s = this.late.get(z), l = this.lits.get(z); return (!s || lost(s.files)) && (!l || lost(l.files) || (l.ready && !l.asleep)) }), art = this.sparse || [...this.placed.values()].every((q) => q.far || this.rooms.hopeless(this.urlOf(q, 'far')) || !a.sees.includes(q.slot.zone) || !expected(q.slot.zone, Math.hypot(q.slot.x - a.x, q.slot.z - a.z), a.zone))
-    const here = stone && art && !this.waker.busy && !(this.visitor.part && !inPart(a.x, a.z)); if (!a.trying && !a.tested) { a.trying = true; void this.rehearse(a).then((all) => { a.trying = false; if (here && all) a.tested = true }) } // what has come already is made ready while the rest is on its way
+    const here = stone && art && this.laidOut(a) && !this.waker.busy && !(this.visitor.part && !inPart(a.x, a.z)); if (!a.trying && !a.tested) { a.trying = true; void this.rehearse(a).then((all) => { a.trying = false; if (here && all) a.tested = true }) } // what has come already is made ready while the rest is on its way
     const dark = a.sees.filter((z) => { const l = this.lits.get(z); return l && !l.ready && !lost(l.files) }).length // seconds still to come: the line, then each room's light, then the trial of the view
     return { k: a.bar.step((now - a.since) / 1000, left / (line.speed || 2) + 0.5 * dark + (a.tested ? 0.2 : 1.5)), ready: here && a.tested && !this.bleak(a.zone) && !(raining && ((this.stale > 0 && now - this.stale > 250) /* the weather has just settled: its reflections are due in a moment */ || this.behind.has(a.zone) || this.cubeJobs.some((j) => j[0] === a.zone) || (!!get().rain && now - a.since < 4000 && !this.drenched.settled((m) => this.roomFor(m) === a.zone, this.rain?.fallen ?? 0)))), silent: left > 0 && now - Math.max(lastByte(), a.since) > LINE }
+  }
+  /** Whether the demonstrations, the games' tables and the counter that show there stand; those that do not are made now. One that cannot be had is not waited for. */
+  private laidOut(a: { zone: P.ZoneId; x: number; z: number; sees: P.ZoneId[] }) {
+    let all = true; for (const s of laid(P.STATIONS, a, a.sees)) {
+      if (this.live.has(s.id) || this.unmade.has(s.id) || (!this.makers[s.id] && !this.makersDue)) continue
+      all = false; if (this.makers[s.id] && !this.asked.has(s.id) && (MADE[s.id] ?? []).every((u) => this.rooms.here([u]) || this.rooms.hopeless(u))) void this.bring(s)
+    }
+    return all
   }
   /** Whether somebody waits for a place whose files are still on their way: the line is theirs alone. */
   private get awaiting() { return !!this.aimed && this.weight(this.aimed.files) > 0 }
@@ -1172,7 +1180,8 @@ export class Engine {
       const up = (z: string) => a.sees.includes(z as P.ZoneId), all: THREE.Object3D[][] = [
         ...this.chunks.filter((c) => up(roomOf(c.zone)) && !this.unlit(c)).flatMap((c) => c.mesh.children.filter(inUse).map((o) => [c.mesh, o])),
         ...[...this.lits.values()].filter((l) => l.ready && up(l.id)).flatMap((l) => l.group.children.map((o) => [l.group, o])),
-        ...[...this.placed.values()].filter((q) => q.far && up(q.slot.zone)).map((q) => [q.root, q.far!])]
+        ...[...this.placed.values()].filter((q) => q.far && up(q.slot.zone)).map((q) => [q.root, q.far!]),
+        ...[...this.live].filter(([id]) => up(P.STATION_BY_ID[id].zone)).flatMap(([, v]) => v.root.children.map((o) => [v.root, o]))]
       // where a picture takes seconds, only what one sees on arriving, and a little beside it: all of the Hall and what shows from it took a minute and a half. The rest goes over as they turn to it
       let looks: THREE.Frustum | null = null; if (crawling() && a.yaw !== undefined) { const see = new THREE.PerspectiveCamera(Math.min(110, this.camera.fov + 20), this.camera.aspect, 0.05, 900); see.position.copy(cam.position); see.rotation.y = (-a.yaw * Math.PI) / 180 /* as the visitor turns their head */; see.updateMatrixWorld(); looks = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(see.projectionMatrix, see.matrixWorldInverse)) }
       const meets = (o: THREE.Object3D) => { if (!looks) return true; let is = false; o.updateWorldMatrix(true, true); o.traverse((n) => { if (!is && (n as THREE.Mesh).isMesh) is = !n.frustumCulled || looks!.intersectsObject(n) }); return is }
@@ -1430,10 +1439,12 @@ export class Engine {
   /** Demonstrations by station. `makers` is filled by the page; each is fetched when its room comes near. */
   live = new Map<string, Live>()
   makers: Record<string, () => Promise<LiveMaker>> = {}
+  /** The page is still fetching them. */
+  makersDue = false
   onSound: (cue: string) => void = () => {}
   private liveU = new Map<string, U>()
   private asked = new Set<string>()
-  private unmade = 0
+  private unmade = new Set<string>()
   private stationUniforms(s: P.Station): U {
     let u = this.liveU.get(s.id); if (u) return u
     const th = Math.PI - (s.yaw * Math.PI) / 180, up = new V(0, 1, 0), pr = this.man.probes[s.id] ?? []
@@ -1463,7 +1474,7 @@ export class Engine {
       v.root.position.set(s.x, P.STATION_TOP[s.kind], s.z); v.root.rotation.y = Math.PI - (s.yaw * Math.PI) / 180; v.root.name = 'live-' + s.id; v.root.visible = false; v.root.updateMatrixWorld(true)
       await this.gl.compileAsync(v.root, this.camera, this.scene).catch(() => {}); if (this.dead) return v.dispose()
       this.scene.add(v.root); this.live.set(s.id, v)
-    } catch (e) { this.unmade++; console.warn('[stone] demonstration failed', s.id, e) }
+    } catch (e) { this.unmade.add(s.id); console.warn('[stone] demonstration failed', s.id, e) }
   }
   private liveStep(dt: number, zone: P.ZoneId) {
     const e = this.camera.position, sees = this.seen(zone), look = this.camera.getWorldDirection(this.lo), to = new Map<P.ZoneId, boolean>(), on = (z: P.ZoneId) => { let k = to.get(z); if (k === undefined) to.set(z, (k = !this.film.aerial && bound(e, look, z, P.LAYOUT.doors))); return k }
@@ -1472,7 +1483,7 @@ export class Engine {
       const d = Math.hypot(s.x - e.x, s.z - e.z), v = this.live.get(s.id)
       if (!v) { // chosen on the map, all of them at once; on the way to their door one after another, so that no step falters; else when the room is near and nothing else is on its way
         if (this.asked.has(s.id)) continue
-        if (this.flight === s.zone || zone === s.zone) void this.bring(s); else if ((on(s.zone) || (this.busy < 2 && d < 48 && sees.includes(s.zone))) && !this.film.aerial && this.asked.size === this.live.size + this.unmade) void this.bring(s)
+        if (this.flight === s.zone || zone === s.zone) void this.bring(s); else if ((on(s.zone) || (this.busy < 2 && d < 48 && sees.includes(s.zone))) && !this.film.aerial && this.asked.size === this.live.size + this.unmade.size) void this.bring(s)
         continue
       }
       const u = this.liveU.get(s.id)!, k = 2.3 / this.expoAt(s.zone), col = kelvin(4000); (u.uKey.value as THREE.Vector3).set(col.r, col.g, col.b).multiplyScalar(k); (u.uRim.value as THREE.Vector3).set(0.55, 0.72, 1).multiplyScalar(k * 0.2)
@@ -1630,7 +1641,7 @@ export class Engine {
     for (const q of this.placed.values()) q.root.visible = !!q.far && Math.hypot(q.slot.x - p.x, q.slot.z - p.z) < SIGHT
     this.worksFor(cam)
     for (const q of this.placed.values()) if (q.copy) q.copy.visible = q.root.visible && Math.hypot(q.slot.x - p.x, q.slot.z - p.z) < 14 // further off it is a few points
-    for (const [id, v] of this.live) { const s = P.STATION_BY_ID[id]; v.root.visible = !all && Math.hypot(s.x - p.x, s.z - p.z) < 42 }
+    for (const [id, v] of this.live) { const s = P.STATION_BY_ID[id]; v.root.visible = !all && Math.hypot(s.x - p.x, s.z - p.z) < TABLES }
     { const by = this.sight?.knows(p.x, p.y, p.z) ? this.sight.around(p.x, p.z, 12) : undefined; for (const q of this.props) q.on = all || !by || (PLANTED[q.set] ?? ['cleft', 'court']).some((z) => by.has(z)) }
     this.strew(cam, all)
     for (const w of this.water) w.mesh.visible = true

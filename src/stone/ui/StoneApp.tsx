@@ -115,7 +115,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         const e = (engine = new E(canvas, tier)); e.fixedScale = hold.current; e.tooMuch = () => { if (!hold.current && !forced && !shots) begunTooHigh(tier) }
         e.onSound = (c) => { atWork(); noise?.work(c) }
         // the demonstrations load their makers when their room comes near
-        void import(/* turbopackOptional: true */ '../making').then((m) => { if (!dead) e.makers = { ...m.MAKERS, ...PROP_MAKERS } }).catch(() => {})
+        e.makersDue = true; void import(/* turbopackOptional: true */ '../making').then((m) => { if (!dead) e.makers = { ...m.MAKERS, ...PROP_MAKERS } }).catch(() => {}).finally(() => { e.makersDue = false })
         applyFilm(KEYS, content.film); const pieces = onDays(content.pieces) as typeof content.pieces, detach = attach(e)
         // the curator's studio shows this page in a frame and sends every edit
         const studio = connectStudio({ onContent: (c) => { applyFilm(KEYS, c.film); const l = onDays(c.pieces) as typeof c.pieces; set({ pieces: l }); e.setPieces(l) }, onShow: (id) => { if (get().phase !== 'loading') visitPiece(id) }, onFilm: (t) => { if (get().phase !== 'loading') playFrom(t) } })
