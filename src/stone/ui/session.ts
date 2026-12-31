@@ -60,7 +60,7 @@ export const cue = (c: Cue) => { if (getPrefs().sound) noise?.(c) }
 /* ---- lifecycle */
 let idle = 0
 export function attach(e: Engine) {
-  engine = e; e.visitor.onStation = openStation; if (hurried) e.hurry(); hurried = false
+  engine = e; e.visitor.onStation = openStation; if (hurried) e.hurry()
   // The film as the page needs it: it can be paused, and with motion reduced it is shown as a sequence of still views.
   const step = e.film.update.bind(e.film); let clock = 0
   e.film.update = (dt) => {
@@ -82,7 +82,7 @@ export function backdrop() { if (engine) engine.entering = false; engine?.film.p
 let passing = false
 /** So many milliseconds somebody who has pressed "Enter" is kept at the opening page for the flight, whose rooms stand before the button is there; then they begin on foot. */
 const PATIENT = 1200
-/** Somebody at the opening page will not wait. It may be said before there is an engine. */
+/** Somebody at the opening page will not wait. It may be said before there is an engine, and holds for the next one if the picture's quality changes meanwhile. */
 let hurried = false
 export function hurry() { hurried = true; engine?.hurry() }
 /** Whether they are at the opening page still and on the way nowhere; then the work behind it goes on. */
@@ -123,7 +123,8 @@ export function cut(change: () => void) {
 /** Where somebody is about to stand. */
 export type Goal = { zone: ZoneId; x: number; z: number }
 export const goalAt = (at: Readonly<Pose>, zone: ZoneId = zoneAt(at[0], at[1], at[4])): Goal => ({ zone, x: at[0], z: at[1] })
-let waiting: { bell: ReturnType<typeof setInterval>; off?: () => void } | null = null
+interface Wait { bell: ReturnType<typeof setInterval>; off?: () => void }
+let waiting: Wait | null = null
 /** The visitor stays where they are after all. */
 export function stay() { const w = waiting; if (!w) return; waiting = null; clearInterval(w.bell); set({ coming: null }); engine?.aim(null); w.off?.() }
 /** Goes there as soon as the place is whole. Until then one is not in the dark but goes on where one is, and a sign says how far the room has come. `off`: they stayed. */
@@ -193,7 +194,7 @@ export function readLink(): Link {
   return out
 }
 export function enter({ arrival = true }: { arrival?: boolean } = {}) {
-  const e = engine; if (!e) return
+  const e = engine; if (!e) return; hurried = false
   const l = readLink(); if (l.hour) holdHour(l.hour)
   if (l.sky) setWeather(l.sky)
   if (l.at || l.piece || l.zone || l.station) return go(goalOf(l), () => { walk(); if (l.at) e.teleport(...l.at); else if (l.piece && get().pieces.some((p) => p.id === l.piece)) { standBefore(l.piece); e.openPiece(l.piece) } else if (l.station) standAt(l.station); else goRoom(l.zone ?? 'court') })
@@ -205,6 +206,8 @@ export function enter({ arrival = true }: { arrival?: boolean } = {}) {
 }
 /** So many milliseconds somebody who skips the flight waits for the Court; then they begin at the mouth of the Cleft, which has stood since before the doors opened. */
 const SOON = 1200
+/** The wait of whoever has skipped the flight. */
+let landed: Wait | null = null
 /** Whether "Enter" begins with the flight. */
 export const airborne = () => !!engine?.aired
 export function playFilm() { const e = engine; if (!e) return; cut(() => { walk(); setPage({ film: 'tour', paused: false, sheet: null }); e.film.hours = true; e.film.play(0, filmEnd()) }) }
@@ -217,7 +220,7 @@ export function relive(id: MomentId) {
 }
 /** The studio's "play from here". */
 export function playFrom(t: number) { const e = engine; if (!e) return; cut(() => { walk(); setPage({ film: 'tour', paused: false, sheet: null }); e.film.hours = true; e.film.play(Math.max(0, Math.min(t, filmEnd() - 1)), filmEnd()) }) }
-export function leaveFilm() { const e = engine; if (!e?.film.playing) return; const arrived = page.film === 'arrival'; if (arrived) { go(goalOf({ zone: 'court' }), () => { walk(); goRoom('court') }); const w = waiting; if (w) setTimeout(() => { if (waiting === w && e === engine) go(goalOf({ zone: 'cleft' }), () => { walk(); goRoom('cleft') }) }, SOON) } else cut(() => e.film.leave()) }
+export function leaveFilm() { const e = engine; if (!e?.film.playing || (landed && landed === waiting) /* pressed again: they are on the way */) return; const arrived = page.film === 'arrival'; if (arrived) { go(goalOf({ zone: 'court' }), () => { walk(); goRoom('court') }); const w = (landed = waiting); if (w) setTimeout(() => { if (waiting === w && e === engine) go(goalOf({ zone: 'cleft' }), () => { walk(); goRoom('cleft') }) }, SOON) } else cut(() => e.film.leave()) }
 export function seekFilm(k: number) { if (engine?.film.playing) engine.film.t = Math.max(0, Math.min(filmEnd() - 0.2, k * filmEnd())) }
 
 function goRoom(z: ZoneId) { engine!.visitor.goTo(z) }

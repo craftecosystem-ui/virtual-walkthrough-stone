@@ -24,7 +24,7 @@ import { Film } from './film'
 import { Post } from './post'
 import { flowing } from './again'
 import { Home } from './home'
-import { ahead, awaited, Bar, begins, bereft, BLINK, bound, DARK, entrance, FIRST, HANGS, held, LATELY, levelled, LINE, LONGEST, missed, ONWARD, Onward, type Ring, rings, SIGHT, shown, stands, stuck, works, allowed, due, DUE, expected, FADE } from './ahead'
+import { ahead, awaited, Bar, begins, bereft, BLINK, bound, DARK, entrance, FIRST, HANGS, held, LATELY, levelled, LINE, LONGEST, missed, ONWARD, Onward, owed, type Ring, rings, SIGHT, shown, stands, stuck, works, allowed, due, DUE, expected, FADE } from './ahead'
 import { Packer } from './packer'
 import { handedOver, lean, Waker } from './lean'
 import { LAMP, lampColour, TRIM, WARM } from './lamps'
@@ -280,8 +280,8 @@ export class Engine {
   /** Seconds until the doors open, by what is known now: the first rooms' files, what is done with them, and the wait for the rooms beyond. */
   private toCome(had: number, elsewhere: boolean) {
     const speed = line.speed || 2, wait = elsewhere ? 0 : this.doors ? Math.max(0, (this.doors - performance.now()) / 1000) : held(this.beyond, speed)
-    const later = this.hurried ? this.begin.slice(1).reduce((n, z) => n + this.weight([...(this.late.get(z)?.files ?? []), ...(this.lits.get(z)?.files ?? [])]), 0) : 0
-    return (this.standing ? 0 : Math.max(0.02 * FIRST[this.tier], FIRST[this.tier] - had - later) / speed + 1) + (this.hurried ? 0 : wait) + 0.5
+    if (this.hurried) return this.standing ? 0.5 : owed(this.chunks.length ? this.weight([...this.needs('cleft'), ...this.outset().filter((q) => q.slot.zone === 'cleft').map((q) => this.urlOf(q, 'far'))]) : null, had) / speed + 1.5
+    return (this.standing ? 0 : Math.max(0.02 * FIRST[this.tier], FIRST[this.tier] - had) / speed + 1) + wait + 0.5
   }
   private standing = false
   /** Somebody will not wait: they come in, on foot, as soon as the first room stands, and the rest follows them. */
@@ -1123,6 +1123,7 @@ export class Engine {
   aim(to: { zone: P.ZoneId; x: number; z: number } | null, now = true) {
     if (!to) { if (this.aimed && now) { this.aimed = null; this.aboutAt = [1e9, 0, 0] } this.rooms.prefer(this.aimed?.files ?? [], !!this.aimed); if (now) this.rooms.follow(3, this.pull.signal); return }
     if (!now && this.aimed) return // somebody is on the way already
+    { const a = this.aimed; if (a?.tested && a.zone === to.zone && a.x === to.x && a.z === to.z) return } // it was made ready for them beforehand: nothing is tried a second time
     const sees = awaited(this.sight, to.x, to.z, to.zone, P.SEES, P.groundY(to.x, to.z, P.ZONES.find((q) => q.id === to.zone)!.floor ?? 0)), mine = (z: string) => (z === to.zone ? 0 : 1), stone = [...sees].sort((a, b) => mine(a) - mine(b)).map((z) => [...(this.late.get(z)?.files ?? []), ...(this.lits.get(z)?.ready ? [] : this.lits.get(z)?.files ?? [])]), art = [...this.placed.values()].filter((q) => !q.far && sees.includes(q.slot.zone) && expected(q.slot.zone, Math.hypot(q.slot.x - to.x, q.slot.z - to.z), to.zone)).map((q) => this.urlOf(q, 'far'))
     const files = [...new Set([...(this.visitor.part && !inPart(to.x, to.z) ? [TOUCH] : []), ...(stone[0] ?? []), ...art, ...stone.slice(1).flat()])]; this.rooms.prefer(now && this.visitor.part ? [...new Set([...files, TOUCH])] : files, now) /* behind them, with the whole line, the walls one may walk to next */; if (!now) return // only wished for: what is under way comes in, then these
     this.aimed = { ...to, sees, files, all: this.weight(files), since: performance.now(), trying: false, tested: false, made: new Set(), bar: new Bar() }; this.aboutAt = [1e9, 0, 0]; this.hung = false

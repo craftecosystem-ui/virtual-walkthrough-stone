@@ -20,6 +20,9 @@ export const bereft = (works: Iterable<{ zone: string; metres: number; here: boo
 export const expected = (zone: string, metres: number, to: string) => metres < (zone === to ? SIGHT : DUE)
 /** What the doors wait for, in the order it is fetched: the room one comes in by; those that show from where one is set down who skips the flight; those the flight looks down on. What shows from the way in only through a hair of a joint follows, while one flies or walks. */
 export const entrance = (first: ZoneId, landing: readonly ZoneId[], flight: readonly ZoneId[]): ZoneId[] => [...new Set([first, ...landing, ...flight])]
+/** Millions of bytes that still hold the doors for somebody who will not wait: the first room's own; before it is known what those are, what usually comes until then. */
+export const FIRSTROOM = 33
+export const owed = (own: number | null, had: number) => own ?? Math.max(1, FIRSTROOM - had)
 /** Whether a copy of a work may be begun. `here`: its file is on this device. Those whose files are still on their way never hold up those that are here: on a slow line two large ones kept rooms that had been seen before dark for a minute. */
 export const begins = (here: boolean, making: number, coming: number, most: number) => (here ? making < most : coming < most)
 /** So many milliseconds the works of a room that was looked at stay where they are, for somebody who jumps back. */
