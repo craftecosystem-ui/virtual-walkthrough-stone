@@ -24,6 +24,8 @@ export interface Asking {
   needed?: boolean
   silent?: number
   queued?: number
+  /** So long may one file alone stand still at a host that is there, before it is asked for again: whether its first bytes have come or not, for on one connection the others may simply be served first. */
+  alone?: number
   /** So many milliseconds has a host that says nothing to answer whether it is there. */
   answer?: number
   /** So often may a download go silent; then it is given up for now. None: it is asked for until it comes. */
@@ -55,11 +57,11 @@ async function once(url: string, o: Asking, past: boolean, squeezed = false): Pr
   const said = () => { last = heard = performance.now(); if (o.there) o.there.heard = last }
   // a page that stood still for seconds under its own work has not heard what came meanwhile: that is not the CDN's silence, so its patience only runs while the page does
   const step = o.there ? Math.min(silent, 500) : silent; let due = last + step, still = 0
-  let begun = false, judging = false
+  let judging = false
   const watch = () => {
     const t = performance.now(), near = o.there; if (near) still += Math.max(0, t - due - 50)
-    // one that has begun is not thrown away while its host lives, unless it alone has stood still for long: then whoever passed it on has died
-    const heardLast = Math.max(last, near ? near.heard : heard), end = last + (near && begun ? Math.max(queued, QUEUED) : queued), left = (near ? end : Math.min(heardLast + silent, end)) + still - t
+    // none is thrown away while its host lives, unless it alone has stood still for long: then whoever passed it on has died
+    const heardLast = Math.max(last, near ? near.heard : heard), end = last + (near ? Math.max(silent, o.alone ?? QUEUED) : queued), left = (near ? end : Math.min(heardLast + silent, end)) + still - t
     if (left <= 0) return stop.abort(new Lost(url, 0, 'went silent', true, !!near))
     // silence is only a reason to ask whether the host is there
     if (near && !judging && heardLast + silent + still <= t) { judging = true; void near.alive(url, o.get, o.answer).then((yes) => { judging = false; if (!yes && Math.max(last, near.heard) === heardLast) stop.abort(new Lost(url, 0, 'went silent', true)) }) }
@@ -76,7 +78,7 @@ async function once(url: string, o: Asking, past: boolean, squeezed = false): Pr
     const from = r.body.getReader(); let to = new Uint8Array(whole || 65536), n = 0
     for (;;) {
       const { done, value } = await Promise.race([from.read(), over]); if (done) break
-      begun = true; said(); o.there?.serves(); line.came(value.length, { packed }); ways.stir(); if (n + value.length > to.length) { const more = new Uint8Array(Math.max(to.length * 2, n + value.length)); more.set(to.subarray(0, n)); to = more }
+      said(); o.there?.serves(); line.came(value.length, { packed }); ways.stir(); if (n + value.length > to.length) { const more = new Uint8Array(Math.max(to.length * 2, n + value.length)); more.set(to.subarray(0, n)); to = more }
       to.set(value, n); n += value.length
     }
     if (cutOff(to, n)) throw new Lost(url, 0, `broke off at ${n}`)
