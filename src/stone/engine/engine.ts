@@ -9,7 +9,7 @@ import { placesOf, plainId, twinId } from '../world/twins'
 import { bedOf } from '../world/beds'
 import { copyOf } from '../world/copy'
 import { waited } from '../world/hush'
-import { layered, pace, type Pace } from './pace'
+import { layered, pace, unseen, type Pace } from './pace'
 import { rounds, standOf } from '../world/stand'
 import { outline, polar, type Shape } from '../world/outline'
 import * as P from '../world/plan'
@@ -1638,10 +1638,12 @@ export class Engine {
   private ripples(w: { y: number; mesh: THREE.Mesh }) { const sim = this.u.uSimBox.value as THREE.Vector4; return (this.u.uRain.value as number) > 0.01 || w.mesh.position.z < P.WELL.zc + P.WELL.half || (sim.z > 0 && Math.abs(w.y - sim.w) < 0.1) ? 2.2 : 0.25 }
   private slow = 0
   private turn = 0
+  /** Seconds from the last picture to this one. */
+  private took = 0
   private mirrorM = new THREE.Matrix4()
   private reflect(c: THREE.PerspectiveCamera = this.camera) {
     const last = this.mirrored; this.mirrored = null
-    if (!this.mirror || (this.strain > 1 && c === this.camera)) { for (const w of this.water) w.u.uMirrorOn.value = 0; return }
+    if (!this.mirror || (c === this.camera && (this.strain > 1 || (!this.eyes && unseen(Math.min(this.post.fade, this.post.shut), this.took))))) { for (const w of this.water) w.u.uMirrorOn.value = 0; return }
     const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse))
     // a pool of which nothing is seen needs no mirror: without this the Hall drew the whole museum once more for the pools of Dawn, and the Sanctum for the moat below it
     const ask = this.shy && c === this.camera && !this.eyes && !this.shot && !this.film.aerial && !this.rig
@@ -1938,7 +1940,7 @@ export class Engine {
   frame(step?: number) {
     const settle = (dt: number) => { for (const l of this.lits.values()) l.settle(this.gl, dt) }; if (this.shot) return settle(Infinity) // a photograph is taken in the finest light
     if (this.held && step === undefined) { this.clock.update(); return }
-    this.clock.update(); const real = this.clock.getDelta(), t0 = performance.now(), s = get()
+    this.clock.update(); const real = this.clock.getDelta(), t0 = performance.now(), s = get(); this.took = step === undefined ? real : 0
     if (this.visitor.part && !this.joining && this.rooms.here([TOUCH])) void this.join()
     // on a very slow line somebody may come to a room before its stone: until it stands the picture is dark and time waits
     const at = this.flight || s.zone, lack = this.stocked && step === undefined && [this.lacking(at), this.bare(at)].includes(true), dt = step ?? (lack ? 0 : passed(real))

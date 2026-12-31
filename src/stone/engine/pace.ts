@@ -18,6 +18,8 @@ export function pace(urgent: () => boolean): Pace {
   // one after another: two such works never share a frame
   return (now = false) => (!now && performance.now() - since < BIT ? Promise.resolve() : (row = row.then(wait)))
 }
+/** Whether the water's own picture of the museum is left out of this one: `open`, how far the eyes are open, is nought, so that nothing of it can be seen, and pictures take a second and more (`took`: the last one, in seconds). A machine without a graphics chip drew the Court twice over in the dark for whoever skips the flight, ten seconds for the water alone. A quick chip draws it there as ever: it then has it ready when the eyes open. */
+export const unseen = (open: number, took: number) => open <= 0 && took > 1
 /** Bytes and milliseconds of pictures handed over in one frame, and how much goes in one piece. */
 export const LUMP = 8e6, HANDS = 4
 const PIECE = 1e6
