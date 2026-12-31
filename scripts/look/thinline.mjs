@@ -10,7 +10,7 @@ import os from 'node:os'
 import path from 'node:path'
 import pp from 'puppeteer-core'
 const [at, out = 'out', tier = 'high'] = process.argv.slice(2), line = Number(process.env.LINE ?? 0), tell = !!process.env.TELL, wrong = [], say = (ok, what) => { console.log(ok ? 'ok   ' : tell ? 'so   ' : 'WRONG', what); if (!ok) wrong.push(what) }, wait = (ms) => new Promise((k) => setTimeout(k, ms))
-fs.mkdirSync(out, { recursive: true }); const log = path.resolve(out, 'net.json'), LEAST = 600, MOST = 1500
+fs.mkdirSync(out, { recursive: true }); const log = path.resolve(out, 'net.json'), LEAST = 600, MOST = Number(process.env.MOST ?? 1500)
 // a page has a service worker only on https or on "localhost", and that is another one in here: this hands it on to the machine outside, over the same thin line
 const here = new URL(at), door = here.hostname === 'localhost' && net.createServer((c) => { const u = net.connect(+here.port, '10.77.0.1'); c.pipe(u).pipe(c); for (const s of [c, u]) s.on('error', () => { c.destroy(); u.destroy() }) }); if (door) await new Promise((k) => door.listen(+here.port, '127.0.0.1', k))
 const came = () => Number(/thin1:\s*(\d+)/.exec(fs.readFileSync('/proc/net/dev', 'utf8'))[1])

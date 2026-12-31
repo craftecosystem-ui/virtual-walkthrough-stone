@@ -22,7 +22,9 @@ import { Helper } from './router'
 import { Visitor } from './visitor'
 import { Film } from './film'
 import { Post } from './post'
-import { ahead, awaited, Bar, bereft, BLINK, bound, DARK, FIRST, HANGS, held, levelled, LINE, LONGEST, missed, ONWARD, Onward, OUTSET, type Ring, rings, shown, SIGHT, stands, stuck, works, allowed, due, DUE, expected, FADE } from './ahead'
+import { flowing } from './again'
+import { Home } from './home'
+import { ahead, awaited, Bar, begins, bereft, BLINK, bound, DARK, entrance, FIRST, HANGS, held, LATELY, levelled, LINE, LONGEST, missed, ONWARD, Onward, type Ring, rings, SIGHT, shown, stands, stuck, works, allowed, due, DUE, expected, FADE } from './ahead'
 import { Packer } from './packer'
 import { handedOver, lean, Waker } from './lean'
 import { LAMP, lampColour, TRIM, WARM } from './lamps'
@@ -90,6 +92,7 @@ let aside = false
 const unpackAside = () => { if (aside) return; aside = true; try { MeshoptDecoder['useWorkers'](2) } catch { /* unpacked here instead */ } }
 /** A work whose files could not be had is asked for again after this long, in milliseconds. */
 const LOST = 15000
+const nap = () => new Promise<void>((ok) => setTimeout(ok, 50))
 /** Metres round the visitor within which what can be seen has its stone, its works and its finest light on the graphics chip: some three, four and five seconds of running. */
 const REACH = { /** works in their near copy */ close: 9, stone: 18, works: 26, fine: 32 }
 /** How many pixels tall a work may stand on the screen before its next finer copy takes over. The light copy's picture is 512 pixels round the whole work and the
@@ -206,6 +209,8 @@ export class Engine {
   private mcam = new THREE.PerspectiveCamera()
   private loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   private busy = 0
+  /** Copies of works whose files are still on their way: the small ones, and those for near by. */
+  private due = { far: 0, fine: 0 }
   readonly touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
   /** The view's height in degrees when standing still. */
   private lens = 60
@@ -275,9 +280,15 @@ export class Engine {
   /** Seconds until the doors open, by what is known now: the first rooms' files, what is done with them, and the wait for the rooms beyond. */
   private toCome(had: number, elsewhere: boolean) {
     const speed = line.speed || 2, wait = elsewhere ? 0 : this.doors ? Math.max(0, (this.doors - performance.now()) / 1000) : held(this.beyond, speed)
-    return (this.standing ? 0 : Math.max(0.02 * FIRST[this.tier], FIRST[this.tier] - had) / speed + 1) + wait + 0.5
+    const later = this.hurried ? this.begin.slice(1).reduce((n, z) => n + this.weight([...(this.late.get(z)?.files ?? []), ...(this.lits.get(z)?.files ?? [])]), 0) : 0
+    return (this.standing ? 0 : Math.max(0.02 * FIRST[this.tier], FIRST[this.tier] - had - later) / speed + 1) + (this.hurried ? 0 : wait) + 0.5
   }
   private standing = false
+  /** Somebody will not wait: they come in, on foot, as soon as the first room stands, and the rest follows them. */
+  private hurried = false
+  /** Something is still on its way for them: stands may be empty meanwhile, and a line says how many works are missing. */
+  private sparse = false
+  hurry() { if (!this.stocked) this.hurried = this.sparse = true }
   /** When the doors open for whoever waits at them; 0 until that is known. */
   private doors = 0
   private beyond = 1e3
@@ -285,11 +296,11 @@ export class Engine {
     this.helper = new Helper() // before all that is large, or its file would wait in line behind it
     const man = (this.man = await json<Manifest>('/world/manifest.json', this.asking))
     this.sight = await sightFor(man, () => bytes('/world/sight.bin', this.asking).then((b) => new Response(b)), 2500, (t) => { this.sight = t; this.seenAt = ['', []]; this.ringAt[0] = ''; this.onward.anew(); this.aboutAt = [1e9, 0, 0] })
-    const FIRSTS = (this.begin = shown(this.sight, CLEFT, OUTSET, P.SEES))
+    this.begin = entrance('cleft', awaited(this.sight, COURT.arrive[0], COURT.arrive[1], 'court', P.SEES, P.groundY(COURT.arrive[0], COURT.arrive[1], COURT.floor ?? 0)), get().still ? [] : BACKDROP)
     await MeshoptDecoder.ready; unpackAside()
     if (this.touch) this.packer = new Packer(this.gl, this.step, () => !this.busy && !this.shot)
-    // the stone that is seen on the way in comes now, the other rooms' as the works' do: by room, the nearest first
-    const now = Object.entries(man.chunks).filter(([k]) => { const id = roomOf(k as Chunk['zone']); return !(id in P.SEES) || FIRSTS.includes(id) }).sort(([a], [b]) => FIRSTS.indexOf(roomOf(a as Chunk['zone'])) - FIRSTS.indexOf(roomOf(b as Chunk['zone']))) // a few files come at a time: the ground first, then the nearest
+    // the stone of the room one comes in by comes now, with the land around; that of the others as the works do, by room, in the order of `begin`, and each is made while the next is still on its way
+    const now = Object.entries(man.chunks).filter(([k]) => { const id = roomOf(k as Chunk['zone']); return !(id in P.SEES) || id === 'cleft' })
     for (const [k, c] of Object.entries(man.chunks)) if (!now.some(([n]) => n === k)) { const id = roomOf(k as Chunk['zone']), l = this.late.get(id) ?? { names: [], files: [], coming: null, tries: 0, failed: -1e9 }; l.names.push(k as Chunk['zone']); l.files.push('/world/' + c.file); this.late.set(id, l) }
     const touch = bytes(elsewhere ? TOUCH : '/world/touch-first.bin', this.asking).then((b) => { this.helper?.open(b); return openCollider(b) }); touch.catch(() => {}) // waited for further down
     const [col, nrm, sky, ...bins] = await Promise.all([this.stones('c', 'h'), this.stones('n', 'h'), this.firstSky(), ...now.map(([k, c]) => parsed(this.loader, '/world/' + c.file, this.asking).then((g) => [k, stoneOf(g.scene)] as const))])
@@ -312,14 +323,25 @@ export class Engine {
     const ready = this.warm()
     // each of the first rooms is lit as soon as its own files are here and the building has been warmed: after the last sculpture, one room after another, they held the doors for half a minute on a slow line
     let whole = false; const all = this.download().finally(() => { whole = true })
-    const lit = Promise.race([ready, all]).then(() => Promise.all(this.begin.map(async (id) => { const files = this.lits.get(id)?.files ?? []; while (!whole && !this.dead && !this.rooms.here(files)) await new Promise((ok) => setTimeout(ok, 50)); if (!this.dead) await this.kindle(id) }))); lit.catch(() => {}) // waited for further down
-    await all; performance.mark('stone:sculptures here'); if (this.dead) return
-    // from here on the line is free: the other rooms' files begin to come, but are not unpacked until the first rooms stand, which would hold the doors
-    this.listRooms(); this.levels(); this.rooms.follow(3, this.pull.signal); this.beyond = this.owed().reduce((n, u) => n + this.weighs(u), 0); await this.packer?.ready(); await this.furnish(); await ready; await lit; if (this.dead) return; this.standing = true; performance.mark('stone:sculptures up'); if (get().rain) await this.wetted(); if (this.dead) return; performance.mark('stone:ready for rain')
-    if (!elsewhere) await this.abreast(); if (this.dead) return; this.foreseen(); await this.answered(1000); if (this.dead) return; this.stocked = true; void this.moonUp(); this.listRooms(); this.rooms.follow(3, this.pull.signal); performance.mark('stone:doors')
+    const lit = Promise.race([ready, all]).then(() => Promise.all(this.begin.map(async (id) => { const files = this.needs(id); while (!whole && !this.dead && !this.stocked && !this.rooms.here(files)) await nap(); if (!this.dead && !this.stocked) await this.kindle(id) }))); lit.catch(() => {}) // waited for further down
+    const rest = (async () => {
+      await all; performance.mark('stone:sculptures here'); if (this.dead || this.stocked) return
+      // from here on the line is free: the other rooms' files begin to come, but are not unpacked until the first rooms stand, which would hold the doors
+      this.listRooms(); this.levels(); this.rooms.follow(3, this.pull.signal); this.beyond = this.owed().reduce((n, u) => n + this.weighs(u), 0); await this.packer?.ready(); await this.furnish(); await ready; await lit
+    })()
+    // whoever will not wait: the first room, whole, and what of its works is here
+    const soon = async () => {
+      while (!this.hurried && !whole && !this.dead) await nap(); if (!this.hurried || whole) return rest
+      await ready; const files = this.needs('cleft'); while (!this.dead && !whole && !this.rooms.here(files)) await nap(); if (this.dead) return
+      await this.kindle('cleft'); this.listRooms(); this.levels(); await this.packer?.ready(); await this.furnish((q) => q.slot.zone === 'cleft' && this.rooms.here([this.urlOf(q, 'far')])); performance.mark('stone:the first room')
+    }
+    await Promise.race([rest, soon()]); if (this.dead) return; this.standing = true; performance.mark('stone:sculptures up'); if (get().rain) await this.wetted(); if (this.dead) return; performance.mark('stone:ready for rain')
+    if (!elsewhere && !this.hurried) await this.abreast(); if (this.dead) return; this.foreseen(); await this.answered(1000); if (this.dead) return; this.stocked = true; void this.moonUp(); this.listRooms(); this.rooms.follow(3, this.pull.signal); performance.mark('stone:doors')
     void this.wetted(true)
   }
 
+  /** The files a room needs to stand in its light. */
+  private needs(id: string) { return [...(this.late.get(id as P.ZoneId)?.files ?? []), ...(this.lits.get(id)?.files ?? [])] }
   /**
    * Hands the building to the graphics chip while the sculptures are still on their way, a piece at a time: its pictures, its programs, then one
    * drawing nobody sees. Left to the first frame, all of it holds the page still for seconds after everything has come.
@@ -417,7 +439,7 @@ export class Engine {
         await this.step(true); if (this.dead || !this.late.has(id)) return
         const made: Chunk[] = []; for (const [i, k] of l.names.entries()) { const job = this.making(k, got[i]); let r = job.next(); while (!r.done) { await this.step(); r = job.next() } made.push(r.value) }
         await this.handed(made); if (this.dead || !this.late.has(id)) return
-        for (const c of made) { this.scene.add(c.mesh); this.chunks.push(c) } this.sunMaps(made); if (id === UNDER && get().phase !== 'walk' && this.nearing) for (const c of made) void this.cornered(c).catch(() => {}) /* under the film's first pictures it stands in plain light until its own has come */; this.soaked(made); this.late.delete(id); this.rooms.spent(l.files); this.mirrored = null
+        for (const c of made) { this.scene.add(c.mesh); this.chunks.push(c) } this.sunMaps(made); if (id === UNDER && this.stocked && get().phase !== 'walk' && this.nearing) for (const c of made) void this.cornered(c).catch(() => {}) /* under the film's first pictures it stands in plain light until its own has come */; this.soaked(made); this.late.delete(id); this.rooms.spent(l.files); this.mirrored = null
         for (const z of Object.keys(CUBES) as P.ZoneId[]) if ((this.sight?.around(CUBES[z]!.at[0], CUBES[z]!.at[2], 4)?.has(id) ?? P.SEES[z].includes(id)) && !this.cubeJobs.some((j) => j[0] === z && j[1] === 0)) { this.cubeJobs = this.cubeJobs.filter((j) => j[0] !== z); this.queueCube(z) }
       })
     }
@@ -439,10 +461,13 @@ export class Engine {
   private missing(zone: P.ZoneId, now = performance.now()) {
     if (now - this.askedFor < 100 && zone === this.askedIn) return; this.askedFor = now; this.askedIn = zone; const p = this.camera.position
     const lost = bereft([...this.placed.values()].map((q) => ({ zone: q.slot.zone, metres: Math.hypot(q.slot.x - p.x, q.slot.z - p.z), here: !!q.far, lost: q.lost > 0 && !this.rooms.hopeless(this.urlOf(q, 'far')) })), this.needed(zone), this.about?.works)
-    if (lost !== get().lost) set({ lost })
+    let owing = 0, more = false; for (const q of this.placed.values()) if (!q.far && q.lost < 0 && !this.rooms.here([this.urlOf(q, 'far')])) { more = true; if (q.slot.zone === zone) owing++ } this.sparse &&= more
+    if (!owing || this.owes.zone !== zone) this.owes = { zone, since: now }; if (now - this.owes.since < 600) owing = 0 // not for what is here within a moment
+    if (lost !== get().lost || owing !== get().owing) set({ lost, owing })
   }
+  private owes = { zone: '' as string, since: 0 }
   private bare(zone: P.ZoneId) {
-    if (this.hung) return false
+    if (this.hung || this.sparse) return false
     const sees = this.needed(zone), p = this.camera.position, now = performance.now(); let lack = false, more = false
     for (const q of this.placed.values()) if (!q.far && now - q.lost >= LOST && this.near(q)) { more = true; if (q.lost < 0 /* one that failed is tried again in the light */ && due(q.slot.zone, Math.hypot(q.slot.x - p.x, q.slot.z - p.z), sees, this.about?.works)) lack = true }
     this.hung = !more; return lack
@@ -1108,7 +1133,7 @@ export class Engine {
   coming(): { k: number; ready: boolean; silent: boolean } {
     const a = this.aimed; if (!a) return { k: 1, ready: true, silent: false }
     const raining = (this.u.uCloudy.value as number) > 0 // the floor one comes to mirrors the weather there is, from the first picture on
-    const now = performance.now(), left = this.weight(a.files), lost = (f: string[] = []) => f.some((u) => this.rooms.hopeless(u)), stone = a.sees.every((z) => { const s = this.late.get(z), l = this.lits.get(z); return (!s || lost(s.files)) && (!l || lost(l.files) || (l.ready && !l.asleep)) }), art = [...this.placed.values()].every((q) => q.far || this.rooms.hopeless(this.urlOf(q, 'far')) || !a.sees.includes(q.slot.zone) || !expected(q.slot.zone, Math.hypot(q.slot.x - a.x, q.slot.z - a.z), a.zone))
+    const now = performance.now(), left = this.weight(a.files), lost = (f: string[] = []) => f.some((u) => this.rooms.hopeless(u)), stone = a.sees.every((z) => { const s = this.late.get(z), l = this.lits.get(z); return (!s || lost(s.files)) && (!l || lost(l.files) || (l.ready && !l.asleep)) }), art = this.sparse || [...this.placed.values()].every((q) => q.far || this.rooms.hopeless(this.urlOf(q, 'far')) || !a.sees.includes(q.slot.zone) || !expected(q.slot.zone, Math.hypot(q.slot.x - a.x, q.slot.z - a.z), a.zone))
     const here = stone && art && !this.waker.busy && !(this.visitor.part && !inPart(a.x, a.z)); if (!a.trying && !a.tested) { a.trying = true; void this.rehearse(a).then((all) => { a.trying = false; if (here && all) a.tested = true }) } // what has come already is made ready while the rest is on its way
     const dark = a.sees.filter((z) => { const l = this.lits.get(z); return l && !l.ready && !lost(l.files) }).length // seconds still to come: the line, then each room's light, then the trial of the view
     return { k: a.bar.step((now - a.since) / 1000, left / (line.speed || 2) + 0.5 * dark + (a.tested ? 0.2 : 1.5)), ready: here && a.tested && !(raining && ((this.stale > 0 && now - this.stale > 250) /* the weather has just settled: its reflections are due in a moment */ || this.behind.has(a.zone) || this.cubeJobs.some((j) => j[0] === a.zone) || (!!get().rain && now - a.since < 4000 && !this.drenched.settled((m) => this.roomFor(m) === a.zone, this.rain?.fallen ?? 0)))), silent: left > 0 && now - Math.max(lastByte(), a.since) > LINE }
@@ -1160,6 +1185,7 @@ export class Engine {
       this.aboutAt = [p.x, p.z, now]; const far = p.y > ALOFT || this.film.aerial || !!this.rig || !!this.shot || !this.stocked || !this.sparing || !this.sight?.knows(p.x, p.y, p.z), here = this.seen(get().zone), more = [...(this.aimed?.sees ?? []), ...(this.flight ? this.seen(this.flight) : []), ...(this.film.playing ? this.filmed() : [])]
       const round = (m: number) => { const s = this.sight?.around(p.x, p.z, m); return s && new Set([...s, ...here, ...more]) }, sets = far ? [] : [REACH.close, REACH.stone, REACH.works, REACH.fine, REACH.stone + 12, REACH.works + 12, REACH.fine + 12].map(round)
       this.about = sets.length && sets.every(Boolean) ? (([close, stone, works, fine, stay, stayWorks, stayFine]) => ({ close, stone, works, fine, stay, stayWorks, stayFine }))(sets as Set<string>[]) : undefined; this.hung = false
+      if (this.stocked && this.post.shut > 0) for (const z of here) this.shownAt.set(z, now)
       if (!this.shot) this.tidy()
       if (this.stocked) this.rooms.follow(3, this.pull.signal) // whoever fetches only what is near begins again as they walk
     }
@@ -1168,20 +1194,24 @@ export class Engine {
   }
   /** What the film shows in its next twelve seconds. */
   private filmed() { const p = new THREE.Vector3(), l = new THREE.Vector3(), s = new Set<P.ZoneId>(); for (let k = 0; k <= 12; k++) { this.film.at(this.film.t + k, p, l); const under = P.zoneUnder(p.x, p.z, p.y); const a = this.sight?.around(p.x, p.z, 4); for (const z of p.y > ALOFT ? OPEN : a ? EVERY.filter((q) => a.has(q)) : P.SEES[under]) s.add(z); s.add(under) } return s }
+  /** When each room last showed: its works stay for whoever jumps back, but where page and chip share little memory. */
+  private shownAt = new Map<P.ZoneId, number>()
   private tidy() {
+    const lately = (z: P.ZoneId) => !this.touch && this.tier !== 'low' && performance.now() - (this.shownAt.get(z) ?? -1e9) < LATELY
     const a = this.about, p = this.camera.position; this.bared()
     for (const c of this.chunks) { const id = roomOf(c.zone); if (!(id in P.SEES)) continue; const all = () => c.mesh.children.flatMap((m) => (m.userData.all as THREE.BufferGeometry[] | undefined) ?? [(m as THREE.Mesh).geometry])
       if (!a || a.stone.has(id)) { if (c.asleep) { c.asleep = false; this.waker.add(c.mesh.children.filter(inUse).map((m) => (m as THREE.Mesh).geometry)) } } else if (!a.stay.has(id)) { c.asleep = true; const l = all(); this.waker.drop(l); for (const g of l) g.dispose() } }
     for (const l of this.lits.values()) if (a && !a.fine.has(l.id) && !a.stayFine.has(l.id)) l.rest() // those that are wanted again come back a little in each picture (keep)
     const wide = this.grade.near * 1.5, now = performance.now(); for (const q of this.placed.values()) if (q.near && q.state !== 3 && this.inspect?.piece !== q && now - q.used > 12000 && (!this.close(q) || Math.hypot(q.slot.x - p.x, q.slot.z - p.z) > wide)) { if (q.full) this.free(q.full); this.free(q.near); q.near = q.full = null; q.state = 1; if (q.far) q.far.visible = true }
-    if (a) for (const q of this.placed.values()) if (q.far && q.state !== 3 && this.inspect?.piece !== q && (!a.stayWorks.has(q.slot.zone) || this.off(q) > SIGHT + 40)) { for (const o of [q.far, q.near, q.full]) if (o) this.free(o); q.far = q.near = q.full = null; q.state = 0; this.settleCopy(q) }
+    if (a) for (const q of this.placed.values()) if (q.far && q.state !== 3 && this.inspect?.piece !== q && !lately(q.slot.zone) && (!a.stayWorks.has(q.slot.zone) || this.off(q) > SIGHT + 40)) { for (const o of [q.far, q.near, q.full]) if (o) this.free(o); q.far = q.near = q.full = null; q.state = 0; this.settleCopy(q) }
   }
   private stream() {
     this.keep()
-    const most = this.post.fade <= 0 ? 6 : 2 // behind closed eyes there is nothing to disturb
+    const most = this.post.fade <= 0 || this.dark ? 6 : 2 // behind closed eyes there is nothing to disturb
     if (this.busy >= most || !this.placed.size) return
+    const may = (q: Placed, lod: 'far' | 'near') => begins(this.rooms.here([this.urlOf(q, lod)]), this.busy, this.due[lod === 'far' ? 'far' : 'fine'], most)
     const first = this.awaiting // somebody waits for another place: the line is its own, but for what is here already and what they stand right before
-    if (most === 2 && !first) this.streamFull()
+    if (most === 2 && !first && this.due.fine < most) this.streamFull()
     if (this.busy >= most) return
     const e = this.camera.position, zone = get().zone, sees = this.seen(zone), T = this.grade, now = performance.now()
     let best: Placed | null = null, bs = 1e9, want: 'far' | 'near' = 'far', nearCount = 0, oldest: Placed | null = null
@@ -1189,8 +1219,8 @@ export class Engine {
       const d = Math.hypot(q.slot.x - e.x, q.slot.z - e.z), room = sees.includes(q.slot.zone)
       if (q.near) { nearCount++; if (d < T.near * 1.5 && this.tall(q, d) > TALL.near * 0.7 && this.close(q)) q.used = now; else if (!oldest || q.used < oldest.used) oldest = q }
       if (q.state === 3 || now - q.lost < LOST) continue
-      if (!q.far) { if (!this.near(q) || (first && !this.aimed!.sees.includes(q.slot.zone) && !this.rooms.here([this.urlOf(q, 'far')]))) continue; const s = (this.aimed?.sees.includes(q.slot.zone) ? this.off(q) : d + (room ? 0 : 200)) + 60; if (s < bs) { bs = s; best = q; want = 'far' } }
-      else if (!q.near && (!first || d < 3 || this.inspect?.piece === q || this.rooms.here([this.urlOf(q, 'near')])) && ((d < T.near && this.tall(q, d) > TALL.near && this.close(q)) || this.inspect?.piece === q)) { if (d < bs) { bs = d; best = q; want = 'near' } }
+      if (!q.far) { if (!this.near(q) || (first && !this.aimed!.sees.includes(q.slot.zone) && !this.rooms.here([this.urlOf(q, 'far')]))) continue; const s = (this.aimed?.sees.includes(q.slot.zone) ? this.off(q) : d + (room ? 0 : 200)) + 60; if (s < bs && may(q, 'far')) { bs = s; best = q; want = 'far' } }
+      else if (!q.near && (!first || d < 3 || this.inspect?.piece === q || this.rooms.here([this.urlOf(q, 'near')])) && ((d < T.near && this.tall(q, d) > TALL.near && this.close(q)) || this.inspect?.piece === q)) { if (d < bs && may(q, 'near')) { bs = d; best = q; want = 'near' } }
     }
     if (oldest && nearCount > (this.tier === 'high' ? 30 : 18)) { if (oldest.full) { this.free(oldest.full); oldest.full = null } this.free(oldest.near!); oldest.near = null; if (oldest.far) oldest.far.visible = true; oldest.state = 1 }
     if (best) void this.fetchPiece(best, want)
@@ -1221,7 +1251,7 @@ export class Engine {
       if (!over) this.rising.delete(q)
     }
   }
-  private byRoom() { const r = new Rooms({ low: 60e6, medium: 220e6, high: 380e6 }[this.tier], (id) => this.hops(id), (u, signal) => bytes(u, { signal, hangs: HANGS, queued: stuck(line.speed) })); if (this.touch) r.sparing(); return r }
+  private byRoom() { const r = new Rooms({ low: 60e6, medium: 220e6, high: 380e6 }[this.tier], (id) => this.hops(id), (u, signal) => bytes(u, { signal, hangs: HANGS, queued: stuck(line.speed) }), undefined, (u) => Home.packed(u) && flowing.has(u)); if (this.touch) r.sparing(); return r }
   private ringAt: [string, Ring] = ['', () => 3]
   /** The place of each room's first steps in the order that serves every jump; worked out once, when the rooms are listed. */
   private level: Map<string, number> | undefined
@@ -1250,11 +1280,11 @@ export class Engine {
     for (const s of P.STATIONS) if (this.makers[s.id]) add(second, s.zone, MADE[s.id] ?? [])
     this.rooms.set([...(this.visitor.part ? [{ id: TOUCH, files: [TOUCH] }] : []), ...[...first].map(([id, f]) => ({ id: stands(id), files: [...new Set(f)] })), ...[...second].map(([id, f]) => ({ id: works(id), files: [...new Set(f)] })), ...[...then].map(([id, f]) => ({ id, files: [...new Set(f)] }))])
   }
-  /** The works that can be seen before one has gone far from the cleft. */
-  private outset() { const [x, z] = CLEFT.arrive; return [...this.placed.values()].filter((q) => this.begin.includes(q.slot.zone) && Math.hypot(q.slot.x - x, q.slot.z - z) < SIGHT + 45) }
+  /** The works that can be seen before one has gone far from the cleft, and those a visitor who skips the flight is set down before. */
+  private outset() { const [x, z] = CLEFT.arrive, [u, w] = COURT.arrive; return [...this.placed.values()].filter((q) => this.begin.includes(q.slot.zone) && (Math.hypot(q.slot.x - x, q.slot.z - z) < SIGHT + 45 || expected(q.slot.zone, Math.hypot(q.slot.x - u, q.slot.z - w), 'court'))) }
   private async download() {
-    this.listRooms(); const light = this.begin.flatMap((id) => this.lits.get(id)?.files ?? [])
-    await this.rooms.bring([...light, ...this.outset().map((q) => this.urlOf(q, 'far'))])
+    this.listRooms(); const works = (own: boolean) => this.outset().filter((q) => (q.slot.zone === 'cleft') === own).map((q) => this.urlOf(q, 'far'))
+    await this.rooms.bring([...this.needs('cleft'), ...works(true), ...this.begin.flatMap((id) => this.needs(id)), ...works(false)], undefined, undefined, undefined, () => this.stocked)
     if (!this.frugal) setTimeout(() => { if (!this.dead && !this.panelled) for (const k of [4, 5, 6, 7]) void bytes(`/world/carve${k}.webp`).catch(() => {}) }, 4000) // on this device before anybody walks there
   }
   private stocked = false
@@ -1299,14 +1329,14 @@ export class Engine {
     { const l = this.lits.get(zone); const now = performance.now(); if (now - this.askedAt > 300) this.shutAt = now; this.askedAt = now; if (l && !l.refined && l.fine.length) { void this.refine(zone); if (this.rooms.here(l.fine) || now - this.shutAt < 1000) return false /* on a slow line the finest points of the light follow */ } }
     if (!this.carved && this.needed(zone).includes('frieze')) { void this.panelling(); return false }
     for (const q of this.placed.values()) {
-      const d = Math.hypot(q.slot.x - e.x, q.slot.z - e.z); if (performance.now() - q.lost < LOST || !due(q.slot.zone, d, sees, this.about?.works)) continue
+      const d = Math.hypot(q.slot.x - e.x, q.slot.z - e.z); if ((this.sparse && !q.far) || performance.now() - q.lost < LOST || !due(q.slot.zone, d, sees, this.about?.works)) continue
       if (!q.far || (!q.near && q.slot.zone === zone && d < near && this.tall(q, d) > TALL.near && this.close(q))) return false
     }
     return true
   }
   /** Put up everything that stands in the first rooms, at its best for where it is seen from, before the curtain rises. */
-  private async furnish() {
-    const list = this.outset(); let i = 0
+  private async furnish(which: (q: Placed) => boolean = () => true) {
+    const list = this.outset().filter(which); let i = 0
     const one = async (): Promise<void> => { while (i < list.length && !this.dead) { const q = list[i++]; if (!q.far && q.state !== 3) await this.fetchPiece(q, 'far') } }
     await Promise.all([one(), one(), one()])
   }
@@ -1320,9 +1350,10 @@ export class Engine {
   /** Only where page and chip share their memory: the scans' pictures are packed (packer.ts). */
   private packer: Packer | null = null
   private async fetchPiece(q: Placed, lod: 'far' | 'near' | 'full') {
-    this.busy++; const prev = q.state; q.state = 3
+    const prev = q.state, url = this.urlOf(q, lod), kind = lod === 'far' ? 'far' : 'fine'; let waits = lod === 'full' || !this.rooms.here([url]); if (waits) this.due[kind]++; else this.busy++; q.state = 3
+    const came = (b: ArrayBuffer) => { if (waits) { waits = false; this.due[kind]--; this.busy++ } return this.loader.parseAsync(b, url.slice(0, url.lastIndexOf('/') + 1)) }
     try {
-      const url = this.urlOf(q, lod), [{ scene }, steps] = await Promise.all([lod === 'full' ? parsed(this.loader, url, this.asking) : this.rooms.take(url).then((b) => this.loader.parseAsync(b, url.slice(0, url.lastIndexOf('/') + 1))), lod === 'far' ? null : this.stepsOf(q, lod)]); if (lod !== 'full') this.rooms.used(url)
+      const [{ scene }, steps] = await Promise.all([(lod === 'full' ? bytes(url, this.asking) : this.rooms.take(url)).then(came), lod === 'far' ? null : this.stepsOf(q, lod)]); if (lod !== 'full') this.rooms.used(url)
       if (this.dead || this.placed.get(q.piece.id) !== q) return
       const bb = new THREE.Box3(), maps = new Set<THREE.Texture>()
       scene.updateMatrixWorld(true)
@@ -1349,7 +1380,7 @@ export class Engine {
       q.root.updateMatrixWorld(true)
       q.state = q.near ? 2 : 1
     } catch (e) { console.warn('[stone] piece failed', q.piece.id, e); q.state = prev; q.used = 0; q.lost = performance.now() }
-    finally { this.busy-- }
+    finally { if (waits) this.due[kind]--; else this.busy-- }
   }
 
 /** The floor a work's stand takes. */

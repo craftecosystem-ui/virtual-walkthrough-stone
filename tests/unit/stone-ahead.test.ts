@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
-import { ahead, allowed, bereft, DUE, due, expected, levelled, rings, shown, SIGHT, stands } from '../../src/stone/engine/ahead'
+import { begins, entrance, ahead, allowed, bereft, DUE, due, expected, levelled, rings, shown, SIGHT, stands } from '../../src/stone/engine/ahead'
 import { PIECES } from '../../src/stone/world/collection'
 import { SEES, SLOT_BY_ID, ZONES } from '../../src/stone/world/plan'
 
@@ -47,4 +47,10 @@ test('an empty stand in sight is told of as soon as its work could not be had, a
   for (const o of [{ here: true }, { lost: false }, { zone: 'hall' }, { metres: DUE }]) assert.equal(bereft([{ ...w, ...o }], sees), false, JSON.stringify(o)); assert.equal(bereft([w], sees, new Set(['court'])), false); assert.equal(bereft([], sees), false)
   // the engine stops waiting for works that have just failed (`hung`); the word about them once hung on that as well, and was silent for up to a quarter of a minute
   const engine = fs.readFileSync('src/stone/engine/engine.ts', 'utf8'), from = engine.indexOf('private missing('), body = engine.slice(from, engine.indexOf('private bare(', from)); assert.ok(from > 0 && body.includes('bereft(')); assert.ok(!body.includes('hung'))
+})
+test('the doors wait first for the room one comes in by, then for the Court, then for what the flight looks down on, each once', () => {
+  assert.deepEqual(entrance('cleft', ['court', 'cleft', 'nave'], ['cleft', 'ring', 'court', 'hall']), ['cleft', 'court', 'nave', 'ring', 'hall'])
+})
+test('copies whose files are still on their way never hold up those that are here', () => {
+  assert.ok(begins(true, 0, 2, 2)); assert.ok(!begins(false, 0, 2, 2)); assert.ok(!begins(true, 2, 0, 2)); assert.ok(begins(false, 1, 1, 2))
 })

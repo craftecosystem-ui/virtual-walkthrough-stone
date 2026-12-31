@@ -74,8 +74,20 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
   // a download the page has given up, because it asks for the file again: were it still fetched here, it would take the line from that very question
   if (event.data && event.data.type === 'LET_GO') { const stop = stops.get(event.data.url); if (stop) stop.abort(); return }
+  // a room's file the page has put together out of two parts, neither of which came through here
+  if (event.data && event.data.type === 'KEEP') { event.waitUntil(kept(event.data.url, event.data.body).catch(() => undefined)); return }
   if (event.data === 'SKIP_WAITING' || (event.data && event.data.type === 'SKIP_WAITING')) self.skipWaiting()
 })
+
+/** Under the name the room has here, as if it had come in one piece. */
+async function kept(address, body) {
+  const url = new URL(address, self.location.origin)
+  const path = url.origin === self.location.origin ? url.pathname : (CDN_WORLD.exec(url.pathname) || [])[1]
+  if (OWN_STORE || !path || !ROOM.test(path) || !body || !body.byteLength) return
+  const type = path.endsWith('.ktx2') ? 'image/ktx2' : 'model/gltf-binary'
+  await (await caches.open(STATIC)).put(self.location.origin + path, new Response(body, { headers: { 'content-type': type, 'content-length': String(body.byteLength) } }))
+  await trim(STATIC, MAX_STATIC)
+}
 
 function cacheable(res) {
   if (!res || res.status !== 200 || res.type === 'opaque' || res.type === 'error') return false

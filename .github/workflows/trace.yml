@@ -19,7 +19,7 @@ on:
       lost: { description: 'instead: only the graphics lost in the White Gallery, with this branch and with the engine of this commit', default: '' }
       chain: { description: 'instead: what a first visit to the address waits for until "Enter" is there, at this quality, on Mac and Windows', default: '' }
       laps: { description: 'instead: so many minutes round the same rooms at the address, and what is held in memory', default: '' }
-      arrival: { description: 'instead: how somebody comes in with this branch, built here, beside the live museum: the chain, what is still coming, and what is seen of it (all, or one of chain, cut, thin, quick, hand, crumbs, late, laps, names, windows, line; slow: lines of 3 and 6 Mbit/s with the real CloudFront)', default: '' }
+      arrival: { description: 'instead: how somebody comes in with this branch, built here, beside the live museum: the chain, what is still coming, and what is seen of it (trials: all of it, each on a machine of its own; all, or one of chain, cut, thin, quick, hand, crumbs, late, laps, names, windows, line; slow: lines of 3 and 6 Mbit/s with the real CloudFront)', default: '' }
       against: { description: 'and beside it the same with the engine (src) of this commit', default: '' }
 
 permissions:
@@ -259,9 +259,76 @@ jobs:
         if: always()
         with: { name: 'laps-${{ matrix.touch }}', path: out, if-no-files-found: ignore, retention-days: 14 }
 
+  # this branch and the live museum in one run, every trial on a machine of its own, none longer than twenty minutes (scripts/look/trial.sh)
+  trials:
+    if: github.event_name == 'workflow_dispatch' && inputs.arrival == 'trials'
+    name: ${{ matrix.trial }} ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { trial: enter/0/here, os: ubuntu-latest }
+          - { trial: enter/0/live, os: ubuntu-latest }
+          - { trial: enter/6/here, os: ubuntu-latest }
+          - { trial: enter/6/live, os: ubuntu-latest }
+          - { trial: enter/3/here, os: ubuntu-latest }
+          - { trial: enter/3/live, os: ubuntu-latest }
+          - { trial: soon/0/here, os: ubuntu-latest }
+          - { trial: soon/6/here, os: ubuntu-latest }
+          - { trial: soon/3/here, os: ubuntu-latest }
+          - { trial: back/0/here, os: ubuntu-latest }
+          - { trial: back/0/live, os: ubuntu-latest }
+          - { trial: back/6/here, os: ubuntu-latest }
+          - { trial: back/6/live, os: ubuntu-latest }
+          - { trial: back/3/here, os: ubuntu-latest }
+          - { trial: back/3/live, os: ubuntu-latest }
+          - { trial: pictures/0/here, os: ubuntu-latest }
+          - { trial: pictures/0/live, os: ubuntu-latest }
+          - { trial: line/6/here, os: ubuntu-latest }
+          - { trial: line/6/live, os: ubuntu-latest }
+          - { trial: line/3/here, os: ubuntu-latest }
+          - { trial: line/3/live, os: ubuntu-latest }
+          - { trial: cut/refuse/here, os: ubuntu-latest }
+          - { trial: cut/hang/here, os: ubuntu-latest }
+          - { trial: cut/missing/here, os: ubuntu-latest }
+          - { trial: cut/bare/here, os: ubuntu-latest }
+          - { trial: quick/stand/here, os: ubuntu-latest }
+          - { trial: quick/walk/here, os: ubuntu-latest }
+          - { trial: quick/jump/here, os: ubuntu-latest }
+          - { trial: quick/link/here, os: ubuntu-latest }
+          - { trial: quick/stand/live, os: ubuntu-latest }
+          - { trial: quick/walk/live, os: ubuntu-latest }
+          - { trial: thin/stand/here, os: ubuntu-latest }
+          - { trial: thin/walk/here, os: ubuntu-latest }
+          - { trial: thin/jump/here, os: ubuntu-latest }
+          - { trial: thin/link/here, os: ubuntu-latest }
+          - { trial: thin/stand/live, os: ubuntu-latest }
+          - { trial: thin/walk/live, os: ubuntu-latest }
+          - { trial: enter/0/here, os: windows-latest }
+          - { trial: enter/0/live, os: windows-latest }
+          - { trial: back/0/here, os: windows-latest }
+          - { trial: back/0/live, os: windows-latest }
+          - { trial: pictures/0/here, os: windows-latest }
+          - { trial: pictures/0/live, os: windows-latest }
+    env: { TRIAL: '${{ matrix.trial }}' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - id: name
+        run: echo "of=${TRIAL//\//-}" >> "$GITHUB_OUTPUT"
+      - run: bash scripts/look/trial.sh "$TRIAL"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: '${{ steps.name.outputs.of }}-${{ matrix.os }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
   # "Enter" as soon as the first room stands: this branch and the live museum by turns on one machine
   arrival:
-    if: github.event_name == 'workflow_dispatch' && inputs.arrival
+    if: github.event_name == 'workflow_dispatch' && inputs.arrival && inputs.arrival != 'trials'
     name: arrival, ${{ matrix.part }}
     runs-on: ${{ (matrix.part == 'line' || startsWith(matrix.part, 'slow')) && 'ubuntu-latest' || matrix.part == 'windows' && 'windows-latest' || 'macos-15' }}
     defaults: { run: { shell: bash } }

@@ -18,6 +18,12 @@ export const due = (zone: string, metres: number, sees: readonly string[], rooms
 export const bereft = (works: Iterable<{ zone: string; metres: number; here: boolean; lost: boolean }>, sees: readonly string[], rooms?: ReadonlySet<string>) => { for (const w of works) if (!w.here && w.lost && due(w.zone, w.metres, sees, rooms)) return true; return false }
 /** Whether somebody who goes to a room waits for a work before they are set down: in that room for all that can be seen, or the figure at the far end of a long one is an empty stand at first. */
 export const expected = (zone: string, metres: number, to: string) => metres < (zone === to ? SIGHT : DUE)
+/** What the doors wait for, in the order it is fetched: the room one comes in by; those that show from where one is set down who skips the flight; those the flight looks down on. What shows from the way in only through a hair of a joint follows, while one flies or walks. */
+export const entrance = (first: ZoneId, landing: readonly ZoneId[], flight: readonly ZoneId[]): ZoneId[] => [...new Set([first, ...landing, ...flight])]
+/** Whether a copy of a work may be begun. `here`: its file is on this device. Those whose files are still on their way never hold up those that are here: on a slow line two large ones kept rooms that had been seen before dark for a minute. */
+export const begins = (here: boolean, making: number, coming: number, most: number) => (here ? making < most : coming < most)
+/** So many milliseconds the works of a room that was looked at stay where they are, for somebody who jumps back. */
+export const LATELY = 120000
 /** The names of a room's first and second step. */
 export const stands = (id: ZoneId) => `${id}:`
 export const works = (id: ZoneId) => `${id}~`

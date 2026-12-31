@@ -79,3 +79,11 @@ test('however often the order is asked again, nothing stays behind on the signal
   const { r } = make({ room: 'a' }); r.prefer(['a.glb', 'b.glb'], true); for (let n = 0; n < 50; n++) r.follow(3, s); await tick(); r.prefer([]); r.follow(3, s); while (r.left) await tick(); await tick()
   for (let n = 0; n < 50; n++) r.follow(3, s); await tick(); assert.equal(on, 0)
 })
+test('a file that could not go on later where it stopped is brought to its end, whoever turns away', async () => {
+  const ended: string[] = [], go = new AbortController(), r = new Rooms(1e9, () => 0, (u, signal) => new Promise((ok, no) => { signal.addEventListener('abort', () => { ended.push(u); no(new Error('stopped')) }); setTimeout(() => ok(new ArrayBuffer(1)), 30) }), undefined, (u) => u === 'packed')
+  r.set([{ id: 'a', files: ['packed', 'open'] }]); r.follow(3, go.signal); await tick(); go.abort(); await new Promise((k) => setTimeout(k, 50)); assert.deepEqual(ended, ['open']); assert.ok(r.here(['packed']))
+})
+test('once nothing more is to be begun, what is under way still comes in', async () => {
+  let over = false; const { r, asked } = make({ room: 'a' }), files = Array.from({ length: 20 }, (_, k) => `f${k}`); const all = r.bring(files, undefined, undefined, undefined, () => over); over = true; await all
+  assert.equal(asked.length, 8); assert.ok(r.here(files.slice(0, 8)))
+})

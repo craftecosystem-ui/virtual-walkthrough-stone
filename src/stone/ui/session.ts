@@ -60,7 +60,7 @@ export const cue = (c: Cue) => { if (getPrefs().sound) noise?.(c) }
 /* ---- lifecycle */
 let idle = 0
 export function attach(e: Engine) {
-  engine = e; e.visitor.onStation = openStation
+  engine = e; e.visitor.onStation = openStation; if (hurried) e.hurry(); hurried = false
   // The film as the page needs it: it can be paused, and with motion reduced it is shown as a sequence of still views.
   const step = e.film.update.bind(e.film); let clock = 0
   e.film.update = (dt) => {
@@ -74,14 +74,17 @@ export function attach(e: Engine) {
   }
   let was = get()
   const off = subscribe(() => { const s = get(); if (s.open !== was.open) { cue(s.open ? 'inspect-open' : 'inspect-close'); if (s.open && pressOf(s.open) === 'closer') setPage({ closer: true }) }
-     if (page.closer && s.phase !== 'inspect') setPage({ closer: false }); if (page.aloft && s.phase !== 'walk') land(); if (s.hour !== was.hour && s.phase !== 'loading') cue('hour'); was = s; if (e.film.hours && !e.film.playing) { e.film.hours = false; shine() } if (page.film && get().phase !== 'film') setPage({ film: null, paused: false }) })
+     if (page.closer && s.phase !== 'inspect') setPage({ closer: false }); if (page.aloft && s.phase !== 'walk') land(); if (s.hour !== was.hour && s.phase !== 'loading') cue('hour'); was = s; if (e.film.hours && !e.film.playing) { e.film.hours = false; shine() } if (page.film && get().phase !== 'film') { setPage({ film: null, paused: false }); if (!waiting && !pending && !dark) e.aim(null) } })
   return () => { off(); shutter?.abort(); closePhoto(); cancelAnimationFrame(fading); pending = null; stay(); if (engine === e) engine = null; setPage({ aloft: null, view: null, live: null, closer: false, guide: null, shoot: false, film: null, sheet: null, paused: false, station: null, near: null }) }
 }
 /** The view behind the entry screen. */
 export function backdrop() { if (engine) engine.entering = false; engine?.film.play(0, filmEnd()); set({ phase: 'ready' }) }
 let passing = false
-/** So many milliseconds somebody who has pressed "Enter" is kept at the opening page for the flight; then they begin on foot. */
-const PATIENT = 15000
+/** So many milliseconds somebody who has pressed "Enter" is kept at the opening page for the flight, whose rooms stand before the button is there; then they begin on foot. */
+const PATIENT = 1200
+/** Somebody at the opening page will not wait. It may be said before there is an engine. */
+let hurried = false
+export function hurry() { hurried = true; engine?.hurry() }
 /** Whether they are at the opening page still and on the way nowhere; then the work behind it goes on. */
 export function remains() { const e = engine, out = !!e && !passing && !waiting && !pending && get().phase === 'ready'; if (out) e.entering = false; return out }
 /** From the opening page into the museum. What the card has been asked for behind it is done first: one stays where one is, with the button pressed, and never sees a room or a change that stands still. */
@@ -106,7 +109,7 @@ export function cut(change: () => void) {
   cancelAnimationFrame(fading); pending = change; began = performance.now() - (1 - e.post.fade) * 240
   const run = () => {
     const t = (performance.now() - began) / 240
-    if (t >= 1 && pending) { const f = pending; pending = null; f(); dark = performance.now() }
+    if (t >= 1 && pending) { const f = pending; pending = null; dark = performance.now(); f(); dark = performance.now() }
     if (t >= 1 && dark) {
       const waited = performance.now() - dark
       if (!e.opens(waited) && e === engine) { e.post.fade = 0; began = performance.now() - 240; if (waited > 600) set({ bringing: true }); fading = requestAnimationFrame(run); return }
@@ -197,7 +200,11 @@ export function enter({ arrival = true }: { arrival?: boolean } = {}) {
   // on a slow line one begins on foot, in the room that stands, and does not wait in the dark for the flight over all the others
   if (!arrival || getPrefs().still || !e.aired) return go(goalOf({ zone: 'cleft' }), () => { walk(); goRoom('cleft') })
   setPage({ film: 'arrival', paused: false }); e.film.play(Math.min(e.film.t, 4), Math.min(ARRIVED, filmEnd()))
+  // while they fly, the place where they are set down who skip the flight is made ready: that took up to fifteen seconds after the press
+  e.aim(goalOf({ zone: 'court' })); const k = setInterval(() => { if (e !== engine || page.film !== 'arrival' || waiting || e.coming().ready) clearInterval(k) }, 100)
 }
+/** So many milliseconds somebody who skips the flight waits for the Court; then they begin at the mouth of the Cleft, which has stood since before the doors opened. */
+const SOON = 1200
 /** Whether "Enter" begins with the flight. */
 export const airborne = () => !!engine?.aired
 export function playFilm() { const e = engine; if (!e) return; cut(() => { walk(); setPage({ film: 'tour', paused: false, sheet: null }); e.film.hours = true; e.film.play(0, filmEnd()) }) }
@@ -210,7 +217,7 @@ export function relive(id: MomentId) {
 }
 /** The studio's "play from here". */
 export function playFrom(t: number) { const e = engine; if (!e) return; cut(() => { walk(); setPage({ film: 'tour', paused: false, sheet: null }); e.film.hours = true; e.film.play(Math.max(0, Math.min(t, filmEnd() - 1)), filmEnd()) }) }
-export function leaveFilm() { const e = engine; if (!e?.film.playing) return; const arrived = page.film === 'arrival'; if (arrived) go(goalOf({ zone: 'court' }), () => { walk(); goRoom('court') }); else cut(() => e.film.leave()) }
+export function leaveFilm() { const e = engine; if (!e?.film.playing) return; const arrived = page.film === 'arrival'; if (arrived) { go(goalOf({ zone: 'court' }), () => { walk(); goRoom('court') }); const w = waiting; if (w) setTimeout(() => { if (waiting === w && e === engine) go(goalOf({ zone: 'cleft' }), () => { walk(); goRoom('cleft') }) }, SOON) } else cut(() => e.film.leave()) }
 export function seekFilm(k: number) { if (engine?.film.playing) engine.film.t = Math.max(0, Math.min(filmEnd() - 0.2, k * filmEnd())) }
 
 function goRoom(z: ZoneId) { engine!.visitor.goTo(z) }

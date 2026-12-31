@@ -207,8 +207,10 @@ const BRACKETS: Record<'workshop' | 'bazaar', Bracket[]> = {
   workshop: [[63.15, 9.25, 3.1], [68.95, 8.2, 3.1], [78.85, 9.25, 3.1], [59.75, -7.75, 2.9], [70.4, -11.55, 5], [67.15, -11.25, 5], [78.15, -8.2, 3.05], [88.95, -2.5, 3.1, 'end']],
   bazaar: [66.5, 72.5, 84].flatMap((x): Bracket[] => [[x + (x < 71 ? -0.84 : 0.84), 7.68, 2.9], [x + (x < 71 ? 0.84 : -0.84), -7.68, 2.9]]).concat([[60.5 + 0.84, -7.68, 2.9], [78.5 - 0.84, -7.68, 2.9]]),
 }
+/** The low bowl on its foot in the Sanctum. */
+export const LOW_LAMP: Vec3 = [-2.3, 0.55, M.z - 0.9]
 export const LAMPS: Lamp[] = [
-  { p: [2.35, 1.6, M.z - 0.9], power: 11 }, { p: [-2.3, 0.55, M.z - 0.9], power: 8 }, // low, one before each of the two lords: light from beside and below brings their relief out, and still reaches the lotus overhead
+  { p: [2.35, 1.6, M.z - 0.9], power: 11 }, { p: LOW_LAMP, power: 8 }, // low, one before each of the two lords: light from beside and below brings their relief out, and still reaches the lotus overhead
   ...[-29.1, -20.4, 22.7, 26.9].map((x) => ({ p: [x, 2.6, 24.1] as Vec3, power: 12 })), // before the map wall and the partners' slab
   ...[-1, 1].flatMap((s) => [10.9, 25.7, s < 0 ? 40.5 : 39.85].map((x) => ({ p: [NAVE.x0 + x, 3.2, NAVE.zc + s * 6.6] as Vec3, power: 11, wall: [NAVE.x0 + x, NAVE.zc + s * (NAVE.half - 0.16)] as Pt }))), // on arms from the half pillars of the aisles, clear of every work
   // on the ledge at the foot of the Nave's vault, whose stone would else lie in the dark; set down by hand, no two alike

@@ -34,3 +34,7 @@ test('the bar follows the time, never goes back and never stands still', () => {
   for (let s = 1; s <= 60; s++) { const at = slow.step(s, 10); assert.ok(at > last && at < 1); last = at }
   for (let s = 61; s <= 90; s++) { const at = slow.step(s, 400); assert.ok(at > last && at < 1); last = at }
 })
+test('what came out of the browser’s own store does not make a slow line a quick one for the whole visit', () => {
+  let t = 10000; const l = new Line(() => t); l.came(5e7); assert.ok(l.speed > 20)
+  for (let k = 0; k < 400; k++) { t += 100; l.came(4e4) } assert.ok(Math.abs(l.speed - 0.4) < 0.06, String(l.speed))
+})

@@ -63,8 +63,8 @@ function Bringing() {
 }
 /** Stands with nothing on them say nothing by themselves: whoever sees them is told, until the works are there; also while a room is being brought in, which is told at the other end of the picture. */
 function Missing() {
-  const lost = useStone((s) => s.lost && s.phase === 'walk'), { t } = useT()
-  return <div className="st-missing" role="status">{lost && <span className="ui-panel">{t('works.lost')}</span>}</div>
+  const lost = useStone((s) => s.lost && s.phase === 'walk'), n = useStone((s) => (s.phase === 'walk' && !s.bringing ? s.owing : 0)), { t, figures } = useT()
+  return <div className="st-missing"><span className="ui-sr-live" role="status">{lost ? t('works.lost') : ''}</span>{(lost || n > 0) && <span className="ui-panel" aria-hidden={lost || undefined}>{lost ? t('works.lost') : t('works.coming', { n: figures(String(n)) })}</span>}</div>
 }
 type Handle = { gl?: unknown; store: { getState: () => Record<string, unknown>; setState: typeof set; subscribe: typeof subscribe }; teleport: (x: number, z: number, yaw?: number, pitch?: number, y?: number) => void; engine?: Engine; /** the light with the sun this many degrees up */ sky?: (el: number) => void }
 /** The hook the performance and screenshot tools drive (walkthrough-performance, references/harness.md). */
