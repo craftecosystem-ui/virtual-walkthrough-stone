@@ -4,12 +4,12 @@ set -uo pipefail
 [ "$RUNNER_OS" = macOS ] && export CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 IFS=/ read -r what how of <<< "$1"; HERE=http://localhost:3199 LIVE=https://carved-mountain.vercel.app; at=$HERE; [ "$what" = pictures ] && { export PART=$how; how=0; }; [ "$of" = live ] && { at=$LIVE; export TELL=1 ONLY_TELL=1; }
 if [ "$of" != live ] && [ "$of" != shown ]; then # shown: built and served already
-  case $what$([ "$RUNNER_OS" = Windows ] && [ "$how" != 0 ] && [[ ! "$what" =~ ^(passes|read|lamps)$ ]] && echo -door) in
+  case $what$([ "$RUNNER_OS" = Windows ] && [ "$how" != 0 ] && [[ ! "$what" =~ ^(passes|read|lamps|first|visit)$ ]] && echo -door) in
     cut|quick|thin|mac|one|fly|door|*-door) export REAL=https://d3rtt6mxyznwx8.cloudfront.net/stone/assets/a556a7f1e1e2; node -e "import('./scripts/look/slow.mjs').then((m) => m.play())" ;; # the CDN is played by the door the browser goes through
     *) export S3_PUBLIC_BASE_URL=https://d3rtt6mxyznwx8.cloudfront.net S3_PREFIX=stone/; node scripts/deploy/pieces.mjs build; node scripts/deploy/world.mjs build ;; # as on Vercel, with the files that lie there
   esac
   [ "$what" = studio ] && { node scripts/look/studio.mjs page; [ "$how" = before ] && git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- src/admin/pipeline; }
-  if [ "$what" = jumps ] || [ "$what" = door ]; then # the other engine beside it, on a port of its own
+  if [ "$what" = jumps ] || [ "$what" = door ] || [ "$what" = first ]; then # the other engine beside it, on a port of its own
     git fetch -q --depth 1 origin "${AGAINST:-4e911f7035ca55695147e70004b66e36193f3a32}" && git worktree add -q ../other FETCH_HEAD && { cp -cR node_modules ../other/node_modules 2>/dev/null || cp -R node_modules ../other/node_modules; }
     (cd ../other && if [ "$what" = door ]; then node -e "import('./scripts/look/slow.mjs').then((m) => m.play())" && sed -i 's/:3998/:3997/g' assets.json; else node scripts/deploy/pieces.mjs build; node scripts/deploy/world.mjs build; fi; npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }) || exit 1
     (cd ../other && npx next start -p 3198 > start.log 2>&1 &); for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3198/ && break; sleep 1; done
@@ -27,6 +27,8 @@ case $what in
   visit) export NET=1 SHOTS=1; for c in $([ "$how" = all ] && echo enter back home pictures || echo "$how"); do echo "--- $c"; PART= node scripts/look/press.mjs $at $c out/$c || bad=1; done; exit ${bad:-0} ;;
   # one machine, by turns, three times: the first jumps, with this engine and with that of the commit in AGAINST, both built here
   jumps) for k in 1 2 3; do for a in $([ $k = 2 ] && echo "3199 3198" || echo "3198 3199"); do echo "--- jumps $k $([ $a = 3199 ] && echo new || echo old)"; FIRST=1 NET=1 TELL=1 node scripts/look/press.mjs http://localhost:$a back out/$k-$a || bad=1; done; done; exit ${bad:-0} ;;
+  # one room's first jump on a machine without a chip, one pair: with the older engine first (rim-old) or with this one first (rim-new), and what the time went into
+  first) for a in $([ "${how#*-}" = old ] && echo "3198 3199" || echo "3199 3198"); do echo "--- ${how%-*} $([ $a = 3199 ] && echo new || echo old)"; ROOMS=${how%-*} PROFILE=1 FIRST=1 TELL=1 node scripts/look/press.mjs http://localhost:$a back out/$a || bad=1; done; exit ${bad:-0} ;;
   studio) node scripts/look/studio.mjs $at ;; # before: with the helpers of the version that is live, which is to be red
   # the same Mac: the same places in the live museum and in this one, on one sheet
   look) for a in $LIVE $HERE; do node scripts/look/press.mjs $a pictures out/pictures-0-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; pip3 install --quiet --break-system-packages pillow; python3 scripts/look/sheet.py out out/sheet.jpg || bad=1; exit ${bad:-0} ;;
