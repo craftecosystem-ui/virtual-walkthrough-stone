@@ -22,7 +22,7 @@ import { Helper } from './router'
 import { Visitor } from './visitor'
 import { Film } from './film'
 import { Post } from './post'
-import { ahead, awaited, Bar, BLINK, bound, DARK, FIRST, HANGS, held, levelled, LINE, LONGEST, missed, ONWARD, Onward, OUTSET, type Ring, rings, shown, SIGHT, stands, stuck, works, allowed, due, DUE, expected, FADE } from './ahead'
+import { ahead, awaited, Bar, bereft, BLINK, bound, DARK, FIRST, HANGS, held, levelled, LINE, LONGEST, missed, ONWARD, Onward, OUTSET, type Ring, rings, shown, SIGHT, stands, stuck, works, allowed, due, DUE, expected, FADE } from './ahead'
 import { Packer } from './packer'
 import { handedOver, lean, Waker } from './lean'
 import { LAMP, lampColour, TRIM, WARM } from './lamps'
@@ -437,8 +437,8 @@ export class Engine {
   private askedIn = ''
   /** Whether works that would show from here are missing because they could not be had: the visitor is told, for a stand with nothing on it says nothing. Looked at ten times a second, and at once in another room. */
   private missing(zone: P.ZoneId, now = performance.now()) {
-    if (now - this.askedFor < 100 && zone === this.askedIn) return; this.askedFor = now; this.askedIn = zone; const p = this.camera.position; let lost = false
-    if (!this.hung) { const sees = this.needed(zone); for (const q of this.placed.values()) if (!q.far && q.lost > 0 && !this.rooms.hopeless(this.urlOf(q, 'far')) && due(q.slot.zone, Math.hypot(q.slot.x - p.x, q.slot.z - p.z), sees, this.about?.works)) { lost = true; break } }
+    if (now - this.askedFor < 100 && zone === this.askedIn) return; this.askedFor = now; this.askedIn = zone; const p = this.camera.position
+    const lost = bereft([...this.placed.values()].map((q) => ({ zone: q.slot.zone, metres: Math.hypot(q.slot.x - p.x, q.slot.z - p.z), here: !!q.far, lost: q.lost > 0 && !this.rooms.hopeless(this.urlOf(q, 'far')) })), this.needed(zone), this.about?.works)
     if (lost !== get().lost) set({ lost })
   }
   private bare(zone: P.ZoneId) {
