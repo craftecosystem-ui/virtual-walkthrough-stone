@@ -2,6 +2,7 @@
   ["mac/stand/here", "macos-15"],
   ["chip/0/here", "macos-15"],
   ["look/0/here", "macos-15"],
+  ["far/0/here", "macos-15"],
   ["enter/0/here", "windows-latest"],
   ["enter/0/live", "windows-latest"],
   ["enter/6/here", "windows-latest"],
