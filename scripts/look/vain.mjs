@@ -8,11 +8,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 import pp from 'puppeteer-core'
 const [at, what = 'programs', out = 'out'] = process.argv.slice(2), LATE = !!process.env.LATE, MOST = LATE ? 600 : 300; let gaveUp = 0; fs.mkdirSync(out, { recursive: true })
-const b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, timeout: 120000, protocolTimeout: 180000, args: ['--no-sandbox', '--mute-audio', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'] }), p = await b.newPage(); await p.setViewport({ width: 640, height: 400 })
+const b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, timeout: 120000, protocolTimeout: 900000, args: ['--no-sandbox', '--mute-audio', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'] }), p = await b.newPage(); await p.setViewport({ width: 640, height: 400 })
 p.on('console', (m) => { const s = m.text(); if (/nobody waits any longer|no answer from/.test(s)) gaveUp++; if (s.includes('[stone]') || m.type() === 'error') console.log(`     ${((Date.now() - t0) / 1000).toFixed(1)} s  ${s.slice(0, 200)}`) })
 await p.evaluateOnNewDocument((what, LATE) => {
   window.__swallowed = 0; const G = WebGL2RenderingContext.prototype, ask = G.getProgramParameter, link = G.linkProgram, at = new WeakMap(); G.linkProgram = function (q) { at.set(q, performance.now()); return link.call(this, q) }
-  if (what === 'programs') G.getProgramParameter = function (q, n) { if (n === 0x91b1 && !(LATE && performance.now() - at.get(q) > 20000)) { window.__swallowed++; return false } return ask.call(this, q, n) }
+  // a card drawn by the processor cannot be asked whether a program is ready: it is made to seem so
+  if (what === 'programs') { const has = G.getExtension; G.getExtension = function (n) { return n === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 0x91b1 } : has.call(this, n) } }
+  if (what === 'programs') G.getProgramParameter = function (q, n) { if (n === 0x91b1 && !(LATE && performance.now() - at.get(q) > 20000)) { window.__swallowed++; return false } if (n === 0x91b1) return true; return ask.call(this, q, n) }
   // both unpackers run from blobs; that of the meshes begins with its own program
   const W = window.Worker, B = window.Blob, begins = new WeakMap(), blobs = new Map(), url = URL.createObjectURL; window.Blob = class extends B { constructor(parts, o) { super(parts, o); begins.set(this, String(parts?.[0] ?? '').slice(0, 60)) } }
   URL.createObjectURL = (x) => { const u = url.call(URL, x); if (begins.has(x)) blobs.set(u, begins.get(x)); return u }
