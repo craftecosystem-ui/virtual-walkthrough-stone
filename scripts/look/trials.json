@@ -35,5 +35,6 @@
   ["thin/stand/live", "windows-latest"],
   ["thin/walk/live", "windows-latest"],
   ["back/0/here", "windows-latest"],
-  ["back/0/live", "windows-latest"]
+  ["back/0/live", "windows-latest"],
+  ["thin/jump/live", "windows-latest"]
 ]
