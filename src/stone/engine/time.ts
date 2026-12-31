@@ -6,6 +6,8 @@ export const MOST = 0.25
 /** The longest that legs, drops and whatever else could go through something, or burst, moves at once. */
 const PART = 0.05
 export const passed = (real: number) => Math.min(MOST, Math.max(0, real))
+/** The flight over the mountain from one room to a far one, `t` of `whole` seconds: it goes by the clock, not by the quarter of a second a picture may move what walks. Where a picture takes seconds three seconds of it took forty; there it is shown in three pictures and the landing. */
+export const flown = (t: number, whole: number, dt: number, real: number) => (dt > 0 ? t + Math.max(dt, Math.min(real, whole / 3)) : t /* time waits */)
 /** `dt` in equal parts of at most a twentieth of a second, one after another. */
 export function inParts(dt: number, move: (dt: number) => void) { const n = Math.max(1, Math.ceil(dt / PART - 1e-9)); for (let k = 0; k < n; k++) move(dt / n) }
 

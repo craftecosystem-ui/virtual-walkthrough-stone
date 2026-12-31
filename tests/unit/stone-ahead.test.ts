@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
-import { begins, entrance, FIRSTROOM, owed, ahead, allowed, bereft, DUE, due, expected, levelled, rings, shown, SIGHT, stands } from '../../src/stone/engine/ahead'
+import { laid, TABLES, begins, entrance, FIRSTROOM, owed, ahead, allowed, bereft, DUE, due, expected, levelled, rings, shown, SIGHT, stands } from '../../src/stone/engine/ahead'
 import { PIECES } from '../../src/stone/world/collection'
 import { SEES, SLOT_BY_ID, ZONES } from '../../src/stone/world/plan'
 
@@ -56,4 +56,10 @@ test('copies whose files are still on their way never hold up those that are her
 })
 test('for somebody who will not wait the bar counts the first room alone, and never what comes after it', () => {
   assert.equal(owed(null, 10), FIRSTROOM - 10); assert.equal(owed(null, 80), 1); assert.equal(owed(4, 80), 4); assert.equal(owed(0, 5), 0)
+})
+
+test('nobody is set down in the Workshop before its demonstrations stand, nor anywhere before the tables that show there', async () => {
+  const P = await import('../../src/stone/world/plan'), at = (zone: import('../../src/stone/world/plan').ZoneId) => { const [x, z] = P.ZONES.find((q) => q.id === zone)!.arrive; return { zone, x, z } }
+  const shop = laid(P.STATIONS, at('workshop'), P.SEES.workshop).map((s) => s.id); for (const s of P.STATIONS.filter((s) => s.kind === 'making')) assert.ok(shop.includes(s.id) || Math.hypot(s.x - at('workshop').x, s.z - at('workshop').z) >= TABLES, s.id); assert.ok(shop.includes('making-figure') && shop.includes('making-lathe'))
+  const t = { zone: 'nave', x: 0, z: 0 }; assert.equal(laid([t], { zone: 'court', x: 0, z: 9 }, ['court']).length, 0, 'behind a wall'); assert.equal(laid([t], { zone: 'nave', x: 0, z: TABLES }, ['nave']).length, 0, 'too far to be drawn'); assert.equal(laid([t], { zone: 'court', x: 0, z: 9 }, ['court', 'nave']).length, 1)
 })

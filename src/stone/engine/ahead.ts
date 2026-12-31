@@ -18,6 +18,10 @@ export const due = (zone: string, metres: number, sees: readonly string[], rooms
 export const bereft = (works: Iterable<{ zone: string; metres: number; here: boolean; lost: boolean }>, sees: readonly string[], rooms?: ReadonlySet<string>) => { for (const w of works) if (!w.here && w.lost && due(w.zone, w.metres, sees, rooms)) return true; return false }
 /** Whether somebody who goes to a room waits for a work before they are set down: in that room for all that can be seen, or the figure at the far end of a long one is an empty stand at first. */
 export const expected = (zone: string, metres: number, to: string) => metres < (zone === to ? SIGHT : DUE)
+/** Metres from the eye beyond which no demonstration, game's table or counter is drawn. */
+export const TABLES = 42
+/** Those of them that show from a place, so that nobody is set down there before they stand: they came in seconds after the room, and its platforms were empty until then. */
+export const laid = <T extends { zone: string; x: number; z: number }>(tables: readonly T[], to: { zone: string; x: number; z: number }, sees: readonly string[]): T[] => tables.filter((s) => { const d = Math.hypot(s.x - to.x, s.z - to.z); return sees.includes(s.zone) && d < TABLES && expected(s.zone, d, to.zone) })
 /** What the doors wait for, in the order it is fetched: the room one comes in by; those that show from where one is set down who skips the flight; those the flight looks down on. What shows from the way in only through a hair of a joint follows, while one flies or walks. */
 export const entrance = (first: ZoneId, landing: readonly ZoneId[], flight: readonly ZoneId[]): ZoneId[] => [...new Set([first, ...landing, ...flight])]
 /** Millions of bytes that still hold the doors for somebody who will not wait: the first room's own; before it is known what those are, what usually comes until then. */
