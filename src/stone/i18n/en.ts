@@ -78,6 +78,7 @@ export const en = {
   'help.touch': 'Touch',
   'help.drag': 'Drag',
   'help.turn': 'Turn',
+  'help.upDown': 'Look up and down',
   'help.run': 'Run',
   'help.swim': 'In water: rise, dive',
   'help.walkTo': 'Walk to a spot',

@@ -211,7 +211,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
     }
     // on the guided tour these are its own; the browser's space would jump and stop the legs
     if (s === 'walk' && getPage().guide && !at && (k === ' ' || k === '[' || k === ']' || k === 'pageup' || k === 'pagedown' || k === 'escape')) {
-      ev.preventDefault(); if (ev.repeat) return; if (k === ' ') { ev.stopPropagation(); holdGuide() } else if (k === 'escape') stopGuide(); else if (k === ']' || k === 'pagedown') nextStop(); else lastStop()
+      ev.preventDefault(); if (k === ' ' || k.startsWith('page')) ev.stopPropagation() /* the legs and the head would take them as well */; if (ev.repeat) return; if (k === ' ') holdGuide(); else if (k === 'escape') stopGuide(); else if (k === ']' || k === 'pagedown') nextStop(); else lastStop()
       return
     }
     if (s !== 'walk' || (ev.repeat && k !== 'escape')) return // a key held down asks once

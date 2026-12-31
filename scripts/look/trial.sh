@@ -11,7 +11,7 @@ if [ "$of" != live ]; then
   (npx next start -p 3199 > start.log 2>&1 &); for i in $(seq 1 60); do curl -sf -o /dev/null $HERE/ && break; sleep 1; done
 fi
 case $what in
-  enter|soon|back|pictures) if [ "$how" = 0 ]; then node scripts/look/press.mjs $at "$what" out; else bash scripts/look/thinline.sh "$how" scripts/look/press.mjs $at "$what" out; fi ;;
+  enter|soon|back|keys|pictures) if [ "$how" = 0 ]; then node scripts/look/press.mjs $at "$what" out; else bash scripts/look/thinline.sh "$how" scripts/look/press.mjs $at "$what" out; fi ;;
   line) MOST=900 bash scripts/look/thinline.sh "$how" scripts/look/thinline.mjs $at out ;;
   cut) CDN=$how WATCH=45 CASES=walk node scripts/look/coming.mjs $at high 70/16 out ;;
   quick) WATCH=60 CASES=$how node scripts/look/coming.mjs $at high 0 out ;;

@@ -18,6 +18,7 @@
   ["back/3/live", "ubuntu-latest"],
   ["back/0/here", "windows-latest"],
   ["back/0/live", "windows-latest"],
+  ["keys/0/here", "ubuntu-latest"],
   ["line/6/here", "ubuntu-latest"],
   ["line/6/live", "ubuntu-latest"],
   ["line/3/here", "ubuntu-latest"],

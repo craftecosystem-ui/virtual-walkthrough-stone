@@ -81,6 +81,7 @@ export const hi: Words = {
     'help.touch': 'टच',
     'help.drag': 'खींचें',
     'help.turn': 'मुड़ें',
+    'help.upDown': 'ऊपर और नीचे देखें',
     'help.run': 'दौड़ें',
     'help.swim': 'पानी में: ऊपर आएँ, गोता लगाएँ',
     'help.walkTo': 'किसी स्थान तक चलें',

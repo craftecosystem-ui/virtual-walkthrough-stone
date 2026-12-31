@@ -226,7 +226,11 @@ export function seekFilm(k: number) { if (engine?.film.playing) engine.film.t = 
 function goRoom(z: ZoneId) { engine!.visitor.goTo(z) }
 /** "The Descent: closed at the moment". True when it is. */
 export function shut(z: ZoneId): boolean { if (!closed(z)) return false; toast(tr().t('room.closed', { room: tr().room(z).name })); return true }
-export function visitRoom(z: ZoneId) { if (shut(z)) return; travel(goalOf({ zone: z }), () => goRoom(z)); setPage({ sheet: null }) }
+/** The keys belong to the museum again: true when the 3D view has them. Not while a sheet, a card or the opening page has them. */
+export function toView() { const c = engine?.gl.domElement; if (!c || get().phase !== 'walk' || covered()) return false; c.focus({ preventScroll: true }); return true }
+/** After a jump from the small map or the toolbar by keyboard the focus stayed there: arrows neither turned nor walked, and Enter jumped again. */
+const handsFree = () => { if (document.activeElement?.closest('.ui-map, .ui-hud__actions')) toView() }
+export function visitRoom(z: ZoneId) { if (shut(z)) return; travel(goalOf({ zone: z }), () => goRoom(z)); setPage({ sheet: null }); handsFree() }
 /** A click on the map: to the very spot that was clicked, or as near to it as one can stand. Without a spot, to where one arrives in that room. */
 export function visitOnMap(z: ZoneId, spot?: { x: number; y: number } | null, sheet: string = sheetOf(z)) {
   const e = engine; if (!e || !spot) return visitRoom(z); if (shut(z)) return
@@ -236,7 +240,7 @@ export function visitOnMap(z: ZoneId, spot?: { x: number; y: number } | null, sh
 /** So deep, in metres, a map sets one down in water; who wants to swim walks in. */
 const WADE = 0.6
 /** A place with no room or work of its own. */
-export function visitSpot(...at: Pose) { travel(goalAt(at), () => engine?.teleport(...at)); setPage({ sheet: null }) }
+export function visitSpot(...at: Pose) { travel(goalAt(at), () => engine?.teleport(...at)); setPage({ sheet: null }); handsFree() }
 
 /** The way up or down that E takes here. */
 export function stairs(): 'up' | 'down' | null { const e = engine; return e && get().phase === 'walk' ? wayAt(e.visitor.pos, get().zone, !!nearest()) : null }
@@ -264,7 +268,7 @@ export function goalOf(l: Link): Goal {
 function standAt(id: string) { const f = stationAt(id); if (f) face(...f) }
 /** Stand there, or in the middle of the room if there is nowhere to stand before it. */
 function face(at: Pose | null, zone: ZoneId) { if (at) engine!.teleport(...at); else goRoom(zone) }
-export function visitPiece(id: string, open = false) { const at = workAt(id); if (at && shut(at[1])) return; travel(goalOf({ piece: id }), () => standBefore(id), open ? () => engine?.openPiece(id) : undefined); setPage({ sheet: null }) }
+export function visitPiece(id: string, open = false) { const at = workAt(id); if (at && shut(at[1])) return; travel(goalOf({ piece: id }), () => standBefore(id), open ? () => engine?.openPiece(id) : undefined); setPage({ sheet: null }); handsFree() }
 /** One step of walking along with somebody: on foot when they are near and in sight, by a cut when they are not, or are on another floor. */
 let jumped = 0
 export function walkWith(to: { x: number; y: number; z: number }) {
@@ -275,7 +279,7 @@ export function walkWith(to: { x: number; y: number; z: number }) {
   const at = beside(to, obs, MUSEUM); if (at) { jumped = now; return go(goalAt(at), () => { walk(); e.teleport(...at) }) }
 }
 /** "Take me there". */
-export function visitStation(id: string) { const s = STATION_BY_ID[id]; if ((s && shut(s.zone)) || !stationShown(id)) return; travel(goalOf({ station: id }), () => standAt(id)); setPage({ sheet: null }) }
+export function visitStation(id: string) { const s = STATION_BY_ID[id]; if ((s && shut(s.zone)) || !stationShown(id)) return; travel(goalOf({ station: id }), () => standAt(id)); setPage({ sheet: null }); handsFree() }
 /** Opens the work in front, or walks up to one that is farther off and opens it there. */
 export function openPiece(id: string) { if (pressOf(id) === 'none') return; setPage({ station: null }); engine?.visitor.approach(id) }
 

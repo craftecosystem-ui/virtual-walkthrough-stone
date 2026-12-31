@@ -81,6 +81,7 @@ export const bn: Words = {
     'help.touch': 'টাচ',
     'help.drag': 'টেনে আনুন',
     'help.turn': 'ঘুরুন',
+    'help.upDown': 'উপরে ও নিচে তাকান',
     'help.run': 'দৌড়ান',
     'help.swim': 'জলে: উপরে উঠুন, ডুব দিন',
     'help.walkTo': 'কোনো জায়গায় হেঁটে যান',

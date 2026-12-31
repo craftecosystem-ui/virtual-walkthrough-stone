@@ -1,8 +1,8 @@
 /**
  * What somebody meets who comes here for the first time and presses: seconds from the link to the button, from the press until they stand inside, until they can walk after skipping the flight, and how long rooms they have seen are dark when they jump back.
- *   node scripts/look/press.mjs <address> <enter|soon|back|pictures> [out folder]      LINE=3 with thinline.sh: behind that line; TELL=1: only told, never red (the museum that is live)
+ *   node scripts/look/press.mjs <address> <enter|soon|back|keys|pictures> [out folder]      LINE=3 with thinline.sh: behind that line; TELL=1: only told, never red (the museum that is live)
  * enter: waits for "Enter", presses, and skips the flight three seconds later. soon: presses "Enter without waiting" as soon as it is offered, and watches what is still coming. back: jumps through four rooms and at once back to each.
- * pictures: the same places by the same light, to be laid beside those of the other address. Every case begins in a browser that has never been here.
+ * keys: a jump on the small map by keyboard, then the arrows, Page Up and Page Down, and a menu of the toolbar closed.   pictures: the same places by the same light, to be laid beside those of the other address. Every case begins in a browser that has never been here.
  */
 import fs from 'node:fs'
 import net from 'node:net'
@@ -25,7 +25,7 @@ await p.evaluateOnNewDocument(() => {
   setInterval(look, 50); const f = () => { look(); requestAnimationFrame(f) }; requestAnimationFrame(f)
 })
 const url = (more) => `${at}/gallery?quality=high&noanalytics&nolive&lang=en&hour=day${more}`, till = (f, ms, ...a) => p.waitForFunction(f, { timeout: ms, polling: 100 }, ...a).then(() => true, () => false), seen = () => p.evaluate(() => ({ ...window.__press, now: performance.now(), phase: window.__museum?.store.getState().phase, zone: window.__museum?.store.getState().zone })), s1 = (ms) => +(ms / 1000).toFixed(1)
-await p.goto(url(what === 'back' || large ? '&autostart&noarrival' : ''), { waitUntil: 'domcontentloaded', timeout: 300000 })
+await p.goto(url(what === 'back' || what === 'keys' || large ? '&autostart&noarrival' : ''), { waitUntil: 'domcontentloaded', timeout: 300000 })
 const push = (css) => p.evaluate((css) => { const n = document.querySelector(css); if (!n) return false; window.__press.press = performance.now(); n.click(); return true }, css), MOST = Number(process.env.MOST ?? 840) * 1000
 if (what === 'enter') {
   const there = await till(() => !!document.querySelector('.ui-entry__enter:not([disabled])'), MOST); row.enter = s1(await p.evaluate(() => performance.now())); say(there, `"Enter" is there after ${row.enter} s`)
@@ -43,6 +43,16 @@ if (what === 'back') {
   await till(() => window.__museum?.store.getState().phase === 'walk' && window.__museum.engine.post.fade > 0.95, MOST); row.enter = s1((await seen()).now); console.log(`     inside after ${row.enter} s`); row.first = []; row.back = []; const rooms = (process.env.ROOMS ?? 'rim,hall,stepwell').split(',')
   for (const z of rooms) { row.first.push(tellOf(await go(z, 300000))); await wait(3000) } for (const z of rooms) { row.back.push(tellOf(await go(z, 120000), true)); await wait(1000) }
   say(row.back.every((r) => r.ok && r.after < 4), 'a room that has been seen is there within four seconds')
+}
+if (what === 'keys') {
+  const on = () => p.evaluate(() => { const v = window.__museum.engine.visitor, a = document.activeElement; return { view: a?.tagName === 'CANVAS', at: a?.className?.baseVal ?? a?.className ?? '', yaw: v.yaw, pitch: v.pitch, zone: window.__museum.store.getState().zone, x: v.pos.x, z: v.pos.z } }), hold = async (k, ms = 900) => { await p.keyboard.down(k); await wait(ms); await p.keyboard.up(k); await wait(900) }
+  await till(() => window.__museum?.store.getState().phase === 'walk' && window.__museum.engine.post.fade > 0.95, MOST); await p.setViewport({ width: 1280, height: 720 }); await wait(1500)
+  if (!(await p.$('.ui-map [data-room="court"]'))) { await p.keyboard.press('m'); await wait(1000) }
+  const found = await p.evaluate(() => { const r = document.querySelector('.ui-map [data-room="court"]'); r?.focus(); return !!r && document.activeElement === r }); say(found, 'a room of the small map has the focus'); await p.keyboard.press('Enter')
+  await till(() => window.__museum.store.getState().zone === 'court' && window.__museum.engine.post.fade > 0.95 && !window.__museum.engine.flight, 120000); await wait(1500); const a = await on(); say(a.view, `after the jump the 3D view has the keys (${a.at || 'the view'}), in ${a.zone}`)
+  await hold('ArrowRight'); const b1 = await on(); say(Math.abs(b1.yaw - a.yaw) > 0.05, `the arrow turns: ${(b1.yaw - a.yaw).toFixed(2)}`); await hold('ArrowUp', 1500); const c = await on(); say(Math.hypot(c.x - b1.x, c.z - b1.z) > 0.2, `the arrow walks: ${Math.hypot(c.x - b1.x, c.z - b1.z).toFixed(1)} m`)
+  await hold('PageUp'); const d = await on(); say(d.pitch > c.pitch + 0.05, `Page Up looks up: ${(d.pitch - c.pitch).toFixed(2)}`); await hold('PageDown', 1500); const e = await on(); say(e.pitch < d.pitch - 0.05, `Page Down looks down: ${(e.pitch - d.pitch).toFixed(2)}`)
+  for (const how of ['Escape', 'Enter']) { const got = await p.evaluate(() => { const n = document.querySelector('.ui-hud .ui-quality > button, .ui-hud .ui-lang > button'); n?.focus(); n?.click(); return !!n }); await wait(400); if (how === 'Enter') await p.evaluate(() => document.activeElement?.click()); else await p.keyboard.press('Escape'); await wait(500); const m = await on(); say(got && m.view, `a menu of the toolbar closed by ${how}: the view has the keys (${m.at || 'the view'})`) }
 }
 if (large) {
   await till(() => window.__museum?.store.getState().phase === 'walk' && window.__museum.engine.post.fade > 0.95, MOST); await p.addStyleTag({ content: '.st > :not(canvas):not(:has(canvas)){visibility:hidden!important}' })
