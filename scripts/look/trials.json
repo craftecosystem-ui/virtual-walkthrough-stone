@@ -1,10 +1,10 @@
 [
-  ["visit/all/live", "macos-15"],
+  ["one/6/here", "macos-15"],
   ["visit/enter/live", "windows-latest"],
   ["visit/back/live", "windows-latest"],
   ["jumps/0/here", "macos-15"],
-  ["lamps/0/here", "macos-15"],
-  ["fly/6/here", "macos-15"],
+  ["lamps/day/here", "windows-latest"],
+  ["lamps/night/here", "windows-latest"],
   ["door/6/here", "windows-latest"],
   ["door/3/here", "windows-latest"],
   ["passes/1/here", "windows-latest"],

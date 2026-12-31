@@ -3,9 +3,9 @@
 set -uo pipefail
 [ "$RUNNER_OS" = macOS ] && export CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 IFS=/ read -r what how of <<< "$1"; HERE=http://localhost:3199 LIVE=https://carved-mountain.vercel.app; at=$HERE; [ "$what" = pictures ] && { export PART=$how; how=0; }; [ "$of" = live ] && { at=$LIVE; export TELL=1 ONLY_TELL=1; }
-if [ "$of" != live ]; then
-  case $what$([ "$RUNNER_OS" = Windows ] && [ "$how" != 0 ] && [[ ! "$what" =~ ^(passes|read)$ ]] && echo -door) in
-    cut|quick|thin|mac|fly|door|*-door) export REAL=https://d3rtt6mxyznwx8.cloudfront.net/stone/assets/a556a7f1e1e2; node -e "import('./scripts/look/slow.mjs').then((m) => m.play())" ;; # the CDN is played by the door the browser goes through
+if [ "$of" != live ] && [ "$of" != shown ]; then # shown: built and served already
+  case $what$([ "$RUNNER_OS" = Windows ] && [ "$how" != 0 ] && [[ ! "$what" =~ ^(passes|read|lamps)$ ]] && echo -door) in
+    cut|quick|thin|mac|one|fly|door|*-door) export REAL=https://d3rtt6mxyznwx8.cloudfront.net/stone/assets/a556a7f1e1e2; node -e "import('./scripts/look/slow.mjs').then((m) => m.play())" ;; # the CDN is played by the door the browser goes through
     *) export S3_PUBLIC_BASE_URL=https://d3rtt6mxyznwx8.cloudfront.net S3_PREFIX=stone/; node scripts/deploy/pieces.mjs build; node scripts/deploy/world.mjs build ;; # as on Vercel, with the files that lie there
   esac
   [ "$what" = studio ] && { node scripts/look/studio.mjs page; [ "$how" = before ] && git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- src/admin/pipeline; }
@@ -30,12 +30,14 @@ case $what in
   studio) node scripts/look/studio.mjs $at ;; # before: with the helpers of the version that is live, which is to be red
   # the same Mac: the same places in the live museum and in this one, on one sheet
   look) for a in $LIVE $HERE; do node scripts/look/press.mjs $a pictures out/pictures-0-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; pip3 install --quiet --break-system-packages pillow; python3 scripts/look/sheet.py out out/sheet.jpg || bad=1; exit ${bad:-0} ;;
+  # all that needs a Mac's chip and no older engine, one after another on one machine: the live museum visited, the flight behind a thin line, and the longest piece of a traced photograph
+  one) for c in enter back home; do echo "--- live, $c"; NET=1 SHOTS=1 TELL=1 node scripts/look/press.mjs $LIVE $c out/visit-$c || bad=1; done; bash scripts/look/trial.sh fly/$how/shown || bad=1; echo "--- photograph"; MOST=150 npx tsx scripts/look/cut.mjs out/photograph high floor 6 || bad=1; exit ${bad:-0} ;;
   # the whole flight behind a line of so many Mbit/s, live and here: whether it is ever dark on the way
   fly) for a in $LIVE $HERE; do echo "--- fly $a"; FLY=1 DOOR=$how TELL=$([ $a = $LIVE ] && echo 1) node scripts/look/press.mjs $a enter out/$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; exit ${bad:-0} ;;
   # seconds until "Enter" with this engine and with that of AGAINST, on one machine in the same minutes, each behind a line of its own
   door) (GATE=3997 SHUT=1 DOOR=$how node scripts/look/press.mjs http://localhost:3198 enter out/old > old.log 2>&1) & GATE=3998 SHUT=1 DOOR=$how node scripts/look/press.mjs $HERE enter out/new; bad=$?; wait; echo "--- the older engine"; cat old.log; exit $bad ;;
   # the Sanctum's two lamps from near by, by day and by night, live and here
-  lamps) for h in day night; do for a in $LIVE $HERE; do HOUR=$h PART=1 TELL=1 node scripts/look/press.mjs $a pictures out/$h/pictures-0-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; done; pip3 install --quiet --break-system-packages pillow; for h in day night; do python3 scripts/look/sheet.py out/$h out/$h.jpg || bad=1; done; exit ${bad:-0} ;;
+  lamps) for a in $LIVE $HERE; do HOUR=$how PART=1 TELL=1 node scripts/look/press.mjs $a pictures out/pictures-0-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; pip3 install --quiet --break-system-packages pillow || pip install --quiet pillow; { python3 scripts/look/sheet.py out out/sheet.jpg || python scripts/look/sheet.py out out/sheet.jpg; } || bad=1; exit ${bad:-0} ;;
   # one machine, by turns, three times: the first jump into the farthest room, at once after the door
   far) for k in 1 2 3; do for a in $LIVE $HERE; do echo "--- far $k $a"; ONLY_TELL=$([ $a = $LIVE ] && echo 1) WATCH=20 CASES=jump node scripts/look/coming.mjs $a high 0 out/$k-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; done; exit ${bad:-0} ;;
   line) MOST=900 bash scripts/look/thinline.sh "$how" scripts/look/thinline.mjs $at out ;;
