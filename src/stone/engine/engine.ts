@@ -461,7 +461,7 @@ export class Engine {
   private missing(zone: P.ZoneId, now = performance.now()) {
     if (now - this.askedFor < 100 && zone === this.askedIn) return; this.askedFor = now; this.askedIn = zone; const p = this.camera.position
     const lost = bereft([...this.placed.values()].map((q) => ({ zone: q.slot.zone, metres: Math.hypot(q.slot.x - p.x, q.slot.z - p.z), here: !!q.far, lost: q.lost > 0 && !this.rooms.hopeless(this.urlOf(q, 'far')) })), this.needed(zone), this.about?.works)
-    let owing = 0, more = false; for (const q of this.placed.values()) if (!q.far && q.lost < 0 && !this.rooms.here([this.urlOf(q, 'far')])) { more = true; if (q.slot.zone === zone) owing++ } this.sparse &&= more
+    let owing = 0, more = false; for (const q of this.placed.values()) if (!q.far && q.lost < 0 && !this.rooms.here([this.urlOf(q, 'far')])) { more ||= this.hops(works(q.slot.zone)) < NEVER /* on a thin line the farthest are not fetched ahead at all */; if (q.slot.zone === zone) owing++ } this.sparse &&= more
     if (!owing || this.owes.zone !== zone) this.owes = { zone, since: now }; if (now - this.owes.since < 600) owing = 0 // not for what is here within a moment
     if (lost !== get().lost || owing !== get().owing) set({ lost, owing })
   }

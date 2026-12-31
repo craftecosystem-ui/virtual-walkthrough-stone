@@ -53,8 +53,8 @@ let heard = 0
 export const lastByte = () => heard
 
 /** What has come of files that were broken off or let go of, by the name the museum knows them by: the next question asks only for the rest. Not for what is sent packed, where no place in the file can be named. */
-interface Part { b: Uint8Array<ArrayBuffer>; n: number; whole: number; /** its rest was asked for, and nothing came */ vain?: boolean }
-const parts = new Map<string, Part>(), WORTH = 65536, STORE = 64e6
+interface Part { b: Uint8Array<ArrayBuffer>; n: number; whole: number; /** its rest was asked for, and the question was refused before anybody answered */ vain?: boolean }
+const parts = new Map<string, Part>(), WORTH = 65536, STORE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 24e6 : 64e6 // a device held in the hand has less room
 /** A host has given the rest of a file to this browser. Until then one question in vain is enough to ask for the whole again: an older browser may not be allowed to name a place in another host's file. */
 let proven = false
 const keep = (k: string, p: Part) => { parts.delete(k); parts.set(k, p); let sum = 0; for (const q of parts.values()) sum += q.b.length; for (const [j, q] of parts) { if (sum <= STORE || j === k) break; sum -= q.b.length; parts.delete(j) } }
@@ -64,20 +64,20 @@ export const flowing = new Set<string>()
 /** Runs once: the whole body and its kind, or an error. `longer`: so many times as long it may stand still while others arrive. */
 async function once(url: string, o: Asking, past: boolean, squeezed = false, longer = 1, name = url): Promise<{ body: ArrayBuffer; type: string }> {
   const stop = new AbortController(), off = () => stop.abort(ended(o.signal!)), silent = o.silent ?? SILENT, queued = Math.max(silent, o.queued ?? QUEUED), among = o.among ?? silent, own = o.there ? Math.max(silent, o.alone ?? QUEUED) : queued
-  const left = squeezed ? undefined : parts.get(name), had = left?.vain && !proven ? undefined : left; if (had) had.vain = true; let sofar: Part | null = null
+  const left = squeezed ? undefined : parts.get(name), had = left?.vain && !proven ? undefined : left; let sofar: Part | null = null
   let last = performance.now(), bell: ReturnType<typeof setTimeout> | undefined
   const said = () => { last = heard = performance.now(); o.there?.brings(last) }
-  // a page that stood still for seconds under its own work has not heard what came meanwhile: that is not the CDN's silence, so its patience only runs while the page does
-  const step = o.there ? Math.min(silent, 500) : silent; let due = last + step, still = 0
+  // a page that stood still for seconds under its own work has not heard what came meanwhile: that is no host's silence, so its patience only runs while the page does
+  const step = Math.min(silent, 500); let due = last + step, still = 0
   let judging = false
   const watch = () => {
-    const t = performance.now(), near = o.there; if (near) still += Math.max(0, t - due - 50)
+    const t = performance.now(), near = o.there; still += Math.max(0, t - due - 50)
     // none is thrown away while its host lives, unless it alone has stood still for long: then whoever passed it on has died
     const heardLast = Math.max(last, near ? near.heard : heard), came = near ? near.came : heard, end = Math.max(last + own, Math.min(last + own * longer, came + among)), left = (near ? end : Math.min(heardLast + silent, end)) + still - t
     if (left <= 0) return stop.abort(new Lost(url, 0, 'went silent', true, !!near, came > last && t - still - came < among))
     // silence is only a reason to ask whether the host is there
     if (near && !judging && heardLast + silent + still <= t) { judging = true; void near.alive(url, o.get, o.answer).then((yes) => { judging = false; if (!yes && Math.max(last, near.heard) === heardLast) stop.abort(new Lost(url, 0, 'went silent', true)) }) }
-    const wait = (near ? Math.min(left, step) : left) + 5; due = t + wait; bell = setTimeout(watch, wait)
+    const wait = Math.min(left, step) + 5; due = t + wait; bell = setTimeout(watch, wait)
   }
   o.signal?.addEventListener('abort', off, { once: true }); bell = setTimeout(watch, step)
   // a `get` or a body that does not listen to its signal is left behind all the same
@@ -85,7 +85,7 @@ async function once(url: string, o: Asking, past: boolean, squeezed = false, lon
   try {
     const r = await Promise.race([(o.get ?? fetch)(url, { signal: stop.signal, ...(past ? { cache: 'reload' as const } : {}), ...(had ? { headers: { range: `bytes=${had.n}-` } } : {}) }), over]); said()
     // the rest and nothing else: whatever does not fit is asked for anew from its beginning
-    const rest = !!had && r.status === 206 && Number(r.headers.get('content-length')) === had.whole - had.n; if (had && !rest) { parts.delete(name); if (r.status === 206 || r.status === 416) { void r.body?.cancel().catch(() => {}); throw new Lost(url, 0, 'gave another part than it was asked for') } }
+    const rest = !!had && r.status === 206 && Number(r.headers.get('content-length')) === had.whole - had.n && !r.headers.get('content-encoding'); if (had && !rest) { parts.delete(name); if (r.status === 206 || r.status === 416) { void r.body?.cancel().catch(() => {}); throw new Lost(url, 0, 'gave another part than it was asked for') } }
     if (!r.ok) { void r.body?.cancel().catch(() => {}); throw new Lost(url, r.status, String(r.status)) }
     o.there?.serves(); const type = r.headers.get('content-type') ?? '', packed = squeezed || !!r.headers.get('content-encoding'), whole = packed ? 0 : rest ? had.whole : Number(r.headers.get('content-length')) || 0
     if (!r.body && !rest) { const body = await Promise.race([r.arrayBuffer(), over]); line.came(body.byteLength, { packed, whole: true }); return { body, type } }
@@ -98,10 +98,11 @@ async function once(url: string, o: Asking, past: boolean, squeezed = false, lon
     }
     if (cutOff(to, n)) throw new Lost(url, 0, `broke off at ${n}`)
     if (n < whole) throw new Lost(url, 0, `broke off at ${n} of ${whole}`)
-    sofar = null; if (rest) handing.over(url, to)
+    sofar = null; parts.delete(name); if (rest) handing.over(url, to)
     return { body: n === to.length ? to.buffer : to.buffer.slice(0, n), type }
   } catch (e) {
     if (stop.signal.aborted) throw ended(stop.signal)
+    if (had && !(e instanceof Lost)) had.vain = true
     throw e instanceof Lost ? e : new Lost(url, 0, String(e))
   } finally { clearTimeout(bell); o.signal?.removeEventListener('abort', off); flowing.delete(name); if (sofar && sofar.n >= WORTH && sofar.n < sofar.whole) keep(name, sofar) }
 }
@@ -110,7 +111,7 @@ const pause = (ms: number, s?: AbortSignal) => new Promise<void>((ok, no) => { c
 /** Tells the service worker that a download of this address is given up: it would else go on fetching it for nobody, 60 million bytes on one slow line. A helper has no way to it but by the page (helper.worker.ts). */
 export const letting = { go: (url: string) => { try { navigator.serviceWorker?.controller?.postMessage({ type: 'LET_GO', url }) } catch { /* there is none */ } } }
 /** The service worker keeps no part of a file, and what was put together out of two it has never seen: it is given the whole, for the next visit. */
-export const handing = { over: (url: string, b: Uint8Array) => { try { navigator.serviceWorker?.controller?.postMessage({ type: 'KEEP', url, body: b }) } catch { /* there is none */ } } }
+export const handing = { over: (url: string, b: Uint8Array) => { if (url.includes('/pieces/')) return /* the browser's own store keeps those */; try { navigator.serviceWorker?.controller?.postMessage({ type: 'KEEP', url, body: b }) } catch { /* there is none */ } } }
 /** At the CDN: twice, the second time past the service worker, as long as the host is there; and as often as it takes while it serves others, for the site would only put one more file on the same full line. Nothing, if the site is to be asked. */
 async function there(url: string, o: Asking, from: Home) {
   for (let past = false, longer = 1, vain = 0; ; past = true) {
@@ -138,10 +139,10 @@ async function asked(url: string, o: Asking) {
       if (o.signal?.aborted) throw ended(o.signal)
       // a sculpture is nowhere else: it is asked for by way of the site, and given up for now where that host is silent still or has long been dead; it is asked for again quietly (rooms.ts)
       vain = from.hopeless(url); dead = vain && from.dead; if (dead && !from.probes()) throw new Lost(url, 0, 'its host is away', true)
-      return await once(own, vain ? { ...o, silent: Math.min(o.silent ?? QUIET, QUIET), among: o.among ?? o.silent ?? SILENT, there: from } : o, k > 0, false, longer, url)
+      return await once(own, vain ? { ...o, silent: Math.min(o.silent ?? QUIET, QUIET), among: o.among ?? o.silent ?? SILENT, there: from } : o, k > 0, false, longer, own === url ? url : own /* a small copy goes on with nothing of the large one */)
     } catch (e) {
+      if (!k && !small && !o.get && (o.signal?.aborted || (e instanceof Lost && e.passing))) letting.go(new URL(own, location.href).href)
       if (o.signal?.aborted || !(e instanceof Lost)) throw e
-      if (e.passing && !k && !small && !o.get) letting.go(new URL(own, location.href).href)
       if ((others = e.others)) longer *= 2 // it had not had its turn: that is no reason to do without it
       else if (vain && !e.queued) from.lost(e.status, e.mute)
       if (!others && ((vain && (dead || e.mute)) || !e.passing || (e.mute ? ++hangs >= (o.hangs ?? Infinity) : fails++ >= pauses.length && !(o.needed && performance.now() - heard < NOTHING)))) throw e

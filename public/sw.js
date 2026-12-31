@@ -83,9 +83,10 @@ self.addEventListener('message', (event) => {
 async function kept(address, body) {
   const url = new URL(address, self.location.origin)
   const path = url.origin === self.location.origin ? url.pathname : (CDN_WORLD.exec(url.pathname) || [])[1]
-  if (OWN_STORE || !path || !ROOM.test(path) || !body || !body.byteLength) return
-  const type = path.endsWith('.ktx2') ? 'image/ktx2' : 'model/gltf-binary'
-  await (await caches.open(STATIC)).put(self.location.origin + path, new Response(body, { headers: { 'content-type': type, 'content-length': String(body.byteLength) } }))
+  const picture = !!path && url.origin !== self.location.origin && WORLD_IMAGE.test(path) // as the answers below name them
+  if (OWN_STORE || !path || !(picture || ROOM.test(path)) || !body || !body.byteLength) return
+  const type = picture ? 'image/webp' : path.endsWith('.ktx2') ? 'image/ktx2' : 'model/gltf-binary'
+  await (await caches.open(STATIC)).put(picture ? url.href : self.location.origin + path, new Response(body, { headers: { 'content-type': type, 'content-length': String(body.byteLength) } }))
   await trim(STATIC, MAX_STATIC)
 }
 

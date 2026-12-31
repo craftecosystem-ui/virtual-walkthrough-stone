@@ -37,6 +37,6 @@ test('a model whose end is missing is lost, though it came packed and nothing el
   await assert.rejects(bytes('/a.glb', { get: (async () => send(40)) as unknown as typeof fetch, pauses: [1] }), (e: Lost) => e.passing)
 })
 test('a room’s file put together out of two parts is kept under the room’s name, and nothing else is', async () => {
-  const w = worker(CHROME); await w.say({ type: 'KEEP', url: 'https://cdn.example/stone/assets/abcdef012345/world/court.01234567.ktx2', body: new Uint8Array(9) }); await w.say({ type: 'KEEP', url: '/api/content', body: new Uint8Array(9) })
+  const w = worker(CHROME); await w.say({ type: 'KEEP', url: 'https://cdn.example/stone/assets/abcdef012345/world/court.01234567.ktx2', body: new Uint8Array(9) }); const far = 'https://cdn.example/stone/assets/abcdef012345/world/rock.webp'; await w.say({ type: 'KEEP', url: far, body: new Uint8Array(9) }); assert.ok(w.store.has(far)); await w.say({ type: 'KEEP', url: '/api/content', body: new Uint8Array(9) })
   assert.deepEqual([...w.store].filter((u) => /court|api/.test(u)), [HERE + '/world/court.01234567.ktx2']); const m = worker(MAC); await m.say({ type: 'KEEP', url: '/world/court.01234567.ktx2', body: new Uint8Array(9) }); assert.equal(m.store.size, 0)
 })
