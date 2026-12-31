@@ -3,8 +3,12 @@ import { test } from 'node:test'
 import { compiled, Crew, DOUBT, Quiet, Vain, VAIN } from '../../src/stone/engine/patience'
 import { picture } from '../../src/stone/engine/unpacker'
 
-/** A clock that goes on only when somebody waits, so that minutes take no time. */
-const clock = () => { let t = 0; return { now: () => t, wait: async (ms: number) => { t += ms; await new Promise((r) => setImmediate(r)) } } }
+/** A clock that goes on only when everybody waits, always to whoever wakes first, so that minutes take no time and two who wait do not make it run twice as fast. */
+const clock = () => {
+  let t = 0, due = false; const asleep: { at: number; wake: () => void }[] = []
+  const next = () => { due = false; const s = asleep.sort((a, b) => a.at - b.at).shift(); if (!s) return; t = Math.max(t, s.at); s.wake(); if (asleep.length) turn() }, turn = () => { if (!due) { due = true; setImmediate(next) } }
+  return { now: () => t, wait: (ms: number) => new Promise<void>((wake) => { asleep.push({ at: t + ms, wake }); turn() }) }
+}
 /** A renderer whose programs become ready at the times given. */
 const painter = (at: number[], now: () => number, lost = () => false) => {
   const kinds = at.map((ms) => ({ ms })), of = new Map(kinds.map((k) => [k, { currentProgram: { isReady: () => now() >= k.ms } }]))
