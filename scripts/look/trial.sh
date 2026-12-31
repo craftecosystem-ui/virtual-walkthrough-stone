@@ -39,7 +39,7 @@ case $what in
   # seconds until "Enter" with this engine and with that of AGAINST, on one machine in the same minutes, each behind a line of its own
   door) (GATE=3997 SHUT=1 DOOR=$how node scripts/look/press.mjs http://localhost:3198 enter out/old > old.log 2>&1) & GATE=3998 SHUT=1 DOOR=$how node scripts/look/press.mjs $HERE enter out/new; bad=$?; wait; echo "--- the older engine"; cat old.log; exit $bad ;;
   # the Sanctum's two lamps from near by, by day and by night, live and here
-  lamps) for a in $LIVE $HERE; do HOUR=$how PART=1 TELL=1 node scripts/look/press.mjs $a pictures out/pictures-0-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; pip3 install --quiet --break-system-packages pillow || pip install --quiet pillow; { python3 scripts/look/sheet.py out out/sheet.jpg || python scripts/look/sheet.py out out/sheet.jpg; } || bad=1; exit ${bad:-0} ;;
+  lamps) for a in $([ -n "${BESIDE:-}" ] && echo $LIVE) $HERE; do HOUR=$how PART=1 TELL=1 node scripts/look/press.mjs $a pictures out/pictures-0-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; pip3 install --quiet --break-system-packages pillow || pip install --quiet pillow; { python3 scripts/look/sheet.py out out/sheet.jpg || python scripts/look/sheet.py out out/sheet.jpg; } || bad=1; exit ${bad:-0} ;;
   # one machine, by turns, three times: the first jump into the farthest room, at once after the door
   far) for k in 1 2 3; do for a in $LIVE $HERE; do echo "--- far $k $a"; ONLY_TELL=$([ $a = $LIVE ] && echo 1) WATCH=20 CASES=jump node scripts/look/coming.mjs $a high 0 out/$k-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; done; exit ${bad:-0} ;;
   line) MOST=900 bash scripts/look/thinline.sh "$how" scripts/look/thinline.mjs $at out ;;

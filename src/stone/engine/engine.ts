@@ -516,7 +516,7 @@ export class Engine {
     { const w = walls[0]?.mesh.children[0] as THREE.Mesh | undefined, t = w && new THREE.Mesh(w.geometry, lit) /* whole: of its patches none is chosen yet */; if (t) { t.matrixAutoUpdate = false; t.matrix.copy(w.matrixWorld) } if (t) await this.drenched.heard(t).then(() => { const f = new THREE.Mesh(t.geometry, far); f.matrixAutoUpdate = false; f.matrix.copy(t.matrix); return this.drenched.heard(f, false) }).catch((e) => console.warn('[stone] a first drawing not made aside', e)); if (this.dead) return }
     // from here on in one go: the plain pillars, one of each where it stands, go on casting shadows and bouncing the photograph's rays, but are not looked at any more
     for (const c of walls) for (const m of c.mesh.children) (m as THREE.Mesh).material = lit; if (l.group.children.length && plain) this.scene.remove(plain.mesh)
-    this.scene.add(l.group, l.first); l.ready = true; if (!this.stocked && get().rain) void this.wetted(); this.rooms.spent(l.files); this.redoCubes(get().zone)
+    this.scene.add(l.group, l.first); l.ready = true; this.dull.add(l.id); if (!this.stocked && get().rain) void this.wetted(); this.rooms.spent(l.files); this.redoCubes(get().zone)
   }
   /** The great panels' own carving: fetched once the first rooms stand, or at once if their gallery comes into sight before that. */
   private panelled = false
@@ -1155,7 +1155,7 @@ export class Engine {
     const now = performance.now(), left = this.weight(a.files), lost = (f: string[] = []) => f.some((u) => this.rooms.hopeless(u)), stone = a.sees.every((z) => { const s = this.late.get(z), l = this.lits.get(z); return (!s || lost(s.files)) && (!l || lost(l.files) || (l.ready && !l.asleep)) }), art = this.sparse || [...this.placed.values()].every((q) => q.far || this.rooms.hopeless(this.urlOf(q, 'far')) || !a.sees.includes(q.slot.zone) || !expected(q.slot.zone, Math.hypot(q.slot.x - a.x, q.slot.z - a.z), a.zone))
     const here = stone && art && !this.waker.busy && !(this.visitor.part && !inPart(a.x, a.z)); if (!a.trying && !a.tested) { a.trying = true; void this.rehearse(a).then((all) => { a.trying = false; if (here && all) a.tested = true }) } // what has come already is made ready while the rest is on its way
     const dark = a.sees.filter((z) => { const l = this.lits.get(z); return l && !l.ready && !lost(l.files) }).length // seconds still to come: the line, then each room's light, then the trial of the view
-    return { k: a.bar.step((now - a.since) / 1000, left / (line.speed || 2) + 0.5 * dark + (a.tested ? 0.2 : 1.5)), ready: here && a.tested && !(raining && ((this.stale > 0 && now - this.stale > 250) /* the weather has just settled: its reflections are due in a moment */ || this.behind.has(a.zone) || this.cubeJobs.some((j) => j[0] === a.zone) || (!!get().rain && now - a.since < 4000 && !this.drenched.settled((m) => this.roomFor(m) === a.zone, this.rain?.fallen ?? 0)))), silent: left > 0 && now - Math.max(lastByte(), a.since) > LINE }
+    return { k: a.bar.step((now - a.since) / 1000, left / (line.speed || 2) + 0.5 * dark + (a.tested ? 0.2 : 1.5)), ready: here && a.tested && !this.bleak(a.zone) && !(raining && ((this.stale > 0 && now - this.stale > 250) /* the weather has just settled: its reflections are due in a moment */ || this.behind.has(a.zone) || this.cubeJobs.some((j) => j[0] === a.zone) || (!!get().rain && now - a.since < 4000 && !this.drenched.settled((m) => this.roomFor(m) === a.zone, this.rain?.fallen ?? 0)))), silent: left > 0 && now - Math.max(lastByte(), a.since) > LINE }
   }
   /** Whether somebody waits for a place whose files are still on their way: the line is theirs alone. */
   private get awaiting() { return !!this.aimed && this.weight(this.aimed.files) > 0 }
@@ -1171,7 +1171,7 @@ export class Engine {
         ...[...this.lits.values()].filter((l) => l.ready && up(l.id)).flatMap((l) => l.group.children.map((o) => [l.group, o])),
         ...[...this.placed.values()].filter((q) => q.far && up(q.slot.zone)).map((q) => [q.root, q.far!])]
       // where a picture takes seconds, only what one sees on arriving, and a little beside it: all of the Hall and what shows from it took a minute and a half. The rest goes over as they turn to it
-      let looks: THREE.Frustum | null = null; if (crawling() && a.yaw !== undefined) { const see = new THREE.PerspectiveCamera(Math.min(110, this.camera.fov + 20), this.camera.aspect, 0.05, 900); see.position.copy(cam.position); see.rotation.y = (a.yaw * Math.PI) / 180; see.updateMatrixWorld(); looks = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(see.projectionMatrix, see.matrixWorldInverse)) }
+      let looks: THREE.Frustum | null = null; if (crawling() && a.yaw !== undefined) { const see = new THREE.PerspectiveCamera(Math.min(110, this.camera.fov + 20), this.camera.aspect, 0.05, 900); see.position.copy(cam.position); see.rotation.y = (-a.yaw * Math.PI) / 180 /* as the visitor turns their head */; see.updateMatrixWorld(); looks = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(see.projectionMatrix, see.matrixWorldInverse)) }
       const meets = (o: THREE.Object3D) => { if (!looks) return true; let is = false; o.updateWorldMatrix(true, true); o.traverse((n) => { if (!is && (n as THREE.Mesh).isMesh) is = !n.frustumCulled || looks!.intersectsObject(n) }); return is }
       const known = new Map<THREE.Material, boolean>(), todo = all.filter(([, o]) => !a.made.has(o!) && !this.lies(o!, known) && meets(o!)); if (!todo.length) return true
       await Promise.all([...new Set(todo.map(([root]) => root!))].map((root) => this.gl.compileAsync(root, cam, this.scene)))
@@ -1554,13 +1554,18 @@ export class Engine {
   }
   private expoAt(z: P.ZoneId) { const e = EXPO[z], w = this.cur.w; return Math.exp(Math.log(e[0]) * w[0] + Math.log(e[1]) * w[1] + Math.log(e[2]) * w[2]) } // an eye adapts by multiplying
 
+  /** Rooms whose own light has come since what they mirror was drawn. */
+  private dull = new Set<string>()
+  /** Whether what this room mirrors has not been drawn in its light yet, and will be in a moment: its floor is flat grey until then. */
+  private bleak(z?: P.ZoneId) { return !!z && (this.dull.has(z) || this.stoneU.get(z)?.uCubeOn?.value === 0) && this.cubeJobs.some((j) => j[0] === z) }
   private queueCube(z: P.ZoneId) { for (let f = 0; f < 6; f++) this.cubeJobs.push([z, f]) }
   /** Reflections for polished stone: one face of one room per frame, only when the hour has changed. */
   private cubeStep() {
     if (this.struck) return // no reflection keeps the light of a flash
     if (waited()) return // somebody has just asked for something: this frame is theirs
     if (this.behind.size && !this.cubeJobs.length) { const p = this.camera.position, soon = this.sight?.around(p.x, p.z, AHEAD); for (const k of [...this.behind]) if (!soon || soon.has(k) || this.aimed?.sees.includes(k)) { this.behind.delete(k); this.queueCube(k) } } // some steps before it can be seen, or while a jump to it waits
-    const job = this.cubeJobs.shift(); if (!job) return
+    // what the floor mirrors where somebody is about to stand comes before that of any other room
+    const next = Math.max(0, this.cubeJobs.findIndex((j) => j[0] === this.aimed?.zone)), job = this.cubeJobs.splice(next, 1)[0]; if (!job) return
     const [z, f] = job, c = CUBES[z]!, size = this.grade.cube; let rt = this.cubes.get(z)
     if (!rt) { rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.cubes.set(z, rt) }
     const cam = new THREE.PerspectiveCamera(-90, 1, 0.1, 9000), D = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]][f], UP = [[0, 1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [0, 1, 0], [0, 1, 0]][f]
@@ -1573,7 +1578,7 @@ export class Engine {
     const w = this.moon.uniforms.uMoonW.value, was = w.x; w.x = 0 // polished stone mirrors the night's own glow, as it always did
     rt.texture.generateMipmaps = f === 5; this.gl.setRenderTarget(rt, f); const face_ = () => this.gl.render(this.scene, cam); if (this.clouds) this.clouds.without(face_); else face_(); this.gl.setRenderTarget(null); w.x = was; for (const m of [this.stands, ...this.standsBy]) if (m) m.visible = true
     this.extras(true); st.forEach((u, i) => { u.uCube.value = on[i][0]; if (u.uCubeOn) u.uCubeOn.value = on[i][1] })
-    if (f === 5) { for (const s of P.STATIONS) { const l = s.zone === z && this.makers[s.id] ? this.stationUniforms(s) : null; if (l) { l.uCube.value = rt.texture; l.uCubeOn.value = 1 } } const u = this.stoneU.get(z); if (u) { u.uCube.value = rt.texture; u.uCubeOn.value = 1 } for (const q of this.placed.values()) if (q.slot.zone === z) { q.uniforms.uCube.value = rt.texture; q.uniforms.uCubeOn.value = 1; q.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const x = (m.material as THREE.RawShaderMaterial).uniforms; x.uCube = q.uniforms.uCube; x.uCubeOn = q.uniforms.uCubeOn } }) } for (const w of this.water) if (w.zones.includes(z)) w.u.uCube.value = rt.texture }
+    if (f === 5) { this.dull.delete(z); for (const s of P.STATIONS) { const l = s.zone === z && this.makers[s.id] ? this.stationUniforms(s) : null; if (l) { l.uCube.value = rt.texture; l.uCubeOn.value = 1 } } const u = this.stoneU.get(z); if (u) { u.uCube.value = rt.texture; u.uCubeOn.value = 1 } for (const q of this.placed.values()) if (q.slot.zone === z) { q.uniforms.uCube.value = rt.texture; q.uniforms.uCubeOn.value = 1; q.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const x = (m.material as THREE.RawShaderMaterial).uniforms; x.uCube = q.uniforms.uCube; x.uCubeOn = q.uniforms.uCubeOn } }) } for (const w of this.water) if (w.zones.includes(z)) w.u.uCube.value = rt.texture }
   }
   /** Rain and birds that were there before a reflection was drawn: only they come back after it, not rain in clear weather or birds that have left. */
   private out = new Set<THREE.Object3D>()
@@ -1973,7 +1978,7 @@ export class Engine {
     // as many as may be made at a time are begun in one picture: at one a picture, a room of thirty works that was here already took thirty, a minute where a picture takes two seconds
     if (step === undefined || this.eyes) for (let had = -1; had < this.copying; ) { had = this.copying; this.stream() }
     if (this.rising.size) this.rise()
-    this.cubeStep()
+    this.cubeStep(); if (crawling() && this.bleak(this.aimed?.zone)) this.cubeStep()
     inParts(dt, (part) => this.wet.update(part)); this.torch(dt, s.torch && !this.inspect && !this.film.playing && !this.flight)
     this.already = s.rain && this.rain && !this.rain.whole ? Math.max(0, this.already - 1) : 0
     if (s.rain && !this.rested.was.equals(c.matrixWorld)) { this.rested.was.copy(c.matrixWorld); this.rested.at = performance.now() }
