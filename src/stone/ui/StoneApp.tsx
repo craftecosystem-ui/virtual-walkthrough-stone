@@ -33,7 +33,7 @@ import { closed, hoursOffered, nearestSky, offered, onDays, signOf } from '../su
 import { brought } from './brought'
 import { applyFilm, connectStudio } from '../content/preview'
 import { hourAt, lightAt } from '../sky/sun'
-import { attach, awaitGoal, backdrop, closePiece, closeStation, covered, current, enter, getPage, goalAt, goalOf, leaveFilm, nearest, onCue, openPiece, openStation, playFilm, playFrom, readLink, setHour, skipFlight, setPage, stairs, stay, takeStairs, toast, visitPiece } from './session'
+import { beforehand, attach, awaitGoal, backdrop, closePiece, closeStation, covered, current, enter, getPage, goalAt, goalOf, leaveFilm, nearest, onCue, openPiece, openStation, playFilm, playFrom, readLink, setHour, skipFlight, setPage, stairs, stay, takeStairs, toast, visitPiece } from './session'
 import { Photo, PhotoMode } from './Photo'
 import { Aloft } from '../aloft/Aloft'
 import { lift } from '../aloft/lift'
@@ -130,7 +130,7 @@ export default function StoneApp({ exhibition }: { exhibition?: string }) {
         if (!hush && !shots && setting('visitors', 'counting')) void import('../../museum/sutradhar/pace').then((m) => { if (!dead) unpace = m.startPace(() => { const s = get(); return s.phase === 'walk' && s.zone ? { room: s.zone, tier: s.tier } : null }) }).catch(() => {})
         if (!hush) void openSound(e).then((s) => { if (dead) s.dispose(); else { noise = s; onCue(s.cue); setSound(s) } }).catch((x) => report(x, 'sound'))
         if (back) { const b = back; back = null; set({ phase: 'walk' }); e.teleport(b.x, b.z, b.yaw, b.pitch, b.y); if (b.rain) { setWeather(nearestSky(weatherOf(get()))); if (get().rain) e.already = 300 } e.start(); setAgain(false) }
-        else { backdrop(); e.start(); if (q.has('autostart') && q.has('guided') && offered('guide')) startGuide(+(q.get('guided') || 1) - 1); else if (q.has('autostart')) { enter({ arrival: !q.has('noarrival') && !shots && !(q.has('tour') && offered('film')) }); if (q.has('tour') && offered('film')) playFilm() } }
+        else { backdrop(); e.start(); if (q.has('autostart') && q.has('guided') && offered('guide')) startGuide(+(q.get('guided') || 1) - 1); else if (q.has('autostart')) { enter({ arrival: !q.has('noarrival') && !shots && !(q.has('tour') && offered('film')) }); if (q.has('tour') && offered('film')) playFilm() } else if (!goal) beforehand() }
         if (returning) { returning = false; Regain.stands(Date.now()) }
       } catch (x) {
         if (dead) return

@@ -4,7 +4,7 @@ set -uo pipefail
 [ "$RUNNER_OS" = macOS ] && export CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 IFS=/ read -r what how of <<< "$1"; HERE=http://localhost:3199 LIVE=https://carved-mountain.vercel.app; at=$HERE; [ "$what" = pictures ] && { export PART=$how; how=0; }; [ "$of" = live ] && { at=$LIVE; export TELL=1 ONLY_TELL=1; }
 if [ "$of" != live ]; then
-  case $what$([ "$RUNNER_OS" = Windows ] && [ "$how" != 0 ] && echo -door) in
+  case $what$([ "$RUNNER_OS" = Windows ] && [ "$how" != 0 ] && [[ ! "$what" =~ ^(passes|read)$ ]] && echo -door) in
     cut|quick|thin|mac|*-door) export REAL=https://d3rtt6mxyznwx8.cloudfront.net/stone/assets/a556a7f1e1e2; node -e "import('./scripts/look/slow.mjs').then((m) => m.play())" ;; # the CDN is played by the door the browser goes through
     *) export S3_PUBLIC_BASE_URL=https://d3rtt6mxyznwx8.cloudfront.net S3_PREFIX=stone/; node scripts/deploy/pieces.mjs build; node scripts/deploy/world.mjs build ;; # as on Vercel, with the files that lie there
   esac
@@ -17,6 +17,8 @@ if [ "$of" != live ]; then
   (npx next start -p 3199 > start.log 2>&1 &); for i in $(seq 1 60); do curl -sf -o /dev/null $HERE/ && break; sleep 1; done
 fi
 case $what in
+  # whoever skips the flight, after so many seconds on the opening page: what the pictures until they walk are made of (passes), or only how long it takes (read)
+  passes|read) READ=$how PASSES=$([ "$what" = passes ] && echo 1) node scripts/look/press.mjs $at enter out ;;
   enter|soon|back|keys|pictures) if [ "$how" = 0 ]; then node scripts/look/press.mjs $at "$what" out; elif [ "$RUNNER_OS" = Windows ]; then DOOR=$how node scripts/look/press.mjs $at "$what" out; else bash scripts/look/thinline.sh "$how" scripts/look/press.mjs $at "$what" out; fi ;;
   # on one Mac, whose chip is like a visitor's, the live museum and this one by turns: here seconds count, not only pictures
   chip) for c in enter back; do for a in $LIVE $HERE; do echo "--- $c $a"; TELL=$([ $a = $LIVE ] && echo 1) node scripts/look/press.mjs $a $c out/$c-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; done; exit ${bad:-0} ;;

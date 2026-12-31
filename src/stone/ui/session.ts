@@ -193,6 +193,14 @@ export function readLink(): Link {
   }
   return out
 }
+/**
+ * While somebody still reads the opening page: the place where they are set down who skip the flight is tried out behind it, a few thousandths of a second at a time. Left to the flight, it was not done when
+ * they skipped at once, and a machine without a graphics chip then kept them in the dark for half a minute. Nothing is fetched for it: it begins once the flight could, for then the Court is here.
+ */
+export function beforehand() {
+  const e = engine; if (!e || getPrefs().still) return; let on = false
+  const k = setInterval(() => { if (e !== engine || get().phase !== 'ready' || waiting || pending) return clearInterval(k); if (e.entering || !e.aired) return; if (!on) { on = true; e.aim(goalOf({ zone: 'court' })) } if (e.coming().ready) { clearInterval(k); e.aim(null) } }, 100)
+}
 export function enter({ arrival = true }: { arrival?: boolean } = {}) {
   const e = engine; if (!e) return; hurried = false
   const l = readLink(); if (l.hour) holdHour(l.hour)

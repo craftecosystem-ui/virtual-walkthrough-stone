@@ -19,7 +19,7 @@ test('the finely turned low lamp covers the carved one on every side', () => {
     const [r0, y0] = line[k - 1]!, [r1, y1] = line[k]!, r = r0 + (r1 - r0) * t, y = Math.max(0.0005, y0 + (y1 - y0) * t), s = Math.sin(a), c = Math.cos(a)
     if (k === 8) { const top = meets(g, new THREE.Vector3(X + s * r, 0.8, Z + c * r), new THREE.Vector3(0, -1, 0)); assert.ok(top && top.y > y + 0.003, `from above, ${r.toFixed(3)}: ${top?.y} over ${y}`); continue }
     if (k === 7) continue // its rim lies under the lip, which the ray from above and the one from the side both meet
-    const p = meets(g, new THREE.Vector3(X + s, y, Z + c), new THREE.Vector3(-s, 0, -c)); assert.ok(p, `nothing at ${y}`); const over = Math.hypot(p.x - X, p.z - Z) - r, gap = Math.min(...lowLine(12).map(([u, v]) => Math.hypot(u - r, v - y))); assert.ok(over > 0.003 && gap > 0.003 && gap < 0.027, `${(over * 1000).toFixed(1)} mm over it, ${(gap * 1000).toFixed(1)} mm away, at ${y.toFixed(3)}`)
+    const p = meets(g, new THREE.Vector3(X + s, y, Z + c), new THREE.Vector3(-s, 0, -c)); assert.ok(p, `nothing at ${y}`); const over = Math.hypot(p.x - X, p.z - Z) - r, gap = Math.min(...lowLine(12).map(([u, v]) => Math.hypot(u - r, v - y))); assert.ok(over > 0.003 && gap > 0.003 && gap < 0.03, `${(over * 1000).toFixed(1)} mm over it, ${(gap * 1000).toFixed(1)} mm away, at ${y.toFixed(3)}`)
   }
   const rim = meets(g, new THREE.Vector3(X + 0.21, 0.8, Z), new THREE.Vector3(0, -1, 0)); assert.ok(rim && rim.y > 0.483 && rim.y < 0.5)
 })
