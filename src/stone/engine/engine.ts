@@ -1564,8 +1564,8 @@ export class Engine {
     if (this.struck) return // no reflection keeps the light of a flash
     if (waited()) return // somebody has just asked for something: this frame is theirs
     if (this.behind.size && !this.cubeJobs.length) { const p = this.camera.position, soon = this.sight?.around(p.x, p.z, AHEAD); for (const k of [...this.behind]) if (!soon || soon.has(k) || this.aimed?.sees.includes(k)) { this.behind.delete(k); this.queueCube(k) } } // some steps before it can be seen, or while a jump to it waits
-    // what the floor mirrors where somebody is about to stand comes before that of any other room
-    const next = Math.max(0, this.cubeJobs.findIndex((j) => j[0] === this.aimed?.zone)), job = this.cubeJobs.splice(next, 1)[0]; if (!job) return
+    // what the floor mirrors where somebody is about to stand, or waits to walk on, comes before that of any other room
+    const soon = this.aimed ? [this.aimed.zone] : this.ahead, next = Math.max(0, this.cubeJobs.findIndex((j) => soon.includes(j[0]))), job = this.cubeJobs.splice(next, 1)[0]; if (!job) return
     const [z, f] = job, c = CUBES[z]!, size = this.grade.cube; let rt = this.cubes.get(z)
     if (!rt) { rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.cubes.set(z, rt) }
     const cam = new THREE.PerspectiveCamera(-90, 1, 0.1, 9000), D = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]][f], UP = [[0, 1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [0, 1, 0], [0, 1, 0]][f]
