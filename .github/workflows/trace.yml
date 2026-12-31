@@ -4,7 +4,7 @@ name: trace
 
 on:
   push:
-    branches: ['check/**']
+    branches: ['check/**', 'trials/**'] # trials/…: those of scripts/look/trials-now.txt, in that order
   workflow_run:
     workflows: [deploy]
     types: [completed]
@@ -28,7 +28,7 @@ permissions:
 
 jobs:
   trace:
-    if: (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && !inputs.photograph && !inputs.held && !inputs.tried && !inputs.lost && !inputs.packed && !inputs.chain && !inputs.laps && !inputs.arrival
+    if: (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && !startsWith(github.ref, 'refs/heads/trials/') && !inputs.photograph && !inputs.held && !inputs.tried && !inputs.lost && !inputs.packed && !inputs.chain && !inputs.laps && !inputs.arrival
     name: trace ${{ matrix.tier }}
     runs-on: macos-15
     timeout-minutes: 25
@@ -262,27 +262,29 @@ jobs:
 
   # which of scripts/look/trials.json: those whose names begin with one of `trials`, in their order there
   pick:
-    if: github.event_name == 'workflow_dispatch' && inputs.arrival == 'trials'
+    if: (inputs.arrival == 'trials' || startsWith(github.ref, 'refs/heads/trials/'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs: { list: '${{ steps.list.outputs.list }}' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: list
-        run: node -e "const w=(process.env.WANTED||'').split(',').filter(Boolean),l=require('./scripts/look/trials.json').map(([trial,os])=>({trial,os})).filter(({trial,os})=>!w.length||w.some((x)=>(trial+'@'+os).startsWith(x)));console.log('list='+JSON.stringify(l))" >> "$GITHUB_OUTPUT"
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then node -e "const l=require('fs').readFileSync('scripts/look/trials-now.txt','utf8').split(/\s+/).filter(Boolean).map((trial)=>({trial,os:'ubuntu-latest'}));console.log('list='+JSON.stringify(l))" >> "$GITHUB_OUTPUT"; exit; fi
+          node -e "const w=(process.env.WANTED||'').split(',').filter(Boolean),l=require('./scripts/look/trials.json').map(([trial,os])=>({trial,os})).filter(({trial,os})=>!w.length||w.some((x)=>(trial+'@'+os).startsWith(x)));console.log('list='+JSON.stringify(l))" >> "$GITHUB_OUTPUT"
         env: { WANTED: '${{ inputs.trials }}' }
 
   # this branch and the live museum in one run, every trial on a machine of its own, none longer than twenty minutes (scripts/look/trial.sh)
   trials:
     needs: pick
-    if: github.event_name == 'workflow_dispatch' && inputs.arrival == 'trials'
+    if: (inputs.arrival == 'trials' || startsWith(github.ref, 'refs/heads/trials/'))
     name: ${{ matrix.trial }} ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     defaults: { run: { shell: bash } }
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      max-parallel: 40
+      max-parallel: 12 # the machines are shared with the other museums
       matrix:
         include: ${{ fromJSON(needs.pick.outputs.list) }}
     env: { TRIAL: '${{ matrix.trial }}' }
@@ -293,10 +295,26 @@ jobs:
       - run: npm ci
       - id: name
         run: echo "of=${TRIAL//\//-}" >> "$GITHUB_OUTPUT"
-      - run: bash scripts/look/trial.sh "$TRIAL"
+      - run: mkdir -p out; bash scripts/look/trial.sh "$TRIAL" 2>&1 | tee out/said.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: '${{ steps.name.outputs.of }}-${{ matrix.os }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  # what every trial of the run said, and how it ended, in one small file, so that nobody has to ask for the trials one by one
+  told:
+    needs: trials
+    if: always() && (inputs.arrival == 'trials' || startsWith(github.ref, 'refs/heads/trials/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read, actions: read }
+    steps:
+      - run: |
+          mkdir -p out; gh api --paginate "repos/$GH_REPO/actions/runs/$OF/jobs?per_page=100" --jq '.jobs[] | [.name, .status, .conclusion // "", .started_at, .completed_at // ""] | @tsv' > out/ended.tsv
+          gh run download "$OF" -D got || true; for d in got/*/; do [ -f "$d/said.txt" ] && cp "$d/said.txt" "out/$(basename "$d").txt"; done; cat out/ended.tsv
+        env: { OF: '${{ github.run_id }}', GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: told, path: out, if-no-files-found: ignore, retention-days: 14 }
 
   # the pictures of a run of trials side by side on one sheet: -f arrival=sheet -f trials=<number of the run>
   sheet:

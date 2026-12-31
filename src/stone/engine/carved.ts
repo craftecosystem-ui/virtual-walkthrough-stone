@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three'
 import type { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
-import { borrow } from './unpacker'
+import { borrow, picture } from './unpacker'
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Tier } from './state'
 import { agrees } from './agrees'
@@ -31,8 +31,7 @@ const FINE = 1
 /** Milliseconds before what went wrong is tried again. */
 const AGAIN = 20000
 
-/** The unpacker keeps what it is given, so it gets a copy. */
-const unpack = async (ktx: KTX2Loader, take: (url: string) => Promise<ArrayBuffer>, f: string) => { const d = (await take(f)).slice(0); return new Promise<THREE.CompressedArrayTexture>((yes, no) => ktx.parse(d, (t) => yes(t as THREE.CompressedArrayTexture), no)) }
+const unpack = async (ktx: KTX2Loader, take: (url: string) => Promise<ArrayBuffer>, f: string) => picture<THREE.CompressedArrayTexture>(ktx, await take(f), f)
 
 /** The finest copy of a picture that may be read, a share between two of them included: 1 is the first coarser one, the picture as it was before its finest points came. */
 function least(gl: THREE.WebGLRenderer, t: THREE.Texture, level: number) {
@@ -76,6 +75,8 @@ export class Carved {
   coming: Promise<void> | null = null
   failed = -1e9
   tries = 0
+  /** How often it failed although its files were here: after a few times nobody waits for it. */
+  broke = 0
   get waiting() { return !this.ready && performance.now() - this.failed > (this.tries < 3 ? 1500 : AGAIN) }
   /** The finest points are there too; and their coming. */
   refined = false

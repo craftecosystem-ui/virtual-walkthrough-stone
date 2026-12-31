@@ -4,7 +4,7 @@
  * then loaded the first one's work and never said a word.
  *
  * `ways`: finds the ways (router.worker.ts). `tree`: grows the tree the photograph's rays walk through (tree.worker.ts). Any other: turns a picture file into its pixels, as unpacking and reading back a sheet of 2048 × 2048 holds a
- * thread for tens of milliseconds, which would be a visible hitch while someone walks. In: { id, url, w, h }. Out: { id, data }, or { id } when it could not be read, with `lost` when it could not be had.
+ * thread for tens of milliseconds, which would be a visible hitch while someone walks. In: { id, url, w, h }. Out: { id, took } at once, { id, came } with the file, { id, data }, or { id } when it could not be read, with `lost` when it could not be had.
  */
 import { blob, handing, letting, Lost } from './again'
 import { home } from './home'
@@ -12,6 +12,7 @@ import { home } from './home'
 const picture = async (e: MessageEvent<{ id: number; url: string; w: number; h: number; away?: boolean; fed?: boolean }>) => {
   if (e.data.fed) return home.brings(undefined, false) // others are being served
   const { id, url, w, h, away } = e.data; if (away && !home.away) home.lost(0, true) // the page has asked already
+  ;(self as unknown as Worker).postMessage({ id, took: true }) // somebody is here: from now on the file has its own time
   try {
     // seen from here nothing else arrives, though the page may be filling the line: silence says less
     const file = await blob(url, { silent: 45000 }); (self as unknown as Worker).postMessage({ id, came: file.size }) // the page counts what the line brings, and does not see what is fetched here

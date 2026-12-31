@@ -4,6 +4,7 @@
  */
 import type { Collider, Unpacked } from '../world/collide'
 import { Way, type Route, type Spot } from '../world/way'
+import { Crew } from './patience'
 import type { Asked, Said } from './router.worker'
 
 export class Quest {
@@ -66,7 +67,8 @@ export class Helper {
   /** Unpacks other stone here and goes on with it; the page gets it as well. None: there is no helper to do it. */
   async renew(stone: ArrayBuffer): Promise<Unpacked | null> {
     if (!this.ready || !this.w) return null
-    return new Promise((ok) => { this.given = ok; const b = stone.slice(0); this.w!.postMessage({ k: 'open', stone: b, back: true } satisfies Asked, [b]) })
+    const w = this.w
+    return new Crew().brings(new Promise<Unpacked | null>((ok) => { this.given = ok; const b = stone.slice(0); w.postMessage({ k: 'open', stone: b, back: true } satisfies Asked, [b]) }), 'the rest of the walls').catch((e: Error) => { console.warn('[stone]', e.message); this.given = null; return null }) // then the page unpacks it itself
   }
   private given: ((u: Unpacked | null) => void) | null = null
   say(m: Asked) { this.w?.postMessage(m) }
