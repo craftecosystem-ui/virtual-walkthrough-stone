@@ -322,7 +322,7 @@ The rooms' files and the sculptures are asked for at the museum's CDN first, by 
 | It does not answer | It is left alone for 5 minutes. One that says nothing at all is left after about 13 seconds, one that refuses at once |
 | One file breaks off, or alone stands still for 45 seconds after its first byte | It is asked for again at the CDN, past the service worker, and only then at the site. What has come is kept, and only the rest is asked for (`Range`); the shapes of the rooms, `world/*.glb`, are sent packed and cannot go on where they stopped, so they are not let go of while bytes come. What the page gives up the service worker gives up too |
 | The CDN is away | Rooms come from the site. So do the light copies of all sculptures and the lists about them, 33 MB, from a second home: `/spare/<release>/`, which `scripts/deploy/spare.mjs` puts into every deployment. The closer copies are at the CDN only and are asked for again until it is back |
-| One jumps back to a room | The works of a room stay for two minutes after it was last seen, except on touch devices and on Low. Works whose files are still on their way never hold up those that are here (`begins`) |
+| One jumps back to a room | The works of a room stay after it was last seen, six minutes on High and two on Medium, except on touch devices. Works whose files are still on their way never hold up those that are here (`begins`) |
 | Even a light copy cannot be had | "Some sculptures could not be downloaded. Trying again" stands at the top for as long as a stand in sight is empty |
 
 Seconds from opening the page to *Enter* on High, 31 December 2026. One run each unless two figures stand:

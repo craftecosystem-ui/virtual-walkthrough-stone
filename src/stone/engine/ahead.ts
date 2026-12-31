@@ -26,7 +26,7 @@ export const owed = (own: number | null, had: number) => own ?? Math.max(1, FIRS
 /** Whether a copy of a work may be begun. `here`: its file is on this device. Those whose files are still on their way never hold up those that are here: on a slow line two large ones kept rooms that had been seen before dark for a minute. */
 export const begins = (here: boolean, making: number, coming: number, most: number) => (here ? making < most : coming < most)
 /** So many milliseconds the works of a room that was looked at stay where they are, for somebody who jumps back. */
-export const LATELY = 120000
+export const LATELY = { low: 0, medium: 120000, high: 360000 }
 /** The names of a room's first and second step. */
 export const stands = (id: ZoneId) => `${id}:`
 export const works = (id: ZoneId) => `${id}~`

@@ -211,6 +211,7 @@ export class Engine {
   private busy = 0
   /** Copies of works whose files are still on their way: the small ones, and those for near by. */
   private due = { far: 0, fine: 0 }
+  private get copying() { return this.busy + this.due.far + this.due.fine }
   readonly touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
   /** The view's height in degrees when standing still. */
   private lens = 60
@@ -1204,7 +1205,7 @@ export class Engine {
   /** When each room last showed: its works stay for whoever jumps back, but where page and chip share little memory. */
   private shownAt = new Map<P.ZoneId, number>()
   private tidy() {
-    const lately = (z: P.ZoneId) => !this.touch && this.tier !== 'low' && performance.now() - (this.shownAt.get(z) ?? -1e9) < LATELY
+    const lately = (z: P.ZoneId) => !this.touch && this.tier !== 'low' && performance.now() - (this.shownAt.get(z) ?? -1e9) < LATELY[this.tier]
     const a = this.about, p = this.camera.position; this.bared()
     for (const c of this.chunks) { const id = roomOf(c.zone); if (!(id in P.SEES)) continue; const all = () => c.mesh.children.flatMap((m) => (m.userData.all as THREE.BufferGeometry[] | undefined) ?? [(m as THREE.Mesh).geometry])
       if (!a || a.stone.has(id)) { if (c.asleep) { c.asleep = false; this.waker.add(c.mesh.children.filter(inUse).map((m) => (m as THREE.Mesh).geometry)) } } else if (!a.stay.has(id)) { c.asleep = true; const l = all(); this.waker.drop(l); for (const g of l) g.dispose() } }
@@ -1951,7 +1952,8 @@ export class Engine {
     if (this.live.size || step === undefined || this.eyes) this.liveStep(dt, zone)
     const dust = this.scene.getObjectByName('dust') as THREE.Points | undefined
     if (dust) { const inside = INDOOR.includes(zone); const k = inside ? 0.16 : zone === 'cleft' ? 0.05 : 0.0; ((dust.material as THREE.RawShaderMaterial).uniforms.uCol.value as THREE.Vector3).set(1, 0.85, 0.65).multiplyScalar(k * 0.12) }
-    if (step === undefined || this.eyes) this.stream()
+    // as many as may be made at a time are begun in one picture: at one a picture, a room of thirty works that was here already took thirty, a minute where a picture takes two seconds
+    if (step === undefined || this.eyes) for (let had = -1; had < this.copying; ) { had = this.copying; this.stream() }
     if (this.rising.size) this.rise()
     this.cubeStep()
     inParts(dt, (part) => this.wet.update(part)); this.torch(dt, s.torch && !this.inspect && !this.film.playing && !this.flight)
