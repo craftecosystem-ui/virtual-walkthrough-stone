@@ -288,7 +288,13 @@ export class Engine {
   private hurried = false
   /** Something is still on its way for them: stands may be empty meanwhile, and a line says how many works are missing. */
   private sparse = false
-  hurry() { if (!this.stocked) this.hurried = this.sparse = true }
+  hurry() {
+    if (this.stocked || this.hurried) return; this.hurried = this.sparse = true
+    this.rooms.hold(this.foremost); this.rush.abort() // the whole line for the first room: what is under way for the others stops, and goes on later where it stopped
+  }
+  /** The files of the first room, and what lets go of all others. */
+  private foremost: string[] = []
+  private rush = new AbortController()
   /** When the doors open for whoever waits at them; 0 until that is known. */
   private doors = 0
   private beyond = 1e3
@@ -322,17 +328,17 @@ export class Engine {
     // before the doors open: the works that are seen on the way in, and the first rooms whole. The other rooms follow, nearest first, and none is seen without its works
     const ready = this.warm()
     // each of the first rooms is lit as soon as its own files are here and the building has been warmed: after the last sculpture, one room after another, they held the doors for half a minute on a slow line
-    let whole = false; const all = this.download().finally(() => { whole = true })
+    let whole = false, settled = false; const all = this.download().finally(() => { settled = true; whole = !this.hurried })
     const lit = Promise.race([ready, all]).then(() => Promise.all(this.begin.map(async (id) => { const files = this.needs(id); while (!whole && !this.dead && !this.stocked && !this.rooms.here(files)) await nap(); if (!this.dead && !this.stocked) await this.kindle(id) }))); lit.catch(() => {}) // waited for further down
     const rest = (async () => {
-      await all; performance.mark('stone:sculptures here'); if (this.dead || this.stocked) return
+      await all; performance.mark('stone:sculptures here'); if (this.dead || this.stocked) return; if (!whole) return new Promise<void>(() => {}) // only the first room was fetched, and `soon` opens
       // from here on the line is free: the other rooms' files begin to come, but are not unpacked until the first rooms stand, which would hold the doors
       this.listRooms(); this.levels(); this.rooms.follow(3, this.pull.signal); this.beyond = this.owed().reduce((n, u) => n + this.weighs(u), 0); await this.packer?.ready(); await this.furnish(); await ready; await lit
     })()
     // whoever will not wait: the first room, whole, and what of its works is here
     const soon = async () => {
       while (!this.hurried && !whole && !this.dead) await nap(); if (!this.hurried || whole) return rest
-      await ready; const files = this.needs('cleft'); while (!this.dead && !whole && !this.rooms.here(files)) await nap(); if (this.dead) return
+      await ready; const files = this.needs('cleft'); while (!this.dead && !settled && !this.rooms.here(files)) await nap(); if (this.dead) return
       await this.kindle('cleft'); this.listRooms(); this.levels(); await this.packer?.ready(); await this.furnish((q) => q.slot.zone === 'cleft' && this.rooms.here([this.urlOf(q, 'far')])); performance.mark('stone:the first room')
     }
     await Promise.race([rest, soon()]); if (this.dead) return; this.standing = true; performance.mark('stone:sculptures up'); if (get().rain) await this.wetted(); if (this.dead) return; performance.mark('stone:ready for rain')
@@ -1285,8 +1291,10 @@ export class Engine {
   private outset() { const [x, z] = CLEFT.arrive, [u, w] = COURT.arrive; return [...this.placed.values()].filter((q) => this.begin.includes(q.slot.zone) && (Math.hypot(q.slot.x - x, q.slot.z - z) < SIGHT + 45 || expected(q.slot.zone, Math.hypot(q.slot.x - u, q.slot.z - w), 'court'))) }
   private async download() {
     this.listRooms(); const works = (own: boolean) => this.outset().filter((q) => (q.slot.zone === 'cleft') === own).map((q) => this.urlOf(q, 'far'))
-    await this.rooms.bring([...this.needs('cleft'), ...works(true), ...this.begin.flatMap((id) => this.needs(id)), ...works(false)], undefined, undefined, undefined, () => this.stocked)
-    if (!this.frugal) setTimeout(() => { if (!this.dead && !this.panelled) for (const k of [4, 5, 6, 7]) void bytes(`/world/carve${k}.webp`).catch(() => {}) }, 4000) // on this device before anybody walks there
+    this.foremost = [...this.needs('cleft'), ...works(true)]; const others = [...this.begin.flatMap((id) => this.needs(id)), ...works(false)]
+    if (!this.hurried) await this.rooms.bring([...this.foremost, ...others], undefined, undefined, this.rush.signal)
+    if (this.hurried) await this.rooms.bring(this.foremost)
+    if (!this.frugal) setTimeout(() => { if (!this.dead && !this.panelled) for (const k of [4, 5, 6, 7]) void bytes(`/world/carve${k}.webp`).catch(() => {}) }, this.hurried ? 60000 : 4000) // on this device before anybody walks there
   }
   private stocked = false
   /** What a room's file weighs on the line, in millions of bytes; a far work, which the list does not name, as the middling one does. */

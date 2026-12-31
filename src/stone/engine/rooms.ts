@@ -117,9 +117,9 @@ export class Rooms {
   }
 
   /** Bring these files now, eight at a time. */
-  async bring(files: string[], onProgress: (k: number) => void = () => {}, weight: (u: string) => number = () => 1, signal?: AbortSignal, /** nothing more is begun; what is under way comes in */ until: () => boolean = () => false) {
+  async bring(files: string[], onProgress: (k: number) => void = () => {}, weight: (u: string) => number = () => 1, signal?: AbortSignal) {
     const list = [...new Set(files)], sum = list.reduce((n, u) => n + weight(u), 0) || 1; let i = 0, done = 0
-    const lane = async () => { while (i < list.length && !this.over && !signal?.aborted && !until()) { const u = list[i++]; if (!this.settled(u)) await this.fetch(u, signal); if (signal?.aborted) return; onProgress((done += weight(u)) / sum) } }
+    const lane = async () => { while (i < list.length && !this.over && !signal?.aborted) { const u = list[i++]; if (!this.settled(u)) await this.fetch(u, signal); if (signal?.aborted) return; onProgress((done += weight(u)) / sum) } }
     await Promise.all(Array.from({ length: 8 }, lane)); if (!signal?.aborted) onProgress(1)
   }
   private wish: string[] = []

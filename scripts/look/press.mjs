@@ -9,6 +9,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import pp from 'puppeteer-core'
+import { halts } from './halts.mjs'
 import { slow } from './slow.mjs'
 const [at, what = 'enter', out = 'out'] = process.argv.slice(2), held = process.env.DOOR, line = process.env.LINE ?? held ?? '0', tell = !!process.env.TELL, wrong = [], wait = (ms) => new Promise((k) => setTimeout(k, ms)), say = (ok, s) => { console.log(ok ? 'ok   ' : tell ? 'so   ' : 'WRONG', s); if (!ok) wrong.push(s) }, row = { at, what, line }
 fs.mkdirSync(out, { recursive: true }); const win = process.platform === 'win32', here = new URL(at)
@@ -35,7 +36,7 @@ if (what === 'enter') {
   const there = await till(() => !!document.querySelector('.ui-entry__enter:not([disabled])'), MOST); row.enter = s1(await p.evaluate(() => performance.now())); say(there, `"Enter" is there after ${row.enter} s`)
   await wait(700); await push('.ui-entry__enter'); const inside = await till(() => window.__press.inside > 0, 90000); let r = await seen(); row.buttons = s1(r.buttons - r.press); row.pressed = s1(r.inside - r.press); row.all = s1(r.inside)
   say(inside, `inside ${row.pressed} s after the press, ${row.all} s after the link, by "${r.phase}"; the buttons were gone after ${row.buttons} s`); say(r.buttons > 0 && (r.buttons - r.press < 400 || r.at.buttons - r.at.press < 3), `the buttons go at once; ${r.at.inside - r.at.press} pictures were drawn from the press until inside`); await p.screenshot({ path: path.join(out, 'inside.png') })
-  if (r.phase === 'film') { await wait(3000); await p.evaluate(() => { window.__press.skip = performance.now(); window.__press.at.skip = window.__press.n; document.querySelector('.ui-arrival__skip')?.click() }); const walks = await till(() => window.__press.walks > 0, 120000); r = await seen(); row.skip = s1(r.walks - r.skip); say(walks, `one walks ${row.skip} s after skipping the flight, in ${r.zone}, ${r.at.walks - r.at.skip} pictures later`); await p.screenshot({ path: path.join(out, 'walks.png') }) } else console.log('     no flight: it began on foot')
+  if (r.phase === 'film') { await wait(3000); const c = await p.createCDPSession(); await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 5000 }); await c.send('Profiler.start'); await p.evaluate(() => { window.__press.skip = performance.now(); window.__press.at.skip = window.__press.n; document.querySelector('.ui-arrival__skip')?.click() }); const walks = await till(() => window.__press.walks > 0, 120000); r = await seen(); row.skip = s1(r.walks - r.skip); say(walks, `one walks ${row.skip} s after skipping the flight, in ${r.zone}, ${r.at.walks - r.at.skip} pictures later`); const { profile } = await c.send('Profiler.stop'), h = halts(profile, await p.evaluate(() => performance.now())); console.log(`     from the skip until one walks: ${h.within(r.skip, r.walks || r.now)}`); await p.screenshot({ path: path.join(out, 'walks.png') }) } else console.log('     no flight: it began on foot')
   r = await seen(); console.log('     step by step:', r.steps.map(([t, k, n]) => `${s1(t - r.press)} s (${n - r.at.press}) ${k}`).join(' · '))
 }
 if (what === 'soon') {
@@ -50,7 +51,7 @@ if (what === 'back') {
   say(row.back.every((r) => r.ok && r.after < 4), 'a room that has been seen is there within four seconds')
 }
 if (what === 'keys') {
-  const on = () => p.evaluate(() => { const v = window.__museum.engine.visitor, a = document.activeElement; return { view: a?.tagName === 'CANVAS', at: a?.className?.baseVal ?? a?.className ?? '', yaw: v.yaw, pitch: v.pitch, zone: window.__museum.store.getState().zone, x: v.pos.x, z: v.pos.z } }), hold = async (k, ms = 900) => { await p.keyboard.down(k); await wait(ms); await p.keyboard.up(k); await wait(900) }
+  const on = () => p.evaluate(() => { const v = window.__museum.engine.visitor, a = document.activeElement; return { view: a?.tagName === 'CANVAS', at: a?.className?.baseVal ?? a?.className ?? '', yaw: v.yaw, pitch: v.pitch, zone: window.__museum.store.getState().zone, x: v.pos.x, z: v.pos.z } }), drawn = async (n) => { const from = await p.evaluate(() => window.__press.n); await till((q) => window.__press.n >= q, 60000, from + n) }, hold = async (k, ms = 900) => { await p.keyboard.down(k); await wait(ms); await drawn(3) /* a slow machine draws none in that time, and only a picture asks which keys are down */; await p.keyboard.up(k); await wait(900); await drawn(2) }
   await till(() => window.__museum?.store.getState().stage === 'walk' && window.__museum.engine.post.fade > 0.95, MOST); await p.setViewport({ width: 1280, height: 720 }); await wait(1500)
   if (!(await p.$('.ui-map [data-room="court"]'))) { await p.keyboard.press('m'); await wait(1000) }
   const found = await p.evaluate(() => { const r = document.querySelector('.ui-map [data-room="court"]'); r?.focus(); return !!r && document.activeElement === r }); say(found, 'a room of the small map has the focus'); await p.keyboard.press('Enter')

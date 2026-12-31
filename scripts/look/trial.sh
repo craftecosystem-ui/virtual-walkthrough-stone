@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # One trial of a branch beside the live museum, as trace.yml starts them, each on a machine of its own:  trial.sh <what>/<line or case>/<here|live>
 set -uo pipefail
+[ "$RUNNER_OS" = macOS ] && export CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 IFS=/ read -r what how of <<< "$1"; HERE=http://localhost:3199 LIVE=https://carved-mountain.vercel.app; at=$HERE; [ "$of" = live ] && { at=$LIVE; export TELL=1 ONLY_TELL=1; }
 if [ "$of" != live ]; then
   case $what$([ "$RUNNER_OS" = Windows ] && [ "$how" != 0 ] && echo -door) in
-    cut|quick|thin|*-door) node -e "import('./scripts/look/slow.mjs').then((m) => m.play())" ;; # the CDN is played by the door the browser goes through
+    cut|quick|thin|mac|*-door) export REAL=https://d3rtt6mxyznwx8.cloudfront.net/stone/assets/a556a7f1e1e2; node -e "import('./scripts/look/slow.mjs').then((m) => m.play())" ;; # the CDN is played by the door the browser goes through
     *) export S3_PUBLIC_BASE_URL=https://d3rtt6mxyznwx8.cloudfront.net S3_PREFIX=stone/; node scripts/deploy/pieces.mjs build; node scripts/deploy/world.mjs build ;; # as on Vercel, with the files that lie there
   esac
   npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }
@@ -15,5 +16,6 @@ case $what in
   line) MOST=900 bash scripts/look/thinline.sh "$how" scripts/look/thinline.mjs $at out ;;
   cut) CDN=$how WATCH=45 CASES=walk node scripts/look/coming.mjs $at high 70/16 out ;;
   quick) WATCH=60 CASES=$how node scripts/look/coming.mjs $at high 0 out ;;
+  mac) HALT=5000 WATCH=90 CASES=$how node scripts/look/coming.mjs $at high 0 out ;; # a chip as visitors have it: graphics lost, and halts that lead to it
   thin) WATCH=90 CASES=$how node scripts/look/coming.mjs $at high 16 out ;;
 esac

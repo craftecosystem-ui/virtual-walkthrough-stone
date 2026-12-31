@@ -1,4 +1,5 @@
 [
+  ["mac/stand/here", "macos-15"],
   ["enter/0/here", "windows-latest"],
   ["enter/0/live", "windows-latest"],
   ["enter/6/here", "windows-latest"],
@@ -17,8 +18,6 @@
   ["pictures/0/live", "windows-latest"],
   ["line/6/here", "ubuntu-latest"],
   ["soon/6/here", "windows-latest"],
-  ["back/0/here", "windows-latest"],
-  ["back/0/live", "windows-latest"],
   ["quick/stand/here", "windows-latest"],
   ["quick/walk/here", "windows-latest"],
   ["quick/jump/here", "windows-latest"],
@@ -34,5 +33,7 @@
   ["thin/jump/here", "windows-latest"],
   ["thin/link/here", "windows-latest"],
   ["thin/stand/live", "windows-latest"],
-  ["thin/walk/live", "windows-latest"]
+  ["thin/walk/live", "windows-latest"],
+  ["back/0/here", "windows-latest"],
+  ["back/0/live", "windows-latest"]
 ]
