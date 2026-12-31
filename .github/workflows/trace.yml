@@ -293,10 +293,26 @@ jobs:
       - run: npm ci
       - id: name
         run: echo "of=${TRIAL//\//-}" >> "$GITHUB_OUTPUT"
-      - run: bash scripts/look/trial.sh "$TRIAL"
+      - run: mkdir -p out; bash scripts/look/trial.sh "$TRIAL" 2>&1 | tee out/said.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: '${{ steps.name.outputs.of }}-${{ matrix.os }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  # what every trial of the run said, and how it ended, in one small file, so that nobody has to ask for the trials one by one
+  told:
+    needs: trials
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.arrival == 'trials'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read, actions: read }
+    steps:
+      - run: |
+          mkdir -p out; gh api --paginate "repos/$GH_REPO/actions/runs/$OF/jobs?per_page=100" --jq '.jobs[] | [.name, .status, .conclusion // "", .started_at, .completed_at // ""] | @tsv' > out/ended.tsv
+          gh run download "$OF" -D got || true; for d in got/*/; do [ -f "$d/said.txt" ] && cp "$d/said.txt" "out/$(basename "$d").txt"; done; cat out/ended.tsv
+        env: { OF: '${{ github.run_id }}', GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: told, path: out, if-no-files-found: ignore, retention-days: 14 }
 
   # the pictures of a run of trials side by side on one sheet: -f arrival=sheet -f trials=<number of the run>
   sheet:
