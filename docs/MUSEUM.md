@@ -358,7 +358,7 @@ The same on one hosted Mac with a graphics chip, on High, as the line comes, one
 | First jump to the Rim, then the Hall, then the Stepwell | 33, 20 and 7 | 33, 25 and 13 |
 | Back to the same three | 4, 3 and 5.2 | 1, 0.8 and 0.7 |
 
-The door opened 11 seconds sooner in the visit with the jumps, so more was still to come at the first ones: counted from the door of each, the Hall and the Stepwell took 5 and 6 seconds longer.
+The door opened 11 seconds sooner in that visit, so more was still to come at the first jumps. A jump at once after the door into the farthest room, the Dawn, by turns three times on one Mac: 48, 39 and 40 seconds against 50, 62 and 46; counted from opening the page, 69, 57 and 60 against 86, 80 and 67.
 
 - `gh workflow run trace.yml --ref <branch> -f arrival=trials` measures a branch beside the live museum: from the link to *Enter*, from the press until inside, the way in without waiting, jumps back, and pictures. `scripts/look/trials.json` lists the trials and `-f trials=enter,back/3` picks some.
 - `CDN=refuse|hang|missing|bare node scripts/look/coming.mjs <address> high 70/16 out` plays a CDN that is away; `bare` takes the light copies away as well.
