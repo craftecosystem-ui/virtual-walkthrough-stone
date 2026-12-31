@@ -348,6 +348,18 @@ The version after that beside `4e911f70`, 31 December 2026, one visit each on ho
 | *Enter without waiting*, link to inside, as it comes, 6 and 3 Mbit/s | not offered | 75, 110 and 172 |
 | Back to the Rim, the Hall and the Stepwell, 6 Mbit/s | 47, 26 and 64 | 6, 6 and 3 |
 
+The same on one hosted Mac with a graphics chip, on High, as the line comes, one visit each. Here the seconds are a visitor's:
+
+| Seconds | 4e911f70 | Next |
+|---|---:|---:|
+| Press on *Enter* to inside | 18.9 | 0.8 |
+| Link to inside | 60 | 25 |
+| Skipping the flight, until one walks in the Court | no flight was offered | 1.1 |
+| First jump to the Rim, then the Hall, then the Stepwell | 33, 20 and 7 | 33, 25 and 13 |
+| Back to the same three | 4, 3 and 5.2 | 1, 0.8 and 0.7 |
+
+The door opened 11 seconds sooner in the visit with the jumps, so more was still to come at the first ones: counted from the door of each, the Hall and the Stepwell took 5 and 6 seconds longer.
+
 - `gh workflow run trace.yml --ref <branch> -f arrival=trials` measures a branch beside the live museum: from the link to *Enter*, from the press until inside, the way in without waiting, jumps back, and pictures. `scripts/look/trials.json` lists the trials and `-f trials=enter,back/3` picks some.
 - `CDN=refuse|hang|missing|bare node scripts/look/coming.mjs <address> high 70/16 out` plays a CDN that is away; `bare` takes the light copies away as well.
 - `tests/unit/stone-home.test.ts` holds these rules one by one.
