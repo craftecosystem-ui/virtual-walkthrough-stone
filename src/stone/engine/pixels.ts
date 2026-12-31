@@ -13,8 +13,11 @@ export class Pixels {
   private over = false
   private gone = new AbortController()
   constructor() {
-    try { for (let k = 0; k < 2; k++) { const w = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module', name: 'pictures' }); w.onmessage = (e: MessageEvent<{ id: number; data?: Uint8ClampedArray; lost?: string; came?: number; away?: boolean; letGo?: string }>) => { if (e.data.letGo) return letting.go(e.data.letGo); if (e.data.away) return home.hearsay(); if (e.data.came !== undefined) { line.came(e.data.came, { whole: true }); this.waiting.get(e.data.id)?.came(); return } const q = this.waiting.get(e.data.id); this.waiting.delete(e.data.id); if (e.data.data) q?.done(e.data.data); else q?.fail(e.data.lost) }; w.onerror = () => this.dismiss(); this.hands.push(w) } } catch { this.dismiss() }
+    try { for (let k = 0; k < 2; k++) { const w = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module', name: 'pictures' }); w.onmessage = (e: MessageEvent<{ id: number; data?: Uint8ClampedArray; lost?: string; came?: number; away?: boolean; letGo?: string; fed?: boolean }>) => { if (e.data.fed) { home.brings(undefined, false); return this.feed(w) } if (e.data.letGo) return letting.go(e.data.letGo); if (e.data.away) return home.hearsay(); if (e.data.came !== undefined) { line.came(e.data.came, { whole: true }); this.waiting.get(e.data.id)?.came(); return } const q = this.waiting.get(e.data.id); this.waiting.delete(e.data.id); if (e.data.data) q?.done(e.data.data); else q?.fail(e.data.lost) }; w.onerror = () => this.dismiss(); this.hands.push(w) } } catch { this.dismiss() }
+    home.fed = this.feed
   }
+  /** Files are coming from the CDN: the helpers that wait for one are told, but for the one it came to. */
+  private feed = (but?: Worker) => { if (this.waiting.size) for (const w of this.hands) if (w !== but) w.postMessage({ fed: true }) }
   /** Without helpers the work is done here; whoever was waiting is served the same way. */
   private dismiss() { for (const w of this.hands) w.terminate(); this.hands = []; const q = [...this.waiting.values()]; this.waiting.clear(); for (const k of q) k.fail() }
   private same = new Map<string, Promise<Uint8ClampedArray>>()
@@ -35,5 +38,5 @@ export class Pixels {
     const b = await createImageBitmap(await blob(url, { signal: this.gone.signal }), { colorSpaceConversion: 'none' }), x = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })!
     x.drawImage(b, 0, 0, w, h); b.close(); return x.getImageData(0, 0, w, h).data
   }
-  stop() { this.over = true; this.gone.abort(); this.dismiss() }
+  stop() { this.over = true; if (home.fed === this.feed) home.fed = null; this.gone.abort(); this.dismiss() }
 }

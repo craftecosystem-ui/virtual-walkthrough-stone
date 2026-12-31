@@ -26,6 +26,8 @@ export interface Asking {
   queued?: number
   /** So long may one file alone stand still at a host that is there, before it is asked for again: whether its first bytes have come or not, for on one connection the others may simply be served first. */
   alone?: number
+  /** While another file has brought something within so many milliseconds, this one is only waiting its turn. */
+  among?: number
   /** So many milliseconds has a host that says nothing to answer whether it is there. */
   answer?: number
   /** So often may a download go silent; then it is given up for now. None: it is asked for until it comes. */
@@ -41,7 +43,7 @@ export interface Asking {
 const cutOff = (b: Uint8Array, n: number) => { if (n < 12) return false; const v = new DataView(b.buffer, b.byteOffset); return v.getUint32(0, true) === 0x46546c67 && v.getUint32(8, true) > n }
 /** Could not be had. `status`: what the server said, 0 where it said nothing. */
 export class Lost extends Error {
-  constructor(readonly url: string, readonly status: number, why: string, /** No byte came for too long. */ readonly mute = false, /** Its host was not found to be away: this file alone stood still. */ readonly queued = false) { super(`${url} ${why}`); this.name = 'Lost' }
+  constructor(readonly url: string, readonly status: number, why: string, /** No byte came for too long. */ readonly mute = false, /** Its host was not found to be away: this file alone stood still. */ readonly queued = false, /** Others were still arriving: it was not stuck but waiting its turn, so it is neither looked for elsewhere nor given up. */ readonly others = false) { super(`${url} ${why}`); this.name = 'Lost' }
   /** Asking again later may help. */
   get passing() { return this.status === 0 || this.status === 408 || this.status === 429 || this.status >= 500 }
 }
@@ -50,19 +52,19 @@ const ended = (s: AbortSignal) => (s.reason instanceof Error ? s.reason : new DO
 let heard = 0
 export const lastByte = () => heard
 
-/** Runs once: the whole body and its kind, or an error. */
-async function once(url: string, o: Asking, past: boolean, squeezed = false): Promise<{ body: ArrayBuffer; type: string }> {
-  const stop = new AbortController(), off = () => stop.abort(ended(o.signal!)), silent = o.silent ?? SILENT, queued = Math.max(silent, o.queued ?? QUEUED)
+/** Runs once: the whole body and its kind, or an error. `longer`: so many times as long it may stand still while others arrive. */
+async function once(url: string, o: Asking, past: boolean, squeezed = false, longer = 1): Promise<{ body: ArrayBuffer; type: string }> {
+  const stop = new AbortController(), off = () => stop.abort(ended(o.signal!)), silent = o.silent ?? SILENT, queued = Math.max(silent, o.queued ?? QUEUED), among = o.among ?? silent, own = o.there ? Math.max(silent, o.alone ?? QUEUED) : queued
   let last = performance.now(), bell: ReturnType<typeof setTimeout> | undefined
-  const said = () => { last = heard = performance.now(); if (o.there) o.there.heard = last }
+  const said = () => { last = heard = performance.now(); o.there?.brings(last) }
   // a page that stood still for seconds under its own work has not heard what came meanwhile: that is not the CDN's silence, so its patience only runs while the page does
   const step = o.there ? Math.min(silent, 500) : silent; let due = last + step, still = 0
   let judging = false
   const watch = () => {
     const t = performance.now(), near = o.there; if (near) still += Math.max(0, t - due - 50)
     // none is thrown away while its host lives, unless it alone has stood still for long: then whoever passed it on has died
-    const heardLast = Math.max(last, near ? near.heard : heard), end = last + (near ? Math.max(silent, o.alone ?? QUEUED) : queued), left = (near ? end : Math.min(heardLast + silent, end)) + still - t
-    if (left <= 0) return stop.abort(new Lost(url, 0, 'went silent', true, !!near))
+    const heardLast = Math.max(last, near ? near.heard : heard), came = near ? near.came : heard, end = Math.max(last + own, Math.min(last + own * longer, came + among)), left = (near ? end : Math.min(heardLast + silent, end)) + still - t
+    if (left <= 0) return stop.abort(new Lost(url, 0, 'went silent', true, !!near, came > last && t - still - came < among))
     // silence is only a reason to ask whether the host is there
     if (near && !judging && heardLast + silent + still <= t) { judging = true; void near.alive(url, o.get, o.answer).then((yes) => { judging = false; if (!yes && Math.max(last, near.heard) === heardLast) stop.abort(new Lost(url, 0, 'went silent', true)) }) }
     const wait = (near ? Math.min(left, step) : left) + 5; due = t + wait; bell = setTimeout(watch, wait)
@@ -93,25 +95,25 @@ const pause = (ms: number, s?: AbortSignal) => new Promise<void>((ok, no) => { c
 
 /** Tells the service worker that a download of this address is given up: it would else go on fetching it for nobody, 60 million bytes on one slow line. A helper has no way to it but by the page (helper.worker.ts). */
 export const letting = { go: (url: string) => { try { navigator.serviceWorker?.controller?.postMessage({ type: 'LET_GO', url }) } catch { /* there is none */ } } }
-/** At the CDN: twice, the second time past the service worker, as long as the host is there. Nothing, if the site is to be asked. */
+/** At the CDN: twice, the second time past the service worker, as long as the host is there; and as often as it takes while it serves others, for the site would only put one more file on the same full line. Nothing, if the site is to be asked. */
 async function there(url: string, o: Asking, from: Home) {
-  for (const past of [false, true]) {
+  for (let past = false, longer = 1, vain = 0; ; past = true) {
     const first = from.of(url); if (!first) return null
-    try { return await once(first, { ...o, silent: Math.min(o.silent ?? QUIET, QUIET), there: from }, past, Home.packed(first)) } catch (e) {
+    try { return await once(first, { ...o, silent: Math.min(o.silent ?? QUIET, QUIET), among: o.among ?? o.silent ?? SILENT, there: from }, past, Home.packed(first), longer) } catch (e) {
       if (o.signal?.aborted || !(e instanceof Lost)) throw e
       if (!e.passing) return null // it answers, and has not got this file
       if (!past) letting.go(first)
-      if (!(e.mute && !e.queued) && (await from.alive(url, o.get, o.answer))) continue
+      if (e.others) { longer *= 2; continue }
+      if (!(e.mute && !e.queued) && (await from.alive(url, o.get, o.answer))) { if (vain++) return null; continue }
       from.lost(e.status, true); return null
     }
   }
-  return null
 }
 const SMALL = /\.json$|^\/api\//
 async function asked(url: string, o: Asking) {
-  const pauses = o.pauses ?? PAUSES, from = o.home ?? home, own = from.spare(url) ?? url, small = SMALL.test(url); let hangs = 0, fails = 0
+  const pauses = o.pauses ?? PAUSES, from = o.home ?? home, own = from.spare(url) ?? url, small = SMALL.test(url); let hangs = 0, fails = 0, longer = 1
   for (let k = 0; ; k++) {
-    if (o.signal?.aborted) throw ended(o.signal)
+    let others: boolean; if (o.signal?.aborted) throw ended(o.signal)
     let vain = false, dead = false; if (!small && !ways.enter()) await ways.turn(o.signal)
     try {
       // whatever is wrong at the CDN, the site has the same file (of the sculptures the small copies), and is asked in the same breath
@@ -119,14 +121,15 @@ async function asked(url: string, o: Asking) {
       if (o.signal?.aborted) throw ended(o.signal)
       // a sculpture is nowhere else: it is asked for by way of the site, and given up for now where that host is silent still or has long been dead; it is asked for again quietly (rooms.ts)
       vain = from.hopeless(url); dead = vain && from.dead; if (dead && !from.probes()) throw new Lost(url, 0, 'its host is away', true)
-      return await once(own, vain ? { ...o, silent: Math.min(o.silent ?? QUIET, QUIET), there: from } : o, k > 0)
+      return await once(own, vain ? { ...o, silent: Math.min(o.silent ?? QUIET, QUIET), among: o.among ?? o.silent ?? SILENT, there: from } : o, k > 0, false, longer)
     } catch (e) {
       if (o.signal?.aborted || !(e instanceof Lost)) throw e
       if (e.passing && !k && !small && !o.get) letting.go(new URL(own, location.href).href)
-      if (vain && !e.queued) from.lost(e.status, e.mute)
-      if ((vain && (dead || e.mute)) || !e.passing || (e.mute ? ++hangs >= (o.hangs ?? Infinity) : fails++ >= pauses.length && !(o.needed && performance.now() - heard < NOTHING))) throw e
+      if ((others = e.others)) longer *= 2 // it had not had its turn: that is no reason to do without it
+      else if (vain && !e.queued) from.lost(e.status, e.mute)
+      if (!others && ((vain && (dead || e.mute)) || !e.passing || (e.mute ? ++hangs >= (o.hangs ?? Infinity) : fails++ >= pauses.length && !(o.needed && performance.now() - heard < NOTHING)))) throw e
     } finally { if (!small) ways.leave() }
-    await pause((pauses[k] ?? Math.min(LONGEST, (pauses.at(-1) ?? 0) * 2 ** (k - pauses.length + 1))) * (1 + 0.3 * Math.random()), o.signal)
+    await pause((others ? pauses[0] ?? 0 : pauses[k] ?? Math.min(LONGEST, (pauses.at(-1) ?? 0) * 2 ** (k - pauses.length + 1))) * (1 + 0.3 * Math.random()), o.signal)
   }
 }
 async function fetched(url: string, o: Asking = {}) {

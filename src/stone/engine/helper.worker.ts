@@ -9,7 +9,8 @@
 import { blob, letting, Lost } from './again'
 import { home } from './home'
 
-const picture = async (e: MessageEvent<{ id: number; url: string; w: number; h: number; away?: boolean }>) => {
+const picture = async (e: MessageEvent<{ id: number; url: string; w: number; h: number; away?: boolean; fed?: boolean }>) => {
+  if (e.data.fed) return home.brings(undefined, false) // others are being served
   const { id, url, w, h, away } = e.data; if (away && !home.away) home.lost(0, true) // the page has asked already
   try {
     // seen from here nothing else arrives, though the page may be filling the line: silence says less
@@ -26,4 +27,4 @@ if (me.name === 'ways' || me.name === 'tree') {
   // the bundler writes `typeof window` as a page's into every file, and three and three-mesh-bvh leave their number there as they load: without this the tree's part never comes up
   if (me.name === 'tree') (self as unknown as { window?: unknown }).window ??= self
   ;(me.name === 'tree' ? import('./tree.worker') : import('./router.worker')).then(() => { for (const e of early) me.onmessage?.(e) }, (e) => me.postMessage({ k: 'lost', why: String(e), lost: String(e) }))
-} else { me.onmessage = picture; home.told = () => me.postMessage({ away: true }); letting.go = (url) => me.postMessage({ letGo: url }) }
+} else { me.onmessage = picture; home.told = () => me.postMessage({ away: true }); home.fed = () => me.postMessage({ fed: true }); letting.go = (url) => me.postMessage({ letGo: url }) }

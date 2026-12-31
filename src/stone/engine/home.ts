@@ -22,6 +22,13 @@ export class Home {
   private until = -Infinity
   /** When the last byte came from there. What the site sends meanwhile says nothing about this host: while it was counted, a CDN gone silent held each room for up to 45 seconds. */
   heard = -Infinity
+  /** When the last byte of a file came from there, whoever of this page's threads asked for it. An answer to the question whether it is there is none. */
+  came = -Infinity
+  /** Told once a second while files come: page and helpers each hear only their own. */
+  fed: (() => void) | null = null
+  private fedAt = -Infinity
+  /** A byte of a file has come from there. `at`: when; `on`: whether the others are to be told. */
+  brings(at = performance.now(), on = true) { this.heard = this.came = at; if (on && this.fed && at - this.fedAt >= 1000) { this.fedAt = at; this.fed() } }
   constructor(private at: At, private now: () => number = () => performance.now(), private here = typeof location === 'undefined' ? '' : location.origin) {}
   /** The address to try first, or nothing if that is the site's own. */
   of(url: string): string | null {
