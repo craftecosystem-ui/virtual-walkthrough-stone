@@ -28,7 +28,8 @@ test('the picture in the water is left out only where nobody can see it and a ma
 
 test('work nobody sees gets its part of a picture that takes seconds, and no more than ever of a quick one', () => {
   try {
-    for (const s of [0.0167, 0.05, 0.15]) { drew(s, true); assert.equal(bit(), 5); assert.equal(times(), 1) }
+    for (const [s, waits] of [[0.0167, true], [0.034, true], [0.05, false], [0.15, false]] as const) { drew(s, waits); assert.equal(bit(), 5); assert.equal(times(), 1) }
+    drew(0.08, true); assert.equal(Math.round(bit()), 24, 'a chip that is hard at work, while somebody waits')
     drew(1.7, false); assert.equal(bit(), 425); drew(1.7, true); assert.equal(bit(), 850); assert.equal(times(), 4); drew(9, true); assert.equal(bit(), 1000, 'nobody stands still for longer than a second of it')
     // what goes over in one picture: a quick machine's lump, and four of them on a slow one
     const all = () => { let n = 0; share({ next: () => ({ done: false, value: (n += 1e6, 1e6) }) }); return n }; const slow = all(); drew(0.0167, true); const quick = all(); assert.ok(quick <= LUMP && slow > quick && slow <= 4 * LUMP, `${quick} ${slow}`)

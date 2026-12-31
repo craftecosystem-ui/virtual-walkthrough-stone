@@ -6,14 +6,19 @@ import { given } from '../world/hush'
 const BIT = 5
 /** A picture that takes longer than this, ms, is one of a machine without a graphics chip, or of one far too weak. */
 const LONG = 200
+/** Longer than this, and a chip has more to draw than it can: two or three pictures a second fewer trouble nobody who stands and waits for another room. */
+const HARD = 40
 let last = 0, asked = false
 /** The engine tells how long its last picture took, in seconds, and whether somebody waits for a place they have asked for. */
 export function drew(took: number, waited: boolean) { last = took * 1000; asked = waited }
 /**
  * Milliseconds of such work in this picture, where `ms` is right for a quick machine. Five thousandths of a second in each picture are a third of the time at sixty pictures a second, but a three hundredth where a picture takes
  * nearly two seconds: without a graphics chip a jump to the Rim, all of whose files were here, took more than four minutes. There it is a quarter of the picture's own time, and half of it while somebody waits, a second at most.
+ * On a chip that is hard at work (a Mac with thirteen pictures a second on High) three tenths of it while somebody waits, and as ever when nobody does: rooms whose files were here took ten seconds to stand.
  */
-export const bit = (ms = BIT) => (last > LONG ? Math.max(ms, Math.min(1000, last * (asked ? 0.5 : 0.25))) : ms)
+export const bit = (ms = BIT) => (last > LONG ? Math.max(ms, Math.min(1000, last * (asked ? 0.5 : 0.25))) : asked && last > HARD ? Math.max(ms, last * 0.3) : ms)
+/** Whether a picture takes so long that nothing may be made ready that is not looked at. */
+export const crawling = () => last > LONG
 /**
  * While a room somebody has asked for is made ready on such a machine, every picture is followed by half its own time, a second at most, in which none is drawn: the room gets the processor that the pictures of the old place would take.
  * `waited`: somebody waits, and still sees the place they are in.

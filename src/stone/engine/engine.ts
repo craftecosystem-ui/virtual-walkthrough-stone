@@ -9,7 +9,7 @@ import { placesOf, plainId, twinId } from '../world/twins'
 import { bedOf } from '../world/beds'
 import { copyOf } from '../world/copy'
 import { waited } from '../world/hush'
-import { bit, drew, layered, pace, Spare, times, unseen, type Pace } from './pace'
+import { bit, crawling, drew, layered, pace, Spare, times, unseen, type Pace } from './pace'
 import { rounds, standOf } from '../world/stand'
 import { outline, polar, type Shape } from '../world/outline'
 import * as P from '../world/plan'
@@ -1171,13 +1171,13 @@ export class Engine {
         ...[...this.lits.values()].filter((l) => l.ready && up(l.id)).flatMap((l) => l.group.children.map((o) => [l.group, o])),
         ...[...this.placed.values()].filter((q) => q.far && up(q.slot.zone)).map((q) => [q.root, q.far!])]
       // where a picture takes seconds, only what one sees on arriving, and a little beside it: all of the Hall and what shows from it took a minute and a half. The rest goes over as they turn to it
-      let looks: THREE.Frustum | null = null; if (times() > 1 && a.yaw !== undefined) { const see = new THREE.PerspectiveCamera(Math.min(110, this.camera.fov + 20), this.camera.aspect, 0.05, 900); see.position.copy(cam.position); see.rotation.y = (a.yaw * Math.PI) / 180; see.updateMatrixWorld(); looks = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(see.projectionMatrix, see.matrixWorldInverse)) }
+      let looks: THREE.Frustum | null = null; if (crawling() && a.yaw !== undefined) { const see = new THREE.PerspectiveCamera(Math.min(110, this.camera.fov + 20), this.camera.aspect, 0.05, 900); see.position.copy(cam.position); see.rotation.y = (a.yaw * Math.PI) / 180; see.updateMatrixWorld(); looks = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(see.projectionMatrix, see.matrixWorldInverse)) }
       const meets = (o: THREE.Object3D) => { if (!looks) return true; let is = false; o.updateWorldMatrix(true, true); o.traverse((n) => { if (!is && (n as THREE.Mesh).isMesh) is = !n.frustumCulled || looks!.intersectsObject(n) }); return is }
       const known = new Map<THREE.Material, boolean>(), todo = all.filter(([, o]) => !a.made.has(o!) && !this.lies(o!, known) && meets(o!)); if (!todo.length) return true
       await Promise.all([...new Set(todo.map(([root]) => root!))].map((root) => this.gl.compileAsync(root, cam, this.scene)))
       let begun = 0, room = 7, sent = 0; for (const way of todo) { a.made.add(way[1]!)
         let corners = 0; way[1]!.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g && !onChip(g)) corners += g.attributes.position?.count ?? 0 })
-        if (performance.now() - begun > room || (sent && sent + corners > PORTION * times())) { const t = performance.now(); await this.step(); begun = performance.now(); room = Math.min(bit(25), Math.max(7, (begun - t) * (times() > 1 ? 1 : 0.25))); sent = 0 } sent += corners; if (this.dead || this.shot || !this.aimed) return false
+        if (performance.now() - begun > room || (sent && sent + corners > PORTION * times())) { const t = performance.now(); await this.step(); begun = performance.now(); room = Math.min(bit(25), Math.max(7, (begun - t) * (crawling() ? 1 : 0.25))); sent = 0 } sent += corners; if (this.dead || this.shot || !this.aimed) return false
         const was: [THREE.Object3D, boolean, boolean][] = [], put = (o: THREE.Object3D, v: boolean) => { was.push([o, o.visible, o.frustumCulled]); o.visible = v }
         for (const o of this.scene.children) put(o, o === way[0] || way[0].parent === o); for (const o of way[0].children) put(o, o === way[1]); put(way[0], true); way[1].traverse((o) => { put(o, o.visible || o === way[1]); o.frustumCulled = false })
         try { this.gl.setRenderTarget(spot); this.gl.render(this.scene, cam) } finally { this.gl.setRenderTarget(null); for (const [o, v, f] of was.reverse()) { o.visible = v; o.frustumCulled = f } }
@@ -1945,7 +1945,7 @@ export class Engine {
     const settle = (dt: number) => { for (const l of this.lits.values()) l.settle(this.gl, dt) }; if (this.shot) return settle(Infinity) // a photograph is taken in the finest light
     if (this.held && step === undefined) { this.clock.update(); return }
     if (step === undefined && this.spare.holds(performance.now(), !!this.aimed && !this.aimed.tested && !this.flight && !this.dark && !this.film.playing && !this.eyes && this.post.fade >= 1 && get().phase === 'walk')) return
-    this.clock.update(); const real = this.clock.getDelta(), t0 = performance.now(), s = get(), held = step === undefined ? this.spare.begins(t0) / 1000 : 0; this.took = step === undefined ? Math.max(0, real - held) : 0; drew(this.took, !!this.aimed || !!this.flight || this.dark > 0)
+    this.clock.update(); const real = this.clock.getDelta(), t0 = performance.now(), s = get(), held = step === undefined ? this.spare.begins(t0) / 1000 : 0; this.took = step === undefined ? Math.max(0, real - held) : 0; drew(this.took, (!!this.aimed && !this.film.playing) || !!this.flight || this.dark > 0)
     if (this.visitor.part && !this.joining && this.rooms.here([TOUCH])) void this.join()
     // on a very slow line somebody may come to a room before its stone: until it stands the picture is dark and time waits
     const at = this.flight || s.zone, lack = this.stocked && step === undefined && [this.lacking(at), this.bare(at)].includes(true), dt = step ?? (lack ? 0 : passed(real))

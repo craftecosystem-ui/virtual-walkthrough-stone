@@ -32,8 +32,8 @@ case $what in
   studio) node scripts/look/studio.mjs $at ;; # before: with the helpers of the version that is live, which is to be red
   # the same Mac: the same places in the live museum and in this one, on one sheet
   look) for a in $LIVE $HERE; do node scripts/look/press.mjs $a pictures out/pictures-0-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; pip3 install --quiet --break-system-packages pillow; python3 scripts/look/sheet.py out out/sheet.jpg || bad=1; exit ${bad:-0} ;;
-  # all that needs a Mac's chip and no older engine, one after another on one machine: the live museum visited, the flight behind a thin line, and the longest piece of a traced photograph
-  one) for c in enter back home; do echo "--- live, $c"; NET=1 SHOTS=1 TELL=1 node scripts/look/press.mjs $LIVE $c out/visit-$c || bad=1; done; bash scripts/look/trial.sh fly/$how/shown || bad=1; echo "--- photograph"; MOST=150 npx tsx scripts/look/cut.mjs out/photograph high floor 6 || bad=1; exit ${bad:-0} ;;
+  # all that needs a Mac's chip and no older engine, one after another on one machine: the longest piece of a traced photograph, and the flight behind a thin line
+  one) echo "--- photograph"; MOST=150 npx tsx scripts/look/cut.mjs out/photograph high floor 6 || bad=1; echo "--- fly here"; FLY=1 DOOR=$how node scripts/look/press.mjs $HERE enter out/here || bad=1; exit ${bad:-0} ;;
   # the whole flight behind a line of so many Mbit/s, live and here: whether it is ever dark on the way
   fly) for a in $LIVE $HERE; do echo "--- fly $a"; FLY=1 DOOR=$how TELL=$([ $a = $LIVE ] && echo 1) node scripts/look/press.mjs $a enter out/$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; exit ${bad:-0} ;;
   # seconds until "Enter" with this engine and with that of AGAINST, on one machine in the same minutes, each behind a line of its own
