@@ -62,6 +62,7 @@ hour. The storm brings gusts, puddles, lightning and thunder, never two flashes 
 
 Rooms come ahead of the visitor, those that will be seen soonest first. Whoever is quicker than the line is stopped where the picture is still whole, and a bar names
 the room and how far it is. After a jump the eyes stay shut for a second or two at most. After twenty seconds of silence the bar says that the line is gone; the museum goes on asking.
+If a sculpture cannot be downloaded, a line at the top says so for as long as its stand is empty.
 What is fetched when is in [MUSEUM.md](MUSEUM.md#light-and-graphics).
 
 ## Links

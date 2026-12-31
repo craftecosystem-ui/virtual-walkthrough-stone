@@ -346,8 +346,8 @@ sequenceDiagram
 
 | Part | How |
 |---|---|
-| Sculptures | `scripts/deploy/pieces.mjs` names a release by a hash of the files and copies it once. An older deployment keeps its own release. If the CDN lacks it, the Vercel build stops with a message and the live site stays as it is; `SCULPTURES=inside` puts the files into the deployment all the same |
-| Rooms | `scripts/deploy/world.mjs` does the same for `public/world`, in a release of its own, and packs the shapes once with brotli. The files stay in the deployment too: a visitor whom the CDN does not answer within 5 seconds gets them from the site, and so does the rest of their visit for 5 minutes (`src/stone/engine/home.ts`). The build asks the CDN for every file (there, right length, type, packing, readable from another address) and stops with a message if one is wrong; `WORLD=inside` builds without the CDN |
+| Sculptures | `scripts/deploy/pieces.mjs` names a release by a hash of the files and copies it once. An older deployment keeps its own release. If the CDN lacks it, the Vercel build stops with a message and the live site stays as it is; `SCULPTURES=inside` puts the files into the deployment all the same. The light copies and the lists, 33 MB, always go into it, under `/spare/<release>/` (`scripts/deploy/spare.mjs`), for when the CDN is away |
+| Rooms | `scripts/deploy/world.mjs` does the same for `public/world`, in a release of its own, and packs the shapes once with brotli. The files stay in the deployment too: a visitor whom the CDN does not answer, also when asked whether it is there, gets them from the site for the next 5 minutes ([how that is found out](MUSEUM.md#a-slow-line-and-a-cdn-that-is-away)). The build asks the CDN for every file (there, right length, type, packing, readable from another address) and stops with a message if one is wrong; `WORLD=inside` builds without the CDN |
 | Vercel | `git.deploymentEnabled` is off in `vercel.json`; only the hook starts a build of `main` |
 | Pull requests | are checked; they get no preview deployment |
 | Before a large release | [the order of its steps](#a-release-with-new-sculptures) |

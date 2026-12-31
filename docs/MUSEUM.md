@@ -297,7 +297,7 @@ What is downloaded, and when:
 | `<id>.full.glb`, every triangle of the scan | 1,054 MB | as one comes near on Medium and High, and when a work is opened |
 | `<id>.steps`, `<id>.full.steps`, coarser faces over the same corners | 86 MB | each with its close copy or whole scan |
 
-The loading screen waits for what is seen from the Cleft, about 30, 42 or 60 MB on Low, Medium and High. On a line slower than about 25 Mbit/s the doors wait up to
+The loading screen waits for what is seen from the Cleft: at most 125 MB on Low and Medium and 143 on High (`scripts/world/budget.mjs` checks it). On a line slower than about 25 Mbit/s the doors wait up to
 5 seconds more, so that the rooms beyond keep ahead. The flight in needs seven rooms; if they are not there after 15 seconds, the visit begins on foot in the Cleft.
 
 The order is kept by `engine/rooms.ts` and `engine/ahead.ts`: it is asked again before every file, so it turns with the visitor. Only the order differs; no file is made smaller. A jump to
@@ -305,10 +305,39 @@ another room is dark for 0.45 seconds at most for the finer things and 1.7 for t
 where all is whole and goes on seeing it, while a bar names the room and how far it is; after 20 seconds of silence it says that the line is gone. With the browser's data
 saver on, or on a very slow line, only the near rooms are fetched, and close copies arrive as one walks. A file that fails is asked for again when its work is met. `scripts/look/rooms.mjs` checks all this in a browser.
 
-The rooms' files and the sculptures are asked for at the museum's CDN first, by their full address, and at the site if it does not answer (`engine/home.ts`; `CDN=refuse|hang|missing` with `scripts/look/coming.mjs` tries it).
 Every download goes through `engine/again.ts`: one that is lost (no connection, 5xx, 429, a body that breaks off, 15 seconds of silence) is asked for again
-after 0.4, 1.2 and 3 seconds; a 404 is not. What the opening needs and still cannot have shows the page's message with "Open it again"; a room's file is asked for
-in the background until it comes. All of it ends when the visitor leaves. A new download uses `bytes`, `json`, `blob`, `image` or `parsed` from there, never `fetch` alone.
+after 0.4, 1.2 and 3 seconds; a 404 is not. A line gone silent is asked again without end, in pauses of up to 30 seconds. What the opening needs is not given up while the line still brings
+anything; only when nothing at all has come for a minute and the question is refused again does the page show its message with "Open it again". A room's file is asked for in the background until it comes. All of it ends when the visitor leaves. A new download uses `bytes`, `json`, `blob`, `image` or `parsed` from there, never `fetch` alone.
+
+### A slow line, and a CDN that is away
+
+The rooms' files and the sculptures are asked for at the museum's CDN first, by their full address (`engine/home.ts`).
+
+| What happens | What the museum does |
+|---|---|
+| The line is slow | Six large files come at a time below 1 MB/s, 12 from 1 MB/s, 24 from 2.5 (`engine/lanes.ts`). The page and its helpers for pictures share one queue |
+| Nothing comes from the CDN for 3 seconds | It is asked by `HEAD` for that very file, past the service worker, and has 10 seconds to answer. Any answer below 500 counts, and so does any byte: silence alone proves nothing |
+| It does not answer | It is left alone for 5 minutes. One that says nothing at all is left after about 13 seconds, one that refuses at once |
+| One file breaks off, or alone stands still for 45 seconds after its first byte | It is asked for again at the CDN, past the service worker, and only then at the site. What the page gives up the service worker gives up too |
+| The CDN is away | Rooms come from the site. So do the light copies of all sculptures and the lists about them, 33 MB, from a second home: `/spare/<release>/`, which `scripts/deploy/spare.mjs` puts into every deployment. The closer copies are at the CDN only and are asked for again until it is back |
+| Even a light copy cannot be had | "Some sculptures could not be downloaded. Trying again" stands at the top for as long as a stand in sight is empty |
+
+Seconds from opening the page to *Enter* on High, 31 December 2026. One run each unless two figures stand:
+
+| Line | Before (`b93d34d1`) | Now | Where |
+|---|---:|---:|---|
+| as it comes | 87 and 99 | 41 | Windows PC with a graphics card |
+| 6 Mbit/s | 252 | 206 | the same PC, the line held back by a relay |
+| 3 Mbit/s | 493 | 386 | the same |
+| 70 Mbit/s, the CDN refuses | not measured | 90 | hosted Mac, 16 Mbit/s from the site |
+| the same, the CDN says nothing | not measured | 78 | the same |
+| the same, the CDN has none of the files | not measured | 80 | the same |
+
+In the last three cases no sculpture was missing in sight at any look in the 45 seconds after *Enter*. The 6 Mbit/s run asked for four files twice, one of them in the end at the site.
+
+- `CDN=refuse|hang|missing|bare node scripts/look/coming.mjs <address> high 70/16 out` plays a CDN that is away; `bare` takes the light copies away as well.
+- `tests/unit/stone-home.test.ts` holds these rules one by one.
+- Not measured yet: how long a jump into a far room takes on a slow line, and a slow line on a phone.
 
 ## Demonstrations, games and the passport
 
