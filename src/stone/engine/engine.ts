@@ -9,7 +9,7 @@ import { placesOf, plainId, twinId } from '../world/twins'
 import { bedOf } from '../world/beds'
 import { copyOf } from '../world/copy'
 import { waited } from '../world/hush'
-import { bit, drew, layered, pace, times, unseen, type Pace } from './pace'
+import { bit, drew, layered, pace, Spare, times, unseen, type Pace } from './pace'
 import { rounds, standOf } from '../world/stand'
 import { outline, polar, type Shape } from '../world/outline'
 import * as P from '../world/plan'
@@ -1131,9 +1131,9 @@ export class Engine {
   /** Ends what is being fetched ahead. */
   private pull = new AbortController()
   /** The place somebody has asked to go to, and what it needs to be shown whole. */
-  private aimed: { zone: P.ZoneId; x: number; z: number; sees: P.ZoneId[]; files: string[]; all: number; since: number; trying: boolean; tested: boolean; made: Set<THREE.Object3D>; bar: Bar } | null = null
+  private aimed: { zone: P.ZoneId; x: number; z: number; yaw?: number; sees: P.ZoneId[]; files: string[]; all: number; since: number; trying: boolean; tested: boolean; made: Set<THREE.Object3D>; bar: Bar } | null = null
   /** Makes a place ready to be shown: its files come before all others. `now`: somebody is going there, so whatever else is on its way ends; else it may be that they will. `past`: and what the flight that has begun comes past on its way there follows at once. None: nowhere any more. */
-  aim(to: { zone: P.ZoneId; x: number; z: number } | null, now = true, past = false) {
+  aim(to: { zone: P.ZoneId; x: number; z: number; yaw?: number } | null, now = true, past = false) {
     if (!to) { if (this.aimed && now) { this.aimed = null; this.aboutAt = [1e9, 0, 0] } this.rooms.prefer(this.aimed?.files ?? [], !!this.aimed); if (now) this.rooms.follow(3, this.pull.signal); return }
     if (!now && this.aimed) return // somebody is on the way already
     { const a = this.aimed; if (a?.tested && a.zone === to.zone && a.x === to.x && a.z === to.z) return } // it was made ready for them beforehand: nothing is tried a second time
@@ -1160,7 +1160,7 @@ export class Engine {
   /** Whether somebody waits for a place whose files are still on their way: the line is theirs alone. */
   private get awaiting() { return !!this.aimed && this.weight(this.aimed.files) > 0 }
   /** Draws the place somebody is about to jump to, all round, where nobody sees it: its programs are built and everything that shows there lies on the graphics chip before the picture closes. */
-  private async rehearse(a: { x: number; z: number; zone: P.ZoneId; sees: P.ZoneId[]; made: Set<THREE.Object3D> }): Promise<boolean> {
+  private async rehearse(a: { x: number; z: number; yaw?: number; zone: P.ZoneId; sees: P.ZoneId[]; made: Set<THREE.Object3D> }): Promise<boolean> {
     const floors = P.floorsAt(a.x, a.z), y = floors.find((q) => P.zoneIn(a.x, q + P.EYE, a.z) === a.zone) ?? floors[0] ?? 0, cam = new THREE.PerspectiveCamera(95, 1, 0.05, 900), spot = new THREE.WebGLRenderTarget(16, 16)
     try {
       cam.position.set(a.x, y + P.EYE, a.z); cam.updateMatrixWorld()
@@ -1170,7 +1170,10 @@ export class Engine {
         ...this.chunks.filter((c) => up(roomOf(c.zone)) && !this.unlit(c)).flatMap((c) => c.mesh.children.filter(inUse).map((o) => [c.mesh, o])),
         ...[...this.lits.values()].filter((l) => l.ready && up(l.id)).flatMap((l) => l.group.children.map((o) => [l.group, o])),
         ...[...this.placed.values()].filter((q) => q.far && up(q.slot.zone)).map((q) => [q.root, q.far!])]
-      const known = new Map<THREE.Material, boolean>(), todo = all.filter(([, o]) => !a.made.has(o!) && !this.lies(o!, known)); if (!todo.length) return true
+      // where a picture takes seconds, only what one sees on arriving, and a little beside it: all of the Hall and what shows from it took a minute and a half. The rest goes over as they turn to it
+      let looks: THREE.Frustum | null = null; if (times() > 1 && a.yaw !== undefined) { const see = new THREE.PerspectiveCamera(Math.min(110, this.camera.fov + 20), this.camera.aspect, 0.05, 900); see.position.copy(cam.position); see.rotation.y = (a.yaw * Math.PI) / 180; see.updateMatrixWorld(); looks = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(see.projectionMatrix, see.matrixWorldInverse)) }
+      const meets = (o: THREE.Object3D) => { if (!looks) return true; let is = false; o.updateWorldMatrix(true, true); o.traverse((n) => { if (!is && (n as THREE.Mesh).isMesh) is = !n.frustumCulled || looks!.intersectsObject(n) }); return is }
+      const known = new Map<THREE.Material, boolean>(), todo = all.filter(([, o]) => !a.made.has(o!) && !this.lies(o!, known) && meets(o!)); if (!todo.length) return true
       await Promise.all([...new Set(todo.map(([root]) => root!))].map((root) => this.gl.compileAsync(root, cam, this.scene)))
       let begun = 0, room = 7, sent = 0; for (const way of todo) { a.made.add(way[1]!)
         let corners = 0; way[1]!.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g && !onChip(g)) corners += g.attributes.position?.count ?? 0 })
@@ -1638,8 +1641,9 @@ export class Engine {
   private ripples(w: { y: number; mesh: THREE.Mesh }) { const sim = this.u.uSimBox.value as THREE.Vector4; return (this.u.uRain.value as number) > 0.01 || w.mesh.position.z < P.WELL.zc + P.WELL.half || (sim.z > 0 && Math.abs(w.y - sim.w) < 0.1) ? 2.2 : 0.25 }
   private slow = 0
   private turn = 0
-  /** Seconds from the last picture to this one. */
+  /** Seconds the last picture took. */
   private took = 0
+  private spare = new Spare()
   private mirrorM = new THREE.Matrix4()
   private reflect(c: THREE.PerspectiveCamera = this.camera) {
     const last = this.mirrored; this.mirrored = null
@@ -1940,7 +1944,8 @@ export class Engine {
   frame(step?: number) {
     const settle = (dt: number) => { for (const l of this.lits.values()) l.settle(this.gl, dt) }; if (this.shot) return settle(Infinity) // a photograph is taken in the finest light
     if (this.held && step === undefined) { this.clock.update(); return }
-    this.clock.update(); const real = this.clock.getDelta(), t0 = performance.now(), s = get(); this.took = step === undefined ? real : 0; drew(this.took, !!this.aimed || !!this.flight || this.dark > 0)
+    if (step === undefined && this.spare.holds(performance.now(), !!this.aimed && !this.aimed.tested && !this.flight && !this.dark && !this.film.playing && !this.eyes && this.post.fade >= 1 && get().phase === 'walk')) return
+    this.clock.update(); const real = this.clock.getDelta(), t0 = performance.now(), s = get(), held = step === undefined ? this.spare.begins(t0) / 1000 : 0; this.took = step === undefined ? Math.max(0, real - held) : 0; drew(this.took, !!this.aimed || !!this.flight || this.dark > 0)
     if (this.visitor.part && !this.joining && this.rooms.here([TOUCH])) void this.join()
     // on a very slow line somebody may come to a room before its stone: until it stands the picture is dark and time waits
     const at = this.flight || s.zone, lack = this.stocked && step === undefined && [this.lacking(at), this.bare(at)].includes(true), dt = step ?? (lack ? 0 : passed(real))
@@ -1991,7 +1996,7 @@ export class Engine {
     if (this.eyes) for (const e of this.eyes) draw(e.cam, e.to); else { draw(c, null); if (step === undefined && !lack && !this.inspect && s.phase === 'walk') void this.trueSky(zone) }
     this.stats = { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, programs: this.gl.info.programs?.length ?? 0, ms: performance.now() - t0, scale: this.scale }
     this.seenOnce = true
-    if (step === undefined && real > 0) this.pace(real * 1000)
+    if (step === undefined && this.took > 0) this.pace(this.took * 1000)
   }
   /** Tests and screenshots: load everything that can be seen from here, settle, draw. */
   async settle(near = true) {

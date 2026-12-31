@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
-import { inParts, MOST, Pace, passed } from '../../src/stone/engine/time'
+import { flown, inParts, MOST, Pace, passed } from '../../src/stone/engine/time'
 import { Body, REST } from '../../src/stone/world/body'
 import { Collider } from '../../src/stone/world/collide'
 
@@ -27,4 +27,9 @@ test('the parts are the whole, none longer than a twentieth of a second, and aft
 test('steps are heard at the pace one goes, however often the screen ticks between two pictures', () => {
   const p = new Pace(); let n = 0, x = 0; for (let k = 0; k < 60; k++) { const t = 1000 + k * 16; if (k % 6 === 0) { n++; x += 1.4 * 0.096 } const v = p.of(n, t, x, 0); if (k >= 6) assert.ok(Math.abs(v - 1.4) < 0.01, `${v}`) }
   assert.equal(p.of(n, 9000, x, 0), 0, 'no picture for half a second: nobody goes')
+})
+
+test('the flight over the mountain goes by the clock: as ever on a quick machine, in a few pictures where one takes seconds', () => {
+  const pictures = (real: number) => { let t = 0, n = 0; while (t < 3.4) { t = flown(t, 3.4, Math.min(0.25, real), n ? real : 0); n++ } return n }
+  assert.equal(pictures(1 / 60), 205); assert.ok(pictures(0.25) <= 14); assert.equal(pictures(2.5), 4); assert.equal(pictures(30), 4, 'it is always seen'); assert.equal(flown(1, 3.4, 0, 5), 1, 'it waits for a room that is missing')
 })

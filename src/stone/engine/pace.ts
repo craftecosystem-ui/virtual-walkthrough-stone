@@ -14,6 +14,19 @@ export function drew(took: number, waited: boolean) { last = took * 1000; asked 
  * nearly two seconds: without a graphics chip a jump to the Rim, all of whose files were here, took more than four minutes. There it is a quarter of the picture's own time, and half of it while somebody waits, a second at most.
  */
 export const bit = (ms = BIT) => (last > LONG ? Math.max(ms, Math.min(1000, last * (asked ? 0.5 : 0.25))) : ms)
+/**
+ * While a room somebody has asked for is made ready on such a machine, every picture is followed by half its own time, a second at most, in which none is drawn: the room gets the processor that the pictures of the old place would take.
+ * `waited`: somebody waits, and still sees the place they are in.
+ */
+export class Spare {
+  private from = 0
+  private end = 0
+  private fresh = false
+  /** Whether the next picture waits a little longer. */
+  holds(now: number, waited: boolean) { if (this.fresh) { this.fresh = false; this.end = now } const took = this.end - this.from; return waited && took > LONG && now - this.end < Math.min(1000, took / 2) }
+  /** A picture begins; gives back for how long none was drawn before it, ms, which is not the last one's time. */
+  begins(now: number) { const held = this.fresh || !this.end ? 0 : now - this.end; this.from = now; this.fresh = true; return held }
+}
 /** How many times as much may go to the chip in one picture there. */
 export const times = () => Math.min(4, bit() / BIT)
 /** Called between two pieces: goes straight on while there is time left in this frame, or with `now` lets the next frame come first. */

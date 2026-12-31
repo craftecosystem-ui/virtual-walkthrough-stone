@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { arrived, bands, bit, drew, LUMP, share, times, unseen } from '../../src/stone/engine/pace'
+import { arrived, bands, bit, drew, LUMP, share, Spare, times, unseen } from '../../src/stone/engine/pace'
 
 test('a layered picture goes up in pieces that cover every row of every layer once', () => {
   for (const [wide, high, deep] of [[4096, 2912, 3], [2560, 1888, 3], [1280, 944, 3], [640, 474, 3], [6, 3, 20], [1, 1, 20]]) {
@@ -33,4 +33,9 @@ test('work nobody sees gets its part of a picture that takes seconds, and no mor
     // what goes over in one picture: a quick machine's lump, and four of them on a slow one
     const all = () => { let n = 0; share({ next: () => ({ done: false, value: (n += 1e6, 1e6) }) }); return n }; const slow = all(); drew(0.0167, true); const quick = all(); assert.ok(quick <= LUMP && slow > quick && slow <= 4 * LUMP, `${quick} ${slow}`)
   } finally { drew(0, false) }
+})
+
+test('while somebody waits for a room a slow machine draws fewer pictures of the old one, a quick one as many as ever', () => {
+  const s = new Spare(); s.begins(0); assert.ok(!s.holds(16, true), 'a quick one'); s.begins(16); assert.ok(s.holds(1216, true)); assert.ok(s.holds(1800, true)); assert.ok(!s.holds(1820, true)); assert.equal(s.begins(1820), 604)
+  assert.ok(!s.holds(3820, false), 'nobody waits'); s.begins(3820); assert.ok(s.holds(13820, true)); assert.ok(s.holds(14800, true)); assert.ok(!s.holds(14820, true), 'a second at most')
 })

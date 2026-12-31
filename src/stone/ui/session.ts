@@ -6,6 +6,7 @@ import { daylight, holdHour, shine } from './daylight'
 import { Vector3 } from 'three'
 import type { Engine } from '../engine/engine'
 import { KEYS } from '../engine/film'
+import { flown } from '../engine/time'
 import { get, set, setWeather, subscribe, weatherOf, type Hour, type Weather } from '../engine/state'
 import type { Piece } from '../world/collection'
 import { lookFrom, spotOn } from './mapSpot'
@@ -121,8 +122,8 @@ export function cut(change: () => void) {
   run()
 }
 /** Where somebody is about to stand. */
-export type Goal = { zone: ZoneId; x: number; z: number }
-export const goalAt = (at: Readonly<Pose>, zone: ZoneId = zoneAt(at[0], at[1], at[4])): Goal => ({ zone, x: at[0], z: at[1] })
+export type Goal = { zone: ZoneId; x: number; z: number; /** which way they look, in degrees */ yaw?: number }
+export const goalAt = (at: Readonly<Pose>, zone: ZoneId = zoneAt(at[0], at[1], at[4])): Goal => ({ zone, x: at[0], z: at[1], yaw: at[2] })
 interface Wait { bell: ReturnType<typeof setInterval>; off?: () => void }
 let waiting: Wait | null = null
 /** The visitor stays where they are after all. */
@@ -156,11 +157,11 @@ function travel(goal: Goal, change: () => void, then?: () => void) {
     const from = { x: e.visitor.pos.x, z: e.visitor.pos.z }, walking = get().phase === 'walk' && !e.eyes
     land(); walk(); change(); const to = { x: e.visitor.pos.x, z: e.visitor.pos.z }, far = Math.hypot(to.x - from.x, to.z - from.z)
     if (!walking || get().still || far < 34 || document.hidden || !e.clear(from, to)) { then?.(); return }
-    const T = Math.min(3.4, 1.9 + far / 110), up = 34 + far * 0.28, V = e.camera.position.clone(), L = V.clone(); let t = 0
+    const T = Math.min(3.4, 1.9 + far / 110), up = 34 + far * 0.28, V = e.camera.position.clone(), L = V.clone(); let t = 0, last = 0
     const down = () => { if (!pending) cut(() => { land(); then?.() }) } // somewhere else chosen on the way: that is where one goes
     e.flight = zoneAt(to.x, to.z, e.visitor.pos.y); landing = down
     e.rig = (dt) => {
-      t += dt; const k = Math.min(1, t / T), q = k * k * (3 - 2 * k), h = 54 + up * Math.sin(Math.PI * Math.min(1, 0.22 + q * 0.7)), x = from.x + (to.x - from.x) * q, z = from.z + (to.z - from.z) * q
+      const now = performance.now(); t = flown(t, T, dt, last ? (now - last) / 1000 : 0); last = now; const k = Math.min(1, t / T), q = k * k * (3 - 2 * k), h = 54 + up * Math.sin(Math.PI * Math.min(1, 0.22 + q * 0.7)), x = from.x + (to.x - from.x) * q, z = from.z + (to.z - from.z) * q
       e.camera.position.set(x + 10 * (1 - q), h, z + 44 - 16 * q); e.camera.up.set(0, 1, 0); e.camera.lookAt(L.set(x + (to.x - x) * 0.35, 0, z + (to.z - z) * 0.35)); e.camera.updateMatrixWorld()
       if (t > T - 0.24 && landing === down) { landing = null; down() }
     }
