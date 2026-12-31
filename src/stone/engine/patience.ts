@@ -40,16 +40,16 @@ export async function compiled(gl: Pick<WebGLRenderer, 'compile' | 'properties' 
 
 /** The helpers have given no sign. */
 export class Vain extends Error { constructor(what: string) { super(`${what}: no answer from what was to do it`) } }
+/** What has come from everybody who does the same kind of work. Unpackers are made anew from room to room: with a memory of its own, each of them was given the whole time again. */
+export class Signs { came = 0; doubted = -1 }
 /** Helpers of one kind. As long as one thing after the other comes from them, all of it is waited for. When for `VAIN` nothing has, everything they still owe is given up in the same moment, not one thing after another. */
 export class Crew {
-  private came = 0
   private round = 0
-  private doubted = -1
   /** `anew`: sends them away, so that what is asked for next is done in another way or by others. */
-  constructor(private anew: () => void = () => {}, private wait = rest, private now?: () => number) {}
+  constructor(private anew: () => void = () => {}, private wait = rest, private now?: () => number, private signs = new Signs()) {}
   async brings<T>(job: Promise<T>, what: string): Promise<T> {
-    let over = false; const quiet = new Quiet(this.now), mine = this.round, came = job.finally(() => { over = true; this.came++ })
-    const vain = (async (): Promise<never> => { for (;;) { if (over) return new Promise(() => {}); if (mine !== this.round) throw new Vain(what); if (quiet.since(this.came) >= (this.doubted === this.came ? DOUBT : VAIN)) { this.doubted = this.came; this.round++; this.anew(); throw new Vain(what) } await this.wait(BEAT) } })()
+    let over = false; const quiet = new Quiet(this.now), mine = this.round, s = this.signs, came = job.finally(() => { over = true; s.came++ })
+    const vain = (async (): Promise<never> => { for (;;) { if (over) return new Promise(() => {}); if (mine !== this.round) throw new Vain(what); if (quiet.since(s.came) >= (s.doubted === s.came ? DOUBT : VAIN)) { s.doubted = s.came; this.round++; this.anew(); throw new Vain(what) } await this.wait(BEAT) } })()
     came.catch(() => {}); vain.catch(() => {}); return Promise.race([came, vain])
   }
   /** The same, and asked for once more if there was no answer. */

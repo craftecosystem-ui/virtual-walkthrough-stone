@@ -4,16 +4,16 @@
  */
 import type * as THREE from 'three'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
-import { Crew } from './patience'
+import { Crew, Signs } from './patience'
 
 /** A chip's own packed forms are all left out with ?unpacked in the address: for finding out, on one device, whether it reads them right (ui/check.ts). */
 const UNPACKED = typeof location !== 'undefined' && new URLSearchParams(location.search).has('unpacked')
 const opener = (gl: THREE.WebGLRenderer) => { const k = new KTX2Loader().setTranscoderPath('/basis/').detectSupport(gl); if (UNPACKED) { const c = (k as unknown as { workerConfig: Record<string, boolean> }).workerConfig; for (const n of Object.keys(c)) c[n] = false } return k }
 
-const crews = new WeakMap<object, Crew>()
+const crews = new WeakMap<object, Crew>(), signs = new Signs()
 /** One packed picture. The unpacker keeps what it is given, so it gets a copy. Workers that give no answer are sent away, and others are asked. */
 export function picture<T extends THREE.Texture>(ktx: Pick<KTX2Loader, 'parse'>, b: ArrayBuffer, what: string): Promise<T> {
-  let crew = crews.get(ktx); if (!crew) crews.set(ktx, (crew = new Crew(() => (ktx as unknown as { workerPool?: { dispose(): void } }).workerPool?.dispose())))
+  let crew = crews.get(ktx); if (!crew) crews.set(ktx, (crew = new Crew(() => (ktx as unknown as { workerPool?: { dispose(): void } }).workerPool?.dispose(), undefined, undefined, signs)))
   return crew.again(() => new Promise<T>((yes, no) => ktx.parse(b.slice(0), (t) => yes(t as unknown as T), no)), what)
 }
 

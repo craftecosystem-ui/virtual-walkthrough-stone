@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { Crew } from './patience'
 
-const N = 64
+const N = 64, crew = new Crew()
 const FS = `precision highp float;precision highp int;precision highp sampler2DArray;out vec4 o;uniform sampler2DArray uFine,uOld;
 void main(){ivec2 p=ivec2(gl_FragCoord.xy),tile=p/16;vec2 size=vec2(textureSize(uFine,0).xy);float l=float((tile.x+tile.y)&1);
 vec2 u=(vec2(tile)+vec2(.31,.43))/4.+(vec2(p)-vec2(tile*16))/size;vec4 a=texture(uFine,vec3(u,l)),b=textureLod(uOld,vec3(u,l),0.);
@@ -33,7 +33,7 @@ export async function agrees(gl: THREE.WebGLRenderer, fine: THREE.Texture, old: 
     u.uFine!.value = fine; u.uOld!.value = old; gl.setRenderTarget(to)
     try { gl.render(quad, cam) } finally { gl.setRenderTarget(was); u.uFine!.value = u.uOld!.value = null /* pictures that are let go are not held here */ }
     // what is read is taken over at once, before the first wait: another comparison may draw over it meanwhile
-    await new Crew().brings(gl.readRenderTargetPixelsAsync(to, 0, 0, N, N, px), 'the comparison')
+    await crew.brings(gl.readRenderTargetPixelsAsync(to, 0, 0, N, N, px), 'the comparison')
     return alike(px)
   } catch { return true /* it cannot be read here, which is no word against it */ }
 }

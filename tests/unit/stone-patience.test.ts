@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { compiled, Crew, DOUBT, Quiet, Vain, VAIN } from '../../src/stone/engine/patience'
+import { compiled, Crew, DOUBT, Quiet, Signs, Vain, VAIN } from '../../src/stone/engine/patience'
 import { picture } from '../../src/stone/engine/unpacker'
 
 /** A clock that goes on only when everybody waits, always to whoever wakes first, so that minutes take no time and two who wait do not make it run twice as fast. */
@@ -51,4 +51,22 @@ test('helpers that answer slowly are waited for, their own mistakes are told at 
 test('a packed picture is unpacked from a copy, so that it can be asked for again', async () => {
   const b = new ArrayBuffer(8), got: ArrayBuffer[] = [], ktx = { parse: (x: ArrayBuffer, yes: (t: never) => void) => { got.push(x); yes('picture' as never) } }
   assert.equal(await picture(ktx as never, b, 'a file'), 'picture'); assert.notEqual(got[0], b); assert.equal(b.byteLength, 8)
+})
+
+test('an unpacker made anew does not wait the whole time again for what never answered the one before', async () => {
+  const c = clock(), signs = new Signs(), crew = () => new Crew(() => {}, c.wait, c.now, signs), never = () => new Promise<never>(() => {})
+  await assert.rejects(crew().brings(never(), 'a file'), Vain); const t = c.now(); assert.ok(t >= VAIN); await assert.rejects(crew().brings(never(), 'a file'), Vain); assert.ok(c.now() - t < DOUBT + 1000, `${c.now() - t}`)
+  await crew().brings(Promise.resolve(1), 'a file'); const u = c.now(); await assert.rejects(crew().brings(never(), 'a file'), Vain); assert.ok(c.now() - u >= VAIN, 'one has answered: patient as before')
+})
+
+test('a helper that never says a word gives its work back to the page, and one that is fetching is left alone', async () => {
+  const g = globalThis as Record<string, unknown>, had = ['Worker', 'location', 'fetch', 'createImageBitmap', 'OffscreenCanvas'].map((k) => [k, Object.getOwnPropertyDescriptor(g, k)] as const), c = clock(); let deaf = true, gone = 0, asked = 0
+  class Hand { onmessage: ((e: { data: unknown }) => void) | null = null; onerror = null; terminate() { gone++ } postMessage(m: { id: number; fed?: boolean }) { if (m.fed) return; asked++; if (!deaf) setImmediate(() => this.onmessage?.({ data: { id: m.id, took: true } })) } }
+  const put = (k: string, value: unknown) => Object.defineProperty(g, k, { value, configurable: true, writable: true })
+  put('Worker', Hand); put('location', { href: 'http://museum/', search: '' }); put('fetch', async () => new Response(new Blob([new Uint8Array(4)]))); put('createImageBitmap', async () => ({ close() {} })); put('OffscreenCanvas', class { getContext() { return { drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray([7]) }) } } })
+  try {
+    const { Pixels } = await import('../../src/stone/engine/pixels'), made = () => { const p = new Pixels(); (p as unknown as { crew: Crew }).crew = new Crew(() => {}, c.wait, c.now); return p }
+    const p = made(); let got: Uint8ClampedArray | undefined; const said = await silent(async () => { got = await p.read('/a.png', 1, 1) }); assert.equal(asked, 1); assert.equal(got?.[0], 7, 'the page has done it'); assert.equal(gone, 2); assert.equal(said.length, 1); assert.ok(c.now() >= VAIN); p.stop()
+    deaf = false; const q = made(), from = c.now(); gone = 0; const wait = q.read('/b.png', 1, 1).catch(() => 'closed'); await c.wait(3 * VAIN); assert.ok(c.now() - from >= 3 * VAIN); assert.equal(gone, 0, 'its file is on the way: the line has its own patience'); q.stop(); assert.equal(await wait, 'closed')
+  } finally { for (const [k, d] of had) if (d) Object.defineProperty(g, k, d); else delete g[k] }
 })
