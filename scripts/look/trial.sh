@@ -9,7 +9,7 @@ if [ "$of" != live ] && [ "$of" != shown ]; then # shown: built and served alrea
     *) export S3_PUBLIC_BASE_URL=https://d3rtt6mxyznwx8.cloudfront.net S3_PREFIX=stone/; node scripts/deploy/pieces.mjs build; node scripts/deploy/world.mjs build ;; # as on Vercel, with the files that lie there
   esac
   [ "$what" = studio ] && { node scripts/look/studio.mjs page; [ "$how" = before ] && git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- src/admin/pipeline; }
-  if [ "$what" = jumps ] || [ "$what" = door ] || [ "$what" = pair ] || [ "$what" = first ]; then # the other engine beside it, on a port of its own
+  if [ "$what" = jumps ] || [ "$what" = jumpsat ] || [ "$what" = door ] || [ "$what" = pair ] || [ "$what" = first ]; then # the other engine beside it, on a port of its own
     git fetch -q --depth 1 origin "${AGAINST:-4e911f7035ca55695147e70004b66e36193f3a32}" && git worktree add -q ../other FETCH_HEAD && { cp -cR node_modules ../other/node_modules 2>/dev/null || cp -R node_modules ../other/node_modules; }
     (cd ../other && if [ "$what" = door ] || [ "$what" = pair ]; then node -e "import('./scripts/look/slow.mjs').then((m) => m.play())" && sed -i 's/:3998/:3997/g' assets.json; else node scripts/deploy/pieces.mjs build; node scripts/deploy/world.mjs build; fi; npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }) || exit 1
     (cd ../other && npx next start -p 3198 > start.log 2>&1 &); for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3198/ && break; sleep 1; done
@@ -25,6 +25,8 @@ case $what in
   chip) for c in enter back; do for a in $LIVE $HERE; do echo "--- $c $a"; TELL=$([ $a = $LIVE ] && echo 1) node scripts/look/press.mjs $a $c out/$c-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; done; exit ${bad:-0} ;;
   # the museum that has just gone live, visited for the first time
   visit) export NET=1 SHOTS=1; for c in $([ "$how" = all ] && echo enter back home pictures || echo "$how"); do echo "--- $c"; PART= node scripts/look/press.mjs $at $c out/$c || bad=1; done; exit ${bad:-0} ;;
+  # the first jumps of both engines (as below), each asked for at the same second after the link; and with this engine as soon as one can, while nothing is fetched for other places
+  jumpsat) for k in 1 2; do for a in $([ $k = 2 ] && echo "3199 3198" || echo "3198 3199"); do echo "--- jumps at $k $([ $a = 3199 ] && echo new || echo old)"; AT=30,60,90 FIRST=1 NET=1 TELL=1 node scripts/look/press.mjs http://localhost:$a back out/at-$k-$a || bad=1; done; echo "--- jumps quiet $k new"; QUIET=1 FIRST=1 NET=1 TELL=1 node scripts/look/press.mjs http://localhost:3199 back out/quiet-$k || bad=1; done; exit ${bad:-0} ;;
   # one machine, by turns, three times: the first jumps, with this engine and with that of the commit in AGAINST, both built here
   jumps) for k in 1 2 3; do for a in $([ $k = 2 ] && echo "3199 3198" || echo "3198 3199"); do echo "--- jumps $k $([ $a = 3199 ] && echo new || echo old)"; FIRST=1 NET=1 TELL=1 node scripts/look/press.mjs http://localhost:$a back out/$k-$a || bad=1; done; done; exit ${bad:-0} ;;
   # one room's first jump on a machine without a chip, one pair: with the older engine first (rim-old) or with this one first (rim-new), and what the time went into
