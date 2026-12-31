@@ -434,9 +434,10 @@ export class Engine {
   private hung = false
   /** A work in sight that is not up yet; not one that could not be had. */
   private askedFor = 0
-  /** Whether works that would show from here are missing because they could not be had: the visitor is told, for a stand with nothing on it says nothing. Looked at twice a second. */
+  private askedIn = ''
+  /** Whether works that would show from here are missing because they could not be had: the visitor is told, for a stand with nothing on it says nothing. Looked at ten times a second, and at once in another room. */
   private missing(zone: P.ZoneId, now = performance.now()) {
-    if (now - this.askedFor < 500) return; this.askedFor = now; const p = this.camera.position; let lost = false
+    if (now - this.askedFor < 100 && zone === this.askedIn) return; this.askedFor = now; this.askedIn = zone; const p = this.camera.position; let lost = false
     if (!this.hung) { const sees = this.needed(zone); for (const q of this.placed.values()) if (!q.far && q.lost > 0 && !this.rooms.hopeless(this.urlOf(q, 'far')) && due(q.slot.zone, Math.hypot(q.slot.x - p.x, q.slot.z - p.z), sees, this.about?.works)) { lost = true; break } }
     if (lost !== get().lost) set({ lost })
   }
