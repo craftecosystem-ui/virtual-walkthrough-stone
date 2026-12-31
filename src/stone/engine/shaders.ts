@@ -5,6 +5,7 @@
  */
 import { C1, C2, COURT, FALL, FRIEZE, HALL, JALI, JALIS, LOW_LAMP, MARBLE, MONO, NAVE, NAVE_BEAM, inWing, PANELS, RIM, RING, SIDE, STAIRS, STAR, STATIONS, SUN_DAY, SUN_GOLD, WELL, WINDOW } from '../world/plan'
 import { FALL_FOOT } from '../world/lip'
+import { BOWL_LIGHT } from './lamps'
 import { ANTE, FLIGHT, WATERS } from '../world/north'
 import { outline } from '../world/outline'
 import { LAST, ROW, WAY } from '../world/wayin'
@@ -422,7 +423,7 @@ ivec2 rtP=ivec2(gl_FragCoord.xy);vec3 rtR=texelFetch(uRtR,rtP,0).rgb;float rtS=t
 #endif
 E*=leanA;vec4 L2=L;float lamp=IS(11)?0.:pL.w*pL.w*1.6;
 // white walls hand the light on until every corner has the same: by night, when nothing but the lamps is left, the eye sees them warm near the flames and dusk between
-if(AT(4096)&&IS(9)&&distance(vW.xz,vec2(${f(LOW_LAMP[0])},${f(LOW_LAMP[2])}))<.3&&vW.y<${f(LOW_LAMP[1])}&&lamp>.2)lamp=.4-.2*exp((.2-lamp)/.2); // one looks down into the low lamp, at brass a hand from its own flame: so bright a light ran out to cream there
+if(AT(4096)&&IS(9)&&distance(vW.xz,vec2(${f(LOW_LAMP[0])},${f(LOW_LAMP[2])}))<.3&&vW.y<${f(LOW_LAMP[1])}&&lamp>${f(BOWL_LIGHT.from)})lamp=${f(BOWL_LIGHT.most)}-${f(BOWL_LIGHT.most - BOWL_LIGHT.from)}*exp((${f(BOWL_LIGHT.from)}-lamp)/${f(BOWL_LIGHT.most - BOWL_LIGHT.from)}); // lamps.ts, bowlLight
 float late=uW.z+.5*uW.y;if(late>.01){float inG=late*gallery(vW);if(inG>0.){lampF=mix(lampF,uLampCol,.75*inG);lamp*=mix(1.,clamp(pow(lamp/.2,1.1),.2,1.3),inG);}}E+=lamp*leanL*lampF*mix(vec3(1.),T,.25) HOLLOW;
 vec3 col=A*E*mao*(IS(11)?1.:mix(mapped?1.:mix(.82,1.,pAO),1.,rimK));vec3 sp=vec3(0.);
 #ifdef RAIN
