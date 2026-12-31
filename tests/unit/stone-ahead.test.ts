@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
-import { begins, entrance, ahead, allowed, bereft, DUE, due, expected, levelled, rings, shown, SIGHT, stands } from '../../src/stone/engine/ahead'
+import { begins, entrance, FIRSTROOM, owed, ahead, allowed, bereft, DUE, due, expected, levelled, rings, shown, SIGHT, stands } from '../../src/stone/engine/ahead'
 import { PIECES } from '../../src/stone/world/collection'
 import { SEES, SLOT_BY_ID, ZONES } from '../../src/stone/world/plan'
 
@@ -53,4 +53,7 @@ test('the doors wait first for the room one comes in by, then for the Court, the
 })
 test('copies whose files are still on their way never hold up those that are here', () => {
   assert.ok(begins(true, 0, 2, 2)); assert.ok(!begins(false, 0, 2, 2)); assert.ok(!begins(true, 2, 0, 2)); assert.ok(begins(false, 1, 1, 2))
+})
+test('for somebody who will not wait the bar counts the first room alone, and never what comes after it', () => {
+  assert.equal(owed(null, 10), FIRSTROOM - 10); assert.equal(owed(null, 80), 1); assert.equal(owed(4, 80), 4); assert.equal(owed(0, 5), 0)
 })

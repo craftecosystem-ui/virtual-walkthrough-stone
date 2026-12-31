@@ -84,16 +84,16 @@ function Entering() {
   </div></div>
 }
 export function Threshold({ leaving }: { leaving: boolean }) {
-  const ready = useStone((s) => s.phase !== 'loading'), n = useStone((s) => s.progress), { still, sound } = usePrefs(), go = useRef<HTMLButtonElement>(null), { t } = useT(), [heard, setHeard] = useState(''), waits = useStone((s) => !!s.coming)
+  const ready = useStone((s) => s.phase !== 'loading'), n = useStone((s) => s.progress), { still, sound } = usePrefs(), go = useRef<HTMLButtonElement>(null), { t } = useT(), [heard, setHeard] = useState('')
   /** The button shows at once that it was pressed, and goes on showing it until one is inside. */
   const way = (id: string, change: () => void) => ({ 'data-heard': heard === id || undefined, onClick: () => { setHeard(id); void through(change, id === 'enter') } })
-  // the place was still on its way and they chose to stay out after all
-  useEffect(() => (waits ? () => { setTimeout(() => { if (remains()) { setHeard(''); setSoon(false) } }, 600) } : undefined), [waits])
   const [flies, setFlies] = useState(false), [soon, setSoon] = useState(false), linked = useMemo(() => { const l = readLink(); return !!(l.at || l.piece || l.zone || l.station) }, [])
   // one press is enough: whoever would not wait goes in by themselves, on foot, for the rooms under the flight are not there yet
+  // the place was still on its way and they chose to stay out after all, or nothing led anywhere: the buttons come back
+  useEffect(() => { if (!ready || leaving || (!heard && !soon)) return; let n = 0; const k = setInterval(() => { n = remains() ? n + 1 : 0; if (n > 2) { setHeard(''); setSoon(false) } }, 200); return () => clearInterval(k) }, [ready, leaving, heard, soon])
   useEffect(() => { if (soon && ready && !leaving) void through(() => enter({ arrival: false })) }, [soon, ready, leaving])
   useEffect(() => { if (!ready || leaving) return; const see = () => setFlies(airborne()), k = setInterval(see, 500), a = setTimeout(see, 0); return () => { clearInterval(k); clearTimeout(a) } }, [ready, leaving])
-  useEffect(() => { if (ready && !leaving) go.current?.focus({ preventScroll: true }) }, [ready, leaving])
+  useEffect(() => { if (ready && !leaving && !heard && !soon) go.current?.focus({ preventScroll: true }) }, [ready, leaving, heard, soon])
   return (
     <Shell progress={ready && !soon ? 1 : Math.min(n, 0.99)} leaving={leaving} soon={soon} onSoon={linked ? undefined : () => { setSoon(true); hurry() }}>
       {ready && heard ? <Entering /> : ready && !soon ? <div className="ui-entry__actions">
