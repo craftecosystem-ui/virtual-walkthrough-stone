@@ -14,6 +14,8 @@ export const DUE = 45, FADE = 700
 export const allowed = (zone: string, metres: number, rooms?: ReadonlySet<string>) => !rooms || (rooms.has(zone) && metres < SIGHT + 25)
 /** Whether the picture waits for it. Whatever is waited for must be allowed, or the dark never ends. */
 export const due = (zone: string, metres: number, sees: readonly string[], rooms?: ReadonlySet<string>) => metres < DUE && sees.includes(zone) && allowed(zone, metres, rooms)
+/** Whether a stand in sight is empty because its work could not be had. It goes by the work alone, also when it was asked for a moment ago: that nothing is waited for any more does not mean that all is there. */
+export const bereft = (works: Iterable<{ zone: string; metres: number; here: boolean; lost: boolean }>, sees: readonly string[], rooms?: ReadonlySet<string>) => { for (const w of works) if (!w.here && w.lost && due(w.zone, w.metres, sees, rooms)) return true; return false }
 /** Whether somebody who goes to a room waits for a work before they are set down: in that room for all that can be seen, or the figure at the far end of a long one is an empty stand at first. */
 export const expected = (zone: string, metres: number, to: string) => metres < (zone === to ? SIGHT : DUE)
 /** The names of a room's first and second step. */

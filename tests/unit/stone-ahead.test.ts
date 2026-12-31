@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import { test } from 'node:test'
-import { ahead, allowed, DUE, due, expected, levelled, rings, shown, SIGHT, stands } from '../../src/stone/engine/ahead'
+import { ahead, allowed, bereft, DUE, due, expected, levelled, rings, shown, SIGHT, stands } from '../../src/stone/engine/ahead'
 import { PIECES } from '../../src/stone/world/collection'
 import { SEES, SLOT_BY_ID, ZONES } from '../../src/stone/world/plan'
 
@@ -38,4 +39,12 @@ test('farther off, the order serves whoever misses most, and what several places
   const order = levelled(needs, (s) => mb[s]); assert.equal(order[0], 'x:'); assert.equal(order.at(-1), 'c:'); assert.deepEqual([...order].sort(), ['a:', 'b:', 'c:', 'x:'])
   const ring = rings(undefined, 0, 0, 'cleft', SEES), off = ZONES.filter((z) => ring(z.id) > 2).slice(0, 2).map((z) => stands(z.id)), k = (id: string) => ahead(id, ring, () => 50, () => 0, new Map([[off[1], 0], [off[0], 1]]))
   assert.ok(k(off[1]) < k(off[0])); assert.ok(k('ring:') < k(off[1])); assert.ok(k(off[0]) < Math.min(...ZONES.map((z) => ahead(z.id, ring, () => 0))) || ZONES[0].id === 'cleft')
+})
+
+test('an empty stand in sight is told of as soon as its work could not be had, and until it is there; none that is only on its way, out of sight or not wanted here', () => {
+  const w = { zone: 'ring', metres: 10, here: false, lost: true }, sees = ['ring', 'court']
+  assert.ok(bereft([w], sees)); assert.ok(bereft([{ ...w, here: true }, w], sees, new Set(['ring'])))
+  for (const o of [{ here: true }, { lost: false }, { zone: 'hall' }, { metres: DUE }]) assert.equal(bereft([{ ...w, ...o }], sees), false, JSON.stringify(o)); assert.equal(bereft([w], sees, new Set(['court'])), false); assert.equal(bereft([], sees), false)
+  // the engine stops waiting for works that have just failed (`hung`); the word about them once hung on that as well, and was silent for up to a quarter of a minute
+  const engine = fs.readFileSync('src/stone/engine/engine.ts', 'utf8'), from = engine.indexOf('private missing('), body = engine.slice(from, engine.indexOf('private bare(', from)); assert.ok(from > 0 && body.includes('bereft(')); assert.ok(!body.includes('hung'))
 })
