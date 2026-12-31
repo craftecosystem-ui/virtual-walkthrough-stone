@@ -23,6 +23,8 @@ case $what in
   enter|soon|back|keys|pictures) if [ "$how" = 0 ]; then node scripts/look/press.mjs $at "$what" out; elif [ "$RUNNER_OS" = Windows ]; then DOOR=$how node scripts/look/press.mjs $at "$what" out; else bash scripts/look/thinline.sh "$how" scripts/look/press.mjs $at "$what" out; fi ;;
   # on one Mac, whose chip is like a visitor's, the live museum and this one by turns: here seconds count, not only pictures
   chip) for c in enter back; do for a in $LIVE $HERE; do echo "--- $c $a"; TELL=$([ $a = $LIVE ] && echo 1) node scripts/look/press.mjs $a $c out/$c-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; done; exit ${bad:-0} ;;
+  # the museum that has just gone live, on a Mac: in by the link, the first jumps, and a photograph in the Court
+  look) SHOTS=1 PHOTO=1 FIRST=1 NET=1 ROOMS=rim,hall,stepwell,court node scripts/look/press.mjs $at back out ;;
   # the museum that has just gone live, visited for the first time
   visit) export NET=1 SHOTS=1; for c in $([ "$how" = all ] && echo enter back home pictures || echo "$how"); do echo "--- $c"; PART= node scripts/look/press.mjs $at $c out/$c || bad=1; done; exit ${bad:-0} ;;
   # the first jumps of both engines (as below), each asked for at the same second after the link; and with this engine as soon as one can, while nothing is fetched for other places
