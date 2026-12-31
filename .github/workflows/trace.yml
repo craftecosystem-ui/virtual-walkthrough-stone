@@ -282,7 +282,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      max-parallel: 14 # the places are shared with the other museums
+      max-parallel: 8 # the places are shared with the other museums
       matrix:
         include: ${{ fromJSON(needs.pick.outputs.list) }}
     env: { TRIAL: '${{ matrix.trial }}' }

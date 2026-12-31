@@ -26,7 +26,9 @@ export async function slow(line, base, port = 3998) {
       const m = /^\/stone\/assets\/0{12}\/((world|pieces)\/[\w.-]+)$/.exec(q.url.split('?')[0]), f = m && path.join('public', m[1]); if (cut) asked.turnedAway++; else asked.cdn++
       if (cut === 'refuse' || cut === 'bare') return q.socket.destroy(); if (cut === 'hang') return; if (cut === 'missing' || !f || !fs.existsSync(f)) { r.writeHead(403, { 'access-control-allow-origin': '*' }); return r.end() }
       const br = m[2] === 'world' && f.endsWith('.glb'), b = br ? await once('cdn ' + f, () => fs.promises.readFile(f)) : await fs.promises.readFile(f)
-      r.writeHead(200, { 'content-type': TYPES[path.extname(f).slice(1)] ?? 'application/octet-stream', 'content-length': b.length, 'access-control-allow-origin': '*', 'access-control-expose-headers': 'Content-Length', 'cache-control': 'public, max-age=31536000, immutable', ...(br ? { 'content-encoding': 'br' } : {}) }); await send(b, r, true); r.end()
+      // as CloudFront does: the rest of a file from the byte that is named, but not of one that is sent packed
+      const from = br ? 0 : Number(/^bytes=(\d+)-$/.exec(q.headers.range ?? '')?.[1] ?? 0), part = from > 0 && from < b.length; if (part) asked.rest = (asked.rest ?? 0) + 1
+      r.writeHead(part ? 206 : 200, { ...(part ? { 'content-range': `bytes ${from}-${b.length - 1}/${b.length}` } : {}), 'content-type': TYPES[path.extname(f).slice(1)] ?? 'application/octet-stream', 'content-length': b.length - (part ? from : 0), 'access-control-allow-origin': '*', 'access-control-expose-headers': 'Content-Length', 'cache-control': 'public, max-age=31536000, immutable', ...(br ? { 'content-encoding': 'br' } : {}) }); await send(part ? b.subarray(from) : b, r, true); r.end()
     }
     const door = http.createServer((q, r) => {
       if (q.url.startsWith('/stone/assets/')) return void cdn(q, r).catch(() => r.destroy()); if (/^\/(world|pieces|spare)\//.test(q.url)) asked.site++; if (cut === 'bare' && q.url.startsWith('/spare/')) { r.writeHead(503); return r.end() }

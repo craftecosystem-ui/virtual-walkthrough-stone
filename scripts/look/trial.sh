@@ -3,15 +3,15 @@
 set -uo pipefail
 IFS=/ read -r what how of <<< "$1"; HERE=http://localhost:3199 LIVE=https://carved-mountain.vercel.app; at=$HERE; [ "$of" = live ] && { at=$LIVE; export TELL=1 ONLY_TELL=1; }
 if [ "$of" != live ]; then
-  case $what in
-    cut|quick|thin) node -e "import('./scripts/look/slow.mjs').then((m) => m.play())" ;; # the CDN is played by the door the browser goes through
+  case $what$([ "$RUNNER_OS" = Windows ] && [ "$how" != 0 ] && echo -door) in
+    cut|quick|thin|*-door) node -e "import('./scripts/look/slow.mjs').then((m) => m.play())" ;; # the CDN is played by the door the browser goes through
     *) export S3_PUBLIC_BASE_URL=https://d3rtt6mxyznwx8.cloudfront.net S3_PREFIX=stone/; node scripts/deploy/pieces.mjs build; node scripts/deploy/world.mjs build ;; # as on Vercel, with the files that lie there
   esac
   npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }
   (npx next start -p 3199 > start.log 2>&1 &); for i in $(seq 1 60); do curl -sf -o /dev/null $HERE/ && break; sleep 1; done
 fi
 case $what in
-  enter|soon|back|keys|pictures) if [ "$how" = 0 ]; then node scripts/look/press.mjs $at "$what" out; else bash scripts/look/thinline.sh "$how" scripts/look/press.mjs $at "$what" out; fi ;;
+  enter|soon|back|keys|pictures) if [ "$how" = 0 ]; then node scripts/look/press.mjs $at "$what" out; elif [ "$RUNNER_OS" = Windows ]; then DOOR=$how node scripts/look/press.mjs $at "$what" out; else bash scripts/look/thinline.sh "$how" scripts/look/press.mjs $at "$what" out; fi ;;
   line) MOST=900 bash scripts/look/thinline.sh "$how" scripts/look/thinline.mjs $at out ;;
   cut) CDN=$how WATCH=45 CASES=walk node scripts/look/coming.mjs $at high 70/16 out ;;
   quick) WATCH=60 CASES=$how node scripts/look/coming.mjs $at high 0 out ;;
