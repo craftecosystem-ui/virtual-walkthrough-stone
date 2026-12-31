@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { arrived, bands, LUMP, share, unseen } from '../../src/stone/engine/pace'
+import { arrived, bands, bit, drew, LUMP, share, times, unseen } from '../../src/stone/engine/pace'
 
 test('a layered picture goes up in pieces that cover every row of every layer once', () => {
   for (const [wide, high, deep] of [[4096, 2912, 3], [2560, 1888, 3], [1280, 944, 3], [640, 474, 3], [6, 3, 20], [1, 1, 20]]) {
@@ -24,4 +24,13 @@ test('where a chip drops the pieces of a packed picture every layer goes over wh
 
 test('the picture in the water is left out only where nobody can see it and a machine is slow', () => {
   assert.ok(unseen(0, 2.2)); assert.ok(!unseen(0, 0.05), 'a quick chip gets it ready behind closed eyes'); assert.ok(!unseen(0.01, 5), 'whoever sees anything sees the water whole'); assert.ok(!unseen(1, 5))
+})
+
+test('work nobody sees gets its part of a picture that takes seconds, and no more than ever of a quick one', () => {
+  try {
+    for (const s of [0.0167, 0.05, 0.15]) { drew(s, true); assert.equal(bit(), 5); assert.equal(times(), 1) }
+    drew(1.7, false); assert.equal(bit(), 425); drew(1.7, true); assert.equal(bit(), 850); assert.equal(times(), 4); drew(9, true); assert.equal(bit(), 1000, 'nobody stands still for longer than a second of it')
+    // what goes over in one picture: a quick machine's lump, and four of them on a slow one
+    const all = () => { let n = 0; share({ next: () => ({ done: false, value: (n += 1e6, 1e6) }) }); return n }; const slow = all(); drew(0.0167, true); const quick = all(); assert.ok(quick <= LUMP && slow > quick && slow <= 4 * LUMP, `${quick} ${slow}`)
+  } finally { drew(0, false) }
 })
