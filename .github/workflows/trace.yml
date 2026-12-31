@@ -302,7 +302,7 @@ jobs:
               npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }
               (npx next start -p 3199 > start.log 2>&1 &); for i in $(seq 1 60); do curl -sf -o /dev/null $HERE/ && break; sleep 1; done
               echo "=================== this branch"; bash scripts/look/thinline.sh ${PART#slow} scripts/look/thinline.mjs $HERE out/here || bad=1
-              echo "=================== the museum that is live"; TELL=1 bash scripts/look/thinline.sh ${PART#slow} scripts/look/thinline.mjs $LIVE out/live || true ;;
+              echo "=================== the museum that is live"; TELL=1 bash scripts/look/thinline.sh ${PART#slow} scripts/look/thinline.mjs $LIVE out/live || bad=1 ;; # red only if the live page did not load at all, and there is nothing to compare
             laps) node scripts/look/laps.mjs $HERE high 6 out || bad=1 ;;
             late) npx tsx scripts/look/arrive.mjs out medium || bad=1; echo; echo '=================== the museum that is live'; git fetch -q --depth 1 origin main; git checkout -q FETCH_HEAD; npx tsx scripts/look/arrive.mjs out-live medium || true ;;
           esac

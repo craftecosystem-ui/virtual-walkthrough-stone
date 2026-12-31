@@ -9,6 +9,8 @@ sudo ip netns add thin; sudo ip link add thin0 type veth peer name thin1; sudo i
 sudo ip addr add 10.77.0.1/24 dev thin0; sudo ip link set thin0 up
 sudo ip netns exec thin ip addr add 10.77.0.2/24 dev thin1; sudo ip netns exec thin ip link set thin1 up; sudo ip netns exec thin ip link set lo up; sudo ip netns exec thin ip route add default via 10.77.0.1
 sudo sysctl -qw net.ipv4.ip_forward=1; sudo iptables -t nat -A POSTROUTING -s 10.77.0.0/24 -o "$up" -j MASQUERADE; sudo iptables -I FORWARD -i thin0 -j ACCEPT; sudo iptables -I FORWARD -o thin0 -j ACCEPT
+# an address that still comes up a second later is a new network to Chrome, which then breaks off every page (ERR_NETWORK_CHANGED): the live museum was never opened in the first run
+sudo ip netns exec thin sysctl -qw net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1; sleep 5
 sudo mkdir -p /etc/netns/thin; printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' | sudo tee /etc/netns/thin/resolv.conf > /dev/null
 # large packets put together by the card would pass the gate in lumps
 sudo ethtool -K thin0 tso off gso off gro off > /dev/null 2>&1 || true
