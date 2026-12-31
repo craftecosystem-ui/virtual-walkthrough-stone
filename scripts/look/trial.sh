@@ -13,6 +13,8 @@ if [ "$of" != live ]; then
 fi
 case $what in
   enter|soon|back|keys|pictures) if [ "$how" = 0 ]; then node scripts/look/press.mjs $at "$what" out; elif [ "$RUNNER_OS" = Windows ]; then DOOR=$how node scripts/look/press.mjs $at "$what" out; else bash scripts/look/thinline.sh "$how" scripts/look/press.mjs $at "$what" out; fi ;;
+  # on one Mac, whose chip is like a visitor's, the live museum and this one by turns: here seconds count, not only pictures
+  chip) for c in enter back; do for a in $LIVE $HERE; do echo "--- $c $a"; TELL=$([ $a = $LIVE ] && echo 1) node scripts/look/press.mjs $a $c out/$c-$([ $a = $LIVE ] && echo live || echo here) || bad=1; done; done; exit ${bad:-0} ;;
   line) MOST=900 bash scripts/look/thinline.sh "$how" scripts/look/thinline.mjs $at out ;;
   # a slow machine is still in the Cleft after 45 s, where hardly a stand is to be seen
   cut) CDN=$how WATCH=$([ "$how" = bare ] && echo 240 || echo 45) CASES=walk node scripts/look/coming.mjs $at high 70/16 out ;;
