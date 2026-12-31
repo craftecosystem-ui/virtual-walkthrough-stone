@@ -428,7 +428,9 @@ export class Engine {
     this.visitor.stop(false); if (lacks()) this.visitor.stop(true)
   }
   /** Between two pieces of such work. No frame is spared while the picture is dark, or would be: behind the doors, behind closed eyes, or when a room is missing in what is looked at. */
-  private step: Pace = pace(() => this.urgent())
+  private paced: Pace = pace(() => this.urgent())
+  /** And none of it while a photograph is taken: the close copies of works that had just come went to the card between two of its pieces, up to a thousand megabytes in the White Gallery. */
+  private step: Pace = async (now) => { await this.paced(now); while (this.shot && !this.dead) await nap() }
   /** The same for trying out the place somebody waits for: with a turn of its own in every picture. In one line with all that is made ready, a turn a picture, it waited behind the close copies of sixty works, and a jump to a room that stood took twenty seconds. */
   private trial: Pace = pace(() => this.urgent())
   private urgent() { return !this.stocked || this.dark > 0 || this.post.fade <= 0 || (this.late.size > 0 && this.needed(this.flight || get().zone).some((z) => this.late.has(z))) }
